@@ -29,8 +29,9 @@ public sealed class RendererWideRecordingTests
             var failure = new InvalidOperationException("surface disposal failed");
             using var surface = new FailureTestRenderTarget(new PixelSize(7, 8), failure);
 
-            var thrown = Assert.Throws<InvalidOperationException>(() => new Renderer(
-                8, 8, RenderIntent.Preview, 1, 1, surface));
+            var thrown = Assert.Throws<InvalidOperationException>(() =>
+                new Renderer(8, 8, RenderIntent.Preview, 1, 1, surface)
+            );
 
             Assert.That(thrown, Is.SameAs(failure));
             Assert.That(surface.DisposeCalls, Is.EqualTo(1));
@@ -70,12 +71,14 @@ public sealed class RendererWideRecordingTests
                 RenderIntent.Preview,
                 renderScale: 1,
                 maxWorkingScale: float.PositiveInfinity,
-                surface: new CpuRenderTarget(8, 8));
+                surface: new CpuRenderTarget(8, 8)
+            );
             var frame = new CompositionFrame(
                 ImmutableArray<EngineObject.Resource>.Empty,
                 new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
                 new PixelSize(8, 8),
-                null);
+                null
+            );
 
             renderer.Render(frame);
             renderer.Render(frame);
@@ -100,16 +103,21 @@ public sealed class RendererWideRecordingTests
             RenderIntent.Preview,
             renderScale: 1,
             maxWorkingScale: 1,
-            surface: surface);
+            surface: surface
+        );
         var frame = new CompositionFrame(
             ImmutableArray<EngineObject.Resource>.Empty,
             new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
             new PixelSize(8, 8),
-            null);
+            null
+        );
         RenderThread.Dispatcher.Invoke(() => renderer.Render(frame));
 
-        Assert.That(RenderThread.Dispatcher.CheckAccess(), Is.False,
-            "the fixture must dispose from the renderer owner's non-render thread");
+        Assert.That(
+            RenderThread.Dispatcher.CheckAccess(),
+            Is.False,
+            "the fixture must dispose from the renderer owner's non-render thread"
+        );
         renderer.Dispose();
 
         Assert.Multiple(() =>
@@ -128,8 +136,9 @@ public sealed class RendererWideRecordingTests
         Renderer? renderer = null;
         try
         {
-            DispatcherDisposalProbeRenderTarget surface = dispatcher.Invoke(
-                () => new DispatcherDisposalProbeRenderTarget(state));
+            DispatcherDisposalProbeRenderTarget surface = dispatcher.Invoke(() =>
+                new DispatcherDisposalProbeRenderTarget(state)
+            );
             renderer = new Renderer(
                 width: 8,
                 height: 8,
@@ -137,7 +146,8 @@ public sealed class RendererWideRecordingTests
                 renderScale: 1,
                 maxWorkingScale: 1,
                 surface: surface,
-                dispatcher: dispatcher);
+                dispatcher: dispatcher
+            );
 
             dispatcher.Shutdown();
             Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
@@ -169,18 +179,22 @@ public sealed class RendererWideRecordingTests
         using var start = new ManualResetEventSlim(false);
         try
         {
-            DispatcherDisposalProbeRenderTarget surface = dispatcher.Invoke(
-                () => new DispatcherDisposalProbeRenderTarget(disposalState));
+            DispatcherDisposalProbeRenderTarget surface = dispatcher.Invoke(() =>
+                new DispatcherDisposalProbeRenderTarget(disposalState)
+            );
             renderer = new ConcurrentDisposeProbeRenderer(dispatcher, surface, hookState);
             dispatcher.Shutdown();
             Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
 
-            Task[] disposals = Enumerable.Range(0, 8)
-                .Select(_ => Task.Run(() =>
-                {
-                    start.Wait(TimeSpan.FromSeconds(5));
-                    renderer.Dispose();
-                }))
+            Task[] disposals = Enumerable
+                .Range(0, 8)
+                .Select(_ =>
+                    Task.Run(() =>
+                    {
+                        start.Wait(TimeSpan.FromSeconds(5));
+                        renderer.Dispose();
+                    })
+                )
                 .ToArray();
             start.Set();
             Assert.That(Task.WaitAll(disposals, TimeSpan.FromSeconds(5)), Is.True);
@@ -209,8 +223,9 @@ public sealed class RendererWideRecordingTests
         Renderer? renderer = null;
         try
         {
-            var surface = dispatcher.Invoke(() => new DispatcherDisposalProbeRenderTarget(
-                new DispatcherDisposalState(dispatcher)));
+            var surface = dispatcher.Invoke(() =>
+                new DispatcherDisposalProbeRenderTarget(new DispatcherDisposalState(dispatcher))
+            );
             renderer = new Renderer(
                 width: 8,
                 height: 8,
@@ -218,7 +233,8 @@ public sealed class RendererWideRecordingTests
                 renderScale: 1,
                 maxWorkingScale: 1,
                 surface: surface,
-                dispatcher: dispatcher);
+                dispatcher: dispatcher
+            );
 
             void AssertCacheApisAreRejected()
             {
@@ -228,7 +244,8 @@ public sealed class RendererWideRecordingTests
                     Assert.That(
                         SpinWait.SpinUntil(() => task.IsCompleted, TimeSpan.FromSeconds(1)),
                         Is.True,
-                        "a cache API waited on a dispatcher that can no longer accept work");
+                        "a cache API waited on a dispatcher that can no longer accept work"
+                    );
                     Assert.That(task.Exception?.GetBaseException(), Is.TypeOf<InvalidOperationException>());
                 }
 
@@ -270,11 +287,14 @@ public sealed class RendererWideRecordingTests
         try
         {
             renderer = AbandonRenderer(dispatcher, state);
-            dispatcher.Dispatch(() =>
-            {
-                entered.Set();
-                release.Wait(TimeSpan.FromSeconds(30));
-            }, DispatchPriority.High);
+            dispatcher.Dispatch(
+                () =>
+                {
+                    entered.Set();
+                    release.Wait(TimeSpan.FromSeconds(30));
+                },
+                DispatchPriority.High
+            );
             Assert.That(entered.Wait(TimeSpan.FromSeconds(5)), Is.True);
 
             dispatcher.Shutdown();
@@ -381,10 +401,12 @@ public sealed class RendererWideRecordingTests
             RenderIntent.Preview,
             renderScale: 1,
             maxWorkingScale: 1,
-            surface: new CpuRenderTarget(8, 8));
+            surface: new CpuRenderTarget(8, 8)
+        );
         FieldInfo frameRendererField = typeof(Renderer).GetField(
             "_frameRenderer",
-            BindingFlags.Instance | BindingFlags.NonPublic)!;
+            BindingFlags.Instance | BindingFlags.NonPublic
+        )!;
         var initialFrameRenderer = (RenderNodeRenderer)frameRendererField.GetValue(renderer)!;
         var renderThreadBlocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseRenderThread = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -427,14 +449,16 @@ public sealed class RendererWideRecordingTests
                         blockerCompleted.TrySetResult();
                     }
                 },
-                DispatchPriority.High);
+                DispatchPriority.High
+            );
             renderThreadWasBlocked = renderThreadBlocked.Task.Wait(TimeSpan.FromSeconds(5));
 
             clearThread.Start();
             clearDidStart = clearStarted.Task.Wait(TimeSpan.FromSeconds(5));
             clearWasQueued = SpinWait.SpinUntil(
                 () => (clearThread.ThreadState & ThreadState.WaitSleepJoin) != 0,
-                TimeSpan.FromSeconds(5));
+                TimeSpan.FromSeconds(5)
+            );
 
             RenderThread.Dispatcher.Dispatch(renderer.Dispose, DispatchPriority.High);
         }
@@ -442,19 +466,20 @@ public sealed class RendererWideRecordingTests
         {
             releaseRenderThread.TrySetResult();
             blockerWasDrained = blockerCompleted.Task.Wait(TimeSpan.FromSeconds(5));
-            clearCompleted = (clearThread.ThreadState & ThreadState.Unstarted) != 0
-                || clearThread.Join(TimeSpan.FromSeconds(5));
+            clearCompleted =
+                (clearThread.ThreadState & ThreadState.Unstarted) != 0 || clearThread.Join(TimeSpan.FromSeconds(5));
             if (blockerWasDrained)
             {
-                renderThreadWasDrained = RenderThread.Dispatcher
-                    .InvokeAsync(static () => { })
+                renderThreadWasDrained = RenderThread
+                    .Dispatcher.InvokeAsync(static () => { })
                     .Wait(TimeSpan.FromSeconds(5));
             }
         }
 
-        Exception[] failures = clearFailure is AggregateException aggregate
-            ? [.. aggregate.Flatten().InnerExceptions]
-            : clearFailure is null ? [] : [clearFailure];
+        Exception[] failures =
+            clearFailure is AggregateException aggregate ? [.. aggregate.Flatten().InnerExceptions]
+            : clearFailure is null ? []
+            : [clearFailure];
 
         Assert.Multiple(() =>
         {
@@ -478,13 +503,13 @@ public sealed class RendererWideRecordingTests
         {
             var state = new RendererWideTreeState(1) { UseShaderProgram = true };
             var drawable = new RendererWideProbeDrawable(0, state);
-            using Drawable.Resource resource =
-                (Drawable.Resource)drawable.ToResource(CompositionContext.Default);
+            using Drawable.Resource resource = (Drawable.Resource)drawable.ToResource(CompositionContext.Default);
             var frame = new CompositionFrame(
                 ImmutableArray.Create<EngineObject.Resource>(resource),
                 new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
                 new PixelSize(8, 8),
-                null);
+                null
+            );
             using var renderer = new Renderer(8, 8, RenderIntent.Preview)
             {
                 CacheOptions = RenderCacheOptions.Disabled,
@@ -508,7 +533,10 @@ public sealed class RendererWideRecordingTests
             Assert.Multiple(() =>
             {
                 Assert.That(renderer.CacheOptions, Is.SameAs(expectedOptions));
-                Assert.That(renderer.FrameStructuralPlanCacheStatistics, Is.EqualTo(default(StructuralPlanCacheStatistics)));
+                Assert.That(
+                    renderer.FrameStructuralPlanCacheStatistics,
+                    Is.EqualTo(default(StructuralPlanCacheStatistics))
+                );
                 Assert.That(renderer.FrameProgramCacheStatistics, Is.EqualTo(sharedPrograms));
                 Assert.That(renderer.FrameTargetPoolStatistics, Is.EqualTo(default(RenderTargetPoolStatistics)));
             });
@@ -538,7 +566,8 @@ public sealed class RendererWideRecordingTests
             ImmutableArray.Create<EngineObject.Resource>(resource),
             new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
             new PixelSize(8, 8),
-            null);
+            null
+        );
         Renderer renderer = VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             var result = new Renderer(8, 8, RenderIntent.Preview);
@@ -582,7 +611,8 @@ public sealed class RendererWideRecordingTests
             ImmutableArray.Create<EngineObject.Resource>(resource),
             new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
             new PixelSize(8, 8),
-            null);
+            null
+        );
         Renderer renderer = VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             var result = new Renderer(8, 8, RenderIntent.Preview);
@@ -635,12 +665,16 @@ public sealed class RendererWideRecordingTests
         using var completeTarget = new CompleteTargetRenderNode(first, [second, third]);
         using var destination = new CpuRenderTarget(8, 8);
         using var canvas = new ImmediateCanvas(destination, RenderIntent.Preview);
-        using var renderer = new RenderNodeRenderer(completeTarget, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 8, 8),
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            completeTarget,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 8, 8),
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         renderer.Render(canvas);
 
@@ -663,12 +697,16 @@ public sealed class RendererWideRecordingTests
         using var completeTarget = new CompleteTargetRenderNode(clear, [source, command, capture]);
         using var destination = new CpuRenderTarget(8, 8);
         using var canvas = new ImmediateCanvas(destination, RenderIntent.Preview);
-        using var renderer = new RenderNodeRenderer(completeTarget, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 8, 8),
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            completeTarget,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 8, 8),
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         renderer.Render(canvas);
 
@@ -679,7 +717,6 @@ public sealed class RendererWideRecordingTests
         });
     }
 
-
     [Test]
     public void ProductionRenderer_LazilyCachesBoundariesForCurrentFrame()
     {
@@ -688,22 +725,22 @@ public sealed class RendererWideRecordingTests
             var state = new RendererWideTreeState(2);
             var first = new RendererWideProbeDrawable(0, state);
             var second = new RendererWideProbeDrawable(1, state);
-            using Drawable.Resource firstResource =
-                (Drawable.Resource)first.ToResource(CompositionContext.Default);
-            using Drawable.Resource secondResource =
-                (Drawable.Resource)second.ToResource(CompositionContext.Default);
+            using Drawable.Resource firstResource = (Drawable.Resource)first.ToResource(CompositionContext.Default);
+            using Drawable.Resource secondResource = (Drawable.Resource)second.ToResource(CompositionContext.Default);
             var frame = new CompositionFrame(
                 ImmutableArray.Create<EngineObject.Resource>(firstResource, secondResource),
                 new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
                 new PixelSize(8, 8),
-                null);
+                null
+            );
             using var renderer = new Renderer(
                 width: 8,
                 height: 8,
                 RenderIntent.Preview,
                 renderScale: 1,
                 maxWorkingScale: float.PositiveInfinity,
-                surface: new CpuRenderTarget(8, 8))
+                surface: new CpuRenderTarget(8, 8)
+            )
             {
                 CacheOptions = RenderCacheOptions.Disabled,
             };
@@ -716,33 +753,48 @@ public sealed class RendererWideRecordingTests
             Assert.That(renderer.GetBoundary(first), Is.EqualTo(expectedBounds));
             Assert.That(state.PrepareCalls, Is.EqualTo(new[] { 2, 1 }));
             Assert.That(renderer.GetBoundary(first), Is.EqualTo(expectedBounds));
-            Assert.That(state.PrepareCalls, Is.EqualTo(new[] { 2, 1 }),
-                "A repeated single-drawable query must reuse the current-frame bounds.");
+            Assert.That(
+                state.PrepareCalls,
+                Is.EqualTo(new[] { 2, 1 }),
+                "A repeated single-drawable query must reuse the current-frame bounds."
+            );
 
             Assert.That(renderer.GetBoundaries(0), Is.EqualTo(new[] { expectedBounds, expectedBounds }));
             Assert.That(state.PrepareCalls, Is.EqualTo(new[] { 2, 2 }));
             Assert.That(renderer.GetBoundaries(0), Is.EqualTo(new[] { expectedBounds, expectedBounds }));
-            Assert.That(state.PrepareCalls, Is.EqualTo(new[] { 2, 2 }),
-                "A repeated layer query must reuse every current-frame bound.");
+            Assert.That(
+                state.PrepareCalls,
+                Is.EqualTo(new[] { 2, 2 }),
+                "A repeated layer query must reuse every current-frame bound."
+            );
 
             renderer.UpdateFrame(frame);
             Assert.That(state.PrepareCalls, Is.EqualTo(new[] { 2, 2 }));
             Assert.That(renderer.GetBoundaries(0), Is.EqualTo(new[] { expectedBounds, expectedBounds }));
-            Assert.That(state.PrepareCalls, Is.EqualTo(new[] { 3, 3 }),
-                "Updating the current frame must invalidate every lazy bound.");
+            Assert.That(
+                state.PrepareCalls,
+                Is.EqualTo(new[] { 3, 3 }),
+                "Updating the current frame must invalidate every lazy bound."
+            );
             Assert.That(state.RecordCalls, Is.EqualTo(new[] { 3, 3 }), "Each measurement records the drawables again.");
 
             renderer.Render(frame);
             Assert.That(state.PrepareCalls, Is.EqualTo(new[] { 4, 4 }));
             Assert.That(renderer.GetBoundary(first), Is.EqualTo(expectedBounds));
-            Assert.That(state.PrepareCalls, Is.EqualTo(new[] { 5, 4 }),
-                "A successful render must invalidate every lazy bound.");
+            Assert.That(
+                state.PrepareCalls,
+                Is.EqualTo(new[] { 5, 4 }),
+                "A successful render must invalidate every lazy bound."
+            );
             Assert.That(renderer.GetBoundary(first), Is.EqualTo(expectedBounds));
             Assert.That(state.PrepareCalls, Is.EqualTo(new[] { 5, 4 }));
 
             Assert.That(renderer.RecalculateBoundaries(0), Is.EqualTo(new[] { expectedBounds, expectedBounds }));
-            Assert.That(state.PrepareCalls, Is.EqualTo(new[] { 6, 5 }),
-                "Forced recalculation must record every matching drawable even when one bound is cached.");
+            Assert.That(
+                state.PrepareCalls,
+                Is.EqualTo(new[] { 6, 5 }),
+                "Forced recalculation must record every matching drawable even when one bound is cached."
+            );
             Assert.That(state.ExecutionOrder, Is.EqualTo(new[] { 0, 1, 0, 1 }));
 
             renderer.ClearAllCaches();
@@ -750,8 +802,11 @@ public sealed class RendererWideRecordingTests
             {
                 Assert.That(renderer.GetBoundaries(0), Is.Empty);
                 Assert.That(renderer.GetBoundary(first), Is.Null);
-                Assert.That(state.PrepareCalls, Is.EqualTo(new[] { 6, 5 }),
-                    "Clearing caches must not measure disposed current-frame entries.");
+                Assert.That(
+                    state.PrepareCalls,
+                    Is.EqualTo(new[] { 6, 5 }),
+                    "Clearing caches must not measure disposed current-frame entries."
+                );
             });
         });
     }
@@ -762,29 +817,32 @@ public sealed class RendererWideRecordingTests
         RenderThread.Dispatcher.Invoke(() =>
         {
             var group = new DrawableGroup();
-            group.Children.Add(new RectShape
-            {
-                Width = { Value = 3 },
-                Height = { Value = 2 },
-                AlignmentX = { Value = AlignmentX.Left },
-                AlignmentY = { Value = AlignmentY.Top },
-                Transform = { Value = new TranslateTransform(2, 1) },
-                Fill = { Value = Brushes.White },
-            });
-            using Drawable.Resource resource =
-                (Drawable.Resource)group.ToResource(CompositionContext.Default);
+            group.Children.Add(
+                new RectShape
+                {
+                    Width = { Value = 3 },
+                    Height = { Value = 2 },
+                    AlignmentX = { Value = AlignmentX.Left },
+                    AlignmentY = { Value = AlignmentY.Top },
+                    Transform = { Value = new TranslateTransform(2, 1) },
+                    Fill = { Value = Brushes.White },
+                }
+            );
+            using Drawable.Resource resource = (Drawable.Resource)group.ToResource(CompositionContext.Default);
             var frame = new CompositionFrame(
                 ImmutableArray.Create<EngineObject.Resource>(resource),
                 new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
                 new PixelSize(8, 8),
-                null);
+                null
+            );
             using var renderer = new Renderer(
                 width: 8,
                 height: 8,
                 RenderIntent.Preview,
                 renderScale: 1,
                 maxWorkingScale: float.PositiveInfinity,
-                surface: new CpuRenderTarget(8, 8))
+                surface: new CpuRenderTarget(8, 8)
+            )
             {
                 CacheOptions = RenderCacheOptions.Disabled,
             };
@@ -802,13 +860,16 @@ public sealed class RendererWideRecordingTests
     [Test]
     public void BoundaryCollectionQueries_RequireRenderThreadAccess()
     {
-        Renderer renderer = RenderThread.Dispatcher.Invoke(() => new Renderer(
-            width: 8,
-            height: 8,
-            RenderIntent.Preview,
-            renderScale: 1,
-            maxWorkingScale: float.PositiveInfinity,
-            surface: new CpuRenderTarget(8, 8)));
+        Renderer renderer = RenderThread.Dispatcher.Invoke(() =>
+            new Renderer(
+                width: 8,
+                height: 8,
+                RenderIntent.Preview,
+                renderScale: 1,
+                maxWorkingScale: float.PositiveInfinity,
+                surface: new CpuRenderTarget(8, 8)
+            )
+        );
         try
         {
             Assert.That(RenderThread.Dispatcher.CheckAccess(), Is.False);
@@ -832,15 +893,17 @@ public sealed class RendererWideRecordingTests
             RenderIntent.Preview,
             renderScale: 1,
             maxWorkingScale: 1,
-            surface: surface);
+            surface: surface
+        );
         return new WeakReference(renderer, trackResurrection: true);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference AbandonRenderer(Dispatcher dispatcher, DispatcherDisposalState state)
     {
-        DispatcherDisposalProbeRenderTarget surface = dispatcher.Invoke(
-            () => new DispatcherDisposalProbeRenderTarget(state));
+        DispatcherDisposalProbeRenderTarget surface = dispatcher.Invoke(() =>
+            new DispatcherDisposalProbeRenderTarget(state)
+        );
         GC.SuppressFinalize(surface);
         var renderer = new Renderer(
             width: 8,
@@ -849,13 +912,17 @@ public sealed class RendererWideRecordingTests
             renderScale: 1,
             maxWorkingScale: 1,
             surface: surface,
-            dispatcher: dispatcher);
+            dispatcher: dispatcher
+        );
         return new WeakReference(renderer, trackResurrection: true);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (Dispatcher Dispatcher, WeakReference Renderer, WeakReference Drawable)
-        AbandonDetachedRendererAfterShutdown()
+    private static (
+        Dispatcher Dispatcher,
+        WeakReference Renderer,
+        WeakReference Drawable
+    ) AbandonDetachedRendererAfterShutdown()
     {
         Dispatcher dispatcher = Dispatcher.Spawn();
         var state = new CacheMutationThreadState();
@@ -867,7 +934,8 @@ public sealed class RendererWideRecordingTests
             ImmutableArray.Create<EngineObject.Resource>(resource),
             new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
             new PixelSize(8, 8),
-            null);
+            null
+        );
         var renderer = new Renderer(
             width: 8,
             height: 8,
@@ -875,7 +943,8 @@ public sealed class RendererWideRecordingTests
             renderScale: 1,
             maxWorkingScale: 1,
             surface: new CpuRenderTarget(8, 8),
-            dispatcher: dispatcher);
+            dispatcher: dispatcher
+        );
         dispatcher.Invoke(() => renderer.UpdateFrame(frame));
         dispatcher.Shutdown();
         if (!dispatcher.Thread.Join(TimeSpan.FromSeconds(5)))
@@ -883,10 +952,7 @@ public sealed class RendererWideRecordingTests
 
         root.Detach(drawable);
         renderer.Dispose();
-        return (
-            dispatcher,
-            new WeakReference(renderer),
-            new WeakReference(drawable));
+        return (dispatcher, new WeakReference(renderer), new WeakReference(drawable));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -899,31 +965,28 @@ public sealed class RendererWideRecordingTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void FailRendererConstructionAfterRenderResourcesAreCreated()
     {
-        var exception = Assert.Throws<AggregateException>(() => new Renderer(
-            width: 8,
-            height: 8,
-            RenderIntent.Preview,
-            renderScale: 1,
-            maxWorkingScale: 1,
-            surface: new CpuRenderTarget(7, 8)));
+        var exception = Assert.Throws<AggregateException>(() =>
+            new Renderer(
+                width: 8,
+                height: 8,
+                RenderIntent.Preview,
+                renderScale: 1,
+                maxWorkingScale: 1,
+                surface: new CpuRenderTarget(7, 8)
+            )
+        );
         Assert.That(exception!.InnerException, Is.TypeOf<ArgumentException>());
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void FailRendererConstructionBeforeFrameRendererIsAssigned()
     {
-        Assert.Throws<ArgumentException>(() => new Renderer(
-            width: 0,
-            height: 8,
-            RenderIntent.Preview,
-            renderScale: 1,
-            maxWorkingScale: 1));
+        Assert.Throws<ArgumentException>(() =>
+            new Renderer(width: 0, height: 8, RenderIntent.Preview, renderScale: 1, maxWorkingScale: 1)
+        );
     }
 
-    private sealed class RecordingRootNode(
-        int index,
-        bool[] recorded,
-        RenderNode child) : RenderNode
+    private sealed class RecordingRootNode(int index, bool[] recorded, RenderNode child) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
@@ -938,27 +1001,22 @@ public sealed class RendererWideRecordingTests
         }
     }
 
-    private sealed class OrderedSourceNode(
-        int index,
-        bool[] recorded,
-        ICollection<string> executed) : RenderNode
+    private sealed class OrderedSourceNode(int index, bool[] recorded, ICollection<string> executed) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
             recorded[index] = true;
-            context.Publish(context.OpaqueSource(CreateDescription(
-                "source",
-                recorded,
-                executed,
-                static (session, output) =>
-                    output.Canvas.Use(canvas => canvas.Clear(new Color(255, 40, 80, 120))))));
+            context.Publish(
+                context.OpaqueSource(
+                    CreateDescription("source", recorded, executed, static (session, output) =>
+                        output.Canvas.Use(canvas => canvas.Clear(new Color(255, 40, 80, 120)))
+                    )
+                )
+            );
         }
     }
 
-    private sealed class OrderedTargetCommandNode(
-        int index,
-        bool[] recorded,
-        ICollection<string> executed) : RenderNode
+    private sealed class OrderedTargetCommandNode(int index, bool[] recorded, ICollection<string> executed) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
@@ -972,25 +1030,26 @@ public sealed class RendererWideRecordingTests
                 },
                 TargetRegion.Full,
                 Rect.Empty,
-                RenderHitTestContract.None);
+                RenderHitTestContract.None
+            );
             context.Publish(context.TargetCommand([], description));
         }
     }
 
-    private sealed class OrderedCaptureNode(
-        int index,
-        bool[] recorded,
-        ICollection<string> executed) : RenderNode
+    private sealed class OrderedCaptureNode(int index, bool[] recorded, ICollection<string> executed) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
             recorded[index] = true;
             Rect bounds = new(0, 0, 8, 8);
-            RenderFragmentHandle capture = context.TargetCapture(TargetCaptureDescription.Create(
-                TargetRegion.Full,
-                bounds,
-                RenderHitTestContract.None,
-                TargetCaptureScaleContract.MaterializeAtWorkingScale));
+            RenderFragmentHandle capture = context.TargetCapture(
+                TargetCaptureDescription.Create(
+                    TargetRegion.Full,
+                    bounds,
+                    RenderHitTestContract.None,
+                    TargetCaptureScaleContract.MaterializeAtWorkingScale
+                )
+            );
             OpaqueRenderDescription replay = OpaqueRenderDescription.CreateRequestLocal(
                 session =>
                 {
@@ -1003,7 +1062,8 @@ public sealed class RendererWideRecordingTests
                 OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
                 RenderHitTestContract.AnyInput,
                 RenderValueCardinality.Single,
-                RenderScaleContract.PreserveInputSupply);
+                RenderScaleContract.PreserveInputSupply
+            );
             context.Publish(context.ContributeValues(context.OpaqueMap(capture, replay)));
         }
     }
@@ -1012,7 +1072,8 @@ public sealed class RendererWideRecordingTests
         string name,
         bool[] recorded,
         ICollection<string> executed,
-        Action<OpaqueRenderSession, OpaqueRenderOutput> draw)
+        Action<OpaqueRenderSession, OpaqueRenderOutput> draw
+    )
     {
         return OpaqueRenderDescription.CreateRequestLocal(
             session =>
@@ -1026,13 +1087,11 @@ public sealed class RendererWideRecordingTests
             OpaqueRenderBoundsContract.Source(new Rect(0, 0, 8, 8)),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
     }
 
-    private sealed class DeferredProbeNode(
-        int index,
-        bool[] recorded,
-        List<int> executed) : RenderNode
+    private sealed class DeferredProbeNode(int index, bool[] recorded, List<int> executed) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
@@ -1040,8 +1099,11 @@ public sealed class RendererWideRecordingTests
             var description = OpaqueRenderDescription.CreateRequestLocal(
                 session =>
                 {
-                    Assert.That(recorded, Is.All.True,
-                        "No planner-controlled 2D callback may run until every target root is recorded.");
+                    Assert.That(
+                        recorded,
+                        Is.All.True,
+                        "No planner-controlled 2D callback may run until every target root is recorded."
+                    );
                     executed.Add(index);
                     using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
                     output.Canvas.Use(canvas => canvas.Clear(new Color(255, 32, 64, 96)));
@@ -1050,7 +1112,8 @@ public sealed class RendererWideRecordingTests
                 OpaqueRenderBoundsContract.Source(new Rect(0, 0, 8, 8)),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale);
+                RenderScaleContract.MaterializeAtWorkingScale
+            );
             context.Publish(context.OpaqueSource(description));
         }
     }
@@ -1121,7 +1184,8 @@ public sealed class RendererWideRecordingTests
     private sealed class ConcurrentDisposeProbeRenderer(
         Dispatcher dispatcher,
         RenderTarget surface,
-        ConcurrentDisposeState state)
+        ConcurrentDisposeState state
+    )
         : Renderer(
             width: 8,
             height: 8,
@@ -1129,7 +1193,8 @@ public sealed class RendererWideRecordingTests
             renderScale: 1,
             maxWorkingScale: 1,
             surface: surface,
-            dispatcher: dispatcher)
+            dispatcher: dispatcher
+        )
     {
         protected override void OnDispose(bool disposing)
         {
@@ -1148,19 +1213,14 @@ public sealed class RendererWideRecordingTests
         public void Record() => Interlocked.Increment(ref _callCount);
     }
 
-    private sealed class DisposalThreadProbeRenderTarget(
-        int width,
-        int height,
-        DisposalThreadState? state = null)
+    private sealed class DisposalThreadProbeRenderTarget(int width, int height, DisposalThreadState? state = null)
         : RenderTarget(
-            SKSurface.Create(new SKImageInfo(
-                width,
-                height,
-                SKColorType.RgbaF16,
-                SKAlphaType.Premul,
-                SKColorSpace.CreateSrgbLinear())),
+            SKSurface.Create(
+                new SKImageInfo(width, height, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear())
+            ),
             width,
-            height)
+            height
+        )
     {
         private readonly DisposalThreadState _state = state ?? new DisposalThreadState();
 
@@ -1194,7 +1254,8 @@ public sealed class RendererWideRecordingTests
             intent: RenderIntent.Preview,
             renderScale: 1,
             maxWorkingScale: 1,
-            surface: new CpuRenderTarget(8, 8))
+            surface: new CpuRenderTarget(8, 8)
+        )
     {
         protected override void OnDispose(bool disposing)
         {
@@ -1270,25 +1331,23 @@ internal sealed partial class RendererWideProbeDrawable : Drawable
 
         protected override Size MeasureCore(Size availableSize) => new(8, 8);
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }
 
-internal sealed class ProductionTreeProbeNode(
-    int index,
-    RendererWideTreeState state) : RenderNode
+internal sealed class ProductionTreeProbeNode(int index, RendererWideTreeState state) : RenderNode
 {
-    public override void PrepareForRequest(RenderNodePreparation preparation)
-        => state.PrepareCalls[index]++;
+    public override void PrepareForRequest(RenderNodePreparation preparation) => state.PrepareCalls[index]++;
 
     public override void Process(RenderNodeContext context)
     {
         int completedBuildCount = state.BuildCalls[index];
         Assert.That(completedBuildCount, Is.GreaterThan(0));
-        Assert.That(state.BuildCalls, Is.All.EqualTo(completedBuildCount),
-            "Every drawable tree must be built before the complete request starts recording.");
+        Assert.That(
+            state.BuildCalls,
+            Is.All.EqualTo(completedBuildCount),
+            "Every drawable tree must be built before the complete request starts recording."
+        );
         state.RecordCalls[index]++;
         if (context.Purpose == RenderRequestPurpose.Frame)
         {
@@ -1300,25 +1359,29 @@ internal sealed class ProductionTreeProbeNode(
             {
                 int completedFrameRecordCount = state.FrameRecordCalls[index];
                 Assert.That(completedFrameRecordCount, Is.GreaterThan(0));
-                Assert.That(state.FrameRecordCalls, Is.All.EqualTo(completedFrameRecordCount),
-                    "Every top-level tree must be recorded before the first execution callback.");
+                Assert.That(
+                    state.FrameRecordCalls,
+                    Is.All.EqualTo(completedFrameRecordCount),
+                    "Every top-level tree must be recorded before the first execution callback."
+                );
                 state.ExecutionOrder.Add(index);
                 using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
-                output.Canvas.Use(canvas => canvas.Clear(
-                    index == 0
-                        ? new Color(160, 96, 32, 16)
-                        : new Color(160, 16, 64, 128)));
+                output.Canvas.Use(canvas =>
+                    canvas.Clear(index == 0 ? new Color(160, 96, 32, 16) : new Color(160, 16, 64, 128))
+                );
                 session.Publish(output);
             },
             OpaqueRenderBoundsContract.Source(new Rect(0, 0, 8, 8)),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
         RenderFragmentHandle source = context.OpaqueSource(description);
         if (state.UseShaderProgram)
         {
             ShaderDescription shader = ShaderDescription.CurrentPixel(
-                "half4 apply(half4 color) { return half4(color.b, color.g, color.r, color.a); }");
+                "half4 apply(half4 color) { return half4(color.b, color.g, color.r, color.a); }"
+            );
             context.Publish(context.Shader(source, shader));
         }
         else
@@ -1354,14 +1417,11 @@ internal sealed partial class CacheMutationThreadProbeDrawable : Drawable
 
         protected override Size MeasureCore(Size availableSize) => new(8, 8);
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }
 
-internal sealed class CacheMutationThreadProbeNode(
-    CacheMutationThreadState state) : RenderNode
+internal sealed class CacheMutationThreadProbeNode(CacheMutationThreadState state) : RenderNode
 {
     public override void Process(RenderNodeContext context)
     {
@@ -1375,7 +1435,8 @@ internal sealed class CacheMutationThreadProbeNode(
             OpaqueRenderBoundsContract.Source(new Rect(0, 0, 8, 8)),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
         context.Publish(context.OpaqueSource(description));
     }
 

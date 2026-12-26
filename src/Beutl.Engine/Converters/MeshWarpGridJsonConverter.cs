@@ -1,6 +1,5 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
-
 using Beutl.Graphics;
 
 namespace Beutl.Converters;
@@ -16,16 +15,20 @@ internal sealed class MeshWarpGridJsonConverter : JsonConverter<MeshWarpGrid>
 
         int rows = ReadDimension(mesh, nameof(MeshWarpGrid.Rows));
         int columns = ReadDimension(mesh, nameof(MeshWarpGrid.Columns));
-        IEnumerable<Point>? points = mesh.TryGetProperty(nameof(MeshWarpGrid.Points), out JsonElement array)
-                                      && array.ValueKind == JsonValueKind.Array
-            ? array.EnumerateArray().Select(point => point.Deserialize<Point>(options))
-            : null;
+        IEnumerable<Point>? points =
+            mesh.TryGetProperty(nameof(MeshWarpGrid.Points), out JsonElement array)
+            && array.ValueKind == JsonValueKind.Array
+                ? array.EnumerateArray().Select(point => point.Deserialize<Point>(options))
+                : null;
         return new MeshWarpGrid(rows, columns, points);
     }
 
-    private static int ReadDimension(JsonElement mesh, string propertyName)
-        => mesh.TryGetProperty(propertyName, out JsonElement dimension) && dimension.ValueKind == JsonValueKind.Number
-            && dimension.TryGetInt32(out int value) ? value : MeshWarpGrid.DefaultCells;
+    private static int ReadDimension(JsonElement mesh, string propertyName) =>
+        mesh.TryGetProperty(propertyName, out JsonElement dimension)
+        && dimension.ValueKind == JsonValueKind.Number
+        && dimension.TryGetInt32(out int value)
+            ? value
+            : MeshWarpGrid.DefaultCells;
 
     public override void Write(Utf8JsonWriter writer, MeshWarpGrid value, JsonSerializerOptions options)
     {

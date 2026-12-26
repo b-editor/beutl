@@ -8,9 +8,11 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 public sealed class MeshWarpGridEditorViewModel : ValueEditorViewModel<MeshWarpGrid>
 {
-    public MeshWarpGridEditorViewModel(IPropertyAdapter<MeshWarpGrid> property) : base(property)
+    public MeshWarpGridEditorViewModel(IPropertyAdapter<MeshWarpGrid> property)
+        : base(property)
     {
-        Summary = Value.Select(grid => grid is null ? string.Empty : $"{grid.Rows} × {grid.Columns}")
+        Summary = Value
+            .Select(grid => grid is null ? string.Empty : $"{grid.Rows} × {grid.Columns}")
             .ToReadOnlyReactiveProperty()
             .DisposeWith(Disposables);
     }
@@ -19,9 +21,14 @@ public sealed class MeshWarpGridEditorViewModel : ValueEditorViewModel<MeshWarpG
 
     public void ResetMesh()
     {
-        if (IsDisposed || !CanEdit.Value) return;
-        if (Mirrors((editor, shift) => ((MeshWarpGridEditorViewModel)editor).ResetMeshAt(CurrentTimeValue + shift),
-                commitName: GraphicsStrings.MeshWarp_Reset))
+        if (IsDisposed || !CanEdit.Value)
+            return;
+        if (
+            Mirrors(
+                (editor, shift) => ((MeshWarpGridEditorViewModel)editor).ResetMeshAt(CurrentTimeValue + shift),
+                commitName: GraphicsStrings.MeshWarp_Reset
+            )
+        )
             return;
 
         ResetMeshAt(CurrentTimeValue);
@@ -29,7 +36,8 @@ public sealed class MeshWarpGridEditorViewModel : ValueEditorViewModel<MeshWarpG
 
     private void ResetMeshAt(MediaTime time)
     {
-        if (IsDisposed || !CanEdit.Value) return;
+        if (IsDisposed || !CanEdit.Value)
+            return;
         if (PropertyAdapter.GetEngineProperty()?.GetOwnerObject() is MeshWarp effect)
         {
             effect.ResetMesh(time);

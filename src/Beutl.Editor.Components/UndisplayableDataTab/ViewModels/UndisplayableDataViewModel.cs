@@ -22,9 +22,10 @@ public sealed class UndisplayableDataRow
 
     internal UndisplayableDataEntry Entry { get; }
     public string Breadcrumb => Entry.Breadcrumb;
-    public string Label => UndisplayableDataEntry.GetKindLabel(Entry.Kind, Entry.IsUnreadableElement, Entry.IsLegacyNodeTree);
-    public StatusLabelKind Status => Entry.Kind == UndisplayableDataKind.DeserializationFailed
-        ? StatusLabelKind.Critical : StatusLabelKind.Caution;
+    public string Label =>
+        UndisplayableDataEntry.GetKindLabel(Entry.Kind, Entry.IsUnreadableElement, Entry.IsLegacyNodeTree);
+    public StatusLabelKind Status =>
+        Entry.Kind == UndisplayableDataKind.DeserializationFailed ? StatusLabelKind.Critical : StatusLabelKind.Caution;
     public bool CanLocate => Entry.Scene is not null;
     public bool IsRecoveryProtected => Entry.IsRecoveryProtected;
     public string? TypeName => Entry.TypeName;
@@ -32,8 +33,10 @@ public sealed class UndisplayableDataRow
     public string? ErrorMessage => Entry.ErrorMessage;
     public string? SourceFilePath => Entry.SourceFilePath;
     public bool HasPreview => Entry.HasPreview;
-    public string PreviewLabel => Entry.IsUnreadableElement
-        ? UndisplayableDataStrings.OriginalFileContents : UndisplayableDataStrings.JsonPreview;
+    public string PreviewLabel =>
+        Entry.IsUnreadableElement
+            ? UndisplayableDataStrings.OriginalFileContents
+            : UndisplayableDataStrings.JsonPreview;
     public ReactivePropertySlim<bool> IsExpanded { get; } = new();
     public ReactivePropertySlim<string?> Preview { get; } = new();
 
@@ -41,12 +44,12 @@ public sealed class UndisplayableDataRow
 
     internal void RefreshLoadedPreview()
     {
-        if (Preview.Value is not null && Entry.Json is not null) Preview.Value = Entry.GetPreview();
+        if (Preview.Value is not null && Entry.Json is not null)
+            Preview.Value = Entry.GetPreview();
     }
 
-    internal bool Matches(UndisplayableDataEntry entry)
-        => (Entry with { UnknownKeys = entry.UnknownKeys }) == entry
-           && Entry.UnknownKeys.SequenceEqual(entry.UnknownKeys);
+    internal bool Matches(UndisplayableDataEntry entry) =>
+        (Entry with { UnknownKeys = entry.UnknownKeys }) == entry && Entry.UnknownKeys.SequenceEqual(entry.UnknownKeys);
 }
 
 public sealed class UndisplayableDataViewModel : IToolContext
@@ -62,26 +65,33 @@ public sealed class UndisplayableDataViewModel : IToolContext
         _scene = scene;
         _navigator = navigator;
 
-        var projects = Observable.Merge(
+        var projects = Observable
+            .Merge(
                 Observable.FromEventPattern<HierarchyAttachmentEventArgs>(
-                    handler => scene.AttachedToHierarchy += handler, handler => scene.AttachedToHierarchy -= handler),
+                    handler => scene.AttachedToHierarchy += handler,
+                    handler => scene.AttachedToHierarchy -= handler
+                ),
                 Observable.FromEventPattern<HierarchyAttachmentEventArgs>(
-                    handler => scene.DetachedFromHierarchy += handler, handler => scene.DetachedFromHierarchy -= handler))
+                    handler => scene.DetachedFromHierarchy += handler,
+                    handler => scene.DetachedFromHierarchy -= handler
+                )
+            )
             .ObserveOnUIDispatcher()
             .Select(_ => scene.FindHierarchicalParent<Project>())
             .StartWith(scene.FindHierarchicalParent<Project>())
             .DistinctUntilChanged();
 
-        var edits = projects.CombineLatest(CurrentSceneOnly, (project, currentOnly) => currentOnly ? null : project)
+        var edits = projects
+            .CombineLatest(CurrentSceneOnly, (project, currentOnly) => currentOnly ? null : project)
             .Select(WatchScope)
             .Switch();
-        var history = editor.GetService<HistoryManager>()?.StateChanged.Select(_ => Unit.Default) ?? Observable.Empty<Unit>();
+        var history = editor.GetService<HistoryManager>()?.StateChanged.Select(_ => Unit.Default)
+            ?? Observable.Empty<Unit>();
         var editRefreshes = edits.Skip(1).Merge(history).Throttle(TimeSpan.FromMilliseconds(250));
         // Refresh immediately on selection, then watch edits only while this tab is selected.
         // Switching to the empty stream also cancels any pending throttled refresh.
-        IsSelected.Select(selected => selected
-                ? editRefreshes.StartWith(Unit.Default)
-                : Observable.Empty<Unit>())
+        IsSelected
+            .Select(selected => selected ? editRefreshes.StartWith(Unit.Default) : Observable.Empty<Unit>())
             .Switch()
             .ObserveOnUIDispatcher()
             .Where(_ => IsSelected.Value)
@@ -93,7 +103,8 @@ public sealed class UndisplayableDataViewModel : IToolContext
 
     public ToolTabExtension Extension => UndisplayableDataTabExtension.Instance;
     public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
-    public IReadOnlyReactiveProperty<string> Header { get; } = new ReactivePropertySlim<string>(UndisplayableDataStrings.Title);
+    public IReadOnlyReactiveProperty<string> Header { get; } =
+        new ReactivePropertySlim<string>(UndisplayableDataStrings.Title);
     public ReactivePropertySlim<IReadOnlyList<UndisplayableDataRow>> Rows { get; } = new([]);
     public ReactivePropertySlim<bool> CurrentSceneOnly { get; } = new();
     public ReactivePropertySlim<bool> HasProject { get; } = new();
@@ -102,15 +113,17 @@ public sealed class UndisplayableDataViewModel : IToolContext
 
     public void Refresh()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         Project? project = _scene.FindHierarchicalParent<Project>();
         HasProject.Value = project is not null;
         IReadOnlyList<UndisplayableDataEntry> entries;
         try
         {
-            entries = project is not null && !CurrentSceneOnly.Value
-                ? UndisplayableDataScanner.Scan(project, _scene)
-                : UndisplayableDataScanner.Scan(_scene);
+            entries =
+                project is not null && !CurrentSceneOnly.Value
+                    ? UndisplayableDataScanner.Scan(project, _scene)
+                    : UndisplayableDataScanner.Scan(_scene);
             ScanFailed.Value = false;
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
@@ -160,7 +173,8 @@ public sealed class UndisplayableDataViewModel : IToolContext
                 rows[i] = new(entry);
             }
         }
-        if (!oldRows.SequenceEqual(rows)) Rows.Value = rows;
+        if (!oldRows.SequenceEqual(rows))
+            Rows.Value = rows;
         IsEmpty.Value = entries.Count == 0 && !ScanFailed.Value;
     }
 
@@ -182,36 +196,48 @@ public sealed class UndisplayableDataViewModel : IToolContext
         UndisplayableDataKind Kind,
         CoreObject? TargetObject,
         string? PropertyName,
-        string Breadcrumb)
+        string Breadcrumb
+    )
     {
-        public static RowLookupKey From(UndisplayableDataEntry entry)
-            => new(entry.Kind, entry.TargetObject, entry.PropertyName, entry.Breadcrumb);
+        public static RowLookupKey From(UndisplayableDataEntry entry) =>
+            new(entry.Kind, entry.TargetObject, entry.PropertyName, entry.Breadcrumb);
     }
 
     public void Locate(UndisplayableDataRow row)
     {
-        if (!_disposed && row.CanLocate) _navigator.Locate(row.Entry);
+        if (!_disposed && row.CanLocate)
+            _navigator.Locate(row.Entry);
     }
 
     private IObservable<Unit> WatchScope(Project? project)
     {
-        if (project is null) return WatchScene(_scene).StartWith(Unit.Default);
-        return project.Items.CollectionChangedAsObservable()
+        if (project is null)
+            return WatchScene(_scene).StartWith(Unit.Default);
+        return project
+            .Items.CollectionChangedAsObservable()
             .Select(_ => Unit.Default)
             .StartWith(Unit.Default)
             .Select(_ => project.Items.OfType<Scene>().Distinct().Select(WatchScene).Merge().StartWith(Unit.Default))
             .Switch();
     }
 
-    private static IObservable<Unit> WatchScene(Scene scene)
-        => Observable.Merge(
-            Observable.FromEventPattern(
-                handler => scene.Edited += handler, handler => scene.Edited -= handler).Select(_ => Unit.Default),
+    private static IObservable<Unit> WatchScene(Scene scene) =>
+        Observable.Merge(
+            Observable
+                .FromEventPattern(handler => scene.Edited += handler, handler => scene.Edited -= handler)
+                .Select(_ => Unit.Default),
             ObservableItems.Changed(scene.Name),
-            ObservableItems.WatchItems(scene.Layers, layer => Observable.Merge(
-                ObservableItems.Changed(layer.Name), ObservableItems.Changed(layer.ZIndex))).Skip(1),
-            ObservableItems.WatchItems(scene.Markers, marker => Observable.Merge(
-                ObservableItems.Changed(marker.Name), ObservableItems.Changed(marker.Time))).Skip(1));
+            ObservableItems
+                .WatchItems(scene.Layers, layer =>
+                    Observable.Merge(ObservableItems.Changed(layer.Name), ObservableItems.Changed(layer.ZIndex))
+                )
+                .Skip(1),
+            ObservableItems
+                .WatchItems(scene.Markers, marker =>
+                    Observable.Merge(ObservableItems.Changed(marker.Name), ObservableItems.Changed(marker.Time))
+                )
+                .Skip(1)
+        );
 
     public void Dispose()
     {
@@ -227,6 +253,8 @@ public sealed class UndisplayableDataViewModel : IToolContext
     }
 
     public object? GetService(Type serviceType) => null;
+
     public void WriteToJson(JsonObject json) { }
+
     public void ReadFromJson(JsonObject json) { }
 }

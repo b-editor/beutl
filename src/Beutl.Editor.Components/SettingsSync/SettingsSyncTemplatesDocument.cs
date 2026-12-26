@@ -43,8 +43,10 @@ internal sealed partial class SettingsSyncTemplatesDocument : SettingsSyncCompos
     internal const string NameProperty = "name";
     internal const string HashProperty = "hash";
     internal const string DocumentProperty = "document";
+
     // The hash of the file a part was made from, when the part is that file without its preview.
     internal const string SourceHashProperty = "sourceHash";
+
     // Only in the home's copy: the name the template's file has here, when it is another than the entry's.
     internal const string FileProperty = "file";
     internal const string TextProperty = "text";
@@ -58,6 +60,7 @@ internal sealed partial class SettingsSyncTemplatesDocument : SettingsSyncCompos
     private readonly bool _watch;
     private readonly object _gate = new();
     private readonly List<FileSystemWatcher> _watchers = [];
+
     // The template files as this process saw them when it last synced, with what it wrote since. Null when it has not
     // synced, or when its last sync failed. Guarded by _gate, as the fields below.
     private Dictionary<string, FileStamp>? _seen;
@@ -67,7 +70,11 @@ internal sealed partial class SettingsSyncTemplatesDocument : SettingsSyncCompos
     private bool _disposed;
 
     // watch is off in tests, which tell the document of a change themselves: a watcher would start cycles of its own.
-    public SettingsSyncTemplatesDocument(string objectTemplatesDirectory, string nodeTemplatesDirectory, bool watch = true)
+    public SettingsSyncTemplatesDocument(
+        string objectTemplatesDirectory,
+        string nodeTemplatesDirectory,
+        bool watch = true
+    )
     {
         _objects = new TemplateFolder(Path.GetFullPath(objectTemplatesDirectory), IsObject: true);
         _nodes = new TemplateFolder(Path.GetFullPath(nodeTemplatesDirectory), IsObject: false);
@@ -102,8 +109,9 @@ internal sealed partial class SettingsSyncTemplatesDocument : SettingsSyncCompos
 
         lock (_gate)
         {
-            return _seen is null || _seen.Count != now.Count
-                                 || now.Any(pair => !_seen.TryGetValue(pair.Key, out FileStamp seen) || seen != pair.Value);
+            return _seen is null
+                || _seen.Count != now.Count
+                || now.Any(pair => !_seen.TryGetValue(pair.Key, out FileStamp seen) || seen != pair.Value);
         }
     }
 
@@ -136,7 +144,9 @@ internal sealed partial class SettingsSyncTemplatesDocument : SettingsSyncCompos
     }
 
     public override async Task<SettingsSyncCompositeResult> SyncAsync(
-        SettingsSyncCompositeSession session, CancellationToken cancellationToken)
+        SettingsSyncCompositeSession session,
+        CancellationToken cancellationToken
+    )
     {
         lock (_gate)
             _syncing = true;
@@ -152,11 +162,11 @@ internal sealed partial class SettingsSyncTemplatesDocument : SettingsSyncCompos
                 }
                 // Another environment wrote the index since it was read here. The parts that went up stay, and the next
                 // attempt finds them there.
-                catch (SettingsSyncException ex) when (ex.Kind == SettingsSyncErrorKind.Conflict
-                                                       && ex.Document == DocumentName
-                                                       && attempt < SettingsSyncService.MaxConflictRetries)
-                {
-                }
+                catch (SettingsSyncException ex)
+                    when (ex.Kind == SettingsSyncErrorKind.Conflict
+                        && ex.Document == DocumentName
+                        && attempt < SettingsSyncService.MaxConflictRetries
+                    ) { }
             }
         }
         catch
@@ -183,7 +193,9 @@ internal sealed partial class SettingsSyncTemplatesDocument : SettingsSyncCompos
     }
 
     private async Task<SettingsSyncCompositeResult> SyncOnceAsync(
-        SettingsSyncCompositeSession session, CancellationToken cancellationToken)
+        SettingsSyncCompositeSession session,
+        CancellationToken cancellationToken
+    )
     {
         SettingsSyncRemoteDocument? remote = await session.ReadAsync(cancellationToken).ConfigureAwait(false);
         // Turning sync on starts from nothing: what this home synced before it was turned off tells no edit from then.
@@ -237,8 +249,12 @@ internal sealed partial class SettingsSyncTemplatesDocument : SettingsSyncCompos
             {
                 // A missing folder is never made here. To the scan a folder that is gone tells nothing of its templates,
                 // while an empty one tells that all of them were removed, which a sync would then do in the cloud.
-                if (!Directory.Exists(folder.Root)
-                    || _watchers.Exists(watcher => string.Equals(watcher.Path, folder.Root, StringComparison.OrdinalIgnoreCase)))
+                if (
+                    !Directory.Exists(folder.Root)
+                    || _watchers.Exists(watcher =>
+                        string.Equals(watcher.Path, folder.Root, StringComparison.OrdinalIgnoreCase)
+                    )
+                )
                 {
                     continue;
                 }
@@ -283,15 +299,17 @@ internal sealed partial class SettingsSyncTemplatesDocument : SettingsSyncCompos
             _checkQueued = true;
         }
 
-        _ = Task.Delay(s_watchDelay).ContinueWith(
-            _ =>
-            {
-                lock (_gate)
-                    _checkQueued = false;
+        _ = Task.Delay(s_watchDelay)
+            .ContinueWith(
+                _ =>
+                {
+                    lock (_gate)
+                        _checkQueued = false;
 
-                CheckForLocalChanges();
-            },
-            TaskScheduler.Default);
+                    CheckForLocalChanges();
+                },
+                TaskScheduler.Default
+            );
     }
 
     // A part's content: the file's text and nothing else.

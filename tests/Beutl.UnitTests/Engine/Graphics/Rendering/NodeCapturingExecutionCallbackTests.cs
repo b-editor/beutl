@@ -11,8 +11,7 @@ namespace Beutl.UnitTests.Engine.Graphics.Rendering;
 [TestFixture]
 public sealed class NodeCapturingExecutionCallbackTests
 {
-    private const string ScalingSource =
-        """
+    private const string ScalingSource = """
         uniform float amount;
 
         half4 apply(half4 color) {
@@ -44,7 +43,8 @@ public sealed class NodeCapturingExecutionCallbackTests
                 second,
                 Is.Not.EqualTo(first),
                 "the shared plan must be re-run over the second node's own value, not replayed from the "
-                + "first node's");
+                    + "first node's"
+            );
         });
     }
 
@@ -82,7 +82,8 @@ public sealed class NodeCapturingExecutionCallbackTests
                 renderer.StructuralPlanCacheStatistics.Compilations,
                 Is.EqualTo(1),
                 "what an execution callback reads off its own node is request data; a second node of the "
-                + "same type must re-run the compiled plan rather than compile a second one");
+                    + "same type must re-run the compiled plan rather than compile a second one"
+            );
             Assert.That(renderer.StructuralPlanCacheStatistics.Hits, Is.GreaterThan(0));
         });
     }
@@ -106,7 +107,8 @@ public sealed class NodeCapturingExecutionCallbackTests
                 renderer.StructuralPlanCacheStatistics.Compilations,
                 Is.EqualTo(2),
                 "a request-local callback closes over a recording, so it must keep compiling a plan of "
-                + "its own rather than inherit the sharing a node-bound callback earns");
+                    + "its own rather than inherit the sharing a node-bound callback earns"
+            );
         });
     }
 
@@ -137,28 +139,33 @@ public sealed class NodeCapturingExecutionCallbackTests
 
         object boundToFirst = RenderDescriptionValidation.StructuralIdentityOfExecution(first.CreateDrawing());
         object boundToSecond = RenderDescriptionValidation.StructuralIdentityOfExecution(second.CreateDrawing());
-        object otherDeclaration =
-            RenderDescriptionValidation.StructuralIdentityOfExecution(first.CreateOtherDrawing());
+        object otherDeclaration = RenderDescriptionValidation.StructuralIdentityOfExecution(first.CreateOtherDrawing());
         object aClosure = RenderDescriptionValidation.StructuralIdentityOfExecution(closesOverALocal);
         object aStatic = RenderDescriptionValidation.StructuralIdentityOfExecution(NoOp);
 
         Assert.Multiple(() =>
         {
             Assert.That(boundToFirst, Is.InstanceOf<MethodInfo>());
-            Assert.That(boundToSecond, Is.EqualTo(boundToFirst),
-                "two nodes of one type declare one execution callback and share the shape of its work");
-            Assert.That(otherDeclaration, Is.Not.EqualTo(boundToFirst),
-                "two declarations stay two identities");
-            Assert.That(aClosure, Is.SameAs(closesOverALocal),
-                "a display class is what it closed over, so the delegate has to keep separating it");
-            Assert.That(aStatic, Is.SameAs((Delegate)NoOp),
-                "a static callback is already one cached delegate per declaration");
+            Assert.That(
+                boundToSecond,
+                Is.EqualTo(boundToFirst),
+                "two nodes of one type declare one execution callback and share the shape of its work"
+            );
+            Assert.That(otherDeclaration, Is.Not.EqualTo(boundToFirst), "two declarations stay two identities");
+            Assert.That(
+                aClosure,
+                Is.SameAs(closesOverALocal),
+                "a display class is what it closed over, so the delegate has to keep separating it"
+            );
+            Assert.That(
+                aStatic,
+                Is.SameAs((Delegate)NoOp),
+                "a static callback is already one cached delegate per declaration"
+            );
         });
     }
 
-    private static void NoOp()
-    {
-    }
+    private static void NoOp() { }
 
     private static ushort[] ReadPixels(RenderNodeRenderer renderer)
     {
@@ -166,14 +173,18 @@ public sealed class NodeCapturingExecutionCallbackTests
         return rasterization.Bitmap!.GetPixelSpan<ushort>().ToArray();
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode root)
-        => new(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_domain,
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode root) =>
+        new(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_domain,
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     /// <summary>A source whose drawing reads the level the node holds.</summary>
     private sealed class PaintingNode(byte level) : RenderNode
@@ -190,19 +201,20 @@ public sealed class NodeCapturingExecutionCallbackTests
 
         public Action CreateOtherDrawing() => () => Consume((byte)(Level + 1));
 
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.PaintedSource(
-                0,
-                draw: (canvas, _, _, _) => canvas.Clear(Color.FromArgb(255, Level, 0, 0)),
-                fill: null,
-                pen: null,
-                outputBounds: s_sourceBounds,
-                hitTest: RenderHitTestContract.OutputBounds,
-                scale: RenderScaleContract.Vector));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(
+                context.PaintedSource(
+                    0,
+                    draw: (canvas, _, _, _) => canvas.Clear(Color.FromArgb(255, Level, 0, 0)),
+                    fill: null,
+                    pen: null,
+                    outputBounds: s_sourceBounds,
+                    hitTest: RenderHitTestContract.OutputBounds,
+                    scale: RenderScaleContract.Vector
+                )
+            );
 
-        private static void Consume(byte value)
-        {
-        }
+        private static void Consume(byte value) { }
     }
 
     /// <summary>A shader stage whose uniform binder reads the scale the node holds.</summary>
@@ -212,24 +224,24 @@ public sealed class NodeCapturingExecutionCallbackTests
 
         public override void Process(RenderNodeContext context)
         {
-            RenderFragmentHandle source = context.OpaqueSource(OpaqueRenderDescription.CreateRequestLocal(
-                static session =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
-                    output.Canvas.Use(static canvas => canvas.Clear(Colors.White));
-                    session.Publish(output);
-                },
-                OpaqueRenderBoundsContract.Source(s_sourceBounds),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale));
+            RenderFragmentHandle source = context.OpaqueSource(
+                OpaqueRenderDescription.CreateRequestLocal(
+                    static session =>
+                    {
+                        using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
+                        output.Canvas.Use(static canvas => canvas.Clear(Colors.White));
+                        session.Publish(output);
+                    },
+                    OpaqueRenderBoundsContract.Source(s_sourceBounds),
+                    RenderHitTestContract.OutputBounds,
+                    RenderValueCardinality.Single,
+                    RenderScaleContract.MaterializeAtWorkingScale
+                )
+            );
 
-            ShaderDescription description = ShaderDescription.CurrentPixel(
-                ScalingSource,
-                builder => builder.Uniform<float>(
-                    "amount",
-                    1f,
-                    (writer, value, _) => writer.Set(value * Scale)));
+            ShaderDescription description = ShaderDescription.CurrentPixel(ScalingSource, builder =>
+                builder.Uniform<float>("amount", 1f, (writer, value, _) => writer.Set(value * Scale))
+            );
 
             context.Publish(context.Shader(source, description));
         }
@@ -241,17 +253,22 @@ public sealed class NodeCapturingExecutionCallbackTests
         public override void Process(RenderNodeContext context)
         {
             Rect local = bounds;
-            context.Publish(context.OpaqueSource(OpaqueRenderDescription.CreateRequestLocal(
-                session =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
-                    output.Canvas.Use(canvas => canvas.Clear(Color.FromArgb(255, (byte)local.Width, 0, 0)));
-                    session.Publish(output);
-                },
-                OpaqueRenderBoundsContract.Source(local),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale)));
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.CreateRequestLocal(
+                        session =>
+                        {
+                            using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
+                            output.Canvas.Use(canvas => canvas.Clear(Color.FromArgb(255, (byte)local.Width, 0, 0)));
+                            session.Publish(output);
+                        },
+                        OpaqueRenderBoundsContract.Source(local),
+                        RenderHitTestContract.OutputBounds,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.MaterializeAtWorkingScale
+                    )
+                )
+            );
         }
     }
 }

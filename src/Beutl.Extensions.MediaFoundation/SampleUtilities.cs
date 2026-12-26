@@ -1,13 +1,14 @@
 ﻿// https://github.com/amate/MFVideoReader
 
 using System.Diagnostics;
-
 using Vortice.MediaFoundation;
 
 #if MF_BUILD_IN
 namespace Beutl.Embedding.MediaFoundation.Decoding;
+
 #else
 namespace Beutl.Extensions.MediaFoundation.Decoding;
+
 #endif
 
 public class SampleUtilities
@@ -50,7 +51,8 @@ public class SampleUtilities
                                 (void*)(scan0 + (nint)y * pitch),
                                 (void*)(buf + (nint)y * rowBytes),
                                 rowBytes,
-                                rowBytes);
+                                rowBytes
+                            );
                         }
                     }
                 }

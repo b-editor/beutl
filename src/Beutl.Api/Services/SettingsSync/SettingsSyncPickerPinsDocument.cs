@@ -59,8 +59,11 @@ internal sealed class SettingsSyncPickerPinsDocument : SettingsSyncDocument, ISe
     }
 
     public override JsonObject Merge(
-        JsonObject? cloud, JsonObject local, IReadOnlyList<SettingsSyncOutboxEntry> pending,
-        SettingsSyncMergeContext context)
+        JsonObject? cloud,
+        JsonObject local,
+        IReadOnlyList<SettingsSyncOutboxEntry> pending,
+        SettingsSyncMergeContext context
+    )
     {
         JsonObject content = CopyOrCreate(cloud);
         JsonObject pins = GetOrAddObject(content, PinsProperty);
@@ -92,7 +95,10 @@ internal sealed class SettingsSyncPickerPinsDocument : SettingsSyncDocument, ISe
     }
 
     public override SettingsSyncApplyResult Apply(
-        JsonObject content, SettingsSyncMergeContext context, IReadOnlySet<string> keep)
+        JsonObject content,
+        SettingsSyncMergeContext context,
+        IReadOnlySet<string> keep
+    )
     {
         try
         {
@@ -132,7 +138,10 @@ internal sealed class SettingsSyncPickerPinsDocument : SettingsSyncDocument, ISe
     public bool IsFilePart(JsonObject part) => part[PinsProperty] is JsonObject;
 
     // The names here stay, in their order, and the file's names that are not here follow them.
-    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(
+        JsonObject part,
+        SettingsSyncFileImportContext context
+    )
     {
         var changes = new List<SettingsSyncLocalChange>();
         JsonObject pins = part[PinsProperty] as JsonObject ?? [];
@@ -185,10 +194,14 @@ internal sealed class SettingsSyncPickerPinsDocument : SettingsSyncDocument, ISe
     }
 
     // The names of a list. Anything else in it, which no picker writes, is left out.
-    private static string[] Names(JsonArray? list)
-        => list is null
+    private static string[] Names(JsonArray? list) =>
+        list is null
             ? []
-            : [.. list.Select(item => item is JsonValue value && value.TryGetValue(out string? name) ? name : null).OfType<string>()];
+            :
+            [
+                .. list.Select(item => item is JsonValue value && value.TryGetValue(out string? name) ? name : null)
+                    .OfType<string>(),
+            ];
 
     private static JsonArray ToJson(IEnumerable<string> names) => new([.. names.Select(name => (JsonNode)name)]);
 }

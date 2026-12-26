@@ -25,8 +25,16 @@ public sealed class ProjectAssetToolsTests
         string missing = Path.Combine(Path.GetDirectoryName(external)!, "missing.png");
         string inside = WriteImage(Path.Combine(root, "resources", "used.png"));
         string unused = WriteImage(Path.Combine(root, "resources", "unused.png"));
-        string quarantined = WriteImage(Path.Combine(root, EditorConstants.BeutlFolder, "asset-trash",
-            session.Project.Id.Value.ToString("N"), Guid.NewGuid().ToString("N"), "quarantined.png"));
+        string quarantined = WriteImage(
+            Path.Combine(
+                root,
+                EditorConstants.BeutlFolder,
+                "asset-trash",
+                session.Project.Id.Value.ToString("N"),
+                Guid.NewGuid().ToString("N"),
+                "quarantined.png"
+            )
+        );
         var shared = ImageSource.Open(external);
         Element first = AddImage(session.Scene, "first.belm", shared);
         Element second = AddImage(session.Scene, "second.belm", shared);
@@ -65,8 +73,10 @@ public sealed class ProjectAssetToolsTests
         string external = WriteImage(Path.Combine(TestWorkspace.CreateDirectory(), "clip.png"));
         string original = WriteImage(Path.Combine(root, "resources", "clip.png"), SKColors.Green);
         byte[] originalBytes = File.ReadAllBytes(original);
-        Scene other = ProjectOperations.AddScene(session.Project,
-            new SceneCreateOptions(64, 64, TimeSpan.Zero, TimeSpan.FromSeconds(3), "Other"));
+        Scene other = ProjectOperations.AddScene(
+            session.Project,
+            new SceneCreateOptions(64, 64, TimeSpan.Zero, TimeSpan.FromSeconds(3), "Other")
+        );
         Element first = AddImage(session.Scene, "first.belm", ImageSource.Open(external));
         Element second = AddImage(other, "second.belm", ImageSource.Open(external));
         session.History.Commit("Add clips");
@@ -85,8 +95,10 @@ public sealed class ProjectAssetToolsTests
             Assert.That(File.ReadAllBytes(original), Is.EqualTo(originalBytes));
             Assert.That(SourcePath(first), Is.EqualTo(collected));
             Assert.That(SourcePath(second), Is.EqualTo(collected));
-            Assert.That(reopened.Items.OfType<Scene>().SelectMany(scene => scene.Children).Select(SourcePath),
-                Is.EqualTo(new[] { collected, collected }));
+            Assert.That(
+                reopened.Items.OfType<Scene>().SelectMany(scene => scene.Children).Select(SourcePath),
+                Is.EqualTo(new[] { collected, collected })
+            );
             Assert.That(session.History.UndoCount, Is.EqualTo(historyCount));
             Assert.That(() => session.Save(skipConflictCheck: false), Throws.Nothing);
         });
@@ -102,16 +114,22 @@ public sealed class ProjectAssetToolsTests
         session.Save(skipConflictCheck: false);
         var before = ReadFiles(root);
 
-        var added = Success(ToolResultReader.Read<AddSceneResponse>(await server.Client.CallToolAsync("add_scene",
-            new Dictionary<string, object?>
-            {
-                ["session"] = session.SessionId,
-                ["width"] = 64,
-                ["height"] = 64,
-                ["start"] = "00:00:00",
-                ["duration"] = "00:00:03",
-                ["name"] = "Pending"
-            })));
+        var added = Success(
+            ToolResultReader.Read<AddSceneResponse>(
+                await server.Client.CallToolAsync(
+                    "add_scene",
+                    new Dictionary<string, object?>
+                    {
+                        ["session"] = session.SessionId,
+                        ["width"] = 64,
+                        ["height"] = 64,
+                        ["start"] = "00:00:00",
+                        ["duration"] = "00:00:03",
+                        ["name"] = "Pending",
+                    }
+                )
+            )
+        );
         string scenePath = session.Scene.Uri!.LocalPath;
         Assert.That(File.Exists(scenePath), Is.False);
 
@@ -125,13 +143,18 @@ public sealed class ProjectAssetToolsTests
         });
 
         Success(ToolResultReader.Read<SaveProjectResponse>(await server.Client.CallToolAsync("save_project")));
-        string destination = Success(await OrganizeAsync(server.Client, "collect", [external])).Files.Single().Destination!;
+        string destination = Success(await OrganizeAsync(server.Client, "collect", [external]))
+            .Files.Single()
+            .Destination!;
         Project reopened = CoreSerializer.RestoreFromUri<Project>(session.Project.Uri!);
         Assert.Multiple(() =>
         {
             Assert.That(SourcePath(element), Is.EqualTo(destination));
             Assert.That(File.Exists(scenePath), Is.True);
-            Assert.That(reopened.Items.OfType<Scene>().Select(scene => scene.Id.Value.ToString()), Does.Contain(added.SceneId));
+            Assert.That(
+                reopened.Items.OfType<Scene>().Select(scene => scene.Id.Value.ToString()),
+                Does.Contain(added.SceneId)
+            );
         });
     }
 
@@ -149,7 +172,11 @@ public sealed class ProjectAssetToolsTests
         session.Save(skipConflictCheck: false);
         var before = ReadFiles(root);
 
-        ToolResult<OrganizeProjectAssetsResponse> result = await OrganizeAsync(server.Client, "collect", [valid, damaged]);
+        ToolResult<OrganizeProjectAssetsResponse> result = await OrganizeAsync(
+            server.Client,
+            "collect",
+            [valid, damaged]
+        );
         Assert.Multiple(() =>
         {
             Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
@@ -169,18 +196,26 @@ public sealed class ProjectAssetToolsTests
         Element element = AddImage(session.Scene, "clip.belm", ImageSource.Open(path));
         session.Save(skipConflictCheck: false);
         var before = ReadFiles(root);
-        var tools = new ProjectAssetTools(server.Services.GetRequiredService<AgentSessionManager>(),
-            server.Services.GetRequiredService<IProjectSessionGateway>(), server.Services.GetRequiredService<DecoderRegistry>());
+        var tools = new ProjectAssetTools(
+            server.Services.GetRequiredService<AgentSessionManager>(),
+            server.Services.GetRequiredService<IProjectSessionGateway>(),
+            server.Services.GetRequiredService<DecoderRegistry>()
+        );
         bool reachedProjectWrite = false;
 
         // The project write has already staged the relinked sidecars. A source change during
         // this final write fails the commit checks and rolls back all document replacements.
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, file) =>
-               {
-                   if (step != StorageWriteStep.Replace || file != session.Project.Uri!.LocalPath) return;
-                   reachedProjectWrite = true;
-                   File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path).AddMinutes(-1));
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, file) =>
+                {
+                    if (step != StorageWriteStep.Replace || file != session.Project.Uri!.LocalPath)
+                        return;
+                    reachedProjectWrite = true;
+                    File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path).AddMinutes(-1));
+                }
+            )
+        )
         {
             ToolResult<OrganizeProjectAssetsResponse> result = await tools.OrganizeProjectAssets("collect", [path]);
             Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
@@ -208,8 +243,10 @@ public sealed class ProjectAssetToolsTests
         session.Save(skipConflictCheck: false);
         var before = ReadFiles(root);
 
-        Assert.That((await OrganizeAsync(server.Client, "quarantine", [first, used])).Error?.Code,
-            Is.EqualTo(ErrorCode.ValidationRejected));
+        Assert.That(
+            (await OrganizeAsync(server.Client, "quarantine", [first, used])).Error?.Code,
+            Is.EqualTo(ErrorCode.ValidationRejected)
+        );
         Assert.That(ReadFiles(root), Is.EqualTo(before));
         var moved = Success(await OrganizeAsync(server.Client, "quarantine", [first, second])).Files;
         string firstInTrash = moved.Single(change => change.Path == first).Destination!;
@@ -224,14 +261,24 @@ public sealed class ProjectAssetToolsTests
 
         WriteImage(second, SKColors.Blue);
         var occupied = ReadFiles(root);
-        Assert.That((await OrganizeAsync(server.Client, "restore", [firstInTrash, secondInTrash])).Error?.Code,
-            Is.EqualTo(ErrorCode.ValidationRejected));
-        Assert.That((await OrganizeAsync(server.Client, "delete", [firstInTrash, secondInTrash], confirmDelete: true))
-            .Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-        Assert.That((await OrganizeAsync(server.Client, "delete", [secondInTrash])).Error?.Code,
-            Is.EqualTo(ErrorCode.DestructiveIntent));
-        Assert.That((await OrganizeAsync(server.Client, "delete", [used], confirmDelete: true)).Error?.Code,
-            Is.EqualTo(ErrorCode.ValidationRejected));
+        Assert.That(
+            (await OrganizeAsync(server.Client, "restore", [firstInTrash, secondInTrash])).Error?.Code,
+            Is.EqualTo(ErrorCode.ValidationRejected)
+        );
+        Assert.That(
+            (await OrganizeAsync(server.Client, "delete", [firstInTrash, secondInTrash], confirmDelete: true))
+                .Error
+                ?.Code,
+            Is.EqualTo(ErrorCode.ValidationRejected)
+        );
+        Assert.That(
+            (await OrganizeAsync(server.Client, "delete", [secondInTrash])).Error?.Code,
+            Is.EqualTo(ErrorCode.DestructiveIntent)
+        );
+        Assert.That(
+            (await OrganizeAsync(server.Client, "delete", [used], confirmDelete: true)).Error?.Code,
+            Is.EqualTo(ErrorCode.ValidationRejected)
+        );
         Assert.That(ReadFiles(root), Is.EqualTo(occupied));
 
         var restored = Success(await OrganizeAsync(server.Client, "restore", [firstInTrash]));
@@ -257,7 +304,11 @@ public sealed class ProjectAssetToolsTests
         string second = Success(await OrganizeAsync(server.Client, "quarantine", [path])).Files.Single().Destination!;
         var before = ReadFiles(root);
 
-        ToolResult<OrganizeProjectAssetsResponse> result = await OrganizeAsync(server.Client, "restore", [first, second]);
+        ToolResult<OrganizeProjectAssetsResponse> result = await OrganizeAsync(
+            server.Client,
+            "restore",
+            [first, second]
+        );
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.False);
@@ -283,17 +334,26 @@ public sealed class ProjectAssetToolsTests
         });
     }
 
-    private static async Task<(FileEditingSession Session, string Root)> CreateProjectAsync(InProcessAgentToolkitServer server)
+    private static async Task<(FileEditingSession Session, string Root)> CreateProjectAsync(
+        InProcessAgentToolkitServer server
+    )
     {
         string root = TestWorkspace.CreateDirectory();
-        Success(ToolResultReader.Read<CreateProjectResponse>(await server.Client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = Path.Combine(root, "Assets.bep"),
-            ["width"] = 64,
-            ["height"] = 64,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:03"
-        })));
+        Success(
+            ToolResultReader.Read<CreateProjectResponse>(
+                await server.Client.CallToolAsync(
+                    "create_project",
+                    new Dictionary<string, object?>
+                    {
+                        ["path"] = Path.Combine(root, "Assets.bep"),
+                        ["width"] = 64,
+                        ["height"] = 64,
+                        ["frameRate"] = 30,
+                        ["duration"] = "00:00:03",
+                    }
+                )
+            )
+        );
         return ((FileEditingSession)server.Services.GetRequiredService<AgentSessionManager>().RequireSession(), root);
     }
 
@@ -304,7 +364,8 @@ public sealed class ProjectAssetToolsTests
         return element;
     }
 
-    private static string SourcePath(Element element) => ((SourceImage)element.Objects.Single()).Source.Value!.Uri.LocalPath;
+    private static string SourcePath(Element element) =>
+        ((SourceImage)element.Objects.Single()).Source.Value!.Uri.LocalPath;
 
     private static string WriteImage(string path, SKColor? color = null)
     {
@@ -317,16 +378,31 @@ public sealed class ProjectAssetToolsTests
         return path;
     }
 
-    private static Dictionary<string, byte[]> ReadFiles(string root)
-        => Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).ToDictionary(path => path, File.ReadAllBytes);
+    private static Dictionary<string, byte[]> ReadFiles(string root) =>
+        Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).ToDictionary(path => path, File.ReadAllBytes);
 
-    private static async Task<InspectProjectAssetsResponse> InspectAsync(McpClient client)
-        => Success(ToolResultReader.Read<InspectProjectAssetsResponse>(await client.CallToolAsync("inspect_project_assets")));
+    private static async Task<InspectProjectAssetsResponse> InspectAsync(McpClient client) =>
+        Success(
+            ToolResultReader.Read<InspectProjectAssetsResponse>(await client.CallToolAsync("inspect_project_assets"))
+        );
 
     private static async Task<ToolResult<OrganizeProjectAssetsResponse>> OrganizeAsync(
-        McpClient client, string action, string[] paths, bool confirmDelete = false)
-        => ToolResultReader.Read<OrganizeProjectAssetsResponse>(await client.CallToolAsync("organize_project_assets",
-            new Dictionary<string, object?> { ["action"] = action, ["paths"] = paths, ["confirmDelete"] = confirmDelete }));
+        McpClient client,
+        string action,
+        string[] paths,
+        bool confirmDelete = false
+    ) =>
+        ToolResultReader.Read<OrganizeProjectAssetsResponse>(
+            await client.CallToolAsync(
+                "organize_project_assets",
+                new Dictionary<string, object?>
+                {
+                    ["action"] = action,
+                    ["paths"] = paths,
+                    ["confirmDelete"] = confirmDelete,
+                }
+            )
+        );
 
     private static T Success<T>(ToolResult<T> result)
     {

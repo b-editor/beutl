@@ -14,10 +14,10 @@ public sealed class NestedEffectBrushLoweringTests
 {
     private static IEnumerable<TestCaseData> NestedEffects()
     {
-        yield return new TestCaseData(new Func<FilterEffect>(static () => new Blur()))
-            .SetArgDisplayNames("no brush");
-        yield return new TestCaseData(new Func<FilterEffect>(MakeDrawableBrushShadow))
-            .SetArgDisplayNames("drawable brush");
+        yield return new TestCaseData(new Func<FilterEffect>(static () => new Blur())).SetArgDisplayNames("no brush");
+        yield return new TestCaseData(new Func<FilterEffect>(MakeDrawableBrushShadow)).SetArgDisplayNames(
+            "drawable brush"
+        );
     }
 
     [TestCaseSource(nameof(NestedEffects))]
@@ -28,12 +28,17 @@ public sealed class NestedEffectBrushLoweringTests
             FilterEffectSegmentRenderFragmentPayload[] segments = SegmentsOf(graph);
             Assert.Multiple(() =>
             {
-                Assert.That(segments, Has.Length.EqualTo(1),
-                    "A nested effect must record as one segment however its brush draws.");
-                Assert.That(segments[0].StreamInputCount, Is.EqualTo(1),
-                    "A brush must not become a second stream input.");
-                Assert.That(graph.NestedRequests, Is.Empty,
-                    "A brush must not be hoisted into its own request.");
+                Assert.That(
+                    segments,
+                    Has.Length.EqualTo(1),
+                    "A nested effect must record as one segment however its brush draws."
+                );
+                Assert.That(
+                    segments[0].StreamInputCount,
+                    Is.EqualTo(1),
+                    "A brush must not become a second stream input."
+                );
+                Assert.That(graph.NestedRequests, Is.Empty, "A brush must not be hoisted into its own request.");
             });
         });
     }
@@ -43,20 +48,25 @@ public sealed class NestedEffectBrushLoweringTests
         using var root = new FilterEffectRenderNode(effect.ToResource(CompositionContext.Default));
         root.AddChild(new RectangleRenderNode(new Rect(0, 0, 40, 30), Brushes.Resource.White, null));
         using var owner = new RenderRequestOwner();
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            outputScale: 1,
-            maxWorkingScale: 1,
-            owner: owner));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                outputScale: 1,
+                maxWorkingScale: 1,
+                owner: owner
+            )
+        );
 
         assert(new RenderRequestRecorder(request).Record(root));
     }
 
-    private static FilterEffectSegmentRenderFragmentPayload[] SegmentsOf(RecordedRenderGraph graph)
-        => [.. graph.Fragments
-            .Where(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment)
-            .Select(static reference => (FilterEffectSegmentRenderFragmentPayload)reference.Payload!)];
+    private static FilterEffectSegmentRenderFragmentPayload[] SegmentsOf(RecordedRenderGraph graph) =>
+        [
+            .. graph
+                .Fragments.Where(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment)
+                .Select(static reference => (FilterEffectSegmentRenderFragmentPayload)reference.Payload!),
+        ];
 
     private static DelayAnimationEffect MakeDelayed(FilterEffect child)
     {

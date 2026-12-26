@@ -11,9 +11,11 @@ namespace Beutl.Editor.Components.TimelineTab.ViewModels;
 internal sealed class ElementKeyTimes : IDisposable
 {
     private readonly Element _element;
+
     // Adding or removing a key raises no Edited, so the keys of each animation the times were read from are watched.
-    private readonly Dictionary<IKeyFrameAnimation, NotifyCollectionChangedEventHandler> _watched =
-        new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<IKeyFrameAnimation, NotifyCollectionChangedEventHandler> _watched = new(
+        ReferenceEqualityComparer.Instance
+    );
     private bool _isStale = true;
     private bool _isQueued;
     private bool _isDisposed;
@@ -36,13 +38,15 @@ internal sealed class ElementKeyTimes : IDisposable
         set
         {
             field = value;
-            if (value && _isStale && !_isDisposed) Read();
+            if (value && _isStale && !_isDisposed)
+                Read();
         }
     }
 
     public void Dispose()
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
         _isDisposed = true;
         _element.Edited -= OnEdited;
         foreach ((IKeyFrameAnimation animation, NotifyCollectionChangedEventHandler handler) in _watched)
@@ -56,14 +60,16 @@ internal sealed class ElementKeyTimes : IDisposable
     private void Invalidate()
     {
         _isStale = true;
-        if (_isDisposed || !IsShown || _isQueued) return;
+        if (_isDisposed || !IsShown || _isQueued)
+            return;
 
         // One read for all the edits of a gesture or a transaction.
         _isQueued = true;
         Dispatcher.UIThread.Post(() =>
         {
             _isQueued = false;
-            if (_isStale && IsShown && !_isDisposed) Read();
+            if (_isStale && IsShown && !_isDisposed)
+                Read();
         });
     }
 
@@ -82,7 +88,8 @@ internal sealed class ElementKeyTimes : IDisposable
 
         foreach (IKeyFrameAnimation animation in found)
         {
-            if (_watched.ContainsKey(animation)) continue;
+            if (_watched.ContainsKey(animation))
+                continue;
 
             NotifyCollectionChangedEventHandler handler = (_, _) => Invalidate();
             animation.KeyFrames.CollectionChanged += handler;

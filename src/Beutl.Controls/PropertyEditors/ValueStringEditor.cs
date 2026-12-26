@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Reactive.Disposables;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -36,7 +35,8 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
             scrub: ScrubFromHeader,
             ended: () => ConfirmValue(_oldValue),
             canArm: _ => InnerTextBox is { } textBox && !DataValidationErrors.GetHasErrors(textBox),
-            beginOnPress: true);
+            beginOnPress: true
+        );
     }
 
     public TValue Value
@@ -44,9 +44,11 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
         get => _value;
         set
         {
-            if (SetAndRaise(ValuePropertyCore, ref _value, value)
+            if (
+                SetAndRaise(ValuePropertyCore, ref _value, value)
                 && (_editSource == null || _editSource != InnerTextBox)
-                && !IsTypingUnfinished)
+                && !IsTypingUnfinished
+            )
             {
                 // The text is the editor's own unless an edit already holds the source.
                 using var edit = new PropertyEditorEditScope(ref _editSource, _editSource ?? this);
@@ -63,7 +65,8 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     private protected abstract DirectPropertyBase<TValue> ValuePropertyCore { get; }
 
     // Whether the text being typed is no value yet, as "-" is, which a value that follows the playhead must not replace.
-    private bool IsTypingUnfinished => InnerTextBox is { IsKeyboardFocusWithin: true } box && DataValidationErrors.GetHasErrors(box);
+    private bool IsTypingUnfinished =>
+        InnerTextBox is { IsKeyboardFocusWithin: true } box && DataValidationErrors.GetHasErrors(box);
 
     public void Connect(IValueEditorContext<TValue> context)
     {
@@ -73,14 +76,19 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
 
     private TValue IncrementValue => _valueContext is { } context ? context.GetIncrementValue(Value) : Value;
 
-    private string FormatDisplayValue(TValue value)
-        => InnerTextBox?.IsKeyboardFocusWithin == true ? FormatFocusedValue(value) : FormatAtRest(value);
+    private string FormatDisplayValue(TValue value) =>
+        InnerTextBox?.IsKeyboardFocusWithin == true ? FormatFocusedValue(value) : FormatAtRest(value);
 
-    private string FormatFocusedValue(TValue value)
-        => Format(_valueContext is { } context && context.TryGetFocusedEditValue(out TValue? focusedValue) ? focusedValue : value);
+    private string FormatFocusedValue(TValue value) =>
+        Format(
+            _valueContext is { } context && context.TryGetFocusedEditValue(out TValue? focusedValue)
+                ? focusedValue
+                : value
+        );
 
     // The box of a field shares its row with a name, and a value that moves changes with each frame.
-    private string FormatAtRest(TValue value) => EditorStyle == PropertyEditorStyle.Field ? FormatShort(value) : Format(value);
+    private string FormatAtRest(TValue value) =>
+        EditorStyle == PropertyEditorStyle.Field ? FormatShort(value) : Format(value);
 
     private protected abstract string Format(TValue value);
 
@@ -93,7 +101,12 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
 
     private protected abstract TValue StepByWheel(TValue value, PointerWheelEventArgs e);
 
-    private protected virtual TValue Scrub(TValue value, ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e)
+    private protected virtual TValue Scrub(
+        TValue value,
+        ref HeaderScrubGesture scrub,
+        Visual header,
+        PointerEventArgs e
+    )
     {
         return value;
     }
@@ -157,20 +170,26 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     {
         _disposables.Clear();
         base.OnApplyTemplate(e);
-        if (InnerTextBox == null) return;
-        InnerTextBox.AddDisposableHandler(PointerWheelChangedEvent, OnTextBoxPointerWheelChanged, RoutingStrategies.Tunnel)
+        if (InnerTextBox == null)
+            return;
+        InnerTextBox
+            .AddDisposableHandler(PointerWheelChangedEvent, OnTextBoxPointerWheelChanged, RoutingStrategies.Tunnel)
             .DisposeWith(_disposables);
 
-        if (!_canScrub) return;
+        if (!_canScrub)
+            return;
 
         _headerDrag.SubscribeHeader(
-            e.NameScope.Find<TextBlock>("PART_HeaderTextBlock"), _disposables,
-            RoutingStrategies.Direct | RoutingStrategies.Bubble);
+            e.NameScope.Find<TextBlock>("PART_HeaderTextBlock"),
+            _disposables,
+            RoutingStrategies.Direct | RoutingStrategies.Bubble
+        );
     }
 
     private void ScrubFromHeader(ref HeaderScrubGesture gesture, Control header, PointerEventArgs e)
     {
-        if (InnerTextBox is not { IsKeyboardFocusWithin: false }) return;
+        if (InnerTextBox is not { IsKeyboardFocusWithin: false })
+            return;
 
         ApplyScrub(ref gesture, header, e);
         UpdateErrors();
@@ -178,7 +197,8 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
 
     protected override void OnTextBoxGotFocus(FocusChangedEventArgs e)
     {
-        if (InnerTextBox == null) return;
+        if (InnerTextBox == null)
+            return;
         _previewed = false;
         // The value can have followed the playhead while the box held a text that is no value.
         _oldValue = Value;
@@ -192,17 +212,20 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
 
     protected override void OnTextBoxLostFocus(RoutedEventArgs e)
     {
-        if (InnerTextBox == null) return;
+        if (InnerTextBox == null)
+            return;
         if (DataValidationErrors.GetHasErrors(InnerTextBox))
         {
             // The text stays to be corrected, but what was typed before it stopped parsing is an edit that ends here.
-            if (HasUnconfirmedEdit) ConfirmValue(_oldValue);
+            if (HasUnconfirmedEdit)
+                ConfirmValue(_oldValue);
             return;
         }
 
         using var edit = new PropertyEditorEditScope(ref _editSource, this);
         // The value can have followed the playhead while the box had the focus, which is no edit.
-        if (_previewed) ConfirmValue(_oldValue);
+        if (_previewed)
+            ConfirmValue(_oldValue);
         Text = FormatAtRest(Value);
     }
 
@@ -218,9 +241,11 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
 
     protected override void OnTextBoxTextChanged(string newValue, string oldValue)
     {
-        if (_editSource == null
+        if (
+            _editSource == null
             && InnerTextBox?.IsKeyboardFocusWithin == true
-            && TryParseEdit(newValue, oldValue, out TValue? newValue2, out TValue? oldValue2))
+            && TryParseEdit(newValue, oldValue, out TValue? newValue2, out TValue? oldValue2)
+        )
         {
             using var edit = new PropertyEditorEditScope(ref _editSource, InnerTextBox);
             Value = newValue2;
@@ -236,7 +261,8 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
         string newText,
         string oldText,
         [MaybeNullWhen(false)] out TValue newValue,
-        [MaybeNullWhen(false)] out TValue oldValue)
+        [MaybeNullWhen(false)] out TValue oldValue
+    )
     {
         if (TryParse(newText, out newValue))
         {
@@ -255,16 +281,20 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
 
     private void UpdateErrors()
     {
-        if (InnerTextBox == null) return;
+        if (InnerTextBox == null)
+            return;
         DataValidationMessages.UpdateInvalidString(InnerTextBox, TryParse(InnerTextBox.Text, out _));
     }
 
     private void OnTextBoxPointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (InnerTextBox == null) return;
-        if (!DataValidationErrors.GetHasErrors(InnerTextBox)
+        if (InnerTextBox == null)
+            return;
+        if (
+            !DataValidationErrors.GetHasErrors(InnerTextBox)
             && InnerTextBox.IsKeyboardFocusWithin
-            && TryParse(InnerTextBox.Text, out _))
+            && TryParse(InnerTextBox.Text, out _)
+        )
         {
             using var edit = new PropertyEditorEditScope(ref _editSource, this);
             ApplyValue(StepByWheel(IncrementValue, e));

@@ -30,11 +30,14 @@ internal sealed class SkyboxPass(IGraphicsContext context, IShaderCompiler shade
     public ITexture2D? Execute(Camera3D.Resource camera, Skybox3D.Resource skybox, float surfaceDensity)
     {
         float aspectRatio = (float)Width / Height;
-        Matrix4x4 projection = camera is OrthographicCamera.Resource
-            ? Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, aspectRatio, 1f, 2f)
-            : camera.GetProjectionMatrix(aspectRatio);
-        if (!Matrix4x4.Invert(projection, out var inverseProjection)
-            || !Matrix4x4.Invert(camera.GetViewMatrix(), out var inverseView))
+        Matrix4x4 projection =
+            camera is OrthographicCamera.Resource
+                ? Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, aspectRatio, 1f, 2f)
+                : camera.GetProjectionMatrix(aspectRatio);
+        if (
+            !Matrix4x4.Invert(projection, out var inverseProjection)
+            || !Matrix4x4.Invert(camera.GetViewMatrix(), out var inverseView)
+        )
             return null;
 
         inverseView.Translation = Vector3.Zero;

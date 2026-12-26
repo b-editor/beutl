@@ -54,7 +54,12 @@ public class DetectCutsPreviewTests
             Assert.That(model.Candidates, Has.Count.EqualTo(2), model.Status.Value);
 
             var view = new CutDetectionTabView { DataContext = tab };
-            var window = new Window { Content = view, Width = 900, Height = 430 };
+            var window = new Window
+            {
+                Content = view,
+                Width = 900,
+                Height = 430,
+            };
             window.Show();
             try
             {
@@ -117,13 +122,21 @@ public class DetectCutsPreviewTests
             var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var release = new ManualResetEventSlim();
             string written = markers ? ".scene" : ".belm";
-            using var faults = StorageWriteTransaction.InjectFaultsForTesting((step, target) =>
-            {
-                if (step != StorageWriteStep.Replace || !target.EndsWith(written, StringComparison.Ordinal)
-                    || !started.TrySetResult()) return;
-                if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
-                if (fail) throw new IOException("Injected save failure");
-            });
+            using var faults = StorageWriteTransaction.InjectFaultsForTesting(
+                (step, target) =>
+                {
+                    if (
+                        step != StorageWriteStep.Replace
+                        || !target.EndsWith(written, StringComparison.Ordinal)
+                        || !started.TrySetResult()
+                    )
+                        return;
+                    if (!release.Wait(TimeSpan.FromSeconds(15)))
+                        throw new TimeoutException();
+                    if (fail)
+                        throw new IOException("Injected save failure");
+                }
+            );
 
             Task applying = tab.ApplyAsync();
             try
@@ -146,9 +159,12 @@ public class DetectCutsPreviewTests
             Assert.Multiple(() =>
             {
                 Assert.That(model.IsBusy.Value || tab.IsApplying.Value, Is.False);
-                Assert.That(model.Status.Value, fail
-                    ? Does.StartWith(MessageStrings.UnableToSaveFile).And.Contain("Injected save failure")
-                    : Is.EqualTo(markers ? string.Format(Strings.CutDetection_MarkersAdded, 2) : Strings.Completed));
+                Assert.That(
+                    model.Status.Value,
+                    fail
+                        ? Does.StartWith(MessageStrings.UnableToSaveFile).And.Contain("Injected save failure")
+                        : Is.EqualTo(markers ? string.Format(Strings.CutDetection_MarkersAdded, 2) : Strings.Completed)
+                );
             });
         }
         finally
@@ -189,7 +205,12 @@ public class DetectCutsPreviewTests
             await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
 
             var view = new CutDetectionTabView { DataContext = tab };
-            var window = new Window { Content = view, Width = 900, Height = 430 };
+            var window = new Window
+            {
+                Content = view,
+                Width = 900,
+                Height = 430,
+            };
             window.Show();
             try
             {

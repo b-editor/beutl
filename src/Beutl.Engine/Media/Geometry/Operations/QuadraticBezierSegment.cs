@@ -13,13 +13,17 @@ public sealed partial class QuadraticBezierSegment : PathSegment
         ScanProperties<QuadraticBezierSegment>();
     }
 
-    public QuadraticBezierSegment(Point controlPoint, Point endPoint) : this()
+    public QuadraticBezierSegment(Point controlPoint, Point endPoint)
+        : this()
     {
         ControlPoint.Value = controlPoint;
         EndPoint.Value = endPoint;
     }
 
-    [Display(Name = nameof(GraphicsStrings.QuadraticBezierSegment_ControlPoint), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.QuadraticBezierSegment_ControlPoint),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<Point> ControlPoint { get; } = Property.CreateAnimatable<Point>();
 
     [Display(Name = nameof(GraphicsStrings.EndPoint), ResourceType = typeof(GraphicsStrings))]

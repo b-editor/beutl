@@ -23,6 +23,7 @@ internal sealed class FFmpegReaderIdleTracker : IDisposable
     private static readonly ILogger s_logger = Log.CreateLogger<FFmpegReaderIdleTracker>();
 
     private readonly Lock _lock = new();
+
     // Held strongly so that a reader which is never disposed is still suspended: its finalizer cannot
     // reach the worker, so dropping it here would leak the worker-side decoder for the process lifetime.
     private readonly HashSet<IIdleSuspendableReader> _readers = new(ReferenceEqualityComparer.Instance);
@@ -39,7 +40,8 @@ internal sealed class FFmpegReaderIdleTracker : IDisposable
         _sweepInterval = sweepInterval;
     }
 
-    public static FFmpegReaderIdleTracker Shared { get; } = new(FFmpegReaderIdlePolicy.DefaultLimits, TimeSpan.FromSeconds(1));
+    public static FFmpegReaderIdleTracker Shared { get; } =
+        new(FFmpegReaderIdlePolicy.DefaultLimits, TimeSpan.FromSeconds(1));
 
     internal int TrackedCount
     {
@@ -59,7 +61,10 @@ internal sealed class FFmpegReaderIdleTracker : IDisposable
             {
                 _timer ??= new Timer(
                     static state => ((FFmpegReaderIdleTracker)state!).OnTimer(),
-                    this, interval, interval);
+                    this,
+                    interval,
+                    interval
+                );
             }
         }
     }

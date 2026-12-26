@@ -24,7 +24,8 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
         InitializeComponent();
         AddHandler(KeyDownEvent, TabSwitcherOverlay.HandleKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, TabSwitcherOverlay.HandleKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
-        ((Avalonia.Controls.Primitives.PopupFlyoutBase)OpenNotificationsButton.Flyout!).Opening += OnNotificationsFlyoutOpening;
+        ((Avalonia.Controls.Primitives.PopupFlyoutBase)OpenNotificationsButton.Flyout!).Opening +=
+            OnNotificationsFlyoutOpening;
         if (MainView.UseMacOSTitleBarForTesting ?? OperatingSystem.IsMacOS())
             WindowTitleBarLayout.UseMacOSLayout(this, Titlebar, WindowIcon, MenuBar, NotificationPanel);
     }
@@ -73,11 +74,11 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
         }
 
         new WindowCommandHandlers(
-                this,
-                viewModel.Commands,
-                viewModel.Commands.Notifications,
-                viewModel.Main.ToolWindows)
-            .AddTo(_disposables);
+            this,
+            viewModel.Commands,
+            viewModel.Commands.Notifications,
+            viewModel.Main.ToolWindows
+        ).AddTo(_disposables);
         MainMenuBuilder.AddMenus(MenuBar, viewModel.MenuItems, _disposables);
         FollowEditor();
     }
@@ -86,10 +87,13 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
     {
         base.OnAttachedToVisualTree(e);
         // As in the main window.
-        if (TopLevel.GetTopLevel(this) is FAAppWindow window && !(MainView.UseMacOSTitleBarForTesting ?? OperatingSystem.IsMacOS()))
+        if (
+            TopLevel.GetTopLevel(this) is FAAppWindow window
+            && !(MainView.UseMacOSTitleBarForTesting ?? OperatingSystem.IsMacOS())
+        )
             WindowTitleBarLayout.ExtendIntoTitleBar(window, Titlebar, NotificationPanel);
     }
 
-    private void OnNotificationsFlyoutOpening(object? sender, EventArgs e)
-        => WindowTitleBarLayout.KeepEmptyFlyoutClosed(HiddenNotificationPanel, e);
+    private void OnNotificationsFlyoutOpening(object? sender, EventArgs e) =>
+        WindowTitleBarLayout.KeepEmptyFlyoutClosed(HiddenNotificationPanel, e);
 }

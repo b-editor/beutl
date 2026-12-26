@@ -22,9 +22,7 @@ public sealed class CustomEffectAllocatorSeamContractTests
         using (FilterEffect.Resource resource = new ProbeEffect(probe).ToResource(CompositionContext.Default))
         using (FilterEffectRenderNode node = CreateScene(resource, s_domain))
         using (var renderer = new RenderNodeRenderer(node, CreateRequest(), factory))
-        using (renderer.Rasterize())
-        {
-        }
+        using (renderer.Rasterize()) { }
 
         Assert.Multiple(() =>
         {
@@ -34,27 +32,31 @@ public sealed class CustomEffectAllocatorSeamContractTests
             Assert.That(
                 probe.SeamIntermediate,
                 Is.Not.Null,
-                "an executor minted by the context has to produce a flush buffer");
+                "an executor minted by the context has to produce a flush buffer"
+            );
             Assert.That(
                 factory.Created,
                 Has.Some.SameAs(probe.SeamIntermediate),
                 "the context-minted executor has to allocate its intermediate through the caller's factory, "
-                + "so the buffer shares a graphics context with the inputs it draws");
+                    + "so the buffer shares a graphics context with the inputs it draws"
+            );
 
             Assert.That(
                 probe.StandaloneIntermediate,
                 Is.Not.Null,
-                "an executor built through the public constructor still produces a flush buffer");
+                "an executor built through the public constructor still produces a flush buffer"
+            );
             Assert.That(
                 factory.Created,
                 Has.None.SameAs(probe.StandaloneIntermediate),
                 "the public constructor documents a standalone executor: it belongs to no render, so it "
-                + "self-allocates and this recording factory never sees the request");
+                    + "self-allocates and this recording factory never sees the request"
+            );
         });
     }
 
-    private static RenderNodeRenderRequest CreateRequest()
-        => new()
+    private static RenderNodeRenderRequest CreateRequest() =>
+        new()
         {
             Intent = RenderIntent.Preview,
             TargetDomain = s_domain,
@@ -69,8 +71,8 @@ public sealed class CustomEffectAllocatorSeamContractTests
     [SuppressResourceClassGeneration]
     private sealed partial class ProbeEffect(AllocationProbe probe) : FilterEffect
     {
-        private void ApplyEffect(FilterEffectContext context)
-            => context.CustomEffect(probe, static (p, ctx) => p.Run(ctx), static (_, bounds) => bounds);
+        private void ApplyEffect(FilterEffectContext context) =>
+            context.CustomEffect(probe, static (p, ctx) => p.Run(ctx), static (_, bounds) => bounds);
 
         public override Resource ToResource(CompositionContext context)
         {
@@ -84,8 +86,8 @@ public sealed class CustomEffectAllocatorSeamContractTests
         {
             public override FilterEffectRenderNode CreateRenderNode() => new(this);
 
-            protected override void ApplyTo(FilterEffectContext context)
-                => ((ProbeEffect)RequireOriginal()).ApplyEffect(context);
+            protected override void ApplyTo(FilterEffectContext context) =>
+                ((ProbeEffect)RequireOriginal()).ApplyEffect(context);
         }
     }
 
@@ -119,19 +121,17 @@ public sealed class CustomEffectAllocatorSeamContractTests
                     context.OutputScale,
                     context.WorkingScale,
                     context.MaxWorkingScale,
-                    context.TargetDomain);
+                    context.TargetDomain
+                );
 
             // A pending Skia filter forces Flush down the allocating path rather than letting it reuse the
             // target it already holds.
-            builder.AppendSkiaFilter(
-                4f,
-                executor,
-                static (sigma, input, _) => SKImageFilter.CreateBlur(sigma, sigma, input));
+            builder.AppendSkiaFilter(4f, executor, static (sigma, input, _) =>
+                SKImageFilter.CreateBlur(sigma, sigma, input)
+            );
             executor.Flush(false);
 
-            return executor.CurrentTargets.Count > 0
-                ? executor.CurrentTargets[0].RenderTarget
-                : null;
+            return executor.CurrentTargets.Count > 0 ? executor.CurrentTargets[0].RenderTarget : null;
         }
 
         public bool Equals(AllocationProbe? other) => ReferenceEquals(this, other);

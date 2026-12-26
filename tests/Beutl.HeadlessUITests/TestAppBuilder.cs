@@ -24,7 +24,8 @@ public static class TestAppBuilder
     public static AppBuilder BuildAvaloniaApp()
     {
         OpenALPreload.EnsureLoaded();
-        return AppBuilder.Configure<TestApp>()
+        return AppBuilder
+            .Configure<TestApp>()
             .UseReactiveUI(builder => builder.WithMainThreadScheduler(UiThreadScheduler.Instance))
             .UseSkia()
             .UseUiFonts(System.Globalization.CultureInfo.CurrentUICulture)

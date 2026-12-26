@@ -7,58 +7,51 @@ internal partial class VersionControlCoordinator
 {
     public Task<bool> InitializeCurrentProjectAsync(
         Project expectedProject,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(expectedProject);
-        return RunOnUiThreadAsync(() => InitializeCurrentProjectCoreAsync(
-            expectedProject,
-            cancellationToken));
+        return RunOnUiThreadAsync(() => InitializeCurrentProjectCoreAsync(expectedProject, cancellationToken));
     }
 
     private async Task<bool> InitializeCurrentProjectCoreAsync(
         Project expectedProject,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         using OperationLease operation = await BeginOperationAsync(cancellationToken);
         CancellationToken operationCancellation = operation.CancellationToken;
 
         string projectRoot = GetProjectRoot(expectedProject);
-        Project currentProject = TrackedProject
-                                 ?? throw new InvalidOperationException("No project is open.");
+        Project currentProject = TrackedProject ?? throw new InvalidOperationException("No project is open.");
         if (!ReferenceEquals(currentProject, expectedProject))
         {
-            throw new InvalidOperationException(
-                "The requested project is no longer the open project.");
+            throw new InvalidOperationException("The requested project is no longer the open project.");
         }
 
-        if (_activation is { ProjectRoot: var activationRoot } activation
-            && PathsEqual(activationRoot, projectRoot))
+        if (_activation is { ProjectRoot: var activationRoot } activation && PathsEqual(activationRoot, projectRoot))
         {
             await activation.Completion.WaitAsync(operationCancellation);
         }
 
         ObjectDisposedException.ThrowIf(_disposed, this);
         currentProject = TrackedProject
-                         ?? throw new InvalidOperationException(
-                             "The project was closed while version control was activating.");
-        if (!ReferenceEquals(currentProject, expectedProject)
+            ?? throw new InvalidOperationException("The project was closed while version control was activating.");
+        if (
+            !ReferenceEquals(currentProject, expectedProject)
             || !PathsEqual(GetProjectRoot(currentProject), projectRoot)
             || _state.ProjectRoot is not { } stateRoot
-            || !PathsEqual(stateRoot, projectRoot))
+            || !PathsEqual(stateRoot, projectRoot)
+        )
         {
-            throw new InvalidOperationException(
-                "The open project changed while version control was activating.");
+            throw new InvalidOperationException("The open project changed while version control was activating.");
         }
 
         IProjectVersionControlBackend service = _state.OwnedService
-                                                ?? throw new InvalidOperationException(
-                                                    "The version control service is not available.");
+            ?? throw new InvalidOperationException("The version control service is not available.");
 
         RepositoryInfo? targetRepository = service.Repository
-                                           ?? await SelectRepositoryForInitializationAsync(
-                                               service,
-                                               projectRoot,
-                                               operationCancellation);
+            ?? await SelectRepositoryForInitializationAsync(service, projectRoot, operationCancellation);
         if (targetRepository is null)
         {
             return false;
@@ -78,11 +71,9 @@ internal partial class VersionControlCoordinator
         {
             try
             {
-                if (!await InitializeWithEditorSuspensionAsync(
-                        service,
-                        options,
-                        expectedProject,
-                        operationCancellation))
+                if (
+                    !await InitializeWithEditorSuspensionAsync(service, options, expectedProject, operationCancellation)
+                )
                 {
                     return false;
                 }
@@ -99,11 +90,17 @@ internal partial class VersionControlCoordinator
                 }
 
                 operationCancellation.ThrowIfCancellationRequested();
-                if (!await InitializeWithEditorSuspensionAsync(
+                if (
+                    !await InitializeWithEditorSuspensionAsync(
                         service,
-                        options with { Identity = identity },
+                        options with
+                        {
+                            Identity = identity,
+                        },
                         expectedProject,
-                        operationCancellation))
+                        operationCancellation
+                    )
+                )
                 {
                     return false;
                 }
@@ -111,8 +108,7 @@ internal partial class VersionControlCoordinator
         }
         catch (VersionControlConflictedException ex)
         {
-            PublishNotification(() =>
-                _notifications.ShowWarning(Strings.VersionControl, ex.Guidance));
+            PublishNotification(() => _notifications.ShowWarning(Strings.VersionControl, ex.Guidance));
             return false;
         }
 
@@ -123,18 +119,20 @@ internal partial class VersionControlCoordinator
 
         if (TrackedProject is null)
         {
-            throw new InvalidOperationException(
-                "The project was closed while version control was being initialized.");
+            throw new InvalidOperationException("The project was closed while version control was being initialized.");
         }
 
-        if (_disposed
+        if (
+            _disposed
             || !ReferenceEquals(TrackedProject, expectedProject)
             || !ReferenceEquals(_state.OwnedService, service)
             || _state.ProjectRoot is not { } initializedRoot
-            || !PathsEqual(initializedRoot, projectRoot))
+            || !PathsEqual(initializedRoot, projectRoot)
+        )
         {
             throw new InvalidOperationException(
-                "The open project changed while version control was being initialized.");
+                "The open project changed while version control was being initialized."
+            );
         }
 
         SetState(_state with { IsTracked = service.Repository is not null });
@@ -145,27 +143,25 @@ internal partial class VersionControlCoordinator
     private async Task<bool> InitializeNewProjectAsync(
         NewProjectSetup setup,
         Project project,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         using OperationLease operation = await BeginOperationAsync(cancellationToken);
         CancellationToken operationCancellation = operation.CancellationToken;
 
         // Only the creation that wrote the project can hand it a repository, and only before the project
         // opens: from then on, the activation decides how the open project is tracked.
-        if (_projectService.CurrentTransition is not
-            {
-                Purpose: ProjectTransitionPurpose.Normal,
-                Owner: ProjectService.ProjectCreation,
-            } transition)
+        if (
+            _projectService.CurrentTransition
+            is not { Purpose: ProjectTransitionPurpose.Normal, Owner: ProjectService.ProjectCreation } transition
+        )
         {
-            throw new InvalidOperationException(
-                "A new project can only be initialized while it is being created.");
+            throw new InvalidOperationException("A new project can only be initialized while it is being created.");
         }
 
         if (_projectService.Sessions.Find(GetProjectFile(project)) is not null)
         {
-            throw new InvalidOperationException(
-                "A new project has to be initialized before it opens.");
+            throw new InvalidOperationException("A new project has to be initialized before it opens.");
         }
 
         string projectRoot = GetProjectRoot(project);
@@ -176,7 +172,8 @@ internal partial class VersionControlCoordinator
             RepositoryInfo? targetRepository = await SelectRepositoryForInitializationAsync(
                 service,
                 projectRoot,
-                operationCancellation);
+                operationCancellation
+            );
             if (targetRepository is null)
             {
                 return false;
@@ -192,7 +189,8 @@ internal partial class VersionControlCoordinator
             newProjectWorkspace.SetRepositoryRoot(targetRepository.RepoRoot);
             using IDisposable? initializationMutation = await TryBeginWorktreeMutationAsync(
                 operationCancellation,
-                workspace: newProjectWorkspace);
+                workspace: newProjectWorkspace
+            );
             if (initializationMutation is null)
             {
                 return false;
@@ -216,17 +214,14 @@ internal partial class VersionControlCoordinator
                         }
 
                         operationCancellation.ThrowIfCancellationRequested();
-                        await service.InitializeAsync(
-                            options with { Identity = identity },
-                            operationCancellation);
+                        await service.InitializeAsync(options with { Identity = identity }, operationCancellation);
                     }
 
                     initialized = true;
                 }
                 catch (VersionControlConflictedException ex)
                 {
-                    PublishNotification(() =>
-                        _notifications.ShowWarning(Strings.VersionControl, ex.Guidance));
+                    PublishNotification(() => _notifications.ShowWarning(Strings.VersionControl, ex.Guidance));
                     return false;
                 }
             }
@@ -242,8 +237,9 @@ internal partial class VersionControlCoordinator
             }
 
             // The first version is recorded, so the project opens tracked even if the step below fails.
-            prepared = service.Repository is not null
-                       && TryPrepareNewProject(setup, transition, project, service, repository: null);
+            prepared =
+                service.Repository is not null
+                && TryPrepareNewProject(setup, transition, project, service, repository: null);
             if (!prepared)
             {
                 return false;
@@ -267,12 +263,13 @@ internal partial class VersionControlCoordinator
     private IProjectVersionControlBackend CreateNewProjectBackend()
     {
         return _serviceFactory?.Invoke(null)
-               ?? new GitCliVersionControlService(
-                   _installationLocator,
-                   repository: null,
-                   () => TrackedProject is null,
-                   PresentPolicyNoticeAsync,
-                   RequestIdentityForSnapshotAsync);
+            ?? new GitCliVersionControlService(
+                _installationLocator,
+                repository: null,
+                () => TrackedProject is null,
+                PresentPolicyNoticeAsync,
+                RequestIdentityForSnapshotAsync
+            );
     }
 
     private bool TryPrepareNewProject(
@@ -280,12 +277,15 @@ internal partial class VersionControlCoordinator
         ProjectTransitionContext transition,
         Project project,
         IProjectVersionControlBackend? service,
-        RepositoryInfo? repository)
+        RepositoryInfo? repository
+    )
     {
-        if (_disposed
+        if (
+            _disposed
             || setup.IsDisposed
             || !ReferenceEquals(_projectService.CurrentTransition, transition)
-            || _projectService.Sessions.Find(GetProjectFile(project)) is not null)
+            || _projectService.Sessions.Find(GetProjectFile(project)) is not null
+        )
         {
             return false;
         }
@@ -312,13 +312,13 @@ internal partial class VersionControlCoordinator
     }
 
     // Called once the activation of the new project is sure to start, with the transition that opened it.
-    private PreparedNewProject? TakePreparedNewProject(
-        Project project,
-        ProjectTransitionContext? transition)
+    private PreparedNewProject? TakePreparedNewProject(Project project, ProjectTransitionContext? transition)
     {
-        if (_preparedNewProject is not { } prepared
+        if (
+            _preparedNewProject is not { } prepared
             || !ReferenceEquals(prepared.Project, project)
-            || !ReferenceEquals(prepared.Transition, transition))
+            || !ReferenceEquals(prepared.Transition, transition)
+        )
         {
             return null;
         }
@@ -348,12 +348,11 @@ internal partial class VersionControlCoordinator
 
     private async Task UntrackReservedPathsIfConfirmedAsync(
         IProjectVersionControlBackend service,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        IReadOnlyList<string> reservedPaths = await service.GetTrackedReservedPathsAsync(
-            cancellationToken);
-        if (reservedPaths.Count > 0
-            && await ConfirmUntrackReservedPathsAsync(reservedPaths, cancellationToken))
+        IReadOnlyList<string> reservedPaths = await service.GetTrackedReservedPathsAsync(cancellationToken);
+        if (reservedPaths.Count > 0 && await ConfirmUntrackReservedPathsAsync(reservedPaths, cancellationToken))
         {
             await service.UntrackReservedPathsAsync(reservedPaths, cancellationToken);
         }
@@ -363,12 +362,14 @@ internal partial class VersionControlCoordinator
         IProjectVersionControlBackend service,
         InitOptions options,
         Project expectedProject,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // The editor area shows the initialization for exactly as long as the editors are suspended,
         // so it is also hidden whenever the caller releases them to ask for an identity.
         using IDisposable editorSuspension = SuspendEditorsBehindActivity(
-            ProjectLifecycleActivity.EnablingVersionControl);
+            ProjectLifecycleActivity.EnablingVersionControl
+        );
 
         // The initial revision has to record what the user sees, so in-memory edits reach disk
         // first. Keep the outer suspension through InitializeAsync: its Git hooks can await
@@ -376,9 +377,8 @@ internal partial class VersionControlCoordinator
         if (!await TrySaveOpenProjectAsync(expectedProject, cancellationToken))
         {
             PublishNotification(() =>
-                _notifications.ShowWarning(
-                    Strings.VersionControl,
-                    MessageStrings.OperationFailed));
+                _notifications.ShowWarning(Strings.VersionControl, MessageStrings.OperationFailed)
+            );
             return false;
         }
 
@@ -389,19 +389,16 @@ internal partial class VersionControlCoordinator
     private async Task<RepositoryInfo?> SelectRepositoryForInitializationAsync(
         IProjectVersionControlBackend service,
         string projectRoot,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        RepositoryInfo? discovered = await service.DiscoverRepositoryAsync(
-            projectRoot,
-            cancellationToken);
+        RepositoryInfo? discovered = await service.DiscoverRepositoryAsync(projectRoot, cancellationToken);
         if (discovered is not { IsNestedInForeignRepo: true })
         {
             return discovered ?? new RepositoryInfo(projectRoot, projectRoot);
         }
 
-        return await ConfirmUseEnclosingRepositoryAsync(discovered, cancellationToken)
-            ? discovered
-            : null;
+        return await ConfirmUseEnclosingRepositoryAsync(discovered, cancellationToken) ? discovered : null;
     }
 
     // What a creation's initialization leaves for the activation of its project: the backend that recorded
@@ -412,11 +409,11 @@ internal partial class VersionControlCoordinator
         ProjectTransitionContext Transition,
         Project Project,
         IProjectVersionControlBackend? Service,
-        RepositoryInfo? InterruptedRepository);
+        RepositoryInfo? InterruptedRepository
+    );
 
-    private sealed class NewProjectSetup(
-        VersionControlCoordinator owner,
-        IDisposable presentation) : INewProjectVersionControlSetup
+    private sealed class NewProjectSetup(VersionControlCoordinator owner, IDisposable presentation)
+        : INewProjectVersionControlSetup
     {
         private int _initializationStarted;
         private int _disposed;
@@ -432,8 +429,7 @@ internal partial class VersionControlCoordinator
                 throw new InvalidOperationException("The new project has already been initialized.");
             }
 
-            return owner.RunOnUiThreadAsync(
-                () => owner.InitializeNewProjectAsync(this, project, cancellationToken));
+            return owner.RunOnUiThreadAsync(() => owner.InitializeNewProjectAsync(this, project, cancellationToken));
         }
 
         public ValueTask DisposeAsync()
@@ -443,20 +439,22 @@ internal partial class VersionControlCoordinator
                 return ValueTask.CompletedTask;
             }
 
-            return new ValueTask(owner.RunOnUiThreadAsync(() =>
-            {
-                try
+            return new ValueTask(
+                owner.RunOnUiThreadAsync(() =>
                 {
-                    owner.ReleasePreparedNewProject(this);
-                }
-                finally
-                {
-                    presentation.Dispose();
-                    owner.EndNewProjectReservation();
-                }
+                    try
+                    {
+                        owner.ReleasePreparedNewProject(this);
+                    }
+                    finally
+                    {
+                        presentation.Dispose();
+                        owner.EndNewProjectReservation();
+                    }
 
-                return Task.CompletedTask;
-            }));
+                    return Task.CompletedTask;
+                })
+            );
         }
     }
 }

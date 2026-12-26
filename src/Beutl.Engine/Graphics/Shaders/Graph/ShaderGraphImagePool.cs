@@ -19,9 +19,11 @@ namespace Beutl.Graphics.Shaders;
 internal sealed class ShaderGraphImagePool(
     // The render target pool's defaults, so both pools let go of an effect's memory at the same time.
     long maximumRetainedBytes = RenderTargetPoolOptions.DefaultMaximumRetainedBytes,
-    int maximumIdleRequests = RenderTargetPoolOptions.DefaultMaximumIdleRequests) : IDisposable
+    int maximumIdleRequests = RenderTargetPoolOptions.DefaultMaximumIdleRequests
+) : IDisposable
 {
     private readonly Lock _gate = new();
+
     // Oldest first, so eviction takes from the front and a lookup prefers the most recent match.
     private readonly LinkedList<Retained> _retained = [];
     private long _retainedBytes;
@@ -45,8 +47,11 @@ internal sealed class ShaderGraphImagePool(
         {
             for (LinkedListNode<Retained>? node = _retained.Last; node is not null; node = node.Previous)
             {
-                if (node.Value.Resource is not ShaderGraphImage image || image.Context != context
-                    || !image.Supports(description, usage))
+                if (
+                    node.Value.Resource is not ShaderGraphImage image
+                    || image.Context != context
+                    || !image.Supports(description, usage)
+                )
                     continue;
 
                 Remove(node);
@@ -67,8 +72,13 @@ internal sealed class ShaderGraphImagePool(
             for (LinkedListNode<Retained>? node = _retained.Last; node is not null; node = node.Previous)
             {
                 Retained entry = node.Value;
-                if (entry.Resource is not VulkanBuffer buffer || buffer.OwnerContext != context || buffer.Size != size
-                    || entry.Usage != usage || entry.Serial > completed)
+                if (
+                    entry.Resource is not VulkanBuffer buffer
+                    || buffer.OwnerContext != context
+                    || buffer.Size != size
+                    || entry.Usage != usage
+                    || entry.Serial > completed
+                )
                     continue;
 
                 Remove(node);
@@ -102,8 +112,8 @@ internal sealed class ShaderGraphImagePool(
 
     /// <summary>Keeps <paramref name="buffer"/>, created for <paramref name="usage"/>, for an execution that starts
     /// after the work recorded so far completes, or disposes it when it does not fit.</summary>
-    public void ReturnBuffer(VulkanBuffer buffer, BufferUsage usage)
-        => Retain(buffer, buffer.AllocationSize, usage, buffer.OwnerContext.PendingSubmissionSerial);
+    public void ReturnBuffer(VulkanBuffer buffer, BufferUsage usage) =>
+        Retain(buffer, buffer.AllocationSize, usage, buffer.OwnerContext.PendingSubmissionSerial);
 
     private void Retain(IDisposable resource, ulong allocationSize, BufferUsage usage, ulong serial)
     {
@@ -160,5 +170,11 @@ internal sealed class ShaderGraphImagePool(
     }
 
     // A buffer's serial is the submission that has to complete before the host writes it again.
-    private readonly record struct Retained(IDisposable Resource, long Bytes, long ReturnedRequest, BufferUsage Usage, ulong Serial);
+    private readonly record struct Retained(
+        IDisposable Resource,
+        long Bytes,
+        long ReturnedRequest,
+        BufferUsage Usage,
+        ulong Serial
+    );
 }

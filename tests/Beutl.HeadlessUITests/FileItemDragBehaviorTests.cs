@@ -33,7 +33,12 @@ public class FileItemDragBehaviorTests
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
         storage.Setup(provider => provider.TryGetFileFromPathAsync(new Uri(path))).Returns(fileSource.Task);
         storage.Setup(provider => provider.TryGetFolderFromPathAsync(folderUri)).Returns(folderSource.Task);
-        var window = new Window { Content = control, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = control,
+            Width = 300,
+            Height = 200,
+        };
         TestStorageProviderFactory.SetProvider(window, storage.Object);
         try
         {
@@ -42,17 +47,24 @@ public class FileItemDragBehaviorTests
             window.MouseDown(new Point(20, 20), MouseButton.Left);
             window.MouseMove(new Point(22, 22), RawInputModifiers.LeftMouseButton);
             HeadlessTestHelpers.Settle();
-            Assert.That(FileItemDragBehavior.IsInternalDragInProgress, Is.False,
-                "Moving below the threshold must not start a drag.");
+            Assert.That(
+                FileItemDragBehavior.IsInternalDragInProgress,
+                Is.False,
+                "Moving below the threshold must not start a drag."
+            );
             window.MouseMove(new Point(40, 40), RawInputModifiers.LeftMouseButton);
             HeadlessTestHelpers.Settle();
             window.MouseMove(new Point(60, 60), RawInputModifiers.LeftMouseButton);
             HeadlessTestHelpers.Settle();
             Assert.That(FileItemDragBehavior.IsInternalDragInProgress, Is.True);
-            storage.Verify(provider => provider.TryGetFileFromPathAsync(new Uri(path)),
-                isDirectory ? Times.Never() : Times.Once());
-            storage.Verify(provider => provider.TryGetFolderFromPathAsync(folderUri),
-                isDirectory ? Times.Once() : Times.Never());
+            storage.Verify(
+                provider => provider.TryGetFileFromPathAsync(new Uri(path)),
+                isDirectory ? Times.Never() : Times.Once()
+            );
+            storage.Verify(
+                provider => provider.TryGetFolderFromPathAsync(folderUri),
+                isDirectory ? Times.Once() : Times.Never()
+            );
 
             fileSource.SetResult(file.Object);
             folderSource.SetResult(folder.Object);
@@ -60,7 +72,8 @@ public class FileItemDragBehaviorTests
             window.MouseUp(new Point(60, 60), MouseButton.Left);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => !FileItemDragBehavior.IsInternalDragInProgress,
-                message: "Completing or cancelling the drag must clear the shared internal-drag flag.");
+                message: "Completing or cancelling the drag must clear the shared internal-drag flag."
+            );
             window.MouseMove(new Point(80, 80));
             Assert.That(FileItemDragBehavior.IsInternalDragInProgress, Is.False);
         }

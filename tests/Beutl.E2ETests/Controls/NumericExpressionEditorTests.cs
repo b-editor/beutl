@@ -1,9 +1,7 @@
 ﻿using System.Globalization;
-
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
-
 using Beutl.Controls.PropertyEditors;
 using Beutl.Graphics;
 using Beutl.Testing.Headless;
@@ -55,7 +53,13 @@ public class NumericExpressionEditorTests
     [AvaloniaTest]
     public void NumberSliderEditor_evaluates_expression_and_updates_value()
     {
-        var editor = new NumberSliderEditor<float> { Header = "Scale", Minimum = 0, Maximum = 500, Value = 100 };
+        var editor = new NumberSliderEditor<float>
+        {
+            Header = "Scale",
+            Minimum = 0,
+            Maximum = 500,
+            Value = 100,
+        };
         using var host = new EditorTestHost<NumberSliderEditor<float>>(editor);
 
         TextBox box = host.Require<TextBox>("PART_InnerTextBox");
@@ -89,7 +93,12 @@ public class NumericExpressionEditorTests
     [AvaloniaTest]
     public void Vector2Editor_evaluates_expressions_in_each_component_and_formats_on_focus_loss()
     {
-        var editor = new Vector2Editor<int> { Header = "Size", FirstValue = 1920, SecondValue = 1080 };
+        var editor = new Vector2Editor<int>
+        {
+            Header = "Size",
+            FirstValue = 1920,
+            SecondValue = 1080,
+        };
         using var host = new EditorTestHost<Vector2Editor<int>>(editor);
 
         var confirmed = new List<(int, int)>();
@@ -124,7 +133,13 @@ public class NumericExpressionEditorTests
     [AvaloniaTest]
     public void Vector2Editor_uniform_applies_expression_result_to_both_components()
     {
-        var editor = new Vector2Editor<float> { Header = "Scale", IsUniform = true, FirstValue = 100, SecondValue = 100 };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "Scale",
+            IsUniform = true,
+            FirstValue = 100,
+            SecondValue = 100,
+        };
         using var host = new EditorTestHost<Vector2Editor<float>>(editor);
 
         TextBox first = host.Require<TextBox>("PART_InnerFirstTextBox");

@@ -38,7 +38,8 @@ public sealed class SceneWindowsTests
     public async Task A_scene_opens_in_its_own_window_from_the_scene_list()
     {
         await using Setup setup = await Setup.StartAsync(3);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(first);
         HeadlessTestHelpers.Settle();
 
@@ -52,7 +53,11 @@ public sealed class SceneWindowsTests
         {
             Assert.That(window.IsVisible, Is.True);
             Assert.That(window.View.EditorArea.DataContext, Is.SameAs(setup.EditorOf(second)));
-            Assert.That(setup.Editors.SelectedTabItem.Value, Is.SameAs(setup.TabOf(first)), "The main window shows what it showed.");
+            Assert.That(
+                setup.Editors.SelectedTabItem.Value,
+                Is.SameAs(setup.TabOf(first)),
+                "The main window shows what it showed."
+            );
             Assert.That(setup.MainView.EditorHost.DataContext, Is.SameAs(setup.EditorOf(first)));
             Assert.That(IEditorWindowHost.Find(setup.EditorOf(second)), Is.SameAs(window));
             Assert.That(window.Owner, Is.Null, "It is independent on the desktop.");
@@ -64,7 +69,8 @@ public sealed class SceneWindowsTests
     public async Task The_Scene_menu_opens_the_scene_on_screen_and_the_main_window_shows_the_one_before()
     {
         await using Setup setup = await Setup.StartAsync(4);
-        Scene first = setup.Scenes[0], last = setup.Scenes[3];
+        Scene first = setup.Scenes[0],
+            last = setup.Scenes[3];
         setup.Editors.ActivateTabItem(last);
         setup.Editors.ActivateTabItem(first);
         HeadlessTestHelpers.Settle();
@@ -82,7 +88,8 @@ public sealed class SceneWindowsTests
     public async Task The_command_is_off_for_the_last_scene_of_the_main_window()
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(first);
         setup.Detach(second);
 
@@ -102,7 +109,8 @@ public sealed class SceneWindowsTests
     public async Task Undo_and_save_act_on_the_scene_of_their_own_window()
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(first);
         setup.Detach(second);
         MenuBarViewModel own = setup.ViewModelOf(second).Commands.MenuBar;
@@ -110,7 +118,10 @@ public sealed class SceneWindowsTests
         Edit(setup.EditorOf(second), 9);
 
         await own.Undo.ExecuteAsync();
-        Assert.That((first.Duration.Value, second.Duration.Value), Is.EqualTo((MediaTime.FromSeconds(7), MediaTime.FromSeconds(30))));
+        Assert.That(
+            (first.Duration.Value, second.Duration.Value),
+            Is.EqualTo((MediaTime.FromSeconds(7), MediaTime.FromSeconds(30)))
+        );
         await setup.Main.MenuBar.Undo.ExecuteAsync();
         Assert.That(first.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(30)));
 
@@ -121,7 +132,10 @@ public sealed class SceneWindowsTests
         string saved = string.Format(MessageStrings.ItemSaved, setup.TabOf(second).FileName.Value);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That((ReadDuration(first), ReadDuration(second)), Is.EqualTo((MediaTime.FromSeconds(30), MediaTime.FromSeconds(9))));
+            Assert.That(
+                (ReadDuration(first), ReadDuration(second)),
+                Is.EqualTo((MediaTime.FromSeconds(30), MediaTime.FromSeconds(9)))
+            );
             Assert.That(MessagesIn(setup.WindowOf(second).View), Does.Contain(saved));
             Assert.That(MessagesIn(setup.MainView), Does.Not.Contain(saved));
         }
@@ -132,7 +146,8 @@ public sealed class SceneWindowsTests
     public async Task A_save_that_waits_saves_the_scene_of_its_window([Values] bool switchProject)
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(first);
         setup.Detach(second);
         Edit(setup.EditorOf(first), 7);
@@ -153,7 +168,10 @@ public sealed class SceneWindowsTests
         }
 
         await save.WaitAsync(s_timeout);
-        Assert.That((ReadDuration(first), ReadDuration(second)), Is.EqualTo((MediaTime.FromSeconds(30), MediaTime.FromSeconds(9))));
+        Assert.That(
+            (ReadDuration(first), ReadDuration(second)),
+            Is.EqualTo((MediaTime.FromSeconds(30), MediaTime.FromSeconds(9)))
+        );
     }
 
     // The dialogs and pickers of the commands used in the window show there and act on its scene. Removing the scene closes it.
@@ -161,7 +179,8 @@ public sealed class SceneWindowsTests
     public async Task Import_Media_and_the_dialogs_of_the_Scene_menu_show_in_the_scene_window()
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(first);
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
         setup.CreatingSceneWindow = window => TestStorageProviderFactory.SetProvider(window, storage.Object);
@@ -169,7 +188,9 @@ public sealed class SceneWindowsTests
         SceneWindow window = setup.WindowOf(second);
         WindowCommands commands = setup.ViewModelOf(second).Commands;
         string picture = CreatePicture(setup.Project);
-        storage.Setup(provider => provider.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>())).ReturnsAsync([PickedFile(picture)]);
+        storage
+            .Setup(provider => provider.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>()))
+            .ReturnsAsync([PickedFile(picture)]);
 
         await RunAsync(Entry(commands, Strings.File, Strings.ImportMedia));
         HeadlessTestHelpers.Settle();
@@ -195,7 +216,11 @@ public sealed class SceneWindowsTests
         Assert.That(DialogsOn(setup.MainWindow), Is.Empty);
         Confirm(confirmation);
         await removal;
-        await HeadlessTestHelpers.WaitUntilAsync(() => !window.IsVisible, s_timeout, "The window of a removed scene stays.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => !window.IsVisible,
+            s_timeout,
+            "The window of a removed scene stays."
+        );
         using (Assert.EnterMultipleScope())
         {
             Assert.That(setup.Project.Items, Is.EqualTo(new[] { first }));
@@ -209,15 +234,24 @@ public sealed class SceneWindowsTests
     public async Task Removing_the_last_scene_of_the_main_window_gives_back_the_scene_of_its_own_window()
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(first);
         setup.Detach(second);
         SceneWindow window = setup.WindowOf(second);
 
         SceneRemovalResult result = await setup.Editors.RemoveSceneFromProjectAsync(
-            setup.Main.ProjectService, setup.Project, first, CancellationToken.None);
+            setup.Main.ProjectService,
+            setup.Project,
+            first,
+            CancellationToken.None
+        );
         Assert.That(result, Is.EqualTo(SceneRemovalResult.Removed));
-        await HeadlessTestHelpers.WaitUntilAsync(() => !window.IsVisible, s_timeout, "The scene stays in its own window.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => !window.IsVisible,
+            s_timeout,
+            "The scene stays in its own window."
+        );
         HeadlessTestHelpers.Settle();
 
         using (Assert.EnterMultipleScope())
@@ -233,7 +267,8 @@ public sealed class SceneWindowsTests
     public async Task Keys_in_the_scene_window_run_its_commands()
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(first);
         setup.Detach(second);
         SceneWindow window = setup.WindowOf(second);
@@ -246,11 +281,17 @@ public sealed class SceneWindowsTests
         Press(window, "main.undo");
         // The undo goes on after the key.
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => second.Duration.Value == MediaTime.FromSeconds(30), s_timeout, "The key did not undo in the scene window.");
+            () => second.Duration.Value == MediaTime.FromSeconds(30),
+            s_timeout,
+            "The key did not undo in the scene window."
+        );
         Assert.That(first.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(7)));
 
         Press(window, MainViewExtension.ShowCommandPaletteCommandId);
-        Assert.That((commands.CommandPalette.IsOpen.Value, setup.Main.CommandPalette.IsOpen.Value), Is.EqualTo((true, false)));
+        Assert.That(
+            (commands.CommandPalette.IsOpen.Value, setup.Main.CommandPalette.IsOpen.Value),
+            Is.EqualTo((true, false))
+        );
         commands.CommandPalette.Close();
         HeadlessTestHelpers.Settle();
     }
@@ -259,7 +300,8 @@ public sealed class SceneWindowsTests
     public async Task Picking_the_scene_in_the_list_or_with_the_tab_switcher_brings_its_window_to_the_front()
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(first);
         setup.Detach(second);
         SceneWindow window = setup.WindowOf(second);
@@ -273,7 +315,11 @@ public sealed class SceneWindowsTests
         {
             Assert.That(window.IsActive, Is.True, "The list did not bring the window to the front.");
             Assert.That(setup.Editors.SelectedTabItem.Value, Is.SameAs(setup.TabOf(first)));
-            Assert.That(list.SelectedItem, Is.SameAs(setup.TabOf(first)), "The list marks the scene of the main window.");
+            Assert.That(
+                list.SelectedItem,
+                Is.SameAs(setup.TabOf(first)),
+                "The list marks the scene of the main window."
+            );
         }
 
         setup.Windows.GoTo(setup.MainWindow);
@@ -290,7 +336,11 @@ public sealed class SceneWindowsTests
         {
             Assert.That(window.IsActive, Is.True, "The tab switcher did not bring the window to the front.");
             Assert.That(setup.Editors.SelectedTabItem.Value, Is.SameAs(setup.TabOf(first)));
-            Assert.That(TopLevel.GetTopLevel(window.FocusManager?.GetFocusedElement() as Visual), Is.SameAs(window), "The focus stays behind.");
+            Assert.That(
+                TopLevel.GetTopLevel(window.FocusManager?.GetFocusedElement() as Visual),
+                Is.SameAs(window),
+                "The focus stays behind."
+            );
         }
     }
 
@@ -298,7 +348,8 @@ public sealed class SceneWindowsTests
     public async Task Closing_the_scene_window_gives_the_scene_back_with_its_history()
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(first);
         EditViewModel editor = setup.EditorOf(second);
         setup.Detach(second);
@@ -337,7 +388,8 @@ public sealed class SceneWindowsTests
     public async Task Switching_projects_hides_the_scene_window_and_brings_it_back()
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(first);
         EditViewModel editor = setup.EditorOf(second);
         setup.Detach(second);
@@ -364,7 +416,8 @@ public sealed class SceneWindowsTests
     public async Task The_window_waits_for_the_new_editor_when_its_project_is_opened_again([Values] bool rename)
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(first);
         EditViewModel old = setup.EditorOf(second);
         setup.Detach(second);
@@ -377,8 +430,8 @@ public sealed class SceneWindowsTests
         }
         else
         {
-            await using ProjectService.ProjectTransitionScope transition
-                = await setup.Main.ProjectService.BeginRenameTransitionAsync(this);
+            await using ProjectService.ProjectTransitionScope transition =
+                await setup.Main.ProjectService.BeginRenameTransitionAsync(this);
             await transition.HoldOpeningsAsync();
             Assert.That(transition.TryKeepFile(setup.ProjectFile), Is.True);
             ProjectSession session = setup.Main.ProjectService.Sessions.Find(setup.ProjectFile)!;
@@ -396,7 +449,10 @@ public sealed class SceneWindowsTests
             Assert.That(window.IsVisible, Is.True);
             Assert.That(scene.Window, Is.SameAs(window));
             Assert.That(editor, Is.Not.SameAs(old));
-            Assert.That(Path.GetFileNameWithoutExtension(editor.Scene.Uri!.LocalPath), Is.EqualTo(rename ? "renamed" : "second"));
+            Assert.That(
+                Path.GetFileNameWithoutExtension(editor.Scene.Uri!.LocalPath),
+                Is.EqualTo(rename ? "renamed" : "second")
+            );
             Assert.That(window.View.EditorArea.DataContext, Is.SameAs(editor));
             Assert.That(setup.Editors.SelectedTabItem.Value?.Context.Value.Object, Is.Not.SameAs(editor.Scene));
             Assert.That(IEditorWindowHost.Find(editor), Is.SameAs(window));
@@ -407,7 +463,8 @@ public sealed class SceneWindowsTests
     public async Task What_the_editor_shows_goes_to_the_scene_window()
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         EditViewModel editor = setup.EditorOf(second);
         setup.Editors.ActivateTabItem(second);
         HeadlessTestHelpers.Settle();
@@ -424,14 +481,22 @@ public sealed class SceneWindowsTests
         Assert.That(setup.Editors.SelectedTabItem.Value, Is.SameAs(setup.TabOf(first)));
 
         editor.GetRequiredService<INotificationService>().ShowInformation("In the scene window", "message");
-        Task<FAContentDialogResult> asked = new FAContentDialog { Title = "Asked", CloseButtonText = "Close" }.ShowForEditorAsync(editor);
+        Task<FAContentDialogResult> asked = new FAContentDialog
+        {
+            Title = "Asked",
+            CloseButtonText = "Close",
+        }.ShowForEditorAsync(editor);
         FAContentDialog dialog = await DialogOnAsync<FAContentDialog>(window);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(DialogsOn(setup.MainWindow), Is.Empty);
             Assert.That(NotificationsIn(window.View), Does.Contain("In the scene window"));
             Assert.That(NotificationsIn(setup.MainView), Does.Not.Contain("In the scene window"));
-            Assert.That((floating.Owner, floating.IsVisible), Is.EqualTo(((WindowBase?)window, true)), "The floating tool window stays behind.");
+            Assert.That(
+                (floating.Owner, floating.IsVisible),
+                Is.EqualTo(((WindowBase?)window, true)),
+                "The floating tool window stays behind."
+            );
         }
 
         dialog.Hide();
@@ -461,7 +526,8 @@ public sealed class SceneWindowsTests
     public async Task A_tool_floated_in_the_scene_window_belongs_to_it()
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(second);
         HeadlessTestHelpers.Settle();
         setup.Editors.ActivateTabItem(first);
@@ -492,30 +558,42 @@ public sealed class SceneWindowsTests
         setup.Main.ProjectList.IsExpanded.Value = false;
         BuiltInDockLayout withList = BuiltInDockLayouts.All.First(BuiltInDockLayouts.ShowsProjectList);
 
-        setup.ViewModelOf(second).Commands.MenuBar.ApplyBuiltInDockLayout.Execute(
-            new BuiltInDockLayoutItem(withList, BuiltInDockLayouts.GetDisplayName(withList)));
+        setup
+            .ViewModelOf(second)
+            .Commands.MenuBar.ApplyBuiltInDockLayout.Execute(
+                new BuiltInDockLayoutItem(withList, BuiltInDockLayouts.GetDisplayName(withList))
+            );
         HeadlessTestHelpers.Settle();
 
         Assert.That(setup.Main.ProjectList.IsExpanded.Value, Is.False);
         Assert.That(setup.EditorOf(second).DockHost.CaptureLayout().ContainsKey(DockLayoutProjectList.Key), Is.False);
         Assert.That(withList, Is.EqualTo(BuiltInDockLayout.Agent));
-        Assert.That(setup.EditorOf(second).DockHost.Factory.GetAnchoredDock(DockAnchor.Left)!.Proportion, Is.EqualTo(0.5));
+        Assert.That(
+            setup.EditorOf(second).DockHost.Factory.GetAnchoredDock(DockAnchor.Left)!.Proportion,
+            Is.EqualTo(0.5)
+        );
     }
 
     [AvaloniaTest]
     public async Task One_player_plays_at_a_time_between_the_main_window_and_the_scene_window()
     {
         await using Setup setup = await Setup.StartAsync(2);
-        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        Scene first = setup.Scenes[0],
+            second = setup.Scenes[1];
         setup.Editors.ActivateTabItem(first);
         setup.Detach(second);
-        PlayerViewModel playing = setup.EditorOf(first).Player, starting = setup.EditorOf(second).Player;
+        PlayerViewModel playing = setup.EditorOf(first).Player,
+            starting = setup.EditorOf(second).Player;
         var playback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         PlaybackOf(playing) = playback.Task;
         playing.IsPlaying.Value = true;
 
         starting.ShuttleForward();
-        await HeadlessTestHelpers.WaitUntilAsync(() => !playing.IsPlaying.Value, s_timeout, "The main window plays on.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => !playing.IsPlaying.Value,
+            s_timeout,
+            "The main window plays on."
+        );
 
         playback.TrySetResult();
         await playing.Pause().WaitAsync(s_timeout);
@@ -537,11 +615,21 @@ public sealed class SceneWindowsTests
 
     private static MediaTime ReadDuration(Scene scene) => TwoMainWindows.ReadDuration(scene);
 
-    private static string?[] NotificationsIn(INotificationHost view)
-        => [.. view.NotificationPanel.Children.Concat(view.HiddenNotificationPanel.Children).OfType<FAInfoBar>().Select(static bar => bar.Title)];
+    private static string?[] NotificationsIn(INotificationHost view) =>
+        [
+            .. view
+                .NotificationPanel.Children.Concat(view.HiddenNotificationPanel.Children)
+                .OfType<FAInfoBar>()
+                .Select(static bar => bar.Title),
+        ];
 
-    private static string?[] MessagesIn(INotificationHost view)
-        => [.. view.NotificationPanel.Children.Concat(view.HiddenNotificationPanel.Children).OfType<FAInfoBar>().Select(static bar => bar.Message)];
+    private static string?[] MessagesIn(INotificationHost view) =>
+        [
+            .. view
+                .NotificationPanel.Children.Concat(view.HiddenNotificationPanel.Children)
+                .OfType<FAInfoBar>()
+                .Select(static bar => bar.Message),
+        ];
 
     private static MainMenuItem Entry(WindowCommands commands, params string[] headers)
     {
@@ -571,27 +659,35 @@ public sealed class SceneWindowsTests
         }
     }
 
-    private static FAContentDialog[] DialogsOn(Window window) => [.. window.GetVisualDescendants().OfType<FAContentDialog>()];
+    private static FAContentDialog[] DialogsOn(Window window) =>
+        [.. window.GetVisualDescendants().OfType<FAContentDialog>()];
 
     private static async Task<TDialog> DialogOnAsync<TDialog>(Window window)
         where TDialog : FAContentDialog
     {
         TDialog? dialog = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            dialog = DialogsOn(window).OfType<TDialog>().SingleOrDefault();
-            return dialog is not null && !dialog.IsAnimating(Visual.OpacityProperty);
-        }, s_timeout, $"{typeof(TDialog).Name} did not open on the window.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                dialog = DialogsOn(window).OfType<TDialog>().SingleOrDefault();
+                return dialog is not null && !dialog.IsAnimating(Visual.OpacityProperty);
+            },
+            s_timeout,
+            $"{typeof(TDialog).Name} did not open on the window."
+        );
         return dialog!;
     }
 
-    private static void Confirm(FAContentDialog dialog)
-        => HeadlessTestHelpers.Click(dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton"));
+    private static void Confirm(FAContentDialog dialog) =>
+        HeadlessTestHelpers.Click(
+            dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton")
+        );
 
     private static string CreatePicture(Project project)
     {
-        const string Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+        const string Png =
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
         string path = Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "picture.png");
         File.WriteAllBytes(path, Convert.FromBase64String(Png));
         return path;
@@ -680,8 +776,9 @@ public sealed class SceneWindowsTests
             return detached;
         }
 
-        public SceneWindow WindowOf(Scene scene)
-            => (SceneWindow)Editors.DetachedScenes.Single(detached => detached.Tab.Value?.Context.Value?.Object == scene).Window!;
+        public SceneWindow WindowOf(Scene scene) =>
+            (SceneWindow)
+                Editors.DetachedScenes.Single(detached => detached.Tab.Value?.Context.Value?.Object == scene).Window!;
 
         public SceneWindowViewModel ViewModelOf(Scene scene) => (SceneWindowViewModel)WindowOf(scene).DataContext!;
 
@@ -695,18 +792,29 @@ public sealed class SceneWindowsTests
 
             EditorTabItem tab = TabOf(scene);
             Button? button = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                button = MainWindow.GetVisualDescendants().OfType<Button>()
-                    .FirstOrDefault(item => item.Name == "OpenInOwnWindowButton" && ReferenceEquals(item.DataContext, tab));
-                return button is not null;
-            }, s_timeout, "The scene list has no row for the scene.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    button = MainWindow
+                        .GetVisualDescendants()
+                        .OfType<Button>()
+                        .FirstOrDefault(item =>
+                            item.Name == "OpenInOwnWindowButton" && ReferenceEquals(item.DataContext, tab)
+                        );
+                    return button is not null;
+                },
+                s_timeout,
+                "The scene list has no row for the scene."
+            );
             return button!;
         }
 
-        public ListBox SceneList()
-            => MainWindow.GetVisualDescendants().OfType<ListBox>().Single(list => ReferenceEquals(list.ItemsSource, Editors.TabItems));
+        public ListBox SceneList() =>
+            MainWindow
+                .GetVisualDescendants()
+                .OfType<ListBox>()
+                .Single(list => ReferenceEquals(list.ItemsSource, Editors.TabItems));
 
         public ValueTask DisposeAsync() => Windows.DisposeAsync();
     }

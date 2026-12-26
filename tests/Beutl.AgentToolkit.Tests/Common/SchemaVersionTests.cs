@@ -18,8 +18,7 @@ public class SchemaVersionTests
     [Test]
     public void EnsureKnown_RejectsUnknownVersion()
     {
-        var ex = Assert.Throws<SchemaVersionMismatchException>(() =>
-            SchemaVersion.EnsureKnown("future-version"));
+        var ex = Assert.Throws<SchemaVersionMismatchException>(() => SchemaVersion.EnsureKnown("future-version"));
 
         Assert.That(ex!.Code, Is.EqualTo(ErrorCode.SchemaVersionMismatch));
     }

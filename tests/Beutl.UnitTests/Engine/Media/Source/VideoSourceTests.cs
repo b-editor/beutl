@@ -34,7 +34,8 @@ public class VideoSourceTests
         _readers.Clear();
         _decoder = new Mock<IDecoderInfo>();
         _decoder.Setup(x => x.IsSupported(It.IsAny<string>())).Returns((string file) => file == _path);
-        _decoder.Setup(x => x.Open(_path, It.Is<MediaOptions>(x => x.StreamsToLoad == MediaMode.Video)))
+        _decoder
+            .Setup(x => x.Open(_path, It.Is<MediaOptions>(x => x.StreamsToLoad == MediaMode.Video)))
             .Returns(() => CreateReader(_hasVideo).Object);
         _decoders.Register(_decoder.Object);
     }
@@ -52,7 +53,12 @@ public class VideoSourceTests
     public void AudioOnlyMedia_YieldsOfflinePlaceholderAndReleasesReader(bool disableResourceShare)
     {
         VideoSource source = CreateSource();
-        var context = new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager, DisableResourceShare = disableResourceShare };
+        var context = new CompositionContext(MediaTime.Zero)
+        {
+            Decoders = _decoders,
+            Fonts = TestFonts.Manager,
+            DisableResourceShare = disableResourceShare,
+        };
         using var resource = source.ToResource(context);
 
         AssertOffline(resource);
@@ -69,11 +75,17 @@ public class VideoSourceTests
     public void UnchangedAudioOnlySource_DoesNotReopenOnReconcile()
     {
         VideoSource source = CreateSource();
-        using var resource = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var resource = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager }
+        );
         int version = resource.Version;
         bool versionBumped = false;
 
-        resource.Reconcile(source, new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager }, ref versionBumped);
+        resource.Reconcile(
+            source,
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager },
+            ref versionBumped
+        );
 
         AssertOffline(resource);
         Assert.That(_readers, Has.Count.EqualTo(1));
@@ -85,13 +97,17 @@ public class VideoSourceTests
     {
         _hasVideo = true;
         VideoSource source = CreateSource();
-        using var first = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var first = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager }
+        );
         Mock<MediaReader> reader = _readers.Single();
         reader.SetupGet(x => x.HasVideo).Returns(false);
         reader.SetupGet(x => x.VideoInfo).Throws(new InvalidOperationException("The stream does not exist."));
         reader.Invocations.Clear();
 
-        using var second = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var second = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager }
+        );
 
         AssertOffline(second);
         Assert.That(_readers, Has.Count.EqualTo(1), "The shared-reader path must check HasVideo too.");
@@ -106,14 +122,20 @@ public class VideoSourceTests
     {
         _hasVideo = true;
         VideoSource source = CreateSource();
-        using var resource = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var resource = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager }
+        );
         Assert.That(resource.IsOffline, Is.False);
         Assert.That(resource.Duration, Is.EqualTo(MediaTime.FromSeconds(2)));
 
         _hasVideo = false;
         source.InvalidateResourceCache();
         bool versionBumped = false;
-        resource.Reconcile(source, new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager }, ref versionBumped);
+        resource.Reconcile(
+            source,
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager },
+            ref versionBumped
+        );
 
         AssertOffline(resource);
         Assert.That(_readers.All(x => x.Object.IsDisposed), Is.True);
@@ -121,7 +143,11 @@ public class VideoSourceTests
         _hasVideo = true;
         source.InvalidateResourceCache();
         versionBumped = false;
-        resource.Reconcile(source, new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager }, ref versionBumped);
+        resource.Reconcile(
+            source,
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager },
+            ref versionBumped
+        );
 
         Assert.Multiple(() =>
         {
@@ -173,13 +199,17 @@ public class VideoSourceTests
     public void FrameSelection_UsesTheVideoEndWithoutExtendingPastIt(long frameCount, int durationSeconds)
     {
         Mock<MediaReader> reader = CreateReader(true);
-        reader.SetupGet(x => x.VideoInfo).Returns(
-            new VideoStreamInfo("test", frameCount, new PixelSize(80, 60), new Rational(24))
-            {
-                Duration = new Rational(durationSeconds),
-            });
+        reader
+            .SetupGet(x => x.VideoInfo)
+            .Returns(
+                new VideoStreamInfo("test", frameCount, new PixelSize(80, 60), new Rational(24))
+                {
+                    Duration = new Rational(durationSeconds),
+                }
+            );
         _decoder.Setup(x => x.Open(_path, It.IsAny<MediaOptions>())).Returns(reader.Object);
-        using var resource = CreateSource().ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var resource = CreateSource()
+            .ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
 
         MediaTime end = MediaTime.FromSeconds(2);
         Assert.Multiple(() =>
@@ -188,8 +218,11 @@ public class VideoSourceTests
             Assert.That(resource.GetFrameIndex(end), Is.EqualTo(48));
             Assert.That(resource.GetFrameIndex(end + MediaTime.FromFrames(1, new Rational(24))), Is.EqualTo(49));
             Assert.That(resource.GetFrameIndex(MediaTime.Zero), Is.Zero);
-            Assert.That(resource.GetFrameIndex(MediaTime.FromFrames(3, new Rational(48))), Is.EqualTo(2),
-                "Nearest-frame sampling inside the clip must stay unchanged.");
+            Assert.That(
+                resource.GetFrameIndex(MediaTime.FromFrames(3, new Rational(48))),
+                Is.EqualTo(2),
+                "Nearest-frame sampling inside the clip must stay unchanged."
+            );
         });
     }
 
@@ -200,13 +233,17 @@ public class VideoSourceTests
     {
         var rate = new Rational(frameRate);
         Mock<MediaReader> reader = CreateReader(true);
-        reader.SetupGet(x => x.VideoInfo).Returns(
-            new VideoStreamInfo("test", 0L, new PixelSize(80, 60), rate)
-            {
-                Duration = new Rational(durationMicroseconds, 1_000_000),
-            });
+        reader
+            .SetupGet(x => x.VideoInfo)
+            .Returns(
+                new VideoStreamInfo("test", 0L, new PixelSize(80, 60), rate)
+                {
+                    Duration = new Rational(durationMicroseconds, 1_000_000),
+                }
+            );
         _decoder.Setup(x => x.Open(_path, It.IsAny<MediaOptions>())).Returns(reader.Object);
-        using var resource = CreateSource().ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var resource = CreateSource()
+            .ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
 
         MediaTime end = MediaTime.FromFrames(2, rate);
         Assert.Multiple(() =>
@@ -225,13 +262,26 @@ public class VideoSourceTests
     public void SourcesOfOneFile_ShareItsReaderUnlessEncoding(bool disableResourceShare, int expectedReaders)
     {
         _hasVideo = true;
-        using var first = CreateSource().ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
-        using var second = CreateSource().ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager, DisableResourceShare = disableResourceShare });
+        using var first = CreateSource()
+            .ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var second = CreateSource()
+            .ToResource(
+                new CompositionContext(MediaTime.Zero)
+                {
+                    Decoders = _decoders,
+                    Fonts = TestFonts.Manager,
+                    DisableResourceShare = disableResourceShare,
+                }
+            );
 
         Assert.That(_readers, Has.Count.EqualTo(expectedReaders));
         Assert.That(first.IsOffline || second.IsOffline, Is.False);
         first.Dispose();
-        Assert.That(_readers[0].Object.IsDisposed, Is.EqualTo(disableResourceShare), "the second piece still reads the shared reader");
+        Assert.That(
+            _readers[0].Object.IsDisposed,
+            Is.EqualTo(disableResourceShare),
+            "the second piece still reads the shared reader"
+        );
     }
 
     // The preview prefers proxies, and most files have none. Their pieces must still share the original.
@@ -239,7 +289,12 @@ public class VideoSourceTests
     public void SourcesPreferringAnUnregisteredProxy_ShareTheOriginalReader()
     {
         _hasVideo = true;
-        var context = new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager, PreferProxy = true };
+        var context = new CompositionContext(MediaTime.Zero)
+        {
+            Decoders = _decoders,
+            Fonts = TestFonts.Manager,
+            PreferProxy = true,
+        };
         using var first = CreateSource().ToResource(context);
         using var second = CreateSource().ToResource(context);
 
@@ -256,15 +311,20 @@ public class VideoSourceTests
         File.WriteAllBytes(other, []);
         _decoder.Setup(x => x.IsSupported(other)).Returns(true);
         _decoder.Setup(x => x.Open(other, It.IsAny<MediaOptions>())).Returns(() => CreateReader(true).Object);
-        using var held = CreateSource().ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var held = CreateSource()
+            .ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
         VideoSource relinked = CreateSource();
 
         relinked.ReadFrom(new Uri(other));
         relinked.ReadFrom(new Uri(_path));
-        using var reloaded = relinked.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var reloaded = relinked.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager }
+        );
 
-        Assert.That(SharedMediaReaders.UnderlyingOf(reloaded.MediaReader!),
-            Is.Not.SameAs(SharedMediaReaders.UnderlyingOf(held.MediaReader!)));
+        Assert.That(
+            SharedMediaReaders.UnderlyingOf(reloaded.MediaReader!),
+            Is.Not.SameAs(SharedMediaReaders.UnderlyingOf(held.MediaReader!))
+        );
     }
 
     private VideoSource CreateSource()
@@ -281,7 +341,9 @@ public class VideoSourceTests
         reader.SetupGet(x => x.HasAudio).Returns(true);
         reader.SetupGet(x => x.ProxyResolution).Returns((ProxyResolution?)null);
         if (hasVideo)
-            reader.SetupGet(x => x.VideoInfo).Returns(new VideoStreamInfo("test", 48L, new PixelSize(80, 60), new Rational(24, 1)));
+            reader
+                .SetupGet(x => x.VideoInfo)
+                .Returns(new VideoStreamInfo("test", 48L, new PixelSize(80, 60), new Rational(24, 1)));
         else
             reader.SetupGet(x => x.VideoInfo).Throws(new InvalidOperationException("The stream does not exist."));
         _readers.Add(reader);
@@ -302,7 +364,10 @@ public class VideoSourceTests
         });
         Assert.That(resource.Read(0, out Ref<Bitmap>? bitmap), Is.True);
         using (bitmap)
-            Assert.That(new PixelSize(bitmap!.Value.Width, bitmap.Value.Height), Is.EqualTo(OfflineMediaPlaceholder.Size));
+            Assert.That(
+                new PixelSize(bitmap!.Value.Width, bitmap.Value.Height),
+                Is.EqualTo(OfflineMediaPlaceholder.Size)
+            );
         Assert.That(resource.Read(10, out bitmap), Is.True);
         bitmap?.Dispose();
     }

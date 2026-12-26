@@ -10,17 +10,15 @@ namespace Beutl.Services;
 internal sealed class ProjectFileWriteClipboardService(
     EditorWorkspace workspace,
     IElementClipboardService inner,
-    CancellationToken lifetime = default) : IElementClipboardService
+    CancellationToken lifetime = default
+) : IElementClipboardService
 {
     public Task<bool> CopyAsync(IReadOnlyList<Element> elements)
     {
         return inner.CopyAsync(elements);
     }
 
-    public async Task<bool> CutAsync(
-        Scene scene,
-        IReadOnlyList<Element> elements,
-        bool ripple = false)
+    public async Task<bool> CutAsync(Scene scene, IReadOnlyList<Element> elements, bool ripple = false)
     {
         using IProjectFileWriteLease? fileWrite = await BeginWriteAsync(Strings.Cut);
         if (fileWrite is null)
@@ -31,10 +29,7 @@ internal sealed class ProjectFileWriteClipboardService(
         return await inner.CutAsync(scene, elements, ripple);
     }
 
-    public async Task<ElementPasteOutcome> PasteAsync(
-        Scene scene,
-        MediaTime clickedFrame,
-        int clickedLayer)
+    public async Task<ElementPasteOutcome> PasteAsync(Scene scene, MediaTime clickedFrame, int clickedLayer)
     {
         using IProjectFileWriteLease? fileWrite = await BeginWriteAsync(Strings.Paste);
         if (fileWrite is null)
@@ -58,18 +53,32 @@ internal sealed class ProjectFileWriteClipboardService(
                 await Task.WhenAny(wait, Task.Delay(TimeSpan.FromMilliseconds(500), dismissal.Token));
                 if (!wait.IsCompleted)
                 {
-                    workspace.Owner.AppServices.GetRequiredService<INotificationService>().Show(new Notification(title, Strings.Clipboard_WaitingForSave,
-                        Expiration: Timeout.InfiniteTimeSpan,
-                        Actions: [new NotificationAction(Strings.Cancel, cancellation.Cancel)], IsClosable: false)
-                    {
-                        CancellationToken = dismissal.Token
-                    });
+                    workspace
+                        .Owner.AppServices.GetRequiredService<INotificationService>()
+                        .Show(
+                            new Notification(
+                                title,
+                                Strings.Clipboard_WaitingForSave,
+                                Expiration: Timeout.InfiniteTimeSpan,
+                                Actions: [new NotificationAction(Strings.Cancel, cancellation.Cancel)],
+                                IsClosable: false
+                            )
+                            {
+                                CancellationToken = dismissal.Token,
+                            }
+                        );
                 }
                 return await wait;
             }
             return await pending;
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { return null; }
-        finally { dismissal.Cancel(); }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            return null;
+        }
+        finally
+        {
+            dismissal.Cancel();
+        }
     }
 }

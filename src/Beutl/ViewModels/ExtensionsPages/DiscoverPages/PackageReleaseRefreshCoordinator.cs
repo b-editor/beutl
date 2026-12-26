@@ -1,5 +1,4 @@
 ﻿using System.Reactive.Subjects;
-
 using Beutl.Api.Objects;
 
 namespace Beutl.ViewModels.ExtensionsPages.DiscoverPages;
@@ -10,7 +9,8 @@ internal static class PackageReleaseRefreshCoordinator
         BehaviorSubject<bool> releasesReady,
         Func<Task> refreshPackageAsync,
         Func<int, int, Task<Release[]>> getReleasesAsync,
-        Action<Release[]> publishReleases)
+        Action<Release[]> publishReleases
+    )
     {
         bool wasReady = releasesReady.Value;
         releasesReady.OnNext(false);

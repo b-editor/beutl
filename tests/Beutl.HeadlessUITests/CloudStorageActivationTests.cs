@@ -31,9 +31,18 @@ public sealed class CloudStorageActivationTests
         var view = new CloudStorageView
         {
             DataContext = vm,
-            UriLauncher = uri => { launched = uri; return Task.CompletedTask; },
+            UriLauncher = uri =>
+            {
+                launched = uri;
+                return Task.CompletedTask;
+            },
         };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -51,7 +60,10 @@ public sealed class CloudStorageActivationTests
             Assert.That(launched!.AbsoluteUri, Is.EqualTo("https://beutl.com/api/v3/files/file/content"));
             Assert.That(vm.Items.Last().Id, Is.EqualTo("file"));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -67,9 +79,18 @@ public sealed class CloudStorageActivationTests
         var view = new CloudStorageView
         {
             DataContext = scope.ViewModel,
-            UriLauncher = _ => { launched = true; return Task.CompletedTask; },
+            UriLauncher = _ =>
+            {
+                launched = true;
+                return Task.CompletedTask;
+            },
         };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -79,7 +100,10 @@ public sealed class CloudStorageActivationTests
             Assert.That(scope.Handler.Requests, Has.Count.EqualTo(1));
             Assert.That(launched, Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static void ActivateFile(Window window, CloudStorageView view, bool keyboard)

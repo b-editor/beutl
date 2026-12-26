@@ -50,14 +50,13 @@ public sealed class FilterEffectAlphaReadbackTests
             var flushes = new List<ImmediateCanvasFlushKind>();
 
             using (ImmediateCanvas.ObserveFlushes(flushes.Add))
-            using (target.SnapshotAlpha())
-            {
-            }
+            using (target.SnapshotAlpha()) { }
 
             Assert.That(
                 flushes,
                 Is.EqualTo(new[] { ImmediateCanvasFlushKind.PrepareForSampling }),
-                "Alpha readback must wait for completion rather than using submit-only sampling.");
+                "Alpha readback must wait for completion rather than using submit-only sampling."
+            );
         });
     }
 
@@ -108,8 +107,13 @@ public sealed class FilterEffectAlphaReadbackTests
             ContourTracer.FindContoursWithHierarchy(
                 legacySource,
                 out Contours expected,
-                out PooledList<int> expectedParents);
-            ContourTracer.FindContoursWithHierarchy(directAlpha, out Contours actual, out PooledList<int> actualParents);
+                out PooledList<int> expectedParents
+            );
+            ContourTracer.FindContoursWithHierarchy(
+                directAlpha,
+                out Contours actual,
+                out PooledList<int> actualParents
+            );
             using (expected)
             using (expectedParents)
             using (actual)
@@ -145,18 +149,22 @@ public sealed class FilterEffectAlphaReadbackTests
                 if (row[x] == 0)
                     continue;
 
-                if (x0 > x) x0 = x;
-                if (y0 > y) y0 = y;
-                if (x1 < x) x1 = x;
-                if (y1 < y) y1 = y;
+                if (x0 > x)
+                    x0 = x;
+                if (y0 > y)
+                    y0 = y;
+                if (x1 < x)
+                    x1 = x;
+                if (y1 < y)
+                    y1 = y;
             }
         }
 
         return new Thickness(x0, y0, bitmap.Width - x1, bitmap.Height - y1);
     }
 
-    private static PixelPoint[][] Points(Contours contours)
-        => [.. Enumerable.Range(0, contours.Count).Select(index => contours[index].ToArray())];
+    private static PixelPoint[][] Points(Contours contours) =>
+        [.. Enumerable.Range(0, contours.Count).Select(index => contours[index].ToArray())];
 
     private static RenderTarget CreatePatternTarget()
     {
@@ -188,11 +196,7 @@ public sealed class FilterEffectAlphaReadbackTests
         SKCanvas canvas = target.Value.Canvas;
         canvas.Clear(SKColors.Transparent);
 
-        using var paint = new SKPaint
-        {
-            IsAntialias = false,
-            BlendMode = SKBlendMode.Src,
-        };
+        using var paint = new SKPaint { IsAntialias = false, BlendMode = SKBlendMode.Src };
         for (int x = 0; x < width; x++)
         {
             paint.Color = new SKColor(255, 255, 255, (byte)x);
@@ -214,7 +218,8 @@ public sealed class FilterEffectAlphaReadbackTests
             Assert.That(
                 actual.GetRow(y).SequenceEqual(expected.GetRow(y)),
                 Is.True,
-                $"row {y} differs between {expectedPath} and {actualPath}");
+                $"row {y} differs between {expectedPath} and {actualPath}"
+            );
         }
     }
 }

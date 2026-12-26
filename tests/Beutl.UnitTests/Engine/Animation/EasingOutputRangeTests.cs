@@ -8,11 +8,14 @@ public class EasingOutputRangeTests
     [Test]
     public void BuiltInEasings_ReportConservativeFiniteRanges()
     {
-        Type[] easingTypes = typeof(Easing).Assembly.GetTypes()
-            .Where(type => type.IsPublic
+        Type[] easingTypes = typeof(Easing)
+            .Assembly.GetTypes()
+            .Where(type =>
+                type.IsPublic
                 && !type.IsAbstract
                 && typeof(Easing).IsAssignableFrom(type)
-                && type.GetConstructor(Type.EmptyTypes) is not null)
+                && type.GetConstructor(Type.EmptyTypes) is not null
+            )
             .ToArray();
 
         Assert.That(easingTypes, Is.Not.Empty);
@@ -25,7 +28,8 @@ public class EasingOutputRangeTests
                 Assert.That(
                     easing.TryGetOutputRange(out float minimum, out float maximum),
                     Is.True,
-                    $"{easingType.Name} must publish a conservative range.");
+                    $"{easingType.Name} must publish a conservative range."
+                );
                 Assert.That(minimum, Is.Not.NaN, $"{easingType.Name} minimum");
                 Assert.That(maximum, Is.Not.NaN, $"{easingType.Name} maximum");
                 Assert.That(float.IsInfinity(minimum), Is.False, $"{easingType.Name} minimum");
@@ -40,7 +44,8 @@ public class EasingOutputRangeTests
                     Assert.That(
                         value,
                         Is.InRange(minimum - 1e-5f, maximum + 1e-5f),
-                        $"{easingType.Name} at progress {progress}");
+                        $"{easingType.Name} at progress {progress}"
+                    );
                 }
             });
         }

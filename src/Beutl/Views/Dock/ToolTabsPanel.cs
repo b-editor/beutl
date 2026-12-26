@@ -26,8 +26,14 @@ internal sealed class ToolTabsPanel : StackPanel
     private readonly List<Slot> _slots = [];
     private readonly GoingTabs _going;
     private readonly MotionFrames _frames;
+
     // Over a tab that is dragged, which Dock puts over all others.
-    private readonly Border _underline = new() { IsHitTestVisible = false, ZIndex = 1000, Classes = { "toolTabUnderline" } };
+    private readonly Border _underline = new()
+    {
+        IsHitTestVisible = false,
+        ZIndex = 1000,
+        Classes = { "toolTabUnderline" },
+    };
     private ItemsControl? _strip;
     private double _thickness;
 
@@ -40,8 +46,9 @@ internal sealed class ToolTabsPanel : StackPanel
     {
         RenderTransformProperty.Changed.AddClassHandler<ToolTabStripItem>(OnTransformChanged);
         RenderTransformProperty.Changed.AddClassHandler<ToolPinItemControl>(OnTransformChanged);
-        SelectingItemsControl.IsSelectedProperty.Changed.AddClassHandler<ToolTabStripItem>((tab, _) =>
-            (tab.GetVisualParent() as ToolTabsPanel)?.InvalidateArrange());
+        SelectingItemsControl.IsSelectedProperty.Changed.AddClassHandler<ToolTabStripItem>(
+            (tab, _) => (tab.GetVisualParent() as ToolTabsPanel)?.InvalidateArrange()
+        );
     }
 
     public ToolTabsPanel()
@@ -63,13 +70,15 @@ internal sealed class ToolTabsPanel : StackPanel
     {
         base.OnAttachedToVisualTree(e);
         _strip = this.FindAncestorOfType<ItemsControl>();
-        if (_strip is not null) _strip.ItemsView.CollectionChanged += OnTabsChanging;
+        if (_strip is not null)
+            _strip.ItemsView.CollectionChanged += OnTabsChanging;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        if (_strip is not null) _strip.ItemsView.CollectionChanged -= OnTabsChanging;
+        if (_strip is not null)
+            _strip.ItemsView.CollectionChanged -= OnTabsChanging;
         _strip = null;
         foreach (Slot slot in _slots)
             slot.DropPicture();
@@ -101,11 +110,13 @@ internal sealed class ToolTabsPanel : StackPanel
             }
 
             // A title that changes takes its new width at once.
-            if (!slot.Turns) slot.Length.Set(slot.Goal);
+            if (!slot.Turns)
+                slot.Length.Set(slot.Goal);
             length += slot.Length.ToPixels(slot.Goal, scale);
         }
 
-        if (Children.Count > 0) _thickness = thickness;
+        if (Children.Count > 0)
+            _thickness = thickness;
         Size size = Place(0, length, _thickness).Size;
         _going.Measure(size);
         _underline.Measure(size);
@@ -132,7 +143,9 @@ internal sealed class ToolTabsPanel : StackPanel
                     tab.ClearValue(ClipProperty);
 
                 if (ElementComposition.GetElementVisual(tab) is { } visual)
-                    visual.Translation = IsUpright ? new Vector3D(0, slot.Shift.Value, 0) : new Vector3D(slot.Shift.Value, 0, 0);
+                    visual.Translation = IsUpright
+                        ? new Vector3D(0, slot.Shift.Value, 0)
+                        : new Vector3D(slot.Shift.Value, 0, 0);
 
                 if (slot.IsOnTop)
                 {
@@ -159,8 +172,8 @@ internal sealed class ToolTabsPanel : StackPanel
 
     private double Along(Size size) => IsUpright ? size.Height : size.Width;
 
-    private Rect Place(double at, double length, double thickness)
-        => IsUpright ? new Rect(0, at, thickness, length) : new Rect(at, 0, length, thickness);
+    private Rect Place(double at, double length, double thickness) =>
+        IsUpright ? new Rect(0, at, thickness, length) : new Rect(at, 0, length, thickness);
 
     // Matches the slots with the tabs there are now.
     private void TakeStock(bool moves)
@@ -179,11 +192,14 @@ internal sealed class ToolTabsPanel : StackPanel
         {
             // A tab that changes places is taken out and put in again, with a new control.
             Slot? slot = _slots.Find(slot => slot.Tab == tab)
-                ?? _slots.Find(slot => tab.DataContext is { } item && slot.Item == item && !Children.Contains(slot.Tab!));
+                ?? _slots.Find(slot =>
+                    tab.DataContext is { } item && slot.Item == item && !Children.Contains(slot.Tab!)
+                );
             if (slot is null)
             {
                 slot = new Slot { IsShown = tab.IsVisible, Turns = moves };
-                if (fades) UiMotion.FadeIn(tab, UiMotion.Normal);
+                if (fades)
+                    UiMotion.FadeIn(tab, UiMotion.Normal);
             }
             else if (slot.IsShown != tab.IsVisible)
             {
@@ -220,7 +236,8 @@ internal sealed class ToolTabsPanel : StackPanel
                 slot.Tab = null;
                 slot.IsShown = false;
                 slot.Turns = Children.Count > 0;
-                if (slot.Turns) slot.Goal = 0;
+                if (slot.Turns)
+                    slot.Goal = 0;
                 slots.Insert(before is null ? 0 : slots.IndexOf(before) + 1, slot);
             }
 
@@ -231,8 +248,10 @@ internal sealed class ToolTabsPanel : StackPanel
         foreach (Slot slot in slots)
         {
             // Those that were there and change their order set off from where they are drawn.
-            if (moves && _slots.Contains(slot)) slot.Shift.Set(slot.Shift.Value + slot.At - at, slot.Shift.Velocity);
-            if (!moves) slot.Settle();
+            if (moves && _slots.Contains(slot))
+                slot.Shift.Set(slot.Shift.Value + slot.At - at, slot.Shift.Velocity);
+            if (!moves)
+                slot.Settle();
             at += slot.Length.Value;
         }
 
@@ -240,7 +259,8 @@ internal sealed class ToolTabsPanel : StackPanel
         _slots.AddRange(slots);
         // What has gone is drawn from the first frame on.
         _going.InvalidateVisual();
-        if (moves) _frames.Start();
+        if (moves)
+            _frames.Start();
     }
 
     private void ArrangeUnderline(Size finalSize)
@@ -263,13 +283,16 @@ internal sealed class ToolTabsPanel : StackPanel
             _underlined = selected;
         }
 
-        _underline.Arrange(selected is null
-            ? default
-            : new Rect(
-                selected.DrawnAt + _lineShift.Value,
-                finalSize.Height - UnderlineHeight,
-                Math.Max(0, selected.Room + _lineStretch.Value),
-                UnderlineHeight));
+        _underline.Arrange(
+            selected is null
+                ? default
+                : new Rect(
+                    selected.DrawnAt + _lineShift.Value,
+                    finalSize.Height - UnderlineHeight,
+                    Math.Max(0, selected.Room + _lineStretch.Value),
+                    UnderlineHeight
+                )
+        );
     }
 
     // Dock has moved a tab with its render transform: the one that is dragged, which stays at the pointer, or one that makes
@@ -277,11 +300,16 @@ internal sealed class ToolTabsPanel : StackPanel
     // from there the way that is left is each tab's way to its new place.
     private static void OnTransformChanged(Control tab, AvaloniaPropertyChangedEventArgs e)
     {
-        if (tab.GetVisualParent() is not ToolTabsPanel panel || panel._slots.Find(slot => slot.Tab == tab) is not { } slot) return;
+        if (
+            tab.GetVisualParent() is not ToolTabsPanel panel
+            || panel._slots.Find(slot => slot.Tab == tab) is not { } slot
+        )
+            return;
 
         double from = panel.OffsetOf(e.OldValue);
         double to = panel.OffsetOf(e.NewValue);
-        if (from == to) return;
+        if (from == to)
+            return;
 
         slot.Pulled = to;
         bool isDragged = tab.Classes.Contains(":dragging");
@@ -296,20 +324,29 @@ internal sealed class ToolTabsPanel : StackPanel
         panel.InvalidateArrange();
     }
 
-    private double OffsetOf(object? transform) => transform is ITransform { Value: var matrix } ? IsUpright ? matrix.M32 : matrix.M31 : 0;
+    private double OffsetOf(object? transform) =>
+        transform is ITransform { Value: var matrix }
+            ? IsUpright
+                ? matrix.M32
+                : matrix.M31
+            : 0;
 
     // Before the strip makes and drops the tabs' controls for the change, so that they can still be drawn.
     private void OnTabsChanging(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (_strip is null) return;
+        if (_strip is null)
+            return;
 
         if (_strip is ToolTabStrip { ItemsView.Count: 0 })
         {
             // The pane goes with its last tab. Dock has hidden what is around the tool by now.
-            if (this.FindAncestorOfType<ToolControl>() is { } tool
+            if (
+                this.FindAncestorOfType<ToolControl>() is { } tool
                 && tool.FindAncestorOfType<ToolDockControl>() is { } dock
-                && dock.GetVisualAncestors().OfType<IDockPictureKeeper>().FirstOrDefault() is { WantsPicture: true } keeper
-                && DockPicture.Take(tool) is { } picture)
+                && dock.GetVisualAncestors().OfType<IDockPictureKeeper>().FirstOrDefault()
+                    is { WantsPicture: true } keeper
+                && DockPicture.Take(tool) is { } picture
+            )
             {
                 keeper.KeepPicture(picture, tool.TranslatePoint(default, dock) ?? default);
             }
@@ -317,11 +354,13 @@ internal sealed class ToolTabsPanel : StackPanel
             return;
         }
 
-        if (!CanMove || e is not { Action: NotifyCollectionChangedAction.Remove, OldItems: { } gone }) return;
+        if (!CanMove || e is not { Action: NotifyCollectionChangedAction.Remove, OldItems: { } gone })
+            return;
 
         for (int i = e.OldStartingIndex; i < e.OldStartingIndex + gone.Count && i < Children.Count; i++)
         {
-            if (_slots.Find(slot => slot.Tab == Children[i]) is not { IsShown: true } slot) continue;
+            if (_slots.Find(slot => slot.Tab == Children[i]) is not { IsShown: true } slot)
+                continue;
 
             slot.DropPicture();
             slot.Picture = DockPicture.Take(Children[i]);
@@ -343,7 +382,8 @@ internal sealed class ToolTabsPanel : StackPanel
             if (slot is { IsShown: false, Turns: false } && Children.Count > 0)
             {
                 slot.DropPicture();
-                if (slot.Tab is null) _slots.Remove(slot);
+                if (slot.Tab is null)
+                    _slots.Remove(slot);
             }
         }
 
@@ -385,7 +425,8 @@ internal sealed class ToolTabsPanel : StackPanel
         {
             foreach (Slot slot in _panel._slots)
             {
-                if (slot is not { IsShown: false, Picture: { } picture }) continue;
+                if (slot is not { IsShown: false, Picture: { } picture })
+                    continue;
 
                 double left = Math.Clamp(slot.Room / Math.Max(1, _panel.Along(picture.Size)), 0, 1);
                 Rect room = _panel.Place(slot.At, slot.Room, _panel._thickness);
@@ -439,8 +480,10 @@ internal sealed class ToolTabsPanel : StackPanel
 
         public void Step(TimeSpan elapsed)
         {
-            if (Turns && Length.Step(Goal, elapsed)) Turns = false;
-            if (IsUnderway(Shift) && !AwaitsLayout) Shift.Step(0, elapsed);
+            if (Turns && Length.Step(Goal, elapsed))
+                Turns = false;
+            if (IsUnderway(Shift) && !AwaitsLayout)
+                Shift.Step(0, elapsed);
         }
 
         public void Settle()

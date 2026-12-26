@@ -55,7 +55,8 @@ internal sealed record ModelNode(
     Vector3 Rotation,
     Vector3 Scale,
     ImmutableArray<int> MeshIndices,
-    ImmutableArray<ModelNode> Children)
+    ImmutableArray<ModelNode> Children
+)
 {
     /// <summary>
     /// What each animation of the file does to the node, or null where it does not move. Empty without a mesh below.
@@ -72,7 +73,8 @@ internal readonly record struct ModelAnimationKey(double Time, Vector3 Value);
 internal sealed record ModelNodeAnimation(
     ImmutableArray<ModelAnimationKey> Position,
     ImmutableArray<ModelAnimationKey> Rotation,
-    ImmutableArray<ModelAnimationKey> Scale)
+    ImmutableArray<ModelAnimationKey> Scale
+)
 {
     internal bool IsEmpty => Position.IsEmpty && Rotation.IsEmpty && Scale.IsEmpty;
 }
@@ -90,12 +92,14 @@ public partial class ModelSource : EngineObject, IFileSource
     private string? _basePath;
     private static readonly Matrix4x4 s_fromYUp = Matrix4x4.CreateScale(1, -1, -1);
     private static readonly Matrix4x4 s_mirror = Matrix4x4.CreateScale(-1, 1, 1);
+
     // The vertices in the space of their node, with the matrix that takes them to the model's space.
     private readonly List<(MeshData Local, Matrix4x4 Matrix, string Node)> _meshes = [];
     private readonly List<MaterialData> _materialDataList = [];
     private Matrix4x4 _toYUp = Matrix4x4.Identity;
     private readonly HashSet<string> _dependencies = new(StringComparer.Ordinal);
     private readonly Dictionary<nint, string> _embeddedTextures = [];
+
     // Several maps and materials can name one file, so a load logs each missing file once.
     private readonly HashSet<string> _missingTextures = new(StringComparer.Ordinal);
 
@@ -105,6 +109,7 @@ public partial class ModelSource : EngineObject, IFileSource
     // Null when a position, a rotation and a scale cannot express the nodes of the file.
     internal ModelNode? RootNode { get; private set; }
     internal bool HasNodeTree => RootNode != null;
+
     // Null when the file has no animations, and null for one without a name.
     internal IReadOnlyList<string?>? AnimationNames { get; private set; }
 
@@ -113,7 +118,8 @@ public partial class ModelSource : EngineObject, IFileSource
         get => _uri ?? throw new InvalidOperationException("URI is not set.");
         protected set
         {
-            if (_uri == value) return;
+            if (_uri == value)
+                return;
             _uri = value;
             OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(Uri)));
         }
@@ -148,8 +154,8 @@ public partial class ModelSource : EngineObject, IFileSource
     /// </summary>
     internal string GetMeshNode(int index) => _meshes[index].Node;
 
-    internal static string? CleanMeshName(string? name, string? path)
-        => IsGeneratedName(name, path, isRoot: false) ? null : name;
+    internal static string? CleanMeshName(string? name, string? path) =>
+        IsGeneratedName(name, path, isRoot: false) ? null : name;
 
     /// <summary>
     /// Gets the material data at the specified index.
@@ -203,7 +209,8 @@ public partial class ModelSource : EngineObject, IFileSource
         _missingTextures.Clear();
         _missingTextures.UnionWith(loaded._missingTextures);
         _embeddedTextures.Clear();
-        foreach (var pair in loaded._embeddedTextures) _embeddedTextures.Add(pair.Key, pair.Value);
+        foreach (var pair in loaded._embeddedTextures)
+            _embeddedTextures.Add(pair.Key, pair.Value);
         RaiseEdited();
     }
 
@@ -228,38 +235,51 @@ public partial class ModelSource : EngineObject, IFileSource
         {
             scene = assimp.ImportFileExWithProperties(
                 path,
-                (uint)(PostProcessSteps.Triangulate |
-                       PostProcessSteps.GenerateNormals |
-                       PostProcessSteps.CalculateTangentSpace |
-                       PostProcessSteps.JoinIdenticalVertices |
-                       PostProcessSteps.FlipWindingOrder |
-                       PostProcessSteps.FlipUVs),
+                (uint)(
+                    PostProcessSteps.Triangulate
+                    | PostProcessSteps.GenerateNormals
+                    | PostProcessSteps.CalculateTangentSpace
+                    | PostProcessSteps.JoinIdenticalVertices
+                    | PostProcessSteps.FlipWindingOrder
+                    | PostProcessSteps.FlipUVs
+                ),
                 &fileIO,
-                properties);
+                properties
+            );
 
-            if (scene == null ||
-                (scene->MFlags & (uint)SceneFlags.Incomplete) != 0 ||
-                scene->MRootNode == null)
+            if (scene == null || (scene->MFlags & (uint)SceneFlags.Incomplete) != 0 || scene->MRootNode == null)
             {
                 var error = assimp.GetErrorStringS();
                 if (fileSystem.MissingPaths.Count > 0)
-                    throw new InvalidOperationException($"Failed to load model: {error}",
-                        new FileNotFoundException("A required model file is missing.", fileSystem.MissingPaths.First()));
+                    throw new InvalidOperationException(
+                        $"Failed to load model: {error}",
+                        new FileNotFoundException("A required model file is missing.", fileSystem.MissingPaths.First())
+                    );
                 throw new InvalidOperationException($"Failed to load model: {error}");
             }
 
             // Process materials first
             _toYUp = GetRotationToYUp(path);
             string extension = System.IO.Path.GetExtension(path);
-            bool isGltf = extension.Equals(".gltf", StringComparison.OrdinalIgnoreCase)
+            bool isGltf =
+                extension.Equals(".gltf", StringComparison.OrdinalIgnoreCase)
                 || extension.Equals(".glb", StringComparison.OrdinalIgnoreCase);
             ProcessMaterials(assimp, scene, isGltf);
 
             var sceneItems = new ModelSceneItemReader(scene, path, isGltf);
             FbxCentimetersPerUnit = sceneItems.FbxCentimetersPerUnit;
             bool expressible = true;
-            NodeSourceInfo root = ReadNode(scene->MRootNode, scene, sceneItems, path, parentPath: null, parentMirrored: false,
-                Matrix4x4.Identity, Matrix4x4.Identity, ref expressible);
+            NodeSourceInfo root = ReadNode(
+                scene->MRootNode,
+                scene,
+                sceneItems,
+                path,
+                parentPath: null,
+                parentMirrored: false,
+                Matrix4x4.Identity,
+                Matrix4x4.Identity,
+                ref expressible
+            );
             AnimationNames = ReadAnimationNames(scene);
             RootNode = expressible ? ReadNodeAnimations(assimp, scene, root) : null;
             NumberMeshNodes();
@@ -274,8 +294,8 @@ public partial class ModelSource : EngineObject, IFileSource
     }
 
     // Assimp turns the up axis of every format to +Y but Blender's.
-    private static Matrix4x4 GetRotationToYUp(string path)
-        => Path.GetExtension(path).Equals(".blend", StringComparison.OrdinalIgnoreCase)
+    private static Matrix4x4 GetRotationToYUp(string path) =>
+        Path.GetExtension(path).Equals(".blend", StringComparison.OrdinalIgnoreCase)
             ? Matrix4x4.CreateRotationX(-MathF.PI / 2)
             : Matrix4x4.Identity;
 
@@ -308,7 +328,10 @@ public partial class ModelSource : EngineObject, IFileSource
 
         float metallic = 0f;
         max = 1;
-        if (assimp.GetMaterialFloatArray(material, Assimp.MatkeyMetallicFactor, 0, 0, ref metallic, ref max) != Return.Success)
+        if (
+            assimp.GetMaterialFloatArray(material, Assimp.MatkeyMetallicFactor, 0, 0, ref metallic, ref max)
+            != Return.Success
+        )
         {
             // Fall back to reflectivity as a proxy for metallic
             assimp.GetMaterialFloatArray(material, Assimp.MatkeyReflectivity, 0, 0, ref metallic, ref max);
@@ -316,15 +339,30 @@ public partial class ModelSource : EngineObject, IFileSource
 
         float pbrRoughness = roughness;
         max = 1;
-        if (assimp.GetMaterialFloatArray(material, Assimp.MatkeyRoughnessFactor, 0, 0, ref pbrRoughness, ref max) == Return.Success)
+        if (
+            assimp.GetMaterialFloatArray(material, Assimp.MatkeyRoughnessFactor, 0, 0, ref pbrRoughness, ref max)
+            == Return.Success
+        )
         {
             roughness = pbrRoughness;
         }
 
         string? albedoMapPath = GetTexturePath(assimp, scene, material, TextureType.Diffuse, TextureType.BaseColor);
         string? normalMapPath = GetTexturePath(assimp, scene, material, TextureType.Normals, TextureType.Height);
-        string? metallicRoughnessMapPath = GetTexturePath(assimp, scene, material, TextureType.Unknown, TextureType.Metalness);
-        string? emissiveMapPath = GetTexturePath(assimp, scene, material, TextureType.Emissive, TextureType.EmissionColor);
+        string? metallicRoughnessMapPath = GetTexturePath(
+            assimp,
+            scene,
+            material,
+            TextureType.Unknown,
+            TextureType.Metalness
+        );
+        string? emissiveMapPath = GetTexturePath(
+            assimp,
+            scene,
+            material,
+            TextureType.Emissive,
+            TextureType.EmissionColor
+        );
         string? aoMapPath = GetTexturePath(assimp, scene, material, TextureType.AmbientOcclusion, TextureType.Lightmap);
 
         int twoSided = 0;
@@ -333,7 +371,10 @@ public partial class ModelSource : EngineObject, IFileSource
 
         // Other formats have no mode, and some exporters write opacity 0 for opaque materials.
         float alpha = isGltf ? diffuseColor.W : opacity;
-        string alphaMode = isGltf ? GetGltfAlphaMode(assimp, material) : opacity is > 0f and < 1f ? "BLEND" : "OPAQUE";
+        string alphaMode =
+            isGltf ? GetGltfAlphaMode(assimp, material)
+            : opacity is > 0f and < 1f ? "BLEND"
+            : "OPAQUE";
         bool isTransparent = alphaMode == "BLEND" && alpha < 1f;
         float alphaCutoff = 0f;
         if (alphaMode == "MASK")
@@ -349,28 +390,35 @@ public partial class ModelSource : EngineObject, IFileSource
             alphaCutoff = 0.5f;
         }
 
-        _materialDataList.Add(new MaterialData(
-            Color.FromArgb(
-                // Rounded up, so that an alpha that just reaches the cutoff still does in 8 bits.
-                alphaMode == "MASK" ? (byte)MathF.Ceiling(Math.Clamp(alpha, 0f, 1f) * 255) : (byte)255,
-                (byte)(diffuseColor.X * 255),
-                (byte)(diffuseColor.Y * 255),
-                (byte)(diffuseColor.Z * 255)),
-            Color.FromArgb(
-                255,
-                (byte)(emissiveColor.X * 255),
-                (byte)(emissiveColor.Y * 255),
-                (byte)(emissiveColor.Z * 255)),
-            metallic,
-            roughness,
-            albedoMapPath,
-            normalMapPath,
-            metallicRoughnessMapPath,
-            emissiveMapPath,
-            aoMapPath,
-            alphaCutoff,
-            twoSided != 0,
-            isTransparent ? alpha : null));
+        _materialDataList.Add(
+            new MaterialData(
+                Color.FromArgb(
+                    // Rounded up, so that an alpha that just reaches the cutoff still does in 8 bits.
+                    alphaMode == "MASK"
+                        ? (byte)MathF.Ceiling(Math.Clamp(alpha, 0f, 1f) * 255)
+                        : (byte)255,
+                    (byte)(diffuseColor.X * 255),
+                    (byte)(diffuseColor.Y * 255),
+                    (byte)(diffuseColor.Z * 255)
+                ),
+                Color.FromArgb(
+                    255,
+                    (byte)(emissiveColor.X * 255),
+                    (byte)(emissiveColor.Y * 255),
+                    (byte)(emissiveColor.Z * 255)
+                ),
+                metallic,
+                roughness,
+                albedoMapPath,
+                normalMapPath,
+                metallicRoughnessMapPath,
+                emissiveMapPath,
+                aoMapPath,
+                alphaCutoff,
+                twoSided != 0,
+                isTransparent ? alpha : null
+            )
+        );
     }
 
     private static unsafe string GetGltfAlphaMode(Assimp assimp, Material* material)
@@ -386,7 +434,12 @@ public partial class ModelSource : EngineObject, IFileSource
     /// none of the first type.
     /// </summary>
     private unsafe string? GetTexturePath(
-        Assimp assimp, Scene* scene, Material* material, TextureType type, TextureType fallback)
+        Assimp assimp,
+        Scene* scene,
+        Material* material,
+        TextureType type,
+        TextureType fallback
+    )
     {
         return GetTexturePath(assimp, scene, material, type) ?? GetTexturePath(assimp, scene, material, fallback);
     }
@@ -398,9 +451,7 @@ public partial class ModelSource : EngineObject, IFileSource
             return null;
 
         AssimpString pathStr = default;
-        var result = assimp.GetMaterialTexture(
-            material, type, 0, ref pathStr,
-            null, null, null, null, null, null);
+        var result = assimp.GetMaterialTexture(material, type, 0, ref pathStr, null, null, null, null, null, null);
 
         if (result != Return.Success || pathStr.Length == 0)
             return null;
@@ -487,17 +538,26 @@ public partial class ModelSource : EngineObject, IFileSource
 
     // Assimp puts the pivots of an FBX node into a chain of nodes above it. Its option to merge them turns the
     // post-rotation the wrong way.
-    private static unsafe bool IsFbxPivot(Node* node)
-        => node->MNumMeshes == 0 && node->MNumChildren == 1
-            && node->MName.AsString.Contains(FbxPivotName, StringComparison.Ordinal);
+    private static unsafe bool IsFbxPivot(Node* node) =>
+        node->MNumMeshes == 0
+        && node->MNumChildren == 1
+        && node->MName.AsString.Contains(FbxPivotName, StringComparison.Ordinal);
 
     /// <param name="parentPath">The names of the nodes above, or null for the root.</param>
     /// <param name="parentMatrix">The exact matrix from the parent's space to the model's.</param>
     /// <param name="parentComposed">The matrix the objects made from the parents will have.</param>
     /// <param name="expressible">Cleared when an object could not put a mesh where the file has it.</param>
     private unsafe NodeSourceInfo ReadNode(
-        Node* node, Scene* scene, ModelSceneItemReader sceneItems, string path, string? parentPath, bool parentMirrored,
-        Matrix4x4 parentMatrix, Matrix4x4 parentComposed, ref bool expressible)
+        Node* node,
+        Scene* scene,
+        ModelSceneItemReader sceneItems,
+        string path,
+        string? parentPath,
+        bool parentMirrored,
+        Matrix4x4 parentMatrix,
+        Matrix4x4 parentComposed,
+        ref bool expressible
+    )
     {
         bool isRoot = parentPath == null;
         Matrix4x4 file = Matrix4x4.Transpose(node->MTransformation);
@@ -512,24 +572,34 @@ public partial class ModelSource : EngineObject, IFileSource
 
         string rawName = node->MName.AsString;
         string? name = rawName;
-        if (IsGeneratedName(name, path, isRoot)) name = null;
+        if (IsGeneratedName(name, path, isRoot))
+            name = null;
         string nodePath = $"{parentPath}/{name}";
 
         Matrix4x4 local = s_fromYUp * file * (isRoot ? _toYUp : Matrix4x4.Identity) * s_fromYUp;
         // One-sided materials show the wrong side of a mirrored object, so the vertices are mirrored instead. That
         // also mirrors the space of the children.
         bool mirrored = parentMirrored ^ (local.GetDeterminant() < 0);
-        if (parentMirrored) local *= s_mirror;
-        if (mirrored) local = s_mirror * local;
+        if (parentMirrored)
+            local *= s_mirror;
+        if (mirrored)
+            local = s_mirror * local;
 
-        Vector3 position = default, rotation = default, scale = default;
+        Vector3 position = default,
+            rotation = default,
+            scale = default;
         // Matches no matrix, so a mesh below a node that cannot be decomposed is never in its place.
         Matrix4x4 composed = default;
-        if (local.GetDeterminant() > 0 && Matrix4x4.Decompose(local, out scale, out Quaternion orientation, out position))
+        if (
+            local.GetDeterminant() > 0
+            && Matrix4x4.Decompose(local, out scale, out Quaternion orientation, out position)
+        )
         {
             position = RoundNearInteger(position, toZero: true);
             rotation = RoundNearInteger(
-                Viewport3DTransformMath.QuaternionToEulerDegrees(orientation, Vector3.Zero), toZero: true);
+                Viewport3DTransformMath.QuaternionToEulerDegrees(orientation, Vector3.Zero),
+                toZero: true
+            );
             scale = RoundNearInteger(scale, toZero: false);
             composed = Object3D.ComposeMatrix(position, rotation, scale) * parentComposed;
         }
@@ -549,16 +619,38 @@ public partial class ModelSource : EngineObject, IFileSource
         for (uint i = 0; i < node->MNumChildren; i++)
         {
             NodeSourceInfo child = ReadNode(
-                node->MChildren[i], scene, sceneItems, path, nodePath, mirrored, matrix, composed, ref expressible);
+                node->MChildren[i],
+                scene,
+                sceneItems,
+                path,
+                nodePath,
+                mirrored,
+                matrix,
+                composed,
+                ref expressible
+            );
             children.Add(child.Node);
             childInfos.Add(child);
         }
 
         var result = new ModelNode(
-            name, position, rotation, scale, meshIndices.MoveToImmutable(), children.MoveToImmutable());
+            name,
+            position,
+            rotation,
+            scale,
+            meshIndices.MoveToImmutable(),
+            children.MoveToImmutable()
+        );
         bool hasMeshBelow = node->MNumMeshes > 0 || childInfos.Any(child => child.HasMeshBelow);
         return new NodeSourceInfo(
-            result, [.. chain], parentMirrored, mirrored, isRoot, hasMeshBelow, childInfos.MoveToImmutable());
+            result,
+            [.. chain],
+            parentMirrored,
+            mirrored,
+            isRoot,
+            hasMeshBelow,
+            childInfos.MoveToImmutable()
+        );
     }
 
     private static Vector3 RoundNearInteger(Vector3 value, bool toZero)
@@ -568,8 +660,11 @@ public partial class ModelSource : EngineObject, IFileSource
         float Round(float component)
         {
             float rounded = MathF.Round(component);
-            if (MathF.Abs(component - rounded) >= 1e-5f) return component;
-            return rounded != 0 ? rounded : toZero ? 0 : component;
+            if (MathF.Abs(component - rounded) >= 1e-5f)
+                return component;
+            return rounded != 0 ? rounded
+                : toZero ? 0
+                : component;
         }
     }
 
@@ -608,17 +703,24 @@ public partial class ModelSource : EngineObject, IFileSource
         var vertices = ImmutableArray.CreateBuilder<Vertex3D>(local.Vertices.Length);
         foreach (Vertex3D vertex in local.Vertices)
         {
-            Vector3 tangent = NormalizeOrKeep(Vector3.TransformNormal(
-                new Vector3(vertex.Tangent.X, vertex.Tangent.Y, vertex.Tangent.Z), matrix));
+            Vector3 tangent = NormalizeOrKeep(
+                Vector3.TransformNormal(new Vector3(vertex.Tangent.X, vertex.Tangent.Y, vertex.Tangent.Z), matrix)
+            );
             Vector3 normal = (vertex.Normal.X * normalX) + (vertex.Normal.Y * normalY) + (vertex.Normal.Z * normalZ);
-            vertices.Add(new Vertex3D(
-                Vector3.Transform(vertex.Position, matrix),
-                NormalizeOrKeep(normal),
-                vertex.TexCoord,
-                new Vector4(tangent, vertex.Tangent.W)));
+            vertices.Add(
+                new Vertex3D(
+                    Vector3.Transform(vertex.Position, matrix),
+                    NormalizeOrKeep(normal),
+                    vertex.TexCoord,
+                    new Vector4(tangent, vertex.Tangent.W)
+                )
+            );
         }
 
-        return local with { Vertices = vertices.MoveToImmutable() };
+        return local with
+        {
+            Vertices = vertices.MoveToImmutable(),
+        };
     }
 
     private static Vector3 NormalizeOrKeep(Vector3 value)
@@ -657,40 +759,31 @@ public partial class ModelSource : EngineObject, IFileSource
             vertices.MoveToImmutable(),
             indices.ToImmutable(),
             (int)mesh->MMaterialIndex,
-            name.Length > 0 ? name.AsString : null);
+            name.Length > 0 ? name.AsString : null
+        );
     }
 
     /// <summary>Reads vertex <paramref name="index"/> of <paramref name="mesh"/> into Beutl's Y-down space.</summary>
     private static unsafe Vertex3D ReadVertex(Silk.NET.Assimp.Mesh* mesh, uint index)
     {
-        var position = new Vector3(
-            mesh->MVertices[index].X,
-            mesh->MVertices[index].Y,
-            mesh->MVertices[index].Z);
+        var position = new Vector3(mesh->MVertices[index].X, mesh->MVertices[index].Y, mesh->MVertices[index].Z);
 
-        var normal = mesh->MNormals != null
-            ? new Vector3(mesh->MNormals[index].X, mesh->MNormals[index].Y, mesh->MNormals[index].Z)
-            : Vector3.UnitY;
+        var normal =
+            mesh->MNormals != null
+                ? new Vector3(mesh->MNormals[index].X, mesh->MNormals[index].Y, mesh->MNormals[index].Z)
+                : Vector3.UnitY;
 
         var texCoord = Vector2.Zero;
         if (mesh->MTextureCoords[0] != null)
         {
-            texCoord = new Vector2(
-                mesh->MTextureCoords[0][index].X,
-                mesh->MTextureCoords[0][index].Y);
+            texCoord = new Vector2(mesh->MTextureCoords[0][index].X, mesh->MTextureCoords[0][index].Y);
         }
 
         var tangent = new Vector4(1, 0, 0, 1);
         if (mesh->MTangents != null && mesh->MBitangents != null)
         {
-            var t = new Vector3(
-                mesh->MTangents[index].X,
-                mesh->MTangents[index].Y,
-                mesh->MTangents[index].Z);
-            var b = new Vector3(
-                mesh->MBitangents[index].X,
-                mesh->MBitangents[index].Y,
-                mesh->MBitangents[index].Z);
+            var t = new Vector3(mesh->MTangents[index].X, mesh->MTangents[index].Y, mesh->MTangents[index].Z);
+            var b = new Vector3(mesh->MBitangents[index].X, mesh->MBitangents[index].Y, mesh->MBitangents[index].Z);
 
             // Calculate handedness
             float handedness = Vector3.Dot(Vector3.Cross(normal, t), b) < 0 ? -1f : 1f;

@@ -28,7 +28,8 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class ToolTabPlacementTests
 {
-    private static void CloseAll<T>(EditViewModel editor) where T : class, IToolContext
+    private static void CloseAll<T>(EditViewModel editor)
+        where T : class, IToolContext
     {
         while (editor.FindToolTab<T>() is { } tab)
         {
@@ -54,7 +55,8 @@ public class ToolTabPlacementTests
     // The room a dock gets from the split holding it.
     private static Rect PaneBounds(Window window, IDock dock)
     {
-        ContentPresenter pane = window.GetVisualDescendants()
+        ContentPresenter pane = window
+            .GetVisualDescendants()
             .OfType<ContentPresenter>()
             .Single(presenter => ReferenceEquals(presenter.Content, dock) && presenter.GetVisualParent() is PaneStack);
         return new Rect(pane.TranslatePoint(default, window)!.Value, pane.Bounds.Size);
@@ -135,46 +137,78 @@ public class ToolTabPlacementTests
     // removed those docks. Moving the preview's tab to another dock removed the preview's dock too.
     private static IEnumerable<TestCaseData> LayoutsSavedWithoutDefaultDocks()
     {
-        yield return new TestCaseData("landscape-preview", 640, 480,
-                Split(Orientation.Vertical, Pane(DockIds.Player)),
-                LandscapeShape)
-            .SetArgDisplayNames("landscape, preview only");
-        yield return new TestCaseData("landscape-no-left", 640, 480,
-                Split(Orientation.Vertical,
-                    Split(Orientation.Horizontal, Pane(DockIds.Player), Pane(DockIds.Right)),
-                    Pane(DockIds.Bottom)),
-                LandscapeShape)
-            .SetArgDisplayNames("landscape, no left dock");
-        yield return new TestCaseData("landscape-preview-moved", 640, 480,
-                Split(Orientation.Vertical, Pane(DockIds.Right, holdsPreview: true), Pane(DockIds.Bottom)),
-                "V[H[Dock.Left,Dock.Right],Dock.Bottom]")
-            .SetArgDisplayNames("landscape, preview moved to the right dock, no left dock");
-        yield return new TestCaseData("landscape-preview-moved-in-row", 640, 480,
-                Split(Orientation.Vertical,
-                    Split(Orientation.Horizontal, Pane("Moved", holdsPreview: true), Pane(DockIds.Right)),
-                    Pane(DockIds.Bottom)),
-                "V[H[Dock.Left,Moved,Dock.Right],Dock.Bottom]")
-            .SetArgDisplayNames("landscape, preview moved to another dock in the top row, no left dock");
-        yield return new TestCaseData("portrait-preview", 480, 640,
-                Split(Orientation.Horizontal, Pane(DockIds.Player)),
-                PortraitShape)
-            .SetArgDisplayNames("portrait, preview only");
-        yield return new TestCaseData("portrait-no-left", 480, 640,
-                Split(Orientation.Horizontal,
-                    Pane(DockIds.Player),
-                    Split(Orientation.Vertical, Pane(DockIds.Right), Pane(DockIds.Bottom))),
-                PortraitShape)
-            .SetArgDisplayNames("portrait, no left dock");
-        yield return new TestCaseData("portrait-no-bottom", 480, 640,
-                Split(Orientation.Horizontal,
-                    Pane(DockIds.Player),
-                    Split(Orientation.Horizontal, Pane(DockIds.Left), Pane(DockIds.Right))),
-                PortraitShape)
-            .SetArgDisplayNames("portrait, no bottom dock");
-        yield return new TestCaseData("portrait-preview-moved", 480, 640,
-                Split(Orientation.Horizontal, Pane("Moved", holdsPreview: true)),
-                "H[Moved,V[H[Dock.Left,Dock.Right],Dock.Bottom]]")
-            .SetArgDisplayNames("portrait, preview moved to another dock, no default dock");
+        yield return new TestCaseData(
+            "landscape-preview",
+            640,
+            480,
+            Split(Orientation.Vertical, Pane(DockIds.Player)),
+            LandscapeShape
+        ).SetArgDisplayNames("landscape, preview only");
+        yield return new TestCaseData(
+            "landscape-no-left",
+            640,
+            480,
+            Split(
+                Orientation.Vertical,
+                Split(Orientation.Horizontal, Pane(DockIds.Player), Pane(DockIds.Right)),
+                Pane(DockIds.Bottom)
+            ),
+            LandscapeShape
+        ).SetArgDisplayNames("landscape, no left dock");
+        yield return new TestCaseData(
+            "landscape-preview-moved",
+            640,
+            480,
+            Split(Orientation.Vertical, Pane(DockIds.Right, holdsPreview: true), Pane(DockIds.Bottom)),
+            "V[H[Dock.Left,Dock.Right],Dock.Bottom]"
+        ).SetArgDisplayNames("landscape, preview moved to the right dock, no left dock");
+        yield return new TestCaseData(
+            "landscape-preview-moved-in-row",
+            640,
+            480,
+            Split(
+                Orientation.Vertical,
+                Split(Orientation.Horizontal, Pane("Moved", holdsPreview: true), Pane(DockIds.Right)),
+                Pane(DockIds.Bottom)
+            ),
+            "V[H[Dock.Left,Moved,Dock.Right],Dock.Bottom]"
+        ).SetArgDisplayNames("landscape, preview moved to another dock in the top row, no left dock");
+        yield return new TestCaseData(
+            "portrait-preview",
+            480,
+            640,
+            Split(Orientation.Horizontal, Pane(DockIds.Player)),
+            PortraitShape
+        ).SetArgDisplayNames("portrait, preview only");
+        yield return new TestCaseData(
+            "portrait-no-left",
+            480,
+            640,
+            Split(
+                Orientation.Horizontal,
+                Pane(DockIds.Player),
+                Split(Orientation.Vertical, Pane(DockIds.Right), Pane(DockIds.Bottom))
+            ),
+            PortraitShape
+        ).SetArgDisplayNames("portrait, no left dock");
+        yield return new TestCaseData(
+            "portrait-no-bottom",
+            480,
+            640,
+            Split(
+                Orientation.Horizontal,
+                Pane(DockIds.Player),
+                Split(Orientation.Horizontal, Pane(DockIds.Left), Pane(DockIds.Right))
+            ),
+            PortraitShape
+        ).SetArgDisplayNames("portrait, no bottom dock");
+        yield return new TestCaseData(
+            "portrait-preview-moved",
+            480,
+            640,
+            Split(Orientation.Horizontal, Pane("Moved", holdsPreview: true)),
+            "H[Moved,V[H[Dock.Left,Dock.Right],Dock.Bottom]]"
+        ).SetArgDisplayNames("portrait, preview moved to another dock, no default dock");
     }
 
     [AvaloniaTest]
@@ -217,7 +251,8 @@ public class ToolTabPlacementTests
             Assert.That(
                 DockableOf(editor, tab).Owner,
                 Is.SameAs(editor.DockHost.Factory.GetAnchoredDock(anchor)),
-                tab.Extension.Name);
+                tab.Extension.Name
+            );
         }
     }
 
@@ -234,7 +269,8 @@ public class ToolTabPlacementTests
 
         Assert.That(
             DockableOf(editor, context.Object).Owner,
-            Is.SameAs(editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Left)));
+            Is.SameAs(editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Left))
+        );
     }
 
     [AvaloniaTest]
@@ -254,7 +290,12 @@ public class ToolTabPlacementTests
     public async Task An_emptied_default_dock_takes_no_room_and_comes_back_at_its_size()
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("tab-placement-emptied-dock-view");
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1200,
+            Height = 700,
+        };
         try
         {
             window.Show();
@@ -275,7 +316,8 @@ public class ToolTabPlacementTests
                 Assert.That(
                     PaneBounds(window, player).Bottom,
                     Is.EqualTo(before.Bottom).Within(1),
-                    "the panes above take its room");
+                    "the panes above take its room"
+                );
             });
 
             Assert.That(editor.OpenToolTab(new GraphEditorTabViewModel(editor)), Is.True);
@@ -295,7 +337,12 @@ public class ToolTabPlacementTests
     public async Task An_emptied_default_dock_keeps_its_size_in_a_saved_layout()
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("tab-placement-emptied-dock-saved");
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1200,
+            Height = 700,
+        };
         try
         {
             window.Show();
@@ -313,7 +360,8 @@ public class ToolTabPlacementTests
             AssertSameBounds(
                 PaneBounds(window, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Bottom)!),
                 before,
-                "the saved layout keeps the room it had before it emptied");
+                "the saved layout keeps the room it had before it emptied"
+            );
         }
         finally
         {
@@ -347,7 +395,8 @@ public class ToolTabPlacementTests
         // The node graph shares the timeline's default dock, and was opened on the left after it.
         Assert.That(
             editor.DockHost.OpenToolTab(new NodeGraphTabViewModel(editor), factory.GetAnchoredDock(DockAnchor.Left)),
-            Is.True);
+            Is.True
+        );
 
         var graphEditor = new GraphEditorTabViewModel(editor);
         Assert.That(editor.OpenToolTab(graphEditor), Is.True);
@@ -380,7 +429,12 @@ public class ToolTabPlacementTests
     [AvaloniaTest]
     [TestCaseSource(nameof(LayoutsSavedWithoutDefaultDocks))]
     public async Task A_layout_saved_without_default_docks_gets_them_back_where_the_default_layout_has_them(
-        string name, int width, int height, JsonObject rootSplit, string expected)
+        string name,
+        int width,
+        int height,
+        JsonObject rootSplit,
+        string expected
+    )
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync($"tab-placement-{name}", width, height);
         Assert.That(Shape(editor.DockHost.Layout.Value), Is.EqualTo(width > height ? LandscapeShape : PortraitShape));
@@ -404,7 +458,8 @@ public class ToolTabPlacementTests
                 Assert.That(
                     tool.Owner,
                     Is.SameAs(factory.GetAnchoredDock(tool.ToolContext.Extension.DefaultAnchor)),
-                    tool.ToolContext.Extension.Name);
+                    tool.ToolContext.Extension.Name
+                );
             }
         });
     }

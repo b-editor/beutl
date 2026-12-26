@@ -26,35 +26,51 @@ public sealed class ExternalAgentsTests
     public void SetUp()
     {
         // Canonical, as the installer records a path.
-        _root = FilePathComparison.ResolveCanonicalPath(Directory.CreateDirectory(
-            Path.Combine(BeutlHomeIsolation.CurrentHome!, "external-agents-" + Guid.NewGuid().ToString("N"))).FullName);
+        _root = FilePathComparison.ResolveCanonicalPath(
+            Directory
+                .CreateDirectory(
+                    Path.Combine(BeutlHomeIsolation.CurrentHome!, "external-agents-" + Guid.NewGuid().ToString("N"))
+                )
+                .FullName
+        );
         _home = Directory.CreateDirectory(Path.Combine(_root, "home")).FullName;
     }
 
     [TearDown]
     public void TearDown() => Directory.Delete(_root, recursive: true);
 
-    private AgentToolkitInstallationManager Manager(string version = "v1") => new()
-    {
-        ManifestPath = Path.Combine(_root, "manifest.json"),
-        UserProfile = _home,
-        Assets =
-        [
-            new AgentToolkitAsset(AgentToolkitAssetKind.Skill, "edit/SKILL.md", version),
-            new AgentToolkitAsset(
-                AgentToolkitAssetKind.Subagent, "builder.md", $"---\nname: builder\ndescription: Builds.\n---\n{version}"),
-        ],
-        RunMcpCli = _ => Task.FromResult(new McpCliResult(true, 0, "")),
-    };
+    private AgentToolkitInstallationManager Manager(string version = "v1") =>
+        new()
+        {
+            ManifestPath = Path.Combine(_root, "manifest.json"),
+            UserProfile = _home,
+            Assets =
+            [
+                new AgentToolkitAsset(AgentToolkitAssetKind.Skill, "edit/SKILL.md", version),
+                new AgentToolkitAsset(
+                    AgentToolkitAssetKind.Subagent,
+                    "builder.md",
+                    $"---\nname: builder\ndescription: Builds.\n---\n{version}"
+                ),
+            ],
+            RunMcpCli = _ => Task.FromResult(new McpCliResult(true, 0, "")),
+        };
 
     private async Task InstallAsync(string agentId, string? project = null)
     {
         AgentToolkitInstallationManager manager = Manager();
-        await manager.InstallAsync(new AgentToolkitInstallRequest(manager.Resolve(
-            agentId, project is null ? AgentInstallScope.Global : AgentInstallScope.Project, project ?? ""))
-        {
-            McpServer = new AgentToolkitMcpServerCommand("beutl-mcp", []),
-        });
+        await manager.InstallAsync(
+            new AgentToolkitInstallRequest(
+                manager.Resolve(
+                    agentId,
+                    project is null ? AgentInstallScope.Global : AgentInstallScope.Project,
+                    project ?? ""
+                )
+            )
+            {
+                McpServer = new AgentToolkitMcpServerCommand("beutl-mcp", []),
+            }
+        );
     }
 
     private string Project(string name = "project") => Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
@@ -65,14 +81,19 @@ public sealed class ExternalAgentsTests
     private async Task<AiAgentSettingsPageViewModel> OpenAsync(string version, params string[] found)
     {
         var viewModel = new AiAgentSettingsPageViewModel(
-            Config(), refreshAgentProviders: null, probesProviders: true, installations: Manager(version));
+            Config(),
+            refreshAgentProviders: null,
+            probesProviders: true,
+            installations: Manager(version)
+        );
         await viewModel.RuntimeSettings.PendingProbe;
         await viewModel.PendingExternalAgents;
         viewModel.RuntimeSettings.FoundAgents.Value = found.ToHashSet();
         return viewModel;
     }
 
-    private string Skill(string folder = ".cursor") => File.ReadAllText(Path.Combine(_home, folder, "skills", "edit", "SKILL.md"));
+    private string Skill(string folder = ".cursor") =>
+        File.ReadAllText(Path.Combine(_home, folder, "skills", "edit", "SKILL.md"));
 
     [AvaloniaTest]
     public async Task An_agent_found_on_this_pc_is_installed_from_its_row()
@@ -86,13 +107,27 @@ public sealed class ExternalAgentsTests
         Assert.Multiple(() =>
         {
             Assert.That(canInstall, Is.True);
-            Assert.That(offered, Is.EqualTo(string.Format(SettingsStrings.AiAgents_FoundOnThisComputer,
-                string.Join(AgentStrings.SceneListSeparator, SettingsStrings.AiAgents_Skills, SettingsStrings.AiAgents_Mcp))));
+            Assert.That(
+                offered,
+                Is.EqualTo(
+                    string.Format(
+                        SettingsStrings.AiAgents_FoundOnThisComputer,
+                        string.Join(
+                            AgentStrings.SceneListSeparator,
+                            SettingsStrings.AiAgents_Skills,
+                            SettingsStrings.AiAgents_Mcp
+                        )
+                    )
+                )
+            );
             Assert.That(Skill(), Is.EqualTo("v1"));
             Assert.That(File.Exists(Path.Combine(_home, ".cursor", "mcp.json")), Is.True);
             // The same row says what is installed now.
             Assert.That(viewModel.ExternalAgents, Is.EqualTo(new[] { row }));
-            Assert.That((row.IsInstalled, row.IsUpToDate, row.CanInstall, row.HasMessage), Is.EqualTo((true, true, false, false)));
+            Assert.That(
+                (row.IsInstalled, row.IsUpToDate, row.CanInstall, row.HasMessage),
+                Is.EqualTo((true, true, false, false))
+            );
             Assert.That(row.Detail, Does.StartWith(SettingsStrings.AiAgents_Scope_Global));
         });
     }
@@ -115,9 +150,15 @@ public sealed class ExternalAgentsTests
             Assert.That(listed, Is.EqualTo(new[] { "claude-code", "cursor", "opencode" }));
             Assert.That(several, Is.True);
             Assert.That(viewModel.HasSeveralUpdates.Value, Is.False);
-            Assert.That(viewModel.ExternalAgents.Where(row => row.IsInstalled).Select(row => row.IsUpToDate), Is.EqualTo(new[] { true, true }));
+            Assert.That(
+                viewModel.ExternalAgents.Where(row => row.IsInstalled).Select(row => row.IsUpToDate),
+                Is.EqualTo(new[] { true, true })
+            );
             Assert.That(Skill(), Is.EqualTo("v2"));
-            Assert.That(File.ReadAllText(Path.Combine(project, ".claude", "skills", "edit", "SKILL.md")), Is.EqualTo("v2"));
+            Assert.That(
+                File.ReadAllText(Path.Combine(project, ".claude", "skills", "edit", "SKILL.md")),
+                Is.EqualTo("v2")
+            );
         });
     }
 
@@ -148,7 +189,8 @@ public sealed class ExternalAgentsTests
     [AvaloniaTest]
     public async Task A_project_that_was_moved_goes_on_from_its_row()
     {
-        string project = Project(), moved = Path.Combine(_root, "moved");
+        string project = Project(),
+            moved = Path.Combine(_root, "moved");
         await InstallAsync("cursor", project);
         Directory.Move(project, moved);
         using AiAgentSettingsPageViewModel viewModel = await OpenAsync("v1");
@@ -181,7 +223,13 @@ public sealed class ExternalAgentsTests
         await viewModel.RefreshExternalAgentsAsync();
 
         var page = new AiAgentSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 780, Height = 900, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = page,
+            Width = 780,
+            Height = 900,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -194,34 +242,68 @@ public sealed class ExternalAgentsTests
             {
                 Assert.That(Texts("claude-code"), Is.EqualTo(new[] { SettingsStrings.AiAgents_ExternalUpToDate }));
                 Assert.That(Texts("cursor"), Is.EqualTo(new[] { SettingsStrings.AiAgents_ExternalFolderMissing }));
-                Assert.That(Texts("gemini-cli"), Is.EqualTo(new[] { SettingsStrings.AiAgents_ExternalOutdated, ExtensionsStrings.Update }));
+                Assert.That(
+                    Texts("gemini-cli"),
+                    Is.EqualTo(new[] { SettingsStrings.AiAgents_ExternalOutdated, ExtensionsStrings.Update })
+                );
                 Assert.That(Texts("opencode"), Is.EqualTo(new[] { SettingsStrings.AiAgents_Install }));
-                Assert.That(Menu("claude-code"), Is.EqualTo(new[]
-                {
-                    SettingsStrings.AiAgents_Reinstall, Strings.OpenFolder, SettingsStrings.AiAgents_ExternalUninstall
-                }));
-                Assert.That(Menu("cursor"), Is.EqualTo(new[]
-                {
-                    SettingsStrings.AiAgents_ExternalRelocate, SettingsStrings.AiAgents_ExternalForget
-                }));
-                Assert.That(Menu("gemini-cli"), Is.EqualTo(new[] { Strings.OpenFolder, SettingsStrings.AiAgents_ExternalUninstall }));
+                Assert.That(
+                    Menu("claude-code"),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            SettingsStrings.AiAgents_Reinstall,
+                            Strings.OpenFolder,
+                            SettingsStrings.AiAgents_ExternalUninstall,
+                        }
+                    )
+                );
+                Assert.That(
+                    Menu("cursor"),
+                    Is.EqualTo(
+                        new[] { SettingsStrings.AiAgents_ExternalRelocate, SettingsStrings.AiAgents_ExternalForget }
+                    )
+                );
+                Assert.That(
+                    Menu("gemini-cli"),
+                    Is.EqualTo(new[] { Strings.OpenFolder, SettingsStrings.AiAgents_ExternalUninstall })
+                );
                 // One update has its own button.
                 Assert.That(page.FindControl<Button>("UpdateAllExternalAgents")!.IsVisible, Is.False);
             });
 
             ExternalAgentRow outdated = viewModel.ExternalAgents.Single(row => row.AgentId == "gemini-cli");
-            HeadlessTestHelpers.Click(Buttons("gemini-cli").Single(button => Equals(button.Content, ExtensionsStrings.Update)));
+            HeadlessTestHelpers.Click(
+                Buttons("gemini-cli").Single(button => Equals(button.Content, ExtensionsStrings.Update))
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => outdated.IsUpToDate && !outdated.IsBusy);
             Assert.That(Skill(".gemini"), Is.EqualTo("v2"));
 
-            IEnumerable<Button> Buttons(string agent) => list.GetVisualDescendants().OfType<Button>()
-                .Where(button => button.IsEffectivelyVisible && button.DataContext is ExternalAgentRow row && row.AgentId == agent);
+            IEnumerable<Button> Buttons(string agent) =>
+                list.GetVisualDescendants()
+                    .OfType<Button>()
+                    .Where(button =>
+                        button.IsEffectivelyVisible
+                        && button.DataContext is ExternalAgentRow row
+                        && row.AgentId == agent
+                    );
 
             // What stands at the right end of the row.
             string?[] Texts(string agent)
             {
-                Panel actions = Buttons(agent).First().GetVisualAncestors().OfType<Panel>().First(panel => panel.GetType() == typeof(Panel));
-                return [.. actions.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text)];
+                Panel actions = Buttons(agent)
+                    .First()
+                    .GetVisualAncestors()
+                    .OfType<Panel>()
+                    .First(panel => panel.GetType() == typeof(Panel));
+                return
+                [
+                    .. actions
+                        .GetVisualDescendants()
+                        .OfType<TextBlock>()
+                        .Where(text => text.IsEffectivelyVisible)
+                        .Select(text => text.Text),
+                ];
             }
 
             string?[] Menu(string agent)
@@ -230,7 +312,10 @@ public sealed class ExternalAgentsTests
                 HeadlessTestHelpers.Click(more);
                 HeadlessTestHelpers.Render(3);
                 var menu = (FAMenuFlyout)more.Flyout!;
-                string?[] items = [.. menu.Items.OfType<FAMenuFlyoutItem>().Where(item => item.IsVisible).Select(item => item.Text)];
+                string?[] items =
+                [
+                    .. menu.Items.OfType<FAMenuFlyoutItem>().Where(item => item.IsVisible).Select(item => item.Text),
+                ];
                 menu.Hide();
                 HeadlessTestHelpers.Render(3);
                 return items;
@@ -255,8 +340,12 @@ public sealed class ExternalAgentsTests
         IReadOnlyList<string> names = await updater.FindAsync();
         // The notice can stand for a while: what is removed until then stays so.
         await newer.UninstallAsync(
-            newer.List(AgentToolkitOptionalGroups.None).Single(status => status.Installation.AgentId == "cursor").Installation,
-            destinations => Task.FromResult<AgentToolkitDestinations?>(destinations));
+            newer
+                .List(AgentToolkitOptionalGroups.None)
+                .Single(status => status.Installation.AgentId == "cursor")
+                .Installation,
+            destinations => Task.FromResult<AgentToolkitDestinations?>(destinations)
+        );
         (string Message, bool NeedsAttention) result = await updater.UpdateAsync();
         (string Message, bool NeedsAttention) again = await updater.UpdateAsync();
 
@@ -264,10 +353,15 @@ public sealed class ExternalAgentsTests
         {
             Assert.That(current, Is.Empty);
             Assert.That(names, Is.EquivalentTo(new[] { "Cursor", "Claude Code" }));
-            Assert.That(result, Is.EqualTo((string.Format(SettingsStrings.AiAgents_UpdateCompleted, "Claude Code"), false)));
+            Assert.That(
+                result,
+                Is.EqualTo((string.Format(SettingsStrings.AiAgents_UpdateCompleted, "Claude Code"), false))
+            );
             Assert.That(File.Exists(Path.Combine(_home, ".cursor", "skills", "edit", "SKILL.md")), Is.False);
-            Assert.That(newer.List(AgentToolkitOptionalGroups.None).Select(status => status.State),
-                Is.EqualTo(new[] { AgentToolkitInstallationState.UpToDate, AgentToolkitInstallationState.UpToDate }));
+            Assert.That(
+                newer.List(AgentToolkitOptionalGroups.None).Select(status => status.State),
+                Is.EqualTo(new[] { AgentToolkitInstallationState.UpToDate, AgentToolkitInstallationState.UpToDate })
+            );
             Assert.That(again, Is.EqualTo((SettingsStrings.AiAgents_ExternalUpToDate, false)));
         });
     }
@@ -282,16 +376,39 @@ public sealed class ExternalAgentsTests
         File.Delete(record);
         var installations = new AgentToolkitInstallationManager();
         await installations.InstallAsync(
-            new AgentToolkitInstallRequest(installations.Resolve("cursor", AgentInstallScope.Project, Project())) { InstallMcp = false });
+            new AgentToolkitInstallRequest(installations.Resolve("cursor", AgentInstallScope.Project, Project()))
+            {
+                InstallMcp = false,
+            }
+        );
         AgentToolkitInstallManifest installed = AgentToolkitInstallManifestStore.Load(record)!;
-        AgentToolkitInstallManifestStore.Save(record, installed with
-        {
-            Installations = [.. installed.Installations!.Select(cursor => cursor with { Skills = cursor.Skills! with { Hash = "older" } })],
-        });
+        AgentToolkitInstallManifestStore.Save(
+            record,
+            installed with
+            {
+                Installations =
+                [
+                    .. installed.Installations!.Select(cursor =>
+                        cursor with
+                        {
+                            Skills = cursor.Skills! with { Hash = "older" },
+                        }
+                    ),
+                ],
+            }
+        );
         var view = new MainView { DataContext = windows.First };
-        var window = new Window { Width = 1000, Height = 600, Content = view, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Width = 1000,
+            Height = 600,
+            Content = view,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         using var notifications = new NotificationCapture(
-            TestShell.Notifications, new NotificationService(new NotificationServiceHandler(() => view)).Show);
+            TestShell.Notifications,
+            new NotificationService(new NotificationServiceHandler(() => view)).Show
+        );
         try
         {
             window.Show();
@@ -302,12 +419,20 @@ public sealed class ExternalAgentsTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(notice.Message, Is.EqualTo(string.Format(SettingsStrings.AiAgents_UpdateAvailable_Content, "Cursor")));
+                Assert.That(
+                    notice.Message,
+                    Is.EqualTo(string.Format(SettingsStrings.AiAgents_UpdateAvailable_Content, "Cursor"))
+                );
                 Assert.That(update.Text, Is.EqualTo(ExtensionsStrings.Update));
                 Assert.That(result.Type, Is.EqualTo(NotificationType.Success));
-                Assert.That(result.Message, Is.EqualTo(string.Format(SettingsStrings.AiAgents_UpdateCompleted, "Cursor")));
-                Assert.That(installations.List(AgentToolkitOptionalGroups.None).Single().State,
-                    Is.EqualTo(AgentToolkitInstallationState.UpToDate));
+                Assert.That(
+                    result.Message,
+                    Is.EqualTo(string.Format(SettingsStrings.AiAgents_UpdateCompleted, "Cursor"))
+                );
+                Assert.That(
+                    installations.List(AgentToolkitOptionalGroups.None).Single().State,
+                    Is.EqualTo(AgentToolkitInstallationState.UpToDate)
+                );
             });
         }
         finally
@@ -322,7 +447,9 @@ public sealed class ExternalAgentsTests
             await HeadlessTestHelpers.WaitUntilAsync(() =>
             {
                 HeadlessTestHelpers.Render();
-                return view.NotificationPanel.Children.OfType<FAInfoBar>().Any(bar => bar.Title == title && bar.Opacity > 0.99);
+                return view
+                    .NotificationPanel.Children.OfType<FAInfoBar>()
+                    .Any(bar => bar.Title == title && bar.Opacity > 0.99);
             });
             HeadlessCapture.SaveIfRequested(window, "ai-agent-settings", "startup-" + notifications.All.Count);
             return notifications.All.Single(shown => shown.Title == title);
@@ -344,8 +471,11 @@ public sealed class ExternalAgentsTests
         Assert.Multiple(() =>
         {
             Assert.That(needsAttention, Is.True);
-            Assert.That(message, Does.StartWith(string.Format(SettingsStrings.AiAgents_UpdateCompleted, "Gemini CLI"))
-                .And.Contain("Cursor: "));
+            Assert.That(
+                message,
+                Does.StartWith(string.Format(SettingsStrings.AiAgents_UpdateCompleted, "Gemini CLI"))
+                    .And.Contain("Cursor: ")
+            );
             Assert.That(Skill(".gemini"), Is.EqualTo("v2"));
         });
     }
@@ -358,7 +488,9 @@ public sealed class ExternalAgentsTests
             Assert.Ignore("Windows has no short name for the home folder.");
 
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        Assert.That(HomePathDisplay.Shorten($"{home}/a, '{home}/b' · {home}/c and /mnt/copy{home}/d"),
-            Is.EqualTo($"~/a, '~/b' · ~/c and /mnt/copy{home}/d"));
+        Assert.That(
+            HomePathDisplay.Shorten($"{home}/a, '{home}/b' · {home}/c and /mnt/copy{home}/d"),
+            Is.EqualTo($"~/a, '~/b' · ~/c and /mnt/copy{home}/d")
+        );
     }
 }

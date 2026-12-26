@@ -25,19 +25,31 @@ public sealed class LayerHeaderLayoutTests
     [TestCase(120, LayerHeaderLayout.Name)]
     [TestCase(14, LayerHeaderLayout.HandleOnly)]
     public async Task A_narrow_header_hides_its_controls_and_offers_them_on_the_handle(
-        double width, LayerHeaderLayout expected)
+        double width,
+        LayerHeaderLayout expected
+    )
     {
         await TestReset.ResetShellAsync();
         using var host = await TimelineTestHost.CreateAsync(
-            "layer-header-layout", MediaTime.FromSeconds(10),
-            [new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => new RectShape()))],
-            theme: ThemeVariant.Dark);
+            "layer-header-layout",
+            MediaTime.FromSeconds(10),
+            [
+                new ElementDescription(
+                    MediaTime.FromSeconds(1),
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            theme: ThemeVariant.Dark
+        );
         var grid = host.View.FindControl<Grid>("grid")!;
         grid.ColumnDefinitions[0].Width = new GridLength(width);
         HeadlessTestHelpers.Render(3);
 
-        LayerHeader header = host.View.GetVisualDescendants().OfType<LayerHeader>()
+        LayerHeader header = host
+            .View.GetVisualDescendants()
+            .OfType<LayerHeader>()
             .First(h => h.DataContext is LayerHeaderViewModel { Number: 0 });
         Border handle = header.FindControl<Border>("border")!;
         HeadlessCapture.SaveIfRequested(host.View, nameof(LayerHeaderLayoutTests), $"header-{width}");
@@ -45,11 +57,23 @@ public sealed class LayerHeaderLayoutTests
         Assert.Multiple(() =>
         {
             Assert.That(header.HeaderLayout, Is.EqualTo(expected));
-            Assert.That(header.FindControl<TextBox>("NameTextBox")!.IsVisible, Is.EqualTo(expected >= LayerHeaderLayout.Name));
-            Assert.That(header.FindControl<StackPanel>("TogglePanel")!.IsVisible, Is.EqualTo(expected >= LayerHeaderLayout.Toggles));
-            Assert.That(header.FindControl<SimpleColorPickerButton>("ColorButton")!.IsVisible, Is.EqualTo(expected == LayerHeaderLayout.Full));
+            Assert.That(
+                header.FindControl<TextBox>("NameTextBox")!.IsVisible,
+                Is.EqualTo(expected >= LayerHeaderLayout.Name)
+            );
+            Assert.That(
+                header.FindControl<StackPanel>("TogglePanel")!.IsVisible,
+                Is.EqualTo(expected >= LayerHeaderLayout.Toggles)
+            );
+            Assert.That(
+                header.FindControl<SimpleColorPickerButton>("ColorButton")!.IsVisible,
+                Is.EqualTo(expected == LayerHeaderLayout.Full)
+            );
             Assert.That(handle.IsEffectivelyVisible && handle.Bounds.Width > 0, Is.True);
-            Assert.That(host.View.FindControl<Control>("ToolBar")!.IsVisible, Is.EqualTo(width >= TimelineTabView.ToolBarMinWidth));
+            Assert.That(
+                host.View.FindControl<Control>("ToolBar")!.IsVisible,
+                Is.EqualTo(width >= TimelineTabView.ToolBarMinWidth)
+            );
         });
 
         if (expected == LayerHeaderLayout.Full)
@@ -62,11 +86,13 @@ public sealed class LayerHeaderLayoutTests
         menu.ShowAt(handle);
         HeadlessTestHelpers.Render(2);
         HeadlessCapture.SaveIfRequested(menu.Popup.Child!, nameof(LayerHeaderLayoutTests), $"menu-{width}");
-        string[] shown = menu.Items.OfType<FAMenuFlyoutItem>().Where(item => item.IsVisible)
-            .Select(item => item.Text!).ToArray();
-        int expectedCount = (expected < LayerHeaderLayout.Name ? 1 : 0)
-                            + (expected < LayerHeaderLayout.Toggles ? 4 : 0)
-                            + 1;
+        string[] shown = menu
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Where(item => item.IsVisible)
+            .Select(item => item.Text!)
+            .ToArray();
+        int expectedCount =
+            (expected < LayerHeaderLayout.Name ? 1 : 0) + (expected < LayerHeaderLayout.Toggles ? 4 : 0) + 1;
         Assert.That(shown, Has.Length.EqualTo(expectedCount));
 
         // The lock item toggles the layer's lock like the header's button.
@@ -88,14 +114,24 @@ public sealed class LayerHeaderLayoutTests
     {
         await TestReset.ResetShellAsync();
         using var host = await TimelineTestHost.CreateAsync(
-            "layer-header-color", MediaTime.FromSeconds(10),
-            [new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => new RectShape()))]);
+            "layer-header-color",
+            MediaTime.FromSeconds(10),
+            [
+                new ElementDescription(
+                    MediaTime.FromSeconds(1),
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ]
+        );
         var palettes = new ColorPaletteService(new ColorPaletteServiceTests.TestPreferences());
         ColorPaletteService.SetService(host.Window, palettes);
         host.View.FindControl<Grid>("grid")!.ColumnDefinitions[0].Width = new GridLength(120);
         HeadlessTestHelpers.Render(3);
-        LayerHeader header = host.View.GetVisualDescendants().OfType<LayerHeader>()
+        LayerHeader header = host
+            .View.GetVisualDescendants()
+            .OfType<LayerHeader>()
             .First(h => h.DataContext is LayerHeaderViewModel { Number: 0 });
         var model = (LayerHeaderViewModel)header.DataContext!;
         HistoryManager history = ((EditViewModel)host.Model.EditorContext).HistoryManager;
@@ -106,13 +142,19 @@ public sealed class LayerHeaderLayoutTests
         HeadlessTestHelpers.Render(2);
 
         HeadlessTestHelpers.Click(
-            menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "ColorMenuItem"), move: true);
+            menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "ColorMenuItem"),
+            move: true
+        );
         HeadlessTestHelpers.Render(2);
-        SimpleColorPickerFlyoutPresenter presenter = host.Window.OpenedPopups
-            .Select(popup => popup.Child).OfType<SimpleColorPickerFlyoutPresenter>().Single();
+        SimpleColorPickerFlyoutPresenter presenter = host
+            .Window.OpenedPopups.Select(popup => popup.Child)
+            .OfType<SimpleColorPickerFlyoutPresenter>()
+            .Single();
         ((SimpleColorPicker)presenter.Content!).Color = Avalonia.Media.Colors.Teal;
         HeadlessTestHelpers.Render(2);
-        HeadlessTestHelpers.Click(presenter.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AcceptButton"));
+        HeadlessTestHelpers.Click(
+            presenter.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AcceptButton")
+        );
         HeadlessTestHelpers.Render(2);
 
         Assert.Multiple(() =>
@@ -145,20 +187,25 @@ public sealed class LayerHeaderLayoutTests
             Assert.That(host.View.FindControl<Button>("SearchMarkersButton")!.IsVisible, Is.EqualTo(showSearch));
         });
 
-        if (width != 200) return;
+        if (width != 200)
+            return;
 
         // At the compact width, search still opens from the ruler.
         var scale = host.View.FindControl<Control>("Scale")!;
         var menu = (FAMenuFlyout)scale.ContextFlyout!;
         menu.ShowAt(scale);
         HeadlessTestHelpers.Render(3);
-        var searchItem = menu.Items.OfType<FAMenuFlyoutItem>()
+        var searchItem = menu
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Text == Beutl.Language.Strings.MarkerSearch_Title);
         HeadlessTestHelpers.Click(searchItem, move: true);
         HeadlessTestHelpers.Render(4);
-        Assert.That(host.Window.OpenedPopups.Any(popup =>
-            popup.Child?.GetVisualDescendants().OfType<TextBox>().Any(box => box.Name == "MarkerSearchBox") == true),
-            Is.True);
+        Assert.That(
+            host.Window.OpenedPopups.Any(popup =>
+                popup.Child?.GetVisualDescendants().OfType<TextBox>().Any(box => box.Name == "MarkerSearchBox") == true
+            ),
+            Is.True
+        );
     }
 
     [AvaloniaTest]
@@ -191,8 +238,10 @@ public sealed class LayerHeaderLayoutTests
         HeadlessTestHelpers.Render(2);
         Assert.Multiple(() =>
         {
-            Assert.That(grid.ColumnDefinitions[0].ActualWidth,
-                Is.EqualTo(grid.Bounds.Width - TimelineTabView.TimelineMinWidth));
+            Assert.That(
+                grid.ColumnDefinitions[0].ActualWidth,
+                Is.EqualTo(grid.Bounds.Width - TimelineTabView.TimelineMinWidth)
+            );
             Assert.That(host.Model.HeaderWidth.Value, Is.EqualTo(2000));
         });
     }

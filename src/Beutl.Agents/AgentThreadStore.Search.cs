@@ -5,7 +5,11 @@ namespace Beutl.Agents;
 public sealed partial class AgentThreadStore
 {
     public async Task<IReadOnlyList<AgentThreadSearchHit>> SearchThreadsAsync(
-        string projectPath, string query, bool includeArchived, CancellationToken cancellationToken = default)
+        string projectPath,
+        string query,
+        bool includeArchived,
+        CancellationToken cancellationToken = default
+    )
     {
         string term = OneLine(query);
         if (term.Length == 0)
@@ -21,7 +25,11 @@ public sealed partial class AgentThreadStore
 
             // Release the project lock between transcripts so active threads can keep writing.
             await using var projectLock = await LockAsync(directory, cancellationToken).ConfigureAwait(false);
-            if (await FindSnippetAsync(TimelinePath(directory, thread.Id), term, cancellationToken).ConfigureAwait(false) is { } snippet)
+            if (
+                await FindSnippetAsync(TimelinePath(directory, thread.Id), term, cancellationToken)
+                    .ConfigureAwait(false) is
+                { } snippet
+            )
                 matches.Add(new(thread, snippet));
         }
         return matches;
@@ -36,34 +44,40 @@ public sealed partial class AgentThreadStore
             {
                 using var document = JsonDocument.Parse(line);
                 var entry = document.RootElement;
-                if (Property(entry, "type") is "userMessage" or "assistantMessageCompleted" or "assistantTextDelta"
-                    && (MakeSnippet(Property(entry, "text"), term) ?? FindInNotes(entry, term)) is { } snippet)
+                if (
+                    Property(entry, "type") is "userMessage" or "assistantMessageCompleted" or "assistantTextDelta"
+                    && (MakeSnippet(Property(entry, "text"), term) ?? FindInNotes(entry, term)) is { } snippet
+                )
                     return snippet;
             }
-            catch (JsonException)
-            {
-            }
+            catch (JsonException) { }
         }
         return null;
     }
 
-    private static string? FindInNotes(JsonElement message, string term)
-        => message.TryGetProperty("notes", out var notes) && notes.ValueKind == JsonValueKind.Array
-            ? notes.EnumerateArray().Select(note => MakeSnippet(Property(note, "text"), term)).FirstOrDefault(static snippet => snippet is not null)
+    private static string? FindInNotes(JsonElement message, string term) =>
+        message.TryGetProperty("notes", out var notes) && notes.ValueKind == JsonValueKind.Array
+            ? notes
+                .EnumerateArray()
+                .Select(note => MakeSnippet(Property(note, "text"), term))
+                .FirstOrDefault(static snippet => snippet is not null)
             : null;
 
-    private static string? Property(JsonElement element, string name)
-        => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value)
-            && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    private static string? Property(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object
+        && element.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
-    internal static string OneLine(string text)
-        => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    internal static string OneLine(string text) =>
+        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-    internal static string Truncate(string text, int maxLength)
-        => text.Length <= maxLength ? text : text[..AdjustEndForSurrogate(text, maxLength - 1)] + "…";
+    internal static string Truncate(string text, int maxLength) =>
+        text.Length <= maxLength ? text : text[..AdjustEndForSurrogate(text, maxLength - 1)] + "…";
 
-    private static int AdjustEndForSurrogate(string text, int end)
-        => end > 0 && char.IsHighSurrogate(text[end - 1]) ? end - 1 : end;
+    private static int AdjustEndForSurrogate(string text, int end) =>
+        end > 0 && char.IsHighSurrogate(text[end - 1]) ? end - 1 : end;
 
     private static string? MakeSnippet(string? text, string term)
     {

@@ -27,7 +27,8 @@ public class VersionControlCombineHistoryTests
         1_288_490_189,
         ["v0.9", "beta-2"],
         HasChanges: true,
-        ResumesPendingPush: false);
+        ResumesPendingPush: false
+    );
 
     [AvaloniaTest]
     public async Task Combining_closes_and_reopens_the_project()
@@ -35,7 +36,8 @@ public class VersionControlCombineHistoryTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         Project project = await git.CreateProjectAsync("version-control-combine", "Combine");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         string first = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
@@ -53,24 +55,27 @@ public class VersionControlCombineHistoryTests
         RemoteOpResult result = await TestShell.VersionControl.CombineHistoryAsync(
             picked,
             progress: null,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
 
         string root = (await RunGitAsync(git.GitPath, projectRoot, "rev-list", "--max-parents=0", "HEAD")).Trim();
         string history = await RunGitAsync(git.GitPath, projectRoot, "rev-list", "HEAD");
-        string trailer = (await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "log",
-            "-1",
-            $"--format=%(trailers:key={GitCliVersionControlService.CombinedHistoryTrailerKey},valueonly)",
-            root)).Trim();
+        string trailer = (
+            await RunGitAsync(
+                git.GitPath,
+                projectRoot,
+                "log",
+                "-1",
+                $"--format=%(trailers:key={GitCliVersionControlService.CombinedHistoryTrailerKey},valueonly)",
+                root
+            )
+        ).Trim();
         Assert.Multiple(() =>
         {
-            Assert.That(
-                result,
-                Is.TypeOf<RemoteOpResult.Success>(),
-                () => result is RemoteOpResult.Failed failed ? failed.Stderr : result.ToString());
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>(), () =>
+                result is RemoteOpResult.Failed failed ? failed.Stderr : result.ToString()
+            );
             Assert.That(preview.CombinedSnapshotCount, Is.EqualTo(2));
             // The project closed for the rewrite and opened again on the same files.
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null.And.Not.SameAs(beforeCombine));
@@ -88,7 +93,8 @@ public class VersionControlCombineHistoryTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         Project project = await git.CreateProjectAsync("version-control-combine-push", "Combine");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         string first = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
@@ -119,7 +125,8 @@ public class VersionControlCombineHistoryTests
         RemoteOpResult result = await TestShell.VersionControl.CombineHistoryAsync(
             picked,
             progress: null,
-            tabCancellation.Token);
+            tabCancellation.Token
+        );
         HeadlessTestHelpers.Settle();
 
         string remoteHistory = await RunGitAsync(git.GitPath, remoteRoot, "rev-list", "--all");
@@ -128,15 +135,15 @@ public class VersionControlCombineHistoryTests
         Assert.Multiple(() =>
         {
             Assert.That(tabCancellation.IsCancellationRequested, Is.True, "The close did not cancel the tab's token.");
-            Assert.That(
-                result,
-                Is.TypeOf<RemoteOpResult.Success>(),
-                () => result is RemoteOpResult.Failed failed ? failed.Stderr : result.ToString());
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>(), () =>
+                result is RemoteOpResult.Failed failed ? failed.Stderr : result.ToString()
+            );
             Assert.That(remoteMain, Is.EqualTo(localMain));
             Assert.That(remoteHistory, Does.Not.Contain(first));
             Assert.That(
                 notifications.All.Select(static notification => notification.Message),
-                Does.Contain(Strings.VersionControl_CombineHistoryDoneRemote));
+                Does.Contain(Strings.VersionControl_CombineHistoryDoneRemote)
+            );
         });
     }
 
@@ -148,7 +155,8 @@ public class VersionControlCombineHistoryTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         Project project = await git.CreateProjectAsync("version-control-combine-push-fails", "Combine");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         for (int index = 0; index < 2; index++)
@@ -158,7 +166,10 @@ public class VersionControlCombineHistoryTests
             await RunGitAsync(git.GitPath, projectRoot, "commit", "-m", $"note {index}");
         }
 
-        string remoteRoot = Path.Combine(BeutlHomeIsolation.CurrentHome!, "version-control-combine-push-fails-remote.git");
+        string remoteRoot = Path.Combine(
+            BeutlHomeIsolation.CurrentHome!,
+            "version-control-combine-push-fails-remote.git"
+        );
         await RunGitAsync(git.GitPath, projectRoot, "init", "--bare", "-b", "main", remoteRoot);
         await TestShell.VersionControl.SetRemoteAsync(GitRemoteUrl.Parse(remoteRoot), null, CancellationToken.None);
         Assert.That(await TestShell.VersionControl.PushAsync(progress: null), Is.TypeOf<RemoteOpResult.Success>());
@@ -179,11 +190,12 @@ public class VersionControlCombineHistoryTests
         RemoteOpResult result = await TestShell.VersionControl.CombineHistoryAsync(
             picked,
             progress: null,
-            tabCancellation.Token);
+            tabCancellation.Token
+        );
         HeadlessTestHelpers.Settle();
 
-        Notification[] errors = notifications.All
-            .Where(static notification => notification.Title == Strings.VersionControl_ErrorTitle)
+        Notification[] errors = notifications
+            .All.Where(static notification => notification.Title == Strings.VersionControl_ErrorTitle)
             .ToArray();
         Assert.Multiple(() =>
         {
@@ -195,7 +207,8 @@ public class VersionControlCombineHistoryTests
             Assert.That(CountOf(errors.Single().Message, Strings.VersionControl_CombineHistoryResume), Is.EqualTo(1));
             Assert.That(
                 notifications.All.Select(static notification => notification.Message),
-                Does.Not.Contain(Strings.VersionControl_CombineHistoryDoneRemote));
+                Does.Not.Contain(Strings.VersionControl_CombineHistoryDoneRemote)
+            );
         });
 
         // Running Combine again resumes the pushes without closing the project; the tab that starts it
@@ -204,11 +217,12 @@ public class VersionControlCombineHistoryTests
         RemoteOpResult resumed = await TestShell.VersionControl.CombineHistoryAsync(
             picked,
             progress: null,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
 
-        Notification[] resumeErrors = notifications.All
-            .Where(static notification => notification.Title == Strings.VersionControl_ErrorTitle)
+        Notification[] resumeErrors = notifications
+            .All.Where(static notification => notification.Title == Strings.VersionControl_ErrorTitle)
             .Skip(1)
             .ToArray();
         Assert.Multiple(() =>
@@ -216,11 +230,14 @@ public class VersionControlCombineHistoryTests
             Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(beforeResume));
             Assert.That(resumed, Is.EqualTo(new RemoteOpResult.Failed(string.Empty)));
             Assert.That(resumeErrors, Has.Length.EqualTo(1));
-            Assert.That(CountOf(resumeErrors.Single().Message, Strings.VersionControl_CombineHistoryResume), Is.EqualTo(1));
+            Assert.That(
+                CountOf(resumeErrors.Single().Message, Strings.VersionControl_CombineHistoryResume),
+                Is.EqualTo(1)
+            );
         });
 
-        static int CountOf(string text, string part)
-            => (text.Length - text.Replace(part, string.Empty, StringComparison.Ordinal).Length) / part.Length;
+        static int CountOf(string text, string part) =>
+            (text.Length - text.Replace(part, string.Empty, StringComparison.Ordinal).Length) / part.Length;
     }
 
     // The rewrite fails after the project closed (a hook refuses the ref update). The tab that started
@@ -232,7 +249,8 @@ public class VersionControlCombineHistoryTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         Project project = await git.CreateProjectAsync("version-control-combine-rewrite-fails", "Combine");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         for (int index = 0; index < 2; index++)
@@ -252,11 +270,15 @@ public class VersionControlCombineHistoryTests
         string refusingHook = Path.Combine(hooks, "reference-transaction");
         await File.WriteAllTextAsync(
             refusingHook,
-            "#!/bin/sh\nif [ \"$1\" = prepared ]; then echo refused by the test >&2; exit 1; fi\nexit 0\n");
+            "#!/bin/sh\nif [ \"$1\" = prepared ]; then echo refused by the test >&2; exit 1; fi\nexit 0\n"
+        );
         if (!OperatingSystem.IsWindows())
         {
             // Git runs only executable hooks outside Windows.
-            File.SetUnixFileMode(refusingHook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(
+                refusingHook,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            );
         }
 
         using var tabCancellation = new CancellationTokenSource();
@@ -272,12 +294,13 @@ public class VersionControlCombineHistoryTests
         RemoteOpResult result = await TestShell.VersionControl.CombineHistoryAsync(
             picked,
             progress: null,
-            tabCancellation.Token);
+            tabCancellation.Token
+        );
         HeadlessTestHelpers.Settle();
         File.Delete(refusingHook);
 
-        Notification[] errors = notifications.All
-            .Where(static notification => notification.Title == Strings.VersionControl_ErrorTitle)
+        Notification[] errors = notifications
+            .All.Where(static notification => notification.Title == Strings.VersionControl_ErrorTitle)
             .ToArray();
         string localMain = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
         Assert.Multiple(() =>
@@ -300,8 +323,12 @@ public class VersionControlCombineHistoryTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
-        (string projectRoot, string remoteRoot, string first) = await PrepareCombinedRemoteAsync(git, "version-control-adopt-pull");
+            useLfsWhenAvailable: false
+        );
+        (string projectRoot, string remoteRoot, string first) = await PrepareCombinedRemoteAsync(
+            git,
+            "version-control-adopt-pull"
+        );
         TestShell.VersionControl.ConfirmPullAsync = _ => Task.FromResult(true);
         Project beforePull = TestShell.Project.CurrentProject.Value!;
 
@@ -314,10 +341,9 @@ public class VersionControlCombineHistoryTests
         string[] messages = notifications.All.Select(static notification => notification.Message).ToArray();
         Assert.Multiple(() =>
         {
-            Assert.That(
-                result,
-                Is.TypeOf<RemoteOpResult.Success>(),
-                () => result is RemoteOpResult.Failed failed ? failed.Stderr : result.ToString());
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>(), () =>
+                result is RemoteOpResult.Failed failed ? failed.Stderr : result.ToString()
+            );
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null.And.Not.SameAs(beforePull));
             Assert.That(localMain, Is.EqualTo(remoteMain));
             Assert.That(messages, Is.EqualTo(new[] { Strings.VersionControl_CombinedHistoryAdopted }));
@@ -335,8 +361,12 @@ public class VersionControlCombineHistoryTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
-        (string projectRoot, string remoteRoot, string first) = await PrepareCombinedRemoteAsync(git, "version-control-adopt-push");
+            useLfsWhenAvailable: false
+        );
+        (string projectRoot, string remoteRoot, string first) = await PrepareCombinedRemoteAsync(
+            git,
+            "version-control-adopt-push"
+        );
         await File.WriteAllTextAsync(Path.Combine(projectRoot, "notes.txt"), "note 2\n");
         await RunGitAsync(git.GitPath, projectRoot, "add", "notes.txt");
         await RunGitAsync(git.GitPath, projectRoot, "commit", "-m", "note 2");
@@ -361,15 +391,15 @@ public class VersionControlCombineHistoryTests
         Assert.Multiple(() =>
         {
             Assert.That(tabCancellation.IsCancellationRequested, Is.True, "The close did not cancel the tab's token.");
-            Assert.That(
-                result,
-                Is.TypeOf<RemoteOpResult.Success>(),
-                () => result is RemoteOpResult.Failed failed ? failed.Stderr : result.ToString());
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>(), () =>
+                result is RemoteOpResult.Failed failed ? failed.Stderr : result.ToString()
+            );
             Assert.That(remoteMain, Is.EqualTo(localMain));
             Assert.That(remoteHistory, Does.Not.Contain(first));
             Assert.That(
                 messages,
-                Is.EqualTo(new[] { string.Format(Strings.VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat, 1) }));
+                Is.EqualTo(new[] { string.Format(Strings.VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat, 1) })
+            );
         });
     }
 
@@ -381,8 +411,12 @@ public class VersionControlCombineHistoryTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
-        (string projectRoot, string remoteRoot, _) = await PrepareCombinedRemoteAsync(git, "version-control-adopt-push-fails");
+            useLfsWhenAvailable: false
+        );
+        (string projectRoot, string remoteRoot, _) = await PrepareCombinedRemoteAsync(
+            git,
+            "version-control-adopt-push-fails"
+        );
         await File.WriteAllTextAsync(Path.Combine(projectRoot, "notes.txt"), "note 2\n");
         await RunGitAsync(git.GitPath, projectRoot, "add", "notes.txt");
         await RunGitAsync(git.GitPath, projectRoot, "commit", "-m", "note 2");
@@ -392,7 +426,10 @@ public class VersionControlCombineHistoryTests
         if (!OperatingSystem.IsWindows())
         {
             // Git runs only executable hooks outside Windows.
-            File.SetUnixFileMode(refusingHook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(
+                refusingHook,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            );
         }
         TestShell.VersionControl.ConfirmPullAsync = _ => Task.FromResult(true);
         string remoteBefore = (await RunGitAsync(git.GitPath, remoteRoot, "rev-parse", "main")).Trim();
@@ -425,16 +462,32 @@ public class VersionControlCombineHistoryTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         const string name = "version-control-adopt-fails";
         (string projectRoot, _, _) = await PrepareCombinedRemoteAsync(git, name);
         string peerRoot = Path.Combine(BeutlHomeIsolation.CurrentHome!, name + "-peer");
         await File.WriteAllTextAsync(Path.Combine(peerRoot, "ignored.dat"), "from peer");
         await RunGitAsync(git.GitPath, peerRoot, "add", "--", "ignored.dat");
-        await RunGitAsync(git.GitPath, peerRoot, "-c", "user.name=Peer", "-c", "user.email=peer@example.invalid", "commit", "-m", "peer adds a file");
+        await RunGitAsync(
+            git.GitPath,
+            peerRoot,
+            "-c",
+            "user.name=Peer",
+            "-c",
+            "user.email=peer@example.invalid",
+            "commit",
+            "-m",
+            "peer adds a file"
+        );
         await RunGitAsync(git.GitPath, peerRoot, "push", "origin", "HEAD:refs/heads/main");
-        string exclude = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "--git-path", "info/exclude")).Trim();
-        await File.AppendAllTextAsync(Path.IsPathRooted(exclude) ? exclude : Path.Combine(projectRoot, exclude), "ignored.dat\n");
+        string exclude = (
+            await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "--git-path", "info/exclude")
+        ).Trim();
+        await File.AppendAllTextAsync(
+            Path.IsPathRooted(exclude) ? exclude : Path.Combine(projectRoot, exclude),
+            "ignored.dat\n"
+        );
         await File.WriteAllTextAsync(Path.Combine(projectRoot, "ignored.dat"), "local only");
         string head = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
         TestShell.VersionControl.ConfirmPullAsync = _ => Task.FromResult(true);
@@ -444,8 +497,8 @@ public class VersionControlCombineHistoryTests
         RemoteOpResult result = await TestShell.VersionControl.PullAsync(progress: null, CancellationToken.None);
         HeadlessTestHelpers.Settle();
 
-        Notification[] errors = notifications.All
-            .Where(static notification => notification.Title == Strings.VersionControl_ErrorTitle)
+        Notification[] errors = notifications
+            .All.Where(static notification => notification.Title == Strings.VersionControl_ErrorTitle)
             .ToArray();
         string localMain = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
         Assert.Multiple(() =>
@@ -464,7 +517,8 @@ public class VersionControlCombineHistoryTests
     // combined history no longer has.
     private static async Task<(string ProjectRoot, string RemoteRoot, string First)> PrepareCombinedRemoteAsync(
         RealGitScope git,
-        string name)
+        string name
+    )
     {
         Project project = await git.CreateProjectAsync(name, "Adopt");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
@@ -485,19 +539,22 @@ public class VersionControlCombineHistoryTests
         await RunGitAsync(git.GitPath, projectRoot, "clone", remoteRoot, peerRoot);
         string combinedFrom = (await RunGitAsync(git.GitPath, peerRoot, "rev-parse", "HEAD")).Trim();
         string tree = (await RunGitAsync(git.GitPath, peerRoot, "rev-parse", "HEAD^{tree}")).Trim();
-        string root = (await RunGitAsync(
-            git.GitPath,
-            peerRoot,
-            "-c",
-            "user.name=Peer",
-            "-c",
-            "user.email=peer@example.invalid",
-            "commit-tree",
-            tree,
-            "-m",
-            "Combined history up to 2026-12-11",
-            "-m",
-            $"{GitCliVersionControlService.CombinedHistoryTrailerKey}: {combinedFrom}")).Trim();
+        string root = (
+            await RunGitAsync(
+                git.GitPath,
+                peerRoot,
+                "-c",
+                "user.name=Peer",
+                "-c",
+                "user.email=peer@example.invalid",
+                "commit-tree",
+                tree,
+                "-m",
+                "Combined history up to 2026-12-11",
+                "-m",
+                $"{GitCliVersionControlService.CombinedHistoryTrailerKey}: {combinedFrom}"
+            )
+        ).Trim();
         await RunGitAsync(git.GitPath, peerRoot, "push", "--force", "origin", $"{root}:refs/heads/main");
         await RunGitAsync(git.GitPath, peerRoot, "reset", "--quiet", "--hard", root);
         return (projectRoot, remoteRoot, first);
@@ -584,19 +641,20 @@ public class VersionControlCombineHistoryTests
     }
 
     private static Mock<IProjectVersionControlCoordinator> CreateCoordinator(
-        Func<string, Task<CombineHistoryPreview>> preview)
+        Func<string, Task<CombineHistoryPreview>> preview
+    )
     {
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
-        coordinator.Setup(x => x.PreviewCombineHistoryAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+        coordinator
+            .Setup(x =>
+                x.PreviewCombineHistoryAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>())
+            )
             .Returns((string sha, bool _, CancellationToken _) => preview(sha));
         return coordinator;
     }
 
-    private static CombineRangeFrame Frame(ListBox list, int index)
-        => ((ListBoxItem)list.ContainerFromIndex(index)!)
-            .GetVisualDescendants()
-            .OfType<CombineRangeFrame>()
-            .Single();
+    private static CombineRangeFrame Frame(ListBox list, int index) =>
+        ((ListBoxItem)list.ContainerFromIndex(index)!).GetVisualDescendants().OfType<CombineRangeFrame>().Single();
 
     private static string? FindRepositoryRoot()
     {
@@ -634,10 +692,16 @@ public class VersionControlCombineHistoryTests
 
         public Border Bar => History.FindControl<Border>("CombineBar")!;
 
-        public Button LoadMore => History.GetVisualDescendants().OfType<Button>()
-            .Single(button => button.Content as string == Strings.VersionControl_LoadMore);
+        public Button LoadMore =>
+            History
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Content as string == Strings.VersionControl_LoadMore);
 
-        public static async Task<CombineFixture> CreateAsync(IProjectVersionControlCoordinator coordinator, double width)
+        public static async Task<CombineFixture> CreateAsync(
+            IProjectVersionControlCoordinator coordinator,
+            double width
+        )
         {
             DateTimeOffset now = DateTimeOffset.Now;
             CommitInfo[] commits =
@@ -655,14 +719,21 @@ public class VersionControlCombineHistoryTests
                 commits,
                 [],
                 string.Empty,
-                coordinator: coordinator);
+                coordinator: coordinator
+            );
             var view = new VersionControlTabView { DataContext = tab.ViewModel };
-            var window = new Window { Content = view, Width = width, Height = 840 };
+            var window = new Window
+            {
+                Content = view,
+                Width = width,
+                Height = 840,
+            };
             window.Show();
             tab.ViewModel.IsSelected.Value = true;
             HeadlessTestHelpers.Render(3);
             VersionControlHistoryView history = view.FindControl<VersionControlHistoryView>(
-                view.IsNarrowLayout ? "NarrowHistoryRoot" : "WideHistoryView")!;
+                view.IsNarrowLayout ? "NarrowHistoryRoot" : "WideHistoryView"
+            )!;
             return new CombineFixture(tab, window, history);
         }
 

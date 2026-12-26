@@ -3,10 +3,7 @@ using SkiaSharp;
 
 namespace Beutl.Graphics.Shaders;
 
-internal readonly record struct ShaderUniformValue(
-    float[]? Floats,
-    int[]? Integers,
-    bool IsInteger)
+internal readonly record struct ShaderUniformValue(float[]? Floats, int[]? Integers, bool IsInteger)
 {
     public static ShaderUniformValue Create<T>(T value)
         where T : unmanaged
@@ -21,7 +18,8 @@ internal readonly record struct ShaderUniformValue(
             uint current => throw new ArgumentOutOfRangeException(
                 nameof(value),
                 current,
-                "A UInt32 shader uniform value cannot exceed Int32.MaxValue."),
+                "A UInt32 shader uniform value cannot exceed Int32.MaxValue."
+            ),
             short current => Integer([current]),
             ushort current => Integer([current]),
             byte current => Integer([current]),
@@ -33,27 +31,45 @@ internal readonly record struct ShaderUniformValue(
             // SkSL reads matrix uniforms column-major. System.Numerics stores rows contiguously and transforms
             // row vectors, so its storage order already is the column-major encoding of the equivalent
             // column-vector SkSL matrix. Matrix3x2 has no SkSL matrix type; it binds to float2[3].
-            Matrix3x2 current => Float([
-                current.M11, current.M12,
-                current.M21, current.M22,
-                current.M31, current.M32]),
+            Matrix3x2 current => Float([current.M11, current.M12, current.M21, current.M22, current.M31, current.M32]),
             Matrix4x4 current => Float([
-                current.M11, current.M12, current.M13, current.M14,
-                current.M21, current.M22, current.M23, current.M24,
-                current.M31, current.M32, current.M33, current.M34,
-                current.M41, current.M42, current.M43, current.M44]),
+                current.M11,
+                current.M12,
+                current.M13,
+                current.M14,
+                current.M21,
+                current.M22,
+                current.M23,
+                current.M24,
+                current.M31,
+                current.M32,
+                current.M33,
+                current.M34,
+                current.M41,
+                current.M42,
+                current.M43,
+                current.M44,
+            ]),
             SKPoint current => Float([current.X, current.Y]),
             SKPoint3 current => Float([current.X, current.Y, current.Z]),
             SKSize current => Float([current.Width, current.Height]),
             // SKMatrix also stores rows contiguously but transforms column vectors, so unlike the cases above its
             // storage order must be transposed to become column-major.
             SKMatrix current => Float([
-                current.ScaleX, current.SkewY, current.Persp0,
-                current.SkewX, current.ScaleY, current.Persp1,
-                current.TransX, current.TransY, current.Persp2]),
+                current.ScaleX,
+                current.SkewY,
+                current.Persp0,
+                current.SkewX,
+                current.ScaleY,
+                current.Persp1,
+                current.TransX,
+                current.TransY,
+                current.Persp2,
+            ]),
             _ => throw new ArgumentException(
                 $"'{typeof(T).FullName}' is not a canonical shader uniform value type.",
-                nameof(value)),
+                nameof(value)
+            ),
         };
     }
 
@@ -67,7 +83,8 @@ internal readonly record struct ShaderUniformValue(
         if (declaredInteger != IsInteger || required != actual)
         {
             throw new InvalidOperationException(
-                $"The supplied value is incompatible with SkSL uniform type '{declaration.Type}'.");
+                $"The supplied value is incompatible with SkSL uniform type '{declaration.Type}'."
+            );
         }
     }
 

@@ -85,7 +85,11 @@ public sealed class HtmlClipSetCefTests
             AssertEmpty(pageOnly, 25, 25);
             AssertEmpty(pageOnly, 225, 25);
 
-            Assert.That(Pixels(onlyB), Is.EqualTo(Pixels(onlyBByIdentifier)), "A set of one clip is that clip drawn alone.");
+            Assert.That(
+                Pixels(onlyB),
+                Is.EqualTo(Pixels(onlyBByIdentifier)),
+                "A set of one clip is that clip drawn alone."
+            );
             AssertEmpty(onlyB, 25, 25);
             AssertColor(onlyB, 125, 125, 0, 255, 0);
 
@@ -101,7 +105,12 @@ public sealed class HtmlClipSetCefTests
         using IHtmlPage page = Open();
 
         using Bitmap whole = page.Render(1.5, null, clipId: null, CancellationToken.None);
-        using Bitmap together = page.Render(1.5, null, HtmlClipSet.Create(true, ["a", "b", "c", "logo"]), CancellationToken.None);
+        using Bitmap together = page.Render(
+            1.5,
+            null,
+            HtmlClipSet.Create(true, ["a", "b", "c", "logo"]),
+            CancellationToken.None
+        );
 
         Assert.That(Pixels(together), Is.EqualTo(Pixels(whole)));
     }
@@ -113,7 +122,12 @@ public sealed class HtmlClipSetCefTests
 
         // c is there from 2 s, and the page says so by hiding it before; naming it does not show it.
         using Bitmap atOne = page.Render(1, null, HtmlClipSet.Create(false, ["a", "c"]), CancellationToken.None);
-        using Bitmap atTwoAndAHalf = page.Render(2.5, null, HtmlClipSet.Create(false, ["a", "c"]), CancellationToken.None);
+        using Bitmap atTwoAndAHalf = page.Render(
+            2.5,
+            null,
+            HtmlClipSet.Create(false, ["a", "c"]),
+            CancellationToken.None
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -129,7 +143,12 @@ public sealed class HtmlClipSetCefTests
     {
         using IHtmlPage page = Open();
 
-        using Bitmap frame = page.Render(1.5, null, HtmlClipSet.Create(false, ["b", "nothing-here"]), CancellationToken.None);
+        using Bitmap frame = page.Render(
+            1.5,
+            null,
+            HtmlClipSet.Create(false, ["b", "nothing-here"]),
+            CancellationToken.None
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -201,8 +220,12 @@ public sealed class HtmlClipSetCefTests
             <div id="auto" class="box" data-start="0" data-duration="3"></div>
             <div id="high" class="box" data-start="0" data-duration="3"></div>
             <div id="low" class="box" data-start="0" data-duration="3"></div>
-            """);
-        using IHtmlPage page = _provider.Open(new HtmlPageRequest(folder, "index.html", Width, Height), CancellationToken.None);
+            """
+        );
+        using IHtmlPage page = _provider.Open(
+            new HtmlPageRequest(folder, "index.html", Width, Height),
+            CancellationToken.None
+        );
 
         IReadOnlyDictionary<string, int>? order = page.GetPaintOrder(0, null, CancellationToken.None);
 
@@ -231,8 +254,12 @@ public sealed class HtmlClipSetCefTests
             <div id="first" class="box first" data-start="0" data-duration="3"></div>
             <div id="second" class="box second" data-start="0" data-duration="3"></div>
             <div id="third" class="box third" data-start="0" data-duration="3"></div>
-            """);
-        using IHtmlPage page = _provider.Open(new HtmlPageRequest(folder, "index.html", Width, Height), CancellationToken.None);
+            """
+        );
+        using IHtmlPage page = _provider.Open(
+            new HtmlPageRequest(folder, "index.html", Width, Height),
+            CancellationToken.None
+        );
 
         IReadOnlyDictionary<string, int>? order = page.GetPaintOrder(0, null, CancellationToken.None);
 
@@ -264,11 +291,13 @@ public sealed class HtmlClipSetCefTests
             </div>
             <script>window.__hf = { duration: 3, seek: function (t) { } };</script>
             </body></html>
-            """);
+            """
+        );
         return folder;
     }
 
-    private IHtmlPage Open() => _provider.Open(new HtmlPageRequest(_folder, "index.html", Width, Height), CancellationToken.None);
+    private IHtmlPage Open() =>
+        _provider.Open(new HtmlPageRequest(_folder, "index.html", Width, Height), CancellationToken.None);
 
     private static byte[] Pixels(Bitmap bitmap) => bitmap.GetPixelSpan().ToArray();
 
@@ -282,8 +311,12 @@ public sealed class HtmlClipSetCefTests
     {
         Color actual = Pixel(bitmap, x, y);
         Assert.That(
-            actual.A >= 253 && Math.Abs(actual.R - r) <= tolerance && Math.Abs(actual.G - g) <= tolerance && Math.Abs(actual.B - b) <= tolerance,
-            $"At ({x}, {y}) expected ({r}, {g}, {b}) but was {actual}");
+            actual.A >= 253
+                && Math.Abs(actual.R - r) <= tolerance
+                && Math.Abs(actual.G - g) <= tolerance
+                && Math.Abs(actual.B - b) <= tolerance,
+            $"At ({x}, {y}) expected ({r}, {g}, {b}) but was {actual}"
+        );
     }
 
     private static void AssertEmpty(Bitmap bitmap, int x, int y)

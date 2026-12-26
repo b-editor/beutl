@@ -37,7 +37,12 @@ internal sealed class ExtrusionBevel
     private const int EdgesPerPiece = 4;
 
     private ExtrusionBevel(
-        float size, ExtrusionOutline? inner, ExtrusionOutline band, bool[] bandRingsAreInner, ExtrusionBandRoof? roof)
+        float size,
+        ExtrusionOutline? inner,
+        ExtrusionOutline band,
+        bool[] bandRingsAreInner,
+        ExtrusionBandRoof? roof
+    )
     {
         Size = size;
         Inner = inner;
@@ -120,9 +125,7 @@ internal sealed class ExtrusionBevel
         using SKPath innerPath = CreateInnerPath(outline, size);
 
         // The path comes from a path operation, which leaves nothing to resolve.
-        ExtrusionOutline? inner = innerPath.IsEmpty
-            ? null
-            : ExtrusionOutline.CreateFromResolved(innerPath);
+        ExtrusionOutline? inner = innerPath.IsEmpty ? null : ExtrusionOutline.CreateFromResolved(innerPath);
         if (inner == null)
             return Create(size, null, outline, new bool[outline.Rings.Length]);
 
@@ -188,7 +191,9 @@ internal sealed class ExtrusionBevel
     {
         for (int i = 0; i < ring.Length; i++)
         {
-            Vector2 previous = ring[(i + ring.Length - 1) % ring.Length], point = ring[i], next = ring[(i + 1) % ring.Length];
+            Vector2 previous = ring[(i + ring.Length - 1) % ring.Length],
+                point = ring[i],
+                next = ring[(i + 1) % ring.Length];
             // As the outline tells points in line: zero exactly when they are.
             if (point == previous || point == next || ExtrusionOutline.Area(previous, point, next) != 0)
                 continue;
@@ -196,12 +201,17 @@ internal sealed class ExtrusionBevel
             // Beside zero the least step of a float is lost against the neighbours' coordinates, so the step is at
             // least that of the largest of them.
             float scale = Math.Max(
-                Math.Max(Math.Max(Math.Abs(previous.X), Math.Abs(previous.Y)), Math.Max(Math.Abs(point.X), Math.Abs(point.Y))),
-                Math.Max(Math.Abs(next.X), Math.Abs(next.Y)));
+                Math.Max(
+                    Math.Max(Math.Abs(previous.X), Math.Abs(previous.Y)),
+                    Math.Max(Math.Abs(point.X), Math.Abs(point.Y))
+                ),
+                Math.Max(Math.Abs(next.X), Math.Abs(next.Y))
+            );
             float least = MathF.ScaleB(scale, -22);
-            ring[i] = previous.Y == point.Y
-                ? new Vector2(point.X, Math.Max(MathF.BitIncrement(point.Y), point.Y + least))
-                : new Vector2(Math.Max(MathF.BitIncrement(point.X), point.X + least), point.Y);
+            ring[i] =
+                previous.Y == point.Y
+                    ? new Vector2(point.X, Math.Max(MathF.BitIncrement(point.Y), point.Y + least))
+                    : new Vector2(Math.Max(MathF.BitIncrement(point.X), point.X + least), point.Y);
         }
     }
 
@@ -212,7 +222,7 @@ internal sealed class ExtrusionBevel
     {
         using var result = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
         ExtrusionRing[] rings = outline.Rings;
-        for (int first = 0; first < rings.Length;)
+        for (int first = 0; first < rings.Length; )
         {
             int end = first + 1;
             while (end < rings.Length && rings[end].IsHole)
@@ -240,7 +250,13 @@ internal sealed class ExtrusionBevel
 
     // As Inset, with the stroke along each ring resolved by itself. Resolved in one operation, the strokes along many
     // holes take far longer, and at times come back with parts missing although the operation reports no failure.
-    private static SKPath? InsetRingByRing(SKPath polygon, ExtrusionOutline outline, int firstRing, int endRing, float size)
+    private static SKPath? InsetRingByRing(
+        SKPath polygon,
+        ExtrusionOutline outline,
+        int firstRing,
+        int endRing,
+        float size
+    )
     {
         using var builder = new SKPathBuilder { FillType = SKPathFillType.Winding };
         for (int r = firstRing; r < endRing; r++)
@@ -330,8 +346,10 @@ internal sealed class ExtrusionBevel
 
     private static bool IsWiderThan(ReadOnlySpan<Vector2> ring, float width)
     {
-        float minX = float.PositiveInfinity, minY = float.PositiveInfinity;
-        float maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
+        float minX = float.PositiveInfinity,
+            minY = float.PositiveInfinity;
+        float maxX = float.NegativeInfinity,
+            maxY = float.NegativeInfinity;
         foreach (Vector2 point in ring)
         {
             minX = Math.Min(minX, point.X);

@@ -29,7 +29,11 @@ public sealed class CloudStorageDragDropTests
         await using var scope = new StorageScope();
         await scope.LoadFirstAsync(Response());
         var source = scope.ViewModel;
-        using var second = differentBrowser ? new Beutl.ViewModels.Tools.CloudStorageViewModel(TestShell.Notifications, scope.Clients, () => throw new InvalidOperationException()) : null;
+        using var second = differentBrowser
+            ? new Beutl.ViewModels.Tools.CloudStorageViewModel(TestShell.Notifications, scope.Clients, () =>
+                throw new InvalidOperationException()
+            )
+            : null;
         var target = second ?? source;
         if (second != null)
         {
@@ -40,15 +44,33 @@ public sealed class CloudStorageDragDropTests
         int before = scope.Handler.Requests.Count;
         var context = source.CaptureActionContext([source.Items[1]])!;
         using var data = new DataTransfer();
-        data.Add(DataTransferItem.Create(StorageDragData.Format, new StorageDragData("beutl", context.User,
-            [new("file", "video.mp4", false)], [], () => source.IsActionCurrent(context), destination => source.MoveDroppedEntriesAsync(context, destination), source)));
+        data.Add(
+            DataTransferItem.Create(
+                StorageDragData.Format,
+                new StorageDragData(
+                    "beutl",
+                    context.User,
+                    [new("file", "video.mp4", false)],
+                    [],
+                    () => source.IsActionCurrent(context),
+                    destination => source.MoveDroppedEntriesAsync(context, destination),
+                    source
+                )
+            )
+        );
         var drop = target.DropAsync(data, "folder & 日本");
         await WaitFor(() => scope.Handler.Requests.Count == before + 1);
         scope.Handler.Requests[before].Complete("{\"affected\":1}");
         await WaitFor(() => scope.Handler.Requests.Count == before + 2);
         scope.Handler.Requests[before + 1].Complete(Response());
         await WaitFor(() => drop.IsCompleted || scope.Handler.Requests.Count == before + 3);
-        if (scope.Handler.Requests.Count == before + 3) scope.Handler.Requests[before + 2].Complete(differentBrowser ? Response() : "{}", differentBrowser ? HttpStatusCode.OK : HttpStatusCode.ServiceUnavailable);
+        if (scope.Handler.Requests.Count == before + 3)
+            scope
+                .Handler.Requests[before + 2]
+                .Complete(
+                    differentBrowser ? Response() : "{}",
+                    differentBrowser ? HttpStatusCode.OK : HttpStatusCode.ServiceUnavailable
+                );
         await drop;
         Assert.That(scope.Handler.Requests, Has.Count.EqualTo(before + (differentBrowser ? 3 : 2)));
         Assert.That(target.Error.Value, Is.Null);
@@ -61,10 +83,16 @@ public sealed class CloudStorageDragDropTests
         await scope.LoadFirstAsync(Response());
         IStorageFolder folder = Folder("Clips", FileSource("nested.bin", "abc"));
         var view = new CloudStorageView { DataContext = scope.ViewModel };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
-            window.Show(); HeadlessTestHelpers.Render();
+            window.Show();
+            HeadlessTestHelpers.Render();
             var list = view.FindControl<ListBox>("StorageItems")!;
             var point = list.ContainerFromIndex(0)!.TranslatePoint(new Point(20, 20), view)!.Value;
             using var data = new DataTransfer();
@@ -82,7 +110,18 @@ public sealed class CloudStorageDragDropTests
             await WaitFor(() => scope.Handler.Requests.Count == 3);
             using var start = JsonDocument.Parse(await scope.Handler.Requests[2].ReadBodyAsync());
             string id = start.RootElement.GetProperty("id").GetString()!;
-            scope.Handler.Requests[2].Complete(JsonSerializer.Serialize(new { id, partSize = 4, partCount = 1 }));
+            scope
+                .Handler.Requests[2]
+                .Complete(
+                    JsonSerializer.Serialize(
+                        new
+                        {
+                            id,
+                            partSize = 4,
+                            partCount = 1,
+                        }
+                    )
+                );
             await WaitFor(() => scope.Handler.Requests.Count == 4);
             scope.Handler.Requests[3].Complete("{\"partNumber\":1,\"etag\":\"etag\"}");
             await WaitFor(() => scope.Handler.Requests.Count == 5);
@@ -96,7 +135,10 @@ public sealed class CloudStorageDragDropTests
             await WaitFor(() => !scope.ViewModel.IsLoading.Value);
             Assert.That(scope.ViewModel.ActionError.Value, Is.Null);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -110,7 +152,18 @@ public sealed class CloudStorageDragDropTests
         await WaitFor(() => scope.Handler.Requests.Count == 2);
         using var start = JsonDocument.Parse(await scope.Handler.Requests[1].ReadBodyAsync());
         string id = start.RootElement.GetProperty("id").GetString()!;
-        scope.Handler.Requests[1].Complete(JsonSerializer.Serialize(new { id, partSize = 4, partCount = 1 }));
+        scope
+            .Handler.Requests[1]
+            .Complete(
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        id,
+                        partSize = 4,
+                        partCount = 1,
+                    }
+                )
+            );
         await WaitFor(() => scope.Handler.Requests.Count == 3);
         SignIn(scope.Clients, "b");
         await WaitFor(() => scope.Handler.Requests.Count == 4);
@@ -118,9 +171,24 @@ public sealed class CloudStorageDragDropTests
         Assert.That(await upload, Is.False);
         scope.Handler.Requests[3].Complete(Response(fileId: "account-b"));
         await WaitFor(() => !vm.IsLoading.Value);
-        Assert.That(scope.Handler.Requests.Where(x => x.Authorization == "Bearer token-b").All(x => x.Method == HttpMethod.Get), Is.True);
+        Assert.That(
+            scope.Handler.Requests.Where(x => x.Authorization == "Bearer token-b").All(x => x.Method == HttpMethod.Get),
+            Is.True
+        );
         using var drag = new DataTransfer();
-        drag.Add(DataTransferItem.Create(StorageDragData.Format, new StorageDragData("beutl", context.User, [], [], () => true, _ => throw new InvalidOperationException())));
+        drag.Add(
+            DataTransferItem.Create(
+                StorageDragData.Format,
+                new StorageDragData(
+                    "beutl",
+                    context.User,
+                    [],
+                    [],
+                    () => true,
+                    _ => throw new InvalidOperationException()
+                )
+            )
+        );
         Assert.That(vm.CanDrop(drag, null), Is.False);
     }
 
@@ -130,18 +198,41 @@ public sealed class CloudStorageDragDropTests
         await using var scope = new StorageScope();
         await scope.LoadFirstAsync(Response());
         var vm = scope.ViewModel;
-        var upload = vm.UploadStorageItemsAsync(vm.CaptureActionContext([])!, [FileSource("clip.bin", "abcdefghij")], "folder & 日本");
+        var upload = vm.UploadStorageItemsAsync(
+            vm.CaptureActionContext([])!,
+            [FileSource("clip.bin", "abcdefghij")],
+            "folder & 日本"
+        );
         await WaitFor(() => scope.Handler.Requests.Count == 2);
         using var start = JsonDocument.Parse(await scope.Handler.Requests[1].ReadBodyAsync());
         string id = start.RootElement.GetProperty("id").GetString()!;
         Assert.That(start.RootElement.GetProperty("size").GetInt64(), Is.EqualTo(10));
-        scope.Handler.Requests[1].Complete(JsonSerializer.Serialize(new { id, partSize = 4, partCount = 3 }), HttpStatusCode.Created);
+        scope
+            .Handler.Requests[1]
+            .Complete(
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        id,
+                        partSize = 4,
+                        partCount = 3,
+                    }
+                ),
+                HttpStatusCode.Created
+            );
         for (int part = 1; part <= 3; part++)
         {
             await WaitFor(() => scope.Handler.Requests.Count == part + 2);
             var request = scope.Handler.Requests[part + 1];
             Assert.That(request.Uri.AbsolutePath, Is.EqualTo($"/api/v3/storage/uploads/{id}/parts/{part}"));
-            Assert.That(await request.ReadBodyAsync(), Is.EqualTo(part == 1 ? "abcd" : part == 2 ? "efgh" : "ij"));
+            Assert.That(
+                await request.ReadBodyAsync(),
+                Is.EqualTo(
+                    part == 1 ? "abcd"
+                    : part == 2 ? "efgh"
+                    : "ij"
+                )
+            );
             request.Complete(JsonSerializer.Serialize(new { partNumber = part, etag = $"etag-{part}" }));
         }
         await WaitFor(() => scope.Handler.Requests.Count == 6);
@@ -170,7 +261,18 @@ public sealed class CloudStorageDragDropTests
         await WaitFor(() => scope.Handler.Requests.Count == 2);
         using var start = JsonDocument.Parse(await scope.Handler.Requests[1].ReadBodyAsync());
         string id = start.RootElement.GetProperty("id").GetString()!;
-        scope.Handler.Requests[1].Complete(JsonSerializer.Serialize(new { id, partSize = 4, partCount = 1 }));
+        scope
+            .Handler.Requests[1]
+            .Complete(
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        id,
+                        partSize = 4,
+                        partCount = 1,
+                    }
+                )
+            );
         await WaitFor(() => scope.Handler.Requests.Count == 3);
         vm.CancelTransfer.Execute();
         scope.Handler.Requests[2].Complete("{\"partNumber\":1,\"etag\":\"etag\"}");
@@ -190,10 +292,16 @@ public sealed class CloudStorageDragDropTests
         await using var scope = new StorageScope();
         await scope.LoadFirstAsync(Response());
         var view = new CloudStorageView { DataContext = scope.ViewModel };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
-            window.Show(); HeadlessTestHelpers.Render();
+            window.Show();
+            HeadlessTestHelpers.Render();
             var list = view.FindControl<ListBox>("StorageItems")!;
             var file = list.ContainerFromIndex(1)!.TranslatePoint(new Point(20, 20), window)!.Value;
             var folder = list.ContainerFromIndex(0)!.TranslatePoint(new Point(20, 20), window)!.Value;
@@ -210,7 +318,10 @@ public sealed class CloudStorageDragDropTests
             await WaitFor(() => !scope.ViewModel.IsLoading.Value);
             Assert.That(scope.Handler.Requests.Any(x => x.Uri.AbsolutePath.EndsWith("/content")), Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -232,7 +343,14 @@ public sealed class CloudStorageDragDropTests
             Assert.That(Path.GetDirectoryName(paths[0]), Is.EqualTo(downloads));
             Assert.That(await File.ReadAllTextAsync(paths[0]), Is.EqualTo("content"));
             var scene = new Scene { Uri = new Uri(Path.Combine(root, "scene.beutl")) };
-            var data = new StorageDragData("beutl", context.User, [new("file", "clip.bin", false)], paths, () => vm.IsActionCurrent(context), _ => Task.FromResult(false));
+            var data = new StorageDragData(
+                "beutl",
+                context.User,
+                [new("file", "clip.bin", false)],
+                paths,
+                () => vm.IsActionCurrent(context),
+                _ => Task.FromResult(false)
+            );
             using var imported = await data.ImportToSceneAsync(scene);
             imported.Retain(imported.Paths.Single());
             Directory.Delete(downloads, true);
@@ -242,7 +360,11 @@ public sealed class CloudStorageDragDropTests
             using var staleImport = await data.ImportToSceneAsync(scene);
             Assert.That(staleImport.Paths, Is.Empty);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -258,7 +380,14 @@ public sealed class CloudStorageDragDropTests
             string rejected = Path.Combine(root, "downloads", "rejected.bin");
             File.WriteAllText(rejected, "rejected");
             var scene = new Scene { Uri = new Uri(Path.Combine(root, "scene.beutl")) };
-            var data = new StorageDragData("test", new object(), [], [folder, rejected], () => true, _ => Task.FromResult(false));
+            var data = new StorageDragData(
+                "test",
+                new object(),
+                [],
+                [folder, rejected],
+                () => true,
+                _ => Task.FromResult(false)
+            );
             string accepted;
             string rejectedCopy;
             using (var import = await data.ImportToSceneAsync(scene))
@@ -272,7 +401,10 @@ public sealed class CloudStorageDragDropTests
             Assert.That(File.Exists(rejectedCopy), Is.False);
             Assert.That(File.Exists(rejected), Is.True);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
@@ -286,12 +418,25 @@ public sealed class CloudStorageDragDropTests
         {
             var export = vm.ExportStorageItemsAsync(vm.CaptureActionContext([vm.Items[0]])!, root);
             await WaitFor(() => scope.Handler.Requests.Count == 2);
-            scope.Handler.Requests[1].Complete(Response(folder: "folder & 日本", name: "one.bin", fileId: "one", pageCount: 2, fileSize: 3));
+            scope
+                .Handler.Requests[1]
+                .Complete(Response(folder: "folder & 日本", name: "one.bin", fileId: "one", pageCount: 2, fileSize: 3));
             await WaitFor(() => scope.Handler.Requests.Count == 3);
             scope.Handler.Requests[2].Complete("one");
             await WaitFor(() => scope.Handler.Requests.Count == 4);
             Assert.That(scope.Handler.Requests[3].Uri.Query, Does.Contain("cursor=cursor-2"));
-            scope.Handler.Requests[3].Complete(Response(folder: "folder & 日本", name: "two.bin", fileId: "two", page: 2, pageCount: 2, fileSize: 3));
+            scope
+                .Handler.Requests[3]
+                .Complete(
+                    Response(
+                        folder: "folder & 日本",
+                        name: "two.bin",
+                        fileId: "two",
+                        page: 2,
+                        pageCount: 2,
+                        fileSize: 3
+                    )
+                );
             await WaitFor(() => scope.Handler.Requests.Count == 5);
             scope.Handler.Requests[4].Complete("two");
             string directory = (await export)!.Single();
@@ -299,7 +444,11 @@ public sealed class CloudStorageDragDropTests
             Assert.That(await File.ReadAllTextAsync(Path.Combine(directory, "one.bin")), Is.EqualTo("one"));
             Assert.That(await File.ReadAllTextAsync(Path.Combine(directory, "two.bin")), Is.EqualTo("two"));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
@@ -326,21 +475,43 @@ public sealed class CloudStorageDragDropTests
         var item = vm.Items[1];
         var view = new CloudStorageView { DataContext = vm };
         int nativeStarts = 0;
-        view.DragStarter = (_, _) => { nativeStarts++; return Task.FromResult(DragDropEffects.Copy); };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        view.DragStarter = (_, _) =>
+        {
+            nativeStarts++;
+            return Task.FromResult(DragDropEffects.Copy);
+        };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         string directory = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "storage", "downloads");
         string[] original = Directory.Exists(directory) ? Directory.GetDirectories(directory) : [];
         try
         {
-            window.Show(); HeadlessTestHelpers.Render();
+            window.Show();
+            HeadlessTestHelpers.Render();
             var list = view.FindControl<ListBox>("StorageItems")!;
             var point = list.ContainerFromIndex(1)!.TranslatePoint(new Point(20, 20), window)!.Value;
             window.MouseDown(point, MouseButton.Left);
             window.MouseMove(new Point(700, 40), RawInputModifiers.LeftMouseButton);
             await WaitFor(() => scope.Handler.Requests.Count == 2);
             Assert.That(item.Activity.IsActive.Value, Is.True);
-            Assert.That(view.GetVisualDescendants().OfType<Button>().Any(button => ReferenceEquals(button.Command, vm.CancelTransfer)), Is.False);
-            Assert.That(view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains("clip.bin", StringComparison.Ordinal) == true && text.Text != "clip.bin"), Is.False);
+            Assert.That(
+                view.GetVisualDescendants()
+                    .OfType<Button>()
+                    .Any(button => ReferenceEquals(button.Command, vm.CancelTransfer)),
+                Is.False
+            );
+            Assert.That(
+                view.GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Any(text =>
+                        text.Text?.Contains("clip.bin", StringComparison.Ordinal) == true && text.Text != "clip.bin"
+                    ),
+                Is.False
+            );
             window.MouseMove(point, RawInputModifiers.LeftMouseButton);
             window.MouseUp(point, MouseButton.Left);
             Assert.That(scope.Handler.Requests[1].Token.IsCancellationRequested, Is.True);
@@ -351,7 +522,10 @@ public sealed class CloudStorageDragDropTests
             Assert.That(Directory.GetDirectories(directory).Except(original), Is.Empty);
             Assert.That(vm.ActionError.Value, Is.Null);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -364,32 +538,49 @@ public sealed class CloudStorageDragDropTests
         var vm = scope.ViewModel;
         var view = new CloudStorageView { DataContext = vm };
         var provider = new Mock<IStorageProvider>();
-        provider.Setup(x => x.TryGetFileFromPathAsync(It.IsAny<Uri>())).ReturnsAsync((Uri uri) =>
+        provider
+            .Setup(x => x.TryGetFileFromPathAsync(It.IsAny<Uri>()))
+            .ReturnsAsync(
+                (Uri uri) =>
+                {
+                    var file = new Mock<IStorageFile>();
+                    file.SetupGet(x => x.Path).Returns(uri);
+                    return file.Object;
+                }
+            );
+        var window = new Window
         {
-            var file = new Mock<IStorageFile>();
-            file.SetupGet(x => x.Path).Returns(uri);
-            return file.Object;
-        });
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         TestStorageProviderFactory.SetProvider(window, provider.Object);
         string? download = null;
         Point point = default;
-        DragDropEffects overEffect = DragDropEffects.Copy, dropEffect = DragDropEffects.Copy;
+        DragDropEffects overEffect = DragDropEffects.Copy,
+            dropEffect = DragDropEffects.Copy;
         view.DragStarter = (_, data) =>
         {
             download = data.TryGetFile()!.TryGetLocalPath();
-            var over = new DragEventArgs(DragDrop.DragOverEvent, data, view, point, KeyModifiers.None) { DragEffects = DragDropEffects.Copy };
+            var over = new DragEventArgs(DragDrop.DragOverEvent, data, view, point, KeyModifiers.None)
+            {
+                DragEffects = DragDropEffects.Copy,
+            };
             view.RaiseEvent(over);
             overEffect = over.DragEffects;
             // Also reject a drop delivered after the last drag-over event.
-            var drop = new DragEventArgs(DragDrop.DropEvent, data, view, point, KeyModifiers.None) { DragEffects = DragDropEffects.Copy };
+            var drop = new DragEventArgs(DragDrop.DropEvent, data, view, point, KeyModifiers.None)
+            {
+                DragEffects = DragDropEffects.Copy,
+            };
             view.RaiseEvent(drop);
             dropEffect = drop.DragEffects;
             return Task.FromResult(overEffect);
         };
         try
         {
-            window.Show(); HeadlessTestHelpers.Render();
+            window.Show();
+            HeadlessTestHelpers.Render();
             var list = view.FindControl<ListBox>("StorageItems")!;
             var container = list.ContainerFromIndex(nested ? 0 : 1)!;
             point = container.TranslatePoint(new Point(20, 20), view)!.Value;
@@ -409,7 +600,8 @@ public sealed class CloudStorageDragDropTests
         {
             window.MouseUp(new Point(700, 40), MouseButton.Left);
             window.Close();
-            if (download != null && Directory.Exists(Path.GetDirectoryName(download))) Directory.Delete(Path.GetDirectoryName(download)!, true);
+            if (download != null && Directory.Exists(Path.GetDirectoryName(download)))
+                Directory.Delete(Path.GetDirectoryName(download)!, true);
         }
     }
 
@@ -419,12 +611,16 @@ public sealed class CloudStorageDragDropTests
         await using var scope = new StorageScope();
         await scope.LoadFirstAsync(Response(name: "clip.bin", fileSize: 8));
         var provider = new Mock<IStorageProvider>();
-        provider.Setup(x => x.TryGetFileFromPathAsync(It.IsAny<Uri>())).ReturnsAsync((Uri uri) =>
-        {
-            var file = new Mock<IStorageFile>();
-            file.SetupGet(x => x.Path).Returns(uri);
-            return file.Object;
-        });
+        provider
+            .Setup(x => x.TryGetFileFromPathAsync(It.IsAny<Uri>()))
+            .ReturnsAsync(
+                (Uri uri) =>
+                {
+                    var file = new Mock<IStorageFile>();
+                    file.SetupGet(x => x.Path).Returns(uri);
+                    return file.Object;
+                }
+            );
         string? retained = null;
         DataFormat[][]? formats = null;
         var view = new CloudStorageView { DataContext = scope.ViewModel };
@@ -437,11 +633,17 @@ public sealed class CloudStorageDragDropTests
             Assert.That(StorageDragData.Format.Kind, Is.EqualTo(DataFormatKind.InProcess));
             return Task.FromResult(DragDropEffects.Copy);
         };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         TestStorageProviderFactory.SetProvider(window, provider.Object);
         try
         {
-            window.Show(); HeadlessTestHelpers.Render();
+            window.Show();
+            HeadlessTestHelpers.Render();
             var list = view.FindControl<ListBox>("StorageItems")!;
             var point = list.ContainerFromIndex(1)!.TranslatePoint(new Point(20, 20), window)!.Value;
             window.MouseDown(point, MouseButton.Left);
@@ -458,7 +660,8 @@ public sealed class CloudStorageDragDropTests
         {
             window.MouseUp(new Point(700, 40), MouseButton.Left);
             window.Close();
-            if (retained != null) Directory.Delete(Path.GetDirectoryName(retained)!, true);
+            if (retained != null)
+                Directory.Delete(Path.GetDirectoryName(retained)!, true);
         }
     }
 }

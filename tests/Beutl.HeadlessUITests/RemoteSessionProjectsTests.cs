@@ -25,18 +25,21 @@ public sealed class RemoteSessionProjectsTests
         var entry = new Entry("first");
         Assert.Multiple(() =>
         {
-            Assert.That(projects.TryAdd(session, "p1", closes, entry, out Entry? existing),
-                Is.EqualTo(RemoteSessionInsertOutcome.Left));
+            Assert.That(
+                projects.TryAdd(session, "p1", closes, entry, out Entry? existing),
+                Is.EqualTo(RemoteSessionInsertOutcome.Left)
+            );
             Assert.That(existing, Is.Null);
-            Assert.That(projects.AddOrReplace(session, "p1", closes, entry, out Entry? replaced),
-                Is.EqualTo(RemoteSessionInsertOutcome.Left));
+            Assert.That(
+                projects.AddOrReplace(session, "p1", closes, entry, out Entry? replaced),
+                Is.EqualTo(RemoteSessionInsertOutcome.Left)
+            );
             Assert.That(replaced, Is.Null);
         });
         Assert.That(projects.Active, Is.Empty, "a request that saw a close before inserting keeps nothing");
 
         closes = projects.CloseCount(session, "p1");
-        Assert.That(projects.TryAdd(session, "p1", closes, entry, out _),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(projects.TryAdd(session, "p1", closes, entry, out _), Is.EqualTo(RemoteSessionInsertOutcome.Added));
         Assert.That(projects.Active, Is.EqualTo(new[] { entry }));
     }
 
@@ -51,21 +54,27 @@ public sealed class RemoteSessionProjectsTests
         // An open named "alias" but resolved to "resolved": closing either after the snapshot must leave nothing.
         Dictionary<string, long> snapshot = projects.CloseCountsSnapshot(session);
         Assert.That(projects.Close(session, "alias"), Is.Null);
-        Assert.That(projects.TryAddOrJoin(session, "resolved", "alias", snapshot, entry, _ => true, out Entry? kept),
-            Is.EqualTo(RemoteSessionInsertOutcome.Left));
+        Assert.That(
+            projects.TryAddOrJoin(session, "resolved", "alias", snapshot, entry, _ => true, out Entry? kept),
+            Is.EqualTo(RemoteSessionInsertOutcome.Left)
+        );
         Assert.That(kept, Is.Null);
         Assert.That(projects.Active, Is.Empty);
 
         snapshot = projects.CloseCountsSnapshot(session);
         Assert.That(projects.Close(session, "resolved"), Is.Null);
-        Assert.That(projects.TryAddOrJoin(session, "resolved", "alias", snapshot, entry, _ => true, out kept),
-            Is.EqualTo(RemoteSessionInsertOutcome.Left));
+        Assert.That(
+            projects.TryAddOrJoin(session, "resolved", "alias", snapshot, entry, _ => true, out kept),
+            Is.EqualTo(RemoteSessionInsertOutcome.Left)
+        );
         Assert.That(kept, Is.Null);
         Assert.That(projects.Active, Is.Empty);
 
         snapshot = projects.CloseCountsSnapshot(session);
-        Assert.That(projects.TryAddOrJoin(session, "resolved", "alias", snapshot, entry, _ => true, out kept),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(
+            projects.TryAddOrJoin(session, "resolved", "alias", snapshot, entry, _ => true, out kept),
+            Is.EqualTo(RemoteSessionInsertOutcome.Added)
+        );
         Assert.That(kept, Is.SameAs(entry));
         Assert.That(projects.Active, Is.EqualTo(new[] { entry }));
     }
@@ -81,19 +90,25 @@ public sealed class RemoteSessionProjectsTests
         var third = new Entry("third");
 
         long closes = projects.CloseCount(session, "p");
-        Assert.That(projects.TryAdd(session, "p", closes, first, out Entry? existing),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(
+            projects.TryAdd(session, "p", closes, first, out Entry? existing),
+            Is.EqualTo(RemoteSessionInsertOutcome.Added)
+        );
         Assert.That(existing, Is.Null);
-        Assert.That(projects.TryAdd(session, "p", closes, second, out existing),
-            Is.EqualTo(RemoteSessionInsertOutcome.Existing));
+        Assert.That(
+            projects.TryAdd(session, "p", closes, second, out existing),
+            Is.EqualTo(RemoteSessionInsertOutcome.Existing)
+        );
         Assert.Multiple(() =>
         {
             Assert.That(existing, Is.SameAs(first));
             Assert.That(projects.Active, Is.EqualTo(new[] { first }), "keeping leaves the entry that already won");
         });
 
-        Assert.That(projects.AddOrReplace(session, "p", closes, third, out Entry? replaced),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(
+            projects.AddOrReplace(session, "p", closes, third, out Entry? replaced),
+            Is.EqualTo(RemoteSessionInsertOutcome.Added)
+        );
         Assert.Multiple(() =>
         {
             Assert.That(replaced, Is.SameAs(first));
@@ -102,16 +117,28 @@ public sealed class RemoteSessionProjectsTests
 
         // A join either adjusts the existing entry or reports a conflict without replacing it.
         Entry? joined = null;
-        Assert.That(projects.TryAddOrJoin(session, "p", null, projects.CloseCountsSnapshot(session), second,
-            existing => existing.Id == "other", out joined), Is.EqualTo(RemoteSessionInsertOutcome.Conflict));
+        Assert.That(
+            projects.TryAddOrJoin(
+                session,
+                "p",
+                null,
+                projects.CloseCountsSnapshot(session),
+                second,
+                existing => existing.Id == "other",
+                out joined
+            ),
+            Is.EqualTo(RemoteSessionInsertOutcome.Conflict)
+        );
         Assert.That(joined, Is.Null);
         Assert.That(projects.Active, Is.EqualTo(new[] { third }));
 
         // A replacement that lost the close race leaves the existing entry alone.
         closes = projects.CloseCount(session, "p");
         Assert.That(projects.Close(session, "p"), Is.SameAs(third));
-        Assert.That(projects.AddOrReplace(session, "p", closes, second, out replaced),
-            Is.EqualTo(RemoteSessionInsertOutcome.Left));
+        Assert.That(
+            projects.AddOrReplace(session, "p", closes, second, out replaced),
+            Is.EqualTo(RemoteSessionInsertOutcome.Left)
+        );
         Assert.Multiple(() =>
         {
             Assert.That(replaced, Is.Null);
@@ -129,16 +156,36 @@ public sealed class RemoteSessionProjectsTests
         var second = new Entry("same");
         var replacement = new Entry("newer");
 
-        Assert.That(projects.TryAddOrJoin(session, "p", null, projects.CloseCountsSnapshot(session), first,
-            _ => true, out Entry? kept), Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(
+            projects.TryAddOrJoin(
+                session,
+                "p",
+                null,
+                projects.CloseCountsSnapshot(session),
+                first,
+                _ => true,
+                out Entry? kept
+            ),
+            Is.EqualTo(RemoteSessionInsertOutcome.Added)
+        );
         Assert.That(kept, Is.SameAs(first));
 
-        Assert.That(projects.TryAddOrJoin(session, "p", null, projects.CloseCountsSnapshot(session), second,
-            existing =>
-            {
-                existing.OpenCount++;
-                return true;
-            }, out kept), Is.EqualTo(RemoteSessionInsertOutcome.Existing));
+        Assert.That(
+            projects.TryAddOrJoin(
+                session,
+                "p",
+                null,
+                projects.CloseCountsSnapshot(session),
+                second,
+                existing =>
+                {
+                    existing.OpenCount++;
+                    return true;
+                },
+                out kept
+            ),
+            Is.EqualTo(RemoteSessionInsertOutcome.Existing)
+        );
         Assert.Multiple(() =>
         {
             Assert.That(kept, Is.SameAs(first));
@@ -160,8 +207,10 @@ public sealed class RemoteSessionProjectsTests
             Assert.That(projects.Active, Is.Empty);
         });
 
-        Assert.That(projects.TryAdd(session, "p", projects.CloseCount(session, "p"), replacement, out _),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(
+            projects.TryAdd(session, "p", projects.CloseCount(session, "p"), replacement, out _),
+            Is.EqualTo(RemoteSessionInsertOutcome.Added)
+        );
         Assert.That(projects.TryRelease(session, "p", first, _ => true), Is.False);
         Assert.That(projects.Active, Is.EqualTo(new[] { replacement }));
     }
@@ -190,10 +239,14 @@ public sealed class RemoteSessionProjectsTests
         var held = new Entry("held");
         var comment = new Entry("comment");
 
-        Assert.That(projects.TryAdd(session, "p", projects.CloseCount(session, "p"), held, out _),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
-        Assert.That(projects.TryAdd(session, "other", projects.CloseCount(session, "other"), comment, out _),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(
+            projects.TryAdd(session, "p", projects.CloseCount(session, "p"), held, out _),
+            Is.EqualTo(RemoteSessionInsertOutcome.Added)
+        );
+        Assert.That(
+            projects.TryAdd(session, "other", projects.CloseCount(session, "other"), comment, out _),
+            Is.EqualTo(RemoteSessionInsertOutcome.Added)
+        );
         projects.Track(session);
 
         // A close with no held entry still records the close for a request that may be in flight.
@@ -233,8 +286,10 @@ public sealed class RemoteSessionProjectsTests
         });
         var held = new Entry("held");
 
-        Assert.That(projects.TryAdd(session, "p", projects.CloseCount(session, "p"), held, out _),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(
+            projects.TryAdd(session, "p", projects.CloseCount(session, "p"), held, out _),
+            Is.EqualTo(RemoteSessionInsertOutcome.Added)
+        );
         await session.CloseAsync();
         Assert.That(projects.Active, Is.EqualTo(new[] { held }), "nothing tracked the session yet");
 
@@ -259,12 +314,12 @@ public sealed class RemoteSessionProjectsTests
         var remove = new Entry("remove", selected: true);
         var removeOther = new Entry("remove-other", selected: true);
 
-        Assert.That(projects.TryAdd(one.Session, "p", 0, keep, out _),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
-        Assert.That(projects.TryAdd(one.Session, "q", 0, remove, out _),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
-        Assert.That(projects.TryAdd(two.Session, "p", 0, removeOther, out _),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(projects.TryAdd(one.Session, "p", 0, keep, out _), Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(projects.TryAdd(one.Session, "q", 0, remove, out _), Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(
+            projects.TryAdd(two.Session, "p", 0, removeOther, out _),
+            Is.EqualTo(RemoteSessionInsertOutcome.Added)
+        );
 
         Entry[] removed = projects.RemoveWhere(entry => entry.Selected);
 
@@ -287,8 +342,7 @@ public sealed class RemoteSessionProjectsTests
         var first = new Entry("first");
         var second = new Entry("second");
 
-        Assert.That(projects.TryAdd(session, "p", 0, first, out _),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(projects.TryAdd(session, "p", 0, first, out _), Is.EqualTo(RemoteSessionInsertOutcome.Added));
         Assert.Multiple(() =>
         {
             Assert.That(projects.TryRemoveIfSame(session, "p", second), Is.False);
@@ -310,10 +364,11 @@ public sealed class RemoteSessionProjectsTests
         var third = new Entry("third");
         long closes = projects.CloseCount(session, "p");
 
-        Assert.That(projects.TryAdd(session, "p", closes, first, out _),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
-        Assert.That(projects.AddOrReplace(session, "q", projects.CloseCount(session, "q"), second, out _),
-            Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(projects.TryAdd(session, "p", closes, first, out _), Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(
+            projects.AddOrReplace(session, "q", projects.CloseCount(session, "q"), second, out _),
+            Is.EqualTo(RemoteSessionInsertOutcome.Added)
+        );
 
         Entry[] all = projects.ClearAndMarkDisposed();
         Assert.Multiple(() =>
@@ -326,14 +381,28 @@ public sealed class RemoteSessionProjectsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(projects.TryAdd(session, "p", closes, third, out Entry? kept),
-                Is.EqualTo(RemoteSessionInsertOutcome.ClosedOrDisposed));
+            Assert.That(
+                projects.TryAdd(session, "p", closes, third, out Entry? kept),
+                Is.EqualTo(RemoteSessionInsertOutcome.ClosedOrDisposed)
+            );
             Assert.That(kept, Is.Null);
-            Assert.That(projects.AddOrReplace(session, "p", closes, third, out Entry? replaced),
-                Is.EqualTo(RemoteSessionInsertOutcome.ClosedOrDisposed));
+            Assert.That(
+                projects.AddOrReplace(session, "p", closes, third, out Entry? replaced),
+                Is.EqualTo(RemoteSessionInsertOutcome.ClosedOrDisposed)
+            );
             Assert.That(replaced, Is.Null);
-            Assert.That(projects.TryAddOrJoin(session, "p", null, projects.CloseCountsSnapshot(session), third, _ => true,
-                out kept), Is.EqualTo(RemoteSessionInsertOutcome.ClosedOrDisposed));
+            Assert.That(
+                projects.TryAddOrJoin(
+                    session,
+                    "p",
+                    null,
+                    projects.CloseCountsSnapshot(session),
+                    third,
+                    _ => true,
+                    out kept
+                ),
+                Is.EqualTo(RemoteSessionInsertOutcome.ClosedOrDisposed)
+            );
             Assert.That(kept, Is.Null);
             Assert.That(projects.Active, Is.Empty);
         });
@@ -356,8 +425,13 @@ public sealed class RemoteSessionProjectsTests
         private readonly RemoteHost _host;
         private readonly RemoteClient _client;
 
-        private SessionPair(RemoteIdentity hostIdentity, RemoteIdentity clientIdentity, RemoteHost host, RemoteClient client,
-            RemoteSession session)
+        private SessionPair(
+            RemoteIdentity hostIdentity,
+            RemoteIdentity clientIdentity,
+            RemoteHost host,
+            RemoteClient client,
+            RemoteSession session
+        )
         {
             _hostIdentity = hostIdentity;
             _clientIdentity = clientIdentity;
@@ -372,21 +446,26 @@ public sealed class RemoteSessionProjectsTests
         {
             RemoteIdentity hostIdentity = RemoteIdentity.Create();
             RemoteIdentity clientIdentity = RemoteIdentity.Create();
-            var host = new RemoteHost(hostIdentity, new RemoteHostOptions
-            {
-                Trust = _ => RemoteTrust.Trusted,
-                Info = new RemotePeerInfo("Beutl", "test"),
-            });
-            var client = new RemoteClient(clientIdentity, host.PublicKey, new RemoteClientOptions
-            {
-                Info = new RemotePeerInfo("Beutl for iOS", "test"),
-            });
+            var host = new RemoteHost(
+                hostIdentity,
+                new RemoteHostOptions { Trust = _ => RemoteTrust.Trusted, Info = new RemotePeerInfo("Beutl", "test") }
+            );
+            var client = new RemoteClient(
+                clientIdentity,
+                host.PublicKey,
+                new RemoteClientOptions { Info = new RemotePeerInfo("Beutl for iOS", "test") }
+            );
             var (phoneEnd, hostEnd) = MemoryTransport.Create();
             Task<RemoteSession?> accepted = host.AcceptAsync(hostEnd);
             RemoteConnection connection = await client.ConnectAsync(phoneEnd).WaitAsync(Timeout);
             RemoteSession? hostSession = await accepted.WaitAsync(Timeout);
-            return new SessionPair(hostIdentity, clientIdentity, host, client,
-                hostSession ?? throw new AssertionException("The host did not accept the session."));
+            return new SessionPair(
+                hostIdentity,
+                clientIdentity,
+                host,
+                client,
+                hostSession ?? throw new AssertionException("The host did not accept the session.")
+            );
         }
 
         public async ValueTask DisposeAsync()
@@ -409,14 +488,26 @@ public sealed class RemoteSessionProjectsTests
 
         public async ValueTask SendAsync(string frame, CancellationToken cancellationToken)
         {
-            try { await outgoing.Writer.WriteAsync(frame, cancellationToken); }
-            catch (ChannelClosedException ex) { throw new IOException("Closed.", ex); }
+            try
+            {
+                await outgoing.Writer.WriteAsync(frame, cancellationToken);
+            }
+            catch (ChannelClosedException ex)
+            {
+                throw new IOException("Closed.", ex);
+            }
         }
 
         public async ValueTask<string?> ReceiveAsync(CancellationToken cancellationToken)
         {
-            try { return await incoming.Reader.ReadAsync(cancellationToken); }
-            catch (ChannelClosedException) { return null; }
+            try
+            {
+                return await incoming.Reader.ReadAsync(cancellationToken);
+            }
+            catch (ChannelClosedException)
+            {
+                return null;
+            }
         }
 
         public ValueTask DisposeAsync()

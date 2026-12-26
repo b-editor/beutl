@@ -13,13 +13,13 @@ internal sealed class ProjectSessionRegistry : IDisposable
 {
     private readonly ObservableCollection<ProjectSession> _sessions = [];
     private readonly ReactivePropertySlim<ProjectSession?> _activeSession = new();
+
     // Held weakly, as the registry holds the editor service that follows it.
-    private readonly List<(WeakReference<ProjectService> Projects, WeakReference<EditorService> Editors)> _services = [];
+    private readonly List<(WeakReference<ProjectService> Projects, WeakReference<EditorService> Editors)> _services =
+    [];
 
     public ProjectSessionRegistry(BeutlApplication app)
-        : this(LoadedProjects.Of(app))
-    {
-    }
+        : this(LoadedProjects.Of(app)) { }
 
     public ProjectSessionRegistry(LoadedProjects ledger)
     {
@@ -116,7 +116,9 @@ internal sealed class ProjectSessionRegistry : IDisposable
             return null;
 
         string canonical = ProjectSession.Canonicalize(file);
-        return _sessions.FirstOrDefault(session => string.Equals(session.CanonicalFile, canonical, StringComparison.Ordinal));
+        return _sessions.FirstOrDefault(session =>
+            string.Equals(session.CanonicalFile, canonical, StringComparison.Ordinal)
+        );
     }
 
     // The other window that has the project at file, or null: it is loaded there, being opened, or closed by a
@@ -140,9 +142,14 @@ internal sealed class ProjectSessionRegistry : IDisposable
     {
         get
         {
-            foreach ((WeakReference<ProjectService> projects, WeakReference<EditorService> editors) in _services.ToArray())
+            foreach (
+                (WeakReference<ProjectService> projects, WeakReference<EditorService> editors) in _services.ToArray()
+            )
             {
-                if (projects.TryGetTarget(out ProjectService? project) && editors.TryGetTarget(out EditorService? editor))
+                if (
+                    projects.TryGetTarget(out ProjectService? project)
+                    && editors.TryGetTarget(out EditorService? editor)
+                )
                     yield return (project, editor);
             }
         }

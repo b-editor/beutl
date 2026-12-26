@@ -23,19 +23,25 @@ internal abstract class SettingsSyncCompositeDocument : SettingsSyncDocument
 
     // Syncs the document and its parts with what is here. Called on the thread of the cycle, never the UI thread's.
     public abstract Task<SettingsSyncCompositeResult> SyncAsync(
-        SettingsSyncCompositeSession session, CancellationToken cancellationToken);
+        SettingsSyncCompositeSession session,
+        CancellationToken cancellationToken
+    );
 
     // Nothing of it goes through the outbox or the UI thread.
     public sealed override JsonObject CaptureLocal() => [];
 
     public sealed override JsonObject Merge(
-        JsonObject? cloud, JsonObject local, IReadOnlyList<SettingsSyncOutboxEntry> pending,
-        SettingsSyncMergeContext context)
-        => throw new NotSupportedException($"{Name} syncs itself.");
+        JsonObject? cloud,
+        JsonObject local,
+        IReadOnlyList<SettingsSyncOutboxEntry> pending,
+        SettingsSyncMergeContext context
+    ) => throw new NotSupportedException($"{Name} syncs itself.");
 
     public sealed override SettingsSyncApplyResult Apply(
-        JsonObject content, SettingsSyncMergeContext context, IReadOnlySet<string> keep)
-        => SettingsSyncApplyResult.None;
+        JsonObject content,
+        SettingsSyncMergeContext context,
+        IReadOnlySet<string> keep
+    ) => SettingsSyncApplyResult.None;
 
     protected void OnLocalChangeSuspected() => LocalChangeSuspected?.Invoke(this);
 }
@@ -60,7 +66,11 @@ internal abstract class SettingsSyncCompositeSession
     public abstract Task<SettingsSyncRemoteDocument?> ReadPartAsync(string name, CancellationToken cancellationToken);
 
     public abstract Task<long> WritePartAsync(
-        string name, long? baseRevision, JsonObject content, CancellationToken cancellationToken);
+        string name,
+        long? baseRevision,
+        JsonObject content,
+        CancellationToken cancellationToken
+    );
 
     // A part that is not there is not an error.
     public abstract Task DeletePartAsync(string name, CancellationToken cancellationToken);

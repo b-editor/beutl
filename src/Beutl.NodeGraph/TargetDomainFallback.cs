@@ -11,7 +11,8 @@ internal static class TargetDomainFallback
         RenderNode node,
         RenderNodeRenderRequest request,
         Rect? domain,
-        Func<RenderNodeRenderer, T> run)
+        Func<RenderNodeRenderer, T> run
+    )
     {
         try
         {

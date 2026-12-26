@@ -42,7 +42,11 @@ public sealed class SecondLaunchTests
             Assert.That(windows.WindowOf(opened).IsVisible, Is.True);
             Assert.That(windows.Runtime.IsOpen(opened), Is.True);
             Assert.That(windows.Runtime.IsOpen(windows[0]), Is.True, "The first one stays.");
-            Assert.That(opened.ProjectList.ShowsStartScreen.Value, Is.True, "It shows the start screen, as New Window does.");
+            Assert.That(
+                opened.ProjectList.ShowsStartScreen.Value,
+                Is.True,
+                "It shows the start screen, as New Window does."
+            );
         });
     }
 
@@ -54,10 +58,20 @@ public sealed class SecondLaunchTests
         string running = PackageLinkBroker.CreatePipeName("user", home, application);
         Assert.Multiple(() =>
         {
-            Assert.That(PackageLinkBroker.CreatePipeName("user", home + Path.DirectorySeparatorChar, application + Path.DirectorySeparatorChar),
-                Is.EqualTo(running), "The same folders, written another way.");
+            Assert.That(
+                PackageLinkBroker.CreatePipeName(
+                    "user",
+                    home + Path.DirectorySeparatorChar,
+                    application + Path.DirectorySeparatorChar
+                ),
+                Is.EqualTo(running),
+                "The same folders, written another way."
+            );
             if (OperatingSystem.IsWindows())
-                Assert.That(PackageLinkBroker.CreatePipeName("user", home.ToUpperInvariant(), application), Is.EqualTo(running));
+                Assert.That(
+                    PackageLinkBroker.CreatePipeName("user", home.ToUpperInvariant(), application),
+                    Is.EqualTo(running)
+                );
             Assert.That(PackageLinkBroker.CreatePipeName("other", home, application), Is.Not.EqualTo(running));
         });
 
@@ -70,11 +84,13 @@ public sealed class SecondLaunchTests
             return Task.FromResult(LaunchAnswer.Accepted);
         });
 
-        foreach (string other in new[]
-                 {
-                     PackageLinkBroker.CreatePipeName("user", home, application + "-dev"),
-                     PackageLinkBroker.CreatePipeName("user", home + "-other", application),
-                 })
+        foreach (
+            string other in new[]
+            {
+                PackageLinkBroker.CreatePipeName("user", home, application + "-dev"),
+                PackageLinkBroker.CreatePipeName("user", home + "-other", application),
+            }
+        )
         {
             PackageLinkLaunchResult result = await PackageLinkLauncher.PrepareAsync([], other).WaitAsync(s_timeout);
             using PackageLinkBroker? own = result.Broker;
@@ -120,8 +136,13 @@ public sealed class SecondLaunchTests
         string name = UniqueName();
         using var owner = new Mutex(false, name, out bool createdNew);
         Assert.That(createdNew, Is.True);
-        await using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await using var server = new NamedPipeServerStream(
+            name,
+            PipeDirection.InOut,
+            1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+        );
         Task dropping = Task.Run(async () =>
         {
             await server.WaitForConnectionAsync();
@@ -132,14 +153,20 @@ public sealed class SecondLaunchTests
         });
 
         var watch = Stopwatch.StartNew();
-        PackageLinkLaunchResult result = await PackageLinkLauncher.PrepareAsync([], name, startupWait: s_timeout).WaitAsync(s_timeout);
+        PackageLinkLaunchResult result = await PackageLinkLauncher
+            .PrepareAsync([], name, startupWait: s_timeout)
+            .WaitAsync(s_timeout);
 
         await dropping.WaitAsync(s_timeout);
         Assert.Multiple(() =>
         {
             Assert.That(result.Action, Is.EqualTo(PackageLinkLaunchAction.StartApplication));
             Assert.That(result.Broker, Is.Null);
-            Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)), "It does not wait as for a process that is starting.");
+            Assert.That(
+                watch.Elapsed,
+                Is.LessThan(TimeSpan.FromSeconds(10)),
+                "It does not wait as for a process that is starting."
+            );
         });
     }
 
@@ -165,7 +192,11 @@ public sealed class SecondLaunchTests
         {
             Assert.That(result.Action, Is.EqualTo(PackageLinkLaunchAction.StartApplication));
             Assert.That(result.Broker, Is.Null, "The quitting process has the pipe until it ends.");
-            Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)), "It does not wait as for a process that is starting.");
+            Assert.That(
+                watch.Elapsed,
+                Is.LessThan(TimeSpan.FromSeconds(10)),
+                "It does not wait as for a process that is starting."
+            );
             Assert.That(windows.Made, Has.Count.EqualTo(made), "No window opened.");
         });
 
@@ -273,13 +304,18 @@ public sealed class SecondLaunchTests
         try
         {
             var watch = Stopwatch.StartNew();
-            PackageLinkLaunchResult late = await PackageLinkLauncher.PrepareAsync([], name, startupWait: TimeSpan.FromSeconds(1))
+            PackageLinkLaunchResult late = await PackageLinkLauncher
+                .PrepareAsync([], name, startupWait: TimeSpan.FromSeconds(1))
                 .WaitAsync(s_timeout);
             Assert.Multiple(() =>
             {
                 Assert.That(late.Action, Is.EqualTo(PackageLinkLaunchAction.StartApplication));
                 Assert.That(late.Broker, Is.Null);
-                Assert.That(watch.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(950)), "It waited (allow 50 ms for timer resolution).");
+                Assert.That(
+                    watch.Elapsed,
+                    Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(950)),
+                    "It waited (allow 50 ms for timer resolution)."
+                );
             });
 
             // The running process ends while it starts, as when it fails.
@@ -308,14 +344,22 @@ public sealed class SecondLaunchTests
         string name = UniqueName();
         PackageLinkLaunchResult[] results = await Task.WhenAll(
                 Task.Run(() => PackageLinkLauncher.PrepareAsync([], name, startupWait: TimeSpan.FromSeconds(1))),
-                Task.Run(() => PackageLinkLauncher.PrepareAsync([], name, startupWait: TimeSpan.FromSeconds(1))))
+                Task.Run(() => PackageLinkLauncher.PrepareAsync([], name, startupWait: TimeSpan.FromSeconds(1)))
+            )
             .WaitAsync(s_timeout);
         try
         {
             Assert.Multiple(() =>
             {
-                Assert.That(results.Select(static result => result.Action), Is.All.EqualTo(PackageLinkLaunchAction.StartApplication));
-                Assert.That(results.Count(static result => result.Broker is not null), Is.EqualTo(1), "One of them owns the pipe.");
+                Assert.That(
+                    results.Select(static result => result.Action),
+                    Is.All.EqualTo(PackageLinkLaunchAction.StartApplication)
+                );
+                Assert.That(
+                    results.Count(static result => result.Broker is not null),
+                    Is.EqualTo(1),
+                    "One of them owns the pipe."
+                );
             });
         }
         finally
@@ -369,7 +413,8 @@ public sealed class SecondLaunchTests
     public async Task A_project_given_to_a_second_start_opens_in_a_window_that_shows_the_start_screen()
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
-        MainViewModel withProject = windows[0], onStartScreen = windows[1];
+        MainViewModel withProject = windows[0],
+            onStartScreen = windows[1];
         await TwoMainWindows.OpenProjectAsync(withProject, TwoMainWindows.WriteProject("kept"));
         windows.Use(withProject);
         string file = TwoMainWindows.WriteProject("second-start");
@@ -377,7 +422,10 @@ public sealed class SecondLaunchTests
         using PackageLinkBroker broker = Running(windows, name);
         int made = windows.Made.Count;
 
-        PackageLinkLaunchResult result = await StartAsync([Path.GetRelativePath(Environment.CurrentDirectory, file)], name);
+        PackageLinkLaunchResult result = await StartAsync(
+            [Path.GetRelativePath(Environment.CurrentDirectory, file)],
+            name
+        );
 
         Assert.That(result.Action, Is.EqualTo(PackageLinkLaunchAction.Forwarded));
         await WaitForProjectAsync(onStartScreen, file);
@@ -407,7 +455,11 @@ public sealed class SecondLaunchTests
         await HeadlessTestHelpers.WaitUntilAsync(() => windows.Made.Count == made + 1, s_timeout, "No window opened.");
         MainViewModel opened = Adopt(windows, made);
         await WaitForProjectAsync(opened, file);
-        Assert.That(first.ProjectService.Sessions.ActiveSession.Value?.IsAt(kept), Is.True, "The first one keeps its project.");
+        Assert.That(
+            first.ProjectService.Sessions.ActiveSession.Value?.IsAt(kept),
+            Is.True,
+            "The first one keeps its project."
+        );
     }
 
     // No window shows the start screen, so a window that did not look for the one that has the project would open another one.
@@ -415,7 +467,8 @@ public sealed class SecondLaunchTests
     public async Task A_project_that_a_window_has_brings_that_window_to_the_front()
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
-        MainViewModel holder = windows[0], other = windows[1];
+        MainViewModel holder = windows[0],
+            other = windows[1];
         string file = TwoMainWindows.WriteProject("held");
         await TwoMainWindows.OpenProjectAsync(holder, file);
         await TwoMainWindows.OpenProjectAsync(holder, TwoMainWindows.WriteProject("shown"));
@@ -434,7 +487,11 @@ public sealed class SecondLaunchTests
         {
             Assert.That(windows.Runtime.LastUsedWindow, Is.SameAs(holder), "It came to the front.");
             Assert.That(windows.Made, Has.Count.EqualTo(made), "No other window.");
-            Assert.That(other.ProjectService.Sessions.ActiveSession.Value?.IsAt(otherFile), Is.True, "The other one keeps its project.");
+            Assert.That(
+                other.ProjectService.Sessions.ActiveSession.Value?.IsAt(otherFile),
+                Is.True,
+                "The other one keeps its project."
+            );
         });
     }
 
@@ -445,7 +502,8 @@ public sealed class SecondLaunchTests
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1);
         MainViewModel first = windows[0];
-        string one = TwoMainWindows.WriteProject("one"), two = TwoMainWindows.WriteProject("two");
+        string one = TwoMainWindows.WriteProject("one"),
+            two = TwoMainWindows.WriteProject("two");
         string name = UniqueName();
         var startup = new TaskCompletionSource();
         using PackageLinkBroker broker = Running(windows, name, startup.Task);
@@ -453,7 +511,8 @@ public sealed class SecondLaunchTests
 
         PackageLinkLaunchResult[] results = await Task.WhenAll(
                 Task.Run(() => PackageLinkLauncher.PrepareAsync([one], name)),
-                Task.Run(() => PackageLinkLauncher.PrepareAsync([two], name)))
+                Task.Run(() => PackageLinkLauncher.PrepareAsync([two], name))
+            )
             .WaitAsync(s_timeout);
         startup.SetResult();
 
@@ -461,12 +520,19 @@ public sealed class SecondLaunchTests
         await HeadlessTestHelpers.WaitUntilAsync(() => windows.Made.Count == made + 1, s_timeout, "No window opened.");
         MainViewModel opened = Adopt(windows, made);
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => opened.ProjectService.Sessions.ActiveSession.Value is not null, s_timeout, "The new window shows nothing.");
+            () => opened.ProjectService.Sessions.ActiveSession.Value is not null,
+            s_timeout,
+            "The new window shows nothing."
+        );
         string? inFirst = first.ProjectService.Sessions.ActiveSession.Value?.FilePath;
         string? inOpened = opened.ProjectService.Sessions.ActiveSession.Value?.FilePath;
         Assert.Multiple(() =>
         {
-            Assert.That(new[] { inFirst, inOpened }, Is.EquivalentTo(new[] { one, two }), "Each in a window of its own.");
+            Assert.That(
+                new[] { inFirst, inOpened },
+                Is.EquivalentTo(new[] { one, two }),
+                "Each in a window of its own."
+            );
             Assert.That(windows.Made, Has.Count.EqualTo(made + 1));
         });
     }
@@ -485,7 +551,10 @@ public sealed class SecondLaunchTests
 
         Assert.That(result.Action, Is.EqualTo(PackageLinkLaunchAction.Forwarded));
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => windows.NotificationsIn(first).Contains(Strings.File), s_timeout, "Nothing was reported.");
+            () => windows.NotificationsIn(first).Contains(Strings.File),
+            s_timeout,
+            "Nothing was reported."
+        );
         Assert.Multiple(() =>
         {
             Assert.That(windows.Made, Has.Count.EqualTo(made));
@@ -504,9 +573,15 @@ public sealed class SecondLaunchTests
     }
 
     // Another start of Beutl, which asks from another thread while this one goes on as the UI thread of the running process.
-    private static async Task<PackageLinkLaunchResult> StartAsync(string[] arguments, string name, TimeSpan? startupWait = null)
+    private static async Task<PackageLinkLaunchResult> StartAsync(
+        string[] arguments,
+        string name,
+        TimeSpan? startupWait = null
+    )
     {
-        PackageLinkLaunchResult result = await Task.Run(() => PackageLinkLauncher.PrepareAsync(arguments, name, startupWait: startupWait))
+        PackageLinkLaunchResult result = await Task.Run(() =>
+                PackageLinkLauncher.PrepareAsync(arguments, name, startupWait: startupWait)
+            )
             .WaitAsync(s_timeout);
         HeadlessTestHelpers.Settle();
         return result;
@@ -520,14 +595,19 @@ public sealed class SecondLaunchTests
         return windows.Adopt((MainViewModel)window.DataContext!);
     }
 
-    private static Task WaitForProjectAsync(MainViewModel window, string file)
-        => HeadlessTestHelpers.WaitUntilAsync(
-            () => window.ProjectService.Sessions.ActiveSession.Value?.IsAt(file) == true, s_timeout, "The project did not open there.");
+    private static Task WaitForProjectAsync(MainViewModel window, string file) =>
+        HeadlessTestHelpers.WaitUntilAsync(
+            () => window.ProjectService.Sessions.ActiveSession.Value?.IsAt(file) == true,
+            s_timeout,
+            "The project did not open there."
+        );
 
     private sealed class Question
     {
         private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource<FAContentDialogResult> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<FAContentDialogResult> _answer = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         public Task Asked => _asked.Task;
 

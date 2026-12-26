@@ -4,7 +4,8 @@ namespace Beutl.Animation;
 
 public static class NumericOffset
 {
-    public static T Add<T>(T value, T from, T to) where T : INumber<T>
+    public static T Add<T>(T value, T from, T to)
+        where T : INumber<T>
     {
         try
         {
@@ -14,18 +15,25 @@ public static class NumericOffset
         {
             // Widen integer deltas so unsigned components can move down and saturate at their limits.
             if (T.IsInteger(value) && T.IsInteger(from) && T.IsInteger(to))
-                return T.CreateSaturating(BigInteger.CreateChecked(value) + BigInteger.CreateChecked(to) - BigInteger.CreateChecked(from));
-            return T.CreateSaturating(double.CreateChecked(value) + (double.CreateChecked(to) - double.CreateChecked(from)));
+                return T.CreateSaturating(
+                    BigInteger.CreateChecked(value) + BigInteger.CreateChecked(to) - BigInteger.CreateChecked(from)
+                );
+            return T.CreateSaturating(
+                double.CreateChecked(value) + (double.CreateChecked(to) - double.CreateChecked(from))
+            );
         }
     }
 
-    internal static T AddScaled<T>(T value, T from, T to, double scale) where T : INumber<T>
+    internal static T AddScaled<T>(T value, T from, T to, double scale)
+        where T : INumber<T>
     {
         // Keep integral cycle offsets exact even when the values exceed double's integer precision.
         if (double.IsInteger(scale) && T.IsInteger(value) && T.IsInteger(from) && T.IsInteger(to))
         {
-            return T.CreateSaturating(BigInteger.CreateChecked(value)
-                + (BigInteger.CreateChecked(to) - BigInteger.CreateChecked(from)) * new BigInteger(scale));
+            return T.CreateSaturating(
+                BigInteger.CreateChecked(value)
+                    + (BigInteger.CreateChecked(to) - BigInteger.CreateChecked(from)) * new BigInteger(scale)
+            );
         }
 
         // An integer type (one that truncates 0.5 to zero) keeps its value exact and rounds the sum half to even,
@@ -50,11 +58,13 @@ public static class NumericOffset
         }
 
         // Binary floating point widens to double, so an intermediate difference does not overflow to infinity.
-        return T.CreateSaturating(double.CreateChecked(value)
-            + (double.CreateChecked(to) - double.CreateChecked(from)) * scale);
+        return T.CreateSaturating(
+            double.CreateChecked(value) + (double.CreateChecked(to) - double.CreateChecked(from)) * scale
+        );
     }
 
-    internal static T AddFractional<T>(T value, double offset) where T : INumber<T>
+    internal static T AddFractional<T>(T value, double offset)
+        where T : INumber<T>
     {
         if (T.IsZero(T.CreateTruncating(0.5)))
             return AddRounded(value, offset);
@@ -74,7 +84,8 @@ public static class NumericOffset
         return T.CreateSaturating(double.CreateChecked(value) + offset);
     }
 
-    private static T AddRounded<T>(T value, double offset) where T : INumber<T>
+    private static T AddRounded<T>(T value, double offset)
+        where T : INumber<T>
     {
         if (!double.IsFinite(offset))
             return T.CreateSaturating(offset);

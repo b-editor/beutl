@@ -9,7 +9,8 @@ public interface IBuffer : IDisposable
     /// </summary>
     ulong Size { get; }
 
-    void Upload<T>(ReadOnlySpan<T> data) where T : unmanaged;
+    void Upload<T>(ReadOnlySpan<T> data)
+        where T : unmanaged;
 
     /// <summary>
     /// Maps the buffer memory for CPU access.

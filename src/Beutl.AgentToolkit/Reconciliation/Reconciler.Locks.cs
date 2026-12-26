@@ -23,7 +23,11 @@ public sealed partial class Reconciler
     // locking is allowed, unlocking is not. An element that could not be fully loaded may only be deleted
     // or repaired, as in the editor.
     // Elements and layers are matched by Id, not by change path, because the diff keeps the caller's key spelling.
-    private static void ThrowIfLockedChanges(IEditingSession session, CoreObject sandboxRoot, JsonObject currentDocument)
+    private static void ThrowIfLockedChanges(
+        IEditingSession session,
+        CoreObject sandboxRoot,
+        JsonObject currentDocument
+    )
     {
         if (session.Root is not Scene scene || sandboxRoot is not Scene sandbox)
         {
@@ -32,8 +36,8 @@ public sealed partial class Reconciler
 
         Element[] lockedElements = scene.Children.Where(scene.IsElementLockedByUser).ToArray();
         TimelineLayer[] lockedLayers = scene.Layers.Where(layer => layer.IsLocked.Value).ToArray();
-        Element[] protectedElements = scene.Children
-            .Where(element => element.IsRecoveryProtected && !scene.IsElementLockedByUser(element))
+        Element[] protectedElements = scene
+            .Children.Where(element => element.IsRecoveryProtected && !scene.IsElementLockedByUser(element))
             .ToArray();
         if (lockedElements.Length == 0 && lockedLayers.Length == 0 && protectedElements.Length == 0)
         {
@@ -41,14 +45,14 @@ public sealed partial class Reconciler
         }
 
         ToolError? error = FindDuplicatedLockedElement(scene, sandbox, lockedElements)
-                           ?? FindChangedLockedElement(session, scene, sandbox, lockedElements, currentDocument)
-                           ?? FindUnrepairedProtectedElement(session, scene, sandbox, protectedElements, currentDocument)
-                           ?? FindRegroupedLockedElement(scene, sandbox, lockedElements)
-                           ?? FindChangedTransitionAtLockedElement(scene, sandbox, lockedElements)
-                           ?? FindElementPlacedOverLockedElement(scene, sandbox, lockedElements)
-                           ?? FindRestackedLockedElement(scene, sandbox, lockedElements)
-                           ?? FindUnlockedLayer(scene, sandbox, lockedLayers)
-                           ?? FindElementPlacedOnLockedLayer(scene, sandbox);
+            ?? FindChangedLockedElement(session, scene, sandbox, lockedElements, currentDocument)
+            ?? FindUnrepairedProtectedElement(session, scene, sandbox, protectedElements, currentDocument)
+            ?? FindRegroupedLockedElement(scene, sandbox, lockedElements)
+            ?? FindChangedTransitionAtLockedElement(scene, sandbox, lockedElements)
+            ?? FindElementPlacedOverLockedElement(scene, sandbox, lockedElements)
+            ?? FindRestackedLockedElement(scene, sandbox, lockedElements)
+            ?? FindUnlockedLayer(scene, sandbox, lockedLayers)
+            ?? FindElementPlacedOnLockedLayer(scene, sandbox);
         if (error is not null)
         {
             throw new ReconcileException(error);
@@ -68,13 +72,17 @@ public sealed partial class Reconciler
         Dictionary<Guid, int> appliedCounts = CountIds(sandbox.Children);
         foreach (Element locked in lockedElements)
         {
-            if (currentCounts.GetValueOrDefault(locked.Id.Value) > 1 || appliedCounts.GetValueOrDefault(locked.Id.Value) > 1)
+            if (
+                currentCounts.GetValueOrDefault(locked.Id.Value) > 1
+                || appliedCounts.GetValueOrDefault(locked.Id.Value) > 1
+            )
             {
                 return new ToolError(
                     ErrorCode.ValidationRejected,
                     $"Element {DescribeElement(locked)} is locked and shares its Id with another element, so its lock cannot be checked.",
                     ElementTarget(locked),
-                    "The project has duplicate element Ids that must be repaired before an agent can edit this scene, for example by removing one copy in the timeline.");
+                    "The project has duplicate element Ids that must be repaired before an agent can edit this scene, for example by removing one copy in the timeline."
+                );
             }
         }
 
@@ -111,7 +119,8 @@ public sealed partial class Reconciler
                     ErrorCode.ValidationRejected,
                     $"Element {DescribeElement(locked)} is locked and is in more than one group, so its grouping cannot be checked.",
                     ElementTarget(locked),
-                    "The project has overlapping groups containing a locked element, which must be repaired before an agent can edit this scene.");
+                    "The project has overlapping groups containing a locked element, which must be repaired before an agent can edit this scene."
+                );
             }
 
             ImmutableHashSet<Guid>? original = before.FirstOrDefault();
@@ -119,9 +128,11 @@ public sealed partial class Reconciler
             {
                 0 => original is null || !original.Any(id => id != locked.Id.Value && remaining.Contains(id)),
                 1 => original is not null
-                     && (keptGroups.TryGetValue(original, out ImmutableHashSet<Guid>? keptGroup)
-                         ? keptGroup == after[0]
-                         : after[0].IsSubsetOf(original) && keptGroups.TryAdd(original, after[0])),
+                    && (
+                        keptGroups.TryGetValue(original, out ImmutableHashSet<Guid>? keptGroup)
+                            ? keptGroup == after[0]
+                            : after[0].IsSubsetOf(original) && keptGroups.TryAdd(original, after[0])
+                    ),
                 _ => false,
             };
             if (!kept)
@@ -130,7 +141,8 @@ public sealed partial class Reconciler
                     ErrorCode.ValidationRejected,
                     $"Element {DescribeElement(locked)} is locked, so an agent cannot add it to a group, take it out of its group or move it to another.",
                     ElementTarget(locked),
-                    $"Keep the Groups entry that holds this element as it is; unlocked members may leave it. Or ask the user to unlock the element in the timeline. {LockHint}");
+                    $"Keep the Groups entry that holds this element as it is; unlocked members may leave it. Or ask the user to unlock the element in the timeline. {LockHint}"
+                );
             }
         }
 
@@ -138,30 +150,40 @@ public sealed partial class Reconciler
     }
 
     // Every group holding each of these elements, from one pass over the groups rather than one per element.
-    private static ILookup<Guid, ImmutableHashSet<Guid>> GroupsHolding(Scene scene, HashSet<Guid> elementIds)
-        => scene.Groups
-            .SelectMany(group => group.Where(elementIds.Contains), (group, id) => (Id: id, Group: group))
+    private static ILookup<Guid, ImmutableHashSet<Guid>> GroupsHolding(Scene scene, HashSet<Guid> elementIds) =>
+        scene
+            .Groups.SelectMany(group => group.Where(elementIds.Contains), (group, id) => (Id: id, Group: group))
             .ToLookup(member => member.Id, member => member.Group);
 
     // A locked element's blend at each edge stays: the deciding transition, even the neighbour's, and its time range.
-    private static ToolError? FindChangedTransitionAtLockedElement(Scene scene, Scene sandbox, Element[] lockedElements)
-        => scene.HasTransitions || sandbox.HasTransitions
+    private static ToolError? FindChangedTransitionAtLockedElement(
+        Scene scene,
+        Scene sandbox,
+        Element[] lockedElements
+    ) =>
+        scene.HasTransitions || sandbox.HasTransitions
             ? CaptureLockedTransitionCheck(scene, lockedElements)?.Invoke(sandbox)
             : null;
 
     // Snapshot the blends before editing so the same check works for sandbox and in-place edits.
     internal static Func<Scene, ToolError?>? CaptureLockedTransitionCheck(Scene scene, Element[] lockedElements)
     {
-        if (lockedElements.Length == 0) return null;
+        if (lockedElements.Length == 0)
+            return null;
 
         HashSet<Element> participants = ElementTransitions.GetParticipants(scene);
-        var before = lockedElements.Select(element =>
-        {
-            bool participates = participants.Contains(element);
-            return (Element: element, Participates: participates,
-                Start: CaptureBlend(scene, element, ElementEdge.Start, participates),
-                End: CaptureBlend(scene, element, ElementEdge.End, participates));
-        }).ToArray();
+        var before = lockedElements
+            .Select(element =>
+            {
+                bool participates = participants.Contains(element);
+                return (
+                    Element: element,
+                    Participates: participates,
+                    Start: CaptureBlend(scene, element, ElementEdge.Start, participates),
+                    End: CaptureBlend(scene, element, ElementEdge.End, participates)
+                );
+            })
+            .ToArray();
 
         return Check;
 
@@ -173,15 +195,20 @@ public sealed partial class Reconciler
             foreach (var snapshot in before)
             {
                 Element locked = snapshot.Element;
-                if (!applied.TryGetValue(locked.Id.Value, out var match)) continue;
+                if (!applied.TryGetValue(locked.Id.Value, out var match))
+                    continue;
                 bool participates = afterParticipants.Contains(match.Element);
-                if (!snapshot.Participates && !participates) continue;
+                if (!snapshot.Participates && !participates)
+                    continue;
 
                 foreach (ElementEdge edge in (ElementEdge[])[ElementEdge.Start, ElementEdge.End])
                 {
                     var original = edge == ElementEdge.Start ? snapshot.Start : snapshot.End;
                     var current = CaptureBlend(after, match.Element, edge, participates);
-                    if (original.Region == current.Region && JsonNode.DeepEquals(original.Transition, current.Transition))
+                    if (
+                        original.Region == current.Region
+                        && JsonNode.DeepEquals(original.Transition, current.Transition)
+                    )
                     {
                         continue;
                     }
@@ -190,7 +217,8 @@ public sealed partial class Reconciler
                         ErrorCode.ValidationRejected,
                         $"Element {DescribeElement(locked)} is locked, so the transition at its {(edge == ElementEdge.Start ? "start" : "end")} and the time it blends over cannot change, also when the element next to it sets them.",
                         ElementTarget(locked),
-                        $"Keep the transitions and the timing of the elements next to it as they are, or ask the user to unlock the element in the timeline. {LockHint}");
+                        $"Keep the transitions and the timing of the elements next to it as they are, or ask the user to unlock the element in the timeline. {LockHint}"
+                    );
                 }
             }
 
@@ -199,22 +227,27 @@ public sealed partial class Reconciler
     }
 
     private static (JsonObject? Transition, TimeRange? Region) CaptureBlend(
-        Scene scene, Element element, ElementEdge edge, bool participates)
+        Scene scene,
+        Element element,
+        ElementEdge edge,
+        bool participates
+    )
     {
         TransitionBoundary? boundary = null;
         if (participates)
         {
-            boundary = edge == ElementEdge.Start
-                ? ElementTransitions.GetBoundaryAtStart(element)
-                : ElementTransitions.GetBoundaryAtEnd(element);
+            boundary =
+                edge == ElementEdge.Start
+                    ? ElementTransitions.GetBoundaryAtStart(element)
+                    : ElementTransitions.GetBoundaryAtEnd(element);
         }
 
         ClipTransition? transition = boundary?.Transition ?? ElementTransitionEdits.GetTransition(element, edge);
         return (transition is null ? null : SerializeTransition(scene, transition), boundary?.Region);
     }
 
-    private static JsonObject SerializeTransition(Scene scene, ClipTransition transition)
-        => CoreSerializer.SerializeToJsonObject(transition, DocumentAdapter.CreateOptions(scene));
+    private static JsonObject SerializeTransition(Scene scene, ClipTransition transition) =>
+        CoreSerializer.SerializeToJsonObject(transition, DocumentAdapter.CreateOptions(scene));
 
     // No element comes to overlap a locked element on its layer, as in placement; one that already did may stay.
     private static ToolError? FindElementPlacedOverLockedElement(Scene scene, Scene sandbox, Element[] lockedElements)
@@ -232,9 +265,14 @@ public sealed partial class Reconciler
             QueryOverlapCandidates(index, locked, candidates);
             foreach (Element placed in candidates)
             {
-                if (placed.Id.Value == locked.Id.Value
+                if (
+                    placed.Id.Value == locked.Id.Value
                     || !Overlaps(placed, locked)
-                    || (current.TryGetValue(placed.Id.Value, out (int Index, Element Element) before) && Overlaps(before.Element, locked)))
+                    || (
+                        current.TryGetValue(placed.Id.Value, out (int Index, Element Element) before)
+                        && Overlaps(before.Element, locked)
+                    )
+                )
                 {
                     continue;
                 }
@@ -243,7 +281,8 @@ public sealed partial class Reconciler
                     ErrorCode.ValidationRejected,
                     $"Element {DescribeElement(placed)} would overlap locked element {DescribeElement(locked)} on layer {locked.ZIndex.Value}.",
                     ElementTarget(placed),
-                    $"Place it at another time or on another layer, or ask the user to unlock the locked element in the timeline. {LockHint}");
+                    $"Place it at another time or on another layer, or ask the user to unlock the locked element in the timeline. {LockHint}"
+                );
             }
         }
 
@@ -271,11 +310,13 @@ public sealed partial class Reconciler
             QueryOverlapCandidates(index, locked, candidates);
             foreach (Element other in candidates)
             {
-                if (other == locked
+                if (
+                    other == locked
                     || !Overlaps(other, locked)
                     || !applied.TryGetValue(other.Id.Value, out (int Index, Element Element) otherAfter)
                     || !Overlaps(otherAfter.Element, locked)
-                    || (index.CompareSceneOrder(other, locked) > 0) == (otherAfter.Index > lockedAfter.Index))
+                    || (index.CompareSceneOrder(other, locked) > 0) == (otherAfter.Index > lockedAfter.Index)
+                )
                 {
                     continue;
                 }
@@ -284,7 +325,8 @@ public sealed partial class Reconciler
                     ErrorCode.ValidationRejected,
                     $"Element {DescribeElement(other)} overlaps locked element {DescribeElement(locked)} on layer {locked.ZIndex.Value}, so their order in Elements, which decides the one drawn on top, cannot change.",
                     ElementTarget(other),
-                    $"Keep both elements in their order in Elements, or ask the user to unlock the locked element in the timeline. {LockHint}");
+                    $"Keep both elements in their order in Elements, or ask the user to unlock the locked element in the timeline. {LockHint}"
+                );
             }
         }
 
@@ -299,8 +341,8 @@ public sealed partial class Reconciler
         candidates.Span.Sort(index.CompareSceneOrder);
     }
 
-    private static bool Overlaps(Element element, Element other)
-        => element.ZIndex.Value == other.ZIndex.Value && element.Range.Intersects(other.Range);
+    private static bool Overlaps(Element element, Element other) =>
+        element.ZIndex.Value == other.ZIndex.Value && element.Range.Intersects(other.Range);
 
     // The elements by Id with their index in Elements; a repeated Id keeps its first element.
     private static Dictionary<Guid, (int Index, Element Element)> IndexElementsById(IList<Element> elements)
@@ -334,7 +376,8 @@ public sealed partial class Reconciler
                 ErrorCode.ValidationRejected,
                 $"Element {identity} is locked, so an agent cannot change, delete or unlock it.",
                 target,
-                $"Leave this element out of the edit, or ask the user to unlock it in the timeline. {LockHint}");
+                $"Leave this element out of the edit, or ask the user to unlock it in the timeline. {LockHint}"
+            );
         }
 
         if (scene.IsLayerLocked(element.ZIndex.Value))
@@ -343,7 +386,8 @@ public sealed partial class Reconciler
                 ErrorCode.ValidationRejected,
                 $"Element {identity} is on locked layer {element.ZIndex.Value}, so an agent cannot change, delete or move it.",
                 target,
-                $"Leave this element out of the edit, or ask the user to unlock layer {element.ZIndex.Value} in the timeline. {LockHint}");
+                $"Leave this element out of the edit, or ask the user to unlock layer {element.ZIndex.Value} in the timeline. {LockHint}"
+            );
         }
 
         if (scene.IsInLockedGroup(element))
@@ -352,14 +396,16 @@ public sealed partial class Reconciler
                 ErrorCode.ValidationRejected,
                 $"Element {identity} is in a locked group, so an agent cannot change, delete or move it.",
                 target,
-                $"Leave this element out of the edit, or ask the user to unlock the group in the timeline. {LockHint}");
+                $"Leave this element out of the edit, or ask the user to unlock the group in the timeline. {LockHint}"
+            );
         }
 
         return new ToolError(
             ErrorCode.ValidationRejected,
             $"Element {identity} could not be fully loaded, so it is read-only in the editor until it is repaired.",
             target,
-            "Leave this element out of the edit, delete it, or repair it first by removing or replacing what could not be loaded.");
+            "Leave this element out of the edit, delete it, or repair it first by removing or replacing what could not be loaded."
+        );
     }
 
     // Recovery keeps the file of an element that could not be fully loaded until nothing unloadable is left in it,
@@ -369,7 +415,8 @@ public sealed partial class Reconciler
         Scene scene,
         Scene sandbox,
         Element[] protectedElements,
-        JsonObject currentDocument)
+        JsonObject currentDocument
+    )
     {
         if (protectedElements.Length == 0)
         {
@@ -380,22 +427,30 @@ public sealed partial class Reconciler
         Dictionary<Guid, JsonObject> applied = IndexSerializedItems(session.Documents.Read(sandbox), "Elements");
         foreach (Element element in protectedElements)
         {
-            if (!applied.TryGetValue(element.Id.Value, out JsonObject? after)
-                || (current.TryGetValue(element.Id.Value, out JsonObject? before) && JsonNode.DeepEquals(before, after)))
+            if (
+                !applied.TryGetValue(element.Id.Value, out JsonObject? after)
+                || (current.TryGetValue(element.Id.Value, out JsonObject? before) && JsonNode.DeepEquals(before, after))
+            )
             {
                 continue;
             }
 
             // The sandbox is a copy, which keeps no object marked as a blocker by identity, so those are found by Id.
-            HashSet<Guid> blockers = SerializedGraphTraversal.Enumerate(element)
+            HashSet<Guid> blockers = SerializedGraphTraversal
+                .Enumerate(element)
                 .Where(SceneRecovery.IsRecoveryBlocker)
                 .OfType<EngineObject>()
                 .Select(blocker => blocker.Id.Value)
                 .ToHashSet();
-            if (SceneRecovery.IsRecoveryBlocker(element)
+            if (
+                SceneRecovery.IsRecoveryBlocker(element)
                 || sandbox.Children.FirstOrDefault(child => child.Id.Value == element.Id.Value) is not { } repaired
                 || SceneRecovery.HoldsUnresolvedRecoveryBlocker(repaired)
-                || SerializedGraphTraversal.Enumerate(repaired).OfType<EngineObject>().Any(item => blockers.Contains(item.Id.Value)))
+                || SerializedGraphTraversal
+                    .Enumerate(repaired)
+                    .OfType<EngineObject>()
+                    .Any(item => blockers.Contains(item.Id.Value))
+            )
             {
                 return CreateLockedElementError(scene, element, ElementTarget(element));
             }
@@ -411,7 +466,8 @@ public sealed partial class Reconciler
         Scene scene,
         Scene sandbox,
         Element[] lockedElements,
-        JsonObject currentDocument)
+        JsonObject currentDocument
+    )
     {
         if (lockedElements.Length == 0)
         {
@@ -422,10 +478,12 @@ public sealed partial class Reconciler
         Dictionary<Guid, JsonObject> applied = IndexSerializedItems(session.Documents.Read(sandbox), "Elements");
         foreach (Element locked in lockedElements)
         {
-            if (!current.TryGetValue(locked.Id.Value, out JsonObject? before)
+            if (
+                !current.TryGetValue(locked.Id.Value, out JsonObject? before)
                 || !applied.TryGetValue(locked.Id.Value, out JsonObject? after)
                 || (locked.IsLocked.Value && !IsTrue(after[nameof(Element.IsLocked)]))
-                || !JsonNode.DeepEquals(WithoutLock(before), WithoutLock(after)))
+                || !JsonNode.DeepEquals(WithoutLock(before), WithoutLock(after))
+            )
             {
                 return CreateLockedElementError(scene, locked, ElementTarget(locked));
             }
@@ -442,23 +500,33 @@ public sealed partial class Reconciler
         {
             // As with duplicate element Ids, only a corrupted project repeats a layer Id, and then one copy
             // could vouch for another that the edit removed. Refuse until the project is repaired.
-            if (scene.Layers.Count(layer => layer.Id.Value == locked.Id.Value) > 1
-                || sandbox.Layers.Count(layer => layer.Id.Value == locked.Id.Value) > 1)
+            if (
+                scene.Layers.Count(layer => layer.Id.Value == locked.Id.Value) > 1
+                || sandbox.Layers.Count(layer => layer.Id.Value == locked.Id.Value) > 1
+            )
             {
                 return new ToolError(
                     ErrorCode.ValidationRejected,
                     $"Layer {locked.ZIndex.Value} is locked and shares its Id with another layer, so its lock cannot be checked.",
                     $"$/Layers[Id={locked.Id.Value}]",
-                    "The project has duplicate layer Ids that must be repaired before an agent can edit this scene.");
+                    "The project has duplicate layer Ids that must be repaired before an agent can edit this scene."
+                );
             }
 
-            if (!sandbox.Layers.Any(layer => layer.Id.Value == locked.Id.Value && layer.IsLocked.Value && layer.ZIndex.Value == locked.ZIndex.Value))
+            if (
+                !sandbox.Layers.Any(layer =>
+                    layer.Id.Value == locked.Id.Value
+                    && layer.IsLocked.Value
+                    && layer.ZIndex.Value == locked.ZIndex.Value
+                )
+            )
             {
                 return new ToolError(
                     ErrorCode.ValidationRejected,
                     $"Layer {locked.ZIndex.Value} is locked, so an agent cannot unlock, move or remove it.",
                     $"$/Layers[Id={locked.Id.Value}]",
-                    $"Keep the layer's IsLocked, ZIndex and its entry in Layers unchanged; only the user can unlock it in the timeline. {LockHint}");
+                    $"Keep the layer's IsLocked, ZIndex and its entry in Layers unchanged; only the user can unlock it in the timeline. {LockHint}"
+                );
             }
         }
 
@@ -482,14 +550,17 @@ public sealed partial class Reconciler
 
         foreach (Element placed in sandbox.Children)
         {
-            if (scene.IsLayerLocked(placed.ZIndex.Value)
-                && (!currentZIndices.TryGetValue(placed.Id.Value, out int zIndex) || zIndex != placed.ZIndex.Value))
+            if (
+                scene.IsLayerLocked(placed.ZIndex.Value)
+                && (!currentZIndices.TryGetValue(placed.Id.Value, out int zIndex) || zIndex != placed.ZIndex.Value)
+            )
             {
                 return new ToolError(
                     ErrorCode.ValidationRejected,
                     $"Layer {placed.ZIndex.Value} is locked, so element {DescribeElement(placed)} cannot be placed on it.",
                     ElementTarget(placed),
-                    $"Use an unlocked layer (ZIndex), or ask the user to unlock layer {placed.ZIndex.Value} in the timeline. {LockHint}");
+                    $"Use an unlocked layer (ZIndex), or ask the user to unlock layer {placed.ZIndex.Value} in the timeline. {LockHint}"
+                );
             }
         }
 

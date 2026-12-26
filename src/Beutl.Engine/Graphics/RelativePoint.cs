@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Serialization;
 using System.Text.Unicode;
-
 using Beutl.Converters;
 using Beutl.Utilities;
 
@@ -17,12 +16,12 @@ namespace Beutl.Graphics;
 [TypeConverter(typeof(RelativePointConverter))]
 public readonly struct RelativePoint(Point point, RelativeUnit unit)
     : IEquatable<RelativePoint>,
-      IParsable<RelativePoint>,
-      ISpanParsable<RelativePoint>,
-      ISpanFormattable,
-      IUtf8SpanParsable<RelativePoint>,
-      IUtf8SpanFormattable,
-      IEqualityOperators<RelativePoint, RelativePoint, bool>
+        IParsable<RelativePoint>,
+        ISpanParsable<RelativePoint>,
+        ISpanFormattable,
+        IUtf8SpanParsable<RelativePoint>,
+        IUtf8SpanFormattable,
+        IEqualityOperators<RelativePoint, RelativePoint, bool>
 {
     /// <summary>
     /// A point at the top left of the containing element.
@@ -40,9 +39,7 @@ public readonly struct RelativePoint(Point point, RelativeUnit unit)
     public static readonly RelativePoint BottomRight = new(1, 1, RelativeUnit.Relative);
 
     public RelativePoint(float x, float y, RelativeUnit unit)
-        : this(new Point(x, y), unit)
-    {
-    }
+        : this(new Point(x, y), unit) { }
 
     public Point Point { get; } = point;
 
@@ -80,9 +77,7 @@ public readonly struct RelativePoint(Point point, RelativeUnit unit)
     /// <returns>The origin point in pixels.</returns>
     public Point ToPixels(Size size)
     {
-        return Unit == RelativeUnit.Absolute ?
-            Point :
-            new Point(Point.X * size.Width, Point.Y * size.Height);
+        return Unit == RelativeUnit.Absolute ? Point : new Point(Point.X * size.Width, Point.Y * size.Height);
     }
 
     public static bool TryParse(string s, out RelativePoint point)
@@ -107,9 +102,9 @@ public readonly struct RelativePoint(Point point, RelativeUnit unit)
 
     public override string ToString()
     {
-        return Unit == RelativeUnit.Absolute ?
-            Point.ToString() :
-            FormattableString.Invariant($"{Point.X * 100}%, {Point.Y * 100}%");
+        return Unit == RelativeUnit.Absolute
+            ? Point.ToString()
+            : FormattableString.Invariant($"{Point.X * 100}%, {Point.Y * 100}%");
     }
 
     public static RelativePoint Parse(string s, IFormatProvider? provider)
@@ -149,7 +144,8 @@ public readonly struct RelativePoint(Point point, RelativeUnit unit)
             return new RelativePoint(
                 float.Parse(x, provider: provider) * scale,
                 float.Parse(y, provider: provider) * scale,
-                unit);
+                unit
+            );
         }
     }
 
@@ -167,7 +163,12 @@ public readonly struct RelativePoint(Point point, RelativeUnit unit)
         }
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format = default,
+        IFormatProvider? provider = null
+    )
     {
         if (Unit == RelativeUnit.Absolute)
         {
@@ -176,7 +177,12 @@ public readonly struct RelativePoint(Point point, RelativeUnit unit)
         else
         {
             char separator = TokenizerHelper.GetSeparatorFromFormatProvider(provider);
-            return MemoryExtensions.TryWrite(destination, provider, $"{Point.X * 100}%{separator} {Point.Y * 100}%", out charsWritten);
+            return MemoryExtensions.TryWrite(
+                destination,
+                provider,
+                $"{Point.X * 100}%{separator} {Point.Y * 100}%",
+                out charsWritten
+            );
         }
     }
 
@@ -227,7 +233,12 @@ public readonly struct RelativePoint(Point point, RelativeUnit unit)
         }
     }
 
-    public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+    public bool TryFormat(
+        Span<byte> utf8Destination,
+        out int bytesWritten,
+        ReadOnlySpan<char> format = default,
+        IFormatProvider? provider = null
+    )
     {
         if (Unit == RelativeUnit.Absolute)
         {
@@ -236,7 +247,12 @@ public readonly struct RelativePoint(Point point, RelativeUnit unit)
         else
         {
             char separator = TokenizerHelper.GetSeparatorFromFormatProvider(provider);
-            return Utf8.TryWrite(utf8Destination, provider, $"{Point.X * 100}%{separator} {Point.Y * 100}%", out bytesWritten);
+            return Utf8.TryWrite(
+                utf8Destination,
+                provider,
+                $"{Point.X * 100}%{separator} {Point.Y * 100}%",
+                out bytesWritten
+            );
         }
     }
 }

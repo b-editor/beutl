@@ -89,8 +89,10 @@ public class SharedSceneSaveTests
             (Project sharer, Uri sceneUri, MediaTime saved) = await LoadSharedSceneAsync("agent-add-scene");
             var gateway = new EditorProjectSessionGateway(TestShell.Project, TestShell.Editor);
             ProjectSessionResult opened = await gateway.OpenProjectAsync(sharer.Uri!.LocalPath);
-            ProjectSceneResult added = await gateway.AddSceneAsync(opened.Session, new SceneCreateOptions(
-                320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "added"));
+            ProjectSceneResult added = await gateway.AddSceneAsync(
+                opened.Session,
+                new SceneCreateOptions(320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "added")
+            );
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -119,8 +121,10 @@ public class SharedSceneSaveTests
         HeadlessTestHelpers.Settle();
         Project ownerProject = TestShell.Project.CurrentProject.Value!;
         Uri sceneUri = ownerProject.Items.OfType<Scene>().Single().Uri!;
-        Assert.That(await TestShell.Project.TryCloseProjectAsync(
-            ownerProject, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+        Assert.That(
+            await TestShell.Project.TryCloseProjectAsync(ownerProject, ProjectService.ProjectCloseIntent.SaveChanges),
+            Is.True
+        );
         await TestShell.Project.OpenProject(sharer);
         HeadlessTestHelpers.Settle();
         Project sharerProject = TestShell.Project.CurrentProject.Value!;
@@ -144,11 +148,22 @@ public class SharedSceneSaveTests
     // Writes a project to disk and leaves no session loaded for it.
     private static async Task<string> CreateClosedProjectAsync(string name)
     {
-        Project project = (await TestShell.Project.CreateProject(
-            320, 180, new Rational(30), 44100, name, TestShell.NewWorkspace($"shared-scene-{name}")))!;
+        Project project = (
+            await TestShell.Project.CreateProject(
+                320,
+                180,
+                new Rational(30),
+                44100,
+                name,
+                TestShell.NewWorkspace($"shared-scene-{name}")
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         string file = project.Uri!.LocalPath;
-        Assert.That(await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+        Assert.That(
+            await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges),
+            Is.True
+        );
         HeadlessTestHelpers.Settle();
         return file;
     }

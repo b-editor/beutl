@@ -30,7 +30,8 @@ public sealed class EnginePropertyOperationObserver<T> : IOperationObserver
         IProperty<T> property,
         OperationSequenceGenerator sequenceNumberGenerator,
         string propertyPath,
-        HashSet<string>? propertyPathsToTrack = null)
+        HashSet<string>? propertyPathsToTrack = null
+    )
     {
         _object = obj;
         _property = property;
@@ -44,8 +45,10 @@ public sealed class EnginePropertyOperationObserver<T> : IOperationObserver
             _subscription = _operations.Subscribe(observer);
         }
 
-        HashSet<string>? propertiesToTrack =
-            OperationObserverHelpers.GetTrackedChildNames(_propertyPathsToTrack, _propertyPath);
+        HashSet<string>? propertiesToTrack = OperationObserverHelpers.GetTrackedChildNames(
+            _propertyPathsToTrack,
+            _propertyPath
+        );
 
         if (propertiesToTrack?.Contains("CurrentValue") != false)
         {
@@ -55,14 +58,14 @@ public sealed class EnginePropertyOperationObserver<T> : IOperationObserver
         }
 
         // Keyframes are the bottom of the expression chain; their own edits keep the "Animation" path.
-        _tracksAnimation = _expressionProperty?.IsAnimatable == true && propertiesToTrack?.Contains("Animation") != false;
+        _tracksAnimation =
+            _expressionProperty?.IsAnimatable == true && propertiesToTrack?.Contains("Animation") != false;
         if (_tracksAnimation)
         {
             ObserveAnimation(_property.GetPropertyAnimation(), null);
         }
 
-        if (_expressionProperty != null
-            && (propertiesToTrack?.Contains("Expression") != false || _tracksAnimation))
+        if (_expressionProperty != null && (propertiesToTrack?.Contains("Expression") != false || _tracksAnimation))
         {
             _expression = _expressionProperty.Expression;
             _expressionProperty.ExpressionChanged += OnExpressionChanged;
@@ -89,12 +92,19 @@ public sealed class EnginePropertyOperationObserver<T> : IOperationObserver
 
     private void InitializePublishers(object? value)
     {
-        if (_expressionProperty?.IsReference == true) return;
+        if (_expressionProperty?.IsReference == true)
+            return;
 
         if (value is IList list)
         {
             _valuePublisher = OperationObserverHelpers.CreateCollectionObserver(
-                _operations, list, _object, _propertyPath, _sequenceNumberGenerator, _propertyPathsToTrack);
+                _operations,
+                list,
+                _object,
+                _propertyPath,
+                _sequenceNumberGenerator,
+                _propertyPathsToTrack
+            );
         }
         else if (value is ICoreObject child)
         {
@@ -103,7 +113,8 @@ public sealed class EnginePropertyOperationObserver<T> : IOperationObserver
                 child,
                 _sequenceNumberGenerator,
                 _propertyPath,
-                _propertyPathsToTrack);
+                _propertyPathsToTrack
+            );
         }
     }
 
@@ -121,9 +132,13 @@ public sealed class EnginePropertyOperationObserver<T> : IOperationObserver
         }
 
         var operation = new UpdatePropertyValueOperation<IExpression<T>?>(
-            (CoreObject)_object, $"{_propertyPath}.Expression", obj, _expression)
+            (CoreObject)_object,
+            $"{_propertyPath}.Expression",
+            obj,
+            _expression
+        )
         {
-            SequenceNumber = _sequenceNumberGenerator.GetNext()
+            SequenceNumber = _sequenceNumberGenerator.GetNext(),
         };
         _operations.OnNext(operation);
         _expression = obj;
@@ -131,17 +146,20 @@ public sealed class EnginePropertyOperationObserver<T> : IOperationObserver
 
     private void ObserveAnimation(IPropertyAnimation? animation, HashSet<string>? propertyPathsToTrack)
     {
-        if (ReferenceEquals(animation, _animation) && (_animationPublisher != null || animation == null)) return;
+        if (ReferenceEquals(animation, _animation) && (_animationPublisher != null || animation == null))
+            return;
 
         _animationPublisher?.Dispose();
-        _animationPublisher = animation == null
-            ? null
-            : new CoreObjectOperationObserver(
-                _operations,
-                animation,
-                _sequenceNumberGenerator,
-                $"{_propertyPath}.Animation",
-                propertyPathsToTrack);
+        _animationPublisher =
+            animation == null
+                ? null
+                : new CoreObjectOperationObserver(
+                    _operations,
+                    animation,
+                    _sequenceNumberGenerator,
+                    $"{_propertyPath}.Animation",
+                    propertyPathsToTrack
+                );
         _animation = animation;
     }
 
@@ -158,10 +176,9 @@ public sealed class EnginePropertyOperationObserver<T> : IOperationObserver
 
         InitializePublishers(e.NewValue);
 
-        var operation = new UpdatePropertyValueOperation<T>(
-            (CoreObject)_object, _propertyPath, e.NewValue, e.OldValue)
+        var operation = new UpdatePropertyValueOperation<T>((CoreObject)_object, _propertyPath, e.NewValue, e.OldValue)
         {
-            SequenceNumber = _sequenceNumberGenerator.GetNext()
+            SequenceNumber = _sequenceNumberGenerator.GetNext(),
         };
         _operations.OnNext(operation);
     }

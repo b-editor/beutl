@@ -43,9 +43,9 @@ public sealed partial class ElementMarker : Marker
     {
         ArgumentNullException.ThrowIfNull(property);
         return TargetsProperty
-               && property.GetOwnerObject() is CoreObject owner
-               && owner.Id.Value == ObjectId.Value
-               && property.Name == PropertyName.Value;
+            && property.GetOwnerObject() is CoreObject owner
+            && owner.Id.Value == ObjectId.Value
+            && property.Name == PropertyName.Value;
     }
 
     // The property the marker is on, looked up among the objects of element alone: Ids need not be unique in a scene, so
@@ -54,17 +54,20 @@ public sealed partial class ElementMarker : Marker
     public IProperty? FindTarget(Element element)
     {
         ArgumentNullException.ThrowIfNull(element);
-        if (!TargetsProperty) return null;
+        if (!TargetsProperty)
+            return null;
 
         Guid id = ObjectId.Value!.Value;
         string name = PropertyName.Value!;
         foreach (CoreObject obj in ChildObjects.Walk(element, static obj => obj is ProjectItem).OfType<CoreObject>())
         {
-            if (obj.Id.Value != id || obj is ElementMarker) continue;
+            if (obj.Id.Value != id || obj is ElementMarker)
+                continue;
 
             foreach (IProperty property in obj.Properties)
             {
-                if (property.Name == name) return property;
+                if (property.Name == name)
+                    return property;
             }
         }
 

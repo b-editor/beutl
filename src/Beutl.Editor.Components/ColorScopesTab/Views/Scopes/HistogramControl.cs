@@ -42,7 +42,8 @@ public partial class HistogramControl : HdrScopeControlBase
         BtlBitmap sourceBitmap,
         int targetWidth,
         int targetHeight,
-        WriteableBitmap? existingBitmap)
+        WriteableBitmap? existingBitmap
+    )
     {
         int[] rHist = _rHist;
         int[] gHist = _gHist;
@@ -85,7 +86,11 @@ public partial class HistogramControl : HdrScopeControlBase
 
         BitmapColorSpace targetColorSpace = ScopeBitmaps.ToBitmapColorSpace(ColorSpace);
         BtlBitmap rgbaF16 = ScopeBitmaps.ToRgbaF16(
-            sourceBitmap, targetColorSpace, BitmapAlphaType.Unpremul, out bool requireDispose);
+            sourceBitmap,
+            targetColorSpace,
+            BitmapAlphaType.Unpremul,
+            out bool requireDispose
+        );
 
         try
         {
@@ -93,7 +98,9 @@ public partial class HistogramControl : HdrScopeControlBase
             int yCount = (sourceHeight + yStep - 1) / yStep;
 
             // Parallelize binning with per-task local histograms, merged at the end
-            Parallel.For(0, yCount,
+            Parallel.For(
+                0,
+                yCount,
                 () => (new int[binCount], new int[binCount], new int[binCount]),
                 (yi, _, local) =>
                 {
@@ -123,7 +130,8 @@ public partial class HistogramControl : HdrScopeControlBase
                             bHist[i] += lB[i];
                         }
                     }
-                });
+                }
+            );
         }
         finally
         {
@@ -134,17 +142,30 @@ public partial class HistogramControl : HdrScopeControlBase
 
     private static (int rMax, int gMax, int bMax) ComputeMax(int[] rHist, int[] gHist, int[] bHist)
     {
-        int rMax = 0, gMax = 0, bMax = 0;
+        int rMax = 0,
+            gMax = 0,
+            bMax = 0;
         for (int i = 0; i < 256; i++)
         {
-            if (rHist[i] > rMax) rMax = rHist[i];
-            if (gHist[i] > gMax) gMax = gHist[i];
-            if (bHist[i] > bMax) bMax = bHist[i];
+            if (rHist[i] > rMax)
+                rMax = rHist[i];
+            if (gHist[i] > gMax)
+                gMax = gHist[i];
+            if (bHist[i] > bMax)
+                bMax = bHist[i];
         }
         return (rMax, gMax, bMax);
     }
 
-    private void RenderOverlayMode(int[] rHist, int[] gHist, int[] bHist, Span<uint> dest, int stridePixels, int targetWidth, int targetHeight)
+    private void RenderOverlayMode(
+        int[] rHist,
+        int[] gHist,
+        int[] bHist,
+        Span<uint> dest,
+        int stridePixels,
+        int targetWidth,
+        int targetHeight
+    )
     {
         var (rMax, gMax, bMax) = ComputeMax(rHist, gHist, bHist);
         int max = Math.Max(1, Math.Max(rMax, Math.Max(gMax, bMax)));
@@ -166,9 +187,12 @@ public partial class HistogramControl : HdrScopeControlBase
             (int H, uint C) a = (rHist[i] * targetHeight / max, redColor);
             (int H, uint C) b = (gHist[i] * targetHeight / max, greenColor);
             (int H, uint C) c = (bHist[i] * targetHeight / max, blueColor);
-            if (a.H > b.H) (a, b) = (b, a);
-            if (b.H > c.H) (b, c) = (c, b);
-            if (a.H > b.H) (a, b) = (b, a);
+            if (a.H > b.H)
+                (a, b) = (b, a);
+            if (b.H > c.H)
+                (b, c) = (c, b);
+            if (a.H > b.H)
+                (a, b) = (b, a);
             // Now a.H <= b.H <= c.H
 
             // Zones: [0, a.H) = a+b+c, [a.H, b.H) = b+c, [b.H, c.H) = c
@@ -196,7 +220,15 @@ public partial class HistogramControl : HdrScopeControlBase
         }
     }
 
-    private void RenderParadeMode(int[] rHist, int[] gHist, int[] bHist, Span<uint> dest, int stridePixels, int targetWidth, int targetHeight)
+    private void RenderParadeMode(
+        int[] rHist,
+        int[] gHist,
+        int[] bHist,
+        Span<uint> dest,
+        int stridePixels,
+        int targetWidth,
+        int targetHeight
+    )
     {
         // In Parade mode, split the height into 3 equal sections: R (top), G (middle), B (bottom)
         int sectionHeight = targetHeight / 3;
@@ -246,8 +278,15 @@ public partial class HistogramControl : HdrScopeControlBase
 
     // Fills one bar column of a parade section from the bottom of the section upward.
     private static void FillSection(
-        Span<uint> dest, int stridePixels, int bx, int sectionStart, int sectionHeight, int height, int targetHeight,
-        uint color)
+        Span<uint> dest,
+        int stridePixels,
+        int bx,
+        int sectionStart,
+        int sectionHeight,
+        int height,
+        int targetHeight,
+        uint color
+    )
     {
         for (int y = 0; y < height; y++)
         {

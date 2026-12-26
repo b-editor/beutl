@@ -41,25 +41,31 @@ internal class Telemetry : IDisposable
     {
         static string GetSystemType()
         {
-            if (OperatingSystem.IsWindows()) return "windows";
-            else if (OperatingSystem.IsLinux()) return "linux";
-            else if (OperatingSystem.IsMacOS()) return "macos";
-            else return Environment.OSVersion.Platform.ToString();
+            if (OperatingSystem.IsWindows())
+                return "windows";
+            else if (OperatingSystem.IsLinux())
+                return "linux";
+            else if (OperatingSystem.IsMacOS())
+                return "macos";
+            else
+                return Environment.OSVersion.Platform.ToString();
         }
 
         var asm = Assembly.GetEntryAssembly()!;
-        var att = asm.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(i => i.Key == "NuGetVersion");
+        var att = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(i => i.Key == "NuGetVersion");
         s_version = att?.Value ?? "Unknown";
         s_attributes =
         [
             new("service.version", s_version),
             new("os.type", GetSystemType()),
             new("os.description", Environment.OSVersion.VersionString),
-            new("os.name", OperatingSystem.IsLinux() ? LinuxDistro.Id
-                : OperatingSystem.IsWindows() ? "Windows"
-                : OperatingSystem.IsMacOS() ? "Mac OS X"
-                : "Unknown"),
+            new(
+                "os.name",
+                OperatingSystem.IsLinux() ? LinuxDistro.Id
+                    : OperatingSystem.IsWindows() ? "Windows"
+                    : OperatingSystem.IsMacOS() ? "Mac OS X"
+                    : "Unknown"
+            ),
         ];
     }
 
@@ -71,7 +77,8 @@ internal class Telemetry : IDisposable
         _sessionId = sessionId ?? Guid.NewGuid().ToString();
         _resourceBuilder = new(() =>
         {
-            return ResourceBuilder.CreateDefault()
+            return ResourceBuilder
+                .CreateDefault()
                 .AddService("Beutl", serviceVersion: s_version, serviceInstanceId: _sessionId)
                 .AddAttributes(s_attributes);
         });
@@ -136,15 +143,19 @@ internal class Telemetry : IDisposable
     // from starting. So is a query or fragment, since the exporter paths are appended to the URL.
     internal static string ResolveBaseUrl(string? configured)
     {
-        return Uri.TryCreate(configured?.Trim(), UriKind.Absolute, out Uri? uri)
-               && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-               && uri.Query.Length == 0 && uri.Fragment.Length == 0
+        return
+            Uri.TryCreate(configured?.Trim(), UriKind.Absolute, out Uri? uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            && uri.Query.Length == 0
+            && uri.Fragment.Length == 0
             ? uri.AbsoluteUri.TrimEnd('/')
             : DefaultBaseUrl;
     }
 
-    public static Activity? StartActivity([CallerMemberName] string name = "",
-        ActivityKind kind = ActivityKind.Internal)
+    public static Activity? StartActivity(
+        [CallerMemberName] string name = "",
+        ActivityKind kind = ActivityKind.Internal
+    )
     {
         return Applilcation.StartActivity(name, kind);
     }
@@ -174,8 +185,9 @@ internal class Telemetry : IDisposable
         public override SamplingResult ShouldSample(in SamplingParameters samplingParameters)
         {
             if (samplingParameters.Name == "Usage.Summary")
-                return new SamplingResult(UsageTelemetry.HasConsent(configuration)
-                    ? SamplingDecision.RecordAndSample : SamplingDecision.Drop);
+                return new SamplingResult(
+                    UsageTelemetry.HasConsent(configuration) ? SamplingDecision.RecordAndSample : SamplingDecision.Drop
+                );
             return _default.ShouldSample(samplingParameters);
         }
     }
@@ -190,16 +202,14 @@ internal class Telemetry : IDisposable
         string logFile = Path.Combine(logDir, $"log{timestamp}-{pid}.txt");
         const string OutputTemplate =
             "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{SourceContext:l}] {Message:lj}{NewLine}{Exception}";
-        LoggerConfiguration config = new LoggerConfiguration()
-            .Enrich.FromLogContext()
-            .MinimumLevel.Verbose();
+        LoggerConfiguration config = new LoggerConfiguration().Enrich.FromLogContext().MinimumLevel.Verbose();
 
 #if DEBUG && !Beutl_PackageTools
-        config = config
-            .WriteTo.Debug(outputTemplate: OutputTemplate, restrictedToMinimumLevel: LogEventLevel.Verbose);
+        config = config.WriteTo.Debug(outputTemplate: OutputTemplate, restrictedToMinimumLevel: LogEventLevel.Verbose);
 #endif
-        config = config
-            .WriteTo.Async(b => b.File(logFile, outputTemplate: OutputTemplate, restrictedToMinimumLevel: LogEventLevel.Information));
+        config = config.WriteTo.Async(b =>
+            b.File(logFile, outputTemplate: OutputTemplate, restrictedToMinimumLevel: LogEventLevel.Information)
+        );
 
         Log.Logger = config.CreateLogger();
 
@@ -217,11 +227,13 @@ internal class Telemetry : IDisposable
                     o.SetResourceBuilder(_resourceBuilder.Value);
                     o.AddProcessor(new AddVersionLogProcessor());
                     o.AddProcessor(new RemoveSensitiveDataLogProcessor());
-                    o.AddOtlpExporter((exporterOptions, _) =>
-                    {
-                        exporterOptions.Endpoint = new Uri($"{BaseUrl}/v1/logs");
-                        exporterOptions.Protocol = OtlpExportProtocol.HttpProtobuf;
-                    });
+                    o.AddOtlpExporter(
+                        (exporterOptions, _) =>
+                        {
+                            exporterOptions.Endpoint = new Uri($"{BaseUrl}/v1/logs");
+                            exporterOptions.Protocol = OtlpExportProtocol.HttpProtobuf;
+                        }
+                    );
                 });
             }
         });
@@ -231,8 +243,7 @@ internal class Telemetry : IDisposable
     {
         Dispatcher.UIThread.Invoke(async () =>
         {
-            Microsoft.Extensions.Logging.ILogger log
-                = Logging.Log.LoggerFactory.CreateLogger(typeof(Telemetry));
+            Microsoft.Extensions.Logging.ILogger log = Logging.Log.LoggerFactory.CreateLogger(typeof(Telemetry));
             var mutex = new Mutex(false, "Beutl.Logging.Compression", out bool createdNew);
             try
             {
@@ -273,9 +284,7 @@ internal class Telemetry : IDisposable
                 {
                     File.Delete(item);
                 }
-                catch
-                {
-                }
+                catch { }
             }
 
             files.RemoveRange(0, deleteCount);
@@ -306,9 +315,7 @@ internal class Telemetry : IDisposable
 
             File.Delete(file);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     internal class AddVersionActivityProcessor : BaseProcessor<Activity>
@@ -381,12 +388,14 @@ internal class Telemetry : IDisposable
             // パスセグメント (\, /, ., 空白等) や行頭・行末でのみマッチさせる。
             return new Regex(
                 $@"(?<![A-Za-z0-9_]){Regex.Escape(value)}(?![A-Za-z0-9_])",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled
+            );
         }
 
         public static string? Sanitize(string? input)
         {
-            if (string.IsNullOrEmpty(input)) return input;
+            if (string.IsNullOrEmpty(input))
+                return input;
 
             string current = input;
             foreach (Pattern pattern in s_patterns)
@@ -418,14 +427,22 @@ internal class Telemetry : IDisposable
 #if !Beutl_PackageTools
             // Only this internal source emits the controlled usage identifiers.
             // A diagnostic span with the same name must still be redacted.
-            usageSummary = ReferenceEquals(data.Source, UsageTelemetry.Source)
+            usageSummary =
+                ReferenceEquals(data.Source, UsageTelemetry.Source)
                 && data.OperationName == "Usage.Summary"
                 && Equals(data.GetTagItem("beutl.usage.schema_version"), 1);
 #endif
             foreach (KeyValuePair<string, string?> pair in data.Tags)
             {
-                if (usageSummary && pair.Key is "beutl.usage.event" or "beutl.usage.tool"
-                    or "beutl.usage.feature" or "beutl.usage.outcome") continue;
+                if (
+                    usageSummary
+                    && pair.Key
+                        is "beutl.usage.event"
+                            or "beutl.usage.tool"
+                            or "beutl.usage.feature"
+                            or "beutl.usage.outcome"
+                )
+                    continue;
                 string? sanitized = _sanitize(pair.Value);
                 if (!ReferenceEquals(sanitized, pair.Value))
                 {
@@ -433,8 +450,8 @@ internal class Telemetry : IDisposable
                 }
             }
 
-            string? sanitizedName = usageSummary && data.DisplayName == "Usage.Summary"
-                ? data.DisplayName : _sanitize(data.DisplayName);
+            string? sanitizedName =
+                usageSummary && data.DisplayName == "Usage.Summary" ? data.DisplayName : _sanitize(data.DisplayName);
             if (sanitizedName is not null && !ReferenceEquals(sanitizedName, data.DisplayName))
             {
                 data.DisplayName = sanitizedName;
@@ -480,8 +497,7 @@ internal class Telemetry : IDisposable
                 bool changed = false;
                 foreach (KeyValuePair<string, object?> kv in attrs)
                 {
-                    if (kv.Value is string s &&
-                        !ReferenceEquals(SensitiveData.Sanitize(s), s))
+                    if (kv.Value is string s && !ReferenceEquals(SensitiveData.Sanitize(s), s))
                     {
                         changed = true;
                         break;
@@ -492,9 +508,11 @@ internal class Telemetry : IDisposable
                 {
                     data.Attributes =
                     [
-                        ..attrs.Select(kv => kv.Value is string s
-                            ? new KeyValuePair<string, object?>(kv.Key, SensitiveData.Sanitize(s))
-                            : kv)
+                        .. attrs.Select(kv =>
+                            kv.Value is string s
+                                ? new KeyValuePair<string, object?>(kv.Key, SensitiveData.Sanitize(s))
+                                : kv
+                        ),
                     ];
                 }
             }
@@ -503,16 +521,17 @@ internal class Telemetry : IDisposable
             {
                 var extra = new[]
                 {
-                    new KeyValuePair<string, object?>("exception.type",
-                        ex.GetType().FullName ?? ex.GetType().Name),
-                    new KeyValuePair<string, object?>("exception.message",
-                        SensitiveData.Sanitize(ex.Message) ?? string.Empty),
-                    new KeyValuePair<string, object?>("exception.stacktrace",
-                        SensitiveData.Sanitize(ex.ToString()) ?? string.Empty),
+                    new KeyValuePair<string, object?>("exception.type", ex.GetType().FullName ?? ex.GetType().Name),
+                    new KeyValuePair<string, object?>(
+                        "exception.message",
+                        SensitiveData.Sanitize(ex.Message) ?? string.Empty
+                    ),
+                    new KeyValuePair<string, object?>(
+                        "exception.stacktrace",
+                        SensitiveData.Sanitize(ex.ToString()) ?? string.Empty
+                    ),
                 };
-                data.Attributes = data.Attributes is null
-                    ? extra
-                    : [.. data.Attributes, .. extra];
+                data.Attributes = data.Attributes is null ? extra : [.. data.Attributes, .. extra];
                 data.Exception = null;
             }
         }

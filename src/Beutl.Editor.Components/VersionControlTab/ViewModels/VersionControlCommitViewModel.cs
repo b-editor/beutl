@@ -10,7 +10,8 @@ internal sealed class VersionControlCommitViewModel : IDisposable
     internal VersionControlCommitViewModel(
         VersionControlTabViewModel owner,
         CommitInfo commit,
-        VersionControlRelativeTimeFormatter relativeTimeFormatter)
+        VersionControlRelativeTimeFormatter relativeTimeFormatter
+    )
     {
         _owner = owner;
         Commit = commit;
@@ -20,21 +21,22 @@ internal sealed class VersionControlCommitViewModel : IDisposable
             CultureInfo.CurrentCulture,
             "{0} · {1}",
             commit.AuthorName,
-            relativeTimeFormatter.Format(commit.AuthorDate));
+            relativeTimeFormatter.Format(commit.AuthorDate)
+        );
         AbsoluteLocalDate = relativeTimeFormatter.FormatAbsoluteLocal(commit.AuthorDate);
-        OpenOnWebCommand = new AsyncReactiveCommand(IsHostedGitRemote.AsObservable())
-            .WithSubscribe(() => _owner.RunCommandAsync(() => _owner.OpenOnWebAsync(Commit.Sha), nameof(OpenOnWebCommand)));
-        RestoreCommand = new AsyncReactiveCommand()
-            .WithSubscribe(() => _owner.RunCommandAsync(
-                () => _owner.RestoreAsync(Commit),
-                nameof(RestoreCommand)));
-        RestoreToNewBranchCommand = new AsyncReactiveCommand()
-            .WithSubscribe(() => _owner.RunCommandAsync(
-                () => _owner.RestoreToNewBranchAsync(Commit),
-                nameof(RestoreToNewBranchCommand)));
+        OpenOnWebCommand = new AsyncReactiveCommand(IsHostedGitRemote.AsObservable()).WithSubscribe(() =>
+            _owner.RunCommandAsync(() => _owner.OpenOnWebAsync(Commit.Sha), nameof(OpenOnWebCommand))
+        );
+        RestoreCommand = new AsyncReactiveCommand().WithSubscribe(() =>
+            _owner.RunCommandAsync(() => _owner.RestoreAsync(Commit), nameof(RestoreCommand))
+        );
+        RestoreToNewBranchCommand = new AsyncReactiveCommand().WithSubscribe(() =>
+            _owner.RunCommandAsync(() => _owner.RestoreToNewBranchAsync(Commit), nameof(RestoreToNewBranchCommand))
+        );
         // The history list's combine mode starts here; its bar holds the confirmation.
-        CombineHistoryCommand = new ReactiveCommandSlim(owner.CanCombineHistory.AsObservable())
-            .WithSubscribe(() => _owner.EnterCombineMode(this));
+        CombineHistoryCommand = new ReactiveCommandSlim(owner.CanCombineHistory.AsObservable()).WithSubscribe(() =>
+            _owner.EnterCombineMode(this)
+        );
         ShowsCombineHeader = IsCombineBoundary
             .CombineLatest(owner.CombineHeaderText, static (isBoundary, text) => isBoundary && text.Length > 0)
             .ToReadOnlyReactivePropertySlim();

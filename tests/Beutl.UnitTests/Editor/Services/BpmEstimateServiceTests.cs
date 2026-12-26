@@ -46,7 +46,12 @@ public sealed class BpmEstimateServiceTests
         double firstBeatInScene = ClipStartSeconds + (beatLength - TrimSeconds);
 
         BpmEstimate? estimate = await BpmEstimateService.AnalyzeAsync(
-            scene, element, TestFonts.Manager, _decoders, CancellationToken.None);
+            scene,
+            element,
+            TestFonts.Manager,
+            _decoders,
+            CancellationToken.None
+        );
 
         Assert.That(estimate, Is.Not.Null);
         Assert.Multiple(() =>
@@ -55,7 +60,8 @@ public sealed class BpmEstimateServiceTests
             Assert.That(
                 Math.Abs(Math.IEEERemainder(firstBeatInScene - estimate.Value.FirstBeatOffsetSeconds, beatLength)),
                 Is.LessThanOrEqualTo(1d / 30),
-                "The first beat in scene time must sit on a grid line.");
+                "The first beat in scene time must sit on a grid line."
+            );
         });
     }
 
@@ -71,7 +77,12 @@ public sealed class BpmEstimateServiceTests
         try
         {
             estimating = BpmEstimateService.AnalyzeAsync(
-                scene, element, TestFonts.Manager, _decoders, CancellationToken.None);
+                scene,
+                element,
+                TestFonts.Manager,
+                _decoders,
+                CancellationToken.None
+            );
         }
         finally
         {
@@ -88,8 +99,14 @@ public sealed class BpmEstimateServiceTests
             Assert.That(owner.Posted, Is.Zero);
             Assert.That(estimate?.Bpm, Is.EqualTo(120).Within(1));
             Assert.That(
-                Math.Abs(Math.IEEERemainder(ClipStartSeconds + (0.5 - TrimSeconds) - estimate!.Value.FirstBeatOffsetSeconds, 0.5)),
-                Is.LessThanOrEqualTo(1d / 30));
+                Math.Abs(
+                    Math.IEEERemainder(
+                        ClipStartSeconds + (0.5 - TrimSeconds) - estimate!.Value.FirstBeatOffsetSeconds,
+                        0.5
+                    )
+                ),
+                Is.LessThanOrEqualTo(1d / 30)
+            );
         });
     }
 
@@ -101,7 +118,12 @@ public sealed class BpmEstimateServiceTests
         scene.Children.Add(element);
 
         BpmEstimate? estimate = await BpmEstimateService.AnalyzeAsync(
-            scene, element, TestFonts.Manager, _decoders, CancellationToken.None);
+            scene,
+            element,
+            TestFonts.Manager,
+            _decoders,
+            CancellationToken.None
+        );
 
         Assert.That(estimate, Is.Null);
     }
@@ -114,14 +136,15 @@ public sealed class BpmEstimateServiceTests
         const double clipSeconds = 62;
         const int sampleRate = 48000;
         string path = CreateClickTrack(bpm, sourceSeconds, sampleRate);
-        (Scene scene, Element element) = CreateClip(
-            path,
-            clipSeconds,
-            sceneSeconds: 70,
-            sampleRate: sampleRate);
+        (Scene scene, Element element) = CreateClip(path, clipSeconds, sceneSeconds: 70, sampleRate: sampleRate);
 
         BpmEstimate? estimate = await BpmEstimateService.AnalyzeAsync(
-            scene, element, TestFonts.Manager, _decoders, CancellationToken.None);
+            scene,
+            element,
+            TestFonts.Manager,
+            _decoders,
+            CancellationToken.None
+        );
 
         Assert.That(estimate, Is.Not.Null);
         double gridBeatLength = 60d / estimate!.Value.Bpm;
@@ -143,7 +166,9 @@ public sealed class BpmEstimateServiceTests
                 continue;
             }
 
-            double error = Math.Abs(Math.IEEERemainder(realBeat - estimate.Value.FirstBeatOffsetSeconds, gridBeatLength));
+            double error = Math.Abs(
+                Math.IEEERemainder(realBeat - estimate.Value.FirstBeatOffsetSeconds, gridBeatLength)
+            );
             worstError = Math.Max(worstError, error);
         }
 
@@ -196,7 +221,8 @@ public sealed class BpmEstimateServiceTests
         string path,
         double clipSeconds = SourceSeconds - TrimSeconds,
         double sceneSeconds = 12,
-        int sampleRate = SampleRate)
+        int sampleRate = SampleRate
+    )
     {
         var scene = new Scene(1280, 720, "bpm")
         {
@@ -224,7 +250,9 @@ public sealed class BpmEstimateServiceTests
     private string CreateClickTrack(double bpm, double durationSeconds, int sampleRate = SampleRate)
     {
         string path = Path.Combine(
-            TestContext.CurrentContext.WorkDirectory, $"bpm-click-{bpm:F0}-{Guid.NewGuid():N}.wav");
+            TestContext.CurrentContext.WorkDirectory,
+            $"bpm-click-{bpm:F0}-{Guid.NewGuid():N}.wav"
+        );
         float[] samples = CreateClickSamples(bpm, durationSeconds, sampleRate);
         using (var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 1)))
         {

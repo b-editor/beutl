@@ -23,12 +23,15 @@ public sealed class SyncScopeAuthoringContractTests
             Assert.That(onSetting?.Scope, Is.EqualTo(SettingSyncScope.Shared));
             Assert.That(
                 Enum.GetNames<SettingSyncScope>(),
-                Is.EqualTo(new[]
-                {
-                    nameof(SettingSyncScope.Shared),
-                    nameof(SettingSyncScope.PerEnvironment),
-                    nameof(SettingSyncScope.NotSynced),
-                }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        nameof(SettingSyncScope.Shared),
+                        nameof(SettingSyncScope.PerEnvironment),
+                        nameof(SettingSyncScope.NotSynced),
+                    }
+                )
+            );
         }
     }
 
@@ -40,13 +43,14 @@ public sealed class SyncScopeAuthoringContractTests
         [
             .. typeof(SyncScopeAttribute)
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .Select(property => property.Name)
+                .Select(property => property.Name),
         ];
         string[] syncTypes =
         [
-            .. typeof(SyncScopeAttribute).Assembly.GetExportedTypes()
+            .. typeof(SyncScopeAttribute)
+                .Assembly.GetExportedTypes()
                 .Where(type => type.Name.Contains("Sync", StringComparison.Ordinal))
-                .Select(type => type.Name)
+                .Select(type => type.Name),
         ];
 
         using (Assert.EnterMultipleScope())

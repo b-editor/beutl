@@ -23,20 +23,19 @@ public sealed class PixelSortSpecializationTests
             {
                 foreach (PixelSortDirection direction in Enum.GetValues<PixelSortDirection>())
                 {
-                    yield return new TestCaseData(sortKey, direction, true)
-                        .SetName($"PixelSort_SpecializedMatchesCpuOrder_{sortKey}_{direction}_Ascending");
-                    yield return new TestCaseData(sortKey, direction, false)
-                        .SetName($"PixelSort_SpecializedMatchesCpuOrder_{sortKey}_{direction}_Descending");
+                    yield return new TestCaseData(sortKey, direction, true).SetName(
+                        $"PixelSort_SpecializedMatchesCpuOrder_{sortKey}_{direction}_Ascending"
+                    );
+                    yield return new TestCaseData(sortKey, direction, false).SetName(
+                        $"PixelSort_SpecializedMatchesCpuOrder_{sortKey}_{direction}_Descending"
+                    );
                 }
             }
         }
     }
 
     [TestCaseSource(nameof(SpecializationCases))]
-    public void SpecializedVariants_MatchCpuOrder(
-        PixelSortKey sortKey,
-        PixelSortDirection direction,
-        bool ascending)
+    public void SpecializedVariants_MatchCpuOrder(PixelSortKey sortKey, PixelSortDirection direction, bool ascending)
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -47,11 +46,7 @@ public sealed class PixelSortSpecializationTests
 
             using RenderTarget specialized = ApplySpecializedPixelSort(source, sortKey, direction, ascending);
             byte[] specializedPixels = specialized.Texture!.DownloadPixels();
-            byte[] expectedPixels = SortOnCpu(
-                source,
-                sortKey,
-                direction,
-                ascending);
+            byte[] expectedPixels = SortOnCpu(source, sortKey, direction, ascending);
 
             Assert.That(specializedPixels, Is.EqualTo(expectedPixels));
         });
@@ -71,19 +66,22 @@ public sealed class PixelSortSpecializationTests
                 source,
                 PixelSortKey.Red,
                 PixelSortDirection.Horizontal,
-                ascending: true);
+                ascending: true
+            );
             using RenderTarget blue = ApplySpecializedPixelSort(
                 source,
                 PixelSortKey.Blue,
                 PixelSortDirection.Horizontal,
-                ascending: true);
+                ascending: true
+            );
             byte[] redPixels = red.Texture!.DownloadPixels();
             byte[] bluePixels = blue.Texture!.DownloadPixels();
 
             Assert.That(
                 bluePixels,
                 Is.Not.EqualTo(redPixels),
-                "Distinct specialization values must change the executed PixelSort pipeline, not only its cache identity.");
+                "Distinct specialization values must change the executed PixelSort pipeline, not only its cache identity."
+            );
         });
     }
 
@@ -91,20 +89,22 @@ public sealed class PixelSortSpecializationTests
         RenderTarget source,
         PixelSortKey sortKey,
         PixelSortDirection direction,
-        bool ascending)
+        bool ascending
+    )
     {
         Half[] pixels = MemoryMarshal.Cast<byte, Half>(source.Texture!.DownloadPixels()).ToArray();
         Half[] sorted = (Half[])pixels.Clone();
         for (int line = 0; line < 4; line++)
         {
-            int PixelIndex(int position) => direction == PixelSortDirection.Horizontal
-                ? line * 4 + position
-                : position * 4 + line;
-            int[] order = Enumerable.Range(0, 4)
+            int PixelIndex(int position) =>
+                direction == PixelSortDirection.Horizontal ? line * 4 + position : position * 4 + line;
+            int[] order = Enumerable
+                .Range(0, 4)
                 .Select(PixelIndex)
                 .OrderBy(index => SortValue(pixels.AsSpan(index * 4, 3), sortKey))
                 .ToArray();
-            if (!ascending) Array.Reverse(order);
+            if (!ascending)
+                Array.Reverse(order);
             for (int position = 0; position < 4; position++)
                 Array.Copy(pixels, order[position] * 4, sorted, PixelIndex(position) * 4, 3);
         }
@@ -114,12 +114,17 @@ public sealed class PixelSortSpecializationTests
 
     private static float SortValue(ReadOnlySpan<Half> pixel, PixelSortKey key)
     {
-        float r = (float)pixel[0], g = (float)pixel[1], b = (float)pixel[2];
+        float r = (float)pixel[0],
+            g = (float)pixel[1],
+            b = (float)pixel[2];
         float max = Math.Max(r, Math.Max(g, b));
         float min = Math.Min(r, Math.Min(g, b));
         float delta = max - min;
-        float hue = delta == 0 ? 0 : max == r ? ((g - b) / delta + 6) % 6
-            : max == g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+        float hue =
+            delta == 0 ? 0
+            : max == r ? ((g - b) / delta + 6) % 6
+            : max == g ? (b - r) / delta + 2
+            : (r - g) / delta + 4;
         float value = key switch
         {
             PixelSortKey.Luminance => 0.2126f * r + 0.7152f * g + 0.0722f * b,
@@ -138,7 +143,8 @@ public sealed class PixelSortSpecializationTests
         RenderTarget source,
         PixelSortKey sortKey,
         PixelSortDirection direction,
-        bool ascending)
+        bool ascending
+    )
     {
         var effect = new PixelSortEffect();
         effect.Direction.Value = direction;
@@ -150,10 +156,7 @@ public sealed class PixelSortSpecializationTests
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         using var context = new FilterEffectContext(s_bounds);
         context.ApplyTransactional(resource);
-        using var targets = new EffectTargets
-        {
-            new EffectTarget(source, s_bounds, EffectiveScale.At(1)),
-        };
+        using var targets = new EffectTargets { new EffectTarget(source, s_bounds, EffectiveScale.At(1)) };
         using var builder = new SKImageFilterBuilder();
         using var executor = new FilterEffectExecutor(
             targets,
@@ -165,7 +168,8 @@ public sealed class PixelSortSpecializationTests
                 MaxWorkingScale = 1,
                 DeviceGridOffset = default(Vector),
                 UseExecutorManagedCanvas = true,
-            });
+            }
+        );
 
         executor.Apply(context);
 
@@ -178,10 +182,22 @@ public sealed class PixelSortSpecializationTests
     {
         SKColor[] colors =
         [
-            new(12, 201, 73), new(231, 42, 118), new(64, 91, 223), new(174, 219, 31),
-            new(93, 17, 186), new(246, 133, 52), new(28, 168, 211), new(157, 76, 9),
-            new(204, 187, 99), new(49, 234, 142), new(119, 58, 247), new(222, 105, 164),
-            new(71, 149, 38), new(188, 26, 214), new(137, 196, 181), new(35, 113, 127),
+            new(12, 201, 73),
+            new(231, 42, 118),
+            new(64, 91, 223),
+            new(174, 219, 31),
+            new(93, 17, 186),
+            new(246, 133, 52),
+            new(28, 168, 211),
+            new(157, 76, 9),
+            new(204, 187, 99),
+            new(49, 234, 142),
+            new(119, 58, 247),
+            new(222, 105, 164),
+            new(71, 149, 38),
+            new(188, 26, 214),
+            new(137, 196, 181),
+            new(35, 113, 127),
         ];
         target.BeginDraw();
         SKCanvas canvas = target.Value.Canvas;

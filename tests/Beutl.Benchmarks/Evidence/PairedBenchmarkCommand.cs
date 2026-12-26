@@ -34,15 +34,33 @@ public static class PairedBenchmarkCommand
             string argument = arguments[index];
             switch (argument)
             {
-                case "--baseline-a": baselineA = Next(arguments, ref index); break;
-                case "--feature": feature = Next(arguments, ref index); break;
-                case "--baseline-b": baselineB = Next(arguments, ref index); break;
-                case "--output": output = Next(arguments, ref index); break;
-                case "--primary-case": primaryCase = Next(arguments, ref index); break;
-                case "--comparison-mode": comparisonMode = Next(arguments, ref index); break;
-                case "--control-case": controlCases.Add(Next(arguments, ref index)); break;
-                case "--case": cases.Add(Next(arguments, ref index)); break;
-                case "--bootstrap-iterations": iterations = int.Parse(Next(arguments, ref index)); break;
+                case "--baseline-a":
+                    baselineA = Next(arguments, ref index);
+                    break;
+                case "--feature":
+                    feature = Next(arguments, ref index);
+                    break;
+                case "--baseline-b":
+                    baselineB = Next(arguments, ref index);
+                    break;
+                case "--output":
+                    output = Next(arguments, ref index);
+                    break;
+                case "--primary-case":
+                    primaryCase = Next(arguments, ref index);
+                    break;
+                case "--comparison-mode":
+                    comparisonMode = Next(arguments, ref index);
+                    break;
+                case "--control-case":
+                    controlCases.Add(Next(arguments, ref index));
+                    break;
+                case "--case":
+                    cases.Add(Next(arguments, ref index));
+                    break;
+                case "--bootstrap-iterations":
+                    iterations = int.Parse(Next(arguments, ref index));
+                    break;
                 case "--help" or "-h":
                     Console.WriteLine(Usage);
                     return 0;
@@ -62,8 +80,7 @@ public static class PairedBenchmarkCommand
 
         if (controlCases.Count == 0)
         {
-            controlCases.AddRange(
-            [
+            controlCases.AddRange([
                 "MixedSpatialColor",
                 "MultipleDrawablesTargetDependencies",
                 "NoEffectControl",
@@ -74,17 +91,19 @@ public static class PairedBenchmarkCommand
         PairedBenchmarkManifest manifest;
         try
         {
-            manifest = PairedBenchmarkAnalyzer.Analyze(new PairedBenchmarkAnalysisRequest
-            {
-                BaselineA = PairedBenchmarkRun.FromDirectory("baseline-a", baselineA),
-                Feature = PairedBenchmarkRun.FromDirectory("feature", feature),
-                BaselineB = PairedBenchmarkRun.FromDirectory("baseline-b", baselineB),
-                PrimaryCase = primaryCase,
-                ComparisonMode = comparisonMode,
-                ControlBarrierCases = controlCases,
-                Cases = cases,
-                BootstrapIterations = iterations,
-            });
+            manifest = PairedBenchmarkAnalyzer.Analyze(
+                new PairedBenchmarkAnalysisRequest
+                {
+                    BaselineA = PairedBenchmarkRun.FromDirectory("baseline-a", baselineA),
+                    Feature = PairedBenchmarkRun.FromDirectory("feature", feature),
+                    BaselineB = PairedBenchmarkRun.FromDirectory("baseline-b", baselineB),
+                    PrimaryCase = primaryCase,
+                    ComparisonMode = comparisonMode,
+                    ControlBarrierCases = controlCases,
+                    Cases = cases,
+                    BootstrapIterations = iterations,
+                }
+            );
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
         {
@@ -109,8 +128,9 @@ public static class PairedBenchmarkCommand
         foreach ((string name, PairedBenchmarkCaseResult result) in manifest.Cases)
         {
             Console.WriteLine(
-                $"  {name,-40} ratio={result.MedianRatio:F4} "
-                + $"ci=[{result.ConfidenceInterval95.Lower:F4}, {result.ConfidenceInterval95.Upper:F4}]");
+                $"  {name, -40} ratio={result.MedianRatio:F4} "
+                    + $"ci=[{result.ConfidenceInterval95.Lower:F4}, {result.ConfidenceInterval95.Upper:F4}]"
+            );
         }
 
         return manifest.OverallAcceptancePassed ? 0 : 2;

@@ -11,23 +11,24 @@ public sealed class GeometryContextTests
     [Test]
     public void Edits_BuildTheRecordedPath()
     {
-        AssertPath((context, _) =>
-        {
-            context.FillType = PathFillType.EvenOdd;
-            context.MoveTo(new Point(10, 10));
-            context.LineTo(new Point(60, 12));
-            context.QuadraticTo(new Point(80, 30), new Point(60, 50));
-            context.ConicTo(new Point(40, 70), new Point(20, 50), 0.7f);
-            context.CubicTo(new Point(10, 40), new Point(0, 30), new Point(10, 20));
-            context.ArcTo(new Size(15, 10), 30, true, false, new Point(40, 30));
-            context.Close();
-            // A segment after Close starts its contour from the last move point.
-            context.LineTo(new Point(90, 90));
-            context.MoveTo(new Point(5, 95));
-            // A zero radius degenerates to a line, and so does an arc to the current point.
-            context.ArcTo(new Size(0, 10), 0, false, true, new Point(15, 95));
-            context.ArcTo(new Size(5, 5), 0, false, true, new Point(15, 95));
-        },
+        AssertPath(
+            (context, _) =>
+            {
+                context.FillType = PathFillType.EvenOdd;
+                context.MoveTo(new Point(10, 10));
+                context.LineTo(new Point(60, 12));
+                context.QuadraticTo(new Point(80, 30), new Point(60, 50));
+                context.ConicTo(new Point(40, 70), new Point(20, 50), 0.7f);
+                context.CubicTo(new Point(10, 40), new Point(0, 30), new Point(10, 20));
+                context.ArcTo(new Size(15, 10), 30, true, false, new Point(40, 30));
+                context.Close();
+                // A segment after Close starts its contour from the last move point.
+                context.LineTo(new Point(90, 90));
+                context.MoveTo(new Point(5, 95));
+                // A zero radius degenerates to a line, and so does an arc to the current point.
+                context.ArcTo(new Size(0, 10), 0, false, true, new Point(15, 95));
+                context.ArcTo(new Size(5, 5), 0, false, true, new Point(15, 95));
+            },
             """
             fillType=EvenOdd
             points=18
@@ -49,28 +50,30 @@ public sealed class GeometryContextTests
             [11] Line {X=5, Y=95} {X=15, Y=95}
             [12] Line {X=15, Y=95} {X=15, Y=95}
             [13] Done
-            """);
+            """
+        );
     }
 
     [Test]
     public void ReadsBetweenEdits_ObserveCurrentState()
     {
-        AssertPath((context, probe) =>
-        {
-            Observe(context, probe);
-            context.FillType = PathFillType.EvenOdd;
-            context.MoveTo(new Point(4, 8));
-            Observe(context, probe);
-            context.CubicTo(new Point(20, 0), new Point(30, 4), new Point(34, 12));
-            Observe(context, probe);
-            // RoundedRectGeometry places each corner arc relative to where the previous segment ended.
-            context.ArcTo(new Size(6, 6), 0, false, true, new Point(4, 4) + context.LastPoint);
-            Observe(context, probe);
-            context.Close();
-            Observe(context, probe);
-            context.Clear();
-            Observe(context, probe);
-        },
+        AssertPath(
+            (context, probe) =>
+            {
+                Observe(context, probe);
+                context.FillType = PathFillType.EvenOdd;
+                context.MoveTo(new Point(4, 8));
+                Observe(context, probe);
+                context.CubicTo(new Point(20, 0), new Point(30, 4), new Point(34, 12));
+                Observe(context, probe);
+                // RoundedRectGeometry places each corner arc relative to where the previous segment ended.
+                context.ArcTo(new Size(6, 6), 0, false, true, new Point(4, 4) + context.LastPoint);
+                Observe(context, probe);
+                context.Close();
+                Observe(context, probe);
+                context.Clear();
+                Observe(context, probe);
+            },
             """
             fillType=Winding
             points=0
@@ -87,24 +90,26 @@ public sealed class GeometryContextTests
                 "fill=EvenOdd last=(38, 16) bounds=(4, 3.6393204, 34, 12.36068)",
                 "fill=EvenOdd last=(38, 16) bounds=(4, 3.6393204, 34, 12.36068)",
                 "fill=Winding last=(0, 0) bounds=(0, 0, 0, 0)",
-            ]);
+            ]
+        );
     }
 
     [Test]
     public void TransformBetweenEdits_ContinuesFromTheTransformedGeometry()
     {
-        AssertPath((context, probe) =>
-        {
-            context.FillType = PathFillType.EvenOdd;
-            context.MoveTo(new Point(0, 0));
-            context.LineTo(new Point(10, 0));
-            context.Transform(Matrix.CreateScale(2, 3) * Matrix.CreateTranslation(5, 7));
-            Observe(context, probe);
-            context.LineTo(new Point(10, 10));
-            context.Close();
-            context.Transform(Matrix.CreateRotation(0.5f));
-            Observe(context, probe);
-        },
+        AssertPath(
+            (context, probe) =>
+            {
+                context.FillType = PathFillType.EvenOdd;
+                context.MoveTo(new Point(0, 0));
+                context.LineTo(new Point(10, 0));
+                context.Transform(Matrix.CreateScale(2, 3) * Matrix.CreateTranslation(5, 7));
+                Observe(context, probe);
+                context.LineTo(new Point(10, 10));
+                context.Close();
+                context.Transform(Matrix.CreateRotation(0.5f));
+                Observe(context, probe);
+            },
             """
             fillType=EvenOdd
             points=3
@@ -121,21 +126,23 @@ public sealed class GeometryContextTests
             [
                 "fill=EvenOdd last=(25, 7) bounds=(5, 7, 20, 0)",
                 "fill=EvenOdd last=(3.9815702, 13.570081) bounds=(1.0319338, 8.540205, 17.551651, 9.5885105)",
-            ]);
+            ]
+        );
     }
 
     [Test]
     public void EditsAfterReadingNativeObject_ContinueFromIt()
     {
-        AssertPath((context, probe) =>
-        {
-            context.MoveTo(new Point(1, 2));
-            context.LineTo(new Point(30, 2));
-            probe.Observed.Add($"points={probe.NativeObject().PointCount}");
-            context.LineTo(new Point(30, 40));
-            context.Close();
-            probe.Observed.Add($"points={probe.NativeObject().PointCount}");
-        },
+        AssertPath(
+            (context, probe) =>
+            {
+                context.MoveTo(new Point(1, 2));
+                context.LineTo(new Point(30, 2));
+                probe.Observed.Add($"points={probe.NativeObject().PointCount}");
+                context.LineTo(new Point(30, 40));
+                context.Close();
+                probe.Observed.Add($"points={probe.NativeObject().PointCount}");
+            },
             """
             fillType=Winding
             points=3
@@ -149,24 +156,23 @@ public sealed class GeometryContextTests
             [3] Close
             [4] Done
             """,
-            [
-                "points=2",
-                "points=3",
-            ]);
+            ["points=2", "points=3"]
+        );
     }
 
     [Test]
     public void EditsMadeThroughNativeObject_AreKept()
     {
-        AssertPath((context, probe) =>
-        {
-            context.MoveTo(new Point(1, 2));
-            context.LineTo(new Point(30, 2));
+        AssertPath(
+            (context, probe) =>
+            {
+                context.MoveTo(new Point(1, 2));
+                context.LineTo(new Point(30, 2));
 #pragma warning disable CS0618 // A caller holding the path can still edit it through SKPath's obsolete API.
-            probe.NativeObject().AddRect(SKRect.Create(40, 40, 10, 10));
+                probe.NativeObject().AddRect(SKRect.Create(40, 40, 10, 10));
 #pragma warning restore CS0618
-            context.LineTo(new Point(30, 40));
-        },
+                context.LineTo(new Point(30, 40));
+            },
             """
             fillType=Winding
             points=8
@@ -184,7 +190,8 @@ public sealed class GeometryContextTests
             [7] Move {X=40, Y=40}
             [8] Line {X=40, Y=40} {X=30, Y=40}
             [9] Done
-            """);
+            """
+        );
     }
 
     [Test]
@@ -194,13 +201,14 @@ public sealed class GeometryContextTests
         ovalBuilder.AddOval(SKRect.Create(20, 20, 30, 10));
         using SKPath oval = ovalBuilder.Detach();
 
-        AssertPath((context, probe) =>
-        {
-            context.MoveTo(new Point(0, 0));
-            context.LineTo(new Point(5, 5));
-            probe.AddPath(oval);
-            context.LineTo(new Point(50, 50));
-        },
+        AssertPath(
+            (context, probe) =>
+            {
+                context.MoveTo(new Point(0, 0));
+                context.LineTo(new Point(5, 5));
+                probe.AddPath(oval);
+                context.LineTo(new Point(50, 50));
+            },
             """
             fillType=Winding
             points=13
@@ -219,7 +227,8 @@ public sealed class GeometryContextTests
             [8] Move {X=50, Y=25}
             [9] Line {X=50, Y=25} {X=50, Y=50}
             [10] Done
-            """);
+            """
+        );
     }
 
     [Test]
@@ -302,7 +311,8 @@ public sealed class GeometryContextTests
     private static void AssertPath(
         Action<IGeometryContext, Probe> edit,
         string expectedPath,
-        string[]? expectedObservations = null)
+        string[]? expectedObservations = null
+    )
     {
         using var context = new GeometryContext();
         var probe = new Probe(() => context.NativeObject, context.AddPath, []);
@@ -311,7 +321,10 @@ public sealed class GeometryContextTests
         Assert.Multiple(() =>
         {
             Assert.That(probe.Observed, Is.EqualTo(expectedObservations ?? []));
-            Assert.That(string.Join('\n', GeometryPathSnapshot.Describe(context.NativeObject)), Is.EqualTo(expectedPath.ReplaceLineEndings("\n")));
+            Assert.That(
+                string.Join('\n', GeometryPathSnapshot.Describe(context.NativeObject)),
+                Is.EqualTo(expectedPath.ReplaceLineEndings("\n"))
+            );
         });
     }
 
@@ -320,9 +333,9 @@ public sealed class GeometryContextTests
         Point last = context.LastPoint;
         Rect bounds = context.Bounds;
         probe.Observed.Add(
-            $"fill={context.FillType} last=({last.X}, {last.Y}) bounds=({bounds.X}, {bounds.Y}, {bounds.Width}, {bounds.Height})");
+            $"fill={context.FillType} last=({last.X}, {last.Y}) bounds=({bounds.X}, {bounds.Y}, {bounds.Width}, {bounds.Height})"
+        );
     }
 
     private sealed record Probe(Func<SKPath> NativeObject, Action<SKPath> AddPath, List<string> Observed);
-
 }

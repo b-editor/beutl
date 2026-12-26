@@ -12,17 +12,20 @@ public sealed partial class BrowserSettingsPage : UserControl
 {
     private async void OnUpdateFiltersClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is BrowserSettingsPageViewModel vm) await vm.UpdateFiltersAsync();
+        if (DataContext is BrowserSettingsPageViewModel vm)
+            await vm.UpdateFiltersAsync();
     }
 
     private readonly NativeWebView? _cookieWebView;
 
-    public BrowserSettingsPage() : this(() => WebBrowserTabView.GetWebViewAvailability().IsAvailable) { }
+    public BrowserSettingsPage()
+        : this(() => WebBrowserTabView.GetWebViewAvailability().IsAvailable) { }
 
     internal BrowserSettingsPage(Func<bool> isWebViewAvailable)
     {
         InitializeComponent();
-        if (!isWebViewAvailable()) return;
+        if (!isWebViewAvailable())
+            return;
         // A hidden control initializes the same persistent profile even after the last tab closes.
         // NativeWebView initializes on visual attachment, independently of IsVisible.
         _cookieWebView = new NativeWebView { Source = WebBrowserTabViewModel.BlankPage, IsVisible = false };
@@ -34,19 +37,23 @@ public sealed partial class BrowserSettingsPage : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (_cookieWebView != null) BrowserWebViewRegistry.Register(_cookieWebView);
+        if (_cookieWebView != null)
+            BrowserWebViewRegistry.Register(_cookieWebView);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (_cookieWebView != null) BrowserWebViewRegistry.Unregister(_cookieWebView);
+        if (_cookieWebView != null)
+            BrowserWebViewRegistry.Unregister(_cookieWebView);
         base.OnDetachedFromVisualTree(e);
     }
 
     private void OnClearHistoryClick(object? sender, RoutedEventArgs e) =>
         (DataContext as BrowserSettingsPageViewModel)?.ClearHistory();
+
     private async void OnClearCookiesClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is BrowserSettingsPageViewModel vm) await vm.ClearCookiesAsync();
+        if (DataContext is BrowserSettingsPageViewModel vm)
+            await vm.ClearCookiesAsync();
     }
 }

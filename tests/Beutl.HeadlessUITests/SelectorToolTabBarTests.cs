@@ -76,7 +76,7 @@ public class SelectorToolTabBarTests
         {
             Width = width,
             Height = 360,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -143,11 +143,16 @@ public class SelectorToolTabBarTests
             Assert.That(audio.FftSize.Value, Is.EqualTo(1024));
             audioSettings.Flyout.Hide();
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         void Click(Control control)
         {
-            Point center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+            Point center = control
+                .TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!
+                .Value;
             window.MouseDown(center, MouseButton.Left);
             window.MouseUp(center, MouseButton.Left);
             HeadlessTestHelpers.Settle();
@@ -159,8 +164,11 @@ public class SelectorToolTabBarTests
             HeadlessTestHelpers.Render();
             ToolTabBar bar = view.FindControl<ToolTabBar>("ToolBar")!;
             Assert.That(bar.Bounds.Height, Is.GreaterThanOrEqualTo(bar.MinHeight), name);
-            foreach (Control control in bar.GetLogicalDescendants().OfType<Control>()
-                         .Where(c => c.IsEffectivelyVisible && c is ComboBox or Button))
+            foreach (
+                Control control in bar.GetLogicalDescendants()
+                    .OfType<Control>()
+                    .Where(c => c.IsEffectivelyVisible && c is ComboBox or Button)
+            )
             {
                 Point position = control.TranslatePoint(default, bar)!.Value;
                 Assert.Multiple(() =>
@@ -172,7 +180,8 @@ public class SelectorToolTabBarTests
                     Assert.That(position.Y + control.Bounds.Height, Is.LessThanOrEqualTo(bar.Bounds.Height), name);
                 });
             }
-            if (Environment.GetEnvironmentVariable("BEUTL_SELECTOR_BAR_CAPTURE") is not { Length: > 0 } directory) return;
+            if (Environment.GetEnvironmentVariable("BEUTL_SELECTOR_BAR_CAPTURE") is not { Length: > 0 } directory)
+                return;
             Directory.CreateDirectory(directory);
             using var image = window.CaptureRenderedFrame();
             image?.Save(Path.Combine(directory, $"{name}-{width}-{light}.png"), PngBitmapEncoderOptions.Default);

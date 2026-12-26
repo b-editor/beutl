@@ -8,7 +8,13 @@ internal readonly record struct TextPartIndices(int Character, int Word, int Lin
 internal readonly record struct TextPartCounts(int Characters, int Words, int Lines);
 
 internal readonly record struct TextPartPlacement(
-    TextPartIndices Indices, Point Anchor, float Distance, float LineLength, float LineOffset, bool Sideways);
+    TextPartIndices Indices,
+    Point Anchor,
+    float Distance,
+    float LineLength,
+    float LineOffset,
+    bool Sideways
+);
 
 // Retained by render fragments. It must not hold the disposable runs or their glyph geometry.
 internal sealed class TextPartPositions(TextPartPlacement[] characters, TextAlignment alignment)
@@ -22,7 +28,12 @@ internal sealed class TextPartLayout
     internal readonly record struct Run(FormattedText Text, Matrix Transform, TextPartIndices[] Glyphs);
 
     private TextPartLayout(
-        List<Run> runs, TextPartPositions positions, TextPartCounts counts, WritingMode writingMode, int revision)
+        List<Run> runs,
+        TextPartPositions positions,
+        TextPartCounts counts,
+        WritingMode writingMode,
+        int revision
+    )
     {
         Runs = runs;
         Positions = positions;
@@ -41,12 +52,17 @@ internal sealed class TextPartLayout
 
     public int Revision { get; }
 
-    public TextPartTag CreateTag(long occurrence, TextPartIndices indices)
-        => new(occurrence, Revision, indices, Counts, WritingMode) { Positions = Positions };
+    public TextPartTag CreateTag(long occurrence, TextPartIndices indices) =>
+        new(occurrence, Revision, indices, Counts, WritingMode) { Positions = Positions };
 
     public static TextPartLayout Create(
-        TextElements elements, VerticalTextLayout? verticalLayout, WritingMode writingMode,
-        TextAlignment alignment, float width, int revision)
+        TextElements elements,
+        VerticalTextLayout? verticalLayout,
+        WritingMode writingMode,
+        TextAlignment alignment,
+        float width,
+        int revision
+    )
     {
         var runs = new List<Run>();
         var characters = new List<TextPartPlacement>();
@@ -104,10 +120,22 @@ internal sealed class TextPartLayout
             }
         }
 
-        return new TextPartLayout(runs, new TextPartPositions(characters.ToArray(), alignment),
-            new TextPartCounts(characters.Count, words, lines), writingMode, revision);
+        return new TextPartLayout(
+            runs,
+            new TextPartPositions(characters.ToArray(), alignment),
+            new TextPartCounts(characters.Count, words, lines),
+            writingMode,
+            revision
+        );
 
-        void AddRun(FormattedText run, Matrix transform, float advance, float lineLength, float lineOffset, ref int word)
+        void AddRun(
+            FormattedText run,
+            Matrix transform,
+            float advance,
+            float lineLength,
+            float lineOffset,
+            ref int word
+        )
         {
             ReadOnlySpan<char> text = run.Text.AsSpan();
             ReadOnlySpan<FormattedText.GlyphPart> glyphs = run.GetGlyphParts();
@@ -118,7 +146,12 @@ internal sealed class TextPartLayout
                 float start = MathF.Min(glyph.AdvanceStart, glyph.AdvanceEnd);
                 float end = MathF.Max(glyph.AdvanceStart, glyph.AdvanceEnd);
                 cluster = cluster.HasGlyph
-                    ? (true, cluster.HasInk || glyph.HasInk, MathF.Min(cluster.Start, start), MathF.Max(cluster.End, end))
+                    ? (
+                        true,
+                        cluster.HasInk || glyph.HasInk,
+                        MathF.Min(cluster.Start, start),
+                        MathF.Max(cluster.End, end)
+                    )
                     : (true, glyph.HasInk, start, end);
             }
 
@@ -138,8 +171,16 @@ internal sealed class TextPartLayout
                 {
                     float middle = cluster.Start + (cluster.End - cluster.Start) / 2;
                     Point anchor = run.Orientation == TextRunOrientation.Upright ? new(0, middle) : new(middle, 0);
-                    characters.Add(new TextPartPlacement(sourceIndices[offset], anchor * transform,
-                        advance + middle, lineLength, lineOffset, run.Orientation == TextRunOrientation.Sideways));
+                    characters.Add(
+                        new TextPartPlacement(
+                            sourceIndices[offset],
+                            anchor * transform,
+                            advance + middle,
+                            lineLength,
+                            lineOffset,
+                            run.Orientation == TextRunOrientation.Sideways
+                        )
+                    );
                 }
             }
 

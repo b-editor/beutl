@@ -45,11 +45,16 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         _permissionMode = PermissionModes.First(item => item.Mode == host.DefaultPermissionMode);
         var scene = editor.Object as Scene;
         _sceneName = scene?.Name.Value;
-        scene?.Name.GetObservable().Subscribe(name => Post(() =>
-        {
-            _sceneName = name;
-            Notify(nameof(SceneContextTooltip));
-        })).DisposeWith(_subscriptions);
+        scene
+            ?.Name.GetObservable()
+            .Subscribe(name =>
+                Post(() =>
+                {
+                    _sceneName = name;
+                    Notify(nameof(SceneContextTooltip));
+                })
+            )
+            .DisposeWith(_subscriptions);
         Threads = new ReadOnlyObservableCollection<AgentThreadMetadata>(_threads);
         Attachments = new ReadOnlyObservableCollection<AgentAttachment>(_attachments);
         Notes = new ReadOnlyObservableCollection<AgentReviewNoteItem>(_notes);
@@ -69,12 +74,16 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         host.Runtime.NodeStatusChanged += OnNodeStatusChanged;
         _usageTimer.Tick += (_, _) => UpdateUsage();
         Disposable.Create(() => host.RuntimeSettingsChanged -= OnRuntimeSettingsChanged).DisposeWith(_subscriptions);
-        Disposable.Create(() => host.Runtime.ComposerSuggestionsChanged -= OnComposerSuggestionsChanged).DisposeWith(_subscriptions);
+        Disposable
+            .Create(() => host.Runtime.ComposerSuggestionsChanged -= OnComposerSuggestionsChanged)
+            .DisposeWith(_subscriptions);
         Disposable.Create(() => host.Runtime.UsageLimitsChanged -= OnUsageLimitsChanged).DisposeWith(_subscriptions);
         Disposable.Create(() => host.ThreadSessions.UsageNoticeClosed -= UpdateUsage).DisposeWith(_subscriptions);
         Disposable.Create(() => host.Runtime.NodeStatusChanged -= OnNodeStatusChanged).DisposeWith(_subscriptions);
         UpdateNodeNotice();
-        host.FollowLiveMcpEdits.GetObservable().Subscribe(_ => Post(() => Notify(nameof(FollowLiveMcpEdits)))).DisposeWith(_subscriptions);
+        host.FollowLiveMcpEdits.GetObservable()
+            .Subscribe(_ => Post(() => Notify(nameof(FollowLiveMcpEdits))))
+            .DisposeWith(_subscriptions);
         IsSelected.Subscribe(OnTabSelectionChanged).DisposeWith(_subscriptions);
         IsSelected.Skip(1).Subscribe(_ => UpdateReviewSession()).DisposeWith(_subscriptions);
         host.TurnHistoryChanged += OnTurnHistoryChanged;
@@ -88,9 +97,10 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     public ReadOnlyObservableCollection<AgentThreadMetadata> Threads { get; }
     public ReadOnlyObservableCollection<AgentTimelineItemViewModel> Timeline { get; }
     public ReadOnlyObservableCollection<AgentAttachment> Attachments { get; }
-    public string SceneContextTooltip => string.IsNullOrWhiteSpace(_sceneName)
-        ? AgentStrings.SceneContextTooltip
-        : $"{_sceneName} · {AgentStrings.SceneContextTooltip}";
+    public string SceneContextTooltip =>
+        string.IsNullOrWhiteSpace(_sceneName)
+            ? AgentStrings.SceneContextTooltip
+            : $"{_sceneName} · {AgentStrings.SceneContextTooltip}";
 
     public IReadOnlyList<AgentPermissionChoiceItem> PermissionModes { get; } = AgentPermissionChoiceItem.CreateAll();
 
@@ -98,7 +108,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     [
         new(AgentStrings.StarterReviewFrame, AgentStrings.StarterReviewFramePrompt, Icon.Image),
         new(AgentStrings.StarterSuggestCuts, AgentStrings.StarterSuggestCutsPrompt, Icon.Cut),
-        new(AgentStrings.StarterRefineTitle, AgentStrings.StarterRefineTitlePrompt, Icon.TextEditStyle)
+        new(AgentStrings.StarterRefineTitle, AgentStrings.StarterRefineTitlePrompt, Icon.TextEditStyle),
     ];
 
     public AgentThreadMetadata? SelectedThread => _selectedThread;
@@ -123,7 +133,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
                 nameof(CanRegenerateTitle),
                 nameof(ProviderName),
                 nameof(ProviderStatusLabel),
-                nameof(ModelPickerTooltip));
+                nameof(ModelPickerTooltip)
+            );
             UpdateDiagnostic();
             ResetComposerSuggestions();
             UpdateUsage();
@@ -146,8 +157,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     public bool HasSetupProviders => SetupProviders.Count > 0;
 
     public string ProviderName => SelectedProvider?.Name ?? AgentStrings.Provider;
-    public string ProviderStatusLabel => SelectedProvider is { } provider
-        ? $"{provider.Name} · {provider.Availability}" : AgentStrings.NoProvider;
+    public string ProviderStatusLabel =>
+        SelectedProvider is { } provider ? $"{provider.Name} · {provider.Availability}" : AgentStrings.NoProvider;
 
     public AgentPermissionChoiceItem SelectedPermissionMode => _permissionMode;
 
@@ -166,18 +177,21 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     public bool CanConfigure => CanManage && (_controller?.CanConfigure ?? true);
     public bool CanChooseModel => CanConfigure && SelectedProvider is not null;
 
-    public Task InitializeAsync() => _initialization ??= ManageAsync(async ct =>
-    {
-        var probe = RefreshProvidersAsync();
-        var list = _host.Runtime.ListThreadsAsync(_projectPath, ct);
-        await Task.WhenAll(probe, list);
+    public Task InitializeAsync() =>
+        _initialization ??= ManageAsync(async ct =>
+        {
+            var probe = RefreshProvidersAsync();
+            var list = _host.Runtime.ListThreadsAsync(_projectPath, ct);
+            await Task.WhenAll(probe, list);
 
-        var threads = await list;
-        var thread = _restoreNewThread ? null
-            : threads.FirstOrDefault(thread => thread.Id == _restoredThreadId) ?? threads.FirstOrDefault(thread => !thread.IsArchived);
-        ReplaceThreads(threads);
-        await LoadThreadAsync(thread, ct);
-    });
+            var threads = await list;
+            var thread = _restoreNewThread
+                ? null
+                : threads.FirstOrDefault(thread => thread.Id == _restoredThreadId)
+                    ?? threads.FirstOrDefault(thread => !thread.IsArchived);
+            ReplaceThreads(threads);
+            await LoadThreadAsync(thread, ct);
+        });
 
     private void ReplaceThreads(IReadOnlyList<AgentThreadMetadata> threads)
     {
@@ -207,25 +221,31 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             else
                 await ManageAsync(token => LoadThreadAsync(current, token));
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
         {
             ReportError(ex);
         }
     }
 
-    public Task NewThreadAsync() => ManageAsync(async ct =>
-    {
-        await LoadThreadAsync(null, ct);
-        ReplaceThreads(await _host.Runtime.ListThreadsAsync(_projectPath, ct));
-    });
+    public Task NewThreadAsync() =>
+        ManageAsync(async ct =>
+        {
+            await LoadThreadAsync(null, ct);
+            ReplaceThreads(await _host.Runtime.ListThreadsAsync(_projectPath, ct));
+        });
 
-    internal Task SelectThreadAsync(AgentThreadMetadata thread)
-        => ManageAsync(ct => LoadThreadAsync(_threads.FirstOrDefault(item => item.Id == thread.Id) ?? thread, ct, markRead: true));
+    internal Task SelectThreadAsync(AgentThreadMetadata thread) =>
+        ManageAsync(ct =>
+            LoadThreadAsync(_threads.FirstOrDefault(item => item.Id == thread.Id) ?? thread, ct, markRead: true)
+        );
 
-    private async Task LoadThreadAsync(AgentThreadMetadata? thread, CancellationToken ct, bool sendingDraft = false, bool markRead = false)
+    private async Task LoadThreadAsync(
+        AgentThreadMetadata? thread,
+        CancellationToken ct,
+        bool sendingDraft = false,
+        bool markRead = false
+    )
     {
         if (_draftLoaded && thread?.Id == _selectedThread?.Id)
         {
@@ -324,48 +344,57 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             nameof(ThreadTitle),
             nameof(ThreadPickerTooltip),
             nameof(ThreadPinLabel),
-            nameof(ThreadArchiveLabel));
+            nameof(ThreadArchiveLabel)
+        );
         NotifyAvailability();
     }
 
-    internal Task RenameThreadAsync(AgentThreadMetadata thread, string name, bool isAutomatic = false) => ManageAsync(async ct =>
-    {
-        if (string.IsNullOrWhiteSpace(name))
-            return;
-        var renamed = await _host.Runtime.RenameThreadAsync(_projectPath, thread.Id, name.Trim(), ct, isAutomatic);
-        ReplaceThread(renamed);
-    });
-
-    internal Task DeleteThreadAsync(AgentThreadMetadata thread) => ManageAsync(async ct =>
-    {
-        var controller = _sessions.GetOrCreate(_host, thread.Id);
-        if (!controller.TryBeginConfiguration())
-            return;
-        try
+    internal Task RenameThreadAsync(AgentThreadMetadata thread, string name, bool isAutomatic = false) =>
+        ManageAsync(async ct =>
         {
-            AgentDraft? draft = null;
+            if (string.IsNullOrWhiteSpace(name))
+                return;
+            var renamed = await _host.Runtime.RenameThreadAsync(_projectPath, thread.Id, name.Trim(), ct, isAutomatic);
+            ReplaceThread(renamed);
+        });
+
+    internal Task DeleteThreadAsync(AgentThreadMetadata thread) =>
+        ManageAsync(async ct =>
+        {
+            var controller = _sessions.GetOrCreate(_host, thread.Id);
+            if (!controller.TryBeginConfiguration())
+                return;
             try
             {
-                draft = (await _sessions.LoadDraftAsync(thread.Id, ct)).Draft;
+                AgentDraft? draft = null;
+                try
+                {
+                    draft = (await _sessions.LoadDraftAsync(thread.Id, ct)).Draft;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+                {
+                    s_logger.LogWarning(
+                        ex,
+                        "Could not read the draft of an agent thread being deleted; its files stay."
+                    );
+                }
+                await _host.Runtime.DeleteThreadAsync(_projectPath, thread.Id, ct);
+                await _sessions.RemoveAsync(thread.Id);
+                // The thread's unsent draft goes with it, and so do the files the composer saved for that draft.
+                foreach (
+                    string path in (draft?.Attachments ?? [])
+                        .Select(file => file.Path)
+                        .Concat((draft?.Notes ?? []).Select(note => note.ImagePath).OfType<string>())
+                )
+                    DeleteUnsentAttachment(path);
+                if (_selectedThread?.Id == thread.Id)
+                    await LoadThreadAsync(RecentThreads.FirstOrDefault()?.Thread, ct);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            finally
             {
-                s_logger.LogWarning(ex, "Could not read the draft of an agent thread being deleted; its files stay.");
+                controller.EndConfiguration();
             }
-            await _host.Runtime.DeleteThreadAsync(_projectPath, thread.Id, ct);
-            await _sessions.RemoveAsync(thread.Id);
-            // The thread's unsent draft goes with it, and so do the files the composer saved for that draft.
-            foreach (string path in (draft?.Attachments ?? []).Select(file => file.Path)
-                .Concat((draft?.Notes ?? []).Select(note => note.ImagePath).OfType<string>()))
-                DeleteUnsentAttachment(path);
-            if (_selectedThread?.Id == thread.Id)
-                await LoadThreadAsync(RecentThreads.FirstOrDefault()?.Thread, ct);
-        }
-        finally
-        {
-            controller.EndConfiguration();
-        }
-    });
+        });
 
     internal Task SetPermissionModeAsync(AgentPermissionChoiceItem choice)
     {
@@ -377,7 +406,9 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             SetPermissionMode(choice);
             return Task.CompletedTask;
         }
-        return ConfigureThreadAsync((controller, ct) => _host.Runtime.SetPermissionModeAsync(_projectPath, controller.ThreadId, choice.Mode, ct));
+        return ConfigureThreadAsync(
+            (controller, ct) => _host.Runtime.SetPermissionModeAsync(_projectPath, controller.ThreadId, choice.Mode, ct)
+        );
     }
 
     private void SetPermissionMode(AgentPermissionChoiceItem mode)
@@ -386,19 +417,22 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         Notify(nameof(SelectedPermissionMode), nameof(PermissionModeTooltip));
     }
 
-    private Task ConfigureThreadAsync(Func<AgentThreadController, CancellationToken, Task<AgentThreadMetadata>> configure) => ManageAsync(async ct =>
-    {
-        if (_controller is not { } controller || !controller.TryBeginConfiguration())
-            return;
-        try
+    private Task ConfigureThreadAsync(
+        Func<AgentThreadController, CancellationToken, Task<AgentThreadMetadata>> configure
+    ) =>
+        ManageAsync(async ct =>
         {
-            ReplaceThread(await configure(controller, ct));
-        }
-        finally
-        {
-            controller.EndConfiguration();
-        }
-    });
+            if (_controller is not { } controller || !controller.TryBeginConfiguration())
+                return;
+            try
+            {
+                ReplaceThread(await configure(controller, ct));
+            }
+            finally
+            {
+                controller.EndConfiguration();
+            }
+        });
 
     private void ReplaceThread(AgentThreadMetadata thread) => _sessions.PublishMetadata(thread);
 
@@ -412,10 +446,12 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             _restoredNewThreadDraftKey = _restoreNewThread ? id : null;
             _restoredThreadId = Guid.TryParse(id, out Guid parsed) ? parsed : null;
         }
-        if (_restoredNewThreadDraftKey is null
+        if (
+            _restoredNewThreadDraftKey is null
             && json["AgentNewThreadDraftKey"] is JsonValue draftKeyValue
             && draftKeyValue.TryGetValue(out string? savedDraftKey)
-            && AgentProjectThreadSessions.IsNewThreadDraftKey(savedDraftKey))
+            && AgentProjectThreadSessions.IsNewThreadDraftKey(savedDraftKey)
+        )
         {
             _restoredNewThreadDraftKey = savedDraftKey;
         }
@@ -423,9 +459,15 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         {
             foreach (var node in sections.OfType<JsonObject>())
             {
-                if (node["ThreadId"] is JsonValue thread && thread.TryGetValue(out Guid threadId)
-                    && node["TurnId"] is JsonValue turn && turn.TryGetValue(out Guid turnId)
-                    && node["Segment"] is JsonValue segment && segment.TryGetValue(out int index) && index >= 0)
+                if (
+                    node["ThreadId"] is JsonValue thread
+                    && thread.TryGetValue(out Guid threadId)
+                    && node["TurnId"] is JsonValue turn
+                    && turn.TryGetValue(out Guid turnId)
+                    && node["Segment"] is JsonValue segment
+                    && segment.TryGetValue(out int index)
+                    && index >= 0
+                )
                     _expandedWork.Add((threadId, turnId, index));
             }
         }
@@ -445,7 +487,14 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         {
             var sections = new JsonArray();
             foreach (var (threadId, turnId, segment) in _expandedWork)
-                sections.Add(new JsonObject { ["ThreadId"] = threadId, ["TurnId"] = turnId, ["Segment"] = segment });
+                sections.Add(
+                    new JsonObject
+                    {
+                        ["ThreadId"] = threadId,
+                        ["TurnId"] = turnId,
+                        ["Segment"] = segment,
+                    }
+                );
             json["AgentExpandedWork"] = sections;
         }
     }
@@ -496,9 +545,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             NotifyAvailability();
             await operation(ct);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
         {
             ReportError(ex);
@@ -541,7 +588,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             nameof(CanManageContext),
             nameof(IsRunning),
             nameof(ShowEmptyState),
-            nameof(CanStop));
+            nameof(CanStop)
+        );
         NotifyPlaceholder();
         NotifySendActions();
         NotifyQueue();
@@ -549,31 +597,57 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         UpdateUsage();
     }
 
-    private void Post(Action callback) => Dispatcher.UIThread.Post(() =>
-    {
-        if (!_disposed)
-            callback();
-    }, DispatcherPriority.Normal);
+    private void Post(Action callback) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (!_disposed)
+                    callback();
+            },
+            DispatcherPriority.Normal
+        );
 }
 
-internal sealed record AgentProviderChoice(AgentProviderDescriptor Descriptor, bool IsAvailable, string? CliVersion, AgentDiagnostic? Diagnostic)
+internal sealed record AgentProviderChoice(
+    AgentProviderDescriptor Descriptor,
+    bool IsAvailable,
+    string? CliVersion,
+    AgentDiagnostic? Diagnostic
+)
 {
     public string Name => Descriptor.DisplayName;
-    public string Availability => Diagnostic?.Kind == AgentDiagnosticKind.OutdatedCli
-        ? string.Format(AgentStrings.ProviderOutdatedVersion, CliVersion)
+    public string Availability =>
+        Diagnostic?.Kind == AgentDiagnosticKind.OutdatedCli
+            ? string.Format(AgentStrings.ProviderOutdatedVersion, CliVersion)
         : CliVersion is { } version ? string.Format(AgentStrings.ProviderAvailableVersion, version)
-        : IsAvailable ? AgentStrings.ProviderAvailable : AgentStrings.ProviderUnavailable;
+        : IsAvailable ? AgentStrings.ProviderAvailable
+        : AgentStrings.ProviderUnavailable;
 }
 
 internal sealed record AgentPermissionChoiceItem(AgentPermissionMode Mode, string Label, string Description, Icon Icon)
 {
     public static AgentPermissionChoiceItem[] CreateAll() =>
-    [
-        new(AgentPermissionMode.Supervised, AgentStrings.Supervised, AgentStrings.SupervisedDescription, Icon.ShieldLock),
-        new(AgentPermissionMode.AutoAcceptEdits, AgentStrings.AutoAcceptEdits, AgentStrings.AutoAcceptEditsDescription, Icon.ShieldTask),
-        new(AgentPermissionMode.Auto, AgentStrings.Auto, AgentStrings.AutoDescription, Icon.ShieldCheckmark),
-        new(AgentPermissionMode.FullAccess, AgentStrings.FullAccess, AgentStrings.FullAccessDescription, Icon.ShieldProhibited)
-    ];
+        [
+            new(
+                AgentPermissionMode.Supervised,
+                AgentStrings.Supervised,
+                AgentStrings.SupervisedDescription,
+                Icon.ShieldLock
+            ),
+            new(
+                AgentPermissionMode.AutoAcceptEdits,
+                AgentStrings.AutoAcceptEdits,
+                AgentStrings.AutoAcceptEditsDescription,
+                Icon.ShieldTask
+            ),
+            new(AgentPermissionMode.Auto, AgentStrings.Auto, AgentStrings.AutoDescription, Icon.ShieldCheckmark),
+            new(
+                AgentPermissionMode.FullAccess,
+                AgentStrings.FullAccess,
+                AgentStrings.FullAccessDescription,
+                Icon.ShieldProhibited
+            ),
+        ];
 }
 
 internal sealed record AgentStarterPrompt(string Label, string Prompt, Icon Icon);

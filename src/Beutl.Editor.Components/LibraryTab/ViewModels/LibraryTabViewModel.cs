@@ -33,19 +33,28 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
     private readonly IServiceProvider? _editor;
 
     public LibraryTabViewModel(IServiceProvider editor)
-        : this(editor.GetRequiredService<Beutl.Media.FontManager>(), editor.GetRequiredService<LibraryService>(), editor.GetRequiredService<GlobalConfiguration>().EditorConfig, editor)
-    {
-    }
+        : this(
+            editor.GetRequiredService<Beutl.Media.FontManager>(),
+            editor.GetRequiredService<LibraryService>(),
+            editor.GetRequiredService<GlobalConfiguration>().EditorConfig,
+            editor
+        ) { }
 
     // The editor gives the gallery's thumbnails the frame its preview shows; without one they show the samples.
-    public LibraryTabViewModel(Beutl.Media.FontManager fonts, LibraryService libraryService, EditorConfig configuration, IServiceProvider? editor = null)
+    public LibraryTabViewModel(
+        Beutl.Media.FontManager fonts,
+        LibraryService libraryService,
+        EditorConfig configuration,
+        IServiceProvider? editor = null
+    )
     {
         _libraryService = libraryService;
         _configuration = configuration;
         _editor = editor;
         _lifetimeToken = _lifetimeCancellation.Token;
         _preview = LibraryPreviewCapture.Create(editor);
-        SceneRenderServices renderServices = editor?.GetService(typeof(SceneRenderServices)) as SceneRenderServices
+        SceneRenderServices renderServices =
+            editor?.GetService(typeof(SceneRenderServices)) as SceneRenderServices
             ?? new SceneRenderServices(fonts, ExtensionGuard.FindService<DecoderRegistry>(editor));
         Thumbnails = new LibraryThumbnailSet(renderServices, _preview == null ? null : _preview.CaptureAsync);
         _disposables.Add(Thumbnails);
@@ -79,8 +88,8 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
             return;
 
         IPreviewPlayer player = preview.Player;
-        player.CleanPreviewImage
-            .Skip(1)
+        player
+            .CleanPreviewImage.Skip(1)
             .Where(frame => frame != null)
             .Throttle(PreviewSettleTime)
             .ObserveOnUIDispatcher()
@@ -118,11 +127,10 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
 
     public ReactiveCollection<LibraryItemViewModel> SearchResult { get; } = [];
 
-
     public int SelectedTab { get; set; } = 2;
 
-    public CoreDictionary<string, LibraryTabDisplayMode> LibraryTabDisplayModes
-        => _configuration.LibraryTabDisplayModes;
+    public CoreDictionary<string, LibraryTabDisplayMode> LibraryTabDisplayModes =>
+        _configuration.LibraryTabDisplayModes;
 
     private List<LibraryItemViewModel> CreateAllItems(int capacity = 0)
     {
@@ -132,8 +140,7 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
         return allItems;
     }
 
-    private static void AddAllItems(List<LibraryItemViewModel> allItems,
-        IEnumerable<LibraryItemViewModel> items)
+    private static void AddAllItems(List<LibraryItemViewModel> allItems, IEnumerable<LibraryItemViewModel> items)
     {
         foreach (LibraryItemViewModel innerItem in items)
         {
@@ -159,17 +166,26 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
             return;
 
         IReadOnlyList<LibraryItem> registeredItems = _libraryService.Items;
-        SyncItems(LibraryItems, registeredItems, null,
+        SyncItems(
+            LibraryItems,
+            registeredItems,
+            null,
             item => item,
             LibraryItemViewModel.CreateFromLibraryItem,
-            item => (item as GroupLibraryItem)?.Items);
+            item => (item as GroupLibraryItem)?.Items
+        );
         // The registry hands out copies of its groups, so match them by ID or display name.
-        SyncItems<GraphNodeRegistry.BaseRegistryItem>(Nodes, [.. NodeMenuCatalog.GetItems(_libraryService)], null,
-            item => item is GraphNodeRegistry.GroupableRegistryItem group
-                ? LibraryCategoryKey.Create(group.Id, group.DisplayName)
-                : item,
+        SyncItems<GraphNodeRegistry.BaseRegistryItem>(
+            Nodes,
+            [.. NodeMenuCatalog.GetItems(_libraryService)],
+            null,
+            item =>
+                item is GraphNodeRegistry.GroupableRegistryItem group
+                    ? LibraryCategoryKey.Create(group.Id, group.DisplayName)
+                    : item,
             LibraryItemViewModel.CreateFromGraphNodeRegistryItem,
-            item => (item as GraphNodeRegistry.GroupableRegistryItem)?.Items);
+            item => (item as GraphNodeRegistry.GroupableRegistryItem)?.Items
+        );
         var retainedItems = new HashSet<LibraryItem>();
         CollectRetainedItems(LibraryItems, retainedItems);
         CollectRetainedItems(Nodes, retainedItems);
@@ -181,8 +197,7 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
             _ = SearchCore(query, CancellationToken.None, recordUsage: false);
     }
 
-    private static void CollectRetainedItems(
-        IEnumerable<LibraryItemViewModel> items, HashSet<LibraryItem> retained)
+    private static void CollectRetainedItems(IEnumerable<LibraryItemViewModel> items, HashSet<LibraryItem> retained)
     {
         foreach (LibraryItemViewModel item in items)
         {
@@ -204,8 +219,7 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
 
             if (existingIndex == Easings.Count)
             {
-                var item = EasingItems.TryCreateItem(
-                    type, EasingItems.FindTypeBasedItem(type, _libraryService));
+                var item = EasingItems.TryCreateItem(type, EasingItems.FindTypeBasedItem(type, _libraryService));
                 if (item == null)
                     continue;
 
@@ -229,10 +243,18 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
         UpdateGallery(registeredItems, KnownLibraryItemFormats.ClipTransition, TransitionSections);
     }
 
-    private void UpdateGallery(IReadOnlyList<LibraryItem> registeredItems, string format, CoreList<LibraryGallerySection> sections)
+    private void UpdateGallery(
+        IReadOnlyList<LibraryItem> registeredItems,
+        string format,
+        CoreList<LibraryGallerySection> sections
+    )
     {
         List<LibraryGalleryItemViewModel> tiles = LibraryGalleryItemViewModel.Collect(
-            LibraryItems, format, Thumbnails, sections.SelectMany(section => section.Items));
+            LibraryItems,
+            format,
+            Thumbnails,
+            sections.SelectMany(section => section.Items)
+        );
         var categories = LibraryEffectCategories.Collect(registeredItems, format);
         var groups = tiles
             .Select(tile => (Tile: tile, Category: categories.GetValueOrDefault((LibraryItem)tile.Item.Data!)))
@@ -249,10 +271,14 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
 
             IEnumerable<LibraryGalleryItemViewModel> sectionTiles = group.Select(item => item.Tile);
             LibraryGallerySection? previous = sections.FirstOrDefault(section => section.Key == group.Key);
-            nextSections.Add(previous != null && previous.Title == title && previous.Description == description
+            nextSections.Add(
+                previous != null
+                && previous.Title == title
+                && previous.Description == description
                 && previous.Items.SequenceEqual(sectionTiles)
-                ? previous
-                : new LibraryGallerySection(group.Key, title, description, [.. sectionTiles]));
+                    ? previous
+                    : new LibraryGallerySection(group.Key, title, description, [.. sectionTiles])
+            );
         }
 
         sections.Replace(nextSections);
@@ -260,9 +286,14 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
 
     // Brings `viewModels` in line with `items`. The view models of the items that stay are kept, with their
     // children brought in line the same way, so that their nodes in the tree stay expanded.
-    private static void SyncItems<T>(CoreList<LibraryItemViewModel> viewModels, IReadOnlyList<T> items,
-        string? parentFullName, Func<T, object> getKey, Func<T, string?, LibraryItemViewModel> create,
-        Func<T, IReadOnlyList<T>?> getChildren)
+    private static void SyncItems<T>(
+        CoreList<LibraryItemViewModel> viewModels,
+        IReadOnlyList<T> items,
+        string? parentFullName,
+        Func<T, object> getKey,
+        Func<T, string?, LibraryItemViewModel> create,
+        Func<T, IReadOnlyList<T>?> getChildren
+    )
     {
         var existing = new Dictionary<object, LibraryItemViewModel>();
         foreach (LibraryItemViewModel viewModel in viewModels)
@@ -345,26 +376,30 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
             token.ThrowIfCancellationRequested();
             PublishSearchResult([], searchVersion, cancellationToken);
             LibraryItemViewModel[] items = AllItems.ToArray();
-            LibraryItemViewModel[] results = await Task.Run(() =>
-            {
-                var matches = new List<KeyValuePair<int, LibraryItemViewModel>>();
-                Regex[] regices = RegexHelper.CreateRegexes(str);
-                foreach (LibraryItemViewModel item in items)
+            LibraryItemViewModel[] results = await Task.Run(
+                () =>
                 {
-                    token.ThrowIfCancellationRequested();
-                    int score = item.Match(regices);
-                    token.ThrowIfCancellationRequested();
-                    if (score > 0)
+                    var matches = new List<KeyValuePair<int, LibraryItemViewModel>>();
+                    Regex[] regices = RegexHelper.CreateRegexes(str);
+                    foreach (LibraryItemViewModel item in items)
                     {
-                        matches.Add(new(score, item));
+                        token.ThrowIfCancellationRequested();
+                        int score = item.Match(regices);
+                        token.ThrowIfCancellationRequested();
+                        if (score > 0)
+                        {
+                            matches.Add(new(score, item));
+                        }
                     }
-                }
 
-                return matches.OrderByDescending(x => x.Key).Select(x => x.Value).ToArray();
-            }, token);
+                    return matches.OrderByDescending(x => x.Key).Select(x => x.Value).ToArray();
+                },
+                token
+            );
             token.ThrowIfCancellationRequested();
             PublishSearchResult(results, searchVersion, cancellationToken);
-            if (collect) usage!.Record("tool.command", "Library", "Search", epoch: epoch);
+            if (collect)
+                usage!.Record("tool.command", "Library", "Search", epoch: epoch);
         }
         catch (OperationCanceledException)
         {
@@ -376,8 +411,11 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
         }
     }
 
-    private void PublishSearchResult(IReadOnlyList<LibraryItemViewModel> results,
-        int searchVersion, CancellationToken cancellationToken)
+    private void PublishSearchResult(
+        IReadOnlyList<LibraryItemViewModel> results,
+        int searchVersion,
+        CancellationToken cancellationToken
+    )
     {
         void Publish()
         {
@@ -396,7 +434,8 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
 
         bool IsStale()
         {
-            return Volatile.Read(ref _disposed) != 0 || cancellationToken.IsCancellationRequested
+            return Volatile.Read(ref _disposed) != 0
+                || cancellationToken.IsCancellationRequested
                 || searchVersion != Volatile.Read(ref _searchVersion);
         }
 
@@ -423,13 +462,9 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
         SearchResult.Clear();
     }
 
-    public void WriteToJson(JsonObject json)
-    {
-    }
+    public void WriteToJson(JsonObject json) { }
 
-    public void ReadFromJson(JsonObject json)
-    {
-    }
+    public void ReadFromJson(JsonObject json) { }
 
     public object? GetService(Type serviceType)
     {

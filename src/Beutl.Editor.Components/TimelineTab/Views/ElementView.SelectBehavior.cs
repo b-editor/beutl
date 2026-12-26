@@ -17,7 +17,7 @@ public sealed partial class ElementView
         {
             Toggle,
             Extend,
-            ExtendAdditive
+            ExtendAdditive,
         }
 
         private bool _pressedWithModifier;
@@ -30,7 +30,8 @@ public sealed partial class ElementView
         protected override void OnAttached()
         {
             base.OnAttached();
-            if (AssociatedObject == null) return;
+            if (AssociatedObject == null)
+                return;
 
             AssociatedObject.AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
             AssociatedObject.border.AddHandler(PointerPressedEvent, OnBorderPointerPressed);
@@ -41,7 +42,8 @@ public sealed partial class ElementView
         protected override void OnDetaching()
         {
             base.OnDetaching();
-            if (AssociatedObject == null) return;
+            if (AssociatedObject == null)
+                return;
 
             AssociatedObject.RemoveHandler(PointerPressedEvent, OnPointerPressed);
             AssociatedObject.border.RemoveHandler(PointerPressedEvent, OnBorderPointerPressed);
@@ -51,7 +53,8 @@ public sealed partial class ElementView
 
         private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
         {
-            if (AssociatedObject is not { } obj) return;
+            if (AssociatedObject is not { } obj)
+                return;
 
             if (!obj.textBox.IsFocused)
             {
@@ -114,7 +117,8 @@ public sealed partial class ElementView
                             // A plain click on one of several selected clips keeps them selected while the pointer
                             // is down, so a drag moves the set; released without a drag, it selects that clip alone.
                             _plainClick = true;
-                            _collapseOnRelease = e.KeyModifiers == KeyModifiers.None
+                            _collapseOnRelease =
+                                e.KeyModifiers == KeyModifiers.None
                                 && timelineVm.SelectedElements.Count > 1
                                 && timelineVm.SelectedElements.Contains(obj.ViewModel);
                             Select(obj, timelineVm);
@@ -178,8 +182,7 @@ public sealed partial class ElementView
                 Thickness margin = obj.ViewModel.Margin.Value;
                 Thickness borderMargin = obj.ViewModel.BorderMargin.Value;
                 // ReSharper disable CompareOfFloatsByEqualityOperator
-                bool selectionUnchanged = borderMargin.Left == _snapshot.Left
-                    && margin.Top == _snapshot.Top;
+                bool selectionUnchanged = borderMargin.Left == _snapshot.Left && margin.Top == _snapshot.Top;
 
                 if (_pressedWithModifier)
                 {

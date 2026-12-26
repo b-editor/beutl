@@ -26,13 +26,20 @@ public class FilterEffectInputTests
         RectShape shape = Rectangle();
         var effect = new SampleInputEffect();
         shape.FilterEffect.Value = effect;
-        var clock = new CompositionContext(Seconds(1)) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(2, 1) };
+        var clock = new CompositionContext(Seconds(1))
+        {
+            Decoders = _decoders,
+            Fonts = TestFonts.Manager,
+            FrameRate = new(2, 1),
+        };
         using var source = shape.ToResource(clock);
         var prepared = (SampleInputEffect.Resource)source.FilterEffect!;
         Assert.Multiple(() =>
         {
-            Assert.That(prepared.Samples.Select(s => ((RectShape.Resource)s.Resource!).Width),
-                Is.EqualTo(new[] { 18.125f, 19.375f, 20.625f, 21.875f }));
+            Assert.That(
+                prepared.Samples.Select(s => ((RectShape.Resource)s.Resource!).Width),
+                Is.EqualTo(new[] { 18.125f, 19.375f, 20.625f, 21.875f })
+            );
             Assert.That(prepared.Samples.Select(s => s.Resource).Distinct().Count(), Is.EqualTo(4));
             Assert.That(prepared.Input!.Evaluate(prepared.Samples[0].Time), Is.SameAs(prepared.Samples[0]));
             Assert.That(source.Width, Is.EqualTo(20));
@@ -47,9 +54,21 @@ public class FilterEffectInputTests
     public void EachBuiltInEffectDeclaresInputEvaluationAsItsResourceDoes()
     {
         var context = new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager };
-        Type[] types = [.. typeof(FilterEffect).Assembly.GetExportedTypes().Where(type => !type.IsAbstract
-            && !type.ContainsGenericParameters && type.IsAssignableTo(typeof(FilterEffect)) && type.GetConstructor(Type.EmptyTypes) != null)];
-        Assert.That(types, Does.Contain(typeof(Echo)).And.Contain(typeof(SteppedMotion)).And.Contain(typeof(MotionBlur)));
+        Type[] types =
+        [
+            .. typeof(FilterEffect)
+                .Assembly.GetExportedTypes()
+                .Where(type =>
+                    !type.IsAbstract
+                    && !type.ContainsGenericParameters
+                    && type.IsAssignableTo(typeof(FilterEffect))
+                    && type.GetConstructor(Type.EmptyTypes) != null
+                ),
+        ];
+        Assert.That(
+            types,
+            Does.Contain(typeof(Echo)).And.Contain(typeof(SteppedMotion)).And.Contain(typeof(MotionBlur))
+        );
         Assert.Multiple(() =>
         {
             foreach (Type type in types)
@@ -77,12 +96,22 @@ public class FilterEffectInputTests
             _ => controller,
         };
         owner.FilterEffect.Value = new SampleInputEffect();
-        var scene = ReferenceEquals(owner, controller) ? SceneWith(video, controller) : SceneWith(video, controller, owner);
-        using var compositor = new SceneCompositor(scene, new SceneRenderServices(TestFonts.Manager, _decoders)) { ForceOriginalSource = true };
-        var source = compositor.EvaluateGraphics(Seconds(1), new Rational(2, 1)).Objects.OfType<Drawable.Resource>().Single();
+        var scene = ReferenceEquals(owner, controller)
+            ? SceneWith(video, controller)
+            : SceneWith(video, controller, owner);
+        using var compositor = new SceneCompositor(scene, new SceneRenderServices(TestFonts.Manager, _decoders))
+        {
+            ForceOriginalSource = true,
+        };
+        var source = compositor
+            .EvaluateGraphics(Seconds(1), new Rational(2, 1))
+            .Objects.OfType<Drawable.Resource>()
+            .Single();
         var samples = ((SampleInputEffect.Resource)source.FilterEffect!).Samples;
-        Assert.That(samples.Select(s => Video(s.Resource!).RequestedPosition.ToSeconds()),
-            Is.EqualTo(new[] { 1.8125, 1.9375, 2.0625, 2.1875 }).Within(0.000001));
+        Assert.That(
+            samples.Select(s => Video(s.Resource!).RequestedPosition.ToSeconds()),
+            Is.EqualTo(new[] { 1.8125, 1.9375, 2.0625, 2.1875 }).Within(0.000001)
+        );
         using var independent = new SceneCompositor(scene, new SceneRenderServices(TestFonts.Manager, _decoders));
         independent.EvaluateGraphics(Seconds(2));
         Assert.That(Video(samples[0].Resource!).RequestedPosition, Is.EqualTo(Seconds(1.8125)));
@@ -90,17 +119,22 @@ public class FilterEffectInputTests
         var sampledInputs = samples.Select(sample => Video(sample.Resource!)).ToArray();
         owner.FilterEffect.Value = null;
         compositor.EvaluateGraphics(Seconds(1), new Rational(2, 1));
-        Assert.That(sampledInputs.All(input => input.IsDisposed), Is.True,
-            "removing the effect releases its sessions and their flow resources");
+        Assert.That(
+            sampledInputs.All(input => input.IsDisposed),
+            Is.True,
+            "removing the effect releases its sessions and their flow resources"
+        );
 
         static SourceVideo.Resource Video(Drawable.Resource source)
         {
-            var controller = (DrawableTimeController.Resource)(source switch
-            {
-                DrawableGroup.Resource group => group.Children.Single(),
-                DrawableDecorator.Resource decorator => decorator.Children.Single(),
-                _ => source,
-            });
+            var controller = (DrawableTimeController.Resource)(
+                source switch
+                {
+                    DrawableGroup.Resource group => group.Children.Single(),
+                    DrawableDecorator.Resource decorator => decorator.Children.Single(),
+                    _ => source,
+                }
+            );
             return (SourceVideo.Resource)controller.Target!;
         }
     }
@@ -114,7 +148,8 @@ public class FilterEffectInputTests
         shape.FilterEffect.Value = new SampleInputEffect();
         var controller = new DrawableTimeController { OffsetPosition = { Value = Seconds(10) } };
         var group = new DrawableGroup();
-        if (kind == "child") group.Children.Add(shape);
+        if (kind == "child")
+            group.Children.Add(shape);
         Scene scene = kind switch
         {
             "flow" => SceneWith(shape, group, controller),
@@ -124,11 +159,19 @@ public class FilterEffectInputTests
         using var compositor = new SceneCompositor(scene, new SceneRenderServices(TestFonts.Manager, _decoders));
         var frame = compositor.EvaluateGraphics(Seconds(1), new Rational(2, 1));
         var target = ((DrawableTimeController.Resource)frame.Objects.OfType<Drawable.Resource>().Single()).Target!;
-        if (target is DrawableGroup.Resource children) target = children.Children.Single();
+        if (target is DrawableGroup.Resource children)
+            target = children.Children.Single();
         var effect = (SampleInputEffect.Resource)target.FilterEffect!;
-        Assert.That(effect.Input!.EvaluationContext.Time, Is.EqualTo(Seconds(11)), "the target runs on the mapped clock");
-        Assert.That(effect.Samples.Select(s => s.IsVisible), Is.All.True,
-            "the controller draws its target outside the element's range, so its samples must too");
+        Assert.That(
+            effect.Input!.EvaluationContext.Time,
+            Is.EqualTo(Seconds(11)),
+            "the target runs on the mapped clock"
+        );
+        Assert.That(
+            effect.Samples.Select(s => s.IsVisible),
+            Is.All.True,
+            "the controller draws its target outside the element's range, so its samples must too"
+        );
     }
 
     [Test]
@@ -136,7 +179,12 @@ public class FilterEffectInputTests
     {
         var shape = Rectangle();
         shape.FilterEffect.Value = new SampleInputEffect();
-        var context = new CompositionContext(Seconds(1)) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(2, 1) };
+        var context = new CompositionContext(Seconds(1))
+        {
+            Decoders = _decoders,
+            Fonts = TestFonts.Manager,
+            FrameRate = new(2, 1),
+        };
         using var source = shape.ToResource(context);
         var old = ((SampleInputEffect.Resource)source.FilterEffect!).Samples.ToArray();
         int version = source.Version;
@@ -145,8 +193,10 @@ public class FilterEffectInputTests
         Assert.That(source.Width, Is.EqualTo(20));
         Assert.That(source.Version, Is.GreaterThan(version));
         Assert.That(old.All(s => s.IsDisposed), Is.True);
-        Assert.That(((RectShape.Resource)((SampleInputEffect.Resource)source.FilterEffect!).Samples[0].Resource!).Width,
-            Is.EqualTo(16.25));
+        Assert.That(
+            ((RectShape.Resource)((SampleInputEffect.Resource)source.FilterEffect!).Samples[0].Resource!).Width,
+            Is.EqualTo(16.25)
+        );
         Assert.Throws<ObjectDisposedException>(() => _ = old[0].Resource);
     }
 
@@ -156,32 +206,71 @@ public class FilterEffectInputTests
         var shape = Rectangle();
         var effect = new SampleInputEffect();
         shape.FilterEffect.Value = effect;
-        using var source = shape.ToResource(new CompositionContext(Seconds(1)) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(2, 1) });
+        using var source = shape.ToResource(
+            new CompositionContext(Seconds(1))
+            {
+                Decoders = _decoders,
+                Fonts = TestFonts.Manager,
+                FrameRate = new(2, 1),
+            }
+        );
         var first = Samples().ToArray();
         var resources = first.Select(s => s.Resource!).ToArray();
 
-        Reconcile(source, shape, new CompositionContext(Seconds(1.5)) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(2, 1) });
+        Reconcile(
+            source,
+            shape,
+            new CompositionContext(Seconds(1.5))
+            {
+                Decoders = _decoders,
+                Fonts = TestFonts.Manager,
+                FrameRate = new(2, 1),
+            }
+        );
         Assert.Multiple(() =>
         {
             Assert.That(first.All(s => s.IsDisposed), Is.True);
-            Assert.That(Samples().Select(s => ((RectShape.Resource)s.Resource!).Width),
-                Is.EqualTo(new[] { 23.125f, 24.375f, 25.625f, 26.875f }));
+            Assert.That(
+                Samples().Select(s => ((RectShape.Resource)s.Resource!).Width),
+                Is.EqualTo(new[] { 23.125f, 24.375f, 25.625f, 26.875f })
+            );
             for (int i = 0; i < resources.Length; i++)
                 Assert.That(Samples()[i].Resource, Is.SameAs(resources[i]), "a sample keeps its offset's resource");
         });
 
         effect.Offsets = [-0.125, 0.125];
-        Reconcile(source, shape, new CompositionContext(Seconds(1.5)) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(2, 1) });
+        Reconcile(
+            source,
+            shape,
+            new CompositionContext(Seconds(1.5))
+            {
+                Decoders = _decoders,
+                Fonts = TestFonts.Manager,
+                FrameRate = new(2, 1),
+            }
+        );
         Assert.Multiple(() =>
         {
             Assert.That(Samples()[0].Resource, Is.SameAs(resources[1]));
             Assert.That(Samples()[1].Resource, Is.SameAs(resources[2]));
-            Assert.That(new[] { resources[0].IsDisposed, resources[3].IsDisposed }, Is.All.True,
-                "unclaimed samples are released");
+            Assert.That(
+                new[] { resources[0].IsDisposed, resources[3].IsDisposed },
+                Is.All.True,
+                "unclaimed samples are released"
+            );
         });
 
         shape.FilterEffect.Value = null;
-        Reconcile(source, shape, new CompositionContext(Seconds(1.5)) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(2, 1) });
+        Reconcile(
+            source,
+            shape,
+            new CompositionContext(Seconds(1.5))
+            {
+                Decoders = _decoders,
+                Fonts = TestFonts.Manager,
+                FrameRate = new(2, 1),
+            }
+        );
         Assert.That(resources.All(r => r.IsDisposed), Is.True);
 
         List<FilterEffectInputSample> Samples() => ((SampleInputEffect.Resource)source.FilterEffect!).Samples;
@@ -194,7 +283,13 @@ public class FilterEffectInputTests
         media.ReadFrom(new Uri(TestMediaHelper.CreateTestVideoFile(16, 16, new(30, 1), 300)));
         var video = new SourceVideo { Source = { Value = media } };
         video.FilterEffect.Value = new SampleInputEffect();
-        using var compositor = new SceneCompositor(SceneWith(video), new SceneRenderServices(TestFonts.Manager, _decoders)) { ForceOriginalSource = true };
+        using var compositor = new SceneCompositor(
+            SceneWith(video),
+            new SceneRenderServices(TestFonts.Manager, _decoders)
+        )
+        {
+            ForceOriginalSource = true,
+        };
         var rate = new Rational(30, 1);
         MediaReader?[] first = Readers(Seconds(1));
         MediaReader?[] next = Readers(Seconds(1) + MediaTime.FromFrames(1, rate));
@@ -209,8 +304,9 @@ public class FilterEffectInputTests
         MediaReader?[] Readers(MediaTime time)
         {
             var source = compositor.EvaluateGraphics(time, rate).Objects.OfType<Drawable.Resource>().Single();
-            return ((SampleInputEffect.Resource)source.FilterEffect!).Samples
-                .Select(s => ((SourceVideo.Resource)s.Resource!).Source!.MediaReader).ToArray();
+            return ((SampleInputEffect.Resource)source.FilterEffect!)
+                .Samples.Select(s => ((SourceVideo.Resource)s.Resource!).Source!.MediaReader)
+                .ToArray();
         }
     }
 
@@ -223,11 +319,36 @@ public class FilterEffectInputTests
         chain.Children.Add(new SampleInputEffect { UseSamples = false, AfterDispose = () => disposed++ });
         chain.Children.Add(new SampleInputEffect());
         shape.FilterEffect.Value = chain;
-        using var source = shape.ToResource(new CompositionContext(Seconds(1)) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(2, 1) });
-        Reconcile(source, shape, new CompositionContext(Seconds(1.5)) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(2, 1) });
+        using var source = shape.ToResource(
+            new CompositionContext(Seconds(1))
+            {
+                Decoders = _decoders,
+                Fonts = TestFonts.Manager,
+                FrameRate = new(2, 1),
+            }
+        );
+        Reconcile(
+            source,
+            shape,
+            new CompositionContext(Seconds(1.5))
+            {
+                Decoders = _decoders,
+                Fonts = TestFonts.Manager,
+                FrameRate = new(2, 1),
+            }
+        );
         Assert.That(disposed, Is.Zero, "sample prefixes are reconciled rather than rebuilt");
         chain.Children.RemoveAt(0);
-        Reconcile(source, shape, new CompositionContext(Seconds(1.5)) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(2, 1) });
+        Reconcile(
+            source,
+            shape,
+            new CompositionContext(Seconds(1.5))
+            {
+                Decoders = _decoders,
+                Fonts = TestFonts.Manager,
+                FrameRate = new(2, 1),
+            }
+        );
         Assert.That(disposed, Is.EqualTo(5), "the current chain and every sample prefix release the removed effect");
     }
 
@@ -245,9 +366,13 @@ public class FilterEffectInputTests
         b.Children.Add(presenter);
         var context = new SwitchingContext(shape.FilterEffect, a, b, Seconds(1)) { FrameRate = new(2, 1) };
         using var source = shape.ToResource(context);
-        var current = (SampleInputEffect.Resource)((FilterEffectPresenter.Resource)((FilterEffectGroup.Resource)source.FilterEffect!).Children[2]).Target!;
-        Assert.That(current.Samples.Select(s => ((FilterEffectGroup.Resource)s.Resource!.FilterEffect!).Children.Count),
-            Is.EqualTo(new[] { 0, 0, 2, 2 }), "the boundary follows the authored effect, not a flattened index");
+        var current = (SampleInputEffect.Resource)
+            ((FilterEffectPresenter.Resource)((FilterEffectGroup.Resource)source.FilterEffect!).Children[2]).Target!;
+        Assert.That(
+            current.Samples.Select(s => ((FilterEffectGroup.Resource)s.Resource!.FilterEffect!).Children.Count),
+            Is.EqualTo(new[] { 0, 0, 2, 2 }),
+            "the boundary follows the authored effect, not a flattened index"
+        );
         Assert.That(a.Children.Count, Is.EqualTo(1));
         Assert.That(b.Children.Count, Is.EqualTo(3));
     }
@@ -262,9 +387,13 @@ public class FilterEffectInputTests
         group.Children.Add(new FilterEffectPresenter { Target = { Value = effect } });
         group.Children.Add(new Invert());
         shape.FilterEffect.Value = group;
-        using var source = shape.ToResource(new CompositionContext(Seconds(1)) { Decoders = _decoders, Fonts = TestFonts.Manager });
-        var current = (SampleInputEffect.Resource)((FilterEffectPresenter.Resource)((FilterEffectGroup.Resource)source.FilterEffect!).Children[1]).Target!;
-        var first = (SampleInputEffect.Resource)((FilterEffectGroup.Resource)current.Samples[0].Resource!.FilterEffect!).Children.Single();
+        using var source = shape.ToResource(
+            new CompositionContext(Seconds(1)) { Decoders = _decoders, Fonts = TestFonts.Manager }
+        );
+        var current = (SampleInputEffect.Resource)
+            ((FilterEffectPresenter.Resource)((FilterEffectGroup.Resource)source.FilterEffect!).Children[1]).Target!;
+        var first = (SampleInputEffect.Resource)
+            ((FilterEffectGroup.Resource)current.Samples[0].Resource!.FilterEffect!).Children.Single();
         Assert.That(first.Samples, Has.Count.EqualTo(1));
         Assert.That(((FilterEffectGroup.Resource)first.Samples[0].Resource!.FilterEffect!).Children, Is.Empty);
     }
@@ -283,7 +412,8 @@ public class FilterEffectInputTests
         current.Children.Add(second);
         var clock = new SwitchingContext(shape.FilterEffect, before, current, Seconds(1));
         using var source = shape.ToResource(clock);
-        var prepared = (SampleInputEffect.Resource)((FilterEffectPresenter.Resource)((FilterEffectGroup.Resource)source.FilterEffect!).Children[1]).Target!;
+        var prepared = (SampleInputEffect.Resource)
+            ((FilterEffectPresenter.Resource)((FilterEffectGroup.Resource)source.FilterEffect!).Children[1]).Target!;
         Assert.That(((FilterEffectGroup.Resource)prepared.Samples.Single().Resource!.FilterEffect!).Children, Is.Empty);
     }
 
@@ -296,7 +426,8 @@ public class FilterEffectInputTests
         var context = new SwitchingContext(shape.FilterEffect, a, b, Seconds(1)) { FrameRate = new(1, 1) };
         using var source = shape.ToResource(context);
         var current = (SampleInputEffect.Resource)source.FilterEffect!;
-        var previous = (SampleInputEffect.Resource)((FilterEffectGroup.Resource)current.Samples[0].Resource!.FilterEffect!).Children.Single();
+        var previous = (SampleInputEffect.Resource)
+            ((FilterEffectGroup.Resource)current.Samples[0].Resource!.FilterEffect!).Children.Single();
         Assert.That(previous.Samples.Single().Time, Is.EqualTo(Seconds(1)));
         Assert.That(((FilterEffectGroup.Resource)previous.Samples[0].Resource!.FilterEffect!).Children, Is.Empty);
     }
@@ -327,7 +458,12 @@ public class FilterEffectInputTests
         });
         using var cancellation = new CancellationTokenSource();
         var partial = new List<FilterEffectInputSample>();
-        effect.AfterSample = sample => { partial.Add(sample); if (partial.Count == 2) cancellation.Cancel(); };
+        effect.AfterSample = sample =>
+        {
+            partial.Add(sample);
+            if (partial.Count == 2)
+                cancellation.Cancel();
+        };
         context.CancellationToken = cancellation.Token;
         Assert.Throws<OperationCanceledException>(() => Reconcile(source, shape, context));
         Assert.That(partial, Has.Count.EqualTo(2));
@@ -344,7 +480,10 @@ public class FilterEffectInputTests
         var shape = Rectangle();
         shape.FilterEffect.Value = new SampleInputEffect();
         var nested = new SceneDrawable { ReferencedScene = { Value = SceneWith(shape) } };
-        using var compositor = new SceneCompositor(SceneWith(nested), new SceneRenderServices(TestFonts.Manager, _decoders));
+        using var compositor = new SceneCompositor(
+            SceneWith(nested),
+            new SceneRenderServices(TestFonts.Manager, _decoders)
+        );
         var frame = compositor.EvaluateGraphics(MediaTime.Zero, new Rational(120, 1));
         var scene = (SceneDrawable.Resource)frame.Objects.OfType<Drawable.Resource>().Single();
         var source = scene.Frame!.Value.Objects.OfType<Drawable.Resource>().Single();
@@ -357,45 +496,69 @@ public class FilterEffectInputTests
     [Test]
     public void SampleEvaluationDoesNotReconcileTheBoundaryOrItsSuffix()
     {
-        int prefix = 0, boundary = 0, suffix = 0;
+        int prefix = 0,
+            boundary = 0,
+            suffix = 0;
         var shape = Rectangle();
         var chain = new FilterEffectGroup();
         chain.Children.Add(new SampleInputEffect { UseSamples = false, AfterReconcile = _ => prefix++ });
         chain.Children.Add(new SampleInputEffect { AfterReconcile = _ => boundary++ });
-        chain.Children.Add(new SampleInputEffect
-        {
-            UseSamples = false,
-            AfterReconcile = clock =>
-        {
-            suffix++;
-            Assert.That(clock.Time, Is.EqualTo(Seconds(1)), "the suffix must only reconcile at the output time");
-        }
-        });
+        chain.Children.Add(
+            new SampleInputEffect
+            {
+                UseSamples = false,
+                AfterReconcile = clock =>
+                {
+                    suffix++;
+                    Assert.That(
+                        clock.Time,
+                        Is.EqualTo(Seconds(1)),
+                        "the suffix must only reconcile at the output time"
+                    );
+                },
+            }
+        );
         shape.FilterEffect.Value = chain;
-        using var source = shape.ToResource(new CompositionContext(Seconds(1)) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(2, 1) });
+        using var source = shape.ToResource(
+            new CompositionContext(Seconds(1))
+            {
+                Decoders = _decoders,
+                Fonts = TestFonts.Manager,
+                FrameRate = new(2, 1),
+            }
+        );
         Assert.That((prefix, boundary, suffix), Is.EqualTo((5, 1, 1)));
     }
 
     [Test]
     public void FailureWhileCreatingASampleDisposesEveryConstructedPrefixResource()
     {
-        int created = 0, disposed = 0;
+        int created = 0,
+            disposed = 0;
         var shape = Rectangle();
         var chain = new FilterEffectGroup();
-        chain.Children.Add(new SampleInputEffect
-        {
-            UseSamples = false,
-            AfterReconcile = clock =>
+        chain.Children.Add(
+            new SampleInputEffect
             {
-                created++;
-                if (clock.Time != Seconds(1)) throw new InvalidOperationException("sample failure");
-            },
-            AfterDispose = () => disposed++,
-        });
+                UseSamples = false,
+                AfterReconcile = clock =>
+                {
+                    created++;
+                    if (clock.Time != Seconds(1))
+                        throw new InvalidOperationException("sample failure");
+                },
+                AfterDispose = () => disposed++,
+            }
+        );
         chain.Children.Add(new SampleInputEffect());
         shape.FilterEffect.Value = chain;
-        Assert.That(() => shape.ToResource(new CompositionContext(Seconds(1)) { Decoders = _decoders, Fonts = TestFonts.Manager }),
-            Throws.InvalidOperationException.With.Message.EqualTo("sample failure"));
+        Assert.That(
+            () =>
+                shape.ToResource(
+                    new CompositionContext(Seconds(1)) { Decoders = _decoders, Fonts = TestFonts.Manager }
+                ),
+            Throws.InvalidOperationException.With.Message.EqualTo("sample failure")
+        );
         Assert.That(created, Is.EqualTo(2));
         Assert.That(disposed, Is.EqualTo(created));
     }
@@ -409,43 +572,72 @@ public class FilterEffectInputTests
         Scene snapshot = SceneSnapshot.Create(live);
         shape.Width.SetKeyFrameAnimation(null);
         shape.Width.Value = 80;
-        using var export = new SceneCompositor(snapshot, new SceneRenderServices(TestFonts.Manager, _decoders)) { DisableResourceShare = true, ForceOriginalSource = true };
+        using var export = new SceneCompositor(snapshot, new SceneRenderServices(TestFonts.Manager, _decoders))
+        {
+            DisableResourceShare = true,
+            ForceOriginalSource = true,
+        };
         using var preview = new SceneCompositor(live, new SceneRenderServices(TestFonts.Manager, _decoders));
-        var saved = export.EvaluateGraphics(Seconds(1), new Rational(2, 1)).Objects.OfType<Drawable.Resource>().Single();
-        var edited = preview.EvaluateGraphics(Seconds(1), new Rational(2, 1)).Objects.OfType<Drawable.Resource>().Single();
-        float Width(Drawable.Resource source) => ((RectShape.Resource)((SampleInputEffect.Resource)source.FilterEffect!).Samples[0].Resource!).Width;
+        var saved = export
+            .EvaluateGraphics(Seconds(1), new Rational(2, 1))
+            .Objects.OfType<Drawable.Resource>()
+            .Single();
+        var edited = preview
+            .EvaluateGraphics(Seconds(1), new Rational(2, 1))
+            .Objects.OfType<Drawable.Resource>()
+            .Single();
+        float Width(Drawable.Resource source) =>
+            ((RectShape.Resource)((SampleInputEffect.Resource)source.FilterEffect!).Samples[0].Resource!).Width;
         Assert.That(Width(saved), Is.EqualTo(18.125f));
         Assert.That(Width(edited), Is.EqualTo(80));
     }
 
-    private sealed class SwitchingContext(IProperty<FilterEffect?> property, FilterEffect a, FilterEffect b, MediaTime time)
-        : CompositionContext(time)
+    private sealed class SwitchingContext(
+        IProperty<FilterEffect?> property,
+        FilterEffect a,
+        FilterEffect b,
+        MediaTime time
+    ) : CompositionContext(time)
     {
-        public override T Get<T>(IProperty<T> candidate)
-            => ReferenceEquals(candidate, property) ? (T)(object)(Time < Seconds(1) ? a : b) : base.Get(candidate);
+        public override T Get<T>(IProperty<T> candidate) =>
+            ReferenceEquals(candidate, property) ? (T)(object)(Time < Seconds(1) ? a : b) : base.Get(candidate);
     }
 
     internal static RectShape Rectangle()
     {
-        var shape = new RectShape { Width = { Value = 10 }, Height = { Value = 12 }, Fill = { Value = new SolidColorBrush(Colors.White) } };
+        var shape = new RectShape
+        {
+            Width = { Value = 10 },
+            Height = { Value = 12 },
+            Fill = { Value = new SolidColorBrush(Colors.White) },
+        };
         Animate(shape.Width, 10, 30);
         return shape;
     }
 
-    internal static void Animate(IProperty<float> property, float start, float end) => property.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-    {
-        KeyFrames =
-        {
-            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = start } },
-            new KeyFrame<float> { KeyTime = { Value = Seconds(2) }, Value = { Value = end } },
-        },
-    });
+    internal static void Animate(IProperty<float> property, float start, float end) =>
+        property.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
+            {
+                KeyFrames =
+                {
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = start } },
+                    new KeyFrame<float> { KeyTime = { Value = Seconds(2) }, Value = { Value = end } },
+                },
+            }
+        );
 
     internal static Scene SceneWith(params EngineObject[] objects)
     {
         var scene = new Scene(96, 64, "Input evaluation") { Uri = new Uri("file:///input-evaluation/scene") };
-        var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = Seconds(4) }, Uri = new Uri("file:///input-evaluation/element") };
-        foreach (var obj in objects) element.Objects.Add(obj);
+        var element = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = Seconds(4) },
+            Uri = new Uri("file:///input-evaluation/element"),
+        };
+        foreach (var obj in objects)
+            element.Objects.Add(obj);
         scene.Children.Add(element);
         return scene;
     }
@@ -473,9 +665,11 @@ public sealed partial class SampleInputEffect : FilterEffect
         public FilterEffectInputContext? Input { get; private set; }
         public List<FilterEffectInputSample> Samples { get; } = [];
         public override bool UsesInputEvaluation => RequireOriginal().UseSamples;
+
         protected override void ApplyTo(FilterEffectContext context) { }
 
-        partial void PostReconcile(SampleInputEffect obj, CompositionContext context) => obj.AfterReconcile?.Invoke(context);
+        partial void PostReconcile(SampleInputEffect obj, CompositionContext context) =>
+            obj.AfterReconcile?.Invoke(context);
 
         partial void PostDispose(bool disposing) => GetOriginal()?.AfterDispose?.Invoke();
 
@@ -486,7 +680,10 @@ public sealed partial class SampleInputEffect : FilterEffect
             var original = RequireOriginal();
             foreach (double offset in original.Offsets)
             {
-                var sample = context.Evaluate(context.EvaluationContext.Time + MediaTime.FromSeconds(offset / context.EvaluationContext.FrameRate.ToDouble()));
+                var sample = context.Evaluate(
+                    context.EvaluationContext.Time
+                        + MediaTime.FromSeconds(offset / context.EvaluationContext.FrameRate.ToDouble())
+                );
                 Samples.Add(sample);
                 original.AfterSample?.Invoke(sample);
             }

@@ -8,8 +8,7 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.ToneMapping), ResourceType = typeof(GraphicsStrings))]
 public sealed partial class ToneMapping : FilterEffect
 {
-    private const string ReinhardSource =
-        """
+    private const string ReinhardSource = """
         uniform float exposure;
         const float HALF_MAX = 65504.0;
 
@@ -28,8 +27,7 @@ public sealed partial class ToneMapping : FilterEffect
         }
         """;
 
-    private const string AcesSource =
-        """
+    private const string AcesSource = """
         uniform float exposure;
         const float HALF_MAX = 65504.0;
 
@@ -48,8 +46,7 @@ public sealed partial class ToneMapping : FilterEffect
         }
         """;
 
-    private const string HableSource =
-        """
+    private const string HableSource = """
         uniform float exposure;
         const float HALF_MAX = 65504.0;
 
@@ -78,14 +75,11 @@ public sealed partial class ToneMapping : FilterEffect
         }
         """;
 
-    private static readonly SkslSource s_reinhardSource =
-        new(ReinhardSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_reinhardSource = new(ReinhardSource, ShaderDescriptionKind.CurrentPixel);
 
-    private static readonly SkslSource s_acesSource =
-        new(AcesSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_acesSource = new(AcesSource, ShaderDescriptionKind.CurrentPixel);
 
-    private static readonly SkslSource s_hableSource =
-        new(HableSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_hableSource = new(HableSource, ShaderDescriptionKind.CurrentPixel);
 
     public ToneMapping()
     {
@@ -110,9 +104,7 @@ public sealed partial class ToneMapping : FilterEffect
                 ToneMappingOperator.Hable => s_hableSource,
                 _ => s_reinhardSource,
             };
-            context.Shader(ShaderDescription.CurrentPixel(
-                source,
-                bindings => bindings.Uniform("exposure", Exposure)));
+            context.Shader(ShaderDescription.CurrentPixel(source, bindings => bindings.Uniform("exposure", Exposure)));
         }
     }
 }

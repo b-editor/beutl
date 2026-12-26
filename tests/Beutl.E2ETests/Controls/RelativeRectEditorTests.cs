@@ -32,7 +32,8 @@ public class RelativeRectEditorTests
         using var host = new EditorTestHost<RelativeRectEditor>(editor);
 
         var confirmed = new List<RelativeRect>();
-        editor.ValueConfirmed += (_, e) => confirmed.Add(((PropertyEditorValueChangedEventArgs<RelativeRect>)e).NewValue);
+        editor.ValueConfirmed += (_, e) =>
+            confirmed.Add(((PropertyEditorValueChangedEventArgs<RelativeRect>)e).NewValue);
 
         host.TypeInto(host.Require<TextBox>("PART_InnerFirstTextBox"), "5");
         host.MoveFocusToSink();
@@ -44,7 +45,12 @@ public class RelativeRectEditorTests
     [AvaloniaTest]
     public void Non_uniform_rect_requires_every_component_to_parse()
     {
-        var editor = new RelativeRectEditor { Header = "Rect", Unit = RelativeUnit.Absolute, IsUniform = false };
+        var editor = new RelativeRectEditor
+        {
+            Header = "Rect",
+            Unit = RelativeUnit.Absolute,
+            IsUniform = false,
+        };
         using var host = new EditorTestHost<RelativeRectEditor>(editor);
 
         host.Require<TextBox>("PART_InnerFirstTextBox").Text = "1";

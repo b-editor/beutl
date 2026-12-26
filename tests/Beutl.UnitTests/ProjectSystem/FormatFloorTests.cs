@@ -60,8 +60,8 @@ public class FormatFloorTests
         }
     }
 
-    private static string AboveRunningVersion
-        => new NuGetVersion(NuGetVersion.Parse(BeutlApplication.Version).Major + 1, 0, 0).ToNormalizedString();
+    private static string AboveRunningVersion =>
+        new NuGetVersion(NuGetVersion.Parse(BeutlApplication.Version).Major + 1, 0, 0).ToNormalizedString();
 
     private string[] RootFiles => [_projectPath, _scenePath, _elementPath];
 
@@ -246,13 +246,16 @@ public class FormatFloorTests
         Scene scene = (Scene)project.Items.Single();
 
         string projectJson = CoreSerializer.SerializeToJsonObject(project).ToJsonString();
-        string embeddedSceneJson = CoreSerializer.SerializeToJsonObject(
-            scene,
-            new CoreSerializerOptions
-            {
-                BaseUri = scene.Uri,
-                Mode = CoreSerializationMode.Write | CoreSerializationMode.EmbedReferencedObjects,
-            }).ToJsonString();
+        string embeddedSceneJson = CoreSerializer
+            .SerializeToJsonObject(
+                scene,
+                new CoreSerializerOptions
+                {
+                    BaseUri = scene.Uri,
+                    Mode = CoreSerializationMode.Write | CoreSerializationMode.EmbedReferencedObjects,
+                }
+            )
+            .ToJsonString();
 
         Assert.Multiple(() =>
         {
@@ -314,12 +317,18 @@ public class FormatFloorTests
         {
             Assert.That(
                 FallbackDeserializationHelper.TryCreateFallback(typeof(Transform), null, new JsonObject(), refused),
-                Is.Null);
+                Is.Null
+            );
             // A file read in parallel arrives wrapped.
             Assert.That(
                 FallbackDeserializationHelper.TryCreateFallback(
-                    typeof(Transform), null, new JsonObject(), new AggregateException(refused)),
-                Is.Null);
+                    typeof(Transform),
+                    null,
+                    new JsonObject(),
+                    new AggregateException(refused)
+                ),
+                Is.Null
+            );
         });
     }
 
@@ -385,8 +394,10 @@ public class FormatFloorTests
         JsonObject before = Read(_projectPath);
 
         // Verify the compatibility gate precedes a real edit, rather than an unchanged save.
-        if (save == LoneSave.Scene) scene.Name.Value = "Edited scene";
-        else element.Name.Value = "Edited element";
+        if (save == LoneSave.Scene)
+            scene.Name.Value = "Edited scene";
+        else
+            element.Name.Value = "Edited element";
 
         List<Replacement> replaced = RecordReplacements(() =>
         {
@@ -419,10 +430,12 @@ public class FormatFloorTests
     public void A_referenced_file_outside_the_hierarchy_saved_on_its_own_first_raises_the_project_file()
     {
         string referencedPath = Path.Combine(_directory, "scene", "referenced.json");
-        SaveProject(new ReferencingElement
-        {
-            Reference = new ReferencedFile { Uri = new Uri(referencedPath), Text = "before" },
-        });
+        SaveProject(
+            new ReferencingElement
+            {
+                Reference = new ReferencedFile { Uri = new Uri(referencedPath), Text = "before" },
+            }
+        );
         SetVersionFields(_projectPath, OlderAppVersion, OlderMinAppVersion);
         Project project = LoadProject();
         var element = (ReferencingElement)((Scene)project.Items.Single()).Children.Single();
@@ -457,7 +470,8 @@ public class FormatFloorTests
         scene.Name.Value = "Edited scene";
 
         List<Replacement> replaced = RecordReplacements(() =>
-            CoreSerializer.StoreToUri(scene, scene.Uri!, CoreSerializationMode.Write));
+            CoreSerializer.StoreToUri(scene, scene.Uri!, CoreSerializationMode.Write)
+        );
 
         Assert.Multiple(() =>
         {
@@ -477,7 +491,8 @@ public class FormatFloorTests
 
         scene.Name.Value = "Edited scene";
         List<Replacement> replaced = RecordReplacements(() =>
-            CoreSerializer.StoreToUri(scene, scene.Uri!, CoreSerializationMode.Write));
+            CoreSerializer.StoreToUri(scene, scene.Uri!, CoreSerializationMode.Write)
+        );
 
         Assert.Multiple(() =>
         {
@@ -546,8 +561,7 @@ public class FormatFloorTests
 
         using (new FileStream(_projectPath, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            Assert.Throws<IOException>(() =>
-                CoreSerializer.StoreToUri(scene, scene.Uri!, CoreSerializationMode.Write));
+            Assert.Throws<IOException>(() => CoreSerializer.StoreToUri(scene, scene.Uri!, CoreSerializationMode.Write));
         }
 
         Assert.That(File.ReadAllBytes(_scenePath), Is.EqualTo(before));
@@ -622,8 +636,10 @@ public class FormatFloorTests
             Assert.That((string?)Read(_projectPath)["minAppVersion"], Is.EqualTo(FileFormat.Floor));
         });
 
-        if (save == LoneSave.Scene) scene.Duration.Value += MediaTime.FromSeconds(1);
-        else element.Name.Value = "Edited element";
+        if (save == LoneSave.Scene)
+            scene.Duration.Value += MediaTime.FromSeconds(1);
+        else
+            element.Name.Value = "Edited element";
         Save(save, scene, element);
 
         string changed = save == LoneSave.Scene ? _scenePath : _elementPath;
@@ -680,12 +696,13 @@ public class FormatFloorTests
 
     private Project LoadProject() => CoreSerializer.RestoreFromUri<Project>(new Uri(_projectPath));
 
-    private string PathOf(RootFile file) => file switch
-    {
-        RootFile.Project => _projectPath,
-        RootFile.Scene => _scenePath,
-        _ => _elementPath,
-    };
+    private string PathOf(RootFile file) =>
+        file switch
+        {
+            RootFile.Project => _projectPath,
+            RootFile.Scene => _scenePath,
+            _ => _elementPath,
+        };
 
     // The project file is replaced first, with the floor and this build, and only that; the file saved on
     // its own is replaced after it.
@@ -708,16 +725,20 @@ public class FormatFloorTests
     private List<Replacement> RecordReplacements(Action action)
     {
         var replaced = new List<Replacement>();
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step == StorageWriteStep.Replace)
-                   {
-                       lock (replaced)
-                       {
-                           replaced.Add(new Replacement(path, (string?)Read(_projectPath)["minAppVersion"]));
-                       }
-                   }
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step == StorageWriteStep.Replace)
+                    {
+                        lock (replaced)
+                        {
+                            replaced.Add(new Replacement(path, (string?)Read(_projectPath)["minAppVersion"]));
+                        }
+                    }
+                }
+            )
+        )
         {
             action();
         }
@@ -748,10 +769,14 @@ public class FormatFloorTests
     {
         Edit(path, json =>
         {
-            if (appVersion is null) json.Remove("appVersion");
-            else json["appVersion"] = appVersion;
-            if (minAppVersion is null) json.Remove("minAppVersion");
-            else json["minAppVersion"] = minAppVersion;
+            if (appVersion is null)
+                json.Remove("appVersion");
+            else
+                json["appVersion"] = appVersion;
+            if (minAppVersion is null)
+                json.Remove("minAppVersion");
+            else
+                json["minAppVersion"] = minAppVersion;
         });
     }
 

@@ -35,7 +35,11 @@ public sealed class OutputPresetTests
             {
                 var preset = service.Items.Single(item => item.Name.Value == name);
                 EncoderSettingsJson.Populate(settings, preset.Json["VideoSettings"]!.AsObject());
-                Assert.That(settings.Options.Value.Select(option => option.Name.Value), Does.Not.Contain("level"), name);
+                Assert.That(
+                    settings.Options.Value.Select(option => option.Name.Value),
+                    Does.Not.Contain("level"),
+                    name
+                );
             }
         }
         finally
@@ -52,11 +56,15 @@ public sealed class OutputPresetTests
         {
             var service = new OutputPresetService(file, new TestPreferences());
             var preset = service.Items.SingleOrDefault(item => item.PresetKey == "Platform.YouTube_4K60");
-            if (preset == null) Assert.Ignore("The FFmpeg worker did not report the libx264 and AAC encoders.");
+            if (preset == null)
+                Assert.Ignore("The FFmpeg worker did not report the libx264 and AAC encoders.");
 
             var settings = new FFmpegVideoEncoderSettings();
             EncoderSettingsJson.Populate(settings, preset.Json["VideoSettings"]!.AsObject());
-            Assert.That(settings.Options.Value.Single(option => option.Name.Value == "level").Value.Value, Is.EqualTo("5.2"));
+            Assert.That(
+                settings.Options.Value.Single(option => option.Name.Value == "level").Value.Value,
+                Is.EqualTo("5.2")
+            );
         }
         finally
         {
@@ -109,7 +117,11 @@ public sealed class OutputPresetTests
             Assert.That(controller.VideoSettings.DestinationSize.Value, Is.EqualTo(s_sceneSize));
             Assert.That(controller.VideoSettings.FrameRate.Value, Is.EqualTo(new Rational(30, 1)));
             Assert.That(controller.AudioSettings.SampleRate.Value, Is.EqualTo(44100));
-            Assert.That(controller.VideoSettings.Bitrate.Value, Is.EqualTo(45_000_000), "the rest of the preset still applies");
+            Assert.That(
+                controller.VideoSettings.Bitrate.Value,
+                Is.EqualTo(45_000_000),
+                "the rest of the preset still applies"
+            );
         });
     }
 
@@ -161,8 +173,11 @@ public sealed class OutputPresetTests
         Assert.Multiple(() =>
         {
             Assert.That(created, Is.EqualTo(s_sceneSize), "a new output");
-            Assert.That(output.Controller.Value!.VideoSettings.DestinationSize.Value, Is.EqualTo(s_sceneSize),
-                "another encoder");
+            Assert.That(
+                output.Controller.Value!.VideoSettings.DestinationSize.Value,
+                Is.EqualTo(s_sceneSize),
+                "another encoder"
+            );
         });
     }
 
@@ -176,12 +191,16 @@ public sealed class OutputPresetTests
             SceneOutputExtension.Instance,
             CreatePreset(new PixelSize(3840, 2160), new Rational(60, 1), keyframeRate: 120, 48000),
             "YouTube 4K 60fps",
-            "Platform.YouTube_4K60");
+            "Platform.YouTube_4K60"
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(OutputPresetService.UpdateSavedPlatformPreset(saved, "Platform.YouTube_4K60"), Is.True,
-                "the update has to be reported, or it is never written back to the saved presets");
+            Assert.That(
+                OutputPresetService.UpdateSavedPlatformPreset(saved, "Platform.YouTube_4K60"),
+                Is.True,
+                "the update has to be reported, or it is never written back to the saved presets"
+            );
             Assert.That(OutputPresetService.UpdateSavedPlatformPreset(saved, "Platform.YouTube_4K60"), Is.False);
         });
 
@@ -211,7 +230,11 @@ public sealed class OutputPresetTests
             OutputPresetItem firstStart = new OutputPresetService(file, preferences).Items[0];
             Assert.Multiple(() =>
             {
-                Assert.That(firstStart.PresetKey, Is.EqualTo("Platform.YouTube_1080p60"), "the first start still matches by name");
+                Assert.That(
+                    firstStart.PresetKey,
+                    Is.EqualTo("Platform.YouTube_1080p60"),
+                    "the first start still matches by name"
+                );
                 Assert.That(preferences.Matched, Is.True);
             });
 
@@ -272,18 +295,18 @@ public sealed class OutputPresetTests
         var item = new OutputPresetItem(
             SceneOutputExtension.Instance,
             CreatePreset(new PixelSize(1920, 1080), new Rational(60, 1), keyframeRate: 120, 48000),
-            Beutl.Language.Strings.Preset_YouTube_1080p60);
+            Beutl.Language.Strings.Preset_YouTube_1080p60
+        );
         new JsonArray(OutputPresetItem.ToJson(item)).JsonSave(file);
     }
 
-    private static async Task<EditViewModel> OpenEditor()
-        => (await TestShell.OpenNewSceneAsync("output-presets", s_sceneSize.Width, s_sceneSize.Height)).Editor;
+    private static async Task<EditViewModel> OpenEditor() =>
+        (await TestShell.OpenNewSceneAsync("output-presets", s_sceneSize.Width, s_sceneSize.Height)).Editor;
 
     private static OutputViewModel CreateOutput(EditViewModel editor)
     {
         var output = new OutputViewModel(editor);
-        output.DestinationFile.Value = Path.Combine(
-            Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "presets.mp4");
+        output.DestinationFile.Value = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "presets.mp4");
         output.SelectedEncoder.Value = new TestEncoder();
         return output;
     }
@@ -296,13 +319,13 @@ public sealed class OutputPresetTests
             DestinationSize = { Value = size },
             FrameRate = { Value = frameRate },
             KeyframeRate = { Value = keyframeRate },
-            Bitrate = { Value = 45_000_000 }
+            Bitrate = { Value = 45_000_000 },
         };
         var audio = new AudioEncoderSettings { SampleRate = { Value = sampleRate } };
         return new JsonObject
         {
             [nameof(OutputViewModel.VideoSettings)] = EncoderSettingsJson.Serialize(video),
-            [nameof(OutputViewModel.AudioSettings)] = EncoderSettingsJson.Serialize(audio)
+            [nameof(OutputViewModel.AudioSettings)] = EncoderSettingsJson.Serialize(audio),
         };
     }
 
@@ -317,11 +340,13 @@ public sealed class OutputPresetTests
         public void Set<T>(string key, T value)
         {
             Writes++;
-            if (FailsToWrite) throw new IOException("The preferences file cannot be written.");
-            if (key == OutputPresetService.PlatformPresetNamesMatchedKey && value is bool matched) Matched = matched;
+            if (FailsToWrite)
+                throw new IOException("The preferences file cannot be written.");
+            if (key == OutputPresetService.PlatformPresetNamesMatchedKey && value is bool matched)
+                Matched = matched;
         }
 
-        public T Get<T>(string key, T defaultValue)
-            => key == OutputPresetService.PlatformPresetNamesMatchedKey && Matched is T matched ? matched : defaultValue;
+        public T Get<T>(string key, T defaultValue) =>
+            key == OutputPresetService.PlatformPresetNamesMatchedKey && Matched is T matched ? matched : defaultValue;
     }
 }

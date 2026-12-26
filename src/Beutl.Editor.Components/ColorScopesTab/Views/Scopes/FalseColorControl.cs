@@ -26,7 +26,12 @@ public sealed class FalseColorControl : ImageOverlayScopeBase
         BitmapColorSpace targetColorSpace = ScopeBitmaps.ToBitmapColorSpace(ColorSpace);
         float invHdr = 1f / HdrRange;
 
-        BtlBitmap rgbaF16 = ScopeBitmaps.ToRgbaF16(source, targetColorSpace, BitmapAlphaType.Unpremul, out bool requireDispose);
+        BtlBitmap rgbaF16 = ScopeBitmaps.ToRgbaF16(
+            source,
+            targetColorSpace,
+            BitmapAlphaType.Unpremul,
+            out bool requireDispose
+        );
 
         try
         {
@@ -67,14 +72,22 @@ public sealed class FalseColorControl : ImageOverlayScopeBase
     // Mirrors the GPU shader ramp in PlayerView (BitmapView/HdrBitmapView).
     private static (float R, float G, float B) FalseColorRamp(float y)
     {
-        if (y >= 0.999f) return (1.0f, 1.0f, 1.0f);
-        if (y >= 0.97f) return (1.0f, 0.0f, 0.0f);
-        if (y >= 0.84f) return (1.0f, 0.55f, 0.0f);
-        if (y >= 0.78f) return (1.0f, 1.0f, 0.0f);
-        if (y >= 0.56f) return (0.5f, 0.5f, 0.5f);
-        if (y >= 0.52f) return (1.0f, 0.6f, 0.7f);
-        if (y >= 0.38f) return (0.0f, 0.85f, 0.0f);
-        if (y >= 0.025f) return (0.0f, 0.3f, 1.0f);
+        if (y >= 0.999f)
+            return (1.0f, 1.0f, 1.0f);
+        if (y >= 0.97f)
+            return (1.0f, 0.0f, 0.0f);
+        if (y >= 0.84f)
+            return (1.0f, 0.55f, 0.0f);
+        if (y >= 0.78f)
+            return (1.0f, 1.0f, 0.0f);
+        if (y >= 0.56f)
+            return (0.5f, 0.5f, 0.5f);
+        if (y >= 0.52f)
+            return (1.0f, 0.6f, 0.7f);
+        if (y >= 0.38f)
+            return (0.0f, 0.85f, 0.0f);
+        if (y >= 0.025f)
+            return (0.0f, 0.3f, 1.0f);
         return (0.4f, 0.0f, 0.6f);
     }
 }

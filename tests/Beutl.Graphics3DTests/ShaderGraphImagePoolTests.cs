@@ -37,9 +37,15 @@ public sealed class ShaderGraphImagePoolTests
                 Assert.That(first.Statistics.ImageAllocations, Is.GreaterThan(0));
                 Assert.That(retained, Is.GreaterThan(0));
                 Assert.That(second.Statistics.ImageAllocations, Is.Zero);
-                Assert.That(second.Statistics.ResourceReuses,
-                    Is.EqualTo(first.Statistics.ResourceReuses + first.Statistics.ImageAllocations));
-                Assert.That(pool.RetainedBytes, Is.EqualTo(retained), "The second execution returns the images it took.");
+                Assert.That(
+                    second.Statistics.ResourceReuses,
+                    Is.EqualTo(first.Statistics.ResourceReuses + first.Statistics.ImageAllocations)
+                );
+                Assert.That(
+                    pool.RetainedBytes,
+                    Is.EqualTo(retained),
+                    "The second execution returns the images it took."
+                );
             });
         });
     }
@@ -123,17 +129,24 @@ public sealed class ShaderGraphImagePoolTests
                 ShaderImage output = builder.Image2D("output", builder.Source);
                 builder.Clear("initialize", retired, ImageClearValue.Float(Vector4.One));
                 builder.Copy("copy", retired, output);
-                ShaderBuffer tooLarge = builder.Buffer<uint>("too-large", (int)(ShaderGraphExecutor.MaximumTransientBytes / 4 + 1));
+                ShaderBuffer tooLarge = builder.Buffer<uint>(
+                    "too-large",
+                    (int)(ShaderGraphExecutor.MaximumTransientBytes / 4 + 1)
+                );
                 builder.Clear("over-budget", tooLarge);
                 return builder.Output(output);
             });
             using var pool = new ShaderGraphImagePool();
 
-            Assert.That(() => Execute(graph, new(0, 0, 4, 2), images: pool),
-                Throws.InvalidOperationException.With.Message.Contains("active allocation budget"));
+            Assert.That(
+                () => Execute(graph, new(0, 0, 4, 2), images: pool),
+                Throws.InvalidOperationException.With.Message.Contains("active allocation budget")
+            );
             Assert.That(pool.RetainedBytes, Is.Zero);
-            Assert.That(Execute(ShaderGraphTests.ColorGraph(Vector4.One), new(0, 0, 4, 2), images: pool).Pixels,
-                Has.All.EqualTo(1));
+            Assert.That(
+                Execute(ShaderGraphTests.ColorGraph(Vector4.One), new(0, 0, 4, 2), images: pool).Pixels,
+                Has.All.EqualTo(1)
+            );
         });
     }
 
@@ -149,9 +162,21 @@ public sealed class ShaderGraphImagePoolTests
             using var pool = new ShaderGraphImagePool();
             Rect bounds = ShaderGraphRenderingTests.SourceBounds;
 
-            float[] first = ShaderGraphRenderingTests.Render(graph, bounds, cache: cache, sharedPool: targets, images: pool);
+            float[] first = ShaderGraphRenderingTests.Render(
+                graph,
+                bounds,
+                cache: cache,
+                sharedPool: targets,
+                images: pool
+            );
             long retained = pool.RetainedBytes;
-            float[] second = ShaderGraphRenderingTests.Render(graph, bounds, cache: cache, sharedPool: targets, images: pool);
+            float[] second = ShaderGraphRenderingTests.Render(
+                graph,
+                bounds,
+                cache: cache,
+                sharedPool: targets,
+                images: pool
+            );
 
             Assert.Multiple(() =>
             {
@@ -175,11 +200,23 @@ public sealed class ShaderGraphImagePoolTests
             using var pool = new ShaderGraphImagePool();
             Rect bounds = ShaderGraphRenderingTests.SourceBounds;
 
-            float[] first = ShaderGraphRenderingTests.Render(graph, bounds, cache: cache, sharedPool: targets,
-                nestedGraph: true, images: pool);
+            float[] first = ShaderGraphRenderingTests.Render(
+                graph,
+                bounds,
+                cache: cache,
+                sharedPool: targets,
+                nestedGraph: true,
+                images: pool
+            );
             long retained = pool.RetainedBytes;
-            float[] second = ShaderGraphRenderingTests.Render(graph, bounds, cache: cache, sharedPool: targets,
-                nestedGraph: true, images: pool);
+            float[] second = ShaderGraphRenderingTests.Render(
+                graph,
+                bounds,
+                cache: cache,
+                sharedPool: targets,
+                nestedGraph: true,
+                images: pool
+            );
 
             Assert.Multiple(() =>
             {
@@ -205,8 +242,14 @@ public sealed class ShaderGraphImagePoolTests
             {
                 Assert.That(first.Statistics.BufferAllocations, Is.EqualTo(1));
                 Assert.That(second.Statistics.BufferAllocations, Is.Zero);
-                Assert.That(second.Statistics.ResourceReuses, Is.EqualTo(first.Statistics.ResourceReuses
-                    + first.Statistics.ImageAllocations + first.Statistics.BufferAllocations));
+                Assert.That(
+                    second.Statistics.ResourceReuses,
+                    Is.EqualTo(
+                        first.Statistics.ResourceReuses
+                            + first.Statistics.ImageAllocations
+                            + first.Statistics.BufferAllocations
+                    )
+                );
                 Assert.That(first.Pixels[0], Is.EqualTo(0.25f));
                 Assert.That(second.Pixels[0], Is.EqualTo(0.5f));
             });
@@ -223,7 +266,8 @@ public sealed class ShaderGraphImagePoolTests
             const BufferUsage usage = BufferUsage.StorageBuffer | BufferUsage.TransferDestination;
             VulkanContext context = GpuTestEnvironment.ResolveVulkan(GraphicsContextFactory.SharedContext!);
             using var pool = new ShaderGraphImagePool();
-            var buffer = (VulkanBuffer)context.CreateBuffer(256, usage, MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+            var buffer = (VulkanBuffer)
+                context.CreateBuffer(256, usage, MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
             context.FlushCommands(waitForCompletion: true);
 
             context.Vk.CmdFillBuffer(context.GetRecordingCommandBuffer(), buffer.Handle, 0, 256, 0);
@@ -241,18 +285,19 @@ public sealed class ShaderGraphImagePoolTests
         });
     }
 
-    private static ShaderGraphDescription Constant(float red) => ShaderGraphBuilder.Build(red, static (builder, value) =>
-    {
-        ShaderBuffer data = builder.Buffer<Vector4>("data", new[] { new Vector4(value, 0, 0, 1) });
-        ShaderImage image = builder.Image2D("constant", builder.Source);
-        builder.Fullscreen("display", Display, pass =>
+    private static ShaderGraphDescription Constant(float red) =>
+        ShaderGraphBuilder.Build(red, static (builder, value) =>
         {
-            pass.StorageBuffer(0, data, ResourceAccess.Read);
-            pass.ColorAttachment(0, image);
+            ShaderBuffer data = builder.Buffer<Vector4>("data", new[] { new Vector4(value, 0, 0, 1) });
+            ShaderImage image = builder.Image2D("constant", builder.Source);
+            builder.Fullscreen("display", Display, pass =>
+            {
+                pass.StorageBuffer(0, data, ResourceAccess.Read);
+                pass.ColorAttachment(0, image);
+            });
+            return builder.Output(image);
         });
-        return builder.Output(image);
-    });
 
-    private static Vector4 BrightCenter(int x, int y)
-        => Math.Abs(x - 32) < 4 && Math.Abs(y - 24) < 4 ? new Vector4(4, 4, 4, 1) : new Vector4(0, 0, 0, 1);
+    private static Vector4 BrightCenter(int x, int y) =>
+        Math.Abs(x - 32) < 4 && Math.Abs(y - 24) < 4 ? new Vector4(4, 4, 4, 1) : new Vector4(0, 0, 0, 1);
 }

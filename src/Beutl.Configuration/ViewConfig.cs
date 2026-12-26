@@ -58,7 +58,8 @@ public sealed partial class ViewConfig : ConfigurationBase
 
     [NotAutoSerialized]
     [SyncScope(SettingSyncScope.NotSynced)]
-    public IProperty<(int Width, int Height)?> WindowSize { get; } = Property.CreateValue<(int Width, int Height)?>(null);
+    public IProperty<(int Width, int Height)?> WindowSize { get; } =
+        Property.CreateValue<(int Width, int Height)?>(null);
 
     [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<bool?> IsWindowMaximized { get; } = Property.CreateValue<bool?>(null);
@@ -70,7 +71,8 @@ public sealed partial class ViewConfig : ConfigurationBase
     public IProperty<string?> CustomAccentColor { get; } = Property.CreateValue<string?>(null);
 
     [SyncScope(SettingSyncScope.Shared)]
-    public IProperty<RecentProjectsLayout> RecentProjectsLayout { get; } = Property.CreateValue(Configuration.RecentProjectsLayout.Grid);
+    public IProperty<RecentProjectsLayout> RecentProjectsLayout { get; } =
+        Property.CreateValue(Configuration.RecentProjectsLayout.Grid);
 
     // Whether the project list beside the editor was open when last used; closed, the editor area takes the whole
     // width. Each project remembers its own state in its view state, and this is what a project without one opens
@@ -139,22 +141,34 @@ public sealed partial class ViewConfig : ConfigurationBase
             RecentFiles.Replace(recentFiles);
         }
 
-        if (TryReadValue(context, nameof(RecentProjects), out CoreList<string>? recentProjects) && recentProjects is not null)
+        if (
+            TryReadValue(context, nameof(RecentProjects), out CoreList<string>? recentProjects)
+            && recentProjects is not null
+        )
         {
             RecentProjects.Replace(recentProjects);
         }
 
-        if (TryReadValue(context, nameof(ProjectListOrder), out CoreList<string>? projectListOrder) && projectListOrder is not null)
+        if (
+            TryReadValue(context, nameof(ProjectListOrder), out CoreList<string>? projectListOrder)
+            && projectListOrder is not null
+        )
         {
             ProjectListOrder.Replace(projectListOrder);
         }
 
-        if (TryReadValue(context, nameof(PinnedToolTabs), out CoreList<string>? pinnedToolTabs) && pinnedToolTabs is not null)
+        if (
+            TryReadValue(context, nameof(PinnedToolTabs), out CoreList<string>? pinnedToolTabs)
+            && pinnedToolTabs is not null
+        )
         {
             PinnedToolTabs.Replace(pinnedToolTabs);
         }
 
-        if (TryReadValue(context, nameof(WindowProjectFiles), out CoreList<string>? windowProjectFiles) && windowProjectFiles is not null)
+        if (
+            TryReadValue(context, nameof(WindowProjectFiles), out CoreList<string>? windowProjectFiles)
+            && windowProjectFiles is not null
+        )
         {
             WindowProjectFiles.Replace(windowProjectFiles);
         }
@@ -210,7 +224,21 @@ public sealed partial class ViewConfig : ConfigurationBase
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
     {
         base.OnPropertyChanged(args);
-        if (args.PropertyName is nameof(Theme) or nameof(AppIcon) or nameof(UICulture) or nameof(UseCustomAccentColor) or nameof(CustomAccentColor) or nameof(RecentProjectsLayout) or nameof(IsProjectListExpanded) or nameof(ProjectListWidth) or nameof(UseNativeContextMenus) or nameof(ReduceMotion) or nameof(LastOpenedProjectFile) or nameof(LastProjectTemplate))
+        if (
+            args.PropertyName
+            is nameof(Theme)
+                or nameof(AppIcon)
+                or nameof(UICulture)
+                or nameof(UseCustomAccentColor)
+                or nameof(CustomAccentColor)
+                or nameof(RecentProjectsLayout)
+                or nameof(IsProjectListExpanded)
+                or nameof(ProjectListWidth)
+                or nameof(UseNativeContextMenus)
+                or nameof(ReduceMotion)
+                or nameof(LastOpenedProjectFile)
+                or nameof(LastProjectTemplate)
+        )
         {
             OnChanged();
         }

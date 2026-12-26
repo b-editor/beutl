@@ -42,17 +42,23 @@ public class ShaderGraphValue<T> : IShaderGraphValue, IPictureWire
 
     IShaderGraphValue IShaderGraphValue.After(IReadOnlyList<IShaderGraphValue> prerequisites) => After(prerequisites);
 
-    private protected virtual ShaderGraphValue<T> After(IReadOnlyList<IShaderGraphValue> prerequisites)
-        => new(context =>
+    private protected virtual ShaderGraphValue<T> After(IReadOnlyList<IShaderGraphValue> prerequisites) =>
+        new(context =>
         {
             foreach (IShaderGraphValue prerequisite in prerequisites)
                 prerequisite.Record(context);
             return context.Evaluate(this);
         });
 
-    bool IPictureWire.UpdatePicture(ref IWirePicture? picture, GraphNode owner, INodeMember output, GraphCompositionContext context)
+    bool IPictureWire.UpdatePicture(
+        ref IWirePicture? picture,
+        GraphNode owner,
+        INodeMember output,
+        GraphCompositionContext context
+    )
     {
-        if (this is not ShaderGraphValue<ShaderImage> image) return false;
+        if (this is not ShaderGraphValue<ShaderImage> image)
+            return false;
 
         var form = picture as ShaderGraphPicture ?? new ShaderGraphPicture();
         picture = form;
@@ -70,7 +76,11 @@ internal sealed class ShaderSampledImageValue : ShaderGraphValue<ShaderImage>
 {
     private readonly ShaderGraphValue<ShaderImage> _image;
 
-    public ShaderSampledImageValue(ShaderGraphValue<ShaderImage> image, SamplerState? sampler, ShaderInputRegion? region)
+    public ShaderSampledImageValue(
+        ShaderGraphValue<ShaderImage> image,
+        SamplerState? sampler,
+        ShaderInputRegion? region
+    )
         : base(context => context.Evaluate(image))
     {
         _image = image;
@@ -82,21 +92,27 @@ internal sealed class ShaderSampledImageValue : ShaderGraphValue<ShaderImage>
 
     public ShaderInputRegion? Region { get; }
 
-    private protected override ShaderGraphValue<ShaderImage> After(IReadOnlyList<IShaderGraphValue> prerequisites)
-        => new ShaderSampledImageValue((ShaderGraphValue<ShaderImage>)((IShaderGraphValue)_image).After(prerequisites), Sampler, Region);
+    private protected override ShaderGraphValue<ShaderImage> After(IReadOnlyList<IShaderGraphValue> prerequisites) =>
+        new ShaderSampledImageValue(
+            (ShaderGraphValue<ShaderImage>)((IShaderGraphValue)_image).After(prerequisites),
+            Sampler,
+            Region
+        );
 }
 
 /// <summary>A uniform block's wire that fills the block with an image's frame instead of a buffer's contents.</summary>
 internal sealed class ShaderImageParametersValue(ShaderGraphValue<ShaderImage> image)
-    : ShaderGraphValue<ShaderBuffer>(_ => throw new InvalidOperationException(NodeGraphStrings.ShaderError_ImageParametersNeedUniformBlock))
+    : ShaderGraphValue<ShaderBuffer>(_ =>
+        throw new InvalidOperationException(NodeGraphStrings.ShaderError_ImageParametersNeedUniformBlock)
+    )
 {
     public ShaderGraphValue<ShaderImage> Image { get; } = image;
 
     // It holds no buffer of its own to record; what a read depends on is its image.
     private protected override void Record(ShaderGraphRecordingContext context) => context.Evaluate(Image);
 
-    private protected override ShaderGraphValue<ShaderBuffer> After(IReadOnlyList<IShaderGraphValue> prerequisites)
-        => new ShaderImageParametersValue((ShaderGraphValue<ShaderImage>)((IShaderGraphValue)Image).After(prerequisites));
+    private protected override ShaderGraphValue<ShaderBuffer> After(IReadOnlyList<IShaderGraphValue> prerequisites) =>
+        new ShaderImageParametersValue((ShaderGraphValue<ShaderImage>)((IShaderGraphValue)Image).After(prerequisites));
 }
 
 /// <summary>One recording of the wires reaching a picture.</summary>
@@ -119,7 +135,8 @@ internal sealed class ShaderGraphRecordingContext
     public ShaderGraphBuilder Builder { get; }
 
     // What an image input with nothing connected reads.
-    internal static ShaderGraphValue<ShaderImage> SourceImage { get; } = new(static recording => recording.Builder.Source);
+    internal static ShaderGraphValue<ShaderImage> SourceImage { get; } =
+        new(static recording => recording.Builder.Source);
 
     /// <summary>The image holding what <paramref name="node"/> renders, one however often it is read.</summary>
     /// <remarks>The first picture read is the graph's source, which decides what it covers and is run over piece by
@@ -156,7 +173,8 @@ internal sealed class ShaderGraphRecordingContext
     public T Evaluate<T>(ShaderGraphValue<T> value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        if (_values.TryGetValue(value, out object? result)) return (T)result!;
+        if (_values.TryGetValue(value, out object? result))
+            return (T)result!;
         if (!_recording.Add(value))
             throw new InvalidOperationException(NodeGraphStrings.ShaderError_Cycle);
         try
@@ -172,13 +190,16 @@ internal sealed class ShaderGraphRecordingContext
     }
 
     /// <summary>The value of a wire a node cannot work without.</summary>
-    public T Require<T>(ShaderGraphValue<T>? value, string portName)
-        => value == null
+    public T Require<T>(ShaderGraphValue<T>? value, string portName) =>
+        value == null
             ? throw new InvalidOperationException(string.Format(NodeGraphStrings.ShaderError_NotConnected, portName))
             : Evaluate(value);
 
-    internal static ShaderGraphDescription Build(ShaderGraphValue<ShaderImage> image, out RenderNode? source,
-        out IReadOnlyList<RenderNode> externals)
+    internal static ShaderGraphDescription Build(
+        ShaderGraphValue<ShaderImage> image,
+        out RenderNode? source,
+        out IReadOnlyList<RenderNode> externals
+    )
     {
         ShaderGraphDescription description = Record(image, null, out source, out externals);
         // An effect covers what it was given, whichever picture its code happens to read first.
@@ -187,15 +208,22 @@ internal sealed class ShaderGraphRecordingContext
             : description;
     }
 
-    private static ShaderGraphDescription Record(ShaderGraphValue<ShaderImage> image, RenderNode? preferredSource,
-        out RenderNode? source, out IReadOnlyList<RenderNode> externals)
+    private static ShaderGraphDescription Record(
+        ShaderGraphValue<ShaderImage> image,
+        RenderNode? preferredSource,
+        out RenderNode? source,
+        out IReadOnlyList<RenderNode> externals
+    )
     {
         ShaderGraphRecordingContext? recording = null;
-        ShaderGraphDescription description = ShaderGraphBuilder.Build((Image: image, Source: preferredSource), (builder, state) =>
-        {
-            recording = new ShaderGraphRecordingContext(builder, state.Source);
-            return builder.Output(recording.Evaluate(state.Image));
-        });
+        ShaderGraphDescription description = ShaderGraphBuilder.Build(
+            (Image: image, Source: preferredSource),
+            (builder, state) =>
+            {
+                recording = new ShaderGraphRecordingContext(builder, state.Source);
+                return builder.Output(recording.Evaluate(state.Image));
+            }
+        );
         source = recording!._source;
         externals = recording._externals;
         return description;
@@ -208,8 +236,8 @@ public sealed class ShaderPassConfiguration
 {
     private readonly Func<ShaderGraphRecordingContext, Action<ShaderPassRecording>> _prepare;
 
-    internal ShaderPassConfiguration(Func<ShaderGraphRecordingContext, Action<ShaderPassRecording>> prepare)
-        => _prepare = prepare;
+    internal ShaderPassConfiguration(Func<ShaderGraphRecordingContext, Action<ShaderPassRecording>> prepare) =>
+        _prepare = prepare;
 
     internal Action<ShaderPassRecording> Prepare(ShaderGraphRecordingContext context) => _prepare(context);
 }

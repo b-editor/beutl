@@ -18,13 +18,13 @@ public static class RenderScaleUtilities
     /// axis limit. A non-finite or non-positive extent is not a size the allocator can be given a budget
     /// for: it reaches the native allocator as a nonsense request rather than as a failed one.
     /// </remarks>
-    internal static bool IsAllocatableBounds(Rect bounds)
-        => double.IsFinite(bounds.X)
-           && double.IsFinite(bounds.Y)
-           && double.IsFinite(bounds.Width)
-           && double.IsFinite(bounds.Height)
-           && bounds.Width > 0
-           && bounds.Height > 0;
+    internal static bool IsAllocatableBounds(Rect bounds) =>
+        double.IsFinite(bounds.X)
+        && double.IsFinite(bounds.Y)
+        && double.IsFinite(bounds.Width)
+        && double.IsFinite(bounds.Height)
+        && bounds.Width > 0
+        && bounds.Height > 0;
 
     /// <summary>Answers whether a logical rectangle is renderable but covers nothing.</summary>
     /// <remarks>
@@ -32,12 +32,12 @@ public static class RenderScaleUtilities
     /// <see cref="IsAllocatableBounds"/> rejects: those are an allocation failure a caller reports, while
     /// this is a target with nothing to draw, which a caller drops in every render intent.
     /// </remarks>
-    internal static bool IsEmptyBounds(Rect bounds)
-        => double.IsFinite(bounds.Width)
-           && double.IsFinite(bounds.Height)
-           && bounds.Width >= 0
-           && bounds.Height >= 0
-           && (bounds.Width == 0 || bounds.Height == 0);
+    internal static bool IsEmptyBounds(Rect bounds) =>
+        double.IsFinite(bounds.Width)
+        && double.IsFinite(bounds.Height)
+        && bounds.Width >= 0
+        && bounds.Height >= 0
+        && (bounds.Width == 0 || bounds.Height == 0);
 
     /// <summary>
     /// The output density <c>s_out</c> a caller asked for, or 1 when that is not a density.
@@ -48,13 +48,11 @@ public static class RenderScaleUtilities
     /// for one density and executed at another is incoherent. Both sides normalize here so neither can
     /// be given a value the other rejects.
     /// </remarks>
-    public static float SanitizeOutputScale(float outputScale)
-        => float.IsFinite(outputScale) && outputScale > 0f ? outputScale : 1f;
+    public static float SanitizeOutputScale(float outputScale) =>
+        float.IsFinite(outputScale) && outputScale > 0f ? outputScale : 1f;
 
-    public static float SanitizeMaxWorkingScale(float maxWorkingScale)
-        => float.IsNaN(maxWorkingScale) || maxWorkingScale <= 0f
-            ? float.PositiveInfinity
-            : maxWorkingScale;
+    public static float SanitizeMaxWorkingScale(float maxWorkingScale) =>
+        float.IsNaN(maxWorkingScale) || maxWorkingScale <= 0f ? float.PositiveInfinity : maxWorkingScale;
 
     internal static bool IsExactIntegerReduction(float scale)
     {
@@ -68,7 +66,8 @@ public static class RenderScaleUtilities
     public static float ResolveWorkingScale(
         ReadOnlySpan<EffectiveScale> inputs,
         float outputScale,
-        float maxWorkingScale = float.PositiveInfinity)
+        float maxWorkingScale = float.PositiveInfinity
+    )
     {
         outputScale = SanitizeOutputScale(outputScale);
 
@@ -82,10 +81,6 @@ public static class RenderScaleUtilities
         return MathF.Min(supply, SanitizeMaxWorkingScale(maxWorkingScale));
     }
 
-    internal static PixelRect AddRasterApron(PixelRect bounds)
-        => new(
-            checked(bounds.X - 1),
-            checked(bounds.Y - 1),
-            checked(bounds.Width + 2),
-            checked(bounds.Height + 2));
+    internal static PixelRect AddRasterApron(PixelRect bounds) =>
+        new(checked(bounds.X - 1), checked(bounds.Y - 1), checked(bounds.Width + 2), checked(bounds.Height + 2));
 }

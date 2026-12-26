@@ -31,7 +31,12 @@ public partial class PlayerViewPlaybackInputTests
         var camera = scene.Camera.Value!;
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         Point point = default;
         try
         {
@@ -58,7 +63,11 @@ public partial class PlayerViewPlaybackInputTests
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
-                Assert.That(MouseHandler(view), Is.Null, "The emitted start transition must finish the edit even if playback already stopped.");
+                Assert.That(
+                    MouseHandler(view),
+                    Is.Null,
+                    "The emitted start transition must finish the edit even if playback already stopped."
+                );
                 Assert.That(editor.HistoryManager.CurrentIndex, Is.EqualTo(index + 1));
             });
             window.MouseMove(point + new Vector(40, 25), HeldButton(button));
@@ -94,7 +103,12 @@ public partial class PlayerViewPlaybackInputTests
         var camera = scene.Camera.Value!;
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         MouseButton button = callback == "Pointer" ? MouseButton.Left : MouseButton.Right;
         Point point = default;
         using var release = new CancellationTokenSource();
@@ -124,22 +138,39 @@ public partial class PlayerViewPlaybackInputTests
             if (callback == "Pointer")
                 RaiseMove(view, window, point + new Vector(40, 25), button);
             else if (callback == "Keyboard")
-                view.FindControl<Panel>("framePanel")!.RaiseEvent(new KeyEventArgs
-                {
-                    RoutedEvent = InputElement.KeyDownEvent,
-                    Key = Key.W,
-                    PhysicalKey = PhysicalKey.W,
-                    KeySymbol = "w"
-                });
+                view.FindControl<Panel>("framePanel")!
+                    .RaiseEvent(
+                        new KeyEventArgs
+                        {
+                            RoutedEvent = InputElement.KeyDownEvent,
+                            Key = Key.W,
+                            PhysicalKey = PhysicalKey.W,
+                            KeySymbol = "w",
+                        }
+                    );
             else
-                handler.GetType().GetMethod("OnMovementTimerTick", BindingFlags.Instance | BindingFlags.NonPublic)!
+                handler
+                    .GetType()
+                    .GetMethod("OnMovementTimerTick", BindingFlags.Instance | BindingFlags.NonPublic)!
                     .Invoke(handler, [null, EventArgs.Empty]);
 
             Assert.Multiple(() =>
             {
-                Assert.That(release.IsCancellationRequested, Is.False, "Early input must not wait for the render dispatcher.");
-                Assert.That(MouseHandler(view), Is.SameAs(handler), "The subscription must still be pending when the guard is tested.");
-                Assert.That(editor.HistoryManager.CurrentIndex, Is.EqualTo(index + 1), "The callback must finish the gesture itself.");
+                Assert.That(
+                    release.IsCancellationRequested,
+                    Is.False,
+                    "Early input must not wait for the render dispatcher."
+                );
+                Assert.That(
+                    MouseHandler(view),
+                    Is.SameAs(handler),
+                    "The subscription must still be pending when the guard is tested."
+                );
+                Assert.That(
+                    editor.HistoryManager.CurrentIndex,
+                    Is.EqualTo(index + 1),
+                    "The callback must finish the gesture itself."
+                );
                 Assert.That(cube.Position.Value, Is.EqualTo(position));
                 Assert.That(camera.Target.Value, Is.EqualTo(target));
                 Assert.That(camera.Position.Value, Is.EqualTo(cameraPosition));
@@ -147,12 +178,17 @@ public partial class PlayerViewPlaybackInputTests
             release.Cancel();
             await render.WaitAsync(TimeSpan.FromSeconds(5));
             HeadlessTestHelpers.Settle();
-            Assert.That(editor.HistoryManager.CurrentIndex, Is.EqualTo(index + 1), "The later notification must not commit twice.");
+            Assert.That(
+                editor.HistoryManager.CurrentIndex,
+                Is.EqualTo(index + 1),
+                "The later notification must not commit twice."
+            );
         }
         finally
         {
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null)
+                await render.WaitAsync(TimeSpan.FromSeconds(5));
             window.KeyRelease(Key.W, RawInputModifiers.None, PhysicalKey.W, "w");
             window.MouseUp(point, button);
             await editor.Player.Pause();
@@ -169,20 +205,40 @@ public partial class PlayerViewPlaybackInputTests
     {
         EditViewModel editor = await OpenEditor();
         var shape = new RectShape();
-        await editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
-            MediaTime.Zero, MediaTime.FromSeconds(4), 0, new ElementSource.EngineObject(() => shape))], CancellationToken.None);
+        await editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(4),
+                        0,
+                        new ElementSource.EngineObject(() => shape)
+                    ),
+                ],
+                CancellationToken.None
+            );
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var originalTransform = shape.Transform.Value;
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         Point point = default;
         IPointer? captured = null;
         try
         {
             await PreparePreview(view, window);
             var panel = view.FindControl<Panel>("framePanel")!;
-            panel.AddHandler(InputElement.PointerPressedEvent, (_, e) => captured = e.Pointer,
-                RoutingStrategies.Bubble, handledEventsToo: true);
+            panel.AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => captured = e.Pointer,
+                RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
             point = PreviewCenter(view, window);
             if (handle)
                 point += new Vector(50 * view.image.Bounds.Width / editor.Scene.FrameSize.Value.Width, 0);
@@ -201,12 +257,18 @@ public partial class PlayerViewPlaybackInputTests
 
             PublishPlayingOffUI(editor.Player, stop: queuedStop);
             Assert.That(MouseHandler(view), Is.SameAs(handler));
-            if (queuedStop) HeadlessTestHelpers.Settle();
-            else RaiseMove(view, window, point + new Vector(45, 25), MouseButton.Left);
+            if (queuedStop)
+                HeadlessTestHelpers.Settle();
+            else
+                RaiseMove(view, window, point + new Vector(45, 25), MouseButton.Left);
             Assert.Multiple(() =>
             {
                 Assert.That(TransformPose(shape), Is.EqualTo(pose));
-                Assert.That(captured!.Captured, Is.Null, "Finishing the edit must release capture without rolling it back.");
+                Assert.That(
+                    captured!.Captured,
+                    Is.Null,
+                    "Finishing the edit must release capture without rolling it back."
+                );
                 Assert.That(editor.HistoryManager.CurrentIndex, Is.EqualTo(index + 1));
             });
 
@@ -240,8 +302,16 @@ public partial class PlayerViewPlaybackInputTests
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
-        FieldInfo field = typeof(PlayerViewModel).GetField("_playbackTask", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
+        FieldInfo field = typeof(PlayerViewModel).GetField(
+            "_playbackTask",
+            BindingFlags.Instance | BindingFlags.NonPublic
+        )!;
         object? original = field.GetValue(editor.Player);
         var session = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new CancellationTokenSource();
@@ -253,7 +323,11 @@ public partial class PlayerViewPlaybackInputTests
             editor.Player.IsCameraMode.Value = camera;
             editor.Player.IsLoopEnabled.Value = true;
             field.SetValue(editor.Player, session.Task);
-            Assert.That(editor.Player.IsPlaying.Value, Is.False, "This is the inter-iteration window, not an ordinary playing tick.");
+            Assert.That(
+                editor.Player.IsPlaying.Value,
+                Is.False,
+                "This is the inter-iteration window, not an ordinary playing tick."
+            );
             render = await BlockRenderThreadAsync(release);
             release.CancelAfter(TimeSpan.FromSeconds(2));
             Point point = PreviewCenter(view, window);
@@ -270,7 +344,8 @@ public partial class PlayerViewPlaybackInputTests
         finally
         {
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null)
+                await render.WaitAsync(TimeSpan.FromSeconds(5));
             session.TrySetResult();
             field.SetValue(editor.Player, original);
             await editor.Player.Pause();
@@ -278,11 +353,11 @@ public partial class PlayerViewPlaybackInputTests
         }
     }
 
-    private static object? MouseHandler(PlayerView view)
-        => typeof(PlayerView).GetField("_mouseState", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view);
+    private static object? MouseHandler(PlayerView view) =>
+        typeof(PlayerView).GetField("_mouseState", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view);
 
-    private static RawInputModifiers HeldButton(MouseButton button)
-        => button == MouseButton.Left ? RawInputModifiers.LeftMouseButton : RawInputModifiers.RightMouseButton;
+    private static RawInputModifiers HeldButton(MouseButton button) =>
+        button == MouseButton.Left ? RawInputModifiers.LeftMouseButton : RawInputModifiers.RightMouseButton;
 
     private static void PublishPlayingOffUI(PlayerViewModel player, bool stop = false)
     {
@@ -290,9 +365,14 @@ public partial class PlayerViewPlaybackInputTests
         Task publication = Task.Run(() =>
         {
             player.IsPlaying.Value = true;
-            if (stop) player.IsPlaying.Value = false;
+            if (stop)
+                player.IsPlaying.Value = false;
         });
-        Assert.That(publication.Wait(TimeSpan.FromSeconds(5)), Is.True, "Publishing state must not wait for the UI dispatcher.");
+        Assert.That(
+            publication.Wait(TimeSpan.FromSeconds(5)),
+            Is.True,
+            "Publishing state must not wait for the UI dispatcher."
+        );
     }
 
     private static void RaiseMove(PlayerView view, Window window, Point point, MouseButton button)
@@ -300,8 +380,18 @@ public partial class PlayerViewPlaybackInputTests
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         var panel = view.FindControl<Panel>("framePanel")!;
         var properties = new PointerPointProperties(HeldButton(button), PointerUpdateKind.Other);
-        panel.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, panel, pointer, window,
-            point, 1, properties, KeyModifiers.None));
+        panel.RaiseEvent(
+            new PointerEventArgs(
+                InputElement.PointerMovedEvent,
+                panel,
+                pointer,
+                window,
+                point,
+                1,
+                properties,
+                KeyModifiers.None
+            )
+        );
     }
 
     private static (float X, float Y, float ScaleX, float ScaleY) TransformPose(RectShape shape)

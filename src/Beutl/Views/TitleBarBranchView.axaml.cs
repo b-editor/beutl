@@ -11,7 +11,8 @@ namespace Beutl.Views;
 
 public sealed partial class TitleBarBranchView : UserControl
 {
-    private INotificationService Notifications => (DataContext as TitleBarBranchViewModel)?.Notifications
+    private INotificationService Notifications =>
+        (DataContext as TitleBarBranchViewModel)?.Notifications
         ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
     private TitleBarBranchViewModel? _flyoutViewModel;
@@ -38,9 +39,7 @@ public sealed partial class TitleBarBranchView : UserControl
         }
     }
 
-    private async void OnBranchFlyoutOpening(
-        object? sender,
-        EventArgs e)
+    private async void OnBranchFlyoutOpening(object? sender, EventArgs e)
     {
         await HandleBranchFlyoutOpeningAsync();
     }
@@ -76,11 +75,10 @@ public sealed partial class TitleBarBranchView : UserControl
     {
         try
         {
-            if (DataContext is TitleBarBranchViewModel viewModel
-                && sender is Button
-                {
-                    DataContext: TitleBarBranchItemViewModel branch,
-                })
+            if (
+                DataContext is TitleBarBranchViewModel viewModel
+                && sender is Button { DataContext: TitleBarBranchItemViewModel branch }
+            )
             {
                 TitleBarBranchButton.Flyout?.Hide();
                 await viewModel.SwitchBranchAsync(branch.Name);
@@ -99,6 +97,7 @@ public sealed partial class TitleBarBranchView : UserControl
             TitleBarBranchButton,
             Strings.VersionControl_NewBranch,
             Strings.VersionControl_BranchName,
-            initialText: null);
+            initialText: null
+        );
     }
 }

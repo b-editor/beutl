@@ -4,7 +4,9 @@ using System.Runtime.InteropServices;
 namespace Beutl.Controls;
 
 // Objective-C runtime plumbing shared by the native macOS integrations.
-[ExcludeFromCodeCoverage(Justification = "Objective-C interop is covered by macOS-only tests; CI collects coverage on Linux.")]
+[ExcludeFromCodeCoverage(
+    Justification = "Objective-C interop is covered by macOS-only tests; CI collects coverage on Linux."
+)]
 internal static partial class ObjCRuntime
 {
     private const string LibObjC = "/usr/lib/libobjc.A.dylib";
@@ -62,7 +64,14 @@ internal static partial class ObjCRuntime
     internal static partial void SendVoid(nint receiver, nint selector, nint first, nint second, nint third);
 
     [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
-    internal static partial void SendVoid(nint receiver, nint selector, nint first, nint second, nint third, nint fourth);
+    internal static partial void SendVoid(
+        nint receiver,
+        nint selector,
+        nint first,
+        nint second,
+        nint third,
+        nint fourth
+    );
 
     [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
     internal static partial void SendVoid(nint receiver, nint selector, double argument);

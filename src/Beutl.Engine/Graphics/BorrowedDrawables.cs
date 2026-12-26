@@ -22,7 +22,8 @@ internal class BorrowedDrawables
         int count = 0;
         foreach (EngineObject.Resource input in inputs)
         {
-            if (input is not Drawable.Resource drawable) continue;
+            if (input is not Drawable.Resource drawable)
+                continue;
             if (count == _drawables.Count)
             {
                 _drawables.Add(drawable);
@@ -46,7 +47,8 @@ internal class BorrowedDrawables
             changed = true;
         }
 
-        if (changed) Version++;
+        if (changed)
+            Version++;
         return changed;
     }
 

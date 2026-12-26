@@ -18,22 +18,30 @@ internal readonly record struct VulkanPipelineFixedFunctionState(
     Silk.NET.Vulkan.BlendOp ColorBlendOp,
     Silk.NET.Vulkan.BlendOp AlphaBlendOp,
     Silk.NET.Vulkan.PrimitiveTopology Topology,
-    CompareOp DepthCompare, bool StencilEnabled, StencilOpState StencilFront, StencilOpState StencilBack)
+    CompareOp DepthCompare,
+    bool StencilEnabled,
+    StencilOpState StencilFront,
+    StencilOpState StencilBack
+)
 {
     /// <summary>Converts the backend-neutral options a pipeline was requested with.</summary>
-    public static VulkanPipelineFixedFunctionState From(PipelineOptions options) => new(
-        options.DepthTestEnabled,
-        options.DepthWriteEnabled,
-        VulkanFlagConverter.ToVulkan(options.CullMode),
-        VulkanFlagConverter.ToVulkan(options.FrontFace),
-        options.BlendEnabled,
-        VulkanFlagConverter.ToVulkan(options.SrcColorBlendFactor),
-        VulkanFlagConverter.ToVulkan(options.DstColorBlendFactor),
-        VulkanFlagConverter.ToVulkan(options.SrcAlphaBlendFactor),
-        VulkanFlagConverter.ToVulkan(options.DstAlphaBlendFactor),
-        VulkanFlagConverter.ToVulkan(options.ColorBlendOp),
-        VulkanFlagConverter.ToVulkan(options.AlphaBlendOp),
-        VulkanFlagConverter.ToVulkan(options.Topology),
-        VulkanFlagConverter.ToVulkan(options.DepthCompare), options.StencilEnabled,
-        VulkanFlagConverter.ToVulkan(options.StencilFront), VulkanFlagConverter.ToVulkan(options.StencilBack));
+    public static VulkanPipelineFixedFunctionState From(PipelineOptions options) =>
+        new(
+            options.DepthTestEnabled,
+            options.DepthWriteEnabled,
+            VulkanFlagConverter.ToVulkan(options.CullMode),
+            VulkanFlagConverter.ToVulkan(options.FrontFace),
+            options.BlendEnabled,
+            VulkanFlagConverter.ToVulkan(options.SrcColorBlendFactor),
+            VulkanFlagConverter.ToVulkan(options.DstColorBlendFactor),
+            VulkanFlagConverter.ToVulkan(options.SrcAlphaBlendFactor),
+            VulkanFlagConverter.ToVulkan(options.DstAlphaBlendFactor),
+            VulkanFlagConverter.ToVulkan(options.ColorBlendOp),
+            VulkanFlagConverter.ToVulkan(options.AlphaBlendOp),
+            VulkanFlagConverter.ToVulkan(options.Topology),
+            VulkanFlagConverter.ToVulkan(options.DepthCompare),
+            options.StencilEnabled,
+            VulkanFlagConverter.ToVulkan(options.StencilFront),
+            VulkanFlagConverter.ToVulkan(options.StencilBack)
+        );
 }

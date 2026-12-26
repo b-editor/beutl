@@ -40,8 +40,12 @@ public sealed partial class ConnectionLine : Line, ICustomHitTest
                 this.GetResourceObservable("SystemFillColorCautionBrush"),
                 this.GetResourceObservable("SystemFillColorCriticalBrush"),
                 this.GetObservable(ConnectionViewModelProperty)
-                    .Select(o => o?.Status as IObservable<ConnectionStatus> ?? Observable.ReturnThenNever(ConnectionStatus.Disconnected))
-                    .Switch())
+                    .Select(o =>
+                        o?.Status as IObservable<ConnectionStatus>
+                        ?? Observable.ReturnThenNever(ConnectionStatus.Disconnected)
+                    )
+                    .Switch()
+            )
             .ObserveOnUIDispatcher()
             .Subscribe(x =>
             {

@@ -12,22 +12,26 @@ public sealed class PrivacySettingsPageViewModel : IDisposable
     {
         _config = configuration;
 
-        Beutl_Application = _config.Beutl_Application.GetObservable()
+        Beutl_Application = _config
+            .Beutl_Application.GetObservable()
             .Select(v => v == true)
             .ToReactiveProperty()
             .DisposeWith(_disposables);
 
-        Beutl_PackageManagement = _config.Beutl_PackageManagement.GetObservable()
+        Beutl_PackageManagement = _config
+            .Beutl_PackageManagement.GetObservable()
             .Select(v => v == true)
             .ToReactiveProperty()
             .DisposeWith(_disposables);
 
-        Beutl_Api_Client = _config.Beutl_Api_Client.GetObservable()
+        Beutl_Api_Client = _config
+            .Beutl_Api_Client.GetObservable()
             .Select(v => v == true)
             .ToReactiveProperty()
             .DisposeWith(_disposables);
 
-        Beutl_Logging = _config.Beutl_Logging.GetObservable()
+        Beutl_Logging = _config
+            .Beutl_Logging.GetObservable()
             .Select(v => v == true)
             .ToReactiveProperty()
             .DisposeWith(_disposables);

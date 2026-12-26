@@ -63,8 +63,9 @@ public class TimelineTabViewModelTests
         });
     }
 
-    private static bool CanRun(TimelineTabViewModel viewModel, string id)
-        => TimelineTabExtension.Instance.ContextCommands.Single(definition => definition.Id == id)
+    private static bool CanRun(TimelineTabViewModel viewModel, string id) =>
+        TimelineTabExtension
+            .Instance.ContextCommands.Single(definition => definition.Id == id)
             .CanRun(viewModel, new ContextCommandExecution(id));
 
     // The V/Escape gestures are shared by every Exit* command; the dispatcher relies on
@@ -110,9 +111,7 @@ public class TimelineTabViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.LayerHeaders, Has.Count.GreaterThanOrEqualTo(2001));
-            Assert.That(
-                top,
-                Is.EqualTo(viewModel.LayerHeaders.Take(2000).Sum(h => h.Height.Value)));
+            Assert.That(top, Is.EqualTo(viewModel.LayerHeaders.Take(2000).Sum(h => h.Height.Value)));
         });
     }
 
@@ -122,8 +121,7 @@ public class TimelineTabViewModelTests
     {
         using TimelineTabViewModel viewModel = CreateViewModel();
         double observed = double.NaN;
-        using IDisposable subscription = viewModel.GetTrackedLayerTopObservable(2000)
-            .Subscribe(v => observed = v);
+        using IDisposable subscription = viewModel.GetTrackedLayerTopObservable(2000).Subscribe(v => observed = v);
 
         viewModel.CalculateLayerTop(2000);
 
@@ -197,8 +195,11 @@ public class TimelineTabViewModelTests
             {
                 LayerHeaderViewModel header = viewModel.LayerHeaders[row];
                 Assert.That(header.Number, Is.EqualTo(row), $"the number of the header on row {row}");
-                Assert.That(header.Name.Value, Is.EqualTo(row == namedRow ? "Named" : $"{row}"),
-                    $"the name on row {row}");
+                Assert.That(
+                    header.Name.Value,
+                    Is.EqualTo(row == namedRow ? "Named" : $"{row}"),
+                    $"the name on row {row}"
+                );
                 Assert.That(header.IsAudioMuted.Value, Is.EqualTo(row == namedRow), $"the audio mute on row {row}");
             }
 
@@ -206,8 +207,11 @@ public class TimelineTabViewModelTests
             {
                 ElementViewModel element = viewModel.GetViewModelFor(child)!;
                 int row = element.Model.ZIndex.Value;
-                Assert.That(element.LayerHeader.Value, Is.SameAs(viewModel.LayerHeaders[row]),
-                    $"the header of the clip on row {row}");
+                Assert.That(
+                    element.LayerHeader.Value,
+                    Is.SameAs(viewModel.LayerHeaders[row]),
+                    $"the header of the clip on row {row}"
+                );
             }
         });
     }
@@ -223,8 +227,11 @@ public class TimelineTabViewModelTests
         harness.AddElement(1);
         harness.AddElement(2);
         harness.History.Commit("Setup");
-        using TimelineTabViewModel viewModel = CreateViewModel(harness.Scene, new LayerMoveService(harness.History),
-            layerAttributeService: new LayerAttributeService(harness.History));
+        using TimelineTabViewModel viewModel = CreateViewModel(
+            harness.Scene,
+            new LayerMoveService(harness.History),
+            layerAttributeService: new LayerAttributeService(harness.History)
+        );
 
         viewModel.LayerHeaders[0].Rename("Named");
         AssertHeaderNames(viewModel, namedRow: 0);
@@ -254,8 +261,10 @@ public class TimelineTabViewModelTests
         harness.AddElement(0);
         harness.AddElement(1);
         harness.History.Commit("Setup");
-        using TimelineTabViewModel viewModel = CreateViewModel(harness.Scene,
-            layerAttributeService: new LayerAttributeService(harness.History));
+        using TimelineTabViewModel viewModel = CreateViewModel(
+            harness.Scene,
+            layerAttributeService: new LayerAttributeService(harness.History)
+        );
         LayerHeaderViewModel header = viewModel.LayerHeaders[1];
         int undoCount = harness.History.UndoCount;
 
@@ -295,8 +304,11 @@ public class TimelineTabViewModelTests
         harness.AddElement(1);
         harness.AddElement(2);
         harness.History.Commit("Setup");
-        using TimelineTabViewModel viewModel = CreateViewModel(harness.Scene, new LayerMoveService(harness.History),
-            layerAttributeService: new LayerAttributeService(harness.History));
+        using TimelineTabViewModel viewModel = CreateViewModel(
+            harness.Scene,
+            new LayerMoveService(harness.History),
+            layerAttributeService: new LayerAttributeService(harness.History)
+        );
 
         viewModel.LayerHeaders[0].SetColor(Avalonia.Media.Colors.Red);
         viewModel.LayerHeaders[0].MoveTo(2, [coloredRowClip]);
@@ -308,8 +320,11 @@ public class TimelineTabViewModelTests
             {
                 LayerHeaderViewModel header = viewModel.LayerHeaders[row];
                 Assert.That(header.Name.Value, Is.EqualTo($"{row}"), $"the name on row {row}");
-                Assert.That(header.Color.Value == Avalonia.Media.Colors.Red, Is.EqualTo(row == 2),
-                    $"the color on row {row}");
+                Assert.That(
+                    header.Color.Value == Avalonia.Media.Colors.Red,
+                    Is.EqualTo(row == 2),
+                    $"the color on row {row}"
+                );
             }
         });
     }
@@ -320,7 +335,9 @@ public class TimelineTabViewModelTests
         using var directory = new TemporaryDirectory();
         Directory.CreateDirectory(directory.Path);
         var uri = new Uri(Path.Combine(directory.Path, "legacy.scene"));
-        File.WriteAllText(uri.LocalPath, """
+        File.WriteAllText(
+            uri.LocalPath,
+            """
             {
               "Layers": [
                 { "ZIndex": 0, "Name": "0", "Color": "Red" },
@@ -330,7 +347,8 @@ public class TimelineTabViewModelTests
                 { "ZIndex": 3, "Name": "Titles" }
               ]
             }
-            """);
+            """
+        );
 
         Scene scene = CoreSerializer.RestoreFromUri<Scene>(uri);
         using var history = new HistoryHarness(scene);
@@ -357,12 +375,18 @@ public class TimelineTabViewModelTests
         {
             for (int row = 0; row < viewModel.LayerHeaders.Count; row++)
             {
-                Assert.That(viewModel.LayerHeaders[row].Name.Value, Is.EqualTo(row == namedRow ? "Named" : $"{row}"),
-                    $"the name on row {row}");
+                Assert.That(
+                    viewModel.LayerHeaders[row].Name.Value,
+                    Is.EqualTo(row == namedRow ? "Named" : $"{row}"),
+                    $"the name on row {row}"
+                );
             }
 
-            Assert.That(viewModel.Scene.Layers.Where(layer => layer.Name.Value == "Named").Select(layer => layer.ZIndex.Value),
-                namedRow is { } named ? Is.EqualTo(new[] { named }) : Is.Empty, "the row of the layer with the name");
+            Assert.That(
+                viewModel.Scene.Layers.Where(layer => layer.Name.Value == "Named").Select(layer => layer.ZIndex.Value),
+                namedRow is { } named ? Is.EqualTo(new[] { named }) : Is.Empty,
+                "the row of the layer with the name"
+            );
         });
     }
 
@@ -466,12 +490,14 @@ public class TimelineTabViewModelTests
         var random = new Random(3721);
         for (int i = 0; i < 2000; i++)
         {
-            scene.Children.Add(new Element
-            {
-                Start = { Value = MediaTime.FromSeconds(random.NextDouble() * 100) },
-                Length = { Value = MediaTime.FromSeconds(random.NextDouble() * 3) },
-                ZIndex = { Value = random.Next(10) },
-            });
+            scene.Children.Add(
+                new Element
+                {
+                    Start = { Value = MediaTime.FromSeconds(random.NextDouble() * 100) },
+                    Length = { Value = MediaTime.FromSeconds(random.NextDouble() * 3) },
+                    ZIndex = { Value = random.Next(10) },
+                }
+            );
         }
 
         using TimelineTabViewModel model = CreateViewModel(scene);
@@ -484,8 +510,12 @@ public class TimelineTabViewModelTests
 
             model.SelectRange(range, first, last);
 
-            Element[] expected = [.. scene.Children.Where(e =>
-                first <= e.ZIndex.Value && e.ZIndex.Value <= last && range.Intersects(e.Range))];
+            Element[] expected =
+            [
+                .. scene.Children.Where(e =>
+                    first <= e.ZIndex.Value && e.ZIndex.Value <= last && range.Intersects(e.Range)
+                ),
+            ];
             Assert.That(selection, Is.EquivalentTo(expected));
             Assert.That(model.SelectedElements.Select(e => e.Model), Is.EquivalentTo(expected));
         }
@@ -530,14 +560,26 @@ public class TimelineTabViewModelTests
                 MediaTime time = MediaTime.FromSeconds(random.Next(-30, 2100) / 60.0);
                 float scale = random.Next(1, 8) / 4f;
                 Element exclude = scene.Children[random.Next(scene.Children.Count)];
-                SnapResult expected = SnapHelper.Snap(time,
-                    SnapHelper.CollectElementCandidates(scene.Children, exclude)
-                        .Concat(SnapHelper.CollectSceneCandidates(scene, viewModel.EditorContext
-                            .GetRequiredService<IEditorClock>().CurrentTime.Value)),
-                    viewModel.Options.Value.BpmGrid, scene.GetFrameRate(), scale);
+                SnapResult expected = SnapHelper.Snap(
+                    time,
+                    SnapHelper
+                        .CollectElementCandidates(scene.Children, exclude)
+                        .Concat(
+                            SnapHelper.CollectSceneCandidates(
+                                scene,
+                                viewModel.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value
+                            )
+                        ),
+                    viewModel.Options.Value.BpmGrid,
+                    scene.GetFrameRate(),
+                    scale
+                );
 
-                Assert.That(viewModel.SnapTime(time, scale, disabled: false, exclude), Is.EqualTo(expected),
-                    $"at {time} with scale {scale}");
+                Assert.That(
+                    viewModel.SnapTime(time, scale, disabled: false, exclude),
+                    Is.EqualTo(expected),
+                    $"at {time} with scale {scale}"
+                );
             }
         }
 
@@ -557,7 +599,9 @@ public class TimelineTabViewModelTests
         ILayerMoveService? layerMoveService = null,
         IElementNudgeService? nudgeService = null,
         IElementGapService? gapService = null,
-        ILayerAttributeService? layerAttributeService = null, Beutl.Services.INotificationService? notifications = null)
+        ILayerAttributeService? layerAttributeService = null,
+        Beutl.Services.INotificationService? notifications = null
+    )
     {
         scene ??= new Scene();
         var editorContext = new TestEditorContext(scene, notifications: notifications);
@@ -622,25 +666,15 @@ public class TimelineTabViewModelTests
         public IReadOnlyReactiveProperty<CacheBlock[]> CacheBlocks { get; } =
             new ReactivePropertySlim<CacheBlock[]>([]);
 
-        public void UpdateBlocks()
-        {
-        }
+        public void UpdateBlocks() { }
 
-        public void ClearCache()
-        {
-        }
+        public void ClearCache() { }
 
-        public void LockCache(int startFrame, int endFrame)
-        {
-        }
+        public void LockCache(int startFrame, int endFrame) { }
 
-        public void UnlockCache(int startFrame, int endFrame)
-        {
-        }
+        public void UnlockCache(int startFrame, int endFrame) { }
 
-        public void DeleteCache(int startFrame, int endFrame)
-        {
-        }
+        public void DeleteCache(int startFrame, int endFrame) { }
 
         public long CalculateCacheByteCount(int startFrame, int endFrame)
         {

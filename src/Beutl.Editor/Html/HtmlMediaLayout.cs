@@ -12,16 +12,28 @@ namespace Beutl.Editor.Html;
 /// </summary>
 /// <param name="Opacity">The opacity as a ratio; 1 is opaque.</param>
 /// <param name="M11">The matrix that puts the picture in place, from the top left corner of the page, as <see cref="Matrix"/> holds it.</param>
-internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, double M21, double M22, double M31, double M32)
+internal sealed record HtmlMediaLayout(
+    double Opacity,
+    double M11,
+    double M12,
+    double M21,
+    double M22,
+    double M31,
+    double M32
+)
 {
     // What a position or a size can differ by before it is a different layout: a hundredth of a pixel, and of a percent.
     private const double Tolerance = 0.01;
 
     /// <summary>Whether the picture is where it would be with no transform, no scaling and nothing else done to it.</summary>
-    public bool IsDefault => Opacity >= 1 - Tolerance / 100
-                             && Math.Abs(M11 - 1) < Tolerance / 100 && Math.Abs(M22 - 1) < Tolerance / 100
-                             && Math.Abs(M12) < Tolerance / 100 && Math.Abs(M21) < Tolerance / 100
-                             && Math.Abs(M31) < Tolerance && Math.Abs(M32) < Tolerance;
+    public bool IsDefault =>
+        Opacity >= 1 - Tolerance / 100
+        && Math.Abs(M11 - 1) < Tolerance / 100
+        && Math.Abs(M22 - 1) < Tolerance / 100
+        && Math.Abs(M12) < Tolerance / 100
+        && Math.Abs(M21) < Tolerance / 100
+        && Math.Abs(M31) < Tolerance
+        && Math.Abs(M32) < Tolerance;
 
     /// <summary>Puts the opacity and the transform on a drawable that draws the picture at the size it has.</summary>
     public void ApplyTo(Drawable drawable)
@@ -73,21 +85,21 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
     }
 
     /// <summary>Whether the opacity of <paramref name="picture"/> is still the one <paramref name="tie"/> keeps.</summary>
-    internal static bool KeepsOpacity(Drawable picture, HtmlClip tie)
-        => picture.Opacity.Expression is null && picture.Opacity.Value == tie.Opacity.Value;
+    internal static bool KeepsOpacity(Drawable picture, HtmlClip tie) =>
+        picture.Opacity.Expression is null && picture.Opacity.Value == tie.Opacity.Value;
 
     /// <summary>Whether the transform of <paramref name="picture"/> is still the one <paramref name="tie"/> keeps.</summary>
-    internal static bool KeepsTransform(Drawable picture, HtmlClip tie)
-        => picture.Transform is { Expression: null, Value: TransformGroup { IsEnabled.Value: true } now }
-           && tie.Transform.Value is TransformGroup kept
-           && JsonNode.DeepEquals(ChildrenOf(now), ChildrenOf(kept));
+    internal static bool KeepsTransform(Drawable picture, HtmlClip tie) =>
+        picture.Transform is { Expression: null, Value: TransformGroup { IsEnabled.Value: true } now }
+        && tie.Transform.Value is TransformGroup kept
+        && JsonNode.DeepEquals(ChildrenOf(now), ChildrenOf(kept));
 
     // With their keyframes, expressions and switches, so that any of a person's tells.
-    private static JsonNode? ChildrenOf(TransformGroup group)
-        => HtmlCompositionSync.WithoutIds(CoreSerializer.SerializeToJsonObject(group)[nameof(TransformGroup.Children)]);
+    private static JsonNode? ChildrenOf(TransformGroup group) =>
+        HtmlCompositionSync.WithoutIds(CoreSerializer.SerializeToJsonObject(group)[nameof(TransformGroup.Children)]);
 
-    private void ApplyOpacityTo(Drawable drawable)
-        => drawable.Opacity.Value = Opacity < 1 - Tolerance / 100 ? (float)(Math.Clamp(Opacity, 0, 1) * 100) : 100;
+    private void ApplyOpacityTo(Drawable drawable) =>
+        drawable.Opacity.Value = Opacity < 1 - Tolerance / 100 ? (float)(Math.Clamp(Opacity, 0, 1) * 100) : 100;
 
     // Always a group of its own, and not other items in the one that is there: history puts a value back whatever came after it, and cannot take
     // an item out of a list where a change that it did not record has put others.
@@ -112,7 +124,9 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
         }
         else
         {
-            group.Children.Add(new MatrixTransform(new Matrix((float)M11, (float)M12, (float)M21, (float)M22, (float)M31, (float)M32)));
+            group.Children.Add(
+                new MatrixTransform(new Matrix((float)M11, (float)M12, (float)M21, (float)M22, (float)M31, (float)M32))
+            );
         }
 
         return group;
@@ -135,7 +149,8 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
         double naturalHeight,
         double pageWidth,
         double pageHeight,
-        out string? dropped)
+        out string? dropped
+    )
     {
         ArgumentNullException.ThrowIfNull(measure);
         dropped = null;
@@ -151,7 +166,10 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
             return null;
         }
 
-        double cx = measure.Content[0], cy = measure.Content[1], cw = measure.Content[2], ch = measure.Content[3];
+        double cx = measure.Content[0],
+            cy = measure.Content[1],
+            cw = measure.Content[2],
+            ch = measure.Content[3];
         if (cw <= 0 || ch <= 0)
         {
             dropped = "it has no room for its picture";
@@ -159,7 +177,10 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
         }
 
         // Where the picture is inside the content box, counted from the top left corner of the border box.
-        double dx, dy, dw, dh;
+        double dx,
+            dy,
+            dw,
+            dh;
         switch (measure.ObjectFit)
         {
             case "fill":
@@ -167,47 +188,62 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
                 (dx, dy, dw, dh) = (cx, cy, cw, ch);
                 break;
             case "contain" when IsCentered(measure.ObjectPosition):
-                {
-                    double scale = Math.Min(cw / naturalWidth, ch / naturalHeight);
-                    dw = naturalWidth * scale;
-                    dh = naturalHeight * scale;
-                    dx = cx + ((cw - dw) / 2);
-                    dy = cy + ((ch - dh) / 2);
-                    break;
-                }
+            {
+                double scale = Math.Min(cw / naturalWidth, ch / naturalHeight);
+                dw = naturalWidth * scale;
+                dh = naturalHeight * scale;
+                dx = cx + ((cw - dw) / 2);
+                dy = cy + ((ch - dh) / 2);
+                break;
+            }
 
             default:
-                dropped = $"object-fit: {measure.ObjectFit}" + (measure.ObjectFit == "contain" ? $" at {measure.ObjectPosition}" : string.Empty);
+                dropped =
+                    $"object-fit: {measure.ObjectFit}"
+                    + (measure.ObjectFit == "contain" ? $" at {measure.ObjectPosition}" : string.Empty);
                 return null;
         }
 
-        double a = measure.Matrix[0], b = measure.Matrix[1], c = measure.Matrix[2], d = measure.Matrix[3], e = measure.Matrix[4], f = measure.Matrix[5];
-        double sx = dw / naturalWidth, sy = dh / naturalHeight;
+        double a = measure.Matrix[0],
+            b = measure.Matrix[1],
+            c = measure.Matrix[2],
+            d = measure.Matrix[3],
+            e = measure.Matrix[4],
+            f = measure.Matrix[5];
+        double sx = dw / naturalWidth,
+            sy = dh / naturalHeight;
 
         // A point (u, v) of the picture is at (dx + u sx, dy + v sy) of the border box, and the browser's matrix takes that to the page.
-        double m11 = a * sx, m12 = b * sx, m21 = c * sy, m22 = d * sy;
+        double m11 = a * sx,
+            m12 = b * sx,
+            m21 = c * sy,
+            m22 = d * sy;
         double atX = (a * dx) + (c * dy) + e;
         double atY = (b * dx) + (d * dy) + f;
 
         // Beutl draws the picture centered in the scene and turns it about its own center, and the page is centered in the scene too,
         // so what is left to say is the offset from the center of the picture to where the browser puts it.
-        double ox = naturalWidth / 2, oy = naturalHeight / 2;
+        double ox = naturalWidth / 2,
+            oy = naturalHeight / 2;
         double m31 = atX + (ox * m11) + (oy * m21) - (pageWidth / 2);
         double m32 = atY + (ox * m12) + (oy * m22) - (pageHeight / 2);
         return new HtmlMediaLayout(Math.Clamp(measure.Opacity, 0, 1), m11, m12, m21, m22, m31, m32);
     }
 
     // The default position of a picture in its box; the computed value says so in percent, or in pixels where the box fits it exactly.
-    private static bool IsCentered(string position)
-        => string.IsNullOrWhiteSpace(position) || position.Trim() is "50% 50%" or "center center" or "center";
+    private static bool IsCentered(string position) =>
+        string.IsNullOrWhiteSpace(position) || position.Trim() is "50% 50%" or "center center" or "center";
 
     /// <summary>Whether two layouts put the picture in the same place, as far as anyone can see.</summary>
     public bool Matches(HtmlMediaLayout other)
     {
         ArgumentNullException.ThrowIfNull(other);
         return Math.Abs(Opacity - other.Opacity) < Tolerance / 10
-               && Math.Abs(M11 - other.M11) < Tolerance / 10 && Math.Abs(M12 - other.M12) < Tolerance / 10
-               && Math.Abs(M21 - other.M21) < Tolerance / 10 && Math.Abs(M22 - other.M22) < Tolerance / 10
-               && Math.Abs(M31 - other.M31) < Tolerance * 5 && Math.Abs(M32 - other.M32) < Tolerance * 5;
+            && Math.Abs(M11 - other.M11) < Tolerance / 10
+            && Math.Abs(M12 - other.M12) < Tolerance / 10
+            && Math.Abs(M21 - other.M21) < Tolerance / 10
+            && Math.Abs(M22 - other.M22) < Tolerance / 10
+            && Math.Abs(M31 - other.M31) < Tolerance * 5
+            && Math.Abs(M32 - other.M32) < Tolerance * 5;
     }
 }

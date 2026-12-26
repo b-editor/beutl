@@ -34,7 +34,14 @@ public sealed class RevealHostTests
             DockPanel.SetDock(Host, from);
             Window = new Window
             {
-                Content = new DockPanel { Children = { Host, new Border { Background = Brushes.Red } } },
+                Content = new DockPanel
+                {
+                    Children =
+                    {
+                        Host,
+                        new Border { Background = Brushes.Red },
+                    },
+                },
                 Width = 60,
                 Height = 200,
             };
@@ -55,16 +62,25 @@ public sealed class RevealHostTests
         public (int Green, int Blue, int Red) Rows()
         {
             using WriteableBitmap frame = Window.CaptureRenderedFrame()!;
-            int green = 0, blue = 0, red = 0;
+            int green = 0,
+                blue = 0,
+                red = 0;
             for (int y = 0; y < frame.PixelSize.Height; y++)
             {
                 (int r, int g, int b) = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(30, y));
-                if (g > r && g > b) green++;
-                else if (b > r) blue++;
-                else if (r > 100) red++;
+                if (g > r && g > b)
+                    green++;
+                else if (b > r)
+                    blue++;
+                else if (r > 100)
+                    red++;
             }
 
-            Assert.That(green + blue + red, Is.EqualTo(frame.PixelSize.Height), "A row shows neither the banner nor the list.");
+            Assert.That(
+                green + blue + red,
+                Is.EqualTo(frame.PixelSize.Height),
+                "A row shows neither the banner nor the list."
+            );
             return (green, blue, red);
         }
 
@@ -79,11 +95,17 @@ public sealed class RevealHostTests
     // next to a host moves until then.
     internal static Task UntilSettled(Visual scope)
     {
-        return HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return scope.GetVisualDescendants().OfType<HeightMotionHost>().All(host => host is { IsMoving: false, IsMeasureValid: true });
-        }, message: "A banner did not arrive.");
+        return HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return scope
+                    .GetVisualDescendants()
+                    .OfType<HeightMotionHost>()
+                    .All(host => host is { IsMoving: false, IsMeasureValid: true });
+            },
+            message: "A banner did not arrive."
+        );
     }
 
     // The banner's far edge leads from the top, its near edge from the bottom, with the list always right behind it.
@@ -107,7 +129,11 @@ public sealed class RevealHostTests
                 heights.Add(green + blue);
                 // It slides: the half that leads is whole before any of the other shows.
                 (int leading, int trailing) = from == Avalonia.Controls.Dock.Top ? (blue, green) : (green, blue);
-                Assert.That(trailing, Is.EqualTo(0).Or.Matches<int>(_ => leading >= BannerHeight / 2 - 1), $"{leading} and {trailing}");
+                Assert.That(
+                    trailing,
+                    Is.EqualTo(0).Or.Matches<int>(_ => leading >= BannerHeight / 2 - 1),
+                    $"{leading} and {trailing}"
+                );
             }
 
             Assert.Multiple(() =>
@@ -125,7 +151,11 @@ public sealed class RevealHostTests
     {
         List<double> usual = Heights(pace: 1);
         List<double> brisk = Heights(pace: 2);
-        Assert.That(brisk.Where(height => height is > 0 and < BannerHeight).Count(), Is.GreaterThan(3), string.Join(' ', brisk));
+        Assert.That(
+            brisk.Where(height => height is > 0 and < BannerHeight).Count(),
+            Is.GreaterThan(3),
+            string.Join(' ', brisk)
+        );
         Assert.That(brisk, Is.EqualTo(usual.Where((_, frame) => frame % 2 == 0)));
 
         // From the last frame in which nothing has moved yet.
@@ -139,8 +169,10 @@ public sealed class RevealHostTests
             {
                 scene.Clock.NextFrame();
                 double height = scene.Host.Bounds.Height;
-                if (height > 0 && heights.Count == 0) heights.Add(0);
-                if (height > 0) heights.Add(height);
+                if (height > 0 && heights.Count == 0)
+                    heights.Add(0);
+                if (height > 0)
+                    heights.Add(height);
             }
 
             return heights;
@@ -160,7 +192,11 @@ public sealed class RevealHostTests
         for (TimeSpan at = TimeSpan.Zero; at < UiMotion.Slow * 2; at += FrameClock.Frame)
         {
             scene.Clock.NextFrame();
-            Assert.That(scene.Host.Bounds.Height, Is.EqualTo(height).Within(BannerHeight / 4), "It jumped as it turned back.");
+            Assert.That(
+                scene.Host.Bounds.Height,
+                Is.EqualTo(height).Within(BannerHeight / 4),
+                "It jumped as it turned back."
+            );
             height = scene.Host.Bounds.Height;
         }
 
@@ -172,9 +208,29 @@ public sealed class RevealHostTests
     public void A_banner_that_loses_half_its_height_as_it_closes_goes_on_like_one_that_never_had_it()
     {
         var upper = new Border { Height = BannerHeight };
-        var host = new RevealHost { IsOpen = true, Child = new StackPanel { Children = { upper, new Border { Height = BannerHeight } } } };
-        var other = new RevealHost { IsOpen = true, Child = new Border { Height = BannerHeight } };
-        var window = new Window { Content = new StackPanel { Children = { host, other } }, Width = 60, Height = 200 };
+        var host = new RevealHost
+        {
+            IsOpen = true,
+            Child = new StackPanel
+            {
+                Children =
+                {
+                    upper,
+                    new Border { Height = BannerHeight },
+                },
+            },
+        };
+        var other = new RevealHost
+        {
+            IsOpen = true,
+            Child = new Border { Height = BannerHeight },
+        };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { host, other } },
+            Width = 60,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -214,7 +270,12 @@ public sealed class RevealHostTests
                 return new Border { Height = BannerHeight };
             }),
         };
-        var window = new Window { Content = new StackPanel { Children = { host } }, Width = 60, Height = 200 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { host } },
+            Width = 60,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -252,13 +313,22 @@ public sealed class RevealHostTests
     {
         var banner = new Border { Height = BannerHeight };
         var host = new RevealHost { IsOpen = true, Child = banner };
-        var window = new Window { Content = new DockPanel { Children = { host, new Border() } }, Width = 60, Height = 200 };
+        var window = new Window
+        {
+            Content = new DockPanel { Children = { host, new Border() } },
+            Width = 60,
+            Height = 200,
+        };
         DockPanel.SetDock(host, Avalonia.Controls.Dock.Top);
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            Assert.That(host.Bounds.Height, Is.EqualTo(BannerHeight), "A banner that starts open came in with the window.");
+            Assert.That(
+                host.Bounds.Height,
+                Is.EqualTo(BannerHeight),
+                "A banner that starts open came in with the window."
+            );
 
             // Closed as its view goes, as the link prompt is, it is closed when the view comes back.
             object content = window.Content!;

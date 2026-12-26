@@ -37,7 +37,10 @@ public class MaxWorkingScaleSanitizationTests
     {
         // Supply equals outputScale (2); a degenerate ceiling must not drag it to NaN/0 via MathF.Min.
         float w = RenderScaleUtilities.ResolveWorkingScale(
-            ReadOnlySpan<EffectiveScale>.Empty, outputScale: 2f, maxWorkingScale: maxWorkingScale);
+            ReadOnlySpan<EffectiveScale>.Empty,
+            outputScale: 2f,
+            maxWorkingScale: maxWorkingScale
+        );
 
         Assert.That(w, Is.EqualTo(2f));
     }
@@ -46,7 +49,10 @@ public class MaxWorkingScaleSanitizationTests
     public void ResolveWorkingScale_FiniteCeiling_CapsSupply()
     {
         float w = RenderScaleUtilities.ResolveWorkingScale(
-            ReadOnlySpan<EffectiveScale>.Empty, outputScale: 4f, maxWorkingScale: 3f);
+            ReadOnlySpan<EffectiveScale>.Empty,
+            outputScale: 4f,
+            maxWorkingScale: 3f
+        );
 
         Assert.That(w, Is.EqualTo(3f));
     }
@@ -56,13 +62,16 @@ public class MaxWorkingScaleSanitizationTests
     public void RenderNodeRenderer_DegenerateCeiling_StoredAsPositiveInfinity(float maxWorkingScale)
     {
         using var node = new ContainerRenderNode();
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = 1,
-            MaxWorkingScale = maxWorkingScale,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = 1,
+                MaxWorkingScale = maxWorkingScale,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
         Assert.That(renderer.DefaultRequest.MaxWorkingScale, Is.EqualTo(float.PositiveInfinity));
     }
@@ -71,13 +80,16 @@ public class MaxWorkingScaleSanitizationTests
     public void RenderNodeRenderer_FinitePositiveCeiling_PassesThrough()
     {
         using var node = new ContainerRenderNode();
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = 1,
-            MaxWorkingScale = 3,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = 1,
+                MaxWorkingScale = 3,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
         Assert.That(renderer.DefaultRequest.MaxWorkingScale, Is.EqualTo(3));
     }
@@ -86,7 +98,12 @@ public class MaxWorkingScaleSanitizationTests
     public void ImmediateCanvas_DegenerateCeiling_StoredAsPositiveInfinity(float maxWorkingScale)
     {
         using var renderTarget = RenderTarget.CreateNull(1, 1);
-        using var canvas = new ImmediateCanvas(renderTarget, RenderIntent.Preview, density: 1f, maxWorkingScale: maxWorkingScale);
+        using var canvas = new ImmediateCanvas(
+            renderTarget,
+            RenderIntent.Preview,
+            density: 1f,
+            maxWorkingScale: maxWorkingScale
+        );
 
         Assert.That(canvas.MaxWorkingScale, Is.EqualTo(float.PositiveInfinity));
     }
@@ -104,8 +121,14 @@ public class MaxWorkingScaleSanitizationTests
     public void BrushConstructor_DegenerateCeiling_StoredAsPositiveInfinity(float maxWorkingScale)
     {
         var ctor = new BrushConstructor(
-            default, brush: null, BlendMode.SrcOver, RenderIntent.Preview,
-            drawableBrushMaterializer: null, scale: 1f, maxWorkingScale: maxWorkingScale);
+            default,
+            brush: null,
+            BlendMode.SrcOver,
+            RenderIntent.Preview,
+            drawableBrushMaterializer: null,
+            scale: 1f,
+            maxWorkingScale: maxWorkingScale
+        );
 
         Assert.That(ctor.MaxWorkingScale, Is.EqualTo(float.PositiveInfinity));
     }
@@ -114,8 +137,14 @@ public class MaxWorkingScaleSanitizationTests
     public void BrushConstructor_FinitePositiveCeiling_PassesThrough()
     {
         var ctor = new BrushConstructor(
-            default, brush: null, BlendMode.SrcOver, RenderIntent.Preview,
-            drawableBrushMaterializer: null, scale: 1f, maxWorkingScale: 3f);
+            default,
+            brush: null,
+            BlendMode.SrcOver,
+            RenderIntent.Preview,
+            drawableBrushMaterializer: null,
+            scale: 1f,
+            maxWorkingScale: 3f
+        );
 
         Assert.That(ctor.MaxWorkingScale, Is.EqualTo(3f));
     }
@@ -135,7 +164,8 @@ public class MaxWorkingScaleSanitizationTests
             drawableBrushMaterializer: null,
             outputScale: 1f,
             workingScale: 1f,
-            maxWorkingScale: maxWorkingScale);
+            maxWorkingScale: maxWorkingScale
+        );
 
         Assert.That(executor.MaxWorkingScale, Is.EqualTo(float.PositiveInfinity));
     }
@@ -153,9 +183,9 @@ public class MaxWorkingScaleSanitizationTests
             drawableBrushMaterializer: null,
             outputScale: 1f,
             workingScale: 1f,
-            maxWorkingScale: 3f);
+            maxWorkingScale: 3f
+        );
 
         Assert.That(executor.MaxWorkingScale, Is.EqualTo(3f));
     }
-
 }

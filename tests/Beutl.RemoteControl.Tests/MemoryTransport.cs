@@ -30,15 +30,28 @@ internal sealed class MemoryTransport : IRemoteTransport
 
     public async ValueTask SendAsync(string frame, CancellationToken cancellationToken)
     {
-        if (IsClosed) throw new IOException("The transport is closed.");
-        try { await _outgoing.Writer.WriteAsync(OnSend?.Invoke(frame) ?? frame, cancellationToken); }
-        catch (ChannelClosedException ex) { throw new IOException("The transport is closed.", ex); }
+        if (IsClosed)
+            throw new IOException("The transport is closed.");
+        try
+        {
+            await _outgoing.Writer.WriteAsync(OnSend?.Invoke(frame) ?? frame, cancellationToken);
+        }
+        catch (ChannelClosedException ex)
+        {
+            throw new IOException("The transport is closed.", ex);
+        }
     }
 
     public async ValueTask<string?> ReceiveAsync(CancellationToken cancellationToken)
     {
-        try { return await _incoming.Reader.ReadAsync(cancellationToken); }
-        catch (ChannelClosedException) { return null; }
+        try
+        {
+            return await _incoming.Reader.ReadAsync(cancellationToken);
+        }
+        catch (ChannelClosedException)
+        {
+            return null;
+        }
     }
 
     // Drops the connection in both directions, discarding frames still in flight.

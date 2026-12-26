@@ -131,7 +131,10 @@ internal sealed partial class HtmlCompositionSync
         element.Objects.CollectionChanged += OnObjects;
         subscriptions.Add(new Unsubscribe(() => element.Objects.CollectionChanged -= OnObjects));
 
-        if (HtmlCompositionElements.FindTie(element) is not { } tie || HtmlCompositionElements.GetPath(tie) is not { } path)
+        if (
+            HtmlCompositionElements.FindTie(element) is not { } tie
+            || HtmlCompositionElements.GetPath(tie) is not { } path
+        )
         {
             return;
         }
@@ -142,7 +145,10 @@ internal sealed partial class HtmlCompositionSync
         // Until the file is read, the elements of the scene are all that says which of its parts the scene has had.
         if (placement.LastText is null)
         {
-            _scene.SourceParts.Add(path, PartOf(tie.ClipId.Value!, HtmlCompositionElements.GetContent(element, tie) == HtmlElementContent.Sound));
+            _scene.SourceParts.Add(
+                path,
+                PartOf(tie.ClipId.Value!, HtmlCompositionElements.GetContent(element, tie) == HtmlElementContent.Sound)
+            );
         }
 
         NoteChangedElements(path, element, isGone: false);
@@ -378,7 +384,13 @@ internal sealed partial class HtmlCompositionSync
     private readonly record struct LaidOutPicture(string? Source, bool IsStep = false);
 
     private readonly record struct ClipRaw(
-        int? TrackIndex, int? ZIndex, string? Source, double? MediaStart, double? PlaybackRate, double? Volume);
+        int? TrackIndex,
+        int? ZIndex,
+        string? Source,
+        double? MediaStart,
+        double? PlaybackRate,
+        double? Volume
+    );
 
     // The composition that an element which comes back was of. The same file can have been added anew since that one went.
     private RetiredComposition? FindRetired(string path, Element element)
@@ -410,7 +422,11 @@ internal sealed partial class HtmlCompositionSync
             else if (_places.TryGetValue(path, out Dictionary<string, ClipPlace>? places))
             {
                 // Its clips are on the layers that there was room on, which are not those that they were on before.
-                _places[path] = places.ToDictionary(place => place.Key, place => place.Value with { Lane = null }, StringComparer.Ordinal);
+                _places[path] = places.ToDictionary(
+                    place => place.Key,
+                    place => place.Value with { Lane = null },
+                    StringComparer.Ordinal
+                );
             }
 
             _placements[path] = placement;
@@ -467,12 +483,22 @@ internal sealed partial class HtmlCompositionSync
             string name = Path.GetFileName(path);
             var watcher = new FileSystemWatcher(folder)
             {
-                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.CreationTime,
+                NotifyFilter =
+                    NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.CreationTime,
                 IncludeSubdirectories = false,
             };
             void Changed(string? changed)
             {
-                if (changed is not null && string.Equals(changed, name, PathComparer == StringComparer.Ordinal ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
+                if (
+                    changed is not null
+                    && string.Equals(
+                        changed,
+                        name,
+                        PathComparer == StringComparer.Ordinal
+                            ? StringComparison.Ordinal
+                            : StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
                     ScheduleReload(path);
                 }
@@ -503,7 +529,9 @@ internal sealed partial class HtmlCompositionSync
             watcher.EnableRaisingEvents = true;
             return watcher;
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or PlatformNotSupportedException or UnauthorizedAccessException)
+        catch (Exception ex)
+            when (ex is ArgumentException or IOException or PlatformNotSupportedException or UnauthorizedAccessException
+            )
         {
             s_logger.LogWarning(ex, "The folder of the composition {Path} could not be watched.", path);
             return null;

@@ -12,14 +12,18 @@ internal static class TemplateMenu
         FAMenuFlyoutSubItem menu,
         ObjectTemplateService service,
         IEnumerable<ObjectTemplateItem> templates,
-        Func<ObjectTemplateItem, FAMenuFlyoutItem> createItem)
+        Func<ObjectTemplateItem, FAMenuFlyoutItem> createItem
+    )
     {
         menu.Items.Clear();
         Add(menu, ObjectTemplateFolder.Create(service, templates).SkipSingleFolders(), createItem);
     }
 
     private static void Add(
-        FAMenuFlyoutSubItem menu, ObjectTemplateFolder folder, Func<ObjectTemplateItem, FAMenuFlyoutItem> createItem)
+        FAMenuFlyoutSubItem menu,
+        ObjectTemplateFolder folder,
+        Func<ObjectTemplateItem, FAMenuFlyoutItem> createItem
+    )
     {
         foreach (ObjectTemplateFolder child in folder.Folders)
         {

@@ -27,11 +27,9 @@ public class FormattedTextDeviceScaleTests
     public void GetStrokePath_WithDeviceDensity_ReturnsDenseScaledPathWithoutMutatingLogicalBounds()
     {
         using FormattedText text = TypefaceProvider.CreateText("Scale", 24f, spacing: 1f);
-        text.Pen = new Pen
-        {
-            Thickness = { Value = 2f },
-            Brush = { Value = Brushes.White }
-        }.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        text.Pen = new Pen { Thickness = { Value = 2f }, Brush = { Value = Brushes.White } }.ToResource(
+            new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+        );
         Rect logicalActualBounds = text.ActualBounds;
 
         SKPath logicalStroke = text.GetStrokePath()!;
@@ -64,9 +62,15 @@ public class FormattedTextDeviceScaleTests
         text.Size = 48f;
         SKTextBlob after = text.GetTextBlob(2f)!;
 
-        Assert.That(ReferenceEquals(before, after), Is.False,
-            "a property change must invalidate the scaled cache so a re-access reshapes");
-        Assert.That(after.Bounds.Width, Is.GreaterThan(beforeWidth),
-            "the larger font size must produce a wider device blob");
+        Assert.That(
+            ReferenceEquals(before, after),
+            Is.False,
+            "a property change must invalidate the scaled cache so a re-access reshapes"
+        );
+        Assert.That(
+            after.Bounds.Width,
+            Is.GreaterThan(beforeWidth),
+            "the larger font size must produce a wider device blob"
+        );
     }
 }

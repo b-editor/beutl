@@ -23,8 +23,12 @@ internal static class ElementMigration
         new KeyValuePair<string, Type>("[Beutl.Operators].Source:SourceImageOperator", typeof(SourceImage)),
         new KeyValuePair<string, Type>("[Beutl.Operators].Source:SourceBackdropOperator", typeof(SourceBackdrop)),
         new KeyValuePair<string, Type>("[Beutl.Operators].Source:SourceSoundOperator", typeof(SourceSound)),
-        new KeyValuePair<string, Type>("[Beutl.ProjectSystem]Beutl.Operation:DecorateOperator", typeof(DrawableDecorator)),
-        new KeyValuePair<string, Type>("[Beutl.ProjectSystem]Beutl.Operation:GroupOperator", typeof(DrawableGroup)));
+        new KeyValuePair<string, Type>(
+            "[Beutl.ProjectSystem]Beutl.Operation:DecorateOperator",
+            typeof(DrawableDecorator)
+        ),
+        new KeyValuePair<string, Type>("[Beutl.ProjectSystem]Beutl.Operation:GroupOperator", typeof(DrawableGroup))
+    );
 
     private static readonly ConditionalWeakTable<FallbackEngineObject, JsonObject> s_unmigratedOperators = new();
 
@@ -36,14 +40,17 @@ internal static class ElementMigration
     // keeps the element's original file, and removing this object is the explicit way to drop the tree.
     internal static bool TryCreateUnmigratedNodeTree(
         IJsonSerializationContext jsonContext,
-        [NotNullWhen(true)] out FallbackEngineObject? nodeTree)
+        [NotNullWhen(true)] out FallbackEngineObject? nodeTree
+    )
     {
         nodeTree = null;
-        if (jsonContext.GetNode("UseNode") is not JsonValue useNode
+        if (
+            jsonContext.GetNode("UseNode") is not JsonValue useNode
             || !useNode.TryGetValue(out bool used)
             || !used
             || jsonContext.GetNode("NodeTree") is not JsonObject tree
-            || tree["Nodes"] is not JsonArray { Count: > 0 })
+            || tree["Nodes"] is not JsonArray { Count: > 0 }
+        )
         {
             return false;
         }
@@ -57,8 +64,8 @@ internal static class ElementMigration
     internal static bool IsUnmigratedNodeTree(EngineObject obj)
     {
         return obj is FallbackEngineObject fallback
-               && fallback.TryGetTypeName(out string? typeName)
-               && typeName == LegacyNodeTreeTypeName;
+            && fallback.TryGetTypeName(out string? typeName)
+            && typeName == LegacyNodeTreeTypeName;
     }
 
     // The objects that stand in for 1.x content this migration could not convert: a node tree, or an operator
@@ -68,15 +75,13 @@ internal static class ElementMigration
     internal static bool IsUnmigratedContent(EngineObject obj)
     {
         return IsUnmigratedNodeTree(obj)
-               || (obj is FallbackEngineObject fallback && GetUnmigratedOperatorJson(fallback) is not null);
+            || (obj is FallbackEngineObject fallback && GetUnmigratedOperatorJson(fallback) is not null);
     }
 
-    internal static JsonObject? GetUnmigratedOperatorJson(FallbackEngineObject fallback)
-        => s_unmigratedOperators.TryGetValue(fallback, out var json) ? json : null;
+    internal static JsonObject? GetUnmigratedOperatorJson(FallbackEngineObject fallback) =>
+        s_unmigratedOperators.TryGetValue(fallback, out var json) ? json : null;
 
-    internal static bool TryMigrateFromOperation(
-        IJsonSerializationContext jsonContext,
-        out EngineObject[] migrated)
+    internal static bool TryMigrateFromOperation(IJsonSerializationContext jsonContext, out EngineObject[] migrated)
     {
         if (jsonContext.GetNode("Operation") is not JsonObject operation)
         {
@@ -104,19 +109,22 @@ internal static class ElementMigration
         return true;
     }
 
-    private static EngineObject ExtractEngineObjectFromOperator(JsonObject operatorObj,
-        IJsonSerializationContext jsonContext)
+    private static EngineObject ExtractEngineObjectFromOperator(
+        JsonObject operatorObj,
+        IJsonSerializationContext jsonContext
+    )
     {
         string? operatorType = null;
         // TakeAfterOperator の移行
-        if (operatorObj.TryGetPropertyValue("$type", out JsonNode? typeNode)
+        if (
+            operatorObj.TryGetPropertyValue("$type", out JsonNode? typeNode)
             && typeNode is JsonValue typeValue
             && typeValue.TryGetValue(out operatorType)
-            && operatorType.Contains("TakeAfterOperator"))
+            && operatorType.Contains("TakeAfterOperator")
+        )
         {
             var portal = new PortalObject();
-            if (operatorObj["Count"] is JsonValue countValue
-                && countValue.TryGetValue(out int count))
+            if (operatorObj["Count"] is JsonValue countValue && countValue.TryGetValue(out int count))
             {
                 portal.Count.Value = count;
             }
@@ -129,19 +137,23 @@ internal static class ElementMigration
         {
             try
             {
-                if (operatorType != null
-                    && s_typeMap.TryGetValue(operatorType, out Type? targetType))
+                if (operatorType != null && s_typeMap.TryGetValue(operatorType, out Type? targetType))
                 {
                     // 2.x does not read the runtime state and the values 1.x kept for itself, so they are dropped
                     // rather than kept as unknown members.
-                    var migrated = (EngineObject)CoreSerializer.DeserializeFromJsonObject(
-                        valueObj, targetType,
-                        new CoreSerializerOptions { BaseUri = jsonContext.BaseUri, KeepUnknownMembers = false });
+                    var migrated = (EngineObject)
+                        CoreSerializer.DeserializeFromJsonObject(
+                            valueObj,
+                            targetType,
+                            new CoreSerializerOptions { BaseUri = jsonContext.BaseUri, KeepUnknownMembers = false }
+                        );
                     // 1.x skipped a decorator or group turned off, and drew every other operator whatever its toggle said.
-                    if ((targetType == typeof(DrawableDecorator) || targetType == typeof(DrawableGroup))
+                    if (
+                        (targetType == typeof(DrawableDecorator) || targetType == typeof(DrawableGroup))
                         && operatorObj["IsEnabled"] is JsonValue enabled
                         && enabled.TryGetValue(out bool isEnabled)
-                        && !isEnabled)
+                        && !isEnabled
+                    )
                     {
                         migrated.IsEnabled.Value = false;
                     }

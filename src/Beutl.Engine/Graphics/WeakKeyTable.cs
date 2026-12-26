@@ -21,6 +21,7 @@ internal sealed class WeakKeyTable<TKey, TValue>
     where TValue : class
 {
     private const int MinimumCapacity = 8;
+
     private struct Entry
     {
         internal int HashCode;

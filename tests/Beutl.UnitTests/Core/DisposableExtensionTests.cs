@@ -8,6 +8,7 @@ public class DisposableExtensionTests
     private sealed class CountedDisposable : IDisposable
     {
         public int DisposeCount { get; private set; }
+
         public void Dispose() => DisposeCount++;
     }
 

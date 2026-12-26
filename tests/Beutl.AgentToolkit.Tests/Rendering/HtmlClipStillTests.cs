@@ -40,16 +40,28 @@ public sealed class HtmlClipStillTests
     public async Task A_page_that_could_not_be_drawn_is_a_warning_of_the_render_and_the_frame_is_empty()
     {
         string dir = TestWorkspace.CreateDirectory();
-        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(failure: new HtmlPageException("The renderer stopped.")) };
+        var decoders = new DecoderRegistry(new())
+        {
+            HtmlPages = new FakeBrowser(failure: new HtmlPageException("The renderer stopped.")),
+        };
         HtmlClip clip = CreateClip(dir);
         Scene scene = CreateScene(dir, clip);
 
         RenderStillResponse response = await new StillRenderer(decoders).RenderAsync(
-            scene, MediaTime.Zero, Path.Combine(dir, "still.png"), 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            Path.Combine(dir, "still.png"),
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(response.Warnings, Has.Some.Contain($"HTML clip {clip.Id.Value} could not draw its page: The renderer stopped."));
+            Assert.That(
+                response.Warnings,
+                Has.Some.Contain($"HTML clip {clip.Id.Value} could not draw its page: The renderer stopped.")
+            );
             Assert.That(clip.RenderError, Is.EqualTo("The renderer stopped."));
             Assert.That(response.VisibilityAnalysis!.VisiblePixels, Is.Zero);
         });
@@ -58,16 +70,27 @@ public sealed class HtmlClipStillTests
     // A clip reports why it failed when it is drawn and says nothing when it is not, so what it reported last is not this render's.
     [TestCase(false, TestName = "A_disabled_clip_does_not_report_the_failure_of_an_earlier_still")]
     [TestCase(true, TestName = "A_clip_outside_the_rendered_time_does_not_report_the_failure_of_an_earlier_still")]
-    public async Task A_clip_the_render_does_not_draw_does_not_report_the_failure_of_an_earlier_render(bool outsideItsElement)
+    public async Task A_clip_the_render_does_not_draw_does_not_report_the_failure_of_an_earlier_render(
+        bool outsideItsElement
+    )
     {
         string dir = TestWorkspace.CreateDirectory();
-        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(failure: new HtmlPageException("The renderer stopped.")) };
+        var decoders = new DecoderRegistry(new())
+        {
+            HtmlPages = new FakeBrowser(failure: new HtmlPageException("The renderer stopped.")),
+        };
         HtmlClip clip = CreateClip(dir);
         Scene scene = CreateScene(dir, clip, elementSeconds: 0.5);
         var renderer = new StillRenderer(decoders);
 
         RenderStillResponse drawn = await renderer.RenderAsync(
-            scene, MediaTime.Zero, Path.Combine(dir, "first.png"), 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            Path.Combine(dir, "first.png"),
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
         MediaTime later = MediaTime.Zero;
         if (outsideItsElement)
         {
@@ -79,7 +102,13 @@ public sealed class HtmlClipStillTests
         }
 
         RenderStillResponse skipped = await renderer.RenderAsync(
-            scene, later, Path.Combine(dir, "second.png"), 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            later,
+            Path.Combine(dir, "second.png"),
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         Assert.Multiple(() =>
         {
@@ -93,15 +122,28 @@ public sealed class HtmlClipStillTests
     public async Task A_frame_of_a_storyboard_reports_only_the_clips_it_drew()
     {
         string dir = TestWorkspace.CreateDirectory();
-        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(failure: new HtmlPageException("The renderer stopped.")) };
+        var decoders = new DecoderRegistry(new())
+        {
+            HtmlPages = new FakeBrowser(failure: new HtmlPageException("The renderer stopped.")),
+        };
         HtmlClip clip = CreateClip(dir);
         Scene scene = CreateScene(dir, clip, elementSeconds: 0.5);
         var renderer = new StillRenderer(decoders);
 
         using RenderedFrameAnalysis inside = await renderer.RenderFrameAnalysisAsync(
-            scene, MediaTime.Zero, 1f, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            1f,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
         using RenderedFrameAnalysis outside = await renderer.RenderFrameAnalysisAsync(
-            scene, MediaTime.FromSeconds(0.75), 1f, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.FromSeconds(0.75),
+            1f,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         Assert.Multiple(() =>
         {
@@ -114,32 +156,56 @@ public sealed class HtmlClipStillTests
     public async Task An_export_reports_the_page_it_could_not_draw_once_and_not_a_clip_it_did_not_draw()
     {
         string dir = TestWorkspace.CreateDirectory();
-        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(failure: new HtmlPageException("The renderer stopped.")) };
+        var decoders = new DecoderRegistry(new())
+        {
+            HtmlPages = new FakeBrowser(failure: new HtmlPageException("The renderer stopped.")),
+        };
         HtmlClip clip = CreateClip(dir);
         Scene scene = CreateScene(dir, clip);
         scene.Duration.Value = MediaTime.FromSeconds(0.1);
         // Reads every frame, as an encoder does, and writes a file for the export to publish.
-        var encoder = new DelegateEncoder(".html-warnings", async (controller, frames, _, token) =>
-        {
-            for (long frame = 0; frame < frames.FrameCount; frame++)
+        var encoder = new DelegateEncoder(
+            ".html-warnings",
+            async (controller, frames, _, token) =>
             {
-                using Bitmap? bitmap = await frames.ReadNextFrame();
-            }
+                for (long frame = 0; frame < frames.FrameCount; frame++)
+                {
+                    using Bitmap? bitmap = await frames.ReadNextFrame();
+                }
 
-            await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
-        }, audioEnabled: false);
+                await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
+            },
+            audioEnabled: false
+        );
         var exporter = new VideoExporter(new EncoderRegistration(encoder), decoders);
 
         ExportVideoResponse drawn = await exporter.ExportAsync(
-            scene, Path.Combine(dir, "first.html-warnings"), new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            Path.Combine(dir, "first.html-warnings"),
+            new Rational(30, 1),
+            44100,
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
         clip.IsEnabled.Value = false;
         ExportVideoResponse skipped = await exporter.ExportAsync(
-            scene, Path.Combine(dir, "second.html-warnings"), new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            Path.Combine(dir, "second.html-warnings"),
+            new Rational(30, 1),
+            44100,
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(drawn.Frames, Is.EqualTo(3));
-            Assert.That(drawn.Warnings.Count(w => w.Contains("could not draw its page: The renderer stopped.")), Is.EqualTo(1));
+            Assert.That(
+                drawn.Warnings.Count(w => w.Contains("could not draw its page: The renderer stopped.")),
+                Is.EqualTo(1)
+            );
             Assert.That(skipped.Warnings.Where(w => w.StartsWith("HTML clip")), Is.Empty);
         });
     }
@@ -147,8 +213,8 @@ public sealed class HtmlClipStillTests
     private const string SeekFailure = "seek threw: Error: boom";
     private const string ConsoleError = "console: the page complains";
 
-    private static string PageReport(string dir, string warning)
-        => $"HTML page '{Path.Combine(dir, "page", "index.html")}' reported: {warning}";
+    private static string PageReport(string dir, string warning) =>
+        $"HTML page '{Path.Combine(dir, "page", "index.html")}' reported: {warning}";
 
     // What a page reports while the browser draws it is the page's and not a failure: the clips that show it still draw, and each result
     // that draws says it once, whatever clips and frames and renders show the page.
@@ -156,14 +222,19 @@ public sealed class HtmlClipStillTests
     public async Task A_still_says_what_the_page_reported_once_though_two_clips_show_the_page()
     {
         string dir = TestWorkspace.CreateDirectory();
-        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(warnings: _ => [SeekFailure, ConsoleError]) };
+        var decoders = new DecoderRegistry(new())
+        {
+            HtmlPages = new FakeBrowser(warnings: _ => [SeekFailure, ConsoleError]),
+        };
         Scene scene = CreateScene(dir, CreateClip(dir));
         AddClip(scene, dir, CreateClip(dir));
         using var session = new AgentToolkitTestSession(scene);
 
         ToolResult<RenderStillResponse> still = ToolResultReader.Read<RenderStillResponse>(
-            await TestRenderTools.Create(session.CreateManager(), decoders: decoders)
-                .RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5));
+            await TestRenderTools
+                .Create(session.CreateManager(), decoders: decoders)
+                .RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5)
+        );
 
         Assert.That(still.IsSuccess, Is.True, still.Error?.Message);
         Assert.Multiple(() =>
@@ -195,8 +266,16 @@ public sealed class HtmlClipStillTests
             Assert.That(drawnForTheFirst, Is.EqualTo(3), "Each shot is another time of the page.");
             Assert.That(first.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, SeekFailure)));
             Assert.That(first.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, ConsoleError)));
-            Assert.That(browser.Events.Count(e => e == "drawn"), Is.EqualTo(drawnForTheFirst), "The second storyboard is made of frames that are kept.");
-            Assert.That(second.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, SeekFailure)), "A frame that is kept keeps what the page reported.");
+            Assert.That(
+                browser.Events.Count(e => e == "drawn"),
+                Is.EqualTo(drawnForTheFirst),
+                "The second storyboard is made of frames that are kept."
+            );
+            Assert.That(
+                second.Warnings,
+                Has.Exactly(1).EqualTo(PageReport(dir, SeekFailure)),
+                "A frame that is kept keeps what the page reported."
+            );
             Assert.That(second.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, ConsoleError)));
         });
     }
@@ -204,7 +283,8 @@ public sealed class HtmlClipStillTests
     private static async Task<RenderStoryboardResponse> RenderStoryboard(RenderTools tools, string directory)
     {
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(
-            await tools.RenderStoryboard(directory, timeSeconds: [0, 0.4, 0.8]));
+            await tools.RenderStoryboard(directory, timeSeconds: [0, 0.4, 0.8])
+        );
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         return result.Value!.Result!;
     }
@@ -213,22 +293,37 @@ public sealed class HtmlClipStillTests
     public async Task An_export_says_what_the_page_reported_once_across_its_frames()
     {
         string dir = TestWorkspace.CreateDirectory();
-        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(warnings: _ => [SeekFailure, ConsoleError]) };
+        var decoders = new DecoderRegistry(new())
+        {
+            HtmlPages = new FakeBrowser(warnings: _ => [SeekFailure, ConsoleError]),
+        };
         Scene scene = CreateScene(dir, CreateClip(dir));
         using var session = new AgentToolkitTestSession(scene);
-        var encoder = new DelegateEncoder(".html-warnings", async (controller, frames, _, token) =>
-        {
-            for (long frame = 0; frame < frames.FrameCount; frame++)
+        var encoder = new DelegateEncoder(
+            ".html-warnings",
+            async (controller, frames, _, token) =>
             {
-                using Bitmap? bitmap = await frames.ReadNextFrame();
-            }
+                for (long frame = 0; frame < frames.FrameCount; frame++)
+                {
+                    using Bitmap? bitmap = await frames.ReadNextFrame();
+                }
 
-            await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
-        }, audioEnabled: false);
+                await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
+            },
+            audioEnabled: false
+        );
         using var jobs = new RenderJobManager();
-        RenderTools tools = TestRenderTools.Create(session.CreateManager(), new EncoderRegistration(encoder), jobs, decoders: decoders);
+        RenderTools tools = TestRenderTools.Create(
+            session.CreateManager(),
+            new EncoderRegistration(encoder),
+            jobs,
+            decoders: decoders
+        );
 
-        ToolResult<ExportVideoResult> result = await tools.ExportVideo(Path.Combine(dir, "page.html-warnings"), frameRateNumerator: 4);
+        ToolResult<ExportVideoResult> result = await tools.ExportVideo(
+            Path.Combine(dir, "page.html-warnings"),
+            frameRateNumerator: 4
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         ExportVideoResponse response = result.Value!.Result!;
@@ -253,18 +348,30 @@ public sealed class HtmlClipStillTests
         using var session = new AgentToolkitTestSession(scene);
 
         ToolResult<RenderStillResponse> still = ToolResultReader.Read<RenderStillResponse>(
-            await TestRenderTools.Create(session.CreateManager(), decoders: decoders)
-                .RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5));
+            await TestRenderTools
+                .Create(session.CreateManager(), decoders: decoders)
+                .RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5)
+        );
 
         string prefix = PageReport(dir, string.Empty);
         string[] reports = [.. still.Value!.Warnings.Where(w => w.StartsWith("HTML page"))];
         Assert.Multiple(() =>
         {
             Assert.That(reports, Has.Length.EqualTo(2));
-            Assert.That(reports, Has.None.Contain('\n').And.None.Contain('\r'), "A report is one line, however many the page wrote.");
-            Assert.That(reports[0], Is.EqualTo(PageReport(dir, "seek threw: Error: boom | at seek (index.html:1:2) | at <anonymous>:3:4")));
+            Assert.That(
+                reports,
+                Has.None.Contain('\n').And.None.Contain('\r'),
+                "A report is one line, however many the page wrote."
+            );
+            Assert.That(
+                reports[0],
+                Is.EqualTo(PageReport(dir, "seek threw: Error: boom | at seek (index.html:1:2) | at <anonymous>:3:4"))
+            );
             Assert.That(reports[1], Does.StartWith(prefix + new string('x', 100)).And.EndsWith("... (shortened)"));
-            Assert.That(reports[1].Length, Is.EqualTo(prefix.Length + HtmlClipDiagnostics.MaxPageTextLength + "... (shortened)".Length));
+            Assert.That(
+                reports[1].Length,
+                Is.EqualTo(prefix.Length + HtmlClipDiagnostics.MaxPageTextLength + "... (shortened)".Length)
+            );
         });
     }
 
@@ -282,15 +389,23 @@ public sealed class HtmlClipStillTests
         using var session = new AgentToolkitTestSession(scene);
 
         ToolResult<RenderStillResponse> still = ToolResultReader.Read<RenderStillResponse>(
-            await TestRenderTools.Create(session.CreateManager(), decoders: decoders)
-                .RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5));
+            await TestRenderTools
+                .Create(session.CreateManager(), decoders: decoders)
+                .RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5)
+        );
 
         Assert.That(still.IsSuccess, Is.True, still.Error?.Message);
         string[] notes = [.. still.Value!.Warnings.Where(w => w.EndsWith("more warnings were left out."))];
         Assert.Multiple(() =>
         {
-            Assert.That(still.Value.Warnings.Count(w => w.StartsWith("HTML page")), Is.EqualTo(RenderWarningSet.MaxCount));
-            Assert.That(notes, Is.EqualTo(new[] { $"{3 * reports.Length - RenderWarningSet.MaxCount} more warnings were left out." }));
+            Assert.That(
+                still.Value.Warnings.Count(w => w.StartsWith("HTML page")),
+                Is.EqualTo(RenderWarningSet.MaxCount)
+            );
+            Assert.That(
+                notes,
+                Is.EqualTo(new[] { $"{3 * reports.Length - RenderWarningSet.MaxCount} more warnings were left out." })
+            );
         });
     }
 
@@ -300,23 +415,38 @@ public sealed class HtmlClipStillTests
         string dir = TestWorkspace.CreateDirectory();
         const int expectedFrames = 120;
         // Every frame is another time of the page, and the page writes the time.
-        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(warnings: seconds => [$"console: at {seconds:0.000}"], duration: 10) };
+        var decoders = new DecoderRegistry(new())
+        {
+            HtmlPages = new FakeBrowser(warnings: seconds => [$"console: at {seconds:0.000}"], duration: 10),
+        };
         Scene scene = CreateScene(dir, CreateClip(dir), elementSeconds: 10);
         scene.Duration.Value = MediaTime.FromSeconds(4);
         using var session = new AgentToolkitTestSession(scene);
-        var encoder = new DelegateEncoder(".html-warnings", async (controller, frames, _, token) =>
-        {
-            for (long frame = 0; frame < frames.FrameCount; frame++)
+        var encoder = new DelegateEncoder(
+            ".html-warnings",
+            async (controller, frames, _, token) =>
             {
-                using Bitmap? bitmap = await frames.ReadNextFrame();
-            }
+                for (long frame = 0; frame < frames.FrameCount; frame++)
+                {
+                    using Bitmap? bitmap = await frames.ReadNextFrame();
+                }
 
-            await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
-        }, audioEnabled: false);
+                await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
+            },
+            audioEnabled: false
+        );
         using var jobs = new RenderJobManager();
-        RenderTools tools = TestRenderTools.Create(session.CreateManager(), new EncoderRegistration(encoder), jobs, decoders: decoders);
+        RenderTools tools = TestRenderTools.Create(
+            session.CreateManager(),
+            new EncoderRegistration(encoder),
+            jobs,
+            decoders: decoders
+        );
 
-        ToolResult<ExportVideoResult> result = await tools.ExportVideo(Path.Combine(dir, "page.html-warnings"), frameRateNumerator: 30);
+        ToolResult<ExportVideoResult> result = await tools.ExportVideo(
+            Path.Combine(dir, "page.html-warnings"),
+            frameRateNumerator: 30
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         ExportVideoResponse response = result.Value!.Result!;
@@ -340,9 +470,21 @@ public sealed class HtmlClipStillTests
         var renderer = new StillRenderer(decoders);
 
         RenderStillResponse drawn = await renderer.RenderAsync(
-            scene, MediaTime.Zero, Path.Combine(dir, "first.png"), 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            Path.Combine(dir, "first.png"),
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
         RenderStillResponse skipped = await renderer.RenderAsync(
-            scene, MediaTime.FromSeconds(0.75), Path.Combine(dir, "second.png"), 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.FromSeconds(0.75),
+            Path.Combine(dir, "second.png"),
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         Assert.Multiple(() =>
         {
@@ -361,14 +503,23 @@ public sealed class HtmlClipStillTests
         string output = Path.Combine(dir, "still.png");
 
         RenderStillResponse response = await new StillRenderer(decoders).RenderAsync(
-            scene, MediaTime.Zero, output, 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            output,
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         using SKBitmap decoded = SKBitmap.Decode(output);
         SKColor center = decoded.GetPixel(80, 45);
         Assert.Multiple(() =>
         {
             Assert.That(response.Warnings.Where(w => w.StartsWith("HTML")), Is.Empty);
-            Assert.That((center.Red, center.Green, center.Blue, center.Alpha), Is.EqualTo(((byte)255, (byte)0, (byte)0, (byte)255)));
+            Assert.That(
+                (center.Red, center.Green, center.Blue, center.Alpha),
+                Is.EqualTo(((byte)255, (byte)0, (byte)0, (byte)255))
+            );
         });
     }
 
@@ -380,7 +531,13 @@ public sealed class HtmlClipStillTests
         Scene scene = CreateScene(dir, clip);
 
         RenderStillResponse response = await new StillRenderer(new DecoderRegistry(new())).RenderAsync(
-            scene, MediaTime.Zero, Path.Combine(dir, "still.png"), 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            Path.Combine(dir, "still.png"),
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         Assert.That(response.Warnings, Has.Some.Contain("no browser"));
     }
@@ -395,9 +552,19 @@ public sealed class HtmlClipStillTests
         Scene scene = CreateScene(dir, CreateClip(dir));
 
         await new StillRenderer(decoders).RenderAsync(
-            scene, MediaTime.Zero, Path.Combine(dir, "still.png"), 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            Path.Combine(dir, "still.png"),
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
-        Assert.That(browser.Events.Take(3), Is.EqualTo(new[] { "prepare asked", "prepared", "drawn" }), "It is ready before the first page is drawn.");
+        Assert.That(
+            browser.Events.Take(3),
+            Is.EqualTo(new[] { "prepare asked", "prepared", "drawn" }),
+            "It is ready before the first page is drawn."
+        );
         Assert.That(browser.Events.Count(e => e == "prepare asked"), Is.EqualTo(1));
     }
 
@@ -410,7 +577,12 @@ public sealed class HtmlClipStillTests
         Scene scene = CreateScene(dir, CreateClip(dir));
 
         using RenderedFrameAnalysis frame = await new StillRenderer(decoders).RenderFrameAnalysisAsync(
-            scene, MediaTime.Zero, 1f, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            1f,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         Assert.That(browser.Events.Take(3), Is.EqualTo(new[] { "prepare asked", "prepared", "drawn" }));
     }
@@ -418,8 +590,14 @@ public sealed class HtmlClipStillTests
     // A render that has no page to draw does not ask for the browser, which would be downloaded for nothing.
     [TestCase("no clip", TestName = "A_still_of_a_scene_without_an_HTML_clip_does_not_get_the_browser_ready")]
     [TestCase("disabled clip", TestName = "A_still_of_a_disabled_HTML_clip_does_not_get_the_browser_ready")]
-    [TestCase("outside the element", TestName = "A_still_outside_the_element_of_an_HTML_clip_does_not_get_the_browser_ready")]
-    [TestCase("missing page file", TestName = "A_still_of_an_HTML_clip_whose_file_is_gone_does_not_get_the_browser_ready")]
+    [TestCase(
+        "outside the element",
+        TestName = "A_still_outside_the_element_of_an_HTML_clip_does_not_get_the_browser_ready"
+    )]
+    [TestCase(
+        "missing page file",
+        TestName = "A_still_of_an_HTML_clip_whose_file_is_gone_does_not_get_the_browser_ready"
+    )]
     public async Task A_still_that_draws_no_page_does_not_get_the_browser_ready(string situation)
     {
         string dir = TestWorkspace.CreateDirectory();
@@ -447,7 +625,13 @@ public sealed class HtmlClipStillTests
         try
         {
             await new StillRenderer(decoders).RenderAsync(
-                scene, time, Path.Combine(dir, "still.png"), 1, CancellationToken.None, TestFonts.Manager);
+                scene,
+                time,
+                Path.Combine(dir, "still.png"),
+                1,
+                CancellationToken.None,
+                TestFonts.Manager
+            );
         }
         catch (RenderingUnavailableException)
         {
@@ -465,30 +649,58 @@ public sealed class HtmlClipStillTests
         var decoders = new DecoderRegistry(new()) { HtmlPages = browser };
         Scene scene = CreateScene(dir, CreateClip(dir));
         scene.Duration.Value = MediaTime.FromSeconds(0.1);
-        var video = new DelegateEncoder(".html-prepare", async (controller, frames, _, token) =>
-        {
-            for (long frame = 0; frame < frames.FrameCount; frame++)
+        var video = new DelegateEncoder(
+            ".html-prepare",
+            async (controller, frames, _, token) =>
             {
-                using Bitmap? bitmap = await frames.ReadNextFrame();
-            }
+                for (long frame = 0; frame < frames.FrameCount; frame++)
+                {
+                    using Bitmap? bitmap = await frames.ReadNextFrame();
+                }
 
-            await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
-        }, audioEnabled: false);
+                await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
+            },
+            audioEnabled: false
+        );
 
         await new VideoExporter(new EncoderRegistration(video), decoders).ExportAsync(
-            scene, Path.Combine(dir, "video.html-prepare"), new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            Path.Combine(dir, "video.html-prepare"),
+            new Rational(30, 1),
+            44100,
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
         string[] events = browser.Events;
 
         var audioOnly = new FakeBrowser();
         var audio = new DelegateEncoder(
-            ".html-audio", (controller, _, _, token) => File.WriteAllTextAsync(controller.OutputFile, "encoded", token), videoEnabled: false);
-        await new VideoExporter(new EncoderRegistration(audio), new DecoderRegistry(new()) { HtmlPages = audioOnly }).ExportAsync(
-            scene, Path.Combine(dir, "audio.html-audio"), new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager);
+            ".html-audio",
+            (controller, _, _, token) => File.WriteAllTextAsync(controller.OutputFile, "encoded", token),
+            videoEnabled: false
+        );
+        await new VideoExporter(
+            new EncoderRegistration(audio),
+            new DecoderRegistry(new()) { HtmlPages = audioOnly }
+        ).ExportAsync(
+            scene,
+            Path.Combine(dir, "audio.html-audio"),
+            new Rational(30, 1),
+            44100,
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(events.Take(3), Is.EqualTo(new[] { "prepare asked", "prepared", "drawn" }));
-            Assert.That(events.Count(e => e == "prepare asked"), Is.EqualTo(1), "Once for the export, not for each frame.");
+            Assert.That(
+                events.Count(e => e == "prepare asked"),
+                Is.EqualTo(1),
+                "Once for the export, not for each frame."
+            );
             Assert.That(audioOnly.Events, Is.Empty, "A file without pictures draws no page.");
         });
     }
@@ -507,9 +719,21 @@ public sealed class HtmlClipStillTests
         var renderer = new StillRenderer(decoders);
 
         RenderStillResponse first = await renderer.RenderAsync(
-            scene, MediaTime.Zero, Path.Combine(dir, "first.png"), 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            Path.Combine(dir, "first.png"),
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
         RenderStillResponse second = await renderer.RenderAsync(
-            scene, MediaTime.Zero, Path.Combine(dir, "second.png"), 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            Path.Combine(dir, "second.png"),
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         Assert.Multiple(() =>
         {
@@ -533,9 +757,19 @@ public sealed class HtmlClipStillTests
         var renderer = new StillRenderer(decoders);
 
         using RenderedFrameAnalysis first = await renderer.RenderFrameAnalysisAsync(
-            scene, MediaTime.Zero, 1f, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            1f,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
         using RenderedFrameAnalysis second = await renderer.RenderFrameAnalysisAsync(
-            scene, MediaTime.Zero, 1f, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            1f,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         Assert.Multiple(() =>
         {
@@ -607,7 +841,13 @@ public sealed class HtmlClipStillTests
         Scene scene = CreateScene(dir, CreateClip(dir));
 
         await new StillRenderer(decoders).RenderAsync(
-            scene, MediaTime.Zero, Path.Combine(dir, "still.png"), 1, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.Zero,
+            Path.Combine(dir, "still.png"),
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         Assert.Multiple(() =>
         {
@@ -633,12 +873,25 @@ public sealed class HtmlClipStillTests
         });
         try
         {
-            Assert.That(started.Wait(TimeSpan.FromSeconds(10)), Is.True, "The render thread did not start the work that keeps it busy.");
+            Assert.That(
+                started.Wait(TimeSpan.FromSeconds(10)),
+                Is.True,
+                "The render thread did not start the work that keeps it busy."
+            );
 
             ValueTask preparing = HtmlOutputPreparation.PrepareAsync(
-                scene, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), frameRate: null, decoders, CancellationToken.None);
+                scene,
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
+                frameRate: null,
+                decoders,
+                CancellationToken.None
+            );
 
-            Assert.That(preparing.IsCompleted, Is.True, "The scene is walked, which waits for the render thread, though there is nothing to prepare.");
+            Assert.That(
+                preparing.IsCompleted,
+                Is.True,
+                "The scene is walked, which waits for the render thread, though there is nothing to prepare."
+            );
             await preparing;
         }
         finally
@@ -654,8 +907,8 @@ public sealed class HtmlClipStillTests
         TimeSpan preparation = default,
         bool needsPreparation = true,
         Func<double, string[]>? warnings = null,
-        double duration = 1)
-        : IHtmlPageProvider
+        double duration = 1
+    ) : IHtmlPageProvider
     {
         private readonly List<string> _events = [];
 
@@ -680,7 +933,8 @@ public sealed class HtmlClipStillTests
             Record("prepared");
         }
 
-        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) => new Page(request, failure, warnings, duration, Record);
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) =>
+            new Page(request, failure, warnings, duration, Record);
 
         private void Record(string name)
         {
@@ -691,15 +945,23 @@ public sealed class HtmlClipStillTests
         }
 
         private sealed class Page(
-            HtmlPageRequest request, HtmlPageException? failure, Func<double, string[]>? warnings, double length, Action<string> record) : IHtmlPage
+            HtmlPageRequest request,
+            HtmlPageException? failure,
+            Func<double, string[]>? warnings,
+            double length,
+            Action<string> record
+        ) : IHtmlPage
         {
             public bool HasFrameContract => true;
 
             public double? Duration => length;
 
             // The frame comes with what the page reports at its time, as the browser's does.
-            public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
-                => HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken), warnings?.Invoke(seconds) ?? []);
+            public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+                HtmlFrame.FromBitmap(
+                    Render(seconds, variablesJson, cancellationToken),
+                    warnings?.Invoke(seconds) ?? []
+                );
 
             public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
             {
@@ -711,14 +973,18 @@ public sealed class HtmlClipStillTests
                 record("drawn");
                 int width = (int)(request.Width * request.DeviceScaleFactor);
                 int height = (int)(request.Height * request.DeviceScaleFactor);
-                var bitmap = new Bitmap(width, height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+                var bitmap = new Bitmap(
+                    width,
+                    height,
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Premul,
+                    BitmapColorSpace.Srgb
+                );
                 bitmap.GetPixelSpan<uint>().Fill(0xFFFF0000u);
                 return bitmap;
             }
 
-            public void Dispose()
-            {
-            }
+            public void Dispose() { }
         }
     }
 }

@@ -45,7 +45,10 @@ public sealed class ColorPaletteServiceTests
         }
 
         Assert.That(service.RecentColors, Has.Length.EqualTo(ColorPaletteService.MaxRecentColors));
-        Assert.That(service.RecentColors[0], Is.EqualTo(Color.FromUInt32(0xFF000000 | (ColorPaletteService.MaxRecentColors - 1))));
+        Assert.That(
+            service.RecentColors[0],
+            Is.EqualTo(Color.FromUInt32(0xFF000000 | (ColorPaletteService.MaxRecentColors - 1)))
+        );
         Assert.That(service.RecentColors, Does.Not.Contain(s_red));
     }
 
@@ -88,8 +91,8 @@ public sealed class ColorPaletteServiceTests
 
         Assert.That(service.CreatePaletteName(), Is.EqualTo(Name(3)));
 
-        static string Name(int number)
-            => string.Format(CultureInfo.CurrentCulture, Strings.ColorPalette_NewPaletteName, number);
+        static string Name(int number) =>
+            string.Format(CultureInfo.CurrentCulture, Strings.ColorPalette_NewPaletteName, number);
     }
 
     [Test]
@@ -188,8 +191,11 @@ public sealed class ColorPaletteServiceTests
         Assert.That(service.AddPalette(PaletteScope.User, new ColorPalette("Lost", [])), Is.False);
         Assert.That(service.EditPalette(PaletteScope.User, 0, p => p.WithName("Renamed")), Is.False);
         Assert.That(service.GetPalettes(PaletteScope.User), Is.EqualTo(new[] { new ColorPalette("Kept", []) }));
-        Assert.That(new ColorPaletteService(preferences).GetPalettes(PaletteScope.User), Is.EqualTo(service.GetPalettes(PaletteScope.User)),
-            "What the service shows is what the preferences hold.");
+        Assert.That(
+            new ColorPaletteService(preferences).GetPalettes(PaletteScope.User),
+            Is.EqualTo(service.GetPalettes(PaletteScope.User)),
+            "What the service shows is what the preferences hold."
+        );
     }
 
     [Test]
@@ -198,7 +204,10 @@ public sealed class ColorPaletteServiceTests
         var service = new ColorPaletteService(new TestPreferences());
         var project = new TestProjectHost([new ColorPalette("Project", [])]);
         using IDisposable attachment = service.AttachProjectHost(project);
-        service.AddPalette(PaletteScope.User, new ColorPalette("A", [new PaletteColor(0xFF0000FF, "Blue"), new PaletteColor(0xFFFF0000)]));
+        service.AddPalette(
+            PaletteScope.User,
+            new ColorPalette("A", [new PaletteColor(0xFF0000FF, "Blue"), new PaletteColor(0xFFFF0000)])
+        );
         service.AddPalette(PaletteScope.User, new ColorPalette("B", []));
 
         Assert.That(service.MoveColor(PaletteScope.User, 0, 0, PaletteScope.User, 1), Is.True);
@@ -206,12 +215,16 @@ public sealed class ColorPaletteServiceTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(service.GetPalettes(PaletteScope.User), Is.EqualTo(new[]
-            {
-                new ColorPalette("A", []),
-                new ColorPalette("B", [new PaletteColor(0xFF0000FF, "Blue")]),
-            }));
-            Assert.That(service.ProjectPalettes, Is.EqualTo(new[] { new ColorPalette("Project", [new PaletteColor(0xFFFF0000)]) }));
+            Assert.That(
+                service.GetPalettes(PaletteScope.User),
+                Is.EqualTo(
+                    new[] { new ColorPalette("A", []), new ColorPalette("B", [new PaletteColor(0xFF0000FF, "Blue")]) }
+                )
+            );
+            Assert.That(
+                service.ProjectPalettes,
+                Is.EqualTo(new[] { new ColorPalette("Project", [new PaletteColor(0xFFFF0000)]) })
+            );
         });
     }
 
@@ -228,9 +241,15 @@ public sealed class ColorPaletteServiceTests
             Assert.That(service.RemovePalette(PaletteScope.User, 1), Is.False);
             Assert.That(service.MovePalette(PaletteScope.User, 0, 1), Is.False);
             Assert.That(service.MoveColor(PaletteScope.User, 0, 1, PaletteScope.User, 0), Is.False);
-            Assert.That(service.AddPalette(PaletteScope.Project, new ColorPalette("C", [])), Is.False,
-                "No project is open.");
-            Assert.That(service.GetPalettes(PaletteScope.User), Is.EqualTo(new[] { new ColorPalette("A", [new PaletteColor(0xFF0000FF)]) }));
+            Assert.That(
+                service.AddPalette(PaletteScope.Project, new ColorPalette("C", [])),
+                Is.False,
+                "No project is open."
+            );
+            Assert.That(
+                service.GetPalettes(PaletteScope.User),
+                Is.EqualTo(new[] { new ColorPalette("A", [new PaletteColor(0xFF0000FF)]) })
+            );
         });
     }
 
@@ -320,8 +339,8 @@ public sealed class ColorPaletteServiceTests
             }
         }
 
-        public T Get<T>(string key, T defaultValue)
-            => _values.TryGetValue(key, out object? value) && value is T typed ? typed : defaultValue;
+        public T Get<T>(string key, T defaultValue) =>
+            _values.TryGetValue(key, out object? value) && value is T typed ? typed : defaultValue;
     }
 
     internal sealed class TestProjectHost(ImmutableArray<ColorPalette> palettes) : IProjectColorPaletteHost

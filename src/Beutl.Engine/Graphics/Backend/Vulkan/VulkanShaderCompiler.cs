@@ -29,8 +29,10 @@ internal sealed unsafe class VulkanShaderCompiler : IShaderCompiler, IDisposable
             if (options == null)
                 throw new InvalidOperationException("Failed to initialize shaderc compile options.");
 
-            s_shaderc.CompileOptionsSetOptimizationLevel(options,
-                preserveInterface ? OptimizationLevel.Zero : OptimizationLevel.Performance);
+            s_shaderc.CompileOptionsSetOptimizationLevel(
+                options,
+                preserveInterface ? OptimizationLevel.Zero : OptimizationLevel.Performance
+            );
             if (preserveInterface)
                 s_shaderc.CompileOptionsSetGenerateDebugInfo(options);
             s_shaderc.CompileOptionsSetTargetEnv(options, TargetEnv.Vulkan, (uint)EnvVersion.Vulkan12);
@@ -65,7 +67,8 @@ internal sealed unsafe class VulkanShaderCompiler : IShaderCompiler, IDisposable
                 ConvertShaderKind(stage),
                 fileNamePtr,
                 entryPointPtr,
-                _options);
+                _options
+            );
 
             try
             {
@@ -73,9 +76,10 @@ internal sealed unsafe class VulkanShaderCompiler : IShaderCompiler, IDisposable
                 if (status != CompilationStatus.Success)
                 {
                     var errorMessagePtr = s_shaderc.ResultGetErrorMessage(result);
-                    var errorMessage = errorMessagePtr != null
-                        ? Marshal.PtrToStringUTF8((IntPtr)errorMessagePtr) ?? "Unknown error"
-                        : "Unknown error";
+                    var errorMessage =
+                        errorMessagePtr != null
+                            ? Marshal.PtrToStringUTF8((IntPtr)errorMessagePtr) ?? "Unknown error"
+                            : "Unknown error";
                     throw new InvalidOperationException($"Shader compilation failed: {errorMessage}");
                 }
 
@@ -103,7 +107,7 @@ internal sealed unsafe class VulkanShaderCompiler : IShaderCompiler, IDisposable
             ShaderStage.Geometry => ShaderKind.GeometryShader,
             ShaderStage.TessellationControl => ShaderKind.TessControlShader,
             ShaderStage.TessellationEvaluation => ShaderKind.TessEvaluationShader,
-            _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, null)
+            _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, null),
         };
     }
 
@@ -114,13 +118,14 @@ internal sealed unsafe class VulkanShaderCompiler : IShaderCompiler, IDisposable
             ShaderStage.Vertex => "shader.vert",
             ShaderStage.Fragment => "shader.frag",
             ShaderStage.Compute => "shader.comp",
-            _ => "shader.glsl"
+            _ => "shader.glsl",
         };
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         Release(_compiler, _options);

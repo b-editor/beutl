@@ -2,8 +2,13 @@
 
 public sealed class CoreSerializationVisit
 {
-    internal CoreSerializationVisit(object value, CoreSerializationVisit? parent, string? memberName,
-        int? index = null, string? dictionaryKey = null)
+    internal CoreSerializationVisit(
+        object value,
+        CoreSerializationVisit? parent,
+        string? memberName,
+        int? index = null,
+        string? dictionaryKey = null
+    )
     {
         Value = value;
         Parent = parent;
@@ -22,7 +27,8 @@ public sealed class CoreSerializationVisit
 
     public string? DictionaryKey { get; }
 
-    public string Path => Parent is null ? "$"
+    public string Path =>
+        Parent is null ? "$"
         : Index is { } index ? $"{Parent.Path}[{index}]"
         : $"{Parent.Path}/{MemberName ?? DictionaryKey}";
 }

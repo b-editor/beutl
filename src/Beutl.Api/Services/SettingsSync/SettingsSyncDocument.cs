@@ -29,23 +29,30 @@ internal abstract class SettingsSyncDocument : IDisposable
     // outbox entries over it, in their order, and completed from this environment's values as the document's rules say.
     // The copy is patched, never rebuilt, so what this build does not know stays as it is.
     public abstract JsonObject Merge(
-        JsonObject? cloud, JsonObject local, IReadOnlyList<SettingsSyncOutboxEntry> pending,
-        SettingsSyncMergeContext context);
+        JsonObject? cloud,
+        JsonObject local,
+        IReadOnlyList<SettingsSyncOutboxEntry> pending,
+        SettingsSyncMergeContext context
+    );
 
     // Applies merged content here without recording it, leaving the keys in keep as they are. Called on the UI thread.
     public abstract SettingsSyncApplyResult Apply(
-        JsonObject content, SettingsSyncMergeContext context, IReadOnlySet<string> keep);
+        JsonObject content,
+        SettingsSyncMergeContext context,
+        IReadOnlySet<string> keep
+    );
 
     // Where a local edit goes in the document. By default every key has one value, the default.
     public virtual IEnumerable<SettingsSyncWrite> ToWrites(
-        SettingsSyncLocalChange change, SettingsSyncEditScope scope, IReadOnlySet<string> splitKeys)
+        SettingsSyncLocalChange change,
+        SettingsSyncEditScope scope,
+        IReadOnlySet<string> splitKeys
+    )
     {
         yield return new SettingsSyncWrite(change.Key, SettingsSyncSlot.Default, change.Value, change.Removed);
     }
 
-    public virtual void Dispose()
-    {
-    }
+    public virtual void Dispose() { }
 
     protected void OnLocalChanged(IReadOnlyList<SettingsSyncLocalChange> changes)
     {
@@ -65,7 +72,10 @@ internal abstract class SettingsSyncDocument : IDisposable
 
     // Writes the pending default-slot entries whose key the document accepts over target, in their order.
     protected static void OverlayDefaults(
-        JsonObject target, IEnumerable<SettingsSyncOutboxEntry> pending, Func<string, bool> accepts)
+        JsonObject target,
+        IEnumerable<SettingsSyncOutboxEntry> pending,
+        Func<string, bool> accepts
+    )
     {
         foreach (SettingsSyncOutboxEntry entry in pending.OrderBy(entry => entry.Sequence))
         {
@@ -102,8 +112,8 @@ internal abstract class SettingsSyncDocument : IDisposable
     }
 
     // Whether this build can read the document: one without a schema number is taken as this build's.
-    internal static bool IsSupported(JsonObject content)
-        => content["schema"] is not JsonValue value
-           || (value.TryGetValue(out int schema) && schema <= Schema)
-           || (value.TryGetValue(out double number) && number <= Schema);
+    internal static bool IsSupported(JsonObject content) =>
+        content["schema"] is not JsonValue value
+        || (value.TryGetValue(out int schema) && schema <= Schema)
+        || (value.TryGetValue(out double number) && number <= Schema);
 }

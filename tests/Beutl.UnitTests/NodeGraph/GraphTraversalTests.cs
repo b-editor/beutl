@@ -31,9 +31,14 @@ public class GraphTraversalTests
         {
             SetGroup(inner, outer.Group.Value);
         }
-        Assert.That(graph.EnumerateGraphs().Take(4), Is.EqualTo(mutual
-            ? new GraphModel[] { graph, outer.Group.Value, inner.Group.Value }
-            : new GraphModel[] { graph, outer.Group.Value }));
+        Assert.That(
+            graph.EnumerateGraphs().Take(4),
+            Is.EqualTo(
+                mutual
+                    ? new GraphModel[] { graph, outer.Group.Value, inner.Group.Value }
+                    : new GraphModel[] { graph, outer.Group.Value }
+            )
+        );
     }
 
     [TestCase(false)]
@@ -87,7 +92,8 @@ public class GraphTraversalTests
         });
     }
 
-    private static void SetGroup(GroupNode node, GraphGroup group)
-        => typeof(ValueOnlyProperty<GraphGroup>).GetField("_currentValue", BindingFlags.Instance | BindingFlags.NonPublic)!
+    private static void SetGroup(GroupNode node, GraphGroup group) =>
+        typeof(ValueOnlyProperty<GraphGroup>)
+            .GetField("_currentValue", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(node.Group, group);
 }

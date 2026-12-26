@@ -4,7 +4,6 @@ using Beutl.Audio;
 using Beutl.Audio.Effects.Equalizer;
 using Beutl.Audio.Graph;
 using Beutl.Audio.Graph.Nodes;
-
 using static Beutl.UnitTests.Engine.Audio.AudioTestBuffers;
 
 namespace Beutl.UnitTests.Engine.Audio;
@@ -15,8 +14,7 @@ public class EqualizerNodeTests
     private const int SampleRate = 48000;
     private const int ChunkSamples = SampleRate / 10;
 
-    private static readonly MediaTime s_chunkDuration =
-        MediaTime.FromSeconds(ChunkSamples / (double)SampleRate);
+    private static readonly MediaTime s_chunkDuration = MediaTime.FromSeconds(ChunkSamples / (double)SampleRate);
 
     private static EqualizerNode CreateNode()
     {
@@ -76,8 +74,8 @@ public class EqualizerNodeTests
     {
         public string ExpressionString => string.Empty;
 
-        public BiQuadFilterType Evaluate(ExpressionContext context)
-            => context.Time < step ? BiQuadFilterType.LowPass : BiQuadFilterType.HighPass;
+        public BiQuadFilterType Evaluate(ExpressionContext context) =>
+            context.Time < step ? BiQuadFilterType.LowPass : BiQuadFilterType.HighPass;
 
         public bool Validate([NotNullWhen(false)] out string? error)
         {
@@ -92,10 +90,16 @@ public class EqualizerNodeTests
     public void Process_OneTickBoundaryRounding_PreservesFilterState(long tickOffset)
     {
         using var node = CreateNode();
-        float continuing = FirstSampleAfterWarmup(node, s_chunkDuration + MediaTime.FromTimeSpan(TimeSpan.FromTicks(tickOffset)));
+        float continuing = FirstSampleAfterWarmup(
+            node,
+            s_chunkDuration + MediaTime.FromTimeSpan(TimeSpan.FromTicks(tickOffset))
+        );
 
-        Assert.That(continuing, Is.Not.EqualTo(FirstSampleFromFreshNode()).Within(1e-6f),
-            "A one-tick boundary rounding must not reset the filter state.");
+        Assert.That(
+            continuing,
+            Is.Not.EqualTo(FirstSampleFromFreshNode()).Within(1e-6f),
+            "A one-tick boundary rounding must not reset the filter state."
+        );
     }
 
     [Test]
@@ -104,7 +108,10 @@ public class EqualizerNodeTests
         using var node = CreateNode();
         float afterSeek = FirstSampleAfterWarmup(node, MediaTime.FromSeconds(5));
 
-        Assert.That(afterSeek, Is.EqualTo(FirstSampleFromFreshNode()).Within(1e-6f),
-            "A seek must reset the filter state, so the first sample matches a fresh node's.");
+        Assert.That(
+            afterSeek,
+            Is.EqualTo(FirstSampleFromFreshNode()).Within(1e-6f),
+            "A seek must reset the filter state, so the first sample matches a fresh node's."
+        );
     }
 }

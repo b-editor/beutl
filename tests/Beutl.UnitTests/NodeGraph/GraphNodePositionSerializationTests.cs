@@ -62,8 +62,13 @@ public class GraphNodePositionSerializationTests
         GraphModel fallbackGraph = RestoreGraph(json, unavailable: true);
         Assert.That(fallbackGraph.Nodes[0], Is.InstanceOf<FallbackGraphNode>());
         Assert.That(fallbackGraph.Nodes[0].Position.Value, Is.EqualTo((0d, 0d)));
-        Assert.That(JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(fallbackGraph)["Nodes"]![0],
-            expected["Nodes"]![0]), Is.True);
+        Assert.That(
+            JsonNode.DeepEquals(
+                CoreSerializer.SerializeToJsonObject(fallbackGraph)["Nodes"]![0],
+                expected["Nodes"]![0]
+            ),
+            Is.True
+        );
     }
 
     private static JsonObject CreateGraphJson((double X, double Y) position)
@@ -76,7 +81,8 @@ public class GraphNodePositionSerializationTests
     private static GraphModel RestoreGraph(JsonObject json, bool unavailable)
     {
         var copy = (JsonObject)json.DeepClone();
-        if (unavailable) copy["Nodes"]![0]!["$type"] = "[Missing.Plugin]Missing:Node";
+        if (unavailable)
+            copy["Nodes"]![0]!["$type"] = "[Missing.Plugin]Missing:Node";
         return (GraphModel)CoreSerializer.DeserializeFromJsonObject(copy, typeof(GraphModel));
     }
 }

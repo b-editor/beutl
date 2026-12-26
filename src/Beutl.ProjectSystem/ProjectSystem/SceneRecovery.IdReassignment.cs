@@ -15,7 +15,8 @@ internal sealed partial class SceneRecovery
         var claims = new RecoveredIdClaims(
             claimedIds,
             new Dictionary<string, Guid>(_recoveredDescendantIds, StringComparer.Ordinal),
-            new Dictionary<string, Guid>(_recoveredDescendantIdentities, StringComparer.Ordinal));
+            new Dictionary<string, Guid>(_recoveredDescendantIdentities, StringComparer.Ordinal)
+        );
         (Element Child, string RelativePath)[] healthyChildren = GetChildPaths(sceneDirectory, recovered: false);
 
         ClaimHealthyChildren(healthyChildren, claims);
@@ -30,26 +31,28 @@ internal sealed partial class SceneRecovery
     {
         return Children
             .Where(child => (child.SuppressedStorageSource is not null) == recovered)
-            .Select(child => (
-                Child: child,
-                RelativePath: GetSceneRelativePath(sceneDirectory, child.Uri!)))
+            .Select(child => (Child: child, RelativePath: GetSceneRelativePath(sceneDirectory, child.Uri!)))
             .OrderBy(static item => item.RelativePath, StringComparer.Ordinal)
             .ToArray();
     }
 
-    private void ClaimHealthyChildren(
-        (Element Child, string RelativePath)[] healthyChildren,
-        RecoveredIdClaims claims)
+    private void ClaimHealthyChildren((Element Child, string RelativePath)[] healthyChildren, RecoveredIdClaims claims)
     {
-        foreach ((Element child, string relativePath) in healthyChildren
-                     .Where(item => !_recoveredElementIds.ContainsKey(item.RelativePath)))
+        foreach (
+            (Element child, string relativePath) in healthyChildren.Where(item =>
+                !_recoveredElementIds.ContainsKey(item.RelativePath)
+            )
+        )
         {
             claims.ClaimedIds.Add(child.Id.Value);
             ClaimHealthyDescendants(child, claims);
         }
 
-        foreach ((Element child, string relativePath) in healthyChildren
-                     .Where(item => _recoveredElementIds.ContainsKey(item.RelativePath)))
+        foreach (
+            (Element child, string relativePath) in healthyChildren.Where(item =>
+                _recoveredElementIds.ContainsKey(item.RelativePath)
+            )
+        )
         {
             if (!claims.ClaimedIds.Add(child.Id.Value))
             {
@@ -75,11 +78,16 @@ internal sealed partial class SceneRecovery
     private void ClaimPreviouslyRecoveredHealthyDescendants(
         Element child,
         string relativePath,
-        RecoveredIdClaims claims)
+        RecoveredIdClaims claims
+    )
     {
         var occurrences = new Dictionary<Guid, int>();
-        foreach ((CoreObject descendant, SerializedGraphPath graphPath) in
-                 SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths(child))
+        foreach (
+            (
+                CoreObject descendant,
+                SerializedGraphPath graphPath
+            ) in SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths(child)
+        )
         {
             if (!claims.SeenDescendants.Add(descendant))
             {
@@ -94,7 +102,8 @@ internal sealed partial class SceneRecovery
                 graphPath,
                 relativePath,
                 remapKey,
-                out Guid previousAssignedId);
+                out Guid previousAssignedId
+            );
 
             if (claims.ClaimedIds.Add(originalId))
             {
@@ -106,9 +115,10 @@ internal sealed partial class SceneRecovery
                 continue;
             }
 
-            Guid assignedId = hasPreviousAssignedId && claims.ClaimedIds.Add(previousAssignedId)
-                ? previousAssignedId
-                : RecoveredIdentity.ClaimRecoveredDescendantId(relativePath, remapKey, claims.ClaimedIds);
+            Guid assignedId =
+                hasPreviousAssignedId && claims.ClaimedIds.Add(previousAssignedId)
+                    ? previousAssignedId
+                    : RecoveredIdentity.ClaimRecoveredDescendantId(relativePath, remapKey, claims.ClaimedIds);
             descendant.Id.Value = assignedId;
             // A fallback that saves the JSON it was read from as it is gets the new Id in that JSON too.
             if (descendant is IFallback { Json: { } fallbackJson })
@@ -118,7 +128,8 @@ internal sealed partial class SceneRecovery
 
             _pendingRecoveredDescendantIdMigrations.TryAdd(
                 hasPreviousAssignedId ? previousAssignedId : assignedId,
-                assignedId);
+                assignedId
+            );
         }
     }
 
@@ -146,7 +157,8 @@ internal sealed partial class SceneRecovery
 
     private void AssignRecoveredElementIds(
         (Element Child, string RelativePath)[] recoveredChildren,
-        HashSet<Guid> claimedIds)
+        HashSet<Guid> claimedIds
+    )
     {
         var persistedChildren = new HashSet<Element>();
         foreach ((Element child, string relativePath) in recoveredChildren)
@@ -190,13 +202,14 @@ internal sealed partial class SceneRecovery
 
     private void AssignRecoveredDescendantIds(
         (Element Child, string RelativePath)[] recoveredChildren,
-        RecoveredIdClaims claims)
+        RecoveredIdClaims claims
+    )
     {
         _recoveredDescendantIds.Clear();
         _recoveredDescendantRemaps.Clear();
-        var pendingDescendantRemaps
-            = new Dictionary<CoreObject, (string RemapKey, Guid OriginalId, int Occurrence)>(
-                ReferenceEqualityComparer.Instance);
+        var pendingDescendantRemaps = new Dictionary<CoreObject, (string RemapKey, Guid OriginalId, int Occurrence)>(
+            ReferenceEqualityComparer.Instance
+        );
         foreach ((Element child, string relativePath) in recoveredChildren)
         {
             ReclaimPersistedDescendantIds(child, relativePath, claims, pendingDescendantRemaps);
@@ -206,9 +219,12 @@ internal sealed partial class SceneRecovery
         {
             foreach (CoreObject descendant in EnumerateSerializedGraphDescendants(child))
             {
-                if (!pendingDescendantRemaps.Remove(
+                if (
+                    !pendingDescendantRemaps.Remove(
                         descendant,
-                        out (string RemapKey, Guid OriginalId, int Occurrence) remap))
+                        out (string RemapKey, Guid OriginalId, int Occurrence) remap
+                    )
+                )
                 {
                     continue;
                 }
@@ -216,15 +232,16 @@ internal sealed partial class SceneRecovery
                 Guid candidate = RecoveredIdentity.ClaimRecoveredDescendantId(
                     relativePath,
                     remap.RemapKey,
-                    claims.ClaimedIds);
+                    claims.ClaimedIds
+                );
                 descendant.Id.Value = candidate;
                 RecordRecoveredDescendantRemap(
                     descendant,
                     remap.RemapKey,
                     remap.OriginalId,
                     candidate,
-                    remap.Occurrence);
-
+                    remap.Occurrence
+                );
             }
         }
     }
@@ -233,7 +250,8 @@ internal sealed partial class SceneRecovery
         Element child,
         string relativePath,
         RecoveredIdClaims claims,
-        Dictionary<CoreObject, (string RemapKey, Guid OriginalId, int Occurrence)> pendingDescendantRemaps)
+        Dictionary<CoreObject, (string RemapKey, Guid OriginalId, int Occurrence)> pendingDescendantRemaps
+    )
     {
         var occurrences = new Dictionary<Guid, int>();
         int idlessOccurrence = 0;
@@ -246,9 +264,7 @@ internal sealed partial class SceneRecovery
 
             bool idless = _idlessRecoveredDescendants.TryGetValue(descendant, out _);
             Guid originalId = idless ? Guid.Empty : descendant.Id.Value;
-            int occurrence = idless
-                ? idlessOccurrence++
-                : occurrences.GetValueOrDefault(originalId);
+            int occurrence = idless ? idlessOccurrence++ : occurrences.GetValueOrDefault(originalId);
             if (!idless)
             {
                 occurrences[originalId] = occurrence + 1;
@@ -260,12 +276,7 @@ internal sealed partial class SceneRecovery
                 if (claims.ClaimedIds.Add(persistedId))
                 {
                     descendant.Id.Value = persistedId;
-                    RecordRecoveredDescendantRemap(
-                        descendant,
-                        remapKey,
-                        originalId,
-                        persistedId,
-                        occurrence);
+                    RecordRecoveredDescendantRemap(descendant, remapKey, originalId, persistedId, occurrence);
                     continue;
                 }
 
@@ -299,8 +310,7 @@ internal sealed partial class SceneRecovery
     {
         foreach (Guid originalId in migrations.Keys.ToArray())
         {
-            if (migrations[originalId] != originalId
-                && retainedIds.Contains(originalId))
+            if (migrations[originalId] != originalId && retainedIds.Contains(originalId))
             {
                 migrations.Remove(originalId);
             }
@@ -312,7 +322,8 @@ internal sealed partial class SceneRecovery
     private sealed class RecoveredIdClaims(
         HashSet<Guid> claimedIds,
         Dictionary<string, Guid> persistedDescendantIds,
-        Dictionary<string, Guid> persistedDescendantIdentities)
+        Dictionary<string, Guid> persistedDescendantIdentities
+    )
     {
         public HashSet<Guid> ClaimedIds { get; } = claimedIds;
 
@@ -326,20 +337,23 @@ internal sealed partial class SceneRecovery
             SerializedGraphPath graphPath,
             string relativePath,
             string remapKey,
-            out Guid previousAssignedId)
+            out Guid previousAssignedId
+        )
         {
             string identityKey = RecoveredIdentity.CreateRecoveredDescendantIdentityKey(relativePath, graphPath.Stable);
             bool hasPersistedId = PersistedDescendantIds.TryGetValue(remapKey, out Guid persistedId);
             bool hasPersistedIdentity = PersistedDescendantIdentities.TryGetValue(
                 identityKey,
-                out Guid persistedIdentityId);
+                out Guid persistedIdentityId
+            );
             if (!hasPersistedIdentity && graphPath.Positional != graphPath.Stable)
             {
                 hasPersistedIdentity = RecoveredIdentity.TryGetRecoveredDescendantPositionalIdentity(
                     PersistedDescendantIdentities,
                     relativePath,
                     graphPath.Positional,
-                    out persistedIdentityId);
+                    out persistedIdentityId
+                );
             }
 
             previousAssignedId = hasPersistedId ? persistedId : persistedIdentityId;
@@ -358,10 +372,14 @@ internal sealed partial class SceneRecovery
 
         foreach (IProperty property in _scene.Properties)
         {
-            if (ReferenceEquals(property, _scene.Children) || ReferenceEquals(property, _scene.Layers) || ReferenceEquals(property, _scene.Markers)
+            if (
+                ReferenceEquals(property, _scene.Children)
+                || ReferenceEquals(property, _scene.Layers)
+                || ReferenceEquals(property, _scene.Markers)
                 || ReferenceEquals(property, _scene.Inputs)
                 || !CoreObject.IsAutoSerialized(property)
-                || property.Value is not { } value)
+                || property.Value is not { } value
+            )
             {
                 continue;
             }
@@ -374,13 +392,19 @@ internal sealed partial class SceneRecovery
     private IEnumerable<CoreObject> EnumerateSceneOwnedGraphObjects(object value)
     {
         using var capture = new SerializedObjectCapture();
-        CoreSerializer.SerializeToJsonNode(value, new CoreSerializerOptions
-        {
-            BaseUri = Uri,
-            Mode = CoreSerializationMode.ReadWrite | CoreSerializationMode.EmbedReferencedObjects,
-        });
-        return EnumerateSerializedGraphObjects(value).OfType<CoreObject>()
-            .Concat(capture.Objects).Distinct<CoreObject>(ReferenceEqualityComparer.Instance).ToArray();
+        CoreSerializer.SerializeToJsonNode(
+            value,
+            new CoreSerializerOptions
+            {
+                BaseUri = Uri,
+                Mode = CoreSerializationMode.ReadWrite | CoreSerializationMode.EmbedReferencedObjects,
+            }
+        );
+        return EnumerateSerializedGraphObjects(value)
+            .OfType<CoreObject>()
+            .Concat(capture.Objects)
+            .Distinct<CoreObject>(ReferenceEqualityComparer.Instance)
+            .ToArray();
     }
 
     private void RecordRecoveredDescendantRemap(
@@ -388,13 +412,12 @@ internal sealed partial class SceneRecovery
         string remapKey,
         Guid originalId,
         Guid assignedId,
-        int occurrence)
+        int occurrence
+    )
     {
         _recoveredDescendantIds[remapKey] = assignedId;
         _recoveredDescendantRemaps.Remove(descendant);
-        _recoveredDescendantRemaps.Add(
-            descendant,
-            new RecoveredDescendantRemap(originalId, assignedId, occurrence));
+        _recoveredDescendantRemaps.Add(descendant, new RecoveredDescendantRemap(originalId, assignedId, occurrence));
         if (originalId != Guid.Empty)
         {
             _pendingRecoveredDescendantIdMigrations.TryAdd(originalId, assignedId);

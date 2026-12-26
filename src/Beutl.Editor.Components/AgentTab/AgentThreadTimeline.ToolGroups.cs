@@ -64,8 +64,10 @@ internal sealed partial class AgentThreadTimeline
 
         var span = _timeline.Skip(first).Take(last - first + 1).ToArray();
         var group = span.OfType<AgentToolGroupItem>().FirstOrDefault() ?? new AgentToolGroupItem(turnId);
-        var items = span.SelectMany<AgentTimelineItemViewModel, AgentTimelineItemViewModel>(item => item is AgentToolGroupItem joined
-            ? joined.Items : [item]).ToArray();
+        var items = span.SelectMany<AgentTimelineItemViewModel, AgentTimelineItemViewModel>(item =>
+                item is AgentToolGroupItem joined ? joined.Items : [item]
+            )
+            .ToArray();
         for (int i = last; i > first; i--)
             _timeline.RemoveAt(i);
         if (!ReferenceEquals(_timeline[first], group))

@@ -28,7 +28,11 @@ public class GraphEditorSelectionCommandTests
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         var third = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.7) }, Value = { Value = 200 } };
         var fourth = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.1) }, Value = { Value = 300 } };
-        var unselected = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 900 } };
+        var unselected = new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(2) },
+            Value = { Value = 900 },
+        };
         graph.Animation.KeyFrames.Add(third, out _);
         graph.Animation.KeyFrames.Add(fourth, out _);
         graph.Animation.KeyFrames.Add(unselected, out _);
@@ -39,8 +43,10 @@ public class GraphEditorSelectionCommandTests
 
         Invoke(graph, "DistributeEvenly", keyboard ? Key.D : null);
 
-        Assert.That(graph.Animation.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds() * 30),
-            Is.EqualTo(new[] { 15d, 25, 35, 45, 60 }).Within(0.00001));
+        Assert.That(
+            graph.Animation.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds() * 30),
+            Is.EqualTo(new[] { 15d, 25, 35, 45, 60 }).Within(0.00001)
+        );
         Assert.That(graph.Animation.KeyFrames.Select(key => key.Value), Is.EqualTo(new[] { 100f, 200, 300, 500, 900 }));
         Assert.That(graph.Model.SelectedView.Value!.SelectionCount.Value, Is.EqualTo(4));
         Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo + 1));
@@ -89,12 +95,15 @@ public class GraphEditorSelectionCommandTests
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         for (int index = 1; index < count - 1; index++)
         {
-            graph.Animation.KeyFrames.Add(new KeyFrame<float>
-            {
-                KeyTime = { Value = MediaTime.FromSeconds(0.5 + (double)index / (count - 1)) },
-                Value = { Value = 100 + 50 * index },
-                Easing = { Value = new SplineEasing(0.25f, 0.1f, 0.75f, 0.9f) }
-            }, out _);
+            graph.Animation.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(0.5 + (double)index / (count - 1)) },
+                    Value = { Value = 100 + 50 * index },
+                    Easing = { Value = new SplineEasing(0.25f, 0.1f, 0.75f, 0.9f) },
+                },
+                out _
+            );
         }
         var keys = graph.Animation.KeyFrames.ToArray();
         graph.Model.SelectedView.Value!.SetSelection(keys);
@@ -110,7 +119,10 @@ public class GraphEditorSelectionCommandTests
         {
             Assert.That(graph.Animation.KeyFrames, Is.EqualTo(keys.Reverse()));
             Assert.That(graph.Animation.KeyFrames.Select(key => key.KeyTime.Value), Is.Ordered);
-            Assert.That(sampleTimes.Select(graph.Animation.Interpolate), Is.EqualTo(originalValues.Reverse()).Within(0.01));
+            Assert.That(
+                sampleTimes.Select(graph.Animation.Interpolate),
+                Is.EqualTo(originalValues.Reverse()).Within(0.01)
+            );
             Assert.That(graph.Model.SelectedView.Value!.SelectionCount.Value, Is.EqualTo(count));
             Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo + 1));
         });
@@ -124,7 +136,10 @@ public class GraphEditorSelectionCommandTests
             graph.Model.HistoryManager.Redo();
             Assert.That(GraphScope.Snapshot(graph.Animation), Is.EqualTo(after));
             Assert.That(graph.Animation.KeyFrames, Is.EqualTo(keys.Reverse()));
-            Assert.That(sampleTimes.Select(graph.Animation.Interpolate), Is.EqualTo(originalValues.Reverse()).Within(0.01));
+            Assert.That(
+                sampleTimes.Select(graph.Animation.Interpolate),
+                Is.EqualTo(originalValues.Reverse()).Within(0.01)
+            );
         }
     }
 
@@ -137,10 +152,15 @@ public class GraphEditorSelectionCommandTests
     {
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         string action = reason.StartsWith("distribute") ? "DistributeEvenly" : "Reverse";
-        if (reason == "reverse-hold") graph.Second.Easing.Value = new HoldEasing();
+        if (reason == "reverse-hold")
+            graph.Second.Easing.Value = new HoldEasing();
         else
         {
-            var third = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.7) }, Value = { Value = 200 } };
+            var third = new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(0.7) },
+                Value = { Value = 200 },
+            };
             graph.Animation.KeyFrames.Add(third, out _);
             graph.Model.SelectedView.Value!.SetSelection([graph.First, third, graph.Second]);
             if (reason == "distribute-rounding")
@@ -148,11 +168,15 @@ public class GraphEditorSelectionCommandTests
                 third.KeyTime.Value = MediaTime.FromSeconds(0.51);
                 graph.Second.KeyTime.Value = MediaTime.FromSeconds(0.52);
             }
-            else graph.Animation.KeyFrames.Add(new KeyFrame<float>
-            {
-                KeyTime = { Value = MediaTime.FromSeconds(reason == "reverse-collision" ? 1.3 : 1) },
-                Value = { Value = 999 }
-            }, out _);
+            else
+                graph.Animation.KeyFrames.Add(
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(reason == "reverse-collision" ? 1.3 : 1) },
+                        Value = { Value = 999 },
+                    },
+                    out _
+                );
         }
         graph.Model.HistoryManager.Commit();
         string before = GraphScope.Snapshot(graph.Animation);
@@ -174,7 +198,11 @@ public class GraphEditorSelectionCommandTests
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         // Value scaling must keep even imported subframe times exactly as they are.
         graph.First.KeyTime.Value = MediaTime.FromSeconds(0.501);
-        var unselected = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 999 } };
+        var unselected = new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(2) },
+            Value = { Value = 999 },
+        };
         graph.Animation.KeyFrames.Add(unselected);
         graph.Model.HistoryManager.Commit();
         string before = GraphScope.Snapshot(graph.Animation);
@@ -211,7 +239,7 @@ public class GraphEditorSelectionCommandTests
         {
             KeyTime = { Value = MediaTime.FromSeconds(1) },
             Value = { Value = new GraphicsPoint(30, 40) },
-            Easing = { Value = new SplineEasing(0.25f, 0.25f, 0.75f, 0.75f) }
+            Easing = { Value = new SplineEasing(0.25f, 0.25f, 0.75f, 0.75f) },
         };
         animation.KeyFrames.Add(first);
         animation.KeyFrames.Add(second);
@@ -234,11 +262,17 @@ public class GraphEditorSelectionCommandTests
         double endX = selectAll ? 30 * factor : 30;
         Assert.That(second.Value.Value, Is.EqualTo(new GraphicsPoint((float)endX, 40)));
         var scaledValues = sampleTimes.Select(animation.Interpolate).ToArray();
-        Assert.That(scaledValues.Select(value => value.Y), Is.EqualTo(originalValues.Select(value => value.Y)).Within(0.0001));
+        Assert.That(
+            scaledValues.Select(value => value.Y),
+            Is.EqualTo(originalValues.Select(value => value.Y)).Within(0.0001)
+        );
         for (int index = 0; index < scaledValues.Length; index++)
         {
             double progress = (originalValues[index].Y - 20) / 20;
-            Assert.That(scaledValues[index].X, Is.EqualTo(10 * factor + (endX - 10 * factor) * progress).Within(0.0001));
+            Assert.That(
+                scaledValues[index].X,
+                Is.EqualTo(10 * factor + (endX - 10 * factor) * progress).Within(0.0001)
+            );
         }
         Assert.That(model.HistoryManager.UndoCount, Is.EqualTo(undo + 1));
         string after = GraphScope.Snapshot(animation);
@@ -289,7 +323,9 @@ public class GraphEditorSelectionCommandTests
         HeadlessTestHelpers.Render(3);
         Assert.That(graph.First.Value.Value, Is.EqualTo(100));
         Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo));
-        presenter.GetVisualDescendants().OfType<Button>()
+        presenter
+            .GetVisualDescendants()
+            .OfType<Button>()
             .Single(button => button.Name == (confirm ? "AcceptButton" : "DismissButton"))
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render();
@@ -312,10 +348,14 @@ public class GraphEditorSelectionCommandTests
         var flyout = graph.View.ValueScaleFlyout!;
         ((Control)flyout.Popup.Child!).GetVisualDescendants().OfType<NumericUpDown>().Single().Value = 2;
         int undo = graph.Model.HistoryManager.UndoCount;
-        if (change == "selection") graph.Model.SelectedView.Value!.SetSelection([graph.First]);
-        else if (change == "channel") graph.Model.SelectedView.Value = null;
-        else if (change == "detach") graph.View.DataContext = null;
-        else graph.Second.Value.Value = 501;
+        if (change == "selection")
+            graph.Model.SelectedView.Value!.SetSelection([graph.First]);
+        else if (change == "channel")
+            graph.Model.SelectedView.Value = null;
+        else if (change == "detach")
+            graph.View.DataContext = null;
+        else
+            graph.Second.Value.Value = 501;
         Assert.That(flyout.IsOpen, Is.False);
         Assert.That(graph.First.Value.Value, Is.EqualTo(100));
         Assert.That(graph.Second.Value.Value, Is.EqualTo(change == "edit" ? 501 : 500));
@@ -328,7 +368,9 @@ public class GraphEditorSelectionCommandTests
         using var graph = await GraphScope.CreateAsync(selectAll: false);
         graph.BackgroundMenu.ShowAt(graph.View.FindControl<Panel>("graphPanel")!);
         HeadlessTestHelpers.Render();
-        var menu = graph.BackgroundMenu.Items.OfType<FAMenuFlyoutItem>().Where(item => item.Tag is string)
+        var menu = graph
+            .BackgroundMenu.Items.OfType<FAMenuFlyoutItem>()
+            .Where(item => item.Tag is string)
             .ToDictionary(item => (string)item.Tag!);
         Assert.That(menu["DistributeEvenly"].IsEnabled, Is.False);
         Assert.That(menu["Reverse"].IsEnabled, Is.False);
@@ -354,7 +396,9 @@ public class GraphEditorSelectionCommandTests
         {
             graph.BackgroundMenu.ShowAt(graph.View.FindControl<Panel>("graphPanel")!);
             HeadlessTestHelpers.Render();
-            graph.BackgroundMenu.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Tag, action))
+            graph
+                .BackgroundMenu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => Equals(item.Tag, action))
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             graph.BackgroundMenu.Hide();
         }

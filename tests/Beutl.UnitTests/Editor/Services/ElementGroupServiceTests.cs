@@ -86,16 +86,20 @@ public class ElementGroupServiceTests
     public void AGroupInTheContentComesWithItsRows()
     {
         using var timeline = new GroupTestTimeline("x@0 0-4, other@1 0-4, g@2+2 0-4, a@3 0-2, b@4 2-6");
-        Assert.That(Group(timeline, "x", "g"),
-            Is.EqualTo("other@1 0-4, new@2+4 0-6, x@3 0-4, g@4+2 0-4, a@5 0-2, b@6 2-6"));
+        Assert.That(
+            Group(timeline, "x", "g"),
+            Is.EqualTo("other@1 0-4, new@2+4 0-6, x@3 0-4, g@4+2 0-4, a@5 0-2, b@6 2-6")
+        );
     }
 
     [Test]
     public void AGroupOfOneGroupsContentStaysInThatGroup()
     {
         using var timeline = new GroupTestTimeline("g@0+3 0-9, x@1 0-9, a@2 0-4, b@3 2-6, below@4 0-9");
-        Assert.That(Group(timeline, "a", "b"),
-            Is.EqualTo("g@0+4 0-9, x@1 0-9, new@2+2 0-6, a@3 0-4, b@4 2-6, below@5 0-9"));
+        Assert.That(
+            Group(timeline, "a", "b"),
+            Is.EqualTo("g@0+4 0-9, x@1 0-9, new@2+2 0-6, a@3 0-4, b@4 2-6, below@5 0-9")
+        );
     }
 
     [Test]
@@ -103,8 +107,10 @@ public class ElementGroupServiceTests
     {
         // The group reaches over the time of g, whose content must stay what it is.
         using var timeline = new GroupTestTimeline("g@0+3 0-4, x@1 0-4, y@3 0-4, a@2 6-9, b@5 2-4, z@4 2-4");
-        Assert.That(Group(timeline, "a", "b"),
-            Is.EqualTo("g@0+3 0-4, x@1 0-4, y@3 0-4, z@4 2-4, new@5+2 2-9, a@6 6-9, b@7 2-4"));
+        Assert.That(
+            Group(timeline, "a", "b"),
+            Is.EqualTo("g@0+3 0-4, x@1 0-4, y@3 0-4, z@4 2-4, new@5+2 2-9, a@6 6-9, b@7 2-4")
+        );
     }
 
     [Test]
@@ -118,8 +124,7 @@ public class ElementGroupServiceTests
     public void SpareRowsOfOtherGroupsStay()
     {
         using var timeline = new GroupTestTimeline("a@0 0-4, b@1 0-4, g@2+5 0-9, x@3 0-9");
-        Assert.That(Group(timeline, "a", "b"),
-            Is.EqualTo("new@0+2 0-4, a@1 0-4, b@2 0-4, g@3+4 0-9, x@4 0-9"));
+        Assert.That(Group(timeline, "a", "b"), Is.EqualTo("new@0+2 0-4, a@1 0-4, b@2 0-4, g@3+4 0-9, x@4 0-9"));
     }
 
     [Test]
@@ -165,7 +170,10 @@ public class ElementGroupServiceTests
         {
             Assert.That(group.Name.Value, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(DrawableGroup))));
             Assert.That(group.Objects[0], Is.InstanceOf<PortalObject>());
-            Assert.That(group.AccentColor.Value, Is.EqualTo(ElementAccentColorGenerator.GenerateColor(typeof(DrawableGroup).FullName!)));
+            Assert.That(
+                group.AccentColor.Value,
+                Is.EqualTo(ElementAccentColorGenerator.GenerateColor(typeof(DrawableGroup).FullName!))
+            );
             Assert.That(drawable.Transform.Value, Is.Not.Null, "the panel shows its position and size at once");
             Assert.That(group.Uri, Is.Not.Null);
         });
@@ -184,7 +192,8 @@ public class ElementGroupServiceTests
         EngineObject? Make(params string[] names)
         {
             Element? group = Service(timeline).Group(timeline.Scene, timeline[names]);
-            if (group is null) return null;
+            if (group is null)
+                return null;
             EngineObject made = group.Objects[^1];
             timeline.History.Undo();
             return made;
@@ -260,7 +269,11 @@ public class ElementGroupServiceTests
         using var timeline = new GroupTestTimeline("a@0 0-4, b@1 0-4, matte@5 0-4");
         ElementGroupService service = Service(timeline);
         Element matte = timeline["matte"];
-        matte.SuppressedStorageSource = new SuppressedStorageSource([], new Uri("file:///matte.belm"), HasNonFallbackIncidents: true);
+        matte.SuppressedStorageSource = new SuppressedStorageSource(
+            [],
+            new Uri("file:///matte.belm"),
+            HasNonFallbackIncidents: true
+        );
         Assert.That(service.CanGroup(timeline.Scene, timeline["a", "b"]), Is.True);
         matte.MatteSourceKind.Value = MatteSourceKind.Layer;
         matte.MatteSourceZIndex.Value = 0;
@@ -299,7 +312,11 @@ public class ElementGroupServiceTests
 
         using var empty = new GroupTestTimeline("g@0+2 0-9, x@1 0-9, inner@2+0 0-5");
         Service(empty).Ungroup(empty.Scene, [empty["inner"]]);
-        Assert.That(empty.ToString(), Is.EqualTo("g@0+1 0-9, x@1 0-9"), "the box draws back from an empty group that is gone");
+        Assert.That(
+            empty.ToString(),
+            Is.EqualTo("g@0+1 0-9, x@1 0-9"),
+            "the box draws back from an empty group that is gone"
+        );
     }
 
     [Test]
@@ -352,11 +369,31 @@ public class ElementGroupServiceTests
 
     // What is dropped on the bar of a folded group goes below its content, without empty rows between.
     [TestCase("g@0+1 0-4, a@1 0-4, x@3 5-7", "x", -3, "g@0+2 0-4, a@1 0-4, x@2 2-4")]
-    [TestCase("g@0+1 0-4, a@1 0-4, other@2 0-9, x@4 1-3, y@6 2-4", "x y", 0, "g@0+3 0-4, a@1 0-4, x@2 1-3, y@3 2-4, other@4 0-9")]
-    [TestCase("g@0+1 0-4, a@1 0-4, h@3+2 0-4, b@4 0-4, x@5 0-4", "x", 0, "g@0+2 0-4, a@1 0-4, x@2 0-4, h@3+1 0-4, b@4 0-4")]
+    [TestCase(
+        "g@0+1 0-4, a@1 0-4, other@2 0-9, x@4 1-3, y@6 2-4",
+        "x y",
+        0,
+        "g@0+3 0-4, a@1 0-4, x@2 1-3, y@3 2-4, other@4 0-9"
+    )]
+    [TestCase(
+        "g@0+1 0-4, a@1 0-4, h@3+2 0-4, b@4 0-4, x@5 0-4",
+        "x",
+        0,
+        "g@0+2 0-4, a@1 0-4, x@2 0-4, h@3+1 0-4, b@4 0-4"
+    )]
     [TestCase("g@0+1 0-4, a@1 0-4, x@3 1-3", "a x", 0, "g@0+2 0-4, a@1 0-4, x@2 1-3")]
-    [TestCase("g@0+1 0-4, a@1 0-4, h@3+3 0-4, b@4 0-4, c@6 0-4, x@8 5-9", "h b c", 0, "g@0+5 0-4, a@1 0-4, h@2+3 0-4, b@3 0-4, c@5 0-4, x@8 5-9")]
-    [TestCase("g@0+1 0-4, a@1 0-4, other@2 0-9, h@3+9 0-4, b@4 0-4", "h b", 0, "g@0+3 0-4, a@1 0-4, h@2+1 0-4, b@3 0-4, other@4 0-9")]
+    [TestCase(
+        "g@0+1 0-4, a@1 0-4, h@3+3 0-4, b@4 0-4, c@6 0-4, x@8 5-9",
+        "h b c",
+        0,
+        "g@0+5 0-4, a@1 0-4, h@2+3 0-4, b@3 0-4, c@5 0-4, x@8 5-9"
+    )]
+    [TestCase(
+        "g@0+1 0-4, a@1 0-4, other@2 0-9, h@3+9 0-4, b@4 0-4",
+        "h b",
+        0,
+        "g@0+3 0-4, a@1 0-4, h@2+1 0-4, b@3 0-4, other@4 0-9"
+    )]
     [TestCase("g@0+1 0-4, a@1 0-4, x@3 1-3", "x", -5, "g@0+2 0-4, a@1 0-4, x@2 0-2")]
     // One that lasts longer than the group needs the row for all of its time.
     [TestCase("g@0+1 0-4, a@1 0-4, other@2 5-9, x@4 1-8", "x", 0, "g@0+2 0-4, a@1 0-4, x@2 1-8, other@3 5-9")]
@@ -366,7 +403,11 @@ public class ElementGroupServiceTests
     {
         using var timeline = new GroupTestTimeline(before);
         int undoCount = timeline.History.UndoCount;
-        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], timeline[names.Split(' ')], MediaTime.FromSeconds(seconds)), Is.True);
+        Assert.That(
+            Service(timeline)
+                .PutInto(timeline.Scene, timeline["g"], timeline[names.Split(' ')], MediaTime.FromSeconds(seconds)),
+            Is.True
+        );
         Assert.That(timeline.ToString(), Is.EqualTo(after));
         Assert.That(timeline.History.UndoCount, Is.EqualTo(undoCount + 1));
 
@@ -380,17 +421,56 @@ public class ElementGroupServiceTests
     // Right below the content, where something outside the group is.
     [TestCase("g@0+1 0-4, a@1 0-4, other@2 0-9, x@4 1-3", "x", 0, -2, "g@0+2 0-4, a@1 0-4, x@2 1-3, other@3 0-9")]
     // Into the innermost group, or on the bar of that one into the group around it.
-    [TestCase("o@0+3 0-9, g@1+2 0-9, a@2 0-9, b@3 0-9, x@5 0-4", "x", 0, -2, "o@0+4 0-9, g@1+3 0-9, a@2 0-9, x@3 0-4, b@4 0-9")]
-    [TestCase("o@0+3 0-9, g@1+2 0-9, a@2 0-9, b@3 0-9, x@5 0-4", "x", 0, -4, "o@0+4 0-9, x@1 0-4, g@2+2 0-9, a@3 0-9, b@4 0-9")]
-    [TestCase("g@0+2 0-4, a@1 0-4, b@2 0-4, x@4 0-2, y@6 0-2", "x y", 0, -2, "g@0+4 0-4, a@1 0-4, x@2 0-2, y@3 0-2, b@4 0-4")]
-    public void ElementsDroppedOnOthersInAGroupGetRowsOfTheirOwn(string before, string names, double seconds, int rows, string after)
+    [TestCase(
+        "o@0+3 0-9, g@1+2 0-9, a@2 0-9, b@3 0-9, x@5 0-4",
+        "x",
+        0,
+        -2,
+        "o@0+4 0-9, g@1+3 0-9, a@2 0-9, x@3 0-4, b@4 0-9"
+    )]
+    [TestCase(
+        "o@0+3 0-9, g@1+2 0-9, a@2 0-9, b@3 0-9, x@5 0-4",
+        "x",
+        0,
+        -4,
+        "o@0+4 0-9, x@1 0-4, g@2+2 0-9, a@3 0-9, b@4 0-9"
+    )]
+    [TestCase(
+        "g@0+2 0-4, a@1 0-4, b@2 0-4, x@4 0-2, y@6 0-2",
+        "x y",
+        0,
+        -2,
+        "g@0+4 0-4, a@1 0-4, x@2 0-2, y@3 0-2, b@4 0-4"
+    )]
+    public void ElementsDroppedOnOthersInAGroupGetRowsOfTheirOwn(
+        string before,
+        string names,
+        double seconds,
+        int rows,
+        string after
+    )
     {
         using var timeline = new GroupTestTimeline(before);
         ElementGroupService service = Service(timeline);
         Element[] elements = timeline[names.Split(' ')];
-        (Element Group, int Row)? place = service.FindTakenRows(timeline.Scene, elements, elements[0], MediaTime.FromSeconds(seconds), rows);
+        (Element Group, int Row)? place = service.FindTakenRows(
+            timeline.Scene,
+            elements,
+            elements[0],
+            MediaTime.FromSeconds(seconds),
+            rows
+        );
         Assert.That(place, Is.Not.Null);
-        Assert.That(service.PutInto(timeline.Scene, place!.Value.Group, elements, MediaTime.FromSeconds(seconds), place.Value.Row), Is.True);
+        Assert.That(
+            service.PutInto(
+                timeline.Scene,
+                place!.Value.Group,
+                elements,
+                MediaTime.FromSeconds(seconds),
+                place.Value.Row
+            ),
+            Is.True
+        );
         Assert.That(timeline.ToString(), Is.EqualTo(after));
 
         timeline.History.Undo();
@@ -406,7 +486,11 @@ public class ElementGroupServiceTests
     {
         using var timeline = new GroupTestTimeline(elements);
         Element x = timeline["x"];
-        Assert.That(Service(timeline).FindTakenRows(timeline.Scene, [x], x, MediaTime.FromSeconds(seconds), rows), Is.Null, where);
+        Assert.That(
+            Service(timeline).FindTakenRows(timeline.Scene, [x], x, MediaTime.FromSeconds(seconds), rows),
+            Is.Null,
+            where
+        );
     }
 
     [Test]
@@ -445,7 +529,13 @@ public class ElementGroupServiceTests
         using var timeline = new GroupTestTimeline("g@0+3 0-4, a@1 0-4, b@2 0-4, c@3 0-4, x@5 0-4, y@8 0-4");
         ElementGroupService service = Service(timeline);
         Element[] elements = timeline["x", "y"];
-        (Element Group, int Row)? place = service.FindTakenRows(timeline.Scene, elements, timeline["y"], MediaTime.Zero, -5);
+        (Element Group, int Row)? place = service.FindTakenRows(
+            timeline.Scene,
+            elements,
+            timeline["y"],
+            MediaTime.Zero,
+            -5
+        );
         Assert.That(place, Is.EqualTo((timeline["g"], 2)));
         Assert.That(service.PutInto(timeline.Scene, timeline["g"], elements, MediaTime.Zero, 2), Is.True);
         Assert.That(timeline.ToString(), Is.EqualTo("g@0+5 0-4, a@1 0-4, x@2 0-4, y@3 0-4, b@4 0-4, c@5 0-4"));
@@ -465,7 +555,10 @@ public class ElementGroupServiceTests
         var count = (IExpressionProperty<int>)timeline[counted].Objects.OfType<PortalObject>().Single().Count;
         count.Expression = Expression.Create<int>("2");
         Assert.That(service.FindTakenRows(timeline.Scene, [x], x, MediaTime.Zero, rows), Is.Null);
-        Assert.That(service.PutInto(timeline.Scene, timeline["g"], [x], MediaTime.Zero, x.ZIndex.Value + rows), Is.False);
+        Assert.That(
+            service.PutInto(timeline.Scene, timeline["g"], [x], MediaTime.Zero, x.ZIndex.Value + rows),
+            Is.False
+        );
         Assert.That(timeline.ToString(), Is.EqualTo(elements));
     }
 
@@ -473,7 +566,10 @@ public class ElementGroupServiceTests
     public void TheSceneReachesToTheEndOfWhatGoesIntoAGroup()
     {
         using var timeline = new GroupTestTimeline("g@0+1 50-58, a@1 50-58, x@4 0-9");
-        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.FromSeconds(55)), Is.True);
+        Assert.That(
+            Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.FromSeconds(55)),
+            Is.True
+        );
         Assert.That(timeline.ToString(), Is.EqualTo("g@0+2 50-58, a@1 50-58, x@2 55-64"));
         Assert.That(timeline.Scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(64)));
 
@@ -489,7 +585,10 @@ public class ElementGroupServiceTests
         timeline["matte"].MatteSourceKind.Value = MatteSourceKind.Layer;
         timeline["matte"].MatteSourceZIndex.Value = 4;
 
-        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], timeline["source", "matte"], MediaTime.Zero), Is.True);
+        Assert.That(
+            Service(timeline).PutInto(timeline.Scene, timeline["g"], timeline["source", "matte"], MediaTime.Zero),
+            Is.True
+        );
         Assert.That(timeline.ToString(), Is.EqualTo("g@0+3 0-4, a@1 0-4, source@2 0-4, matte@3 0-4, other@4 0-9"));
         Assert.That(timeline["matte"].MatteSourceZIndex.Value, Is.EqualTo(2));
     }
@@ -500,11 +599,22 @@ public class ElementGroupServiceTests
         const string Elements = "g@0+1 0-4, a@1 0-4, kept@3 0-4, x@5 0-4, y@6 0-4";
         using var timeline = new GroupTestTimeline(Elements);
         // Recovery keeps its file, so it cannot make room.
-        timeline["kept"].SuppressedStorageSource = new SuppressedStorageSource([], new Uri("file:///kept.belm"), HasNonFallbackIncidents: true);
+        timeline["kept"].SuppressedStorageSource = new SuppressedStorageSource(
+            [],
+            new Uri("file:///kept.belm"),
+            HasNonFallbackIncidents: true
+        );
 
-        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], timeline["x", "y"], MediaTime.Zero), Is.False);
+        Assert.That(
+            Service(timeline).PutInto(timeline.Scene, timeline["g"], timeline["x", "y"], MediaTime.Zero),
+            Is.False
+        );
         Assert.That(timeline.ToString(), Is.EqualTo(Elements));
-        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero), Is.True, "there is one free row");
+        Assert.That(
+            Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero),
+            Is.True,
+            "there is one free row"
+        );
     }
 
     [Test]
@@ -512,11 +622,17 @@ public class ElementGroupServiceTests
     {
         using var timeline = new GroupTestTimeline("g@0+1 0-4, a@1 0-4, x@3 0-4");
         timeline["x"].IsLocked.Value = true;
-        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero), Is.False);
+        Assert.That(
+            Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero),
+            Is.False
+        );
 
         timeline["x"].IsLocked.Value = false;
         timeline["g"].IsLocked.Value = true;
-        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero), Is.False);
+        Assert.That(
+            Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero),
+            Is.False
+        );
         Assert.That(timeline["x"].ZIndex.Value, Is.EqualTo(3));
     }
 
@@ -526,7 +642,10 @@ public class ElementGroupServiceTests
         const string Elements = "g@0+1 0-4, next@0+4 5-9, a@1 0-4, b@1 5-9, x@6 0-8";
         using var timeline = new GroupTestTimeline(Elements);
         timeline["next"].IsLocked.Value = true;
-        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero), Is.False);
+        Assert.That(
+            Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero),
+            Is.False
+        );
         Assert.That(timeline.ToString(), Is.EqualTo(Elements));
 
         timeline["next"].IsLocked.Value = false;

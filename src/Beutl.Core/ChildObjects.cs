@@ -78,9 +78,9 @@ internal static class ChildObjects
     public static bool MayHoldObjects(Type type) => !type.IsValueType || type.IsAssignableTo(typeof(IOptional));
 
     // A list of values, such as a float[], holds nothing to walk into however long it is.
-    private static bool ItemsMayHoldObjects(IEnumerable items)
-        => ArrayTypeHelpers.GetElementType(items.GetType()) is not { } type || MayHoldObjects(type);
+    private static bool ItemsMayHoldObjects(IEnumerable items) =>
+        ArrayTypeHelpers.GetElementType(items.GetType()) is not { } type || MayHoldObjects(type);
 
-    public static object? Unwrap(object? value)
-        => value is IOptional optional ? optional.ToObject().GetValueOrDefault() : value;
+    public static object? Unwrap(object? value) =>
+        value is IOptional optional ? optional.ToObject().GetValueOrDefault() : value;
 }

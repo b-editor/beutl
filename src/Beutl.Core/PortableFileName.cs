@@ -13,7 +13,8 @@ internal static class PortableFileName
         int dot = name.IndexOf('.');
         string stem = (dot < 0 ? name : name[..dot]).TrimEnd(' ').ToUpperInvariant();
         return stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$"
-            || (stem.Length == 4 && (stem[..3] is "COM" or "LPT")
-                && (stem[3] is >= '1' and <= '9' or '¹' or '²' or '³'));
+            || (
+                stem.Length == 4 && (stem[..3] is "COM" or "LPT") && (stem[3] is >= '1' and <= '9' or '¹' or '²' or '³')
+            );
     }
 }

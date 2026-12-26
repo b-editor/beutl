@@ -27,7 +27,8 @@ public sealed class ExtensionProvider : IExtensionRegistry
         _config = config;
     }
 
-    public ExtensionProvider(ExtensionConfig config, INotificationService notifications) : this(config)
+    public ExtensionProvider(ExtensionConfig config, INotificationService notifications)
+        : this(config)
     {
         Notifications = notifications;
     }
@@ -42,9 +43,7 @@ public sealed class ExtensionProvider : IExtensionRegistry
         {
             lock (_lock)
             {
-                return Array.AsReadOnly(_entrySnapshot
-                    .Select(entry => entry.Descriptor)
-                    .ToArray());
+                return Array.AsReadOnly(_entrySnapshot.Select(entry => entry.Descriptor).ToArray());
             }
         }
     }
@@ -54,16 +53,13 @@ public sealed class ExtensionProvider : IExtensionRegistry
     {
         lock (_lock)
         {
-            return Array.AsReadOnly(_entrySnapshot
-                .Where(entry => entry.Extension is TExtension)
-                .Select(entry => entry.Descriptor)
-                .ToArray());
+            return Array.AsReadOnly(
+                _entrySnapshot.Where(entry => entry.Extension is TExtension).Select(entry => entry.Descriptor).ToArray()
+            );
         }
     }
 
-    public bool TryAcquire<TExtension>(
-        ExtensionId id,
-        [NotNullWhen(true)] out IExtensionLease<TExtension>? lease)
+    public bool TryAcquire<TExtension>(ExtensionId id, [NotNullWhen(true)] out IExtensionLease<TExtension>? lease)
         where TExtension : Extension
     {
         lock (_lock)
@@ -107,12 +103,12 @@ public sealed class ExtensionProvider : IExtensionRegistry
                 foreach (Extension extension in _snapshot)
                 {
                     Type extType = extension.GetType();
-                    if (extension is not EditorExtension editorExtension) continue;
+                    if (extension is not EditorExtension editorExtension)
+                        continue;
 
                     foreach (TypeLazy type in list)
                     {
-                        if (extType == type.Type
-                            && editorExtension.IsSupported(file))
+                        if (extType == type.Type && editorExtension.IsSupported(file))
                         {
                             return editorExtension;
                         }
@@ -122,8 +118,7 @@ public sealed class ExtensionProvider : IExtensionRegistry
 
             foreach (Extension extension in _snapshot)
             {
-                if (extension is EditorExtension editorExtension &&
-                    editorExtension.IsSupported(file))
+                if (extension is EditorExtension editorExtension && editorExtension.IsSupported(file))
                 {
                     return editorExtension;
                 }
@@ -139,9 +134,7 @@ public sealed class ExtensionProvider : IExtensionRegistry
         Extension[] ownedExtensions = extensions.ToArray();
         if (ownedExtensions.Any(extension => extension is null))
             throw new ArgumentException("Extensions cannot contain null.", nameof(extensions));
-        ExtensionEntry[] ownedEntries = ownedExtensions
-            .Select(extension => new ExtensionEntry(extension))
-            .ToArray();
+        ExtensionEntry[] ownedEntries = ownedExtensions.Select(extension => new ExtensionEntry(extension)).ToArray();
 
         lock (_mutationGate)
         {
@@ -150,13 +143,13 @@ public sealed class ExtensionProvider : IExtensionRegistry
                 if (_entriesByPackage.ContainsKey(packageId))
                 {
                     throw new InvalidOperationException(
-                        $"Extensions for package (id: {packageId}) are already registered.");
+                        $"Extensions for package (id: {packageId}) are already registered."
+                    );
                 }
-                if (ownedEntries
-                    .Select(entry => entry.Descriptor.Id)
-                    .Distinct()
-                    .Count() != ownedEntries.Length
-                    || ownedEntries.Any(entry => _entriesById.ContainsKey(entry.Descriptor.Id)))
+                if (
+                    ownedEntries.Select(entry => entry.Descriptor.Id).Distinct().Count() != ownedEntries.Length
+                    || ownedEntries.Any(entry => _entriesById.ContainsKey(entry.Descriptor.Id))
+                )
                 {
                     throw new InvalidOperationException("An extension identifier is already registered.");
                 }
@@ -177,30 +170,23 @@ public sealed class ExtensionProvider : IExtensionRegistry
             {
                 lock (_lock)
                 {
-                    var ownedSet = new HashSet<Extension>(
-                        ownedExtensions,
-                        ReferenceEqualityComparer.Instance);
-                    _snapshot = _snapshot
-                        .Where(extension => !ownedSet.Contains(extension))
-                        .ToArray();
+                    var ownedSet = new HashSet<Extension>(ownedExtensions, ReferenceEqualityComparer.Instance);
+                    _snapshot = _snapshot.Where(extension => !ownedSet.Contains(extension)).ToArray();
                     _cache.Clear();
                 }
-                Task[] providerLeaseDrains = ownedEntries
-                    .Select(entry => entry.RetireAsync())
-                    .ToArray();
+                Task[] providerLeaseDrains = ownedEntries.Select(entry => entry.RetireAsync()).ToArray();
                 try
                 {
                     _extensions.RemoveAll(ownedExtensions);
                 }
                 catch (Exception removalFailure)
                 {
-                    registrationFailure = new AggregateException(
-                        registrationFailure,
-                        removalFailure);
+                    registrationFailure = new AggregateException(registrationFailure, removalFailure);
                 }
                 throw new ExtensionRegistrationNotificationException(
                     new ExtensionRemoval(ownedExtensions, providerLeaseDrains),
-                    registrationFailure);
+                    registrationFailure
+                );
             }
 
             lock (_lock)
@@ -242,12 +228,8 @@ public sealed class ExtensionProvider : IExtensionRegistry
                 }
                 var removedSet = new HashSet<Extension>(extensions, ReferenceEqualityComparer.Instance);
                 _snapshot = _snapshot.Where(extension => !removedSet.Contains(extension)).ToArray();
-                var removedEntrySet = new HashSet<ExtensionEntry>(
-                    entries,
-                    ReferenceEqualityComparer.Instance);
-                _entrySnapshot = _entrySnapshot
-                    .Where(entry => !removedEntrySet.Contains(entry))
-                    .ToArray();
+                var removedEntrySet = new HashSet<ExtensionEntry>(entries, ReferenceEqualityComparer.Instance);
+                _entrySnapshot = _entrySnapshot.Where(entry => !removedEntrySet.Contains(entry)).ToArray();
                 _cache.Clear();
                 providerLeaseDrains = entries.Select(entry => entry.RetireAsync()).ToArray();
             }
@@ -288,11 +270,10 @@ public sealed class ExtensionProvider : IExtensionRegistry
 
     TExtension[] IExtensionRegistry.GetExtensions<TExtension>() => GetExtensions<TExtension>();
 
-    void IExtensionRegistry.AddExtensions(int packageId, IReadOnlyList<Extension> extensions)
-        => AddExtensions(packageId, extensions);
+    void IExtensionRegistry.AddExtensions(int packageId, IReadOnlyList<Extension> extensions) =>
+        AddExtensions(packageId, extensions);
 
-    ExtensionRemoval IExtensionRegistry.RemoveExtensions(int packageId)
-        => RemoveExtensions(packageId);
+    ExtensionRemoval IExtensionRegistry.RemoveExtensions(int packageId) => RemoveExtensions(packageId);
 
     void IExtensionRegistry.SynchronizeMutation(Action action) => SynchronizeMutation(action);
 
@@ -325,11 +306,10 @@ public sealed class ExtensionProvider : IExtensionRegistry
             Type extensionType = extension.GetType();
             Descriptor = new ExtensionDescriptor(
                 new ExtensionId(Guid.NewGuid()),
-                extensionType.AssemblyQualifiedName
-                    ?? extensionType.FullName
-                    ?? extensionType.Name)
+                extensionType.AssemblyQualifiedName ?? extensionType.FullName ?? extensionType.Name
+            )
             {
-                PackageId = ExtensionGuard.GetPackageId(extension)
+                PackageId = ExtensionGuard.GetPackageId(extension),
             };
         }
 
@@ -337,8 +317,7 @@ public sealed class ExtensionProvider : IExtensionRegistry
 
         public ExtensionDescriptor Descriptor { get; }
 
-        public bool TryAcquire<TExtension>(
-            [NotNullWhen(true)] out IExtensionLease<TExtension>? lease)
+        public bool TryAcquire<TExtension>([NotNullWhen(true)] out IExtensionLease<TExtension>? lease)
             where TExtension : Extension
         {
             if (Extension is not TExtension typed || !_drain.TryAcquire())
@@ -363,9 +342,8 @@ public sealed class ExtensionProvider : IExtensionRegistry
         private ExtensionEntry? _entry = entry;
         private TExtension? _extension = extension;
 
-        public TExtension Extension
-            => Volatile.Read(ref _extension)
-                ?? throw new ObjectDisposedException(nameof(IExtensionLease<TExtension>));
+        public TExtension Extension =>
+            Volatile.Read(ref _extension) ?? throw new ObjectDisposedException(nameof(IExtensionLease<TExtension>));
 
         public void Dispose()
         {
@@ -430,10 +408,9 @@ public sealed class ExtensionProvider : IExtensionRegistry
                 _items.AddRange(added);
             }
 
-            NotifyObservers(new NotifyCollectionChangedEventArgs(
-                NotifyCollectionChangedAction.Add,
-                (IList)added,
-                index));
+            NotifyObservers(
+                new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, (IList)added, index)
+            );
         }
 
         public void RemoveAll(IReadOnlyList<Extension> extensions)
@@ -441,9 +418,7 @@ public sealed class ExtensionProvider : IExtensionRegistry
             if (extensions.Count == 0)
                 return;
 
-            var removedSet = new HashSet<Extension>(
-                extensions,
-                ReferenceEqualityComparer.Instance);
+            var removedSet = new HashSet<Extension>(extensions, ReferenceEqualityComparer.Instance);
             Extension[] removed;
             int firstIndex;
             bool contiguous;
@@ -472,10 +447,7 @@ public sealed class ExtensionProvider : IExtensionRegistry
             }
 
             NotifyCollectionChangedEventArgs args = contiguous
-                ? new NotifyCollectionChangedEventArgs(
-                    NotifyCollectionChangedAction.Remove,
-                    (IList)removed,
-                    firstIndex)
+                ? new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, (IList)removed, firstIndex)
                 : new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset);
             NotifyObservers(args);
         }
@@ -490,9 +462,7 @@ public sealed class ExtensionProvider : IExtensionRegistry
                 throw new AggregateException("One or more extension collection observers failed.", failures);
         }
 
-        private void NotifyPropertyChanged(
-            PropertyChangedEventArgs args,
-            ref List<Exception>? failures)
+        private void NotifyPropertyChanged(PropertyChangedEventArgs args, ref List<Exception>? failures)
         {
             if (PropertyChanged is not { } observers)
                 return;
@@ -510,9 +480,7 @@ public sealed class ExtensionProvider : IExtensionRegistry
             }
         }
 
-        private void NotifyCollectionChanged(
-            NotifyCollectionChangedEventArgs args,
-            ref List<Exception>? failures)
+        private void NotifyCollectionChanged(NotifyCollectionChangedEventArgs args, ref List<Exception>? failures)
         {
             if (CollectionChanged is not { } observers)
                 return;

@@ -8,8 +8,6 @@ public sealed partial class FallbackFilterEffect : FilterEffect, IFallback
 
     public new partial class Resource
     {
-        protected override void ApplyTo(FilterEffectContext context)
-        {
-        }
+        protected override void ApplyTo(FilterEffectContext context) { }
     }
 }

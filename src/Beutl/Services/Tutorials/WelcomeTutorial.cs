@@ -35,10 +35,13 @@ public static class WelcomeTutorial
                     Id = "welcome-create",
                     Title = TutorialStrings.Tutorial_Welcome_Create_Title,
                     Content = TutorialStrings.Tutorial_Welcome_Create_Content,
-                    TargetElements = [new TargetElementDefinition { ElementName = "createNewButton", IsPrimary = true }],
+                    TargetElements =
+                    [
+                        new TargetElementDefinition { ElementName = "createNewButton", IsPrimary = true },
+                    ],
                     PreferredPlacement = TutorialStepPlacement.Bottom,
                 },
-            ]
+            ],
         };
     }
 }

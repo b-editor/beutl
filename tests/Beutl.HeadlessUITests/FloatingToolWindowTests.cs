@@ -30,7 +30,9 @@ public sealed class FloatingToolWindowTests
         await using Scene scene = await Scene.CreateAsync("floating-move");
         FloatingToolWindow window = scene.Float(scene.Library);
         ToolTabHeaderPanel header = window.GetVisualDescendants().OfType<ToolTabHeaderPanel>().Single();
-        Point free = header.TranslatePoint(new Point(header.Bounds.Width - FloatingWindowButtons.RoomWidth - 10, 14), window)!.Value;
+        Point free = header
+            .TranslatePoint(new Point(header.Bounds.Width - FloatingWindowButtons.RoomWidth - 10, 14), window)!
+            .Value;
 
         window.MouseMove(free);
         window.MouseDown(free, MouseButton.Left);
@@ -38,7 +40,10 @@ public sealed class FloatingToolWindowTests
         // As the system moves it.
         window.Position = scene.Main.PointToScreen(HeadlessTestHelpers.Center(scene.Main, scene.Main));
         HeadlessTestHelpers.Render(2);
-        bool showsTarget = scene.Main.GetVisualDescendants().OfType<DockTargetBase>().Any(target => target.IsEffectivelyVisible);
+        bool showsTarget = scene
+            .Main.GetVisualDescendants()
+            .OfType<DockTargetBase>()
+            .Any(target => target.IsEffectivelyVisible);
         window.MouseUp(free, MouseButton.Left);
         HeadlessTestHelpers.Render(2);
 
@@ -46,7 +51,10 @@ public sealed class FloatingToolWindowTests
         {
             Assert.That(showsTarget, Is.False);
             Assert.That(scene.WindowOf(scene.Library), Is.SameAs(window));
-            Assert.That(window.GetVisualDescendants().OfType<ToolTabStripItem>().Single().Bounds.Width, Is.GreaterThan(40));
+            Assert.That(
+                window.GetVisualDescendants().OfType<ToolTabStripItem>().Single().Bounds.Width,
+                Is.GreaterThan(40)
+            );
         });
     }
 
@@ -56,12 +64,16 @@ public sealed class FloatingToolWindowTests
         await using Scene scene = await Scene.CreateAsync("floating-maximize");
         FloatingToolWindow window = scene.Float(scene.Library);
         ToolTabHeaderPanel header = window.GetVisualDescendants().OfType<ToolTabHeaderPanel>().Single();
-        Point free = header.TranslatePoint(new Point(header.Bounds.Width - FloatingWindowButtons.RoomWidth - 10, 14), window)!.Value;
+        Point free = header
+            .TranslatePoint(new Point(header.Bounds.Width - FloatingWindowButtons.RoomWidth - 10, 14), window)!
+            .Value;
 
         DoubleClick(window, free);
         Assert.That(window.WindowState, Is.EqualTo(WindowState.Maximized));
 
-        HeadlessTestHelpers.Click(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "MaximizeButton"));
+        HeadlessTestHelpers.Click(
+            window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "MaximizeButton")
+        );
         Assert.That(window.WindowState, Is.EqualTo(WindowState.Normal));
     }
 
@@ -80,13 +92,16 @@ public sealed class FloatingToolWindowTests
         switch (way)
         {
             case Way.Button:
-                HeadlessTestHelpers.Click(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "DockButton"));
+                HeadlessTestHelpers.Click(
+                    window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "DockButton")
+                );
                 break;
             case Way.DoubleClick:
                 DoubleClick(window, HeadlessTestHelpers.Center(TabOf(window, scene.Library), window));
                 break;
             default:
-                MenuItem item = OpenMenu(window, scene.Library).Single(item => (item.Header as string)?.Contains("Dock") == true);
+                MenuItem item = OpenMenu(window, scene.Library)
+                    .Single(item => (item.Header as string)?.Contains("Dock") == true);
                 item.Command!.Execute(item.CommandParameter);
                 break;
         }
@@ -105,8 +120,10 @@ public sealed class FloatingToolWindowTests
     public async Task All_tabs_of_a_window_go_back_to_the_docks_they_are_from()
     {
         await using Scene scene = await Scene.CreateAsync("floating-back-all");
-        IDockable library = scene.Library, timeline = scene.Timeline;
-        IDockable? libraryDock = library.Owner, timelineDock = timeline.Owner;
+        IDockable library = scene.Library,
+            timeline = scene.Timeline;
+        IDockable? libraryDock = library.Owner,
+            timelineDock = timeline.Owner;
         FloatingToolWindow window = scene.Float(library);
         scene.Factory.MoveDockable((IDock)timeline.Owner!, (IDock)library.Owner!, timeline, library);
         HeadlessTestHelpers.Render(2);
@@ -276,7 +293,9 @@ public sealed class FloatingToolWindowTests
     {
         await using Scene scene = await Scene.CreateAsync("floating-own-pane");
         List<DragPreviewWindow> opened = [];
-        using IDisposable watch = Window.WindowOpenedEvent.AddClassHandler<DragPreviewWindow>((window, _) => opened.Add(window));
+        using IDisposable watch = Window.WindowOpenedEvent.AddClassHandler<DragPreviewWindow>(
+            (window, _) => opened.Add(window)
+        );
         ToolTabStripItem tab = TabOf(scene.Main, scene.Timeline);
         Point at = HeadlessTestHelpers.Center(tab, scene.Main);
         PixelPoint corner = tab.PointToScreen(default);
@@ -293,7 +312,10 @@ public sealed class FloatingToolWindowTests
         Assert.Multiple(() =>
         {
             Assert.That(says, Is.EqualTo("Float"));
-            Assert.That(scene.WindowOf(scene.Timeline)?.Position, Is.EqualTo(corner + new PixelPoint((int)by.X, (int)by.Y)));
+            Assert.That(
+                scene.WindowOf(scene.Timeline)?.Position,
+                Is.EqualTo(corner + new PixelPoint((int)by.X, (int)by.Y))
+            );
         });
     }
 
@@ -319,7 +341,10 @@ public sealed class FloatingToolWindowTests
         scene.Main.MouseUp(over, MouseButton.Left);
         HeadlessTestHelpers.Render(2);
 
-        Assert.That(BeutlDockFactory.TabsOf(window.Window!), Is.EquivalentTo(new IDockable[] { scene.Library, scene.Timeline }));
+        Assert.That(
+            BeutlDockFactory.TabsOf(window.Window!),
+            Is.EquivalentTo(new IDockable[] { scene.Library, scene.Timeline })
+        );
     }
 
     // Nothing else shows the preview, and it cannot be opened again.
@@ -333,7 +358,9 @@ public sealed class FloatingToolWindowTests
         FloatingToolWindow window = scene.Float(scene.Preview);
 
         if (withButton)
-            HeadlessTestHelpers.Click(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CloseButton"));
+            HeadlessTestHelpers.Click(
+                window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CloseButton")
+            );
         else
             window.Close();
 
@@ -354,12 +381,17 @@ public sealed class FloatingToolWindowTests
         scene.Factory.MoveDockable((IDock)scene.Timeline.Owner!, (IDock)scene.Library.Owner!, scene.Timeline, null);
         HeadlessTestHelpers.Render(2);
 
-        HeadlessTestHelpers.Click(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CloseButton"));
+        HeadlessTestHelpers.Click(
+            window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CloseButton")
+        );
         HeadlessTestHelpers.Render(2);
 
         Assert.Multiple(() =>
         {
-            Assert.That(scene.Factory.EnumerateTools(), Does.Not.Contain(scene.Library).And.Not.Contain(scene.Timeline));
+            Assert.That(
+                scene.Factory.EnumerateTools(),
+                Does.Not.Contain(scene.Library).And.Not.Contain(scene.Timeline)
+            );
             Assert.That(window.IsVisible, Is.False);
         });
     }
@@ -372,12 +404,20 @@ public sealed class FloatingToolWindowTests
         PixelRect area = scene.Main.Screens.ScreenFromWindow(scene.Main)!.WorkingArea;
 
         scene.Factory.SplitToWindow(
-            (IDock)scene.Library.Owner!, scene.Library, area.Right - 200, area.Bottom - 150, 500, 400, null);
+            (IDock)scene.Library.Owner!,
+            scene.Library,
+            area.Right - 200,
+            area.Bottom - 150,
+            500,
+            400,
+            null
+        );
         HeadlessTestHelpers.Render(2);
         FloatingToolWindow window = scene.WindowOf(scene.Library)!;
         Assert.That(
             new PixelRect(window.Position, PixelSize.FromSize(window.ClientSize, 1)),
-            Is.EqualTo(new PixelRect(area.Right - 500, area.Bottom - 400, 500, 400)));
+            Is.EqualTo(new PixelRect(area.Right - 500, area.Bottom - 400, 500, 400))
+        );
     }
 
     // Over the main window, which owns it, but not over dialogs and other applications.
@@ -485,7 +525,9 @@ public sealed class FloatingToolWindowTests
         // Beside the tabs and the add button.
         double FreeRoom(IDockable tab)
         {
-            ToolTabHeaderPanel header = window.GetVisualDescendants().OfType<ToolTabHeaderPanel>()
+            ToolTabHeaderPanel header = window
+                .GetVisualDescendants()
+                .OfType<ToolTabHeaderPanel>()
                 .Single(header => ReferenceEquals(header.DataContext, tab.Owner));
             Rect add = PlaceOf(header.GetVisualDescendants().OfType<ToolTabAddButton>().Single());
             return PlaceOf(header).Right - add.Right;
@@ -521,7 +563,9 @@ public sealed class FloatingToolWindowTests
     {
         using var scene = new DockMotionScene();
         List<DragPreviewWindow> opened = [];
-        using IDisposable watch = Window.WindowOpenedEvent.AddClassHandler<DragPreviewWindow>((window, _) => opened.Add(window));
+        using IDisposable watch = Window.WindowOpenedEvent.AddClassHandler<DragPreviewWindow>(
+            (window, _) => opened.Add(window)
+        );
         IDockable tool = scene.Left.VisibleDockables![1];
         Point from = HeadlessTestHelpers.Center(scene.TabOf(tool), scene.Window);
         Point over = HeadlessTestHelpers.Center(scene.PaneOf(scene.Center), scene.Window);
@@ -559,8 +603,8 @@ public sealed class FloatingToolWindowTests
         Menu,
     }
 
-    private static ToolTabStripItem TabOf(Visual root, IDockable tool)
-        => root.GetVisualDescendants().OfType<ToolTabStripItem>().Single(tab => ReferenceEquals(tab.DataContext, tool));
+    private static ToolTabStripItem TabOf(Visual root, IDockable tool) =>
+        root.GetVisualDescendants().OfType<ToolTabStripItem>().Single(tab => ReferenceEquals(tab.DataContext, tool));
 
     // The second press can close the window.
     private static void DoubleClick(Window window, Point at)
@@ -569,7 +613,8 @@ public sealed class FloatingToolWindowTests
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
         window.MouseDown(at, MouseButton.Left);
-        if (window.IsVisible) window.MouseUp(at, MouseButton.Left);
+        if (window.IsVisible)
+            window.MouseUp(at, MouseButton.Left);
         HeadlessTestHelpers.Render();
     }
 
@@ -578,10 +623,16 @@ public sealed class FloatingToolWindowTests
     {
         ToolTabStripItem tab = TabOf(topLevel, tool);
         HeadlessTestHelpers.Click(tab, button: MouseButton.Right, ticks: 2);
-        ContextMenu menu = tab.GetVisualDescendants().OfType<Control>().Prepend(tab)
-            .Select(control => control.ContextMenu).First(menu => menu is not null)!;
+        ContextMenu menu = tab.GetVisualDescendants()
+            .OfType<Control>()
+            .Prepend(tab)
+            .Select(control => control.ContextMenu)
+            .First(menu => menu is not null)!;
         Assert.That(menu.IsOpen, Is.True);
-        MenuItem[] shown = [.. menu.Items.OfType<MenuItem>().Where(item => item is { IsVisible: true, IsEffectivelyEnabled: true })];
+        MenuItem[] shown =
+        [
+            .. menu.Items.OfType<MenuItem>().Where(item => item is { IsVisible: true, IsEffectivelyEnabled: true }),
+        ];
         menu.Close();
         HeadlessTestHelpers.Render();
         return shown;
@@ -615,14 +666,19 @@ public sealed class FloatingToolWindowTests
         {
             await TestReset.ResetShellAsync();
             EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(name);
-            var main = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 760 };
+            var main = new Window
+            {
+                Content = new EditView { DataContext = editor },
+                Width = 1200,
+                Height = 760,
+            };
             main.Show();
             HeadlessTestHelpers.Render(3);
             return new Scene(main, editor);
         }
 
-        public FloatingToolWindow? WindowOf(IDockable tool)
-            => Factory.FindRoot(tool, _ => true)?.Window?.Host as FloatingToolWindow;
+        public FloatingToolWindow? WindowOf(IDockable tool) =>
+            Factory.FindRoot(tool, _ => true)?.Window?.Host as FloatingToolWindow;
 
         public FloatingToolWindow Float(IDockable tool)
         {

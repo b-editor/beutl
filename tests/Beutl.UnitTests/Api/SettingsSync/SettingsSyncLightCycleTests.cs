@@ -425,7 +425,9 @@ public sealed class SettingsSyncLightCycleTests
             Assert.That(first.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Stopped));
             Assert.That(first.Status.StopReason, Is.EqualTo(SettingsSyncStopReason.EnvironmentRemoved));
             Assert.That(
-                _server.Read(Account, Environments)!["environments"]!.AsObject().ContainsKey(first.EnvironmentId), Is.False);
+                _server.Read(Account, Environments)!["environments"]!.AsObject().ContainsKey(first.EnvironmentId),
+                Is.False
+            );
         });
     }
 
@@ -457,7 +459,9 @@ public sealed class SettingsSyncLightCycleTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                _server.Requests.Skip(mark), Is.EqualTo(new[] { List, $"GET {Environments}", $"PUT {Environments}" }));
+                _server.Requests.Skip(mark),
+                Is.EqualTo(new[] { List, $"GET {Environments}", $"PUT {Environments}" })
+            );
             Assert.That(Entry(process)["lastSyncAt"]!.GetValue<DateTimeOffset>(), Is.EqualTo(process.Time.GetUtcNow()));
         });
 
@@ -508,8 +512,10 @@ public sealed class SettingsSyncLightCycleTests
         {
             Assert.That(first.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
             // The home knows the new revision; the second process has not applied it.
-            Assert.That(second.Store.Locked(second.Store.ReadState).Documents[Settings].Revision,
-                Is.EqualTo(_server.RevisionOf(Account, Settings)));
+            Assert.That(
+                second.Store.Locked(second.Store.ReadState).Documents[Settings].Revision,
+                Is.EqualTo(_server.RevisionOf(Account, Settings))
+            );
             Assert.That(second.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
         });
 
@@ -543,7 +549,11 @@ public sealed class SettingsSyncLightCycleTests
         await second.SyncAsync();
         Assert.Multiple(() =>
         {
-            Assert.That(_server.RevisionOf(Account, Settings), Is.EqualTo(revision), "The cloud already had the value.");
+            Assert.That(
+                _server.RevisionOf(Account, Settings),
+                Is.EqualTo(revision),
+                "The cloud already had the value."
+            );
             Assert.That(first.Outbox, Is.Empty);
             Assert.That(first.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
         });
@@ -629,8 +639,8 @@ public sealed class SettingsSyncLightCycleTests
         return home;
     }
 
-    private JsonObject Entry(SettingsSyncTestProcess process)
-        => _server.Read(Account, Environments)!["environments"]![process.EnvironmentId]!.AsObject();
+    private JsonObject Entry(SettingsSyncTestProcess process) =>
+        _server.Read(Account, Environments)!["environments"]![process.EnvironmentId]!.AsObject();
 
     private JsonNode? CloudDefault(string key) => _server.Read(Account, Settings)!["values"]![key]!["default"];
 }

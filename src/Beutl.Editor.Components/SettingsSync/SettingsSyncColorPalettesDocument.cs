@@ -34,12 +34,15 @@ internal sealed class SettingsSyncColorPalettesDocument : SettingsSyncDocument, 
 
     public override void Dispose() => _service.UserPalettesEdited -= OnUserPalettesEdited;
 
-    public override JsonObject CaptureLocal()
-        => new() { [PalettesKey] = ColorPalette.ToJson(_service.GetPalettes(PaletteScope.User)) };
+    public override JsonObject CaptureLocal() =>
+        new() { [PalettesKey] = ColorPalette.ToJson(_service.GetPalettes(PaletteScope.User)) };
 
     public override JsonObject Merge(
-        JsonObject? cloud, JsonObject local, IReadOnlyList<SettingsSyncOutboxEntry> pending,
-        SettingsSyncMergeContext context)
+        JsonObject? cloud,
+        JsonObject local,
+        IReadOnlyList<SettingsSyncOutboxEntry> pending,
+        SettingsSyncMergeContext context
+    )
     {
         JsonObject content = CopyOrCreate(cloud);
 
@@ -65,7 +68,10 @@ internal sealed class SettingsSyncColorPalettesDocument : SettingsSyncDocument, 
     }
 
     public override SettingsSyncApplyResult Apply(
-        JsonObject content, SettingsSyncMergeContext context, IReadOnlySet<string> keep)
+        JsonObject content,
+        SettingsSyncMergeContext context,
+        IReadOnlySet<string> keep
+    )
     {
         try
         {
@@ -97,7 +103,10 @@ internal sealed class SettingsSyncColorPalettesDocument : SettingsSyncDocument, 
     // The palettes have no ids, so the file's are matched with those here by name: the first of a name with the first
     // of that name here, the second with the second. One that is matched takes the file's colors in its place, and the
     // others follow the palettes here. Importing a file again therefore adds nothing.
-    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(
+        JsonObject part,
+        SettingsSyncFileImportContext context
+    )
     {
         ImmutableArray<ColorPalette> current = _service.GetPalettes(PaletteScope.User);
         ImmutableArray<ColorPalette>.Builder merged = current.ToBuilder();
@@ -138,8 +147,7 @@ internal sealed class SettingsSyncColorPalettesDocument : SettingsSyncDocument, 
     {
         try
         {
-            OnLocalChanged(
-            [
+            OnLocalChanged([
                 new SettingsSyncLocalChange(PalettesKey, ColorPalette.ToJson(_service.GetPalettes(PaletteScope.User))),
             ]);
         }

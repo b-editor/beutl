@@ -28,10 +28,15 @@ internal sealed class RuntimeComponentRecords(string filePath)
             return Read().Removed.Contains(id);
     }
 
-    public void SetRemoved(string id, bool isRemoved)
-        => Change(content => content.Removed.Contains(id) == isRemoved
-            ? content
-            : content with { Removed = isRemoved ? [.. content.Removed, id] : [.. content.Removed.Where(other => other != id)] });
+    public void SetRemoved(string id, bool isRemoved) =>
+        Change(content =>
+            content.Removed.Contains(id) == isRemoved
+                ? content
+                : content with
+                {
+                    Removed = isRemoved ? [.. content.Removed, id] : [.. content.Removed.Where(other => other != id)],
+                }
+        );
 
     // What the extensions have installed, those included that are not there any more.
     public IReadOnlyList<RuntimeComponentRecord> GetInstalled()
@@ -40,15 +45,25 @@ internal sealed class RuntimeComponentRecords(string filePath)
             return Read().Installed;
     }
 
-    public void Remember(RuntimeComponentRecord record)
-        => Change(content => content.Installed.Contains(record)
-            ? content
-            : content with { Installed = [.. content.Installed.Where(other => other.Id != record.Id), record] });
+    public void Remember(RuntimeComponentRecord record) =>
+        Change(content =>
+            content.Installed.Contains(record)
+                ? content
+                : content with
+                {
+                    Installed = [.. content.Installed.Where(other => other.Id != record.Id), record],
+                }
+        );
 
-    public void Forget(string id)
-        => Change(content => content.Installed.All(record => record.Id != id)
-            ? content
-            : content with { Installed = [.. content.Installed.Where(record => record.Id != id)] });
+    public void Forget(string id) =>
+        Change(content =>
+            content.Installed.All(record => record.Id != id)
+                ? content
+                : content with
+                {
+                    Installed = [.. content.Installed.Where(record => record.Id != id)],
+                }
+        );
 
     private Content Read()
     {
@@ -58,7 +73,8 @@ internal sealed class RuntimeComponentRecords(string filePath)
             {
                 return new Content(
                     json[nameof(Content.Removed)].Deserialize<string[]>() ?? [],
-                    json[nameof(Content.Installed)].Deserialize<RuntimeComponentRecord[]>() ?? []);
+                    json[nameof(Content.Installed)].Deserialize<RuntimeComponentRecord[]>() ?? []
+                );
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)

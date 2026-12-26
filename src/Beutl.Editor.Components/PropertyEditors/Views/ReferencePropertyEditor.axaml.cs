@@ -13,7 +13,8 @@ public partial class ReferencePropertyEditor : UserControl
 
     private async void SelectTarget_Requested(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not IReferencePropertyEditorViewModel { IsDisposed: false, CanEditProperty.Value: true } vm) return;
+        if (DataContext is not IReferencePropertyEditorViewModel { IsDisposed: false, CanEditProperty.Value: true } vm)
+            return;
 
         await TargetSelectionHelper.PickTargetAsync(this, sender as Control, vm);
     }

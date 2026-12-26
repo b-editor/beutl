@@ -7,20 +7,21 @@ namespace Beutl.UnitTests.Engine.Graphics.Rendering;
 /// <summary>A CPU target over the linear-sRGB, premultiplied RgbaF16 surface that renderers request.</summary>
 internal sealed class CpuRenderTarget(PixelSize size)
     : RenderTarget(
-        SKSurface.Create(new SKImageInfo(
+        SKSurface.Create(
+            new SKImageInfo(
                 size.Width,
                 size.Height,
                 SKColorType.RgbaF16,
                 SKAlphaType.Premul,
-                SKColorSpace.CreateSrgbLinear()))
-            ?? throw new InvalidOperationException("Could not create a CPU test surface."),
+                SKColorSpace.CreateSrgbLinear()
+            )
+        ) ?? throw new InvalidOperationException("Could not create a CPU test surface."),
         size.Width,
-        size.Height)
+        size.Height
+    )
 {
     public CpuRenderTarget(int width, int height)
-        : this(new PixelSize(width, height))
-    {
-    }
+        : this(new PixelSize(width, height)) { }
 }
 
 /// <summary>Allocates every target a renderer requests as a <see cref="CpuRenderTarget"/>, counting them.</summary>
@@ -42,7 +43,8 @@ internal sealed class CpuRenderTargetFactory : IRenderTargetFactory
 internal sealed class FailureTestTargetFactory(
     int? failAt = null,
     Exception? createFailure = null,
-    Func<int, Exception?>? disposeFailure = null) : IRenderTargetFactory, IDisposable
+    Func<int, Exception?>? disposeFailure = null
+) : IRenderTargetFactory, IDisposable
 {
     public List<FailureTestRenderTarget> Targets { get; } = [];
 
@@ -76,14 +78,18 @@ internal sealed class FailureTestRenderTarget : RenderTarget
 
     public FailureTestRenderTarget(PixelSize size, Exception? disposeFailure = null)
         : base(
-            SKSurface.Create(new SKImageInfo(
-                size.Width,
-                size.Height,
-                SKColorType.RgbaF16,
-                SKAlphaType.Premul,
-                SKColorSpace.CreateSrgbLinear())),
+            SKSurface.Create(
+                new SKImageInfo(
+                    size.Width,
+                    size.Height,
+                    SKColorType.RgbaF16,
+                    SKAlphaType.Premul,
+                    SKColorSpace.CreateSrgbLinear()
+                )
+            ),
             size.Width,
-            size.Height)
+            size.Height
+        )
     {
         _disposeFailure = disposeFailure;
     }

@@ -22,8 +22,10 @@ public class ObjectRegeneratorTests
         ObjectRegenerator.Regenerate(a, out Element one);
         ObjectRegenerator.Regenerate([a, b], out Element[] both);
 
-        Assert.That(new[] { one, both[0], both[1] }.Select(ObjectRegenerator.TakeSourceId),
-            Is.EqualTo(new Guid?[] { a.Id.Value, a.Id.Value, b.Id.Value }));
+        Assert.That(
+            new[] { one, both[0], both[1] }.Select(ObjectRegenerator.TakeSourceId),
+            Is.EqualTo(new Guid?[] { a.Id.Value, a.Id.Value, b.Id.Value })
+        );
         Assert.That(ObjectRegenerator.TakeSourceId(one), Is.Null);
         Assert.That(ObjectRegenerator.TakeSourceId(a), Is.Null);
     }
@@ -122,7 +124,9 @@ public class ObjectRegeneratorTests
     {
         var outside = new RectShape();
         var element = new Element { Length = { Value = MediaTime.FromSeconds(1) } };
-        element.AddObject(new DrawablePresenter { Target = { Expression = new ReferenceExpression<Drawable?>(outside.Id.Value) } });
+        element.AddObject(
+            new DrawablePresenter { Target = { Expression = new ReferenceExpression<Drawable?>(outside.Id.Value) } }
+        );
 
         ObjectRegenerator.Regenerate(element, out Element copy);
 
@@ -192,8 +196,11 @@ public class ObjectRegeneratorTests
         harness.History.Commit("Setup");
         Element[] childrenBefore = [.. harness.Scene.Children];
 
-        new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()))
-            .Split(harness.Scene, [front], MediaTime.FromSeconds(4));
+        new ElementStructureService(
+            harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        ).Split(harness.Scene, [front], MediaTime.FromSeconds(4));
 
         CopyRenewalProbe back = FindProbe(harness.Scene.Children.Except(childrenBefore).Single());
         Assert.Multiple(() =>
@@ -210,10 +217,17 @@ public class ObjectRegeneratorTests
         Element element = CreateElementWithProbe();
         (Type baseType, string format) = ObjectTemplateCategoryResolver.Resolve(typeof(Element));
         var template = new ObjectTemplateItem(
-            Guid.NewGuid(), baseType, typeof(Element), CoreSerializer.SerializeToJsonObject(element), "clip", format,
-            null);
+            Guid.NewGuid(),
+            baseType,
+            typeof(Element),
+            CoreSerializer.SerializeToJsonObject(element),
+            "clip",
+            format,
+            null
+        );
 
-        int[] renewals = Enumerable.Range(0, 2)
+        int[] renewals = Enumerable
+            .Range(0, 2)
             .Select(_ => ElementTemplateResolver.CreateDescription(template, MediaTime.Zero, 0).Source)
             .Cast<ElementSource.ElementTemplate>()
             .Select(source => FindProbe(source.Factory()).Renewals)
@@ -234,8 +248,7 @@ public class ObjectRegeneratorTests
         return element;
     }
 
-    private static CopyRenewalProbe FindProbe(Element element)
-        => element.Objects.OfType<CopyRenewalProbe>().Single();
+    private static CopyRenewalProbe FindProbe(Element element) => element.Objects.OfType<CopyRenewalProbe>().Single();
 }
 
 // Counts how often a copy runs its hook.

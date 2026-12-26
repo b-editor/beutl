@@ -27,7 +27,8 @@ public sealed partial class PenField : UserControl
         AddHandler(DragDrop.DropEvent, OnDrop);
     }
 
-    private PenEditorViewModel? ViewModel => DataContext is PenEditorViewModel { IsDisposed: false } viewModel ? viewModel : null;
+    private PenEditorViewModel? ViewModel =>
+        DataContext is PenEditorViewModel { IsDisposed: false } viewModel ? viewModel : null;
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -37,15 +38,19 @@ public sealed partial class PenField : UserControl
 
     private void OpenClick(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is not { } viewModel) return;
+        if (ViewModel is not { } viewModel)
+            return;
 
         if (viewModel.Value.Value is null)
         {
-            viewModel.SetValue(null, new Pen
-            {
-                Thickness = { Value = NewThickness },
-                Brush = { Value = new SolidColorBrush { Color = { Value = Colors.Black } } },
-            });
+            viewModel.SetValue(
+                null,
+                new Pen
+                {
+                    Thickness = { Value = NewThickness },
+                    Brush = { Value = new SolidColorBrush { Color = { Value = Colors.Black } } },
+                }
+            );
         }
 
         viewModel.IsExpanded.Value = true;
@@ -57,8 +62,7 @@ public sealed partial class PenField : UserControl
 
     private void SettingsClosed(object? sender, EventArgs e) => _settings = null;
 
-    private void ResetClick(object? sender, RoutedEventArgs e)
-        => ViewModel?.SetValue(ViewModel.Value.Value, new Pen());
+    private void ResetClick(object? sender, RoutedEventArgs e) => ViewModel?.SetValue(ViewModel.Value.Value, new Pen());
 
     private void RemoveClick(object? sender, RoutedEventArgs e)
     {

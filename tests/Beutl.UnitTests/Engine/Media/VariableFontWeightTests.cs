@@ -36,7 +36,10 @@ public class VariableFontWeightTests
     {
         SKTypeface registered = TestFonts.Manager._fonts[s_variable].Values.Single();
 
-        Assert.That(TestFonts.Manager.ResolveSkia(new Typeface(s_variable)), Is.SameAs(TestFonts.Manager.GetRenderFace(registered)));
+        Assert.That(
+            TestFonts.Manager.ResolveSkia(new Typeface(s_variable)),
+            Is.SameAs(TestFonts.Manager.GetRenderFace(registered))
+        );
     }
 
     [Test]
@@ -46,9 +49,15 @@ public class VariableFontWeightTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(TestFonts.Manager.ResolveSkia(new Typeface(s_variable, FontStyle.Normal, FontWeight.Black)), Is.SameAs(black));
+            Assert.That(
+                TestFonts.Manager.ResolveSkia(new Typeface(s_variable, FontStyle.Normal, FontWeight.Black)),
+                Is.SameAs(black)
+            );
             // The axis stops at 900, so UltraBlack renders the same instance as Black.
-            Assert.That(TestFonts.Manager.ResolveSkia(new Typeface(s_variable, FontStyle.Normal, FontWeight.UltraBlack)), Is.SameAs(black));
+            Assert.That(
+                TestFonts.Manager.ResolveSkia(new Typeface(s_variable, FontStyle.Normal, FontWeight.UltraBlack)),
+                Is.SameAs(black)
+            );
         });
     }
 
@@ -68,7 +77,10 @@ public class VariableFontWeightTests
     [TestCase("Roboto", "é مرحبا 👍🏽", 1.25f)]
     public void TextShaper_ShapesAStaticFontExactlyAsSKShaper(string family, string text, float scaleX)
     {
-        using var font = new SKFont(TestFonts.Manager.ResolveSkia(new Typeface(new FontFamily(family))), 37.5f) { ScaleX = scaleX };
+        using var font = new SKFont(TestFonts.Manager.ResolveSkia(new Typeface(new FontFamily(family))), 37.5f)
+        {
+            ScaleX = scaleX,
+        };
 
         SKShaper.Result expected = Shape(text, buffer =>
         {
@@ -98,11 +110,14 @@ public class VariableFontWeightTests
     public void TextShaper_AdvancesByTheWeightTheTypefaceRenders(FontWeight weight)
     {
         const string Text = "IIII";
-        using var font = new SKFont(TestFonts.Manager.ResolveSkia(new Typeface(s_variable, FontStyle.Normal, weight)), 100f)
+        using var font = new SKFont(
+            TestFonts.Manager.ResolveSkia(new Typeface(s_variable, FontStyle.Normal, weight)),
+            100f
+        )
         {
             Subpixel = true,
             LinearMetrics = true,
-            Hinting = SKFontHinting.None
+            Hinting = SKFontHinting.None,
         };
 
         SKShaper.Result result = Shape(Text, buffer =>
@@ -119,7 +134,13 @@ public class VariableFontWeightTests
     [TestCase(FontWeight.Bold, 488f)]
     public void FormattedText_LaysOutTheRequestedWeight(FontWeight weight, float advanceUnits)
     {
-        using var text = new FormattedText(TestFonts.Manager) { Font = s_variable, Weight = weight, Size = 100f, Text = "II" };
+        using var text = new FormattedText(TestFonts.Manager)
+        {
+            Font = s_variable,
+            Weight = weight,
+            Size = 100f,
+            Text = "II",
+        };
 
         // At 100 px per em a unit is 0.1 px, and HarfBuzz rounds each advance to 1/512 em.
         Assert.That(text.Bounds.Width, Is.EqualTo(2 * advanceUnits / 10f).Within(2 * 100f / 1024f));
@@ -128,8 +149,20 @@ public class VariableFontWeightTests
     [Test]
     public void FormattedText_DrawsTheOutlinesOfTheRequestedWeight()
     {
-        using var regular = new FormattedText(TestFonts.Manager) { Font = s_variable, Weight = FontWeight.Regular, Size = 100f, Text = "II" };
-        using var bold = new FormattedText(TestFonts.Manager) { Font = s_variable, Weight = FontWeight.Bold, Size = 100f, Text = "II" };
+        using var regular = new FormattedText(TestFonts.Manager)
+        {
+            Font = s_variable,
+            Weight = FontWeight.Regular,
+            Size = 100f,
+            Text = "II",
+        };
+        using var bold = new FormattedText(TestFonts.Manager)
+        {
+            Font = s_variable,
+            Weight = FontWeight.Bold,
+            Size = 100f,
+            Text = "II",
+        };
 
         // From the left edge of the first stem to the right edge of the second: 32 + 12 = 44 px at wght 400,
         // and 48.8 + 28.8 = 77.6 px at wght 700.

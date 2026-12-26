@@ -36,15 +36,20 @@ public sealed class MovedToolTabNameTests
         JsonArray tools = FirstToolList(layout)!;
         foreach ((_, string formerName) in s_moved)
         {
-            tools.Add(new JsonObject
-            {
-                ["$type"] = "tool",
-                ["extension"] = new JsonObject { ["$type"] = formerName }
-            });
+            tools.Add(
+                new JsonObject
+                {
+                    ["$type"] = "tool",
+                    ["extension"] = new JsonObject { ["$type"] = formerName },
+                }
+            );
         }
 
         Assert.That(editor.DockHost.ApplyLayout(layout), Is.True);
-        ToolTabExtension[] opened = [.. editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext.Extension)];
+        ToolTabExtension[] opened =
+        [
+            .. editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext.Extension),
+        ];
         Assert.Multiple(() =>
         {
             foreach ((ToolTabExtension extension, string formerName) in s_moved)
@@ -54,12 +59,14 @@ public sealed class MovedToolTabNameTests
             }
         });
 
-        static JsonArray? FirstToolList(JsonNode? node) => node switch
-        {
-            JsonObject obj when obj["tools"] is JsonArray found => found,
-            JsonObject obj => obj.Select(pair => FirstToolList(pair.Value)).FirstOrDefault(found => found is not null),
-            JsonArray array => array.Select(FirstToolList).FirstOrDefault(found => found is not null),
-            _ => null
-        };
+        static JsonArray? FirstToolList(JsonNode? node) =>
+            node switch
+            {
+                JsonObject obj when obj["tools"] is JsonArray found => found,
+                JsonObject obj => obj.Select(pair => FirstToolList(pair.Value))
+                    .FirstOrDefault(found => found is not null),
+                JsonArray array => array.Select(FirstToolList).FirstOrDefault(found => found is not null),
+                _ => null,
+            };
     }
 }

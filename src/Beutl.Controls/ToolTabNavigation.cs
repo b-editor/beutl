@@ -15,19 +15,21 @@ public static class ToolTabNavigation
 {
     private static readonly ConditionalWeakTable<TabStrip, WeakReference<TabStripItem>> s_pressedItems = [];
 
-    public static readonly AttachedProperty<bool> PreventReleaseReselectionProperty =
-        AvaloniaProperty.RegisterAttached<TabStrip, bool>(
-            "PreventReleaseReselection",
-            typeof(ToolTabNavigation));
+    public static readonly AttachedProperty<bool> PreventReleaseReselectionProperty = AvaloniaProperty.RegisterAttached<
+        TabStrip,
+        bool
+    >("PreventReleaseReselection", typeof(ToolTabNavigation));
 
     static ToolTabNavigation()
     {
         PreventReleaseReselectionProperty.Changed.AddClassHandler<TabStrip>(OnPreventReleaseReselectionChanged);
     }
 
-    public static bool GetPreventReleaseReselection(TabStrip element) => element.GetValue(PreventReleaseReselectionProperty);
+    public static bool GetPreventReleaseReselection(TabStrip element) =>
+        element.GetValue(PreventReleaseReselectionProperty);
 
-    public static void SetPreventReleaseReselection(TabStrip element, bool value) => element.SetValue(PreventReleaseReselectionProperty, value);
+    public static void SetPreventReleaseReselection(TabStrip element, bool value) =>
+        element.SetValue(PreventReleaseReselectionProperty, value);
 
     private static void OnPreventReleaseReselectionChanged(TabStrip strip, AvaloniaPropertyChangedEventArgs e)
     {
@@ -85,7 +87,11 @@ public static class ToolTabNavigation
 
     private static TabStripItem? FindItem(Visual? source, TabStrip owner)
     {
-        for (Visual? current = source; current is not null && !ReferenceEquals(current, owner); current = current.GetVisualParent())
+        for (
+            Visual? current = source;
+            current is not null && !ReferenceEquals(current, owner);
+            current = current.GetVisualParent()
+        )
         {
             if (current is TabStripItem item)
                 return item;

@@ -7,6 +7,7 @@ internal static class ProjectConflictMarkerScanner
 {
     private const int ScanChunkSize = 4096;
     private const int MinimumMarkerLength = 7;
+
     // Project opening waits for this scan, so bound both one unexpectedly large document and a
     // project with many otherwise-small documents.
     private const long DefaultMaxBytesPerFile = 8L * 1024 * 1024;
@@ -15,24 +16,13 @@ internal static class ProjectConflictMarkerScanner
     private static readonly byte[] s_utf8Bom = [0xef, 0xbb, 0xbf];
     private static readonly HashSet<string> s_projectExtensions = new(
         ProjectPathRules.DocumentExtensions,
-        StringComparer.OrdinalIgnoreCase);
-    private static readonly string[] s_prunedDirectories =
-    [
-        EditorConstants.BeutlFolder,
-        ".git",
-        ".idea",
-        ".vs",
-    ];
+        StringComparer.OrdinalIgnoreCase
+    );
+    private static readonly string[] s_prunedDirectories = [EditorConstants.BeutlFolder, ".git", ".idea", ".vs"];
 
-    public static Task<string?> FindFirstAsync(
-        string projectFile,
-        CancellationToken cancellationToken)
+    public static Task<string?> FindFirstAsync(string projectFile, CancellationToken cancellationToken)
     {
-        return FindFirstAsync(
-            projectFile,
-            cancellationToken,
-            DefaultMaxBytesPerFile,
-            DefaultMaxBytesPerInvocation);
+        return FindFirstAsync(projectFile, cancellationToken, DefaultMaxBytesPerFile, DefaultMaxBytesPerInvocation);
     }
 
     // The project file is read first, then every project document under its folder, a stale one
@@ -42,15 +32,14 @@ internal static class ProjectConflictMarkerScanner
         string projectFile,
         CancellationToken cancellationToken,
         long maxBytesPerFile,
-        long maxBytesPerInvocation)
+        long maxBytesPerInvocation
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectFile);
         ArgumentOutOfRangeException.ThrowIfNegative(maxBytesPerFile);
         ArgumentOutOfRangeException.ThrowIfNegative(maxBytesPerInvocation);
         string projectRoot = Path.GetDirectoryName(Path.GetFullPath(projectFile))
-                             ?? throw new ArgumentException(
-                                 "The project file must have a parent directory.",
-                                 nameof(projectFile));
+            ?? throw new ArgumentException("The project file must have a parent directory.", nameof(projectFile));
         if (!Directory.Exists(projectRoot))
         {
             return null;
@@ -60,13 +49,10 @@ internal static class ProjectConflictMarkerScanner
         var scannedFiles = new HashSet<string>(StringComparer.Ordinal);
         string fullProjectFile = Path.GetFullPath(projectFile);
         string canonicalProjectFile = RepositoryInfo.ResolveOrKeep(fullProjectFile);
-        switch (await ScanOnceAsync(
-                        projectRoot,
-                        canonicalProjectFile,
-                        scannedFiles,
-                        budget,
-                        cancellationToken)
-                    .ConfigureAwait(false))
+        switch (
+            await ScanOnceAsync(projectRoot, canonicalProjectFile, scannedFiles, budget, cancellationToken)
+                .ConfigureAwait(false)
+        )
         {
             case FileScan.ConflictFound:
                 return fullProjectFile;
@@ -74,19 +60,15 @@ internal static class ProjectConflictMarkerScanner
                 return null;
         }
 
-        return await WalkProjectFilesAsync(
-                projectRoot,
-                scannedFiles,
-                budget,
-                cancellationToken)
-            .ConfigureAwait(false);
+        return await WalkProjectFilesAsync(projectRoot, scannedFiles, budget, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<string?> WalkProjectFilesAsync(
         string projectRoot,
         HashSet<string> scannedFiles,
         ScanBudget budget,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var pendingDirectories = new Stack<string>();
         pendingDirectories.Push(projectRoot);
@@ -109,9 +91,9 @@ internal static class ProjectConflictMarkerScanner
                 continue;
             }
 
-            foreach (string childDirectory in directories.OrderByDescending(
-                         static path => path,
-                         StringComparer.Ordinal))
+            foreach (
+                string childDirectory in directories.OrderByDescending(static path => path, StringComparer.Ordinal)
+            )
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (ShouldDescendInto(childDirectory))
@@ -120,9 +102,7 @@ internal static class ProjectConflictMarkerScanner
                 }
             }
 
-            foreach (string file in files.OrderBy(
-                         static path => path,
-                         StringComparer.Ordinal))
+            foreach (string file in files.OrderBy(static path => path, StringComparer.Ordinal))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsProjectDocument(file))
@@ -130,8 +110,16 @@ internal static class ProjectConflictMarkerScanner
                     continue;
                 }
 
-                switch (await ScanOnceAsync(projectRoot, RepositoryInfo.ResolveOrKeep(file), scannedFiles, budget, cancellationToken)
-                            .ConfigureAwait(false))
+                switch (
+                    await ScanOnceAsync(
+                            projectRoot,
+                            RepositoryInfo.ResolveOrKeep(file),
+                            scannedFiles,
+                            budget,
+                            cancellationToken
+                        )
+                        .ConfigureAwait(false)
+                )
                 {
                     case FileScan.ConflictFound:
                         return file;
@@ -150,19 +138,15 @@ internal static class ProjectConflictMarkerScanner
         string file,
         HashSet<string> scannedFiles,
         ScanBudget budget,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!scannedFiles.Add(file))
         {
             return FileScan.Continue;
         }
 
-        if (await ContainsConflictMarkerAsync(
-                    projectRoot,
-                    file,
-                    budget,
-                    cancellationToken)
-                .ConfigureAwait(false))
+        if (await ContainsConflictMarkerAsync(projectRoot, file, budget, cancellationToken).ConfigureAwait(false))
         {
             return FileScan.ConflictFound;
         }
@@ -174,10 +158,10 @@ internal static class ProjectConflictMarkerScanner
         string projectRoot,
         string file,
         ScanBudget budget,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        if (budget.IsExhausted
-            || !TryGetScannableLength(projectRoot, file, budget, out long scanLength))
+        if (budget.IsExhausted || !TryGetScannableLength(projectRoot, file, budget, out long scanLength))
         {
             return false;
         }
@@ -190,9 +174,9 @@ internal static class ProjectConflictMarkerScanner
                 FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete,
                 ScanChunkSize,
-                FileOptions.Asynchronous | FileOptions.SequentialScan);
-            return await ContainsConflictMarkerAsync(stream, scanLength, cancellationToken)
-                .ConfigureAwait(false);
+                FileOptions.Asynchronous | FileOptions.SequentialScan
+            );
+            return await ContainsConflictMarkerAsync(stream, scanLength, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {
@@ -204,21 +188,21 @@ internal static class ProjectConflictMarkerScanner
         }
     }
 
-    private static bool TryGetScannableLength(
-        string projectRoot,
-        string file,
-        ScanBudget budget,
-        out long scanLength)
+    private static bool TryGetScannableLength(string projectRoot, string file, ScanBudget budget, out long scanLength)
     {
         scanLength = 0;
         try
         {
             var info = new FileInfo(file);
             info.Refresh();
-            if (info.LinkTarget is not null
+            if (
+                info.LinkTarget is not null
                 || info.Length <= 0
                 || !FilePathComparison.IsSameOrDescendantCanonicalPath(
-                    Path.TrimEndingDirectorySeparator(RepositoryInfo.ResolveOrKeep(projectRoot)), RepositoryInfo.ResolveOrKeep(info.FullName)))
+                    Path.TrimEndingDirectorySeparator(RepositoryInfo.ResolveOrKeep(projectRoot)),
+                    RepositoryInfo.ResolveOrKeep(info.FullName)
+                )
+            )
             {
                 return false;
             }
@@ -226,10 +210,7 @@ internal static class ProjectConflictMarkerScanner
             scanLength = budget.Reserve(info.Length);
             return scanLength > 0;
         }
-        catch (Exception ex)
-            when (ex is IOException
-                  or UnauthorizedAccessException
-                  or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             return false;
         }
@@ -238,14 +219,12 @@ internal static class ProjectConflictMarkerScanner
     private static async Task<bool> ContainsConflictMarkerAsync(
         Stream stream,
         long scanLength,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         byte[] buffer = new byte[(int)Math.Min(scanLength, Array.MaxLength)];
-        int read = await stream.ReadAtLeastAsync(
-                buffer,
-                buffer.Length,
-                throwOnEndOfStream: false,
-                cancellationToken)
+        int read = await stream
+            .ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken)
             .ConfigureAwait(false);
         ReadOnlySpan<byte> content = buffer.AsSpan(0, read);
         if (content.StartsWith(s_utf8Bom))
@@ -283,8 +262,7 @@ internal static class ProjectConflictMarkerScanner
                 markerLength = run;
                 separatorSeen = false;
             }
-            else if (markerLength > 0 && !separatorSeen && run == markerLength && line.Length == run
-                     && line[0] == '=')
+            else if (markerLength > 0 && !separatorSeen && run == markerLength && line.Length == run && line[0] == '=')
             {
                 separatorSeen = true;
             }
@@ -305,10 +283,10 @@ internal static class ProjectConflictMarkerScanner
     private static bool IsLabeledMarker(ReadOnlySpan<char> line, int run, char markerCharacter)
     {
         return run >= MinimumMarkerLength
-               && line[0] == markerCharacter
-               && run + 1 < line.Length
-               && line[run] == ' '
-               && !line[(run + 1)..].IsWhiteSpace();
+            && line[0] == markerCharacter
+            && run + 1 < line.Length
+            && line[run] == ' '
+            && !line[(run + 1)..].IsWhiteSpace();
     }
 
     private static bool IsProjectDocument(string file)
@@ -329,26 +307,24 @@ internal static class ProjectConflictMarkerScanner
         // The fingerprints' name is compared like a pruned folder's, by the rules of the volume that holds it.
         const string fingerprints = Beutl.ProjectSystem.MediaFingerprintFile.FileName;
         return string.Equals(name, fingerprints, StringComparison.OrdinalIgnoreCase)
-               && FilePathComparison.TryAreSameChildPath(
-                   Path.GetDirectoryName(file) ?? file,
-                   name,
-                   fingerprints,
-                   out bool areSame)
-               && areSame;
+            && FilePathComparison.TryAreSameChildPath(
+                Path.GetDirectoryName(file) ?? file,
+                name,
+                fingerprints,
+                out bool areSame
+            )
+            && areSame;
     }
 
     internal static bool ShouldDescendInto(string directory)
     {
         string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(directory));
-        string parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(directory))
-                        ?? directory;
-        if (s_prunedDirectories.Any(pruned =>
-                FilePathComparison.TryAreSameChildPath(
-                    parent,
-                    name,
-                    pruned,
-                    out bool areSame)
-                && areSame))
+        string parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(directory)) ?? directory;
+        if (
+            s_prunedDirectories.Any(pruned =>
+                FilePathComparison.TryAreSameChildPath(parent, name, pruned, out bool areSame) && areSame
+            )
+        )
         {
             return false;
         }

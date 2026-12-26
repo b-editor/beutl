@@ -24,10 +24,18 @@ public partial class PlayerViewModel : IEffectComparisonSelection
     }
 
     // EditVersion is the scene edit count the capture saw; -1 marks a failed capture, which is never reused.
-    internal sealed record EffectComparisonCapture(EffectComparisonTarget Target, Lazy<Scene> Scene, int EditVersion = -1);
+    internal sealed record EffectComparisonCapture(
+        EffectComparisonTarget Target,
+        Lazy<Scene> Scene,
+        int EditVersion = -1
+    );
 
     internal sealed record EffectComparisonRenderScene(
-        SceneRenderer Renderer, FilterEffect Effect, EffectComparisonCapture Capture, SceneRenderer Preview);
+        SceneRenderer Renderer,
+        FilterEffect Effect,
+        EffectComparisonCapture Capture,
+        SceneRenderer Preview
+    );
 
     internal sealed record EffectComparisonFrame(EffectComparisonTarget Target, Ref<Bitmap> Before) : IDisposable
     {
@@ -36,10 +44,12 @@ public partial class PlayerViewModel : IEffectComparisonSelection
 
     private readonly object _effectComparisonLock = new();
     private volatile EffectComparisonTarget? _effectComparisonTarget;
+
     // The renderer and the scene it was built from are owned by the render thread.
     private EffectComparisonRenderScene? _comparisonRenderScene;
     private Ref<Bitmap>? _effectComparisonBefore;
     private Ref<Bitmap>? _effectComparisonAfter;
+
     // Outputs of earlier splits. One is written again only once nothing else holds it, so no view sees it change.
     private readonly List<Ref<Bitmap>> _comparisonSplits = [];
     private double _effectComparisonDivider = 0.5;
@@ -52,7 +62,8 @@ public partial class PlayerViewModel : IEffectComparisonSelection
     internal ReactivePropertySlim<bool> IsSelectingEffectForComparison { get; } = new();
     internal ReactivePropertySlim<Ref<Bitmap>?> EffectComparisonImage { get; } = new();
 
-    IReadOnlyReactiveProperty<bool> IEffectComparisonSelection.IsSelectingEffectForComparison => IsSelectingEffectForComparison;
+    IReadOnlyReactiveProperty<bool> IEffectComparisonSelection.IsSelectingEffectForComparison =>
+        IsSelectingEffectForComparison;
 
     private void InitializeEffectComparison()
     {
@@ -64,7 +75,8 @@ public partial class PlayerViewModel : IEffectComparisonSelection
     internal void ToggleEffectComparison()
     {
         // The frame-only view takes no clicks on the frame, which the comparison needs.
-        if (_isDisposing || IsFrameOnlyView.Value) return;
+        if (_isDisposing || IsFrameOnlyView.Value)
+            return;
         if (IsEffectComparisonActive.Value)
         {
             EndEffectComparison();
@@ -80,14 +92,16 @@ public partial class PlayerViewModel : IEffectComparisonSelection
 
     internal void BeginEffectComparisonSelection()
     {
-        if (!IsEffectComparisonActive.Value) return;
+        if (!IsEffectComparisonActive.Value)
+            return;
         IsSelectingEffectForComparison.Value = true;
         SetEffectComparisonTarget(null);
     }
 
     internal void HandleEffectComparisonEscape(KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || !IsEffectComparisonActive.Value) return;
+        if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || !IsEffectComparisonActive.Value)
+            return;
         EndEffectComparison();
         e.Handled = true;
     }
@@ -103,14 +117,15 @@ public partial class PlayerViewModel : IEffectComparisonSelection
 
     bool IEffectComparisonSelection.TryChooseComparisonEffect(FilterEffect effect)
     {
-        if (!IsSelectingEffectForComparison.Value || !IsEffectInCurrentScene(effect)) return false;
+        if (!IsSelectingEffectForComparison.Value || !IsEffectInCurrentScene(effect))
+            return false;
         IsSelectingEffectForComparison.Value = false;
         SetEffectComparisonTarget(new(effect));
         return true;
     }
 
-    private bool IsEffectInCurrentScene(FilterEffect effect)
-        => Scene is { } scene && ReferenceEquals(effect.FindHierarchicalParent<Scene>(), scene);
+    private bool IsEffectInCurrentScene(FilterEffect effect) =>
+        Scene is { } scene && ReferenceEquals(effect.FindHierarchicalParent<Scene>(), scene);
 
     private void SetEffectComparisonTarget(EffectComparisonTarget? target)
     {
@@ -121,9 +136,12 @@ public partial class PlayerViewModel : IEffectComparisonSelection
         lock (_effectComparisonLock)
         {
             previous = _effectComparisonTarget;
-            if (ReferenceEquals(previous, target)) return;
-            if (previous is not null) previous.Effect.DetachedFromHierarchy -= OnComparisonEffectDetached;
-            if (target is not null) target.Effect.DetachedFromHierarchy += OnComparisonEffectDetached;
+            if (ReferenceEquals(previous, target))
+                return;
+            if (previous is not null)
+                previous.Effect.DetachedFromHierarchy -= OnComparisonEffectDetached;
+            if (target is not null)
+                target.Effect.DetachedFromHierarchy += OnComparisonEffectDetached;
             _effectComparisonTarget = target;
             ReplaceEffectComparisonFrames(null, null);
             ReplaceImage(EffectComparisonImage, null);
@@ -145,8 +163,10 @@ public partial class PlayerViewModel : IEffectComparisonSelection
 
     private void OnComparisonEffectDetached(object? sender, HierarchyAttachmentEventArgs e)
     {
-        if (Dispatcher.UIThread.CheckAccess()) EndIfTarget();
-        else Dispatcher.UIThread.Post(EndIfTarget);
+        if (Dispatcher.UIThread.CheckAccess())
+            EndIfTarget();
+        else
+            Dispatcher.UIThread.Post(EndIfTarget);
 
         void EndIfTarget()
         {
@@ -159,7 +179,8 @@ public partial class PlayerViewModel : IEffectComparisonSelection
     {
         get
         {
-            lock (_effectComparisonLock) return _effectComparisonDivider;
+            lock (_effectComparisonLock)
+                return _effectComparisonDivider;
         }
     }
 
@@ -168,7 +189,8 @@ public partial class PlayerViewModel : IEffectComparisonSelection
         lock (_effectComparisonLock)
         {
             fraction = Math.Clamp(fraction, 0, 1);
-            if (_effectComparisonDivider == fraction) return;
+            if (_effectComparisonDivider == fraction)
+                return;
             _effectComparisonDivider = fraction;
             ComposeEffectComparisonImage();
         }
@@ -179,7 +201,8 @@ public partial class PlayerViewModel : IEffectComparisonSelection
         lock (_effectComparisonLock)
         {
             // A render or a frame posted by the playback ticker may finish after the user changes targets.
-            if (!ReferenceEquals(comparison.Target, _effectComparisonTarget)) return;
+            if (!ReferenceEquals(comparison.Target, _effectComparisonTarget))
+                return;
             ReplaceEffectComparisonFrames(comparison.Before, after);
             ComposeEffectComparisonImage();
         }
@@ -211,9 +234,14 @@ public partial class PlayerViewModel : IEffectComparisonSelection
         foreach (Ref<Bitmap> split in _comparisonSplits)
         {
             Bitmap bitmap = split.Value;
-            if (split.RefCount == 1 && bitmap.Width == like.Width && bitmap.Height == like.Height
-                && bitmap.ColorType == like.ColorType && bitmap.AlphaType == like.AlphaType
-                && bitmap.ColorSpace == like.ColorSpace)
+            if (
+                split.RefCount == 1
+                && bitmap.Width == like.Width
+                && bitmap.Height == like.Height
+                && bitmap.ColorType == like.ColorType
+                && bitmap.AlphaType == like.AlphaType
+                && bitmap.ColorSpace == like.ColorSpace
+            )
             {
                 return split;
             }
@@ -226,8 +254,9 @@ public partial class PlayerViewModel : IEffectComparisonSelection
             _comparisonSplits.RemoveAt(0);
         }
 
-        var created = Ref<Bitmap>.Create(new Bitmap(
-            like.Width, like.Height, like.ColorType, like.AlphaType, like.ColorSpace));
+        var created = Ref<Bitmap>.Create(
+            new Bitmap(like.Width, like.Height, like.ColorType, like.AlphaType, like.ColorSpace)
+        );
         _comparisonSplits.Add(created);
         return created;
     }
@@ -254,8 +283,8 @@ public partial class PlayerViewModel : IEffectComparisonSelection
     private void CountComparisonEdit(object? sender, EventArgs e) => Interlocked.Increment(ref _comparisonEditVersion);
 
     // A paused seek keeps the capture and its renderer; only a scene edit since the capture takes a new one.
-    private EffectComparisonCapture GetComparisonCapture(EffectComparisonTarget target)
-        => target.Capture is { } capture && capture.EditVersion == Volatile.Read(ref _comparisonEditVersion)
+    private EffectComparisonCapture GetComparisonCapture(EffectComparisonTarget target) =>
+        target.Capture is { } capture && capture.EditVersion == Volatile.Read(ref _comparisonEditVersion)
             ? capture
             : RefreshComparisonCapture(target);
 
@@ -268,41 +297,54 @@ public partial class PlayerViewModel : IEffectComparisonSelection
             Scene scene = Scene!;
             int editVersion = Volatile.Read(ref _comparisonEditVersion);
             var capture = SceneSnapshot.Capture(scene);
-            var gizmos = scene.Children.SelectMany(element => element.Objects).OfType<Scene3D>()
-                .Where(obj => obj.GizmoTarget.Value.HasValue
-                    || obj.GizmoLight.Value.HasValue
-                    || obj.ShowLightMarkers.Value)
-                .Select(obj => (
-                    Id: obj.Id.Value,
-                    Target: obj.GizmoTarget.Value,
-                    Mode: obj.GizmoMode.Value,
-                    Space: obj.GizmoSpace.Value,
-                    ShowLightMarkers: obj.ShowLightMarkers.Value,
-                    Light: obj.GizmoLight.Value))
+            var gizmos = scene
+                .Children.SelectMany(element => element.Objects)
+                .OfType<Scene3D>()
+                .Where(obj =>
+                    obj.GizmoTarget.Value.HasValue || obj.GizmoLight.Value.HasValue || obj.ShowLightMarkers.Value
+                )
+                .Select(obj =>
+                    (
+                        Id: obj.Id.Value,
+                        Target: obj.GizmoTarget.Value,
+                        Mode: obj.GizmoMode.Value,
+                        Space: obj.GizmoSpace.Value,
+                        ShowLightMarkers: obj.ShowLightMarkers.Value,
+                        Light: obj.GizmoLight.Value
+                    )
+                )
                 .ToArray();
-            return target.Capture = new(target, new Lazy<Scene>(() =>
-            {
-                Scene detached = SceneSnapshot.Materialize(capture);
-                foreach (var (id, gizmoTarget, mode, space, showLightMarkers, light) in gizmos)
+            return target.Capture = new(
+                target,
+                new Lazy<Scene>(() =>
                 {
-                    if (ReferenceScope.Find(detached, id) is Scene3D obj)
+                    Scene detached = SceneSnapshot.Materialize(capture);
+                    foreach (var (id, gizmoTarget, mode, space, showLightMarkers, light) in gizmos)
                     {
-                        obj.GizmoTarget.Value = gizmoTarget;
-                        obj.GizmoMode.Value = mode;
-                        obj.GizmoSpace.Value = space;
-                        obj.ShowLightMarkers.Value = showLightMarkers;
-                        obj.GizmoLight.Value = light;
+                        if (ReferenceScope.Find(detached, id) is Scene3D obj)
+                        {
+                            obj.GizmoTarget.Value = gizmoTarget;
+                            obj.GizmoMode.Value = mode;
+                            obj.GizmoSpace.Value = space;
+                            obj.ShowLightMarkers.Value = showLightMarkers;
+                            obj.GizmoLight.Value = light;
+                        }
                     }
-                }
 
-                return detached;
-            }), editVersion);
+                    return detached;
+                }),
+                editVersion
+            );
         }
         catch (Exception ex)
         {
             // Let the usual preview error handling report a capture failure on its next render.
-            return target.Capture = new(target, new Lazy<Scene>(
-                () => throw new InvalidOperationException("The comparison scene could not be captured.", ex)));
+            return target.Capture = new(
+                target,
+                new Lazy<Scene>(() =>
+                    throw new InvalidOperationException("The comparison scene could not be captured.", ex)
+                )
+            );
         }
     }
 
@@ -311,22 +353,32 @@ public partial class PlayerViewModel : IEffectComparisonSelection
         if (Interlocked.Exchange(ref target.CapturePending, 1) != 0)
             return;
 
-        Dispatcher.UIThread.Post(() =>
-        {
-            Interlocked.Exchange(ref target.CapturePending, 0);
-            if (ReferenceEquals(target, ComparisonTarget))
-                RefreshComparisonCapture(target);
-        }, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                Interlocked.Exchange(ref target.CapturePending, 0);
+                if (ReferenceEquals(target, ComparisonTarget))
+                    RefreshComparisonCapture(target);
+            },
+            DispatcherPriority.Background
+        );
     }
 
-    internal EffectComparisonRenderScene GetComparisonRenderScene(SceneRenderer preview, EffectComparisonCapture capture)
+    internal EffectComparisonRenderScene GetComparisonRenderScene(
+        SceneRenderer preview,
+        EffectComparisonCapture capture
+    )
     {
-        if (_comparisonRenderScene is { } current && ReferenceEquals(current.Capture, capture)
-            && ReferenceEquals(current.Preview, preview))
+        if (
+            _comparisonRenderScene is { } current
+            && ReferenceEquals(current.Capture, capture)
+            && ReferenceEquals(current.Preview, preview)
+        )
             return current;
 
         Scene scene = capture.Scene.Value;
-        var effect = ReferenceScope.Find(scene, capture.Target.EffectId) as FilterEffect
+        var effect =
+            ReferenceScope.Find(scene, capture.Target.EffectId) as FilterEffect
             ?? throw new InvalidOperationException("The compared effect could not be found in the captured scene.");
         ReleaseComparisonRenderer();
         var renderer = EditViewModel.CreatePreviewRenderer(scene, preview.OutputScale);

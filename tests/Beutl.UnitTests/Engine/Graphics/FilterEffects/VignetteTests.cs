@@ -59,7 +59,8 @@ public sealed class VignetteTests
             return half4(color);
         }
         """,
-        ShaderDescriptionKind.WholeSource);
+        ShaderDescriptionKind.WholeSource
+    );
 
     [Test]
     public void ZeroAmountPreservesRenderedPixels()
@@ -108,7 +109,10 @@ public sealed class VignetteTests
     {
         var effect = new Vignette { Amount = { Value = -100f } };
         (float[] before, float[] after) = FilterEffectTestHarness.RunOnSolidTarget(
-            effect, new SKColor(40, 100, 150, 96), s_square);
+            effect,
+            new SKColor(40, 100, 150, 96),
+            s_square
+        );
 
         Assert.Multiple(() =>
         {
@@ -116,15 +120,22 @@ public sealed class VignetteTests
             {
                 float center = ChannelAt(after, s_square, 32, 32, channel);
                 Assert.That(center, Is.EqualTo(ChannelAt(before, s_square, 32, 32, channel)));
-                Assert.That(ChannelAt(after, s_square, 16, 16, channel),
-                    Is.GreaterThan(center).And.LessThan(before[3]));
+                Assert.That(
+                    ChannelAt(after, s_square, 16, 16, channel),
+                    Is.GreaterThan(center).And.LessThan(before[3])
+                );
                 Assert.That(after[channel], Is.EqualTo(before[3]).And.GreaterThan(before[channel]));
             }
-            Assert.That(Enumerable.Range(0, after.Length / 4).All(pixel =>
-            {
-                int i = pixel * 4;
-                return after[i] <= after[i + 3] && after[i + 1] <= after[i + 3] && after[i + 2] <= after[i + 3];
-            }), Is.True);
+            Assert.That(
+                Enumerable
+                    .Range(0, after.Length / 4)
+                    .All(pixel =>
+                    {
+                        int i = pixel * 4;
+                        return after[i] <= after[i + 3] && after[i + 1] <= after[i + 3] && after[i + 2] <= after[i + 3];
+                    }),
+                Is.True
+            );
         });
     }
 
@@ -134,18 +145,25 @@ public sealed class VignetteTests
     {
         var effect = new Vignette { Amount = { Value = amount } };
         (float[] before, float[] after) = FilterEffectTestHarness.RunOnSolidTarget(
-            effect, new SKColor(230, 40, 20, 160), s_square);
+            effect,
+            new SKColor(230, 40, 20, 160),
+            s_square
+        );
         (_, float[] transparent) = FilterEffectTestHarness.RunOnSolidTarget(effect, SKColors.Transparent, s_square);
         var bounds = new Rect(10.25f, 20.5f, 65, 65);
         (ShaderDescription description, Rect output) = FilterEffectTestHarness.RecordShader(effect, bounds);
-        var input = new RenderHitTestInput(bounds, point => bounds.ContainsExclusive(point) && point.X >= bounds.Center.X);
-        bool Hit(float x, float y) => description.HitTest!.Value.Evaluate(
-            output, [input], [], new Point(bounds.X + x, bounds.Y + y));
+        var input = new RenderHitTestInput(bounds, point =>
+            bounds.ContainsExclusive(point) && point.X >= bounds.Center.X
+        );
+        bool Hit(float x, float y) =>
+            description.HitTest!.Value.Evaluate(output, [input], [], new Point(bounds.X + x, bounds.Y + y));
 
         Assert.Multiple(() =>
         {
-            Assert.That(after.Where((_, index) => index % 4 == 3),
-                Is.EqualTo(before.Where((_, index) => index % 4 == 3)));
+            Assert.That(
+                after.Where((_, index) => index % 4 == 3),
+                Is.EqualTo(before.Where((_, index) => index % 4 == 3))
+            );
             Assert.That(transparent, Is.All.Zero);
             Assert.That(output, Is.EqualTo(bounds));
             Assert.That(description.Kind, Is.EqualTo(ShaderDescriptionKind.WholeSource));
@@ -203,8 +221,10 @@ public sealed class VignetteTests
         Assert.Multiple(() =>
         {
             Assert.That(ChannelAt(rounded, s_square, 32, 12), Is.LessThan(ChannelAt(ellipse, s_square, 32, 12)));
-            Assert.That(ChannelAt(rounded, s_square, 12, 12),
-                Is.EqualTo(ChannelAt(ellipse, s_square, 12, 12)).Within(0.001f));
+            Assert.That(
+                ChannelAt(rounded, s_square, 12, 12),
+                Is.EqualTo(ChannelAt(ellipse, s_square, 12, 12)).Within(0.001f)
+            );
         });
     }
 
@@ -212,7 +232,12 @@ public sealed class VignetteTests
     [TestCase(100f)]
     public void MidpointStaysAtHalfStrengthAsFeatherChanges(float feather)
     {
-        var effect = new Vignette { Amount = { Value = 100f }, Midpoint = { Value = 40f }, Feather = { Value = feather } };
+        var effect = new Vignette
+        {
+            Amount = { Value = 100f },
+            Midpoint = { Value = 40f },
+            Feather = { Value = feather },
+        };
         float[] pixels = RenderWhite(effect, s_square);
         // This sample is 13 pixels from the center on both axes, or 40% of the way to the corner.
         Assert.That(ChannelAt(pixels, s_square, 19, 19), Is.EqualTo(0.5f).Within(0.002f));
@@ -258,8 +283,13 @@ public sealed class VignetteTests
 
         Assert.That(
             FilterEffectTestHarness.RunOnSolidTarget(effect, new SKColor(color.R, color.G, color.B), s_square).After,
-            Is.EqualTo(FilterEffectTestHarness.RunOnSolidTarget(shipped, new SKColor(color.R, color.G, color.B), s_square).After),
-            "the raster backend");
+            Is.EqualTo(
+                FilterEffectTestHarness
+                    .RunOnSolidTarget(shipped, new SKColor(color.R, color.G, color.B), s_square)
+                    .After
+            ),
+            "the raster backend"
+        );
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
@@ -334,7 +364,10 @@ public sealed class VignetteTests
     {
         // A tiny positive Midpoint must not divide 0 by 0 where the band starts. The 65 x 65 picture puts the center
         // on a pixel's center, at distance 0.
-        float[] pixels = RenderWhite(new Vignette { Midpoint = { Value = 1e-7f }, Feather = { Value = 100f } }, s_square);
+        float[] pixels = RenderWhite(
+            new Vignette { Midpoint = { Value = 1e-7f }, Feather = { Value = 100f } },
+            s_square
+        );
 
         Assert.Multiple(() =>
         {
@@ -371,8 +404,11 @@ public sealed class VignetteTests
         {
             foreach (ShaderUniformBinding uniform in actual.Uniforms)
             {
-                Assert.That(FilterEffectTestHarness.BindUniform(actual, uniform.Name, bounds).Floats,
-                    Is.EqualTo(FilterEffectTestHarness.BindUniform(clamped, uniform.Name, bounds).Floats), uniform.Name);
+                Assert.That(
+                    FilterEffectTestHarness.BindUniform(actual, uniform.Name, bounds).Floats,
+                    Is.EqualTo(FilterEffectTestHarness.BindUniform(clamped, uniform.Name, bounds).Floats),
+                    uniform.Name
+                );
             }
         });
     }
@@ -390,14 +426,16 @@ public sealed class VignetteTests
             Feather = { Value = 25f },
             Center = { Value = new RelativePoint(0.25f, 0.75f, RelativeUnit.Relative) },
         };
-        effect.Amount.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
+        effect.Amount.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
             {
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 60f } },
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = -60f } },
-            },
-        });
+                KeyFrames =
+                {
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 60f } },
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = -60f } },
+                },
+            }
+        );
         var json = CoreSerializer.SerializeToJsonObject(effect);
         var restored = (Vignette)CoreSerializer.DeserializeFromJsonObject(json, typeof(Vignette));
         using Vignette.Resource resource = restored.ToResource(new CompositionContext(MediaTime.FromSeconds(seconds)));
@@ -418,18 +456,19 @@ public sealed class VignetteTests
     {
         var size = new PixelSize(101, 61);
         var scene = new DrawableGroup();
-        scene.Children.Add(new RectShape
-        {
-            Width = { Value = 21 },
-            Height = { Value = 21 },
-            Fill = { Value = Brushes.Gray },
-        });
+        scene.Children.Add(
+            new RectShape
+            {
+                Width = { Value = 21 },
+                Height = { Value = 21 },
+                Fill = { Value = Brushes.Gray },
+            }
+        );
         using Drawable.Resource input = scene.ToResource(CompositionContext.Default);
         using Bitmap before = GoldenImageHarness.RenderAtScale(input, size, 1f, clearColor: Colors.White);
-        scene.Children.Add(new SourceBackdrop
-        {
-            FilterEffect = { Value = new Vignette { Amount = { Value = 100f } } },
-        });
+        scene.Children.Add(
+            new SourceBackdrop { FilterEffect = { Value = new Vignette { Amount = { Value = 100f } } } }
+        );
         using Drawable.Resource output = scene.ToResource(CompositionContext.Default);
         using Bitmap after = GoldenImageHarness.RenderAtScale(output, size, 1f, clearColor: Colors.White);
         ReadOnlySpan<ushort> source = before.GetPixelSpan<ushort>();
@@ -439,7 +478,15 @@ public sealed class VignetteTests
         {
             int center = ((size.Height / 2) * size.Width + size.Width / 2) * 4;
             Assert.That(pixels[center], Is.EqualTo(source[center]));
-            foreach ((int x, int y) in new[] { (0, 0), (size.Width - 1, 0), (0, size.Height - 1), (size.Width - 1, size.Height - 1) })
+            foreach (
+                (int x, int y) in new[]
+                {
+                    (0, 0),
+                    (size.Width - 1, 0),
+                    (0, size.Height - 1),
+                    (size.Width - 1, size.Height - 1),
+                }
+            )
             {
                 int index = (y * size.Width + x) * 4;
                 Assert.That((float)BitConverter.UInt16BitsToHalf(source[index]), Is.EqualTo(1f));
@@ -449,11 +496,18 @@ public sealed class VignetteTests
         }
     }
 
-    private static float[] RenderWhite(Vignette effect, PixelSize size)
-        => FilterEffectTestHarness.RunOnSolidTarget(effect, SKColors.White, size).After;
+    private static float[] RenderWhite(Vignette effect, PixelSize size) =>
+        FilterEffectTestHarness.RunOnSolidTarget(effect, SKColors.White, size).After;
 
-    private static Bitmap RenderPicture(FilterEffect effect, Brush.Resource? fill = null)
-        => FilteredShapeHarness.Render(s_picture, effect, fullBleed: true, surface: 400, targetDomain: s_picture, fill: fill);
+    private static Bitmap RenderPicture(FilterEffect effect, Brush.Resource? fill = null) =>
+        FilteredShapeHarness.Render(
+            s_picture,
+            effect,
+            fullBleed: true,
+            surface: 400,
+            targetDomain: s_picture,
+            fill: fill
+        );
 
     private static float[] RedFromCenterToCorner(Vignette effect)
     {
@@ -461,7 +515,8 @@ public sealed class VignetteTests
         return VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using Bitmap bitmap = RenderPicture(effect);
-            return Enumerable.Range(0, 11)
+            return Enumerable
+                .Range(0, 11)
                 .Select(step => ImageMetrics.ReadPixel(bitmap, 200 - 20 * step, 150 - 15 * step).Red)
                 .ToArray();
         });
@@ -469,49 +524,71 @@ public sealed class VignetteTests
 
     // Records Vignette as it shipped in preview.15 for settings within the properties' ranges.
     private static EffectItemSuffixCallbackFilterEffect ShippedVignette(
-        float amountPercent, float midpointPercent, float roundnessPercent, float featherPercent)
-        => new((context, _) =>
-        {
-            float amount = amountPercent / 100f;
-            float midpoint = midpointPercent / 100f;
-            float feather = featherPercent / 100f;
-            float roundness = roundnessPercent / 100f;
-            float halfWidth = MathF.Min(feather * 0.5f, MathF.Min(midpoint, 1f - midpoint));
-            var falloff = new Vector2(midpoint - halfWidth, midpoint + halfWidth);
-            float exponent = 2f + 6f * MathF.Max(-roundness, 0f);
-            float circularity = MathF.Max(roundness, 0f);
+        float amountPercent,
+        float midpointPercent,
+        float roundnessPercent,
+        float featherPercent
+    ) =>
+        new(
+            (context, _) =>
+            {
+                float amount = amountPercent / 100f;
+                float midpoint = midpointPercent / 100f;
+                float feather = featherPercent / 100f;
+                float roundness = roundnessPercent / 100f;
+                float halfWidth = MathF.Min(feather * 0.5f, MathF.Min(midpoint, 1f - midpoint));
+                var falloff = new Vector2(midpoint - halfWidth, midpoint + halfWidth);
+                float exponent = 2f + 6f * MathF.Max(-roundness, 0f);
+                float circularity = MathF.Max(roundness, 0f);
 
-            context.Shader(ShaderDescription.WholeSource(
-                s_shippedShader,
-                RenderBoundsContract.Identity,
-                bindings =>
-                {
-                    bindings.Uniform("amount", amount);
-                    bindings.Uniform("falloff", falloff);
-                    bindings.Uniform("exponent", exponent);
-                    bindings.Uniform("center", RelativePoint.Center, static (writer, center, execution) =>
-                    {
-                        Rect bounds = execution.OutputBounds;
-                        writer.Set(RasterShaderMapping.ToStagePixels(
-                            execution, bounds.Position + center.ToPixels(bounds.Size)));
-                    });
-                    bindings.Uniform("inverseRadii", (Circularity: circularity, Exponent: exponent), static (writer, shape, execution) =>
-                    {
-                        Rect bounds = execution.OutputBounds;
-                        var halfSize = Vector2.Max(new Vector2(bounds.Width, bounds.Height) * 0.5f, new Vector2(1e-6f));
-                        var circle = new Vector2(MathF.Max(halfSize.X, halfSize.Y));
-                        Vector2 axes = Vector2.Lerp(halfSize, circle, shape.Circularity);
-                        Vector2 corner = halfSize / axes;
-                        float cornerDistance = shape.Exponent == 2f
-                            ? corner.Length()
-                            : MathF.Pow(2f, 1f / shape.Exponent);
-                        writer.Set(new Vector2(1f) / (axes * (cornerDistance * execution.OutputPlacement.Scale.Value)));
-                    });
-                },
-                SKShaderTileMode.Decal,
-                hitTest: RenderHitTestContract.AnyInput));
-        });
+                context.Shader(
+                    ShaderDescription.WholeSource(
+                        s_shippedShader,
+                        RenderBoundsContract.Identity,
+                        bindings =>
+                        {
+                            bindings.Uniform("amount", amount);
+                            bindings.Uniform("falloff", falloff);
+                            bindings.Uniform("exponent", exponent);
+                            bindings.Uniform("center", RelativePoint.Center, static (writer, center, execution) =>
+                            {
+                                Rect bounds = execution.OutputBounds;
+                                writer.Set(
+                                    RasterShaderMapping.ToStagePixels(
+                                        execution,
+                                        bounds.Position + center.ToPixels(bounds.Size)
+                                    )
+                                );
+                            });
+                            bindings.Uniform(
+                                "inverseRadii",
+                                (Circularity: circularity, Exponent: exponent),
+                                static (writer, shape, execution) =>
+                                {
+                                    Rect bounds = execution.OutputBounds;
+                                    var halfSize = Vector2.Max(
+                                        new Vector2(bounds.Width, bounds.Height) * 0.5f,
+                                        new Vector2(1e-6f)
+                                    );
+                                    var circle = new Vector2(MathF.Max(halfSize.X, halfSize.Y));
+                                    Vector2 axes = Vector2.Lerp(halfSize, circle, shape.Circularity);
+                                    Vector2 corner = halfSize / axes;
+                                    float cornerDistance =
+                                        shape.Exponent == 2f ? corner.Length() : MathF.Pow(2f, 1f / shape.Exponent);
+                                    writer.Set(
+                                        new Vector2(1f)
+                                            / (axes * (cornerDistance * execution.OutputPlacement.Scale.Value))
+                                    );
+                                }
+                            );
+                        },
+                        SKShaderTileMode.Decal,
+                        hitTest: RenderHitTestContract.AnyInput
+                    )
+                );
+            }
+        );
 
-    private static float ChannelAt(float[] pixels, PixelSize size, int x, int y, int channel = 0)
-        => pixels[(y * size.Width + x) * 4 + channel];
+    private static float ChannelAt(float[] pixels, PixelSize size, int x, int y, int channel = 0) =>
+        pixels[(y * size.Width + x) * 4 + channel];
 }

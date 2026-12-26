@@ -214,15 +214,19 @@ public class ThemeRegistryTests
         ThemeRegistry.Register(builtin);
 
         Assert.That(ThemeRegistry.GetOwner(builtin), Is.Null);
-        Assert.That(
-            ThemeRegistry.GetOwner(new ThemeDescriptor("test.absent", "Absent", ThemeVariant.Dark)), Is.Null);
+        Assert.That(ThemeRegistry.GetOwner(new ThemeDescriptor("test.absent", "Absent", ThemeVariant.Dark)), Is.Null);
     }
 
     [Test]
     public void Register_RejectsSystemFollowingWithResourceUri()
     {
         var descriptor = new ThemeDescriptor(
-            "test.sys", "Sys", ThemeVariant.Default, new Uri("avares://test/x"), IsSystemFollowing: true);
+            "test.sys",
+            "Sys",
+            ThemeVariant.Default,
+            new Uri("avares://test/x"),
+            IsSystemFollowing: true
+        );
 
         Assert.Throws<ArgumentException>(() => ThemeRegistry.Register(descriptor));
         Assert.That(ThemeRegistry.Resolve("test.sys"), Is.Null);
@@ -307,16 +311,27 @@ public class ThemeRegistryTests
         }
 
         public override ThemeDescriptor GetThemeDescriptor() => _descriptor;
-        public override void OnApplied(ThemeApplyContext context) { AppliedCount++; LastApplied = context.Descriptor; }
+
+        public override void OnApplied(ThemeApplyContext context)
+        {
+            AppliedCount++;
+            LastApplied = context.Descriptor;
+        }
+
         public override void OnReverted() => RevertedCount++;
     }
 
     private sealed class ThrowingThemeExtension : ThemeExtension
     {
         private readonly ThemeDescriptor _descriptor;
-        public ThrowingThemeExtension(string id, string name) => _descriptor = new ThemeDescriptor(id, name, ThemeVariant.Dark);
+
+        public ThrowingThemeExtension(string id, string name) =>
+            _descriptor = new ThemeDescriptor(id, name, ThemeVariant.Dark);
+
         public override ThemeDescriptor GetThemeDescriptor() => _descriptor;
+
         public override void OnApplied(ThemeApplyContext context) => throw new InvalidOperationException("boom");
+
         public override void OnReverted() => throw new InvalidOperationException("boom");
     }
 
@@ -348,7 +363,12 @@ public class ThemeRegistryTests
     [Test]
     public void ResolveOrDefault_SkipsSystemFollowing_WhenDarkMissing()
     {
-        var system = new ThemeDescriptor(BuiltinThemeIds.System, "System", ThemeVariant.Default, IsSystemFollowing: true);
+        var system = new ThemeDescriptor(
+            BuiltinThemeIds.System,
+            "System",
+            ThemeVariant.Default,
+            IsSystemFollowing: true
+        );
         ThemeRegistry.Register(system);
 
         // System is the only theme, but it is system-following and must not be the fallback.

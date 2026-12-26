@@ -19,7 +19,8 @@ public sealed class OptionsDisplayItemHeaderPanel : Panel
         header.Measure(new Size(Math.Max(0, availableSize.Width - reserved), availableSize.Height));
         return new Size(
             header.DesiredSize.Width + reserved,
-            Math.Max(header.DesiredSize.Height, accessory.DesiredSize.Height));
+            Math.Max(header.DesiredSize.Height, accessory.DesiredSize.Height)
+        );
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -30,15 +31,20 @@ public sealed class OptionsDisplayItemHeaderPanel : Panel
         header.Arrange(new Rect(0, 0, header.DesiredSize.Width, finalSize.Height));
         // An accessory lower than a line of text is centered on the first one.
         double line = Math.Max(FirstLineHeight(header), accessory.DesiredSize.Height);
-        accessory.Arrange(new Rect(
-            header.DesiredSize.Width, (line - accessory.DesiredSize.Height) / 2,
-            accessory.DesiredSize.Width, accessory.DesiredSize.Height));
+        accessory.Arrange(
+            new Rect(
+                header.DesiredSize.Width,
+                (line - accessory.DesiredSize.Height) / 2,
+                accessory.DesiredSize.Width,
+                accessory.DesiredSize.Height
+            )
+        );
         return finalSize;
     }
 
     // The height of the header's first line of text, or of the whole header when it is not plain text.
-    private static double FirstLineHeight(Control header)
-        => header is ContentPresenter { Child: TextBlock { TextLayout.TextLines: [{ } first, ..] } }
+    private static double FirstLineHeight(Control header) =>
+        header is ContentPresenter { Child: TextBlock { TextLayout.TextLines: [{ } first, ..] } }
             ? first.Height
             : header.DesiredSize.Height;
 }

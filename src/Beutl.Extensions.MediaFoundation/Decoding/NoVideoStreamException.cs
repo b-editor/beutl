@@ -1,7 +1,9 @@
 ﻿#if MF_BUILD_IN
 namespace Beutl.Embedding.MediaFoundation.Decoding;
+
 #else
 namespace Beutl.Extensions.MediaFoundation.Decoding;
+
 #endif
 
 // Thrown when a file has no video stream at all, as opposed to a video stream that

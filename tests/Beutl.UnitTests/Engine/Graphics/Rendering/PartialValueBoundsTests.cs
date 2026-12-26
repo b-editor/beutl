@@ -16,14 +16,17 @@ public sealed class PartialValueBoundsTests
     private const int Height = 48;
 
     [Test]
-    public void A_group_past_the_frame_keeps_its_whole_size_for_what_follows_a_shadow()
-        => AssertFrameHoldsTheWholePicture(CreateShadowAndScript, 30, 50);
+    public void A_group_past_the_frame_keeps_its_whole_size_for_what_follows_a_shadow() =>
+        AssertFrameHoldsTheWholePicture(CreateShadowAndScript, 30, 50);
 
     // The part's left edge covers a quarter of its pixels.
     [Test]
-    public void A_dilated_group_past_the_frame_keeps_the_pixels_its_edge_covers_in_part()
-        => AssertFrameHoldsTheWholePicture(
-            static () => new Dilate { RadiusX = { Value = 2 }, RadiusY = { Value = 2 } }, 10.75f, 50.75f);
+    public void A_dilated_group_past_the_frame_keeps_the_pixels_its_edge_covers_in_part() =>
+        AssertFrameHoldsTheWholePicture(
+            static () => new Dilate { RadiusX = { Value = 2 }, RadiusY = { Value = 2 } },
+            10.75f,
+            50.75f
+        );
 
     private static void AssertFrameHoldsTheWholePicture(Func<FilterEffect> createEffect, params float[] positions)
     {
@@ -37,8 +40,10 @@ public sealed class PartialValueBoundsTests
             {
                 Rgba expected = ImageMetrics.ReadPixel(wide, x, y);
                 Rgba actual = ImageMetrics.ReadPixel(narrow, x, y);
-                largest = Math.Max(largest, Math.Max(
-                    Math.Abs(expected.Red - actual.Red), Math.Abs(expected.Alpha - actual.Alpha)));
+                largest = Math.Max(
+                    largest,
+                    Math.Max(Math.Abs(expected.Red - actual.Red), Math.Abs(expected.Alpha - actual.Alpha))
+                );
             }
         }
 
@@ -54,15 +59,17 @@ public sealed class PartialValueBoundsTests
         };
         foreach (float x in positions)
         {
-            group.Children.Add(new RectShape
-            {
-                AlignmentX = { Value = AlignmentX.Left },
-                AlignmentY = { Value = AlignmentY.Top },
-                Width = { Value = 30 },
-                Height = { Value = 20 },
-                Fill = { Value = Brushes.White },
-                Transform = { Value = new TranslateTransform(x, 10) },
-            });
+            group.Children.Add(
+                new RectShape
+                {
+                    AlignmentX = { Value = AlignmentX.Left },
+                    AlignmentY = { Value = AlignmentY.Top },
+                    Width = { Value = 30 },
+                    Height = { Value = 20 },
+                    Fill = { Value = Brushes.White },
+                    Transform = { Value = new TranslateTransform(x, 10) },
+                }
+            );
         }
 
         group.FilterEffect.Value = effect;
@@ -70,8 +77,13 @@ public sealed class PartialValueBoundsTests
         return RenderThread.Dispatcher.Invoke(() =>
         {
             using var renderer = new Renderer(
-                width, Height, RenderIntent.Preview, renderScale: 1, maxWorkingScale: float.PositiveInfinity,
-                surface: new CpuRenderTarget(width, Height));
+                width,
+                Height,
+                RenderIntent.Preview,
+                renderScale: 1,
+                maxWorkingScale: float.PositiveInfinity,
+                surface: new CpuRenderTarget(width, Height)
+            );
             renderer.Render(RendererTestSupport.CreateFrame(new PixelSize(width, Height), group));
             return renderer.Snapshot();
         });
@@ -80,12 +92,14 @@ public sealed class PartialValueBoundsTests
     private static FilterEffect CreateShadowAndScript()
     {
         var effects = new FilterEffectGroup();
-        effects.Children.Add(new DropShadow
-        {
-            Position = { Value = new Point(3, 3) },
-            Sigma = { Value = new Size(2, 2) },
-            Color = { Value = Colors.Red },
-        });
+        effects.Children.Add(
+            new DropShadow
+            {
+                Position = { Value = new Point(3, 3) },
+                Sigma = { Value = new Size(2, 2) },
+                Color = { Value = Colors.Red },
+            }
+        );
         var script = new SKSLScriptEffect();
         script.Script.Value = """
             uniform shader src;

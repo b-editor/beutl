@@ -15,9 +15,7 @@ public sealed class SkslBackendBudgetResolverTests
     [TestCase(GRBackend.Direct3D, "Portable")]
     [TestCase(GRBackend.Dawn, "Portable")]
     [TestCase(GRBackend.Unsupported, "Portable")]
-    public void Resolve_MapsBackendToStableCapabilityClass(
-        GRBackend backend,
-        string expected)
+    public void Resolve_MapsBackendToStableCapabilityClass(GRBackend backend, string expected)
     {
         SkslBackendBudget first = SkslBackendBudgetResolver.Resolve(backend);
         SkslBackendBudget second = SkslBackendBudgetResolver.Resolve(backend);
@@ -40,10 +38,12 @@ public sealed class SkslBackendBudgetResolverTests
             Assert.That(SkslBackendBudgetResolver.Resolve((GRBackend)int.MaxValue), Is.SameAs(portable));
             Assert.That(
                 SkslBackendBudgetResolver.Resolve(GRBackend.Vulkan).CapabilityClass,
-                Is.Not.EqualTo(portable.CapabilityClass));
+                Is.Not.EqualTo(portable.CapabilityClass)
+            );
             Assert.That(
                 SkslBackendBudgetResolver.Resolve(GRBackend.Metal).CapabilityClass,
-                Is.Not.EqualTo(portable.CapabilityClass));
+                Is.Not.EqualTo(portable.CapabilityClass)
+            );
         });
     }
 
@@ -77,21 +77,17 @@ public sealed class SkslBackendBudgetResolverTests
         SkslBackendBudget portable = CreateIdentityBudget(SkslBackendCapabilityClass.Portable);
         SkslBackendBudget vulkan = CreateIdentityBudget(SkslBackendCapabilityClass.Vulkan);
         SkslBackendBudget metal = CreateIdentityBudget(SkslBackendCapabilityClass.Metal);
-        ShaderDescription description = ShaderDescription.CurrentPixel(
-            "half4 apply(half4 color) { return color; }");
+        ShaderDescription description = ShaderDescription.CurrentPixel("half4 apply(half4 color) { return color; }");
         SkslMergedProgram portableProgram = SkslSnippetMerger.MergeAndSplit([description], portable).Single();
         SkslMergedProgram vulkanProgram = SkslSnippetMerger.MergeAndSplit([description], vulkan).Single();
         SkslMergedProgram metalProgram = SkslSnippetMerger.MergeAndSplit([description], metal).Single();
         var contextIdentity = new RenderCacheDeviceContextIdentity("device", "context");
         ProgramCacheContextKey portableContext = SkRuntimeEffectProgramCache.CreateContextKey(
             contextIdentity,
-            portable);
-        ProgramCacheContextKey vulkanContext = SkRuntimeEffectProgramCache.CreateContextKey(
-            contextIdentity,
-            vulkan);
-        ProgramCacheContextKey metalContext = SkRuntimeEffectProgramCache.CreateContextKey(
-            contextIdentity,
-            metal);
+            portable
+        );
+        ProgramCacheContextKey vulkanContext = SkRuntimeEffectProgramCache.CreateContextKey(contextIdentity, vulkan);
+        ProgramCacheContextKey metalContext = SkRuntimeEffectProgramCache.CreateContextKey(contextIdentity, metal);
 
         Assert.Multiple(() =>
         {
@@ -107,12 +103,13 @@ public sealed class SkslBackendBudgetResolverTests
         });
     }
 
-    private static SkslBackendBudget CreateIdentityBudget(SkslBackendCapabilityClass capabilityClass)
-        => new(
+    private static SkslBackendBudget CreateIdentityBudget(SkslBackendCapabilityClass capabilityClass) =>
+        new(
             capabilityClass,
             maxStages: 16,
             maxUniformVectors: 128,
             maxSamplers: 16,
             maxSourceBytes: 64 * 1024,
-            maxProgramTokens: 16 * 1024);
+            maxProgramTokens: 16 * 1024
+        );
 }

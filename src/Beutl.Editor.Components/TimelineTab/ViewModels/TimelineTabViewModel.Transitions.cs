@@ -17,16 +17,22 @@ public sealed partial class TimelineTabViewModel
     // Subscribed before any element view model, whose refreshes run later on the UI dispatcher.
     private void InitializeTransitionParticipants()
     {
-        Observable.FromEventPattern(h => Scene.Edited += h, h => Scene.Edited -= h)
+        Observable
+            .FromEventPattern(h => Scene.Edited += h, h => Scene.Edited -= h)
             .Select(_ => Unit.Default)
-            .Merge(Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
-                    h => Scene.Children.CollectionChanged += h,
-                    h => Scene.Children.CollectionChanged -= h)
-                .Select(_ => Unit.Default))
+            .Merge(
+                Observable
+                    .FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                        h => Scene.Children.CollectionChanged += h,
+                        h => Scene.Children.CollectionChanged -= h
+                    )
+                    .Select(_ => Unit.Default)
+            )
             .Subscribe(_ =>
             {
                 _transitionParticipants = null;
-                if (_transitionUpdateQueued || _isDisposed) return;
+                if (_transitionUpdateQueued || _isDisposed)
+                    return;
                 _transitionUpdateQueued = true;
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -43,7 +49,8 @@ public sealed partial class TimelineTabViewModel
     // (and quadratic event unsubscription on close).
     private void UpdateTransitionParts()
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
         foreach (ElementViewModel element in RealizedElementsSnapshot())
             element.UpdateTransitionParts();
     }

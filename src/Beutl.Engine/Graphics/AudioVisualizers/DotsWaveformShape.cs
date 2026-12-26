@@ -36,7 +36,8 @@ public sealed partial class DotsWaveformShape : WaveformShape
             Brush.Resource fill = context.Fill;
 
             int barCount = mins.Length;
-            if (barCount == 0) return;
+            if (barCount == 0)
+                return;
 
             float width = (float)bounds.Width;
             float height = (float)bounds.Height;

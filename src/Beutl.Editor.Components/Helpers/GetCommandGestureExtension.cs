@@ -29,7 +29,8 @@ public class GetCommandGestureExtension : MarkupExtension
         if (t?.TargetObject is not StyledElement styledElement)
             return null!;
 
-        return styledElement.GetObservable(StyledElement.DataContextProperty)
+        return styledElement
+            .GetObservable(StyledElement.DataContextProperty)
             .Select(dataContext =>
             {
                 ViewExtension? viewExtension = null;

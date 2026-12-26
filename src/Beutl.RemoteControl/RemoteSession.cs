@@ -7,8 +7,12 @@ namespace Beutl.RemoteControl;
 
 // Called in arrival order on the session's reader, which waits until the handler first awaits; long work belongs
 // after an await.
-public delegate Task<JsonElement?> RemoteRequestHandler(RemoteSession session, string method, JsonElement? parameters,
-    CancellationToken cancellationToken);
+public delegate Task<JsonElement?> RemoteRequestHandler(
+    RemoteSession session,
+    string method,
+    JsonElement? parameters,
+    CancellationToken cancellationToken
+);
 
 public delegate void RemoteNotificationHandler(RemoteSession session, string method, JsonElement? parameters);
 
@@ -26,10 +30,7 @@ public sealed class RemoteMessageTooLargeException(int size)
 // The session ended before a response arrived. Its requests may or may not have run on the peer.
 public sealed class RemoteSessionClosedException(string message) : Exception(message);
 
-internal sealed record RemoteSessionOptions(
-    TimeSpan ResumeWindow,
-    int MaxUnackedMessages,
-    TimeSpan AckDelay)
+internal sealed record RemoteSessionOptions(TimeSpan ResumeWindow, int MaxUnackedMessages, TimeSpan AckDelay)
 {
     internal const int AckEvery = 32;
 }
@@ -54,6 +55,7 @@ public sealed class RemoteSession
     private long _nextRequestId;
     private bool _closed;
     private IReadOnlyList<string> _capabilities = [];
+
     // Bodies in the order they were accepted, from whichever link. One reader dispatches them, so a move to another
     // link cannot let a later message overtake an earlier one.
     private readonly System.Threading.Channels.Channel<JsonElement> _dispatch =
@@ -74,17 +76,45 @@ public sealed class RemoteSession
     // The other device's long-term key.
     public RemotePublicKey Peer { get; }
 
-    public bool IsConnected { get { lock (_gate) return _link is not null; } }
+    public bool IsConnected
+    {
+        get
+        {
+            lock (_gate)
+                return _link is not null;
+        }
+    }
 
-    public bool IsClosed { get { lock (_gate) return _closed; } }
+    public bool IsClosed
+    {
+        get
+        {
+            lock (_gate)
+                return _closed;
+        }
+    }
 
-    public bool IsDirect { get { lock (_gate) return _link?.IsDirect ?? false; } }
+    public bool IsDirect
+    {
+        get
+        {
+            lock (_gate)
+                return _link?.IsDirect ?? false;
+        }
+    }
 
     public bool IsInitialized { get; private set; }
 
     public int ProtocolVersion { get; private set; }
 
-    public IReadOnlyList<string> Capabilities { get { lock (_gate) return _capabilities; } }
+    public IReadOnlyList<string> Capabilities
+    {
+        get
+        {
+            lock (_gate)
+                return _capabilities;
+        }
+    }
 
     public RemotePeerInfo? PeerInfo { get; private set; }
 
@@ -98,9 +128,23 @@ public sealed class RemoteSession
     // The session ended for good. Requests in flight have failed with RemoteSessionClosedException.
     public event EventHandler<string?>? Closed;
 
-    internal long Received { get { lock (_gate) return _received; } }
+    internal long Received
+    {
+        get
+        {
+            lock (_gate)
+                return _received;
+        }
+    }
 
-    internal int UnacknowledgedCount { get { lock (_gate) return _unacked.Count; } }
+    internal int UnacknowledgedCount
+    {
+        get
+        {
+            lock (_gate)
+                return _unacked.Count;
+        }
+    }
 
     internal Func<RemoteSession, RemoteInitializeParams, RemoteInitializeResult>? Initialize { get; set; }
 
@@ -108,14 +152,19 @@ public sealed class RemoteSession
 
     internal static string NewId() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
 
-    public async Task<JsonElement> RequestAsync(string method, JsonElement? parameters, CancellationToken cancellationToken = default)
+    public async Task<JsonElement> RequestAsync(
+        string method,
+        JsonElement? parameters,
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         long id = Interlocked.Increment(ref _nextRequestId);
         var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_gate)
         {
-            if (_closed) throw new RemoteSessionClosedException("The session has closed.");
+            if (_closed)
+                throw new RemoteSessionClosedException("The session has closed.");
             _pending[id] = completion;
         }
         try
@@ -130,14 +179,19 @@ public sealed class RemoteSession
         }
         finally
         {
-            lock (_gate) _pending.Remove(id);
+            lock (_gate)
+                _pending.Remove(id);
         }
     }
 
-    public async Task<TResult> RequestAsync<TParams, TResult>(string method, TParams parameters,
-        CancellationToken cancellationToken = default)
+    public async Task<TResult> RequestAsync<TParams, TResult>(
+        string method,
+        TParams parameters,
+        CancellationToken cancellationToken = default
+    )
     {
-        JsonElement result = await RequestAsync(method, RemoteJson.ToElement(parameters), cancellationToken).ConfigureAwait(false);
+        JsonElement result = await RequestAsync(method, RemoteJson.ToElement(parameters), cancellationToken)
+            .ConfigureAwait(false);
         return result.Deserialize<TResult>(RemoteJson.Options)
             ?? throw new RemoteRpcException(RemoteErrorCodes.InternalError, $"{method} returned null.");
     }
@@ -146,7 +200,8 @@ public sealed class RemoteSession
     {
         lock (_gate)
         {
-            if (_closed) return;
+            if (_closed)
+                return;
         }
         Send(JsonRpc.Notification(method, parameters));
     }
@@ -154,7 +209,8 @@ public sealed class RemoteSession
     // Skips the serialization once the session has closed.
     public void NotifyAs<TParams>(string method, TParams parameters)
     {
-        if (IsClosed) return;
+        if (IsClosed)
+            return;
         Notify(method, RemoteJson.ToElement(parameters));
     }
 
@@ -164,21 +220,38 @@ public sealed class RemoteSession
     internal async Task InitializeClientAsync(RemoteInitializeParams parameters, CancellationToken cancellationToken)
     {
         var result = await RequestAsync<RemoteInitializeParams, RemoteInitializeResult>(
-            RemoteProtocol.InitializeMethod, parameters, cancellationToken).ConfigureAwait(false);
-        if (result.ProtocolVersion < parameters.MinProtocolVersion || result.ProtocolVersion > parameters.ProtocolVersion)
-            throw new RemoteProtocolException($"The host chose protocol version {result.ProtocolVersion}, which this client does not speak.");
-        Initialized(result with { Capabilities = result.Capabilities.Where(parameters.Capabilities.Contains).ToArray() }, result.Host);
+                RemoteProtocol.InitializeMethod,
+                parameters,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        if (
+            result.ProtocolVersion < parameters.MinProtocolVersion
+            || result.ProtocolVersion > parameters.ProtocolVersion
+        )
+            throw new RemoteProtocolException(
+                $"The host chose protocol version {result.ProtocolVersion}, which this client does not speak."
+            );
+        Initialized(
+            result with
+            {
+                Capabilities = result.Capabilities.Where(parameters.Capabilities.Contains).ToArray(),
+            },
+            result.Host
+        );
     }
 
     internal void ResetInitialization()
     {
         IsInitialized = false;
-        lock (_gate) _capabilities = [];
+        lock (_gate)
+            _capabilities = [];
     }
 
     internal void Initialized(RemoteInitializeResult result, RemotePeerInfo peer)
     {
-        lock (_gate) _capabilities = result.Capabilities;
+        lock (_gate)
+            _capabilities = result.Capabilities;
         ProtocolVersion = result.ProtocolVersion;
         PeerInfo = peer;
         IsInitialized = true;
@@ -213,7 +286,8 @@ public sealed class RemoteSession
                 link.Post(message with { Ack = _received });
             _unackedReceived = 0;
         }
-        if (previous is not null) _ = previous.DisposeAsync().AsTask();
+        if (previous is not null)
+            _ = previous.DisposeAsync().AsTask();
         _ = PumpAsync(link);
     }
 
@@ -226,7 +300,8 @@ public sealed class RemoteSession
             link = _link;
             _link = null;
         }
-        if (link is not null) await link.DisposeAsync().ConfigureAwait(false);
+        if (link is not null)
+            await link.DisposeAsync().ConfigureAwait(false);
     }
 
     // With expiry, closes only while that expiry is still the current one: a resume in the meantime keeps the session.
@@ -237,11 +312,13 @@ public sealed class RemoteSession
         CancellationTokenSource[] incoming;
         lock (_gate)
         {
-            if (_closed || (expiry is not null && _expiry != expiry)) return Task.CompletedTask;
+            if (_closed || (expiry is not null && _expiry != expiry))
+                return Task.CompletedTask;
             _closed = true;
             link = _link;
             _link = null;
-            if (notifyPeer) link?.Post(new RemoteCloseMessage(reason));
+            if (notifyPeer)
+                link?.Post(new RemoteCloseMessage(reason));
             pending = [.. _pending.Values];
             incoming = [.. _incoming.Values];
             _pending.Clear();
@@ -251,11 +328,18 @@ public sealed class RemoteSession
             _expiry = null;
             _dispatch.Writer.TryComplete();
         }
-        var error = new RemoteSessionClosedException(reason is null ? "The session has closed." : $"The session has closed: {reason}");
-        foreach (var completion in pending) completion.TrySetException(error);
-        foreach (var cancellation in incoming) Cancel(cancellation);
+        var error = new RemoteSessionClosedException(
+            reason is null ? "The session has closed." : $"The session has closed: {reason}"
+        );
+        foreach (var completion in pending)
+            completion.TrySetException(error);
+        foreach (var cancellation in incoming)
+            Cancel(cancellation);
         Task closing = link?.CloseAsync(TimeSpan.FromSeconds(2)) ?? Task.CompletedTask;
-        try { Closed?.Invoke(this, reason); }
+        try
+        {
+            Closed?.Invoke(this, reason);
+        }
         catch (Exception)
         {
             // A subscriber's failure must not keep the session half closed.
@@ -266,11 +350,13 @@ public sealed class RemoteSession
     private void Send(JsonElement body)
     {
         int size = RemoteJson.Utf8Length(body);
-        if (size > RemoteProtocol.MaxMessageBytes) throw new RemoteMessageTooLargeException(size);
+        if (size > RemoteProtocol.MaxMessageBytes)
+            throw new RemoteMessageTooLargeException(size);
         bool overflow;
         lock (_gate)
         {
-            if (_closed) return;
+            if (_closed)
+                return;
             var message = new RemoteDataMessage(++_sent, _received, body);
             _unacked.Enqueue(message);
             _unackedReceived = 0;
@@ -279,7 +365,8 @@ public sealed class RemoteSession
         }
         // The peer has been away so long that keeping everything for it would grow without bound. Ending the session
         // makes the client start a new one and fetch the state again.
-        if (overflow) _ = CloseCoreAsync("Too many unacknowledged messages.", notifyPeer: true);
+        if (overflow)
+            _ = CloseCoreAsync("Too many unacknowledged messages.", notifyPeer: true);
     }
 
     private void DropAcknowledged(long ack)
@@ -299,12 +386,14 @@ public sealed class RemoteSession
                 bool notifyPeer = false;
                 lock (_gate)
                 {
-                    if (_link != link) return;
+                    if (_link != link)
+                        return;
                     switch (message)
                     {
                         case RemoteDataMessage data:
                             Acknowledge(data.Ack);
-                            if (data.Seq <= _received) break;
+                            if (data.Seq <= _received)
+                                break;
                             if (data.Seq != _received + 1)
                                 throw new RemoteProtocolException($"Expected message {_received + 1}, got {data.Seq}.");
                             _received = data.Seq;
@@ -327,7 +416,9 @@ public sealed class RemoteSession
                             closeReason = peerClose.Reason;
                             break;
                         default:
-                            throw new RemoteProtocolException($"Unexpected {message.GetType().Name} on an open session.");
+                            throw new RemoteProtocolException(
+                                $"Unexpected {message.GetType().Name} on an open session."
+                            );
                     }
                 }
                 if (close)
@@ -349,7 +440,8 @@ public sealed class RemoteSession
 
     private void Acknowledge(long ack)
     {
-        if (ack > _sent) throw new RemoteProtocolException("The peer acknowledged messages that were never sent.");
+        if (ack > _sent)
+            throw new RemoteProtocolException("The peer acknowledged messages that were never sent.");
         DropAcknowledged(ack);
     }
 
@@ -361,7 +453,8 @@ public sealed class RemoteSession
             _unackedReceived = 0;
             return;
         }
-        if (_ackScheduled) return;
+        if (_ackScheduled)
+            return;
         _ackScheduled = true;
         _ = FlushAckAsync();
     }
@@ -372,7 +465,8 @@ public sealed class RemoteSession
         lock (_gate)
         {
             _ackScheduled = false;
-            if (_unackedReceived == 0 || _link is null) return;
+            if (_unackedReceived == 0 || _link is null)
+                return;
             _link.Post(new RemoteAckMessage(_received));
             _unackedReceived = 0;
         }
@@ -392,13 +486,18 @@ public sealed class RemoteSession
                     _expiry = expiry = new CancellationTokenSource();
             }
         }
-        if (expiry is not null) _ = ExpireAsync(expiry);
-        try { await link.DisposeAsync().ConfigureAwait(false); }
+        if (expiry is not null)
+            _ = ExpireAsync(expiry);
+        try
+        {
+            await link.DisposeAsync().ConfigureAwait(false);
+        }
         catch (Exception)
         {
             // The link is gone either way.
         }
-        if (lost) RaiseDisconnected();
+        if (lost)
+            RaiseDisconnected();
     }
 
     // Tells the application the session has no link, unless one was attached again meanwhile.
@@ -406,9 +505,13 @@ public sealed class RemoteSession
     {
         lock (_gate)
         {
-            if (_link is not null || _closed) return;
+            if (_link is not null || _closed)
+                return;
         }
-        try { Disconnected?.Invoke(this, EventArgs.Empty); }
+        try
+        {
+            Disconnected?.Invoke(this, EventArgs.Empty);
+        }
         catch (Exception)
         {
             // A subscriber's failure must not stop the session from waiting for a resume.
@@ -417,8 +520,14 @@ public sealed class RemoteSession
 
     private async Task ExpireAsync(CancellationTokenSource expiry)
     {
-        try { await Task.Delay(_options.ResumeWindow, expiry.Token).ConfigureAwait(false); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            await Task.Delay(_options.ResumeWindow, expiry.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         await CloseCoreAsync("The client did not come back.", notifyPeer: false, expiry).ConfigureAwait(false);
     }
 
@@ -429,8 +538,12 @@ public sealed class RemoteSession
         {
             Interlocked.Decrement(ref _queued);
             // What was queued before a close, such as a revocation, never reaches the handlers; it is only drained.
-            if (IsClosed) continue;
-            try { Dispatch(body); }
+            if (IsClosed)
+                continue;
+            try
+            {
+                Dispatch(body);
+            }
             catch (Exception)
             {
                 // Handlers report their own failures; one message must not stop the rest.
@@ -440,8 +553,12 @@ public sealed class RemoteSession
 
     private void Dispatch(JsonElement body)
     {
-        if (body.ValueKind != JsonValueKind.Object
-            || !body.TryGetProperty("jsonrpc", out var version) || version.ValueKind != JsonValueKind.String || version.GetString() != "2.0")
+        if (
+            body.ValueKind != JsonValueKind.Object
+            || !body.TryGetProperty("jsonrpc", out var version)
+            || version.ValueKind != JsonValueKind.String
+            || version.GetString() != "2.0"
+        )
         {
             Send(JsonRpc.Error(null, RemoteErrorCodes.InvalidRequest, "Not a JSON-RPC 2.0 object."));
             return;
@@ -452,7 +569,8 @@ public sealed class RemoteSession
         {
             if (methodElement.ValueKind != JsonValueKind.String)
             {
-                if (hasId) Send(JsonRpc.Error(id, RemoteErrorCodes.InvalidRequest, "The method is not a string."));
+                if (hasId)
+                    Send(JsonRpc.Error(id, RemoteErrorCodes.InvalidRequest, "The method is not a string."));
                 return;
             }
             string method = methodElement.GetString()!;
@@ -476,16 +594,23 @@ public sealed class RemoteSession
         if (hasId && id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out long responseId))
         {
             TaskCompletionSource<JsonElement>? completion;
-            lock (_gate) _pending.Remove(responseId, out completion);
-            if (completion is null) return;
+            lock (_gate)
+                _pending.Remove(responseId, out completion);
+            if (completion is null)
+                return;
             if (body.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object)
             {
                 RemoteRpcError? parsed = null;
-                try { parsed = error.Deserialize<RemoteRpcError>(RemoteJson.Options); }
+                try
+                {
+                    parsed = error.Deserialize<RemoteRpcError>(RemoteJson.Options);
+                }
                 catch (JsonException) { }
-                completion.TrySetException(parsed is null
-                    ? new RemoteRpcException(RemoteErrorCodes.InternalError, "The peer sent a malformed error.")
-                    : new RemoteRpcException(parsed.Code, parsed.Message, parsed.Data));
+                completion.TrySetException(
+                    parsed is null
+                        ? new RemoteRpcException(RemoteErrorCodes.InternalError, "The peer sent a malformed error.")
+                        : new RemoteRpcException(parsed.Code, parsed.Message, parsed.Data)
+                );
             }
             else if (body.TryGetProperty("result", out var result))
             {
@@ -493,7 +618,12 @@ public sealed class RemoteSession
             }
             else
             {
-                completion.TrySetException(new RemoteRpcException(RemoteErrorCodes.InternalError, "The peer sent a response with neither result nor error."));
+                completion.TrySetException(
+                    new RemoteRpcException(
+                        RemoteErrorCodes.InternalError,
+                        "The peer sent a response with neither result nor error."
+                    )
+                );
             }
         }
     }
@@ -501,7 +631,10 @@ public sealed class RemoteSession
     // A request can finish and dispose its source between the lookup and the cancel.
     private static void Cancel(CancellationTokenSource? cancellation)
     {
-        try { cancellation?.Cancel(); }
+        try
+        {
+            cancellation?.Cancel();
+        }
         catch (Exception)
         {
             // Disposed meanwhile, or a callback threw; neither may stop the other cancellations.
@@ -515,14 +648,19 @@ public sealed class RemoteSession
             if (parameters is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("id", out var id))
             {
                 CancellationTokenSource? cancellation;
-                lock (_gate) _incoming.TryGetValue(id.GetRawText(), out cancellation);
+                lock (_gate)
+                    _incoming.TryGetValue(id.GetRawText(), out cancellation);
                 Cancel(cancellation);
             }
             return;
         }
         // Before initialize, the host does not know which features the client may use.
-        if (_isHost && !IsInitialized) return;
-        try { NotificationHandler?.Invoke(this, method, parameters); }
+        if (_isHost && !IsInitialized)
+            return;
+        try
+        {
+            NotificationHandler?.Invoke(this, method, parameters);
+        }
         catch (Exception)
         {
             // A notification has no response to carry the failure; the handler logs its own errors.
@@ -553,7 +691,8 @@ public sealed class RemoteSession
         bool duplicate;
         lock (_gate)
         {
-            if (_closed) return;
+            if (_closed)
+                return;
             duplicate = !_incoming.TryAdd(key, cancellation);
         }
         if (duplicate)
@@ -583,7 +722,8 @@ public sealed class RemoteSession
         finally
         {
             lock (_gate)
-                if (_incoming.TryGetValue(key, out var current) && current == cancellation) _incoming.Remove(key);
+                if (_incoming.TryGetValue(key, out var current) && current == cancellation)
+                    _incoming.Remove(key);
         }
         // A result, or an error's message and data, can be too large to send; the caller then gets a small error.
         if (RemoteJson.Utf8Length(response) > RemoteProtocol.MaxMessageBytes)
@@ -596,8 +736,14 @@ public sealed class RemoteSession
         if (IsInitialized)
             return JsonRpc.Error(id, RemoteErrorCodes.InvalidRequest, "The session is already initialized.");
         RemoteInitializeParams? request;
-        try { request = RemoteJson.FromElement<RemoteInitializeParams>(parameters); }
-        catch (JsonException) { request = null; }
+        try
+        {
+            request = RemoteJson.FromElement<RemoteInitializeParams>(parameters);
+        }
+        catch (JsonException)
+        {
+            request = null;
+        }
         if (request is null)
             return JsonRpc.Error(id, RemoteErrorCodes.InvalidParams, "initialize needs RemoteInitializeParams.");
         if (Initialize is not { } initialize)
@@ -616,51 +762,59 @@ public sealed class RemoteSession
     // Builds JSON-RPC 2.0 objects. A result is written even when it is null, which the specification requires.
     private static class JsonRpc
     {
-        internal static JsonElement Request(long id, string method, JsonElement? parameters) => Write(writer =>
-        {
-            writer.WriteNumber("id", id);
-            writer.WriteString("method", method);
-            if (parameters is { } value)
+        internal static JsonElement Request(long id, string method, JsonElement? parameters) =>
+            Write(writer =>
             {
-                writer.WritePropertyName("params");
-                value.WriteTo(writer);
-            }
-        });
+                writer.WriteNumber("id", id);
+                writer.WriteString("method", method);
+                if (parameters is { } value)
+                {
+                    writer.WritePropertyName("params");
+                    value.WriteTo(writer);
+                }
+            });
 
-        internal static JsonElement Notification(string method, JsonElement? parameters) => Write(writer =>
-        {
-            writer.WriteString("method", method);
-            if (parameters is { } value)
+        internal static JsonElement Notification(string method, JsonElement? parameters) =>
+            Write(writer =>
             {
-                writer.WritePropertyName("params");
-                value.WriteTo(writer);
-            }
-        });
+                writer.WriteString("method", method);
+                if (parameters is { } value)
+                {
+                    writer.WritePropertyName("params");
+                    value.WriteTo(writer);
+                }
+            });
 
-        internal static JsonElement Result(JsonElement id, JsonElement? result) => Write(writer =>
-        {
-            writer.WritePropertyName("id");
-            id.WriteTo(writer);
-            writer.WritePropertyName("result");
-            if (result is { } value) value.WriteTo(writer);
-            else writer.WriteNullValue();
-        });
-
-        internal static JsonElement Error(JsonElement? id, int code, string message, JsonElement? data = null) => Write(writer =>
-        {
-            writer.WritePropertyName("id");
-            if (id is { } value) value.WriteTo(writer);
-            else writer.WriteNullValue();
-            writer.WriteStartObject("error");
-            writer.WriteNumber("code", code);
-            writer.WriteString("message", message);
-            if (data is { } extra)
+        internal static JsonElement Result(JsonElement id, JsonElement? result) =>
+            Write(writer =>
             {
-                writer.WritePropertyName("data");
-                extra.WriteTo(writer);
-            }
-            writer.WriteEndObject();
-        });
+                writer.WritePropertyName("id");
+                id.WriteTo(writer);
+                writer.WritePropertyName("result");
+                if (result is { } value)
+                    value.WriteTo(writer);
+                else
+                    writer.WriteNullValue();
+            });
+
+        internal static JsonElement Error(JsonElement? id, int code, string message, JsonElement? data = null) =>
+            Write(writer =>
+            {
+                writer.WritePropertyName("id");
+                if (id is { } value)
+                    value.WriteTo(writer);
+                else
+                    writer.WriteNullValue();
+                writer.WriteStartObject("error");
+                writer.WriteNumber("code", code);
+                writer.WriteString("message", message);
+                if (data is { } extra)
+                {
+                    writer.WritePropertyName("data");
+                    extra.WriteTo(writer);
+                }
+                writer.WriteEndObject();
+            });
 
         private static JsonElement Write(Action<Utf8JsonWriter> members)
         {

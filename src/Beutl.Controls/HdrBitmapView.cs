@@ -23,8 +23,10 @@ namespace Beutl.Controls;
 /// </summary>
 public partial class HdrBitmapView : NativeControlHost
 {
-    internal static readonly DirectProperty<HdrBitmapView, Size?> SourceSizeProperty =
-        AvaloniaProperty.RegisterDirect<HdrBitmapView, Size?>(nameof(SourceSize), view => view.SourceSize);
+    internal static readonly DirectProperty<HdrBitmapView, Size?> SourceSizeProperty = AvaloniaProperty.RegisterDirect<
+        HdrBitmapView,
+        Size?
+    >(nameof(SourceSize), view => view.SourceSize);
 
     private VulkanSwapchainRenderer? _renderer;
     private Ref<BtlBitmap>? _clonedSource;
@@ -39,6 +41,7 @@ public partial class HdrBitmapView : NativeControlHost
     private IntPtr _macOSView;
     private IntPtr _macOSScreenColorSpace;
     private PreviewGamutMapping _displayGamut;
+
     // Whether the macOS screen the view is on can show HDR, which decides what Auto stands for there. A view without a
     // screen yet counts as on one that can.
     private bool _screenShowsHdr = true;
@@ -93,7 +96,8 @@ public partial class HdrBitmapView : NativeControlHost
             : ToneMapping;
 
     // The part of the view the frame takes.
-    internal Rect FrameRegion => FrameRect is { } frame ? frame.Intersect(new Rect(Bounds.Size)) : new Rect(Bounds.Size);
+    internal Rect FrameRegion =>
+        FrameRect is { } frame ? frame.Intersect(new Rect(Bounds.Size)) : new Rect(Bounds.Size);
 
     protected override void OnAttachedToLogicalTree(LogicalTreeAttachmentEventArgs e)
     {
@@ -208,10 +212,12 @@ public partial class HdrBitmapView : NativeControlHost
 
             QueueOverlay();
         }
-        else if (change.Property == ToneMappingExposureProperty ||
-                 change.Property == DisplayPeakLuminanceProperty ||
-                 change.Property == StretchProperty ||
-                 change.Property == InterpolationModeProperty)
+        else if (
+            change.Property == ToneMappingExposureProperty
+            || change.Property == DisplayPeakLuminanceProperty
+            || change.Property == StretchProperty
+            || change.Property == InterpolationModeProperty
+        )
         {
             // Presents the frame again, so a paused preview follows too.
             RequestRender();
@@ -256,9 +262,7 @@ public partial class HdrBitmapView : NativeControlHost
     private void ResizeRendererAndDraw(VulkanSwapchainRenderer renderer)
     {
         var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
-        renderer.Resize(
-            (uint)(Bounds.Width * scaling),
-            (uint)(Bounds.Height * scaling));
+        renderer.Resize((uint)(Bounds.Width * scaling), (uint)(Bounds.Height * scaling));
 
         RequestRender();
         // A full queue drops that frame, and a paused preview would then be drawn again with the old size's frame place
@@ -316,7 +320,8 @@ public partial class HdrBitmapView : NativeControlHost
             _renderer.Initialize(
                 handle.Handle,
                 (uint)Math.Max(1, Bounds.Width * scaling),
-                (uint)Math.Max(1, Bounds.Height * scaling));
+                (uint)Math.Max(1, Bounds.Height * scaling)
+            );
         }
         catch (Exception)
         {
@@ -385,8 +390,13 @@ public partial class HdrBitmapView : NativeControlHost
     private void RequestRender()
     {
         // Until the native view has the view's size, a frame would only be stretched over it. DrawAtNewSize draws then.
-        if (_renderer == null || _clonedSource == null || _drawAtNewSizeQueued
-            || Bounds.Width <= 0 || Bounds.Height <= 0)
+        if (
+            _renderer == null
+            || _clonedSource == null
+            || _drawAtNewSizeQueued
+            || Bounds.Width <= 0
+            || Bounds.Height <= 0
+        )
         {
             return;
         }
@@ -409,8 +419,13 @@ public partial class HdrBitmapView : NativeControlHost
     // Draws the frame uploaded last again with the view's parameters now.
     private void RequestRedraw()
     {
-        if (_renderer == null || _drawAtNewSizeQueued || Bounds.Width <= 0 || Bounds.Height <= 0
-            || _clonedSource?.Value is not { IsDisposed: false } bitmap)
+        if (
+            _renderer == null
+            || _drawAtNewSizeQueued
+            || Bounds.Width <= 0
+            || Bounds.Height <= 0
+            || _clonedSource?.Value is not { IsDisposed: false } bitmap
+        )
         {
             return;
         }
@@ -432,7 +447,8 @@ public partial class HdrBitmapView : NativeControlHost
             DisplayPeakLuminance: DisplayPeakLuminance,
             Destination: GetDestination(),
             SampleNearest: InterpolationMode == BitmapInterpolationMode.None,
-            Checkerboard: GetCheckerboardSquare());
+            Checkerboard: GetCheckerboardSquare()
+        );
     }
 
     // A checkerboard square in fractions of the view's size, which the swapchain covers.
@@ -443,7 +459,8 @@ public partial class HdrBitmapView : NativeControlHost
 
         return new BtlSize(
             (float)(PreviewCheckerboard.SquareSize / Bounds.Width),
-            (float)(PreviewCheckerboard.SquareSize / Bounds.Height));
+            (float)(PreviewCheckerboard.SquareSize / Bounds.Height)
+        );
     }
 
     // FrameRect in fractions of the view's size.
@@ -456,7 +473,8 @@ public partial class HdrBitmapView : NativeControlHost
             (float)(frame.X / Bounds.Width),
             (float)(frame.Y / Bounds.Height),
             (float)(frame.Width / Bounds.Width),
-            (float)(frame.Height / Bounds.Height));
+            (float)(frame.Height / Bounds.Height)
+        );
     }
 
     private void OnOverlayInvalidated(object? sender, EventArgs e) => QueueOverlay();
@@ -487,7 +505,11 @@ public partial class HdrBitmapView : NativeControlHost
         }
 
         double scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
-        renderer.SetOverlay(overlay.Record(Bounds.Size, FrameRegion, scaling), (float)Bounds.Width, (float)Bounds.Height);
+        renderer.SetOverlay(
+            overlay.Record(Bounds.Size, FrameRegion, scaling),
+            (float)Bounds.Width,
+            (float)Bounds.Height
+        );
         _overlaySent = true;
     }
 

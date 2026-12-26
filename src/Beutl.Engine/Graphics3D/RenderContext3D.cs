@@ -29,7 +29,8 @@ public readonly struct RenderContext3D
         Vector3 ambientColor,
         IReadOnlyList<LightData> lights,
         CompositionContext compositionContext,
-        float surfaceDensity = 1f)
+        float surfaceDensity = 1f
+    )
     {
         GraphicsContext = graphicsContext;
         RenderPass = renderPass;

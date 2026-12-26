@@ -28,10 +28,14 @@ public partial class PackageInstaller
         });
     }
 
-    internal DataPackageDeployment PrepareDataPackage(LocalPackage package, CancellationToken cancellationToken)
-        => TrackSyncOperation(() => PrepareDataPackageCore(package, cancellationToken, requireData: false));
+    internal DataPackageDeployment PrepareDataPackage(LocalPackage package, CancellationToken cancellationToken) =>
+        TrackSyncOperation(() => PrepareDataPackageCore(package, cancellationToken, requireData: false));
 
-    private DataPackageDeployment PrepareDataPackageCore(LocalPackage package, CancellationToken token, bool requireData)
+    private DataPackageDeployment PrepareDataPackageCore(
+        LocalPackage package,
+        CancellationToken token,
+        bool requireData
+    )
     {
         token.ThrowIfCancellationRequested();
         if (string.IsNullOrEmpty(package.InstalledPath))
@@ -40,7 +44,10 @@ public partial class PackageInstaller
         bool material = package.Tags.Contains(PackageKinds.MaterialTag);
         bool template = package.Tags.Contains(PackageKinds.TemplateTag);
         if (requireData && !material && !template)
-            throw new ArgumentException($"'{package.Name}' is an extension package and has no data payload.", nameof(package));
+            throw new ArgumentException(
+                $"'{package.Name}' is an extension package and has no data payload.",
+                nameof(package)
+            );
 
         string deploymentId = Guid.NewGuid().ToString("N");
         string staging = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), DataInstallStagingPrefix + deploymentId);
@@ -63,7 +70,13 @@ public partial class PackageInstaller
         {
             token.ThrowIfCancellationRequested();
             string staged = Path.Combine(staging, kind);
-            var change = new PayloadChange(kind, enabled, Path.Combine(root, name), staged, BackupDirectory(staging, kind));
+            var change = new PayloadChange(
+                kind,
+                enabled,
+                Path.Combine(root, name),
+                staged,
+                BackupDirectory(staging, kind)
+            );
             if (!enabled)
             {
                 // Removing the tag explicitly retires the package's old payload.
@@ -72,26 +85,42 @@ public partial class PackageInstaller
             }
             string source = Path.Combine(package.InstalledPath!, kind);
             FileAttributes attributes;
-            try { attributes = File.GetAttributes(source); }
+            try
+            {
+                attributes = File.GetAttributes(source);
+            }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
             {
                 // Omitting an enabled payload is a no-op, not an instruction to delete
                 // existing data. An explicitly shipped empty directory still replaces it.
-                _logger.LogWarning("Package {PackageName} ships no {ContentDirectory} directory; existing data is preserved.", name, kind);
+                _logger.LogWarning(
+                    "Package {PackageName} ships no {ContentDirectory} directory; existing data is preserved.",
+                    name,
+                    kind
+                );
                 return;
             }
             if ((attributes & FileAttributes.Directory) == 0)
                 throw new IOException($"Package payload '{source}' is not a directory.");
             CopyDirectory(source, staged, token);
             token.ThrowIfCancellationRequested();
-            WriteDurableJson(Path.Combine(staged, PayloadOwnerFileName), new PayloadOwner(name, package.Version, deploymentId));
+            WriteDurableJson(
+                Path.Combine(staged, PayloadOwnerFileName),
+                new PayloadOwner(name, package.Version, deploymentId)
+            );
             changes.Add(change);
         }
     }
 
     internal sealed class DataPackageDeployment(
-        PackageInstaller owner, string name, string version, string deploymentId, string staging,
-        List<PayloadChange> changes, CancellationToken token) : IDisposable
+        PackageInstaller owner,
+        string name,
+        string version,
+        string deploymentId,
+        string staging,
+        List<PayloadChange> changes,
+        CancellationToken token
+    ) : IDisposable
     {
         private bool _attempted;
         private bool _preserveBackup;
@@ -110,13 +139,17 @@ public partial class PackageInstaller
         private void CommitCore(Action? register, Action? validate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_attempted) throw new InvalidOperationException("This deployment was already attempted.");
+            if (_attempted)
+                throw new InvalidOperationException("This deployment was already attempted.");
             _attempted = true;
             owner.TrackSyncOperation(() =>
             {
                 lock (s_dataPackageGate)
                 {
-                    using FileStream installLock = AcquireDataInstallLock(waitForContention: validate is not null, token);
+                    using FileStream installLock = AcquireDataInstallLock(
+                        waitForContention: validate is not null,
+                        token
+                    );
                     EnsureNoPendingDataInstall(name, staging);
                     token.ThrowIfCancellationRequested();
                     validate?.Invoke();
@@ -124,7 +157,8 @@ public partial class PackageInstaller
                     token.ThrowIfCancellationRequested();
                     var journal = CreateDataInstallJournal(name, version, deploymentId, active, register is not null);
                     foreach (PayloadChange change in active)
-                        if (change.Enabled) RequirePublishedPayload(change.Staged, journal);
+                        if (change.Enabled)
+                            RequirePublishedPayload(change.Staged, journal);
                     WriteDataInstallJournal(staging, journal);
                     _preserveBackup = true;
                     journal = PublishOrRollBack(active, journal, register);
@@ -145,7 +179,8 @@ public partial class PackageInstaller
                 if (ownership == PayloadOwnership.Unknown)
                     throw new IOException($"Cannot determine which package owns the directory '{change.Destination}'.");
                 bool owned = ownership == PayloadOwnership.Owned;
-                if (!change.Enabled && !owned) continue;
+                if (!change.Enabled && !owned)
+                    continue;
                 if (File.Exists(change.Destination))
                     throw new IOException($"The payload destination '{change.Destination}' is a file.");
                 if (Directory.Exists(change.Destination) && !owned)
@@ -161,7 +196,8 @@ public partial class PackageInstaller
         private DataInstallJournal PublishOrRollBack(
             List<PayloadChange> active,
             DataInstallJournal journal,
-            Action? register)
+            Action? register
+        )
         {
             try
             {
@@ -185,7 +221,11 @@ public partial class PackageInstaller
                 }
                 catch (Exception rollback)
                 {
-                    throw new AggregateException($"Package rollback failed; backups remain at '{staging}'.", failure, rollback);
+                    throw new AggregateException(
+                        $"Package rollback failed; backups remain at '{staging}'.",
+                        failure,
+                        rollback
+                    );
                 }
                 throw;
             }
@@ -197,7 +237,8 @@ public partial class PackageInstaller
         {
             foreach (PayloadChange change in active)
             {
-                if (change.Enabled) RequirePublishedPayload(change.Staged, journal);
+                if (change.Enabled)
+                    RequirePublishedPayload(change.Staged, journal);
                 Directory.CreateDirectory(Path.GetDirectoryName(change.Destination)!);
                 if (Directory.Exists(change.Destination))
                 {
@@ -225,21 +266,38 @@ public partial class PackageInstaller
             }
             catch (Exception ex)
             {
-                owner._logger.LogWarning(ex, "Package {PackageName} was published; completion will be retried from {Staging}.", name, staging);
+                owner._logger.LogWarning(
+                    ex,
+                    "Package {PackageName} was published; completion will be retried from {Staging}.",
+                    name,
+                    staging
+                );
             }
         }
 
         public void Dispose()
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _disposed = true;
             if (!_preserveBackup)
             {
-                if (!File.Exists(Path.Combine(staging, DataInstallJournalFileName))) owner.DeleteIfExists(staging);
+                if (!File.Exists(Path.Combine(staging, DataInstallJournalFileName)))
+                    owner.DeleteIfExists(staging);
                 else
                 {
-                    try { DeleteRecoveredDataInstall(staging); }
-                    catch (Exception ex) { owner._logger.LogWarning(ex, "Keeping completed package staging at {Staging} for cleanup.", staging); }
+                    try
+                    {
+                        DeleteRecoveredDataInstall(staging);
+                    }
+                    catch (Exception ex)
+                    {
+                        owner._logger.LogWarning(
+                            ex,
+                            "Keeping completed package staging at {Staging} for cleanup.",
+                            staging
+                        );
+                    }
                 }
             }
         }
@@ -269,7 +327,8 @@ public partial class PackageInstaller
         {
             _logger.LogError(
                 "Cannot remove the data payload of {PackageName} because installedPackages.json could not be restored.",
-                packageName);
+                packageName
+            );
             return false;
         }
 
@@ -296,7 +355,10 @@ public partial class PackageInstaller
             case PayloadOwnership.Owned:
                 return DeleteIfExists(directory);
             case PayloadOwnership.Unknown:
-                _logger.LogWarning("Cannot determine which package owns {Directory}. Keeping the directory and package registration.", directory);
+                _logger.LogWarning(
+                    "Cannot determine which package owns {Directory}. Keeping the directory and package registration.",
+                    directory
+                );
                 return false;
             default:
                 return true;
@@ -312,8 +374,7 @@ public partial class PackageInstaller
 
     private sealed record PayloadOwner(string Name, string Version, string? DeploymentId = null);
 
-    private static PayloadOwner? ReadPayloadOwner(string directory)
-        => ReadPayloadOwner(directory, out _);
+    private static PayloadOwner? ReadPayloadOwner(string directory) => ReadPayloadOwner(directory, out _);
 
     // Throws when the marker is there but cannot be read, such as while another program holds it: that says nothing
     // about whose directory this is.
@@ -335,8 +396,12 @@ public partial class PackageInstaller
         try
         {
             PayloadOwner? owner = JsonSerializer.Deserialize<PayloadOwner>(File.ReadAllText(marker));
-            return owner is not null && !string.IsNullOrWhiteSpace(owner.Name)
-                && NuGet.Versioning.NuGetVersion.TryParse(owner.Version, out _) ? owner : null;
+            return
+                owner is not null
+                && !string.IsNullOrWhiteSpace(owner.Name)
+                && NuGet.Versioning.NuGetVersion.TryParse(owner.Version, out _)
+                ? owner
+                : null;
         }
         catch (JsonException)
         {
@@ -363,7 +428,8 @@ public partial class PackageInstaller
 
         if (markerPresent)
             return owner is not null && StringComparer.OrdinalIgnoreCase.Equals(owner.Name, packageName)
-                ? PayloadOwnership.Owned : PayloadOwnership.Unowned;
+                ? PayloadOwnership.Owned
+                : PayloadOwnership.Unowned;
 
         // Older installations had no marker. Only extracted, registered package metadata
         // can authorize taking over their payload; a matching directory name is insufficient.
@@ -388,10 +454,12 @@ public partial class PackageInstaller
     // this class also deletes; nothing else stops it from pointing outside the home.
     private static string ValidatePackageName(string packageName)
     {
-        if (string.IsNullOrWhiteSpace(packageName)
+        if (
+            string.IsNullOrWhiteSpace(packageName)
             || packageName is "." or ".."
             || packageName.AsSpan().IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
-            || packageName != Path.GetFileName(packageName))
+            || packageName != Path.GetFileName(packageName)
+        )
         {
             throw new ArgumentException($"'{packageName}' is not a usable directory name.", nameof(packageName));
         }

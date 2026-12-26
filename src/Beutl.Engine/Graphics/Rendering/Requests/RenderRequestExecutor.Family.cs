@@ -18,7 +18,8 @@ internal sealed partial class RenderRequestExecutor
         ICollection<RenderRequestExecutionState> frames,
         ICollection<Exception> cleanupFailures,
         ref int nestedRootAcquisitions,
-        ref bool nestedPreviewDropObserved)
+        ref bool nestedPreviewDropObserved
+    )
     {
         foreach (CompiledRenderRequest nested in request.NestedRequests)
         {
@@ -29,7 +30,8 @@ internal sealed partial class RenderRequestExecutor
                 frames,
                 cleanupFailures,
                 ref nestedRootAcquisitions,
-                ref nestedPreviewDropObserved);
+                ref nestedPreviewDropObserved
+            );
         }
 
         ExecuteSingle(
@@ -40,7 +42,8 @@ internal sealed partial class RenderRequestExecutor
             programCaches,
             frames,
             cleanupFailures,
-            ref nestedPreviewDropObserved);
+            ref nestedPreviewDropObserved
+        );
     }
 
     private void ExecuteNested(
@@ -51,12 +54,13 @@ internal sealed partial class RenderRequestExecutor
         ICollection<Exception> cleanupFailures,
         ref int nestedRootAcquisitions,
         ref bool nestedPreviewDropObserved,
-        bool requireTarget = false)
+        bool requireTarget = false
+    )
     {
         NestedRenderTargetBinding binding = request.Request.Options.TargetBinding
             ?? throw new InvalidOperationException("A nested request has no separate-target binding.");
-        bool needsTarget = requireTarget || request.Measurement.HasContributingValues
-                           || request.Measurement.HasTargetEffects;
+        bool needsTarget =
+            requireTarget || request.Measurement.HasContributingValues || request.Measurement.HasTargetEffects;
         if (!needsTarget)
         {
             ExecuteFamily(
@@ -68,20 +72,19 @@ internal sealed partial class RenderRequestExecutor
                 frames,
                 cleanupFailures,
                 ref nestedRootAcquisitions,
-                ref nestedPreviewDropObserved);
+                ref nestedPreviewDropObserved
+            );
             return;
         }
 
         Rect bounds = request.Request.Options.TargetDomain
-            ?? throw new InvalidOperationException(
-                "A separate-target nested request requires a finite target domain.");
+            ?? throw new InvalidOperationException("A separate-target nested request requires a finite target domain.");
 
         RenderTargetLease? lease = null;
         ImmediateCanvas? canvas = null;
         FamilyExecutionException? failure = null;
         bool dropped = false;
-        RenderTargetCleanupFailureCheckpoint cleanupCheckpoint =
-            _targets.CaptureCleanupFailureCheckpoint();
+        RenderTargetCleanupFailureCheckpoint cleanupCheckpoint = _targets.CaptureCleanupFailureCheckpoint();
         try
         {
             PixelRect deviceBounds = PixelRect.FromRect(bounds, request.Request.Options.OutputScale);
@@ -109,21 +112,19 @@ internal sealed partial class RenderRequestExecutor
                         request.Request.Options.MaxWorkingScale,
                         rasterBounds.Size,
                         request.Request.Options.Intent,
-                        deviceBounds.Position);
+                        deviceBounds.Position
+                    );
                     canvas.Clear();
                 }
             }
             catch (Exception ex)
             {
-                failure = new FamilyExecutionException(
-                    ExceptionDispatchInfo.Capture(ex));
+                failure = new FamilyExecutionException(ExceptionDispatchInfo.Capture(ex));
             }
 
             if (failure is null && !dropped)
             {
-                using (canvas!.PushTransform(Matrix.CreateTranslation(
-                           -rasterBounds.X,
-                           -rasterBounds.Y)))
+                using (canvas!.PushTransform(Matrix.CreateTranslation(-rasterBounds.X, -rasterBounds.Y)))
                 {
                     ExecuteFamily(
                         request,
@@ -134,7 +135,8 @@ internal sealed partial class RenderRequestExecutor
                         frames,
                         cleanupFailures,
                         ref nestedRootAcquisitions,
-                        ref nestedPreviewDropObserved);
+                        ref nestedPreviewDropObserved
+                    );
                 }
 
                 canvas.CloseWithoutFlush();
@@ -158,16 +160,14 @@ internal sealed partial class RenderRequestExecutor
             catch (Exception ex)
             {
                 CleanupFailures.Append(cleanupFailures, ex);
-                failure ??= new FamilyExecutionException(
-                    ExceptionDispatchInfo.Capture(ex));
+                failure ??= new FamilyExecutionException(ExceptionDispatchInfo.Capture(ex));
             }
 
             lease?.Dispose();
             foreach (Exception cleanupFailure in _targets.GetCleanupFailuresSince(cleanupCheckpoint))
             {
                 CleanupFailures.Append(cleanupFailures, cleanupFailure);
-                failure ??= new FamilyExecutionException(
-                    ExceptionDispatchInfo.Capture(cleanupFailure));
+                failure ??= new FamilyExecutionException(ExceptionDispatchInfo.Capture(cleanupFailure));
             }
         }
 
@@ -183,7 +183,8 @@ internal sealed partial class RenderRequestExecutor
         RenderProgramCaches programCaches,
         ICollection<RenderRequestExecutionState> frames,
         ICollection<Exception> cleanupFailures,
-        ref bool nestedPreviewDropObserved)
+        ref bool nestedPreviewDropObserved
+    )
     {
         request.Request.TransitionTo(RenderRequestState.Executing);
         var state = new RenderRequestExecutionState(
@@ -201,14 +202,27 @@ internal sealed partial class RenderRequestExecutor
             programCaches,
             _shaderBackendPreference,
             _cancellationToken,
-            (root, owner, identity, domain, scale) => ExecuteDependency(request, root, owner, identity, domain, scale,
-                destination, programCaches, frames, cleanupFailures));
+            (root, owner, identity, domain, scale) =>
+                ExecuteDependency(
+                    request,
+                    root,
+                    owner,
+                    identity,
+                    domain,
+                    scale,
+                    destination,
+                    programCaches,
+                    frames,
+                    cleanupFailures
+                )
+        );
         if (nestedPreviewDropObserved)
             state.MarkPreviewAllocationDropped();
 
         frames.Add(state);
         using IDisposable materializerScope = destination.PushDrawableBrushMaterializer(
-            state.DrawableBrushMaterializer);
+            state.DrawableBrushMaterializer
+        );
         // Brush-owned intermediates allocate themselves, so they need the pass's session to reach the
         // caller's factory; without it a tile brush would mix a global-allocator surface into the pass.
         using IDisposable leaseSessionScope = destination.PushRenderTargetLeaseSession(_targets);
@@ -217,8 +231,8 @@ internal sealed partial class RenderRequestExecutor
         {
             if (replayBounds.Width != 0 && replayBounds.Height != 0)
             {
-                Rect rasterClip = RenderScaleUtilities.AddRasterApron(
-                        PixelRect.FromRect(replayBounds, destination.Density))
+                Rect rasterClip = RenderScaleUtilities
+                    .AddRasterApron(PixelRect.FromRect(replayBounds, destination.Density))
                     .ToRect(destination.Density);
                 using (destination.PushClip(rasterClip))
                 {
@@ -236,8 +250,7 @@ internal sealed partial class RenderRequestExecutor
             }
 
             _cancellationToken.ThrowIfCancellationRequested();
-            state.ValidateExecutionCompleted(
-                allowSkippedIslands: replayBounds.Width == 0 || replayBounds.Height == 0);
+            state.ValidateExecutionCompleted(allowSkippedIslands: replayBounds.Width == 0 || replayBounds.Height == 0);
             state.PrepareBuiltInBackdropCaptures();
             finalizeOutput?.Invoke();
         }
@@ -255,9 +268,8 @@ internal sealed partial class RenderRequestExecutor
         {
             CleanupFailures.Append(cleanupFailures, ex);
             cleanupFailure = ExceptionDispatchInfo.Capture(
-                ex is AggregateException aggregate
-                    ? aggregate.Flatten().InnerExceptions[0]
-                    : ex);
+                ex is AggregateException aggregate ? aggregate.Flatten().InnerExceptions[0] : ex
+            );
         }
 
         // A drop the body observed - a materialization that could not allocate, a replay that abandoned -
@@ -312,8 +324,7 @@ internal sealed partial class RenderRequestExecutor
             member.Request.FailFamilyMember();
     }
 
-    private static IEnumerable<CompiledRenderRequest> EnumerateFamilyDepthFirst(
-        CompiledRenderRequest request)
+    private static IEnumerable<CompiledRenderRequest> EnumerateFamilyDepthFirst(CompiledRenderRequest request)
     {
         foreach (CompiledRenderRequest nested in request.NestedRequests)
         {
@@ -330,34 +341,32 @@ internal sealed partial class RenderRequestExecutor
             owner.RecordPrimaryFailure(failure);
     }
 
-    private sealed class FamilyExecutionException(
-        ExceptionDispatchInfo failure) : Exception
+    private sealed class FamilyExecutionException(ExceptionDispatchInfo failure) : Exception
     {
         public ExceptionDispatchInfo Failure { get; } = failure;
     }
 
     private sealed class FamilyCachePublicationException(
         ExceptionDispatchInfo failure,
-        IReadOnlyList<Exception> cleanupFailures) : Exception
+        IReadOnlyList<Exception> cleanupFailures
+    ) : Exception
     {
         public ExceptionDispatchInfo Failure { get; } = failure;
 
         public IReadOnlyList<Exception> CleanupFailures { get; } = cleanupFailures;
     }
 
-    private sealed class PreviewAllocationDropException : Exception
-    {
-    }
+    private sealed class PreviewAllocationDropException : Exception { }
 
-    private static void RecordAdditionalFailures(
-        RenderRequestOwner owner,
-        IEnumerable<Exception> failures)
+    private static void RecordAdditionalFailures(RenderRequestOwner owner, IEnumerable<Exception> failures)
     {
         ImmutableArray<Exception> ownerCleanupFailures = owner.CleanupFailures;
         foreach (Exception failure in failures)
         {
-            if (!ReferenceEquals(owner.PrimaryFailure?.SourceException, failure)
-                && !ContainsSame(ownerCleanupFailures, failure))
+            if (
+                !ReferenceEquals(owner.PrimaryFailure?.SourceException, failure)
+                && !ContainsSame(ownerCleanupFailures, failure)
+            )
             {
                 owner.RecordPrimaryFailure(failure);
             }
@@ -374,5 +383,4 @@ internal sealed partial class RenderRequestExecutor
             return false;
         }
     }
-
 }

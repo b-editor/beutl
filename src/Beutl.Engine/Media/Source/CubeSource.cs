@@ -14,7 +14,8 @@ public sealed class CubeSource : MediaSource
 
     public override void ReadFrom(Uri uri)
     {
-        if (HasUri && Uri != uri) Volatile.Write(ref _cubeRef, null);
+        if (HasUri && Uri != uri)
+            Volatile.Write(ref _cubeRef, null);
         Uri = uri;
     }
 

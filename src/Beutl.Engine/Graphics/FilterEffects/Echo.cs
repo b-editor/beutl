@@ -7,38 +7,56 @@ using Beutl.Media;
 
 namespace Beutl.Graphics.Effects;
 
-[Display(Name = nameof(GraphicsStrings.Echo), Description = nameof(GraphicsStrings.Echo_Description),
-    ResourceType = typeof(GraphicsStrings))]
+[Display(
+    Name = nameof(GraphicsStrings.Echo),
+    Description = nameof(GraphicsStrings.Echo_Description),
+    ResourceType = typeof(GraphicsStrings)
+)]
 public sealed partial class Echo : FilterEffect
 {
     public Echo() => ScanProperties<Echo>();
 
     internal override bool EvaluatesInput => true;
 
-    [Display(Name = nameof(GraphicsStrings.Echo_Interval), Description = nameof(GraphicsStrings.Echo_Interval_Description),
-        ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Echo_Interval),
+        Description = nameof(GraphicsStrings.Echo_Interval_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(-60, 60)]
     public IExpressionProperty<float> Interval { get; } = Property.CreateAnimatable(-0.1f);
 
-    [Display(Name = nameof(GraphicsStrings.Echo_Count), Description = nameof(GraphicsStrings.Echo_Count_Description),
-        ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Echo_Count),
+        Description = nameof(GraphicsStrings.Echo_Count_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(1, 64)]
     public IExpressionProperty<int> Count { get; } = Property.CreateExpression(4);
 
-    [Display(Name = nameof(GraphicsStrings.Echo_StartingIntensity), Description = nameof(GraphicsStrings.Echo_StartingIntensity_Description),
-        ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Echo_StartingIntensity),
+        Description = nameof(GraphicsStrings.Echo_StartingIntensity_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(0, 100)]
     [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> StartingIntensity { get; } = Property.CreateAnimatable(100f);
 
-    [Display(Name = nameof(GraphicsStrings.Echo_Decay), Description = nameof(GraphicsStrings.Echo_Decay_Description),
-        ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Echo_Decay),
+        Description = nameof(GraphicsStrings.Echo_Decay_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(0, 100)]
     [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Decay { get; } = Property.CreateAnimatable(70f);
 
-    [Display(Name = nameof(GraphicsStrings.Echo_BlendMode), Description = nameof(GraphicsStrings.Echo_BlendMode_Description),
-        ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Echo_BlendMode),
+        Description = nameof(GraphicsStrings.Echo_BlendMode_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<EchoBlendMode> BlendMode { get; } = Property.CreateExpression(EchoBlendMode.Add);
 
     public new partial class Resource
@@ -49,9 +67,7 @@ public sealed partial class Echo : FilterEffect
 
         public override bool UsesInputEvaluation => true;
 
-        protected override void ApplyTo(FilterEffectContext context)
-        {
-        }
+        protected override void ApplyTo(FilterEffectContext context) { }
 
         partial void PostReconcile(Echo obj, CompositionContext context) => ClearSamples();
 
@@ -61,7 +77,8 @@ public sealed partial class Echo : FilterEffect
             float opacity = ToOpacity(StartingIntensity);
             float decay = ToOpacity(Decay);
             int count = Math.Clamp(Count, 1, 64);
-            if ((count == 1 || decay == 0) && opacity == 1) return false;
+            if ((count == 1 || decay == 0) && opacity == 1)
+                return false;
 
             _drawInReverse = interval < 0;
             // Keep every copy whose opacity has not reached 0: an HDR or exposed-up input can make a faint copy visible.

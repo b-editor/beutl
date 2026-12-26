@@ -61,14 +61,10 @@ public sealed class RenderPipelineBenchmarkNodeTests
     [Test]
     public void CustomEffectScenes_ShareSpatialSourceAndDeclareExactTopology()
     {
-        RenderPipelineBenchmarkSceneDefinition spatialGroup =
-            RenderPipelineBenchmarkScenes.Get("SpatialGroupChain");
-        RenderPipelineBenchmarkSceneDefinition spatialNodes =
-            RenderPipelineBenchmarkScenes.Get("SpatialNodeChain");
-        RenderPipelineBenchmarkSceneDefinition custom =
-            RenderPipelineBenchmarkScenes.Get("LayerCustomEffect");
-        RenderPipelineBenchmarkSceneDefinition mixed =
-            RenderPipelineBenchmarkScenes.Get("BlurCustomBlur");
+        RenderPipelineBenchmarkSceneDefinition spatialGroup = RenderPipelineBenchmarkScenes.Get("SpatialGroupChain");
+        RenderPipelineBenchmarkSceneDefinition spatialNodes = RenderPipelineBenchmarkScenes.Get("SpatialNodeChain");
+        RenderPipelineBenchmarkSceneDefinition custom = RenderPipelineBenchmarkScenes.Get("LayerCustomEffect");
+        RenderPipelineBenchmarkSceneDefinition mixed = RenderPipelineBenchmarkScenes.Get("BlurCustomBlur");
         var customEffect = (FilterEffectGroup)RenderPipelineBenchmarkSession.CreateCustomEffectForTest(mixed: false);
         var mixedEffect = (FilterEffectGroup)RenderPipelineBenchmarkSession.CreateCustomEffectForTest(mixed: true);
 
@@ -76,19 +72,18 @@ public sealed class RenderPipelineBenchmarkNodeTests
         {
             Assert.That(
                 new[] { spatialGroup.Seed, spatialNodes.Seed, custom.Seed, mixed.Seed }.Distinct().Count(),
-                Is.EqualTo(1));
+                Is.EqualTo(1)
+            );
             Assert.That(custom.SemanticStageCount, Is.EqualTo(1));
             Assert.That(mixed.SemanticStageCount, Is.EqualTo(3));
             Assert.That(custom.Barrier, Is.EqualTo(RenderPipelineBenchmarkBarrier.CustomEffect));
             Assert.That(mixed.Barrier, Is.EqualTo(RenderPipelineBenchmarkBarrier.CustomEffect));
             Assert.That(customEffect.Children, Has.Count.EqualTo(1));
             Assert.That(customEffect.Children[0], Is.TypeOf<LayerEffect>());
-            Assert.That(mixedEffect.Children.Select(static effect => effect.GetType()), Is.EqualTo(new[]
-            {
-                typeof(Blur),
-                typeof(LayerEffect),
-                typeof(Blur),
-            }));
+            Assert.That(
+                mixedEffect.Children.Select(static effect => effect.GetType()),
+                Is.EqualTo(new[] { typeof(Blur), typeof(LayerEffect), typeof(Blur) })
+            );
             Assert.That(CompilesCustomEffectSegmentIsland(customEffect), Is.True);
             Assert.That(CompilesCustomEffectSegmentIsland(mixedEffect), Is.True);
         });
@@ -97,10 +92,7 @@ public sealed class RenderPipelineBenchmarkNodeTests
     [Test]
     public void StaticSpatialPrefix_AnimatedBlurTailChangesOutputAndKeepsStaticChildClean()
     {
-        var source = new RectangleRenderNode(
-            new Rect(12, 10, 40, 28),
-            Brushes.Resource.White,
-            null);
+        var source = new RectangleRenderNode(new Rect(12, 10, 40, 28), Brushes.Resource.White, null);
         var prefixEffect = new Blur { Sigma = { Value = new Size(3, 3) } };
         using FilterEffect.Resource prefixResource = prefixEffect.ToResource(CompositionContext.Default);
         var prefix = new FilterEffectRenderNode(prefixResource);
@@ -152,18 +144,19 @@ public sealed class RenderPipelineBenchmarkNodeTests
         root.AddChild(tail);
         Rect bounds = new(0, 0, 1, 1);
 
-        RenderNodeCache.PublishAtomically(
-        [
+        RenderNodeCache.PublishAtomically([
             RenderCacheTestSupport.CreatePublication(
                 prefix.Cache,
                 RenderTarget.CreateNull(1, 1),
                 bounds,
-                name: "static-prefix"),
+                name: "static-prefix"
+            ),
             RenderCacheTestSupport.CreatePublication(
                 tail.Cache,
                 RenderTarget.CreateNull(1, 1),
                 bounds,
-                name: "animated-tail"),
+                name: "animated-tail"
+            ),
         ]);
 
         var first = new RenderPipelineBenchmarkFrameState(0.75f, StructuralVariant: false);
@@ -177,13 +170,13 @@ public sealed class RenderPipelineBenchmarkNodeTests
         });
 
         lifecycle.CompleteSuccessfully(advanceWarmup: true);
-        RenderNodeCache.PublishAtomically(
-        [
+        RenderNodeCache.PublishAtomically([
             RenderCacheTestSupport.CreatePublication(
                 tail.Cache,
                 RenderTarget.CreateNull(1, 1),
                 bounds,
-                name: "animated-tail"),
+                name: "animated-tail"
+            ),
         ]);
 
         var second = new RenderPipelineBenchmarkFrameState(0.8f, StructuralVariant: false);
@@ -202,30 +195,34 @@ public sealed class RenderPipelineBenchmarkNodeTests
         Assert.That(tail.HasChanges, Is.False);
     }
 
-    private static RenderNodeRenderer CreateCpuRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 64, 48),
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = RenderCacheOptions.Enabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateCpuRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 64, 48),
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Enabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     private static bool CompilesCustomEffectSegmentIsland(FilterEffect effect)
     {
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         using var node = new FilterEffectRenderNode(resource);
-        node.AddChild(new RectangleRenderNode(
-            new Rect(0, 0, 64, 48),
-            Brushes.Resource.White,
-            null));
-        var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            targetDomain: new Rect(0, 0, 64, 48),
-            cachePolicy: RenderCacheOptions.Disabled));
+        node.AddChild(new RectangleRenderNode(new Rect(0, 0, 64, 48), Brushes.Resource.White, null));
+        var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                targetDomain: new Rect(0, 0, 64, 48),
+                cachePolicy: RenderCacheOptions.Disabled
+            )
+        );
         try
         {
             RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
@@ -233,7 +230,8 @@ public sealed class RenderPipelineBenchmarkNodeTests
             return compiled.ExecutionPlan.Islands.Any(island =>
                 island.ShaderRun is null
                 && compiled.Graph.Fragments[island.FragmentIndices[0]].Payload
-                    is FilterEffectSegmentRenderFragmentPayload { HasImperativeItem: true });
+                    is FilterEffectSegmentRenderFragmentPayload { HasImperativeItem: true }
+            );
         }
         catch
         {

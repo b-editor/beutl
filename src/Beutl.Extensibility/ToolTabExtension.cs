@@ -54,11 +54,7 @@ public abstract class ToolTabExtension : ViewExtension
     /// </remarks>
     public virtual FAIconSource? GetIcon() => null;
 
-    public abstract bool TryCreateContent(
-        IEditorContext editorContext,
-        [NotNullWhen(true)] out Control? control);
+    public abstract bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control);
 
-    public abstract bool TryCreateContext(
-        IEditorContext editorContext,
-        [NotNullWhen(true)] out IToolContext? context);
+    public abstract bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context);
 }

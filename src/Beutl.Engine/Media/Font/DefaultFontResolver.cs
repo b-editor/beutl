@@ -17,17 +17,21 @@ internal static class DefaultFontResolver
         Process? process = null;
         try
         {
-            process = Process.Start(new ProcessStartInfo(executable, ["--format", "%{file}"])
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            })!;
+            process = Process.Start(
+                new ProcessStartInfo(executable, ["--format", "%{file}"])
+                {
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                }
+            )!;
 
             // Drain both pipes while waiting, and bound the entire query, including output reads.
             Task<string> output = process.StandardOutput.ReadToEndAsync(cancellation.Token);
             Task<string> error = process.StandardError.ReadToEndAsync(cancellation.Token);
             Task.WhenAll(process.WaitForExitAsync(cancellation.Token), output, error)
-                .WaitAsync(cancellation.Token).GetAwaiter().GetResult();
+                .WaitAsync(cancellation.Token)
+                .GetAwaiter()
+                .GetResult();
 
             string file = output.GetAwaiter().GetResult().TrimEnd('\r', '\n');
             SKTypeface? face = process.ExitCode == 0 && !string.IsNullOrEmpty(file) ? SKTypeface.FromFile(file) : null;
@@ -35,14 +39,23 @@ internal static class DefaultFontResolver
                 return face;
 
             string diagnostic = error.GetAwaiter().GetResult();
-            Log.CreateLogger(typeof(DefaultFontResolver)).LogDebug(
-                "Default font query {Executable} fell back to the Skia default: exit code {ExitCode}, font path {FontFile}, stderr {StandardError}",
-                executable, process.ExitCode, file, diagnostic[..Math.Min(diagnostic.Length, 512)]);
+            Log.CreateLogger(typeof(DefaultFontResolver))
+                .LogDebug(
+                    "Default font query {Executable} fell back to the Skia default: exit code {ExitCode}, font path {FontFile}, stderr {StandardError}",
+                    executable,
+                    process.ExitCode,
+                    file,
+                    diagnostic[..Math.Min(diagnostic.Length, 512)]
+                );
         }
         catch (Exception ex)
         {
-            Log.CreateLogger(typeof(DefaultFontResolver)).LogWarning(ex,
-                "Failed to resolve the default font with {Executable}; using the Skia default", executable);
+            Log.CreateLogger(typeof(DefaultFontResolver))
+                .LogWarning(
+                    ex,
+                    "Failed to resolve the default font with {Executable}; using the Skia default",
+                    executable
+                );
         }
         finally
         {
@@ -57,8 +70,8 @@ internal static class DefaultFontResolver
                 }
                 catch (Exception ex)
                 {
-                    Log.CreateLogger(typeof(DefaultFontResolver)).LogWarning(ex,
-                        "Failed to stop the default font query {Executable}", executable);
+                    Log.CreateLogger(typeof(DefaultFontResolver))
+                        .LogWarning(ex, "Failed to stop the default font query {Executable}", executable);
                 }
 
                 process.Dispose();

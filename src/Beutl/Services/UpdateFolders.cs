@@ -13,16 +13,14 @@ internal static class UpdateFolders
     internal static string DownloadDirectory => GetPath("download");
 
     // A zip update unpacks into a folder named like the one the application runs from.
-    internal static string ZipStagingDirectory
-        => GetZipStagingDirectory(AppContext.BaseDirectory, UpdateStagingRoot);
+    internal static string ZipStagingDirectory => GetZipStagingDirectory(AppContext.BaseDirectory, UpdateStagingRoot);
 
-    internal static string GetZipStagingDirectory(string appDirectory, string stagingRoot)
-        => Path.Combine(stagingRoot, new DirectoryInfo(appDirectory).Name);
+    internal static string GetZipStagingDirectory(string appDirectory, string stagingRoot) =>
+        Path.Combine(stagingRoot, new DirectoryInfo(appDirectory).Name);
 
     internal static string GetScriptPath(string fileName) => GetPath(fileName);
 
-    private static string GetPath(string name)
-        => Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "tmp", name);
+    private static string GetPath(string name) => Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "tmp", name);
 
     // Every running Beutl unpacks its update into the same folders, and unpacking empties them first. So only the Beutl
     // that claims them unpacks one, or starts one unasked, and the claim lasts until the process exits. The lock file

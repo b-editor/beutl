@@ -2,17 +2,13 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Beutl.AgentHost;
-using Beutl.Agents;
-using Beutl.Editor.Components.AgentTab;
-#if DEBUG
-using Avalonia.Diagnostics;
-#endif
 using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Beutl.AgentHost;
+using Beutl.Agents;
 using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
@@ -21,6 +17,7 @@ using Beutl.Controls;
 using Beutl.Controls.NativeContextMenu;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Controls.Styling;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
@@ -46,6 +43,9 @@ using FluentAvalonia.Styling;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 using LibraryService = Beutl.Services.LibraryService;
+#if DEBUG
+using Avalonia.Diagnostics;
+#endif
 
 namespace Beutl;
 
@@ -57,6 +57,7 @@ public sealed class App : Application
     private AppIconService? _appIconService;
     private AppRuntime? _runtime;
     private MainWindows? _windows;
+
     // Of the first window, until that window is made.
     private MainViewModel? _firstViewModel;
     private Media.FontWatcher? _fontWatcher;
@@ -66,10 +67,12 @@ public sealed class App : Application
     private readonly GlobalConfiguration _configuration;
     private readonly Media.FontManager _fonts;
     private readonly DecoderRegistry _decoders;
+
     // The software that is installed while Beutl runs, such as the browser that draws HTML clips.
     private readonly RuntimeComponentManager _components = new();
     private readonly RuntimeComponentNotifier _componentNotifier;
     private readonly ExtensionComponentRecorder _componentRecorder;
+
     // Those of the application, which show in the window used last. Each main window has its own.
     private readonly INotificationService _notifications;
     private readonly AppUpdateController _appUpdateController;
@@ -84,9 +87,8 @@ public sealed class App : Application
     private readonly SemaphoreSlim _beutlLinkGate = new(1, 1);
     private readonly CancellationTokenSource _activationCts = new();
 
-    public App() : this(new GlobalConfiguration(), string.Empty)
-    {
-    }
+    public App()
+        : this(new GlobalConfiguration(), string.Empty) { }
 
     internal App(GlobalConfiguration configuration, string sessionId)
     {
@@ -101,7 +103,9 @@ public sealed class App : Application
         {
             // HTML clips are drawn by CEF in a worker. It is downloaded without asking when a page first needs it. The preview goes on
             // drawing meanwhile, and the renders that write their output wait for it.
-            HtmlPages = new CefHtmlPageProvider(new BackgroundCefInstallPolicy(_components.Register(new CefComponent()))),
+            HtmlPages = new CefHtmlPageProvider(
+                new BackgroundCefInstallPolicy(_components.Register(new CefComponent()))
+            ),
         };
         _components.Installed += installer =>
         {
@@ -109,12 +113,12 @@ public sealed class App : Application
                 _decoders.Invalidate();
         };
         _fonts = new Media.FontManager(configuration.FontConfig);
-        _objectTemplateService = new ObjectTemplateService(new SceneRenderServices(_fonts, _decoders, configuration.EditorConfig, configuration.ProxyStoreConfig));
+        _objectTemplateService = new ObjectTemplateService(
+            new SceneRenderServices(_fonts, _decoders, configuration.EditorConfig, configuration.ProxyStoreConfig)
+        );
         _sessionId = sessionId;
         var gitInstallation = new GitInstallationLocator(configuration.VersionControlConfig);
-        _sharedMediaFolderService = new SharedMediaFolderService(
-            configuration.EditorConfig,
-            gitInstallation);
+        _sharedMediaFolderService = new SharedMediaFolderService(configuration.EditorConfig, gitInstallation);
         _sharedMediaRepositoryService = new SharedMediaRepositoryService(gitInstallation);
         _appServices = new EditorServiceRegistry()
             .Add(() => _configuration)
@@ -234,7 +238,11 @@ public sealed class App : Application
     }
 
     // The process-wide hooks and registrations that the app and the UI tests share.
-    internal static void RegisterProcessServices(LibraryService libraryService, Func<ContextCommandManager?> commands, Action? alongside = null)
+    internal static void RegisterProcessServices(
+        LibraryService libraryService,
+        Func<ContextCommandManager?> commands,
+        Action? alongside = null
+    )
     {
         PropertyEditorControls.Install();
         AppHelper.GetContextCommandManager = commands;
@@ -327,9 +335,7 @@ public sealed class App : Application
             this.TryGetFeature<IActivatableLifetime>()?.TryLeaveBackground();
             await windows.OpenLinkAsync(request, GetRuntime().ApiApplication, token);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception e)
         {
             s_logger.LogError(e, "Failed to open a Beutl protocol link.");
@@ -343,9 +349,14 @@ public sealed class App : Application
     }
 
     // windows are mainWindow's own, whenever they are looked at.
-    internal static async Task OpenPackageAsync(PackageInstallRequest request,
-        IEnumerable<Window> windows, Window mainWindow, MainViewModel main,
-        BeutlApiApplication clients, CancellationToken token)
+    internal static async Task OpenPackageAsync(
+        PackageInstallRequest request,
+        IEnumerable<Window> windows,
+        Window mainWindow,
+        MainViewModel main,
+        BeutlApiApplication clients,
+        CancellationToken token
+    )
     {
         var package = await clients.GetResource<DiscoverService>().GetPackage(request.PackageName, token);
         token.ThrowIfCancellationRequested();
@@ -354,8 +365,15 @@ public sealed class App : Application
         if (page == null)
         {
             var viewModel = new ExtensionsPageViewModel(clients, main.EditorService, main.ProjectService);
-            if (ToolWindowLauncher.CreateWindow(viewModel.Extension, viewModel, mainWindow, ControlNotifications.GetOrDefault(mainWindow))
-                is ExtensionsPage created)
+            if (
+                ToolWindowLauncher.CreateWindow(
+                    viewModel.Extension,
+                    viewModel,
+                    mainWindow,
+                    ControlNotifications.GetOrDefault(mainWindow)
+                )
+                is ExtensionsPage created
+            )
             {
                 created.Closed += (_, _) => viewModel.Dispose();
                 created.OpenPackage(package, request.Version);
@@ -421,7 +439,10 @@ public sealed class App : Application
 
     private MainWindows GetWindows()
     {
-        return _windows ??= new MainWindows(GetRuntime(), ApplicationLifetime as IClassicDesktopStyleApplicationLifetime);
+        return _windows ??= new MainWindows(
+            GetRuntime(),
+            ApplicationLifetime as IClassicDesktopStyleApplicationLifetime
+        );
     }
 
     // Only until its window is made: no window is the main one after that.
@@ -438,10 +459,12 @@ public sealed class App : Application
     private void OpenSettingsClicked(object? sender, EventArgs e)
     {
         // AppKit gives the entry its key before the key map's flyout sees it, and the key is then the one being assigned.
-        if (sender is NativeMenuItem { Gesture: { } gesture }
+        if (
+            sender is NativeMenuItem { Gesture: { } gesture }
             && (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is { } window
             && FocusedEditCommand.IsCurrentEventKeyDown(window)
-            && KeyMapFlyout.TakeMenuKey(gesture))
+            && KeyMapFlyout.TakeMenuKey(gesture)
+        )
         {
             return;
         }
@@ -453,20 +476,31 @@ public sealed class App : Application
     // follows the key map after that.
     private void ShowSettingsGestureInApplicationMenu()
     {
-        if (NativeMenu.GetMenu(this)?.Items.OfType<NativeMenuItem>().FirstOrDefault(item => item.Header == Strings.OpenSettingsMenu) is not { } settings)
+        if (
+            NativeMenu
+                .GetMenu(this)
+                ?.Items.OfType<NativeMenuItem>()
+                .FirstOrDefault(item => item.Header == Strings.OpenSettingsMenu)
+            is not { } settings
+        )
             return;
 
-        void Show() => settings.Gesture = GetCommandGestureExtension.GetKeyGesture(
-            typeof(MainViewExtension), MainViewExtension.ShowSettingsCommandId);
+        void Show() =>
+            settings.Gesture = GetCommandGestureExtension.GetKeyGesture(
+                typeof(MainViewExtension),
+                MainViewExtension.ShowSettingsCommandId
+            );
 
         Task registered = _startUp?.GetTask<LoadPrimitiveExtensionTask>().Task ?? Task.CompletedTask;
         registered.ContinueWith(
-            _ => Dispatcher.UIThread.Post(() =>
-            {
-                Show();
-                if (AppHelper.GetContextCommandManager?.Invoke() is { } commands)
-                    commands.GesturesChanged += (_, _) => Dispatcher.UIThread.Post(Show);
-            }),
-            TaskScheduler.Default);
+            _ =>
+                Dispatcher.UIThread.Post(() =>
+                {
+                    Show();
+                    if (AppHelper.GetContextCommandManager?.Invoke() is { } commands)
+                        commands.GesturesChanged += (_, _) => Dispatcher.UIThread.Post(Show);
+                }),
+            TaskScheduler.Default
+        );
     }
 }

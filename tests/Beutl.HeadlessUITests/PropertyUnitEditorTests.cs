@@ -27,7 +27,13 @@ public class PropertyUnitEditorTests
     [TestCase("rotation", "°", 0f, "45.5", 45.5f)]
     [TestCase("width", null, 100f, "123.5", 123.5f)]
     [TestCase("fov", "°", 60f, "45.5", 45.5f)]
-    public async Task Scalar_editors_label_units_and_keep_the_original_numeric_values(string kind, string? symbol, float initial, string text, float expected)
+    public async Task Scalar_editors_label_units_and_keep_the_original_numeric_values(
+        string kind,
+        string? symbol,
+        float initial,
+        string text,
+        float expected
+    )
     {
         await TestReset.ResetShellAsync();
         var (adapter, owner) = kind switch
@@ -35,7 +41,7 @@ public class PropertyUnitEditorTests
             "scale" => Adapt(new ScaleTransform(), value => value.Scale),
             "rotation" => Adapt(new RotationTransform(), value => value.Rotation),
             "fov" => Adapt(new PerspectiveCamera(), value => value.FieldOfView),
-            _ => Adapt(new RectShape(), value => value.Width)
+            _ => Adapt(new RectShape(), value => value.Width),
         };
         using var history = new PropertyEditorTestHost.HistoryScope(owner);
         var (model, control) = PropertyEditorTestHost.CreateControl(adapter);
@@ -43,17 +49,28 @@ public class PropertyUnitEditorTests
         model.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
         var number = (NumberEditor<float>)control;
         var next = new Button { Content = "Next" };
-        var window = new Window { Content = new StackPanel { Children = { control, next } }, Width = 360, Height = 160 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { control, next } },
+            Width = 360,
+            Height = 160,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            Assert.That(number.Header, Is.EqualTo(symbol is null ? adapter.DisplayName : $"{adapter.DisplayName} ({symbol})"));
+            Assert.That(
+                number.Header,
+                Is.EqualTo(symbol is null ? adapter.DisplayName : $"{adapter.DisplayName} ({symbol})")
+            );
             Assert.That(number.Value, Is.EqualTo(initial));
             TypeValue(window, number.GetVisualDescendants().OfType<TextBox>().Single(), next, text);
             Assert.That(adapter.GetValue(), Is.EqualTo(expected));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -67,7 +84,12 @@ public class PropertyUnitEditorTests
         using var disposable = model;
         model.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
         var next = new Button { Content = "Next" };
-        var window = new Window { Content = new StackPanel { Children = { control, next } }, Width = 360, Height = 180 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { control, next } },
+            Width = 360,
+            Height = 180,
+        };
         try
         {
             window.Show();
@@ -77,13 +99,21 @@ public class PropertyUnitEditorTests
             TypeValue(window, vector.GetVisualDescendants().OfType<TextBox>().First(), next, "1.25");
             Assert.That(cube.Scale.Value, Is.EqualTo(new Vector3(1.25f, 1f, 1f)));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
     [TestCase(typeof(ScaleMatrixNode), "×", "1.25", 1.25f)]
     [TestCase(typeof(RotationMatrixNode), "°", "45.5", 45.5f)]
-    public async Task Matrix_node_editors_use_input_unit_metadata(Type nodeType, string symbol, string text, float expected)
+    public async Task Matrix_node_editors_use_input_unit_metadata(
+        Type nodeType,
+        string symbol,
+        string text,
+        float expected
+    )
     {
         await TestReset.ResetShellAsync();
         var editor = await TestShell.OpenNewSceneEditorAsync("node-unit");
@@ -94,7 +124,12 @@ public class PropertyUnitEditorTests
         using var vm = new NodeGraphViewModel(graph, editor);
         var view = new GraphNodeView { DataContext = vm.Nodes.Single(model => model.GraphNode == node) };
         var next = new Button { Content = "Next" };
-        var window = new Window { Content = new StackPanel { Children = { view, next } }, Width = 360, Height = 480 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { view, next } },
+            Width = 360,
+            Height = 480,
+        };
         try
         {
             window.Show();
@@ -108,7 +143,8 @@ public class PropertyUnitEditorTests
             HeadlessTestHelpers.Render(3);
             Assert.That(numbers[0].Header, Is.EqualTo($"Renamed input ({symbol})"));
 
-            var port = view.GetVisualDescendants().OfType<NodePortView>()
+            var port = view.GetVisualDescendants()
+                .OfType<NodePortView>()
                 .Single(port => port.DataContext is InputPortViewModel model && model.Model == input);
             var connection = graph.Connect(input, source.Value);
             HeadlessTestHelpers.Render(3);
@@ -132,8 +168,12 @@ public class PropertyUnitEditorTests
         }
     }
 
-    private static (IPropertyAdapter<float> Adapter, EngineObject Owner) Adapt<T>(T owner, Func<T, IExpressionProperty<float>> property) where T : EngineObject
-        => (new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)property(owner), owner), owner);
+    private static (IPropertyAdapter<float> Adapter, EngineObject Owner) Adapt<T>(
+        T owner,
+        Func<T, IExpressionProperty<float>> property
+    )
+        where T : EngineObject =>
+        (new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)property(owner), owner), owner);
 
     private static void TypeValue(Window window, TextBox box, Button next, string text)
     {

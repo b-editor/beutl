@@ -21,6 +21,7 @@ public partial class ColorPaletteItem : Control
     // The squares that show through a color that is not opaque.
     private const double CheckerSize = 4;
     private const double SelectionThickness = 2;
+
     // The room between the selection ring and the color inside it.
     private const double SelectionGap = 1;
     private const double RestScale = 1.0;
@@ -48,8 +49,9 @@ public partial class ColorPaletteItem : Control
             double cy = rect.Height * 0.5;
             scaleTransform = context.PushTransform(
                 Matrix.CreateTranslation(-cx, -cy)
-                * Matrix.CreateScale(_visualScale, _visualScale)
-                * Matrix.CreateTranslation(cx, cy));
+                    * Matrix.CreateScale(_visualScale, _visualScale)
+                    * Matrix.CreateTranslation(cx, cy)
+            );
         }
 
         using (scaleTransform)
@@ -59,15 +61,23 @@ public partial class ColorPaletteItem : Control
             if (IsSelected && SelectionBrush is { } selectionBrush)
             {
                 Rect ring = rect.Deflate(SelectionThickness * 0.5);
-                context.DrawRectangle(null, new Pen(selectionBrush, SelectionThickness), new RoundedRect(ring, cornerRadius));
+                context.DrawRectangle(
+                    null,
+                    new Pen(selectionBrush, SelectionThickness),
+                    new RoundedRect(ring, cornerRadius)
+                );
                 rect = rect.Deflate(SelectionThickness + SelectionGap);
             }
 
             // A pressed item draws no border.
-            Thickness borderThickness = _isPressed ? default :
-                IsPointerOver ? BorderThicknessPointerOver : BorderThickness;
-            IBrush? borderBrush = _isPressed ? null :
-                IsPointerOver ? BorderBrushPointerOver : BorderBrush;
+            Thickness borderThickness =
+                _isPressed ? default
+                : IsPointerOver ? BorderThicknessPointerOver
+                : BorderThickness;
+            IBrush? borderBrush =
+                _isPressed ? null
+                : IsPointerOver ? BorderBrushPointerOver
+                : BorderBrush;
 
             // A non-uniform border is drawn with the top thickness.
             double thickness = borderThickness.Top;
@@ -106,12 +116,14 @@ public partial class ColorPaletteItem : Control
             AnimateVisualScale();
             InvalidateVisual();
         }
-        else if (change.Property == ColorProperty ||
-            change.Property == BorderBrushProperty ||
-            change.Property == BorderThicknessProperty ||
-            change.Property == CornerRadiusProperty ||
-            change.Property == IsSelectedProperty ||
-            change.Property == SelectionBrushProperty)
+        else if (
+            change.Property == ColorProperty
+            || change.Property == BorderBrushProperty
+            || change.Property == BorderThicknessProperty
+            || change.Property == CornerRadiusProperty
+            || change.Property == IsSelectedProperty
+            || change.Property == SelectionBrushProperty
+        )
         {
             InvalidateVisual();
         }
@@ -176,11 +188,10 @@ public partial class ColorPaletteItem : Control
 
     private void AnimateVisualScale()
     {
-        double target = _isPressed
-            ? PressedScale
-            : IsPointerOver
-                ? HoverScale
-                : RestScale;
+        double target =
+            _isPressed ? PressedScale
+            : IsPointerOver ? HoverScale
+            : RestScale;
 
         UiMotion.Tween(this, _visualScale, target, 0.001, scale =>
         {
@@ -199,8 +210,11 @@ public partial class ColorPaletteItem : Control
             {
                 for (int column = row % 2; column * CheckerSize < rect.Width; column += 2)
                 {
-                    context.DrawRectangle(s_checkerDark, null, new Rect(
-                        rect.X + column * CheckerSize, rect.Y + row * CheckerSize, CheckerSize, CheckerSize));
+                    context.DrawRectangle(
+                        s_checkerDark,
+                        null,
+                        new Rect(rect.X + column * CheckerSize, rect.Y + row * CheckerSize, CheckerSize, CheckerSize)
+                    );
                 }
             }
         }

@@ -28,8 +28,9 @@ internal sealed class DropHighlight : Decorator
     // pointer can be over no zone for a moment.
     private static readonly TimeSpan s_linger = TimeSpan.FromMilliseconds(50) * MotionFrames.Pace;
 
-    public static readonly StyledProperty<bool> IsOutrankedProperty =
-        AvaloniaProperty.Register<DropHighlight, bool>(nameof(IsOutranked));
+    public static readonly StyledProperty<bool> IsOutrankedProperty = AvaloniaProperty.Register<DropHighlight, bool>(
+        nameof(IsOutranked)
+    );
 
     private readonly MotionFrames _frames;
     private PaneEdges _edges;
@@ -66,19 +67,25 @@ internal sealed class DropHighlight : Decorator
     // Comes after the zones in the template, which have their places by now.
     protected override Size ArrangeOverride(Size finalSize)
     {
-        DropZone? zone = IsOutranked ? null : (TemplatedParent as DockTargetBase)?.GetVisualDescendants()
-            .OfType<DropZone>()
-            .FirstOrDefault(zone => zone is { Opacity: > 0, IsEffectivelyVisible: true });
-        Rect? goal = zone is not null && this.GetVisualParent() is { } parent && zone.TranslatePoint(default, parent) is { } at
-            ? new Rect(at, zone.Bounds.Size)
-            : null;
+        DropZone? zone = IsOutranked
+            ? null
+            : (TemplatedParent as DockTargetBase)
+                ?.GetVisualDescendants()
+                .OfType<DropZone>()
+                .FirstOrDefault(zone => zone is { Opacity: > 0, IsEffectivelyVisible: true });
+        Rect? goal =
+            zone is not null && this.GetVisualParent() is { } parent && zone.TranslatePoint(default, parent) is { } at
+                ? new Rect(at, zone.Bounds.Size)
+                : null;
         if (goal is { } next)
         {
             _strayed = null;
             // One that is out of sight starts at the new place.
             bool isSeen = Opacity > 0 && (_goal is not null || _isFading);
-            if (next != _goal && !(isSeen && UiMotion.CanMove(this))) _edges = PaneEdges.At(next);
-            if (_goal is null) FadeTo(1);
+            if (next != _goal && !(isSeen && UiMotion.CanMove(this)))
+                _edges = PaneEdges.At(next);
+            if (_goal is null)
+                FadeTo(1);
             _goal = next;
         }
         else if (IsOutranked && _goal is not null)
@@ -91,7 +98,8 @@ internal sealed class DropHighlight : Decorator
             _strayed ??= TimeSpan.Zero;
         }
 
-        if (_strayed is not null || (_goal is { } place && !_edges.IsAt(place))) _frames.Start();
+        if (_strayed is not null || (_goal is { } place && !_edges.IsAt(place)))
+            _frames.Start();
         Child?.Arrange(_edges.ToPixels(LayoutHelper.GetLayoutScale(this)));
         return finalSize;
     }
@@ -99,7 +107,8 @@ internal sealed class DropHighlight : Decorator
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        if (Opacity > 0) LeaveBehind();
+        if (Opacity > 0)
+            LeaveBehind();
         UiMotion.Cancel(this);
         _frames.Stop();
         Opacity = 0;
@@ -119,18 +128,25 @@ internal sealed class DropHighlight : Decorator
     {
         double from = Opacity;
         _isFading = true;
-        UiMotion.Run(this, UiMotion.Fast, progress => Opacity = from + ((opacity - from) * progress), () => _isFading = false);
+        UiMotion.Run(
+            this,
+            UiMotion.Fast,
+            progress => Opacity = from + ((opacity - from) * progress),
+            () => _isFading = false
+        );
     }
 
     // Dock takes its target away at once. A picture of the highlight fades out in its place.
     private void LeaveBehind()
     {
-        if (Child is not Border { Background: { } fill } border
+        if (
+            Child is not Border { Background: { } fill } border
             || TemplatedParent is not Visual target
             || AdornerLayer.GetAdornedElement(target) is not { } pane
             || TopLevel.GetTopLevel(pane) is not { } topLevel
             || OverlayLayer.GetOverlayLayer(pane) is not { } layer
-            || pane.TranslatePoint(border.Bounds.Position, topLevel) is not { } at)
+            || pane.TranslatePoint(border.Bounds.Position, topLevel) is not { } at
+        )
         {
             return;
         }
@@ -156,7 +172,8 @@ internal sealed class DropHighlight : Decorator
     {
         InvalidateArrange();
         _strayed += elapsed;
-        if (_strayed >= s_linger) Leave();
+        if (_strayed >= s_linger)
+            Leave();
 
         return (_goal is not { } goal || _edges.Step(goal, elapsed)) && _strayed is null;
     }

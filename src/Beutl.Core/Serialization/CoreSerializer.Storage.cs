@@ -14,11 +14,15 @@ public static partial class CoreSerializer
 
     // Capture on the model's owning thread; invoke the returned writer on a worker. Auto-save
     // writes named objects only, so references keep their URIs rather than saving live objects.
-    internal static Action PrepareStoreToUri(CoreObject obj, IReadOnlySet<string> pendingFiles,
-        Action<JsonObject, Uri>? beforeWrite = null)
+    internal static Action PrepareStoreToUri(
+        CoreObject obj,
+        IReadOnlySet<string> pendingFiles,
+        Action<JsonObject, Uri>? beforeWrite = null
+    )
     {
         Uri uri = obj.Uri ?? throw new JsonException("The object has no storage URI.");
-        if (!uri.IsFile) throw new JsonException();
+        if (!uri.IsFile)
+            throw new JsonException();
         if (obj.SuppressedStorageSource is not null)
         {
             // Recovery can restore sidecars and change reinstatement state. Keep its existing
@@ -30,13 +34,18 @@ public static partial class CoreSerializer
         Project? project = obj is Project ? null : FindProject(obj);
         Uri? projectUri = project?.Uri;
         string required = GetMinAppVersionToWrite(obj);
-        if (project is not null) required = RootFileVersions.RaiseMinAppVersion(project, required);
-        JsonObject json = CreateStoredJson(obj, new CoreSerializerOptions
-        {
-            BaseUri = uri,
-            Mode = CoreSerializationMode.Write,
-            PendingFileChanges = pendingFiles,
-        }, out string? minAppVersion);
+        if (project is not null)
+            required = RootFileVersions.RaiseMinAppVersion(project, required);
+        JsonObject json = CreateStoredJson(
+            obj,
+            new CoreSerializerOptions
+            {
+                BaseUri = uri,
+                Mode = CoreSerializationMode.Write,
+                PendingFileChanges = pendingFiles,
+            },
+            out string? minAppVersion
+        );
         // A custom serializer can supply model-owned JsonNodes. Detach those as well before
         // handing the snapshot to a worker while the live model remains editable.
         json = (JsonObject)json.DeepClone();
@@ -44,7 +53,8 @@ public static partial class CoreSerializer
 
         return () =>
         {
-            if (project is not null) RaiseProjectFile(project, projectUri, required);
+            if (project is not null)
+                RaiseProjectFile(project, projectUri, required);
             string? storedVersion = minAppVersion;
             if (isProject)
             {
@@ -66,21 +76,13 @@ public static partial class CoreSerializer
         StoreToUriCore(obj, uri, mode, authorizedRootPath: null);
     }
 
-    internal static void StoreToUri<T>(
-        T obj,
-        Uri uri,
-        string authorizedRootPath,
-        CoreSerializationMode? mode = null)
+    internal static void StoreToUri<T>(T obj, Uri uri, string authorizedRootPath, CoreSerializationMode? mode = null)
         where T : ICoreSerializable
     {
         StoreToUriCore(obj, uri, mode, authorizedRootPath);
     }
 
-    private static void StoreToUriCore<T>(
-        T obj,
-        Uri uri,
-        CoreSerializationMode? mode,
-        string? authorizedRootPath)
+    private static void StoreToUriCore<T>(T obj, Uri uri, CoreSerializationMode? mode, string? authorizedRootPath)
         where T : ICoreSerializable
     {
         CoreObject? coreObject = obj as CoreObject;
@@ -103,7 +105,8 @@ public static partial class CoreSerializer
         T obj,
         Uri uri,
         CoreSerializationMode? mode,
-        string? authorizedRootPath)
+        string? authorizedRootPath
+    )
         where T : ICoreSerializable
     {
         // Serialization is synchronous, like ThreadLocalSerializationContext. Track
@@ -116,7 +119,8 @@ public static partial class CoreSerializer
             destinations = [];
             activeWrites.Add(identity, destinations);
         }
-        if (!destinations.Add(uri)) return;
+        if (!destinations.Add(uri))
+            return;
 
         try
         {
@@ -127,16 +131,14 @@ public static partial class CoreSerializer
             // Only in-progress writes are suppressed. A later save may carry new
             // values, and failed saves must always be retryable.
             destinations.Remove(uri);
-            if (destinations.Count == 0) activeWrites.Remove(identity);
-            if (activeWrites.Count == 0) t_activeWrites = null;
+            if (destinations.Count == 0)
+                activeWrites.Remove(identity);
+            if (activeWrites.Count == 0)
+                t_activeWrites = null;
         }
     }
 
-    private static void StoreToUriImpl<T>(
-        T obj,
-        Uri uri,
-        CoreSerializationMode? mode,
-        string? authorizedRootPath)
+    private static void StoreToUriImpl<T>(T obj, Uri uri, CoreSerializationMode? mode, string? authorizedRootPath)
         where T : ICoreSerializable
     {
         // Released builds read only the project file's version fields, so it is raised before this file is
@@ -163,14 +165,11 @@ public static partial class CoreSerializer
             CoreSerializationMode storeMode = mode ?? DefaultStoreMode;
             var options = new CoreSerializerOptions { BaseUri = uri, Mode = storeMode };
             string? minAppVersion = null;
-            WriteJsonAtomically(
-                uri.LocalPath,
-                obj,
-                writer =>
-                {
-                    JsonObject json = CreateStoredJson(obj, options, out minAppVersion);
-                    json.WriteTo(writer, JsonHelper.SerializerOptions);
-                });
+            WriteJsonAtomically(uri.LocalPath, obj, writer =>
+            {
+                JsonObject json = CreateStoredJson(obj, options, out minAppVersion);
+                json.WriteTo(writer, JsonHelper.SerializerOptions);
+            });
             RecordStoredVersion(obj, uri, minAppVersion);
 
             // Saved with its files, as an explicit save does; an auto-save writes the file alone after every edit.
@@ -185,7 +184,11 @@ public static partial class CoreSerializer
         }
     }
 
-    private static JsonObject CreateStoredJson(ICoreSerializable obj, CoreSerializerOptions options, out string? minAppVersion)
+    private static JsonObject CreateStoredJson(
+        ICoreSerializable obj,
+        CoreSerializerOptions options,
+        out string? minAppVersion
+    )
     {
         Project? project = obj as Project ?? FindProject(obj);
         using (project?.UseSharedMediaFolders() ?? default)
@@ -213,7 +216,8 @@ public static partial class CoreSerializer
             }
         }
 
-        if (minAppVersion is null) return;
+        if (minAppVersion is null)
+            return;
         RootFileVersions.RaiseMinAppVersion(obj, minAppVersion);
         if (obj is Project savedProject)
         {
@@ -228,7 +232,8 @@ public static partial class CoreSerializer
         SuppressedStorageSource suppressed,
         CoreObject suppressedObj,
         Uri uri,
-        string? authorizedRootPath)
+        string? authorizedRootPath
+    )
     {
         // What a batch has queued for the file is no longer what the object holds.
         StorageWriteTransaction.CurrentBatch?.RemoveFromBatch(uri.LocalPath);
@@ -284,7 +289,13 @@ public static partial class CoreSerializer
         {
             // File sessions use the project's timestamp to detect changes to its referenced files.
             // Preserve that signal even when only scene/element contents changed during the save.
-            JsonHelper.WriteAtomically(path, write, journal: true, isCompatibilityGate: true, projectGuard: project.FileGuard);
+            JsonHelper.WriteAtomically(
+                path,
+                write,
+                journal: true,
+                isCompatibilityGate: true,
+                projectGuard: project.FileGuard
+            );
             return;
         }
 
@@ -307,8 +318,10 @@ public static partial class CoreSerializer
             if (File.Exists(path))
             {
                 byte[] existing = File.ReadAllBytes(path);
-                if (existing.AsSpan().SequenceEqual(content.Span)
-                    || (IsRootFile(obj) && RecordsOnlyALowerMinAppVersion(existing, content.Span)))
+                if (
+                    existing.AsSpan().SequenceEqual(content.Span)
+                    || (IsRootFile(obj) && RecordsOnlyALowerMinAppVersion(existing, content.Span))
+                )
                 {
                     return;
                 }
@@ -320,8 +333,11 @@ public static partial class CoreSerializer
             // the normal atomic write path and its existing permission/error handling.
         }
 
-        JsonHelper.WriteAtomically(path, writer => writer.WriteRawValue(content.Span, skipInputValidation: true),
-            journal: true);
+        JsonHelper.WriteAtomically(
+            path,
+            writer => writer.WriteRawValue(content.Span, skipInputValidation: true),
+            journal: true
+        );
     }
 
     // Whether existing is content with a lower minAppVersion. It is left as it is, so that raising the floor does
@@ -349,11 +365,13 @@ public static partial class CoreSerializer
         var reader = new Utf8JsonReader(json);
         while (reader.Read())
         {
-            if (reader.CurrentDepth == 1
+            if (
+                reader.CurrentDepth == 1
                 && reader.TokenType == JsonTokenType.PropertyName
                 && reader.ValueTextEquals(FileFormat.MinAppVersionKey)
                 && reader.Read()
-                && reader.TokenType == JsonTokenType.String)
+                && reader.TokenType == JsonTokenType.String
+            )
             {
                 value = (int)reader.TokenStartIndex..(int)reader.BytesConsumed;
                 return reader.GetString();
@@ -368,7 +386,8 @@ public static partial class CoreSerializer
         SuppressedStorageSource suppressed,
         Uri rehomedUri,
         string? authorizedRootPath,
-        bool restore = false)
+        bool restore = false
+    )
     {
         if (suppressed.ReferencedStorageSources is not { Length: > 0 } referencedSources)
         {
@@ -383,14 +402,14 @@ public static partial class CoreSerializer
         string destinationRoot = Path.TrimEndingDirectorySeparator(
             FilePathComparison.ResolveCanonicalPath(
                 authorizedRootPath
-                ?? Path.GetDirectoryName(rehomedUri.LocalPath)
-                ?? throw new JsonException("Rehomed element has no destination directory.")));
+                    ?? Path.GetDirectoryName(rehomedUri.LocalPath)
+                    ?? throw new JsonException("Rehomed element has no destination directory.")
+            )
+        );
         var copies = new List<(SuppressedReferencedStorageSource Source, string Destination)>();
         foreach (SuppressedReferencedStorageSource source in referencedSources)
         {
-            string relativePath = authorizedRootPath is null
-                ? source.ElementRelativePath
-                : source.RelativePath;
+            string relativePath = authorizedRootPath is null ? source.ElementRelativePath : source.RelativePath;
             if (Path.IsPathRooted(relativePath))
             {
                 throw new JsonException($"Invalid retained sidecar path: {relativePath}");
@@ -467,9 +486,7 @@ public static partial class CoreSerializer
             {
                 File.Delete(tempPath);
             }
-            catch
-            {
-            }
+            catch { }
         }
     }
 
@@ -488,8 +505,7 @@ public static partial class CoreSerializer
             return;
         }
 
-        if (!File.Exists(path)
-            || !File.ReadAllBytes(path).AsSpan().SequenceEqual(suppressed.RawBytes))
+        if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(suppressed.RawBytes))
         {
             string? directory = Path.GetDirectoryName(path);
             if (directory != null)
@@ -534,9 +550,7 @@ public static partial class CoreSerializer
             {
                 File.Delete(tempPath);
             }
-            catch
-            {
-            }
+            catch { }
         }
     }
 }

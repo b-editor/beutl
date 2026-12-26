@@ -17,7 +17,8 @@ internal static class FilterEffectStageFallbackExecutor
     public static void ApplyShader(
         EffectTargets targets,
         ShaderDescription description,
-        FilterEffectExecutionSettings settings)
+        FilterEffectExecutionSettings settings
+    )
     {
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentNullException.ThrowIfNull(description);
@@ -25,31 +26,32 @@ internal static class FilterEffectStageFallbackExecutor
         SkRuntimeEffectProgramAcquirer acquireProgram = settings.ProgramAcquirer
             ?? throw new ArgumentException("A shader stage needs a program acquirer.", nameof(settings));
         settings = settings.WithResolvedBudget();
-        ReplaceTargets(
-            targets,
-            target => ExecuteShader(target, description, acquireProgram, settings));
+        ReplaceTargets(targets, target => ExecuteShader(target, description, acquireProgram, settings));
     }
 
     public static void ApplyGeometry(
         EffectTargets targets,
         GeometryDescription description,
-        FilterEffectExecutionSettings settings)
+        FilterEffectExecutionSettings settings
+    )
     {
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentNullException.ThrowIfNull(description);
         ArgumentNullException.ThrowIfNull(settings);
         settings = settings.WithResolvedBudget();
-        ReplaceTargets(
-            targets,
-            target => ExecuteGeometry(target, description, settings));
+        ReplaceTargets(targets, target => ExecuteGeometry(target, description, settings));
     }
 
     /// <param name="requiredOutput">
     /// The part of the output the caller keeps, or <see langword="null"/> for all of it. A piece whose output misses it
     /// is dropped, and the others go into targets of what they cover of it, which leaves the rest undefined.
     /// </param>
-    public static void ApplyShaderGraph(EffectTargets targets, ShaderGraphDescription description,
-        FilterEffectExecutionSettings settings, Rect? requiredOutput = null)
+    public static void ApplyShaderGraph(
+        EffectTargets targets,
+        ShaderGraphDescription description,
+        FilterEffectExecutionSettings settings,
+        Rect? requiredOutput = null
+    )
     {
         ShaderGraphProgramAcquirer acquireProgram = settings.ShaderGraphProgramAcquirer
             ?? throw new ArgumentException("A shader graph stage needs a program acquirer.", nameof(settings));
@@ -61,9 +63,14 @@ internal static class FilterEffectStageFallbackExecutor
             using EffectTarget? normalized = NormalizeInput(source, settings);
             if (normalized is null)
                 return source.IsMaterialized ? source.Clone() : null;
-            PixelRect footprint = PixelRect.FromRect(normalized.Bounds.Translate(normalized.Allocation.DeviceGridOffset), normalized.Placement.Scale.Value);
-            using EffectTarget? cropped = normalized.Placement.DeviceBounds != footprint
-                ? CropTarget(normalized, normalized.Bounds, settings) : null;
+            PixelRect footprint = PixelRect.FromRect(
+                normalized.Bounds.Translate(normalized.Allocation.DeviceGridOffset),
+                normalized.Placement.Scale.Value
+            );
+            using EffectTarget? cropped =
+                normalized.Placement.DeviceBounds != footprint
+                    ? CropTarget(normalized, normalized.Bounds, settings)
+                    : null;
             EffectTarget? input = normalized.Placement.DeviceBounds != footprint ? cropped : normalized;
             if (input?.RenderTarget is not { } inputTarget)
                 return source.Clone();
@@ -76,9 +83,15 @@ internal static class FilterEffectStageFallbackExecutor
                 return null;
             ITexture2D texture = inputTarget.Texture
                 ?? throw new NotSupportedException("The shader graph input requires a backend texture.");
-            float density = description.ClampWorkingScale(sourceBounds,
-                ResolveSupplyDensity(input, settings), input.Allocation.DeviceGridOffset, referenceBounds,
-                input.Placement.DeviceBounds.Size, ((VulkanTexture2D)texture).Usage, part);
+            float density = description.ClampWorkingScale(
+                sourceBounds,
+                ResolveSupplyDensity(input, settings),
+                input.Allocation.DeviceGridOffset,
+                referenceBounds,
+                input.Placement.DeviceBounds.Size,
+                ((VulkanTexture2D)texture).Usage,
+                part
+            );
             EffectTarget? output = AllocateStageOutput(input, outputBounds, density, settings, native: true);
             if (output?.RenderTarget is not { } outputTarget)
             {
@@ -92,14 +105,30 @@ internal static class FilterEffectStageFallbackExecutor
                 if (description.UsesSceneDepth && GraphicsContextFactory.SharedContext is { } gfx)
                 {
                     ITexture2D zeroDepth = DepthTransformPasses.GetFallbackZeroDepth(gfx);
-                    sceneDepth = (zeroDepth, new ShaderImageFrame(
-                        sourceBounds, input.Placement.RasterBounds, new PixelSize(1, 1), 1f));
+                    sceneDepth = (
+                        zeroDepth,
+                        new ShaderImageFrame(sourceBounds, input.Placement.RasterBounds, new PixelSize(1, 1), 1f)
+                    );
                 }
-                ShaderGraphExecutor.Execute(description, texture,
-                    new(sourceBounds, input.Placement.RasterBounds, input.Placement.DeviceBounds.Size, input.Placement.Scale.Value, referenceBounds),
-                    outputTarget.Texture ?? throw new NotSupportedException("The shader graph output requires a backend texture."),
-                    output.Placement.Scale.Value, input.Allocation.DeviceGridOffset, acquireProgram, part, settings.ShaderGraphImages,
-                    sceneDepth: sceneDepth);
+                ShaderGraphExecutor.Execute(
+                    description,
+                    texture,
+                    new(
+                        sourceBounds,
+                        input.Placement.RasterBounds,
+                        input.Placement.DeviceBounds.Size,
+                        input.Placement.Scale.Value,
+                        referenceBounds
+                    ),
+                    outputTarget.Texture
+                        ?? throw new NotSupportedException("The shader graph output requires a backend texture."),
+                    output.Placement.Scale.Value,
+                    input.Allocation.DeviceGridOffset,
+                    acquireProgram,
+                    part,
+                    settings.ShaderGraphImages,
+                    sceneDepth: sceneDepth
+                );
                 description.ExecutionObserver?.Invoke(null);
                 EffectTarget result = output;
                 output = null;
@@ -123,7 +152,8 @@ internal static class FilterEffectStageFallbackExecutor
         EffectTarget source,
         ShaderDescription description,
         SkRuntimeEffectProgramAcquirer acquireProgram,
-        FilterEffectExecutionSettings settings)
+        FilterEffectExecutionSettings settings
+    )
     {
         using EffectTarget? input = NormalizeInput(source, settings);
         if (input?.RenderTarget is not { } inputTarget)
@@ -135,9 +165,10 @@ internal static class FilterEffectStageFallbackExecutor
 
         // A current-pixel stage rewrites the colour of the sample it was handed, so its supply is the
         // input's own density; a whole-source stage resolves one from the supply the way any stage does.
-        float density = description.Kind == ShaderDescriptionKind.CurrentPixel
-            ? input.Placement.Scale.Value
-            : ResolveSupplyDensity(input, settings);
+        float density =
+            description.Kind == ShaderDescriptionKind.CurrentPixel
+                ? input.Placement.Scale.Value
+                : ResolveSupplyDensity(input, settings);
         EffectTarget? output = AllocateStageOutput(input, outputBounds, density, settings);
         if (output?.RenderTarget is not { } outputTarget)
         {
@@ -158,7 +189,8 @@ internal static class FilterEffectStageFallbackExecutor
                 outputTarget,
                 outputBounds,
                 acquireProgram,
-                settings);
+                settings
+            );
 
             EffectTarget result = output;
             output = null;
@@ -176,26 +208,29 @@ internal static class FilterEffectStageFallbackExecutor
         Rect outputBounds,
         float density,
         FilterEffectExecutionSettings settings,
-        bool native = false)
+        bool native = false
+    )
     {
-        density = settings.ResolveBudget().ClampWorkingScaleToExactFootprint(
-            outputBounds.Translate(input.Allocation.DeviceGridOffset),
-            density);
+        density = settings
+            .ResolveBudget()
+            .ClampWorkingScaleToExactFootprint(outputBounds.Translate(input.Allocation.DeviceGridOffset), density);
         return AllocateTarget(
             outputBounds,
             density,
             settings,
             input.TextPart,
             deviceGridOffset: input.Allocation.DeviceGridOffset,
-            native: native);
+            native: native
+        );
     }
 
     /// <summary>Resolves the density a stage's output is rasterized at from the supply of its input.</summary>
-    private static float ResolveSupplyDensity(EffectTarget input, FilterEffectExecutionSettings settings)
-        => RenderScaleUtilities.ResolveWorkingScale(
+    private static float ResolveSupplyDensity(EffectTarget input, FilterEffectExecutionSettings settings) =>
+        RenderScaleUtilities.ResolveWorkingScale(
             [input.Placement.Scale],
             settings.OutputScale,
-            settings.MaxWorkingScale);
+            settings.MaxWorkingScale
+        );
 
     /// <summary>Compiles the stage's program, binds its inputs, and fills the output buffer with it.</summary>
     private static void RunShaderStage(
@@ -207,7 +242,8 @@ internal static class FilterEffectStageFallbackExecutor
         RenderTarget outputTarget,
         Rect outputBounds,
         SkRuntimeEffectProgramAcquirer acquireProgram,
-        FilterEffectExecutionSettings settings)
+        FilterEffectExecutionSettings settings
+    )
     {
         StandaloneShaderProgram program = StandaloneShaderProgram.For(description);
         using ProgramCacheLease<CachedSkRuntimeEffect> lease = acquireProgram(output, program.Source);
@@ -227,7 +263,8 @@ internal static class FilterEffectStageFallbackExecutor
                 uniforms,
                 runtimeChildren,
                 children,
-                settings);
+                settings
+            );
             PaintShaderStage(
                 lease.Program.Effect,
                 uniforms,
@@ -235,7 +272,8 @@ internal static class FilterEffectStageFallbackExecutor
                 output,
                 outputTarget,
                 settings.MaxWorkingScale,
-                settings.Intent);
+                settings.Intent
+            );
         }
         finally
         {
@@ -258,7 +296,8 @@ internal static class FilterEffectStageFallbackExecutor
         SKRuntimeEffectUniforms uniforms,
         SKRuntimeEffectChildren runtimeChildren,
         List<SKShader> children,
-        FilterEffectExecutionSettings settings)
+        FilterEffectExecutionSettings settings
+    )
     {
         if (!description.HasExecutionContextBinder)
         {
@@ -272,7 +311,8 @@ internal static class FilterEffectStageFallbackExecutor
                 uniforms,
                 runtimeChildren,
                 children,
-                context: null);
+                context: null
+            );
             return;
         }
 
@@ -287,7 +327,8 @@ internal static class FilterEffectStageFallbackExecutor
             uniforms,
             runtimeChildren,
             children,
-            settings);
+            settings
+        );
     }
 
     /// <remarks>
@@ -305,45 +346,48 @@ internal static class FilterEffectStageFallbackExecutor
         SKRuntimeEffectUniforms uniforms,
         SKRuntimeEffectChildren runtimeChildren,
         List<SKShader> children,
-        FilterEffectExecutionSettings settings)
+        FilterEffectExecutionSettings settings
+    )
     {
         var bindingToken = new RenderExecutionSessionToken();
-        bindingToken.RunAndComplete(
-            () =>
-            {
-                var context = new ShaderExecutionContext(
-                    bindingToken,
-                    input.Bounds,
-                    outputBounds,
-                    outputBounds,
-                    output.Placement.DeviceBounds,
-                    output.Placement.RasterBounds.Position,
-                    input.Placement.Scale,
-                    settings.OutputScale,
-                    output.Placement.Scale.Value,
-                    settings.MaxWorkingScale,
-                    settings.Intent,
-                    settings.Purpose,
-                    description.Kind == ShaderDescriptionKind.WholeSource
-                        ? RasterShaderMapping.SemanticRasterOrigin(
-                            input.Bounds,
-                            input.Placement.Scale.Value,
-                            input.Placement.DeviceBounds,
-                            input.Placement.RasterBounds)
-                        : null,
-                    wholeSource: description.Kind == ShaderDescriptionKind.WholeSource);
-                BindShaderStageCore(
-                    description,
-                    program,
-                    input,
-                    inputImage,
-                    inputTarget,
-                    output,
-                    uniforms,
-                    runtimeChildren,
-                    children,
-                    context);
-            });
+        bindingToken.RunAndComplete(() =>
+        {
+            var context = new ShaderExecutionContext(
+                bindingToken,
+                input.Bounds,
+                outputBounds,
+                outputBounds,
+                output.Placement.DeviceBounds,
+                output.Placement.RasterBounds.Position,
+                input.Placement.Scale,
+                settings.OutputScale,
+                output.Placement.Scale.Value,
+                settings.MaxWorkingScale,
+                settings.Intent,
+                settings.Purpose,
+                description.Kind == ShaderDescriptionKind.WholeSource
+                    ? RasterShaderMapping.SemanticRasterOrigin(
+                        input.Bounds,
+                        input.Placement.Scale.Value,
+                        input.Placement.DeviceBounds,
+                        input.Placement.RasterBounds
+                    )
+                    : null,
+                wholeSource: description.Kind == ShaderDescriptionKind.WholeSource
+            );
+            BindShaderStageCore(
+                description,
+                program,
+                input,
+                inputImage,
+                inputTarget,
+                output,
+                uniforms,
+                runtimeChildren,
+                children,
+                context
+            );
+        });
     }
 
     private static void BindShaderStageCore(
@@ -356,7 +400,8 @@ internal static class FilterEffectStageFallbackExecutor
         SKRuntimeEffectUniforms uniforms,
         SKRuntimeEffectChildren runtimeChildren,
         List<SKShader> children,
-        ShaderExecutionContext? context)
+        ShaderExecutionContext? context
+    )
     {
         SKShader inputShader = RasterShaderMapping.CreateSemanticImageShader(
             inputImage,
@@ -367,7 +412,8 @@ internal static class FilterEffectStageFallbackExecutor
             input.Placement.RasterBounds,
             output.Placement.Scale.Value,
             output.Placement.RasterBounds,
-            program.TileMode);
+            program.TileMode
+        );
         children.Add(inputShader);
         runtimeChildren[program.ChildName] = inputShader;
         ShaderArgumentBinder.BindStandalone(description, context, uniforms, runtimeChildren, children);
@@ -381,7 +427,8 @@ internal static class FilterEffectStageFallbackExecutor
         EffectTarget output,
         RenderTarget outputTarget,
         float maxWorkingScale,
-        RenderIntent intent)
+        RenderIntent intent
+    )
     {
         using SKShader shader = effect.MakeShader(uniforms, runtimeChildren);
         using var paint = new SKPaint { Shader = shader };
@@ -390,20 +437,20 @@ internal static class FilterEffectStageFallbackExecutor
             output.Placement.Scale.Value,
             maxWorkingScale,
             output.Placement.RasterBounds.Size,
-            intent);
+            intent
+        );
         canvas.Clear();
         using (canvas.PushDeviceSpace())
         {
-            canvas.Canvas.DrawRect(
-                SKRect.Create(outputTarget.Width, outputTarget.Height),
-                paint);
+            canvas.Canvas.DrawRect(SKRect.Create(outputTarget.Width, outputTarget.Height), paint);
         }
     }
 
     private static EffectTarget? ExecuteGeometry(
         EffectTarget source,
         GeometryDescription description,
-        FilterEffectExecutionSettings settings)
+        FilterEffectExecutionSettings settings
+    )
     {
         using EffectTarget? input = NormalizeInput(source, settings);
         if (input?.RenderTarget is not { } inputTarget)
@@ -433,7 +480,8 @@ internal static class FilterEffectStageFallbackExecutor
                 output,
                 outputTarget,
                 outputBounds,
-                settings);
+                settings
+            );
 
             if (selectedBounds is not { Width: > 0, Height: > 0 } selected)
                 return null;
@@ -468,51 +516,52 @@ internal static class FilterEffectStageFallbackExecutor
         EffectTarget output,
         RenderTarget outputTarget,
         Rect outputBounds,
-        FilterEffectExecutionSettings settings)
+        FilterEffectExecutionSettings settings
+    )
     {
         var token = new RenderExecutionSessionToken();
-        return token.RunAndComplete<Rect?>(
-            () =>
-            {
-                Func<Bitmap>? createSnapshot = description.RequiresReadback
-                    ? inputTarget.Snapshot
-                    : null;
-                var executionInput = new RenderExecutionInput(
-                    token,
-                    input.Bounds,
-                    input.Placement.Scale,
-                    input.Placement.DeviceBounds,
-                    input.Placement.RasterBounds,
-                    inputImage,
-                    createSnapshot);
-                var callbackCanvas = new RenderCallbackCanvas(
-                    token,
-                    output.Placement.Scale.Value,
-                    outputBounds,
-                    output.Placement.DeviceBounds,
-                    () => ImmediateCanvas.CreateExecutorManaged(
+        return token.RunAndComplete<Rect?>(() =>
+        {
+            Func<Bitmap>? createSnapshot = description.RequiresReadback ? inputTarget.Snapshot : null;
+            var executionInput = new RenderExecutionInput(
+                token,
+                input.Bounds,
+                input.Placement.Scale,
+                input.Placement.DeviceBounds,
+                input.Placement.RasterBounds,
+                inputImage,
+                createSnapshot
+            );
+            var callbackCanvas = new RenderCallbackCanvas(
+                token,
+                output.Placement.Scale.Value,
+                outputBounds,
+                output.Placement.DeviceBounds,
+                () =>
+                    ImmediateCanvas.CreateExecutorManaged(
                         outputTarget,
                         output.Placement.Scale.Value,
                         settings.MaxWorkingScale,
                         output.Placement.RasterBounds.Size,
                         settings.Intent,
-                        output.Placement.DeviceBounds.Position),
-                    CallbackCanvasCapability.Draw,
-                    rasterBounds: output.Placement.RasterBounds);
-                var session = new GeometrySession(
-                    executionInput,
-                    outputBounds,
-                    settings.OutputScale,
-                    settings.MaxWorkingScale,
-                    settings.Intent,
-                    settings.Purpose,
-                    callbackCanvas,
-                    description.Resources);
-                description.Render(session);
-                return session.IsOutputDiscarded
-                    ? null
-                    : session.OutputBounds.Intersect(outputBounds);
-            });
+                        output.Placement.DeviceBounds.Position
+                    ),
+                CallbackCanvasCapability.Draw,
+                rasterBounds: output.Placement.RasterBounds
+            );
+            var session = new GeometrySession(
+                executionInput,
+                outputBounds,
+                settings.OutputScale,
+                settings.MaxWorkingScale,
+                settings.Intent,
+                settings.Purpose,
+                callbackCanvas,
+                description.Resources
+            );
+            description.Render(session);
+            return session.IsOutputDiscarded ? null : session.OutputBounds.Intersect(outputBounds);
+        });
     }
 
     private static EffectTarget? NormalizeInput(EffectTarget source, FilterEffectExecutionSettings settings)
@@ -523,12 +572,13 @@ internal static class FilterEffectStageFallbackExecutor
         float density = source.Placement.Scale.IsUnbounded ? settings.WorkingScale : source.Placement.Scale.Value;
         PixelRect semanticDeviceBounds = PixelRect.FromRect(
             source.Bounds.Translate(source.Allocation.DeviceGridOffset),
-            density);
-        if (source.Placement.RasterBounds
-                == source.Placement.DeviceBounds
-                    .ToRect(density)
-                    .Translate(-source.Allocation.DeviceGridOffset)
-            && source.Placement.DeviceBounds.Contains(semanticDeviceBounds))
+            density
+        );
+        if (
+            source.Placement.RasterBounds
+                == source.Placement.DeviceBounds.ToRect(density).Translate(-source.Allocation.DeviceGridOffset)
+            && source.Placement.DeviceBounds.Contains(semanticDeviceBounds)
+        )
         {
             return source.Clone();
         }
@@ -539,7 +589,8 @@ internal static class FilterEffectStageFallbackExecutor
             settings,
             source.TextPart,
             source.Placement.RasterBounds.Union(source.Bounds),
-            source.Allocation.DeviceGridOffset);
+            source.Allocation.DeviceGridOffset
+        );
         if (normalized?.RenderTarget is not { } normalizedTarget)
         {
             normalized?.Dispose();
@@ -551,16 +602,16 @@ internal static class FilterEffectStageFallbackExecutor
             Vector rasterTranslation = DeviceGridAlignment.ResolveRasterTranslation(
                 normalized.Placement.DeviceBounds,
                 normalized.Allocation.DeviceGridOffset,
-                normalized.Placement.Scale.Value);
+                normalized.Placement.Scale.Value
+            );
             using var canvas = ImmediateCanvas.CreateExecutorManaged(
                 normalizedTarget,
                 normalized.Placement.Scale.Value,
                 settings.MaxWorkingScale,
                 normalized.Placement.RasterBounds.Size,
-                settings.Intent);
-            using (canvas.PushTransform(Matrix.CreateTranslation(
-                       rasterTranslation.X,
-                       rasterTranslation.Y)))
+                settings.Intent
+            );
+            using (canvas.PushTransform(Matrix.CreateTranslation(rasterTranslation.X, rasterTranslation.Y)))
             {
                 canvas.DrawRenderTargetScaledWithoutFlush(sourceTarget, source.Placement.RasterBounds);
             }
@@ -575,7 +626,11 @@ internal static class FilterEffectStageFallbackExecutor
         }
     }
 
-    private static EffectTarget? CropTarget(EffectTarget source, Rect selectedBounds, FilterEffectExecutionSettings settings)
+    private static EffectTarget? CropTarget(
+        EffectTarget source,
+        Rect selectedBounds,
+        FilterEffectExecutionSettings settings
+    )
     {
         if (source.RenderTarget is not { } sourceTarget)
             return null;
@@ -585,7 +640,8 @@ internal static class FilterEffectStageFallbackExecutor
             source.Placement.Scale.Value,
             settings,
             source.TextPart,
-            deviceGridOffset: source.Allocation.DeviceGridOffset);
+            deviceGridOffset: source.Allocation.DeviceGridOffset
+        );
         if (cropped?.RenderTarget is not { } croppedTarget)
         {
             cropped?.Dispose();
@@ -597,16 +653,16 @@ internal static class FilterEffectStageFallbackExecutor
             Vector rasterTranslation = DeviceGridAlignment.ResolveRasterTranslation(
                 cropped.Placement.DeviceBounds,
                 cropped.Allocation.DeviceGridOffset,
-                cropped.Placement.Scale.Value);
+                cropped.Placement.Scale.Value
+            );
             using var canvas = ImmediateCanvas.CreateExecutorManaged(
                 croppedTarget,
                 cropped.Placement.Scale.Value,
                 settings.MaxWorkingScale,
                 cropped.Placement.RasterBounds.Size,
-                settings.Intent);
-            using (canvas.PushTransform(Matrix.CreateTranslation(
-                       rasterTranslation.X,
-                       rasterTranslation.Y)))
+                settings.Intent
+            );
+            using (canvas.PushTransform(Matrix.CreateTranslation(rasterTranslation.X, rasterTranslation.Y)))
             {
                 canvas.ClipRectCoveringDevicePixels(selectedBounds);
                 canvas.DrawRenderTargetScaledWithoutFlush(sourceTarget, source.Placement.RasterBounds);
@@ -628,7 +684,8 @@ internal static class FilterEffectStageFallbackExecutor
         TextPartTag? textPart,
         Rect? physicalBounds = null,
         Vector deviceGridOffset = default,
-        bool native = false)
+        bool native = false
+    )
     {
         if (IsEmpty(bounds))
             return null;
@@ -638,14 +695,16 @@ internal static class FilterEffectStageFallbackExecutor
             ref density,
             settings.ResolveBudget(),
             physicalBounds,
-            deviceGridOffset);
+            deviceGridOffset
+        );
         EffectTarget? result = EffectTargetAllocation.Allocate(
             settings.RenderTargetLeaseSession,
             bounds,
             density,
             deviceBounds,
             deviceGridOffset,
-            clearContents: !native);
+            clearContents: !native
+        );
         if (result is null)
         {
             ReportAllocationFailure(bounds, density, deviceBounds, settings.Intent, settings.RenderTargetLeaseSession);
@@ -667,7 +726,8 @@ internal static class FilterEffectStageFallbackExecutor
                 settings.MaxWorkingScale,
                 result.Placement.RasterBounds.Size,
                 settings.Intent,
-                result.Placement.DeviceBounds.Position);
+                result.Placement.DeviceBounds.Position
+            );
             canvas.Clear();
             return result;
         }
@@ -685,7 +745,8 @@ internal static class FilterEffectStageFallbackExecutor
         ref float density,
         BufferDimensionBudget budget,
         Rect? physicalBounds,
-        Vector deviceGridOffset)
+        Vector deviceGridOffset
+    )
     {
         Rect footprint = (physicalBounds ?? bounds).Translate(deviceGridOffset);
         float requested = density;
@@ -713,11 +774,10 @@ internal static class FilterEffectStageFallbackExecutor
         Rect bounds,
         float density,
         Vector deviceGridOffset,
-        Rect? physicalBounds)
+        Rect? physicalBounds
+    )
     {
-        PixelRect semanticDeviceBounds = PixelRect.FromRect(
-            bounds.Translate(deviceGridOffset),
-            density);
+        PixelRect semanticDeviceBounds = PixelRect.FromRect(bounds.Translate(deviceGridOffset), density);
         if (physicalBounds is not { } physical)
             return semanticDeviceBounds;
 
@@ -734,7 +794,8 @@ internal static class FilterEffectStageFallbackExecutor
             semanticDeviceBounds.X - leftApron,
             semanticDeviceBounds.Y - topApron,
             semanticDeviceBounds.Width + leftApron + rightApron,
-            semanticDeviceBounds.Height + topApron + bottomApron);
+            semanticDeviceBounds.Height + topApron + bottomApron
+        );
     }
 
     /// <summary>Reports a stage buffer the allocator would not give.</summary>
@@ -743,20 +804,17 @@ internal static class FilterEffectStageFallbackExecutor
         float density,
         PixelRect deviceBounds,
         RenderIntent intent,
-        RenderTargetLeaseSession? leaseSession)
+        RenderTargetLeaseSession? leaseSession
+    )
     {
         string message =
             $"Effect-item typed-effect target allocation failed ({deviceBounds.Width}x{deviceBounds.Height} px, "
             + $"w {density}, bounds {bounds}).";
-        s_logger.LogWarning(
-            "{Message} Preview drops this target; delivery render fails fast.",
-            message);
+        s_logger.LogWarning("{Message} Preview drops this target; delivery render fails fast.", message);
         EffectTargetAllocation.FailDeliveryOrDrop(intent, leaseSession, message);
     }
 
-    private static void ReplaceTargets(
-        EffectTargets targets,
-        Func<EffectTarget, EffectTarget?> execute)
+    private static void ReplaceTargets(EffectTargets targets, Func<EffectTarget, EffectTarget?> execute)
     {
         using var replacements = new EffectTargets();
         foreach (EffectTarget target in targets)
@@ -771,6 +829,5 @@ internal static class FilterEffectStageFallbackExecutor
         targets.AddRange(replacements);
     }
 
-    private static bool IsEmpty(Rect bounds)
-        => bounds.Width == 0 || bounds.Height == 0;
+    private static bool IsEmpty(Rect bounds) => bounds.Width == 0 || bounds.Height == 0;
 }

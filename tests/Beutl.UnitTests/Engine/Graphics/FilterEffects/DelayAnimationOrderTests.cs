@@ -67,7 +67,11 @@ public sealed class DelayAnimationOrderTests
                 int[] starts = CountFirstParts(count, seeds);
                 double expected = (double)seeds / count;
                 double chiSquare = starts.Sum(observed => (observed - expected) * (observed - expected) / expected);
-                Assert.That(chiSquare, Is.LessThan(ChiSquareUpperBound(count - 1)), $"{count} parts start first {string.Join(", ", starts)} times");
+                Assert.That(
+                    chiSquare,
+                    Is.LessThan(ChiSquareUpperBound(count - 1)),
+                    $"{count} parts start first {string.Join(", ", starts)} times"
+                );
             }
         });
     }
@@ -146,8 +150,14 @@ public sealed class DelayAnimationOrderTests
     public void PositionOrderUsesTheMedianOfPositiveSizes()
     {
         // Centers are thirty units apart. The four positive widths have a median of thirty.
-        Rect?[] bounds = [new Rect(0, 0, 0, 10), new Rect(10, 0, 40, 10), new Rect(55, 0, 10, 10),
-            new Rect(50, 0, 80, 10), new Rect(110, 0, 20, 10)];
+        Rect?[] bounds =
+        [
+            new Rect(0, 0, 0, 10),
+            new Rect(10, 0, 40, 10),
+            new Rect(55, 0, 10, 10),
+            new Rect(50, 0, 80, 10),
+            new Rect(110, 0, 20, 10),
+        ];
         var ranks = new float[bounds.Length];
 
         DelayAnimationOrdering.ComputeRanks(DelayAnimationOrder.LeftToRight, 0, bounds, ranks);
@@ -204,11 +214,7 @@ public sealed class DelayAnimationOrderTests
     [TestCase(DelayAnimationOrder.Reverse, float.PositiveInfinity, new float[] { 0.5f, 0.5f, 0.5f, 0.5f })]
     public void RunsAnimatedOpacityAtTheRankedTime(DelayAnimationOrder order, float delay, float[] expected)
     {
-        var effect = new DelayAnimationEffect
-        {
-            Delay = { Value = delay },
-            Order = { Value = order },
-        };
+        var effect = new DelayAnimationEffect { Delay = { Value = delay }, Order = { Value = order } };
 
         Assert.That(RenderAnimatedOpacity(effect, expected.Length), Is.EqualTo(expected).Within(0.001f));
     }
@@ -248,14 +254,17 @@ public sealed class DelayAnimationOrderTests
     {
         var opacity = new OpacityEffect();
         opacity.Opacity.SetKeyFrameAnimation(
-            TestAnimations.Linear(0f, 100f, MediaTime.FromSeconds(1), useGlobalClock: true));
+            TestAnimations.Linear(0f, 100f, MediaTime.FromSeconds(1), useGlobalClock: true)
+        );
         effect.Effect.Value = opacity;
 
         using var targets = new EffectTargets();
         for (int i = 0; i < count; i++)
             targets.Add(FilterEffectTestHarness.CreateSolidTarget(new Rect(i * 2, 0, 2, 2)));
 
-        using DelayAnimationEffect.Resource resource = effect.ToResource(new CompositionContext(MediaTime.FromSeconds(0.5)));
+        using DelayAnimationEffect.Resource resource = effect.ToResource(
+            new CompositionContext(MediaTime.FromSeconds(0.5))
+        );
         using var context = new FilterEffectContext(targets.CalculateBounds());
         context.ApplyTransactional(resource);
         using var builder = new SKImageFilterBuilder();
@@ -267,15 +276,18 @@ public sealed class DelayAnimationOrderTests
             drawableBrushMaterializer: null,
             outputScale: 1,
             workingScale: 1,
-            maxWorkingScale: 1);
+            maxWorkingScale: 1
+        );
 
         executor.Apply(context);
         executor.Flush(false);
 
-        return targets.Select(target =>
-        {
-            using Bitmap bitmap = target.RenderTarget!.Snapshot();
-            return (float)BitConverter.UInt16BitsToHalf(bitmap.GetPixelSpan<ushort>()[3]);
-        }).ToArray();
+        return targets
+            .Select(target =>
+            {
+                using Bitmap bitmap = target.RenderTarget!.Snapshot();
+                return (float)BitConverter.UInt16BitsToHalf(bitmap.GetPixelSpan<ushort>()[3]);
+            })
+            .ToArray();
     }
 }

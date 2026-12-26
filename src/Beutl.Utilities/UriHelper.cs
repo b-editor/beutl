@@ -17,11 +17,15 @@ internal static class UriHelper
         // A file in the project travels with it, so it keeps its relative path even when the project is in a shared
         // folder or a shared folder is in the project. That includes a project kept in a folder of the default root,
         // whose own scenes and elements would otherwise be written as that folder's files.
-        if (SharedMediaFolders.CurrentForWriting is { } folders
+        if (
+            SharedMediaFolders.CurrentForWriting is { } folders
             && uri is { IsAbsoluteUri: true, IsFile: true }
-            && !(SharedMediaFolders.CurrentProjectFolder is { } projectFolder
-                 && SharedMediaFolders.IsBelow(projectFolder, uri.LocalPath))
-            && folders.TryCreateReference(uri, out Uri? sharedReference, out string? folderName))
+            && !(
+                SharedMediaFolders.CurrentProjectFolder is { } projectFolder
+                && SharedMediaFolders.IsBelow(projectFolder, uri.LocalPath)
+            )
+            && folders.TryCreateReference(uri, out Uri? sharedReference, out string? folderName)
+        )
         {
             SharedMediaFolders.CurrentUsage?.Add(folderName!);
             return sharedReference;
@@ -42,8 +46,8 @@ internal static class UriHelper
     }
 
     // Uri.ToString() unescapes "%25" in an absolute URI, so a name with "%XX" would read back as another file.
-    public static string ToPersistedReference(Uri serializedUri)
-        => serializedUri.IsAbsoluteUri ? serializedUri.AbsoluteUri : serializedUri.ToString();
+    public static string ToPersistedReference(Uri serializedUri) =>
+        serializedUri.IsAbsoluteUri ? serializedUri.AbsoluteUri : serializedUri.ToString();
 
     public static Uri ResolvePersistedReference(string? value, Uri? baseUri, bool allowRelative = false)
     {
@@ -67,7 +71,8 @@ internal static class UriHelper
             return uri;
         if (baseUri is null)
         {
-            if (allowRelative) return uri;
+            if (allowRelative)
+                return uri;
             throw new System.Text.Json.JsonException("Cannot resolve relative URI without a base URI.");
         }
 
@@ -153,8 +158,10 @@ internal static class UriHelper
         Span<byte> utf8 = stackalloc byte[4];
         foreach (Rune rune in value.AsSpan().EnumerateRunes())
         {
-            if (rune.IsAscii
-                && (char.IsAsciiLetterOrDigit((char)rune.Value) || UnescapedPathCharacters.Contains((char)rune.Value)))
+            if (
+                rune.IsAscii
+                && (char.IsAsciiLetterOrDigit((char)rune.Value) || UnescapedPathCharacters.Contains((char)rune.Value))
+            )
             {
                 builder.Append((char)rune.Value);
             }
@@ -176,8 +183,14 @@ internal static class UriHelper
         {
             builder.Append('/');
         }
-        else if (windows && path.Length >= 3 && IsSeparator(path[0], windows) && IsSeparator(path[1], windows)
-                 && !IsSeparator(path[2], windows) && path[2] is not ('?' or '.'))
+        else if (
+            windows
+            && path.Length >= 3
+            && IsSeparator(path[0], windows)
+            && IsSeparator(path[1], windows)
+            && !IsSeparator(path[2], windows)
+            && path[2] is not ('?' or '.')
+        )
         {
             int end = path.AsSpan(2).IndexOfAny('\\', '/');
             start = end < 0 ? path.Length : end + 2;
@@ -195,8 +208,10 @@ internal static class UriHelper
             {
                 builder.Append('/');
             }
-            else if (rune.IsAscii
-                     && (char.IsAsciiLetterOrDigit((char)rune.Value) || UnescapedPathCharacters.Contains((char)rune.Value)))
+            else if (
+                rune.IsAscii
+                && (char.IsAsciiLetterOrDigit((char)rune.Value) || UnescapedPathCharacters.Contains((char)rune.Value))
+            )
             {
                 builder.Append((char)rune.Value);
             }
@@ -217,8 +232,8 @@ internal static class UriHelper
         }
     }
 
-    private static bool IsDriveLetterPath(string? path)
-        => path is { Length: >= 3 } && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '/' or '\\';
+    private static bool IsDriveLetterPath(string? path) =>
+        path is { Length: >= 3 } && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '/' or '\\';
 
     private static bool IsSeparator(char c, bool windows) => c == '/' || (windows && c == '\\');
 }

@@ -82,7 +82,11 @@ public sealed class AutomaticCefInstallPolicyTests
             Assert.That(firstFailure, Does.Contain("could not be downloaded"));
             Assert.That(second, Is.False);
             Assert.That(secondFailure, Is.EqualTo(firstFailure));
-            Assert.That(afterSecond, Is.EqualTo(afterFirst), "A page asking again a moment later did not start another download.");
+            Assert.That(
+                afterSecond,
+                Is.EqualTo(afterFirst),
+                "A page asking again a moment later did not start another download."
+            );
             Assert.That(third, Is.False);
             Assert.That(server.Requests, Has.Length.GreaterThan(afterSecond), "After the delay it is tried again.");
             Assert.That(policy.TakeInstallSummary(), Is.Null);
@@ -93,7 +97,9 @@ public sealed class AutomaticCefInstallPolicyTests
     public void A_folder_named_by_the_override_is_never_downloaded_over()
     {
         Environment.SetEnvironmentVariable(CefInstallation.OverrideVariable, Path.Combine(_home, "somewhere"));
-        var policy = new AutomaticCefInstallPolicy(CreateInstaller(new FakeServer(_ => throw new InvalidOperationException("no request is made"))));
+        var policy = new AutomaticCefInstallPolicy(
+            CreateInstaller(new FakeServer(_ => throw new InvalidOperationException("no request is made")))
+        );
 
         bool installed = policy.TryEnsureInstalled(CancellationToken.None, out string? failure);
 

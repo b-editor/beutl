@@ -26,7 +26,11 @@ public sealed class HtmlOutputPreparationTests
         {
             EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("html-save-frame");
             await TestShell.AddElementAsync(
-                editor, () => new HtmlClip { Source = { Value = HtmlSource.Open(page) } }, MediaTime.Zero, MediaTime.FromSeconds(1));
+                editor,
+                () => new HtmlClip { Source = { Value = HtmlSource.Open(page) } },
+                MediaTime.Zero,
+                MediaTime.FromSeconds(1)
+            );
             // The preview has drawn its frame by now; the saved frame is at twice the scale, which is another page of the browser.
             HeadlessTestHelpers.Settle();
             browser.Clear();
@@ -43,7 +47,11 @@ public sealed class HtmlOutputPreparationTests
             {
                 Assert.That(asked, Is.GreaterThanOrEqualTo(0), said);
                 Assert.That(prepared, Is.GreaterThan(asked), said);
-                Assert.That(Array.IndexOf(events, "drawn", prepared + 1), Is.GreaterThan(prepared), "The page is drawn once the browser is ready. " + said);
+                Assert.That(
+                    Array.IndexOf(events, "drawn", prepared + 1),
+                    Is.GreaterThan(prepared),
+                    "The page is drawn once the browser is ready. " + said
+                );
                 Assert.That(events.Count(e => e == "prepare asked"), Is.EqualTo(1), said);
             }
         }
@@ -70,25 +78,43 @@ public sealed class HtmlOutputPreparationTests
         {
             EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("html-save-frame-time");
             await TestShell.AddElementAsync(
-                editor, () => new HtmlClip { Source = { Value = HtmlSource.Open(page) } }, MediaTime.Zero, MediaTime.FromSeconds(4));
+                editor,
+                () => new HtmlClip { Source = { Value = HtmlSource.Open(page) } },
+                MediaTime.Zero,
+                MediaTime.FromSeconds(4)
+            );
             editor.Player.CurrentFrame.Value = MediaTime.FromSeconds(1);
             HeadlessTestHelpers.Settle();
-            Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(MediaTime.FromSeconds(1)), "The playhead is where the frame is asked for.");
+            Assert.That(
+                editor.Player.CurrentFrame.Value,
+                Is.EqualTo(MediaTime.FromSeconds(1)),
+                "The playhead is where the frame is asked for."
+            );
             browser.Clear();
 
             Task<Bitmap> saving = editor.Player.DrawFrameAtScale(2f);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => browser.Events.Contains("prepare asked"), message: "The saved frame did not wait for the browser.");
+                () => browser.Events.Contains("prepare asked"),
+                message: "The saved frame did not wait for the browser."
+            );
             // The download is under way, and the person seeks to another time.
             editor.Player.CurrentFrame.Value = MediaTime.FromSeconds(3);
             HeadlessTestHelpers.Settle();
-            Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(MediaTime.FromSeconds(3)), "The playhead moved during the wait.");
+            Assert.That(
+                editor.Player.CurrentFrame.Value,
+                Is.EqualTo(MediaTime.FromSeconds(3)),
+                "The playhead moved during the wait."
+            );
             download.SetResult();
             using Bitmap frame = await saving;
 
             // The preview draws the time it moved to at its own scale; the saved frame is at twice that, on a page of its own.
             double[] saved = [.. browser.Draws.Where(draw => draw.Scale == 2f).Select(draw => draw.Seconds)];
-            Assert.That(saved, Is.EqualTo(new[] { 1.0 }).Within(1e-6), "The saved frame is drawn at the time it was asked for: " + string.Join(", ", browser.Draws));
+            Assert.That(
+                saved,
+                Is.EqualTo(new[] { 1.0 }).Within(1e-6),
+                "The saved frame is drawn at the time it was asked for: " + string.Join(", ", browser.Draws)
+            );
         }
         finally
         {
@@ -147,7 +173,8 @@ public sealed class HtmlOutputPreparationTests
             Record("prepared");
         }
 
-        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) => new Page(request, Record);
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) =>
+            new Page(request, Record);
 
         private void Record(string name, float scale = 0, double seconds = 0)
         {
@@ -175,14 +202,13 @@ public sealed class HtmlOutputPreparationTests
                     (int)(request.Height * request.DeviceScaleFactor),
                     BitmapColorType.Bgra8888,
                     BitmapAlphaType.Premul,
-                    BitmapColorSpace.Srgb);
+                    BitmapColorSpace.Srgb
+                );
                 bitmap.GetPixelSpan<uint>().Fill(0xFFFF8800u);
                 return bitmap;
             }
 
-            public void Dispose()
-            {
-            }
+            public void Dispose() { }
         }
     }
 }

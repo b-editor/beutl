@@ -5,9 +5,6 @@ namespace Beutl.NodeGraph.Nodes.Shaders;
 
 internal static class ShaderPortDisplays
 {
-    internal static DisplayAttribute Get(string name) => new()
-    {
-        Name = "ShaderPort_" + name,
-        ResourceType = typeof(NodeGraphStrings)
-    };
+    internal static DisplayAttribute Get(string name) =>
+        new() { Name = "ShaderPort_" + name, ResourceType = typeof(NodeGraphStrings) };
 }

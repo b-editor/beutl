@@ -12,9 +12,15 @@ public sealed class ExtensionToolNamesTests
     [TestCase("Vendor Voice/1", null, "Vendor_Voice_1")]
     [TestCase("\u30dc\u30a4\u30b9.Tools", null, "___.Tools")]
     public void The_prefix_is_the_package_id_or_the_extension_name_in_the_characters_a_tool_name_allows(
-        string? packageId, string? extensionName, string expected)
+        string? packageId,
+        string? extensionName,
+        string expected
+    )
     {
-        Assert.That(ExtensionToolNames.CreatePrefix(packageId, extensionName, typeof(ExtensionToolNamesTests)), Is.EqualTo(expected));
+        Assert.That(
+            ExtensionToolNames.CreatePrefix(packageId, extensionName, typeof(ExtensionToolNamesTests)),
+            Is.EqualTo(expected)
+        );
     }
 
     [Test]
@@ -29,9 +35,15 @@ public sealed class ExtensionToolNamesTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(ExtensionToolNames.Compose("Vendor.Voice", "Vendor.Voice.speak"), Is.EqualTo("Vendor.Voice.speak"));
+            Assert.That(
+                ExtensionToolNames.Compose("Vendor.Voice", "Vendor.Voice.speak"),
+                Is.EqualTo("Vendor.Voice.speak")
+            );
             // Only the prefix and a dot count: neither a longer word, another case, nor the prefix alone carries it.
-            Assert.That(ExtensionToolNames.Compose("Vendor", "VendorVoice.speak"), Is.EqualTo("Vendor.VendorVoice.speak"));
+            Assert.That(
+                ExtensionToolNames.Compose("Vendor", "VendorVoice.speak"),
+                Is.EqualTo("Vendor.VendorVoice.speak")
+            );
             Assert.That(ExtensionToolNames.Compose("Vendor", "vendor.speak"), Is.EqualTo("Vendor.vendor.speak"));
             Assert.That(ExtensionToolNames.Compose("Vendor", "Vendor"), Is.EqualTo("Vendor.Vendor"));
         });
@@ -56,7 +68,10 @@ public sealed class ExtensionToolNamesTests
         {
             Assert.That(ExtensionToolNames.NormalizeCapabilities(null), Is.Null);
             Assert.That(ExtensionToolNames.NormalizeCapabilities(" \r\n "), Is.Null);
-            Assert.That(ExtensionToolNames.NormalizeCapabilities("  Speaks\r\n the   text.\n"), Is.EqualTo("Speaks the text."));
+            Assert.That(
+                ExtensionToolNames.NormalizeCapabilities("  Speaks\r\n the   text.\n"),
+                Is.EqualTo("Speaks the text.")
+            );
             string cut = ExtensionToolNames.NormalizeCapabilities(tooLong)!;
             Assert.That(cut, Has.Length.EqualTo(ExtensionToolNames.MaxCapabilitiesLength));
             Assert.That(cut, Does.EndWith("\u2026"));

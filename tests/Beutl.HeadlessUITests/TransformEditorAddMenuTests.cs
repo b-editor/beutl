@@ -25,15 +25,18 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class TransformEditorAddMenuTests
 {
-    private static ServiceVisitor WithExtensions(HistoryScope history) => new(
-        (typeof(HistoryManager), history.History),
-        (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-        (typeof(ExtensionProvider), TestShell.Extensions));
+    private static ServiceVisitor WithExtensions(HistoryScope history) =>
+        new(
+            (typeof(HistoryManager), history.History),
+            (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+            (typeof(ExtensionProvider), TestShell.Extensions)
+        );
 
     private static TransformEditorViewModel CreateViewModel(RectShape shape, HistoryScope history)
     {
         var viewModel = new TransformEditorViewModel(
-            new SimplePropertyAdapter<Transform?>((SimpleProperty<Transform?>)shape.Transform, shape));
+            new SimplePropertyAdapter<Transform?>((SimpleProperty<Transform?>)shape.Transform, shape)
+        );
         viewModel.Accept(WithExtensions(history));
         return viewModel;
     }
@@ -41,17 +44,27 @@ public sealed class TransformEditorAddMenuTests
     private static void ClickAdd(TransformEditor editor, KnownTransformType type)
     {
         Window window = editor.GetVisualAncestors().OfType<Window>().Single();
-        editor.GetVisualDescendants().OfType<EffectEditorHeaderButtons>().Single()
+        editor
+            .GetVisualDescendants()
+            .OfType<EffectEditorHeaderButtons>()
+            .Single()
             .RaiseEvent(new RoutedEventArgs(EffectEditorHeaderButtons.ClickEvent));
         HeadlessTestHelpers.Render();
-        window.GetVisualDescendants().OfType<FAMenuFlyoutItem>()
+        window
+            .GetVisualDescendants()
+            .OfType<FAMenuFlyoutItem>()
             .Single(item => item.Tag is KnownTransformType tag && tag == type)
             .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
     }
 
     private static Window Show(Control content)
     {
-        var window = new Window { Content = content, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = content,
+            Width = 480,
+            Height = 600,
+        };
         window.Show();
         HeadlessTestHelpers.Render();
         return window;
@@ -64,7 +77,8 @@ public sealed class TransformEditorAddMenuTests
         var shape = new RectShape { Transform = { Value = group } };
         using var history = new HistoryScope(shape);
         using var viewModel = new TransformEditorViewModel(
-            new SimplePropertyAdapter<Transform?>((SimpleProperty<Transform?>)shape.Transform, shape));
+            new SimplePropertyAdapter<Transform?>((SimpleProperty<Transform?>)shape.Transform, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
         var editor = new TransformEditor { DataContext = viewModel };
         Window window = Show(editor);
@@ -90,22 +104,28 @@ public sealed class TransformEditorAddMenuTests
         Window window = Show(editor);
         try
         {
-            editor.GetVisualDescendants().OfType<EffectEditorHeaderButtons>().Single()
+            editor
+                .GetVisualDescendants()
+                .OfType<EffectEditorHeaderButtons>()
+                .Single()
                 .RaiseEvent(new RoutedEventArgs(EffectEditorHeaderButtons.ClickEvent));
             HeadlessTestHelpers.Render();
 
             Assert.That(
                 window.GetVisualDescendants().OfType<FAMenuFlyoutItem>().Select(item => item.Tag),
-                Is.EqualTo(new object[]
-                {
-                    KnownTransformType.Translate,
-                    KnownTransformType.Rotation,
-                    KnownTransformType.Scale,
-                    KnownTransformType.Skew,
-                    KnownTransformType.Rotation3D,
-                    KnownTransformType.Group,
-                    KnownTransformType.Presenter,
-                }));
+                Is.EqualTo(
+                    new object[]
+                    {
+                        KnownTransformType.Translate,
+                        KnownTransformType.Rotation,
+                        KnownTransformType.Scale,
+                        KnownTransformType.Skew,
+                        KnownTransformType.Rotation3D,
+                        KnownTransformType.Group,
+                        KnownTransformType.Presenter,
+                    }
+                )
+            );
         }
         finally
         {
@@ -118,7 +138,10 @@ public sealed class TransformEditorAddMenuTests
     [TestCase(KnownTransformType.Scale, KnownTransformType.Rotation, KnownTransformType.Translate)]
     [TestCase(KnownTransformType.Rotation, KnownTransformType.Scale, KnownTransformType.Translate)]
     public void The_transforms_keep_their_order_whatever_order_they_are_added_in(
-        KnownTransformType first, KnownTransformType second, KnownTransformType third)
+        KnownTransformType first,
+        KnownTransformType second,
+        KnownTransformType third
+    )
     {
         var group = new TransformGroup();
         var shape = new RectShape { Transform = { Value = group } };
@@ -131,7 +154,8 @@ public sealed class TransformEditorAddMenuTests
 
         Assert.That(
             group.Children.Select(child => child.GetType()),
-            Is.EqualTo(new[] { typeof(TranslateTransform), typeof(RotationTransform), typeof(ScaleTransform) }));
+            Is.EqualTo(new[] { typeof(TranslateTransform), typeof(RotationTransform), typeof(ScaleTransform) })
+        );
     }
 
     [AvaloniaTest]
@@ -223,13 +247,23 @@ public sealed class TransformEditorAddMenuTests
             Assert.Multiple(() =>
             {
                 Assert.That(
-                    menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.ChangeTransformType).IsVisible,
-                    Is.EqualTo(unreadable));
+                    menu.Items.OfType<FAMenuFlyoutSubItem>()
+                        .Single(item => item.Text == Strings.ChangeTransformType)
+                        .IsVisible,
+                    Is.EqualTo(unreadable)
+                );
                 Assert.That(
                     menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.ClearValue).IsVisible,
-                    Is.EqualTo(unreadable));
-                Assert.That(menu.Items.OfType<Control>().First(item => item.IsVisible), Is.Not.TypeOf<FAMenuFlyoutSeparator>());
-                Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.Copy).IsVisible, Is.True);
+                    Is.EqualTo(unreadable)
+                );
+                Assert.That(
+                    menu.Items.OfType<Control>().First(item => item.IsVisible),
+                    Is.Not.TypeOf<FAMenuFlyoutSeparator>()
+                );
+                Assert.That(
+                    menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.Copy).IsVisible,
+                    Is.True
+                );
             });
             menu.Hide();
         }
@@ -274,7 +308,8 @@ public sealed class TransformEditorAddMenuTests
 
         Assert.That(
             viewModel.Group.Value!.Items.Select(item => ((TransformEditorViewModel)item.Context!).IsExpanded.Value),
-            Is.EqualTo(new[] { true, true, true }));
+            Is.EqualTo(new[] { true, true, true })
+        );
     }
 
     [AvaloniaTest]
@@ -287,7 +322,10 @@ public sealed class TransformEditorAddMenuTests
 
         viewModel.IsExpanded.Value = true;
 
-        Assert.That(((TransformEditorViewModel)viewModel.Group.Value!.Items.Single().Context!).IsExpanded.Value, Is.False);
+        Assert.That(
+            ((TransformEditorViewModel)viewModel.Group.Value!.Items.Single().Context!).IsExpanded.Value,
+            Is.False
+        );
     }
 
     [AvaloniaTest]
@@ -303,6 +341,7 @@ public sealed class TransformEditorAddMenuTests
 
         Assert.That(
             viewModel.Group.Value!.Items.Select(item => ((TransformEditorViewModel)item.Context!).IsExpanded.Value),
-            Is.EqualTo(new[] { false, true, true }));
+            Is.EqualTo(new[] { false, true, true })
+        );
     }
 }

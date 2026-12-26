@@ -13,63 +13,76 @@ namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 internal static class ElementKind
 {
     // The object that an element is about. One that works on other layers has the object that collects them before it.
-    public static EngineObject? FindMainObject(Element element)
-        => element.Objects.FirstOrDefault(obj => obj is not PortalObject) ?? element.Objects.FirstOrDefault();
+    public static EngineObject? FindMainObject(Element element) =>
+        element.Objects.FirstOrDefault(obj => obj is not PortalObject) ?? element.Objects.FirstOrDefault();
 
     // The object of an element that has no other, which has no eye of its own then.
     public static EngineObject? FindOnlyObject(Element element)
     {
         GroupElement? group = GroupElement.Of(element);
-        return element.Objects.Where(obj => obj is not PortalObject portal || group?.Covers(portal) != true).Take(2).ToArray() is [var only]
+        return
+            element
+                .Objects.Where(obj => obj is not PortalObject portal || group?.Covers(portal) != true)
+                .Take(2)
+                .ToArray()
+                is [var only]
             ? only
             : null;
     }
 
-    public static string GetName(EngineObject? obj)
-        => obj is null ? "" : TypeDisplayHelpers.GetLocalizedName(obj.GetType());
+    public static string GetName(EngineObject? obj) =>
+        obj is null ? "" : TypeDisplayHelpers.GetLocalizedName(obj.GetType());
 
     // An element without a name goes by what it is.
     public static string GetLabel(Element element) => GetLabel(element.Name.Value, GetName(FindMainObject(element)));
 
     public static string GetLabel(string? name, string kind) => string.IsNullOrWhiteSpace(name) ? kind : name;
 
-    public static IObservable<EngineObject?> ObserveMainObject(Element element)
-        => element.Objects.CollectionChangedAsObservable()
+    public static IObservable<EngineObject?> ObserveMainObject(Element element) =>
+        element
+            .Objects.CollectionChangedAsObservable()
             .Select(_ => 0)
             .StartWith(0)
             .Select(_ => FindMainObject(element))
             .DistinctUntilChanged();
 
-    public static Icon GetIcon(EngineObject? obj) => GetGroupIcon(obj) ?? obj switch
-    {
-        TextBlock => Icon.TextT,
-        SourceImage => Icon.Image,
-        SourceVideo => Icon.Video,
-        SceneDrawable or SceneSound => Icon.MoviesAndTv,
-        Sound => Icon.MusicNote2,
-        HtmlClip => Icon.Globe,
-        Shape => Icon.Shapes,
-        DrawableGroup => Icon.Group,
-        PortalObject => Icon.GroupList,
-        _ => Icon.Square,
-    };
+    public static Icon GetIcon(EngineObject? obj) =>
+        GetGroupIcon(obj)
+        ?? obj switch
+        {
+            TextBlock => Icon.TextT,
+            SourceImage => Icon.Image,
+            SourceVideo => Icon.Video,
+            SceneDrawable or SceneSound => Icon.MoviesAndTv,
+            Sound => Icon.MusicNote2,
+            HtmlClip => Icon.Globe,
+            Shape => Icon.Shapes,
+            DrawableGroup => Icon.Group,
+            PortalObject => Icon.GroupList,
+            _ => Icon.Square,
+        };
 
     // Tells the kinds of groups apart. A plain group of pictures needs none.
-    public static Icon? GetGroupIcon(EngineObject? obj) => obj switch
-    {
-        Scene3D or Object3D => Icon.Cube,
-        DrawableTimeController => Icon.TopSpeed,
-        DrawableDecorator => Icon.Sparkle,
-        SoundGroup => Icon.Speaker2,
-        _ => null,
-    };
+    public static Icon? GetGroupIcon(EngineObject? obj) =>
+        obj switch
+        {
+            Scene3D or Object3D => Icon.Cube,
+            DrawableTimeController => Icon.TopSpeed,
+            DrawableDecorator => Icon.Sparkle,
+            SoundGroup => Icon.Speaker2,
+            _ => null,
+        };
 
     // Seconds for what lasts less than a minute, and minutes and hours above that.
     public static string FormatLength(MediaTime length, string secondsFormat = "0.00")
     {
         double seconds = length.ToSeconds();
         if (seconds < 60)
-            return string.Format(CultureInfo.CurrentCulture, Strings.PropertyPanel_Seconds, seconds.ToString(secondsFormat, CultureInfo.InvariantCulture));
+            return string.Format(
+                CultureInfo.CurrentCulture,
+                Strings.PropertyPanel_Seconds,
+                seconds.ToString(secondsFormat, CultureInfo.InvariantCulture)
+            );
 
         TimeSpan time = TimeSpan.FromSeconds(Math.Round(seconds));
         return time.ToString(time.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);

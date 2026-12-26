@@ -20,7 +20,12 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
     private readonly PackageIdentity _packageIdentity;
     private readonly ReactivePropertySlim<string> _displayName;
 
-    public LocalUserPackageViewModel(LocalPackage package, BeutlApiApplication app, EditorService editorService, ProjectService projectService)
+    public LocalUserPackageViewModel(
+        LocalPackage package,
+        BeutlApiApplication app,
+        EditorService editorService,
+        ProjectService projectService
+    )
     {
         Package = package;
         _app = app;
@@ -30,34 +35,37 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
 
         _handler = new PackageOperationHandler(app, editorService, projectService);
 
-        (CanCancel, IsInstallButtonVisible, IsUpdateButtonVisible, IsUninstallButtonVisible) = PackageButtonStates.Create(
-            _handler, package.Name, IsBusy, LatestRelease, _disposables, PackageCompatibility.SupportsCurrentBeutlVersion(package.TargetVersion));
+        (CanCancel, IsInstallButtonVisible, IsUpdateButtonVisible, IsUninstallButtonVisible) =
+            PackageButtonStates.Create(
+                _handler,
+                package.Name,
+                IsBusy,
+                LatestRelease,
+                _disposables,
+                PackageCompatibility.SupportsCurrentBeutlVersion(package.TargetVersion)
+            );
 
         Install = new AsyncReactiveCommand(IsInstallButtonVisible)
             .WithSubscribe(InstallAsync)
             .DisposeWith(_disposables);
 
-        Update = new AsyncReactiveCommand(IsUpdateButtonVisible)
-            .WithSubscribe(UpdateAsync)
-            .DisposeWith(_disposables);
+        Update = new AsyncReactiveCommand(IsUpdateButtonVisible).WithSubscribe(UpdateAsync).DisposeWith(_disposables);
 
-        Uninstall = new AsyncReactiveCommand(IsBusy.Inverse())
-            .WithSubscribe(UninstallAsync)
-            .DisposeWith(_disposables);
+        Uninstall = new AsyncReactiveCommand(IsBusy.Inverse()).WithSubscribe(UninstallAsync).DisposeWith(_disposables);
 
-        Cancel = new AsyncReactiveCommand()
-            .WithSubscribe(CancelAsync)
-            .DisposeWith(_disposables);
+        Cancel = new AsyncReactiveCommand().WithSubscribe(CancelAsync).DisposeWith(_disposables);
 
-        Restart = new AsyncReactiveCommand()
-            .WithSubscribe(_handler.RestartAsync)
-            .DisposeWith(_disposables);
+        Restart = new AsyncReactiveCommand().WithSubscribe(_handler.RestartAsync).DisposeWith(_disposables);
     }
 
     private Task InstallAsync()
     {
-        return StorePageCommand.RunAsync(_handler.Notifications,
-            IsBusy, "LocalUserPackage.Install", CancellationToken.None, _logger,
+        return StorePageCommand.RunAsync(
+            _handler.Notifications,
+            IsBusy,
+            "LocalUserPackage.Install",
+            CancellationToken.None,
+            _logger,
             async _ =>
             {
                 StatusText.Value = ExtensionsStrings.Installing;
@@ -65,13 +73,18 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
                 using var lease = await _app.Lock.LockAsync();
                 await _handler.InstallOrQueueAsync(Package, _logger, CancellationToken.None);
             },
-            statusText: StatusText);
+            statusText: StatusText
+        );
     }
 
     private Task UpdateAsync()
     {
-        return StorePageCommand.RunAsync(_handler.Notifications,
-            IsBusy, "LocalUserPackage.Update", CancellationToken.None, _logger,
+        return StorePageCommand.RunAsync(
+            _handler.Notifications,
+            IsBusy,
+            "LocalUserPackage.Update",
+            CancellationToken.None,
+            _logger,
             async _ =>
             {
                 if (LatestRelease.Value is not { } release)
@@ -93,27 +106,33 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
                     packageId,
                     token => _handler.DownloadAndLoadPackage(release, packageId, token),
                     _logger,
-                    CancellationToken.None);
+                    CancellationToken.None
+                );
             },
-            statusText: StatusText);
+            statusText: StatusText
+        );
     }
 
     // By name, as the other rows do: a row read from the local source has no folder of its own to remove.
     private Task UninstallAsync()
     {
         return _handler.UninstallOrQueueAsync(
-            Package.Name, IsBusy, StatusText, "LocalUserPackage.Uninstall", _logger, CancellationToken.None);
+            Package.Name,
+            IsBusy,
+            StatusText,
+            "LocalUserPackage.Uninstall",
+            _logger,
+            CancellationToken.None
+        );
     }
 
     private Task CancelAsync()
     {
-        return StorePageCommand.RunAsync(_handler.Notifications,
-            IsBusy, null, CancellationToken.None, _logger,
-            _ =>
-            {
-                _handler.Cancel(_packageIdentity.Id);
-                return Task.CompletedTask;
-            });
+        return StorePageCommand.RunAsync(_handler.Notifications, IsBusy, null, CancellationToken.None, _logger, _ =>
+        {
+            _handler.Cancel(_packageIdentity.Id);
+            return Task.CompletedTask;
+        });
     }
 
     // Takes the name the store answered with after this row was listed.

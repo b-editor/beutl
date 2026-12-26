@@ -24,16 +24,25 @@ public sealed class WholeSourceFilterEffectTests
     [TestCase(0f, -10000f, 0f, 1f, 1f, 1f)]
     [TestCase(float.NaN, float.PositiveInfinity, float.NaN, 0f, 1f, 1f)]
     public void DiagonalClipping_SignedWidthControlsPixelsAndHits(
-        float width, float position, float angle, float top, float middle, float bottom)
+        float width,
+        float position,
+        float angle,
+        float top,
+        float middle,
+        float bottom
+    )
     {
         var effect = MakeDiagonalClipping(angle, position, width);
         (float[] before, float[] pixels) = FilterEffectTestHarness.RunOnSolidTarget(
-            effect, new SKColor(230, 40, 20, 160), new PixelSize(64, 64));
+            effect,
+            new SKColor(230, 40, 20, 160),
+            new PixelSize(64, 64)
+        );
         var bounds = new Rect(10.25f, 20.5f, 64, 64);
         (ShaderDescription description, Rect output) = FilterEffectTestHarness.RecordShader(effect, bounds);
         var input = new RenderHitTestInput(bounds, point => point.X >= bounds.Center.X);
-        bool Hit(float x, float y) => description.HitTest!.Value.Evaluate(
-            output, [input], [], new Point(bounds.X + x, bounds.Y + y));
+        bool Hit(float x, float y) =>
+            description.HitTest!.Value.Evaluate(output, [input], [], new Point(bounds.X + x, bounds.Y + y));
 
         Assert.Multiple(() =>
         {
@@ -51,7 +60,11 @@ public sealed class WholeSourceFilterEffectTests
             Assert.That(Hit(16, 36), Is.False, "transparent input must not become selectable");
             Assert.That(Hit(80, 36), Is.False, "the mask must not hit beyond its output");
         });
-        (_, float[] transparent) = FilterEffectTestHarness.RunOnSolidTarget(effect, SKColors.Transparent, new PixelSize(64, 64));
+        (_, float[] transparent) = FilterEffectTestHarness.RunOnSolidTarget(
+            effect,
+            SKColors.Transparent,
+            new PixelSize(64, 64)
+        );
         Assert.That(transparent, Is.All.Zero);
     }
 
@@ -76,7 +89,13 @@ public sealed class WholeSourceFilterEffectTests
     [TestCase(0f, 0.5f, 0.25f, 0.25f, 0f, 0f)]
     [TestCase(0f, 0.5f, -0.25f, 0.75f, 1f, 1f)]
     public void DiagonalClipping_AntialiasesEdgesAndSubpixelBands(
-        float angle, float position, float width, float center, float top, float bottom)
+        float angle,
+        float position,
+        float width,
+        float center,
+        float top,
+        float bottom
+    )
     {
         float[] pixels = RenderDiagonalClipping(MakeDiagonalClipping(angle, position, width));
         Assert.Multiple(() =>
@@ -94,11 +113,21 @@ public sealed class WholeSourceFilterEffectTests
     {
         var color = new SKColor(230, 40, 20, 160);
         (float[] before, float[] inside) = FilterEffectTestHarness.RunOnSolidTarget(
-            MakeDiagonalClipping(31, 1.35f, 7.5f), color, new PixelSize(64, 64));
+            MakeDiagonalClipping(31, 1.35f, 7.5f),
+            color,
+            new PixelSize(64, 64)
+        );
         (_, float[] outside) = FilterEffectTestHarness.RunOnSolidTarget(
-            MakeDiagonalClipping(31, 1.35f, -7.5f), color, new PixelSize(64, 64));
+            MakeDiagonalClipping(31, 1.35f, -7.5f),
+            color,
+            new PixelSize(64, 64)
+        );
         for (int index = 0; index < before.Length; index++)
-            Assert.That(inside[index] + outside[index], Is.EqualTo(before[index]).Within(0.001f), $"premultiplied channel {index}");
+            Assert.That(
+                inside[index] + outside[index],
+                Is.EqualTo(before[index]).Within(0.001f),
+                $"premultiplied channel {index}"
+            );
     }
 
     [TestCase(0, 16f)]
@@ -107,17 +136,21 @@ public sealed class WholeSourceFilterEffectTests
     public void DiagonalClipping_SerializationPreservesWidthAnimationAcrossZero(int seconds, float expectedWidth)
     {
         var effect = MakeDiagonalClipping(30, 4, -20);
-        effect.Width.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
+        effect.Width.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
             {
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 16 } },
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = -16 } },
-            },
-        });
+                KeyFrames =
+                {
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 16 } },
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = -16 } },
+                },
+            }
+        );
         var json = CoreSerializer.SerializeToJsonObject(effect);
         var restored = (DiagonalClipping)CoreSerializer.DeserializeFromJsonObject(json, typeof(DiagonalClipping));
-        using DiagonalClipping.Resource resource = restored.ToResource(new CompositionContext(MediaTime.FromSeconds(seconds)));
+        using DiagonalClipping.Resource resource = restored.ToResource(
+            new CompositionContext(MediaTime.FromSeconds(seconds))
+        );
         using var context = new FilterEffectContext(s_bounds);
         context.ApplyTransactional(resource);
         ShaderDescription description = ((FEItem_Shader)context.GetOrderedItems().Single()).Description;
@@ -128,19 +161,23 @@ public sealed class WholeSourceFilterEffectTests
             Assert.That(restored.Position.Value, Is.EqualTo(4));
             Assert.That(restored.Width.Value, Is.EqualTo(-20));
             Assert.That(resource.Width, Is.EqualTo(expectedWidth));
-            Assert.That(FilterEffectTestHarness.BindUniform(description, "width", s_bounds).Floats![0], Is.EqualTo(expectedWidth));
+            Assert.That(
+                FilterEffectTestHarness.BindUniform(description, "width", s_bounds).Floats![0],
+                Is.EqualTo(expectedWidth)
+            );
         });
     }
 
-    private static DiagonalClipping MakeDiagonalClipping(float angle = 45, float position = 0, float width = 0) => new()
-    {
-        Angle = { Value = angle },
-        Position = { Value = position },
-        Width = { Value = width },
-    };
+    private static DiagonalClipping MakeDiagonalClipping(float angle = 45, float position = 0, float width = 0) =>
+        new()
+        {
+            Angle = { Value = angle },
+            Position = { Value = position },
+            Width = { Value = width },
+        };
 
-    private static float[] RenderDiagonalClipping(DiagonalClipping effect)
-        => FilterEffectTestHarness.RunOnSolidTarget(effect, SKColors.White, new PixelSize(64, 64)).After;
+    private static float[] RenderDiagonalClipping(DiagonalClipping effect) =>
+        FilterEffectTestHarness.RunOnSolidTarget(effect, SKColors.White, new PixelSize(64, 64)).After;
 
     private static float ClipAlpha(float[] pixels, int x, int y) => pixels[(y * 64 + x) * 4 + 3];
 
@@ -149,7 +186,8 @@ public sealed class WholeSourceFilterEffectTests
         Func<FilterEffect> factory,
         SKShaderTileMode expectedTileMode,
         bool expectedFullInput,
-        int expectedResourceCount)
+        int expectedResourceCount
+    )
     {
         (ShaderDescription description, Rect bounds) = FilterEffectTestHarness.RecordShader(factory(), s_bounds);
         Assert.Multiple(() =>
@@ -167,14 +205,18 @@ public sealed class WholeSourceFilterEffectTests
     {
         FilterEffect effect = factory();
         (float[] before, float[] after) = FilterEffectTestHarness.RunOnSolidTarget(
-            effect, new SKColor(230, 40, 20, 180), new PixelSize(3, 2));
+            effect,
+            new SKColor(230, 40, 20, 180),
+            new PixelSize(3, 2)
+        );
         Assert.That(after, Has.Length.EqualTo(before.Length));
         for (int index = 0; index < before.Length; index++)
         {
             Assert.That(
                 after[index],
                 Is.EqualTo(before[index]).Within(0.003f),
-                $"{effect.GetType().Name} changed solid-color output channel {index}");
+                $"{effect.GetType().Name} changed solid-color output channel {index}"
+            );
         }
     }
 
@@ -190,9 +232,7 @@ public sealed class WholeSourceFilterEffectTests
         Assert.Multiple(() =>
         {
             Assert.That(bounds, Is.EqualTo(new Rect(10, 20, 104, 62)));
-            Assert.That(
-                description.Bounds.GetRequiredInputBounds(s_bounds),
-                Is.EqualTo(new Rect(6, 18, 104, 62)));
+            Assert.That(description.Bounds.GetRequiredInputBounds(s_bounds), Is.EqualTo(new Rect(6, 18, 104, 62)));
         });
     }
 
@@ -218,11 +258,13 @@ public sealed class WholeSourceFilterEffectTests
             Assert.That(
                 secondDescription.Bounds.StructuralIdentity,
                 Is.EqualTo(firstDescription.Bounds.StructuralIdentity),
-                "animated offset values must not create a new bounds-contract shape");
+                "animated offset values must not create a new bounds-contract shape"
+            );
             Assert.That(
                 secondDescription.StructuralIdentity,
                 Is.EqualTo(firstDescription.StructuralIdentity),
-                "animated offset values must reuse the same shader structure");
+                "animated offset values must reuse the same shader structure"
+            );
         });
     }
 
@@ -255,30 +297,30 @@ public sealed class WholeSourceFilterEffectTests
                 workingScale: 1,
                 maxWorkingScale: 1,
                 RenderIntent.Preview,
-                RenderRequestPurpose.Auxiliary);
+                RenderRequestPurpose.Auxiliary
+            );
             float[] values = binding.Bind(declaration, execution).Floats!;
             return new Vector2(values[0], values[1]);
         });
 
         Assert.That(
             origin,
-            Is.EqualTo(new Vector2(
-                completeDeviceBounds.X - requestedDeviceBounds.X + completeDeviceBounds.Width / 2f,
-                completeDeviceBounds.Y - requestedDeviceBounds.Y + completeDeviceBounds.Height / 2f)));
+            Is.EqualTo(
+                new Vector2(
+                    completeDeviceBounds.X - requestedDeviceBounds.X + completeDeviceBounds.Width / 2f,
+                    completeDeviceBounds.Y - requestedDeviceBounds.Y + completeDeviceBounds.Height / 2f
+                )
+            )
+        );
     }
 
     [TestCase(GradientSpreadMethod.Pad, SKShaderTileMode.Clamp)]
     [TestCase(GradientSpreadMethod.Reflect, SKShaderTileMode.Mirror)]
     [TestCase(GradientSpreadMethod.Repeat, SKShaderTileMode.Repeat)]
     [TestCase(GradientSpreadMethod.Decal, SKShaderTileMode.Decal)]
-    public void DisplacementMap_PreservesSourceTileMode(
-        GradientSpreadMethod spreadMethod,
-        SKShaderTileMode expected)
+    public void DisplacementMap_PreservesSourceTileMode(GradientSpreadMethod spreadMethod, SKShaderTileMode expected)
     {
-        var effect = new DisplacementMapEffect
-        {
-            SpreadMethod = { Value = spreadMethod },
-        };
+        var effect = new DisplacementMapEffect { SpreadMethod = { Value = spreadMethod } };
 
         ShaderDescription description = FilterEffectTestHarness.RecordShader(effect, s_bounds).Description;
         Assert.That(description.SourceTileMode, Is.EqualTo(expected));
@@ -287,10 +329,7 @@ public sealed class WholeSourceFilterEffectTests
     [Test]
     public void DisplacementMapPreview_RemainsEffectItemCustomBoundary()
     {
-        var effect = new DisplacementMapEffect
-        {
-            ShowDisplacementMap = { Value = true },
-        };
+        var effect = new DisplacementMapEffect { ShowDisplacementMap = { Value = true } };
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         using var context = new FilterEffectContext(s_bounds);
 
@@ -316,19 +355,14 @@ public sealed class WholeSourceFilterEffectTests
         backing.Value.Canvas.Flush();
         using var targets = new EffectTargets
         {
-            new EffectTarget(
-                backing,
-                new Rect(0, 0, 3, 2),
-                EffectiveScale.At(1),
-                new PixelRect(0, 0, 3, 2)),
+            new EffectTarget(backing, new Rect(0, 0, 3, 2), EffectiveScale.At(1), new PixelRect(0, 0, 3, 2)),
         };
         var context = new FilterEffectContext(new Rect(0, 0, 3, 2));
         RenderResource? token = null;
         try
         {
             context.ApplyTransactional(resource);
-            token = ((FEItem_Shader)context.GetOrderedItems().Single())
-                .Description.Resources.Single().Resource;
+            token = ((FEItem_Shader)context.GetOrderedItems().Single()).Description.Resources.Single().Resource;
             Assert.That(token.RegistrationState, Is.EqualTo(RenderResourceRegistrationState.Pending));
 
             using var builder = new SKImageFilterBuilder();
@@ -340,7 +374,8 @@ public sealed class WholeSourceFilterEffectTests
                 drawableBrushMaterializer: null,
                 outputScale: 1,
                 workingScale: 1,
-                maxWorkingScale: 1);
+                maxWorkingScale: 1
+            );
             executor.Apply(context);
             Assert.That(token.RegistrationState, Is.EqualTo(RenderResourceRegistrationState.Committed));
             executor.Flush(false);
@@ -356,14 +391,14 @@ public sealed class WholeSourceFilterEffectTests
         Assert.That(token, Is.Not.Null);
         Assert.That(token!.RegistrationState, Is.EqualTo(RenderResourceRegistrationState.Released));
         using SKShader? rebound = new BrushConstructor(
-                new Rect(0, 0, 3, 2),
-                displacementMap,
-                BlendMode.SrcOver,
-                RenderIntent.Preview,
-                drawableBrushMaterializer: null,
-                scale: 1,
-                maxWorkingScale: 1)
-            .CreateShader();
+            new Rect(0, 0, 3, 2),
+            displacementMap,
+            BlendMode.SrcOver,
+            RenderIntent.Preview,
+            drawableBrushMaterializer: null,
+            scale: 1,
+            maxWorkingScale: 1
+        ).CreateShader();
         Assert.That(rebound, Is.Not.Null);
     }
 
@@ -376,16 +411,19 @@ public sealed class WholeSourceFilterEffectTests
             originalBacking,
             new Rect(0, 0, 3, 2),
             EffectiveScale.At(1),
-            new PixelRect(0, 0, 3, 2));
+            new PixelRect(0, 0, 3, 2)
+        );
         var replacement = new EffectTarget(
             replacementBacking,
             new Rect(0, 0, 3, 2),
             EffectiveScale.At(1),
-            new PixelRect(0, 0, 3, 2));
+            new PixelRect(0, 0, 3, 2)
+        );
         using var targets = new EffectTargets { original };
         var context = new CustomFilterEffectContext(
             targets,
-            new(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary));
+            new(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary)
+        );
         var failure = new InvalidOperationException("draw failed");
 
         InvalidOperationException? thrown = Assert.Throws<InvalidOperationException>(() =>
@@ -395,7 +433,9 @@ public sealed class WholeSourceFilterEffectTests
                 original,
                 replacement,
                 failure,
-                static current => throw current));
+                static current => throw current
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -415,24 +455,21 @@ public sealed class WholeSourceFilterEffectTests
             originalBacking,
             new Rect(0, 0, 3, 2),
             EffectiveScale.At(1),
-            new PixelRect(0, 0, 3, 2));
+            new PixelRect(0, 0, 3, 2)
+        );
         var replacement = new EffectTarget(
             replacementBacking,
             new Rect(0, 0, 3, 2),
             EffectiveScale.At(1),
-            new PixelRect(0, 0, 3, 2));
+            new PixelRect(0, 0, 3, 2)
+        );
         using var targets = new EffectTargets { original };
         var context = new CustomFilterEffectContext(
             targets,
-            new(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary));
+            new(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary)
+        );
 
-        DisplacementMapEffect.RenderAndCommitReplacement(
-            context,
-            0,
-            original,
-            replacement,
-            false,
-            static _ => { });
+        DisplacementMapEffect.RenderAndCommitReplacement(context, 0, original, replacement, false, static _ => { });
 
         Assert.Multiple(() =>
         {
@@ -445,58 +482,56 @@ public sealed class WholeSourceFilterEffectTests
     private static IEnumerable<TestCaseData> MigratedEffects()
     {
         yield return new TestCaseData(
-                (Func<FilterEffect>)(() => new MosaicEffect()),
-                SKShaderTileMode.Clamp,
-                true,
-                0)
-            .SetName("Mosaic_WholeSource");
+            (Func<FilterEffect>)(() => new MosaicEffect()),
+            SKShaderTileMode.Clamp,
+            true,
+            0
+        ).SetName("Mosaic_WholeSource");
         yield return new TestCaseData(
-                (Func<FilterEffect>)(() => new ColorShift()),
-                SKShaderTileMode.Decal,
-                false,
-                0)
-            .SetName("ColorShift_WholeSource");
+            (Func<FilterEffect>)(() => new ColorShift()),
+            SKShaderTileMode.Decal,
+            false,
+            0
+        ).SetName("ColorShift_WholeSource");
         yield return new TestCaseData(
-                (Func<FilterEffect>)CreateDisplacementMap<DisplacementMapTranslateTransform>,
-                SKShaderTileMode.Clamp,
-                true,
-                1)
-            .SetName("DisplacementMapTranslate_WholeSource");
+            (Func<FilterEffect>)CreateDisplacementMap<DisplacementMapTranslateTransform>,
+            SKShaderTileMode.Clamp,
+            true,
+            1
+        ).SetName("DisplacementMapTranslate_WholeSource");
         yield return new TestCaseData(
-                (Func<FilterEffect>)CreateDisplacementMap<DisplacementMapScaleTransform>,
-                SKShaderTileMode.Clamp,
-                true,
-                1)
-            .SetName("DisplacementMapScale_WholeSource");
+            (Func<FilterEffect>)CreateDisplacementMap<DisplacementMapScaleTransform>,
+            SKShaderTileMode.Clamp,
+            true,
+            1
+        ).SetName("DisplacementMapScale_WholeSource");
         yield return new TestCaseData(
-                (Func<FilterEffect>)CreateDisplacementMap<DisplacementMapRotationTransform>,
-                SKShaderTileMode.Clamp,
-                true,
-                1)
-            .SetName("DisplacementMapRotation_WholeSource");
+            (Func<FilterEffect>)CreateDisplacementMap<DisplacementMapRotationTransform>,
+            SKShaderTileMode.Clamp,
+            true,
+            1
+        ).SetName("DisplacementMapRotation_WholeSource");
     }
 
     private static IEnumerable<TestCaseData> SolidColorEffects()
     {
-        yield return new TestCaseData((Func<FilterEffect>)(() => new MosaicEffect()))
-            .SetName("Mosaic_SolidColorOutput");
-        yield return new TestCaseData((Func<FilterEffect>)(() => new ColorShift()))
-            .SetName("ColorShift_SolidColorOutput");
+        yield return new TestCaseData((Func<FilterEffect>)(() => new MosaicEffect())).SetName(
+            "Mosaic_SolidColorOutput"
+        );
+        yield return new TestCaseData((Func<FilterEffect>)(() => new ColorShift())).SetName(
+            "ColorShift_SolidColorOutput"
+        );
         yield return new TestCaseData(
-                (Func<FilterEffect>)CreateDisplacementMap<DisplacementMapTranslateTransform>)
-            .SetName("DisplacementMapTranslate_SolidColorOutput");
+            (Func<FilterEffect>)CreateDisplacementMap<DisplacementMapTranslateTransform>
+        ).SetName("DisplacementMapTranslate_SolidColorOutput");
+        yield return new TestCaseData((Func<FilterEffect>)CreateDisplacementMap<DisplacementMapScaleTransform>).SetName(
+            "DisplacementMapScale_SolidColorOutput"
+        );
         yield return new TestCaseData(
-                (Func<FilterEffect>)CreateDisplacementMap<DisplacementMapScaleTransform>)
-            .SetName("DisplacementMapScale_SolidColorOutput");
-        yield return new TestCaseData(
-                (Func<FilterEffect>)CreateDisplacementMap<DisplacementMapRotationTransform>)
-            .SetName("DisplacementMapRotation_SolidColorOutput");
+            (Func<FilterEffect>)CreateDisplacementMap<DisplacementMapRotationTransform>
+        ).SetName("DisplacementMapRotation_SolidColorOutput");
     }
 
     private static FilterEffect CreateDisplacementMap<T>()
-        where T : DisplacementMapTransform, new()
-        => new DisplacementMapEffect
-        {
-            Transform = { Value = new T() },
-        };
+        where T : DisplacementMapTransform, new() => new DisplacementMapEffect { Transform = { Value = new T() } };
 }

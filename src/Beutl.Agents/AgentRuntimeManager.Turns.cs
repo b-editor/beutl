@@ -6,177 +6,283 @@ namespace Beutl.Agents;
 public sealed partial class AgentRuntimeManager
 {
     public Task<AgentThreadMetadata> CompactContextAsync(
-        string projectPath, Guid threadId, AgentProviderDescriptor provider, IReadOnlyList<McpServerSpec> mcpServers,
-        AgentTurnCallbacks callbacks, CancellationToken cancellationToken = default)
-        => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: true, async (session, linked) =>
-        {
-            await FlushTimelineAsync().ConfigureAwait(false);
-            var thread = await GetThreadForProviderAsync(projectPath, threadId, provider, linked.Token).ConfigureAwait(false);
-
-            var turn = new ActiveTurn(Guid.NewGuid(), thread.PermissionMode, linked, callbacks, thread.Model);
-            session.Active = turn;
-            RaiseThreadActivityChanged(session.ProjectPath, threadId);
-            var started = new AgentCompactionStarted(threadId, turn.Id, DateTimeOffset.UtcNow);
-            await StoreAndPublishAsync(() => StoreAsync(_store.AppendAsync(projectPath, started, linked.Token)), started, turn)
-                .ConfigureAwait(false);
-            try
+        string projectPath,
+        Guid threadId,
+        AgentProviderDescriptor provider,
+        IReadOnlyList<McpServerSpec> mcpServers,
+        AgentTurnCallbacks callbacks,
+        CancellationToken cancellationToken = default
+    ) =>
+        RunWithSessionGateAsync(
+            projectPath,
+            threadId,
+            failIfBusy: true,
+            async (session, linked) =>
             {
-                var result = new AgentCompactionResult(AgentCompactionStatus.Unsupported);
-                if ((thread.ForkFrom is not null || (thread.ExternalSessionId is not null && !thread.RestorePreviousMessages))
-                    && provider.Kind != AgentProviderKind.Acp)
+                await FlushTimelineAsync().ConfigureAwait(false);
+                var thread = await GetThreadForProviderAsync(projectPath, threadId, provider, linked.Token)
+                    .ConfigureAwait(false);
+
+                var turn = new ActiveTurn(Guid.NewGuid(), thread.PermissionMode, linked, callbacks, thread.Model);
+                session.Active = turn;
+                RaiseThreadActivityChanged(session.ProjectPath, threadId);
+                var started = new AgentCompactionStarted(threadId, turn.Id, DateTimeOffset.UtcNow);
+                await StoreAndPublishAsync(
+                        () => StoreAsync(_store.AppendAsync(projectPath, started, linked.Token)),
+                        started,
+                        turn
+                    )
+                    .ConfigureAwait(false);
+                try
                 {
-                    var probe = await ProbeProviderAsync(provider, linked.Token).ConfigureAwait(false);
-                    if (probe.ExecutablePath is { } executable)
+                    var result = new AgentCompactionResult(AgentCompactionStatus.Unsupported);
+                    if (
+                        (
+                            thread.ForkFrom is not null
+                            || (thread.ExternalSessionId is not null && !thread.RestorePreviousMessages)
+                        )
+                        && provider.Kind != AgentProviderKind.Acp
+                    )
                     {
-                        try
+                        var probe = await ProbeProviderAsync(provider, linked.Token).ConfigureAwait(false);
+                        if (probe.ExecutablePath is { } executable)
                         {
-                            await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
-                            result = await _bridge.CompactContextAsync(threadId, turn.Id, linked.Token).ConfigureAwait(false);
-                            await FlushTimelineAsync().ConfigureAwait(false);
-                            if (result.Status == AgentCompactionStatus.Failed
-                                && AgentDiagnosticClassifier.IsMissingProviderSession(result.Error))
+                            try
+                            {
+                                await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token)
+                                    .ConfigureAwait(false);
+                                result = await _bridge
+                                    .CompactContextAsync(threadId, turn.Id, linked.Token)
+                                    .ConfigureAwait(false);
+                                await FlushTimelineAsync().ConfigureAwait(false);
+                                if (
+                                    result.Status == AgentCompactionStatus.Failed
+                                    && AgentDiagnosticClassifier.IsMissingProviderSession(result.Error)
+                                )
+                                {
+                                    result = new AgentCompactionResult(AgentCompactionStatus.Unsupported);
+                                }
+                            }
+                            catch (Exception ex)
+                                when (!linked.IsCancellationRequested
+                                    && AgentDiagnosticClassifier.IsMissingProviderSession(ex.Message)
+                                )
                             {
                                 result = new AgentCompactionResult(AgentCompactionStatus.Unsupported);
                             }
                         }
-                        catch (Exception ex) when (!linked.IsCancellationRequested && AgentDiagnosticClassifier.IsMissingProviderSession(ex.Message))
-                        {
-                            result = new AgentCompactionResult(AgentCompactionStatus.Unsupported);
-                        }
                     }
-                }
 
-                linked.Token.ThrowIfCancellationRequested();
-                if (turn.PersistenceError is { } error)
-                    throw new IOException("Could not save the agent timeline.", error);
-                if (result.Status is AgentCompactionStatus.Failed or AgentCompactionStatus.Cancelled)
-                    throw new InvalidOperationException(result.Error ?? AgentStrings.CompactionFailed);
+                    linked.Token.ThrowIfCancellationRequested();
+                    if (turn.PersistenceError is { } error)
+                        throw new IOException("Could not save the agent timeline.", error);
+                    if (result.Status is AgentCompactionStatus.Failed or AgentCompactionStatus.Cancelled)
+                        throw new InvalidOperationException(result.Error ?? AgentStrings.CompactionFailed);
 
-                bool useHandoff = result.Status == AgentCompactionStatus.Unsupported;
-                var completed = new AgentCompactionCompleted(threadId, turn.Id, DateTimeOffset.UtcNow, useHandoff,
-                    ContextUsage: turn.ContextUsage);
-                if (useHandoff)
-                {
-                    await CloseIdleSessionAsync(session, threadId, linked.Token).ConfigureAwait(false);
-                    thread = await StoreAndPublishAsync(() => _store.ResetContextAsync(projectPath, completed, true, linked.Token),
-                        completed, turn).ConfigureAwait(false);
+                    bool useHandoff = result.Status == AgentCompactionStatus.Unsupported;
+                    var completed = new AgentCompactionCompleted(
+                        threadId,
+                        turn.Id,
+                        DateTimeOffset.UtcNow,
+                        useHandoff,
+                        ContextUsage: turn.ContextUsage
+                    );
+                    if (useHandoff)
+                    {
+                        await CloseIdleSessionAsync(session, threadId, linked.Token).ConfigureAwait(false);
+                        thread = await StoreAndPublishAsync(
+                                () => _store.ResetContextAsync(projectPath, completed, true, linked.Token),
+                                completed,
+                                turn
+                            )
+                            .ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await StoreAndPublishAsync(
+                                () => StoreAsync(_store.AppendAsync(projectPath, completed, linked.Token)),
+                                completed,
+                                turn
+                            )
+                            .ConfigureAwait(false);
+                    }
+                    return thread;
                 }
-                else
+                catch
                 {
-                    await StoreAndPublishAsync(() => StoreAsync(_store.AppendAsync(projectPath, completed, linked.Token)), completed, turn)
-                        .ConfigureAwait(false);
+                    await FlushTimelineAsync().ConfigureAwait(false);
+                    EnqueueEvent(
+                        new AgentCompactionCompleted(threadId, turn.Id, DateTimeOffset.UtcNow, Succeeded: false)
+                    );
+                    await FlushTimelineAsync().ConfigureAwait(false);
+                    throw;
                 }
-                return thread;
-            }
-            catch
-            {
-                await FlushTimelineAsync().ConfigureAwait(false);
-                EnqueueEvent(new AgentCompactionCompleted(threadId, turn.Id, DateTimeOffset.UtcNow, Succeeded: false));
-                await FlushTimelineAsync().ConfigureAwait(false);
-                throw;
-            }
-        }, cancellationToken);
+            },
+            cancellationToken
+        );
 
     public Task<AgentTurnSummary> RunTurnAsync(
-        string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
-        IReadOnlyList<McpServerSpec> mcpServers, AgentTurnCallbacks callbacks,
-        CancellationToken cancellationToken = default)
+        string projectPath,
+        AgentProviderDescriptor provider,
+        AgentTurnRequest request,
+        IReadOnlyList<McpServerSpec> mcpServers,
+        AgentTurnCallbacks callbacks,
+        CancellationToken cancellationToken = default
+    )
     {
         Guid threadId = request.ThreadId;
         // The agent has gone on already, so its turn waits for what holds the session, such as a change of the model.
-        return RunWithSessionGateAsync(projectPath, threadId, failIfBusy: !request.IsContinuation, async (session, linked) =>
-        {
-            var thread = await GetThreadForProviderAsync(projectPath, threadId, provider, linked.Token).ConfigureAwait(false);
-            var turn = new ActiveTurn(request.TurnId, thread.PermissionMode, linked, callbacks, thread.Model);
-            session.Active = turn;
-            RaiseThreadActivityChanged(session.ProjectPath, threadId);
-            try
+        return RunWithSessionGateAsync(
+            projectPath,
+            threadId,
+            failIfBusy: !request.IsContinuation,
+            async (session, linked) =>
             {
-                if (request.IsContinuation)
-                    return await ContinueTurnAsync(session, turn, request, linked).ConfigureAwait(false);
-
-                var probe = await ProbeProviderAsync(provider, linked.Token).ConfigureAwait(false);
-                if (probe.ExecutablePath is not { } executable)
-                    throw new FileNotFoundException(probe.Error);
-
-                bool retried = false;
-                while (true)
+                var thread = await GetThreadForProviderAsync(projectPath, threadId, provider, linked.Token)
+                    .ConfigureAwait(false);
+                var turn = new ActiveTurn(request.TurnId, thread.PermissionMode, linked, callbacks, thread.Model);
+                session.Active = turn;
+                RaiseThreadActivityChanged(session.ProjectPath, threadId);
+                try
                 {
-                    turn.SuppressMissingSessionFailure = !retried && (thread.ExternalSessionId is not null || thread.ForkFrom is not null);
-                    turn.SuppressedMissingSessionError = null;
+                    if (request.IsContinuation)
+                        return await ContinueTurnAsync(session, turn, request, linked).ConfigureAwait(false);
 
-                    AgentTurnSummary result;
-                    try
+                    var probe = await ProbeProviderAsync(provider, linked.Token).ConfigureAwait(false);
+                    if (probe.ExecutablePath is not { } executable)
+                        throw new FileNotFoundException(probe.Error);
+
+                    bool retried = false;
+                    while (true)
                     {
-                        var sessionInfo = await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
-                        var turnRequest = retried ? MergeAcceptedSteers(request, turn) : request;
-                        if (thread.ForkFrom is null
-                            && (thread.RestorePreviousMessages || (sessionInfo.IsNewSession && sessionInfo.ExternalSessionId is null)))
+                        turn.SuppressMissingSessionFailure =
+                            !retried && (thread.ExternalSessionId is not null || thread.ForkFrom is not null);
+                        turn.SuppressedMissingSessionError = null;
+
+                        AgentTurnSummary result;
+                        try
                         {
-                            turnRequest = turnRequest with
+                            var sessionInfo = await OpenSessionAsync(
+                                    session,
+                                    thread,
+                                    probe,
+                                    executable,
+                                    mcpServers,
+                                    linked.Token
+                                )
+                                .ConfigureAwait(false);
+                            var turnRequest = retried ? MergeAcceptedSteers(request, turn) : request;
+                            if (
+                                thread.ForkFrom is null
+                                && (
+                                    thread.RestorePreviousMessages
+                                    || (sessionInfo.IsNewSession && sessionInfo.ExternalSessionId is null)
+                                )
+                            )
                             {
-                                PreviousMessages = await ReadPreviousMessagesAsync(projectPath, threadId, linked.Token, excludeTurnId: turn.Id)
-                                    .ConfigureAwait(false)
-                            };
+                                turnRequest = turnRequest with
+                                {
+                                    PreviousMessages = await ReadPreviousMessagesAsync(
+                                            projectPath,
+                                            threadId,
+                                            linked.Token,
+                                            excludeTurnId: turn.Id
+                                        )
+                                        .ConfigureAwait(false),
+                                };
+                            }
+                            // A session that starts from the excerpt has been told of none.
+                            string[] keptEdits =
+                            [
+                                .. (thread.KeptEdits ?? [])
+                                    .Where(edits =>
+                                        edits.ToldInTurnId is null || turnRequest.PreviousMessages is not null
+                                    )
+                                    .SelectMany(edits => edits.Changes),
+                            ];
+                            if (keptEdits.Length > 0)
+                                turnRequest = turnRequest with { KeptEdits = keptEdits };
+                            result = await _bridge.RunTurnAsync(turnRequest, linked.Token).ConfigureAwait(false);
+                            await FlushTimelineAsync().ConfigureAwait(false);
                         }
-                        // A session that starts from the excerpt has been told of none.
-                        string[] keptEdits = [.. (thread.KeptEdits ?? [])
-                            .Where(edits => edits.ToldInTurnId is null || turnRequest.PreviousMessages is not null)
-                            .SelectMany(edits => edits.Changes)];
-                        if (keptEdits.Length > 0)
-                            turnRequest = turnRequest with { KeptEdits = keptEdits };
-                        result = await _bridge.RunTurnAsync(turnRequest, linked.Token).ConfigureAwait(false);
-                        await FlushTimelineAsync().ConfigureAwait(false);
-                    }
-                    catch (Exception ex) when (!linked.IsCancellationRequested && turn.CanRecoverMissingSession(ex.Message))
-                    {
-                        thread = await RecoverMissingSessionAsync(session, projectPath, threadId, turn, linked.Token).ConfigureAwait(false);
-                        retried = true;
-                        continue;
-                    }
-
-                    if (result.Status == AgentTurnStatus.Failed)
-                    {
-                        if (!linked.IsCancellationRequested
-                            && turn.CanRecoverMissingSession(result.Error ?? turn.SuppressedMissingSessionError))
+                        catch (Exception ex)
+                            when (!linked.IsCancellationRequested && turn.CanRecoverMissingSession(ex.Message))
                         {
-                            thread = await RecoverMissingSessionAsync(session, projectPath, threadId, turn, linked.Token).ConfigureAwait(false);
+                            thread = await RecoverMissingSessionAsync(
+                                    session,
+                                    projectPath,
+                                    threadId,
+                                    turn,
+                                    linked.Token
+                                )
+                                .ConfigureAwait(false);
                             retried = true;
                             continue;
                         }
 
-                        if (!turn.TerminalEventReceived && turn.SuppressedMissingSessionError is { } suppressedError)
+                        if (result.Status == AgentTurnStatus.Failed)
                         {
-                            turn.SuppressMissingSessionFailure = false;
-                            EnqueueEvent(new AgentTurnFailed(threadId, turn.Id, DateTimeOffset.UtcNow, suppressedError));
-                            await FlushTimelineAsync().ConfigureAwait(false);
-                        }
-                    }
+                            if (
+                                !linked.IsCancellationRequested
+                                && turn.CanRecoverMissingSession(result.Error ?? turn.SuppressedMissingSessionError)
+                            )
+                            {
+                                thread = await RecoverMissingSessionAsync(
+                                        session,
+                                        projectPath,
+                                        threadId,
+                                        turn,
+                                        linked.Token
+                                    )
+                                    .ConfigureAwait(false);
+                                retried = true;
+                                continue;
+                            }
 
-                    if (turn.PersistenceError is { } error)
-                        throw new IOException("Could not save the agent timeline.", error);
-                    return result;
+                            if (
+                                !turn.TerminalEventReceived && turn.SuppressedMissingSessionError is { } suppressedError
+                            )
+                            {
+                                turn.SuppressMissingSessionFailure = false;
+                                EnqueueEvent(
+                                    new AgentTurnFailed(threadId, turn.Id, DateTimeOffset.UtcNow, suppressedError)
+                                );
+                                await FlushTimelineAsync().ConfigureAwait(false);
+                            }
+                        }
+
+                        if (turn.PersistenceError is { } error)
+                            throw new IOException("Could not save the agent timeline.", error);
+                        return result;
+                    }
                 }
-            }
-            catch (Exception ex)
-            {
-                await FlushTimelineAsync().ConfigureAwait(false);
-                if (!turn.TerminalEventReceived)
+                catch (Exception ex)
                 {
-                    var now = DateTimeOffset.UtcNow;
-                    EnqueueEvent(linked.IsCancellationRequested
-                        ? new AgentTurnCancelled(threadId, turn.Id, now)
-                        : new AgentTurnFailed(threadId, turn.Id, now, ex.Message));
                     await FlushTimelineAsync().ConfigureAwait(false);
+                    if (!turn.TerminalEventReceived)
+                    {
+                        var now = DateTimeOffset.UtcNow;
+                        EnqueueEvent(
+                            linked.IsCancellationRequested
+                                ? new AgentTurnCancelled(threadId, turn.Id, now)
+                                : new AgentTurnFailed(threadId, turn.Id, now, ex.Message)
+                        );
+                        await FlushTimelineAsync().ConfigureAwait(false);
+                    }
+                    throw;
                 }
-                throw;
-            }
-        }, cancellationToken);
+            },
+            cancellationToken
+        );
     }
 
     // Only the open session has what the agent does by itself, and nothing is left of it once that session has closed.
     private async Task<AgentTurnSummary> ContinueTurnAsync(
-        Session session, ActiveTurn turn, AgentTurnRequest request, CancellationTokenSource linked)
+        Session session,
+        ActiveTurn turn,
+        AgentTurnRequest request,
+        CancellationTokenSource linked
+    )
     {
         AgentTurnSummary result;
         try
@@ -199,8 +305,14 @@ public sealed partial class AgentRuntimeManager
         return result;
     }
 
-    private async Task<AgentSessionInfo> OpenSessionAsync(Session session, AgentThreadMetadata thread, AgentProviderProbeResult probe,
-        string executable, IReadOnlyList<McpServerSpec> mcpServers, CancellationToken cancellationToken)
+    private async Task<AgentSessionInfo> OpenSessionAsync(
+        Session session,
+        AgentThreadMetadata thread,
+        AgentProviderProbeResult probe,
+        string executable,
+        IReadOnlyList<McpServerSpec> mcpServers,
+        CancellationToken cancellationToken
+    )
     {
         session.ProviderId = probe.Provider.Id;
         string folder = GetWorkingDirectory(session.ProjectPath);
@@ -210,15 +322,36 @@ public sealed partial class AgentRuntimeManager
             session.PredictsNextMessage = PredictsNextMessages;
             // Agents read them only as a session starts. Some ACP agents cannot take one up again, and then have no ID for it.
             string instructions = AgentProjectInstructions.GetVersion(folder);
-            if (session.ProviderOpen && session.InstructionsVersion != instructions && thread.ExternalSessionId is not null)
+            if (
+                session.ProviderOpen
+                && session.InstructionsVersion != instructions
+                && thread.ExternalSessionId is not null
+            )
                 await CloseIdleSessionAsync(session, thread.Id, cancellationToken).ConfigureAwait(false);
             session.InstructionsVersion = instructions;
         }
         bool predicts = session.PredictsNextMessage && probe.Provider.Kind == AgentProviderKind.ClaudeCode;
-        var info = await _bridge.OpenSessionAsync(new AgentSessionOpenRequest(
-            thread.Id, probe.Provider.Kind, executable, folder, thread.PermissionMode,
-            mcpServers, probe.Provider.Arguments, GetEnvironment(probe), probe.Provider.PermissionModes, thread.Model,
-            thread.ExternalSessionId, thread.ReasoningEffort, thread.ForkFrom, predicts), cancellationToken).ConfigureAwait(false);
+        var info = await _bridge
+            .OpenSessionAsync(
+                new AgentSessionOpenRequest(
+                    thread.Id,
+                    probe.Provider.Kind,
+                    executable,
+                    folder,
+                    thread.PermissionMode,
+                    mcpServers,
+                    probe.Provider.Arguments,
+                    GetEnvironment(probe),
+                    probe.Provider.PermissionModes,
+                    thread.Model,
+                    thread.ExternalSessionId,
+                    thread.ReasoningEffort,
+                    thread.ForkFrom,
+                    predicts
+                ),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         session.ProviderOpen = true;
         if (info.IsNewSession)
             ForgetBackgroundWork(session, thread.Id);
@@ -235,9 +368,7 @@ public sealed partial class AgentRuntimeManager
         {
             await CloseLeastRecentlyUsedSessionsAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             _logger.LogDebug(ex, "Could not trim the idle agent sessions after thread {ThreadId} finished.", threadId);
@@ -248,12 +379,20 @@ public sealed partial class AgentRuntimeManager
         }
     }
 
-    private async Task CloseLeastRecentlyUsedSessionsAsync(CancellationToken cancellationToken, Session? openingSession = null)
+    private async Task CloseLeastRecentlyUsedSessionsAsync(
+        CancellationToken cancellationToken,
+        Session? openingSession = null
+    )
     {
-        var idle = _sessions.ToArray()
-            .Where(pair => pair.Value is { ProviderOpen: true } session
-                && ((session.Active is null && session.BackgroundWork is not { HasWork: true })
-                    || ReferenceEquals(session, openingSession)))
+        var idle = _sessions
+            .ToArray()
+            .Where(pair =>
+                pair.Value is { ProviderOpen: true } session
+                && (
+                    (session.Active is null && session.BackgroundWork is not { HasWork: true })
+                    || ReferenceEquals(session, openingSession)
+                )
+            )
             .OrderByDescending(pair => ReferenceEquals(pair.Value, openingSession))
             .ThenByDescending(pair => Volatile.Read(ref pair.Value.LastUsed))
             .Skip(MaxIdleProviderSessions)
@@ -268,12 +407,20 @@ public sealed partial class AgentRuntimeManager
     public Task CloseSessionsAsync(string projectPath, CancellationToken cancellationToken = default)
     {
         string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
-        return Task.WhenAll(_sessions.ToArray().Where(pair => IsSamePath(pair.Value.ProjectPath, path))
-            .Select(pair => TryCloseIdleSessionAsync(pair.Key, pair.Value, withWork: true, cancellationToken)));
+        return Task.WhenAll(
+            _sessions
+                .ToArray()
+                .Where(pair => IsSamePath(pair.Value.ProjectPath, path))
+                .Select(pair => TryCloseIdleSessionAsync(pair.Key, pair.Value, withWork: true, cancellationToken))
+        );
     }
 
     // Closes one thread's session so, once its running turn has ended.
-    public async Task CloseSessionAsync(string projectPath, Guid threadId, CancellationToken cancellationToken = default)
+    public async Task CloseSessionAsync(
+        string projectPath,
+        Guid threadId,
+        CancellationToken cancellationToken = default
+    )
     {
         string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
         // The thread may already go on where its project moved to.
@@ -284,7 +431,12 @@ public sealed partial class AgentRuntimeManager
         await TryCloseIdleSessionAsync(threadId, session, withWork: true, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task TryCloseIdleSessionAsync(Guid threadId, Session session, bool withWork, CancellationToken cancellationToken)
+    private async Task TryCloseIdleSessionAsync(
+        Guid threadId,
+        Session session,
+        bool withWork,
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         TaskCompletionSource closing;
@@ -292,7 +444,10 @@ public sealed partial class AgentRuntimeManager
         {
             lock (session.Sync)
             {
-                if (session is not { ProviderOpen: true, Active: null } || (!withWork && session.BackgroundWork is { HasWork: true }))
+                if (
+                    session is not { ProviderOpen: true, Active: null }
+                    || (!withWork && session.BackgroundWork is { HasWork: true })
+                )
                     return;
                 if (session.Gate.Wait(0))
                 {
@@ -327,13 +482,21 @@ public sealed partial class AgentRuntimeManager
     }
 
     private async Task<AgentThreadMetadata> RecoverMissingSessionAsync(
-        Session session, string projectPath, Guid threadId, ActiveTurn turn, CancellationToken cancellationToken)
+        Session session,
+        string projectPath,
+        Guid threadId,
+        ActiveTurn turn,
+        CancellationToken cancellationToken
+    )
     {
         await FlushTimelineAsync().ConfigureAwait(false);
         await CloseIdleSessionAsync(session, threadId, cancellationToken).ConfigureAwait(false);
         var notice = new AgentErrorNotice(threadId, turn.Id, DateTimeOffset.UtcNow, AgentStrings.SessionResetNotice);
         var updated = await StoreAndPublishAsync(
-            () => _store.ResetContextAsync(projectPath, notice, restorePreviousMessages: true, cancellationToken), notice, turn)
+                () => _store.ResetContextAsync(projectPath, notice, restorePreviousMessages: true, cancellationToken),
+                notice,
+                turn
+            )
             .ConfigureAwait(false);
         turn.SkipNextUserMessage = turn.UserMessageRecorded;
         return updated;
@@ -342,8 +505,13 @@ public sealed partial class AgentRuntimeManager
     // The conversation for a session that has none of it: the first message, and the last ones as far as the budget goes. It
     // is about 6,000 tokens of English, and up to 24,000 of a language such as Japanese.
     private async Task<IReadOnlyList<AgentConversationMessage>?> ReadPreviousMessagesAsync(
-        string projectPath, Guid threadId, CancellationToken cancellationToken, Guid? excludeTurnId = null,
-        int messageCharacterLimit = 2_000, int budget = 24_000)
+        string projectPath,
+        Guid threadId,
+        CancellationToken cancellationToken,
+        Guid? excludeTurnId = null,
+        int messageCharacterLimit = 2_000,
+        int budget = 24_000
+    )
     {
         var timeline = await _store.ReadTimelineAsync(projectPath, threadId, cancellationToken).ConfigureAwait(false);
         var messages = new List<AgentConversationMessage>();
@@ -360,7 +528,7 @@ public sealed partial class AgentRuntimeManager
             {
                 AgentUserMessage user => ("user", TextOf(user)),
                 AgentAssistantMessageCompleted { ParentToolCallId: null } assistant => ("assistant", assistant.Text),
-                _ => ("", "")
+                _ => ("", ""),
             };
             if (string.IsNullOrWhiteSpace(text))
                 continue;
@@ -373,14 +541,19 @@ public sealed partial class AgentRuntimeManager
         messages.Reverse();
         if (firstUser is not null)
         {
-            var firstMessage = new AgentConversationMessage("user", AgentThreadStore.Truncate(TextOf(firstUser), messageCharacterLimit));
+            var firstMessage = new AgentConversationMessage(
+                "user",
+                AgentThreadStore.Truncate(TextOf(firstUser), messageCharacterLimit)
+            );
             if (!messages.Contains(firstMessage))
                 messages.Insert(0, firstMessage);
         }
         return messages.Count == 0 ? null : messages;
 
-        static string TextOf(AgentUserMessage user) => user.Notes is { Count: > 0 } notes
-            ? string.Join('\n', notes.Select(note => $"- {note.Describe()}").Prepend(user.Text)) : user.Text;
+        static string TextOf(AgentUserMessage user) =>
+            user.Notes is { Count: > 0 } notes
+                ? string.Join('\n', notes.Select(note => $"- {note.Describe()}").Prepend(user.Text))
+                : user.Text;
     }
 
     public async Task CancelTurnAsync(Guid threadId, CancellationToken cancellationToken = default)
@@ -402,11 +575,17 @@ public sealed partial class AgentRuntimeManager
     public async Task<bool> SteerTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!_sessions.TryGetValue(request.ThreadId, out var session)
-            || session.Active is not { } turn || turn.Id != request.TurnId || turn.Token.IsCancellationRequested)
+        if (
+            !_sessions.TryGetValue(request.ThreadId, out var session)
+            || session.Active is not { } turn
+            || turn.Id != request.TurnId
+            || turn.Token.IsCancellationRequested
+        )
             return false;
 
-        var ready = await Task.WhenAny(turn.Started.Task, turn.Completed.Task).WaitAsync(cancellationToken).ConfigureAwait(false);
+        var ready = await Task.WhenAny(turn.Started.Task, turn.Completed.Task)
+            .WaitAsync(cancellationToken)
+            .ConfigureAwait(false);
         if (ready != turn.Started.Task || session.Active != turn || turn.Token.IsCancellationRequested)
             return false;
 
@@ -436,7 +615,9 @@ public sealed partial class AgentRuntimeManager
 
         AgentContextSnapshot? context = request.Context;
         bool? includeSceneContext = request.IncludeSceneContext;
-        List<AgentAttachedFile>? contextAttachedFiles = context?.AttachedFiles is { Count: > 0 } ? [.. context.AttachedFiles] : null;
+        List<AgentAttachedFile>? contextAttachedFiles = context?.AttachedFiles is { Count: > 0 }
+            ? [.. context.AttachedFiles]
+            : null;
         List<AgentContextMention>? contextMentions = context?.Mentions is { Count: > 0 } ? [.. context.Mentions] : null;
         // A steer with a scene snapshot is a fresher view of the scene's outside edits and replaces
         // them, including clearing an obsolete warning. A steer without one captured no scene state,
@@ -477,7 +658,7 @@ public sealed partial class AgentRuntimeManager
                 AttachedFiles = contextAttachedFiles ?? context.AttachedFiles,
                 Mentions = contextMentions ?? context.Mentions,
                 EditsSinceLastTurn = editsSinceLastTurn,
-                UndoneSelfEditsCount = undoneSelfEditsCount
+                UndoneSelfEditsCount = undoneSelfEditsCount,
             };
         }
 
@@ -490,11 +671,14 @@ public sealed partial class AgentRuntimeManager
             Notes = Concat(request.Notes, steers, static steer => steer.Notes),
             BundledSkills = Concat(request.BundledSkills, steers, static steer => steer.BundledSkills),
             ProviderSkills = Concat(request.ProviderSkills, steers, static steer => steer.ProviderSkills),
-            IncludeSceneContext = includeSceneContext
+            IncludeSceneContext = includeSceneContext,
         };
 
         static List<T>? Concat<T>(
-            IReadOnlyList<T>? first, AgentTurnRequest[] steers, Func<AgentTurnRequest, IReadOnlyList<T>?> select)
+            IReadOnlyList<T>? first,
+            AgentTurnRequest[] steers,
+            Func<AgentTurnRequest, IReadOnlyList<T>?> select
+        )
         {
             List<T>? all = first is { Count: > 0 } ? [.. first] : null;
             foreach (AgentTurnRequest steer in steers)
@@ -519,23 +703,35 @@ public sealed partial class AgentRuntimeManager
     }
 
     public Task<AgentBackgroundStopResult> StopBackgroundTaskAsync(
-        Guid threadId, Guid turnId, string toolCallId, CancellationToken cancellationToken = default)
+        Guid threadId,
+        Guid turnId,
+        string toolCallId,
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!_sessions.TryGetValue(threadId, out var session))
             return Task.FromResult(AgentBackgroundStopResult.Unavailable);
         bool runs = session.Active is { } turn && turn.Id == turnId && !turn.Token.IsCancellationRequested;
         // It goes on after its turn, which has ended or is about to.
-        bool goesOn = session.BackgroundWork is { } work
+        bool goesOn =
+            session.BackgroundWork is { } work
             && work.Running.Any(call => call.TurnId == turnId && call.ToolCallId == toolCallId);
         return runs || goesOn
             ? _bridge.StopBackgroundTaskAsync(threadId, turnId, toolCallId, cancellationToken)
             : Task.FromResult(AgentBackgroundStopResult.Unavailable);
     }
 
-    private async Task<AgentPermissionDecision> DecidePermissionAsync(AgentPermissionRequest request, CancellationToken cancellationToken)
+    private async Task<AgentPermissionDecision> DecidePermissionAsync(
+        AgentPermissionRequest request,
+        CancellationToken cancellationToken
+    )
     {
-        if (!_sessions.TryGetValue(request.ThreadId, out var session) || session.Active is not { } turn || turn.Id != request.TurnId)
+        if (
+            !_sessions.TryGetValue(request.ThreadId, out var session)
+            || session.Active is not { } turn
+            || turn.Id != request.TurnId
+        )
             return AgentPermissionDecision.RejectOnce;
 
         if (turn.Mode == AgentPermissionMode.FullAccess)
@@ -547,15 +743,17 @@ public sealed partial class AgentRuntimeManager
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, turn.Token);
         // Registered before anything is awaited, so a phone that has seen the request can answer it.
-        var pending = new PendingAnswer(request,
-            answer => turn.Callbacks.PermissionAnsweredElsewhere?.Invoke(request, (AgentPermissionDecision)answer));
+        var pending = new PendingAnswer(request, answer =>
+            turn.Callbacks.PermissionAnsweredElsewhere?.Invoke(request, (AgentPermissionDecision)answer)
+        );
         turn.PendingAnswers[request.RequestId] = pending;
         try
         {
             await FlushTimelineAsync().ConfigureAwait(false);
             turn.PresentedPermissions.TryAdd(request.RequestId, 0);
-            var decision = await WaitForUserAsync(session, request.ThreadId, turn,
-                () => WaitForFirstAnswerAsync(pending, token => turn.Callbacks.Permission(request, token), linked.Token))
+            var decision = await WaitForUserAsync(session, request.ThreadId, turn, () =>
+                    WaitForFirstAnswerAsync(pending, token => turn.Callbacks.Permission(request, token), linked.Token)
+                )
                 .ConfigureAwait(false);
             if (decision is AgentPermissionDecision.AllowAlways or AgentPermissionDecision.RejectAlways)
                 session.RememberedDecisions[key] = decision;
@@ -568,20 +766,28 @@ public sealed partial class AgentRuntimeManager
     }
 
     private async Task<IReadOnlyDictionary<string, string[]>> AnswerQuestionAsync(
-        AgentUserQuestionRequest request, CancellationToken cancellationToken)
+        AgentUserQuestionRequest request,
+        CancellationToken cancellationToken
+    )
     {
-        if (!_sessions.TryGetValue(request.ThreadId, out var session) || session.Active is not { } turn || turn.Id != request.TurnId)
+        if (
+            !_sessions.TryGetValue(request.ThreadId, out var session)
+            || session.Active is not { } turn
+            || turn.Id != request.TurnId
+        )
             return new Dictionary<string, string[]>();
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, turn.Token);
-        var pending = new PendingAnswer(request,
-            answer => turn.Callbacks.QuestionAnsweredElsewhere?.Invoke(request, (IReadOnlyDictionary<string, string[]>)answer));
+        var pending = new PendingAnswer(request, answer =>
+            turn.Callbacks.QuestionAnsweredElsewhere?.Invoke(request, (IReadOnlyDictionary<string, string[]>)answer)
+        );
         turn.PendingAnswers[request.RequestId] = pending;
         try
         {
             await FlushTimelineAsync().ConfigureAwait(false);
-            return await WaitForUserAsync(session, request.ThreadId, turn,
-                () => WaitForFirstAnswerAsync(pending, token => turn.Callbacks.Question(request, token), linked.Token))
+            return await WaitForUserAsync(session, request.ThreadId, turn, () =>
+                    WaitForFirstAnswerAsync(pending, token => turn.Callbacks.Question(request, token), linked.Token)
+                )
                 .ConfigureAwait(false);
         }
         finally

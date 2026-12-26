@@ -201,33 +201,38 @@ internal partial class VersionControlTabViewModel
     private void ApplyCombinePreview(CombineHistoryPreview preview)
     {
         _combinePreview = preview;
-        CombineHeaderText.Value = preview.ResumesPendingPush || !preview.HasChanges
-            ? string.Empty
-            : string.Format(
-                CultureInfo.CurrentCulture,
-                Strings.VersionControl_CombineHistoryHeaderFormat,
-                preview.CombinedSnapshotCount);
-        CombineSummaryText.Value = preview.ResumesPendingPush
-            ? Strings.VersionControl_CombineHistoryResume
-            : !preview.HasChanges
-                ? Strings.VersionControl_CombineHistoryNothingToCombine
-                : preview.FreedLfsBytes > 0
-                    ? string.Format(
-                        CultureInfo.CurrentCulture,
-                        Strings.VersionControl_CombineHistoryFreedFormat,
-                        MediaFileInfo.FormatFileSize(preview.FreedLfsBytes))
-                    : Strings.VersionControl_CombineHistoryNothingFreed;
-        CombineTagsText.Value = preview.RemovedTags.Count > 0 && preview.HasChanges
-            ? string.Format(
-                CultureInfo.CurrentCulture,
-                Strings.VersionControl_CombineHistoryRemovedTagsFormat,
-                string.Join(", ", preview.RemovedTags))
-            : string.Empty;
+        CombineHeaderText.Value =
+            preview.ResumesPendingPush || !preview.HasChanges
+                ? string.Empty
+                : string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.VersionControl_CombineHistoryHeaderFormat,
+                    preview.CombinedSnapshotCount
+                );
+        CombineSummaryText.Value =
+            preview.ResumesPendingPush ? Strings.VersionControl_CombineHistoryResume
+            : !preview.HasChanges ? Strings.VersionControl_CombineHistoryNothingToCombine
+            : preview.FreedLfsBytes > 0
+                ? string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.VersionControl_CombineHistoryFreedFormat,
+                    MediaFileInfo.FormatFileSize(preview.FreedLfsBytes)
+                )
+            : Strings.VersionControl_CombineHistoryNothingFreed;
+        CombineTagsText.Value =
+            preview.RemovedTags.Count > 0 && preview.HasChanges
+                ? string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.VersionControl_CombineHistoryRemovedTagsFormat,
+                    string.Join(", ", preview.RemovedTags)
+                )
+                : string.Empty;
     }
 
     private void UpdateCanConfirmCombine()
     {
-        CanConfirmCombine.Value = IsCombining.Value
+        CanConfirmCombine.Value =
+            IsCombining.Value
             && !IsCombineRunning.Value
             && !IsCombinePreviewLoading.Value
             && _combinePreview is { HasChanges: true };
@@ -239,10 +244,12 @@ internal partial class VersionControlTabViewModel
         int boundary = CombineBoundary.Value is { } row ? Commits.IndexOf(row) : -1;
         for (int index = 0; index < Commits.Count; index++)
         {
-            Commits[index].SetCombineState(
-                inRange: boundary >= 0 && index >= boundary,
-                isBoundary: index == boundary,
-                isLast: index == Commits.Count - 1);
+            Commits[index]
+                .SetCombineState(
+                    inRange: boundary >= 0 && index >= boundary,
+                    isBoundary: index == boundary,
+                    isLast: index == Commits.Count - 1
+                );
         }
     }
 
@@ -256,7 +263,8 @@ internal partial class VersionControlTabViewModel
         }
 
         VersionControlCommitViewModel? current = Commits.FirstOrDefault(item =>
-            string.Equals(item.Commit.Sha, previous.Commit.Sha, StringComparison.Ordinal));
+            string.Equals(item.Commit.Sha, previous.Commit.Sha, StringComparison.Ordinal)
+        );
         if (current is null)
         {
             LeaveCombineMode();
@@ -270,9 +278,11 @@ internal partial class VersionControlTabViewModel
     // Another branch checked out leaves the mode; its history is not the one framed.
     private void LeaveCombineModeIfBranchChanged()
     {
-        if (IsCombining.Value
+        if (
+            IsCombining.Value
             && !IsCombineRunning.Value
-            && !string.Equals(_combineBranch, _currentBranch, StringComparison.Ordinal))
+            && !string.Equals(_combineBranch, _currentBranch, StringComparison.Ordinal)
+        )
         {
             LeaveCombineMode();
         }

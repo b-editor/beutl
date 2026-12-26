@@ -13,8 +13,8 @@ internal static class RecordedTextureDensity
     public static float Resolve(Rect textureDomain, float density)
     {
         float sanitizedDensity = RenderScaleUtilities.SanitizeOutputScale(density);
-        return BufferDimensionBudget.Resolve(BufferBudgetScope.Allocation).ClampWorkingScale(
-            textureDomain,
-            sanitizedDensity);
+        return BufferDimensionBudget
+            .Resolve(BufferBudgetScope.Allocation)
+            .ClampWorkingScale(textureDomain, sanitizedDensity);
     }
 }

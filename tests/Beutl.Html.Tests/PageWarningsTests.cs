@@ -90,13 +90,20 @@ public class PageWarningsTests
             }
         });
 
-        Task[] writing = [.. Enumerable.Range(0, Writers).Select(w => Task.Run(() =>
-        {
-            for (int i = 0; i < PerWriter; i++)
-            {
-                warnings.Add($"writer {w} entry {i}");
-            }
-        }))];
+        Task[] writing =
+        [
+            .. Enumerable
+                .Range(0, Writers)
+                .Select(w =>
+                    Task.Run(() =>
+                    {
+                        for (int i = 0; i < PerWriter; i++)
+                        {
+                            warnings.Add($"writer {w} entry {i}");
+                        }
+                    })
+                ),
+        ];
         Task.WaitAll(writing);
         stop.Cancel();
         reader.Wait();
@@ -145,14 +152,19 @@ public class PageWarningsTests
         warnings.ClearAfterLoad();
 
         string[] firstFrame = warnings.TakeFrameWarnings();
-        Assert.That(firstFrame, Is.EqualTo(new[]
-        {
-            "console: load failed",
-            "contract missing",
-            "contract detail",
-            "console: post-load",
-            "console: frame",
-        }));
+        Assert.That(
+            firstFrame,
+            Is.EqualTo(
+                new[]
+                {
+                    "console: load failed",
+                    "contract missing",
+                    "contract detail",
+                    "console: post-load",
+                    "console: frame",
+                }
+            )
+        );
 
         warnings.BeginRender();
         Assert.That(warnings.TakeFrameWarnings(), Is.Empty);
@@ -182,7 +194,8 @@ public class PageWarningsTests
             Assert.That(PageWarnings.MergeWarnings([], []), Is.Empty);
             Assert.That(
                 PageWarnings.MergeWarnings(["a", "a", "b"], ["b", "c", "c"]),
-                Is.EqualTo(new[] { "a", "b", "c" }));
+                Is.EqualTo(new[] { "a", "b", "c" })
+            );
         });
     }
 
@@ -214,11 +227,16 @@ public class PageWarningsTests
         string longMessageAndSource = "Uncaught Error: " + new string('y', PageWarnings.MaxLength);
         int maxSuffixLength = PageWarnings.MaxLength - Prefix.Length - Shortened.Length - 32;
         int sourceBudget = maxSuffixLength - " (".Length - "...".Length - ":7)".Length;
-        string surrogateSource = new string('s', sourceBudget - 1) + "\U0001F600" + new string('t', PageWarnings.MaxLength);
+        string surrogateSource =
+            new string('s', sourceBudget - 1) + "\U0001F600" + new string('t', PageWarnings.MaxLength);
         warnings.AddConsoleError(longMessageAndSource, surrogateSource, 7);
 
         warnings.AddConsoleError("Uncaught Error: script.js", "script.js", 12);
-        warnings.AddConsoleError("Uncaught Error: " + new string('z', PageWarnings.MaxLength) + " script.js:9", "script.js", 9);
+        warnings.AddConsoleError(
+            "Uncaught Error: " + new string('z', PageWarnings.MaxLength) + " script.js:9",
+            "script.js",
+            9
+        );
 
         string[] entries = warnings.ToArray();
         Assert.Multiple(() =>
@@ -269,7 +287,10 @@ public class PageWarningsTests
         {
             Assert.That(firstFrame, Does.Contain("load 0"));
             Assert.That(firstFrame, Does.Contain("frame 0"));
-            Assert.That(firstFrame.Count(w => w.EndsWith("more warnings were left out.", StringComparison.Ordinal)), Is.EqualTo(1));
+            Assert.That(
+                firstFrame.Count(w => w.EndsWith("more warnings were left out.", StringComparison.Ordinal)),
+                Is.EqualTo(1)
+            );
             Assert.That(firstFrame[^1], Is.EqualTo("6 more warnings were left out."));
         });
     }

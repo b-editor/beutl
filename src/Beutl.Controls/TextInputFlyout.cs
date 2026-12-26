@@ -40,32 +40,33 @@ public abstract class TextInputFlyout : FAPickerFlyoutBase
                 Spacing = 4,
                 Children =
                 {
-                    new TextBlock
-                    {
-                        Text = _header
-                    },
-                    _textBox
-                }
-            }
+                    new TextBlock { Text = _header },
+                    _textBox,
+                },
+            },
         };
         pfp.Confirmed += OnFlyoutConfirmed;
         pfp.Dismissed += OnFlyoutDismissed;
         // As in the other pickers, Enter confirms and Escape cancels. The text box handles Enter itself, so the
         // keys are taken on their way down to it. A focused button takes Enter itself, as cancel does to cancel.
-        pfp.AddHandler(InputElement.KeyDownEvent, (_, e) =>
-        {
-            switch (e.Key)
+        pfp.AddHandler(
+            InputElement.KeyDownEvent,
+            (_, e) =>
             {
-                case Key.Enter when ReferenceEquals(e.Source, _textBox):
-                    e.Handled = true;
-                    OnConfirmed();
-                    break;
-                case Key.Escape:
-                    e.Handled = true;
-                    Hide();
-                    break;
-            }
-        }, RoutingStrategies.Tunnel);
+                switch (e.Key)
+                {
+                    case Key.Enter when ReferenceEquals(e.Source, _textBox):
+                        e.Handled = true;
+                        OnConfirmed();
+                        break;
+                    case Key.Escape:
+                        e.Handled = true;
+                        Hide();
+                        break;
+                }
+            },
+            RoutingStrategies.Tunnel
+        );
 
         return pfp;
     }

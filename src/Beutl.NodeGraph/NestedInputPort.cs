@@ -18,9 +18,7 @@ public interface INestedInputPort : IInputPort, IEnginePropertyBackedInputPort
 
 public sealed class NestedInputPort<T> : EnginePropertyBackedInputPort<T>, INestedInputPort
 {
-    public NestedInputPort()
-    {
-    }
+    public NestedInputPort() { }
 
     public NestedInputPort(NodeMember root, string[] path, EngineObject owner, IProperty<T> property)
         : base(owner, property)

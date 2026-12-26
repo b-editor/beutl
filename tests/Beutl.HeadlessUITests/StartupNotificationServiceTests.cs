@@ -21,20 +21,30 @@ public sealed class StartupNotificationServiceTests
         using var cancellation = new CancellationTokenSource();
         int closed = 0;
         int failed = 0;
-        var notification = new Notification("Title", "Message",
+        var notification = new Notification(
+            "Title",
+            "Message",
             Expiration: persistent ? Timeout.InfiniteTimeSpan : TimeSpan.Zero,
-            OnClose: () => closed++, OnShowFailed: () => failed++)
+            OnClose: () => closed++,
+            OnShowFailed: () => failed++
+        )
         {
-            CancellationToken = cancellation.Token
+            CancellationToken = cancellation.Token,
         };
         Task showing = new NotificationServiceHandler(() => mainView).ShowCoreAsync(notification);
         try
         {
             DateTime deadline = DateTime.UtcNow.AddSeconds(5);
-            while ((persistent ? mainView.NotificationPanel : mainView.HiddenNotificationPanel).Children.Count == 0
-                   && !showing.IsCompleted && DateTime.UtcNow < deadline)
+            while (
+                (persistent ? mainView.NotificationPanel : mainView.HiddenNotificationPanel).Children.Count == 0
+                && !showing.IsCompleted
+                && DateTime.UtcNow < deadline
+            )
                 await Task.Delay(10);
-            Assert.That((persistent ? mainView.NotificationPanel : mainView.HiddenNotificationPanel).Children, Has.Count.EqualTo(1));
+            Assert.That(
+                (persistent ? mainView.NotificationPanel : mainView.HiddenNotificationPanel).Children,
+                Has.Count.EqualTo(1)
+            );
             Assert.That(showing.IsCompleted, Is.False);
             cancellation.Cancel();
             await showing.WaitAsync(TimeSpan.FromSeconds(5));
@@ -57,7 +67,12 @@ public sealed class StartupNotificationServiceTests
     public void The_bell_opens_the_hidden_notifications_only_when_there_are_some()
     {
         var mainView = new MainView();
-        var window = new Window { Content = mainView, Width = 900, Height = 520 };
+        var window = new Window
+        {
+            Content = mainView,
+            Width = 900,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -78,7 +93,11 @@ public sealed class StartupNotificationServiceTests
         }
     }
 
-    [TestCase("2.0.0-preview.9", "2.0.0-preview.10", "https://github.com/b-editor/beutl/releases/tag/v2.0.0-preview.10")]
+    [TestCase(
+        "2.0.0-preview.9",
+        "2.0.0-preview.10",
+        "https://github.com/b-editor/beutl/releases/tag/v2.0.0-preview.10"
+    )]
     [TestCase("2.0.0-preview.10", "2.0.0", "https://github.com/b-editor/beutl/releases/tag/v2.0.0")]
     [TestCase("2.0.0-preview.10", "2.0.0-preview.10", null)]
     [TestCase("2.0.0-preview.10", "2.0.0-preview.9", null)]
@@ -86,7 +105,11 @@ public sealed class StartupNotificationServiceTests
     [TestCase("2.0.0-preview.9", "2.0.0-preview.10+0123abcdef", null)]
     [TestCase("not a version", "2.0.0", null)]
     [TestCase(null, "2.0.0", null)]
-    public void GetReleaseNotesUrl_NamesThePageOfAnUpdateToAPublishedVersion(string? last, string current, string? expected)
+    public void GetReleaseNotesUrl_NamesThePageOfAnUpdateToAPublishedVersion(
+        string? last,
+        string current,
+        string? expected
+    )
     {
         Assert.That(StartupNotificationService.GetReleaseNotesUrl(last, current), Is.EqualTo(expected));
     }
@@ -101,7 +124,10 @@ public sealed class StartupNotificationServiceTests
         Notification notification = notifications.Single();
         Assert.Multiple(() =>
         {
-            Assert.That(notification.Title, Is.EqualTo(string.Format(MessageStrings.UpdatedToVersion_Title, "2.0.0-preview.10")));
+            Assert.That(
+                notification.Title,
+                Is.EqualTo(string.Format(MessageStrings.UpdatedToVersion_Title, "2.0.0-preview.10"))
+            );
             Assert.That(notification.Message, Is.EqualTo(MessageStrings.UpdatedToVersion_Content));
             Assert.That(notification.Actions, Has.Count.EqualTo(1));
             Assert.That(notification.Actions![0].Text, Is.EqualTo(MessageStrings.ReleaseNotes));
@@ -169,7 +195,7 @@ public sealed class StartupNotificationServiceTests
             Beutl_Api_Client = { Value = true },
             Beutl_Application = { Value = false },
             Beutl_PackageManagement = { Value = true },
-            Beutl_Logging = { Value = false }
+            Beutl_Logging = { Value = false },
         };
 
         StartupNotificationService.ShowTelemetryConsent(notifications, config);
@@ -184,7 +210,7 @@ public sealed class StartupNotificationServiceTests
         {
             Beutl_Api_Client = { Value = true },
             Beutl_Application = { Value = false },
-            Beutl_PackageManagement = { Value = true }
+            Beutl_PackageManagement = { Value = true },
         };
 
         Assert.That(Telemetry.IsConsentConfigured(config), Is.False);
@@ -240,8 +266,10 @@ public sealed class StartupNotificationServiceTests
         using var notifications = new NotificationCapture();
         string longName = new('A', StartupNotificationService.MaxSideloadPackageNameLength + 20);
 
-        StartupNotificationService.ConfirmSideloadExtensions(notifications,
-            ["First\nPackage", longName, "Third", "Fourth", "Fifth"]);
+        StartupNotificationService.ConfirmSideloadExtensions(
+            notifications,
+            ["First\nPackage", longName, "Third", "Fourth", "Fifth"]
+        );
         Notification notification = notifications.Single();
         string[] lines = notification.Message.Split(Environment.NewLine);
 
@@ -303,8 +331,7 @@ public sealed class StartupNotificationServiceTests
     public async Task WaitForDismissal_CompletesPersistentDelayWhenDismissed()
     {
         var dismissed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task<bool> result = NotificationServiceHandler.WaitForDismissal(
-            Timeout.InfiniteTimeSpan, dismissed.Task);
+        Task<bool> result = NotificationServiceHandler.WaitForDismissal(Timeout.InfiniteTimeSpan, dismissed.Task);
 
         Assert.That(result.IsCompleted, Is.False);
         dismissed.SetResult();
@@ -324,9 +351,10 @@ public sealed class StartupNotificationServiceTests
             Actions:
             [
                 new("Details", () => nonDismissingInvocations++, DismissOnInvoke: false),
-                new("Accept", () => dismissingInvocations++)
+                new("Accept", () => dismissingInvocations++),
             ],
-            IsClosable: false);
+            IsClosable: false
+        );
         var handler = new NotificationServiceHandler();
         FAInfoBar infoBar = handler.BuildInfoBar(notification, dismissed, () => { });
         var actionPanel = (WrapPanel)infoBar.ActionButton!;
@@ -375,7 +403,8 @@ public sealed class StartupNotificationServiceTests
                     ],
                 },
                 new("Plain", () => ownActionInvocations++),
-            ]);
+            ]
+        );
         var handler = new NotificationServiceHandler();
         FAInfoBar infoBar = handler.BuildInfoBar(notification, dismissed, () => { });
         var actionPanel = (WrapPanel)infoBar.ActionButton!;
@@ -424,7 +453,8 @@ public sealed class StartupNotificationServiceTests
             "Title",
             "Message",
             OnClose: () => closed++,
-            OnShowFailed: () => failed.TrySetResult());
+            OnShowFailed: () => failed.TrySetResult()
+        );
 
         new NotificationServiceHandler().Show(notification);
         await failed.Task.WaitAsync(TimeSpan.FromSeconds(5));

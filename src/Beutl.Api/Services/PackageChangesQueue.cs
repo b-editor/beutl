@@ -1,12 +1,9 @@
 ﻿using System.Reactive.Subjects;
 using System.Text.Json;
-
 using Beutl.Configuration;
 using Beutl.Logging;
 using Beutl.Reactive;
-
 using Microsoft.Extensions.Logging;
-
 using NuGet.Packaging.Core;
 using NuGet.Versioning;
 
@@ -31,9 +28,7 @@ public class PackageChangesQueue : IBeutlApiResource
     private readonly Subject<(PackageIdentity Package, EventType Type)> _subject = new();
 
     public PackageChangesQueue()
-        : this(Path.Combine(Helper.AppRoot, "packageChanges.json"))
-    {
-    }
+        : this(Path.Combine(Helper.AppRoot, "packageChanges.json")) { }
 
     internal PackageChangesQueue(string path)
     {
@@ -88,7 +83,8 @@ public class PackageChangesQueue : IBeutlApiResource
         lock (_gate)
         {
             return !_uninstalls.Any(IsSamePackage)
-                && _installs.Where(IsSamePackage)
+                && _installs
+                    .Where(IsSamePackage)
                     .All(item => item.HasVersion && item.Version >= installed.Version && item.Version <= version);
         }
     }
@@ -120,14 +116,17 @@ public class PackageChangesQueue : IBeutlApiResource
         PackageIdentity[] cancels;
         lock (_gate)
         {
-            cancels = [.. _uninstalls.Concat(_installs).Where(item => StringComparer.OrdinalIgnoreCase.Equals(item.Id, name))];
+            cancels =
+            [
+                .. _uninstalls.Concat(_installs).Where(item => StringComparer.OrdinalIgnoreCase.Equals(item.Id, name)),
+            ];
             _uninstalls.ExceptWith(cancels);
             _installs.ExceptWith(cancels);
 
             // Every change of the package is canceled, also one that only the other instance queued.
             Predicate<PackageIdentity> canceled = item => StringComparer.OrdinalIgnoreCase.Equals(item.Id, name);
-            FileChange change = (installs, uninstalls)
-                => installs.RemoveWhere(canceled) + uninstalls.RemoveWhere(canceled) > 0;
+            FileChange change = (installs, uninstalls) =>
+                installs.RemoveWhere(canceled) + uninstalls.RemoveWhere(canceled) > 0;
             if (cancels.Length > 0)
                 Save(change);
             else
@@ -144,11 +143,12 @@ public class PackageChangesQueue : IBeutlApiResource
     internal void Remove(PackageIdentity packageIdentity, EventType type)
     {
         HashSet<PackageIdentity> changes = type == EventType.Uninstall ? _uninstalls : _installs;
-        Predicate<PackageIdentity> ran = item => item.HasVersion
-            ? item.Equals(packageIdentity)
-            : StringComparer.OrdinalIgnoreCase.Equals(item.Id, packageIdentity.Id);
-        FileChange change = (installs, uninstalls)
-            => (type == EventType.Uninstall ? uninstalls : installs).RemoveWhere(ran) > 0;
+        Predicate<PackageIdentity> ran = item =>
+            item.HasVersion
+                ? item.Equals(packageIdentity)
+                : StringComparer.OrdinalIgnoreCase.Equals(item.Id, packageIdentity.Id);
+        FileChange change = (installs, uninstalls) =>
+            (type == EventType.Uninstall ? uninstalls : installs).RemoveWhere(ran) > 0;
         EventType state;
         lock (_gate)
         {
@@ -181,8 +181,8 @@ public class PackageChangesQueue : IBeutlApiResource
         return arguments;
     }
 
-    internal static string ToArgument(PackageIdentity package)
-        => package.HasVersion ? $"{package.Id}/{package.Version}" : package.Id;
+    internal static string ToArgument(PackageIdentity package) =>
+        package.HasVersion ? $"{package.Id}/{package.Version}" : package.Id;
 
     private static void AddArguments(List<string> arguments, string option, HashSet<PackageIdentity> changes)
     {
@@ -262,9 +262,7 @@ public class PackageChangesQueue : IBeutlApiResource
         if (installs.SetEquals(_installs) && uninstalls.SetEquals(_uninstalls))
             (installs, uninstalls) = (_installs, _uninstalls);
 
-        var changes = new S_Changes(
-            [.. installs.Select(S_Package.From)],
-            [.. uninstalls.Select(S_Package.From)]);
+        var changes = new S_Changes([.. installs.Select(S_Package.From)], [.. uninstalls.Select(S_Package.From)]);
         JsonSerializer.SerializeToNode(changes)!.JsonSave(_path);
     }
 
@@ -311,7 +309,8 @@ public class PackageChangesQueue : IBeutlApiResource
 
         return (
             [.. changes.Installs.Select(package => package.ToIdentity())],
-            [.. changes.Uninstalls.Select(package => package.ToIdentity())]);
+            [.. changes.Uninstalls.Select(package => package.ToIdentity())]
+        );
     }
 
     // Serializable
@@ -319,11 +318,10 @@ public class PackageChangesQueue : IBeutlApiResource
 
     private sealed record S_Package(string Name, string? Version)
     {
-        public static S_Package From(PackageIdentity package)
-            => new(package.Id, package.HasVersion ? package.Version.ToFullString() : null);
+        public static S_Package From(PackageIdentity package) =>
+            new(package.Id, package.HasVersion ? package.Version.ToFullString() : null);
 
-        public PackageIdentity ToIdentity()
-            => new(Name, Version is null ? null : NuGetVersion.Parse(Version));
+        public PackageIdentity ToIdentity() => new(Name, Version is null ? null : NuGetVersion.Parse(Version));
     }
 
     private sealed class _Observable : LightweightObservableBase<EventType>
@@ -356,8 +354,7 @@ public class PackageChangesQueue : IBeutlApiResource
 
         protected override void Initialize()
         {
-            _disposable = _queue._subject
-                .Subscribe(OnReceived);
+            _disposable = _queue._subject.Subscribe(OnReceived);
         }
 
         private void OnReceived((PackageIdentity Package, EventType Type) obj)

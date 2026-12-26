@@ -24,8 +24,7 @@ public class RenderNodeCacheHelperTest
     {
         using var child = new ContainerRenderNode();
         using var root = new ReferencesChildRenderNode(child);
-        RenderNodeCache.PublishAtomically(
-        [
+        RenderNodeCache.PublishAtomically([
             RenderCacheTestSupport.CreatePublication(root.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1)),
             RenderCacheTestSupport.CreatePublication(child.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1)),
         ]);
@@ -60,7 +59,8 @@ public class RenderNodeCacheHelperTest
             [resource],
             new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
             new PixelSize(100, 100),
-            null);
+            null
+        );
 
         RenderThread.Dispatcher.Invoke(() =>
         {
@@ -152,7 +152,8 @@ public class RenderNodeCacheHelperTest
 
         Assert.That(
             () => renderer.Rasterize(),
-            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("recording failed"));
+            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("recording failed")
+        );
 
         Assert.Multiple(() =>
         {
@@ -174,28 +175,33 @@ public class RenderNodeCacheHelperTest
         Assert.That(node.Cache.IsCached, Is.True);
 
         node.SetCallState(Colors.Blue, reportChanges: false);
-        using (renderer.Rasterize())
-        {
-        }
+        using (renderer.Rasterize()) { }
 
         Assert.Multiple(() =>
         {
-            Assert.That(node.ExecutionCount, Is.EqualTo(warmedExecutionCount),
-                "Call state alone must not replace a warmed output cache entry.");
+            Assert.That(
+                node.ExecutionCount,
+                Is.EqualTo(warmedExecutionCount),
+                "Call state alone must not replace a warmed output cache entry."
+            );
             Assert.That(node.Cache.IsCached, Is.True);
         });
 
         node.SetCallState(Colors.Green, reportChanges: true);
-        using (renderer.Rasterize())
-        {
-        }
+        using (renderer.Rasterize()) { }
 
         Assert.Multiple(() =>
         {
-            Assert.That(node.ExecutionCount, Is.EqualTo(warmedExecutionCount + 1),
-                "HasChanges must evict the warm output and execute the newly recorded Call state.");
-            Assert.That(node.HasChanges, Is.False,
-                "The successful request, not the state setter, consumes the invalidation signal.");
+            Assert.That(
+                node.ExecutionCount,
+                Is.EqualTo(warmedExecutionCount + 1),
+                "HasChanges must evict the warm output and execute the newly recorded Call state."
+            );
+            Assert.That(
+                node.HasChanges,
+                Is.False,
+                "The successful request, not the state setter, consumes the invalidation signal."
+            );
             Assert.That(node.Cache.IsCached, Is.False);
             Assert.That(node.Cache.CanCapture, Is.False);
         });
@@ -215,9 +221,7 @@ public class RenderNodeCacheHelperTest
         for (int frame = 0; frame <= RenderNodeCache.StableRequestCount; frame++)
         {
             parent.MarkChanged();
-            changing.SetCallState(
-                frame % 2 == 0 ? Colors.Blue : Colors.Green,
-                reportChanges: true);
+            changing.SetCallState(frame % 2 == 0 ? Colors.Blue : Colors.Green, reportChanges: true);
             using RenderNodeRasterization rasterization = renderer.Rasterize();
         }
 
@@ -235,9 +239,7 @@ public class RenderNodeCacheHelperTest
 
         parent.MarkChanged();
         changing.SetCallState(Colors.Purple, reportChanges: true);
-        using (renderer.Rasterize())
-        {
-        }
+        using (renderer.Rasterize()) { }
 
         Assert.Multiple(() =>
         {
@@ -246,8 +248,11 @@ public class RenderNodeCacheHelperTest
             Assert.That(changing.ExecutionCount, Is.EqualTo(changingExecutionCount + 1));
             Assert.That(stable.Cache.CanCapture, Is.True);
             Assert.That(stable.Cache.IsCached, Is.True);
-            Assert.That(stable.ExecutionCount, Is.EqualTo(stableExecutionCount),
-                "the stable child output is reused while its parent and sibling change.");
+            Assert.That(
+                stable.ExecutionCount,
+                Is.EqualTo(stableExecutionCount),
+                "the stable child output is reused while its parent and sibling change."
+            );
         });
     }
 
@@ -259,9 +264,7 @@ public class RenderNodeCacheHelperTest
         var childNode = new EllipseRenderNode(new Rect(0, 0, 100, 100), Brushes.Resource.White, null);
         containerNode.AddChild(childNode);
         containerNode.MarkChanged();
-        using var renderer = CreateFrameRenderer(
-            containerNode,
-            cacheRules: new RenderCacheRules(maxPixels, 1));
+        using var renderer = CreateFrameRenderer(containerNode, cacheRules: new RenderCacheRules(maxPixels, 1));
 
         RenderRequests(renderer, RenderNodeCache.StableRequestCount + 2);
 
@@ -271,16 +274,19 @@ public class RenderNodeCacheHelperTest
     private static RenderNodeRenderer CreateFrameRenderer(
         RenderNode node,
         bool useRenderCache = true,
-        RenderCacheRules? cacheRules = null)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 100, 100),
-            CacheOptions = new RenderCacheOptions(
-                useRenderCache,
-                cacheRules ?? RenderCacheRules.Default),
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        RenderCacheRules? cacheRules = null
+    ) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 100, 100),
+                CacheOptions = new RenderCacheOptions(useRenderCache, cacheRules ?? RenderCacheRules.Default),
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     private static void RenderRequests(RenderNodeRenderer renderer, int count)
     {
@@ -292,8 +298,8 @@ public class RenderNodeCacheHelperTest
 
     private sealed class ThrowingRenderNode : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => throw new InvalidOperationException("recording failed");
+        public override void Process(RenderNodeContext context) =>
+            throw new InvalidOperationException("recording failed");
     }
 
     private sealed class StatefulCallNode(Color color) : RenderNode
@@ -315,20 +321,25 @@ public class RenderNodeCacheHelperTest
         public override void Process(RenderNodeContext context)
         {
             RenderResource<ExecutionProbe> probe = context.Borrow(_probe);
-            context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-                _color,
-                static (session, state) => session.UseResource(s_probeSlot, probe =>
-                {
-                    probe.Record();
-                    using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
-                    output.Canvas.Use(canvas => canvas.Clear(state));
-                    session.Publish(output);
-                }),
-                OpaqueRenderBoundsContract.Source(s_bounds),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Vector,
-                resources: [s_probeSlot.Bind(probe)])));
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.Create(
+                        _color,
+                        static (session, state) => session.UseResource(s_probeSlot, probe =>
+                            {
+                                probe.Record();
+                                using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
+                                output.Canvas.Use(canvas => canvas.Clear(state));
+                                session.Publish(output);
+                            }),
+                        OpaqueRenderBoundsContract.Source(s_bounds),
+                        RenderHitTestContract.OutputBounds,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.Vector,
+                        resources: [s_probeSlot.Bind(probe)]
+                    )
+                )
+            );
         }
     }
 }
@@ -357,8 +368,6 @@ internal sealed partial class OwnedCacheProbeDrawable : Drawable
 
         protected override Size MeasureCore(Size availableSize) => new(100, 100);
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }

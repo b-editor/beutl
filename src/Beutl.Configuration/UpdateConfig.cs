@@ -24,9 +24,9 @@ public sealed partial class UpdateConfig : ConfigurationBase
 
     public IProperty<ExtensionUpdateMode> ExtensionUpdates { get; } = Property.CreateValue(ExtensionUpdateMode.Always);
 
-    public bool ShouldUpdateExtensions(bool appUpdate)
-        => ExtensionUpdates.Value == ExtensionUpdateMode.Always
-           || (appUpdate && ExtensionUpdates.Value == ExtensionUpdateMode.WithAppUpdate);
+    public bool ShouldUpdateExtensions(bool appUpdate) =>
+        ExtensionUpdates.Value == ExtensionUpdateMode.Always
+        || (appUpdate && ExtensionUpdates.Value == ExtensionUpdateMode.WithAppUpdate);
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
     {

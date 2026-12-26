@@ -19,7 +19,8 @@ public class CaptionCodecExtensibilityTests
                 new CaptionCodecDescriptor(compoundFormat, [".captions.json"]),
             ],
             new Dictionary<CaptionFormatId, ICaptionDecoder>(),
-            new Dictionary<CaptionFormatId, ICaptionEncoder>());
+            new Dictionary<CaptionFormatId, ICaptionEncoder>()
+        );
 
         Assert.Multiple(() =>
         {
@@ -37,16 +38,13 @@ public class CaptionCodecExtensibilityTests
         var registry = new CaptionCodecRegistry(
             [new CaptionCodecDescriptor(s_pipeFormat, [".pipe"])],
             new Dictionary<CaptionFormatId, ICaptionDecoder> { [s_pipeFormat] = codec },
-            new Dictionary<CaptionFormatId, ICaptionEncoder> { [s_pipeFormat] = codec });
+            new Dictionary<CaptionFormatId, ICaptionEncoder> { [s_pipeFormat] = codec }
+        );
         var serializer = new CaptionDocumentSerializer(registry);
 
-        CaptionImportResult success = serializer.Import(
-            Encoding.UTF8.GetBytes("custom text"),
-            s_pipeFormat);
+        CaptionImportResult success = serializer.Import(Encoding.UTF8.GetBytes("custom text"), s_pipeFormat);
         byte[] exported = serializer.Export(success.Document!, s_pipeFormat);
-        CaptionImportResult failure = serializer.Import(
-            Encoding.UTF8.GetBytes("!invalid"),
-            s_pipeFormat);
+        CaptionImportResult failure = serializer.Import(Encoding.UTF8.GetBytes("!invalid"), s_pipeFormat);
 
         using (Assert.EnterMultipleScope())
         {
@@ -54,9 +52,14 @@ public class CaptionCodecExtensibilityTests
             Assert.That(success.Document![0].Text, Is.EqualTo("custom text"));
             Assert.That(Encoding.UTF8.GetString(exported), Is.EqualTo("custom text"));
             Assert.That(failure.IsSuccess, Is.False);
-            Assert.That(failure.Diagnostics, Has.One.Matches<CaptionDiagnostic>(error =>
-                error is not null && error.Kind == CaptionDiagnosticKinds.InvalidStructure
-                && error.Message == "Custom codec rejected the content."));
+            Assert.That(
+                failure.Diagnostics,
+                Has.One.Matches<CaptionDiagnostic>(error =>
+                    error is not null
+                    && error.Kind == CaptionDiagnosticKinds.InvalidStructure
+                    && error.Message == "Custom codec rejected the content."
+                )
+            );
         }
     }
 
@@ -70,10 +73,10 @@ public class CaptionCodecExtensibilityTests
                 new CaptionCodecDescriptor(other, [".other"], order: 0),
             ],
             new Dictionary<CaptionFormatId, ICaptionDecoder>(),
-            new Dictionary<CaptionFormatId, ICaptionEncoder>());
+            new Dictionary<CaptionFormatId, ICaptionEncoder>()
+        );
 
-        Assert.That(registry.Codecs.Select(codec => codec.Format),
-            Is.EqualTo(new[] { other, s_pipeFormat }));
+        Assert.That(registry.Codecs.Select(codec => codec.Format), Is.EqualTo(new[] { other, s_pipeFormat }));
     }
 
     private class PipeCaptionCodec : ICaptionDecoder, ICaptionEncoder
@@ -85,14 +88,14 @@ public class CaptionCodecExtensibilityTests
                 return CaptionImportResult.Failure([
                     new CaptionDiagnostic(
                         CaptionDiagnosticKinds.InvalidStructure,
-                        "Custom codec rejected the content."),
+                        "Custom codec rejected the content."
+                    ),
                 ]);
             }
 
-            return CaptionImportResult.Imported(new CaptionDocument(
-            [
-                new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(1), content),
-            ]));
+            return CaptionImportResult.Imported(
+                new CaptionDocument([new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(1), content)])
+            );
         }
 
         public virtual string Encode(CaptionDocument document) => document[0].Text;

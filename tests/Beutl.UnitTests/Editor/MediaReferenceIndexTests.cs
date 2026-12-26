@@ -23,7 +23,14 @@ namespace Beutl.UnitTests.Editor;
 [TestFixture]
 public class MediaReferenceIndexTests
 {
-    public enum Place { Property, KeyFrameValue, NodePort, NodePortKeyFrame, Transition }
+    public enum Place
+    {
+        Property,
+        KeyFrameValue,
+        NodePort,
+        NodePortKeyFrame,
+        Transition,
+    }
 
     private static readonly string s_mediaDir = Path.Combine(Path.GetTempPath(), "beutl-media-references");
 
@@ -62,9 +69,15 @@ public class MediaReferenceIndexTests
         Assert.That(Files(index), Is.EqualTo(new[] { MediaUri("first.mp4"), MediaUri("second.mp4") }));
 
         scene.Children.Add(VideoElement("third.mp4"));
-        Assert.That(Files(index), Is.EqualTo(new[] { MediaUri("first.mp4"), MediaUri("second.mp4"), MediaUri("third.mp4") }));
+        Assert.That(
+            Files(index),
+            Is.EqualTo(new[] { MediaUri("first.mp4"), MediaUri("second.mp4"), MediaUri("third.mp4") })
+        );
         scene.Children.Move(2, 0);
-        Assert.That(Files(index), Is.EqualTo(new[] { MediaUri("third.mp4"), MediaUri("first.mp4"), MediaUri("second.mp4") }));
+        Assert.That(
+            Files(index),
+            Is.EqualTo(new[] { MediaUri("third.mp4"), MediaUri("first.mp4"), MediaUri("second.mp4") })
+        );
         scene.Children.Remove(first);
         Assert.That(Files(index), Is.EqualTo(new[] { MediaUri("third.mp4"), MediaUri("second.mp4") }));
         Assert.That(index.ScannedElements, Is.EqualTo(3));
@@ -123,7 +136,9 @@ public class MediaReferenceIndexTests
         Assert.That(index.ScannedElements, Is.EqualTo(4));
 
         var detached = new SourceImage();
-        index.Invalidate(new UpdatePropertyValueOperation<ImageSource?>(detached, "Source", null, null) { SequenceNumber = 0 });
+        index.Invalidate(
+            new UpdatePropertyValueOperation<ImageSource?>(detached, "Source", null, null) { SequenceNumber = 0 }
+        );
         index.GetReferences();
         Assert.That(index.ScannedElements, Is.EqualTo(6));
     }
@@ -197,9 +212,11 @@ public class MediaReferenceIndexTests
         }
 
         Assert.That(index.ScannedElements, Is.EqualTo(20007));
-        TestContext.Out.WriteLine($"First query, walking 20000 elements: {first:F1} ms, {firstBytes / 1024 / 1024} MiB. "
-            + $"After an edit, reference check median {changed.Order().ElementAt(3):F2} ms, {changedBytes / 1024} KiB; "
-            + $"file list median {files.Order().ElementAt(3):F2} ms.");
+        TestContext.Out.WriteLine(
+            $"First query, walking 20000 elements: {first:F1} ms, {firstBytes / 1024 / 1024} MiB. "
+                + $"After an edit, reference check median {changed.Order().ElementAt(3):F2} ms, {changedBytes / 1024} KiB; "
+                + $"file list median {files.Order().ElementAt(3):F2} ms."
+        );
     }
 
     // The walk the editor ran for every query before it kept an index.
@@ -209,7 +226,10 @@ public class MediaReferenceIndexTests
         var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
         CoreSerializer.Visit(scene, visit =>
         {
-            if ((visit.Value is FontFamily || MissingMediaService.GetUri(visit.Value) is { IsFile: true }) && visited.Add(visit.Value))
+            if (
+                (visit.Value is FontFamily || MissingMediaService.GetUri(visit.Value) is { IsFile: true })
+                && visited.Add(visit.Value)
+            )
             {
                 Element? element = null;
                 for (CoreSerializationVisit? parent = visit.Parent; parent is not null; parent = parent.Parent)
@@ -277,13 +297,19 @@ public class MediaReferenceIndexTests
                 0 => new SourceVideo { Source = { Value = Open<VideoSource>(MediaUri($"clip{i / 5 % 500}.mp4")) } },
                 1 => new SourceImage { Source = { Value = Open<ImageSource>(MediaUri($"image{i / 5 % 500}.png")) } },
                 2 => new SourceSound { Source = { Value = Open<SoundSource>(MediaUri($"sound{i / 5 % 500}.wav")) } },
-                3 => new TextBlock { Text = { Value = $"Caption {i}" }, FontFamily = { Value = new FontFamily($"Family {i % 20}") } },
+                3 => new TextBlock
+                {
+                    Text = { Value = $"Caption {i}" },
+                    FontFamily = { Value = new FontFamily($"Family {i % 20}") },
+                },
                 _ => new RectShape(),
             };
             if (obj is Drawable drawable)
             {
                 ((TransformGroup)drawable.Transform.Value!).Children.Add(new TranslateTransform { X = { Value = i } });
-                ((FilterEffectGroup)drawable.FilterEffect.Value!).Children.Add(new Blur { Sigma = { Value = new Size(2, 2) } });
+                ((FilterEffectGroup)drawable.FilterEffect.Value!).Children.Add(
+                    new Blur { Sigma = { Value = new Size(2, 2) } }
+                );
             }
 
             Element element = ElementWith(obj);
@@ -304,8 +330,8 @@ public class MediaReferenceIndexTests
 
     private static Uri[] Files(MediaReferenceIndex index) => MissingMediaService.GetFileUris(index.GetReferences());
 
-    private static Element VideoElement(string file)
-        => ElementWith(new SourceVideo { Source = { Value = Open<VideoSource>(MediaUri(file)) } });
+    private static Element VideoElement(string file) =>
+        ElementWith(new SourceVideo { Source = { Value = Open<VideoSource>(MediaUri(file)) } });
 
     private static Element ElementWith(EngineObject obj)
     {
@@ -316,7 +342,8 @@ public class MediaReferenceIndexTests
 
     private static Uri MediaUri(string file) => new(Path.Combine(s_mediaDir, file));
 
-    private static T Open<T>(Uri uri) where T : IFileSource, new()
+    private static T Open<T>(Uri uri)
+        where T : IFileSource, new()
     {
         var source = new T();
         source.ReadFrom(uri);

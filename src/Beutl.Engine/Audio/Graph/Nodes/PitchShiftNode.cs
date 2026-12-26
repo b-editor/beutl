@@ -37,11 +37,11 @@ public sealed class PitchShiftNode : AudioNode
 
     internal bool ReadsAhead => Semitones.Value != 0 || AnimationSampler.IsAnimated(Semitones);
 
-    public override AudioBuffer Process(AudioProcessContext context)
-        => RecordProcessedOutput(ProcessCore(context, draining: false));
+    public override AudioBuffer Process(AudioProcessContext context) =>
+        RecordProcessedOutput(ProcessCore(context, draining: false));
 
-    public override AudioBuffer Flush(AudioProcessContext context)
-        => RecordProcessedOutput(ProcessCore(context, draining: true));
+    public override AudioBuffer Flush(AudioProcessContext context) =>
+        RecordProcessedOutput(ProcessCore(context, draining: true));
 
     private AudioBuffer ProcessCore(AudioProcessContext context, bool draining)
     {
@@ -152,7 +152,11 @@ public sealed class PitchShiftNode : AudioNode
                 else
                 {
                     context.AnimationSampler.SampleBuffer(
-                        Semitones, context.GetChunkRange(processed, chunk), context.SampleRate, semitones[..chunk]);
+                        Semitones,
+                        context.GetChunkRange(processed, chunk),
+                        context.SampleRate,
+                        semitones[..chunk]
+                    );
                     _lastSemitones = semitones[chunk - 1];
                 }
 
@@ -175,7 +179,9 @@ public sealed class PitchShiftNode : AudioNode
         for (int i = 0; i < semitones.Length; i++)
         {
             // An expression or a hand-edited file can give any value, and playback reads this many frames per sample.
-            float shift = float.IsNaN(semitones[i]) ? 0 : Math.Clamp(semitones[i], PitchShiftEffect.SemitonesMin, PitchShiftEffect.SemitonesMax);
+            float shift = float.IsNaN(semitones[i])
+                ? 0
+                : Math.Clamp(semitones[i], PitchShiftEffect.SemitonesMin, PitchShiftEffect.SemitonesMax);
             if (shift != lastShift)
             {
                 lastShift = shift;

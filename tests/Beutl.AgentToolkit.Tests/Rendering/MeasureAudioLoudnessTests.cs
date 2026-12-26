@@ -63,8 +63,11 @@ public sealed class MeasureAudioLoudnessTests
         using var session = new AgentToolkitTestSession(scene);
         RenderTools tools = TestRenderTools.Create(session.CreateManager(), decoders: _decoders);
 
-        MeasureAudioLoudnessResponse bySection = Read(await tools.MeasureAudioLoudness(
-            sections: [new AudioLoudnessSectionInput("loud", 0, 1), new AudioLoudnessSectionInput("quiet", 1, 3)]));
+        MeasureAudioLoudnessResponse bySection = Read(
+            await tools.MeasureAudioLoudness(
+                sections: [new AudioLoudnessSectionInput("loud", 0, 1), new AudioLoudnessSectionInput("quiet", 1, 3)]
+            )
+        );
         MeasureAudioLoudnessResponse byMarker = Read(await tools.MeasureAudioLoudness(perMarker: true));
         MeasureAudioLoudnessResponse byElement = Read(await tools.MeasureAudioLoudness(layer: 1));
         MeasureAudioLoudnessResponse otherLayer = Read(await tools.MeasureAudioLoudness(layer: 5));
@@ -80,11 +83,15 @@ public sealed class MeasureAudioLoudnessTests
         static void AssertSections(MeasureAudioLoudnessResponse response, string? loudId, string? quietId)
         {
             Assert.That(
-                response.Sections!.Select(section => (section.Name, section.Id, section.StartSeconds, section.EndSeconds)),
-                Is.EqualTo(new[] { ("loud", loudId, 0d, 1d), ("quiet", quietId, 1d, 3d) }));
+                response.Sections!.Select(section =>
+                    (section.Name, section.Id, section.StartSeconds, section.EndSeconds)
+                ),
+                Is.EqualTo(new[] { ("loud", loudId, 0d, 1d), ("quiet", quietId, 1d, 3d) })
+            );
             Assert.That(
                 response.Sections!.Select(section => section.Readings.IntegratedLufs),
-                Is.EqualTo(new double?[] { -12, -28 }).Within(0.1));
+                Is.EqualTo(new double?[] { -12, -28 }).Within(0.1)
+            );
         }
     }
 
@@ -115,7 +122,10 @@ public sealed class MeasureAudioLoudnessTests
         await AssertRejected(tools.MeasureAudioLoudness(silenceThresholdDb: 1), "silenceThresholdDb");
         await AssertRejected(tools.MeasureAudioLoudness(silenceMinDurationSeconds: 0), "silenceMinDurationSeconds");
         await AssertRejected(tools.MeasureAudioLoudness(perMarker: true, layer: 0), "sections");
-        await AssertRejected(tools.MeasureAudioLoudness(sections: [new AudioLoudnessSectionInput("x", 2, 1)]), "sections");
+        await AssertRejected(
+            tools.MeasureAudioLoudness(sections: [new AudioLoudnessSectionInput("x", 2, 1)]),
+            "sections"
+        );
         await AssertRejected(tools.MeasureAudioLoudness(path, perMarker: true), "perMarker");
         await AssertRejected(tools.MeasureAudioLoudness(path, layer: 0), "layer");
 
@@ -132,7 +142,8 @@ public sealed class MeasureAudioLoudnessTests
         string path = Path.Combine(_directory, "file.wav");
         WriteSine(path, -16, 2);
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
-            Path.Combine(_directory, "profile"));
+            Path.Combine(_directory, "profile")
+        );
 
         JsonElement value = await CallAsync(path);
         JsonElement missing = await CallAsync(Path.Combine(_directory, "missing.wav"));
@@ -142,14 +153,20 @@ public sealed class MeasureAudioLoudnessTests
             Assert.That(value.GetProperty("value").GetProperty("target").GetString(), Is.EqualTo("file"));
             Assert.That(
                 value.GetProperty("value").GetProperty("overall").GetProperty("integratedLufs").GetDouble(),
-                Is.EqualTo(-16).Within(0.1));
-            Assert.That(missing.GetProperty("error").GetProperty("code").GetString(), Is.EqualTo(ErrorCode.MediaNotFound));
+                Is.EqualTo(-16).Within(0.1)
+            );
+            Assert.That(
+                missing.GetProperty("error").GetProperty("code").GetString(),
+                Is.EqualTo(ErrorCode.MediaNotFound)
+            );
         });
 
         async Task<JsonElement> CallAsync(string file)
         {
             CallToolResult result = await server.Client.CallToolAsync(
-                "measure_audio_loudness", new Dictionary<string, object?> { ["path"] = file });
+                "measure_audio_loudness",
+                new Dictionary<string, object?> { ["path"] = file }
+            );
             return JsonSerializer.Deserialize<JsonElement>(result.Content.OfType<TextContentBlock>().Single().Text);
         }
     }
@@ -158,20 +175,24 @@ public sealed class MeasureAudioLoudnessTests
     public async Task Export_reports_the_levels_of_the_written_file()
     {
         // An encoder that halves the level, so the mix's own levels would be wrong.
-        ExportVideoResponse response = await ExportAsync(async (controller, _, samples, _) =>
-        {
-            using var writer = new WaveFileWriter(
-                controller.OutputFile, WaveFormat.CreateIeeeFloatWaveFormat((int)samples.SampleRate, 2));
-            for (long written = 0; written < samples.SampleCount; written += SampleRate)
+        ExportVideoResponse response = await ExportAsync(
+            async (controller, _, samples, _) =>
             {
-                using AudioBuffer? block = await samples.ReadNextSamples(SampleRate);
-                for (int i = 0; i < block!.SampleCount; i++)
+                using var writer = new WaveFileWriter(
+                    controller.OutputFile,
+                    WaveFormat.CreateIeeeFloatWaveFormat((int)samples.SampleRate, 2)
+                );
+                for (long written = 0; written < samples.SampleCount; written += SampleRate)
                 {
-                    writer.WriteSample(block.GetChannelData(0)[i] / 2);
-                    writer.WriteSample(block.GetChannelData(1)[i] / 2);
+                    using AudioBuffer? block = await samples.ReadNextSamples(SampleRate);
+                    for (int i = 0; i < block!.SampleCount; i++)
+                    {
+                        writer.WriteSample(block.GetChannelData(0)[i] / 2);
+                        writer.WriteSample(block.GetChannelData(1)[i] / 2);
+                    }
                 }
             }
-        });
+        );
 
         Assert.Multiple(() =>
         {
@@ -185,7 +206,8 @@ public sealed class MeasureAudioLoudnessTests
     public async Task Export_succeeds_when_its_audio_cannot_be_read_back()
     {
         ExportVideoResponse response = await ExportAsync(
-            (controller, _, _, token) => File.WriteAllTextAsync(controller.OutputFile, "not audio", token));
+            (controller, _, _, token) => File.WriteAllTextAsync(controller.OutputFile, "not audio", token)
+        );
 
         Assert.Multiple(() =>
         {
@@ -196,7 +218,14 @@ public sealed class MeasureAudioLoudnessTests
     }
 
     private async Task<ExportVideoResponse> ExportAsync(
-        Func<Extensibility.EncodingController, Extensibility.IFrameProvider, Extensibility.ISampleProvider, CancellationToken, Task> encode)
+        Func<
+            Extensibility.EncodingController,
+            Extensibility.IFrameProvider,
+            Extensibility.ISampleProvider,
+            CancellationToken,
+            Task
+        > encode
+    )
     {
         using var session = new AgentToolkitTestSession(CreateScene((-15, 2)));
         using var jobs = new RenderJobManager();
@@ -204,9 +233,13 @@ public sealed class MeasureAudioLoudnessTests
             session.CreateManager(),
             new EncoderRegistration(new DelegateEncoder(".wav", encode, videoEnabled: false)),
             jobs,
-            decoders: _decoders);
+            decoders: _decoders
+        );
 
-        ToolResult<ExportVideoResult> result = await tools.ExportVideo(Path.Combine(_directory, "out.wav"), sampleRate: SampleRate);
+        ToolResult<ExportVideoResult> result = await tools.ExportVideo(
+            Path.Combine(_directory, "out.wav"),
+            sampleRate: SampleRate
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         return result.Value!.Result!;

@@ -1,6 +1,5 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-
 using Beutl.Controls.Behaviors;
 using Beutl.ViewModels.SettingsPages;
 

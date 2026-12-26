@@ -17,8 +17,11 @@ public sealed partial class TimeStretchEffect : AudioEffect
     }
 
     [Range(MinSpeed, MaxSpeed)]
-    [Display(Name = nameof(AudioStrings.TimeStretchEffect_Speed),
-        Description = nameof(AudioStrings.TimeStretchEffect_Speed_Description), ResourceType = typeof(AudioStrings))]
+    [Display(
+        Name = nameof(AudioStrings.TimeStretchEffect_Speed),
+        Description = nameof(AudioStrings.TimeStretchEffect_Speed_Description),
+        ResourceType = typeof(AudioStrings)
+    )]
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(DefaultSpeed);
 
@@ -30,7 +33,8 @@ public sealed partial class TimeStretchEffect : AudioEffect
             Speed,
             static speed => new TimeStretchNode { Speed = speed },
             static (speed, existing) => existing.Speed = speed,
-            static (speed, existing) => ReferenceEquals(existing.Speed, speed));
+            static (speed, existing) => ReferenceEquals(existing.Speed, speed)
+        );
         node.ChannelCount = context.ChannelCount;
         context.Connect(inputNode, node);
         return node;

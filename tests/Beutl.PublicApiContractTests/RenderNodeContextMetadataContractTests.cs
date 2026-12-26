@@ -51,16 +51,19 @@ public sealed class RenderNodeContextMetadataContractTests
             Assert.That(
                 probe.Device3DExtentBudget,
                 Is.Not.Null,
-                "the node must read the device extent budget while recording");
+                "the node must read the device extent budget while recording"
+            );
             Assert.That(probe.RetainedContext, Is.Not.Null);
             Assert.That(
                 () => _ = probe.RetainedContext!.Supports3DRendering,
                 Throws.TypeOf<InvalidOperationException>(),
-                "a context kept past its transaction must not keep answering for a request that has ended");
+                "a context kept past its transaction must not keep answering for a request that has ended"
+            );
             Assert.That(
                 () => _ = probe.RetainedContext!.Device3DExtentBudget,
                 Throws.TypeOf<InvalidOperationException>(),
-                "the extent budget answers on the same terms as every other request value");
+                "the extent budget answers on the same terms as every other request value"
+            );
         });
     }
 
@@ -68,11 +71,8 @@ public sealed class RenderNodeContextMetadataContractTests
     {
         using var renderer = new RenderNodeRenderer(
             node,
-            new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, 64, 64),
-            });
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview, TargetDomain = new Rect(0, 0, 64, 64) }
+        );
         renderer.Measure();
     }
 
@@ -122,11 +122,16 @@ public sealed class RenderNodeContextMetadataContractTests
 
     private sealed class RawTargetWriteNode : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.RawTargetCommand(RawTargetCommandDescription.Create(
-                (byte)0,
-                static (_, _) => { },
-                Rect.Empty,
-                RenderHitTestContract.None)));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(
+                context.RawTargetCommand(
+                    RawTargetCommandDescription.Create(
+                        (byte)0,
+                        static (_, _) => { },
+                        Rect.Empty,
+                        RenderHitTestContract.None
+                    )
+                )
+            );
     }
 }

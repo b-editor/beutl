@@ -32,9 +32,11 @@ public sealed class RuntimeComponentChecksum
 
     public HashAlgorithmName Algorithm { get; }
 
-    public static RuntimeComponentChecksum FromHex(HashAlgorithmName algorithm, string value) => new(algorithm, Convert.FromHexString(value));
+    public static RuntimeComponentChecksum FromHex(HashAlgorithmName algorithm, string value) =>
+        new(algorithm, Convert.FromHexString(value));
 
-    public static RuntimeComponentChecksum FromBase64(HashAlgorithmName algorithm, string value) => new(algorithm, Convert.FromBase64String(value));
+    public static RuntimeComponentChecksum FromBase64(HashAlgorithmName algorithm, string value) =>
+        new(algorithm, Convert.FromBase64String(value));
 
     internal bool Matches(ReadOnlySpan<byte> hash) => hash.SequenceEqual(_value);
 

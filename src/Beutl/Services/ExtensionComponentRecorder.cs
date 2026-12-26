@@ -38,7 +38,10 @@ internal sealed class ExtensionComponentRecorder : IDisposable
     private void Record(RuntimeComponentInstaller installer)
     {
         // Not that of a package that its developer has put into the folder for those: nothing says when it is uninstalled.
-        if (installer.Owner is Extension extension && ExtensionGuard.GetPackage(extension) is { SideLoad: false } package)
+        if (
+            installer.Owner is Extension extension
+            && ExtensionGuard.GetPackage(extension) is { SideLoad: false } package
+        )
             _ = Task.Run(() => RecordAsync(installer.Component, package.Name));
     }
 
@@ -46,13 +49,24 @@ internal sealed class ExtensionComponentRecorder : IDisposable
     {
         try
         {
-            RuntimeComponentInfo? info = await component.FindInstalledAsync(CancellationToken.None).ConfigureAwait(false);
-            if (info is { Origin: RuntimeComponentOrigin.Beutl, Directory: { } directory }
+            RuntimeComponentInfo? info = await component
+                .FindInstalledAsync(CancellationToken.None)
+                .ConfigureAwait(false);
+            if (
+                info is { Origin: RuntimeComponentOrigin.Beutl, Directory: { } directory }
                 // Never the home itself, which the settings would offer to delete.
                 && !FilePathComparison.IsSameOrDescendant(directory, _homeDirectory)
-                && FilePathComparison.IsSameOrDescendant(_homeDirectory, directory))
+                && FilePathComparison.IsSameOrDescendant(_homeDirectory, directory)
+            )
             {
-                _components.Records.Remember(new RuntimeComponentRecord(component.Id, component.DisplayName, packageId, Path.GetFullPath(directory)));
+                _components.Records.Remember(
+                    new RuntimeComponentRecord(
+                        component.Id,
+                        component.DisplayName,
+                        packageId,
+                        Path.GetFullPath(directory)
+                    )
+                );
             }
             else
             {
@@ -77,13 +91,15 @@ internal sealed class LeftoverComponent(RuntimeComponentRecord record, Action re
 
     public override RuntimeComponentAutoInstall AutoInstall => RuntimeComponentAutoInstall.Never;
 
-    public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken)
-        => Task.FromResult(Directory.Exists(record.Directory)
-            ? new RuntimeComponentInfo(null, record.Directory) { CanInstall = false, IsUnused = true }
-            : null);
+    public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(
+            Directory.Exists(record.Directory)
+                ? new RuntimeComponentInfo(null, record.Directory) { CanInstall = false, IsUnused = true }
+                : null
+        );
 
-    public override Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken)
-        => throw new NotSupportedException("Its extension is uninstalled.");
+    public override Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Its extension is uninstalled.");
 
     public override async Task UninstallAsync(CancellationToken cancellationToken)
     {

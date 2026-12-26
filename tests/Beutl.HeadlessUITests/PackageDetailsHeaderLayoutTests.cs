@@ -59,12 +59,32 @@ public class PackageDetailsHeaderLayoutTests
         using var handler = new StoreHandler(response, TestStore.CreateReleaseResponse("1.0.0"));
         using var http = new HttpClient(handler);
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        await using var app = new BeutlApiApplication(http, provider, TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var app = new BeutlApiApplication(
+            http,
+            provider,
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         var package = await app.GetResource<DiscoverService>().GetPackage(response.Name, CancellationToken.None);
-        using var viewModel = new PackageDetailsPageViewModel(package, app, new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
+        using var viewModel = new PackageDetailsPageViewModel(
+            package,
+            app,
+            new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            )
+        );
         await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
         var page = new PackageDetailsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = WindowMinWidth, Height = 600 };
+        var window = new Window
+        {
+            Content = page,
+            Width = WindowMinWidth,
+            Height = 600,
+        };
 
         try
         {
@@ -74,8 +94,14 @@ public class PackageDetailsHeaderLayoutTests
             List<TextBlock> blocks = page.GetVisualDescendants().OfType<TextBlock>().ToList();
             TextBlock publisher = blocks.Single(block => block.Text == LongPublisher);
             TextBlock kind = blocks.Single(block => block.Text == viewModel.KindText.Value);
-            Button install = page.GetVisualDescendants().OfType<Button>().Single(button => button.Command == viewModel.Install);
-            Assert.That(install.IsEffectivelyVisible, Is.True, "the header's action column must show the install button");
+            Button install = page.GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Command == viewModel.Install);
+            Assert.That(
+                install.IsEffectivelyVisible,
+                Is.True,
+                "the header's action column must show the install button"
+            );
             double buttonsLeft = install.TranslatePoint(default, page)!.Value.X;
             double buttonsRight = install.TranslatePoint(new Point(install.Bounds.Width, 0), page)!.Value.X;
 
@@ -84,18 +110,24 @@ public class PackageDetailsHeaderLayoutTests
                 Assert.That(
                     buttonsRight,
                     Is.LessThanOrEqualTo(page.Bounds.Width),
-                    "a long publisher name must not push the install buttons out of the page");
+                    "a long publisher name must not push the install buttons out of the page"
+                );
 
                 foreach (TextBlock block in new[] { publisher, kind })
                 {
                     double right = block.TranslatePoint(new Point(block.Bounds.Width, 0), page)!.Value.X;
-                    Assert.That(right, Is.LessThanOrEqualTo(buttonsLeft), $"'{block.Text}' must end before the install buttons");
+                    Assert.That(
+                        right,
+                        Is.LessThanOrEqualTo(buttonsLeft),
+                        $"'{block.Text}' must end before the install buttons"
+                    );
                 }
 
                 Assert.That(
                     publisher.TextTrimming,
                     Is.EqualTo(TextTrimming.CharacterEllipsis),
-                    "a long publisher name must ellipsize instead of clipping");
+                    "a long publisher name must ellipsize instead of clipping"
+                );
             });
         }
         finally

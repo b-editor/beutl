@@ -33,35 +33,51 @@ internal sealed class AppUpdateController
     private readonly Func<bool> _downloadsAutomatically;
     private readonly BehaviorSubject<UpdateDialogViewModel?> _current = new(null);
     private UpdateDialog? _dialog;
+
     // The window the dialog went into. Its dialog ends only a moment after it closes, by then no longer on screen.
     private Window? _dialogWindow;
     private readonly INotificationService _notifications;
 
     // Test seam: tests that never start an update unasked leave downloadsAutomatically out.
     internal AppUpdateController(
-        Func<AppUpdateResponse, UpdateDialogViewModel> createViewModel, INotificationService notifications, Func<bool>? downloadsAutomatically = null)
+        Func<AppUpdateResponse, UpdateDialogViewModel> createViewModel,
+        INotificationService notifications,
+        Func<bool>? downloadsAutomatically = null
+    )
     {
         _createViewModel = createViewModel;
         _notifications = notifications;
         _downloadsAutomatically = downloadsAutomatically ?? (() => false);
         Status = _current
-            .Select(viewModel => viewModel == null
-                ? Observable.Return(AppUpdateStatus.Idle)
-                : viewModel.Phase.CombineLatest(viewModel.ProgressText, viewModel.DownloadProgress,
-                    (phase, text, progress) => new AppUpdateStatus(text ?? "",
-                        phase is AppUpdatePhase.Preparing or AppUpdatePhase.Installing, progress,
-                        phase is AppUpdatePhase.Installing)))
+            .Select(viewModel =>
+                viewModel == null
+                    ? Observable.Return(AppUpdateStatus.Idle)
+                    : viewModel.Phase.CombineLatest(
+                        viewModel.ProgressText,
+                        viewModel.DownloadProgress,
+                        (phase, text, progress) =>
+                            new AppUpdateStatus(
+                                text ?? "",
+                                phase is AppUpdatePhase.Preparing or AppUpdatePhase.Installing,
+                                progress,
+                                phase is AppUpdatePhase.Installing
+                            )
+                    )
+            )
             .Switch();
     }
 
     // findRuntime is asked when an update starts, as this is made before the runtime.
     internal AppUpdateController(
-        UpdateConfig configuration, INotificationService notifications, Func<AppRuntime?>? findRuntime = null)
-        : this(update => new UpdateDialogViewModel(update, configuration, findRuntime?.Invoke()), notifications,
-            () => CanDownloadAutomatically && configuration.AutoDownload.Value
-                && UpdateFolders.Claim())
-    {
-    }
+        UpdateConfig configuration,
+        INotificationService notifications,
+        Func<AppRuntime?>? findRuntime = null
+    )
+        : this(
+            update => new UpdateDialogViewModel(update, configuration, findRuntime?.Invoke()),
+            notifications,
+            () => CanDownloadAutomatically && configuration.AutoDownload.Value && UpdateFolders.Claim()
+        ) { }
 
     internal static bool CanDownloadAutomatically => !FlatpakUpdater.RequiresManualUpdate;
 
@@ -75,11 +91,13 @@ internal sealed class AppUpdateController
     public async Task<bool> TryStartAutomaticallyAsync(AppUpdateResponse update)
     {
         // The startup task checks the preference and claims the download folders off the UI thread.
-        if (!_downloadsAutomatically()) return false;
+        if (!_downloadsAutomatically())
+            return false;
 
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            if (_current.Value == null) Start(update);
+            if (_current.Value == null)
+                Start(update);
         });
         return true;
     }
@@ -111,13 +129,15 @@ internal sealed class AppUpdateController
     public static async void ScheduleInstallOnQuit(UpdateDialogViewModel viewModel, INotificationService notifications)
     {
         // Leaving a preparing update running needs nothing more.
-        if (viewModel.IsFlatpak || viewModel.Phase.Value != AppUpdatePhase.Ready) return;
+        if (viewModel.IsFlatpak || viewModel.Phase.Value != AppUpdatePhase.Ready)
+            return;
 
         if (await viewModel.ScheduleInstallOnQuitAsync())
         {
             notifications.ShowInformation(
                 MessageStrings.UpdateAction_UpdateOnQuit,
-                MessageStrings.UpdateWillInstallOnQuit);
+                MessageStrings.UpdateWillInstallOnQuit
+            );
         }
         else if (!viewModel.CancellationToken.IsCancellationRequested)
         {
@@ -140,7 +160,9 @@ internal sealed class AppUpdateController
         var announcement = new CancellationTokenSource();
         // A transition before the UI thread shows the notification withdraws it immediately.
         CancellationToken withdrawn = announcement.Token;
-        viewModel.Phase.Where(current => current != phase).Take(1)
+        viewModel
+            .Phase.Where(current => current != phase)
+            .Take(1)
             .Subscribe(_ =>
             {
                 announcement.Cancel();
@@ -149,8 +171,8 @@ internal sealed class AppUpdateController
         return withdrawn;
     }
 
-    private static string GetUpdateMessage(AppUpdateResponse update)
-        => update.MustLatest
+    private static string GetUpdateMessage(AppUpdateResponse update) =>
+        update.MustLatest
             ? GetVersionLabel(update.LatestVersion) + Environment.NewLine + MessageStrings.UpgradeRequired
             : GetVersionLabel(update.LatestVersion);
 
@@ -162,7 +184,7 @@ internal sealed class AppUpdateController
         var dialog = new UpdateDialog
         {
             DataContext = viewModel,
-            [Beutl.Controls.ControlNotifications.NotificationsProperty] = _notifications
+            [Beutl.Controls.ControlNotifications.NotificationsProperty] = _notifications,
         };
         _dialog = dialog;
         _dialogWindow = null;
@@ -206,48 +228,59 @@ internal sealed class AppUpdateController
         }
 
         // An open dialog is already showing the outcome.
-        if (ShownDialog is not null) return;
+        if (ShownDialog is not null)
+            return;
 
         switch (phase)
         {
             case AppUpdatePhase.Preparing:
-                _notifications.Show(new Notification(
-                    MessageStrings.UpdateDownloading_Title,
-                    GetUpdateMessage(viewModel.Update),
-                    Actions: [ReleaseNotesAction(viewModel)])
-                {
-                    CancellationToken = UntilPhaseChanges(viewModel, phase),
-                });
+                _notifications.Show(
+                    new Notification(
+                        MessageStrings.UpdateDownloading_Title,
+                        GetUpdateMessage(viewModel.Update),
+                        Actions: [ReleaseNotesAction(viewModel)]
+                    )
+                    {
+                        CancellationToken = UntilPhaseChanges(viewModel, phase),
+                    }
+                );
                 break;
             case AppUpdatePhase.Ready:
                 string message = GetUpdateMessage(viewModel.Update);
                 if (viewModel.IncludedExtensions is { } summary)
                     message += Environment.NewLine + summary;
-                _notifications.Show(new Notification(
-                    MessageStrings.UpdateReady_Title,
-                    message,
-                    NotificationType.Success,
-                    s_readyNotificationDuration,
-                    Actions: CreateReadyActions(viewModel))
-                {
-                    CancellationToken = UntilPhaseChanges(viewModel, phase),
-                });
+                _notifications.Show(
+                    new Notification(
+                        MessageStrings.UpdateReady_Title,
+                        message,
+                        NotificationType.Success,
+                        s_readyNotificationDuration,
+                        Actions: CreateReadyActions(viewModel)
+                    )
+                    {
+                        CancellationToken = UntilPhaseChanges(viewModel, phase),
+                    }
+                );
                 break;
             case AppUpdatePhase.Failed:
-                _notifications.Show(new Notification(
-                    MessageStrings.UpdateFailed_Title,
-                    viewModel.ProgressText.Value,
-                    NotificationType.Error,
-                    s_readyNotificationDuration,
-                    Actions: [new(MessageStrings.UpdateAction_Retry, viewModel.Retry)])
-                {
-                    CancellationToken = UntilPhaseChanges(viewModel, phase),
-                });
+                _notifications.Show(
+                    new Notification(
+                        MessageStrings.UpdateFailed_Title,
+                        viewModel.ProgressText.Value,
+                        NotificationType.Error,
+                        s_readyNotificationDuration,
+                        Actions: [new(MessageStrings.UpdateAction_Retry, viewModel.Retry)]
+                    )
+                    {
+                        CancellationToken = UntilPhaseChanges(viewModel, phase),
+                    }
+                );
                 break;
             case AppUpdatePhase.Completed:
                 _notifications.ShowSuccess(
                     GetVersionLabel(viewModel.Update.LatestVersion),
-                    viewModel.ProgressText.Value);
+                    viewModel.ProgressText.Value
+                );
                 break;
         }
     }
@@ -255,18 +288,24 @@ internal sealed class AppUpdateController
     private NotificationAction[] CreateReadyActions(UpdateDialogViewModel viewModel)
     {
         NotificationAction installNow = new(viewModel.PrimaryButtonText.Value, () => InstallNow(viewModel));
-        if (viewModel.IsFlatpak) return [installNow, ReleaseNotesAction(viewModel)];
+        if (viewModel.IsFlatpak)
+            return [installNow, ReleaseNotesAction(viewModel)];
 
-        NotificationAction onQuit = new(MessageStrings.UpdateAction_UpdateOnQuit, () => ScheduleInstallOnQuit(viewModel, _notifications));
+        NotificationAction onQuit = new(MessageStrings.UpdateAction_UpdateOnQuit, () =>
+            ScheduleInstallOnQuit(viewModel, _notifications)
+        );
         // The notice of an update that downloaded unasked is gone by now, so the release notes are offered here too.
         return [installNow, onQuit, ReleaseNotesAction(viewModel)];
     }
 
     // An update without a page of its own links to the list of releases instead. Opening the release notes leaves
     // the notification on screen, with whatever choice it offers.
-    private NotificationAction ReleaseNotesAction(UpdateDialogViewModel viewModel)
-        => new(MessageStrings.ReleaseNotes, () => OpenUrl(_notifications, viewModel.ReleaseUri?.AbsoluteUri ?? ReleasesPageUrl),
-            DismissOnInvoke: false);
+    private NotificationAction ReleaseNotesAction(UpdateDialogViewModel viewModel) =>
+        new(
+            MessageStrings.ReleaseNotes,
+            () => OpenUrl(_notifications, viewModel.ReleaseUri?.AbsoluteUri ?? ReleasesPageUrl),
+            DismissOnInvoke: false
+        );
 
     // The dialog stays open through the handoff, so a failure there can be read.
     private void InstallNow(UpdateDialogViewModel viewModel)

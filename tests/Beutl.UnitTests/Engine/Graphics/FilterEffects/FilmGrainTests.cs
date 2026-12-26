@@ -37,7 +37,7 @@ public sealed class FilmGrainTests
             Amount = { Value = amount },
             Size = { Value = size },
             Softness = { Value = softness },
-            Color = { Value = color }
+            Color = { Value = color },
         };
         using FilmGrain.Resource resource = effect.ToResource(CompositionContext.Default);
         using var context = new FilterEffectContext(new Rect(0, 0, Width, Height));
@@ -290,27 +290,35 @@ public sealed class FilmGrainTests
         });
     }
 
-    private static RectShape GrayRectangle(FilmGrain? effect, byte shade = 128) => new()
-    {
-        Width = { Value = Width },
-        Height = { Value = Height },
-        FilterEffect = { Value = effect },
-        Fill = { Value = new SolidColorBrush(Color.FromRgb(shade, shade, shade)) }
-    };
+    private static RectShape GrayRectangle(FilmGrain? effect, byte shade = 128) =>
+        new()
+        {
+            Width = { Value = Width },
+            Height = { Value = Height },
+            FilterEffect = { Value = effect },
+            Fill = { Value = new SolidColorBrush(Color.FromRgb(shade, shade, shade)) },
+        };
 
-    private static EllipseShape TranslucentCircle(FilmGrain? effect) => new()
-    {
-        Width = { Value = 45 },
-        Height = { Value = 45 },
-        FilterEffect = { Value = effect },
-        Fill = { Value = new SolidColorBrush(Color.FromArgb(160, 200, 100, 50)) }
-    };
+    private static EllipseShape TranslucentCircle(FilmGrain? effect) =>
+        new()
+        {
+            Width = { Value = 45 },
+            Height = { Value = 45 },
+            FilterEffect = { Value = effect },
+            Fill = { Value = new SolidColorBrush(Color.FromArgb(160, 200, 100, 50)) },
+        };
 
     private static byte[] Render(
-        Drawable drawable, float scale = 1f, Rect? region = null, CompositionContext? context = null, bool onCpu = false)
+        Drawable drawable,
+        float scale = 1f,
+        Rect? region = null,
+        CompositionContext? context = null,
+        bool onCpu = false
+    )
     {
         // RenderTarget.Create uses the raster backend off the render thread.
-        if (onCpu) return Draw();
+        if (onCpu)
+            return Draw();
 
         VulkanTestEnvironment.EnsureAvailable();
         return VulkanTestEnvironment.InvokeOnRenderThread(Draw);
@@ -319,8 +327,17 @@ public sealed class FilmGrainTests
         {
             using var resource = (Drawable.Resource)drawable.ToResource(context ?? CompositionContext.Default);
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(
-                resource, new PixelSize(Width, Height), scale, region, clearColor: Colors.Transparent);
-            using Bitmap bytes = rendered.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+                resource,
+                new PixelSize(Width, Height),
+                scale,
+                region,
+                clearColor: Colors.Transparent
+            );
+            using Bitmap bytes = rendered.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Premul,
+                BitmapColorSpace.Srgb
+            );
             int stride = bytes.Width * 4;
             byte[] pixels = new byte[stride * bytes.Height];
             for (int y = 0; y < bytes.Height; y++)

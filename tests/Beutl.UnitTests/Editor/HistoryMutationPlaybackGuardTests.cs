@@ -18,11 +18,16 @@ public class HistoryMutationPlaybackGuardTests
         using var player = new PreviewPlayerStub(isPlaying: false);
         bool mutated = false;
 
-        bool result = await guard.RunAsync(player, () => { }, () => true, () =>
-        {
-            mutated = true;
-            return true;
-        });
+        bool result = await guard.RunAsync(
+            player,
+            () => { },
+            () => true,
+            () =>
+            {
+                mutated = true;
+                return true;
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -38,11 +43,16 @@ public class HistoryMutationPlaybackGuardTests
         using var guard = new HistoryMutationPlaybackGuard();
         bool mutated = false;
 
-        bool result = await guard.RunAsync(null, () => { }, () => true, () =>
-        {
-            mutated = true;
-            return true;
-        });
+        bool result = await guard.RunAsync(
+            null,
+            () => { },
+            () => true,
+            () =>
+            {
+                mutated = true;
+                return true;
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -58,11 +68,16 @@ public class HistoryMutationPlaybackGuardTests
         using var player = new PreviewPlayerStub(isPlaying: true);
         bool mutated = false;
 
-        bool result = await guard.RunAsync(player, () => { }, () => false, () =>
-        {
-            mutated = true;
-            return false;
-        });
+        bool result = await guard.RunAsync(
+            player,
+            () => { },
+            () => false,
+            () =>
+            {
+                mutated = true;
+                return false;
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -91,7 +106,8 @@ public class HistoryMutationPlaybackGuardTests
             {
                 mutatedWhileStopped = !player.IsPlaying.Value;
                 return true;
-            });
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -107,23 +123,33 @@ public class HistoryMutationPlaybackGuardTests
     public async Task RunAsync_WhenPlaybackRestartsDuringPause_RePausesBeforeMutation()
     {
         using var guard = new HistoryMutationPlaybackGuard();
-        using var player = new PreviewPlayerStub(isPlaying: true)
-        {
-            SimulateRestartOnce = true
-        };
+        using var player = new PreviewPlayerStub(isPlaying: true) { SimulateRestartOnce = true };
         bool mutatedWhileStopped = false;
 
-        bool result = await guard.RunAsync(player, () => { }, () => true, () =>
-        {
-            mutatedWhileStopped = !player.IsPlaying.Value;
-            return true;
-        });
+        bool result = await guard.RunAsync(
+            player,
+            () => { },
+            () => true,
+            () =>
+            {
+                mutatedWhileStopped = !player.IsPlaying.Value;
+                return true;
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.True);
-            Assert.That(mutatedWhileStopped, Is.True, "the mutation must run only after the restarted playback is paused again");
-            Assert.That(player.StopCount, Is.EqualTo(2), "the guard must re-pause the playback that restarted mid-drain");
+            Assert.That(
+                mutatedWhileStopped,
+                Is.True,
+                "the mutation must run only after the restarted playback is paused again"
+            );
+            Assert.That(
+                player.StopCount,
+                Is.EqualTo(2),
+                "the guard must re-pause the playback that restarted mid-drain"
+            );
             Assert.That(player.IsPlaying.Value, Is.False);
         });
     }
@@ -132,24 +158,35 @@ public class HistoryMutationPlaybackGuardTests
     public async Task RunAsync_WhenPauseIsInFlight_SecondMutationWaitsAndDoesNotStopTwice()
     {
         using var guard = new HistoryMutationPlaybackGuard();
-        using var player = new PreviewPlayerStub(isPlaying: true)
-        {
-            CompletePauseManually = true
-        };
+        using var player = new PreviewPlayerStub(isPlaying: true) { CompletePauseManually = true };
         int mutationCount = 0;
 
-        Task<bool> first = guard.RunAsync(player, () => { }, () => true, () =>
-        {
-            mutationCount++;
-            return true;
-        }).AsTask();
+        Task<bool> first = guard
+            .RunAsync(
+                player,
+                () => { },
+                () => true,
+                () =>
+                {
+                    mutationCount++;
+                    return true;
+                }
+            )
+            .AsTask();
         await player.WaitForPauseStartedAsync();
 
-        Task<bool> second = guard.RunAsync(player, () => { }, () => true, () =>
-        {
-            mutationCount++;
-            return true;
-        }).AsTask();
+        Task<bool> second = guard
+            .RunAsync(
+                player,
+                () => { },
+                () => true,
+                () =>
+                {
+                    mutationCount++;
+                    return true;
+                }
+            )
+            .AsTask();
         await Task.Yield();
 
         Assert.Multiple(() =>
@@ -174,26 +211,38 @@ public class HistoryMutationPlaybackGuardTests
     public async Task RunAsync_WhenQueuedWaitIsCanceled_DoesNotMutate()
     {
         using var guard = new HistoryMutationPlaybackGuard();
-        using var player = new PreviewPlayerStub(isPlaying: true)
-        {
-            CompletePauseManually = true
-        };
+        using var player = new PreviewPlayerStub(isPlaying: true) { CompletePauseManually = true };
         using var cts = new CancellationTokenSource();
         bool firstMutated = false;
         bool canceledMutated = false;
 
-        Task<bool> first = guard.RunAsync(player, () => { }, () => true, () =>
-        {
-            firstMutated = true;
-            return true;
-        }).AsTask();
+        Task<bool> first = guard
+            .RunAsync(
+                player,
+                () => { },
+                () => true,
+                () =>
+                {
+                    firstMutated = true;
+                    return true;
+                }
+            )
+            .AsTask();
         await player.WaitForPauseStartedAsync();
 
-        Task<bool> canceled = guard.RunAsync(null, () => { }, () => false, () =>
-        {
-            canceledMutated = true;
-            return true;
-        }, cts.Token).AsTask();
+        Task<bool> canceled = guard
+            .RunAsync(
+                null,
+                () => { },
+                () => false,
+                () =>
+                {
+                    canceledMutated = true;
+                    return true;
+                },
+                cts.Token
+            )
+            .AsTask();
         cts.Cancel();
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () => await canceled);
@@ -208,20 +257,24 @@ public class HistoryMutationPlaybackGuardTests
     public async Task RunAsync_WhenPlayerStoppedMidDrain_AwaitsDrainBeforeMutation()
     {
         using var guard = new HistoryMutationPlaybackGuard();
-        using var player = new PreviewPlayerStub(isPlaying: true)
-        {
-            CompletePauseManually = true
-        };
+        using var player = new PreviewPlayerStub(isPlaying: true) { CompletePauseManually = true };
         // An external Pause() has already cleared IsPlaying but the pipeline is still
         // draining; the guard must await that in-flight drain rather than skip it.
         player.BeginExternalDrain();
         bool mutatedBeforeDrain = false;
 
-        Task<bool> run = guard.RunAsync(player, () => { }, () => true, () =>
-        {
-            mutatedBeforeDrain = !player.DrainCompleted;
-            return true;
-        }).AsTask();
+        Task<bool> run = guard
+            .RunAsync(
+                player,
+                () => { },
+                () => true,
+                () =>
+                {
+                    mutatedBeforeDrain = !player.DrainCompleted;
+                    return true;
+                }
+            )
+            .AsTask();
         await Task.Yield();
 
         Assert.That(run.IsCompleted, Is.False);
@@ -246,25 +299,30 @@ public class HistoryMutationPlaybackGuardTests
         // Callers catch ObjectDisposedException to skip the operation, so disposal must surface
         // as that exception rather than silently proceeding.
         await Assert.ThrowsAsync<ObjectDisposedException>(async () =>
-            await guard.RunAsync(null, () => { }, () => true, () => true));
+            await guard.RunAsync(null, () => { }, () => true, () => true)
+        );
     }
 
     [Test]
     public async Task Dispose_WhileOperationInFlight_RejectsLaterCallersDeterministically()
     {
         using var guard = new HistoryMutationPlaybackGuard();
-        using var player = new PreviewPlayerStub(isPlaying: true)
-        {
-            CompletePauseManually = true
-        };
+        using var player = new PreviewPlayerStub(isPlaying: true) { CompletePauseManually = true };
         bool inFlightMutated = false;
 
         // Start an operation and let it suspend inside the gate at the pause drain.
-        Task<bool> inFlight = guard.RunAsync(player, () => { }, () => true, () =>
-        {
-            inFlightMutated = true;
-            return true;
-        }).AsTask();
+        Task<bool> inFlight = guard
+            .RunAsync(
+                player,
+                () => { },
+                () => true,
+                () =>
+                {
+                    inFlightMutated = true;
+                    return true;
+                }
+            )
+            .AsTask();
         await player.WaitForPauseStartedAsync();
 
         // Dispose while the operation holds the gate. The in-flight operation must still finish.
@@ -280,35 +338,47 @@ public class HistoryMutationPlaybackGuardTests
             Assert.That(inFlightMutated, Is.True);
         });
         await Assert.ThrowsAsync<ObjectDisposedException>(async () =>
-            await guard.RunAsync(player, () => { }, () => true, () => true));
+            await guard.RunAsync(player, () => { }, () => true, () => true)
+        );
     }
 
     [Test]
     public async Task Dispose_WhileWaiterIsQueued_RejectsThatWaiterAfterGateReleases()
     {
         using var guard = new HistoryMutationPlaybackGuard();
-        using var player = new PreviewPlayerStub(isPlaying: true)
-        {
-            CompletePauseManually = true
-        };
+        using var player = new PreviewPlayerStub(isPlaying: true) { CompletePauseManually = true };
         bool inFlightMutated = false;
         bool queuedMutated = false;
 
         // A holds the gate and suspends at the pause drain.
-        Task<bool> inFlight = guard.RunAsync(player, () => { }, () => true, () =>
-        {
-            inFlightMutated = true;
-            return true;
-        }).AsTask();
+        Task<bool> inFlight = guard
+            .RunAsync(
+                player,
+                () => { },
+                () => true,
+                () =>
+                {
+                    inFlightMutated = true;
+                    return true;
+                }
+            )
+            .AsTask();
         await player.WaitForPauseStartedAsync();
 
         // B passes the pre-wait check, then parks in WaitAsync() behind A — all synchronously,
         // so B is already queued by the time RunAsync returns its task.
-        Task<bool> queued = guard.RunAsync(null, () => { }, () => false, () =>
-        {
-            queuedMutated = true;
-            return true;
-        }).AsTask();
+        Task<bool> queued = guard
+            .RunAsync(
+                null,
+                () => { },
+                () => false,
+                () =>
+                {
+                    queuedMutated = true;
+                    return true;
+                }
+            )
+            .AsTask();
 
         // Dispose while A still holds the gate and B is already queued behind it.
         guard.Dispose();
@@ -340,6 +410,7 @@ public class HistoryMutationPlaybackGuardTests
         private readonly ReactivePropertySlim<Ref<Bitmap>?> _previewImage = new();
         private readonly ReactivePropertySlim<bool> _isPlaying;
         private readonly TaskCompletionSource _pauseStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         // Mirrors PlayerViewModel._playbackTask: incomplete while a drain is in
         // flight, already complete when nothing is playing.
         private readonly TaskCompletionSource _drain = new(TaskCreationOptions.RunContinuationsAsynchronously);

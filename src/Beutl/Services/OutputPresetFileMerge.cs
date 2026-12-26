@@ -31,7 +31,8 @@ internal static class OutputPresetFileMerge
 
         for (int j = 0; j < memory.Count; j++)
         {
-            if (known[j]) continue;
+            if (known[j])
+                continue;
 
             for (int i = 0; i < baseline.Count; i++)
             {
@@ -51,7 +52,8 @@ internal static class OutputPresetFileMerge
 
         for (int i = 0; i < baseline.Count; i++)
         {
-            if (kept[i]) continue;
+            if (kept[i])
+                continue;
 
             JsonNode old = baseline[i]!;
             // Where the other instance made the same edit, the file has the entry only as often as memory still does,
@@ -64,11 +66,13 @@ internal static class OutputPresetFileMerge
 
             // An entry that is gone and one that is new at the same index are one preset that changed, as a rename
             // leaves them. It keeps its place in the file.
-            if (i >= memory.Count || known[i]) continue;
+            if (i >= memory.Count || known[i])
+                continue;
 
             known[i] = true;
             JsonNode changed = memory[i]!;
-            if (Has(entries, memory, changed)) continue;
+            if (Has(entries, memory, changed))
+                continue;
 
             if (index >= 0)
             {
@@ -92,7 +96,8 @@ internal static class OutputPresetFileMerge
 
         for (int j = 0; j < memory.Count; j++)
         {
-            if (known[j]) continue;
+            if (known[j])
+                continue;
 
             JsonNode added = memory[j]!;
             if (!Has(entries, memory, added) && !HasPlatformPresetOf(entries, added))
@@ -114,37 +119,45 @@ internal static class OutputPresetFileMerge
     // Whether the file already has an entry as often as memory does. Both instances make the same edit when settings
     // sync brings each the same change, or when both update the platform presets at their start, and the second save
     // must not write the entry again. Counting keeps a preset the user really has twice.
-    private static bool Has(List<JsonNode?> entries, JsonArray memory, JsonNode entry)
-        => Count(entries, entry) >= Count(memory, entry);
+    private static bool Has(List<JsonNode?> entries, JsonArray memory, JsonNode entry) =>
+        Count(entries, entry) >= Count(memory, entry);
 
-    private static int Count(IEnumerable<JsonNode?> entries, JsonNode entry)
-        => entries.Count(other => IsSamePreset(other, entry));
+    private static int Count(IEnumerable<JsonNode?> entries, JsonNode entry) =>
+        entries.Count(other => IsSamePreset(other, entry));
 
     // A platform preset is one per key, and each instance that finds none at its start creates its own, which differ
     // in the ids of their settings.
-    private static bool HasPlatformPresetOf(List<JsonNode?> entries, JsonNode entry)
-        => PresetKeyOf(entry) is { } key && entries.Exists(other => PresetKeyOf(other) == key);
+    private static bool HasPlatformPresetOf(List<JsonNode?> entries, JsonNode entry) =>
+        PresetKeyOf(entry) is { } key && entries.Exists(other => PresetKeyOf(other) == key);
 
     // The entry the other instance made of a preset that this instance changed as well, or -1. Only an entry this
     // instance never had can be one, so no preset it knows is replaced.
     private static int IndexOfOtherVersion(
-        List<JsonNode?> entries, JsonArray baseline, JsonArray memory, JsonNode old, JsonNode changed)
+        List<JsonNode?> entries,
+        JsonArray baseline,
+        JsonArray memory,
+        JsonNode old,
+        JsonNode changed
+    )
     {
         string? key = PresetKeyOf(changed) ?? PresetKeyOf(old);
         string? name = NameOf(old);
         JsonNode? unnamed = name == NameOf(changed) ? null : WithoutName(old);
         return entries.FindIndex(other =>
         {
-            if (other is null
+            if (
+                other is null
                 || baseline.Any(entry => IsSamePreset(entry, other))
-                || memory.Any(entry => IsSamePreset(entry, other)))
+                || memory.Any(entry => IsSamePreset(entry, other))
+            )
             {
                 return false;
             }
 
             // A platform preset is the one of its key, as the load finds it.
             string? otherKey = PresetKeyOf(other);
-            if (key is not null || otherKey is not null) return key == otherKey;
+            if (key is not null || otherKey is not null)
+                return key == otherKey;
 
             // One of the user's presets that was renamed here is the entry that differs from it only in its name. One
             // that changed under its name is the entry of that name, which is what settings sync takes a preset by.
@@ -157,19 +170,22 @@ internal static class OutputPresetFileMerge
     // Equal apart from the destination file, a path a preset keeps from the output it was made of. Applying a preset
     // ignores it and settings sync does not carry it, so the instance that made a preset has it with the path, and one
     // that got it from the cloud without.
-    private static bool IsSamePreset(JsonNode? left, JsonNode? right)
-        => SettingsSyncJson.DeepEquals(left, right)
-           || ((HasDestinationFile(left) || HasDestinationFile(right))
-               && SettingsSyncJson.DeepEquals(WithoutDestinationFile(left), WithoutDestinationFile(right)));
+    private static bool IsSamePreset(JsonNode? left, JsonNode? right) =>
+        SettingsSyncJson.DeepEquals(left, right)
+        || (
+            (HasDestinationFile(left) || HasDestinationFile(right))
+            && SettingsSyncJson.DeepEquals(WithoutDestinationFile(left), WithoutDestinationFile(right))
+        );
 
-    private static bool HasDestinationFile(JsonNode? entry)
-        => entry is JsonObject preset
-           && preset[JsonProperty] is JsonObject json
-           && json.ContainsKey(OutputPresetSyncStore.DestinationFileProperty);
+    private static bool HasDestinationFile(JsonNode? entry) =>
+        entry is JsonObject preset
+        && preset[JsonProperty] is JsonObject json
+        && json.ContainsKey(OutputPresetSyncStore.DestinationFileProperty);
 
     private static JsonNode? WithoutDestinationFile(JsonNode? entry)
     {
-        if (!HasDestinationFile(entry)) return entry;
+        if (!HasDestinationFile(entry))
+            return entry;
 
         JsonNode copy = entry!.DeepClone();
         copy[JsonProperty]!.AsObject().Remove(OutputPresetSyncStore.DestinationFileProperty);
@@ -188,8 +204,8 @@ internal static class OutputPresetFileMerge
     // As the load reads it: only a key that is text makes a platform preset.
     private static string? PresetKeyOf(JsonNode? entry) => TextOf(entry, PresetKeyProperty);
 
-    private static string? TextOf(JsonNode? entry, string property)
-        => entry is JsonObject preset && preset[property] is JsonValue value && value.TryGetValue(out string? text)
+    private static string? TextOf(JsonNode? entry, string property) =>
+        entry is JsonObject preset && preset[property] is JsonValue value && value.TryGetValue(out string? text)
             ? text
             : null;
 }

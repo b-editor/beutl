@@ -57,8 +57,10 @@ public class VideoFileImportTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(editor.Scene.Children, Has.Count.EqualTo(2));
-            Assert.That(editor.Scene.Children.Select(element => element.Length.Value),
-                Is.All.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(
+                editor.Scene.Children.Select(element => element.Length.Value),
+                Is.All.EqualTo(MediaTime.FromSeconds(2))
+            );
             Assert.That(editor.Scene.Groups, Has.Count.EqualTo(1));
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
         }
@@ -75,13 +77,22 @@ public class VideoFileImportTests
         editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsLocked = { Value = true } });
         using var browser = new WebBrowserTabViewModel(editor);
 
-        await browser.AddDownloadedMediaAsync(CreateImportFile("browser-picture", withAudio: false), CancellationToken.None);
+        await browser.AddDownloadedMediaAsync(
+            CreateImportFile("browser-picture", withAudio: false),
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(editor.Scene.Children.Select(element => element.ZIndex.Value), Is.EqualTo(new[] { 0 }));
 
-        await browser.AddDownloadedMediaAsync(CreateImportFile("browser-clip", withAudio: true), CancellationToken.None);
+        await browser.AddDownloadedMediaAsync(
+            CreateImportFile("browser-clip", withAudio: true),
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
-        Assert.That(editor.Scene.Children.Skip(1).Select(element => element.ZIndex.Value), Is.EquivalentTo(new[] { 2, 3 }));
+        Assert.That(
+            editor.Scene.Children.Skip(1).Select(element => element.ZIndex.Value),
+            Is.EquivalentTo(new[] { 2, 3 })
+        );
     }
 
     [AvaloniaTest]
@@ -98,25 +109,35 @@ public class VideoFileImportTests
         string path = CreateImportFile("sample", withAudio: false);
 
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.Zero,
-            Length: MediaTime.FromSeconds(5),
-            Layer: 0,
-            Source: new ElementSource.File(path))],
-            CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(5),
+                    Layer: 0,
+                    Source: new ElementSource.File(path)
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
 
-        Assert.That(editor.Scene.Children, Has.Count.EqualTo(1),
-            "音声トラックのない動画はビデオ要素のみ追加する (#2183)");
+        Assert.That(
+            editor.Scene.Children,
+            Has.Count.EqualTo(1),
+            "音声トラックのない動画はビデオ要素のみ追加する (#2183)"
+        );
         Element element = editor.Scene.Children[0];
         Assert.Multiple(() =>
         {
             Assert.That(element.Objects.OfType<SourceVideo>().Any(), Is.True);
-            Assert.That(element.Objects.OfType<SourceSound>().Any(), Is.False,
-                "音声トラックのない動画に音声要素を追加してはならない (#2183)");
+            Assert.That(
+                element.Objects.OfType<SourceSound>().Any(),
+                Is.False,
+                "音声トラックのない動画に音声要素を追加してはならない (#2183)"
+            );
         });
-        Assert.That(editor.Scene.Groups, Is.Empty,
-            "音声要素がないのでグループ化も発生しない (#2183)");
+        Assert.That(editor.Scene.Groups, Is.Empty, "音声要素がないのでグループ化も発生しない (#2183)");
         Assert.That(warnings.Messages, Is.Empty);
     }
 
@@ -128,29 +149,37 @@ public class VideoFileImportTests
         string path = CreateImportFile("sample", withAudio: true);
 
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        ElementAddResult result = await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.Zero,
-            Length: MediaTime.FromSeconds(5),
-            Layer: 0,
-            Source: new ElementSource.File(path))],
-            CancellationToken.None);
+        ElementAddResult result = await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(5),
+                    Layer: 0,
+                    Source: new ElementSource.File(path)
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(editor.Scene.Children, Has.Count.EqualTo(2),
-                "音声トラックのある動画はビデオ要素と音声要素の両方を追加する");
+            Assert.That(
+                editor.Scene.Children,
+                Has.Count.EqualTo(2),
+                "音声トラックのある動画はビデオ要素と音声要素の両方を追加する"
+            );
             Assert.That(editor.Scene.Children.Count(c => c.Objects.OfType<SourceVideo>().Any()), Is.EqualTo(1));
             Assert.That(editor.Scene.Children.Count(c => c.Objects.OfType<SourceSound>().Any()), Is.EqualTo(1));
-            Assert.That(editor.Scene.Groups, Has.Count.EqualTo(1),
-                "音声要素がある場合は従来どおりグループ化する");
+            Assert.That(editor.Scene.Groups, Has.Count.EqualTo(1), "音声要素がある場合は従来どおりグループ化する");
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Items, Has.Count.EqualTo(1));
             Assert.That(result.Items[0].CompanionElements, Has.Count.EqualTo(1));
             Assert.That(result.Elements, Has.Count.EqualTo(2));
             Assert.That(
                 result.Elements.Select(element => element.Objects.Single().GetType()),
-                Is.EqualTo(new[] { typeof(SourceVideo), typeof(SourceSound) }));
+                Is.EqualTo(new[] { typeof(SourceVideo), typeof(SourceSound) })
+            );
         }
     }
 
@@ -167,13 +196,9 @@ public class VideoFileImportTests
         try
         {
             ElementAddResult result = await adder.AddAsync(
-            [
-                new ElementDescription(
-                    MediaTime.Zero,
-                    MediaTime.FromSeconds(5),
-                    0,
-                    new ElementSource.File(path)),
-            ], CancellationToken.None);
+                [new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(5), 0, new ElementSource.File(path))],
+                CancellationToken.None
+            );
             RenderThread.Dispatcher.Invoke(static () => { }, DispatchPriority.Low);
 
             Assert.Multiple(() =>
@@ -204,13 +229,17 @@ public class VideoFileImportTests
         string sceneDirectory = Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!;
         string[] filesBefore = Directory.GetFiles(sceneDirectory, "*.belm", SearchOption.AllDirectories);
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        ElementAddResult result = await adder.AddAsync([
-            new ElementDescription(
-                MediaTime.Zero,
-                MediaTime.FromSeconds(5),
-                Layer: 0,
-                Source: new ElementSource.File(path)),
-        ], CancellationToken.None);
+        ElementAddResult result = await adder.AddAsync(
+            [
+                new ElementDescription(
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(5),
+                    Layer: 0,
+                    Source: new ElementSource.File(path)
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
 
         using (Assert.EnterMultipleScope())
@@ -223,7 +252,8 @@ public class VideoFileImportTests
             Assert.That(editor.HistoryManager.UndoCount, Is.Zero);
             Assert.That(
                 Directory.GetFiles(sceneDirectory, "*.belm", SearchOption.AllDirectories),
-                Is.EqualTo(filesBefore));
+                Is.EqualTo(filesBefore)
+            );
         }
     }
 
@@ -238,26 +268,40 @@ public class VideoFileImportTests
         Assert.That(File.Exists(path), Is.False);
 
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        ElementAddResult result = await adder.AddAsync([
-            new ElementDescription(
-                Start: MediaTime.Zero,
-                Length: MediaTime.FromSeconds(5),
-                Layer: 0,
-                Source: new ElementSource.File(path)),
-        ], CancellationToken.None);
+        ElementAddResult result = await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(5),
+                    Layer: 0,
+                    Source: new ElementSource.File(path)
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
 
         Element element = editor.Scene.Children.Single();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(5)),
-                "a temporarily unreadable source keeps the requested length instead of collapsing to 0");
-            Assert.That(SlippableMedia.CreateResizeConstraints(element, decoders: TestShell.Decoders).GetMaximumDuration(), Is.Null,
-                "an offline source must not cap the clip at its unknown duration");
-            Assert.That(SlippableMedia.CreateResizeConstraints(element, decoders: TestShell.Decoders).ClampLength(MediaTime.FromSeconds(8)),
+            Assert.That(
+                element.Length.Value,
+                Is.EqualTo(MediaTime.FromSeconds(5)),
+                "a temporarily unreadable source keeps the requested length instead of collapsing to 0"
+            );
+            Assert.That(
+                SlippableMedia.CreateResizeConstraints(element, decoders: TestShell.Decoders).GetMaximumDuration(),
+                Is.Null,
+                "an offline source must not cap the clip at its unknown duration"
+            );
+            Assert.That(
+                SlippableMedia
+                    .CreateResizeConstraints(element, decoders: TestShell.Decoders)
+                    .ClampLength(MediaTime.FromSeconds(8)),
                 Is.EqualTo(MediaTime.FromSeconds(8)),
-                "the offline clip can be resized once the user stretches it");
+                "the offline clip can be resized once the user stretches it"
+            );
         }
     }
 
@@ -269,22 +313,32 @@ public class VideoFileImportTests
         string path = CreateImportFile("audio-only-container", withAudio: false, extension: ".audio-container");
 
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        ElementAddResult result = await adder.AddAsync([
-            new ElementDescription(
-                Start: MediaTime.Zero,
-                Length: MediaTime.FromSeconds(5),
-                Layer: 0,
-                Source: new ElementSource.File(path)),
-        ], CancellationToken.None);
+        ElementAddResult result = await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(5),
+                    Layer: 0,
+                    Source: new ElementSource.File(path)
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
 
-        Assert.That(result.IsSuccess, Is.True,
-            "an audio-only container whose extension also lists video must not be refused");
+        Assert.That(
+            result.IsSuccess,
+            Is.True,
+            "an audio-only container whose extension also lists video must not be refused"
+        );
         Element element = editor.Scene.Children.Single();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(element.Objects.Single(), Is.TypeOf<SourceSound>(),
-                "the readable audio stream is imported instead of a video element");
+            Assert.That(
+                element.Objects.Single(),
+                Is.TypeOf<SourceSound>(),
+                "the readable audio stream is imported instead of a video element"
+            );
             Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
         }
     }
@@ -301,22 +355,28 @@ public class VideoFileImportTests
         {
             using var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-            ElementAddResult result = await adder.AddAsync([
-                new ElementDescription(
-                    Start: MediaTime.Zero,
-                    Length: MediaTime.FromSeconds(5),
-                    Layer: 0,
-                    Source: new ElementSource.File(path)),
-            ], CancellationToken.None);
+            ElementAddResult result = await adder.AddAsync(
+                [
+                    new ElementDescription(
+                        Start: MediaTime.Zero,
+                        Length: MediaTime.FromSeconds(5),
+                        Layer: 0,
+                        Source: new ElementSource.File(path)
+                    ),
+                ],
+                CancellationToken.None
+            );
             HeadlessTestHelpers.Settle();
 
-            Assert.That(result.IsSuccess, Is.True,
-                "a transient lock is not a permanent decode failure");
+            Assert.That(result.IsSuccess, Is.True, "a transient lock is not a permanent decode failure");
             Element element = editor.Scene.Children.Single();
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
-                Assert.That(SlippableMedia.CreateResizeConstraints(element, decoders: TestShell.Decoders).GetMaximumDuration(), Is.Null);
+                Assert.That(
+                    SlippableMedia.CreateResizeConstraints(element, decoders: TestShell.Decoders).GetMaximumDuration(),
+                    Is.Null
+                );
             }
         }
         finally
@@ -335,26 +395,31 @@ public class VideoFileImportTests
         int undoCount = editor.HistoryManager.UndoCount;
 
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        ElementAddResult result = await adder.AddAsync([
-            new ElementDescription(
-                Start: MediaTime.Zero,
-                Length: MediaTime.FromSeconds(5),
-                Layer: 0,
-                Source: new ElementSource.File(path)),
-        ], CancellationToken.None);
+        ElementAddResult result = await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(5),
+                    Layer: 0,
+                    Source: new ElementSource.File(path)
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.IsSuccess, Is.False);
-            Assert.That(result.Failure, Is.TypeOf<UnsupportedElementSourceFailure>(),
-                "a file that exists but cannot be decoded is refused instead of becoming a zero-length clip");
+            Assert.That(
+                result.Failure,
+                Is.TypeOf<UnsupportedElementSourceFailure>(),
+                "a file that exists but cannot be decoded is refused instead of becoming a zero-length clip"
+            );
             Assert.That(editor.Scene.Children, Is.Empty);
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount));
         }
     }
-
-
 
     private static string CreateImportFile(string stem, bool withAudio, string? extension = null)
     {
@@ -444,19 +509,11 @@ public class VideoFileImportTests
             HasAudio = hasAudio;
             if (hasVideo)
             {
-                _videoInfo = new VideoStreamInfo(
-                    "test",
-                    numFrames: 60,
-                    new PixelSize(80, 80),
-                    new Rational(30, 1));
+                _videoInfo = new VideoStreamInfo("test", numFrames: 60, new PixelSize(80, 80), new Rational(30, 1));
             }
             if (hasAudio)
             {
-                _audioInfo = new AudioStreamInfo(
-                    "test",
-                    new Rational(2, 1),
-                    44100,
-                    2);
+                _audioInfo = new AudioStreamInfo("test", new Rational(2, 1), 44100, 2);
             }
         }
 
@@ -497,12 +554,18 @@ public class VideoFileImportTests
 
         public ILogger CreateLogger(string categoryName) => categoryName == category ? this : NullLogger.Instance;
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => !_disposed && logLevel >= LogLevel.Warning;
 
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        )
         {
             if (IsEnabled(logLevel))
                 Messages.Enqueue(formatter(state, exception));

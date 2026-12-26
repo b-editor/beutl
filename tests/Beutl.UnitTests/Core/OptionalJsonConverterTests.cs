@@ -66,8 +66,14 @@ public class OptionalJsonConverterTests
         var spline = new Optional<Easing>(new SplineEasing(0.25f, 0.1f, 0.4f, 1f));
         var linear = new Optional<Easing>(new LinearEasing());
 
-        var parsedSpline = JsonSerializer.Deserialize<Optional<Easing>>(JsonSerializer.Serialize(spline, Options), Options);
-        var parsedLinear = JsonSerializer.Deserialize<Optional<Easing>>(JsonSerializer.Serialize(linear, Options), Options);
+        var parsedSpline = JsonSerializer.Deserialize<Optional<Easing>>(
+            JsonSerializer.Serialize(spline, Options),
+            Options
+        );
+        var parsedLinear = JsonSerializer.Deserialize<Optional<Easing>>(
+            JsonSerializer.Serialize(linear, Options),
+            Options
+        );
 
         Assert.That(parsedSpline.Value, Is.TypeOf<SplineEasing>());
         var parsed = (SplineEasing)parsedSpline.Value;

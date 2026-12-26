@@ -23,6 +23,7 @@ internal sealed class AgentPropertyEditorCard : AgentLiveCard
     private readonly Action<AgentUiAction, Control> _invokeAction;
     private readonly StackPanel _rows = new() { Spacing = AgentCardChrome.SectionGap };
     private readonly List<AgentLivePropertyEditor> _editors = [];
+
     // The object each target last resolved to, so that undoing its removal brings the editor back.
     private readonly IHierarchical?[] _lastKnown;
 
@@ -49,7 +50,9 @@ internal sealed class AgentPropertyEditorCard : AgentLiveCard
         Release();
         _rows.Children.Clear();
         var unwatched = new List<AgentUiPropertyTarget>();
-        var resolved = new (AgentUiPropertyTarget Target, AgentLivePropertyEditor? Editor, bool ObjectFound)[_node.Targets.Count];
+        var resolved = new (AgentUiPropertyTarget Target, AgentLivePropertyEditor? Editor, bool ObjectFound)[
+            _node.Targets.Count
+        ];
         for (int i = 0; i < _node.Targets.Count; i++)
         {
             AgentUiPropertyTarget target = _node.Targets[i];
@@ -96,7 +99,9 @@ internal sealed class AgentPropertyEditorCard : AgentLiveCard
     // a target the object has no such property for; the targets of an object that is not here share one unavailable group
     // per object and scene.
     private List<TargetGroup> Group(
-        (AgentUiPropertyTarget Target, AgentLivePropertyEditor? Editor, bool ObjectFound)[] resolved, AgentTabViewModel? owner)
+        (AgentUiPropertyTarget Target, AgentLivePropertyEditor? Editor, bool ObjectFound)[] resolved,
+        AgentTabViewModel? owner
+    )
     {
         Guid? currentScene = owner?.EmbeddedToolEditor?.GetService<Scene>()?.Id.Value;
         var groups = new List<TargetGroup>();
@@ -119,13 +124,19 @@ internal sealed class AgentPropertyEditorCard : AgentLiveCard
                 group = null;
                 if (found && id is { } objectId)
                 {
-                    group = groups.FirstOrDefault(candidate => candidate.IsLive && candidate.Object?.Id.Value == objectId);
-                    if (group is null && resolved.FirstOrDefault(item => item.Editor?.Object.Id.Value == objectId).Editor is { } later)
+                    group = groups.FirstOrDefault(candidate =>
+                        candidate.IsLive && candidate.Object?.Id.Value == objectId
+                    );
+                    if (
+                        group is null
+                        && resolved.FirstOrDefault(item => item.Editor?.Object.Id.Value == objectId).Editor is { } later
+                    )
                         group = AddGroup(groups, new TargetGroup(later.Object, later.Object, IsLive: true));
                 }
                 if (group is null)
                 {
-                    Guid? scene = Guid.TryParse(target.SceneId, out Guid sceneId) && sceneId != currentScene ? sceneId : null;
+                    Guid? scene =
+                        Guid.TryParse(target.SceneId, out Guid sceneId) && sceneId != currentScene ? sceneId : null;
                     var key = (Id: id?.ToString("D") ?? target.ObjectId, Scene: scene);
                     group = groups.FirstOrDefault(candidate => !candidate.IsLive && Equals(candidate.Key, key))
                         ?? AddGroup(groups, new TargetGroup(key, _lastKnown[i] as CoreObject, IsLive: false));
@@ -151,23 +162,32 @@ internal sealed class AgentPropertyEditorCard : AgentLiveCard
         _editors.Clear();
     }
 
-    private Control CreateGroup(TargetGroup group)
-        => group.IsLive ? CreateLiveGroup(group) : CreateUnavailableGroup(group);
+    private Control CreateGroup(TargetGroup group) =>
+        group.IsLive ? CreateLiveGroup(group) : CreateUnavailableGroup(group);
 
     // One line naming the object, with one jump for it, then the editors, whose own labels name the properties. A group of
     // one labeled target goes by the agent's label; the object's and its element's names are the header's tooltip.
     private Control CreateLiveGroup(TargetGroup group)
     {
         CoreObject obj = group.Object!;
-        (AgentUiPropertyTarget firstTarget, AgentLivePropertyEditor? first) = group.Items.First(item => item.Editor is not null);
+        (AgentUiPropertyTarget firstTarget, AgentLivePropertyEditor? first) = group.Items.First(item =>
+            item.Editor is not null
+        );
         string objectName = CoreObjectHelper.GetObjectName(obj);
-        string where = first!.Element is { } owner && !ReferenceEquals(owner, obj)
-            ? $"{objectName} · {CoreObjectHelper.GetObjectName(owner)}" : objectName;
+        string where =
+            first!.Element is { } owner && !ReferenceEquals(owner, obj)
+                ? $"{objectName} · {CoreObjectHelper.GetObjectName(owner)}"
+                : objectName;
         string title = group.Items is [{ Target.Label: { } onlyLabel }] ? onlyLabel : objectName;
 
         Button jump = AgentCardChrome.IconButton("PropertyJumpButton", Icon.ArrowForward, AgentStrings.SurfaceJump);
         // The same link the property's Markdown link would be, so the jump selects and reveals it as that does.
-        string jumpUri = AgentMarkdownLink.FormatObject(first.Object.Id.Value, first.Element?.Id.Value, firstTarget.SceneId, first.Property.Name);
+        string jumpUri = AgentMarkdownLink.FormatObject(
+            first.Object.Id.Value,
+            first.Element?.Id.Value,
+            firstTarget.SceneId,
+            first.Property.Name
+        );
         jump.Click += (_, _) => _invokeAction(new AgentUiNavigateAction(AgentStrings.SurfaceJump, jumpUri), jump);
 
         var content = new StackPanel { Spacing = AgentCardChrome.SectionSpacing };
@@ -182,8 +202,15 @@ internal sealed class AgentPropertyEditorCard : AgentLiveCard
 
             foreach (IPropertyEditorContext context in editor.Editors)
             {
-                if (PropertyEditorContextToViewConverter.Instance.Convert(context, typeof(Control), null, CultureInfo.CurrentCulture)
-                    is Control control)
+                if (
+                    PropertyEditorContextToViewConverter.Instance.Convert(
+                        context,
+                        typeof(Control),
+                        null,
+                        CultureInfo.CurrentCulture
+                    )
+                    is Control control
+                )
                 {
                     AgentCardChrome.FitEditor(control);
                     var row = new ContentControl { DataContext = context, Content = control };
@@ -210,11 +237,15 @@ internal sealed class AgentPropertyEditorCard : AgentLiveCard
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
             ColumnSpacing = 8,
             Margin = new Thickness(0, 4, 0, 0),
-            Classes = { "agent-property-missing" }
+            Classes = { "agent-property-missing" },
         };
         row.Children.Add(AgentCardChrome.Line(title, className: "agent-caption"));
-        Control note = AgentCardChrome.Note("PropertyMissingNote", Icon.PlugDisconnected, AgentStrings.SurfaceNotFound,
-            AgentStrings.SurfacePropertyUnavailable);
+        Control note = AgentCardChrome.Note(
+            "PropertyMissingNote",
+            Icon.PlugDisconnected,
+            AgentStrings.SurfaceNotFound,
+            AgentStrings.SurfacePropertyUnavailable
+        );
         Grid.SetColumn(note, 1);
         row.Children.Add(note);
         AutomationProperties.SetName(row, title);
@@ -224,12 +255,21 @@ internal sealed class AgentPropertyEditorCard : AgentLiveCard
     // One line for an object that cannot be edited here; the properties the agent asked for are its tooltip.
     private static Control CreateUnavailableGroup(TargetGroup group)
     {
-        string properties = string.Join(", ", group.Items.Select(item => item.Target.Label ?? item.Target.PropertyName).Distinct());
+        string properties = string.Join(
+            ", ",
+            group.Items.Select(item => item.Target.Label ?? item.Target.PropertyName).Distinct()
+        );
         string title = group.Object is { } known ? CoreObjectHelper.GetObjectName(known) : properties;
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
-        row.Children.Add(AgentCardChrome.SectionHeader(title, ReferenceEquals(title, properties) ? null : $"{title} · {properties}"));
-        Control note = AgentCardChrome.Note("PropertyUnavailableNote", Icon.PlugDisconnected, AgentStrings.SurfaceNotFound,
-            AgentStrings.SurfacePropertyUnavailable);
+        row.Children.Add(
+            AgentCardChrome.SectionHeader(title, ReferenceEquals(title, properties) ? null : $"{title} · {properties}")
+        );
+        Control note = AgentCardChrome.Note(
+            "PropertyUnavailableNote",
+            Icon.PlugDisconnected,
+            AgentStrings.SurfaceNotFound,
+            AgentStrings.SurfacePropertyUnavailable
+        );
         Grid.SetColumn(note, 1);
         row.Children.Add(note);
 
@@ -238,10 +278,13 @@ internal sealed class AgentPropertyEditorCard : AgentLiveCard
         return root;
     }
 
-    private static bool NamesProperty(string label, IProperty property)
-        => string.Equals(label, property.Name, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(label, property.GetAttributes()?.OfType<DisplayAttribute>().FirstOrDefault()?.GetName(),
-                StringComparison.CurrentCultureIgnoreCase);
+    private static bool NamesProperty(string label, IProperty property) =>
+        string.Equals(label, property.Name, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(
+            label,
+            property.GetAttributes()?.OfType<DisplayAttribute>().FirstOrDefault()?.GetName(),
+            StringComparison.CurrentCultureIgnoreCase
+        );
 
     // Key is the live object, or the id and scene of an object that is not here; Object is what names the group, when known.
     private sealed record TargetGroup(object Key, CoreObject? Object, bool IsLive)

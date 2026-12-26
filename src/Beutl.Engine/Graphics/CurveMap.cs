@@ -2,9 +2,7 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
-
 using Beutl.Converters;
-
 using SkiaSharp;
 
 namespace Beutl.Graphics;
@@ -85,8 +83,12 @@ public sealed class CurveMap : IEquatable<CurveMap>
         // For X, we need to find the parameter u such that X(u) = t
         // Since we normalized t to the segment, we need to find u for the Bezier
         float u = FindBezierParameterForX(
-            startPoint.X, controlPoint1.X, controlPoint2.X, endPoint.X,
-            startPoint.X + t * (endPoint.X - startPoint.X));
+            startPoint.X,
+            controlPoint1.X,
+            controlPoint2.X,
+            endPoint.X,
+            startPoint.X + t * (endPoint.X - startPoint.X)
+        );
 
         return CubicBezier(u, startPoint.Y, controlPoint1.Y, controlPoint2.Y, endPoint.Y);
     }
@@ -128,7 +130,8 @@ public sealed class CurveMap : IEquatable<CurveMap>
             SKShaderTileMode.Clamp,
             SKShaderTileMode.Clamp,
             SKSamplingOptions.Default,
-            SKMatrix.CreateScale(1 / (float)LookupImageWidth, 1));
+            SKMatrix.CreateScale(1 / (float)LookupImageWidth, 1)
+        );
     }
 
     private SKImage CreateLookupImage()
@@ -153,8 +156,10 @@ public sealed class CurveMap : IEquatable<CurveMap>
 
     public bool Equals(CurveMap? other)
     {
-        if (ReferenceEquals(this, other)) return true;
-        if (other is null || other.Points.Length != Points.Length) return false;
+        if (ReferenceEquals(this, other))
+            return true;
+        if (other is null || other.Points.Length != Points.Length)
+            return false;
 
         for (int i = 0; i < Points.Length; i++)
         {

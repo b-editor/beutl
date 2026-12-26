@@ -12,8 +12,10 @@ namespace Beutl.UnitTests.Engine;
 [TestFixture]
 public class FormattedTextScaledMeasureTests
 {
-    private static readonly FieldInfo s_scaledCache =
-        typeof(FormattedText).GetField("_scaledCache", BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly FieldInfo s_scaledCache = typeof(FormattedText).GetField(
+        "_scaledCache",
+        BindingFlags.NonPublic | BindingFlags.Instance
+    )!;
 
     [OneTimeSetUp]
     public void RegisterFonts()
@@ -43,7 +45,12 @@ public class FormattedTextScaledMeasureTests
         _ = text.GetRasterBounds(density);
 
         Rect expected = full.RasterBounds;
-        expected = new Rect(expected.X / density, expected.Y / density, expected.Width / density, expected.Height / density);
+        expected = new Rect(
+            expected.X / density,
+            expected.Y / density,
+            expected.Width / density,
+            expected.Height / density
+        );
         Rect actual = ((ScaledTextCache)s_scaledCache.GetValue(text)!).Get(density).RasterBounds;
 
         Assert.That(Bits(actual), Is.EqualTo(Bits(expected)));
@@ -52,11 +59,9 @@ public class FormattedTextScaledMeasureTests
     [Test]
     public void AScaledTextWithAStrokeStillOutlinesItsLetters()
     {
-        using Pen.Resource pen = new Pen
-        {
-            Thickness = { Value = 3f },
-            Brush = { Value = Brushes.White },
-        }.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using Pen.Resource pen = new Pen { Thickness = { Value = 3f }, Brush = { Value = Brushes.White } }.ToResource(
+            new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+        );
         using FormattedText text = Create("Noto Sans JP", "吾輩は猫", 48f);
         text.Pen = pen;
 
@@ -90,13 +95,16 @@ public class FormattedTextScaledMeasureTests
         Assert.That(FormattedText.LiesInside(new SKRect(10, 10, 20, 20), SKRect.Empty), Is.False);
     }
 
-    private static FormattedText Create(string family, string content, float size) => new(TestFonts.Manager)
-    {
-        Font = new FontFamily(family),
-        Size = size,
-        Text = content,
-    };
+    private static FormattedText Create(string family, string content, float size) =>
+        new(TestFonts.Manager)
+        {
+            Font = new FontFamily(family),
+            Size = size,
+            Text = content,
+        };
 
-    private static string Bits(Rect rect) => FormattableString.Invariant(
-        $"{BitConverter.SingleToInt32Bits(rect.X):X8} {BitConverter.SingleToInt32Bits(rect.Y):X8} {BitConverter.SingleToInt32Bits(rect.Width):X8} {BitConverter.SingleToInt32Bits(rect.Height):X8} ({rect})");
+    private static string Bits(Rect rect) =>
+        FormattableString.Invariant(
+            $"{BitConverter.SingleToInt32Bits(rect.X):X8} {BitConverter.SingleToInt32Bits(rect.Y):X8} {BitConverter.SingleToInt32Bits(rect.Width):X8} {BitConverter.SingleToInt32Bits(rect.Height):X8} ({rect})"
+        );
 }

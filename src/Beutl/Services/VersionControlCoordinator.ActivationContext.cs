@@ -9,8 +9,7 @@ internal partial class VersionControlCoordinator
     private sealed class ActivationContext
     {
         private readonly CancellationTokenSource _cancellation;
-        private readonly TaskCompletionSource _completion = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private bool _finished;
 
         public ActivationContext(
@@ -18,7 +17,8 @@ internal partial class VersionControlCoordinator
             string projectFile,
             IProjectVersionControlBackend service,
             bool isNewProject,
-            CancellationTokenSource cancellation)
+            CancellationTokenSource cancellation
+        )
         {
             ProjectRoot = projectRoot;
             ProjectFile = projectFile;
@@ -50,8 +50,7 @@ internal partial class VersionControlCoordinator
 
         public bool Uses(IProjectVersionControlBackend service)
         {
-            return !_finished
-                   && (ReferenceEquals(Service, service) || ReferenceEquals(Candidate, service));
+            return !_finished && (ReferenceEquals(Service, service) || ReferenceEquals(Candidate, service));
         }
 
         public void Cancel()

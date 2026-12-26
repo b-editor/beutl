@@ -7,7 +7,7 @@ namespace Beutl.Controls;
 
 internal enum HapticFeedbackKind
 {
-    Alignment = 1
+    Alignment = 1,
 }
 
 internal static partial class NativeHapticFeedback
@@ -15,21 +15,25 @@ internal static partial class NativeHapticFeedback
     // The host can substitute the output without changing gesture handling.
     internal static Action<Visual, HapticFeedbackKind, ulong> Performer { get; set; } = PerformNative;
 
-    public static void PerformAlignment(Visual source, ulong timestamp)
-        => Performer(source, HapticFeedbackKind.Alignment, timestamp);
+    public static void PerformAlignment(Visual source, ulong timestamp) =>
+        Performer(source, HapticFeedbackKind.Alignment, timestamp);
 
     // Called synchronously by the drag handler. A native window also keeps headless
     // previews from loading AppKit or producing feedback on the host's trackpad.
     private static void PerformNative(Visual source, HapticFeedbackKind kind, ulong timestamp)
     {
-        if (OperatingSystem.IsMacOS()
-            && TopLevel.GetTopLevel(source)?.TryGetPlatformHandle()?.HandleDescriptor is "NSWindow" or "NSView")
+        if (
+            OperatingSystem.IsMacOS()
+            && TopLevel.GetTopLevel(source)?.TryGetPlatformHandle()?.HandleDescriptor is "NSWindow" or "NSView"
+        )
         {
             MacOS.PerformFeedback(kind, timestamp);
         }
     }
 
-    [ExcludeFromCodeCoverage(Justification = "AppKit interop is covered by macOS-only tests; CI collects coverage on Linux.")]
+    [ExcludeFromCodeCoverage(
+        Justification = "AppKit interop is covered by macOS-only tests; CI collects coverage on Linux."
+    )]
     internal static partial class MacOS
     {
         private const string ObjC = "/usr/lib/libobjc.A.dylib";
@@ -49,7 +53,8 @@ internal static partial class NativeHapticFeedback
         public static void PerformFeedback(HapticFeedbackKind kind, ulong timestamp)
         {
             nint application = Send(s_applicationClass, s_sharedApplication);
-            if (!IsTrackpadMouseEvent(Send(application, s_currentEvent), timestamp)) return;
+            if (!IsTrackpadMouseEvent(Send(application, s_currentEvent), timestamp))
+                return;
 
             // AppKit chooses the current device and honors the user's accessibility
             // and feedback preferences. The performer must not be cached.
@@ -60,7 +65,8 @@ internal static partial class NativeHapticFeedback
 
         internal static bool IsTrackpadMouseEvent(nint currentEvent, ulong timestamp)
         {
-            if (currentEvent == 0) return false;
+            if (currentEvent == 0)
+                return false;
 
             nint type = Send(currentEvent, s_type);
             // Left/right/move/drag and other-button mouse events. Scrolling and pen

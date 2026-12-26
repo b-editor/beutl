@@ -11,8 +11,8 @@ public sealed class LumaKeyTests
     private static readonly SKColor s_dark = new(128, 128, 128);
     private static readonly SKColor s_bright = new(188, 188, 188);
 
-    private static float AlphaOf(LumaKey key, SKColor color)
-        => FilterEffectTestHarness.RunOnSolidTarget(key, color, new PixelSize(1, 1)).After[3];
+    private static float AlphaOf(LumaKey key, SKColor color) =>
+        FilterEffectTestHarness.RunOnSolidTarget(key, color, new PixelSize(1, 1)).After[3];
 
     [Test]
     public void It_removes_what_is_darker_than_the_lower_limit()
@@ -29,7 +29,12 @@ public sealed class LumaKeyTests
     [Test]
     public void It_removes_what_is_brighter_than_the_upper_limit()
     {
-        var key = new LumaKey { Lower = { Value = 0 }, Upper = { Value = 35 }, Softness = { Value = 0 } };
+        var key = new LumaKey
+        {
+            Lower = { Value = 0 },
+            Upper = { Value = 35 },
+            Softness = { Value = 0 },
+        };
 
         Assert.Multiple(() =>
         {
@@ -41,7 +46,12 @@ public sealed class LumaKeyTests
     [Test]
     public void Invert_keeps_what_the_limits_would_remove()
     {
-        var key = new LumaKey { Lower = { Value = 35 }, Softness = { Value = 0 }, Invert = { Value = true } };
+        var key = new LumaKey
+        {
+            Lower = { Value = 35 },
+            Softness = { Value = 0 },
+            Invert = { Value = true },
+        };
 
         Assert.Multiple(() =>
         {
@@ -63,7 +73,12 @@ public sealed class LumaKeyTests
     public void Softness_fades_above_the_upper_limit()
     {
         // 188 is 50 % in linear light, in the middle of a band from 40 % to 60 %.
-        var key = new LumaKey { Lower = { Value = 0 }, Upper = { Value = 40 }, Softness = { Value = 20 } };
+        var key = new LumaKey
+        {
+            Lower = { Value = 0 },
+            Upper = { Value = 40 },
+            Softness = { Value = 20 },
+        };
 
         Assert.That(AlphaOf(key, s_bright), Is.EqualTo(0.5f).Within(0.05f));
     }

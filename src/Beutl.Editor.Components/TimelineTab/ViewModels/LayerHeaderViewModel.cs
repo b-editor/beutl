@@ -25,12 +25,13 @@ public sealed class LayerHeaderViewModel : IDisposable
         // model changes rows or is added or removed, as a layer move and its undo and redo do. Name only shows the
         // model's name; Rename changes it.
         Number = num;
-        Name = _model.Select(i => i?.Name.GetObservable() ?? Observable.Return(num.ToString()))
+        Name = _model
+            .Select(i => i?.Name.GetObservable() ?? Observable.Return(num.ToString()))
             .Switch()
             .Select(s => string.IsNullOrEmpty(s) ? $"{num}" : s)
             .ToReactiveProperty($"{num}");
-        Color = _model.Select(i =>
-                i?.Color.GetObservable() ?? Observable.ReturnThenNever(Media.Colors.Transparent))
+        Color = _model
+            .Select(i => i?.Color.GetObservable() ?? Observable.ReturnThenNever(Media.Colors.Transparent))
             .Switch()
             .Select(c => c.ToAvaColor())
             .ToReactiveProperty(Colors.Transparent);
@@ -40,18 +41,23 @@ public sealed class LayerHeaderViewModel : IDisposable
         IsVideoMuted = ObserveLayerFlag(layer => layer.IsVideoMuted);
         IsSolo = ObserveLayerFlag(layer => layer.IsSolo);
 
-        ToggleLockCommand = new ReactiveCommand()
-            .WithSubscribe(() => ToggleLayerFlag(IsLocked, (s, scene, n, v) => s.SetLocked(scene, n, v)));
-        ToggleAudioMuteCommand = new ReactiveCommand()
-            .WithSubscribe(() => ToggleLayerFlag(IsAudioMuted, (s, scene, n, v) => s.SetAudioMuted(scene, n, v)));
-        ToggleVideoMuteCommand = new ReactiveCommand()
-            .WithSubscribe(() => ToggleLayerFlag(IsVideoMuted, (s, scene, n, v) => s.SetVideoMuted(scene, n, v)));
-        ToggleSoloCommand = new ReactiveCommand()
-            .WithSubscribe(() => ToggleLayerFlag(IsSolo, (s, scene, n, v) => s.SetSolo(scene, n, v)));
+        ToggleLockCommand = new ReactiveCommand().WithSubscribe(() =>
+            ToggleLayerFlag(IsLocked, (s, scene, n, v) => s.SetLocked(scene, n, v))
+        );
+        ToggleAudioMuteCommand = new ReactiveCommand().WithSubscribe(() =>
+            ToggleLayerFlag(IsAudioMuted, (s, scene, n, v) => s.SetAudioMuted(scene, n, v))
+        );
+        ToggleVideoMuteCommand = new ReactiveCommand().WithSubscribe(() =>
+            ToggleLayerFlag(IsVideoMuted, (s, scene, n, v) => s.SetVideoMuted(scene, n, v))
+        );
+        ToggleSoloCommand = new ReactiveCommand().WithSubscribe(() =>
+            ToggleLayerFlag(IsSolo, (s, scene, n, v) => s.SetSolo(scene, n, v))
+        );
 
         Height.Skip(1).Subscribe(_ => Timeline.RaiseLayerHeightChanged(this)).DisposeWith(_disposables);
 
-        Inlines.ForEachItem(
+        Inlines
+            .ForEachItem(
                 (idx, x) =>
                 {
                     UpdateHeight(Timeline.LayerRowHeight.Value);
@@ -62,22 +68,19 @@ public sealed class LayerHeaderViewModel : IDisposable
                     UpdateHeight(Timeline.LayerRowHeight.Value);
                     x.Index.Value = -1;
                 },
-                () => { })
+                () => { }
+            )
             .DisposeWith(_disposables);
 
-        Inlines.CollectionChangedAsObservable()
-            .Subscribe(OnInlinesCollectionChanged)
-            .AddTo(_disposables);
-        TakesRoom = Height.Select(height => height > 0)
-            .ToReadOnlyReactivePropertySlim()
-            .AddTo(_disposables);
+        Inlines.CollectionChangedAsObservable().Subscribe(OnInlinesCollectionChanged).AddTo(_disposables);
+        TakesRoom = Height.Select(height => height > 0).ToReadOnlyReactivePropertySlim().AddTo(_disposables);
     }
 
     // A missing model reads as false: the flag is off until a TimelineLayer exists for this row.
     private ReactiveProperty<bool> ObserveLayerFlag(Func<TimelineLayer, IProperty<bool>> property)
     {
-        return _model.Select(i =>
-                i != null ? property(i).GetObservable() : Observable.ReturnThenNever(false))
+        return _model
+            .Select(i => i != null ? property(i).GetObservable() : Observable.ReturnThenNever(false))
             .Switch()
             .ToReactiveProperty(false);
     }
@@ -165,7 +168,8 @@ public sealed class LayerHeaderViewModel : IDisposable
     public LayerMovePlan MoveTo(int newLayerNum, IReadOnlyList<Element> directElements)
     {
         PosY.Value = 0;
-        return Timeline.EditorContext.GetRequiredService<ILayerMoveService>()
+        return Timeline
+            .EditorContext.GetRequiredService<ILayerMoveService>()
             .ApplyMove(Timeline.Scene, Number, newLayerNum, directElements);
     }
 
@@ -184,7 +188,8 @@ public sealed class LayerHeaderViewModel : IDisposable
     internal void UpdateHeight(double rowHeight) => Height.Value = GetHeight(rowHeight);
 
     // The height that the row has or, while a group folds, is on its way to.
-    internal double GetHeight(double rowHeight) => IsHidden.Value ? 0 : (rowHeight * (Inlines.Count + 1)) + FoldedHeight.Value;
+    internal double GetHeight(double rowHeight) =>
+        IsHidden.Value ? 0 : (rowHeight * (Inlines.Count + 1)) + FoldedHeight.Value;
 
     internal void SetFolding(bool isHidden, double foldedHeight)
     {
@@ -197,7 +202,8 @@ public sealed class LayerHeaderViewModel : IDisposable
     {
         // Without a model the header shows only its row's number, which must not become the layer's name: the
         // layer would keep showing it on the row a move takes it to.
-        Timeline.EditorContext.GetRequiredService<ILayerAttributeService>()
+        Timeline
+            .EditorContext.GetRequiredService<ILayerAttributeService>()
             .SetColor(Timeline.Scene, Number, color.ToBtlColor(), string.Empty);
 
         // Re-sync the local TimelineLayer from the scene so Name/Color bindings track
@@ -212,16 +218,21 @@ public sealed class LayerHeaderViewModel : IDisposable
     {
         // The name box saves its text when it loses the focus, which can happen while the timeline closes, and
         // whether or not anything was typed: text that is still the name shown changes nothing.
-        if (_disposables.IsDisposed || text == Name.Value) return;
+        if (_disposables.IsDisposed || text == Name.Value)
+            return;
 
         string name = text?.Trim() ?? string.Empty;
-        if (name == $"{Number}") name = string.Empty;
+        if (name == $"{Number}")
+            name = string.Empty;
 
         Timeline.EditorContext.GetRequiredService<ILayerAttributeService>().SetName(Timeline.Scene, Number, name);
         ResyncModel();
     }
 
-    private void ToggleLayerFlag(ReactiveProperty<bool> flag, Func<ILayerAttributeService, Scene, int, bool, bool> apply)
+    private void ToggleLayerFlag(
+        ReactiveProperty<bool> flag,
+        Func<ILayerAttributeService, Scene, int, bool, bool> apply
+    )
     {
         bool target = !flag.Value;
         ILayerAttributeService service = Timeline.EditorContext.GetRequiredService<ILayerAttributeService>();

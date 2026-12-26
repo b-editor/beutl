@@ -22,16 +22,17 @@ public sealed record TransitionPartLayout(
     double EndFraction,
     Easing? Easing,
     string? ToolTip,
-    bool IsResizable)
+    bool IsResizable
+)
 {
-    public static readonly TransitionPartLayout Hidden =
-        new(false, default, 0, 0, 1, null, null, false);
+    public static readonly TransitionPartLayout Hidden = new(false, default, 0, 0, 1, null, null, false);
 }
 
 public sealed partial class ElementViewModel
 {
     private readonly ReactivePropertySlim<TransitionPartLayout> _enterPart = new(TransitionPartLayout.Hidden);
     private readonly ReactivePropertySlim<TransitionPartLayout> _exitPart = new(TransitionPartLayout.Hidden);
+
     // While a side's duration is dragged, the duration it is being dragged to. Both elements of the boundary
     // hold it, since each draws its own half of the same ramp.
     private TransitionDurationOverride? _transitionPreview;
@@ -56,15 +57,16 @@ public sealed partial class ElementViewModel
         return ElementTransitionEdits.FindPartner(Model, edge) != null;
     }
 
-    public void ApplyTransition(ElementEdge edge, Type transitionType)
-        => ApplyTransition(edge, transitionType, null);
+    public void ApplyTransition(ElementEdge edge, Type transitionType) => ApplyTransition(edge, transitionType, null);
 
     public void ApplyTransition(ElementEdge edge, Type transitionType, string? libraryItemId)
     {
-        if (!IsEditable.Value) return;
+        if (!IsEditable.Value)
+            return;
 
-        Timeline.EditorContext.GetRequiredService<IElementAttributeService>().ApplyTransition(
-            Model, edge, transitionType, libraryItemId);
+        Timeline
+            .EditorContext.GetRequiredService<IElementAttributeService>()
+            .ApplyTransition(Model, edge, transitionType, libraryItemId);
     }
 
     // Opens the transition at edge in the property tab, first adding the default one when the edge has
@@ -83,7 +85,8 @@ public sealed partial class ElementViewModel
     // tool shows the side that decides how the boundary blends.
     public void EditTransition(ElementEdge edge)
     {
-        if (GetTransition(edge) == null) return;
+        if (GetTransition(edge) == null)
+            return;
 
         Timeline.EditorContext.GetService<ITransitionEditorService>()?.Edit(Model, edge);
     }
@@ -110,8 +113,10 @@ public sealed partial class ElementViewModel
                 ? new TransitionDurationOverride(transition, value)
                 : null;
         SetTransitionPreview(preview);
-        if (ElementTransitionEdits.FindPartner(Model, edge) is { } partner
-            && Timeline.FindViewModelFor(partner) is { } partnerViewModel)
+        if (
+            ElementTransitionEdits.FindPartner(Model, edge) is { } partner
+            && Timeline.FindViewModelFor(partner) is { } partnerViewModel
+        )
         {
             partnerViewModel.SetTransitionPreview(preview);
         }
@@ -122,7 +127,8 @@ public sealed partial class ElementViewModel
         PreviewTransitionDuration(edge, null);
         if (IsEditable.Value)
         {
-            Timeline.EditorContext.GetRequiredService<IElementAttributeService>()
+            Timeline
+                .EditorContext.GetRequiredService<IElementAttributeService>()
                 .SetTransitionDuration(Model, edge, duration);
         }
     }
@@ -142,7 +148,8 @@ public sealed partial class ElementViewModel
 
     internal void UpdateTransitionParts()
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
 
         if (!Timeline.MayTakePartInTransition(Model))
         {
@@ -158,20 +165,22 @@ public sealed partial class ElementViewModel
 
     private TransitionPartLayout CreatePart(ElementEdge edge, float scale)
     {
-        if (GetBoundary(edge) is not { } boundary) return TransitionPartLayout.Hidden;
+        if (GetBoundary(edge) is not { } boundary)
+            return TransitionPartLayout.Hidden;
 
         TimeRange region = boundary.Region;
         TimeRange range = Model.Range;
         MediaTime partStart = region.Start > range.Start ? region.Start : range.Start;
         MediaTime partEnd = region.End < range.End ? region.End : range.End;
-        if (partEnd <= partStart) return TransitionPartLayout.Hidden;
+        if (partEnd <= partStart)
+            return TransitionPartLayout.Hidden;
 
         double regionFlicks = region.Duration.Flicks;
         double startFraction = (partStart - region.Start).Flicks / regionFlicks;
         double endFraction = (partEnd - region.Start).Flicks / regionFlicks;
         ClipTransition transition = boundary.Transition;
-        string toolTip = $"{TypeDisplayHelpers.GetLocalizedName(transition.GetType())} "
-                         + $"({region.Duration.ToSeconds():0.##}s)";
+        string toolTip =
+            $"{TypeDisplayHelpers.GetLocalizedName(transition.GetType())} " + $"({region.Duration.ToSeconds():0.##}s)";
         return new TransitionPartLayout(
             true,
             new Thickness((partStart - range.Start).TimeToPixel(scale), 0, 0, 0),
@@ -180,6 +189,7 @@ public sealed partial class ElementViewModel
             Math.Clamp(endFraction, 0, 1),
             transition.Easing.Value,
             toolTip,
-            ElementTransitionEdits.GetTransition(Model, edge) is { IsEnabled.Value: true });
+            ElementTransitionEdits.GetTransition(Model, edge) is { IsEnabled.Value: true }
+        );
     }
 }

@@ -16,7 +16,8 @@ public class VulkanContextDeviceSupportTests
             PhysicalDeviceType.DiscreteGpu,
             (uint)Vk.Version10,
             new VulkanMemoryInfo(0),
-            DriverId: default);
+            DriverId: default
+        );
 
         // No instance is passed: the device has to be refused before the context calls into Vulkan at all, so that
         // GraphicsContextFactory falls back to CPU rendering without a half-built context.
@@ -31,7 +32,8 @@ public class VulkanContextDeviceSupportTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanInstance instance = GraphicsContextFactory.VulkanInstance
             ?? throw new InvalidOperationException("The shared context exists without a Vulkan instance.");
-        VulkanPhysicalDeviceInfo? device = instance.EnumeratePhysicalDevices()
+        VulkanPhysicalDeviceInfo? device = instance
+            .EnumeratePhysicalDevices()
             .Select(instance.GetPhysicalDeviceDetails)
             .FirstOrDefault(static info => !info.IsMoltenVK && info.ApiVersionInt >= Vk.Version11);
         if (device is null)

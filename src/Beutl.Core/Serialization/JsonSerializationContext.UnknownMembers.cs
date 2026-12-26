@@ -16,8 +16,8 @@ public partial class JsonSerializationContext
 
     // Whether reading keeps unknown members and writing writes them back. Unless the options say otherwise,
     // a context does what the read or write around it does.
-    internal bool KeepsUnknownMembers
-        => options?.KeepUnknownMembers ?? (Parent as JsonSerializationContext)?.KeepsUnknownMembers ?? true;
+    internal bool KeepsUnknownMembers =>
+        options?.KeepUnknownMembers ?? (Parent as JsonSerializationContext)?.KeepsUnknownMembers ?? true;
 
     private void MarkRead(string name)
     {
@@ -41,7 +41,8 @@ public partial class JsonSerializationContext
             return;
         }
 
-        if (obj is not CoreObject coreObject || _readsAllKeys || !KeepsUnknownMembers) return;
+        if (obj is not CoreObject coreObject || _readsAllKeys || !KeepsUnknownMembers)
+            return;
 
         JsonObject? unknown = null;
         foreach ((string key, JsonNode? node) in _json)
@@ -52,7 +53,8 @@ public partial class JsonSerializationContext
             (unknown ??= [])[key] = node?.DeepClone();
         }
 
-        if (unknown is null) return;
+        if (unknown is null)
+            return;
 
         coreObject.KeepUnknownMembers(unknown);
         RootFileVersions.RecordKeptUnknownData();
@@ -63,7 +65,8 @@ public partial class JsonSerializationContext
     private void KeepFallbackMembers(IFallback fallback)
     {
         fallback.Json = _json;
-        if (fallback is not CoreObject coreObject) return;
+        if (fallback is not CoreObject coreObject)
+            return;
 
         var unknown = new JsonObject();
         foreach ((string key, JsonNode? node) in _json)
@@ -81,7 +84,8 @@ public partial class JsonSerializationContext
     // written where unknown members are left out, such as into an agent's document, writes that JSON as it is.
     internal void WriteFallback(IFallback fallback)
     {
-        if (fallback.Json is not { } json) return;
+        if (fallback.Json is not { } json)
+            return;
 
         if (fallback.SavesItsMembers() && KeepsUnknownMembers)
         {
@@ -100,7 +104,8 @@ public partial class JsonSerializationContext
     // member obj wrote itself wins.
     internal void WriteUnknownMembers(ICoreSerializable obj)
     {
-        if (obj is not CoreObject { UnknownMembers: { } unknown } || !KeepsUnknownMembers) return;
+        if (obj is not CoreObject { UnknownMembers: { } unknown } || !KeepsUnknownMembers)
+            return;
 
         foreach ((string key, JsonNode? node) in unknown)
         {
@@ -117,17 +122,18 @@ public partial class JsonSerializationContext
     internal static bool IsReservedKey(string key)
     {
         return key.StartsWith('$')
-               || key is "@type" or "Uri" or FileFormat.AppVersionKey or FileFormat.MinAppVersionKey;
+            || key is "@type" or "Uri" or FileFormat.AppVersionKey or FileFormat.MinAppVersionKey;
     }
 
     private static bool IsDroppedMember(Type type, string key)
     {
-        string[] dropped = s_droppedMembers.GetValue(type, static t => t
-            .GetCustomAttributes(typeof(DroppedMembersAttribute), inherit: true)
-            .Cast<DroppedMembersAttribute>()
-            .SelectMany(static attribute => attribute.Names)
-            .Distinct(StringComparer.Ordinal)
-            .ToArray());
+        string[] dropped = s_droppedMembers.GetValue(type, static t =>
+            t.GetCustomAttributes(typeof(DroppedMembersAttribute), inherit: true)
+                .Cast<DroppedMembersAttribute>()
+                .SelectMany(static attribute => attribute.Names)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray()
+        );
         return Array.IndexOf(dropped, key) >= 0;
     }
 }

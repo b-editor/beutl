@@ -39,11 +39,14 @@ public sealed class CheckSceneMotionTests
         Element halfElement = CheckSceneTestHelpers.AddElement(halfScene, 0, 3);
         RectShape halfShape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
         halfElement.AddObject(halfShape);
-        halfShape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 80, new LinearEasing()),
-            (2, 60, new CubicEaseOut())));
+        halfShape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(
+                false,
+                (0, 100, new LinearEasing()),
+                (1, 80, new LinearEasing()),
+                (2, 60, new CubicEaseOut())
+            )
+        );
 
         CheckSceneResponse halfResponse = await AnalyzeAsync(halfScene, MotionOptions());
 
@@ -51,12 +54,15 @@ public sealed class CheckSceneMotionTests
         Element majorityElement = CheckSceneTestHelpers.AddElement(majorityScene, 0, 3);
         RectShape majorityShape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
         majorityElement.AddObject(majorityShape);
-        majorityShape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 80, new LinearEasing()),
-            (2, 60, new CubicEaseOut()),
-            (3, 40, new LinearEasing())));
+        majorityShape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(
+                false,
+                (0, 100, new LinearEasing()),
+                (1, 80, new LinearEasing()),
+                (2, 60, new CubicEaseOut()),
+                (3, 40, new LinearEasing())
+            )
+        );
 
         CheckSceneResponse majorityResponse = await AnalyzeAsync(majorityScene, MotionOptions());
 
@@ -70,16 +76,16 @@ public sealed class CheckSceneMotionTests
             Assert.That(halfResponse.MotionEasings.CurvedSegmentCount, Is.EqualTo(1));
             Assert.That(halfResponse.MotionEasings.HoldSegmentCount, Is.EqualTo(0));
 
-            SceneCheckFinding finding = majorityResponse.Findings.Single(f => f.Code == SceneCheckCodes.LinearEasingMajority);
+            SceneCheckFinding finding = majorityResponse.Findings.Single(f =>
+                f.Code == SceneCheckCodes.LinearEasingMajority
+            );
             Assert.That(majorityResponse.MotionEasings!.SegmentCount, Is.EqualTo(3));
             Assert.That(majorityResponse.MotionEasings.LinearSegmentCount, Is.EqualTo(2));
             Assert.That(majorityResponse.MotionEasings.CurvedSegmentCount, Is.EqualTo(1));
-            Assert.That(majorityResponse.MotionEasings.Easings.Select(e => (e.Easing, e.SegmentCount)),
-                Is.EqualTo(new[]
-                {
-                    ("LinearEasing", 2),
-                    ("CubicEaseOut", 1)
-                }));
+            Assert.That(
+                majorityResponse.MotionEasings.Easings.Select(e => (e.Easing, e.SegmentCount)),
+                Is.EqualTo(new[] { ("LinearEasing", 2), ("CubicEaseOut", 1) })
+            );
             Assert.That(finding.ElementId, Is.EqualTo(majorityElement.Id.Value.ToString()));
             Assert.That(finding.ObjectId, Is.EqualTo(majorityShape.Id.Value.ToString()));
             Assert.That(finding.TimeRange, Is.EqualTo(new SceneCheckTimeRange(0, 3)));
@@ -96,11 +102,14 @@ public sealed class CheckSceneMotionTests
         Element holdElement = CheckSceneTestHelpers.AddElement(holdScene, 0, 3);
         RectShape holdShape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
         holdElement.AddObject(holdShape);
-        holdShape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 80, new LinearEasing()),
-            (2, 60, new HoldEasing())));
+        holdShape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(
+                false,
+                (0, 100, new LinearEasing()),
+                (1, 80, new LinearEasing()),
+                (2, 60, new HoldEasing())
+            )
+        );
 
         CheckSceneResponse holdResponse = await AnalyzeAsync(holdScene, MotionOptions());
 
@@ -108,10 +117,13 @@ public sealed class CheckSceneMotionTests
         Element splineElement = CheckSceneTestHelpers.AddElement(splineScene, 0, 3);
         RectShape splineShape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
         splineElement.AddObject(splineShape);
-        splineShape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 60, new SplineEasing(0.25f, 0.25f, 0.75f, 0.75f))));
+        splineShape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(
+                false,
+                (0, 100, new LinearEasing()),
+                (1, 60, new SplineEasing(0.25f, 0.25f, 0.75f, 0.75f))
+            )
+        );
 
         CheckSceneResponse splineResponse = await AnalyzeAsync(splineScene, MotionOptions());
 
@@ -121,7 +133,9 @@ public sealed class CheckSceneMotionTests
             Assert.That(holdResponse.MotionEasings.LinearSegmentCount, Is.EqualTo(1));
             Assert.That(holdResponse.MotionEasings.CurvedSegmentCount, Is.EqualTo(0));
             Assert.That(holdResponse.MotionEasings.HoldSegmentCount, Is.EqualTo(1));
-            SceneCheckFinding holdFinding = holdResponse.Findings.Single(f => f.Code == SceneCheckCodes.LinearEasingMajority);
+            SceneCheckFinding holdFinding = holdResponse.Findings.Single(f =>
+                f.Code == SceneCheckCodes.LinearEasingMajority
+            );
             Assert.That(holdFinding.Measured, Is.EqualTo("1 of 1 eased segments are linear"));
 
             Assert.That(splineResponse.MotionEasings!.SegmentCount, Is.EqualTo(1));
@@ -139,12 +153,15 @@ public sealed class CheckSceneMotionTests
         Element element = CheckSceneTestHelpers.AddElement(scene, 0, 3);
         RectShape shape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
         element.AddObject(shape);
-        shape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 10, new LinearEasing()),
-            (1, 20, new CubicEaseOut()),
-            (2, 20, new LinearEasing()),
-            (3, 30, new LinearEasing())));
+        shape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(
+                false,
+                (0, 10, new LinearEasing()),
+                (1, 20, new CubicEaseOut()),
+                (2, 20, new LinearEasing()),
+                (3, 30, new LinearEasing())
+            )
+        );
 
         CheckSceneResponse response = await AnalyzeAsync(scene, MotionOptions());
 
@@ -170,10 +187,13 @@ public sealed class CheckSceneMotionTests
         var translate = new TranslateTransform();
         double firstTime = useGlobalClock ? elementStart : 0;
         double secondTime = useGlobalClock ? elementStart + 1 : 1;
-        translate.X.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            useGlobalClock,
-            (firstTime, 0, new LinearEasing()),
-            (secondTime, 10, new LinearEasing())));
+        translate.X.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(
+                useGlobalClock,
+                (firstTime, 0, new LinearEasing()),
+                (secondTime, 10, new LinearEasing())
+            )
+        );
         group.Transform.Value = translate;
         element.AddObject(group);
 
@@ -203,10 +223,9 @@ public sealed class CheckSceneMotionTests
         var components = (ComponentAnimation<RelativePoint, float>)ComponentAnimations.Separate(shape.TransformOrigin);
         foreach (IProperty component in components.Components)
         {
-            component.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-                false,
-                (0, 0, new LinearEasing()),
-                (1, 10, new LinearEasing())));
+            component.SetKeyFrameAnimation(
+                CheckSceneTestHelpers.FloatAnimation(false, (0, 0, new LinearEasing()), (1, 10, new LinearEasing()))
+            );
         }
 
         components.UnitSource.Value = new KeyFrameAnimation<RelativePoint>
@@ -217,15 +236,15 @@ public sealed class CheckSceneMotionTests
                 {
                     KeyTime = { Value = MediaTime.Zero },
                     Value = { Value = new RelativePoint(0, 0, RelativeUnit.Relative) },
-                    Easing = { Value = new LinearEasing() }
+                    Easing = { Value = new LinearEasing() },
                 },
                 new KeyFrame<RelativePoint>
                 {
                     KeyTime = { Value = MediaTime.FromSeconds(1) },
                     Value = { Value = new RelativePoint(1, 1, RelativeUnit.Relative) },
-                    Easing = { Value = new LinearEasing() }
-                }
-            }
+                    Easing = { Value = new LinearEasing() },
+                },
+            },
         };
 
         CheckSceneResponse response = await AnalyzeAsync(scene, MotionOptions());
@@ -246,67 +265,62 @@ public sealed class CheckSceneMotionTests
         Scene scene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, 4);
         Element activeElement = CheckSceneTestHelpers.AddElement(scene, 0, 2);
         RectShape activeShape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
-        activeShape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 50, new LinearEasing())));
+        activeShape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new LinearEasing()), (1, 50, new LinearEasing()))
+        );
         activeElement.AddObject(activeShape);
 
         Element expressionElement = CheckSceneTestHelpers.AddElement(scene, 2, 2);
         RectShape expressionShape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
-        expressionShape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 50, new LinearEasing())));
+        expressionShape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new LinearEasing()), (1, 50, new LinearEasing()))
+        );
         expressionShape.Opacity.Expression = new StringExpression<float>("50");
         expressionElement.AddObject(expressionShape);
 
         Element disabledElement = CheckSceneTestHelpers.AddElement(scene, 0, 2);
         RectShape disabledShape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
-        disabledShape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 50, new LinearEasing())));
+        disabledShape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new LinearEasing()), (1, 50, new LinearEasing()))
+        );
         disabledElement.AddObject(disabledShape);
         disabledElement.IsEnabled.Value = false;
 
         Element ignoredElement = CheckSceneTestHelpers.AddElement(scene, 0, 2);
         RectShape ignoredShape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
-        ignoredShape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 50, new LinearEasing())));
+        ignoredShape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new LinearEasing()), (1, 50, new LinearEasing()))
+        );
         ignoredElement.AddObject(ignoredShape);
 
         Element nestedElement = CheckSceneTestHelpers.AddElement(scene, 2, 2);
         var group = new DrawableGroup();
         RectShape visibleChild = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
-        visibleChild.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 50, new LinearEasing())));
+        visibleChild.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new LinearEasing()), (1, 50, new LinearEasing()))
+        );
         RectShape disabledChild = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.Black);
-        disabledChild.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 50, new LinearEasing())));
+        disabledChild.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new LinearEasing()), (1, 50, new LinearEasing()))
+        );
         disabledChild.IsEnabled.Value = false;
         group.Children.Add(visibleChild);
         group.Children.Add(disabledChild);
         nestedElement.AddObject(group);
 
-        CheckSceneResponse response = await AnalyzeAsync(scene, MotionOptions(new HashSet<Guid> { ignoredElement.Id.Value }));
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            MotionOptions(new HashSet<Guid> { ignoredElement.Id.Value })
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(response.MotionEasings!.AnimatedPropertyCount, Is.EqualTo(2));
             Assert.That(response.MotionEasings.SegmentCount, Is.EqualTo(2));
-            Assert.That(response.Findings.Where(f => f.Code == SceneCheckCodes.LinearEasingMajority).Select(f => f.ElementId),
-                Is.EquivalentTo(new[]
-                {
-                    activeElement.Id.Value.ToString(),
-                    nestedElement.Id.Value.ToString()
-                }));
+            Assert.That(
+                response.Findings.Where(f => f.Code == SceneCheckCodes.LinearEasingMajority).Select(f => f.ElementId),
+                Is.EquivalentTo(new[] { activeElement.Id.Value.ToString(), nestedElement.Id.Value.ToString() })
+            );
         });
     }
 
@@ -355,10 +369,13 @@ public sealed class CheckSceneMotionTests
         switch (blocker)
         {
             case StillBlocker.MovingKeyframe:
-                shape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-                    false,
-                    (0, 100, new LinearEasing()),
-                    (1, 50, new LinearEasing())));
+                shape.Opacity.SetKeyFrameAnimation(
+                    CheckSceneTestHelpers.FloatAnimation(
+                        false,
+                        (0, 100, new LinearEasing()),
+                        (1, 50, new LinearEasing())
+                    )
+                );
                 break;
             case StillBlocker.Expression:
                 shape.Opacity.Expression = new StringExpression<float>("50");
@@ -366,7 +383,7 @@ public sealed class CheckSceneMotionTests
             case StillBlocker.Transition:
                 element.ExitTransition.Value = new CrossDissolveTransition
                 {
-                    Duration = { Value = MediaTime.FromSeconds(0.5) }
+                    Duration = { Value = MediaTime.FromSeconds(0.5) },
                 };
                 break;
             case StillBlocker.Video:
@@ -394,8 +411,11 @@ public sealed class CheckSceneMotionTests
         CheckSceneResponse response = await AnalyzeAsync(scene, MotionOptions());
 
         Assert.That(
-            response.Findings.Any(f => f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()),
-            Is.False);
+            response.Findings.Any(f =>
+                f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()
+            ),
+            Is.False
+        );
     }
 
     [TestCase(0, 8, false, false)]
@@ -406,7 +426,8 @@ public sealed class CheckSceneMotionTests
         double portalStart,
         double portalLength,
         bool visible,
-        bool checkAfterPortal)
+        bool checkAfterPortal
+    )
     {
         Scene scene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, 8);
         Element element = CheckSceneTestHelpers.AddElement(scene, 0, 8);
@@ -420,12 +441,20 @@ public sealed class CheckSceneMotionTests
 
         CheckSceneResponse response = await AnalyzeAsync(
             scene,
-            MotionOptions() with { StartSeconds = windowStart, DurationSeconds = 4 });
+            MotionOptions() with
+            {
+                StartSeconds = windowStart,
+                DurationSeconds = 4,
+            }
+        );
 
         bool draws = visible && portalStart + portalLength > windowStart;
         Assert.That(
-            response.Findings.Any(f => f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()),
-            Is.EqualTo(!draws));
+            response.Findings.Any(f =>
+                f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()
+            ),
+            Is.EqualTo(!draws)
+        );
     }
 
     [Test]
@@ -441,21 +470,26 @@ public sealed class CheckSceneMotionTests
         Element next = CheckSceneTestHelpers.AddElement(scene, 3, 5);
         next.ZIndex.Value = 0;
         next.AddObject(CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.Red));
-        next.EnterTransition.Value = new CrossDissolveTransition
-        {
-            Duration = { Value = MediaTime.FromSeconds(2) }
-        };
+        next.EnterTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(2) } };
 
         CheckSceneResponse response = await AnalyzeAsync(
             scene,
-            MotionOptions() with { StartSeconds = 3.5, DurationSeconds = 4 });
+            MotionOptions() with
+            {
+                StartSeconds = 3.5,
+                DurationSeconds = 4,
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(ElementTransitions.GetBoundaryAtEnd(holder)!.Value.Region.End.ToSeconds(), Is.GreaterThan(3.5));
             Assert.That(
-                response.Findings.Any(f => f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()),
-                Is.False);
+                response.Findings.Any(f =>
+                    f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()
+                ),
+                Is.False
+            );
         });
     }
 
@@ -466,15 +500,19 @@ public sealed class CheckSceneMotionTests
         Scene scene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, 8);
         Element element = CheckSceneTestHelpers.AddElement(scene, 0, 8);
         RectShape shape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
-        shape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (holdEnd, 50, new HoldEasing())));
+        shape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new LinearEasing()), (holdEnd, 50, new HoldEasing()))
+        );
         element.AddObject(shape);
 
         CheckSceneResponse response = await AnalyzeAsync(
             scene,
-            MotionOptions() with { StartSeconds = 1, DurationSeconds = 4 });
+            MotionOptions() with
+            {
+                StartSeconds = 1,
+                DurationSeconds = 4,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -491,11 +529,7 @@ public sealed class CheckSceneMotionTests
         RectShape shape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
         shape.Fill.Value = new LinearGradientBrush
         {
-            GradientStops =
-            {
-                new GradientStop(Colors.Red, 0),
-                new GradientStop(Colors.Blue, 1)
-            }
+            GradientStops = { new GradientStop(Colors.Red, 0), new GradientStop(Colors.Blue, 1) },
         };
         shape.FilterEffect.Value = new Blur { Sigma = { Value = new Size(2, 2) } };
         element.AddObject(shape);
@@ -503,8 +537,11 @@ public sealed class CheckSceneMotionTests
         CheckSceneResponse response = await AnalyzeAsync(scene, MotionOptions());
 
         Assert.That(
-            response.Findings.Any(f => f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()),
-            Is.True);
+            response.Findings.Any(f =>
+                f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()
+            ),
+            Is.True
+        );
     }
 
     [Test]
@@ -522,8 +559,13 @@ public sealed class CheckSceneMotionTests
         Assert.Multiple(() =>
         {
             Assert.That(response.Findings.Count(f => f.Code == SceneCheckCodes.UnanimatedClip), Is.EqualTo(64));
-            Assert.That(response.Warnings.Any(w => w.Contains("unanimated_clip", StringComparison.Ordinal) && w.Contains("70", StringComparison.Ordinal)),
-                Is.True);
+            Assert.That(
+                response.Warnings.Any(w =>
+                    w.Contains("unanimated_clip", StringComparison.Ordinal)
+                    && w.Contains("70", StringComparison.Ordinal)
+                ),
+                Is.True
+            );
         });
     }
 
@@ -535,15 +577,13 @@ public sealed class CheckSceneMotionTests
         RectShape shape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
         element.AddObject(shape);
         var sound = new SourceSound();
-        sound.Gain.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 50, new LinearEasing())));
+        sound.Gain.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new LinearEasing()), (1, 50, new LinearEasing()))
+        );
         var effect = new TimeStretchEffect();
-        effect.Speed.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 200, new LinearEasing())));
+        effect.Speed.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new LinearEasing()), (1, 200, new LinearEasing()))
+        );
         var group = new AudioEffectGroup();
         group.Children.Add(effect);
         sound.Effect.Value = group;
@@ -569,16 +609,16 @@ public sealed class CheckSceneMotionTests
         Element transformElement = CheckSceneTestHelpers.AddElement(transformScene, 0, 3);
         RectShape transformShape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
         var translate = new TranslateTransform();
-        translate.X.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 0, new LinearEasing()),
-            (1, 20, new LinearEasing())));
+        translate.X.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 0, new LinearEasing()), (1, 20, new LinearEasing()))
+        );
         transformShape.Transform.Value = translate;
         transformElement.AddObject(transformShape);
 
         CheckSceneResponse transformResponse = await AnalyzeAsync(
             transformScene,
-            MotionOptions(new HashSet<Guid> { translate.Id.Value }));
+            MotionOptions(new HashSet<Guid> { translate.Id.Value })
+        );
 
         Scene effectScene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, 4);
         Element effectElement = CheckSceneTestHelpers.AddElement(effectScene, 0, 3);
@@ -588,7 +628,8 @@ public sealed class CheckSceneMotionTests
         effectElement.AddObject(effectShape);
         CheckSceneResponse effectResponse = await AnalyzeAsync(
             effectScene,
-            MotionOptions(new HashSet<Guid> { shake.Id.Value }));
+            MotionOptions(new HashSet<Guid> { shake.Id.Value })
+        );
 
         Scene portalScene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, 4);
         Element portalTarget = CheckSceneTestHelpers.AddElement(portalScene, 0, 3);
@@ -600,93 +641,100 @@ public sealed class CheckSceneMotionTests
 
         CheckSceneResponse portalResponse = await AnalyzeAsync(
             portalScene,
-            MotionOptions(new HashSet<Guid> { portal.Id.Value }));
+            MotionOptions(new HashSet<Guid> { portal.Id.Value })
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(transformResponse.MotionEasings!.SegmentCount, Is.Zero);
             Assert.That(
                 transformResponse.Findings.Any(f =>
-                    f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == transformElement.Id.Value.ToString()),
-                Is.False);
+                    f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == transformElement.Id.Value.ToString()
+                ),
+                Is.False
+            );
             Assert.That(
                 effectResponse.Findings.Any(f =>
-                    f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == effectElement.Id.Value.ToString()),
-                Is.False);
+                    f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == effectElement.Id.Value.ToString()
+                ),
+                Is.False
+            );
             Assert.That(
                 portalResponse.Findings.Any(f =>
-                    f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == portalTarget.Id.Value.ToString()),
-                Is.False);
+                    f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == portalTarget.Id.Value.ToString()
+                ),
+                Is.False
+            );
         });
     }
 
     [Test]
     public async Task Nested_animation_owners_without_a_range_use_the_element_range_through_the_tool_snapshot()
     {
-        var cases = new (string Name, Action<Element> Configure)[]
-        {
-            ("brush", element =>
+        var cases = new (string Name, Action<Element> Configure)[] { ("brush", element =>
             {
                 RectShape shape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
                 var brush = new SolidColorBrush(Colors.White);
-                brush.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-                    false,
-                    (0, 100, new LinearEasing()),
-                    (1, 50, new LinearEasing())));
+                brush.Opacity.SetKeyFrameAnimation(
+                    CheckSceneTestHelpers.FloatAnimation(
+                        false,
+                        (0, 100, new LinearEasing()),
+                        (1, 50, new LinearEasing())
+                    )
+                );
                 shape.Fill.Value = brush;
                 element.AddObject(shape);
-            }),
-            ("pen", element =>
+            }), ("pen", element =>
             {
                 RectShape shape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
                 var pen = new Pen { Brush = { Value = new SolidColorBrush(Colors.White) } };
-                pen.Thickness.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-                    false,
-                    (0, 1, new LinearEasing()),
-                    (1, 5, new LinearEasing())));
+                pen.Thickness.SetKeyFrameAnimation(
+                    CheckSceneTestHelpers.FloatAnimation(false, (0, 1, new LinearEasing()), (1, 5, new LinearEasing()))
+                );
                 shape.Pen.Value = pen;
                 element.AddObject(shape);
-            }),
-            ("filter effect in group", element =>
+            }), ("filter effect in group", element =>
             {
                 RectShape shape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
                 var effect = new OpacityEffect();
-                effect.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-                    false,
-                    (0, 100, new LinearEasing()),
-                    (1, 0, new LinearEasing())));
+                effect.Opacity.SetKeyFrameAnimation(
+                    CheckSceneTestHelpers.FloatAnimation(
+                        false,
+                        (0, 100, new LinearEasing()),
+                        (1, 0, new LinearEasing())
+                    )
+                );
                 var group = new FilterEffectGroup();
                 group.Children.Add(effect);
                 shape.FilterEffect.Value = group;
                 element.AddObject(shape);
-            }),
-            ("transform in group", element =>
+            }), ("transform in group", element =>
             {
                 RectShape shape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
                 var transform = new TranslateTransform();
-                transform.X.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-                    false,
-                    (0, 0, new LinearEasing()),
-                    (1, 10, new LinearEasing())));
+                transform.X.SetKeyFrameAnimation(
+                    CheckSceneTestHelpers.FloatAnimation(false, (0, 0, new LinearEasing()), (1, 10, new LinearEasing()))
+                );
                 var group = new TransformGroup();
                 group.Children.Add(transform);
                 shape.Transform.Value = group;
                 element.AddObject(shape);
-            }),
-            ("nested drawable child", element =>
+            }), ("nested drawable child", element =>
             {
                 RectShape child = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.Red);
-                child.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-                    false,
-                    (0, 100, new LinearEasing()),
-                    (1, 50, new LinearEasing())));
+                child.Opacity.SetKeyFrameAnimation(
+                    CheckSceneTestHelpers.FloatAnimation(
+                        false,
+                        (0, 100, new LinearEasing()),
+                        (1, 50, new LinearEasing())
+                    )
+                );
                 var inner = new DrawableGroup();
                 inner.Children.Add(child);
                 var outer = new DrawableGroup();
                 outer.Children.Add(inner);
                 element.AddObject(outer);
-            })
-        };
+            }) };
 
         foreach ((string name, Action<Element> configure) in cases)
         {
@@ -696,7 +744,8 @@ public sealed class CheckSceneMotionTests
             using var session = new AgentToolkitTestSession(scene);
             RenderTools tools = TestRenderTools.Create(session.CreateManager(), decoders: _decoders);
             ToolResult<CheckSceneResponse> result = await tools.CheckScene(
-                checks: [SceneCheckCategories.MotionEasings]);
+                checks: [SceneCheckCategories.MotionEasings]
+            );
 
             Assert.Multiple(() =>
             {
@@ -705,9 +754,11 @@ public sealed class CheckSceneMotionTests
                 Assert.That(result.Value.MotionEasings.AnimatedPropertyCount, Is.EqualTo(1), name);
                 Assert.That(
                     result.Value.Findings.Any(f =>
-                        f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()),
+                        f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()
+                    ),
                     Is.False,
-                    name);
+                    name
+                );
             });
         }
     }
@@ -719,10 +770,9 @@ public sealed class CheckSceneMotionTests
         Element element = CheckSceneTestHelpers.AddElement(scene, 2, 3);
         RectShape shape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
         var brush = new SolidColorBrush(Colors.White);
-        brush.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, 100, new LinearEasing()),
-            (1, 50, new LinearEasing())));
+        brush.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new LinearEasing()), (1, 50, new LinearEasing()))
+        );
         shape.Fill.Value = brush;
         element.AddObject(shape);
         brush.TimeRange.Value = TimeRange.Empty;
@@ -736,27 +786,30 @@ public sealed class CheckSceneMotionTests
             Assert.That(finding.TimeRange, Is.EqualTo(new SceneCheckTimeRange(2, 3)));
             Assert.That(
                 response.Findings.Any(f =>
-                    f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()),
-                Is.False);
+                    f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()
+                ),
+                Is.False
+            );
         });
     }
 
     private static SceneCheckOptions MotionOptions(
         HashSet<Guid>? ignoreIds = null,
         double start = 0,
-        double? duration = null)
+        double? duration = null
+    )
     {
         return new SceneCheckOptions
         {
             Checks = [SceneCheckCategories.MotionEasings],
             IgnoreIds = ignoreIds,
             StartSeconds = start,
-            DurationSeconds = duration
+            DurationSeconds = duration,
         };
     }
 
-    private async ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions options)
-        => await CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options);
+    private async ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions options) =>
+        await CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options);
 
     public enum StillBlocker
     {
@@ -768,6 +821,6 @@ public sealed class CheckSceneMotionTests
         ShakeEffect,
         EffectOutsideSet,
         DrawableBrush,
-        Portal
+        Portal,
     }
 }

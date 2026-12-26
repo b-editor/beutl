@@ -2,7 +2,6 @@
 using System.Text.Json.Nodes;
 using Beutl.Configuration;
 using Beutl.Serialization;
-
 using NUnit.Framework;
 
 namespace Beutl.UnitTests.Configuration;
@@ -91,7 +90,11 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
         Assert.Multiple(() =>
         {
             Assert.That(b.ViewConfig.Theme.Value, Is.EqualTo(before));
-            Assert.That(changed, Is.EqualTo(new ConfigurationBase[] { b.EditorConfig }), "only its own change is raised");
+            Assert.That(
+                changed,
+                Is.EqualTo(new ConfigurationBase[] { b.EditorConfig }),
+                "only its own change is raised"
+            );
         });
     }
 
@@ -136,8 +139,9 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     [Test]
     public void A_setting_one_instance_set_to_null_stays_null_after_a_save_of_the_other()
     {
-        (GlobalConfiguration a, GlobalConfiguration b) = StartTwo(
-            seed => seed.ViewConfig.CustomAccentColor.Value = "#FF112233");
+        (GlobalConfiguration a, GlobalConfiguration b) = StartTwo(seed =>
+            seed.ViewConfig.CustomAccentColor.Value = "#FF112233"
+        );
 
         a.ViewConfig.CustomAccentColor.Value = null;
         b.EditorConfig.SeekOnTimelineClick.Value = false;
@@ -145,8 +149,11 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
         JsonObject view = ReadSaved()["View"]!.AsObject();
         Assert.Multiple(() =>
         {
-            Assert.That(view.TryGetPropertyValue("CustomAccentColor", out JsonNode? color) && color is null, Is.True,
-                view.ToJsonString());
+            Assert.That(
+                view.TryGetPropertyValue("CustomAccentColor", out JsonNode? color) && color is null,
+                Is.True,
+                view.ToJsonString()
+            );
             Assert.That(Start().ViewConfig.CustomAccentColor.Value, Is.Null);
         });
     }
@@ -155,7 +162,9 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     [Test]
     public void A_setting_one_instance_no_longer_writes_stays_out_of_the_file()
     {
-        (GlobalConfiguration a, GlobalConfiguration b) = StartTwo(seed => seed.ViewConfig.WindowPosition.Value = (10, 20));
+        (GlobalConfiguration a, GlobalConfiguration b) = StartTwo(seed =>
+            seed.ViewConfig.WindowPosition.Value = (10, 20)
+        );
 
         a.ViewConfig.WindowPosition.Value = null;
         a.Save(SettingsPath);
@@ -185,8 +194,10 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     [Test]
     public void A_setting_the_file_lacked_at_restore_keeps_the_value_the_other_instance_gave_it()
     {
-        File.WriteAllText(SettingsPath,
-            new JsonObject { ["Editor"] = new JsonObject { ["IsRippleEnabled"] = true } }.ToJsonString());
+        File.WriteAllText(
+            SettingsPath,
+            new JsonObject { ["Editor"] = new JsonObject { ["IsRippleEnabled"] = true } }.ToJsonString()
+        );
         GlobalConfiguration a = Start();
         GlobalConfiguration b = Start();
 
@@ -225,23 +236,34 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     public void The_first_save_after_a_restore_writes_what_the_restore_made_of_the_file()
     {
         var defaults = new EditorConfig();
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["Tutorial"] = new JsonObject { ["ShowTutorialsOnStartup"] = false },
-            ["Editor"] = new JsonObject { ["FrameCacheMaxSize"] = "abc" },
-        }.ToJsonString());
+        GlobalConfiguration config = Restore(
+            new JsonObject
+            {
+                ["Tutorial"] = new JsonObject { ["ShowTutorialsOnStartup"] = false },
+                ["Editor"] = new JsonObject { ["FrameCacheMaxSize"] = "abc" },
+            }.ToJsonString()
+        );
 
         config.GraphicsConfig.SelectedGpuName.Value = "GPU";
 
         JsonObject saved = ReadSaved();
         Assert.Multiple(() =>
         {
-            Assert.That(saved["Tutorial"]!.AsObject().ContainsKey("ShowTutorialsOnStartup"), Is.False,
-                "a setting this build no longer has");
-            Assert.That(saved["Editor"]?["FrameCacheMaxSize"]?.GetValue<double>(),
-                Is.EqualTo(defaults.FrameCacheMaxSize.Value), "a value that could not be read");
-            Assert.That(saved["Editor"]?["SeekOnTimelineClick"]?.GetValue<bool>(),
-                Is.EqualTo(defaults.SeekOnTimelineClick.Value), "a setting the file lacked");
+            Assert.That(
+                saved["Tutorial"]!.AsObject().ContainsKey("ShowTutorialsOnStartup"),
+                Is.False,
+                "a setting this build no longer has"
+            );
+            Assert.That(
+                saved["Editor"]?["FrameCacheMaxSize"]?.GetValue<double>(),
+                Is.EqualTo(defaults.FrameCacheMaxSize.Value),
+                "a value that could not be read"
+            );
+            Assert.That(
+                saved["Editor"]?["SeekOnTimelineClick"]?.GetValue<bool>(),
+                Is.EqualTo(defaults.SeekOnTimelineClick.Value),
+                "a setting the file lacked"
+            );
         });
     }
 
@@ -288,7 +310,8 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     public void A_number_another_writer_spelled_differently_is_not_taken_for_a_change()
     {
         GlobalConfiguration config = Restore(
-            new JsonObject { ["Editor"] = new JsonObject { ["ToneMappingExposure"] = 0.5 } }.ToJsonString());
+            new JsonObject { ["Editor"] = new JsonObject { ["ToneMappingExposure"] = 0.5 } }.ToJsonString()
+        );
         config.Save(SettingsPath);
         string saved = File.ReadAllText(SettingsPath);
         Assert.That(saved, Does.Contain("\"ToneMappingExposure\": 0.5"));
@@ -303,11 +326,13 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     [Test]
     public void An_unknown_section_is_written_as_the_file_has_it_now()
     {
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["Timeline"] = new JsonObject { ["Snap"] = true },
-            ["Removed"] = 1,
-        }.ToJsonString());
+        GlobalConfiguration config = Restore(
+            new JsonObject
+            {
+                ["Timeline"] = new JsonObject { ["Snap"] = true },
+                ["Removed"] = 1,
+            }.ToJsonString()
+        );
         Rewrite(json =>
         {
             json["Timeline"] = new JsonObject { ["Snap"] = false };
@@ -330,7 +355,8 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     public void A_whole_write_keeps_the_unknown_sections_the_last_save_wrote()
     {
         GlobalConfiguration config = Restore(
-            new JsonObject { ["Timeline"] = new JsonObject { ["Snap"] = true } }.ToJsonString());
+            new JsonObject { ["Timeline"] = new JsonObject { ["Snap"] = true } }.ToJsonString()
+        );
         Rewrite(json => json["Timeline"] = new JsonObject { ["Snap"] = false });
         config.GraphicsConfig.SelectedGpuName.Value = "first";
         File.Delete(SettingsPath);
@@ -344,7 +370,8 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     public void An_unknown_setting_another_writer_added_to_a_known_section_is_kept()
     {
         GlobalConfiguration config = Restore(
-            new JsonObject { ["Graphics"] = new JsonObject { ["SelectedGpuName"] = "before" } }.ToJsonString());
+            new JsonObject { ["Graphics"] = new JsonObject { ["SelectedGpuName"] = "before" } }.ToJsonString()
+        );
         Rewrite(json => json["Graphics"]!["FutureSetting"] = new JsonObject { ["Mode"] = "Fast" });
 
         // The first save after a restore, and one after it.
@@ -362,11 +389,13 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     [Test]
     public void A_save_writes_the_whole_memory_when_the_file_is_gone()
     {
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["Graphics"] = new JsonObject { ["SelectedGpuName"] = "restored" },
-            ["Timeline"] = new JsonObject { ["Snap"] = true },
-        }.ToJsonString());
+        GlobalConfiguration config = Restore(
+            new JsonObject
+            {
+                ["Graphics"] = new JsonObject { ["SelectedGpuName"] = "restored" },
+                ["Timeline"] = new JsonObject { ["Snap"] = true },
+            }.ToJsonString()
+        );
         File.Delete(SettingsPath);
 
         config.EditorConfig.SeekOnTimelineClick.Value = false;
@@ -386,11 +415,13 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     [TestCase("", TestName = "{m}(empty)")]
     public void A_save_writes_the_whole_memory_when_the_file_cannot_be_read(string text)
     {
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["Graphics"] = new JsonObject { ["SelectedGpuName"] = "restored" },
-            ["Timeline"] = new JsonObject { ["Snap"] = true },
-        }.ToJsonString());
+        GlobalConfiguration config = Restore(
+            new JsonObject
+            {
+                ["Graphics"] = new JsonObject { ["SelectedGpuName"] = "restored" },
+                ["Timeline"] = new JsonObject { ["Snap"] = true },
+            }.ToJsonString()
+        );
         File.WriteAllText(SettingsPath, text);
 
         config.EditorConfig.SeekOnTimelineClick.Value = false;
@@ -411,18 +442,26 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     public void A_section_that_repeats_a_key_in_the_file_is_written_from_memory()
     {
         (GlobalConfiguration _, GlobalConfiguration b) = StartTwo();
-        File.WriteAllText(SettingsPath,
-            "{\"View\": {\"Theme\": \"light\"}, \"Editor\": {\"IsRippleEnabled\": true, \"IsRippleEnabled\": false}}");
+        File.WriteAllText(
+            SettingsPath,
+            "{\"View\": {\"Theme\": \"light\"}, \"Editor\": {\"IsRippleEnabled\": true, \"IsRippleEnabled\": false}}"
+        );
 
         b.GraphicsConfig.SelectedGpuName.Value = "GPU";
 
         JsonObject saved = ReadSaved();
         Assert.Multiple(() =>
         {
-            Assert.That(JsonNode.DeepEquals(saved["Editor"], CoreSerializer.SerializeToJsonObject(b.EditorConfig)), Is.True,
-                saved["Editor"]?.ToJsonString());
-            Assert.That(saved["View"]?["Theme"]?.GetValue<string>(), Is.EqualTo(BuiltinThemeIds.Light),
-                "the other sections are still merged");
+            Assert.That(
+                JsonNode.DeepEquals(saved["Editor"], CoreSerializer.SerializeToJsonObject(b.EditorConfig)),
+                Is.True,
+                saved["Editor"]?.ToJsonString()
+            );
+            Assert.That(
+                saved["View"]?["Theme"]?.GetValue<string>(),
+                Is.EqualTo(BuiltinThemeIds.Light),
+                "the other sections are still merged"
+            );
         });
     }
 
@@ -430,7 +469,8 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     public void A_value_that_repeats_a_key_in_the_file_does_not_fail_a_save()
     {
         GlobalConfiguration config = Restore(
-            "{\"Editor\": {\"IsRippleEnabled\": true, \"FutureSetting\": {\"a\": 1, \"a\": 2}}}");
+            "{\"Editor\": {\"IsRippleEnabled\": true, \"FutureSetting\": {\"a\": 1, \"a\": 2}}}"
+        );
 
         // The first save after a restore, and one after it.
         Assert.DoesNotThrow(() => config.GraphicsConfig.SelectedGpuName.Value = "first");
@@ -472,11 +512,14 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
     {
         (GlobalConfiguration _, GlobalConfiguration b) = StartTwo();
         // Nothing of a file this instance never read is merged, whatever it holds.
-        File.WriteAllText(OtherPath, new JsonObject
-        {
-            ["View"] = new JsonObject { ["Theme"] = BuiltinThemeIds.Light },
-            ["Elsewhere"] = 1,
-        }.ToJsonString());
+        File.WriteAllText(
+            OtherPath,
+            new JsonObject
+            {
+                ["View"] = new JsonObject { ["Theme"] = BuiltinThemeIds.Light },
+                ["Elsewhere"] = 1,
+            }.ToJsonString()
+        );
 
         b.Save(OtherPath);
 
@@ -550,8 +593,9 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
         config.GraphicsConfig.SelectedGpuName.Value = "GPU";
 
         Assert.That(File.Exists(LockPath), Is.True);
-        Assert.DoesNotThrow(
-            () => new FileStream(LockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose());
+        Assert.DoesNotThrow(() =>
+            new FileStream(LockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose()
+        );
     }
 
     // Without the lock, a save can read the file before the other instance's save and replace it after.
@@ -571,7 +615,8 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
             {
                 for (int i = 1; i <= 10; i++)
                     b.EditorConfig.IdleUnloadTimeoutMinutes.Value = 100 + i;
-            });
+            }
+        );
 
         GlobalConfiguration next = Start();
         Assert.Multiple(() =>

@@ -51,7 +51,8 @@ public class SceneDiskRenameTests
     private static SceneDiskRename CreateRename(
         string? newName,
         List<FAContentDialog>? shown = null,
-        FAContentDialogResult answer = FAContentDialogResult.Primary)
+        FAContentDialogResult answer = FAContentDialogResult.Primary
+    )
     {
         return new SceneDiskRename(TestShell.Project, TestShell.Editor)
         {
@@ -80,7 +81,9 @@ public class SceneDiskRenameTests
     public async Task Renames_a_scenes_own_folder_file_name_view_state_and_project_reference()
     {
         string workspace = NewWorkspace("own-folder");
-        Project project = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "proj", workspace))!;
+        Project project = (
+            await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "proj", workspace)
+        )!;
         HeadlessTestHelpers.Settle();
         string projectFile = project.Uri!.LocalPath;
         string projectDir = Path.GetDirectoryName(projectFile)!;
@@ -108,7 +111,12 @@ public class SceneDiskRenameTests
 
         string expectedDir = Path.Combine(projectDir, "Intro");
         string expectedSceneFile = Path.Combine(expectedDir, "Intro.scene");
-        string expectedViewState = Path.Combine(expectedDir, EditorConstants.BeutlFolder, EditorConstants.ViewStateFolder, "Intro.config");
+        string expectedViewState = Path.Combine(
+            expectedDir,
+            EditorConstants.BeutlFolder,
+            EditorConstants.ViewStateFolder,
+            "Intro.config"
+        );
 
         JsonObject sceneJson = (JsonObject)JsonHelper.JsonRestore(expectedSceneFile)!;
         JsonObject projectJson = (JsonObject)JsonHelper.JsonRestore(projectFile)!;
@@ -141,7 +149,9 @@ public class SceneDiskRenameTests
     public async Task Renames_only_the_scene_file_when_scene_is_not_in_its_own_folder()
     {
         string workspace = NewWorkspace("flat-scene");
-        Project project = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "flat-proj", workspace))!;
+        Project project = (
+            await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "flat-proj", workspace)
+        )!;
         HeadlessTestHelpers.Settle();
         string projectDir = Path.GetDirectoryName(project.Uri!.LocalPath)!;
 
@@ -165,7 +175,8 @@ public class SceneDiskRenameTests
             Assert.That(Directory.Exists(projectDir), Is.True);
             Assert.That(File.Exists(expectedFlatFile), Is.True);
             Assert.That(File.Exists(oldFlatFile), Is.False);
-            Scene reopenedFlat = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>()
+            Scene reopenedFlat = TestShell
+                .Project.CurrentProject.Value!.Items.OfType<Scene>()
                 .Single(s => s.Uri?.LocalPath == expectedFlatFile);
             Assert.That(reopenedFlat.Name.Value, Is.EqualTo("FlatNew"));
         });
@@ -175,7 +186,9 @@ public class SceneDiskRenameTests
     public async Task Preserves_selected_scene_and_nested_SceneDrawable_reference_when_renaming_another_scene()
     {
         string workspace = NewWorkspace("nested-ref");
-        Project project = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "Main", workspace))!;
+        Project project = (
+            await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "Main", workspace)
+        )!;
         HeadlessTestHelpers.Settle();
         string projectDir = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         Scene mainScene = project.Items.OfType<Scene>().Single();
@@ -194,7 +207,9 @@ public class SceneDiskRenameTests
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(5) },
-            Uri = UriHelper.CreateFromPath(Path.Combine(Path.GetDirectoryName(mainScene.Uri!.LocalPath)!, "elements", $"{Guid.NewGuid()}.belm")),
+            Uri = UriHelper.CreateFromPath(
+                Path.Combine(Path.GetDirectoryName(mainScene.Uri!.LocalPath)!, "elements", $"{Guid.NewGuid()}.belm")
+            ),
         };
         hostElement.AddObject(nestedDrawable);
         CoreSerializer.StoreToUri(hostElement, hostElement.Uri);
@@ -211,15 +226,25 @@ public class SceneDiskRenameTests
         Project reopened = TestShell.Project.CurrentProject.Value!;
         Scene reopenedSub = reopened.Items.OfType<Scene>().Single(s => s.Id.Value == subId);
         Scene reopenedMain = reopened.Items.OfType<Scene>().Single(s => s.Id.Value != subId);
-        SceneDrawable reopenedDrawable = reopenedMain.Children.SelectMany(e => e.Objects).OfType<SceneDrawable>().Single();
+        SceneDrawable reopenedDrawable = reopenedMain
+            .Children.SelectMany(e => e.Objects)
+            .OfType<SceneDrawable>()
+            .Single();
 
         Assert.Multiple(() =>
         {
             Assert.That(renamed, Is.EqualTo(expectedSubFile));
             Assert.That(reopenedSub.Uri?.LocalPath, Is.EqualTo(expectedSubFile));
             Assert.That(reopenedSub.Name.Value, Is.EqualTo("SubRenamed"));
-            Assert.That(TestShell.Editor.SelectedTabItem.Value?.FileName.Value, Is.EqualTo("Main.scene"), "Selected scene is preserved.");
-            Assert.That((reopenedDrawable.ReferencedScene.Expression as IReferenceExpression)?.ObjectId, Is.EqualTo(subId));
+            Assert.That(
+                TestShell.Editor.SelectedTabItem.Value?.FileName.Value,
+                Is.EqualTo("Main.scene"),
+                "Selected scene is preserved."
+            );
+            Assert.That(
+                (reopenedDrawable.ReferencedScene.Expression as IReferenceExpression)?.ObjectId,
+                Is.EqualTo(subId)
+            );
         });
     }
 
@@ -227,7 +252,9 @@ public class SceneDiskRenameTests
     public async Task Supports_case_only_scene_rename()
     {
         string workspace = NewWorkspace("case-only");
-        Project project = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "caseproj", workspace))!;
+        Project project = (
+            await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "caseproj", workspace)
+        )!;
         HeadlessTestHelpers.Settle();
         string projectDir = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         Scene scene = project.Items.OfType<Scene>().Single();
@@ -237,7 +264,9 @@ public class SceneDiskRenameTests
 
         string expectedDir = Path.Combine(projectDir, "CaseProj");
         string expectedSceneFile = Path.Combine(expectedDir, "CaseProj.scene");
-        string actualDirName = Path.GetFileName(Directory.GetDirectories(projectDir).Single(d => Path.GetFileName(d) != EditorConstants.BeutlFolder));
+        string actualDirName = Path.GetFileName(
+            Directory.GetDirectories(projectDir).Single(d => Path.GetFileName(d) != EditorConstants.BeutlFolder)
+        );
         string actualFileName = Path.GetFileName(Directory.GetFiles(expectedDir, "*.scene").Single());
 
         Assert.Multiple(() =>
@@ -263,7 +292,10 @@ public class SceneDiskRenameTests
         HeadlessTestHelpers.Settle();
         Assert.That(TestShell.Editor.SelectedTabItem.Value?.FileName.Value, Is.EqualTo("SoloOld.scene"));
 
-        Func<SceneDiskRenameTarget, Task<string?>>? originalPrompt = TestShell.MainViewModel.SceneDiskRename.PromptNewNameAsync;
+        Func<SceneDiskRenameTarget, Task<string?>>? originalPrompt = TestShell
+            .MainViewModel
+            .SceneDiskRename
+            .PromptNewNameAsync;
         try
         {
             TestShell.MainViewModel.SceneDiskRename.PromptNewNameAsync = _ => Task.FromResult<string?>("SoloNew");
@@ -277,7 +309,10 @@ public class SceneDiskRenameTests
                 Assert.That(Directory.Exists(sceneDir), Is.False);
                 Assert.That(File.Exists(expectedFile), Is.True);
                 Assert.That(TestShell.Editor.SelectedTabItem.Value?.FileName.Value, Is.EqualTo("SoloNew.scene"));
-                Assert.That((TestShell.Editor.SelectedTabItem.Value?.Context.Value as EditViewModel)?.Scene.Name.Value, Is.EqualTo("SoloNew"));
+                Assert.That(
+                    (TestShell.Editor.SelectedTabItem.Value?.Context.Value as EditViewModel)?.Scene.Name.Value,
+                    Is.EqualTo("SoloNew")
+                );
             });
         }
         finally
@@ -290,7 +325,9 @@ public class SceneDiskRenameTests
     public async Task Rejects_conflicting_scene_name()
     {
         string workspace = NewWorkspace("conflict");
-        Project project = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "conflict-proj", workspace))!;
+        Project project = (
+            await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "conflict-proj", workspace)
+        )!;
         HeadlessTestHelpers.Settle();
         string projectFile = project.Uri!.LocalPath;
         string projectDir = Path.GetDirectoryName(projectFile)!;
@@ -309,7 +346,12 @@ public class SceneDiskRenameTests
         IReadOnlyList<string> protectedFolders = ProjectDiskDeletion.GetProtectedFolders();
         SceneDiskRenameTarget target = SceneDiskRename.Resolve(firstFile, projectFile, protectedFolders)!;
         DocumentRenameOutcome outcome = SceneDiskRename.RenameIfUnchanged(
-            firstFile, projectFile, target, "Taken", protectedFolders);
+            firstFile,
+            projectFile,
+            target,
+            "Taken",
+            protectedFolders
+        );
 
         Assert.Multiple(() =>
         {
@@ -323,7 +365,9 @@ public class SceneDiskRenameTests
     public async Task Renames_only_the_scene_file_when_another_scene_references_media_inside_the_scenes_folder()
     {
         string workspace = NewWorkspace("shared-media");
-        Project project = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "Main", workspace))!;
+        Project project = (
+            await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "Main", workspace)
+        )!;
         HeadlessTestHelpers.Settle();
         string projectDir = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         Scene mainScene = project.Items.OfType<Scene>().Single();
@@ -361,7 +405,8 @@ public class SceneDiskRenameTests
             Assert.That(File.Exists(mediaFile), Is.True);
             Assert.That(File.Exists(expectedFile), Is.True);
             Assert.That(File.Exists(subFile), Is.False);
-            Scene reopenedSub = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>()
+            Scene reopenedSub = TestShell
+                .Project.CurrentProject.Value!.Items.OfType<Scene>()
                 .Single(s => s.Uri?.LocalPath == expectedFile);
             Assert.That(reopenedSub.Name.Value, Is.EqualTo("SubRenamed"));
         });

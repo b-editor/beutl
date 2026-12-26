@@ -24,8 +24,13 @@ public class ExtensionsPageNavigationLabelTests
 
             Assert.That(
                 nav.MenuItemsSource!.Cast<FANavigationViewItem>().Select(item => item.Content),
-                Is.EqualTo(new object[] { Strings.Home, Strings.Library }));
-            Assert.That(Strings.Home, Is.Not.EqualTo("Home"), "the labels are checked in a language that translates them");
+                Is.EqualTo(new object[] { Strings.Home, Strings.Library })
+            );
+            Assert.That(
+                Strings.Home,
+                Is.Not.EqualTo("Home"),
+                "the labels are checked in a language that translates them"
+            );
         }
         finally
         {

@@ -7,18 +7,18 @@ namespace Beutl.Editor.Components.VersionControl.ViewModels;
 // unhandled on the UI thread. Version-control commands whose work can fail subscribe through here.
 internal static class VersionControlCommandBoundary
 {
-    internal static async Task RunAsync(INotificationService notifications,
+    internal static async Task RunAsync(
+        INotificationService notifications,
         Func<Task> operation,
         ILogger logger,
-        string commandName)
+        string commandName
+    )
     {
         try
         {
             await operation();
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             logger.LogError(ex, "The version-control command {Command} failed.", commandName);

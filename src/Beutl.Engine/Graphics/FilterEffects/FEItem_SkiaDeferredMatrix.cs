@@ -10,7 +10,8 @@ namespace Beutl.Graphics.Effects;
 internal sealed record FEItem_SkiaDeferredMatrix<T>(
     T Data,
     Func<T, Rect, Matrix> MatrixFactory,
-    BitmapInterpolationMode InterpolationMode) : IFEItem_DeferredBounds
+    BitmapInterpolationMode InterpolationMode
+) : IFEItem_DeferredBounds
 {
     public bool SupportsDirectReplay => false;
 
@@ -36,15 +37,17 @@ internal sealed record FEItem_SkiaDeferredMatrix<T>(
         Matrix matrix = MatrixFactory(Data, targetBounds);
         return new FEItem_Skia<(Matrix Matrix, BitmapInterpolationMode InterpolationMode)>(
             (matrix, InterpolationMode),
-            static (d, input, _) => SKImageFilter.CreateMatrix(
-                d.Matrix.ToSKMatrix(), d.InterpolationMode.ToSKSamplingOptions(), input),
-            static (d, rect) => rect.IsInvalid ? Rect.Invalid : rect.TransformToAABB(d.Matrix));
+            static (d, input, _) =>
+                SKImageFilter.CreateMatrix(d.Matrix.ToSKMatrix(), d.InterpolationMode.ToSKSamplingOptions(), input),
+            static (d, rect) => rect.IsInvalid ? Rect.Invalid : rect.TransformToAABB(d.Matrix)
+        );
     }
 
-    public void Accepts(FilterEffectExecutor executor, SKImageFilterBuilder builder)
-        => throw new InvalidOperationException(
-            "A deferred-bound item runs only through the resolution of one activation.");
+    public void Accepts(FilterEffectExecutor executor, SKImageFilterBuilder builder) =>
+        throw new InvalidOperationException(
+            "A deferred-bound item runs only through the resolution of one activation."
+        );
 
-    public void AcceptsDirect(SKImageFilterBuilder builder)
-        => throw new InvalidOperationException("A deferred-bound matrix item has no direct-replay factory.");
+    public void AcceptsDirect(SKImageFilterBuilder builder) =>
+        throw new InvalidOperationException("A deferred-bound matrix item has no direct-replay factory.");
 }

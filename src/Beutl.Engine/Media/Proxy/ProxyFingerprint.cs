@@ -45,13 +45,12 @@ public readonly record struct ProxyFingerprint
 
     // Equality and hashing intentionally exclude SourcePath: two fingerprints for the same file must
     // compare equal regardless of the casing recorded for I/O, and the folded AbsolutePath is the key.
-    public bool Equals(ProxyFingerprint other)
-        => string.Equals(AbsolutePath, other.AbsolutePath, StringComparison.Ordinal)
-            && FileSizeBytes == other.FileSizeBytes
-            && MtimeUtc == other.MtimeUtc;
+    public bool Equals(ProxyFingerprint other) =>
+        string.Equals(AbsolutePath, other.AbsolutePath, StringComparison.Ordinal)
+        && FileSizeBytes == other.FileSizeBytes
+        && MtimeUtc == other.MtimeUtc;
 
-    public override int GetHashCode()
-        => HashCode.Combine(AbsolutePath, FileSizeBytes, MtimeUtc);
+    public override int GetHashCode() => HashCode.Combine(AbsolutePath, FileSizeBytes, MtimeUtc);
 
     public static ProxyFingerprint FromFile(string path)
     {

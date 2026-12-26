@@ -35,7 +35,15 @@ public class DispatcherTests
         dispatcher.Dispatch(() => release.Wait(TimeSpan.FromMinutes(1)));
         bool ran = false;
 
-        Assert.Throws<TimeoutException>(() => dispatcher.Invoke(() => { ran = true; }, TimeSpan.FromMilliseconds(50)));
+        Assert.Throws<TimeoutException>(() =>
+            dispatcher.Invoke(
+                () =>
+                {
+                    ran = true;
+                },
+                TimeSpan.FromMilliseconds(50)
+            )
+        );
         release.Set();
         dispatcher.Invoke(() => { });
 
@@ -49,7 +57,9 @@ public class DispatcherTests
         int id = Environment.CurrentManagedThreadId;
         var dispatcher = Dispatcher.Spawn();
 
-        int dispatcherId = await dispatcher.InvokeAsync(async () => await Task.FromResult(Environment.CurrentManagedThreadId));
+        int dispatcherId = await dispatcher.InvokeAsync(async () =>
+            await Task.FromResult(Environment.CurrentManagedThreadId)
+        );
         Assert.That(id, Is.Not.EqualTo(dispatcherId));
 
         dispatcher.Shutdown();
@@ -72,8 +82,8 @@ public class DispatcherTests
         yield return Case("InvokeSync", (d, ct) => d.InvokeAsync(() => 100, ct: ct));
         yield return Case("InvokeAsync", (d, ct) => d.InvokeAsync(async () => await Task.FromResult(100), ct: ct));
 
-        static TestCaseData Case(string name, Func<Dispatcher, CancellationToken, Task> invoke)
-            => new TestCaseData(invoke).SetArgDisplayNames(name);
+        static TestCaseData Case(string name, Func<Dispatcher, CancellationToken, Task> invoke) =>
+            new TestCaseData(invoke).SetArgDisplayNames(name);
     }
 
     [TestCaseSource(nameof(CanceledInvocations))]
@@ -93,7 +103,10 @@ public class DispatcherTests
         var scheduledAt = DateTime.UtcNow;
         var tcs = new TaskCompletionSource<DateTime>();
 
-        dispatcher.Schedule(TimeSpan.FromMilliseconds(100), () => { tcs.SetResult(DateTime.UtcNow); });
+        dispatcher.Schedule(TimeSpan.FromMilliseconds(100), () =>
+        {
+            tcs.SetResult(DateTime.UtcNow);
+        });
 
         var responseAt = await tcs.Task;
 
@@ -149,11 +162,14 @@ public class DispatcherTests
         Assert.That(context, Is.Not.Null, "SynchronizationContext.Current is null");
 
         bool value = false;
-        context!.Send(_ =>
-        {
-            Thread.Sleep(10);
-            value = true;
-        }, null);
+        context!.Send(
+            _ =>
+            {
+                Thread.Sleep(10);
+                value = true;
+            },
+            null
+        );
 
         Assert.That(value, Is.True, "Send did not execute the action synchronously");
 
@@ -181,11 +197,14 @@ public class DispatcherTests
         Assert.That(context, Is.Not.Null, "SynchronizationContext.Current is null");
 
         bool value = false;
-        context!.Post(_ =>
-        {
-            Thread.Sleep(10);
-            value = true;
-        }, null);
+        context!.Post(
+            _ =>
+            {
+                Thread.Sleep(10);
+                value = true;
+            },
+            null
+        );
 
         Assert.That(value, Is.False, "Post executed the action synchronously");
 
@@ -316,8 +335,11 @@ public class DispatcherTests
             dispatcher.Dispatch(() => operationExecuted.SetResult());
 
             var completed = await Task.WhenAny(operationExecuted.Task, Task.Delay(TimeSpan.FromSeconds(5)));
-            Assert.That(completed, Is.EqualTo(operationExecuted.Task),
-                $"Iteration {i}: Dispatched operation was not executed promptly; dispatcher may have blocked in WaitForPendingOperations");
+            Assert.That(
+                completed,
+                Is.EqualTo(operationExecuted.Task),
+                $"Iteration {i}: Dispatched operation was not executed promptly; dispatcher may have blocked in WaitForPendingOperations"
+            );
         }
 
         dispatcher.Shutdown();
@@ -346,7 +368,8 @@ public class DispatcherTests
             Assert.That(
                 dispatcher.Thread.Join(TimeSpan.FromSeconds(5)),
                 Is.True,
-                $"Iteration {i}: dispatcher deadlocked in WaitForPendingOperations after Shutdown");
+                $"Iteration {i}: dispatcher deadlocked in WaitForPendingOperations after Shutdown"
+            );
         }
     }
 
@@ -362,8 +385,11 @@ public class DispatcherTests
 
         dispatcher.Schedule(TimeSpan.FromMilliseconds(15), () => tcs.SetResult());
 
-        Assert.That(tcs.Task.Wait(TimeSpan.FromSeconds(5)), Is.True,
-            "Scheduled operation did not run; the dispatcher likely crashed on CancelAfter with a negative delay.");
+        Assert.That(
+            tcs.Task.Wait(TimeSpan.FromSeconds(5)),
+            Is.True,
+            "Scheduled operation did not run; the dispatcher likely crashed on CancelAfter with a negative delay."
+        );
 
         dispatcher.Shutdown();
     }

@@ -2,7 +2,6 @@
 using System.Collections.Specialized;
 using System.Reactive;
 using System.Text.Json.Nodes;
-
 using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors;
@@ -10,9 +9,7 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
-
 using Microsoft.Extensions.DependencyInjection;
-
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 
@@ -22,6 +19,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
 {
     private const string PinnedElementJsonKey = "pinnedElementId";
     private const string ShowsAllPropertiesJsonKey = "showsAllProperties";
+
     // A range selection changes the selection with each pointer move; the view of several elements waits for it to settle.
     private static readonly TimeSpan s_multipleSelectionDelay = TimeSpan.FromMilliseconds(100);
     private static readonly StringComparer s_pathComparer =
@@ -29,6 +27,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             ? StringComparer.OrdinalIgnoreCase
             : StringComparer.Ordinal;
     private const string MissingViewStateSentinel = "";
+
     // In-memory cache of element property view-state JSON so switching elements avoids synchronous disk I/O.
     private static readonly ConcurrentDictionary<string, string> s_viewStateCache = new(s_pathComparer);
     private static readonly ConcurrentDictionary<string, string> s_pendingWrites = new(s_pathComparer);
@@ -41,6 +40,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     private IEditorContext _editorContext;
     private IDisposable? _disposable1;
     private Element? _oldElement;
+
     // The element whose view state the shown items keep; none for the copy of several, whose rows differ from each one's.
     private Element? _stateOwner;
     private bool _isDisposed;
@@ -48,14 +48,18 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     public ElementPropertyTabViewModel(IEditorContext editorContext)
     {
         _editorContext = editorContext;
-        HasSeveralObjects = Items.CollectionChangedAsObservable()
-            .Select(_ => Items.Count == 0
-                ? Observable.Return(false)
-                : Items.Select(item => item.IsInPanel).CombineLatest(shown => shown.Count(isShown => isShown) > 1))
+        HasSeveralObjects = Items
+            .CollectionChangedAsObservable()
+            .Select(_ =>
+                Items.Count == 0
+                    ? Observable.Return(false)
+                    : Items.Select(item => item.IsInPanel).CombineLatest(shown => shown.Count(isShown => isShown) > 1)
+            )
             .Switch()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
-        SearchText = SearchInput.Select(input => input?.Trim() ?? "")
+        SearchText = SearchInput
+            .Select(input => input?.Trim() ?? "")
             .ToReadOnlyReactivePropertySlim("")
             .DisposeWith(_disposables);
         IsNothingFound = SearchText
@@ -64,7 +68,9 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         // A pin keeps one element, so there is nothing to pin while the tab shows several.
-        _pin = new ToolTabPin(Element.CombineLatest(MultipleElements, (element, multiple) => element != null && multiple == null));
+        _pin = new ToolTabPin(
+            Element.CombineLatest(MultipleElements, (element, multiple) => element != null && multiple == null)
+        );
 
         DisplayedElement = MultipleElements
             .Select(multiple => multiple?.Copy ?? (IObservable<Element?>)Element)
@@ -74,28 +80,34 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             .DisposeWith(_disposables);
 
         EditNote = MultipleElements
-            .Select(multiple => multiple is null
-                ? Observable.Return<string?>(null)
-                : multiple.LockedNote.CombineLatest(multiple.NothingInCommonNote, JoinNotes))
+            .Select(multiple =>
+                multiple is null
+                    ? Observable.Return<string?>(null)
+                    : multiple.LockedNote.CombineLatest(multiple.NothingInCommonNote, JoinNotes)
+            )
             .Switch()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        CanEdit = DisplayedElement.Select(element => element is null
-                ? Observable.Return(false)
-                : ElementEditability.Observe(element, editorContext.GetService<Scene>()))
+        CanEdit = DisplayedElement
+            .Select(element =>
+                element is null
+                    ? Observable.Return(false)
+                    : ElementEditability.Observe(element, editorContext.GetService<Scene>())
+            )
             .Switch()
             .ToReadOnlyReactivePropertySlim();
 
-        Header = _pin.IsPinned
-            .CombineLatest(Element, (pinned, element) => pinned ? element : null)
+        Header = _pin
+            .IsPinned.CombineLatest(Element, (pinned, element) => pinned ? element : null)
             .Select(ToolTabHeaderHelper.ObserveElementLabel)
             .Switch()
             .Select(label => ToolTabHeaderHelper.Compose(Strings.ElementProperty, label))
             .ToReadOnlyReactivePropertySlim(Strings.ElementProperty)
             .DisposeWith(_disposables)!;
 
-        Items.CollectionChangedAsObservable()
+        Items
+            .CollectionChangedAsObservable()
             .Select(_ => Items.Select(item => item.IsShown).CombineLatest())
             .Switch()
             .Subscribe(_ =>
@@ -105,7 +117,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
                     item.IsLastShown.Value = item == last;
             })
             .DisposeWith(_disposables);
-        Items.CollectionChangedAsObservable()
+        Items
+            .CollectionChangedAsObservable()
             .Select(_ => Items.Select(item => item.IsInPanel).CombineLatest())
             .Switch()
             .Subscribe(_ =>
@@ -117,18 +130,32 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             .DisposeWith(_disposables);
 
         SelectionTitle = MultipleElements
-            .Select(multiple => multiple is null
-                ? null
-                : string.Format(CultureInfo.CurrentCulture, Strings.PropertyPanel_SelectedCount, multiple.Elements.Count))
+            .Select(multiple =>
+                multiple is null
+                    ? null
+                    : string.Format(
+                        CultureInfo.CurrentCulture,
+                        Strings.PropertyPanel_SelectedCount,
+                        multiple.Elements.Count
+                    )
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         SelectionNames = MultipleElements
-            .Select(multiple => multiple is null
-                ? null
-                : string.Join(", ", multiple.Elements.Select(element => ToolTabHeaderHelper.ElementLabel(element.Name.Value, element))))
+            .Select(multiple =>
+                multiple is null
+                    ? null
+                    : string.Join(
+                        ", ",
+                        multiple.Elements.Select(element =>
+                            ToolTabHeaderHelper.ElementLabel(element.Name.Value, element)
+                        )
+                    )
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
-        AllPropertiesTitle = Element.Select(ToolTabHeaderHelper.ObserveElementLabel)
+        AllPropertiesTitle = Element
+            .Select(ToolTabHeaderHelper.ObserveElementLabel)
             .Switch()
             .CombineLatest(SelectionTitle, (label, selection) => selection ?? label)
             .ToReadOnlyReactivePropertySlim()
@@ -141,7 +168,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         _linkSelection = editorContext.GetService<IPropertyLinkSelection>();
         if (_selection != null)
         {
-            IObservable<Unit> selectionChanges = _selection.SelectedElements.CollectionChangedAsObservable()
+            IObservable<Unit> selectionChanges = _selection
+                .SelectedElements.CollectionChangedAsObservable()
                 .Select(_ => Unit.Default)
                 .Merge(_selection.SelectedObject.Skip(1).Select(_ => Unit.Default))
                 .Merge(_pin.IsPinned.Skip(1).Select(_ => Unit.Default));
@@ -159,8 +187,9 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         }
 
         // An edit, an undo or a lock can change the objects of the elements, or what of them can be written.
-        editorContext.GetService<HistoryManager>()?.StateChanged
-            .ObserveOnUIDispatcher()
+        editorContext
+            .GetService<HistoryManager>()
+            ?.StateChanged.ObserveOnUIDispatcher()
             .Subscribe(_ => MultipleElements.Value?.Refresh())
             .DisposeWith(_disposables);
     }
@@ -174,7 +203,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             editorContext,
             t => t.Element.Value == element,
             t => t.Element.Value is null,
-            retargetAnyOpen: true);
+            retargetAnyOpen: true
+        );
     }
 
     private void OnElementChanged(Element? element)
@@ -198,9 +228,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         {
             SaveState(_stateOwner);
         }
-        _stateOwner = MultipleElements.Value is { } multiple && ReferenceEquals(element, multiple.Copy.Value)
-            ? null
-            : element;
+        _stateOwner =
+            MultipleElements.Value is { } multiple && ReferenceEquals(element, multiple.Copy.Value) ? null : element;
 
         _disposable1?.Dispose();
         _disposable1 = null;
@@ -218,7 +247,10 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             Items.AddRange(newItems);
             _disposable1 = new CompositeDisposable(
                 element.Objects.CollectionChangedAsObservable().Subscribe(OnObjectsChanged),
-                Observable.FromEventPattern(h => element.Edited += h, h => element.Edited -= h).Subscribe(_ => ShowGroup(Items)));
+                Observable
+                    .FromEventPattern(h => element.Edited += h, h => element.Edited -= h)
+                    .Subscribe(_ => ShowGroup(Items))
+            );
         }
         else
         {
@@ -237,11 +269,13 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         // What several elements hold is not listed.
         Element? shown = group is null ? null : _stateOwner;
         GroupContentViewModel? current = GroupContent.Value;
-        if (current?.Element == shown) return;
+        if (current?.Element == shown)
+            return;
 
-        GroupContent.Value = shown is not null && _editorContext.GetService<Scene>() is { } scene
-            ? new GroupContentViewModel(shown, scene, this)
-            : null;
+        GroupContent.Value =
+            shown is not null && _editorContext.GetService<Scene>() is { } scene
+                ? new GroupContentViewModel(shown, scene, this)
+                : null;
         current?.Dispose();
     }
 
@@ -254,7 +288,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     // Shows the selected elements together while there are several, or the one element again.
     internal void UpdateMultipleElements()
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
 
         MultiElementEditSession? current = MultipleElements.Value;
         if (GetMultipleSelection() is not { } elements)
@@ -279,13 +314,18 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     // view shows, then the others in timeline order.
     private Element[]? GetMultipleSelection()
     {
-        if (!ShowsMultipleElements) return null;
+        if (!ShowsMultipleElements)
+            return null;
 
         ICoreList<Element> selected = _selection!.SelectedElements;
-        Element[] ordered = [.. selected.OrderBy(element => element.Start.Value).ThenBy(element => element.ZIndex.Value)];
-        Element first = _selection.SelectedObject.Value is Element selectedObject && selected.Contains(selectedObject)
-            ? selectedObject
-            : ordered[0];
+        Element[] ordered =
+        [
+            .. selected.OrderBy(element => element.Start.Value).ThenBy(element => element.ZIndex.Value),
+        ];
+        Element first =
+            _selection.SelectedObject.Value is Element selectedObject && selected.Contains(selectedObject)
+                ? selectedObject
+                : ordered[0];
         return [first, .. ordered.Where(element => element != first)];
     }
 
@@ -402,7 +442,10 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
 
     // Asks the view to scroll an object (and, when known, one of its properties) into view and
     // flash it.
-    public ReactiveCommand<(EngineObjectPropertyViewModel Item, IPropertyEditorContext? Property)> RevealRequested { get; } = new();
+    public ReactiveCommand<(
+        EngineObjectPropertyViewModel Item,
+        IPropertyEditorContext? Property
+    )> RevealRequested { get; } = new();
 
     // Expands and reveals the editor showing `target`, an object inside the shown element.
     // Returns false when the target is the element itself or not shown here.
@@ -415,8 +458,13 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
 
             if (!ShowsAllProperties.Value)
             {
-                IPropertyEditorContext? field = item.IsPartOfGroup.Value ? null : item.Fields.Find(target, propertyName);
-                if (field is not null || (ReferenceEquals(target, item.Model) && propertyName is null && !item.IsPartOfGroup.Value))
+                IPropertyEditorContext? field = item.IsPartOfGroup.Value
+                    ? null
+                    : item.Fields.Find(target, propertyName);
+                if (
+                    field is not null
+                    || (ReferenceEquals(target, item.Model) && propertyName is null && !item.IsPartOfGroup.Value)
+                )
                 {
                     RevealRequested.Execute((item, field));
                     return true;
@@ -427,7 +475,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             }
 
             // A search that hides the row ends.
-            if (item.FindPropertyEditor(target, propertyName, item.FindRows(SearchText.Value)) is null) SearchInput.Value = "";
+            if (item.FindPropertyEditor(target, propertyName, item.FindRows(SearchText.Value)) is null)
+                SearchInput.Value = "";
             item.IsExpanded.Value = true;
             RevealRequested.Execute((item, item.FindPropertyEditor(target, propertyName)));
             return true;
@@ -438,7 +487,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
 
     internal static bool IsWithin(CoreObject target, IHierarchical root)
     {
-        return (target as IHierarchical)?.EnumerateAncestors<IHierarchical>().Any(h => ReferenceEquals(h, root)) == true;
+        return (target as IHierarchical)?.EnumerateAncestors<IHierarchical>().Any(h => ReferenceEquals(h, root))
+            == true;
     }
 
     public void Dispose()
@@ -470,8 +520,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         _editorContext = null!;
     }
 
-    private static string? JoinNotes(string? locked, string? nothingInCommon)
-        => locked is null || nothingInCommon is null ? locked ?? nothingInCommon : $"{locked}\n{nothingInCommon}";
+    private static string? JoinNotes(string? locked, string? nothingInCommon) =>
+        locked is null || nothingInCommon is null ? locked ?? nothingInCommon : $"{locked}\n{nothingInCommon}";
 
     private static string ViewStateFile(Element element)
     {
@@ -578,7 +628,10 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         {
             if (tempFile is not null)
             {
-                try { File.Delete(tempFile); }
+                try
+                {
+                    File.Delete(tempFile);
+                }
                 catch { }
             }
             return false;
@@ -606,7 +659,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             s_viewStateCache[viewStateFile] = cached;
         }
 
-        if (cached.Length == 0) return;
+        if (cached.Length == 0)
+            return;
 
         JsonNode? json;
         try
@@ -647,9 +701,11 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             ShowsAllProperties.Value = showsAll;
 
         // A pinned tab comes back on its element, or unpinned when that element is gone.
-        if (ToolTabPin.WasPinned(json)
+        if (
+            ToolTabPin.WasPinned(json)
             && json.TryGetPropertyValueAsJsonValue(PinnedElementJsonKey, out Guid id)
-            && _editorContext.GetService<Scene>()?.FindById(id) is Element element)
+            && _editorContext.GetService<Scene>()?.FindById(id) is Element element
+        )
         {
             Element.Value = element;
             _pin.IsPinned.Value = true;

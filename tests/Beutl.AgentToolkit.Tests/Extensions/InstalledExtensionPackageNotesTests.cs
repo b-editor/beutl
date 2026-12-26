@@ -9,10 +9,18 @@ namespace Beutl.AgentToolkit.Tests.Extensions;
 public sealed class InstalledExtensionPackageNotesTests
 {
     private static readonly InstalledExtensionPackage s_psd = new(
-        "Beutl.Extensions.PsdTachie", "0.1.15", ["Beutl.Extensions.PsdTachie"], "it uses APIs this Beutl lacks");
+        "Beutl.Extensions.PsdTachie",
+        "0.1.15",
+        ["Beutl.Extensions.PsdTachie"],
+        "it uses APIs this Beutl lacks"
+    );
 
     private static readonly InstalledExtensionPackage s_lines = new(
-        "Focus.Lines.Package", "1.2.0", ["FocusLinesAssembly", "FocusLinesHelpers"], null);
+        "Focus.Lines.Package",
+        "1.2.0",
+        ["FocusLinesAssembly", "FocusLinesHelpers"],
+        null
+    );
 
     [Test]
     public void Find_counts_the_type_names_of_each_package_in_the_order_they_first_appear()
@@ -49,9 +57,23 @@ public sealed class InstalledExtensionPackageNotesTests
     {
         RecoveryIncident[] incidents =
         [
-            new("scene", "Scene", "a.belm", nameof(FallbackReason.TypeNotFound), "[FocusLinesAssembly]FocusLines.Graphics:FocusLinesDrawable", null),
+            new(
+                "scene",
+                "Scene",
+                "a.belm",
+                nameof(FallbackReason.TypeNotFound),
+                "[FocusLinesAssembly]FocusLines.Graphics:FocusLinesDrawable",
+                null
+            ),
             // Its type loaded and its saved values failed to read, which is not the package's doing.
-            new("scene", "Scene", "b.belm", nameof(FallbackReason.DeserializationFailed), "[FocusLinesAssembly]FocusLines.Graphics:FocusLinesDrawable", "bad value"),
+            new(
+                "scene",
+                "Scene",
+                "b.belm",
+                nameof(FallbackReason.DeserializationFailed),
+                "[FocusLinesAssembly]FocusLines.Graphics:FocusLinesDrawable",
+                "bad value"
+            ),
         ];
 
         var found = InstalledExtensionPackageNotes.FindUnresolved([s_psd, s_lines], incidents);
@@ -91,7 +113,9 @@ public sealed class InstalledExtensionPackageNotesTests
         var unreadable = new InstalledExtensionPackage("Beutl.Extensions.Unreadable", "2.0.0", [], "could not be read");
 
         var found = InstalledExtensionPackageNotes.Find(
-            [unreadable], ["[Beutl.Extensions.Unreadable]Beutl.Extensions.Unreadable:Thing"]);
+            [unreadable],
+            ["[Beutl.Extensions.Unreadable]Beutl.Extensions.Unreadable:Thing"]
+        );
 
         Assert.That(found, Is.EqualTo(new[] { (unreadable, 1) }));
     }
@@ -108,9 +132,13 @@ public sealed class InstalledExtensionPackageNotesTests
         string text = InstalledExtensionPackageNotes.Describe([(s_psd, 19), (s_lines, 1)]);
 
         // A package that did not load says why; one that loaded says that its types did not.
-        Assert.That(text, Is.EqualTo(
-            "Beutl.Extensions.PsdTachie 0.1.15 (19 object(s); it uses APIs this Beutl lacks); "
-            + "Focus.Lines.Package 1.2.0 (1 object(s); its types could not be loaded here: they may need the editor's UI types, "
-            + "or this version of the package may not have them)"));
+        Assert.That(
+            text,
+            Is.EqualTo(
+                "Beutl.Extensions.PsdTachie 0.1.15 (19 object(s); it uses APIs this Beutl lacks); "
+                    + "Focus.Lines.Package 1.2.0 (1 object(s); its types could not be loaded here: they may need the editor's UI types, "
+                    + "or this version of the package may not have them)"
+            )
+        );
     }
 }

@@ -29,14 +29,13 @@ public class GraphicsContextResourceTests
 
                 Assert.Multiple(() =>
                 {
-                    Assert.That(releaseCount, Is.Zero,
-                        "The isolated submission must not retire resources owned by the open batch.");
                     Assert.That(
-                        events.Count(static item => item == VulkanCommandPoolEvent.Submission),
-                        Is.EqualTo(1));
-                    Assert.That(
-                        events.Count(static item => item == VulkanCommandPoolEvent.FenceWait),
-                        Is.EqualTo(1));
+                        releaseCount,
+                        Is.Zero,
+                        "The isolated submission must not retire resources owned by the open batch."
+                    );
+                    Assert.That(events.Count(static item => item == VulkanCommandPoolEvent.Submission), Is.EqualTo(1));
+                    Assert.That(events.Count(static item => item == VulkanCommandPoolEvent.FenceWait), Is.EqualTo(1));
                 });
 
                 vulkanContext.FlushCommands(waitForCompletion: true);
@@ -45,12 +44,8 @@ public class GraphicsContextResourceTests
             Assert.Multiple(() =>
             {
                 Assert.That(releaseCount, Is.EqualTo(1));
-                Assert.That(
-                    events.Count(static item => item == VulkanCommandPoolEvent.Submission),
-                    Is.EqualTo(2));
-                Assert.That(
-                    events.Count(static item => item == VulkanCommandPoolEvent.FenceWait),
-                    Is.EqualTo(2));
+                Assert.That(events.Count(static item => item == VulkanCommandPoolEvent.Submission), Is.EqualTo(2));
+                Assert.That(events.Count(static item => item == VulkanCommandPoolEvent.FenceWait), Is.EqualTo(2));
             });
         });
     }
@@ -65,7 +60,9 @@ public class GraphicsContextResourceTests
         {
             vulkanContext.WaitIdle();
             int? releasedOn = null;
-            var other = new Thread(() => vulkanContext.DeferRelease(() => releasedOn = Environment.CurrentManagedThreadId));
+            var other = new Thread(() =>
+                vulkanContext.DeferRelease(() => releasedOn = Environment.CurrentManagedThreadId)
+            );
             other.Start();
             other.Join();
 
@@ -169,9 +166,10 @@ public class GraphicsContextResourceTests
                 DrawAndRelease(other, waitForDraw: false);
             }
 
-            Assert.That(flushes, other is CompositeContext
-                ? Is.Empty
-                : Is.EqualTo(new[] { ImmediateCanvasFlushKind.TextureRelease }));
+            Assert.That(
+                flushes,
+                other is CompositeContext ? Is.Empty : Is.EqualTo(new[] { ImmediateCanvasFlushKind.TextureRelease })
+            );
         });
 
         // The flush runs the release the texture deferred, which is where it waits for Skia.
@@ -253,7 +251,8 @@ public class GraphicsContextResourceTests
             using var buffer = ctx.CreateBuffer(
                 size,
                 BufferUsage.UniformBuffer | BufferUsage.TransferDestination,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
 
             Assert.That(buffer.Size, Is.EqualTo(size));
             buffer.Upload<int>(payload);
@@ -324,22 +323,13 @@ public class GraphicsContextResourceTests
             byte[] fragmentSpirv = compiler.CompileToSpirv(fragmentSource, ShaderStage.Fragment);
 
             using ITexture2D color = ctx.CreateTexture2D(8, 8, TextureFormat.RGBA8Unorm);
-            using IRenderPass3D renderPass = ctx.CreateRenderPass3D(
-                [TextureFormat.RGBA8Unorm],
-                depthFormat: null);
-            using IFramebuffer3D framebuffer = ctx.CreateFramebuffer3D(
-                renderPass,
-                [color],
-                depthTexture: null);
+            using IRenderPass3D renderPass = ctx.CreateRenderPass3D([TextureFormat.RGBA8Unorm], depthFormat: null);
+            using IFramebuffer3D framebuffer = ctx.CreateFramebuffer3D(renderPass, [color], depthTexture: null);
 
             Assert.That(
-                () => ctx.CreatePipeline3D(
-                    renderPass,
-                    vertexSpirv,
-                    fragmentSpirv,
-                    [],
-                    VertexInputDescription.Empty),
-                Throws.ArgumentException.With.Message.Contains("depth attachment"));
+                () => ctx.CreatePipeline3D(renderPass, vertexSpirv, fragmentSpirv, [], VertexInputDescription.Empty),
+                Throws.ArgumentException.With.Message.Contains("depth attachment")
+            );
 
             using IPipeline3D pipeline = ctx.CreatePipeline3D(
                 renderPass,
@@ -347,7 +337,8 @@ public class GraphicsContextResourceTests
                 fragmentSpirv,
                 [],
                 VertexInputDescription.Empty,
-                PipelineOptions.Fullscreen);
+                PipelineOptions.Fullscreen
+            );
 
             renderPass.Begin(framebuffer, [default]);
             renderPass.BindPipeline(pipeline);

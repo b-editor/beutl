@@ -26,7 +26,10 @@ public class PagePaintOrderTests
                            "attributes": [[], [], [3, 4], [3, 5], [3, 6]] },
                 "layout": { "nodeIndex": [0, 1, 2, 3, 4], "paintOrders": [1, 1, 4, 3, 0] } } ] }
             """,
-            "a", "b", "c");
+            "a",
+            "b",
+            "c"
+        );
 
         Assert.That(facts.Select(f => (f.Id, f.PaintOrder)), Is.EqualTo(new[] { ("b", 1), ("a", 2), ("c", 0) }));
     }
@@ -44,9 +47,15 @@ public class PagePaintOrderTests
                            "attributes": [[], [], [3, 4], [3, 5], [3, 6]] },
                 "layout": { "nodeIndex": [0, 1, 2, 3], "paintOrders": [1, 1, 1, 1] } } ] }
             """,
-            "first", "second", "gone");
+            "first",
+            "second",
+            "gone"
+        );
 
-        Assert.That(facts.Select(f => (f.Id, f.PaintOrder)), Is.EqualTo(new[] { ("first", 1), ("second", 2), ("gone", 0) }));
+        Assert.That(
+            facts.Select(f => (f.Id, f.PaintOrder)),
+            Is.EqualTo(new[] { ("first", 1), ("second", 2), ("gone", 0) })
+        );
     }
 
     [Test]
@@ -59,7 +68,10 @@ public class PagePaintOrderTests
                 "nodes": { "parentIndex": [-1, 0, 0, 0], "attributes": [[], [2, 5], [2, 3], [2, 4]] },
                 "layout": { "nodeIndex": [0, 1, 2, 3], "paintOrders": [1, 2, 2, 2] } } ] }
             """,
-            "first", "second", "third");
+            "first",
+            "second",
+            "third"
+        );
 
         // "third" is the first div of the document here, then "first", then "second".
         Assert.That(facts.Select(f => f.Id), Is.EqualTo(new[] { "third", "first", "second" }));
@@ -76,7 +88,9 @@ public class PagePaintOrderTests
                 "nodes": { "parentIndex": [-1, 0, 1, 0], "attributes": [[], [3, 4], [], [3, 5]] },
                 "layout": { "nodeIndex": [0, 2, 3], "paintOrders": [1, 5, 3] } } ] }
             """,
-            "a", "b");
+            "a",
+            "b"
+        );
 
         Assert.That(facts.Select(f => (f.Id, f.PaintOrder)), Is.EqualTo(new[] { ("b", 1), ("a", 2) }));
     }
@@ -90,7 +104,9 @@ public class PagePaintOrderTests
               "documents": [ { "nodes": { "parentIndex": [-1, 0], "attributes": [[], [2, 3]] },
                                "layout": { "nodeIndex": [0, 1], "paintOrders": [1, 2] } } ] }
             """,
-            "a", "missing");
+            "a",
+            "missing"
+        );
 
         Assert.That(facts.Select(f => f.Id), Is.EqualTo(new[] { "a" }));
     }

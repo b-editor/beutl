@@ -1,5 +1,4 @@
-﻿
-namespace Beutl;
+﻿namespace Beutl;
 
 // A property's expression slot holds at most a node-port expression over a user expression over keyframes, each
 // keeping the one below it as its Replaced.
@@ -9,7 +8,8 @@ internal static class ExpressionChain
     {
         for (IExpression? expression = chain; expression != null; expression = expression.Replaced)
         {
-            if (expression is IKeyFrameExpression) return expression;
+            if (expression is IKeyFrameExpression)
+                return expression;
         }
 
         return null;
@@ -18,8 +18,10 @@ internal static class ExpressionChain
     // The chain with keyFrames, or none, at its bottom. An expression that cannot keep another one ends the chain.
     public static IExpression<T>? WithKeyFrames<T>(IExpression<T>? chain, IExpression<T>? keyFrames)
     {
-        if (chain is null or IKeyFrameExpression) return keyFrames;
-        if (chain is not IReplacingExpression<T> replacing) return chain;
+        if (chain is null or IKeyFrameExpression)
+            return keyFrames;
+        if (chain is not IReplacingExpression<T> replacing)
+            return chain;
 
         IExpression<T>? below = WithKeyFrames(chain.Replaced, keyFrames);
         return ReferenceEquals(below, chain.Replaced) ? chain : replacing.WithReplaced(below);

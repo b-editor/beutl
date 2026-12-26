@@ -76,16 +76,14 @@ public partial class ExpressionNode : GraphNode
 
     private static ScriptOptions CreateScriptOptions()
     {
-        return ScriptOptions.Default
-            .AddReferences(
+        return ScriptOptions
+            .Default.AddReferences(
                 typeof(object).Assembly,
                 typeof(Math).Assembly,
                 typeof(Enumerable).Assembly,
-                typeof(ExpressionNodeGlobals).Assembly)
-            .AddImports(
-                "System",
-                "System.Linq",
-                "System.Collections.Generic");
+                typeof(ExpressionNodeGlobals).Assembly
+            )
+            .AddImports("System", "System.Linq", "System.Collections.Generic");
     }
 
     private sealed class ExpressionNodeState
@@ -104,10 +102,7 @@ public partial class ExpressionNode : GraphNode
 
             try
             {
-                var script = CSharpScript.Create<object>(
-                    expression,
-                    options,
-                    typeof(ExpressionNodeGlobals));
+                var script = CSharpScript.Create<object>(expression, options, typeof(ExpressionNodeGlobals));
                 var errors = SynchronousScriptCompiler.GetErrors(script);
 
                 if (errors.Count > 0)

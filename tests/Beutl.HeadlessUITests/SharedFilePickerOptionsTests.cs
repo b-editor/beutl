@@ -14,8 +14,7 @@ public sealed class SharedFilePickerOptionsTests
         var second = new Mock<IStorageFile>(MockBehavior.Strict);
         first.Setup(file => file.Dispose()).Throws(new IOException("release failed"));
         second.Setup(file => file.Dispose());
-        IDisposable ownership = SharedFilePickerOptions.OwnStorageFiles(
-            [first.Object, second.Object]);
+        IDisposable ownership = SharedFilePickerOptions.OwnStorageFiles([first.Object, second.Object]);
 
         Assert.DoesNotThrow(ownership.Dispose);
         Assert.DoesNotThrow(ownership.Dispose);

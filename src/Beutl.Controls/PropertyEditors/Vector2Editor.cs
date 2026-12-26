@@ -1,10 +1,8 @@
 ﻿using System.Numerics;
 using System.Reactive.Linq;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
-
 using Beutl.Extensibility;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -15,12 +13,14 @@ public class Vector2Editor<TElement> : Vector2Editor, IValueEditorControl<(TElem
     public static readonly DirectProperty<Vector2Editor<TElement>, TElement> FirstValueProperty =
         Vector4Editor<TElement>.FirstValueProperty.AddOwner<Vector2Editor<TElement>>(
             o => o.FirstValue,
-            (o, v) => o.FirstValue = v);
+            (o, v) => o.FirstValue = v
+        );
 
     public static readonly DirectProperty<Vector2Editor<TElement>, TElement> SecondValueProperty =
         Vector4Editor<TElement>.SecondValueProperty.AddOwner<Vector2Editor<TElement>>(
             o => o.SecondValue,
-            (o, v) => o.SecondValue = v);
+            (o, v) => o.SecondValue = v
+        );
 
     public static readonly StyledProperty<TElement> LargeChangeProperty =
         Vector4Editor<TElement>.LargeChangeProperty.AddOwner<Vector2Editor<TElement>>();
@@ -35,8 +35,9 @@ public class Vector2Editor<TElement> : Vector2Editor, IValueEditorControl<(TElem
         Values = _values = new NumberVectorValues<TElement>(
             this,
             [FirstValueProperty, SecondValueProperty],
-            static (n, o, routedEvent) => new PropertyEditorValueChangedEventArgs<(TElement, TElement)>(
-                (n[0], n[1]), (o[0], o[1]), routedEvent));
+            static (n, o, routedEvent) =>
+                new PropertyEditorValueChangedEventArgs<(TElement, TElement)>((n[0], n[1]), (o[0], o[1]), routedEvent)
+        );
         FirstHeader = "0";
         SecondHeader = "0";
     }
@@ -75,13 +76,12 @@ public class Vector2Editor<TElement> : Vector2Editor, IValueEditorControl<(TElem
                 BindComponent(FirstValueProperty, context.EditValue.Select(v => v.Item1), connection);
                 BindComponent(SecondValueProperty, context.EditValue.Select(v => v.Item2), connection);
             },
-            value => (FirstValue, SecondValue) = value);
+            value => (FirstValue, SecondValue) = value
+        );
     }
 }
 
-[PseudoClasses(
-    ":focus-any-textbox", ":focus-1st-textbox", ":focus-2nd-textbox",
-    ":border-pointerover", ":uniform")]
+[PseudoClasses(":focus-any-textbox", ":focus-1st-textbox", ":focus-2nd-textbox", ":border-pointerover", ":uniform")]
 [TemplatePart("PART_InnerFirstTextBox", typeof(TextBox))]
 [TemplatePart("PART_InnerSecondTextBox", typeof(TextBox))]
 [TemplatePart("PART_HeaderFirstTextBlock", typeof(TextBlock))]
@@ -90,19 +90,13 @@ public class Vector2Editor<TElement> : Vector2Editor, IValueEditorControl<(TElem
 public partial class Vector2Editor : VectorEditorBase
 {
     public static readonly DirectProperty<Vector2Editor, string> FirstTextProperty =
-        Vector4Editor.FirstTextProperty.AddOwner<Vector2Editor>(
-            o => o.FirstText,
-            (o, v) => o.FirstText = v);
+        Vector4Editor.FirstTextProperty.AddOwner<Vector2Editor>(o => o.FirstText, (o, v) => o.FirstText = v);
 
     public static readonly DirectProperty<Vector2Editor, string> SecondTextProperty =
-        Vector4Editor.SecondTextProperty.AddOwner<Vector2Editor>(
-            o => o.SecondText,
-            (o, v) => o.SecondText = v);
+        Vector4Editor.SecondTextProperty.AddOwner<Vector2Editor>(o => o.SecondText, (o, v) => o.SecondText = v);
 
     public Vector2Editor()
-        : base([FirstTextProperty, SecondTextProperty], IsUniformProperty, componentHeaders: true)
-    {
-    }
+        : base([FirstTextProperty, SecondTextProperty], IsUniformProperty, componentHeaders: true) { }
 
     public string FirstText
     {

@@ -71,27 +71,29 @@ internal sealed class ShadowManager : IDisposable
 
     internal int CubeFaceSize { get; private set; }
 
-    internal static int GetShadowMapSize(ShadowResolution resolution) => resolution switch
-    {
-        ShadowResolution.Low => ShadowPass.DefaultShadowMapSize / 2,
-        ShadowResolution.High => ShadowPass.DefaultShadowMapSize * 2,
-        _ => ShadowPass.DefaultShadowMapSize,
-    };
+    internal static int GetShadowMapSize(ShadowResolution resolution) =>
+        resolution switch
+        {
+            ShadowResolution.Low => ShadowPass.DefaultShadowMapSize / 2,
+            ShadowResolution.High => ShadowPass.DefaultShadowMapSize * 2,
+            _ => ShadowPass.DefaultShadowMapSize,
+        };
 
-    internal static int GetCubeFaceSize(ShadowResolution resolution) => resolution switch
-    {
-        ShadowResolution.Low => PointShadowPass.DefaultCubeFaceSize / 2,
-        ShadowResolution.High => PointShadowPass.DefaultCubeFaceSize * 2,
-        _ => PointShadowPass.DefaultCubeFaceSize,
-    };
+    internal static int GetCubeFaceSize(ShadowResolution resolution) =>
+        resolution switch
+        {
+            ShadowResolution.Low => PointShadowPass.DefaultCubeFaceSize / 2,
+            ShadowResolution.High => PointShadowPass.DefaultCubeFaceSize * 2,
+            _ => PointShadowPass.DefaultCubeFaceSize,
+        };
 
-    internal static float SanitizeSoftness(float softness)
-        => float.IsFinite(softness) ? Math.Clamp(softness, 0f, 20f) : 1f;
+    internal static float SanitizeSoftness(float softness) =>
+        float.IsFinite(softness) ? Math.Clamp(softness, 0f, 20f) : 1f;
 
     // A device that cannot attach the standard size is refused before it gets here. A limit of zero or less means
     // that the device reported none.
-    internal static int ClampToDeviceLimit(int size, int reportedLimit, int standardSize)
-        => reportedLimit <= 0 ? size : Math.Min(size, Math.Max(reportedLimit, standardSize));
+    internal static int ClampToDeviceLimit(int size, int reportedLimit, int standardSize) =>
+        reportedLimit <= 0 ? size : Math.Min(size, Math.Max(reportedLimit, standardSize));
 
     /// <summary>
     /// Initializes the shadow manager.
@@ -123,7 +125,12 @@ internal sealed class ShadowManager : IDisposable
     }
 
     private static void EnsureSize(
-        ShadowResolution resolution, int size, int currentSize, ref ShadowResolution? failed, Action<int> replace)
+        ShadowResolution resolution,
+        int size,
+        int currentSize,
+        ref ShadowResolution? failed,
+        Action<int> replace
+    )
     {
         if (failed != resolution)
             failed = null;
@@ -138,7 +145,11 @@ internal sealed class ShadowManager : IDisposable
         {
             failed = resolution;
             s_logger.LogWarning(
-                ex, "Failed to make {Size} px shadow maps. Keeping the {CurrentSize} px ones.", size, currentSize);
+                ex,
+                "Failed to make {Size} px shadow maps. Keeping the {CurrentSize} px ones.",
+                size,
+                currentSize
+            );
         }
     }
 
@@ -199,7 +210,8 @@ internal sealed class ShadowManager : IDisposable
         IReadOnlyList<Light3D.Resource> lights,
         IReadOnlyList<Object3D.Resource> objects,
         Vector3 sceneCenter,
-        float sceneRadius)
+        float sceneRadius
+    )
     {
         var lightToShadowIndex = new Dictionary<int, int>();
         _activeShadowCount2D = 0;
@@ -209,7 +221,11 @@ internal sealed class ShadowManager : IDisposable
 
         int shadowInfoIndex = 0;
 
-        for (int lightIndex = 0; lightIndex < lights.Count && shadowInfoIndex < ShadowInfoArray.MaxShadows; lightIndex++)
+        for (
+            int lightIndex = 0;
+            lightIndex < lights.Count && shadowInfoIndex < ShadowInfoArray.MaxShadows;
+            lightIndex++
+        )
         {
             var light = lights[lightIndex];
 
@@ -271,7 +287,8 @@ internal sealed class ShadowManager : IDisposable
         DirectionalLight3D.Resource light,
         IReadOnlyList<Object3D.Resource> objects,
         Vector3 sceneCenter,
-        float sceneRadius)
+        float sceneRadius
+    )
     {
         var shadowPass = _shadowPass2D!;
         shadowPass.SetupForDirectionalLight(light, sceneCenter, sceneRadius);
@@ -281,13 +298,11 @@ internal sealed class ShadowManager : IDisposable
         {
             LightViewProjection = shadowPass.LightViewProjection,
             LightPosition = Vector3.Zero, // Not used for directional
-            FarPlane = light.ShadowDistance
+            FarPlane = light.ShadowDistance,
         };
     }
 
-    private ShadowInfo RenderSpotLightShadow(
-        SpotLight3D.Resource light,
-        IReadOnlyList<Object3D.Resource> objects)
+    private ShadowInfo RenderSpotLightShadow(SpotLight3D.Resource light, IReadOnlyList<Object3D.Resource> objects)
     {
         var shadowPass = _shadowPass2D!;
         shadowPass.SetupForSpotLight(light);
@@ -297,7 +312,7 @@ internal sealed class ShadowManager : IDisposable
         {
             LightViewProjection = shadowPass.LightViewProjection,
             LightPosition = light.Position,
-            FarPlane = light.Range
+            FarPlane = light.Range,
         };
     }
 
@@ -313,9 +328,7 @@ internal sealed class ShadowManager : IDisposable
         }
     }
 
-    private ShadowInfo RenderPointLightShadow(
-        PointLight3D.Resource light,
-        IReadOnlyList<Object3D.Resource> objects)
+    private ShadowInfo RenderPointLightShadow(PointLight3D.Resource light, IReadOnlyList<Object3D.Resource> objects)
     {
         var shadowPass = _pointShadowPasses[_activeShadowCountCube];
         shadowPass.SetupForPointLight(light);
@@ -330,7 +343,12 @@ internal sealed class ShadowManager : IDisposable
                 var faceTexture = faceTextures[faceIndex];
                 if (faceTexture != null)
                 {
-                    _context.CopyTextureToCubeArrayFace(faceTexture, _shadowMapCubeArray, _activeShadowCountCube, faceIndex);
+                    _context.CopyTextureToCubeArrayFace(
+                        faceTexture,
+                        _shadowMapCubeArray,
+                        _activeShadowCountCube,
+                        faceIndex
+                    );
                 }
             }
         }
@@ -339,7 +357,7 @@ internal sealed class ShadowManager : IDisposable
         {
             LightViewProjection = Matrix4x4.Identity, // Not used for point lights
             LightPosition = light.Position,
-            FarPlane = light.Range
+            FarPlane = light.Range,
         };
     }
 
@@ -348,11 +366,7 @@ internal sealed class ShadowManager : IDisposable
     /// </summary>
     public ShadowUBO GetShadowUBO()
     {
-        var ubo = new ShadowUBO
-        {
-            ShadowCount2D = _activeShadowCount2D,
-            ShadowCountCube = _activeShadowCountCube
-        };
+        var ubo = new ShadowUBO { ShadowCount2D = _activeShadowCount2D, ShadowCountCube = _activeShadowCountCube };
 
         for (int i = 0; i < ShadowInfoArray.MaxShadows; i++)
         {
@@ -364,10 +378,10 @@ internal sealed class ShadowManager : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
-        RenderNode3D.DisposeResources([_shadowPass2D, .. _pointShadowPasses,
-            _shadowMapArray, _shadowMapCubeArray]);
+        RenderNode3D.DisposeResources([_shadowPass2D, .. _pointShadowPasses, _shadowMapArray, _shadowMapCubeArray]);
     }
 }

@@ -20,7 +20,10 @@ public class HtmlLongTemporaryFolderCefTests
         CefTestEnvironment.RequireRenderer();
         IgnoreOnWindows();
 
-        string root = Path.Combine(Path.GetTempPath(), "bt-long-" + Guid.NewGuid().ToString("N")[..8] + "-" + new string('x', 60));
+        string root = Path.Combine(
+            Path.GetTempPath(),
+            "bt-long-" + Guid.NewGuid().ToString("N")[..8] + "-" + new string('x', 60)
+        );
 
         await OpenAndDrawAsync(root);
     }
@@ -28,7 +31,9 @@ public class HtmlLongTemporaryFolderCefTests
     [TestCase(LongestFolderChromiumFitsIn)]
     [TestCase(LongestFolderChromiumFitsIn + 1)]
     [TestCase(150)]
-    public async Task A_page_opens_and_draws_where_the_temporary_folder_is_at_the_limit_of_Chromiums_own_socket(int length)
+    public async Task A_page_opens_and_draws_where_the_temporary_folder_is_at_the_limit_of_Chromiums_own_socket(
+        int length
+    )
     {
         CefTestEnvironment.RequireRenderer();
         if (!OperatingSystem.IsLinux())
@@ -62,14 +67,16 @@ public class HtmlLongTemporaryFolderCefTests
             using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
             var client = new HtmlWorkerClient(process);
 
-            await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions
-            {
-                RootDirectory = CefTestEnvironment.PageFolder("seek-box"),
-                Width = 640,
-                Height = 360,
-                ReadyTimeout = TimeSpan.FromSeconds(20),
-                FrameTimeout = TimeSpan.FromSeconds(20),
-            });
+            await using HtmlPage page = await client.OpenPageAsync(
+                new HtmlPageOptions
+                {
+                    RootDirectory = CefTestEnvironment.PageFolder("seek-box"),
+                    Width = 640,
+                    Height = 360,
+                    ReadyTimeout = TimeSpan.FromSeconds(20),
+                    FrameTimeout = TimeSpan.FromSeconds(20),
+                }
+            );
             using HtmlPageFrame frame = await page.RenderAsync(0.5);
 
             // The red box, 100 by 100, is at 200 pixels per second.

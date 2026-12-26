@@ -21,10 +21,8 @@ internal sealed partial class RenderRequestExecutor
 
     public RenderExecutionStatistics Statistics { get; private set; }
 
-    internal static Rect GetDirectFilterLayerBounds(
-        Rect replayedInputBounds,
-        Rect? materializedRasterBounds = null)
-        => materializedRasterBounds ?? replayedInputBounds;
+    internal static Rect GetDirectFilterLayerBounds(Rect replayedInputBounds, Rect? materializedRasterBounds = null) =>
+        materializedRasterBounds ?? replayedInputBounds;
 
     public RenderRequestExecutor(
         RenderTargetLeaseSession targets,
@@ -33,7 +31,8 @@ internal sealed partial class RenderRequestExecutor
         ShaderBackendPreference shaderBackendPreference = ShaderBackendPreference.Auto,
         ProgramCache<ShaderGraphPipeline>? graphProgramCache = null,
         CancellationToken cancellationToken = default,
-        ShaderGraphImagePool? shaderGraphImages = null)
+        ShaderGraphImagePool? shaderGraphImages = null
+    )
     {
         _targets = targets ?? throw new ArgumentNullException(nameof(targets));
         _programCache = programCache;
@@ -50,7 +49,8 @@ internal sealed partial class RenderRequestExecutor
         RenderTargetLeaseSession targets,
         RenderProgramCaches programCaches,
         ShaderBackendPreference shaderBackendPreference = ShaderBackendPreference.Auto,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
         : this(
             targets,
             programCaches.Sksl,
@@ -58,7 +58,8 @@ internal sealed partial class RenderRequestExecutor
             shaderBackendPreference,
             programCaches.ShaderGraph,
             cancellationToken,
-            programCaches.ShaderGraphImages)
+            programCaches.ShaderGraphImages
+        )
     {
         _familyProgramCaches = programCaches;
     }
@@ -68,7 +69,8 @@ internal sealed partial class RenderRequestExecutor
         ImmediateCanvas destination,
         Action? finalizeOutput = null,
         Rect? replayBounds = null,
-        Action? finalizeExternalResources = null)
+        Action? finalizeExternalResources = null
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(destination);
@@ -86,13 +88,16 @@ internal sealed partial class RenderRequestExecutor
             ? SpirvShaderProgramCache.Create()
             : null;
         ProgramCache<ShaderGraphPipeline>? localGraphProgramCache = _graphProgramCache is null
-            ? ShaderGraphPipeline.CreateCache() : null;
+            ? ShaderGraphPipeline.CreateCache()
+            : null;
         // Borrows the executor's caches; only the local ones are disposed below.
-        var familyProgramCaches = _familyProgramCaches ?? new RenderProgramCaches(
-            _programCache ?? localProgramCache!,
-            _spirvProgramCache ?? localSpirvProgramCache!,
-            _graphProgramCache ?? localGraphProgramCache!,
-            _shaderGraphImages);
+        var familyProgramCaches = _familyProgramCaches
+            ?? new RenderProgramCaches(
+                _programCache ?? localProgramCache!,
+                _spirvProgramCache ?? localSpirvProgramCache!,
+                _graphProgramCache ?? localGraphProgramCache!,
+                _shaderGraphImages
+            );
         var frames = new List<RenderRequestExecutionState>();
         var cleanupFailures = new List<Exception>();
         ExceptionDispatchInfo? primaryFailure = null;
@@ -110,7 +115,8 @@ internal sealed partial class RenderRequestExecutor
                 frames,
                 cleanupFailures,
                 ref nestedRootAcquisitions,
-                ref nestedPreviewDropObserved);
+                ref nestedPreviewDropObserved
+            );
         }
         catch (FamilyExecutionException ex)
         {
@@ -167,7 +173,8 @@ internal sealed partial class RenderRequestExecutor
         Action? finalizeExternalResources,
         RenderRequestOwner owner,
         List<Exception> cleanupFailures,
-        ref ExceptionDispatchInfo? primaryFailure)
+        ref ExceptionDispatchInfo? primaryFailure
+    )
     {
         if (finalizeExternalResources is not null)
         {
@@ -185,8 +192,7 @@ internal sealed partial class RenderRequestExecutor
                 foreach (Exception failure in externalCleanupFailures)
                 {
                     firstExternalCleanupFailure ??= failure;
-                    bool alreadyRecorded = cleanupFailures.Any(
-                        existing => ReferenceEquals(existing, failure));
+                    bool alreadyRecorded = cleanupFailures.Any(existing => ReferenceEquals(existing, failure));
                     CleanupFailures.Append(cleanupFailures, failure);
                     if (!alreadyRecorded)
                         owner.RecordCleanupFailure(failure);
@@ -202,7 +208,8 @@ internal sealed partial class RenderRequestExecutor
 
     private static void DisposeLocalProgramCache<TProgram>(
         ProgramCache<TProgram>? localProgramCache,
-        List<Exception> cleanupFailures)
+        List<Exception> cleanupFailures
+    )
         where TProgram : class, IDisposable
     {
         if (localProgramCache is not null)
@@ -221,7 +228,8 @@ internal sealed partial class RenderRequestExecutor
     private static void DrainOwnerCleanup(
         RenderRequestOwner owner,
         List<Exception> cleanupFailures,
-        ref ExceptionDispatchInfo? primaryFailure)
+        ref ExceptionDispatchInfo? primaryFailure
+    )
     {
         EnsureOwnerPrimary(owner, primaryFailure?.SourceException);
         int ownerCleanupStart = owner.CleanupFailures.Length;
@@ -241,7 +249,8 @@ internal sealed partial class RenderRequestExecutor
     private static void PublishFamilyOutputs(
         List<RenderRequestExecutionState> frames,
         List<Exception> cleanupFailures,
-        ref ExceptionDispatchInfo? primaryFailure)
+        ref ExceptionDispatchInfo? primaryFailure
+    )
     {
         if (primaryFailure is null)
         {
@@ -260,8 +269,7 @@ internal sealed partial class RenderRequestExecutor
         {
             try
             {
-                IReadOnlyList<Exception> publicationCleanupFailures =
-                    PublishCacheCapturesAtomically(frames);
+                IReadOnlyList<Exception> publicationCleanupFailures = PublishCacheCapturesAtomically(frames);
                 foreach (Exception failure in publicationCleanupFailures)
                 {
                     cleanupFailures.Add(failure);
@@ -287,7 +295,8 @@ internal sealed partial class RenderRequestExecutor
     private static void RejectUnpublishedCaptures(
         List<RenderRequestExecutionState> frames,
         List<Exception> cleanupFailures,
-        ref ExceptionDispatchInfo? primaryFailure)
+        ref ExceptionDispatchInfo? primaryFailure
+    )
     {
         foreach (RenderRequestExecutionState state in frames)
         {
@@ -313,13 +322,13 @@ internal sealed partial class RenderRequestExecutor
     private static void RecordCleanupFailure(
         ICollection<Exception> cleanupFailures,
         ref ExceptionDispatchInfo? primaryFailure,
-        Exception exception)
+        Exception exception
+    )
     {
         CleanupFailures.Append(cleanupFailures, exception);
         primaryFailure ??= ExceptionDispatchInfo.Capture(
-            exception is AggregateException aggregate
-                ? aggregate.Flatten().InnerExceptions[0]
-                : exception);
+            exception is AggregateException aggregate ? aggregate.Flatten().InnerExceptions[0] : exception
+        );
     }
 
     private sealed partial class RenderRequestExecutionState : IDisposable
@@ -343,18 +352,20 @@ internal sealed partial class RenderRequestExecutor
         private readonly DrawableBrushMaterializer _drawableBrushMaterializer;
         private Dictionary<RenderFragmentId, Rect>? _resolvedExecutionDomains;
         private Dictionary<RenderFragmentReference, bool>? _ownTargetReaders;
-        private readonly Dictionary<RenderFragmentReference, IReadOnlyList<MaterializedRenderValue>> _values =
-            new(ReferenceEqualityComparer.Instance);
-        private readonly HashSet<MaterializedRenderValue> _ownedValues =
-            new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<RenderFragmentReference, IReadOnlyList<MaterializedRenderValue>> _values = new(
+            ReferenceEqualityComparer.Instance
+        );
+        private readonly HashSet<MaterializedRenderValue> _ownedValues = new(ReferenceEqualityComparer.Instance);
         private HashSet<MaterializedRenderValue>? _cacheCaptureValues;
-        private readonly Dictionary<MaterializedRenderValue, int> _valueReferences =
-            new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<MaterializedRenderValue, int> _valueReferences = new(
+            ReferenceEqualityComparer.Instance
+        );
         private static readonly IReadOnlyList<MaterializedRenderValue> s_suppressedCacheCapture = [];
         private readonly IReadOnlyList<MaterializedRenderValue>?[] _cacheCaptures;
         private List<(IBuiltInBackdropCaptureSink Sink, MaterializedRenderValue Value)>? _backdropCaptures;
         private List<PendingBackdropPublication>? _pendingBackdropPublications;
         private List<ImmediateCanvas>? _backdropSources;
+
         // Execution views share their source's canvas, so exclusions follow the drawing surface.
         private HashSet<SKCanvas>? _excludedBackdropSources;
         private int _shaderRunExecutions;
@@ -384,7 +395,8 @@ internal sealed partial class RenderRequestExecutor
             RenderProgramCaches programCaches,
             ShaderBackendPreference shaderBackendPreference,
             CancellationToken cancellationToken,
-            Func<RenderNode, object?, object, Rect, float, RenderTargetImageLease> renderDependency)
+            Func<RenderNode, object?, object, Rect, float, RenderTargetImageLease> renderDependency
+        )
         {
             _renderDependency = renderDependency;
             _cancellationToken = cancellationToken;
@@ -406,9 +418,10 @@ internal sealed partial class RenderRequestExecutor
             _programCaches = programCaches;
             _shaderBackendPreference = shaderBackendPreference;
             _drawableBrushMaterializer = MaterializeDrawableBrush;
-            _cacheCaptures = cacheResolution.MissCaptureCount == 0
-                ? []
-                : new IReadOnlyList<MaterializedRenderValue>?[cacheResolution.Decisions.Length];
+            _cacheCaptures =
+                cacheResolution.MissCaptureCount == 0
+                    ? []
+                    : new IReadOnlyList<MaterializedRenderValue>?[cacheResolution.Decisions.Length];
 
             ImmutableArray<TargetScopePlan> scopes = targetDependencies.Scopes;
             for (int index = 0; index < scopes.Length; index++)
@@ -416,24 +429,24 @@ internal sealed partial class RenderRequestExecutor
                 TargetScopePlan scope = scopes[index];
                 if (scope.Id.Value != index + 1)
                 {
-                    throw new InvalidOperationException(
-                        "Target-scope IDs must be dense and match their plan order.");
+                    throw new InvalidOperationException("Target-scope IDs must be dense and match their plan order.");
                 }
                 if (scope.OwnerFragmentId is not { } owner)
                     continue;
 
                 RenderFragmentReference fragment = graph.GetFragment(owner);
-                if (scope.ResolvedDomain is { } domain
-                    && fragment.Payload is TargetLayerScopeRenderFragmentPayload
-                    {
-                        Region.Kind: TargetRegionKind.Full,
-                    })
+                if (
+                    scope.ResolvedDomain is { } domain
+                    && fragment.Payload is TargetLayerScopeRenderFragmentPayload { Region.Kind: TargetRegionKind.Full }
+                )
                 {
                     AddResolvedDomain(ref _resolvedExecutionDomains, owner, domain);
                 }
-                if (fragment.Kind == RenderFragmentKind.TargetScope
+                if (
+                    fragment.Kind == RenderFragmentKind.TargetScope
                     && scope.ParentId is { } parentId
-                    && GetScope(scopes, parentId).ResolvedDomain is { } parentDomain)
+                    && GetScope(scopes, parentId).ResolvedDomain is { } parentDomain
+                )
                 {
                     AddResolvedDomain(ref _resolvedExecutionDomains, owner, parentDomain);
                 }
@@ -442,11 +455,11 @@ internal sealed partial class RenderRequestExecutor
             foreach (TargetDependencyStep step in targetDependencies.Steps)
             {
                 RenderFragmentReference fragment = graph.GetFragment(step.FragmentId);
-                if (fragment.Payload is TargetCommandRenderFragmentPayload
-                    {
-                        Description.AffectedRegion.Kind: TargetRegionKind.Full,
-                    }
-                    && GetScope(scopes, step.ScopeId).ResolvedDomain is { } domain)
+                if (
+                    fragment.Payload
+                        is TargetCommandRenderFragmentPayload { Description.AffectedRegion.Kind: TargetRegionKind.Full }
+                    && GetScope(scopes, step.ScopeId).ResolvedDomain is { } domain
+                )
                 {
                     AddResolvedDomain(ref _resolvedExecutionDomains, step.FragmentId, domain);
                 }
@@ -469,11 +482,10 @@ internal sealed partial class RenderRequestExecutor
         /// buffers - degrade without ever taking a lease, and a frame missing their pixels is exactly as
         /// unfit for a cache as one whose materialization failed.
         /// </remarks>
-        public bool PreviewAllocationDropObserved
-            => _previewAllocationDropObserved || _targets.ContentDropObserved;
+        public bool PreviewAllocationDropObserved => _previewAllocationDropObserved || _targets.ContentDropObserved;
 
-        public void Replay(RenderFragmentReference fragment, ImmediateCanvas destination)
-            => Replay(fragment, destination, ResolveCallerScale(destination));
+        public void Replay(RenderFragmentReference fragment, ImmediateCanvas destination) =>
+            Replay(fragment, destination, ResolveCallerScale(destination));
 
         /// <summary>
         /// Replays <paramref name="fragment"/> onto <paramref name="destination"/> for a caller that asks
@@ -484,10 +496,7 @@ internal sealed partial class RenderRequestExecutor
         /// <see cref="RenderScopeTransformSpace.InputLogical"/> scopes carry it backwards exactly as the demand
         /// resolver did.
         /// </remarks>
-        private void Replay(
-            RenderFragmentReference fragment,
-            ImmediateCanvas destination,
-            EffectiveScale callerScale)
+        private void Replay(RenderFragmentReference fragment, ImmediateCanvas destination, EffectiveScale callerScale)
         {
             _cancellationToken.ThrowIfCancellationRequested();
             _replayDepth++;
@@ -512,15 +521,14 @@ internal sealed partial class RenderRequestExecutor
         /// The scale a replay onto <paramref name="destination"/> asks of an unbounded fragment when nothing
         /// between them remaps the input's logical space.
         /// </summary>
-        private EffectiveScale ResolveCallerScale(ImmediateCanvas destination)
-            => BoundCallerScale(destination.Density);
+        private EffectiveScale ResolveCallerScale(ImmediateCanvas destination) => BoundCallerScale(destination.Density);
 
         /// <summary>
         /// Carries the scale a scope is replayed at back to the input it replays, in the input's own logical
         /// space, bounded by the request ceiling at this step exactly as the demand resolver bounds it.
         /// </summary>
-        private EffectiveScale ResolveScopeInputCallerScale(RenderScaleContract scale, EffectiveScale callerScale)
-            => BoundCallerScale(scale.MapOutputDemandToInput(callerScale).Value);
+        private EffectiveScale ResolveScopeInputCallerScale(RenderScaleContract scale, EffectiveScale callerScale) =>
+            BoundCallerScale(scale.MapOutputDemandToInput(callerScale).Value);
 
         /// <summary>
         /// Carries the scale an operation is materialized at back to one of its inputs through the operation's
@@ -530,8 +538,9 @@ internal sealed partial class RenderRequestExecutor
         private EffectiveScale ResolveInputCallerScale(
             RenderInputDemandContract inputDemand,
             int inputIndex,
-            EffectiveScale outputScale)
-            => inputDemand.IsUnchanged
+            EffectiveScale outputScale
+        ) =>
+            inputDemand.IsUnchanged
                 ? outputScale
                 : BoundCallerScale(inputDemand.Resolve(inputIndex, outputScale).Value);
 
@@ -543,12 +552,16 @@ internal sealed partial class RenderRequestExecutor
             RenderFragmentReference fragment,
             OpaqueRenderDescription description,
             int inputIndex,
-            EffectiveScale outputScale)
-            => fragment.Kind switch
+            EffectiveScale outputScale
+        ) =>
+            fragment.Kind switch
             {
                 RenderFragmentKind.OpaqueMap => ResolveScopeInputCallerScale(description.Scale, outputScale),
-                RenderFragmentKind.OpaqueCombine or RenderFragmentKind.OpaqueExpand
-                    => ResolveInputCallerScale(description.InputDemand, inputIndex, outputScale),
+                RenderFragmentKind.OpaqueCombine or RenderFragmentKind.OpaqueExpand => ResolveInputCallerScale(
+                    description.InputDemand,
+                    inputIndex,
+                    outputScale
+                ),
                 _ => outputScale,
             };
 
@@ -570,55 +583,56 @@ internal sealed partial class RenderRequestExecutor
             return scale;
         }
 
-        private EffectiveScale BoundCallerScale(float density)
-            => EffectiveScale.At(MathF.Min(
-                density,
-                RenderScaleUtilities.SanitizeMaxWorkingScale(_options.MaxWorkingScale)));
+        private EffectiveScale BoundCallerScale(float density) =>
+            EffectiveScale.At(
+                MathF.Min(density, RenderScaleUtilities.SanitizeMaxWorkingScale(_options.MaxWorkingScale))
+            );
 
         private void ReplayCore(
             RenderFragmentReference fragment,
             ImmediateCanvas destination,
-            EffectiveScale callerScale)
+            EffectiveScale callerScale
+        )
         {
-            if (fragment.Id is { } boundaryId
-                && _cacheResolution.HasSelectedProducer(boundaryId))
+            if (fragment.Id is { } boundaryId && _cacheResolution.HasSelectedProducer(boundaryId))
             {
                 IReadOnlyList<MaterializedRenderValue> boundaryValues = Materialize(
                     fragment,
                     destination,
-                    fragment.EffectiveScale.IsUnbounded
-                        ? callerScale
-                        : null);
+                    fragment.EffectiveScale.IsUnbounded ? callerScale : null
+                );
                 if (fragment.ContributesValuesToTarget)
                     DrawValues(boundaryValues, destination);
                 return;
             }
 
             bool canReplayMaterializedValue = fragment.Kind != RenderFragmentKind.BuiltInBackdropCapture;
-            if (canReplayMaterializedValue
-                && _values.TryGetValue(fragment, out IReadOnlyList<MaterializedRenderValue>? cachedValues))
+            if (
+                canReplayMaterializedValue
+                && _values.TryGetValue(fragment, out IReadOnlyList<MaterializedRenderValue>? cachedValues)
+            )
             {
                 if (fragment.ContributesValuesToTarget)
                     DrawValues(cachedValues, destination);
                 return;
             }
 
-            if (fragment.CanBeUsedAsValueInput
+            if (
+                fragment.CanBeUsedAsValueInput
                 && canReplayMaterializedValue
-                && _resourceUses.GetRemainingUseCount(fragment) > 1)
+                && _resourceUses.GetRemainingUseCount(fragment) > 1
+            )
             {
                 DrawMaterializedFragment(fragment, destination, callerScale);
                 return;
             }
 
-            if (_executionPlan.TryGetMembership(_graph, fragment, out ExecutionIslandMembership membership)
-                && membership.Island.ShaderRun is not null)
+            if (
+                _executionPlan.TryGetMembership(_graph, fragment, out ExecutionIslandMembership membership)
+                && membership.Island.ShaderRun is not null
+            )
             {
-                if (TryExecuteCompiledShaderRunDirect(
-                        fragment,
-                        membership.Island.ShaderRun,
-                        destination,
-                        callerScale))
+                if (TryExecuteCompiledShaderRunDirect(fragment, membership.Island.ShaderRun, destination, callerScale))
                 {
                     return;
                 }
@@ -639,10 +653,10 @@ internal sealed partial class RenderRequestExecutor
                             MaterializeSingleInput(
                                 fragment,
                                 destination,
-                                fragment.EffectiveScale.IsUnbounded
-                                    ? callerScale
-                                    : null),
-                            destination);
+                                fragment.EffectiveScale.IsUnbounded ? callerScale : null
+                            ),
+                            destination
+                        );
                     }
                     finally
                     {
@@ -657,9 +671,7 @@ internal sealed partial class RenderRequestExecutor
                     return;
                 case RenderFragmentKind.Layer:
                     if (fragment.ContributesValuesToTarget)
-                        DrawValues(
-                            Materialize(fragment, destination),
-                            destination);
+                        DrawValues(Materialize(fragment, destination), destination);
                     else
                         _ = Materialize(fragment, destination);
                     return;
@@ -689,20 +701,22 @@ internal sealed partial class RenderRequestExecutor
                     _ = Materialize(fragment, destination);
                     return;
                 case RenderFragmentKind.BuiltInBackdropCapture:
+                {
+                    IReadOnlyList<MaterializedRenderValue> values = Materialize(fragment, destination);
+                    if (values.Count != 1)
                     {
-                        IReadOnlyList<MaterializedRenderValue> values = Materialize(fragment, destination);
-                        if (values.Count != 1)
-                        {
-                            throw new InvalidOperationException(
-                                "A built-in backdrop capture must produce one value for its publication sink.");
-                        }
-
-                        IBuiltInBackdropCaptureSink sink =
-                            ((BuiltInBackdropCaptureRenderFragmentPayload)fragment.Payload!).Identity;
-                        AddValueReferences(values);
-                        (_backdropCaptures ??= []).Add((sink, values[0]));
-                        return;
+                        throw new InvalidOperationException(
+                            "A built-in backdrop capture must produce one value for its publication sink."
+                        );
                     }
+
+                    IBuiltInBackdropCaptureSink sink = (
+                        (BuiltInBackdropCaptureRenderFragmentPayload)fragment.Payload!
+                    ).Identity;
+                    AddValueReferences(values);
+                    (_backdropCaptures ??= []).Add((sink, values[0]));
+                    return;
+                }
                 case RenderFragmentKind.TargetCommand:
                 case RenderFragmentKind.RawTargetCommand:
                 case RenderFragmentKind.TargetScope:
@@ -719,7 +733,8 @@ internal sealed partial class RenderRequestExecutor
         private void ReplayIsland(
             RenderFragmentReference fragment,
             ImmediateCanvas destination,
-            EffectiveScale callerScale)
+            EffectiveScale callerScale
+        )
         {
             ExecutionIsland island = _executionLedger.Begin(fragment);
             switch (fragment.Kind)
@@ -758,16 +773,16 @@ internal sealed partial class RenderRequestExecutor
         private void ReplayOpacity(
             RenderFragmentReference fragment,
             ImmediateCanvas destination,
-            EffectiveScale callerScale)
+            EffectiveScale callerScale
+        )
         {
             float opacity = ((OpacityRenderFragmentPayload)fragment.Payload!).Opacity;
             RenderFragmentReference child = fragment.Inputs.Single();
             Action<MaterializedRenderValue, ImmediateCanvas>? savedCollector = _activeLayerDepthCollector;
             Action? savedClear = _activeLayerDepthClear;
             float savedOpacity = _activeLayerOpacity;
-            bool useDirectOpacity = destination.CanUseDirectOpacity
-                && !fragment.HasTargetEffects
-                && CanReplayWithDirectOpacity(child);
+            bool useDirectOpacity =
+                destination.CanUseDirectOpacity && !fragment.HasTargetEffects && CanReplayWithDirectOpacity(child);
             bool createsIsolatedLayer = !useDirectOpacity && !(destination.Opacity == 1f && opacity == 1f);
             if (ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))
             {
@@ -785,9 +800,11 @@ internal sealed partial class RenderRequestExecutor
             }
             try
             {
-                using (useDirectOpacity
-                    ? destination.PushDirectOpacity(opacity)
-                    : destination.PushOpacity(opacity, ResolveSaveLayerBounds(fragment)))
+                using (
+                    useDirectOpacity
+                        ? destination.PushDirectOpacity(opacity)
+                        : destination.PushOpacity(opacity, ResolveSaveLayerBounds(fragment))
+                )
                 {
                     Replay(child, destination, callerScale);
                 }
@@ -810,10 +827,10 @@ internal sealed partial class RenderRequestExecutor
         private void ReplayBlend(
             RenderFragmentReference fragment,
             ImmediateCanvas destination,
-            EffectiveScale callerScale)
+            EffectiveScale callerScale
+        )
         {
-            BlendMode blendMode =
-                ((BlendRenderFragmentPayload)fragment.Payload!).BlendMode;
+            BlendMode blendMode = ((BlendRenderFragmentPayload)fragment.Payload!).BlendMode;
             RenderFragmentReference child = fragment.Inputs.Single();
             Action<MaterializedRenderValue, ImmediateCanvas>? savedCollector = _activeLayerDepthCollector;
             Action? savedClear = _activeLayerDepthClear;
@@ -825,11 +842,13 @@ internal sealed partial class RenderRequestExecutor
             // when the child emits a single non-overlapping draw.
             bool useDirect =
                 (blendMode == BlendMode.DstOut && CanReplayWithDirectDstOut(child))
-                || (blendMode != BlendMode.DstOut
+                || (
+                    blendMode != BlendMode.DstOut
                     && !BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
                     && destination.CanUseDirectBlendMode
                     && !child.HasTargetEffects
-                    && CanReplayWithDirectOpacity(child));
+                    && CanReplayWithDirectOpacity(child)
+                );
             if (ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))
             {
                 if (blendMode == BlendMode.Src)
@@ -859,13 +878,16 @@ internal sealed partial class RenderRequestExecutor
 
             try
             {
-                using (useDirect
-                    ? destination.PushDirectBlendMode(blendMode)
-                    : destination.PushBlendMode(
-                        blendMode,
-                        BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
-                            ? null
-                            : ResolveSaveLayerBounds(fragment)))
+                using (
+                    useDirect
+                        ? destination.PushDirectBlendMode(blendMode)
+                        : destination.PushBlendMode(
+                            blendMode,
+                            BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
+                                ? null
+                                : ResolveSaveLayerBounds(fragment)
+                        )
+                )
                 {
                     Replay(child, destination, callerScale);
                 }
@@ -888,47 +910,53 @@ internal sealed partial class RenderRequestExecutor
             if (fragment.HasTargetEffects)
                 return false;
 
-            if (fragment.Id is { } boundaryId
-                && _cacheResolution.HasSelectedProducer(boundaryId))
+            if (fragment.Id is { } boundaryId && _cacheResolution.HasSelectedProducer(boundaryId))
             {
                 return fragment.ValueCardinality.Equals(RenderValueCardinality.Single);
             }
 
-            if (fragment.Kind != RenderFragmentKind.BuiltInBackdropCapture
-                && _values.TryGetValue(fragment, out IReadOnlyList<MaterializedRenderValue>? cachedValues))
+            if (
+                fragment.Kind != RenderFragmentKind.BuiltInBackdropCapture
+                && _values.TryGetValue(fragment, out IReadOnlyList<MaterializedRenderValue>? cachedValues)
+            )
             {
                 return cachedValues.Count <= 1;
             }
 
-            if (fragment.CanBeUsedAsValueInput
+            if (
+                fragment.CanBeUsedAsValueInput
                 && fragment.Kind != RenderFragmentKind.BuiltInBackdropCapture
-                && _resourceUses.GetRemainingUseCount(fragment) > 1)
+                && _resourceUses.GetRemainingUseCount(fragment) > 1
+            )
             {
                 return fragment.ValueCardinality.Equals(RenderValueCardinality.Single);
             }
 
-            if (_executionPlan.TryGetMembership(_graph, fragment, out ExecutionIslandMembership membership)
-                && membership.Island.ShaderRun is not null)
+            if (
+                _executionPlan.TryGetMembership(_graph, fragment, out ExecutionIslandMembership membership)
+                && membership.Island.ShaderRun is not null
+            )
             {
                 return fragment.ValueCardinality.Equals(RenderValueCardinality.Single);
             }
 
             return fragment.Kind switch
             {
-                RenderFragmentKind.OpaqueSource
-                    => ((OpaqueRenderFragmentPayload)fragment.Payload!).Description.SupportsDirectOpacity,
+                RenderFragmentKind.OpaqueSource => ((OpaqueRenderFragmentPayload)fragment.Payload!)
+                    .Description
+                    .SupportsDirectOpacity,
                 RenderFragmentKind.OpaqueMap
-                    or RenderFragmentKind.OpaqueExpand
-                    or RenderFragmentKind.MaterializedInput
-                    or RenderFragmentKind.Shader
-                    or RenderFragmentKind.ShaderGraph
-                    or RenderFragmentKind.Geometry
-                    or RenderFragmentKind.Layer
-                    or RenderFragmentKind.ContributeValues
-                    => fragment.ValueCardinality.Equals(RenderValueCardinality.Single),
-                RenderFragmentKind.Opacity
-                    or RenderFragmentKind.TargetScope
-                    => fragment.Inputs.Length == 1 && CanReplayWithDirectOpacity(fragment.Inputs[0]),
+                or RenderFragmentKind.OpaqueExpand
+                or RenderFragmentKind.MaterializedInput
+                or RenderFragmentKind.Shader
+                or RenderFragmentKind.ShaderGraph
+                or RenderFragmentKind.Geometry
+                or RenderFragmentKind.Layer
+                or RenderFragmentKind.ContributeValues => fragment.ValueCardinality.Equals(
+                    RenderValueCardinality.Single
+                ),
+                RenderFragmentKind.Opacity or RenderFragmentKind.TargetScope => fragment.Inputs.Length == 1
+                    && CanReplayWithDirectOpacity(fragment.Inputs[0]),
                 _ => false,
             };
         }
@@ -946,28 +974,31 @@ internal sealed partial class RenderRequestExecutor
             if (RenderRectValidation.IsFiniteNonNegative(required) && required.Width > 0 && required.Height > 0)
                 return required;
 
-            return RenderRectValidation.IsFiniteNonNegative(fragment.Bounds)
-                   && fragment.Bounds.Width > 0
-                   && fragment.Bounds.Height > 0
+            return
+                RenderRectValidation.IsFiniteNonNegative(fragment.Bounds)
+                && fragment.Bounds.Width > 0
+                && fragment.Bounds.Height > 0
                 ? fragment.Bounds
                 : null;
         }
 
         /// <summary>Opens a canvas over one materialized value's buffer, sized and placed from the value.</summary>
-        private ImmediateCanvas CreateValueCanvas(MaterializedRenderValue value)
-            => CreateExecutorCanvas(
+        private ImmediateCanvas CreateValueCanvas(MaterializedRenderValue value) =>
+            CreateExecutorCanvas(
                 value.Target,
                 value.EffectiveScale.Value,
                 _options.MaxWorkingScale,
                 value.RasterBounds.Size,
                 _options.Intent,
-                value.DeviceBounds.Position);
+                value.DeviceBounds.Position
+            );
 
         private sealed class PendingBackdropPublication(
             IBuiltInBackdropCaptureSink sink,
             Bitmap? bitmap,
             RenderTarget? gpuTarget,
-            float density)
+            float density
+        )
         {
             public IBuiltInBackdropCaptureSink Sink { get; } = sink;
 
@@ -991,7 +1022,8 @@ internal sealed partial class RenderRequestExecutor
             PixelRect deviceBounds,
             Vector deviceGridOffset = default,
             Rect? completeBounds = null,
-            bool preserveImperativeRasterPlacement = false)
+            bool preserveImperativeRasterPlacement = false
+        )
             : this(
                 target ?? throw new ArgumentNullException(nameof(target)),
                 lease: null,
@@ -1001,9 +1033,8 @@ internal sealed partial class RenderRequestExecutor
                 deviceBounds,
                 deviceGridOffset,
                 completeBounds,
-                preserveImperativeRasterPlacement)
-        {
-        }
+                preserveImperativeRasterPlacement
+            ) { }
 
         public MaterializedRenderValue(
             RenderTargetLease lease,
@@ -1011,7 +1042,8 @@ internal sealed partial class RenderRequestExecutor
             EffectiveScale effectiveScale,
             PixelRect deviceBounds,
             Vector deviceGridOffset = default,
-            Rect? completeBounds = null)
+            Rect? completeBounds = null
+        )
             : this(
                 (lease ?? throw new ArgumentNullException(nameof(lease))).Target,
                 lease,
@@ -1021,9 +1053,8 @@ internal sealed partial class RenderRequestExecutor
                 deviceBounds,
                 deviceGridOffset,
                 completeBounds,
-                preserveImperativeRasterPlacement: false)
-        {
-        }
+                preserveImperativeRasterPlacement: false
+            ) { }
 
         public MaterializedRenderValue(
             EffectTargetRenderTargetLease lease,
@@ -1032,7 +1063,8 @@ internal sealed partial class RenderRequestExecutor
             PixelRect deviceBounds,
             Vector deviceGridOffset = default,
             Rect? completeBounds = null,
-            bool preserveImperativeRasterPlacement = false)
+            bool preserveImperativeRasterPlacement = false
+        )
             : this(
                 (lease ?? throw new ArgumentNullException(nameof(lease))).Target,
                 lease: null,
@@ -1042,9 +1074,8 @@ internal sealed partial class RenderRequestExecutor
                 deviceBounds,
                 deviceGridOffset,
                 completeBounds,
-                preserveImperativeRasterPlacement)
-        {
-        }
+                preserveImperativeRasterPlacement
+            ) { }
 
         private MaterializedRenderValue(
             RenderTarget target,
@@ -1055,7 +1086,8 @@ internal sealed partial class RenderRequestExecutor
             PixelRect deviceBounds,
             Vector deviceGridOffset,
             Rect? completeBounds,
-            bool preserveImperativeRasterPlacement)
+            bool preserveImperativeRasterPlacement
+        )
         {
             ValidatePhysicalFootprint(
                 target,
@@ -1063,7 +1095,8 @@ internal sealed partial class RenderRequestExecutor
                 effectiveScale,
                 deviceBounds,
                 deviceGridOffset,
-                preserveImperativeRasterPlacement);
+                preserveImperativeRasterPlacement
+            );
             _lease = lease;
             _effectTargetLease = effectTargetLease;
             Target = target;
@@ -1115,10 +1148,7 @@ internal sealed partial class RenderRequestExecutor
 
         public Vector DeviceGridOffset { get; }
 
-        public Rect RasterBounds
-            => DeviceBounds
-                .ToRect(EffectiveScale.Value)
-                .Translate(-DeviceGridOffset);
+        public Rect RasterBounds => DeviceBounds.ToRect(EffectiveScale.Value).Translate(-DeviceGridOffset);
 
         /// <summary>
         /// Gets the transform from this value's own coordinates to the buffer its device bounds were
@@ -1131,7 +1161,8 @@ internal sealed partial class RenderRequestExecutor
                 Vector translation = DeviceGridAlignment.ResolveRasterTranslation(
                     DeviceBounds,
                     DeviceGridOffset,
-                    EffectiveScale.Value);
+                    EffectiveScale.Value
+                );
                 return Matrix.CreateTranslation(translation.X, translation.Y);
             }
         }
@@ -1145,7 +1176,8 @@ internal sealed partial class RenderRequestExecutor
             if (_lease is null)
             {
                 throw new InvalidOperationException(
-                    "Only a renderer-owned pooled capture can transfer into a persistent node cache.");
+                    "Only a renderer-owned pooled capture can transfer into a persistent node cache."
+                );
             }
 
             return _lease.TransferToAcceptedCache();
@@ -1169,15 +1201,20 @@ internal sealed partial class RenderRequestExecutor
             EffectiveScale effectiveScale,
             PixelRect deviceBounds,
             Vector deviceGridOffset,
-            bool preserveImperativeRasterPlacement = false)
+            bool preserveImperativeRasterPlacement = false
+        )
         {
             if (effectiveScale.IsUnbounded)
-                throw new ArgumentException("A materialized value requires a concrete density.", nameof(effectiveScale));
+                throw new ArgumentException(
+                    "A materialized value requires a concrete density.",
+                    nameof(effectiveScale)
+                );
             if (deviceBounds.Size != new PixelSize(target.Width, target.Height))
             {
                 throw new ArgumentException(
                     "A materialized value's device bounds must match its backing target size.",
-                    nameof(deviceBounds));
+                    nameof(deviceBounds)
+                );
             }
 
             if (preserveImperativeRasterPlacement)
@@ -1185,12 +1222,14 @@ internal sealed partial class RenderRequestExecutor
 
             PixelRect semanticDeviceBounds = PixelRect.FromRect(
                 bounds.Translate(deviceGridOffset),
-                effectiveScale.Value);
+                effectiveScale.Value
+            );
             if (!DeviceBoundsValidation.Covers(deviceBounds, semanticDeviceBounds))
             {
                 throw new ArgumentException(
                     "A materialized value's device bounds must contain its semantic bounds.",
-                    nameof(deviceBounds));
+                    nameof(deviceBounds)
+                );
             }
         }
     }

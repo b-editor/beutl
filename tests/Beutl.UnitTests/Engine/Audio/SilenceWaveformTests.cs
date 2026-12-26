@@ -32,7 +32,12 @@ public class SilenceWaveformTests
         var project = new Project { Items = { scene, referenced, unused } };
         _ = new BeutlApplication { Projects = { project } };
         var child = new Element { Length = { Value = referenced.Duration.Value } };
-        child.Objects.Add(new SourceSound { Source = { Value = SoundSource.Open(TestMediaHelper.CreateTestAudioFile(durationSeconds: 2)) } });
+        child.Objects.Add(
+            new SourceSound
+            {
+                Source = { Value = SoundSource.Open(TestMediaHelper.CreateTestAudioFile(durationSeconds: 2)) },
+            }
+        );
         referenced.Children.Add(child);
         if (indirect)
         {
@@ -44,10 +49,23 @@ public class SilenceWaveformTests
         Element element = AddReference(scene, referenced);
         var observed = new HashSet<Scene>();
         var chunks = new List<WaveformChunk>();
-        await foreach (var chunk in SilenceWaveform.GetChunksAsync(TestFonts.Manager, scene, element, 100, observeScene: value => observed.Add(value), decoders: _decoders))
+        await foreach (
+            var chunk in SilenceWaveform.GetChunksAsync(
+                TestFonts.Manager,
+                scene,
+                element,
+                100,
+                observeScene: value => observed.Add(value),
+                decoders: _decoders
+            )
+        )
             chunks.Add(chunk);
         Assert.That(chunks, Has.Count.EqualTo(100));
-        Assert.That(chunks.All(c => c.MaxValue > 0.4f), Is.True, "The stored empty scene must not replace the expression's audio.");
+        Assert.That(
+            chunks.All(c => c.MaxValue > 0.4f),
+            Is.True,
+            "The stored empty scene must not replace the expression's audio."
+        );
         Assert.That(observed, Does.Contain(referenced));
         Assert.That(observed, Does.Contain(child.FindHierarchicalParent<Scene>()));
 
@@ -66,7 +84,10 @@ public class SilenceWaveformTests
     public async Task Analysis_UsesCapturedReferencedAudioWhileTheLiveSceneIsEdited()
     {
         var referenced = new Scene { Duration = { Value = MediaTime.FromSeconds(3) } };
-        var sound = new SourceSound { Source = { Value = SoundSource.Open(TestMediaHelper.CreateTestAudioFile(durationSeconds: 3)) } };
+        var sound = new SourceSound
+        {
+            Source = { Value = SoundSource.Open(TestMediaHelper.CreateTestAudioFile(durationSeconds: 3)) },
+        };
         var child = new Element { Length = { Value = MediaTime.FromSeconds(3) } };
         child.Objects.Add(sound);
         referenced.Children.Add(child);
@@ -74,7 +95,9 @@ public class SilenceWaveformTests
         var element = new Element { Length = { Value = MediaTime.FromSeconds(3) } };
         element.Objects.Add(new SceneSound { ReferencedScene = { Value = referenced } });
         scene.Children.Add(element);
-        await using var reader = SilenceWaveform.GetChunksAsync(TestFonts.Manager, scene, element, 150, decoders: _decoders).GetAsyncEnumerator();
+        await using var reader = SilenceWaveform
+            .GetChunksAsync(TestFonts.Manager, scene, element, 150, decoders: _decoders)
+            .GetAsyncEnumerator();
         Assert.That(await reader.MoveNextAsync(), Is.True);
         referenced.Children.Clear();
         sound.Gain.Value = 0;
@@ -91,15 +114,25 @@ public class SilenceWaveformTests
     [Test]
     public async Task FullCoverage_DetectsShortBurstInOppositePhaseStereo_AtNonZeroStart()
     {
-        var sound = new SilenceProbeSound { TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(10), MediaTime.FromSeconds(2)) } };
+        var sound = new SilenceProbeSound
+        {
+            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(10), MediaTime.FromSeconds(2)) },
+        };
         var chunks = new List<WaveformChunk>();
-        await foreach (var chunk in GetChunksAsync(sound, 100)) chunks.Add(chunk);
+        await foreach (var chunk in GetChunksAsync(sound, 100))
+            chunks.Add(chunk);
         Assert.That(chunks, Has.Count.EqualTo(100));
         Assert.That(chunks[49].MaxValue, Is.EqualTo(0.5f));
         Assert.That(chunks[49].MinValue, Is.EqualTo(-0.5f));
         Assert.That(chunks[50].MaxValue, Is.EqualTo(0.5f));
         Assert.That(chunks[48].MaxValue, Is.Zero);
-        var ranges = SilenceDetector.Detect(chunks, MediaTime.FromSeconds(2), -40, MediaTime.FromSeconds(0.3), MediaTime.Zero);
+        var ranges = SilenceDetector.Detect(
+            chunks,
+            MediaTime.FromSeconds(2),
+            -40,
+            MediaTime.FromSeconds(0.3),
+            MediaTime.Zero
+        );
         Assert.That(ranges, Has.Count.EqualTo(2));
         Assert.That(ranges[0].End, Is.EqualTo(MediaTime.FromSeconds(0.98)));
         Assert.That(ranges[1].Start, Is.EqualTo(MediaTime.FromSeconds(1.02)));
@@ -115,15 +148,19 @@ public class SilenceWaveformTests
         var sound = new SceneSound
         {
             ReferencedScene = { Value = nested },
-            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2)) }
+            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2)) },
         };
         var chunks = new List<WaveformChunk>();
-        await foreach (var chunk in GetChunksAsync(sound, 100)) chunks.Add(chunk);
+        await foreach (var chunk in GetChunksAsync(sound, 100))
+            chunks.Add(chunk);
         Assert.That(chunks.Any(c => c.MaxValue >= 0.5f), Is.True);
         using var cts = new CancellationTokenSource();
         await using var reader = GetChunksAsync(sound, 100, cts.Token).GetAsyncEnumerator();
         cts.Cancel();
-        await Assert.CatchAsync<OperationCanceledException>(async () => { await reader.MoveNextAsync(); });
+        await Assert.CatchAsync<OperationCanceledException>(async () =>
+        {
+            await reader.MoveNextAsync();
+        });
     }
 
     [Test]
@@ -135,7 +172,7 @@ public class SilenceWaveformTests
         var sound = new SourceSound
         {
             Source = { Value = source },
-            TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1800)) }
+            TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1800)) },
         };
         var watch = Stopwatch.StartNew();
         int count = 0;
@@ -144,7 +181,9 @@ public class SilenceWaveformTests
             Assert.That(chunk.MaxValue, Is.GreaterThan(0.4f));
             count++;
         }
-        TestContext.Out.WriteLine($"30 minute source acquisition (generated stereo PCM): {watch.Elapsed.TotalSeconds:F2} s, {count} bins");
+        TestContext.Out.WriteLine(
+            $"30 minute source acquisition (generated stereo PCM): {watch.Elapsed.TotalSeconds:F2} s, {count} bins"
+        );
         Assert.That(count, Is.EqualTo(90000));
     }
 
@@ -153,7 +192,11 @@ public class SilenceWaveformTests
         var scene = new Scene(100, 100, "silence-waveform") { SampleRate = { Value = 48000 } };
         var project = new Project();
         project.Items.Add(scene);
-        var element = new Element { Start = { Value = sound.TimeRange.Value.Start }, Length = { Value = sound.TimeRange.Value.Duration } };
+        var element = new Element
+        {
+            Start = { Value = sound.TimeRange.Value.Start },
+            Length = { Value = sound.TimeRange.Value.Duration },
+        };
         element.Objects.Add(sound);
         scene.Children.Add(element);
         return SilenceWaveform.GetChunksAsync(TestFonts.Manager, scene, element, count, ct, decoders: _decoders);
@@ -180,13 +223,22 @@ public class SilenceWaveformTests
             var sound = new SourceSound
             {
                 Source = { Value = source },
-                TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1800)) }
+                TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1800)) },
             };
             var watch = Stopwatch.StartNew();
             var chunks = new List<WaveformChunk>();
-            await foreach (var chunk in GetChunksAsync(sound, 90000)) chunks.Add(chunk);
-            var ranges = SilenceDetector.Detect(chunks, sound.TimeRange.Value.Duration, -40, MediaTime.FromSeconds(0.3), MediaTime.FromSeconds(0.1));
-            TestContext.Out.WriteLine($"30 minute stereo WAV (48 kHz): {watch.Elapsed.TotalSeconds:F2} s, {ranges.Count} silence intervals");
+            await foreach (var chunk in GetChunksAsync(sound, 90000))
+                chunks.Add(chunk);
+            var ranges = SilenceDetector.Detect(
+                chunks,
+                sound.TimeRange.Value.Duration,
+                -40,
+                MediaTime.FromSeconds(0.3),
+                MediaTime.FromSeconds(0.1)
+            );
+            TestContext.Out.WriteLine(
+                $"30 minute stereo WAV (48 kHz): {watch.Elapsed.TotalSeconds:F2} s, {ranges.Count} silence intervals"
+            );
             Assert.That(ranges, Has.Count.EqualTo(360));
         }
         finally
@@ -226,7 +278,11 @@ public sealed partial class SilenceProbeSound : Sound
                 double time = (first + i) / (double)context.SampleRate;
                 // Sound gets clip-local windows. This burst crosses a batch boundary and sits
                 // late in its first envelope bin, where capped thumbnail sampling could miss it.
-                if (time is >= 0.995 and < 1.005) { left[i] = 0.5f; right[i] = -0.5f; }
+                if (time is >= 0.995 and < 1.005)
+                {
+                    left[i] = 0.5f;
+                    right[i] = -0.5f;
+                }
             }
             return buffer;
         }

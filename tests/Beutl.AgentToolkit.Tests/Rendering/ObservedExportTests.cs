@@ -26,7 +26,9 @@ public sealed class ObservedExportTests
     {
         _events = [];
         _output = Path.Combine(TestWorkspace.CreateDirectory(), FileName);
-        _session = new AgentToolkitTestSession(new Scene(64, 64, "observed") { Duration = { Value = MediaTime.FromSeconds(0.1) } });
+        _session = new AgentToolkitTestSession(
+            new Scene(64, 64, "observed") { Duration = { Value = MediaTime.FromSeconds(0.1) } }
+        );
         _jobs = new RenderJobManager();
         _observer = new RecordingObserver(_events);
     }
@@ -46,7 +48,10 @@ public sealed class ObservedExportTests
 
         await ExportAsync(tools, background);
 
-        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "start", "100 of 100", "complete", "end", "release" }));
+        Assert.That(
+            _events,
+            Is.EqualTo(new[] { $"begin {FileName}", "start", "100 of 100", "complete", "end", "release" })
+        );
         Assert.That(_observer.FileWasInPlaceAtTheEnd, Is.True);
     }
 
@@ -75,12 +80,16 @@ public sealed class ObservedExportTests
         RenderTools tools = CreateTools((_, token) => WaitForCancellationAsync(started, token));
         if (queued)
         {
-            _jobs.Enqueue("blocker", async (_, _) =>
-            {
-                blocking.SetResult();
-                await releaseBlocker.Task;
-                return true;
-            }, new CountingLease());
+            _jobs.Enqueue(
+                "blocker",
+                async (_, _) =>
+                {
+                    blocking.SetResult();
+                    await releaseBlocker.Task;
+                    return true;
+                },
+                new CountingLease()
+            );
             await blocking.Task.WaitAsync(s_timeout);
         }
 
@@ -108,7 +117,10 @@ public sealed class ObservedExportTests
 
         Assert.That(job.State, Is.EqualTo("completed"));
         Assert.That(job.Result, Is.Not.Null);
-        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "start", "100 of 100", "complete", "end", "release" }));
+        Assert.That(
+            _events,
+            Is.EqualTo(new[] { $"begin {FileName}", "start", "100 of 100", "complete", "end", "release" })
+        );
     }
 
     [Test]
@@ -130,7 +142,10 @@ public sealed class ObservedExportTests
     // A call that waits for its export returns the failure to the agent. A job can fail after the turn that started it.
     [TestCase(false, new[] { "begin " + FileName, "start", "end", "release" })]
     [TestCase(true, new[] { "begin " + FileName, "start", "fail disk full", "end", "release" })]
-    public async Task The_host_hears_of_a_failure_only_where_no_agent_may_wait_for_it(bool background, string[] expected)
+    public async Task The_host_hears_of_a_failure_only_where_no_agent_may_wait_for_it(
+        bool background,
+        string[] expected
+    )
     {
         RenderTools tools = CreateTools((_, _) => throw new IOException("disk full"));
 
@@ -142,11 +157,13 @@ public sealed class ObservedExportTests
     [Test]
     public async Task A_failure_at_the_moment_of_a_stop_is_still_a_failure()
     {
-        RenderTools tools = CreateTools((_, _) =>
-        {
-            _observer.Stop();
-            throw new IOException("disk full");
-        });
+        RenderTools tools = CreateTools(
+            (_, _) =>
+            {
+                _observer.Stop();
+                throw new IOException("disk full");
+            }
+        );
 
         ToolResult<ExportVideoResult> export = await tools.ExportVideo(_output, background: true);
         RenderJobSnapshot job = await WaitForEndAsync(export.Value!.JobId!);
@@ -167,8 +184,8 @@ public sealed class ObservedExportTests
         Assert.That(_events, Is.EqualTo(new[] { "release" }));
     }
 
-    private static Task WriteAsync(EncodingController controller, CancellationToken token)
-        => File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
+    private static Task WriteAsync(EncodingController controller, CancellationToken token) =>
+        File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
 
     private static async Task WaitForCancellationAsync(TaskCompletionSource started, CancellationToken token)
     {
@@ -191,10 +208,17 @@ public sealed class ObservedExportTests
     {
         // Without video the export needs no renderer.
         var encoder = new DelegateEncoder(
-            Path.GetExtension(FileName), (controller, _, _, token) => encode(controller, token), videoEnabled: false);
+            Path.GetExtension(FileName),
+            (controller, _, _, token) => encode(controller, token),
+            videoEnabled: false
+        );
         return TestRenderTools.Create(
-            _session.CreateManager(), new EncoderRegistration(encoder), _jobs,
-            new RecordingLeaseProvider(_events), exports: _observer);
+            _session.CreateManager(),
+            new EncoderRegistration(encoder),
+            _jobs,
+            new RecordingLeaseProvider(_events),
+            exports: _observer
+        );
     }
 
     private async Task ExportAsync(RenderTools tools, bool background)

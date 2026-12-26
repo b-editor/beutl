@@ -18,14 +18,18 @@ public class KeptUnknownDataNoticeTests
     [SetUp]
     public void SetUp()
     {
-        _root = Path.Combine(TestContext.CurrentContext.WorkDirectory, "kept-data-notice-" + Guid.NewGuid().ToString("N"));
+        _root = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            "kept-data-notice-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(_root);
     }
 
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
     }
 
     [Test]

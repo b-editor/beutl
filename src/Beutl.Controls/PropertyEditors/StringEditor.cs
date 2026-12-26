@@ -1,6 +1,5 @@
 ﻿using Avalonia.Input;
 using Avalonia.Interactivity;
-
 using Beutl.Extensibility;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -8,8 +7,10 @@ namespace Beutl.Controls.PropertyEditors;
 public class StringEditor : StringEditorBase, IValueEditorControl<string>
 {
     private string _oldValue = string.Empty;
+
     // What the context shows in the box, or null without one.
     private string? _contextValue;
+
     // Whether the user changed the text since the box took the focus.
     private bool _edited;
 

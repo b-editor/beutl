@@ -27,11 +27,14 @@ public class EditorCloseSaveTests
     {
         EditViewModel editor = await OpenEditorAsync();
         Uri sceneUri = editor.Scene.Uri!;
-        Element[] elements = Enumerable.Range(0, 100).Select(i => new Element
-        {
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(sceneUri.LocalPath)!, $"clip-{i}.belm")),
-            Name = { Value = $"Clip {i}" },
-        }).ToArray();
+        Element[] elements = Enumerable
+            .Range(0, 100)
+            .Select(i => new Element
+            {
+                Uri = new Uri(Path.Combine(Path.GetDirectoryName(sceneUri.LocalPath)!, $"clip-{i}.belm")),
+                Name = { Value = $"Clip {i}" },
+            })
+            .ToArray();
         bool suppressed = EditViewModel.IsAutoSaveSuppressedForTesting;
         try
         {
@@ -39,24 +42,33 @@ public class EditorCloseSaveTests
             editor.Scene.Children.AddRange(elements);
             editor.HistoryManager.Commit();
             Assert.That(await editor.SaveAsync(), Is.True);
-            if (editElement) elements[50].Name.Value = "Edited before closing";
+            if (editElement)
+                elements[50].Name.Value = "Edited before closing";
 
             var replaced = new System.Collections.Concurrent.ConcurrentBag<string>();
-            using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-                   {
-                       if (step == StorageWriteStep.Replace && Path.GetExtension(path) == ".belm")
-                           replaced.Add(path);
-                   }))
+            using (
+                StorageWriteTransaction.InjectFaultsForTesting(
+                    (step, path) =>
+                    {
+                        if (step == StorageWriteStep.Replace && Path.GetExtension(path) == ".belm")
+                            replaced.Add(path);
+                    }
+                )
+            )
             {
-                if (closeProject) await TestShell.Project.CloseProjectAsync();
-                else await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!);
+                if (closeProject)
+                    await TestShell.Project.CloseProjectAsync();
+                else
+                    await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!);
             }
 
             Assert.That(replaced, Is.EquivalentTo(editElement ? new[] { elements[50].Uri!.LocalPath } : []));
             Scene restored = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
             Assert.That(restored.Children.Count, Is.EqualTo(elements.Length));
-            Assert.That(restored.Children.Single(e => e.Id.Value == elements[50].Id.Value).Name.Value,
-                Is.EqualTo(editElement ? "Edited before closing" : "Clip 50"));
+            Assert.That(
+                restored.Children.Single(e => e.Id.Value == elements[50].Id.Value).Name.Value,
+                Is.EqualTo(editElement ? "Edited before closing" : "Clip 50")
+            );
         }
         finally
         {
@@ -72,20 +84,27 @@ public class EditorCloseSaveTests
         string elementPath = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "clip.belm");
         bool suppressed = EditViewModel.IsAutoSaveSuppressedForTesting;
         bool autoSaveStarted = false;
-        var autoSaveCompleted = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var autoSaveCompleted = new TaskCompletionSource<Exception?>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         var replacingElement = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
         var autoSave = (AutoSaveService)editor.GetService(typeof(AutoSaveService))!;
         using IDisposable subscription = autoSave.SaveProgress.Subscribe(progress =>
         {
             autoSaveStarted = true;
-            if (progress.Percentage == 100) autoSaveCompleted.TrySetResult(progress.Error);
+            if (progress.Percentage == 100)
+                autoSaveCompleted.TrySetResult(progress.Error);
         });
-        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step != StorageWriteStep.Replace || path != elementPath || !replacingElement.TrySetResult()) return;
-            if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
-        });
+        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step != StorageWriteStep.Replace || path != elementPath || !replacingElement.TrySetResult())
+                    return;
+                if (!release.Wait(TimeSpan.FromSeconds(15)))
+                    throw new TimeoutException();
+            }
+        );
 
         try
         {
@@ -135,12 +154,16 @@ public class EditorCloseSaveTests
         using var release = new ManualResetEventSlim();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         int writes = 0;
-        using var faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step != StorageWriteStep.Replace || path != uri.LocalPath || Interlocked.Increment(ref writes) != 1) return;
-            started.SetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
-        });
+        using var faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step != StorageWriteStep.Replace || path != uri.LocalPath || Interlocked.Increment(ref writes) != 1)
+                    return;
+                started.SetResult();
+                if (!release.Wait(TimeSpan.FromSeconds(15)))
+                    throw new TimeoutException();
+            }
+        );
         try
         {
             EditViewModel.IsAutoSaveSuppressedForTesting = false;
@@ -161,7 +184,10 @@ public class EditorCloseSaveTests
             release.Set();
             Assert.That(await explicitSave.WaitAsync(TimeSpan.FromSeconds(10)), Is.True);
             await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!);
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(72)));
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value,
+                Is.EqualTo(MediaTime.FromSeconds(72))
+            );
         }
         finally
         {
@@ -180,9 +206,17 @@ public class EditorCloseSaveTests
         try
         {
             var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-            await adder.AddAsync([new ElementDescription(
-                Start: MediaTime.FromSeconds(1), Length: MediaTime.FromSeconds(3), Layer: 0,
-                Source: new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+            await adder.AddAsync(
+                [
+                    new ElementDescription(
+                        Start: MediaTime.FromSeconds(1),
+                        Length: MediaTime.FromSeconds(3),
+                        Layer: 0,
+                        Source: new ElementSource.EngineObject(() => new RectShape())
+                    ),
+                ],
+                CancellationToken.None
+            );
             HeadlessTestHelpers.Settle();
             Element element = editor.Scene.Children.Single();
             MediaTime originalStart = element.Start.Value;
@@ -194,7 +228,8 @@ public class EditorCloseSaveTests
             var nudge = (IElementNudgeService)editor.GetService(typeof(IElementNudgeService))!;
             var playbackDuringFlush = new List<bool>();
             using var subscription = editor.HistoryManager.StateChanged.Subscribe(_ =>
-                playbackDuringFlush.Add(editor.Player.IsPlaying.Value));
+                playbackDuringFlush.Add(editor.Player.IsPlaying.Value)
+            );
 
             nudge.Nudge(editor.Scene, [element], 1);
             MediaTime nudgedStart = element.Start.Value;
@@ -208,7 +243,11 @@ public class EditorCloseSaveTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(moved, Is.False);
-                Assert.That(playbackDuringFlush, Is.EqualTo(new[] { false }), "Pending work must commit only after playback pauses.");
+                Assert.That(
+                    playbackDuringFlush,
+                    Is.EqualTo(new[] { false }),
+                    "Pending work must commit only after playback pauses."
+                );
                 Assert.That(editor.Player.IsPlaying.Value, Is.False);
                 Assert.That(editor.HistoryManager.HasPendingOperations, Is.False);
                 Assert.That(editor.HistoryManager.CurrentIndex, Is.EqualTo(boundary + 1));
@@ -231,7 +270,11 @@ public class EditorCloseSaveTests
     [TestCase(false, true, "ja")]
     [TestCase(true, false, "ja")]
     [TestCase(true, true, "en")]
-    public async Task Failed_history_replay_allows_new_edits_auto_save_and_close(bool redo, bool closeProject, string culture)
+    public async Task Failed_history_replay_allows_new_edits_auto_save_and_close(
+        bool redo,
+        bool closeProject,
+        string culture
+    )
     {
         EditViewModel editor = await OpenEditorAsync();
         EditorTabItem tab = TestShell.Editor.SelectedTabItem.Value!;
@@ -248,13 +291,16 @@ public class EditorCloseSaveTests
                 () =>
                 {
                     editor.Scene.Duration.Value = MediaTime.FromSeconds(13);
-                    if (redo) throw new IOException("Injected redo failure.");
+                    if (redo)
+                        throw new IOException("Injected redo failure.");
                 },
                 () =>
                 {
                     editor.Scene.Duration.Value = MediaTime.FromSeconds(12);
-                    if (!redo) throw new IOException("Injected undo failure.");
-                });
+                    if (!redo)
+                        throw new IOException("Injected undo failure.");
+                }
+            );
             editor.HistoryManager.Commit("Failing operation");
             if (redo)
                 Assert.That(await editor.UndoAsync(), Is.True);
@@ -292,7 +338,10 @@ public class EditorCloseSaveTests
             // its redo each queue an auto-save; the first already writes 73 s, so reading until the file holds it
             // can observe the undo's 13 s in between. Wait for every queued auto-save, then read once.
             await TestShell.WaitForAutoSavesAsync(editor);
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value, Is.EqualTo(editor.Scene.Duration.Value));
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value,
+                Is.EqualTo(editor.Scene.Duration.Value)
+            );
 
             if (closeProject)
                 await TestShell.Project.CloseProjectAsync();
@@ -300,7 +349,10 @@ public class EditorCloseSaveTests
                 await TestShell.Editor.CloseTabItem(tab);
 
             Assert.That(TestShell.Editor.TabItems, Does.Not.Contain(tab));
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value,
+                Is.EqualTo(MediaTime.FromSeconds(73))
+            );
         }
         finally
         {
@@ -317,34 +369,57 @@ public class EditorCloseSaveTests
         EditViewModel editor = await OpenEditorAsync();
         await editor.WaitForMediaFingerprintsAsync();
         string media = Path.Combine(BeutlHomeIsolation.CurrentHome!, "close-media.png");
-        File.WriteAllBytes(media, Convert.FromBase64String(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="));
+        File.WriteAllBytes(
+            media,
+            Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+            )
+        );
         Uri sceneUri = editor.Scene.Uri!;
         using (editor.HistoryManager.SuppressRecording())
         {
-            var source = new Beutl.Media.Source.ImageSource(); source.ReadFrom(new Uri(media));
-            var element = new Element { Uri = new Uri(Path.Combine(Path.GetDirectoryName(sceneUri.LocalPath)!, "media.belm")) };
+            var source = new Beutl.Media.Source.ImageSource();
+            source.ReadFrom(new Uri(media));
+            var element = new Element
+            {
+                Uri = new Uri(Path.Combine(Path.GetDirectoryName(sceneUri.LocalPath)!, "media.belm")),
+            };
             element.Objects.Add(new Beutl.Graphics.SourceImage { Source = { Value = source } });
             editor.Scene.Children.Add(element);
         }
-        var entered = new TaskCompletionSource(); var release = new TaskCompletionSource();
+        var entered = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
         editor.CaptureMediaFingerprints = async (scene, token) =>
         {
-            entered.TrySetResult(); await release.Task.WaitAsync(token);
-            await new Beutl.Editor.MissingMediaService(TestShell.FontManager, TestShell.Decoders).UpdateFingerprintsAsync(scene, token);
+            entered.TrySetResult();
+            await release.Task.WaitAsync(token);
+            await new Beutl.Editor.MissingMediaService(
+                TestShell.FontManager,
+                TestShell.Decoders
+            ).UpdateFingerprintsAsync(scene, token);
         };
         try
         {
             editor.ScheduleMediaFingerprints();
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            Task close = closeProject ? TestShell.Project.CloseProjectAsync()
+            Task close = closeProject
+                ? TestShell.Project.CloseProjectAsync()
                 : TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!).AsTask();
             Assert.That(close.IsCompleted, Is.False);
             release.SetResult();
             await close.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(sceneUri).MediaFingerprints.ContainsKey(new Uri(media).AbsoluteUri), Is.True);
+            Assert.That(
+                CoreSerializer
+                    .RestoreFromUri<Scene>(sceneUri)
+                    .MediaFingerprints.ContainsKey(new Uri(media).AbsoluteUri),
+                Is.True
+            );
         }
-        finally { release.TrySetResult(); await TestReset.ResetShellAsync(); }
+        finally
+        {
+            release.TrySetResult();
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]
@@ -354,9 +429,17 @@ public class EditorCloseSaveTests
     {
         EditViewModel editor = await OpenEditorAsync();
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.FromSeconds(1), Length: MediaTime.FromSeconds(3), Layer: 0,
-            Source: new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.FromSeconds(1),
+                    Length: MediaTime.FromSeconds(3),
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
         await editor.SaveAsync();
         Element element = editor.Scene.Children.Single();
@@ -373,8 +456,11 @@ public class EditorCloseSaveTests
 
         // The file keeps the start to a tick, which reads back onto the same frame.
         Assert.That(
-            CoreSerializer.RestoreFromUri<Element>(uri).Start.Value.RoundToFrame(new Rational(30), MidpointRounding.AwayFromZero),
-            Is.EqualTo(expected));
+            CoreSerializer
+                .RestoreFromUri<Element>(uri)
+                .Start.Value.RoundToFrame(new Rational(30), MidpointRounding.AwayFromZero),
+            Is.EqualTo(expected)
+        );
     }
 
     [AvaloniaTest]
@@ -413,16 +499,25 @@ public class EditorCloseSaveTests
         Uri uri = editor.Scene.Uri!;
         editor.Scene.Duration.Value = MediaTime.FromSeconds(73);
 
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step == StorageWriteStep.Replace && path == uri.LocalPath)
-                       throw new IOException("Injected close save failure.");
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step == StorageWriteStep.Replace && path == uri.LocalPath)
+                        throw new IOException("Injected close save failure.");
+                }
+            )
+        )
         {
             if (closeProject)
             {
-                Assert.That(await TestShell.Project.TryCloseProjectAsync(
-                    TestShell.Project.CurrentProject.Value!, ProjectService.ProjectCloseIntent.SaveChanges), Is.False);
+                Assert.That(
+                    await TestShell.Project.TryCloseProjectAsync(
+                        TestShell.Project.CurrentProject.Value!,
+                        ProjectService.ProjectCloseIntent.SaveChanges
+                    ),
+                    Is.False
+                );
             }
             else
             {
@@ -450,8 +545,13 @@ public class EditorCloseSaveTests
         MediaTime original = editor.Scene.Duration.Value;
         editor.Scene.Duration.Value = MediaTime.FromSeconds(73);
 
-        Assert.That(await TestShell.Project.TryCloseProjectAsync(
-            TestShell.Project.CurrentProject.Value!, ProjectService.ProjectCloseIntent.DiscardChanges), Is.True);
+        Assert.That(
+            await TestShell.Project.TryCloseProjectAsync(
+                TestShell.Project.CurrentProject.Value!,
+                ProjectService.ProjectCloseIntent.DiscardChanges
+            ),
+            Is.True
+        );
 
         Assert.That(CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value, Is.EqualTo(original));
     }
@@ -471,7 +571,10 @@ public class EditorCloseSaveTests
             first = TestShell.Editor.CloseTabItem(tab).AsTask();
             second = TestShell.Editor.CloseTabItem(tab).AsTask();
         }
-        finally { writer.Dispose(); }
+        finally
+        {
+            writer.Dispose();
+        }
 
         await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -483,7 +586,10 @@ public class EditorCloseSaveTests
     public async Task Window_close_is_refused_when_a_standalone_scene_cannot_save()
     {
         await TestReset.ResetShellAsync();
-        string directory = Path.Combine(BeutlHomeIsolation.CurrentHome!, "standalone-close-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(
+            BeutlHomeIsolation.CurrentHome!,
+            "standalone-close-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(directory);
         var scene = new Scene { Uri = new Uri(Path.Combine(directory, "main.scene")) };
         CoreSerializer.StoreToUri(scene, scene.Uri);
@@ -492,11 +598,15 @@ public class EditorCloseSaveTests
         EditorTabItem tab = TestShell.Editor.SelectedTabItem.Value!;
         scene.Duration.Value = MediaTime.FromSeconds(73);
 
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step == StorageWriteStep.Replace && path == scene.Uri.LocalPath)
-                       throw new IOException("Injected standalone close failure.");
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step == StorageWriteStep.Replace && path == scene.Uri.LocalPath)
+                        throw new IOException("Injected standalone close failure.");
+                }
+            )
+        )
         {
             Assert.That(await TestShell.MainViewModel.TryDisposeForWindowCloseAsync(), Is.False);
         }
@@ -550,15 +660,18 @@ public class EditorCloseSaveTests
             var autoSaveFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable sub = autoSave.SaveProgress.Subscribe(progress =>
             {
-                if (progress.Percentage == 100) autoSaveFinished.TrySetResult();
+                if (progress.Percentage == 100)
+                    autoSaveFinished.TrySetResult();
             });
 
             using var notifications = new NotificationCapture(TestShell.Notifications);
-            using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-            {
-                if (step == StorageWriteStep.Replace && Path.GetExtension(path) == ".belm")
-                    throw new IOException("Simulated disk write failure");
-            });
+            using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step == StorageWriteStep.Replace && Path.GetExtension(path) == ".belm")
+                        throw new IOException("Simulated disk write failure");
+                }
+            );
 
             EditViewModel.IsAutoSaveSuppressedForTesting = false;
             elements[0].Name.Value = "One edited";
@@ -568,14 +681,21 @@ public class EditorCloseSaveTests
             await autoSaveFinished.Task.WaitAsync(TimeSpan.FromSeconds(10));
             HeadlessTestHelpers.Settle();
 
-            int errorToasts = notifications.All.Count(
-                item => item.Type == NotificationType.Error && item.Message == MessageStrings.FileSaveException);
+            int errorToasts = notifications.All.Count(item =>
+                item.Type == NotificationType.Error && item.Message == MessageStrings.FileSaveException
+            );
             Assert.Multiple(() =>
             {
-                Assert.That(Directory.Exists(viewStateDir), Is.False,
-                    "View state should not be written when auto-save already failed.");
-                Assert.That(errorToasts, Is.EqualTo(1),
-                    "Multiple file failures in one auto-save batch should emit a single error notification.");
+                Assert.That(
+                    Directory.Exists(viewStateDir),
+                    Is.False,
+                    "View state should not be written when auto-save already failed."
+                );
+                Assert.That(
+                    errorToasts,
+                    Is.EqualTo(1),
+                    "Multiple file failures in one auto-save batch should emit a single error notification."
+                );
             });
         }
         finally
@@ -590,9 +710,18 @@ public class EditorCloseSaveTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(EditorHostViewModel.ShouldLogPreviousOperationFailure(new ProjectCloseAbortedException("aborted")), Is.False);
-            Assert.That(EditorHostViewModel.ShouldLogPreviousOperationFailure(new OperationCanceledException()), Is.False);
-            Assert.That(EditorHostViewModel.ShouldLogPreviousOperationFailure(new InvalidOperationException("unexpected")), Is.True);
+            Assert.That(
+                EditorHostViewModel.ShouldLogPreviousOperationFailure(new ProjectCloseAbortedException("aborted")),
+                Is.False
+            );
+            Assert.That(
+                EditorHostViewModel.ShouldLogPreviousOperationFailure(new OperationCanceledException()),
+                Is.False
+            );
+            Assert.That(
+                EditorHostViewModel.ShouldLogPreviousOperationFailure(new InvalidOperationException("unexpected")),
+                Is.True
+            );
         });
     }
 
@@ -605,7 +734,10 @@ public class EditorCloseSaveTests
         {
             config.EnableForNewProjects.Value = false;
             EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(
-                "close-save-" + Guid.NewGuid().ToString("N"), 320, 180);
+                "close-save-" + Guid.NewGuid().ToString("N"),
+                320,
+                180
+            );
             await editor.SaveAsync();
             return editor;
         }

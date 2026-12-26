@@ -16,10 +16,14 @@ public sealed class EqualizerPropertiesExtension : PropertyEditorExtension
         registry.RegisterGroup(
             properties =>
             {
-                IPropertyAdapter[] eqProps = [.. properties.Where(p => p.GetEngineProperty()?.GetOwnerObject() is EqualizerEffect)];
+                IPropertyAdapter[] eqProps =
+                [
+                    .. properties.Where(p => p.GetEngineProperty()?.GetOwnerObject() is EqualizerEffect),
+                ];
                 return eqProps.Length > 1 ? eqProps : [];
             },
             properties => new EqualizerPropertiesViewModel(properties),
-            context => new EqualizerPropertiesEditor(PropertiesEditorViewModel.SurfaceOf(context)));
+            context => new EqualizerPropertiesEditor(PropertiesEditorViewModel.SurfaceOf(context))
+        );
     }
 }

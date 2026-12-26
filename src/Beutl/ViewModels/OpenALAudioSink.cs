@@ -13,6 +13,7 @@ internal sealed class OpenALAudioSink : IAudioSink, IDisposable
     private readonly AudioChannelMatrix? _outputMatrix;
     private readonly uint[] _buffers;
     private readonly uint _source;
+
     // The sample count of each queued buffer, oldest first. A buffer queued without audio counts as zero.
     private readonly Queue<int> _queuedBufferSamples = new();
     private long _totalProcessedSamples;

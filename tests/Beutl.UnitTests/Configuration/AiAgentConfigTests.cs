@@ -68,7 +68,10 @@ public class AiAgentConfigTests
             EnableNotificationSound = { Value = false },
             ClaudeCodeExecutablePath = { Value = "/tools/claude" },
             CodexExecutablePath = { Value = "/tools/codex" },
-            CustomRuntimeProvidersJson = { Value = """[{"id":"custom-acp","displayName":"Example","command":"acp","arguments":[]}]""" },
+            CustomRuntimeProvidersJson =
+            {
+                Value = """[{"id":"custom-acp","displayName":"Example","command":"acp","arguments":[]}]""",
+            },
         };
 
         JsonObject json = CoreSerializer.SerializeToJsonObject(source);
@@ -109,7 +112,10 @@ public class AiAgentConfigTests
     public void Profiles_without_picker_settings_preserve_the_configured_model()
     {
         var config = new AiAgentConfig();
-        CoreSerializer.PopulateFromJsonObject(config, new JsonObject { [nameof(AiAgentConfig.DefaultModel)] = "example-model" });
+        CoreSerializer.PopulateFromJsonObject(
+            config,
+            new JsonObject { [nameof(AiAgentConfig.DefaultModel)] = "example-model" }
+        );
         Assert.That(config.ComposerSendKey.Value, Is.EqualTo(AgentComposerSendKey.Enter));
 
         Assert.That(config.DefaultModel.Value, Is.EqualTo("example-model"));
@@ -134,14 +140,25 @@ public class AiAgentConfigTests
     public void Legacy_profiles_that_turned_both_mcp_options_off_stay_opted_out()
     {
         var optedOut = new AiAgentConfig();
-        CoreSerializer.PopulateFromJsonObject(optedOut,
-            new JsonObject { ["InstallStdioMcp"] = false, ["InstallLiveMcp"] = false });
+        CoreSerializer.PopulateFromJsonObject(
+            optedOut,
+            new JsonObject { ["InstallStdioMcp"] = false, ["InstallLiveMcp"] = false }
+        );
         var liveOnly = new AiAgentConfig();
-        CoreSerializer.PopulateFromJsonObject(liveOnly,
-            new JsonObject { ["InstallStdioMcp"] = false, ["InstallLiveMcp"] = true });
+        CoreSerializer.PopulateFromJsonObject(
+            liveOnly,
+            new JsonObject { ["InstallStdioMcp"] = false, ["InstallLiveMcp"] = true }
+        );
         var explicitOn = new AiAgentConfig();
-        CoreSerializer.PopulateFromJsonObject(explicitOn,
-            new JsonObject { ["InstallStdioMcp"] = false, ["InstallLiveMcp"] = false, [nameof(AiAgentConfig.InstallMcp)] = true });
+        CoreSerializer.PopulateFromJsonObject(
+            explicitOn,
+            new JsonObject
+            {
+                ["InstallStdioMcp"] = false,
+                ["InstallLiveMcp"] = false,
+                [nameof(AiAgentConfig.InstallMcp)] = true,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -155,8 +172,10 @@ public class AiAgentConfigTests
     public void Profiles_saved_with_a_workspace_root_load_and_drop_it_on_the_next_save()
     {
         var config = new AiAgentConfig();
-        CoreSerializer.PopulateFromJsonObject(config,
-            new JsonObject { ["WorkspaceRoot"] = "/videos", [nameof(AiAgentConfig.ProjectRoot)] = "/repo" });
+        CoreSerializer.PopulateFromJsonObject(
+            config,
+            new JsonObject { ["WorkspaceRoot"] = "/videos", [nameof(AiAgentConfig.ProjectRoot)] = "/repo" }
+        );
 
         Assert.Multiple(() =>
         {
@@ -169,13 +188,20 @@ public class AiAgentConfigTests
     public void Legacy_token_is_preserved_until_migration_then_omitted_from_new_saves()
     {
         var config = new AiAgentConfig();
-        CoreSerializer.PopulateFromJsonObject(config,
-            new JsonObject { [nameof(AiAgentConfig.LiveMcpToken)] = "legacy-migration-token" });
+        CoreSerializer.PopulateFromJsonObject(
+            config,
+            new JsonObject { [nameof(AiAgentConfig.LiveMcpToken)] = "legacy-migration-token" }
+        );
         Assert.That(config.LiveMcpToken.Value, Is.EqualTo("legacy-migration-token"));
-        Assert.That((string?)CoreSerializer.SerializeToJsonObject(config)[nameof(AiAgentConfig.LiveMcpToken)],
-            Is.EqualTo("legacy-migration-token"));
+        Assert.That(
+            (string?)CoreSerializer.SerializeToJsonObject(config)[nameof(AiAgentConfig.LiveMcpToken)],
+            Is.EqualTo("legacy-migration-token")
+        );
 
         config.LiveMcpToken.Value = "";
-        Assert.That(CoreSerializer.SerializeToJsonObject(config).ContainsKey(nameof(AiAgentConfig.LiveMcpToken)), Is.False);
+        Assert.That(
+            CoreSerializer.SerializeToJsonObject(config).ContainsKey(nameof(AiAgentConfig.LiveMcpToken)),
+            Is.False
+        );
     }
 }

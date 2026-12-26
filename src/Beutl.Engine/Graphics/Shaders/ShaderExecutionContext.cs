@@ -38,7 +38,8 @@ public sealed class ShaderExecutionContext
         RenderIntent intent,
         RenderRequestPurpose purpose,
         Point? inputRasterOrigin = null,
-        bool wholeSource = false)
+        bool wholeSource = false
+    )
     {
         ArgumentNullException.ThrowIfNull(token);
         _token = token;
@@ -46,14 +47,19 @@ public sealed class ShaderExecutionContext
         _outputBounds = outputBounds;
         _requiredRegion = requiredRegion;
         _outputPlacement = RenderPlacement.FromRasterOrigin(
-            wholeSource ? outputBounds : requiredRegion, EffectiveScale.At(workingScale), deviceBounds, logicalOrigin);
+            wholeSource ? outputBounds : requiredRegion,
+            EffectiveScale.At(workingScale),
+            deviceBounds,
+            logicalOrigin
+        );
         _semanticOutputSize = _outputPlacement.ToDevice(outputBounds).Size;
         if (_semanticOutputSize.Width <= 0 || _semanticOutputSize.Height <= 0)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(outputBounds),
                 outputBounds,
-                "A shader's semantic output size must be positive.");
+                "A shader's semantic output size must be positive."
+            );
         }
         _inputEffectiveScale = inputEffectiveScale;
         _outputScale = outputScale;
@@ -67,27 +73,43 @@ public sealed class ShaderExecutionContext
     /// <exception cref="InvalidOperationException">The shader binding phase has completed.</exception>
     public Rect InputBounds
     {
-        get { _token.ThrowIfInactive(); return _inputBounds; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _inputBounds;
+        }
     }
 
     /// <summary>Gets the stage's complete logical output bounds.</summary>
     /// <exception cref="InvalidOperationException">The shader binding phase has completed.</exception>
     public Rect OutputBounds
     {
-        get { _token.ThrowIfInactive(); return _outputBounds; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _outputBounds;
+        }
     }
 
     /// <summary>Gets the stage-local logical output region required by the current request.</summary>
     /// <exception cref="InvalidOperationException">The shader binding phase has completed.</exception>
     public Rect RequiredRegion
     {
-        get { _token.ThrowIfInactive(); return _requiredRegion; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _requiredRegion;
+        }
     }
 
     /// <summary>The evaluated region, or the complete output for a whole-source stage.</summary>
     public RenderPlacement OutputPlacement
     {
-        get { _token.ThrowIfInactive(); return _outputPlacement; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _outputPlacement;
+        }
     }
 
     /// <summary>Gets the complete semantic output dimensions in working-density pixels.</summary>
@@ -97,13 +119,21 @@ public sealed class ShaderExecutionContext
     /// <exception cref="InvalidOperationException">The shader binding phase has completed.</exception>
     public PixelSize SemanticOutputSize
     {
-        get { _token.ThrowIfInactive(); return _semanticOutputSize; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _semanticOutputSize;
+        }
     }
 
     // Where the texel grid of a whole-source stage's src starts, in local logical coordinates; null for other stages.
     internal Point? InputRasterOrigin
     {
-        get { _token.ThrowIfInactive(); return _inputRasterOrigin; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _inputRasterOrigin;
+        }
     }
 
     /// <summary>Gets the effective-scale supply resolved for the stage input.</summary>
@@ -114,7 +144,11 @@ public sealed class ShaderExecutionContext
     /// <exception cref="InvalidOperationException">The shader binding phase has completed.</exception>
     public EffectiveScale InputEffectiveScale
     {
-        get { _token.ThrowIfInactive(); return _inputEffectiveScale; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _inputEffectiveScale;
+        }
     }
 
     /// <summary>Gets the final output density requested for the render, in device pixels per logical unit.</summary>
@@ -122,27 +156,43 @@ public sealed class ShaderExecutionContext
     /// <exception cref="InvalidOperationException">The shader binding phase has completed.</exception>
     public float OutputScale
     {
-        get { _token.ThrowIfInactive(); return _outputScale; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _outputScale;
+        }
     }
 
     /// <summary>Gets the sanitized maximum working density allowed by the render request.</summary>
     /// <exception cref="InvalidOperationException">The shader binding phase has completed.</exception>
     public float MaxWorkingScale
     {
-        get { _token.ThrowIfInactive(); return _maxWorkingScale; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _maxWorkingScale;
+        }
     }
 
     /// <summary>Gets whether the request targets interactive preview or delivery-quality rendering.</summary>
     /// <exception cref="InvalidOperationException">The shader binding phase has completed.</exception>
     public RenderIntent Intent
     {
-        get { _token.ThrowIfInactive(); return _intent; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _intent;
+        }
     }
 
     /// <summary>Gets the high-level operation that caused this render request.</summary>
     /// <exception cref="InvalidOperationException">The shader binding phase has completed.</exception>
     public RenderRequestPurpose Purpose
     {
-        get { _token.ThrowIfInactive(); return _purpose; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _purpose;
+        }
     }
 }

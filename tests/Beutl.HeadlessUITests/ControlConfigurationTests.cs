@@ -50,8 +50,14 @@ public class ControlConfigurationTests
             Assert.Multiple(() =>
             {
                 Assert.That(ControlConfiguration.GetConfiguration(control), Is.Null);
-                Assert.That(PointerLockHelper.IsEnabled(control), Is.EqualTo(new EditorConfig().EnablePointerLockInProperty.Value));
-                Assert.That(NativeContextMenus.IsEnabled(control), Is.EqualTo(new ViewConfig().UseNativeContextMenus.Value));
+                Assert.That(
+                    PointerLockHelper.IsEnabled(control),
+                    Is.EqualTo(new EditorConfig().EnablePointerLockInProperty.Value)
+                );
+                Assert.That(
+                    NativeContextMenus.IsEnabled(control),
+                    Is.EqualTo(new ViewConfig().UseNativeContextMenus.Value)
+                );
             });
         }
         finally

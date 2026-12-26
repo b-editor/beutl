@@ -9,7 +9,12 @@ internal sealed class ProjectAssetCollection(string root)
     private static readonly ILogger s_logger = Log.CreateLogger<ProjectAssetCollection>();
     private readonly ProjectAssetDirectory _root = ProjectAssetDirectory.OpenRoot(root);
     private readonly Dictionary<string, ProjectAssetDirectory> _stagingDirectories = new(StringComparer.Ordinal);
-    private readonly List<(ProjectAssetDirectory Parent, ProjectAssetDirectory Child, string Name, bool Created)> _openedDirectories = [];
+    private readonly List<(
+        ProjectAssetDirectory Parent,
+        ProjectAssetDirectory Child,
+        string Name,
+        bool Created
+    )> _openedDirectories = [];
     private readonly List<StagedFile> _files = [];
 
     internal IReadOnlyList<StagedFile> Files => _files;
@@ -36,12 +41,17 @@ internal sealed class ProjectAssetCollection(string root)
         ProjectAssetDirectory directory = OpenVerifiedParent(_root, staged);
         try
         {
-            staged.HasStagingName = staged.Parent.PublishFile(staged.Name, directory, Path.GetFileName(staged.File.Destination));
+            staged.HasStagingName = staged.Parent.PublishFile(
+                staged.Name,
+                directory,
+                Path.GetFileName(staged.File.Destination)
+            );
             staged.Published = true;
         }
         finally
         {
-            if (directory != _root) directory.Dispose();
+            if (directory != _root)
+                directory.Dispose();
         }
     }
 
@@ -50,12 +60,14 @@ internal sealed class ProjectAssetCollection(string root)
         // Stored references use paths. Confirm that those paths still reach the directories
         // that received the copies before discarding the document rollback journal.
         using ProjectAssetDirectory currentRoot = ProjectAssetDirectory.OpenRoot(root);
-        if (!currentRoot.IsSameDirectory(_root)) throw new ProjectAssetPlanChangedException();
+        if (!currentRoot.IsSameDirectory(_root))
+            throw new ProjectAssetPlanChangedException();
         foreach (StagedFile staged in _files.Where(file => file.Published).DistinctBy(file => file.Parent))
         {
             token.ThrowIfCancellationRequested();
             ProjectAssetDirectory directory = OpenVerifiedParent(currentRoot, staged);
-            if (directory != currentRoot) directory.Dispose();
+            if (directory != currentRoot)
+                directory.Dispose();
         }
     }
 
@@ -65,7 +77,8 @@ internal sealed class ProjectAssetCollection(string root)
         {
             foreach (StagedFile staged in _files)
             {
-                if (staged.HasStagingName) TryDelete(staged.Parent, staged.Name, directory: false);
+                if (staged.HasStagingName)
+                    TryDelete(staged.Parent, staged.Name, directory: false);
                 if (!preserveCopies && staged.Published)
                     TryDelete(staged.Parent, Path.GetFileName(staged.File.Destination), directory: false);
             }
@@ -77,7 +90,8 @@ internal sealed class ProjectAssetCollection(string root)
                 var (parent, child, name, created) = _openedDirectories[i];
                 bool remove = created && !preserveCopies && IsCurrentDirectory(parent, child, name);
                 child.Dispose();
-                if (remove) TryDelete(parent, name, directory: true);
+                if (remove)
+                    TryDelete(parent, name, directory: true);
             }
             _root.Dispose();
         }
@@ -85,7 +99,8 @@ internal sealed class ProjectAssetCollection(string root)
 
     private string GetRelativePath(string path)
     {
-        if (!ProjectAssetPaths.IsBelow(root, path)) throw new IOException($"The path is outside the project: '{path}'.");
+        if (!ProjectAssetPaths.IsBelow(root, path))
+            throw new IOException($"The path is outside the project: '{path}'.");
         return Path.GetRelativePath(root, path);
     }
 
@@ -95,12 +110,14 @@ internal sealed class ProjectAssetCollection(string root)
         ProjectAssetDirectory directory = projectRoot.OpenExistingPath(parentPath);
         try
         {
-            if (!directory.IsSameDirectory(staged.Parent)) throw new ProjectAssetPlanChangedException();
+            if (!directory.IsSameDirectory(staged.Parent))
+                throw new ProjectAssetPlanChangedException();
             return directory;
         }
         catch
         {
-            if (directory != projectRoot) directory.Dispose();
+            if (directory != projectRoot)
+                directory.Dispose();
             throw;
         }
     }
@@ -132,7 +149,12 @@ internal sealed class ProjectAssetCollection(string root)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            s_logger.LogWarning(ex, "Could not remove an uncommitted asset entry {Name} in {Directory}.", name, parent.DisplayPath);
+            s_logger.LogWarning(
+                ex,
+                "Could not remove an uncommitted asset entry {Name} in {Directory}.",
+                name,
+                parent.DisplayPath
+            );
         }
     }
 

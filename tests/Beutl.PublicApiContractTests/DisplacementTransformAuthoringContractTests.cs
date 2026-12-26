@@ -46,7 +46,8 @@ public sealed class DisplacementTransformAuthoringContractTests
             Assert.That(
                 context.CountItems(),
                 Is.GreaterThan(itemsBefore),
-                "The stage the plugin recorded must reach the effect context.");
+                "The stage the plugin recorded must reach the effect context."
+            );
         });
     }
 }
@@ -76,8 +77,12 @@ public sealed partial class PluginDisplacementTransform : DisplacementMapTransfo
         public float LastStrength { get; private set; }
 
         public override void ApplyTo(
-            Brush.Resource displacementMap, GradientSpreadMethod spreadMethod,
-            DisplacementMapChannel channel, bool signed, FilterEffectContext context)
+            Brush.Resource displacementMap,
+            GradientSpreadMethod spreadMethod,
+            DisplacementMapChannel channel,
+            bool signed,
+            FilterEffectContext context
+        )
         {
             Invocations++;
             LastDisplacementMap = displacementMap;

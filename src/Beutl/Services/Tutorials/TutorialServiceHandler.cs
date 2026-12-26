@@ -16,19 +16,20 @@ public sealed class TutorialServiceHandler : ITutorialService
     private readonly ILogger _logger = Log.CreateLogger<TutorialServiceHandler>();
     private readonly BehaviorSubject<TutorialState?> _currentTutorial = new(null);
     private readonly List<TutorialDefinition> _tutorials = [];
+
     // Extensions register tutorials on other threads than the UI that reads them.
     private readonly object _lock = new();
 
     private readonly TutorialConfig _configuration;
     private readonly Func<MainViewModel?> _findLastUsedWindow;
+
     // The window of the tutorial, from the request to start it until it has ended, and the window on the screen that takes the
     // tutorial with it when it closes.
     private MainViewModel? _window;
     private Window? _shownWindow;
 
-    public TutorialServiceHandler(TutorialConfig configuration) : this(configuration, static () => null)
-    {
-    }
+    public TutorialServiceHandler(TutorialConfig configuration)
+        : this(configuration, static () => null) { }
 
     // findLastUsedWindow is called on the UI thread.
     internal TutorialServiceHandler(TutorialConfig configuration, Func<MainViewModel?> findLastUsedWindow)
@@ -68,8 +69,8 @@ public sealed class TutorialServiceHandler : ITutorialService
         }
     }
 
-    public Task StartTutorial(string tutorialId, bool autoFulfillPrerequisites = false)
-        => StartTutorial(tutorialId, autoFulfillPrerequisites, window: null);
+    public Task StartTutorial(string tutorialId, bool autoFulfillPrerequisites = false) =>
+        StartTutorial(tutorialId, autoFulfillPrerequisites, window: null);
 
     // Starts it in window, or in the one used last when nobody says where, as when an extension starts it.
     internal async Task StartTutorial(string tutorialId, bool autoFulfillPrerequisites, MainViewModel? window)
@@ -104,7 +105,9 @@ public sealed class TutorialServiceHandler : ITutorialService
                 if (!ReferenceEquals(_window, window))
                 {
                     _logger.LogInformation(
-                        "Did not start the tutorial, as its window has closed or another one was started: {TutorialId}", tutorialId);
+                        "Did not start the tutorial, as its window has closed or another one was started: {TutorialId}",
+                        tutorialId
+                    );
                     return;
                 }
 

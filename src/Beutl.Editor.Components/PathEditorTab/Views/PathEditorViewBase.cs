@@ -22,9 +22,10 @@ namespace Beutl.Editor.Components.PathEditorTab.Views;
 // The state and thumb handling shared by the path editor tab and the preview overlay.
 public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
 {
-    public static readonly DirectProperty<PathEditorViewBase, double> ScaleProperty =
-        AvaloniaProperty.RegisterDirect<PathEditorViewBase, double>(nameof(Scale),
-            o => o.Scale);
+    public static readonly DirectProperty<PathEditorViewBase, double> ScaleProperty = AvaloniaProperty.RegisterDirect<
+        PathEditorViewBase,
+        double
+    >(nameof(Scale), o => o.Scale);
 
     private Canvas _canvas = null!;
     private PathGeometryControl _view = null!;
@@ -33,12 +34,18 @@ public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
     private IDisposable? _disposable;
 
     // Test seam: in the app, the toolbar and the keys switch tools in the interaction.
-    internal PathEditorTool Tool { get => _interaction.Tool; set => _interaction.Tool = value; }
+    internal PathEditorTool Tool
+    {
+        get => _interaction.Tool;
+        set => _interaction.Tool = value;
+    }
 
     private protected PathEditorInteraction Interaction => _interaction;
 
-    public static readonly StyledProperty<Matrix> MatrixProperty =
-        AvaloniaProperty.Register<PathEditorViewBase, Matrix>(nameof(Matrix), Matrix.Identity);
+    public static readonly StyledProperty<Matrix> MatrixProperty = AvaloniaProperty.Register<
+        PathEditorViewBase,
+        Matrix
+    >(nameof(Matrix), Matrix.Identity);
 
     public bool SkipUpdatePosition { get; set; }
 
@@ -57,7 +64,8 @@ public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
         Action<Vector>? pan = null,
         Action<double, Point>? zoom = null,
         Action<bool>? fit = null,
-        Panel? toolbarHost = null)
+        Panel? toolbarHost = null
+    )
     {
         _canvas = canvas;
         _view = view;
@@ -67,12 +75,24 @@ public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
         // The context, its figure and the preview outlive this view, which a replaced dock layout leaves behind. A view
         // that kept listening to them would stay in memory with the whole layout it was in, so it listens only while
         // it is shown.
-        IObservable<bool> shown = Observable.Defer(() => Observable.Merge(
-                Observable.FromEventPattern<VisualTreeAttachmentEventArgs>(
-                    h => AttachedToVisualTree += h, h => AttachedToVisualTree -= h).Select(_ => true),
-                Observable.FromEventPattern<VisualTreeAttachmentEventArgs>(
-                    h => DetachedFromVisualTree += h, h => DetachedFromVisualTree -= h).Select(_ => false))
-            .StartWith(this.IsAttachedToVisualTree()));
+        IObservable<bool> shown = Observable.Defer(() =>
+            Observable
+                .Merge(
+                    Observable
+                        .FromEventPattern<VisualTreeAttachmentEventArgs>(
+                            h => AttachedToVisualTree += h,
+                            h => AttachedToVisualTree -= h
+                        )
+                        .Select(_ => true),
+                    Observable
+                        .FromEventPattern<VisualTreeAttachmentEventArgs>(
+                            h => DetachedFromVisualTree += h,
+                            h => DetachedFromVisualTree -= h
+                        )
+                        .Select(_ => false)
+                )
+                .StartWith(this.IsAttachedToVisualTree())
+        );
         IObservable<IPathEditorContext?> shownContext = this.GetObservable(DataContextProperty)
             .CombineLatest(shown, (context, isShown) => isShown ? context as IPathEditorContext : null)
             .DistinctUntilChanged();
@@ -80,27 +100,39 @@ public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
         view.GetObservable(PathGeometryControl.FigureProperty)
             .CombineLatest(shown, (geo, isShown) => isShown ? geo : null)
             .DistinctUntilChanged()
-            .Subscribe(geo => Dispatcher.UIThread.Post(() =>
-            {
-                // DataContext inheritance can still be walking the visual children here.
-                // Rebuild after that traversal, and discard obsolete figure notifications.
-                PathFigure? current = this.IsAttachedToVisualTree() ? view.Figure : null;
-                if (!ReferenceEquals(current, geo)) return;
-                PathEditorHelper.ReplaceSegmentThumbs(canvas, geo, ref _disposable, OnOperationAttached, OnOperationDetached);
-                Refresh();
-            }));
+            .Subscribe(geo =>
+                Dispatcher.UIThread.Post(() =>
+                {
+                    // DataContext inheritance can still be walking the visual children here.
+                    // Rebuild after that traversal, and discard obsolete figure notifications.
+                    PathFigure? current = this.IsAttachedToVisualTree() ? view.Figure : null;
+                    if (!ReferenceEquals(current, geo))
+                        return;
+                    PathEditorHelper.ReplaceSegmentThumbs(
+                        canvas,
+                        geo,
+                        ref _disposable,
+                        OnOperationAttached,
+                        OnOperationDetached
+                    );
+                    Refresh();
+                })
+            );
 
         // 選択や IsClosed が変わったら表示を更新する。
         shownContext
-            .Select(v => v?.SelectedOperation.CombineLatest(v.IsClosed).ToUnit()
-                         ?? Observable.ReturnThenNever<Unit>(default))
+            .Select(v =>
+                v?.SelectedOperation.CombineLatest(v.IsClosed).ToUnit() ?? Observable.ReturnThenNever<Unit>(default)
+            )
             .Switch()
             .ObserveOnUIDispatcher()
             .Subscribe(_ => Refresh());
 
         // 個別にBindingするのではなく、一括で位置を変更する
         shownContext
-            .Select(v => v?.EditorContext.GetService<IPreviewPlayer>()?.AfterRendered ?? Observable.ReturnThenNever(Unit.Default))
+            .Select(v =>
+                v?.EditorContext.GetService<IPreviewPlayer>()?.AfterRendered ?? Observable.ReturnThenNever(Unit.Default)
+            )
             .Switch()
             .CombineLatest(this.GetObservable(ScaleProperty), this.GetObservable(MatrixProperty))
             .Subscribe(_ => UpdateThumbPosition());
@@ -118,25 +150,35 @@ public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
                 _canvas,
                 viewModel.SelectedOperation.Value,
                 viewModel.PathFigure.Value,
-                new CompositionContext(viewModel.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value));
+                new CompositionContext(viewModel.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value)
+            );
         }
     }
 
     public void UpdateThumbPosition()
     {
-        if (SkipUpdatePosition) return;
+        if (SkipUpdatePosition)
+            return;
 
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (SkipUpdatePosition) return;
-            if (DataContext is IPathEditorContext viewModel)
+        Dispatcher.UIThread.Post(
+            () =>
             {
-                var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-                PathEditorHelper.UpdateThumbPositions(_canvas, this, new CompositionContext(clock.CurrentTime.Value));
-                _interaction.RefreshOverlays();
-                HdrOverlay.InvalidateVisual(_view);
-            }
-        }, DispatcherPriority.MaxValue);
+                if (SkipUpdatePosition)
+                    return;
+                if (DataContext is IPathEditorContext viewModel)
+                {
+                    var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
+                    PathEditorHelper.UpdateThumbPositions(
+                        _canvas,
+                        this,
+                        new CompositionContext(clock.CurrentTime.Value)
+                    );
+                    _interaction.RefreshOverlays();
+                    HdrOverlay.InvalidateVisual(_view);
+                }
+            },
+            DispatcherPriority.MaxValue
+        );
     }
 
     private void OnOperationDetached(int index, PathSegment obj)
@@ -174,8 +216,7 @@ public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
 
     protected void AddOpClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender is FAMenuFlyoutItem item
-            && DataContext is IPathEditorContext viewModel)
+        if (sender is FAMenuFlyoutItem item && DataContext is IPathEditorContext viewModel)
         {
             PathEditorHelper.AddSegmentAt(viewModel, item.Tag, _clickPoint, Scale, Matrix);
         }

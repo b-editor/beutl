@@ -28,31 +28,21 @@ public partial class PlayerView
 
     private void ConfigureFrameContextMenu(Control control)
     {
-        _saveElementAsImage = new FAMenuFlyoutItem
-        {
-            Text = Strings.SaveSelectedElementAsImage,
-            IsEnabled = false
-        };
+        _saveElementAsImage = new FAMenuFlyoutItem { Text = Strings.SaveSelectedElementAsImage, IsEnabled = false };
         _saveElementAsImage.Click += OnSaveElementAsImageClick;
         var saveFrameAsImage = new FAMenuFlyoutItem
         {
             Text = Strings.SaveFrameAsImage,
-            IconSource = new FluentIconSource
-            {
-                Icon = Icon.Image
-            },
+            IconSource = new FluentIconSource { Icon = Icon.Image },
         };
         saveFrameAsImage.Click += OnSaveFrameAsImageClick;
         _sendFrameToAgent = new FAMenuFlyoutItem
         {
             Text = AgentStrings.SendFrameToAgent,
-            IconSource = new FluentIconSource { Icon = Icon.Bot }
+            IconSource = new FluentIconSource { Icon = Icon.Bot },
         };
         _sendFrameToAgent.Click += OnSendFrameToAgentClick;
-        var fitPreview = new FAMenuFlyoutItem
-        {
-            Text = Strings.PreviewZoomFit
-        };
+        var fitPreview = new FAMenuFlyoutItem { Text = Strings.PreviewZoomFit };
         fitPreview.Click += OnFitPreviewClick;
         var frameOnly = new FAMenuFlyoutItem();
         frameOnly.Click += (_, _) => (DataContext as PlayerViewModel)?.ToggleFrameOnlyView();
@@ -74,8 +64,8 @@ public partial class PlayerView
                 _saveElementAsImage,
                 _sendFrameToAgent,
                 fitPreview,
-                frameOnly
-            }
+                frameOnly,
+            },
         };
         menu.Opening += (sender, e) =>
         {
@@ -94,13 +84,19 @@ public partial class PlayerView
             addMarkerHere.IsVisible = !isFrameOnly;
             addMarkerSeparator.IsVisible = !isFrameOnly;
             // A pin goes on the point the menu was opened at, on the frame shown, which playback would move away from.
-            addMarkerHere.IsEnabled = _menuFramePoint is not null
-                                      && DataContext is PlayerViewModel { Scene: not null, IsPlaybackActive: false };
+            addMarkerHere.IsEnabled =
+                _menuFramePoint is not null
+                && DataContext is PlayerViewModel { Scene: not null, IsPlaybackActive: false };
             _saveElementAsImage.IsEnabled = _lastSelected.TryGetTarget(out _);
-            _sendFrameToAgent.IsEnabled = AgentComposerLauncher.IsAvailable((DataContext as PlayerViewModel)?.EditViewModel);
+            _sendFrameToAgent.IsEnabled = AgentComposerLauncher.IsAvailable(
+                (DataContext as PlayerViewModel)?.EditViewModel
+            );
             fitPreview.InputGesture = GetPreviewCommandGesture(SceneEditorExtension.PreviewZoomFitCommandId);
             frameOnly.Text = isFrameOnly ? Strings.ExitPreviewFrameOnly : Strings.PreviewFrameOnly;
-            frameOnly.IconSource = new FluentIconSource { Icon = isFrameOnly ? Icon.FullScreenMinimize : Icon.FullScreenMaximize };
+            frameOnly.IconSource = new FluentIconSource
+            {
+                Icon = isFrameOnly ? Icon.FullScreenMinimize : Icon.FullScreenMaximize,
+            };
             frameOnly.InputGesture = GetPreviewCommandGesture(SceneEditorExtension.TogglePreviewFrameOnlyCommandId);
         };
         control.ContextFlyout = menu;
@@ -120,6 +116,7 @@ public partial class PlayerView
         if (DataContext is PlayerViewModel viewModel)
             await AgentComposerLauncher.SendFrameAsync(viewModel.EditViewModel);
     }
+
     internal static async Task<IStorageFile?> SaveImageFilePicker(string name, IStorageProvider storage)
     {
         FilePickerSaveOptions options = SharedFilePickerOptions.SaveImage();
@@ -153,16 +150,19 @@ public partial class PlayerView
     {
         using var dialogViewModel = new SaveFrameDialogViewModel(baseSize);
         var dialog = new SaveFrameDialog { DataContext = dialogViewModel };
-        if (await dialog.ShowForViewAsync(topLevel) != FAContentDialogResult.Primary) return null;
+        if (await dialog.ShowForViewAsync(topLevel) != FAContentDialogResult.Primary)
+            return null;
 
         return dialogViewModel.SelectedScale.Value;
     }
 
     private async void OnSaveElementAsImageClick(object? sender, RoutedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this) is { StorageProvider: { } storage } topLevel
+        if (
+            TopLevel.GetTopLevel(this) is { StorageProvider: { } storage } topLevel
             && DataContext is PlayerViewModel { Scene: Scene scene } viewModel
-            && _lastSelected.TryGetTarget(out Drawable? drawable))
+            && _lastSelected.TryGetTarget(out Drawable? drawable)
+        )
         {
             try
             {
@@ -172,12 +172,12 @@ public partial class PlayerView
                 // A 0x0 element cannot be rendered; report up-front.
                 if (!SaveFrameScale.ProducesRenderableSurface(elementSize, 1f))
                 {
-                    Notifications.ShowInformation(
-                        string.Empty, MessageStrings.SaveImageElementRendersNothing);
+                    Notifications.ShowInformation(string.Empty, MessageStrings.SaveImageElementRendersNothing);
                     return;
                 }
 
-                if (await PromptSaveScale(topLevel, elementSize) is not { } scale) return;
+                if (await PromptSaveScale(topLevel, elementSize) is not { } scale)
+                    return;
 
                 Type type = drawable.GetType();
                 string additional = TypeDisplayHelpers.GetLocalizedName(type);
@@ -200,12 +200,15 @@ public partial class PlayerView
 
     private async void OnSaveFrameAsImageClick(object? sender, RoutedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this) is { StorageProvider: { } storage } topLevel
-            && DataContext is PlayerViewModel { Scene: Scene scene } viewModel)
+        if (
+            TopLevel.GetTopLevel(this) is { StorageProvider: { } storage } topLevel
+            && DataContext is PlayerViewModel { Scene: Scene scene } viewModel
+        )
         {
             try
             {
-                if (await PromptSaveScale(topLevel, scene.FrameSize.Value) is not { } scale) return;
+                if (await PromptSaveScale(topLevel, scene.FrameSize.Value) is not { } scale)
+                    return;
 
                 string additional = Path.GetFileNameWithoutExtension(scene.Uri!.LocalPath);
                 IStorageFile? file = await SaveImageFilePicker(additional, storage);

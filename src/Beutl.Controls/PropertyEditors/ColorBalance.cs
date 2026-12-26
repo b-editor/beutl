@@ -37,8 +37,8 @@ internal static class ColorBalance
     }
 
     // The color with the chroma's luma kept and its chroma removed.
-    public static GradingColor WithoutChroma(GradingColor color, GradingColor neutral)
-        => color - ChromaOffset(GetChroma(color, neutral));
+    public static GradingColor WithoutChroma(GradingColor color, GradingColor neutral) =>
+        color - ChromaOffset(GetChroma(color, neutral));
 
     // The most saturated color in the direction of the chroma, for drawing the wheel; gray for no direction.
     public static Color HueColor(Vector chroma)
@@ -50,7 +50,11 @@ internal static class ColorBalance
         if (range < 1e-6f)
             return Color.FromRgb(128, 128, 128);
 
-        return Color.FromRgb(ToByte((offset.R - min) / range), ToByte((offset.G - min) / range), ToByte((offset.B - min) / range));
+        return Color.FromRgb(
+            ToByte((offset.R - min) / range),
+            ToByte((offset.G - min) / range),
+            ToByte((offset.B - min) / range)
+        );
     }
 
     private static byte ToByte(float value) => (byte)Math.Clamp(MathF.Round(value * 255f), 0f, 255f);

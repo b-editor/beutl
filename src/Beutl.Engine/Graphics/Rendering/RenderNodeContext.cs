@@ -30,7 +30,8 @@ public delegate void PaintedSourceDraw<TState>(
     ImmediateCanvas canvas,
     Brush.Resource? fill,
     Pen.Resource? pen,
-    TState state);
+    TState state
+);
 
 /// <summary>
 /// Records declarative render fragments for one active <see cref="RenderNode.Process(RenderNodeContext)"/> call.
@@ -70,38 +71,62 @@ public sealed partial class RenderNodeContext
     /// <summary>Gets the non-null ordered fragment inputs borrowed by the current node transaction.</summary>
     public IReadOnlyList<RenderFragmentHandle> Inputs
     {
-        get { VerifyActive(); return _inputs; }
+        get
+        {
+            VerifyActive();
+            return _inputs;
+        }
     }
 
     /// <summary>Gets the render intent of the current request.</summary>
     public RenderIntent Intent
     {
-        get { VerifyActive(); return _intent; }
+        get
+        {
+            VerifyActive();
+            return _intent;
+        }
     }
 
     internal bool RequireVideoAlpha => GetTransaction().Request.Options.RequireVideoAlpha;
 
     internal bool SuppressGizmos
     {
-        get { VerifyActive(); return _suppressGizmos; }
+        get
+        {
+            VerifyActive();
+            return _suppressGizmos;
+        }
     }
 
     /// <summary>Gets the purpose of the current request.</summary>
     public RenderRequestPurpose Purpose
     {
-        get { VerifyActive(); return _purpose; }
+        get
+        {
+            VerifyActive();
+            return _purpose;
+        }
     }
 
     /// <summary>Gets the optional finite logical domain available to root target accesses.</summary>
     public Rect? TargetDomain
     {
-        get { VerifyActive(); return _targetDomain; }
+        get
+        {
+            VerifyActive();
+            return _targetDomain;
+        }
     }
 
     /// <summary>Gets whether the current transaction remains eligible for persistent render caching.</summary>
     public bool IsRenderCacheEnabled
     {
-        get { VerifyActive(); return _transaction.IsRenderCacheEnabled; }
+        get
+        {
+            VerifyActive();
+            return _transaction.IsRenderCacheEnabled;
+        }
     }
 
     /// <summary>
@@ -110,7 +135,11 @@ public sealed partial class RenderNodeContext
     /// <remarks>This is informational for intermediate values and does not clamp their working density.</remarks>
     public float OutputScale
     {
-        get { VerifyActive(); return _outputScale; }
+        get
+        {
+            VerifyActive();
+            return _outputScale;
+        }
     }
 
     /// <summary>
@@ -122,7 +151,11 @@ public sealed partial class RenderNodeContext
     /// </remarks>
     public float MaxWorkingScale
     {
-        get { VerifyActive(); return _maxWorkingScale; }
+        get
+        {
+            VerifyActive();
+            return _maxWorkingScale;
+        }
     }
 
     /// <summary>Gets whether the current request may expect a 3D-capable backend at execution.</summary>
@@ -132,7 +165,11 @@ public sealed partial class RenderNodeContext
     /// </remarks>
     public bool Supports3DRendering
     {
-        get { VerifyActive(); return _supports3DRendering; }
+        get
+        {
+            VerifyActive();
+            return _supports3DRendering;
+        }
     }
 
     /// <summary>Gets the 3D extents the current request may expect to allocate.</summary>
@@ -142,7 +179,11 @@ public sealed partial class RenderNodeContext
     /// </remarks>
     public Device3DExtentBudget Device3DExtentBudget
     {
-        get { VerifyActive(); return _device3DExtentBudget; }
+        get
+        {
+            VerifyActive();
+            return _device3DExtentBudget;
+        }
     }
 
     /// <summary>Tries to calculate the union of all current input bounds from concrete recording metadata.</summary>
@@ -227,14 +268,12 @@ public sealed partial class RenderNodeContext
 
     /// <summary>Publishes one recorded fragment stream as a node output.</summary>
     /// <param name="fragment">A non-null handle borrowed from the active transaction.</param>
-    public void Publish(RenderFragmentHandle fragment)
-        => GetTransaction().Publish(fragment);
+    public void Publish(RenderFragmentHandle fragment) => GetTransaction().Publish(fragment);
 
     /// <summary>Abandons a recorded fragment so it is neither published nor executed.</summary>
     /// <remarks>Required for a target-effect fragment recorded only to inspect its metadata.</remarks>
     /// <param name="fragment">A non-null unpublished handle borrowed from the active transaction.</param>
-    public void Drop(RenderFragmentHandle fragment)
-        => GetTransaction().Drop(fragment);
+    public void Drop(RenderFragmentHandle fragment) => GetTransaction().Drop(fragment);
 
     /// <summary>Publishes recorded fragment streams in enumeration order.</summary>
     /// <param name="fragments">A non-null sequence of non-null handles borrowed from the active transaction.</param>
@@ -277,7 +316,8 @@ public sealed partial class RenderNodeContext
     /// </remarks>
     public void PublishMappedInputs<TState>(
         TState state,
-        Func<RenderNodeContext, RenderFragmentHandle, TState, RenderFragmentHandle> mapper)
+        Func<RenderNodeContext, RenderFragmentHandle, TState, RenderFragmentHandle> mapper
+    )
     {
         ArgumentNullException.ThrowIfNull(mapper);
         NodeRecordingTransaction transaction = GetTransaction();
@@ -288,7 +328,8 @@ public sealed partial class RenderNodeContext
             if (transaction.PublicationCount != publicationCount)
             {
                 throw new InvalidOperationException(
-                    "A PublishMappedInputs mapper must return its output without publishing fragments.");
+                    "A PublishMappedInputs mapper must return its output without publishing fragments."
+                );
             }
 
             transaction.Publish(mapped);
@@ -298,12 +339,12 @@ public sealed partial class RenderNodeContext
     /// <summary>Records a root and its descendants into the current request without executing them.</summary>
     /// <param name="root">The non-null caller-owned subtree root.</param>
     /// <returns>A non-null borrowed list of the subtree's transaction-scoped outputs.</returns>
-    public IReadOnlyList<RenderFragmentHandle> RecordSubtree(RenderNode root)
-        => GetTransaction().RecordNode(root, [], subtree: true);
+    public IReadOnlyList<RenderFragmentHandle> RecordSubtree(RenderNode root) =>
+        GetTransaction().RecordNode(root, [], subtree: true);
 
     // Only isolated, context-independent source layers may share an output across consumers.
-    internal IReadOnlyList<RenderFragmentHandle> RecordSharedSubtree(object identity, RenderNode root)
-        => GetTransaction().RecordSharedSubtree(identity, root);
+    internal IReadOnlyList<RenderFragmentHandle> RecordSharedSubtree(object identity, RenderNode root) =>
+        GetTransaction().RecordSharedSubtree(identity, root);
 
     /// <summary>Records another node with explicit inputs into the current request.</summary>
     /// <param name="node">The non-null caller-owned node to record.</param>
@@ -311,14 +352,15 @@ public sealed partial class RenderNodeContext
     /// <returns>A non-null borrowed list of the child node's outputs remapped into this transaction.</returns>
     public IReadOnlyList<RenderFragmentHandle> RecordNode(
         RenderNode node,
-        IReadOnlyList<RenderFragmentHandle> inputs)
-        => GetTransaction().RecordNode(node, inputs, subtree: false);
+        IReadOnlyList<RenderFragmentHandle> inputs
+    ) => GetTransaction().RecordNode(node, inputs, subtree: false);
 
     internal RecordedNestedRenderTarget RecordNestedTargetAtScale(
         RenderNode root,
         Rect targetDomain,
         float workingScale,
-        Rect? requestedRegion = null)
+        Rect? requestedRegion = null
+    )
     {
         ArgumentNullException.ThrowIfNull(root);
         var binding = new NestedRenderTargetBinding();
@@ -331,10 +373,9 @@ public sealed partial class RenderNodeContext
                 binding,
                 workingScale,
                 targetDomain,
-                requestedRegion ?? targetDomain);
-            RecordedNestedRenderRequest recording = transaction.RecordNestedRequest(
-                root,
-                nestedOptions);
+                requestedRegion ?? targetDomain
+            );
+            RecordedNestedRenderRequest recording = transaction.RecordNestedRequest(root, nestedOptions);
             return new RecordedNestedRenderTarget(recording, bindingResource, binding);
         }
         catch (Exception ex)
@@ -369,8 +410,7 @@ public sealed partial class RenderNodeContext
     /// failure, or normal completion.
     /// </remarks>
     public RenderResource<T> Own<T>(T resource)
-        where T : class, IDisposable
-        => GetTransaction().Own(resource);
+        where T : class, IDisposable => GetTransaction().Own(resource);
 
     /// <summary>Registers a caller-owned resource that the current request may borrow.</summary>
     /// <typeparam name="T">The resource type.</typeparam>
@@ -381,16 +421,15 @@ public sealed partial class RenderNodeContext
     /// do not provide persistent render-cache identity; cache eligibility follows the node's change reporting.
     /// </remarks>
     public RenderResource<T> Borrow<T>(T resource)
-        where T : class
-        => GetTransaction().Borrow(resource);
+        where T : class => GetTransaction().Borrow(resource);
 
-    internal void RollbackResources(IReadOnlyList<RenderResource> resources)
-        => GetTransaction().RollbackResources(resources);
+    internal void RollbackResources(IReadOnlyList<RenderResource> resources) =>
+        GetTransaction().RollbackResources(resources);
 
     internal Exception? RollbackResourcesAndCapture(
         IReadOnlyList<RenderResource> resources,
-        Exception primaryFailure)
-        => GetTransaction().RollbackResourcesAndCapture(resources, primaryFailure);
+        Exception primaryFailure
+    ) => GetTransaction().RollbackResourcesAndCapture(resources, primaryFailure);
 
     /// <summary>Reads the recording-time bounds and supply density already recorded for one fragment.</summary>
     /// <param name="fragment">A non-null handle borrowed from the active transaction.</param>
@@ -466,9 +505,7 @@ public sealed partial class RenderNodeContext
     /// fall back on a target-resolved construct such as
     /// <see cref="OwningTargetLayer(IReadOnlyList{RenderFragmentHandle})"/> instead of a finite rectangle.
     /// </remarks>
-    public bool TryCalculateRecordedOutputExtent(
-        IReadOnlyList<RenderFragmentHandle> fragments,
-        out Rect extent)
+    public bool TryCalculateRecordedOutputExtent(IReadOnlyList<RenderFragmentHandle> fragments, out Rect extent)
     {
         ArgumentNullException.ThrowIfNull(fragments);
         NodeRecordingTransaction transaction = GetTransaction();
@@ -558,7 +595,8 @@ public sealed partial class RenderNodeContext
         {
             throw new ArgumentException(
                 "The fragment cannot be consumed as a materialized value input. Use a finite Layer explicitly.",
-                parameterName);
+                parameterName
+            );
         }
     }
 
@@ -567,7 +605,8 @@ public sealed partial class RenderNodeContext
     private static bool TryUnionFiniteFootprint(
         RenderFragmentReference reference,
         bool producesValues,
-        ref Rect footprint)
+        ref Rect footprint
+    )
     {
         if (producesValues)
         {
@@ -585,21 +624,18 @@ public sealed partial class RenderNodeContext
         return true;
     }
 
-    private void ValidateDescriptionResources(
-        IReadOnlyList<RenderResource> resources,
-        string parameterName)
-        => ValidateDeclaredResources(resources, static resource => resource, parameterName);
+    private void ValidateDescriptionResources(IReadOnlyList<RenderResource> resources, string parameterName) =>
+        ValidateDeclaredResources(resources, static resource => resource, parameterName);
 
-    private void ValidateDescriptionResources(
-        IReadOnlyList<RenderResourceBinding> resources,
-        string parameterName)
-        => ValidateDeclaredResources(resources, static binding => binding.Resource, parameterName);
+    private void ValidateDescriptionResources(IReadOnlyList<RenderResourceBinding> resources, string parameterName) =>
+        ValidateDeclaredResources(resources, static binding => binding.Resource, parameterName);
 
     /// <remarks>Resources are declared as tokens or as slot bindings, so they are read through a selector.</remarks>
     private void ValidateDeclaredResources<TDeclared>(
         IReadOnlyList<TDeclared> declared,
         Func<TDeclared, RenderResource> selectResource,
-        string parameterName)
+        string parameterName
+    )
     {
         NodeRecordingTransaction transaction = GetTransaction();
         RenderRequestResourceRegistry registry = transaction.Request.Options.Owner.ResourceRegistry;
@@ -612,15 +648,18 @@ public sealed partial class RenderNodeContext
     private static void ValidateDeclaredResource(
         RenderResource resource,
         RenderRequestResourceRegistry registry,
-        string parameterName)
+        string parameterName
+    )
     {
-        if (!ReferenceEquals(resource.Registry, registry)
-            || resource.RegistrationState == RenderResourceRegistrationState.Released)
+        if (
+            !ReferenceEquals(resource.Registry, registry)
+            || resource.RegistrationState == RenderResourceRegistrationState.Released
+        )
         {
             throw new ArgumentException(
                 "Every declared render resource must belong to the active request family.",
-                parameterName);
+                parameterName
+            );
         }
     }
-
 }

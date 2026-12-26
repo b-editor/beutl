@@ -11,17 +11,25 @@ namespace Beutl.Editor.Components.GraphEditorTab.Views;
 
 public sealed partial class EaseLine : Line
 {
-    public static readonly DirectProperty<EaseLine, double> StartXProperty
-        = AvaloniaProperty.RegisterDirect<EaseLine, double>(nameof(StartX), o => o.StartX, (o, v) => o.StartX = v);
+    public static readonly DirectProperty<EaseLine, double> StartXProperty = AvaloniaProperty.RegisterDirect<
+        EaseLine,
+        double
+    >(nameof(StartX), o => o.StartX, (o, v) => o.StartX = v);
 
-    public static readonly DirectProperty<EaseLine, double> StartYProperty
-        = AvaloniaProperty.RegisterDirect<EaseLine, double>(nameof(StartY), o => o.StartY, (o, v) => o.StartY = v);
+    public static readonly DirectProperty<EaseLine, double> StartYProperty = AvaloniaProperty.RegisterDirect<
+        EaseLine,
+        double
+    >(nameof(StartY), o => o.StartY, (o, v) => o.StartY = v);
 
-    public static readonly DirectProperty<EaseLine, double> EndXProperty
-        = AvaloniaProperty.RegisterDirect<EaseLine, double>(nameof(EndX), o => o.EndX, (o, v) => o.EndX = v);
+    public static readonly DirectProperty<EaseLine, double> EndXProperty = AvaloniaProperty.RegisterDirect<
+        EaseLine,
+        double
+    >(nameof(EndX), o => o.EndX, (o, v) => o.EndX = v);
 
-    public static readonly DirectProperty<EaseLine, double> EndYProperty
-        = AvaloniaProperty.RegisterDirect<EaseLine, double>(nameof(EndY), o => o.EndY, (o, v) => o.EndY = v);
+    public static readonly DirectProperty<EaseLine, double> EndYProperty = AvaloniaProperty.RegisterDirect<
+        EaseLine,
+        double
+    >(nameof(EndY), o => o.EndY, (o, v) => o.EndY = v);
 
     static EaseLine()
     {
@@ -113,8 +121,11 @@ public sealed partial class EaseLine : Line
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Alt) && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
-            && DataContext is GraphEditorKeyFrameViewModel item)
+        if (
+            e.KeyModifiers.HasFlag(KeyModifiers.Alt)
+            && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+            && DataContext is GraphEditorKeyFrameViewModel item
+        )
         {
             item.Parent.SetSelection(item.Parent.KeyFrames.Select(x => x.Model));
             this.FindAncestorOfType<GraphEditorView>()?.Focus();
@@ -143,7 +154,8 @@ public sealed partial class EaseLine : Line
                 context.CubicBezierTo(
                     new Point((splineEasing.X1 * width) + startX, -(splineEasing.Y1 * height) + baseY),
                     new Point((splineEasing.X2 * width) + startX, -(splineEasing.Y2 * height) + baseY),
-                    new Point(endX, -endY + baseline));
+                    new Point(endX, -endY + baseline)
+                );
             }
             else if (easing is Animation.Easings.LinearEasing)
             {

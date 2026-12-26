@@ -12,7 +12,8 @@ public class DispatcherTimerOwnershipTests
     {
         var completion = new TaskCompletionSource<(Color2 Color, int X, int Y)>();
         ColorDropper dropper = await Task.Run(() =>
-            new ColorDropper(completion, new CancellationToken(canceled: true)));
+            new ColorDropper(completion, new CancellationToken(canceled: true))
+        );
 
         // Cancellation is handled on the first timer tick, before any platform-specific sampling.
         // A timer attached to the worker's unpumped Dispatcher never completes this operation.

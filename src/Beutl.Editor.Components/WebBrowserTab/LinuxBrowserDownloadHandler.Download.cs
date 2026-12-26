@@ -1,8 +1,6 @@
 ﻿using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-
 using Avalonia.Threading;
-
 using static Beutl.Editor.Components.WebBrowserTab.LinuxWebKit;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
@@ -19,7 +17,8 @@ internal sealed partial class LinuxBrowserDownloadHandler
             {
                 nint download = GetObject(values + 24);
                 LinuxBrowserDownloadHandler? handler;
-                lock (s_lock) s_handlers.TryGetValue(api.GetDownloadWebView(download), out handler);
+                lock (s_lock)
+                    s_handlers.TryGetValue(api.GetDownloadWebView(download), out handler);
                 string? address = api.GetDownloadUri(download);
                 // A WebKit download names no frame, so only a blob: URL tells which document created the file.
                 if (handler is { _disposed: false } && BrowserMediaDownload.IsGeneratedFileAddress(address))
@@ -70,43 +69,91 @@ internal sealed partial class LinuxBrowserDownloadHandler
             nint data = GCHandle.ToIntPtr(source._self);
             source._signals =
             [
-                SignalConnect(download, "decide-destination", (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, int>)&OnDecideDestination, data, 0, 0),
-                SignalConnect(download, "received-data", (nint)(delegate* unmanaged[Cdecl]<nint, ulong, nint, void>)&OnReceivedData, data, 0, 0),
-                SignalConnect(download, "failed", (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnFailed, data, 0, 0),
-                SignalConnect(download, "finished", (nint)(delegate* unmanaged[Cdecl]<nint, nint, void>)&OnFinished, data, 0, 0)
+                SignalConnect(
+                    download,
+                    "decide-destination",
+                    (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, int>)&OnDecideDestination,
+                    data,
+                    0,
+                    0
+                ),
+                SignalConnect(
+                    download,
+                    "received-data",
+                    (nint)(delegate* unmanaged[Cdecl]<nint, ulong, nint, void>)&OnReceivedData,
+                    data,
+                    0,
+                    0
+                ),
+                SignalConnect(
+                    download,
+                    "failed",
+                    (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnFailed,
+                    data,
+                    0,
+                    0
+                ),
+                SignalConnect(
+                    download,
+                    "finished",
+                    (nint)(delegate* unmanaged[Cdecl]<nint, nint, void>)&OnFinished,
+                    data,
+                    0,
+                    0
+                ),
             ];
         }
 
-        public async Task<string> SaveAsync(string directory, IProgress<(long Received, long? Total)>? progress,
-            CancellationToken cancellationToken)
+        public async Task<string> SaveAsync(
+            string directory,
+            IProgress<(long Received, long? Total)>? progress,
+            CancellationToken cancellationToken
+        )
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
-            return await BrowserMediaDownload.SaveStagedAsync(ref _saving, directory, async temporaryPath =>
-            {
-                _progress = progress;
-                await OnGlibAsync(() =>
+            return await BrowserMediaDownload.SaveStagedAsync(
+                ref _saving,
+                directory,
+                async temporaryPath =>
                 {
-                    if (!IsDisposed) _owner._api.SetDestination(_download, temporaryPath);
-                });
-                await _finished.Task.WaitAsync(cancellationToken);
-                return BrowserMediaDownload.PublishGeneratedFile(temporaryPath, directory, _fileName!, cancellationToken);
-            }, Dispose, Dispose, cancellationToken);
+                    _progress = progress;
+                    await OnGlibAsync(() =>
+                    {
+                        if (!IsDisposed)
+                            _owner._api.SetDestination(_download, temporaryPath);
+                    });
+                    await _finished.Task.WaitAsync(cancellationToken);
+                    return BrowserMediaDownload.PublishGeneratedFile(
+                        temporaryPath,
+                        directory,
+                        _fileName!,
+                        cancellationToken
+                    );
+                },
+                Dispose,
+                Dispose,
+                cancellationToken
+            );
         }
 
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+                return;
             _finished.TrySetCanceled();
-            if (_finished.Task.IsFaulted) _ = _finished.Task.Exception;
+            if (_finished.Task.IsFaulted)
+                _ = _finished.Task.Exception;
             _ = OnGlibAsync(Release);
         }
 
         // Disconnects first, so that canceling reports nothing and no callback outlives the handle.
         private void Release()
         {
-            foreach (nuint signal in _signals) SignalHandlerDisconnect(_download, signal);
+            foreach (nuint signal in _signals)
+                SignalHandlerDisconnect(_download, signal);
             _signals = [];
-            if (!_nativeFinished) _owner._api.Cancel(_download);
+            if (!_nativeFinished)
+                _owner._api.Cancel(_download);
             ObjectUnref(_download);
             _self.Free();
         }
@@ -122,16 +169,20 @@ internal sealed partial class LinuxBrowserDownloadHandler
                 source = FromHandle(data);
                 LinuxBrowserDownloadHandler owner = source._owner;
                 nint response = owner._api.GetDownloadResponse(download);
-                string name = BrowserMediaDownload.CreateGeneratedFileName(Marshal.PtrToStringUTF8(suggestedFilename),
-                    response != 0 ? owner._api.GetMimeType(response) : null);
+                string name = BrowserMediaDownload.CreateGeneratedFileName(
+                    Marshal.PtrToStringUTF8(suggestedFilename),
+                    response != 0 ? owner._api.GetMimeType(response) : null
+                );
                 source._fileName = name;
                 GeneratedDownload offered = source;
                 Dispatcher.UIThread.Post(() =>
                 {
                     try
                     {
-                        if (owner._disposed || offered.IsDisposed) offered.Dispose();
-                        else owner._onGeneratedDownload(offered._creator, name, offered, null);
+                        if (owner._disposed || offered.IsDisposed)
+                            offered.Dispose();
+                        else
+                            owner._onGeneratedDownload(offered._creator, name, offered, null);
                     }
                     catch
                     {
@@ -153,11 +204,14 @@ internal sealed partial class LinuxBrowserDownloadHandler
             try
             {
                 GeneratedDownload source = FromHandle(data);
-                if (source._progress is not { } progress || source._progressTimer.ElapsedMilliseconds < 100) return;
+                if (source._progress is not { } progress || source._progressTimer.ElapsedMilliseconds < 100)
+                    return;
                 source._progressTimer.Restart();
                 nint response = source._owner._api.GetDownloadResponse(download);
                 ulong total = response != 0 ? source._owner._api.GetContentLength(response) : 0;
-                progress.Report(((long)source._owner._api.GetReceivedDataLength(download), total > 0 ? (long)total : null));
+                progress.Report(
+                    ((long)source._owner._api.GetReceivedDataLength(download), total > 0 ? (long)total : null)
+                );
             }
             catch
             {
@@ -189,7 +243,8 @@ internal sealed partial class LinuxBrowserDownloadHandler
                 source._nativeFinished = true;
                 source._finished.TrySetResult();
                 // A download that ended before WebKit named it was never offered, so no one else releases it.
-                if (source._fileName == null) source.Dispose();
+                if (source._fileName == null)
+                    source.Dispose();
             }
             catch
             {

@@ -25,7 +25,7 @@ public class PropertyReferenceIndexTests
         AddElement(scene, target);
         var follower = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) },
         };
         Element followerElement = AddElement(scene, follower);
         using var session = new IndexSession(scene);
@@ -49,8 +49,9 @@ public class PropertyReferenceIndexTests
             Width =
             {
                 Expression = new StringExpression<float>(
-                    $"GetProperty<float>(\"{{{target.Id.Value}}}.{nameof(RectShape.Width)}\")")
-            }
+                    $"GetProperty<float>(\"{{{target.Id.Value}}}.{nameof(RectShape.Width)}\")"
+                ),
+            },
         };
         Element followerElement = AddElement(scene, follower);
         using var session = new IndexSession(scene);
@@ -76,8 +77,9 @@ public class PropertyReferenceIndexTests
             {
                 Expression = new StringExpression<float>(
                     $"GetProperty<float>(\"{{{first.Id.Value}}}.{nameof(RectShape.Width)}\") "
-                    + $"+ GetProperty<float>(\"{{{second.Id.Value}}}.{nameof(RectShape.Width)}\")")
-            }
+                        + $"+ GetProperty<float>(\"{{{second.Id.Value}}}.{nameof(RectShape.Width)}\")"
+                ),
+            },
         };
         Element followerElement = AddElement(scene, follower);
         using var session = new IndexSession(scene);
@@ -122,7 +124,10 @@ public class PropertyReferenceIndexTests
         var follower = new RectShape();
         var followerBrush = new SolidColorBrush
         {
-            Color = { Expression = new ReferenceExpression<Color>(targetBrush.Id.Value, nameof(SolidColorBrush.Color)) }
+            Color =
+            {
+                Expression = new ReferenceExpression<Color>(targetBrush.Id.Value, nameof(SolidColorBrush.Color)),
+            },
         };
         follower.Fill.Value = followerBrush;
         Element followerElement = AddElement(scene, follower);
@@ -147,7 +152,7 @@ public class PropertyReferenceIndexTests
         var followerShape = new RectShape();
         var followerBlur = new Blur
         {
-            Sigma = { Expression = new ReferenceExpression<Size>(targetBlur.Id.Value, nameof(Blur.Sigma)) }
+            Sigma = { Expression = new ReferenceExpression<Size>(targetBlur.Id.Value, nameof(Blur.Sigma)) },
         };
         ((FilterEffectGroup)followerShape.FilterEffect.Value!).Children.Add(followerBlur);
         Element followerElement = AddElement(scene, followerShape);
@@ -169,8 +174,10 @@ public class PropertyReferenceIndexTests
 
         var graph = new NodeGraphDrawable();
         var node = new TextNode();
-        node.Object.Value.Text.Expression =
-            new ReferenceExpression<string?>(targetText.Id.Value, nameof(TextBlock.Text));
+        node.Object.Value.Text.Expression = new ReferenceExpression<string?>(
+            targetText.Id.Value,
+            nameof(TextBlock.Text)
+        );
         graph.Model.Value!.Nodes.Add(node);
         Element followerElement = AddElement(scene, graph);
         using var session = new IndexSession(scene);
@@ -191,14 +198,14 @@ public class PropertyReferenceIndexTests
         var keyFrame = new KeyFrame<float>
         {
             KeyTime = { Value = MediaTime.FromSeconds(0.5f) },
-            Value = { Value = 10 }
+            Value = { Value = 10 },
         };
         animation.KeyFrames.Add(keyFrame);
         target.Width.SetKeyFrameAnimation(animation);
         AddElement(scene, target);
         var follower = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) },
         };
         Element followerElement = AddElement(scene, follower);
         using var session = new IndexSession(scene);
@@ -220,7 +227,7 @@ public class PropertyReferenceIndexTests
         Element targetElement = AddElement(scene, target);
         var follower = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) },
         };
         Element followerElement = AddElement(scene, follower);
         using var session = new IndexSession(scene);
@@ -241,7 +248,7 @@ public class PropertyReferenceIndexTests
         AddElement(scene, target);
         var follower = new SolidColorBrush
         {
-            Color = { Expression = new ReferenceExpression<Color>(brush.Id.Value, nameof(SolidColorBrush.Color)) }
+            Color = { Expression = new ReferenceExpression<Color>(brush.Id.Value, nameof(SolidColorBrush.Color)) },
         };
         Element followerElement = AddElement(scene, new RectShape { Fill = { Value = follower } });
         using var session = new IndexSession(scene);
@@ -263,12 +270,12 @@ public class PropertyReferenceIndexTests
         AddElement(scene, last);
         var middle = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(last.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(last.Id.Value, nameof(RectShape.Width)) },
         };
         Element middleElement = AddElement(scene, middle);
         var first = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(middle.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(middle.Id.Value, nameof(RectShape.Width)) },
         };
         Element firstElement = AddElement(scene, first);
         using var session = new IndexSession(scene);
@@ -292,7 +299,7 @@ public class PropertyReferenceIndexTests
         scene.Inputs.Add(input);
         var follower = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) },
         };
         Element followerElement = AddElement(scene, follower);
         using var session = new IndexSession(scene);
@@ -301,7 +308,8 @@ public class PropertyReferenceIndexTests
         Assert.That(session.Query(), Is.Empty);
 
         holder.Width.Expression = new StringExpression<float>(
-            $"GetProperty<float>(\"{target.Id.Value}.{nameof(RectShape.Width)}\")");
+            $"GetProperty<float>(\"{target.Id.Value}.{nameof(RectShape.Width)}\")"
+        );
         session.Commit("link input");
         Assert.That(session.Query(), Is.EquivalentTo(new[] { followerElement }));
         target.Width.Value = 30;
@@ -386,7 +394,7 @@ public class PropertyReferenceIndexTests
         Element targetElement = AddElement(scene, target);
         var follower = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) },
         };
         Element followerElement = AddElement(scene, follower);
         using var session = new IndexSession(scene);
@@ -408,7 +416,7 @@ public class PropertyReferenceIndexTests
         AddElement(scene, target);
         var follower = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) },
         };
         Element followerElement = AddElement(scene, follower);
         using var session = new IndexSession(scene);
@@ -437,7 +445,7 @@ public class PropertyReferenceIndexTests
         AddElement(scene, target);
         var follower = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) },
         };
         Element followerElement = AddElement(scene, follower);
         var last = new RectShape { Width = { Value = 30 } };
@@ -463,7 +471,7 @@ public class PropertyReferenceIndexTests
         var element = new Element
         {
             Start = { Value = MediaTime.FromSeconds(start) },
-            Length = { Value = MediaTime.FromSeconds(length) }
+            Length = { Value = MediaTime.FromSeconds(length) },
         };
         element.AddObject(obj);
         scene.Children.Add(element);

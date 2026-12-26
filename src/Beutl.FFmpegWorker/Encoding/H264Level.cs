@@ -27,26 +27,37 @@ internal static class H264Level
         ("5.2", "52", 36_864, 2_073_600),
         ("6.0", "60", 139_264, 4_177_920),
         ("6.1", "61", 139_264, 8_355_840),
-        ("6.2", "62", 139_264, 16_711_680)
+        ("6.2", "62", 139_264, 16_711_680),
     ];
 
     internal static string? RaiseIfNeeded(
-        AVCodecID codec, KeyValuePair<string, string>[] options, PixelSize size, Rational frameRate)
+        AVCodecID codec,
+        KeyValuePair<string, string>[] options,
+        PixelSize size,
+        Rational frameRate
+    )
     {
-        if (codec != AVCodecID.AV_CODEC_ID_H264 || size.Width <= 0 || size.Height <= 0
-            || frameRate.Numerator <= 0 || frameRate.Denominator <= 0)
+        if (
+            codec != AVCodecID.AV_CODEC_ID_H264
+            || size.Width <= 0
+            || size.Height <= 0
+            || frameRate.Numerator <= 0
+            || frameRate.Denominator <= 0
+        )
         {
             return null;
         }
 
         int optionIndex = Array.FindIndex(options, option => option.Key == "level");
-        if (optionIndex < 0) return null;
+        if (optionIndex < 0)
+            return null;
 
         string requested = options[optionIndex].Value.Trim();
         string dotted = requested.Length == 1 ? requested + ".0" : requested;
         int levelIndex = Array.FindIndex(s_limits, level => level.Name == dotted || level.Idc == requested);
         // Leave the encoder to interpret auto and any encoder-specific values.
-        if (levelIndex < 0) return null;
+        if (levelIndex < 0)
+            return null;
 
         long columns = (size.Width + 15L) / 16;
         long rows = (size.Height + 15L) / 16;
@@ -56,20 +67,24 @@ internal static class H264Level
         for (int i = levelIndex; i < s_limits.Length; i++)
         {
             var level = s_limits[i];
-            if (macroblocks > level.MaxFS || columns * columns > 8L * level.MaxFS || rows * rows > 8L * level.MaxFS
-                || rateNumerator > (Int128)level.MaxMBPS * frameRate.Denominator)
+            if (
+                macroblocks > level.MaxFS
+                || columns * columns > 8L * level.MaxFS
+                || rows * rows > 8L * level.MaxFS
+                || rateNumerator > (Int128)level.MaxMBPS * frameRate.Denominator
+            )
             {
                 continue;
             }
 
-            if (i == levelIndex) return null;
+            if (i == levelIndex)
+                return null;
 
             string raised = s_limits[levelIndex].Idc == requested ? level.Idc : level.Name;
             options[optionIndex] = KeyValuePair.Create("level", raised);
             return $"Raised H.264 level from {requested} to {raised} for {size.Width}x{size.Height} at {frameRate} fps.";
         }
 
-        throw new InvalidOperationException(
-            $"No H.264 level supports {size.Width}x{size.Height} at {frameRate} fps.");
+        throw new InvalidOperationException($"No H.264 level supports {size.Width}x{size.Height} at {frameRate} fps.");
     }
 }

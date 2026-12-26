@@ -75,12 +75,14 @@ public class FiniteSourceEndTests
         var effect = new TimeStretchEffect();
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100f } });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = 200f },
-            Easing = { Value = new LinearEasing() }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 200f },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         effect.Speed.SetKeyFrameAnimation(animation);
         using var source = new FiniteSource(1.5);
         using AudioNode speed = preservePitch
@@ -97,7 +99,12 @@ public class FiniteSourceEndTests
     {
         var easing = new CountingEasing();
         var start = new KeyFrame<float> { Value = { Value = 100 } };
-        var end = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 }, Easing = { Value = easing } };
+        var end = new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(1) },
+            Value = { Value = 100 },
+            Easing = { Value = easing },
+        };
         var property = Property.CreateAnimatable(100f);
         property.SetKeyFrameAnimation(new KeyFrameAnimation<float> { KeyFrames = { start, end } });
         using var source = new MutableFiniteSource { Seconds = 0.125 };
@@ -139,21 +146,29 @@ public class FiniteSourceEndTests
     private sealed class MutableFiniteSource : AudioNode
     {
         public double Seconds { get; set; }
+
         internal override double? GetFiniteSourceEndSample(int sampleRate) => Seconds * sampleRate;
-        public override AudioBuffer Process(AudioProcessContext context) => new(context.SampleRate, 2, context.GetSampleCount());
+
+        public override AudioBuffer Process(AudioProcessContext context) =>
+            new(context.SampleRate, 2, context.GetSampleCount());
     }
 
     private sealed class CountingEasing : Easing
     {
         public int Calls { get; private set; }
-        public override float Ease(float progress) { Calls++; return progress; }
+
+        public override float Ease(float progress)
+        {
+            Calls++;
+            return progress;
+        }
     }
 
     private sealed class FiniteSource(double seconds) : AudioNode
     {
         internal override double? GetFiniteSourceEndSample(int sampleRate) => seconds * sampleRate;
 
-        public override AudioBuffer Process(AudioProcessContext context)
-            => new(context.SampleRate, 2, context.GetSampleCount());
+        public override AudioBuffer Process(AudioProcessContext context) =>
+            new(context.SampleRate, 2, context.GetSampleCount());
     }
 }

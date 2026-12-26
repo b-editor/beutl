@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-
 using Beutl.Composition;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
@@ -58,7 +57,8 @@ public class GizmoPlacementTests
         Vector3 turned = Vector3.Transform(Vector3.UnitX, orientation);
         Vector3 expected = Vector3.Transform(
             Vector3.UnitX,
-            Quaternion.CreateFromYawPitchRoll(75 * MathF.PI / 180, 0, 0));
+            Quaternion.CreateFromYawPitchRoll(75 * MathF.PI / 180, 0, 0)
+        );
         Assert.That(Vector3.Distance(turned, expected), Is.LessThan(1e-4f));
     }
 

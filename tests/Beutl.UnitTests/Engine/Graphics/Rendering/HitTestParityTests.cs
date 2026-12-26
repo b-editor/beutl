@@ -19,12 +19,15 @@ public class HitTestParityTests
         var rect = new Rect(0, 0, 100, 80);
         using var fill = new SolidColorBrush(Colors.Red).ToResource(CompositionContext.Default);
         using var node = new EllipseRenderNode(rect, fill, null);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = outputScale,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = outputScale,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
         return renderer.HitTest(point);
     }
 
@@ -62,30 +65,32 @@ public class HitTestParityTests
             Assert.That(
                 FilteredShapeHarness.HitTest(s_filteredEllipse, painting, corner),
                 Is.False,
-                "Threshold can paint the corner without adding it to the input selection");
+                "Threshold can paint the corner without adding it to the input selection"
+            );
             Assert.That(
                 FilteredShapeHarness.HitTest(s_filteredEllipse, new Threshold(), corner),
                 Is.False,
-                "at the defaults the same corner stays fully transparent");
+                "at the defaults the same corner stays fully transparent"
+            );
             Assert.That(
                 FilteredShapeHarness.HitTest(s_filteredEllipse, new Invert(), corner),
                 Is.False,
-                "an alpha-preserving stage adds no coverage, so it answers with its input's");
+                "an alpha-preserving stage adds no coverage, so it answers with its input's"
+            );
         });
     }
 
     [TestCase(
         "half4 apply(half4 color) { return half4(1.0); }",
-        TestName = "CurrentPixelScript_HitsTransparentEllipseCorner")]
+        TestName = "CurrentPixelScript_HitsTransparentEllipseCorner"
+    )]
     [TestCase(
         "half4 main(float2 fragCoord) { return half4(1.0); }",
-        TestName = "WholeSourceScript_HitsTransparentEllipseCorner")]
+        TestName = "WholeSourceScript_HitsTransparentEllipseCorner"
+    )]
     public void AlphaSynthesizingScript_HitsTransparentEllipseCorner(string script)
     {
-        var effect = new SKSLScriptEffect
-        {
-            Script = { Value = script },
-        };
+        var effect = new SKSLScriptEffect { Script = { Value = script } };
 
         Assert.That(FilteredShapeHarness.HitTest(s_filteredEllipse, effect, new Point(2, 2)), Is.True);
     }

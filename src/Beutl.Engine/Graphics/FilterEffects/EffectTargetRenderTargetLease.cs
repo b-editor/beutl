@@ -32,9 +32,7 @@ internal sealed class EffectTargetRenderTargetLease : IDisposable
         sharedLease.Retain();
         try
         {
-            return new EffectTargetRenderTargetLease(
-                sharedLease,
-                Target.ShallowCopy());
+            return new EffectTargetRenderTargetLease(sharedLease, Target.ShallowCopy());
         }
         catch
         {
@@ -106,7 +104,8 @@ internal sealed class EffectTargetRenderTargetLease : IDisposable
             ObjectDisposedException.ThrowIf(_references == 0, this);
             RenderTargetLease activeLease = _lease
                 ?? throw new InvalidOperationException(
-                    "The effect-target lease has already transferred into a persistent cache.");
+                    "The effect-target lease has already transferred into a persistent cache."
+                );
             RenderTarget target = activeLease.TransferToAcceptedCache();
             _lease = null;
             return target;

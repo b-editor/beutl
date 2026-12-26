@@ -32,8 +32,14 @@ internal sealed class FoldedTailNames : Control
         base.OnDataContextChanged(e);
         _changes?.Dispose();
         _changes = DataContext is ElementViewModel viewModel
-            ? viewModel.ShownTail
-                .CombineLatest(viewModel.Width, viewModel.BorderMargin, viewModel.Name, viewModel.Color, (_, _, _, _, _) => 0)
+            ? viewModel
+                .ShownTail.CombineLatest(
+                    viewModel.Width,
+                    viewModel.BorderMargin,
+                    viewModel.Name,
+                    viewModel.Color,
+                    (_, _, _, _, _) => 0
+                )
                 .Subscribe(_ => InvalidateVisual())
             : null;
     }
@@ -41,7 +47,8 @@ internal sealed class FoldedTailNames : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        if (DataContext is not ElementViewModel { ShownTail.Value: { } tail } viewModel) return;
+        if (DataContext is not ElementViewModel { ShownTail.Value: { } tail } viewModel)
+            return;
 
         double left = viewModel.BorderMargin.Value.Left;
         double width = viewModel.Width.Value;
@@ -52,11 +59,12 @@ internal sealed class FoldedTailNames : Control
             double from = left + (start * width);
             double to = left + (end * width);
             bool fits = plateWidth + 4 <= to - from;
-            double x = start == 0
-                ? (fits ? to - plateWidth : from - Gap - plateWidth)
-                : (fits ? from : to + Gap);
+            double x = start == 0 ? (fits ? to - plateWidth : from - Gap - plateWidth) : (fits ? from : to + Gap);
             if (fits)
-                context.FillRectangle(new ImmutableSolidColorBrush(viewModel.Color.Value), new Rect(x, PlateTop, plateWidth, PlateHeight));
+                context.FillRectangle(
+                    new ImmutableSolidColorBrush(viewModel.Color.Value),
+                    new Rect(x, PlateTop, plateWidth, PlateHeight)
+                );
             else
                 text = CreateText(viewModel.Label, GetTextBrush());
 
@@ -64,10 +72,19 @@ internal sealed class FoldedTailNames : Control
         }
     }
 
-    private IBrush GetTextBrush()
-        => this.TryFindResource("TextFillColorPrimaryBrush", ActualThemeVariant, out object? found) && found is IBrush brush ? brush : Brushes.White;
+    private IBrush GetTextBrush() =>
+        this.TryFindResource("TextFillColorPrimaryBrush", ActualThemeVariant, out object? found)
+        && found is IBrush brush
+            ? brush
+            : Brushes.White;
 
-    private FormattedText CreateText(string text, IBrush brush)
-        => new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            new Typeface(GetValue(TextElement.FontFamilyProperty)), FontSize, brush);
+    private FormattedText CreateText(string text, IBrush brush) =>
+        new(
+            text,
+            CultureInfo.CurrentCulture,
+            FlowDirection.LeftToRight,
+            new Typeface(GetValue(TextElement.FontFamilyProperty)),
+            FontSize,
+            brush
+        );
 }

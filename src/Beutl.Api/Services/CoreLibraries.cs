@@ -1,8 +1,6 @@
 ﻿using System.Collections.Frozen;
 using System.Reflection;
-
 using Microsoft.Extensions.DependencyModel;
-
 using NuGet.Packaging.Core;
 using NuGet.Versioning;
 
@@ -10,14 +8,16 @@ namespace Beutl.Api.Services;
 
 internal static class CoreLibraries
 {
-    private static readonly Lazy<FrozenDictionary<string, string[]>> s_runtimeMap
-        = new(() => CollectRuntimeDependencies()
+    private static readonly Lazy<FrozenDictionary<string, string[]>> s_runtimeMap = new(() =>
+        CollectRuntimeDependencies()
             .GroupBy(i => i.Name, i => i.Version)
-            .ToFrozenDictionary(x => x.Key, x => x.ToArray()));
-    private static readonly Lazy<FrozenDictionary<string, string[]>> s_pkgMap
-        = new(() => CollectPackageDependencies()
+            .ToFrozenDictionary(x => x.Key, x => x.ToArray())
+    );
+    private static readonly Lazy<FrozenDictionary<string, string[]>> s_pkgMap = new(() =>
+        CollectPackageDependencies()
             .GroupBy(i => i.Name, i => i.Version)
-            .ToFrozenDictionary(x => x.Key, x => x.ToArray()));
+            .ToFrozenDictionary(x => x.Key, x => x.ToArray())
+    );
     private static List<PackageIdentity>? s_preferredVersions;
 
     // Beutl's packed and host-resolved libraries, listed from the projects' marks; they always come from the host.
@@ -88,15 +88,15 @@ internal static class CoreLibraries
         if (!File.Exists(editor))
             return DependencyContext.Default;
 
-        return DependencyContextLoader.Default.Load(Assembly.LoadFile(editor))
-            ?? throw new InvalidOperationException();
+        return DependencyContextLoader.Default.Load(Assembly.LoadFile(editor)) ?? throw new InvalidOperationException();
     }
 
     private static FrozenSet<string> ReadBeutlLibraries()
     {
         using Stream stream = typeof(CoreLibraries).Assembly.GetManifestResourceStream("BeutlLibraries.txt")!;
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd()
+        return reader
+            .ReadToEnd()
             .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
     }

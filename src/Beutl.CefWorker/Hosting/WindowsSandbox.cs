@@ -32,7 +32,9 @@ internal static class WindowsSandbox
         }
 
         Environment.SetEnvironmentVariable(SandboxInfoVariable, null);
-        return ulong.TryParse(value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong pointer) ? (nint)pointer : 0;
+        return ulong.TryParse(value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong pointer)
+            ? (nint)pointer
+            : 0;
     }
 
     /// <summary>Decides whether the sandbox runs, from how the worker was started and from what asked for it to be off.</summary>
@@ -52,7 +54,8 @@ internal static class WindowsSandbox
         {
             return new SandboxDecision(
                 false,
-                "The worker was not started through CEF's bootstrap, which makes the sandbox info, so page processes run without the sandbox.");
+                "The worker was not started through CEF's bootstrap, which makes the sandbox info, so page processes run without the sandbox."
+            );
         }
 
         return new SandboxDecision(true, null);

@@ -7,10 +7,17 @@ namespace Beutl.Graphics.Rendering;
 public sealed class RenderTargetAllocationException : InvalidOperationException
 {
     /// <summary>Initializes a failure with the requested size and, when known, the applicable limit.</summary>
-    internal RenderTargetAllocationException(PixelSize deviceSize, int? maxDimension = null, Exception? innerException = null)
-        : base(maxDimension is { } limit
-            ? $"A {deviceSize.Width}x{deviceSize.Height} pixel render target exceeds the {limit} pixels this device can attach."
-            : $"The render-target factory could not allocate {deviceSize.Width}x{deviceSize.Height} pixels.", innerException)
+    internal RenderTargetAllocationException(
+        PixelSize deviceSize,
+        int? maxDimension = null,
+        Exception? innerException = null
+    )
+        : base(
+            maxDimension is { } limit
+                ? $"A {deviceSize.Width}x{deviceSize.Height} pixel render target exceeds the {limit} pixels this device can attach."
+                : $"The render-target factory could not allocate {deviceSize.Width}x{deviceSize.Height} pixels.",
+            innerException
+        )
     {
         DeviceSize = deviceSize;
         MaxDimension = maxDimension;
@@ -18,8 +25,15 @@ public sealed class RenderTargetAllocationException : InvalidOperationException
     }
 
     internal RenderTargetAllocationException(PixelSize deviceSize, long liveBytes, long maximumLiveBytes)
-        : base(string.Format(MessageStrings.RenderTargetLiveByteBudgetExceeded,
-            deviceSize.Width, deviceSize.Height, maximumLiveBytes, liveBytes))
+        : base(
+            string.Format(
+                MessageStrings.RenderTargetLiveByteBudgetExceeded,
+                deviceSize.Width,
+                deviceSize.Height,
+                maximumLiveBytes,
+                liveBytes
+            )
+        )
     {
         DeviceSize = deviceSize;
         IsBudgetRefusal = true;

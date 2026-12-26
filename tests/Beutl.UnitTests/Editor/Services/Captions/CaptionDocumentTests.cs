@@ -14,32 +14,42 @@ public class CaptionDocumentTests
             "Hello world",
             "Alice",
             "en-US",
-            Metadata((CaptionMetadataKeys.AssStyle, "Narration"), ("example.source-id", "cue-1")));
+            Metadata((CaptionMetadataKeys.AssStyle, "Narration"), ("example.source-id", "cue-1"))
+        );
         var document = new CaptionDocument([cue]);
 
-        (CaptionCue first, CaptionCue second) = document.SplitCue(
-            0,
-            TimeSpan.FromSeconds(3),
-            6);
+        (CaptionCue first, CaptionCue second) = document.SplitCue(0, TimeSpan.FromSeconds(3), 6);
 
         Assert.Multiple(() =>
         {
             Assert.That(document.Cues, Is.Not.InstanceOf<List<CaptionCue>>());
             Assert.That(document.Count, Is.EqualTo(2));
-            Assert.That(first, Is.EqualTo(new CaptionCue(
-                TimeSpan.FromSeconds(1),
-                TimeSpan.FromSeconds(3),
-                "Hello ",
-                "Alice",
-                "en-US",
-                Metadata((CaptionMetadataKeys.AssStyle, "Narration"), ("example.source-id", "cue-1")))));
-            Assert.That(second, Is.EqualTo(new CaptionCue(
-                TimeSpan.FromSeconds(3),
-                TimeSpan.FromSeconds(5),
-                "world",
-                "Alice",
-                "en-US",
-                Metadata((CaptionMetadataKeys.AssStyle, "Narration"), ("example.source-id", "cue-1")))));
+            Assert.That(
+                first,
+                Is.EqualTo(
+                    new CaptionCue(
+                        TimeSpan.FromSeconds(1),
+                        TimeSpan.FromSeconds(3),
+                        "Hello ",
+                        "Alice",
+                        "en-US",
+                        Metadata((CaptionMetadataKeys.AssStyle, "Narration"), ("example.source-id", "cue-1"))
+                    )
+                )
+            );
+            Assert.That(
+                second,
+                Is.EqualTo(
+                    new CaptionCue(
+                        TimeSpan.FromSeconds(3),
+                        TimeSpan.FromSeconds(5),
+                        "world",
+                        "Alice",
+                        "en-US",
+                        Metadata((CaptionMetadataKeys.AssStyle, "Narration"), ("example.source-id", "cue-1"))
+                    )
+                )
+            );
         });
     }
 
@@ -49,8 +59,7 @@ public class CaptionDocumentTests
         var cue = new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(2), "A😀B");
         var document = new CaptionDocument([cue]);
 
-        Assert.Throws<ArgumentException>(() =>
-            document.SplitCue(0, TimeSpan.FromSeconds(1), 2));
+        Assert.Throws<ArgumentException>(() => document.SplitCue(0, TimeSpan.FromSeconds(1), 2));
 
         Assert.That(document.Cues, Is.EqualTo(new[] { cue }));
     }
@@ -62,8 +71,7 @@ public class CaptionDocumentTests
         var cue = new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(2), "text");
         var document = new CaptionDocument([cue]);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            document.SplitCue(0, TimeSpan.FromSeconds(seconds), 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => document.SplitCue(0, TimeSpan.FromSeconds(seconds), 2));
 
         Assert.That(document.Cues, Is.EqualTo(new[] { cue }));
     }
@@ -71,22 +79,23 @@ public class CaptionDocumentTests
     [Test]
     public void MergeWithNext_SharedMetadataIsRetained()
     {
-        var document = new CaptionDocument(
-        [
+        var document = new CaptionDocument([
             new CaptionCue(
                 TimeSpan.FromSeconds(1),
                 TimeSpan.FromSeconds(2),
                 "one",
                 "Alice",
                 "en",
-                Metadata((CaptionMetadataKeys.AssStyle, "Default"), ("first-only", "value"))),
+                Metadata((CaptionMetadataKeys.AssStyle, "Default"), ("first-only", "value"))
+            ),
             new CaptionCue(
                 TimeSpan.FromSeconds(2),
                 TimeSpan.FromSeconds(4),
                 "two",
                 "Alice",
                 "en",
-                Metadata((CaptionMetadataKeys.AssStyle, "Default"), ("second-only", "value"))),
+                Metadata((CaptionMetadataKeys.AssStyle, "Default"), ("second-only", "value"))
+            ),
         ]);
 
         CaptionCue merged = document.MergeWithNext(0);
@@ -94,35 +103,42 @@ public class CaptionDocumentTests
         Assert.Multiple(() =>
         {
             Assert.That(document.Count, Is.EqualTo(1));
-            Assert.That(merged, Is.EqualTo(new CaptionCue(
-                TimeSpan.FromSeconds(1),
-                TimeSpan.FromSeconds(4),
-                "one\ntwo",
-                "Alice",
-                "en",
-                Metadata((CaptionMetadataKeys.AssStyle, "Default")))));
+            Assert.That(
+                merged,
+                Is.EqualTo(
+                    new CaptionCue(
+                        TimeSpan.FromSeconds(1),
+                        TimeSpan.FromSeconds(4),
+                        "one\ntwo",
+                        "Alice",
+                        "en",
+                        Metadata((CaptionMetadataKeys.AssStyle, "Default"))
+                    )
+                )
+            );
         });
     }
 
     [Test]
     public void MergeWithNext_DifferingMetadataIsClearedAndRangeContainsBothCues()
     {
-        var document = new CaptionDocument(
-        [
+        var document = new CaptionDocument([
             new CaptionCue(
                 TimeSpan.FromSeconds(5),
                 TimeSpan.FromSeconds(8),
                 "one",
                 "Alice",
                 "en",
-                Metadata((CaptionMetadataKeys.AssStyle, "A"), ("shared-key", "first"))),
+                Metadata((CaptionMetadataKeys.AssStyle, "A"), ("shared-key", "first"))
+            ),
             new CaptionCue(
                 TimeSpan.FromSeconds(2),
                 TimeSpan.FromSeconds(6),
                 "two",
                 "Bob",
                 "ja",
-                Metadata((CaptionMetadataKeys.AssStyle, "B"), ("shared-key", "second"))),
+                Metadata((CaptionMetadataKeys.AssStyle, "B"), ("shared-key", "second"))
+            ),
         ]);
 
         CaptionCue merged = document.MergeWithNext(0);
@@ -141,17 +157,12 @@ public class CaptionDocumentTests
     [Test]
     public void Metadata_CopiesInputAndSetReturnsASeparateStructurallyEqualValue()
     {
-        var source = new Dictionary<string, string>
-        {
-            ["example.id"] = "42",
-        };
+        var source = new Dictionary<string, string> { ["example.id"] = "42" };
         var metadata = new CaptionMetadata(source);
 
         source["example.id"] = "changed";
         CaptionMetadata updated = metadata.Set(CaptionMetadataKeys.WebVttClasses, "warning");
-        CaptionMetadata equivalent = Metadata(
-            ("example.id", "42"),
-            (CaptionMetadataKeys.WebVttClasses, "warning"));
+        CaptionMetadata equivalent = Metadata(("example.id", "42"), (CaptionMetadataKeys.WebVttClasses, "warning"));
 
         Assert.Multiple(() =>
         {
@@ -173,6 +184,6 @@ public class CaptionDocumentTests
         Assert.That(document.Cues, Is.EqualTo(new[] { cue }));
     }
 
-    private static CaptionMetadata Metadata(params (string Key, string Value)[] entries)
-        => new(entries.Select(entry => KeyValuePair.Create(entry.Key, entry.Value)));
+    private static CaptionMetadata Metadata(params (string Key, string Value)[] entries) =>
+        new(entries.Select(entry => KeyValuePair.Create(entry.Key, entry.Value)));
 }

@@ -56,7 +56,11 @@ public sealed partial class EditViewModel
     private void FlushHtmlCompositionsBetweenSteps()
     {
         // Off the UI thread, and in the middle of an edit, it is left to the timer of the sync.
-        if (_htmlCompositions is not { } sync || !Avalonia.Threading.Dispatcher.UIThread.CheckAccess() || HistoryManager.HasPendingOperations)
+        if (
+            _htmlCompositions is not { } sync
+            || !Avalonia.Threading.Dispatcher.UIThread.CheckAccess()
+            || HistoryManager.HasPendingOperations
+        )
         {
             return;
         }
@@ -123,8 +127,8 @@ public sealed partial class EditViewModel
 
     private sealed class HtmlCompositionHost(EditViewModel editor) : IHtmlCompositionHost
     {
-        public bool AutoAdjustDuration
-            => editor.GetRequiredService<GlobalConfiguration>().EditorConfig.AutoAdjustSceneDuration.Value;
+        public bool AutoAdjustDuration =>
+            editor.GetRequiredService<GlobalConfiguration>().EditorConfig.AutoAdjustSceneDuration.Value;
 
         public void Invoke(Action action)
         {
@@ -156,14 +160,19 @@ public sealed partial class EditViewModel
                     }
                     catch (Exception ex) when (ex is not OutOfMemoryException)
                     {
-                        editor._logger.LogError(ex, "Reading the HTML compositions of scene ({SceneId}) again failed.", editor.Scene.Id.Value);
+                        editor._logger.LogError(
+                            ex,
+                            "Reading the HTML compositions of scene ({SceneId}) again failed.",
+                            editor.Scene.Id.Value
+                        );
                     }
                 });
                 _ = queued.ContinueWith(
                     static task => _ = task.Exception,
                     CancellationToken.None,
                     TaskContinuationOptions.OnlyOnFaulted,
-                    TaskScheduler.Default);
+                    TaskScheduler.Default
+                );
             }
 
             if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
@@ -176,13 +185,12 @@ public sealed partial class EditViewModel
             }
         }
 
-        public void Edit(Action action, string name)
-            => editor.HistoryManager.ExecuteInTransaction(action, name);
+        public void Edit(Action action, string name) => editor.HistoryManager.ExecuteInTransaction(action, name);
 
         public Uri GetElementUri(Element element) => ElementAdderImpl.CreateElementUri(editor.Scene, element);
 
-        public double? GetMediaLength(string path)
-            => HtmlCompositionFiles.GetMediaLength(editor.GetRequiredService<DecoderRegistry>(), path);
+        public double? GetMediaLength(string path) =>
+            HtmlCompositionFiles.GetMediaLength(editor.GetRequiredService<DecoderRegistry>(), path);
 
         // The images and the videos that a reload adds are laid out as the page lays them out, as they are when a composition is added.
         public HtmlCompositionServices? Services
@@ -195,7 +203,8 @@ public sealed partial class EditViewModel
                     (path, kind) => HtmlCompositionFiles.GetMediaSize(decoders, path, kind),
                     decoders.HtmlPages,
                     (editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height),
-                    HtmlCompositionFiles.IsAnimatedImage);
+                    HtmlCompositionFiles.IsAnimatedImage
+                );
             }
         }
 
@@ -213,7 +222,10 @@ public sealed partial class EditViewModel
                 switch (report.Kind)
                 {
                     case HtmlCompositionReportKind.ClipsRemoved:
-                        notifications.ShowWarning(title, string.Format(Strings.HtmlCompositionClipsRemovedFormat, Describe(report.Clips)));
+                        notifications.ShowWarning(
+                            title,
+                            string.Format(Strings.HtmlCompositionClipsRemovedFormat, Describe(report.Clips))
+                        );
                         break;
                     case HtmlCompositionReportKind.WriteFailed:
                         notifications.ShowError(title, Strings.HtmlCompositionWriteFailed);
@@ -225,20 +237,31 @@ public sealed partial class EditViewModel
                         notifications.ShowWarning(title, Strings.HtmlCompositionFileUnreadable);
                         break;
                     case HtmlCompositionReportKind.MediaLayout:
-                        notifications.ShowInformation(title, string.Format(Strings.HtmlCompositionLayoutNotesFormat, report.Message));
+                        notifications.ShowInformation(
+                            title,
+                            string.Format(Strings.HtmlCompositionLayoutNotesFormat, report.Message)
+                        );
                         break;
                     case HtmlCompositionReportKind.LockedElements:
                         notifications.ShowWarning(title, report.Message ?? string.Empty);
                         break;
                     case HtmlCompositionReportKind.CopiedElements:
-                        notifications.ShowInformation(title, string.Format(Strings.HtmlCompositionCopiedElementsFormat, report.Message));
+                        notifications.ShowInformation(
+                            title,
+                            string.Format(Strings.HtmlCompositionCopiedElementsFormat, report.Message)
+                        );
                         break;
                 }
             }
 
             if (report.Message is { Length: > 0 } message)
             {
-                editor._logger.LogWarning("HTML composition {Path}: {Kind}: {Message}", report.Path, report.Kind, message);
+                editor._logger.LogWarning(
+                    "HTML composition {Path}: {Kind}: {Message}",
+                    report.Path,
+                    report.Kind,
+                    message
+                );
             }
 
             if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
@@ -252,9 +275,12 @@ public sealed partial class EditViewModel
         }
 
         // 'title (FilterEffect, Markers); intro (Transition)': each clip that went and what had been added to it.
-        private static string Describe(IReadOnlyList<HtmlRemovedClip> clips)
-            => string.Join(
+        private static string Describe(IReadOnlyList<HtmlRemovedClip> clips) =>
+            string.Join(
                 "; ",
-                clips.Select(clip => $"{clip.ClipId} ({string.Join(", ", clip.Additions.Select(a => a.Contains('.') ? a[(a.IndexOf('.') + 1)..] : a))})"));
+                clips.Select(clip =>
+                    $"{clip.ClipId} ({string.Join(", ", clip.Additions.Select(a => a.Contains('.') ? a[(a.IndexOf('.') + 1)..] : a))})"
+                )
+            );
     }
 }

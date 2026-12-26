@@ -34,14 +34,19 @@ public class TimelineFlowInputWarningTests
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
         try
         {
-            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-" + culture,
-                MediaTime.FromSeconds(12), theme: light ? ThemeVariant.Light : ThemeVariant.Dark);
-            ElementAddResult added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
-                typeof(Scene3D), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+                "flow-warning-" + culture,
+                MediaTime.FromSeconds(12),
+                theme: light ? ThemeVariant.Light : ThemeVariant.Dark
+            );
+            ElementAddResult added = await host.Model.AddElementWithResultAsync(
+                LibraryElementDescription.Create(typeof(Scene3D), MediaTime.Zero, MediaTime.FromSeconds(3), 0)
+            );
             Assert.That(added.IsSuccess, Is.True);
             Element receiver = added.Items.Single().PrimaryElement;
             Element cube = added.Elements.Single(element => element != receiver);
-            if (light) receiver.AccentColor.Value = Beutl.Media.Color.FromRgb(49, 53, 83);
+            if (light)
+                receiver.AccentColor.Value = Beutl.Media.Color.FromRgb(49, 53, 83);
 
             var editor = (EditViewModel)host.Model.EditorContext;
             var clock = editor.GetRequiredService<IEditorClock>();
@@ -94,18 +99,25 @@ public class TimelineFlowInputWarningTests
             host.Model.Options.Value = host.Model.Options.Value with { Scale = 1 };
             AssertWarning(false);
 
-            ElementView? FindView() => host.Timeline.Children.OfType<ElementView>()
-                .SingleOrDefault(view => (view.DataContext as ElementViewModel)?.Model == receiver);
+            ElementView? FindView() =>
+                host
+                    .Timeline.Children.OfType<ElementView>()
+                    .SingleOrDefault(view => (view.DataContext as ElementViewModel)?.Model == receiver);
 
             Border AssertWarning(bool expected)
             {
                 HeadlessTestHelpers.Render(3);
                 ElementView view = FindView()!;
                 Assert.That(view, Is.Not.Null);
-                Assert.That(view.FindControl<Control>("flowInputWarningIcon")!.IsVisible, Is.EqualTo(expected && !HasDropRow(view)));
+                Assert.That(
+                    view.FindControl<Control>("flowInputWarningIcon")!.IsVisible,
+                    Is.EqualTo(expected && !HasDropRow(view))
+                );
                 Border clip = view.FindControl<Border>("border")!;
-                if (expected) Assert.That(ToolTip.GetTip(clip), Does.Contain(hint));
-                else Assert.That(ToolTip.GetTip(clip), Is.Null);
+                if (expected)
+                    Assert.That(ToolTip.GetTip(clip), Does.Contain(hint));
+                else
+                    Assert.That(ToolTip.GetTip(clip), Is.Null);
                 return clip;
             }
 
@@ -121,9 +133,19 @@ public class TimelineFlowInputWarningTests
                 int x = (int)Math.Floor(clipTop.X * scale);
                 using var frame = host.Window.CaptureRenderedFrame()!;
                 // Both samples are inside the clip fill. The upper pixel is covered by the warning marker.
-                var marker = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x, (int)Math.Floor((clipTop.Y + 4) * scale)));
-                var fill = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x, (int)Math.Floor((clipTop.Y + 8) * scale)));
-                Assert.That(marker != fill, Is.EqualTo(expected), "The compact marker should be drawn while input is missing.");
+                var marker = HeadlessTestHelpers.ReadPixel(
+                    frame,
+                    new PixelPoint(x, (int)Math.Floor((clipTop.Y + 4) * scale))
+                );
+                var fill = HeadlessTestHelpers.ReadPixel(
+                    frame,
+                    new PixelPoint(x, (int)Math.Floor((clipTop.Y + 8) * scale))
+                );
+                Assert.That(
+                    marker != fill,
+                    Is.EqualTo(expected),
+                    "The compact marker should be drawn while input is missing."
+                );
             }
         }
         finally
@@ -138,13 +160,19 @@ public class TimelineFlowInputWarningTests
         CultureInfo originalCulture = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
         InstalledGraphics previous = RenderThread.Dispatcher.Invoke(() =>
-            GraphicsContextFactory.ExchangeInstalledGraphics(new InstalledGraphics(null, null, null, FailedToInitialize: true)));
+            GraphicsContextFactory.ExchangeInstalledGraphics(
+                new InstalledGraphics(null, null, null, FailedToInitialize: true)
+            )
+        );
         try
         {
-            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-3d",
-                MediaTime.FromSeconds(12));
-            var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
-                typeof(Scene3D), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+                "flow-warning-3d",
+                MediaTime.FromSeconds(12)
+            );
+            var added = await host.Model.AddElementWithResultAsync(
+                LibraryElementDescription.Create(typeof(Scene3D), MediaTime.Zero, MediaTime.FromSeconds(3), 0)
+            );
             Assert.That(added.IsSuccess, Is.True);
             Element receiver = added.Items.Single().PrimaryElement;
             Element cube = added.Elements.Single(element => element != receiver);
@@ -178,8 +206,9 @@ public class TimelineFlowInputWarningTests
             AssertCompactWarning(host, receiver, false);
             host.Model.Options.Value = host.Model.Options.Value with { Scale = 1 };
 
-            var plainAdded = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
-                typeof(RectShape), MediaTime.Zero, MediaTime.FromSeconds(2), 2));
+            var plainAdded = await host.Model.AddElementWithResultAsync(
+                LibraryElementDescription.Create(typeof(RectShape), MediaTime.Zero, MediaTime.FromSeconds(2), 2)
+            );
             Assert.That(plainAdded.IsSuccess, Is.True);
             Element plain = plainAdded.Elements.Single();
             AssertNoWarning(host, plain);
@@ -190,7 +219,8 @@ public class TimelineFlowInputWarningTests
             string inputWarning = string.Format(
                 CultureInfo.CurrentCulture,
                 MessageStrings.FlowInputMissingObject3D,
-                TypeDisplayHelpers.GetLocalizedName(typeof(Scene3D)));
+                TypeDisplayHelpers.GetLocalizedName(typeof(Scene3D))
+            );
             Border both = AssertWarning(host, receiver, reason);
             Assert.That(ToolTip.GetTip(both), Is.EqualTo($"{reason}\n\n{inputWarning}"));
         }
@@ -206,38 +236,54 @@ public class TimelineFlowInputWarningTests
     {
         await TestReset.ResetShellAsync();
         InstalledGraphics previous = RenderThread.Dispatcher.Invoke(() =>
-            GraphicsContextFactory.ExchangeInstalledGraphics(new InstalledGraphics(null, null, null, FailedToInitialize: false)));
+            GraphicsContextFactory.ExchangeInstalledGraphics(
+                new InstalledGraphics(null, null, null, FailedToInitialize: false)
+            )
+        );
         try
         {
-            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-3d-late",
-                MediaTime.FromSeconds(12));
-            var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
-                typeof(Scene3D), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+                "flow-warning-3d-late",
+                MediaTime.FromSeconds(12)
+            );
+            var added = await host.Model.AddElementWithResultAsync(
+                LibraryElementDescription.Create(typeof(Scene3D), MediaTime.Zero, MediaTime.FromSeconds(3), 0)
+            );
             Assert.That(added.IsSuccess, Is.True);
             Element receiver = added.Items.Single().PrimaryElement;
 
             HeadlessTestHelpers.Render(3);
-            Assert.That(host.Model.GetFlowInputWarning(receiver), Is.Null,
-                "the control: while 3D is predicted supported a connected scene has no warning");
+            Assert.That(
+                host.Model.GetFlowInputWarning(receiver),
+                Is.Null,
+                "the control: while 3D is predicted supported a connected scene has no warning"
+            );
             ElementView? before = FindElementView(host, receiver);
             Assert.That(before?.FindControl<Control>("flowInputWarningIcon")?.IsVisible ?? false, Is.False);
 
             RenderThread.Dispatcher.Invoke(() =>
-                GraphicsContextFactory.ExchangeInstalledGraphics(new InstalledGraphics(null, null, null, FailedToInitialize: true)));
+                GraphicsContextFactory.ExchangeInstalledGraphics(
+                    new InstalledGraphics(null, null, null, FailedToInitialize: true)
+                )
+            );
             // Nothing is edited here: the settled context alone has to refresh the mark.
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render(3);
 
-            Assert.That(host.Model.GetFlowInputWarning(receiver),
-                Is.EqualTo(MessageStrings.Scene3DBackendUnavailable));
+            Assert.That(host.Model.GetFlowInputWarning(receiver), Is.EqualTo(MessageStrings.Scene3DBackendUnavailable));
             ElementView view = FindElementView(host, receiver)!;
             Assert.Multiple(() =>
             {
                 Assert.That(view, Is.Not.Null);
-                Assert.That(view.FindControl<Control>("flowInputWarningIcon")!.IsVisible, Is.True,
-                    "the mark must appear once 3D support is known to be missing");
-                Assert.That(ToolTip.GetTip(view.FindControl<Border>("border")!),
-                    Does.Contain(MessageStrings.Scene3DBackendUnavailable));
+                Assert.That(
+                    view.FindControl<Control>("flowInputWarningIcon")!.IsVisible,
+                    Is.True,
+                    "the mark must appear once 3D support is known to be missing"
+                );
+                Assert.That(
+                    ToolTip.GetTip(view.FindControl<Border>("border")!),
+                    Does.Contain(MessageStrings.Scene3DBackendUnavailable)
+                );
             });
         }
         finally
@@ -253,17 +299,26 @@ public class TimelineFlowInputWarningTests
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
         try
         {
-            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-extension-format",
-                MediaTime.FromSeconds(12));
-            var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
-                typeof(ExtensionFlowOperator), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+                "flow-warning-extension-format",
+                MediaTime.FromSeconds(12)
+            );
+            var added = await host.Model.AddElementWithResultAsync(
+                LibraryElementDescription.Create(
+                    typeof(ExtensionFlowOperator),
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(3),
+                    0
+                )
+            );
             Assert.That(added.IsSuccess, Is.True);
             Element receiver = added.Items.Single().PrimaryElement;
             ExtensionFlowOperator extension = receiver.Objects.OfType<ExtensionFlowOperator>().Single();
             string fallback = string.Format(
                 CultureInfo.CurrentCulture,
                 MessageStrings.FlowInputMissingExtension,
-                TypeDisplayHelpers.GetLocalizedName(typeof(ExtensionFlowOperator)));
+                TypeDisplayHelpers.GetLocalizedName(typeof(ExtensionFlowOperator))
+            );
 
             extension.MissingInputMessage = "Needs {1}";
             Border clip = AssertWarning(host, receiver, fallback);
@@ -283,27 +338,38 @@ public class TimelineFlowInputWarningTests
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
         try
         {
-            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-extension-mode",
-                MediaTime.FromSeconds(12));
-            var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
-                typeof(ExtensionFlowOperator), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+                "flow-warning-extension-mode",
+                MediaTime.FromSeconds(12)
+            );
+            var added = await host.Model.AddElementWithResultAsync(
+                LibraryElementDescription.Create(
+                    typeof(ExtensionFlowOperator),
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(3),
+                    0
+                )
+            );
             Assert.That(added.IsSuccess, Is.True);
             Element receiver = added.Items.Single().PrimaryElement;
             ExtensionFlowOperator extension = receiver.Objects.OfType<ExtensionFlowOperator>().Single();
             string hint = string.Format(
                 CultureInfo.CurrentCulture,
                 ExtensionFlowOperator.WarningMessage,
-                TypeDisplayHelpers.GetLocalizedName(typeof(ExtensionFlowOperator)));
+                TypeDisplayHelpers.GetLocalizedName(typeof(ExtensionFlowOperator))
+            );
 
             AssertWarning(host, receiver, hint);
 
             extension.Mode.Value = 0;
-            AssertNoWarning(host, receiver,
-                "changing the extension mode to no required input clears the cached warning");
+            AssertNoWarning(
+                host,
+                receiver,
+                "changing the extension mode to no required input clears the cached warning"
+            );
 
             extension.Mode.Value = 1;
-            AssertWarning(host, receiver, hint,
-                "changing the extension mode back to Drawable shows the warning again");
+            AssertWarning(host, receiver, hint, "changing the extension mode back to Drawable shows the warning again");
 
             extension.Mode.Value = 0;
             AssertNoWarning(host, receiver);
@@ -321,17 +387,26 @@ public class TimelineFlowInputWarningTests
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
         try
         {
-            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-extension",
-                MediaTime.FromSeconds(12));
-            var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
-                typeof(ExtensionFlowOperator), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+                "flow-warning-extension",
+                MediaTime.FromSeconds(12)
+            );
+            var added = await host.Model.AddElementWithResultAsync(
+                LibraryElementDescription.Create(
+                    typeof(ExtensionFlowOperator),
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(3),
+                    0
+                )
+            );
             Assert.That(added.IsSuccess, Is.True);
             Element receiver = added.Items.Single().PrimaryElement;
             receiver.Objects.OfType<PortalObject>().Single().Count.Value = 2;
             string hint = string.Format(
                 CultureInfo.CurrentCulture,
                 ExtensionFlowOperator.WarningMessage,
-                TypeDisplayHelpers.GetLocalizedName(typeof(ExtensionFlowOperator)));
+                TypeDisplayHelpers.GetLocalizedName(typeof(ExtensionFlowOperator))
+            );
 
             Border clip = AssertWarning(host, receiver, hint);
             Assert.That(ToolTip.GetTip(clip), Is.EqualTo(hint));
@@ -345,13 +420,20 @@ public class TimelineFlowInputWarningTests
             clock.Seek(MediaTime.FromSeconds(2.9));
             AssertWarning(host, receiver, hint);
 
-            var cubeAdded = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
-                typeof(Cube3D), MediaTime.Zero, MediaTime.FromSeconds(3), 1));
+            var cubeAdded = await host.Model.AddElementWithResultAsync(
+                LibraryElementDescription.Create(typeof(Cube3D), MediaTime.Zero, MediaTime.FromSeconds(3), 1)
+            );
             Assert.That(cubeAdded.IsSuccess, Is.True);
             AssertWarning(host, receiver, hint, "an incompatible input must not clear the warning");
 
-            var inputAdded = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
-                typeof(RectShape), MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), 2));
+            var inputAdded = await host.Model.AddElementWithResultAsync(
+                LibraryElementDescription.Create(
+                    typeof(RectShape),
+                    MediaTime.FromSeconds(1),
+                    MediaTime.FromSeconds(1),
+                    2
+                )
+            );
             Assert.That(inputAdded.IsSuccess, Is.True);
             Element input = inputAdded.Elements.Single();
             AssertNoWarning(host, receiver);
@@ -361,8 +443,11 @@ public class TimelineFlowInputWarningTests
             clock.Seek(MediaTime.FromSeconds(1.5));
             AssertNoWarning(host, receiver);
             clock.Seek(MediaTime.FromSeconds(2.5));
-            AssertNoWarning(host, receiver,
-                "seeking outside the input does not bring back a structural warning that a compatible input cleared");
+            AssertNoWarning(
+                host,
+                receiver,
+                "seeking outside the input does not bring back a structural warning that a compatible input cleared"
+            );
 
             input.Start.Value = MediaTime.FromSeconds(4);
             AssertWarning(host, receiver, hint);
@@ -375,8 +460,9 @@ public class TimelineFlowInputWarningTests
         }
     }
 
-    private static ElementView? FindElementView(TimelineTestHost host, Element element)
-        => host.Timeline.Children.OfType<ElementView>()
+    private static ElementView? FindElementView(TimelineTestHost host, Element element) =>
+        host
+            .Timeline.Children.OfType<ElementView>()
             .SingleOrDefault(view => (view.DataContext as ElementViewModel)?.Model == element);
 
     private static Border AssertWarning(TimelineTestHost host, Element element, string hint, string? message = null)
@@ -391,8 +477,8 @@ public class TimelineFlowInputWarningTests
     }
 
     // The row that an empty group has to drop on stands in for the mark.
-    private static bool HasDropRow(ElementView view)
-        => ((ElementViewModel)view.DataContext!).Group.Value is { ShowsDropRow: true };
+    private static bool HasDropRow(ElementView view) =>
+        ((ElementViewModel)view.DataContext!).Group.Value is { ShowsDropRow: true };
 
     private static void AssertNoWarning(TimelineTestHost host, Element element, string? message = null)
     {
@@ -419,7 +505,11 @@ public class TimelineFlowInputWarningTests
         using var frame = host.Window.CaptureRenderedFrame()!;
         var marker = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x, (int)Math.Floor((clipTop.Y + 4) * scale)));
         var fill = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x, (int)Math.Floor((clipTop.Y + 8) * scale)));
-        Assert.That(marker != fill, Is.EqualTo(expected), "The compact marker should be drawn while a warning is shown.");
+        Assert.That(
+            marker != fill,
+            Is.EqualTo(expected),
+            "The compact marker should be drawn while a warning is shown."
+        );
     }
 }
 
@@ -440,11 +530,9 @@ internal sealed partial class ExtensionFlowOperator : Beutl.Graphics.Drawable, I
 
     public new partial class Resource : Beutl.Graphics.Drawable.Resource
     {
-        protected override Beutl.Graphics.Size MeasureCore(Beutl.Graphics.Size availableSize)
-            => Beutl.Graphics.Size.Empty;
+        protected override Beutl.Graphics.Size MeasureCore(Beutl.Graphics.Size availableSize) =>
+            Beutl.Graphics.Size.Empty;
 
-        protected override void OnDraw(Beutl.Graphics.Rendering.GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(Beutl.Graphics.Rendering.GraphicsContext2D context) { }
     }
 }

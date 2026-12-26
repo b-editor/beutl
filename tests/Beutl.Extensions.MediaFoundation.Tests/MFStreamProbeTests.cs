@@ -30,7 +30,8 @@ public class MFStreamProbeTests
         WithMediaTypeFailure(resultCode, reader =>
         {
             SharpGenException? exception = Assert.Throws<SharpGenException>(() =>
-                _ = MFStreamProbe.EnumerateSelectedStreams(reader).ToArray());
+                _ = MFStreamProbe.EnumerateSelectedStreams(reader).ToArray()
+            );
 
             Assert.That(exception!.ResultCode.Code, Is.EqualTo(resultCode));
         });
@@ -53,8 +54,10 @@ public class MFStreamProbeTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(MFStreamProbe.EnumerateSelectedStreams(reader).ToArray(),
-                    Is.EqualTo(streams.Where(stream => stream.StreamIndex != videoIndex).ToArray()));
+                Assert.That(
+                    MFStreamProbe.EnumerateSelectedStreams(reader).ToArray(),
+                    Is.EqualTo(streams.Where(stream => stream.StreamIndex != videoIndex).ToArray())
+                );
                 Assert.That(MFStreamProbe.FindVideoStreamIndex(reader), Is.EqualTo(-1));
             });
 

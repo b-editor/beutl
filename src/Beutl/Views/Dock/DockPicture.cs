@@ -18,7 +18,8 @@ internal sealed class DockPicture
     {
         double scaling = TopLevel.GetTopLevel(visual)?.RenderScaling ?? 1;
         PixelSize size = PixelSize.FromSize(visual.Bounds.Size, scaling);
-        if (size.Width <= 0 || size.Height <= 0) return null;
+        if (size.Width <= 0 || size.Height <= 0)
+            return null;
 
         RenderTargetBitmap? picture = null;
         try
@@ -38,8 +39,8 @@ internal sealed class DockPicture
 
     // Draws the picture there, as large as what it is of. The part of a bitmap to draw is given in its own pixels, and there
     // are more of them on a display that is dense.
-    public static void Draw(DrawingContext context, RenderTargetBitmap picture, Point at)
-        => context.DrawImage(picture, new Rect(picture.PixelSize.ToSize(1)), new Rect(at, picture.Size));
+    public static void Draw(DrawingContext context, RenderTargetBitmap picture, Point at) =>
+        context.DrawImage(picture, new Rect(picture.PixelSize.ToSize(1)), new Rect(at, picture.Size));
 }
 
 // Something that moves out of sight with a picture of its tool, which is drawn just before the last tab goes.

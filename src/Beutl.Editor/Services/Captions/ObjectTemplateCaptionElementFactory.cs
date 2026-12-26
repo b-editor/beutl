@@ -13,9 +13,7 @@ public sealed class ObjectTemplateCaptionElementFactory<TObject> : ICaptionEleme
 {
     private readonly Action<TObject, CaptionCue> _applyCue;
 
-    public ObjectTemplateCaptionElementFactory(
-        ObjectTemplateItem objectTemplate,
-        Action<TObject, CaptionCue> applyCue)
+    public ObjectTemplateCaptionElementFactory(ObjectTemplateItem objectTemplate, Action<TObject, CaptionCue> applyCue)
     {
         ArgumentNullException.ThrowIfNull(objectTemplate);
         ArgumentNullException.ThrowIfNull(applyCue);
@@ -23,7 +21,8 @@ public sealed class ObjectTemplateCaptionElementFactory<TObject> : ICaptionEleme
         {
             throw new ArgumentException(
                 $"Object template type '{objectTemplate.ActualType}' cannot be adapted as '{typeof(TObject)}'.",
-                nameof(objectTemplate));
+                nameof(objectTemplate)
+            );
         }
 
         ObjectTemplate = objectTemplate;
@@ -42,14 +41,18 @@ public sealed class ObjectTemplateCaptionElementFactory<TObject> : ICaptionEleme
 
     private TObject CreateObject(CaptionCue cue)
     {
-        TObject source = ObjectTemplate.CreateInstance() as TObject
-                         ?? throw new InvalidOperationException(
-                             $"Failed to create caption object template '{ObjectTemplate.Name.Value}'.");
+        TObject source =
+            ObjectTemplate.CreateInstance() as TObject
+            ?? throw new InvalidOperationException(
+                $"Failed to create caption object template '{ObjectTemplate.Name.Value}'."
+            );
 
         ObjectRegenerator.Regenerate(source, source.GetType(), out ICoreSerializable regenerated);
-        TObject result = regenerated as TObject
-                         ?? throw new InvalidOperationException(
-                             $"Caption object template '{ObjectTemplate.Name.Value}' created an incompatible object.");
+        TObject result =
+            regenerated as TObject
+            ?? throw new InvalidOperationException(
+                $"Caption object template '{ObjectTemplate.Name.Value}' created an incompatible object."
+            );
         _applyCue(result, cue);
         return result;
     }
@@ -68,7 +71,8 @@ public static class TextBlockCaptionTemplateAdapter
 
         return CaptionTemplateDefaults.CreateFromObjectTemplate(
             objectTemplate,
-            new ObjectTemplateCaptionElementFactory<TextBlock>(objectTemplate, ApplyCue));
+            new ObjectTemplateCaptionElementFactory<TextBlock>(objectTemplate, ApplyCue)
+        );
     }
 
     internal static void ApplyCue(TextBlock textBlock, CaptionCue cue)

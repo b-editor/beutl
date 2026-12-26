@@ -13,9 +13,11 @@ public class DefaultTutorialExtension : TutorialExtension
         ArgumentNullException.ThrowIfNull(tutorials);
 
         _tutorials = tutorials;
-        _window = new TutorialWindow(() => (tutorials as TutorialServiceHandler)?.Window is { } window
-            ? (window.EditorService, window.ProjectService)
-            : null);
+        _window = new TutorialWindow(() =>
+            (tutorials as TutorialServiceHandler)?.Window is { } window
+                ? (window.EditorService, window.ProjectService)
+                : null
+        );
     }
 
     public override IReadOnlyList<TutorialDefinition> GetTutorials()
@@ -24,7 +26,7 @@ public class DefaultTutorialExtension : TutorialExtension
         [
             WelcomeTutorial.Create(),
             TimelineBasicsTutorial.Create(_tutorials, _window),
-            AnimationEditTutorial.Create(_tutorials, _window)
+            AnimationEditTutorial.Create(_tutorials, _window),
         ];
     }
 }

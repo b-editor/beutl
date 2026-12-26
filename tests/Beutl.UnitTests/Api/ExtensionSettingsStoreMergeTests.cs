@@ -77,21 +77,26 @@ public sealed class ExtensionSettingsStoreMergeTests
     {
         ExtensionSettingsStore store = Open();
         store.Save(new FirstExtension(), Count(1));
-        File.WriteAllText(FilePath, new JsonObject
-        {
-            ["Another.Extension"] = new JsonObject { ["Level"] = 5 },
-            [typeof(FirstExtension).FullName!] = new JsonObject { [nameof(CountSettings.Count)] = 9 },
-        }.ToJsonString());
+        File.WriteAllText(
+            FilePath,
+            new JsonObject
+            {
+                ["Another.Extension"] = new JsonObject { ["Level"] = 5 },
+                [typeof(FirstExtension).FullName!] = new JsonObject { [nameof(CountSettings.Count)] = 9 },
+            }.ToJsonString()
+        );
 
         store.Save(new SecondExtension(), Count(2));
 
         JsonObject file = JsonNode.Parse(File.ReadAllText(FilePath))!.AsObject();
         Assert.Multiple(() =>
         {
-            Assert.That(file.Select(pair => pair.Key), Is.EqualTo(new[]
-            {
-                "Another.Extension", typeof(FirstExtension).FullName, typeof(SecondExtension).FullName,
-            }));
+            Assert.That(
+                file.Select(pair => pair.Key),
+                Is.EqualTo(
+                    new[] { "Another.Extension", typeof(FirstExtension).FullName, typeof(SecondExtension).FullName }
+                )
+            );
             Assert.That(file["Another.Extension"]!.ToJsonString(), Is.EqualTo("{\"Level\":5}"));
             Assert.That(Saved(new FirstExtension()), Is.EqualTo(9), "another extension's settings are the file's");
         });
@@ -192,17 +197,21 @@ public sealed class ExtensionSettingsStoreMergeTests
         byte[]? original = File.Exists(path) ? File.ReadAllBytes(path) : null;
         try
         {
-            File.WriteAllText(path, new JsonObject
-            {
-                [typeof(SecondExtension).FullName!] = new JsonObject { [nameof(CountSettings.Count)] = 2 },
-            }.ToJsonString());
+            File.WriteAllText(
+                path,
+                new JsonObject
+                {
+                    [typeof(SecondExtension).FullName!] = new JsonObject { [nameof(CountSettings.Count)] = 2 },
+                }.ToJsonString()
+            );
             var store = new ExtensionSettingsStore([], persist: true);
 
             store.Save(new FirstExtension(), Count(1));
 
             Assert.That(
                 JsonNode.Parse(File.ReadAllText(path))!.AsObject().Select(pair => pair.Key),
-                Is.EqualTo(new[] { typeof(FirstExtension).FullName }));
+                Is.EqualTo(new[] { typeof(FirstExtension).FullName })
+            );
         }
         finally
         {
@@ -223,7 +232,11 @@ public sealed class ExtensionSettingsStoreMergeTests
         string seed = new JsonObject
         {
             ["Former.Extension"] = new JsonObject { ["Level"] = 5 },
-            [typeof(SecondExtension).FullName!] = new JsonObject { [nameof(CountSettings.Count)] = 7, ["Dropped"] = true },
+            [typeof(SecondExtension).FullName!] = new JsonObject
+            {
+                [nameof(CountSettings.Count)] = 7,
+                ["Dropped"] = true,
+            },
         }.ToJsonString();
         File.WriteAllText(FilePath, seed);
         File.WriteAllText(wholePath, seed);

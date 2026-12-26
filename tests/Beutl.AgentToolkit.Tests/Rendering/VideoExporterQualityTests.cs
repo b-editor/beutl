@@ -18,7 +18,10 @@ public sealed class VideoExporterQualityTests
     [Test]
     public void RequiresFFmpegWorker_is_true_for_an_ffmpeg_only_container()
     {
-        var exporter = new VideoExporter(new EncoderRegistration(new ServiceCollection().BuildServiceProvider()), new DecoderRegistry(new()));
+        var exporter = new VideoExporter(
+            new EncoderRegistration(new ServiceCollection().BuildServiceProvider()),
+            new DecoderRegistry(new())
+        );
 
         // .webm is served only by the FFmpeg encoder on every platform.
         Assert.That(exporter.RequiresFFmpegWorker("out.webm"), Is.True);
@@ -27,7 +30,10 @@ public sealed class VideoExporterQualityTests
     [Test]
     public void RequiresFFmpegWorker_is_false_for_an_unregistered_container()
     {
-        var exporter = new VideoExporter(new EncoderRegistration(new ServiceCollection().BuildServiceProvider()), new DecoderRegistry(new()));
+        var exporter = new VideoExporter(
+            new EncoderRegistration(new ServiceCollection().BuildServiceProvider()),
+            new DecoderRegistry(new())
+        );
 
         Assert.That(exporter.RequiresFFmpegWorker("out.xyz"), Is.False);
     }
@@ -40,7 +46,10 @@ public sealed class VideoExporterQualityTests
             Assert.Ignore("AVFoundation is only registered on macOS.");
         }
 
-        var exporter = new VideoExporter(new EncoderRegistration(new ServiceCollection().BuildServiceProvider()), new DecoderRegistry(new()));
+        var exporter = new VideoExporter(
+            new EncoderRegistration(new ServiceCollection().BuildServiceProvider()),
+            new DecoderRegistry(new())
+        );
 
         Assert.Multiple(() =>
         {
@@ -85,14 +94,26 @@ public sealed class VideoExporterQualityTests
         Assert.Multiple(() =>
         {
             Assert.That(settings.Bitrate.Value, Is.EqualTo(defaultBitrate));
-            Assert.That(settings.Options.Value.Single(option => option.Name.Value == "crf").Value.Value, Is.EqualTo("22"));
+            Assert.That(
+                settings.Options.Value.Single(option => option.Name.Value == "crf").Value.Value,
+                Is.EqualTo("22")
+            );
         });
     }
 
-    [TestCase(FFColorPrimaries.UNSPECIFIED, FFColorTransfer.UNSPECIFIED, FFColorSpace.UNSPECIFIED, FFColorRange.UNSPECIFIED)]
+    [TestCase(
+        FFColorPrimaries.UNSPECIFIED,
+        FFColorTransfer.UNSPECIFIED,
+        FFColorSpace.UNSPECIFIED,
+        FFColorRange.UNSPECIFIED
+    )]
     [TestCase(FFColorPrimaries.BT2020, FFColorTransfer.SMPTE2084, FFColorSpace.BT2020_NCL, FFColorRange.MPEG)]
     public void Quality_settings_preserve_ffmpeg_color_selection(
-        FFColorPrimaries primaries, FFColorTransfer transfer, FFColorSpace matrix, FFColorRange range)
+        FFColorPrimaries primaries,
+        FFColorTransfer transfer,
+        FFColorSpace matrix,
+        FFColorRange range
+    )
     {
         var settings = new FFmpegVideoEncoderSettings();
         settings.ColorPrimaries.Value = primaries;
@@ -120,15 +141,12 @@ public sealed class VideoExporterQualityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                settings.ColorPrimaries.Value,
-                Is.EqualTo(AVFVideoEncoderSettings.ColorPrimariesType.Default));
+            Assert.That(settings.ColorPrimaries.Value, Is.EqualTo(AVFVideoEncoderSettings.ColorPrimariesType.Default));
             Assert.That(
                 settings.ColorTransfer.Value,
-                Is.EqualTo(AVFVideoEncoderSettings.ColorTransferCharacteristic.Default));
-            Assert.That(
-                settings.YCbCrMatrix.Value,
-                Is.EqualTo(AVFVideoEncoderSettings.YCbCrMatrixType.Default));
+                Is.EqualTo(AVFVideoEncoderSettings.ColorTransferCharacteristic.Default)
+            );
+            Assert.That(settings.YCbCrMatrix.Value, Is.EqualTo(AVFVideoEncoderSettings.YCbCrMatrixType.Default));
         });
     }
 
@@ -137,8 +155,7 @@ public sealed class VideoExporterQualityTests
     {
         var settings = new AVFVideoEncoderSettings();
 
-        IReadOnlyList<string> warnings =
-            VideoExporter.ApplyQualitySettings(settings, crf: 28, bitrate: null);
+        IReadOnlyList<string> warnings = VideoExporter.ApplyQualitySettings(settings, crf: 28, bitrate: null);
 
         Assert.That(warnings, Has.Count.EqualTo(1));
         Assert.That(warnings[0], Does.Contain("AVFoundation").And.Contain("crf").And.Contain("ignored"));
@@ -147,9 +164,7 @@ public sealed class VideoExporterQualityTests
     [Test]
     public void Avfoundation_bitrate_measurement_warns_below_half_the_request()
     {
-        string outputPath = Path.Combine(
-            TestContext.CurrentContext.WorkDirectory,
-            $"{Guid.NewGuid():N}.mp4");
+        string outputPath = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.mp4");
         try
         {
             using (FileStream stream = File.Create(outputPath))
@@ -160,7 +175,8 @@ public sealed class VideoExporterQualityTests
             string? warning = VideoExporter.CreateAvFoundationBitrateWarning(
                 outputPath,
                 MediaTime.FromSeconds(2),
-                requestedBitrate: 4_000_000);
+                requestedBitrate: 4_000_000
+            );
 
             Assert.That(
                 warning,
@@ -170,7 +186,8 @@ public sealed class VideoExporterQualityTests
                     .And.Contain("below 50%")
                     .And.Contain("container-wide approximation")
                     .And.Contain("audio")
-                    .And.Contain("muxing"));
+                    .And.Contain("muxing")
+            );
         }
         finally
         {
@@ -181,9 +198,7 @@ public sealed class VideoExporterQualityTests
     [Test]
     public void Avfoundation_bitrate_measurement_subtracts_known_audio_rate()
     {
-        string outputPath = Path.Combine(
-            TestContext.CurrentContext.WorkDirectory,
-            $"{Guid.NewGuid():N}.mp4");
+        string outputPath = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.mp4");
         try
         {
             using (FileStream stream = File.Create(outputPath))
@@ -196,7 +211,8 @@ public sealed class VideoExporterQualityTests
                 outputPath,
                 MediaTime.FromSeconds(2),
                 requestedBitrate: 4_000_000,
-                configuredAudioBitrate: 400_000);
+                configuredAudioBitrate: 400_000
+            );
 
             Assert.That(
                 warning,
@@ -204,7 +220,8 @@ public sealed class VideoExporterQualityTests
                     .And.Contain("1700000")
                     .And.Contain("400000")
                     .And.Contain("2100000")
-                    .And.Contain("below 50%"));
+                    .And.Contain("below 50%")
+            );
         }
         finally
         {
@@ -275,7 +292,8 @@ public sealed class VideoExporterQualityTests
             Assert.That(settings.PixelFormat, Is.Null);
             Assert.That(
                 (settings.ColorPrimaries, settings.ColorTransfer, settings.ColorMatrix, settings.ColorRange),
-                Is.EqualTo(((string?)null, (string?)null, (string?)null, (string?)null)));
+                Is.EqualTo(((string?)null, (string?)null, (string?)null, (string?)null))
+            );
             Assert.That(settings.EncoderOptions, Is.Empty);
             Assert.That(settings.VideoBitrate, Is.Null);
         });
@@ -288,7 +306,14 @@ public sealed class VideoExporterQualityTests
         var scene = new Scene(320, 180, "settings");
 
         VideoExporter.ConfigureController(
-            controller, scene, new Rational(30), 48000, null, null, new ExportEncoderSettings { AudioCodec = "libopus" });
+            controller,
+            scene,
+            new Rational(30),
+            48000,
+            null,
+            null,
+            new ExportEncoderSettings { AudioCodec = "libopus" }
+        );
 
         Assert.That(controller.AudioSettings.Format.Value, Is.EqualTo(FFmpegAudioEncoderSettings.AudioFormat.Default));
     }
@@ -322,7 +347,8 @@ public sealed class VideoExporterQualityTests
             Assert.That(controller.VideoSettings.ColorRange.Value, Is.EqualTo(FFColorRange.MPEG));
             Assert.That(
                 controller.VideoSettings.ContainerOptions.Value.Select(o => (o.Name.Value, o.Value.Value)),
-                Is.EqualTo(new[] { ("movflags", "+faststart") }));
+                Is.EqualTo(new[] { ("movflags", "+faststart") })
+            );
             Assert.That(controller.PixelFormatName, Is.EqualTo("yuv420p10le"));
             Assert.That(controller.RejectUnknownOptions, Is.True);
             Assert.That(controller.AudioSettings.Codec.Value.Name, Is.EqualTo("libopus"));
@@ -409,7 +435,8 @@ public sealed class VideoExporterQualityTests
         ToolResult<ExportVideoResult> result = await tools.ExportVideo(
             Path.Combine(directory, "conflict.mp4"),
             crf: 23,
-            encoderOptions: new Dictionary<string, string> { ["crf"] = "20" });
+            encoderOptions: new Dictionary<string, string> { ["crf"] = "20" }
+        );
 
         Assert.Multiple(() =>
         {

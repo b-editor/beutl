@@ -106,14 +106,16 @@ public sealed partial class KeyMapFlyout : FAPickerFlyoutBase
         var pfp = new FAPickerFlyoutPresenter();
         pfp.Padding = new Thickness(8);
         var textBox = new TextBox();
-        textBox.Bind(TextBox.TextProperty, this.GetObservable(GestureProperty)
-            .Select(i => i?.ToString() ?? SettingsStrings.Keymap_Unassigned));
+        textBox.Bind(
+            TextBox.TextProperty,
+            this.GetObservable(GestureProperty).Select(i => i?.ToString() ?? SettingsStrings.Keymap_Unassigned)
+        );
         textBox.IsReadOnly = true;
         var deleteButton = new Button
         {
             Content = new FluentIcon { Icon = Icon.Delete },
             Theme = Application.Current?.FindResource("TransparentButton") as ControlTheme,
-            Margin = new(4, 0, 0, 0)
+            Margin = new(4, 0, 0, 0),
         };
         Grid.SetColumn(deleteButton, 1);
         deleteButton.Click += (_, _) => Gesture = null;
@@ -127,28 +129,32 @@ public sealed partial class KeyMapFlyout : FAPickerFlyoutBase
         pfp.Focusable = true;
         // Tunnels, so a key arrives before the read-only box above can take it. Enter and Space on the flyout's
         // buttons act on the button, and are not what is being assigned.
-        pfp.AddHandler(InputElement.KeyDownEvent, (_, e) =>
-        {
-            if (e is { Key: Key.Enter or Key.Space, Source: Button } && !KeyMapSettingsPage.IsChord(e))
+        pfp.AddHandler(
+            InputElement.KeyDownEvent,
+            (_, e) =>
             {
-                return;
-            }
-
-            if (e.Key == Key.Escape)
-            {
-                Hide();
-            }
-            else
-            {
-                if (KeyGestureHelper.IsModifierKey(e.Key))
+                if (e is { Key: Key.Enter or Key.Space, Source: Button } && !KeyMapSettingsPage.IsChord(e))
                 {
                     return;
                 }
 
-                Gesture = new KeyGesture(e.Key, e.KeyModifiers);
-                e.Handled = KeyMapSettingsPage.IsChord(e);
-            }
-        }, RoutingStrategies.Tunnel);
+                if (e.Key == Key.Escape)
+                {
+                    Hide();
+                }
+                else
+                {
+                    if (KeyGestureHelper.IsModifierKey(e.Key))
+                    {
+                        return;
+                    }
+
+                    Gesture = new KeyGesture(e.Key, e.KeyModifiers);
+                    e.Handled = KeyMapSettingsPage.IsChord(e);
+                }
+            },
+            RoutingStrategies.Tunnel
+        );
         pfp.MinWidth = 200;
         pfp.Confirmed += OnFlyoutConfirmed;
         pfp.Dismissed += (_, _) => Hide();

@@ -114,8 +114,12 @@ public class TimelineFitTests
     [TestCase(10d)]
     public async Task Fit_all_fits_the_scene_and_keeps_the_layers_in_view(double start)
     {
-        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-fit-all", MediaTime.FromSeconds(30),
-            [Clip(0, 5, 0), Clip(4, 8, 1), Clip(12, 18, 2)], theme: ThemeVariant.Dark);
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-fit-all",
+            MediaTime.FromSeconds(30),
+            [Clip(0, 5, 0), Clip(4, 8, 1), Clip(12, 18, 2)],
+            theme: ThemeVariant.Dark
+        );
         host.Scene.Start.Value = MediaTime.FromSeconds(start);
         host.Model.Options.Value = host.Model.Options.Value with { Offset = new Vector2(300, 25) };
         HeadlessTestHelpers.Render();
@@ -137,14 +141,18 @@ public class TimelineFitTests
     [AvaloniaTest]
     public async Task Fit_selection_fits_the_selected_elements_and_shows_their_top_layer()
     {
-        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-fit-selection", MediaTime.FromSeconds(60),
-            [Clip(2, 2, 2), Clip(6, 3, 5), Clip(20, 5, 1)], theme: ThemeVariant.Dark);
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-fit-selection",
+            MediaTime.FromSeconds(60),
+            [Clip(2, 2, 2), Clip(6, 3, 5), Clip(20, 5, 1)],
+            theme: ThemeVariant.Dark
+        );
         List<ElementViewModel> elements = host.Model.AllElements();
         host.Model.SelectElement(elements[0]);
         host.Model.SelectElement(elements[1]);
         host.Model.Options.Value = host.Model.Options.Value with
         {
-            Offset = new Vector2(3000, (float)host.Model.CalculateLayerTop(20))
+            Offset = new Vector2(3000, (float)host.Model.CalculateLayerTop(20)),
         };
         HeadlessTestHelpers.Render();
 
@@ -165,8 +173,14 @@ public class TimelineFitTests
     public async Task The_first_fit_centers_a_short_selection_at_the_end_of_a_wide_view()
     {
         // The layer pane and splitter add 281 px to the scroll viewport.
-        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-fit-wide", MediaTime.FromSeconds(20.5),
-            [Clip(20, 0.5, 0)], width: 1881, theme: ThemeVariant.Dark, show: false);
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-fit-wide",
+            MediaTime.FromSeconds(20.5),
+            [Clip(20, 0.5, 0)],
+            width: 1881,
+            theme: ThemeVariant.Dark,
+            show: false
+        );
         host.Model.SelectElement(host.Model.AllElements().Single());
         Assert.That(host.Content.Viewport.Width, Is.Zero);
 
@@ -198,8 +212,11 @@ public class TimelineFitTests
     [AvaloniaTest]
     public async Task Fit_selection_waits_for_a_selection_and_the_keys_stay_in_a_text_box()
     {
-        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-fit-commands", MediaTime.FromSeconds(30),
-            [Clip(2, 2, 0)]);
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-fit-commands",
+            MediaTime.FromSeconds(30),
+            [Clip(2, 2, 0)]
+        );
         var fitSelection = new ContextCommandExecution("timeline.fitSelection");
         Assert.Multiple(() =>
         {
@@ -216,7 +233,7 @@ public class TimelineFitTests
             {
                 var typed = new ContextCommandExecution(id)
                 {
-                    KeyEventArgs = new KeyEventArgs { Key = Key.F, Source = new TextBox() }
+                    KeyEventArgs = new KeyEventArgs { Key = Key.F, Source = new TextBox() },
                 };
                 Assert.That(TimelineTabExtension.Instance.CanRun(host.Model, typed), Is.False, id);
             }
@@ -226,8 +243,12 @@ public class TimelineFitTests
     [AvaloniaTest]
     public async Task The_zoom_menu_starts_with_the_fits_and_their_keys()
     {
-        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-fit-menu", MediaTime.FromSeconds(30),
-            [Clip(2, 2, 0)], theme: ThemeVariant.Dark);
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-fit-menu",
+            MediaTime.FromSeconds(30),
+            [Clip(2, 2, 0)],
+            theme: ThemeVariant.Dark
+        );
         Point point = host.Timeline.TranslatePoint(new Point(600, 100), host.Window)!.Value;
         TimelineTestHost.WaitForHitTest(host.Window, host.Timeline, point);
         host.Window.MouseDown(point, MouseButton.Right);
@@ -266,7 +287,10 @@ public class TimelineFitTests
     [TestCase(true)]
     public async Task Another_zoom_takes_over_from_a_fit_in_progress(bool key)
     {
-        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-fit-takeover", MediaTime.FromSeconds(30));
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-fit-takeover",
+            MediaTime.FromSeconds(30)
+        );
         Point point = host.Content.TranslatePoint(new Point(100, 80), host.Window)!.Value;
         TimelineTestHost.WaitForHitTest(host.Window, host.Content, point);
 
@@ -291,7 +315,10 @@ public class TimelineFitTests
     [AvaloniaTest]
     public async Task A_fit_waits_for_a_view_to_show_it()
     {
-        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-fit-hidden", MediaTime.FromSeconds(30));
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-fit-hidden",
+            MediaTime.FromSeconds(30)
+        );
         host.View.DataContext = null;
 
         await TimelineTabExtension.Instance.RunAsync(host.Model, new ContextCommandExecution("timeline.fitAll"));
@@ -322,17 +349,21 @@ public class TimelineFitTests
         });
     }
 
-    private static ElementDescription Clip(double start, double length, int layer)
-        => new(MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layer,
-            new ElementSource.EngineObject(() => new RectShape()));
+    private static ElementDescription Clip(double start, double length, int layer) =>
+        new(
+            MediaTime.FromSeconds(start),
+            MediaTime.FromSeconds(length),
+            layer,
+            new ElementSource.EngineObject(() => new RectShape())
+        );
 
-    private static TimeRange Range(double start, double end)
-        => TimeRange.FromRange(MediaTime.FromSeconds(start), MediaTime.FromSeconds(end));
+    private static TimeRange Range(double start, double end) =>
+        TimeRange.FromRange(MediaTime.FromSeconds(start), MediaTime.FromSeconds(end));
 
-    private static double InView(double seconds, float scale, double offset)
-        => MediaTime.FromSeconds(seconds).TimeToPixel(scale) - offset;
+    private static double InView(double seconds, float scale, double offset) =>
+        MediaTime.FromSeconds(seconds).TimeToPixel(scale) - offset;
 
     // The time's distance from the left edge of the view.
-    private static double InView(TimelineTestHost host, double seconds)
-        => InView(seconds, host.Model.Options.Value.Scale, host.Content.Offset.X);
+    private static double InView(TimelineTestHost host, double seconds) =>
+        InView(seconds, host.Model.Options.Value.Scale, host.Content.Offset.X);
 }

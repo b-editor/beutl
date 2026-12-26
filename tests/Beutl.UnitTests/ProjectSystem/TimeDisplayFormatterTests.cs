@@ -13,7 +13,10 @@ public class TimeDisplayFormatterTests
     [TestCase(TimeDisplayFormat.Frames, "75")]
     public void Format_WritesTwoAndAHalfSecondsAt30Fps(TimeDisplayFormat format, string expected)
     {
-        Assert.That(TimeDisplayFormatter.Format(MediaTime.FromSeconds(2.5), new Rational(30), format), Is.EqualTo(expected));
+        Assert.That(
+            TimeDisplayFormatter.Format(MediaTime.FromSeconds(2.5), new Rational(30), format),
+            Is.EqualTo(expected)
+        );
     }
 
     [TestCase(24, 1, 23, "00:00:00:23")]
@@ -28,7 +31,10 @@ public class TimeDisplayFormatterTests
     {
         var rate = new Rational(numerator, denominator);
 
-        Assert.That(TimeDisplayFormatter.Format(MediaTime.FromFrames(frame, rate), rate, TimeDisplayFormat.Timecode), Is.EqualTo(expected));
+        Assert.That(
+            TimeDisplayFormatter.Format(MediaTime.FromFrames(frame, rate), rate, TimeDisplayFormat.Timecode),
+            Is.EqualTo(expected)
+        );
     }
 
     // Drop-frame skips the first numbers of every minute but each tenth, and catches up with the clock every ten minutes.
@@ -48,7 +54,10 @@ public class TimeDisplayFormatterTests
     {
         var rate = new Rational(numerator, denominator);
 
-        Assert.That(TimeDisplayFormatter.Format(MediaTime.FromFrames(frame, rate), rate, TimeDisplayFormat.Timecode), Is.EqualTo(expected));
+        Assert.That(
+            TimeDisplayFormatter.Format(MediaTime.FromFrames(frame, rate), rate, TimeDisplayFormat.Timecode),
+            Is.EqualTo(expected)
+        );
     }
 
     [Test]
@@ -56,7 +65,10 @@ public class TimeDisplayFormatterTests
     {
         var rate = new Rational(60000, 2002);
 
-        Assert.That(TimeDisplayFormatter.Format(MediaTime.FromFrames(1800, rate), rate, TimeDisplayFormat.Timecode), Is.EqualTo("00:01:00;02"));
+        Assert.That(
+            TimeDisplayFormatter.Format(MediaTime.FromFrames(1800, rate), rate, TimeDisplayFormat.Timecode),
+            Is.EqualTo("00:01:00;02")
+        );
     }
 
     // A time between frames is the nearer frame, the one the preview shows there.
@@ -68,15 +80,22 @@ public class TimeDisplayFormatterTests
         MediaTime time = MediaTime.FromSeconds(frames / 30);
 
         Assert.That(
-            (TimeDisplayFormatter.Format(time, rate, TimeDisplayFormat.Timecode), TimeDisplayFormatter.Format(time, rate, TimeDisplayFormat.Frames)),
-            Is.EqualTo((timecode, frameNumber)));
+            (
+                TimeDisplayFormatter.Format(time, rate, TimeDisplayFormat.Timecode),
+                TimeDisplayFormatter.Format(time, rate, TimeDisplayFormat.Frames)
+            ),
+            Is.EqualTo((timecode, frameNumber))
+        );
     }
 
     // The time has always wrapped at 24 hours, while a timecode counts its hours on.
     [Test]
     public void Format_TimeWrapsAtADay()
     {
-        Assert.That(TimeDisplayFormatter.Format(MediaTime.FromSeconds(25 * 3600), new Rational(30), TimeDisplayFormat.Time), Is.EqualTo("01:00:00.00"));
+        Assert.That(
+            TimeDisplayFormatter.Format(MediaTime.FromSeconds(25 * 3600), new Rational(30), TimeDisplayFormat.Time),
+            Is.EqualTo("01:00:00.00")
+        );
     }
 
     [Test]
@@ -86,8 +105,12 @@ public class TimeDisplayFormatterTests
         MediaTime time = MediaTime.FromFrames(-5, rate);
 
         Assert.That(
-            (TimeDisplayFormatter.Format(time, rate, TimeDisplayFormat.Timecode), TimeDisplayFormatter.Format(time, rate, TimeDisplayFormat.Frames)),
-            Is.EqualTo(("-00:00:00:05", "-5")));
+            (
+                TimeDisplayFormatter.Format(time, rate, TimeDisplayFormat.Timecode),
+                TimeDisplayFormatter.Format(time, rate, TimeDisplayFormat.Frames)
+            ),
+            Is.EqualTo(("-00:00:00:05", "-5"))
+        );
     }
 
     [TestCase(TimeDisplayFormat.Time)]
@@ -97,8 +120,12 @@ public class TimeDisplayFormatterTests
     {
         Assert.Multiple(() =>
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => TimeDisplayFormatter.Format(MediaTime.Zero, new Rational(0), format));
-            Assert.Throws<ArgumentOutOfRangeException>(() => TimeDisplayFormatter.Format(MediaTime.Zero, new Rational(-30), format));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                TimeDisplayFormatter.Format(MediaTime.Zero, new Rational(0), format)
+            );
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                TimeDisplayFormatter.Format(MediaTime.Zero, new Rational(-30), format)
+            );
         });
     }
 
@@ -121,8 +148,18 @@ public class TimeDisplayFormatterTests
             foreach (TimeDisplayFormat format in new[] { TimeDisplayFormat.Timecode, TimeDisplayFormat.Frames })
             {
                 string text = TimeDisplayFormatter.Format(time, rate, format);
-                if (!GotoTimecodeParser.TryParse(text, rate, MediaTime.Zero, s_noMarkers, format, out MediaTime result, out GotoTimecodeError error)
-                    || result != time)
+                if (
+                    !GotoTimecodeParser.TryParse(
+                        text,
+                        rate,
+                        MediaTime.Zero,
+                        s_noMarkers,
+                        format,
+                        out MediaTime result,
+                        out GotoTimecodeError error
+                    )
+                    || result != time
+                )
                 {
                     failures.Add($"{frame} as {text}: {error}, {result}");
                 }

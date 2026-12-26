@@ -79,8 +79,9 @@ public sealed class ToolCancellationTests
         using IDisposable requestScope = ToolCallCancellationContext.Begin(request.Token);
         var cancellation = new OperationCanceledException(request.Token);
 
-        CallToolResult result = await TestTool.RunMcpAsync(
-            () => ValueTask.FromException<(string, ImageContentBlock?)>(cancellation));
+        CallToolResult result = await TestTool.RunMcpAsync(() =>
+            ValueTask.FromException<(string, ImageContentBlock?)>(cancellation)
+        );
 
         ToolResult<string> toolResult = ToolResultReader.Read<string>(result);
         Assert.Multiple(() =>
@@ -170,7 +171,8 @@ public sealed class ToolCancellationTests
         public static ValueTask<ToolResult<T>> RunAsync<T>(Func<ValueTask<T>> action) => ExecuteAsync(action);
 
         public static ValueTask<CallToolResult> RunMcpAsync<T>(
-            Func<ValueTask<(T Value, ImageContentBlock? Image)>> action) => ExecuteMcpAsync(action);
+            Func<ValueTask<(T Value, ImageContentBlock? Image)>> action
+        ) => ExecuteMcpAsync(action);
     }
 
     private sealed record CapturedLog(LogLevel Level, string Message, Exception? Exception);
@@ -182,15 +184,16 @@ public sealed class ToolCancellationTests
         private readonly ConcurrentQueue<CapturedLog> _entries = new();
         private volatile bool _disposed;
 
-        public IReadOnlyList<CapturedLog> For(Exception exception)
-            => [.. _entries.Where(entry => ReferenceEquals(entry.Exception, exception))];
+        public IReadOnlyList<CapturedLog> For(Exception exception) =>
+            [.. _entries.Where(entry => ReferenceEquals(entry.Exception, exception))];
 
         public void Clear() => _entries.Clear();
 
-        public ILogger CreateLogger(string categoryName)
-            => categoryName == typeof(ToolErrorMapper).FullName ? this : NullLogger.Instance;
+        public ILogger CreateLogger(string categoryName) =>
+            categoryName == typeof(ToolErrorMapper).FullName ? this : NullLogger.Instance;
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => !_disposed && logLevel >= LogLevel.Warning;
 
@@ -199,7 +202,8 @@ public sealed class ToolCancellationTests
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter)
+            Func<TState, Exception?, string> formatter
+        )
         {
             if (IsEnabled(logLevel))
             {

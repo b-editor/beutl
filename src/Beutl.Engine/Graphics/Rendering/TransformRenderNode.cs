@@ -39,8 +39,10 @@ public sealed class TransformRenderNode(Matrix transform, TransformOperator tran
             RenderScopeAmbientTransform.CreateScope(
                 declaration,
                 declaration.Resolve(Matrix.Identity),
-                capturesBackingTarget: false),
-            static (context, input, value) => context.TargetScope(input, value));
+                capturesBackingTarget: false
+            ),
+            static (context, input, value) => context.TargetScope(input, value)
+        );
     }
 
     /// <summary>
@@ -58,7 +60,8 @@ public sealed class TransformRenderNode(Matrix transform, TransformOperator tran
         {
             float f = MathF.Min(MathF.Abs(scale.X), MathF.Abs(scale.Y));
             // Reject non-finite / non-positive factors to avoid zero or NaN density.
-            if (float.IsFinite(f) && f > 0f) densityFactor = f;
+            if (float.IsFinite(f) && f > 0f)
+                densityFactor = f;
         }
 
         // Guard the quotient: extreme factors can still yield +inf or non-positive.
@@ -87,8 +90,6 @@ public sealed class TransformRenderNode(Matrix transform, TransformOperator tran
 
         float factor = DeviceGridAlignment.ResolveAffineDensity(transform, 1f);
         float density = outputDemand.Value * factor;
-        return float.IsFinite(density) && density > 0f
-            ? EffectiveScale.At(density)
-            : outputDemand;
+        return float.IsFinite(density) && density > 0f ? EffectiveScale.At(density) : outputDemand;
     }
 }

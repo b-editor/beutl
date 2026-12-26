@@ -20,6 +20,7 @@ public sealed class SharedMemoryBuffer : IDisposable
     private readonly string? _posixName;
     private readonly string? _filePath;
     private readonly bool _ownsBacking;
+
     // Bit 31 = disposed flag; bits 0..30 = live reference count (1 owner + active leases/POSIX pointers).
     private const int DisposedBit = unchecked((int)0x80000000);
     private const int RefCountMask = 0x7FFFFFFF;
@@ -27,8 +28,13 @@ public sealed class SharedMemoryBuffer : IDisposable
     private int _backingUnlinked;
 
     private SharedMemoryBuffer(
-        MemoryMappedFile mmf, MemoryMappedViewAccessor accessor,
-        string name, long capacity, string? filePath, bool ownsBacking)
+        MemoryMappedFile mmf,
+        MemoryMappedViewAccessor accessor,
+        string name,
+        long capacity,
+        string? filePath,
+        bool ownsBacking
+    )
     {
         _mmf = mmf;
         _accessor = accessor;
@@ -38,9 +44,7 @@ public sealed class SharedMemoryBuffer : IDisposable
         _ownsBacking = ownsBacking;
     }
 
-    private SharedMemoryBuffer(
-        nint posixPtr, string posixName,
-        string name, long capacity, bool ownsBacking)
+    private SharedMemoryBuffer(nint posixPtr, string posixName, string name, long capacity, bool ownsBacking)
     {
         _posixPtr = posixPtr;
         _posixName = posixName;
@@ -60,7 +64,13 @@ public sealed class SharedMemoryBuffer : IDisposable
     {
         if (OperatingSystem.IsWindows())
         {
-            var mmf = MemoryMappedFile.CreateNew(name, capacity, MemoryMappedFileAccess.ReadWrite, MemoryMappedFileOptions.None, HandleInheritability.None);
+            var mmf = MemoryMappedFile.CreateNew(
+                name,
+                capacity,
+                MemoryMappedFileAccess.ReadWrite,
+                MemoryMappedFileOptions.None,
+                HandleInheritability.None
+            );
             var accessor = mmf.CreateViewAccessor(0, capacity);
             return new SharedMemoryBuffer(mmf, accessor, name, capacity, null, ownsBacking: true);
         }
@@ -73,8 +83,14 @@ public sealed class SharedMemoryBuffer : IDisposable
         string filePath = GetSharedMemoryPath(name);
         var stream = new FileStream(filePath, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite);
         stream.SetLength(capacity);
-        var fileMmf = MemoryMappedFile.CreateFromFile(stream, null, capacity, MemoryMappedFileAccess.ReadWrite,
-            HandleInheritability.None, leaveOpen: false);
+        var fileMmf = MemoryMappedFile.CreateFromFile(
+            stream,
+            null,
+            capacity,
+            MemoryMappedFileAccess.ReadWrite,
+            HandleInheritability.None,
+            leaveOpen: false
+        );
         var fileAccessor = fileMmf.CreateViewAccessor(0, capacity);
         return new SharedMemoryBuffer(fileMmf, fileAccessor, name, capacity, filePath, ownsBacking: true);
     }
@@ -98,8 +114,14 @@ public sealed class SharedMemoryBuffer : IDisposable
 
         string filePath = GetSharedMemoryPath(name);
         var stream = new FileStream(filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
-        var fileMmf = MemoryMappedFile.CreateFromFile(stream, null, 0, MemoryMappedFileAccess.ReadWrite,
-            HandleInheritability.None, leaveOpen: false);
+        var fileMmf = MemoryMappedFile.CreateFromFile(
+            stream,
+            null,
+            0,
+            MemoryMappedFileAccess.ReadWrite,
+            HandleInheritability.None,
+            leaveOpen: false
+        );
         var fileAccessor = fileMmf.CreateViewAccessor(0, capacity);
         return new SharedMemoryBuffer(fileMmf, fileAccessor, name, capacity, filePath, ownsBacking: false);
     }
@@ -131,7 +153,10 @@ public sealed class SharedMemoryBuffer : IDisposable
 
         if (_filePath is not null)
         {
-            try { File.Delete(_filePath); }
+            try
+            {
+                File.Delete(_filePath);
+            }
             catch (Exception ex)
             {
                 Console.Error.WriteLine($"Warning: Failed to delete shared memory file '{_filePath}': {ex.Message}");
@@ -157,7 +182,10 @@ public sealed class SharedMemoryBuffer : IDisposable
             return;
 
         string filePath = GetSharedMemoryPath(name);
-        try { File.Delete(filePath); }
+        try
+        {
+            File.Delete(filePath);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"Warning: Failed to delete shared memory file '{filePath}': {ex.Message}");
@@ -293,7 +321,6 @@ public sealed class SharedMemoryBuffer : IDisposable
 
     private void ReleaseNativeResources()
     {
-
         _accessor?.Dispose();
         _mmf?.Dispose();
 
@@ -325,7 +352,11 @@ public sealed class SharedMemoryBuffer : IDisposable
         return "/btl_" + Convert.ToHexString(hash[..12]);
     }
 
-    private static bool TryCreateMacOsPosixShm(string name, long capacity, [NotNullWhen(true)] out SharedMemoryBuffer? buffer)
+    private static bool TryCreateMacOsPosixShm(
+        string name,
+        long capacity,
+        [NotNullWhen(true)] out SharedMemoryBuffer? buffer
+    )
     {
         buffer = null;
         if (capacity <= 0)
@@ -366,7 +397,11 @@ public sealed class SharedMemoryBuffer : IDisposable
         }
     }
 
-    private static bool TryOpenMacOsPosixShm(string name, long capacity, [NotNullWhen(true)] out SharedMemoryBuffer? buffer)
+    private static bool TryOpenMacOsPosixShm(
+        string name,
+        long capacity,
+        [NotNullWhen(true)] out SharedMemoryBuffer? buffer
+    )
     {
         buffer = null;
         if (capacity <= 0)
@@ -403,13 +438,13 @@ public sealed class SharedMemoryBuffer : IDisposable
         public const int MapShared = 0x0001;
         public static readonly nint MapFailed = -1;
 
-        public static int ShmOpenCreate(string name)
-            => RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+        public static int ShmOpenCreate(string name) =>
+            RuntimeInformation.ProcessArchitecture == Architecture.Arm64
                 ? ShmOpenArm64(name, ORdwr | OCreat | OExcl, 0, 0, 0, 0, 0, 0, Mode0600)
                 : ShmOpenX64(name, ORdwr | OCreat | OExcl, Mode0600);
 
-        public static int ShmOpenExisting(string name)
-            => RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+        public static int ShmOpenExisting(string name) =>
+            RuntimeInformation.ProcessArchitecture == Architecture.Arm64
                 ? ShmOpenArm64(name, ORdwr, 0, 0, 0, 0, 0, 0, 0)
                 : ShmOpenX64(name, ORdwr, 0);
 
@@ -418,14 +453,17 @@ public sealed class SharedMemoryBuffer : IDisposable
         private static extern int ShmOpenArm64(
             [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
             int oflag,
-            nint r2, nint r3, nint r4, nint r5, nint r6, nint r7,
-            int mode);
+            nint r2,
+            nint r3,
+            nint r4,
+            nint r5,
+            nint r6,
+            nint r7,
+            int mode
+        );
 
         [DllImport(LibSystem, EntryPoint = "shm_open", SetLastError = true)]
-        private static extern int ShmOpenX64(
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
-            int oflag,
-            int mode);
+        private static extern int ShmOpenX64([MarshalAs(UnmanagedType.LPUTF8Str)] string name, int oflag, int mode);
 
         [DllImport(LibSystem, EntryPoint = "shm_unlink", SetLastError = true)]
         public static extern int ShmUnlink([MarshalAs(UnmanagedType.LPUTF8Str)] string name);

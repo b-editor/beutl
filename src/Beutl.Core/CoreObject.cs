@@ -50,9 +50,7 @@ public abstract partial class CoreObject : ICoreObject
     }
 
     // Called after SuppressedStorageSource changes between null and non-null.
-    internal virtual void OnStorageSuppressionChanged()
-    {
-    }
+    internal virtual void OnStorageSuppressionChanged() { }
 
     // The members of the JSON this object was read from that it did not read, usually ones that a newer
     // version of Beutl or of an extension wrote. Serializing the object writes them back after its own
@@ -106,7 +104,8 @@ public abstract partial class CoreObject : ICoreObject
     // Records the validation error of the property named name, or clears it when message is null.
     internal void SetPropertyError(string name, string? message)
     {
-        if (message == null && _errors == null) return;
+        if (message == null && _errors == null)
+            return;
 
         bool oldHasErrors = HasErrors;
         string? oldError = _errors != null && _errors.TryGetValue(name, out string? v) ? v : null;
@@ -131,9 +130,7 @@ public abstract partial class CoreObject : ICoreObject
     }
 
     // Called after a value-only property this object registered changed its value.
-    internal virtual void OnPropertyValueChanged(IProperty property)
-    {
-    }
+    internal virtual void OnPropertyValueChanged(IProperty property) { }
 
     protected virtual void OnPropertyChanged(PropertyChangedEventArgs args)
     {
@@ -173,13 +170,9 @@ public abstract partial class CoreObject : ICoreObject
     }
 
     // What a kind of object saves besides property values, such as EngineObject's animations and expressions.
-    internal virtual void SerializeMembers(ICoreSerializationContext context, IProperty[] saved)
-    {
-    }
+    internal virtual void SerializeMembers(ICoreSerializationContext context, IProperty[] saved) { }
 
     internal virtual bool SavesProperty(IProperty property) => IsAutoSerialized(property);
 
-    internal virtual void DeserializeMembers(ICoreSerializationContext context)
-    {
-    }
+    internal virtual void DeserializeMembers(ICoreSerializationContext context) { }
 }

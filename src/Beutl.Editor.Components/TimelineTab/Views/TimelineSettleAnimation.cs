@@ -18,7 +18,12 @@ internal static class TimelineSettleAnimation
     }
 
     public static Avalonia.Animation.Animation Create(
-        Visual target, TimeSpan duration, FillMode fillMode, Setter[] from, Setter[] to)
+        Visual target,
+        TimeSpan duration,
+        FillMode fillMode,
+        Setter[] from,
+        Setter[] to
+    )
     {
         var start = new KeyFrame { Cue = new Cue(0) };
         foreach (Setter setter in from)
@@ -37,7 +42,7 @@ internal static class TimelineSettleAnimation
             Easing = new SplineEasing(0.1, 0.9, 0.2, 1.0),
             Duration = UiMotion.IsReduced(target) ? s_atOnce : duration,
             FillMode = fillMode,
-            Children = { start, end }
+            Children = { start, end },
         };
     }
 }

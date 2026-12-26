@@ -43,6 +43,7 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
     private readonly SettingsSyncService? _service;
     private readonly IDisposable? _subscription;
     private SettingsSyncStatus _status = SettingsSyncStatus.Off;
+
     // What the last action failed with, shown in the status line until the next action or successful sync.
     private string? _actionError;
     private bool _disposed;
@@ -57,7 +58,8 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
         CanTurnOff = State
             .Select(state => state is SettingsSyncSectionState.On or SettingsSyncSectionState.Stopped)
             .ToReadOnlyReactivePropertySlim();
-        HasDetails = IsOn.CombineLatest(IsConfirmingImport, (on, confirming) => on || confirming).ToReadOnlyReactivePropertySlim();
+        HasDetails = IsOn.CombineLatest(IsConfirmingImport, (on, confirming) => on || confirming)
+            .ToReadOnlyReactivePropertySlim();
         _importConfirmationFollowsSync = IsOn.Subscribe(_ => RefreshImportConfirmation());
 
         if (service is null)
@@ -71,8 +73,8 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
         State.Value = SettingsSyncSectionState.SignedOut;
         // The service publishes a status on the thread of the cycle that made it. This scheduler runs inline on the UI
         // thread, so the section is in its real state as soon as it is built there.
-        _subscription = service.Status
-            .CombineLatest(signedIn, (status, isSignedIn) => (status, isSignedIn))
+        _subscription = service
+            .Status.CombineLatest(signedIn, (status, isSignedIn) => (status, isSignedIn))
             .ObserveOn(UiThreadScheduler.Instance)
             .Subscribe(x => Apply(x.status, x.isSignedIn));
     }
@@ -117,11 +119,11 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
     // ones already on by the choice again and drop their pending edits.
     public Task<bool> BeginTurnOnAsync(SettingsSyncCategoryViewModel category) => BeginEnableAsync([category.Name]);
 
-    public Task TurnOnAsync(SettingsSyncCategoryViewModel category, SettingsSyncEnableChoice choice)
-        => RunAsync(service => service.EnableAsync(choice, [category.Name]));
+    public Task TurnOnAsync(SettingsSyncCategoryViewModel category, SettingsSyncEnableChoice choice) =>
+        RunAsync(service => service.EnableAsync(choice, [category.Name]));
 
-    public Task TurnOffAsync(SettingsSyncCategoryViewModel category)
-        => RunAsync(service => service.DisableAsync([category.Name]));
+    public Task TurnOffAsync(SettingsSyncCategoryViewModel category) =>
+        RunAsync(service => service.DisableAsync([category.Name]));
 
     public Task TurnOffAsync() => RunAsync(service => service.DisableAsync());
 
@@ -186,8 +188,8 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
     }
 
     // Leaves the rename box or the removal confirmation without doing anything.
-    public void CancelRowAction(SettingsSyncEnvironmentViewModel environment)
-        => environment.Mode.Value = SettingsSyncEnvironmentRowMode.Normal;
+    public void CancelRowAction(SettingsSyncEnvironmentViewModel environment) =>
+        environment.Mode.Value = SettingsSyncEnvironmentRowMode.Normal;
 
     public async Task RemoveAsync(SettingsSyncEnvironmentViewModel environment)
     {
@@ -214,8 +216,8 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
     }
 
     // Any document not named here is shown as it is.
-    internal static string CategoryName(string document)
-        => document switch
+    internal static string CategoryName(string document) =>
+        document switch
         {
             SettingsSyncSettingsDocument.DocumentName => Strings.Settings,
             SettingsSyncKeymapDocument.DocumentName => SettingsStrings.Keymap,
@@ -223,28 +225,33 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
             SettingsSyncPickerPinsDocument.DocumentName => SettingsStrings.SettingsSync_PinnedItems,
             SettingsSyncBrowserDocument.DocumentName => Strings.WebBrowser,
             SettingsSyncDockLayoutsDocument.DocumentName => SettingsStrings.SettingsSync_Category_DockLayouts,
-            Beutl.Services.SettingsSyncOutputPresetsDocument.DocumentName => SettingsStrings.SettingsSync_Category_OutputPresets,
+            Beutl.Services.SettingsSyncOutputPresetsDocument.DocumentName =>
+                SettingsStrings.SettingsSync_Category_OutputPresets,
             SettingsSyncTemplatesDocument.DocumentName => Strings.Templates,
             SettingsSyncExtensionSettingsDocument.DocumentName => SettingsStrings.SettingsSync_ExtensionSettings,
             _ => document,
         };
 
-    internal static string FormatTime(DateTimeOffset time) => time.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+    internal static string FormatTime(DateTimeOffset time) =>
+        time.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 
     // The status line of a signed-in account.
-    internal static (string Text, bool IsCaution) Describe(SettingsSyncStatus status)
-        => status.Kind switch
+    internal static (string Text, bool IsCaution) Describe(SettingsSyncStatus status) =>
+        status.Kind switch
         {
             SettingsSyncStatusKind.Off => (SettingsStrings.SettingsSync_Description, false),
             SettingsSyncStatusKind.SignedOut => (SettingsStrings.SettingsSync_Status_SignedOut, false),
             SettingsSyncStatusKind.Syncing => (SettingsStrings.SettingsSync_Status_Syncing, false),
             SettingsSyncStatusKind.Error => (
-                DescribeError(status.Error ?? SettingsSyncErrorKind.Unknown, status.ErrorDocument, duringAction: false), true),
+                DescribeError(status.Error ?? SettingsSyncErrorKind.Unknown, status.ErrorDocument, duringAction: false),
+                true
+            ),
             SettingsSyncStatusKind.Stopped => (
                 status.StopReason == SettingsSyncStopReason.EnvironmentRemoved
                     ? SettingsStrings.SettingsSync_Status_EnvironmentRemoved
                     : SettingsStrings.SettingsSync_Status_CloudDataDeleted,
-                true),
+                true
+            ),
             _ => DescribeIdle(status),
         };
 
@@ -269,16 +276,20 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
     }
 
     // An error of a cycle, which runs again by itself, or of an action the user started.
-    internal static string DescribeError(SettingsSyncErrorKind kind, string? document, bool duringAction)
-        => kind switch
+    internal static string DescribeError(SettingsSyncErrorKind kind, string? document, bool duringAction) =>
+        kind switch
         {
             SettingsSyncErrorKind.Offline => duringAction
                 ? SettingsStrings.SettingsSync_Action_Offline
                 : SettingsStrings.SettingsSync_Status_Offline,
-            SettingsSyncErrorKind.TooLarge when document is not null
-                => string.Format(SettingsStrings.SettingsSync_Status_TooLarge, CategoryName(document)),
-            SettingsSyncErrorKind.DocumentLimitReached when document is not null
-                => string.Format(SettingsStrings.SettingsSync_Status_DocumentLimit, CategoryName(document)),
+            SettingsSyncErrorKind.TooLarge when document is not null => string.Format(
+                SettingsStrings.SettingsSync_Status_TooLarge,
+                CategoryName(document)
+            ),
+            SettingsSyncErrorKind.DocumentLimitReached when document is not null => string.Format(
+                SettingsStrings.SettingsSync_Status_DocumentLimit,
+                CategoryName(document)
+            ),
             SettingsSyncErrorKind.UnsupportedSchema => SettingsStrings.SettingsSync_Status_UnsupportedSchema,
             SettingsSyncErrorKind.SignedOut => SettingsStrings.SettingsSync_SignInRequired,
             _ => duringAction ? SettingsStrings.SettingsSync_Action_Failed : SettingsStrings.SettingsSync_Status_Failed,
@@ -295,28 +306,34 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
 
     // What "Turn on sync" turns on: every document, or after a stop the ones that were on, so that a category the user
     // had turned off stays off. That also holds when every category was off: none is turned on then.
-    private IReadOnlyCollection<string>? TurnOnDocuments()
-        => _status is { Kind: SettingsSyncStatusKind.Stopped, EnabledDocuments: { } enabled } ? enabled : null;
+    private IReadOnlyCollection<string>? TurnOnDocuments() =>
+        _status is { Kind: SettingsSyncStatusKind.Stopped, EnabledDocuments: { } enabled } ? enabled : null;
 
-    private Task<bool> BeginEnableAsync(IReadOnlyCollection<string>? documents)
-        => RunAsync(async service =>
-        {
-            SettingsSyncCloudSummary cloud = await service.GetCloudSummaryAsync();
-            if ((documents ?? service.Documents).Any(cloud.Contains))
+    private Task<bool> BeginEnableAsync(IReadOnlyCollection<string>? documents) =>
+        RunAsync(
+            async service =>
+            {
+                SettingsSyncCloudSummary cloud = await service.GetCloudSummaryAsync();
+                if ((documents ?? service.Documents).Any(cloud.Contains))
+                    return true;
+
+                // Nothing to choose between. UseCloud uploads what the cloud lacks, and replaces nothing there if another
+                // environment turned sync on since the read.
+                await service.EnableAsync(SettingsSyncEnableChoice.UseCloud, documents);
+                return false;
+            },
+            false
+        );
+
+    private async Task RunAsync(Func<SettingsSyncService, Task> action) =>
+        await RunAsync(
+            async service =>
+            {
+                await action(service);
                 return true;
-
-            // Nothing to choose between. UseCloud uploads what the cloud lacks, and replaces nothing there if another
-            // environment turned sync on since the read.
-            await service.EnableAsync(SettingsSyncEnableChoice.UseCloud, documents);
-            return false;
-        }, false);
-
-    private async Task RunAsync(Func<SettingsSyncService, Task> action)
-        => await RunAsync(async service =>
-        {
-            await action(service);
-            return true;
-        }, false);
+            },
+            false
+        );
 
     private async Task<T> RunAsync<T>(Func<SettingsSyncService, Task<T>> action, T otherwise)
     {
@@ -362,14 +379,15 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
         if (_disposed)
             return;
 
-        SettingsSyncSectionState state = !signedIn || status.Kind == SettingsSyncStatusKind.SignedOut
-            ? SettingsSyncSectionState.SignedOut
-            : status.Kind switch
-            {
-                SettingsSyncStatusKind.Off => SettingsSyncSectionState.Off,
-                SettingsSyncStatusKind.Stopped => SettingsSyncSectionState.Stopped,
-                _ => SettingsSyncSectionState.On,
-            };
+        SettingsSyncSectionState state =
+            !signedIn || status.Kind == SettingsSyncStatusKind.SignedOut
+                ? SettingsSyncSectionState.SignedOut
+                : status.Kind switch
+                {
+                    SettingsSyncStatusKind.Off => SettingsSyncSectionState.Off,
+                    SettingsSyncStatusKind.Stopped => SettingsSyncSectionState.Stopped,
+                    _ => SettingsSyncSectionState.On,
+                };
 
         // A failed action leaves both as they were, so either changing means something newer than the failure happened.
         if (state != State.Value || status.LastSyncAt != _status.LastSyncAt)
@@ -379,8 +397,8 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
         State.Value = state;
         foreach (SettingsSyncCategoryViewModel category in Categories)
         {
-            category.IsOn.Value = state == SettingsSyncSectionState.On
-                                  && status.EnabledDocuments?.Contains(category.Name) == true;
+            category.IsOn.Value =
+                state == SettingsSyncSectionState.On && status.EnabledDocuments?.Contains(category.Name) == true;
         }
 
         if (state != SettingsSyncSectionState.On)
@@ -399,7 +417,8 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
                 _status.Kind == SettingsSyncStatusKind.Off
                     ? SettingsStrings.SettingsSync_SignInRequired
                     : SettingsStrings.SettingsSync_Status_SignedOut,
-                false),
+                false
+            ),
             _ when _actionError is { } error => (error, true),
             _ => Describe(_status),
         };
@@ -437,7 +456,8 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
         List<(string Id, bool IsThis, string Name, string Details)> wanted =
         [
             (service.EnvironmentId, true, service.EnvironmentName, EnvironmentDetails(own?.Os, own?.LastSyncAt)),
-            .. known.Where(info => !info.IsThisEnvironment)
+            .. known
+                .Where(info => !info.IsThisEnvironment)
                 .Select(info => (info.Id, false, info.Name, EnvironmentDetails(info.Os, info.LastSyncAt))),
         ];
 
@@ -495,9 +515,9 @@ internal sealed class SettingsSyncEnvironmentViewModel
         Id = id;
         IsThisEnvironment = isThisEnvironment;
         IsNormal = Mode.Select(mode => mode == SettingsSyncEnvironmentRowMode.Normal).ToReadOnlyReactivePropertySlim();
-        IsRenaming = Mode.Select(mode => mode == SettingsSyncEnvironmentRowMode.Renaming).ToReadOnlyReactivePropertySlim();
-        IsConfirmingRemoval = Mode
-            .Select(mode => mode == SettingsSyncEnvironmentRowMode.ConfirmingRemoval)
+        IsRenaming = Mode.Select(mode => mode == SettingsSyncEnvironmentRowMode.Renaming)
+            .ToReadOnlyReactivePropertySlim();
+        IsConfirmingRemoval = Mode.Select(mode => mode == SettingsSyncEnvironmentRowMode.ConfirmingRemoval)
             .ToReadOnlyReactivePropertySlim();
         ShowRename = IsNormal.Select(normal => normal && isThisEnvironment).ToReadOnlyReactivePropertySlim();
         ShowRemove = IsNormal.Select(normal => normal && !isThisEnvironment).ToReadOnlyReactivePropertySlim();

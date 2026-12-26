@@ -16,7 +16,8 @@ internal static class ExtensionToolNames
     // when it is not from a package, with every character a tool name cannot hold replaced by '_'.
     public static string CreatePrefix(string? packageId, string? extensionName, Type extensionType)
     {
-        string source = !string.IsNullOrWhiteSpace(packageId) ? packageId
+        string source =
+            !string.IsNullOrWhiteSpace(packageId) ? packageId
             : !string.IsNullOrWhiteSpace(extensionName) ? extensionName
             : extensionType.Name;
 

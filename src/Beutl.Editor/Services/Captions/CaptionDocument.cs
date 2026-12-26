@@ -12,9 +12,7 @@ public sealed class CaptionDocument
     private readonly ReadOnlyCollection<CaptionCue> _readOnlyCues;
 
     public CaptionDocument()
-        : this([])
-    {
-    }
+        : this([]) { }
 
     public CaptionDocument(IEnumerable<CaptionCue> cues)
     {
@@ -39,10 +37,7 @@ public sealed class CaptionDocument
     /// <summary>
     /// Splits a cue at a timeline position and UTF-16 text offset while retaining its metadata.
     /// </summary>
-    public (CaptionCue First, CaptionCue Second) SplitCue(
-        int cueIndex,
-        TimeSpan splitTime,
-        int textOffset)
+    public (CaptionCue First, CaptionCue Second) SplitCue(int cueIndex, TimeSpan splitTime, int textOffset)
     {
         CaptionCue cue = GetCue(cueIndex);
         if (splitTime <= cue.Start || splitTime >= cue.End)
@@ -50,7 +45,8 @@ public sealed class CaptionDocument
             throw new ArgumentOutOfRangeException(
                 nameof(splitTime),
                 splitTime,
-                "The split time must be strictly inside the cue interval.");
+                "The split time must be strictly inside the cue interval."
+            );
         }
 
         if ((uint)textOffset > (uint)cue.Text.Length)
@@ -60,21 +56,11 @@ public sealed class CaptionDocument
 
         if (!IsTextElementBoundary(cue.Text, textOffset))
         {
-            throw new ArgumentException(
-                "The text offset must not split a Unicode text element.",
-                nameof(textOffset));
+            throw new ArgumentException("The text offset must not split a Unicode text element.", nameof(textOffset));
         }
 
-        var first = cue with
-        {
-            End = splitTime,
-            Text = cue.Text[..textOffset],
-        };
-        var second = cue with
-        {
-            Start = splitTime,
-            Text = cue.Text[textOffset..],
-        };
+        var first = cue with { End = splitTime, Text = cue.Text[..textOffset] };
+        var second = cue with { Start = splitTime, Text = cue.Text[textOffset..] };
 
         _cues[cueIndex] = first;
         _cues.Insert(cueIndex + 1, second);
@@ -93,7 +79,8 @@ public sealed class CaptionDocument
             throw new ArgumentOutOfRangeException(
                 nameof(firstCueIndex),
                 firstCueIndex,
-                "The last cue has no following cue to merge.");
+                "The last cue has no following cue to merge."
+            );
         }
 
         CaptionCue second = _cues[firstCueIndex + 1];
@@ -103,7 +90,8 @@ public sealed class CaptionDocument
             first.Text + "\n" + second.Text,
             MergeMetadata(first.Speaker, second.Speaker),
             MergeMetadata(first.Language, second.Language),
-            first.Metadata.RetainMatching(second.Metadata));
+            first.Metadata.RetainMatching(second.Metadata)
+        );
 
         _cues[firstCueIndex] = merged;
         _cues.RemoveAt(firstCueIndex + 1);
@@ -126,8 +114,8 @@ public sealed class CaptionDocument
         return Array.BinarySearch(StringInfo.ParseCombiningCharacters(text), offset) >= 0;
     }
 
-    private static string? MergeMetadata(string? first, string? second)
-        => string.Equals(first, second, StringComparison.Ordinal) ? first : null;
+    private static string? MergeMetadata(string? first, string? second) =>
+        string.Equals(first, second, StringComparison.Ordinal) ? first : null;
 
     private static TimeSpan Min(TimeSpan first, TimeSpan second) => first <= second ? first : second;
 

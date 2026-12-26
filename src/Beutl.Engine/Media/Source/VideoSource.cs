@@ -14,17 +14,20 @@ namespace Beutl.Media.Source;
 public sealed class VideoSource : MediaSource
 {
     private static readonly ILogger s_logger = Log.CreateLogger<VideoSource>();
+
     public override void ReadFrom(Uri uri)
     {
-        if (!uri.IsFile) throw new NotSupportedException("Only file URIs are supported.");
+        if (!uri.IsFile)
+            throw new NotSupportedException("Only file URIs are supported.");
         // A relink can switch back to a file that was replaced since other sources opened it, so read the
         // file switched to afresh instead of joining their readers.
-        if (HasUri && Uri != uri) SharedMediaReaders.Shared.Invalidate(uri);
+        if (HasUri && Uri != uri)
+            SharedMediaReaders.Shared.Invalidate(uri);
         Uri = uri;
     }
 
-    public override Resource ToResource(CompositionContext context)
-        => ToResource(context, VideoDeinterlaceOptions.Default);
+    public override Resource ToResource(CompositionContext context) =>
+        ToResource(context, VideoDeinterlaceOptions.Default);
 
     internal Resource ToResource(CompositionContext context, VideoDeinterlaceOptions deinterlace)
     {
@@ -37,7 +40,8 @@ public sealed class VideoSource : MediaSource
     internal override void InvalidateResourceCache()
     {
         // The file may have changed on disk, so reloading resources must not join readers opened before.
-        if (HasUri) SharedMediaReaders.Shared.Invalidate(Uri);
+        if (HasUri)
+            SharedMediaReaders.Shared.Invalidate(Uri);
         base.InvalidateResourceCache();
     }
 
@@ -53,6 +57,7 @@ public sealed class VideoSource : MediaSource
         private ProxyPreset _loadedPreferredProxyPreset;
         private VideoDeinterlaceOptions _loadedDeinterlace;
         private long _loadedProxyResolverVersion;
+
         // Normalized source key (ProxyFingerprint.AbsolutePath) used to observe proxy-version bumps for
         // this source. Kept as the path key, not a live fingerprint, so a missing original still tracks
         // versions and reopens when a proxy is registered for its path.
@@ -69,7 +74,8 @@ public sealed class VideoSource : MediaSource
 
         public ProxyResolution? ProxyResolution { get; private set; }
 
-        public VideoColorTags OriginalColorTags => ProxyResolution?.OriginalColorTags ?? _reader?.VideoInfo.ColorTags ?? default;
+        public VideoColorTags OriginalColorTags =>
+            ProxyResolution?.OriginalColorTags ?? _reader?.VideoInfo.ColorTags ?? default;
 
         internal BitmapColorSpace GetOriginalColorSpace(BitmapColorSpace frameColorSpace)
         {
@@ -81,7 +87,8 @@ public sealed class VideoSource : MediaSource
                 ?? BitmapColorSpaceMapping.BuildTargetColorSpace(tags.Transfer, tags.Primaries);
         }
 
-        public DeinterlaceApplicationStatus DeinterlaceStatus => _reader?.VideoInfo.DeinterlaceStatus ?? DeinterlaceApplicationStatus.Off;
+        public DeinterlaceApplicationStatus DeinterlaceStatus =>
+            _reader?.VideoInfo.DeinterlaceStatus ?? DeinterlaceApplicationStatus.Off;
 
         public float SupplyDensity => ProxyResolution?.SupplyDensity ?? 1f;
 
@@ -98,11 +105,10 @@ public sealed class VideoSource : MediaSource
             if (ProxyResolution is null || GetOriginal() is not VideoSource source || source.Uri != _loadedUri)
                 return this;
 
-            _traceOriginal ??= source.ToResource(new CompositionContext(MediaTime.Zero)
-            {
-                Decoders = _loadedDecoders,
-                PreferProxy = false,
-            }, _loadedDeinterlace);
+            _traceOriginal ??= source.ToResource(
+                new CompositionContext(MediaTime.Zero) { Decoders = _loadedDecoders, PreferProxy = false },
+                _loadedDeinterlace
+            );
             return _traceOriginal.IsOffline ? this : _traceOriginal;
         }
 
@@ -120,9 +126,14 @@ public sealed class VideoSource : MediaSource
 
             // Keep nearest-frame sampling, but the last frame remains visible for its whole interval.
             // At higher output rates, rounding alone would request EOF half a source frame too early.
-            if (frameCount > 0 && frame == frameCount
-                && (position < MediaTime.FromFrames(frameCount, FrameRate)
-                    || DeinterlaceStatus == DeinterlaceApplicationStatus.Applied && position < Duration))
+            if (
+                frameCount > 0
+                && frame == frameCount
+                && (
+                    position < MediaTime.FromFrames(frameCount, FrameRate)
+                    || DeinterlaceStatus == DeinterlaceApplicationStatus.Applied && position < Duration
+                )
+            )
                 frame--;
 
             return (int)frame;
@@ -144,10 +155,15 @@ public sealed class VideoSource : MediaSource
             return _reader.ReadVideo(frame, out bitmap);
         }
 
-        public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
-            => Reconcile((VideoSource)obj, context, VideoDeinterlaceOptions.Default, ref versionBumped);
+        public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped) =>
+            Reconcile((VideoSource)obj, context, VideoDeinterlaceOptions.Default, ref versionBumped);
 
-        internal void Reconcile(VideoSource videoSource, CompositionContext context, VideoDeinterlaceOptions deinterlace, ref bool versionBumped)
+        internal void Reconcile(
+            VideoSource videoSource,
+            CompositionContext context,
+            VideoDeinterlaceOptions deinterlace,
+            ref bool versionBumped
+        )
         {
             base.Reconcile(videoSource, context, ref versionBumped);
             deinterlace = deinterlace.Normalize();
@@ -160,7 +176,8 @@ public sealed class VideoSource : MediaSource
             // Load media reader if URI or proxy preference changed.
             if (NeedsReload(videoSource, context, proxyResolverVersion, deinterlace))
             {
-                var decoders = context.Decoders ?? throw new InvalidOperationException("Opening video requires a decoder registry.");
+                var decoders = context.Decoders
+                    ?? throw new InvalidOperationException("Opening video requires a decoder registry.");
                 _loadedDecodersVersion = decoders.Version;
                 _traceOriginal?.Dispose();
                 _traceOriginal = null;
@@ -213,12 +230,17 @@ public sealed class VideoSource : MediaSource
         // is back. Reading the key touches the file system, so it waits until the store has something new to report.
         private void RefreshProxyVersionSource(VideoSource videoSource, IProxyResolver? proxyResolver)
         {
-            if (proxyResolver is null || proxyResolver.StoreVersion == _observedProxyStoreVersion) return;
+            if (proxyResolver is null || proxyResolver.StoreVersion == _observedProxyStoreVersion)
+                return;
 
             _observedProxyStoreVersion = proxyResolver.StoreVersion;
             // A target that cannot be read says nothing about the key, and its proxies stay indexed under the known one.
-            if (_proxyVersionSource != null && videoSource.HasUri && videoSource.Uri.IsFile
-                && ProxyFingerprint.TryFromFile(videoSource.Uri.LocalPath, out ProxyFingerprint fingerprint))
+            if (
+                _proxyVersionSource != null
+                && videoSource.HasUri
+                && videoSource.Uri.IsFile
+                && ProxyFingerprint.TryFromFile(videoSource.Uri.LocalPath, out ProxyFingerprint fingerprint)
+            )
             {
                 _proxyVersionSource = fingerprint.AbsolutePath;
             }
@@ -231,9 +253,16 @@ public sealed class VideoSource : MediaSource
                 : 0;
         }
 
-        private bool NeedsReload(VideoSource videoSource, CompositionContext context, long proxyResolverVersion, VideoDeinterlaceOptions deinterlace)
+        private bool NeedsReload(
+            VideoSource videoSource,
+            CompositionContext context,
+            long proxyResolverVersion,
+            VideoDeinterlaceOptions deinterlace
+        )
         {
-            return videoSource.HasUri && (_loadedUri != videoSource.Uri
+            return videoSource.HasUri
+                && (
+                    _loadedUri != videoSource.Uri
                     || _loadedDecoders != context.Decoders
                     // Another decoder may be able to open what none could before.
                     || (IsOffline && _loadedDecodersVersion != context.Decoders?.Version)
@@ -241,7 +270,8 @@ public sealed class VideoSource : MediaSource
                     || _loadedPreferProxy != context.PreferProxy
                     || _loadedPreferredProxyPreset != context.PreferredProxyPreset
                     || _loadedDeinterlace != deinterlace
-                    || _loadedProxyResolverVersion != proxyResolverVersion);
+                    || _loadedProxyResolverVersion != proxyResolverVersion
+                );
         }
 
         private static string? ResolveProxyVersionSource(VideoSource videoSource, CompositionContext context)
@@ -256,8 +286,13 @@ public sealed class VideoSource : MediaSource
         // A failed open still records the inputs it was attempted with, so an unchanged source is not
         // reopened on every update.
         [MemberNotNullWhen(true, nameof(_reader))]
-        private bool TryOpenReader(VideoSource videoSource, CompositionContext context, long proxyResolverVersion,
-            DecoderRegistry decoders, VideoDeinterlaceOptions deinterlace)
+        private bool TryOpenReader(
+            VideoSource videoSource,
+            CompositionContext context,
+            long proxyResolverVersion,
+            DecoderRegistry decoders,
+            VideoDeinterlaceOptions deinterlace
+        )
         {
             try
             {
@@ -273,13 +308,22 @@ public sealed class VideoSource : MediaSource
                 // Encoding keeps its own reader; other resources share the file's readers. The key includes this
                 // source's proxy version, so an original opened because no proxy resolved is shared only until a
                 // proxy is registered. A reader without video never serves others.
-                _reader = context.DisableResourceShare || context.IsThumbnail
-                    ? MediaReader.Open(path, options, decoders)
-                    : SharedMediaReaders.Shared.Open(
-                        SharedMediaReaders.Key.ForFile(decoders, path, MediaMode.Video, context.PreferProxy,
-                            context.PreferProxy ? context.PreferredProxyPreset : default, proxyResolverVersion, deinterlace),
-                        () => MediaReader.Open(path, options, decoders),
-                        opened => opened.HasVideo);
+                _reader =
+                    context.DisableResourceShare || context.IsThumbnail
+                        ? MediaReader.Open(path, options, decoders)
+                        : SharedMediaReaders.Shared.Open(
+                            SharedMediaReaders.Key.ForFile(
+                                decoders,
+                                path,
+                                MediaMode.Video,
+                                context.PreferProxy,
+                                context.PreferProxy ? context.PreferredProxyPreset : default,
+                                proxyResolverVersion,
+                                deinterlace
+                            ),
+                            () => MediaReader.Open(path, options, decoders),
+                            opened => opened.HasVideo
+                        );
             }
             catch (Exception ex)
             {
@@ -291,7 +335,12 @@ public sealed class VideoSource : MediaSource
             return true;
         }
 
-        private void SetOffline(VideoSource videoSource, CompositionContext context, long proxyResolverVersion, VideoDeinterlaceOptions deinterlace)
+        private void SetOffline(
+            VideoSource videoSource,
+            CompositionContext context,
+            long proxyResolverVersion,
+            VideoDeinterlaceOptions deinterlace
+        )
         {
             _reader?.Dispose();
             _reader = null;
@@ -303,7 +352,12 @@ public sealed class VideoSource : MediaSource
             RecordLoadedState(videoSource, context, proxyResolverVersion, deinterlace);
         }
 
-        private void RecordLoadedState(VideoSource videoSource, CompositionContext context, long proxyResolverVersion, VideoDeinterlaceOptions deinterlace)
+        private void RecordLoadedState(
+            VideoSource videoSource,
+            CompositionContext context,
+            long proxyResolverVersion,
+            VideoDeinterlaceOptions deinterlace
+        )
         {
             _loadedUri = videoSource.Uri;
             _loadedDecoders = context.Decoders;

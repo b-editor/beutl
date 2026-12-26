@@ -34,8 +34,8 @@ public sealed partial class EditTools
         + "rootId reads those. changes, validation and appliedChangeSet are left out: pass quiet:false with a later edit "
         + "to get them.";
 
-    private static bool IsLarge(ApplyEditResponse full)
-        => JsonSerializer.Serialize(full, ToolResultExtensions.ToolSerializerOptions).Length > SummaryThresholdCharacters;
+    private static bool IsLarge(ApplyEditResponse full) =>
+        JsonSerializer.Serialize(full, ToolResultExtensions.ToolSerializerOptions).Length > SummaryThresholdCharacters;
 
     private static ApplyEditResponse CreateSummaryResponse(ReconcilePlan plan, IReadOnlyList<AppliedEntityId> created)
     {
@@ -55,7 +55,8 @@ public sealed partial class EditTools
         string hint = SummaryHint;
         if (inserted.Length > SummaryCreatedIdLimit)
         {
-            hint += $" createdIds holds the first {SummaryCreatedIdLimit} of the {inserted.Length} entities the edit inserted itself.";
+            hint +=
+                $" createdIds holds the first {SummaryCreatedIdLimit} of the {inserted.Length} entities the edit inserted itself.";
         }
 
         // The entries of a full desired document that kept the Ids of their siblings; keptIdCount counts them all.
@@ -88,13 +89,16 @@ public sealed partial class EditTools
             plan.KeptIds.Count == 0 ? null : plan.KeptIds.Count,
             Warnings: warnings,
             FirstChanges: plan.Changes.Take(SummaryChangeLimit).Select(CompactChange).ToArray(),
-            Hint: hint);
+            Hint: hint
+        );
     }
 
     // Every outcome that is not Ok, once for each distinct one and up to the limit, with how many distinct ones there are:
     // the same warning is raised for every object that has the problem, such as a font that is not installed on each text.
     // validationStatuses still counts all of them.
-    private static (List<ValidationOutcome> Warnings, int Distinct) CreateSummaryWarnings(IReadOnlyList<ValidationOutcome> validation)
+    private static (List<ValidationOutcome> Warnings, int Distinct) CreateSummaryWarnings(
+        IReadOnlyList<ValidationOutcome> validation
+    )
     {
         var warnings = new List<ValidationOutcome>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -110,8 +114,10 @@ public sealed partial class EditTools
                 OriginalValue = ShortValue(outcome.OriginalValue),
                 CoercedValue = ShortValue(outcome.CoercedValue),
             };
-            if (seen.Add(JsonSerializer.Serialize(shortened, ToolResultExtensions.ToolSerializerOptions))
-                && warnings.Count < SummaryWarningLimit)
+            if (
+                seen.Add(JsonSerializer.Serialize(shortened, ToolResultExtensions.ToolSerializerOptions))
+                && warnings.Count < SummaryWarningLimit
+            )
             {
                 warnings.Add(shortened);
             }
@@ -120,10 +126,17 @@ public sealed partial class EditTools
         return (warnings, seen.Count);
     }
 
-    private static FirstChange CompactChange(ChangeSetEntry change)
-        => new(change.Operation, change.Path, change.TargetId, change.Index, ShortValue(change.OldValue), ShortValue(change.NewValue));
+    private static FirstChange CompactChange(ChangeSetEntry change) =>
+        new(
+            change.Operation,
+            change.Path,
+            change.TargetId,
+            change.Index,
+            ShortValue(change.OldValue),
+            ShortValue(change.NewValue)
+        );
 
     // A scalar short enough to read at a glance. An inserted or removed subtree is the bulk of a change and stays out.
-    private static JsonNode? ShortValue(JsonNode? value)
-        => value is JsonValue && value.ToJsonString().Length <= SummaryValueLength ? value.DeepClone() : null;
+    private static JsonNode? ShortValue(JsonNode? value) =>
+        value is JsonValue && value.ToJsonString().Length <= SummaryValueLength ? value.DeepClone() : null;
 }

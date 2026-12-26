@@ -37,8 +37,12 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
     private McpServer? _server;
     private string[]? _advertisedKeys;
 
-    public LiveMcpBroker(AgentHostInstanceRegistry registry, Func<string> tokenProvider, ILogger? logger = null,
-        Guid? agentThreadId = null)
+    public LiveMcpBroker(
+        AgentHostInstanceRegistry registry,
+        Func<string> tokenProvider,
+        ILogger? logger = null,
+        Guid? agentThreadId = null
+    )
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(tokenProvider);
@@ -50,11 +54,17 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
 
     // Reads the same discovery directory and token store the editors of that profile use. The
     // token is resolved lazily so a missing or invalid store surfaces as a tool error, not a crash.
-    public static LiveMcpBroker CreateForProfile(string profileDirectory, ILogger? logger = null, Guid? agentThreadId = null)
-        => new(
+    public static LiveMcpBroker CreateForProfile(
+        string profileDirectory,
+        ILogger? logger = null,
+        Guid? agentThreadId = null
+    ) =>
+        new(
             new AgentHostInstanceRegistry(AgentHostInstanceRegistry.GetDefaultDirectory(profileDirectory)),
             () => LiveMcpTokenStore.GetOrCreate(profileDirectory),
-            logger, agentThreadId);
+            logger,
+            agentThreadId
+        );
 
     public void ConfigureServer(McpServerOptions options)
     {
@@ -83,24 +93,28 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
     // Wraps the server's own tool pipeline: tools/list gains live targeting, tools/call is routed.
     public static void AddFilters(IMcpRequestFilterBuilder filters)
     {
-        filters.AddListToolsFilter(next => async (context, cancellationToken) =>
-        {
-            ListToolsResult result = await next(context, cancellationToken).ConfigureAwait(false);
-            var broker = context.Services!.GetRequiredService<LiveMcpBroker>();
-            return await broker.DescribeToolsAsync(context.Server, result, cancellationToken).ConfigureAwait(false);
-        });
+        filters.AddListToolsFilter(next =>
+            async (context, cancellationToken) =>
+            {
+                ListToolsResult result = await next(context, cancellationToken).ConfigureAwait(false);
+                var broker = context.Services!.GetRequiredService<LiveMcpBroker>();
+                return await broker.DescribeToolsAsync(context.Server, result, cancellationToken).ConfigureAwait(false);
+            }
+        );
 
-        filters.AddCallToolFilter(next => (context, cancellationToken) =>
-        {
-            var broker = context.Services!.GetRequiredService<LiveMcpBroker>();
-            return broker.RouteAsync(context, next, cancellationToken);
-        });
+        filters.AddCallToolFilter(next =>
+            (context, cancellationToken) =>
+            {
+                var broker = context.Services!.GetRequiredService<LiveMcpBroker>();
+                return broker.RouteAsync(context, next, cancellationToken);
+            }
+        );
     }
 
     // Sends tools/list_changed while editors start and exit, so an agent that connected before
     // Beutl was open (or whose editor was replaced) refreshes the live-only tools.
-    public Task WatchAsync(CancellationToken cancellationToken)
-        => WatchAsync(s_defaultWatchInterval, cancellationToken);
+    public Task WatchAsync(CancellationToken cancellationToken) =>
+        WatchAsync(s_defaultWatchInterval, cancellationToken);
 
     public async Task WatchAsync(TimeSpan interval, CancellationToken cancellationToken)
     {
@@ -125,9 +139,12 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
                 {
                     try
                     {
-                        await server.SendMessageAsync(
-                            new JsonRpcNotification { Method = NotificationMethods.ToolListChangedNotification },
-                            cancellationToken).ConfigureAwait(false);
+                        await server
+                            .SendMessageAsync(
+                                new JsonRpcNotification { Method = NotificationMethods.ToolListChangedNotification },
+                                cancellationToken
+                            )
+                            .ConfigureAwait(false);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
@@ -138,22 +155,25 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
                 await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
     }
 
-    public async Task<ToolResult<ListAgentHostInstancesResponse>> ListInstancesAsync(CancellationToken cancellationToken)
+    public async Task<ToolResult<ListAgentHostInstancesResponse>> ListInstancesAsync(
+        CancellationToken cancellationToken
+    )
     {
         if (!TryGetPeers(out AgentHostPeerClient? peers, out ToolError? unavailable))
             return new ToolResult<ListAgentHostInstancesResponse>(null, unavailable);
 
         AgentHostInstanceRegistration[] registrations = _registry.Read().ToArray();
         AgentHostInstanceInfo?[] infos = await Task.WhenAll(
-            registrations.Select(entry => peers.ReadInfoAsync(entry, cancellationToken))).ConfigureAwait(false);
+                registrations.Select(entry => peers.ReadInfoAsync(entry, cancellationToken))
+            )
+            .ConfigureAwait(false);
         // No connected instance: this server never picks one on the agent's behalf.
         return ToolResult<ListAgentHostInstancesResponse>.Success(
-            new ListAgentHostInstancesResponse(null, LiveToolRouting.OrderByProcess(infos)));
+            new ListAgentHostInstancesResponse(null, LiveToolRouting.OrderByProcess(infos))
+        );
     }
 
     // Asks every running window, oldest first. One that does not answer, or credentials that cannot be read, count as
@@ -165,12 +185,17 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
             return null;
 
         AgentHostInstanceInfo?[] infos = await Task.WhenAll(
-            registrations.Select(entry => peers.ReadInfoAsync(entry, cancellationToken))).ConfigureAwait(false);
+                registrations.Select(entry => peers.ReadInfoAsync(entry, cancellationToken))
+            )
+            .ConfigureAwait(false);
         return infos.FirstOrDefault(info => info?.HasLoaded(fullPath) == true)?.InstanceId;
     }
 
     internal async ValueTask<ListToolsResult> DescribeToolsAsync(
-        McpServer server, ListToolsResult local, CancellationToken cancellationToken)
+        McpServer server,
+        ListToolsResult local,
+        CancellationToken cancellationToken
+    )
     {
         Attach(server);
         var tools = new List<Tool>();
@@ -189,8 +214,10 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
         if (registrations.Count > 0 && TryGetPeers(out AgentHostPeerClient? peers, out _))
         {
             AgentHostInstanceRegistration[] ordered = OldestFirst(registrations).ToArray();
-            IList<Tool>?[] remote = await Task.WhenAll(ordered
-                .Select(registration => peers.ListToolsAsync(registration, cancellationToken))).ConfigureAwait(false);
+            IList<Tool>?[] remote = await Task.WhenAll(
+                    ordered.Select(registration => peers.ListToolsAsync(registration, cancellationToken))
+                )
+                .ConfigureAwait(false);
             for (int i = 0; i < ordered.Length; i++)
             {
                 if (remote[i] is not { } listed)
@@ -218,7 +245,8 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
     internal async ValueTask<CallToolResult> RouteAsync(
         RequestContext<CallToolRequestParams> context,
         McpRequestHandler<CallToolRequestParams, CallToolResult> next,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         Attach(context.Server);
         CallToolRequestParams? request = context.Params;
@@ -231,8 +259,11 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
         if (!hasInstanceId)
         {
             // remove_scene takes a project member's ID directly in both hosts.
-            if (arguments is not null && arguments.ContainsKey(AgentHostSceneRouting.SceneIdArgument)
-                && request.Name != SceneTools.RemoveSceneToolName)
+            if (
+                arguments is not null
+                && arguments.ContainsKey(AgentHostSceneRouting.SceneIdArgument)
+                && request.Name != SceneTools.RemoveSceneToolName
+            )
                 return SceneWithoutInstance();
             if (!IsLocalTool(context.Server, request.Name))
                 return LiveOnly(request.Name);
@@ -242,8 +273,14 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
             // Headless: the server's own file-backed tools. The editor gets this session's id as the
             // client identity, so two MCP clients reaching the same broker stay distinct actors.
             string clientId = AgentHostPeerClient.SanitizeHeaderValue(context.Server.SessionId) ?? _brokerId;
-            using (HistoryOriginScope.Enter(HistoryOrigin.ForExternalMcp(
-                       clientId, AgentHostPeerClient.SanitizeHeaderValue(context.Server.ClientInfo?.Name))))
+            using (
+                HistoryOriginScope.Enter(
+                    HistoryOrigin.ForExternalMcp(
+                        clientId,
+                        AgentHostPeerClient.SanitizeHeaderValue(context.Server.ClientInfo?.Name)
+                    )
+                )
+            )
             {
                 return await next(context, cancellationToken).ConfigureAwait(false);
             }
@@ -252,8 +289,10 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
         if (!LiveToolRouting.TryGetInstanceId(request.Name, id, out string? instanceId))
             return LiveToolResults.InvalidInstanceId();
 
-        if (AgentHostSceneRouting.SceneRequired.Contains(request.Name)
-            && !arguments!.ContainsKey(AgentHostSceneRouting.SceneIdArgument))
+        if (
+            AgentHostSceneRouting.SceneRequired.Contains(request.Name)
+            && !arguments!.ContainsKey(AgentHostSceneRouting.SceneIdArgument)
+        )
         {
             return InstanceWithoutScene();
         }
@@ -263,9 +302,13 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
 
         // An explicit target never moves: a window that has closed fails here even if a replacement is
         // registered, so an edit cannot land in another project or fall back to the headless editor.
-        CallToolResult result = await peers.ForwardAsync(
-                instanceId, LiveToolRouting.WithoutArgument(request, arguments!, InstanceIdArgument), context.Server,
-                cancellationToken)
+        CallToolResult result = await peers
+            .ForwardAsync(
+                instanceId,
+                LiveToolRouting.WithoutArgument(request, arguments!, InstanceIdArgument),
+                context.Server,
+                cancellationToken
+            )
             .ConfigureAwait(false);
         return request.Name == QueryTools.GetStartedToolName
             ? WithServedSkills(result, context.Services?.GetService<AgentToolkitServedSkills>())
@@ -295,14 +338,18 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
         {
             value["recommendedSkills"] = JsonSerializer.SerializeToNode(
                 QueryTools.CreateRecommendedSkills(servedSkills?.OptionalGroups ?? AgentToolkitOptionalGroups.None),
-                ToolResultExtensions.ToolSerializerOptions);
+                ToolResultExtensions.ToolSerializerOptions
+            );
             text.Text = payload.ToJsonString(ToolResultExtensions.ToolSerializerOptions);
         }
 
         return forwarded;
     }
 
-    private bool TryGetPeers([NotNullWhen(true)] out AgentHostPeerClient? peers, [NotNullWhen(false)] out ToolError? unavailable)
+    private bool TryGetPeers(
+        [NotNullWhen(true)] out AgentHostPeerClient? peers,
+        [NotNullWhen(false)] out ToolError? unavailable
+    )
     {
         lock (_lock)
         {
@@ -310,17 +357,23 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
             {
                 try
                 {
-                    _peers = new AgentHostPeerClient(_registry, new AgentHostInstanceAuthentication(_tokenProvider(), _brokerId),
-                        _agentThreadId, _agentThreadId is null ? _brokerId : null);
+                    _peers = new AgentHostPeerClient(
+                        _registry,
+                        new AgentHostInstanceAuthentication(_tokenProvider(), _brokerId),
+                        _agentThreadId,
+                        _agentThreadId is null ? _brokerId : null
+                    );
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
                 {
                     _logger.LogWarning(ex, "The live MCP token of the Beutl profile could not be read.");
                     peers = null;
-                    unavailable = new ToolError(ErrorCode.LiveUnavailable,
+                    unavailable = new ToolError(
+                        ErrorCode.LiveUnavailable,
                         "The live MCP credentials of this Beutl profile could not be read: " + ex.Message,
                         "token",
-                        "Start Beutl once so it creates the profile's live MCP token, or point BEUTL_HOME of this server entry at the profile Beutl uses. Headless calls without instanceId still work.");
+                        "Start Beutl once so it creates the profile's live MCP token, or point BEUTL_HOME of this server entry at the profile Beutl uses. Headless calls without instanceId still work."
+                    );
                     return false;
                 }
             }
@@ -339,35 +392,39 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
 
     // Instance ID plus tools version: a package that added or removed tools in a running editor is
     // announced the same way a started or exited editor is.
-    private string[] ReadAdvertisedKeys()
-        => _registry.Read().Select(AdvertisedKey).Order(StringComparer.Ordinal).ToArray();
+    private string[] ReadAdvertisedKeys() =>
+        _registry.Read().Select(AdvertisedKey).Order(StringComparer.Ordinal).ToArray();
 
-    private static string AdvertisedKey(AgentHostInstanceRegistration registration)
-        => registration.InstanceId + ":" + registration.ToolsVersion.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private static string AdvertisedKey(AgentHostInstanceRegistration registration) =>
+        registration.InstanceId
+        + ":"
+        + registration.ToolsVersion.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    private static IEnumerable<AgentHostInstanceRegistration> OldestFirst(IReadOnlyList<AgentHostInstanceRegistration> registrations)
-        => registrations
+    private static IEnumerable<AgentHostInstanceRegistration> OldestFirst(
+        IReadOnlyList<AgentHostInstanceRegistration> registrations
+    ) =>
+        registrations
             .OrderBy(entry => entry.ProcessStartTime)
             .ThenBy(entry => entry.InstanceId, StringComparer.Ordinal);
 
-    private static bool IsLocalTool(McpServer server, string name)
-        => server.ServerOptions.ToolCollection is { } collection && collection.TryGetPrimitive(name, out _);
+    private static bool IsLocalTool(McpServer server, string name) =>
+        server.ServerOptions.ToolCollection is { } collection && collection.TryGetPrimitive(name, out _);
 
-    private static bool RequiresSession(McpServer server, string name)
-        => server.ServerOptions.ToolCollection is { } collection
-           && collection.TryGetPrimitive(name, out McpServerTool? tool)
-           && tool.ProtocolTool.InputSchema.TryGetProperty("required", out JsonElement required)
-           && required.EnumerateArray().Any(item => item.ValueEquals(SessionArgument));
+    private static bool RequiresSession(McpServer server, string name) =>
+        server.ServerOptions.ToolCollection is { } collection
+        && collection.TryGetPrimitive(name, out McpServerTool? tool)
+        && tool.ProtocolTool.InputSchema.TryGetProperty("required", out JsonElement required)
+        && required.EnumerateArray().Any(item => item.ValueEquals(SessionArgument));
 
     // The headless schema plus the live target: instanceId selects a running editor, sceneId its
     // scene, and the file session stops being required because live calls never carry one.
-    private static Tool WithLiveTarget(Tool tool)
-        => LiveToolRouting.EditSchema(tool, (schema, properties) =>
+    private static Tool WithLiveTarget(Tool tool) => LiveToolRouting.EditSchema(tool, (schema, properties) =>
         {
             properties[InstanceIdArgument] = new JsonObject
             {
                 ["type"] = "string",
-                ["description"] = "ID of the running Beutl instance (from list_instances) to run this call in; the edit then appears live in its editor. Omit to work headlessly on project files."
+                ["description"] =
+                    "ID of the running Beutl instance (from list_instances) to run this call in; the edit then appears live in its editor. Omit to work headlessly on project files.",
             };
             // Only the tools the editor scene-routes take a scene; on any other tool the editor would
             // reject sceneId as an unknown argument.
@@ -376,15 +433,17 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
                 properties[AgentHostSceneRouting.SceneIdArgument] = new JsonObject
                 {
                     ["type"] = "string",
-                    ["description"] = "Live only: ID of the target scene in that instance (from list_scenes there). Pass it together with instanceId; omit it for headless file sessions."
+                    ["description"] =
+                        "Live only: ID of the target scene in that instance (from list_scenes there). Pass it together with instanceId; omit it for headless file sessions.",
                 };
             }
 
             if (properties[SessionArgument] is JsonObject session)
             {
                 string description = session["description"]?.GetValue<string>() ?? "";
-                session["description"] = (description.Length == 0 ? "" : description.TrimEnd() + " ")
-                                         + "Headless only; omit when instanceId is given.";
+                session["description"] =
+                    (description.Length == 0 ? "" : description.TrimEnd() + " ")
+                    + "Headless only; omit when instanceId is given.";
             }
 
             LiveToolRouting.RemoveRequired(schema, SessionArgument);
@@ -397,7 +456,7 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
             properties[InstanceIdArgument] ??= new JsonObject
             {
                 ["type"] = "string",
-                ["description"] = "ID of the running Beutl instance (from list_instances) that runs this tool."
+                ["description"] = "ID of the running Beutl instance (from list_instances) that runs this tool.",
             };
             var required = schema["required"] as JsonArray;
             if (required is null)
@@ -409,23 +468,35 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
         return live;
     }
 
-    private static CallToolResult SceneWithoutInstance()
-        => LiveToolResults.Error(ErrorCode.ValidationRejected,
-            "sceneId targets a scene in a running Beutl instance; pass instanceId as well.", InstanceIdArgument,
-            "Call list_instances for the instanceId, or omit sceneId and use a headless session from open_project/create_project.");
+    private static CallToolResult SceneWithoutInstance() =>
+        LiveToolResults.Error(
+            ErrorCode.ValidationRejected,
+            "sceneId targets a scene in a running Beutl instance; pass instanceId as well.",
+            InstanceIdArgument,
+            "Call list_instances for the instanceId, or omit sceneId and use a headless session from open_project/create_project."
+        );
 
-    private static CallToolResult InstanceWithoutScene()
-        => LiveToolResults.Error(ErrorCode.ValidationRejected,
-            AgentHostSceneRouting.InvalidSceneMessage, AgentHostSceneRouting.SceneIdArgument,
-            AgentHostSceneRouting.InvalidSceneHint);
+    private static CallToolResult InstanceWithoutScene() =>
+        LiveToolResults.Error(
+            ErrorCode.ValidationRejected,
+            AgentHostSceneRouting.InvalidSceneMessage,
+            AgentHostSceneRouting.SceneIdArgument,
+            AgentHostSceneRouting.InvalidSceneHint
+        );
 
-    private static CallToolResult NoTarget(string toolName)
-        => LiveToolResults.Error(ErrorCode.ValidationRejected,
-            $"'{toolName}' needs a session, or an instanceId and sceneId for a running Beutl instance.", SessionArgument,
-            "Use the session from open_project/create_project, or call list_instances for the instanceId.");
+    private static CallToolResult NoTarget(string toolName) =>
+        LiveToolResults.Error(
+            ErrorCode.ValidationRejected,
+            $"'{toolName}' needs a session, or an instanceId and sceneId for a running Beutl instance.",
+            SessionArgument,
+            "Use the session from open_project/create_project, or call list_instances for the instanceId."
+        );
 
-    private static CallToolResult LiveOnly(string toolName)
-        => LiveToolResults.Error(ErrorCode.ValidationRejected,
-            $"'{toolName}' runs only inside a running Beutl instance.", InstanceIdArgument,
-            "Call list_instances and pass the instanceId of the instance to use.");
+    private static CallToolResult LiveOnly(string toolName) =>
+        LiveToolResults.Error(
+            ErrorCode.ValidationRejected,
+            $"'{toolName}' runs only inside a running Beutl instance.",
+            InstanceIdArgument,
+            "Call list_instances and pass the instanceId of the instance to use."
+        );
 }

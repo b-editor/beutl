@@ -9,8 +9,10 @@ public sealed class AgentProviderPresetsTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(AgentProviderPresets.All.Select(preset => preset.Id).Distinct(StringComparer.Ordinal).Count(),
-                Is.EqualTo(AgentProviderPresets.All.Count));
+            Assert.That(
+                AgentProviderPresets.All.Select(preset => preset.Id).Distinct(StringComparer.Ordinal).Count(),
+                Is.EqualTo(AgentProviderPresets.All.Count)
+            );
             Assert.That(AgentProviderPresets.All, Is.Not.Empty);
             Assert.That(AgentProviderPresets.All.All(preset => preset.Command.Length > 0), Is.True);
         });
@@ -36,9 +38,14 @@ public sealed class AgentProviderPresetsTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(AgentProviderPresets.ResolveBrand("gemini-cli", "custom"), Is.EqualTo(AgentProviderBrand.Gemini));
-            Assert.That(AgentProviderPresets.ResolveBrand("mine", "/usr/local/bin/cursor-agent"),
-                Is.EqualTo(AgentProviderBrand.Cursor));
+            Assert.That(
+                AgentProviderPresets.ResolveBrand("gemini-cli", "custom"),
+                Is.EqualTo(AgentProviderBrand.Gemini)
+            );
+            Assert.That(
+                AgentProviderPresets.ResolveBrand("mine", "/usr/local/bin/cursor-agent"),
+                Is.EqualTo(AgentProviderBrand.Cursor)
+            );
             Assert.That(AgentProviderPresets.ResolveBrand("mine", "my-agent"), Is.EqualTo(AgentProviderBrand.Acp));
             Assert.That(AgentProviderPresets.ResolveBrand("", null), Is.EqualTo(AgentProviderBrand.Acp));
         });
@@ -56,8 +63,7 @@ public sealed class AgentProviderPresetsTests
     public void AMissingPresetCliCopiesItsInstallCommand()
     {
         AgentProviderDescriptor gemini = AgentProviderPresets.Find("gemini-cli")!.ToDescriptor();
-        var diagnostic = AgentDiagnosticClassifier.FromFailure(
-            "Could not find an executable for gemini.", gemini);
+        var diagnostic = AgentDiagnosticClassifier.FromFailure("Could not find an executable for gemini.", gemini);
 
         Assert.Multiple(() =>
         {

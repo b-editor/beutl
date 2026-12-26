@@ -7,7 +7,8 @@ internal readonly record struct RenderCacheResolutionContext
         RenderCacheDeviceContextIdentity deviceContext,
         bool allowPersistentLookup = true,
         bool allowCapturePublication = true,
-        Vector deviceGridOffset = default)
+        Vector deviceGridOffset = default
+    )
     {
         format.ThrowIfUninitialized(nameof(format));
         deviceContext.ThrowIfUninitialized(nameof(deviceContext));

@@ -22,28 +22,28 @@ internal sealed partial class GitInstallationLocator
     private long _cachedAt;
 
     private sealed record DiscoveryKey(
-        string? Executable, string? Path, string? PathExtensions, string? ProgramFiles,
-        string? DeveloperDirectory, string? Toolchains, string WorkingDirectory);
+        string? Executable,
+        string? Path,
+        string? PathExtensions,
+        string? ProgramFiles,
+        string? DeveloperDirectory,
+        string? Toolchains,
+        string WorkingDirectory
+    );
 
     public GitInstallationLocator(VersionControlConfig config)
-        : this(config, ProcessGitInstallationProbe.Instance, GetCurrentPlatform())
-    {
-    }
+        : this(config, ProcessGitInstallationProbe.Instance, GetCurrentPlatform()) { }
 
-    internal GitInstallationLocator(
-        VersionControlConfig config,
-        IGitInstallationProbe probe,
-        GitHostPlatform platform)
-        : this(config, probe, platform, s_defaultDiscoveryTimeout)
-    {
-    }
+    internal GitInstallationLocator(VersionControlConfig config, IGitInstallationProbe probe, GitHostPlatform platform)
+        : this(config, probe, platform, s_defaultDiscoveryTimeout) { }
 
     internal GitInstallationLocator(
         VersionControlConfig config,
         IGitInstallationProbe probe,
         GitHostPlatform platform,
         TimeSpan discoveryTimeout,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null
+    )
     {
         if (discoveryTimeout <= TimeSpan.Zero)
         {
@@ -67,8 +67,11 @@ internal sealed partial class GitInstallationLocator
         TaskCompletionSource<GitAvailability>? started = null;
         lock (_cacheGate)
         {
-            if (_cachedKey == key && _cachedAvailability is { } cached
-                && _timeProvider.GetElapsedTime(_cachedAt) < DiscoveryCacheLifetime)
+            if (
+                _cachedKey == key
+                && _cachedAvailability is { } cached
+                && _timeProvider.GetElapsedTime(_cachedAt) < DiscoveryCacheLifetime
+            )
             {
                 return cached;
             }
@@ -135,13 +138,13 @@ internal sealed partial class GitInstallationLocator
         GitAvailability timeoutFallback = GitAvailability.NotInstalled;
         try
         {
-            IReadOnlyList<string> candidates = await GetCandidatesAsync(key.Executable, discoveryToken).ConfigureAwait(false);
+            IReadOnlyList<string> candidates = await GetCandidatesAsync(key.Executable, discoveryToken)
+                .ConfigureAwait(false);
             discoveryToken.ThrowIfCancellationRequested();
             GitAvailability? oldestSupportedFailure = null;
 
-            StringComparer candidateComparer = _platform == GitHostPlatform.Windows
-                ? StringComparer.OrdinalIgnoreCase
-                : StringComparer.Ordinal;
+            StringComparer candidateComparer =
+                _platform == GitHostPlatform.Windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
             foreach (string discoveredCandidate in candidates.Distinct(candidateComparer))
             {
                 discoveryToken.ThrowIfCancellationRequested();
@@ -150,10 +153,9 @@ internal sealed partial class GitInstallationLocator
                 {
                     candidate = await ResolveMacSystemGitAsync(candidate, discoveryToken).ConfigureAwait(false);
                 }
-                GitProbeResult result = await _probe.RunAsync(
-                    candidate,
-                    ["--version"],
-                    discoveryToken).ConfigureAwait(false);
+                GitProbeResult result = await _probe
+                    .RunAsync(candidate, ["--version"], discoveryToken)
+                    .ConfigureAwait(false);
                 discoveryToken.ThrowIfCancellationRequested();
                 if (result.ExitCode != 0 || !TryParseVersion(result.Stdout, out Version? version))
                 {
@@ -166,7 +168,8 @@ internal sealed partial class GitInstallationLocator
                         GitAvailabilityState.VersionTooOld,
                         candidate,
                         version,
-                        LfsInstalled: false);
+                        LfsInstalled: false
+                    );
                     timeoutFallback = oldestSupportedFailure;
                     continue;
                 }
@@ -175,12 +178,12 @@ internal sealed partial class GitInstallationLocator
                     GitAvailabilityState.Installed,
                     candidate,
                     version,
-                    LfsInstalled: false);
+                    LfsInstalled: false
+                );
                 timeoutFallback = installedWithoutLfs;
-                GitProbeResult lfs = await _probe.RunAsync(
-                    candidate,
-                    ["lfs", "version"],
-                    discoveryToken).ConfigureAwait(false);
+                GitProbeResult lfs = await _probe
+                    .RunAsync(candidate, ["lfs", "version"], discoveryToken)
+                    .ConfigureAwait(false);
                 discoveryToken.ThrowIfCancellationRequested();
                 GitAvailability availability = installedWithoutLfs with { LfsInstalled = lfs.ExitCode == 0 };
                 // Only a confirmed LFS install or absence is reusable.
@@ -208,7 +211,8 @@ internal sealed partial class GitInstallationLocator
         version = new Version(
             int.Parse(match.Groups["major"].Value, System.Globalization.CultureInfo.InvariantCulture),
             int.Parse(match.Groups["minor"].Value, System.Globalization.CultureInfo.InvariantCulture),
-            int.Parse(match.Groups["patch"].Value, System.Globalization.CultureInfo.InvariantCulture));
+            int.Parse(match.Groups["patch"].Value, System.Globalization.CultureInfo.InvariantCulture)
+        );
         return true;
     }
 
@@ -222,7 +226,8 @@ internal sealed partial class GitInstallationLocator
             _probe.GetEnvironmentVariable("ProgramFiles"),
             _probe.GetEnvironmentVariable("DEVELOPER_DIR"),
             _probe.GetEnvironmentVariable("TOOLCHAINS"),
-            Environment.CurrentDirectory);
+            Environment.CurrentDirectory
+        );
     }
 
     private async Task<string> ResolveMacSystemGitAsync(string fallback, CancellationToken cancellationToken)
@@ -230,15 +235,23 @@ internal sealed partial class GitInstallationLocator
         // GetCandidatesAsync only includes the system shim after checking that developer tools
         // are installed. Resolve its selected implementation once instead of launching the shim
         // for every repository command. An explicit executable override remains authoritative.
-        GitProbeResult result = await _probe.RunAsync(
-            "/usr/bin/xcrun", ["--find", "git"], cancellationToken).ConfigureAwait(false);
+        GitProbeResult result = await _probe
+            .RunAsync("/usr/bin/xcrun", ["--find", "git"], cancellationToken)
+            .ConfigureAwait(false);
         string path = result.Stdout.Trim();
-        return result.ExitCode == 0 && Path.IsPathFullyQualified(path) && !path.Any(char.IsControl)
-               && _probe.FileExists(path)
-            ? path : fallback;
+        return
+            result.ExitCode == 0
+            && Path.IsPathFullyQualified(path)
+            && !path.Any(char.IsControl)
+            && _probe.FileExists(path)
+            ? path
+            : fallback;
     }
 
-    private async Task<IReadOnlyList<string>> GetCandidatesAsync(string? configuredPath, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<string>> GetCandidatesAsync(
+        string? configuredPath,
+        CancellationToken cancellationToken
+    )
     {
         if (configuredPath is not null)
         {
@@ -249,26 +262,27 @@ internal sealed partial class GitInstallationLocator
         switch (_platform)
         {
             case GitHostPlatform.MacOS:
+            {
+                bool commandLineToolsInstalled = await _probe
+                    .HasMacCommandLineToolsAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                foreach (string path in await _probe.FindOnPathAsync("git", cancellationToken).ConfigureAwait(false))
                 {
-                    bool commandLineToolsInstalled
-                        = await _probe.HasMacCommandLineToolsAsync(cancellationToken).ConfigureAwait(false);
-                    foreach (string path in await _probe.FindOnPathAsync("git", cancellationToken).ConfigureAwait(false))
+                    if (!IsMacSystemGit(path) || commandLineToolsInstalled)
                     {
-                        if (!IsMacSystemGit(path) || commandLineToolsInstalled)
-                        {
-                            candidates.Add(path);
-                        }
+                        candidates.Add(path);
                     }
-
-                    if (commandLineToolsInstalled && _probe.FileExists("/usr/bin/git"))
-                    {
-                        candidates.Add("/usr/bin/git");
-                    }
-
-                    AddIfExists(candidates, "/opt/homebrew/bin/git");
-                    AddIfExists(candidates, "/usr/local/bin/git");
-                    break;
                 }
+
+                if (commandLineToolsInstalled && _probe.FileExists("/usr/bin/git"))
+                {
+                    candidates.Add("/usr/bin/git");
+                }
+
+                AddIfExists(candidates, "/opt/homebrew/bin/git");
+                AddIfExists(candidates, "/usr/local/bin/git");
+                break;
+            }
 
             case GitHostPlatform.Windows:
                 candidates.AddRange(await _probe.FindOnPathAsync("git", cancellationToken).ConfigureAwait(false));
@@ -298,12 +312,15 @@ internal sealed partial class GitInstallationLocator
     private static bool IsMacSystemGit(string path)
         // Candidate paths are already absolute/normalized. Do not normalize a macOS path with
         // the host's path rules when the discovery platform is supplied by a test.
-        => string.Equals(path, "/usr/bin/git", StringComparison.Ordinal);
+        =>
+        string.Equals(path, "/usr/bin/git", StringComparison.Ordinal);
 
     private static GitHostPlatform GetCurrentPlatform()
     {
-        if (OperatingSystem.IsMacOS()) return GitHostPlatform.MacOS;
-        if (OperatingSystem.IsWindows()) return GitHostPlatform.Windows;
+        if (OperatingSystem.IsMacOS())
+            return GitHostPlatform.MacOS;
+        if (OperatingSystem.IsWindows())
+            return GitHostPlatform.Windows;
         return GitHostPlatform.Linux;
     }
 

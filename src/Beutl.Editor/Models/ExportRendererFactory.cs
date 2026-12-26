@@ -26,12 +26,14 @@ public static class ExportRendererFactory
         ArgumentNullException.ThrowIfNull(scene);
 
         var renderer = new SceneRenderer(
-            scene, new SceneRenderServices(fonts, decoders),
+            scene,
+            new SceneRenderServices(fonts, decoders),
             RenderIntent.Delivery,
             renderScale,
             disableResourceShare: true,
             maxWorkingScale: WorkingScaleCeiling.Export(),
-            forceOriginalSource: true);
+            forceOriginalSource: true
+        );
         try
         {
             renderer.CacheOptions = RenderCacheOptions.Disabled;
@@ -53,7 +55,12 @@ public static class ExportRendererFactory
     /// <param name="sampleRate">Output sample rate in Hz.</param>
     public static SceneComposer CreateComposer(Scene scene, FontManager fonts, DecoderRegistry decoders, int sampleRate)
     {
-        return new SceneComposer(scene, new SceneRenderServices(fonts, decoders), disableResourceShare: true, forceOriginalSource: true)
+        return new SceneComposer(
+            scene,
+            new SceneRenderServices(fonts, decoders),
+            disableResourceShare: true,
+            forceOriginalSource: true
+        )
         {
             SampleRate = sampleRate,
             ChannelLayout = scene.GetChannelLayout(),

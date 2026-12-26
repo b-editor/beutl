@@ -30,7 +30,8 @@ public sealed class GpuResourceReclaimQueueTests
                 Assert.That(
                     GpuResourceReclaimQueue.PendingCount,
                     Is.Zero,
-                    "The queue is drained either way; only the caller's flush is not substituted.");
+                    "The queue is drained either way; only the caller's flush is not substituted."
+                );
             });
         });
     }
@@ -48,7 +49,8 @@ public sealed class GpuResourceReclaimQueueTests
             Assert.That(GpuResourceReclaimQueue.PendingCount, Is.GreaterThan(0), "precondition");
 
             bool claimedShared = GpuResourceReclaimQueue.FlushAndDrain(
-                GraphicsContextFactory.SharedContext!.SkiaContext);
+                GraphicsContextFactory.SharedContext!.SkiaContext
+            );
 
             Assert.That(claimedShared, Is.True);
         });
@@ -68,14 +70,16 @@ public sealed class GpuResourceReclaimQueueTests
             Assert.That(
                 GpuResourceReclaimQueue.PendingCount,
                 Is.GreaterThan(0),
-                "A target still read by unsubmitted work must outlive its last managed reference.");
+                "A target still read by unsubmitted work must outlive its last managed reference."
+            );
 
             using Bitmap _ = destination.Snapshot();
 
             Assert.That(
                 GpuResourceReclaimQueue.PendingCount,
                 Is.Zero,
-                "Reading the destination back submits and synchronizes, so the source can be destroyed.");
+                "Reading the destination back submits and synchronizes, so the source can be destroyed."
+            );
         });
     }
 

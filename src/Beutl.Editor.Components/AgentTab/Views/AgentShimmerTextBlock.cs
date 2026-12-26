@@ -10,12 +10,17 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 
 internal sealed class AgentShimmerTextBlock : TextBlock
 {
-    public static readonly StyledProperty<bool> IsLiveProperty =
-        AvaloniaProperty.Register<AgentShimmerTextBlock, bool>(nameof(IsLive));
-    public static readonly StyledProperty<IBrush> MutedBrushProperty =
-        AvaloniaProperty.Register<AgentShimmerTextBlock, IBrush>(nameof(MutedBrush), Brushes.Gray);
-    public static readonly StyledProperty<IBrush> HighlightBrushProperty =
-        AvaloniaProperty.Register<AgentShimmerTextBlock, IBrush>(nameof(HighlightBrush), Brushes.White);
+    public static readonly StyledProperty<bool> IsLiveProperty = AvaloniaProperty.Register<AgentShimmerTextBlock, bool>(
+        nameof(IsLive)
+    );
+    public static readonly StyledProperty<IBrush> MutedBrushProperty = AvaloniaProperty.Register<
+        AgentShimmerTextBlock,
+        IBrush
+    >(nameof(MutedBrush), Brushes.Gray);
+    public static readonly StyledProperty<IBrush> HighlightBrushProperty = AvaloniaProperty.Register<
+        AgentShimmerTextBlock,
+        IBrush
+    >(nameof(HighlightBrush), Brushes.White);
 
     private static readonly HashSet<AgentShimmerTextBlock> s_active = [];
     private static DispatcherTimer? s_timer;
@@ -27,9 +32,21 @@ internal sealed class AgentShimmerTextBlock : TextBlock
     private long _started;
     private bool _running;
 
-    public bool IsLive { get => GetValue(IsLiveProperty); set => SetValue(IsLiveProperty, value); }
-    public IBrush MutedBrush { get => GetValue(MutedBrushProperty); set => SetValue(MutedBrushProperty, value); }
-    public IBrush HighlightBrush { get => GetValue(HighlightBrushProperty); set => SetValue(HighlightBrushProperty, value); }
+    public bool IsLive
+    {
+        get => GetValue(IsLiveProperty);
+        set => SetValue(IsLiveProperty, value);
+    }
+    public IBrush MutedBrush
+    {
+        get => GetValue(MutedBrushProperty);
+        set => SetValue(MutedBrushProperty, value);
+    }
+    public IBrush HighlightBrush
+    {
+        get => GetValue(HighlightBrushProperty);
+        set => SetValue(HighlightBrushProperty, value);
+    }
 
     internal LinearGradientBrush? ShimmerMaskBrush => _maskBrush;
     internal double? TestPhaseOverride { get; set; }
@@ -51,21 +68,35 @@ internal sealed class AgentShimmerTextBlock : TextBlock
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsLiveProperty || change.Property == IsVisibleProperty
-            || change.Property == MutedBrushProperty || change.Property == HighlightBrushProperty)
+        if (
+            change.Property == IsLiveProperty
+            || change.Property == IsVisibleProperty
+            || change.Property == MutedBrushProperty
+            || change.Property == HighlightBrushProperty
+        )
         {
             if (change.Property == HighlightBrushProperty)
                 DisposeHighlightLayout();
             RefreshAnimation();
         }
-        else if (change.Property == TextProperty || change.Property == FontFamilyProperty
-            || change.Property == FontSizeProperty || change.Property == FontStyleProperty
-            || change.Property == FontWeightProperty || change.Property == FontStretchProperty
-            || change.Property == TextAlignmentProperty || change.Property == TextWrappingProperty
-            || change.Property == TextTrimmingProperty || change.Property == TextDecorationsProperty
-            || change.Property == FlowDirectionProperty || change.Property == LineHeightProperty
-            || change.Property == LetterSpacingProperty || change.Property == MaxLinesProperty
-            || change.Property == FontFeaturesProperty || change.Property == PaddingProperty)
+        else if (
+            change.Property == TextProperty
+            || change.Property == FontFamilyProperty
+            || change.Property == FontSizeProperty
+            || change.Property == FontStyleProperty
+            || change.Property == FontWeightProperty
+            || change.Property == FontStretchProperty
+            || change.Property == TextAlignmentProperty
+            || change.Property == TextWrappingProperty
+            || change.Property == TextTrimmingProperty
+            || change.Property == TextDecorationsProperty
+            || change.Property == FlowDirectionProperty
+            || change.Property == LineHeightProperty
+            || change.Property == LetterSpacingProperty
+            || change.Property == MaxLinesProperty
+            || change.Property == FontFeaturesProperty
+            || change.Property == PaddingProperty
+        )
         {
             DisposeHighlightLayout();
         }
@@ -126,7 +157,8 @@ internal sealed class AgentShimmerTextBlock : TextBlock
             lineHeight: LineHeight,
             letterSpacing: LetterSpacing,
             maxLines: MaxLines,
-            fontFeatures: FontFeatures);
+            fontFeatures: FontFeatures
+        );
     }
 
     private void DisposeHighlightLayout()
@@ -136,8 +168,8 @@ internal sealed class AgentShimmerTextBlock : TextBlock
     }
 
     // Called only while attached, from RefreshAnimation.
-    private void EnsureVisibilitySubscriptions()
-        => _ancestorVisibility ??= AgentAncestorVisibility.Watch(this, RefreshAnimation);
+    private void EnsureVisibilitySubscriptions() =>
+        _ancestorVisibility ??= AgentAncestorVisibility.Watch(this, RefreshAnimation);
 
     private void ClearVisibilitySubscriptions()
     {
@@ -172,8 +204,8 @@ internal sealed class AgentShimmerTextBlock : TextBlock
                     new GradientStop(Colors.Transparent, .18),
                     new GradientStop(Colors.White, .5),
                     new GradientStop(Colors.Transparent, .82),
-                    new GradientStop(Colors.Transparent, 1)
-                ]
+                    new GradientStop(Colors.Transparent, 1),
+                ],
             };
         }
 
@@ -191,9 +223,10 @@ internal sealed class AgentShimmerTextBlock : TextBlock
         if (_maskBrush is not { } mask)
             return;
 
-        double textWidth = _renderedWidth > 1
-            ? Math.Max(_renderedWidth, 64)
-            : Math.Max(Bounds.Width - Padding.Left - Padding.Right, 64);
+        double textWidth =
+            _renderedWidth > 1
+                ? Math.Max(_renderedWidth, 64)
+                : Math.Max(Bounds.Width - Padding.Left - Padding.Right, 64);
         double bandPixels = Math.Clamp(textWidth * 0.48, 48, 160);
         double band = bandPixels / textWidth;
         double phase = TestPhaseOverride ?? (Stopwatch.GetElapsedTime(_started, now).TotalSeconds % 1.6 / 1.6);

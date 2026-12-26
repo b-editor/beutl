@@ -15,7 +15,8 @@ internal sealed class MockedVersionControlTab : IDisposable
     private MockedVersionControlTab(
         Mock<IProjectVersionControlService> service,
         ReactivePropertySlim<IProjectVersionControlService?> source,
-        VersionControlTabViewModel viewModel)
+        VersionControlTabViewModel viewModel
+    )
     {
         Service = service;
         _source = source;
@@ -33,23 +34,37 @@ internal sealed class MockedVersionControlTab : IDisposable
         string diff,
         WorkspaceStatus? status = null,
         IProjectVersionControlCoordinator? coordinator = null,
-        RemoteInfo? remote = null)
+        RemoteInfo? remote = null
+    )
     {
         var service = new Mock<IProjectVersionControlService>();
         service.SetupGet(x => x.Repository).Returns(new RepositoryInfo(root, root));
-        service.Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
+        service
+            .Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitAvailability(GitAvailabilityState.Installed, "git", new Version(2, 50), false));
-        service.Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
+        service
+            .Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(status ?? new WorkspaceStatus("main", 0, 0, [], false));
-        service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(remote is null ? [] : [remote]);
-        service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        service
+            .Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(remote is null ? [] : [remote]);
+        service
+            .Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(commits);
-        service.Setup(x => x.GetCommitFilesAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(files);
-        service.Setup(x => x.GetDiffAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        service
+            .Setup(x => x.GetCommitFilesAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(files);
+        service
+            .Setup(x => x.GetDiffAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(diff);
         var source = new ReactivePropertySlim<IProjectVersionControlService?>(service.Object);
         var viewModel = new VersionControlTabViewModel(
-            Mock.Of<ToolTabExtension>(), TestShell.CreateEditorContextMock().Object, source, coordinator, action => action());
+            Mock.Of<ToolTabExtension>(),
+            TestShell.CreateEditorContextMock().Object,
+            source,
+            coordinator,
+            action => action()
+        );
         await viewModel.Initialization;
         return new MockedVersionControlTab(service, source, viewModel);
     }

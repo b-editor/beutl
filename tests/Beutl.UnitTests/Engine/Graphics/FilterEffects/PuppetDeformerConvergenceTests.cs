@@ -18,8 +18,15 @@ public sealed class PuppetDeformerConvergenceTests
     public void TwoPinsTurnedAboutOneRotateThePictureRigidly(float degrees)
     {
         Point[] anchors = [new(0.1f, 0.5f), new(0.9f, 0.5f)];
-        PuppetMesh mesh = PuppetMesh.Create([[new(0, 0), new(1920, 0), new(1920, 1080), new(0, 1080)]],
-            s_frame, s_mask, anchors, out _)!;
+        PuppetMesh mesh = PuppetMesh.Create(
+            [
+                [new(0, 0), new(1920, 0), new(1920, 1080), new(0, 1080)],
+            ],
+            s_frame,
+            s_mask,
+            anchors,
+            out _
+        )!;
         Vector2 pivot = PuppetMesh.ToLocal(s_frame, anchors[0]);
         var (sin, cos) = MathF.SinCos(degrees * MathF.PI / 180);
         Vector2 Rotate(Vector2 point)
@@ -28,7 +35,11 @@ public sealed class PuppetDeformerConvergenceTests
             return pivot + new Vector2(cos * offset.X - sin * offset.Y, sin * offset.X + cos * offset.Y);
         }
 
-        Point[] destinations = [anchors[0], PuppetMesh.Normalize(s_frame, Rotate(PuppetMesh.ToLocal(s_frame, anchors[1])))];
+        Point[] destinations =
+        [
+            anchors[0],
+            PuppetMesh.Normalize(s_frame, Rotate(PuppetMesh.ToLocal(s_frame, anchors[1]))),
+        ];
         Vector2[] deformed = new PuppetDeformer(mesh).Deform(s_frame, destinations);
 
         double squares = 0;
@@ -36,7 +47,11 @@ public sealed class PuppetDeformerConvergenceTests
             squares += Vector2.DistanceSquared(deformed[vertex], Rotate(mesh.Rest[vertex]));
         Assert.Multiple(() =>
         {
-            Assert.That(Math.Sqrt(squares / deformed.Length), Is.LessThan(1), "RMS distance from the rigid rotation, in pixels");
+            Assert.That(
+                Math.Sqrt(squares / deformed.Length),
+                Is.LessThan(1),
+                "RMS distance from the rigid rotation, in pixels"
+            );
             Assert.That(FoldedTriangles(mesh, deformed), Is.Zero);
             Assert.That(deformed[mesh.PinVertices[0]], Is.EqualTo(PuppetMesh.ToLocal(s_frame, destinations[0])));
             Assert.That(deformed[mesh.PinVertices[1]], Is.EqualTo(PuppetMesh.ToLocal(s_frame, destinations[1])));
@@ -49,18 +64,33 @@ public sealed class PuppetDeformerConvergenceTests
     public void ThreePinsBendABarWithoutFolding(float pull, float degrees)
     {
         Point[] anchors = [new(200f / 1920, 0.5f), new(0.5f, 0.5f), new(1720f / 1920, 0.5f)];
-        PuppetMesh mesh = PuppetMesh.Create([[new(160, 420), new(1760, 420), new(1760, 660), new(160, 660)]],
-            s_frame, s_mask, anchors, out _)!;
+        PuppetMesh mesh = PuppetMesh.Create(
+            [
+                [new(160, 420), new(1760, 420), new(1760, 660), new(160, 660)],
+            ],
+            s_frame,
+            s_mask,
+            anchors,
+            out _
+        )!;
         Assert.That(mesh.PinVertices, Has.All.GreaterThanOrEqualTo(0));
         Vector2 middle = PuppetMesh.ToLocal(s_frame, anchors[1]);
         Point Turn(Point anchor, float angle)
         {
             var (sin, cos) = MathF.SinCos(angle * MathF.PI / 180);
             Vector2 offset = PuppetMesh.ToLocal(s_frame, anchor) - middle;
-            return PuppetMesh.Normalize(s_frame, middle + new Vector2(cos * offset.X - sin * offset.Y, sin * offset.X + cos * offset.Y));
+            return PuppetMesh.Normalize(
+                s_frame,
+                middle + new Vector2(cos * offset.X - sin * offset.Y, sin * offset.X + cos * offset.Y)
+            );
         }
 
-        Point[] destinations = [Turn(anchors[0], -degrees), new(anchors[1].X, anchors[1].Y + pull / 1080), Turn(anchors[2], degrees)];
+        Point[] destinations =
+        [
+            Turn(anchors[0], -degrees),
+            new(anchors[1].X, anchors[1].Y + pull / 1080),
+            Turn(anchors[2], degrees),
+        ];
         var deformer = new PuppetDeformer(mesh);
         Vector2[] deformed = deformer.Deform(s_frame, destinations);
         // Solving far longer, to a far tighter tolerance, barely moves a converged bend.
@@ -72,10 +102,17 @@ public sealed class PuppetDeformerConvergenceTests
         Assert.Multiple(() =>
         {
             Assert.That(deformed.All(vertex => float.IsFinite(vertex.X) && float.IsFinite(vertex.Y)), Is.True);
-            Assert.That(Math.Sqrt(squares / deformed.Length), Is.LessThan(0.5), "RMS distance from a converged solve, in pixels");
+            Assert.That(
+                Math.Sqrt(squares / deformed.Length),
+                Is.LessThan(0.5),
+                "RMS distance from a converged solve, in pixels"
+            );
             Assert.That(FoldedTriangles(mesh, deformed), Is.Zero);
             for (int pin = 0; pin < anchors.Length; pin++)
-                Assert.That(deformed[mesh.PinVertices[pin]], Is.EqualTo(PuppetMesh.ToLocal(s_frame, destinations[pin])));
+                Assert.That(
+                    deformed[mesh.PinVertices[pin]],
+                    Is.EqualTo(PuppetMesh.ToLocal(s_frame, destinations[pin]))
+                );
         });
 
         // Each solve starts from the pins alone, so a pose solved in between changes nothing.
@@ -94,8 +131,11 @@ public sealed class PuppetDeformerConvergenceTests
 
         Vector2[] expected = sequential.Deform(s_frame, destinations);
         Vector2[] actual = parallel.Deform(s_frame, destinations);
-        Assert.That(MemoryMarshal.AsBytes(actual.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(expected.AsSpan())),
-            Is.True, "The parallel and sequential results must match bit for bit.");
+        Assert.That(
+            MemoryMarshal.AsBytes(actual.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(expected.AsSpan())),
+            Is.True,
+            "The parallel and sequential results must match bit for bit."
+        );
     }
 
     [Test]
@@ -105,7 +145,11 @@ public sealed class PuppetDeformerConvergenceTests
         Vector2[] deformed = new PuppetDeformer(mesh).Deform(s_frame, destinations);
 
         Assert.That(deformed.All(vertex => float.IsFinite(vertex.X) && float.IsFinite(vertex.Y)), Is.True);
-        Assert.That(FoldedTriangles(mesh, deformed), Is.LessThanOrEqualTo(200), "Folded triangles after bending the smooth outline");
+        Assert.That(
+            FoldedTriangles(mesh, deformed),
+            Is.LessThanOrEqualTo(200),
+            "Folded triangles after bending the smooth outline"
+        );
     }
 
     private static (PuppetMesh Mesh, Point[] Destinations) CreateSmoothBend()
@@ -116,8 +160,10 @@ public sealed class PuppetDeformerConvergenceTests
         {
             double angle = (i + 0.23) * Math.Tau / points;
             double radius = 1 + 0.035 * Math.Sin(3 * angle + 0.26);
-            outline[i] = new Point((float)(960 + 890 * radius * Math.Cos(angle)),
-                (float)(540 + 478 * radius * Math.Sin(angle)));
+            outline[i] = new Point(
+                (float)(960 + 890 * radius * Math.Cos(angle)),
+                (float)(540 + 478 * radius * Math.Sin(angle))
+            );
         }
 
         Point[] anchors = [new(0.1f, 0.5f), new(0.5f, 0.5f), new(0.9f, 0.5f)];

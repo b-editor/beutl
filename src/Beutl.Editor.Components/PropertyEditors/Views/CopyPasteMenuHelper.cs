@@ -18,15 +18,18 @@ public static class CopyPasteMenuHelper
             if (!initialized)
             {
                 initialized = true;
-                var dataContext = control.GetObservable(StyledElement.DataContextProperty)
+                var dataContext = control
+                    .GetObservable(StyledElement.DataContextProperty)
                     .Select(obj => obj as IObjectEditorCommands);
                 var copyMenu = new FAMenuFlyoutItem { Text = Strings.Copy };
                 copyMenu.Bind(
                     InputElement.IsEnabledProperty,
-                    dataContext.Select(d => d?.CanCopy ?? Observable.ReturnThenNever(false)).Switch());
+                    dataContext.Select(d => d?.CanCopy ?? Observable.ReturnThenNever(false)).Switch()
+                );
                 copyMenu.Click += async (_, _) =>
                 {
-                    if (control.DataContext is not IObjectEditorCommands { IsDisposed: false } vm) return;
+                    if (control.DataContext is not IObjectEditorCommands { IsDisposed: false } vm)
+                        return;
                     try
                     {
                         await vm.CopyAsync();
@@ -39,15 +42,19 @@ public static class CopyPasteMenuHelper
                 var pasteMenu = new FAMenuFlyoutItem { Text = Strings.Paste };
                 pasteMenu.Bind(
                     InputElement.IsEnabledProperty,
-                    dataContext.Select(d => d?.CanPaste ?? Observable.ReturnThenNever(false)).Switch());
+                    dataContext.Select(d => d?.CanPaste ?? Observable.ReturnThenNever(false)).Switch()
+                );
                 pasteMenu.Click += async (_, _) =>
                 {
-                    if (control.DataContext is not IObjectEditorCommands { IsDisposed: false } vm) return;
+                    if (control.DataContext is not IObjectEditorCommands { IsDisposed: false } vm)
+                        return;
                     try
                     {
                         if (!await vm.PasteAsync())
                         {
-                            ControlNotifications.FromDataContextOrDefault(control).ShowInformation(Strings.Paste, MessageStrings.CannotPasteFromClipboard);
+                            ControlNotifications
+                                .FromDataContextOrDefault(control)
+                                .ShowInformation(Strings.Paste, MessageStrings.CannotPasteFromClipboard);
                         }
                     }
                     catch (Exception ex)
@@ -62,10 +69,13 @@ public static class CopyPasteMenuHelper
                     separator.Bind(
                         Visual.IsVisibleProperty,
                         dataContext
-                            .Select(d => d != null
-                                ? d.CanCopy.CombineLatest(d.CanPaste, (canCopy, canPaste) => canCopy || canPaste)
-                                : Observable.ReturnThenNever(false))
-                            .Switch());
+                            .Select(d =>
+                                d != null
+                                    ? d.CanCopy.CombineLatest(d.CanPaste, (canCopy, canPaste) => canCopy || canPaste)
+                                    : Observable.ReturnThenNever(false)
+                            )
+                            .Switch()
+                    );
                     menuFlyout.Items.Add(separator);
                 }
 

@@ -107,12 +107,18 @@ public class CustomEffectDeviceGridPhaseTests
         const float Ripple = 0.05f;
         Assert.Multiple(() =>
         {
-            Assert.That(left, Is.GreaterThan(alignedLeft - Ripple),
+            Assert.That(
+                left,
+                Is.GreaterThan(alignedLeft - Ripple),
                 "the leading fill edge lost coverage: the effect's input was resampled onto the device "
-                + "grid instead of being rasterized on it, and the brush magnified the loss");
-            Assert.That(right, Is.GreaterThan(alignedRight - Ripple),
+                    + "grid instead of being rasterized on it, and the brush magnified the loss"
+            );
+            Assert.That(
+                right,
+                Is.GreaterThan(alignedRight - Ripple),
                 "the trailing fill edge lost coverage: the effect's input was resampled onto the device "
-                + "grid instead of being rasterized on it, and the brush magnified the loss");
+                    + "grid instead of being rasterized on it, and the brush magnified the loss"
+            );
         });
     }
 
@@ -150,13 +156,16 @@ public class CustomEffectDeviceGridPhaseTests
             for (int x = 0; x < bitmap.Width; x++)
             {
                 float coverage = Coverage(row, x);
-                if (coverage < 0.5f) continue;
-                if (first < 0) first = x;
+                if (coverage < 0.5f)
+                    continue;
+                if (first < 0)
+                    first = x;
                 last = x;
                 interior = Math.Max(interior, coverage);
             }
 
-            if (first < 0 || interior < 0.999f) continue;
+            if (first < 0 || interior < 0.999f)
+                continue;
             rows++;
             leading = Math.Min(leading, Coverage(row, first));
             trailing = Math.Min(trailing, Coverage(row, last));
@@ -167,6 +176,5 @@ public class CustomEffectDeviceGridPhaseTests
     }
 
     // The fill is opaque white, so in premultiplied linear RGBA the red channel is the pixel's coverage.
-    private static float Coverage(ReadOnlySpan<ushort> row, int x)
-        => (float)BitConverter.UInt16BitsToHalf(row[x * 4]);
+    private static float Coverage(ReadOnlySpan<ushort> row, int x) => (float)BitConverter.UInt16BitsToHalf(row[x * 4]);
 }

@@ -16,16 +16,37 @@ public class FFmpegReaderProxyOpenContractTests
     [OneTimeSetUp]
     public void OneTimeSetUp()
     {
-        _moovMissingPath = Path.Combine(
-            Path.GetTempPath(), $"beutl-ffmpeg-moovmissing-{Guid.NewGuid():N}.mp4");
+        _moovMissingPath = Path.Combine(Path.GetTempPath(), $"beutl-ffmpeg-moovmissing-{Guid.NewGuid():N}.mp4");
         // ftyp only; no moov atom.
-        File.WriteAllBytes(_moovMissingPath,
-        [
-            0x00, 0x00, 0x00, 0x18, (byte)'f', (byte)'t', (byte)'y', (byte)'p',
-            (byte)'i', (byte)'s', (byte)'o', (byte)'m',
-            0x00, 0x00, 0x00, 0x01,
-            (byte)'i', (byte)'s', (byte)'o', (byte)'m', (byte)'m', (byte)'p', (byte)'4', (byte)'1',
-        ]);
+        File.WriteAllBytes(
+            _moovMissingPath,
+            [
+                0x00,
+                0x00,
+                0x00,
+                0x18,
+                (byte)'f',
+                (byte)'t',
+                (byte)'y',
+                (byte)'p',
+                (byte)'i',
+                (byte)'s',
+                (byte)'o',
+                (byte)'m',
+                0x00,
+                0x00,
+                0x00,
+                0x01,
+                (byte)'i',
+                (byte)'s',
+                (byte)'o',
+                (byte)'m',
+                (byte)'m',
+                (byte)'p',
+                (byte)'4',
+                (byte)'1',
+            ]
+        );
     }
 
     [OneTimeTearDown]
@@ -53,11 +74,15 @@ public class FFmpegReaderProxyOpenContractTests
         Assert.That(
             () => reader = decoderInfo.Open(_moovMissingPath, new MediaOptions(MediaMode.Video)),
             Throws.Nothing,
-            "A corrupt input file must degrade to a null reader (log + skip), never a thrown crash.");
+            "A corrupt input file must degrade to a null reader (log + skip), never a thrown crash."
+        );
         reader?.Dispose();
 
-        Assert.That(reader, Is.Null,
-            "An mp4 without a moov atom cannot be opened; FFmpeg rejects it with AVERROR_INVALIDDATA.");
+        Assert.That(
+            reader,
+            Is.Null,
+            "An mp4 without a moov atom cannot be opened; FFmpeg rejects it with AVERROR_INVALIDDATA."
+        );
     }
 
     [Test]
@@ -65,19 +90,24 @@ public class FFmpegReaderProxyOpenContractTests
     {
         IpcConnection connection = DecodingWorkerTestHelpers.RequireDecodingWorker();
 
-        var request = new OpenFileRequest
-        {
-            FilePath = _moovMissingPath,
-            StreamsToLoad = (int)MediaMode.Video,
-        };
+        var request = new OpenFileRequest { FilePath = _moovMissingPath, StreamsToLoad = (int)MediaMode.Video };
 
         // Check the worker error code before FFmpegDecoderInfo swallows the exception.
         var thrown = Assert.Throws<FFmpegWorkerException>(() =>
-            connection.RequestAsync<OpenFileRequest, OpenFileResponse>(
-                MessageType.OpenFile, MessageType.OpenFileResult, request)
-                .GetAwaiter().GetResult());
+            connection
+                .RequestAsync<OpenFileRequest, OpenFileResponse>(
+                    MessageType.OpenFile,
+                    MessageType.OpenFileResult,
+                    request
+                )
+                .GetAwaiter()
+                .GetResult()
+        );
 
-        Assert.That(thrown!.FFmpegErrorCode, Is.EqualTo(FFmpegErrorMessageMapper.InvalidDataCode),
-            "The worker must surface AVERROR_INVALIDDATA as a structured error code, not just text.");
+        Assert.That(
+            thrown!.FFmpegErrorCode,
+            Is.EqualTo(FFmpegErrorMessageMapper.InvalidDataCode),
+            "The worker must surface AVERROR_INVALIDDATA as a structured error code, not just text."
+        );
     }
 }

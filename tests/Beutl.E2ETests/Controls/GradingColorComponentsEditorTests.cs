@@ -12,11 +12,16 @@ public class GradingColorComponentsEditorTests
     {
         var editor = new GradingColorComponentsEditor();
 
-        Assert.That(AvaloniaPropertyRegistry.Instance.FindRegistered(editor, nameof(GradingColorComponentsEditor.Rgb)),
-            Is.SameAs(GradingColorComponentsEditor.RgbProperty));
-        Assert.That(AvaloniaPropertyRegistry.Instance.GetRegistered(typeof(ColorComponentsEditor))
+        Assert.That(
+            AvaloniaPropertyRegistry.Instance.FindRegistered(editor, nameof(GradingColorComponentsEditor.Rgb)),
+            Is.SameAs(GradingColorComponentsEditor.RgbProperty)
+        );
+        Assert.That(
+            AvaloniaPropertyRegistry
+                .Instance.GetRegistered(typeof(ColorComponentsEditor))
                 .Count(property => property.Name == nameof(ColorComponentsEditor.Rgb)),
-            Is.EqualTo(1));
+            Is.EqualTo(1)
+        );
 
         editor.SetValue(GradingColorComponentsEditor.RgbProperty, false);
 

@@ -66,7 +66,8 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator, INestedI
     /// the GPU whenever the drawables change, which is slow for video and animated effects.
     /// </remarks>
     [Display(Name = nameof(GraphicsStrings.Extrusion3D_OutlineSource), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<ExtrusionOutlineSource> OutlineSource { get; } = Property.CreateExpression(ExtrusionOutlineSource.Shapes);
+    public IExpressionProperty<ExtrusionOutlineSource> OutlineSource { get; } =
+        Property.CreateExpression(ExtrusionOutlineSource.Shapes);
 
     /// <summary>
     /// Gets how far the bevel of the front and back edges reaches inward from the outline, in canvas units.
@@ -103,7 +104,8 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator, INestedI
     /// chamfer's triangles.
     /// </remarks>
     [Display(Name = nameof(GraphicsStrings.Extrusion3D_BevelProfile), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<ExtrusionBevelProfile> BevelProfile { get; } = Property.CreateExpression(ExtrusionBevelProfile.Chamfer);
+    public IExpressionProperty<ExtrusionBevelProfile> BevelProfile { get; } =
+        Property.CreateExpression(ExtrusionBevelProfile.Chamfer);
 
     /// <summary>
     /// Gets whether the front and back faces show the drawables as 2D draws them.
@@ -168,7 +170,11 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator, INestedI
 
         // What the last layout read. While it stays as it is, the drawables paint what they painted then and the
         // solid is bevelled as it was.
-        private ((int Children, Size Canvas, long Fonts, ExtrusionOutlineSource Source) Collect, PaintedParts Painted, Bevel Bevel)? _laidOutFrom;
+        private (
+            (int Children, Size Canvas, long Fonts, ExtrusionOutlineSource Source) Collect,
+            PaintedParts Painted,
+            Bevel Bevel
+        )? _laidOutFrom;
 
         // What the paths in _builtFrom were collected from. The drawables paint the same paths while it stays as it is,
         // so a change to the bevel or to which parts show the paint does not collect them again, which for traced pixels
@@ -187,7 +193,13 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator, INestedI
         private float? _bevelOutlinesSize;
 
         // What the meshes were built from. They are built from kept outlines, so this is the fast part.
-        private (ExtrusionOutline? Outline, ExtrusionBevel? Bevel, float BevelDepth, ExtrusionBevelProfile Profile, PaintedParts Painted)? _meshesBuiltFrom;
+        private (
+            ExtrusionOutline? Outline,
+            ExtrusionBevel? Bevel,
+            float BevelDepth,
+            ExtrusionBevelProfile Profile,
+            PaintedParts Painted
+        )? _meshesBuiltFrom;
 
         // The parts whose meshes were built to show the paint: their texture coordinates differ.
         private PaintedParts _builtForPaint;
@@ -204,17 +216,18 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator, INestedI
         }
 
         // The mesh is built at unit depth around the outline's center, so Depth only scales Z and never rebuilds it.
-        internal override Matrix4x4 ContentMatrix
-            => Matrix4x4.CreateTranslation(-_center.X, -_center.Y, 0) * Matrix4x4.CreateScale(1, 1, ClampedDepth);
+        internal override Matrix4x4 ContentMatrix =>
+            Matrix4x4.CreateTranslation(-_center.X, -_center.Y, 0) * Matrix4x4.CreateScale(1, 1, ClampedDepth);
 
         // Places the solid's center where the drawables sit on the canvas and half the depth behind z = 0, so the
         // front face lies at z = 0 and Rotation and Scale act about the center.
-        internal override Vector3 ContentOffset
-            => _hasOutline
+        internal override Vector3 ContentOffset =>
+            _hasOutline
                 ? new Vector3(
                     _center.X - (_canvasSize.Width / 2),
                     _center.Y - (_canvasSize.Height / 2),
-                    ClampedDepth / 2)
+                    ClampedDepth / 2
+                )
                 : Vector3.Zero;
 
         private float ClampedDepth => Math.Max(Depth, 0.001f);
@@ -229,12 +242,12 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator, INestedI
             return index == 0 ? _faces : _walls;
         }
 
-        internal override Material3D.Resource? GetPartMaterial(int index)
-            => index == 0 ? Material : SideMaterial ?? Material;
+        internal override Material3D.Resource? GetPartMaterial(int index) =>
+            index == 0 ? Material : SideMaterial ?? Material;
 
         // A part shows the paint once it is built for it.
-        internal override TextureSource.Resource? GetPartColorMap(int index)
-            => _hasOutline && (index == 0 ? _builtForPaint.Faces : _builtForPaint.Walls) ? _paint : null;
+        internal override TextureSource.Resource? GetPartColorMap(int index) =>
+            _hasOutline && (index == 0 ? _builtForPaint.Faces : _builtForPaint.Walls) ? _paint : null;
 
         // The walls follow the paint's outline, which has other colors, or none, on either side of it.
         internal override bool ReadsPartColorMapWhereCovered(int index) => index == 1;
@@ -261,8 +274,12 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator, INestedI
             Bevel bevel = GetBevel();
             var painted = new PaintedParts(ShowPaintOnFaces, ShowPaintOnSides);
             ExtrusionOutlineSource source = OutlineSource;
-            (int Children, Size Canvas, long Fonts, ExtrusionOutlineSource Source) collect =
-                (_childrenRevision, canvasSize, _fonts?.Revision ?? 0, source);
+            (int Children, Size Canvas, long Fonts, ExtrusionOutlineSource Source) collect = (
+                _childrenRevision,
+                canvasSize,
+                _fonts?.Revision ?? 0,
+                source
+            );
             ((int, Size, long, ExtrusionOutlineSource), PaintedParts, Bevel) key = (collect, painted, bevel);
             if (_laidOutFrom == key)
                 return;
@@ -272,11 +289,10 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator, INestedI
             // part, so each stays until what it is built from differs.
             if (_collectedFrom != collect)
             {
-                PaintedPaths paths = Children.Count == 0 || canvasSize.Width <= 0 || canvasSize.Height <= 0
-                    ? new PaintedPaths()
-                    : source == ExtrusionOutlineSource.Pixels
-                        ? TracedArea.CollectPaths(Children, canvasSize)
-                        : PaintedArea.CollectPaths(Children, canvasSize);
+                PaintedPaths paths =
+                    Children.Count == 0 || canvasSize.Width <= 0 || canvasSize.Height <= 0 ? new PaintedPaths()
+                    : source == ExtrusionOutlineSource.Pixels ? TracedArea.CollectPaths(Children, canvasSize)
+                    : PaintedArea.CollectPaths(Children, canvasSize);
                 if (_builtFrom is { } built && paths.Matches(built))
                 {
                     paths.Dispose();
@@ -304,8 +320,12 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator, INestedI
 
             // Without the bevel's outlines the meshes are those of a solid without a bevel, whatever its depth.
             (ExtrusionOutline?, ExtrusionBevel?, float, ExtrusionBevelProfile, PaintedParts) meshes = (
-                _outline, _bevelOutlines, _bevelOutlines != null ? bevel.Depth : 0,
-                _bevelOutlines != null ? bevel.Profile : default, painted);
+                _outline,
+                _bevelOutlines,
+                _bevelOutlines != null ? bevel.Depth : 0,
+                _bevelOutlines != null ? bevel.Profile : default,
+                painted
+            );
             if (_meshesBuiltFrom != meshes)
             {
                 BuildMeshes(_outline, _bevelOutlines, meshes.Item3, meshes.Item4, painted);
@@ -357,8 +377,12 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator, INestedI
         }
 
         private void BuildMeshes(
-            ExtrusionOutline? outline, ExtrusionBevel? bevel, float bevelDepth, ExtrusionBevelProfile profile,
-            PaintedParts painted)
+            ExtrusionOutline? outline,
+            ExtrusionBevel? bevel,
+            float bevelDepth,
+            ExtrusionBevelProfile profile,
+            PaintedParts painted
+        )
         {
             if (outline == null)
             {

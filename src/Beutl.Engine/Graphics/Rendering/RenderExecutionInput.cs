@@ -18,7 +18,8 @@ public sealed class RenderExecutionInput
         PixelRect deviceBounds,
         Rect rasterBounds,
         SKImage image,
-        Func<Bitmap>? createSnapshot)
+        Func<Bitmap>? createSnapshot
+    )
     {
         ArgumentNullException.ThrowIfNull(token);
         RenderDescriptionValidation.ThrowUnlessFiniteNonEmpty(bounds, nameof(bounds));
@@ -26,7 +27,8 @@ public sealed class RenderExecutionInput
         {
             throw new ArgumentException(
                 "An execution input requires a concrete effective scale.",
-                nameof(effectiveScale));
+                nameof(effectiveScale)
+            );
         }
 
         ArgumentNullException.ThrowIfNull(image);
@@ -40,7 +42,11 @@ public sealed class RenderExecutionInput
 
     public RenderPlacement Placement
     {
-        get { _token.ThrowIfInactive(); return _placement; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _placement;
+        }
     }
 
     public void Draw(ImmediateCanvas canvas)
@@ -78,7 +84,8 @@ public sealed class RenderExecutionInput
         PixelPoint canvasOrigin = _token.GetActiveCanvasDeviceOrigin(canvas);
         canvas.DrawExecutionInputDeviceSpace(
             _image,
-            new Point(devicePoint.X - canvasOrigin.X, devicePoint.Y - canvasOrigin.Y));
+            new Point(devicePoint.X - canvasOrigin.X, devicePoint.Y - canvasOrigin.Y)
+        );
     }
 
     public void UseSnapshot(Action<Bitmap> use)
@@ -96,29 +103,26 @@ public sealed class RenderExecutionInput
         _token.AuthorizeResource(snapshot, () => use(snapshot));
     }
 
-    private static void ValidateDeviceBounds(
-        Rect bounds,
-        float density,
-        PixelRect deviceBounds,
-        Rect rasterBounds)
+    private static void ValidateDeviceBounds(Rect bounds, float density, PixelRect deviceBounds, Rect rasterBounds)
     {
         if (deviceBounds.Width <= 0 || deviceBounds.Height <= 0)
         {
-            throw new ArgumentException(
-                "An execution input requires non-empty device bounds.",
-                nameof(deviceBounds));
+            throw new ArgumentException("An execution input requires non-empty device bounds.", nameof(deviceBounds));
         }
 
-        if (!DeviceBoundsValidation.MatchesExtent(rasterBounds.Width, density, deviceBounds.Width)
+        if (
+            !DeviceBoundsValidation.MatchesExtent(rasterBounds.Width, density, deviceBounds.Width)
             || !DeviceBoundsValidation.MatchesExtent(rasterBounds.Height, density, deviceBounds.Height)
             || rasterBounds.X > bounds.X
             || rasterBounds.Y > bounds.Y
             || rasterBounds.Right < bounds.Right
-            || rasterBounds.Bottom < bounds.Bottom)
+            || rasterBounds.Bottom < bounds.Bottom
+        )
         {
             throw new ArgumentException(
                 "Execution input raster bounds must match the backing size and contain the semantic bounds.",
-                nameof(deviceBounds));
+                nameof(deviceBounds)
+            );
         }
     }
 }

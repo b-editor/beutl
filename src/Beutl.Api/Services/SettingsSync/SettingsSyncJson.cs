@@ -22,7 +22,8 @@ internal static class SettingsSyncJson
     public static JsonSerializerOptions WireOptions { get; } = CreateWireOptions();
 
     // As the server measures content: compact UTF-8 JSON.
-    public static int ContentBytes(JsonObject content) => JsonSerializer.SerializeToUtf8Bytes(content, WireOptions).Length;
+    public static int ContentBytes(JsonObject content) =>
+        JsonSerializer.SerializeToUtf8Bytes(content, WireOptions).Length;
 
     private static JsonSerializerOptions CreateWireOptions()
     {
@@ -62,8 +63,8 @@ internal static class SettingsSyncJson
                 }
 
                 return true;
-            case (JsonValue a, JsonValue b) when a.GetValueKind() == JsonValueKind.Number
-                                                && b.GetValueKind() == JsonValueKind.Number:
+            case (JsonValue a, JsonValue b)
+                when a.GetValueKind() == JsonValueKind.Number && b.GetValueKind() == JsonValueKind.Number:
                 return NumbersEqual(a.ToJsonString(), b.ToJsonString());
             case (JsonValue a, JsonValue b):
                 return JsonNode.DeepEquals(a, b);
@@ -74,14 +75,16 @@ internal static class SettingsSyncJson
 
     private static bool NumbersEqual(string left, string right)
     {
-        if (decimal.TryParse(left, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal a)
-            && decimal.TryParse(right, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal b))
+        if (
+            decimal.TryParse(left, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal a)
+            && decimal.TryParse(right, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal b)
+        )
         {
             return a == b;
         }
 
         return double.TryParse(left, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)
-               && double.TryParse(right, NumberStyles.Float, CultureInfo.InvariantCulture, out double y)
-               && x.Equals(y);
+            && double.TryParse(right, NumberStyles.Float, CultureInfo.InvariantCulture, out double y)
+            && x.Equals(y);
     }
 }

@@ -18,21 +18,21 @@ public sealed class GlobalConfiguration
 
     private readonly (string Key, string? LegacyKey, ConfigurationBase Config)[] _sections;
     private string? _filePath;
+
     // The top-level entries of the file that this build does not know, as the last Restore or save found them and in
     // the order the file had them.
     private (string Key, JsonNode? Value)[] _unknownSections = [];
+
     // The file the last Restore could neither read nor copy aside, and why the copy failed.
     private (string File, Exception CopyFailure)? _uncopiedFile;
+
     // What a save tells this instance's changes from another instance's by (#5090). Null for a file this instance
     // has neither read nor written, which a save replaces whole.
     private SyncedFile? _synced;
 
     public static string DefaultFilePath
     {
-        get
-        {
-            return Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "settings.json");
-        }
+        get { return Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "settings.json"); }
     }
 
     public GlobalConfiguration()
@@ -133,10 +133,7 @@ public sealed class GlobalConfiguration
 
             // Version names the build that saved the file, which the next start reads as LastStartedVersion, so
             // it is this build's version even when a newer build wrote the file.
-            var json = new JsonObject()
-            {
-                [VersionKey] = BeutlApplication.Version
-            };
+            var json = new JsonObject() { [VersionKey] = BeutlApplication.Version };
 
             (string Key, JsonNode? Value)[] unknown;
             if (SyncedFor(file) is { } synced && TryReadCurrent(file, out JsonObject? current))
@@ -145,7 +142,11 @@ public sealed class GlobalConfiguration
                 {
                     (string key, string? legacyKey, _) = _sections[i];
                     json[key] = MergeSection(
-                        memory[i], synced.Memory[i], synced.Restored?[i], ReadSection(current, key, legacyKey));
+                        memory[i],
+                        synced.Memory[i],
+                        synced.Restored?[i],
+                        ReadSection(current, key, legacyKey)
+                    );
                 }
 
                 // This instance never changes what it does not know, so the file as it is now has the say.
@@ -194,15 +195,24 @@ public sealed class GlobalConfiguration
 
         foreach (ConfigurationRestoreFailure failure in RestoreFailures)
         {
-            logger.LogWarning(failure.Exception, "Could not read {Setting} from settings.json, so it keeps its default.", failure.Setting);
+            logger.LogWarning(
+                failure.Exception,
+                "Could not read {Setting} from settings.json, so it keeps its default.",
+                failure.Setting
+            );
         }
 
         if (RestoreBackupPath is { } backup)
             logger.LogWarning("settings.json as read is kept as {Backup}.", backup);
         else if (_uncopiedFile is { } uncopied)
-            logger.LogWarning(uncopied.CopyFailure, "Could not copy settings.json aside, so settings are not saved over it this session.");
+            logger.LogWarning(
+                uncopied.CopyFailure,
+                "Could not copy settings.json aside, so settings are not saved over it this session."
+            );
         else
-            logger.LogWarning("Could not keep a copy of settings.json as read; the values it could not read are dropped at the next save.");
+            logger.LogWarning(
+                "Could not keep a copy of settings.json as read; the values it could not read are dropped at the next save."
+            );
     }
 
     public void Restore(string file)
@@ -248,15 +258,16 @@ public sealed class GlobalConfiguration
                 {
                     restored[i] = [];
                     if (node is not null)
-                        failures.Add(new ConfigurationRestoreFailure(key, new JsonException($"{key} is not a JSON object.")));
+                        failures.Add(
+                            new ConfigurationRestoreFailure(key, new JsonException($"{key} is not a JSON object."))
+                        );
                 }
             }
 
             _synced = new SyncedFile(file, SerializeSections(), restored);
             _unknownSections = UnknownSections(json);
 
-            if (json[VersionKey] is JsonValue version
-                && version.TryGetValue(out string? versionString))
+            if (json[VersionKey] is JsonValue version && version.TryGetValue(out string? versionString))
             {
                 LastStartedVersion = versionString;
             }
@@ -274,7 +285,10 @@ public sealed class GlobalConfiguration
 
     // Only parse failures are reported; a failure to open the file propagates.
     private static bool TryParse(
-        string file, [NotNullWhen(true)] out JsonObject? json, [NotNullWhen(false)] out Exception? failure)
+        string file,
+        [NotNullWhen(true)] out JsonObject? json,
+        [NotNullWhen(false)] out Exception? failure
+    )
     {
         using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
         try
@@ -299,22 +313,22 @@ public sealed class GlobalConfiguration
         return false;
     }
 
-    private bool IsKnownKey(string key)
-        => key == VersionKey
-           || s_droppedSections.Contains(key)
-           || Array.Exists(_sections, s => s.Key == key || s.LegacyKey == key);
+    private bool IsKnownKey(string key) =>
+        key == VersionKey
+        || s_droppedSections.Contains(key)
+        || Array.Exists(_sections, s => s.Key == key || s.LegacyKey == key);
 
     // A section that has a lower-case legacy key is read from that key when it is present.
-    private static JsonNode? ReadSection(JsonObject json, string key, string? legacyKey)
-        => legacyKey is null ? json[key] : json[legacyKey] ?? json[key];
+    private static JsonNode? ReadSection(JsonObject json, string key, string? legacyKey) =>
+        legacyKey is null ? json[key] : json[legacyKey] ?? json[key];
 
     // The top-level entries a save keeps as they are. A legacy key is known and not kept: it is read in place of the
     // section's key when present, so writing it back would hide every later change to that section.
-    private (string Key, JsonNode? Value)[] UnknownSections(JsonObject json)
-        => [.. json.Where(p => !IsKnownKey(p.Key)).Select(p => (p.Key, p.Value?.DeepClone()))];
+    private (string Key, JsonNode? Value)[] UnknownSections(JsonObject json) =>
+        [.. json.Where(p => !IsKnownKey(p.Key)).Select(p => (p.Key, p.Value?.DeepClone()))];
 
-    private JsonObject[] SerializeSections()
-        => Array.ConvertAll(_sections, s => CoreSerializer.SerializeToJsonObject(s.Config));
+    private JsonObject[] SerializeSections() =>
+        Array.ConvertAll(_sections, s => CoreSerializer.SerializeToJsonObject(s.Config));
 
     private SyncedFile? SyncedFor(string file)
     {
@@ -372,8 +386,10 @@ public sealed class GlobalConfiguration
             List<string>? added = null;
             foreach ((string name, JsonNode? value) in file)
             {
-                if (!memory.ContainsKey(name)
-                    && TakesFileValue(name, default, new Setting(true, value), synced, restored))
+                if (
+                    !memory.ContainsKey(name)
+                    && TakesFileValue(name, default, new Setting(true, value), synced, restored)
+                )
                 {
                     (added ??= []).Add(name);
                 }
@@ -408,7 +424,13 @@ public sealed class GlobalConfiguration
     }
 
     // Whether a save writes the file's value of a setting in place of memory's.
-    private static bool TakesFileValue(string name, Setting memory, Setting file, JsonObject synced, JsonObject? restored)
+    private static bool TakesFileValue(
+        string name,
+        Setting memory,
+        Setting file,
+        JsonObject synced,
+        JsonObject? restored
+    )
     {
         // A setting changed here since the file was last read or written keeps memory's value, the newer one.
         if (file.SameAs(memory) || !memory.SameAs(Setting.Of(synced, name)))
@@ -422,7 +444,11 @@ public sealed class GlobalConfiguration
 
     // A setting that cannot be read keeps its default, and the sections after it are still read.
     private static void RestoreSection(
-        string key, ConfigurationBase config, JsonObject section, List<ConfigurationRestoreFailure> failures)
+        string key,
+        ConfigurationBase config,
+        JsonObject section,
+        List<ConfigurationRestoreFailure> failures
+    )
     {
         Exception? sectionFailure = null;
         try
@@ -462,7 +488,8 @@ public sealed class GlobalConfiguration
     {
         string copy = string.Create(
             CultureInfo.InvariantCulture,
-            $"{file}.corrupt-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..8]}");
+            $"{file}.corrupt-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..8]}"
+        );
         try
         {
             File.Copy(file, copy, overwrite: false);
@@ -521,11 +548,11 @@ public sealed class GlobalConfiguration
         private readonly bool _present = present;
         private readonly JsonNode? _value = value;
 
-        public static Setting Of(JsonObject section, string name)
-            => section.TryGetPropertyValue(name, out JsonNode? value) ? new Setting(true, value) : default;
+        public static Setting Of(JsonObject section, string name) =>
+            section.TryGetPropertyValue(name, out JsonNode? value) ? new Setting(true, value) : default;
 
         // As JSON values: 1.0 is 1, text is compared unescaped, and an object's members may come in any order.
-        public bool SameAs(Setting other)
-            => _present == other._present && (!_present || JsonNode.DeepEquals(_value, other._value));
+        public bool SameAs(Setting other) =>
+            _present == other._present && (!_present || JsonNode.DeepEquals(_value, other._value));
     }
 }

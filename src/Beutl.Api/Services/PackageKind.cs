@@ -23,7 +23,7 @@ public enum PackageKind
     Template,
 
     /// <summary>Ships both a <c>materials/</c> and a <c>templates/</c> payload.</summary>
-    Both
+    Both,
 }
 
 /// <summary>
@@ -34,7 +34,7 @@ public enum PackageKindFilter
     All,
     Extension,
     Material,
-    Template
+    Template,
 }
 
 public static class PackageKinds
@@ -107,7 +107,7 @@ public static class PackageKinds
             PackageKindFilter.Extension => "extension",
             PackageKindFilter.Material => "material",
             PackageKindFilter.Template => "template",
-            _ => "all"
+            _ => "all",
         };
     }
 }

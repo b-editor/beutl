@@ -84,7 +84,10 @@ public class NestedSceneEditTests
 
         shape.Width.Value = 20;
 
-        Assert.That(edits.Select(edit => edit.AffectedRange.Single()), Is.EquivalentTo(new[] { Range(0, 1), Range(5, 2) }));
+        Assert.That(
+            edits.Select(edit => edit.AffectedRange.Single()),
+            Is.EquivalentTo(new[] { Range(0, 1), Range(5, 2) })
+        );
     }
 
     [Test]
@@ -154,7 +157,13 @@ public class NestedSceneEditTests
         var outer = new Scene(64, 48, "outer");
         var visualizer = new AudioWaveformDrawable
         {
-            Source = { Value = new SceneSound { ReferencedScene = { Expression = SceneReferenceTestHelper.Create(outer, inner) } } },
+            Source =
+            {
+                Value = new SceneSound
+                {
+                    ReferencedScene = { Expression = SceneReferenceTestHelper.Create(outer, inner) },
+                },
+            },
         };
         AddElement(outer, visualizer, start: 0, length: 10);
         using var compositor = new SceneCompositor(outer, TestFonts.RenderServices) { DisableResourceShare = true };
@@ -219,7 +228,10 @@ public class NestedSceneEditTests
 
     private static SceneDrawable AddScene(Scene scene, Scene nested, double start, double length)
     {
-        var drawable = new SceneDrawable { ReferencedScene = { Expression = SceneReferenceTestHelper.Create(scene, nested) } };
+        var drawable = new SceneDrawable
+        {
+            ReferencedScene = { Expression = SceneReferenceTestHelper.Create(scene, nested) },
+        };
         AddElement(scene, drawable, start, length);
         return drawable;
     }
@@ -260,13 +272,11 @@ internal sealed partial class UndisposedSceneDrawable : Drawable
     {
         private SceneCompositor? _compositor;
 
-        partial void PostReconcile(UndisposedSceneDrawable obj, CompositionContext context)
-            => SceneCompositor.Refresh(ref _compositor, obj.Scene, obj, context);
+        partial void PostReconcile(UndisposedSceneDrawable obj, CompositionContext context) =>
+            SceneCompositor.Refresh(ref _compositor, obj.Scene, obj, context);
 
         protected override Size MeasureCore(Size availableSize) => Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }

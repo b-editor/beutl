@@ -51,7 +51,13 @@ public sealed class PackageToolsNameDisplayTests
         changes.UpdateItems.Add(CreateChange("Example.Update", "Voice pack", PackageChangeAction.Update));
         changes.UninstallItems.Add(CreateChange("Example.Uninstall", "Vlog captions", PackageChangeAction.Uninstall));
         var viewModel = PackageToolsRestartTests.CreateViewModel(
-            http, app, static _ => Task.CompletedTask, restarting: false, static () => { }, changes);
+            http,
+            app,
+            static _ => Task.CompletedTask,
+            restarting: false,
+            static () => { },
+            changes
+        );
         (Window window, FAFrame frame, _) = PackageToolsRestartTests.Show(viewModel);
 
         try
@@ -59,11 +65,14 @@ public sealed class PackageToolsNameDisplayTests
             frame.NavigateFromObject(viewModel);
             AssertRows("changes");
 
-            frame.NavigateFromObject(new ResultViewModel(
-                install: [new InstallViewModel(app, changes, changes.InstallItems[0])],
-                uninstall: [new UninstallViewModel(app, changes, changes.UninstallItems[0])],
-                update: [new InstallViewModel(app, changes, changes.UpdateItems[0])],
-                clean: null));
+            frame.NavigateFromObject(
+                new ResultViewModel(
+                    install: [new InstallViewModel(app, changes, changes.InstallItems[0])],
+                    uninstall: [new UninstallViewModel(app, changes, changes.UninstallItems[0])],
+                    update: [new InstallViewModel(app, changes, changes.UpdateItems[0])],
+                    clean: null
+                )
+            );
             AssertRows("result");
         }
         finally
@@ -79,8 +88,11 @@ public sealed class PackageToolsNameDisplayTests
             HeadlessCapture.SaveIfRequested(window, nameof(PackageToolsNameDisplayTests), page);
             string[] texts =
             [
-                .. ((Control)frame.Content!).GetVisualDescendants().OfType<TextBlock>()
-                    .Where(block => block.IsEffectivelyVisible).Select(block => block.Text ?? "")
+                .. ((Control)frame.Content!)
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Where(block => block.IsEffectivelyVisible)
+                    .Select(block => block.Text ?? ""),
             ];
             Assert.Multiple(() =>
             {
@@ -112,8 +124,15 @@ public sealed class PackageToolsNameDisplayTests
 
         Assert.That(names, Is.EqualTo(new[] { Title, "Local package test", untitled.Id }));
 
-        async Task<string?> ReadNameAsync(PackageIdentity package, PackageChangeAction action)
-            => (await PackageChangeModel.TryParse(app, $"{package.Id}/{package.Version}", action, CancellationToken.None))?.DisplayName;
+        async Task<string?> ReadNameAsync(PackageIdentity package, PackageChangeAction action) =>
+            (
+                await PackageChangeModel.TryParse(
+                    app,
+                    $"{package.Id}/{package.Version}",
+                    action,
+                    CancellationToken.None
+                )
+            )?.DisplayName;
     }
 
     [AvaloniaTest]
@@ -122,12 +141,24 @@ public sealed class PackageToolsNameDisplayTests
         _cleanup.Add(Helper.GetNupkgFilePath(_package.Id, "1.0.0"));
         using var store = new ServedPackage(_package, TestPackages.CreateExtensionNupkg(_package));
         using var http = new HttpClient(store, disposeHandler: false);
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig(), () => new HttpClient(store, disposeHandler: false));
-        var download = new DownloadTaskModel(CreateChange(_package.Id, "Comment overlay", PackageChangeAction.Install), app);
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig(),
+            () => new HttpClient(store, disposeHandler: false)
+        );
+        var download = new DownloadTaskModel(
+            CreateChange(_package.Id, "Comment overlay", PackageChangeAction.Install),
+            app
+        );
 
         Assert.That(await download.Run(CancellationToken.None), Is.True, download.ErrorMessage.Value);
 
-        Assert.That(download.DownloadMessage.Value, Is.EqualTo(string.Format(PackageToolsStrings.Downloaded_XXX, "Comment overlay")));
+        Assert.That(
+            download.DownloadMessage.Value,
+            Is.EqualTo(string.Format(PackageToolsStrings.Downloaded_XXX, "Comment overlay"))
+        );
     }
 
     [AvaloniaTest]
@@ -137,15 +168,24 @@ public sealed class PackageToolsNameDisplayTests
     {
         using var http = new HttpClient();
         await using BeutlApiApplication app = CreateApp(http);
-        string directory = TestPackages.CreateExtracted(_package, data: false, cleanup: _cleanup, title: Title).InstalledPath!;
+        string directory = TestPackages
+            .CreateExtracted(_package, data: false, cleanup: _cleanup, title: Title)
+            .InstalledPath!;
         app.GetResource<InstalledPackageRepository>().UpgradePackagesAndDeferNotifications(_package)();
-        var uninstall = new UninstallViewModel(app, new ChangesModel(), CreateChange(_package.Id, "Comment overlay", PackageChangeAction.Uninstall));
+        var uninstall = new UninstallViewModel(
+            app,
+            new ChangesModel(),
+            CreateChange(_package.Id, "Comment overlay", PackageChangeAction.Uninstall)
+        );
 
         RunWithFiles(directory, deletable, () => uninstall.Run(CancellationToken.None));
 
         Assert.That(uninstall.Succeeded.Value, Is.EqualTo(deletable));
         if (deletable)
-            Assert.That(uninstall.Message.Value, Is.EqualTo(string.Format(PackageToolsStrings.Uninstalled_XXX, "Comment overlay")));
+            Assert.That(
+                uninstall.Message.Value,
+                Is.EqualTo(string.Format(PackageToolsStrings.Uninstalled_XXX, "Comment overlay"))
+            );
         else
             Assert.That(uninstall.ErrorMessage.Value.Split('\n'), Does.Contain("- Comment overlay"));
     }
@@ -158,7 +198,9 @@ public sealed class PackageToolsNameDisplayTests
         await using BeutlApiApplication app = CreateApp(http);
         var current = new PackageIdentity(_package.Id, NuGetVersion.Parse("2.0.0"));
         var library = new PackageIdentity($"ToolsNameDisplay.{Guid.NewGuid():N}", NuGetVersion.Parse("3.0.0"));
-        string old = TestPackages.CreateExtracted(_package, data: false, cleanup: _cleanup, title: Title).InstalledPath!;
+        string old = TestPackages
+            .CreateExtracted(_package, data: false, cleanup: _cleanup, title: Title)
+            .InstalledPath!;
         TestPackages.CreateExtracted(current, data: false, cleanup: _cleanup, title: Title);
         TestPackages.CreateExtracted(library, data: false, cleanup: _cleanup);
         app.GetResource<InstalledPackageRepository>().UpgradePackagesAndDeferNotifications(current)();
@@ -172,8 +214,14 @@ public sealed class PackageToolsNameDisplayTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(clean.Items.Single(item => item.Package.Equals(_package)).DisplayName, Is.EqualTo($"{Title} 1.0.0"));
-            Assert.That(clean.Items.Single(item => item.Package.Equals(library)).DisplayName, Is.EqualTo($"{library.Id} 3.0.0"));
+            Assert.That(
+                clean.Items.Single(item => item.Package.Equals(_package)).DisplayName,
+                Is.EqualTo($"{Title} 1.0.0")
+            );
+            Assert.That(
+                clean.Items.Single(item => item.Package.Equals(library)).DisplayName,
+                Is.EqualTo($"{library.Id} 3.0.0")
+            );
         });
 
         RunWithFiles(old, deletable: false, () => clean.Run(CancellationToken.None));
@@ -187,7 +235,9 @@ public sealed class PackageToolsNameDisplayTests
         using var http = new HttpClient();
         await using BeutlApiApplication app = CreateApp(http);
         TestPackages.CreateExtracted(_package, data: false, cleanup: _cleanup, title: Title);
-        using var reader = new PackageArchiveReader(new MemoryStream(TestPackages.CreateExtensionNupkg(_package, requireLicenseAcceptance: true)));
+        using var reader = new PackageArchiveReader(
+            new MemoryStream(TestPackages.CreateExtensionNupkg(_package, requireLicenseAcceptance: true))
+        );
         var context = new PackageInstallContext(_package.Id, "1.0.0", "");
         context.LicensesRequiringApproval.Add((_package, reader.NuspecReader.GetLicenseMetadata()!));
 
@@ -196,8 +246,8 @@ public sealed class PackageToolsNameDisplayTests
         Assert.That(licenses.Licenses.Value!.Single().DisplayName, Is.EqualTo($"{Title} 1.0.0"));
     }
 
-    private static PackageChangeModel CreateChange(string id, string name, PackageChangeAction action)
-        => new(id, NuGetVersion.Parse("1.0.0"), name, true, action) { Publisher = "publisher" };
+    private static PackageChangeModel CreateChange(string id, string name, PackageChangeAction action) =>
+        new(id, NuGetVersion.Parse("1.0.0"), name, true, action) { Publisher = "publisher" };
 
     // Runs the action while the files of the package can be read but, unless deletable, not deleted.
     private static void RunWithFiles(string directory, bool deletable, Action action)
@@ -208,7 +258,12 @@ public sealed class PackageToolsNameDisplayTests
         }
         else if (OperatingSystem.IsWindows())
         {
-            using FileStream _ = File.Open(Directory.GetFiles(directory, "*.nuspec").Single(), FileMode.Open, FileAccess.Read, FileShare.Read);
+            using FileStream _ = File.Open(
+                Directory.GetFiles(directory, "*.nuspec").Single(),
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read
+            );
             action();
         }
         else
@@ -226,12 +281,19 @@ public sealed class PackageToolsNameDisplayTests
         }
     }
 
-    private static BeutlApiApplication CreateApp(HttpClient http)
-        => new(http, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+    private static BeutlApiApplication CreateApp(HttpClient http) =>
+        new(
+            http,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
 
     private sealed class UnreachableStore : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
     }
 }

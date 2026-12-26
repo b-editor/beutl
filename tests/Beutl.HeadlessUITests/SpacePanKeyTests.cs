@@ -29,21 +29,31 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class SpacePanKeyTests
 {
-    public enum Surface { GraphEditor, PathEditorTab, PathEditorOverlay }
+    public enum Surface
+    {
+        GraphEditor,
+        PathEditorTab,
+        PathEditorOverlay,
+    }
 
     [AvaloniaTest]
     public async Task Shift_j_reaches_the_shuttle_binding_only_outside_the_graph()
     {
-        var keymap = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
+        var keymap = new ContextCommandManager(
+            new ContextCommandSettingsStore([], persist: false),
+            new NotificationService()
+        );
         await using var scope = await Scope.CreateAsync(Surface.GraphEditor, keymap);
         var model = (GraphEditorViewModel)scope.View.DataContext!;
-        ContextCommandEntry shuttle = TestShell.MainViewModel.ContextCommandManager.GetDefinitions<SceneEditorExtension>()
+        ContextCommandEntry shuttle = TestShell
+            .MainViewModel.ContextCommandManager.GetDefinitions<SceneEditorExtension>()
             .Single(command => command.Definition.Id == "editor.shuttleBackwardFine");
         int shuttleKeys = 0;
         // Observe the real shuttle binding at the editor's input boundary without starting audio playback.
         ((EditView)scope.Window.Content!).KeyDown += (_, key) =>
         {
-            if (ContextCommandManager.Matches(shuttle, key)) shuttleKeys++;
+            if (ContextCommandManager.Matches(shuttle, key))
+                shuttleKeys++;
         };
         model.Seek(MediaTime.FromSeconds(1));
 
@@ -149,7 +159,10 @@ public class SpacePanKeyTests
     {
         await using var scope = await Scope.CreateAsync(surface);
         Assert.That(scope.View.Focus(), Is.True);
-        Thumb anchor = scope.View.FindControl<Canvas>("canvas")!.Children.OfType<Thumb>().First(thumb => !thumb.Classes.Contains("control"));
+        Thumb anchor = scope
+            .View.FindControl<Canvas>("canvas")!
+            .Children.OfType<Thumb>()
+            .First(thumb => !thumb.Classes.Contains("control"));
         Point point = scope.CenterOf(anchor);
 
         scope.Window.MouseDown(point, MouseButton.Left);
@@ -202,9 +215,12 @@ public class SpacePanKeyTests
     {
         var keyMap = new JsonObject
         {
-            [PlatformKey()] = new JsonObject { ["editor.playPause"] = new JsonArray("Shift+Space") }
+            [PlatformKey()] = new JsonObject { ["editor.playPause"] = new JsonArray("Shift+Space") },
         };
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore(keyMap, persist: false), new NotificationService());
+        var manager = new ContextCommandManager(
+            new ContextCommandSettingsStore(keyMap, persist: false),
+            new NotificationService()
+        );
         manager.Register(SceneEditorExtension.Instance);
         await using var scope = await Scope.CreateAsync(surface, manager);
         Assert.That(scope.View.Focus(), Is.True);
@@ -236,19 +252,22 @@ public class SpacePanKeyTests
         Assert.That(keys, Is.EqualTo(new[] { "press", "release", "press", "release" }));
     }
 
-    private static string PlatformKey()
-        => OperatingSystem.IsWindows() ? OSPlatform.Windows.ToString()
-            : OperatingSystem.IsMacOS() ? OSPlatform.OSX.ToString()
-            : OSPlatform.Linux.ToString();
+    private static string PlatformKey() =>
+        OperatingSystem.IsWindows() ? OSPlatform.Windows.ToString()
+        : OperatingSystem.IsMacOS() ? OSPlatform.OSX.ToString()
+        : OSPlatform.Linux.ToString();
 
     private sealed class Scope : IAsyncDisposable
     {
         public required EditViewModel Editor { get; init; }
         public required Window Window { get; init; }
+
         // Takes the focus and the key.
         public required Control View { get; init; }
+
         // A press here pans while Space is held.
         public required Control PanSurface { get; init; }
+
         // A press here with Space held is not a tap, though it need not pan.
         public required Control ClickTarget { get; init; }
         public required Func<double> PanPosition { get; init; }
@@ -256,15 +275,19 @@ public class SpacePanKeyTests
 
         public bool IsPlaying => Editor.Player.IsPlaying.Value;
 
-        public static Task<Scope> CreateAsync(Surface surface, ContextCommandManager? manager = null)
-            => surface == Surface.GraphEditor ? CreateGraphAsync(manager) : CreatePathAsync(surface, manager);
+        public static Task<Scope> CreateAsync(Surface surface, ContextCommandManager? manager = null) =>
+            surface == Surface.GraphEditor ? CreateGraphAsync(manager) : CreatePathAsync(surface, manager);
 
         private static async Task<Scope> CreateGraphAsync(ContextCommandManager? manager)
         {
             (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("space-pan-graph");
             var animation = new KeyFrameAnimation<float>();
-            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 100 } });
-            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.5) }, Value = { Value = 500 } });
+            animation.KeyFrames.Add(
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 100 } }
+            );
+            animation.KeyFrames.Add(
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.5) }, Value = { Value = 500 } }
+            );
             var shape = new RectShape();
             shape.Width.SetKeyFrameAnimation(animation);
             await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(2));
@@ -275,14 +298,19 @@ public class SpacePanKeyTests
             HeadlessTestHelpers.Render();
 
             var tab = new GraphEditorTabViewModel(editor) { Element = { Value = scene.Children.Single() } };
-            Assert.That(editor.DockHost.OpenToolTab(tab, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Bottom)), Is.True);
+            Assert.That(
+                editor.DockHost.OpenToolTab(tab, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Bottom)),
+                Is.True
+            );
             tab.Select(animation);
             HeadlessTestHelpers.Render(3);
             GraphEditorViewModel model = tab.SelectedAnimation.Value!;
             model.Options.Value = model.Options.Value with { Scale = 1, Offset = System.Numerics.Vector2.Zero };
             HeadlessTestHelpers.Render(3);
 
-            GraphEditorView view = window.GetVisualDescendants().OfType<GraphEditorView>()
+            GraphEditorView view = window
+                .GetVisualDescendants()
+                .OfType<GraphEditorView>()
                 .Single(graph => ReferenceEquals(graph.DataContext, model));
             ScrollViewer scroll = view.FindControl<ScrollViewer>("scroll")!;
             return new Scope
@@ -293,7 +321,7 @@ public class SpacePanKeyTests
                 PanSurface = scroll,
                 ClickTarget = view.FindControl<Border>("RulerBar")!,
                 PanPosition = () => scroll.Offset.X,
-                Cleanup = window.Close
+                Cleanup = window.Close,
             };
         }
 
@@ -312,9 +340,14 @@ public class SpacePanKeyTests
             {
                 var tab = new PathEditorTabViewModel(editor);
                 tab.FigureContext.Value = fixture.Model.FigureContext.Value;
-                Assert.That(editor.DockHost.OpenToolTab(tab, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Bottom)), Is.True);
+                Assert.That(
+                    editor.DockHost.OpenToolTab(tab, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Bottom)),
+                    Is.True
+                );
                 HeadlessTestHelpers.Render(3);
-                view = fixture.Window.GetVisualDescendants().OfType<PathEditorTabView>()
+                view = fixture
+                    .Window.GetVisualDescendants()
+                    .OfType<PathEditorTabView>()
                     .Single(path => ReferenceEquals(path.DataContext, tab));
                 panPosition = () => view.Matrix.M31;
             }
@@ -341,7 +374,7 @@ public class SpacePanKeyTests
                 {
                     editor.Player.PathEditor.FigureContext.Value = null;
                     fixture.Dispose();
-                }
+                },
             };
         }
 
@@ -353,8 +386,8 @@ public class SpacePanKeyTests
             return editView;
         }
 
-        public void Press(RawInputModifiers modifiers = RawInputModifiers.None)
-            => Window.KeyPress(Key.Space, modifiers, PhysicalKey.Space, " ");
+        public void Press(RawInputModifiers modifiers = RawInputModifiers.None) =>
+            Window.KeyPress(Key.Space, modifiers, PhysicalKey.Space, " ");
 
         public void Release() => Window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
 
@@ -362,7 +395,8 @@ public class SpacePanKeyTests
         // predate the window or the overlay, so wait for the frame that shows the control.
         public Point CenterOf(Control control)
         {
-            bool Hits(Point point) => (Window.InputHitTest(point) as Visual)?.GetSelfAndVisualAncestors().Contains(control) == true;
+            bool Hits(Point point) =>
+                (Window.InputHitTest(point) as Visual)?.GetSelfAndVisualAncestors().Contains(control) == true;
 
             Point center = HeadlessTestHelpers.Center(control, Window);
             for (int attempt = 0; attempt < 20 && !Hits(center); attempt++)
@@ -375,7 +409,8 @@ public class SpacePanKeyTests
         }
 
         // The command stays disabled until the pause it ran has finished.
-        public Task WaitUntilPausedAsync() => HeadlessTestHelpers.WaitUntilAsync(() => !IsPlaying && Editor.Player.PlayPause.CanExecute());
+        public Task WaitUntilPausedAsync() =>
+            HeadlessTestHelpers.WaitUntilAsync(() => !IsPlaying && Editor.Player.PlayPause.CanExecute());
 
         public async ValueTask DisposeAsync()
         {

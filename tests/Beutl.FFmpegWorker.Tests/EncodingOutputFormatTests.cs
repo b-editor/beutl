@@ -50,12 +50,16 @@ public sealed class EncodingOutputFormatTests
 
         // GuessFormat can return a non-null wrapper around a null native format; Encode must reject it
         // before it opens the output file.
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await controller.Encode(frameProvider, sampleProvider, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await controller.Encode(frameProvider, sampleProvider, CancellationToken.None)
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(exception!.Message, Does.StartWith("Could not determine FFmpeg output format from the file extension:"));
+            Assert.That(
+                exception!.Message,
+                Does.StartWith("Could not determine FFmpeg output format from the file extension:")
+            );
             Assert.That(File.Exists(outputPath), Is.EqualTo(existingOutput));
             if (existingOutput)
             {
@@ -82,37 +86,39 @@ public sealed class EncodingOutputFormatTests
         await controller.Encode(frames, samples, CancellationToken.None);
 
         using var demuxer = MediaDemuxer.Open(outputPath);
-        Assert.That(demuxer.Select(stream => stream.CodecparRef.codec_type),
-            Is.EqualTo(new[] { AVMediaType.AVMEDIA_TYPE_AUDIO }));
+        Assert.That(
+            demuxer.Select(stream => stream.CodecparRef.codec_type),
+            Is.EqualTo(new[] { AVMediaType.AVMEDIA_TYPE_AUDIO })
+        );
     }
 
     private sealed class UnusedFrameProvider : IFrameProvider
     {
-        public long FrameCount => throw new AssertionException("Invalid output formats must be rejected before reading frames.");
+        public long FrameCount =>
+            throw new AssertionException("Invalid output formats must be rejected before reading frames.");
 
-        public Rational FrameRate => throw new AssertionException("Invalid output formats must be rejected before reading frames.");
+        public Rational FrameRate =>
+            throw new AssertionException("Invalid output formats must be rejected before reading frames.");
 
         public ValueTask<Bitmap?> ReadNextFrame() =>
             throw new AssertionException("Invalid output formats must be rejected before rendering frames.");
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 
     private sealed class UnusedSampleProvider : ISampleProvider
     {
         public AudioChannelLayout ChannelLayout => AudioChannelLayout.Stereo;
 
-        public long SampleCount => throw new AssertionException("Invalid output formats must be rejected before reading samples.");
+        public long SampleCount =>
+            throw new AssertionException("Invalid output formats must be rejected before reading samples.");
 
-        public long SampleRate => throw new AssertionException("Invalid output formats must be rejected before reading samples.");
+        public long SampleRate =>
+            throw new AssertionException("Invalid output formats must be rejected before reading samples.");
 
         public ValueTask<AudioBuffer?> ReadNextSamples(int length) =>
             throw new AssertionException("Invalid output formats must be rejected before reading samples.");
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

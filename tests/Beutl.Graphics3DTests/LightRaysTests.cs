@@ -29,8 +29,10 @@ public sealed class LightRaysTests
             ShaderGraphDescription graph = ShaderGraphEffectTests.Record(effect);
             Rect bounds = new(0, 0, width, height);
             float density = graph.ClampWorkingScale(bounds, 1, default);
-            if (length == 50) Assert.That(density, Is.EqualTo(1), "Default 4K must retain native resolution.");
-            else Assert.That(density, Is.InRange(0.1f, 1f));
+            if (length == 50)
+                Assert.That(density, Is.EqualTo(1), "Default 4K must retain native resolution.");
+            else
+                Assert.That(density, Is.InRange(0.1f, 1f));
             PixelRect pixels = PixelRect.FromRect(graph.TransformBounds(bounds), density);
             var context = GpuTestEnvironment.ResolveVulkan(GraphicsContextFactory.SharedContext!);
             using ITexture2D source = context.CreateTexture2D(width, height, TextureFormat.RGBA16Float);
@@ -45,25 +47,42 @@ public sealed class LightRaysTests
             ShaderGraphContractTests.Execute(graph, new(0, 0, 8, 8), cache: cache);
             context.FlushCommands(waitForCompletion: true);
             var timer = Stopwatch.StartNew();
-            ShaderGraphExecutionStatistics statistics = ShaderGraphExecutor.Execute(graph, source,
-                new(bounds, bounds, new(width, height), 1), output, density, default,
-                (device, pass, identity) => ShaderGraphPipeline.Acquire(cache, new(context, context, "test", "test"), device, pass, identity));
+            ShaderGraphExecutionStatistics statistics = ShaderGraphExecutor.Execute(
+                graph,
+                source,
+                new(bounds, bounds, new(width, height), 1),
+                output,
+                density,
+                default,
+                (device, pass, identity) =>
+                    ShaderGraphPipeline.Acquire(cache, new(context, context, "test", "test"), device, pass, identity)
+            );
             context.FlushCommands(waitForCompletion: true);
             timer.Stop();
             Assert.That(statistics.PeakResourceBytes, Is.LessThanOrEqualTo(ShaderGraphExecutor.MaximumTransientBytes));
             Assert.That(statistics.ExecutedPasses, Is.EqualTo(8));
             // Every pass's program; the last pass renders straight into the output.
             Assert.That(statistics.ProgramCacheHits, Is.EqualTo(8));
-            Assert.That(statistics.ScheduledPixels, Is.LessThan(3L * pixels.Width * pixels.Height + 2L * width * height));
+            Assert.That(
+                statistics.ScheduledPixels,
+                Is.LessThan(3L * pixels.Width * pixels.Height + 2L * width * height)
+            );
             ReadOnlySpan<Half> result = MemoryMarshal.Cast<byte, Half>(output.DownloadPixels());
-            int center = ((int)(height / 2 * density) - pixels.Y) * pixels.Width + (int)(width / 2 * density) - pixels.X;
-            Assert.That((float)result[center * 4], Is.GreaterThan(1), "The full-resolution source and its light are composed.");
+            int center =
+                ((int)(height / 2 * density) - pixels.Y) * pixels.Width + (int)(width / 2 * density) - pixels.X;
+            Assert.That(
+                (float)result[center * 4],
+                Is.GreaterThan(1),
+                "The full-resolution source and its light are composed."
+            );
             int trailX = (int)((width + width * length / 400) * density) - pixels.X;
             int trail = ((int)(height / 2 * density) - pixels.Y) * pixels.Width + trailX;
             Assert.That((float)result[trail * 4 + 3], Is.GreaterThan(0), "The extended rays must also render.");
-            TestContext.Out.WriteLine($"{width}x{height}, length {length}%: density {density:F4}, "
-                + $"{statistics.PeakResourceBytes / 1048576.0:F1} MiB, {statistics.ScheduledPixels} scheduled pixels, "
-                + $"{timer.Elapsed.TotalMilliseconds:F0} ms including GPU completion (warm pipelines).");
+            TestContext.Out.WriteLine(
+                $"{width}x{height}, length {length}%: density {density:F4}, "
+                    + $"{statistics.PeakResourceBytes / 1048576.0:F1} MiB, {statistics.ScheduledPixels} scheduled pixels, "
+                    + $"{timer.Elapsed.TotalMilliseconds:F0} ms including GPU completion (warm pipelines)."
+            );
         });
     }
 
@@ -71,16 +90,23 @@ public sealed class LightRaysTests
     [TestCase(-1f, 10f, 24f)]
     public void BoundsIncludeTheOriginalAndOutwardRays(float center, float x, float width)
     {
-        var effect = new LightRays { Center = { Value = new(center, 0.5f, RelativeUnit.Relative) }, Length = { Value = 100 } };
-        ShaderGraphDescription graph = ShaderGraphEffectTests.Record(effect);
-        Assert.That(graph.Passes.Select(pass => pass.Name), Is.EqualTo(new[]
+        var effect = new LightRays
         {
-            "extract", "downsample", "rays-0", "rays-1", "rays-2", "rays-3", "rays-4", "composite",
-        }));
+            Center = { Value = new(center, 0.5f, RelativeUnit.Relative) },
+            Length = { Value = 100 },
+        };
+        ShaderGraphDescription graph = ShaderGraphEffectTests.Record(effect);
+        Assert.That(
+            graph.Passes.Select(pass => pass.Name),
+            Is.EqualTo(new[] { "extract", "downsample", "rays-0", "rays-1", "rays-2", "rays-3", "rays-4", "composite" })
+        );
         Rect source = new(10, 20, 8, 6);
         Assert.That(graph.TransformBounds(source), Is.EqualTo(new Rect(x, 17, width, 12)));
         effect.Center.Value = new(center * source.Width, source.Height / 2, RelativeUnit.Absolute);
-        Assert.That(ShaderGraphEffectTests.Record(effect).TransformBounds(source), Is.EqualTo(graph.TransformBounds(source)));
+        Assert.That(
+            ShaderGraphEffectTests.Record(effect).TransformBounds(source),
+            Is.EqualTo(graph.TransformBounds(source))
+        );
     }
 
     [TestCase(0.5f)]
@@ -104,14 +130,18 @@ public sealed class LightRaysTests
             PixelRect output = PixelRect.FromRect(graph.TransformBounds(source), scale);
             PixelRect original = PixelRect.FromRect(source, scale);
             for (int y = output.Y; y < output.Bottom; y++)
-                for (int x = output.X; x < output.Right; x++)
-                {
-                    Vector4 expected = x >= original.X && x < original.Right && y >= original.Y && y < original.Bottom
-                        ? color : Vector4.Zero;
-                    int index = ((y - output.Y) * output.Width + x - output.X) * 4;
-                    Assert.That(pixels.AsSpan(index, 4).ToArray(),
-                        Is.EqualTo(new[] { expected.X, expected.Y, expected.Z, expected.W }).Within(0.001));
-                }
+            for (int x = output.X; x < output.Right; x++)
+            {
+                Vector4 expected =
+                    x >= original.X && x < original.Right && y >= original.Y && y < original.Bottom
+                        ? color
+                        : Vector4.Zero;
+                int index = ((y - output.Y) * output.Width + x - output.X) * 4;
+                Assert.That(
+                    pixels.AsSpan(index, 4).ToArray(),
+                    Is.EqualTo(new[] { expected.X, expected.Y, expected.Z, expected.W }).Within(0.001)
+                );
+            }
         });
     }
 
@@ -135,7 +165,11 @@ public sealed class LightRaysTests
             float[] pixels = ShaderGraphContractTests.Execute(graph, source, scale, sourceColor: Vector4.One).Pixels;
             int y = (int)MathF.Floor((source.Y + source.Height / 2) * scale) - output.Y;
             for (int x = (int)((source.Right + 2) * scale); x < output.Right - 3 * scale; x++)
-                Assert.That(pixels[(y * output.Width + x - output.X) * 4 + 3], Is.GreaterThan(0), $"Gap at device x={x}.");
+                Assert.That(
+                    pixels[(y * output.Width + x - output.X) * 4 + 3],
+                    Is.GreaterThan(0),
+                    $"Gap at device x={x}."
+                );
         });
     }
 
@@ -157,13 +191,24 @@ public sealed class LightRaysTests
             Rect source = new(0, 0, 9, 9);
             ShaderGraphDescription graph = ShaderGraphEffectTests.Record(effect);
             PixelRect output = PixelRect.FromRect(graph.TransformBounds(source), 1);
-            float[] pixels = ShaderGraphContractTests.Execute(graph, source, sourceColor: new(1, 0.5f, 0.25f, 0.5f)).Pixels;
+            float[] pixels = ShaderGraphContractTests
+                .Execute(graph, source, sourceColor: new(1, 0.5f, 0.25f, 0.5f))
+                .Pixels;
             int center = ((4 - output.Y) * output.Width + 4 - output.X) * 4;
             float light = intensity / (decay / 25 + 1); // Decay preserves its constant-color gain.
-            Assert.That(pixels.AsSpan(center, 4).ToArray(), Is.EqualTo(new[]
-            {
-                1 + light, (1 + light) * 0.5f, (1 + light) * 0.25f, 0.5f + Math.Min(light * 0.5f, 1) * 0.5f,
-            }).Within(0.003));
+            Assert.That(
+                pixels.AsSpan(center, 4).ToArray(),
+                Is.EqualTo(
+                        new[]
+                        {
+                            1 + light,
+                            (1 + light) * 0.5f,
+                            (1 + light) * 0.25f,
+                            0.5f + Math.Min(light * 0.5f, 1) * 0.5f,
+                        }
+                    )
+                    .Within(0.003)
+            );
         });
     }
 
@@ -175,7 +220,8 @@ public sealed class LightRaysTests
             var energies = new List<float>();
             for (int phase = 0; phase < 4; phase++)
             {
-                int pointX = 1500 + phase % 2, pointY = 16 + phase / 2;
+                int pointX = 1500 + phase % 2,
+                    pointY = 16 + phase / 2;
                 var effect = new LightRays
                 {
                     Center = { Value = new(960, pointY + 0.5f, RelativeUnit.Absolute) },
@@ -186,8 +232,11 @@ public sealed class LightRaysTests
                 Rect source = new(0, 0, 1920, 32);
                 ShaderGraphDescription graph = ShaderGraphEffectTests.Record(effect);
                 PixelRect output = PixelRect.FromRect(graph.TransformBounds(source), 1);
-                float[] pixels = ShaderGraphContractTests.Execute(graph, source,
-                    sourcePixel: (x, y) => x == pointX && y == pointY ? Vector4.One : Vector4.Zero).Pixels;
+                float[] pixels = ShaderGraphContractTests
+                    .Execute(graph, source, sourcePixel: (x, y) =>
+                        x == pointX && y == pointY ? Vector4.One : Vector4.Zero
+                    )
+                    .Pixels;
                 float energy = 0;
                 int end = 960 + (pointX - 960) * 4;
                 for (int x = pointX + 3; x < end - 3; x++)
@@ -198,8 +247,11 @@ public sealed class LightRaysTests
                 }
                 energies.Add(energy);
             }
-            Assert.That(energies.Min() / energies.Max(), Is.GreaterThan(0.9f),
-                "A one-pixel translation must not drop a thin highlight between downsampled texels.");
+            Assert.That(
+                energies.Min() / energies.Max(),
+                Is.GreaterThan(0.9f),
+                "A one-pixel translation must not drop a thin highlight between downsampled texels."
+            );
         });
     }
 
@@ -210,7 +262,11 @@ public sealed class LightRaysTests
     {
         OnDevice(() =>
         {
-            var effect = new LightRays { Center = { Value = new(-0.5f, 0.25f, RelativeUnit.Relative) }, Length = { Value = 100 } };
+            var effect = new LightRays
+            {
+                Center = { Value = new(-0.5f, 0.25f, RelativeUnit.Relative) },
+                Length = { Value = 100 },
+            };
             Rect source = new(4, 6, 16, 12);
             ShaderGraphDescription graph = ShaderGraphEffectTests.Record(effect);
             Rect required = new(source.Right, source.Top, 8, source.Height);
@@ -220,13 +276,13 @@ public sealed class LightRaysTests
             float[] partial = ShaderGraphContractTests.Execute(graph, source, scale, required).Pixels;
             float maximumAlpha = 0;
             for (int y = region.Y; y < region.Bottom; y++)
-                for (int x = region.X; x < region.Right; x++)
-                {
-                    int index = ((y - output.Y) * output.Width + x - output.X) * 4;
-                    for (int c = 0; c < 4; c++)
-                        Assert.That(partial[index + c], Is.EqualTo(full[index + c]).Within(0.001));
-                    maximumAlpha = Math.Max(maximumAlpha, partial[index + 3]);
-                }
+            for (int x = region.X; x < region.Right; x++)
+            {
+                int index = ((y - output.Y) * output.Width + x - output.X) * 4;
+                for (int c = 0; c < 4; c++)
+                    Assert.That(partial[index + c], Is.EqualTo(full[index + c]).Within(0.001));
+                maximumAlpha = Math.Max(maximumAlpha, partial[index + 3]);
+            }
             Assert.That(maximumAlpha, Is.GreaterThan(0.01f));
         });
     }
@@ -236,7 +292,12 @@ public sealed class LightRaysTests
     {
         OnDevice(() =>
         {
-            var effect = new LightRays { Length = { Value = 100 }, Decay = { Value = 0 }, Threshold = { Value = 0 } };
+            var effect = new LightRays
+            {
+                Length = { Value = 100 },
+                Decay = { Value = 0 },
+                Threshold = { Value = 0 },
+            };
             using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
             using var context = new FilterEffectContext(new(0, 0, 100, 10));
             context.ApplyTransactional(resource);
@@ -244,8 +305,14 @@ public sealed class LightRaysTests
             using var root = new FilterEffectRenderNode(resource);
             root.AddChild(new RectangleRenderNode(new(0, 0, 10, 10), brush, null));
             root.AddChild(new RectangleRenderNode(new(90, 0, 10, 10), brush, null));
-            using var renderer = new RenderNodeRenderer(root,
-                new RenderNodeRenderRequest { Intent = RenderIntent.Delivery, CacheOptions = RenderCacheOptions.Disabled });
+            using var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Delivery,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             using RenderNodeRasterization result = renderer.Rasterize();
             PixelRect bounds = PixelRect.FromRect(context.Bounds, 1);
             Assert.That(PixelRect.FromRect(result.Bounds, 1), Is.EqualTo(bounds));

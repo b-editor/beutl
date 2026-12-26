@@ -38,8 +38,8 @@ public sealed class ApplyEditTests
             ScanProperties<DictionaryTransformHolder>();
         }
 
-        public IExpressionProperty<Dictionary<string, Transform>> Transforms { get; }
-            = Property.CreateExpression<Dictionary<string, Transform>>();
+        public IExpressionProperty<Dictionary<string, Transform>> Transforms { get; } =
+            Property.CreateExpression<Dictionary<string, Transform>>();
     }
 
     [SuppressResourceClassGeneration]
@@ -61,8 +61,8 @@ public sealed class ApplyEditTests
             ScanProperties<OptionalTransformHolder>();
         }
 
-        public IExpressionProperty<Optional<Transform>> Transform { get; }
-            = Property.CreateExpression<Optional<Transform>>();
+        public IExpressionProperty<Optional<Transform>> Transform { get; } =
+            Property.CreateExpression<Optional<Transform>>();
     }
 
     public sealed record TransformWrapper(ICoreSerializable Transform);
@@ -72,7 +72,8 @@ public sealed class ApplyEditTests
     {
         public WrappedTransformHolder() => ScanProperties<WrappedTransformHolder>();
 
-        public IExpressionProperty<List<TransformWrapper>> Wrapped { get; } = Property.CreateAnimatable<List<TransformWrapper>>();
+        public IExpressionProperty<List<TransformWrapper>> Wrapped { get; } =
+            Property.CreateAnimatable<List<TransformWrapper>>();
     }
 
     [Test]
@@ -89,9 +90,12 @@ public sealed class ApplyEditTests
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
         JsonObject desired = session.Documents.Read(scene);
-        JsonObject holderJson = desired["Elements"]![0]!["Objects"]!.AsArray()
-            .OfType<JsonObject>().Single(obj => obj["Id"]!.GetValue<string>() == holder.Id.Value.ToString());
-        holderJson["Wrapped"]![0]!["Transform"]!["Children"]![0]!["$type"] = "[Missing.Plugin]Missing.Namespace:MissingTransform";
+        JsonObject holderJson = desired["Elements"]![0]!["Objects"]!
+            .AsArray()
+            .OfType<JsonObject>()
+            .Single(obj => obj["Id"]!.GetValue<string>() == holder.Id.Value.ToString());
+        holderJson["Wrapped"]![0]!["Transform"]!["Children"]![0]!["$type"] =
+            "[Missing.Plugin]Missing.Namespace:MissingTransform";
         holderJson["Wrapped"]![0]!["Transform"]!["Children"]![0]!.AsObject().Remove("Id");
 
         var result = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
@@ -109,8 +113,9 @@ public sealed class ApplyEditTests
     public sealed class VariableFailureTransform : Transform
     {
         public override Matrix CreateMatrix(Beutl.Composition.CompositionContext context) => Matrix.Identity;
-        public override void Deserialize(ICoreSerializationContext context)
-            => throw new InvalidOperationException($"Plugin failed at {Guid.NewGuid()}");
+
+        public override void Deserialize(ICoreSerializationContext context) =>
+            throw new InvalidOperationException($"Plugin failed at {Guid.NewGuid()}");
     }
 
     [TestCase(false)]
@@ -124,7 +129,8 @@ public sealed class ApplyEditTests
             ["$type"] = "[Missing.Plugin]Missing.Namespace:MissingTransform",
             ["Id"] = Guid.NewGuid().ToString(),
         };
-        if (variableMessage) fallbackJson.WriteDiscriminator(typeof(VariableFailureTransform));
+        if (variableMessage)
+            fallbackJson.WriteDiscriminator(typeof(VariableFailureTransform));
         var fallback = (Transform)CoreSerializer.DeserializeFromJsonObject(fallbackJson, typeof(Transform));
         var group = new TransformGroup();
         group.Children.Add(fallback);
@@ -142,7 +148,10 @@ public sealed class ApplyEditTests
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
-            Assert.That(((TransformGroup)holder.Wrapped.Value![0].Transform).Children.Single(), Is.InstanceOf<IFallback>());
+            Assert.That(
+                ((TransformGroup)holder.Wrapped.Value![0].Transform).Children.Single(),
+                Is.InstanceOf<IFallback>()
+            );
         });
     }
 
@@ -154,19 +163,23 @@ public sealed class ApplyEditTests
         var holder = new WrappedTransformHolder();
         holder.Wrapped.Value = [];
         var animation = new KeyFrameAnimation<List<TransformWrapper>>();
-        animation.KeyFrames.Add(new KeyFrame<List<TransformWrapper>>
-        {
-            Value = { Value = [new(new PlainFallback())] },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<List<TransformWrapper>> { Value = { Value = [new(new PlainFallback())] } }
+        );
         holder.Wrapped.SetKeyFrameAnimation(animation);
         element.AddObject(holder);
         using var session = new AgentToolkitTestSession(scene);
         JsonObject desired = session.Documents.Read(scene);
-        JsonObject holderJson = desired["Elements"]![0]!["Objects"]!.AsArray()
-            .OfType<JsonObject>().Single(obj => obj["Id"]!.GetValue<string>() == holder.Id.Value.ToString());
+        JsonObject holderJson = desired["Elements"]![0]!["Objects"]!
+            .AsArray()
+            .OfType<JsonObject>()
+            .Single(obj => obj["Id"]!.GetValue<string>() == holder.Id.Value.ToString());
         holderJson["Wrapped"] = holderJson["Animations"]!["Wrapped"]!["KeyFrames"]![0]!["Value"]!.DeepClone();
 
-        Assert.That(() => new Reconciler(TestFonts.Manager).PlanFromCurrent(session, _ => (desired, null)), Throws.TypeOf<ReconcileException>());
+        Assert.That(
+            () => new Reconciler(TestFonts.Manager).PlanFromCurrent(session, _ => (desired, null)),
+            Throws.TypeOf<ReconcileException>()
+        );
         Assert.That(holder.Wrapped.Value, Is.Empty);
     }
 
@@ -180,21 +193,25 @@ public sealed class ApplyEditTests
         element.AddObject(holder);
         using var session = new AgentToolkitTestSession(scene);
         JsonObject desired = session.Documents.Read(scene);
-        JsonObject holderJson = desired["Elements"]![0]!["Objects"]!.AsArray()
-            .OfType<JsonObject>().Single(obj => obj["Id"]!.GetValue<string>() == holder.Id.Value.ToString());
+        JsonObject holderJson = desired["Elements"]![0]!["Objects"]!
+            .AsArray()
+            .OfType<JsonObject>()
+            .Single(obj => obj["Id"]!.GetValue<string>() == holder.Id.Value.ToString());
         holderJson["Wrapped"]![0]!["Transform"]!["Easing"] = "[Missing.Plugin]Missing.Namespace:MissingEasing";
 
-        Assert.That(() => new Reconciler(TestFonts.Manager).PlanFromCurrent(session, _ => (desired, null)), Throws.TypeOf<ReconcileException>());
-        Assert.That(((KeyFrame<float>)holder.Wrapped.Value![0].Transform).Easing.Value,
-            Is.InstanceOf<Beutl.Animation.Easings.LinearEasing>());
+        Assert.That(
+            () => new Reconciler(TestFonts.Manager).PlanFromCurrent(session, _ => (desired, null)),
+            Throws.TypeOf<ReconcileException>()
+        );
+        Assert.That(
+            ((KeyFrame<float>)holder.Wrapped.Value![0].Transform).Easing.Value,
+            Is.InstanceOf<Beutl.Animation.Easings.LinearEasing>()
+        );
     }
 
     public sealed class PlainFallback : IFallback
     {
-        public JsonObject? Json { get; set; } = new()
-        {
-            ["$type"] = "[Missing.Plugin]Missing.Namespace:MissingValue",
-        };
+        public JsonObject? Json { get; set; } = new() { ["$type"] = "[Missing.Plugin]Missing.Namespace:MissingValue" };
 
         public FallbackReason Reason { get; set; } = FallbackReason.TypeNotFound;
 
@@ -227,11 +244,13 @@ public sealed class ApplyEditTests
 
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Start)] = TimeSpan.FromSeconds(3).ToString("c")
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Start)] = TimeSpan.FromSeconds(3).ToString("c"),
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -255,13 +274,15 @@ public sealed class ApplyEditTests
         int originalCount = scene.Children.Count;
 
         JsonObject desired = session.Documents.Read(scene);
-        ((JsonArray)desired["Elements"]!).Add(new JsonObject
-        {
-            ["$type"] = "[Beutl.ProjectSystem]:Element",
-            [nameof(CoreObject.Name)] = "Negative start element",
-            [nameof(Element.Start)] = TimeSpan.FromSeconds(-1).ToString("c"),
-            [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c")
-        });
+        ((JsonArray)desired["Elements"]!).Add(
+            new JsonObject
+            {
+                ["$type"] = "[Beutl.ProjectSystem]:Element",
+                [nameof(CoreObject.Name)] = "Negative start element",
+                [nameof(Element.Start)] = TimeSpan.FromSeconds(-1).ToString("c"),
+                [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
+            }
+        );
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
@@ -281,7 +302,9 @@ public sealed class ApplyEditTests
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
         JsonObject desired = session.Documents.Read(session.Root);
-        ((JsonObject)((JsonArray)desired["Elements"]!)[0]!)[nameof(Element.Start)] = TimeSpan.FromSeconds(5).ToString("c");
+        ((JsonObject)((JsonArray)desired["Elements"]!)[0]!)[nameof(Element.Start)] = TimeSpan
+            .FromSeconds(5)
+            .ToString("c");
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
@@ -303,18 +326,22 @@ public sealed class ApplyEditTests
 
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = "[Beutl.ProjectSystem]:Element",
-                [nameof(CoreObject.Name)] = "Invalid rect element",
-                [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
-                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
-                    [nameof(CoreObject.Name)] = "Invalid rect",
-                    [nameof(RectShape.Width)] = "not-a-number"
-                })
-            })
+                    ["$type"] = "[Beutl.ProjectSystem]:Element",
+                    [nameof(CoreObject.Name)] = "Invalid rect element",
+                    [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
+                    [nameof(Element.Objects)] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                            [nameof(CoreObject.Name)] = "Invalid rect",
+                            [nameof(RectShape.Width)] = "not-a-number",
+                        }
+                    ),
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -338,23 +365,18 @@ public sealed class ApplyEditTests
         Element currentElement = TestWorkspace.AddElement(current, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         var currentHolder = new DictionaryTransformHolder();
         var currentTransform = new TranslateTransform(10, 20);
-        currentHolder.Transforms.Value = new Dictionary<string, Transform>
-        {
-            ["move"] = currentTransform,
-        };
+        currentHolder.Transforms.Value = new Dictionary<string, Transform> { ["move"] = currentTransform };
         currentElement.AddObject(currentHolder);
         using var session = new AgentToolkitTestSession(current);
 
         Scene sandbox = TestWorkspace.CreateScene();
         Element sandboxElement = TestWorkspace.AddElement(sandbox, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         var sandboxHolder = new DictionaryTransformHolder();
-        sandboxHolder.Transforms.Value = new Dictionary<string, Transform>
-        {
-            ["move"] = new FallbackTransform(),
-        };
+        sandboxHolder.Transforms.Value = new Dictionary<string, Transform> { ["move"] = new FallbackTransform() };
         sandboxElement.AddObject(sandboxHolder);
         ReconcileException error = Assert.Throws<ReconcileException>(() =>
-            Reconciler.ValidateNoNewFallbackObjects(session, sandbox))!;
+            Reconciler.ValidateNoNewFallbackObjects(session, sandbox)
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -381,7 +403,8 @@ public sealed class ApplyEditTests
         sandboxHolder.Transform.Value = new Optional<Transform>(new FallbackTransform());
         sandboxElement.AddObject(sandboxHolder);
         ReconcileException error = Assert.Throws<ReconcileException>(() =>
-            Reconciler.ValidateNoNewFallbackObjects(session, sandbox))!;
+            Reconciler.ValidateNoNewFallbackObjects(session, sandbox)
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -400,7 +423,8 @@ public sealed class ApplyEditTests
         Element sandboxElement = TestWorkspace.AddElement(sandbox, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         sandboxElement.EnterTransition.Value = new FallbackClipTransition();
         ReconcileException error = Assert.Throws<ReconcileException>(() =>
-            Reconciler.ValidateNoNewFallbackObjects(session, sandbox))!;
+            Reconciler.ValidateNoNewFallbackObjects(session, sandbox)
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -415,22 +439,27 @@ public sealed class ApplyEditTests
     public void Validate_no_new_fallback_objects_rejects_registered_properties_on_non_engine_objects()
     {
         Scene current = TestWorkspace.CreateScene();
-        current.Children.Add(new RegisteredTransformElement
-        {
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(current.Uri!.LocalPath)!, "element.belm")),
-            PluginTransform = { Value = new RotationTransform() },
-        });
+        current.Children.Add(
+            new RegisteredTransformElement
+            {
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(Path.Combine(Path.GetDirectoryName(current.Uri!.LocalPath)!, "element.belm")),
+                PluginTransform = { Value = new RotationTransform() },
+            }
+        );
         using var session = new AgentToolkitTestSession(current);
         Scene sandbox = TestWorkspace.CreateScene();
-        sandbox.Children.Add(new RegisteredTransformElement
-        {
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(sandbox.Uri!.LocalPath)!, "element.belm")),
-            PluginTransform = { Value = new FallbackTransform() },
-        });
+        sandbox.Children.Add(
+            new RegisteredTransformElement
+            {
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(Path.Combine(Path.GetDirectoryName(sandbox.Uri!.LocalPath)!, "element.belm")),
+                PluginTransform = { Value = new FallbackTransform() },
+            }
+        );
         ReconcileException error = Assert.Throws<ReconcileException>(() =>
-            Reconciler.ValidateNoNewFallbackObjects(session, sandbox))!;
+            Reconciler.ValidateNoNewFallbackObjects(session, sandbox)
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -451,7 +480,8 @@ public sealed class ApplyEditTests
         holder.Value.Value = new PlainFallback();
         sandboxElement.AddObject(holder);
         ReconcileException error = Assert.Throws<ReconcileException>(() =>
-            Reconciler.ValidateNoNewFallbackObjects(session, sandbox))!;
+            Reconciler.ValidateNoNewFallbackObjects(session, sandbox)
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -496,7 +526,8 @@ public sealed class ApplyEditTests
         }
 
         ReconcileException error = Assert.Throws<ReconcileException>(() =>
-            Reconciler.ValidateNoNewFallbackObjects(session, sandbox))!;
+            Reconciler.ValidateNoNewFallbackObjects(session, sandbox)
+        )!;
 
         Assert.That(error.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
     }
@@ -510,7 +541,8 @@ public sealed class ApplyEditTests
 
         ToolResult<ApplyEditResponse> compact = compactTools.ApplyEdit(
             patch: CreateInsertedTextElementPatch(),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Scene documentScene = TestWorkspace.CreateScene();
         using var documentSession = new AgentToolkitTestSession(documentScene);
@@ -519,7 +551,8 @@ public sealed class ApplyEditTests
         ToolResult<ApplyEditResponse> withDocument = documentTools.ApplyEdit(
             patch: CreateInsertedTextElementPatch(),
             schemaVersion: SchemaVersion.Current,
-            includeDocument: true);
+            includeDocument: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -546,7 +579,8 @@ public sealed class ApplyEditTests
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: CreateInsertedTextElementPatch(),
             schemaVersion: SchemaVersion.Current,
-            quiet: true);
+            quiet: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -571,13 +605,7 @@ public sealed class ApplyEditTests
             Name = { Value = "Filtered rect" },
             Width = { Value = 200 },
             Height = { Value = 100 },
-            FilterEffect =
-            {
-                Value = new FilterEffectGroup
-                {
-                    Children = { new Blur() }
-                }
-            }
+            FilterEffect = { Value = new FilterEffectGroup { Children = { new Blur() } } },
         };
         element.AddObject(rect);
         using var session = new AgentToolkitTestSession(scene);
@@ -586,41 +614,53 @@ public sealed class ApplyEditTests
         ToolResult<ApplyEditResponse> clear = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                ["Elements"] = new JsonArray(
+                    new JsonObject
                     {
-                        [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
-                        [nameof(Drawable.FilterEffect)] = null
-                    })
-                })
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                        [nameof(Element.Objects)] = new JsonArray(
+                            new JsonObject
+                            {
+                                [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
+                                [nameof(Drawable.FilterEffect)] = null,
+                            }
+                        ),
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         bool clearedFilterEffect = rect.FilterEffect.Value is null;
 
         ToolResult<ApplyEditResponse> replace = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                ["Elements"] = new JsonArray(
+                    new JsonObject
                     {
-                        [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
-                        [nameof(Drawable.FilterEffect)] = new JsonObject
-                        {
-                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(FilterEffectGroup)),
-                            [nameof(FilterEffectGroup.Children)] = new JsonArray(new JsonObject
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                        [nameof(Element.Objects)] = new JsonArray(
+                            new JsonObject
                             {
-                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Brightness)),
-                                [nameof(Brightness.Amount)] = 120
-                            })
-                        }
-                    })
-                })
+                                [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
+                                [nameof(Drawable.FilterEffect)] = new JsonObject
+                                {
+                                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(FilterEffectGroup)),
+                                    [nameof(FilterEffectGroup.Children)] = new JsonArray(
+                                        new JsonObject
+                                        {
+                                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Brightness)),
+                                            [nameof(Brightness.Amount)] = 120,
+                                        }
+                                    ),
+                                },
+                            }
+                        ),
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         var effects = (FilterEffectGroup)rect.FilterEffect.Value!;
 
@@ -640,17 +680,14 @@ public sealed class ApplyEditTests
     {
         Scene scene = TestWorkspace.CreateScene();
         Element element = TestWorkspace.AddElement(scene, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
-        var group = new FilterEffectGroup
-        {
-            Children = { new Blur(), new Blur(), new Blur() }
-        };
+        var group = new FilterEffectGroup { Children = { new Blur(), new Blur(), new Blur() } };
         Guid groupId = group.Id.Value;
         var rect = new RectShape
         {
             Name = { Value = "Filtered rect" },
             Width = { Value = 200 },
             Height = { Value = 100 },
-            FilterEffect = { Value = group }
+            FilterEffect = { Value = group },
         };
         element.AddObject(rect);
         using var session = new AgentToolkitTestSession(scene);
@@ -659,28 +696,34 @@ public sealed class ApplyEditTests
         ToolResult<ApplyEditResponse> replace = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                ["Elements"] = new JsonArray(
+                    new JsonObject
                     {
-                        [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
-                        [nameof(Drawable.FilterEffect)] = new JsonObject
-                        {
-                            [nameof(CoreObject.Id)] = groupId.ToString(),
-                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(FilterEffectGroup)),
-                            [nameof(FilterEffectGroup.Children)] = new JsonArray(
-                                new JsonObject { ["$replace"] = true },
-                                new JsonObject
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                        [nameof(Element.Objects)] = new JsonArray(
+                            new JsonObject
+                            {
+                                [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
+                                [nameof(Drawable.FilterEffect)] = new JsonObject
                                 {
-                                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Brightness)),
-                                    [nameof(Brightness.Amount)] = 120
-                                })
-                        }
-                    })
-                })
+                                    [nameof(CoreObject.Id)] = groupId.ToString(),
+                                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(FilterEffectGroup)),
+                                    [nameof(FilterEffectGroup.Children)] = new JsonArray(
+                                        new JsonObject { ["$replace"] = true },
+                                        new JsonObject
+                                        {
+                                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Brightness)),
+                                            [nameof(Brightness.Amount)] = 120,
+                                        }
+                                    ),
+                                },
+                            }
+                        ),
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         var effects = (FilterEffectGroup)rect.FilterEffect.Value!;
 
@@ -705,16 +748,20 @@ public sealed class ApplyEditTests
 
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = text.Id.Value.ToString(),
-                    [nameof(TextBlock.BlendMode)] = "Plus",
-                    [nameof(TextBlock.FontWeight)] = "bold"
-                })
-            })
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Objects)] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = text.Id.Value.ToString(),
+                            [nameof(TextBlock.BlendMode)] = "Plus",
+                            [nameof(TextBlock.FontWeight)] = "bold",
+                        }
+                    ),
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> namedApply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -748,15 +795,19 @@ public sealed class ApplyEditTests
 
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = text.Id.Value.ToString(),
-                    [nameof(TextBlock.BlendMode)] = blendMode
-                })
-            })
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Objects)] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = text.Id.Value.ToString(),
+                            [nameof(TextBlock.BlendMode)] = blendMode,
+                        }
+                    ),
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -781,9 +832,12 @@ public sealed class ApplyEditTests
         ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
             name: "kinetic-ribbon-title",
             inputProps: inputProps,
-            seed: "apply-seed");
+            seed: "apply-seed"
+        );
         ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(
-            planId: plan.Value!.PlanId, includeDocument: true);
+            planId: plan.Value!.PlanId,
+            includeDocument: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -811,7 +865,8 @@ public sealed class ApplyEditTests
         ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
             name: "kinetic-ribbon-title",
             seed: "detailed-plan-seed",
-            includeDetailedPlan: true);
+            includeDetailedPlan: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -833,8 +888,12 @@ public sealed class ApplyEditTests
         ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
             name: "glitch-cutout-collage",
             inputProps: new JsonObject { ["title"] = "COMPOSITION PROBE" },
-            seed: "existing-scene-seed");
-        ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId, includeDocument: true);
+            seed: "existing-scene-seed"
+        );
+        ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(
+            planId: plan.Value!.PlanId,
+            includeDocument: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -855,15 +914,14 @@ public sealed class ApplyEditTests
         string expectedElementName,
         int expectedWidth,
         int expectedHeight,
-        int expectedMarkerCount)
+        int expectedMarkerCount
+    )
     {
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
 
-        ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
-            name: templateName,
-            seed: "new-template-seed");
+        ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(name: templateName, seed: "new-template-seed");
         ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
 
         Assert.Multiple(() =>
@@ -886,7 +944,8 @@ public sealed class ApplyEditTests
         EditTools baseTools = baseSession.CreateEditTools();
         ToolResult<PlanCompositionResponse> basePlan = baseTools.PlanComposition(
             name: "shortform-hook-caption",
-            seed: "trimmed-shortform-seed");
+            seed: "trimmed-shortform-seed"
+        );
         baseTools.ApplyComposition(planId: basePlan.Value!.PlanId);
         double[] baseTimes = baseScene.Markers.Select(marker => marker.Time.Value.ToSeconds()).ToArray();
 
@@ -897,7 +956,8 @@ public sealed class ApplyEditTests
 
         ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
             name: "shortform-hook-caption",
-            seed: "trimmed-shortform-seed");
+            seed: "trimmed-shortform-seed"
+        );
         ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
 
         double[] shiftedTimes = scene.Markers.Select(marker => marker.Time.Value.ToSeconds()).ToArray();
@@ -928,9 +988,10 @@ public sealed class ApplyEditTests
                 ["width"] = 1280,
                 ["height"] = 720,
                 ["durationSeconds"] = 0.5,
-                ["fps"] = 1
+                ["fps"] = 1,
             },
-            seed: "short-override-seed");
+            seed: "short-override-seed"
+        );
         ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
 
         Assert.Multiple(() =>
@@ -939,7 +1000,12 @@ public sealed class ApplyEditTests
             Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
             Assert.That(scene.FrameSize.Value.Width, Is.EqualTo(1280));
             Assert.That(scene.FrameSize.Value.Height, Is.EqualTo(720));
-            Assert.That(plan.Value!.Composition.Sequences.All(seq => seq.FromFrame + seq.DurationInFrames <= plan.Value.Composition.Metadata.DurationInFrames), Is.True);
+            Assert.That(
+                plan.Value!.Composition.Sequences.All(seq =>
+                    seq.FromFrame + seq.DurationInFrames <= plan.Value.Composition.Metadata.DurationInFrames
+                ),
+                Is.True
+            );
         });
     }
 
@@ -953,7 +1019,8 @@ public sealed class ApplyEditTests
         ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
             name: "shortform-hook-caption",
             inputProps: new JsonObject { ["durationSeconds"] = 2 },
-            seed: "short-duration-seed");
+            seed: "short-duration-seed"
+        );
         ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
 
         double sceneDuration = scene.Duration.Value.ToSeconds();
@@ -963,7 +1030,12 @@ public sealed class ApplyEditTests
             Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
             Assert.That(sceneDuration, Is.EqualTo(2.0).Within(0.01));
             Assert.That(scene.Children.All(element => element.Start.Value.ToSeconds() < sceneDuration), Is.True);
-            Assert.That(scene.Children.All(element => element.Start.Value.ToSeconds() + element.Length.Value.ToSeconds() <= sceneDuration + 0.01), Is.True);
+            Assert.That(
+                scene.Children.All(element =>
+                    element.Start.Value.ToSeconds() + element.Length.Value.ToSeconds() <= sceneDuration + 0.01
+                ),
+                Is.True
+            );
             Assert.That(scene.Markers, Has.Count.EqualTo(4));
             Assert.That(scene.Markers.All(marker => marker.Time.Value.ToSeconds() < sceneDuration), Is.True);
         });
@@ -979,18 +1051,25 @@ public sealed class ApplyEditTests
 
         JsonObject bareGroup = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["Id"] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(DrawableGroup)),
-                    ["Name"] = "bare group"
-                })
-            })
+                    ["Id"] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(DrawableGroup)),
+                            ["Name"] = "bare group",
+                        }
+                    ),
+                }
+            ),
         };
 
-        ToolResult<ApplyEditResponse> rejected = tools.ApplyEdit(patch: bareGroup, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> rejected = tools.ApplyEdit(
+            patch: bareGroup,
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -1002,23 +1081,26 @@ public sealed class ApplyEditTests
 
         JsonObject pairedGroup = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["Id"] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(
-                    new JsonObject
-                    {
-                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(PortalObject))
-                    },
-                    new JsonObject
-                    {
-                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(DrawableGroup)),
-                        ["Name"] = "paired group"
-                    })
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    ["Id"] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(
+                        new JsonObject { ["$type"] = IdentityHelper.WriteDiscriminator(typeof(PortalObject)) },
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(DrawableGroup)),
+                            ["Name"] = "paired group",
+                        }
+                    ),
+                }
+            ),
         };
 
-        ToolResult<ApplyEditResponse> accepted = tools.ApplyEdit(patch: pairedGroup, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> accepted = tools.ApplyEdit(
+            patch: pairedGroup,
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -1044,14 +1126,19 @@ public sealed class ApplyEditTests
         // removal pass delete the kept object.
         JsonObject malformed = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["Id"] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(null, new JsonObject { ["Id"] = keptId.ToString() })
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    ["Id"] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(null, new JsonObject { ["Id"] = keptId.ToString() }),
+                }
+            ),
         };
 
-        ToolResult<ApplyEditResponse> rejected = tools.ApplyEdit(desired: malformed, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> rejected = tools.ApplyEdit(
+            desired: malformed,
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -1079,12 +1166,13 @@ public sealed class ApplyEditTests
         // no preceding portal, which the final-order validation must reject.
         JsonObject swap = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["Id"] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(
-                    new JsonObject { ["Id"] = group.Id.Value.ToString(), ["$index"] = 0 })
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    ["Id"] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(new JsonObject { ["Id"] = group.Id.Value.ToString(), ["$index"] = 0 }),
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> rejected = tools.ApplyEdit(patch: swap, schemaVersion: SchemaVersion.Current);
@@ -1126,19 +1214,12 @@ public sealed class ApplyEditTests
         {
             Name = { Value = "Inserted element" },
             Start = { Value = MediaTime.Zero },
-            Length = { Value = MediaTime.FromSeconds(2) }
+            Length = { Value = MediaTime.FromSeconds(2) },
         };
-        element.AddObject(new TextBlock
-        {
-            Name = { Value = "Inserted title" },
-            Text = { Value = "Inserted title" }
-        });
+        element.AddObject(new TextBlock { Name = { Value = "Inserted title" }, Text = { Value = "Inserted title" } });
 
         JsonObject elementJson = DocumentJson.Serialize(element);
         CollectionReconciler.RemoveIds(elementJson);
-        return new JsonObject
-        {
-            ["Elements"] = new JsonArray(elementJson)
-        };
+        return new JsonObject { ["Elements"] = new JsonArray(elementJson) };
     }
 }

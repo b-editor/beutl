@@ -14,20 +14,18 @@ public static partial class FilePathComparison
         private readonly Action<string>? _onProbe;
 
         // A null value records a directory whose listing a root-containment lookup was denied.
-        private readonly Dictionary<string, DirectoryEntries?> _directoryEntries =
-            new(StringComparer.Ordinal);
+        private readonly Dictionary<string, DirectoryEntries?> _directoryEntries = new(StringComparer.Ordinal);
 
         public ResolutionContext()
-            : this(Directory.GetFileSystemEntries, useNativeEntryNames: true)
-        {
-        }
+            : this(Directory.GetFileSystemEntries, useNativeEntryNames: true) { }
 
         // Lets tests reproduce listing failures that a local filesystem cannot raise, and record
         // which entries a resolution probed.
         internal ResolutionContext(
             Func<string, string[]> listDirectory,
             bool useNativeEntryNames = false,
-            Action<string>? onProbe = null)
+            Action<string>? onProbe = null
+        )
         {
             _listDirectory = listDirectory;
             _useNativeEntryNames = useNativeEntryNames;
@@ -55,11 +53,8 @@ public static partial class FilePathComparison
         /// supplied spelling, and symbolic links are still followed. The answer stays exact because resolving the root
         /// verified the spelling of each of the root's existing ancestors.
         /// </remarks>
-        public bool IsSameOrDescendantOfCanonicalRoot(
-            string canonicalRoot,
-            string path,
-            out string identity)
-            => TryResolveBelowCanonicalRoot(canonicalRoot, path, out identity);
+        public bool IsSameOrDescendantOfCanonicalRoot(string canonicalRoot, string path, out string identity) =>
+            TryResolveBelowCanonicalRoot(canonicalRoot, path, out identity);
 
         /// <summary>
         /// Resolves <paramref name="path"/> starting at <paramref name="canonicalRoot"/> and reports
@@ -77,34 +72,31 @@ public static partial class FilePathComparison
         /// from this class, the answer is a point-in-time lookup and does not detect the root being
         /// replaced after it was resolved.
         /// </remarks>
-        internal bool TryResolveBelowCanonicalRoot(
-            string canonicalRoot,
-            string path,
-            out string identity)
+        internal bool TryResolveBelowCanonicalRoot(string canonicalRoot, string path, out string identity)
         {
-            identity = FilePathComparison.ResolveCanonicalPath(
-                path, this, requireListing: false, canonicalRoot);
+            identity = FilePathComparison.ResolveCanonicalPath(path, this, requireListing: false, canonicalRoot);
             return FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, identity);
         }
 
-        internal string SelectEntry(
-            string directory,
-            string component,
-            string candidate,
-            bool requireListing)
+        internal string SelectEntry(string directory, string component, string candidate, bool requireListing)
         {
             // Query only this entry on macOS. Listing every sibling here makes even an empty
             // project's lifecycle scale with the size of unrelated ancestor/temp directories.
-            if (_useNativeEntryNames && OperatingSystem.IsMacOS()
-                && TryGetMacExistingEntry(directory, component, candidate) is { } nativeEntry)
+            if (
+                _useNativeEntryNames
+                && OperatingSystem.IsMacOS()
+                && TryGetMacExistingEntry(directory, component, candidate) is { } nativeEntry
+            )
             {
                 return nativeEntry;
             }
 
             // A strict resolution retries a denial cached by a containment lookup, so it reports
             // the filesystem error instead of accepting an unverified spelling.
-            if (!_directoryEntries.TryGetValue(directory, out DirectoryEntries? entries)
-                || entries is null && requireListing)
+            if (
+                !_directoryEntries.TryGetValue(directory, out DirectoryEntries? entries)
+                || entries is null && requireListing
+            )
             {
                 entries = ListEntries(directory, requireListing);
                 _directoryEntries[directory] = entries;
@@ -127,16 +119,15 @@ public static partial class FilePathComparison
 
         // Only a refusal to list counts. Other failures, such as a sharing violation, a network
         // error, or a directory that vanished, still abort the lookup.
-        private static bool IsListingDenied(Exception exception)
-            => exception is UnauthorizedAccessException
-                or IOException { HResult: NetworkAccessDeniedHResult };
+        private static bool IsListingDenied(Exception exception) =>
+            exception is UnauthorizedAccessException or IOException { HResult: NetworkAccessDeniedHResult };
 
         internal sealed class DirectoryEntries(string[] paths)
         {
             private readonly Dictionary<string, string> _exact = IndexByName(paths);
 
-            public string Select(string component, string candidate)
-                => _exact.TryGetValue(component, out string? exact)
+            public string Select(string component, string candidate) =>
+                _exact.TryGetValue(component, out string? exact)
                     ? exact
                     : SelectCanonicalExistingEntry(component, candidate, paths);
 

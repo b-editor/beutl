@@ -10,17 +10,16 @@ internal sealed class RenderRequest : IDisposable
         ArgumentNullException.ThrowIfNull(options);
         if (parent is not null && options.TargetBinding is null)
         {
-            throw new ArgumentException(
-                "A nested request requires a typed separate-target binding.",
-                nameof(options));
+            throw new ArgumentException("A nested request requires a typed separate-target binding.", nameof(options));
         }
 
         if (parent is not null && !HasInheritedRequestPolicy(options, parent.Options))
         {
             throw new ArgumentException(
                 "A nested request must be created from its parent options and inherit intent, purpose, cache, "
-                + "fusion, and owner policy.",
-                nameof(options));
+                    + "fusion, and owner policy.",
+                nameof(options)
+            );
         }
 
         Id = new RenderRequestId(Interlocked.Increment(ref s_nextRequestId));
@@ -43,20 +42,24 @@ internal sealed class RenderRequest : IDisposable
 
     internal bool HasCacheDisabledInput(RenderFragmentReference root)
     {
-        if (_cacheDisabledOutputs is null || root.Id is not { } rootId) return false;
+        if (_cacheDisabledOutputs is null || root.Id is not { } rootId)
+            return false;
         var answers = _cacheDisabledCones ??= [];
-        if (answers.TryGetValue(rootId, out bool answer)) return answer;
+        if (answers.TryGetValue(rootId, out bool answer))
+            return answer;
         var pending = new Stack<RenderFragmentReference>();
         var visited = new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
         pending.Push(root);
         while (pending.TryPop(out RenderFragmentReference? current))
         {
-            if (!visited.Add(current)) continue;
+            if (!visited.Add(current))
+                continue;
             if (current.Id is { } id)
             {
                 if (_cacheDisabledOutputs.Contains(current) || answers.GetValueOrDefault(id))
                     return answers[rootId] = true;
-                if (answers.ContainsKey(id)) continue;
+                if (answers.ContainsKey(id))
+                    continue;
             }
             foreach (RenderFragmentReference input in current.Inputs)
                 pending.Push(input);
@@ -90,13 +93,16 @@ internal sealed class RenderRequest : IDisposable
             RenderRequestState.CachesResolved => RenderRequestState.Planned,
             RenderRequestState.Planned => RenderRequestState.Executing,
             RenderRequestState.Executing => RenderRequestState.Completed,
-            _ => throw new InvalidOperationException($"Request state '{State}' cannot transition to another active state."),
+            _ => throw new InvalidOperationException(
+                $"Request state '{State}' cannot transition to another active state."
+            ),
         };
 
         if (next != expected)
         {
             throw new InvalidOperationException(
-                $"Request state '{State}' must transition to '{expected}', not '{next}'.");
+                $"Request state '{State}' must transition to '{expected}', not '{next}'."
+            );
         }
 
         State = next;
@@ -106,7 +112,9 @@ internal sealed class RenderRequest : IDisposable
     {
         if (Options.Purpose is not (RenderRequestPurpose.Bounds or RenderRequestPurpose.HitTest))
         {
-            throw new InvalidOperationException("Only Bounds and HitTest requests can complete without planning execution.");
+            throw new InvalidOperationException(
+                "Only Bounds and HitTest requests can complete without planning execution."
+            );
         }
 
         if (State == RenderRequestState.Completed)
@@ -173,16 +181,13 @@ internal sealed class RenderRequest : IDisposable
     {
         if (State is RenderRequestState.Completed or RenderRequestState.Failed or RenderRequestState.Disposed)
         {
-            throw new InvalidOperationException(
-                $"Request state '{State}' cannot accept another nested request.");
+            throw new InvalidOperationException($"Request state '{State}' cannot accept another nested request.");
         }
 
         (_children ??= []).Add(child);
     }
 
     // Only CreateNestedAtScale sets NestedPolicyParent, and it copies the parent's policy into immutable options.
-    private static bool HasInheritedRequestPolicy(
-        RenderRequestOptions nested,
-        RenderRequestOptions parent)
-        => ReferenceEquals(nested.NestedPolicyParent, parent);
+    private static bool HasInheritedRequestPolicy(RenderRequestOptions nested, RenderRequestOptions parent) =>
+        ReferenceEquals(nested.NestedPolicyParent, parent);
 }

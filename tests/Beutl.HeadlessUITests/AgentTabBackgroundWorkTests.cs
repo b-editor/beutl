@@ -28,7 +28,10 @@ public sealed class AgentTabBackgroundWorkTests
             if (request.IsContinuation)
             {
                 bridge.Emit(Work(request.ThreadId));
-                Assert.That(await bridge.AskPermissionAsync(request, "place_media", "beutl", ct), Is.EqualTo(AgentPermissionDecision.AllowOnce));
+                Assert.That(
+                    await bridge.AskPermissionAsync(request, "place_media", "beutl", ct),
+                    Is.EqualTo(AgentPermissionDecision.AllowOnce)
+                );
                 bridge.Emit(Says(request, "The render is in the scene."));
             }
             else
@@ -51,13 +54,25 @@ public sealed class AgentTabBackgroundWorkTests
             {
                 Assert.That(model.IsRunning, Is.False);
                 Assert.That(model.HasBackgroundWork, Is.True);
-                Assert.That((command.IsInProgress, command.CanStop), Is.EqualTo((true, true)), "It goes on, and can be stopped by itself.");
+                Assert.That(
+                    (command.IsInProgress, command.CanStop),
+                    Is.EqualTo((true, true)),
+                    "It goes on, and can be stopped by itself."
+                );
             });
             Capture(view, "background-between-turns");
 
             Guid thread = model.SelectedThread!.Id;
-            bridge.Emit(new AgentToolCallCompleted(thread, first, DateTimeOffset.UtcNow, "render", AgentToolStatus.Completed,
-                [new AgentToolOutput("text", "Rendered 120 frames")]));
+            bridge.Emit(
+                new AgentToolCallCompleted(
+                    thread,
+                    first,
+                    DateTimeOffset.UtcNow,
+                    "render",
+                    AgentToolStatus.Completed,
+                    [new AgentToolOutput("text", "Rendered 120 frames")]
+                )
+            );
             bridge.Emit(Work(thread));
             bridge.Emit(Work(thread, waitsForTurn: true));
             await HeadlessTestHelpers.WaitUntilAsync(() => model.HasActivePermission);
@@ -71,13 +86,21 @@ public sealed class AgentTabBackgroundWorkTests
             {
                 Assert.That(command.IsSuccessful, Is.True, "The call shows how it ended in the turn that made it.");
                 Assert.That(model.Timeline.OfType<AgentUserItem>().Count(), Is.EqualTo(1));
-                Assert.That(model.DisplayTimeline.OfType<AgentTimelineDividerItem>().Single().Text,
-                    Is.EqualTo(AgentStrings.ContinuedAfterBackgroundWork));
-                Assert.That(answers.Select(item => (item.Text, item.IsFinalTurnResponse, item.CanRetry)), Is.EqualTo(new[]
-                {
-                    ("I will place the intro when its render is done.", true, true),
-                    ("The render is in the scene.", true, false)
-                }), "No message began the second turn, so there is none to send again.");
+                Assert.That(
+                    model.DisplayTimeline.OfType<AgentTimelineDividerItem>().Single().Text,
+                    Is.EqualTo(AgentStrings.ContinuedAfterBackgroundWork)
+                );
+                Assert.That(
+                    answers.Select(item => (item.Text, item.IsFinalTurnResponse, item.CanRetry)),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            ("I will place the intro when its render is done.", true, true),
+                            ("The render is in the scene.", true, false),
+                        }
+                    ),
+                    "No message began the second turn, so there is none to send again."
+                );
                 Assert.That(workspace.Submissions.Select(item => item.Editor), Is.All.SameAs(workspace.Editor));
                 Assert.That(model.HasBackgroundWork, Is.False);
             });
@@ -86,9 +109,14 @@ public sealed class AgentTabBackgroundWorkTests
             // Read back from the disk, the thread shows the same.
             var transcript = new AgentThreadTimeline();
             transcript.Restore(await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, thread));
-            Assert.That(transcript.Items.OfType<AgentToolItem>().Single(item => item.ToolCallId == "render").IsSuccessful, Is.True);
-            Assert.That(transcript.Items.OfType<AgentAssistantItem>().Select(item => (item.Text, item.CanRetry)),
-                Is.EqualTo(answers.Select(item => (item.Text, item.CanRetry))));
+            Assert.That(
+                transcript.Items.OfType<AgentToolItem>().Single(item => item.ToolCallId == "render").IsSuccessful,
+                Is.True
+            );
+            Assert.That(
+                transcript.Items.OfType<AgentAssistantItem>().Select(item => (item.Text, item.CanRetry)),
+                Is.EqualTo(answers.Select(item => (item.Text, item.CanRetry)))
+            );
             Assert.That(transcript.Items.OfType<AgentTimelineDividerItem>().Count(), Is.EqualTo(1));
         }
         finally
@@ -118,17 +146,27 @@ public sealed class AgentTabBackgroundWorkTests
         var command = model.BackgroundCommands.Items.Single();
         await model.StopAsync();
         await run.WaitAsync(s_timeout);
-        Assert.That((command.IsInProgress, command.CanStop), Is.EqualTo((true, true)), "Stopping the turn leaves the command alone.");
+        Assert.That(
+            (command.IsInProgress, command.CanStop),
+            Is.EqualTo((true, true)),
+            "Stopping the turn leaves the command alone."
+        );
 
         model.Prompt = "Add a title.";
         await model.SendAsync().WaitAsync(s_timeout);
-        Assert.That(model.BackgroundCommands.Items, Is.EqualTo(new[] { command }), "The bar of the next turn still shows it.");
+        Assert.That(
+            model.BackgroundCommands.Items,
+            Is.EqualTo(new[] { command }),
+            "The bar of the next turn still shows it."
+        );
 
         var stopped = new List<(Guid, string)>();
         bridge.StopTask = (thread, turn, call) =>
         {
             stopped.Add((turn, call));
-            bridge.Emit(new AgentToolCallCompleted(thread, turn, DateTimeOffset.UtcNow, call, AgentToolStatus.Cancelled));
+            bridge.Emit(
+                new AgentToolCallCompleted(thread, turn, DateTimeOffset.UtcNow, call, AgentToolStatus.Cancelled)
+            );
             bridge.Emit(Work(thread));
             return AgentBackgroundStopResult.Requested;
         };
@@ -187,7 +225,9 @@ public sealed class AgentTabBackgroundWorkTests
     [AvaloniaTest]
     public void AReadTranscriptKnowsWhichCommandsStillRun()
     {
-        Guid thread = Guid.NewGuid(), first = Guid.NewGuid(), second = Guid.NewGuid();
+        Guid thread = Guid.NewGuid(),
+            first = Guid.NewGuid(),
+            second = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
         AgentTimelineEvent[] entries =
         [
@@ -206,7 +246,11 @@ public sealed class AgentTabBackgroundWorkTests
         Assert.Multiple(() =>
         {
             Assert.That((tools["render"].IsInProgress, tools["render"].CanStop), Is.EqualTo((true, true)));
-            Assert.That((tools["encode"].IsInProgress, tools["encode"].CanStop), Is.EqualTo((false, false)), "It ended with an earlier session.");
+            Assert.That(
+                (tools["encode"].IsInProgress, tools["encode"].CanStop),
+                Is.EqualTo((false, false)),
+                "It ended with an earlier session."
+            );
             Assert.That(transcript.BackgroundCommands.Items, Is.EqualTo(new[] { tools["render"] }));
         });
 
@@ -221,16 +265,28 @@ public sealed class AgentTabBackgroundWorkTests
 
     private static void LeaveRunning(AgentTabTestBridge bridge, AgentTurnRequest request)
     {
-        bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "render", "Bash",
-            IsBackground: true, BackgroundTitle: "Render the intro"));
+        bridge.Emit(
+            new AgentToolCallStarted(
+                request.ThreadId,
+                request.TurnId,
+                DateTimeOffset.UtcNow,
+                "render",
+                "Bash",
+                IsBackground: true,
+                BackgroundTitle: "Render the intro"
+            )
+        );
         bridge.Emit(Work(request.ThreadId, [new AgentBackgroundCall(request.TurnId, "render")]));
     }
 
-    private static AgentBackgroundWorkChanged Work(Guid thread, AgentBackgroundCall[]? running = null, bool waitsForTurn = false)
-        => new(thread, null, DateTimeOffset.UtcNow, running ?? [], waitsForTurn);
+    private static AgentBackgroundWorkChanged Work(
+        Guid thread,
+        AgentBackgroundCall[]? running = null,
+        bool waitsForTurn = false
+    ) => new(thread, null, DateTimeOffset.UtcNow, running ?? [], waitsForTurn);
 
-    private static AgentAssistantMessageCompleted Says(AgentTurnRequest request, string text)
-        => new(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, text, Guid.NewGuid().ToString());
+    private static AgentAssistantMessageCompleted Says(AgentTurnRequest request, string text) =>
+        new(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, text, Guid.NewGuid().ToString());
 
     private static void Capture(Control view, string name)
     {

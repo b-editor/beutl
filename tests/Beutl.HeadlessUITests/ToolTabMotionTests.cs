@@ -94,7 +94,11 @@ public sealed class ToolTabMotionTests
         Assert.Multiple(() =>
         {
             Assert.That(letGo, Is.EqualTo(origin + past.X).Within(2), "The tab stays at the pointer.");
-            Assert.That(making[0], Is.EqualTo(origin + width).Within(width * FirstStep), "The other tab starts where it was.");
+            Assert.That(
+                making[0],
+                Is.EqualTo(origin + width).Within(width * FirstStep),
+                "The other tab starts where it was."
+            );
             Assert.That(making, Is.Ordered.Descending);
             Assert.That(making[^1], Is.EqualTo(origin).Within(1));
         });
@@ -148,7 +152,11 @@ public sealed class ToolTabMotionTests
         Assert.Multiple(() =>
         {
             Assert.That(frames, Has.Count.GreaterThan(2), seen);
-            Assert.That(frames.Select(frame => frame.Brightest), Is.All.GreaterThan(30), $"Its title is not there: {seen}");
+            Assert.That(
+                frames.Select(frame => frame.Brightest),
+                Is.All.GreaterThan(30),
+                $"Its title is not there: {seen}"
+            );
             Assert.That(frames.Select(frame => frame.Brightest), Is.Ordered.Descending, seen);
         });
     }
@@ -164,7 +172,11 @@ public sealed class ToolTabMotionTests
             scene.Clock.Advance(Settled);
             Rect pane = scene.PlaceOf(scene.Left);
             Rect place = scene.PlaceOf(tab);
-            Assert.That((place.Left, place.Right), Is.EqualTo((Math.Max(place.Left, pane.Left), Math.Min(place.Right, pane.Right))), $"tab {i} at {place}");
+            Assert.That(
+                (place.Left, place.Right),
+                Is.EqualTo((Math.Max(place.Left, pane.Left), Math.Min(place.Right, pane.Right))),
+                $"tab {i} at {place}"
+            );
         }
     }
 
@@ -179,7 +191,10 @@ public sealed class ToolTabMotionTests
         scene.Clock.NextFrame();
         Assert.Multiple(() =>
         {
-            Assert.That(scene.DrawnX(scene.TabOf(last)), Is.EqualTo(start + scene.TabOf(added).Bounds.Width).Within(0.01));
+            Assert.That(
+                scene.DrawnX(scene.TabOf(last)),
+                Is.EqualTo(start + scene.TabOf(added).Bounds.Width).Within(0.01)
+            );
             Assert.That(LineOf(scene, scene.Center).Bounds.X, Is.EqualTo(scene.TabOf(added).Bounds.X).Within(0.01));
         });
 
@@ -217,7 +232,13 @@ public sealed class ToolTabMotionTests
     // TranslatePoint has the render transform that Dock gives a tab in a drag.
     private static double DrawnWithDrag(DockMotionScene scene, IDockable tool) => scene.DrawnX(scene.TabOf(tool));
 
-    private static Border LineOf(DockMotionScene scene, IDockable dock)
-        => scene.PaneOf(dock).GetVisualDescendants().OfType<ToolTabsPanel>().Single()
-            .GetVisualChildren().OfType<Border>().Single(border => border.Classes.Contains("toolTabUnderline"));
+    private static Border LineOf(DockMotionScene scene, IDockable dock) =>
+        scene
+            .PaneOf(dock)
+            .GetVisualDescendants()
+            .OfType<ToolTabsPanel>()
+            .Single()
+            .GetVisualChildren()
+            .OfType<Border>()
+            .Single(border => border.Classes.Contains("toolTabUnderline"));
 }

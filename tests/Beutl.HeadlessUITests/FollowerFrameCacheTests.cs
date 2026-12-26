@@ -239,8 +239,7 @@ public sealed class FollowerFrameCacheTests
         EditViewModel editor = await OpenEditorAsync("follower-preview-remove");
         try
         {
-            (_, Element followedElement, _) =
-                await AddPreviewFollowerPair(editor, Colors.Red);
+            (_, Element followedElement, _) = await AddPreviewFollowerPair(editor, Colors.Red);
             editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(2));
             editor.FrameCacheManager.Value.Clear();
             editor.Player.QueuePreviewRender();
@@ -281,7 +280,7 @@ public sealed class FollowerFrameCacheTests
             Element followedElement = AddElement(editor.Scene, followed, 10, 1);
             var follower = new RectShape
             {
-                Width = { Expression = new ReferenceExpression<float>(followed.Id.Value, nameof(RectShape.Width)) }
+                Width = { Expression = new ReferenceExpression<float>(followed.Id.Value, nameof(RectShape.Width)) },
             };
             Element followerElement = AddElement(editor.Scene, follower, 0, 4);
             Element next = AddElement(editor.Scene, new RectShape(), 4, 4);
@@ -305,8 +304,8 @@ public sealed class FollowerFrameCacheTests
             RestoreCache(editor);
         }
 
-        static ClipTransition CreateTransition()
-            => new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(2) } };
+        static ClipTransition CreateTransition() =>
+            new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(2) } };
     }
 
     [AvaloniaTest]
@@ -315,15 +314,18 @@ public sealed class FollowerFrameCacheTests
         TestGpu.RequireAnyDevice();
         EditViewModel editor = await OpenEditorAsync("follower-preview-onion-skin");
         EditorConfig config = editor.GetRequiredService<GlobalConfiguration>().EditorConfig;
-        (bool enabled, int previous, float opacity) =
-            (config.IsOnionSkinEnabled.Value, config.OnionSkinPrevCount.Value, config.OnionSkinPrevOpacity.Value);
+        (bool enabled, int previous, float opacity) = (
+            config.IsOnionSkinEnabled.Value,
+            config.OnionSkinPrevCount.Value,
+            config.OnionSkinPrevOpacity.Value
+        );
         try
         {
             var followed = new RectShape();
             Element followedElement = AddElement(editor.Scene, followed, 10, 1);
             var follower = new RectShape
             {
-                Width = { Expression = new ReferenceExpression<float>(followed.Id.Value, nameof(RectShape.Width)) }
+                Width = { Expression = new ReferenceExpression<float>(followed.Id.Value, nameof(RectShape.Width)) },
             };
             AddElement(editor.Scene, follower, 0, 4);
             editor.HistoryManager.Commit("setup");
@@ -374,7 +376,11 @@ public sealed class FollowerFrameCacheTests
             AddFrame(cache, FrameAt(editor, 2));
             edit.Apply(initial);
             edit.Close();
-            Assert.That(Contains(cache, FrameAt(editor, 2)), Is.False, "Putting the first tempo back must drop the frames.");
+            Assert.That(
+                Contains(cache, FrameAt(editor, 2)),
+                Is.False,
+                "Putting the first tempo back must drop the frames."
+            );
         }
         finally
         {
@@ -397,9 +403,12 @@ public sealed class FollowerFrameCacheTests
         editor.HistoryManager.Commit("remove followed");
     }
 
-    private static Task WaitForRenderAsync(RenderCounter renders)
-        => HeadlessTestHelpers.WaitUntilAsync(
-            () => renders.Count > 0, TimeSpan.FromSeconds(8), "The preview was not rendered again.");
+    private static Task WaitForRenderAsync(RenderCounter renders) =>
+        HeadlessTestHelpers.WaitUntilAsync(
+            () => renders.Count > 0,
+            TimeSpan.FromSeconds(8),
+            "The preview was not rendered again."
+        );
 
     private static async Task<EditViewModel> OpenEditorAsync(string name)
     {
@@ -407,8 +416,12 @@ public sealed class FollowerFrameCacheTests
         return await TestShell.OpenNewSceneEditorAsync(name, 64, 48);
     }
 
-    private static (Element Follower, Element Followed, RectShape FollowerShape, RectShape FollowedShape)
-        AddFollowerPair(EditViewModel editor, KeyFrameAnimation<float>? followedAnimation = null)
+    private static (
+        Element Follower,
+        Element Followed,
+        RectShape FollowerShape,
+        RectShape FollowedShape
+    ) AddFollowerPair(EditViewModel editor, KeyFrameAnimation<float>? followedAnimation = null)
     {
         var followed = new RectShape();
         if (followedAnimation is not null)
@@ -419,7 +432,7 @@ public sealed class FollowerFrameCacheTests
 
         var follower = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(followed.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(followed.Id.Value, nameof(RectShape.Width)) },
         };
         Element followerElement = AddElement(editor.Scene, follower, 0, 4);
         editor.HistoryManager.Commit("setup");
@@ -427,24 +440,33 @@ public sealed class FollowerFrameCacheTests
         return (followerElement, followedElement, follower, followed);
     }
 
-    private static async Task<(Element Follower, Element Followed, SolidColorBrush FollowedBrush)>
-        AddPreviewFollowerPair(EditViewModel editor, Color color)
+    private static async Task<(
+        Element Follower,
+        Element Followed,
+        SolidColorBrush FollowedBrush
+    )> AddPreviewFollowerPair(EditViewModel editor, Color color)
     {
         var followedBrush = new SolidColorBrush(color);
         var followed = new RectShape
         {
             Width = { Value = editor.Scene.FrameSize.Value.Width },
             Height = { Value = editor.Scene.FrameSize.Value.Height },
-            Fill = { Value = followedBrush }
+            Fill = { Value = followedBrush },
         };
         Element followedElement = AddElement(editor.Scene, followed, 0, 1);
 
-        var followerBrush = new SolidColorBrush { Color = { Expression = new ReferenceExpression<Color>(followedBrush.Id.Value, nameof(SolidColorBrush.Color)) } };
+        var followerBrush = new SolidColorBrush
+        {
+            Color =
+            {
+                Expression = new ReferenceExpression<Color>(followedBrush.Id.Value, nameof(SolidColorBrush.Color)),
+            },
+        };
         var follower = new RectShape
         {
             Width = { Value = editor.Scene.FrameSize.Value.Width },
             Height = { Value = editor.Scene.FrameSize.Value.Height },
-            Fill = { Value = followerBrush }
+            Fill = { Value = followerBrush },
         };
         Element followerElement = AddElement(editor.Scene, follower, 0, 4);
         editor.HistoryManager.Commit("setup");
@@ -480,7 +502,7 @@ public sealed class FollowerFrameCacheTests
         var element = new Element
         {
             Start = { Value = MediaTime.FromSeconds(start) },
-            Length = { Value = MediaTime.FromSeconds(length) }
+            Length = { Value = MediaTime.FromSeconds(length) },
         };
         element.AddObject(obj);
         scene.Children.Add(element);
@@ -502,13 +524,17 @@ public sealed class FollowerFrameCacheTests
         Assert.Multiple(() =>
         {
             Assert.That(Contains(cache, FrameAt(editor, 0.5)), Is.False, $"{action}: frame at 0.5 s must be dropped");
-            Assert.That(Contains(cache, FrameAt(editor, 2)), Is.False, $"{action}: follower frame at 2 s must be dropped");
+            Assert.That(
+                Contains(cache, FrameAt(editor, 2)),
+                Is.False,
+                $"{action}: follower frame at 2 s must be dropped"
+            );
             Assert.That(Contains(cache, FrameAt(editor, 6)), Is.True, $"{action}: frame at 6 s must stay");
         });
     }
 
-    private static int FrameAt(EditViewModel editor, double seconds)
-        => (int)MediaTime.FromSeconds(seconds).ToFrame(editor.Player.GetFrameRate(), MidpointRounding.AwayFromZero);
+    private static int FrameAt(EditViewModel editor, double seconds) =>
+        (int)MediaTime.FromSeconds(seconds).ToFrame(editor.Player.GetFrameRate(), MidpointRounding.AwayFromZero);
 
     private static void AddFrame(FrameCacheManager cache, int frame)
     {
@@ -525,15 +551,18 @@ public sealed class FollowerFrameCacheTests
         return true;
     }
 
-    private static Task WaitForPreviewAsync(EditViewModel editor, Color color)
-        => HeadlessTestHelpers.WaitUntilAsync(
-            () => ShownColor(editor) == color, TimeSpan.FromSeconds(8),
-            $"The preview does not show {color}.");
+    private static Task WaitForPreviewAsync(EditViewModel editor, Color color) =>
+        HeadlessTestHelpers.WaitUntilAsync(
+            () => ShownColor(editor) == color,
+            TimeSpan.FromSeconds(8),
+            $"The preview does not show {color}."
+        );
 
     private static Color? ShownColor(EditViewModel editor, double x = 0.5, double y = 0.5)
     {
         using Ref<Bitmap>? image = editor.Player.PreviewImage.Value?.TryClone();
-        if (image is null) return null;
+        if (image is null)
+            return null;
 
         using Bitmap bgra = image.Value.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul);
         Span<byte> pixel = bgra.GetRow((int)(y * (bgra.Height - 1))).Slice((int)(x * (bgra.Width - 1)) * 4, 4);
@@ -553,8 +582,8 @@ public sealed class FollowerFrameCacheTests
         private readonly IDisposable _subscription;
         private int _count;
 
-        public RenderCounter(EditViewModel editor)
-            => _subscription = editor.Player.AfterRendered.Subscribe(_ => Interlocked.Increment(ref _count));
+        public RenderCounter(EditViewModel editor) =>
+            _subscription = editor.Player.AfterRendered.Subscribe(_ => Interlocked.Increment(ref _count));
 
         public int Count => Volatile.Read(ref _count);
 

@@ -60,7 +60,8 @@ public partial class ShaderDataNode : GraphNode
                 }
             }
 
-            if (node.Error.Value != _parsed.Error) node.Error.Value = _parsed.Error;
+            if (node.Error.Value != _parsed.Error)
+                node.Error.Value = _parsed.Error;
             Output = _parsed.Bytes;
         }
 
@@ -73,14 +74,29 @@ public partial class ShaderDataNode : GraphNode
             {
                 switch (type)
                 {
-                    case ShaderDataType.Float32: writer.Write(float.Parse(value, CultureInfo.InvariantCulture)); break;
-                    case ShaderDataType.Int32: writer.Write(int.Parse(value, CultureInfo.InvariantCulture)); break;
-                    case ShaderDataType.UInt32: writer.Write(uint.Parse(value, CultureInfo.InvariantCulture)); break;
-                    case ShaderDataType.Float64: writer.Write(double.Parse(value, CultureInfo.InvariantCulture)); break;
-                    case ShaderDataType.Int64: writer.Write(long.Parse(value, CultureInfo.InvariantCulture)); break;
-                    case ShaderDataType.UInt64: writer.Write(ulong.Parse(value, CultureInfo.InvariantCulture)); break;
-                    case ShaderDataType.HexBytes: writer.Write(Convert.FromHexString(value)); break;
-                    default: throw new ArgumentOutOfRangeException(nameof(type));
+                    case ShaderDataType.Float32:
+                        writer.Write(float.Parse(value, CultureInfo.InvariantCulture));
+                        break;
+                    case ShaderDataType.Int32:
+                        writer.Write(int.Parse(value, CultureInfo.InvariantCulture));
+                        break;
+                    case ShaderDataType.UInt32:
+                        writer.Write(uint.Parse(value, CultureInfo.InvariantCulture));
+                        break;
+                    case ShaderDataType.Float64:
+                        writer.Write(double.Parse(value, CultureInfo.InvariantCulture));
+                        break;
+                    case ShaderDataType.Int64:
+                        writer.Write(long.Parse(value, CultureInfo.InvariantCulture));
+                        break;
+                    case ShaderDataType.UInt64:
+                        writer.Write(ulong.Parse(value, CultureInfo.InvariantCulture));
+                        break;
+                    case ShaderDataType.HexBytes:
+                        writer.Write(Convert.FromHexString(value));
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(type));
                 }
             }
 

@@ -9,8 +9,9 @@ public partial class RenderTarget
     // A pending SnapshotAsync read, completed by the finished callback the GPU context runs when it is polled.
     internal sealed class SurfaceReadback(Bitmap destination)
     {
-        private readonly TaskCompletionSource<Bitmap> _completion =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<Bitmap> _completion = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         public Task<Bitmap> Completion => _completion.Task;
 
@@ -34,8 +35,11 @@ public partial class RenderTarget
 
             if (result is null)
             {
-                FailSettled(new InvalidOperationException(
-                    "Failed to read the render target surface into the destination bitmap."));
+                FailSettled(
+                    new InvalidOperationException(
+                        "Failed to read the render target surface into the destination bitmap."
+                    )
+                );
                 return;
             }
 
@@ -78,16 +82,25 @@ public partial class RenderTarget
         // stops running queued work once it shuts down, so the shutdown fails the read instead of stranding it. Like
         // GpuResourceRelease, that waits for ShutdownFinished: the failure then runs on the dispatcher's thread after its
         // loop has exited, never alongside a poll that is completing the read.
-        public void PollUntilComplete(Dispatcher dispatcher, Action checkAsyncWorkCompletion, Func<bool> isContextAbandoned)
+        public void PollUntilComplete(
+            Dispatcher dispatcher,
+            Action checkAsyncWorkCompletion,
+            Func<bool> isContextAbandoned
+        )
         {
-            EventHandler onShutdownFinished = (_, _) => Fail(new OperationCanceledException(
-                "The dispatcher that owns the render target shut down before the read completed."));
+            EventHandler onShutdownFinished = (_, _) =>
+                Fail(
+                    new OperationCanceledException(
+                        "The dispatcher that owns the render target shut down before the read completed."
+                    )
+                );
             dispatcher.ShutdownFinished += onShutdownFinished;
             _ = _completion.Task.ContinueWith(
                 _ => dispatcher.ShutdownFinished -= onShutdownFinished,
                 CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously,
-                TaskScheduler.Default);
+                TaskScheduler.Default
+            );
 
             SchedulePoll();
 

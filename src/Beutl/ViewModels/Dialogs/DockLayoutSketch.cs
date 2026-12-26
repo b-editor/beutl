@@ -45,25 +45,41 @@ public static class DockLayoutSketch
         return BuiltInDockLayouts.ShowsProjectList(layout) ? WithProjectList(docks) : docks;
     }
 
-    private static DockSketchNode DocksFor(BuiltInDockLayout layout, double agentShare) => layout switch
-    {
-        // Preview : tools column = 1 : 2, the tools row over the timeline.
-        BuiltInDockLayout.Portrait => Split(true, 1,
-            Pane(DockSketchPaneKind.Preview, 1),
-            Split(false, 2,
-                Split(true, 1, Pane(DockSketchPaneKind.Tools, 1), Pane(DockSketchPaneKind.Tools, 1)),
-                Pane(DockSketchPaneKind.Timeline, 1))),
-        // Preview over timeline = 3 : 2. The empty right dock takes no room.
-        BuiltInDockLayout.Agent => Split(true, 1,
-            Pane(DockSketchPaneKind.Agent, agentShare),
-            Split(false, 1 - agentShare, Pane(DockSketchPaneKind.Preview, 3), Pane(DockSketchPaneKind.Timeline, 2))),
-        _ => Split(false, 1,
-            Split(true, 0.5,
-                Pane(DockSketchPaneKind.Tools, 0.25),
-                Pane(DockSketchPaneKind.Preview, 0.5),
-                Pane(DockSketchPaneKind.Tools, 0.25)),
-            Pane(DockSketchPaneKind.Timeline, 0.5)),
-    };
+    private static DockSketchNode DocksFor(BuiltInDockLayout layout, double agentShare) =>
+        layout switch
+        {
+            // Preview : tools column = 1 : 2, the tools row over the timeline.
+            BuiltInDockLayout.Portrait => Split(
+                true,
+                1,
+                Pane(DockSketchPaneKind.Preview, 1),
+                Split(
+                    false,
+                    2,
+                    Split(true, 1, Pane(DockSketchPaneKind.Tools, 1), Pane(DockSketchPaneKind.Tools, 1)),
+                    Pane(DockSketchPaneKind.Timeline, 1)
+                )
+            ),
+            // Preview over timeline = 3 : 2. The empty right dock takes no room.
+            BuiltInDockLayout.Agent => Split(
+                true,
+                1,
+                Pane(DockSketchPaneKind.Agent, agentShare),
+                Split(false, 1 - agentShare, Pane(DockSketchPaneKind.Preview, 3), Pane(DockSketchPaneKind.Timeline, 2))
+            ),
+            _ => Split(
+                false,
+                1,
+                Split(
+                    true,
+                    0.5,
+                    Pane(DockSketchPaneKind.Tools, 0.25),
+                    Pane(DockSketchPaneKind.Preview, 0.5),
+                    Pane(DockSketchPaneKind.Tools, 0.25)
+                ),
+                Pane(DockSketchPaneKind.Timeline, 0.5)
+            ),
+        };
 
     /// <summary>
     /// The arrangement of a layout in the shape a scene's view state and <see cref="DockLayoutPresetItem"/> keep it,
@@ -71,8 +87,7 @@ public static class DockLayoutSketch
     /// </summary>
     public static DockSketchNode? FromLayout(JsonObject layout)
     {
-        if (layout["DockLayout"] is not JsonObject root
-            || root["children"] is not JsonArray children)
+        if (layout["DockLayout"] is not JsonObject root || root["children"] is not JsonArray children)
         {
             return null;
         }
@@ -88,10 +103,16 @@ public static class DockLayoutSketch
     }
 
     // The project list runs down the window's left edge, beside everything the dock holds.
-    private static DockSketchSplit WithProjectList(DockSketchNode docks)
-        => Split(true, 1,
+    private static DockSketchSplit WithProjectList(DockSketchNode docks) =>
+        Split(
+            true,
+            1,
             Pane(DockSketchPaneKind.ProjectList, ProjectListShare),
-            docks with { Proportion = 1 - ProjectListShare });
+            docks with
+            {
+                Proportion = 1 - ProjectListShare,
+            }
+        );
 
     private static List<DockSketchNode> ReadChildren(JsonArray children)
     {
@@ -126,10 +147,10 @@ public static class DockLayoutSketch
     private static DockSketchNode? Read(JsonObject obj)
     {
         // A dock the layout has not sized yet keeps no proportion; its parent assigns one.
-        double proportion = obj.TryGetPropertyValueAsJsonValue("proportion", out double value)
-                            && double.IsFinite(value) && value >= 0
-            ? value
-            : double.NaN;
+        double proportion =
+            obj.TryGetPropertyValueAsJsonValue("proportion", out double value) && double.IsFinite(value) && value >= 0
+                ? value
+                : double.NaN;
 
         switch ((string?)obj["$type"])
         {
@@ -163,13 +184,17 @@ public static class DockLayoutSketch
         if (tools.OfType<JsonObject>().Any(tool => (string?)tool["$type"] == "player"))
             return DockSketchPaneKind.Preview;
 
-        int index = dock.TryGetPropertyValueAsJsonValue("activeDockableIndex", out int active)
-                    && active >= 0 && active < tools.Count
-            ? active
-            : 0;
-        if (tools[index] is JsonObject { } tool
+        int index =
+            dock.TryGetPropertyValueAsJsonValue("activeDockableIndex", out int active)
+            && active >= 0
+            && active < tools.Count
+                ? active
+                : 0;
+        if (
+            tools[index] is JsonObject { } tool
             && tool["extension"] is JsonObject extension
-            && extension.TryGetDiscriminator(out Type? type))
+            && extension.TryGetDiscriminator(out Type? type)
+        )
         {
             if (type == typeof(TimelineTabExtension))
                 return DockSketchPaneKind.Timeline;
@@ -180,8 +205,8 @@ public static class DockLayoutSketch
         return DockSketchPaneKind.Tools;
     }
 
-    private static DockSketchSplit Split(bool horizontal, double proportion, params DockSketchNode[] children)
-        => new(horizontal, children, proportion);
+    private static DockSketchSplit Split(bool horizontal, double proportion, params DockSketchNode[] children) =>
+        new(horizontal, children, proportion);
 
     private static DockSketchPane Pane(DockSketchPaneKind kind, double proportion) => new(kind, proportion);
 }

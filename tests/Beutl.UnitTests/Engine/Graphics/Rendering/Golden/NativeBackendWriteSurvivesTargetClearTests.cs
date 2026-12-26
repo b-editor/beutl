@@ -36,7 +36,8 @@ public class NativeBackendWriteSurvivesTargetClearTests
             Assert.That(
                 compilation.Status,
                 Is.EqualTo(ScriptCompilationStatus.Compiled),
-                $"the fixture's shader must compile, otherwise the effect degrades to a no-op: {compilation.Error}");
+                $"the fixture's shader must compile, otherwise the effect degrades to a no-op: {compilation.Error}"
+            );
             effect.FragmentShader.Value = InvertShader;
 
             var rectangle = new RectShape();
@@ -50,13 +51,15 @@ public class NativeBackendWriteSurvivesTargetClearTests
                 new PixelSize(256, 144),
                 outputScale,
                 outputScale * 2f,
-                MediaTime.Zero);
+                MediaTime.Zero
+            );
 
             Assert.That(
                 ImageMetrics.CountCoveredPixels(bitmap),
                 Is.GreaterThan(0),
                 "the GLSL effect wrote the target through the Vulkan backend, so its output must survive "
-                + "the transparent clear the allocator issues.");
+                    + "the transparent clear the allocator issues."
+            );
         });
     }
 }

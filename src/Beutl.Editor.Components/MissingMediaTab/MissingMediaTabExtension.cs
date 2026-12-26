@@ -19,6 +19,7 @@ public sealed class MissingMediaTabExtension : ToolTabExtension
     public override string DisplayName => MissingMediaStrings.Title;
     public override bool CanMultiple => false;
     public override DockAnchor DefaultAnchor => DockAnchor.Right;
+
     public override FAIconSource? GetIcon() => new FluentIconSource { Icon = Icon.Link };
 
     public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
@@ -30,10 +31,11 @@ public sealed class MissingMediaTabExtension : ToolTabExtension
     public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
     {
         context = CanRepair(editorContext) ? new MissingMediaViewModel(editorContext, []) : null;
-        if (context is MissingMediaViewModel tool) _ = tool.InitializeRowsAsync();
+        if (context is MissingMediaViewModel tool)
+            _ = tool.InitializeRowsAsync();
         return context != null;
     }
 
-    private static bool CanRepair(IEditorContext editorContext)
-        => editorContext.GetService(typeof(IMediaRepairHost)) is IMediaRepairHost;
+    private static bool CanRepair(IEditorContext editorContext) =>
+        editorContext.GetService(typeof(IMediaRepairHost)) is IMediaRepairHost;
 }

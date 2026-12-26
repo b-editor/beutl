@@ -16,10 +16,11 @@ public static class TimelineBasicsTutorial
 {
     public const string TutorialId = "timeline-basics";
 
-    public static TutorialDefinition Create(EditorService editorService, ProjectService projectService)
-        => Create(
+    public static TutorialDefinition Create(EditorService editorService, ProjectService projectService) =>
+        Create(
             editorService.AppServices.GetRequiredService<ITutorialService>(),
-            new TutorialWindow(() => (editorService, projectService)));
+            new TutorialWindow(() => (editorService, projectService))
+        );
 
     internal static TutorialDefinition Create(ITutorialService tutorials, TutorialWindow window)
     {
@@ -36,7 +37,8 @@ public static class TimelineBasicsTutorial
             Priority = 10,
             Category = "basics",
             CanStart = window.OpenLibraryTabIfNeeded,
-            FulfillPrerequisites = async () => window.Find() is { } started
+            FulfillPrerequisites = async () =>
+                window.Find() is { } started
                 && await TutorialHelpers.EnsureProjectAsync(started.Projects, started.Editors, "Tutorial"),
             Steps =
             [
@@ -56,44 +58,53 @@ public static class TimelineBasicsTutorial
                     OnShown = () =>
                     {
                         EditViewModel? editVm = window.Editor;
-                        if (editVm == null) return;
+                        if (editVm == null)
+                            return;
 
                         step1Subscription.Current = TutorialHelpers.SubscribeToElementAdded<EllipseShape>(
                             editVm.Scene,
-                            () => tutorials.AdvanceStep());
+                            () => tutorials.AdvanceStep()
+                        );
                     },
                     OnDismissed = step1Subscription.Release,
                 },
-
                 // Step 2: Select the element in the timeline
                 new TutorialStep
                 {
                     Id = "scene-select-element",
                     Title = TutorialStrings.Tutorial_SceneEdit_Step2_Title,
                     Content = TutorialStrings.Tutorial_SceneEdit_Step2_Content,
-                    TargetElements = [new TargetElementDefinition { ToolTabType = typeof(TimelineTabExtension), IsPrimary = true }],
+                    TargetElements =
+                    [
+                        new TargetElementDefinition { ToolTabType = typeof(TimelineTabExtension), IsPrimary = true },
+                    ],
                     PreferredPlacement = TutorialStepPlacement.Top,
                     IsActionRequired = true,
                     OnShown = () =>
                     {
                         EditViewModel? editVm = window.Editor;
-                        step2Subscription.Current = TutorialHelpers.SubscribeToElementSelection(
-                            editVm,
-                            () => tutorials.AdvanceStep());
+                        step2Subscription.Current = TutorialHelpers.SubscribeToElementSelection(editVm, () =>
+                            tutorials.AdvanceStep()
+                        );
                     },
                     OnDismissed = step2Subscription.Release,
                 },
-
                 // Step 3: Introduce the Source Operators tab
                 new TutorialStep
                 {
                     Id = "scene-element-properties",
                     Title = TutorialStrings.Tutorial_SceneEdit_Step3_Title,
                     Content = TutorialStrings.Tutorial_SceneEdit_Step3_Content,
-                    TargetElements = [new TargetElementDefinition { ToolTabType = typeof(ElementPropertyTabExtension), IsPrimary = true }],
+                    TargetElements =
+                    [
+                        new TargetElementDefinition
+                        {
+                            ToolTabType = typeof(ElementPropertyTabExtension),
+                            IsPrimary = true,
+                        },
+                    ],
                     PreferredPlacement = TutorialStepPlacement.Left,
                 },
-
                 // Step 4: Highlight Width property and prompt to enable animation
                 new TutorialStep
                 {
@@ -102,23 +113,31 @@ public static class TimelineBasicsTutorial
                     Content = TutorialStrings.Tutorial_SceneEdit_Step4_Content,
                     PreferredPlacement = TutorialStepPlacement.Bottom,
                     IsActionRequired = true,
-                    TargetElements = [new TargetElementDefinition { ElementResolver = () => FindWidthPropertyEditor(window), IsPrimary = true }],
+                    TargetElements =
+                    [
+                        new TargetElementDefinition
+                        {
+                            ElementResolver = () => FindWidthPropertyEditor(window),
+                            IsPrimary = true,
+                        },
+                    ],
                     OnShown = () =>
                     {
                         EditViewModel? editVm = window.Editor;
-                        if (editVm == null) return;
+                        if (editVm == null)
+                            return;
 
                         Element? element = TutorialHelpers.FindElementWithObject<EllipseShape>(editVm.Scene);
                         EllipseShape? ellipseOp = TutorialHelpers.GetObject<EllipseShape>(element);
-                        if (ellipseOp == null) return;
+                        if (ellipseOp == null)
+                            return;
 
-                        step3Subscription.Current = TutorialHelpers.SubscribeToAnimationEnabled(
-                            ellipseOp.Width,
-                            () => tutorials.AdvanceStep());
+                        step3Subscription.Current = TutorialHelpers.SubscribeToAnimationEnabled(ellipseOp.Width, () =>
+                            tutorials.AdvanceStep()
+                        );
                     },
                     OnDismissed = step3Subscription.Release,
                 },
-
                 // Step 5: Move current time and prompt to add a keyframe
                 new TutorialStep
                 {
@@ -127,21 +146,32 @@ public static class TimelineBasicsTutorial
                     Content = TutorialStrings.Tutorial_SceneEdit_Step5_Content,
                     PreferredPlacement = TutorialStepPlacement.Bottom,
                     IsActionRequired = true,
-                    TargetElements = [new TargetElementDefinition { ElementResolver = () => FindWidthPropertyEditor(window), IsPrimary = true }],
+                    TargetElements =
+                    [
+                        new TargetElementDefinition
+                        {
+                            ElementResolver = () => FindWidthPropertyEditor(window),
+                            IsPrimary = true,
+                        },
+                    ],
                     OnShown = () =>
                     {
                         EditViewModel? editVm = window.Editor;
-                        if (editVm == null) return;
+                        if (editVm == null)
+                            return;
 
                         var clock = editVm.GetService<IEditorClock>();
-                        if (clock == null) return;
+                        if (clock == null)
+                            return;
 
                         Element? element = TutorialHelpers.FindElementWithObject<EllipseShape>(editVm.Scene);
                         EllipseShape? ellipseOp = TutorialHelpers.GetObject<EllipseShape>(element);
-                        if (ellipseOp == null || element == null) return;
+                        if (ellipseOp == null || element == null)
+                            return;
 
                         IProperty<float> widthProp = ellipseOp.Width;
-                        if (widthProp.GetKeyFrameAnimation() is not KeyFrameAnimation<float> animation) return;
+                        if (widthProp.GetKeyFrameAnimation() is not KeyFrameAnimation<float> animation)
+                            return;
 
                         // すでにキーフレームが2つ以上ある場合は現在時間を変更し、次のステップに進む
                         if (animation.KeyFrames.Count >= 2)
@@ -152,15 +182,13 @@ public static class TimelineBasicsTutorial
                         else
                         {
                             clock.Seek(element.Start.Value + MediaTime.FromSeconds(2));
-                            step4Subscription.Current = TutorialHelpers.SubscribeToKeyFrameAdded(
-                                animation,
-                                2,
-                                () => tutorials.AdvanceStep());
+                            step4Subscription.Current = TutorialHelpers.SubscribeToKeyFrameAdded(animation, 2, () =>
+                                tutorials.AdvanceStep()
+                            );
                         }
                     },
                     OnDismissed = step4Subscription.Release,
                 },
-
                 // Step 6: Change the value (auto-change if default)
                 new TutorialStep
                 {
@@ -168,27 +196,36 @@ public static class TimelineBasicsTutorial
                     Title = TutorialStrings.Tutorial_SceneEdit_Step6_Title,
                     Content = TutorialStrings.Tutorial_SceneEdit_Step6_Content,
                     PreferredPlacement = TutorialStepPlacement.Bottom,
-                    TargetElements = [new TargetElementDefinition { ElementResolver = () => FindWidthPropertyEditor(window), IsPrimary = true }],
+                    TargetElements =
+                    [
+                        new TargetElementDefinition
+                        {
+                            ElementResolver = () => FindWidthPropertyEditor(window),
+                            IsPrimary = true,
+                        },
+                    ],
                     OnDismissed = () =>
                     {
                         EditViewModel? editVm = window.Editor;
-                        if (editVm == null) return;
+                        if (editVm == null)
+                            return;
 
                         Element? element = TutorialHelpers.FindElementWithObject<EllipseShape>(editVm.Scene);
                         EllipseShape? ellipseOp = TutorialHelpers.GetObject<EllipseShape>(element);
                         if (ellipseOp != null)
                         {
                             IProperty<float> widthProp = ellipseOp.Width;
-                            if (widthProp.GetKeyFrameAnimation() is KeyFrameAnimation<float> animation
-                                && animation.KeyFrames.LastOrDefault() is { Value: <= 100f } lastKeyFrame)
+                            if (
+                                widthProp.GetKeyFrameAnimation() is KeyFrameAnimation<float> animation
+                                && animation.KeyFrames.LastOrDefault() is { Value: <= 100f } lastKeyFrame
+                            )
                             {
                                 lastKeyFrame.Value = 300f;
                                 editVm.HistoryManager.Commit(CommandNames.EditKeyFrame);
                             }
                         }
-                    }
+                    },
                 },
-
                 // Step 7: Highlight the Player and prompt to play
                 new TutorialStep
                 {
@@ -204,7 +241,6 @@ public static class TimelineBasicsTutorial
                         TutorialHelpers.PrepareForPlayback(editVm, element);
                     },
                 },
-
                 // Step 8: Completion
                 new TutorialStep
                 {
@@ -213,10 +249,10 @@ public static class TimelineBasicsTutorial
                     Content = TutorialStrings.Tutorial_SceneEdit_Step8_Content,
                     PreferredPlacement = TutorialStepPlacement.Center,
                 },
-            ]
+            ],
         };
     }
 
-    private static Control? FindWidthPropertyEditor(TutorialWindow window)
-        => TutorialHelpers.FindFloatEditor<EllipseShape>(window, nameof(EllipseShape.Width));
+    private static Control? FindWidthPropertyEditor(TutorialWindow window) =>
+        TutorialHelpers.FindFloatEditor<EllipseShape>(window, nameof(EllipseShape.Width));
 }

@@ -26,11 +26,20 @@ internal sealed class LibraryThumbnailSet : IDisposable
 
     private readonly ILogger _logger = Log.CreateLogger<LibraryThumbnailSet>();
     private readonly Func<CancellationToken, Task<LibraryThumbnailSubject?>>? _capture;
-    private readonly Func<Type, Func<object>?, LibraryThumbnailSubject?, bool, CancellationToken, Task<LibraryThumbnailSheet?>> _render;
+    private readonly Func<
+        Type,
+        Func<object>?,
+        LibraryThumbnailSubject?,
+        bool,
+        CancellationToken,
+        Task<LibraryThumbnailSheet?>
+    > _render;
     private readonly Dictionary<object, LibraryThumbnailSource> _sources = [];
     private readonly List<LibraryThumbnailSource> _queue = [];
+
     // Least recently played first.
     private readonly List<LibraryThumbnailSource> _idleSheets = [];
+
     // Content captured before a refresh, removed once no drawing reads it.
     private readonly List<Task<LibraryThumbnailSubject?>> _retired = [];
     private readonly CancellationTokenSource _lifetime = new();
@@ -44,21 +53,31 @@ internal sealed class LibraryThumbnailSet : IDisposable
     /// <param name="capture">
     /// Captures the content the thumbnails show types on, or is <see langword="null"/> to show them on the samples.
     /// </param>
-    public LibraryThumbnailSet(SceneRenderServices renderServices, Func<CancellationToken, Task<LibraryThumbnailSubject?>>? capture)
-        : this(capture, CreateRenderCallback(renderServices))
-    {
-    }
+    public LibraryThumbnailSet(
+        SceneRenderServices renderServices,
+        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? capture
+    )
+        : this(capture, CreateRenderCallback(renderServices)) { }
 
     internal LibraryThumbnailSet(
         Func<CancellationToken, Task<LibraryThumbnailSubject?>>? capture,
-        Func<Type, LibraryThumbnailSubject?, bool, CancellationToken, Task<LibraryThumbnailSheet?>> render)
-        : this(capture, (type, _, subject, stillOnly, cancellationToken) => render(type, subject, stillOnly, cancellationToken))
-    {
-    }
+        Func<Type, LibraryThumbnailSubject?, bool, CancellationToken, Task<LibraryThumbnailSheet?>> render
+    )
+        : this(capture, (type, _, subject, stillOnly, cancellationToken) =>
+            render(type, subject, stillOnly, cancellationToken)
+        ) { }
 
     internal LibraryThumbnailSet(
         Func<CancellationToken, Task<LibraryThumbnailSubject?>>? capture,
-        Func<Type, Func<object>?, LibraryThumbnailSubject?, bool, CancellationToken, Task<LibraryThumbnailSheet?>> render)
+        Func<
+            Type,
+            Func<object>?,
+            LibraryThumbnailSubject?,
+            bool,
+            CancellationToken,
+            Task<LibraryThumbnailSheet?>
+        > render
+    )
     {
         _capture = capture;
         _render = render;
@@ -68,12 +87,26 @@ internal sealed class LibraryThumbnailSet : IDisposable
         TypeUnloadNotifier.TypesUnloading += _onTypesUnloading;
     }
 
-    private static Func<Type, Func<object>?, LibraryThumbnailSubject?, bool, CancellationToken, Task<LibraryThumbnailSheet?>> CreateRenderCallback(SceneRenderServices renderServices)
+    private static Func<
+        Type,
+        Func<object>?,
+        LibraryThumbnailSubject?,
+        bool,
+        CancellationToken,
+        Task<LibraryThumbnailSheet?>
+    > CreateRenderCallback(SceneRenderServices renderServices)
     {
         ArgumentNullException.ThrowIfNull(renderServices);
 
-        return (type, instanceFactory, subject, stillOnly, cancellationToken) => LibraryThumbnailRenderer.RenderAsync(
-            renderServices, type, subject, stillOnly, cancellationToken: cancellationToken, createInstance: instanceFactory);
+        return (type, instanceFactory, subject, stillOnly, cancellationToken) =>
+            LibraryThumbnailRenderer.RenderAsync(
+                renderServices,
+                type,
+                subject,
+                stillOnly,
+                cancellationToken: cancellationToken,
+                createInstance: instanceFactory
+            );
     }
 
     // Completes once nothing is left to draw, for tests.
@@ -139,10 +172,12 @@ internal sealed class LibraryThumbnailSet : IDisposable
             if (_disposed)
                 return;
 
-            foreach (object key in _sources.Keys
-                         .OfType<SingleTypeLibraryItem>()
-                         .Where(item => !current.Contains(item))
-                         .ToArray())
+            foreach (
+                object key in _sources
+                    .Keys.OfType<SingleTypeLibraryItem>()
+                    .Where(item => !current.Contains(item))
+                    .ToArray()
+            )
             {
                 if (_sources.Remove(key, out LibraryThumbnailSource? source))
                     released = [.. released, source];
@@ -266,7 +301,12 @@ internal sealed class LibraryThumbnailSet : IDisposable
         {
             LibraryThumbnailSubject? subject = await GetSubjectAsync();
             LibraryThumbnailSheet? sheet = await _render(
-                type, source.InstanceFactory, subject, !withFrames, cancellationToken);
+                type,
+                source.InstanceFactory,
+                subject,
+                !withFrames,
+                cancellationToken
+            );
             if (sheet == null)
             {
                 source.SetFailed(generation);
@@ -305,7 +345,10 @@ internal sealed class LibraryThumbnailSet : IDisposable
 
     // Content that cannot be captured leaves the thumbnails on the samples.
     internal static async Task<LibraryThumbnailSubject?> CaptureAsync(
-        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? capture, ILogger logger, CancellationToken cancellationToken)
+        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? capture,
+        ILogger logger,
+        CancellationToken cancellationToken
+    )
     {
         if (capture == null)
             return null;
@@ -366,10 +409,9 @@ internal sealed class LibraryThumbnailSet : IDisposable
         LibraryThumbnailSource[] released = [];
         lock (_sources)
         {
-            foreach (object key in _sources
-                         .Where(pair => types.Contains(pair.Value.Type))
-                         .Select(pair => pair.Key)
-                         .ToArray())
+            foreach (
+                object key in _sources.Where(pair => types.Contains(pair.Value.Type)).Select(pair => pair.Key).ToArray()
+            )
             {
                 if (_sources.Remove(key, out LibraryThumbnailSource? source))
                 {

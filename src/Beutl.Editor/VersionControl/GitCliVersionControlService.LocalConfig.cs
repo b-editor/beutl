@@ -9,29 +9,23 @@ internal sealed partial class GitCliVersionControlService
             async () =>
             {
                 RepositoryInfo repository = GetRepository();
-                IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken)
-                    .ConfigureAwait(false);
-                return await GetIdentityCoreAsync(repository, runner, cancellationToken)
-                    .ConfigureAwait(false);
+                IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
+                return await GetIdentityCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false);
             },
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     private static async Task<GitIdentity?> GetIdentityCoreAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        string? name = await TryGetConfigValueAsync(
-            repository,
-            runner,
-            "user.name",
-            cancellationToken).ConfigureAwait(false);
-        string? email = await TryGetConfigValueAsync(
-            repository,
-            runner,
-            "user.email",
-            cancellationToken).ConfigureAwait(false);
+        string? name = await TryGetConfigValueAsync(repository, runner, "user.name", cancellationToken)
+            .ConfigureAwait(false);
+        string? email = await TryGetConfigValueAsync(repository, runner, "user.email", cancellationToken)
+            .ConfigureAwait(false);
         return string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email)
             ? null
             : new GitIdentity(name, email);
@@ -43,18 +37,25 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         GitIdentity identity,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        await runner.RunAsync(
-            repository,
-            ["config", "--local", "--replace-all", "user.name", identity.Name],
-            GitCommandOptions.Local,
-            cancellationToken).ConfigureAwait(false);
-        await runner.RunAsync(
-            repository,
-            ["config", "--local", "--replace-all", "user.email", identity.Email],
-            GitCommandOptions.Local,
-            cancellationToken).ConfigureAwait(false);
+        await runner
+            .RunAsync(
+                repository,
+                ["config", "--local", "--replace-all", "user.name", identity.Name],
+                GitCommandOptions.Local,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        await runner
+            .RunAsync(
+                repository,
+                ["config", "--local", "--replace-all", "user.email", identity.Email],
+                GitCommandOptions.Local,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
     }
 
     private static void ValidateIdentity(GitIdentity identity)
@@ -67,13 +68,10 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         string key,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        string? value = await TryGetConfigValueAsync(
-            repository,
-            runner,
-            key,
-            cancellationToken).ConfigureAwait(false);
+        string? value = await TryGetConfigValueAsync(repository, runner, key, cancellationToken).ConfigureAwait(false);
         return bool.TryParse(value, out bool parsed) && parsed;
     }
 
@@ -82,13 +80,12 @@ internal sealed partial class GitCliVersionControlService
         IGitCliRunner runner,
         string key,
         string value,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        await runner.RunAsync(
-            repository,
-            ["config", "--local", key, value],
-            GitCommandOptions.Local,
-            cancellationToken).ConfigureAwait(false);
+        await runner
+            .RunAsync(repository, ["config", "--local", key, value], GitCommandOptions.Local, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static async Task<string?> TryGetConfigValueAsync(
@@ -96,15 +93,19 @@ internal sealed partial class GitCliVersionControlService
         IGitCliRunner runner,
         string key,
         CancellationToken cancellationToken,
-        bool asBoolean = false)
+        bool asBoolean = false
+    )
     {
         try
         {
-            GitCommandResult result = await runner.RunAsync(
-                repository,
-                asBoolean ? ["config", "--type=bool", "--get", key] : ["config", "--get", key],
-                GitCommandOptions.Local,
-                cancellationToken).ConfigureAwait(false);
+            GitCommandResult result = await runner
+                .RunAsync(
+                    repository,
+                    asBoolean ? ["config", "--type=bool", "--get", key] : ["config", "--get", key],
+                    GitCommandOptions.Local,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             string value = result.Stdout.Trim();
             return string.IsNullOrEmpty(value) ? null : value;
         }

@@ -66,7 +66,8 @@ public sealed class ConfiguredLibraryItemTests
             "Needle preset",
             "First configured preset",
             firstId,
-            () => new Blur { Sigma = { Value = new Beutl.Graphics.Size(12, 12) } });
+            () => new Blur { Sigma = { Value = new Beutl.Graphics.Size(12, 12) } }
+        );
         try
         {
             await tab.Search("Needle", CancellationToken.None);
@@ -76,14 +77,18 @@ public sealed class ConfiguredLibraryItemTests
             try
             {
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
-                    tab.SearchResult.Any(item => item.DisplayName == "Needle preset"));
+                    tab.SearchResult.Any(item => item.DisplayName == "Needle preset")
+                );
 
                 LibraryItemViewModel listed = tab.LibraryItems.Single(item => item.DisplayName == "Needle preset");
                 Assert.Multiple(() =>
                 {
                     Assert.That(listed.LibraryItemId, Is.EqualTo(id));
-                    Assert.That(listed.TryDragDrop().Any(binding => binding.Item2 == typeof(Blur)), Is.True,
-                        "A configured item is draggable like any other.");
+                    Assert.That(
+                        listed.TryDragDrop().Any(binding => binding.Item2 == typeof(Blur)),
+                        Is.True,
+                        "A configured item is draggable like any other."
+                    );
                     Assert.That(tab.AllItems, Has.Member(listed));
                     Assert.That(tab.SearchResult, Has.Member(listed));
                     Assert.That(tab.EffectSections.Last().Items.Select(tile => tile.Type), Does.Contain(typeof(Blur)));
@@ -93,14 +98,20 @@ public sealed class ConfiguredLibraryItemTests
                     Assert.Multiple(() =>
                     {
                         Assert.That(dragData, Is.Not.Null);
-                        Assert.That(dragData!.TryGetValue(BeutlDataFormats.FilterEffect),
-                            Is.EqualTo(TypeFormat.ToString(typeof(Blur))));
+                        Assert.That(
+                            dragData!.TryGetValue(BeutlDataFormats.FilterEffect),
+                            Is.EqualTo(TypeFormat.ToString(typeof(Blur)))
+                        );
                         Assert.That(dragData!.TryGetValue(BeutlDataFormats.LibraryItemId), Is.EqualTo(id));
                     });
                 }
 
                 var picker = new SelectLibraryItemDialogViewModel(
-                    TestShell.FontManager, library, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
+                    TestShell.FontManager,
+                    library,
+                    KnownLibraryItemFormats.FilterEffect,
+                    typeof(FilterEffect)
+                );
                 try
                 {
                     await picker.SearchTask;
@@ -117,8 +128,10 @@ public sealed class ConfiguredLibraryItemTests
                     {
                         Assert.That(picker.Items[0].DisplayName, Is.EqualTo("Needle preset"));
                         Assert.That(picker.Items[0].IsPinned, Is.True);
-                        Assert.That(JsonSerializer.Deserialize<string[]>(Preferences.Default.Get(PinnedItemsKey, "[]")),
-                            Does.Contain(id));
+                        Assert.That(
+                            JsonSerializer.Deserialize<string[]>(Preferences.Default.Get(PinnedItemsKey, "[]")),
+                            Does.Contain(id)
+                        );
                     });
                 }
                 finally
@@ -132,17 +145,23 @@ public sealed class ConfiguredLibraryItemTests
                     replacedName,
                     "Replacement configured preset",
                     id,
-                    () => new Blur { Sigma = { Value = new Beutl.Graphics.Size(24, 24) } });
+                    () => new Blur { Sigma = { Value = new Beutl.Graphics.Size(24, 24) } }
+                );
                 registration.Replace([replacement]);
 
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
                     tab.LibraryItems.Any(item => item.DisplayName == replacedName)
                     && tab.LibraryItems.All(item => item.DisplayName != "Needle preset")
                     && tab.SearchResult.Any(item => item.DisplayName == replacedName)
-                    && tab.SearchResult.All(item => item.DisplayName != "Needle preset"));
+                    && tab.SearchResult.All(item => item.DisplayName != "Needle preset")
+                );
 
                 var reopened = new SelectLibraryItemDialogViewModel(
-                    TestShell.FontManager, library, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
+                    TestShell.FontManager,
+                    library,
+                    KnownLibraryItemFormats.FilterEffect,
+                    typeof(FilterEffect)
+                );
                 try
                 {
                     await reopened.SearchTask;
@@ -150,7 +169,11 @@ public sealed class ConfiguredLibraryItemTests
                     Assert.Multiple(() =>
                     {
                         Assert.That(row.UserData, Is.SameAs(replacement));
-                        Assert.That(row.IsPinned, Is.True, "The stable id keeps a configured item pinned across replacement.");
+                        Assert.That(
+                            row.IsPinned,
+                            Is.True,
+                            "The stable id keeps a configured item pinned across replacement."
+                        );
                     });
                 }
                 finally
@@ -161,7 +184,8 @@ public sealed class ConfiguredLibraryItemTests
                 registration.Remove();
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
                     tab.LibraryItems.All(item => item.DisplayName != replacedName)
-                    && tab.SearchResult.All(item => item.DisplayName != replacedName));
+                    && tab.SearchResult.All(item => item.DisplayName != replacedName)
+                );
             }
             finally
             {
@@ -170,11 +194,15 @@ public sealed class ConfiguredLibraryItemTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(library.Items.OfType<SingleTypeLibraryItem>().Select(item => item.DisplayName),
-                    Is.EqualTo(new[] { "Built in blur" }));
+                Assert.That(
+                    library.Items.OfType<SingleTypeLibraryItem>().Select(item => item.DisplayName),
+                    Is.EqualTo(new[] { "Built in blur" })
+                );
                 Assert.That(library.FindItem(id), Is.Null);
-                Assert.That(tab.LibraryItems.OfType<LibraryItemViewModel>().Any(item => item.LibraryItemId == id),
-                    Is.False);
+                Assert.That(
+                    tab.LibraryItems.OfType<LibraryItemViewModel>().Any(item => item.LibraryItemId == id),
+                    Is.False
+                );
             });
         }
         finally
@@ -189,11 +217,16 @@ public sealed class ConfiguredLibraryItemTests
         const string format = "Beutl.HeadlessUITests.ConfiguredOnlyProbe";
         const string id = "Beutl.HeadlessUITests.ConfiguredOnlyProbe.Item";
         using var library = new LibraryService();
-        var item = new SingleTypeLibraryItem(
-            format, typeof(ConfiguredOnlyProbe), "Configured only", null, id, () => new ConfiguredOnlyProbe(42));
+        var item = new SingleTypeLibraryItem(format, typeof(ConfiguredOnlyProbe), "Configured only", null, id, () =>
+            new ConfiguredOnlyProbe(42)
+        );
         using var registration = library.RegisterItems([item]);
         var picker = new SelectLibraryItemDialogViewModel(
-            TestShell.FontManager, library, format, typeof(ConfiguredOnlyProbe));
+            TestShell.FontManager,
+            library,
+            format,
+            typeof(ConfiguredOnlyProbe)
+        );
         using var showAll = picker.ShowAll;
         using var searchText = picker.SearchText;
         try
@@ -226,19 +259,32 @@ public sealed class ConfiguredLibraryItemTests
             "Configured pick",
             null,
             id,
-            () => new Blur { Sigma = { Value = new Beutl.Graphics.Size(12, 34) } });
+            () => new Blur { Sigma = { Value = new Beutl.Graphics.Size(12, 34) } }
+        );
         using var registration = library.RegisterItems([item]);
         var host = new Button { Content = "Pick" };
-        var window = new Window { Content = host, Width = 320, Height = 480 };
+        var window = new Window
+        {
+            Content = host,
+            Width = 320,
+            Height = 480,
+        };
         var picker = new SelectLibraryItemDialogViewModel(
-            TestShell.FontManager, library, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
+            TestShell.FontManager,
+            library,
+            KnownLibraryItemFormats.FilterEffect,
+            typeof(FilterEffect)
+        );
         using var showAll = picker.ShowAll;
         using var searchText = picker.SearchText;
         try
         {
             window.Show();
             Task<object?> picked = LibraryItemPickerHelper.ShowAsync(
-                host, picker, KnownLibraryItemFormats.FilterEffect);
+                host,
+                picker,
+                KnownLibraryItemFormats.FilterEffect
+            );
             await picker.SearchTask;
             HeadlessTestHelpers.Render(3);
             var presenter = window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
@@ -270,17 +316,25 @@ public sealed class ConfiguredLibraryItemTests
             "Wide rect",
             null,
             id,
-            () => new RectShape { Width = { Value = 321 }, Height = { Value = 123 } });
+            () => new RectShape { Width = { Value = 321 }, Height = { Value = 123 } }
+        );
         using var registration = TestShell.Library.RegisterItems([item]);
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             Panel timelinePanel = view.FindControl<Panel>("TimelinePanel")!;
             using var transfer = new DataTransfer();
-            transfer.Add(DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(RectShape))));
+            transfer.Add(
+                DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(RectShape)))
+            );
             transfer.Add(DataTransferItem.Create(BeutlDataFormats.LibraryItemId, id));
             var dropPoint = new Point(180, timeline.CalculateLayerTop(3) + 5);
             int undoCount = editor.HistoryManager.UndoCount;
@@ -321,7 +375,12 @@ public sealed class ConfiguredLibraryItemTests
         var view = new PlayerView { DataContext = editor.Player };
         view.image.Width = frameSize.Width;
         view.image.Height = frameSize.Height;
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         const string id = "Beutl.HeadlessUITests.Configured.PlayerRect";
         var item = new SingleTypeLibraryItem(
             KnownLibraryItemFormats.EngineObject,
@@ -329,7 +388,8 @@ public sealed class ConfiguredLibraryItemTests
             "Player rect",
             null,
             id,
-            () => new RectShape { Width = { Value = 210 }, Height = { Value = 99 } });
+            () => new RectShape { Width = { Value = 210 }, Height = { Value = 99 } }
+        );
         using var registration = TestShell.Library.RegisterItems([item]);
         try
         {
@@ -340,7 +400,9 @@ public sealed class ConfiguredLibraryItemTests
             view.image.Measure(previewSize);
             view.image.Arrange(new Rect(previewSize));
             using var transfer = new DataTransfer();
-            transfer.Add(DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(RectShape))));
+            transfer.Add(
+                DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(RectShape)))
+            );
             transfer.Add(DataTransferItem.Create(BeutlDataFormats.LibraryItemId, id));
             var dropPoint = new Point(frameSize.Width / 2.0 + 30, frameSize.Height / 2.0 - 40);
             var args = new DragEventArgs(DragDrop.DropEvent, transfer, view.image, dropPoint, KeyModifiers.None);
@@ -368,12 +430,18 @@ public sealed class ConfiguredLibraryItemTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public async Task A_configured_engine_object_dropped_on_the_element_property_tab_keeps_its_settings(bool insertAtObject)
+    public async Task A_configured_engine_object_dropped_on_the_element_property_tab_keeps_its_settings(
+        bool insertAtObject
+    )
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("configured-property-drop");
         ElementAddResult result = await TestShell.AddElementAsync(
-            editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(2));
+            editor,
+            () => new RectShape(),
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2)
+        );
         Element element = result.Elements.Single();
         using var model = new ElementPropertyTabViewModel(editor);
         model.Element.Value = element;
@@ -385,7 +453,8 @@ public sealed class ConfiguredLibraryItemTests
             "Property rect",
             null,
             id,
-            () => new RectShape { Width = { Value = 77 }, Height = { Value = 55 } });
+            () => new RectShape { Width = { Value = 77 }, Height = { Value = 55 } }
+        );
         using var registration = TestShell.Library.RegisterItems([item]);
         Control target = insertAtObject
             ? new EngineObjectPropertyView { DataContext = model.Items.Single() }
@@ -422,13 +491,19 @@ public sealed class ConfiguredLibraryItemTests
             "Configured blur",
             null,
             id,
-            () => new Blur { Sigma = { Value = new Beutl.Graphics.Size(12, 34) } });
+            () => new Blur { Sigma = { Value = new Beutl.Graphics.Size(12, 34) } }
+        );
         using var registration = library.RegisterItems([item]);
         var shape = new RectShape();
         using var history = new HistoryScope(shape);
         using FilterEffectEditorViewModel viewModel = FilterViewModel(shape, history, library);
         var editor = new FilterEffectEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -457,10 +532,13 @@ public sealed class ConfiguredLibraryItemTests
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("configured-transition-drop");
+        await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(2));
         await TestShell.AddElementAsync(
-            editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(2));
-        await TestShell.AddElementAsync(
-            editor, () => new RectShape(), MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
+            editor,
+            () => new RectShape(),
+            MediaTime.FromSeconds(2),
+            MediaTime.FromSeconds(2)
+        );
         TimelineTabViewModel timeline = editor.FindToolTab<TimelineTabViewModel>()!;
         const string id = "Beutl.HeadlessUITests.Configured.HoldFade";
         var item = new SingleTypeLibraryItem(
@@ -469,10 +547,16 @@ public sealed class ConfiguredLibraryItemTests
             "Hold fade",
             null,
             id,
-            () => new FadeTransition { Easing = { Value = new HoldEasing() } });
+            () => new FadeTransition { Easing = { Value = new HoldEasing() } }
+        );
         using var registration = TestShell.Library.RegisterItems([item]);
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -481,8 +565,9 @@ public sealed class ConfiguredLibraryItemTests
             float scale = timeline.Options.Value.Scale;
             double y = timeline.CalculateLayerTop(0) + FrameNumberHelper.LayerHeight / 2;
             using var transfer = new DataTransfer();
-            transfer.Add(DataTransferItem.Create(
-                BeutlDataFormats.ClipTransition, TypeFormat.ToString(typeof(FadeTransition))));
+            transfer.Add(
+                DataTransferItem.Create(BeutlDataFormats.ClipTransition, TypeFormat.ToString(typeof(FadeTransition)))
+            );
             transfer.Add(DataTransferItem.Create(BeutlDataFormats.LibraryItemId, id));
             var point = new Point(MediaTime.FromSeconds(2).TimeToPixel(scale), y);
             var args = new DragEventArgs(DragDrop.DropEvent, transfer, timelinePanel, point, KeyModifiers.None);
@@ -491,8 +576,7 @@ public sealed class ConfiguredLibraryItemTests
             HeadlessTestHelpers.Settle(3);
 
             Element outgoing = editor.Scene.Children.Single(element => element.Start.Value == MediaTime.Zero);
-            Element incoming = editor.Scene.Children.Single(
-                element => element.Start.Value == MediaTime.FromSeconds(2));
+            Element incoming = editor.Scene.Children.Single(element => element.Start.Value == MediaTime.FromSeconds(2));
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(args.Handled, Is.True);
@@ -511,28 +595,34 @@ public sealed class ConfiguredLibraryItemTests
     }
 
     private static FilterEffectEditorViewModel FilterViewModel(
-        RectShape shape, HistoryScope history, Beutl.Services.LibraryService library)
+        RectShape shape,
+        HistoryScope history,
+        Beutl.Services.LibraryService library
+    )
     {
         var viewModel = new FilterEffectEditorViewModel(
-            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape));
-        viewModel.Accept(new ServiceVisitor(
-            (typeof(HistoryManager), history.History),
-            (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-            (typeof(Beutl.Api.Services.ExtensionProvider), TestShell.Extensions),
-            (typeof(LibraryService), library)));
+            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape)
+        );
+        viewModel.Accept(
+            new ServiceVisitor(
+                (typeof(HistoryManager), history.History),
+                (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+                (typeof(Beutl.Api.Services.ExtensionProvider), TestShell.Extensions),
+                (typeof(LibraryService), library)
+            )
+        );
         return viewModel;
     }
 
-    private static async Task<Element> RaiseDropAndWaitForElement(
-        Scene scene,
-        Control target,
-        DragEventArgs args)
+    private static async Task<Element> RaiseDropAndWaitForElement(Scene scene, Control target, DragEventArgs args)
     {
         var completion = new TaskCompletionSource<Element>(TaskCreationOptions.RunContinuationsAsynchronously);
         NotifyCollectionChangedEventHandler handler = (_, eventArgs) =>
         {
-            if (eventArgs.Action != NotifyCollectionChangedAction.Add
-                || eventArgs.NewItems?.OfType<Element>().FirstOrDefault() is not { } element)
+            if (
+                eventArgs.Action != NotifyCollectionChangedAction.Add
+                || eventArgs.NewItems?.OfType<Element>().FirstOrDefault() is not { } element
+            )
             {
                 return;
             }

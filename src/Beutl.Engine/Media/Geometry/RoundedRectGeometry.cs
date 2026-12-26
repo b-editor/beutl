@@ -29,8 +29,17 @@ public sealed partial class RoundedRectGeometry : Geometry
 
     // https://github.com/yjb94/react-native-squircle-skia
     private static void GetPathParams(
-        float width, float height, float cornerRadius, float smoothing,
-        out float a, out float b, out float c, out float d, out float p, out float circularSectionLength)
+        float width,
+        float height,
+        float cornerRadius,
+        float smoothing,
+        out float a,
+        out float b,
+        out float c,
+        out float d,
+        out float p,
+        out float circularSectionLength
+    )
     {
         float maxRadius = MathF.Min(width, height) / 2;
         cornerRadius = MathF.Min(cornerRadius, maxRadius);
@@ -64,30 +73,47 @@ public sealed partial class RoundedRectGeometry : Geometry
         a = 2 * b;
     }
 
-    private static void ApplyTopRightCorner(float width, float height,
-        float cornerRadius, float smoothing, IGeometryContext context)
+    private static void ApplyTopRightCorner(
+        float width,
+        float height,
+        float cornerRadius,
+        float smoothing,
+        IGeometryContext context
+    )
     {
         if (cornerRadius != 0)
         {
             GetPathParams(
-                width, height, cornerRadius, smoothing,
-                out float a, out float b, out float c, out float d, out float p, out float circularSectionLength);
+                width,
+                height,
+                cornerRadius,
+                smoothing,
+                out float a,
+                out float b,
+                out float c,
+                out float d,
+                out float p,
+                out float circularSectionLength
+            );
 
             context.MoveTo(new Point(MathF.Max(width / 2, width - p), 0));
             context.CubicTo(
                 new Point(width - (p - a), 0),
                 new Point(width - (p - a - b), 0),
-                new Point(width - (p - a - b - c), d));
+                new Point(width - (p - a - b - c), d)
+            );
             context.ArcTo(
                 new Size(cornerRadius, cornerRadius),
                 0,
                 false,
                 true,
-                new Point(circularSectionLength, circularSectionLength) + context.LastPoint);
+                new Point(circularSectionLength, circularSectionLength) + context.LastPoint
+            );
             context.CubicTo(
                 new Point(width, p - a - b),
                 new Point(width, p - a),
-                new Point(width, MathF.Min(height / 2, p)));
+                new Point(width, MathF.Min(height / 2, p))
+            );
         }
         else
         {
@@ -97,30 +123,47 @@ public sealed partial class RoundedRectGeometry : Geometry
         }
     }
 
-    private static void ApplyBottomRightCorner(float width, float height,
-        float cornerRadius, float smoothing, IGeometryContext context)
+    private static void ApplyBottomRightCorner(
+        float width,
+        float height,
+        float cornerRadius,
+        float smoothing,
+        IGeometryContext context
+    )
     {
         if (cornerRadius != 0)
         {
             GetPathParams(
-                width, height, cornerRadius, smoothing,
-                out float a, out float b, out float c, out float d, out float p, out float circularSectionLength);
+                width,
+                height,
+                cornerRadius,
+                smoothing,
+                out float a,
+                out float b,
+                out float c,
+                out float d,
+                out float p,
+                out float circularSectionLength
+            );
 
             context.LineTo(new Point(width, MathF.Max(height / 2, height - p)));
             context.CubicTo(
                 new Point(width, height - (p - a)),
                 new Point(width, height - (p - a - b)),
-                new Point(width - d, height - (p - a - b - c)));
+                new Point(width - d, height - (p - a - b - c))
+            );
             context.ArcTo(
                 new Size(cornerRadius, cornerRadius),
                 0,
                 false,
                 true,
-                new Point(-circularSectionLength, circularSectionLength) + context.LastPoint);
+                new Point(-circularSectionLength, circularSectionLength) + context.LastPoint
+            );
             context.CubicTo(
                 new Point(width - (p - a - b), height),
                 new Point(width - (p - a), height),
-                new Point(MathF.Max(width / 2, width - p), height));
+                new Point(MathF.Max(width / 2, width - p), height)
+            );
         }
         else
         {
@@ -129,30 +172,47 @@ public sealed partial class RoundedRectGeometry : Geometry
         }
     }
 
-    private static void ApplyBottomLeftCorner(float width, float height,
-        float cornerRadius, float smoothing, IGeometryContext context)
+    private static void ApplyBottomLeftCorner(
+        float width,
+        float height,
+        float cornerRadius,
+        float smoothing,
+        IGeometryContext context
+    )
     {
         if (cornerRadius != 0)
         {
             GetPathParams(
-                width, height, cornerRadius, smoothing,
-                out float a, out float b, out float c, out float d, out float p, out float circularSectionLength);
+                width,
+                height,
+                cornerRadius,
+                smoothing,
+                out float a,
+                out float b,
+                out float c,
+                out float d,
+                out float p,
+                out float circularSectionLength
+            );
 
             context.LineTo(new Point(MathF.Min(width / 2, p), height));
             context.CubicTo(
                 new Point(p - a, height),
                 new Point(p - a - b, height),
-                new Point(p - a - b - c, height - d));
+                new Point(p - a - b - c, height - d)
+            );
             context.ArcTo(
                 new Size(cornerRadius, cornerRadius),
                 0,
                 false,
                 true,
-                new Point(-circularSectionLength, -circularSectionLength) + context.LastPoint);
+                new Point(-circularSectionLength, -circularSectionLength) + context.LastPoint
+            );
             context.CubicTo(
                 new Point(0, height - (p - a - b)),
                 new Point(0, height - (p - a)),
-                new Point(0, MathF.Max(height / 2, height - p)));
+                new Point(0, MathF.Max(height / 2, height - p))
+            );
         }
         else
         {
@@ -161,30 +221,39 @@ public sealed partial class RoundedRectGeometry : Geometry
         }
     }
 
-    private static void ApplyTopLeftCorner(float width, float height,
-        float cornerRadius, float smoothing, IGeometryContext context)
+    private static void ApplyTopLeftCorner(
+        float width,
+        float height,
+        float cornerRadius,
+        float smoothing,
+        IGeometryContext context
+    )
     {
         if (cornerRadius != 0)
         {
             GetPathParams(
-                width, height, cornerRadius, smoothing,
-                out float a, out float b, out float c, out float d, out float p, out float circularSectionLength);
+                width,
+                height,
+                cornerRadius,
+                smoothing,
+                out float a,
+                out float b,
+                out float c,
+                out float d,
+                out float p,
+                out float circularSectionLength
+            );
 
             context.LineTo(new Point(0, MathF.Min(height / 2, p)));
-            context.CubicTo(
-                new Point(0, p - a),
-                new Point(0, p - a - b),
-                new Point(d, p - a - b - c));
+            context.CubicTo(new Point(0, p - a), new Point(0, p - a - b), new Point(d, p - a - b - c));
             context.ArcTo(
                 new Size(cornerRadius, cornerRadius),
                 0,
                 false,
                 true,
-                new Point(circularSectionLength, -circularSectionLength) + context.LastPoint);
-            context.CubicTo(
-                new Point(p - a - b, 0),
-                new Point(p - a, 0),
-                new Point(MathF.Min(width / 2, p), 0));
+                new Point(circularSectionLength, -circularSectionLength) + context.LastPoint
+            );
+            context.CubicTo(new Point(p - a - b, 0), new Point(p - a, 0), new Point(MathF.Min(width / 2, p), 0));
         }
         else
         {
@@ -215,14 +284,10 @@ public sealed partial class RoundedRectGeometry : Geometry
             float bottomLeft = Math.Clamp(cornerRadius.BottomLeft, 0, maxRadius);
             float smoothing = Smoothing / 100;
 
-            ApplyTopRightCorner(
-                width, height, topRight, smoothing, context);
-            ApplyBottomRightCorner(
-                width, height, bottomRight, smoothing, context);
-            ApplyBottomLeftCorner(
-                width, height, bottomLeft, smoothing, context);
-            ApplyTopLeftCorner(
-                width, height, topLeft, smoothing, context);
+            ApplyTopRightCorner(width, height, topRight, smoothing, context);
+            ApplyBottomRightCorner(width, height, bottomRight, smoothing, context);
+            ApplyBottomLeftCorner(width, height, bottomLeft, smoothing, context);
+            ApplyTopLeftCorner(width, height, topLeft, smoothing, context);
         }
     }
 }

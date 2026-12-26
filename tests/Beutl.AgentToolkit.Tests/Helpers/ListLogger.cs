@@ -8,9 +8,7 @@ internal sealed class ListLogger : ILogger
     private readonly List<string> _messages;
 
     public ListLogger()
-        : this([])
-    {
-    }
+        : this([]) { }
 
     internal ListLogger(List<string> messages) => _messages = messages;
 
@@ -28,10 +26,18 @@ internal sealed class ListLogger : ILogger
 
     public bool IsEnabled(LogLevel logLevel) => true;
 
-    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    public void Log<TState>(
+        LogLevel logLevel,
+        EventId eventId,
+        TState state,
+        Exception? exception,
+        Func<TState, Exception?, string> formatter
+    )
     {
         lock (_messages)
-            _messages.Add($"{logLevel}: {formatter(state, exception)}{(exception is null ? "" : " | " + exception.GetType().Name + ": " + exception.Message)}");
+            _messages.Add(
+                $"{logLevel}: {formatter(state, exception)}{(exception is null ? "" : " | " + exception.GetType().Name + ": " + exception.Message)}"
+            );
     }
 }
 
@@ -44,7 +50,5 @@ internal sealed class ListLoggerProvider : ILoggerProvider
 
     public ILogger CreateLogger(string categoryName) => _logger;
 
-    public void Dispose()
-    {
-    }
+    public void Dispose() { }
 }

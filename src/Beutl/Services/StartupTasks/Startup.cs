@@ -14,34 +14,52 @@ public sealed class Startup
 {
     private readonly Dictionary<Type, Lazy<StartupTask>> _tasks = [];
     private readonly BeutlApiApplication _apiApp;
+
     // Not those of the first main window, as the startup belongs to the application and some of its tasks stay.
     private readonly IServiceProvider _appServices;
+
     // Those of the first main window. Null once the startup is over, as some of its tasks stay for as long as the process
     // does, and the window can close before.
     private ProjectService? _projectService;
     private EditorService? _editorService;
     private Func<bool>? _isWindowOpen;
+
     // Opens another main window beside the first one and returns its project service, or null when none opens.
     private Func<ProjectService?>? _openWindow;
 
     public Startup(BeutlApiApplication apiApp, ProjectService projectService, EditorService editorService)
         : this(apiApp, editorService.AppServices, projectService, editorService, static () => true, static () => null)
-    {
-    }
+    { }
 
     // isWindowOpen says whether the window of the services is still open, and openWindow opens another one beside it for the
     // projects that come back after a crash, both on the UI thread.
     internal Startup(
-        BeutlApiApplication apiApp, IServiceProvider appServices, ProjectService projectService, EditorService editorService,
-        Func<bool> isWindowOpen, Func<ProjectService?> openWindow)
-        : this(apiApp, projectService, editorService,
-            appServices.GetRequiredService<GlobalConfiguration>().LastStartedVersion, isWindowOpen, appServices, openWindow)
-    {
-    }
+        BeutlApiApplication apiApp,
+        IServiceProvider appServices,
+        ProjectService projectService,
+        EditorService editorService,
+        Func<bool> isWindowOpen,
+        Func<ProjectService?> openWindow
+    )
+        : this(
+            apiApp,
+            projectService,
+            editorService,
+            appServices.GetRequiredService<GlobalConfiguration>().LastStartedVersion,
+            isWindowOpen,
+            appServices,
+            openWindow
+        ) { }
 
     internal Startup(
-        BeutlApiApplication apiApp, ProjectService projectService, EditorService editorService, string lastStartedVersion,
-        Func<bool>? isWindowOpen = null, IServiceProvider? appServices = null, Func<ProjectService?>? openWindow = null)
+        BeutlApiApplication apiApp,
+        ProjectService projectService,
+        EditorService editorService,
+        string lastStartedVersion,
+        Func<bool>? isWindowOpen = null,
+        IServiceProvider? appServices = null,
+        Func<ProjectService?>? openWindow = null
+    )
     {
         _apiApp = apiApp;
         _appServices = appServices ?? editorService.AppServices;
@@ -49,7 +67,9 @@ public sealed class Startup
         _editorService = editorService;
         _isWindowOpen = isWindowOpen ?? (static () => true);
         _openWindow = openWindow ?? (static () => null);
-        IsAppUpgrade = NuGetVersion.TryParse(lastStartedVersion, out var previous) && NuGetVersion.Parse(BeutlApplication.Version) > previous;
+        IsAppUpgrade =
+            NuGetVersion.TryParse(lastStartedVersion, out var previous)
+            && NuGetVersion.Parse(BeutlApplication.Version) > previous;
         Initialize();
     }
 
@@ -79,10 +99,12 @@ public sealed class Startup
     }
 
     // For the startup tasks, while they run.
-    internal PackageOperationHandler CreatePackageOperations() => new(_apiApp, _editorService!, _projectService!, Notifications);
+    internal PackageOperationHandler CreatePackageOperations() =>
+        new(_apiApp, _editorService!, _projectService!, Notifications);
 
     // What a notification about packages opens, over the window used last when the user clicks.
-    internal void OpenExtensionsLibrary() => _appServices.GetService<AppRuntime>()?.OpenExtensionsLibrary(checkUpdates: true);
+    internal void OpenExtensionsLibrary() =>
+        _appServices.GetService<AppRuntime>()?.OpenExtensionsLibrary(checkUpdates: true);
 
     public async Task WaitLoadingExtensions()
     {
@@ -104,18 +126,23 @@ public sealed class Startup
     private void RegisterAll()
     {
         Register(() => new AuthenticationTask(_apiApp, Notifications));
-        Register(() => new SettingsSyncTask(
-            GetTask<AuthenticationTask>(),
-            _appServices.GetService<SettingsSyncService>()));
-        Register(() => new ResolvePackageDependenciesTask(
-            _apiApp.GetResource<InstalledPackageRepository>(),
-            _apiApp.GetResource<PackageInstaller>()));
+        Register(() =>
+            new SettingsSyncTask(GetTask<AuthenticationTask>(), _appServices.GetService<SettingsSyncService>())
+        );
+        Register(() =>
+            new ResolvePackageDependenciesTask(
+                _apiApp.GetResource<InstalledPackageRepository>(),
+                _apiApp.GetResource<PackageInstaller>()
+            )
+        );
         Register(() => new CrashRecoveryPromptTask(Configuration.ViewConfig));
-        Register(() => new LoadInstalledExtensionTask(
-            _apiApp.GetResource<PackageManager>(), this));
-        Register(() => new LoadPrimitiveExtensionTask(
-            _apiApp.GetResource<PackageManager>(),
-            _appServices.GetRequiredService<ITutorialService>()));
+        Register(() => new LoadInstalledExtensionTask(_apiApp.GetResource<PackageManager>(), this));
+        Register(() =>
+            new LoadPrimitiveExtensionTask(
+                _apiApp.GetResource<PackageManager>(),
+                _appServices.GetRequiredService<ITutorialService>()
+            )
+        );
         Register(() => new LoadSideloadExtensionTask(_apiApp.GetResource<PackageManager>(), this));
         Register(() => new LoadDevelopmentExtensionTask(_apiApp.GetResource<PackageManager>(), this));
         Register(() => new InstallComponentsTask(this, _appServices.GetRequiredService<RuntimeComponentManager>()));

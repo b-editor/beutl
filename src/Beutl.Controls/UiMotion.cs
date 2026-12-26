@@ -68,15 +68,19 @@ public static partial class UiMotion
         }
 
         TimeSpan? start = null;
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (IsCurrent(target, run))
-                topLevel.RequestAnimationFrame(Frame);
-        }, DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (IsCurrent(target, run))
+                    topLevel.RequestAnimationFrame(Frame);
+            },
+            DispatcherPriority.Loaded
+        );
 
         void Frame(TimeSpan now)
         {
-            if (!IsCurrent(target, run)) return;
+            if (!IsCurrent(target, run))
+                return;
             start ??= now;
             double progress = Math.Clamp((now - start.Value) / duration, 0, 1);
             if (progress >= 1)
@@ -168,25 +172,39 @@ public static partial class UiMotion
 
     // Fades the target in while growing gently into place. A target with a transform of its own, or where motion is
     // reduced, only fades.
-    public static void Pop(Visual target, TimeSpan duration, double startScale = PopStartScale, Action? completed = null)
+    public static void Pop(
+        Visual target,
+        TimeSpan duration,
+        double startScale = PopStartScale,
+        Action? completed = null
+    )
     {
         Cancel(target);
-        ScaleTransform? grow = target.RenderTransform is null && !IsReduced(target)
-            ? new ScaleTransform(startScale, startScale)
-            : null;
-        Fade(target, 0, 1, duration, grow, (transform, progress) =>
-        {
-            double scale = startScale + ((1 - startScale) * progress);
-            transform.ScaleX = scale;
-            transform.ScaleY = scale;
-        }, completed);
+        ScaleTransform? grow =
+            target.RenderTransform is null && !IsReduced(target) ? new ScaleTransform(startScale, startScale) : null;
+        Fade(
+            target,
+            0,
+            1,
+            duration,
+            grow,
+            (transform, progress) =>
+            {
+                double scale = startScale + ((1 - startScale) * progress);
+                transform.ScaleX = scale;
+                transform.ScaleY = scale;
+            },
+            completed
+        );
     }
 
     // Where a reveal or a leave has brought the target, which ends there.
     private static Vector TakeOffset(Visual target)
     {
-        Vector offset = s_transforms.TryGetValue(target, out Transform? transform)
-            && transform is TranslateTransform move && ReferenceEquals(target.RenderTransform, move)
+        Vector offset =
+            s_transforms.TryGetValue(target, out Transform? transform)
+            && transform is TranslateTransform move
+            && ReferenceEquals(target.RenderTransform, move)
                 ? new Vector(move.X, move.Y)
                 : default;
         Cancel(target);
@@ -194,39 +212,67 @@ public static partial class UiMotion
     }
 
     private static void Move(
-        Visual target, Vector from, Vector to, double fromOpacity, double toOpacity, TimeSpan duration, Action? completed)
+        Visual target,
+        Vector from,
+        Vector to,
+        double fromOpacity,
+        double toOpacity,
+        TimeSpan duration,
+        Action? completed
+    )
     {
-        TranslateTransform? slide = target.RenderTransform is null && from != to && GetSlides(target) && !IsReduced(target)
-            ? new TranslateTransform(from.X, from.Y)
-            : null;
-        Fade(target, fromOpacity, toOpacity, duration, slide, (transform, progress) =>
-        {
-            transform.X = from.X + ((to.X - from.X) * progress);
-            transform.Y = from.Y + ((to.Y - from.Y) * progress);
-        }, completed);
+        TranslateTransform? slide =
+            target.RenderTransform is null && from != to && GetSlides(target) && !IsReduced(target)
+                ? new TranslateTransform(from.X, from.Y)
+                : null;
+        Fade(
+            target,
+            fromOpacity,
+            toOpacity,
+            duration,
+            slide,
+            (transform, progress) =>
+            {
+                transform.X = from.X + ((to.X - from.X) * progress);
+                transform.Y = from.Y + ((to.Y - from.Y) * progress);
+            },
+            completed
+        );
     }
 
     // Takes the target from one opacity to another while update moves the transform it is given, if any, along.
     private static void Fade<T>(
-        Visual target, double from, double to, TimeSpan duration, T? transform, Action<T, double> update, Action? completed)
+        Visual target,
+        double from,
+        double to,
+        TimeSpan duration,
+        T? transform,
+        Action<T, double> update,
+        Action? completed
+    )
         where T : Transform
     {
         if (transform != null)
             target.RenderTransform = transform;
 
         target.Opacity = from;
-        Run(target, duration, progress =>
-        {
-            target.Opacity = from + ((to - from) * progress);
-            // Something else (a drag, say) may have taken over the transform meanwhile.
-            if (transform != null && ReferenceEquals(target.RenderTransform, transform))
-                update(transform, progress);
-        }, () =>
-        {
-            if (transform != null && ReferenceEquals(target.RenderTransform, transform))
-                target.RenderTransform = null;
-            completed?.Invoke();
-        });
+        Run(
+            target,
+            duration,
+            progress =>
+            {
+                target.Opacity = from + ((to - from) * progress);
+                // Something else (a drag, say) may have taken over the transform meanwhile.
+                if (transform != null && ReferenceEquals(target.RenderTransform, transform))
+                    update(transform, progress);
+            },
+            () =>
+            {
+                if (transform != null && ReferenceEquals(target.RenderTransform, transform))
+                    target.RenderTransform = null;
+                completed?.Invoke();
+            }
+        );
         // Run cancels what came before it, so the transform is recorded after it starts.
         if (transform != null && ReferenceEquals(target.RenderTransform, transform))
             s_transforms.AddOrUpdate(target, transform);

@@ -36,9 +36,7 @@ public sealed class VersionControlTabExtension : ToolTabExtension
         return new FluentIconSource { Icon = Icon.BranchFork };
     }
 
-    public override bool TryCreateContent(
-        IEditorContext editorContext,
-        [NotNullWhen(true)] out Control? control)
+    public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
     {
         if (SupportsVersionControl(editorContext))
         {
@@ -50,9 +48,7 @@ public sealed class VersionControlTabExtension : ToolTabExtension
         return false;
     }
 
-    public override bool TryCreateContext(
-        IEditorContext editorContext,
-        [NotNullWhen(true)] out IToolContext? context)
+    public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
     {
         if (SupportsVersionControl(editorContext))
         {
@@ -64,10 +60,8 @@ public sealed class VersionControlTabExtension : ToolTabExtension
         return false;
     }
 
-    private static bool SupportsVersionControl(IEditorContext editorContext)
-        => editorContext.GetService(
-               typeof(IReadOnlyReactiveProperty<IProjectVersionControlService?>))
-               is IReadOnlyReactiveProperty<IProjectVersionControlService?>
-           && editorContext.GetService(typeof(IProjectVersionControlCoordinator))
-               is IProjectVersionControlCoordinator;
+    private static bool SupportsVersionControl(IEditorContext editorContext) =>
+        editorContext.GetService(typeof(IReadOnlyReactiveProperty<IProjectVersionControlService?>))
+            is IReadOnlyReactiveProperty<IProjectVersionControlService?>
+        && editorContext.GetService(typeof(IProjectVersionControlCoordinator)) is IProjectVersionControlCoordinator;
 }

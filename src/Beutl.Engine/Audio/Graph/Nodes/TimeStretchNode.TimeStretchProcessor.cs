@@ -42,21 +42,39 @@ public sealed partial class TimeStretchNode
                 _feed.Reset();
         }
 
-        public AudioBuffer ProcessBuffer(AudioProcessContext context, float speed, int expectedOut, bool draining, bool forceReanchor)
+        public AudioBuffer ProcessBuffer(
+            AudioProcessContext context,
+            float speed,
+            int expectedOut,
+            bool draining,
+            bool forceReanchor
+        )
         {
             double outputStart = context.TimeRange.Start.ToSeconds();
             bool configurationChanged = _staticSpeed is null || Math.Abs(_staticSpeed.Value - speed) > 1e-4f;
-            BeginStream(outputStart, outputStart * speed,
-                forceReanchor: _stream.IsInitialized && !draining && (configurationChanged || forceReanchor));
+            BeginStream(
+                outputStart,
+                outputStart * speed,
+                forceReanchor: _stream.IsInitialized && !draining && (configurationChanged || forceReanchor)
+            );
             _staticSpeed = speed;
             return ProcessTimeStretch(context, default, speed, expectedOut, draining);
         }
 
-        public AudioBuffer ProcessBufferWithVariableSpeed(AudioProcessContext context, ReadOnlySpan<double> speeds,
-            int expectedOut, double sourceStartSeconds, bool draining, bool forceReanchor)
+        public AudioBuffer ProcessBufferWithVariableSpeed(
+            AudioProcessContext context,
+            ReadOnlySpan<double> speeds,
+            int expectedOut,
+            double sourceStartSeconds,
+            bool draining,
+            bool forceReanchor
+        )
         {
-            BeginStream(context.TimeRange.Start.ToSeconds(), sourceStartSeconds,
-                forceReanchor: _stream.IsInitialized && !draining && forceReanchor);
+            BeginStream(
+                context.TimeRange.Start.ToSeconds(),
+                sourceStartSeconds,
+                forceReanchor: _stream.IsInitialized && !draining && forceReanchor
+            );
             _staticSpeed = null;
             return ProcessTimeStretch(context, speeds, 1f, expectedOut, draining);
         }
@@ -66,7 +84,8 @@ public sealed partial class TimeStretchNode
             ReadOnlySpan<double> speedCurve,
             float speed,
             int expectedOut,
-            bool draining)
+            bool draining
+        )
         {
             if (draining && !_feed.IsDraining)
             {
@@ -81,9 +100,11 @@ public sealed partial class TimeStretchNode
                 // Differential updates can change a downstream clip without replacing this processor.
                 // Re-anchor at the playback position to discard post-trim lookahead or reopen a
                 // finished stream, since lookahead or draining may have moved the read cursor ahead.
-                BeginStream(context.TimeRange.Start.ToSeconds(),
+                BeginStream(
+                    context.TimeRange.Start.ToSeconds(),
                     _node.Mapping.MapOutputTimeToSource(context.TimeRange.Start).ToSeconds(),
-                    forceReanchor: true);
+                    forceReanchor: true
+                );
             }
             _feed.InputEnd = inputEnd;
             var output = new AudioBuffer(_sampleRate, _channels, expectedOut);
@@ -101,7 +122,10 @@ public sealed partial class TimeStretchNode
                         : speedCurve.Slice(framesDone, framesThis);
                     _stretcher.Tempo = speed;
                     int made = _stretcher.ReceiveSamples(
-                        outputArray.AsSpan(0, framesThis * _channels), framesThis, curve);
+                        outputArray.AsSpan(0, framesThis * _channels),
+                        framesThis,
+                        curve
+                    );
                     if (made == 0)
                     {
                         if (_feed.IsFlushed)

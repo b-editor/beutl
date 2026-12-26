@@ -16,6 +16,7 @@ namespace Beutl.Editor.Components.WebBrowserTab.Views;
 internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
 {
     private const double DragThreshold = 5;
+
     // A pending download has no file for a native drop: the text gives the drag the native format macOS needs without
     // exposing the download address outside this process.
     internal const string NativeDragText = "Beutl browser download";
@@ -41,8 +42,18 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
         if (AssociatedObject != null)
         {
             AssociatedObject.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
-            AssociatedObject.AddHandler(InputElement.PointerMovedEvent, OnPointerMoved, RoutingStrategies.Bubble, handledEventsToo: true);
-            AssociatedObject.AddHandler(InputElement.PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+            AssociatedObject.AddHandler(
+                InputElement.PointerMovedEvent,
+                OnPointerMoved,
+                RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
+            AssociatedObject.AddHandler(
+                InputElement.PointerReleasedEvent,
+                OnPointerReleased,
+                RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
         }
     }
 
@@ -112,8 +123,10 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
         }
 
         Point currentPos = e.GetPosition(AssociatedObject);
-        if (Math.Abs(currentPos.X - _dragStartPoint.Value.X) <= DragThreshold
-            && Math.Abs(currentPos.Y - _dragStartPoint.Value.Y) <= DragThreshold)
+        if (
+            Math.Abs(currentPos.X - _dragStartPoint.Value.X) <= DragThreshold
+            && Math.Abs(currentPos.Y - _dragStartPoint.Value.Y) <= DragThreshold
+        )
             return;
 
         PointerPressedEventArgs dragStartEvent = _dragStartEvent;
@@ -123,13 +136,16 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
         {
             // Only a press on a history item records a file; a download button's file is not saved yet.
             using DataTransfer? data = _fileName == null ? CreatePendingDownloadData() : await CreateFileDataAsync();
-            if (data == null) return;
+            if (data == null)
+                return;
             // The lookup can outlive the press; a released or replaced gesture must not start a drag.
-            if (!_pressActive || pressSequence != _pressSequence) return;
+            if (!_pressActive || pressSequence != _pressSequence)
+                return;
 
-            Task<DragDropEffects> drag = DragStarter != null
-                ? DragStarter(dragStartEvent, data)
-                : DragDrop.DoDragDropAsync(dragStartEvent, data, DragDropEffects.Copy);
+            Task<DragDropEffects> drag =
+                DragStarter != null
+                    ? DragStarter(dragStartEvent, data)
+                    : DragDrop.DoDragDropAsync(dragStartEvent, data, DragDropEffects.Copy);
             await drag;
         }
         catch (Exception ex)
@@ -151,7 +167,8 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
 
     private DataTransfer? CreatePendingDownloadData()
     {
-        if (CreateDragData?.Invoke() is not { } download) return null;
+        if (CreateDragData?.Invoke() is not { } download)
+            return null;
 
         // The in-process record is kept on the text item: an in-process-only item has no native format,
         // and a drag without one does not start on macOS.
@@ -164,7 +181,8 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
 
     private async Task<DataTransfer?> CreateFileDataAsync()
     {
-        if (_fileName == null || AssociatedObject == null) return null;
+        if (_fileName == null || AssociatedObject == null)
+            return null;
 
         if (TopLevel.GetTopLevel(AssociatedObject) is not { StorageProvider: { } storageProvider })
             return null;

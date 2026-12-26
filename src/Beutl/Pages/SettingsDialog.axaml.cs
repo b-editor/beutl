@@ -52,12 +52,17 @@ public sealed partial class SettingsDialog : FAAppWindow
 
     // Brings the open dialog to navigate's page, or opens one over owner on it.
     internal static Task ShowAsync(
-        Avalonia.Controls.Window owner, Func<SettingsDialogViewModel> create, Action<SettingsDialogViewModel> navigate)
-        => TryShowCurrent(navigate) ? Task.CompletedTask : ShowNewAsync(owner, create, navigate);
+        Avalonia.Controls.Window owner,
+        Func<SettingsDialogViewModel> create,
+        Action<SettingsDialogViewModel> navigate
+    ) => TryShowCurrent(navigate) ? Task.CompletedTask : ShowNewAsync(owner, create, navigate);
 
     // Opens a new dialog over owner on the page navigate picks.
     internal static async Task ShowNewAsync(
-        Avalonia.Controls.Window owner, Func<SettingsDialogViewModel> create, Action<SettingsDialogViewModel> navigate)
+        Avalonia.Controls.Window owner,
+        Func<SettingsDialogViewModel> create,
+        Action<SettingsDialogViewModel> navigate
+    )
     {
         using SettingsDialogViewModel viewModel = create();
         var dialog = new SettingsDialog { DataContext = viewModel };
@@ -202,95 +207,206 @@ public sealed partial class SettingsDialog : FAAppWindow
         int Order,
         bool IsSubPage = false,
         Func<FANavigationViewItem>? CreateItem = null,
-        Func<SettingsDialogViewModel, object?>? GetContext = null);
+        Func<SettingsDialogViewModel, object?>? GetContext = null
+    );
 
     private static readonly SettingsPageEntry[] s_pages =
     [
-        new(typeof(AccountSettingsPage), "AccountSettingsPageViewModel", 0,
-            CreateItem: () => NavigationItem(
-                SettingsStrings.Account, typeof(AccountSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.People }),
-            GetContext: settings => settings.Account),
-        new(typeof(ViewSettingsPage), "ViewSettingsPageViewModel", 1,
-            CreateItem: () => NavigationItem(
-                Strings.View, typeof(ViewSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.Eye }),
-            GetContext: settings => settings.View),
-        new(typeof(EditorSettingsPage), nameof(EditorSettingsPageViewModel), 2,
-            CreateItem: () => NavigationItem(
-                Strings.Editor, typeof(EditorSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.Edit }),
-            GetContext: settings => settings.Editor),
-        new(typeof(PreviewSettingsPage), nameof(PreviewSettingsPageViewModel), 3,
-            CreateItem: () => NavigationItem(
-                Strings.Preview, typeof(PreviewSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.Video }),
-            GetContext: settings => settings.Preview),
-        new(typeof(PerformanceSettingsPage), nameof(PerformanceSettingsPageViewModel), 4,
-            CreateItem: () => NavigationItem(
-                SettingsStrings.Performance, typeof(PerformanceSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.TopSpeed }),
-            GetContext: settings => settings.Performance),
-        new(typeof(VersionControlSettingsPage), nameof(VersionControlSettingsPageViewModel), 5,
-            CreateItem: () => NavigationItem(
-                Strings.VersionControl, typeof(VersionControlSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.BranchFork }),
-            GetContext: settings => settings.VersionControl),
-        new(typeof(KeyMapSettingsPage), "KeyMapSettingsPageViewModel", 6,
-            CreateItem: () => NavigationItem(
-                SettingsStrings.Keymap, typeof(KeyMapSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.Keyboard }),
-            GetContext: settings => settings.KeyMap),
-        new(typeof(FontSettingsPage), "FontSettingsPageViewModel", 7,
-            CreateItem: () => NavigationItem(
-                SettingsStrings.Font, typeof(FontSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.TextFont }),
-            GetContext: settings => settings.Font),
-        new(typeof(ExtensionsSettingsPage), "ExtensionsSettingsPageViewModel", 8,
-            CreateItem: () => NavigationItem(
-                Strings.Extensions, typeof(ExtensionsSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.PuzzlePiece }),
-            GetContext: settings => settings.ExtensionsPage),
+        new(
+            typeof(AccountSettingsPage),
+            "AccountSettingsPageViewModel",
+            0,
+            CreateItem: () =>
+                NavigationItem(
+                    SettingsStrings.Account,
+                    typeof(AccountSettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.People }
+                ),
+            GetContext: settings => settings.Account
+        ),
+        new(
+            typeof(ViewSettingsPage),
+            "ViewSettingsPageViewModel",
+            1,
+            CreateItem: () =>
+                NavigationItem(
+                    Strings.View,
+                    typeof(ViewSettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.Eye }
+                ),
+            GetContext: settings => settings.View
+        ),
+        new(
+            typeof(EditorSettingsPage),
+            nameof(EditorSettingsPageViewModel),
+            2,
+            CreateItem: () =>
+                NavigationItem(
+                    Strings.Editor,
+                    typeof(EditorSettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.Edit }
+                ),
+            GetContext: settings => settings.Editor
+        ),
+        new(
+            typeof(PreviewSettingsPage),
+            nameof(PreviewSettingsPageViewModel),
+            3,
+            CreateItem: () =>
+                NavigationItem(
+                    Strings.Preview,
+                    typeof(PreviewSettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.Video }
+                ),
+            GetContext: settings => settings.Preview
+        ),
+        new(
+            typeof(PerformanceSettingsPage),
+            nameof(PerformanceSettingsPageViewModel),
+            4,
+            CreateItem: () =>
+                NavigationItem(
+                    SettingsStrings.Performance,
+                    typeof(PerformanceSettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.TopSpeed }
+                ),
+            GetContext: settings => settings.Performance
+        ),
+        new(
+            typeof(VersionControlSettingsPage),
+            nameof(VersionControlSettingsPageViewModel),
+            5,
+            CreateItem: () =>
+                NavigationItem(
+                    Strings.VersionControl,
+                    typeof(VersionControlSettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.BranchFork }
+                ),
+            GetContext: settings => settings.VersionControl
+        ),
+        new(
+            typeof(KeyMapSettingsPage),
+            "KeyMapSettingsPageViewModel",
+            6,
+            CreateItem: () =>
+                NavigationItem(
+                    SettingsStrings.Keymap,
+                    typeof(KeyMapSettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.Keyboard }
+                ),
+            GetContext: settings => settings.KeyMap
+        ),
+        new(
+            typeof(FontSettingsPage),
+            "FontSettingsPageViewModel",
+            7,
+            CreateItem: () =>
+                NavigationItem(
+                    SettingsStrings.Font,
+                    typeof(FontSettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.TextFont }
+                ),
+            GetContext: settings => settings.Font
+        ),
+        new(
+            typeof(ExtensionsSettingsPage),
+            "ExtensionsSettingsPageViewModel",
+            8,
+            CreateItem: () =>
+                NavigationItem(
+                    Strings.Extensions,
+                    typeof(ExtensionsSettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.PuzzlePiece }
+                ),
+            GetContext: settings => settings.ExtensionsPage
+        ),
         new(typeof(EditorExtensionPriorityPage), "EditorExtensionPriorityPageViewModel", 8, IsSubPage: true),
         new(typeof(DecoderPriorityPage), "DecoderPriorityPageViewModel", 8, IsSubPage: true),
         new(typeof(AnExtensionSettingsPage), "AnExtensionSettingsPageViewModel", 8, IsSubPage: true),
-        new(typeof(ComponentsSettingsPage), nameof(ComponentsSettingsPageViewModel), 9,
-            CreateItem: () => NavigationItem(
-                ComponentStrings.Title, typeof(ComponentsSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.AppsAddIn }),
-            GetContext: settings => settings.Components),
-        new(typeof(AiAgentSettingsPage), "AiAgentSettingsPageViewModel", 10,
-            CreateItem: () => NavigationItem(
-                SettingsStrings.AiAgents, typeof(AiAgentSettingsPage),
-                new FluentIcons.Avalonia.Fluent.SymbolIconSource { Symbol = FluentIcons.Common.Symbol.Chat }),
-            GetContext: settings => settings.AiAgent),
-        new(typeof(BrowserSettingsPage), "BrowserSettingsPageViewModel", 11,
-            CreateItem: () => NavigationItem(
-                Strings.WebBrowser, typeof(BrowserSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.Globe }),
-            GetContext: settings => settings.Browser),
-        new(typeof(TerminalSettingsPage), nameof(TerminalSettingsPageViewModel), 12,
-            CreateItem: () => NavigationItem(
-                Strings.Terminal, typeof(TerminalSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.WindowConsole }),
-            GetContext: settings => settings.Terminal),
-        new(typeof(PrivacySettingsPage), nameof(PrivacySettingsPageViewModel), 13,
-            CreateItem: () => NavigationItem(
-                SettingsStrings.Privacy, typeof(PrivacySettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.LockClosed }),
-            GetContext: settings => settings.Privacy),
-        new(typeof(InformationPage), "InformationPageViewModel", 14,
-            CreateItem: () => NavigationItem(
-                Strings.Info, typeof(InformationPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.Info }),
-            GetContext: settings => settings.Information),
+        new(
+            typeof(ComponentsSettingsPage),
+            nameof(ComponentsSettingsPageViewModel),
+            9,
+            CreateItem: () =>
+                NavigationItem(
+                    ComponentStrings.Title,
+                    typeof(ComponentsSettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.AppsAddIn }
+                ),
+            GetContext: settings => settings.Components
+        ),
+        new(
+            typeof(AiAgentSettingsPage),
+            "AiAgentSettingsPageViewModel",
+            10,
+            CreateItem: () =>
+                NavigationItem(
+                    SettingsStrings.AiAgents,
+                    typeof(AiAgentSettingsPage),
+                    new FluentIcons.Avalonia.Fluent.SymbolIconSource { Symbol = FluentIcons.Common.Symbol.Chat }
+                ),
+            GetContext: settings => settings.AiAgent
+        ),
+        new(
+            typeof(BrowserSettingsPage),
+            "BrowserSettingsPageViewModel",
+            11,
+            CreateItem: () =>
+                NavigationItem(
+                    Strings.WebBrowser,
+                    typeof(BrowserSettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.Globe }
+                ),
+            GetContext: settings => settings.Browser
+        ),
+        new(
+            typeof(TerminalSettingsPage),
+            nameof(TerminalSettingsPageViewModel),
+            12,
+            CreateItem: () =>
+                NavigationItem(
+                    Strings.Terminal,
+                    typeof(TerminalSettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.WindowConsole }
+                ),
+            GetContext: settings => settings.Terminal
+        ),
+        new(
+            typeof(PrivacySettingsPage),
+            nameof(PrivacySettingsPageViewModel),
+            13,
+            CreateItem: () =>
+                NavigationItem(
+                    SettingsStrings.Privacy,
+                    typeof(PrivacySettingsPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.LockClosed }
+                ),
+            GetContext: settings => settings.Privacy
+        ),
+        new(
+            typeof(InformationPage),
+            "InformationPageViewModel",
+            14,
+            CreateItem: () =>
+                NavigationItem(
+                    Strings.Info,
+                    typeof(InformationPage),
+                    new FluentIconSource { Icon = FluentIcons.Common.Icon.Info }
+                ),
+            GetContext: settings => settings.Information
+        ),
     ];
 
-    private static FANavigationViewItem NavigationItem(string content, Type pageType, FAIconSource icon)
-        => new() { Content = content, Tag = pageType, IconSource = icon };
+    private static FANavigationViewItem NavigationItem(string content, Type pageType, FAIconSource icon) =>
+        new()
+        {
+            Content = content,
+            Tag = pageType,
+            IconSource = icon,
+        };
 
-    private static List<FANavigationViewItem> GetItems()
-        => [.. s_pages.Where(page => page.CreateItem is not null).Select(page => page.CreateItem!())];
+    private static List<FANavigationViewItem> GetItems() =>
+        [.. s_pages.Where(page => page.CreateItem is not null).Select(page => page.CreateItem!())];
 
     private void Nav_BackRequested(object? sender, FANavigationViewBackRequestedEventArgs e)
     {
@@ -307,11 +423,11 @@ public sealed partial class SettingsDialog : FAAppWindow
 
     private void OnItemInvoked(FANavigationViewItem nvi)
     {
-        if (nvi.Tag is Type typ
-            && DataContext is SettingsDialogViewModel settingsPage)
+        if (nvi.Tag is Type typ && DataContext is SettingsDialogViewModel settingsPage)
         {
             FANavigationTransitionInfo transitionInfo = SharedNavigationTransitionInfo.Instance;
-            object? parameter = s_pages.FirstOrDefault(page => page.PageType.Name == typ.Name)
+            object? parameter = s_pages
+                .FirstOrDefault(page => page.PageType.Name == typ.Name)
                 ?.GetContext?.Invoke(settingsPage);
 
             frame.Navigate(typ, parameter, transitionInfo);
@@ -378,15 +494,15 @@ public sealed partial class SettingsDialog : FAAppWindow
             return IsSubPage(pagetype) ? 1 : 0;
         }
 
-        private static bool IsSubPage(Type pagetype)
-            => s_pages.Any(page => page.IsSubPage && page.PageType == pagetype);
+        private static bool IsSubPage(Type pagetype) =>
+            s_pages.Any(page => page.IsSubPage && page.PageType == pagetype);
 
         // The first navigation has no current page, so pagetype can be null; it counts as order 0.
-        public int GetOrder(Type pagetype)
-            => s_pages.FirstOrDefault(page => page.PageType.Name == pagetype?.Name)?.Order ?? 0;
+        public int GetOrder(Type pagetype) =>
+            s_pages.FirstOrDefault(page => page.PageType.Name == pagetype?.Name)?.Order ?? 0;
 
-        public Type GetPageType(Type contextType)
-            => s_pages.FirstOrDefault(page => page.ContextTypeName == contextType?.Name)?.PageType
-               ?? typeof(InformationPage);
+        public Type GetPageType(Type contextType) =>
+            s_pages.FirstOrDefault(page => page.ContextTypeName == contextType?.Name)?.PageType
+            ?? typeof(InformationPage);
     }
 }

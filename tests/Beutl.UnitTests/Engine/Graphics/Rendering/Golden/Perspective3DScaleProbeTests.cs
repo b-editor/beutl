@@ -47,13 +47,17 @@ public class Perspective3DScaleProbeTests
             using Bitmap scaled = GoldenImageHarness.RenderAtScale(scaledResource, Frame, scale);
             using Bitmap delivered = GoldenImageHarness.MitchellResampleTo(
                 scaled,
-                new PixelSize(full.Width, full.Height));
+                new PixelSize(full.Width, full.Height)
+            );
             double ssim = ImageMetrics.Ssim(full, delivered);
             double mae = ImageMetrics.MeanAbsoluteError(full, delivered);
             TestContext.WriteLine($"[Rotation3D {scale:F1}x] SSIM={ssim:F4} MAE={mae:F4}");
             // An S·P≠P·S break would distort foreshortening per scale, a gross structural mismatch.
-            Assert.That(ssim, Is.GreaterThan(GoldenThresholds.ExactSsimMin),
-                $"Rotation3D perspective diverged at scale {scale}: SSIM={ssim:F4}");
+            Assert.That(
+                ssim,
+                Is.GreaterThan(GoldenThresholds.ExactSsimMin),
+                $"Rotation3D perspective diverged at scale {scale}: SSIM={ssim:F4}"
+            );
         });
     }
 }

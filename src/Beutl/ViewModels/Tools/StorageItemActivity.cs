@@ -38,14 +38,16 @@ internal sealed class StorageItemActivity
                 Dispatcher.UIThread.Post(() => Report(value));
                 return;
             }
-            if (_disposed) return;
+            if (_disposed)
+                return;
             Progress = value is { } progress ? Math.Clamp(progress, 0, 100) : null;
             owner.Update();
         }
 
         public void Dispose()
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _disposed = true;
             owner._operations.Remove(this);
             owner.Update();
@@ -57,18 +59,20 @@ internal sealed class StorageItemOperation : IDisposable
 {
     private readonly Dictionary<CloudStorageItem, StorageItemActivity.Operation> _items;
 
-    public StorageItemOperation(IEnumerable<CloudStorageItem> items)
-        => _items = items.Distinct().ToDictionary(item => item, item => item.Activity.Begin());
+    public StorageItemOperation(IEnumerable<CloudStorageItem> items) =>
+        _items = items.Distinct().ToDictionary(item => item, item => item.Activity.Begin());
 
     public bool HasItems => _items.Count != 0;
 
     public void Report(CloudStorageItem item, double? progress)
     {
-        if (_items.TryGetValue(item, out var operation)) operation.Report(progress);
+        if (_items.TryGetValue(item, out var operation))
+            operation.Report(progress);
     }
 
     public void Dispose()
     {
-        foreach (var operation in _items.Values) operation.Dispose();
+        foreach (var operation in _items.Values)
+            operation.Dispose();
     }
 }

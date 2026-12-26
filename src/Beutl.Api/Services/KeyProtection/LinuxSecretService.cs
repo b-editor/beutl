@@ -31,7 +31,15 @@ internal sealed partial class LinuxSecretService(string name) : ISecretStore
         using var attributes = new Attributes(name);
         nint error = 0;
         // A password is text to libsecret.
-        bool stored = secret_password_storev_sync(0, attributes.Table, 0, name, Convert.ToBase64String(secret), 0, ref error);
+        bool stored = secret_password_storev_sync(
+            0,
+            attributes.Table,
+            0,
+            name,
+            Convert.ToBase64String(secret),
+            0,
+            ref error
+        );
         ThrowIfFailed(error);
         if (!stored)
             throw new CryptographicException("The keyring did not store the key.");
@@ -89,7 +97,10 @@ internal sealed partial class LinuxSecretService(string name) : ISecretStore
         public Attributes(string name)
         {
             nint glib = NativeLibrary.Load(GLib);
-            Table = g_hash_table_new(NativeLibrary.GetExport(glib, "g_str_hash"), NativeLibrary.GetExport(glib, "g_str_equal"));
+            Table = g_hash_table_new(
+                NativeLibrary.GetExport(glib, "g_str_hash"),
+                NativeLibrary.GetExport(glib, "g_str_equal")
+            );
             g_hash_table_insert(Table, CreateString("application"), CreateString("net.beditor.beutl"));
             g_hash_table_insert(Table, CreateString("name"), CreateString(name));
         }
@@ -119,14 +130,31 @@ internal sealed partial class LinuxSecretService(string name) : ISecretStore
     [LibraryImport(LibSecret, StringMarshalling = StringMarshalling.Utf8)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool secret_password_storev_sync(
-        nint schema, nint attributes, nint collection, string label, string password, nint cancellable, ref nint error);
+        nint schema,
+        nint attributes,
+        nint collection,
+        string label,
+        string password,
+        nint cancellable,
+        ref nint error
+    );
 
     [LibraryImport(LibSecret)]
-    private static partial nint secret_password_lookupv_sync(nint schema, nint attributes, nint cancellable, ref nint error);
+    private static partial nint secret_password_lookupv_sync(
+        nint schema,
+        nint attributes,
+        nint cancellable,
+        ref nint error
+    );
 
     [LibraryImport(LibSecret)]
     private static partial nint secret_password_searchv_sync(
-        nint schema, nint attributes, int flags, nint cancellable, ref nint error);
+        nint schema,
+        nint attributes,
+        int flags,
+        nint cancellable,
+        ref nint error
+    );
 
     [LibraryImport(LibSecret)]
     private static partial void secret_password_free(nint password);

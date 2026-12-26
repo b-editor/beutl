@@ -8,13 +8,13 @@ public class SuppressionTests
     private static IEnumerable<TestCaseData> Suppressions()
     {
         yield return new TestCaseData(
-                (Func<IDisposable>)PublishingSuppression.Enter,
-                (Func<bool>)(() => PublishingSuppression.IsSuppressed))
-            .SetArgDisplayNames(nameof(PublishingSuppression));
+            (Func<IDisposable>)PublishingSuppression.Enter,
+            (Func<bool>)(() => PublishingSuppression.IsSuppressed)
+        ).SetArgDisplayNames(nameof(PublishingSuppression));
         yield return new TestCaseData(
-                (Func<IDisposable>)HistoryReplay.Enter,
-                (Func<bool>)(() => HistoryReplay.IsActive))
-            .SetArgDisplayNames(nameof(HistoryReplay));
+            (Func<IDisposable>)HistoryReplay.Enter,
+            (Func<bool>)(() => HistoryReplay.IsActive)
+        ).SetArgDisplayNames(nameof(HistoryReplay));
     }
 
     [TestCaseSource(nameof(Suppressions))]

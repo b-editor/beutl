@@ -32,9 +32,7 @@ public sealed class RecordingAndPlanningFailureTests
             Assert.That(node.RetainedContext, Is.Not.Null);
             Assert.That(node.RetainedHandle, Is.Not.Null);
             Assert.That(() => _ = node.RetainedContext!.Inputs, Throws.TypeOf<InvalidOperationException>());
-            Assert.That(
-                () => node.RetainedHandle!.TryGetMetadata(out _),
-                Throws.TypeOf<InvalidOperationException>());
+            Assert.That(() => node.RetainedHandle!.TryGetMetadata(out _), Throws.TypeOf<InvalidOperationException>());
             Assert.That(node.Cache.IsCached, Is.False);
         });
     }
@@ -61,9 +59,7 @@ public sealed class RecordingAndPlanningFailureTests
             Assert.That(node.RetainedContext, Is.Not.Null);
             Assert.That(node.RetainedHandle, Is.Not.Null);
             Assert.That(() => _ = node.RetainedContext!.Inputs, Throws.TypeOf<InvalidOperationException>());
-            Assert.That(
-                () => node.RetainedHandle!.TryGetMetadata(out _),
-                Throws.TypeOf<InvalidOperationException>());
+            Assert.That(() => node.RetainedHandle!.TryGetMetadata(out _), Throws.TypeOf<InvalidOperationException>());
             Assert.That(node.Cache.IsCached, Is.False);
         });
     }
@@ -78,8 +74,7 @@ public sealed class RecordingAndPlanningFailureTests
         var factory = new FailureTestTargetFactory();
         using var renderer = FailureTestSupport.CreateRenderer(node, factory, useRenderCache: false);
 
-        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-            () => renderer.Measure());
+        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() => renderer.Measure());
         string expectedMessage = conflict switch
         {
             ResourceConflict.DuplicateOwn or ResourceConflict.OwnThenBorrow => "already transferred",
@@ -92,7 +87,8 @@ public sealed class RecordingAndPlanningFailureTests
             Assert.That(failure!.Message, Does.Contain(expectedMessage));
             Assert.That(
                 resource.DisposeCalls,
-                Is.EqualTo(conflict is ResourceConflict.DuplicateOwn or ResourceConflict.OwnThenBorrow ? 1 : 0));
+                Is.EqualTo(conflict is ResourceConflict.DuplicateOwn or ResourceConflict.OwnThenBorrow ? 1 : 0)
+            );
             Assert.That(factory.CreateCalls, Is.Zero);
             Assert.That(node.Cache.IsCached, Is.False);
         });
@@ -112,14 +108,19 @@ public sealed class RecordingAndPlanningFailureTests
             context.ApplyTransactional(() =>
             {
                 _ = context.Own(resource);
-                context.Geometry(GeometryDescription.CreateRequestLocal(
-                    static _ => { },
-                    RenderBoundsContract.Create(
-                        static bounds => bounds.Inflate(new Thickness(3)),
-                        static bounds => bounds.Inflate(new Thickness(3))),
-                    RenderHitTestContract.AnyInput));
+                context.Geometry(
+                    GeometryDescription.CreateRequestLocal(
+                        static _ => { },
+                        RenderBoundsContract.Create(
+                            static bounds => bounds.Inflate(new Thickness(3)),
+                            static bounds => bounds.Inflate(new Thickness(3))
+                        ),
+                        RenderHitTestContract.AnyInput
+                    )
+                );
                 throw failure;
-            }));
+            })
+        );
 
         Assert.Multiple(() =>
         {
@@ -136,22 +137,28 @@ public sealed class RecordingAndPlanningFailureTests
     {
         using var node = new BoundsFailureNode(failurePoint);
         var factory = new FailureTestTargetFactory();
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            RequestedRegion = new Rect(2, 2, 2, 2),
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, factory);
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                RequestedRegion = new Rect(2, 2, 2, 2),
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            factory
+        );
 
         InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() => renderer.Rasterize());
 
         Assert.Multiple(() =>
         {
-            Assert.That(failure!.Message, Is.EqualTo(
-                failurePoint == BoundsFailure.Forward ? "forward-bounds-failure" : "backward-roi-failure"));
+            Assert.That(
+                failure!.Message,
+                Is.EqualTo(failurePoint == BoundsFailure.Forward ? "forward-bounds-failure" : "backward-roi-failure")
+            );
             Assert.That(node.ExecuteCalls, Is.Zero);
             Assert.That(factory.CreateCalls, Is.Zero);
             Assert.That(node.Cache.IsCached, Is.False);
@@ -168,10 +175,12 @@ public sealed class RecordingAndPlanningFailureTests
         var resource = new FailureTestDisposable();
         using var node = RecursionNode.Create(shape, resource);
         using var request = new RenderRequest(
-            FailureTestSupport.CreateOptions(RenderRequestPurpose.Auxiliary, owner: owner));
+            FailureTestSupport.CreateOptions(RenderRequestPurpose.Auxiliary, owner: owner)
+        );
 
-        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-            () => new RenderRequestRecorder(request).Record(node));
+        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() =>
+            new RenderRequestRecorder(request).Record(node)
+        );
 
         Assert.Multiple(() =>
         {
@@ -185,7 +194,8 @@ public sealed class RecordingAndPlanningFailureTests
             Assert.That(
                 () => node.RetainedContext!.DisableRenderCache(),
                 Throws.InvalidOperationException,
-                "The failed parent recording context must be invalidated after rollback.");
+                "The failed parent recording context must be invalidated after rollback."
+            );
         });
     }
 
@@ -198,10 +208,12 @@ public sealed class RecordingAndPlanningFailureTests
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
         var compiler = new RenderRequestCompiler(
             renderCacheContext: FailureTestSupport.CacheResolutionContext,
-            renderCacheLookup: new ThrowingCacheLookup("cache-lookup-failure"));
+            renderCacheLookup: new ThrowingCacheLookup("cache-lookup-failure")
+        );
 
-        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-            () => compiler.Compile(request, graph));
+        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() =>
+            compiler.Compile(request, graph)
+        );
 
         Assert.Multiple(() =>
         {
@@ -221,12 +233,14 @@ public sealed class RecordingAndPlanningFailureTests
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
         var compiler = new RenderRequestCompiler(
             renderCacheContext: FailureTestSupport.CacheResolutionContext,
-            renderCacheLookup: new InvalidPayloadCacheLookup());
+            renderCacheLookup: new InvalidPayloadCacheLookup()
+        );
         using CompiledRenderRequest compiled = compiler.Compile(request, graph);
         using FailureTestExecution execution = FailureTestSupport.BeginExecution();
 
-        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-            () => execution.Execute(compiled));
+        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() =>
+            execution.Execute(compiled)
+        );
 
         Assert.Multiple(() =>
         {
@@ -245,15 +259,13 @@ public sealed class RecordingAndPlanningFailureTests
         using var request = FailureTestSupport.CreateFrameRequest(useRenderCache: true);
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
         using CompiledRenderRequest compiled = new RenderRequestCompiler(
-                renderCacheContext: FailureTestSupport.CacheResolutionContext,
-                renderCacheLookup: RenderNodeCacheLookup.Instance)
-            .Compile(request, graph);
+            renderCacheContext: FailureTestSupport.CacheResolutionContext,
+            renderCacheLookup: RenderNodeCacheLookup.Instance
+        ).Compile(request, graph);
         node.Cache.Dispose();
         using FailureTestExecution execution = FailureTestSupport.BeginExecution();
 
-        Assert.That(
-            () => execution.Execute(compiled),
-            Throws.TypeOf<ObjectDisposedException>());
+        Assert.That(() => execution.Execute(compiled), Throws.TypeOf<ObjectDisposedException>());
 
         Assert.Multiple(() =>
         {
@@ -263,11 +275,9 @@ public sealed class RecordingAndPlanningFailureTests
         });
     }
 
-    private static Rect ThrowForward(Rect _)
-        => throw new InvalidOperationException("forward-bounds-failure");
+    private static Rect ThrowForward(Rect _) => throw new InvalidOperationException("forward-bounds-failure");
 
-    private static Rect ThrowBackward(Rect _)
-        => throw new InvalidOperationException("backward-roi-failure");
+    private static Rect ThrowBackward(Rect _) => throw new InvalidOperationException("backward-roi-failure");
 
     public enum ResourceConflict
     {
@@ -290,9 +300,8 @@ public sealed class RecordingAndPlanningFailureTests
         SeparateTarget,
     }
 
-    private sealed class RecordingFailureNode(
-        FailureTestDisposable resource,
-        InvalidOperationException failure) : RenderNode
+    private sealed class RecordingFailureNode(FailureTestDisposable resource, InvalidOperationException failure)
+        : RenderNode
     {
         public RenderNodeContext? RetainedContext { get; private set; }
 
@@ -308,9 +317,8 @@ public sealed class RecordingAndPlanningFailureTests
         }
     }
 
-    private sealed class MappedInputsFailureNode(
-        FailureTestDisposable resource,
-        InvalidOperationException failure) : ContainerRenderNode
+    private sealed class MappedInputsFailureNode(FailureTestDisposable resource, InvalidOperationException failure)
+        : ContainerRenderNode
     {
         public int MapperCalls { get; private set; }
 
@@ -337,9 +345,7 @@ public sealed class RecordingAndPlanningFailureTests
         }
     }
 
-    private sealed class ResourceConflictNode(
-        FailureTestDisposable resource,
-        ResourceConflict conflict) : RenderNode
+    private sealed class ResourceConflictNode(FailureTestDisposable resource, ResourceConflict conflict) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
@@ -369,15 +375,18 @@ public sealed class RecordingAndPlanningFailureTests
 
         public override void Process(RenderNodeContext context)
         {
-            RenderFragmentHandle source = context.OpaqueSource(FailureTestSupport.SourceDescription(
-                _ => ExecuteCalls++));
-            RenderBoundsContract bounds = failurePoint == BoundsFailure.Forward
-                ? RenderBoundsContract.Create(ThrowForward, static value => value)
-                : RenderBoundsContract.Create(static value => value, ThrowBackward);
+            RenderFragmentHandle source = context.OpaqueSource(
+                FailureTestSupport.SourceDescription(_ => ExecuteCalls++)
+            );
+            RenderBoundsContract bounds =
+                failurePoint == BoundsFailure.Forward
+                    ? RenderBoundsContract.Create(ThrowForward, static value => value)
+                    : RenderBoundsContract.Create(static value => value, ThrowBackward);
             GeometryDescription geometry = GeometryDescription.CreateRequestLocal(
                 static _ => { },
                 bounds,
-                RenderHitTestContract.AnyInput);
+                RenderHitTestContract.AnyInput
+            );
             context.Publish(context.Geometry(source, geometry));
         }
     }
@@ -388,9 +397,7 @@ public sealed class RecordingAndPlanningFailureTests
         private readonly FailureTestDisposable? _resource;
         private RecursionNode? _other;
 
-        private RecursionNode(
-            RecordingRecursion shape,
-            FailureTestDisposable? resource = null)
+        private RecursionNode(RecordingRecursion shape, FailureTestDisposable? resource = null)
         {
             _shape = shape;
             _resource = resource;
@@ -398,9 +405,7 @@ public sealed class RecordingAndPlanningFailureTests
 
         public RenderNodeContext? RetainedContext { get; private set; }
 
-        public static RecursionNode Create(
-            RecordingRecursion shape,
-            FailureTestDisposable? resource = null)
+        public static RecursionNode Create(RecordingRecursion shape, FailureTestDisposable? resource = null)
         {
             var result = new RecursionNode(shape, resource);
             if (shape == RecordingRecursion.IndirectRecordNode)
@@ -453,14 +458,17 @@ public sealed class RecordingAndPlanningFailureTests
 
         public override void Process(RenderNodeContext context)
         {
-            context.Publish(context.OpaqueSource(FailureTestSupport.SourceDescription(
-                session =>
-                {
-                    ExecuteCalls++;
-                    using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
-                    output.Canvas.Use(canvas => canvas.Clear(Colors.CornflowerBlue));
-                    session.Publish(output);
-                })));
+            context.Publish(
+                context.OpaqueSource(
+                    FailureTestSupport.SourceDescription(session =>
+                    {
+                        ExecuteCalls++;
+                        using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
+                        output.Canvas.Use(canvas => canvas.Clear(Colors.CornflowerBlue));
+                        session.Publish(output);
+                    })
+                )
+            );
         }
     }
 
@@ -469,8 +477,8 @@ public sealed class RecordingAndPlanningFailureTests
         public bool TryGet(
             RenderCacheCandidate candidate,
             RenderOutputCacheIdentity identity,
-            out RenderCacheEntry? entry)
-            => throw new InvalidOperationException(message);
+            out RenderCacheEntry? entry
+        ) => throw new InvalidOperationException(message);
     }
 
     private sealed class InvalidPayloadCacheLookup : IRenderCacheLookup
@@ -478,7 +486,8 @@ public sealed class RecordingAndPlanningFailureTests
         public bool TryGet(
             RenderCacheCandidate candidate,
             RenderOutputCacheIdentity identity,
-            out RenderCacheEntry? entry)
+            out RenderCacheEntry? entry
+        )
         {
             entry = new RenderCacheEntry(identity, new object());
             return true;
@@ -489,34 +498,46 @@ public sealed class RecordingAndPlanningFailureTests
 internal static class FailureTestSupport
 {
     private static readonly Rect s_bounds = new(0, 0, 8, 8);
-    public static RenderCacheResolutionContext CacheResolutionContext { get; } = new(
-        RenderCacheFormatIdentity.LinearPremultipliedRgba16Float,
-        new RenderCacheDeviceContextIdentity("failure-device", "failure-context"),
-        allowPersistentLookup: true,
-        allowCapturePublication: true);
+    public static RenderCacheResolutionContext CacheResolutionContext { get; } =
+        new(
+            RenderCacheFormatIdentity.LinearPremultipliedRgba16Float,
+            new RenderCacheDeviceContextIdentity("failure-device", "failure-context"),
+            allowPersistentLookup: true,
+            allowCapturePublication: true
+        );
 
     public static RenderNodeRenderer CreateRenderer(
         RenderNode node,
         IRenderTargetFactory? factory = null,
         bool useRenderCache = false,
         RenderRequestPurpose purpose = RenderRequestPurpose.Auxiliary,
-        RenderIntent intent = RenderIntent.Preview)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = intent,
-            TargetDomain = s_bounds,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = new Beutl.Graphics.Rendering.Cache.RenderCacheOptions(useRenderCache, Beutl.Graphics.Rendering.Cache.RenderCacheRules.Default),
-            Purpose = purpose,
-        }, factory, RenderProgramCaches.Create());
+        RenderIntent intent = RenderIntent.Preview
+    ) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = intent,
+                TargetDomain = s_bounds,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = new Beutl.Graphics.Rendering.Cache.RenderCacheOptions(
+                    useRenderCache,
+                    Beutl.Graphics.Rendering.Cache.RenderCacheRules.Default
+                ),
+                Purpose = purpose,
+            },
+            factory,
+            RenderProgramCaches.Create()
+        );
 
     public static RenderRequestOptions CreateOptions(
         RenderRequestPurpose purpose,
         bool useRenderCache = false,
         RenderRequestOwner? owner = null,
-        RenderIntent intent = RenderIntent.Preview)
-        => new(
+        RenderIntent intent = RenderIntent.Preview
+    ) =>
+        new(
             intent,
             purpose,
             targetDomain: s_bounds,
@@ -524,18 +545,18 @@ internal static class FailureTestSupport
             outputScale: 1,
             maxWorkingScale: 1,
             cachePolicy: useRenderCache ? RenderCacheOptions.Enabled : RenderCacheOptions.Disabled,
-            owner: owner);
+            owner: owner
+        );
 
-    public static RenderRequest CreateFrameRequest(bool useRenderCache)
-        => new(CreateOptions(RenderRequestPurpose.Frame, useRenderCache));
+    public static RenderRequest CreateFrameRequest(bool useRenderCache) =>
+        new(CreateOptions(RenderRequestPurpose.Frame, useRenderCache));
 
     public static FailureTestExecution BeginExecution(
         IRenderTargetFactory? factory = null,
-        RenderIntent intent = RenderIntent.Preview)
-        => new(factory, intent);
+        RenderIntent intent = RenderIntent.Preview
+    ) => new(factory, intent);
 
-    public static OpaqueRenderDescription SourceDescription(
-        Action<OpaqueRenderSession>? execute = null)
+    public static OpaqueRenderDescription SourceDescription(Action<OpaqueRenderSession>? execute = null)
     {
         execute ??= static session =>
         {
@@ -550,7 +571,8 @@ internal static class FailureTestSupport
             OpaqueRenderBoundsContract.Source(s_bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
     }
 
     public static void WarmForCacheCapture(RenderNode node)
@@ -561,8 +583,8 @@ internal static class FailureTestSupport
         }
     }
 
-    public static RenderTarget CreateCpuTarget(int width = 8, int height = 8)
-        => new FailureTestRenderTarget(new PixelSize(width, height));
+    public static RenderTarget CreateCpuTarget(int width = 8, int height = 8) =>
+        new FailureTestRenderTarget(new PixelSize(width, height));
 }
 
 /// <summary>A CPU destination with its canvas and a lease session that compiled requests execute into.</summary>
@@ -583,8 +605,7 @@ internal sealed class FailureTestExecution : IDisposable
 
     public RenderTargetLeaseSession Targets { get; }
 
-    public void Execute(CompiledRenderRequest compiled)
-        => new RenderRequestExecutor(Targets).Execute(compiled, Canvas);
+    public void Execute(CompiledRenderRequest compiled) => new RenderRequestExecutor(Targets).Execute(compiled, Canvas);
 
     public void Dispose()
     {

@@ -35,13 +35,13 @@ public sealed class SceneSnapshotTests
         var scene = new Scene(640, 360, "Scene")
         {
             Duration = { Value = MediaTime.FromSeconds(4) },
-            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+            Uri = new Uri(Path.Combine(dir, "Scene.scene")),
         };
         var element = new Element
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "el.belm"))
+            Uri = new Uri(Path.Combine(dir, "el.belm")),
         };
         element.AddObject(new Scene3D());
         scene.Children.Add(element);
@@ -141,19 +141,16 @@ public sealed class SceneSnapshotTests
 
         Scene snapshot = RenderTools.CreateSceneSnapshot(session);
 
-        SceneDrawable snapshotDrawable = snapshot.Children
-            .Single()
-            .Objects
-            .OfType<SceneDrawable>()
-            .Single();
+        SceneDrawable snapshotDrawable = snapshot.Children.Single().Objects.OfType<SceneDrawable>().Single();
         // A detached owner would resolve the expression through the live BeutlApplication.Current.
-        Scene? clonedTarget = (((IHierarchical)snapshot).HierarchicalRoot as ICoreObject)
-            ?.FindById(referenced.Id.Value) as Scene;
+        Scene? clonedTarget =
+            (((IHierarchical)snapshot).HierarchicalRoot as ICoreObject)?.FindById(referenced.Id.Value) as Scene;
         Assert.Multiple(() =>
         {
             Assert.That(
                 (snapshotDrawable.ReferencedScene.Expression as IReferenceExpression)?.ObjectId,
-                Is.EqualTo(referenced.Id.Value));
+                Is.EqualTo(referenced.Id.Value)
+            );
             Assert.That(clonedTarget, Is.Not.Null);
             Assert.That(clonedTarget, Is.Not.SameAs(referenced));
             Assert.That(clonedTarget!.Children, Has.Count.EqualTo(1));
@@ -168,12 +165,12 @@ public sealed class SceneSnapshotTests
         var sceneA = new Scene(640, 360, "A")
         {
             Duration = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "A.scene"))
+            Uri = new Uri(Path.Combine(dir, "A.scene")),
         };
         var sceneB = new Scene(640, 360, "B")
         {
             Duration = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "B.scene"))
+            Uri = new Uri(Path.Combine(dir, "B.scene")),
         };
         AddReferenceElement(sceneA, sceneB, Path.Combine(dir, "a-el.belm"));
         AddReferenceElement(sceneB, sceneA, Path.Combine(dir, "b-el.belm"));
@@ -189,7 +186,7 @@ public sealed class SceneSnapshotTests
             {
                 Start = { Value = MediaTime.Zero },
                 Length = { Value = MediaTime.FromSeconds(2) },
-                Uri = new Uri(uri)
+                Uri = new Uri(uri),
             };
             element.AddObject(drawable);
             owner.Children.Add(element);
@@ -203,20 +200,26 @@ public sealed class SceneSnapshotTests
         var scene = new Scene(640, 360, "Scene")
         {
             Start = { Value = MediaTime.FromSeconds(10) },
-            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+            Uri = new Uri(Path.Combine(dir, "Scene.scene")),
         };
         var element = new Element
         {
             Start = { Value = MediaTime.FromSeconds(10) },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "el.belm"))
+            Uri = new Uri(Path.Combine(dir, "el.belm")),
         };
         scene.Children.Add(element);
 
         // The frame at local time 1s renders at 11s (time + scene.Start), where the element is visible.
-        IReadOnlyList<RenderStillActiveElement> visible = StillRenderer.CreateActiveElementSummaries(scene, MediaTime.FromSeconds(1));
+        IReadOnlyList<RenderStillActiveElement> visible = StillRenderer.CreateActiveElementSummaries(
+            scene,
+            MediaTime.FromSeconds(1)
+        );
         // Local time 5s renders at 15s, past the element's range.
-        IReadOnlyList<RenderStillActiveElement> hidden = StillRenderer.CreateActiveElementSummaries(scene, MediaTime.FromSeconds(5));
+        IReadOnlyList<RenderStillActiveElement> hidden = StillRenderer.CreateActiveElementSummaries(
+            scene,
+            MediaTime.FromSeconds(5)
+        );
 
         Assert.Multiple(() =>
         {
@@ -225,24 +228,26 @@ public sealed class SceneSnapshotTests
         });
     }
 
-    private static (Scene Outer, Scene Referenced) BuildOuterWithReferencedScene3D(Func<Scene, EngineObject> makeReference)
+    private static (Scene Outer, Scene Referenced) BuildOuterWithReferencedScene3D(
+        Func<Scene, EngineObject> makeReference
+    )
     {
         string dir = TestWorkspace.CreateDirectory();
         var outer = new Scene(640, 360, "Outer")
         {
             Duration = { Value = MediaTime.FromSeconds(4) },
-            Uri = new Uri(Path.Combine(dir, "Outer.scene"))
+            Uri = new Uri(Path.Combine(dir, "Outer.scene")),
         };
         var referenced = new Scene(640, 360, "Referenced")
         {
             Duration = { Value = MediaTime.FromSeconds(4) },
-            Uri = new Uri(Path.Combine(dir, "Referenced.scene"))
+            Uri = new Uri(Path.Combine(dir, "Referenced.scene")),
         };
         var referencedElement = new Element
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(4) },
-            Uri = new Uri(Path.Combine(dir, "ref-el.belm"))
+            Uri = new Uri(Path.Combine(dir, "ref-el.belm")),
         };
         referencedElement.AddObject(new Scene3D());
         referenced.Children.Add(referencedElement);
@@ -251,7 +256,7 @@ public sealed class SceneSnapshotTests
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(4) },
-            Uri = new Uri(Path.Combine(dir, "outer-el.belm"))
+            Uri = new Uri(Path.Combine(dir, "outer-el.belm")),
         };
         outerElement.AddObject(makeReference(referenced));
         outer.Children.Add(outerElement);

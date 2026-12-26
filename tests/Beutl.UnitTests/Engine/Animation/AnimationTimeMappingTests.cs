@@ -22,11 +22,15 @@ public class AnimationTimeMappingTests
         var shape = new RectShape
         {
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(origin), MediaTime.FromSeconds(10)) }
+            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(origin), MediaTime.FromSeconds(10)) },
         };
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 200 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 200 } }
+        );
         shape.Width.SetKeyFrameAnimation(animation);
         var group = new DrawableGroup();
         group.Children.Add(shape);
@@ -84,7 +88,11 @@ public class AnimationTimeMappingTests
     [Test]
     public void Scene_window_mapping_is_exact_unclamped_and_tracks_start()
     {
-        var scene = new Scene { Start = { Value = MediaTime.FromSeconds(5) }, Duration = { Value = MediaTime.FromSeconds(2) } };
+        var scene = new Scene
+        {
+            Start = { Value = MediaTime.FromSeconds(5) },
+            Duration = { Value = MediaTime.FromSeconds(2) },
+        };
         foreach (MediaTime time in new[] { new MediaTime(-1), MediaTime.Zero, scene.Duration.Value + new MediaTime(1) })
         {
             Assert.That(scene.FromWindowTime(time), Is.EqualTo(time + scene.Start.Value));

@@ -23,12 +23,17 @@ public class OpenALOutputTests
     {
         AudioChannelLayout device = AudioContext.GetDeviceLayout(mode, supportsMultichannel: true);
         Assert.That(device, Is.EqualTo(AudioChannelLayout.GetDefault(channels)));
-        Assert.That((int)AudioContext.GetBufferFormat(device), Is.EqualTo(channels switch
-        {
-            6 => 0x120B,
-            8 => 0x1211,
-            _ => (int)BufferFormat.Stereo16
-        }));
+        Assert.That(
+            (int)AudioContext.GetBufferFormat(device),
+            Is.EqualTo(
+                channels switch
+                {
+                    6 => 0x120B,
+                    8 => 0x1211,
+                    _ => (int)BufferFormat.Stereo16,
+                }
+            )
+        );
     }
 
     [TestCase(0x1504)]
@@ -48,7 +53,10 @@ public class OpenALOutputTests
             using var folded = matrix!.Apply(audio);
             using var expected = AudioChannelMatrix.Create(project, AudioChannelLayout.Stereo).Apply(audio);
             for (int channel = 0; channel < 2; channel++)
-                Assert.That(folded.GetChannelData(channel).ToArray(), Is.EqualTo(expected.GetChannelData(channel).ToArray()));
+                Assert.That(
+                    folded.GetChannelData(channel).ToArray(),
+                    Is.EqualTo(expected.GetChannelData(channel).ToArray())
+                );
         }
     }
 
@@ -56,10 +64,16 @@ public class OpenALOutputTests
     [TestCase(2, 2, BufferFormat.Stereo16)]
     [TestCase(6, 6, (BufferFormat)0x120B)]
     [TestCase(8, 8, (BufferFormat)0x1211)]
-    public void SurroundDevice_UsesTheProjectLayoutWithStereoForMono(int projectChannels, int sentChannels, BufferFormat format)
+    public void SurroundDevice_UsesTheProjectLayoutWithStereoForMono(
+        int projectChannels,
+        int sentChannels,
+        BufferFormat format
+    )
     {
-        var (layout, _) = AudioPlaybackOutput.Create(AudioChannelLayout.GetDefault(projectChannels),
-            AudioContext.GetDeviceLayout(0x1506, supportsMultichannel: true));
+        var (layout, _) = AudioPlaybackOutput.Create(
+            AudioChannelLayout.GetDefault(projectChannels),
+            AudioContext.GetDeviceLayout(0x1506, supportsMultichannel: true)
+        );
         Assert.That(layout.ChannelCount, Is.EqualTo(sentChannels));
         Assert.That(AudioContext.GetBufferFormat(layout), Is.EqualTo(format));
     }

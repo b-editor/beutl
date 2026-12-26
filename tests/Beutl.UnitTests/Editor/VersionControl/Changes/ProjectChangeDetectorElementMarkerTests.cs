@@ -126,8 +126,10 @@ public class ProjectChangeDetectorElementMarkerTests
 
         IReadOnlyList<ProjectChange> items = DetectItems(before, ToJson(element));
 
-        string width = TypeDisplayHelpers.GetLocalizedName(typeof(RectShape)) + ElementChangeClassifier.PathSeparator
-                       + PersistedMembers.DisplayName(typeof(RectShape), "Width");
+        string width =
+            TypeDisplayHelpers.GetLocalizedName(typeof(RectShape))
+            + ElementChangeClassifier.PathSeparator
+            + PersistedMembers.DisplayName(typeof(RectShape), "Width");
         Assert.That(items.Single().Path, Is.EqualTo(width + ElementChangeClassifier.PathSeparator + "Peak"));
     }
 
@@ -147,7 +149,8 @@ public class ProjectChangeDetectorElementMarkerTests
         IReadOnlyList<ProjectChange> moved = DetectItems(ToBytes(before), after);
         IReadOnlyList<ProjectChange> toElement = DetectItems(after, ToBytes(element));
 
-        string shapeName = TypeDisplayHelpers.GetLocalizedName(typeof(RectShape)) + ElementChangeClassifier.PathSeparator;
+        string shapeName =
+            TypeDisplayHelpers.GetLocalizedName(typeof(RectShape)) + ElementChangeClassifier.PathSeparator;
         string height = shapeName + PersistedMembers.DisplayName(typeof(RectShape), "Height");
         Assert.That(moved, Has.Count.EqualTo(1));
         Assert.That(toElement, Has.Count.EqualTo(1));
@@ -156,7 +159,10 @@ public class ProjectChangeDetectorElementMarkerTests
             Assert.That(moved[0].Kind, Is.EqualTo(ProjectChangeKind.MarkerChanged));
             Assert.That(moved[0].Title, Is.EqualTo(Strings.VersionChange_MarkerTargetChanged));
             Assert.That(moved[0].MarkerId, Is.EqualTo(marker.Id.Value));
-            Assert.That(moved[0].OldValue?.Text, Is.EqualTo(shapeName + PersistedMembers.DisplayName(typeof(RectShape), "Width")));
+            Assert.That(
+                moved[0].OldValue?.Text,
+                Is.EqualTo(shapeName + PersistedMembers.DisplayName(typeof(RectShape), "Width"))
+            );
             Assert.That(moved[0].NewValue?.Text, Is.EqualTo(height));
             Assert.That(moved[0].Path, Is.EqualTo(height));
             Assert.That(toElement[0].NewValue?.Text, Is.EqualTo(Strings.VersionChange_Element));

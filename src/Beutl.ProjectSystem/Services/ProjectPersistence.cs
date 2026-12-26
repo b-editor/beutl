@@ -10,7 +10,7 @@ internal enum SceneRemovalResult
     Removed,
     SceneNotFound,
     LastScene,
-    UnsavedChanges
+    UnsavedChanges,
 }
 
 /// <summary>
@@ -48,16 +48,23 @@ internal static class ProjectPersistence
 
     internal static SceneRemovalResult RemoveScene(Project project, Scene scene, bool hasUnsavedChanges, bool persist)
     {
-        if (!project.Items.Contains(scene)) return SceneRemovalResult.SceneNotFound;
-        if (project.Items.OfType<Scene>().Take(2).Count() < 2) return SceneRemovalResult.LastScene;
-        if (hasUnsavedChanges) return SceneRemovalResult.UnsavedChanges;
+        if (!project.Items.Contains(scene))
+            return SceneRemovalResult.SceneNotFound;
+        if (project.Items.OfType<Scene>().Take(2).Count() < 2)
+            return SceneRemovalResult.LastScene;
+        if (hasUnsavedChanges)
+            return SceneRemovalResult.UnsavedChanges;
 
         if (persist)
         {
             // Write just the membership list. Other editors may still be editing their scene files.
-            RemoveItemAndPersist(project, scene, () => CoreSerializer.StoreToUri(
-                project, project.Uri ?? throw new InvalidOperationException("The project has no Uri to persist to."),
-                CoreSerializationMode.Write));
+            RemoveItemAndPersist(project, scene, () =>
+                CoreSerializer.StoreToUri(
+                    project,
+                    project.Uri ?? throw new InvalidOperationException("The project has no Uri to persist to."),
+                    CoreSerializationMode.Write
+                )
+            );
         }
         else
         {
@@ -143,8 +150,7 @@ internal static class ProjectPersistence
 
     private static void StoreProject(Project project)
     {
-        Uri uri = project.Uri
-            ?? throw new InvalidOperationException("The project has no Uri to persist to.");
+        Uri uri = project.Uri ?? throw new InvalidOperationException("The project has no Uri to persist to.");
         // The membership list only, as RemoveScene writes: a scene's copy here can be older than another project's save.
         CoreSerializer.StoreToUri(project, uri, CoreSerializationMode.Write);
     }

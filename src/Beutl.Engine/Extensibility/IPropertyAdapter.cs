@@ -69,7 +69,10 @@ public interface IAnimatablePropertyAdapter : IPropertyAdapter
     IObservable<IKeyFrameAnimation?> ObserveAnimation { get; }
 }
 
-public interface IAnimatablePropertyAdapter<T> : IPropertyAdapter<T>, IAnimatablePropertyAdapter, IExpressionPropertyAdapter<T>
+public interface IAnimatablePropertyAdapter<T>
+    : IPropertyAdapter<T>,
+        IAnimatablePropertyAdapter,
+        IExpressionPropertyAdapter<T>
 {
     new KeyFrameAnimation<T>? Animation { get; set; }
 

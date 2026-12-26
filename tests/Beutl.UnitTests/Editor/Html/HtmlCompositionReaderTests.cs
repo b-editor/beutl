@@ -44,11 +44,24 @@ public sealed class HtmlCompositionReaderTests
             Assert.That(composition.Width, Is.EqualTo(1920));
             Assert.That(composition.Height, Is.EqualTo(1080));
             Assert.That(composition.RootDuration, Is.EqualTo(10));
-            Assert.That(composition.Clips.Select(c => c.Id), Is.EqualTo(new[] { "intro", "result", "demo", "logo", "music", "card" }));
-            Assert.That(composition.Clips.Select(c => c.Kind), Is.EqualTo(new[]
-            {
-                HtmlClipKind.Element, HtmlClipKind.Element, HtmlClipKind.Video, HtmlClipKind.Image, HtmlClipKind.Audio, HtmlClipKind.Composition,
-            }));
+            Assert.That(
+                composition.Clips.Select(c => c.Id),
+                Is.EqualTo(new[] { "intro", "result", "demo", "logo", "music", "card" })
+            );
+            Assert.That(
+                composition.Clips.Select(c => c.Kind),
+                Is.EqualTo(
+                    new[]
+                    {
+                        HtmlClipKind.Element,
+                        HtmlClipKind.Element,
+                        HtmlClipKind.Video,
+                        HtmlClipKind.Image,
+                        HtmlClipKind.Audio,
+                        HtmlClipKind.Composition,
+                    }
+                )
+            );
         }
     }
 
@@ -80,7 +93,11 @@ public sealed class HtmlCompositionReaderTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(demo.Duration, Is.EqualTo(8).Within(1e-9), "the file's length less where the clip starts in it");
+            Assert.That(
+                demo.Duration,
+                Is.EqualTo(8).Within(1e-9),
+                "the file's length less where the clip starts in it"
+            );
             Assert.That(demo.IsDurationDeclared, Is.False);
             Assert.That(demo.MediaStart, Is.EqualTo(2));
             Assert.That(demo.HasAudio, Is.True);
@@ -106,7 +123,10 @@ public sealed class HtmlCompositionReaderTests
     [TestCase("""<video id="a" data-start="0" data-var-src="clip"></video>""", "bound.mp4")]
     [TestCase("""<audio id="a" data-start="0" data-var-src="voice" src="a.mp3"></audio>""", "bound.mp3")]
     [TestCase("""<video id="a" data-start="0"><source data-var-src="clip" src="a.mp4"></video>""", "bound.mp4")]
-    [TestCase("""<video id="a" data-start="0"><source src="a.mp4"><source data-var-src="clip" src="b.mp4"></video>""", "a.mp4")]
+    [TestCase(
+        """<video id="a" data-start="0"><source src="a.mp4"><source data-var-src="clip" src="b.mp4"></video>""",
+        "a.mp4"
+    )]
     [TestCase("""<img id="a" data-start="0" data-var-src="empty" src="a.png">""", "a.png")]
     [TestCase("""<img id="a" data-start="0" data-var-src="count" src="a.png">""", "a.png")]
     [TestCase("""<img id="a" data-start="0" data-var-src="undeclared" src="a.png">""", "a.png")]
@@ -121,7 +141,8 @@ public sealed class HtmlCompositionReaderTests
     public void The_declaration_that_is_read_is_the_one_that_a_changed_value_is_written_to()
     {
         // A declaration that the page does not have, being in a comment, is not the one.
-        string html = "<!-- <html data-composition-variables='[{\"id\":\"logo\",\"default\":\"old.png\"}]'> -->\n"
+        string html =
+            "<!-- <html data-composition-variables='[{\"id\":\"logo\",\"default\":\"old.png\"}]'> -->\n"
             + BoundPage("""<img id="a" data-start="0" data-var-src="logo" src="a.png">""");
 
         Assert.That(HtmlCompositionReader.Read(html).Clips.Single().Source, Is.EqualTo("bound.png"));
@@ -186,7 +207,10 @@ public sealed class HtmlCompositionReaderTests
     {
         HtmlComposition composition = HtmlCompositionReader.Read(Sample, _ => 10);
 
-        Assert.That(composition.Clips.Select(c => c.Id), Does.Not.Contain("inner").And.Not.Contain("templated").And.Not.Contain("fake"));
+        Assert.That(
+            composition.Clips.Select(c => c.Id),
+            Does.Not.Contain("inner").And.Not.Contain("templated").And.Not.Contain("fake")
+        );
     }
 
     [Test]
@@ -276,7 +300,8 @@ public sealed class HtmlCompositionReaderTests
     [Test]
     public void The_negative_start_of_an_absolute_clip_is_held_at_zero_as_HyperFrames_holds_it()
     {
-        const string html = """<div id="r" data-composition-id="c" data-start="0"><div id="a" data-start="-2" data-duration="1"></div></div>""";
+        const string html =
+            """<div id="r" data-composition-id="c" data-start="0"><div id="a" data-start="-2" data-duration="1"></div></div>""";
 
         Assert.That(HtmlCompositionReader.Read(html).Clips.Single().Start, Is.Zero);
     }
@@ -284,7 +309,8 @@ public sealed class HtmlCompositionReaderTests
     [Test]
     public void Without_a_composition_id_the_body_is_the_root()
     {
-        const string html = """<html><body><div id="a" data-start="1" data-duration="2"></div><div id="b" data-start="0" data-duration="1"></div></body></html>""";
+        const string html =
+            """<html><body><div id="a" data-start="1" data-duration="2"></div><div id="b" data-start="0" data-duration="1"></div></body></html>""";
         HtmlComposition composition = HtmlCompositionReader.Read(html);
 
         Assert.That(composition.Clips.Select(c => c.Id), Is.EqualTo(new[] { "a", "b" }));
@@ -294,7 +320,8 @@ public sealed class HtmlCompositionReaderTests
     [Test]
     public void The_same_id_on_two_timed_elements_makes_one_clip_of_the_first()
     {
-        const string html = """<div id="r" data-composition-id="c" data-start="0"><div id="a" data-start="1" data-duration="2"></div><div id="a" data-start="5" data-duration="1"></div></div>""";
+        const string html =
+            """<div id="r" data-composition-id="c" data-start="0"><div id="a" data-start="1" data-duration="2"></div><div id="a" data-start="5" data-duration="1"></div></div>""";
         HtmlComposition composition = HtmlCompositionReader.Read(html);
 
         Assert.That(composition.Clips, Has.Count.EqualTo(1));
@@ -305,12 +332,16 @@ public sealed class HtmlCompositionReaderTests
     [Test]
     public void Tags_are_read_for_where_they_are_in_the_text()
     {
-        const string html = "<div id=\"a\" data-x=1 data-y = 'two' hidden>t</div><br/><svg><path d=\"M0\"/></svg><script>var s = '<div id=\"no\">';</script><p id=b>x";
+        const string html =
+            "<div id=\"a\" data-x=1 data-y = 'two' hidden>t</div><br/><svg><path d=\"M0\"/></svg><script>var s = '<div id=\"no\">';</script><p id=b>x";
         HtmlDocument document = HtmlDocument.Parse(html);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(document.Elements.Select(e => e.Name), Is.EqualTo(new[] { "div", "br", "svg", "path", "script", "p" }));
+            Assert.That(
+                document.Elements.Select(e => e.Name),
+                Is.EqualTo(new[] { "div", "br", "svg", "path", "script", "p" })
+            );
             HtmlElement div = document.Elements[0];
             Assert.That(div.GetValue("id"), Is.EqualTo("a"));
             Assert.That(div.GetValue("data-x"), Is.EqualTo("1"));
@@ -320,8 +351,15 @@ public sealed class HtmlCompositionReaderTests
             HtmlAttribute y = div.Find("data-y")!;
             Assert.That(html.Substring(y.ValueStart, y.ValueEnd - y.ValueStart), Is.EqualTo("two"));
             Assert.That(y.Quote, Is.EqualTo('\''));
-            Assert.That(html.Substring(div.Start, div.End - div.Start), Is.EqualTo("<div id=\"a\" data-x=1 data-y = 'two' hidden>t</div>"));
-            Assert.That(document.Elements[3].Parent!.Name, Is.EqualTo("svg"), "a self-closing tag in SVG closes itself");
+            Assert.That(
+                html.Substring(div.Start, div.End - div.Start),
+                Is.EqualTo("<div id=\"a\" data-x=1 data-y = 'two' hidden>t</div>")
+            );
+            Assert.That(
+                document.Elements[3].Parent!.Name,
+                Is.EqualTo("svg"),
+                "a self-closing tag in SVG closes itself"
+            );
             Assert.That(document.Elements[5].Parent, Is.Null, "the script's text is not markup");
             Assert.That(document.Elements[5].GetValue("id"), Is.EqualTo("b"));
         }
@@ -387,7 +425,11 @@ public sealed class HtmlCompositionReaderTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(layers["a"], Is.EqualTo(4), "lane 3 is layer 4, below the page's layer 0 and the lanes before it");
+            Assert.That(
+                layers["a"],
+                Is.EqualTo(4),
+                "lane 3 is layer 4, below the page's layer 0 and the lanes before it"
+            );
             Assert.That(layers["b"], Is.EqualTo(5), "it paints above a, which it plays with, so lane 1 is not enough");
             Assert.That(layers["c"], Is.EqualTo(1), "it plays with nothing");
         }
@@ -413,11 +455,14 @@ public sealed class HtmlCompositionReaderTests
     [Test]
     public void A_clip_that_has_no_layer_left_under_a_locked_one_does_not_share_the_layer_of_that()
     {
-        HtmlPlacedClip Clip(string key, int order, int layer, HtmlClipReading reading)
-            => new(new HtmlClipLayerInput(key, 0, 5, null, order, null), layer, IsSound: false, reading);
+        HtmlPlacedClip Clip(string key, int order, int layer, HtmlClipReading reading) =>
+            new(new HtmlClipLayerInput(key, 0, 5, null, order, null), layer, IsSound: false, reading);
 
-        IReadOnlyDictionary<string, int> moved = HtmlClipLayers.Rearrange(
-            [Clip("first", 0, 1, HtmlClipReading.Same), Clip("second", 1, 5, HtmlClipReading.Relayered), Clip("locked", 2, 2, HtmlClipReading.Held)]);
+        IReadOnlyDictionary<string, int> moved = HtmlClipLayers.Rearrange([
+            Clip("first", 0, 1, HtmlClipReading.Same),
+            Clip("second", 1, 5, HtmlClipReading.Relayered),
+            Clip("locked", 2, 2, HtmlClipReading.Held),
+        ]);
 
         Assert.That(moved, Is.EqualTo(new Dictionary<string, int> { ["second"] = 3 }));
     }
@@ -426,12 +471,20 @@ public sealed class HtmlCompositionReaderTests
     public void However_a_file_changes_the_clips_that_play_together_are_in_paint_order_and_no_other_clip_moves()
     {
         var random = new Random(6098);
-        HtmlClipLayerInput Clip(int order) => new(
-            order.ToString(), random.Next(12) / 2d, 0, random.Next(3) == 0 ? random.Next(-2, 3) : null, order, random.Next(3) == 0 ? null : random.Next(6));
+        HtmlClipLayerInput Clip(int order) =>
+            new(
+                order.ToString(),
+                random.Next(12) / 2d,
+                0,
+                random.Next(3) == 0 ? random.Next(-2, 3) : null,
+                order,
+                random.Next(3) == 0 ? null : random.Next(6)
+            );
         HtmlClipLayerInput Timed(HtmlClipLayerInput clip) => clip with { End = clip.Start + (random.Next(1, 7) / 2d) };
         bool InWay(HtmlPlacedClip a, HtmlPlacedClip b)
         {
-            if (!HtmlClipLayers.Overlaps(a.Clip, b.Clip) || a.Layer == b.Layer) return a.Layer == b.Layer && HtmlClipLayers.Overlaps(a.Clip, b.Clip);
+            if (!HtmlClipLayers.Overlaps(a.Clip, b.Clip) || a.Layer == b.Layer)
+                return a.Layer == b.Layer && HtmlClipLayers.Overlaps(a.Clip, b.Clip);
             bool under = (a.Clip.ZIndex ?? 0, a.Clip.Order).CompareTo((b.Clip.ZIndex ?? 0, b.Clip.Order)) < 0;
             return !a.IsSound && !b.IsSound && under != a.Layer < b.Layer;
         }
@@ -440,28 +493,56 @@ public sealed class HtmlCompositionReaderTests
         {
             HtmlClipLayerInput[] file = [.. Enumerable.Range(0, 7).Select(i => Timed(Clip(i)))];
             IReadOnlyDictionary<string, int> first = HtmlClipLayers.Assign(file);
-            HtmlPlacedClip[] placed = [.. file.Select((clip, i) => new HtmlPlacedClip(clip, first[clip.Key], i % 4 == 0, HtmlClipReading.Same))];
+            HtmlPlacedClip[] placed =
+            [
+                .. file.Select(
+                    (clip, i) => new HtmlPlacedClip(clip, first[clip.Key], i % 4 == 0, HtmlClipReading.Same)
+                ),
+            ];
             for (int edit = 0; edit < 10; edit++)
             {
                 int index = random.Next(placed.Length);
                 HtmlPlacedClip changed = placed[index];
                 HtmlClipLayerInput another = Timed(Clip(index));
                 placed = [.. placed.Select(clip => clip with { Reading = HtmlClipReading.Same })];
-                placed[index] = random.Next(2) == 0
-                    ? changed with { Clip = changed.Clip with { Start = another.Start, End = another.End }, Reading = HtmlClipReading.Retimed }
-                    : changed with { Clip = changed.Clip with { ZIndex = another.ZIndex, TrackIndex = another.TrackIndex }, Reading = HtmlClipReading.Relayered };
+                placed[index] =
+                    random.Next(2) == 0
+                        ? changed with
+                        {
+                            Clip = changed.Clip with { Start = another.Start, End = another.End },
+                            Reading = HtmlClipReading.Retimed,
+                        }
+                        : changed with
+                        {
+                            Clip = changed.Clip with { ZIndex = another.ZIndex, TrackIndex = another.TrackIndex },
+                            Reading = HtmlClipReading.Relayered,
+                        };
 
                 IReadOnlyDictionary<string, int> moved = HtmlClipLayers.Rearrange(placed);
-                Assert.That(changed.IsSound && placed.Any(clip => !clip.IsSound && moved.ContainsKey(clip.Clip.Key)), Is.False, $"round {round}, edit {edit}: a sound moves no picture");
+                Assert.That(
+                    changed.IsSound && placed.Any(clip => !clip.IsSound && moved.ContainsKey(clip.Clip.Key)),
+                    Is.False,
+                    $"round {round}, edit {edit}: a sound moves no picture"
+                );
 
-                HtmlPlacedClip[] after = [.. placed.Select(clip => clip with { Layer = moved.GetValueOrDefault(clip.Clip.Key, clip.Layer) })];
+                HtmlPlacedClip[] after =
+                [
+                    .. placed.Select(clip => clip with { Layer = moved.GetValueOrDefault(clip.Clip.Key, clip.Layer) }),
+                ];
                 string all = string.Join("\n", after);
                 foreach (HtmlPlacedClip a in after)
                 {
-                    Assert.That(after.Where(b => b.Clip.Key != a.Clip.Key && InWay(a, b)), Is.Empty, $"round {round}, edit {edit}: {a}\n{all}");
+                    Assert.That(
+                        after.Where(b => b.Clip.Key != a.Clip.Key && InWay(a, b)),
+                        Is.Empty,
+                        $"round {round}, edit {edit}: {a}\n{all}"
+                    );
                 }
 
-                if (!placed.Any(b => b.Clip.Key != changed.Clip.Key && InWay(placed[index], b)) && placed[index].Reading == HtmlClipReading.Retimed)
+                if (
+                    !placed.Any(b => b.Clip.Key != changed.Clip.Key && InWay(placed[index], b))
+                    && placed[index].Reading == HtmlClipReading.Retimed
+                )
                 {
                     Assert.That(moved, Is.Empty, $"round {round}, edit {edit}: nothing was in the way\n{all}");
                 }
@@ -479,16 +560,25 @@ public sealed class HtmlCompositionReaderTests
     [TestCase(-1, -1, null, 0)]
     // A clip that is not seen for that reason is seen again when another one goes under it.
     [TestCase(null, -1, null, 1)]
-    public void A_clip_that_goes_under_all_others_goes_no_lower_than_0(int? moved, int? other, int? movedAfter, int? otherAfter)
+    public void A_clip_that_goes_under_all_others_goes_no_lower_than_0(
+        int? moved,
+        int? other,
+        int? movedAfter,
+        int? otherAfter
+    )
     {
-        IReadOnlyDictionary<string, int> found = HtmlClipLayers.FindZIndexes(
-        [
+        IReadOnlyDictionary<string, int> found = HtmlClipLayers.FindZIndexes([
             new HtmlStackedClip(new HtmlClipLayerInput("other", 0, 5, other, 0, null), 2, IsMoved: false),
             new HtmlStackedClip(new HtmlClipLayerInput("moved", 0, 5, moved, 1, null), 1, IsMoved: true),
         ]);
 
         Assert.That(
-            (found.TryGetValue("moved", out int a) ? a : (int?)null, found.TryGetValue("other", out int b) ? b : (int?)null), Is.EqualTo((movedAfter, otherAfter)));
+            (
+                found.TryGetValue("moved", out int a) ? a : (int?)null,
+                found.TryGetValue("other", out int b) ? b : (int?)null
+            ),
+            Is.EqualTo((movedAfter, otherAfter))
+        );
     }
 
     [Test]
@@ -499,11 +589,19 @@ public sealed class HtmlCompositionReaderTests
         {
             double start = random.Next(12) / 2d;
             return new HtmlClipLayerInput(
-                order.ToString(), start, start + (random.Next(1, 7) / 2d), random.Next(3) == 0 ? random.Next(-2, 3) : null, order, random.Next(3) == 0 ? null : random.Next(6));
+                order.ToString(),
+                start,
+                start + (random.Next(1, 7) / 2d),
+                random.Next(3) == 0 ? random.Next(-2, 3) : null,
+                order,
+                random.Next(3) == 0 ? null : random.Next(6)
+            );
         }
 
-        static bool PaintsOver(HtmlClipLayerInput a, HtmlClipLayerInput b) => HtmlClipLayers.PaintOrder.Compare(a, b) > 0;
-        int raises = 0, circles = 0;
+        static bool PaintsOver(HtmlClipLayerInput a, HtmlClipLayerInput b) =>
+            HtmlClipLayers.PaintOrder.Compare(a, b) > 0;
+        int raises = 0,
+            circles = 0;
         for (int round = 0; round < 300; round++)
         {
             HtmlClipLayerInput[] file = [.. Enumerable.Range(0, 7).Select(Clip)];
@@ -520,7 +618,13 @@ public sealed class HtmlCompositionReaderTests
 
                 var moved = new HashSet<string>();
                 var before = new Dictionary<string, (double Start, double End)>();
-                foreach (int index in Enumerable.Range(0, random.Next(1, 4)).Select(_ => random.Next(file.Length)).Distinct().Where(i => file[i].Key != missing))
+                foreach (
+                    int index in Enumerable
+                        .Range(0, random.Next(1, 4))
+                        .Select(_ => random.Next(file.Length))
+                        .Distinct()
+                        .Where(i => file[i].Key != missing)
+                )
                 {
                     if (random.Next(2) == 0)
                     {
@@ -539,37 +643,77 @@ public sealed class HtmlCompositionReaderTests
                 HtmlStackedClip[] clips =
                 [
                     .. file.Select(clip => new HtmlStackedClip(
-                        clip, clip.Key == missing ? null : layers[clip.Key], moved.Contains(clip.Key), before.TryGetValue(clip.Key, out var time) ? time : null)),
+                        clip,
+                        clip.Key == missing ? null : layers[clip.Key],
+                        moved.Contains(clip.Key),
+                        before.TryGetValue(clip.Key, out var time) ? time : null
+                    )),
                 ];
-                static HtmlClipLayerInput Before(HtmlStackedClip clip) => clip.Before is { } time ? clip.Clip with { Start = time.Start, End = time.End } : clip.Clip;
-                bool IsOver(HtmlStackedClip a, HtmlStackedClip b)
-                    => HtmlClipLayers.Overlaps(a.Clip, b.Clip)
-                        && (a.IsMoved || b.IsMoved || !HtmlClipLayers.Overlaps(Before(a), Before(b)) ? a.Layer > b.Layer : PaintsOver(a.Clip, b.Clip));
+                static HtmlClipLayerInput Before(HtmlStackedClip clip) =>
+                    clip.Before is { } time ? clip.Clip with { Start = time.Start, End = time.End } : clip.Clip;
+                bool IsOver(HtmlStackedClip a, HtmlStackedClip b) =>
+                    HtmlClipLayers.Overlaps(a.Clip, b.Clip)
+                    && (
+                        a.IsMoved || b.IsMoved || !HtmlClipLayers.Overlaps(Before(a), Before(b))
+                            ? a.Layer > b.Layer
+                            : PaintsOver(a.Clip, b.Clip)
+                    );
                 HtmlStackedClip[] circle = clips;
-                while (circle.Where(a => circle.Any(b => IsOver(a, b))).ToArray() is var rest && rest.Length < circle.Length)
+                while (
+                    circle.Where(a => circle.Any(b => IsOver(a, b))).ToArray() is var rest
+                    && rest.Length < circle.Length
+                )
                 {
                     circle = rest;
                 }
 
                 IReadOnlyDictionary<string, int> found = HtmlClipLayers.FindZIndexes(clips);
 
-                HtmlClipLayerInput After(HtmlClipLayerInput clip) => found.TryGetValue(clip.Key, out int z) ? clip with { ZIndex = z } : clip;
+                HtmlClipLayerInput After(HtmlClipLayerInput clip) =>
+                    found.TryGetValue(clip.Key, out int z) ? clip with { ZIndex = z } : clip;
                 string state = $"round {round}, edit {edit}\n{string.Join("\n", clips)}\n{string.Join(", ", found)}";
                 foreach (HtmlStackedClip a in clips)
                 {
-                    foreach (HtmlStackedClip b in clips.Where(b => IsOver(a, b) && (a.IsMoved || b.IsMoved || !HtmlClipLayers.Overlaps(Before(a), Before(b)) || circle.Length == 0)))
+                    foreach (
+                        HtmlStackedClip b in clips.Where(b =>
+                            IsOver(a, b)
+                            && (
+                                a.IsMoved
+                                || b.IsMoved
+                                || !HtmlClipLayers.Overlaps(Before(a), Before(b))
+                                || circle.Length == 0
+                            )
+                        )
+                    )
                     {
-                        Assert.That(PaintsOver(After(a.Clip), After(b.Clip)), Is.True, $"{a.Clip.Key} is over {b.Clip.Key}: {state}");
+                        Assert.That(
+                            PaintsOver(After(a.Clip), After(b.Clip)),
+                            Is.True,
+                            $"{a.Clip.Key} is over {b.Clip.Key}: {state}"
+                        );
                     }
 
-                    Assert.That(found.GetValueOrDefault(a.Clip.Key, int.MaxValue), Is.Not.EqualTo(a.Clip.ZIndex ?? 0), $"{a.Clip.Key} is said to need another one: {state}");
-                    int least = a.IsMoved || a.Before is not null ? Math.Min(0, a.Clip.ZIndex ?? 0) : a.Clip.ZIndex ?? 0;
-                    Assert.That(After(a.Clip).ZIndex ?? 0, Is.GreaterThanOrEqualTo(least), $"{a.Clip.Key} is raised, if anything, or goes no lower than 0: {state}");
+                    Assert.That(
+                        found.GetValueOrDefault(a.Clip.Key, int.MaxValue),
+                        Is.Not.EqualTo(a.Clip.ZIndex ?? 0),
+                        $"{a.Clip.Key} is said to need another one: {state}"
+                    );
+                    int least =
+                        a.IsMoved || a.Before is not null ? Math.Min(0, a.Clip.ZIndex ?? 0) : a.Clip.ZIndex ?? 0;
+                    Assert.That(
+                        After(a.Clip).ZIndex ?? 0,
+                        Is.GreaterThanOrEqualTo(least),
+                        $"{a.Clip.Key} is raised, if anything, or goes no lower than 0: {state}"
+                    );
                 }
 
                 if (circle.Length == 0)
                 {
-                    Assert.That(HtmlClipLayers.FindZIndexes([.. clips.Select(clip => clip with { Clip = After(clip.Clip) })]), Is.Empty, $"nothing is left to do: {state}");
+                    Assert.That(
+                        HtmlClipLayers.FindZIndexes([.. clips.Select(clip => clip with { Clip = After(clip.Clip) })]),
+                        Is.Empty,
+                        $"nothing is left to do: {state}"
+                    );
                     if (!clips.Any(a => clips.Any(b => IsOver(a, b) && !PaintsOver(a.Clip, b.Clip))))
                     {
                         Assert.That(found, Is.Empty, $"nothing was to do: {state}");

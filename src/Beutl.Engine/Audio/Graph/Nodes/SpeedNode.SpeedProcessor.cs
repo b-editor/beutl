@@ -74,15 +74,16 @@ public sealed partial class SpeedNode
         // Reads exactly the requested source samples, continuing from the persistent cursor so the
         // stream never jumps between chunks. Advances the cursor by what was actually produced (short
         // only at end-of-source) and returns that count.
-        private int Read(Span<float> buffer, AudioProcessContext context, bool draining)
-            => _stream.Read(buffer, _speedNode.Inputs[0], context, draining);
+        private int Read(Span<float> buffer, AudioProcessContext context, bool draining) =>
+            _stream.Read(buffer, _speedNode.Inputs[0], context, draining);
 
         public AudioBuffer ProcessBuffer(
             AudioProcessContext context,
             float speed,
             int expectedOut,
             bool draining,
-            bool forceReanchor)
+            bool forceReanchor
+        )
         {
             double outputStart = context.TimeRange.Start.ToSeconds();
 
@@ -90,14 +91,12 @@ public sealed partial class SpeedNode
             // BeginStream's output-time comparison cannot see: output stays contiguous, but the source cursor
             // (tracking the old speed) no longer maps to outputStart. Force a re-anchor to outputStart *
             // speed. _stream.IsInitialized gates this so the first-chunk anchor still uses the normal seek path.
-            bool configurationChanged = !_staticRateConfigured
-                || Math.Abs(_currentSpeed - speed) > 1e-4f;
+            bool configurationChanged = !_staticRateConfigured || Math.Abs(_currentSpeed - speed) > 1e-4f;
             bool seek = BeginStream(
                 outputStart,
                 outputStart * speed,
-                forceReanchor: _stream.IsInitialized
-                    && !draining
-                    && (configurationChanged || forceReanchor));
+                forceReanchor: _stream.IsInitialized && !draining && (configurationChanged || forceReanchor)
+            );
 
             // Re-set the rate after a seek (resampler just reset) or when the constant speed changes.
             // Reset() only on a seek, since it clears the filter history; draining keeps the cursor at
@@ -115,17 +114,15 @@ public sealed partial class SpeedNode
                 int framesDone = 0;
                 while (framesDone < expectedOut)
                 {
-                    int want = _rs.ResamplePrepare(
-                        expectedOut - framesDone,
-                        _channels,
-                        out Span<float> inBuf);
+                    int want = _rs.ResamplePrepare(expectedOut - framesDone, _channels, out Span<float> inBuf);
                     int got = Read(inBuf[..(want * _channels)], context, draining) / _channels;
 
                     int made = _rs.ResampleOut(
                         dst.AsSpan(framesDone * _channels, (expectedOut - framesDone) * _channels),
                         got,
                         expectedOut - framesDone,
-                        _channels);
+                        _channels
+                    );
 
                     // No output and no input means the source is exhausted; the tail-fill below pads the
                     // rest. (got > 0 with made == 0 just means the resampler needs more lookahead.)
@@ -154,13 +151,15 @@ public sealed partial class SpeedNode
             int expectedOut,
             double sourceStartSeconds,
             bool draining,
-            bool forceReanchor)
+            bool forceReanchor
+        )
         {
             double outputStart = context.TimeRange.Start.ToSeconds();
             BeginStream(
                 outputStart,
                 sourceStartSeconds,
-                forceReanchor: _stream.IsInitialized && !draining && forceReanchor);
+                forceReanchor: _stream.IsInitialized && !draining && forceReanchor
+            );
 
             var output = new AudioBuffer(_sampleRate, _channels, expectedOut);
             try
@@ -189,7 +188,8 @@ public sealed partial class SpeedNode
                         dst.AsSpan(framesDone * _channels, framesThis * _channels),
                         got,
                         framesThis,
-                        _channels);
+                        _channels
+                    );
 
                     if (made == 0 && got == 0)
                         break;

@@ -55,7 +55,11 @@ internal sealed class ExtrusionBandCorners
     /// <param name="size">The bevel's size.</param>
     /// <param name="roof">The band's roof, when it has points inside it.</param>
     public static ExtrusionBandCorners Create(
-        ExtrusionOutline band, bool[] ringsAreInner, float size, ExtrusionBandRoof? roof)
+        ExtrusionOutline band,
+        bool[] ringsAreInner,
+        float size,
+        ExtrusionBandRoof? roof
+    )
     {
         Vector2[] points = band.Points;
         var ringPoints = new RingPoint[points.Length];
@@ -68,9 +72,17 @@ internal sealed class ExtrusionBandCorners
             for (int i = 0; i < ring.Count; i++)
             {
                 int index = ring.Start + i;
-                ExtrusionVector incoming = Direction(points[ring.Start + (i + ring.Count - 1) % ring.Count], points[index]);
+                ExtrusionVector incoming = Direction(
+                    points[ring.Start + (i + ring.Count - 1) % ring.Count],
+                    points[index]
+                );
                 ExtrusionVector outgoing = Direction(points[index], points[ring.Start + (i + 1) % ring.Count]);
-                ringPoints[index] = new RingPoint(incoming, outgoing, inner, ExtrusionVector.IsSmooth(incoming, outgoing));
+                ringPoints[index] = new RingPoint(
+                    incoming,
+                    outgoing,
+                    inner,
+                    ExtrusionVector.IsSmooth(incoming, outgoing)
+                );
                 pointsAreInner[index] = inner;
             }
 
@@ -112,14 +124,24 @@ internal sealed class ExtrusionBandCorners
     /// <param name="Run">The distance on the canvas over which the bevel descends by its depth there.</param>
     public readonly record struct Vertex(int Point, double NormalX, double NormalY, double Run);
 
-    private readonly record struct RingPoint(ExtrusionVector Incoming, ExtrusionVector Outgoing, bool IsInner, bool IsSmooth);
+    private readonly record struct RingPoint(
+        ExtrusionVector Incoming,
+        ExtrusionVector Outgoing,
+        bool IsInner,
+        bool IsSmooth
+    );
 
     // A triangle's own normal on the canvas, and the distance on the canvas over which it descends by the
     // bevel's depth.
     private readonly record struct Slope(ExtrusionVector Normal, double Run);
 
     private sealed class Builder(
-        ExtrusionOutline band, RingPoint[] points, int ringPoints, float size, ExtrusionBandRoof? roof)
+        ExtrusionOutline band,
+        RingPoint[] points,
+        int ringPoints,
+        float size,
+        ExtrusionBandRoof? roof
+    )
     {
         // The vertex of each ring point and normal, or -1.
         private readonly int[] _cache = CreateCache(ringPoints * 3);
@@ -139,16 +161,23 @@ internal sealed class ExtrusionBandCorners
                 int group = roof!.CornerSlopes[corner];
                 // A point that no fan of triangles surrounds keeps each triangle's own slope.
                 if (group < 0)
-                    return slope is { } alone ? Add(point, alone.Normal, alone.Run) : Add(point, new ExtrusionVector(0, 0), 1);
+                    return slope is { } alone
+                        ? Add(point, alone.Normal, alone.Run)
+                        : Add(point, new ExtrusionVector(0, 0), 1);
 
                 ref int shared = ref _shared[group];
                 if (shared < 0)
                 {
                     Vector2 rise = roof.Slopes[group];
                     double steepness = Math.Sqrt(((double)rise.X * rise.X) + ((double)rise.Y * rise.Y));
-                    shared = steepness > 0
-                        ? Add(point, new ExtrusionVector(-rise.X / steepness, -rise.Y / steepness), size / steepness)
-                        : Add(point, new ExtrusionVector(0, 0), 1);
+                    shared =
+                        steepness > 0
+                            ? Add(
+                                point,
+                                new ExtrusionVector(-rise.X / steepness, -rise.Y / steepness),
+                                size / steepness
+                            )
+                            : Add(point, new ExtrusionVector(0, 0), 1);
                 }
 
                 return shared;
@@ -179,7 +208,13 @@ internal sealed class ExtrusionBandCorners
                 // way they rise.
                 float[] heights = roof!.Heights;
                 (double X, double Y)? rise = ExtrusionBandRoof.Rise(
-                    band.Points[a], band.Points[b], band.Points[c], heights[a], heights[b], heights[c]);
+                    band.Points[a],
+                    band.Points[b],
+                    band.Points[c],
+                    heights[a],
+                    heights[b],
+                    heights[c]
+                );
                 if (rise is not { } up)
                     return null;
 
@@ -189,19 +224,25 @@ internal sealed class ExtrusionBandCorners
                     : null;
             }
 
-            bool innerA = points[a].IsInner, innerB = points[b].IsInner, innerC = points[c].IsInner;
+            bool innerA = points[a].IsInner,
+                innerB = points[b].IsInner,
+                innerC = points[c].IsInner;
             if (innerA == innerB && innerB == innerC)
                 return null;
 
             // The corner alone on its outline, and the two on the other.
-            (int alone, int from, int to) = innerA == innerB ? (c, a, b) : innerA == innerC ? (b, c, a) : (a, b, c);
+            (int alone, int from, int to) =
+                innerA == innerB ? (c, a, b)
+                : innerA == innerC ? (b, c, a)
+                : (a, b, c);
             Vector2[] positions = band.Points;
             ExtrusionVector edge = Direction(positions[from], positions[to]);
             if (!double.IsFinite(edge.X) || !double.IsFinite(edge.Y))
                 return null;
 
             var across = new ExtrusionVector(-edge.Y, edge.X);
-            double distance = ((double)positions[alone].X - positions[from].X) * across.X
+            double distance =
+                ((double)positions[alone].X - positions[from].X) * across.X
                 + ((double)positions[alone].Y - positions[from].Y) * across.Y;
             if (distance == 0)
                 return null;
@@ -236,7 +277,9 @@ internal sealed class ExtrusionBandCorners
 
             // Points on this side of the halving line are nearer the edge that starts here.
             var toOutgoing = new ExtrusionVector(
-                ringPoint.Incoming.X + ringPoint.Outgoing.X, ringPoint.Incoming.Y + ringPoint.Outgoing.Y);
+                ringPoint.Incoming.X + ringPoint.Outgoing.X,
+                ringPoint.Incoming.Y + ringPoint.Outgoing.Y
+            );
             double sideOfQ = Direction(band.Points[point], band.Points[q]).Dot(toOutgoing);
             double sideOfR = Direction(band.Points[point], band.Points[r]).Dot(toOutgoing);
             double low = Math.Min(sideOfQ, sideOfR);

@@ -10,13 +10,22 @@ namespace Beutl.Editor.Services;
 internal static class RecoveryProtectionNotice
 {
     // Null when no element of the scene is recovery-protected.
-    public static Notification? Create(Scene scene, CancellationToken cancellationToken = default, Action? showDetails = null)
+    public static Notification? Create(
+        Scene scene,
+        CancellationToken cancellationToken = default,
+        Action? showDetails = null
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
-        if (ElementNoticeFormatting.FormatNames(scene.Children
-                .Where(static element => element.IsRecoveryProtected)
-                .OrderBy(static element => element.Start.Value)
-                .ThenBy(static element => element.ZIndex.Value)) is not { } listed)
+        if (
+            ElementNoticeFormatting.FormatNames(
+                scene
+                    .Children.Where(static element => element.IsRecoveryProtected)
+                    .OrderBy(static element => element.Start.Value)
+                    .ThenBy(static element => element.ZIndex.Value)
+            )
+            is not { } listed
+        )
         {
             return null;
         }
@@ -27,10 +36,12 @@ internal static class RecoveryProtectionNotice
                 CultureInfo.CurrentCulture,
                 MessageStrings.RecoveryProtectedElementsMessage,
                 scene.Name.Value,
-                listed),
+                listed
+            ),
             NotificationType.Warning,
             Expiration: Timeout.InfiniteTimeSpan,
-            Actions: showDetails is null ? null : [new(UndisplayableDataStrings.ShowDetails, showDetails)])
+            Actions: showDetails is null ? null : [new(UndisplayableDataStrings.ShowDetails, showDetails)]
+        )
         {
             CancellationToken = cancellationToken,
         };

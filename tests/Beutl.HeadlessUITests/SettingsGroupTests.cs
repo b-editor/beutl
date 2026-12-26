@@ -35,9 +35,17 @@ public class SettingsGroupTests
     {
         var setting = TestShell.Configuration.UpdateConfig.ExtensionUpdates;
         ExtensionUpdateMode previous = setting.Value;
-        using var model = new ExtensionsSettingsPageViewModel(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices);
+        using var model = new ExtensionsSettingsPageViewModel(
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.MainViewModel.AppServices
+        );
         var page = new ExtensionsSettingsPage { DataContext = model };
-        var window = new Window { Width = 480, Height = 380, Content = page };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 380,
+            Content = page,
+        };
         try
         {
             setting.Value = ExtensionUpdateMode.WithAppUpdate;
@@ -63,9 +71,18 @@ public class SettingsGroupTests
     public void Dividers_follow_visible_rows_after_hiding_removing_and_inserting_items()
     {
         var panel = new OptionsGroupPanel { SeparatorBrush = Brushes.Red, VerticalAlignment = VerticalAlignment.Top };
-        Border[] rows = Enumerable.Range(0, 3).Select(_ => new Border { Height = 40, Background = Brushes.White }).ToArray();
+        Border[] rows = Enumerable
+            .Range(0, 3)
+            .Select(_ => new Border { Height = 40, Background = Brushes.White })
+            .ToArray();
         panel.Children.AddRange(rows);
-        var window = new Window { Content = panel, Background = Brushes.White, Width = 320, Height = 160 };
+        var window = new Window
+        {
+            Content = panel,
+            Background = Brushes.White,
+            Width = 320,
+            Height = 160,
+        };
         try
         {
             window.Show();
@@ -83,7 +100,10 @@ public class SettingsGroupTests
             panel.SeparatorBrush = Brushes.Transparent;
             AssertLines();
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         void AssertLines(params int[] expected)
         {
@@ -124,15 +144,27 @@ public class SettingsGroupTests
         }
 
         panel.Children.AddRange(rows);
-        var window = new Window { Content = panel, Background = Brushes.White, Width = 320, Height = 260 };
+        var window = new Window
+        {
+            Content = panel,
+            Background = Brushes.White,
+            Width = 320,
+            Height = 260,
+        };
         try
         {
             window.Show();
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return panel.GetVisualDescendants().Where(ImplicitMotion.GetAnimatesOffset).All(ImplicitMotion.IsActive);
-            }, message: "The rows and dividers did not start moving with their layout.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return panel
+                        .GetVisualDescendants()
+                        .Where(ImplicitMotion.GetAnimatesOffset)
+                        .All(ImplicitMotion.IsActive);
+                },
+                message: "The rows and dividers did not start moving with their layout."
+            );
             (int[] lines, int green, int blue) = Draw();
             Assert.That(lines, Is.EqualTo(new[] { 40, 81 }));
             Assert.That((green, blue), Is.EqualTo((41, 82)));
@@ -144,11 +176,22 @@ public class SettingsGroupTests
                 Assert.That(blue, Is.InRange(82, 160), "The blue row jumped to its new place.");
                 Assert.That(lines, Has.Length.EqualTo(2), "The dividers were not drawn once each.");
                 // Drawn between pixels on its way, a row's edge and its divider blur over two pixel rows.
-                Assert.That(lines.ElementAtOrDefault(0), Is.InRange(green - 2, green), "The first divider left the green row.");
-                Assert.That(lines.ElementAtOrDefault(1), Is.InRange(blue - 2, blue), "The second divider left the blue row.");
+                Assert.That(
+                    lines.ElementAtOrDefault(0),
+                    Is.InRange(green - 2, green),
+                    "The first divider left the green row."
+                );
+                Assert.That(
+                    lines.ElementAtOrDefault(1),
+                    Is.InRange(blue - 2, blue),
+                    "The second divider left the blue row."
+                );
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         // The first pixel row of each divider at x = 160, and the top rows of the green and the blue row there. The
         // dividers stop 12 px short of the panel's sides, so x = 4 shows what is under them: a divider on its way, drawn
@@ -158,13 +201,16 @@ public class SettingsGroupTests
             HeadlessTestHelpers.Render();
             using WriteableBitmap frame = window.CaptureRenderedFrame()!;
             List<int> lines = [];
-            int green = -1, blue = -1;
+            int green = -1,
+                blue = -1;
             bool inLine = false;
             for (int y = 0; y < frame.PixelSize.Height; y++)
             {
                 (int r, int g, int b) = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(160, y));
                 (int r0, int g0, int b0) = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(4, y));
-                int dr = r - r0, dg = g - g0, db = b - b0;
+                int dr = r - r0,
+                    dg = g - g0,
+                    db = b - b0;
                 bool line = dr * dr + dg * dg + db * db > 90 * 90;
                 if (line && !inLine)
                     lines.Add(y);
@@ -178,7 +224,6 @@ public class SettingsGroupTests
             return (lines.ToArray(), green, blue);
         }
     }
-
 
     // In the settings dialog, what is below a card that opens moves to its new place: the cards after it in its group,
     // what follows the group on the page and the key map's groups. A page's scroll viewer brings the page down with
@@ -198,7 +243,9 @@ public class SettingsGroupTests
             dialog.Show();
             HeadlessTestHelpers.Render(3);
             var frame = dialog.FindControl<FAFrame>("frame")!;
-            OptionsDisplayItem blockAds = ((Control)frame.Content!).GetVisualDescendants().OfType<OptionsDisplayItem>()
+            OptionsDisplayItem blockAds = ((Control)frame.Content!)
+                .GetVisualDescendants()
+                .OfType<OptionsDisplayItem>()
                 .Single(row => Equals(row.Header, Beutl.Language.Strings.BrowserBlockAds));
             var cards = (OptionsGroupPanel)blockAds.Parent!;
             var group = (Control)cards.Parent!;
@@ -226,30 +273,47 @@ public class SettingsGroupTests
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
-                Assert.That(below.Select(row => row.Bounds.Y).Zip(before, (now, then) => now > then), Is.All.True,
-                    "The card did not push the rows below it down.");
-                Assert.That(below.Where(ImplicitMotion.IsActive), Is.EquivalentTo(below), "A row below the card jumped to its new place.");
+                Assert.That(
+                    below.Select(row => row.Bounds.Y).Zip(before, (now, then) => now > then),
+                    Is.All.True,
+                    "The card did not push the rows below it down."
+                );
+                Assert.That(
+                    below.Where(ImplicitMotion.IsActive),
+                    Is.EquivalentTo(below),
+                    "A row below the card jumped to its new place."
+                );
             });
 
             frame.Navigate(typeof(KeyMapSettingsPage), model.KeyMap, new FASuppressNavigationTransitionInfo());
             HeadlessTestHelpers.Render(3);
-            var groups = (ItemsControl)((Control)frame.Content!).GetVisualDescendants().OfType<ScrollViewer>()
-                .First(viewer => viewer.Content is ItemsControl).Content!;
+            var groups = (ItemsControl)
+                ((Control)frame.Content!)
+                    .GetVisualDescendants()
+                    .OfType<ScrollViewer>()
+                    .First(viewer => viewer.Content is ItemsControl)
+                    .Content!;
             Control[] containers = groups.GetRealizedContainers().ToArray();
             Assert.That(containers, Is.Not.Empty);
             await UntilMoving(containers);
         }
-        finally { dialog.Close(); }
+        finally
+        {
+            dialog.Close();
+        }
 
         static Task UntilMoving(Control[] controls)
         {
             // The style has to reach every row, whatever its type: a type selector alone matches no subclass.
             Assert.That(controls.Select(ImplicitMotion.GetAnimatesOffset), Is.All.True);
-            return HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return controls.All(ImplicitMotion.IsActive);
-            }, message: "What is below the card did not start moving with its layout.");
+            return HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return controls.All(ImplicitMotion.IsActive);
+                },
+                message: "What is below the card did not start moving with its layout."
+            );
         }
     }
 
@@ -273,19 +337,23 @@ public class SettingsGroupTests
             var nav = dialog.FindControl<FANavigationView>("nav")!;
             nav.IsPaneOpen = false;
             var frame = dialog.FindControl<FAFrame>("frame")!;
-            foreach ((Type type, object context) in new (Type, object)[]
-            {
-                (typeof(ExtensionsSettingsPage), model.ExtensionsPage),
-                (typeof(KeyMapSettingsPage), model.KeyMap),
-                (typeof(AiAgentSettingsPage), model.AiAgent),
-                (typeof(InformationPage), model.Information)
-            })
+            foreach (
+                (Type type, object context) in new (Type, object)[]
+                {
+                    (typeof(ExtensionsSettingsPage), model.ExtensionsPage),
+                    (typeof(KeyMapSettingsPage), model.KeyMap),
+                    (typeof(AiAgentSettingsPage), model.AiAgent),
+                    (typeof(InformationPage), model.Information),
+                }
+            )
             {
                 frame.Navigate(type, context, new FASuppressNavigationTransitionInfo());
                 HeadlessTestHelpers.Render(3);
                 var page = (Control)frame.Content!;
-                OptionsDisplayItem[] expandable = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
-                    .Where(x => x.Expands && x.IsEffectivelyVisible).ToArray();
+                OptionsDisplayItem[] expandable = page.GetVisualDescendants()
+                    .OfType<OptionsDisplayItem>()
+                    .Where(x => x.Expands && x.IsEffectivelyVisible)
+                    .ToArray();
                 Assert.That(expandable, Is.Not.Empty, type.Name);
                 foreach (OptionsDisplayItem row in type == typeof(KeyMapSettingsPage) ? expandable.Take(1) : expandable)
                 {
@@ -294,16 +362,23 @@ public class SettingsGroupTests
                 }
                 HeadlessTestHelpers.Render(3);
                 foreach (OptionsDisplayItem row in page.GetVisualDescendants().OfType<OptionsDisplayItem>())
-                    Assert.That(row.BorderThickness, Is.EqualTo(default(Thickness)), $"Individual frame remains: {row.Header}");
+                    Assert.That(
+                        row.BorderThickness,
+                        Is.EqualTo(default(Thickness)),
+                        $"Individual frame remains: {row.Header}"
+                    );
                 Capture(dialog, $"{type.Name}-{width}-{light}");
 
                 if (type == typeof(KeyMapSettingsPage))
                 {
-                    Button button = page.GetVisualDescendants().OfType<Button>()
+                    Button button = page.GetVisualDescendants()
+                        .OfType<Button>()
                         .First(button => button.Name == "AssignShortcutButton" && button.IsEffectivelyVisible);
                     button.Focus(NavigationMethod.Tab);
                     HeadlessTestHelpers.Render();
-                    Point point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), dialog)!.Value;
+                    Point point = button
+                        .TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), dialog)!
+                        .Value;
                     dialog.MouseDown(point, MouseButton.Left);
                     dialog.MouseUp(point, MouseButton.Left);
                     HeadlessTestHelpers.Render();
@@ -319,7 +394,11 @@ public class SettingsGroupTests
                             continue;
 
                         Point point = button.TranslatePoint(default, row)!.Value;
-                        Assert.That(point.X + button.Bounds.Width, Is.LessThanOrEqualTo(row.Bounds.Width + 0.001), row.Header?.ToString());
+                        Assert.That(
+                            point.X + button.Bounds.Width,
+                            Is.LessThanOrEqualTo(row.Bounds.Width + 0.001),
+                            row.Header?.ToString()
+                        );
                     }
                     var advanced = page.FindControl<ToggleButton>("InstallAdvanced")!;
                     advanced.IsChecked = true;
@@ -327,7 +406,11 @@ public class SettingsGroupTests
                     foreach (TextBox box in page.FindControl<Grid>("InstallAdvancedFields")!.Children.OfType<TextBox>())
                     {
                         if (box.IsVisible)
-                            Assert.That(box.Bounds.Width, Is.GreaterThan(120), $"{AutomationProperties.GetName(box)} at {width}");
+                            Assert.That(
+                                box.Bounds.Width,
+                                Is.GreaterThan(120),
+                                $"{AutomationProperties.GetName(box)} at {width}"
+                            );
                     }
                     advanced.BringIntoView();
                     HeadlessTestHelpers.Render();
@@ -335,7 +418,10 @@ public class SettingsGroupTests
                 }
             }
         }
-        finally { dialog.Close(); }
+        finally
+        {
+            dialog.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -349,7 +435,12 @@ public class SettingsGroupTests
         var model = new AnExtensionSettingsPageViewModel(extension, provider, TestShell.MainViewModel.AppServices);
         using var listModel = new ExtensionsSettingsPageViewModel(provider, TestShell.MainViewModel.AppServices);
         var page = new AnExtensionSettingsPage { DataContext = model };
-        var window = new Window { Content = page, Width = 480, Height = 650 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 480,
+            Height = 650,
+        };
         try
         {
             window.Show();
@@ -374,11 +465,15 @@ public class SettingsGroupTests
             var list = new ExtensionsSettingsPage { DataContext = listModel };
             window.Content = list;
             HeadlessTestHelpers.Render(3);
-            OptionsDisplayItem expanded = list.GetVisualDescendants().OfType<OptionsDisplayItem>().Single(x => x.Expands);
+            OptionsDisplayItem expanded = list.GetVisualDescendants()
+                .OfType<OptionsDisplayItem>()
+                .Single(x => x.Expands);
             expanded.ContentTransition = null;
             expanded.IsExpanded = true;
             HeadlessTestHelpers.Render();
-            OptionsDisplayItem generated = list.GetVisualDescendants().OfType<OptionsDisplayItem>().Single(x => Equals(x.Header, extension.DisplayName));
+            OptionsDisplayItem generated = list.GetVisualDescendants()
+                .OfType<OptionsDisplayItem>()
+                .Single(x => Equals(x.Header, extension.DisplayName));
             Assert.That(generated.BorderThickness, Is.EqualTo(default(Thickness)));
             Capture(window, "extension-list");
         }
@@ -386,7 +481,8 @@ public class SettingsGroupTests
         {
             page.DataContext = null;
             window.Close();
-            foreach (var context in model.Properties) context?.Dispose();
+            foreach (var context in model.Properties)
+                context?.Dispose();
         }
     }
 
@@ -398,7 +494,12 @@ public class SettingsGroupTests
         var last = new OptionsDisplayItem { Header = "Last" };
         var panel = new OptionsGroupPanel { Children = { first, middle, last } };
         var group = new Border { Classes = { "options-group" }, Child = panel };
-        var window = new Window { Width = 600, Height = 400, Content = group };
+        var window = new Window
+        {
+            Width = 600,
+            Height = 400,
+            Content = group,
+        };
         window.Show();
         try
         {
@@ -429,7 +530,8 @@ public class SettingsGroupTests
 
     private static void Capture(Window window, string name)
     {
-        if (Environment.GetEnvironmentVariable("BEUTL_SETTINGS_GROUP_CAPTURE") is not { Length: > 0 } directory) return;
+        if (Environment.GetEnvironmentVariable("BEUTL_SETTINGS_GROUP_CAPTURE") is not { Length: > 0 } directory)
+            return;
         Directory.CreateDirectory(directory);
         using var image = window.CaptureRenderedFrame();
         image?.Save(Path.Combine(directory, $"{name}.png"), PngBitmapEncoderOptions.Default);
@@ -444,9 +546,12 @@ public class SettingsGroupTests
     public sealed class SampleSettings : ExtensionSettings
     {
         public SampleSettings() => ScanProperties<SampleSettings>();
+
         public IProperty<string> General { get; } = new ValueOnlyProperty<string>("initial");
+
         [Display(GroupName = "Paths")]
         public IProperty<string> FirstPath { get; } = new ValueOnlyProperty<string>("first");
+
         [Display(GroupName = "Paths")]
         public IProperty<string> SecondPath { get; } = new ValueOnlyProperty<string>("second");
     }

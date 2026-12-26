@@ -10,6 +10,7 @@ internal sealed partial class SettingsSyncService
     // How many times each document said so. A cycle marks a document's revision applied only when the count is the one
     // from before it captured the document: values that came later are not in what it wrote. Guarded by _gate.
     private readonly Dictionary<string, int> _localSources = new(StringComparer.Ordinal);
+
     // The work the documents' news started, one after the other. Guarded by _gate.
     private Task _localSourceApply = Task.CompletedTask;
 
@@ -45,8 +46,11 @@ internal sealed partial class SettingsSyncService
             _appliedRevisions.Remove(document.Name);
             _localSourceApply = _localSourceApply
                 .ContinueWith(
-                    _ => ApplyLastSyncedAsync(document), CancellationToken.None, TaskContinuationOptions.None,
-                    TaskScheduler.Default)
+                    _ => ApplyLastSyncedAsync(document),
+                    CancellationToken.None,
+                    TaskContinuationOptions.None,
+                    TaskScheduler.Default
+                )
                 .Unwrap();
         }
     }
@@ -60,20 +64,28 @@ internal sealed partial class SettingsSyncService
         try
         {
             // Off for the document: nothing here follows the cloud, and turning it on settles every value by the choice.
-            if (_lifetime.IsCancellationRequested || !_store.Locked(() => IsRecording(_store.ReadState(), document.Name)))
+            if (
+                _lifetime.IsCancellationRequested
+                || !_store.Locked(() => IsRecording(_store.ReadState(), document.Name))
+            )
                 return;
 
             await _runOnUiThread(() =>
-            {
-                // Read here, on the thread edits are made on: an edit made so far is in the outbox by now, and is kept.
-                if (ReadLastSynced(document.Name) is { } last)
-                    document.Apply(last.Content, new SettingsSyncMergeContext(_environment.Id), last.Keep);
-            }).ConfigureAwait(false);
+                {
+                    // Read here, on the thread edits are made on: an edit made so far is in the outbox by now, and is kept.
+                    if (ReadLastSynced(document.Name) is { } last)
+                        document.Apply(last.Content, new SettingsSyncMergeContext(_environment.Id), last.Keep);
+                })
+                .ConfigureAwait(false);
             ScheduleDebouncedSync();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Could not bring {Document} up to date with what this home last synced.", document.Name);
+            _logger.LogError(
+                ex,
+                "Could not bring {Document} up to date with what this home last synced.",
+                document.Name
+            );
         }
     }
 
@@ -86,8 +98,12 @@ internal sealed partial class SettingsSyncService
         return _store.Locked<(JsonObject, IReadOnlySet<string>)?>(() =>
         {
             SettingsSyncStateFile state = _store.ReadState();
-            if (!CanSync(state, account) || !IsDocumentEnabled(state, document)
-                || _store.ReadDocument(document) is not { } cached || !SettingsSyncDocument.IsSupported(cached.Content))
+            if (
+                !CanSync(state, account)
+                || !IsDocumentEnabled(state, document)
+                || _store.ReadDocument(document) is not { } cached
+                || !SettingsSyncDocument.IsSupported(cached.Content)
+            )
             {
                 return null;
             }
@@ -95,8 +111,9 @@ internal sealed partial class SettingsSyncService
             SettingsSyncOutboxFile outbox = _store.ReadOutbox();
             HashSet<string> keep =
             [
-                .. PendingOf(outbox, state.AccountId, document).Where(entry => entry.EnvironmentId is null)
-                    .Select(entry => entry.Key)
+                .. PendingOf(outbox, state.AccountId, document)
+                    .Where(entry => entry.EnvironmentId is null)
+                    .Select(entry => entry.Key),
             ];
             return (cached.Content, keep);
         });

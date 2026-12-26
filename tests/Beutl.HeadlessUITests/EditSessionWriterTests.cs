@@ -23,10 +23,23 @@ public class EditSessionWriterTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("session-adder");
         EditSession session = editor.HistoryManager.BeginEdit("Drag");
 
-        ValueTask<ElementAddResult> adding = editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
-            MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.EngineObject(() => new RectShape()))],
-            CancellationToken.None);
-        await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.QueuedEditCount == 1, TimeSpan.FromSeconds(60));
+        ValueTask<ElementAddResult> adding = editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(1),
+                        0,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    ),
+                ],
+                CancellationToken.None
+            );
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => editor.HistoryManager.QueuedEditCount == 1,
+            TimeSpan.FromSeconds(60)
+        );
         Assert.That(editor.Scene.Children, Is.Empty);
 
         session.Complete();
@@ -45,10 +58,19 @@ public class EditSessionWriterTests
         bool read = false;
         EditSession session = editor.HistoryManager.BeginEdit("Drag");
 
-        Task editing = Task.Run(() => binding.InvokeEdit(() => edited = true, TimeSpan.FromSeconds(60), CancellationToken.None));
-        await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.QueuedEditCount == 1, TimeSpan.FromSeconds(60));
+        Task editing = Task.Run(() =>
+            binding.InvokeEdit(() => edited = true, TimeSpan.FromSeconds(60), CancellationToken.None)
+        );
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => editor.HistoryManager.QueuedEditCount == 1,
+            TimeSpan.FromSeconds(60)
+        );
         await Task.Run(() => binding.Invoke(() => read = true)).WaitAsync(TimeSpan.FromMinutes(1));
-        ValueTask<int> undo = binding.ExecuteHistoryMutationAsync(_ => false, history => history.UndoCount, sessionWait: TimeSpan.FromMinutes(1));
+        ValueTask<int> undo = binding.ExecuteHistoryMutationAsync(
+            _ => false,
+            history => history.UndoCount,
+            sessionWait: TimeSpan.FromMinutes(1)
+        );
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
@@ -72,7 +94,9 @@ public class EditSessionWriterTests
         bool edited = false;
         EditSession session = editor.HistoryManager.BeginEdit("Drag");
 
-        Task editing = Task.Run(() => binding.InvokeEdit(() => edited = true, TimeSpan.FromSeconds(0.1), CancellationToken.None));
+        Task editing = Task.Run(() =>
+            binding.InvokeEdit(() => edited = true, TimeSpan.FromSeconds(0.1), CancellationToken.None)
+        );
         await HeadlessTestHelpers.WaitUntilAsync(() => editing.IsCompleted, TimeSpan.FromSeconds(60));
         session.Complete();
         HeadlessTestHelpers.Settle();

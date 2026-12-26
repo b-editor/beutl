@@ -1,6 +1,5 @@
 ﻿using System.Buffers;
 using System.Runtime.InteropServices;
-
 using Vortice.Multimedia;
 using Vortice.XAudio2;
 
@@ -37,10 +36,10 @@ public sealed unsafe class XAudioBuffer : IDisposable
         if (audio.ChannelCount != layout.ChannelCount)
             throw new ArgumentException("The layout must match the buffer's channel count.", nameof(layout));
 
-        BufferData(audio, new WaveFormatExtensible(audio.SampleRate, 32, layout.ChannelCount)
-        {
-            ChannelMask = (int)layout.Speakers
-        });
+        BufferData(
+            audio,
+            new WaveFormatExtensible(audio.SampleRate, 32, layout.ChannelCount) { ChannelMask = (int)layout.Speakers }
+        );
     }
 
     private void BufferData(AudioBuffer audio, WaveFormat format)
@@ -95,7 +94,8 @@ public sealed unsafe class XAudioBuffer : IDisposable
     {
         lock (_lifetimeGate)
         {
-            if (Interlocked.Exchange(ref _isDisposed, 1) != 0) return;
+            if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
+                return;
 
             Buffer.Dispose();
             if (_stream != null)

@@ -56,7 +56,10 @@ public sealed class SchemaGenerationTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(new SchemaGenerator(_library).Generate(typeFilter: nameof(FakeExtensionDrawable)).Types, Has.Count.EqualTo(1));
+            Assert.That(
+                new SchemaGenerator(_library).Generate(typeFilter: nameof(FakeExtensionDrawable)).Types,
+                Has.Count.EqualTo(1)
+            );
             Assert.That(new SchemaGenerator(other).Generate(typeFilter: nameof(FakeExtensionDrawable)).Types, Is.Empty);
         });
     }
@@ -73,12 +76,14 @@ public sealed class SchemaGenerationTests
         {
             Assert.That(spring.Category, Is.EqualTo(KnownLibraryItemFormats.Easing));
             Assert.That(spring.Properties, Is.Empty);
-            Assert.That(spring.Description,
+            Assert.That(
+                spring.Description,
                 Does.Contain("\"Mass\"")
-                .And.Contain("\"Stiffness\"")
-                .And.Contain("\"Damping\"")
-                .And.Contain("\"InitialVelocity\"")
-                .And.Contain("$type"));
+                    .And.Contain("\"Stiffness\"")
+                    .And.Contain("\"Damping\"")
+                    .And.Contain("\"InitialVelocity\"")
+                    .And.Contain("$type")
+            );
         });
     }
 
@@ -87,7 +92,8 @@ public sealed class SchemaGenerationTests
     public void A_time_property_names_MediaTime_and_writes_its_default_as_text()
     {
         CapabilitySchema schema = new SchemaGenerator(_library).Generate(typeFilter: nameof(SourceVideo));
-        PropertyDescriptor offset = schema.Types.Single(type => type.Type == typeof(SourceVideo).FullName)
+        PropertyDescriptor offset = schema
+            .Types.Single(type => type.Type == typeof(SourceVideo).FullName)
             .Properties.Single(property => property.Name == nameof(SourceVideo.OffsetPosition));
 
         Assert.Multiple(() =>
@@ -100,7 +106,10 @@ public sealed class SchemaGenerationTests
     [Test]
     public void A_property_declared_as_a_base_class_names_the_types_that_fit()
     {
-        CapabilitySchema schema = new SchemaGenerator(_library).Generate(typeFilter: nameof(Scene3D), includeExamples: false);
+        CapabilitySchema schema = new SchemaGenerator(_library).Generate(
+            typeFilter: nameof(Scene3D),
+            includeExamples: false
+        );
         IReadOnlyList<PropertyDescriptor> properties = schema.Types.Single().Properties;
         IReadOnlyList<string>? Fits(string name) => properties.Single(property => property.Name == name).ConcreteTypes;
 
@@ -109,10 +118,12 @@ public sealed class SchemaGenerationTests
             Assert.That(Fits(nameof(Scene3D.Objects)), Does.Contain("Cube3D"));
             Assert.That(Fits(nameof(Scene3D.Lights)), Does.Contain("PointLight3D"));
             Assert.That(Fits(nameof(Scene3D.Camera)), Does.Contain("PerspectiveCamera"));
-            Assert.That(Fits(nameof(Scene3D.Skybox)), Is.EquivalentTo(new[]
-            {
-                nameof(CubemapSkybox), nameof(EquirectangularSkybox), nameof(ProceduralSkybox)
-            }));
+            Assert.That(
+                Fits(nameof(Scene3D.Skybox)),
+                Is.EquivalentTo(
+                    new[] { nameof(CubemapSkybox), nameof(EquirectangularSkybox), nameof(ProceduralSkybox) }
+                )
+            );
             Assert.That(Fits(nameof(Scene3D.AmbientIntensity)), Is.Null, "not a base class");
             Assert.That(Fits(nameof(Drawable.FilterEffect)), Is.Null, "too many to repeat on every drawable");
         });
@@ -131,13 +142,15 @@ public sealed class SchemaGenerationTests
             typeof(Skybox3D),
             typeof(TextureSource),
         ];
-        string[] builtinTypes = typeof(Object3D).Assembly
-            .GetExportedTypes()
-            .Where(type => !type.IsAbstract
-                           && bases.Any(type.IsSubclassOf)
-                           // Only a loaded Model3D makes these.
-                           && type != typeof(Beutl.Graphics3D.Models.MeshObject3D)
-                           && !typeof(IFallback).IsAssignableFrom(type))
+        string[] builtinTypes = typeof(Object3D)
+            .Assembly.GetExportedTypes()
+            .Where(type =>
+                !type.IsAbstract
+                && bases.Any(type.IsSubclassOf)
+                // Only a loaded Model3D makes these.
+                && type != typeof(Beutl.Graphics3D.Models.MeshObject3D)
+                && !typeof(IFallback).IsAssignableFrom(type)
+            )
             .Select(type => type.FullName!)
             .ToArray();
 
@@ -154,19 +167,26 @@ public sealed class SchemaGenerationTests
     {
         CapabilitySchema schema = new SchemaGenerator(_library).Generate(
             typeFilter: $"{nameof(AudioSpectrumDrawable)},{nameof(AudioWaveformDrawable)}",
-            includeExamples: false);
+            includeExamples: false
+        );
 
         static string[] Builtin<TShape>() =>
-        [
-            .. typeof(TShape).Assembly.GetExportedTypes()
-                .Where(type => !type.IsAbstract
-                               && type.IsSubclassOf(typeof(TShape))
-                               && !typeof(IFallback).IsAssignableFrom(type))
-                .Select(type => type.Name)
-        ];
+            [
+                .. typeof(TShape)
+                    .Assembly.GetExportedTypes()
+                    .Where(type =>
+                        !type.IsAbstract
+                        && type.IsSubclassOf(typeof(TShape))
+                        && !typeof(IFallback).IsAssignableFrom(type)
+                    )
+                    .Select(type => type.Name),
+            ];
 
-        IReadOnlyList<string>? Fits<TDrawable>() => schema.Types.Single(type => type.Type == typeof(TDrawable).FullName)
-            .Properties.Single(property => property.Name == nameof(AudioSpectrumDrawable.Shape)).ConcreteTypes;
+        IReadOnlyList<string>? Fits<TDrawable>() =>
+            schema
+                .Types.Single(type => type.Type == typeof(TDrawable).FullName)
+                .Properties.Single(property => property.Name == nameof(AudioSpectrumDrawable.Shape))
+                .ConcreteTypes;
 
         Assert.Multiple(() =>
         {
@@ -180,7 +200,10 @@ public sealed class SchemaGenerationTests
     [Test]
     public void An_element_is_described_with_the_names_its_enum_fields_take()
     {
-        CapabilitySchema schema = new SchemaGenerator(_library).Generate(typeFilter: nameof(Element), includeExamples: false);
+        CapabilitySchema schema = new SchemaGenerator(_library).Generate(
+            typeFilter: nameof(Element),
+            includeExamples: false
+        );
         TypeDescriptor element = schema.Types.Single();
         FieldDescriptor Field(string name) => element.BaseFields.Single(field => field.Name == name);
 
@@ -188,7 +211,10 @@ public sealed class SchemaGenerationTests
         {
             Assert.That(element.Discriminator, Is.EqualTo(IdentityHelper.WriteDiscriminator(typeof(Element))));
             Assert.That(Field(nameof(Element.MatteMode)).EnumValues, Is.EqualTo(Enum.GetNames<MatteMode>()));
-            Assert.That(Field(nameof(Element.MatteSourceKind)).EnumValues, Is.EqualTo(Enum.GetNames<MatteSourceKind>()));
+            Assert.That(
+                Field(nameof(Element.MatteSourceKind)).EnumValues,
+                Is.EqualTo(Enum.GetNames<MatteSourceKind>())
+            );
             Assert.That(Field(nameof(Element.IsVisibleInOutput)).ValueType, Is.EqualTo(typeof(bool).FullName));
             Assert.That(Field(nameof(Element.Start)).EnumValues, Is.Null);
         });
@@ -209,7 +235,9 @@ public sealed class SchemaGenerationTests
         var generator = new SchemaGenerator(_library);
         CapabilitySchema schema = generator.Generate(typeFilter: nameof(DiagonalClipping));
         TypeDescriptor descriptor = schema.Types.Single(type => type.Type == typeof(DiagonalClipping).FullName);
-        PropertyDescriptor width = descriptor.Properties.Single(property => property.Name == nameof(DiagonalClipping.Width));
+        PropertyDescriptor width = descriptor.Properties.Single(property =>
+            property.Name == nameof(DiagonalClipping.Width)
+        );
 
         Assert.Multiple(() =>
         {
@@ -217,9 +245,20 @@ public sealed class SchemaGenerationTests
             Assert.That(descriptor.Properties.Select(property => property.Name), Does.Not.Contain("Mode"));
             Assert.That(width.Default, Is.EqualTo(0f));
             Assert.That(width.Range is null || width.Range.Minimum < 0, Is.True, "negative widths must be supported");
-            foreach (string property in new[] { nameof(DiagonalClipping.Angle), nameof(DiagonalClipping.Position), nameof(DiagonalClipping.Width) })
+            foreach (
+                string property in new[]
+                {
+                    nameof(DiagonalClipping.Angle),
+                    nameof(DiagonalClipping.Position),
+                    nameof(DiagonalClipping.Width),
+                }
+            )
             {
-                Assert.That(descriptor.Properties.Single(value => value.Name == property).Animatable, Is.True, property);
+                Assert.That(
+                    descriptor.Properties.Single(value => value.Name == property).Animatable,
+                    Is.True,
+                    property
+                );
             }
         });
     }
@@ -228,45 +267,80 @@ public sealed class SchemaGenerationTests
     public void PolarCoordinates_ListsBothDirectionsAndAnAnimatedPercentage()
     {
         var generator = new SchemaGenerator(_library);
-        EffectSummary effect = generator.ListEffects(intent: "polar").Single(effect => effect.Name == nameof(PolarCoordinates));
+        EffectSummary effect = generator
+            .ListEffects(intent: "polar")
+            .Single(effect => effect.Name == nameof(PolarCoordinates));
         CapabilitySchema schema = generator.Generate(typeFilter: nameof(PolarCoordinates));
         TypeDescriptor descriptor = schema.Types.Single(type => type.Type == typeof(PolarCoordinates).FullName);
-        PropertyDescriptor direction = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.Direction));
-        PropertyDescriptor amount = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.Amount));
-        PropertyDescriptor innerRadius = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.InnerRadius));
-        PropertyDescriptor scale = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.Scale));
-        PropertyDescriptor angle = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.Angle));
-        PropertyDescriptor swirl = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.Swirl));
-        PropertyDescriptor sweepAngle = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.SweepAngle));
-        PropertyDescriptor center = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.Center));
-        PropertyDescriptor invertRadius = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.InvertRadius));
-        PropertyDescriptor reverseAngle = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.ReverseAngle));
-        PropertyDescriptor repeat = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.Repeat));
-        PropertyDescriptor mirror = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.Mirror));
-        PropertyDescriptor edgeMode = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.EdgeMode));
-        PropertyDescriptor clipToBounds = descriptor.Properties.Single(property => property.Name == nameof(PolarCoordinates.ClipToBounds));
+        PropertyDescriptor direction = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.Direction)
+        );
+        PropertyDescriptor amount = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.Amount)
+        );
+        PropertyDescriptor innerRadius = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.InnerRadius)
+        );
+        PropertyDescriptor scale = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.Scale)
+        );
+        PropertyDescriptor angle = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.Angle)
+        );
+        PropertyDescriptor swirl = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.Swirl)
+        );
+        PropertyDescriptor sweepAngle = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.SweepAngle)
+        );
+        PropertyDescriptor center = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.Center)
+        );
+        PropertyDescriptor invertRadius = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.InvertRadius)
+        );
+        PropertyDescriptor reverseAngle = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.ReverseAngle)
+        );
+        PropertyDescriptor repeat = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.Repeat)
+        );
+        PropertyDescriptor mirror = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.Mirror)
+        );
+        PropertyDescriptor edgeMode = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.EdgeMode)
+        );
+        PropertyDescriptor clipToBounds = descriptor.Properties.Single(property =>
+            property.Name == nameof(PolarCoordinates.ClipToBounds)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(effect.IntentTags, Does.Contain("warp"));
             Assert.That(effect.IntentTags, Does.Contain("swirl"));
-            Assert.That(effect.PropertyNames, Is.EquivalentTo(new[]
-            {
-                nameof(PolarCoordinates.Direction),
-                nameof(PolarCoordinates.Amount),
-                nameof(PolarCoordinates.InnerRadius),
-                nameof(PolarCoordinates.Scale),
-                nameof(PolarCoordinates.Angle),
-                nameof(PolarCoordinates.Swirl),
-                nameof(PolarCoordinates.SweepAngle),
-                nameof(PolarCoordinates.Center),
-                nameof(PolarCoordinates.InvertRadius),
-                nameof(PolarCoordinates.ReverseAngle),
-                nameof(PolarCoordinates.Repeat),
-                nameof(PolarCoordinates.Mirror),
-                nameof(PolarCoordinates.EdgeMode),
-                nameof(PolarCoordinates.ClipToBounds),
-            }));
+            Assert.That(
+                effect.PropertyNames,
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        nameof(PolarCoordinates.Direction),
+                        nameof(PolarCoordinates.Amount),
+                        nameof(PolarCoordinates.InnerRadius),
+                        nameof(PolarCoordinates.Scale),
+                        nameof(PolarCoordinates.Angle),
+                        nameof(PolarCoordinates.Swirl),
+                        nameof(PolarCoordinates.SweepAngle),
+                        nameof(PolarCoordinates.Center),
+                        nameof(PolarCoordinates.InvertRadius),
+                        nameof(PolarCoordinates.ReverseAngle),
+                        nameof(PolarCoordinates.Repeat),
+                        nameof(PolarCoordinates.Mirror),
+                        nameof(PolarCoordinates.EdgeMode),
+                        nameof(PolarCoordinates.ClipToBounds),
+                    }
+                )
+            );
             Assert.That(effect.Notes, Does.Contain("Amount is a percentage; 0 is identity."));
             Assert.That(direction.EnumValues, Is.EqualTo(Enum.GetNames<PolarCoordinatesDirection>()));
             Assert.That(direction.Default, Is.EqualTo(PolarCoordinatesDirection.RectangularToPolar));
@@ -319,8 +393,11 @@ public sealed class SchemaGenerationTests
         EffectSummary summary = generator.ListEffects().Single(effect => effect.Name == nameof(Vignette));
         string[] properties =
         [
-            nameof(Vignette.Amount), nameof(Vignette.Midpoint), nameof(Vignette.Roundness),
-            nameof(Vignette.Feather), nameof(Vignette.Center),
+            nameof(Vignette.Amount),
+            nameof(Vignette.Midpoint),
+            nameof(Vignette.Roundness),
+            nameof(Vignette.Feather),
+            nameof(Vignette.Center),
         ];
 
         Assert.Multiple(() =>
@@ -349,10 +426,12 @@ public sealed class SchemaGenerationTests
         Assert.Multiple(() =>
         {
             Assert.That(descriptor.Category, Is.EqualTo(KnownLibraryItemFormats.AudioEffect));
-            Assert.That(descriptor.Properties.Select(property => property.Name), Is.EquivalentTo(new[]
-            {
-                nameof(FadeEffect.FadeIn), nameof(FadeEffect.FadeOut), nameof(FadeEffect.Curve),
-            }));
+            Assert.That(
+                descriptor.Properties.Select(property => property.Name),
+                Is.EquivalentTo(
+                    new[] { nameof(FadeEffect.FadeIn), nameof(FadeEffect.FadeOut), nameof(FadeEffect.Curve) }
+                )
+            );
             Assert.That(Property(nameof(FadeEffect.FadeIn)).ValueType, Is.EqualTo(typeof(MediaTime).FullName));
             Assert.That(Property(nameof(FadeEffect.FadeIn)).Default, Is.EqualTo("00:00:00"));
             Assert.That(Property(nameof(FadeEffect.FadeOut)).ValueType, Is.EqualTo(typeof(MediaTime).FullName));
@@ -360,7 +439,10 @@ public sealed class SchemaGenerationTests
             Assert.That(Property(nameof(FadeEffect.Curve)).ValueType, Is.EqualTo(typeof(FadeCurve).FullName));
             Assert.That(Property(nameof(FadeEffect.Curve)).Default, Is.EqualTo(FadeCurve.Linear));
             Assert.That(Property(nameof(FadeEffect.Curve)).EnumValues, Is.EqualTo(Enum.GetNames<FadeCurve>()));
-            Assert.That(descriptor.Properties, Has.All.Matches<PropertyDescriptor>(property => property.SupportsExpression));
+            Assert.That(
+                descriptor.Properties,
+                Has.All.Matches<PropertyDescriptor>(property => property.SupportsExpression)
+            );
         });
     }
 
@@ -370,11 +452,18 @@ public sealed class SchemaGenerationTests
         var generator = new SchemaGenerator(_library);
         CapabilitySchema schema = generator.Generate(typeFilter: nameof(LensChromaticAberration));
         TypeDescriptor descriptor = schema.Types.Single(type => type.Type == typeof(LensChromaticAberration).FullName);
-        PropertyDescriptor amount = descriptor.Properties.Single(property => property.Name == nameof(LensChromaticAberration.Amount));
-        PropertyDescriptor center = descriptor.Properties.Single(property => property.Name == nameof(LensChromaticAberration.Center));
-        PropertyDescriptor repeatEdgePixels = descriptor.Properties.Single(
-            property => property.Name == nameof(LensChromaticAberration.RepeatEdgePixels));
-        EffectSummary summary = generator.ListEffects(intent: "lens").Single(effect => effect.Name == nameof(LensChromaticAberration));
+        PropertyDescriptor amount = descriptor.Properties.Single(property =>
+            property.Name == nameof(LensChromaticAberration.Amount)
+        );
+        PropertyDescriptor center = descriptor.Properties.Single(property =>
+            property.Name == nameof(LensChromaticAberration.Center)
+        );
+        PropertyDescriptor repeatEdgePixels = descriptor.Properties.Single(property =>
+            property.Name == nameof(LensChromaticAberration.RepeatEdgePixels)
+        );
+        EffectSummary summary = generator
+            .ListEffects(intent: "lens")
+            .Single(effect => effect.Name == nameof(LensChromaticAberration));
         string[] properties =
         [
             nameof(LensChromaticAberration.Amount),
@@ -429,10 +518,18 @@ public sealed class SchemaGenerationTests
             Assert.That(Property(nameof(Echo.Decay)).Default, Is.EqualTo(70f));
             Assert.That(Property(nameof(Echo.Decay)).Unit, Is.EqualTo("percent"));
             Assert.That(Property(nameof(Echo.BlendMode)).Default, Is.EqualTo(EchoBlendMode.Add));
-            Assert.That(Property(nameof(Echo.BlendMode)).EnumValues, Is.EqualTo(new[] { nameof(EchoBlendMode.NewestOnTop), nameof(EchoBlendMode.Add) }));
-            Assert.That(descriptor.Properties.Where(property => property.Animatable).Select(property => property.Name),
-                Is.EquivalentTo(animatedProperties));
-            Assert.That(descriptor.Properties, Has.All.Matches<PropertyDescriptor>(property => property is { SupportsExpression: true }));
+            Assert.That(
+                Property(nameof(Echo.BlendMode)).EnumValues,
+                Is.EqualTo(new[] { nameof(EchoBlendMode.NewestOnTop), nameof(EchoBlendMode.Add) })
+            );
+            Assert.That(
+                descriptor.Properties.Where(property => property.Animatable).Select(property => property.Name),
+                Is.EquivalentTo(animatedProperties)
+            );
+            Assert.That(
+                descriptor.Properties,
+                Has.All.Matches<PropertyDescriptor>(property => property is { SupportsExpression: true })
+            );
         }
 
         PropertyDescriptor Property(string name) => descriptor.Properties.Single(property => property.Name == name);
@@ -446,12 +543,19 @@ public sealed class SchemaGenerationTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(summary.IntentTags, Is.SupersetOf(new[] { "posterize", "time", "stepped", "frame-hold", "stop-motion", "choppy" }));
+            Assert.That(
+                summary.IntentTags,
+                Is.SupersetOf(new[] { "posterize", "time", "stepped", "frame-hold", "stop-motion", "choppy" })
+            );
             Assert.That(summary.Notes, Has.Some.Contains("Posterize Time"));
-            Assert.That(summary.Notes.Any(note =>
-                note.Contains("effects before it in the effect list", StringComparison.Ordinal)
-                && note.Contains("Effects after it", StringComparison.Ordinal)
-                && note.Contains("stay smooth", StringComparison.Ordinal)), Is.True);
+            Assert.That(
+                summary.Notes.Any(note =>
+                    note.Contains("effects before it in the effect list", StringComparison.Ordinal)
+                    && note.Contains("Effects after it", StringComparison.Ordinal)
+                    && note.Contains("stay smooth", StringComparison.Ordinal)
+                ),
+                Is.True
+            );
         }
     }
 
@@ -464,11 +568,15 @@ public sealed class SchemaGenerationTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(summary.IntentTags, Is.SupersetOf(new[] { "puppet", "pin", "bend", "deform" }));
-            Assert.That(summary.Notes.Any(note =>
-                note.Contains(nameof(PuppetPin), StringComparison.Ordinal)
-                && note.Contains(nameof(PuppetPin.RestPosition), StringComparison.Ordinal)
-                && note.Contains("keyframe Position", StringComparison.Ordinal)
-                && note.Contains("normalized to the effect's input bounds", StringComparison.Ordinal)), Is.True);
+            Assert.That(
+                summary.Notes.Any(note =>
+                    note.Contains(nameof(PuppetPin), StringComparison.Ordinal)
+                    && note.Contains(nameof(PuppetPin.RestPosition), StringComparison.Ordinal)
+                    && note.Contains("keyframe Position", StringComparison.Ordinal)
+                    && note.Contains("normalized to the effect's input bounds", StringComparison.Ordinal)
+                ),
+                Is.True
+            );
             Assert.That(summary.Notes, Has.Some.Contains("over a transparent part of the input is ignored"));
             Assert.That(summary.Notes, Has.Some.Contains("at least two pins are needed to rotate or bend"));
         }
@@ -482,11 +590,28 @@ public sealed class SchemaGenerationTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(summary.IntentTags, Is.SupersetOf(new[]
-                { "distort", "perspective", "corner-pin", "quad", "warp", "tracking", "homography" }));
-            Assert.That(summary.PropertyNames, Is.SupersetOf(new[]
-                { nameof(CornerPin.TopLeft), nameof(CornerPin.TopRight), nameof(CornerPin.BottomRight), nameof(CornerPin.BottomLeft) }));
-            Assert.That(summary.Notes, Has.Some.Contains(nameof(RelativePoint)).And.Contains("percentages").And.Contains("absolute pixels"));
+            Assert.That(
+                summary.IntentTags,
+                Is.SupersetOf(
+                    new[] { "distort", "perspective", "corner-pin", "quad", "warp", "tracking", "homography" }
+                )
+            );
+            Assert.That(
+                summary.PropertyNames,
+                Is.SupersetOf(
+                    new[]
+                    {
+                        nameof(CornerPin.TopLeft),
+                        nameof(CornerPin.TopRight),
+                        nameof(CornerPin.BottomRight),
+                        nameof(CornerPin.BottomLeft),
+                    }
+                )
+            );
+            Assert.That(
+                summary.Notes,
+                Has.Some.Contains(nameof(RelativePoint)).And.Contains("percentages").And.Contains("absolute pixels")
+            );
             Assert.That(summary.Notes, Has.Some.Contains("non-convex").And.Contains("empty output"));
         }
     }
@@ -496,8 +621,11 @@ public sealed class SchemaGenerationTests
     {
         var generator = new SchemaGenerator(_library);
         EffectRecipe recipe = generator.GetEffectRecipe("effect-corner-pin");
-        var effect = (CornerPin)CoreSerializer.DeserializeFromJsonObject(
-            FindRequiredEffectObject(recipe.Patch, typeof(CornerPin)), typeof(CornerPin));
+        var effect = (CornerPin)
+            CoreSerializer.DeserializeFromJsonObject(
+                FindRequiredEffectObject(recipe.Patch, typeof(CornerPin)),
+                typeof(CornerPin)
+            );
         var bounds = new Rect(0, 0, 100, 80);
         using RenderTarget source = RenderTarget.Create(100, 80)!;
         source.Value.Canvas.Clear(SKColors.White);
@@ -506,8 +634,13 @@ public sealed class SchemaGenerationTests
         using var resource = effect.ToResource(CompositionContext.Default);
         context.Apply(resource);
         using var builder = new SKImageFilterBuilder();
-        using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Preview, RenderRequestPurpose.Auxiliary,
-            drawableBrushMaterializer: null);
+        using var executor = new FilterEffectExecutor(
+            targets,
+            builder,
+            RenderIntent.Preview,
+            RenderRequestPurpose.Auxiliary,
+            drawableBrushMaterializer: null
+        );
         executor.Apply(context);
         executor.Flush(false);
 
@@ -523,10 +656,16 @@ public sealed class SchemaGenerationTests
     public void MeshWarp_and_Puppet_recipes_deform_the_picture()
     {
         var generator = new SchemaGenerator(_library);
-        var meshWarp = (MeshWarp)CoreSerializer.DeserializeFromJsonObject(
-            FindRequiredEffectObject(generator.GetEffectRecipe("effect-mesh-warp").Patch, typeof(MeshWarp)), typeof(MeshWarp));
-        var puppet = (Puppet)CoreSerializer.DeserializeFromJsonObject(
-            FindRequiredEffectObject(generator.GetEffectRecipe("effect-puppet").Patch, typeof(Puppet)), typeof(Puppet));
+        var meshWarp = (MeshWarp)
+            CoreSerializer.DeserializeFromJsonObject(
+                FindRequiredEffectObject(generator.GetEffectRecipe("effect-mesh-warp").Patch, typeof(MeshWarp)),
+                typeof(MeshWarp)
+            );
+        var puppet = (Puppet)
+            CoreSerializer.DeserializeFromJsonObject(
+                FindRequiredEffectObject(generator.GetEffectRecipe("effect-puppet").Patch, typeof(Puppet)),
+                typeof(Puppet)
+            );
 
         // Each effect passes its input through with an identity mesh or with every pin at its rest position.
         using (Assert.EnterMultipleScope())
@@ -534,8 +673,10 @@ public sealed class SchemaGenerationTests
             Assert.That(meshWarp.Strength.Value, Is.Not.Zero);
             Assert.That(meshWarp.Mesh.Value.IsIdentity(), Is.False);
             Assert.That(puppet.Pins, Has.Count.GreaterThanOrEqualTo(2));
-            Assert.That(puppet.Pins.Select(pin => pin.RestPosition.Value),
-                Has.All.Matches<Point>(rest => rest.X is >= 0 and <= 1 && rest.Y is >= 0 and <= 1));
+            Assert.That(
+                puppet.Pins.Select(pin => pin.RestPosition.Value),
+                Has.All.Matches<Point>(rest => rest.X is >= 0 and <= 1 && rest.Y is >= 0 and <= 1)
+            );
             Assert.That(puppet.Pins.Where(pin => pin.Position.Value != pin.RestPosition.Value), Is.Not.Empty);
         }
     }
@@ -550,7 +691,8 @@ public sealed class SchemaGenerationTests
 
         Assert.That(
             textBlock.BaseFields.Select(field => field.Name),
-            Does.Not.Contain(nameof(Hierarchical.HierarchicalParent)));
+            Does.Not.Contain(nameof(Hierarchical.HierarchicalParent))
+        );
     }
 
     [Test]
@@ -563,47 +705,93 @@ public sealed class SchemaGenerationTests
 
         TypeDescriptor textBlock = schema.Types.Single(type => type.Type == typeof(TextBlock).FullName);
         PropertyDescriptor size = textBlock.Properties.Single(property => property.Name == nameof(TextBlock.Size));
-        PropertyDescriptor blendMode = textBlock.Properties.Single(property => property.Name == nameof(TextBlock.BlendMode));
-        PropertyDescriptor fontWeight = textBlock.Properties.Single(property => property.Name == nameof(TextBlock.FontWeight));
+        PropertyDescriptor blendMode = textBlock.Properties.Single(property =>
+            property.Name == nameof(TextBlock.BlendMode)
+        );
+        PropertyDescriptor fontWeight = textBlock.Properties.Single(property =>
+            property.Name == nameof(TextBlock.FontWeight)
+        );
         TypeDescriptor linearGradient = schema.Types.Single(type => type.Type == typeof(LinearGradientBrush).FullName);
-        PropertyDescriptor gradientStops = linearGradient.Properties.Single(property => property.Name == nameof(GradientBrush.GradientStops));
+        PropertyDescriptor gradientStops = linearGradient.Properties.Single(property =>
+            property.Name == nameof(GradientBrush.GradientStops)
+        );
         TypeDescriptor filterGroup = schema.Types.Single(type => type.Type == typeof(FilterEffectGroup).FullName);
-        PropertyDescriptor effectChildren = filterGroup.Properties.Single(property => property.Name == nameof(FilterEffectGroup.Children));
+        PropertyDescriptor effectChildren = filterGroup.Properties.Single(property =>
+            property.Name == nameof(FilterEffectGroup.Children)
+        );
         TypeDescriptor audioEffectGroup = schema.Types.Single(type => type.Type == typeof(AudioEffectGroup).FullName);
-        PropertyDescriptor audioEffectChildren = audioEffectGroup.Properties.Single(property => property.Name == nameof(AudioEffectGroup.Children));
+        PropertyDescriptor audioEffectChildren = audioEffectGroup.Properties.Single(property =>
+            property.Name == nameof(AudioEffectGroup.Children)
+        );
         TypeDescriptor transformGroup = schema.Types.Single(type => type.Type == typeof(TransformGroup).FullName);
-        PropertyDescriptor transformChildren = transformGroup.Properties.Single(property => property.Name == nameof(TransformGroup.Children));
+        PropertyDescriptor transformChildren = transformGroup.Properties.Single(property =>
+            property.Name == nameof(TransformGroup.Children)
+        );
         TypeDescriptor rectGeometry = schema.Types.Single(type => type.Type == typeof(RectGeometry).FullName);
         TypeDescriptor pen = schema.Types.Single(type => type.Type == typeof(Pen).FullName);
         TypeDescriptor gradientStop = schema.Types.Single(type => type.Type == typeof(GradientStop).FullName);
-        PropertyDescriptor gradientStopColor = gradientStop.Properties.Single(property => property.Name == nameof(GradientStop.Color));
+        PropertyDescriptor gradientStopColor = gradientStop.Properties.Single(property =>
+            property.Name == nameof(GradientStop.Color)
+        );
         PropertyDescriptor penBrush = pen.Properties.Single(property => property.Name == nameof(Pen.Brush));
         TypeDescriptor linearEasing = schema.Types.Single(type => type.Type == typeof(LinearEasing).FullName);
         TypeDescriptor nodeGraphDrawable = schema.Types.Single(type => type.Type == typeof(NodeGraphDrawable).FullName);
-        TypeDescriptor nodeGraphFilterEffect = schema.Types.Single(type => type.Type == typeof(NodeGraphFilterEffect).FullName);
+        TypeDescriptor nodeGraphFilterEffect = schema.Types.Single(type =>
+            type.Type == typeof(NodeGraphFilterEffect).FullName
+        );
         TypeDescriptor graphModel = schema.Types.Single(type => type.Type == typeof(GraphModel).FullName);
         TypeDescriptor fake = schema.Types.Single(type => type.Type == typeof(FakeExtensionDrawable).FullName);
-        string emptySceneExample = schema.Examples.Single(example => example.Name == "create-empty-scene-kinetic-ribbon-title").Patch.ToJsonString();
-        string brushEffectExample = schema.Examples.Single(example => example.Name == "apply-gradient-fill-and-effect-chain").Patch.ToJsonString();
-        string newAnimatedTextExample = schema.Examples.Single(example => example.Name == "insert-new-animated-text-keyframes").Patch.ToJsonString();
-        string geometryShapeExample = schema.Examples.Single(example => example.Name == "insert-new-geometry-shape-path").Patch.ToJsonString();
-        string cameraRigExample = schema.Examples.Single(example => example.Name == "insert-camera-rig-push-in").Patch.ToJsonString();
-        string cameraPortalExample = schema.Examples.Single(example => example.Name == "insert-camera-rig-portal").Patch.ToJsonString();
-        IReadOnlyList<DeclarativeExampleSummary> cameraExampleSummaries = generator.ListExamples(typeFilter: nameof(DrawableGroup));
+        string emptySceneExample = schema
+            .Examples.Single(example => example.Name == "create-empty-scene-kinetic-ribbon-title")
+            .Patch.ToJsonString();
+        string brushEffectExample = schema
+            .Examples.Single(example => example.Name == "apply-gradient-fill-and-effect-chain")
+            .Patch.ToJsonString();
+        string newAnimatedTextExample = schema
+            .Examples.Single(example => example.Name == "insert-new-animated-text-keyframes")
+            .Patch.ToJsonString();
+        string geometryShapeExample = schema
+            .Examples.Single(example => example.Name == "insert-new-geometry-shape-path")
+            .Patch.ToJsonString();
+        string cameraRigExample = schema
+            .Examples.Single(example => example.Name == "insert-camera-rig-push-in")
+            .Patch.ToJsonString();
+        string cameraPortalExample = schema
+            .Examples.Single(example => example.Name == "insert-camera-rig-portal")
+            .Patch.ToJsonString();
+        IReadOnlyList<DeclarativeExampleSummary> cameraExampleSummaries = generator.ListExamples(
+            typeFilter: nameof(DrawableGroup)
+        );
         TypeDescriptor portal = schema.Types.Single(type => type.Type == typeof(PortalObject).FullName);
-        PropertyDescriptor portalCount = portal.Properties.Single(property => property.Name == nameof(PortalObject.Count));
-        PropertyDescriptor portalClear = portal.Properties.Single(property => property.Name == nameof(PortalObject.Clear));
-        IReadOnlyList<DeclarativeExampleSummary> geometryExampleSummaries = generator.ListExamples(typeFilter: "GeometryShape");
+        PropertyDescriptor portalCount = portal.Properties.Single(property =>
+            property.Name == nameof(PortalObject.Count)
+        );
+        PropertyDescriptor portalClear = portal.Properties.Single(property =>
+            property.Name == nameof(PortalObject.Clear)
+        );
+        IReadOnlyList<DeclarativeExampleSummary> geometryExampleSummaries = generator.ListExamples(
+            typeFilter: "GeometryShape"
+        );
         CapabilitySchema audioSchema = generator.Generate(categoryFilter: "AudioEffect");
         CapabilitySchema brushSchema = generator.Generate(categoryFilter: "Brush");
         CapabilitySchema textBlockSchema = generator.Generate(typeFilter: nameof(TextBlock));
         CapabilitySchema freshTextBlockSchema = generator.Generate(typeFilter: nameof(TextBlock));
-        CapabilitySchema compactVisualEffectSchema = generator.Generate(categoryFilter: "visualEffect", includeProperties: false, includeExamples: false);
+        CapabilitySchema compactVisualEffectSchema = generator.Generate(
+            categoryFilter: "visualEffect",
+            includeProperties: false,
+            includeExamples: false
+        );
         IReadOnlyList<DeclarativeExample> fillExamples = generator.GenerateExamples(categoryFilter: "fill");
         IReadOnlyList<DeclarativeExample> motionExamples = generator.GenerateExamples(categoryFilter: "motion");
-        IReadOnlyList<DeclarativeExampleSummary> exampleSummaries = generator.ListExamples(typeFilter: nameof(TextBlock));
-        IReadOnlyList<DeclarativeExample> namedExamples = generator.GenerateExamples(nameFilter: "create-empty-scene-orbital-radar-map");
-        textBlockSchema.Examples.Single(example => example.Name == "create-empty-scene-kinetic-ribbon-title").Patch["Duration"] = "00:00:01";
+        IReadOnlyList<DeclarativeExampleSummary> exampleSummaries = generator.ListExamples(
+            typeFilter: nameof(TextBlock)
+        );
+        IReadOnlyList<DeclarativeExample> namedExamples = generator.GenerateExamples(
+            nameFilter: "create-empty-scene-orbital-radar-map"
+        );
+        textBlockSchema.Examples.Single(example => example.Name == "create-empty-scene-kinetic-ribbon-title").Patch[
+            "Duration"
+        ] = "00:00:01";
 
         Assert.Multiple(() =>
         {
@@ -638,9 +826,22 @@ public sealed class SchemaGenerationTests
             Assert.That(nodeGraphFilterEffect.Category, Is.EqualTo(KnownLibraryItemFormats.FilterEffect));
             Assert.That(graphModel.Category, Is.EqualTo(KnownLibraryItemFormats.EngineObject));
             Assert.That(fake.Category, Is.EqualTo("Fake.Extension.Drawable"));
-            Assert.That(fake.Properties.Single(property => property.Name == nameof(FakeExtensionDrawable.Amount)).Range, Is.Not.Null);
-            Assert.That(schema.Examples.Single(example => example.Name == "animate-float-property-keyframes").Patch.ToJsonString(), Does.Contain("KeyFrames"));
-            Assert.That(schema.Examples.Single(example => example.Name == "animate-float-property-keyframes").Patch.ToJsonString(), Does.Contain("KeyFrameAnimation"));
+            Assert.That(
+                fake.Properties.Single(property => property.Name == nameof(FakeExtensionDrawable.Amount)).Range,
+                Is.Not.Null
+            );
+            Assert.That(
+                schema
+                    .Examples.Single(example => example.Name == "animate-float-property-keyframes")
+                    .Patch.ToJsonString(),
+                Does.Contain("KeyFrames")
+            );
+            Assert.That(
+                schema
+                    .Examples.Single(example => example.Name == "animate-float-property-keyframes")
+                    .Patch.ToJsonString(),
+                Does.Contain("KeyFrameAnimation")
+            );
             Assert.That(newAnimatedTextExample, Does.Contain("TextBlock"));
             Assert.That(newAnimatedTextExample, Does.Contain("KeyFrameAnimation"));
             Assert.That(newAnimatedTextExample, Does.Contain("UseGlobalClock"));
@@ -658,15 +859,24 @@ public sealed class SchemaGenerationTests
             Assert.That(geometryShapeExample, Does.Contain("LineSegment"));
             Assert.That(geometryShapeExample, Does.Contain("Figures"));
             Assert.That(geometryShapeExample, Does.Contain("Segments"));
-            Assert.That(geometryExampleSummaries.Select(example => example.Name), Does.Contain("insert-new-geometry-shape-path"));
+            Assert.That(
+                geometryExampleSummaries.Select(example => example.Name),
+                Does.Contain("insert-new-geometry-shape-path")
+            );
             Assert.That(cameraRigExample, Does.Contain("DrawableGroup"));
             Assert.That(cameraRigExample, Does.Contain("PortalObject"));
             Assert.That(cameraRigExample, Does.Contain("[role:camera-rig]"));
             Assert.That(cameraRigExample, Does.Contain("ScaleTransform"));
             Assert.That(cameraRigExample, Does.Contain("TranslateTransform"));
             Assert.That(cameraRigExample, Does.Contain("KeyFrameAnimation"));
-            Assert.That(cameraExampleSummaries.Select(example => example.Name), Does.Contain("insert-camera-rig-push-in"));
-            Assert.That(cameraExampleSummaries.Select(example => example.Name), Does.Contain("insert-camera-rig-portal"));
+            Assert.That(
+                cameraExampleSummaries.Select(example => example.Name),
+                Does.Contain("insert-camera-rig-push-in")
+            );
+            Assert.That(
+                cameraExampleSummaries.Select(example => example.Name),
+                Does.Contain("insert-camera-rig-portal")
+            );
             Assert.That(cameraPortalExample, Does.Contain("PortalObject"));
             Assert.That(cameraPortalExample, Does.Contain("\"Count\":2"));
             Assert.That(cameraPortalExample, Does.Contain("DrawableGroup"));
@@ -676,26 +886,82 @@ public sealed class SchemaGenerationTests
             Assert.That(portalClear.UsageHint, Does.Contain("flow"));
             Assert.That(audioSchema.Types.Any(type => type.Type == typeof(DelayEffect).FullName), Is.True);
             Assert.That(audioSchema.Examples, Is.Empty);
-            Assert.That(brushSchema.Examples.Select(example => example.Name), Does.Contain("create-empty-scene-kinetic-ribbon-title"));
-            Assert.That(brushSchema.Examples.Select(example => example.Name), Does.Contain("create-empty-scene-orbital-radar-map"));
-            Assert.That(brushSchema.Examples.Select(example => example.Name), Does.Contain("create-empty-scene-split-screen-type-system"));
-            Assert.That(brushSchema.Examples.Select(example => example.Name), Does.Contain("apply-gradient-fill-and-effect-chain"));
-            Assert.That(textBlockSchema.Examples.Select(example => example.Name), Does.Contain("create-empty-scene-kinetic-ribbon-title"));
-            Assert.That(textBlockSchema.Examples.Select(example => example.Name), Does.Contain("create-empty-scene-orbital-radar-map"));
-            Assert.That(textBlockSchema.Examples.Select(example => example.Name), Does.Contain("create-empty-scene-split-screen-type-system"));
-            Assert.That(textBlockSchema.Examples.Select(example => example.Name), Does.Contain("insert-new-animated-text-keyframes"));
-            Assert.That(freshTextBlockSchema.Examples.Single(example => example.Name == "create-empty-scene-kinetic-ribbon-title").Patch["Duration"]!.GetValue<string>(), Is.EqualTo("00:00:08"));
-            Assert.That(compactVisualEffectSchema.Types.Any(type => type.Type == typeof(FilterEffectGroup).FullName), Is.True);
+            Assert.That(
+                brushSchema.Examples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-kinetic-ribbon-title")
+            );
+            Assert.That(
+                brushSchema.Examples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-orbital-radar-map")
+            );
+            Assert.That(
+                brushSchema.Examples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-split-screen-type-system")
+            );
+            Assert.That(
+                brushSchema.Examples.Select(example => example.Name),
+                Does.Contain("apply-gradient-fill-and-effect-chain")
+            );
+            Assert.That(
+                textBlockSchema.Examples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-kinetic-ribbon-title")
+            );
+            Assert.That(
+                textBlockSchema.Examples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-orbital-radar-map")
+            );
+            Assert.That(
+                textBlockSchema.Examples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-split-screen-type-system")
+            );
+            Assert.That(
+                textBlockSchema.Examples.Select(example => example.Name),
+                Does.Contain("insert-new-animated-text-keyframes")
+            );
+            Assert.That(
+                freshTextBlockSchema
+                    .Examples.Single(example => example.Name == "create-empty-scene-kinetic-ribbon-title")
+                    .Patch["Duration"]!.GetValue<string>(),
+                Is.EqualTo("00:00:08")
+            );
+            Assert.That(
+                compactVisualEffectSchema.Types.Any(type => type.Type == typeof(FilterEffectGroup).FullName),
+                Is.True
+            );
             Assert.That(compactVisualEffectSchema.Types.All(type => type.Properties.Count == 0), Is.True);
             Assert.That(compactVisualEffectSchema.Examples, Is.Empty);
-            Assert.That(fillExamples.Select(example => example.Name), Does.Contain("create-empty-scene-orbital-radar-map"));
-            Assert.That(fillExamples.Select(example => example.Name), Does.Contain("create-empty-scene-split-screen-type-system"));
-            Assert.That(fillExamples.Select(example => example.Name), Does.Contain("apply-gradient-fill-and-effect-chain"));
-            Assert.That(motionExamples.Select(example => example.Name), Does.Contain("create-empty-scene-liquid-gradient-system"));
-            Assert.That(motionExamples.Select(example => example.Name), Does.Contain("create-empty-scene-data-bar-dashboard"));
-            Assert.That(motionExamples.Select(example => example.Name), Does.Contain("create-empty-scene-glitch-cutout-collage"));
-            Assert.That(exampleSummaries.Count(example => example.Tags.Contains("empty-scene")), Is.GreaterThanOrEqualTo(3));
-            Assert.That(exampleSummaries.Single(example => example.Name == "create-empty-scene-orbital-radar-map").Tags, Does.Contain("orbital"));
+            Assert.That(
+                fillExamples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-orbital-radar-map")
+            );
+            Assert.That(
+                fillExamples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-split-screen-type-system")
+            );
+            Assert.That(
+                fillExamples.Select(example => example.Name),
+                Does.Contain("apply-gradient-fill-and-effect-chain")
+            );
+            Assert.That(
+                motionExamples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-liquid-gradient-system")
+            );
+            Assert.That(
+                motionExamples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-data-bar-dashboard")
+            );
+            Assert.That(
+                motionExamples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-glitch-cutout-collage")
+            );
+            Assert.That(
+                exampleSummaries.Count(example => example.Tags.Contains("empty-scene")),
+                Is.GreaterThanOrEqualTo(3)
+            );
+            Assert.That(
+                exampleSummaries.Single(example => example.Name == "create-empty-scene-orbital-radar-map").Tags,
+                Does.Contain("orbital")
+            );
             Assert.That(namedExamples, Has.Count.EqualTo(1));
             Assert.That(namedExamples.Single().Patch.ToJsonString(), Does.Contain("Orbit map"));
         });
@@ -827,11 +1093,20 @@ public sealed class SchemaGenerationTests
         {
             Assert.That(camera, Is.Not.Null);
             Assert.That(camera!.Position.GetKeyFrameAnimation(), Is.InstanceOf<KeyFrameAnimation<Vector3>>());
-            Assert.That(((KeyFrameAnimation<Vector3>)camera.Position.GetKeyFrameAnimation()!).KeyFrames, Has.Count.EqualTo(3));
+            Assert.That(
+                ((KeyFrameAnimation<Vector3>)camera.Position.GetKeyFrameAnimation()!).KeyFrames,
+                Has.Count.EqualTo(3)
+            );
             Assert.That(camera.Target.GetKeyFrameAnimation(), Is.InstanceOf<KeyFrameAnimation<Vector3>>());
-            Assert.That(((KeyFrameAnimation<Vector3>)camera.Target.GetKeyFrameAnimation()!).KeyFrames, Has.Count.EqualTo(2));
+            Assert.That(
+                ((KeyFrameAnimation<Vector3>)camera.Target.GetKeyFrameAnimation()!).KeyFrames,
+                Has.Count.EqualTo(2)
+            );
             Assert.That(camera.FieldOfView.GetKeyFrameAnimation(), Is.InstanceOf<KeyFrameAnimation<float>>());
-            Assert.That(((KeyFrameAnimation<float>)camera.FieldOfView.GetKeyFrameAnimation()!).KeyFrames, Has.Count.EqualTo(2));
+            Assert.That(
+                ((KeyFrameAnimation<float>)camera.FieldOfView.GetKeyFrameAnimation()!).KeyFrames,
+                Has.Count.EqualTo(2)
+            );
         });
     }
 
@@ -880,11 +1155,9 @@ public sealed class SchemaGenerationTests
             v 1 0 0
             v 0 1 0
             f 1 2 3
-            """);
-        JsonObject patch = new SchemaGenerator(_library)
-            .GenerateExamples(nameFilter: "swap-3d-model")
-            .Single()
-            .Patch;
+            """
+        );
+        JsonObject patch = new SchemaGenerator(_library).GenerateExamples(nameFilter: "swap-3d-model").Single().Patch;
         patch["Elements"]![0]![nameof(CoreObject.Id)] = element.Id.Value.ToString();
         patch["Elements"]![0]![nameof(Element.Objects)]![0]![nameof(CoreObject.Id)] = model.Id.Value.ToString();
         patch["Elements"]![0]![nameof(Element.Objects)]![0]![nameof(Model3D.Source)] = objModelPath;
@@ -943,7 +1216,9 @@ public sealed class SchemaGenerationTests
         Scene scene = TestWorkspace.CreateScene("new-fbx-model-children");
         using var session = new AgentToolkitTestSession(scene);
         string fbxPath = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "part.fbx");
-        File.WriteAllText(fbxPath, """
+        File.WriteAllText(
+            fbxPath,
+            """
             ; FBX 7.4.0 project file
             FBXHeaderExtension:  {
                 FBXHeaderVersion: 1003
@@ -967,18 +1242,21 @@ public sealed class SchemaGenerationTests
                 C: "OO",2000,0
                 C: "OO",1000,2000
             }
-            """);
+            """
+        );
         Guid suppliedId = Guid.NewGuid();
         var modelJson = new JsonObject
         {
             ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Model3D)),
             ["Source"] = fbxPath,
-            ["Children"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = suppliedId.ToString(),
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Group3D)),
-                [nameof(CoreObject.Name)] = "Supplied",
-            }),
+            ["Children"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = suppliedId.ToString(),
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Group3D)),
+                    [nameof(CoreObject.Name)] = "Supplied",
+                }
+            ),
         };
         JsonObject desired = session.Documents.Read(scene);
         desired["Elements"] = new JsonArray
@@ -1021,11 +1299,13 @@ public sealed class SchemaGenerationTests
         var modelJson = new JsonObject
         {
             ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Model3D)),
-            ["Children"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Group3D)),
-                [nameof(CoreObject.Name)] = "Supplied",
-            }),
+            ["Children"] = new JsonArray(
+                new JsonObject
+                {
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Group3D)),
+                    [nameof(CoreObject.Name)] = "Supplied",
+                }
+            ),
         };
         if (source is not null)
         {
@@ -1066,7 +1346,8 @@ public sealed class SchemaGenerationTests
             v 1 0 0
             v 0 1 0
             f 1 2 3
-            """);
+            """
+        );
 
         JsonObject desired = session.Documents.Read(scene);
         desired["Elements"] = new JsonArray
@@ -1082,13 +1363,15 @@ public sealed class SchemaGenerationTests
                     {
                         ["$type"] = typeof(Model3D).FullName,
                         ["Source"] = objModelPath,
-                        ["Children"] = "invalid"
-                    }
-                }
-            }
+                        ["Children"] = "invalid",
+                    },
+                },
+            },
         };
 
-        ReconcileException? ex = Assert.Throws<ReconcileException>(() => new Reconciler(TestFonts.Manager).Apply(session, desired));
+        ReconcileException? ex = Assert.Throws<ReconcileException>(() =>
+            new Reconciler(TestFonts.Manager).Apply(session, desired)
+        );
         Assert.That(ex!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
     }
 
@@ -1133,8 +1416,9 @@ public sealed class SchemaGenerationTests
 
         var generator = new SchemaGenerator(_library);
         CapabilitySchema schema = generator.Generate(typeFilter: nameof(FakeQuaternionObject), includeExamples: false);
-        PropertyDescriptor orientation = schema.Types.Single().Properties
-            .Single(property => property.Name == nameof(FakeQuaternionObject.Orientation));
+        PropertyDescriptor orientation = schema
+            .Types.Single()
+            .Properties.Single(property => property.Name == nameof(FakeQuaternionObject.Orientation));
 
         Assert.Multiple(() =>
         {
@@ -1150,12 +1434,14 @@ public sealed class SchemaGenerationTests
             TestFonts.Manager,
             target.Orientation,
             new Quaternion(0, 0, 0, 0),
-            options: null);
+            options: null
+        );
         ValidationOutcome validAccepted = ValidationEvaluator.Evaluate(
             TestFonts.Manager,
             target.Orientation,
             Quaternion.Identity,
-            options: null);
+            options: null
+        );
 
         Assert.Multiple(() =>
         {
@@ -1172,30 +1458,38 @@ public sealed class SchemaGenerationTests
 
         var patch = new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = target.Id.Value.ToString(),
-                    ["Animations"] = new JsonObject
-                    {
-                        [nameof(FakeQuaternionObject.Orientation)] = new JsonObject
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Objects)] = new JsonArray(
+                        new JsonObject
                         {
-                            ["$kf"] = new JsonArray(
-                                new JsonArray(0, "0,0,0,1"),
-                                new JsonArray(2, "0,0.70710677,0,0.70710677", "SineEaseInOut"))
+                            [nameof(CoreObject.Id)] = target.Id.Value.ToString(),
+                            ["Animations"] = new JsonObject
+                            {
+                                [nameof(FakeQuaternionObject.Orientation)] = new JsonObject
+                                {
+                                    ["$kf"] = new JsonArray(
+                                        new JsonArray(0, "0,0,0,1"),
+                                        new JsonArray(2, "0,0.70710677,0,0.70710677", "SineEaseInOut")
+                                    ),
+                                },
+                            },
                         }
-                    }
-                })
-            })
+                    ),
+                }
+            ),
         };
 
         JsonObject desired = (JsonObject)MergePatchApplier.Apply(session.Documents.Read(scene), patch)!;
         new Reconciler(TestFonts.Manager).Apply(session, desired);
 
         Assert.That(target.Orientation.GetKeyFrameAnimation(), Is.InstanceOf<KeyFrameAnimation<Quaternion>>());
-        Assert.That(((KeyFrameAnimation<Quaternion>)target.Orientation.GetKeyFrameAnimation()!).KeyFrames, Has.Count.EqualTo(2));
+        Assert.That(
+            ((KeyFrameAnimation<Quaternion>)target.Orientation.GetKeyFrameAnimation()!).KeyFrames,
+            Has.Count.EqualTo(2)
+        );
     }
 
     [Test]
@@ -1206,8 +1500,9 @@ public sealed class SchemaGenerationTests
         CapabilitySchema lights = generator.Generate(typeFilter: "light", includeProperties: false);
         CapabilitySchema materials = generator.Generate(typeFilter: "material", includeProperties: false);
         CapabilitySchema pbr = generator.Generate(typeFilter: nameof(PBRMaterial), includeExamples: false);
-        PropertyDescriptor albedoMap = pbr.Types.Single().Properties
-            .Single(property => property.Name == nameof(PBRMaterial.AlbedoMap));
+        PropertyDescriptor albedoMap = pbr
+            .Types.Single()
+            .Properties.Single(property => property.Name == nameof(PBRMaterial.AlbedoMap));
         IReadOnlyList<DeclarativeExampleSummary> examples3D = generator.ListExamples(categoryFilter: "3d");
 
         Assert.Multiple(() =>
@@ -1218,15 +1513,23 @@ public sealed class SchemaGenerationTests
             Assert.That(lights.Types.Select(t => t.Type), Does.Contain(typeof(PointLight3D).FullName));
             Assert.That(lights.Types.Select(t => t.Type), Does.Contain(typeof(SpotLight3D).FullName));
             Assert.That(materials.Types.Select(t => t.Type), Does.Contain(typeof(PBRMaterial).FullName));
-            Assert.That(albedoMap.ConcreteTypes, Is.EquivalentTo(new[] { nameof(DrawableTextureSource), nameof(ImageTextureSource) }));
-            Assert.That(examples3D.Select(e => e.Name), Is.SupersetOf(new[]
-            {
-                "insert-scene3d-cube-and-lights",
-                "animate-scene3d-camera-keyframes",
-                "swap-3d-material",
-                "swap-3d-model",
-                "insert-scene3d-camera-rig"
-            }));
+            Assert.That(
+                albedoMap.ConcreteTypes,
+                Is.EquivalentTo(new[] { nameof(DrawableTextureSource), nameof(ImageTextureSource) })
+            );
+            Assert.That(
+                examples3D.Select(e => e.Name),
+                Is.SupersetOf(
+                    new[]
+                    {
+                        "insert-scene3d-cube-and-lights",
+                        "animate-scene3d-camera-keyframes",
+                        "swap-3d-material",
+                        "swap-3d-model",
+                        "insert-scene3d-camera-rig",
+                    }
+                )
+            );
         });
     }
 
@@ -1242,21 +1545,32 @@ public sealed class SchemaGenerationTests
             ["title"] = "Custom orbit",
             ["durationSeconds"] = 6,
             ["fps"] = 24,
-            ["density"] = 1.25
+            ["density"] = 1.25,
         };
 
         CompositionRender firstRender = catalog.Render("orbital-radar-map", inputProps: inputProps, seed: "orbit-seed");
         CompositionRender sameRender = catalog.Render("orbital-radar-map", inputProps: inputProps, seed: "orbit-seed");
-        CompositionRender differentRender = catalog.Render("orbital-radar-map", inputProps: inputProps, seed: "orbit-seed-2");
+        CompositionRender differentRender = catalog.Render(
+            "orbital-radar-map",
+            inputProps: inputProps,
+            seed: "orbit-seed-2"
+        );
         CompositionRender noiseRender = catalog.Render("kinetic-ribbon-title", inputProps: null, seed: "noise-seed");
-        CompositionRender liquidRender = catalog.Render("liquid-gradient-system", inputProps: null, seed: "liquid-seed");
+        CompositionRender liquidRender = catalog.Render(
+            "liquid-gradient-system",
+            inputProps: null,
+            seed: "liquid-seed"
+        );
         CompositionRender dataRender = catalog.Render("data-bar-dashboard", inputProps: null, seed: "data-seed");
         CompositionRender glitchRender = catalog.Render("glitch-cutout-collage", inputProps: null, seed: "glitch-seed");
 
         Assert.Multiple(() =>
         {
             Assert.That(firstList.Seed, Is.EqualTo("alpha"));
-            Assert.That(firstList.Compositions.Select(composition => composition.Name), Is.EqualTo(sameList.Compositions.Select(composition => composition.Name)));
+            Assert.That(
+                firstList.Compositions.Select(composition => composition.Name),
+                Is.EqualTo(sameList.Compositions.Select(composition => composition.Name))
+            );
             Assert.That(firstList.Compositions, Has.Count.GreaterThanOrEqualTo(6));
             Assert.That(firstList.Compositions.SelectMany(composition => composition.Tags), Does.Contain("liquid"));
             Assert.That(firstList.Compositions.SelectMany(composition => composition.Tags), Does.Contain("dashboard"));
@@ -1264,7 +1578,10 @@ public sealed class SchemaGenerationTests
             Assert.That(detail.DefaultProps["title"]!.GetValue<string>(), Is.EqualTo("Orbit map"));
             Assert.That(detail.Props.Select(prop => prop.Name), Does.Contain("durationSeconds"));
             Assert.That(detail.Sequences.Any(sequence => sequence.Name == "body"), Is.True);
-            Assert.That(detail.Transitions.Any(transition => transition.Type.Contains("opacity", StringComparison.Ordinal)), Is.True);
+            Assert.That(
+                detail.Transitions.Any(transition => transition.Type.Contains("opacity", StringComparison.Ordinal)),
+                Is.True
+            );
             Assert.That(firstRender.Metadata.DurationInFrames, Is.EqualTo(144));
             Assert.That(firstRender.ResolvedProps["title"]!.GetValue<string>(), Is.EqualTo("Custom orbit"));
             Assert.That(firstRender.Sequences, Has.Count.GreaterThanOrEqualTo(4));
@@ -1279,14 +1596,24 @@ public sealed class SchemaGenerationTests
             Assert.That(dataRender.Patch.ToJsonString(), Does.Contain("Seeded metric bar"));
             Assert.That(glitchRender.Patch.ToJsonString(), Does.Contain("Seeded glitch slice"));
             Assert.That(TransformGroupsUseCanonicalOrder(firstRender.Patch), Is.True);
-            Assert.That(TransformGroupsUseCanonicalOrder(catalog.Render("kinetic-ribbon-title", inputProps: null, seed: "ribbon-seed").Patch), Is.True);
+            Assert.That(
+                TransformGroupsUseCanonicalOrder(
+                    catalog.Render("kinetic-ribbon-title", inputProps: null, seed: "ribbon-seed").Patch
+                ),
+                Is.True
+            );
             Assert.That(TransformGroupsUseCanonicalOrder(liquidRender.Patch), Is.True);
             Assert.That(TransformGroupsUseCanonicalOrder(dataRender.Patch), Is.True);
             Assert.That(TransformGroupsUseCanonicalOrder(glitchRender.Patch), Is.True);
-            Assert.That(TransformGroupsUseCanonicalOrder(new SchemaGenerator(_library)
-                .GenerateExamples(nameFilter: "create-empty-scene-orbital-radar-map")
-                .Single()
-                .Patch), Is.True);
+            Assert.That(
+                TransformGroupsUseCanonicalOrder(
+                    new SchemaGenerator(_library)
+                        .GenerateExamples(nameFilter: "create-empty-scene-orbital-radar-map")
+                        .Single()
+                        .Patch
+                ),
+                Is.True
+            );
         });
     }
 
@@ -1297,15 +1624,29 @@ public sealed class SchemaGenerationTests
         CompositionRender depthFirst = catalog.Render("depth-stage-3d-launch", inputProps: null, seed: "launch-seed");
         CompositionRender depthSame = catalog.Render("depth-stage-3d-launch", inputProps: null, seed: "launch-seed");
         CompositionRender depthOther = catalog.Render("depth-stage-3d-launch", inputProps: null, seed: "launch-seed-2");
-        CompositionRender strokeRender = catalog.Render("editorial-stroke-reveal", inputProps: null, seed: "stroke-seed");
-        CompositionRender shortformRender = catalog.Render("shortform-hook-caption", inputProps: null, seed: "shortform-seed");
+        CompositionRender strokeRender = catalog.Render(
+            "editorial-stroke-reveal",
+            inputProps: null,
+            seed: "stroke-seed"
+        );
+        CompositionRender shortformRender = catalog.Render(
+            "shortform-hook-caption",
+            inputProps: null,
+            seed: "shortform-seed"
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(JsonNode.DeepEquals(depthFirst.Patch, depthSame.Patch), Is.True);
             Assert.That(JsonNode.DeepEquals(depthFirst.Patch, depthOther.Patch), Is.False);
-            Assert.That(depthFirst.Patch.ToJsonString(), Does.Contain("Scene3D").And.Contain("DrawableObject3D").And.Contain("PerspectiveCamera"));
-            Assert.That(strokeRender.Patch.ToJsonString(), Does.Contain("GeometryShape").And.Contain("TrimEnd").And.Contain("FilmGrain"));
+            Assert.That(
+                depthFirst.Patch.ToJsonString(),
+                Does.Contain("Scene3D").And.Contain("DrawableObject3D").And.Contain("PerspectiveCamera")
+            );
+            Assert.That(
+                strokeRender.Patch.ToJsonString(),
+                Does.Contain("GeometryShape").And.Contain("TrimEnd").And.Contain("FilmGrain")
+            );
             Assert.That(shortformRender.Metadata.Width, Is.EqualTo(1080));
             Assert.That(shortformRender.Metadata.Height, Is.EqualTo(1920));
             Assert.That(shortformRender.Patch["Width"]!.GetValue<int>(), Is.EqualTo(1080));
@@ -1322,7 +1663,8 @@ public sealed class SchemaGenerationTests
     public void The_time_controller_target_is_described_as_a_reference()
     {
         CapabilitySchema schema = new SchemaGenerator(_library).Generate(typeFilter: nameof(DrawableTimeController));
-        PropertyDescriptor target = schema.Types.Single(type => type.Type == typeof(DrawableTimeController).FullName)
+        PropertyDescriptor target = schema
+            .Types.Single(type => type.Type == typeof(DrawableTimeController).FullName)
             .Properties.Single(property => property.Name == nameof(DrawableTimeController.Target));
 
         Assert.That(target.UsageHint, Does.Contain("references an existing Drawable"));
@@ -1356,8 +1698,14 @@ public sealed class SchemaGenerationTests
         {
             Assert.That(grain.EffectNames, Does.Contain(nameof(FilmGrain)));
             Assert.That(grain.EffectNames, Does.Not.Contain(nameof(SKSLScriptEffect)));
-            Assert.That(ContainsDiscriminator(grain.Patch, IdentityHelper.WriteDiscriminator(typeof(FilmGrain))), Is.True);
-            Assert.That(ContainsDiscriminator(grain.Patch, IdentityHelper.WriteDiscriminator(typeof(SKSLScriptEffect))), Is.False);
+            Assert.That(
+                ContainsDiscriminator(grain.Patch, IdentityHelper.WriteDiscriminator(typeof(FilmGrain))),
+                Is.True
+            );
+            Assert.That(
+                ContainsDiscriminator(grain.Patch, IdentityHelper.WriteDiscriminator(typeof(SKSLScriptEffect))),
+                Is.False
+            );
             Assert.That(organic, Does.Contain("sin(uv.x * 14.0"));
         });
     }
@@ -1407,9 +1755,13 @@ public sealed class SchemaGenerationTests
             Assert.That(scaffoldRecipe.Description, Does.Contain("blank pass-through scaffold"));
             Assert.That(scaffoldRecipe.Description, Does.Contain("organic-shader-field"));
             Assert.That(scaffoldRecipe.Description, Does.Contain(nameof(FilmGrain)));
-            Assert.That(scaffoldRecipe.Notes.Any(note =>
-                note.Contains("blank pass-through SKSL scaffold", StringComparison.Ordinal)
-                && note.Contains(nameof(FilmGrain), StringComparison.Ordinal)), Is.True);
+            Assert.That(
+                scaffoldRecipe.Notes.Any(note =>
+                    note.Contains("blank pass-through SKSL scaffold", StringComparison.Ordinal)
+                    && note.Contains(nameof(FilmGrain), StringComparison.Ordinal)
+                ),
+                Is.True
+            );
             Assert.That(scaffoldRecipe.Notes, Has.Some.Contains("compile error makes the effect a no-op"));
             Assert.That(scaffoldRecipe.IntentTags, Does.Not.Contain("organic"));
             Assert.That(generator.GetEffectRecipe(intent: "organic shader").Name, Is.EqualTo("organic-shader-field"));
@@ -1437,9 +1789,13 @@ public sealed class SchemaGenerationTests
             Assert.That(Math.Abs(shadowX) + Math.Abs(shadowY), Is.GreaterThan(0f));
             Assert.That(invertAmount, Is.EqualTo(80f));
             Assert.That(spillSuppression, Is.EqualTo(50f));
-            Assert.That(outlineRecipe.Notes.Any(note =>
-                note.Contains("stylized accent", StringComparison.OrdinalIgnoreCase)
-                && note.Contains("override", StringComparison.OrdinalIgnoreCase)), Is.True);
+            Assert.That(
+                outlineRecipe.Notes.Any(note =>
+                    note.Contains("stylized accent", StringComparison.OrdinalIgnoreCase)
+                    && note.Contains("override", StringComparison.OrdinalIgnoreCase)
+                ),
+                Is.True
+            );
             Assert.That(filmGrainRecipe.Notes.Any(ContainsShaderSourceGuidance), Is.False);
             Assert.That(organicRecipe.Notes.Any(ContainsShaderSourceGuidance), Is.False);
             Assert.That(scaffoldRecipe.Notes.Any(ContainsShaderSourceGuidance), Is.True);
@@ -1503,7 +1859,13 @@ public sealed class SchemaGenerationTests
             Assert.That(multiplyJson, Does.Contain("\"Opacity\":50"));
             Assert.That(multiply.Notes, Has.Some.Contains($"add the {nameof(Vignette)} effect"));
             Assert.That(chromatic.EffectNames, Is.EqualTo(new[] { nameof(LensChromaticAberration) }));
-            Assert.That(ContainsDiscriminator(chromatic.Patch, IdentityHelper.WriteDiscriminator(typeof(LensChromaticAberration))), Is.True);
+            Assert.That(
+                ContainsDiscriminator(
+                    chromatic.Patch,
+                    IdentityHelper.WriteDiscriminator(typeof(LensChromaticAberration))
+                ),
+                Is.True
+            );
             Assert.That(chromaticJson, Does.Not.Contain("BlendMode"));
             Assert.That(screenJson, Is.Not.EqualTo(bloomJson));
             Assert.That(multiplyJson, Is.Not.EqualTo(bloomJson));
@@ -1523,7 +1885,7 @@ public sealed class SchemaGenerationTests
             "transition-directional-sweep-wipe",
             "transition-mask-reveal",
             "transition-dip-to-color",
-            "transition-match-move-cut"
+            "transition-match-move-cut",
         ];
 
         Assert.Multiple(() =>
@@ -1537,12 +1899,27 @@ public sealed class SchemaGenerationTests
                 Assert.That(recipe.Patch["Elements"], Is.Not.Null);
             }
 
-            Assert.That(generator.GetEffectRecipe("transition-cross-dissolve").Semantic, Is.EqualTo("time passage / soft topic shift"));
-            Assert.That(generator.GetEffectRecipe("transition-overlap-dissolve-transform-continuation").Semantic, Is.EqualTo("time passage / soft topic shift"));
-            Assert.That(generator.GetEffectRecipe("transition-directional-sweep-wipe").Semantic, Is.EqualTo("location or topic change"));
-            Assert.That(generator.GetEffectRecipe("transition-mask-reveal").Semantic, Is.EqualTo("introduction / unveiling"));
+            Assert.That(
+                generator.GetEffectRecipe("transition-cross-dissolve").Semantic,
+                Is.EqualTo("time passage / soft topic shift")
+            );
+            Assert.That(
+                generator.GetEffectRecipe("transition-overlap-dissolve-transform-continuation").Semantic,
+                Is.EqualTo("time passage / soft topic shift")
+            );
+            Assert.That(
+                generator.GetEffectRecipe("transition-directional-sweep-wipe").Semantic,
+                Is.EqualTo("location or topic change")
+            );
+            Assert.That(
+                generator.GetEffectRecipe("transition-mask-reveal").Semantic,
+                Is.EqualTo("introduction / unveiling")
+            );
             Assert.That(generator.GetEffectRecipe("transition-dip-to-color").Semantic, Is.EqualTo("chapter break"));
-            Assert.That(generator.GetEffectRecipe("transition-match-move-cut").Semantic, Is.EqualTo("conceptual rhyme"));
+            Assert.That(
+                generator.GetEffectRecipe("transition-match-move-cut").Semantic,
+                Is.EqualTo("conceptual rhyme")
+            );
         });
     }
 
@@ -1562,7 +1939,10 @@ public sealed class SchemaGenerationTests
         patch["Elements"]![0]![nameof(CoreObject.Id)] = outgoing.Id.Value.ToString();
         patch["Elements"]![1]![nameof(CoreObject.Id)] = incoming.Id.Value.ToString();
 
-        new Reconciler(TestFonts.Manager).Apply(session, (JsonObject)MergePatchApplier.Apply(session.Documents.Read(scene), patch)!);
+        new Reconciler(TestFonts.Manager).Apply(
+            session,
+            (JsonObject)MergePatchApplier.Apply(session.Documents.Read(scene), patch)!
+        );
 
         ClipTransition? exit = outgoing.ExitTransition.Value;
         ClipTransition? enter = incoming.EnterTransition.Value;
@@ -1587,24 +1967,37 @@ public sealed class SchemaGenerationTests
     public void The_recipes_keep_the_values_a_transition_recipe_sets()
     {
         var generator = new SchemaGenerator(_library);
-        JsonNode wipe = generator.GetEffectRecipe("transition-directional-sweep-wipe").Patch["Elements"]![1]![nameof(Element.EnterTransition)]!;
-        JsonNode dip = generator.GetEffectRecipe("transition-dip-to-color").Patch["Elements"]![1]![nameof(Element.EnterTransition)]!;
+        JsonNode wipe = generator.GetEffectRecipe("transition-directional-sweep-wipe").Patch["Elements"]![1]![
+            nameof(Element.EnterTransition)
+        ]!;
+        JsonNode dip = generator.GetEffectRecipe("transition-dip-to-color").Patch["Elements"]![1]![
+            nameof(Element.EnterTransition)
+        ]!;
 
         Assert.Multiple(() =>
         {
-            Assert.That(wipe[nameof(WipeTransition.Direction)]?.GetValue<int>(), Is.EqualTo((int)ClipTransitionDirection.RightToLeft));
+            Assert.That(
+                wipe[nameof(WipeTransition.Direction)]?.GetValue<int>(),
+                Is.EqualTo((int)ClipTransitionDirection.RightToLeft)
+            );
             Assert.That(wipe[nameof(ClipTransition.Duration)]?.GetValue<string>(), Is.EqualTo("00:00:00.2500000"));
             Assert.That(dip[nameof(DipToColorTransition.Color)], Is.Not.Null);
             // A dip covers the layers beneath at its middle, so it must not promise that they show through.
             Assert.That(generator.GetEffectRecipe("transition-dip-to-color").Notes, Has.None.Contain("fades over"));
-            Assert.That(generator.GetEffectRecipe("transition-dip-to-color").Notes, Has.Some.Contain("covers the layers beneath"));
+            Assert.That(
+                generator.GetEffectRecipe("transition-dip-to-color").Notes,
+                Has.Some.Contain("covers the layers beneath")
+            );
         });
     }
 
     [Test]
     public void A_dissolve_intent_finds_the_built_in_transition_first()
     {
-        Assert.That(new SchemaGenerator(_library).GetEffectRecipe(intent: "dissolve").Name, Is.EqualTo("transition-cross-dissolve"));
+        Assert.That(
+            new SchemaGenerator(_library).GetEffectRecipe(intent: "dissolve").Name,
+            Is.EqualTo("transition-cross-dissolve")
+        );
     }
 
     [Test]
@@ -1638,8 +2031,7 @@ public sealed class SchemaGenerationTests
         var catalog = new CompositionTemplateCatalog();
         string[] defaultTitles = catalog
             .List(tag: null, seed: "quality-check")
-            .Compositions
-            .Select(composition => catalog.Get(composition.Name).DefaultProps["title"]!.GetValue<string>())
+            .Compositions.Select(composition => catalog.Get(composition.Name).DefaultProps["title"]!.GetValue<string>())
             .ToArray();
 
         Assert.Multiple(() =>
@@ -1652,10 +2044,16 @@ public sealed class SchemaGenerationTests
     [Test]
     public void Composition_templates_vary_orbital_layouts()
     {
-        float[] titlePositions = Enumerable.Range(0, 36)
-            .Select(index => FindObjectTranslateX(
-                new CompositionTemplateCatalog().Render("orbital-radar-map", inputProps: null, seed: $"orbit-layout-{index}").Patch,
-                "Technical title"))
+        float[] titlePositions = Enumerable
+            .Range(0, 36)
+            .Select(index =>
+                FindObjectTranslateX(
+                    new CompositionTemplateCatalog()
+                        .Render("orbital-radar-map", inputProps: null, seed: $"orbit-layout-{index}")
+                        .Patch,
+                    "Technical title"
+                )
+            )
             .ToArray();
 
         Assert.Multiple(() =>
@@ -1672,7 +2070,9 @@ public sealed class SchemaGenerationTests
         var generator = new SchemaGenerator(_library);
         CapabilitySchema schema = generator.Generate(typeFilter: nameof(DrawableObject3D));
 
-        TypeDescriptor? drawableObject3D = schema.Types.SingleOrDefault(type => type.Type == typeof(DrawableObject3D).FullName);
+        TypeDescriptor? drawableObject3D = schema.Types.SingleOrDefault(type =>
+            type.Type == typeof(DrawableObject3D).FullName
+        );
 
         Assert.That(drawableObject3D?.Category, Is.EqualTo(KnownLibraryItemFormats.EngineObject));
     }
@@ -1682,17 +2082,24 @@ public sealed class SchemaGenerationTests
     [Test]
     public void Schema_types_the_app_does_not_register_stay_out_of_the_library_service()
     {
-        CapabilitySchema schema = new SchemaGenerator(_library).Generate(includeProperties: false, includeExamples: false);
+        CapabilitySchema schema = new SchemaGenerator(_library).Generate(
+            includeProperties: false,
+            includeExamples: false
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(_library.FindItem(typeof(SolidColorBrush)), Is.Null);
             Assert.That(_library.FindItem(typeof(LinearEasing)), Is.Null);
             Assert.That(_library.GetTypesFromFormat(KnownLibraryItemFormats.Brush), Is.Empty);
-            Assert.That(schema.Types.Single(type => type.Type == typeof(SolidColorBrush).FullName).DisplayName,
-                Is.EqualTo(nameof(SolidColorBrush)));
-            Assert.That(schema.Types.Single(type => type.Type == typeof(LinearEasing).FullName).Category,
-                Is.EqualTo(KnownLibraryItemFormats.Easing));
+            Assert.That(
+                schema.Types.Single(type => type.Type == typeof(SolidColorBrush).FullName).DisplayName,
+                Is.EqualTo(nameof(SolidColorBrush))
+            );
+            Assert.That(
+                schema.Types.Single(type => type.Type == typeof(LinearEasing).FullName).Category,
+                Is.EqualTo(KnownLibraryItemFormats.Easing)
+            );
         });
     }
 
@@ -1700,8 +2107,8 @@ public sealed class SchemaGenerationTests
     public void Effect_catalog_exposes_recipe_for_every_registered_filter_effect()
     {
         var generator = new SchemaGenerator(_library);
-        string[] registeredEffectNames = TypeRegistration.Types
-            .Where(entry => entry.Format == KnownLibraryItemFormats.FilterEffect)
+        string[] registeredEffectNames = TypeRegistration
+            .Types.Where(entry => entry.Format == KnownLibraryItemFormats.FilterEffect)
             .Select(entry => entry.Type)
             .Concat(_library.GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect))
             .Select(type => type.Name)
@@ -1717,9 +2124,18 @@ public sealed class SchemaGenerationTests
         Assert.Multiple(() =>
         {
             Assert.That(effects.Select(effect => effect.Name), Is.SupersetOf(registeredEffectNames));
-            Assert.That(recipes.SelectMany(recipe => recipe.EffectNames).Distinct(StringComparer.Ordinal), Is.SupersetOf(registeredEffectNames));
-            Assert.That(recipes.Count(recipe => recipe.Name.StartsWith("effect-", StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(registeredEffectNames.Length));
-            Assert.That(recipes.Single(recipe => recipe.Name == "effect-pixel-sort-effect").Notes, Has.Some.Contains("GPU"));
+            Assert.That(
+                recipes.SelectMany(recipe => recipe.EffectNames).Distinct(StringComparer.Ordinal),
+                Is.SupersetOf(registeredEffectNames)
+            );
+            Assert.That(
+                recipes.Count(recipe => recipe.Name.StartsWith("effect-", StringComparison.Ordinal)),
+                Is.GreaterThanOrEqualTo(registeredEffectNames.Length)
+            );
+            Assert.That(
+                recipes.Single(recipe => recipe.Name == "effect-pixel-sort-effect").Notes,
+                Has.Some.Contains("GPU")
+            );
             Assert.That(glitchRecipe.Patch.ToJsonString(), Does.Contain("ColorShift"));
             Assert.That(glitchRecipe.Patch.ToJsonString(), Does.Contain("MosaicEffect"));
             Assert.That(glitchRecipe.Patch.ToJsonString(), Does.Contain("ShakeEffect"));
@@ -1734,11 +2150,11 @@ public sealed class SchemaGenerationTests
     public void Audio_effect_schema_exposes_every_builtin_audio_effect()
     {
         // Reflect over the engine, so an audio effect that no registration lists fails too.
-        string[] builtinEffectTypes = typeof(AudioEffect).Assembly
-            .GetExportedTypes()
-            .Where(type => type.IsSubclassOf(typeof(AudioEffect))
-                           && !type.IsAbstract
-                           && !typeof(IFallback).IsAssignableFrom(type))
+        string[] builtinEffectTypes = typeof(AudioEffect)
+            .Assembly.GetExportedTypes()
+            .Where(type =>
+                type.IsSubclassOf(typeof(AudioEffect)) && !type.IsAbstract && !typeof(IFallback).IsAssignableFrom(type)
+            )
             .Select(type => type.FullName!)
             .ToArray();
         var generator = new SchemaGenerator(_library);
@@ -1757,29 +2173,37 @@ public sealed class SchemaGenerationTests
     public void Clip_transition_schema_exposes_every_builtin_transition(string category)
     {
         // Reflect over the engine, so a transition that no registration lists fails too.
-        string[] builtinTransitionTypes = typeof(ClipTransition).Assembly
-            .GetExportedTypes()
-            .Where(type => type.IsSubclassOf(typeof(ClipTransition))
-                           && !type.IsAbstract
-                           && !typeof(IFallback).IsAssignableFrom(type))
+        string[] builtinTransitionTypes = typeof(ClipTransition)
+            .Assembly.GetExportedTypes()
+            .Where(type =>
+                type.IsSubclassOf(typeof(ClipTransition))
+                && !type.IsAbstract
+                && !typeof(IFallback).IsAssignableFrom(type)
+            )
             .Select(type => type.FullName!)
             .ToArray();
         CapabilitySchema schema = new SchemaGenerator(_library).Generate(categoryFilter: category);
-        string[] PropertiesOf<T>() => schema.Types
-            .Single(type => type.Type == typeof(T).FullName)
-            .Properties.Select(property => property.Name)
-            .ToArray();
+        string[] PropertiesOf<T>() =>
+            schema
+                .Types.Single(type => type.Type == typeof(T).FullName)
+                .Properties.Select(property => property.Name)
+                .ToArray();
 
         Assert.Multiple(() =>
         {
             Assert.That(builtinTransitionTypes, Does.Contain(typeof(WipeTransition).FullName));
             Assert.That(schema.Types.Select(type => type.Type), Is.EquivalentTo(builtinTransitionTypes));
-            Assert.That(PropertiesOf<WipeTransition>(), Is.SupersetOf(new[]
-            {
-                nameof(ClipTransition.Duration),
-                nameof(ClipTransition.Easing),
-                nameof(WipeTransition.Direction)
-            }));
+            Assert.That(
+                PropertiesOf<WipeTransition>(),
+                Is.SupersetOf(
+                    new[]
+                    {
+                        nameof(ClipTransition.Duration),
+                        nameof(ClipTransition.Easing),
+                        nameof(WipeTransition.Direction),
+                    }
+                )
+            );
             Assert.That(PropertiesOf<DipToColorTransition>(), Does.Contain(nameof(DipToColorTransition.Color)));
         });
     }
@@ -1789,8 +2213,7 @@ public sealed class SchemaGenerationTests
         bool valid = true;
         Visit(node, current =>
         {
-            if (current is not JsonObject obj
-                || obj["Children"] is not JsonArray children)
+            if (current is not JsonObject obj || obj["Children"] is not JsonArray children)
             {
                 return;
             }
@@ -1799,8 +2222,12 @@ public sealed class SchemaGenerationTests
                 .OfType<JsonObject>()
                 .Select(child => child["$type"]?.GetValue<string>() ?? string.Empty)
                 .ToArray();
-            int translateIndex = Array.FindIndex(types, type => type.Contains("TranslateTransform", StringComparison.Ordinal));
-            int rotationIndex = Array.FindIndex(types, type => type.Contains("RotationTransform", StringComparison.Ordinal));
+            int translateIndex = Array.FindIndex(types, type =>
+                type.Contains("TranslateTransform", StringComparison.Ordinal)
+            );
+            int rotationIndex = Array.FindIndex(types, type =>
+                type.Contains("RotationTransform", StringComparison.Ordinal)
+            );
             if (translateIndex >= 0 && rotationIndex >= 0 && translateIndex > rotationIndex)
             {
                 valid = false;
@@ -1814,10 +2241,12 @@ public sealed class SchemaGenerationTests
         bool result = false;
         Visit(node, current =>
         {
-            if (result
+            if (
+                result
                 || current is not JsonObject obj
                 || obj["$type"] is not JsonValue typeNode
-                || !typeNode.TryGetValue(out string? currentDiscriminator))
+                || !typeNode.TryGetValue(out string? currentDiscriminator)
+            )
             {
                 return;
             }
@@ -1834,11 +2263,13 @@ public sealed class SchemaGenerationTests
         JsonObject? result = null;
         Visit(node, current =>
         {
-            if (result is not null
+            if (
+                result is not null
                 || current is not JsonObject obj
                 || obj["$type"] is not JsonValue typeNode
                 || !typeNode.TryGetValue(out string? currentDiscriminator)
-                || !string.Equals(currentDiscriminator, discriminator, StringComparison.Ordinal))
+                || !string.Equals(currentDiscriminator, discriminator, StringComparison.Ordinal)
+            )
             {
                 return;
             }
@@ -1861,9 +2292,11 @@ public sealed class SchemaGenerationTests
     private static (float X, float Y) ParsePointText(string text, string propertyName)
     {
         string[] parts = text.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (parts.Length >= 2
+        if (
+            parts.Length >= 2
             && float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float x)
-            && float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float y))
+            && float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float y)
+        )
         {
             return (x, y);
         }
@@ -1875,22 +2308,22 @@ public sealed class SchemaGenerationTests
     private static bool ContainsShaderSourceGuidance(string note)
     {
         return note.Contains("Requires shader source", StringComparison.OrdinalIgnoreCase)
-               || note.Contains("validate_shader", StringComparison.OrdinalIgnoreCase);
+            || note.Contains("validate_shader", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool ContainsLongAllCapsText(string json)
     {
-        return json
-            .Split(['"', '\\', '/', ':', ',', '{', '}', '[', ']'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        return json.Split(
+                ['"', '\\', '/', ':', ',', '{', '}', '[', ']'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            )
             .Any(LooksLikeLongAllCaps);
     }
 
     private static bool LooksLikeLongAllCaps(string text)
     {
         int letters = text.Count(char.IsLetter);
-        return letters >= 7
-               && text.Count(char.IsUpper) / (double)letters >= 0.85
-               && text.Count(char.IsLower) == 0;
+        return letters >= 7 && text.Count(char.IsUpper) / (double)letters >= 0.85 && text.Count(char.IsLower) == 0;
     }
 
     private static float FindObjectTranslateX(JsonObject patch, string objectName)
@@ -1907,7 +2340,10 @@ public sealed class SchemaGenerationTests
                 JsonObject translate = obj["Transform"]!["Children"]!
                     .AsArray()
                     .OfType<JsonObject>()
-                    .First(child => child["$type"]?.GetValue<string>().Contains("TranslateTransform", StringComparison.Ordinal) == true);
+                    .First(child =>
+                        child["$type"]?.GetValue<string>().Contains("TranslateTransform", StringComparison.Ordinal)
+                        == true
+                    );
                 return translate["X"]!.GetValue<float>();
             }
         }
@@ -1921,10 +2357,12 @@ public sealed class SchemaGenerationTests
         string? result = null;
         Visit(node, current =>
         {
-            if (result is not null
+            if (
+                result is not null
                 || current is not JsonObject obj
                 || obj[propertyName] is not JsonValue value
-                || !value.TryGetValue(out string? text))
+                || !value.TryGetValue(out string? text)
+            )
             {
                 return;
             }
@@ -1941,10 +2379,12 @@ public sealed class SchemaGenerationTests
         float? result = null;
         Visit(node, current =>
         {
-            if (result is not null
+            if (
+                result is not null
                 || current is not JsonObject obj
                 || obj[propertyName] is not JsonValue value
-                || !value.TryGetValue(out float number))
+                || !value.TryGetValue(out float number)
+            )
             {
                 return;
             }

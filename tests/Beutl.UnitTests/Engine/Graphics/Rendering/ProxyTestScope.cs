@@ -31,7 +31,12 @@ internal sealed class ProxyTestScope : IDisposable
     {
         string root = CreateRoot();
         var store = new ProxyStore(root);
-        string original = TestMediaHelper.CreateTestVideoFile(originalSize.Width, originalSize.Height, new Rational(30, 1), 30);
+        string original = TestMediaHelper.CreateTestVideoFile(
+            originalSize.Width,
+            originalSize.Height,
+            new Rational(30, 1),
+            30
+        );
         File.WriteAllBytes(original, [1, 2, 3, 4]);
         return new ProxyTestScope(root, original, store);
     }
@@ -39,10 +44,20 @@ internal sealed class ProxyTestScope : IDisposable
     // Copies a test video of proxySize, at the original's rate and length, into the store and registers it as the
     // Ready proxy of originalPath. The original must not be empty, because its fingerprint reads it.
     public static void RegisterTestVideoProxy(
-        ProxyStore store, string originalPath, PixelSize originalSize, PixelSize proxySize, ProxyPreset preset)
+        ProxyStore store,
+        string originalPath,
+        PixelSize originalSize,
+        PixelSize proxySize,
+        ProxyPreset preset
+    )
     {
         (_, _, Rational frameRate, int frameCount) = TestMediaHelper.ParseTestVideoPath(originalPath);
-        string proxyTemplate = TestMediaHelper.CreateTestVideoFile(proxySize.Width, proxySize.Height, frameRate, frameCount);
+        string proxyTemplate = TestMediaHelper.CreateTestVideoFile(
+            proxySize.Width,
+            proxySize.Height,
+            frameRate,
+            frameCount
+        );
         File.WriteAllBytes(proxyTemplate, [1, 2, 3, 4]);
         string relative = $"proxy/{Path.GetFileName(proxyTemplate)}";
         string proxy = Path.Combine(store.StoreRootPath, relative);
@@ -50,17 +65,20 @@ internal sealed class ProxyTestScope : IDisposable
         File.Copy(proxyTemplate, proxy, overwrite: true);
 
         var now = DateTime.UtcNow;
-        store.Register(new ProxyEntry(
-            ProxyFingerprint.FromFile(originalPath),
-            preset,
-            ProxyState.Ready,
-            relative,
-            new FileInfo(proxy).Length,
-            originalSize,
-            proxySize,
-            now,
-            now,
-            null));
+        store.Register(
+            new ProxyEntry(
+                ProxyFingerprint.FromFile(originalPath),
+                preset,
+                ProxyState.Ready,
+                relative,
+                new FileInfo(proxy).Length,
+                originalSize,
+                proxySize,
+                now,
+                now,
+                null
+            )
+        );
     }
 
     // An empty directory under the test work directory.

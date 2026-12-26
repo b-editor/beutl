@@ -12,9 +12,9 @@ public sealed class TextOutlineAuthoringContractTests
     [OneTimeSetUp]
     public void RegisterTestFont()
     {
-        using Stream stream = typeof(TextOutlineAuthoringContractTests).Assembly
-                .GetManifestResourceStream("Beutl.PublicApiContractTests.Roboto-Regular.ttf")
-            ?? throw new AssertionException("The linked contract-test font must be embedded.");
+        using Stream stream = typeof(TextOutlineAuthoringContractTests).Assembly.GetManifestResourceStream(
+            "Beutl.PublicApiContractTests.Roboto-Regular.ttf"
+        ) ?? throw new AssertionException("The linked contract-test font must be embedded.");
         TestFonts.Manager.AddFont(stream);
         Assert.That(TestFonts.Manager.GetTypefaces(new FontFamily(FontFamilyName)), Is.Not.Empty);
     }
@@ -40,8 +40,11 @@ public sealed class TextOutlineAuthoringContractTests
             {
                 Assert.That(bounds.Width, Is.GreaterThan(0), $"Glyph {i} must carry a real outline.");
                 Assert.That(bounds.Height, Is.GreaterThan(0), $"Glyph {i} must carry a real outline.");
-                Assert.That(bounds.Left, Is.GreaterThan(previousLeft),
-                    $"Glyph {i} must sit after its predecessor along the run.");
+                Assert.That(
+                    bounds.Left,
+                    Is.GreaterThan(previousLeft),
+                    $"Glyph {i} must sit after its predecessor along the run."
+                );
             }
 
             previousLeft = bounds.Left;
@@ -56,8 +59,11 @@ public sealed class TextOutlineAuthoringContractTests
             Assert.That(ink.Top, Is.EqualTo(text.ActualBounds.Top).Within(0.01f));
             Assert.That(ink.Width, Is.EqualTo(text.ActualBounds.Width).Within(0.01f));
             Assert.That(ink.Height, Is.EqualTo(text.ActualBounds.Height).Within(0.01f));
-            Assert.That(ink.Width, Is.LessThanOrEqualTo(text.Bounds.Width + 0.01f),
-                "The ink of the glyphs stays inside the advance width of the run.");
+            Assert.That(
+                ink.Width,
+                Is.LessThanOrEqualTo(text.Bounds.Width + 0.01f),
+                "The ink of the glyphs stays inside the advance width of the run."
+            );
         }
     }
 
@@ -75,18 +81,23 @@ public sealed class TextOutlineAuthoringContractTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(text.ToGeometries()[0], Is.SameAs(narrow),
-                "The entries are engine-owned and rewritten in place, so a retained entry is not a snapshot.");
-            Assert.That(text.ToGeometries()[0].Bounds.Width, Is.GreaterThan(narrowWidth),
-                "The retained entry now carries the newly measured glyph.");
+            Assert.That(
+                text.ToGeometries()[0],
+                Is.SameAs(narrow),
+                "The entries are engine-owned and rewritten in place, so a retained entry is not a snapshot."
+            );
+            Assert.That(
+                text.ToGeometries()[0].Bounds.Width,
+                Is.GreaterThan(narrowWidth),
+                "The retained entry now carries the newly measured glyph."
+            );
         }
 
         text.Text = "WWW";
         Assert.That(text.ToGeometries().Length, Is.EqualTo(3));
 
         text.Text = "W";
-        Assert.That(text.ToGeometries().Length, Is.EqualTo(1),
-            "A shorter measure truncates the borrow.");
+        Assert.That(text.ToGeometries().Length, Is.EqualTo(1), "A shorter measure truncates the borrow.");
     }
 
     [Test]

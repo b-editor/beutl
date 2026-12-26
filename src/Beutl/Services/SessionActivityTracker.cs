@@ -9,22 +9,31 @@ internal enum SessionActivityKind
     ProjectFileWrite,
     EditorFileOpen,
     WorktreeMutation,
+
     // Slow work shown over the project's editors, such as a close or a version-control cycle.
     Lifecycle,
+
     // An auto-save from the moment an edit queues it until its files are written.
     AutoSave,
+
     // Work of the version control tracking the project, including a save snapshot waiting for the gate.
     VersionControl,
+
     // An agent thread running a turn on the project.
     AgentThread,
+
     // Preview playback of one of the project's scenes, until its render loop has drained.
     Playback,
+
     // A media-fingerprint scan of a scene editor, from the moment it is queued until its file is written.
     MediaFingerprints,
+
     // Work a tool tab runs for the project: a download, a shell, or a cut or silence analysis.
     ToolWork,
+
     // The idle unloader saving and closing the session, which keeps a second unload from starting meanwhile.
     IdleUnload,
+
     // A phone that opened the project over remote control and has not left it (#5526).
     RemoteClient,
 }

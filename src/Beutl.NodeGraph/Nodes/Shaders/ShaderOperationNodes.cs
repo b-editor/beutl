@@ -34,11 +34,23 @@ public partial class ShaderClearImageNode : ShaderImageProducerNode
     {
         public override void Update(GraphCompositionContext context)
         {
-            (ShaderGraphValue<ShaderImage>? wire, Vector4 value, float depth, uint stencil) = (Image, Value, Depth, Stencil);
+            (ShaderGraphValue<ShaderImage>? wire, Vector4 value, float depth, uint stencil) = (
+                Image,
+                Value,
+                Depth,
+                Stencil
+            );
             Output = new(recording =>
             {
                 ShaderImage image = recording.Require(wire, NodeGraphStrings.ShaderPort_Image);
-                return ShaderImageContents.Clear(recording, image, recording.UniqueName("Clear"), value, depth, stencil);
+                return ShaderImageContents.Clear(
+                    recording,
+                    image,
+                    recording.UniqueName("Clear"),
+                    value,
+                    depth,
+                    stencil
+                );
             });
         }
     }
@@ -128,7 +140,10 @@ public partial class ShaderCopyBufferNode : GraphNode
     {
         public override void Update(GraphCompositionContext context)
         {
-            (ShaderGraphValue<ShaderBuffer>? source, ShaderGraphValue<ShaderBuffer>? destination) = (Source, Destination);
+            (ShaderGraphValue<ShaderBuffer>? source, ShaderGraphValue<ShaderBuffer>? destination) = (
+                Source,
+                Destination
+            );
             Output = new(recording =>
             {
                 ShaderBuffer from = recording.Require(source, NodeGraphStrings.ShaderPort_Source);
@@ -199,8 +214,14 @@ public partial class ShaderConvertColorNode : ShaderImageProducerNode
         public override void Update(GraphCompositionContext context)
         {
             (ShaderGraphValue<ShaderImage>? wire, ColorEncoding from, ColorEncoding to) = (Image, From, To);
-            Output = new(recording => recording.Builder.ConvertColor(recording.UniqueName("Convert"),
-                recording.Evaluate(wire ?? ShaderGraphRecordingContext.SourceImage), from, to));
+            Output = new(recording =>
+                recording.Builder.ConvertColor(
+                    recording.UniqueName("Convert"),
+                    recording.Evaluate(wire ?? ShaderGraphRecordingContext.SourceImage),
+                    from,
+                    to
+                )
+            );
         }
     }
 }

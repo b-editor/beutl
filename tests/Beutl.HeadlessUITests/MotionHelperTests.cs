@@ -19,7 +19,12 @@ public sealed class MotionHelperTests
 
     private static Window Show(Control content, double width = 380, double height = 900)
     {
-        var window = new Window { Content = content, Width = width, Height = height };
+        var window = new Window
+        {
+            Content = content,
+            Width = width,
+            Height = height,
+        };
         window.Show();
         HeadlessTestHelpers.Render(4);
         return window;
@@ -55,7 +60,12 @@ public sealed class MotionHelperTests
     public void A_host_from_the_side_opens_its_width_and_what_is_beside_it_gives_way(Avalonia.Controls.Dock from)
     {
         var button = new Border { Width = 60, Height = 30 };
-        var host = new RevealHost { From = from, Padding = new Thickness(8, 0, 0, 0), Child = button };
+        var host = new RevealHost
+        {
+            From = from,
+            Padding = new Thickness(8, 0, 0, 0),
+            Child = button,
+        };
         DockPanel.SetDock(host, from);
         var beside = new Border { Height = 30 };
         Window window = Show(new DockPanel { Children = { host, beside } }, 300, 60);
@@ -64,13 +74,18 @@ public sealed class MotionHelperTests
 
         host.IsOpen = true;
         AssertGlides(Watch(clock, () =>
-        {
-            Assert.That(beside.Bounds.Width, Is.EqualTo(300 - host.Bounds.Width));
-            // The button's inner edge stays at the host's, so that it comes in from the side.
-            if (host.IsMoving)
-                Assert.That(from == Avalonia.Controls.Dock.Right ? button.Bounds.X - 8 : host.Bounds.Width - button.Bounds.Right, Is.EqualTo(0).Within(0.01));
-            return host.Bounds.Width;
-        }), 0, 68);
+            {
+                Assert.That(beside.Bounds.Width, Is.EqualTo(300 - host.Bounds.Width));
+                // The button's inner edge stays at the host's, so that it comes in from the side.
+                if (host.IsMoving)
+                    Assert.That(
+                        from == Avalonia.Controls.Dock.Right
+                            ? button.Bounds.X - 8
+                            : host.Bounds.Width - button.Bounds.Right,
+                        Is.EqualTo(0).Within(0.01)
+                    );
+                return host.Bounds.Width;
+            }), 0, 68);
         host.IsOpen = false;
         AssertGlides(Watch(clock, () => host.Bounds.Width), 68, 0);
         Assert.That(button.IsVisible, Is.False);
@@ -89,10 +104,11 @@ public sealed class MotionHelperTests
 
         SwapPanel.SetIsCurrent(picture, true);
         AssertGlides(Watch(clock, () =>
-        {
-            if (text.IsVisible) Assert.That(text.Opacity + picture.Opacity, Is.EqualTo(1).Within(0.01));
-            return panel.Bounds.Height;
-        }), 40, 100);
+            {
+                if (text.IsVisible)
+                    Assert.That(text.Opacity + picture.Opacity, Is.EqualTo(1).Within(0.01));
+                return panel.Bounds.Height;
+            }), 40, 100);
         Assert.That((text.IsVisible, picture.Opacity), Is.EqualTo((false, 1d)));
 
         // Turned back on its way.
@@ -170,7 +186,10 @@ public sealed class MotionHelperTests
         Window window = Show(new StackPanel { Children = { expander, below } });
         using var clock = new FrameClock(window);
         double closed = expander.Bounds.Height;
-        Border content = expander.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ExpanderContent");
+        Border content = expander
+            .GetVisualDescendants()
+            .OfType<Border>()
+            .Single(border => border.Name == "ExpanderContent");
         Assert.That(content.IsVisible, Is.False);
 
         expander.IsExpanded = true;
@@ -199,8 +218,11 @@ public sealed class MotionHelperTests
         items.Insert(1, 100);
         clock.Advance(FrameClock.Frame * 4);
         Control row = list.ContainerFromIndex(1)!;
-        Assert.That((row.Opacity, row.ZIndex), Is.EqualTo((0.5, -1)).Using<(double Opacity, int ZIndex)>(
-            (a, b) => a.Opacity is > 0.02 and < 0.98 && a.ZIndex == b.ZIndex));
+        Assert.That(
+            (row.Opacity, row.ZIndex),
+            Is.EqualTo((0.5, -1))
+                .Using<(double Opacity, int ZIndex)>((a, b) => a.Opacity is > 0.02 and < 0.98 && a.ZIndex == b.ZIndex)
+        );
         clock.Advance(s_settled);
         Assert.That((row.Opacity, row.ZIndex), Is.EqualTo((1d, 0)));
         window.Close();

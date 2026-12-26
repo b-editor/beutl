@@ -60,8 +60,14 @@ public class JsonConvertersTests
     {
         var pair = new Vector2(1.5f, -2.5f);
         var quadruple = new Vector4(0.1f, -2.5f, 3.5f, 4.5f);
-        Assert.That(JsonSerializer.Deserialize<Vector2>(JsonSerializer.Serialize(pair, s_options), s_options), Is.EqualTo(pair));
-        Assert.That(JsonSerializer.Deserialize<Vector4>(JsonSerializer.Serialize(quadruple, s_options), s_options), Is.EqualTo(quadruple));
+        Assert.That(
+            JsonSerializer.Deserialize<Vector2>(JsonSerializer.Serialize(pair, s_options), s_options),
+            Is.EqualTo(pair)
+        );
+        Assert.That(
+            JsonSerializer.Deserialize<Vector4>(JsonSerializer.Serialize(quadruple, s_options), s_options),
+            Is.EqualTo(quadruple)
+        );
     }
 
     [Test]
@@ -190,7 +196,10 @@ public class JsonConvertersTests
         string json = JsonSerializer.Serialize(reference, s_options);
         Assert.That(json, Is.EqualTo($"\"{reference.Id}\""));
 
-        Reference<JsonReferenceTestObject> back = JsonSerializer.Deserialize<Reference<JsonReferenceTestObject>>(json, s_options);
+        Reference<JsonReferenceTestObject> back = JsonSerializer.Deserialize<Reference<JsonReferenceTestObject>>(
+            json,
+            s_options
+        );
         Assert.That(back.Id, Is.EqualTo(reference.Id));
     }
 

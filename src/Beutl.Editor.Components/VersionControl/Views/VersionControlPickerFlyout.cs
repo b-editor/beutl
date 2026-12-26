@@ -16,7 +16,8 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
     private sealed record CancellationRequest(
         VersionControlPickerFlyout Flyout,
         TaskCompletionSource<bool> Completion,
-        CancellationToken CancellationToken);
+        CancellationToken CancellationToken
+    );
 
     private const double PresenterWidth = 320;
     private const double PresenterHorizontalPadding = 8;
@@ -28,24 +29,11 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
 
     public VersionControlPickerFlyout()
     {
-        TitleTextBlock = new TextBlock
-        {
-            FontWeight = FontWeight.SemiBold,
-            TextWrapping = TextWrapping.Wrap,
-        };
-        MessageTextBlock = new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-        };
-        PrimaryLabelTextBlock = new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-        };
+        TitleTextBlock = new TextBlock { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        MessageTextBlock = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        PrimaryLabelTextBlock = new TextBlock { TextWrapping = TextWrapping.Wrap };
         PrimaryTextBox = new TextBox();
-        SecondaryLabelTextBlock = new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-        };
+        SecondaryLabelTextBlock = new TextBlock { TextWrapping = TextWrapping.Wrap };
         SecondaryTextBox = new TextBox();
         _contentPanel = new StackPanel
         {
@@ -85,7 +73,8 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         string title,
         string watermark,
         string? initialText,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ResetPendingRequest();
         ConfigureContent(title);
@@ -97,14 +86,12 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         bool confirmed = await ShowAsync(
             anchor,
             () => !string.IsNullOrWhiteSpace(PrimaryTextBox.Text),
-            cancellationToken);
+            cancellationToken
+        );
         return confirmed ? PrimaryTextBox.Text : null;
     }
 
-    public Task<bool> ShowConfirmationAsync(
-        Control anchor,
-        string title,
-        string message)
+    public Task<bool> ShowConfirmationAsync(Control anchor, string title, string message)
     {
         ResetPendingRequest();
         ConfigureContent(title);
@@ -121,7 +108,8 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         string emailLabel,
         string? initialName,
         string? initialEmail,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ResetPendingRequest();
         ConfigureContent(title);
@@ -137,14 +125,12 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
 
         bool confirmed = await ShowAsync(
             anchor,
-            () => !string.IsNullOrWhiteSpace(PrimaryTextBox.Text)
-                  && !string.IsNullOrWhiteSpace(SecondaryTextBox.Text),
-            cancellationToken);
+            () => !string.IsNullOrWhiteSpace(PrimaryTextBox.Text) && !string.IsNullOrWhiteSpace(SecondaryTextBox.Text),
+            cancellationToken
+        );
         cancellationToken.ThrowIfCancellationRequested();
         return confirmed
-            ? new VersionControlIdentityInput(
-                PrimaryTextBox.Text!.Trim(),
-                SecondaryTextBox.Text!.Trim())
+            ? new VersionControlIdentityInput(PrimaryTextBox.Text!.Trim(), SecondaryTextBox.Text!.Trim())
             : null;
     }
 
@@ -156,9 +142,7 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
             Padding = new(PresenterHorizontalPadding, 4),
             Content = _contentPanel,
         };
-        ScrollViewer.SetHorizontalScrollBarVisibility(
-            Presenter,
-            ScrollBarVisibility.Disabled);
+        ScrollViewer.SetHorizontalScrollBarVisibility(Presenter, ScrollBarVisibility.Disabled);
         Presenter.Confirmed += OnPresenterConfirmed;
         Presenter.Dismissed += OnPresenterDismissed;
         return Presenter;
@@ -210,13 +194,13 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
     private async Task<bool> ShowAsync(
         Control anchor,
         Func<bool> canConfirm,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         _canConfirm = canConfirm;
-        var completion = new TaskCompletionSource<bool>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _completion = completion;
         Task<bool> task = completion.Task;
         try
@@ -233,20 +217,23 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
             static state =>
             {
                 var request = (CancellationRequest)state!;
-                VersionControlUiThread.Post(() => request.Flyout.CancelPendingRequest(
-                    request.Completion,
-                    request.CancellationToken));
+                VersionControlUiThread.Post(() =>
+                    request.Flyout.CancelPendingRequest(request.Completion, request.CancellationToken)
+                );
             },
-            new CancellationRequest(this, completion, cancellationToken));
+            new CancellationRequest(this, completion, cancellationToken)
+        );
         return await task;
     }
 
     private void OnInputKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!_confirmOnEnter
+        if (
+            !_confirmOnEnter
             || e.Key is not (Key.Enter or Key.Return)
             || e.KeyModifiers != KeyModifiers.None
-            || _canConfirm?.Invoke() != true)
+            || _canConfirm?.Invoke() != true
+        )
         {
             return;
         }
@@ -255,16 +242,12 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         OnConfirmed();
     }
 
-    private void OnPresenterConfirmed(
-        FAPickerFlyoutPresenter sender,
-        object args)
+    private void OnPresenterConfirmed(FAPickerFlyoutPresenter sender, object args)
     {
         OnConfirmed();
     }
 
-    private void OnPresenterDismissed(
-        FAPickerFlyoutPresenter sender,
-        object args)
+    private void OnPresenterDismissed(FAPickerFlyoutPresenter sender, object args)
     {
         Complete(confirmed: false, hide: true);
     }
@@ -274,9 +257,7 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         Complete(confirmed: false, hide: true);
     }
 
-    private void CancelPendingRequest(
-        TaskCompletionSource<bool> completion,
-        CancellationToken cancellationToken)
+    private void CancelPendingRequest(TaskCompletionSource<bool> completion, CancellationToken cancellationToken)
     {
         if (!ReferenceEquals(_completion, completion))
         {

@@ -9,16 +9,22 @@ namespace Beutl;
 
 public sealed partial class SceneCompositor
 {
-    private sealed class EvaluationServices(SceneCompositor owner, CompositionContext conditions,
-        HashSet<(int? Layer, TimeRange Range)>? queryPath = null) : ICompositionEvaluationServices
+    private sealed class EvaluationServices(
+        SceneCompositor owner,
+        CompositionContext conditions,
+        HashSet<(int? Layer, TimeRange Range)>? queryPath = null
+    ) : ICompositionEvaluationServices
     {
         // Share only in-progress queries across samples; completed layer resources stay local and lease-owned.
         private readonly HashSet<(int? Layer, TimeRange Range)> _queryPath = queryPath ?? [];
-        private readonly Dictionary<(int Layer, MediaTime Time), IReadOnlyList<EngineObject.Resource>> _completedLayers = [];
+        private readonly Dictionary<
+            (int Layer, MediaTime Time),
+            IReadOnlyList<EngineObject.Resource>
+        > _completedLayers = [];
         private const int MaxQueryDepth = 32;
 
-        public EvaluationServices Fork(SceneCompositor compositor, CompositionContext context)
-            => new(compositor, context, _queryPath);
+        public EvaluationServices Fork(SceneCompositor compositor, CompositionContext context) =>
+            new(compositor, context, _queryPath);
 
         internal CompositionFrame? Frame { get; set; }
 
@@ -62,7 +68,10 @@ public sealed partial class SceneCompositor
                 SceneCompositor rented = compositor;
                 void Release()
                 {
-                    try { owner._layerQueries.Return(rented, zIndex, time); }
+                    try
+                    {
+                        owner._layerQueries.Return(rented, zIndex, time);
+                    }
                     finally
                     {
                         if (_completedLayers.TryGetValue(key, out var current) && ReferenceEquals(current, resources))
@@ -78,7 +87,10 @@ public sealed partial class SceneCompositor
                 compositor?.Dispose();
                 throw;
             }
-            finally { _queryPath.Remove((zIndex, range)); }
+            finally
+            {
+                _queryPath.Remove((zIndex, range));
+            }
         }
 
         public T ReadLayer<T>(int zIndex, MediaTime time, Func<IReadOnlyList<EngineObject.Resource>, T> read)
@@ -93,7 +105,8 @@ public sealed partial class SceneCompositor
         public AudioBuffer? ReadAudio(MediaTime start, MediaTime duration)
         {
             conditions.CancellationToken.ThrowIfCancellationRequested();
-            if (duration <= MediaTime.Zero) return null;
+            if (duration <= MediaTime.Zero)
+                return null;
             var range = new TimeRange(start, duration);
             EnterQuery(null, range);
             SceneComposer? composer = null;
@@ -112,7 +125,10 @@ public sealed partial class SceneCompositor
                 composer?.Dispose();
                 throw;
             }
-            finally { _queryPath.Remove((null, range)); }
+            finally
+            {
+                _queryPath.Remove((null, range));
+            }
         }
 
         private void EnterQuery(int? layer, TimeRange range)

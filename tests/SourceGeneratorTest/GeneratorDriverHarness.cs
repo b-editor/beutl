@@ -1,8 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Reflection;
-
 using Beutl.Engine.SourceGenerators;
-
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -15,14 +13,15 @@ namespace SourceGeneratorTest;
 internal sealed record GeneratorHarnessResult(
     ImmutableArray<Diagnostic> GeneratorDiagnostics,
     ImmutableArray<Diagnostic> CompilationDiagnostics,
-    IReadOnlyDictionary<string, string> GeneratedSources)
+    IReadOnlyDictionary<string, string> GeneratedSources
+)
 {
     /// <summary>
     /// Error-severity diagnostics from binding the post-generation compilation (stub inputs + generated
     /// sources). Non-empty means the generated code does not compile against the inputs.
     /// </summary>
-    public IEnumerable<Diagnostic> CompilationErrors
-        => CompilationDiagnostics.Where(d => d.Severity == DiagnosticSeverity.Error);
+    public IEnumerable<Diagnostic> CompilationErrors =>
+        CompilationDiagnostics.Where(d => d.Severity == DiagnosticSeverity.Error);
 
     public string GetSource(string hintNameSuffix)
     {
@@ -36,11 +35,12 @@ internal sealed record GeneratorHarnessResult(
 
         throw new AssertionException(
             $"No generated source whose hint name ends with '{hintNameSuffix}'. "
-            + $"Generated: [{string.Join(", ", GeneratedSources.Keys)}]");
+                + $"Generated: [{string.Join(", ", GeneratedSources.Keys)}]"
+        );
     }
 
-    public bool HasSource(string hintNameSuffix)
-        => GeneratedSources.Keys.Any(k => k.EndsWith(hintNameSuffix, StringComparison.Ordinal));
+    public bool HasSource(string hintNameSuffix) =>
+        GeneratedSources.Keys.Any(k => k.EndsWith(hintNameSuffix, StringComparison.Ordinal));
 }
 
 /// <summary>
@@ -102,15 +102,14 @@ internal static class GeneratorDriverHarness
         // LanguageVersion.CSharp15, so Preview stands in for it.
         var parseOptions = new CSharpParseOptions(LanguageVersion.Preview);
 
-        var syntaxTrees = sources
-            .Select(s => CSharpSyntaxTree.ParseText(s, parseOptions))
-            .ToArray();
+        var syntaxTrees = sources.Select(s => CSharpSyntaxTree.ParseText(s, parseOptions)).ToArray();
 
         var compilation = CSharpCompilation.Create(
             "SourceGeneratorTest.GeneratedAssembly",
             syntaxTrees,
             CompilationReferences.Framework,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         var driver = CSharpGeneratorDriver.Create(
             generators: new[]
@@ -118,10 +117,14 @@ internal static class GeneratorDriverHarness
                 new EngineObjectResourceGenerator().AsSourceGenerator(),
                 new FallbackTypeGenerator().AsSourceGenerator(),
             },
-            parseOptions: parseOptions);
+            parseOptions: parseOptions
+        );
 
         GeneratorDriver ran = driver.RunGeneratorsAndUpdateCompilation(
-            compilation, out Compilation outputCompilation, out ImmutableArray<Diagnostic> diagnostics);
+            compilation,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         GeneratorDriverRunResult runResult = ran.GetRunResult();
 
@@ -148,7 +151,8 @@ internal static class GeneratorDriverHarness
         using Stream? stream = assembly.GetManifestResourceStream(logicalName)
             ?? throw new InvalidOperationException(
                 $"Embedded resource '{logicalName}' not found. Available: "
-                + $"[{string.Join(", ", assembly.GetManifestResourceNames())}]");
+                    + $"[{string.Join(", ", assembly.GetManifestResourceNames())}]"
+            );
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }

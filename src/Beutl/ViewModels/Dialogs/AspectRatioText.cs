@@ -9,9 +9,12 @@ internal static class AspectRatioText
     // Shapes known by a name their exact ratio does not reduce to; 2560 x 1080 is sold as 21:9 too.
     private static readonly (string Text, double Ratio)[] s_named =
     [
-        ("16:9", 16d / 9), ("9:16", 9d / 16),
-        ("21:9", 7d / 3), ("9:21", 3d / 7),
-        ("21:9", 64d / 27), ("9:21", 27d / 64),
+        ("16:9", 16d / 9),
+        ("9:16", 9d / 16),
+        ("21:9", 7d / 3),
+        ("9:21", 3d / 7),
+        ("21:9", 64d / 27),
+        ("9:21", 27d / 64),
     ];
 
     public static string Format(int width, int height)
@@ -29,8 +32,6 @@ internal static class AspectRatioText
         int divisor = (int)MathUtilities.GreatestCommonDivisor(width, height);
         int w = width / divisor;
         int h = height / divisor;
-        return w <= 64 && h <= 64
-            ? $"{w}:{h}"
-            : ratio.ToString("0.00", CultureInfo.InvariantCulture) + ":1";
+        return w <= 64 && h <= 64 ? $"{w}:{h}" : ratio.ToString("0.00", CultureInfo.InvariantCulture) + ":1";
     }
 }

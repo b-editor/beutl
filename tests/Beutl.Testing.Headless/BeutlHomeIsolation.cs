@@ -30,12 +30,8 @@ public static class BeutlHomeIsolation
                 Directory.Delete(s_tempDir, recursive: true);
             }
         }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
 
         s_tempDir = null;
         s_previous = null;

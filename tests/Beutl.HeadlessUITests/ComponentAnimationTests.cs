@@ -56,9 +56,18 @@ public class ComponentAnimationTests
         yield return new(new PixelRect(1, 2, 3, 4), new PixelRect(30, -8, 40, 9));
         yield return new(BColor.FromArgb(40, 0, 100, 255), BColor.FromArgb(255, 255, 0, 100));
         yield return new(new GradingColor(-1, 0, 2), new GradingColor(3, -8, 4));
-        yield return new(new RelativePoint(0.1f, 0.2f, RelativeUnit.Relative), new RelativePoint(0.8f, 0.9f, RelativeUnit.Relative));
-        yield return new(new RelativePoint(0.1f, 0.2f, RelativeUnit.Relative), new RelativePoint(80, 90, RelativeUnit.Absolute));
-        yield return new(new RelativeRect(new Rect(0, 0, 0.2f, 0.3f), RelativeUnit.Relative), new RelativeRect(new Rect(10, 20, 80, 90), RelativeUnit.Absolute));
+        yield return new(
+            new RelativePoint(0.1f, 0.2f, RelativeUnit.Relative),
+            new RelativePoint(0.8f, 0.9f, RelativeUnit.Relative)
+        );
+        yield return new(
+            new RelativePoint(0.1f, 0.2f, RelativeUnit.Relative),
+            new RelativePoint(80, 90, RelativeUnit.Absolute)
+        );
+        yield return new(
+            new RelativeRect(new Rect(0, 0, 0.2f, 0.3f), RelativeUnit.Relative),
+            new RelativeRect(new Rect(10, 20, 80, 90), RelativeUnit.Absolute)
+        );
     }
 
     [TestCaseSource(nameof(Values))]
@@ -67,18 +76,33 @@ public class ComponentAnimationTests
         var owner = new ComponentTestObject<T>();
         owner.Value.Value = first;
         var animation = new KeyFrameAnimation<T>();
-        animation.KeyFrames.Add(new KeyFrame<T> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = first } });
-        animation.KeyFrames.Add(new KeyFrame<T> { KeyTime = { Value = MediaTime.FromSeconds(3) }, Value = { Value = last }, Easing = { Value = new SplineEasing(0.2f, 0, 0.8f, 1) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<T> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = first } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<T>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(3) },
+                Value = { Value = last },
+                Easing = { Value = new SplineEasing(0.2f, 0, 0.8f, 1) },
+            }
+        );
         owner.Value.SetKeyFrameAnimation(animation);
         double[] times = [-1, 0, 1, 1.25, 1.75, 2, 2.25, 2.75, 3, 4];
-        T[] expected = times.Select(t => owner.Value.Evaluate(new EvaluationContext(MediaTime.FromSeconds(t)))).ToArray();
+        T[] expected = times
+            .Select(t => owner.Value.Evaluate(new EvaluationContext(MediaTime.FromSeconds(t))))
+            .ToArray();
         var separated = ComponentAnimations.Separate(owner.Value);
         Assert.That(TypeFormat.ToType(TypeFormat.ToString(separated.GetType())), Is.EqualTo(separated.GetType()));
         Assert.That(owner.Value.HasExpression, Is.False);
         Assert.That(separated.Components.All(p => p.GetKeyFrameAnimation()?.KeyFrames.Count == 2), Is.True);
         AssertValues(owner, times, expected);
-        object restored = CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(owner), typeof(ComponentTestObject<T>));
-        if (restored is IFallback fallback) Assert.Fail(fallback.ErrorMessage ?? "Deserialization returned a fallback.");
+        object restored = CoreSerializer.DeserializeFromJsonObject(
+            CoreSerializer.SerializeToJsonObject(owner),
+            typeof(ComponentTestObject<T>)
+        );
+        if (restored is IFallback fallback)
+            Assert.Fail(fallback.ErrorMessage ?? "Deserialization returned a fallback.");
         var copy = (ComponentTestObject<T>)restored;
         Assert.That(copy.Value.GetPropertyAnimation(), Is.InstanceOf<IComponentAnimation>());
         AssertValues(copy, times, expected);
@@ -87,7 +111,11 @@ public class ComponentAnimationTests
     private static void AssertValues<T>(ComponentTestObject<T> owner, double[] times, T[] expected)
     {
         for (int i = 0; i < times.Length; i++)
-            Assert.That(owner.Value.Evaluate(new EvaluationContext(MediaTime.FromSeconds(times[i]))), Is.EqualTo(expected[i]), $"at {times[i]}");
+            Assert.That(
+                owner.Value.Evaluate(new EvaluationContext(MediaTime.FromSeconds(times[i]))),
+                Is.EqualTo(expected[i]),
+                $"at {times[i]}"
+            );
     }
 
     [TestCase("ja")]
@@ -99,23 +127,43 @@ public class ComponentAnimationTests
         try
         {
             Check(new PixelRect(1, 2, 3, 4), ["X", "Y", "Width", "Height"], ["X", "Y", Strings.Width, Strings.Height]);
-            Check(new Thickness(1, 2, 3, 4), ["Left", "Top", "Right", "Bottom"], [Strings.Left, Strings.Top, Strings.Right, Strings.Bottom]);
-            Check(new CornerRadius(1, 2, 3, 4), ["TopLeft", "TopRight", "BottomRight", "BottomLeft"],
-                [Strings.TopLeft, Strings.TopRight, Strings.BottomRight, Strings.BottomLeft]);
+            Check(
+                new Thickness(1, 2, 3, 4),
+                ["Left", "Top", "Right", "Bottom"],
+                [Strings.Left, Strings.Top, Strings.Right, Strings.Bottom]
+            );
+            Check(
+                new CornerRadius(1, 2, 3, 4),
+                ["TopLeft", "TopRight", "BottomRight", "BottomLeft"],
+                [Strings.TopLeft, Strings.TopRight, Strings.BottomRight, Strings.BottomLeft]
+            );
         }
-        finally { CultureInfo.CurrentUICulture = previousCulture; }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
 
         static void Check<T>(T value, string[] names, string[] labels)
         {
             var owner = new ComponentTestObject<T>();
             owner.Value.Value = value;
             ComponentAnimations.Separate(owner.Value);
-            var copy = (ComponentTestObject<T>)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(owner), typeof(ComponentTestObject<T>));
+            var copy =
+                (ComponentTestObject<T>)
+                    CoreSerializer.DeserializeFromJsonObject(
+                        CoreSerializer.SerializeToJsonObject(owner),
+                        typeof(ComponentTestObject<T>)
+                    );
             foreach (var item in new[] { owner, copy })
             {
                 var split = (IComponentAnimation)item.Value.GetPropertyAnimation()!;
                 Assert.That(split.Components.Select(p => p.Name), Is.EqualTo(names));
-                Assert.That(split.Components.Select(p => PropertyAdapterFactory.CreateAdapter(p, (CoreObject)split).DisplayName), Is.EqualTo(labels));
+                Assert.That(
+                    split.Components.Select(p =>
+                        PropertyAdapterFactory.CreateAdapter(p, (CoreObject)split).DisplayName
+                    ),
+                    Is.EqualTo(labels)
+                );
             }
         }
     }
@@ -135,7 +183,9 @@ public class ComponentAnimationTests
         xVm.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
         xVm.PrepareToEditAnimation();
         var animation = x.GetKeyFrameAnimation()!;
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 50 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 50 } }
+        );
         history.History.Commit("Edit X");
         Assert.That(separated.EvaluateAt(MediaTime.FromSeconds(1)), Is.EqualTo(new Vector2(30, 20)));
         Assert.That(separated.Components[1].GetKeyFrameAnimation(), Is.Null);
@@ -163,7 +213,9 @@ public class ComponentAnimationTests
         var r = (AnimatableProperty<byte>)separated.Components[0];
         var animation = new KeyFrameAnimation<byte>();
         animation.KeyFrames.Add(new KeyFrame<byte> { Value = { Value = 0 } });
-        animation.KeyFrames.Add(new KeyFrame<byte> { Value = { Value = 255 }, KeyTime = { Value = MediaTime.FromSeconds(2) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<byte> { Value = { Value = 255 }, KeyTime = { Value = MediaTime.FromSeconds(2) } }
+        );
         r.SetKeyFrameAnimation(animation);
         Assert.That(animation.ToScene(MediaTime.Zero), Is.EqualTo(MediaTime.FromSeconds(5)));
         Assert.That(separated.EvaluateAt(MediaTime.FromSeconds(6)).R, Is.EqualTo(188));
@@ -182,7 +234,13 @@ public class ComponentAnimationTests
         var owner = new ComponentTestObject<Vector2>();
         var animation = new KeyFrameAnimation<Vector2>();
         animation.KeyFrames.Add(new KeyFrame<Vector2> { Value = { Value = new Vector2(10, 20) } });
-        animation.KeyFrames.Add(new KeyFrame<Vector2> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = new Vector2(30, 60) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<Vector2>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = new Vector2(30, 60) },
+            }
+        );
         owner.Value.SetKeyFrameAnimation(animation);
         var split = (IComponentAnimation<Vector2>)ComponentAnimations.Separate(owner.Value);
         var x = split.Components[0].GetKeyFrameAnimation()!;
@@ -199,7 +257,11 @@ public class ComponentAnimationTests
     public void Component_values_and_keys_use_the_original_property_bounds()
     {
         var owner = new ComponentTestObject<Point>();
-        owner.Value.SetValidator(owner.Value.CreateValidator([new System.ComponentModel.DataAnnotations.RangeAttribute(typeof(Point), "0, 0", "100, 100")]));
+        owner.Value.SetValidator(
+            owner.Value.CreateValidator([
+                new System.ComponentModel.DataAnnotations.RangeAttribute(typeof(Point), "0, 0", "100, 100"),
+            ])
+        );
         owner.Value.Value = new Point(30, 40);
         Assert.That(owner.Value.Value, Is.EqualTo(new Point(30, 40)));
         var split = (IComponentAnimation<Point>)ComponentAnimations.Separate(owner.Value);
@@ -226,14 +288,22 @@ public class ComponentAnimationTests
         split.Components.Single(p => p.Name == "A").Value = (byte)64;
         if (roundTrip)
         {
-            brush = (SolidColorBrush)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(brush), typeof(SolidColorBrush));
+            brush = (SolidColorBrush)
+                CoreSerializer.DeserializeFromJsonObject(
+                    CoreSerializer.SerializeToJsonObject(brush),
+                    typeof(SolidColorBrush)
+                );
             split = (IComponentAnimation)brush.Color.GetPropertyAnimation()!;
         }
 
         using var history = new PropertyEditorTestHost.HistoryScope(brush);
         var alpha = split.Components.Single(p => p.Name == "A");
-        using var alphaVm = new ValueEditorViewModel<byte>((IPropertyAdapter<byte>)PropertyAdapterFactory.CreateAdapter(alpha, (CoreObject)split));
-        using var combined = new ValueEditorViewModel<BColor>((IPropertyAdapter<BColor>)PropertyAdapterFactory.CreateAdapter(brush.Color, brush));
+        using var alphaVm = new ValueEditorViewModel<byte>(
+            (IPropertyAdapter<byte>)PropertyAdapterFactory.CreateAdapter(alpha, (CoreObject)split)
+        );
+        using var combined = new ValueEditorViewModel<BColor>(
+            (IPropertyAdapter<BColor>)PropertyAdapterFactory.CreateAdapter(brush.Color, brush)
+        );
         alphaVm.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
         combined.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
         Assert.Multiple(() =>
@@ -262,25 +332,36 @@ public class ComponentAnimationTests
         owner.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(10));
         var animation = new KeyFrameAnimation<Vector2>();
         for (int i = 0; i < 3; i++)
-            animation.KeyFrames.Add(new KeyFrame<Vector2>
-            {
-                KeyTime = { Value = MediaTime.FromSeconds(i * 2) },
-                Value = { Value = new Vector2(10 + i * 20, 20 + i * 20) }
-            });
+            animation.KeyFrames.Add(
+                new KeyFrame<Vector2>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(i * 2) },
+                    Value = { Value = new Vector2(10 + i * 20, 20 + i * 20) },
+                }
+            );
         owner.Value.SetKeyFrameAnimation(animation);
         var clock = (IEditorClock)scope.Model.EditorContext.GetService(typeof(IEditorClock))!;
         clock.Seek(MediaTime.FromSeconds(time));
         using var vm = new ValueEditorViewModel<Vector2>(new AnimatablePropertyAdapter<Vector2>(owner.Value, owner));
-        vm.Accept(new PropertyEditorTestHost.ServiceVisitor((typeof(IEditorClock), clock), (typeof(HistoryManager), scope.Model.HistoryManager)));
+        vm.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(IEditorClock), clock),
+                (typeof(HistoryManager), scope.Model.HistoryManager)
+            )
+        );
         vm.SeparateComponents();
         Assert.That(vm.Value.Value, Is.EqualTo(new Vector2(x, y)));
         vm.SetValue(vm.Value.Value with { X = 75 });
         var split = (IComponentAnimation<Vector2>)owner.Value.GetPropertyAnimation()!;
         Assert.That(split.GetEditingValue(clock.CurrentTime.Value), Is.EqualTo(new Vector2(75, y)));
-        Assert.That(split.Components[0].GetKeyFrameAnimation()!.KeyFrames.Select(key => key.Value),
-            Is.EqualTo(time == 5 ? new object[] { 75f, 30f, 50f } : [10f, 75f, 30f, 50f]));
-        Assert.That(split.Components[1].GetKeyFrameAnimation()!.KeyFrames.Select(key => key.Value),
-            Is.EqualTo(new object[] { 20f, 40f, 60f }));
+        Assert.That(
+            split.Components[0].GetKeyFrameAnimation()!.KeyFrames.Select(key => key.Value),
+            Is.EqualTo(time == 5 ? new object[] { 75f, 30f, 50f } : [10f, 75f, 30f, 50f])
+        );
+        Assert.That(
+            split.Components[1].GetKeyFrameAnimation()!.KeyFrames.Select(key => key.Value),
+            Is.EqualTo(new object[] { 20f, 40f, 60f })
+        );
     }
 
     // The last two have the playhead between two frames, where the keyframe goes on the nearest.
@@ -295,12 +376,14 @@ public class ComponentAnimationTests
         ((IModifiableHierarchical)new ComponentTestRoot()).AddChild(owner);
         var animation = new KeyFrameAnimation<Vector2>();
         animation.KeyFrames.Add(new KeyFrame<Vector2> { Value = { Value = new Vector2(0, 100) } });
-        animation.KeyFrames.Add(new KeyFrame<Vector2>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(2) },
-            Value = { Value = new Vector2(100, 200) },
-            Easing = { Value = new SplineEasing(0.3f, 0.1f, 0.6f, 0.9f) }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<Vector2>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = new Vector2(100, 200) },
+                Easing = { Value = new SplineEasing(0.3f, 0.1f, 0.6f, 0.9f) },
+            }
+        );
         owner.Value.SetKeyFrameAnimation(animation);
         var split = (IComponentAnimation<Vector2>)ComponentAnimations.Separate(owner.Value);
         IKeyFrameAnimation x = split.Components[0].GetKeyFrameAnimation()!;
@@ -311,8 +394,12 @@ public class ComponentAnimationTests
         var clock = new Mock<IEditorClock>();
         clock.SetupGet(value => value.CurrentTime).Returns(time);
         using var vm = VectorEditors.Vector2(new AnimatablePropertyAdapter<Vector2>(owner.Value, owner));
-        vm.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(IEditorClock), clock.Object), (typeof(HistoryManager), history.History)));
+        vm.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(IEditorClock), clock.Object),
+                (typeof(HistoryManager), history.History)
+            )
+        );
         (float X, float Y) shown = default;
         using IDisposable subscription = vm.EditValue.Subscribe(value => shown = value);
         (float X, float Y) start = shown;
@@ -329,8 +416,10 @@ public class ComponentAnimationTests
         Assert.That(y.KeyFrames, Has.Count.EqualTo(2));
         if (!endsAtStart)
         {
-            Assert.That(x.KeyFrames.Select(key => (key.KeyTime.Value.ToSeconds(), key.Value)),
-                Is.EqualTo(new (double, object?)[] { (0, 0f), (1, 80f), (2, 100f) }));
+            Assert.That(
+                x.KeyFrames.Select(key => (key.KeyTime.Value.ToSeconds(), key.Value)),
+                Is.EqualTo(new (double, object?)[] { (0, 0f), (1, 80f), (2, 100f) })
+            );
             Assert.That(history.History.UndoCount, Is.EqualTo(1));
             history.History.Undo();
         }
@@ -356,14 +445,20 @@ public class ComponentAnimationTests
         owner.IsTimeAnchor.Value = true;
         owner.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(10));
         owner.Value.Value = new Vector3(10, 20, 30);
-        owner.Value.SetKeyFrameAnimation(new KeyFrameAnimation<Vector3>
-        {
-            KeyFrames =
+        owner.Value.SetKeyFrameAnimation(
+            new KeyFrameAnimation<Vector3>
             {
-                new KeyFrame<Vector3> { Value = { Value = new Vector3(10, 20, 30) } },
-                new KeyFrame<Vector3> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = new Vector3(30, 60, 70) } }
+                KeyFrames =
+                {
+                    new KeyFrame<Vector3> { Value = { Value = new Vector3(10, 20, 30) } },
+                    new KeyFrame<Vector3>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(2) },
+                        Value = { Value = new Vector3(30, 60, 70) },
+                    },
+                },
             }
-        });
+        );
         var split = ComponentAnimations.Separate(owner.Value);
         var y = split.Components[1].GetKeyFrameAnimation()!;
         y.KeyFrames[1].KeyTime.Value = MediaTime.FromSeconds(4);
@@ -372,7 +467,12 @@ public class ComponentAnimationTests
         var clock = (IEditorClock)scope.Model.EditorContext.GetService(typeof(IEditorClock))!;
         clock.Seek(MediaTime.FromSeconds(6));
         using var vm = new ValueEditorViewModel<Vector3>(new AnimatablePropertyAdapter<Vector3>(owner.Value, owner));
-        vm.Accept(new PropertyEditorTestHost.ServiceVisitor((typeof(IEditorClock), clock), (typeof(HistoryManager), scope.Model.HistoryManager)));
+        vm.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(IEditorClock), clock),
+                (typeof(HistoryManager), scope.Model.HistoryManager)
+            )
+        );
         var expected = new Vector3(20, 30, 75);
         Assert.That(owner.Value.Evaluate(new EvaluationContext(clock.CurrentTime.Value)), Is.EqualTo(expected));
         Assert.That(vm.Value.Value, Is.EqualTo(expected), "the editor shows what the tracks make at the playhead");
@@ -389,17 +489,30 @@ public class ComponentAnimationTests
         Assert.That(owner.Value.Value, Is.EqualTo(new Vector3(10, 20, 30)));
         Assert.That(y.KeyFrames[1].KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
         Assert.That(((IExpressionProperty<float>)split.Components[2]).HasExpression, Is.True);
-        Assert.That(owner.Value.Evaluate(new EvaluationContext(clock.CurrentTime.Value)), Is.EqualTo(new Vector3(30, 50, 75)));
+        Assert.That(
+            owner.Value.Evaluate(new EvaluationContext(clock.CurrentTime.Value)),
+            Is.EqualTo(new Vector3(30, 50, 75))
+        );
         scope.Model.HistoryManager.Redo();
         Assert.That(owner.Value.GetPropertyAnimation(), Is.Null);
         Assert.That(vm.Value.Value, Is.EqualTo(expected));
-        var copy = (ComponentTestObject<Vector3>)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(owner), typeof(ComponentTestObject<Vector3>));
+        var copy =
+            (ComponentTestObject<Vector3>)
+                CoreSerializer.DeserializeFromJsonObject(
+                    CoreSerializer.SerializeToJsonObject(owner),
+                    typeof(ComponentTestObject<Vector3>)
+                );
         Assert.That(copy.Value.GetPropertyAnimation(), Is.Null);
         Assert.That(copy.Value.Evaluate(new EvaluationContext(clock.CurrentTime.Value)), Is.EqualTo(expected));
 
         vm.SeparateComponents();
         var separatedAgain = (IComponentAnimation)owner.Value.GetPropertyAnimation()!;
-        Assert.That(separatedAgain.Components.All(p => p.GetPropertyAnimation() == null && !((IExpressionProperty)p).HasExpression), Is.True);
+        Assert.That(
+            separatedAgain.Components.All(p =>
+                p.GetPropertyAnimation() == null && !((IExpressionProperty)p).HasExpression
+            ),
+            Is.True
+        );
         Assert.That(owner.Value.Evaluate(new EvaluationContext(clock.CurrentTime.Value)), Is.EqualTo(expected));
     }
 
@@ -407,7 +520,9 @@ public class ComponentAnimationTests
     public void Unseparating_with_an_aggregate_expression_does_not_double_apply_it()
     {
         var owner = new ComponentTestObject<Vector3> { Value = { Value = new Vector3(10, 20, 30) } };
-        owner.Value.Expression = Expression.Create<Vector3>("new System.Numerics.Vector3(Value.X + 50, Value.Y + 50, Value.Z)");
+        owner.Value.Expression = Expression.Create<Vector3>(
+            "new System.Numerics.Vector3(Value.X + 50, Value.Y + 50, Value.Z)"
+        );
         ComponentAnimations.Separate(owner.Value);
         Assert.That(owner.Value.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(new Vector3(60, 70, 30)));
 
@@ -418,7 +533,10 @@ public class ComponentAnimationTests
             Assert.That(owner.Value.GetPropertyAnimation(), Is.Null);
             Assert.That(owner.Value.HasExpression, Is.True);
             Assert.That(owner.Value.Value, Is.EqualTo(new Vector3(10, 20, 30)));
-            Assert.That(owner.Value.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(new Vector3(60, 70, 30)));
+            Assert.That(
+                owner.Value.Evaluate(new EvaluationContext(MediaTime.Zero)),
+                Is.EqualTo(new Vector3(60, 70, 30))
+            );
         });
     }
 
@@ -430,28 +548,40 @@ public class ComponentAnimationTests
         var brush = new SolidColorBrush();
         var split = ComponentAnimations.Separate(brush.Color);
         var red = (AnimatableProperty<byte>)split.Components.Single(p => p.Name == "R");
-        red.SetKeyFrameAnimation(new KeyFrameAnimation<byte>
-        {
-            KeyFrames =
+        red.SetKeyFrameAnimation(
+            new KeyFrameAnimation<byte>
             {
-                new KeyFrame<byte> { Value = { Value = 100 } },
-                new KeyFrame<byte> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 200 } }
+                KeyFrames =
+                {
+                    new KeyFrame<byte> { Value = { Value = 100 } },
+                    new KeyFrame<byte> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 200 } },
+                },
             }
-        });
-        using var vm = new ValueEditorViewModel<BColor>((IPropertyAdapter<BColor>)PropertyAdapterFactory.CreateAdapter(brush.Color, brush));
+        );
+        using var vm = new ValueEditorViewModel<BColor>(
+            (IPropertyAdapter<BColor>)PropertyAdapterFactory.CreateAdapter(brush.Color, brush)
+        );
         red.Expression = Expression.Create<byte>("(byte)(Time * 10)");
         Assert.That(vm.Value.Value, Is.EqualTo(Colors.Cyan), "an expression edit refreshes the existing picker");
         if (roundTrip)
-            brush = (SolidColorBrush)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(brush), typeof(SolidColorBrush));
+            brush = (SolidColorBrush)
+                CoreSerializer.DeserializeFromJsonObject(
+                    CoreSerializer.SerializeToJsonObject(brush),
+                    typeof(SolidColorBrush)
+                );
         split = (IComponentAnimation)brush.Color.GetPropertyAnimation()!;
         var components = (IComponentAnimation<BColor>)split;
-        using var reopened = new ValueEditorViewModel<BColor>((IPropertyAdapter<BColor>)PropertyAdapterFactory.CreateAdapter(brush.Color, brush));
+        using var reopened = new ValueEditorViewModel<BColor>(
+            (IPropertyAdapter<BColor>)PropertyAdapterFactory.CreateAdapter(brush.Color, brush)
+        );
         Assert.That(reopened.Value.Value, Is.EqualTo(Colors.Cyan));
         Assert.That(components.GetEditingValue(MediaTime.FromSeconds(1)).R, Is.EqualTo(10));
         ((IExpressionProperty<byte>)split.Components.Single(p => p.Name == "R")).Expression = null;
-        Assert.That(components.GetEditingValue(MediaTime.FromSeconds(1)).R,
+        Assert.That(
+            components.GetEditingValue(MediaTime.FromSeconds(1)).R,
             Is.EqualTo(brush.Color.Evaluate(new EvaluationContext(MediaTime.FromSeconds(1))).R).And.InRange(101, 199),
-            "between ordinary keys the editor shows what they make");
+            "between ordinary keys the editor shows what they make"
+        );
         Assert.That(components.GetEditingValue(MediaTime.FromSeconds(2)).R, Is.EqualTo(200));
     }
 
@@ -463,7 +593,13 @@ public class ComponentAnimationTests
         var owner = new ComponentTestObject<Vector2>();
         var animation = new KeyFrameAnimation<Vector2>();
         animation.KeyFrames.Add(new KeyFrame<Vector2> { Value = { Value = new Vector2(10, 20) } });
-        animation.KeyFrames.Add(new KeyFrame<Vector2> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = new Vector2(30, 40) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<Vector2>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = new Vector2(30, 40) },
+            }
+        );
         owner.Value.SetKeyFrameAnimation(animation);
         scope.Model.Element!.Objects.Add(owner);
         owner.IsTimeAnchor.Value = true;
@@ -476,7 +612,11 @@ public class ComponentAnimationTests
         clock.Seek(MediaTime.FromSeconds(1));
         Assert.That(vm.Value.Value, Is.EqualTo(new Vector2(20, 30)));
         owner.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(10));
-        Assert.That(vm.Value.Value, Is.EqualTo(new Vector2(10, 20)), "before the owner's time an edit changes the first keys");
+        Assert.That(
+            vm.Value.Value,
+            Is.EqualTo(new Vector2(10, 20)),
+            "before the owner's time an edit changes the first keys"
+        );
         Assert.That(clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
     }
 
@@ -493,7 +633,8 @@ public class ComponentAnimationTests
         scope.Model.HistoryManager.Commit();
         using var graph = new GraphEditorTabViewModel(scope.Model.EditorContext);
         graph.Element.Value = element;
-        var parent = graph.TreeItems.Single(x => x.Children.Any(c => ReferenceEquals(c.Property, owner.Value)))
+        var parent = graph
+            .TreeItems.Single(x => x.Children.Any(c => ReferenceEquals(c.Property, owner.Value)))
             .Children.Single(c => ReferenceEquals(c.Property, owner.Value));
         Assert.That(parent.Children.Select(c => c.Name.Value), Is.EqualTo(new[] { "X", "Y", "Z" }));
         graph.EnableAnimation(parent.Children[0]);
@@ -504,7 +645,10 @@ public class ComponentAnimationTests
         Assert.That(graph.Items.Any(item => ReferenceEquals(item.Object, animation)), Is.True);
 
         using var timeline = new TimelineTabViewModel(scope.Model.EditorContext);
-        timeline.AttachInline((IAnimatablePropertyAdapter)PropertyAdapterFactory.CreateAdapter(x, (CoreObject)split), element);
+        timeline.AttachInline(
+            (IAnimatablePropertyAdapter)PropertyAdapterFactory.CreateAdapter(x, (CoreObject)split),
+            element
+        );
         var state = new JsonObject();
         timeline.WriteToJson(state);
         using var restored = new TimelineTabViewModel(scope.Model.EditorContext);
@@ -524,7 +668,12 @@ public class ComponentAnimationTests
         var split = ComponentAnimations.Separate(owner.Value);
         Assert.That(owner.Value.HasExpression, Is.True);
         Assert.That(owner.Value.Expression!.Replaced, Is.SameAs(split));
-        var copy = (ComponentTestObject<Vector2>)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(owner), typeof(ComponentTestObject<Vector2>));
+        var copy =
+            (ComponentTestObject<Vector2>)
+                CoreSerializer.DeserializeFromJsonObject(
+                    CoreSerializer.SerializeToJsonObject(owner),
+                    typeof(ComponentTestObject<Vector2>)
+                );
         Assert.That(copy.Value.Expression!.Replaced, Is.InstanceOf<IComponentAnimation>());
         Assert.That(copy.Value.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(new Vector2(7, 9)));
         copy.Value.Expression = null;
@@ -545,7 +694,13 @@ public class ComponentAnimationTests
     private sealed class OwnerReference(IExpressionProperty<Vector2> owner) : IExpression<float>
     {
         public string ExpressionString => "owner.X";
-        public bool Validate(out string? error) { error = null; return true; }
+
+        public bool Validate(out string? error)
+        {
+            error = null;
+            return true;
+        }
+
         public float Evaluate(ExpressionContext context)
         {
             Assert.That(context.IsEvaluating(owner), Is.True, "The aggregate must stay on the expression stack.");
@@ -566,20 +721,31 @@ public class ComponentAnimationTests
         for (int i = 0; i < expressions.Length; i++)
             ((IExpressionProperty<float>)split.Components[i]).Expression = Expression.Create<float>(expressions[i]);
         if (roundTrip)
-            owner = (ComponentTestObject<Vector4>)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(owner), typeof(ComponentTestObject<Vector4>));
+            owner =
+                (ComponentTestObject<Vector4>)
+                    CoreSerializer.DeserializeFromJsonObject(
+                        CoreSerializer.SerializeToJsonObject(owner),
+                        typeof(ComponentTestObject<Vector4>)
+                    );
         ((IModifiableHierarchical)new ComponentTestRoot()).AddChild(owner);
         split = (IComponentAnimation<Vector4>)owner.Value.GetPropertyAnimation()!;
         using var time = new ReactivePropertySlim<MediaTime>(MediaTime.FromSeconds(5));
         var clock = new Mock<IEditorClock>();
         clock.SetupGet(value => value.CurrentTime).Returns(time);
         var services = new PropertyEditorTestHost.ServiceVisitor((typeof(IEditorClock), clock.Object));
-        using var combined = new ValueEditorViewModel<Vector4>(new AnimatablePropertyAdapter<Vector4>(owner.Value, owner));
+        using var combined = new ValueEditorViewModel<Vector4>(
+            new AnimatablePropertyAdapter<Vector4>(owner.Value, owner)
+        );
         combined.Accept(services);
-        var components = split.Components.Select(property => new ValueEditorViewModel<float>(
-            (IPropertyAdapter<float>)PropertyAdapterFactory.CreateAdapter(property, (CoreObject)split))).ToArray();
+        var components = split
+            .Components.Select(property => new ValueEditorViewModel<float>(
+                (IPropertyAdapter<float>)PropertyAdapterFactory.CreateAdapter(property, (CoreObject)split)
+            ))
+            .ToArray();
         try
         {
-            foreach (var component in components) component.Accept(services);
+            foreach (var component in components)
+                component.Accept(services);
             Check(new Vector4(0, 5, 10, 0));
             time.Value = MediaTime.FromSeconds(7);
             Check(new Vector4(2, 5, 10, 0.2f));
@@ -590,7 +756,8 @@ public class ComponentAnimationTests
         }
         finally
         {
-            foreach (var component in components) component.Dispose();
+            foreach (var component in components)
+                component.Dispose();
         }
 
         void Check(Vector4 expected)
@@ -601,8 +768,11 @@ public class ComponentAnimationTests
                 Assert.That(split.EvaluateAt(time.Value), Is.EqualTo(expected), "canvas editing");
                 Assert.That(split.GetEditingValue(time.Value), Is.EqualTo(expected), "component editing");
                 Assert.That(combined.Value.Value, Is.EqualTo(expected), "combined editor");
-                Assert.That(components.Select(component => component.Value.Value),
-                    Is.EqualTo(new[] { expected.X, expected.Y, expected.Z, expected.W }), "scalar editors");
+                Assert.That(
+                    components.Select(component => component.Value.Value),
+                    Is.EqualTo(new[] { expected.X, expected.Y, expected.Z, expected.W }),
+                    "scalar editors"
+                );
             });
         }
     }
@@ -616,13 +786,23 @@ public class ComponentAnimationTests
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
         try
         {
-            Check(new RelativePoint(0.25f, 0.5f, RelativeUnit.Relative), new RelativePoint(20, 30, RelativeUnit.Absolute),
-                value => value.Unit, (value, unit) => new RelativePoint(value.Point, unit));
-            Check(new RelativeRect(new Rect(0.25f, 0.5f, 0.75f, 1), RelativeUnit.Relative),
+            Check(
+                new RelativePoint(0.25f, 0.5f, RelativeUnit.Relative),
+                new RelativePoint(20, 30, RelativeUnit.Absolute),
+                value => value.Unit,
+                (value, unit) => new RelativePoint(value.Point, unit)
+            );
+            Check(
+                new RelativeRect(new Rect(0.25f, 0.5f, 0.75f, 1), RelativeUnit.Relative),
                 new RelativeRect(new Rect(20, 30, 40, 50), RelativeUnit.Absolute),
-                value => value.Unit, (value, unit) => new RelativeRect(value.Rect, unit));
+                value => value.Unit,
+                (value, unit) => new RelativeRect(value.Rect, unit)
+            );
         }
-        finally { CultureInfo.CurrentUICulture = previousCulture; }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
 
         void Check<T>(T first, T last, Func<T, RelativeUnit> getUnit, Func<T, RelativeUnit, T> withUnit)
         {
@@ -632,12 +812,19 @@ public class ComponentAnimationTests
             owner.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(10));
             var animation = new KeyFrameAnimation<T>();
             animation.KeyFrames.Add(new KeyFrame<T> { Value = { Value = first } });
-            animation.KeyFrames.Add(new KeyFrame<T> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = last } });
+            animation.KeyFrames.Add(
+                new KeyFrame<T> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = last } }
+            );
             owner.Value.SetKeyFrameAnimation(animation);
             var split = (ComponentAnimation<T, float>)ComponentAnimations.Separate(owner.Value);
             ((IExpressionProperty<float>)split.Components[0]).Expression = Expression.Create<float>("0.25f");
             if (roundTrip)
-                owner = (ComponentTestObject<T>)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(owner), typeof(ComponentTestObject<T>));
+                owner =
+                    (ComponentTestObject<T>)
+                        CoreSerializer.DeserializeFromJsonObject(
+                            CoreSerializer.SerializeToJsonObject(owner),
+                            typeof(ComponentTestObject<T>)
+                        );
             ((IModifiableHierarchical)new ComponentTestRoot()).AddChild(owner);
             split = (ComponentAnimation<T, float>)owner.Value.GetPropertyAnimation()!;
             var unitSource = split.UnitSource.Value;
@@ -646,36 +833,59 @@ public class ComponentAnimationTests
             var clock = new Mock<IEditorClock>();
             clock.SetupGet(value => value.CurrentTime).Returns(time);
             using var history = new PropertyEditorTestHost.HistoryScope(owner);
-            var (vm, control) = PropertyEditorTestHost.CreateControl(new AnimatablePropertyAdapter<T>(owner.Value, owner));
+            var (vm, control) = PropertyEditorTestHost.CreateControl(
+                new AnimatablePropertyAdapter<T>(owner.Value, owner)
+            );
             using (vm)
             {
-                vm.Accept(new PropertyEditorTestHost.ServiceVisitor((typeof(IEditorClock), clock.Object), (typeof(HistoryManager), history.History)));
+                vm.Accept(
+                    new PropertyEditorTestHost.ServiceVisitor(
+                        (typeof(IEditorClock), clock.Object),
+                        (typeof(HistoryManager), history.History)
+                    )
+                );
                 var window = new Window
                 {
                     Width = language == "ja" ? 280 : 480,
                     Height = 480,
                     Content = control,
-                    RequestedThemeVariant = language == "ja" ? ThemeVariant.Dark : ThemeVariant.Light
+                    RequestedThemeVariant = language == "ja" ? ThemeVariant.Dark : ThemeVariant.Light,
                 };
                 try
                 {
                     window.Show();
                     HeadlessTestHelpers.Render(3);
-                    Assert.That(control.GetVisualDescendants().OfType<PropertyEditor>()
-                        .Where(editor => editor is RelativePointEditor or RelativeRectEditor).All(editor => !editor.IsEffectivelyVisible), Is.True);
-                    var unitEditor = control.GetVisualDescendants().OfType<EnumEditor>().Single(editor => editor.IsEffectivelyVisible);
+                    Assert.That(
+                        control
+                            .GetVisualDescendants()
+                            .OfType<PropertyEditor>()
+                            .Where(editor => editor is RelativePointEditor or RelativeRectEditor)
+                            .All(editor => !editor.IsEffectivelyVisible),
+                        Is.True
+                    );
+                    var unitEditor = control
+                        .GetVisualDescendants()
+                        .OfType<EnumEditor>()
+                        .Single(editor => editor.IsEffectivelyVisible);
                     var combo = unitEditor.GetVisualDescendants().OfType<ComboBox>().Single();
                     Assert.That(combo.SelectedIndex, Is.EqualTo((int)RelativeUnit.Relative));
                     time.Value = MediaTime.FromSeconds(7);
                     Assert.That(combo.SelectedIndex, Is.EqualTo((int)RelativeUnit.Absolute));
                     time.Value = MediaTime.FromSeconds(5);
                     Assert.That(combo.SelectedIndex, Is.EqualTo((int)RelativeUnit.Relative));
-                    Assert.That(split.UnitSource.Value, Is.SameAs(unitSource), "displaying or seeking must not replace the inherited unit schedule");
+                    Assert.That(
+                        split.UnitSource.Value,
+                        Is.SameAs(unitSource),
+                        "displaying or seeking must not replace the inherited unit schedule"
+                    );
 
                     T evaluated = owner.Value.Evaluate(new EvaluationContext(time.Value));
                     combo.SelectedIndex = (int)RelativeUnit.Absolute;
                     HeadlessTestHelpers.Render(3);
-                    Assert.That(owner.Value.Evaluate(new EvaluationContext(time.Value)), Is.EqualTo(withUnit(evaluated, RelativeUnit.Absolute)));
+                    Assert.That(
+                        owner.Value.Evaluate(new EvaluationContext(time.Value)),
+                        Is.EqualTo(withUnit(evaluated, RelativeUnit.Absolute))
+                    );
                     Assert.That(split.UnitSource.Value, Is.Null);
                     Assert.That(TrackSnapshot(), Is.EqualTo(tracks));
                     history.History.Undo();
@@ -686,8 +896,16 @@ public class ComponentAnimationTests
                     HeadlessTestHelpers.Render(3);
                     Assert.That(split.UnitSource.Value, Is.Null);
                     Assert.That(combo.SelectedIndex, Is.EqualTo((int)RelativeUnit.Absolute));
-                    var copy = (ComponentTestObject<T>)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(owner), typeof(ComponentTestObject<T>));
-                    Assert.That(getUnit(copy.Value.Evaluate(new EvaluationContext(time.Value))), Is.EqualTo(RelativeUnit.Absolute));
+                    var copy =
+                        (ComponentTestObject<T>)
+                            CoreSerializer.DeserializeFromJsonObject(
+                                CoreSerializer.SerializeToJsonObject(owner),
+                                typeof(ComponentTestObject<T>)
+                            );
+                    Assert.That(
+                        getUnit(copy.Value.Evaluate(new EvaluationContext(time.Value))),
+                        Is.EqualTo(RelativeUnit.Absolute)
+                    );
                     combo.SelectedIndex = (int)RelativeUnit.Relative;
                     HeadlessTestHelpers.Render(3);
                     Assert.That(owner.Value.Evaluate(new EvaluationContext(time.Value)), Is.EqualTo(evaluated));
@@ -695,14 +913,25 @@ public class ComponentAnimationTests
                     if (Environment.GetEnvironmentVariable("BEUTL_COMPONENT_CAPTURE") is { } directory)
                     {
                         using var frame = window.CaptureRenderedFrame();
-                        frame!.Save(System.IO.Path.Combine(directory, $"components-{typeof(T).Name}-{language}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                        frame!.Save(
+                            System.IO.Path.Combine(directory, $"components-{typeof(T).Name}-{language}.png"),
+                            Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default
+                        );
                         combo.IsDropDownOpen = true;
                         HeadlessTestHelpers.Render(3);
-                        using var popup = TopLevel.GetTopLevel(window.OpenedPopups.Last().Child!)!.CaptureRenderedFrame();
-                        popup!.Save(System.IO.Path.Combine(directory, $"components-{typeof(T).Name}-units-{language}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                        using var popup = TopLevel
+                            .GetTopLevel(window.OpenedPopups.Last().Child!)!
+                            .CaptureRenderedFrame();
+                        popup!.Save(
+                            System.IO.Path.Combine(directory, $"components-{typeof(T).Name}-units-{language}.png"),
+                            Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default
+                        );
                     }
                 }
-                finally { window.Close(); }
+                finally
+                {
+                    window.Close();
+                }
             }
 
             string TrackSnapshot()
@@ -726,7 +955,9 @@ public class ComponentAnimationTests
         {
             var brush = new SolidColorBrush();
             ComponentAnimations.Separate(brush.Color);
-            var (vm, control) = PropertyEditorTestHost.CreateControl(PropertyAdapterFactory.CreateAdapter(brush.Color, brush));
+            var (vm, control) = PropertyEditorTestHost.CreateControl(
+                PropertyAdapterFactory.CreateAdapter(brush.Color, brush)
+            );
             using (vm)
             {
                 var window = new Window
@@ -734,19 +965,33 @@ public class ComponentAnimationTests
                     Width = 280,
                     Height = 360,
                     Content = control,
-                    RequestedThemeVariant = language == "ja" ? ThemeVariant.Light : ThemeVariant.Dark
+                    RequestedThemeVariant = language == "ja" ? ThemeVariant.Light : ThemeVariant.Dark,
                 };
                 try
                 {
                     window.Show();
                     HeadlessTestHelpers.Render(3);
-                    Assert.That(control.GetVisualDescendants().OfType<ColorEditor>().Single().IsEffectivelyVisible, Is.False);
+                    Assert.That(
+                        control.GetVisualDescendants().OfType<ColorEditor>().Single().IsEffectivelyVisible,
+                        Is.False
+                    );
                     var split = (IComponentAnimation)brush.Color.GetPropertyAnimation()!;
                     Assert.That(split.Components.Select(p => p.Name), Is.EqualTo(new[] { "R", "G", "B", "A" }));
-                    Assert.That(control.GetVisualDescendants().OfType<NumberEditor<byte>>()
-                        .Where(editor => editor.IsEffectivelyVisible).Select(editor => editor.Header),
-                        Is.EqualTo(language == "ja" ? new[] { "赤", "緑", "青", "不透明度" } : ["Red", "Green", "Blue", "Opacity"]));
-                    var parentMenu = control.GetVisualDescendants().OfType<PropertyEditorMenu>()
+                    Assert.That(
+                        control
+                            .GetVisualDescendants()
+                            .OfType<NumberEditor<byte>>()
+                            .Where(editor => editor.IsEffectivelyVisible)
+                            .Select(editor => editor.Header),
+                        Is.EqualTo(
+                            language == "ja"
+                                ? new[] { "赤", "緑", "青", "不透明度" }
+                                : ["Red", "Green", "Blue", "Opacity"]
+                        )
+                    );
+                    var parentMenu = control
+                        .GetVisualDescendants()
+                        .OfType<PropertyEditorMenu>()
                         .Single(item => ReferenceEquals(item.DataContext, vm) && item.IsEffectivelyVisible);
                     var parentButton = parentMenu.GetVisualDescendants().OfType<Button>().First();
                     parentButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -757,13 +1002,22 @@ public class ComponentAnimationTests
                     if (Environment.GetEnvironmentVariable("BEUTL_COMPONENT_CAPTURE") is { } directory)
                     {
                         using var frame = window.CaptureRenderedFrame();
-                        frame!.Save(System.IO.Path.Combine(directory, $"components-color-{language}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                        frame!.Save(
+                            System.IO.Path.Combine(directory, $"components-color-{language}.png"),
+                            Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default
+                        );
                     }
                 }
-                finally { window.Close(); }
+                finally
+                {
+                    window.Close();
+                }
             }
         }
-        finally { CultureInfo.CurrentUICulture = previousCulture; }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
     }
 
     [AvaloniaTest]
@@ -778,8 +1032,13 @@ public class ComponentAnimationTests
             var owner = new ComponentTestObject<Vector3>();
             owner.Value.Value = new Vector3(10, 20, 30);
             using var history = new PropertyEditorTestHost.HistoryScope(owner);
-            owner.Value.SetAttributes("Value", [new DisplayAttribute { Name = language == "ja" ? "位置" : "Position" }]);
-            var (vm, control) = PropertyEditorTestHost.CreateControl(new AnimatablePropertyAdapter<Vector3>(owner.Value, owner));
+            owner.Value.SetAttributes(
+                "Value",
+                [new DisplayAttribute { Name = language == "ja" ? "位置" : "Position" }]
+            );
+            var (vm, control) = PropertyEditorTestHost.CreateControl(
+                new AnimatablePropertyAdapter<Vector3>(owner.Value, owner)
+            );
             using (vm)
             {
                 vm.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History, new Element()));
@@ -788,7 +1047,7 @@ public class ComponentAnimationTests
                     Width = width,
                     Height = 360,
                     Content = control,
-                    RequestedThemeVariant = language == "ja" ? ThemeVariant.Dark : ThemeVariant.Light
+                    RequestedThemeVariant = language == "ja" ? ThemeVariant.Dark : ThemeVariant.Light,
                 };
                 try
                 {
@@ -801,20 +1060,29 @@ public class ComponentAnimationTests
                     var menu = (FAMenuFlyout)button.ContextFlyout!;
                     HeadlessTestHelpers.Render(3);
                     AssertComponentMenu(menu, separated: false, uniformVisible: true);
-                    menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "separateComponentsItem")
+                    menu.Items.OfType<FAMenuFlyoutItem>()
+                        .Single(item => item.Name == "separateComponentsItem")
                         .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                     menu.Hide();
                     HeadlessTestHelpers.Render(3);
                     Assert.That(combined.IsEffectivelyVisible, Is.False);
-                    Assert.That(control.GetVisualDescendants().OfType<TextBlock>()
-                        .Any(text => text.Text == vm.Header && text.IsEffectivelyVisible), Is.True);
+                    Assert.That(
+                        control
+                            .GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Any(text => text.Text == vm.Header && text.IsEffectivelyVisible),
+                        Is.True
+                    );
                     var tree = control.GetVisualDescendants().OfType<TreeLineDecorator>().Single();
                     Assert.That(tree.IsEffectivelyVisible, Is.True);
                     Assert.That(tree.LineBrush, Is.Not.Null);
                     var editors = control.GetVisualDescendants().OfType<NumberEditor<float>>().ToArray();
                     Assert.That(editors.Select(e => e.Header), Is.EqualTo(new[] { "X", "Y", "Z" }));
                     Assert.That(editors.All(e => e.MenuContent != null && e.Bounds.Width > 0), Is.True);
-                    var componentButton = ((Control)editors[0].MenuContent!).GetVisualDescendants().OfType<Button>().First();
+                    var componentButton = ((Control)editors[0].MenuContent!)
+                        .GetVisualDescendants()
+                        .OfType<Button>()
+                        .First();
                     componentButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     HeadlessTestHelpers.Render(3);
                     var componentMenu = (FAMenuFlyout)componentButton.ContextFlyout!;
@@ -826,9 +1094,15 @@ public class ComponentAnimationTests
                     window.KeyTextInput("75");
                     editors[1].GetVisualDescendants().OfType<TextBox>().Single().Focus();
                     HeadlessTestHelpers.Render(3);
-                    Assert.That(owner.Value.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(new Vector3(75, 20, 30)));
+                    Assert.That(
+                        owner.Value.Evaluate(new EvaluationContext(MediaTime.Zero)),
+                        Is.EqualTo(new Vector3(75, 20, 30))
+                    );
                     history.History.Undo();
-                    Assert.That(owner.Value.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(new Vector3(10, 20, 30)));
+                    Assert.That(
+                        owner.Value.Evaluate(new EvaluationContext(MediaTime.Zero)),
+                        Is.EqualTo(new Vector3(10, 20, 30))
+                    );
                     HeadlessTestHelpers.Render(3);
                     history.History.Undo();
                     HeadlessTestHelpers.Render(3);
@@ -837,28 +1111,47 @@ public class ComponentAnimationTests
                     history.History.Redo();
                     HeadlessTestHelpers.Render(3);
                     Assert.That(combined.IsEffectivelyVisible, Is.False);
-                    Assert.That(control.GetVisualDescendants().OfType<NumberEditor<float>>().Count(e => e.IsEffectivelyVisible), Is.EqualTo(3));
-                    Assert.That(Beutl.Language.Strings.SeparateComponents, Is.EqualTo(language == "ja" ? "成分を分離" : "Separate Components"));
+                    Assert.That(
+                        control.GetVisualDescendants().OfType<NumberEditor<float>>().Count(e => e.IsEffectivelyVisible),
+                        Is.EqualTo(3)
+                    );
+                    Assert.That(
+                        Beutl.Language.Strings.SeparateComponents,
+                        Is.EqualTo(language == "ja" ? "成分を分離" : "Separate Components")
+                    );
                     if (Environment.GetEnvironmentVariable("BEUTL_COMPONENT_CAPTURE") is { } directory)
                     {
                         using var frame = window.CaptureRenderedFrame();
-                        frame!.Save(System.IO.Path.Combine(directory, $"components-{width}-{language}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                        frame!.Save(
+                            System.IO.Path.Combine(directory, $"components-{width}-{language}.png"),
+                            Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default
+                        );
                     }
 
-                    var parentMenu = control.GetVisualDescendants().OfType<PropertyEditorMenu>()
+                    var parentMenu = control
+                        .GetVisualDescendants()
+                        .OfType<PropertyEditorMenu>()
                         .Single(item => ReferenceEquals(item.DataContext, vm) && item.IsEffectivelyVisible);
                     var parentButton = parentMenu.GetVisualDescendants().OfType<Button>().First();
                     parentButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var parentFlyout = (FAMenuFlyout)parentButton.ContextFlyout!;
                     HeadlessTestHelpers.Render(3);
                     AssertComponentMenu(parentFlyout, separated: true);
-                    var unseparate = parentFlyout.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "unseparateComponentsItem");
+                    var unseparate = parentFlyout
+                        .Items.OfType<FAMenuFlyoutItem>()
+                        .Single(item => item.Name == "unseparateComponentsItem");
                     Assert.That(unseparate.IsVisible, Is.True);
-                    Assert.That(unseparate.Text, Is.EqualTo(language == "ja" ? "成分の分離を解除" : "Unseparate Components"));
+                    Assert.That(
+                        unseparate.Text,
+                        Is.EqualTo(language == "ja" ? "成分の分離を解除" : "Unseparate Components")
+                    );
                     if (Environment.GetEnvironmentVariable("BEUTL_COMPONENT_CAPTURE") is { } menuDirectory)
                     {
                         using var frame = TopLevel.GetTopLevel(unseparate)!.CaptureRenderedFrame();
-                        frame!.Save(System.IO.Path.Combine(menuDirectory, $"components-menu-{language}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                        frame!.Save(
+                            System.IO.Path.Combine(menuDirectory, $"components-menu-{language}.png"),
+                            Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default
+                        );
                     }
                     unseparate.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                     parentFlyout.Hide();
@@ -874,7 +1167,10 @@ public class ComponentAnimationTests
                     HeadlessTestHelpers.Render(3);
                     Assert.That(combined.IsEffectivelyVisible, Is.False);
                     Assert.That(tree.IsEffectivelyVisible, Is.True);
-                    Assert.That(control.GetVisualDescendants().OfType<NumberEditor<float>>().Count(e => e.IsEffectivelyVisible), Is.EqualTo(3));
+                    Assert.That(
+                        control.GetVisualDescendants().OfType<NumberEditor<float>>().Count(e => e.IsEffectivelyVisible),
+                        Is.EqualTo(3)
+                    );
                     parentButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     HeadlessTestHelpers.Render(3);
                     AssertComponentMenu(parentFlyout, separated: true);
@@ -895,7 +1191,9 @@ public class ComponentAnimationTests
                     var x = (AnimatableProperty<float>)split.Components[0];
                     var xAnimation = new KeyFrameAnimation<float>();
                     xAnimation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 10 } });
-                    xAnimation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 20 }, KeyTime = { Value = MediaTime.FromSeconds(2) } });
+                    xAnimation.KeyFrames.Add(
+                        new KeyFrame<float> { Value = { Value = 20 }, KeyTime = { Value = MediaTime.FromSeconds(2) } }
+                    );
                     x.SetKeyFrameAnimation(xAnimation);
                     ((IExpressionProperty<float>)split.Components[1]).Expression = Expression.Create<float>("40f");
                     history.History.Commit();
@@ -904,24 +1202,41 @@ public class ComponentAnimationTests
                     HeadlessTestHelpers.Render(3);
                     AssertComponentMenu(parentFlyout, separated: true, hasAggregateExpression: true);
                     Assert.That(owner.Value.HasExpression, Is.True);
-                    Assert.That(window.OpenedPopups.Any(popup => popup.Child is ExpressionEditorFlyoutPresenter), Is.False);
-                    var removeExpression = parentFlyout.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "removeExpressionItem");
+                    Assert.That(
+                        window.OpenedPopups.Any(popup => popup.Child is ExpressionEditorFlyoutPresenter),
+                        Is.False
+                    );
+                    var removeExpression = parentFlyout
+                        .Items.OfType<FAMenuFlyoutItem>()
+                        .Single(item => item.Name == "removeExpressionItem");
                     Assert.That(removeExpression.IsEnabled, Is.True);
                     if (Environment.GetEnvironmentVariable("BEUTL_COMPONENT_CAPTURE") is { } expressionDirectory)
                     {
                         using var frame = TopLevel.GetTopLevel(removeExpression)!.CaptureRenderedFrame();
-                        frame!.Save(System.IO.Path.Combine(expressionDirectory, $"components-existing-expression-{language}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                        frame!.Save(
+                            System.IO.Path.Combine(
+                                expressionDirectory,
+                                $"components-existing-expression-{language}.png"
+                            ),
+                            Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default
+                        );
                     }
                     removeExpression.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                     HeadlessTestHelpers.Render(3);
                     Assert.That(owner.Value.HasExpression, Is.False);
                     Assert.That(owner.Value.GetPropertyAnimation(), Is.SameAs(split));
                     Assert.That(x.GetKeyFrameAnimation(), Is.SameAs(xAnimation));
-                    Assert.That(owner.Value.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(new Vector3(10, 40, 30)));
+                    Assert.That(
+                        owner.Value.Evaluate(new EvaluationContext(MediaTime.Zero)),
+                        Is.EqualTo(new Vector3(10, 40, 30))
+                    );
                     Assert.That(removeExpression.IsVisible, Is.False);
                     history.History.Undo();
                     HeadlessTestHelpers.Render(3);
-                    Assert.That(owner.Value.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(new Vector3(7, 8, 9)));
+                    Assert.That(
+                        owner.Value.Evaluate(new EvaluationContext(MediaTime.Zero)),
+                        Is.EqualTo(new Vector3(7, 8, 9))
+                    );
                     Assert.That(removeExpression.IsVisible, Is.True);
                     history.History.Redo();
                     HeadlessTestHelpers.Render(3);
@@ -930,26 +1245,57 @@ public class ComponentAnimationTests
                     Assert.That(removeExpression.IsVisible, Is.False);
                     parentFlyout.Hide();
                 }
-                finally { window.Close(); }
+                finally
+                {
+                    window.Close();
+                }
             }
         }
-        finally { CultureInfo.CurrentUICulture = previousCulture; }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
     }
 
-    private static void AssertComponentMenu(FAMenuFlyout menu, bool separated, bool canSeparate = true, bool uniformVisible = false,
-        bool hasAggregateExpression = false)
+    private static void AssertComponentMenu(
+        FAMenuFlyout menu,
+        bool separated,
+        bool canSeparate = true,
+        bool uniformVisible = false,
+        bool hasAggregateExpression = false
+    )
     {
         Assert.That(menu.IsOpen, Is.True);
         var items = menu.Items.OfType<Control>().ToDictionary(item => item.Name!);
         Assert.Multiple(() =>
         {
-            Assert.That(items["separateComponentsItem"].IsVisible, Is.EqualTo(canSeparate && !separated), "separate components");
+            Assert.That(
+                items["separateComponentsItem"].IsVisible,
+                Is.EqualTo(canSeparate && !separated),
+                "separate components"
+            );
             Assert.That(items["unseparateComponentsItem"].IsVisible, Is.EqualTo(separated), "unseparate components");
             Assert.That(items["uniformEditorToggle"].IsVisible, Is.EqualTo(uniformVisible), "uniform value");
-            foreach (string name in new[] { "editAnimationItem", "editInlineAnimationItem", "removeAnimationItem", "editExpressionItem" })
+            foreach (
+                string name in new[]
+                {
+                    "editAnimationItem",
+                    "editInlineAnimationItem",
+                    "removeAnimationItem",
+                    "editExpressionItem",
+                }
+            )
                 Assert.That(items[name].IsVisible, Is.EqualTo(!separated), name);
-            Assert.That(items["removeExpressionItem"].IsVisible, Is.EqualTo(!separated || hasAggregateExpression), "remove expression");
-            Assert.That(items["expressionSeparator"].IsVisible, Is.EqualTo(!separated || hasAggregateExpression), "expression separator");
+            Assert.That(
+                items["removeExpressionItem"].IsVisible,
+                Is.EqualTo(!separated || hasAggregateExpression),
+                "remove expression"
+            );
+            Assert.That(
+                items["expressionSeparator"].IsVisible,
+                Is.EqualTo(!separated || hasAggregateExpression),
+                "expression separator"
+            );
         });
     }
 }
@@ -957,6 +1303,7 @@ public class ComponentAnimationTests
 public sealed partial class ComponentTestObject<T> : EngineObject
 {
     public ComponentTestObject() => ScanProperties<ComponentTestObject<T>>();
+
     public AnimatableProperty<T> Value { get; } = new(default!);
 }
 
@@ -964,6 +1311,8 @@ internal sealed class ComponentTestRoot : Hierarchical, IHierarchicalRoot
 {
     public event EventHandler<IHierarchical>? DescendantAttached;
     public event EventHandler<IHierarchical>? DescendantDetached;
+
     public void OnDescendantAttached(IHierarchical descendant) => DescendantAttached?.Invoke(this, descendant);
+
     public void OnDescendantDetached(IHierarchical descendant) => DescendantDetached?.Invoke(this, descendant);
 }

@@ -14,8 +14,12 @@ namespace Beutl.Models;
 internal sealed class BufferedPlayer : IDisposable
 {
     public record struct Frame(
-        Ref<Bitmap> Bitmap, int Time, Ref<Bitmap>? CleanBitmap = null, PreviewRenderDiagnostics Diagnostics = default,
-        PlayerViewModel.EffectComparisonFrame? Comparison = null) : IDisposable
+        Ref<Bitmap> Bitmap,
+        int Time,
+        Ref<Bitmap>? CleanBitmap = null,
+        PreviewRenderDiagnostics Diagnostics = default,
+        PlayerViewModel.EffectComparisonFrame? Comparison = null
+    ) : IDisposable
     {
         public int Position { get; init; } = Time;
 
@@ -29,13 +33,17 @@ internal sealed class BufferedPlayer : IDisposable
 
     // The most frames playback renders ahead.
     private const int MaxReadAheadFrames = 120;
+
     // Keep only a small lead while comparing so the next edited scene reaches the screen quickly.
     private const int MaxComparisonReadAheadFrames = 2;
 
     // A parked producer waits for room in the queue, or at the end of the range for an edit to drop frames.
-    private const int Running = 0, WaitingForRoom = 1, WaitingAtEnd = 2;
+    private const int Running = 0,
+        WaitingForRoom = 1,
+        WaitingAtEnd = 2;
 
     private readonly ILogger _logger = Log.CreateLogger<BufferedPlayer>();
+
     // Locked with _editVersion and _restartFrame, since an edit drops frames from its tail.
     private readonly Queue<Frame> _queue = new();
     private readonly EditViewModel _editViewModel;
@@ -44,6 +52,7 @@ internal sealed class BufferedPlayer : IDisposable
     private readonly CancellationToken _playbackToken;
     private readonly Rational _rate;
     private readonly LoopPlayback? _loop;
+
     // The consumer waits at most one frame for the producer, so a stalled render cannot hold the timer thread.
     private readonly TimeSpan _renderWait;
     private readonly BufferedPlayerWaitGate _waitRenderGate;
@@ -53,12 +62,15 @@ internal sealed class BufferedPlayer : IDisposable
     private int _loopRenderFrom = int.MinValue;
     private RenderFailure? _renderFailure;
     private volatile bool _isDisposed;
+
     // The next frame to render and the end of the range; the render thread alone uses them.
     private int _frame;
     private int _firstPosition;
     private int _endFrame;
+
     // Set while the producer waits with no job queued; whoever resets it to Running queues the next job.
     private int _parked;
+
     // A frame rendered across an edit is not cached; the producer goes on from the first frame an edit dropped.
     private int _editVersion;
     private int? _restartFrame;
@@ -91,29 +103,39 @@ internal sealed class BufferedPlayer : IDisposable
 
     public BufferedPlayer(
         EditViewModel editViewModel,
-        IReactiveProperty<bool> isPlaying, Rational rate,
-        CancellationToken playbackToken, LoopPlayback? loop = null, bool signalsFirstFrame = false)
+        IReactiveProperty<bool> isPlaying,
+        Rational rate,
+        CancellationToken playbackToken,
+        LoopPlayback? loop = null,
+        bool signalsFirstFrame = false
+    )
     {
         _editViewModel = editViewModel;
         _isPlaying = isPlaying;
         _rate = rate;
         _loop = loop;
-        if (loop != null || signalsFirstFrame) _firstFrameReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (loop != null || signalsFirstFrame)
+            _firstFrameReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _renderWait = TimeSpan.FromSeconds(1d / rate.ToDouble());
         _playbackToken = playbackToken;
-        _waitRenderGate = new(() => _isDisposed || _producerStopped || _playbackToken.IsCancellationRequested || !_isPlaying.Value);
+        _waitRenderGate = new(() =>
+            _isDisposed || _producerStopped || _playbackToken.IsCancellationRequested || !_isPlaying.Value
+        );
 
-        _disposable = isPlaying.Where(v => !v).Subscribe(_ =>
-        {
-            _waitRenderGate.Cancel();
-            Wake();
-        });
+        _disposable = isPlaying
+            .Where(v => !v)
+            .Subscribe(_ =>
+            {
+                _waitRenderGate.Cancel();
+                Wake();
+            });
         _scene = editViewModel.Scene;
         _scene.Edited += OnSceneEdited;
         _editViewModel.NestedSceneEdited += OnSceneEdited;
         _editViewModel.Player.CleanPreviewChanged += OnPreviewFrameRequirementsChanged;
         _editViewModel.Player.EffectComparisonTargetChanged += OnPreviewFrameRequirementsChanged;
-        if (_loop != null) _loop.PassAdded += OnPassAdded;
+        if (_loop != null)
+            _loop.PassAdded += OnPassAdded;
     }
 
     // The caller computes the range once, from the playhead it starts the ticker and the audio from.
@@ -126,34 +148,40 @@ internal sealed class BufferedPlayer : IDisposable
             return;
         }
 
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            // A paused edit outside the visible frame can matter as soon as playback reaches it.
-            if (!ShouldStopProducing && player.ComparisonTarget is { } target)
-                player.RefreshComparisonCapture(target);
-            StartProducing(range);
-        }, Avalonia.Threading.DispatcherPriority.Background);
+        Avalonia.Threading.Dispatcher.UIThread.Post(
+            () =>
+            {
+                // A paused edit outside the visible frame can matter as soon as playback reaches it.
+                if (!ShouldStopProducing && player.ComparisonTarget is { } target)
+                    player.RefreshComparisonCapture(target);
+                StartProducing(range);
+            },
+            Avalonia.Threading.DispatcherPriority.Background
+        );
     }
 
     private void StartProducing(PlaybackRange range)
     {
         (int startFrame, int endFrame) = range;
 
-        RenderThread.Dispatcher.Dispatch(() =>
-        {
-            Volatile.Write(ref _renderFailure, null);
-            _producerStopped = false;
-            _frame = _firstPosition = _loop == null ? startFrame : 0;
-            _endFrame = endFrame;
-            if (IsCanceled)
+        RenderThread.Dispatcher.Dispatch(
+            () =>
             {
-                StopProducer();
-                return;
-            }
+                Volatile.Write(ref _renderFailure, null);
+                _producerStopped = false;
+                _frame = _firstPosition = _loop == null ? startFrame : 0;
+                _endFrame = endFrame;
+                if (IsCanceled)
+                {
+                    StopProducer();
+                    return;
+                }
 
-            _logger.LogInformation("Start rendering from frame {StartFrame} to {EndFrame}", startFrame, endFrame);
-            RenderNextFrame();
-        }, Threading.DispatchPriority.Medium);
+                _logger.LogInformation("Start rendering from frame {StartFrame} to {EndFrame}", startFrame, endFrame);
+                RenderNextFrame();
+            },
+            Threading.DispatchPriority.Medium
+        );
     }
 
     // One frame per job, queued behind the jobs queued meanwhile, so a UI query waits for one frame at most.
@@ -187,7 +215,9 @@ internal sealed class BufferedPlayer : IDisposable
             if (activeRenderer.IsDisposed || activeCacheManager.IsDisposed)
             {
                 _logger.LogInformation(
-                    "Renderer rebuilt mid-playback; stopping the playback producer at frame {Frame}", frame);
+                    "Renderer rebuilt mid-playback; stopping the playback producer at frame {Frame}",
+                    frame
+                );
                 return;
             }
 
@@ -201,7 +231,8 @@ internal sealed class BufferedPlayer : IDisposable
                 return;
             }
 
-            if (_loop != null) frame = pass.GetFrame(position);
+            if (_loop != null)
+                frame = pass.GetFrame(position);
 
             // A rendered frame is queued as a full-size snapshot (one from the frame cache is smaller), so
             // the lead is bounded by memory rather than by a fixed frame count.
@@ -213,11 +244,20 @@ internal sealed class BufferedPlayer : IDisposable
             }
 
             MediaTime time = MediaTime.FromFrames(frame, _rate);
-            int htmlPrefetchAhead = _loop != null
-                ? Math.Clamp(pass.EndPosition - position - 1, 0, 3)
-                : Math.Clamp(_endFrame - position - 1, 0, 3);
+            int htmlPrefetchAhead =
+                _loop != null
+                    ? Math.Clamp(pass.EndPosition - position - 1, 0, 3)
+                    : Math.Clamp(_endFrame - position - 1, 0, 3);
 
-            EnqueueResult result = TryEnqueueFrame(activeRenderer, activeCacheManager, frame, position, time, editVersion, htmlPrefetchAhead);
+            EnqueueResult result = TryEnqueueFrame(
+                activeRenderer,
+                activeCacheManager,
+                frame,
+                position,
+                time,
+                editVersion,
+                htmlPrefetchAhead
+            );
             if (result == EnqueueResult.Canceled)
                 return;
 
@@ -229,7 +269,8 @@ internal sealed class BufferedPlayer : IDisposable
             }
 
             _waitRenderGate.Cancel();
-            if (position == _firstPosition) _firstFrameReady?.TrySetResult();
+            if (position == _firstPosition)
+                _firstFrameReady?.TrySetResult();
             if (!ShouldStopProducing)
             {
                 if (_loop != null && position == pass.Position)
@@ -242,7 +283,9 @@ internal sealed class BufferedPlayer : IDisposable
             {
                 _logger.LogDebug(
                     "Frame delay detected. Requested frame {RequestedFrame} is greater than current frame {Frame}",
-                    requestedFrame, position);
+                    requestedFrame,
+                    position
+                );
                 int skipTo = requestedFrame.Value + (requestedFrame.Value - position) * 2;
                 // Keep the first and last frames even if the producer has to skip inside a pass.
                 position = _loop == null ? skipTo : Math.Max(position, Math.Min(skipTo, pass.EndPosition - 2));
@@ -252,14 +295,15 @@ internal sealed class BufferedPlayer : IDisposable
             _frame = position + 1;
             Schedule();
         }
-        catch (ObjectDisposedException ex) when (
-            _isDisposed
-            || activeRenderer?.IsDisposed == true
-            || activeCacheManager?.IsDisposed == true)
+        catch (ObjectDisposedException ex)
+            when (_isDisposed || activeRenderer?.IsDisposed == true || activeCacheManager?.IsDisposed == true)
         {
             // A concurrent rebuild disposed the renderer or cache mid-frame. That is not a drawing failure, so
             // log it and let the producer stop instead of surfacing a FrameDrawingException.
-            _logger.LogWarning(ex, "Renderer disposed mid-frame by a concurrent rebuild; stopping the playback producer.");
+            _logger.LogWarning(
+                ex,
+                "Renderer disposed mid-frame by a concurrent rebuild; stopping the playback producer."
+            );
         }
         catch (Exception ex)
         {
@@ -287,7 +331,8 @@ internal sealed class BufferedPlayer : IDisposable
         bool wake;
         lock (_queue)
         {
-            wake = _restartFrame.HasValue
+            wake =
+                _restartFrame.HasValue
                 || Volatile.Read(ref _loopRenderFrom) > _frame
                 || (reason == WaitingAtEnd && _loop?.TryGetPass(_frame, out _) == true)
                 || (reason == WaitingForRoom && !IsQueueFull(_editViewModel.Renderer.Value));
@@ -331,8 +376,8 @@ internal sealed class BufferedPlayer : IDisposable
             frame.Dispose();
     }
 
-    private void OnPreviewFrameRequirementsChanged(object? sender, EventArgs e)
-        => InvalidateQueuedFrames([(int.MinValue, int.MaxValue)], invalidateCache: false);
+    private void OnPreviewFrameRequirementsChanged(object? sender, EventArgs e) =>
+        InvalidateQueuedFrames([(int.MinValue, int.MaxValue)], invalidateCache: false);
 
     // Comparison frames are already consistent. Keep the short queue and render subsequent pairs from the edit.
     private void OnSceneEdited(object? sender, EventArgs e)
@@ -342,12 +387,20 @@ internal sealed class BufferedPlayer : IDisposable
 
         // Without a range, as a replace or reset of the elements sends, the edit may change any frame.
         (int Start, int End)[] ranges = e is ElementEditedEventArgs { AffectedRange.IsDefaultOrEmpty: false } edited
-            ? [.. WithTransitionRegions(edited.AffectedRange).Select(range => FrameCacheRanges.ToFrameRange(range, _rate))]
+            ?
+            [
+                .. WithTransitionRegions(edited.AffectedRange)
+                    .Select(range => FrameCacheRanges.ToFrameRange(range, _rate)),
+            ]
             : [(int.MinValue, int.MaxValue)];
         InvalidateQueuedFrames(ranges, invalidateCache: true, keepComparisonFrames: true);
     }
 
-    private void InvalidateQueuedFrames((int Start, int End)[] ranges, bool invalidateCache, bool keepComparisonFrames = false)
+    private void InvalidateQueuedFrames(
+        (int Start, int End)[] ranges,
+        bool invalidateCache,
+        bool keepComparisonFrames = false
+    )
     {
         if (_isDisposed || _producerStopped)
             return;
@@ -359,8 +412,11 @@ internal sealed class BufferedPlayer : IDisposable
             for (int count = _queue.Count; count > 0; count--)
             {
                 Frame queued = _queue.Dequeue();
-                if (dropped.Count > 0 || (queued.Comparison is null || !keepComparisonFrames)
-                    && ranges.Any(range => range.Start <= queued.Time && queued.Time < range.End))
+                if (
+                    dropped.Count > 0
+                    || (queued.Comparison is null || !keepComparisonFrames)
+                        && ranges.Any(range => range.Start <= queued.Time && queued.Time < range.End)
+                )
                     dropped.Add(queued);
                 else
                     _queue.Enqueue(queued);
@@ -383,8 +439,8 @@ internal sealed class BufferedPlayer : IDisposable
     }
 
     // A transition draws its elements past their own ranges, so the frames of one near an edit change too.
-    private IEnumerable<TimeRange> WithTransitionRegions(ImmutableArray<TimeRange> ranges)
-        => ranges.Concat(ElementTransitions.GetRegionsNear(_scene, ranges));
+    private IEnumerable<TimeRange> WithTransitionRegions(ImmutableArray<TimeRange> ranges) =>
+        ranges.Concat(ElementTransitions.GetRegionsNear(_scene, ranges));
 
     // Leave room for the next frame and any separate clean image. A comparison keeps a shorter lead.
     private bool IsQueueFull(SceneRenderer renderer)
@@ -401,7 +457,8 @@ internal sealed class BufferedPlayer : IDisposable
             int snapshots = _editViewModel.Player.IsCleanPreviewEnabled ? 2 : 1;
             foreach (Frame frame in _queue)
             {
-                snapshots += frame.CleanBitmap is { } clean && !ReferenceEquals(clean.Value, frame.Bitmap.Value) ? 2 : 1;
+                snapshots +=
+                    frame.CleanBitmap is { } clean && !ReferenceEquals(clean.Value, frame.Bitmap.Value) ? 2 : 1;
                 if (frame.Comparison is not null)
                     snapshots++;
             }
@@ -413,7 +470,14 @@ internal sealed class BufferedPlayer : IDisposable
     // Queues the frame from the cache, or renders, queues and caches it. A frame rendered across an edit is shown
     // but not cached, so edits that come faster than frames render cannot hold playback.
     private EnqueueResult TryEnqueueFrame(
-        SceneRenderer renderer, FrameCacheManager cacheManager, int frame, int position, MediaTime time, int editVersion, int htmlPrefetchAhead)
+        SceneRenderer renderer,
+        FrameCacheManager cacheManager,
+        int frame,
+        int position,
+        MediaTime time,
+        int editVersion,
+        int htmlPrefetchAhead
+    )
     {
         if (_editViewModel.Player.ComparisonTarget is { } comparison)
             return TryEnqueueComparisonFrame(renderer, frame, position, time, comparison);
@@ -432,7 +496,12 @@ internal sealed class BufferedPlayer : IDisposable
         }
 
         int cacheInvalidations = cacheManager.Invalidations;
-        var compositionFrame = renderer.Compositor.EvaluateGraphics(time, frameRate: null, cancellationToken: default, htmlPrefetchAhead: htmlPrefetchAhead);
+        var compositionFrame = renderer.Compositor.EvaluateGraphics(
+            time,
+            frameRate: null,
+            cancellationToken: default,
+            htmlPrefetchAhead: htmlPrefetchAhead
+        );
         diagnostics = renderer.RenderWithDiagnostics(compositionFrame);
         if (IsCanceled)
             return EnqueueResult.Canceled;
@@ -443,7 +512,9 @@ internal sealed class BufferedPlayer : IDisposable
                 return EnqueueResult.Canceled;
 
             using var clean = _editViewModel.Player.CreatePlaybackCleanFrame(renderer, bitmap);
-            EnqueueResult result = TryQueue(new Frame(bitmap.Clone(), frame, clean?.Clone(), diagnostics) { Position = position });
+            EnqueueResult result = TryQueue(
+                new Frame(bitmap.Clone(), frame, clean?.Clone(), diagnostics) { Position = position }
+            );
             // Offload CPU format conversion / YUV compression off RenderThread; invalidations prevents a stale
             // frame rendered across an edit from being committed after DeleteAndUpdateBlocks.
             if (result == EnqueueResult.Queued && !EditedSince(editVersion))
@@ -456,7 +527,12 @@ internal sealed class BufferedPlayer : IDisposable
     }
 
     private EnqueueResult TryEnqueueComparisonFrame(
-        SceneRenderer preview, int frame, int position, MediaTime time, PlayerViewModel.EffectComparisonTarget target)
+        SceneRenderer preview,
+        int frame,
+        int position,
+        MediaTime time,
+        PlayerViewModel.EffectComparisonTarget target
+    )
     {
         // Hold one captured scene for both draws. An edit can make a newer capture available while this pair runs.
         PlayerViewModel player = _editViewModel.Player;
@@ -467,17 +543,26 @@ internal sealed class BufferedPlayer : IDisposable
             return EnqueueResult.Canceled;
 
         // The comparison preview reports diagnostics for the after image.
-        PreviewRenderDiagnostics diagnostics = renderer.RenderWithDiagnostics(renderer.Compositor.EvaluateGraphics(time));
+        PreviewRenderDiagnostics diagnostics = renderer.RenderWithDiagnostics(
+            renderer.Compositor.EvaluateGraphics(time)
+        );
         if (IsCanceled)
             return EnqueueResult.Canceled;
 
         using var bitmap = Ref<Bitmap>.Create(renderer.Snapshot());
         using var clean = player.CreatePlaybackCleanFrame(renderer, bitmap);
-        return TryQueue(new Frame(bitmap.Clone(), frame, clean?.Clone(), diagnostics,
-            new(comparison.Target, comparison.Before.Clone()))
-        {
-            Position = position
-        });
+        return TryQueue(
+            new Frame(
+                bitmap.Clone(),
+                frame,
+                clean?.Clone(),
+                diagnostics,
+                new(comparison.Target, comparison.Before.Clone())
+            )
+            {
+                Position = position,
+            }
+        );
     }
 
     // Takes the bitmap. A frame after the first one an edit dropped would come out of order, so it is drawn again.
@@ -485,8 +570,10 @@ internal sealed class BufferedPlayer : IDisposable
     {
         lock (_queue)
         {
-            if (!_restartFrame.HasValue
-                && ReferenceEquals(frame.Comparison?.Target, _editViewModel.Player.ComparisonTarget))
+            if (
+                !_restartFrame.HasValue
+                && ReferenceEquals(frame.Comparison?.Target, _editViewModel.Player.ComparisonTarget)
+            )
             {
                 _queue.Enqueue(frame);
                 return EnqueueResult.Queued;
@@ -509,7 +596,8 @@ internal sealed class BufferedPlayer : IDisposable
     {
         if (!TryTake(maxPosition, out frame, out bool waitingForRender))
         {
-            if (!waitingForRender) return false;
+            if (!waitingForRender)
+                return false;
             WaitRender();
             if (!TryTake(maxPosition, out frame, out _))
                 return false;
@@ -538,9 +626,11 @@ internal sealed class BufferedPlayer : IDisposable
 
     private void WaitRender()
     {
-        if (_isDisposed || _producerStopped) return;
+        if (_isDisposed || _producerStopped)
+            return;
         using var cts = new CancellationTokenSource();
-        if (!_waitRenderGate.Publish(cts)) return;
+        if (!_waitRenderGate.Publish(cts))
+            return;
 
         cts.Token.WaitHandle.WaitOne(_renderWait);
         _waitRenderGate.Clear(cts);
@@ -570,7 +660,8 @@ internal sealed class BufferedPlayer : IDisposable
             _editViewModel.NestedSceneEdited -= OnSceneEdited;
             _editViewModel.Player.CleanPreviewChanged -= OnPreviewFrameRequirementsChanged;
             _editViewModel.Player.EffectComparisonTargetChanged -= OnPreviewFrameRequirementsChanged;
-            if (_loop != null) _loop.PassAdded -= OnPassAdded;
+            if (_loop != null)
+                _loop.PassAdded -= OnPassAdded;
             _waitRenderGate.Cancel();
             // A parked producer runs once more to see the disposal and stop.
             Wake();

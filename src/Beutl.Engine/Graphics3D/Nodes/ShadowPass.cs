@@ -17,7 +17,8 @@ public sealed class ShadowPass : GraphicsNode3D
     /// </summary>
     public const int DefaultShadowMapSize = 2048;
 
-    private const string ShadowVertexShader = @"
+    private const string ShadowVertexShader =
+        @"
 #version 450
 
 layout(location = 0) in vec3 inPosition;
@@ -34,7 +35,8 @@ void main() {
 }
 ";
 
-    private const string ShadowFragmentShader = @"
+    private const string ShadowFragmentShader =
+        @"
 #version 450
 
 // Minimal fragment shader - depth is written automatically
@@ -46,7 +48,8 @@ void main() {
 }
 ";
 
-    private const string CutoutVertexShader = @"
+    private const string CutoutVertexShader =
+        @"
 #version 450
 
 layout(location = 0) in vec3 inPosition;
@@ -66,7 +69,8 @@ void main() {
 }
 ";
 
-    private const string CutoutFragmentShader = @"
+    private const string CutoutFragmentShader =
+        @"
 #version 450
 
 layout(location = 0) in vec2 fragTexCoord;
@@ -102,9 +106,7 @@ void main() {
     private static readonly TextureFormat[] ShadowPassFormats = [TextureFormat.R8Unorm];
 
     public ShadowPass(IGraphicsContext context, IShaderCompiler shaderCompiler)
-        : base(context, shaderCompiler)
-    {
-    }
+        : base(context, shaderCompiler) { }
 
     /// <summary>The density of the surface being rendered, which decides the size of a drawable color map.</summary>
     internal float SurfaceDensity { get; set; } = 1f;
@@ -145,9 +147,7 @@ void main() {
         CreatePipeline();
     }
 
-    protected override void OnResize(int width, int height)
-    {
-    }
+    protected override void OnResize(int width, int height) { }
 
     /// <summary>
     /// Resizes the shadow map to a custom size.
@@ -174,10 +174,7 @@ void main() {
         DummyColorTexture = Context.CreateTexture2D(width, height, TextureFormat.R8Unorm);
 
         RenderPass = Context.CreateRenderPass3D(ShadowPassFormats, TextureFormat.Depth32Float);
-        Framebuffer = Context.CreateFramebuffer3D(
-            RenderPass,
-            [DummyColorTexture],
-            ShadowDepthTexture);
+        Framebuffer = Context.CreateFramebuffer3D(RenderPass, [DummyColorTexture], ShadowDepthTexture);
     }
 
     private void CompileShaders()
@@ -230,9 +227,10 @@ void main() {
         float nearPlane = Math.Clamp(light.Range * 0.1f, 0.001f, 1f);
         LightProjectionMatrix = Matrix4x4.CreatePerspectiveFieldOfView(
             fovRadians,
-            1.0f,  // Square shadow map
+            1.0f, // Square shadow map
             nearPlane,
-            MathF.Max(light.Range, nearPlane * 2));
+            MathF.Max(light.Range, nearPlane * 2)
+        );
     }
 
     /// <summary>
@@ -241,9 +239,7 @@ void main() {
     /// </summary>
     private static Vector3 ChooseUp(Vector3 direction)
     {
-        return Math.Abs(Vector3.Dot(direction, Vector3.UnitY)) > 0.99f
-            ? Vector3.UnitZ
-            : Vector3.UnitY;
+        return Math.Abs(Vector3.Dot(direction, Vector3.UnitY)) > 0.99f ? Vector3.UnitZ : Vector3.UnitY;
     }
 
     /// <summary>
@@ -282,8 +278,7 @@ void main() {
 
         Material3D.Resource? material = obj.GetPartMaterial(part);
         bool doubleSided = material?.IsDoubleSided == true;
-        if (obj.GetPartCutout(part) is { } cutout
-            && cutout.Map.GetTexture(Context, SurfaceDensity) is { } map)
+        if (obj.GetPartCutout(part) is { } cutout && cutout.Map.GetTexture(Context, SurfaceDensity) is { } map)
         {
             var ubo = new CutoutUBO { Cutout = cutout.ShaderParameters };
             _pipelines.BindCutout(Context, ShaderCompiler, RenderPass!, doubleSided, cutout.Repeats, map, in ubo);

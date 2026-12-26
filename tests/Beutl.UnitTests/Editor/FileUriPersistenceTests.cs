@@ -28,12 +28,18 @@ public class FileUriPersistenceTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(ElementFileNaming.GetUri(sceneUri, id).LocalPath,
-                Is.EqualTo(Path.Combine(directory, $"{id:N}.belm")));
-            Assert.That(Path.GetDirectoryName(RandomFileNameGenerator.GenerateUri(directory, "belm").LocalPath),
-                Is.EqualTo(directory));
-            Assert.That(Path.GetDirectoryName(RandomFileNameGenerator.GenerateUri(sceneUri, "belm").LocalPath),
-                Is.EqualTo(directory));
+            Assert.That(
+                ElementFileNaming.GetUri(sceneUri, id).LocalPath,
+                Is.EqualTo(Path.Combine(directory, $"{id:N}.belm"))
+            );
+            Assert.That(
+                Path.GetDirectoryName(RandomFileNameGenerator.GenerateUri(directory, "belm").LocalPath),
+                Is.EqualTo(directory)
+            );
+            Assert.That(
+                Path.GetDirectoryName(RandomFileNameGenerator.GenerateUri(sceneUri, "belm").LocalPath),
+                Is.EqualTo(directory)
+            );
         });
     }
 
@@ -51,10 +57,7 @@ public class FileUriPersistenceTests
         Uri elementUri = UriHelper.CreateFromPath(Path.Combine(directory, name + ".belm"));
         scene.Children.Add(new Element { Uri = elementUri, Length = { Value = MediaTime.FromSeconds(1) } });
         string mediaUri = UriHelper.CreateFromPath(Path.Combine(directory, name + ".png")).AbsoluteUri;
-        scene.SetMediaFingerprints(new Dictionary<string, MediaFileFingerprint>
-        {
-            [mediaUri] = new(1, "AA"),
-        });
+        scene.SetMediaFingerprints(new Dictionary<string, MediaFileFingerprint> { [mediaUri] = new(1, "AA") });
 
         CoreSerializer.StoreToUri(scene, scene.Uri);
         string fingerprintPath = Path.Combine(directory, "media-fingerprints.json");
@@ -63,8 +66,15 @@ public class FileUriPersistenceTests
         Assert.That(restored.Children.Single().Uri!.LocalPath, Is.EqualTo(elementUri.LocalPath));
         Assert.That(restored.MediaFingerprints[mediaUri], Is.EqualTo(new MediaFileFingerprint(1, "AA")));
 
-        Assert.That(MediaFingerprintFile.Update(scene.Uri, scene.Id.Value,
-            new Dictionary<string, MediaFileFingerprint> { [mediaUri] = new(2, "BB") }, null), Is.True);
+        Assert.That(
+            MediaFingerprintFile.Update(
+                scene.Uri,
+                scene.Id.Value,
+                new Dictionary<string, MediaFileFingerprint> { [mediaUri] = new(2, "BB") },
+                null
+            ),
+            Is.True
+        );
         restored = CoreSerializer.RestoreFromUri<Scene>(scene.Uri);
         Assert.That(restored.MediaFingerprints[mediaUri], Is.EqualTo(new MediaFileFingerprint(2, "BB")));
     }

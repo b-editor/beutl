@@ -23,13 +23,35 @@ public sealed class AgentRuntimeManagerTests
             await runtime.ClearContextAsync(project, thread.Id);
             var turn = await RunTurnAsync(runtime, project, thread.Id, codex, "Keep the title in the safe area", []);
             // The notes that went along with a message are told with it.
-            await store.AppendAsync(project, new AgentUserMessage(thread.Id, turn.TurnId, DateTimeOffset.UtcNow, "Review notes · 2", Notes:
-            [
-                new(Guid.NewGuid(), 2.4, "Too close to the edge", Region: new(12.5, 8, 300, 40), Elements: [new("id", "Title")]),
-                new(Guid.NewGuid(), 4, EndSeconds: 6.5)
-            ]));
-            await store.AppendAsync(project, new AgentAssistantMessageCompleted(thread.Id, turn.TurnId, DateTimeOffset.UtcNow,
-                "The updated title stays in the safe area.\n" + new string('a', 2_000)));
+            await store.AppendAsync(
+                project,
+                new AgentUserMessage(
+                    thread.Id,
+                    turn.TurnId,
+                    DateTimeOffset.UtcNow,
+                    "Review notes · 2",
+                    Notes:
+                    [
+                        new(
+                            Guid.NewGuid(),
+                            2.4,
+                            "Too close to the edge",
+                            Region: new(12.5, 8, 300, 40),
+                            Elements: [new("id", "Title")]
+                        ),
+                        new(Guid.NewGuid(), 4, EndSeconds: 6.5),
+                    ]
+                )
+            );
+            await store.AppendAsync(
+                project,
+                new AgentAssistantMessageCompleted(
+                    thread.Id,
+                    turn.TurnId,
+                    DateTimeOffset.UtcNow,
+                    "The updated title stays in the safe area.\n" + new string('a', 2_000)
+                )
+            );
             var (switched, change) = await runtime.SetProviderAsync(project, thread.Id, claude.Id, "sonnet", "high");
             Assert.Multiple(() =>
             {
@@ -49,8 +71,16 @@ public sealed class AgentRuntimeManagerTests
                 Assert.That(bridge.LastOpen.ExternalSessionId, Is.Null);
                 Assert.That(handoff.Select(message => message.Role), Is.EqualTo(new[] { "user", "user", "assistant" }));
                 Assert.That(handoff[0].Text, Is.EqualTo("Keep the title in the safe area"));
-                Assert.That(handoff[1].Text, Is.EqualTo("Review notes · 2\n- 2.4 s at 12.5, 8, 300 x 40 (Title id): Too close to the edge\n- 4-6.5 s"));
-                Assert.That(handoff[2].Text, Does.StartWith("The updated title stays in the safe area.\na").And.EndsWith("…"));
+                Assert.That(
+                    handoff[1].Text,
+                    Is.EqualTo(
+                        "Review notes · 2\n- 2.4 s at 12.5, 8, 300 x 40 (Title id): Too close to the edge\n- 4-6.5 s"
+                    )
+                );
+                Assert.That(
+                    handoff[2].Text,
+                    Does.StartWith("The updated title stays in the safe area.\na").And.EndsWith("…")
+                );
                 Assert.That(handoff[2].Text, Has.Length.EqualTo(2_000));
             });
             await RunTurnAsync(runtime, project, thread.Id, claude, "Another turn", []);
@@ -76,13 +106,23 @@ public sealed class AgentRuntimeManagerTests
             string project = Path.Combine(directory.FullName, "project.beutl");
             var thread = await runtime.CreateThreadAsync(project, codex, "Opening", AgentPermissionMode.FullAccess);
             for (int i = 0; i < 40; i++)
-                await store.AppendAsync(project, new AgentUserMessage(thread.Id, Guid.NewGuid(), DateTimeOffset.UtcNow, $"Prompt {i} " + new string('a', 990)));
+                await store.AppendAsync(
+                    project,
+                    new AgentUserMessage(
+                        thread.Id,
+                        Guid.NewGuid(),
+                        DateTimeOffset.UtcNow,
+                        $"Prompt {i} " + new string('a', 990)
+                    )
+                );
             await runtime.SetProviderAsync(project, thread.Id, claude.Id, null, null);
             await RunTurnAsync(runtime, project, thread.Id, claude, "Continue", []);
 
             var handoff = bridge.LastRequest!.PreviousMessages!;
-            Assert.That(handoff.Select(message => message.Text.Split(' ')[1]),
-                Is.EqualTo(new[] { "0" }.Concat(Enumerable.Range(16, 24).Select(i => i.ToString()))));
+            Assert.That(
+                handoff.Select(message => message.Text.Split(' ')[1]),
+                Is.EqualTo(new[] { "0" }.Concat(Enumerable.Range(16, 24).Select(i => i.ToString())))
+            );
         }
         finally
         {
@@ -141,7 +181,10 @@ public sealed class AgentRuntimeManagerTests
             Assert.Multiple(() =>
             {
                 Assert.That(bridge.LastOpen!.ExternalSessionId, Is.Null);
-                Assert.That(bridge.LastRequest!.PreviousMessages, Is.EqualTo(new[] { new AgentConversationMessage("user", "First") }));
+                Assert.That(
+                    bridge.LastRequest!.PreviousMessages,
+                    Is.EqualTo(new[] { new AgentConversationMessage("user", "First") })
+                );
             });
 
             await RunTurnAsync(manager, project, thread.Id, provider, "Follow-up", []);
@@ -175,7 +218,12 @@ public sealed class AgentRuntimeManagerTests
             var threads = new List<AgentThreadMetadata>();
             for (int i = 0; i < 5; i++)
             {
-                var thread = await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess);
+                var thread = await runtime.CreateThreadAsync(
+                    project,
+                    provider,
+                    $"Thread {i}",
+                    AgentPermissionMode.FullAccess
+                );
                 await RunTurnAsync(runtime, project, thread.Id, provider, "Review the cut", []);
                 threads.Add(thread);
             }
@@ -206,7 +254,9 @@ public sealed class AgentRuntimeManagerTests
             string project = Path.Combine(directory.FullName, "project.beutl");
             var threads = new List<AgentThreadMetadata>();
             for (int i = 0; i < 5; i++)
-                threads.Add(await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess));
+                threads.Add(
+                    await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess)
+                );
             Guid working = threads[0].Id;
             bridge.OnRunTurn = (request, emit) =>
             {
@@ -218,7 +268,11 @@ public sealed class AgentRuntimeManagerTests
                 await RunTurnAsync(runtime, project, thread.Id, provider, "Render it", []);
             Assert.Multiple(() =>
             {
-                Assert.That(bridge.ClosedSnapshot(), Is.EqualTo(new[] { threads[1].Id }), "The oldest session works, so the next one closes.");
+                Assert.That(
+                    bridge.ClosedSnapshot(),
+                    Is.EqualTo(new[] { threads[1].Id }),
+                    "The oldest session works, so the next one closes."
+                );
                 Assert.That(runtime.GetBackgroundWork(working)!.Running.Single().ToolCallId, Is.EqualTo("render"));
                 Assert.That(runtime.GetBackgroundWork(threads[4].Id), Is.Null);
             });
@@ -227,7 +281,11 @@ public sealed class AgentRuntimeManagerTests
             await WaitUntilAsync(() => bridge.ClosedSnapshot().Contains(working));
             Assert.Multiple(() =>
             {
-                Assert.That(bridge.ClosedSnapshot(), Is.EqualTo(new[] { threads[1].Id, working }), "It is one idle session too many now.");
+                Assert.That(
+                    bridge.ClosedSnapshot(),
+                    Is.EqualTo(new[] { threads[1].Id, working }),
+                    "It is one idle session too many now."
+                );
                 Assert.That(runtime.GetBackgroundWork(working), Is.Null);
             });
         }
@@ -272,7 +330,9 @@ public sealed class AgentRuntimeManagerTests
             bridge.OnReadUsageLimitsAsync = request =>
             {
                 asked.Enqueue(request);
-                return Task.FromException<IReadOnlyList<AgentUsageLimit>>(new IOException("The provider did not answer."));
+                return Task.FromException<IReadOnlyList<AgentUsageLimit>>(
+                    new IOException("The provider did not answer.")
+                );
             };
             bridge.HasNode = false;
             await runtime.RequestUsageLimitsAsync(codex);
@@ -281,9 +341,14 @@ public sealed class AgentRuntimeManagerTests
             await runtime.RequestUsageLimitsAsync(claude, thread.Id);
             await runtime.RequestUsageLimitsAsync(codex);
             await runtime.RequestUsageLimitsAsync(codex);
-            await runtime.RequestUsageLimitsAsync(new AgentProviderDescriptor("acp", AgentProviderKind.Acp, "ACP", Environment.ProcessPath!));
-            Assert.That(asked.Select(request => (request.Provider, request.WorkingDirectory)),
-                Is.EqualTo(new[] { (AgentProviderKind.Codex, directory.FullName) }), "The project's own settings are left out of it.");
+            await runtime.RequestUsageLimitsAsync(
+                new AgentProviderDescriptor("acp", AgentProviderKind.Acp, "ACP", Environment.ProcessPath!)
+            );
+            Assert.That(
+                asked.Select(request => (request.Provider, request.WorkingDirectory)),
+                Is.EqualTo(new[] { (AgentProviderKind.Codex, directory.FullName) }),
+                "The project's own settings are left out of it."
+            );
             Assert.That(runtime.GetUsageLimits(codex.Id), Is.Null);
         }
         finally
@@ -321,13 +386,27 @@ public sealed class AgentRuntimeManagerTests
             }
 
             var line = await runtime.CreateThreadAsync(project, provider, "Please make", hasAutomaticTitle: true);
-            Assert.That((await NameAsync(line.Id, "  Kissa Mori\topener \n\nDone")).Title, Is.EqualTo("Kissa Mori opener"));
+            Assert.That(
+                (await NameAsync(line.Id, "  Kissa Mori\topener \n\nDone")).Title,
+                Is.EqualTo("Kissa Mori opener")
+            );
             Assert.That((await NameAsync(line.Id, " \n")).Title, Is.EqualTo("Kissa Mori opener"));
             // The agent may think better of it.
-            Assert.That((await NameAsync(line.Id, "\"" + new string('長', 70) + "\"")).Title, Is.EqualTo(new string('長', 59) + "…"));
-            var placeholder = await runtime.CreateThreadAsync(project, provider, "New thread", hasPlaceholderTitle: true);
+            Assert.That(
+                (await NameAsync(line.Id, "\"" + new string('長', 70) + "\"")).Title,
+                Is.EqualTo(new string('長', 59) + "…")
+            );
+            var placeholder = await runtime.CreateThreadAsync(
+                project,
+                provider,
+                "New thread",
+                hasPlaceholderTitle: true
+            );
             var taken = await NameAsync(placeholder.Id, "Greeting");
-            Assert.That((taken.Title, taken.HasPlaceholderTitle, taken.HasAutomaticTitle), Is.EqualTo(("Greeting", false, true)));
+            Assert.That(
+                (taken.Title, taken.HasPlaceholderTitle, taken.HasAutomaticTitle),
+                Is.EqualTo(("Greeting", false, true))
+            );
             Assert.That(named.Select(item => item.Thread), Is.EqualTo(new[] { line.Id, line.Id, placeholder.Id }));
             Assert.That(named.Last(), Is.EqualTo((project, placeholder.Id, "Greeting")));
 
@@ -351,15 +430,23 @@ public sealed class AgentRuntimeManagerTests
         try
         {
             var bridge = new PermissionBridge();
-            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName)) { PredictsNextMessages = true };
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName))
+            {
+                PredictsNextMessages = true,
+            };
             var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
             string project = Path.Combine(directory.FullName, "project.beutl");
             var thread = await runtime.CreateThreadAsync(project, provider, "Cut", AgentPermissionMode.FullAccess);
             var received = new ConcurrentQueue<AgentTimelineEvent>();
             runtime.BackgroundEventReceived += (_, entry) => received.Enqueue(entry);
-            void Predict(Guid turn, string text) => bridge.Emit(new AgentNextMessagePredicted(thread.Id, turn, DateTimeOffset.UtcNow, text));
+            void Predict(Guid turn, string text) =>
+                bridge.Emit(new AgentNextMessagePredicted(thread.Id, turn, DateTimeOffset.UtcNow, text));
             // What is recorded goes the way of the events, after those that came before it.
-            Task SettleAsync() => runtime.RecordNoticeAsync(project, new AgentErrorNotice(thread.Id, null, DateTimeOffset.UtcNow, "Settled"));
+            Task SettleAsync() =>
+                runtime.RecordNoticeAsync(
+                    project,
+                    new AgentErrorNotice(thread.Id, null, DateTimeOffset.UtcNow, "Settled")
+                );
             Guid previous = default;
             string? before = null;
             string? during = null;
@@ -380,20 +467,34 @@ public sealed class AgentRuntimeManagerTests
             };
             await RunTurnAsync(runtime, project, thread.Id, provider, "one", []);
             Assert.That(bridge.LastOpen!.PredictsNextMessage, Is.True);
-            Assert.That((before, during, runtime.GetPredictedMessage(thread.Id)), Is.EqualTo(((string?)null, (string?)null, "After one")));
+            Assert.That(
+                (before, during, runtime.GetPredictedMessage(thread.Id)),
+                Is.EqualTo(((string?)null, (string?)null, "After one"))
+            );
             runtime.PredictsNextMessages = false;
             await RunTurnAsync(runtime, project, thread.Id, provider, "two", []);
             Assert.That(bridge.LastOpen!.PredictsNextMessage, Is.False);
-            Assert.That((before, during, runtime.GetPredictedMessage(thread.Id)), Is.EqualTo(("After one", (string?)null, "After two")));
-            Assert.That(received.OfType<AgentNextMessagePredicted>().Select(entry => entry.Text), Is.EqualTo(new[] { "After one", "After two" }));
-            Assert.That((await runtime.LoadTimelineAsync(project, thread.Id)).OfType<AgentNextMessagePredicted>(), Is.Empty);
+            Assert.That(
+                (before, during, runtime.GetPredictedMessage(thread.Id)),
+                Is.EqualTo(("After one", (string?)null, "After two"))
+            );
+            Assert.That(
+                received.OfType<AgentNextMessagePredicted>().Select(entry => entry.Text),
+                Is.EqualTo(new[] { "After one", "After two" })
+            );
+            Assert.That(
+                (await runtime.LoadTimelineAsync(project, thread.Id)).OfType<AgentNextMessagePredicted>(),
+                Is.Empty
+            );
             await runtime.CloseSessionsAsync(project);
             Assert.That((bridge.Closed.Count, runtime.GetPredictedMessage(thread.Id)), Is.EqualTo((1, "After two")));
 
             // Another session would end the commands that this one has in the background.
             Task WorkAsync(params AgentBackgroundCall[] running)
             {
-                bridge.Emit(new AgentBackgroundWorkChanged(thread.Id, null, DateTimeOffset.UtcNow, running, WaitsForTurn: false));
+                bridge.Emit(
+                    new AgentBackgroundWorkChanged(thread.Id, null, DateTimeOffset.UtcNow, running, WaitsForTurn: false)
+                );
                 return SettleAsync();
             }
             await WorkAsync(new AgentBackgroundCall(previous, "render"));
@@ -430,10 +531,18 @@ public sealed class AgentRuntimeManagerTests
                 OnRunTurn = (request, emit) =>
                 {
                     emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
-                    emit(new AgentSessionStateChanged(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, AgentSessionState.Open, sessionId));
+                    emit(
+                        new AgentSessionStateChanged(
+                            request.ThreadId,
+                            request.TurnId,
+                            DateTimeOffset.UtcNow,
+                            AgentSessionState.Open,
+                            sessionId
+                        )
+                    );
                     emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
                     return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
-                }
+                },
             };
             await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
             var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
@@ -453,9 +562,14 @@ public sealed class AgentRuntimeManagerTests
             // Another session would end the commands that this one has in the background.
             Task WorkAsync(params AgentBackgroundCall[] running)
             {
-                bridge.Emit(new AgentBackgroundWorkChanged(thread.Id, null, DateTimeOffset.UtcNow, running, WaitsForTurn: false));
+                bridge.Emit(
+                    new AgentBackgroundWorkChanged(thread.Id, null, DateTimeOffset.UtcNow, running, WaitsForTurn: false)
+                );
                 // What is recorded goes the way of the events, after those that came before it.
-                return runtime.RecordNoticeAsync(project, new AgentErrorNotice(thread.Id, null, DateTimeOffset.UtcNow, "Settled"));
+                return runtime.RecordNoticeAsync(
+                    project,
+                    new AgentErrorNotice(thread.Id, null, DateTimeOffset.UtcNow, "Settled")
+                );
             }
             await WorkAsync(new AgentBackgroundCall(Guid.NewGuid(), "render"));
             Write("CLAUDE.md", "@AGENTS.md");
@@ -492,18 +606,39 @@ public sealed class AgentRuntimeManagerTests
             await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
             var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
             string project = Path.Combine(directory.CreateSubdirectory("work").FullName, "project.beutl");
-            var thread = await runtime.CreateThreadAsync(project, provider, "First line", model: "gpt-6.2-sol", hasAutomaticTitle: true);
+            var thread = await runtime.CreateThreadAsync(
+                project,
+                provider,
+                "First line",
+                model: "gpt-6.2-sol",
+                hasAutomaticTitle: true
+            );
             bridge.OnGenerateTextAsync = _ => throw new AssertionException("There is nothing to name yet.");
-            Assert.That((await runtime.RegenerateTitleAsync(project, thread.Id, provider)).Title, Is.EqualTo("First line"));
+            Assert.That(
+                (await runtime.RegenerateTitleAsync(project, thread.Id, provider)).Title,
+                Is.EqualTo("First line")
+            );
 
             bridge.OnRunTurn = (request, emit) =>
             {
                 emit(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text));
-                emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Done:\n" + new string('x', 900)));
+                emit(
+                    new AgentAssistantMessageCompleted(
+                        request.ThreadId,
+                        request.TurnId,
+                        DateTimeOffset.UtcNow,
+                        "Done:\n" + new string('x', 900)
+                    )
+                );
                 emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
                 return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
             };
-            string[] messages = ["Kissa Mori の\nオープナーを作って", .. Enumerable.Range(2, 8).Select(i => $"Step {i}"), "Now the credits"];
+            string[] messages =
+            [
+                "Kissa Mori の\nオープナーを作って",
+                .. Enumerable.Range(2, 8).Select(i => $"Step {i}"),
+                "Now the credits",
+            ];
             foreach (string message in messages)
                 await RunTurnAsync(runtime, project, thread.Id, provider, message, []);
 
@@ -517,8 +652,15 @@ public sealed class AgentRuntimeManagerTests
             Assert.Multiple(() =>
             {
                 Assert.That((renamed.Title, renamed.HasAutomaticTitle), Is.EqualTo(("Kissa Mori credits", false)));
-                Assert.That((asked!.Provider, asked.Model, asked.WorkingDirectory), Is.EqualTo((provider.Kind, "gpt-6.2-sol", directory.FullName)));
-                Assert.That(asked.Prompt, Does.Contain("user: Kissa Mori の オープナーを作って\n").And.Contain("user: Now the credits\nassistant: Done: xxx"));
+                Assert.That(
+                    (asked!.Provider, asked.Model, asked.WorkingDirectory),
+                    Is.EqualTo((provider.Kind, "gpt-6.2-sol", directory.FullName))
+                );
+                Assert.That(
+                    asked.Prompt,
+                    Does.Contain("user: Kissa Mori の オープナーを作って\n")
+                        .And.Contain("user: Now the credits\nassistant: Done: xxx")
+                );
                 Assert.That(asked.Prompt, Does.Not.Contain("Step 2").And.Length.LessThan(6_000));
             });
 
@@ -530,7 +672,10 @@ public sealed class AgentRuntimeManagerTests
             answer.SetResult("Kissa Mori end titles");
             Assert.That((await regenerating).Title, Is.EqualTo("Mine"));
             bridge.OnGenerateTextAsync = _ => Task.FromResult(" \n");
-            Assert.That(async () => await runtime.RegenerateTitleAsync(project, thread.Id, provider), Throws.InvalidOperationException);
+            Assert.That(
+                async () => await runtime.RegenerateTitleAsync(project, thread.Id, provider),
+                Throws.InvalidOperationException
+            );
             Assert.That((await runtime.ListThreadsAsync(project)).Single().Title, Is.EqualTo("Mine"));
 
             // The name that the agent gives its session meanwhile does not win.
@@ -574,7 +719,9 @@ public sealed class AgentRuntimeManagerTests
                 emit(new AgentUsageLimitsChanged(request.ThreadId, null, DateTimeOffset.UtcNow, reached));
                 return null;
             };
-            var answer = new TaskCompletionSource<IReadOnlyList<AgentUsageLimit>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var answer = new TaskCompletionSource<IReadOnlyList<AgentUsageLimit>>(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
             bridge.OnReadUsageLimitsAsync = _ => answer.Task;
             Task reading = runtime.RequestUsageLimitsAsync(codex);
             var thread = await runtime.CreateThreadAsync(project, codex, "Cut", AgentPermissionMode.FullAccess);
@@ -609,23 +756,46 @@ public sealed class AgentRuntimeManagerTests
             };
             var turn = await RunTurnAsync(runtime, project, thread.Id, provider, "Render it", []);
             bridge.OnStopTask = (_, _, _) => AgentBackgroundStopResult.Requested;
-            Assert.That(await runtime.StopBackgroundTaskAsync(thread.Id, turn.TurnId, "other"), Is.EqualTo(AgentBackgroundStopResult.Unavailable));
-            Assert.That(await runtime.StopBackgroundTaskAsync(thread.Id, turn.TurnId, "render"), Is.EqualTo(AgentBackgroundStopResult.Requested));
+            Assert.That(
+                await runtime.StopBackgroundTaskAsync(thread.Id, turn.TurnId, "other"),
+                Is.EqualTo(AgentBackgroundStopResult.Unavailable)
+            );
+            Assert.That(
+                await runtime.StopBackgroundTaskAsync(thread.Id, turn.TurnId, "render"),
+                Is.EqualTo(AgentBackgroundStopResult.Requested)
+            );
 
-            var ended = new AgentToolCallCompleted(thread.Id, turn.TurnId, DateTimeOffset.UtcNow, "render", AgentToolStatus.Cancelled);
+            var ended = new AgentToolCallCompleted(
+                thread.Id,
+                turn.TurnId,
+                DateTimeOffset.UtcNow,
+                "render",
+                AgentToolStatus.Cancelled
+            );
             bridge.Emit(ended);
             bridge.Emit(Work(thread.Id, []));
             await WaitUntilAsync(() => runtime.GetBackgroundWork(thread.Id) is null);
             Assert.Multiple(async () =>
             {
-                Assert.That(received.Select(item => item.Entry.GetType()), Is.EqualTo(new[]
-                    { typeof(AgentBackgroundWorkChanged), typeof(AgentToolCallCompleted), typeof(AgentBackgroundWorkChanged) }));
+                Assert.That(
+                    received.Select(item => item.Entry.GetType()),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            typeof(AgentBackgroundWorkChanged),
+                            typeof(AgentToolCallCompleted),
+                            typeof(AgentBackgroundWorkChanged),
+                        }
+                    )
+                );
                 Assert.That(received.Select(item => item.Project), Is.All.EqualTo(project));
                 var stored = await runtime.LoadTimelineAsync(project, thread.Id);
                 Assert.That(stored.Last(), Is.EqualTo(ended));
                 Assert.That(stored.OfType<AgentBackgroundWorkChanged>(), Is.Empty);
-                Assert.That(await runtime.StopBackgroundTaskAsync(thread.Id, turn.TurnId, "render"),
-                    Is.EqualTo(AgentBackgroundStopResult.Unavailable));
+                Assert.That(
+                    await runtime.StopBackgroundTaskAsync(thread.Id, turn.TurnId, "render"),
+                    Is.EqualTo(AgentBackgroundStopResult.Unavailable)
+                );
             });
         }
         finally
@@ -659,7 +829,9 @@ public sealed class AgentRuntimeManagerTests
             };
             var continuation = new AgentTurnRequest(thread.Id, Guid.NewGuid(), "") { IsContinuation = true };
             await runtime.RunTurnAsync(project, provider, continuation, [], s_callbacks);
-            var stored = (await runtime.LoadTimelineAsync(project, thread.Id)).Where(entry => entry.TurnId == continuation.TurnId).ToArray();
+            var stored = (await runtime.LoadTimelineAsync(project, thread.Id))
+                .Where(entry => entry.TurnId == continuation.TurnId)
+                .ToArray();
             Assert.Multiple(() =>
             {
                 Assert.That(bridge.LastRequest!.IsContinuation, Is.True);
@@ -672,9 +844,15 @@ public sealed class AgentRuntimeManagerTests
             bridge.Emit(Work(thread.Id, [], waitsForTurn: true));
             bridge.OnRunTurn = (_, _) => throw new AgentRpcException(-32000, "The agent session is closed.");
             var late = new AgentTurnRequest(thread.Id, Guid.NewGuid(), "") { IsContinuation = true };
-            Assert.That((await runtime.RunTurnAsync(project, provider, late, [], s_callbacks)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That(
+                (await runtime.RunTurnAsync(project, provider, late, [], s_callbacks)).Status,
+                Is.EqualTo(AgentTurnStatus.Completed)
+            );
             Assert.That(runtime.GetBackgroundWork(thread.Id), Is.Null, "It would only fail again.");
-            Assert.That((await runtime.LoadTimelineAsync(project, thread.Id)).Where(entry => entry.TurnId == late.TurnId), Is.Empty);
+            Assert.That(
+                (await runtime.LoadTimelineAsync(project, thread.Id)).Where(entry => entry.TurnId == late.TurnId),
+                Is.Empty
+            );
         }
         finally
         {
@@ -695,7 +873,12 @@ public sealed class AgentRuntimeManagerTests
             string other = Path.Combine(directory.FullName, "other.beutl");
             var working = await runtime.CreateThreadAsync(project, provider, "Works", AgentPermissionMode.FullAccess);
             var running = await runtime.CreateThreadAsync(project, provider, "Runs", AgentPermissionMode.FullAccess);
-            var elsewhere = await runtime.CreateThreadAsync(other, provider, "Elsewhere", AgentPermissionMode.FullAccess);
+            var elsewhere = await runtime.CreateThreadAsync(
+                other,
+                provider,
+                "Elsewhere",
+                AgentPermissionMode.FullAccess
+            );
             await RunTurnAsync(runtime, project, working.Id, provider, "Render it", []);
             await RunTurnAsync(runtime, other, elsewhere.Id, provider, "Render it", []);
             bridge.Emit(Work(working.Id, [new AgentBackgroundCall(Guid.NewGuid(), "render")]));
@@ -769,8 +952,11 @@ public sealed class AgentRuntimeManagerTests
         }
     }
 
-    private static AgentBackgroundWorkChanged Work(Guid threadId, AgentBackgroundCall[] running, bool waitsForTurn = false)
-        => new(threadId, null, DateTimeOffset.UtcNow, running, waitsForTurn);
+    private static AgentBackgroundWorkChanged Work(
+        Guid threadId,
+        AgentBackgroundCall[] running,
+        bool waitsForTurn = false
+    ) => new(threadId, null, DateTimeOffset.UtcNow, running, waitsForTurn);
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
@@ -791,7 +977,9 @@ public sealed class AgentRuntimeManagerTests
             string project = Path.Combine(directory.FullName, "project.beutl");
             var threads = new List<AgentThreadMetadata>();
             for (int i = 0; i < 4; i++)
-                threads.Add(await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess));
+                threads.Add(
+                    await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess)
+                );
             for (int i = 0; i < 3; i++)
                 await RunTurnAsync(runtime, project, threads[i].Id, provider, "Idle", []);
             Assert.Multiple(() =>
@@ -819,7 +1007,10 @@ public sealed class AgentRuntimeManagerTests
             });
 
             releaseFourth.TrySetResult();
-            Assert.That((await fourth.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That(
+                (await fourth.WaitAsync(TimeSpan.FromSeconds(10))).Status,
+                Is.EqualTo(AgentTurnStatus.Completed)
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(bridge.ClosedSnapshot(), Is.EqualTo(new[] { threads[0].Id }));
@@ -844,7 +1035,9 @@ public sealed class AgentRuntimeManagerTests
             string project = Path.Combine(directory.FullName, "project.beutl");
             var threads = new List<AgentThreadMetadata>();
             for (int i = 0; i < 5; i++)
-                threads.Add(await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess));
+                threads.Add(
+                    await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess)
+                );
 
             int started = 0;
             var allStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -889,7 +1082,9 @@ public sealed class AgentRuntimeManagerTests
             string project = Path.Combine(directory.FullName, "project.beutl");
             var threads = new List<AgentThreadMetadata>();
             for (int i = 0; i < 4; i++)
-                threads.Add(await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess));
+                threads.Add(
+                    await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess)
+                );
             for (int i = 0; i < 3; i++)
                 await RunTurnAsync(runtime, project, threads[i].Id, provider, "Idle", []);
 
@@ -918,9 +1113,15 @@ public sealed class AgentRuntimeManagerTests
             Task<AgentTurnSummary> waiting = RunTurnAsync(runtime, project, threads[0].Id, provider, "After close", []);
             Assert.That(waiting.IsCompleted, Is.False, "the turn waits for the automatic close");
             releaseClose.TrySetResult();
-            Assert.That((await waiting.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That(
+                (await waiting.WaitAsync(TimeSpan.FromSeconds(10))).Status,
+                Is.EqualTo(AgentTurnStatus.Completed)
+            );
             releaseTrigger.TrySetResult();
-            Assert.That((await trigger.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That(
+                (await trigger.WaitAsync(TimeSpan.FromSeconds(10))).Status,
+                Is.EqualTo(AgentTurnStatus.Completed)
+            );
         }
         finally
         {
@@ -940,7 +1141,9 @@ public sealed class AgentRuntimeManagerTests
             string project = Path.Combine(directory.FullName, "project.beutl");
             var threads = new List<AgentThreadMetadata>();
             for (int i = 0; i < 4; i++)
-                threads.Add(await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess));
+                threads.Add(
+                    await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess)
+                );
             for (int i = 0; i < 3; i++)
                 await RunTurnAsync(runtime, project, threads[i].Id, provider, "Idle", []);
 
@@ -1005,9 +1208,15 @@ public sealed class AgentRuntimeManagerTests
             });
 
             releaseWinner.TrySetResult();
-            Assert.That((await winner.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That(
+                (await winner.WaitAsync(TimeSpan.FromSeconds(10))).Status,
+                Is.EqualTo(AgentTurnStatus.Completed)
+            );
             releaseTrigger.TrySetResult();
-            Assert.That((await trigger.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That(
+                (await trigger.WaitAsync(TimeSpan.FromSeconds(10))).Status,
+                Is.EqualTo(AgentTurnStatus.Completed)
+            );
         }
         finally
         {
@@ -1045,7 +1254,10 @@ public sealed class AgentRuntimeManagerTests
             Assert.That(error!.Message, Is.EqualTo("This agent thread is already busy."));
 
             release.TrySetResult();
-            Assert.That((await running.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That(
+                (await running.WaitAsync(TimeSpan.FromSeconds(10))).Status,
+                Is.EqualTo(AgentTurnStatus.Completed)
+            );
         }
         finally
         {
@@ -1069,19 +1281,34 @@ public sealed class AgentRuntimeManagerTests
                 {
                     seen.Add(request.ToolName);
                     return Task.FromResult(AgentPermissionDecision.RejectOnce);
-                }
+                },
             };
             var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
             string project = Path.Combine(directory.FullName, "project.beutl");
             var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
 
-            await RunTurnAsync(manager, project, thread.Id, descriptor, "Edit the timeline", [new StdioMcpServerSpec("beutl", "beutl-mcp")], callbacks);
+            await RunTurnAsync(
+                manager,
+                project,
+                thread.Id,
+                descriptor,
+                "Edit the timeline",
+                [new StdioMcpServerSpec("beutl", "beutl-mcp")],
+                callbacks
+            );
             Assert.Multiple(() =>
             {
-                Assert.That(bridge.Decisions, Is.EqualTo(new[]
-                {
-                    AgentPermissionDecision.RejectOnce, AgentPermissionDecision.RejectOnce, AgentPermissionDecision.RejectOnce
-                }));
+                Assert.That(
+                    bridge.Decisions,
+                    Is.EqualTo(
+                        new[]
+                        {
+                            AgentPermissionDecision.RejectOnce,
+                            AgentPermissionDecision.RejectOnce,
+                            AgentPermissionDecision.RejectOnce,
+                        }
+                    )
+                );
                 Assert.That(seen, Is.EqualTo(new[] { "Beutl write", "External write", "mcp__beutl__lookalike" }));
             });
             Assert.That((await store.GetAsync(project, thread.Id))!.ExternalSessionId, Is.EqualTo("saved-id"));
@@ -1118,21 +1345,28 @@ public sealed class AgentRuntimeManagerTests
             var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
             Assert.That(listed, Is.Not.Empty, "a new thread changes the project's list");
 
-            var changes = new System.Collections.Concurrent.ConcurrentQueue<(string Project, Guid Thread, bool Running, bool Waiting)>();
+            var changes = new System.Collections.Concurrent.ConcurrentQueue<(
+                string Project,
+                Guid Thread,
+                bool Running,
+                bool Waiting
+            )>();
             manager.ThreadActivityChanged += (path, id) =>
             {
                 var active = manager.GetActiveThreads().SingleOrDefault(activity => activity.ThreadId == id);
                 changes.Enqueue((path, id, active is not null, active?.IsWaitingForUser ?? false));
             };
             var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var answer = new TaskCompletionSource<AgentPermissionDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var answer = new TaskCompletionSource<AgentPermissionDecision>(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
             var callbacks = s_callbacks with
             {
                 Permission = (_, _) =>
                 {
                     asked.TrySetResult();
                     return answer.Task;
-                }
+                },
             };
 
             Task<AgentTurnSummary> turn = RunTurnAsync(manager, project, thread.Id, descriptor, "Edit", [], callbacks);
@@ -1151,8 +1385,16 @@ public sealed class AgentRuntimeManagerTests
             var seen = changes.ToArray();
             Assert.Multiple(() =>
             {
-                Assert.That(seen[0], Is.EqualTo((Path.GetFullPath(project), thread.Id, true, false)), "the turn starts");
-                Assert.That(seen[1], Is.EqualTo((Path.GetFullPath(project), thread.Id, true, true)), "it asks the user");
+                Assert.That(
+                    seen[0],
+                    Is.EqualTo((Path.GetFullPath(project), thread.Id, true, false)),
+                    "the turn starts"
+                );
+                Assert.That(
+                    seen[1],
+                    Is.EqualTo((Path.GetFullPath(project), thread.Id, true, true)),
+                    "it asks the user"
+                );
                 Assert.That(seen[^1], Is.EqualTo((Path.GetFullPath(project), thread.Id, false, false)), "it ends");
             });
         }
@@ -1187,7 +1429,7 @@ public sealed class AgentRuntimeManagerTests
                 {
                     during ??= await manager.ObserveThreadAsync(project, thread.Id, late.Enqueue);
                     return AgentPermissionDecision.RejectOnce;
-                }
+                },
             };
 
             await RunTurnAsync(manager, project, thread.Id, descriptor, "Watched turn", [], callbacks);
@@ -1230,13 +1472,16 @@ public sealed class AgentRuntimeManagerTests
 
             var seen = new System.Collections.Concurrent.ConcurrentQueue<string>();
             var rewinds = new System.Collections.Concurrent.ConcurrentQueue<AgentThreadRewound>();
-            using var observation = await manager.ObserveThreadAsync(project, thread.Id,
+            using var observation = await manager.ObserveThreadAsync(
+                project,
+                thread.Id,
                 entry => seen.Enqueue($"event:{entry.TurnId}:{entry.GetType().Name}"),
                 rewound =>
                 {
                     rewinds.Enqueue(rewound);
                     seen.Enqueue($"rewound:{rewound.ThreadId}:{rewound.RewoundTurnId}:{rewound.ThroughTurnId}");
-                });
+                }
+            );
             await manager.RewindTurnAsync(project, thread.Id, second.TurnId);
             var retry = await RunTurnAsync(manager, project, thread.Id, descriptor, "Retry", []);
 
@@ -1245,14 +1490,18 @@ public sealed class AgentRuntimeManagerTests
             int retryAt = Array.IndexOf(ordered, $"event:{retry.TurnId}:AgentTurnStarted");
             Assert.Multiple(() =>
             {
-                Assert.That(rewinds.ToArray(), Is.EqualTo(new[]
-                {
-                    new AgentThreadRewound(thread.Id, second.TurnId, first.TurnId)
-                }));
+                Assert.That(
+                    rewinds.ToArray(),
+                    Is.EqualTo(new[] { new AgentThreadRewound(thread.Id, second.TurnId, first.TurnId) })
+                );
                 Assert.That(rewindAt, Is.Zero, "the rewind arrives before the retry turn's events");
                 Assert.That(retryAt, Is.GreaterThan(rewindAt));
-                Assert.That(ordered.Skip(retryAt).All(item => item.StartsWith($"event:{retry.TurnId}:", StringComparison.Ordinal)),
-                    Is.True);
+                Assert.That(
+                    ordered
+                        .Skip(retryAt)
+                        .All(item => item.StartsWith($"event:{retry.TurnId}:", StringComparison.Ordinal)),
+                    Is.True
+                );
                 Assert.That(ordered[^1], Is.EqualTo($"event:{retry.TurnId}:AgentTurnCompleted"));
             });
         }
@@ -1279,10 +1528,7 @@ public sealed class AgentRuntimeManagerTests
             using var observation = await manager.ObserveThreadAsync(project, thread.Id, _ => { }, rewinds.Enqueue);
             await manager.RewindTurnAsync(project, thread.Id, first.TurnId);
 
-            Assert.That(rewinds.ToArray(), Is.EqualTo(new[]
-            {
-                new AgentThreadRewound(thread.Id, first.TurnId, null)
-            }));
+            Assert.That(rewinds.ToArray(), Is.EqualTo(new[] { new AgentThreadRewound(thread.Id, first.TurnId, null) }));
         }
         finally
         {
@@ -1305,8 +1551,10 @@ public sealed class AgentRuntimeManagerTests
 
             var rewinds = new System.Collections.Concurrent.ConcurrentQueue<AgentThreadRewound>();
             using var observation = await manager.ObserveThreadAsync(project, thread.Id, _ => { }, rewinds.Enqueue);
-            await Assert.ThatAsync(() => manager.RewindTurnAsync(project, thread.Id, Guid.NewGuid()),
-                Throws.TypeOf<KeyNotFoundException>());
+            await Assert.ThatAsync(
+                () => manager.RewindTurnAsync(project, thread.Id, Guid.NewGuid()),
+                Throws.TypeOf<KeyNotFoundException>()
+            );
 
             Assert.That(rewinds, Is.Empty);
         }
@@ -1364,12 +1612,18 @@ public sealed class AgentRuntimeManagerTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(observation.Stored.Select(entry => entry.GetType()),
-                    Is.EqualTo(rewound.Timeline.Select(entry => entry.GetType())));
-                Assert.That(observation.Stored.OfType<AgentUserMessage>().Select(entry => entry.Text),
-                    Is.EqualTo(new[] { "First" }));
-                Assert.That(observation.Stored.Select(entry => entry.TurnId).OfType<Guid>().Distinct(),
-                    Is.EqualTo(new[] { first.TurnId }));
+                Assert.That(
+                    observation.Stored.Select(entry => entry.GetType()),
+                    Is.EqualTo(rewound.Timeline.Select(entry => entry.GetType()))
+                );
+                Assert.That(
+                    observation.Stored.OfType<AgentUserMessage>().Select(entry => entry.Text),
+                    Is.EqualTo(new[] { "First" })
+                );
+                Assert.That(
+                    observation.Stored.Select(entry => entry.TurnId).OfType<Guid>().Distinct(),
+                    Is.EqualTo(new[] { first.TurnId })
+                );
                 Assert.That(rewinds, Is.Empty, "the rewind happened before the observation began");
                 Assert.That(live, Is.Not.Empty);
                 Assert.That(live.All(entry => entry.TurnId is null || entry.TurnId == retry.TurnId), Is.True);
@@ -1446,30 +1700,39 @@ public sealed class AgentRuntimeManagerTests
             });
 
             var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var answer = new TaskCompletionSource<AgentPermissionDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var answer = new TaskCompletionSource<AgentPermissionDecision>(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
             var waiting = s_callbacks with
             {
                 Permission = (_, _) =>
                 {
                     asked.TrySetResult();
                     return answer.Task;
-                }
+                },
             };
             var running = RunTurnAsync(runtime, moved, thread.Id, provider, "Fade the title", [], waiting);
             await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await Assert.ThatAsync(() => runtime.SetModelAsync(project, thread.Id, "other", null).WaitAsync(TimeSpan.FromSeconds(10)),
-                Throws.InstanceOf<InvalidOperationException>());
+            await Assert.ThatAsync(
+                () => runtime.SetModelAsync(project, thread.Id, "other", null).WaitAsync(TimeSpan.FromSeconds(10)),
+                Throws.InstanceOf<InvalidOperationException>()
+            );
             answer.SetResult(AgentPermissionDecision.RejectOnce);
             Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Completed));
             Assert.That(bridge.Closed, Has.Count.EqualTo(1));
 
             await RunTurnAsync(runtime, project, thread.Id, provider, "Back at the first path", []);
-            var sent = (await runtime.LoadTimelineAsync(project, thread.Id)).OfType<AgentUserMessage>().Select(message => message.Text);
+            var sent = (await runtime.LoadTimelineAsync(project, thread.Id))
+                .OfType<AgentUserMessage>()
+                .Select(message => message.Text);
             Assert.Multiple(() =>
             {
                 Assert.That(bridge.Closed, Is.EqualTo(new[] { thread.Id, thread.Id }));
                 Assert.That(bridge.LastOpen!.WorkingDirectory, Is.EqualTo(Path.GetDirectoryName(project)));
-                Assert.That(sent, Is.EqualTo(new[] { "Trim the intro", "Trim the outro", "Fade the title", "Back at the first path" }));
+                Assert.That(
+                    sent,
+                    Is.EqualTo(new[] { "Trim the intro", "Trim the outro", "Fade the title", "Back at the first path" })
+                );
             });
         }
         finally
@@ -1490,7 +1753,7 @@ public sealed class AgentRuntimeManagerTests
             await using var runtime = new AgentRuntimeManager(bridge, store);
             var provider = (failDuringOpen ? AgentProviderDescriptor.Codex : AgentProviderDescriptor.ClaudeCode) with
             {
-                Command = Environment.ProcessPath!
+                Command = Environment.ProcessPath!,
             };
             string project = Path.Combine(directory.FullName, "Opening.bep");
             var thread = await runtime.CreateThreadAsync(project, provider, "Opening", AgentPermissionMode.FullAccess);
@@ -1514,7 +1777,8 @@ public sealed class AgentRuntimeManagerTests
                 {
                     emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
                     emit(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text));
-                    const string error = "Claude Code process exited with code 1\nNo conversation found with session ID: saved-id";
+                    const string error =
+                        "Claude Code process exited with code 1\nNo conversation found with session ID: saved-id";
                     emit(new AgentTurnFailed(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, error));
                     return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Failed, error);
                 }
@@ -1538,8 +1802,10 @@ public sealed class AgentRuntimeManagerTests
                 Assert.That(turnAttempts, Is.EqualTo(failDuringOpen ? 1 : 2));
                 Assert.That(bridge.LastOpen!.ExternalSessionId, Is.Null);
                 Assert.That(bridge.LastRequest!.PreviousMessages, Is.Not.Null);
-                Assert.That(bridge.LastRequest.PreviousMessages!.Select(m => (m.Role, m.Text)),
-                    Is.EqualTo(new[] { ("user", "First prompt") }));
+                Assert.That(
+                    bridge.LastRequest.PreviousMessages!.Select(m => (m.Role, m.Text)),
+                    Is.EqualTo(new[] { ("user", "First prompt") })
+                );
                 Assert.That(userMessages, Is.EqualTo(new[] { "First prompt", "Second prompt" }));
                 Assert.That(notices, Has.Length.EqualTo(1));
                 Assert.That(notices[0].DiagnosticKind, Is.Null);
@@ -1576,8 +1842,10 @@ public sealed class AgentRuntimeManagerTests
                 throw new AgentRpcException(-32603, "thread not found");
             };
 
-            await Assert.ThatAsync(() => RunTurnAsync(runtime, project, thread.Id, provider, "Retry turn", []),
-                Throws.InstanceOf<AgentRpcException>());
+            await Assert.ThatAsync(
+                () => RunTurnAsync(runtime, project, thread.Id, provider, "Retry turn", []),
+                Throws.InstanceOf<AgentRpcException>()
+            );
 
             var timeline = await runtime.LoadTimelineAsync(project, thread.Id);
             var finalThread = await store.GetAsync(project, thread.Id);
@@ -1606,7 +1874,12 @@ public sealed class AgentRuntimeManagerTests
             await using var runtime = new AgentRuntimeManager(bridge, store);
             var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
             string project = Path.Combine(directory.FullName, "SteerRecover.bep");
-            var thread = await runtime.CreateThreadAsync(project, provider, "SteerRecover", AgentPermissionMode.FullAccess);
+            var thread = await runtime.CreateThreadAsync(
+                project,
+                provider,
+                "SteerRecover",
+                AgentPermissionMode.FullAccess
+            );
             await RunTurnAsync(runtime, project, thread.Id, provider, "Initial turn", []);
 
             var steerAccepted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1617,7 +1890,14 @@ public sealed class AgentRuntimeManagerTests
 
             bridge.OnSteer = (steerRequest, emit) =>
             {
-                emit(new AgentUserMessage(steerRequest.ThreadId, steerRequest.TurnId, DateTimeOffset.UtcNow, steerRequest.Text));
+                emit(
+                    new AgentUserMessage(
+                        steerRequest.ThreadId,
+                        steerRequest.TurnId,
+                        DateTimeOffset.UtcNow,
+                        steerRequest.Text
+                    )
+                );
                 steerAccepted.TrySetResult();
                 return true;
             };
@@ -1638,8 +1918,23 @@ public sealed class AgentRuntimeManagerTests
                 retriedRequest = req;
                 emit(new AgentTurnStarted(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow));
                 emit(new AgentUserMessage(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, req.Text));
-                emit(new AgentSessionStateChanged(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, AgentSessionState.Open, "fresh-id"));
-                emit(new AgentAssistantMessageCompleted(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, "Followed both instructions."));
+                emit(
+                    new AgentSessionStateChanged(
+                        req.ThreadId,
+                        req.TurnId,
+                        DateTimeOffset.UtcNow,
+                        AgentSessionState.Open,
+                        "fresh-id"
+                    )
+                );
+                emit(
+                    new AgentAssistantMessageCompleted(
+                        req.ThreadId,
+                        req.TurnId,
+                        DateTimeOffset.UtcNow,
+                        "Followed both instructions."
+                    )
+                );
                 emit(new AgentTurnCompleted(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow));
                 return new AgentTurnSummary(req.TurnId, AgentTurnStatus.Completed);
             };
@@ -1647,17 +1942,48 @@ public sealed class AgentRuntimeManagerTests
             var originalFile = new AgentAttachedFile(Path.Combine(directory.FullName, "ref.png"), "image/png");
             var originalMention = new AgentContextMention(AgentContextMentionKind.Element, "Title", "el-1");
             var originalContext = new AgentContextSnapshot(
-                "inst-1", project, "SteerRecover", "scene-1", "Main", 1920, 1080, 30, 10, 1,
-                ["el-1"], [originalFile], [originalMention]);
+                "inst-1",
+                project,
+                "SteerRecover",
+                "scene-1",
+                "Main",
+                1920,
+                1080,
+                30,
+                10,
+                1,
+                ["el-1"],
+                [originalFile],
+                [originalMention]
+            );
             var steerContext = new AgentContextSnapshot(
-                "inst-1", project, "SteerRecover", "scene-1", "Main", 1920, 1080, 30, 10, 2,
-                ["el-2"], [], null);
+                "inst-1",
+                project,
+                "SteerRecover",
+                "scene-1",
+                "Main",
+                1920,
+                1080,
+                30,
+                10,
+                2,
+                ["el-2"],
+                [],
+                null
+            );
 
             Task<AgentTurnSummary> turnTask = runtime.RunTurnAsync(
-                project, provider, new AgentTurnRequest(thread.Id, turnId, "Original instruction", originalContext), [], s_callbacks);
+                project,
+                provider,
+                new AgentTurnRequest(thread.Id, turnId, "Original instruction", originalContext),
+                [],
+                s_callbacks
+            );
             await firstAttemptStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-            bool steered = await runtime.SteerTurnAsync(new AgentTurnRequest(thread.Id, turnId, "Added steer instruction", steerContext));
+            bool steered = await runtime.SteerTurnAsync(
+                new AgentTurnRequest(thread.Id, turnId, "Added steer instruction", steerContext)
+            );
             AgentTurnSummary summary = await turnTask.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Multiple(() =>
@@ -1691,7 +2017,12 @@ public sealed class AgentRuntimeManagerTests
             await using var runtime = new AgentRuntimeManager(bridge, store);
             var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
             string project = Path.Combine(directory.FullName, "SteerContext.bep");
-            var thread = await runtime.CreateThreadAsync(project, provider, "SteerContext", AgentPermissionMode.FullAccess);
+            var thread = await runtime.CreateThreadAsync(
+                project,
+                provider,
+                "SteerContext",
+                AgentPermissionMode.FullAccess
+            );
             await RunTurnAsync(runtime, project, thread.Id, provider, "Initial turn", []);
 
             var steerAccepted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1702,7 +2033,14 @@ public sealed class AgentRuntimeManagerTests
 
             bridge.OnSteer = (steerRequest, emit) =>
             {
-                emit(new AgentUserMessage(steerRequest.ThreadId, steerRequest.TurnId, DateTimeOffset.UtcNow, steerRequest.Text));
+                emit(
+                    new AgentUserMessage(
+                        steerRequest.ThreadId,
+                        steerRequest.TurnId,
+                        DateTimeOffset.UtcNow,
+                        steerRequest.Text
+                    )
+                );
                 steerAccepted.TrySetResult();
                 return true;
             };
@@ -1723,25 +2061,59 @@ public sealed class AgentRuntimeManagerTests
                 retriedRequest = req;
                 emit(new AgentTurnStarted(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow));
                 emit(new AgentUserMessage(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, req.Text));
-                emit(new AgentSessionStateChanged(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, AgentSessionState.Open, "fresh-id"));
+                emit(
+                    new AgentSessionStateChanged(
+                        req.ThreadId,
+                        req.TurnId,
+                        DateTimeOffset.UtcNow,
+                        AgentSessionState.Open,
+                        "fresh-id"
+                    )
+                );
                 emit(new AgentTurnCompleted(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow));
                 return new AgentTurnSummary(req.TurnId, AgentTurnStatus.Completed);
             };
 
             AgentManualEditSummary[] staleEdits =
-                [new AgentManualEditSummary("41", "User retime", "user", ["Element 'Title': Start 0s -> 2s"])];
+            [
+                new AgentManualEditSummary("41", "User retime", "user", ["Element 'Title': Start 0s -> 2s"]),
+            ];
             var originalContext = new AgentContextSnapshot(
-                "inst-1", project, "SteerContext", "scene-1", "Main", 1920, 1080, 30, 10, 1,
-                ["el-1"], [], EditsSinceLastTurn: staleEdits, UndoneSelfEditsCount: 1);
+                "inst-1",
+                project,
+                "SteerContext",
+                "scene-1",
+                "Main",
+                1920,
+                1080,
+                30,
+                10,
+                1,
+                ["el-1"],
+                [],
+                EditsSinceLastTurn: staleEdits,
+                UndoneSelfEditsCount: 1
+            );
             // The steer captured a fresh scene snapshot in which nothing outside changed.
-            var steerContext = originalContext with { PlayheadSeconds = 2, EditsSinceLastTurn = null, UndoneSelfEditsCount = null };
+            var steerContext = originalContext with
+            {
+                PlayheadSeconds = 2,
+                EditsSinceLastTurn = null,
+                UndoneSelfEditsCount = null,
+            };
 
             Task<AgentTurnSummary> turnTask = runtime.RunTurnAsync(
-                project, provider, new AgentTurnRequest(thread.Id, turnId, "Original instruction", originalContext), [], s_callbacks);
+                project,
+                provider,
+                new AgentTurnRequest(thread.Id, turnId, "Original instruction", originalContext),
+                [],
+                s_callbacks
+            );
             await firstAttemptStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             bool steered = await runtime.SteerTurnAsync(
-                new AgentTurnRequest(thread.Id, turnId, "Added steer instruction", steerContext));
+                new AgentTurnRequest(thread.Id, turnId, "Added steer instruction", steerContext)
+            );
             AgentTurnSummary summary = await turnTask.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Multiple(() =>
@@ -1751,8 +2123,11 @@ public sealed class AgentRuntimeManagerTests
                 Assert.That(runAttempts, Is.EqualTo(2));
                 Assert.That(retriedRequest, Is.Not.Null);
                 Assert.That(retriedRequest!.Context, Is.Not.Null);
-                Assert.That(retriedRequest.Context!.EditsSinceLastTurn, Is.Null,
-                    "A fresher scene snapshot that saw no outside edits clears the older warning.");
+                Assert.That(
+                    retriedRequest.Context!.EditsSinceLastTurn,
+                    Is.Null,
+                    "A fresher scene snapshot that saw no outside edits clears the older warning."
+                );
                 Assert.That(retriedRequest.Context.UndoneSelfEditsCount, Is.Null);
             });
         }
@@ -1772,8 +2147,14 @@ public sealed class AgentRuntimeManagerTests
             string project = Path.Combine(directory.FullName, "project.beutl");
             var builtIn = Names(AgentModelCatalog.GetFallback(provider));
             string[] reported = ["GPT-6 Luna"];
-            IReadOnlyList<AgentModelDescriptor>? answer = [new("gpt-6-luna", "GPT-6 Luna", "6 Luna", provider.Id, ["low", "high"])];
-            var bridge = new PermissionBridge { OnListModels = () => answer ?? throw new IOException("The CLI did not answer.") };
+            IReadOnlyList<AgentModelDescriptor>? answer =
+            [
+                new("gpt-6-luna", "GPT-6 Luna", "6 Luna", provider.Id, ["low", "high"]),
+            ];
+            var bridge = new PermissionBridge
+            {
+                OnListModels = () => answer ?? throw new IOException("The CLI did not answer."),
+            };
 
             await using (var earlier = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName)))
             {
@@ -1805,11 +2186,16 @@ public sealed class AgentRuntimeManagerTests
             // A file where the folder would be stands for a home that cannot be written.
             await File.WriteAllTextAsync(Path.Combine(directory.FullName, "agent-models"), "");
             var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
-            var bridge = new PermissionBridge { OnListModels = () => [new("gpt-6-luna", "GPT-6 Luna", "6 Luna", provider.Id, [])] };
+            var bridge = new PermissionBridge
+            {
+                OnListModels = () => [new("gpt-6-luna", "GPT-6 Luna", "6 Luna", provider.Id, [])],
+            };
             await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
 
-            Assert.That(Names(await runtime.ListModelsAsync(Path.Combine(directory.FullName, "project.beutl"), provider)),
-                Is.EqualTo(new[] { "GPT-6 Luna" }));
+            Assert.That(
+                Names(await runtime.ListModelsAsync(Path.Combine(directory.FullName, "project.beutl"), provider)),
+                Is.EqualTo(new[] { "GPT-6 Luna" })
+            );
         }
         finally
         {
@@ -1817,15 +2203,31 @@ public sealed class AgentRuntimeManagerTests
         }
     }
 
-    private static string[]? Names(IReadOnlyList<AgentModelDescriptor>? models) => models?.Select(model => model.DisplayName).ToArray();
+    private static string[]? Names(IReadOnlyList<AgentModelDescriptor>? models) =>
+        models?.Select(model => model.DisplayName).ToArray();
 
-    private static readonly AgentTurnCallbacks s_callbacks = new(_ => { },
+    private static readonly AgentTurnCallbacks s_callbacks = new(
+        _ => { },
         (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
-        (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())
+    );
 
-    private static Task<AgentTurnSummary> RunTurnAsync(AgentRuntimeManager runtime, string project, Guid threadId,
-        AgentProviderDescriptor provider, string text, IReadOnlyList<McpServerSpec> mcpServers, AgentTurnCallbacks? callbacks = null)
-        => runtime.RunTurnAsync(project, provider, new AgentTurnRequest(threadId, Guid.NewGuid(), text), mcpServers, callbacks ?? s_callbacks);
+    private static Task<AgentTurnSummary> RunTurnAsync(
+        AgentRuntimeManager runtime,
+        string project,
+        Guid threadId,
+        AgentProviderDescriptor provider,
+        string text,
+        IReadOnlyList<McpServerSpec> mcpServers,
+        AgentTurnCallbacks? callbacks = null
+    ) =>
+        runtime.RunTurnAsync(
+            project,
+            provider,
+            new AgentTurnRequest(threadId, Guid.NewGuid(), text),
+            mcpServers,
+            callbacks ?? s_callbacks
+        );
 
     private sealed class PermissionBridge : IAgentRuntimeBridge
     {
@@ -1834,23 +2236,49 @@ public sealed class AgentRuntimeManagerTests
 
         public event Action<AgentTimelineEvent>? TimelineEventReceived;
 
-        public event Action? NodeStatusChanged { add { } remove { } }
+        public event Action? NodeStatusChanged
+        {
+            add { }
+            remove { }
+        }
 
-        public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
-        public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
+        public Func<
+            AgentPermissionRequest,
+            CancellationToken,
+            Task<AgentPermissionDecision>
+        >? PermissionHandler { get; set; }
+        public Func<
+            AgentUserQuestionRequest,
+            CancellationToken,
+            Task<IReadOnlyDictionary<string, string[]>>
+        >? QuestionHandler { get; set; }
         public bool HasNode { get; set; } = true;
         public RuntimeComponentStatus NodeStatus => RuntimeComponentStatus.Idle;
+
         public Task PrepareAsync(bool isAskedFor, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
         public List<AgentPermissionDecision> Decisions { get; } = [];
         public AgentSessionOpenRequest? LastOpen { get; private set; }
         public AgentTurnRequest? LastRequest { get; private set; }
         public List<Guid> Closed { get; } = [];
-        public int OpenCount { get { lock (_sync) return _open.Count; } }
+        public int OpenCount
+        {
+            get
+            {
+                lock (_sync)
+                    return _open.Count;
+            }
+        }
         public string NextSessionId { get; set; } = "saved-id";
         public Func<AgentSessionOpenRequest, AgentSessionInfo?>? OnOpen { get; set; }
         public Func<Guid, CancellationToken, Task>? OnCloseAsync { get; set; }
         public Func<AgentTurnRequest, Action<AgentTimelineEvent>, AgentTurnSummary?>? OnRunTurn { get; set; }
-        public Func<AgentTurnRequest, Action<AgentTimelineEvent>, CancellationToken, Task<AgentTurnSummary?>>? OnRunTurnAsync { get; set; }
+        public Func<
+            AgentTurnRequest,
+            Action<AgentTimelineEvent>,
+            CancellationToken,
+            Task<AgentTurnSummary?>
+        >? OnRunTurnAsync { get; set; }
         public Func<AgentTurnRequest, Action<AgentTimelineEvent>, bool>? OnSteer { get; set; }
         public Func<IReadOnlyList<AgentModelDescriptor>>? OnListModels { get; set; }
         public Func<AgentUsageLimitRequest, Task<IReadOnlyList<AgentUsageLimit>>>? OnReadUsageLimitsAsync { get; set; }
@@ -1861,7 +2289,10 @@ public sealed class AgentRuntimeManagerTests
 
         public void Emit(AgentTimelineEvent entry) => TimelineEventReceived?.Invoke(entry);
 
-        public Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
+        public Task<AgentSessionInfo> OpenSessionAsync(
+            AgentSessionOpenRequest request,
+            CancellationToken cancellationToken = default
+        )
         {
             LastOpen = request;
             Opened++;
@@ -1873,58 +2304,113 @@ public sealed class AgentRuntimeManagerTests
             return Task.FromResult(info);
         }
 
-        public Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(AgentModelListRequest request, CancellationToken cancellationToken = default)
-            => Task.FromResult(OnListModels?.Invoke() ?? []);
+        public Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(
+            AgentModelListRequest request,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(OnListModels?.Invoke() ?? []);
 
         public Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
-            AgentComposerSuggestionRequest request, CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<AgentComposerSuggestion>>([]);
+            AgentComposerSuggestionRequest request,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult<IReadOnlyList<AgentComposerSuggestion>>([]);
 
         public Task<IReadOnlyList<AgentUsageLimit>> ReadUsageLimitsAsync(
-            AgentUsageLimitRequest request, CancellationToken cancellationToken = default)
-            => OnReadUsageLimitsAsync?.Invoke(request) ?? Task.FromResult<IReadOnlyList<AgentUsageLimit>>([]);
+            AgentUsageLimitRequest request,
+            CancellationToken cancellationToken = default
+        ) => OnReadUsageLimitsAsync?.Invoke(request) ?? Task.FromResult<IReadOnlyList<AgentUsageLimit>>([]);
 
-        public Task<string> GenerateTextAsync(AgentTextRequest request, CancellationToken cancellationToken = default)
-            => OnGenerateTextAsync?.Invoke(request) ?? Task.FromResult("");
+        public Task<string> GenerateTextAsync(
+            AgentTextRequest request,
+            CancellationToken cancellationToken = default
+        ) => OnGenerateTextAsync?.Invoke(request) ?? Task.FromResult("");
 
-        public async Task<AgentTurnSummary> RunTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
+        public async Task<AgentTurnSummary> RunTurnAsync(
+            AgentTurnRequest request,
+            CancellationToken cancellationToken = default
+        )
         {
             var (threadId, turnId, text, _) = request;
             LastRequest = request;
-            if (OnRunTurnAsync is not null
-                && await OnRunTurnAsync(request, entry => TimelineEventReceived?.Invoke(entry), cancellationToken) is { } asyncCustom)
+            if (
+                OnRunTurnAsync is not null
+                && await OnRunTurnAsync(request, entry => TimelineEventReceived?.Invoke(entry), cancellationToken)
+                    is { } asyncCustom
+            )
                 return asyncCustom;
             if (OnRunTurn?.Invoke(request, entry => TimelineEventReceived?.Invoke(entry)) is { } custom)
                 return custom;
             TimelineEventReceived?.Invoke(new AgentTurnStarted(threadId, turnId, DateTimeOffset.UtcNow));
             TimelineEventReceived?.Invoke(new AgentUserMessage(threadId, turnId, DateTimeOffset.UtcNow, text));
-            TimelineEventReceived?.Invoke(new AgentSessionStateChanged(threadId, turnId, DateTimeOffset.UtcNow, AgentSessionState.Open, NextSessionId));
+            TimelineEventReceived?.Invoke(
+                new AgentSessionStateChanged(
+                    threadId,
+                    turnId,
+                    DateTimeOffset.UtcNow,
+                    AgentSessionState.Open,
+                    NextSessionId
+                )
+            );
             var turnDecisions = new List<AgentPermissionDecision>(3);
-            foreach (var (name, server) in new[] { ("Beutl write", "beutl"), ("External write", "beutl-other"), ("mcp__beutl__lookalike", null) })
+            foreach (
+                var (name, server) in new[]
+                {
+                    ("Beutl write", "beutl"),
+                    ("External write", "beutl-other"),
+                    ("mcp__beutl__lookalike", null),
+                }
+            )
             {
-                turnDecisions.Add(await PermissionHandler!(new AgentPermissionRequest(name, threadId, turnId, name, server), cancellationToken));
+                turnDecisions.Add(
+                    await PermissionHandler!(
+                        new AgentPermissionRequest(name, threadId, turnId, name, server),
+                        cancellationToken
+                    )
+                );
             }
             lock (_sync)
             {
                 Decisions.Clear();
                 Decisions.AddRange(turnDecisions);
             }
-            TimelineEventReceived?.Invoke(new AgentTurnUsageUpdated(threadId, turnId, DateTimeOffset.UtcNow, 200, 50, 125, "test-model"));
+            TimelineEventReceived?.Invoke(
+                new AgentTurnUsageUpdated(threadId, turnId, DateTimeOffset.UtcNow, 200, 50, 125, "test-model")
+            );
             TimelineEventReceived?.Invoke(new AgentTurnCompleted(threadId, turnId, DateTimeOffset.UtcNow));
             return new AgentTurnSummary(turnId, AgentTurnStatus.Completed);
         }
 
-        public Task<AgentCompactionResult> CompactContextAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default)
-            => Task.FromResult(new AgentCompactionResult(AgentCompactionStatus.Unsupported));
-        public Task<bool> SteerTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
-            => Task.FromResult(OnSteer?.Invoke(request, entry => TimelineEventReceived?.Invoke(entry)) ?? false);
+        public Task<AgentCompactionResult> CompactContextAsync(
+            Guid threadId,
+            Guid turnId,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(new AgentCompactionResult(AgentCompactionStatus.Unsupported));
+
+        public Task<bool> SteerTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OnSteer?.Invoke(request, entry => TimelineEventReceived?.Invoke(entry)) ?? false);
+
         public Task<AgentBackgroundStopResult> StopBackgroundTaskAsync(
-            Guid threadId, Guid turnId, string toolCallId, CancellationToken cancellationToken = default)
-            => Task.FromResult(OnStopTask?.Invoke(threadId, turnId, toolCallId) ?? AgentBackgroundStopResult.Unsupported);
-        public Task CancelTurnAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task SetPermissionModeAsync(Guid threadId, AgentPermissionMode mode, CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task SetModelAsync(Guid threadId, string? model, string? reasoningEffort, CancellationToken cancellationToken = default)
-            => OnSetModelAsync?.Invoke(model, reasoningEffort) ?? Task.CompletedTask;
+            Guid threadId,
+            Guid turnId,
+            string toolCallId,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(OnStopTask?.Invoke(threadId, turnId, toolCallId) ?? AgentBackgroundStopResult.Unsupported);
+
+        public Task CancelTurnAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task SetPermissionModeAsync(
+            Guid threadId,
+            AgentPermissionMode mode,
+            CancellationToken cancellationToken = default
+        ) => Task.CompletedTask;
+
+        public Task SetModelAsync(
+            Guid threadId,
+            string? model,
+            string? reasoningEffort,
+            CancellationToken cancellationToken = default
+        ) => OnSetModelAsync?.Invoke(model, reasoningEffort) ?? Task.CompletedTask;
+
         public async Task CloseSessionAsync(Guid threadId, CancellationToken cancellationToken = default)
         {
             if (OnCloseAsync is { } onClose)
@@ -1935,7 +2421,13 @@ public sealed class AgentRuntimeManagerTests
                 _open.Remove(threadId);
             }
         }
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-        public Guid[] ClosedSnapshot() { lock (_sync) return Closed.ToArray(); }
+
+        public Guid[] ClosedSnapshot()
+        {
+            lock (_sync)
+                return Closed.ToArray();
+        }
     }
 }

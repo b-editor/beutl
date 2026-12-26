@@ -1,6 +1,5 @@
 ﻿using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-
 using Beutl.Embedding.MediaFoundation.Decoding;
 using Beutl.Media.Decoding;
 
@@ -20,7 +19,10 @@ public class MFReaderPastTheEndTests
     public void ReadVideo_PastTheEnd_ReturnsFalse_AndLaterReadsDecodeTheirFrames(int[] frames)
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "marker-bframes.mp4");
-        using MediaReader? reader = new MFDecoderInfo(new MFDecodingExtension()).Open(path, new MediaOptions(MediaMode.Video));
+        using MediaReader? reader = new MFDecoderInfo(new MFDecodingExtension()).Open(
+            path,
+            new MediaOptions(MediaMode.Video)
+        );
         Assert.That(reader, Is.TypeOf<MFReader>());
 
         Assert.Multiple(() =>

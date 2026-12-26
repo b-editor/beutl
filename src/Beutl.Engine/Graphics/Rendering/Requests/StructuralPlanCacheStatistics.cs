@@ -5,4 +5,5 @@ internal readonly record struct StructuralPlanCacheStatistics(
     long Misses,
     long Compilations,
     long Replacements,
-    int RetainedPlans);
+    int RetainedPlans
+);

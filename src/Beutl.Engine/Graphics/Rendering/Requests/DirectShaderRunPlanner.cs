@@ -8,7 +8,8 @@ internal readonly record struct DirectShaderRunPlan(
     Rect RequiredRegion,
     PixelRect OutputDeviceBounds,
     Rect RasterBounds,
-    float Density);
+    float Density
+);
 
 internal static class DirectShaderRunPlanner
 {
@@ -18,7 +19,8 @@ internal static class DirectShaderRunPlanner
         RecordedRenderGraph graph,
         RegionAnalysis regions,
         ImmediateCanvas destination,
-        out DirectShaderRunPlan plan)
+        out DirectShaderRunPlan plan
+    )
     {
         plan = default;
         RenderFragmentReference output = run.GetOutput(graph);
@@ -36,30 +38,26 @@ internal static class DirectShaderRunPlanner
         float requestedDensity = fragment.EffectiveScale.IsUnbounded
             ? destination.Density
             : fragment.EffectiveScale.Value;
-        float density = BufferDimensionBudget.EngineCeiling.ClampWorkingScale(
-            outputBounds,
-            requestedDensity);
+        float density = BufferDimensionBudget.EngineCeiling.ClampWorkingScale(outputBounds, requestedDensity);
         if (density != destination.Density)
             return false;
 
         PixelRect outputDeviceBounds = PixelRect.FromRect(requiredRegion, density);
         Rect rasterBounds = outputDeviceBounds.ToRect(density);
-        if (!ImmediateCanvas.CanDrawPixelAligned(
+        if (
+            !ImmediateCanvas.CanDrawPixelAligned(
                 rasterBounds,
                 density,
                 outputDeviceBounds.Size,
                 destination.Density,
-                destination.Transform))
+                destination.Transform
+            )
+        )
         {
             return false;
         }
 
-        plan = new DirectShaderRunPlan(
-            outputBounds,
-            requiredRegion,
-            outputDeviceBounds,
-            rasterBounds,
-            density);
+        plan = new DirectShaderRunPlan(outputBounds, requiredRegion, outputDeviceBounds, rasterBounds, density);
         return true;
     }
 }

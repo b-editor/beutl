@@ -7,10 +7,11 @@ namespace Beutl.Collections;
 public static class CoreListExtensions
 {
     public static IDisposable ForEachItem<T>(
-           this ICoreReadOnlyList<T> collection,
-           Action<T> added,
-           Action<T> removed,
-           Action reset)
+        this ICoreReadOnlyList<T> collection,
+        Action<T> added,
+        Action<T> removed,
+        Action reset
+    )
     {
         return collection.ForEachItem((_, i) => added(i), (_, i) => removed(i), reset);
     }
@@ -19,13 +20,12 @@ public static class CoreListExtensions
         this ICoreReadOnlyList<T> collection,
         Action<int, T> added,
         Action<int, T> removed,
-        Action reset)
+        Action reset
+    )
     {
-        NotifyCollectionChangedEventHandler handler = CreateItemHandler(
-            added,
-            removed,
-            reset,
-            () => AddItems(added, 0, (IList)collection));
+        NotifyCollectionChangedEventHandler handler = CreateItemHandler(added, removed, reset, () =>
+            AddItems(added, 0, (IList)collection)
+        );
         AddItems(added, 0, (IList)collection);
         return Subscribe(collection, handler);
     }
@@ -34,23 +34,23 @@ public static class CoreListExtensions
         this TCollection collection,
         Action<int, T> added,
         Action<int, T> removed,
-        Action reset)
+        Action reset
+    )
         where TCollection : IReadOnlyList<T>, INotifyCollectionChanged
     {
-        NotifyCollectionChangedEventHandler handler = CreateItemHandler(
-            added,
-            removed,
-            reset,
-            () => AddItems(added, 0, collection));
+        NotifyCollectionChangedEventHandler handler = CreateItemHandler(added, removed, reset, () =>
+            AddItems(added, 0, collection)
+        );
         AddItems(added, 0, collection);
         return Subscribe(collection, handler);
     }
 
     public static IDisposable TrackCollectionChanged<T>(
-           this ICoreReadOnlyList<T> collection,
-           Action<T> added,
-           Action<T> removed,
-           Action reset)
+        this ICoreReadOnlyList<T> collection,
+        Action<T> added,
+        Action<T> removed,
+        Action reset
+    )
     {
         return collection.TrackCollectionChanged((_, i) => added(i), (_, i) => removed(i), reset);
     }
@@ -59,13 +59,12 @@ public static class CoreListExtensions
         this ICoreReadOnlyList<T> collection,
         Action<int, T> added,
         Action<int, T> removed,
-        Action reset)
+        Action reset
+    )
     {
-        NotifyCollectionChangedEventHandler handler = CreateItemHandler(
-            added,
-            removed,
-            reset,
-            () => AddItems(added, 0, (IList)collection));
+        NotifyCollectionChangedEventHandler handler = CreateItemHandler(added, removed, reset, () =>
+            AddItems(added, 0, (IList)collection)
+        );
         return Subscribe(collection, handler);
     }
 
@@ -75,7 +74,8 @@ public static class CoreListExtensions
         Action<int, T> added,
         Action<int, T> removed,
         Action reset,
-        Action addAll)
+        Action addAll
+    )
     {
         return (_, e) =>
         {
@@ -130,7 +130,8 @@ public static class CoreListExtensions
 
     private static IDisposable Subscribe<TCollection>(
         TCollection collection,
-        NotifyCollectionChangedEventHandler handler)
+        NotifyCollectionChangedEventHandler handler
+    )
         where TCollection : INotifyCollectionChanged
     {
         collection.CollectionChanged += handler;

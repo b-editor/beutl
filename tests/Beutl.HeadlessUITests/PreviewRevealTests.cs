@@ -19,7 +19,12 @@ public sealed class PreviewRevealTests
     {
         var (_, _, editor) = await TestShell.OpenNewSceneAsync("preview-reveals", 320, 180);
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 720, Height = 480 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 720,
+            Height = 480,
+        };
         try
         {
             window.Show();
@@ -28,7 +33,8 @@ public sealed class PreviewRevealTests
 
             Border prompt = view.FindControl<Border>("effectComparisonPrompt")!;
             AssertComesAndGoes(prompt, shown => editor.Player.IsSelectingEffectForComparison.Value = shown);
-            RadioButton translate = view.GetVisualDescendants().OfType<RadioButton>()
+            RadioButton translate = view.GetVisualDescendants()
+                .OfType<RadioButton>()
                 .First(button => button.GroupName == "GizmoMode");
             AssertComesAndGoes((Visual)translate.Parent!, shown => editor.Player.IsCameraMode.Value = shown);
 
@@ -47,15 +53,25 @@ public sealed class PreviewRevealTests
                 show(true);
                 clock.Advance(FrameClock.Frame * 4);
                 AssertPartWay(visual, "in");
-                Assert.That(((TranslateTransform)visual.RenderTransform!).Y, Is.LessThan(-1), "It does not come from above.");
+                Assert.That(
+                    ((TranslateTransform)visual.RenderTransform!).Y,
+                    Is.LessThan(-1),
+                    "It does not come from above."
+                );
                 clock.Advance(UiMotion.Normal);
-                Assert.That((visual.IsVisible, visual.Opacity, visual.RenderTransform), Is.EqualTo((true, 1d, (ITransform?)null)));
+                Assert.That(
+                    (visual.IsVisible, visual.Opacity, visual.RenderTransform),
+                    Is.EqualTo((true, 1d, (ITransform?)null))
+                );
 
                 show(false);
                 clock.Advance(FrameClock.Frame * 4);
                 AssertPartWay(visual, "out");
                 clock.Advance(UiMotion.Fast);
-                Assert.That((visual.IsVisible, visual.Opacity, visual.RenderTransform), Is.EqualTo((false, 1d, (ITransform?)null)));
+                Assert.That(
+                    (visual.IsVisible, visual.Opacity, visual.RenderTransform),
+                    Is.EqualTo((false, 1d, (ITransform?)null))
+                );
             }
         }
         finally

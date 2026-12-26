@@ -7,8 +7,8 @@ public sealed class UpdateSplineEasingOperation(
     SplineEasing easing,
     string propertyPath,
     float newValue,
-    float oldValue)
-    : ChangeOperation, IPropertyPathProvider, IMergableChangeOperation
+    float oldValue
+) : ChangeOperation, IPropertyPathProvider, IMergableChangeOperation
 {
     public CoreObject? Parent { get; set; }
 

@@ -11,7 +11,17 @@ namespace Beutl.UnitTests.Serialization;
 [TestFixture]
 public class FileReferenceRoundTripTests
 {
-    private static readonly string[] s_names = ["a#b", "a?b", "50%20off", "a%41", "ア50%20off", "two words", "シーン", "シーン #1"];
+    private static readonly string[] s_names =
+    [
+        "a#b",
+        "a?b",
+        "50%20off",
+        "a%41",
+        "ア50%20off",
+        "two words",
+        "シーン",
+        "シーン #1",
+    ];
 
     private string _root = null!;
 
@@ -44,7 +54,11 @@ public class FileReferenceRoundTripTests
         JsonObject json = JsonNode.Parse(File.ReadAllText(element.Uri!.LocalPath))!.AsObject();
         var read = new Element();
 
-        CoreSerializer.PopulateFromJsonObject(read, json, new CoreSerializerOptions { BaseUri = new Uri(element.Uri.AbsoluteUri) });
+        CoreSerializer.PopulateFromJsonObject(
+            read,
+            json,
+            new CoreSerializerOptions { BaseUri = new Uri(element.Uri.AbsoluteUri) }
+        );
 
         Assert.That(ImagePath(read), Is.EqualTo(imagePath));
     }
@@ -84,11 +98,18 @@ public class FileReferenceRoundTripTests
         scene.Children.Add(new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = FileUri(elementPath) });
 
         JsonObject json = CoreSerializer.SerializeToJsonObject(
-            scene, new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects });
-        var read = (Scene)CoreSerializer.DeserializeFromJsonObject(json, typeof(Scene), new CoreSerializerOptions
-        {
-            Mode = CoreSerializationMode.Read | CoreSerializationMode.EmbedReferencedObjects
-        });
+            scene,
+            new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects }
+        );
+        var read = (Scene)
+            CoreSerializer.DeserializeFromJsonObject(
+                json,
+                typeof(Scene),
+                new CoreSerializerOptions
+                {
+                    Mode = CoreSerializationMode.Read | CoreSerializationMode.EmbedReferencedObjects,
+                }
+            );
 
         Assert.That(read.Children.Single().Uri!.LocalPath, Is.EqualTo(elementPath));
     }
@@ -102,7 +123,11 @@ public class FileReferenceRoundTripTests
         source.ReadFrom(FileUri(imagePath));
         var image = new SourceImage();
         image.Source.Value = source;
-        var element = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = FileUri(CreatePath(Path.Combine("clip", "clip.belm"))) };
+        var element = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(1) },
+            Uri = FileUri(CreatePath(Path.Combine("clip", "clip.belm"))),
+        };
         element.AddObject(image);
         return element;
     }
@@ -117,8 +142,8 @@ public class FileReferenceRoundTripTests
         return path;
     }
 
-    private static string ImagePath(Element element)
-        => element.Objects.OfType<SourceImage>().Single().Source.Value!.Uri.LocalPath;
+    private static string ImagePath(Element element) =>
+        element.Objects.OfType<SourceImage>().Single().Source.Value!.Uri.LocalPath;
 
     // As the editor makes the Uri of a file it opens or creates.
     private static Uri FileUri(string path) => UriHelper.CreateFromPath(path);

@@ -35,10 +35,7 @@ public class CubeFileTests
                 for (int x = 0; x < size; x++)
                 {
                     int index = x + y * size + z * size * size;
-                    data[index] = new Vector3(
-                        x / (float)(size - 1),
-                        y / (float)(size - 1),
-                        z / (float)(size - 1));
+                    data[index] = new Vector3(x / (float)(size - 1), y / (float)(size - 1), z / (float)(size - 1));
                 }
             }
         }
@@ -176,8 +173,16 @@ public class CubeFileTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(actual.X, Is.EqualTo(expected.X).Within(0.000001f), $"axis={axis}, value={value}, red");
-                    Assert.That(actual.Y, Is.EqualTo(expected.Y).Within(0.000001f), $"axis={axis}, value={value}, green");
-                    Assert.That(actual.Z, Is.EqualTo(expected.Z).Within(0.000001f), $"axis={axis}, value={value}, blue");
+                    Assert.That(
+                        actual.Y,
+                        Is.EqualTo(expected.Y).Within(0.000001f),
+                        $"axis={axis}, value={value}, green"
+                    );
+                    Assert.That(
+                        actual.Z,
+                        Is.EqualTo(expected.Z).Within(0.000001f),
+                        $"axis={axis}, value={value}, blue"
+                    );
                 });
             }
         }
@@ -210,7 +215,9 @@ public class CubeFileTests
     public void TrilinearInterplate_WeighsEachCornerByItsDistance()
     {
         // 51, 102 and 204 lie 0.2, 0.4 and 0.8 of the way along the axes of a 2x2x2 LUT.
-        const float x = 0.2f, y = 0.4f, z = 0.8f;
+        const float x = 0.2f,
+            y = 0.4f,
+            z = 0.8f;
 
         for (int corner = 0; corner < 8; corner++)
         {
@@ -226,9 +233,8 @@ public class CubeFileTests
                 Data = data,
             };
 
-            float expected = ((corner & 1) != 0 ? x : 1 - x)
-                * ((corner & 2) != 0 ? y : 1 - y)
-                * ((corner & 4) != 0 ? z : 1 - z);
+            float expected =
+                ((corner & 1) != 0 ? x : 1 - x) * ((corner & 2) != 0 ? y : 1 - y) * ((corner & 4) != 0 ? z : 1 - z);
             Vector3 actual = cube.TrilinearInterplate(51, 102, 204);
 
             Assert.That(Vector3.Distance(actual, new Vector3(expected)), Is.LessThan(0.00001f), $"corner={corner}");
@@ -238,8 +244,7 @@ public class CubeFileTests
     [Test]
     public void FromStream_Parses1DCubeHeader()
     {
-        const string content =
-            """
+        const string content = """
             TITLE "Test1D"
             LUT_1D_SIZE 4
             DOMAIN_MIN 0 0 0

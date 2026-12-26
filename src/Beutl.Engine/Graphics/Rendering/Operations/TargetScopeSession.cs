@@ -16,7 +16,8 @@ public sealed class TargetScopeSession
         RenderRequestPurpose purpose,
         RenderCallbackCanvas canvas,
         IReadOnlyList<RenderResourceBinding> resources,
-        Action<ImmediateCanvas> replayInput)
+        Action<ImmediateCanvas> replayInput
+    )
     {
         _outputBounds = outputBounds;
         _intent = intent;
@@ -28,24 +29,40 @@ public sealed class TargetScopeSession
 
     public Rect OutputBounds
     {
-        get { _canvas.Token.ThrowIfInactive(); return _outputBounds; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return _outputBounds;
+        }
     }
 
     public Rect RequiredRegion => _canvas.Placement.LogicalBounds;
 
     public RenderIntent Intent
     {
-        get { _canvas.Token.ThrowIfInactive(); return _intent; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return _intent;
+        }
     }
 
     public RenderRequestPurpose Purpose
     {
-        get { _canvas.Token.ThrowIfInactive(); return _purpose; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return _purpose;
+        }
     }
 
     public RenderCallbackCanvas Canvas
     {
-        get { _canvas.Token.ThrowIfInactive(); return _canvas; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return _canvas;
+        }
     }
 
     public void ReplayInput()

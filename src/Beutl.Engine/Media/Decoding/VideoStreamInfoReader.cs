@@ -14,15 +14,16 @@ internal sealed class VideoStreamInfoReader(MediaReader reader, VideoStreamInfo 
     public override bool HasAudio => reader.HasAudio;
     public override ProxyResolution? ProxyResolution => reader.ProxyResolution;
 
-    public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
-        => reader.ReadVideo(frame, out image);
+    public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image) =>
+        reader.ReadVideo(frame, out image);
 
-    public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
-        => reader.ReadAudio(start, length, out sound);
+    public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound) =>
+        reader.ReadAudio(start, length, out sound);
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) reader.Dispose();
+        if (disposing)
+            reader.Dispose();
         base.Dispose(disposing);
     }
 }

@@ -15,7 +15,10 @@ public sealed class AgentToolkitOptionalGroupsTests
         Assert.Multiple(() =>
         {
             Assert.That(byDefault, Is.Empty);
-            Assert.That(AgentToolkitOptionalGroups.FromConfig(config), Is.EquivalentTo(new[] { AgentToolkitOptionalGroups.FilmCraft }));
+            Assert.That(
+                AgentToolkitOptionalGroups.FromConfig(config),
+                Is.EquivalentTo(new[] { AgentToolkitOptionalGroups.FilmCraft })
+            );
         });
     }
 
@@ -36,7 +39,10 @@ public sealed class AgentToolkitOptionalGroupsTests
         {
             Assert.That(groups, Is.EquivalentTo(new[] { AgentToolkitOptionalGroups.FilmCraft, "another" }));
             Assert.That(AgentToolkitOptionalGroups.Format(groups), Is.EqualTo("another,film-craft"));
-            Assert.That(AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.Format(groups)), Is.EquivalentTo(groups));
+            Assert.That(
+                AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.Format(groups)),
+                Is.EquivalentTo(groups)
+            );
         });
     }
 }

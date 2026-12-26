@@ -88,13 +88,21 @@ public sealed class BackgroundCefInstallPolicyTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(returnedAtOnce, Is.True, "The drawing thread did not wait for the download, which is still held back.");
+            Assert.That(
+                returnedAtOnce,
+                Is.True,
+                "The drawing thread did not wait for the download, which is still held back."
+            );
             Assert.That(returnedAtOnce && call.Result, Is.False);
             Assert.That(installed.IsCompleted, Is.False);
             Assert.That(failure, Is.EqualTo(CefInstallResult.DownloadingMessage));
             Assert.That(whileDownloading.State, Is.EqualTo(RuntimeComponentState.Installing));
             Assert.That(second, Is.False);
-            Assert.That(secondFailure, Is.EqualTo(failure), "A page that asks again is told the same, so the log says it once.");
+            Assert.That(
+                secondFailure,
+                Is.EqualTo(failure),
+                "A page that asks again is told the same, so the log says it once."
+            );
         }
 
         release.SetResult();
@@ -129,9 +137,16 @@ public sealed class BackgroundCefInstallPolicyTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(first, Is.EqualTo(new CefInstallResult(false, CefInstallResult.DownloadingMessage, Installing: true)));
+            Assert.That(
+                first,
+                Is.EqualTo(new CefInstallResult(false, CefInstallResult.DownloadingMessage, Installing: true))
+            );
             Assert.That(second, Is.EqualTo(first), "A page that asks again while it runs is told the same.");
-            Assert.That(after, Is.EqualTo(new CefInstallResult(true, null)), "Once it is installed, nothing is being downloaded.");
+            Assert.That(
+                after,
+                Is.EqualTo(new CefInstallResult(true, null)),
+                "Once it is installed, nothing is being downloaded."
+            );
         }
     }
 
@@ -149,9 +164,17 @@ public sealed class BackgroundCefInstallPolicyTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(failed.Installed, Is.False);
-            Assert.That(failed.Installing, Is.False, "A download that failed is a failure, which the page reports as one.");
+            Assert.That(
+                failed.Installing,
+                Is.False,
+                "A download that failed is a failure, which the page reports as one."
+            );
             Assert.That(failed.Failure, Does.Contain("could not be downloaded").And.Contain("503"));
-            Assert.That(again, Is.EqualTo(new CefInstallResult(false, CefInstallResult.DownloadingMessage, Installing: true)), "Tried again, it is under way again.");
+            Assert.That(
+                again,
+                Is.EqualTo(new CefInstallResult(false, CefInstallResult.DownloadingMessage, Installing: true)),
+                "Tried again, it is under way again."
+            );
         }
     }
 
@@ -198,8 +221,12 @@ public sealed class BackgroundCefInstallPolicyTests
         {
             using var process = new HtmlWorkerProcess(static () => null, AppContext.BaseDirectory);
             var provider = new CefHtmlPageProvider(policy, new HtmlWorkerClient(process));
-            return Assert.Throws<HtmlPageException>(() => provider.Open(
-                new HtmlPageRequest(CefTestEnvironment.PageFolder("seek-box"), "index.html", 400, 200, 1f), CancellationToken.None));
+            return Assert.Throws<HtmlPageException>(() =>
+                provider.Open(
+                    new HtmlPageRequest(CefTestEnvironment.PageFolder("seek-box"), "index.html", 400, 200, 1f),
+                    CancellationToken.None
+                )
+            );
         }
     }
 
@@ -226,7 +253,11 @@ public sealed class BackgroundCefInstallPolicyTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(waitedWhileDownloading, Is.True, "The render did not go on before the download ended.");
-            Assert.That(policy.TryEnsureInstalled(CancellationToken.None, out _), Is.True, "CEF is there when the wait ends.");
+            Assert.That(
+                policy.TryEnsureInstalled(CancellationToken.None, out _),
+                Is.True,
+                "CEF is there when the wait ends."
+            );
         }
     }
 
@@ -242,7 +273,10 @@ public sealed class BackgroundCefInstallPolicyTests
         // A second home: the same build downloaded for a page that nothing waits for.
         string otherHome = Path.Combine(_home, "preview");
         Directory.CreateDirectory(otherHome);
-        RuntimeComponentInstaller previewOnly = CreateInstaller(new FakeServer(_ => FakeServer.Ok(_build.Archive)), otherHome);
+        RuntimeComponentInstaller previewOnly = CreateInstaller(
+            new FakeServer(_ => FakeServer.Ok(_build.Archive)),
+            otherHome
+        );
         Task installed = WhenInstalled(previewOnly);
         var previewPolicy = new BackgroundCefInstallPolicy(previewOnly);
         previewPolicy.TryEnsureInstalled(CancellationToken.None, out _);
@@ -252,7 +286,11 @@ public sealed class BackgroundCefInstallPolicyTests
         {
             Assert.That(summary, Does.Contain("downloaded").And.Contain("MB"));
             Assert.That(again, Is.Null, "It is said once.");
-            Assert.That(previewPolicy.TakeInstallSummary(), Is.Null, "A download that nothing waited for is not a reason for a render to say it took long.");
+            Assert.That(
+                previewPolicy.TakeInstallSummary(),
+                Is.Null,
+                "A download that nothing waited for is not a reason for a render to say it took long."
+            );
         }
     }
 
@@ -270,15 +308,20 @@ public sealed class BackgroundCefInstallPolicyTests
         {
             Assert.That(page, Is.False);
             Assert.That(failure, Does.Contain(CefInstallation.OverrideVariable));
-            Assert.That(service.Status.State, Is.EqualTo(RuntimeComponentState.Idle), "Nothing was downloaded, so there is nothing to show.");
+            Assert.That(
+                service.Status.State,
+                Is.EqualTo(RuntimeComponentState.Idle),
+                "Nothing was downloaded, so there is nothing to show."
+            );
         }
     }
 
     [Test]
     public async Task An_installed_build_is_used_without_any_download()
     {
-        await new BackgroundCefInstallPolicy(CreateInstaller(new FakeServer(_ => FakeServer.Ok(_build.Archive))))
-            .WaitForInstallAsync(CancellationToken.None);
+        await new BackgroundCefInstallPolicy(
+            CreateInstaller(new FakeServer(_ => FakeServer.Ok(_build.Archive)))
+        ).WaitForInstallAsync(CancellationToken.None);
 
         RuntimeComponentInstaller service = CreateInstaller(Untouched());
         var policy = new BackgroundCefInstallPolicy(service);

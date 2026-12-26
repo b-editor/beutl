@@ -123,7 +123,8 @@ public class HdrBitmapViewNativeControlTests
     private static Ref<BtlBitmap> NewSource()
     {
         return Ref<BtlBitmap>.Create(
-            new BtlBitmap(4, 4, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb));
+            new BtlBitmap(4, 4, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb)
+        );
     }
 
     private static void RunOnMacOS(Action test)

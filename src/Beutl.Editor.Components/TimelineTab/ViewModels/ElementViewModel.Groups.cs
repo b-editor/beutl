@@ -73,24 +73,46 @@ public sealed partial class ElementViewModel
     private void InitializeGroupDisplay()
     {
         ShownTail = Tail.CombineLatest(IsDragged, (tail, dragged) => dragged ? null : tail)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         IsTail = ShownTail.Select(tail => tail is not null).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         IsFolded = Fold.Select(fold => fold is not null).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        HatchedParts = TimeOutsideGroup.CombineLatest(ShownTail, (parts, tail) => tail?.Parts ?? parts)
-            .ToReadOnlyReactivePropertySlim([]).DisposeWith(_disposables);
-        HatchingToolTip = ShownTail.CombineLatest(Model.Name.GetObservable(), (tail, _) => tail is null ? Strings.Group_TimeOutside : DescribeTail(tail))
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        ViewHeight = Timeline.LayerRowHeight.CombineLatest(Fold, ShownTail, GetHeight)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        ContentMargin = Group.CombineLatest(Fold, Timeline.LayerRowHeight, (group, fold, row) =>
-                new Thickness(group is null ? 0 : FoldButtonWidth, fold is null ? 0 : (row - 2 - ContentHeight) / 2, 0, 0))
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        FoldButtonMargin = Timeline.LayerRowHeight.Select(row => new Thickness(2, (row - 4 - FoldButtonHeight) / 2, 0, 0))
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        HatchedParts = TimeOutsideGroup
+            .CombineLatest(ShownTail, (parts, tail) => tail?.Parts ?? parts)
+            .ToReadOnlyReactivePropertySlim([])
+            .DisposeWith(_disposables);
+        HatchingToolTip = ShownTail
+            .CombineLatest(Model.Name.GetObservable(), (tail, _) =>
+                tail is null ? Strings.Group_TimeOutside : DescribeTail(tail)
+            )
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        ViewHeight = Timeline
+            .LayerRowHeight.CombineLatest(Fold, ShownTail, GetHeight)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        ContentMargin = Group
+            .CombineLatest(Fold, Timeline.LayerRowHeight, (group, fold, row) =>
+                new Thickness(
+                    group is null ? 0 : FoldButtonWidth,
+                    fold is null ? 0 : (row - 2 - ContentHeight) / 2,
+                    0,
+                    0
+                )
+            )
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        FoldButtonMargin = Timeline
+            .LayerRowHeight.Select(row => new Thickness(2, (row - 4 - FoldButtonHeight) / 2, 0, 0))
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         KeyFrameMarksMargin = Fold.Select(fold => new Thickness(-1, 0, -1, fold is null ? 0 : GetFoldedHeight(fold)))
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        MiniatureTop = Timeline.LayerRowHeight.Select(row => row - 5)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        MiniatureTop = Timeline
+            .LayerRowHeight.Select(row => row - 5)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         Fold.DisposeWith(_disposables);
         Tail.DisposeWith(_disposables);
         IsFoldedAway.DisposeWith(_disposables);
@@ -98,11 +120,16 @@ public sealed partial class ElementViewModel
         IsDragged.DisposeWith(_disposables);
 
         IsGroup = Group.Select(group => group is not null).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        ShowsFlowInputWarning = _flowInputWarning.CombineLatest(Group,
-                (warning, group) => !string.IsNullOrEmpty(warning) && group is not { ShowsDropRow: true })
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        IsNameOnHatching = TimeOutsideGroup.Select(parts => parts is [{ Start: 0 }, ..])
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        ShowsFlowInputWarning = _flowInputWarning
+            .CombineLatest(Group, (warning, group) =>
+                !string.IsNullOrEmpty(warning) && group is not { ShowsDropRow: true }
+            )
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        IsNameOnHatching = TimeOutsideGroup
+            .Select(parts => parts is [{ Start: 0 }, ..])
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         Group.DisposeWith(_disposables);
         TimeOutsideGroup.DisposeWith(_disposables);
         IsGroupHighlighted.DisposeWith(_disposables);
@@ -124,35 +151,41 @@ public sealed partial class ElementViewModel
     internal void ToggleFold() => Timeline.ToggleFold(Model);
 
     // The top of the element where the timeline shows it.
-    internal double GetTop() => Tail.Value is { } tail
-        ? Timeline.CalculateLayerTop(tail.Group.ZIndex.Value) + TailOffset
-        : Timeline.CalculateLayerTop(Model.ZIndex.Value);
+    internal double GetTop() =>
+        Tail.Value is { } tail
+            ? Timeline.CalculateLayerTop(tail.Group.ZIndex.Value) + TailOffset
+            : Timeline.CalculateLayerTop(Model.ZIndex.Value);
 
     // The distance from the top of the bar that the element shows beside.
     internal double TailOffset => Tail.Value is { } tail ? GetTailOffset(tail, Timeline.LayerRowHeight.Value) : 0;
 
     internal double GetHeight() => GetHeight(Timeline.LayerRowHeight.Value, Fold.Value, Tail.Value);
 
-    private static double GetHeight(double row, FoldedGroup? fold, FoldedTail? tail)
-        => tail is not null ? TailHeight : row + (fold is null ? 0 : GetFoldedHeight(fold));
+    private static double GetHeight(double row, FoldedGroup? fold, FoldedTail? tail) =>
+        tail is not null ? TailHeight : row + (fold is null ? 0 : GetFoldedHeight(fold));
 
     // The row where a drag has the element. One beside a folded group is on the row of the bar, which is not its own: it goes
     // to another row only once it leaves that one, as low as it is there.
     internal int GetShownLayer(bool addHeaders = true)
     {
-        if (Tail.Value?.Group.ZIndex.Value is not { } bar) return Timeline.ToLayerNumber(Margin.Value, addHeaders);
-        if (Timeline.ToLayerNumber(Margin.Value.Top + (TailHeight / 2), addHeaders: false) == bar) return Model.ZIndex.Value;
+        if (Tail.Value?.Group.ZIndex.Value is not { } bar)
+            return Timeline.ToLayerNumber(Margin.Value, addHeaders);
+        if (Timeline.ToLayerNumber(Margin.Value.Top + (TailHeight / 2), addHeaders: false) == bar)
+            return Model.ZIndex.Value;
 
         int layer = Timeline.ToLayerNumber(Margin.Value, addHeaders);
         return layer == bar ? Model.ZIndex.Value : layer;
     }
 
-    private IObservable<double> ObserveTop(int layer, FoldedTail? tail) => tail is null
-        ? Timeline.GetTrackedLayerTopObservable(layer)
-        : Timeline.GetTrackedLayerTopObservable(tail.Group.ZIndex.GetObservable())
-            .CombineLatest(Timeline.LayerRowHeight, (top, row) => top + GetTailOffset(tail, row));
+    private IObservable<double> ObserveTop(int layer, FoldedTail? tail) =>
+        tail is null
+            ? Timeline.GetTrackedLayerTopObservable(layer)
+            : Timeline
+                .GetTrackedLayerTopObservable(tail.Group.ZIndex.GetObservable())
+                .CombineLatest(Timeline.LayerRowHeight, (top, row) => top + GetTailOffset(tail, row));
 
-    private static double GetTailOffset(FoldedTail tail, double row) => row - 2 + (tail.Line * TimelineTabViewModel.FoldedLineHeight);
+    private static double GetTailOffset(FoldedTail tail, double row) =>
+        row - 2 + (tail.Line * TimelineTabViewModel.FoldedLineHeight);
 
     private string DescribeTail(FoldedTail tail)
     {
@@ -160,8 +193,10 @@ public sealed partial class ElementViewModel
         foreach ((double start, double end) in tail.Parts)
         {
             // One between two groups starts and ends with neither end of the element.
-            if (start == 0) Add(Strings.Group_StartsEarlier, end - start);
-            else if (end == 1) Add(Strings.Group_LastsLonger, end - start);
+            if (start == 0)
+                Add(Strings.Group_StartsEarlier, end - start);
+            else if (end == 1)
+                Add(Strings.Group_LastsLonger, end - start);
         }
 
         texts.Add(Strings.Group_NothingAppliesOutside);
@@ -178,13 +213,16 @@ public sealed partial class ElementViewModel
     {
         GroupBoxLayout? box = layout.Boxes.TryGetValue(Model, out GroupBoxLayout found) ? found : null;
         Group.Value = box;
-        GroupIcon.Value = box is null ? null : ElementKind.GetGroupIcon(Model.Objects.LastOrDefault(obj => obj is IFlowOperator));
+        GroupIcon.Value = box is null
+            ? null
+            : ElementKind.GetGroupIcon(Model.Objects.LastOrDefault(obj => obj is IFlowOperator));
         Fold.Value = folding.Groups.GetValueOrDefault(Model);
         Tail.Value = folding.Tails.GetValueOrDefault(Model);
         IsFoldedAway.Value = folding.Hides(Model) && Tail.Value is null;
         Scope.ShowRows(Fold.Value is not null || folding.Hides(Model) ? 0 : box?.Rows);
 
         (double Start, double End)[] parts = layout.TimeOutside.GetValueOrDefault(Model) ?? [];
-        if (!parts.AsSpan().SequenceEqual(TimeOutsideGroup.Value)) TimeOutsideGroup.Value = parts;
+        if (!parts.AsSpan().SequenceEqual(TimeOutsideGroup.Value))
+            TimeOutsideGroup.Value = parts;
     }
 }

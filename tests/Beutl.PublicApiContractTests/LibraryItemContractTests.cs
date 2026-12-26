@@ -19,7 +19,8 @@ public sealed class LibraryItemContractTests
             "Glow",
             "Configured blur",
             id,
-            () => new Blur { Sigma = { Value = new Size(8, 8) } });
+            () => new Blur { Sigma = { Value = new Size(8, 8) } }
+        );
         var changes = 0;
         library.ItemsChanged += (_, _) => changes++;
 
@@ -30,8 +31,10 @@ public sealed class LibraryItemContractTests
             Assert.That(library.FindItem(id), Is.SameAs(item));
             Assert.That(changes, Is.EqualTo(1));
             Assert.That(((Blur)library.CreateInstance(id, typeof(Blur))).Sigma.Value, Is.EqualTo(new Size(8, 8)));
-            Assert.That(((Blur)LibraryItemFactory.CreateInstance(library, id, typeof(Blur))).Sigma.Value,
-                Is.EqualTo(new Size(8, 8)));
+            Assert.That(
+                ((Blur)LibraryItemFactory.CreateInstance(library, id, typeof(Blur))).Sigma.Value,
+                Is.EqualTo(new Size(8, 8))
+            );
         }
 
         var replacement = new SingleTypeLibraryItem(
@@ -40,7 +43,8 @@ public sealed class LibraryItemContractTests
             "Glow wide",
             description: null,
             id,
-            () => new Blur { Sigma = { Value = new Size(16, 16) } });
+            () => new Blur { Sigma = { Value = new Size(16, 16) } }
+        );
         registration.Replace([replacement]);
 
         using (Assert.EnterMultipleScope())
@@ -66,13 +70,15 @@ public sealed class LibraryItemContractTests
         using var library = new LibraryService();
         const string id = "Example.Package:Grouped";
         LibraryItemRegistration registration = library.RegisterItems([
-            new GroupLibraryItem("Glow collection", null, "Example.Package.Effects")
-                .AddGroup("Glow category", null, "Example.Package.Glow", group => group.AddConfigured(
-                    id,
-                    KnownLibraryItemFormats.FilterEffect,
-                    typeof(Blur),
-                    "Grouped glow",
-                    () => new Blur { Sigma = { Value = new Size(12, 9) } })),
+            new GroupLibraryItem("Glow collection", null, "Example.Package.Effects").AddGroup(
+                "Glow category",
+                null,
+                "Example.Package.Glow",
+                group =>
+                    group.AddConfigured(id, KnownLibraryItemFormats.FilterEffect, typeof(Blur), "Grouped glow", () =>
+                        new Blur { Sigma = { Value = new Size(12, 9) } }
+                    )
+            ),
         ]);
 
         using (Assert.EnterMultipleScope())
@@ -98,8 +104,15 @@ public sealed class LibraryItemContractTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(typeof(SingleTypeLibraryItem)
-                .GetConstructor([typeof(string), typeof(Type), typeof(string), typeof(string)]), Is.Not.Null);
+            Assert.That(
+                typeof(SingleTypeLibraryItem).GetConstructor([
+                    typeof(string),
+                    typeof(Type),
+                    typeof(string),
+                    typeof(string),
+                ]),
+                Is.Not.Null
+            );
             Assert.That(item.Id, Is.Null);
             Assert.That(item.IsConfigured, Is.False);
             Assert.That(item.CreateInstance(), Is.TypeOf<Blur>());

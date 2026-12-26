@@ -1,13 +1,11 @@
 ﻿using System.Runtime.CompilerServices;
 using System.Text;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
-
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Input;
 
@@ -17,7 +15,7 @@ internal enum ContextMenuEntryKind
 {
     Item,
     SubMenu,
-    Separator
+    Separator,
 }
 
 // One menu item as a native menu sees it. Its values are read from the item on demand, so that a binding
@@ -41,41 +39,45 @@ internal sealed class ContextMenuEntry
 
     public bool IsEnabled => Source.IsEffectivelyEnabled;
 
-    public string Title => Source switch
-    {
-        FAMenuFlyoutItem item => item.Text ?? string.Empty,
-        FAMenuFlyoutSubItem item => item.Text ?? string.Empty,
-        MenuItem item => GetHeaderText(item) ?? string.Empty,
-        FACommandBarButton button => button.Label ?? string.Empty,
-        FACommandBarToggleButton button => button.Label ?? string.Empty,
-        _ => string.Empty
-    };
+    public string Title =>
+        Source switch
+        {
+            FAMenuFlyoutItem item => item.Text ?? string.Empty,
+            FAMenuFlyoutSubItem item => item.Text ?? string.Empty,
+            MenuItem item => GetHeaderText(item) ?? string.Empty,
+            FACommandBarButton button => button.Label ?? string.Empty,
+            FACommandBarToggleButton button => button.Label ?? string.Empty,
+            _ => string.Empty,
+        };
 
-    public bool IsChecked => Source switch
-    {
-        FAToggleMenuFlyoutItem item => item.IsChecked,
-        FARadioMenuFlyoutItem item => item.IsChecked,
-        MenuItem { ToggleType: not MenuItemToggleType.None } item => item.IsChecked,
-        FACommandBarToggleButton button => button.IsChecked == true,
-        _ => false
-    };
+    public bool IsChecked =>
+        Source switch
+        {
+            FAToggleMenuFlyoutItem item => item.IsChecked,
+            FARadioMenuFlyoutItem item => item.IsChecked,
+            MenuItem { ToggleType: not MenuItemToggleType.None } item => item.IsChecked,
+            FACommandBarToggleButton button => button.IsChecked == true,
+            _ => false,
+        };
 
-    public KeyGesture? Gesture => Source switch
-    {
-        FAMenuFlyoutItem item => item.InputGesture,
-        MenuItem item => item.InputGesture,
-        Button button => GetGesture(button),
-        _ => null
-    };
+    public KeyGesture? Gesture =>
+        Source switch
+        {
+            FAMenuFlyoutItem item => item.InputGesture,
+            MenuItem item => item.InputGesture,
+            Button button => GetGesture(button),
+            _ => null,
+        };
 
-    public FAIconSource? Icon => Source switch
-    {
-        FAMenuFlyoutItem item => item.IconSource,
-        FAMenuFlyoutSubItem item => item.IconSource,
-        FACommandBarButton button => button.IconSource,
-        FACommandBarToggleButton button => button.IconSource,
-        _ => null
-    };
+    public FAIconSource? Icon =>
+        Source switch
+        {
+            FAMenuFlyoutItem item => item.IconSource,
+            FAMenuFlyoutSubItem item => item.IconSource,
+            FACommandBarButton button => button.IconSource,
+            FACommandBarToggleButton button => button.IconSource,
+            _ => null,
+        };
 
     public static bool IsTracked(AvaloniaProperty property) =>
         property == Visual.IsVisibleProperty
@@ -95,8 +97,7 @@ internal sealed class ContextMenuEntry
         var entries = new ContextMenuEntry[presenter.ItemCount];
         for (int i = 0; i < entries.Length; i++)
         {
-            if (presenter.ContainerFromIndex(i) is not { } container
-                || TryRead(container) is not { } entry)
+            if (presenter.ContainerFromIndex(i) is not { } container || TryRead(container) is not { } entry)
             {
                 return null;
             }
@@ -112,7 +113,8 @@ internal sealed class ContextMenuEntry
         var entries = new List<ContextMenuEntry>();
         foreach (IFACommandBarElement command in flyout.PrimaryCommands)
         {
-            if (TryRead(command) is not { } entry) return null;
+            if (TryRead(command) is not { } entry)
+                return null;
             entries.Add(entry);
         }
 
@@ -121,7 +123,8 @@ internal sealed class ContextMenuEntry
 
         foreach (IFACommandBarElement command in flyout.SecondaryCommands)
         {
-            if (TryRead(command) is not { } entry) return null;
+            if (TryRead(command) is not { } entry)
+                return null;
             entries.Add(entry);
         }
 
@@ -152,13 +155,14 @@ internal sealed class ContextMenuEntry
         }
     }
 
-    private static ContextMenuEntry? TryRead(IFACommandBarElement command) => command switch
-    {
-        FACommandBarSeparator separator => new ContextMenuEntry(separator, ContextMenuEntryKind.Separator, []),
-        FACommandBarButton { Flyout: null } button => new ContextMenuEntry(button, ContextMenuEntryKind.Item, []),
-        FACommandBarToggleButton button => new ContextMenuEntry(button, ContextMenuEntryKind.Item, []),
-        _ => null
-    };
+    private static ContextMenuEntry? TryRead(IFACommandBarElement command) =>
+        command switch
+        {
+            FACommandBarSeparator separator => new ContextMenuEntry(separator, ContextMenuEntryKind.Separator, []),
+            FACommandBarButton { Flyout: null } button => new ContextMenuEntry(button, ContextMenuEntryKind.Item, []),
+            FACommandBarToggleButton button => new ContextMenuEntry(button, ContextMenuEntryKind.Item, []),
+            _ => null,
+        };
 
     private static ContextMenuEntry? TryRead(Control control)
     {
@@ -216,7 +220,8 @@ internal sealed class ContextMenuEntry
 
     // FluentAvalonia's standard commands name Ctrl on every platform.
     private static KeyGesture? GetGesture(Button button) =>
-        button is { Command: FAStandardUICommand, HotKey: { } gesture } && gesture.KeyModifiers.HasFlag(KeyModifiers.Control)
+        button is { Command: FAStandardUICommand, HotKey: { } gesture }
+        && gesture.KeyModifiers.HasFlag(KeyModifiers.Control)
             ? new KeyGesture(gesture.Key, (gesture.KeyModifiers & ~KeyModifiers.Control) | KeyModifiers.Meta)
             : button.HotKey;
 
@@ -225,12 +230,14 @@ internal sealed class ContextMenuEntry
     // A menu item's header marks its access key with an underscore, and a doubled one stands for itself.
     private static string RemoveAccessKeys(string text)
     {
-        if (!text.Contains('_')) return text;
+        if (!text.Contains('_'))
+            return text;
 
         var builder = new StringBuilder(text.Length);
         for (int i = 0; i < text.Length; i++)
         {
-            if (text[i] == '_' && i + 1 < text.Length) i++;
+            if (text[i] == '_' && i + 1 < text.Length)
+                i++;
             builder.Append(text[i]);
         }
 

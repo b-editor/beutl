@@ -12,7 +12,10 @@ public sealed class DeserializationIncidentsTests
         using DeserializationIncidents.Capture incidents = DeserializationIncidents.BeginCapture();
 
         ICoreSerializable? fallback = FallbackDeserializationHelper.TryCreateFallback(
-            typeof(Transform), null, new JsonObject());
+            typeof(Transform),
+            null,
+            new JsonObject()
+        );
 
         Assert.Multiple(() =>
         {
@@ -27,7 +30,10 @@ public sealed class DeserializationIncidentsTests
         using DeserializationIncidents.Capture incidents = DeserializationIncidents.BeginCapture();
 
         ICoreSerializable? fallback = FallbackDeserializationHelper.TryCreateFallback(
-            typeof(CoreObject), null, new JsonObject());
+            typeof(CoreObject),
+            null,
+            new JsonObject()
+        );
 
         Assert.Multiple(() =>
         {

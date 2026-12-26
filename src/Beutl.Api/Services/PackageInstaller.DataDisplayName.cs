@@ -22,9 +22,13 @@ public partial class PackageInstaller
         {
             string fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
             string? parent = Path.GetDirectoryName(fullPath);
-            if (parent is null
-                || (!IsSameDirectory(parent, BeutlEnvironment.GetTemplatesDirectoryPath())
-                    && !IsSameDirectory(parent, BeutlEnvironment.GetMaterialsDirectoryPath())))
+            if (
+                parent is null
+                || (
+                    !IsSameDirectory(parent, BeutlEnvironment.GetTemplatesDirectoryPath())
+                    && !IsSameDirectory(parent, BeutlEnvironment.GetMaterialsDirectoryPath())
+                )
+            )
             {
                 return null;
             }
@@ -54,6 +58,7 @@ public partial class PackageInstaller
         return string.Equals(
             left,
             Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
-            OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+            OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase
+        );
     }
 }

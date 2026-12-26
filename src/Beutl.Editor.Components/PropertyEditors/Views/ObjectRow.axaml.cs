@@ -18,7 +18,8 @@ public sealed partial class ObjectRow : PresenterListItemEditor
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (DataContext is PropertyEditorViewModel viewModel) viewModel.TellsType = false;
+        if (DataContext is PropertyEditorViewModel viewModel)
+            viewModel.TellsType = false;
     }
 
     private void SelectClick(object? sender, RoutedEventArgs e)

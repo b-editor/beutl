@@ -18,33 +18,35 @@ public sealed class InformationPageViewModel : IDisposable
     {
         AutoDownloadUpdates = SettingBinding.Bind(updateConfig.AutoDownload, _disposables);
 
-        RenderThread.Dispatcher.Dispatch(() =>
-        {
-            if (!Design.IsDesignMode)
+        RenderThread.Dispatcher.Dispatch(
+            () =>
             {
-                GraphicsContextFactory.GetOrCreateShared();
-
-                var devices = GraphicsContextFactory.GetAvailableDevices();
-                AvailableGpus.Value = devices
-                    .Select(d => $"{d.Name} ({d.DeviceType})")
-                    .ToArray();
-
-                if (GraphicsContextFactory.GetSelectedDevice() is { } selectedDevice)
+                if (!Design.IsDesignMode)
                 {
-                    SelectedGpu.Value = $"{selectedDevice.Name} ({selectedDevice.DeviceType})";
+                    GraphicsContextFactory.GetOrCreateShared();
 
-                    VulkanVersion.Value = selectedDevice.ApiVersion;
+                    var devices = GraphicsContextFactory.GetAvailableDevices();
+                    AvailableGpus.Value = devices.Select(d => $"{d.Name} ({d.DeviceType})").ToArray();
 
-                    AvailableMemory.Value = $"Total: {selectedDevice.TotalMemoryMB:N0} MB";
+                    if (GraphicsContextFactory.GetSelectedDevice() is { } selectedDevice)
+                    {
+                        SelectedGpu.Value = $"{selectedDevice.Name} ({selectedDevice.DeviceType})";
+
+                        VulkanVersion.Value = selectedDevice.ApiVersion;
+
+                        AvailableMemory.Value = $"Total: {selectedDevice.TotalMemoryMB:N0} MB";
+                    }
+
+                    EnabledExtensions.Value = [.. GraphicsContextFactory.GetEnabledExtensions()];
                 }
+            },
+            DispatchPriority.Low
+        );
 
-                EnabledExtensions.Value = [.. GraphicsContextFactory.GetEnabledExtensions()];
-            }
-        }, DispatchPriority.Low);
-
-        BuildMetadata = typeof(InformationPageViewModel).Assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-            ?.InformationalVersion ?? "Unknown";
+        BuildMetadata = typeof(InformationPageViewModel)
+            .Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion
+            ?? "Unknown";
     }
 
     public string CurrentVersion { get; } = BeutlApplication.Version;

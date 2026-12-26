@@ -16,15 +16,34 @@ namespace Beutl.HeadlessUITests;
 internal static class AgentHostTestHelpers
 {
     // A host that registers itself in directory, on firstPort or else on a free port.
-    public static AgentHostEndpoint CreateHost(EditorService editor, string directory, string token, int? firstPort = null)
-        => new(new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editor, firstPort ?? AvailablePort(), token,
-            registryDirectory: directory);
+    public static AgentHostEndpoint CreateHost(
+        EditorService editor,
+        string directory,
+        string token,
+        int? firstPort = null
+    ) =>
+        new(
+            new ProjectService(
+                new Beutl.Configuration.ViewConfig(),
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            editor,
+            firstPort ?? AvailablePort(),
+            token,
+            registryDirectory: directory
+        );
 
-    public static Task<McpClient> ConnectAsync(AgentHostEndpoint host, Guid? agentThreadId = null)
-        => ConnectAsync(host.EndpointUri!, host.Token, agentThreadId);
+    public static Task<McpClient> ConnectAsync(AgentHostEndpoint host, Guid? agentThreadId = null) =>
+        ConnectAsync(host.EndpointUri!, host.Token, agentThreadId);
 
     public static async Task<McpClient> ConnectAsync(
-        Uri endpoint, string token, Guid? agentThreadId = null, IReadOnlyDictionary<string, string>? extraHeaders = null)
+        Uri endpoint,
+        string token,
+        Guid? agentThreadId = null,
+        IReadOnlyDictionary<string, string>? extraHeaders = null
+    )
     {
         var headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + token };
         if (agentThreadId is { } threadId)
@@ -35,12 +54,16 @@ internal static class AgentHostTestHelpers
                 headers[name] = value;
         }
 
-        return await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
-        {
-            Endpoint = endpoint,
-            TransportMode = HttpTransportMode.StreamableHttp,
-            AdditionalHeaders = headers
-        }));
+        return await McpClient.CreateAsync(
+            new HttpClientTransport(
+                new HttpClientTransportOptions
+                {
+                    Endpoint = endpoint,
+                    TransportMode = HttpTransportMode.StreamableHttp,
+                    AdditionalHeaders = headers,
+                }
+            )
+        );
     }
 
     public static int AvailablePort()
@@ -58,15 +81,16 @@ internal static class AgentHostTestHelpers
             listener.Start();
             return true;
         }
-        catch (SocketException ex) when (ex.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied)
+        catch (SocketException ex)
+            when (ex.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied)
         {
             return false;
         }
     }
 
     // The JSON envelope a tool call returned in its first text block.
-    public static JsonObject Payload(CallToolResult result)
-        => JsonNode.Parse(result.Content.OfType<TextContentBlock>().First().Text)!.AsObject();
+    public static JsonObject Payload(CallToolResult result) =>
+        JsonNode.Parse(result.Content.OfType<TextContentBlock>().First().Text)!.AsObject();
 
     // Asserts that the tool call succeeded and returns its value.
     public static JsonObject Success(CallToolResult result)
@@ -97,7 +121,7 @@ internal static class AgentHostTestHelpers
             Name = { Value = name },
             Uri = new Uri(Path.Combine(directory, name + ".scene")),
             Duration = { Value = MediaTime.FromSeconds(1) },
-            FrameSize = { Value = new PixelSize(640, 480) }
+            FrameSize = { Value = new PixelSize(640, 480) },
         };
         editor.ActivateTabItem(scene);
         Assert.That(editor.SelectedTabItem.Value, Is.Not.Null);

@@ -19,30 +19,49 @@ internal static class AgentHostInstanceTestWorker
         try
         {
             using HeadlessUnitTestSession session = HeadlessUnitTestSession.GetOrStartForAssembly(
-                typeof(AgentHostInstanceTestWorker).Assembly);
-            session.Dispatch(async () =>
-            {
-                await TestReset.ResetShellAsync();
-                string projectRoot = Path.Combine(home, "project");
-                Directory.CreateDirectory(projectRoot);
-                Project project = (await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, name, projectRoot))!;
-                Scene scene = project.Items.OfType<Scene>().Single();
-                TestShell.Editor.ActivateTabItem(scene);
-                await using var endpoint = new AgentHostEndpoint(
-                    TestShell.Project, TestShell.Editor, preferredPort, Token, registryDirectory: directory);
-                await endpoint.StartAsync();
-                Console.WriteLine(ReadyPrefix + JsonSerializer.Serialize(new
-                {
-                    endpoint.InstanceId,
-                    EndpointUri = endpoint.EndpointUri!.ToString(),
-                    ProcessId = Environment.ProcessId,
-                    SceneId = scene.Id.Value.ToString()
-                }));
-                await Task.Run(() => Console.In.ReadLine());
-                await endpoint.StopAsync();
-                await TestReset.ResetShellAsync();
-                return 0;
-            }, CancellationToken.None).GetAwaiter().GetResult();
+                typeof(AgentHostInstanceTestWorker).Assembly
+            );
+            session
+                .Dispatch(
+                    async () =>
+                    {
+                        await TestReset.ResetShellAsync();
+                        string projectRoot = Path.Combine(home, "project");
+                        Directory.CreateDirectory(projectRoot);
+                        Project project = (
+                            await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, name, projectRoot)
+                        )!;
+                        Scene scene = project.Items.OfType<Scene>().Single();
+                        TestShell.Editor.ActivateTabItem(scene);
+                        await using var endpoint = new AgentHostEndpoint(
+                            TestShell.Project,
+                            TestShell.Editor,
+                            preferredPort,
+                            Token,
+                            registryDirectory: directory
+                        );
+                        await endpoint.StartAsync();
+                        Console.WriteLine(
+                            ReadyPrefix
+                                + JsonSerializer.Serialize(
+                                    new
+                                    {
+                                        endpoint.InstanceId,
+                                        EndpointUri = endpoint.EndpointUri!.ToString(),
+                                        ProcessId = Environment.ProcessId,
+                                        SceneId = scene.Id.Value.ToString(),
+                                    }
+                                )
+                        );
+                        await Task.Run(() => Console.In.ReadLine());
+                        await endpoint.StopAsync();
+                        await TestReset.ResetShellAsync();
+                        return 0;
+                    },
+                    CancellationToken.None
+                )
+                .GetAwaiter()
+                .GetResult();
             return 0;
         }
         catch (Exception ex)
@@ -50,6 +69,9 @@ internal static class AgentHostInstanceTestWorker
             Console.Error.WriteLine(ex);
             return 1;
         }
-        finally { BeutlHomeIsolation.End(); }
+        finally
+        {
+            BeutlHomeIsolation.End();
+        }
     }
 }

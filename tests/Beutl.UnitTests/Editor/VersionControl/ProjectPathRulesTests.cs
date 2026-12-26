@@ -15,7 +15,8 @@ public class ProjectPathRulesTests
     [TestCase("tmp", false)]
     public void IsReserved_matches_the_state_folder_and_scratch_files_in_any_case(
         string projectRelativePath,
-        bool expected)
+        bool expected
+    )
     {
         Assert.That(ProjectPathRules.IsReserved(projectRelativePath), Is.EqualTo(expected));
     }

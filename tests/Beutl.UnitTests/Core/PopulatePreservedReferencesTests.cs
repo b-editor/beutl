@@ -52,16 +52,18 @@ public class PopulatePreservedReferencesTests
             Rebuilt.AddRange(rebuilt);
         }
 
-        public Node GetNode(string member) => member switch
-        {
-            nameof(Registered) => Registered.Value!,
-            nameof(Collection) => Collection.Value[0],
-            nameof(Custom) => Custom!,
-            nameof(Rebuilt) => Rebuilt[0],
-            _ => throw new ArgumentOutOfRangeException(nameof(member))
-        };
+        public Node GetNode(string member) =>
+            member switch
+            {
+                nameof(Registered) => Registered.Value!,
+                nameof(Collection) => Collection.Value[0],
+                nameof(Custom) => Custom!,
+                nameof(Rebuilt) => Rebuilt[0],
+                _ => throw new ArgumentOutOfRangeException(nameof(member)),
+            };
 
-        private static Node CreateNode() => new() { Name = { Value = "parent" }, Child = { Value = new Node { Name = { Value = "child" } } } };
+        private static Node CreateNode() =>
+            new() { Name = { Value = "parent" }, Child = { Value = new Node { Name = { Value = "child" } } } };
     }
 
     [TestCase(nameof(Owner.Custom), false)]
@@ -78,10 +80,11 @@ public class PopulatePreservedReferencesTests
         JsonObject document = CoreSerializer.SerializeToJsonObject(owner);
         document[nameof(Owner.Target)] = target.Id.Value;
 
-        CoreSerializer.PopulateFromJsonObject(owner, document, new CoreSerializerOptions
-        {
-            PreserveUnchangedValues = true
-        });
+        CoreSerializer.PopulateFromJsonObject(
+            owner,
+            document,
+            new CoreSerializerOptions { PreserveUnchangedValues = true }
+        );
 
         Assert.Multiple(() =>
         {
@@ -99,10 +102,11 @@ public class PopulatePreservedReferencesTests
         JsonObject document = CoreSerializer.SerializeToJsonObject(owner);
         document[nameof(Owner.Target)] = original.Id.Value;
 
-        CoreSerializer.PopulateFromJsonObject(owner, document, new CoreSerializerOptions
-        {
-            PreserveUnchangedValues = preserve
-        });
+        CoreSerializer.PopulateFromJsonObject(
+            owner,
+            document,
+            new CoreSerializerOptions { PreserveUnchangedValues = preserve }
+        );
 
         Assert.Multiple(() =>
         {
@@ -133,10 +137,11 @@ public class PopulatePreservedReferencesTests
                 break;
         }
 
-        CoreSerializer.PopulateFromJsonObject(owner, document, new CoreSerializerOptions
-        {
-            PreserveUnchangedValues = true
-        });
+        CoreSerializer.PopulateFromJsonObject(
+            owner,
+            document,
+            new CoreSerializerOptions { PreserveUnchangedValues = true }
+        );
 
         Assert.Multiple(() =>
         {

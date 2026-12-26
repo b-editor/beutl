@@ -1,7 +1,9 @@
 ﻿#if BEUTL_FFMPEG_WORKER
 namespace Beutl.FFmpegWorker.Decoding;
+
 #else
 namespace Beutl.Extensions.FFmpeg.Decoding;
+
 #endif
 
 internal static class FFmpegSeekDecision
@@ -16,8 +18,8 @@ internal static class FFmpegSeekDecision
     //     frame and the derived skip (which can be 0) must not be trusted.
     //   - skip < 0: the request is behind the current position, which sequential grabbing cannot reach.
     //   - skip > MaxSequentialSkip: the forward gap is large enough that seeking is cheaper.
-    public static bool ShouldReseek(bool currentUsable, long skip)
-        => !currentUsable || skip > MaxSequentialSkip || skip < 0;
+    public static bool ShouldReseek(bool currentUsable, long skip) =>
+        !currentUsable || skip > MaxSequentialSkip || skip < 0;
 
     // Start prefetching after forward reads establish a direction. The common divisor keeps
     // fractional rates (e.g. alternating 2/3-frame advances) covered without repeatedly seeking
@@ -45,7 +47,13 @@ internal static class FFmpegSeekDecision
     //   - target = baseFrame + (cachedAhead + 1) * step: the first uncached playback frame.
     //   - nextFrame >= totalFrames: the target is at or past EOF, so there is nothing to prefetch.
     // When this returns false, nextFrame is set to -1 and the caller should stop advancing.
-    public static bool HasPrefetchTarget(int baseFrame, int cachedAhead, long totalFrames, out int nextFrame, int step = 1)
+    public static bool HasPrefetchTarget(
+        int baseFrame,
+        int cachedAhead,
+        long totalFrames,
+        out int nextFrame,
+        int step = 1
+    )
     {
         long target = (long)baseFrame + ((long)cachedAhead + 1) * step;
         if (baseFrame < 0 || step <= 0 || target >= totalFrames || target > int.MaxValue)

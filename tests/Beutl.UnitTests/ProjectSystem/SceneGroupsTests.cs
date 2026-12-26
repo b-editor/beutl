@@ -38,7 +38,8 @@ public class SceneGroupsTests
 
         int Position(Guid id)
         {
-            if (scene.FindGroup(id) is not { } group) return -1;
+            if (scene.FindGroup(id) is not { } group)
+                return -1;
             // IndexOf compares the groups by reference, so a group that has left the list shows up as -1.
             int position = scene.Groups.IndexOf(group);
             Assert.That(position, Is.Not.Negative, "The lookup returned a group that is no longer in the list.");

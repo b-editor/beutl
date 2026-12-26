@@ -10,8 +10,12 @@ using Beutl.Validation;
 namespace Beutl.Animation;
 
 // Keyframe animation is the expression at the bottom of a property's expression chain (see IExpression<T>.Replaced).
-public partial class KeyFrameAnimation<T> : Hierarchical, IKeyFrameAnimation, IKeyFrameTimeOrigin, IPropertyAnimation<T>,
-    IKeyFrameExpression
+public partial class KeyFrameAnimation<T>
+    : Hierarchical,
+        IKeyFrameAnimation,
+        IKeyFrameTimeOrigin,
+        IPropertyAnimation<T>,
+        IKeyFrameExpression
 {
     private IValidator<T>? _validator;
     private EngineObject? _parent;
@@ -62,13 +66,11 @@ public partial class KeyFrameAnimation<T> : Hierarchical, IKeyFrameAnimation, IK
     // A property without a validator leaves the key frames' current one in place.
     void IPropertyAnimation.Configure(IProperty owner)
     {
-        if (owner.GetValidator() is IValidator<T> validator) Validator = validator;
+        if (owner.GetValidator() is IValidator<T> validator)
+            Validator = validator;
     }
 
-    public MediaTime Duration
-        => KeyFrames.Count > 0
-            ? KeyFrames[^1].KeyTime.Value
-            : MediaTime.Zero;
+    public MediaTime Duration => KeyFrames.Count > 0 ? KeyFrames[^1].KeyTime.Value : MediaTime.Zero;
 
     public bool Validate(out string? error)
     {
@@ -80,13 +82,20 @@ public partial class KeyFrameAnimation<T> : Hierarchical, IKeyFrameAnimation, IK
 
     internal T EvaluateAt(EvaluationContext context) => Interpolate(context.Time - GetTimeOrigin(context))!;
 
-    internal MediaTime GetTimeOrigin(EvaluationContext context)
-        => !UseGlobalClock.Value && context.GetPreviewTimeRange(_parent) is { } range ? range.Start : TimeOrigin;
+    internal MediaTime GetTimeOrigin(EvaluationContext context) =>
+        !UseGlobalClock.Value && context.GetPreviewTimeRange(_parent) is { } range ? range.Start : TimeOrigin;
 
     MediaTime IKeyFrameTimeOrigin.GetTimeOrigin(EvaluationContext context) => GetTimeOrigin(context);
 
-    internal T InterpolateValues(float progress, T previous, T next, MediaTime previousTime, MediaTime nextTime, MediaTime time)
-        => HierarchicalParent is IComponentInterpolator<T> interpolate
+    internal T InterpolateValues(
+        float progress,
+        T previous,
+        T next,
+        MediaTime previousTime,
+        MediaTime nextTime,
+        MediaTime time
+    ) =>
+        HierarchicalParent is IComponentInterpolator<T> interpolate
             ? interpolate.Interpolate(this, progress, previous, next, previousTime, nextTime, time)
             : KeyFrame<T>.s_animator.Interpolate(progress, previous, next);
 
@@ -177,7 +186,8 @@ public partial class KeyFrameAnimation<T> : Hierarchical, IKeyFrameAnimation, IK
 
     private void OnKeyTimeChanged(object? sender, EventArgs e)
     {
-        if (sender is not IKeyFrame keyframe) return;
+        if (sender is not IKeyFrame keyframe)
+            return;
         using var _ = PublishingSuppression.Enter();
 
         int index = KeyFrames.IndexOf(keyframe);

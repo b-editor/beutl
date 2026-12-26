@@ -28,7 +28,8 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
         ICoreObject obj,
         OperationSequenceGenerator sequenceNumberGenerator,
         string propertyPath = "",
-        HashSet<string>? propertyPathsToTrack = null)
+        HashSet<string>? propertyPathsToTrack = null
+    )
     {
         _object = obj;
         _propertyPath = propertyPath;
@@ -99,7 +100,8 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
         _springEasingPublisher?.Dispose();
         _springEasingPublisher = null;
 
-        if (_object is not KeyFrame keyFrame) return;
+        if (_object is not KeyFrame keyFrame)
+            return;
 
         string easingPath = BuildPropertyPath(nameof(KeyFrame.Easing));
         switch (keyFrame.Easing.Value)
@@ -111,7 +113,8 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
                     _sequenceNumberGenerator,
                     keyFrame,
                     easingPath,
-                    _propertyPathsToTrack);
+                    _propertyPathsToTrack
+                );
                 break;
             case SpringEasing springEasing:
                 _springEasingPublisher = new SpringEasingOperationObserver(
@@ -120,7 +123,8 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
                     _sequenceNumberGenerator,
                     keyFrame,
                     easingPath,
-                    _propertyPathsToTrack);
+                    _propertyPathsToTrack
+                );
                 break;
         }
     }
@@ -135,7 +139,8 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
                 nodeMember,
                 _sequenceNumberGenerator,
                 _propertyPath,
-                _propertyPathsToTrack);
+                _propertyPathsToTrack
+            );
         }
     }
 
@@ -160,24 +165,26 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
 
         string childPath = BuildPropertyPath(property.Name);
         var publisherType = typeof(EnginePropertyOperationObserver<>).MakeGenericType(property.ValueType);
-        var publisher = (IOperationObserver)Activator.CreateInstance(
-            publisherType,
-            _operations,
-            coreObject,
-            property,
-            _sequenceNumberGenerator,
-            childPath,
-            _propertyPathsToTrack)!;
+        var publisher = (IOperationObserver)
+            Activator.CreateInstance(
+                publisherType,
+                _operations,
+                coreObject,
+                property,
+                _sequenceNumberGenerator,
+                childPath,
+                _propertyPathsToTrack
+            )!;
 
         _enginePropertyPublishers.Add(property.Name, publisher);
     }
 
     private void OnEasingChanged(object? sender, PropertyValueChangedEventArgs<Easing> e)
     {
-        if (PublishingSuppression.IsSuppressed) return;
+        if (PublishingSuppression.IsSuppressed)
+            return;
 
-        if (_propertiesToTrack != null &&
-            !_propertiesToTrack.Contains(e.Property.Name))
+        if (_propertiesToTrack != null && !_propertiesToTrack.Contains(e.Property.Name))
             return;
 
         RecreateSplineEasingPublisher();

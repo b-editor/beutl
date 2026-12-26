@@ -86,7 +86,8 @@ internal sealed class PinnedDockSlide : Decorator, IDockPictureKeeper
     // The tool goes and another comes in more than one step, all of which are done when the layout pass has ended.
     private void ExpectPass()
     {
-        if (_expectsPass) return;
+        if (_expectsPass)
+            return;
 
         _expectsPass = true;
         LayoutUpdated += OnLayoutUpdated;
@@ -126,7 +127,8 @@ internal sealed class PinnedDockSlide : Decorator, IDockPictureKeeper
         if (!UiMotion.CanMove(this))
         {
             _way.Set(0);
-            if (Child is { } child && UiMotion.CanFade(child)) UiMotion.FadeIn(child, UiMotion.Normal);
+            if (Child is { } child && UiMotion.CanFade(child))
+                UiMotion.FadeIn(child, UiMotion.Normal);
             return;
         }
 
@@ -148,7 +150,11 @@ internal sealed class PinnedDockSlide : Decorator, IDockPictureKeeper
 
     private void Close(ShownTool tool, RenderTargetBitmap picture)
     {
-        var place = new PanePlace(tool.Tool) { Edges = PaneEdges.At(tool.PlaceAfter(_way.Value)), Background = tool.Background };
+        var place = new PanePlace(tool.Tool)
+        {
+            Edges = PaneEdges.At(tool.PlaceAfter(_way.Value)),
+            Background = tool.Background,
+        };
         place.Keep(picture, _pictureAt);
         place.Close(tool.Hidden);
         _closing.Add(place);
@@ -161,7 +167,8 @@ internal sealed class PinnedDockSlide : Decorator, IDockPictureKeeper
         bool isThere = _way.Step(0, elapsed);
         foreach (PanePlace place in _closing.ToArray())
         {
-            if (!place.Step(elapsed)) continue;
+            if (!place.Step(elapsed))
+                continue;
             place.Keep(null);
             _closing.Remove(place);
         }
@@ -183,28 +190,31 @@ internal sealed class PinnedDockSlide : Decorator, IDockPictureKeeper
 
     private ShownTool? FindShown()
     {
-        return Child is { IsEffectivelyVisible: true } child
+        return
+            Child is { IsEffectivelyVisible: true } child
             && DataContext is IRootDock { PinnedDock: { ActiveDockable: { } tool } dock }
             && child.FindDescendantOfType<ToolDockControl>() is { } control
             && control.TranslatePoint(default, this) is { } at
-                ? new ShownTool(tool, dock, dock.Alignment, new Rect(at, control.Bounds.Size), control.Background)
-                : null;
+            ? new ShownTool(tool, dock, dock.Alignment, new Rect(at, control.Bounds.Size), control.Background)
+            : null;
     }
 
     // Whether the tool has gone back to a pane, and so is in sight there.
-    private static bool IsInPane(IDockable tool) => tool.Owner is IDock { VisibleDockables: { } tools } && tools.Contains(tool);
+    private static bool IsInPane(IDockable tool) =>
+        tool.Owner is IDock { VisibleDockables: { } tools } && tools.Contains(tool);
 
     private sealed record ShownTool(IDockable Tool, IDock Dock, Alignment Edge, Rect Place, IBrush? Background)
     {
         public bool IsSideways => Edge is not (Alignment.Top or Alignment.Bottom);
 
-        public Vector Outwards => Edge switch
-        {
-            Alignment.Top => new Vector(0, -1),
-            Alignment.Right => new Vector(1, 0),
-            Alignment.Bottom => new Vector(0, 1),
-            _ => new Vector(-1, 0),
-        };
+        public Vector Outwards =>
+            Edge switch
+            {
+                Alignment.Top => new Vector(0, -1),
+                Alignment.Right => new Vector(1, 0),
+                Alignment.Bottom => new Vector(0, 1),
+                _ => new Vector(-1, 0),
+            };
 
         // How far it slides.
         public double Length => IsSideways ? Place.Width : Place.Height;
@@ -212,12 +222,13 @@ internal sealed class PinnedDockSlide : Decorator, IDockPictureKeeper
         public Rect Hidden => PlaceAfter(Length);
 
         // What can be seen of the place while the tool still has this far to go.
-        public Rect PlaceAfter(double way) => Edge switch
-        {
-            Alignment.Top => Place.WithHeight(Math.Max(0, Place.Height - way)),
-            Alignment.Right => new Rect(Place.X + way, Place.Y, Math.Max(0, Place.Width - way), Place.Height),
-            Alignment.Bottom => new Rect(Place.X, Place.Y + way, Place.Width, Math.Max(0, Place.Height - way)),
-            _ => Place.WithWidth(Math.Max(0, Place.Width - way)),
-        };
+        public Rect PlaceAfter(double way) =>
+            Edge switch
+            {
+                Alignment.Top => Place.WithHeight(Math.Max(0, Place.Height - way)),
+                Alignment.Right => new Rect(Place.X + way, Place.Y, Math.Max(0, Place.Width - way), Place.Height),
+                Alignment.Bottom => new Rect(Place.X, Place.Y + way, Place.Width, Math.Max(0, Place.Height - way)),
+                _ => Place.WithWidth(Math.Max(0, Place.Width - way)),
+            };
     }
 }

@@ -34,11 +34,15 @@ public enum RuntimeComponentInstallStage
 /// <param name="BytesTotal">The size of the download, or null when it is not known or nothing is downloaded.</param>
 /// <param name="Text">What is being done, in the language of the editor, where the stage does not say it.</param>
 public readonly record struct RuntimeComponentProgress(
-    RuntimeComponentInstallStage Stage, long BytesDone = 0, long? BytesTotal = null, string? Text = null)
+    RuntimeComponentInstallStage Stage,
+    long BytesDone = 0,
+    long? BytesTotal = null,
+    string? Text = null
+)
 {
     /// <summary>From 0 to 1 while there is a size to measure by, otherwise null.</summary>
-    public double? Fraction
-        => Stage == RuntimeComponentInstallStage.Downloading && BytesTotal is > 0 and var total
+    public double? Fraction =>
+        Stage == RuntimeComponentInstallStage.Downloading && BytesTotal is > 0 and var total
             ? Math.Clamp((double)BytesDone / total, 0, 1)
             : null;
 }
@@ -48,7 +52,10 @@ public readonly record struct RuntimeComponentProgress(
 /// <param name="Progress">How far it has got, while it is installing.</param>
 /// <param name="Failure">Why the last attempt failed, while <paramref name="State"/> is failed.</param>
 public sealed record RuntimeComponentStatus(
-    RuntimeComponentState State, RuntimeComponentProgress Progress = default, RuntimeComponentFailure? Failure = null)
+    RuntimeComponentState State,
+    RuntimeComponentProgress Progress = default,
+    RuntimeComponentFailure? Failure = null
+)
 {
     public static RuntimeComponentStatus Idle { get; } = new(RuntimeComponentState.Idle);
 
@@ -105,36 +112,60 @@ public sealed record RuntimeComponentFailure(RuntimeComponentFailureKind Kind, s
     public HttpStatusCode? StatusCode { get; init; }
 
     // host is the server that was asked last, which the exceptions of an HttpClient do not name.
-    internal static RuntimeComponentFailure From(Exception exception, string? host = null) => exception switch
-    {
-        RuntimeComponentException known => new RuntimeComponentFailure(known.Kind, known.Message)
+    internal static RuntimeComponentFailure From(Exception exception, string? host = null) =>
+        exception switch
         {
-            Host = known.Host,
-            StatusCode = known.StatusCode,
-        },
-        HttpRequestException { StatusCode: { } status }
-            => new RuntimeComponentFailure(RuntimeComponentFailureKind.ServerError, exception.Message) { Host = host, StatusCode = status },
-        HttpRequestException request when IsOffline(request)
-            => new RuntimeComponentFailure(RuntimeComponentFailureKind.Offline, exception.Message) { Host = host },
-        TaskCanceledException { InnerException: TimeoutException }
-            => new RuntimeComponentFailure(RuntimeComponentFailureKind.Stalled, exception.Message) { Host = host },
-        IOException when IsDiskFull(exception) => new RuntimeComponentFailure(RuntimeComponentFailureKind.DiskFull, exception.Message),
-        _ => new RuntimeComponentFailure(RuntimeComponentFailureKind.Other, exception.Message),
-    };
+            RuntimeComponentException known => new RuntimeComponentFailure(known.Kind, known.Message)
+            {
+                Host = known.Host,
+                StatusCode = known.StatusCode,
+            },
+            HttpRequestException { StatusCode: { } status } => new RuntimeComponentFailure(
+                RuntimeComponentFailureKind.ServerError,
+                exception.Message
+            )
+            {
+                Host = host,
+                StatusCode = status,
+            },
+            HttpRequestException request when IsOffline(request) => new RuntimeComponentFailure(
+                RuntimeComponentFailureKind.Offline,
+                exception.Message
+            )
+            {
+                Host = host,
+            },
+            TaskCanceledException { InnerException: TimeoutException } => new RuntimeComponentFailure(
+                RuntimeComponentFailureKind.Stalled,
+                exception.Message
+            )
+            {
+                Host = host,
+            },
+            IOException when IsDiskFull(exception) => new RuntimeComponentFailure(
+                RuntimeComponentFailureKind.DiskFull,
+                exception.Message
+            ),
+            _ => new RuntimeComponentFailure(RuntimeComponentFailureKind.Other, exception.Message),
+        };
 
-    internal static bool IsOffline(HttpRequestException exception)
-        => exception.HttpRequestError is HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError
-            or HttpRequestError.SecureConnectionError or HttpRequestError.ProxyTunnelError;
+    internal static bool IsOffline(HttpRequestException exception) =>
+        exception.HttpRequestError
+            is HttpRequestError.NameResolutionError
+                or HttpRequestError.ConnectionError
+                or HttpRequestError.SecureConnectionError
+                or HttpRequestError.ProxyTunnelError;
 
     // ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL on Windows, ENOSPC on Linux and macOS.
-    private static bool IsDiskFull(Exception exception)
-        => OperatingSystem.IsWindows()
+    private static bool IsDiskFull(Exception exception) =>
+        OperatingSystem.IsWindows()
             ? exception.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027)
             : exception.HResult == 28;
 }
 
 /// <summary>A <see cref="RuntimeComponent"/> could not be installed or removed.</summary>
-public sealed class RuntimeComponentException(string message, Exception? innerException = null) : Exception(message, innerException)
+public sealed class RuntimeComponentException(string message, Exception? innerException = null)
+    : Exception(message, innerException)
 {
     /// <summary>What kind of failure it is, by which the editor says it in its own language. The message is shown for the kind Other.</summary>
     public RuntimeComponentFailureKind Kind { get; init; }
@@ -151,4 +182,7 @@ public sealed class RuntimeComponentException(string message, Exception? innerEx
 /// <param name="IsInstalling">Whether it is being installed, so that it is not that it cannot be had but that it is not there yet.</param>
 /// <param name="Failure">Why it is neither.</param>
 public readonly record struct RuntimeComponentResult(
-    bool IsInstalled, bool IsInstalling = false, RuntimeComponentFailure? Failure = null);
+    bool IsInstalled,
+    bool IsInstalling = false,
+    RuntimeComponentFailure? Failure = null
+);

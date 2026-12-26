@@ -137,20 +137,25 @@ public sealed class EditorFileUsageTests
 
         public IReactiveProperty<bool> IsEnabled { get; } = new ReactivePropertySlim<bool>(true);
 
-        public T? FindToolTab<T>(Func<T, bool> condition) where T : IToolContext => default;
+        public T? FindToolTab<T>(Func<T, bool> condition)
+            where T : IToolContext => default;
 
-        public T? FindToolTab<T>() where T : IToolContext => default;
+        public T? FindToolTab<T>()
+            where T : IToolContext => default;
 
         public bool OpenToolTab(IToolContext item) => false;
 
-        public void CloseToolTab(IToolContext item)
-        {
-        }
+        public void CloseToolTab(IToolContext item) { }
 
-        public object? GetService(Type serviceType)
-            => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(IEditorFileUsage) ? usage
-                : serviceType == typeof(ObjectTemplateService) ? templates
-                : serviceType == typeof(Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService) ? TestShell.Thumbnails : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(IEditorFileUsage) ? usage
+            : serviceType == typeof(ObjectTemplateService) ? templates
+            : serviceType == typeof(Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService)
+                ? TestShell.Thumbnails
+            : null;
 
         public void Dispose() => IsEnabled.Dispose();
 

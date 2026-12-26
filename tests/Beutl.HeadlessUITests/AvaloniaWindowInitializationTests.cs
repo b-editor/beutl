@@ -18,7 +18,11 @@ public class AvaloniaWindowInitializationTests
     public async Task Editor_windows_can_be_constructed_and_closed_before_being_shown()
     {
         ViewConfig config = TestShell.Configuration.ViewConfig;
-        var previous = (WindowPosition: config.WindowPosition.Value, WindowSize: config.WindowSize.Value, IsWindowMaximized: config.IsWindowMaximized.Value);
+        var previous = (
+            WindowPosition: config.WindowPosition.Value,
+            WindowSize: config.WindowSize.Value,
+            IsWindowMaximized: config.IsWindowMaximized.Value
+        );
         Func<Window>[] factories =
         [
             () => HeadlessAppWindow.Create(() => new Beutl.Views.MainWindow()),
@@ -88,8 +92,10 @@ public class AvaloniaWindowInitializationTests
             owner.KeyPress(Key.D1, RawInputModifiers.None, PhysicalKey.Digit1, "1");
             HeadlessTestHelpers.Render();
 
-            Assert.That(monitor.GetVisualDescendants().OfType<Button>().Select(button => button.Content),
-                Is.EqualTo(new[] { ";", "A", "Space", "F1", "1" }));
+            Assert.That(
+                monitor.GetVisualDescendants().OfType<Button>().Select(button => button.Content),
+                Is.EqualTo(new[] { ";", "A", "Space", "F1", "1" })
+            );
         }
         finally
         {

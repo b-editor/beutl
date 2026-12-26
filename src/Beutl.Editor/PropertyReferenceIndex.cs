@@ -27,7 +27,8 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
     {
         Refresh();
         var affected = new HashSet<Element>(ReferenceEqualityComparer.Instance);
-        if (_readers.Count == 0) return affected;
+        if (_readers.Count == 0)
+            return affected;
 
         var changed = new HashSet<Guid>();
         var pending = new Queue<Guid>();
@@ -37,13 +38,15 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
             if (target is null)
             {
                 // It can have changed anything.
-                foreach (ExpressionRead read in _readers.SelectMany(reads => reads)) AddReader(read);
+                foreach (ExpressionRead read in _readers.SelectMany(reads => reads))
+                    AddReader(read);
                 return affected;
             }
 
             AddWithParents(target);
             // Key frames count from the start of their element.
-            if (target is Element) AddContents(target);
+            if (target is Element)
+                AddContents(target);
             // An object that is replaced can be the one an expression names.
             if (operation is IUpdatePropertyValueOperation update)
             {
@@ -56,7 +59,8 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
                 AddContents(member.NewValue);
             }
 
-            foreach (object? item in items) AddContents(item);
+            foreach (object? item in items)
+                AddContents(item);
         }
 
         while (pending.TryDequeue(out Guid id))
@@ -72,19 +76,24 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
 
         void AddReader(ExpressionRead read)
         {
-            if (read.Element is { } element) affected.Add(element);
+            if (read.Element is { } element)
+                affected.Add(element);
         }
 
         void Add(object? obj)
         {
-            if (obj is ICoreObject { Id.Value: var id } && changed.Add(id)) pending.Enqueue(id);
+            if (obj is ICoreObject { Id.Value: var id } && changed.Add(id))
+                pending.Enqueue(id);
         }
 
         // An expression can name an object for what it holds, such as a brush for its gradient stops.
         void AddWithParents(object? obj)
         {
-            for (object? current = obj; current != null && !ReferenceEquals(current, scene);
-                 current = (current as IHierarchical)?.HierarchicalParent)
+            for (
+                object? current = obj;
+                current != null && !ReferenceEquals(current, scene);
+                current = (current as IHierarchical)?.HierarchicalParent
+            )
             {
                 Add(current);
             }
@@ -92,8 +101,10 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
 
         void AddContents(object? root)
         {
-            if (ChildObjects.Unwrap(root) is not { } value) return;
-            foreach (object obj in ChildObjects.Walk(value, static obj => obj is ProjectItem)) Add(obj);
+            if (ChildObjects.Unwrap(root) is not { } value)
+                return;
+            foreach (object obj in ChildObjects.Walk(value, static obj => obj is ProjectItem))
+                Add(obj);
         }
     }
 
@@ -102,7 +113,8 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
         bool changed = false;
         foreach (Element element in scene.Children)
         {
-            if (_elements.TryGetValue(element, out ExpressionRead[]? old) && !_stale.Contains(element)) continue;
+            if (_elements.TryGetValue(element, out ExpressionRead[]? old) && !_stale.Contains(element))
+                continue;
 
             ScannedElements++;
             ExpressionRead[] reads = [.. Scan(element, element)];
@@ -129,7 +141,8 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
             changed = true;
         }
 
-        if (changed) _readers = _elements.Values.SelectMany(reads => reads).Concat(_inputs).ToLookup(read => read.Id);
+        if (changed)
+            _readers = _elements.Values.SelectMany(reads => reads).Concat(_inputs).ToLookup(read => read.Id);
     }
 
     private static HashSet<ExpressionRead> Scan(CoreObject root, Element? element)
@@ -137,7 +150,8 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
         var reads = new HashSet<ExpressionRead>();
         foreach (object obj in ChildObjects.Walk(root, static obj => obj is ProjectItem))
         {
-            if (obj is not IExpressionProperty property) continue;
+            if (obj is not IExpressionProperty property)
+                continue;
 
             for (IExpression? expression = property.Expression; expression != null; expression = expression.Replaced)
             {
@@ -151,7 +165,8 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
 
     private static IEnumerable<Guid> GetNamedObjects(IExpression expression)
     {
-        if (expression is IReferenceExpression reference) return [reference.ObjectId];
+        if (expression is IReferenceExpression reference)
+            return [reference.ObjectId];
 
         // The whole text of a component expression is only made when something shows it.
         string text = expression is IComponentExpression component ? component.Source : expression.ExpressionString;
@@ -160,7 +175,8 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
 
     [GeneratedRegex(
         "(?<![0-9a-f])(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})(?![0-9a-f])",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex IdPattern();
 
     // An object in the element, or in a scene input when there is none, has an expression that names the object with the

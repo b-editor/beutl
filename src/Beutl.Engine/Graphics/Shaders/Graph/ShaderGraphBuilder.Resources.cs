@@ -10,16 +10,32 @@ public sealed partial class ShaderGraphBuilder
         EnsureRecording();
         description.Validate();
         AddName(_resourceNames, name);
-        var image = new ShaderImage(this, _resources.Count, name, description.Format, null,
-            new Rect(0, 0, description.Width, description.Height), 0, 1, description);
+        var image = new ShaderImage(
+            this,
+            _resources.Count,
+            name,
+            description.Format,
+            null,
+            new Rect(0, 0, description.Width, description.Height),
+            0,
+            1,
+            description
+        );
         _resources.Add(image);
         return image;
     }
 
     /// <summary>Selects mip levels and array layers without copying their storage. Offsets are relative to the supplied view.</summary>
     /// <remarks>Use a single 2D layer and mip as an attachment or output; storage bindings select one mip.</remarks>
-    public ShaderImage View(string name, ShaderImage image, ImageKind kind, int baseMip = 0, int mipLevels = 1,
-        int baseLayer = 0, int arrayLayers = 1)
+    public ShaderImage View(
+        string name,
+        ShaderImage image,
+        ImageKind kind,
+        int baseMip = 0,
+        int mipLevels = 1,
+        int baseLayer = 0,
+        int arrayLayers = 1
+    )
     {
         EnsureRecording();
         ValidateResource(image);
@@ -30,12 +46,18 @@ public sealed partial class ShaderGraphBuilder
         if (baseMip > image.MipLevels - mipLevels || baseLayer > image.ArrayLayers - arrayLayers)
             throw new ArgumentException("Image view is outside the supplied subresources.");
         bool volume = image.Kind == ImageKind.Image3D;
-        if (!Enum.IsDefined(kind) || volume != (kind == ImageKind.Image3D)
+        if (
+            !Enum.IsDefined(kind)
+            || volume != (kind == ImageKind.Image3D)
             || kind == ImageKind.Image2D && arrayLayers != 1
             || kind is ImageKind.Cube or ImageKind.CubeArray
-                && (image.Root.Kind is not (ImageKind.Cube or ImageKind.CubeArray)
-                    || (image.BaseArrayLayer + baseLayer) % 6 != 0 || arrayLayers % 6 != 0)
-            || kind == ImageKind.Cube && arrayLayers != 6)
+                && (
+                    image.Root.Kind is not (ImageKind.Cube or ImageKind.CubeArray)
+                    || (image.BaseArrayLayer + baseLayer) % 6 != 0
+                    || arrayLayers % 6 != 0
+                )
+            || kind == ImageKind.Cube && arrayLayers != 6
+        )
             throw new ArgumentException("Image view kind is incompatible with its backing image or layer range.");
         AddName(_resourceNames, name);
         ImageDescription? description = image.Description;
@@ -49,15 +71,25 @@ public sealed partial class ShaderGraphBuilder
                 Height = height,
                 Depth = depth,
                 ArrayLayers = arrayLayers,
-                MipLevels = mipLevels
+                MipLevels = mipLevels,
             };
         }
         else if (kind != ImageKind.Image2D)
             throw new ArgumentException("A composition-sized image has one 2D layer.");
-        var view = new ShaderImage(this, _resources.Count, name, image.Format, image,
-            description is { } size ? new Rect(0, 0, size.Width, size.Height) : null, 0,
-            description.HasValue ? 1 : image.ResolutionScale, description, image.Root,
-            image.BaseMipLevel + baseMip, image.BaseArrayLayer + baseLayer);
+        var view = new ShaderImage(
+            this,
+            _resources.Count,
+            name,
+            image.Format,
+            image,
+            description is { } size ? new Rect(0, 0, size.Width, size.Height) : null,
+            0,
+            description.HasValue ? 1 : image.ResolutionScale,
+            description,
+            image.Root,
+            image.BaseMipLevel + baseMip,
+            image.BaseArrayLayer + baseLayer
+        );
         _resources.Add(view);
         return view;
     }
@@ -93,9 +125,13 @@ public sealed partial class ShaderGraphBuilder
     {
         ValidateResource(source);
         ValidateResource(destination);
-        if (source.Format != destination.Format || source.MipLevels != destination.MipLevels
-            || source.Depth != destination.Depth || source.ArrayLayers != destination.ArrayLayers
-            || source.Overlaps(destination))
+        if (
+            source.Format != destination.Format
+            || source.MipLevels != destination.MipLevels
+            || source.Depth != destination.Depth
+            || source.ArrayLayers != destination.ArrayLayers
+            || source.Overlaps(destination)
+        )
             throw new ArgumentException("Image copies require matching, non-overlapping subresources.");
         AddTransfer(name, new(ShaderTransferKind.CopyImage, source, destination));
     }
@@ -114,9 +150,15 @@ public sealed partial class ShaderGraphBuilder
     public void GenerateMipmaps(string name, ShaderImage image, SamplerFilter filter = SamplerFilter.Linear)
     {
         ValidateResource(image);
-        if (image.Format.IsDepthFormat() || image.MipLevels < 2 || !Enum.IsDefined(filter)
-            || image.Format.GetNumericType() != NumericType.Float && filter != SamplerFilter.Nearest)
-            throw new ArgumentException("Mip generation requires a color mip chain; integer formats use nearest filtering.");
+        if (
+            image.Format.IsDepthFormat()
+            || image.MipLevels < 2
+            || !Enum.IsDefined(filter)
+            || image.Format.GetNumericType() != NumericType.Float && filter != SamplerFilter.Nearest
+        )
+            throw new ArgumentException(
+                "Mip generation requires a color mip chain; integer formats use nearest filtering."
+            );
         AddTransfer(name, new(ShaderTransferKind.GenerateMipmaps, image, image, Filter: filter));
     }
 
@@ -130,7 +172,22 @@ public sealed partial class ShaderGraphBuilder
     }
 }
 
-internal enum ShaderTransferKind { ClearImage, ClearDepth, ClearBuffer, CopyImage, CopyBuffer, GenerateMipmaps }
+internal enum ShaderTransferKind
+{
+    ClearImage,
+    ClearDepth,
+    ClearBuffer,
+    CopyImage,
+    CopyBuffer,
+    GenerateMipmaps,
+}
 
-internal sealed record ShaderTransfer(ShaderTransferKind Kind, ShaderResource? Source, ShaderResource Destination,
-    ImageClearValue Color = default, float Depth = 1, uint Value = 0, SamplerFilter Filter = SamplerFilter.Linear);
+internal sealed record ShaderTransfer(
+    ShaderTransferKind Kind,
+    ShaderResource? Source,
+    ShaderResource Destination,
+    ImageClearValue Color = default,
+    float Depth = 1,
+    uint Value = 0,
+    SamplerFilter Filter = SamplerFilter.Linear
+);

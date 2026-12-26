@@ -49,12 +49,21 @@ public sealed class CornerPinEditingHandleTests
         };
         using Preview preview = await Open(effect, showInspector: true);
         FilterEffectEditorViewModel group = Flatten(preview.Inspector!.Items.Single().Properties, includeGroups: false)
-            .OfType<FilterEffectEditorViewModel>().Single();
+            .OfType<FilterEffectEditorViewModel>()
+            .Single();
         group.IsExpanded.Value = true;
         FilterEffectListItemEditor? row = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() => (row = preview.Window.GetVisualDescendants()
-            .OfType<FilterEffectListItemEditor>().SingleOrDefault(row => row.DataContext is FilterEffectEditorViewModel vm
-                && ReferenceEquals(vm.Value.Value, effect))) is not null);
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            (
+                row = preview
+                    .Window.GetVisualDescendants()
+                    .OfType<FilterEffectListItemEditor>()
+                    .SingleOrDefault(row =>
+                        row.DataContext is FilterEffectEditorViewModel vm && ReferenceEquals(vm.Value.Value, effect)
+                    )
+            )
+                is not null
+        );
         var item = row!;
         item.BringIntoView();
         HeadlessTestHelpers.Render(3);
@@ -125,10 +134,20 @@ public sealed class CornerPinEditingHandleTests
         var effect = new CornerPin();
         MediaTime firstTime = MediaTime.FromTimeSpan(TimeSpan.FromTicks(1));
         MediaTime lastTime = MediaTime.FromSeconds(2);
-        var first = new KeyFrame<RelativePoint> { KeyTime = { Value = firstTime }, Value = { Value = Relative(0.1f, 0.08f) } };
-        var last = new KeyFrame<RelativePoint> { KeyTime = { Value = lastTime }, Value = { Value = Relative(0.3f, 0.2f) } };
+        var first = new KeyFrame<RelativePoint>
+        {
+            KeyTime = { Value = firstTime },
+            Value = { Value = Relative(0.1f, 0.08f) },
+        };
+        var last = new KeyFrame<RelativePoint>
+        {
+            KeyTime = { Value = lastTime },
+            Value = { Value = Relative(0.3f, 0.2f) },
+        };
         effect.TopLeft.SetKeyFrameAnimation(new KeyFrameAnimation<RelativePoint> { KeyFrames = { first, last } });
-        IProperty[] properties = separate ? ComponentAnimations.Separate(effect.TopLeft).Components.ToArray() : [effect.TopLeft];
+        IProperty[] properties = separate
+            ? ComponentAnimations.Separate(effect.TopLeft).Components.ToArray()
+            : [effect.TopLeft];
         var tracks = properties.Select(property => property.GetKeyFrameAnimation()!).ToArray();
         var before = tracks.Select(track => track.KeyFrames.ToArray()).ToArray();
         var beforeValues = before.Select(keys => keys.Select(key => key.Value).ToArray()).ToArray();
@@ -184,7 +203,10 @@ public sealed class CornerPinEditingHandleTests
         await preview.Render();
 
         Assert.That(effect.TopLeft.Value.Unit, Is.EqualTo(unit));
-        AssertPoint(effect.TopLeft.Value.Point, unit == RelativeUnit.Absolute ? new Point(-80, -36) : new Point(-0.25f, -0.15f));
+        AssertPoint(
+            effect.TopLeft.Value.Point,
+            unit == RelativeUnit.Absolute ? new Point(-80, -36) : new Point(-0.25f, -0.15f)
+        );
         AssertPoint(effect.GetEditingHandles(new(MediaTime.Zero))[0].Position, second);
         Assert.That(preview.Hit(second), Is.EqualTo("top-left"));
     }
@@ -252,7 +274,8 @@ public sealed class CornerPinEditingHandleTests
     public async Task SymbolicUpstreamBoundsAreCapturedForIdentityAndWarpedFrames(bool warped)
     {
         var effect = new CornerPin();
-        if (warped) effect.TopLeft.Value = Relative(0.125f, 0.1f);
+        if (warped)
+            effect.TopLeft.Value = Relative(0.125f, 0.1f);
         var prefix = new TransformEffect { Transform = { Value = new TranslateTransform(22, 15) } };
         using Preview preview = await Open(effect, before: prefix);
         var unrelated = new Beutl.Graphics.Rect(500, 500, 10, 10);
@@ -268,16 +291,25 @@ public sealed class CornerPinEditingHandleTests
         AssertPoint(effect.TopLeft.Value.Point, new Point((to.X - 22) / Width, (to.Y - 15) / Height));
     }
 
-    private static async Task<Preview> Open(CornerPin effect, bool showInspector = false, bool rotate = false,
-        FilterEffect? before = null, FilterEffect? after = null, MediaTime start = default, MediaTime time = default)
+    private static async Task<Preview> Open(
+        CornerPin effect,
+        bool showInspector = false,
+        bool rotate = false,
+        FilterEffect? before = null,
+        FilterEffect? after = null,
+        MediaTime start = default,
+        MediaTime time = default
+    )
     {
         TestGpu.RequireAnyDevice();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("corner-pin", frameRate: 24);
         var shape = new RectShape { Width = { Value = Width }, Height = { Value = Height } };
         var effects = (FilterEffectGroup)shape.FilterEffect.Value!;
-        if (before is not null) effects.Children.Add(before);
+        if (before is not null)
+            effects.Children.Add(before);
         effects.Children.Add(effect);
-        if (after is not null) effects.Children.Add(after);
+        if (after is not null)
+            effects.Children.Add(after);
         if (rotate)
         {
             var transforms = (TransformGroup)shape.Transform.Value!;
@@ -300,11 +332,20 @@ public sealed class CornerPinEditingHandleTests
             content = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("360,*"),
-                Children = { new ElementPropertyTabView { DataContext = inspector }, player },
+                Children =
+                {
+                    new ElementPropertyTabView { DataContext = inspector },
+                    player,
+                },
             };
         }
 
-        var window = new Window { Content = content, Width = showInspector ? 1260 : 900, Height = 640 };
+        var window = new Window
+        {
+            Content = content,
+            Width = showInspector ? 1260 : 900,
+            Height = 640,
+        };
         var preview = new Preview(editor, player, window, inspector);
         try
         {
@@ -328,7 +369,10 @@ public sealed class CornerPinEditingHandleTests
         {
             for (int x = -1; x <= 1; x++)
             {
-                var (r, _, b) = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint((int)point.X + x, (int)point.Y + y));
+                var (r, _, b) = HeadlessTestHelpers.ReadPixel(
+                    frame,
+                    new PixelPoint((int)point.X + x, (int)point.Y + y)
+                );
                 strongest = Math.Max(strongest, b - r);
             }
         }
@@ -343,12 +387,19 @@ public sealed class CornerPinEditingHandleTests
         Assert.That(actual.Y, Is.EqualTo(expected.Y).Within(0.01));
     }
 
-    private sealed record Preview(EditViewModel Editor, PlayerView Player, Window Window, ElementPropertyTabViewModel? Inspector) : IDisposable
+    private sealed record Preview(
+        EditViewModel Editor,
+        PlayerView Player,
+        Window Window,
+        ElementPropertyTabViewModel? Inspector
+    ) : IDisposable
     {
         public async Task Render()
         {
             var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable subscription = Editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
+            using IDisposable subscription = Editor
+                .Player.AfterRendered.Take(1)
+                .Subscribe(_ => rendered.TrySetResult());
             Editor.Player.QueuePreviewRender();
             await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
             HeadlessTestHelpers.Render(3);
@@ -364,32 +415,43 @@ public sealed class CornerPinEditingHandleTests
 
         public AvaPoint ToWindow(Point local) => Player.image.TranslatePoint(ToPreview(local), Window)!.Value;
 
-        public string? Hit(Point local) => Player.transformHandlesOverlay.HitTestEditingHandle(ToPreview(local))?.Handle.Id;
+        public string? Hit(Point local) =>
+            Player.transformHandlesOverlay.HitTestEditingHandle(ToPreview(local))?.Handle.Id;
 
         public async Task<byte[]> ShownAlpha(params Point[] points)
         {
             var view = (Beutl.Controls.BitmapView)Player.image;
             Ref<Beutl.Media.Bitmap>? frame = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() => ReferenceEquals(view.Source, Editor.Player.EditorPreviewImage.Value)
-                && (frame = view.Source?.TryClone()) is not null, message: "The latest preview frame should be shown.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                    ReferenceEquals(view.Source, Editor.Player.EditorPreviewImage.Value)
+                    && (frame = view.Source?.TryClone()) is not null,
+                message: "The latest preview frame should be shown."
+            );
             using (frame)
             using (Beutl.Media.Bitmap alpha = frame!.Value.Convert(Beutl.Media.BitmapColorType.Alpha8))
             {
                 var size = Editor.Scene.FrameSize.Value;
-                return points.Select(point =>
-                {
-                    Point p = ToFrame(point);
-                    int x = (int)(p.X * alpha.Width / size.Width);
-                    int y = (int)(p.Y * alpha.Height / size.Height);
-                    return alpha.GetPixelSpan()[y * alpha.RowBytes + x];
-                }).ToArray();
+                return points
+                    .Select(point =>
+                    {
+                        Point p = ToFrame(point);
+                        int x = (int)(p.X * alpha.Width / size.Width);
+                        int y = (int)(p.Y * alpha.Height / size.Height);
+                        return alpha.GetPixelSpan()[y * alpha.RowBytes + x];
+                    })
+                    .ToArray();
             }
         }
 
         public void Press(Point point) => Window.MouseDown(ToWindow(point), MouseButton.Left);
+
         public void Move(Point point) => Window.MouseMove(ToWindow(point), RawInputModifiers.LeftMouseButton);
+
         public void Release(Point point) => Window.MouseUp(ToWindow(point), MouseButton.Left);
-        public void Escape() => Window.KeyPress(Key.Escape, RawInputModifiers.LeftMouseButton, PhysicalKey.Escape, null);
+
+        public void Escape() =>
+            Window.KeyPress(Key.Escape, RawInputModifiers.LeftMouseButton, PhysicalKey.Escape, null);
 
         public void Dispose()
         {

@@ -32,8 +32,15 @@ internal sealed partial class ProjectAssetDirectory
             const uint OpenExisting = 3;
             const uint BackupSemantics = 0x02000000;
             const uint OpenReparsePointFlag = 0x00200000;
-            SafeFileHandle handle = CreateFileW(path, FileTraverse | FileReadAttributes, ShareAll, 0,
-                OpenExisting, BackupSemantics | OpenReparsePointFlag, 0);
+            SafeFileHandle handle = CreateFileW(
+                path,
+                FileTraverse | FileReadAttributes,
+                ShareAll,
+                0,
+                OpenExisting,
+                BackupSemantics | OpenReparsePointFlag,
+                0
+            );
             if (handle.IsInvalid)
             {
                 int error = Marshal.GetLastPInvokeError();
@@ -43,10 +50,24 @@ internal sealed partial class ProjectAssetDirectory
             return RequireType(handle, path, directory: true);
         }
 
-        internal static SafeFileHandle OpenDirectory(SafeFileHandle parent, string name, string path, bool create, out bool created)
+        internal static SafeFileHandle OpenDirectory(
+            SafeFileHandle parent,
+            string name,
+            string path,
+            bool create,
+            out bool created
+        )
         {
-            int status = OpenRelative(parent, name, FileTraverse | FileReadAttributes, ShareAll,
-                create ? OpenIf : Open, DirectoryFile, out nint result, out IoStatusBlock io);
+            int status = OpenRelative(
+                parent,
+                name,
+                FileTraverse | FileReadAttributes,
+                ShareAll,
+                create ? OpenIf : Open,
+                DirectoryFile,
+                out nint result,
+                out IoStatusBlock io
+            );
             ThrowIfFailed(status, path);
             const int FileCreated = 2;
             created = io.Information == FileCreated;
@@ -63,8 +84,9 @@ internal sealed partial class ProjectAssetDirectory
         internal static DirectoryIdentity? GetIdentity(SafeFileHandle handle)
         {
             const int FileIdInfo = 18;
-            return GetFileInformationByHandleEx(handle, FileIdInfo, out FileIdentity info, (uint)sizeof(FileIdentity))
-                   && (info.Low != 0 || info.High != 0)
+            return
+                GetFileInformationByHandleEx(handle, FileIdInfo, out FileIdentity info, (uint)sizeof(FileIdentity))
+                && (info.Low != 0 || info.High != 0)
                 ? new DirectoryIdentity(info.Volume, info.Low, info.High)
                 : null;
         }
@@ -76,13 +98,31 @@ internal sealed partial class ProjectAssetDirectory
                 : null;
         }
 
-        internal static void Rename(SafeFileHandle source, string name, string sourcePath,
-            SafeFileHandle destination, string destinationName, string destinationPath)
+        internal static void Rename(
+            SafeFileHandle source,
+            string name,
+            string sourcePath,
+            SafeFileHandle destination,
+            string destinationName,
+            string destinationPath
+        )
         {
-            int status = OpenRelative(source, name, DeleteAccess | FileReadAttributes, ShareAll, Open,
-                NonDirectoryFile, out nint result, out _);
+            int status = OpenRelative(
+                source,
+                name,
+                DeleteAccess | FileReadAttributes,
+                ShareAll,
+                Open,
+                NonDirectoryFile,
+                out nint result,
+                out _
+            );
             ThrowIfFailed(status, sourcePath);
-            using SafeFileHandle handle = RequireType(new SafeFileHandle(result, ownsHandle: true), sourcePath, directory: false);
+            using SafeFileHandle handle = RequireType(
+                new SafeFileHandle(result, ownsHandle: true),
+                sourcePath,
+                directory: false
+            );
 
             int nameBytes = checked(destinationName.Length * sizeof(char));
             Span<byte> buffer = stackalloc byte[sizeof(RenameInformation) + nameBytes];
@@ -101,14 +141,24 @@ internal sealed partial class ProjectAssetDirectory
 
         internal static void Delete(SafeFileHandle parent, string name, string path, bool directory)
         {
-            int status = OpenRelative(parent, name, DeleteAccess | FileReadAttributes, ShareAll, Open,
-                directory ? DirectoryFile : NonDirectoryFile, out nint result, out _);
-            if (status is StatusNameNotFound or StatusPathNotFound) return;
+            int status = OpenRelative(
+                parent,
+                name,
+                DeleteAccess | FileReadAttributes,
+                ShareAll,
+                Open,
+                directory ? DirectoryFile : NonDirectoryFile,
+                out nint result,
+                out _
+            );
+            if (status is StatusNameNotFound or StatusPathNotFound)
+                return;
             ThrowIfFailed(status, path);
             using SafeFileHandle handle = RequireType(new SafeFileHandle(result, ownsHandle: true), path, directory);
             byte deleteFile = 1;
             status = NtSetInformationFile(handle, out _, &deleteFile, sizeof(byte), FileDispositionInformation);
-            if (status != StatusDirectoryNotEmpty) ThrowIfFailed(status, path);
+            if (status != StatusDirectoryNotEmpty)
+                ThrowIfFailed(status, path);
         }
 
         private static SafeFileHandle RequireType(SafeFileHandle handle, string path, bool directory)
@@ -116,8 +166,13 @@ internal sealed partial class ProjectAssetDirectory
             try
             {
                 FileAttributes attributes = File.GetAttributes(handle);
-                if ((attributes & FileAttributes.ReparsePoint) != 0 || ((attributes & FileAttributes.Directory) != 0) != directory)
-                    throw new IOException($"The project asset path is a link or has an unexpected file type: '{path}'.");
+                if (
+                    (attributes & FileAttributes.ReparsePoint) != 0
+                    || ((attributes & FileAttributes.Directory) != 0) != directory
+                )
+                    throw new IOException(
+                        $"The project asset path is a link or has an unexpected file type: '{path}'."
+                    );
                 return handle;
             }
             catch
@@ -127,13 +182,26 @@ internal sealed partial class ProjectAssetDirectory
             }
         }
 
-        private static int OpenRelative(SafeFileHandle parent, string name, uint access, uint share, uint disposition,
-            uint options, out nint result, out IoStatusBlock io)
+        private static int OpenRelative(
+            SafeFileHandle parent,
+            string name,
+            uint access,
+            uint share,
+            uint disposition,
+            uint options,
+            out nint result,
+            out IoStatusBlock io
+        )
         {
             fixed (char* buffer = name)
             {
                 ushort length = checked((ushort)(name.Length * sizeof(char)));
-                var fileName = new UnicodeString { Length = length, MaximumLength = length, Buffer = buffer };
+                var fileName = new UnicodeString
+                {
+                    Length = length,
+                    MaximumLength = length,
+                    Buffer = buffer,
+                };
                 var attributes = new ObjectAttributes
                 {
                     Length = (uint)sizeof(ObjectAttributes),
@@ -141,8 +209,19 @@ internal sealed partial class ProjectAssetDirectory
                     ObjectName = &fileName,
                     Attributes = CaseInsensitive,
                 };
-                int status = NtCreateFile(out result, access | Synchronize, &attributes, out io,
-                    0, 0, share, disposition, options | SynchronousIoNonAlert | OpenReparsePoint, 0, 0);
+                int status = NtCreateFile(
+                    out result,
+                    access | Synchronize,
+                    &attributes,
+                    out io,
+                    0,
+                    0,
+                    share,
+                    disposition,
+                    options | SynchronousIoNonAlert | OpenReparsePoint,
+                    0,
+                    0
+                );
                 GC.KeepAlive(parent);
                 return status;
             }
@@ -150,7 +229,8 @@ internal sealed partial class ProjectAssetDirectory
 
         private static void ThrowIfFailed(int status, string path)
         {
-            if (status < 0) throw FileError(path, RtlNtStatusToDosError(status));
+            if (status < 0)
+                throw FileError(path, RtlNtStatusToDosError(status));
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -200,30 +280,63 @@ internal sealed partial class ProjectAssetDirectory
         [StructLayout(LayoutKind.Explicit, Size = 52)]
         private struct LegacyFileIdentity
         {
-            [FieldOffset(28)] public uint Volume;
-            [FieldOffset(44)] public uint High;
-            [FieldOffset(48)] public uint Low;
+            [FieldOffset(28)]
+            public uint Volume;
+
+            [FieldOffset(44)]
+            public uint High;
+
+            [FieldOffset(48)]
+            public uint Low;
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
-        private static extern SafeFileHandle CreateFileW(string fileName, uint access, uint share, nint security,
-            uint disposition, uint flags, nint template);
+        private static extern SafeFileHandle CreateFileW(
+            string fileName,
+            uint access,
+            uint share,
+            nint security,
+            uint disposition,
+            uint flags,
+            nint template
+        );
 
         [DllImport("kernel32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int informationClass, out FileIdentity info, uint length);
+        private static extern bool GetFileInformationByHandleEx(
+            SafeFileHandle handle,
+            int informationClass,
+            out FileIdentity info,
+            uint length
+        );
 
         [DllImport("kernel32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool GetFileInformationByHandle(SafeFileHandle handle, out LegacyFileIdentity info);
 
         [DllImport("ntdll.dll")]
-        private static extern int NtCreateFile(out nint handle, uint access, ObjectAttributes* attributes, out IoStatusBlock io,
-            nint allocationSize, uint fileAttributes, uint share, uint disposition, uint options, nint eaBuffer, uint eaLength);
+        private static extern int NtCreateFile(
+            out nint handle,
+            uint access,
+            ObjectAttributes* attributes,
+            out IoStatusBlock io,
+            nint allocationSize,
+            uint fileAttributes,
+            uint share,
+            uint disposition,
+            uint options,
+            nint eaBuffer,
+            uint eaLength
+        );
 
         [DllImport("ntdll.dll")]
-        private static extern int NtSetInformationFile(SafeFileHandle handle, out IoStatusBlock io,
-            void* information, uint length, int informationClass);
+        private static extern int NtSetInformationFile(
+            SafeFileHandle handle,
+            out IoStatusBlock io,
+            void* information,
+            uint length,
+            int informationClass
+        );
 
         [DllImport("ntdll.dll")]
         private static extern int RtlNtStatusToDosError(int status);

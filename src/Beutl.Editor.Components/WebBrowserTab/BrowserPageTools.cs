@@ -16,35 +16,43 @@ internal static class BrowserPageTools
 
     internal static FindResult? ParseFindResult(string? result)
     {
-        if (string.IsNullOrWhiteSpace(result)) return null;
+        if (string.IsNullOrWhiteSpace(result))
+            return null;
         try
         {
             using var outer = JsonDocument.Parse(result);
             string json = outer.RootElement.ValueKind == JsonValueKind.String ? outer.RootElement.GetString()! : result;
             return JsonSerializer.Deserialize<FindResult>(json);
         }
-        catch (JsonException) { return null; }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
-    internal static string ZoomScript(int percent) => """
-        (() => {
-            if (!document.documentElement || !CSS.supports('zoom', '1.2')) return JSON.stringify(false);
-            const style = document.documentElement.style;
-            const percent =
-        """ + Math.Clamp(percent, MinZoomPercent, MaxZoomPercent) + ";" + """
-            if (!window.__beutlZoom && percent !== 100)
-                window.__beutlZoom = {value:style.getPropertyValue('zoom'),priority:style.getPropertyPriority('zoom')};
-            if (percent === 100) {
-                const original = window.__beutlZoom;
-                if (original) {
-                    if (original.value) style.setProperty('zoom',original.value,original.priority);
-                    else style.removeProperty('zoom');
-                    delete window.__beutlZoom;
-                }
-            } else style.setProperty('zoom', String(percent / 100), 'important');
-            return JSON.stringify(true);
-        })()
-        """;
+    internal static string ZoomScript(int percent) =>
+        """
+            (() => {
+                if (!document.documentElement || !CSS.supports('zoom', '1.2')) return JSON.stringify(false);
+                const style = document.documentElement.style;
+                const percent =
+            """
+        + Math.Clamp(percent, MinZoomPercent, MaxZoomPercent)
+        + ";"
+        + """
+                if (!window.__beutlZoom && percent !== 100)
+                    window.__beutlZoom = {value:style.getPropertyValue('zoom'),priority:style.getPropertyPriority('zoom')};
+                if (percent === 100) {
+                    const original = window.__beutlZoom;
+                    if (original) {
+                        if (original.value) style.setProperty('zoom',original.value,original.priority);
+                        else style.removeProperty('zoom');
+                        delete window.__beutlZoom;
+                    }
+                } else style.setProperty('zoom', String(percent / 100), 'important');
+                return JSON.stringify(true);
+            })()
+            """;
 
     private const string FindFunction = """
         function(query, direction) {

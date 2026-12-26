@@ -83,7 +83,10 @@ public sealed partial class BasicMaterial : Material3D
                 FragmentShaderSource,
                 textureCount: 1,
                 options: null,
-                [[255, 255, 255, 255]]);
+                [
+                    [255, 255, 255, 255],
+                ]
+            );
 
             IsPipelineInitialized = true;
         }
@@ -97,9 +100,16 @@ public sealed partial class BasicMaterial : Material3D
             var graphicsContext = context.GraphicsContext;
 
             ITexture2D? diffuseTex = MaterialGpuResources.ResolveOpaqueColorMap(
-                context, DiffuseMap, out bool diffuseFromPart, out bool straight);
-            int hasTexture = (diffuseTex != null ? 1 : 0) | (diffuseFromPart ? 4 : 0)
-                | (context.ReadsPartColorMapWhereCovered ? 8 : 0) | (straight ? 16 : 0);
+                context,
+                DiffuseMap,
+                out bool diffuseFromPart,
+                out bool straight
+            );
+            int hasTexture =
+                (diffuseTex != null ? 1 : 0)
+                | (diffuseFromPart ? 4 : 0)
+                | (context.ReadsPartColorMapWhereCovered ? 8 : 0)
+                | (straight ? 16 : 0);
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = _pipelineState.DrawBindings.Acquire();
@@ -118,7 +128,7 @@ public sealed partial class BasicMaterial : Material3D
                 Projection = context.ProjectionMatrix,
                 Albedo = DiffuseColor.ToLinearPremultiplied(),
                 Roughness = roughness,
-                HasTexture = hasTexture | (obj.ReceiveShadows ? 0 : 2)
+                HasTexture = hasTexture | (obj.ReceiveShadows ? 0 : 2),
             };
 
             _pipelineState.DrawBindings.UploadAndBind(bindings, in ubo, renderPass, _pipelineState.Pipeline);
@@ -141,6 +151,7 @@ public sealed partial class BasicMaterial : Material3D
             public Matrix4x4 Projection;
             public Vector4 Albedo;
             public float Roughness;
+
             // bit flags: 1=diffuse map, 2=no shadows, 4=the diffuse map is the part's, whose alpha is coverage,
             // 8=and is always read where the part covers the pixel
             public int HasTexture;

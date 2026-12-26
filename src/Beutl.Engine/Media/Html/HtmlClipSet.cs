@@ -45,8 +45,16 @@ public sealed class HtmlClipSet : IEquatable<HtmlClipSet>
     public static HtmlClipSet Create(bool includesPage, IEnumerable<string> clipIds)
     {
         ArgumentNullException.ThrowIfNull(clipIds);
-        string[] ids = [.. clipIds.Where(static id => !string.IsNullOrEmpty(id)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
-        return ids.Length == 0 && includesPage ? PageOnly : new HtmlClipSet(includesPage, ids.Length == 0 ? s_none : ids);
+        string[] ids =
+        [
+            .. clipIds
+                .Where(static id => !string.IsNullOrEmpty(id))
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal),
+        ];
+        return ids.Length == 0 && includesPage
+            ? PageOnly
+            : new HtmlClipSet(includesPage, ids.Length == 0 ? s_none : ids);
     }
 
     /// <summary>Makes the set of one clip.</summary>
@@ -60,8 +68,10 @@ public sealed class HtmlClipSet : IEquatable<HtmlClipSet>
     /// Makes the set that a clip id of an element of a composition stands for: an empty id is the page without its clips, any other is
     /// that clip, and none is the whole page, which no set names.
     /// </summary>
-    public static HtmlClipSet? FromClipId(string? clipId)
-        => clipId is null ? null : clipId.Length == 0 ? PageOnly : ForClip(clipId);
+    public static HtmlClipSet? FromClipId(string? clipId) =>
+        clipId is null ? null
+        : clipId.Length == 0 ? PageOnly
+        : ForClip(clipId);
 
     /// <summary>Whether the page without its clips is drawn.</summary>
     public bool IncludesPage { get; }
@@ -92,19 +102,30 @@ public sealed class HtmlClipSet : IEquatable<HtmlClipSet>
     /// <summary>Whether the set names the clip <paramref name="clipId"/>.</summary>
     public bool Contains(string clipId) => Array.BinarySearch(_clipIds, clipId, StringComparer.Ordinal) >= 0;
 
-    public bool Equals(HtmlClipSet? other)
-        => other is not null
-           && (ReferenceEquals(this, other)
-               || (IncludesPage == other.IncludesPage && _hash == other._hash && _clipIds.AsSpan().SequenceEqual(other._clipIds)));
+    public bool Equals(HtmlClipSet? other) =>
+        other is not null
+        && (
+            ReferenceEquals(this, other)
+            || (
+                IncludesPage == other.IncludesPage
+                && _hash == other._hash
+                && _clipIds.AsSpan().SequenceEqual(other._clipIds)
+            )
+        );
 
     public override bool Equals(object? obj) => obj is HtmlClipSet other && Equals(other);
 
     public override int GetHashCode() => _hash;
 
-    public static bool operator ==(HtmlClipSet? left, HtmlClipSet? right) => left is null ? right is null : left.Equals(right);
+    public static bool operator ==(HtmlClipSet? left, HtmlClipSet? right) =>
+        left is null ? right is null : left.Equals(right);
 
     public static bool operator !=(HtmlClipSet? left, HtmlClipSet? right) => !(left == right);
 
-    public override string ToString()
-        => IncludesPage ? _clipIds.Length == 0 ? "page" : "page+" + string.Join('+', _clipIds) : string.Join('+', _clipIds);
+    public override string ToString() =>
+        IncludesPage
+            ? _clipIds.Length == 0
+                ? "page"
+                : "page+" + string.Join('+', _clipIds)
+            : string.Join('+', _clipIds);
 }

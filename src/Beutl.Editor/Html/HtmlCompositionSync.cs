@@ -50,6 +50,7 @@ internal sealed partial class HtmlCompositionSync : IDisposable
     private readonly object _gate = new();
     private readonly Dictionary<string, Placement> _placements = new(PathComparer);
     private readonly Dictionary<Element, List<IDisposable>> _watched = new(ReferenceEqualityComparer.Instance);
+
     // The file that each element of the scene is tied to, and how many are tied to each file, so that a file that has none left is let go.
     private readonly Dictionary<Element, string> _tiedPaths = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<string, int> _tieCounts = new(PathComparer);
@@ -58,6 +59,7 @@ internal sealed partial class HtmlCompositionSync : IDisposable
     private readonly HashSet<string> _reloadPaths = new(PathComparer);
     private readonly List<HtmlCompositionChanges> _keptChanges = [];
     private readonly Dictionary<string, (long Ticks, long Length, double? Seconds)> _mediaLengths = new(PathComparer);
+
     // The compositions that have no element left, the latest at the end, for the elements that undo or redo brings back.
     private readonly List<RetiredComposition> _retired = [];
     private int _suppressed;
@@ -85,8 +87,10 @@ internal sealed partial class HtmlCompositionSync : IDisposable
     /// <summary>Whether to watch the folders of the files. A host that reads when it is asked to turns this off.</summary>
     public bool Watches { get; init; } = true;
 
-    private static StringComparer PathComparer
-        => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    private static StringComparer PathComparer =>
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
 
     /// <summary>The sync that follows <paramref name="scene"/>, or null when none does.</summary>
     public static HtmlCompositionSync? For(Scene scene)
@@ -222,7 +226,10 @@ internal sealed partial class HtmlCompositionSync : IDisposable
 
         if (_started)
         {
-            if (s_bySceneTable.TryGetValue(_scene, out HtmlCompositionSync? registered) && ReferenceEquals(registered, this))
+            if (
+                s_bySceneTable.TryGetValue(_scene, out HtmlCompositionSync? registered)
+                && ReferenceEquals(registered, this)
+            )
             {
                 s_bySceneTable.Remove(_scene);
             }

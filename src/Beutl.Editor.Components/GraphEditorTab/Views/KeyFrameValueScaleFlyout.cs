@@ -18,7 +18,7 @@ internal sealed class KeyFrameValueScaleFlyout : FAPickerFlyoutBase
         Minimum = -1000000,
         Maximum = 1000000,
         Increment = 0.1m,
-        FormatString = "0.###"
+        FormatString = "0.###",
     };
 
     public KeyFrameValueScaleFlyout(string channel)
@@ -45,15 +45,16 @@ internal sealed class KeyFrameValueScaleFlyout : FAPickerFlyoutBase
                 {
                     new TextBlock { Text = $"{Strings.GraphScaleValues} ({_channel})" },
                     new TextBlock { Text = Strings.GraphScaleFactor },
-                    _factor
-                }
-            }
+                    _factor,
+                },
+            },
         };
         presenter.Confirmed += (_, _) => OnConfirmed();
         presenter.Dismissed += (_, _) => Hide();
         presenter.KeyDown += (_, e) =>
         {
-            if (e.Key != Key.Escape) return;
+            if (e.Key != Key.Escape)
+                return;
             e.Handled = true;
             Hide();
         };
@@ -62,7 +63,8 @@ internal sealed class KeyFrameValueScaleFlyout : FAPickerFlyoutBase
 
     protected override void OnConfirmed()
     {
-        if (!IsOpen || _factor.Value == null) return;
+        if (!IsOpen || _factor.Value == null)
+            return;
         IsConfirmed = true;
         Hide();
     }

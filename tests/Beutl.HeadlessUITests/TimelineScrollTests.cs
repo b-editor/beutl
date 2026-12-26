@@ -27,23 +27,34 @@ public class TimelineScrollTests
     [AvaloniaTest]
     public async Task Adding_an_element_at_the_end_scrolls_it_to_the_left_margin_on_a_wide_view()
     {
-        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-scroll-wide", MediaTime.FromSeconds(5),
-            width: 740);
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-scroll-wide",
+            MediaTime.FromSeconds(5),
+            width: 740
+        );
         Assert.That(host.Timeline.Bounds.Width, Is.EqualTo(MediaTime.FromSeconds(5).TimeToPixel(1) + 500));
 
         host.Window.Width = 1881;
         HeadlessTestHelpers.Render();
         MediaTime start = MediaTime.FromSeconds(20);
-        var clip = new ElementDescription(start, MediaTime.FromSeconds(0.5), 0,
-            new ElementSource.EngineObject(() => new RectShape()));
+        var clip = new ElementDescription(
+            start,
+            MediaTime.FromSeconds(0.5),
+            0,
+            new ElementSource.EngineObject(() => new RectShape())
+        );
         Assert.That((await host.Model.AddElementWithResultAsync(clip)).IsSuccess, Is.True);
 
         double expectedOffset = start.TimeToPixel(1) - 40;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return Math.Abs(host.Content.Offset.X - expectedOffset) < 0.5;
-        }, TimeSpan.FromSeconds(3), "The added element did not reach the 40 px left margin.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return Math.Abs(host.Content.Offset.X - expectedOffset) < 0.5;
+            },
+            TimeSpan.FromSeconds(3),
+            "The added element did not reach the 40 px left margin."
+        );
         Assert.That(host.Model.Options.Value.Offset.X, Is.EqualTo(expectedOffset).Within(0.5));
     }
 
@@ -57,7 +68,15 @@ public class TimelineScrollTests
         using TimelineSession session = await TimelineSession.CreateAsync(_ => true, swap);
         foreach (RawInputModifiers modifiers in new[] { RawInputModifiers.None, RawInputModifiers.Shift })
         {
-            foreach (Vector delta in new[] { new Vector(0, -1), new Vector(-1, 0), new Vector(-0.4, -0.7), new Vector(0.25, 0.5) })
+            foreach (
+                Vector delta in new[]
+                {
+                    new Vector(0, -1),
+                    new Vector(-1, 0),
+                    new Vector(-0.4, -0.7),
+                    new Vector(0.25, 0.5),
+                }
+            )
             {
                 session.ResetOffset();
                 session.Scroll(delta, ruler, modifiers);
@@ -100,8 +119,15 @@ public class TimelineScrollTests
     public async Task Precise_mouse_wheel_respects_axis_setting_in_content_and_ruler(bool swap, bool ruler)
     {
         using TimelineSession session = await TimelineSession.CreateAsync(null, swap);
-        session.ScrollWithPlatformInfo(new Vector(0, -0.2), ruler,
-            new PointerWheelPlatformDeltaInfo(KnownPointerWheelPlatformDeltaFormats.MacOS, new Vector(0, -2), PointerWheelPlatformDeltaUnit.Pixels));
+        session.ScrollWithPlatformInfo(
+            new Vector(0, -0.2),
+            ruler,
+            new PointerWheelPlatformDeltaInfo(
+                KnownPointerWheelPlatformDeltaFormats.MacOS,
+                new Vector(0, -2),
+                PointerWheelPlatformDeltaUnit.Pixels
+            )
+        );
         Assert.Multiple(() =>
         {
             Assert.That(session.Content.Offset.X, Is.EqualTo(swap ? 300 : 310).Within(0.001));
@@ -119,10 +145,30 @@ public class TimelineScrollTests
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         (IInputElement source, Point point) = session.HitTarget(ruler);
 
-        source.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
-            source, pointer, session.Window, point, 1, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
-        source.RaiseEvent(new PointerWheelEventArgs(
-            source, pointer, session.Window, point, 2, PointerPointProperties.None, KeyModifiers.None, new Vector(-0.4, -0.7)));
+        source.RaiseEvent(
+            new PointerTouchPadWheelGestureStartedEventArgs(
+                source,
+                pointer,
+                session.Window,
+                point,
+                1,
+                PointerPointProperties.None,
+                KeyModifiers.None,
+                isInertial: false
+            )
+        );
+        source.RaiseEvent(
+            new PointerWheelEventArgs(
+                source,
+                pointer,
+                session.Window,
+                point,
+                2,
+                PointerPointProperties.None,
+                KeyModifiers.None,
+                new Vector(-0.4, -0.7)
+            )
+        );
         HeadlessTestHelpers.Render();
         Assert.Multiple(() =>
         {
@@ -130,33 +176,81 @@ public class TimelineScrollTests
             Assert.That(session.Content.Offset.Y, Is.EqualTo(235).Within(0.001));
         });
 
-        source.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
-            source, pointer, session.Window, point, 3, PointerPointProperties.None, KeyModifiers.None));
+        source.RaiseEvent(
+            new PointerTouchPadWheelGestureEndedEventArgs(
+                source,
+                pointer,
+                session.Window,
+                point,
+                3,
+                PointerPointProperties.None,
+                KeyModifiers.None
+            )
+        );
 
         session.ResetOffset();
-        source.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
-            source, pointer, session.Window, point, 4, PointerPointProperties.None, KeyModifiers.None, isInertial: true));
-        source.RaiseEvent(new PointerWheelEventArgs(
-            source, pointer, session.Window, point, 5, PointerPointProperties.None, KeyModifiers.None, new Vector(-0.4, -0.7))
-        {
-            IsInertial = true
-        });
+        source.RaiseEvent(
+            new PointerTouchPadWheelGestureStartedEventArgs(
+                source,
+                pointer,
+                session.Window,
+                point,
+                4,
+                PointerPointProperties.None,
+                KeyModifiers.None,
+                isInertial: true
+            )
+        );
+        source.RaiseEvent(
+            new PointerWheelEventArgs(
+                source,
+                pointer,
+                session.Window,
+                point,
+                5,
+                PointerPointProperties.None,
+                KeyModifiers.None,
+                new Vector(-0.4, -0.7)
+            )
+            {
+                IsInertial = true,
+            }
+        );
         HeadlessTestHelpers.Render();
         Assert.Multiple(() =>
         {
             Assert.That(session.Content.Offset.X, Is.EqualTo(320).Within(0.001));
             Assert.That(session.Content.Offset.Y, Is.EqualTo(235).Within(0.001));
         });
-        source.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
-            source, pointer, session.Window, point, 6, PointerPointProperties.None, KeyModifiers.None)
-        {
-            IsInertial = true
-        });
+        source.RaiseEvent(
+            new PointerTouchPadWheelGestureEndedEventArgs(
+                source,
+                pointer,
+                session.Window,
+                point,
+                6,
+                PointerPointProperties.None,
+                KeyModifiers.None
+            )
+            {
+                IsInertial = true,
+            }
+        );
 
         // After the gesture ends, a regular wheel event follows the timeline's horizontal-scroll default.
         session.ResetOffset();
-        source.RaiseEvent(new PointerWheelEventArgs(
-            source, pointer, session.Window, point, 7, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -0.5)));
+        source.RaiseEvent(
+            new PointerWheelEventArgs(
+                source,
+                pointer,
+                session.Window,
+                point,
+                7,
+                PointerPointProperties.None,
+                KeyModifiers.None,
+                new Vector(0, -0.5)
+            )
+        );
         HeadlessTestHelpers.Render();
         Assert.Multiple(() =>
         {
@@ -171,11 +265,17 @@ public class TimelineScrollTests
     [TestCase(KnownPointerWheelPlatformDeltaFormats.Wayland, PointerWheelPlatformDeltaUnit.Pixels, true)]
     [TestCase(KnownPointerWheelPlatformDeltaFormats.Wayland, PointerWheelPlatformDeltaUnit.Value120, false)]
     public async Task Linux_continuous_scroll_preserves_axes_while_discrete_wheel_follows_setting(
-        string format, PointerWheelPlatformDeltaUnit unit, bool expectedGesture)
+        string format,
+        PointerWheelPlatformDeltaUnit unit,
+        bool expectedGesture
+    )
     {
         using TimelineSession session = await TimelineSession.CreateAsync(null, swap: false);
-        session.ScrollWithPlatformInfo(new Vector(-0.4, -0.7), ruler: false,
-            new PointerWheelPlatformDeltaInfo(format, new Vector(-4, -7), unit));
+        session.ScrollWithPlatformInfo(
+            new Vector(-0.4, -0.7),
+            ruler: false,
+            new PointerWheelPlatformDeltaInfo(format, new Vector(-4, -7), unit)
+        );
         Assert.Multiple(() =>
         {
             Assert.That(session.Content.Offset.X, Is.EqualTo(expectedGesture ? 320 : 335).Within(0.001));
@@ -204,13 +304,17 @@ public class TimelineScrollTests
     public async Task Command_scroll_keeps_zoom_anchored_to_pointer(bool ruler)
     {
         using TimelineSession session = await TimelineSession.CreateAsync(
-            _ => throw new AssertionException("Zoom must not depend on the scroll device."), false);
+            _ => throw new AssertionException("Zoom must not depend on the scroll device."),
+            false
+        );
         session.Scroll(new Vector(0, 1), ruler, TimelineTestHost.CommandModifier);
         Assert.Multiple(() =>
         {
             Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(1.2f).Within(0.0001));
-            Assert.That((session.Content.Offset.X + 100) / session.Model.Options.Value.Scale,
-                Is.EqualTo(400).Within(0.001));
+            Assert.That(
+                (session.Content.Offset.X + 100) / session.Model.Options.Value.Scale,
+                Is.EqualTo(400).Within(0.001)
+            );
             Assert.That(session.Content.Offset.Y, Is.EqualTo(200));
         });
     }
@@ -230,8 +334,10 @@ public class TimelineScrollTests
             {
                 Assert.That(args.Handled, Is.True);
                 Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(scale).Within(0.0001));
-                Assert.That((session.Content.Offset.X + 100) / session.Model.Options.Value.Scale,
-                    Is.EqualTo(400).Within(0.001));
+                Assert.That(
+                    (session.Content.Offset.X + 100) / session.Model.Options.Value.Scale,
+                    Is.EqualTo(400).Within(0.001)
+                );
                 Assert.That(session.Content.Offset.Y, Is.EqualTo(200));
             });
         }
@@ -253,8 +359,10 @@ public class TimelineScrollTests
             Assert.Multiple(() =>
             {
                 Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(scale).Within(0.0001));
-                Assert.That((session.Content.Offset.X + x) / session.Model.Options.Value.Scale,
-                    Is.EqualTo(300 + x).Within(0.001));
+                Assert.That(
+                    (session.Content.Offset.X + x) / session.Model.Options.Value.Scale,
+                    Is.EqualTo(300 + x).Within(0.001)
+                );
                 Assert.That(session.Content.Offset.Y, Is.EqualTo(200));
             });
         }
@@ -300,8 +408,11 @@ public class TimelineScrollTests
         Point secondStart = PinchPoint(ruler, 100 + initial / 2);
         Point firstEnd = PinchPoint(ruler, 100 - final / 2);
         Point secondEnd = PinchPoint(ruler, 100 + final / 2);
-        (IHeadlessTouchPointer first, IHeadlessTouchPointer second) =
-            session.BeginTouch(ruler, firstStart, secondStart);
+        (IHeadlessTouchPointer first, IHeadlessTouchPointer second) = session.BeginTouch(
+            ruler,
+            firstStart,
+            secondStart
+        );
 
         // The recognizer reports a cumulative scale, so one finger moving already scales by the distance it reached.
         session.MoveTouch(ruler, first, firstEnd);
@@ -320,8 +431,11 @@ public class TimelineScrollTests
     public async Task Pinch_ended_starts_the_next_touch_gesture_from_scale_one(bool ruler)
     {
         using TimelineSession session = await TimelineSession.CreateAsync(null, false);
-        (IHeadlessTouchPointer first, IHeadlessTouchPointer second) =
-            session.BeginTouch(ruler, PinchPoint(ruler, 70), PinchPoint(ruler, 130));
+        (IHeadlessTouchPointer first, IHeadlessTouchPointer second) = session.BeginTouch(
+            ruler,
+            PinchPoint(ruler, 70),
+            PinchPoint(ruler, 130)
+        );
         session.MoveTouch(ruler, first, PinchPoint(ruler, 50));
         session.MoveTouch(ruler, second, PinchPoint(ruler, 150));
         AssertTimelineZoom(session, 100d / 60d);
@@ -398,16 +512,21 @@ public class TimelineScrollTests
         Point secondStart = PinchPoint(ruler, 130);
         Point firstEnd = new(firstStart.X - 20, firstStart.Y + drift);
         Point secondEnd = new(secondStart.X + 20, secondStart.Y + drift);
-        (IHeadlessTouchPointer first, IHeadlessTouchPointer second) =
-            session.BeginTouch(ruler, firstStart, secondStart);
+        (IHeadlessTouchPointer first, IHeadlessTouchPointer second) = session.BeginTouch(
+            ruler,
+            firstStart,
+            secondStart
+        );
 
         session.MoveTouch(ruler, first, firstEnd);
         session.MoveTouch(ruler, second, secondEnd);
         Assert.Multiple(() =>
         {
             Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(100d / 60d).Within(0.0001));
-            Assert.That((session.Content.Offset.X + 100) / session.Model.Options.Value.Scale,
-                Is.EqualTo(400).Within(0.1));
+            Assert.That(
+                (session.Content.Offset.X + 100) / session.Model.Options.Value.Scale,
+                Is.EqualTo(400).Within(0.1)
+            );
             Assert.That(session.Content.Offset.Y, Is.EqualTo(200));
             Assert.That(session.Model.Options.Value.Offset.Y, Is.EqualTo(200));
             Assert.That(session.Pane.Offset.Y, Is.EqualTo(200));
@@ -436,8 +555,11 @@ public class TimelineScrollTests
         });
 
         session.ResetOffset();
-        (IHeadlessTouchPointer first, IHeadlessTouchPointer second) =
-            session.BeginTouch(false, PinchPoint(false, 70), PinchPoint(false, 130));
+        (IHeadlessTouchPointer first, IHeadlessTouchPointer second) = session.BeginTouch(
+            false,
+            PinchPoint(false, 70),
+            PinchPoint(false, 130)
+        );
         session.MoveTouch(false, first, PinchPoint(false, 50));
         session.MoveTouch(false, second, PinchPoint(false, 150));
         AssertTimelineZoom(session, 100d / 60d);
@@ -450,8 +572,12 @@ public class TimelineScrollTests
     [TestCase(true)]
     public async Task Touch_pinch_over_a_clip_zooms_without_splitting_or_selecting_it(bool razor)
     {
-        var clip = new ElementDescription(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2), 0,
-            new ElementSource.EngineObject(() => new RectShape()));
+        var clip = new ElementDescription(
+            MediaTime.FromSeconds(3),
+            MediaTime.FromSeconds(2),
+            0,
+            new ElementSource.EngineObject(() => new RectShape())
+        );
         using TimelineSession session = await TimelineSession.CreateAsync(null, false);
         var adder = (IElementAdder)session.Model.EditorContext.GetRequiredService(typeof(IElementAdder));
         Assert.That((await adder.AddAsync([clip], default)).IsSuccess, Is.True);
@@ -462,18 +588,16 @@ public class TimelineScrollTests
         MediaTime length = element.Length.Value;
         HistoryManager history = session.Model.EditorContext.GetRequiredService<HistoryManager>();
         int undoCount = history.UndoCount;
-        session.Model.Options.Value = session.Model.Options.Value with
-        {
-            Scale = 1,
-            Offset = new Vector2(300, 0),
-        };
+        session.Model.Options.Value = session.Model.Options.Value with { Scale = 1, Offset = new Vector2(300, 0) };
         HeadlessTestHelpers.Render(3);
-        ElementView clipView = session.Window.GetVisualDescendants().OfType<ElementView>().Single(
-            view => view.DataContext is ElementViewModel item && ReferenceEquals(item.Model, element));
+        ElementView clipView = session
+            .Window.GetVisualDescendants()
+            .OfType<ElementView>()
+            .Single(view => view.DataContext is ElementViewModel item && ReferenceEquals(item.Model, element));
         Border clipBorder = clipView.FindControl<Border>("border")!;
-        Point center = clipBorder.TranslatePoint(
-            new Point(clipBorder.Bounds.Width / 2, clipBorder.Bounds.Height / 2),
-            session.Window)!.Value;
+        Point center = clipBorder
+            .TranslatePoint(new Point(clipBorder.Bounds.Width / 2, clipBorder.Bounds.Height / 2), session.Window)!
+            .Value;
         Point firstStart = new(center.X - 30, center.Y);
         Point secondStart = new(center.X + 30, center.Y);
         Point firstEnd = new(center.X - 50, center.Y);
@@ -561,8 +685,10 @@ public class TimelineScrollTests
         {
             Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(scale).Within(0.0001));
             // The panel is arranged to whole pixels, so a fractional offset can move the anchor a fraction of a pixel.
-            Assert.That((session.Content.Offset.X + 100) / session.Model.Options.Value.Scale,
-                Is.EqualTo(400).Within(0.1));
+            Assert.That(
+                (session.Content.Offset.X + 100) / session.Model.Options.Value.Scale,
+                Is.EqualTo(400).Within(0.1)
+            );
             Assert.That(session.Content.Offset.Y, Is.EqualTo(200));
             Assert.That(session.Model.Options.Value.Offset.Y, Is.EqualTo(200));
             Assert.That(session.Pane.Offset.Y, Is.EqualTo(200));
@@ -594,10 +720,15 @@ public class TimelineScrollTests
         public static async Task<TimelineSession> CreateAsync(
             Func<PointerWheelEventArgs, bool>? detector,
             bool swap,
-            IReadOnlyList<ElementDescription>? clips = null)
+            IReadOnlyList<ElementDescription>? clips = null
+        )
         {
             TimelineTestHost host = await TimelineTestHost.CreateAsync(
-                "timeline-scroll", MediaTime.FromSeconds(30), clips, scrollDetector: detector);
+                "timeline-scroll",
+                MediaTime.FromSeconds(30),
+                clips,
+                scrollDetector: detector
+            );
             return new TimelineSession(host, swap);
         }
 
@@ -620,11 +751,21 @@ public class TimelineScrollTests
         {
             (IInputElement source, Point point) = HitTarget(ruler);
             using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
-            source.RaiseEvent(new PointerWheelEventArgs(
-                source, pointer, _host.Window, point, 1, PointerPointProperties.None, KeyModifiers.None, delta)
-            {
-                PlatformDeltaInfo = platformDeltaInfo
-            });
+            source.RaiseEvent(
+                new PointerWheelEventArgs(
+                    source,
+                    pointer,
+                    _host.Window,
+                    point,
+                    1,
+                    PointerPointProperties.None,
+                    KeyModifiers.None,
+                    delta
+                )
+                {
+                    PlatformDeltaInfo = platformDeltaInfo,
+                }
+            );
             HeadlessTestHelpers.Render();
         }
 
@@ -643,8 +784,17 @@ public class TimelineScrollTests
             TimelineTestHost.WaitForHitTest(_host.Window, target, point);
             IInputElement source = _host.Window.InputHitTest(point)!;
             using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
-            var args = new PointerDeltaEventArgs(InputElement.PointerTouchPadGestureMagnifyEvent,
-                source, pointer, _host.Window, point, 1, default, KeyModifiers.None, new Vector(delta, delta));
+            var args = new PointerDeltaEventArgs(
+                InputElement.PointerTouchPadGestureMagnifyEvent,
+                source,
+                pointer,
+                _host.Window,
+                point,
+                1,
+                default,
+                KeyModifiers.None,
+                new Vector(delta, delta)
+            );
             source.RaiseEvent(args);
             HeadlessTestHelpers.Render();
             return args;
@@ -657,7 +807,10 @@ public class TimelineScrollTests
         }
 
         public (IHeadlessTouchPointer First, IHeadlessTouchPointer Second) BeginTouch(
-            bool ruler, Point first, Point second)
+            bool ruler,
+            Point first,
+            Point second
+        )
         {
             Control target = ruler ? _host.RulerBar : Content;
             Point firstPoint = ToWindow(ruler, first);
@@ -705,9 +858,18 @@ public class TimelineScrollTests
             Control target = ruler ? _host.RulerBar : Content;
             Point point = target.TranslatePoint(new Point(100, ruler ? 4 : 80), _host.Window)!.Value;
             TimelineTestHost.WaitForHitTest(_host.Window, target, point);
-            Assert.That(NativeScrollInput.Windows.ConvertTouchpadZoom(_host.Window, 0x020a,
-                NativeScrollInputTests.WheelParam(0x0008, delta), NativeScrollInputTests.ScreenParam(_host.Window, point),
-                () => 0x10, _ => false, 1), Is.True);
+            Assert.That(
+                NativeScrollInput.Windows.ConvertTouchpadZoom(
+                    _host.Window,
+                    0x020a,
+                    NativeScrollInputTests.WheelParam(0x0008, delta),
+                    NativeScrollInputTests.ScreenParam(_host.Window, point),
+                    () => 0x10,
+                    _ => false,
+                    1
+                ),
+                Is.True
+            );
             HeadlessTestHelpers.Render();
             Point seen = _host.Window.PointToClient(_host.Window.PointToScreen(point));
             return _host.Window.TranslatePoint(seen, target)!.Value.X;

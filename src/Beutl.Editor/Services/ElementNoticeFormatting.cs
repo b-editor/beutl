@@ -11,17 +11,20 @@ internal static class ElementNoticeFormatting
     public static string? FormatNames(IEnumerable<Element> elements)
     {
         string[] names = elements.Select(GetLabel).ToArray();
-        if (names.Length == 0) return null;
+        if (names.Length == 0)
+            return null;
 
         string listed = string.Join(", ", names.Take(MaxListedElements));
-        if (names.Length > MaxListedElements) listed += ", …";
+        if (names.Length > MaxListedElements)
+            listed += ", …";
         return listed;
     }
 
     // The element's name, or its file name when it has none.
     private static string GetLabel(Element element)
     {
-        if (!string.IsNullOrWhiteSpace(element.Name.Value)) return element.Name.Value;
+        if (!string.IsNullOrWhiteSpace(element.Name.Value))
+            return element.Name.Value;
 
         return element.Uri is { } uri ? Path.GetFileNameWithoutExtension(uri.LocalPath) : string.Empty;
     }

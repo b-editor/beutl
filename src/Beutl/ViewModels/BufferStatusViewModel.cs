@@ -21,21 +21,27 @@ public sealed class BufferStatusViewModel : IBufferStatus, IDisposable
         _editViewModel = editViewModel;
         var timelineOptionsProvider = editViewModel.GetRequiredService<ITimelineOptionsProvider>();
 
-        Start = StartTime.CombineLatest(timelineOptionsProvider.Scale)
+        Start = StartTime
+            .CombineLatest(timelineOptionsProvider.Scale)
             .Select(v => v.First.TimeToPixel(v.Second))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        End = EndTime.CombineLatest(timelineOptionsProvider.Scale)
+        End = EndTime
+            .CombineLatest(timelineOptionsProvider.Scale)
             .Select(v => v.First.TimeToPixel(v.Second))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        editViewModel.FrameCacheManager
-            .Select(v => Observable.FromEvent<FrameCacheManager.BlocksUpdate>(
-                    h => v.BlocksUpdatedWithVersion += h,
-                    h => v.BlocksUpdatedWithVersion -= h)
-                .Select(update => (Manager: v, Update: update)))
+        editViewModel
+            .FrameCacheManager.Select(v =>
+                Observable
+                    .FromEvent<FrameCacheManager.BlocksUpdate>(
+                        h => v.BlocksUpdatedWithVersion += h,
+                        h => v.BlocksUpdatedWithVersion -= h
+                    )
+                    .Select(update => (Manager: v, Update: update))
+            )
             .Switch()
             .Subscribe(tuple => OnFrameCacheManagerBlocksUpdated(tuple.Manager, tuple.Update))
             .DisposeWith(_disposables);
@@ -68,12 +74,18 @@ public sealed class BufferStatusViewModel : IBufferStatus, IDisposable
                 if (cts.IsCancellationRequested)
                     return;
 
-                CacheBlocks.Value = update.Blocks
-                    .Select(v => new CacheBlock(_editViewModel.Player.GetFrameRate(), v.Start, v.Length, v.IsLocked))
+                CacheBlocks.Value = update
+                    .Blocks.Select(v => new CacheBlock(
+                        _editViewModel.Player.GetFrameRate(),
+                        v.Start,
+                        v.Length,
+                        v.IsLocked
+                    ))
                     .ToArray();
             },
             DispatcherPriority.Background,
-            cts.Token);
+            cts.Token
+        );
     }
 
     public ReactivePropertySlim<MediaTime> StartTime { get; } = new();

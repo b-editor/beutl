@@ -12,7 +12,8 @@ public static class DiagnosticDescriptors
         messageFormat: "Type '{0}' must be declared partial to generate {1}",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Warning,
-        isEnabledByDefault: true);
+        isEnabledByDefault: true
+    );
 
     public static readonly DiagnosticDescriptor FallbackMissingPartial = new(
         id: "BESG002",
@@ -20,13 +21,13 @@ public static class DiagnosticDescriptors
         messageFormat: "Type '{0}' must be declared partial to generate IFallback implementation",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Warning,
-        isEnabledByDefault: true);
+        isEnabledByDefault: true
+    );
 
     public static readonly DiagnosticDescriptor CapturingMetadataCallback = new(
         id: "BESG003",
         title: "Render metadata callback reads more than the render node that declares it",
-        messageFormat:
-            "'{0}.{1}' keys its compiled plan by which method the callback is, not by what the callback "
+        messageFormat: "'{0}.{1}' keys its compiled plan by which method the callback is, not by what the callback "
             + "reads, so the callback may read the render node it is written inside and must reach nothing "
             + "else; {2}. Declare the callback static, write it as a lambda closing over nothing but the "
             + "declaring node or as a method group naming one of that node's own methods, and carry every "
@@ -34,8 +35,7 @@ public static class DiagnosticDescriptors
         category: Category,
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description:
-            "A render metadata callback is re-run whenever metadata is resolved - forward bounds, backward "
+        description: "A render metadata callback is re-run whenever metadata is resolved - forward bounds, backward "
             + "region of interest, scale reevaluation, hit testing, cache lookup - and the plan it compiles "
             + "into is keyed by which method the callback is. Two recordings of one declaration therefore "
             + "share a plan, and the callback is re-run over each. Reading the RenderNode that declares the "
@@ -52,13 +52,13 @@ public static class DiagnosticDescriptors
             + "nor a receiver the author holds somewhere else. The runtime identity validator cannot stand "
             + "in for this rule either: it reads the delegate's target alone, and a closure over anything "
             + "besides the declaring instance arrives as a compiler display class that none of its type "
-            + "tests answer for.");
+            + "tests answer for."
+    );
 
     public static readonly DiagnosticDescriptor StaticStateMetadataCallback = new(
         id: "BESG004",
         title: "Render metadata callback reads static state that is not proven constant",
-        messageFormat:
-            "'{0}.{1}' keys its compiled plan by which callback this is, not by what the callback reads, "
+        messageFormat: "'{0}.{1}' keys its compiled plan by which callback this is, not by what the callback reads, "
             + "so the callback has to answer the same way every time it runs; this one reaches the {2} "
             + "'{3}', and {4}. Carry the value through the state-passing overload or a bound render "
             + "resource, or make '{3}' answer the same way every time. This check reads the callback's own "
@@ -76,8 +76,7 @@ public static class DiagnosticDescriptors
         category: Category,
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description:
-            "Proving a callback state-free in general is not possible, and this rule does not try. It reads "
+        description: "Proving a callback state-free in general is not possible, and this rule does not try. It reads "
             + "only the static fields, properties and events the callback body names directly. A static field "
             + "is accepted when it is const, or readonly and of a type whose instances carry no writable "
             + "state: an enum, a primitive, string, decimal, DateTime, a RenderResourceSlot<T>, or a "
@@ -159,23 +158,23 @@ public static class DiagnosticDescriptors
             + "in no program this build ships - so a callback whose only unproven read is inside "
             + "one is reported in Debug and accepted in Release, which is the honest answer for "
             + "each. Treat silence as the absence of the shape authors usually write, not as a "
-            + "purity proof.");
+            + "purity proof."
+    );
 
     public static readonly DiagnosticDescriptor MissingScanProperties = new(
         id: "BESG006",
         title: "CoreObject constructor does not register the type's properties",
-        messageFormat:
-            "'{0}' declares properties, but this constructor does not call ScanProperties<{0}>(), so they are "
+        messageFormat: "'{0}' declares properties, but this constructor does not call ScanProperties<{0}>(), so they are "
             + "not saved, edited or recorded in history",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Warning,
-        isEnabledByDefault: true);
+        isEnabledByDefault: true
+    );
 
     public static readonly DiagnosticDescriptor UnmarkedRenderNodeMutation = new(
         id: "BESG005",
         title: "Render node changes state its Process reads without marking the node changed",
-        messageFormat:
-            "'{0}.{1}' changes '{2}', which '{0}.Process' reads, and no MarkChanged() call on this node is "
+        messageFormat: "'{0}.{1}' changes '{2}', which '{0}.Process' reads, and no MarkChanged() call on this node is "
             + "reachable from it. A node that reports no changes keeps its render-cache entry, so this "
             + "change would not reach a frame the cache serves. {3}. This rule reads an "
             + "assignment written inside '{0}' or a type it inherits from - to the state itself, to an "
@@ -185,8 +184,7 @@ public static class DiagnosticDescriptors
         category: Category,
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description:
-            "Deciding in general whether a render node's recorded output can go stale is not possible, and "
+        description: "Deciding in general whether a render node's recorded output can go stale is not possible, and "
             + "this rule does not try. It reports two shapes, both about state the node's Process reads. "
             + "The first is a change: a member of the node's own type, or of a type it inherits "
             + "from below RenderNode, assigns an instance field, an "
@@ -231,18 +229,18 @@ public static class DiagnosticDescriptors
             + "written inside Process itself or a method Process calls, which are excluded so that ordinary "
             + "memoization is not reported. The "
             + "runtime cross-check in Beutl.Engine, not this rule, is what covers those. Treat silence as "
-            + "the absence of the shape authors usually write, not as a proof that the node is safe to skip.");
+            + "the absence of the shape authors usually write, not as a proof that the node is safe to skip."
+    );
 
     public static readonly DiagnosticDescriptor PropertyReferenceComparison = new(
         id: "BESG007",
         title: "Property objects compared by reference",
-        messageFormat:
-            "'{0}' compares two property objects by reference, not their values: compare their Value, or call "
+        messageFormat: "'{0}' compares two property objects by reference, not their values: compare their Value, or call "
             + "ReferenceEquals when the same property object is meant",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description:
-            "Since value-only properties are property objects, a.Id == b.Id and a.Id.Equals(b.Id) compile but are "
-            + "false for two objects with the same id.");
+        description: "Since value-only properties are property objects, a.Id == b.Id and a.Id.Equals(b.Id) compile but are "
+            + "false for two objects with the same id."
+    );
 }

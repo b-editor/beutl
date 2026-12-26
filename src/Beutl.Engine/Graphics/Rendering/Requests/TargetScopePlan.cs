@@ -5,4 +5,5 @@ internal readonly record struct TargetScopePlan(
     TargetScopeId? ParentId,
     RenderFragmentId? OwnerFragmentId,
     TargetTokenId InitialToken,
-    Rect? ResolvedDomain);
+    Rect? ResolvedDomain
+);

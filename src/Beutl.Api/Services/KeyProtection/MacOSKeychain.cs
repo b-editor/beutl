@@ -33,7 +33,8 @@ internal sealed partial class MacOSKeychain(string name) : ISecretStore
             objects,
             ("kSecAttrLabel", objects.CreateString(name)),
             ("kSecValueData", objects.CreateData(secret)),
-            ("kSecAttrAccess", CreateAccess(objects)));
+            ("kSecAttrAccess", CreateAccess(objects))
+        );
 
         int status = SecItemAdd(item, 0);
         // Another process was first. The caller reads what it stored.
@@ -41,9 +42,8 @@ internal sealed partial class MacOSKeychain(string name) : ISecretStore
             ThrowIfFailed(status);
     }
 
-    private nint CreateItem(CFObjects objects, params ReadOnlySpan<(string Key, nint Value)> more)
-        => objects.CreateDictionary(
-        [
+    private nint CreateItem(CFObjects objects, params ReadOnlySpan<(string Key, nint Value)> more) =>
+        objects.CreateDictionary([
             ("kSecClass", CFObjects.Constant("kSecClassGenericPassword")),
             ("kSecAttrService", objects.CreateString(name)),
             ("kSecAttrAccount", objects.CreateString(Account)),
@@ -60,7 +60,9 @@ internal sealed partial class MacOSKeychain(string name) : ISecretStore
         ThrowIfFailed(SecAccessCreate(description, 0, out nint access));
         objects.Add(access);
 
-        nint lists = objects.Add(SecAccessCopyMatchingACLList(access, CFObjects.Constant("kSecACLAuthorizationDecrypt")));
+        nint lists = objects.Add(
+            SecAccessCopyMatchingACLList(access, CFObjects.Constant("kSecACLAuthorizationDecrypt"))
+        );
         foreach (nint list in CFObjects.GetItems(lists))
         {
             ThrowIfFailed(SecACLSetContents(list, 0, description, 0));
@@ -90,5 +92,10 @@ internal sealed partial class MacOSKeychain(string name) : ISecretStore
 
     // An applicationList of null means every program.
     [LibraryImport(CFObjects.Security)]
-    private static partial int SecACLSetContents(nint acl, nint applicationList, nint description, ushort promptSelector);
+    private static partial int SecACLSetContents(
+        nint acl,
+        nint applicationList,
+        nint description,
+        ushort promptSelector
+    );
 }

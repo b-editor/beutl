@@ -7,10 +7,16 @@ internal sealed class AgentSurfaceItem(
     Guid? turnId,
     string toolCallId,
     AgentUiSurface surface,
-    string? projectDirectory = null) : AgentTimelineItemViewModel(turnId)
+    string? projectDirectory = null
+) : AgentTimelineItemViewModel(turnId)
 {
     public string ToolCallId { get; } = toolCallId;
-    public AgentUiSurface Surface { get; private set => Set(ref field, value); } = surface;
+    public AgentUiSurface Surface
+    {
+        get;
+        private set => Set(ref field, value);
+    } = surface;
+
     // Relative card image paths resolve against this, as relative Markdown image paths do.
     public string? ProjectDirectory { get; } = projectDirectory;
     public AgentUiSurfaceChoices Choices { get; } = new();

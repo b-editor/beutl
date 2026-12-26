@@ -38,7 +38,8 @@ internal sealed class GroupContentViewModel : IDisposable
         _services = services;
         _groups = services.GetRequiredService<IElementGroupService>();
         IObservable<bool> canEdit = ElementEditability.Observe(element, scene);
-        CanAdd = canEdit.CombineLatest(_hasRoom, (edit, room) => edit && room)
+        CanAdd = canEdit
+            .CombineLatest(_hasRoom, (edit, room) => edit && room)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
         // A lock changes what a group can do without changing the group.
@@ -73,12 +74,15 @@ internal sealed class GroupContentViewModel : IDisposable
     public void Select(Element element)
     {
         _services.GetService<IEditorSelection>()?.Select(element);
-        _services.GetService<IEditorContext>()?.FindToolTab<TimelineTabViewModel>()
+        _services
+            .GetService<IEditorContext>()
+            ?.FindToolTab<TimelineTabViewModel>()
             ?.ScrollTo.Execute((element.Range, element.ZIndex.Value));
     }
 
     // Shows or hides the element, without selecting it.
-    public void ToggleEnabled(GroupMemberViewModel member) => ElementVisibility.Set(member.Element, !member.IsEnabled.Value, _services);
+    public void ToggleEnabled(GroupMemberViewModel member) =>
+        ElementVisibility.Set(member.Element, !member.IsEnabled.Value, _services);
 
     // Lists what the library has for the group: what its object works on, and sounds for one that shows something.
     public SelectLibraryItemDialogViewModel CreatePicker(SceneRenderServices renderServices)
@@ -88,17 +92,27 @@ internal sealed class GroupContentViewModel : IDisposable
         GroupElement? group = GroupElement.Of(Element);
         PinnableLibraryItem[] items =
         [
-            .. library.GetItemsFromFormat(Format)
-                .Where(item => item switch
-                {
-                    SingleTypeLibraryItem single => Takes(single.ImplementationType),
-                    MultipleTypeLibraryItem multiple => Takes(multiple.Types[Format]),
-                    _ => false,
-                })
-                .Select(item => new PinnableLibraryItem(item.DisplayName, false, item, item.Description))
+            .. library
+                .GetItemsFromFormat(Format)
+                .Where(item =>
+                    item switch
+                    {
+                        SingleTypeLibraryItem single => Takes(single.ImplementationType),
+                        MultipleTypeLibraryItem multiple => Takes(multiple.Types[Format]),
+                        _ => false,
+                    }
+                )
+                .Select(item => new PinnableLibraryItem(item.DisplayName, false, item, item.Description)),
         ];
         return new SelectLibraryItemDialogViewModel(
-            renderServices, library, Format, typeof(EngineObject), Task.FromResult(items), allItemsTask: null, thumbnailContent: null)
+            renderServices,
+            library,
+            Format,
+            typeof(EngineObject),
+            Task.FromResult(items),
+            allItemsTask: null,
+            thumbnailContent: null
+        )
         {
             CanShowAll = false,
         };
@@ -106,7 +120,8 @@ internal sealed class GroupContentViewModel : IDisposable
         bool Takes(Type type)
         {
             FlowInputKind kind = FlowInputDiagnostics.GetOutputKind(type);
-            if (kind == FlowInputKind.Sound) kind |= FlowInputKind.Drawable;
+            if (kind == FlowInputKind.Sound)
+                kind |= FlowInputKind.Drawable;
             return kind == FlowInputKind.None || group?.Takes(kind) == true;
         }
     }
@@ -114,30 +129,44 @@ internal sealed class GroupContentViewModel : IDisposable
     // Puts something new from the library into the group, for as long as the group lasts.
     public Task AddAsync(Type type, string? libraryItemId)
     {
-        if (_isDisposed || !CanAdd.Value) return Task.CompletedTask;
+        if (_isDisposed || !CanAdd.Value)
+            return Task.CompletedTask;
 
         ElementDescription description = LibraryElementDescription.Create(
-            _services.GetRequiredService<LibraryService>(), libraryItemId, type, Element.Start.Value, Element.Length.Value,
-            Element.ZIndex.Value);
+            _services.GetRequiredService<LibraryService>(),
+            libraryItemId,
+            type,
+            Element.Start.Value,
+            Element.Length.Value,
+            Element.ZIndex.Value
+        );
         return ElementAdding.AddAsync(
             _services.GetRequiredService<IEditorContext>(),
-            description with { Group = Element.Id.Value, TakesInNextLayer = false });
+            description with
+            {
+                Group = Element.Id.Value,
+                TakesInNextLayer = false,
+            }
+        );
     }
 
     // Leaves what was in the group selected.
     public void Ungroup()
     {
         IReadOnlyList<Element> released = _groups.Ungroup(_scene, [Element]);
-        if (released.Count > 0) _services.GetService<IEditorSelection>()?.SelectOnly(released);
+        if (released.Count > 0)
+            _services.GetService<IEditorSelection>()?.SelectOnly(released);
     }
 
     public void Dispose()
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
         _isDisposed = true;
         _scene.GroupElementsChanged -= OnGroupsChanged;
         _scene.Edited -= OnSceneEdited;
-        foreach (GroupMemberViewModel item in Items) item.Dispose();
+        foreach (GroupMemberViewModel item in Items)
+            item.Dispose();
         Items.Clear();
         _disposables.Dispose();
     }
@@ -146,25 +175,32 @@ internal sealed class GroupContentViewModel : IDisposable
 
     private void OnSceneEdited(object? sender, EventArgs e)
     {
-        if (GroupLayout.IsAffectedBy(sender)) Invalidate();
+        if (GroupLayout.IsAffectedBy(sender))
+            Invalidate();
     }
 
     // One update after all the changes of an edit.
     private void Invalidate()
     {
-        if (_isUpdateQueued || _isDisposed) return;
+        if (_isUpdateQueued || _isDisposed)
+            return;
 
         _isUpdateQueued = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _isUpdateQueued = false;
-            if (!_isDisposed) Update();
-        }, DispatcherPriority.Render);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _isUpdateQueued = false;
+                if (!_isDisposed)
+                    Update();
+            },
+            DispatcherPriority.Render
+        );
     }
 
     private void Update()
     {
-        if (GroupElement.Of(Element) is not { } group) return;
+        if (GroupElement.Of(Element) is not { } group)
+            return;
 
         IReadOnlyList<GroupContentItem> contents = GroupContentItem.Read(_scene, group);
         CanUngroup.Value = _groups.CanUngroup(_scene, [Element]);
@@ -180,13 +216,15 @@ internal sealed class GroupContentViewModel : IDisposable
         var items = new List<GroupMemberViewModel>();
         foreach ((Element element, int depth) in contents)
         {
-            if (!gone.Remove(element, out GroupMemberViewModel? item)) item = new GroupMemberViewModel(element, _scene);
+            if (!gone.Remove(element, out GroupMemberViewModel? item))
+                item = new GroupMemberViewModel(element, _scene);
             item.Depth.Value = depth;
             items.Add(item);
         }
 
         Items.Update(items);
-        foreach (GroupMemberViewModel item in gone.Values) item.Dispose();
+        foreach (GroupMemberViewModel item in gone.Values)
+            item.Dispose();
     }
 }
 
@@ -198,20 +236,18 @@ internal sealed class GroupMemberViewModel : IDisposable
     public GroupMemberViewModel(Element element, Scene scene)
     {
         Element = element;
-        Name = element.Name.GetObservable()
+        Name = element
+            .Name.GetObservable()
             .CombineLatest(ElementKind.ObserveMainObject(element).Select(ElementKind.GetName), ElementKind.GetLabel)
             .ToReadOnlyReactivePropertySlim("")
             .AddTo(_disposables);
-        Color = element.AccentColor.GetObservable()
+        Color = element
+            .AccentColor.GetObservable()
             .Select(color => color.ToAvaColor())
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
-        IsEnabled = ElementVisibility.Observe(element)
-            .ToReadOnlyReactivePropertySlim()
-            .AddTo(_disposables);
-        CanEdit = ElementEditability.Observe(element, scene)
-            .ToReadOnlyReactivePropertySlim()
-            .AddTo(_disposables);
+        IsEnabled = ElementVisibility.Observe(element).ToReadOnlyReactivePropertySlim().AddTo(_disposables);
+        CanEdit = ElementEditability.Observe(element, scene).ToReadOnlyReactivePropertySlim().AddTo(_disposables);
         Depth.AddTo(_disposables);
     }
 

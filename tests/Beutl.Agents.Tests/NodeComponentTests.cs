@@ -48,7 +48,10 @@ public sealed class NodeComponentTests
 
         Assert.That(component.IsInstalled, Is.True);
         Assert.That(component.UseLibrary(), Is.Null);
-        Assert.That((await component.FindInstalledAsync(_timeout.Token))?.Origin, Is.EqualTo(RuntimeComponentOrigin.Bundled));
+        Assert.That(
+            (await component.FindInstalledAsync(_timeout.Token))?.Origin,
+            Is.EqualTo(RuntimeComponentOrigin.Bundled)
+        );
     }
 
     [Test]
@@ -68,11 +71,16 @@ public sealed class NodeComponentTests
         {
             Assert.That(server.Requests, Is.EqualTo(new[] { PackageUrl }));
             Assert.That(File.ReadAllText(library), Is.EqualTo("the library"));
-            Assert.That(Directory.GetFiles(directory).Select(Path.GetFileName),
-                Is.EquivalentTo(new[] { "libnode.dylib", "LICENSE", "NOTICE.txt", NodeComponent.MarkerName }));
+            Assert.That(
+                Directory.GetFiles(directory).Select(Path.GetFileName),
+                Is.EquivalentTo(new[] { "libnode.dylib", "LICENSE", "NOTICE.txt", NodeComponent.MarkerName })
+            );
             Assert.That(Directory.GetDirectories(Path.Combine(_home, "node")), Is.EqualTo(new[] { directory }));
-            Assert.That(await component.FindInstalledAsync(_timeout.Token), Is.EqualTo(new RuntimeComponentInfo("26.15.0", directory)),
-                "The version is that of Node.js and not that of the package.");
+            Assert.That(
+                await component.FindInstalledAsync(_timeout.Token),
+                Is.EqualTo(new RuntimeComponentInfo("26.15.0", directory)),
+                "The version is that of Node.js and not that of the package."
+            );
         }
     }
 
@@ -89,7 +97,10 @@ public sealed class NodeComponentTests
 
         await component.CleanUpAsync(_timeout.Token);
         bool isKept = File.Exists(first);
-        File.SetLastWriteTimeUtc(Path.Combine(Path.GetDirectoryName(first)!, NodeComponent.MarkerName), DateTime.UtcNow.AddDays(-15));
+        File.SetLastWriteTimeUtc(
+            Path.Combine(Path.GetDirectoryName(first)!, NodeComponent.MarkerName),
+            DateTime.UtcNow.AddDays(-15)
+        );
         await component.CleanUpAsync(_timeout.Token);
 
         Assert.That((isKept, File.Exists(first), File.Exists(component.UseLibrary())), Is.EqualTo((true, false, true)));
@@ -101,7 +112,10 @@ public sealed class NodeComponentTests
         byte[] damaged = [.. _package];
         damaged[^1] ^= 1;
 
-        RuntimeComponentResult result = await Installer(new NodeComponent(_home, _worker), new FakeServer(_ => FakeServer.Ok(damaged)))
+        RuntimeComponentResult result = await Installer(
+                new NodeComponent(_home, _worker),
+                new FakeServer(_ => FakeServer.Ok(damaged))
+            )
             .EnsureInstalledAsync(_timeout.Token);
 
         Assert.That(result.Failure?.Kind, Is.EqualTo(RuntimeComponentFailureKind.Damaged));
@@ -119,7 +133,11 @@ public sealed class NodeComponentTests
         });
         using var client = new HttpClient(server);
 
-        RuntimeComponentRelease? release = await new NodeComponent(_home, _worker).FindReleaseAsync(null, client, _timeout.Token);
+        RuntimeComponentRelease? release = await new NodeComponent(_home, _worker).FindReleaseAsync(
+            null,
+            client,
+            _timeout.Token
+        );
 
         Assert.That(release, Is.EqualTo(new RuntimeComponentRelease(null, _package.Length)));
         Assert.That(method, Is.EqualTo(HttpMethod.Head));
@@ -156,25 +174,42 @@ public sealed class NodeComponentTests
     }
 
     // As the publish of the worker does.
-    private void NamePackage(string version, byte[] package)
-        => File.WriteAllText(Path.Combine(_worker, NodeComponent.PackageFileName), JsonSerializer.Serialize(
-            new { id = PackageId, version, sha512 = Convert.ToBase64String(SHA512.HashData(package)) }));
+    private void NamePackage(string version, byte[] package) =>
+        File.WriteAllText(
+            Path.Combine(_worker, NodeComponent.PackageFileName),
+            JsonSerializer.Serialize(
+                new
+                {
+                    id = PackageId,
+                    version,
+                    sha512 = Convert.ToBase64String(SHA512.HashData(package)),
+                }
+            )
+        );
 
     private static byte[] CreatePackage()
     {
         using var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
         {
-            foreach ((string name, string text) in new[]
-            {
-                ("runtimes/osx-arm64/native/libnode.dylib", "the library"), ("LICENSE", "the license"), ("NOTICE.txt", "the notices"),
-                ("build/native/include/node-api/node_api.h", "a header"), ("README.md", "a readme"),
-                ($"{PackageId}.nuspec", """
-                    <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
-                      <metadata><version>1.2.3</version><title>Node.js 26.15.0 library (libnode) for osx-arm64</title></metadata>
-                    </package>
-                    """)
-            })
+            foreach (
+                (string name, string text) in new[]
+                {
+                    ("runtimes/osx-arm64/native/libnode.dylib", "the library"),
+                    ("LICENSE", "the license"),
+                    ("NOTICE.txt", "the notices"),
+                    ("build/native/include/node-api/node_api.h", "a header"),
+                    ("README.md", "a readme"),
+                    (
+                        $"{PackageId}.nuspec",
+                        """
+                        <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
+                          <metadata><version>1.2.3</version><title>Node.js 26.15.0 library (libnode) for osx-arm64</title></metadata>
+                        </package>
+                        """
+                    ),
+                }
+            )
             {
                 using var writer = new StreamWriter(zip.CreateEntry(name).Open());
                 writer.Write(text);

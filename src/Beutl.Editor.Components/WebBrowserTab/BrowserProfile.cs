@@ -5,17 +5,24 @@ using Beutl.Configuration;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
 
-internal enum BrowserSearchEngine { Google, Bing }
+internal enum BrowserSearchEngine
+{
+    Google,
+    Bing,
+}
+
 internal sealed record BrowserBookmark(string Url, string Title)
 {
     [JsonIgnore]
     public string Host => new Uri(Url).Host;
 
     [JsonIgnore]
-    public string Initial => Host.Length > 4 && Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
-        ? Host.Substring(4, 1).ToUpperInvariant()
-        : Host[..1].ToUpperInvariant();
+    public string Initial =>
+        Host.Length > 4 && Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
+            ? Host.Substring(4, 1).ToUpperInvariant()
+            : Host[..1].ToUpperInvariant();
 }
+
 internal sealed record BrowserDownloadRecord(string Url, string FilePath, DateTimeOffset CompletedAt)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -49,20 +56,27 @@ internal sealed class BrowserProfile
     internal const int MaxEntries = 200;
 
     private static readonly Lazy<BrowserProfile> s_default = new(() =>
-        new BrowserProfile(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "profile.json")));
+        new BrowserProfile(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "profile.json"))
+    );
     internal static BrowserProfile Default => s_default.Value;
     private readonly string _fileName;
     private bool _corrupt;
     private readonly Action<string>? _writeSnapshot;
     private BrowserAdBlockFilterStore? _adBlockFilters;
-    internal BrowserAdBlockFilterStore AdBlockFilters => _adBlockFilters ??= new(Path.Combine(Path.GetDirectoryName(_fileName)!, "adblock-filters.json"));
+    internal BrowserAdBlockFilterStore AdBlockFilters =>
+        _adBlockFilters ??= new(Path.Combine(Path.GetDirectoryName(_fileName)!, "adblock-filters.json"));
 
-    internal BrowserProfile(string fileName, Action<string>? writeSnapshot = null, BrowserAdBlockFilterStore? adBlockFilters = null)
+    internal BrowserProfile(
+        string fileName,
+        Action<string>? writeSnapshot = null,
+        BrowserAdBlockFilterStore? adBlockFilters = null
+    )
     {
         _fileName = fileName;
         _writeSnapshot = writeSnapshot;
         _adBlockFilters = adBlockFilters;
-        if (!File.Exists(fileName)) return;
+        if (!File.Exists(fileName))
+            return;
         try
         {
             ProfileData data = Read(fileName);
@@ -71,8 +85,10 @@ internal sealed class BrowserProfile
             RecordDownloads = data.RecordDownloads;
             BlockAds = data.BlockAds;
             AdBlockListUrls = data.AdBlockListUrls ?? [];
-            foreach (BrowserBookmark item in data.Bookmarks ?? []) Bookmarks.Add(item);
-            foreach (BrowserDownloadRecord item in data.Downloads ?? []) Downloads.Add(item);
+            foreach (BrowserBookmark item in data.Bookmarks ?? [])
+                Bookmarks.Add(item);
+            foreach (BrowserDownloadRecord item in data.Downloads ?? [])
+                Downloads.Add(item);
             AgentsAllowed = data.AgentsAllowed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -87,11 +103,15 @@ internal sealed class BrowserProfile
     private static ProfileData Read(string fileName)
     {
         var data = JsonSerializer.Deserialize<ProfileData>(File.ReadAllText(fileName));
-        if (data == null || data.Version != 1) throw new JsonException("Unsupported browser profile.");
+        if (data == null || data.Version != 1)
+            throw new JsonException("Unsupported browser profile.");
         string[] adBlockListUrls = [BrowserAdBlockFilterStore.EasyListUrl];
         if (data.AdBlockListUrls is { Length: > 0 })
         {
-            try { adBlockListUrls = BrowserAdBlockFilterStore.ParseUrls(string.Join('\n', data.AdBlockListUrls)); }
+            try
+            {
+                adBlockListUrls = BrowserAdBlockFilterStore.ParseUrls(string.Join('\n', data.AdBlockListUrls));
+            }
             catch (InvalidDataException) { }
         }
         return data with
@@ -99,25 +119,38 @@ internal sealed class BrowserProfile
             Engine = Enum.IsDefined(data.Engine) ? data.Engine : BrowserSearchEngine.Google,
             Bookmarks = SanitizeBookmarks(data.Bookmarks),
             Downloads = SanitizeDownloads(data),
-            AdBlockListUrls = adBlockListUrls
+            AdBlockListUrls = adBlockListUrls,
         };
     }
 
     private static BrowserBookmark[] SanitizeBookmarks(IEnumerable<BrowserBookmark>? bookmarks)
     {
-        return (bookmarks ?? []).Where(x => x != null && IsAllowedUrl(x.Url))
-            .DistinctBy(x => x.Url).Take(MaxEntries).ToArray();
+        return (bookmarks ?? [])
+            .Where(x => x != null && IsAllowedUrl(x.Url))
+            .DistinctBy(x => x.Url)
+            .Take(MaxEntries)
+            .ToArray();
     }
 
     private static BrowserDownloadRecord[] SanitizeDownloads(ProfileData data)
     {
-        return (data.Downloads ?? []).Where(x => x != null && IsAllowedUrl(x.Url)
-            && !string.IsNullOrWhiteSpace(x.FilePath) && Path.IsPathFullyQualified(x.FilePath)).Take(MaxEntries)
+        return (data.Downloads ?? [])
+            .Where(x =>
+                x != null
+                && IsAllowedUrl(x.Url)
+                && !string.IsNullOrWhiteSpace(x.FilePath)
+                && Path.IsPathFullyQualified(x.FilePath)
+            )
+            .Take(MaxEntries)
             .Select(item =>
             {
                 Uri.TryCreate(item.Referrer, UriKind.Absolute, out Uri? referrer);
-                return item with { Referrer = BrowserMediaDownload.NormalizeReferrer(referrer, new Uri(item.Url))?.AbsoluteUri };
-            }).ToArray();
+                return item with
+                {
+                    Referrer = BrowserMediaDownload.NormalizeReferrer(referrer, new Uri(item.Url))?.AbsoluteUri,
+                };
+            })
+            .ToArray();
     }
 
     internal ObservableCollection<BrowserBookmark> Bookmarks { get; } = [];
@@ -128,6 +161,7 @@ internal sealed class BrowserProfile
     internal bool BlockAds { get; private set; }
     internal string[] AdBlockListUrls { get; private set; } = [BrowserAdBlockFilterStore.EasyListUrl];
     internal string? Error { get; private set; }
+
     // Whether agents may use the browser without asking. Kept on this computer only; settings sync does not carry it.
     internal bool AgentsAllowed { get; private set; }
     internal event Action? AgentsAllowedChanged;
@@ -139,14 +173,26 @@ internal sealed class BrowserProfile
     // neither does the download history, which is not synced.
     internal event Action<BrowserProfileEdit>? Edited;
 
-    internal static bool IsAllowedUrl(string? value) => Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-        && BrowserMediaDownload.IsHttpUri(uri);
+    internal static bool IsAllowedUrl(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) && BrowserMediaDownload.IsHttpUri(uri);
 
-    private ProfileData Snapshot() => new(1, Engine, SuggestionsEnabled, RecordDownloads, Bookmarks.ToArray(), Downloads.ToArray(), BlockAds, AdBlockListUrls, AgentsAllowed);
+    private ProfileData Snapshot() =>
+        new(
+            1,
+            Engine,
+            SuggestionsEnabled,
+            RecordDownloads,
+            Bookmarks.ToArray(),
+            Downloads.ToArray(),
+            BlockAds,
+            AdBlockListUrls,
+            AgentsAllowed
+        );
 
     internal bool SetAgentsAllowed(bool allowed)
     {
-        if (!Save(data => data with { AgentsAllowed = allowed })) return false;
+        if (!Save(data => data with { AgentsAllowed = allowed }))
+            return false;
         AgentsAllowed = allowed;
         AgentsAllowedChanged?.Invoke();
         return true;
@@ -159,14 +205,29 @@ internal sealed class BrowserProfile
 
     internal bool AddBookmark(Uri uri, string title)
     {
-        if (!IsAllowedUrl(uri.AbsoluteUri)) return false;
+        if (!IsAllowedUrl(uri.AbsoluteUri))
+            return false;
         var item = new BrowserBookmark(uri.AbsoluteUri, string.IsNullOrWhiteSpace(title) ? uri.Host : title);
         BrowserBookmark[] previous = Bookmarks.Where(x => x.Url == uri.AbsoluteUri).ToArray();
-        if (!Save(data => data with { Bookmarks = (data.Bookmarks ?? []).Where(x => x.Url != item.Url).Prepend(item).Take(MaxEntries).ToArray() })) return false;
-        foreach (BrowserBookmark duplicate in previous) Bookmarks.Remove(duplicate);
+        if (
+            !Save(data =>
+                data with
+                {
+                    Bookmarks = (data.Bookmarks ?? [])
+                        .Where(x => x.Url != item.Url)
+                        .Prepend(item)
+                        .Take(MaxEntries)
+                        .ToArray(),
+                }
+            )
+        )
+            return false;
+        foreach (BrowserBookmark duplicate in previous)
+            Bookmarks.Remove(duplicate);
         Bookmarks.Insert(0, item);
         // The one that falls off the end is not raised as removed: it only made room here.
-        if (Bookmarks.Count > MaxEntries) Bookmarks.RemoveAt(MaxEntries);
+        if (Bookmarks.Count > MaxEntries)
+            Bookmarks.RemoveAt(MaxEntries);
         Edited?.Invoke(new BrowserProfileEdit([item], [], []));
         return true;
     }
@@ -176,8 +237,14 @@ internal sealed class BrowserProfile
         // A bookmark is its address, so the file's bookmark of this address goes, whatever its title is there by now.
         // One that is no longer here, as from a menu that was open across its removal, removes nothing there either.
         bool here = Bookmarks.Contains(item);
-        if (!Save(data => here ? data with { Bookmarks = (data.Bookmarks ?? []).Where(x => x.Url != item.Url).ToArray() } : data)) return false;
-        if (Bookmarks.Remove(item)) Edited?.Invoke(new BrowserProfileEdit([], [item.Url], []));
+        if (
+            !Save(data =>
+                here ? data with { Bookmarks = (data.Bookmarks ?? []).Where(x => x.Url != item.Url).ToArray() } : data
+            )
+        )
+            return false;
+        if (Bookmarks.Remove(item))
+            Edited?.Invoke(new BrowserProfileEdit([], [item.Url], []));
         return true;
     }
 
@@ -187,83 +254,132 @@ internal sealed class BrowserProfile
     internal bool ReplaceBookmarks(IEnumerable<BrowserBookmark> bookmarks)
     {
         BrowserBookmark[] candidate = SanitizeBookmarks(bookmarks);
-        if (!Save(data => data with { Bookmarks = candidate })) return false;
+        if (!Save(data => data with { Bookmarks = candidate }))
+            return false;
         // In place, so that a list showing them keeps the rows that stay.
         for (int i = Bookmarks.Count - 1; i >= 0; i--)
         {
-            if (!candidate.Contains(Bookmarks[i])) Bookmarks.RemoveAt(i);
+            if (!candidate.Contains(Bookmarks[i]))
+                Bookmarks.RemoveAt(i);
         }
         for (int i = 0; i < candidate.Length; i++)
         {
             int index = Bookmarks.IndexOf(candidate[i]);
-            if (index < 0) Bookmarks.Insert(i, candidate[i]);
-            else if (index != i) Bookmarks.Move(index, i);
+            if (index < 0)
+                Bookmarks.Insert(i, candidate[i]);
+            else if (index != i)
+                Bookmarks.Move(index, i);
         }
         return true;
     }
 
     // Replaces the settings with those settings sync brought from another environment, as ReplaceBookmarks does the
     // bookmarks.
-    internal bool ReplaceSettings(BrowserSearchEngine engine, bool suggestionsEnabled, bool recordDownloads, bool blockAds, string[] adBlockListUrls)
+    internal bool ReplaceSettings(
+        BrowserSearchEngine engine,
+        bool suggestionsEnabled,
+        bool recordDownloads,
+        bool blockAds,
+        string[] adBlockListUrls
+    )
     {
         return StoreSettings(engine, suggestionsEnabled, recordDownloads, blockAds, adBlockListUrls) != null;
     }
 
     internal bool RemoveDownload(BrowserDownloadRecord item)
     {
-        if (!Save(data =>
-        {
-            var candidate = (data.Downloads ?? []).ToList();
-            candidate.Remove(item);
-            return data with { Downloads = candidate.ToArray() };
-        })) return false;
+        if (
+            !Save(data =>
+            {
+                var candidate = (data.Downloads ?? []).ToList();
+                candidate.Remove(item);
+                return data with { Downloads = candidate.ToArray() };
+            })
+        )
+            return false;
         Downloads.Remove(item);
         return true;
     }
 
-    internal bool AddDownload(Uri uri, string file, Uri? referrer = null, BrowserReferrerPolicy referrerPolicy = BrowserReferrerPolicy.Origin,
-        bool generated = false, string? method = null)
+    internal bool AddDownload(
+        Uri uri,
+        string file,
+        Uri? referrer = null,
+        BrowserReferrerPolicy referrerPolicy = BrowserReferrerPolicy.Origin,
+        bool generated = false,
+        string? method = null
+    )
     {
-        if (!RecordDownloads || !IsAllowedUrl(uri.AbsoluteUri)) return true;
+        if (!RecordDownloads || !IsAllowedUrl(uri.AbsoluteUri))
+            return true;
         var item = new BrowserDownloadRecord(uri.AbsoluteUri, Path.GetFullPath(file), DateTimeOffset.UtcNow)
         {
             Referrer = BrowserMediaDownload.NormalizeReferrer(referrer, uri)?.AbsoluteUri,
             ReferrerPolicy = referrerPolicy,
             Generated = generated,
-            Method = method is null or "GET" ? null : method
+            Method = method is null or "GET" ? null : method,
         };
-        if (!Save(data => data with { Downloads = (data.Downloads ?? []).Prepend(item).Take(MaxEntries).ToArray() })) return false;
+        if (!Save(data => data with { Downloads = (data.Downloads ?? []).Prepend(item).Take(MaxEntries).ToArray() }))
+            return false;
         Downloads.Insert(0, item);
-        if (Downloads.Count > MaxEntries) Downloads.RemoveAt(MaxEntries);
+        if (Downloads.Count > MaxEntries)
+            Downloads.RemoveAt(MaxEntries);
         return true;
     }
 
-    internal bool UpdateSettings(BrowserSearchEngine engine, bool suggestionsEnabled, bool recordDownloads, bool? blockAds = null)
+    internal bool UpdateSettings(
+        BrowserSearchEngine engine,
+        bool suggestionsEnabled,
+        bool recordDownloads,
+        bool? blockAds = null
+    )
     {
-        return RaiseSettingsEdited(StoreSettings(engine, suggestionsEnabled, recordDownloads, blockAds ?? BlockAds, AdBlockListUrls));
+        return RaiseSettingsEdited(
+            StoreSettings(engine, suggestionsEnabled, recordDownloads, blockAds ?? BlockAds, AdBlockListUrls)
+        );
     }
 
     // Saves the settings and raises SettingsChanged. Gives the names of those that changed, or null, and nothing
     // changes, when the profile could not be written.
-    private string[]? StoreSettings(BrowserSearchEngine engine, bool suggestionsEnabled, bool recordDownloads, bool blockAds, string[] adBlockListUrls)
+    private string[]? StoreSettings(
+        BrowserSearchEngine engine,
+        bool suggestionsEnabled,
+        bool recordDownloads,
+        bool blockAds,
+        string[] adBlockListUrls
+    )
     {
         string[] validated = BrowserAdBlockFilterStore.ParseUrls(string.Join('\n', adBlockListUrls));
         var changed = new List<string>();
-        if (Engine != engine) changed.Add(nameof(Engine));
-        if (SuggestionsEnabled != suggestionsEnabled) changed.Add(nameof(SuggestionsEnabled));
-        if (RecordDownloads != recordDownloads) changed.Add(nameof(RecordDownloads));
-        if (BlockAds != blockAds) changed.Add(nameof(BlockAds));
-        if (!AdBlockListUrls.SequenceEqual(validated)) changed.Add(nameof(AdBlockListUrls));
+        if (Engine != engine)
+            changed.Add(nameof(Engine));
+        if (SuggestionsEnabled != suggestionsEnabled)
+            changed.Add(nameof(SuggestionsEnabled));
+        if (RecordDownloads != recordDownloads)
+            changed.Add(nameof(RecordDownloads));
+        if (BlockAds != blockAds)
+            changed.Add(nameof(BlockAds));
+        if (!AdBlockListUrls.SequenceEqual(validated))
+            changed.Add(nameof(AdBlockListUrls));
         // A caller passes every setting, also those it leaves as they are here. Only the ones that change are this
         // edit's: the others stay as the file has them, where another instance may have changed them.
-        if (!Save(data => data with
-        {
-            Engine = changed.Contains(nameof(Engine)) ? engine : data.Engine,
-            SuggestionsEnabled = changed.Contains(nameof(SuggestionsEnabled)) ? suggestionsEnabled : data.SuggestionsEnabled,
-            RecordDownloads = changed.Contains(nameof(RecordDownloads)) ? recordDownloads : data.RecordDownloads,
-            BlockAds = changed.Contains(nameof(BlockAds)) ? blockAds : data.BlockAds,
-            AdBlockListUrls = changed.Contains(nameof(AdBlockListUrls)) ? validated : data.AdBlockListUrls
-        })) return null;
+        if (
+            !Save(data =>
+                data with
+                {
+                    Engine = changed.Contains(nameof(Engine)) ? engine : data.Engine,
+                    SuggestionsEnabled = changed.Contains(nameof(SuggestionsEnabled))
+                        ? suggestionsEnabled
+                        : data.SuggestionsEnabled,
+                    RecordDownloads = changed.Contains(nameof(RecordDownloads))
+                        ? recordDownloads
+                        : data.RecordDownloads,
+                    BlockAds = changed.Contains(nameof(BlockAds)) ? blockAds : data.BlockAds,
+                    AdBlockListUrls = changed.Contains(nameof(AdBlockListUrls)) ? validated : data.AdBlockListUrls,
+                }
+            )
+        )
+            return null;
         Engine = engine;
         SuggestionsEnabled = suggestionsEnabled;
         RecordDownloads = recordDownloads;
@@ -275,13 +391,15 @@ internal sealed class BrowserProfile
 
     private bool RaiseSettingsEdited(string[]? changed)
     {
-        if (changed is { Length: > 0 }) Edited?.Invoke(new BrowserProfileEdit([], [], changed));
+        if (changed is { Length: > 0 })
+            Edited?.Invoke(new BrowserProfileEdit([], [], changed));
         return changed != null;
     }
 
     internal bool ClearHistory()
     {
-        if (!Save(data => data with { Downloads = [] })) return false;
+        if (!Save(data => data with { Downloads = [] }))
+            return false;
         Downloads.Clear();
         HistoryCleared?.Invoke();
         return true;
@@ -310,7 +428,8 @@ internal sealed class BrowserProfile
                 current = ReadCurrent();
             }
             string json = JsonSerializer.Serialize(edit(current ?? Snapshot()));
-            if (_writeSnapshot != null) _writeSnapshot(json);
+            if (_writeSnapshot != null)
+                _writeSnapshot(json);
             else
             {
                 File.WriteAllText(temporary, json);
@@ -327,8 +446,15 @@ internal sealed class BrowserProfile
         }
         finally
         {
-            try { if (File.Exists(temporary)) File.Delete(temporary); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Error ??= ex.Message; }
+            try
+            {
+                if (File.Exists(temporary))
+                    File.Delete(temporary);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Error ??= ex.Message;
+            }
         }
     }
 
@@ -346,7 +472,15 @@ internal sealed class BrowserProfile
         }
     }
 
-    private sealed record ProfileData(int Version, BrowserSearchEngine Engine, bool SuggestionsEnabled,
-        bool RecordDownloads, BrowserBookmark[]? Bookmarks, BrowserDownloadRecord[]? Downloads, bool BlockAds = false, string[]? AdBlockListUrls = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AgentsAllowed = false);
+    private sealed record ProfileData(
+        int Version,
+        BrowserSearchEngine Engine,
+        bool SuggestionsEnabled,
+        bool RecordDownloads,
+        BrowserBookmark[]? Bookmarks,
+        BrowserDownloadRecord[]? Downloads,
+        bool BlockAds = false,
+        string[]? AdBlockListUrls = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AgentsAllowed = false
+    );
 }

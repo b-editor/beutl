@@ -38,25 +38,30 @@ public sealed class AbandonedRecordedSubtreeTests
         emitter.Gravity.Value = 0;
         emitter.ParticleSize.Value = 0;
         emitter.SizeRandom.Value = 0;
-        using var resource = (ParticleEmitter.Resource)emitter.ToResource(
-            new CompositionContext(MediaTime.FromSeconds(1)));
+        using var resource = (ParticleEmitter.Resource)
+            emitter.ToResource(new CompositionContext(MediaTime.FromSeconds(1)));
 
-        Assert.That(resource.GetAliveParticles().Length, Is.GreaterThanOrEqualTo(1),
-            "precondition: the emitter must still hold alive particles, only sized to zero");
+        Assert.That(
+            resource.GetAliveParticles().Length,
+            Is.GreaterThanOrEqualTo(1),
+            "precondition: the emitter must still hold alive particles, only sized to zero"
+        );
 
         using var node = new ParticleRenderNode(resource);
         using RenderNodeRasterization rasterization = Rasterize(node);
 
-        Assert.That(rasterization.IsEmpty, Is.True,
+        Assert.That(
+            rasterization.IsEmpty,
+            Is.True,
             "a zero-sized particle set draws nothing, and the recorded particle-drawable subtree it "
-            + "abandoned must not fail the recording");
+                + "abandoned must not fail the recording"
+        );
     }
 
     [TestCase(DegenerateBrushContent.NoDrawable)]
     [TestCase(DegenerateBrushContent.DisabledDrawable)]
     [TestCase(DegenerateBrushContent.ZeroAreaDrawable)]
-    public void DrawableBrush_WithDegenerateContent_DrawsTheOwnerAndFillsNothing(
-        DegenerateBrushContent content)
+    public void DrawableBrush_WithDegenerateContent_DrawsTheOwnerAndFillsNothing(DegenerateBrushContent content)
     {
         using Brush.Resource brushResource = CreateDegenerateDrawableBrush(content);
         var pen = new Pen
@@ -70,18 +75,23 @@ public sealed class AbandonedRecordedSubtreeTests
 
         using RenderNodeRasterization rasterization = Rasterize(node);
 
-        Assert.That(rasterization.IsEmpty, Is.False,
-            "the owner still has a stroke to draw, so degenerate brush content must not erase it");
+        Assert.That(
+            rasterization.IsEmpty,
+            Is.False,
+            "the owner still has a stroke to draw, so degenerate brush content must not erase it"
+        );
         Bitmap bitmap = rasterization.Bitmap
             ?? throw new AssertionException("A non-empty rasterization must carry a bitmap.");
 
         Assert.Multiple(() =>
         {
             Assert.That(rasterization.Bounds, Is.EqualTo(s_ownerRect));
-            Assert.That(AlphaAt(bitmap, 2, 2), Is.GreaterThan(0.99f),
-                "the owner's stroke must be drawn");
-            Assert.That(AlphaAt(bitmap, 16, 12), Is.Zero,
-                "content that lowered to nothing must fill nothing, not a fallback colour");
+            Assert.That(AlphaAt(bitmap, 2, 2), Is.GreaterThan(0.99f), "the owner's stroke must be drawn");
+            Assert.That(
+                AlphaAt(bitmap, 16, 12),
+                Is.Zero,
+                "content that lowered to nothing must fill nothing, not a fallback colour"
+            );
         });
     }
 
@@ -110,11 +120,15 @@ public sealed class AbandonedRecordedSubtreeTests
 
     private static RenderNodeRasterization Rasterize(RenderNode node)
     {
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
         return renderer.Rasterize();
     }
 }

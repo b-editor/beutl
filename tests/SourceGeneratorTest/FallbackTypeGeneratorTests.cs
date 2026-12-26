@@ -65,18 +65,26 @@ public class FallbackTypeGeneratorTests
     {
         GeneratorHarnessResult result = GeneratorDriverHarness.Run(FallbackScenario);
 
-        Assert.That(result.HasSource("_Fallback.g.cs"), Is.True,
-            "A partial class implementing IFallback must get a generated fallback partial.");
+        Assert.That(
+            result.HasSource("_Fallback.g.cs"),
+            Is.True,
+            "A partial class implementing IFallback must get a generated fallback partial."
+        );
 
         string source = result.GetSource("_Fallback.g.cs");
         Assert.Multiple(() =>
         {
             Assert.That(
                 result.GeneratorDiagnostics.Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error),
-                Is.Empty, "The generators must run without errors.");
-            Assert.That(result.CompilationErrors, Is.Empty,
+                Is.Empty,
+                "The generators must run without errors."
+            );
+            Assert.That(
+                result.CompilationErrors,
+                Is.Empty,
                 "Generated fallback + Resource sources must compile against the stubs: "
-                + string.Join(Environment.NewLine, result.CompilationErrors.Select(d => d.ToString())));
+                    + string.Join(Environment.NewLine, result.CompilationErrors.Select(d => d.ToString()))
+            );
             Assert.That(source, Does.Contain("partial class FallbackObject : global::Beutl.Serialization.IFallback"));
             Assert.That(source, Does.Contain("public global::System.Text.Json.Nodes.JsonObject? Json"));
             Assert.That(source, Does.Contain("public global::Beutl.Serialization.FallbackReason Reason"));

@@ -82,11 +82,16 @@ public class DevelopmentExtensionsTests
 
         IReadOnlyList<DevelopmentBuild> builds = DevelopmentExtensions.List(_root);
 
-        Assert.That(builds, Is.EqualTo(new[]
-        {
-            new DevelopmentBuild("Older", older, null),
-            new DevelopmentBuild("Probe", newest, Path.GetFullPath(_build)),
-        }));
+        Assert.That(
+            builds,
+            Is.EqualTo(
+                new[]
+                {
+                    new DevelopmentBuild("Older", older, null),
+                    new DevelopmentBuild("Probe", newest, Path.GetFullPath(_build)),
+                }
+            )
+        );
     }
 
     // Removing a build deletes every copy, so that it no longer loads at startup.

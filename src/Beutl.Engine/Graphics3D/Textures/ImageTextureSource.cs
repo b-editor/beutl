@@ -38,7 +38,11 @@ public sealed partial class ImageTextureSource : TextureSource
             return GetTexture(graphicsContext, surfaceDensity, TextureContentKind.Color);
         }
 
-        public override ITexture2D? GetTexture(IGraphicsContext graphicsContext, float surfaceDensity, TextureContentKind contentKind)
+        public override ITexture2D? GetTexture(
+            IGraphicsContext graphicsContext,
+            float surfaceDensity,
+            TextureContentKind contentKind
+        )
         {
             if (Source == null)
             {
@@ -57,7 +61,8 @@ public sealed partial class ImageTextureSource : TextureSource
                     targetSize,
                     sanitizedDensity,
                     (Source, targetSize, contentKind),
-                    static state => CreateSvgUploadBitmap(state.Source, state.targetSize, state.contentKind));
+                    static state => CreateSvgUploadBitmap(state.Source, state.targetSize, state.contentKind)
+                );
             }
 
             if (Source.Bitmap is not { } bitmap)
@@ -72,7 +77,8 @@ public sealed partial class ImageTextureSource : TextureSource
                 Source.FrameSize,
                 1f,
                 (bitmap, contentKind),
-                static state => CreateUploadBitmap(state.bitmap, state.contentKind));
+                static state => CreateUploadBitmap(state.bitmap, state.contentKind)
+            );
         }
 
         internal override ITexture2D? GetStraightColorTexture(IGraphicsContext graphicsContext)
@@ -106,7 +112,8 @@ public sealed partial class ImageTextureSource : TextureSource
                     return decoded?.Width == state.sourceBitmap.Width && decoded.Height == state.sourceBitmap.Height
                         ? CreateStraightColorUploadBitmap(decoded)
                         : null;
-                });
+                }
+            );
             if (texture == null)
                 _versionWithoutStraightColors = Version;
 
@@ -116,16 +123,26 @@ public sealed partial class ImageTextureSource : TextureSource
         internal override bool TryGetAlpha(Vector2 texCoord, out float alpha, float? surfaceDensity = null)
         {
             if (Source?.Picture is { } picture)
-                return TryGetPictureAlpha(picture, Source, texCoord, ResolveHitTestSvgRasterSize(Source, surfaceDensity), out alpha);
+                return TryGetPictureAlpha(
+                    picture,
+                    Source,
+                    texCoord,
+                    ResolveHitTestSvgRasterSize(Source, surfaceDensity),
+                    out alpha
+                );
 
             if (Source?.Bitmap is not { } bitmap)
                 return base.TryGetAlpha(texCoord, out alpha, surfaceDensity);
 
             (int x0, int x1, int y0, int y1, float fx, float fy) = GetLinearTaps(texCoord, bitmap.Width, bitmap.Height);
             alpha = Lerp2(
-                ReadAlpha(bitmap, x0, y0), ReadAlpha(bitmap, x1, y0),
-                ReadAlpha(bitmap, x0, y1), ReadAlpha(bitmap, x1, y1),
-                fx, fy);
+                ReadAlpha(bitmap, x0, y0),
+                ReadAlpha(bitmap, x1, y0),
+                ReadAlpha(bitmap, x0, y1),
+                ReadAlpha(bitmap, x1, y1),
+                fx,
+                fy
+            );
             return true;
         }
 
@@ -134,8 +151,10 @@ public sealed partial class ImageTextureSource : TextureSource
             ref readonly CachedTexture cachedColor = ref _gpuTextures[(int)TextureContentKind.Color];
             if (cachedColor.Texture != null && cachedColor.Version == Version)
             {
-                if (surfaceDensity is null
-                    || RenderScaleUtilities.SanitizeOutputScale(surfaceDensity.Value) == cachedColor.Density)
+                if (
+                    surfaceDensity is null
+                    || RenderScaleUtilities.SanitizeOutputScale(surfaceDensity.Value) == cachedColor.Density
+                )
                 {
                     return new PixelSize(cachedColor.Texture.Width, cachedColor.Texture.Height);
                 }
@@ -151,7 +170,8 @@ public sealed partial class ImageTextureSource : TextureSource
             ImageSource.Resource source,
             Vector2 texCoord,
             PixelSize rasterSize,
-            out float alpha)
+            out float alpha
+        )
         {
             PixelSize frameSize = source.FrameSize;
             if (frameSize.Width <= 0 || frameSize.Height <= 0 || rasterSize.Width <= 0 || rasterSize.Height <= 0)
@@ -162,14 +182,23 @@ public sealed partial class ImageTextureSource : TextureSource
 
             // Rasterize only the 2x2 texel neighborhood at the rendered texture's resolution and filter linearly
             // with clamp-to-edge, matching how the material samples the uploaded texture.
-            (int x0, int x1, int y0, int y1, float fx, float fy) = GetLinearTaps(texCoord, rasterSize.Width, rasterSize.Height);
+            (int x0, int x1, int y0, int y1, float fx, float fy) = GetLinearTaps(
+                texCoord,
+                rasterSize.Width,
+                rasterSize.Height
+            );
             int patchWidth = x1 - x0 + 1;
             int patchHeight = y1 - y0 + 1;
 
-            using var surface = SKSurface.Create(new SKImageInfo(patchWidth, patchHeight, SKColorType.Bgra8888, SKAlphaType.Premul));
+            using var surface = SKSurface.Create(
+                new SKImageInfo(patchWidth, patchHeight, SKColorType.Bgra8888, SKAlphaType.Premul)
+            );
             surface.Canvas.Clear(SKColors.Transparent);
             surface.Canvas.Translate(-x0, -y0);
-            surface.Canvas.Scale((float)rasterSize.Width / frameSize.Width, (float)rasterSize.Height / frameSize.Height);
+            surface.Canvas.Scale(
+                (float)rasterSize.Width / frameSize.Width,
+                (float)rasterSize.Height / frameSize.Height
+            );
             surface.Canvas.ClipRect(SKRect.Create(frameSize.Width, frameSize.Height));
             surface.Canvas.DrawPicture(picture);
             using SKPixmap pixels = surface.PeekPixels();
@@ -182,21 +211,30 @@ public sealed partial class ImageTextureSource : TextureSource
         }
 
         // Filtered and clamped to the edge, as the materials sample their maps.
-        private static (int X0, int X1, int Y0, int Y1, float Fx, float Fy) GetLinearTaps(Vector2 texCoord, int width, int height)
+        private static (int X0, int X1, int Y0, int Y1, float Fx, float Fy) GetLinearTaps(
+            Vector2 texCoord,
+            int width,
+            int height
+        )
         {
             float x = texCoord.X * width - 0.5f;
             float y = texCoord.Y * height - 0.5f;
             int left = (int)MathF.Floor(x);
             int top = (int)MathF.Floor(y);
-            return (Math.Clamp(left, 0, width - 1), Math.Clamp(left + 1, 0, width - 1),
-                Math.Clamp(top, 0, height - 1), Math.Clamp(top + 1, 0, height - 1), x - left, y - top);
+            return (
+                Math.Clamp(left, 0, width - 1),
+                Math.Clamp(left + 1, 0, width - 1),
+                Math.Clamp(top, 0, height - 1),
+                Math.Clamp(top + 1, 0, height - 1),
+                x - left,
+                y - top
+            );
         }
 
-        private static float Lerp2(float a00, float a10, float a01, float a11, float fx, float fy)
-            => float.Lerp(float.Lerp(a00, a10, fx), float.Lerp(a01, a11, fx), fy);
+        private static float Lerp2(float a00, float a10, float a01, float a11, float fx, float fy) =>
+            float.Lerp(float.Lerp(a00, a10, fx), float.Lerp(a01, a11, fx), fy);
 
-        private static float ReadAlpha(Bitmap bitmap, int x, int y)
-            => bitmap.SKBitmap.GetPixel(x, y).Alpha / 255f;
+        private static float ReadAlpha(Bitmap bitmap, int x, int y) => bitmap.SKBitmap.GetPixel(x, y).Alpha / 255f;
 
         private ITexture2D? GetCachedTexture<TState>(
             IGraphicsContext graphicsContext,
@@ -204,15 +242,17 @@ public sealed partial class ImageTextureSource : TextureSource
             PixelSize targetSize,
             float density,
             TState state,
-            Func<TState, Bitmap?> createUpload)
+            Func<TState, Bitmap?> createUpload
+        )
         {
             ref CachedTexture cached = ref _gpuTextures[slot];
 
-            bool needsRecreate = cached.Texture == null ||
-                                 !ReferenceEquals(cached.Context, graphicsContext) ||
-                                 cached.Version != Version ||
-                                 cached.Texture.Width != targetSize.Width ||
-                                 cached.Texture.Height != targetSize.Height;
+            bool needsRecreate =
+                cached.Texture == null
+                || !ReferenceEquals(cached.Context, graphicsContext)
+                || cached.Version != Version
+                || cached.Texture.Width != targetSize.Width
+                || cached.Texture.Height != targetSize.Height;
 
             if (needsRecreate)
             {
@@ -228,7 +268,8 @@ public sealed partial class ImageTextureSource : TextureSource
                     uploadBitmap.Height,
                     uploadBitmap.ColorType == BitmapColorType.RgbaF16
                         ? TextureFormat.RGBA16Float
-                        : TextureFormat.BGRA8Unorm);
+                        : TextureFormat.BGRA8Unorm
+                );
 
                 // Upload pixel data; the texture reaches the cache only once it holds them, so a failed upload must
                 // release it here.
@@ -236,9 +277,7 @@ public sealed partial class ImageTextureSource : TextureSource
                 {
                     unsafe
                     {
-                        var data = new ReadOnlySpan<byte>(
-                            (void*)uploadBitmap.Data,
-                            uploadBitmap.ByteCount);
+                        var data = new ReadOnlySpan<byte>((void*)uploadBitmap.Data, uploadBitmap.ByteCount);
                         texture.Upload(data);
                     }
                 }
@@ -260,7 +299,8 @@ public sealed partial class ImageTextureSource : TextureSource
         private static Bitmap? CreateSvgUploadBitmap(
             ImageSource.Resource source,
             PixelSize targetSize,
-            TextureContentKind contentKind)
+            TextureContentKind contentKind
+        )
         {
             if (contentKind == TextureContentKind.Color)
             {
@@ -268,7 +308,8 @@ public sealed partial class ImageTextureSource : TextureSource
                     targetSize,
                     BitmapColorType.RgbaF16,
                     BitmapAlphaType.Premul,
-                    BitmapColorSpace.LinearSrgb);
+                    BitmapColorSpace.LinearSrgb
+                );
             }
 
             // Skia cannot draw directly to an unpremultiplied canvas, so rasterize premultiplied sRGB first
@@ -277,7 +318,8 @@ public sealed partial class ImageTextureSource : TextureSource
                 targetSize,
                 BitmapColorType.Bgra8888,
                 BitmapAlphaType.Premul,
-                BitmapColorSpace.Srgb);
+                BitmapColorSpace.Srgb
+            );
             return rasterized is null ? null : CreateUploadBitmap(rasterized, TextureContentKind.Data);
         }
 
@@ -298,15 +340,22 @@ public sealed partial class ImageTextureSource : TextureSource
                 {
                     // Srgba8888 decodes sRGB when read, so read its stored bytes as plain Rgba8888 instead.
                     using var stored = new Bitmap(
-                        source.Data, source.Width, source.Height, source.RowBytes,
-                        BitmapColorType.Rgba8888, source.AlphaType, source.ColorSpace);
+                        source.Data,
+                        source.Width,
+                        source.Height,
+                        source.RowBytes,
+                        BitmapColorType.Rgba8888,
+                        source.AlphaType,
+                        source.ColorSpace
+                    );
                     return stored.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul);
                 }
 
                 return source.Convert(
                     HasAtMost8BitsPerChannel(source.ColorType) ? BitmapColorType.Bgra8888 : BitmapColorType.RgbaF16,
                     BitmapAlphaType.Unpremul,
-                    source.ColorSpace);
+                    source.ColorSpace
+                );
             }
 
             return source.Convert(BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
@@ -316,12 +365,22 @@ public sealed partial class ImageTextureSource : TextureSource
         internal static Bitmap CreateStraightColorUploadBitmap(Bitmap source)
         {
             // Not Bitmap.Convert: a draw goes through premultiplied colors.
-            var upload = new SKBitmap(new SKImageInfo(
-                source.Width, source.Height, SKColorType.RgbaF16, SKAlphaType.Unpremul, SKColorSpace.CreateSrgbLinear()));
+            var upload = new SKBitmap(
+                new SKImageInfo(
+                    source.Width,
+                    source.Height,
+                    SKColorType.RgbaF16,
+                    SKAlphaType.Unpremul,
+                    SKColorSpace.CreateSrgbLinear()
+                )
+            );
             using SKPixmap destination = upload.PeekPixels();
             using SKPixmap pixels = source.SKBitmap.PeekPixels();
             using var tagged = new SKPixmap(
-                pixels.Info.WithColorSpace(SKColorSpace.CreateSrgb()), pixels.GetPixels(), pixels.RowBytes);
+                pixels.Info.WithColorSpace(SKColorSpace.CreateSrgb()),
+                pixels.GetPixels(),
+                pixels.RowBytes
+            );
             if (!tagged.ReadPixels(destination))
             {
                 upload.Dispose();
@@ -333,9 +392,16 @@ public sealed partial class ImageTextureSource : TextureSource
 
         private static bool HasAtMost8BitsPerChannel(BitmapColorType colorType)
         {
-            return colorType is BitmapColorType.Alpha8 or BitmapColorType.Rgb565 or BitmapColorType.Argb4444
-                or BitmapColorType.Rgba8888 or BitmapColorType.Rgb888x or BitmapColorType.Bgra8888
-                or BitmapColorType.Gray8 or BitmapColorType.Rg88 or BitmapColorType.R8Unorm;
+            return colorType
+                is BitmapColorType.Alpha8
+                    or BitmapColorType.Rgb565
+                    or BitmapColorType.Argb4444
+                    or BitmapColorType.Rgba8888
+                    or BitmapColorType.Rgb888x
+                    or BitmapColorType.Bgra8888
+                    or BitmapColorType.Gray8
+                    or BitmapColorType.Rg88
+                    or BitmapColorType.R8Unorm;
         }
 
         private void DisposeGpuTextures()

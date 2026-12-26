@@ -32,7 +32,8 @@ public sealed class AgentTabViewTests
     private const int DockWidth = 390;
     private const int DockHeight = 760;
     private const string ResponseIntro = "The title is legible over the wide shot.";
-    private const string Response = "Set `FadeIn` to **2 seconds**. See [Beutl](https://github.com/b-editor/beutl)."
+    private const string Response =
+        "Set `FadeIn` to **2 seconds**. See [Beutl](https://github.com/b-editor/beutl)."
         + "\n\n| Setting | Value |\n| --- | --- |\n| Fade in | 2 seconds |";
 
     [Test]
@@ -42,8 +43,16 @@ public sealed class AgentTabViewTests
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Beutl.slnx")))
             directory = directory.Parent;
         Assert.That(directory, Is.Not.Null);
-        string styles = File.ReadAllText(Path.Combine(directory!.FullName,
-            "src", "Beutl.Editor.Components", "AgentTab", "Views", "AgentTabStyles.axaml"));
+        string styles = File.ReadAllText(
+            Path.Combine(
+                directory!.FullName,
+                "src",
+                "Beutl.Editor.Components",
+                "AgentTab",
+                "Views",
+                "AgentTabStyles.axaml"
+            )
+        );
         Assert.That(styles, Does.Not.Match(@"#[0-9A-Fa-f]{6,8}\b"));
         Assert.That(styles, Does.Contain("ToggleButton.agent-disclosure"));
         Assert.That(System.Text.RegularExpressions.Regex.Matches(styles, "<ControlTheme\\b"), Has.Count.EqualTo(3));
@@ -58,9 +67,24 @@ public sealed class AgentTabViewTests
         using var theme = UseDockTheme(ThemeVariant.Dark);
         await using var workspace = new AgentTabTestWorkspace();
         var provider = workspace.GetProviders().Single();
-        var opening = await workspace.Runtime.CreateThreadAsync(workspace.ProjectPath, provider, "Balance the opening title", AgentPermissionMode.Supervised);
-        await workspace.Runtime.CreateThreadAsync(workspace.ProjectPath, provider, "Plan the product cutaway", AgentPermissionMode.Supervised);
-        await workspace.Runtime.CreateThreadAsync(workspace.ProjectPath, provider, "Review the end card", AgentPermissionMode.Supervised);
+        var opening = await workspace.Runtime.CreateThreadAsync(
+            workspace.ProjectPath,
+            provider,
+            "Balance the opening title",
+            AgentPermissionMode.Supervised
+        );
+        await workspace.Runtime.CreateThreadAsync(
+            workspace.ProjectPath,
+            provider,
+            "Plan the product cutaway",
+            AgentPermissionMode.Supervised
+        );
+        await workspace.Runtime.CreateThreadAsync(
+            workspace.ProjectPath,
+            provider,
+            "Review the end card",
+            AgentPermissionMode.Supervised
+        );
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
         await viewModel.NewThreadAsync();
@@ -78,7 +102,10 @@ public sealed class AgentTabViewTests
             HeadlessTestHelpers.Render(4);
             var emptyState = view.FindControl<Beutl.Controls.EmptyState>("EmptyState")!;
             Assert.That(emptyState.IsEffectivelyVisible, Is.True);
-            Assert.That(((FluentIcons.Avalonia.Fluent.FluentIcon)emptyState.Icon!).Icon, Is.EqualTo(FluentIcons.Common.Icon.Bot));
+            Assert.That(
+                ((FluentIcons.Avalonia.Fluent.FluentIcon)emptyState.Icon!).Icon,
+                Is.EqualTo(FluentIcons.Common.Icon.Bot)
+            );
             Assert.That(emptyState.Title, Is.EqualTo(AgentStrings.EmptyTitle));
             Assert.That(emptyState.Description, Is.EqualTo(viewModel.ProviderStatusLabel));
             var recent = view.FindControl<ItemsControl>("RecentThreads")!;
@@ -87,7 +114,9 @@ public sealed class AgentTabViewTests
             AssertDockSurface(window, view, ThemeVariant.Dark);
             HeadlessCapture.SaveIfRequested(view, string.Empty, "dark-docked-empty");
 
-            var starter = view.FindControl<ItemsControl>("StarterPrompts")!.GetVisualDescendants().OfType<Button>()
+            var starter = view.FindControl<ItemsControl>("StarterPrompts")!
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => AutomationProperties.GetName(button) == AgentStrings.StarterReviewFrame);
             Click(window, starter);
             var composer = view.GetVisualDescendants().OfType<AgentComposerView>().Single();
@@ -96,16 +125,23 @@ public sealed class AgentTabViewTests
             Assert.That(prompt.IsFocused, Is.True);
             Assert.That(viewModel.Timeline, Is.Empty);
 
-            var permission = composer.GetVisualDescendants().OfType<AgentPermissionModePicker>().Single()
+            var permission = composer
+                .GetVisualDescendants()
+                .OfType<AgentPermissionModePicker>()
+                .Single()
                 .FindControl<ComboBox>("PermissionComboBox")!;
-            permission.SelectedItem = viewModel.PermissionModes.Single(mode => mode.Mode == AgentPermissionMode.AutoAcceptEdits);
+            permission.SelectedItem = viewModel.PermissionModes.Single(mode =>
+                mode.Mode == AgentPermissionMode.AutoAcceptEdits
+            );
             HeadlessTestHelpers.Render(3);
             Assert.That(viewModel.SelectedPermissionMode.Mode, Is.EqualTo(AgentPermissionMode.AutoAcceptEdits));
 
             var providerPicker = composer.FindControl<Button>("ModelButton")!;
             var providerFlyout = (Flyout)providerPicker.Flyout!;
             Click(window, providerPicker);
-            var providerRows = ((AgentModelPickerView)providerFlyout.Content!).FindControl<ItemsControl>("ModelProviderRows")!;
+            var providerRows = ((AgentModelPickerView)providerFlyout.Content!).FindControl<ItemsControl>(
+                "ModelProviderRows"
+            )!;
             var providerOption = providerRows.GetVisualDescendants().OfType<Button>().Single();
             Assert.That(AutomationProperties.GetHelpText(providerOption), Is.EqualTo(AgentStrings.ProviderAvailable));
             Click(window, providerOption);
@@ -123,9 +159,14 @@ public sealed class AgentTabViewTests
             search.Text = "  OPENING ";
             HeadlessTestHelpers.Render(3);
             var matches = bar.FindControl<ItemsControl>("ThreadMatches")!;
-            Assert.That(matches.Items.OfType<AgentThreadRow>().Select(row => row.Thread.Id), Is.EqualTo(new[] { opening.Id }));
+            Assert.That(
+                matches.Items.OfType<AgentThreadRow>().Select(row => row.Thread.Id),
+                Is.EqualTo(new[] { opening.Id })
+            );
 
-            var rename = matches.GetVisualDescendants().OfType<Button>()
+            var rename = matches
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => AutomationProperties.GetName(button) == AgentStrings.RenameThread);
             Click(window, rename);
             var action = (Flyout)FlyoutBase.GetAttachedFlyout(switcher)!;
@@ -134,31 +175,45 @@ public sealed class AgentTabViewTests
             var name = bar.FindControl<TextBox>("RenameTextBox")!;
             Assert.That(name.Text, Is.EqualTo(opening.Title));
             name.Text = "Opening title pass";
-            var save = ((Control)action.Content!).GetVisualDescendants().OfType<Button>()
+            var save = ((Control)action.Content!)
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => Equals(button.Content, AgentStrings.Save));
             Click(window, save);
-            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Threads.Any(thread => thread.Title == "Opening title pass"));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                viewModel.Threads.Any(thread => thread.Title == "Opening title pass")
+            );
             Assert.That(viewModel.SelectedThread, Is.Null);
 
             Click(window, switcher);
             search.Text = "Opening title pass";
             HeadlessTestHelpers.Render(3);
-            var open = matches.GetVisualDescendants().OfType<Button>()
+            var open = matches
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => AutomationProperties.GetName(button) == "Opening title pass");
             Click(window, open);
-            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.SelectedThread?.Id == opening.Id && viewModel.CanManage);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                viewModel.SelectedThread?.Id == opening.Id && viewModel.CanManage
+            );
             Assert.That(providerPicker.IsEnabled, Is.True);
             string shortcut = OperatingSystem.IsMacOS() ? "Cmd+M" : "Ctrl+M";
-            Assert.That(ToolTip.GetTip(providerPicker), Is.EqualTo(string.Format(AgentStrings.ShortcutTooltip, viewModel.ProviderStatusLabel, shortcut)));
+            Assert.That(
+                ToolTip.GetTip(providerPicker),
+                Is.EqualTo(string.Format(AgentStrings.ShortcutTooltip, viewModel.ProviderStatusLabel, shortcut))
+            );
 
-            var overflow = bar.GetVisualDescendants().OfType<Button>()
+            var overflow = bar.GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => AutomationProperties.GetName(button) == AgentStrings.ThreadActions);
             Click(window, overflow);
             var menu = (MenuFlyout)overflow.Flyout!;
             var delete = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, AgentStrings.DeleteThread));
             Click(window, delete);
             Assert.That(action.IsOpen, Is.True);
-            var cancel = ((Control)action.Content!).GetVisualDescendants().OfType<Button>()
+            var cancel = ((Control)action.Content!)
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => Equals(button.Content, AgentStrings.Cancel));
             Click(window, cancel);
             Assert.That(action.IsOpen, Is.False);
@@ -216,10 +271,19 @@ public sealed class AgentTabViewTests
         {
             ProviderDescriptors =
             [
-                AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! },
-                AgentProviderPresets.Find("gemini-cli")!.ToDescriptor() with { Command = Environment.ProcessPath! },
-                AgentProviderPresets.Find("antigravity")!.ToDescriptor() with { Command = Environment.ProcessPath! }
-            ]
+                AgentProviderDescriptor.Codex with
+                {
+                    Command = Environment.ProcessPath!,
+                },
+                AgentProviderPresets.Find("gemini-cli")!.ToDescriptor() with
+                {
+                    Command = Environment.ProcessPath!,
+                },
+                AgentProviderPresets.Find("antigravity")!.ToDescriptor() with
+                {
+                    Command = Environment.ProcessPath!,
+                },
+            ],
         };
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
@@ -234,14 +298,18 @@ public sealed class AgentTabViewTests
             var flyout = (Flyout)modelButton.Flyout!;
             Click(window, modelButton);
             var picker = (AgentModelPickerView)flyout.Content!;
-            var icons = picker.GetVisualDescendants().OfType<AgentProviderIcon>()
+            var icons = picker
+                .GetVisualDescendants()
+                .OfType<AgentProviderIcon>()
                 .Where(icon => icon.Brand is AgentProviderBrand.Gemini or AgentProviderBrand.Antigravity)
                 .ToArray();
 
             Assert.Multiple(() =>
             {
-                Assert.That(icons.Select(icon => icon.Brand), Does.Contain(AgentProviderBrand.Gemini)
-                    .And.Contain(AgentProviderBrand.Antigravity));
+                Assert.That(
+                    icons.Select(icon => icon.Brand),
+                    Does.Contain(AgentProviderBrand.Gemini).And.Contain(AgentProviderBrand.Antigravity)
+                );
                 Assert.That(icons.Select(icon => icon.HasBrandImage), Is.All.True);
             });
             HeadlessCapture.SaveIfRequested(view, "agent-tab", "picker-brand-icons");
@@ -264,7 +332,12 @@ public sealed class AgentTabViewTests
         using var theme = UseDockTheme(ThemeVariant.Dark);
         await using var workspace = new AgentTabTestWorkspace();
         var provider = workspace.GetProviders().Single();
-        await workspace.Runtime.CreateThreadAsync(workspace.ProjectPath, provider, "Balance the opening title", AgentPermissionMode.Supervised);
+        await workspace.Runtime.CreateThreadAsync(
+            workspace.ProjectPath,
+            provider,
+            "Balance the opening title",
+            AgentPermissionMode.Supervised
+        );
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
         await viewModel.NewThreadAsync();
@@ -279,15 +352,21 @@ public sealed class AgentTabViewTests
             var recent = view.FindControl<Border>("RecentThreadsPanel")!;
             var footer = view.FindControl<Grid>("EmptyStateFooter")!;
             var inset = view.FindControl<Border>("EmptyStateBottomInset")!;
-            var composerCard = view.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ComposerCard");
+            var composerCard = view.GetVisualDescendants()
+                .OfType<Border>()
+                .Single(border => border.Name == "ComposerCard");
 
             // The empty state shares the same full-height scroll area as the timeline.
-            Assert.That(emptyScroll.TranslatePoint(new Point(0, emptyScroll.Bounds.Height), view)!.Value.Y,
-                Is.EqualTo(view.Bounds.Height).Within(1));
+            Assert.That(
+                emptyScroll.TranslatePoint(new Point(0, emptyScroll.Bounds.Height), view)!.Value.Y,
+                Is.EqualTo(view.Bounds.Height).Within(1)
+            );
             Assert.That(inset.Bounds.Height, Is.EqualTo(footer.Bounds.Height).Within(1));
             // Recent threads are lifted above the fixed composer instead of sitting behind it.
-            Assert.That(recent.TranslatePoint(new Point(0, recent.Bounds.Height), view)!.Value.Y,
-                Is.LessThanOrEqualTo(composerCard.TranslatePoint(default, view)!.Value.Y));
+            Assert.That(
+                recent.TranslatePoint(new Point(0, recent.Bounds.Height), view)!.Value.Y,
+                Is.LessThanOrEqualTo(composerCard.TranslatePoint(default, view)!.Value.Y)
+            );
         }
         finally
         {
@@ -299,37 +378,103 @@ public sealed class AgentTabViewTests
     private static async Task ExerciseTurnAsync(ThemeVariant variant)
     {
         using var theme = UseDockTheme(variant);
-        await using var workspace = new AgentTabTestWorkspace { TransactionCount = 2, DefaultPermissionMode = AgentPermissionMode.Supervised };
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            TransactionCount = 2,
+            DefaultPermissionMode = AgentPermissionMode.Supervised,
+        };
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
         bool dark = variant == ThemeVariant.Dark;
         string pngPath = Path.Combine(workspace.Root, "frame.png");
         string pngData = CreatePreview(pngPath);
-        var image = dark ? new AgentToolOutput("image", Data: pngData) : new AgentToolOutput("image", Uri: new Uri(pngPath).AbsoluteUri);
+        var image = dark
+            ? new AgentToolOutput("image", Data: pngData)
+            : new AgentToolOutput("image", Uri: new Uri(pngPath).AbsoluteUri);
         workspace.Bridge.Script = async (request, ct) =>
         {
             var (thread, turn, _, _) = request;
             var now = DateTimeOffset.UtcNow;
-            workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, now, "Check the framing and title at the playhead."));
-            workspace.Bridge.Emit(new AgentPlanUpdated(thread, turn, now,
-                [new AgentPlanStep("Review the opening frame", AgentPlanStepStatus.Completed),
-                 new AgentPlanStep("Set the title fade", AgentPlanStepStatus.InProgress)]));
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "preview", "render_still", "beutl",
-                JsonSerializer.SerializeToElement(new { time = 0.5 })));
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "preview", AgentToolStatus.Completed,
-                [image, new AgentToolOutput("text", "Frame at 00:00.500")]));
+            workspace.Bridge.Emit(
+                new AgentReasoningDelta(thread, turn, now, "Check the framing and title at the playhead.")
+            );
+            workspace.Bridge.Emit(
+                new AgentPlanUpdated(
+                    thread,
+                    turn,
+                    now,
+                    [
+                        new AgentPlanStep("Review the opening frame", AgentPlanStepStatus.Completed),
+                        new AgentPlanStep("Set the title fade", AgentPlanStepStatus.InProgress),
+                    ]
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(
+                    thread,
+                    turn,
+                    now,
+                    "preview",
+                    "render_still",
+                    "beutl",
+                    JsonSerializer.SerializeToElement(new { time = 0.5 })
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    thread,
+                    turn,
+                    now,
+                    "preview",
+                    AgentToolStatus.Completed,
+                    [image, new AgentToolOutput("text", "Frame at 00:00.500")]
+                )
+            );
             workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, now, ResponseIntro));
             workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "save", "save_preset", "beutl"));
-            await workspace.Bridge.AskPermissionAsync(request, "Save the title preset", null, ct, "Presets / Opening title");
-            await workspace.Bridge.AskQuestionAsync(request,
-                [new AgentQuestion("fade", "How long should the title fade last?",
-                    [new("1 second", "A quick fade for a sharp opening."), new("2 seconds", "A slower entrance over the opening shot.")],
-                    Header: "Transition")], ct);
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "save", AgentToolStatus.Completed,
-                [new AgentToolOutput("text", "Saved Opening title")]));
-            workspace.Bridge.Emit(new AgentPlanUpdated(thread, turn, now,
-                [new AgentPlanStep("Review the opening frame", AgentPlanStepStatus.Completed),
-                 new AgentPlanStep("Set the title fade", AgentPlanStepStatus.Completed)]));
+            await workspace.Bridge.AskPermissionAsync(
+                request,
+                "Save the title preset",
+                null,
+                ct,
+                "Presets / Opening title"
+            );
+            await workspace.Bridge.AskQuestionAsync(
+                request,
+                [
+                    new AgentQuestion(
+                        "fade",
+                        "How long should the title fade last?",
+                        [
+                            new("1 second", "A quick fade for a sharp opening."),
+                            new("2 seconds", "A slower entrance over the opening shot."),
+                        ],
+                        Header: "Transition"
+                    ),
+                ],
+                ct
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    thread,
+                    turn,
+                    now,
+                    "save",
+                    AgentToolStatus.Completed,
+                    [new AgentToolOutput("text", "Saved Opening title")]
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentPlanUpdated(
+                    thread,
+                    turn,
+                    now,
+                    [
+                        new AgentPlanStep("Review the opening frame", AgentPlanStepStatus.Completed),
+                        new AgentPlanStep("Set the title fade", AgentPlanStepStatus.Completed),
+                    ]
+                )
+            );
             workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now, Response));
         };
         var log = new UiLog();
@@ -354,10 +499,14 @@ public sealed class AgentTabViewTests
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.HasActivePermission);
             FrameClock.SkipMotion(window);
             var markdown = await WaitForMarkdownAsync(view);
-            var thumbnail = view.GetVisualDescendants().OfType<Image>()
-                .Single(control => control.Source is not null && control.FindAncestorOfType<AgentProviderIcon>() is null);
+            var thumbnail = view.GetVisualDescendants()
+                .OfType<Image>()
+                .Single(control =>
+                    control.Source is not null && control.FindAncestorOfType<AgentProviderIcon>() is null
+                );
             Assert.That(thumbnail.IsEffectivelyVisible, Is.True);
-            var tool = view.GetVisualDescendants().OfType<ToggleButton>()
+            var tool = view.GetVisualDescendants()
+                .OfType<ToggleButton>()
                 .Single(toggle => toggle.DataContext is AgentToolItem { ToolName: "render_still" });
             Assert.That(tool.IsChecked, Is.Not.True);
             Assert.That(composer.IsEffectivelyVisible, Is.False);
@@ -366,8 +515,12 @@ public sealed class AgentTabViewTests
             Assert.That(VisibleAction(view, AgentStrings.CopyResponse), Is.Null);
 
             Click(window, tool);
-            Assert.That(view.GetVisualDescendants().OfType<SelectableTextBlock>()
-                .Any(text => text.Text == "{\"time\":0.5}" && text.IsEffectivelyVisible), Is.True);
+            Assert.That(
+                view.GetVisualDescendants()
+                    .OfType<SelectableTextBlock>()
+                    .Any(text => text.Text == "{\"time\":0.5}" && text.IsEffectivelyVisible),
+                Is.True
+            );
             Click(window, tool);
 
             var approval = view.FindControl<AgentPermissionCard>("ActivePermissionCard")!;
@@ -399,22 +552,34 @@ public sealed class AgentTabViewTests
                 HeadlessCapture.SaveIfRequested(view, string.Empty, "question-single-select");
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             await HeadlessTestHelpers.WaitUntilAsync(() => !viewModel.IsRunning);
-            await HeadlessTestHelpers.WaitUntilAsync(() => view.GetVisualDescendants().OfType<MarkdownTable>().Any(table => table.Classes.Contains("Table")));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                view.GetVisualDescendants().OfType<MarkdownTable>().Any(table => table.Classes.Contains("Table"))
+            );
             HeadlessTestHelpers.Render(4);
 
-            var workToggle = view.GetVisualDescendants().OfType<ToggleButton>().Single(toggle => toggle.Name == "TurnStatsToggle");
+            var workToggle = view.GetVisualDescendants()
+                .OfType<ToggleButton>()
+                .Single(toggle => toggle.Name == "TurnStatsToggle");
             Assert.That(workToggle.IsChecked, Is.False);
             Click(window, workToggle);
             FrameClock.SkipMotion(window);
 
-            var rows = view.GetVisualDescendants().OfType<Grid>().Where(grid => grid.Classes.Contains("agent-resolution") && grid.IsEffectivelyVisible).ToArray();
+            var rows = view.GetVisualDescendants()
+                .OfType<Grid>()
+                .Where(grid => grid.Classes.Contains("agent-resolution") && grid.IsEffectivelyVisible)
+                .ToArray();
             Assert.That(rows, Has.Length.EqualTo(2));
             Assert.That(rows.Select(row => row.Bounds.Height), Is.All.LessThanOrEqualTo(24));
-            Assert.That(rows.Select(row => row.Children.OfType<TextBlock>().Single().Text), Is.EqualTo(new[]
-            {
-                $"{AgentStrings.AllowOnce} · Save the title preset",
-                $"{AgentStrings.Answered} · 2 seconds"
-            }));
+            Assert.That(
+                rows.Select(row => row.Children.OfType<TextBlock>().Single().Text),
+                Is.EqualTo(
+                    new[]
+                    {
+                        $"{AgentStrings.AllowOnce} · Save the title preset",
+                        $"{AgentStrings.Answered} · 2 seconds",
+                    }
+                )
+            );
             Assert.That(approval.IsEffectivelyVisible, Is.False);
             Assert.That(questionControl.IsEffectivelyVisible, Is.False);
             Assert.That(composer.IsEffectivelyVisible, Is.True);
@@ -425,7 +590,10 @@ public sealed class AgentTabViewTests
 
             // The turn's work opened at the end of the timeline and pushed the reply down behind the composer: scroll
             // back to the end, as the scroll-to-bottom button does, and point at the reply its actions show for.
-            view.GetVisualDescendants().OfType<ScrollViewer>().Single(scroll => scroll.Name == "TimelineScroll").ScrollToEnd();
+            view.GetVisualDescendants()
+                .OfType<ScrollViewer>()
+                .Single(scroll => scroll.Name == "TimelineScroll")
+                .ScrollToEnd();
             HeadlessTestHelpers.Render(2);
             var copy = VisibleAction(view, AgentStrings.CopyResponse)!;
             window.MouseMove(HeadlessTestHelpers.Center(copy, window));
@@ -450,14 +618,26 @@ public sealed class AgentTabViewTests
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
         IReadOnlyDictionary<string, string[]>? answers = null;
-        workspace.Bridge.Script = async (request, ct) => answers = await workspace.Bridge.AskQuestionAsync(request,
-        [
-            new("tone", "What tone should the trailer have?", [new("Warm"), new("Cool")], Header: "Tone"),
-            new("sections", "Which sections should the trailer include?",
-                [new("Opening title", "Introduce the project before the montage."), new("Montage", "Use a sequence of short shots."),
-                 new("End card", "Close with the title and credits.")], Header: "Sections", MultiSelect: true),
-            new("secret", "Enter the access code for the review file.", IsSecret: true, Header: "Access")
-        ], ct);
+        workspace.Bridge.Script = async (request, ct) =>
+            answers = await workspace.Bridge.AskQuestionAsync(
+                request,
+                [
+                    new("tone", "What tone should the trailer have?", [new("Warm"), new("Cool")], Header: "Tone"),
+                    new(
+                        "sections",
+                        "Which sections should the trailer include?",
+                        [
+                            new("Opening title", "Introduce the project before the montage."),
+                            new("Montage", "Use a sequence of short shots."),
+                            new("End card", "Close with the title and credits."),
+                        ],
+                        Header: "Sections",
+                        MultiSelect: true
+                    ),
+                    new("secret", "Enter the access code for the review file.", IsSecret: true, Header: "Access"),
+                ],
+                ct
+            );
 
         var view = new AgentTabView { DataContext = viewModel };
         var window = CreateDockWindow(view, ThemeVariant.Dark, DockWidth, DockHeight);
@@ -484,7 +664,10 @@ public sealed class AgentTabViewTests
             Assert.That(step.Text, Is.EqualTo("1 / 3"));
             Assert.That(textbox.Text, Is.EqualTo("Neutral"));
             Click(window, card.FindControl<Button>("QuestionAdvance")!);
-            var choices = card.FindControl<ItemsControl>("MultiOptions")!.GetVisualDescendants().OfType<CheckBox>().ToArray();
+            var choices = card.FindControl<ItemsControl>("MultiOptions")!
+                .GetVisualDescendants()
+                .OfType<CheckBox>()
+                .ToArray();
             Click(window, choices[0]);
             Click(window, choices[2]);
             Click(window, card.FindControl<CheckBox>("MultiOther")!);
@@ -495,8 +678,14 @@ public sealed class AgentTabViewTests
             var skipButton = card.FindControl<Button>("QuestionSkip")!;
             var advanceButton = card.FindControl<Button>("QuestionAdvance")!;
             Assert.That(skipButton.IsEffectivelyVisible, Is.True);
-            Assert.That(backButton.TranslatePoint(default, window)!.Value.X, Is.LessThan(skipButton.TranslatePoint(default, window)!.Value.X));
-            Assert.That(skipButton.TranslatePoint(default, window)!.Value.X, Is.LessThan(advanceButton.TranslatePoint(default, window)!.Value.X));
+            Assert.That(
+                backButton.TranslatePoint(default, window)!.Value.X,
+                Is.LessThan(skipButton.TranslatePoint(default, window)!.Value.X)
+            );
+            Assert.That(
+                skipButton.TranslatePoint(default, window)!.Value.X,
+                Is.LessThan(advanceButton.TranslatePoint(default, window)!.Value.X)
+            );
             HeadlessCapture.SaveIfRequested(view, string.Empty, "question-multi-select");
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             HeadlessTestHelpers.Render(4);
@@ -509,9 +698,15 @@ public sealed class AgentTabViewTests
             Assert.Multiple(() =>
             {
                 Assert.That(answers!["tone"], Is.EqualTo(new[] { "Neutral" }));
-                Assert.That(answers!["sections"], Is.EqualTo(new[] { "Opening title", "End card", "Behind the scenes" }));
+                Assert.That(
+                    answers!["sections"],
+                    Is.EqualTo(new[] { "Opening title", "End card", "Behind the scenes" })
+                );
                 Assert.That(answers!["secret"], Is.EqualTo(new[] { "review-code" }));
-                Assert.That(viewModel.Timeline.OfType<AgentQuestionItem>().Single().ResolutionText, Does.Not.Contain("review-code"));
+                Assert.That(
+                    viewModel.Timeline.OfType<AgentQuestionItem>().Single().ResolutionText,
+                    Does.Not.Contain("review-code")
+                );
             });
         }
         finally
@@ -531,11 +726,14 @@ public sealed class AgentTabViewTests
         IReadOnlyDictionary<string, string[]>? answers = null;
         workspace.Bridge.Script = async (request, ct) =>
         {
-            answers = await workspace.Bridge.AskQuestionAsync(request,
-            [
-                new("tone", "Tone?", [new("Warm"), new("Cool")], Header: "Tone"),
-                new("notes", "Optional notes?", Header: "Notes")
-            ], ct);
+            answers = await workspace.Bridge.AskQuestionAsync(
+                request,
+                [
+                    new("tone", "Tone?", [new("Warm"), new("Cool")], Header: "Tone"),
+                    new("notes", "Optional notes?", Header: "Notes"),
+                ],
+                ct
+            );
         };
 
         var view = new AgentTabView { DataContext = viewModel };
@@ -572,7 +770,8 @@ public sealed class AgentTabViewTests
         await using var workspace = new AgentTabTestWorkspace();
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
-        workspace.Bridge.Script = (request, ct) => workspace.Bridge.AskQuestionAsync(request, [new("notes", "Any notes?")], ct);
+        workspace.Bridge.Script = (request, ct) =>
+            workspace.Bridge.AskQuestionAsync(request, [new("notes", "Any notes?")], ct);
         var view = new AgentTabView { DataContext = viewModel };
         var window = CreateDockWindow(view, ThemeVariant.Dark, DockWidth, DockHeight);
         try
@@ -584,8 +783,13 @@ public sealed class AgentTabViewTests
             FrameClock.SkipMotion(window);
             Click(window, VisibleAction(view, AgentStrings.Stop)!);
             await send.WaitAsync(TimeSpan.FromSeconds(10));
-            await HeadlessTestHelpers.WaitUntilAsync(() => view.FindControl<AgentComposerView>("Composer")!.IsEffectivelyVisible);
-            Assert.That(viewModel.Timeline.OfType<AgentQuestionItem>().Single().ResolutionText, Is.EqualTo(AgentStrings.RequestClosed));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                view.FindControl<AgentComposerView>("Composer")!.IsEffectivelyVisible
+            );
+            Assert.That(
+                viewModel.Timeline.OfType<AgentQuestionItem>().Single().ResolutionText,
+                Is.EqualTo(AgentStrings.RequestClosed)
+            );
         }
         finally
         {
@@ -620,7 +824,13 @@ public sealed class AgentTabViewTests
         };
         panel.Bind(Border.BackgroundProperty, panel.GetResourceObservable("DockSurfacePanelBrush"));
         panel.Bind(Border.BorderBrushProperty, panel.GetResourceObservable("DockBorderSubtleBrush"));
-        var window = new Window { Width = width, Height = height, RequestedThemeVariant = variant, Content = panel };
+        var window = new Window
+        {
+            Width = width,
+            Height = height,
+            RequestedThemeVariant = variant,
+            Content = panel,
+        };
         window.Bind(Window.BackgroundProperty, window.GetResourceObservable("DockSurfaceWorkbenchBrush"));
         return window;
     }
@@ -631,27 +841,41 @@ public sealed class AgentTabViewTests
         Assert.That(((Grid)view.Content!).Background, Is.Null);
         var panel = (Border)window.Content!;
         var brush = (ISolidColorBrush)panel.Background!;
-        Assert.That(brush.Color, Is.EqualTo(variant == ThemeVariant.Dark
-            ? Color.Parse("#1A1A1A")
-            : (Color)panel.FindResource("LayerFillColorDefault")!));
+        Assert.That(
+            brush.Color,
+            Is.EqualTo(
+                variant == ThemeVariant.Dark
+                    ? Color.Parse("#1A1A1A")
+                    : (Color)panel.FindResource("LayerFillColorDefault")!
+            )
+        );
 
         using var frame = window.CaptureRenderedFrame()!;
         var origin = view.TranslatePoint(default, window)!.Value;
         int x = (int)origin.X;
         int y = (int)origin.Y + 50;
-        Assert.That(HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x + 4, y)),
-            Is.EqualTo(HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x - 4, y))));
+        Assert.That(
+            HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x + 4, y)),
+            Is.EqualTo(HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x - 4, y)))
+        );
     }
 
     private static async Task<MarkdownRenderer> WaitForMarkdownAsync(AgentTabView view)
     {
-        await HeadlessTestHelpers.WaitUntilAsync(() => view.GetVisualDescendants().OfType<MarkdownRenderer>()
-            .Any(renderer => renderer.DataContext is AgentAssistantItem && renderer.DocumentUpdate is not null));
-        return view.GetVisualDescendants().OfType<MarkdownRenderer>().Single(renderer => renderer.DataContext is AgentAssistantItem);
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            view.GetVisualDescendants()
+                .OfType<MarkdownRenderer>()
+                .Any(renderer => renderer.DataContext is AgentAssistantItem && renderer.DocumentUpdate is not null)
+        );
+        return view.GetVisualDescendants()
+            .OfType<MarkdownRenderer>()
+            .Single(renderer => renderer.DataContext is AgentAssistantItem);
     }
 
-    private static Button? VisibleAction(Control view, string name) => view.GetVisualDescendants().OfType<Button>()
-        .SingleOrDefault(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
+    private static Button? VisibleAction(Control view, string name) =>
+        view.GetVisualDescendants()
+            .OfType<Button>()
+            .SingleOrDefault(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
 
     private static void Click(Window window, Control control)
     {
@@ -669,8 +893,13 @@ public sealed class AgentTabViewTests
         using var bitmap = new SKBitmap(256, 77);
         using var canvas = new SKCanvas(bitmap);
         canvas.Scale(0.8f);
-        using var sky = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, 96),
-            [SKColor.Parse("#26324a"), SKColor.Parse("#5f5662"), SKColor.Parse("#d09972")], null, SKShaderTileMode.Clamp);
+        using var sky = SKShader.CreateLinearGradient(
+            new SKPoint(0, 0),
+            new SKPoint(0, 96),
+            [SKColor.Parse("#26324a"), SKColor.Parse("#5f5662"), SKColor.Parse("#d09972")],
+            null,
+            SKShaderTileMode.Clamp
+        );
         using var paint = new SKPaint { IsAntialias = true, Shader = sky };
         canvas.DrawRect(0, 0, 320, 97, paint);
         paint.Shader = null;
@@ -705,7 +934,8 @@ public sealed class AgentTabViewTests
     {
         public ConcurrentQueue<string> Messages { get; } = new();
 
-        public bool IsEnabled(LogEventLevel level, string area) => level >= LogEventLevel.Warning && area is LogArea.Binding or LogArea.Layout;
+        public bool IsEnabled(LogEventLevel level, string area) =>
+            level >= LogEventLevel.Warning && area is LogArea.Binding or LogArea.Layout;
 
         public void Log(LogEventLevel level, string area, object? source, string messageTemplate)
         {
@@ -713,7 +943,13 @@ public sealed class AgentTabViewTests
                 Messages.Enqueue(messageTemplate);
         }
 
-        public void Log(LogEventLevel level, string area, object? source, string messageTemplate, params object?[] propertyValues)
+        public void Log(
+            LogEventLevel level,
+            string area,
+            object? source,
+            string messageTemplate,
+            params object?[] propertyValues
+        )
         {
             if (IsEnabled(level, area))
                 Messages.Enqueue(messageTemplate + " " + string.Join(" | ", propertyValues));

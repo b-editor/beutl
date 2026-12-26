@@ -12,7 +12,10 @@ namespace Beutl.HeadlessUITests;
 [NonParallelizable]
 public sealed class ProjectColorPaletteHostTests
 {
-    private static readonly ImmutableArray<ColorPalette> s_brand = [new ColorPalette("Brand", [new PaletteColor(0xFF3366FF)])];
+    private static readonly ImmutableArray<ColorPalette> s_brand =
+    [
+        new ColorPalette("Brand", [new PaletteColor(0xFF3366FF)]),
+    ];
 
     private string _root = null!;
 
@@ -60,7 +63,9 @@ public sealed class ProjectColorPaletteHostTests
         var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => lease,
-            (path, palettes) => writes.Add((path, palettes, !lease.Disposed)), TestShell.Notifications);
+            (path, palettes) => writes.Add((path, palettes, !lease.Disposed)),
+            TestShell.Notifications
+        );
 
         Assert.That(host.TrySetPalettes(s_brand), Is.True);
 
@@ -83,7 +88,9 @@ public sealed class ProjectColorPaletteHostTests
         var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
-            (_, _) => throw new IOException("disk full"), TestShell.Notifications);
+            (_, _) => throw new IOException("disk full"),
+            TestShell.Notifications
+        );
 
         Assert.That(host.TrySetPalettes([]), Is.False);
         Assert.That(host.Palettes, Is.EqualTo(s_brand));
@@ -98,7 +105,9 @@ public sealed class ProjectColorPaletteHostTests
         var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => null,
-            (_, _) => writes++, TestShell.Notifications);
+            (_, _) => writes++,
+            TestShell.Notifications
+        );
 
         Assert.That(host.TrySetPalettes(s_brand), Is.False);
         Assert.That(writes, Is.Zero);
@@ -110,7 +119,10 @@ public sealed class ProjectColorPaletteHostTests
     public void Palettes_are_written_beside_the_project_file_and_not_into_it()
     {
         Project project = CreateProject("Project");
-        var scene = new Scene(640, 480, "Saved") { Uri = new Uri(Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "Scene.scene")) };
+        var scene = new Scene(640, 480, "Saved")
+        {
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "Scene.scene")),
+        };
         project.Items.Add(scene);
         CoreSerializer.StoreToUri(project, project.Uri!);
         string projectFile = File.ReadAllText(project.Uri!.LocalPath);
@@ -118,7 +130,9 @@ public sealed class ProjectColorPaletteHostTests
         var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
-            ProjectColorPaletteFile.Write, TestShell.Notifications);
+            ProjectColorPaletteFile.Write,
+            TestShell.Notifications
+        );
 
         Assert.That(host.TrySetPalettes(s_brand), Is.True);
 
@@ -139,7 +153,9 @@ public sealed class ProjectColorPaletteHostTests
         var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
-            ProjectColorPaletteFile.Write, TestShell.Notifications);
+            ProjectColorPaletteFile.Write,
+            TestShell.Notifications
+        );
 
         Assert.That(host.TrySetPalettes([]), Is.True);
         Assert.That(File.Exists(PalettePath(project)), Is.False);
@@ -162,7 +178,9 @@ public sealed class ProjectColorPaletteHostTests
             var host = new ProjectColorPaletteHost(
                 new BehaviorSubject<Project?>(project),
                 () => new Lease(),
-                (_, _) => writes++, TestShell.Notifications);
+                (_, _) => writes++,
+                TestShell.Notifications
+            );
 
             Assert.That(host.Palettes, Is.Empty);
             Assert.That(host.TrySetPalettes(s_brand), Is.False);
@@ -181,7 +199,9 @@ public sealed class ProjectColorPaletteHostTests
         var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
-            (_, _) => writes++, TestShell.Notifications);
+            (_, _) => writes++,
+            TestShell.Notifications
+        );
         const string conflicted = "<<<<<<< ours\n{\"Version\":1}\n=======\n{\"Version\":1}\n>>>>>>> theirs\n";
         File.WriteAllText(PalettePath(project), conflicted);
 
@@ -196,12 +216,17 @@ public sealed class ProjectColorPaletteHostTests
     public void An_edit_on_palettes_the_file_no_longer_holds_shows_the_file_instead()
     {
         Project project = CreateProject("Project");
-        File.WriteAllText(PalettePath(project), "<<<<<<< ours\n{\"Version\":1}\n=======\n{\"Version\":1}\n>>>>>>> theirs\n");
+        File.WriteAllText(
+            PalettePath(project),
+            "<<<<<<< ours\n{\"Version\":1}\n=======\n{\"Version\":1}\n>>>>>>> theirs\n"
+        );
         int writes = 0;
         var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
-            (_, _) => writes++, TestShell.Notifications);
+            (_, _) => writes++,
+            TestShell.Notifications
+        );
         int changes = 0;
         host.PalettesChanged += (_, _) => changes++;
         ProjectColorPaletteFile.Write(PalettePath(project), s_brand);
@@ -226,7 +251,9 @@ public sealed class ProjectColorPaletteHostTests
         var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
-            (_, _) => writes++, TestShell.Notifications);
+            (_, _) => writes++,
+            TestShell.Notifications
+        );
         ImmutableArray<ColorPalette> outside = [new ColorPalette("Brand", [new PaletteColor(0xFF00FF00)])];
         ProjectColorPaletteFile.Write(PalettePath(project), outside);
 
@@ -247,9 +274,13 @@ public sealed class ProjectColorPaletteHostTests
         var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
-            ProjectColorPaletteFile.Write, TestShell.Notifications);
+            ProjectColorPaletteFile.Write,
+            TestShell.Notifications
+        );
         ImmutableArray<ColorPalette> named =
-            [new ColorPalette("Brand", [new PaletteColor(0xFF3366FF, "Primary"), new PaletteColor(0x80FF0000)])];
+        [
+            new ColorPalette("Brand", [new PaletteColor(0xFF3366FF, "Primary"), new PaletteColor(0x80FF0000)]),
+        ];
         ImmutableArray<ColorPalette> last = [.. named, new ColorPalette("", [])];
 
         Assert.That(host.TrySetPalettes(s_brand), Is.True);

@@ -44,8 +44,8 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class SoundPannerEditorTests
 {
-    private static PropertyEditorExtension[] Extensions => LoadPrimitiveExtensionTask.PrimitiveExtensions
-        .OfType<PropertyEditorExtension>().ToArray();
+    private static PropertyEditorExtension[] Extensions =>
+        LoadPrimitiveExtensionTask.PrimitiveExtensions.OfType<PropertyEditorExtension>().ToArray();
 
     [AvaloniaTest]
     public async Task CollapsedByDefaultAndToggleExpandsAndCollapsesContent()
@@ -96,7 +96,16 @@ public class SoundPannerEditorTests
     {
         using var vm = new SoundPannerViewModel(PannerAdapters(new SourceSound()));
         vm.IsExpanded.Value = expanded;
-        foreach (string json in new[] { "{}", "{\"IsExpanded\":null}", "{\"IsExpanded\":1}", "{\"IsExpanded\":\"false\"}", "{\"IsExpanded\":{}}" })
+        foreach (
+            string json in new[]
+            {
+                "{}",
+                "{\"IsExpanded\":null}",
+                "{\"IsExpanded\":1}",
+                "{\"IsExpanded\":\"false\"}",
+                "{\"IsExpanded\":{}}",
+            }
+        )
         {
             vm.ReadFromJson(JsonNode.Parse(json)!.AsObject());
             Assert.That(vm.IsExpanded.Value, Is.EqualTo(expanded), json);
@@ -116,7 +125,11 @@ public class SoundPannerEditorTests
         border.Child = null;
         var rows = new StackPanel
         {
-            Children = { host.Editor, new TreeLineDecorator { Child = reference } }
+            Children =
+            {
+                host.Editor,
+                new TreeLineDecorator { Child = reference },
+            },
         };
         PropertyEditorGrid.SetIsAlignmentScope(host.Editor, false);
         PropertyEditorGrid.SetIsAlignmentScope(rows, true);
@@ -127,11 +140,15 @@ public class SoundPannerEditorTests
         {
             var input = number.GetVisualDescendants().OfType<TextBox>().Single();
             var menu = number.GetVisualDescendants().OfType<PropertyEditorMenu>().Single();
-            Assert.That(input.TranslatePoint(default, rows)!.Value.X,
-                Is.EqualTo(expected.TranslatePoint(default, rows)!.Value.X).Within(0.01));
+            Assert.That(
+                input.TranslatePoint(default, rows)!.Value.X,
+                Is.EqualTo(expected.TranslatePoint(default, rows)!.Value.X).Within(0.01)
+            );
             Assert.That(input.Bounds.Width, Is.EqualTo(expected.Bounds.Width).Within(0.01));
-            Assert.That(menu.TranslatePoint(default, rows)!.Value.X,
-                Is.EqualTo(referenceMenu.TranslatePoint(default, rows)!.Value.X).Within(0.01));
+            Assert.That(
+                menu.TranslatePoint(default, rows)!.Value.X,
+                Is.EqualTo(referenceMenu.TranslatePoint(default, rows)!.Value.X).Within(0.01)
+            );
         }
     }
 
@@ -141,10 +158,19 @@ public class SoundPannerEditorTests
     [TestCase(760)]
     public void ChannelMapRowsAlignWithNestedPannerEditors(int width)
     {
-        using var host = new PannerHost(SpeakerLayout.Surround51, 6,
-            sound => sound.ChannelMap.Value = AudioChannelMap.CreateDefault(AudioChannelFormat.Surround51, AudioChannelLayout.Surround51), width);
+        using var host = new PannerHost(
+            SpeakerLayout.Surround51,
+            6,
+            sound =>
+                sound.ChannelMap.Value = AudioChannelMap.CreateDefault(
+                    AudioChannelFormat.Surround51,
+                    AudioChannelLayout.Surround51
+                ),
+            width
+        );
         var adapter = PropertyAdapterFactory.CreateAdapter(host.Sound.ChannelMap, host.Sound);
-        using var map = (ChannelMapEditorViewModel)PropertyEditorResolver.CreateContext(adapter, Extensions, PropertyEditorSurface.Panel)!;
+        using var map = (ChannelMapEditorViewModel)
+            PropertyEditorResolver.CreateContext(adapter, Extensions, PropertyEditorSurface.Panel)!;
         map.Accept(PropertyEditorTestHost.ServiceVisitor.For(host.History));
         map.IsExpanded.Value = true;
         Assert.That(PropertyEditorHost.TryCreateControl(map, PropertyEditorSurface.Panel, out var control), Is.True);
@@ -157,14 +183,19 @@ public class SoundPannerEditorTests
         border.Child = rows;
         host.Window.Height = 900;
         HeadlessTestHelpers.Render(3);
-        var inputs = host.Editor.GetVisualDescendants().OfType<NumberEditor<float>>()
-            .Select(number => number.GetVisualDescendants().OfType<TextBox>().Single()).ToArray();
+        var inputs = host
+            .Editor.GetVisualDescendants()
+            .OfType<NumberEditor<float>>()
+            .Select(number => number.GetVisualDescendants().OfType<TextBox>().Single())
+            .ToArray();
         var boxes = control.GetVisualDescendants().OfType<ComboBox>().ToArray();
         Assert.That(boxes, Has.Length.EqualTo(7));
         foreach (Control input in inputs.Cast<Control>().Concat(boxes))
         {
-            Assert.That(input.TranslatePoint(default, rows)!.Value.X,
-                Is.EqualTo(inputs[0].TranslatePoint(default, rows)!.Value.X).Within(0.01));
+            Assert.That(
+                input.TranslatePoint(default, rows)!.Value.X,
+                Is.EqualTo(inputs[0].TranslatePoint(default, rows)!.Value.X).Within(0.01)
+            );
             Assert.That(input.Bounds.Width, Is.EqualTo(inputs[0].Bounds.Width).Within(0.01));
         }
     }
@@ -177,23 +208,53 @@ public class SoundPannerEditorTests
     {
         var sound = (Sound)Activator.CreateInstance(soundType)!;
         var contexts = new List<IPropertyEditorContext>();
-        PropertyEditorResolver.CreateContexts(PropertyAdapterFactory.CreateAdapters(sound), Extensions, PropertyEditorSurface.Panel, contexts.Add);
+        PropertyEditorResolver.CreateContexts(
+            PropertyAdapterFactory.CreateAdapters(sound),
+            Extensions,
+            PropertyEditorSurface.Panel,
+            contexts.Add
+        );
         try
         {
             string[] expected = sound switch
             {
-                SourceSound => [nameof(SourceSound.Source), nameof(Sound.Gain), nameof(Sound.Speed),
-                    nameof(Sound.OffsetPosition), nameof(Sound.Effect), "Panner", nameof(SourceSound.ChannelMap)],
+                SourceSound =>
+                [
+                    nameof(SourceSound.Source),
+                    nameof(Sound.Gain),
+                    nameof(Sound.Speed),
+                    nameof(Sound.OffsetPosition),
+                    nameof(Sound.Effect),
+                    "Panner",
+                    nameof(SourceSound.ChannelMap),
+                ],
                 SoundGroup => [nameof(SoundGroup.Children), nameof(Sound.Gain), nameof(Sound.Effect), "Panner"],
-                SceneSound => [nameof(SceneSound.ReferencedScene), nameof(Sound.Gain), nameof(Sound.Speed),
-                    nameof(Sound.OffsetPosition), nameof(Sound.Effect), "Panner"],
-                _ => throw new ArgumentOutOfRangeException(nameof(soundType))
+                SceneSound =>
+                [
+                    nameof(SceneSound.ReferencedScene),
+                    nameof(Sound.Gain),
+                    nameof(Sound.Speed),
+                    nameof(Sound.OffsetPosition),
+                    nameof(Sound.Effect),
+                    "Panner",
+                ],
+                _ => throw new ArgumentOutOfRangeException(nameof(soundType)),
             };
-            Assert.That(contexts.Select(context => context is SoundPannerViewModel
-                ? "Panner" : ((PropertyEditorViewModel)context).PropertyAdapter.GetEngineProperty()!.Name), Is.EqualTo(expected));
+            Assert.That(
+                contexts.Select(context =>
+                    context is SoundPannerViewModel
+                        ? "Panner"
+                        : ((PropertyEditorViewModel)context).PropertyAdapter.GetEngineProperty()!.Name
+                ),
+                Is.EqualTo(expected)
+            );
             Assert.That(contexts.OfType<SoundPannerViewModel>().Single().Sound, Is.SameAs(sound));
         }
-        finally { foreach (var context in contexts) context.Dispose(); }
+        finally
+        {
+            foreach (var context in contexts)
+                context.Dispose();
+        }
     }
 
     [AvaloniaTest]
@@ -206,10 +267,22 @@ public class SoundPannerEditorTests
         try
         {
             Assert.That(contexts.OfType<SoundPannerViewModel>().Count(), Is.EqualTo(1));
-            Assert.That(contexts.OfType<PropertyEditorViewModel>().Any(c => IsPannerProperty(c.PropertyAdapter)), Is.False);
-            Assert.That(contexts.OfType<PropertyEditorViewModel>().Any(c => ReferenceEquals(c.PropertyAdapter.GetEngineProperty(), sound.Gain)), Is.True);
+            Assert.That(
+                contexts.OfType<PropertyEditorViewModel>().Any(c => IsPannerProperty(c.PropertyAdapter)),
+                Is.False
+            );
+            Assert.That(
+                contexts
+                    .OfType<PropertyEditorViewModel>()
+                    .Any(c => ReferenceEquals(c.PropertyAdapter.GetEngineProperty(), sound.Gain)),
+                Is.True
+            );
         }
-        finally { foreach (var context in contexts) context.Dispose(); }
+        finally
+        {
+            foreach (var context in contexts)
+                context.Dispose();
+        }
 
         var registration = PropertyEditorResolver.RegistrationsOf(SoundPannerPropertiesExtension.Instance).Single();
         IPropertyAdapter[] first = PannerAdapters(sound);
@@ -219,7 +292,10 @@ public class SoundPannerEditorTests
         listItem.SetupGet(x => x.ImplementedType).Throws<NotSupportedException>();
         Assert.That(registration.Match!([]), Is.Empty);
         Assert.That(registration.Match!([listItem.Object, .. first]), Is.Empty);
-        Assert.That(registration.Match!([PropertyAdapterFactory.CreateAdapter(sound.Effect, sound), .. first]), Is.Empty);
+        Assert.That(
+            registration.Match!([PropertyAdapterFactory.CreateAdapter(sound.Effect, sound), .. first]),
+            Is.Empty
+        );
         Assert.That(registration.Match!([first[0], listItem.Object, .. first.Skip(1)]), Is.EquivalentTo(first));
     }
 
@@ -228,7 +304,11 @@ public class SoundPannerEditorTests
     [TestCase(SpeakerLayout.Surround71, 1, 75f)]
     [TestCase(SpeakerLayout.Stereo, 2, 20f)]
     [TestCase(SpeakerLayout.Surround51, 6, 20f)]
-    public void DragCommitsBothAxesOnceOrOnlyPanForHorizontalLayouts(SpeakerLayout layout, int channels, float expectedBack)
+    public void DragCommitsBothAxesOnceOrOnlyPanForHorizontalLayouts(
+        SpeakerLayout layout,
+        int channels,
+        float expectedBack
+    )
     {
         using var host = new PannerHost(layout, channels, sound => sound.SurroundPan.Value = 20);
         host.BeginDrag();
@@ -275,8 +355,14 @@ public class SoundPannerEditorTests
         Assert.That(host.Panner.PuckCenter.X, Is.EqualTo(area.X + (expectedPan + 100) / 200 * area.Width).Within(0.01));
         Assert.That(host.Panner.PuckCenter.Y, Is.EqualTo(area.Y + expectedBack / 100 * area.Height).Within(0.01));
         var numbers = host.Editor.GetVisualDescendants().OfType<NumberEditor<float>>().ToArray();
-        Assert.That(numbers.Single(n => ReferenceEquals(n.DataContext, host.ViewModel.PanEditor.Value)).Value, Is.EqualTo(expectedPan));
-        Assert.That(numbers.Single(n => ReferenceEquals(n.DataContext, host.ViewModel.SurroundPanEditor.Value)).Value, Is.EqualTo(expectedBack));
+        Assert.That(
+            numbers.Single(n => ReferenceEquals(n.DataContext, host.ViewModel.PanEditor.Value)).Value,
+            Is.EqualTo(expectedPan)
+        );
+        Assert.That(
+            numbers.Single(n => ReferenceEquals(n.DataContext, host.ViewModel.SurroundPanEditor.Value)).Value,
+            Is.EqualTo(expectedBack)
+        );
         host.Drag(-60, 35);
         Assert.That(GetKey(host.Sound.Pan, index).Value.Value, Is.EqualTo(-60).Within(0.01));
         Assert.That(GetKey(host.Sound.SurroundPan, index).Value.Value, Is.EqualTo(35).Within(0.01));
@@ -298,7 +384,12 @@ public class SoundPannerEditorTests
     [TestCase(false, 3, 40f, 80f, 2)]
     [TestCase(true, 3, 40f, 80f, 2)]
     public void DragBetweenOrAfterTheKeysAddsOneAtThePlayhead(
-        bool global, int seconds, float expectedPan, float expectedBack, int index)
+        bool global,
+        int seconds,
+        float expectedPan,
+        float expectedBack,
+        int index
+    )
     {
         using var host = new PannerHost(SpeakerLayout.Surround51, 2, sound =>
         {
@@ -312,17 +403,22 @@ public class SoundPannerEditorTests
 
         host.Drag(-60, 35);
 
-        foreach ((IExpressionProperty<float> property, float value, float[] others) in new[]
-                 {
-                     (host.Sound.Pan, -60f, new[] { -40f, 40f }), (host.Sound.SurroundPan, 35f, [20f, 80f])
-                 })
+        foreach (
+            (IExpressionProperty<float> property, float value, float[] others) in new[]
+            {
+                (host.Sound.Pan, -60f, new[] { -40f, 40f }),
+                (host.Sound.SurroundPan, 35f, [20f, 80f]),
+            }
+        )
         {
             KeyFrame<float> added = GetKey(property, index);
             Assert.That(property.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(3));
             Assert.That(added.KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(seconds)));
             Assert.That(added.Value.Value, Is.EqualTo(value).Within(0.01));
-            Assert.That(property.GetKeyFrameAnimation()!.KeyFrames.Where(key => key != added).Select(key => key.Value),
-                Is.EqualTo(others));
+            Assert.That(
+                property.GetKeyFrameAnimation()!.KeyFrames.Where(key => key != added).Select(key => key.Value),
+                Is.EqualTo(others)
+            );
         }
 
         Assert.That(host.History.UndoCount, Is.EqualTo(1));
@@ -354,8 +450,9 @@ public class SoundPannerEditorTests
     [AvaloniaTest]
     public void KeyFrameCollectionChangesRefreshThePuckWithoutSeeking([Values] bool surround, [Values] bool last)
     {
-        using var host = new PannerHost(SpeakerLayout.Surround51, 2,
-            sound => AddKeys(surround ? sound.SurroundPan : sound.Pan, false, 10, 90));
+        using var host = new PannerHost(SpeakerLayout.Surround51, 2, sound =>
+            AddKeys(surround ? sound.SurroundPan : sound.Pan, false, 10, 90)
+        );
         var property = surround ? host.Sound.SurroundPan : host.Sound.Pan;
         var animation = property.GetKeyFrameAnimation()!;
         var time = MediaTime.FromSeconds(last ? 5 : 3);
@@ -365,11 +462,7 @@ public class SoundPannerEditorTests
         AnimationOperations.RemoveKeyFrame(animation, animation.KeyFrames[last ? 1 : 0], NullLogger.Instance);
         AssertDisplayed(last ? 10 : 90);
 
-        var added = new KeyFrame<float>
-        {
-            KeyTime = { Value = animation.ToLocal(time) },
-            Value = { Value = 45 }
-        };
+        var added = new KeyFrame<float> { KeyTime = { Value = animation.ToLocal(time) }, Value = { Value = 45 } };
         animation.KeyFrames.Add(added, out _);
         AssertDisplayed(45);
         host.Drag(60, 65);
@@ -382,8 +475,11 @@ public class SoundPannerEditorTests
             Assert.That(host.Time.Value, Is.EqualTo(time));
             Assert.That(surround ? host.ViewModel.SurroundPan.Value : host.ViewModel.Pan.Value, Is.EqualTo(value));
             Rect area = host.Panner.PanningBounds;
-            Assert.That(surround ? host.Panner.PuckCenter.Y : host.Panner.PuckCenter.X,
-                Is.EqualTo(surround ? area.Y + value / 100 * area.Height : area.X + (value + 100) / 200 * area.Width).Within(0.01));
+            Assert.That(
+                surround ? host.Panner.PuckCenter.Y : host.Panner.PuckCenter.X,
+                Is.EqualTo(surround ? area.Y + value / 100 * area.Height : area.X + (value + 100) / 200 * area.Width)
+                    .Within(0.01)
+            );
         }
     }
 
@@ -447,11 +543,15 @@ public class SoundPannerEditorTests
     {
         int calls = 0;
         var probe = new Mock<Sound> { CallBase = true };
-        probe.Setup(s => s.GetClipLayout(It.IsAny<AudioChannelLayout>(), It.IsAny<MediaTime>(), It.IsAny<DecoderRegistry>())).Returns(() =>
-        {
-            calls++;
-            return AudioChannelLayout.Stereo;
-        });
+        probe
+            .Setup(s =>
+                s.GetClipLayout(It.IsAny<AudioChannelLayout>(), It.IsAny<MediaTime>(), It.IsAny<DecoderRegistry>())
+            )
+            .Returns(() =>
+            {
+                calls++;
+                return AudioChannelLayout.Stereo;
+            });
         Sound sound = probe.Object;
         var project = new Project();
         var scene = new Scene { ChannelLayout = { Value = layout } };
@@ -463,18 +563,21 @@ public class SoundPannerEditorTests
         int initialCalls = calls;
         Assert.That(initialCalls, Is.GreaterThan(0));
 
-        for (int i = 0; i < 10; i++) sound.Gain.Value = 50 + i;
+        for (int i = 0; i < 10; i++)
+            sound.Gain.Value = 50 + i;
         sound.Pan.Value = 20;
         sound.SurroundPan.Value = 30;
         element.Start.Value = MediaTime.FromSeconds(3);
-        for (int i = 0; i < 10; i++) vm.CurrentTime.Value = MediaTime.FromSeconds(i);
+        for (int i = 0; i < 10; i++)
+            vm.CurrentTime.Value = MediaTime.FromSeconds(i);
         element.IsLocked.Value = true;
         element.IsLocked.Value = false;
         Assert.That(calls, Is.EqualTo(initialCalls));
         Assert.That(vm.Pan.Value, Is.EqualTo(20));
         Assert.That(vm.SurroundPan.Value, Is.EqualTo(30));
 
-        scene.ChannelLayout.Value = layout == SpeakerLayout.Surround51 ? SpeakerLayout.Surround71 : SpeakerLayout.Surround51;
+        scene.ChannelLayout.Value =
+            layout == SpeakerLayout.Surround51 ? SpeakerLayout.Surround71 : SpeakerLayout.Surround51;
         Assert.That(calls, Is.EqualTo(initialCalls + 1));
     }
 
@@ -504,7 +607,8 @@ public class SoundPannerEditorTests
         {
             host.Window.MouseDown(point, MouseButton.Left);
             host.Window.MouseUp(point, MouseButton.Left);
-            if (i == 0) Assert.That(host.History.UndoCount, Is.Zero);
+            if (i == 0)
+                Assert.That(host.History.UndoCount, Is.Zero);
         }
         Assert.That(host.ViewModel.Pan.Value, Is.Zero);
         Assert.That(host.ViewModel.SurroundPan.Value, Is.Zero);
@@ -528,14 +632,20 @@ public class SoundPannerEditorTests
         Assert.That(positionControls.IsEffectivelyEnabled, Is.False);
         using (host.History.SuppressRecording())
         {
-            host.Sound.ChannelMap.Value = AudioChannelMap.CreateDefault(AudioChannelFormat.Stereo, AudioChannelLayout.Surround51);
+            host.Sound.ChannelMap.Value = AudioChannelMap.CreateDefault(
+                AudioChannelFormat.Stereo,
+                AudioChannelLayout.Surround51
+            );
             HeadlessTestHelpers.Render();
             Assert.That(host.ViewModel.IsHorizontalOnly.Value, Is.False);
             Assert.That(positionControls.IsEffectivelyEnabled, Is.True);
             host.Scene.ChannelLayout.Value = SpeakerLayout.Mono;
             HeadlessTestHelpers.Render();
             Assert.That(host.Panner.IsEffectivelyEnabled, Is.False);
-            Assert.That(host.Editor.GetVisualDescendants().OfType<NumberEditor<float>>().All(n => !n.IsEffectivelyEnabled), Is.True);
+            Assert.That(
+                host.Editor.GetVisualDescendants().OfType<NumberEditor<float>>().All(n => !n.IsEffectivelyEnabled),
+                Is.True
+            );
             host.Drag(80, 90);
             Assert.That(host.Sound.Pan.Value, Is.Zero);
             Assert.That(host.Sound.SurroundPan.Value, Is.Zero);
@@ -565,13 +675,17 @@ public class SoundPannerEditorTests
         using (host.History.SuppressRecording())
         {
             host.Sound.ChannelMap.Expression = new StringExpression<AudioChannelMap>(
-                "Time < 2 ? Beutl.Audio.AudioChannelMap.Auto : Beutl.Audio.AudioChannelMap.CreateDefault(Beutl.Audio.AudioChannelFormat.Stereo, Beutl.Audio.AudioChannelLayout.Surround51)");
+                "Time < 2 ? Beutl.Audio.AudioChannelMap.Auto : Beutl.Audio.AudioChannelMap.CreateDefault(Beutl.Audio.AudioChannelFormat.Stereo, Beutl.Audio.AudioChannelLayout.Surround51)"
+            );
         }
         HeadlessTestHelpers.Render();
         Assert.That(host.Sound.ChannelMap.Value, Is.EqualTo(AudioChannelMap.Auto));
         Assert.That(host.ViewModel.IsHorizontalOnly.Value, Is.False);
         Assert.That(host.ViewModel.CanDrag.Value, Is.True);
-        Assert.That(host.Editor.GetVisualDescendants().OfType<NumberEditor<float>>().All(n => n.IsEffectivelyEnabled), Is.True);
+        Assert.That(
+            host.Editor.GetVisualDescendants().OfType<NumberEditor<float>>().All(n => n.IsEffectivelyEnabled),
+            Is.True
+        );
         host.Drag(60, 75);
         Assert.That(host.Sound.Pan.Value, Is.EqualTo(60).Within(0.01));
         Assert.That(host.Sound.SurroundPan.Value, Is.EqualTo(75).Within(0.01));
@@ -585,7 +699,8 @@ public class SoundPannerEditorTests
         using (host.History.SuppressRecording())
         {
             host.Sound.ChannelMap.Expression = new StringExpression<AudioChannelMap>(
-                "Time < 2 ? Beutl.Audio.AudioChannelMap.Auto : Beutl.Audio.AudioChannelMap.CreateDefault(Beutl.Audio.AudioChannelFormat.Stereo, Beutl.Audio.AudioChannelLayout.Surround51)");
+                "Time < 2 ? Beutl.Audio.AudioChannelMap.Auto : Beutl.Audio.AudioChannelMap.CreateDefault(Beutl.Audio.AudioChannelFormat.Stereo, Beutl.Audio.AudioChannelLayout.Surround51)"
+            );
         }
         HeadlessTestHelpers.Render();
         Assert.That(host.ViewModel.IsHorizontalOnly.Value, Is.True);
@@ -603,8 +718,9 @@ public class SoundPannerEditorTests
     [AvaloniaTest]
     public async Task LockingRedrawsThePannerWhenOnlyItsOpacityChanges()
     {
-        using var host = new PannerHost(SpeakerLayout.Surround51, 2,
-            sound => sound.Pan.Expression = new StringExpression<float>("0f"));
+        using var host = new PannerHost(SpeakerLayout.Surround51, 2, sound =>
+            sound.Pan.Expression = new StringExpression<float>("0f")
+        );
         Assert.That(host.ViewModel.CanDrag.Value, Is.False);
         await WaitForExpansionState(host.Editor);
         byte[] before = CapturePanner(host);
@@ -620,8 +736,11 @@ public class SoundPannerEditorTests
     [AvaloniaTest]
     public async Task CanvasPaintsWithTheTheme()
     {
-        using var host = new PannerHost(SpeakerLayout.Surround51, 2,
-            sound => { sound.Pan.Value = 20; sound.SurroundPan.Value = 35; });
+        using var host = new PannerHost(SpeakerLayout.Surround51, 2, sound =>
+        {
+            sound.Pan.Value = 20;
+            sound.SurroundPan.Value = 35;
+        });
         await WaitForExpansionState(host.Editor);
         using var scope = Assert.EnterMultipleScope();
         foreach (ThemeVariant theme in ThemePixels.Themes)
@@ -630,8 +749,11 @@ public class SoundPannerEditorTests
             HeadlessTestHelpers.Render();
             HeadlessCapture.SaveIfRequested(host.Window, nameof(SoundPannerEditorTests), $"theme-{theme}");
             Rect area = host.Panner.PanningBounds;
-            ThemePixels.AssertBrushOverWindow(host.Panner,
-                new Point(area.X + area.Width / 4, area.Y + area.Height / 4), "ControlFillColorDefaultBrush");
+            ThemePixels.AssertBrushOverWindow(
+                host.Panner,
+                new Point(area.X + area.Width / 4, area.Y + area.Height / 4),
+                "ControlFillColorDefaultBrush"
+            );
             ThemePixels.AssertBrushOverWindow(host.Panner, host.Panner.PuckCenter, "AccentFillColorDefaultBrush");
         }
     }
@@ -640,8 +762,10 @@ public class SoundPannerEditorTests
     {
         (byte[] pixels, int rowBytes, _) = HeadlessTestHelpers.CaptureFramePixels(host.Window);
         Point origin = host.Panner.TranslatePoint(default, host.Window)!.Value;
-        int left = (int)origin.X, top = (int)origin.Y;
-        int width = (int)host.Panner.Bounds.Width, height = (int)host.Panner.Bounds.Height;
+        int left = (int)origin.X,
+            top = (int)origin.Y;
+        int width = (int)host.Panner.Bounds.Width,
+            height = (int)host.Panner.Bounds.Height;
         var region = new byte[width * height * 4];
         for (int y = 0; y < height; y++)
             Array.Copy(pixels, (top + y) * rowBytes + left * 4, region, y * width * 4, width * 4);
@@ -654,8 +778,11 @@ public class SoundPannerEditorTests
     [TestCase("recovery")]
     public void ProtectedElementsRejectDraggingAndResetUntilUnlocked(string protection)
     {
-        using var host = new PannerHost(SpeakerLayout.Surround51, 2,
-            sound => { sound.Pan.Value = 45; sound.SurroundPan.Value = 65; });
+        using var host = new PannerHost(SpeakerLayout.Surround51, 2, sound =>
+        {
+            sound.Pan.Value = 45;
+            sound.SurroundPan.Value = 65;
+        });
         var element = host.Sound.FindHierarchicalParent<Element>()!;
         var scene = element.FindHierarchicalParent<Scene>()!;
         var layer = new TimelineLayer { ZIndex = { Value = element.ZIndex.Value } };
@@ -698,11 +825,19 @@ public class SoundPannerEditorTests
         {
             switch (protection)
             {
-                case "element": element.IsLocked.Value = value; break;
-                case "layer": layer.IsLocked.Value = value; break;
+                case "element":
+                    element.IsLocked.Value = value;
+                    break;
+                case "layer":
+                    layer.IsLocked.Value = value;
+                    break;
                 case "recovery":
                     element.SuppressedStorageSource = value
-                        ? new SuppressedStorageSource([], new Uri(Path.Combine(Path.GetTempPath(), "panner-protected.belm"))) : null;
+                        ? new SuppressedStorageSource(
+                            [],
+                            new Uri(Path.Combine(Path.GetTempPath(), "panner-protected.belm"))
+                        )
+                        : null;
                     break;
             }
         }
@@ -740,13 +875,21 @@ public class SoundPannerEditorTests
 
         void EditNumber(IPropertyEditorContext vm, string value)
         {
-            var number = host.Editor.GetVisualDescendants().OfType<NumberEditor<float>>().Single(n => ReferenceEquals(n.DataContext, vm));
+            var number = host
+                .Editor.GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
+                .Single(n => ReferenceEquals(n.DataContext, vm));
             var input = number.GetVisualDescendants().OfType<TextBox>().Single();
             input.Focus();
             input.SelectAll();
             host.Window.KeyTextInput(value);
-            host.Editor.GetVisualDescendants().OfType<NumberEditor<float>>().First()
-                .GetVisualDescendants().OfType<TextBox>().Single().Focus();
+            host.Editor.GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
+                .First()
+                .GetVisualDescendants()
+                .OfType<TextBox>()
+                .Single()
+                .Focus();
             HeadlessTestHelpers.Render();
         }
     }
@@ -789,48 +932,86 @@ public class SoundPannerEditorTests
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
         try
         {
-            using var host = new PannerHost(layout, channels,
-                sound => { sound.Pan.Value = 20; sound.SurroundPan.Value = 35; }, width);
+            using var host = new PannerHost(
+                layout,
+                channels,
+                sound =>
+                {
+                    sound.Pan.Value = 20;
+                    sound.SurroundPan.Value = 35;
+                },
+                width
+            );
             bool horizontalOnly = layout is SpeakerLayout.Mono or SpeakerLayout.Stereo || channels >= 3;
             bool canPan = layout != SpeakerLayout.Mono;
             Assert.That(host.ViewModel.IsHorizontalOnly.Value, Is.EqualTo(horizontalOnly));
             Assert.That(host.ViewModel.CanPan.Value, Is.EqualTo(canPan));
             Assert.That(host.ViewModel.CanDrag.Value, Is.EqualTo(canPan));
             Assert.That(host.Panner.IsEffectivelyEnabled, Is.EqualTo(canPan));
-            Assert.That(host.Editor.FindControl<StackPanel>("PositionControls")!.IsEffectivelyEnabled, Is.EqualTo(!horizontalOnly));
+            Assert.That(
+                host.Editor.FindControl<StackPanel>("PositionControls")!.IsEffectivelyEnabled,
+                Is.EqualTo(!horizontalOnly)
+            );
             Assert.That(ToolTip.GetTip(host.Panner), Is.EqualTo(AudioStrings.Panner_Help));
             var numbers = host.Editor.GetVisualDescendants().OfType<NumberEditor<float>>().ToArray();
             Assert.That(numbers.Length, Is.EqualTo(4));
-            Assert.That(numbers.Count(n => n.IsEffectivelyEnabled), Is.EqualTo(layout == SpeakerLayout.Mono ? 0
-                : layout == SpeakerLayout.Stereo || channels >= 3 ? 1 : 4));
+            Assert.That(
+                numbers.Count(n => n.IsEffectivelyEnabled),
+                Is.EqualTo(
+                    layout == SpeakerLayout.Mono ? 0
+                    : layout == SpeakerLayout.Stereo || channels >= 3 ? 1
+                    : 4
+                )
+            );
             foreach (var number in numbers)
             {
                 var input = number.GetVisualDescendants().OfType<TextBox>().Single();
                 Assert.That(input.Bounds.Width, Is.GreaterThan(25));
-                Assert.That(input.TranslatePoint(new Point(input.Bounds.Width, 0), host.Window)!.Value.X, Is.LessThanOrEqualTo(width));
-                Assert.That(input.TranslatePoint(new Point(0, input.Bounds.Height), host.Window)!.Value.Y, Is.LessThanOrEqualTo(host.Window.Height - 12));
+                Assert.That(
+                    input.TranslatePoint(new Point(input.Bounds.Width, 0), host.Window)!.Value.X,
+                    Is.LessThanOrEqualTo(width)
+                );
+                Assert.That(
+                    input.TranslatePoint(new Point(0, input.Bounds.Height), host.Window)!.Value.Y,
+                    Is.LessThanOrEqualTo(host.Window.Height - 12)
+                );
             }
             if (HeadlessCapture.IsRequested)
                 await WaitForExpansionState(host.Editor);
-            HeadlessCapture.SaveIfRequested(host.Window, nameof(SoundPannerEditorTests), $"{layout}-{channels}ch-{culture}-{width}");
+            HeadlessCapture.SaveIfRequested(
+                host.Window,
+                nameof(SoundPannerEditorTests),
+                $"{layout}-{channels}ch-{culture}-{width}"
+            );
         }
-        finally { CultureInfo.CurrentUICulture = previous; }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
-    private static bool IsPannerProperty(IPropertyAdapter adapter) => adapter.GetEngineProperty()?.Name is
-        nameof(Sound.Pan) or nameof(Sound.SurroundPan) or nameof(Sound.CenterLevel) or nameof(Sound.LfeLevel);
+    private static bool IsPannerProperty(IPropertyAdapter adapter) =>
+        adapter.GetEngineProperty()?.Name
+            is nameof(Sound.Pan)
+                or nameof(Sound.SurroundPan)
+                or nameof(Sound.CenterLevel)
+                or nameof(Sound.LfeLevel);
 
-    private static IPropertyAdapter[] PannerAdapters(Sound sound)
-        => PropertyAdapterFactory.CreateAdapters(sound).Where(IsPannerProperty).ToArray();
+    private static IPropertyAdapter[] PannerAdapters(Sound sound) =>
+        PropertyAdapterFactory.CreateAdapters(sound).Where(IsPannerProperty).ToArray();
 
-    private static KeyFrame<float> GetKey(IExpressionProperty<float> property, int index)
-        => (KeyFrame<float>)property.GetKeyFrameAnimation()!.KeyFrames[index];
+    private static KeyFrame<float> GetKey(IExpressionProperty<float> property, int index) =>
+        (KeyFrame<float>)property.GetKeyFrameAnimation()!.KeyFrames[index];
 
     private static void AddKeys(IExpressionProperty<float> property, bool global, float first, float last)
     {
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = global } };
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = first } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = last } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = first } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = last } }
+        );
         property.SetKeyFrameAnimation(animation);
     }
 
@@ -855,10 +1036,13 @@ public class SoundPannerEditorTests
             {
                 Source = { Value = SoundSource.Open(path) },
                 Pan = { Value = 20 },
-                SurroundPan = { Value = 35 }
+                SurroundPan = { Value = 35 },
             };
             if (channels == 6)
-                sound.ChannelMap.Value = AudioChannelMap.CreateDefault(AudioChannelFormat.Surround51, AudioChannelLayout.Surround51);
+                sound.ChannelMap.Value = AudioChannelMap.CreateDefault(
+                    AudioChannelFormat.Surround51,
+                    AudioChannelLayout.Surround51
+                );
             await TestShell.AddElementAsync(editor, () => sound, MediaTime.Zero, MediaTime.FromSeconds(10));
             Element element = scene.Children.Single();
             ((IEditorSelection)editor.GetService(typeof(IEditorSelection))!).Select(element);
@@ -881,7 +1065,7 @@ public class SoundPannerEditorTests
                 Width = 480,
                 SizeToContent = SizeToContent.Height,
                 RequestedThemeVariant = ThemeVariant.Dark,
-                Content = view
+                Content = view,
             };
             try
             {
@@ -889,12 +1073,21 @@ public class SoundPannerEditorTests
                 HeadlessTestHelpers.Render(3);
                 await WaitForExpansionState(view.GetVisualDescendants().OfType<SoundPannerEditor>().Single(), expanded);
                 await WaitForExpansionState(view.GetVisualDescendants().OfType<ChannelMapEditor>().Single(), expanded);
-                Assert.That(view.GetVisualDescendants().OfType<SoundPanner>().Single().IsEffectivelyVisible, Is.EqualTo(expanded));
+                Assert.That(
+                    view.GetVisualDescendants().OfType<SoundPanner>().Single().IsEffectivelyVisible,
+                    Is.EqualTo(expanded)
+                );
                 Assert.That(map.Channels.Count, Is.EqualTo(channels == 6 ? 6 : 0));
-                HeadlessCapture.SaveIfRequested(window, nameof(SoundPannerEditorTests),
-                    $"source-panel-{layout}-{channels}ch-ja-JP-480{(expanded ? "" : "-collapsed")}");
+                HeadlessCapture.SaveIfRequested(
+                    window,
+                    nameof(SoundPannerEditorTests),
+                    $"source-panel-{layout}-{channels}ch-ja-JP-480{(expanded ? "" : "-collapsed")}"
+                );
             }
-            finally { window.Close(); }
+            finally
+            {
+                window.Close();
+            }
         }
         finally
         {
@@ -944,21 +1137,36 @@ public class SoundPannerEditorTests
         private readonly PropertyEditorTestHost.HistoryScope _history;
         private Point _pointer;
 
-        public PannerHost(SpeakerLayout layout, int channels, Action<SourceSound>? configure = null, int width = 400, bool expand = true)
+        public PannerHost(
+            SpeakerLayout layout,
+            int channels,
+            Action<SourceSound>? configure = null,
+            int width = 400,
+            bool expand = true
+        )
         {
             ((IModifiableHierarchical)new ComponentTestRoot()).AddChild(Project);
             TestShell.Decoders.Register(_decoder);
             WriteWave(_path, channels);
             Sound = new SourceSound { Source = { Value = SoundSource.Open(_path) } };
             configure?.Invoke(Sound);
-            var element = new Element { Start = { Value = MediaTime.FromSeconds(3) }, Length = { Value = MediaTime.FromSeconds(10) } };
+            var element = new Element
+            {
+                Start = { Value = MediaTime.FromSeconds(3) },
+                Length = { Value = MediaTime.FromSeconds(10) },
+            };
             element.Objects.Add(Sound);
             Scene = new Scene { ChannelLayout = { Value = layout } };
             Scene.Children.Add(element);
             Project.Items.Add(Scene);
             _history = new PropertyEditorTestHost.HistoryScope(Sound);
             var contexts = new List<IPropertyEditorContext>();
-            PropertyEditorResolver.CreateContexts(PannerAdapters(Sound).ToList(), Extensions, PropertyEditorSurface.Panel, contexts.Add);
+            PropertyEditorResolver.CreateContexts(
+                PannerAdapters(Sound).ToList(),
+                Extensions,
+                PropertyEditorSurface.Panel,
+                contexts.Add
+            );
             ViewModel = (SoundPannerViewModel)contexts.Single();
             if (expand)
                 ViewModel.IsExpanded.Value = true;
@@ -966,11 +1174,24 @@ public class SoundPannerEditorTests
             clock.SetupGet(c => c.CurrentTime).Returns(Time);
             clock.Setup(c => c.Seek(It.IsAny<MediaTime>())).Callback<MediaTime>(time => Time.Value = time);
             var factory = new Mock<IPropertyEditorFactory>();
-            factory.Setup(f => f.CreateEditor(It.IsAny<IPropertyAdapter>())).Returns((IPropertyAdapter p) =>
-                PropertyEditorResolver.CreateContext(p, Extensions, PropertyEditorSurface.Panel));
-            ViewModel.Accept(new PropertyEditorTestHost.ServiceVisitor((typeof(HistoryManager), History),
-                (typeof(Element), element), (typeof(IEditorClock), clock.Object), (typeof(IPropertyEditorFactory), factory.Object)));
-            Assert.That(PropertyEditorHost.TryCreateControl(ViewModel, PropertyEditorSurface.Panel, out var control), Is.True);
+            factory
+                .Setup(f => f.CreateEditor(It.IsAny<IPropertyAdapter>()))
+                .Returns(
+                    (IPropertyAdapter p) =>
+                        PropertyEditorResolver.CreateContext(p, Extensions, PropertyEditorSurface.Panel)
+                );
+            ViewModel.Accept(
+                new PropertyEditorTestHost.ServiceVisitor(
+                    (typeof(HistoryManager), History),
+                    (typeof(Element), element),
+                    (typeof(IEditorClock), clock.Object),
+                    (typeof(IPropertyEditorFactory), factory.Object)
+                )
+            );
+            Assert.That(
+                PropertyEditorHost.TryCreateControl(ViewModel, PropertyEditorSurface.Panel, out var control),
+                Is.True
+            );
             Editor = (SoundPannerEditor)control!;
             Editor.DataContext = ViewModel;
             PropertyEditorGrid.SetIsAlignmentScope(Editor, true);
@@ -979,7 +1200,7 @@ public class SoundPannerEditorTests
                 Content = new Border { Padding = new Thickness(12), Child = Editor },
                 Width = width,
                 Height = 540,
-                RequestedThemeVariant = ThemeVariant.Dark
+                RequestedThemeVariant = ThemeVariant.Dark,
             };
             Window.Show();
             HeadlessTestHelpers.Render(3);
@@ -1006,7 +1227,12 @@ public class SoundPannerEditorTests
         public void Move(float pan, float back)
         {
             Rect area = Panner.PanningBounds;
-            _pointer = Panner.TranslatePoint(new Point(area.X + (pan + 100) / 200 * area.Width, area.Y + back / 100 * area.Height), Window)!.Value;
+            _pointer = Panner
+                .TranslatePoint(
+                    new Point(area.X + (pan + 100) / 200 * area.Width, area.Y + back / 100 * area.Height),
+                    Window
+                )!
+                .Value;
             Window.MouseMove(_pointer, RawInputModifiers.LeftMouseButton);
         }
 

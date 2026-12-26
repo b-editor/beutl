@@ -10,25 +10,30 @@ internal static class RenderFragmentTargetDependencies
     /// Whether <paramref name="fragment"/> is raw target work: a raw target scope or command, or an effect segment that
     /// runs callbacks rather than Skia filters alone.
     /// </summary>
-    public static bool IsRawTargetWork(RenderFragmentReference fragment)
-        => fragment.Kind is RenderFragmentKind.RawTargetScope or RenderFragmentKind.RawTargetCommand
-           || (fragment.Kind == RenderFragmentKind.FilterEffectSegment
-               && !FilterEffectSegmentDirectReplaySupport.CanMaterialize(fragment));
+    public static bool IsRawTargetWork(RenderFragmentReference fragment) =>
+        fragment.Kind is RenderFragmentKind.RawTargetScope or RenderFragmentKind.RawTargetCommand
+        || (
+            fragment.Kind == RenderFragmentKind.FilterEffectSegment
+            && !FilterEffectSegmentDirectReplaySupport.CanMaterialize(fragment)
+        );
 
     /// <summary>
     /// Whether <paramref name="fragment"/> reads or writes the target it is drawn into, so that what it gives depends on
     /// what was drawn there before it.
     /// </summary>
     /// <remarks>A finite layer owns a fresh target, so this does not reach through one.</remarks>
-    public static bool DependsOnTarget(RenderFragmentReference fragment)
-        => fragment.Kind is RenderFragmentKind.TargetCapture
-               or RenderFragmentKind.BuiltInBackdropCapture
-               or RenderFragmentKind.TargetCommand
-               or RenderFragmentKind.RawTargetCommand
-               or RenderFragmentKind.TargetLayerScope
-               or RenderFragmentKind.RawTargetScope
-           || (fragment.Kind == RenderFragmentKind.TargetScope
-               && ((TargetScopeRenderFragmentPayload)fragment.Payload!).Description.IsValueReplayMap is false);
+    public static bool DependsOnTarget(RenderFragmentReference fragment) =>
+        fragment.Kind
+            is RenderFragmentKind.TargetCapture
+                or RenderFragmentKind.BuiltInBackdropCapture
+                or RenderFragmentKind.TargetCommand
+                or RenderFragmentKind.RawTargetCommand
+                or RenderFragmentKind.TargetLayerScope
+                or RenderFragmentKind.RawTargetScope
+        || (
+            fragment.Kind == RenderFragmentKind.TargetScope
+            && ((TargetScopeRenderFragmentPayload)fragment.Payload!).Description.IsValueReplayMap is false
+        );
 
     /// <summary>
     /// Whether the recording alone determines <paramref name="value"/>'s pixels at a placement: it holds no fragment
@@ -48,9 +53,13 @@ internal static class RenderFragmentTargetDependencies
                 continue;
 
             (RenderFragmentReference fragment, bool inLayer) = entry;
-            if (fragment.IsUndetermined
-                || (IsRawTargetWork(fragment)
-                    && fragment.Payload is not FilterEffectSegmentRenderFragmentPayload { FollowsFromItems: true }))
+            if (
+                fragment.IsUndetermined
+                || (
+                    IsRawTargetWork(fragment)
+                    && fragment.Payload is not FilterEffectSegmentRenderFragmentPayload { FollowsFromItems: true }
+                )
+            )
             {
                 return false;
             }

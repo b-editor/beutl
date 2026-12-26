@@ -10,18 +10,14 @@ internal sealed class NativeFilterTextureLease : IDisposable
     private RenderTargetLease? _renderTargetLease;
     private readonly bool _ownsTexture;
 
-    private NativeFilterTextureLease(
-        ITexture2D texture,
-        RenderTargetLease? renderTargetLease,
-        bool ownsTexture)
+    private NativeFilterTextureLease(ITexture2D texture, RenderTargetLease? renderTargetLease, bool ownsTexture)
     {
         _texture = texture;
         _renderTargetLease = renderTargetLease;
         _ownsTexture = ownsTexture;
     }
 
-    public ITexture2D Texture
-        => _texture ?? throw new ObjectDisposedException(nameof(NativeFilterTextureLease));
+    public ITexture2D Texture => _texture ?? throw new ObjectDisposedException(nameof(NativeFilterTextureLease));
 
     public static NativeFilterTextureLease Own(ITexture2D texture)
     {

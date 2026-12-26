@@ -15,7 +15,8 @@ public sealed partial class SceneCompositor
     // The idle evaluators of one kind, guarded by the owner's lock. Layer queries usually move with the frame clock,
     // and a contiguous audio request continues the composer's stateful processing as playback does, so a query
     // takes the evaluator whose last position is nearest its own.
-    private sealed class QueryPool<T>(SceneCompositor owner, Func<T> create) where T : class, IDisposable
+    private sealed class QueryPool<T>(SceneCompositor owner, Func<T> create)
+        where T : class, IDisposable
     {
         private readonly List<(T Evaluator, int? Layer, MediaTime Position, int LastUsed)> _idle = [];
 
@@ -26,7 +27,8 @@ public sealed partial class SceneCompositor
                 int best = -1;
                 for (int i = 0; i < _idle.Count; i++)
                 {
-                    if (_idle[i].Layer != layer) continue;
+                    if (_idle[i].Layer != layer)
+                        continue;
                     if (best < 0 || Distance(_idle[i].Position, position) < Distance(_idle[best].Position, position))
                         best = i;
                 }
@@ -61,7 +63,8 @@ public sealed partial class SceneCompositor
         {
             for (int i = _idle.Count - 1; i >= 0; i--)
             {
-                if (_idle[i].LastUsed >= oldest) continue;
+                if (_idle[i].LastUsed >= oldest)
+                    continue;
                 (expired ??= []).Add(_idle[i].Evaluator);
                 _idle.RemoveAt(i);
             }
@@ -74,11 +77,11 @@ public sealed partial class SceneCompositor
         }
     }
 
-    private SceneCompositor CreateLayerQuery()
-        => new(Scene, Services) { DisableResourceShare = true, ForceOriginalSource = ForceOriginalSource };
+    private SceneCompositor CreateLayerQuery() =>
+        new(Scene, Services) { DisableResourceShare = true, ForceOriginalSource = ForceOriginalSource };
 
-    private SceneComposer CreateAudioQuery()
-        => new(Scene, Services, disableResourceShare: true, forceOriginalSource: ForceOriginalSource);
+    private SceneComposer CreateAudioQuery() =>
+        new(Scene, Services, disableResourceShare: true, forceOriginalSource: ForceOriginalSource);
 
     // Runs once per evaluation of this compositor's own frame. Evaluators no query used during the last two
     // evaluations belong to queries that stopped, so they release their readers.
@@ -93,7 +96,8 @@ public sealed partial class SceneCompositor
             _audioQueries.Expire(oldest, ref expired);
         }
 
-        if (expired is null) return;
+        if (expired is null)
+            return;
         foreach (IDisposable evaluator in expired)
             evaluator.Dispose();
     }

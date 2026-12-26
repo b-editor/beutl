@@ -28,10 +28,8 @@ internal sealed partial class GitCliRunner
 
             return null;
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return null;
         }
@@ -40,11 +38,7 @@ internal sealed partial class GitCliRunner
     private IReadOnlyList<string> GetRepositoryLockPaths(RepositoryInfo repository)
     {
         string gitDirectory = GetGitDirectory(repository);
-        List<string> lockPaths =
-        [
-            Path.Combine(gitDirectory, "index.lock"),
-            Path.Combine(gitDirectory, "HEAD.lock"),
-        ];
+        List<string> lockPaths = [Path.Combine(gitDirectory, "index.lock"), Path.Combine(gitDirectory, "HEAD.lock")];
         try
         {
             string commonDirectory = GetCommonDirectory(gitDirectory);
@@ -55,12 +49,8 @@ internal sealed partial class GitCliRunner
                 lockPaths.Add(branchLockPath);
             }
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
-        {
-        }
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
 
         return lockPaths;
     }
@@ -75,29 +65,26 @@ internal sealed partial class GitCliRunner
         }
 
         string branchPath = head[refPrefix.Length..];
-        if (string.IsNullOrWhiteSpace(branchPath)
+        if (
+            string.IsNullOrWhiteSpace(branchPath)
             || Path.IsPathFullyQualified(branchPath)
-            || branchPath
-                .Split(['/', '\\'])
-                .Any(static segment => segment is "" or "." or ".."))
+            || branchPath.Split(['/', '\\']).Any(static segment => segment is "" or "." or "..")
+        )
         {
             return null;
         }
 
         string commonDirectory = GetCommonDirectory(gitDirectory);
-        string headsDirectory = Path.GetFullPath(
-            Path.Combine(commonDirectory, "refs", "heads"));
-        string refPath = Path.GetFullPath(Path.Combine(
-            headsDirectory,
-            branchPath.Replace('/', Path.DirectorySeparatorChar)));
+        string headsDirectory = Path.GetFullPath(Path.Combine(commonDirectory, "refs", "heads"));
+        string refPath = Path.GetFullPath(
+            Path.Combine(headsDirectory, branchPath.Replace('/', Path.DirectorySeparatorChar))
+        );
         if (!FilePathComparison.IsSameOrDescendant(headsDirectory, refPath))
         {
             return null;
         }
 
-        if (ContainsReparsePoint(
-                commonDirectory,
-                Path.GetDirectoryName(refPath)!))
+        if (ContainsReparsePoint(commonDirectory, Path.GetDirectoryName(refPath)!))
         {
             return null;
         }
@@ -111,8 +98,7 @@ internal sealed partial class GitCliRunner
         string boundary = Path.GetFullPath(root);
         while (true)
         {
-            if (Directory.Exists(current)
-                && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+            if (Directory.Exists(current) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
             {
                 return true;
             }

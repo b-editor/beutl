@@ -77,12 +77,19 @@ public sealed class RadialBlurTests
             (Bitmap reference, _) = RenderGpuMarker(Create(RadialBlurMode.Zoom, 90, expected), null, 1, default);
             using (reference)
             {
-                (Bitmap actual, _) = RenderGpuMarker(Create(RadialBlurMode.Zoom, 90), null, 1, default,
-                    samplesOverride: samples);
+                (Bitmap actual, _) = RenderGpuMarker(
+                    Create(RadialBlurMode.Zoom, 90),
+                    null,
+                    1,
+                    default,
+                    samplesOverride: samples
+                );
                 using (actual)
                 {
-                    Assert.That(actual.GetPixelSpan<ushort>().ToArray(),
-                        Is.EqualTo(reference.GetPixelSpan<ushort>().ToArray()));
+                    Assert.That(
+                        actual.GetPixelSpan<ushort>().ToArray(),
+                        Is.EqualTo(reference.GetPixelSpan<ushort>().ToArray())
+                    );
                 }
             }
         });
@@ -93,9 +100,8 @@ public sealed class RadialBlurTests
     public void Zoom_ExtendsBoundsAroundTheSelectedCenter(RelativeUnit unit)
     {
         var effect = Create(RadialBlurMode.Zoom, 100);
-        effect.Center.Value = unit == RelativeUnit.Relative
-            ? new RelativePoint(0.25f, 0.75f, unit)
-            : new RelativePoint(25, 45, unit);
+        effect.Center.Value =
+            unit == RelativeUnit.Relative ? new RelativePoint(0.25f, 0.75f, unit) : new RelativePoint(25, 45, unit);
 
         Rect bounds = RecordBounds(effect, s_bounds);
 
@@ -192,14 +198,25 @@ public sealed class RadialBlurTests
     {
         var translation = new Vector(10, 20);
         using Bitmap original = RenderMarker(Create(mode, 90, 65), out _, scale: scale);
-        using Bitmap shifted = RenderMarker(Create(mode, 90, 65), out Rect raster, scale: scale, translation: translation);
-        Assert.That(shifted.GetPixelSpan<ushort>().ToArray(), Is.EqualTo(original.GetPixelSpan<ushort>().ToArray()),
-            "moving the input and its center together must preserve the rendered pixels");
+        using Bitmap shifted = RenderMarker(
+            Create(mode, 90, 65),
+            out Rect raster,
+            scale: scale,
+            translation: translation
+        );
+        Assert.That(
+            shifted.GetPixelSpan<ushort>().ToArray(),
+            Is.EqualTo(original.GetPixelSpan<ushort>().ToArray()),
+            "moving the input and its center together must preserve the rendered pixels"
+        );
 
         int x = mode == RadialBlurMode.Zoom ? 40 : 27;
         int y = mode == RadialBlurMode.Zoom ? 20 : 27;
-        Assert.That(AlphaAt(shifted, raster, x + 10, y + 20, scale), Is.GreaterThan(0.02f),
-            "the trail must remain at the same logical position at every working scale");
+        Assert.That(
+            AlphaAt(shifted, raster, x + 10, y + 20, scale),
+            Is.GreaterThan(0.02f),
+            "the trail must remain at the same logical position at every working scale"
+        );
     }
 
     [TestCase(RadialBlurMode.Zoom)]
@@ -247,7 +264,10 @@ public sealed class RadialBlurTests
             Assert.Multiple(() =>
             {
                 Assert.That(AlphaAt(bitmap, new Rect(0, 0, 100, 100), x, y), Is.GreaterThan(0.01f));
-                Assert.That(FilteredShapeHarness.HitTest(content, Effect(), new Point(x + 0.5f, y + 0.5f), fullBleed: true), Is.True);
+                Assert.That(
+                    FilteredShapeHarness.HitTest(content, Effect(), new Point(x + 0.5f, y + 0.5f), fullBleed: true),
+                    Is.True
+                );
             });
         });
     }
@@ -256,22 +276,40 @@ public sealed class RadialBlurTests
     [TestCase(RadialBlurMode.Spin, 2f, 1f)]
     [TestCase(RadialBlurMode.Zoom, 1f, 2f)]
     [TestCase(RadialBlurMode.Spin, 1f, 2f)]
-    public void ShaderGraph_SamplesInputAtADifferentOutputScale(RadialBlurMode mode, float inputScale, float outputScale)
+    public void ShaderGraph_SamplesInputAtADifferentOutputScale(
+        RadialBlurMode mode,
+        float inputScale,
+        float outputScale
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            (Bitmap reference, Rect expectedBounds) = RenderGpuMarker(Create(mode, 40), null, outputScale, default,
-                invokeGraphDirectly: true);
+            (Bitmap reference, Rect expectedBounds) = RenderGpuMarker(
+                Create(mode, 40),
+                null,
+                outputScale,
+                default,
+                invokeGraphDirectly: true
+            );
             using (reference)
             {
-                (Bitmap actual, Rect actualBounds) = RenderGpuMarker(Create(mode, 40), null, inputScale, default, outputScale,
-                    invokeGraphDirectly: true);
+                (Bitmap actual, Rect actualBounds) = RenderGpuMarker(
+                    Create(mode, 40),
+                    null,
+                    inputScale,
+                    default,
+                    outputScale,
+                    invokeGraphDirectly: true
+                );
                 using (actual)
                 {
                     Assert.That(actualBounds, Is.EqualTo(expectedBounds));
                     Assert.That((actual.Width, actual.Height), Is.EqualTo((reference.Width, reference.Height)));
-                    Assert.That(actual.GetPixelSpan<ushort>().ToArray(), Is.EqualTo(reference.GetPixelSpan<ushort>().ToArray()));
+                    Assert.That(
+                        actual.GetPixelSpan<ushort>().ToArray(),
+                        Is.EqualTo(reference.GetPixelSpan<ushort>().ToArray())
+                    );
                 }
             }
         });
@@ -285,7 +323,12 @@ public sealed class RadialBlurTests
     [TestCase(RadialBlurMode.Spin, 50f, RelativeUnit.Absolute)]
     [TestCase(RadialBlurMode.Zoom, 0.5f, RelativeUnit.Relative, true)]
     [TestCase(RadialBlurMode.Spin, 0.5f, RelativeUnit.Relative, true)]
-    public void FragmentedInputs_UseOneCenterForBoundsAndSampling(RadialBlurMode mode, float centerX, RelativeUnit unit, bool opaque = false)
+    public void FragmentedInputs_UseOneCenterForBoundsAndSampling(
+        RadialBlurMode mode,
+        float centerX,
+        RelativeUnit unit,
+        bool opaque = false
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -313,8 +356,13 @@ public sealed class RadialBlurTests
             if (opaque)
                 expectedBounds = expectedBounds.Translate(new Vector(100, 100));
             using var builder = new SKImageFilterBuilder();
-            using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Preview,
-                RenderRequestPurpose.Auxiliary, drawableBrushMaterializer: null);
+            using var executor = new FilterEffectExecutor(
+                targets,
+                builder,
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                drawableBrushMaterializer: null
+            );
             executor.Apply(context);
             executor.Flush(false);
 
@@ -332,13 +380,23 @@ public sealed class RadialBlurTests
             for (int i = 0; i < targets.Count; i++)
             {
                 float offset = 5 + i * 90 - center;
-                Point trail = mode == RadialBlurMode.Zoom
-                    ? new Point(center + offset * 1.5f, 5)
-                    : new Point(center + offset * MathF.Cos(MathF.PI / 6), 5 - offset * MathF.Sin(MathF.PI / 6));
-                if (opaque) trail += new Vector(100, 100);
+                Point trail =
+                    mode == RadialBlurMode.Zoom
+                        ? new Point(center + offset * 1.5f, 5)
+                        : new Point(center + offset * MathF.Cos(MathF.PI / 6), 5 - offset * MathF.Sin(MathF.PI / 6));
+                if (opaque)
+                    trail += new Vector(100, 100);
                 using Bitmap bitmap = targets[i].RenderTarget!.Snapshot();
-                Assert.That(AlphaAt(bitmap, targets[i].Placement.RasterBounds, (int)MathF.Floor(trail.X), (int)MathF.Floor(trail.Y)),
-                    Is.GreaterThan(0.02f), "Both shapes must leave trails around the group's center.");
+                Assert.That(
+                    AlphaAt(
+                        bitmap,
+                        targets[i].Placement.RasterBounds,
+                        (int)MathF.Floor(trail.X),
+                        (int)MathF.Floor(trail.Y)
+                    ),
+                    Is.GreaterThan(0.02f),
+                    "Both shapes must leave trails around the group's center."
+                );
             }
         });
     }
@@ -368,8 +426,13 @@ public sealed class RadialBlurTests
                 using var context = new FilterEffectContext(targets.CalculateBounds());
                 context.ApplyTransactional(resource);
                 using var builder = new SKImageFilterBuilder();
-                using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Preview,
-                    RenderRequestPurpose.Auxiliary, drawableBrushMaterializer: null);
+                using var executor = new FilterEffectExecutor(
+                    targets,
+                    builder,
+                    RenderIntent.Preview,
+                    RenderRequestPurpose.Auxiliary,
+                    drawableBrushMaterializer: null
+                );
                 executor.Apply(context, requiredOutput);
                 executor.Flush(false);
                 return targets;
@@ -389,11 +452,17 @@ public sealed class RadialBlurTests
             float largest = 0;
             for (int y = 0; y < actual.Height; y++)
             {
-                ReadOnlySpan<ushort> got = actual.GetRow<ushort>(y), want = expected.GetRow<ushort>(y);
+                ReadOnlySpan<ushort> got = actual.GetRow<ushort>(y),
+                    want = expected.GetRow<ushort>(y);
                 for (int index = 0; index < actual.Width * 4; index++)
                 {
-                    largest = MathF.Max(largest, MathF.Abs(
-                        (float)BitConverter.UInt16BitsToHalf(got[index]) - (float)BitConverter.UInt16BitsToHalf(want[index])));
+                    largest = MathF.Max(
+                        largest,
+                        MathF.Abs(
+                            (float)BitConverter.UInt16BitsToHalf(got[index])
+                                - (float)BitConverter.UInt16BitsToHalf(want[index])
+                        )
+                    );
                 }
             }
 
@@ -409,8 +478,8 @@ public sealed class RadialBlurTests
         return context.Bounds;
     }
 
-    private static RadialBlur Create(RadialBlurMode mode, float amount = 10, int samples = 32)
-        => new()
+    private static RadialBlur Create(RadialBlurMode mode, float amount = 10, int samples = 32) =>
+        new()
         {
             Mode = { Value = mode },
             Amount = { Value = amount },
@@ -418,18 +487,30 @@ public sealed class RadialBlurTests
         };
 
     private static Bitmap RenderMarker(
-        RadialBlur effect, out Rect rasterBounds, SKColor? color = null, float scale = 1, Vector translation = default)
+        RadialBlur effect,
+        out Rect rasterBounds,
+        SKColor? color = null,
+        float scale = 1,
+        Vector translation = default
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         (Bitmap bitmap, Rect bounds) = VulkanTestEnvironment.InvokeOnRenderThread(() =>
-            RenderGpuMarker(effect, color, scale, translation));
+            RenderGpuMarker(effect, color, scale, translation)
+        );
         rasterBounds = bounds;
         return bitmap;
     }
 
     private static (Bitmap, Rect) RenderGpuMarker(
-        RadialBlur effect, SKColor? color, float scale, Vector translation, float? outputScale = null,
-        int? samplesOverride = null, bool invokeGraphDirectly = false)
+        RadialBlur effect,
+        SKColor? color,
+        float scale,
+        Vector translation,
+        float? outputScale = null,
+        int? samplesOverride = null,
+        bool invokeGraphDirectly = false
+    )
     {
         var bounds = new Rect(translation.X, translation.Y, 40, 40);
         using RenderTarget backing = RenderTarget.Create((int)(40 * scale), (int)(40 * scale))!;
@@ -452,7 +533,8 @@ public sealed class RadialBlurTests
         if (invokeGraphDirectly)
         {
             using ProgramCache<ShaderGraphPipeline> cache = ShaderGraphPipeline.CreateCache();
-            FilterEffectStageFallbackExecutor.ApplyShaderGraph(targets,
+            FilterEffectStageFallbackExecutor.ApplyShaderGraph(
+                targets,
                 ((FEItem_ShaderGraph)context.GetOrderedItems().Single()).Description,
                 new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary)
                 {
@@ -460,17 +542,30 @@ public sealed class RadialBlurTests
                     WorkingScale = outputScale ?? scale,
                     MaxWorkingScale = outputScale ?? scale,
                     Budget = BufferDimensionBudget.EngineCeiling,
-                    ShaderGraphProgramAcquirer = (device, pass, identity) => ShaderGraphPipeline.Acquire(cache,
-                        new ProgramCacheContextKey(cache, device, "test", "test"), device, pass, identity),
-                });
+                    ShaderGraphProgramAcquirer = (device, pass, identity) =>
+                        ShaderGraphPipeline.Acquire(
+                            cache,
+                            new ProgramCacheContextKey(cache, device, "test", "test"),
+                            device,
+                            pass,
+                            identity
+                        ),
+                }
+            );
         }
         else
         {
             using var builder = new SKImageFilterBuilder();
             using var executor = new FilterEffectExecutor(
-                targets, builder, RenderIntent.Preview, RenderRequestPurpose.Auxiliary,
-                drawableBrushMaterializer: null, outputScale: outputScale ?? scale,
-                workingScale: outputScale ?? scale, maxWorkingScale: outputScale ?? scale);
+                targets,
+                builder,
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                drawableBrushMaterializer: null,
+                outputScale: outputScale ?? scale,
+                workingScale: outputScale ?? scale,
+                maxWorkingScale: outputScale ?? scale
+            );
             executor.Apply(context);
             executor.Flush(false);
         }

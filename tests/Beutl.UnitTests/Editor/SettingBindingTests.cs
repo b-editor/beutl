@@ -1,7 +1,5 @@
 ﻿using System.Reactive.Disposables;
-
 using Beutl.Editor.Components.Helpers;
-
 using Reactive.Bindings;
 
 namespace Beutl.UnitTests.Editor;
@@ -21,9 +19,12 @@ public sealed class SettingBindingTests
 
         ReactiveProperty<int> timeoutEditor = SettingBinding.Bind(timeout, v => v, v => Math.Max(1, v), disposables);
         ReactiveProperty<string> pathEditor = SettingBinding.Bind(
-            path, v => v ?? string.Empty, v => string.IsNullOrWhiteSpace(v) ? null : v.Trim(), disposables);
-        ReactiveProperty<int> indexEditor = SettingBinding.Bind(
-            timeout.GetObservable(), _ => writes++, disposables);
+            path,
+            v => v ?? string.Empty,
+            v => string.IsNullOrWhiteSpace(v) ? null : v.Trim(),
+            disposables
+        );
+        ReactiveProperty<int> indexEditor = SettingBinding.Bind(timeout.GetObservable(), _ => writes++, disposables);
 
         Assert.Multiple(() =>
         {
@@ -66,7 +67,11 @@ public sealed class SettingBindingTests
         using var disposables = new CompositeDisposable();
         IProperty<string?> path = Property.CreateValue<string?>(null);
         ReactiveProperty<string> editor = SettingBinding.Bind(
-            path, v => v ?? string.Empty, v => string.IsNullOrWhiteSpace(v) ? null : v.Trim(), disposables);
+            path,
+            v => v ?? string.Empty,
+            v => string.IsNullOrWhiteSpace(v) ? null : v.Trim(),
+            disposables
+        );
         Assert.That(editor.Value, Is.Empty);
 
         editor.Value = " /opt/custom/git ";
@@ -88,7 +93,12 @@ public sealed class SettingBindingTests
         using var disposables = new CompositeDisposable();
         IProperty<int> threshold = Property.CreateValue(1);
         ReactiveProperty<int> editor = SettingBinding.Bind(
-            threshold, v => v, v => Math.Max(1, v), disposables, showHeld: true);
+            threshold,
+            v => v,
+            v => Math.Max(1, v),
+            disposables,
+            showHeld: true
+        );
 
         editor.Value = 0;
 
@@ -106,7 +116,11 @@ public sealed class SettingBindingTests
         using var disposables = new CompositeDisposable();
         IProperty<string?> path = Property.CreateValue<string?>("/Program");
         ReactiveProperty<string> editor = SettingBinding.Bind(
-            path, v => v ?? string.Empty, v => string.IsNullOrWhiteSpace(v) ? null : v.Trim(), disposables);
+            path,
+            v => v ?? string.Empty,
+            v => string.IsNullOrWhiteSpace(v) ? null : v.Trim(),
+            disposables
+        );
 
         editor.Value = "/Program ";
         Assert.That(editor.Value, Is.EqualTo("/Program "));

@@ -121,8 +121,8 @@ public class ImmediateCanvasPointBlitSamplingTests
             Transform.Upscale => Matrix.CreateScale(2.5f, 2.5f) * Matrix.CreateTranslation(3, 3),
             Transform.Downscale => Matrix.CreateScale(0.75f, 0.75f) * Matrix.CreateTranslation(5, 5),
             Transform.Rotation => Matrix.CreateTranslation(-4, -4)
-                                  * Matrix.CreateRotation(MathF.PI / 7)
-                                  * Matrix.CreateTranslation(20, 20),
+                * Matrix.CreateRotation(MathF.PI / 7)
+                * Matrix.CreateTranslation(20, 20),
             Transform.FractionalTranslation => Matrix.CreateTranslation(10.5f, 7.25f),
             Transform.Flip => Matrix.CreateScale(-1, 1) * Matrix.CreateTranslation(30, 10),
             _ => throw new ArgumentOutOfRangeException(nameof(transform)),
@@ -181,7 +181,7 @@ public class ImmediateCanvasPointBlitSamplingTests
     private static RenderTarget CreateTarget(int size)
     {
         return RenderTarget.Create(size, size)
-               ?? throw new InvalidOperationException("Could not create a raster render target.");
+            ?? throw new InvalidOperationException("Could not create a raster render target.");
     }
 
     private static bool SamePixels(Bitmap actual, Bitmap expected)

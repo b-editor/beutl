@@ -39,13 +39,15 @@ public sealed class PixelSortEffectSynchronizationTests
             // Where Skia shares the Vulkan queue, queue order holds the pass behind Skia's submitted work. Where
             // Skia draws through Metal the source is waited for on the CPU, which keeps later Skia work from
             // competing with the pass on the GPU.
-            ImmediateCanvasFlushKind expected = context is CompositeContext
-                ? ImmediateCanvasFlushKind.PrepareForSampling
-                : ImmediateCanvasFlushKind.PrepareForSamplingSubmit;
+            ImmediateCanvasFlushKind expected =
+                context is CompositeContext
+                    ? ImmediateCanvasFlushKind.PrepareForSampling
+                    : ImmediateCanvasFlushKind.PrepareForSamplingSubmit;
             Assert.That(
                 flushes.Count(item => item == expected),
                 Is.EqualTo(1),
-                "Reading a Skia-owned texture from a separate Vulkan submission must order it behind Skia's writes.");
+                "Reading a Skia-owned texture from a separate Vulkan submission must order it behind Skia's writes."
+            );
         });
     }
 
@@ -66,7 +68,8 @@ public sealed class PixelSortEffectSynchronizationTests
             Assert.That(
                 sorted.GetPixelSpan().SequenceEqual(original.GetPixelSpan()),
                 Is.False,
-                "An empty read of the source makes every pixel an anchor, which hands back the unsorted image.");
+                "An empty read of the source makes every pixel an anchor, which hands back the unsorted image."
+            );
         });
     }
 
@@ -83,13 +86,13 @@ public sealed class PixelSortEffectSynchronizationTests
         {
             // A CPU readback waits for Skia to finish, so sorting that source gives the reference.
             byte[] expected;
-            using (RenderTarget finished = RenderTarget.Create((int)bounds.Width, (int)bounds.Height)
-                ?? throw new InvalidOperationException("Could not create the GPU pixel-sort reference."))
+            using (
+                RenderTarget finished = RenderTarget.Create((int)bounds.Width, (int)bounds.Height)
+                    ?? throw new InvalidOperationException("Could not create the GPU pixel-sort reference.")
+            )
             {
                 DrawBlurredCircles(finished, bounds);
-                using (finished.Snapshot())
-                {
-                }
+                using (finished.Snapshot()) { }
 
                 using RenderTarget reference = ApplyPixelSort(finished, bounds, thresholdMin: 40f, thresholdMax: 60f);
                 using Bitmap sorted = reference.Snapshot();
@@ -115,7 +118,8 @@ public sealed class PixelSortEffectSynchronizationTests
                 Assert.That(
                     MemoryMarshal.AsBytes(sorted.GetPixelSpan()).SequenceEqual(expected),
                     Is.True,
-                    $"Run {run} sorted different pixels: the Vulkan pass read the source before Skia finished it.");
+                    $"Run {run} sorted different pixels: the Vulkan pass read the source before Skia finished it."
+                );
             }
         });
     }
@@ -139,11 +143,13 @@ public sealed class PixelSortEffectSynchronizationTests
                 Assert.That(
                     allocations,
                     Does.Contain(TextureFormat.RGBA16Float),
-                    "The allocation observer must see the pixel-sort destination.");
+                    "The allocation observer must see the pixel-sort destination."
+                );
                 Assert.That(
                     allocations,
                     Has.None.EqualTo(TextureFormat.Depth32Float),
-                    "Pixel-sort fullscreen passes must not allocate unused depth textures.");
+                    "Pixel-sort fullscreen passes must not allocate unused depth textures."
+                );
             });
         });
     }
@@ -170,11 +176,13 @@ public sealed class PixelSortEffectSynchronizationTests
                 Assert.That(
                     firstAllocations.Count(static format => format == TextureFormat.RGBA16Float),
                     Is.EqualTo(1),
-                    "The target pool owns the destination; graph intermediates have request lifetime.");
+                    "The target pool owns the destination; graph intermediates have request lifetime."
+                );
                 Assert.That(
                     secondAllocations,
                     Has.None.EqualTo(TextureFormat.RGBA16Float),
-                    "The warmed PixelSort invocation must allocate no additional native targets.");
+                    "The warmed PixelSort invocation must allocate no additional native targets."
+                );
                 Assert.That(registry.Statistics.Creates, Is.EqualTo(1));
                 Assert.That(registry.Statistics.Reuses, Is.EqualTo(1));
             });
@@ -194,9 +202,7 @@ public sealed class PixelSortEffectSynchronizationTests
         for (int i = 0; i < colors.Length; i++)
         {
             paint.Color = colors[i];
-            canvas.DrawRect(
-                SKRect.Create(i * 4, 0, 4, (float)s_bounds.Height),
-                paint);
+            canvas.DrawRect(SKRect.Create(i * 4, 0, 4, (float)s_bounds.Height), paint);
         }
     }
 
@@ -216,12 +222,13 @@ public sealed class PixelSortEffectSynchronizationTests
                 random.Next((int)bounds.Width),
                 random.Next((int)bounds.Height),
                 40 + random.Next(160),
-                paint);
+                paint
+            );
         }
     }
 
-    private static RenderTarget ApplyPixelSort(RenderTarget source)
-        => ApplyPixelSort(source, s_bounds, thresholdMin: 0f, thresholdMax: 100f);
+    private static RenderTarget ApplyPixelSort(RenderTarget source) =>
+        ApplyPixelSort(source, s_bounds, thresholdMin: 0f, thresholdMax: 100f);
 
     private static RenderTarget ApplyPixelSort(RenderTarget source, Rect bounds, float thresholdMin, float thresholdMax)
     {
@@ -235,10 +242,7 @@ public sealed class PixelSortEffectSynchronizationTests
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         using var context = new FilterEffectContext(bounds);
         context.ApplyTransactional(resource);
-        using var targets = new EffectTargets
-        {
-            new EffectTarget(source, bounds, EffectiveScale.At(1)),
-        };
+        using var targets = new EffectTargets { new EffectTarget(source, bounds, EffectiveScale.At(1)) };
         using var builder = new SKImageFilterBuilder();
         using var executor = new FilterEffectExecutor(
             targets,
@@ -250,7 +254,8 @@ public sealed class PixelSortEffectSynchronizationTests
                 MaxWorkingScale = 1,
                 DeviceGridOffset = default(Vector),
                 UseExecutorManagedCanvas = true,
-            });
+            }
+        );
 
         executor.Apply(context);
 
@@ -259,9 +264,7 @@ public sealed class PixelSortEffectSynchronizationTests
         return applied.ShallowCopy();
     }
 
-    private static List<TextureFormat> ApplyPooledPixelSort(
-        RenderTarget source,
-        RenderTargetPool registry)
+    private static List<TextureFormat> ApplyPooledPixelSort(RenderTarget source, RenderTargetPool registry)
     {
         var effect = new PixelSortEffect();
         effect.Direction.Value = PixelSortDirection.Horizontal;
@@ -273,13 +276,8 @@ public sealed class PixelSortEffectSynchronizationTests
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         using var context = new FilterEffectContext(s_bounds);
         context.ApplyTransactional(resource);
-        using RenderTargetLeaseSession session = registry.BeginSession(
-            RenderIntent.Delivery,
-            source);
-        using var targets = new EffectTargets
-        {
-            new EffectTarget(source, s_bounds, EffectiveScale.At(1)),
-        };
+        using RenderTargetLeaseSession session = registry.BeginSession(RenderIntent.Delivery, source);
+        using var targets = new EffectTargets { new EffectTarget(source, s_bounds, EffectiveScale.At(1)) };
         using var builder = new SKImageFilterBuilder();
         using var executor = new FilterEffectExecutor(
             targets,
@@ -292,7 +290,8 @@ public sealed class PixelSortEffectSynchronizationTests
                 DeviceGridOffset = default(Vector),
                 UseExecutorManagedCanvas = true,
                 RenderTargetLeaseSession = session,
-            });
+            }
+        );
 
         var allocations = new List<TextureFormat>();
         using (VulkanContext.ObserveTextureAllocations(allocations.Add))

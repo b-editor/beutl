@@ -27,8 +27,10 @@ internal static class FrameFit
 
         // Some scale puts both scaled extents within a pixel of the destination's when the ranges of scales each
         // extent allows overlap: (width - 1) / source.Width <= (height + 1) / source.Height and the reverse.
-        if ((long)(width - 1) * source.Height <= (long)(height + 1) * source.Width
-            && (long)(height - 1) * source.Width <= (long)(width + 1) * source.Height)
+        if (
+            (long)(width - 1) * source.Height <= (long)(height + 1) * source.Width
+            && (long)(height - 1) * source.Width <= (long)(width + 1) * source.Height
+        )
         {
             return (scaleToDestination, null);
         }

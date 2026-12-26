@@ -6,9 +6,11 @@ public enum AgentAnswerResult
 {
     // The answer was taken.
     Answered,
+
     // Nothing of the thread's running turn waits for an answer by that ID: it was answered already, its turn ended, or
     // it never waited, as a request the permission mode or a remembered decision answered.
     NotPending,
+
     // The request does not offer that decision.
     NotOffered,
 }
@@ -27,14 +29,21 @@ public sealed partial class AgentRuntimeManager
         return AnswerElsewhere(pending, decision);
     }
 
-    public AgentAnswerResult AnswerQuestion(Guid threadId, string requestId, IReadOnlyDictionary<string, string[]> answers)
-        => FindPendingAnswer(threadId, requestId) is { Request: AgentUserQuestionRequest } pending
+    public AgentAnswerResult AnswerQuestion(
+        Guid threadId,
+        string requestId,
+        IReadOnlyDictionary<string, string[]> answers
+    ) =>
+        FindPendingAnswer(threadId, requestId) is { Request: AgentUserQuestionRequest } pending
             ? AnswerElsewhere(pending, answers)
             : AgentAnswerResult.NotPending;
 
-    private PendingAnswer? FindPendingAnswer(Guid threadId, string requestId)
-        => _sessions.TryGetValue(threadId, out var session) && session.Active is { } turn
-            && turn.PendingAnswers.TryGetValue(requestId, out var pending) ? pending : null;
+    private PendingAnswer? FindPendingAnswer(Guid threadId, string requestId) =>
+        _sessions.TryGetValue(threadId, out var session)
+        && session.Active is { } turn
+        && turn.PendingAnswers.TryGetValue(requestId, out var pending)
+            ? pending
+            : null;
 
     private AgentAnswerResult AnswerElsewhere(PendingAnswer pending, object answer)
     {
@@ -55,7 +64,10 @@ public sealed partial class AgentRuntimeManager
     // The first answer: the starter's callback's, or another party's. The callback's token is cancelled once it is given,
     // which closes the starter's prompt when another party answered first.
     private static async Task<T> WaitForFirstAnswerAsync<T>(
-        PendingAnswer pending, Func<CancellationToken, Task<T>> ask, CancellationToken cancellationToken)
+        PendingAnswer pending,
+        Func<CancellationToken, Task<T>> ask,
+        CancellationToken cancellationToken
+    )
         where T : notnull
     {
         using var asking = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -68,16 +80,22 @@ public sealed partial class AgentRuntimeManager
         {
             asked = Task.FromException<T>(ex);
         }
-        _ = asked.ContinueWith(static (task, state) =>
-        {
-            var pending = (PendingAnswer)state!;
-            if (!pending.TryClaim())
-                return;
-            if (task.IsCompletedSuccessfully)
-                pending.SetAnswer(task.Result);
-            else
-                pending.Fail(task);
-        }, pending, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        _ = asked.ContinueWith(
+            static (task, state) =>
+            {
+                var pending = (PendingAnswer)state!;
+                if (!pending.TryClaim())
+                    return;
+                if (task.IsCompletedSuccessfully)
+                    pending.SetAnswer(task.Result);
+                else
+                    pending.Fail(task);
+            },
+            pending,
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default
+        );
 
         try
         {

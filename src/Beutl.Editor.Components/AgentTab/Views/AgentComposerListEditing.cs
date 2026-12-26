@@ -9,9 +9,7 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 // nested item out into its parent's list. A quote continues and ends the same way.
 internal abstract record AgentComposerListEnter
 {
-    private AgentComposerListEnter()
-    {
-    }
+    private AgentComposerListEnter() { }
 
     // The line breaks as usual, and the new line starts with Prefix.
     public sealed record Continue(string Prefix) : AgentComposerListEnter;
@@ -36,8 +34,12 @@ internal abstract record AgentComposerListEnter
         AgentComposerMarker? item = null;
         foreach (AgentComposerMarker marker in document.Markers)
         {
-            if (marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
-                && marker.Start >= lineStart && marker.End <= lineEnd && marker.End <= caret)
+            if (
+                marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
+                && marker.Start >= lineStart
+                && marker.End <= lineEnd
+                && marker.End <= caret
+            )
             {
                 item = marker;
             }
@@ -57,7 +59,12 @@ internal abstract record AgentComposerListEnter
 
     // In a quote, the next line starts with the same quote markers. On a quote line with nothing in it,
     // Enter ends the quote there instead, or leaves the innermost of nested quotes.
-    private static AgentComposerListEnter? ForQuote(AgentComposerMarkdownDocument document, int caret, int lineStart, int lineEnd)
+    private static AgentComposerListEnter? ForQuote(
+        AgentComposerMarkdownDocument document,
+        int caret,
+        int lineStart,
+        int lineEnd
+    )
     {
         string text = document.Text;
         int prefixEnd = QuotePrefixEnd(document, lineStart, lineEnd);
@@ -98,7 +105,12 @@ internal abstract record AgentComposerListEnter
     // the way, such as an item's next paragraph, sits in that item as well, so the search goes on above it
     // for an item indented less than the text. Text that is not indented, or another quote, ends the list.
     // Indentation counts from the end of the line's quote markers.
-    private static Replace EndItem(AgentComposerMarkdownDocument document, AgentComposerMarker item, int lineStart, int lineEnd)
+    private static Replace EndItem(
+        AgentComposerMarkdownDocument document,
+        AgentComposerMarker item,
+        int lineStart,
+        int lineEnd
+    )
     {
         string text = document.Text;
         int indentStart = QuoteEnd(text, lineStart, lineEnd, out int depth);
@@ -107,7 +119,7 @@ internal abstract record AgentComposerListEnter
         if (!IsSpaces(text, indentStart, bullet))
             return new Replace(bullet, lineEnd, string.Empty);
 
-        for (int line = lineStart; indent > 0 && line > 0;)
+        for (int line = lineStart; indent > 0 && line > 0; )
         {
             line = LineStart(text, line - 1);
             int end = LineEnd(text, line);
@@ -133,7 +145,12 @@ internal abstract record AgentComposerListEnter
 
     // The innermost list item on a line whose bullet is before the given column, when the line starts
     // with an item.
-    private static AgentComposerMarker? ParentOn(AgentComposerMarkdownDocument document, int lineStart, int lineEnd, int before)
+    private static AgentComposerMarker? ParentOn(
+        AgentComposerMarkdownDocument document,
+        int lineStart,
+        int lineEnd,
+        int before
+    )
     {
         string text = document.Text;
         int content = SkipSpaces(text, QuoteEnd(text, lineStart, lineEnd), lineEnd);
@@ -142,11 +159,13 @@ internal abstract record AgentComposerListEnter
         {
             if (marker.Start >= lineEnd)
                 break;
-            if (marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
+            if (
+                marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
                 && marker.Start >= lineStart
                 && SkipSpaces(text, marker.Start, lineEnd) is var markerBullet
                 && markerBullet < before
-                && (parent is not null || markerBullet == content))
+                && (parent is not null || markerBullet == content)
+            )
             {
                 parent = marker;
             }
@@ -170,7 +189,8 @@ internal abstract record AgentComposerListEnter
                 markerEnd++;
         }
 
-        string marker = item.Kind == AgentComposerMarkerKind.Number ? NextNumber(text[bullet..markerEnd]) : text[bullet..markerEnd];
+        string marker =
+            item.Kind == AgentComposerMarkerKind.Number ? NextNumber(text[bullet..markerEnd]) : text[bullet..markerEnd];
         string spacing = markerEnd < item.End && IsSpaces(text, markerEnd, item.End) ? text[markerEnd..item.End] : " ";
         string box = string.Empty;
         if (TaskBox(document, item) is { } task)
@@ -184,8 +204,11 @@ internal abstract record AgentComposerListEnter
         char[] lead = text[lineStart..bullet].ToCharArray();
         foreach (AgentComposerMarker outer in document.Markers)
         {
-            if (outer.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
-                && outer.Start >= lineStart && outer.End <= item.Start)
+            if (
+                outer.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
+                && outer.Start >= lineStart
+                && outer.End <= item.Start
+            )
             {
                 Array.Fill(lead, ' ', outer.Start - lineStart, outer.End - outer.Start);
             }
@@ -199,13 +222,17 @@ internal abstract record AgentComposerListEnter
     private static string NextNumber(string marker)
     {
         string digits = marker[..^1];
-        return long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out long number) && number < 999_999_999
+        return
+            long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out long number)
+            && number < 999_999_999
             ? (number + 1).ToString(CultureInfo.InvariantCulture) + marker[^1]
             : marker;
     }
 
-    private static AgentComposerMarker? TaskBox(AgentComposerMarkdownDocument document, AgentComposerMarker item)
-        => document.Markers.FirstOrDefault(marker => marker.Kind == AgentComposerMarkerKind.Task && marker.Start == item.End);
+    private static AgentComposerMarker? TaskBox(AgentComposerMarkdownDocument document, AgentComposerMarker item) =>
+        document.Markers.FirstOrDefault(marker =>
+            marker.Kind == AgentComposerMarkerKind.Task && marker.Start == item.End
+        );
 }
 
 // Tab and Shift+Tab in a list item, as in a Markdown editor. Tab nests the item under the item before it in
@@ -213,7 +240,13 @@ internal abstract record AgentComposerListEnter
 // item move with it, and a selection moves every line it covers by the same amount. In a quote, the lines
 // move one quote deeper or one quote out instead. The edit replaces Start to End with Text and leaves the
 // selection at SelectionStart to SelectionEnd.
-internal readonly record struct AgentComposerListIndent(int Start, int End, string Text, int SelectionStart, int SelectionEnd)
+internal readonly record struct AgentComposerListIndent(
+    int Start,
+    int End,
+    string Text,
+    int SelectionStart,
+    int SelectionEnd
+)
 {
     // An item that cannot move, such as the first item of a list on Tab, still takes the key.
     public bool Changes => Start != End || Text.Length > 0;
@@ -222,13 +255,21 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
     // quoted line.
     public static bool AppliesTo(AgentComposerMarkdownDocument document, int selectionStart, int selectionEnd)
     {
-        int line = LineStart(document.Text, Math.Clamp(Math.Min(selectionStart, selectionEnd), 0, document.Text.Length));
+        int line = LineStart(
+            document.Text,
+            Math.Clamp(Math.Min(selectionStart, selectionEnd), 0, document.Text.Length)
+        );
         return ItemOn(document, line) is not null || QuoteOn(document, line) is not null;
     }
 
     // The edit for Tab, or for Shift+Tab when outdent is set; null when the selection does not start on a
     // list item's line or a quoted line.
-    public static AgentComposerListIndent? For(AgentComposerMarkdownDocument document, int selectionStart, int selectionEnd, bool outdent)
+    public static AgentComposerListIndent? For(
+        AgentComposerMarkdownDocument document,
+        int selectionStart,
+        int selectionEnd,
+        bool outdent
+    )
     {
         string text = document.Text;
         int low = Math.Clamp(Math.Min(selectionStart, selectionEnd), 0, text.Length);
@@ -236,7 +277,9 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
         int first = LineStart(text, low);
         var unchanged = new AgentComposerListIndent(low, low, string.Empty, selectionStart, selectionEnd);
         if (ItemOn(document, first) is not { } item)
-            return QuoteOn(document, first) is null ? null : ForQuote(document, selectionStart, selectionEnd, first, high, outdent) ?? unchanged;
+            return QuoteOn(document, first) is null
+                ? null
+                : ForQuote(document, selectionStart, selectionEnd, first, high, outdent) ?? unchanged;
 
         int indent = Indentation(text, first);
         int delta;
@@ -247,7 +290,12 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
             for (int i = document.Markers.Count - 1; i >= 0; i--)
             {
                 AgentComposerMarker marker = document.Markers[i];
-                if (marker.Start < first && IsItem(document, marker) && Indentation(text, LineStart(text, marker.Start)) is var level && level < indent)
+                if (
+                    marker.Start < first
+                    && IsItem(document, marker)
+                    && Indentation(text, LineStart(text, marker.Start)) is var level
+                    && level < indent
+                )
                 {
                     target = level;
                     break;
@@ -282,7 +330,7 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
         int end = LineEnd(text, last);
         QuoteEnd(text, last, end, out int lastDepth);
         bool afterBlank = false;
-        for (int scan = end; scan < text.Length;)
+        for (int scan = end; scan < text.Length; )
         {
             int newline = text.IndexOf('\n', scan);
             if (newline < 0)
@@ -299,7 +347,11 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
             {
                 afterBlank = true;
             }
-            else if (Indentation(text, next) is var nextIndent && nextIndent > lastIndent && (!afterBlank || nextIndent >= nestedIndent))
+            else if (
+                Indentation(text, next) is var nextIndent
+                && nextIndent > lastIndent
+                && (!afterBlank || nextIndent >= nestedIndent)
+            )
             {
                 end = nextEnd;
                 afterBlank = false;
@@ -314,13 +366,16 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
 
         var builder = new StringBuilder();
         var shifts = new List<(int At, int Change)>();
-        for (int line = first; ;)
+        for (int line = first; ; )
         {
             int lineEnd = LineEnd(text, line);
             int indentStart = QuoteEnd(text, line, lineEnd);
             int indentEnd = SkipSpaces(text, indentStart, lineEnd);
             builder.Append(text, line, indentStart - line);
-            int change = indentEnd >= lineEnd ? 0 : delta > 0 ? delta : -Math.Min(-delta, indentEnd - indentStart);
+            int change =
+                indentEnd >= lineEnd ? 0
+                : delta > 0 ? delta
+                : -Math.Min(-delta, indentEnd - indentStart);
             if (change > 0)
                 builder.Append(' ', change);
             builder.Append(text, indentStart - Math.Min(0, change), lineEnd - indentStart + Math.Min(0, change));
@@ -335,26 +390,41 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
             line = next;
         }
 
-        return new AgentComposerListIndent(first, end, builder.ToString(), Map(shifts, selectionStart), Map(shifts, selectionEnd));
+        return new AgentComposerListIndent(
+            first,
+            end,
+            builder.ToString(),
+            Map(shifts, selectionStart),
+            Map(shifts, selectionEnd)
+        );
     }
 
     // Tab adds a quote marker in front of each selected quoted line; Shift+Tab takes the outermost one off a
     // line that is in more than one quote. A line in a single quote stays, as a top-level list item does.
     private static AgentComposerListIndent? ForQuote(
-        AgentComposerMarkdownDocument document, int selectionStart, int selectionEnd, int first, int high, bool outdent)
+        AgentComposerMarkdownDocument document,
+        int selectionStart,
+        int selectionEnd,
+        int first,
+        int high,
+        bool outdent
+    )
     {
         string text = document.Text;
         int last = LineStart(text, high > first && high == LineStart(text, high) ? high - 1 : high);
         int end = LineEnd(text, last);
         var builder = new StringBuilder();
         var shifts = new List<(int At, int Change)>();
-        for (int line = first; ;)
+        for (int line = first; ; )
         {
             int lineEnd = LineEnd(text, line);
             AgentComposerMarker? quote = QuoteOn(document, line);
             if (quote is not null && !outdent)
             {
-                builder.Append(text, line, quote.Start - line).Append("> ").Append(text, quote.Start, lineEnd - quote.Start);
+                builder
+                    .Append(text, line, quote.Start - line)
+                    .Append("> ")
+                    .Append(text, quote.Start, lineEnd - quote.Start);
                 shifts.Add((quote.Start, 2));
             }
             else if (quote is not null && AgentComposerListEnter.QuotePrefixEnd(document, line, lineEnd) > quote.End)
@@ -377,7 +447,13 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
 
         return shifts.Count == 0
             ? null
-            : new AgentComposerListIndent(first, end, builder.ToString(), Map(shifts, selectionStart), Map(shifts, selectionEnd));
+            : new AgentComposerListIndent(
+                first,
+                end,
+                builder.ToString(),
+                Map(shifts, selectionStart),
+                Map(shifts, selectionEnd)
+            );
     }
 
     // Where a position moves to when spaces or markers are added (a positive change) or taken away at
@@ -418,16 +494,19 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
         {
             if (marker.Start >= lineEnd)
                 break;
-            if (marker.Start >= lineStart && marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number)
+            if (
+                marker.Start >= lineStart
+                && marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
+            )
                 return marker;
         }
 
         return null;
     }
 
-    private static bool IsItem(AgentComposerMarkdownDocument document, AgentComposerMarker marker)
-        => marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
-            && ItemOn(document, LineStart(document.Text, marker.Start)) == marker;
+    private static bool IsItem(AgentComposerMarkdownDocument document, AgentComposerMarker marker) =>
+        marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
+        && ItemOn(document, LineStart(document.Text, marker.Start)) == marker;
 
     // Where an item's text starts, counted from the end of its line's quote markers: where an item nested
     // under it has its bullet.
@@ -459,8 +538,7 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
 // Line arithmetic over a prompt's raw text, shared by the list edits.
 internal static class AgentComposerListText
 {
-    public static int LineStart(string text, int index)
-        => index == 0 ? 0 : text.LastIndexOf('\n', index - 1) + 1;
+    public static int LineStart(string text, int index) => index == 0 ? 0 : text.LastIndexOf('\n', index - 1) + 1;
 
     // The end of the line starting at lineStart, before its '\r\n' or '\n'.
     public static int LineEnd(string text, int lineStart)

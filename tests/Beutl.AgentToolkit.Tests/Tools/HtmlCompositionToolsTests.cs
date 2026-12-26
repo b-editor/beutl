@@ -41,8 +41,16 @@ public sealed class HtmlCompositionToolsTests
         _file = Path.Combine(_root, "film.html");
         File.WriteAllText(_file, Composition);
         _source = new FileSessionSource(TestFonts.Manager);
-        _session = TestWorkspace.CreateFileSession(_source, new ProjectCreateOptions(
-            Path.Combine(_root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(10)));
+        _session = TestWorkspace.CreateFileSession(
+            _source,
+            new ProjectCreateOptions(
+                Path.Combine(_root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(10)
+            )
+        );
         _manager = new AgentSessionManager();
         _manager.UseSource(_source);
     }
@@ -53,8 +61,14 @@ public sealed class HtmlCompositionToolsTests
     private void Place()
     {
         HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file);
-        _session.Invoke(() => HtmlCompositionImporter.Add(
-            _session.Scene, import, e => ElementFileNaming.GetUri(_session.Scene.Uri!, e.Id.Value), autoAdjustDuration: true));
+        _session.Invoke(() =>
+            HtmlCompositionImporter.Add(
+                _session.Scene,
+                import,
+                e => ElementFileNaming.GetUri(_session.Scene.Uri!, e.Id.Value),
+                autoAdjustDuration: true
+            )
+        );
     }
 
     private Element Named(string name) => _session.Scene.Children.Single(e => e.Name.Value == name);
@@ -67,9 +81,15 @@ public sealed class HtmlCompositionToolsTests
         _session.Invoke(() => Named("intro").Start.Value = MediaTime.FromSeconds(1.5));
 
         string written = File.ReadAllText(_file);
-        Assert.That(written, Is.EqualTo(Composition.Replace(
-            """<section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">""",
-            """<section id="intro" class="clip" data-start="1.5" data-duration="3" data-track-index="1">""")));
+        Assert.That(
+            written,
+            Is.EqualTo(
+                Composition.Replace(
+                    """<section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">""",
+                    """<section id="intro" class="clip" data-start="1.5" data-duration="3" data-track-index="1">"""
+                )
+            )
+        );
     }
 
     [Test]
@@ -77,12 +97,21 @@ public sealed class HtmlCompositionToolsTests
     {
         Place();
         HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(_file, File.ReadAllText(_file));
-        Element copy = HtmlCompositionElements.Create(plan, plan.Elements.Single(e => e.ClipId == "intro" && e.Role == HtmlElementRole.Clip));
+        Element copy = HtmlCompositionElements.Create(
+            plan,
+            plan.Elements.Single(e => e.ClipId == "intro" && e.Role == HtmlElementRole.Clip)
+        );
         copy.Name.Value = "intro copy";
         _session.Invoke(() => _session.Scene.Children.Add(copy));
         // The scene is saved with the copy, as the files that reload_from_disk reads again.
         _session.Save(skipConflictCheck: false);
-        File.WriteAllText(_file, Composition.Replace("""data-start="1" data-duration="4" data-track-index="2">Title""", """data-start="2" data-duration="4" data-track-index="2">Title"""));
+        File.WriteAllText(
+            _file,
+            Composition.Replace(
+                """data-start="1" data-duration="4" data-track-index="2">Title""",
+                """data-start="2" data-duration="4" data-track-index="2">Title"""
+            )
+        );
 
         ToolResult<ReloadFromDiskResponse> result = new EditTools(_manager).ReloadFromDisk();
 
@@ -93,17 +122,35 @@ public sealed class HtmlCompositionToolsTests
             // Of the two elements of the clip, one follows the file and the other is left as it is; the files of the scene give the order.
             Assert.That(composition.Copies!.Single().ClipId, Is.EqualTo("intro"));
             Assert.That(composition.Removed, Is.Empty);
-            Assert.That(_session.Scene.Children.Select(e => e.Name.Value).Where(n => n.StartsWith("intro", StringComparison.Ordinal)), Is.EquivalentTo(new[] { "intro", "intro copy" }));
-            Assert.That(Named("title").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)), "the clip that was not copied follows the file");
+            Assert.That(
+                _session
+                    .Scene.Children.Select(e => e.Name.Value)
+                    .Where(n => n.StartsWith("intro", StringComparison.Ordinal)),
+                Is.EquivalentTo(new[] { "intro", "intro copy" })
+            );
+            Assert.That(
+                Named("title").Start.Value,
+                Is.EqualTo(MediaTime.FromSeconds(2)),
+                "the clip that was not copied follows the file"
+            );
         }
 
-        File.WriteAllText(_file, Composition.Replace("""data-start="1" data-duration="4" data-track-index="2">Title""", """data-start="3" data-duration="4" data-track-index="2">Title"""));
+        File.WriteAllText(
+            _file,
+            Composition.Replace(
+                """data-start="1" data-duration="4" data-track-index="2">Title""",
+                """data-start="3" data-duration="4" data-track-index="2">Title"""
+            )
+        );
         ToolResult<ReloadFromDiskResponse> again = new EditTools(_manager).ReloadFromDisk();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(again.Value!.Compositions!.Single().Copies, Is.Null, "what has been told is not told twice");
-            Assert.That(_session.Scene.Children.Count(e => e.Name.Value.StartsWith("intro", StringComparison.Ordinal)), Is.EqualTo(2));
+            Assert.That(
+                _session.Scene.Children.Count(e => e.Name.Value.StartsWith("intro", StringComparison.Ordinal)),
+                Is.EqualTo(2)
+            );
         }
     }
 
@@ -112,7 +159,10 @@ public sealed class HtmlCompositionToolsTests
     {
         Place();
         HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(_file, File.ReadAllText(_file));
-        Element copy = HtmlCompositionElements.Create(plan, plan.Elements.Single(e => e.ClipId == "intro" && e.Role == HtmlElementRole.Clip));
+        Element copy = HtmlCompositionElements.Create(
+            plan,
+            plan.Elements.Single(e => e.ClipId == "intro" && e.Role == HtmlElementRole.Clip)
+        );
         copy.Name.Value = "intro copy";
         _session.Invoke(() => _session.Scene.Children.Add(copy));
         _session.Save(skipConflictCheck: false);
@@ -124,7 +174,11 @@ public sealed class HtmlCompositionToolsTests
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(opened.Scene.Children.Select(e => e.Name.Value), Does.Contain("intro copy"), "the copy is not taken away when the project opens");
+            Assert.That(
+                opened.Scene.Children.Select(e => e.Name.Value),
+                Does.Contain("intro copy"),
+                "the copy is not taken away when the project opens"
+            );
             Assert.That(result.Value!.Compositions!.Single().Copies!.Single().ClipId, Is.EqualTo("intro"));
             Assert.That(new EditTools(_manager).ReloadFromDisk().Value!.Compositions, Is.Null, "and it is told once");
         }
@@ -147,19 +201,31 @@ public sealed class HtmlCompositionToolsTests
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(File.ReadAllText(_file), Is.EqualTo(agentsEdit), "what the files of the scene hold is not written over what the agent wrote");
-            Assert.That(Named("intro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)), "the element follows the composition");
+            Assert.That(
+                File.ReadAllText(_file),
+                Is.EqualTo(agentsEdit),
+                "what the files of the scene hold is not written over what the agent wrote"
+            );
+            Assert.That(
+                Named("intro").Start.Value,
+                Is.EqualTo(MediaTime.FromSeconds(2)),
+                "the element follows the composition"
+            );
             Assert.That(result.Value!.Compositions!.Single().Updated, Does.Contain("intro"));
         }
     }
 
-    private static Dictionary<string, int> Layers(FileEditingSession session)
-        => session.Scene.Children.ToDictionary(e => e.Name.Value, e => e.ZIndex.Value);
+    private static Dictionary<string, int> Layers(FileEditingSession session) =>
+        session.Scene.Children.ToDictionary(e => e.Name.Value, e => e.ZIndex.Value);
 
     [TestCase("""data-track-index="2">Title""", """data-track-index="5">Title""", "title", 6)]
     [TestCase("""data-track-index="1">Intro""", """data-track-index="1" style="z-index: 1">Intro""", "intro", 4)]
     public void An_opened_project_keeps_its_layers_and_reload_from_disk_moves_the_element_whose_layer_the_composition_changes(
-        string before, string after, string clip, int above)
+        string before,
+        string after,
+        string clip,
+        int above
+    )
     {
         Place();
         // A move of the page element writes nothing to the composition, so the lanes of the clips are the ones from before it.
@@ -196,8 +262,16 @@ public sealed class HtmlCompositionToolsTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(opened.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[] { "film", "intro" }));
-            Assert.That(File.ReadAllText(opened.Scene.Uri!.LocalPath), Does.Contain("\"SourceParts\""), "the scene file remembers it");
-            Assert.That(opened.Documents.Read(opened.Scene).ContainsKey("SourceParts"), Is.False, "which is no part of the agent's document");
+            Assert.That(
+                File.ReadAllText(opened.Scene.Uri!.LocalPath),
+                Does.Contain("\"SourceParts\""),
+                "the scene file remembers it"
+            );
+            Assert.That(
+                opened.Documents.Read(opened.Scene).ContainsKey("SourceParts"),
+                Is.False,
+                "which is no part of the agent's document"
+            );
         }
     }
 
@@ -207,7 +281,13 @@ public sealed class HtmlCompositionToolsTests
         Place();
         _session.Save(skipConflictCheck: false);
         // Another writer reads a clip that the composition gained, deletes its element and saves the scene.
-        File.WriteAllText(_file, Composition.Replace("</div>", """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>"""));
+        File.WriteAllText(
+            _file,
+            Composition.Replace(
+                "</div>",
+                """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>"""
+            )
+        );
         using var otherSource = new FileSessionSource(TestFonts.Manager);
         FileEditingSession other = otherSource.OpenProject(_session.Project.Uri!.LocalPath);
         other.Invoke(() => other.Scene.RemoveChild(other.Scene.Children.Single(e => e.Name.Value == "outro")));
@@ -216,7 +296,10 @@ public sealed class HtmlCompositionToolsTests
         ToolResult<ReloadFromDiskResponse> result = new EditTools(_manager).ReloadFromDisk();
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        Assert.That(_session.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[] { "film", "intro", "title" }));
+        Assert.That(
+            _session.Scene.Children.Select(e => e.Name.Value),
+            Is.EquivalentTo(new[] { "film", "intro", "title" })
+        );
     }
 
     [Test]
@@ -224,11 +307,24 @@ public sealed class HtmlCompositionToolsTests
     {
         Place();
         // Something of Beutl's own on a clip, saved with the scene as the files that reload_from_disk compares with.
-        _session.Invoke(() => ((FilterEffectGroup)Named("title").Objects.OfType<HtmlClip>().Single().FilterEffect.Value!).Children.Add(new Blur()));
+        _session.Invoke(() =>
+            ((FilterEffectGroup)Named("title").Objects.OfType<HtmlClip>().Single().FilterEffect.Value!).Children.Add(
+                new Blur()
+            )
+        );
         _session.Save(skipConflictCheck: false);
-        File.WriteAllText(_file, Composition
-            .Replace("""<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""", string.Empty)
-            .Replace("</div>", """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>"""));
+        File.WriteAllText(
+            _file,
+            Composition
+                .Replace(
+                    """<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""",
+                    string.Empty
+                )
+                .Replace(
+                    "</div>",
+                    """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>"""
+                )
+        );
 
         ToolResult<ReloadFromDiskResponse> result = new EditTools(_manager).ReloadFromDisk();
 
@@ -242,14 +338,20 @@ public sealed class HtmlCompositionToolsTests
             LostClipAdditions lost = composition.Lost.Single();
             Assert.That(lost.ClipId, Is.EqualTo("title"));
             Assert.That(lost.Additions, Has.Some.Contain("FilterEffect"));
-            Assert.That(_session.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[] { "film", "intro", "outro" }));
+            Assert.That(
+                _session.Scene.Children.Select(e => e.Name.Value),
+                Is.EquivalentTo(new[] { "film", "intro", "outro" })
+            );
             Assert.That(Named("outro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
         }
 
         // The scene is saved, so that its files hold what was read and the next call finds nothing to put back.
         _session.Save(skipConflictCheck: false);
         ToolResult<ReloadFromDiskResponse> again = new EditTools(_manager).ReloadFromDisk();
-        Assert.That(_session.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[] { "film", "intro", "outro" }));
+        Assert.That(
+            _session.Scene.Children.Select(e => e.Name.Value),
+            Is.EquivalentTo(new[] { "film", "intro", "outro" })
+        );
         Assert.That(again.Value!.Compositions, Is.Null, "what has been told is not told twice");
     }
 
@@ -259,8 +361,13 @@ public sealed class HtmlCompositionToolsTests
         Place();
         _session.Save(skipConflictCheck: false);
         File.WriteAllBytes(Path.Combine(_root, "owl.png"), []);
-        File.WriteAllText(_file, Composition.Replace(
-            "</div>", """<img id="owl" class="clip" src="owl.png" data-start="1" data-duration="3" data-track-index="3"></div>"""));
+        File.WriteAllText(
+            _file,
+            Composition.Replace(
+                "</div>",
+                """<img id="owl" class="clip" src="owl.png" data-start="1" data-duration="3" data-track-index="3"></div>"""
+            )
+        );
 
         ToolResult<ReloadFromDiskResponse> result = new EditTools(_manager).ReloadFromDisk();
 
@@ -270,7 +377,11 @@ public sealed class HtmlCompositionToolsTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(composition.Added, Is.EqualTo(new[] { "owl" }));
-            Assert.That(owl.Objects.OfType<SourceImage>(), Is.Empty, "Beutl's own image would be drawn in the middle of the scene");
+            Assert.That(
+                owl.Objects.OfType<SourceImage>(),
+                Is.Empty,
+                "Beutl's own image would be drawn in the middle of the scene"
+            );
             Assert.That(owl.Objects.OfType<HtmlClip>().Single().ClipId.Value, Is.EqualTo("owl"));
             Assert.That(composition.Notes, Has.Some.Contain("'owl' stays drawn by the page"));
         }

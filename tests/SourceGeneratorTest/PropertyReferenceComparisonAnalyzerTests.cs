@@ -22,7 +22,8 @@ public sealed class PropertyReferenceComparisonAnalyzerTests
         "AnalyzerTest",
         [CSharpSyntaxTree.ParseText(Stubs)],
         CompilationReferences.Framework,
-        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+    );
 
     [TestCase("a == b", "==")]
     [TestCase("a != b", "!=")]
@@ -38,8 +39,14 @@ public sealed class PropertyReferenceComparisonAnalyzerTests
     public void TwoPropertyObjects_AreReported(string comparison, string compared)
     {
         Diagnostic diagnostic = Analyze(comparison).Single();
-        Assert.That(diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan), Is.EqualTo(comparison));
-        Assert.That(diagnostic.GetMessage(), Does.StartWith($"'{compared}' compares two property objects by reference"));
+        Assert.That(
+            diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan),
+            Is.EqualTo(comparison)
+        );
+        Assert.That(
+            diagnostic.GetMessage(),
+            Does.StartWith($"'{compared}' compares two property objects by reference")
+        );
     }
 
     [TestCase("a == null")]
@@ -70,13 +77,17 @@ public sealed class PropertyReferenceComparisonAnalyzerTests
         Assert.That(
             compilation.GetDiagnostics().Where(static d => d.Severity == DiagnosticSeverity.Error),
             Is.Empty,
-            "the test source must compile, or the assertions below prove nothing");
+            "the test source must compile, or the assertions below prove nothing"
+        );
 
-        return [.. compilation
-            .WithAnalyzers([new PropertyReferenceComparisonAnalyzer()])
-            .GetAnalyzerDiagnosticsAsync()
-            .GetAwaiter()
-            .GetResult()
-            .Where(static d => d.Id == "BESG007")];
+        return
+        [
+            .. compilation
+                .WithAnalyzers([new PropertyReferenceComparisonAnalyzer()])
+                .GetAnalyzerDiagnosticsAsync()
+                .GetAwaiter()
+                .GetResult()
+                .Where(static d => d.Id == "BESG007"),
+        ];
     }
 }

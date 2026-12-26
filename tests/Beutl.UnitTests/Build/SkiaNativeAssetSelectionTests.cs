@@ -16,8 +16,11 @@ public class SkiaNativeAssetSelectionTests
         (int exitCode, string output) = await fixture.Resolve();
         Assert.That(exitCode, Is.Zero, output);
         using JsonDocument result = JsonDocument.Parse(output);
-        string selected = result.RootElement.GetProperty("Items").GetProperty(fixture.ItemName)[0]
-            .GetProperty("Identity").GetString()!;
+        string selected = result
+            .RootElement.GetProperty("Items")
+            .GetProperty(fixture.ItemName)[0]
+            .GetProperty("Identity")
+            .GetString()!;
         Assert.That(Path.GetFullPath(selected), Is.EqualTo(Path.GetFullPath(fixture.PatchedLibrary)));
         Assert.That(File.Exists(selected), Is.True);
     }
@@ -39,12 +42,17 @@ public class SkiaNativeAssetSelectionTests
         Assert.That(exitCode, Is.Zero, output);
         using JsonDocument result = JsonDocument.Parse(output);
         JsonElement items = result.RootElement.GetProperty("Items");
-        Assert.That(items.GetProperty(fixture.ItemName)[0].GetProperty("Identity").GetString(),
-            Is.EqualTo(usesEngine ? fixture.PatchedLibrary : fixture.StockLibrary));
+        Assert.That(
+            items.GetProperty(fixture.ItemName)[0].GetProperty("Identity").GetString(),
+            Is.EqualTo(usesEngine ? fixture.PatchedLibrary : fixture.StockLibrary)
+        );
         JsonElement notices = items.GetProperty("ContentWithTargetPath");
         Assert.That(notices.GetArrayLength(), Is.EqualTo(usesEngine ? 2 : 0));
         if (usesEngine)
-            Assert.That(notices[0].GetProperty("TargetPath").GetString(), Is.EqualTo("licenses/SkiaSharp/Skia.LICENSE"));
+            Assert.That(
+                notices[0].GetProperty("TargetPath").GetString(),
+                Is.EqualTo("licenses/SkiaSharp/Skia.LICENSE")
+            );
     }
 
     [TestCase("linux-x64")]
@@ -60,17 +68,27 @@ public class SkiaNativeAssetSelectionTests
         string noticesDirectory = Path.Combine(fixture.PublishDirectory, "licenses", "SkiaSharp");
         if (runtimeIdentifier.StartsWith("osx-", StringComparison.Ordinal))
         {
-            Assert.That(Directory.Exists(noticesDirectory), Is.False, "Host Linux notices must not enter a macOS publish.");
+            Assert.That(
+                Directory.Exists(noticesDirectory),
+                Is.False,
+                "Host Linux notices must not enter a macOS publish."
+            );
         }
         else
         {
             foreach (string notice in new[] { "Skia.LICENSE", "Skia.NOTICES" })
-                Assert.That(File.ReadAllText(Path.Combine(noticesDirectory, notice)), Is.EqualTo(runtimeIdentifier + ":" + notice));
+                Assert.That(
+                    File.ReadAllText(Path.Combine(noticesDirectory, notice)),
+                    Is.EqualTo(runtimeIdentifier + ":" + notice)
+                );
             Assert.That(Directory.GetFiles(noticesDirectory), Has.Length.EqualTo(2));
         }
 
-        Assert.That(File.ReadAllText(Path.Combine(fixture.PublishDirectory, "licenses", "Engine.NOTICE")),
-            Is.EqualTo("engine notice"), "Other content from project references must still be published.");
+        Assert.That(
+            File.ReadAllText(Path.Combine(fixture.PublishDirectory, "licenses", "Engine.NOTICE")),
+            Is.EqualTo("engine notice"),
+            "Other content from project references must still be published."
+        );
     }
 
     [TestCase(false)]
@@ -104,7 +122,10 @@ public class SkiaNativeAssetSelectionTests
 
     private sealed class PublishFixture : IDisposable
     {
-        private readonly string _directory = Path.Combine(Path.GetTempPath(), "beutl-skia-publish-" + Guid.NewGuid().ToString("N"));
+        private readonly string _directory = Path.Combine(
+            Path.GetTempPath(),
+            "beutl-skia-publish-" + Guid.NewGuid().ToString("N")
+        );
         private readonly string _repository = RepositoryPaths.Root;
         private readonly string _project;
 
@@ -127,26 +148,47 @@ public class SkiaNativeAssetSelectionTests
                 if (name == "Consumer")
                 {
                     // Match the SDK's RID-neutral project-reference build during a cross-RID publish.
-                    items.Add(new XElement("ProjectReference", new XAttribute("Include", "../Beutl.Engine/Beutl.Engine.csproj"),
-                        new XAttribute("GlobalPropertiesToRemove", "RuntimeIdentifier;SelfContained")));
+                    items.Add(
+                        new XElement(
+                            "ProjectReference",
+                            new XAttribute("Include", "../Beutl.Engine/Beutl.Engine.csproj"),
+                            new XAttribute("GlobalPropertiesToRemove", "RuntimeIdentifier;SelfContained")
+                        )
+                    );
                 }
                 else
                 {
                     File.WriteAllText(Path.Combine(projectDirectory, "Engine.notice"), "engine notice");
-                    items.Add(new XElement("None", new XAttribute("Update", "Engine.notice"),
-                        new XAttribute("TargetPath", "licenses/Engine.NOTICE"),
-                        new XAttribute("CopyToOutputDirectory", "PreserveNewest"),
-                        new XAttribute("CopyToPublishDirectory", "PreserveNewest")));
+                    items.Add(
+                        new XElement(
+                            "None",
+                            new XAttribute("Update", "Engine.notice"),
+                            new XAttribute("TargetPath", "licenses/Engine.NOTICE"),
+                            new XAttribute("CopyToOutputDirectory", "PreserveNewest"),
+                            new XAttribute("CopyToPublishDirectory", "PreserveNewest")
+                        )
+                    );
                 }
 
-                var project = new XElement("Project", new XAttribute("Sdk", "Microsoft.NET.Sdk"),
-                    new XElement("PropertyGroup",
+                var project = new XElement(
+                    "Project",
+                    new XAttribute("Sdk", "Microsoft.NET.Sdk"),
+                    new XElement(
+                        "PropertyGroup",
                         new XElement("TargetFramework", "net11.0"),
                         new XElement("NETCoreSdkRuntimeIdentifier", "linux-x64"),
                         new XElement("UseAppHost", "false"),
-                        new XElement("BeutlSkiaSharpNativeRoot", nativeRoot + Path.DirectorySeparatorChar)),
+                        new XElement("BeutlSkiaSharpNativeRoot", nativeRoot + Path.DirectorySeparatorChar)
+                    ),
                     items,
-                    new XElement("Import", new XAttribute("Project", Path.Combine(_repository, "native", "SkiaSharp", "Beutl.Engine.targets"))));
+                    new XElement(
+                        "Import",
+                        new XAttribute(
+                            "Project",
+                            Path.Combine(_repository, "native", "SkiaSharp", "Beutl.Engine.targets")
+                        )
+                    )
+                );
                 project.Save(Path.Combine(projectDirectory, name + ".csproj"));
             }
             _project = Path.Combine(_directory, "Consumer", "Consumer.csproj");
@@ -154,15 +196,29 @@ public class SkiaNativeAssetSelectionTests
 
         public string PublishDirectory => Path.Combine(_directory, "publish");
 
-        public Task<(int ExitCode, string Output)> Publish(string runtimeIdentifier) => RunDotNet(_repository,
-            "publish", _project, "--runtime", runtimeIdentifier, "--self-contained", "false", "--output", PublishDirectory, "--nologo");
+        public Task<(int ExitCode, string Output)> Publish(string runtimeIdentifier) =>
+            RunDotNet(
+                _repository,
+                "publish",
+                _project,
+                "--runtime",
+                runtimeIdentifier,
+                "--self-contained",
+                "false",
+                "--output",
+                PublishDirectory,
+                "--nologo"
+            );
 
         public void Dispose() => Directory.Delete(_directory, recursive: true);
     }
 
     private sealed class AssetFixture : IDisposable
     {
-        private readonly string _directory = Path.Combine(Path.GetTempPath(), "beutl-skia-assets-" + Guid.NewGuid().ToString("N"));
+        private readonly string _directory = Path.Combine(
+            Path.GetTempPath(),
+            "beutl-skia-assets-" + Guid.NewGuid().ToString("N")
+        );
         private readonly string _repository;
         private readonly string _project;
 
@@ -195,25 +251,52 @@ public class SkiaNativeAssetSelectionTests
                 _ => null,
             };
             if (referenceItem != null)
-                references.Add(new XElement(referenceItem, new XAttribute("Include",
-                    referenceKind is "project" or "transitive" ? "Beutl.Engine.csproj" : "Beutl.Engine.dll")));
-            var project = new XElement("Project",
+                references.Add(
+                    new XElement(
+                        referenceItem,
+                        new XAttribute(
+                            "Include",
+                            referenceKind is "project" or "transitive" ? "Beutl.Engine.csproj" : "Beutl.Engine.dll"
+                        )
+                    )
+                );
+            var project = new XElement(
+                "Project",
                 useBundledAssets
-                    ? new XElement("Import", new XAttribute("Project", Path.Combine(_repository, "Directory.Build.props")))
+                    ? new XElement(
+                        "Import",
+                        new XAttribute("Project", Path.Combine(_repository, "Directory.Build.props"))
+                    )
                     : null,
-                new XElement("PropertyGroup",
+                new XElement(
+                    "PropertyGroup",
                     new XElement("NETCoreSdkRuntimeIdentifier", "linux-x64"),
                     new XElement("RuntimeIdentifier", ridSpecific ? "linux-x64" : ""),
-                    useBundledAssets ? null : new XElement("BeutlSkiaSharpNativeRoot", nativeRoot + Path.DirectorySeparatorChar)),
-                new XElement("Target", new XAttribute("Name", "ResolvePackageAssets"),
+                    useBundledAssets
+                        ? null
+                        : new XElement("BeutlSkiaSharpNativeRoot", nativeRoot + Path.DirectorySeparatorChar)
+                ),
+                new XElement(
+                    "Target",
+                    new XAttribute("Name", "ResolvePackageAssets"),
                     references,
-                    new XElement("ItemGroup", new XElement(ItemName, new XAttribute("Include", StockLibrary),
-                        new XElement("NuGetPackageId", "SkiaSharp.NativeAssets.Linux"),
-                        new XElement("NuGetPackageVersion", version),
-                        new XElement("PathInPackage", assetPath),
-                        new XElement("RuntimeIdentifier", "linux-x64")))),
-                new XElement("Import", new XAttribute("Project",
-                    Path.Combine(_repository, "native", "SkiaSharp", "Beutl.Engine.targets"))));
+                    new XElement(
+                        "ItemGroup",
+                        new XElement(
+                            ItemName,
+                            new XAttribute("Include", StockLibrary),
+                            new XElement("NuGetPackageId", "SkiaSharp.NativeAssets.Linux"),
+                            new XElement("NuGetPackageVersion", version),
+                            new XElement("PathInPackage", assetPath),
+                            new XElement("RuntimeIdentifier", "linux-x64")
+                        )
+                    )
+                ),
+                new XElement(
+                    "Import",
+                    new XAttribute("Project", Path.Combine(_repository, "native", "SkiaSharp", "Beutl.Engine.targets"))
+                )
+            );
             _project = Path.Combine(_directory, referenceKind == "engine" ? "Beutl.Engine.proj" : "Consumer.proj");
             project.Save(_project);
         }
@@ -222,8 +305,15 @@ public class SkiaNativeAssetSelectionTests
         public string StockLibrary { get; }
         public string PatchedLibrary { get; }
 
-        public Task<(int ExitCode, string Output)> Resolve() => RunDotNet(_repository,
-            "msbuild", _project, "-nologo", "-t:ResolvePackageAssets", $"-getItem:{ItemName},ContentWithTargetPath");
+        public Task<(int ExitCode, string Output)> Resolve() =>
+            RunDotNet(
+                _repository,
+                "msbuild",
+                _project,
+                "-nologo",
+                "-t:ResolvePackageAssets",
+                $"-getItem:{ItemName},ContentWithTargetPath"
+            );
 
         public void Dispose() => Directory.Delete(_directory, recursive: true);
     }

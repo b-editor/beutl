@@ -86,7 +86,11 @@ public class PackageDisplayNamesTests
     [TestCase("Neon Titles", "New release", PackageKinds.TemplateTag, "Neon Titles")]
     [TestCase(null, "New release", PackageKinds.TemplateTag, null)]
     public void A_package_is_shown_by_the_stores_name_then_an_extensions_title_then_its_ID(
-        string? storeName, string title, string tag, string? expected)
+        string? storeName,
+        string title,
+        string tag,
+        string? expected
+    )
     {
         string id = Extract("1.0.0", title, tag);
         var names = new PackageDisplayNames(_file);
@@ -95,7 +99,17 @@ public class PackageDisplayNamesTests
         Assert.Multiple(() =>
         {
             Assert.That(names.GetName(id), Is.EqualTo(expected ?? id));
-            Assert.That(names.GetName(new LocalPackage { Name = id, DisplayName = title, Tags = [tag] }), Is.EqualTo(expected ?? id));
+            Assert.That(
+                names.GetName(
+                    new LocalPackage
+                    {
+                        Name = id,
+                        DisplayName = title,
+                        Tags = [tag],
+                    }
+                ),
+                Is.EqualTo(expected ?? id)
+            );
         });
     }
 
@@ -112,7 +126,10 @@ public class PackageDisplayNamesTests
     public void A_package_without_a_readable_name_is_shown_by_its_ID()
     {
         string id = Extract("1.0.0", "Text to Speech");
-        File.WriteAllText(Directory.GetFiles(Path.Combine(Helper.InstallPath, $"{id}.1.0.0"), "*.nuspec").Single(), "not xml");
+        File.WriteAllText(
+            Directory.GetFiles(Path.Combine(Helper.InstallPath, $"{id}.1.0.0"), "*.nuspec").Single(),
+            "not xml"
+        );
         var names = new PackageDisplayNames(_file);
 
         Assert.Multiple(() =>
@@ -239,26 +256,33 @@ public class PackageDisplayNamesTests
     public async Task The_stores_answer_about_a_package_is_remembered()
     {
         string displayName = "Neon Titles";
-        using var handler = new StoreHandler(() => new PackageResponse
-        {
-            Id = "package-id",
-            Owner = ApiTestAuthentication.CreateProfileResponse(),
-            Name = _installed,
-            DisplayName = displayName,
-            Description = "",
-            ShortDescription = "",
-            WebSite = "",
-            Tags = [PackageKinds.TemplateTag],
-            LogoId = null,
-            LogoUrl = null,
-            Screenshots = [],
-            Currency = null,
-            Price = null,
-            Paid = false,
-            Owned = false,
-        });
+        using var handler = new StoreHandler(() =>
+            new PackageResponse
+            {
+                Id = "package-id",
+                Owner = ApiTestAuthentication.CreateProfileResponse(),
+                Name = _installed,
+                DisplayName = displayName,
+                Description = "",
+                ShortDescription = "",
+                WebSite = "",
+                Tags = [PackageKinds.TemplateTag],
+                LogoId = null,
+                LogoUrl = null,
+                Screenshots = [],
+                Currency = null,
+                Price = null,
+                Paid = false,
+                Owned = false,
+            }
+        );
         using var httpClient = new HttpClient(handler);
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         Assert.That(PackageDisplayNames.Default.Find(_installed), Is.Null);
 
         Package package = await new DiscoverService(app).GetPackage(_installed, CancellationToken.None);
@@ -278,18 +302,24 @@ public class PackageDisplayNamesTests
         _paths.Add(directory);
         File.WriteAllText(
             Path.Combine(directory, id + ".nuspec"),
-            $"<package><metadata><id>{id}</id><version>{version}</version><title>{title}</title><authors>tests</authors><description>tests</description><tags>{tag}</tags></metadata></package>");
+            $"<package><metadata><id>{id}</id><version>{version}</version><title>{title}</title><authors>tests</authors><description>tests</description><tags>{tag}</tags></metadata></package>"
+        );
         return id;
     }
 
     private sealed class StoreHandler(Func<PackageResponse> answer) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(JsonSerializer.Serialize(answer()), Encoding.UTF8, "application/json"),
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(JsonSerializer.Serialize(answer()), Encoding.UTF8, "application/json"),
+                }
+            );
         }
     }
 }

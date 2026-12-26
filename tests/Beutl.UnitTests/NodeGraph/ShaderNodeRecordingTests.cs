@@ -40,8 +40,11 @@ public class ShaderNodeRecordingTests
         ShaderGraphDescription description = ShaderNodeTestHelpers.Record(graph);
 
         ShaderPassDescription recorded = description.Passes.Single();
-        Assert.That(recorded.Bindings.Single().Resource, Is.SameAs(description.Resources[0]),
-            "A sampler nothing connects to reads the source image.");
+        Assert.That(
+            recorded.Bindings.Single().Resource,
+            Is.SameAs(description.Resources[0]),
+            "A sampler nothing connects to reads the source image."
+        );
         Assert.That(description.Output.Image, Is.SameAs(recorded.Attachments.Single().Image));
     }
 
@@ -93,7 +96,10 @@ public class ShaderNodeRecordingTests
         graph.Connect(merge.In("b"), right.Out("color"));
         graph.Connect(output.InputPort, merge.Out("color"));
 
-        Assert.That(ShaderNodeTestHelpers.Record(graph).PassNames, Is.EqualTo(new[] { "shared", "left", "right", "merge" }));
+        Assert.That(
+            ShaderNodeTestHelpers.Record(graph).PassNames,
+            Is.EqualTo(new[] { "shared", "left", "right", "merge" })
+        );
     }
 
     [Test]
@@ -111,9 +117,16 @@ public class ShaderNodeRecordingTests
 
         ShaderGraphDescription description = ShaderNodeTestHelpers.Record(graph);
 
-        Assert.That(description.Passes[^1].Attachments.Single().Image, Is.SameAs(description.Passes[^2].Attachments.Single().Image));
+        Assert.That(
+            description.Passes[^1].Attachments.Single().Image,
+            Is.SameAs(description.Passes[^2].Attachments.Single().Image)
+        );
         Assert.That(description.Passes[^1].Blend.Enabled, Is.True);
-        Assert.That(description.Passes[^1].Attachments.Single().Load, Is.EqualTo(AttachmentLoadOp.Load), "Drawing onto a target keeps it.");
+        Assert.That(
+            description.Passes[^1].Attachments.Single().Load,
+            Is.EqualTo(AttachmentLoadOp.Load),
+            "Drawing onto a target keeps it."
+        );
     }
 
     [Test]
@@ -122,7 +135,10 @@ public class ShaderNodeRecordingTests
         var (graph, output) = NewGraph();
         var pass = graph.Add(new ShaderFullscreenPassNode());
         graph.Connect(output.InputPort, pass.Out("color"));
-        Assert.That(ShaderNodeTestHelpers.Record(graph).Passes.Single().Attachments.Single().Load, Is.EqualTo(AttachmentLoadOp.Clear));
+        Assert.That(
+            ShaderNodeTestHelpers.Record(graph).Passes.Single().Attachments.Single().Load,
+            Is.EqualTo(AttachmentLoadOp.Clear)
+        );
 
         var image = graph.Add(new ShaderImageNode());
         graph.Connect(pass.Targets, image.Output);
@@ -133,7 +149,10 @@ public class ShaderNodeRecordingTests
         var load = graph.Add(new ShaderLoadNode());
         load.Load.Property!.SetValue(AttachmentLoadOp.DontCare);
         graph.Connect(pass.Settings, load.Output);
-        Assert.That(ShaderNodeTestHelpers.Record(graph).Passes[^1].Attachments.Single().Load, Is.EqualTo(AttachmentLoadOp.DontCare));
+        Assert.That(
+            ShaderNodeTestHelpers.Record(graph).Passes[^1].Attachments.Single().Load,
+            Is.EqualTo(AttachmentLoadOp.DontCare)
+        );
     }
 
     [Test]
@@ -153,7 +172,11 @@ public class ShaderNodeRecordingTests
 
         ShaderPassDescription recorded = ShaderNodeTestHelpers.Record(graph).Passes[^1];
 
-        Assert.That(recorded.Attachments.Select(a => a.Load), Is.All.EqualTo(AttachmentLoadOp.Load), "A pass's attachments share one load.");
+        Assert.That(
+            recorded.Attachments.Select(a => a.Load),
+            Is.All.EqualTo(AttachmentLoadOp.Load),
+            "A pass's attachments share one load."
+        );
     }
 
     [Test]
@@ -189,8 +212,11 @@ public class ShaderNodeRecordingTests
 
         ShaderPassDescription pass = description.Passes[^1];
         Assert.That(pass.Bindings.Single(b => b.Binding == 1).Access, Is.EqualTo(ResourceAccess.Write));
-        Assert.That(pass.WorkImage, Is.SameAs(pass.Bindings.Single(b => b.Binding == 1).Resource),
-            "With no dispatch set, a compute pass covers what it writes.");
+        Assert.That(
+            pass.WorkImage,
+            Is.SameAs(pass.Bindings.Single(b => b.Binding == 1).Resource),
+            "With no dispatch set, a compute pass covers what it writes."
+        );
     }
 
     [Test]
@@ -221,7 +247,10 @@ public class ShaderNodeRecordingTests
 
         ShaderGraphDescription description = ShaderNodeTestHelpers.Record(graph);
 
-        Assert.That(((ShaderImage)description.Passes[0].Attachments[0].Image).Format, Is.EqualTo(TextureFormat.RGBA32UInt));
+        Assert.That(
+            ((ShaderImage)description.Passes[0].Attachments[0].Image).Format,
+            Is.EqualTo(TextureFormat.RGBA32UInt)
+        );
         Assert.That(description.Passes[1].Bindings.Single().Sampler.MinFilter, Is.EqualTo(SamplerFilter.Nearest));
     }
 
@@ -314,9 +343,12 @@ public class ShaderNodeRecordingTests
         var (graph, output) = NewGraph();
         var pass = graph.Add(new ShaderFullscreenPassNode());
         graph.Connect(pass.In("source"), graph.Add(new ShaderInputRegionNode()).Output);
-        graph.Connect(pass.Settings, partialImages
-            ? graph.Add(new ShaderPartialImagesNode()).Output
-            : graph.Add(new ShaderPartialRenderingNode()).Output);
+        graph.Connect(
+            pass.Settings,
+            partialImages
+                ? graph.Add(new ShaderPartialImagesNode()).Output
+                : graph.Add(new ShaderPartialRenderingNode()).Output
+        );
         graph.Connect(output.InputPort, pass.Out("color"));
         ShaderGraphDescription recorded = ShaderNodeTestHelpers.Record(graph);
         // 100 copies of a 4K picture across and down, and a 4K frame in their middle.
@@ -353,20 +385,22 @@ public class ShaderNodeRecordingTests
     {
         var (graph, output) = NewGraph();
         var lookup = graph.Add(new ShaderFixedImageNode());
-        var pass = graph.Add(new ShaderFullscreenPassNode
-        {
-            Code =
+        var pass = graph.Add(
+            new ShaderFullscreenPassNode
             {
-                Value = """
+                Code =
+                {
+                    Value = """
                     #version 450
                     layout(location = 0) in vec2 uv;
                     layout(location = 0) out vec4 color;
                     layout(set = 0, binding = 0) uniform sampler2D lookup;
                     layout(set = 0, binding = 1) uniform sampler2D source;
                     void main() { color = texture(lookup, texture(source, uv).rg); }
-                    """
+                    """,
+                },
             }
-        });
+        );
         graph.Connect(pass.In("lookup"), lookup.Output);
         graph.Connect(output.InputPort, pass.Out("color"));
 
@@ -392,19 +426,21 @@ public class ShaderNodeRecordingTests
     public void AnUnconnectedArrayBlockKeepsItsElementStride()
     {
         var (graph, output) = NewGraph();
-        var compute = graph.Add(new ShaderComputePassNode
-        {
-            Code =
+        var compute = graph.Add(
+            new ShaderComputePassNode
             {
-                Value = """
+                Code =
+                {
+                    Value = """
                     #version 450
                     layout(local_size_x = 1) in;
                     layout(set = 0, binding = 0, std430) writeonly buffer Bins { uint bins[256]; } histogram;
                     layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D picture;
                     void main() { histogram.bins[0] = 1u; imageStore(picture, ivec2(0), vec4(1)); }
-                    """
+                    """,
+                },
             }
-        });
+        );
         graph.Connect(output.InputPort, compute.Out("picture"));
 
         using var snapshot = new GraphSnapshot();
@@ -419,19 +455,21 @@ public class ShaderNodeRecordingTests
     public void AMeshKeepsItsOwnTextureCoordinatesThroughPadding()
     {
         var (graph, output) = NewGraph();
-        var pass = graph.Add(new ShaderRenderPassNode
-        {
-            Name = { Value = "mesh" },
-            Fragment =
+        var pass = graph.Add(
+            new ShaderRenderPassNode
             {
-                Value = """
+                Name = { Value = "mesh" },
+                Fragment =
+                {
+                    Value = """
                     #version 450
                     layout(location = 0) out vec4 color;
                     layout(set = 0, binding = 0) uniform sampler2D source;
                     void main() { color = texture(source, gl_FragCoord.xy); }
-                    """
+                    """,
+                },
             }
-        });
+        );
         pass.Padding.Property!.SetValue(4f);
         graph.Connect(output.InputPort, pass.Out("color"));
 
@@ -442,23 +480,28 @@ public class ShaderNodeRecordingTests
     public void APassToldWhereItsImagesLieDoesItsOwnArithmetic()
     {
         var (graph, output) = NewGraph();
-        var pass = graph.Add(new ShaderFullscreenPassNode
-        {
-            Name = { Value = "manual" },
-            Code =
+        var pass = graph.Add(
+            new ShaderFullscreenPassNode
             {
-                Value = """
+                Name = { Value = "manual" },
+                Code =
+                {
+                    Value = """
                     #version 450
                     layout(location = 0) out vec4 color;
                     layout(set = 0, binding = 0) uniform sampler2D source;
                     layout(set = 0, binding = 1) uniform Frame { vec4 logical; vec4 raster; vec4 size; } frame;
                     void main() { color = texture(source, gl_FragCoord.xy / frame.size.xy); }
-                    """
+                    """,
+                },
             }
-        });
+        );
         pass.Padding.Property!.SetValue(4f);
         graph.Connect(output.InputPort, pass.Out("color"));
-        Assert.That(ShaderNodeTestHelpers.Record(graph).PassNames, Is.EqualTo(new[] { "manual.source.align", "manual" }));
+        Assert.That(
+            ShaderNodeTestHelpers.Record(graph).PassNames,
+            Is.EqualTo(new[] { "manual.source.align", "manual" })
+        );
 
         var parameters = graph.Add(new ShaderImageParametersNode());
         graph.Connect(pass.In("frame"), parameters.Output);
@@ -489,7 +532,10 @@ public class ShaderNodeRecordingTests
             ShaderImage beyond = builder.Image2D("beyond", moved);
             Assert.That(beyond.Like, Is.SameAs(moved));
             ShaderImage placed = builder.Image2D("placed", new Rect(1, 2, 3, 4));
-            Assert.That(builder.Image2D("after", placed, padding: 1).ResolveBounds(bounds), Is.EqualTo(new Rect(0, 1, 5, 6)));
+            Assert.That(
+                builder.Image2D("after", placed, padding: 1).ResolveBounds(bounds),
+                Is.EqualTo(new Rect(0, 1, 5, 6))
+            );
             return builder.Output(builder.Source);
         });
         Assert.That(description, Is.Not.Null);
@@ -510,8 +556,14 @@ public class ShaderNodeRecordingTests
         ShaderGraphDescription description = ShaderNodeTestHelpers.Record(graph);
 
         Assert.That(description.PassNames, Is.EqualTo(new[] { "step", "step#1", "step#2" }));
-        Assert.That(description.Passes[1].Bindings.Single().Resource, Is.SameAs(description.Passes[0].Attachments[0].Image));
-        Assert.That(description.Passes[2].Bindings.Single().Resource, Is.SameAs(description.Passes[1].Attachments[0].Image));
+        Assert.That(
+            description.Passes[1].Bindings.Single().Resource,
+            Is.SameAs(description.Passes[0].Attachments[0].Image)
+        );
+        Assert.That(
+            description.Passes[2].Bindings.Single().Resource,
+            Is.SameAs(description.Passes[1].Attachments[0].Image)
+        );
     }
 
     [Test]
@@ -596,7 +648,10 @@ public class ShaderNodeRecordingTests
         graph.Connect(pass.Targets, image.Output);
         graph.Connect(output.InputPort, pass.Out("color"));
 
-        Assert.That(ShaderNodeTestHelpers.Record(graph).TransformBounds(new Rect(0, 0, 1, 1)), Is.EqualTo(new Rect(-2, -2, 14, 24)));
+        Assert.That(
+            ShaderNodeTestHelpers.Record(graph).TransformBounds(new Rect(0, 0, 1, 1)),
+            Is.EqualTo(new Rect(-2, -2, 14, 24))
+        );
 
         image.Padding.Property!.SetValue(-1f);
         using var snapshot = new GraphSnapshot();
@@ -610,18 +665,20 @@ public class ShaderNodeRecordingTests
         var buffer = graph.Add(new ShaderBufferNode());
         buffer.Count.Property!.SetValue(3);
         buffer.Stride.Property!.SetValue(2);
-        var pass = graph.Add(new ShaderFullscreenPassNode
-        {
-            Code =
+        var pass = graph.Add(
+            new ShaderFullscreenPassNode
             {
-                Value = """
+                Code =
+                {
+                    Value = """
                     #version 450
                     layout(location = 0) out vec4 color;
                     layout(set = 0, binding = 0, std430) readonly buffer Data { uint first; } data;
                     void main() { color = vec4(float(data.first)); }
-                    """
+                    """,
+                },
             }
-        });
+        );
         graph.Connect(pass.In("data"), buffer.Output);
         graph.Connect(output.InputPort, pass.Out("color"));
 
@@ -638,18 +695,20 @@ public class ShaderNodeRecordingTests
         var buffer = graph.Add(new ShaderBufferNode());
         buffer.Count.Property!.SetValue(count);
         buffer.Stride.Property!.SetValue(6);
-        var pass = graph.Add(new ShaderFullscreenPassNode
-        {
-            Code =
+        var pass = graph.Add(
+            new ShaderFullscreenPassNode
             {
-                Value = """
+                Code =
+                {
+                    Value = """
                     #version 450
                     layout(location = 0) out vec4 color;
                     layout(set = 0, binding = 0, std430) readonly buffer Data { uint first; } data;
                     void main() { color = vec4(float(data.first)); }
-                    """
+                    """,
+                },
             }
-        });
+        );
         graph.Connect(pass.In("data"), buffer.Output);
         graph.Connect(output.InputPort, pass.Out("color"));
         using var snapshot = new GraphSnapshot();
@@ -763,7 +822,11 @@ public class ShaderNodeRecordingTests
     [TestCase(ShaderDataType.Int32, "-2", new byte[] { 0xFE, 0xFF, 0xFF, 0xFF })]
     [TestCase(ShaderDataType.UInt32, "4294967295", new byte[] { 0xFF, 0xFF, 0xFF, 0xFF })]
     [TestCase(ShaderDataType.Int64, "-2", new byte[] { 0xFE, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF })]
-    [TestCase(ShaderDataType.UInt64, "18446744073709551615", new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF })]
+    [TestCase(
+        ShaderDataType.UInt64,
+        "18446744073709551615",
+        new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF }
+    )]
     [TestCase(ShaderDataType.Float64, "0.5", new byte[] { 0, 0, 0, 0, 0, 0, 0xE0, 0x3F })]
     public void DataIsWrittenAsItsTypeSays(ShaderDataType type, string text, byte[] expected)
     {
@@ -813,7 +876,8 @@ public class ShaderNodeRecordingTests
             writer.Write(-4L);
             writer.Write(5UL);
             writer.Write(0.5d);
-            foreach (float value in new float[] { 1, 2, 3, 4, 5, 6, 7 }) writer.Write(value);
+            foreach (float value in new float[] { 1, 2, 3, 4, 5, 6, 7 })
+                writer.Write(value);
         }
 
         Assert.That(OutputOf(graph, pack, pack.Output), Is.EqualTo(expected.ToArray()));
@@ -860,7 +924,11 @@ public class ShaderNodeRecordingTests
         }
 
         middle.Padding.Property.SetValue(0f);
-        first.Code.Value = ShaderFullscreenPassNode.DefaultCode.Replace("texture(source, uv)", "missingFirst", StringComparison.Ordinal);
+        first.Code.Value = ShaderFullscreenPassNode.DefaultCode.Replace(
+            "texture(source, uv)",
+            "missingFirst",
+            StringComparison.Ordinal
+        );
         Assert.That(Evaluate(graph, snapshot).Description, Is.Null);
         using (Assert.EnterMultipleScope())
         {
@@ -871,7 +939,11 @@ public class ShaderNodeRecordingTests
             Assert.That(wire.HasFailedPicture, Is.True);
         }
 
-        middle.Code.Value = ShaderFullscreenPassNode.DefaultCode.Replace("texture(source, uv)", "missingMiddle", StringComparison.Ordinal);
+        middle.Code.Value = ShaderFullscreenPassNode.DefaultCode.Replace(
+            "texture(source, uv)",
+            "missingMiddle",
+            StringComparison.Ordinal
+        );
         Assert.That(Evaluate(graph, snapshot).Description, Is.Null);
         using (Assert.EnterMultipleScope())
         {
@@ -900,8 +972,8 @@ public class ShaderNodeRecordingTests
         var (graph, output) = NewGraph();
         var first = graph.Add(new ShaderFullscreenPassNode());
         var pass = graph.Add(new ShaderFullscreenPassNode());
-        pass.Code.Value = ShaderFullscreenPassNode.DefaultCode
-            .Replace("sampler2D", "sampler3D", StringComparison.Ordinal)
+        pass.Code.Value = ShaderFullscreenPassNode
+            .DefaultCode.Replace("sampler2D", "sampler3D", StringComparison.Ordinal)
             .Replace("texture(source, uv)", "texture(source, vec3(uv, 0.5))", StringComparison.Ordinal);
         graph.Connect(pass.In("source"), first.Out("color"));
         graph.Connect(output.InputPort, pass.Out("color"));
@@ -1091,7 +1163,8 @@ public class ShaderNodeRecordingTests
     {
         var monitor = new NodeMonitor<string?>();
         var reports = new ShaderErrorReports(monitor);
-        object older = new(), newer = new();
+        object older = new(),
+            newer = new();
 
         reports.ReportPicture(older, "The older picture failed.");
         reports.ReportPicture(newer, "The newer picture failed.");
@@ -1106,8 +1179,18 @@ public class ShaderNodeRecordingTests
     [Test]
     public void EveryNodeThatMakesAPictureHasAnErrorMonitor()
     {
-        Type[] types = [.. typeof(ShaderImageProducerNode).Assembly.GetTypes().Where(type => !type.IsAbstract
-            && (type.IsAssignableTo(typeof(ShaderImageProducerNode)) || type.IsAssignableTo(typeof(ShaderLoopNode))))];
+        Type[] types =
+        [
+            .. typeof(ShaderImageProducerNode)
+                .Assembly.GetTypes()
+                .Where(type =>
+                    !type.IsAbstract
+                    && (
+                        type.IsAssignableTo(typeof(ShaderImageProducerNode))
+                        || type.IsAssignableTo(typeof(ShaderLoopNode))
+                    )
+                ),
+        ];
 
         Assert.That(types, Is.SupersetOf(new[] { typeof(ShaderImageNode), typeof(ShaderRepeatNode) }));
         Assert.Multiple(() =>
@@ -1128,8 +1211,8 @@ public class ShaderNodeRecordingTests
         snapshot.Evaluate(CompositionContext.Default);
     }
 
-    private static T Port<T>(GraphNode node, string name) where T : INodeMember
-        => node.Items.OfType<T>().Single(item => item.Name.Value == name);
+    private static T Port<T>(GraphNode node, string name)
+        where T : INodeMember => node.Items.OfType<T>().Single(item => item.Name.Value == name);
 
     [Test]
     public void TheSameGraphAgainKeepsTheRecordedDescription()
@@ -1172,8 +1255,13 @@ public class ShaderNodeRecordingTests
 
         Assert.That(direct.Status.Value, Is.EqualTo(ConnectionStatus.Convert));
         Assert.That(listed.Status.Value, Is.EqualTo(ConnectionStatus.Convert));
-        var transformed = (ContainerRenderNode)snapshot.GetItemValue(snapshot.FindSlotIndex(transform),
-            transform.Items.IndexOf(transform.Items.OfType<IOutputPort>().Single()))!.GetBoxed()!;
+        var transformed = (ContainerRenderNode)
+            snapshot
+                .GetItemValue(
+                    snapshot.FindSlotIndex(transform),
+                    transform.Items.IndexOf(transform.Items.OfType<IOutputPort>().Single())
+                )!
+                .GetBoxed()!;
         Assert.That(((ReferencesChildRenderNode)transformed.Children.Single()).Child, Is.SameAs(picture));
     }
 
@@ -1216,20 +1304,22 @@ public class ShaderNodeRecordingTests
     {
         var (graph, output) = NewGraph();
         var input = graph.Add(new FilterEffectInputNode());
-        var pass = graph.Add(new ShaderFullscreenPassNode
-        {
-            Code =
+        var pass = graph.Add(
+            new ShaderFullscreenPassNode
             {
-                Value = """
+                Code =
+                {
+                    Value = """
                     #version 450
                     layout(location = 0) in vec2 uv;
                     layout(location = 0) out vec4 color;
                     layout(set = 0, binding = 0) uniform sampler2D first;
                     layout(set = 0, binding = 1) uniform sampler2D second;
                     void main() { color = texture(first, uv) + texture(second, uv); }
-                    """
+                    """,
+                },
             }
-        });
+        );
         graph.Connect(pass.In("first"), graph.Add(new TransformNode()).Items.OfType<IOutputPort>().Single());
         graph.Connect(pass.In("second"), input.Output);
         graph.Connect(output.InputPort, pass.Out("color"));
@@ -1238,7 +1328,9 @@ public class ShaderNodeRecordingTests
         ShaderGraphRenderNode picture = Evaluate(graph, snapshot);
 
         Assert.That(picture.Description!.ExternalImageCount, Is.EqualTo(1));
-        Assert.That(((ReferencesChildRenderNode)((ContainerRenderNode)picture.Children[0]).Children[0]).Child,
-            Is.TypeOf<FilterEffectInputRenderNode>());
+        Assert.That(
+            ((ReferencesChildRenderNode)((ContainerRenderNode)picture.Children[0]).Children[0]).Child,
+            Is.TypeOf<FilterEffectInputRenderNode>()
+        );
     }
 }

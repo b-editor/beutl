@@ -9,21 +9,27 @@ namespace Beutl.Editor.Components.VersionControlTab.Views;
 // only the sides, so the pieces read as one frame however far the list scrolls.
 internal sealed class CombineRangeFrame : Control
 {
-    public static readonly StyledProperty<bool> IsTopProperty =
-        AvaloniaProperty.Register<CombineRangeFrame, bool>(nameof(IsTop));
+    public static readonly StyledProperty<bool> IsTopProperty = AvaloniaProperty.Register<CombineRangeFrame, bool>(
+        nameof(IsTop)
+    );
 
-    public static readonly StyledProperty<bool> IsBottomProperty =
-        AvaloniaProperty.Register<CombineRangeFrame, bool>(nameof(IsBottom));
+    public static readonly StyledProperty<bool> IsBottomProperty = AvaloniaProperty.Register<CombineRangeFrame, bool>(
+        nameof(IsBottom)
+    );
 
-    public static readonly StyledProperty<IBrush?> StrokeProperty =
-        AvaloniaProperty.Register<CombineRangeFrame, IBrush?>(nameof(Stroke));
+    public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<
+        CombineRangeFrame,
+        IBrush?
+    >(nameof(Stroke));
 
-    public static readonly StyledProperty<IBrush?> FillProperty =
-        AvaloniaProperty.Register<CombineRangeFrame, IBrush?>(nameof(Fill));
+    public static readonly StyledProperty<IBrush?> FillProperty = AvaloniaProperty.Register<CombineRangeFrame, IBrush?>(
+        nameof(Fill)
+    );
 
     // How far an open edge reaches past the row, to cover the gap the item template leaves between rows.
-    public static readonly StyledProperty<double> BleedProperty =
-        AvaloniaProperty.Register<CombineRangeFrame, double>(nameof(Bleed));
+    public static readonly StyledProperty<double> BleedProperty = AvaloniaProperty.Register<CombineRangeFrame, double>(
+        nameof(Bleed)
+    );
 
     private const double Radius = 6;
     private static readonly DashStyle s_dash = new([4, 3], 0);
@@ -80,7 +86,14 @@ internal sealed class CombineRangeFrame : Control
             context.DrawRectangle(
                 fill,
                 null,
-                new RoundedRect(new Rect(0, start, size.Width, end - start), new Vector(top, top), new Vector(top, top), new Vector(bottom, bottom), new Vector(bottom, bottom)));
+                new RoundedRect(
+                    new Rect(0, start, size.Width, end - start),
+                    new Vector(top, top),
+                    new Vector(top, top),
+                    new Vector(bottom, bottom),
+                    new Vector(bottom, bottom)
+                )
+            );
         }
 
         if (Stroke is not { } stroke)

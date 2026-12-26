@@ -31,7 +31,10 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
         _failureState = ChangeOperationFailureState.Unchanged;
         T[] before = list.ToArray();
         var expected = new List<T>(before);
-        if (revert) RevertTo(expected); else ApplyTo(expected);
+        if (revert)
+            RevertTo(expected);
+        else
+            ApplyTo(expected);
         _failureState = ChangeOperationFailureState.Unknown;
         _relocation = null;
         try
@@ -45,16 +48,18 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
             // Record that result so history advances past it rather than moving again.
             try
             {
-                if (Matches(list, before)) _failureState = ChangeOperationFailureState.Unchanged;
-                else if (Matches(list, expected)) _failureState = ChangeOperationFailureState.Completed;
+                if (Matches(list, before))
+                    _failureState = ChangeOperationFailureState.Unchanged;
+                else if (Matches(list, expected))
+                    _failureState = ChangeOperationFailureState.Completed;
             }
             catch { }
             throw;
         }
     }
 
-    private void AddRelocation(string relocation)
-        => _relocation = _relocation is null ? relocation : $"{_relocation}, {relocation}";
+    private void AddRelocation(string relocation) =>
+        _relocation = _relocation is null ? relocation : $"{_relocation}, {relocation}";
 
     private void LogRelocation()
     {
@@ -62,18 +67,20 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
             s_logger.LogWarning("Replay of {PropertyPath} {Relocation}.", PropertyPath, relocation);
     }
 
-    private protected bool IsOfSameList(CollectionChangeOperation<T> other)
-        => ReferenceEquals(other.Object, Object) && other.PropertyPath == PropertyPath;
+    private protected bool IsOfSameList(CollectionChangeOperation<T> other) =>
+        ReferenceEquals(other.Object, Object) && other.PropertyPath == PropertyPath;
 
-    private protected static bool IsSame(T left, T right)
-        => typeof(T).IsValueType ? EqualityComparer<T>.Default.Equals(left, right) : ReferenceEquals(left, right);
+    private protected static bool IsSame(T left, T right) =>
+        typeof(T).IsValueType ? EqualityComparer<T>.Default.Equals(left, right) : ReferenceEquals(left, right);
 
     private static bool IsAt(IList<T> list, int index, T[] items)
     {
-        if (index < 0 || index > list.Count - items.Length) return false;
+        if (index < 0 || index > list.Count - items.Length)
+            return false;
         for (int i = 0; i < items.Length; i++)
         {
-            if (!IsSame(list[index + i], items[i])) return false;
+            if (!IsSame(list[index + i], items[i]))
+                return false;
         }
         return true;
     }
@@ -81,7 +88,8 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
     // A change that history did not record can shift items, so replay removes them where they are now.
     private protected void RemoveItems(IList<T> list, int index, T[] items, Action<int, int>? removeRange = null)
     {
-        if (items.Length == 0) return;
+        if (items.Length == 0)
+            return;
         if (IsAt(list, index, items))
         {
             if (removeRange != null)
@@ -90,7 +98,8 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
             }
             else
             {
-                for (int i = 0; i < items.Length; i++) list.RemoveAt(index);
+                for (int i = 0; i < items.Length; i++)
+                    list.RemoveAt(index);
             }
             return;
         }
@@ -98,7 +107,9 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
         var found = new SortedSet<int>();
         foreach (T item in items)
         {
-            int at = Enumerable.Range(0, list.Count).FirstOrDefault(i => !found.Contains(i) && IsSame(list[i], item), -1);
+            int at = Enumerable
+                .Range(0, list.Count)
+                .FirstOrDefault(i => !found.Contains(i) && IsSame(list[i], item), -1);
             if (at < 0)
             {
                 _failureState = ChangeOperationFailureState.Unchanged;
@@ -108,12 +119,14 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
         }
 
         AddRelocation($"removed {items.Length} item(s) at {string.Join(", ", found)} instead of index {index}");
-        foreach (int at in found.Reverse()) list.RemoveAt(at);
+        foreach (int at in found.Reverse())
+            list.RemoveAt(at);
     }
 
     private protected int GetInsertionIndex(IList<T> list, int index)
     {
-        if (index >= 0 && index <= list.Count) return index;
+        if (index >= 0 && index <= list.Count)
+            return index;
         AddRelocation($"inserted at {list.Count} instead of index {index}");
         return list.Count;
     }
@@ -122,7 +135,8 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
     private protected int GetMoveDestination(IList<T> list, int index, int count)
     {
         int last = Math.Max(list.Count - count, 0);
-        if (index >= 0 && index <= last) return index;
+        if (index >= 0 && index <= last)
+            return index;
         int destination = Math.Clamp(index, 0, last);
         AddRelocation($"moved to {destination} instead of index {index}");
         return destination;
@@ -130,7 +144,8 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
 
     private protected int FindBlock(IList<T> list, int index, T[] items)
     {
-        if (items.Length == 0 || IsAt(list, index, items)) return index;
+        if (items.Length == 0 || IsAt(list, index, items))
+            return index;
         int at = Enumerable.Range(0, list.Count).FirstOrDefault(i => IsAt(list, i, items), -1);
         if (at < 0)
         {
@@ -144,23 +159,33 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
 
     private static bool Matches(IList<T> actual, IList<T> expected)
     {
-        if (actual.Count != expected.Count) return false;
+        if (actual.Count != expected.Count)
+            return false;
         for (int i = 0; i < actual.Count; i++)
         {
             if (!typeof(T).IsValueType)
             {
-                if (!ReferenceEquals(actual[i], expected[i])) return false;
+                if (!ReferenceEquals(actual[i], expected[i]))
+                    return false;
             }
             else
             {
                 // Custom equality can ignore state (and floating-point equality hides
                 // signed zero). Require exact bytes, or conservatively report unknown.
-                if (RuntimeHelpers.IsReferenceOrContainsReferences<T>()) return false;
+                if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+                    return false;
                 T left = actual[i];
                 T right = expected[i];
-                ReadOnlySpan<byte> leftBytes = MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<T, byte>(ref left), Unsafe.SizeOf<T>());
-                ReadOnlySpan<byte> rightBytes = MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<T, byte>(ref right), Unsafe.SizeOf<T>());
-                if (!leftBytes.SequenceEqual(rightBytes)) return false;
+                ReadOnlySpan<byte> leftBytes = MemoryMarshal.CreateReadOnlySpan(
+                    ref Unsafe.As<T, byte>(ref left),
+                    Unsafe.SizeOf<T>()
+                );
+                ReadOnlySpan<byte> rightBytes = MemoryMarshal.CreateReadOnlySpan(
+                    ref Unsafe.As<T, byte>(ref right),
+                    Unsafe.SizeOf<T>()
+                );
+                if (!leftBytes.SequenceEqual(rightBytes))
+                    return false;
             }
         }
         return true;
@@ -175,7 +200,8 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
         if (list is not IList<T> list2)
         {
             throw new InvalidOperationException(
-                $"Property {PropertyPath} is not a list on type {obj.GetType().FullName}.");
+                $"Property {PropertyPath} is not a list on type {obj.GetType().FullName}."
+            );
         }
 
         return list2;
@@ -189,16 +215,20 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
         {
             return owner is EngineObject
                 ? throw new InvalidOperationException(
-                    $"Engine property {PropertyPath} not found on type {owner.GetType().FullName}.")
+                    $"Engine property {PropertyPath} not found on type {owner.GetType().FullName}."
+                )
                 : null;
         }
 
         // A value-only property that holds its object's list, like GraphModel.Nodes, changes that list.
-        if (engineProperty is not IListProperty<T>
-            && (engineProperty is IExpressionProperty || engineProperty.Value is not IList<T>))
+        if (
+            engineProperty is not IListProperty<T>
+            && (engineProperty is IExpressionProperty || engineProperty.Value is not IList<T>)
+        )
         {
             throw new InvalidOperationException(
-                $"Engine property {PropertyPath} is not a list on type {owner.GetType().FullName}.");
+                $"Engine property {PropertyPath} is not a list on type {owner.GetType().FullName}."
+            );
         }
 
         return engineProperty;
@@ -216,12 +246,15 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
             return;
         }
 
-        if (FindListProperty(Object, name) is not { } engineProperty) return;
+        if (FindListProperty(Object, name) is not { } engineProperty)
+            return;
         if (engineProperty is IListProperty<T> listProperty)
         {
-            ExecuteWithFailureState(listProperty, revert, revert
-                ? () => RevertToEngineProperty(listProperty)
-                : () => ApplyToEngineProperty(listProperty));
+            ExecuteWithFailureState(
+                listProperty,
+                revert,
+                revert ? () => RevertToEngineProperty(listProperty) : () => ApplyToEngineProperty(listProperty)
+            );
             return;
         }
 

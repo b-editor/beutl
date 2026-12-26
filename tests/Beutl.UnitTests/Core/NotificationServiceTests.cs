@@ -52,10 +52,9 @@ public sealed class NotificationServiceTests
     [TestCase(true)]
     public void Dispatch_WhenShowFailedThrows_DoesNotThrow(bool handlerThrows)
     {
-        var notification = new Notification(
-            "Title",
-            "Message",
-            OnShowFailed: () => throw new InvalidOperationException());
+        var notification = new Notification("Title", "Message", OnShowFailed: () =>
+            throw new InvalidOperationException()
+        );
         INotificationServiceHandler? handler = handlerThrows
             ? new DelegateNotificationHandler(_ => throw new InvalidOperationException())
             : null;
@@ -117,7 +116,8 @@ public sealed class NotificationServiceTests
 
         await Task.WhenAll(
             Task.Run(() => firstService.ShowError("first", "message")),
-            Task.Run(() => secondService.Show(notice)));
+            Task.Run(() => secondService.Show(notice))
+        );
 
         Assert.Multiple(() =>
         {
@@ -128,8 +128,7 @@ public sealed class NotificationServiceTests
         });
     }
 
-    private sealed class DelegateNotificationHandler(Action<Notification> show)
-        : INotificationServiceHandler
+    private sealed class DelegateNotificationHandler(Action<Notification> show) : INotificationServiceHandler
     {
         public void Show(Notification notification)
         {
@@ -139,18 +138,14 @@ public sealed class NotificationServiceTests
 
     private sealed class CaptureLoggerFactory(ILogger logger) : ILoggerFactory
     {
-        public void AddProvider(ILoggerProvider provider)
-        {
-        }
+        public void AddProvider(ILoggerProvider provider) { }
 
         public ILogger CreateLogger(string categoryName)
         {
             return logger;
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 
     private sealed class CaptureLogger : ILogger
@@ -171,8 +166,7 @@ public sealed class NotificationServiceTests
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-        }
+            Func<TState, Exception?, string> formatter
+        ) { }
     }
 }

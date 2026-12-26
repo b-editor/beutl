@@ -12,7 +12,8 @@ public sealed class RenderNodeRasterization : IDisposable
         {
             throw new ArgumentException(
                 "Rasterization bounds must be finite and have non-negative dimensions.",
-                nameof(bounds));
+                nameof(bounds)
+            );
         }
 
         if (!float.IsFinite(outputScale) || outputScale <= 0)
@@ -20,7 +21,8 @@ public sealed class RenderNodeRasterization : IDisposable
             throw new ArgumentOutOfRangeException(
                 nameof(outputScale),
                 outputScale,
-                "Rasterization output scale must be positive and finite.");
+                "Rasterization output scale must be positive and finite."
+            );
         }
 
         bool empty = bounds.Width == 0 || bounds.Height == 0;
@@ -28,7 +30,8 @@ public sealed class RenderNodeRasterization : IDisposable
         {
             throw new ArgumentException(
                 "An empty rasterization has no bitmap, while a non-empty rasterization requires one.",
-                nameof(bitmap));
+                nameof(bitmap)
+            );
         }
 
         Bounds = bounds;

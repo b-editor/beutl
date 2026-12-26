@@ -50,14 +50,21 @@ internal sealed partial class LoadedProjects
         {
             // Two projects of a window can have the same scene. The one that the window shows goes first.
             ProjectSession? active = window.ActiveSession.Value;
-            if (window.Sessions.OrderByDescending(session => ReferenceEquals(session, active))
-                    .FirstOrDefault(session => session.Project.Items.Any(IsWantedItem)) is { } session)
+            if (
+                window
+                    .Sessions.OrderByDescending(session => ReferenceEquals(session, active))
+                    .FirstOrDefault(session => session.Project.Items.Any(IsWantedItem)) is
+                { } session
+            )
             {
                 return (window, session.FilePath);
             }
 
-            if (window.Services.SelectMany(static services => services.Editors.TabItems)
-                .Any(tab => IsWantedItem(tab.Context.Value?.Object)))
+            if (
+                window
+                    .Services.SelectMany(static services => services.Editors.TabItems)
+                    .Any(tab => IsWantedItem(tab.Context.Value?.Object))
+            )
             {
                 return (window, null);
             }
@@ -66,9 +73,11 @@ internal sealed partial class LoadedProjects
         foreach (ProjectFileReservation reservation in GetFilesOfOthers(asking))
         {
             // A transition that has closed its project opens it again, mostly with the same files.
-            if (reservation.ClosedProject is { } closed
+            if (
+                reservation.ClosedProject is { } closed
                     ? closed.Items.Any(IsWantedItem)
-                    : ReadItemFiles(reservation.File).Any(IsWanted))
+                    : ReadItemFiles(reservation.File).Any(IsWanted)
+            )
             {
                 return (reservation.Registry, reservation.File);
             }
@@ -98,20 +107,27 @@ internal sealed partial class LoadedProjects
         JsonArray items;
         try
         {
-            using FileStream stream = new(projectFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using FileStream stream = new(
+                projectFile,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete
+            );
             if ((JsonNode.Parse(stream) as JsonObject)?["items"] is not JsonArray array)
                 return [];
 
             items = array;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
         {
             _logger.LogInformation(ex, "Could not read what is in a project on its way. File: {File}", projectFile);
             return [];
         }
 
         Uri projectUri = UriHelper.CreateFromPath(projectFile);
-        return items.OfType<JsonValue>()
+        return items
+            .OfType<JsonValue>()
             .Select(item => item.TryGetValue(out string? reference) ? reference : null)
             .Select(reference => TryResolve(reference, projectUri))
             .OfType<string>();
@@ -120,7 +136,9 @@ internal sealed partial class LoadedProjects
         {
             try
             {
-                return UriHelper.ResolvePersistedReference(reference, projectUri) is { IsFile: true } uri ? uri.LocalPath : null;
+                return UriHelper.ResolvePersistedReference(reference, projectUri) is { IsFile: true } uri
+                    ? uri.LocalPath
+                    : null;
             }
             catch (JsonException)
             {

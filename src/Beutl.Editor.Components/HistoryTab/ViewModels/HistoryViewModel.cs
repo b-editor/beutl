@@ -46,14 +46,17 @@ public sealed class HistoryViewModel : IToolContext
         _currentIndex = new ReactivePropertySlim<int>(initialCurrentIndex);
         CurrentIndex = _currentIndex;
 
-        _historyManager.StateChanged
-            .Subscribe(
+        _historyManager
+            .StateChanged.Subscribe(
                 _ => DispatchToUI(SyncCurrentIndex),
                 ex =>
                 {
                     _logger.LogError(ex, "HistoryManager.StateChanged stream errored; UI sync stopped");
-                    _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.History, Strings.History_OperationFailed);
-                })
+                    _editorContext
+                        .GetRequiredService<INotificationService>()
+                        .ShowError(Strings.History, Strings.History_OperationFailed);
+                }
+            )
             .DisposeWith(_disposables);
 
         // Re-sync once to cover a change made between SubscribeEntries and the StateChanged subscription.
@@ -100,9 +103,7 @@ public sealed class HistoryViewModel : IToolContext
         // History is editor-session state and is not persisted across loads.
     }
 
-    public void WriteToJson(JsonObject json)
-    {
-    }
+    public void WriteToJson(JsonObject json) { }
 
     private void OnManagerEntriesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -130,7 +131,11 @@ public sealed class HistoryViewModel : IToolContext
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to apply HistoryManager.Entries change ({Action}); falling back to full resync", e.Action);
+            _logger.LogError(
+                ex,
+                "Failed to apply HistoryManager.Entries change ({Action}); falling back to full resync",
+                e.Action
+            );
             ResyncEntries();
         }
 

@@ -38,10 +38,9 @@ public class MFDecoderInfoTests
     [TestCase("clip.mov", true)]
     [TestCase("document.xyz", false)]
     [TestCase("noextension", false)]
-    public void IsSupported_MatchesByExtensionCaseInsensitively(string file, bool expected)
-        => Assert.That(CreateDecoderInfo().IsSupported(file), Is.EqualTo(expected));
+    public void IsSupported_MatchesByExtensionCaseInsensitively(string file, bool expected) =>
+        Assert.That(CreateDecoderInfo().IsSupported(file), Is.EqualTo(expected));
 
     [Test]
-    public void Name_IsNotEmpty()
-        => Assert.That(CreateDecoderInfo().Name, Is.Not.Empty);
+    public void Name_IsNotEmpty() => Assert.That(CreateDecoderInfo().Name, Is.Not.Empty);
 }

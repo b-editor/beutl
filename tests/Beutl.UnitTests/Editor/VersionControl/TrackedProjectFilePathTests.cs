@@ -27,12 +27,8 @@ public sealed class TrackedProjectFilePathTests
         {
             Directory.Delete(_root, recursive: true);
         }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     [Test]
@@ -46,7 +42,8 @@ public sealed class TrackedProjectFilePathTests
 
         string tracked = GitCliVersionControlService.GetRepositoryRelativeProjectFilePath(
             new RepositoryInfo(_root, _root),
-            link);
+            link
+        );
 
         Assert.That(tracked, Is.EqualTo("project.bep"));
     }
@@ -64,7 +61,8 @@ public sealed class TrackedProjectFilePathTests
         // is sub/project.bep even when the project was opened through the alias.
         string tracked = GitCliVersionControlService.GetRepositoryRelativeProjectFilePath(
             new RepositoryInfo(_root, _root),
-            Path.Combine(_root, "alias", "project.bep"));
+            Path.Combine(_root, "alias", "project.bep")
+        );
 
         Assert.That(tracked, Is.EqualTo("sub/project.bep"));
     }
@@ -83,7 +81,8 @@ public sealed class TrackedProjectFilePathTests
 
             string tracked = GitCliVersionControlService.GetRepositoryRelativeProjectFilePath(
                 new RepositoryInfo(_root, _root),
-                Path.Combine(aliasRoot, "project.bep"));
+                Path.Combine(aliasRoot, "project.bep")
+            );
 
             Assert.That(tracked, Is.EqualTo("project.bep"));
         }
@@ -106,7 +105,8 @@ public sealed class TrackedProjectFilePathTests
 
         string tracked = GitCliVersionControlService.GetRepositoryRelativeProjectFilePath(
             new RepositoryInfo(_root, _root),
-            variant);
+            variant
+        );
 
         Assert.That(tracked, Is.EqualTo("project.bep"));
     }
@@ -125,7 +125,8 @@ public sealed class TrackedProjectFilePathTests
 
         string tracked = GitCliVersionControlService.GetRepositoryRelativeProjectFilePath(
             new RepositoryInfo(_root, _root),
-            requested);
+            requested
+        );
 
         Assert.That(tracked, Is.EqualTo("project.bep"));
     }
@@ -145,7 +146,8 @@ public sealed class TrackedProjectFilePathTests
             // The entry itself lives outside the root, so Git can only be tracking its target.
             string tracked = GitCliVersionControlService.GetRepositoryRelativeProjectFilePath(
                 new RepositoryInfo(_root, _root),
-                link);
+                link
+            );
 
             Assert.That(tracked, Is.EqualTo("project.bep"));
         }
@@ -176,14 +178,13 @@ public sealed class TrackedProjectFilePathTests
                 _ = Directory.EnumerateFileSystemEntries(locked).Any();
                 Assert.Ignore("Directory listing was not denied; the test needs an unprivileged user.");
             }
-            catch (UnauthorizedAccessException)
-            {
-            }
+            catch (UnauthorizedAccessException) { }
 
             // A traverse-only parent cannot be listed for spelling, so the caller's name is kept.
             string tracked = GitCliVersionControlService.GetRepositoryRelativeProjectFilePath(
                 new RepositoryInfo(_root, _root),
-                projectFile);
+                projectFile
+            );
 
             Assert.That(tracked, Is.EqualTo("locked/project.bep"));
         }
@@ -203,7 +204,8 @@ public sealed class TrackedProjectFilePathTests
 
         string tracked = GitCliVersionControlService.GetRepositoryRelativeProjectFilePath(
             new RepositoryInfo(_root, projectRoot),
-            projectFile);
+            projectFile
+        );
 
         Assert.That(tracked, Is.EqualTo("nested/project.bep"));
     }

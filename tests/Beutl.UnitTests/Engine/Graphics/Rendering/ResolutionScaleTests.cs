@@ -48,7 +48,8 @@ public class ResolutionScaleTests
     {
         float w = RenderScaleUtilities.ResolveWorkingScale(
             Enumerable.Repeat(EffectiveScale.Unbounded, vectorInputs).ToArray(),
-            outputScale);
+            outputScale
+        );
         Assert.That(w, Is.EqualTo(outputScale));
     }
 
@@ -64,7 +65,8 @@ public class ResolutionScaleTests
     {
         float w = RenderScaleUtilities.ResolveWorkingScale(
             [EffectiveScale.At(0.5f), EffectiveScale.At(2.0f), EffectiveScale.Unbounded],
-            outputScale: 1.0f);
+            outputScale: 1.0f
+        );
         Assert.That(w, Is.EqualTo(2.0f));
     }
 
@@ -74,7 +76,8 @@ public class ResolutionScaleTests
         float w = RenderScaleUtilities.ResolveWorkingScale(
             [EffectiveScale.At(4.0f)],
             outputScale: 1.0f,
-            maxWorkingScale: 2.0f);
+            maxWorkingScale: 2.0f
+        );
         Assert.That(w, Is.EqualTo(2.0f));
     }
 
@@ -88,7 +91,8 @@ public class ResolutionScaleTests
     {
         float w = RenderScaleUtilities.ResolveWorkingScale(
             [EffectiveScale.At(bitmapDensity), EffectiveScale.Unbounded],
-            outputScale: 1.0f);
+            outputScale: 1.0f
+        );
         Assert.That(w, Is.EqualTo(expected));
     }
 
@@ -99,15 +103,19 @@ public class ResolutionScaleTests
     {
         float wWithVector = RenderScaleUtilities.ResolveWorkingScale(
             [EffectiveScale.At(8f), EffectiveScale.At(1f), EffectiveScale.Unbounded],
-            outputScale: 1f);
-        Assert.That(wWithVector, Is.EqualTo(8f),
-            "one small At(8) sibling lifts the whole boundary to w == 8");
+            outputScale: 1f
+        );
+        Assert.That(wWithVector, Is.EqualTo(8f), "one small At(8) sibling lifts the whole boundary to w == 8");
 
         float wDenseBesideVector = RenderScaleUtilities.ResolveWorkingScale(
             [EffectiveScale.At(8f), EffectiveScale.Unbounded],
-            outputScale: 1f);
-        Assert.That(wDenseBesideVector, Is.EqualTo(8f),
-            "the lone At(8) sibling forces w == 8 for the vector content too");
+            outputScale: 1f
+        );
+        Assert.That(
+            wDenseBesideVector,
+            Is.EqualTo(8f),
+            "the lone At(8) sibling forces w == 8 for the vector content too"
+        );
     }
 
     // --- PIN: supply-driven model's intentional non-speedup on source-heavy reduced-scale preview ---
@@ -121,11 +129,18 @@ public class ResolutionScaleTests
         float w = RenderScaleUtilities.ResolveWorkingScale(
             [EffectiveScale.At(4f)],
             outputScale: 0.5f,
-            maxWorkingScale: WorkingScaleCeiling.Preview(0.5f));
-        Assert.That(WorkingScaleCeiling.Preview(0.5f), Is.EqualTo(halfPreviewCeiling).Within(1e-6),
-            "Half preview ceiling must be 2 * s_out == 1.0");
-        Assert.That(w, Is.EqualTo(1.0f),
-            "a high-density source under an effect in Half preview runs at w == 1.0, not the reduced 0.5 ideal");
+            maxWorkingScale: WorkingScaleCeiling.Preview(0.5f)
+        );
+        Assert.That(
+            WorkingScaleCeiling.Preview(0.5f),
+            Is.EqualTo(halfPreviewCeiling).Within(1e-6),
+            "Half preview ceiling must be 2 * s_out == 1.0"
+        );
+        Assert.That(
+            w,
+            Is.EqualTo(1.0f),
+            "a high-density source under an effect in Half preview runs at w == 1.0, not the reduced 0.5 ideal"
+        );
     }
 
     // --- Buffer-budget backstop (GPU-texture limit) ---
@@ -190,7 +205,8 @@ public class ResolutionScaleTests
         {
             Assert.That(
                 () => DeviceGridAlignment.ResolveLocalDensity(canvas),
-                Throws.TypeOf<NotSupportedException>().With.Message.Contains("perspective"));
+                Throws.TypeOf<NotSupportedException>().With.Message.Contains("perspective")
+            );
         }
     }
 
@@ -206,20 +222,23 @@ public class ResolutionScaleTests
         {
             Assert.That(
                 BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(bounds, 2f),
-                Is.GreaterThan(0f));
+                Is.GreaterThan(0f)
+            );
             Assert.That(
                 BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToRasterApron(bounds, 2f),
-                Is.GreaterThan(0f));
+                Is.GreaterThan(0f)
+            );
         });
     }
 
     [Test]
     public void ClampBudget_NeverIncreasesScale_AndGuardsNonFinite()
     {
-        Assert.That(BufferDimensionBudget.EngineCeiling.ClampWorkingScale(new Rect(0, 0, 100, 100), 3.0f),
-            Is.EqualTo(3.0f));
-        Assert.That(BufferDimensionBudget.EngineCeiling.ClampWorkingScale(new Rect(0, 0, 100, 100), float.NaN),
-            Is.NaN);
+        Assert.That(
+            BufferDimensionBudget.EngineCeiling.ClampWorkingScale(new Rect(0, 0, 100, 100), 3.0f),
+            Is.EqualTo(3.0f)
+        );
+        Assert.That(BufferDimensionBudget.EngineCeiling.ClampWorkingScale(new Rect(0, 0, 100, 100), float.NaN), Is.NaN);
     }
 
     // --- ResolveWorkingScale defensive guard (degenerate output scale) ----------------------------------
@@ -285,12 +304,15 @@ public class ResolutionScaleTests
     public void RenderNodeRenderer_SanitizesDegenerateOutputScaleToOne(float bad)
     {
         using var node = new ContainerRenderNode();
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = bad,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = bad,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
         Assert.That(renderer.DefaultRequest.OutputScale, Is.EqualTo(1f));
     }
 
@@ -300,18 +322,22 @@ public class ResolutionScaleTests
     public void RenderNodeRenderer_DegenerateMaxWorkingScale_IsTreatedAsNoCeiling(float bad)
     {
         using var node = new ContainerRenderNode();
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = 1,
-            MaxWorkingScale = bad,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = 1,
+                MaxWorkingScale = bad,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
         Assert.That(renderer.DefaultRequest.MaxWorkingScale, Is.EqualTo(float.PositiveInfinity));
         float w = RenderScaleUtilities.ResolveWorkingScale(
             [EffectiveScale.At(3f)],
             1f,
-            renderer.DefaultRequest.MaxWorkingScale);
+            renderer.DefaultRequest.MaxWorkingScale
+        );
         Assert.That(w, Is.EqualTo(3f));
     }
 
@@ -321,14 +347,26 @@ public class ResolutionScaleTests
     public void DeviceBufferSize_MatchesCreateTargetFormula()
     {
         // EffectItem custom effects size local buffers from dimensions, not from rounded global edges.
-        Assert.That(CustomFilterEffectContext.DeviceBufferSize(new Rect(0, 0, 100.7f, 50.2f), 1f),
-            Is.EqualTo((101, 51)), "unit density includes the partly covered right and bottom pixels");
-        Assert.That(CustomFilterEffectContext.DeviceBufferSize(new Rect(0, 0, 100.0f, 50.0f), 2f),
-            Is.EqualTo((200, 100)), "integral bounds * w stays integral");
-        Assert.That(CustomFilterEffectContext.DeviceBufferSize(new Rect(0, 0, 100.3f, 50.1f), 2f),
-            Is.EqualTo((201, 101)), "fractional bounds * w ceils up");
-        Assert.That(CustomFilterEffectContext.DeviceBufferSize(new Rect(10.25f, 20.25f, 8, 6), 2f),
-            Is.EqualTo((16, 12)), "fractional origins do not affect a local buffer's dimensions");
+        Assert.That(
+            CustomFilterEffectContext.DeviceBufferSize(new Rect(0, 0, 100.7f, 50.2f), 1f),
+            Is.EqualTo((101, 51)),
+            "unit density includes the partly covered right and bottom pixels"
+        );
+        Assert.That(
+            CustomFilterEffectContext.DeviceBufferSize(new Rect(0, 0, 100.0f, 50.0f), 2f),
+            Is.EqualTo((200, 100)),
+            "integral bounds * w stays integral"
+        );
+        Assert.That(
+            CustomFilterEffectContext.DeviceBufferSize(new Rect(0, 0, 100.3f, 50.1f), 2f),
+            Is.EqualTo((201, 101)),
+            "fractional bounds * w ceils up"
+        );
+        Assert.That(
+            CustomFilterEffectContext.DeviceBufferSize(new Rect(10.25f, 20.25f, 8, 6), 2f),
+            Is.EqualTo((16, 12)),
+            "fractional origins do not affect a local buffer's dimensions"
+        );
     }
 
     // --- Flatten nodes own no buffer and re-rasterize at any scale: must report Unbounded supply ---------
@@ -340,16 +378,22 @@ public class ResolutionScaleTests
         // Unbounded supply density; a wrongly-concrete value would inflate the upstream working scale.
         using var node = new LayerRenderNode(new Rect(0, 0, 100, 100));
 
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
         RenderNodeMeasurement measurement = renderer.Measure();
 
         Assert.That(measurement.HasFragments, Is.True);
-        Assert.That(measurement.EffectiveScale.IsUnbounded, Is.True,
-            "LayerRenderNode replays at the eventual target density, so it reports Unbounded.");
+        Assert.That(
+            measurement.EffectiveScale.IsUnbounded,
+            Is.True,
+            "LayerRenderNode replays at the eventual target density, so it reports Unbounded."
+        );
     }
 
     // --- Pass-through input boundary: EffectiveScale must survive request-local facade remapping ----------
@@ -359,17 +403,20 @@ public class ResolutionScaleTests
     {
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.MeasureThrough(
             new PassThroughRenderNode(),
-            EffectiveScale.At(0.5f));
+            EffectiveScale.At(0.5f)
+        );
 
         Assert.That(measurement.HasFragments, Is.True);
-        Assert.That(measurement.EffectiveScale.IsUnbounded, Is.False,
-            "the pass-through facade must not collapse a concrete supply density to Unbounded");
+        Assert.That(
+            measurement.EffectiveScale.IsUnbounded,
+            Is.False,
+            "the pass-through facade must not collapse a concrete supply density to Unbounded"
+        );
         Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(0.5f));
     }
 
     private sealed class PassThroughRenderNode : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => context.PassThrough();
+        public override void Process(RenderNodeContext context) => context.PassThrough();
     }
 }

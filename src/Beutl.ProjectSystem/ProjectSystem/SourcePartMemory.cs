@@ -18,15 +18,17 @@ internal sealed class SourcePartMemory
 
     // By the full path of the source file, which is compared as the file system compares names.
     private static readonly StringComparer s_paths =
-        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
 
     private readonly Dictionary<string, HashSet<string>> _parts = new(s_paths);
     private readonly Dictionary<string, JsonNode> _readings = new(s_paths);
 
     public IReadOnlyCollection<string> Paths => _parts.Keys;
 
-    public bool Contains(string path, string part)
-        => _parts.TryGetValue(Path.GetFullPath(path), out HashSet<string>? parts) && parts.Contains(part);
+    public bool Contains(string path, string part) =>
+        _parts.TryGetValue(Path.GetFullPath(path), out HashSet<string>? parts) && parts.Contains(part);
 
     public void Add(string path, string part)
     {
@@ -105,8 +107,12 @@ internal sealed class SourcePartMemory
     // Keeps only what is remembered of the files below a folder, for a copy of a project that must not name the files of this machine.
     public void KeepOnlyBelow(string folder)
     {
-        foreach (string path in _parts.Keys.Union(_readings.Keys, s_paths)
-                     .Where(path => !FilePathComparison.IsSameOrDescendant(folder, path)).ToArray())
+        foreach (
+            string path in _parts
+                .Keys.Union(_readings.Keys, s_paths)
+                .Where(path => !FilePathComparison.IsSameOrDescendant(folder, path))
+                .ToArray()
+        )
         {
             _parts.Remove(path);
             _readings.Remove(path);
@@ -141,8 +147,12 @@ internal sealed class SourcePartMemory
     {
         if (_parts.Count > 0)
         {
-            context.SetValue(SceneProperty, ByReference(_parts, context.BaseUri,
-                parts => new JsonArray([.. parts.Order(StringComparer.Ordinal).Select(part => (JsonNode?)JsonValue.Create(part))])));
+            context.SetValue(
+                SceneProperty,
+                ByReference(_parts, context.BaseUri, parts => new JsonArray([
+                    .. parts.Order(StringComparer.Ordinal).Select(part => (JsonNode?)JsonValue.Create(part)),
+                ]))
+            );
         }
 
         if (_readings.Count > 0)
@@ -154,9 +164,11 @@ internal sealed class SourcePartMemory
     private static JsonObject ByReference<T>(Dictionary<string, T> byPath, Uri? baseUri, Func<T, JsonNode> write)
     {
         var json = new JsonObject();
-        foreach ((string reference, T value) in byPath
-                     .Select(pair => (Reference: ToReference(pair.Key, baseUri), pair.Value))
-                     .OrderBy(pair => pair.Reference, StringComparer.Ordinal))
+        foreach (
+            (string reference, T value) in byPath
+                .Select(pair => (Reference: ToReference(pair.Key, baseUri), pair.Value))
+                .OrderBy(pair => pair.Reference, StringComparer.Ordinal)
+        )
         {
             json[reference] = write(value);
         }
@@ -196,7 +208,10 @@ internal sealed class SourcePartMemory
     }
 
     // The entries of a property whose keys are references of files, with the path that each names.
-    private static IEnumerable<(string Path, JsonNode? Value)> Entries(ICoreSerializationContext context, string property)
+    private static IEnumerable<(string Path, JsonNode? Value)> Entries(
+        ICoreSerializationContext context,
+        string property
+    )
     {
         if (context.GetValue<JsonNode>(property) is not JsonObject json)
         {
@@ -222,6 +237,6 @@ internal sealed class SourcePartMemory
         }
     }
 
-    private static string ToReference(string path, Uri? baseUri)
-        => UriHelper.ToPersistedReference(UriHelper.ToSerializedUri(UriHelper.CreateFromPath(path), baseUri));
+    private static string ToReference(string path, Uri? baseUri) =>
+        UriHelper.ToPersistedReference(UriHelper.ToSerializedUri(UriHelper.CreateFromPath(path), baseUri));
 }

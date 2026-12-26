@@ -23,8 +23,14 @@ public sealed class StartupNoticesOfSeveralWindowsTests
     public async Task The_notices_come_once_in_the_window_that_opens_first(bool oldestFirst)
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        using var made = new MainWindows(windows.App, lifetime: null, static () => new MacWindow(), static _ => Disposable.Empty);
-        Window oldest = made.CreateWindow(windows.First), newest = made.CreateWindow(windows.Second);
+        using var made = new MainWindows(
+            windows.App,
+            lifetime: null,
+            static () => new MacWindow(),
+            static _ => Disposable.Empty
+        );
+        Window oldest = made.CreateWindow(windows.First),
+            newest = made.CreateWindow(windows.Second);
         (Window first, Window second) = oldestFirst ? (oldest, newest) : (newest, oldest);
         using var notifications = new NotificationCapture(TestShell.Notifications);
         using IDisposable start = StartAfterAnUpdate(TestShell.Configuration);
@@ -58,22 +64,31 @@ public sealed class StartupNoticesOfSeveralWindowsTests
         }
 
         // Among the notifications of the application, or on the windows themselves.
-        int Count(string title)
-            => notifications.All.Count(notification => notification.Title == title)
-               + new[] { first, second }.Select(window => window.Content).OfType<MainView>()
-                   .SelectMany(view => view.NotificationPanel.Children.Concat(view.HiddenNotificationPanel.Children))
-                   .OfType<FAInfoBar>().Count(bar => bar.Title == title);
+        int Count(string title) =>
+            notifications.All.Count(notification => notification.Title == title)
+            + new[] { first, second }
+                .Select(window => window.Content)
+                .OfType<MainView>()
+                .SelectMany(view => view.NotificationPanel.Children.Concat(view.HiddenNotificationPanel.Children))
+                .OfType<FAInfoBar>()
+                .Count(bar => bar.Title == title);
     }
 
-    private static IEnumerable<FAContentDialog> Dialogs(Window window)
-        => window.GetVisualDescendants().OfType<FAContentDialog>();
+    private static IEnumerable<FAContentDialog> Dialogs(Window window) =>
+        window.GetVisualDescendants().OfType<FAContentDialog>();
 
     // With a preview as the version used last, and no answer to the question about telemetry.
     private static IDisposable StartAfterAnUpdate(GlobalConfiguration configuration)
     {
         string version = configuration.LastStartedVersion;
         TelemetryConfig telemetry = configuration.TelemetryConfig;
-        IProperty<bool?>[] consents = [telemetry.Beutl_Logging, telemetry.Beutl_Application, telemetry.Beutl_PackageManagement, telemetry.Beutl_Api_Client];
+        IProperty<bool?>[] consents =
+        [
+            telemetry.Beutl_Logging,
+            telemetry.Beutl_Application,
+            telemetry.Beutl_PackageManagement,
+            telemetry.Beutl_Api_Client,
+        ];
         bool?[] before = [.. consents.Select(consent => consent.Value)];
         SetLastStartedVersion(configuration, "1.0.0-preview.1");
         foreach (IProperty<bool?> consent in consents)

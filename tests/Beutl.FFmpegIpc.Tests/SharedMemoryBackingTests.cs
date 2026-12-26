@@ -176,11 +176,7 @@ public class SharedMemoryBackingTests
         public static async Task<OwnerProcess> StartAsync(string name)
         {
             string readyPath = Path.Combine(Path.GetTempPath(), $"beutl-shm-owner-{Guid.NewGuid():N}.ready");
-            var start = new ProcessStartInfo("dotnet")
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
+            var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
             start.ArgumentList.Add("exec");
             start.ArgumentList.Add(typeof(TestWorkerProgram).Assembly.Location);
             start.ArgumentList.Add(TestWorkerProgram.SharedMemoryOwnerArgument);
@@ -188,11 +184,16 @@ public class SharedMemoryBackingTests
             start.ArgumentList.Add(Capacity.ToString());
             start.ArgumentList.Add(readyPath);
 
-            var owner = new OwnerProcess(Process.Start(start) ?? throw new InvalidOperationException("The owner did not start."));
+            var owner = new OwnerProcess(
+                Process.Start(start) ?? throw new InvalidOperationException("The owner did not start.")
+            );
             try
             {
                 await PipeTestHelpers.WaitUntil(
-                    () => File.Exists(readyPath) || owner._process.HasExited, s_timeout, "the second process to create its buffer");
+                    () => File.Exists(readyPath) || owner._process.HasExited,
+                    s_timeout,
+                    "the second process to create its buffer"
+                );
                 if (!File.Exists(readyPath))
                     Assert.Fail("The second process ended before it created its buffer. " + owner.Output);
 
@@ -233,9 +234,7 @@ public class SharedMemoryBackingTests
                 if (!_process.HasExited)
                     _process.Kill();
             }
-            catch (InvalidOperationException)
-            {
-            }
+            catch (InvalidOperationException) { }
 
             _process.Dispose();
         }

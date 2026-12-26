@@ -14,7 +14,8 @@ public sealed partial class GradientStop : EngineObject
         ScanProperties<GradientStop>();
     }
 
-    public GradientStop(Color color, float offset) : this()
+    public GradientStop(Color color, float offset)
+        : this()
     {
         Color.Value = color;
         Offset.Value = offset;

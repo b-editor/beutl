@@ -34,13 +34,14 @@ public sealed class EncoderOptionsQueryMetadataTests
         };
         byte* Utf8(string? value)
         {
-            if (value == null) return null;
+            if (value == null)
+                return null;
             nint pointer = Marshal.StringToCoTaskMemUTF8(value);
             strings.Add(pointer);
             return (byte*)pointer;
         }
-        AVOption Option(string? name, AVOptionType type, double min, double max, string? unit = null)
-            => new()
+        AVOption Option(string? name, AVOptionType type, double min, double max, string? unit = null) =>
+            new()
             {
                 name = Utf8(name),
                 help = Utf8("説明"),
@@ -69,19 +70,35 @@ public sealed class EncoderOptionsQueryMetadataTests
             options[10] = Option(null, AVOptionType.AV_OPT_TYPE_INT, 0, 1);
             context->priv_data = options;
             vectors.avcodec_alloc_context3 = _ => context;
-            vectors.avcodec_free_context = pointer => { releasedContexts++; *pointer = null; };
-            vectors.av_opt_next = (_, previous) => previous == null ? options : previous < options + 10 ? previous + 1 : null;
+            vectors.avcodec_free_context = pointer =>
+            {
+                releasedContexts++;
+                *pointer = null;
+            };
+            vectors.av_opt_next = (_, previous) =>
+                previous == null ? options
+                : previous < options + 10 ? previous + 1
+                : null;
             vectors.av_opt_get = (void* obj, string name, int flags, byte** value) =>
             {
-                *value = defaults.TryGetValue(name, out string? text) ? (byte*)Marshal.StringToCoTaskMemUTF8(text) : null;
+                *value = defaults.TryGetValue(name, out string? text)
+                    ? (byte*)Marshal.StringToCoTaskMemUTF8(text)
+                    : null;
                 return *value != null ? 0 : -22;
             };
-            vectors.av_free = pointer => { releasedValues++; Marshal.FreeCoTaskMem((nint)pointer); };
+            vectors.av_free = pointer =>
+            {
+                releasedValues++;
+                Marshal.FreeCoTaskMem((nint)pointer);
+            };
 
             var codec = new MediaCodec(nint.Zero);
             EncoderOptionInfo[] result = EncoderOptionsQuery.GetOptions(codec, AVPixelFormat.AV_PIX_FMT_YUV420P10LE);
             Assert.That(context->pix_fmt, Is.EqualTo(AVPixelFormat.AV_PIX_FMT_YUV420P10LE));
-            Assert.That(result.Select(o => o.Name), Is.EqualTo(new[] { "quality", "deadline", "profile", "ratio", "enabled", "flags" }));
+            Assert.That(
+                result.Select(o => o.Name),
+                Is.EqualTo(new[] { "quality", "deadline", "profile", "ratio", "enabled", "flags" })
+            );
             EncoderOptionInfo quality = result.Single(o => o.Name == "quality");
             Assert.That(quality.Kind, Is.EqualTo(EncoderOptionKind.Integer));
             Assert.That(quality.Description, Is.EqualTo("説明"));
@@ -105,12 +122,20 @@ public sealed class EncoderOptionsQueryMetadataTests
             Assert.That(releasedValues, Is.EqualTo(result.Length));
 
             defaults.Remove("quality");
-            Assert.That(EncoderOptionsQuery.GetOptions(codec, AVPixelFormat.AV_PIX_FMT_NONE).Single(o => o.Name == "quality").DefaultValue, Is.Null);
+            Assert.That(
+                EncoderOptionsQuery
+                    .GetOptions(codec, AVPixelFormat.AV_PIX_FMT_NONE)
+                    .Single(o => o.Name == "quality")
+                    .DefaultValue,
+                Is.Null
+            );
             context->priv_data = null;
             Assert.That(EncoderOptionsQuery.GetOptions(codec, AVPixelFormat.AV_PIX_FMT_NONE), Is.Empty);
             Assert.That(releasedContexts, Is.EqualTo(3));
             vectors.avcodec_alloc_context3 = _ => null;
-            Assert.Throws<OutOfMemoryException>(() => EncoderOptionsQuery.GetOptions(codec, AVPixelFormat.AV_PIX_FMT_NONE));
+            Assert.Throws<OutOfMemoryException>(() =>
+                EncoderOptionsQuery.GetOptions(codec, AVPixelFormat.AV_PIX_FMT_NONE)
+            );
         }
         finally
         {
@@ -119,7 +144,8 @@ public sealed class EncoderOptionsQueryMetadataTests
             vectors.av_opt_next = next;
             vectors.av_opt_get = get;
             vectors.av_free = free;
-            foreach (nint pointer in strings) Marshal.FreeCoTaskMem(pointer);
+            foreach (nint pointer in strings)
+                Marshal.FreeCoTaskMem(pointer);
             NativeMemory.Free(options);
             NativeMemory.Free(context);
         }

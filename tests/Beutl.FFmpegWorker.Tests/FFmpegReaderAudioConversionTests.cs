@@ -34,8 +34,10 @@ public sealed class FFmpegReaderAudioConversionTests
             using MediaFrame output = converter.ConvertFrame(input);
             AssertSamples(output, samples, sampleRate, markers);
             Assert.That(output.ChLayout.order, Is.EqualTo(layout.order));
-            Assert.That(FFmpegReader.GetChannelLayout(output.ChLayout), Is.EqualTo(positions
-                ? AudioChannelLayout.GetDefault(channels) : AudioChannelLayout.Discrete(channels)));
+            Assert.That(
+                FFmpegReader.GetChannelLayout(output.ChLayout),
+                Is.EqualTo(positions ? AudioChannelLayout.GetDefault(channels) : AudioChannelLayout.Discrete(channels))
+            );
         }
     }
 
@@ -47,16 +49,28 @@ public sealed class FFmpegReaderAudioConversionTests
         using var first = Frame(CustomLayout(order), 32, 48000, [1, 2, 3, 4, 5, 6]);
         AVChannelLayout outputLayout = FFmpegReader.GetOutputLayout(first.ChLayout);
         Assert.That(first.ChLayout.order, Is.EqualTo(AVChannelOrder.AV_CHANNEL_ORDER_CUSTOM));
-        Assert.That(first.ChLayout.u.map[0].id, Is.EqualTo(order switch
-        {
-            "native" => AVChannel.AV_CHAN_FRONT_LEFT,
-            "reversed" => AVChannel.AV_CHAN_FRONT_RIGHT,
-            _ => AVChannel.AV_CHAN_UNKNOWN
-        }), "normalization must not free or change the decoder's map");
-        Assert.That(outputLayout.order, Is.EqualTo(order == "native"
-            ? AVChannelOrder.AV_CHANNEL_ORDER_NATIVE : AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC));
-        Assert.That(FFmpegReader.GetChannelLayout(outputLayout), Is.EqualTo(order == "native"
-            ? AudioChannelLayout.Surround51 : AudioChannelLayout.Discrete(6)));
+        Assert.That(
+            first.ChLayout.u.map[0].id,
+            Is.EqualTo(
+                order switch
+                {
+                    "native" => AVChannel.AV_CHAN_FRONT_LEFT,
+                    "reversed" => AVChannel.AV_CHAN_FRONT_RIGHT,
+                    _ => AVChannel.AV_CHAN_UNKNOWN,
+                }
+            ),
+            "normalization must not free or change the decoder's map"
+        );
+        Assert.That(
+            outputLayout.order,
+            Is.EqualTo(
+                order == "native" ? AVChannelOrder.AV_CHANNEL_ORDER_NATIVE : AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC
+            )
+        );
+        Assert.That(
+            FFmpegReader.GetChannelLayout(outputLayout),
+            Is.EqualTo(order == "native" ? AudioChannelLayout.Surround51 : AudioChannelLayout.Discrete(6))
+        );
 
         using var converter = new FFmpegReader.AudioFrameConverter(48000, outputLayout);
         using (MediaFrame output = converter.ConvertFrame(first))
@@ -105,10 +119,17 @@ public sealed class FFmpegReaderAudioConversionTests
         {
             order = AVChannelOrder.AV_CHANNEL_ORDER_NATIVE,
             nb_channels = channels,
-            u = new AVChannelLayout_u { mask = mask }
+            u = new AVChannelLayout_u { mask = mask },
         };
-        Assert.That(FFmpegReader.GetChannelLayout(layout), Is.EqualTo(new AudioChannelLayout(channels, (AudioSpeakers)expected)));
-        Assert.That(FFmpegReader.GetOutputLayout(layout).u.mask, Is.EqualTo(mask), "swr must keep the original native layout");
+        Assert.That(
+            FFmpegReader.GetChannelLayout(layout),
+            Is.EqualTo(new AudioChannelLayout(channels, (AudioSpeakers)expected))
+        );
+        Assert.That(
+            FFmpegReader.GetOutputLayout(layout).u.mask,
+            Is.EqualTo(mask),
+            "swr must keep the original native layout"
+        );
     }
 
     [Test]
@@ -140,7 +161,10 @@ public sealed class FFmpegReaderAudioConversionTests
             AssertTones(audio, reader.AudioInfo.ChannelLayout);
             byte[] packed = new byte[length * 6 * sizeof(float) + 16];
             Array.Fill(packed, (byte)0xCD);
-            Assert.That(reader.ReadAudio(start, length, packed.AsSpan(0, packed.Length - 16), out AudioFrameInfo info), Is.True);
+            Assert.That(
+                reader.ReadAudio(start, length, packed.AsSpan(0, packed.Length - 16), out AudioFrameInfo info),
+                Is.True
+            );
             Assert.That(info.NumChannels, Is.EqualTo(6));
             Assert.That(info.NumSamples, Is.EqualTo(length));
             Assert.That(info.DataLength, Is.EqualTo(length * 6 * sizeof(float)));
@@ -176,17 +200,38 @@ public sealed class FFmpegReaderAudioConversionTests
     public void Handler_CarriesLayoutAndSizesSharedMemoryForSixChannels()
     {
         using var handler = new DecodingHandler();
-        OpenFileResponse opened = handler.HandleOpen(IpcMessage.Create(1, MessageType.OpenFile, new OpenFileRequest
-        {
-            FilePath = Fixture("surround51-tones.m4a"),
-            StreamsToLoad = (int)MediaMode.Audio
-        })).GetPayload<OpenFileResponse>()!;
+        OpenFileResponse opened = handler
+            .HandleOpen(
+                IpcMessage.Create(
+                    1,
+                    MessageType.OpenFile,
+                    new OpenFileRequest
+                    {
+                        FilePath = Fixture("surround51-tones.m4a"),
+                        StreamsToLoad = (int)MediaMode.Audio,
+                    }
+                )
+            )
+            .GetPayload<OpenFileResponse>()!;
         Assert.That(opened.AudioNumChannels, Is.EqualTo(6));
         Assert.That(opened.AudioSpeakerMask, Is.EqualTo((uint)AudioChannelLayout.Surround51.Speakers));
         // The answer says how large the buffer is, so that the host maps all of it at its first read and no read opens it again.
         Assert.That(opened.AudioBufferSize, Is.EqualTo((long)opened.AudioSampleRate * 6 * sizeof(float) + 64));
-        ReadAudioResponse Read(int length) => handler.HandleReadAudio(IpcMessage.Create(2, MessageType.ReadAudio,
-            new ReadAudioRequest { ReaderId = opened.ReaderId, Start = 0, Length = length })).GetPayload<ReadAudioResponse>()!;
+        ReadAudioResponse Read(int length) =>
+            handler
+                .HandleReadAudio(
+                    IpcMessage.Create(
+                        2,
+                        MessageType.ReadAudio,
+                        new ReadAudioRequest
+                        {
+                            ReaderId = opened.ReaderId,
+                            Start = 0,
+                            Length = length,
+                        }
+                    )
+                )
+                .GetPayload<ReadAudioResponse>()!;
 
         ReadAudioResponse response = Read(opened.AudioSampleRate);
         Assert.That(response.Success, Is.True, "one second of six-channel audio must fit the buffer created at open");
@@ -199,19 +244,25 @@ public sealed class FFmpegReaderAudioConversionTests
         using var audio = new AudioBuffer(response.SampleRate, 6, response.NumSamples);
         AudioConversion.Deinterleave(MemoryMarshal.Cast<byte, float>(bytes), audio);
         AssertTones(audio, new AudioChannelLayout(opened.AudioNumChannels, (AudioSpeakers)opened.AudioSpeakerMask));
-        Assert.That(Read(opened.AudioSampleRate + 1).Success, Is.False, "the per-read capacity check must also use six channels");
+        Assert.That(
+            Read(opened.AudioSampleRate + 1).Success,
+            Is.False,
+            "the per-read capacity check must also use six channels"
+        );
     }
 
     private static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
 
-    private static FFmpegReader Open(string name) => new(Fixture(name), new MediaOptions(MediaMode.Audio), new FFmpegDecodingSettings());
+    private static FFmpegReader Open(string name) =>
+        new(Fixture(name), new MediaOptions(MediaMode.Audio), new FFmpegDecodingSettings());
 
-    private static AVChannelLayout Layout(int channels, bool positions = true) => new()
-    {
-        order = positions ? AVChannelOrder.AV_CHANNEL_ORDER_NATIVE : AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC,
-        nb_channels = channels,
-        u = new AVChannelLayout_u { mask = positions ? (uint)AudioChannelLayout.GetDefault(channels).Speakers : 0 }
-    };
+    private static AVChannelLayout Layout(int channels, bool positions = true) =>
+        new()
+        {
+            order = positions ? AVChannelOrder.AV_CHANNEL_ORDER_NATIVE : AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC,
+            nb_channels = channels,
+            u = new AVChannelLayout_u { mask = positions ? (uint)AudioChannelLayout.GetDefault(channels).Speakers : 0 },
+        };
 
     private static unsafe AVChannelLayout CustomLayout(string order)
     {
@@ -232,13 +283,13 @@ public sealed class FFmpegReaderAudioConversionTests
             ChLayout = layout,
             SampleRate = rate,
             Format = (int)AVSampleFormat.AV_SAMPLE_FMT_FLTP,
-            NbSamples = samples
+            NbSamples = samples,
         };
         frame.AllocateBuffer();
         AVFrame* native = frame;
         for (int c = 0; c < markers.Length; c++)
-            for (int i = 0; i < samples; i++)
-                ((float*)native->extended_data[c])[i] = markers[c] + i / 16384f;
+        for (int i = 0; i < samples; i++)
+            ((float*)native->extended_data[c])[i] = markers[c] + i / 16384f;
         return frame;
     }
 
@@ -249,8 +300,12 @@ public sealed class FFmpegReaderAudioConversionTests
         Assert.That(output.Format, Is.EqualTo((int)AVSampleFormat.AV_SAMPLE_FMT_FLT));
         Assert.That(output.ChLayout.nb_channels, Is.EqualTo(markers.Length));
         for (int c = 0; c < markers.Length; c++)
-            Assert.That(Enumerable.Range(0, samples).Select(i => ((float*)output.Data[0])[i * markers.Length + c]).ToArray(),
-                Is.EqualTo(Enumerable.Range(0, samples).Select(i => markers[c] == 0 ? 0 : markers[c] + i / 16384f).ToArray()));
+            Assert.That(
+                Enumerable.Range(0, samples).Select(i => ((float*)output.Data[0])[i * markers.Length + c]).ToArray(),
+                Is.EqualTo(
+                    Enumerable.Range(0, samples).Select(i => markers[c] == 0 ? 0 : markers[c] + i / 16384f).ToArray()
+                )
+            );
     }
 
     private static void AssertTones(AudioBuffer audio, AudioChannelLayout layout)
@@ -262,14 +317,15 @@ public sealed class FFmpegReaderAudioConversionTests
             [AudioSpeakers.FrontCenter] = 800,
             [AudioSpeakers.LowFrequency] = 80,
             [AudioSpeakers.BackLeft] = 1000,
-            [AudioSpeakers.BackRight] = 1200
+            [AudioSpeakers.BackRight] = 1200,
         };
         for (int c = 0; c < audio.ChannelCount; c++)
         {
             double Power(int frequency)
             {
                 double coefficient = 2 * Math.Cos(2 * Math.PI * frequency / audio.SampleRate);
-                double s1 = 0, s2 = 0;
+                double s1 = 0,
+                    s2 = 0;
                 foreach (float sample in audio.GetChannelData(c))
                 {
                     double s0 = sample + coefficient * s1 - s2;

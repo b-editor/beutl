@@ -28,9 +28,14 @@ public sealed class MarqueeTextBlockTests
             Text = LongName,
             Width = 120,
             HorizontalAlignment = HorizontalAlignment.Left,
-            MarqueeDelay = TimeSpan.Zero
+            MarqueeDelay = TimeSpan.Zero,
         };
-        var window = new Window { Content = text, Width = 200, Height = 40 };
+        var window = new Window
+        {
+            Content = text,
+            Width = 200,
+            Height = 40,
+        };
         try
         {
             window.Show();
@@ -61,9 +66,14 @@ public sealed class MarqueeTextBlockTests
         {
             Text = LongName,
             Width = 120,
-            HorizontalAlignment = HorizontalAlignment.Left
+            HorizontalAlignment = HorizontalAlignment.Left,
         };
-        var window = new Window { Content = text, Width = 200, Height = 40 };
+        var window = new Window
+        {
+            Content = text,
+            Width = 200,
+            Height = 40,
+        };
         try
         {
             window.Show();
@@ -92,9 +102,14 @@ public sealed class MarqueeTextBlockTests
             Text = "Blur",
             Width = 120,
             HorizontalAlignment = HorizontalAlignment.Left,
-            MarqueeDelay = TimeSpan.Zero
+            MarqueeDelay = TimeSpan.Zero,
         };
-        var window = new Window { Content = text, Width = 200, Height = 40 };
+        var window = new Window
+        {
+            Content = text,
+            Width = 200,
+            Height = 40,
+        };
         try
         {
             window.Show();
@@ -120,12 +135,23 @@ public sealed class MarqueeTextBlockTests
         [
             CreateItem(typeof(RectShape), LongName),
             CreateItem(typeof(EllipseShape), LongName + " too"),
-            CreateItem(typeof(RoundedRectShape), "Short")
+            CreateItem(typeof(RoundedRectShape), "Short"),
         ];
         var host = new Button { Content = "Pick" };
-        var window = new Window { Content = host, Width = 320, Height = 480 };
-        var viewModel = new SelectLibraryItemDialogViewModel(TestShell.FontManager, TestShell.Library,
-            KnownLibraryItemFormats.Drawable, typeof(Drawable), Task.FromResult(items), Task.FromResult(items));
+        var window = new Window
+        {
+            Content = host,
+            Width = 320,
+            Height = 480,
+        };
+        var viewModel = new SelectLibraryItemDialogViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            KnownLibraryItemFormats.Drawable,
+            typeof(Drawable),
+            Task.FromResult(items),
+            Task.FromResult(items)
+        );
         using var showAll = viewModel.ShowAll;
         using var searchText = viewModel.SearchText;
         var flyout = new LibraryItemPickerFlyout(viewModel);

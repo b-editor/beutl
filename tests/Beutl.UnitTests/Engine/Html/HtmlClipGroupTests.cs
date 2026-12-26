@@ -61,8 +61,15 @@ public sealed class HtmlClipGroupTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(provider.RenderedParts, Has.Count.EqualTo(1), "one render for the page and its three clips");
-                Assert.That(provider.RenderedParts[0].Parts, Is.EqualTo(HtmlClipSet.Create(includesPage: true, ["a", "b", "c"])));
+                Assert.That(
+                    provider.RenderedParts,
+                    Has.Count.EqualTo(1),
+                    "one render for the page and its three clips"
+                );
+                Assert.That(
+                    provider.RenderedParts[0].Parts,
+                    Is.EqualTo(HtmlClipSet.Create(includesPage: true, ["a", "b", "c"]))
+                );
                 Assert.That(provider.Opened, Has.Count.EqualTo(1));
                 // The picture is the page's own: b is over a, and the bar is under the rest.
                 AssertNear(Pixel(frame, 5, 5), Red);
@@ -89,7 +96,8 @@ public sealed class HtmlClipGroupTests
                 Assert.That(
                     provider.RenderedParts.Select(r => r.Parts?.ToString()),
                     Is.EquivalentTo(new[] { "page", "a", "b", "c" }),
-                    "the page and each clip, on their own");
+                    "the page and each clip, on their own"
+                );
                 AssertNear(Pixel(frame, 5, 5), Red);
                 AssertNear(Pixel(frame, 25, 25), Green);
                 AssertNear(Pixel(frame, 55, 5), White);
@@ -105,14 +113,18 @@ public sealed class HtmlClipGroupTests
         WithScene(provider, (scene, renderer) =>
         {
             AddClips(scene, ("", 0), ("a", 1));
-            AddElement(scene, new RectShape
-            {
-                Width = { Value = 30 },
-                Height = { Value = 30 },
-                AlignmentX = { Value = AlignmentX.Left },
-                AlignmentY = { Value = AlignmentY.Top },
-                Fill = { Value = new SolidColorBrush(Color.FromRgb(128, 128, 128)) },
-            }, 2);
+            AddElement(
+                scene,
+                new RectShape
+                {
+                    Width = { Value = 30 },
+                    Height = { Value = 30 },
+                    AlignmentX = { Value = AlignmentX.Left },
+                    AlignmentY = { Value = AlignmentY.Top },
+                    Fill = { Value = new SolidColorBrush(Color.FromRgb(128, 128, 128)) },
+                },
+                2
+            );
             AddClips(scene, ("b", 3), ("c", 4));
             using Bitmap frame = RenderFrame(renderer, 1);
 
@@ -121,7 +133,8 @@ public sealed class HtmlClipGroupTests
                 Assert.That(
                     provider.RenderedParts.Select(r => r.Parts?.ToString()),
                     Is.EquivalentTo(new[] { "page+a", "b+c" }),
-                    "the clips below the element are one render and the clips above it another");
+                    "the clips below the element are one render and the clips above it another"
+                );
                 // The element is over a and under b.
                 AssertNear(Pixel(frame, 10, 10), Color.FromRgb(128, 128, 128));
                 AssertNear(Pixel(frame, 25, 25), Green);
@@ -151,7 +164,11 @@ public sealed class HtmlClipGroupTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(whileAbsent, Is.EqualTo(1), "the clips are next to each other while the element is not there");
+                Assert.That(
+                    whileAbsent,
+                    Is.EqualTo(1),
+                    "the clips are next to each other while the element is not there"
+                );
                 Assert.That(whilePresent, Is.EqualTo(2), "the element splits them while it is there");
                 Assert.That(afterwards, Is.EqualTo(1), "and they join again after it");
             }
@@ -201,7 +218,8 @@ public sealed class HtmlClipGroupTests
                 Assert.That(
                     provider.RenderedParts.Select(r => r.Parts?.ToString()),
                     Is.EquivalentTo(new[] { "page+a", "b", "c" }),
-                    "b is drawn alone, and so is c, which has no neighbour that can share a render with it");
+                    "b is drawn alone, and so is c, which has no neighbour that can share a render with it"
+                );
                 // The effect is on b, and on nothing else.
                 Color onB = Pixel(frame, 30, 30);
                 Assert.That(onB.G, Is.InRange(60, 235), $"b is dimmed: {onB}");
@@ -239,7 +257,8 @@ public sealed class HtmlClipGroupTests
 
             Assert.That(
                 provider.RenderedParts.Select(r => r.Parts?.ToString()),
-                Is.EquivalentTo(new[] { "page+a", "b", "c" }));
+                Is.EquivalentTo(new[] { "page+a", "b", "c" })
+            );
         });
     }
 
@@ -260,7 +279,10 @@ public sealed class HtmlClipGroupTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(alone, Is.EqualTo(2), "page+a, and b alone");
-                Assert.That(provider.RenderedParts.Skip(alone).Select(r => r.Parts?.ToString()), Is.EqualTo(new[] { "page+a+b" }));
+                Assert.That(
+                    provider.RenderedParts.Skip(alone).Select(r => r.Parts?.ToString()),
+                    Is.EqualTo(new[] { "page+a+b" })
+                );
             }
         });
     }
@@ -280,7 +302,8 @@ public sealed class HtmlClipGroupTests
             {
                 Assert.That(
                     provider.RenderedParts.Select(r => r.Parts?.ToString()),
-                    Is.EquivalentTo(new[] { "page+b", "a+c" }));
+                    Is.EquivalentTo(new[] { "page+b", "a+c" })
+                );
                 // What is in front is what the timeline says.
                 AssertNear(Pixel(frame, 25, 25), Red, "a is over b where they meet");
             }
@@ -306,7 +329,8 @@ public sealed class HtmlClipGroupTests
                 AssertNear(Pixel(together, 25, 25), Green, "b is over a, as the page paints them");
                 Assert.That(
                     provider.RenderedParts.Select(r => r.Parts?.ToString()),
-                    Is.EqualTo(new[] { "page+a+b+c", "page+b", "a+c" }));
+                    Is.EqualTo(new[] { "page+a+b+c", "page+b", "a+c" })
+                );
                 AssertNear(Pixel(swapped, 25, 25), Red, "a is over b, as the timeline says");
             }
         });
@@ -319,7 +343,13 @@ public sealed class HtmlClipGroupTests
         // Half of the box is there, so a picture that is drawn twice shows.
         provider.DrawParts = (request, seconds, parts) =>
         {
-            var bitmap = new Bitmap(request.Width, request.Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            var bitmap = new Bitmap(
+                request.Width,
+                request.Height,
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Premul,
+                BitmapColorSpace.Srgb
+            );
             bitmap.GetPixelSpan<uint>().Fill(0x80808080);
             return bitmap;
         };
@@ -347,7 +377,8 @@ public sealed class HtmlClipGroupTests
             Assert.That(
                 provider.RenderedParts.Select(r => r.Parts?.ToString()),
                 Is.EquivalentTo(new[] { "page+a", "b" }),
-                "the page goes with the clip above it, and the two clips cannot be ordered");
+                "the page goes with the clip above it, and the two clips cannot be ordered"
+            );
         });
     }
 
@@ -356,7 +387,12 @@ public sealed class HtmlClipGroupTests
     {
         FakeHtmlPageProvider provider = CreateProvider();
         // The page paints a under c, and has b, which it does not paint: 0.
-        provider.PaintOrder = new Dictionary<string, int> { ["a"] = 1, ["b"] = 0, ["c"] = 2 };
+        provider.PaintOrder = new Dictionary<string, int>
+        {
+            ["a"] = 1,
+            ["b"] = 0,
+            ["c"] = 2,
+        };
 
         WithScene(provider, (scene, renderer) =>
         {
@@ -365,7 +401,8 @@ public sealed class HtmlClipGroupTests
 
             Assert.That(
                 provider.RenderedParts.Select(r => r.Parts?.ToString()),
-                Is.EquivalentTo(new[] { "page+a+b+c" }));
+                Is.EquivalentTo(new[] { "page+a+b+c" })
+            );
         });
     }
 
@@ -384,7 +421,8 @@ public sealed class HtmlClipGroupTests
             Assert.That(
                 provider.RenderedParts.Select(r => r.Parts?.ToString()),
                 Is.EquivalentTo(new[] { "page+a", "b", "c" }),
-                "b is neither with a nor with c, whichever side of it they are");
+                "b is neither with a nor with c, whichever side of it they are"
+            );
         });
     }
 
@@ -404,7 +442,8 @@ public sealed class HtmlClipGroupTests
 
             Assert.That(
                 provider.RenderedParts.Select(r => r.Parts?.ToString()),
-                Is.EquivalentTo(new[] { "page+a", "b", "c" }));
+                Is.EquivalentTo(new[] { "page+a", "b", "c" })
+            );
         });
     }
 
@@ -422,7 +461,8 @@ public sealed class HtmlClipGroupTests
             Assert.That(
                 provider.RenderedParts.Select(r => r.Parts?.ToString()),
                 Is.EquivalentTo(new[] { "a", "a+b" }),
-                "the second element of a starts a group of its own");
+                "the second element of a starts a group of its own"
+            );
         });
     }
 
@@ -439,7 +479,8 @@ public sealed class HtmlClipGroupTests
 
             Assert.That(
                 provider.RenderedParts.Select(r => r.Parts?.ToString()),
-                Is.EquivalentTo(new[] { "page", "page+a" }));
+                Is.EquivalentTo(new[] { "page", "page+a" })
+            );
         });
     }
 
@@ -484,7 +525,8 @@ public sealed class HtmlClipGroupTests
             {
                 Assert.That(
                     provider.RenderedParts.Select(r => r.Parts?.ToString()),
-                    Is.EqualTo(new[] { "page+a+b", "page+a", "b" }));
+                    Is.EqualTo(new[] { "page+a+b", "page+a", "b" })
+                );
                 AssertNear(Pixel(together, 30, 30), Green);
                 Assert.That(Pixel(apart, 30, 30).G, Is.InRange(60, 235));
             }
@@ -503,7 +545,11 @@ public sealed class HtmlClipGroupTests
             RenderFrame(renderer, 1).Dispose();
             RenderFrame(renderer, 1.5).Dispose();
 
-            Assert.That(provider.RenderedParts, Has.Count.EqualTo(2), "the same time is kept, another time is another frame");
+            Assert.That(
+                provider.RenderedParts,
+                Has.Count.EqualTo(2),
+                "the same time is kept, another time is another frame"
+            );
         });
     }
 
@@ -524,7 +570,8 @@ public sealed class HtmlClipGroupTests
             Assert.That(
                 provider.PaintOrderTimes,
                 Is.EqualTo(new[] { 1.0, 1.5, 2.0 }),
-                "a page can stack its clips differently as it plays, so each time is asked, and a time that was drawn is not asked again");
+                "a page can stack its clips differently as it plays, so each time is asked, and a time that was drawn is not asked again"
+            );
         });
     }
 
@@ -533,9 +580,10 @@ public sealed class HtmlClipGroupTests
     {
         FakeHtmlPageProvider provider = CreateProvider();
         // For the first two seconds the page paints b over a, as the timeline has them; after that it paints a over b.
-        provider.PaintOrderAt = seconds => seconds < 2
-            ? new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }
-            : new Dictionary<string, int> { ["a"] = 2, ["b"] = 1 };
+        provider.PaintOrderAt = seconds =>
+            seconds < 2
+                ? new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }
+                : new Dictionary<string, int> { ["a"] = 2, ["b"] = 1 };
 
         WithScene(provider, (scene, renderer) =>
         {
@@ -549,11 +597,13 @@ public sealed class HtmlClipGroupTests
                 Assert.That(
                     provider.RenderedParts.Where(r => r.Seconds == 1).Select(r => r.Parts?.ToString()),
                     Is.EquivalentTo(new[] { "page+a+b" }),
-                    "the page and the timeline agree at 1 s");
+                    "the page and the timeline agree at 1 s"
+                );
                 Assert.That(
                     provider.RenderedParts.Where(r => r.Seconds == 3).Select(r => r.Parts?.ToString()),
                     Is.EquivalentTo(new[] { "page+a", "b" }),
-                    "the page paints a over b at 3 s and the timeline has b over a, so they are not drawn together");
+                    "the page paints a over b at 3 s and the timeline has b over a, so they are not drawn together"
+                );
                 Assert.That(provider.PaintOrderTimes, Is.EqualTo(new[] { 1.0, 3.0 }));
             }
         });
@@ -574,7 +624,8 @@ public sealed class HtmlClipGroupTests
 
             Assert.That(
                 provider.RenderedParts.Select(r => r.Parts?.ToString()),
-                Is.EquivalentTo(new[] { "page+a", null, "b" }));
+                Is.EquivalentTo(new[] { "page+a", null, "b" })
+            );
         });
     }
 
@@ -588,14 +639,18 @@ public sealed class HtmlClipGroupTests
         WithScene(provider, (scene, renderer) =>
         {
             AddClips(scene, ("", 0), ("a", 1));
-            AddElement(scene, new RectShape
-            {
-                Width = { Value = 30 },
-                Height = { Value = 30 },
-                AlignmentX = { Value = AlignmentX.Left },
-                AlignmentY = { Value = AlignmentY.Top },
-                Fill = { Value = new SolidColorBrush(Color.FromRgb(128, 128, 128)) },
-            }, 2);
+            AddElement(
+                scene,
+                new RectShape
+                {
+                    Width = { Value = 30 },
+                    Height = { Value = 30 },
+                    AlignmentX = { Value = AlignmentX.Left },
+                    AlignmentY = { Value = AlignmentY.Top },
+                    Fill = { Value = new SolidColorBrush(Color.FromRgb(128, 128, 128)) },
+                },
+                2
+            );
             AddClips(scene, ("b", 3), ("c", 4));
 
             // The second tab is opened in the background by the first frame that asks for two renders, and draws from the next one on.
@@ -615,10 +670,15 @@ public sealed class HtmlClipGroupTests
                 {
                     Assert.That(provider.MostDrawsAtOnce, Is.EqualTo(2), "the two groups were drawn at once");
                     Assert.That(provider.Opened, Has.Count.EqualTo(2));
-                    Assert.That(provider.RenderedParts, Has.Count.EqualTo(2 * frames), "each group once for each frame");
+                    Assert.That(
+                        provider.RenderedParts,
+                        Has.Count.EqualTo(2 * frames),
+                        "each group once for each frame"
+                    );
                     Assert.That(
                         provider.RenderedParts.Select(r => r.Parts?.ToString()).Distinct(),
-                        Is.EquivalentTo(new[] { "page+a", "b+c" }));
+                        Is.EquivalentTo(new[] { "page+a", "b+c" })
+                    );
                     // What is shown is what it is when the groups are drawn one after the other.
                     AssertNear(Pixel(last!, 10, 10), Color.FromRgb(128, 128, 128));
                     AssertNear(Pixel(last!, 25, 25), Green);
@@ -655,13 +715,19 @@ public sealed class HtmlClipGroupTests
         });
     }
 
-    private FakeHtmlPageProvider CreateProvider() => new()
-    {
-        Duration = 10,
-        SupportsClipSets = true,
-        PaintOrder = new Dictionary<string, int> { ["a"] = 1, ["b"] = 2, ["c"] = 3 },
-        DrawParts = DrawPage,
-    };
+    private FakeHtmlPageProvider CreateProvider() =>
+        new()
+        {
+            Duration = 10,
+            SupportsClipSets = true,
+            PaintOrder = new Dictionary<string, int>
+            {
+                ["a"] = 1,
+                ["b"] = 2,
+                ["c"] = 3,
+            },
+            DrawParts = DrawPage,
+        };
 
     // The page as boxes: a bar along the bottom, and the clips a, b and c over it in that order. What the request leaves out is not drawn.
     private static Bitmap DrawPage(HtmlPageRequest request, double seconds, HtmlClipSet? parts)
@@ -711,14 +777,24 @@ public sealed class HtmlClipGroupTests
         var added = new HtmlClip[clips.Length];
         for (int i = 0; i < clips.Length; i++)
         {
-            added[i] = new HtmlClip { Source = { Value = HtmlSource.Open(_folder) }, ClipId = { Value = clips[i].ClipId } };
+            added[i] = new HtmlClip
+            {
+                Source = { Value = HtmlSource.Open(_folder) },
+                ClipId = { Value = clips[i].ClipId },
+            };
             AddElement(scene, added[i], clips[i].ZIndex);
         }
 
         return added;
     }
 
-    private static Element AddElement(Scene scene, EngineObject content, int zIndex, double start = 0, double length = 4)
+    private static Element AddElement(
+        Scene scene,
+        EngineObject content,
+        int zIndex,
+        double start = 0,
+        double length = 4
+    )
     {
         var element = new Element
         {
@@ -731,7 +807,11 @@ public sealed class HtmlClipGroupTests
         return element;
     }
 
-    private static void WithScene(FakeHtmlPageProvider provider, Action<Scene, SceneRenderer> run, float renderScale = 1f)
+    private static void WithScene(
+        FakeHtmlPageProvider provider,
+        Action<Scene, SceneRenderer> run,
+        float renderScale = 1f
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -742,7 +822,12 @@ public sealed class HtmlClipGroupTests
             var scene = new Scene(FrameWidth, FrameHeight, "HTML");
             project.Items.Add(scene);
             var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
-            using var renderer = new SceneRenderer(scene, new SceneRenderServices(TestFonts.Manager, decoders), RenderIntent.Preview, renderScale);
+            using var renderer = new SceneRenderer(
+                scene,
+                new SceneRenderServices(TestFonts.Manager, decoders),
+                RenderIntent.Preview,
+                renderScale
+            );
             run(scene, renderer);
             application.Projects.Clear();
         });
@@ -762,14 +847,17 @@ public sealed class HtmlClipGroupTests
     }
 
     // The scene composes in linear light and converts back, which leaves the colors a step off.
-    private static void AssertNear(Color actual, uint expected, string? message = null)
-        => AssertNear(actual, Color.FromUInt32(expected), message);
+    private static void AssertNear(Color actual, uint expected, string? message = null) =>
+        AssertNear(actual, Color.FromUInt32(expected), message);
 
     private static void AssertNear(Color actual, Color expected, string? message = null, int tolerance = 3)
     {
         Assert.That(
-            Math.Abs(actual.A - expected.A) <= tolerance && Math.Abs(actual.R - expected.R) <= tolerance
-            && Math.Abs(actual.G - expected.G) <= tolerance && Math.Abs(actual.B - expected.B) <= tolerance,
-            $"Expected {expected} (within {tolerance}) but was {actual}. {message}");
+            Math.Abs(actual.A - expected.A) <= tolerance
+                && Math.Abs(actual.R - expected.R) <= tolerance
+                && Math.Abs(actual.G - expected.G) <= tolerance
+                && Math.Abs(actual.B - expected.B) <= tolerance,
+            $"Expected {expected} (within {tolerance}) but was {actual}. {message}"
+        );
     }
 }

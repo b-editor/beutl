@@ -30,14 +30,19 @@ internal sealed class ObjectTemplateFolder
     /// </summary>
     public IReadOnlyList<ObjectTemplateItem> Templates => _templates;
 
-    public static ObjectTemplateFolder Create(ObjectTemplateService service, IEnumerable<ObjectTemplateItem> templates)
-        => Create(service.DirectoryPath, templates, PackageInstaller.FindDataPackageDisplayName);
+    public static ObjectTemplateFolder Create(
+        ObjectTemplateService service,
+        IEnumerable<ObjectTemplateItem> templates
+    ) => Create(service.DirectoryPath, templates, PackageInstaller.FindDataPackageDisplayName);
 
     /// <param name="findDisplayName">
     /// Returns the name to show for a directory in place of its own, or null to keep the directory's name.
     /// </param>
     public static ObjectTemplateFolder Create(
-        string rootDirectory, IEnumerable<ObjectTemplateItem> templates, Func<string, string?> findDisplayName)
+        string rootDirectory,
+        IEnumerable<ObjectTemplateItem> templates,
+        Func<string, string?> findDisplayName
+    )
     {
         var root = new ObjectTemplateFolder(string.Empty);
         var folders = new Dictionary<string, ObjectTemplateFolder>(StringComparer.Ordinal);
@@ -97,7 +102,11 @@ internal sealed class ObjectTemplateFolder
     {
         foreach (ObjectTemplateFolder folder in _folders)
         {
-            foreach ((ObjectTemplateItem, string?) item in folder.Flatten(path is null ? folder.Name : $"{path} / {folder.Name}"))
+            foreach (
+                (ObjectTemplateItem, string?) item in folder.Flatten(
+                    path is null ? folder.Name : $"{path} / {folder.Name}"
+                )
+            )
                 yield return item;
         }
 
@@ -116,7 +125,9 @@ internal sealed class ObjectTemplateFolder
             return [];
 
         string[] segments = relative.Split(
-            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries
+        );
         return segments.Contains("..") ? [] : segments;
     }
 }

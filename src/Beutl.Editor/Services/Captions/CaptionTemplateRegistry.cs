@@ -10,7 +10,8 @@ public sealed record CaptionTemplateDescriptor
         CaptionTemplateId id,
         CaptionTemplateProviderId providerId,
         string name,
-        int order = 0)
+        int order = 0
+    )
     {
         if (id.Value.Length == 0)
             throw new ArgumentException("A caption template identifier is required.", nameof(id));
@@ -37,9 +38,7 @@ public interface ICaptionTemplateProvider
 {
     ICoreReadOnlyList<CaptionTemplateDescriptor> Templates { get; }
 
-    bool TryGet(
-        CaptionTemplateId id,
-        [NotNullWhen(true)] out CaptionTemplateDescriptor? template);
+    bool TryGet(CaptionTemplateId id, [NotNullWhen(true)] out CaptionTemplateDescriptor? template);
 
     CaptionTemplate GetTemplate(CaptionTemplateId id);
 }
@@ -69,7 +68,8 @@ public sealed class CaptionTemplateRegistry : ICaptionTemplateProvider
             {
                 throw new ArgumentException(
                     $"Caption template '{template.Descriptor.Id}' is registered more than once.",
-                    nameof(templates));
+                    nameof(templates)
+                );
             }
         }
 
@@ -78,11 +78,12 @@ public sealed class CaptionTemplateRegistry : ICaptionTemplateProvider
             Volatile.Write(ref _templates, byId);
             try
             {
-                _descriptors.Replace(byId.Values
-                    .Select(template => template.Descriptor)
-                    .OrderBy(template => template.Order)
-                    .ThenBy(template => template.Id.Value, StringComparer.OrdinalIgnoreCase)
-                    .ToArray());
+                _descriptors.Replace(
+                    byId.Values.Select(template => template.Descriptor)
+                        .OrderBy(template => template.Order)
+                        .ThenBy(template => template.Id.Value, StringComparer.OrdinalIgnoreCase)
+                        .ToArray()
+                );
             }
             catch
             {
@@ -91,15 +92,13 @@ public sealed class CaptionTemplateRegistry : ICaptionTemplateProvider
         }
     }
 
-    public bool TryGet(
-        CaptionTemplateId id,
-        [NotNullWhen(true)] out CaptionTemplateDescriptor? template)
+    public bool TryGet(CaptionTemplateId id, [NotNullWhen(true)] out CaptionTemplateDescriptor? template)
     {
         template = Volatile.Read(ref _templates).GetValueOrDefault(id)?.Descriptor;
         return template is not null;
     }
 
-    public CaptionTemplate GetTemplate(CaptionTemplateId id)
-        => Volatile.Read(ref _templates).GetValueOrDefault(id)
-           ?? throw new KeyNotFoundException($"No caption template is registered with identifier '{id}'.");
+    public CaptionTemplate GetTemplate(CaptionTemplateId id) =>
+        Volatile.Read(ref _templates).GetValueOrDefault(id)
+        ?? throw new KeyNotFoundException($"No caption template is registered with identifier '{id}'.");
 }

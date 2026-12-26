@@ -74,8 +74,8 @@ public class FileSystemItemViewModelDecoderTests
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(Path.Combine(folder, "child.txt"), [0]);
         bool readAsFile = false;
-        void OnFirstChance(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e)
-            => readAsFile |= e.Exception is FileNotFoundException { FileName: var name } && name == folder;
+        void OnFirstChance(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e) =>
+            readAsFile |= e.Exception is FileNotFoundException { FileName: var name } && name == folder;
 
         AppDomain.CurrentDomain.FirstChanceException += OnFirstChance;
         try

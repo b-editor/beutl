@@ -5,7 +5,6 @@ using Beutl.Audio.Graph;
 using Beutl.Audio.Graph.Nodes;
 using Beutl.Engine;
 using Beutl.Media;
-
 using static Beutl.Audio.Effects.LimiterParameters;
 using static Beutl.UnitTests.Engine.Audio.AudioEffectAssertions;
 using static Beutl.UnitTests.Engine.Audio.AudioTestAnimations;
@@ -23,17 +22,21 @@ public class LimiterNodeTests
     // exercised. Tests that need the zero-lookahead path pass lookaheadMs: 0f.
     private const float LookaheadMs = 5f;
 
-    private static int LookaheadSamples(int sampleRate = SampleRate, float lookaheadMs = LookaheadMs)
-        => (int)(lookaheadMs / 1000f * sampleRate);
+    private static int LookaheadSamples(int sampleRate = SampleRate, float lookaheadMs = LookaheadMs) =>
+        (int)(lookaheadMs / 1000f * sampleRate);
 
-    private static AudioProcessContext CreateContext(int sampleCount, int sampleRate = SampleRate, MediaTime? start = null)
-        => AudioTestContexts.Seconds(start ?? MediaTime.Zero, sampleCount, sampleRate);
+    private static AudioProcessContext CreateContext(
+        int sampleCount,
+        int sampleRate = SampleRate,
+        MediaTime? start = null
+    ) => AudioTestContexts.Seconds(start ?? MediaTime.Zero, sampleCount, sampleRate);
 
     private static LimiterNode CreateNode(
         float thresholdDb = DefaultThresholdDb,
         float releaseMs = DefaultReleaseMs,
         float lookaheadMs = LookaheadMs,
-        float makeupGainDb = DefaultMakeupGainDb)
+        float makeupGainDb = DefaultMakeupGainDb
+    )
     {
         return new LimiterNode
         {
@@ -81,8 +84,9 @@ public class LimiterNodeTests
     public void Process_BelowThreshold_PassesThroughUnchanged()
     {
         const int sampleCount = 4096;
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 0.5f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            0.5f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode();
         node.AddInput(new BufferReplayNode(input));
@@ -99,8 +103,11 @@ public class LimiterNodeTests
             var outData = output.GetChannelData(ch);
             for (int i = lookaheadSamples; i < sampleCount; i++)
             {
-                Assert.That(outData[i], Is.EqualTo(inData[i - lookaheadSamples]).Within(1e-5f),
-                    $"Channel {ch} sample {i} should pass through unchanged.");
+                Assert.That(
+                    outData[i],
+                    Is.EqualTo(inData[i - lookaheadSamples]).Within(1e-5f),
+                    $"Channel {ch} sample {i} should pass through unchanged."
+                );
             }
         }
     }
@@ -112,8 +119,9 @@ public class LimiterNodeTests
         const float thresholdDb = -1f;
         float thresholdLin = MathF.Pow(10f, thresholdDb / 20f);
 
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(thresholdDb: thresholdDb);
         node.AddInput(new BufferReplayNode(input));
@@ -128,8 +136,11 @@ public class LimiterNodeTests
             var outData = output.GetChannelData(ch);
             for (int i = lookaheadSamples; i < sampleCount; i++)
             {
-                Assert.That(MathF.Abs(outData[i]), Is.LessThanOrEqualTo(thresholdLin + epsilon),
-                    $"Channel {ch} sample {i} ({outData[i]}) exceeded threshold {thresholdLin}.");
+                Assert.That(
+                    MathF.Abs(outData[i]),
+                    Is.LessThanOrEqualTo(thresholdLin + epsilon),
+                    $"Channel {ch} sample {i} ({outData[i]}) exceeded threshold {thresholdLin}."
+                );
             }
         }
     }
@@ -141,8 +152,9 @@ public class LimiterNodeTests
         const float makeupDb = 6f;
         float makeupLin = MathF.Pow(10f, makeupDb / 20f);
 
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 0.25f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            0.25f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         // Generous threshold so the limiter never engages — only makeup gain shapes the output.
         using var node = CreateNode(thresholdDb: 0f, makeupGainDb: makeupDb);
@@ -159,8 +171,11 @@ public class LimiterNodeTests
             for (int i = lookaheadSamples; i < sampleCount; i++)
             {
                 float expected = inData[i - lookaheadSamples] * makeupLin;
-                Assert.That(outData[i], Is.EqualTo(expected).Within(1e-4f),
-                    $"Channel {ch} sample {i} should equal input * makeup gain.");
+                Assert.That(
+                    outData[i],
+                    Is.EqualTo(expected).Within(1e-4f),
+                    $"Channel {ch} sample {i} should equal input * makeup gain."
+                );
             }
         }
     }
@@ -196,7 +211,8 @@ public class LimiterNodeTests
         for (int i = lookaheadSamples; i < sampleCount; i++)
         {
             float originalRight = inR[i - lookaheadSamples];
-            if (MathF.Abs(originalRight) < 0.05f) continue;
+            if (MathF.Abs(originalRight) < 0.05f)
+                continue;
 
             if (MathF.Abs(outR[i]) < MathF.Abs(originalRight) - epsilon)
             {
@@ -205,8 +221,11 @@ public class LimiterNodeTests
             }
         }
 
-        Assert.That(foundReduction, Is.True,
-            "Right channel should be attenuated due to channel-linked gain reduction.");
+        Assert.That(
+            foundReduction,
+            Is.True,
+            "Right channel should be attenuated due to channel-linked gain reduction."
+        );
 
         var outL = output.GetChannelData(0);
         for (int i = lookaheadSamples; i < sampleCount; i++)
@@ -219,8 +238,9 @@ public class LimiterNodeTests
     public void Process_NonContiguousChunks_ResetsState()
     {
         const int firstSampleCount = 1024;
-        using var hotInput = CreateBuffer(2, firstSampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var hotInput = CreateBuffer(2, firstSampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode();
         node.AddInput(new BufferReplayNode(hotInput));
@@ -243,8 +263,11 @@ public class LimiterNodeTests
             var data = secondOut.GetChannelData(ch);
             for (int i = 0; i < firstSampleCount; i++)
             {
-                Assert.That(MathF.Abs(data[i]), Is.LessThanOrEqualTo(1e-6f),
-                    $"Reset should clear delay-line state — channel {ch} sample {i} = {data[i]}.");
+                Assert.That(
+                    MathF.Abs(data[i]),
+                    Is.LessThanOrEqualTo(1e-6f),
+                    $"Reset should clear delay-line state — channel {ch} sample {i} = {data[i]}."
+                );
             }
         }
     }
@@ -257,8 +280,9 @@ public class LimiterNodeTests
         const int chunkSamples = 1024;
         int lookaheadSamples = LookaheadSamples();
 
-        using var hotInput = CreateBuffer(2, chunkSamples,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var hotInput = CreateBuffer(2, chunkSamples, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(releaseMs: 5000f);
         node.AddInput(new BufferReplayNode(hotInput));
@@ -266,7 +290,10 @@ public class LimiterNodeTests
         var firstCtx = CreateContext(chunkSamples, start: MediaTime.Zero);
         using (var _ = node.Process(firstCtx)) { }
 
-        var secondStart = firstCtx.TimeRange.Start + firstCtx.TimeRange.Duration + MediaTime.FromTimeSpan(TimeSpan.FromTicks(offsetTicks));
+        var secondStart =
+            firstCtx.TimeRange.Start
+            + firstCtx.TimeRange.Duration
+            + MediaTime.FromTimeSpan(TimeSpan.FromTicks(offsetTicks));
         using var silence = CreateBuffer(2, chunkSamples, (_, _) => 0f);
         node.RemoveInput(node.Inputs[0]);
         node.AddInput(new BufferReplayNode(silence));
@@ -289,15 +316,17 @@ public class LimiterNodeTests
 
         using var node = CreateNode(thresholdDb: thresholdDb);
 
-        using var stereoIn = CreateBuffer(2, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var stereoIn = CreateBuffer(2, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
         node.AddInput(new BufferReplayNode(stereoIn));
 
         using (var _ = node.Process(CreateContext(sampleCount, start: MediaTime.Zero))) { }
 
         // Switch to mono input — buffers must be re-initialized for the new channel count.
-        using var monoIn = CreateBuffer(1, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var monoIn = CreateBuffer(1, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
         node.RemoveInput(node.Inputs[0]);
         node.AddInput(new BufferReplayNode(monoIn));
 
@@ -320,9 +349,12 @@ public class LimiterNodeTests
         float thresholdLin = MathF.Pow(10f, thresholdDb / 20f);
 
         int sampleCount = sr / 10; // 0.1s
-        using var input = CreateBuffer(2, sampleCount,
+        using var input = CreateBuffer(
+            2,
+            sampleCount,
             (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / sr),
-            sampleRate: sr);
+            sampleRate: sr
+        );
 
         using var node = CreateNode(thresholdDb: thresholdDb);
         node.AddInput(new BufferReplayNode(input));
@@ -338,8 +370,11 @@ public class LimiterNodeTests
             var data = output.GetChannelData(ch);
             for (int i = lookaheadSamples; i < sampleCount; i++)
             {
-                Assert.That(MathF.Abs(data[i]), Is.LessThanOrEqualTo(thresholdLin + 1e-4f),
-                    $"SR={sr} channel {ch} sample {i} exceeded threshold");
+                Assert.That(
+                    MathF.Abs(data[i]),
+                    Is.LessThanOrEqualTo(thresholdLin + 1e-4f),
+                    $"SR={sr} channel {ch} sample {i} exceeded threshold"
+                );
             }
         }
     }
@@ -352,18 +387,24 @@ public class LimiterNodeTests
 
         using var node = CreateNode(thresholdDb: thresholdDb, lookaheadMs: MaxLookaheadMs);
 
-        using var input48 = CreateBuffer(2, 4800,
+        using var input48 = CreateBuffer(
+            2,
+            4800,
             (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / 48000),
-            sampleRate: 48000);
+            sampleRate: 48000
+        );
         node.AddInput(new BufferReplayNode(input48));
         using (var _ = node.Process(CreateContext(4800, sampleRate: 48000, start: MediaTime.Zero))) { }
 
         // Switch to a higher sample rate: MaxLookaheadSampleCapacity must grow to fit MaxLookaheadMs at
         // the new rate, or reads at the maximum lookahead would silently return zero.
         node.RemoveInput(node.Inputs[0]);
-        using var input96 = CreateBuffer(2, 9600,
+        using var input96 = CreateBuffer(
+            2,
+            9600,
             (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / 96000),
-            sampleRate: 96000);
+            sampleRate: 96000
+        );
         node.AddInput(new BufferReplayNode(input96));
 
         using var output = node.Process(CreateContext(9600, sampleRate: 96000, start: MediaTime.FromSeconds(5)));
@@ -387,8 +428,9 @@ public class LimiterNodeTests
         const float thresholdDb = -1f;
         float thresholdLin = MathF.Pow(10f, thresholdDb / 20f);
 
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(thresholdDb: thresholdDb, lookaheadMs: 0f);
         node.AddInput(new BufferReplayNode(input));
@@ -400,8 +442,11 @@ public class LimiterNodeTests
             var data = output.GetChannelData(ch);
             for (int i = 0; i < sampleCount; i++)
             {
-                Assert.That(MathF.Abs(data[i]), Is.LessThanOrEqualTo(thresholdLin + 1e-4f),
-                    $"Channel {ch} sample {i} exceeded threshold with zero lookahead");
+                Assert.That(
+                    MathF.Abs(data[i]),
+                    Is.LessThanOrEqualTo(thresholdLin + 1e-4f),
+                    $"Channel {ch} sample {i} exceeded threshold with zero lookahead"
+                );
             }
         }
     }
@@ -413,8 +458,9 @@ public class LimiterNodeTests
         const float thresholdDb = -1f;
         float thresholdLin = MathF.Pow(10f, thresholdDb / 20f);
 
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(thresholdDb: thresholdDb, lookaheadMs: MaxLookaheadMs);
         node.AddInput(new BufferReplayNode(input));
@@ -424,8 +470,11 @@ public class LimiterNodeTests
         // Off-by-one in the lookahead clamp would collapse Read(MaxLookaheadSampleCapacity) to 0
         // (silence) for every sample. Assert non-zero output past the lookahead window.
         int lookaheadSamples = LookaheadSamples(SampleRate, MaxLookaheadMs);
-        Assert.That(HasResidual(output.GetChannelData(0)[lookaheadSamples..sampleCount], 1e-3f), Is.True,
-            "Output collapsed to silence at MaxLookaheadMs.");
+        Assert.That(
+            HasResidual(output.GetChannelData(0)[lookaheadSamples..sampleCount], 1e-3f),
+            Is.True,
+            "Output collapsed to silence at MaxLookaheadMs."
+        );
 
         for (int ch = 0; ch < 2; ch++)
         {
@@ -459,8 +508,11 @@ public class LimiterNodeTests
             var data = output.GetChannelData(ch);
             for (int i = lookaheadSamples; i < sampleCount; i++)
             {
-                Assert.That(MathF.Abs(data[i]), Is.LessThanOrEqualTo(thresholdLin + 1e-4f),
-                    $"Negative peak at channel {ch} sample {i} ({data[i]}) was not limited");
+                Assert.That(
+                    MathF.Abs(data[i]),
+                    Is.LessThanOrEqualTo(thresholdLin + 1e-4f),
+                    $"Negative peak at channel {ch} sample {i} ({data[i]}) was not limited"
+                );
             }
         }
     }
@@ -493,8 +545,9 @@ public class LimiterNodeTests
         const float thresholdDb = -1f;
         float thresholdLin = MathF.Pow(10f, thresholdDb / 20f);
 
-        using var input = CreateBuffer(1, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(1, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(thresholdDb: thresholdDb);
         node.AddInput(new BufferReplayNode(input));
@@ -518,8 +571,7 @@ public class LimiterNodeTests
 
         // Input peak = exactly 1.0. Threshold = 0 dB → thresholdLin = 1.0.
         // Branch `windowPeak > thresholdLin` is FALSE (equal), so no reduction is applied.
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) => MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
 
         using var node = CreateNode(thresholdDb: 0f);
         node.AddInput(new BufferReplayNode(input));
@@ -533,8 +585,11 @@ public class LimiterNodeTests
             var outData = output.GetChannelData(ch);
             for (int i = lookaheadSamples; i < sampleCount; i++)
             {
-                Assert.That(outData[i], Is.EqualTo(inData[i - lookaheadSamples]).Within(1e-4f),
-                    $"Channel {ch} sample {i} should pass through unchanged at threshold = peak.");
+                Assert.That(
+                    outData[i],
+                    Is.EqualTo(inData[i - lookaheadSamples]).Within(1e-4f),
+                    $"Channel {ch} sample {i} should pass through unchanged at threshold = peak."
+                );
             }
         }
     }
@@ -545,8 +600,9 @@ public class LimiterNodeTests
         const int sampleCount = 2048;
         const float thresholdLin = 1f;
 
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 1.5f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            1.5f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(thresholdDb: 0f);
         node.AddInput(new BufferReplayNode(input));
@@ -621,21 +677,25 @@ public class LimiterNodeTests
             }
         }
 
-        Assert.That(peakIndex, Is.EqualTo(expectedDelay),
-            $"Impulse delay mismatch at lookaheadMs={lookaheadMs}: got {peakIndex}, expected {expectedDelay}.");
-        Assert.That(peakValue, Is.EqualTo(0.5f).Within(1e-6f),
-            $"Impulse amplitude not preserved at lookaheadMs={lookaheadMs}: got {peakValue}.");
+        Assert.That(
+            peakIndex,
+            Is.EqualTo(expectedDelay),
+            $"Impulse delay mismatch at lookaheadMs={lookaheadMs}: got {peakIndex}, expected {expectedDelay}."
+        );
+        Assert.That(
+            peakValue,
+            Is.EqualTo(0.5f).Within(1e-6f),
+            $"Impulse amplitude not preserved at lookaheadMs={lookaheadMs}: got {peakValue}."
+        );
     }
 
     private static IProperty<float> CreateAnimatedConstant(float value)
     {
         var prop = Property.CreateAnimatable(value);
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            Value = { Value = value },
-            KeyTime = { Value = MediaTime.Zero },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = value }, KeyTime = { Value = MediaTime.Zero } }
+        );
         prop.SetKeyFrameAnimation(animation);
         return prop;
     }
@@ -648,7 +708,9 @@ public class LimiterNodeTests
     {
         using var node = new LimiterNode
         {
-            Threshold = animated ? CreateAnimatedConstant(DefaultThresholdDb) : Property.CreateAnimatable(DefaultThresholdDb),
+            Threshold = animated
+                ? CreateAnimatedConstant(DefaultThresholdDb)
+                : Property.CreateAnimatable(DefaultThresholdDb),
             Release = Property.CreateAnimatable(DefaultReleaseMs),
             Lookahead = Property.CreateAnimatable(LookaheadMs),
             MakeupGain = Property.CreateAnimatable(DefaultMakeupGainDb),
@@ -657,8 +719,11 @@ public class LimiterNodeTests
 
         Assert.Throws<ObjectDisposedException>(() => node.Process(CreateContext(16)));
 
-        Assert.That(node.OutputBuffersDisposedAfterFailure, Is.EqualTo(1),
-            "The node owns a newly allocated output until Process returns it to the caller.");
+        Assert.That(
+            node.OutputBuffersDisposedAfterFailure,
+            Is.EqualTo(1),
+            "The node owns a newly allocated output until Process returns it to the caller."
+        );
     }
 
     [TestCase(1024)]
@@ -671,11 +736,14 @@ public class LimiterNodeTests
         const float thresholdDb = -1f;
         float thresholdLin = MathF.Pow(10f, thresholdDb / 20f);
 
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(thresholdDb: thresholdDb);
-        node.Threshold.SetKeyFrameAnimation(Ramp(thresholdDb, thresholdDb, MediaTime.FromSeconds((double)sampleCount / SampleRate)));
+        node.Threshold.SetKeyFrameAnimation(
+            Ramp(thresholdDb, thresholdDb, MediaTime.FromSeconds((double)sampleCount / SampleRate))
+        );
         node.AddInput(new BufferReplayNode(input));
 
         using var output = node.Process(CreateContext(sampleCount));
@@ -688,8 +756,11 @@ public class LimiterNodeTests
             var data = output.GetChannelData(ch);
             for (int i = lookaheadSamples; i < sampleCount; i++)
             {
-                Assert.That(MathF.Abs(data[i]), Is.LessThanOrEqualTo(thresholdLin + 1e-4f),
-                    $"Animated path: channel {ch} sample {i} exceeded threshold");
+                Assert.That(
+                    MathF.Abs(data[i]),
+                    Is.LessThanOrEqualTo(thresholdLin + 1e-4f),
+                    $"Animated path: channel {ch} sample {i} exceeded threshold"
+                );
             }
         }
     }
@@ -702,8 +773,9 @@ public class LimiterNodeTests
         const int sampleCount = SampleRate; // 1 second
         var duration = MediaTime.FromSeconds(1);
 
-        using var input = CreateBuffer(1, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(1, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(thresholdDb: 0f, releaseMs: 1f);
         node.Threshold.SetKeyFrameAnimation(Ramp(0f, -20f, duration));
@@ -722,10 +794,16 @@ public class LimiterNodeTests
         for (int i = (sampleCount * 7) / 8; i < sampleCount; i++)
             latePeak = MathF.Max(latePeak, MathF.Abs(data[i]));
 
-        Assert.That(earlyPeak, Is.GreaterThan(0.5f),
-            $"Early region should follow the ~0 dB threshold (got peak {earlyPeak}).");
-        Assert.That(latePeak, Is.LessThan(0.2f),
-            $"Late region should follow the ~-20 dB threshold (got peak {latePeak}).");
+        Assert.That(
+            earlyPeak,
+            Is.GreaterThan(0.5f),
+            $"Early region should follow the ~0 dB threshold (got peak {earlyPeak})."
+        );
+        Assert.That(
+            latePeak,
+            Is.LessThan(0.2f),
+            $"Late region should follow the ~-20 dB threshold (got peak {latePeak})."
+        );
     }
 
     [Test]
@@ -743,7 +821,8 @@ public class LimiterNodeTests
         using var input = CreateBuffer(1, total, (_, i) =>
             i < burstSamples
                 ? 2.0f * MathF.Sin(2f * MathF.PI * 1000f * i / SampleRate)
-                : 0.1f * MathF.Sin(2f * MathF.PI * 1000f * i / SampleRate));
+                : 0.1f * MathF.Sin(2f * MathF.PI * 1000f * i / SampleRate)
+        );
 
         using var node = CreateNode(thresholdDb: thresholdDb, releaseMs: releaseMs, lookaheadMs: 0f);
         node.AddInput(new BufferReplayNode(input));
@@ -756,28 +835,33 @@ public class LimiterNodeTests
         // Sample the gain envelope (≈ output / input) at ~0.5τ, ~1τ, and ~5τ into the silent tail.
         // It should rise monotonically and approach 1.0 within several time constants.
         int oneTau = (int)(releaseMs * 0.001f * SampleRate);
-        var samplePoints = new[]
-        {
-            burstSamples + oneTau / 2,
-            burstSamples + oneTau,
-            burstSamples + oneTau * 5,
-        };
+        var samplePoints = new[] { burstSamples + oneTau / 2, burstSamples + oneTau, burstSamples + oneTau * 5 };
 
         var gains = new float[samplePoints.Length];
         for (int k = 0; k < samplePoints.Length; k++)
         {
             int idx = samplePoints[k];
             // Step forward to the next non-trivial input sample so we are not dividing by ~0.
-            while (idx < total - 1 && MathF.Abs(inData[idx]) < 0.05f) idx++;
+            while (idx < total - 1 && MathF.Abs(inData[idx]) < 0.05f)
+                idx++;
             gains[k] = data[idx] / inData[idx];
         }
 
-        Assert.That(gains[1], Is.GreaterThan(gains[0]),
-            $"Gain should rise during release (early={gains[0]}, mid={gains[1]}).");
-        Assert.That(gains[2], Is.GreaterThan(gains[1]),
-            $"Gain should keep rising toward unity (mid={gains[1]}, late={gains[2]}).");
-        Assert.That(gains[2], Is.GreaterThan(0.95f).And.LessThanOrEqualTo(1.0f + 1e-3f),
-            $"Gain should approach 1.0 after ~5 time constants (got {gains[2]}).");
+        Assert.That(
+            gains[1],
+            Is.GreaterThan(gains[0]),
+            $"Gain should rise during release (early={gains[0]}, mid={gains[1]})."
+        );
+        Assert.That(
+            gains[2],
+            Is.GreaterThan(gains[1]),
+            $"Gain should keep rising toward unity (mid={gains[1]}, late={gains[2]})."
+        );
+        Assert.That(
+            gains[2],
+            Is.GreaterThan(0.95f).And.LessThanOrEqualTo(1.0f + 1e-3f),
+            $"Gain should approach 1.0 after ~5 time constants (got {gains[2]})."
+        );
     }
 
     [Test]
@@ -789,8 +873,9 @@ public class LimiterNodeTests
         const int chunkSamples = 1024;
         const float thresholdDb = -12f;
 
-        using var hotInput = CreateBuffer(1, chunkSamples,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var hotInput = CreateBuffer(1, chunkSamples, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(thresholdDb: thresholdDb, releaseMs: 5000f, lookaheadMs: 0f);
         node.AddInput(new BufferReplayNode(hotInput));
@@ -801,29 +886,38 @@ public class LimiterNodeTests
 
         // Find the last non-trivial input sample to estimate the gain at end of chunk 1.
         int lastIdx = chunkSamples - 1;
-        while (lastIdx > 0 && MathF.Abs(hotInput.GetChannelData(0)[lastIdx]) < 0.5f) lastIdx--;
+        while (lastIdx > 0 && MathF.Abs(hotInput.GetChannelData(0)[lastIdx]) < 0.5f)
+            lastIdx--;
         float endGainChunk1 = firstData[lastIdx] / hotInput.GetChannelData(0)[lastIdx];
 
-        Assert.That(endGainChunk1, Is.LessThan(0.7f),
-            $"Sanity: limiter should be heavily attenuating at end of chunk 1 (gain={endGainChunk1}).");
+        Assert.That(
+            endGainChunk1,
+            Is.LessThan(0.7f),
+            $"Sanity: limiter should be heavily attenuating at end of chunk 1 (gain={endGainChunk1})."
+        );
 
         // Chunk 2: hot input again, contiguous in time. The first sample's gain should be
         // close to endGainChunk1 (release barely had time to recover), not 1.0.
         var secondStart = firstCtx.TimeRange.Start + firstCtx.TimeRange.Duration;
         node.RemoveInput(node.Inputs[0]);
-        using var hotInput2 = CreateBuffer(1, chunkSamples,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var hotInput2 = CreateBuffer(1, chunkSamples, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
         node.AddInput(new BufferReplayNode(hotInput2));
 
         using var secondOut = node.Process(CreateContext(chunkSamples, start: secondStart));
         var secondData = secondOut.GetChannelData(0);
 
         int firstNonTrivial = 0;
-        while (firstNonTrivial < chunkSamples && MathF.Abs(hotInput2.GetChannelData(0)[firstNonTrivial]) < 0.5f) firstNonTrivial++;
+        while (firstNonTrivial < chunkSamples && MathF.Abs(hotInput2.GetChannelData(0)[firstNonTrivial]) < 0.5f)
+            firstNonTrivial++;
         float startGainChunk2 = secondData[firstNonTrivial] / hotInput2.GetChannelData(0)[firstNonTrivial];
 
-        Assert.That(startGainChunk2, Is.LessThan(0.9f),
-            $"Gain envelope should carry across contiguous chunks (got start gain {startGainChunk2}).");
+        Assert.That(
+            startGainChunk2,
+            Is.LessThan(0.9f),
+            $"Gain envelope should carry across contiguous chunks (got start gain {startGainChunk2})."
+        );
     }
 
     [Test]
@@ -855,16 +949,16 @@ public class LimiterNodeTests
 
         // Context says 48000, input is 44100 — must surface as a clear error rather than
         // silently producing wrong-pitch output.
-        Assert.Throws<InvalidOperationException>(
-            () => node.Process(CreateContext(128, sampleRate: SampleRate)));
+        Assert.Throws<InvalidOperationException>(() => node.Process(CreateContext(128, sampleRate: SampleRate)));
     }
 
     [Test]
     public void Process_NaNParameter_DoesNotProduceNaNOutput()
     {
         const int sampleCount = 1024;
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 0.5f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            0.5f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = new LimiterNode
         {
@@ -882,8 +976,11 @@ public class LimiterNodeTests
             var data = output.GetChannelData(ch);
             for (int i = 0; i < sampleCount; i++)
             {
-                Assert.That(float.IsFinite(data[i]), Is.True,
-                    $"Channel {ch} sample {i} = {data[i]} (NaN/Inf must not reach the output).");
+                Assert.That(
+                    float.IsFinite(data[i]),
+                    Is.True,
+                    $"Channel {ch} sample {i} = {data[i]} (NaN/Inf must not reach the output)."
+                );
             }
         }
     }
@@ -894,8 +991,9 @@ public class LimiterNodeTests
         const int sampleCount = 2048;
         const float thresholdLin = 1f;
 
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = new LimiterNode
         {
@@ -930,8 +1028,10 @@ public class LimiterNodeTests
 
         using var input = CreateBuffer(2, sampleCount, (ch, i) =>
         {
-            if (i % 100 == 0) return float.NaN;
-            if (i % 100 == 50) return float.PositiveInfinity;
+            if (i % 100 == 0)
+                return float.NaN;
+            if (i % 100 == 50)
+                return float.PositiveInfinity;
             return 0.5f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate);
         });
 
@@ -945,8 +1045,11 @@ public class LimiterNodeTests
             var data = output.GetChannelData(ch);
             for (int i = 0; i < sampleCount; i++)
             {
-                Assert.That(float.IsFinite(data[i]), Is.True,
-                    $"Channel {ch} sample {i} = {data[i]} (NaN/Inf input must be sanitized).");
+                Assert.That(
+                    float.IsFinite(data[i]),
+                    Is.True,
+                    $"Channel {ch} sample {i} = {data[i]} (NaN/Inf input must be sanitized)."
+                );
             }
         }
     }
@@ -980,8 +1083,11 @@ public class LimiterNodeTests
             var data = output.GetChannelData(ch);
             for (int i = 0; i < sampleCount; i++)
             {
-                Assert.That(float.IsFinite(data[i]), Is.True,
-                    $"Channel {ch} sample {i} = {data[i]} (contiguous NaN/Inf burst must be sanitized).");
+                Assert.That(
+                    float.IsFinite(data[i]),
+                    Is.True,
+                    $"Channel {ch} sample {i} = {data[i]} (contiguous NaN/Inf burst must be sanitized)."
+                );
                 if (i >= lookaheadSamples)
                     Assert.That(MathF.Abs(data[i]), Is.LessThanOrEqualTo(upperBound + 1e-3f));
             }
@@ -996,9 +1102,8 @@ public class LimiterNodeTests
         const int sampleCount = 1024;
 
         using var input = CreateBuffer(2, sampleCount, (_, i) =>
-            i == sampleCount - 1
-                ? float.NaN
-                : 0.5f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+            i == sampleCount - 1 ? float.NaN : 0.5f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode();
         node.AddInput(new BufferReplayNode(input));
@@ -1010,8 +1115,11 @@ public class LimiterNodeTests
             var data = output.GetChannelData(ch);
             for (int i = 0; i < sampleCount; i++)
             {
-                Assert.That(float.IsFinite(data[i]), Is.True,
-                    $"Channel {ch} sample {i} = {data[i]} (non-finite final sample must be sanitized).");
+                Assert.That(
+                    float.IsFinite(data[i]),
+                    Is.True,
+                    $"Channel {ch} sample {i} = {data[i]} (non-finite final sample must be sanitized)."
+                );
             }
         }
     }
@@ -1038,8 +1146,9 @@ public class LimiterNodeTests
         const int chunkSamples = 1024;
         int lookaheadSamples = LookaheadSamples();
 
-        using var hotInput = CreateBuffer(2, chunkSamples,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var hotInput = CreateBuffer(2, chunkSamples, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(releaseMs: 5000f);
         node.AddInput(new BufferReplayNode(hotInput));
@@ -1059,8 +1168,11 @@ public class LimiterNodeTests
 
         using var resumeOut = node.Process(CreateContext(chunkSamples, start: emptyStart));
 
-        Assert.That(HasResidual(resumeOut, lookaheadSamples, 1e-3f), Is.True,
-            "Empty chunk at the boundary should not force a reset — delay-line residual must survive.");
+        Assert.That(
+            HasResidual(resumeOut, lookaheadSamples, 1e-3f),
+            Is.True,
+            "Empty chunk at the boundary should not force a reset — delay-line residual must survive."
+        );
     }
 
     [Test]
@@ -1072,8 +1184,9 @@ public class LimiterNodeTests
         // against the previous non-empty chunk's end.
         const int chunkSamples = 1024;
 
-        using var hotInput = CreateBuffer(2, chunkSamples,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var hotInput = CreateBuffer(2, chunkSamples, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode();
         node.AddInput(new BufferReplayNode(hotInput));
@@ -1099,8 +1212,11 @@ public class LimiterNodeTests
             var data = resumeOut.GetChannelData(ch);
             for (int i = 0; i < chunkSamples; i++)
             {
-                Assert.That(MathF.Abs(data[i]), Is.LessThanOrEqualTo(1e-6f),
-                    $"Empty chunk must not silently advance _lastTimeRangeEnd — channel {ch} sample {i} = {data[i]}.");
+                Assert.That(
+                    MathF.Abs(data[i]),
+                    Is.LessThanOrEqualTo(1e-6f),
+                    $"Empty chunk must not silently advance _lastTimeRangeEnd — channel {ch} sample {i} = {data[i]}."
+                );
             }
         }
     }
@@ -1109,14 +1225,15 @@ public class LimiterNodeTests
     public void Dispose_IsIdempotent()
     {
         var node = CreateNode();
-        using var input = CreateBuffer(2, 128,
-            (_, i) => 0.5f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, 128, (_, i) => 0.5f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
         node.AddInput(new BufferReplayNode(input));
         using (var _ = node.Process(CreateContext(128))) { }
 
         node.Dispose();
-        Assert.DoesNotThrow(() => node.Dispose(),
-            "Double Dispose() must not throw — CircularBuffer state is owned by the node.");
+        Assert.DoesNotThrow(
+            () => node.Dispose(),
+            "Double Dispose() must not throw — CircularBuffer state is owned by the node."
+        );
     }
 
     [Test]
@@ -1147,8 +1264,9 @@ public class LimiterNodeTests
 
         for (int c = 0; c < chunkCount; c++)
         {
-            using var input = CreateBuffer(1, chunkSamples,
-                (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * (c * chunkSamples + i) / SampleRate));
+            using var input = CreateBuffer(1, chunkSamples, (_, i) =>
+                2.0f * MathF.Sin(2f * MathF.PI * 440f * (c * chunkSamples + i) / SampleRate)
+            );
 
             if (node.Inputs.Count > 0)
                 node.RemoveInput(node.Inputs[0]);
@@ -1163,9 +1281,11 @@ public class LimiterNodeTests
             int startIdx = c == 0 ? lookaheadSamples : 0;
             int mid = chunkSamples / 2;
             float peak1 = 0f;
-            for (int i = startIdx; i < mid; i++) peak1 = MathF.Max(peak1, MathF.Abs(data[i]));
+            for (int i = startIdx; i < mid; i++)
+                peak1 = MathF.Max(peak1, MathF.Abs(data[i]));
             float peak2 = 0f;
-            for (int i = mid; i < chunkSamples; i++) peak2 = MathF.Max(peak2, MathF.Abs(data[i]));
+            for (int i = mid; i < chunkSamples; i++)
+                peak2 = MathF.Max(peak2, MathF.Abs(data[i]));
             firstPeaks[c] = peak1;
             lastPeaks[c] = peak2;
         }
@@ -1174,15 +1294,24 @@ public class LimiterNodeTests
         // Allow a small slack for envelope overshoot at chunk boundaries.
         for (int c = 1; c < chunkCount; c++)
         {
-            Assert.That(lastPeaks[c], Is.LessThanOrEqualTo(lastPeaks[c - 1] + 0.05f),
-                $"Chunk {c} late peak ({lastPeaks[c]}) should not exceed chunk {c - 1} late peak ({lastPeaks[c - 1]}).");
+            Assert.That(
+                lastPeaks[c],
+                Is.LessThanOrEqualTo(lastPeaks[c - 1] + 0.05f),
+                $"Chunk {c} late peak ({lastPeaks[c]}) should not exceed chunk {c - 1} late peak ({lastPeaks[c - 1]})."
+            );
         }
 
         // Chunk 0 (≈0 dB threshold) should pass much hotter audio than chunk 3 (≈-20 dB).
-        Assert.That(firstPeaks[0], Is.GreaterThan(0.5f),
-            $"First chunk should follow the ~0 dB threshold (got peak {firstPeaks[0]}).");
-        Assert.That(lastPeaks[chunkCount - 1], Is.LessThan(0.2f),
-            $"Last chunk should follow the ~-20 dB threshold (got peak {lastPeaks[chunkCount - 1]}).");
+        Assert.That(
+            firstPeaks[0],
+            Is.GreaterThan(0.5f),
+            $"First chunk should follow the ~0 dB threshold (got peak {firstPeaks[0]})."
+        );
+        Assert.That(
+            lastPeaks[chunkCount - 1],
+            Is.LessThan(0.2f),
+            $"Last chunk should follow the ~-20 dB threshold (got peak {lastPeaks[chunkCount - 1]})."
+        );
     }
 
     [Test]
@@ -1195,8 +1324,9 @@ public class LimiterNodeTests
         const int firstSampleCount = 1024;
         var duration = MediaTime.FromSeconds((double)firstSampleCount / SampleRate);
 
-        using var hotInput = CreateBuffer(2, firstSampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var hotInput = CreateBuffer(2, firstSampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode();
         node.Threshold.SetKeyFrameAnimation(Ramp(-1f, -1f, duration));
@@ -1218,8 +1348,11 @@ public class LimiterNodeTests
             var data = secondOut.GetChannelData(ch);
             for (int i = 0; i < firstSampleCount; i++)
             {
-                Assert.That(MathF.Abs(data[i]), Is.LessThanOrEqualTo(1e-6f),
-                    $"Reset should clear delay-line state on the animated path — channel {ch} sample {i} = {data[i]}.");
+                Assert.That(
+                    MathF.Abs(data[i]),
+                    Is.LessThanOrEqualTo(1e-6f),
+                    $"Reset should clear delay-line state on the animated path — channel {ch} sample {i} = {data[i]}."
+                );
             }
         }
     }
@@ -1266,8 +1399,9 @@ public class LimiterNodeTests
         float makeupLin = MathF.Pow(10f, makeupDb / 20f);
         float ceiling = thresholdLin * makeupLin;
 
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(thresholdDb: thresholdDb, makeupGainDb: makeupDb);
         node.AddInput(new BufferReplayNode(input));
@@ -1285,11 +1419,17 @@ public class LimiterNodeTests
         }
 
         // Brick wall: never exceeds the ceiling (makeup only scales the capped signal).
-        Assert.That(maxPeak, Is.LessThanOrEqualTo(ceiling + 1e-3f),
-            $"threshold={thresholdDb}dB makeup={makeupDb}dB: {maxPeak} exceeded ceiling {ceiling}.");
+        Assert.That(
+            maxPeak,
+            Is.LessThanOrEqualTo(ceiling + 1e-3f),
+            $"threshold={thresholdDb}dB makeup={makeupDb}dB: {maxPeak} exceeded ceiling {ceiling}."
+        );
         // ...and actually reaches it (guards a makeup-before-limiting or wrong-ceiling bug).
-        Assert.That(maxPeak, Is.GreaterThan(ceiling * 0.95f),
-            $"threshold={thresholdDb}dB makeup={makeupDb}dB: {maxPeak} did not reach ceiling {ceiling}.");
+        Assert.That(
+            maxPeak,
+            Is.GreaterThan(ceiling * 0.95f),
+            $"threshold={thresholdDb}dB makeup={makeupDb}dB: {maxPeak} did not reach ceiling {ceiling}."
+        );
     }
 
     [Test]
@@ -1309,8 +1449,9 @@ public class LimiterNodeTests
         MediaTime start = MediaTime.Zero;
         foreach (int channels in channelSequence)
         {
-            using var input = CreateBuffer(channels, chunkSamples,
-                (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+            using var input = CreateBuffer(channels, chunkSamples, (_, i) =>
+                2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+            );
             var ctx = CreateContext(chunkSamples, start: start);
             node.ClearInputs();
             node.AddInput(new BufferReplayNode(input));
@@ -1322,10 +1463,16 @@ public class LimiterNodeTests
                 var data = output.GetChannelData(ch);
                 for (int i = 0; i < chunkSamples; i++)
                 {
-                    Assert.That(float.IsFinite(data[i]), Is.True,
-                        $"channels={channels} ch={ch} sample {i} must be finite.");
-                    Assert.That(MathF.Abs(data[i]), Is.LessThanOrEqualTo(thresholdLin + 1e-4f),
-                        $"channels={channels} ch={ch} sample {i} must respect threshold.");
+                    Assert.That(
+                        float.IsFinite(data[i]),
+                        Is.True,
+                        $"channels={channels} ch={ch} sample {i} must be finite."
+                    );
+                    Assert.That(
+                        MathF.Abs(data[i]),
+                        Is.LessThanOrEqualTo(thresholdLin + 1e-4f),
+                        $"channels={channels} ch={ch} sample {i} must respect threshold."
+                    );
                 }
             }
 
@@ -1343,8 +1490,9 @@ public class LimiterNodeTests
         float thresholdLin = MathF.Pow(10f, thresholdDb / 20f);
         var duration = MediaTime.FromSeconds((double)sampleCount / SampleRate);
 
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(thresholdDb: thresholdDb, lookaheadMs: 0f);
         node.Lookahead.SetKeyFrameAnimation(Ramp(0f, MaxLookaheadMs, duration));
@@ -1357,10 +1505,12 @@ public class LimiterNodeTests
             var data = output.GetChannelData(ch);
             for (int i = 0; i < sampleCount; i++)
             {
-                Assert.That(float.IsFinite(data[i]), Is.True,
-                    $"animated-lookahead ch={ch} sample {i} must be finite.");
-                Assert.That(MathF.Abs(data[i]), Is.LessThanOrEqualTo(thresholdLin + 1e-3f),
-                    $"animated-lookahead ch={ch} sample {i} must respect threshold.");
+                Assert.That(float.IsFinite(data[i]), Is.True, $"animated-lookahead ch={ch} sample {i} must be finite.");
+                Assert.That(
+                    MathF.Abs(data[i]),
+                    Is.LessThanOrEqualTo(thresholdLin + 1e-3f),
+                    $"animated-lookahead ch={ch} sample {i} must respect threshold."
+                );
             }
         }
     }
@@ -1393,19 +1543,26 @@ public class LimiterNodeTests
         var hotOut = output.GetChannelData(hotChannel);
         for (int i = 0; i < sampleCount; i++)
         {
-            Assert.That(MathF.Abs(hotOut[i]), Is.LessThanOrEqualTo(thresholdLin + 1e-4f),
-                $"hot channel sample {i} must respect threshold.");
+            Assert.That(
+                MathF.Abs(hotOut[i]),
+                Is.LessThanOrEqualTo(thresholdLin + 1e-4f),
+                $"hot channel sample {i} must respect threshold."
+            );
 
             if (MathF.Abs(hotIn[i]) > 1e-6f)
             {
                 float linkedGain = hotOut[i] / hotIn[i];
                 for (int ch = 0; ch < channels; ch++)
                 {
-                    if (ch == hotChannel) continue;
+                    if (ch == hotChannel)
+                        continue;
                     var quietOut = output.GetChannelData(ch)[i];
                     var quietIn = input.GetChannelData(ch)[i];
-                    Assert.That(quietOut, Is.EqualTo(quietIn * linkedGain).Within(1e-4f),
-                        $"channel {ch} sample {i} must share the hot channel's linked gain.");
+                    Assert.That(
+                        quietOut,
+                        Is.EqualTo(quietIn * linkedGain).Within(1e-4f),
+                        $"channel {ch} sample {i} must share the hot channel's linked gain."
+                    );
                 }
             }
         }
@@ -1428,8 +1585,7 @@ public class LimiterNodeTests
             return i < burstLen ? 4.0f * wave : quietAmp * wave;
         });
 
-        using var node = CreateNode(thresholdDb: thresholdDb, releaseMs: 1f,
-            lookaheadMs: MaxLookaheadMs);
+        using var node = CreateNode(thresholdDb: thresholdDb, releaseMs: 1f, lookaheadMs: MaxLookaheadMs);
         node.AddInput(new BufferReplayNode(input));
 
         using var output = node.Process(CreateContext(sampleCount));
@@ -1444,10 +1600,16 @@ public class LimiterNodeTests
             }
         }
 
-        Assert.That(tailPeak, Is.GreaterThan(0.18f),
-            "Quiet tail must recover after the burst leaves the window (deque must evict the stale max).");
-        Assert.That(tailPeak, Is.LessThanOrEqualTo(quietAmp + 1e-3f),
-            "Quiet tail is below threshold and must not be amplified.");
+        Assert.That(
+            tailPeak,
+            Is.GreaterThan(0.18f),
+            "Quiet tail must recover after the burst leaves the window (deque must evict the stale max)."
+        );
+        Assert.That(
+            tailPeak,
+            Is.LessThanOrEqualTo(quietAmp + 1e-3f),
+            "Quiet tail is below threshold and must not be amplified."
+        );
     }
 
     // Step animation: holds `first` for the whole [0, boundary) range and switches to `second` from
@@ -1456,8 +1618,16 @@ public class LimiterNodeTests
     private static KeyFrameAnimation<float> CreateAnimatedStep(float first, float second, MediaTime boundary)
     {
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = first }, KeyTime = { Value = MediaTime.Zero } });
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = first }, KeyTime = { Value = boundary - MediaTime.FromTimeSpan(TimeSpan.FromTicks(1)) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = first }, KeyTime = { Value = MediaTime.Zero } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                Value = { Value = first },
+                KeyTime = { Value = boundary - MediaTime.FromTimeSpan(TimeSpan.FromTicks(1)) },
+            }
+        );
         animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = second }, KeyTime = { Value = boundary } });
         return animation;
     }
@@ -1519,8 +1689,11 @@ public class LimiterNodeTests
             var s = outScan.GetChannelData(ch);
             for (int i = 0; i < chunkSamples; i++)
             {
-                Assert.That(d[i], Is.EqualTo(s[i]).Within(1e-6f),
-                    $"rebuild deque vs scan mismatch ch {ch} sample {i}: deque={d[i]} scan={s[i]}.");
+                Assert.That(
+                    d[i],
+                    Is.EqualTo(s[i]).Within(1e-6f),
+                    $"rebuild deque vs scan mismatch ch {ch} sample {i}: deque={d[i]} scan={s[i]}."
+                );
             }
         }
     }
@@ -1533,11 +1706,12 @@ public class LimiterNodeTests
         // for sub-mill scale signals (no denormal/precision blow-up).
         const int sampleCount = 2048;
         const float thresholdDb = MinThresholdDb; // -60 dB
-        float thresholdLin = MathF.Pow(10f, thresholdDb / 20f);  // ~0.001
-        float amp = thresholdLin * 1.1f;                          // just above threshold
+        float thresholdLin = MathF.Pow(10f, thresholdDb / 20f); // ~0.001
+        float amp = thresholdLin * 1.1f; // just above threshold
 
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => amp * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            amp * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(thresholdDb: thresholdDb, lookaheadMs: 0f);
         node.AddInput(new BufferReplayNode(input));
@@ -1550,8 +1724,11 @@ public class LimiterNodeTests
             for (int i = 0; i < sampleCount; i++)
             {
                 Assert.That(float.IsFinite(data[i]), Is.True, $"ch {ch} sample {i} must be finite.");
-                Assert.That(MathF.Abs(data[i]), Is.LessThanOrEqualTo(thresholdLin + 1e-6f),
-                    $"ch {ch} sample {i} must be capped at the tiny threshold.");
+                Assert.That(
+                    MathF.Abs(data[i]),
+                    Is.LessThanOrEqualTo(thresholdLin + 1e-6f),
+                    $"ch {ch} sample {i} must be capped at the tiny threshold."
+                );
             }
         }
     }
@@ -1565,8 +1742,9 @@ public class LimiterNodeTests
         // through the IIR and turns the output NaN — so this fails if per-sample coercion is removed.
         const int sampleCount = 2048;
 
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = new LimiterNode
         {
@@ -1584,8 +1762,11 @@ public class LimiterNodeTests
             var data = output.GetChannelData(ch);
             for (int i = 0; i < sampleCount; i++)
             {
-                Assert.That(float.IsFinite(data[i]), Is.True,
-                    $"animated non-finite params ch {ch} sample {i} must be sanitized.");
+                Assert.That(
+                    float.IsFinite(data[i]),
+                    Is.True,
+                    $"animated non-finite params ch {ch} sample {i} must be sanitized."
+                );
             }
         }
     }
@@ -1648,8 +1829,11 @@ public class LimiterNodeTests
             var s = outScan.GetChannelData(ch);
             for (int i = 0; i < chunk2; i++)
             {
-                Assert.That(d[i], Is.EqualTo(s[i]).Within(1e-6f),
-                    $"partial-history rebuild mismatch ch {ch} sample {i}: deque={d[i]} scan={s[i]}.");
+                Assert.That(
+                    d[i],
+                    Is.EqualTo(s[i]).Within(1e-6f),
+                    $"partial-history rebuild mismatch ch {ch} sample {i}: deque={d[i]} scan={s[i]}."
+                );
             }
         }
     }
@@ -1678,7 +1862,9 @@ public class LimiterNodeTests
         using var reference = CreateNode(thresholdDb: thresholdDb, releaseMs: releaseMs, lookaheadMs: lookMs);
 
         var constantAnim = new KeyFrameAnimation<float>();
-        constantAnim.KeyFrames.Add(new KeyFrame<float> { Value = { Value = lookMs }, KeyTime = { Value = MediaTime.Zero } });
+        constantAnim.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = lookMs }, KeyTime = { Value = MediaTime.Zero } }
+        );
 
         MediaTime start = MediaTime.Zero;
         for (int c = 0; c < 3; c++)
@@ -1706,8 +1892,11 @@ public class LimiterNodeTests
                     var r = outRef.GetChannelData(ch);
                     for (int i = 0; i < chunkSamples; i++)
                     {
-                        Assert.That(n[i], Is.EqualTo(r[i]).Within(1e-6f),
-                            $"post-animated static chunk diverged from pure-static reference ch {ch} sample {i}: {n[i]} vs {r[i]}.");
+                        Assert.That(
+                            n[i],
+                            Is.EqualTo(r[i]).Within(1e-6f),
+                            $"post-animated static chunk diverged from pure-static reference ch {ch} sample {i}: {n[i]} vs {r[i]}."
+                        );
                     }
                 }
             }
@@ -1745,7 +1934,9 @@ public class LimiterNodeTests
 
         using var staticNode = CreateNode(thresholdDb: thresholdDb, releaseMs: releaseMs, lookaheadMs: lookaheadMs);
         using var animatedNode = CreateNode(thresholdDb: thresholdDb, releaseMs: releaseMs, lookaheadMs: lookaheadMs);
-        animatedNode.Lookahead.SetKeyFrameAnimation(Ramp(lookaheadMs, lookaheadMs, MediaTime.FromSeconds((double)total / SampleRate)));
+        animatedNode.Lookahead.SetKeyFrameAnimation(
+            Ramp(lookaheadMs, lookaheadMs, MediaTime.FromSeconds((double)total / SampleRate))
+        );
 
         MediaTime start = MediaTime.Zero;
         for (int c = 0; c < chunks; c++)
@@ -1769,8 +1960,11 @@ public class LimiterNodeTests
                 var a = outAnimated.GetChannelData(ch);
                 for (int i = 0; i < chunkSamples; i++)
                 {
-                    Assert.That(s[i], Is.EqualTo(a[i]).Within(1e-6f),
-                        $"deque vs scan mismatch lookaheadMs={lookaheadMs} chunk {c} ch {ch} sample {i}: static={s[i]} animated={a[i]}.");
+                    Assert.That(
+                        s[i],
+                        Is.EqualTo(a[i]).Within(1e-6f),
+                        $"deque vs scan mismatch lookaheadMs={lookaheadMs} chunk {c} ch {ch} sample {i}: static={s[i]} animated={a[i]}."
+                    );
                 }
             }
 
@@ -1800,7 +1994,12 @@ public class LimiterNodeTests
         using var ramped = CreateNode(thresholdDb: thresholdDb, releaseMs: 50f, lookaheadMs: 0f, makeupGainDb: 0f);
         ramped.Lookahead.SetKeyFrameAnimation(Ramp(0f, MaxLookaheadMs, duration));
         using var fixed0 = CreateNode(thresholdDb: thresholdDb, releaseMs: 50f, lookaheadMs: 0f, makeupGainDb: 0f);
-        using var fixedMax = CreateNode(thresholdDb: thresholdDb, releaseMs: 50f, lookaheadMs: MaxLookaheadMs, makeupGainDb: 0f);
+        using var fixedMax = CreateNode(
+            thresholdDb: thresholdDb,
+            releaseMs: 50f,
+            lookaheadMs: MaxLookaheadMs,
+            makeupGainDb: 0f
+        );
 
         using var inRamp = CreateBuffer(1, sampleCount, Gen);
         using var in0 = CreateBuffer(1, sampleCount, Gen);
@@ -1817,17 +2016,26 @@ public class LimiterNodeTests
         var z = out0.GetChannelData(0);
         var m = outMax.GetChannelData(0);
 
-        int diffFrom0 = 0, diffFromMax = 0;
+        int diffFrom0 = 0,
+            diffFromMax = 0;
         for (int i = 0; i < sampleCount; i++)
         {
-            if (MathF.Abs(r[i] - z[i]) > 1e-4f) diffFrom0++;
-            if (MathF.Abs(r[i] - m[i]) > 1e-4f) diffFromMax++;
+            if (MathF.Abs(r[i] - z[i]) > 1e-4f)
+                diffFrom0++;
+            if (MathF.Abs(r[i] - m[i]) > 1e-4f)
+                diffFromMax++;
         }
 
-        Assert.That(diffFrom0, Is.GreaterThan(sampleCount / 20),
-            $"Ramped lookahead output is suspiciously close to fixed-0 ({diffFrom0} differing samples) — animation may be ignored.");
-        Assert.That(diffFromMax, Is.GreaterThan(sampleCount / 20),
-            $"Ramped lookahead output is suspiciously close to fixed-max ({diffFromMax} differing samples) — animation may be ignored.");
+        Assert.That(
+            diffFrom0,
+            Is.GreaterThan(sampleCount / 20),
+            $"Ramped lookahead output is suspiciously close to fixed-0 ({diffFrom0} differing samples) — animation may be ignored."
+        );
+        Assert.That(
+            diffFromMax,
+            Is.GreaterThan(sampleCount / 20),
+            $"Ramped lookahead output is suspiciously close to fixed-max ({diffFromMax} differing samples) — animation may be ignored."
+        );
     }
 
     [Test]
@@ -1864,8 +2072,11 @@ public class LimiterNodeTests
             for (int i = 0; i < sampleCount; i++)
             {
                 float expected = i == lookaheadSamples ? 0.5f : 0f;
-                Assert.That(data[i], Is.EqualTo(expected).Within(1e-6f),
-                    $"grown channel {ch} sample {i}: expected {expected}, got {data[i]} (delay line not clean or mis-indexed).");
+                Assert.That(
+                    data[i],
+                    Is.EqualTo(expected).Within(1e-6f),
+                    $"grown channel {ch} sample {i}: expected {expected}, got {data[i]} (delay line not clean or mis-indexed)."
+                );
             }
         }
     }
@@ -1878,14 +2089,16 @@ public class LimiterNodeTests
         // is ~0.891 < 1.0, so the master leaves the buffer bit-identical. Pins the no-double-limiting
         // invariant behind the -1 dB default.
         const int sampleCount = 8192;
-        using var input = CreateBuffer(2, sampleCount,
-            (_, i) => 2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate));
+        using var input = CreateBuffer(2, sampleCount, (_, i) =>
+            2.0f * MathF.Sin(2f * MathF.PI * 440f * i / SampleRate)
+        );
 
         using var node = CreateNode(
             thresholdDb: DefaultThresholdDb,
             releaseMs: DefaultReleaseMs,
             lookaheadMs: DefaultLookaheadMs,
-            makeupGainDb: DefaultMakeupGainDb);
+            makeupGainDb: DefaultMakeupGainDb
+        );
         node.AddInput(new BufferReplayNode(input));
 
         using var output = node.Process(CreateContext(sampleCount));
@@ -1905,9 +2118,12 @@ public class LimiterNodeTests
 
             for (int i = 0; i < mastered.Length; i++)
             {
-                Assert.That(mastered[i], Is.EqualTo(limited[i]),
-                    $"master limiter altered a default-limited sample at ch {ch} index {i} " +
-                    $"({limited[i]} -> {mastered[i]}); the default path must not double-limit.");
+                Assert.That(
+                    mastered[i],
+                    Is.EqualTo(limited[i]),
+                    $"master limiter altered a default-limited sample at ch {ch} index {i} "
+                        + $"({limited[i]} -> {mastered[i]}); the default path must not double-limit."
+                );
             }
         }
     }

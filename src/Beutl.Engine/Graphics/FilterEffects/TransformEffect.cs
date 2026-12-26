@@ -19,10 +19,15 @@ public sealed partial class TransformEffect : FilterEffect
     public IExpressionProperty<Transform?> Transform { get; } = Property.CreateExpression<Transform?>();
 
     [Display(Name = nameof(GraphicsStrings.TransformOrigin), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<RelativePoint> TransformOrigin { get; } = Property.CreateAnimatable(RelativePoint.Center);
+    public IExpressionProperty<RelativePoint> TransformOrigin { get; } =
+        Property.CreateAnimatable(RelativePoint.Center);
 
-    [Display(Name = nameof(GraphicsStrings.TransformEffect_BitmapInterpolationMode), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<BitmapInterpolationMode> BitmapInterpolationMode { get; } = Property.CreateAnimatable(Media.BitmapInterpolationMode.Default);
+    [Display(
+        Name = nameof(GraphicsStrings.TransformEffect_BitmapInterpolationMode),
+        ResourceType = typeof(GraphicsStrings)
+    )]
+    public IExpressionProperty<BitmapInterpolationMode> BitmapInterpolationMode { get; } =
+        Property.CreateAnimatable(Media.BitmapInterpolationMode.Default);
 
     [Display(Name = nameof(GraphicsStrings.TransformEffect_ApplyToTarget), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> ApplyToTarget { get; } = Property.CreateAnimatable(true);
@@ -33,7 +38,8 @@ public sealed partial class TransformEffect : FilterEffect
     /// </summary>
     private static void TransformTargets(
         (Matrix mat, RelativePoint originPoint, EffectEditingPlacement.TransformCapture? capture) data,
-        CustomFilterEffectContext effectContext)
+        CustomFilterEffectContext effectContext
+    )
     {
         for (int i = 0; i < effectContext.Targets.Count; i++)
         {
@@ -73,7 +79,8 @@ public sealed partial class TransformEffect : FilterEffect
         CustomFilterEffectContext context,
         EffectTarget target,
         Rect bounds,
-        Matrix transform)
+        Matrix transform
+    )
     {
         EffectTarget newTarget = context.CreateTarget(bounds, target);
         if (newTarget.IsEmpty)
@@ -116,7 +123,8 @@ public sealed partial class TransformEffect : FilterEffect
                             data.capture?.Record(matrix);
                             return matrix;
                         },
-                        BitmapInterpolationMode);
+                        BitmapInterpolationMode
+                    );
                 }
                 else
                 {

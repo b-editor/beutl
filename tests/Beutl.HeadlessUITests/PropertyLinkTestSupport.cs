@@ -27,55 +27,74 @@ namespace Beutl.HeadlessUITests;
 
 internal static class PropertyLinkTestSupport
 {
-    public static IPropertyLinkSelection Selection(EditViewModel editor)
-        => (IPropertyLinkSelection)editor.GetService(typeof(IPropertyLinkSelection))!;
+    public static IPropertyLinkSelection Selection(EditViewModel editor) =>
+        (IPropertyLinkSelection)editor.GetService(typeof(IPropertyLinkSelection))!;
 
-    private static bool HasOwnProperty(PropertyEditorViewModel viewModel, IProperty property)
-        => viewModel.LinkedFrom is null
-           && viewModel.EngineProperties.Any(candidate => ReferenceEquals(candidate, property));
+    private static bool HasOwnProperty(PropertyEditorViewModel viewModel, IProperty property) =>
+        viewModel.LinkedFrom is null
+        && viewModel.EngineProperties.Any(candidate => ReferenceEquals(candidate, property));
 
-    private static bool ShowsOwnProperty(PropertyEditorViewModel viewModel, IProperty property)
-        => viewModel.LinkedFrom is null
+    private static bool ShowsOwnProperty(PropertyEditorViewModel viewModel, IProperty property) =>
+        viewModel.LinkedFrom is null
             ? viewModel.EngineProperties.Any(candidate => ReferenceEquals(candidate, property))
             : viewModel.LinkedFrom.EngineProperties.Any(candidate => ReferenceEquals(candidate, property));
 
-    public static PropertyEditor RowOf(Visual scope, IProperty property)
-        => scope.GetVisualDescendants().OfType<PropertyEditor>()
-            .Single(row => row.DataContext is PropertyEditorViewModel viewModel
-                && HasOwnProperty(viewModel, property));
+    public static PropertyEditor RowOf(Visual scope, IProperty property) =>
+        scope
+            .GetVisualDescendants()
+            .OfType<PropertyEditor>()
+            .Single(row => row.DataContext is PropertyEditorViewModel viewModel && HasOwnProperty(viewModel, property));
 
-    public static PropertyEditor DisplayedRowOf(Visual scope, IProperty property)
-        => scope.GetVisualDescendants().OfType<PropertyEditor>()
-            .Single(row => row.IsEffectivelyVisible
+    public static PropertyEditor DisplayedRowOf(Visual scope, IProperty property) =>
+        scope
+            .GetVisualDescendants()
+            .OfType<PropertyEditor>()
+            .Single(row =>
+                row.IsEffectivelyVisible
                 && row.DataContext is PropertyEditorViewModel viewModel
-                && ShowsOwnProperty(viewModel, property));
+                && ShowsOwnProperty(viewModel, property)
+            );
 
-    public static PropertyLinkSelectionOverlay OverlayOf(Control row)
-        => row.GetVisualAncestors().OfType<PropertyLinkRow>().First().Children
-            .OfType<PropertyLinkSelectionOverlay>().Single();
+    public static PropertyLinkSelectionOverlay OverlayOf(Control row) =>
+        row.GetVisualAncestors()
+            .OfType<PropertyLinkRow>()
+            .First()
+            .Children.OfType<PropertyLinkSelectionOverlay>()
+            .Single();
 
-    public static PropertyLinkRow RowWrapperOf(Visual scope, IProperty property)
-        => scope.GetVisualDescendants().OfType<PropertyLinkRow>()
-            .Single(row => row.Editor.DataContext is PropertyEditorViewModel viewModel
-                && HasOwnProperty(viewModel, property));
+    public static PropertyLinkRow RowWrapperOf(Visual scope, IProperty property) =>
+        scope
+            .GetVisualDescendants()
+            .OfType<PropertyLinkRow>()
+            .Single(row =>
+                row.Editor.DataContext is PropertyEditorViewModel viewModel && HasOwnProperty(viewModel, property)
+            );
 
-    public static Control DisplayedEditorOf(Visual scope, IProperty property)
-        => RowWrapperOf(scope, property).Children.OfType<Control>()
+    public static Control DisplayedEditorOf(Visual scope, IProperty property) =>
+        RowWrapperOf(scope, property)
+            .Children.OfType<Control>()
             .First(child => child is not PropertyLinkSelectionOverlay && child.IsEffectivelyVisible);
 
     public static async Task<Control> ScrollToEditorAsync(Visual scope, IProperty property)
     {
         Control? editor = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            editor = scope.GetVisualDescendants().OfType<PropertyLinkRow>()
-                .Where(row => row.Editor.DataContext is PropertyEditorViewModel viewModel
-                    && HasOwnProperty(viewModel, property))
-                .SelectMany(row => row.Children.OfType<Control>())
-                .FirstOrDefault(child => child is not PropertyLinkSelectionOverlay && child.IsEffectivelyVisible);
-            return editor is { IsEffectivelyVisible: true, Bounds.Width: > 0 };
-        }, message: $"The row of {property.Name} did not appear.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                editor = scope
+                    .GetVisualDescendants()
+                    .OfType<PropertyLinkRow>()
+                    .Where(row =>
+                        row.Editor.DataContext is PropertyEditorViewModel viewModel
+                        && HasOwnProperty(viewModel, property)
+                    )
+                    .SelectMany(row => row.Children.OfType<Control>())
+                    .FirstOrDefault(child => child is not PropertyLinkSelectionOverlay && child.IsEffectivelyVisible);
+                return editor is { IsEffectivelyVisible: true, Bounds.Width: > 0 };
+            },
+            message: $"The row of {property.Name} did not appear."
+        );
         editor!.BringIntoView();
         HeadlessTestHelpers.Render(3);
         return editor!;
@@ -84,27 +103,33 @@ internal static class PropertyLinkTestSupport
     public static async Task<PropertyEditor> ScrollToRowAsync(Visual scope, IProperty property)
     {
         PropertyEditor? row = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            row = scope.GetVisualDescendants().OfType<PropertyEditor>()
-                .FirstOrDefault(candidate => candidate.IsEffectivelyVisible
-                    && candidate.DataContext is PropertyEditorViewModel viewModel
-                    && ShowsOwnProperty(viewModel, property));
-            return row is { IsEffectivelyVisible: true, Bounds.Width: > 0 };
-        }, message: $"The row of {property.Name} did not appear.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                row = scope
+                    .GetVisualDescendants()
+                    .OfType<PropertyEditor>()
+                    .FirstOrDefault(candidate =>
+                        candidate.IsEffectivelyVisible
+                        && candidate.DataContext is PropertyEditorViewModel viewModel
+                        && ShowsOwnProperty(viewModel, property)
+                    );
+                return row is { IsEffectivelyVisible: true, Bounds.Width: > 0 };
+            },
+            message: $"The row of {property.Name} did not appear."
+        );
         row!.BringIntoView();
         HeadlessTestHelpers.Render(3);
         return row!;
     }
 
-    public static PropertyEditorMenu MenuOf(Control editor)
-        => editor is PropertyEditor { MenuContent: PropertyEditorMenu menu }
+    public static PropertyEditorMenu MenuOf(Control editor) =>
+        editor is PropertyEditor { MenuContent: PropertyEditorMenu menu }
             ? menu
             : editor.GetVisualDescendants().OfType<PropertyEditorMenu>().Single();
 
-    public static Button MenuButtonOf(PropertyEditorMenu menu)
-        => menu.GetVisualDescendants().OfType<Button>().First();
+    public static Button MenuButtonOf(PropertyEditorMenu menu) => menu.GetVisualDescendants().OfType<Button>().First();
 
     public static FAMenuFlyout OpenMenu(PropertyEditorMenu menu)
     {
@@ -125,7 +150,9 @@ internal static class PropertyLinkTestSupport
 
     public static async Task TypeNumberAsync(Window window, PropertyEditor editor, string text)
     {
-        TextBox box = editor.GetVisualDescendants().OfType<TextBox>()
+        TextBox box = editor
+            .GetVisualDescendants()
+            .OfType<TextBox>()
             .Single(candidate => candidate.Name == "PART_InnerTextBox");
         box.Focus();
         HeadlessTestHelpers.Render();
@@ -137,8 +164,7 @@ internal static class PropertyLinkTestSupport
 
     public static async Task TypeComponentAsync(Window window, PropertyEditor editor, string part, string text)
     {
-        TextBox box = editor.GetVisualDescendants().OfType<TextBox>()
-            .Single(candidate => candidate.Name == part);
+        TextBox box = editor.GetVisualDescendants().OfType<TextBox>().Single(candidate => candidate.Name == part);
         box.Focus();
         HeadlessTestHelpers.Render();
         box.SelectAll();
@@ -151,8 +177,10 @@ internal static class PropertyLinkTestSupport
     {
         Point point = HeadlessTestHelpers.Center(control, window);
         window.MouseMove(point);
-        await HeadlessTestHelpers.WaitUntilAsync(() => control.IsPointerOver,
-            message: $"The pointer did not reach {control}.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => control.IsPointerOver,
+            message: $"The pointer did not reach {control}."
+        );
         HeadlessTestHelpers.Render();
     }
 
@@ -165,7 +193,8 @@ internal static class PropertyLinkTestSupport
         flyout.ShowAt(button);
         HeadlessTestHelpers.Render();
 
-        FAMenuFlyoutItem item = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem item = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(menuItem => menuItem.Name == "linkToAnotherPropertyItem");
         Assert.That(item.IsVisible, Is.True, "The menu offers linking where it offers an expression.");
         item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
@@ -195,8 +224,15 @@ internal static class PropertyLinkTestSupport
 internal sealed class LinkHost : IDisposable
 {
     private LinkHost(
-        Project project, Window window, EditViewModel editor, Element element,
-        RectShape source, RectShape target, ElementPropertyTabViewModel tab, ElementPropertyTabView view)
+        Project project,
+        Window window,
+        EditViewModel editor,
+        Element element,
+        RectShape source,
+        RectShape target,
+        ElementPropertyTabViewModel tab,
+        ElementPropertyTabView view
+    )
     {
         Project = project;
         Window = window;
@@ -219,10 +255,16 @@ internal sealed class LinkHost : IDisposable
 
     public static async Task<LinkHost> OpenAsync()
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("property-link", duration: MediaTime.FromSeconds(6));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "property-link",
+            duration: MediaTime.FromSeconds(6)
+        );
         await TestShell.AddElementAsync(
-            editor, () => new RectShape { Opacity = { Value = 100 } }, MediaTime.Zero, MediaTime.FromSeconds(5));
+            editor,
+            () => new RectShape { Opacity = { Value = 100 } },
+            MediaTime.Zero,
+            MediaTime.FromSeconds(5)
+        );
         Element element = scene.Children.Single();
         var source = (RectShape)element.Objects[0];
         var target = new RectShape { Opacity = { Value = 25 } };
@@ -240,7 +282,7 @@ internal sealed class LinkHost : IDisposable
             Content = view,
             Width = 720,
             Height = 860,
-            RequestedThemeVariant = ThemeVariant.Light
+            RequestedThemeVariant = ThemeVariant.Light,
         };
         try
         {
@@ -265,8 +307,14 @@ internal sealed class LinkHost : IDisposable
     }
 
     public void Deconstruct(
-        out Window window, out EditViewModel editor, out Element element, out RectShape source,
-        out RectShape target, out ElementPropertyTabViewModel tab, out ElementPropertyTabView view)
+        out Window window,
+        out EditViewModel editor,
+        out Element element,
+        out RectShape source,
+        out RectShape target,
+        out ElementPropertyTabViewModel tab,
+        out ElementPropertyTabView view
+    )
     {
         window = Window;
         editor = Editor;
@@ -284,8 +332,16 @@ internal sealed class CrossElementHost : IDisposable
     private readonly IDisposable _followSelection;
 
     private CrossElementHost(
-        Project project, Window window, EditViewModel editor, Element sourceElement, RectShape source,
-        Element targetElement, RectShape target, ElementPropertyTabViewModel tab, ElementPropertyTabView view)
+        Project project,
+        Window window,
+        EditViewModel editor,
+        Element sourceElement,
+        RectShape source,
+        Element targetElement,
+        RectShape target,
+        ElementPropertyTabViewModel tab,
+        ElementPropertyTabView view
+    )
     {
         Project = project;
         Window = window;
@@ -296,8 +352,9 @@ internal sealed class CrossElementHost : IDisposable
         Target = target;
         Tab = tab;
         View = view;
-        _followSelection = editor.GetRequiredService<IEditorSelection>().SelectedObject
-            .Subscribe(selected =>
+        _followSelection = editor
+            .GetRequiredService<IEditorSelection>()
+            .SelectedObject.Subscribe(selected =>
             {
                 if (selected is Element element)
                     tab.Element.Value = element;
@@ -316,14 +373,24 @@ internal sealed class CrossElementHost : IDisposable
 
     public static async Task<CrossElementHost> OpenAsync()
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("property-link-cross", duration: MediaTime.FromSeconds(6));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "property-link-cross",
+            duration: MediaTime.FromSeconds(6)
+        );
         ElementAddResult sourceResult = await TestShell.AddElementAsync(
-            editor, () => new RectShape { Opacity = { Value = 100 } },
-            MediaTime.Zero, MediaTime.FromSeconds(5), layer: 1);
+            editor,
+            () => new RectShape { Opacity = { Value = 100 } },
+            MediaTime.Zero,
+            MediaTime.FromSeconds(5),
+            layer: 1
+        );
         ElementAddResult targetResult = await TestShell.AddElementAsync(
-            editor, () => new RectShape { Opacity = { Value = 25 } },
-            MediaTime.Zero, MediaTime.FromSeconds(5), layer: 2);
+            editor,
+            () => new RectShape { Opacity = { Value = 25 } },
+            MediaTime.Zero,
+            MediaTime.FromSeconds(5),
+            layer: 2
+        );
         Element sourceElement = sourceResult.Elements.Single();
         Element targetElement = targetResult.Elements.Single();
         var source = (RectShape)sourceElement.Objects[0];
@@ -341,7 +408,7 @@ internal sealed class CrossElementHost : IDisposable
             Content = view,
             Width = 720,
             Height = 860,
-            RequestedThemeVariant = ThemeVariant.Light
+            RequestedThemeVariant = ThemeVariant.Light,
         };
         try
         {
@@ -367,9 +434,15 @@ internal sealed class CrossElementHost : IDisposable
     }
 
     public void Deconstruct(
-        out Window window, out EditViewModel editor, out Element sourceElement, out RectShape source,
-        out Element targetElement, out RectShape target, out ElementPropertyTabViewModel tab,
-        out ElementPropertyTabView view)
+        out Window window,
+        out EditViewModel editor,
+        out Element sourceElement,
+        out RectShape source,
+        out Element targetElement,
+        out RectShape target,
+        out ElementPropertyTabViewModel tab,
+        out ElementPropertyTabView view
+    )
     {
         window = Window;
         editor = Editor;

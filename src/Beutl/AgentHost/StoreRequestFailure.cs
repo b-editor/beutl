@@ -26,23 +26,26 @@ internal static class StoreRequestFailure
             return false;
 
         // Refit wraps what the transport threw; StoreProjects wraps the ApiException the Store answered with.
-        return Unwrap(exception) is ApiException or HttpRequestException or OperationCanceledException { InnerException: TimeoutException };
+        return Unwrap(exception)
+            is ApiException
+                or HttpRequestException
+                or OperationCanceledException { InnerException: TimeoutException };
     }
 
     internal static ToolError ToToolError(Exception exception, string? target, string hint)
     {
         s_logger.LogWarning(exception, "A Beutl Store request failed.");
         HttpStatusCode? status = StatusCode(exception);
-        return new ToolError("store_request_failed",
-            status is { } answered
-                ? $"The Beutl Store answered with an error ({(int)answered})."
-                : CouldNotBeReached,
+        return new ToolError(
+            "store_request_failed",
+            status is { } answered ? $"The Beutl Store answered with an error ({(int)answered})." : CouldNotBeReached,
             target,
-            hint);
+            hint
+        );
     }
 
-    internal static HttpStatusCode? StatusCode(Exception exception)
-        => Unwrap(exception) switch
+    internal static HttpStatusCode? StatusCode(Exception exception) =>
+        Unwrap(exception) switch
         {
             ApiException api => api.StatusCode,
             HttpRequestException { StatusCode: { } code } => code,

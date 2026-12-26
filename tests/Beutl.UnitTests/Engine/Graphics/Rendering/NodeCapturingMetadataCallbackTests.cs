@@ -31,7 +31,8 @@ public sealed class NodeCapturingMetadataCallbackTests
             Assert.That(
                 measurement.OutputBounds,
                 Is.EqualTo(s_sourceBounds.Translate(new Vector(12, 0))),
-                "the mapping must have answered from the node's own property");
+                "the mapping must have answered from the node's own property"
+            );
             Assert.That(rasterization.Bitmap, Is.Not.Null);
         });
     }
@@ -55,12 +56,14 @@ public sealed class NodeCapturingMetadataCallbackTests
                 renderer.StructuralPlanCacheStatistics.Compilations,
                 Is.EqualTo(1),
                 "what a metadata callback reads is request data; a second node of the same type must re-run "
-                + "the compiled plan rather than compile a second one");
+                    + "the compiled plan rather than compile a second one"
+            );
             Assert.That(renderer.StructuralPlanCacheStatistics.Hits, Is.GreaterThan(0));
             Assert.That(
                 renderer.Measure().OutputBounds,
                 Is.EqualTo(s_sourceBounds.Translate(new Vector(31, 0))),
-                "the shared plan must still be re-run over the second node's own value");
+                "the shared plan must still be re-run over the second node's own value"
+            );
         });
     }
 
@@ -77,8 +80,11 @@ public sealed class NodeCapturingMetadataCallbackTests
         {
             Assert.That(shiftBySeven, Is.EqualTo(shiftByFour));
             Assert.That(otherDeclaration, Is.Not.EqualTo(shiftByFour));
-            Assert.That(overLong, Is.Not.EqualTo(overInt),
-                "two instantiations of one generic callback are two declarations");
+            Assert.That(
+                overLong,
+                Is.Not.EqualTo(overInt),
+                "two instantiations of one generic callback are two declarations"
+            );
         });
     }
 
@@ -86,17 +92,15 @@ public sealed class NodeCapturingMetadataCallbackTests
 
     private static Rect ShiftLeft(Rect value) => value.Translate(new Vector(-1, 0));
 
-    private static RenderBoundsContract Passthrough<TState>(TState state)
-        => RenderBoundsContract.Create(
-            state,
-            static (_, input) => input,
-            static (_, requested) => requested);
+    private static RenderBoundsContract Passthrough<TState>(TState state) =>
+        RenderBoundsContract.Create(state, static (_, input) => input, static (_, requested) => requested);
 
     [TestCaseSource(nameof(RejectedIdentities))]
     public void AnIdentityThatIsNotANode_IsStillRejected(object key)
     {
-        ArgumentException? failure = Assert.Throws<ArgumentException>(
-            () => RenderIdentityKeyValidator.ThrowIfInvalid(key, "callback"));
+        ArgumentException? failure = Assert.Throws<ArgumentException>(() =>
+            RenderIdentityKeyValidator.ThrowIfInvalid(key, "callback")
+        );
 
         Assert.That(failure!.Message, Does.Contain("must be a lightweight, immutable CPU value"));
     }
@@ -133,63 +137,75 @@ public sealed class NodeCapturingMetadataCallbackTests
         yield return new TestCaseData(new Queue<int>()).SetArgDisplayNames("ICollection");
     }
 
-    private static TestCaseData Uninitialized<T>()
-        => new TestCaseData(RuntimeHelpers.GetUninitializedObject(typeof(T)))
-            .SetArgDisplayNames(typeof(T).Name);
+    private static TestCaseData Uninitialized<T>() =>
+        new TestCaseData(RuntimeHelpers.GetUninitializedObject(typeof(T))).SetArgDisplayNames(typeof(T).Name);
 
     [Test]
     public void ANodeThatIsAlsoAMutableCollection_IsStillRejected()
     {
         using var node = new CollectionNode();
 
-        Assert.Throws<ArgumentException>(
-            () => RenderIdentityKeyValidator.ThrowIfInvalid(node, "callback"));
+        Assert.Throws<ArgumentException>(() => RenderIdentityKeyValidator.ThrowIfInvalid(node, "callback"));
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode root)
-        => new(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_domain,
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode root) =>
+        new(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_domain,
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     /// <summary>A source shifted by a distance the node holds, read by the node's own bounds mapping.</summary>
     private sealed class ShiftedSourceNode(float offset) : RenderNode
     {
         public float Offset { get; } = offset;
 
-        public RenderBoundsContract CreateBounds()
-            => RenderBoundsContract.Create(
+        public RenderBoundsContract CreateBounds() =>
+            RenderBoundsContract.Create(
                 r => r.Translate(new Vector(Offset, 0)),
-                r => r.Translate(new Vector(-Offset, 0)));
+                r => r.Translate(new Vector(-Offset, 0))
+            );
 
         public override void Process(RenderNodeContext context)
         {
-            RenderFragmentHandle source = context.OpaqueSource(OpaqueRenderDescription.CreateRequestLocal(
-                static session =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
-                    output.Canvas.Use(static canvas => canvas.Clear(Colors.White));
-                    session.Publish(output);
-                },
-                OpaqueRenderBoundsContract.Source(s_sourceBounds),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale));
+            RenderFragmentHandle source = context.OpaqueSource(
+                OpaqueRenderDescription.CreateRequestLocal(
+                    static session =>
+                    {
+                        using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
+                        output.Canvas.Use(static canvas => canvas.Clear(Colors.White));
+                        session.Publish(output);
+                    },
+                    OpaqueRenderBoundsContract.Source(s_sourceBounds),
+                    RenderHitTestContract.OutputBounds,
+                    RenderValueCardinality.Single,
+                    RenderScaleContract.MaterializeAtWorkingScale
+                )
+            );
 
-            context.Publish(context.OpaqueMap(source, OpaqueRenderDescription.CreateRequestLocal(
-                static session =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
-                    output.Canvas.Use(session.Inputs[0].Draw);
-                    session.Publish(output);
-                },
-                OpaqueRenderBoundsContract.Map(CreateBounds()),
-                RenderHitTestContract.AnyInput,
-                RenderValueCardinality.Single,
-                RenderScaleContract.PreserveInputSupply)));
+            context.Publish(
+                context.OpaqueMap(
+                    source,
+                    OpaqueRenderDescription.CreateRequestLocal(
+                        static session =>
+                        {
+                            using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
+                            output.Canvas.Use(session.Inputs[0].Draw);
+                            session.Publish(output);
+                        },
+                        OpaqueRenderBoundsContract.Map(CreateBounds()),
+                        RenderHitTestContract.AnyInput,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.PreserveInputSupply
+                    )
+                )
+            );
         }
     }
 
@@ -201,9 +217,7 @@ public sealed class NodeCapturingMetadataCallbackTests
 
         public object SyncRoot => this;
 
-        public void CopyTo(Array array, int index)
-        {
-        }
+        public void CopyTo(Array array, int index) { }
 
         public IEnumerator GetEnumerator() => Array.Empty<object>().GetEnumerator();
 

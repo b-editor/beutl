@@ -27,7 +27,14 @@ internal static partial class MacNative
     public static partial void CGEventSetType(nint cgEvent, uint type);
 
     [LibraryImport(CoreGraphics)]
-    public static partial nint CGEventCreateScrollWheelEvent2(nint source, uint units, uint wheelCount, int wheel1, int wheel2, int wheel3);
+    public static partial nint CGEventCreateScrollWheelEvent2(
+        nint source,
+        uint units,
+        uint wheelCount,
+        int wheel1,
+        int wheel2,
+        int wheel3
+    );
 
     [LibraryImport(CoreGraphics)]
     public static partial void CGEventSetTimestamp(nint cgEvent, ulong timestamp);

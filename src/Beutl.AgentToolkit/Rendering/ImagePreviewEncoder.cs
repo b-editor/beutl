@@ -71,8 +71,7 @@ internal static class ImagePreviewEncoder
     {
         using SKPixmap pixmap = image.PeekPixels()
             ?? throw new IOException("Failed to read the pixels of a PNG image.");
-        using SKData data = pixmap.Encode(options)
-            ?? throw new IOException("Failed to encode PNG image.");
+        using SKData data = pixmap.Encode(options) ?? throw new IOException("Failed to encode PNG image.");
         return data.ToArray();
     }
 

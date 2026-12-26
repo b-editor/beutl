@@ -21,12 +21,38 @@ public sealed class RunningOutputRowTests
             AssertRow(new OutputProgress(OutputStage.Waiting), "teaser.mp4", Strings.Output_Waiting, 0);
             AssertRow(new OutputProgress(OutputStage.Running), exporting, null, ratio: null);
             AssertRow(new OutputProgress(OutputStage.Running, 0.005), exporting, $"{0:P0}", 0.005);
-            AssertRow(new OutputProgress(OutputStage.Running, 0.43, TimeSpan.FromSeconds(30.2)), exporting, Left(0.43, "0:31"), 0.43);
-            AssertRow(new OutputProgress(OutputStage.Running, 0.5, TimeSpan.FromSeconds(3725)), exporting, Left(0.5, "1:02:05"), 0.5);
-            AssertRow(new OutputProgress(OutputStage.Running, 0.02, TimeSpan.FromHours(30)), exporting, Left(0.02, "30:00:00"), 0.02);
-            AssertRow(new OutputProgress(OutputStage.Running, 0.999, TimeSpan.Zero), exporting, Left(0.99, "0:01"), 0.999);
+            AssertRow(
+                new OutputProgress(OutputStage.Running, 0.43, TimeSpan.FromSeconds(30.2)),
+                exporting,
+                Left(0.43, "0:31"),
+                0.43
+            );
+            AssertRow(
+                new OutputProgress(OutputStage.Running, 0.5, TimeSpan.FromSeconds(3725)),
+                exporting,
+                Left(0.5, "1:02:05"),
+                0.5
+            );
+            AssertRow(
+                new OutputProgress(OutputStage.Running, 0.02, TimeSpan.FromHours(30)),
+                exporting,
+                Left(0.02, "30:00:00"),
+                0.02
+            );
+            AssertRow(
+                new OutputProgress(OutputStage.Running, 0.999, TimeSpan.Zero),
+                exporting,
+                Left(0.99, "0:01"),
+                0.999
+            );
             AssertRow(new OutputProgress(OutputStage.Publishing, 1), exporting, Strings.Output_Finishing, 1);
-            AssertRow(new OutputProgress(OutputStage.Published, 1), exporting, Strings.Output_Finishing, 1, canStop: false);
+            AssertRow(
+                new OutputProgress(OutputStage.Published, 1),
+                exporting,
+                Strings.Output_Finishing,
+                1,
+                canStop: false
+            );
         });
 
         static string Left(double ratio, string time) => $"{ratio:P0} · {string.Format(Strings.Output_TimeLeft, time)}";
@@ -37,7 +63,11 @@ public sealed class RunningOutputRowTests
             HeadlessTestHelpers.Settle();
             Assert.That(row.FileTitle.Value, Is.EqualTo(title), $"{progress}");
             Assert.That(row.FileStatus.Value, Is.EqualTo(status), $"{progress}");
-            Assert.That(row.Status.Value, Is.EqualTo($"{AgentStrings.Title} · {status ?? Strings.Encoding}"), $"{progress}");
+            Assert.That(
+                row.Status.Value,
+                Is.EqualTo($"{AgentStrings.Title} · {status ?? Strings.Encoding}"),
+                $"{progress}"
+            );
             Assert.That(row.IsIndeterminate.Value, Is.EqualTo(ratio is null), $"{progress}");
             Assert.That(row.Ratio.Value, Is.EqualTo(ratio ?? 0), $"{progress}");
             Assert.That(row.CanStop.Value, Is.EqualTo(canStop), $"{progress}");
@@ -105,16 +135,21 @@ public sealed class RunningOutputRowTests
         tracker.Start();
         tracker.Report(0.5, TimeSpan.FromSeconds(1));
 
-        Assert.That(published, Is.EqualTo(new OutputProgress[]
-        {
-            new(OutputStage.Waiting),
-            new(OutputStage.Running),
-            new(OutputStage.Running, 0.1),
-            new(OutputStage.Running, 0.25, TimeSpan.FromSeconds(30)),
-            new(OutputStage.Publishing, 1),
-            new(OutputStage.Published, 1),
-            new(OutputStage.Running),
-            new(OutputStage.Running, 0.5)
-        }));
+        Assert.That(
+            published,
+            Is.EqualTo(
+                new OutputProgress[]
+                {
+                    new(OutputStage.Waiting),
+                    new(OutputStage.Running),
+                    new(OutputStage.Running, 0.1),
+                    new(OutputStage.Running, 0.25, TimeSpan.FromSeconds(30)),
+                    new(OutputStage.Publishing, 1),
+                    new(OutputStage.Published, 1),
+                    new(OutputStage.Running),
+                    new(OutputStage.Running, 0.5),
+                }
+            )
+        );
     }
 }

@@ -62,12 +62,13 @@ public sealed class HtmlSharedTextureTests
         return new CefHtmlPageProvider(client: new HtmlWorkerClient(process)) { UseSharedTextures = textures };
     }
 
-    private static HtmlPageRequest Request(string page, int width = SceneWidth, int height = SceneHeight)
-        => new(CefTestEnvironment.PageFolder(page), "index.html", width, height);
+    private static HtmlPageRequest Request(string page, int width = SceneWidth, int height = SceneHeight) =>
+        new(CefTestEnvironment.PageFolder(page), "index.html", width, height);
 
     // The renderer opens the textures of some systems (Windows: as images of its Vulkan device) on the render thread only, so a test that
     // asks a page for frames as the renderer does asks from there.
-    private static void OnRenderThread(Action action) => RenderThread.Dispatcher.InvokeAsync(action).GetAwaiter().GetResult();
+    private static void OnRenderThread(Action action) =>
+        RenderThread.Dispatcher.InvokeAsync(action).GetAwaiter().GetResult();
 
     /// <summary>
     /// Skips where this system does not hand over textures, or has no GPU to open them on, and says so; it is what the other systems keep
@@ -78,7 +79,9 @@ public sealed class HtmlSharedTextureTests
     {
         if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsWindows())
         {
-            Assert.Ignore("This system hands the browser's frames over in memory: the worker shares textures on macOS and Windows only.");
+            Assert.Ignore(
+                "This system hands the browser's frames over in memory: the worker shares textures on macOS and Windows only."
+            );
         }
 
         TestGpu.RequireAnyDevice();
@@ -167,16 +170,28 @@ public sealed class HtmlSharedTextureTests
                 Assert.That(textured.Frames, Has.All.True, "Every frame the renderer drew was a texture.");
                 Assert.That(inMemory.Frames, Is.Not.Empty);
                 Assert.That(inMemory.Frames, Has.None.True, "The control draws from memory.");
-                Assert.That(textured.Frames, Has.Count.LessThan(times.Length), "A frame that comes again is drawn from the one the service kept.");
+                Assert.That(
+                    textured.Frames,
+                    Has.Count.LessThan(times.Length),
+                    "A frame that comes again is drawn from the one the service kept."
+                );
             }
 
             for (int i = 0; i < times.Length; i++)
             {
                 (int largest, int position) = LargestDifference(fromTextures[i], fromMemory[i]);
                 TestContext.Out.WriteLine($"{times[i]} s: the texture and memory frames differ by at most {largest}");
-                Assert.That(largest, Is.LessThanOrEqualTo(2), $"The frames at {times[i]} s differ by {largest} at pixel {position}.");
+                Assert.That(
+                    largest,
+                    Is.LessThanOrEqualTo(2),
+                    $"The frames at {times[i]} s differ by {largest} at pixel {position}."
+                );
                 // A frame that is empty on both sides would agree as well: the box is where the page puts it.
-                Assert.That(Opaque(fromTextures[i]), Is.GreaterThan(0), $"The texture frame at {times[i]} s draws something.");
+                Assert.That(
+                    Opaque(fromTextures[i]),
+                    Is.GreaterThan(0),
+                    $"The texture frame at {times[i]} s draws something."
+                );
             }
         }
         finally
@@ -209,7 +224,11 @@ public sealed class HtmlSharedTextureTests
                 {
                     Assert.That(frame.IsTexture, Is.False, $"The texture of the frame at {time} s could not be made.");
                     Assert.That(frame.Bitmap, Is.Not.Null);
-                    Assert.That(LargestDifference(frame.Bitmap!, expected).Largest, Is.Zero, $"The pixels of the frame at {time} s are those of the memory path.");
+                    Assert.That(
+                        LargestDifference(frame.Bitmap!, expected).Largest,
+                        Is.Zero,
+                        $"The pixels of the frame at {time} s are those of the memory path."
+                    );
                     Assert.That(Opaque(frame.Bitmap!), Is.GreaterThan(0));
                 }
             }
@@ -237,7 +256,11 @@ public sealed class HtmlSharedTextureTests
                 {
                     Assert.That(frame.IsTexture, Is.False, $"The texture of the frame at {time} s cannot be opened.");
                     Assert.That(frame.Bitmap, Is.Not.Null);
-                    Assert.That(LargestDifference(frame.Bitmap!, expected).Largest, Is.Zero, $"The pixels of the frame at {time} s are those of the memory path.");
+                    Assert.That(
+                        LargestDifference(frame.Bitmap!, expected).Largest,
+                        Is.Zero,
+                        $"The pixels of the frame at {time} s are those of the memory path."
+                    );
                 }
             }
         });
@@ -262,7 +285,11 @@ public sealed class HtmlSharedTextureTests
             {
                 Assert.That(frame.IsTexture, Is.False, "The texture of the frame cannot be opened.");
                 Assert.That(frame.Warnings, Has.Some.Contain("seek went wrong"));
-                Assert.That(again.Warnings, Is.Empty, "The page reports once at a time, and the frame above is the only one that says it.");
+                Assert.That(
+                    again.Warnings,
+                    Is.Empty,
+                    "The page reports once at a time, and the frame above is the only one that says it."
+                );
             }
         });
     }
@@ -292,8 +319,11 @@ public sealed class HtmlSharedTextureTests
             string[] noted = File.Exists(log) ? File.ReadAllLines(log) : [];
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(noted.Count(line => line == "export"), Is.EqualTo(times.Length),
-                    "A copy, on the GPU, for each frame that was asked for. The begin frames that run before it are lent and gone: copying them makes a texture for nothing.");
+                Assert.That(
+                    noted.Count(line => line == "export"),
+                    Is.EqualTo(times.Length),
+                    "A copy, on the GPU, for each frame that was asked for. The begin frames that run before it are lent and gone: copying them makes a texture for nothing."
+                );
                 Assert.That(noted.Count(line => line == "read"), Is.Zero, "No frame had to be read into memory.");
             }
         }
@@ -308,8 +338,16 @@ public sealed class HtmlSharedTextureTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, uint.MaxValue, 16, 16, 64)), Is.Null);
-            Assert.That(HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.Win32Handle, 0, 16, 16, 64)), Is.Null);
+            Assert.That(
+                HtmlFrame.FromSharedTexture(
+                    new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, uint.MaxValue, 16, 16, 64)
+                ),
+                Is.Null
+            );
+            Assert.That(
+                HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.Win32Handle, 0, 16, 16, 64)),
+                Is.Null
+            );
         }
     }
 
@@ -318,7 +356,9 @@ public sealed class HtmlSharedTextureTests
     {
         if (!OperatingSystem.IsWindows())
         {
-            Assert.Ignore("Only Windows gives the host a handle of its own for a texture; a macOS surface is looked up by its id.");
+            Assert.Ignore(
+                "Only Windows gives the host a handle of its own for a texture; a macOS surface is looked up by its id."
+            );
         }
 
         // A handle of this process, as the worker gives one for a frame, here of a frame whose render was cancelled (a pause stops the
@@ -326,18 +366,37 @@ public sealed class HtmlSharedTextureTests
         using var stand = new EventWaitHandle(false, EventResetMode.ManualReset);
         nint current = GetCurrentProcess();
         Assert.That(
-            DuplicateHandle(current, stand.SafeWaitHandle.DangerousGetHandle(), current, out nint handle, 0, 0, DuplicateSameAccess),
-            Is.Not.Zero);
+            DuplicateHandle(
+                current,
+                stand.SafeWaitHandle.DangerousGetHandle(),
+                current,
+                out nint handle,
+                0,
+                0,
+                DuplicateSameAccess
+            ),
+            Is.Not.Zero
+        );
         using var process = new HtmlWorkerProcess(() => null, AppContext.BaseDirectory);
         var answer = new HtmlRenderFrameResponse
         {
             PageId = 1,
-            SharedTexture = new HtmlSharedTextureDescription { Handle = (ulong)handle, Width = 16, Height = 16, RowBytes = 64 },
+            SharedTexture = new HtmlSharedTextureDescription
+            {
+                Handle = (ulong)handle,
+                Width = 16,
+                Height = 16,
+                RowBytes = 64,
+            },
         };
 
         process.OnDroppedResponse(null!, IpcMessage.Create(1, MessageType.RenderHtmlFrameResult, answer));
 
-        Assert.That(GetHandleInformation(handle, out _), Is.Zero, "The handle that no frame took over is closed, and its texture goes.");
+        Assert.That(
+            GetHandleInformation(handle, out _),
+            Is.Zero,
+            "The handle that no frame took over is closed, and its texture goes."
+        );
     }
 
     private const uint DuplicateSameAccess = 2;
@@ -347,7 +406,14 @@ public sealed class HtmlSharedTextureTests
 
     [DllImport("kernel32", ExactSpelling = true)]
     private static extern int DuplicateHandle(
-        nint sourceProcess, nint source, nint targetProcess, out nint target, uint access, int inherit, uint options);
+        nint sourceProcess,
+        nint source,
+        nint targetProcess,
+        out nint target,
+        uint access,
+        int inherit,
+        uint options
+    );
 
     [DllImport("kernel32", ExactSpelling = true)]
     private static extern int GetHandleInformation(nint handle, out uint flags);
@@ -357,32 +423,48 @@ public sealed class HtmlSharedTextureTests
     private static Bitmap[] RenderAll(IHtmlPageProvider provider, double[] times)
     {
         var frames = new Bitmap[times.Length];
-        RenderThread.Dispatcher.InvokeAsync(() =>
-        {
-            var project = new Project();
-            _ = new BeutlApplication { Projects = { project } };
-            var scene = new Scene(SceneWidth, SceneHeight, "HTML");
-            project.Items.Add(scene);
-            var clip = new HtmlClip { Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder("seek-box")) } };
-            var element = new Element
+        RenderThread
+            .Dispatcher.InvokeAsync(() =>
             {
-                Start = { Value = MediaTime.FromSeconds(ElementStart) },
-                Length = { Value = MediaTime.FromSeconds(4) },
-            };
-            element.AddObject(clip);
-            scene.Children.Add(element);
-            var fonts = new FontConfig();
-            fonts.FontDirectories.Clear();
-            var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
-            using var renderer = new SceneRenderer(
-                scene, new SceneRenderServices(new FontManager(fonts), decoders), RenderIntent.Preview, 1f);
-            for (int i = 0; i < times.Length; i++)
-            {
-                renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.FromSeconds(ElementStart + times[i])));
-                using Bitmap snapshot = renderer.Snapshot();
-                frames[i] = snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
-            }
-        }).GetAwaiter().GetResult();
+                var project = new Project();
+                _ = new BeutlApplication { Projects = { project } };
+                var scene = new Scene(SceneWidth, SceneHeight, "HTML");
+                project.Items.Add(scene);
+                var clip = new HtmlClip
+                {
+                    Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder("seek-box")) },
+                };
+                var element = new Element
+                {
+                    Start = { Value = MediaTime.FromSeconds(ElementStart) },
+                    Length = { Value = MediaTime.FromSeconds(4) },
+                };
+                element.AddObject(clip);
+                scene.Children.Add(element);
+                var fonts = new FontConfig();
+                fonts.FontDirectories.Clear();
+                var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
+                using var renderer = new SceneRenderer(
+                    scene,
+                    new SceneRenderServices(new FontManager(fonts), decoders),
+                    RenderIntent.Preview,
+                    1f
+                );
+                for (int i = 0; i < times.Length; i++)
+                {
+                    renderer.Render(
+                        renderer.Compositor.EvaluateGraphics(MediaTime.FromSeconds(ElementStart + times[i]))
+                    );
+                    using Bitmap snapshot = renderer.Snapshot();
+                    frames[i] = snapshot.Convert(
+                        BitmapColorType.Bgra8888,
+                        BitmapAlphaType.Premul,
+                        BitmapColorSpace.Srgb
+                    );
+                }
+            })
+            .GetAwaiter()
+            .GetResult();
         return frames;
     }
 
@@ -442,8 +524,8 @@ public sealed class HtmlSharedTextureTests
             }
         }
 
-        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
-            => new Page(this, inner.Open(request, cancellationToken));
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) =>
+            new Page(this, inner.Open(request, cancellationToken));
 
         private sealed class Page(RecordingProvider owner, IHtmlPage page) : IHtmlPage
         {
@@ -451,8 +533,8 @@ public sealed class HtmlSharedTextureTests
 
             public double? Duration => page.Duration;
 
-            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
-                => page.Render(seconds, variablesJson, cancellationToken);
+            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+                page.Render(seconds, variablesJson, cancellationToken);
 
             public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
             {

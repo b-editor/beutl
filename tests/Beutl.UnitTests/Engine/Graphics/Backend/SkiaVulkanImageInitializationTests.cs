@@ -1,12 +1,10 @@
 ﻿using System.Reflection;
-
 using Beutl.Graphics.Backend;
 using Beutl.Graphics.Backend.Composite;
 using Beutl.Graphics.Backend.Vulkan;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Media.Pixel;
-
 using Silk.NET.Vulkan;
 using SkiaSharp;
 
@@ -40,7 +38,8 @@ public class SkiaVulkanImageInitializationTests
                 Assert.That(
                     events.Count(static item => item == VulkanCommandPoolEvent.Submission),
                     Is.EqualTo(1),
-                    "The backend clear must be submitted before Skia records a partial overwrite.");
+                    "The backend clear must be submitted before Skia records a partial overwrite."
+                );
                 // Queue ordering carries the clear where Skia submits to the same Vulkan queue, and the shared
                 // timeline where Skia draws through Metal. Only a composite device without one completes the
                 // hand-off on the CPU.
@@ -48,7 +47,8 @@ public class SkiaVulkanImageInitializationTests
                     events.Count(static item => item == VulkanCommandPoolEvent.FenceWait),
                     context is CompositeContext { Timeline: null } ? Is.EqualTo(1) : Is.Zero,
                     "The backend clear must reach Skia by queue order or the shared timeline, or by a "
-                    + "completion wait when the two APIs share neither.");
+                        + "completion wait when the two APIs share neither."
+                );
                 Assert.That(untouched, Is.EqualTo(default(RgbaF16)));
             });
         });
@@ -67,20 +67,25 @@ public class SkiaVulkanImageInitializationTests
             var vulkanTexture = (VulkanTexture2D)texture;
             FieldInfo layoutField = typeof(VulkanTexture2D).GetField(
                 "_currentLayout",
-                BindingFlags.Instance | BindingFlags.NonPublic)!;
+                BindingFlags.Instance | BindingFlags.NonPublic
+            )!;
 
             Assert.That(
                 (ImageLayout)layoutField.GetValue(vulkanTexture)!,
                 Is.EqualTo(ImageLayout.Undefined),
-                "A fresh image starts undefined; what matters is how it is described, not how it is found.");
+                "A fresh image starts undefined; what matters is how it is described, not how it is found."
+            );
 
             using SKSurface surface = vulkanTexture.CreateSkiaSurface();
             ((ITransparentClearableTexture)vulkanTexture).ClearToTransparent();
             vulkanTexture.PrepareForSkiaSampling(requireCompletion: true);
 
             GRBackendTexture target = VulkanTestEnvironment.GetSkiaBackendTexture(vulkanTexture);
-            Assert.That(SkiaVulkanInterop.GetImageLayout(target), Is.EqualTo(ImageLayout.TransferDstOptimal),
-                "Skia must observe the allocation clear, even when its first access is a snapshot.");
+            Assert.That(
+                SkiaVulkanInterop.GetImageLayout(target),
+                Is.EqualTo(ImageLayout.TransferDstOptimal),
+                "Skia must observe the allocation clear, even when its first access is a snapshot."
+            );
 
             using SKImage snapshot = surface.Snapshot();
             using var pixels = new SKBitmap(new SKImageInfo(4, 4));
@@ -112,13 +117,10 @@ public class SkiaVulkanImageInitializationTests
                     Assert.That(
                         events.Count(static item => item == VulkanCommandPoolEvent.Submission),
                         Is.EqualTo(1),
-                        "The recorded allocation clear must be submitted before an untouched snapshot.");
-                    Assert.That(
-                        events.Count(static item => item == VulkanCommandPoolEvent.FenceWait),
-                        Is.EqualTo(1));
-                    Assert.That(
-                        snapshot.GetPixelSpan<RgbaF16>().ToArray(),
-                        Is.All.EqualTo(default(RgbaF16)));
+                        "The recorded allocation clear must be submitted before an untouched snapshot."
+                    );
+                    Assert.That(events.Count(static item => item == VulkanCommandPoolEvent.FenceWait), Is.EqualTo(1));
+                    Assert.That(snapshot.GetPixelSpan<RgbaF16>().ToArray(), Is.All.EqualTo(default(RgbaF16)));
                 });
             }
         });
@@ -137,14 +139,14 @@ public class SkiaVulkanImageInitializationTests
             VulkanContext context = VulkanTestEnvironment.ResolveVulkan(GraphicsContextFactory.GetOrCreateShared()!);
             MethodInfo getProcedureAddress = typeof(VulkanContext).GetMethod(
                 "GetVulkanProcAddress",
-                BindingFlags.Instance | BindingFlags.NonPublic)!;
+                BindingFlags.Instance | BindingFlags.NonPublic
+            )!;
 
             foreach (string name in new[] { "vkCreateImage", "vkBindImageMemory", "vkDestroyImage" })
             {
                 IntPtr native = context.Vk.GetDeviceProcAddr(context.Device, name);
-                var intercepted = (IntPtr)getProcedureAddress.Invoke(
-                    context,
-                    [name, context.Instance.Handle, context.Device.Handle])!;
+                var intercepted = (IntPtr)
+                    getProcedureAddress.Invoke(context, [name, context.Instance.Handle, context.Device.Handle])!;
                 Assert.That(intercepted, Is.Not.EqualTo(native), $"{name} must pass through the initializer.");
             }
         });

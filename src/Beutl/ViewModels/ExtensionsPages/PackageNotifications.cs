@@ -10,41 +10,47 @@ internal static class PackageNotifications
     {
         notifications.ShowInformation(
             title: ExtensionsStrings.PackageInstaller,
-            message: string.Format(ExtensionsStrings.PackageInstaller_Installed, displayName));
+            message: string.Format(ExtensionsStrings.PackageInstaller_Installed, displayName)
+        );
     }
 
     public static void ScheduledInstallation(INotificationService notifications, string displayName)
     {
         notifications.ShowInformation(
             title: ExtensionsStrings.PackageInstaller,
-            message: string.Format(ExtensionsStrings.PackageInstaller_ScheduledInstallation, displayName));
+            message: string.Format(ExtensionsStrings.PackageInstaller_ScheduledInstallation, displayName)
+        );
     }
 
     public static void Updated(INotificationService notifications, string displayName)
     {
         notifications.ShowInformation(
             title: ExtensionsStrings.PackageInstaller,
-            message: string.Format(ExtensionsStrings.PackageInstaller_Updated, displayName));
+            message: string.Format(ExtensionsStrings.PackageInstaller_Updated, displayName)
+        );
     }
 
     public static void ScheduledUpdate(INotificationService notifications, string displayName)
     {
         notifications.ShowInformation(
             title: ExtensionsStrings.PackageInstaller,
-            message: string.Format(ExtensionsStrings.PackageInstaller_ScheduledUpdate, displayName));
+            message: string.Format(ExtensionsStrings.PackageInstaller_ScheduledUpdate, displayName)
+        );
     }
 
     public static void Uninstalled(INotificationService notifications, string displayName)
     {
         notifications.ShowInformation(
             title: ExtensionsStrings.PackageInstaller,
-            message: string.Format(ExtensionsStrings.PackageInstaller_Uninstalled, displayName));
+            message: string.Format(ExtensionsStrings.PackageInstaller_Uninstalled, displayName)
+        );
     }
 
     public static void ScheduledUninstallation(INotificationService notifications, string displayName)
     {
         notifications.ShowInformation(
             title: ExtensionsStrings.PackageInstaller,
-            message: string.Format(ExtensionsStrings.PackageInstaller_ScheduledUninstallation, displayName));
+            message: string.Format(ExtensionsStrings.PackageInstaller_ScheduledUninstallation, displayName)
+        );
     }
 }

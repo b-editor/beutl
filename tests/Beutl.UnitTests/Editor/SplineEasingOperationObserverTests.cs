@@ -28,7 +28,12 @@ public class SplineEasingOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, _parent, "Easing");
+            testObserver,
+            easing,
+            _sequenceGenerator,
+            _parent,
+            "Easing"
+        );
         easing.X1 = 0.5f;
 
         Assert.That(receivedOperations, Has.Count.EqualTo(1));
@@ -46,7 +51,11 @@ public class SplineEasingOperationObserverTests
         TestCoreObject? parent = withParent ? _parent : null;
 
         using var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, parent);
+            testObserver,
+            easing,
+            _sequenceGenerator,
+            parent
+        );
         easing.X1 = 0.5f;
 
         Assert.That(receivedOperations, Has.Count.EqualTo(1));
@@ -90,8 +99,7 @@ public class SplineEasingOperationObserverTests
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
-        var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, null);
+        var operationObserver = new SplineEasingOperationObserver(testObserver, easing, _sequenceGenerator, null);
 
         operationObserver.Dispose();
         easing.X1 = 0.5f;
@@ -127,8 +135,7 @@ public class SplineEasingOperationObserverTests
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
-        using var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, null);
+        using var operationObserver = new SplineEasingOperationObserver(testObserver, easing, _sequenceGenerator, null);
 
         switch (propertyName)
         {
@@ -164,8 +171,7 @@ public class SplineEasingOperationObserverTests
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
-        using var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, null);
+        using var operationObserver = new SplineEasingOperationObserver(testObserver, easing, _sequenceGenerator, null);
 
         using (PublishingSuppression.Enter())
         {
@@ -185,8 +191,7 @@ public class SplineEasingOperationObserverTests
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
-        using var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, null);
+        using var operationObserver = new SplineEasingOperationObserver(testObserver, easing, _sequenceGenerator, null);
 
         using (PublishingSuppression.Enter())
         {
@@ -206,8 +211,7 @@ public class SplineEasingOperationObserverTests
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
-        using var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, null);
+        using var operationObserver = new SplineEasingOperationObserver(testObserver, easing, _sequenceGenerator, null);
 
         // Set to the same value
         easing.X1 = 0.25f;
@@ -222,8 +226,7 @@ public class SplineEasingOperationObserverTests
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
-        using var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, null);
+        using var operationObserver = new SplineEasingOperationObserver(testObserver, easing, _sequenceGenerator, null);
 
         easing.X1 = 0.3f;
         easing.Y1 = 0.2f;
@@ -240,8 +243,7 @@ public class SplineEasingOperationObserverTests
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
-        using var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, null);
+        using var operationObserver = new SplineEasingOperationObserver(testObserver, easing, _sequenceGenerator, null);
 
         // Change X1 twice
         easing.X1 = 0.5f;
@@ -270,14 +272,23 @@ public class SplineEasingOperationObserverTests
     [TestCase("Easing", new[] { "Easing.X1", "Easing.Y1" }, new[] { "Easing.X1", "Easing.Y1" })]
     [TestCase("Parent.Easing", new[] { "Parent.Easing.X1" }, new[] { "Parent.Easing.X1" })]
     public void OnEasingChanged_ShouldPublishOnlyTrackedProperties(
-        string propertyPath, string[] propertyPathsToTrack, string[] expectedPaths)
+        string propertyPath,
+        string[] propertyPathsToTrack,
+        string[] expectedPaths
+    )
     {
         var easing = new SplineEasing(0.25f, 0.1f, 0.25f, 1.0f);
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, null, propertyPath, new HashSet<string>(propertyPathsToTrack));
+            testObserver,
+            easing,
+            _sequenceGenerator,
+            null,
+            propertyPath,
+            new HashSet<string>(propertyPathsToTrack)
+        );
 
         easing.X1 = 0.5f;
         easing.Y1 = 0.5f;
@@ -286,7 +297,8 @@ public class SplineEasingOperationObserverTests
 
         Assert.That(
             receivedOperations.Cast<UpdateSplineEasingOperation>().Select(op => op.PropertyPath),
-            Is.EqualTo(expectedPaths));
+            Is.EqualTo(expectedPaths)
+        );
     }
 
     #endregion
@@ -300,8 +312,7 @@ public class SplineEasingOperationObserverTests
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
-        using var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, null);
+        using var operationObserver = new SplineEasingOperationObserver(testObserver, easing, _sequenceGenerator, null);
 
         easing.X1 = 0.5f;
 
@@ -324,8 +335,7 @@ public class SplineEasingOperationObserverTests
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
-        using var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, null);
+        using var operationObserver = new SplineEasingOperationObserver(testObserver, easing, _sequenceGenerator, null);
 
         easing.X1 = 0.5f;
 
@@ -349,9 +359,17 @@ public class SplineEasingOperationObserverTests
         var testObserver2 = Observer.Create<ChangeOperation>(op => receivedOperations2.Add(op));
 
         using var operationObserver1 = new SplineEasingOperationObserver(
-            testObserver1, easing, _sequenceGenerator, null);
+            testObserver1,
+            easing,
+            _sequenceGenerator,
+            null
+        );
         using var operationObserver2 = new SplineEasingOperationObserver(
-            testObserver2, easing, new OperationSequenceGenerator(), null);
+            testObserver2,
+            easing,
+            new OperationSequenceGenerator(),
+            null
+        );
 
         easing.X1 = 0.5f;
 
@@ -369,8 +387,7 @@ public class SplineEasingOperationObserverTests
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
-        using var operationObserver = new SplineEasingOperationObserver(
-            testObserver, easing, _sequenceGenerator, null);
+        using var operationObserver = new SplineEasingOperationObserver(testObserver, easing, _sequenceGenerator, null);
 
         using (PublishingSuppression.Enter())
         {
@@ -389,9 +406,7 @@ public class SplineEasingOperationObserverTests
 
     #region Test Helper Classes
 
-    private class TestCoreObject : CoreObject
-    {
-    }
+    private class TestCoreObject : CoreObject { }
 
     #endregion
 }

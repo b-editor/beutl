@@ -8,7 +8,10 @@ namespace Beutl.Editor.Components.PropertyEditors.LutLibrary;
 // Feeds the library item picker with the LUT files, where a pin is a favorite the library keeps. The file list loads in
 // the background; thumbnails are asked for only by the tiles that show them.
 internal sealed class LutLibraryPickerViewModel
-    : SearchablePickerViewModel<string>, ILibraryItemPickerViewModel, ILutLibraryFolderPicker, IDisposable
+    : SearchablePickerViewModel<string>,
+        ILibraryItemPickerViewModel,
+        ILutLibraryFolderPicker,
+        IDisposable
 {
     private static readonly TimeSpan s_searchDelay = TimeSpan.FromMilliseconds(100);
     private static readonly string[] s_noCategories = [];
@@ -26,17 +29,17 @@ internal sealed class LutLibraryPickerViewModel
     public LutLibraryPickerViewModel(
         LutLibraryStore store,
         ILutThumbnailSource thumbnails,
-        Func<Task<string?>>? chooseFolder = null)
-        : this(store, thumbnails, chooseFolder, scan: null)
-    {
-    }
+        Func<Task<string?>>? chooseFolder = null
+    )
+        : this(store, thumbnails, chooseFolder, scan: null) { }
 
     // Tests pass a scan of their own to finish scans out of order.
     internal LutLibraryPickerViewModel(
         LutLibraryStore store,
         ILutThumbnailSource thumbnails,
         Func<Task<string?>>? chooseFolder,
-        Func<IReadOnlyList<LutLibraryFile>>? scan)
+        Func<IReadOnlyList<LutLibraryFile>>? scan
+    )
         : base(pinnedItemsKey: null, s_searchDelay)
     {
         _store = store;
@@ -44,7 +47,8 @@ internal sealed class LutLibraryPickerViewModel
         _chooseFolder = chooseFolder;
         _scan = scan ?? store.Scan;
         ShowTiles.Value = Preferences.Default.Get(SelectLibraryItemDialogViewModel.ShowTilesKey, true);
-        ShowTiles.Skip(1)
+        ShowTiles
+            .Skip(1)
             .Subscribe(value => Preferences.Default.Set(SelectLibraryItemDialogViewModel.ShowTilesKey, value));
     }
 
@@ -179,9 +183,10 @@ internal sealed class LutLibraryPickerViewModel
             Path.GetFileNameWithoutExtension(file.Path),
             file.Path,
             $"{file.Name} {folder}",
-            file.IsError ? Strings.LutLibraryInvalidFile : folder ?? string.Empty)
+            file.IsError ? Strings.LutLibraryInvalidFile : folder ?? string.Empty
+        )
         {
-            Thumbnail = file.IsError ? null : source
+            Thumbnail = file.IsError ? null : source,
         };
     }
 }

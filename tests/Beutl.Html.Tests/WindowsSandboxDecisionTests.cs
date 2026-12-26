@@ -19,7 +19,11 @@ public class WindowsSandboxDecisionTests
     [Test]
     public void It_does_not_run_and_says_so_for_a_worker_that_was_started_from_its_own_executable()
     {
-        SandboxDecision decision = WindowsSandbox.Decide(hasSandboxInfo: false, turnedOff: false, disabledByHost: false);
+        SandboxDecision decision = WindowsSandbox.Decide(
+            hasSandboxInfo: false,
+            turnedOff: false,
+            disabledByHost: false
+        );
 
         Assert.That(decision.Enabled, Is.False);
         Assert.That(decision.Note, Does.Contain("bootstrap"));

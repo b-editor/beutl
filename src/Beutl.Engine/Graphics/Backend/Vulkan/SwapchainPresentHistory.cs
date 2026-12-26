@@ -24,7 +24,8 @@ internal sealed class SwapchainPresentHistory(
     Func<ulong, bool> isFenceSignaled,
     Action<ulong> resetFence,
     Action<ulong> destroyFence,
-    Action<ulong> destroySemaphore)
+    Action<ulong> destroySemaphore
+)
 {
     // The current swapchain's semaphores by image, and the number of the last present of each image, 0 for none.
     private ulong[] _semaphores = [];

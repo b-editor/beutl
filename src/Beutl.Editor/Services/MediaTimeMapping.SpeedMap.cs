@@ -14,6 +14,7 @@ internal sealed partial class MediaTimeMapping
         private readonly EditorSpeedIntegral? _editorIntegral;
         private readonly float _minimum;
         private readonly float _maximum;
+
         // The expression that sets the speed, which only reading it at a given moment can tell.
         private readonly IExpressionProperty<float>? _expression;
 
@@ -36,9 +37,17 @@ internal sealed partial class MediaTimeMapping
             // Video/controller playback integrates only nonempty keyframe curves, and an expression over no
             // keyframes multiplies time by its evaluated value instead. Audio evaluates any expression for each
             // window, even over keyframes, so nothing stored says how far it has played.
-            _expression = speed is IExpressionProperty<float> { HasExpression: true } expression
-                && !(videoPlayback && _animation != null) ? expression : null;
-            IsSupported = known && float.IsFinite(_minimum) && float.IsFinite(_maximum) && _minimum >= 0 && _maximum >= _minimum
+            _expression =
+                speed is IExpressionProperty<float> { HasExpression: true } expression
+                && !(videoPlayback && _animation != null)
+                    ? expression
+                    : null;
+            IsSupported =
+                known
+                && float.IsFinite(_minimum)
+                && float.IsFinite(_maximum)
+                && _minimum >= 0
+                && _maximum >= _minimum
                 && _expression == null;
 
             _integrator.EnsureCache(_animation);
@@ -51,7 +60,8 @@ internal sealed partial class MediaTimeMapping
         public SpeedMap? AtMoment(MediaTime time, MediaTime elapsed)
         {
             // Playback multiplies the elapsed time by the value, so with none elapsed it is not read.
-            if (_expression == null || elapsed == MediaTime.Zero) return this;
+            if (_expression == null || elapsed == MediaTime.Zero)
+                return this;
             float percent = _expression.Evaluate(new EvaluationContext(time));
             return float.IsFinite(percent) && percent >= 0 ? new SpeedMap(Property.CreateValue(percent), 60) : null;
         }
@@ -61,7 +71,10 @@ internal sealed partial class MediaTimeMapping
             if (conservative && _animation == null)
             {
                 double factor = _constant / 100d;
-                return new Interval(Bound(time.Min.Flicks * factor, upper: false), Bound(time.Max.Flicks * factor, upper: true));
+                return new Interval(
+                    Bound(time.Min.Flicks * factor, upper: false),
+                    Bound(time.Max.Flicks * factor, upper: true)
+                );
             }
 
             Interval a = At(time.Min, ownerStart, extrapolate, conservative);
@@ -84,10 +97,12 @@ internal sealed partial class MediaTimeMapping
                 from = Max(from, MediaTime.Zero);
                 to = Max(to, MediaTime.Zero);
             }
-            if (from == to) return new Interval(MediaTime.Zero, MediaTime.Zero);
+            if (from == to)
+                return new Interval(MediaTime.Zero, MediaTime.Zero);
 
             MediaTime position = _integrator.IntegrateCached(from, to);
-            if (!conservative || _editorIntegral == null) return new Interval(position, position);
+            if (!conservative || _editorIntegral == null)
+                return new Interval(position, position);
 
             // Seeks use the continuous mapping. Consecutive audio windows advance by the DSP's sample sum,
             // so source bounds also need to cover its position and the error in estimating it.
@@ -100,19 +115,33 @@ internal sealed partial class MediaTimeMapping
                 Interval bounds = Interval.Between(Scale(duration, _minimum), Scale(duration, _maximum));
                 lower = Max(lower, Add(bounds.Min, -new MediaTime(1)));
                 upper = Min(upper, Add(bounds.Max, new MediaTime(1)));
-                if (duration > MediaTime.Zero) lower = Max(lower, MediaTime.Zero);
-                else upper = Min(upper, MediaTime.Zero);
+                if (duration > MediaTime.Zero)
+                    lower = Max(lower, MediaTime.Zero);
+                else
+                    upper = Min(upper, MediaTime.Zero);
             }
 
             return new Interval(Min(position, lower), Max(position, upper));
         }
 
-        private static MediaTime Bound(double flicks, bool upper)
-            => new MediaTime((long)Math.Clamp(upper ? Math.Ceiling(flicks) : Math.Floor(flicks),
-                long.MinValue + 1d, long.MaxValue - 1024d));
+        private static MediaTime Bound(double flicks, bool upper) =>
+            new MediaTime(
+                (long)
+                    Math.Clamp(
+                        upper ? Math.Ceiling(flicks) : Math.Floor(flicks),
+                        long.MinValue + 1d,
+                        long.MaxValue - 1024d
+                    )
+            );
 
-        private static MediaTime Scale(MediaTime time, float percent)
-            => new MediaTime((long)Math.Clamp(Math.Round(time.Flicks * (percent / 100d), MidpointRounding.AwayFromZero),
-                long.MinValue + 1d, long.MaxValue - 1024d));
+        private static MediaTime Scale(MediaTime time, float percent) =>
+            new MediaTime(
+                (long)
+                    Math.Clamp(
+                        Math.Round(time.Flicks * (percent / 100d), MidpointRounding.AwayFromZero),
+                        long.MinValue + 1d,
+                        long.MaxValue - 1024d
+                    )
+            );
     }
 }

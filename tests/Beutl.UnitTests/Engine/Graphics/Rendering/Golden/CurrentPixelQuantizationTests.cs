@@ -27,11 +27,26 @@ public sealed class CurrentPixelQuantizationTests
             using Drawable.Resource identityDrawable = CreateDrawable(invertCount: -1);
             using Drawable.Resource invertedDrawable = CreateDrawable(invertCount: 2);
             using Bitmap control = GoldenImageHarness.RenderAtScale(
-                controlDrawable, s_frame, 1, clearColor: Colors.Transparent, fusionMode: fusionMode);
+                controlDrawable,
+                s_frame,
+                1,
+                clearColor: Colors.Transparent,
+                fusionMode: fusionMode
+            );
             using Bitmap identity = GoldenImageHarness.RenderAtScale(
-                identityDrawable, s_frame, 1, clearColor: Colors.Transparent, fusionMode: fusionMode);
+                identityDrawable,
+                s_frame,
+                1,
+                clearColor: Colors.Transparent,
+                fusionMode: fusionMode
+            );
             using Bitmap inverted = GoldenImageHarness.RenderAtScale(
-                invertedDrawable, s_frame, 1, clearColor: Colors.Transparent, fusionMode: fusionMode);
+                invertedDrawable,
+                s_frame,
+                1,
+                clearColor: Colors.Transparent,
+                fusionMode: fusionMode
+            );
 
             byte controlRed = ReadRed(control);
             byte identityRed = ReadRed(identity);
@@ -43,19 +58,37 @@ public sealed class CurrentPixelQuantizationTests
             {
                 Assert.That(controlLinear, Is.GreaterThan(0), "The unfiltered control must contain visible color.");
                 Assert.That(controlAlpha, Is.GreaterThan(0), "The unfiltered control must contain visible alpha.");
-                Assert.That(identityRed, Is.EqualTo(controlRed).Within(2),
+                Assert.That(
+                    identityRed,
+                    Is.EqualTo(controlRed).Within(2),
                     "Identity materialization must preserve the rendered control color "
-                    + "within the RGBA16F round-trip quantization this fixture characterizes.");
-                Assert.That(identityLinear, Is.EqualTo(controlLinear).Within(0.003f),
-                    "Identity materialization must preserve the rendered control in linear space.");
-                Assert.That(identityAlpha, Is.EqualTo(controlAlpha).Within(0.001f),
-                    "Identity materialization must preserve the rendered control alpha.");
-                Assert.That(invertedRed, Is.EqualTo(identityRed).Within(1),
-                    $"Two full Invert stages must not add quantization beyond the materialization boundary; identity={identityRed}, inverted={invertedRed}.");
-                Assert.That(invertedLinear, Is.EqualTo(identityLinear).Within(0.001f),
-                    "Two full Invert stages must preserve the identity materialization in linear space.");
-                Assert.That(invertedAlpha, Is.EqualTo(identityAlpha).Within(0.001f),
-                    "Two full Invert stages must preserve the identity materialization alpha.");
+                        + "within the RGBA16F round-trip quantization this fixture characterizes."
+                );
+                Assert.That(
+                    identityLinear,
+                    Is.EqualTo(controlLinear).Within(0.003f),
+                    "Identity materialization must preserve the rendered control in linear space."
+                );
+                Assert.That(
+                    identityAlpha,
+                    Is.EqualTo(controlAlpha).Within(0.001f),
+                    "Identity materialization must preserve the rendered control alpha."
+                );
+                Assert.That(
+                    invertedRed,
+                    Is.EqualTo(identityRed).Within(1),
+                    $"Two full Invert stages must not add quantization beyond the materialization boundary; identity={identityRed}, inverted={invertedRed}."
+                );
+                Assert.That(
+                    invertedLinear,
+                    Is.EqualTo(identityLinear).Within(0.001f),
+                    "Two full Invert stages must preserve the identity materialization in linear space."
+                );
+                Assert.That(
+                    invertedAlpha,
+                    Is.EqualTo(identityAlpha).Within(0.001f),
+                    "Two full Invert stages must preserve the identity materialization alpha."
+                );
             });
         });
     }
@@ -79,10 +112,7 @@ public sealed class CurrentPixelQuantizationTests
             var group = new FilterEffectGroup();
             for (int index = 0; index < invertCount; index++)
             {
-                group.Children.Add(new Invert
-                {
-                    Amount = { Value = 100 },
-                });
+                group.Children.Add(new Invert { Amount = { Value = 100 } });
             }
 
             shape.FilterEffect.Value = group;
@@ -103,6 +133,7 @@ public sealed class CurrentPixelQuantizationTests
         ReadOnlySpan<ushort> pixels = bitmap.GetPixelSpan<ushort>();
         return (
             (float)BitConverter.UInt16BitsToHalf(pixels[offset]),
-            (float)BitConverter.UInt16BitsToHalf(pixels[offset + 3]));
+            (float)BitConverter.UInt16BitsToHalf(pixels[offset + 3])
+        );
     }
 }

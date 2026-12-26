@@ -21,6 +21,7 @@ public sealed class IpcConnection : IDisposable
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private readonly SemaphoreSlim _readLock = new(1, 1);
     private int _nextId;
+
     // 0 = 未 Dispose、1 = Dispose 開始済み。Interlocked で check-and-set し、
     // 並行 Dispose 呼び出しでも本体は厳密に 1 度しか走らないようにする。
     private int _disposed;
@@ -29,6 +30,7 @@ public sealed class IpcConnection : IDisposable
     private readonly ConcurrentDictionary<int, TaskCompletionSource<IpcMessage>> _pendingRequests = new();
     private Task? _receiveLoopTask;
     private CancellationTokenSource? _receiveLoopCts;
+
     // 受信ループ終了後の新規リクエストを fail-fast させるための終端例外。
     // Volatile アクセスでループ→送信側に公開する。
     private Exception? _receiveLoopFault;
@@ -76,8 +78,8 @@ public sealed class IpcConnection : IDisposable
     /// </summary>
     public bool StopReceiveLoopOnShutdown { get; set; }
 
-    public Task WaitForReceiveLoopAsync(CancellationToken ct = default)
-        => _receiveLoopTask is { } task ? task.WaitAsync(ct) : Task.CompletedTask;
+    public Task WaitForReceiveLoopAsync(CancellationToken ct = default) =>
+        _receiveLoopTask is { } task ? task.WaitAsync(ct) : Task.CompletedTask;
 
     /// <summary>
     /// 異常時の診断メッセージ (と関連例外) の出力先。null なら
@@ -125,8 +127,7 @@ public sealed class IpcConnection : IDisposable
                 var msg = await MessageSerializer.ReadMessageAsync(_pipe, loopCt).ConfigureAwait(false);
                 if (msg == null)
                 {
-                    terminationError = new IOException(
-                        "IPC receive loop terminated: remote endpoint closed the pipe.");
+                    terminationError = new IOException("IPC receive loop terminated: remote endpoint closed the pipe.");
                     break;
                 }
 
@@ -153,23 +154,26 @@ public sealed class IpcConnection : IDisposable
                 RouteResponse(msg);
             }
         }
-        catch (OperationCanceledException oce) when (
-            (oce.CancellationToken == loopCt || oce.CancellationToken == CancellationToken.None)
-            && loopCt.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException oce)
+            when ((oce.CancellationToken == loopCt || oce.CancellationToken == CancellationToken.None)
+                && loopCt.IsCancellationRequested
+            ) { }
         catch (ObjectDisposedException) when (loopCt.IsCancellationRequested) { }
         catch (IOException ex)
         {
             terminationError = new IOException(
-                "IPC receive loop terminated due to a broken pipe. The remote endpoint may have crashed.", ex);
+                "IPC receive loop terminated due to a broken pipe. The remote endpoint may have crashed.",
+                ex
+            );
         }
         catch (Exception ex) when (!IsFatal(ex))
         {
             // プロトコル破損など I/O 以外の例外も同じ終了経路で伝える。
             // 致命系 (OOM/SOE/AVE) は IOException に包まず、そのまま伝播させる。
             terminationError = new IOException(
-                "IPC receive loop terminated due to an unexpected protocol or deserialization error.", ex);
+                "IPC receive loop terminated due to an unexpected protocol or deserialization error.",
+                ex
+            );
         }
         finally
         {
@@ -177,9 +181,13 @@ public sealed class IpcConnection : IDisposable
             // foreach が拾わなかった待機中の TCS が永久に待つ。clean-cancel でも fault を載せて fail-fast にする。
             Volatile.Write(
                 ref _receiveLoopFault,
-                terminationError ?? (Exception)new ObjectDisposedException(
-                    nameof(IpcConnection),
-                    "IPC receive loop has stopped; the connection no longer accepts multiplexed requests."));
+                terminationError
+                    ?? (Exception)
+                        new ObjectDisposedException(
+                            nameof(IpcConnection),
+                            "IPC receive loop has stopped; the connection no longer accepts multiplexed requests."
+                        )
+            );
 
             FailPendingRequests(terminationError, loopCt);
         }
@@ -282,8 +290,7 @@ public sealed class IpcConnection : IDisposable
                     ?? throw new IOException("Connection closed while waiting for response.");
 
                 if (response.Error != null)
-                    throw new FFmpegWorkerException(
-                        response.Error, response.ErrorStackTrace, response.ErrorCode);
+                    throw new FFmpegWorkerException(response.Error, response.ErrorStackTrace, response.ErrorCode);
 
                 // CancelEncode is an out-of-band control message, not a reply to this request: during an
                 // active encode the host injects it with a fresh id while the worker is blocked here awaiting
@@ -295,7 +302,8 @@ public sealed class IpcConnection : IDisposable
 
                 if (response.Id != request.Id)
                     throw new InvalidOperationException(
-                        $"Response ID mismatch: expected {request.Id}, got {response.Id}");
+                        $"Response ID mismatch: expected {request.Id}, got {response.Id}"
+                    );
 
                 return response;
             }
@@ -314,7 +322,11 @@ public sealed class IpcConnection : IDisposable
     /// ペイロード付きリクエストを送信し、レスポンスのペイロードをデシリアライズして返す。
     /// </summary>
     public async ValueTask<TResponse> RequestAsync<TRequest, TResponse>(
-        MessageType requestType, MessageType responseType, TRequest payload, CancellationToken ct = default)
+        MessageType requestType,
+        MessageType responseType,
+        TRequest payload,
+        CancellationToken ct = default
+    )
     {
         int id = NextId();
         var request = IpcMessage.Create(id, requestType, payload);
@@ -322,7 +334,8 @@ public sealed class IpcConnection : IDisposable
 
         if (response.Type != responseType)
             throw new InvalidOperationException(
-                $"Unexpected response type: expected {responseType}, got {response.Type}");
+                $"Unexpected response type: expected {responseType}, got {response.Type}"
+            );
 
         return response.GetPayload<TResponse>()
             ?? throw new InvalidOperationException($"Failed to deserialize response payload for {responseType}");
@@ -347,7 +360,8 @@ public sealed class IpcConnection : IDisposable
         if (!_pendingRequests.TryAdd(request.Id, tcs))
         {
             throw new InvalidOperationException(
-                $"Request id {request.Id} is already in flight on this multiplexed connection.");
+                $"Request id {request.Id} is already in flight on this multiplexed connection."
+            );
         }
 
         // TryAdd の後に acquire-read で fault / cancel を再読する。受信ループ側の
@@ -370,18 +384,20 @@ public sealed class IpcConnection : IDisposable
             // SendAsync 前にキャンセルを購読する。送信中・受信待機中いずれの局面でも
             // ct 発火を tcs に伝播させる必要がある。Register は ObjectDisposedException
             // を投げうるため try 内に置き、失敗時も finally で pending を撤去する。
-            using var registration = ct.Register(static state =>
-            {
-                var (innerTcs, token) = ((TaskCompletionSource<IpcMessage> Tcs, CancellationToken Token))state!;
-                innerTcs.TrySetCanceled(token);
-            }, (tcs, ct));
+            using var registration = ct.Register(
+                static state =>
+                {
+                    var (innerTcs, token) = ((TaskCompletionSource<IpcMessage> Tcs, CancellationToken Token))state!;
+                    innerTcs.TrySetCanceled(token);
+                },
+                (tcs, ct)
+            );
 
             await SendAsync(request, ct).ConfigureAwait(false);
             var response = await tcs.Task.ConfigureAwait(false);
 
             if (response.Error != null)
-                throw new FFmpegWorkerException(
-                    response.Error, response.ErrorStackTrace, response.ErrorCode);
+                throw new FFmpegWorkerException(response.Error, response.ErrorStackTrace, response.ErrorCode);
 
             return response;
         }
@@ -397,7 +413,8 @@ public sealed class IpcConnection : IDisposable
     private void InvokeDroppedResponseHandler(IpcMessage message)
     {
         var handler = DroppedResponseHandler;
-        if (handler == null) return;
+        if (handler == null)
+            return;
         try
         {
             handler(message);
@@ -407,7 +424,8 @@ public sealed class IpcConnection : IDisposable
             // ハンドラ例外は受信ループを止めない。診断のため上位ロガーへ送る。
             WriteDiagnostic(
                 $"IpcConnection.DroppedResponseHandler threw {ex.GetType().Name} for message Id={message.Id} Type={message.Type}.",
-                ex);
+                ex
+            );
         }
     }
 
@@ -424,7 +442,8 @@ public sealed class IpcConnection : IDisposable
             catch (Exception ex) when (!IsFatal(ex))
             {
                 Trace.TraceError(
-                    $"IpcConnection.DiagnosticLogger threw {ex.GetType().Name}: {ex}. Original message: {message}{(exception != null ? " | " + exception : string.Empty)}");
+                    $"IpcConnection.DiagnosticLogger threw {ex.GetType().Name}: {ex}. Original message: {message}{(exception != null ? " | " + exception : string.Empty)}"
+                );
                 return;
             }
         }
@@ -434,7 +453,8 @@ public sealed class IpcConnection : IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
 
         ExceptionDispatchInfo? fatalToRethrow = null;
         try
@@ -448,7 +468,9 @@ public sealed class IpcConnection : IDisposable
                 if (_receiveLoopTask is { } task && !task.Wait(TimeSpan.FromSeconds(5)))
                 {
                     // ループが止まらなかった。続行はするが、痕跡を残す。
-                    WriteDiagnostic("IpcConnection.Dispose: receive loop did not exit within 5s; proceeding with disposal.");
+                    WriteDiagnostic(
+                        "IpcConnection.Dispose: receive loop did not exit within 5s; proceeding with disposal."
+                    );
                 }
             }
             catch (AggregateException ex)

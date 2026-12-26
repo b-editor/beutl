@@ -16,8 +16,9 @@ public class EllipseRenderNodeTest
         var rect = new Rect(0, 0, 100, 100);
         var fillResource = new SolidColorBrush(Colors.Red).ToResource(CompositionContext.Default);
         Pen.Resource? penResource = withPen
-            ? new Pen { Brush = { Value = Brushes.Black }, Thickness = { Value = 1 } }
-                .ToResource(CompositionContext.Default)
+            ? new Pen { Brush = { Value = Brushes.Black }, Thickness = { Value = 1 } }.ToResource(
+                CompositionContext.Default
+            )
             : null;
         using var node = new EllipseRenderNode(rect, fillResource, penResource);
         node.ClearChanges(node.ChangeVersion);
@@ -140,10 +141,13 @@ public class EllipseRenderNodeTest
         Assert.That(renderer.HitTest(point), Is.True);
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 }

@@ -32,8 +32,7 @@ public sealed class FilterEffectContinuation
         ArgumentNullException.ThrowIfNull(targets);
         if (instance is { Count: < 1 })
             throw new ArgumentException("The instance must have a positive count.", nameof(instance));
-        using var context = new FilterEffectContext(
-            targets.CalculateBounds(), _owner.OutputScale, _owner.WorkingScale);
+        using var context = new FilterEffectContext(targets.CalculateBounds(), _owner.OutputScale, _owner.WorkingScale);
         if (head is { IsEnabled: true })
             context.ApplyTransactional(head);
         context.AppendItems(_items);

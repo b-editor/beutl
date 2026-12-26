@@ -7,8 +7,11 @@ using Beutl.Media;
 
 namespace Beutl.Graphics.Effects;
 
-[Display(Name = nameof(GraphicsStrings.RangeAnimatorEffect), Description = nameof(GraphicsStrings.RangeAnimatorEffect_LibraryDescription),
-    ResourceType = typeof(GraphicsStrings))]
+[Display(
+    Name = nameof(GraphicsStrings.RangeAnimatorEffect),
+    Description = nameof(GraphicsStrings.RangeAnimatorEffect_LibraryDescription),
+    ResourceType = typeof(GraphicsStrings)
+)]
 public sealed partial class RangeAnimatorEffect : FilterEffect
 {
     public RangeAnimatorEffect()
@@ -32,19 +35,25 @@ public sealed partial class RangeAnimatorEffect : FilterEffect
     public IExpressionProperty<float> RangeOffset { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.TextAnimationUnit), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<TextAnimationUnit> Unit { get; } = Property.CreateAnimatable(TextAnimationUnit.Characters);
+    public IExpressionProperty<TextAnimationUnit> Unit { get; } =
+        Property.CreateAnimatable(TextAnimationUnit.Characters);
 
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_Order), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<DelayAnimationOrder> Order { get; } = Property.CreateAnimatable(DelayAnimationOrder.Forward);
+    public IExpressionProperty<DelayAnimationOrder> Order { get; } =
+        Property.CreateAnimatable(DelayAnimationOrder.Forward);
 
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_RandomSeed), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<int> RandomSeed { get; } = Property.CreateAnimatable(0);
 
     [Display(Name = nameof(GraphicsStrings.RangeAnimatorEffect_Shape), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<RangeAnimatorShape> Shape { get; } = Property.CreateAnimatable(RangeAnimatorShape.Square);
+    public IExpressionProperty<RangeAnimatorShape> Shape { get; } =
+        Property.CreateAnimatable(RangeAnimatorShape.Square);
 
-    [Display(Name = nameof(GraphicsStrings.RangeAnimatorEffect_Smoothness), Description = nameof(GraphicsStrings.RangeAnimatorEffect_Smoothness_Description),
-        ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.RangeAnimatorEffect_Smoothness),
+        Description = nameof(GraphicsStrings.RangeAnimatorEffect_Smoothness_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(0, 100)]
     [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Smoothness { get; } = Property.CreateAnimatable(100f);
@@ -87,37 +96,72 @@ public sealed partial class RangeAnimatorEffect : FilterEffect
             return half4(mix(pixel.rgb, tint * pixel.a, amount), pixel.a);
         }
         """,
-        ShaderDescriptionKind.CurrentPixel);
+        ShaderDescriptionKind.CurrentPixel
+    );
 
     private readonly record struct Settings(
-        float RangeStart, float RangeEnd, float RangeOffset, TextAnimationUnit Unit, DelayAnimationOrder Order, int RandomSeed,
-        RangeAnimatorShape Shape, float Smoothness, Point Position, float Scale, float Rotation,
-        float Opacity, float Blur, Vector3 Tint, float ColorAmount);
+        float RangeStart,
+        float RangeEnd,
+        float RangeOffset,
+        TextAnimationUnit Unit,
+        DelayAnimationOrder Order,
+        int RandomSeed,
+        RangeAnimatorShape Shape,
+        float Smoothness,
+        Point Position,
+        float Scale,
+        float Rotation,
+        float Opacity,
+        float Blur,
+        Vector3 Tint,
+        float ColorAmount
+    );
 
     private static void ApplySelected(Settings data, CustomFilterEffectContext effectContext)
     {
         int count = effectContext.Targets.Count;
         Span<float> amounts = count <= 128 ? stackalloc float[count] : new float[count];
-        float maxRank = DelayAnimationOrdering.ComputeTargetRanks(data.Order, data.RandomSeed, effectContext.Targets, amounts, data.Unit);
-        RangeAnimatorSelector.ConvertRanksToAmounts(amounts, data.RangeStart, data.RangeEnd, data.RangeOffset, data.Shape, data.Smoothness, maxRank);
-        Dictionary<TextPartTag, Rect>? characterBounds = data.Scale != 1 || data.Rotation != 0
-            ? GetCharacterBounds(effectContext.Targets)
-            : null;
+        float maxRank = DelayAnimationOrdering.ComputeTargetRanks(
+            data.Order,
+            data.RandomSeed,
+            effectContext.Targets,
+            amounts,
+            data.Unit
+        );
+        RangeAnimatorSelector.ConvertRanksToAmounts(
+            amounts,
+            data.RangeStart,
+            data.RangeEnd,
+            data.RangeOffset,
+            data.Shape,
+            data.Smoothness,
+            maxRank
+        );
+        Dictionary<TextPartTag, Rect>? characterBounds =
+            data.Scale != 1 || data.Rotation != 0 ? GetCharacterBounds(effectContext.Targets) : null;
 
         // Work backwards so a part scaled to zero can be removed without moving the remaining indices.
         for (int i = count - 1; i >= 0; i--)
         {
             float amount = amounts[i];
-            if (amount == 0) continue;
+            if (amount == 0)
+                continue;
 
             EffectTarget target = effectContext.Targets[i];
-            if (target.IsEmpty) continue;
+            if (target.IsEmpty)
+                continue;
 
-            Point center = characterBounds is not null && target.TextPart is { } text
+            Point center =
+                characterBounds is not null
+                && target.TextPart is { } text
                 && characterBounds.TryGetValue(text, out Rect bounds)
-                ? bounds.Center
-                : target.Bounds.Center;
-            using var context = new FilterEffectContext(target.Bounds, effectContext.OutputScale, effectContext.WorkingScale);
+                    ? bounds.Center
+                    : target.Bounds.Center;
+            using var context = new FilterEffectContext(
+                target.Bounds,
+                effectContext.OutputScale,
+                effectContext.WorkingScale
+            );
             ApplyPart(context, data, amount, center);
 
             using var targets = new EffectTargets { target.Clone() };
@@ -161,7 +205,8 @@ public sealed partial class RangeAnimatorEffect : FilterEffect
         // Transform first so blur stays in output pixels. Tint the softened part, then fade the whole result.
         if (scale != 1 || rotation != 0 || x != 0 || y != 0)
         {
-            Matrix matrix = Matrix.CreateTranslation(-center.X, -center.Y)
+            Matrix matrix =
+                Matrix.CreateTranslation(-center.X, -center.Y)
                 * Matrix.CreateScale(scale, scale)
                 * Matrix.CreateRotation(rotation * (MathF.PI / 180))
                 * Matrix.CreateTranslation(center.X + x, center.Y + y);
@@ -176,10 +221,10 @@ public sealed partial class RangeAnimatorEffect : FilterEffect
         if (tintAmount > 0)
         {
             context.Shader(ShaderDescription.CurrentPixel(s_tintSource, bindings =>
-            {
-                bindings.Uniform("tint", data.Tint);
-                bindings.Uniform("amount", tintAmount);
-            }));
+                {
+                    bindings.Uniform("tint", data.Tint);
+                    bindings.Uniform("amount", tintAmount);
+                }));
         }
 
         context.Opacity((1 - amount) + amount * data.Opacity);
@@ -202,10 +247,26 @@ public sealed partial class RangeAnimatorEffect : FilterEffect
                 return;
 
             context.CustomEffect(
-                new Settings(RangeStart, RangeEnd, RangeOffset, Unit, Order, RandomSeed, Shape, Smoothness,
-                    position, scale, rotation, opacity, blur, Color.ToLinear().AsVector3(), colorAmount),
+                new Settings(
+                    RangeStart,
+                    RangeEnd,
+                    RangeOffset,
+                    Unit,
+                    Order,
+                    RandomSeed,
+                    Shape,
+                    Smoothness,
+                    position,
+                    scale,
+                    rotation,
+                    opacity,
+                    blur,
+                    Color.ToLinear().AsVector3(),
+                    colorAmount
+                ),
                 ApplySelected,
-                CustomFilterEffectOptions.AcceptsMaterializedTargets);
+                CustomFilterEffectOptions.AcceptsMaterializedTargets
+            );
         }
     }
 }
@@ -213,7 +274,14 @@ public sealed partial class RangeAnimatorEffect : FilterEffect
 internal static class RangeAnimatorSelector
 {
     internal static void ConvertRanksToAmounts(
-        Span<float> ranks, float start, float end, float offset, RangeAnimatorShape shape, float smoothness, float maxRank)
+        Span<float> ranks,
+        float start,
+        float end,
+        float offset,
+        RangeAnimatorShape shape,
+        float smoothness,
+        float maxRank
+    )
     {
         start = float.IsFinite(start) ? Math.Clamp(start, 0, 100) : 0;
         end = float.IsFinite(end) ? Math.Clamp(end, 0, 100) : 100;

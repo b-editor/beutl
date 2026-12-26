@@ -13,17 +13,29 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 internal sealed class AgentCardSurface : Decorator
 {
     /// <summary>Opaque brush at the bottom of the stack (the workbench behind the dock panel).</summary>
-    public static readonly StyledProperty<IBrush?> BaseBrushProperty =
-        AvaloniaProperty.Register<AgentCardSurface, IBrush?>(nameof(BaseBrush));
+    public static readonly StyledProperty<IBrush?> BaseBrushProperty = AvaloniaProperty.Register<
+        AgentCardSurface,
+        IBrush?
+    >(nameof(BaseBrush));
 
     /// <summary>The dock panel brush, which is itself translucent in the light theme.</summary>
-    public static readonly StyledProperty<IBrush?> SurfaceBrushProperty =
-        AvaloniaProperty.Register<AgentCardSurface, IBrush?>(nameof(SurfaceBrush));
+    public static readonly StyledProperty<IBrush?> SurfaceBrushProperty = AvaloniaProperty.Register<
+        AgentCardSurface,
+        IBrush?
+    >(nameof(SurfaceBrush));
 
     static AgentCardSurface() => AffectsRender<AgentCardSurface>(BaseBrushProperty, SurfaceBrushProperty);
 
-    public IBrush? BaseBrush { get => GetValue(BaseBrushProperty); set => SetValue(BaseBrushProperty, value); }
-    public IBrush? SurfaceBrush { get => GetValue(SurfaceBrushProperty); set => SetValue(SurfaceBrushProperty, value); }
+    public IBrush? BaseBrush
+    {
+        get => GetValue(BaseBrushProperty);
+        set => SetValue(BaseBrushProperty, value);
+    }
+    public IBrush? SurfaceBrush
+    {
+        get => GetValue(SurfaceBrushProperty);
+        set => SetValue(SurfaceBrushProperty, value);
+    }
 
     public override void Render(DrawingContext context)
     {

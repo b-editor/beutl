@@ -35,7 +35,8 @@ public sealed partial class ElementViewModel
     // Opens the property's inline layer, or closes it when it is open.
     internal void ToggleInline(IAnimatablePropertyAdapter property)
     {
-        if (!IsEditable.Value) return;
+        if (!IsEditable.Value)
+            return;
 
         if (Timeline.FindInline(Model, property) is { } shown)
             Timeline.DetachInline(shown);
@@ -45,7 +46,8 @@ public sealed partial class ElementViewModel
 
     internal void ShowAllInlines(IEnumerable<IAnimatablePropertyAdapter> properties)
     {
-        if (!IsEditable.Value) return;
+        if (!IsEditable.Value)
+            return;
 
         foreach (IAnimatablePropertyAdapter property in properties)
         {

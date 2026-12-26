@@ -16,10 +16,21 @@ public class NestedInputsTests
     {
         var text = new TextBlock();
         var element = new Element();
-        element.AddObject(new Scene3D
-        {
-            Objects = { new Group3D { Children = { new DrawableObject3D { Children = { new DrawableGroup { Children = { text } } } } } } }
-        });
+        element.AddObject(
+            new Scene3D
+            {
+                Objects =
+                {
+                    new Group3D
+                    {
+                        Children =
+                        {
+                            new DrawableObject3D { Children = { new DrawableGroup { Children = { text } } } },
+                        },
+                    },
+                },
+            }
+        );
 
         Assert.That(CaptionTextUtilities.FindTextBlocks(element), Is.EqualTo(new[] { text }));
     }
@@ -28,12 +39,18 @@ public class NestedInputsTests
     [Test]
     public void EveryFlowOperatorThatHoldsObjectsListsThem()
     {
-        Type[] holders = typeof(IFlowInputOperator).Assembly.GetTypes()
-            .Where(type => !type.IsAbstract && type.IsAssignableTo(typeof(IFlowInputOperator))
-                && type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Any(property =>
-                    property.PropertyType.IsGenericType
-                    && property.PropertyType.GetGenericTypeDefinition() == typeof(IListProperty<>)
-                    && property.PropertyType.GenericTypeArguments[0].IsAssignableTo(typeof(EngineObject))))
+        Type[] holders = typeof(IFlowInputOperator)
+            .Assembly.GetTypes()
+            .Where(type =>
+                !type.IsAbstract
+                && type.IsAssignableTo(typeof(IFlowInputOperator))
+                && type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                    .Any(property =>
+                        property.PropertyType.IsGenericType
+                        && property.PropertyType.GetGenericTypeDefinition() == typeof(IListProperty<>)
+                        && property.PropertyType.GenericTypeArguments[0].IsAssignableTo(typeof(EngineObject))
+                    )
+            )
             .ToArray();
 
         Assert.That(holders, Is.Not.Empty);

@@ -18,8 +18,8 @@ internal sealed class ProjectFileGuard(string path, string? expected, Action<str
 
     private readonly object _gate = new();
 
-    internal static object PublishLockFor(string file)
-        => s_publishLocks.GetOrAdd(Path.GetFullPath(file), static _ => new object());
+    internal static object PublishLockFor(string file) =>
+        s_publishLocks.GetOrAdd(Path.GetFullPath(file), static _ => new object());
 
     internal static string? Fingerprint(string file)
     {
@@ -40,7 +40,8 @@ internal sealed class ProjectFileGuard(string path, string? expected, Action<str
         lock (_gate)
         {
             current = Fingerprint(path);
-            if (current == expected) return true;
+            if (current == expected)
+                return true;
         }
 
         report(current);
@@ -56,18 +57,30 @@ internal sealed class ProjectFileGuard(string path, string? expected, Action<str
             {
                 if (!s_pathComparer.Equals(Path.GetFullPath(destination), Path.GetFullPath(path)))
                 {
-                    StorageWriteTransaction.MoveIntoPlace(temporary, destination, overwrite: true, isCompatibilityGate: true);
+                    StorageWriteTransaction.MoveIntoPlace(
+                        temporary,
+                        destination,
+                        overwrite: true,
+                        isCompatibilityGate: true
+                    );
                     return;
                 }
 
                 string? written = Fingerprint(temporary);
-                if (!Check()) throw new ProjectFileConflictException(path);
-                StorageWriteTransaction.MoveIntoPlace(temporary, destination, overwrite: true, isCompatibilityGate: true);
+                if (!Check())
+                    throw new ProjectFileConflictException(path);
+                StorageWriteTransaction.MoveIntoPlace(
+                    temporary,
+                    destination,
+                    overwrite: true,
+                    isCompatibilityGate: true
+                );
                 string? previous = expected;
                 expected = written;
                 StorageWriteTransaction.Current?.OnCompatibilityGateRestored(destination, () =>
                 {
-                    lock (_gate) expected = previous;
+                    lock (_gate)
+                        expected = previous;
                 });
             }
     }

@@ -20,10 +20,13 @@ public sealed class UnsupportedFileVersionException : Exception
     /// <see langword="false"/> when it is not a version string this build can compare.
     /// </param>
     public UnsupportedFileVersionException(Uri uri, string requiredVersion, bool isNewer)
-        : base(CreateMessage(
-            ToLocation(uri ?? throw new ArgumentNullException(nameof(uri))),
-            requiredVersion ?? throw new ArgumentNullException(nameof(requiredVersion)),
-            isNewer))
+        : base(
+            CreateMessage(
+                ToLocation(uri ?? throw new ArgumentNullException(nameof(uri))),
+                requiredVersion ?? throw new ArgumentNullException(nameof(requiredVersion)),
+                isNewer
+            )
+        )
     {
         Uri = uri;
         Location = ToLocation(uri);
@@ -68,12 +71,14 @@ public sealed class UnsupportedFileVersionException : Exception
         }
 
         // NuGet compares a fourth number, so dropping it could name a version that is still refused.
-        string core = version.Revision > 0
-            ? $"{version.Major}.{version.Minor}.{version.Patch}.{version.Revision}"
-            : $"{version.Major}.{version.Minor}.{version.Patch}";
+        string core =
+            version.Revision > 0
+                ? $"{version.Major}.{version.Minor}.{version.Patch}.{version.Revision}"
+                : $"{version.Major}.{version.Minor}.{version.Patch}";
         string[] labels = version.ReleaseLabels.ToArray();
-        return labels is ["preview" or "alpha" or "beta" or "rc", var number]
-               && int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out _)
+        return
+            labels is ["preview" or "alpha" or "beta" or "rc", var number]
+            && int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out _)
             ? $"{core}-{labels[0]}.{number}"
             : core;
     }

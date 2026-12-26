@@ -22,7 +22,8 @@ namespace Beutl.HeadlessUITests;
 public class SearchPageCardLayoutTests
 {
     private const string LongName = "ThisIsAnExtremelyLongPackageNameThatOverflowsTheCardWithoutTrimming";
-    private const string LongDisplayName = "An Extremely Long Human Friendly Display Name That Must Be Ellipsized To Fit";
+    private const string LongDisplayName =
+        "An Extremely Long Human Friendly Display Name That Must Be Ellipsized To Fit";
     private const string LongDescription =
         "A very long short description that should wrap to at most a couple of lines and then be "
         + "ellipsized rather than expanding the card height without bound, going on and on and on and on.";
@@ -65,7 +66,12 @@ public class SearchPageCardLayoutTests
     public async Task Long_card_text_ellipsizes_wraps_and_stays_bounded()
     {
         using var httpClient = new HttpClient(new NoResultsHandler());
-        await using var clients = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var clients = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var viewModel = new SearchPageViewModel(TestShell.Notifications, new DiscoverService(clients), "search");
         // The page searches as it opens; add the card once that search has come back empty.
         await HeadlessTestHelpers.WaitUntilAsync(() => !viewModel.IsBusy.Value);
@@ -73,7 +79,12 @@ public class SearchPageCardLayoutTests
         viewModel.Packages.Add(package);
 
         var view = new SearchPage { DataContext = viewModel };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
 
         try
         {
@@ -98,38 +109,42 @@ public class SearchPageCardLayoutTests
             Assert.That(
                 name is null || !name.IsEffectivelyVisible,
                 Is.True,
-                "the package name only stands in for a missing display name");
+                "the package name only stands in for a missing display name"
+            );
 
             Assert.That(
                 displayName!.TextTrimming,
                 Is.EqualTo(TextTrimming.CharacterEllipsis),
-                "the display name must ellipsize instead of clipping");
+                "the display name must ellipsize instead of clipping"
+            );
             Assert.That(
                 owner!.TextTrimming,
                 Is.EqualTo(TextTrimming.CharacterEllipsis),
-                "the author name must ellipsize instead of clipping");
+                "the author name must ellipsize instead of clipping"
+            );
 
             Assert.That(
                 description!.TextWrapping,
                 Is.EqualTo(TextWrapping.Wrap),
-                "the description must wrap rather than overflow on one line");
+                "the description must wrap rather than overflow on one line"
+            );
             Assert.That(
                 description.TextTrimming,
                 Is.EqualTo(TextTrimming.CharacterEllipsis),
-                "the description must ellipsize once it hits its line cap");
+                "the description must ellipsize once it hits its line cap"
+            );
             Assert.That(
                 description.MaxLines,
                 Is.GreaterThan(0),
-                "the description must cap its line count so the card height stays bounded");
+                "the description must cap its line count so the card height stays bounded"
+            );
 
-            Assert.That(
-                double.IsFinite(price!.MaxWidth),
-                Is.True,
-                "the price must declare an explicit MaxWidth cap");
+            Assert.That(double.IsFinite(price!.MaxWidth), Is.True, "the price must declare an explicit MaxWidth cap");
             Assert.That(
                 price.TextTrimming,
                 Is.EqualTo(TextTrimming.CharacterEllipsis),
-                "the price must ellipsize instead of clipping");
+                "the price must ellipsize instead of clipping"
+            );
 
             // Every line stays inside the card, and the price keeps its place next to a very long author.
             foreach (TextBlock block in new[] { displayName, owner, description, price })
@@ -139,7 +154,8 @@ public class SearchPageCardLayoutTests
                 Assert.That(
                     right!.Value.X,
                     Is.LessThanOrEqualTo(card.Bounds.Width + 1),
-                    $"'{block.Text}' must stay inside the card");
+                    $"'{block.Text}' must stay inside the card"
+                );
             }
 
             Assert.That(price.IsEffectivelyVisible, Is.True, "a paid package must show its price");
@@ -156,12 +172,17 @@ public class SearchPageCardLayoutTests
     // Answers every store request, the page's own search included, with no packages.
     private sealed class NoResultsHandler : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("[]", Encoding.UTF8, "application/json"),
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("[]", Encoding.UTF8, "application/json"),
+                }
+            );
         }
     }
 }

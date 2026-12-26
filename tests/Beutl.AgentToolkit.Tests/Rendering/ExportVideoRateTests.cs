@@ -18,13 +18,16 @@ public sealed class ExportVideoRateTests
     [TestCase(60, 48000, true)]
     [TestCase(null, null, false)]
     public async Task Export_uses_project_rates_unless_explicitly_overridden(
-        int? frameRate, int? sampleRate, bool overrideRates)
+        int? frameRate,
+        int? sampleRate,
+        bool overrideRates
+    )
     {
         string directory = TestWorkspace.CreateDirectory();
         var scene = new Scene(64, 64, "rates")
         {
             Uri = new Uri(Path.Combine(directory, "rates.scene")),
-            Duration = { Value = MediaTime.FromSeconds(1) }
+            Duration = { Value = MediaTime.FromSeconds(1) },
         };
         if (frameRate.HasValue && sampleRate.HasValue)
         {

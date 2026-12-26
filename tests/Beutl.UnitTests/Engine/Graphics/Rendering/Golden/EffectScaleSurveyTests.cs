@@ -17,34 +17,66 @@ public class EffectScaleSurveyTests
 
     public static IEnumerable<TestCaseData> Effects()
     {
-        yield return new TestCaseData("DropShadow", (Func<FilterEffect>)(() =>
-        {
-            var e = new DropShadow();
-            e.Position.Value = new Point(12, 12);
-            e.Sigma.Value = new Size(6, 6);
-            e.Color.Value = Colors.Black;
-            return e;
-        }));
-        yield return new TestCaseData("InnerShadow", (Func<FilterEffect>)(() =>
-        {
-            var e = new InnerShadow();
-            e.Position.Value = new Point(6, 6);
-            e.Sigma.Value = new Size(6, 6);
-            e.Color.Value = Colors.Black;
-            return e;
-        }));
-        yield return new TestCaseData("Brightness", (Func<FilterEffect>)(() =>
-        {
-            var e = new Brightness(); e.Amount.Value = 50f; return e;
-        }));
-        yield return new TestCaseData("Dilate", (Func<FilterEffect>)(() =>
-        {
-            var e = new Dilate(); e.RadiusX.Value = 3f; e.RadiusY.Value = 3f; return e;
-        }));
-        yield return new TestCaseData("Mosaic", (Func<FilterEffect>)(() =>
-        {
-            var e = new MosaicEffect(); e.TileSize.Value = new Size(12, 12); return e;
-        }));
+        yield return new TestCaseData(
+            "DropShadow",
+            (Func<FilterEffect>)(
+                () =>
+                {
+                    var e = new DropShadow();
+                    e.Position.Value = new Point(12, 12);
+                    e.Sigma.Value = new Size(6, 6);
+                    e.Color.Value = Colors.Black;
+                    return e;
+                }
+            )
+        );
+        yield return new TestCaseData(
+            "InnerShadow",
+            (Func<FilterEffect>)(
+                () =>
+                {
+                    var e = new InnerShadow();
+                    e.Position.Value = new Point(6, 6);
+                    e.Sigma.Value = new Size(6, 6);
+                    e.Color.Value = Colors.Black;
+                    return e;
+                }
+            )
+        );
+        yield return new TestCaseData(
+            "Brightness",
+            (Func<FilterEffect>)(
+                () =>
+                {
+                    var e = new Brightness();
+                    e.Amount.Value = 50f;
+                    return e;
+                }
+            )
+        );
+        yield return new TestCaseData(
+            "Dilate",
+            (Func<FilterEffect>)(
+                () =>
+                {
+                    var e = new Dilate();
+                    e.RadiusX.Value = 3f;
+                    e.RadiusY.Value = 3f;
+                    return e;
+                }
+            )
+        );
+        yield return new TestCaseData(
+            "Mosaic",
+            (Func<FilterEffect>)(
+                () =>
+                {
+                    var e = new MosaicEffect();
+                    e.TileSize.Value = new Size(12, 12);
+                    return e;
+                }
+            )
+        );
     }
 
     [TestCaseSource(nameof(Effects))]

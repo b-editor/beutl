@@ -14,7 +14,8 @@ namespace Beutl.Views;
 
 public partial class TitleBreadcrumbBar : UserControl
 {
-    private INotificationService Notifications => (DataContext as TitleBreadcrumbBarViewModel)?.Notifications
+    private INotificationService Notifications =>
+        (DataContext as TitleBreadcrumbBarViewModel)?.Notifications
         ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
     public TitleBreadcrumbBar()
@@ -23,25 +24,30 @@ public partial class TitleBreadcrumbBar : UserControl
     }
 
     // Of a row: its tab, the bar's view model, and the version that tells when to ask again.
-    public static readonly IMultiValueConverter CanOpenInOwnWindowConverter
-        = RowConverter(static (viewModel, tab) => viewModel.CanOpenInOwnWindow(tab));
+    public static readonly IMultiValueConverter CanOpenInOwnWindowConverter = RowConverter(
+        static (viewModel, tab) => viewModel.CanOpenInOwnWindow(tab)
+    );
 
-    public static readonly IMultiValueConverter IsInOwnWindowConverter
-        = RowConverter(static (viewModel, tab) => viewModel.IsInOwnWindow(tab));
+    public static readonly IMultiValueConverter IsInOwnWindowConverter = RowConverter(
+        static (viewModel, tab) => viewModel.IsInOwnWindow(tab)
+    );
 
-    public static readonly IMultiValueConverter IsInMainWindowConverter
-        = RowConverter(static (viewModel, tab) => !viewModel.IsInOwnWindow(tab));
+    public static readonly IMultiValueConverter IsInMainWindowConverter = RowConverter(
+        static (viewModel, tab) => !viewModel.IsInOwnWindow(tab)
+    );
 
-    private static IMultiValueConverter RowConverter(Func<TitleBreadcrumbBarViewModel, EditorTabItem, bool> test)
-        => new FuncMultiValueConverter<object?, bool>(
-            values => values.ToArray() is [EditorTabItem tab, TitleBreadcrumbBarViewModel viewModel, ..]
-                      && test(viewModel, tab));
+    private static IMultiValueConverter RowConverter(Func<TitleBreadcrumbBarViewModel, EditorTabItem, bool> test) =>
+        new FuncMultiValueConverter<object?, bool>(values =>
+            values.ToArray() is [EditorTabItem tab, TitleBreadcrumbBarViewModel viewModel, ..] && test(viewModel, tab)
+        );
 
     private void OnOpenInOwnWindowClick(object? sender, RoutedEventArgs e)
     {
         e.Handled = true;
-        if (sender is not Button { DataContext: EditorTabItem tabItem }
-            || DataContext is not TitleBreadcrumbBarViewModel viewModel)
+        if (
+            sender is not Button { DataContext: EditorTabItem tabItem }
+            || DataContext is not TitleBreadcrumbBarViewModel viewModel
+        )
         {
             return;
         }
@@ -55,10 +61,12 @@ public partial class TitleBreadcrumbBar : UserControl
     // The user picked a row. The list keeps marking the scene of the main window when the picked one shows elsewhere.
     private void OnListBoxSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is not ListBox list
+        if (
+            sender is not ListBox list
             || DataContext is not TitleBreadcrumbBarViewModel viewModel
             || list.SelectedItem is not EditorTabItem picked
-            || ReferenceEquals(picked, viewModel.SelectedTabItem.Value))
+            || ReferenceEquals(picked, viewModel.SelectedTabItem.Value)
+        )
         {
             return;
         }
@@ -122,8 +130,10 @@ public partial class TitleBreadcrumbBar : UserControl
     private async void OnRenameFileClick(object? sender, RoutedEventArgs e)
     {
         e.Handled = true;
-        if (sender is not Button { DataContext: EditorTabItem tabItem }
-            || DataContext is not TitleBreadcrumbBarViewModel viewModel)
+        if (
+            sender is not Button { DataContext: EditorTabItem tabItem }
+            || DataContext is not TitleBreadcrumbBarViewModel viewModel
+        )
         {
             return;
         }
@@ -145,10 +155,13 @@ public partial class TitleBreadcrumbBar : UserControl
 
     private void OnListBoxTapped(object? sender, TappedEventArgs e)
     {
-        if (FileButton.Flyout is not Flyout flyout) return;
-        if (e.Source is StyledElement source
+        if (FileButton.Flyout is not Flyout flyout)
+            return;
+        if (
+            e.Source is StyledElement source
             && !source.GetSelfAndLogicalAncestors().Any(i => i is Button)
-            && source.GetSelfAndLogicalAncestors().Any(i => i is ListBoxItem))
+            && source.GetSelfAndLogicalAncestors().Any(i => i is ListBoxItem)
+        )
         {
             flyout.Hide();
         }

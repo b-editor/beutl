@@ -53,7 +53,12 @@ internal sealed class TextShaper : IDisposable
     }
 
     internal readonly record struct Result(
-        uint[] Codepoints, uint[] Clusters, SKPoint[] Points, SKPoint Advance, SKPoint[]? PenPositions = null);
+        uint[] Codepoints,
+        uint[] Clusters,
+        SKPoint[] Points,
+        SKPoint Advance,
+        SKPoint[]? PenPositions = null
+    );
 
     public SKShaper.Result Shape(HarfBuzzSharp.Buffer buffer, SKFont font)
     {
@@ -61,8 +66,12 @@ internal sealed class TextShaper : IDisposable
         return new SKShaper.Result(result.Codepoints, result.Clusters, result.Points, result.Advance.X);
     }
 
-    public Result ShapeWithAdvance(HarfBuzzSharp.Buffer buffer, SKFont font, bool letterSpacing = false,
-        bool capturePenPositions = false)
+    public Result ShapeWithAdvance(
+        HarfBuzzSharp.Buffer buffer,
+        SKFont font,
+        bool letterSpacing = false,
+        bool capturePenPositions = false
+    )
     {
         _font.Shape(buffer, letterSpacing ? s_letterSpacingFeatures : []);
 

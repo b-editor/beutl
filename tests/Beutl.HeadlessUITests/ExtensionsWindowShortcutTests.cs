@@ -30,8 +30,12 @@ public sealed class ExtensionsWindowShortcutTests
         MainViewModel main = TestShell.MainViewModel;
         var configuration = TestShell.Configuration;
         using var http = new HttpClient(new EmptyJsonArrayHandler());
-        await using var clients = new BeutlApiApplication(http,
-            new ExtensionProvider(configuration.ExtensionConfig), configuration.ViewConfig, configuration.UpdateConfig);
+        await using var clients = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(configuration.ExtensionConfig),
+            configuration.ViewConfig,
+            configuration.UpdateConfig
+        );
         var extension = ExtensionsToolWindowExtension.Instance;
         clients.GetResource<PackageManager>().LoadExtension(extension, restoreSettings: false);
         var manager = clients.GetResource<ContextCommandManager>();
@@ -83,8 +87,10 @@ public sealed class ExtensionsWindowShortcutTests
         var restoredManager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         restoredManager.Register(extension);
         var entry = restoredManager.GetDefinitions<ExtensionsToolWindowExtension>().Single();
-        Assert.That(ContextCommandManager.CurrentGestures(entry),
-            Is.EqualTo(new[] { KeyGesture.Parse("F7"), KeyGesture.Parse("Ctrl+R"), KeyGesture.Parse("Cmd+R") }));
+        Assert.That(
+            ContextCommandManager.CurrentGestures(entry),
+            Is.EqualTo(new[] { KeyGesture.Parse("F7"), KeyGesture.Parse("Ctrl+R"), KeyGesture.Parse("Cmd+R") })
+        );
     }
 
     private static void Press(Window window, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
@@ -96,10 +102,15 @@ public sealed class ExtensionsWindowShortcutTests
 
     private sealed class EmptyJsonArrayHandler : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("[]", Encoding.UTF8, "application/json"),
-            });
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        ) =>
+            Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("[]", Encoding.UTF8, "application/json"),
+                }
+            );
     }
 }

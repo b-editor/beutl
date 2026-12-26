@@ -19,7 +19,9 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
     // another recorder holds by then.
     private HashSet<RenderNode>? _cacheCandidateNodes = RecordingCollectionPool<RenderNode>.RentSet();
     private HashSet<RenderNode>? _preparedNodes = RecordingCollectionPool<RenderNode>.RentSet();
-    private readonly Dictionary<object, ImmutableArray<RenderFragmentReference>> _sharedSubtrees = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<object, ImmutableArray<RenderFragmentReference>> _sharedSubtrees = new(
+        ReferenceEqualityComparer.Instance
+    );
     private bool _recorded;
 
     public RenderRequestRecorder(RenderRequest request)
@@ -53,7 +55,9 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
             foreach (RenderFragmentReference output in outputs)
             {
                 RenderFragmentId id = output.Id
-                    ?? throw new InvalidOperationException("A root publication was not committed to the request graph.");
+                    ?? throw new InvalidOperationException(
+                        "A root publication was not committed to the request graph."
+                    );
                 _builder.PublishRoot(id);
             }
 
@@ -71,7 +75,11 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         {
             RecordingCollectionPool<RenderNode>.Return(_preparedNodes, RecycledNodeSetSizeLimit, NodeSetPoolLimit);
             _preparedNodes = null;
-            RecordingCollectionPool<RenderNode>.Return(_cacheCandidateNodes, RecycledNodeSetSizeLimit, NodeSetPoolLimit);
+            RecordingCollectionPool<RenderNode>.Return(
+                _cacheCandidateNodes,
+                RecycledNodeSetSizeLimit,
+                NodeSetPoolLimit
+            );
             _cacheCandidateNodes = null;
         }
     }
@@ -80,7 +88,8 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         NodeRecordingTransaction parent,
         RenderNode node,
         IReadOnlyList<RenderFragmentReference> inputs,
-        bool subtree)
+        bool subtree
+    )
     {
         ArgumentNullException.ThrowIfNull(parent);
         ArgumentNullException.ThrowIfNull(node);
@@ -89,12 +98,14 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         if (subtree)
             return RecordSubtreeCore(node, parent);
 
-        return InvokeNode(node, inputs, parent, guardAlreadyHeld: false,
-            hasHandedInputs: inputs.Count > 0);
+        return InvokeNode(node, inputs, parent, guardAlreadyHeld: false, hasHandedInputs: inputs.Count > 0);
     }
 
     public IReadOnlyList<RenderFragmentReference> RecordSharedSubtree(
-        NodeRecordingTransaction parent, object identity, RenderNode root)
+        NodeRecordingTransaction parent,
+        object identity,
+        RenderNode root
+    )
     {
         if (!_sharedSubtrees.TryGetValue(identity, out ImmutableArray<RenderFragmentReference> outputs))
         {
@@ -116,9 +127,7 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         Request.Options.Owner.CommitBuiltInBackdropBindings(commit.BuiltInBackdropBindings);
     }
 
-    public RecordedNestedRenderRequest RecordNestedRequest(
-        RenderNode root,
-        RenderRequestOptions options)
+    public RecordedNestedRenderRequest RecordNestedRequest(RenderNode root, RenderRequestOptions options)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(options);
@@ -136,9 +145,7 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         }
     }
 
-    private ImmutableArray<RenderFragmentReference> RecordSubtreeCore(
-        RenderNode node,
-        NodeRecordingTransaction? parent)
+    private ImmutableArray<RenderFragmentReference> RecordSubtreeCore(RenderNode node, NodeRecordingTransaction? parent)
     {
         using RenderRecordingFamily.Scope scope = EnterNode(node);
         PrepareForRequest(node);
@@ -185,7 +192,8 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         IReadOnlyList<RenderFragmentReference> inputs,
         NodeRecordingTransaction? parent,
         bool guardAlreadyHeld,
-        bool hasHandedInputs = false)
+        bool hasHandedInputs = false
+    )
     {
         RenderRecordingFamily.Scope scope = default;
         try
@@ -223,16 +231,16 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
     private ImmutableArray<RenderFragmentReference> CommitNodeRecording(
         RenderNode node,
         NodeRecordingTransaction transaction,
-        bool hasHandedInputs)
+        bool hasHandedInputs
+    )
     {
-        bool canCache = transaction.IsRenderCacheEnabled
-                        && node.Cache.CanCapture
-                        && !node.HasChanges
-                        && !node.Cache.IsDisposed;
+        bool canCache =
+            transaction.IsRenderCacheEnabled && node.Cache.CanCapture && !node.HasChanges && !node.Cache.IsDisposed;
         bool cacheDisabled = Request.Options.CachePolicy.IsEnabled && !transaction.IsRenderCacheEnabled;
         bool undetermined = transaction.DisablesRenderCache;
-        ImmutableArray<RenderFragmentReference> outputs =
-            transaction.Commit(markCreatedFragmentsUndetermined: hasHandedInputs);
+        ImmutableArray<RenderFragmentReference> outputs = transaction.Commit(
+            markCreatedFragmentsUndetermined: hasHandedInputs
+        );
         if (cacheDisabled)
             Request.DisableCacheForOutputs(outputs);
         if (undetermined)
@@ -268,15 +276,12 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         }
     }
 
-    private static InvalidOperationException RecordingEnded()
-        => new("The render request recorder has finished recording.");
+    private static InvalidOperationException RecordingEnded() =>
+        new("The render request recorder has finished recording.");
 
-    private RenderRecordingFamily.Scope EnterNode(RenderNode node)
-        => Request.Options.Owner.RecordingFamily.Enter(node);
+    private RenderRecordingFamily.Scope EnterNode(RenderNode node) => Request.Options.Owner.RecordingFamily.Enter(node);
 
-    private void QueueCacheCandidates(
-        RenderNode node,
-        IReadOnlyList<RenderFragmentReference> outputs)
+    private void QueueCacheCandidates(RenderNode node, IReadOnlyList<RenderFragmentReference> outputs)
     {
         // RenderNodeCache owns one atomic output set. Multiple independently published fragments would
         // require a compound candidate identity and are conservatively left uncached for now.
@@ -288,17 +293,12 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         if (!(_cacheCandidateNodes ?? throw RecordingEnded()).Add(node))
             return;
 
-        RenderNodeCacheIdentity identity = s_cacheIdentities.GetValue(
-            node,
-            static _ => new RenderNodeCacheIdentity());
+        RenderNodeCacheIdentity identity = s_cacheIdentities.GetValue(node, static _ => new RenderNodeCacheIdentity());
         foreach (RenderFragmentReference output in outputs)
         {
             if (output.CanBeUsedAsValueInput && output.ValueCardinality.Maximum != 0)
             {
-                _pendingCacheCandidates.Add(new PendingRenderCacheCandidate(
-                    output,
-                    identity,
-                    node.Cache));
+                _pendingCacheCandidates.Add(new PendingRenderCacheCandidate(output, identity, node.Cache));
             }
         }
     }
@@ -309,18 +309,18 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         {
             RenderFragmentId fragmentId = candidate.Reference.Id
                 ?? throw new InvalidOperationException(
-                    "A cache candidate producer was not committed to the recorded graph.");
+                    "A cache candidate producer was not committed to the recorded graph."
+                );
             _builder.AddCacheCandidate(fragmentId, candidate.Identity, candidate.Cache);
         }
         _pendingCacheCandidates.Clear();
     }
 
-    private sealed class RenderNodeCacheIdentity
-    {
-    }
+    private sealed class RenderNodeCacheIdentity { }
 
     private sealed record PendingRenderCacheCandidate(
         RenderFragmentReference Reference,
         RenderNodeCacheIdentity Identity,
-        RenderNodeCache Cache);
+        RenderNodeCache Cache
+    );
 }

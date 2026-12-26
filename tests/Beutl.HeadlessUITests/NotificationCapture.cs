@@ -12,9 +12,7 @@ internal sealed class NotificationCapture : INotificationService, IDisposable
     private event Action<Notification>? Shown;
 
     public NotificationCapture(Action<Notification>? onShow = null)
-        : this(onShow, retain: true)
-    {
-    }
+        : this(onShow, retain: true) { }
 
     // The app-wide root forwards to the captures tests create and keeps nothing itself.
     private NotificationCapture(Action<Notification>? onShow, bool retain)
@@ -24,7 +22,8 @@ internal sealed class NotificationCapture : INotificationService, IDisposable
         _service = new NotificationService(new CaptureHandler(Record));
     }
 
-    public NotificationCapture(NotificationCapture source, Action<Notification>? onShow = null) : this(onShow)
+    public NotificationCapture(NotificationCapture source, Action<Notification>? onShow = null)
+        : this(onShow)
     {
         _source = source;
         source.Shown += Show;

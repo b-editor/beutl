@@ -35,7 +35,7 @@ public class DrawableObject3DTests
             var element = new Element
             {
                 Length = { Value = MediaTime.FromSeconds(1) },
-                Uri = new Uri(Path.Combine(basePath, "element.layer"))
+                Uri = new Uri(Path.Combine(basePath, "element.layer")),
             };
             var rect = CreateRect(0, 0);
             var card = new DrawableObject3D();
@@ -51,7 +51,8 @@ public class DrawableObject3DTests
             // Element.AddObject puts a portal in front of each flow operator; it draws nothing.
             Assert.That(
                 frame.Objects.Select(o => o.GetOriginal()).Where(o => o is not PortalObject),
-                Is.EqualTo(new EngineObject?[] { scene3D }));
+                Is.EqualTo(new EngineObject?[] { scene3D })
+            );
             var sceneResource = frame.Objects.OfType<Scene3D.Resource>().Single();
             Object3D.Resource objectResource = sceneResource.Objects.Single();
             Assert.That(objectResource, Is.InstanceOf<DrawableObject3D.Resource>());
@@ -80,7 +81,8 @@ public class DrawableObject3DTests
     {
         var card = new DrawableObject3D();
         card.Children.Add(CreateRect(400, 150));
-        using var resource = (DrawableObject3D.Resource)card.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using var resource = (DrawableObject3D.Resource)
+            card.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
 
         resource.UpdateLayout(new Size(1920, 1080), density: 1);
 
@@ -100,7 +102,8 @@ public class DrawableObject3DTests
         var card = new DrawableObject3D();
         card.Children.Add(CreateRect(0, 0));
         card.Material.Value = new PBRMaterial();
-        using var resource = (DrawableObject3D.Resource)card.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using var resource = (DrawableObject3D.Resource)
+            card.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
 
         resource.UpdateLayout(new Size(1920, 1080), density: 1);
 
@@ -111,7 +114,8 @@ public class DrawableObject3DTests
     public void Layout_WithoutDrawables_HasNoMesh()
     {
         var card = new DrawableObject3D();
-        using var resource = (DrawableObject3D.Resource)card.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using var resource = (DrawableObject3D.Resource)
+            card.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
 
         resource.UpdateLayout(new Size(1920, 1080), density: 1);
 

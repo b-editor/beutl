@@ -41,9 +41,7 @@ public partial class DraggablePickerFlyoutPresenter : ContentControl
     public partial bool ShowHideButtons { get; set; }
 
     // Moves the focus into the presenter once its flyout has opened.
-    public virtual void FocusInitialElement()
-    {
-    }
+    public virtual void FocusInitialElement() { }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -56,24 +54,19 @@ public partial class DraggablePickerFlyoutPresenter : ContentControl
         _dragArea = e.NameScope.Find<Panel>(DragArea);
         _closebutton = e.NameScope.Find<Button>(CloseButton);
 
-        _acceptButton?.AddDisposableHandler(Button.ClickEvent, OnAcceptClick)
-            .DisposeWith(_disposables);
+        _acceptButton?.AddDisposableHandler(Button.ClickEvent, OnAcceptClick).DisposeWith(_disposables);
 
-        _dismissButton?.AddDisposableHandler(Button.ClickEvent, OnDismissClick)
-            .DisposeWith(_disposables);
+        _dismissButton?.AddDisposableHandler(Button.ClickEvent, OnDismissClick).DisposeWith(_disposables);
 
-        _closebutton?.AddDisposableHandler(Button.ClickEvent, OnCloseClick)
-            .DisposeWith(_disposables);
+        _closebutton?.AddDisposableHandler(Button.ClickEvent, OnCloseClick).DisposeWith(_disposables);
 
         if (_dragArea != null)
         {
-            _dragArea.AddDisposableHandler(PointerPressedEvent, OnDragAreaPointerPressed)
-                .DisposeWith(_disposables);
-            _dragArea.AddDisposableHandler(PointerReleasedEvent, OnDragAreaPointerReleased)
-                .DisposeWith(_disposables);
-            _dragArea.AddDisposableHandler(PointerMovedEvent, OnDragAreaPointerMoved)
-                .DisposeWith(_disposables);
-            _dragArea.AddDisposableHandler(PointerCaptureLostEvent, OnDragAreaPointerCaptureLost)
+            _dragArea.AddDisposableHandler(PointerPressedEvent, OnDragAreaPointerPressed).DisposeWith(_disposables);
+            _dragArea.AddDisposableHandler(PointerReleasedEvent, OnDragAreaPointerReleased).DisposeWith(_disposables);
+            _dragArea.AddDisposableHandler(PointerMovedEvent, OnDragAreaPointerMoved).DisposeWith(_disposables);
+            _dragArea
+                .AddDisposableHandler(PointerCaptureLostEvent, OnDragAreaPointerCaptureLost)
                 .DisposeWith(_disposables);
         }
     }
@@ -118,7 +111,8 @@ public partial class DraggablePickerFlyoutPresenter : ContentControl
 
     private void OnDragAreaPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (_dragPointer != e.Pointer || e.InitialPressMouseButton != MouseButton.Left) return;
+        if (_dragPointer != e.Pointer || e.InitialPressMouseButton != MouseButton.Left)
+            return;
         _pressed = false;
         _dragPointer = null;
         e.Pointer.Capture(null);
@@ -127,7 +121,8 @@ public partial class DraggablePickerFlyoutPresenter : ContentControl
 
     private void OnDragAreaPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_dragArea == null || !_pressed || _dragPointer != e.Pointer) return;
+        if (_dragArea == null || !_pressed || _dragPointer != e.Pointer)
+            return;
 
         if (this.FindLogicalAncestorOfType<Popup>() is { } popup)
         {
@@ -147,7 +142,8 @@ public partial class DraggablePickerFlyoutPresenter : ContentControl
 
     private void OnDragAreaPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_dragArea == null) return;
+        if (_dragArea == null)
+            return;
 
         var root = this.FindAncestorOfType<PopupRoot>();
         PointerPoint pointer = e.GetCurrentPoint(null);

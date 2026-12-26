@@ -14,9 +14,15 @@ public sealed partial class OriginButton : UserControl
 {
     private static readonly Func<string>[] s_names =
     [
-        () => Strings.TopLeft, () => Strings.Top, () => Strings.TopRight,
-        () => Strings.Left, () => Strings.Center, () => Strings.Right,
-        () => Strings.BottomLeft, () => Strings.Bottom, () => Strings.BottomRight,
+        () => Strings.TopLeft,
+        () => Strings.Top,
+        () => Strings.TopRight,
+        () => Strings.Left,
+        () => Strings.Center,
+        () => Strings.Right,
+        () => Strings.BottomLeft,
+        () => Strings.Bottom,
+        () => Strings.BottomRight,
     ];
 
     private IDisposable? _subscription;
@@ -29,15 +35,22 @@ public sealed partial class OriginButton : UserControl
     // The choices are made for the first opening, and follow the value only while they are open.
     private void FlyoutOpened(object? sender, EventArgs e)
     {
-        if (DataContext is not RelativePointEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not RelativePointEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
-        if (places.Children.Count == 0) AddPlaces();
-        if (field.Content is null
-            && PropertyEditorHost.TryCreateControl(viewModel, PropertyEditorSurface.Field, out Control? control))
+        if (places.Children.Count == 0)
+            AddPlaces();
+        if (
+            field.Content is null
+            && PropertyEditorHost.TryCreateControl(viewModel, PropertyEditorSurface.Field, out Control? control)
+        )
         {
             control.DataContext = viewModel;
             // The button that opened this says what the point is.
-            if (((control as PropertyLinkRow)?.Editor ?? (control as ComponentEditors)?.Combined ?? control) is PropertyEditor editor)
+            if (
+                ((control as PropertyLinkRow)?.Editor ?? (control as ComponentEditors)?.Combined ?? control)
+                is PropertyEditor editor
+            )
                 editor.Header = "";
             field.Content = control;
         }

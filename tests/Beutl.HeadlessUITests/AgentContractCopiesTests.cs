@@ -12,14 +12,21 @@ namespace Beutl.HeadlessUITests;
 // names are held to Beutl.Engine by AgentEasingCardTests.
 public sealed class AgentContractCopiesTests
 {
-    private static string PresentUiDescription => typeof(AgentHostUiTools).GetMethod(nameof(AgentHostUiTools.PresentUi))!
-        .GetCustomAttribute<DescriptionAttribute>()!.Description;
+    private static string PresentUiDescription =>
+        typeof(AgentHostUiTools)
+            .GetMethod(nameof(AgentHostUiTools.PresentUi))!
+            .GetCustomAttribute<DescriptionAttribute>()!
+            .Description;
 
     [Test]
     public void EmbeddableToolIdsAreTheToolsTheAgentTabEmbeds()
     {
-        Type[] tools = [.. typeof(AgentEmbeddableTool).Assembly.GetTypes()
-            .Where(type => !type.IsAbstract && type.IsAssignableTo(typeof(AgentEmbeddableTool)))];
+        Type[] tools =
+        [
+            .. typeof(AgentEmbeddableTool)
+                .Assembly.GetTypes()
+                .Where(type => !type.IsAbstract && type.IsAssignableTo(typeof(AgentEmbeddableTool))),
+        ];
         AgentEmbeddableTool?[] registered = [.. AgentUiEmbeddableTools.Ids.Select(AgentEmbeddableToolRegistry.Find)];
 
         Assert.Multiple(() =>
@@ -28,9 +35,14 @@ public sealed class AgentContractCopiesTests
             Assert.That(registered.Select(tool => tool?.GetType()), Is.EquivalentTo(tools));
             // Only a tool that finds the object it edits can show a target, and the validator lets only those take one.
             Assert.That(
-                registered.Where(tool => tool?.GetType().GetMethod(nameof(AgentEmbeddableTool.FindTarget))?.DeclaringType
-                    != typeof(AgentEmbeddableTool)).Select(tool => tool?.ToolId),
-                Is.EquivalentTo(AgentUiEmbeddableTools.Ids.Where(AgentUiEmbeddableTools.IsTargetBound)));
+                registered
+                    .Where(tool =>
+                        tool?.GetType().GetMethod(nameof(AgentEmbeddableTool.FindTarget))?.DeclaringType
+                        != typeof(AgentEmbeddableTool)
+                    )
+                    .Select(tool => tool?.ToolId),
+                Is.EquivalentTo(AgentUiEmbeddableTools.Ids.Where(AgentUiEmbeddableTools.IsTargetBound))
+            );
         });
     }
 
@@ -52,12 +64,17 @@ public sealed class AgentContractCopiesTests
             $"at most {AgentUiSurfaceLimits.MaxToolNodes} per card",
             .. AgentUiEmbeddableTools.Ids.Select(id => $"\"{id}\""),
         ];
-        string[] easings = [.. Regex.Matches(description, @"\b\w+(Easing|EaseIn|EaseOut|EaseInOut)\b")
-            .Select(match => match.Value)];
+        string[] easings =
+        [
+            .. Regex.Matches(description, @"\b\w+(Easing|EaseIn|EaseOut|EaseInOut)\b").Select(match => match.Value),
+        ];
 
         Assert.Multiple(() =>
         {
-            Assert.That(statements.Where(statement => !description.Contains(statement, StringComparison.Ordinal)), Is.Empty);
+            Assert.That(
+                statements.Where(statement => !description.Contains(statement, StringComparison.Ordinal)),
+                Is.Empty
+            );
             Assert.That(easings, Is.Not.Empty);
             Assert.That(easings.Where(name => !AgentUiEasingPresets.IsKnown(name)), Is.Empty);
         });
@@ -71,11 +88,18 @@ public sealed class AgentContractCopiesTests
         Guid target = Guid.NewGuid();
         (string Uri, AgentMarkdownLink Link)[] links =
         [
-            (BuiltInToolSurfaceHelpers.BuildTimeUri(62.5), new(AgentMarkdownLinkKind.Time, Time: MediaTime.FromSeconds(62.5))),
-            (BuiltInToolSurfaceHelpers.BuildElementUri(element.ToString(), 1.25),
-                new(AgentMarkdownLinkKind.Element, element, Time: MediaTime.FromSeconds(1.25))),
-            (AgentMarkdownLink.FormatObject(target, element, scene.ToString(), "Opacity"),
-                new(AgentMarkdownLinkKind.Object, target, scene, element, PropertyName: "Opacity")),
+            (
+                BuiltInToolSurfaceHelpers.BuildTimeUri(62.5),
+                new(AgentMarkdownLinkKind.Time, Time: MediaTime.FromSeconds(62.5))
+            ),
+            (
+                BuiltInToolSurfaceHelpers.BuildElementUri(element.ToString(), 1.25),
+                new(AgentMarkdownLinkKind.Element, element, Time: MediaTime.FromSeconds(1.25))
+            ),
+            (
+                AgentMarkdownLink.FormatObject(target, element, scene.ToString(), "Opacity"),
+                new(AgentMarkdownLinkKind.Object, target, scene, element, PropertyName: "Opacity")
+            ),
             (AgentMarkdownLink.FormatObject(target, null, null), new(AgentMarkdownLinkKind.Object, target)),
             ($"beutl://scene/{scene:D}", new(AgentMarkdownLinkKind.Scene, SceneId: scene)),
         ];

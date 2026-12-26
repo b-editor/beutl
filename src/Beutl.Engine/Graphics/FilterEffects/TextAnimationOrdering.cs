@@ -8,8 +8,13 @@ internal static class TextAnimationOrdering
 
     private readonly record struct Unit(int Occurrence, int Index, int Id, Rect? Bounds);
 
-    internal static float ComputeUnitRanks(DelayAnimationOrder order, int seed, TextAnimationUnit unit,
-        EffectTargets targets, Span<float> ranks)
+    internal static float ComputeUnitRanks(
+        DelayAnimationOrder order,
+        int seed,
+        TextAnimationUnit unit,
+        EffectTargets targets,
+        Span<float> ranks
+    )
     {
         var occurrences = new Dictionary<(long Id, int Revision), int>();
         var ids = new Dictionary<(int Occurrence, int Index), int>();
@@ -28,7 +33,9 @@ internal static class TextAnimationOrdering
             if (target.TextPart is not { } text)
             {
                 targetUnits[i] = units.Count;
-                units.Add(new Unit(nextOccurrence++, 0, units.Count, readsBounds && !target.IsEmpty ? target.Bounds : null));
+                units.Add(
+                    new Unit(nextOccurrence++, 0, units.Count, readsBounds && !target.IsEmpty ? target.Bounds : null)
+                );
                 continue;
             }
 
@@ -62,9 +69,10 @@ internal static class TextAnimationOrdering
         IncludeClippedBefore(targets.Count);
 
         // Rank in logical order within each occurrence, then scatter back to paint order.
-        units.Sort(static (a, b) => a.Occurrence == b.Occurrence
-            ? a.Index.CompareTo(b.Index)
-            : a.Occurrence.CompareTo(b.Occurrence));
+        units.Sort(
+            static (a, b) =>
+                a.Occurrence == b.Occurrence ? a.Index.CompareTo(b.Index) : a.Occurrence.CompareTo(b.Occurrence)
+        );
         Rect?[] unitBounds = readsBounds ? new Rect?[units.Count] : [];
         Span<float> unitRanks = units.Count <= 128 ? stackalloc float[units.Count] : new float[units.Count];
         Span<float> byId = units.Count <= 128 ? stackalloc float[units.Count] : new float[units.Count];
@@ -107,9 +115,10 @@ internal static class TextAnimationOrdering
 
     private static int GetUnitIndex(TextAnimationUnit unit, DelayAnimationOrder order, TextPartTag part)
     {
-        bool acrossLines = part.WritingMode == WritingMode.VerticalRl
-            ? order is DelayAnimationOrder.LeftToRight or DelayAnimationOrder.RightToLeft
-            : order is DelayAnimationOrder.TopToBottom or DelayAnimationOrder.BottomToTop;
+        bool acrossLines =
+            part.WritingMode == WritingMode.VerticalRl
+                ? order is DelayAnimationOrder.LeftToRight or DelayAnimationOrder.RightToLeft
+                : order is DelayAnimationOrder.TopToBottom or DelayAnimationOrder.BottomToTop;
         if (acrossLines)
             return part.Indices.Line;
 

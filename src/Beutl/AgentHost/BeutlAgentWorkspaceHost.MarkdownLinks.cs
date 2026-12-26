@@ -13,20 +13,34 @@ namespace Beutl.AgentHost;
 
 internal sealed partial class BeutlAgentWorkspaceHost
 {
-    internal Func<ProcessStartInfo, Task<bool>> LaunchMarkdownFileManagerAsync { get; set; } = FileManagerLauncher.LaunchAsync;
+    internal Func<ProcessStartInfo, Task<bool>> LaunchMarkdownFileManagerAsync { get; set; } =
+        FileManagerLauncher.LaunchAsync;
 
     public async Task<bool> TryOpenMarkdownLinkAsync(
-        IEditorContext editor, string projectPath, AgentMarkdownLink link, CancellationToken cancellationToken)
+        IEditorContext editor,
+        string projectPath,
+        AgentMarkdownLink link,
+        CancellationToken cancellationToken
+    )
     {
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
         if (link.Kind == AgentMarkdownLinkKind.LocalFile && link.LocalPath is { } localPath)
         {
-            var target = await Task.Run(() => AgentMarkdownLocalPath.Resolve(localPath, Path.GetDirectoryName(projectPath)), cancellationToken);
+            var target = await Task.Run(
+                () => AgentMarkdownLocalPath.Resolve(localPath, Path.GetDirectoryName(projectPath)),
+                cancellationToken
+            );
             cancellationToken.ThrowIfCancellationRequested();
-            if (target is null) return false;
-            await FileManagerLauncher.RevealAsync(editor.GetRequiredService<INotificationService>(),
-                target.FullPath, target.IsDirectory, LaunchMarkdownFileManagerAsync, s_logger);
+            if (target is null)
+                return false;
+            await FileManagerLauncher.RevealAsync(
+                editor.GetRequiredService<INotificationService>(),
+                target.FullPath,
+                target.IsDirectory,
+                LaunchMarkdownFileManagerAsync,
+                s_logger
+            );
             return true;
         }
 
@@ -39,36 +53,54 @@ internal sealed partial class BeutlAgentWorkspaceHost
         Dispatcher.UIThread.VerifyAccess();
         if (editor is not EditViewModel source || !IsAvailable(source))
             return null;
-        if (source.EditorService.AppServices.GetService<ProjectService>() is { } projects
-            && projects.IsTransitionAffecting(source.Scene.FindHierarchicalParent<Project>()))
+        if (
+            source.EditorService.AppServices.GetService<ProjectService>() is { } projects
+            && projects.IsTransitionAffecting(source.Scene.FindHierarchicalParent<Project>())
+        )
             return null;
 
         var link = new AgentMarkdownLink(AgentMarkdownLinkKind.Object, objectId, sceneId, elementId);
-        return FindMarkdownTarget(link, source.Scene, [source.Scene]) is { Object: { } target } found && target is not Scene
+        return
+            FindMarkdownTarget(link, source.Scene, [source.Scene]) is { Object: { } target } found
+            && target is not Scene
             ? new AgentLiveObject(target, found.Element)
             : null;
     }
 
     private sealed record MarkdownTarget(Scene Scene, CoreObject? Object = null, Element? Element = null);
 
-    private static async Task<bool> NavigateAsync(EditViewModel source, AgentMarkdownLink link, CancellationToken cancellationToken)
+    private static async Task<bool> NavigateAsync(
+        EditViewModel source,
+        AgentMarkdownLink link,
+        CancellationToken cancellationToken
+    )
     {
-        if (!IsAvailable(source)) return false;
+        if (!IsAvailable(source))
+            return false;
         EditorService editors = source.EditorService;
         ProjectService? projects = editors.AppServices.GetService<ProjectService>();
         Project? project = source.Scene.FindHierarchicalParent<Project>() ?? projects?.CurrentProject.Value;
-        if (projects?.IsTransitionAffecting(project) == true) return false;
+        if (projects?.IsTransitionAffecting(project) == true)
+            return false;
 
         var active = editors.SelectedTabItem.Value?.Context.Value as EditViewModel;
         Scene activeScene = active is { IsDisposingOrDisposed: false } ? active.Scene : source.Scene;
-        var openScenes = editors.TabItems.Select(tab => tab.Context.Value).OfType<EditViewModel>()
-            .Where(editor => !editor.IsDisposingOrDisposed).Select(editor => editor.Scene);
-        var scenes = new[] { activeScene, source.Scene }.Concat(project?.Items.OfType<Scene>() ?? []).Concat(openScenes).Distinct();
+        var openScenes = editors
+            .TabItems.Select(tab => tab.Context.Value)
+            .OfType<EditViewModel>()
+            .Where(editor => !editor.IsDisposingOrDisposed)
+            .Select(editor => editor.Scene);
+        var scenes = new[] { activeScene, source.Scene }
+            .Concat(project?.Items.OfType<Scene>() ?? [])
+            .Concat(openScenes)
+            .Distinct();
         if (FindMarkdownTarget(link, activeScene, scenes) is not { Scene: var scene } target)
             return false;
 
-        EditorTabItem? tab = editors.TryGetTabItem(scene, out var existingTab) ? existingTab
-            : scene.Uri is { IsFile: true } ? editors.GetOrCreateBackgroundTabItem(scene) : null;
+        EditorTabItem? tab =
+            editors.TryGetTabItem(scene, out var existingTab) ? existingTab
+            : scene.Uri is { IsFile: true } ? editors.GetOrCreateBackgroundTabItem(scene)
+            : null;
         if (tab?.Context.Value is not EditViewModel editor || !IsAvailable(editor))
             return false;
 
@@ -88,7 +120,8 @@ internal sealed partial class BeutlAgentWorkspaceHost
             {
                 await editor.Player.Pause();
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!IsAvailable(editor)) return false;
+                if (!IsAvailable(editor))
+                    return false;
             }
 
             if (target.Element is null)
@@ -99,7 +132,8 @@ internal sealed partial class BeutlAgentWorkspaceHost
 
         if (target.Element is { } element)
         {
-            if (!scene.Children.Contains(element)) return false;
+            if (!scene.Children.Contains(element))
+                return false;
             var selection = editor.GetRequiredService<IEditorSelection>();
             if (selection.SelectedElements.Count > 1 && selection.SelectedElements.Contains(element))
                 selection.SelectedElements.Replace([element]);
@@ -122,7 +156,8 @@ internal sealed partial class BeutlAgentWorkspaceHost
         if (link.SceneId is { } sceneId)
         {
             Scene[] matches = scenes.Where(scene => scene.Id.Value == sceneId).Take(2).ToArray();
-            if (matches.Length != 1) return null;
+            if (matches.Length != 1)
+                return null;
             scenes = matches;
         }
 
@@ -139,13 +174,18 @@ internal sealed partial class BeutlAgentWorkspaceHost
             }
 
             CoreObject? root = link.ElementId is { } elementId
-                ? scene.Children.FirstOrDefault(item => item.Id.Value == elementId) : scene;
-            if (root is null) continue;
+                ? scene.Children.FirstOrDefault(item => item.Id.Value == elementId)
+                : scene;
+            if (root is null)
+                continue;
             Element? owner = null;
             var searcher = new ObjectSearcher(root, (ancestors, item) =>
             {
-                if (item is not CoreObject obj || obj.Id.Value != link.TargetId) return false;
-                owner = obj as Element ?? (obj as IHierarchical)?.FindHierarchicalParent<Element>()
+                if (item is not CoreObject obj || obj.Id.Value != link.TargetId)
+                    return false;
+                owner =
+                    obj as Element
+                    ?? (obj as IHierarchical)?.FindHierarchicalParent<Element>()
                     ?? ancestors.OfType<Element>().FirstOrDefault();
                 return true;
             });
@@ -157,7 +197,12 @@ internal sealed partial class BeutlAgentWorkspaceHost
     }
 
     private static MediaTime? ResolveSeekTime(
-        Scene scene, Rational rate, MediaTime currentTime, AgentMarkdownLink link, MarkdownTarget target)
+        Scene scene,
+        Rational rate,
+        MediaTime currentTime,
+        AgentMarkdownLink link,
+        MarkdownTarget target
+    )
     {
         MediaTime start = scene.Start.Value;
         MediaTime end = start + scene.Duration.Value;
@@ -174,17 +219,21 @@ internal sealed partial class BeutlAgentWorkspaceHost
             MediaTime first = AgentEditFollower.Clamp(clip.Range.Start, start, end);
             MediaTime last = AgentEditFollower.Clamp(clip.Range.End, first, end);
             if (currentTime < first || currentTime >= last)
-                return first < last ? ClampToFrames(currentTime, first, last, rate) : ClampToFrames(first, start, end, rate);
+                return first < last
+                    ? ClampToFrames(currentTime, first, last, rate)
+                    : ClampToFrames(first, start, end, rate);
         }
         return null;
     }
 
     private static MediaTime ClampToFrames(MediaTime time, MediaTime start, MediaTime end, Rational rate)
     {
-        if (end <= start) return start;
+        if (end <= start)
+            return start;
         var first = start.ToFrame(rate, MidpointRounding.ToPositiveInfinity);
         var last = (end - new MediaTime(1)).ToFrame(rate, MidpointRounding.ToNegativeInfinity);
-        if (last < first) return start;
+        if (last < first)
+            return start;
         var frame = AgentEditFollower.Clamp(time, start, end).ToFrame(rate, MidpointRounding.AwayFromZero);
         return MediaTime.FromFrames(Math.Clamp(frame, first, last), rate);
     }

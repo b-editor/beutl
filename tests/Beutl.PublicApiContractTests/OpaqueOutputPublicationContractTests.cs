@@ -10,14 +10,15 @@ public sealed class OpaqueOutputPublicationContractTests
     private static readonly Rect s_domain = new(0, 0, 32, 32);
     private static readonly Rect s_sourceBounds = new(0, 0, 32, 32);
 
-    private static OpaqueRenderDescription RecordingMap(PublishedBoundsRecorder recorder)
-        => OpaqueRenderDescription.Create(
+    private static OpaqueRenderDescription RecordingMap(PublishedBoundsRecorder recorder) =>
+        OpaqueRenderDescription.Create(
             recorder,
             static (session, current) => current.Record(session.Inputs.Single().Placement.LogicalBounds),
             OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
             RenderHitTestContract.AnyInput,
             RenderValueCardinality.ZeroOrOne,
-            RenderScaleContract.PreserveInputSupply);
+            RenderScaleContract.PreserveInputSupply
+        );
 
     // A zero-extent rectangle at an integer origin is zero device pixels wide, while one at a fractional
     // origin covers a device pixel, because a device rectangle floors its left edge and ceils its right.
@@ -29,7 +30,8 @@ public sealed class OpaqueOutputPublicationContractTests
         using var node = new SourceNode(
             new PublishPlan(new Rect(x, y, 0, 0)),
             RenderValueCardinality.ZeroOrOne,
-            recorder);
+            recorder
+        );
 
         Assert.That(() => RenderOnce(node), Throws.Nothing);
         Assert.That(recorder.Records, Is.Empty, "an output shrunk to nothing carries no value downstream");
@@ -42,22 +44,25 @@ public sealed class OpaqueOutputPublicationContractTests
         using var shrunkToNothing = new SourceNode(
             new PublishPlan(new Rect(8, 8, 0, 0)),
             RenderValueCardinality.Single,
-            recorder);
+            recorder
+        );
         using var discarded = new SourceNode(
             new PublishPlan(Selection: null),
             RenderValueCardinality.Single,
-            new PublishedBoundsRecorder());
+            new PublishedBoundsRecorder()
+        );
 
-        InvalidOperationException? fromShrinkToNothing = Assert.Throws<InvalidOperationException>(
-            () => RenderOnce(shrunkToNothing));
-        InvalidOperationException? fromDiscard = Assert.Throws<InvalidOperationException>(
-            () => RenderOnce(discarded));
+        InvalidOperationException? fromShrinkToNothing = Assert.Throws<InvalidOperationException>(() =>
+            RenderOnce(shrunkToNothing)
+        );
+        InvalidOperationException? fromDiscard = Assert.Throws<InvalidOperationException>(() => RenderOnce(discarded));
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 fromShrinkToNothing!.Message,
-                Does.Contain("published 0 values outside its declared cardinality [1, 1]"));
+                Does.Contain("published 0 values outside its declared cardinality [1, 1]")
+            );
             Assert.That(fromShrinkToNothing.Message, Is.EqualTo(fromDiscard!.Message));
             Assert.That(recorder.Records, Is.Empty);
         });
@@ -68,10 +73,7 @@ public sealed class OpaqueOutputPublicationContractTests
     {
         var selection = new Rect(4, 4, 16, 16);
         var recorder = new PublishedBoundsRecorder();
-        using var node = new SourceNode(
-            new PublishPlan(selection),
-            RenderValueCardinality.ZeroOrOne,
-            recorder);
+        using var node = new SourceNode(new PublishPlan(selection), RenderValueCardinality.ZeroOrOne, recorder);
 
         RenderOnce(node);
 
@@ -90,7 +92,8 @@ public sealed class OpaqueOutputPublicationContractTests
                 MaxWorkingScale = 1,
                 CacheOptions = RenderCacheOptions.Disabled,
                 Purpose = RenderRequestPurpose.Frame,
-            });
+            }
+        );
         renderer.Rasterize().Dispose();
     }
 
@@ -125,7 +128,8 @@ public sealed class OpaqueOutputPublicationContractTests
     private sealed class SourceNode(
         PublishPlan plan,
         RenderValueCardinality cardinality,
-        PublishedBoundsRecorder recorder) : RenderNode
+        PublishedBoundsRecorder recorder
+    ) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
@@ -135,10 +139,9 @@ public sealed class OpaqueOutputPublicationContractTests
                 OpaqueRenderBoundsContract.Source(s_sourceBounds),
                 RenderHitTestContract.OutputBounds,
                 cardinality,
-                RenderScaleContract.MaterializeAtWorkingScale);
-            context.Publish(context.OpaqueMap(
-                context.OpaqueSource(source),
-                RecordingMap(recorder)));
+                RenderScaleContract.MaterializeAtWorkingScale
+            );
+            context.Publish(context.OpaqueMap(context.OpaqueSource(source), RecordingMap(recorder)));
         }
     }
 }

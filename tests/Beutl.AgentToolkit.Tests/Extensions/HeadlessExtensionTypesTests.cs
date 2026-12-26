@@ -35,34 +35,58 @@ public sealed class HeadlessExtensionTypesTests
     [Test]
     public void Library_formats_map_each_library_base_type()
     {
-        System.Reflection.MethodInfo findFormats = typeof(HeadlessExtensionLoader)
-            .GetMethod("FindLibraryFormats", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        System.Reflection.MethodInfo findFormats = typeof(HeadlessExtensionLoader).GetMethod(
+            "FindLibraryFormats",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static
+        )!;
 
         Assert.Multiple(() =>
         {
             Assert.That(findFormats, Is.Not.Null);
-            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Graphics.Drawable)]),
-                Is.EqualTo(new[] { KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject }));
-            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Audio.Sound)]),
-                Is.EqualTo(new[] { KnownLibraryItemFormats.Sound, KnownLibraryItemFormats.EngineObject }));
-            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Graphics.Effects.FilterEffect)]),
-                Is.EqualTo(new[] { KnownLibraryItemFormats.FilterEffect }));
-            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Audio.Effects.AudioEffect)]),
-                Is.EqualTo(new[] { KnownLibraryItemFormats.AudioEffect }));
-            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Graphics.Transformation.Transform)]),
-                Is.EqualTo(new[] { KnownLibraryItemFormats.Transform }));
-            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Media.Brush)]),
-                Is.EqualTo(new[] { KnownLibraryItemFormats.Brush }));
-            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Media.Geometry)]),
-                Is.EqualTo(new[] { KnownLibraryItemFormats.Geometry }));
-            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Graphics.Transitions.ClipTransition)]),
-                Is.EqualTo(new[] { KnownLibraryItemFormats.ClipTransition }));
-            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Animation.Easings.Easing)]),
-                Is.EqualTo(new[] { KnownLibraryItemFormats.Easing }));
-            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Media.Pen)]),
-                Is.EqualTo(new[] { KnownLibraryItemFormats.Pen }));
-            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Engine.EngineObject)]),
-                Is.EqualTo(new[] { KnownLibraryItemFormats.EngineObject }));
+            Assert.That(
+                findFormats.Invoke(null, [typeof(Beutl.Graphics.Drawable)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject })
+            );
+            Assert.That(
+                findFormats.Invoke(null, [typeof(Beutl.Audio.Sound)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Sound, KnownLibraryItemFormats.EngineObject })
+            );
+            Assert.That(
+                findFormats.Invoke(null, [typeof(Beutl.Graphics.Effects.FilterEffect)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.FilterEffect })
+            );
+            Assert.That(
+                findFormats.Invoke(null, [typeof(Beutl.Audio.Effects.AudioEffect)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.AudioEffect })
+            );
+            Assert.That(
+                findFormats.Invoke(null, [typeof(Beutl.Graphics.Transformation.Transform)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Transform })
+            );
+            Assert.That(
+                findFormats.Invoke(null, [typeof(Beutl.Media.Brush)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Brush })
+            );
+            Assert.That(
+                findFormats.Invoke(null, [typeof(Beutl.Media.Geometry)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Geometry })
+            );
+            Assert.That(
+                findFormats.Invoke(null, [typeof(Beutl.Graphics.Transitions.ClipTransition)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.ClipTransition })
+            );
+            Assert.That(
+                findFormats.Invoke(null, [typeof(Beutl.Animation.Easings.Easing)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Easing })
+            );
+            Assert.That(
+                findFormats.Invoke(null, [typeof(Beutl.Media.Pen)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Pen })
+            );
+            Assert.That(
+                findFormats.Invoke(null, [typeof(Beutl.Engine.EngineObject)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.EngineObject })
+            );
             Assert.That(findFormats.Invoke(null, [typeof(string)]), Is.Empty);
         });
     }
@@ -71,8 +95,13 @@ public sealed class HeadlessExtensionTypesTests
     public async Task A_package_without_library_types_loads_without_registering_items()
     {
         const string assembly = "TypesTestPlain";
-        TestExtensionPackages.Install(_profile, "Test.Plain", assembly,
-            "public sealed class PlainType { }", BeutlReferences());
+        TestExtensionPackages.Install(
+            _profile,
+            "Test.Plain",
+            assembly,
+            "public sealed class PlainType { }",
+            BeutlReferences()
+        );
 
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
         IInstalledExtensionPackages packages = server.Services.GetRequiredService<IInstalledExtensionPackages>();
@@ -84,7 +113,10 @@ public sealed class HeadlessExtensionTypesTests
     public async Task Throwing_constructors_and_internal_helpers_do_not_break_schema_or_effect_discovery()
     {
         const string assembly = "TypesTestDescribeFailures";
-        InstallCharacterPackage("Test.DescribeFailures", assembly, """
+        InstallCharacterPackage(
+            "Test.DescribeFailures",
+            assembly,
+            """
             public sealed class ThrowingDrawable : TextBlock
             {
                 public ThrowingDrawable() => throw new System.InvalidOperationException("needs the editor");
@@ -106,7 +138,8 @@ public sealed class HeadlessExtensionTypesTests
             {
                 public HiddenDrawable() => ScanProperties<HiddenDrawable>();
             }
-            """);
+            """
+        );
 
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
         CapabilitySchema schema = (await CallAsync<CapabilitySchema>(server, "get_schema", new())).Value!;
@@ -137,14 +170,25 @@ public sealed class HeadlessExtensionTypesTests
 
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
         CollectGarbage();
-        OpenProjectResponse opened = (await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })).Value!;
+        OpenProjectResponse opened = (
+            await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })
+        ).Value!;
         string still = Path.Combine(Path.GetDirectoryName(projectPath)!, "still.png");
-        RenderStillResponse rendered = (await CallAsync<RenderStillResponse>(
-            server, "render_still", new() { ["outputPath"] = still, ["timeSeconds"] = 0.0 })).Value!;
+        RenderStillResponse rendered = (
+            await CallAsync<RenderStillResponse>(
+                server,
+                "render_still",
+                new() { ["outputPath"] = still, ["timeSeconds"] = 0.0 }
+            )
+        ).Value!;
         await CallAsync<SaveProjectResponse>(server, "save_project", new());
-        InstalledExtensionPackage package = server.Services.GetRequiredService<IInstalledExtensionPackages>().Packages.Single();
+        InstalledExtensionPackage package = server
+            .Services.GetRequiredService<IInstalledExtensionPackages>()
+            .Packages.Single();
 
-        JsonObject saved = JsonNode.Parse(File.ReadAllText(elementPaths[0]))!.AsObject()["Objects"]!.AsArray()[0]!.AsObject();
+        JsonObject saved = JsonNode.Parse(File.ReadAllText(elementPaths[0]))!.AsObject()["Objects"]!.AsArray()[
+            0
+        ]!.AsObject();
         Assert.Multiple(() =>
         {
             // Neither a TypeNotFound incident nor the warning that an extension is missing.
@@ -155,8 +199,12 @@ public sealed class HeadlessExtensionTypesTests
             // It is written back as what it is, with the member that only that type has.
             Assert.That(saved["$type"]!.GetValue<string>(), Is.EqualTo(typeName));
             Assert.That(saved["Pose"]?.GetValue<int>(), Is.EqualTo(3));
-            Assert.That(AssemblyLoadContext.All.SelectMany(context => context.Assemblies).Select(loaded => loaded.GetName().Name),
-                Does.Contain(assembly));
+            Assert.That(
+                AssemblyLoadContext
+                    .All.SelectMany(context => context.Assemblies)
+                    .Select(loaded => loaded.GetName().Name),
+                Does.Contain(assembly)
+            );
             // The host lists the package as loaded, with the assembly its types are written with.
             Assert.That(package.Name, Is.EqualTo("Test.Characters"));
             Assert.That(package.LoadFailure, Is.Null);
@@ -171,7 +219,11 @@ public sealed class HeadlessExtensionTypesTests
         // which the host does not have, so it must not run there.
         const string assembly = "TypesTestSchema";
         string markers = Path.Combine(_profile, "markers.txt");
-        TestExtensionPackages.Install(_profile, "Test.Schema", assembly, $$"""
+        TestExtensionPackages.Install(
+            _profile,
+            "Test.Schema",
+            assembly,
+            $$"""
             using System.IO;
             using Beutl;
             using Beutl.Animation.Easings;
@@ -220,25 +272,36 @@ public sealed class HeadlessExtensionTypesTests
                     throw new System.InvalidOperationException("needs the editor");
                 }
             }
-            """, BeutlReferences());
+            """,
+            BeutlReferences()
+        );
 
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
-        CapabilitySchema schema = (await CallAsync<CapabilitySchema>(
-            server, "get_schema", new() { ["includeProperties"] = false })).Value!;
-        CapabilitySchema detailedSchema = (await CallAsync<CapabilitySchema>(
-            server, "get_schema", new() { ["includeProperties"] = true })).Value!;
-        ListEffectsResponse effects = (await CallAsync<ListEffectsResponse>(
-            server, "list_effects", new() { ["includePropertyNames"] = false })).Value!;
+        CapabilitySchema schema = (
+            await CallAsync<CapabilitySchema>(server, "get_schema", new() { ["includeProperties"] = false })
+        ).Value!;
+        CapabilitySchema detailedSchema = (
+            await CallAsync<CapabilitySchema>(server, "get_schema", new() { ["includeProperties"] = true })
+        ).Value!;
+        ListEffectsResponse effects = (
+            await CallAsync<ListEffectsResponse>(server, "list_effects", new() { ["includePropertyNames"] = false })
+        ).Value!;
 
         TypeDescriptor drawable = schema.Types.Single(type => type.Type == "FakeCharacters.CharacterDrawable");
-        TypeDescriptor detailedDrawable = detailedSchema.Types.Single(type => type.Type == "FakeCharacters.CharacterDrawable");
+        TypeDescriptor detailedDrawable = detailedSchema.Types.Single(type =>
+            type.Type == "FakeCharacters.CharacterDrawable"
+        );
         TypeDescriptor effect = schema.Types.Single(type => type.Type == "FakeCharacters.CharacterEffect");
         TypeDescriptor easing = schema.Types.Single(type => type.Type == "FakeCharacters.CharacterEasing");
         IInstalledExtensionPackages packages = server.Services.GetRequiredService<IInstalledExtensionPackages>();
 
         Assert.Multiple(() =>
         {
-            Assert.That(File.Exists(markers), Is.False, "the extension's Load is for the editor and does not run in the host");
+            Assert.That(
+                File.Exists(markers),
+                Is.False,
+                "the extension's Load is for the editor and does not run in the host"
+            );
             Assert.That(packages.Packages.Single().LoadFailure, Is.Null);
             Assert.That(drawable.Discriminator, Is.EqualTo($"[{assembly}]FakeCharacters:CharacterDrawable"));
             Assert.That(drawable.Category, Is.EqualTo(KnownLibraryItemFormats.Drawable));
@@ -255,7 +318,10 @@ public sealed class HeadlessExtensionTypesTests
     public async Task A_tool_that_cannot_be_created_costs_the_tool_and_not_the_types_of_its_package()
     {
         const string assembly = "TypesTestToolFails";
-        InstallCharacterPackage("Test.ToolFails", assembly, """
+        InstallCharacterPackage(
+            "Test.ToolFails",
+            assembly,
+            """
 
             [Export]
             public sealed class ThrowsOnCreate : McpToolExtension
@@ -267,13 +333,16 @@ public sealed class HeadlessExtensionTypesTests
                 public override System.Threading.Tasks.ValueTask<McpToolResult> InvokeAsync(McpToolCall call, System.Threading.CancellationToken cancellationToken)
                     => new(McpToolResult.Text("no"));
             }
-            """);
+            """
+        );
         (string projectPath, _) = CreateProject($"[{assembly}]FakeCharacters:CharacterDrawable");
 
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
         IList<McpClientTool> tools = await server.Client.ListToolsAsync();
         CollectGarbage();
-        OpenProjectResponse opened = (await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })).Value!;
+        OpenProjectResponse opened = (
+            await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })
+        ).Value!;
 
         Assert.Multiple(() =>
         {
@@ -289,46 +358,90 @@ public sealed class HeadlessExtensionTypesTests
         // One built for a Beutl that has an API this one lacks, which the installer would not have left in the editor
         // either, and one whose assembly is damaged.
         string stubs = Path.Combine(_profile, "stubs");
-        string newer = TestExtensionPackages.Compile(stubs, "Beutl.Utilities", "namespace Beutl.Utilities { public class NotInHost { } }");
+        string newer = TestExtensionPackages.Compile(
+            stubs,
+            "Beutl.Utilities",
+            "namespace Beutl.Utilities { public class NotInHost { } }"
+        );
         TestExtensionPackages.Install(
-            _profile, "Test.Newer", "TypesTestNewer", "public class Uses { public System.Type Type = typeof(Beutl.Utilities.NotInHost); }", newer);
+            _profile,
+            "Test.Newer",
+            "TypesTestNewer",
+            "public class Uses { public System.Type Type = typeof(Beutl.Utilities.NotInHost); }",
+            newer
+        );
         TestExtensionPackages.InstallCorrupt(_profile, "Test.Damaged", "TypesTestDamaged");
         // A third package that loads and holds none of the project's types.
         InstallCharacterPackage("Test.Fine", "TypesTestFine");
-        (string onlyUnloaded, _) = CreateProject("[TypesTestNewer]TypesTestNewer:Thing", "[TypesTestDamaged]Damaged:Thing", "[TypesTestNewer]TypesTestNewer:Other");
-        (string mixed, _) = CreateProject("[TypesTestNewer]TypesTestNewer:Thing", "[Missing.Assembly]Missing.Namespace:Thing");
+        (string onlyUnloaded, _) = CreateProject(
+            "[TypesTestNewer]TypesTestNewer:Thing",
+            "[TypesTestDamaged]Damaged:Thing",
+            "[TypesTestNewer]TypesTestNewer:Other"
+        );
+        (string mixed, _) = CreateProject(
+            "[TypesTestNewer]TypesTestNewer:Thing",
+            "[Missing.Assembly]Missing.Namespace:Thing"
+        );
         (string missingOnly, _) = CreateProject("[Missing.Assembly]Missing.Namespace:Thing");
 
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
-        OpenProjectResponse failedOnly = (await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = onlyUnloaded })).Value!;
-        OpenProjectResponse both = (await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = mixed })).Value!;
-        OpenProjectResponse absent = (await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = missingOnly })).Value!;
-        IReadOnlyList<InstalledExtensionPackage> packages = server.Services.GetRequiredService<IInstalledExtensionPackages>().Packages;
+        OpenProjectResponse failedOnly = (
+            await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = onlyUnloaded })
+        ).Value!;
+        OpenProjectResponse both = (
+            await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = mixed })
+        ).Value!;
+        OpenProjectResponse absent = (
+            await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = missingOnly })
+        ).Value!;
+        IReadOnlyList<InstalledExtensionPackage> packages = server
+            .Services.GetRequiredService<IInstalledExtensionPackages>()
+            .Packages;
 
         Assert.Multiple(() =>
         {
-            Assert.That(packages.Where(package => package.LoadFailure is not null).Select(package => package.Name),
-                Is.EquivalentTo(new[] { "Test.Newer", "Test.Damaged" }));
-            Assert.That(packages.Single(package => package.Name == "Test.Newer").Assemblies, Is.EqualTo(new[] { "TypesTestNewer" }));
+            Assert.That(
+                packages.Where(package => package.LoadFailure is not null).Select(package => package.Name),
+                Is.EquivalentTo(new[] { "Test.Newer", "Test.Damaged" })
+            );
+            Assert.That(
+                packages.Single(package => package.Name == "Test.Newer").Assemblies,
+                Is.EqualTo(new[] { "TypesTestNewer" })
+            );
             Assert.That(packages.Single(package => package.Name == "Test.Fine").LoadFailure, Is.Null);
 
             // Every object is of an installed package that did not load: the warning names each package, with how many
             // objects are its, and does not say that an extension is not installed.
             Assert.That(failedOnly.RecoveryIncidents, Has.Count.EqualTo(3));
             Assert.That(failedOnly.Warnings, Has.Count.EqualTo(1));
-            Assert.That(failedOnly.Warnings[0], Does.Contain("Test.Newer 1.0.0 (2 object(s);").And.Contain("Test.Damaged 1.0.0 (1 object(s);")
-                .And.Contain("Beutl.Utilities.NotInHost").And.Not.Contain("not installed").And.Not.Contain("Test.Fine"));
+            Assert.That(
+                failedOnly.Warnings[0],
+                Does.Contain("Test.Newer 1.0.0 (2 object(s);")
+                    .And.Contain("Test.Damaged 1.0.0 (1 object(s);")
+                    .And.Contain("Beutl.Utilities.NotInHost")
+                    .And.Not.Contain("not installed")
+                    .And.Not.Contain("Test.Fine")
+            );
 
             // Some are of a package that did not load and some of none installed: the old warning stays for those, and a
             // second one names the package.
             Assert.That(both.RecoveryIncidents, Has.Count.EqualTo(2));
             Assert.That(both.Warnings, Has.Count.EqualTo(2));
-            Assert.That(both.Warnings[0], Does.Contain("an extension that is not installed").And.Not.Contain("Test.Newer"));
-            Assert.That(both.Warnings[1], Does.Contain("Test.Newer 1.0.0 (1 object(s);").And.Not.Contain("Test.Damaged"));
+            Assert.That(
+                both.Warnings[0],
+                Does.Contain("an extension that is not installed").And.Not.Contain("Test.Newer")
+            );
+            Assert.That(
+                both.Warnings[1],
+                Does.Contain("Test.Newer 1.0.0 (1 object(s);").And.Not.Contain("Test.Damaged")
+            );
 
             // A package that did not load, which holds none of the types, is not named.
             Assert.That(absent.Warnings, Has.Count.EqualTo(1));
-            Assert.That(absent.Warnings[0], Does.Contain("an extension that is not installed").And.Not.Contain("Test."));
+            Assert.That(
+                absent.Warnings[0],
+                Does.Contain("an extension that is not installed").And.Not.Contain("Test.")
+            );
         });
     }
 
@@ -337,8 +450,9 @@ public sealed class HeadlessExtensionTypesTests
     private static (string ProjectPath, string[] ElementPaths) CreateProject(params string[] typeNames)
     {
         string projectPath = Path.Combine(TestWorkspace.CreateDirectory(), "types.bep");
-        Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(
-            projectPath, 320, 180, new Rational(30), TimeSpan.FromSeconds(1)));
+        Project project = ProjectOperations.CreateProject(
+            new ProjectCreateOptions(projectPath, 320, 180, new Rational(30), TimeSpan.FromSeconds(1))
+        );
         Scene scene = project.Items.OfType<Scene>().Single();
         var elements = new List<Element>();
         for (int i = 0; i < typeNames.Length; i++)
@@ -373,7 +487,11 @@ public sealed class HeadlessExtensionTypesTests
     // extras is more source of the same namespace, such as a tool that cannot be created.
     private void InstallCharacterPackage(string id, string assembly, string extras = "")
     {
-        TestExtensionPackages.Install(_profile, id, assembly, $$"""
+        TestExtensionPackages.Install(
+            _profile,
+            id,
+            assembly,
+            $$"""
             using Beutl;
             using Beutl.Engine;
             using Beutl.Extensibility;
@@ -388,7 +506,9 @@ public sealed class HeadlessExtensionTypesTests
                 public IProperty<int> Pose { get; } = Property.CreateValue(0);
             }
             {{extras}}
-            """, BeutlReferences());
+            """,
+            BeutlReferences()
+        );
     }
 
     // The profile lists a package whose folder is gone: the warning names it and says so.
@@ -399,14 +519,19 @@ public sealed class HeadlessExtensionTypesTests
         (string projectPath, _) = CreateProject("[Test.Gone]Test.Gone:Thing");
 
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
-        OpenProjectResponse opened = (await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })).Value!;
+        OpenProjectResponse opened = (
+            await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })
+        ).Value!;
 
         Assert.Multiple(() =>
         {
             Assert.That(opened.RecoveryIncidents, Has.Count.EqualTo(1));
             Assert.That(opened.Warnings, Has.Count.EqualTo(1));
-            Assert.That(opened.Warnings[0], Does.Contain("Test.Gone 1.0.0 (1 object(s); its files are not in the profile's packages folder)")
-                .And.Not.Contain("not installed"));
+            Assert.That(
+                opened.Warnings[0],
+                Does.Contain("Test.Gone 1.0.0 (1 object(s); its files are not in the profile's packages folder)")
+                    .And.Not.Contain("not installed")
+            );
         });
     }
 
@@ -416,16 +541,27 @@ public sealed class HeadlessExtensionTypesTests
     public async Task A_project_a_newer_Beutl_saved_keeps_its_warning_beside_the_package_it_names()
     {
         string stubs = Path.Combine(_profile, "stubs");
-        string newer = TestExtensionPackages.Compile(stubs, "Beutl.Utilities", "namespace Beutl.Utilities { public class NotInHost { } }");
+        string newer = TestExtensionPackages.Compile(
+            stubs,
+            "Beutl.Utilities",
+            "namespace Beutl.Utilities { public class NotInHost { } }"
+        );
         TestExtensionPackages.Install(
-            _profile, "Test.Newer", "TypesTestNewer", "public class Uses { public System.Type Type = typeof(Beutl.Utilities.NotInHost); }", newer);
+            _profile,
+            "Test.Newer",
+            "TypesTestNewer",
+            "public class Uses { public System.Type Type = typeof(Beutl.Utilities.NotInHost); }",
+            newer
+        );
         (string projectPath, _) = CreateProject("[TypesTestNewer]TypesTestNewer:Thing");
         JsonObject root = JsonNode.Parse(File.ReadAllText(projectPath))!.AsObject();
         root["appVersion"] = "99.0.0";
         File.WriteAllText(projectPath, root.ToJsonString());
 
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
-        OpenProjectResponse opened = (await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })).Value!;
+        OpenProjectResponse opened = (
+            await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })
+        ).Value!;
 
         Assert.Multiple(() =>
         {
@@ -441,8 +577,16 @@ public sealed class HeadlessExtensionTypesTests
     {
         // One drawable of a package needs a type of the editor that this host does not have; its sibling does not.
         const string assembly = "TypesTestUiBound";
-        string stubs = TestExtensionPackages.Compile(Path.Combine(_profile, "stubs"), "EditorOnly", "public interface IEditorOnly { }");
-        TestExtensionPackages.Install(_profile, "Test.UiBound", assembly, $$"""
+        string stubs = TestExtensionPackages.Compile(
+            Path.Combine(_profile, "stubs"),
+            "EditorOnly",
+            "public interface IEditorOnly { }"
+        );
+        TestExtensionPackages.Install(
+            _profile,
+            "Test.UiBound",
+            assembly,
+            $$"""
             using Beutl;
             using Beutl.Engine;
             using Beutl.Graphics.Shapes;
@@ -460,15 +604,29 @@ public sealed class HeadlessExtensionTypesTests
 
                 public IProperty<int> Pose { get; } = Property.CreateValue(0);
             }
-            """, [.. BeutlReferences(), stubs]);
-        (string projectPath, _) = CreateProject($"[{assembly}]FakeCharacters:UiBoundDrawable", $"[{assembly}]FakeCharacters:CharacterDrawable");
+            """,
+            [.. BeutlReferences(), stubs]
+        );
+        (string projectPath, _) = CreateProject(
+            $"[{assembly}]FakeCharacters:UiBoundDrawable",
+            $"[{assembly}]FakeCharacters:CharacterDrawable"
+        );
 
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
-        OpenProjectResponse opened = (await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })).Value!;
-        RenderStillResponse rendered = (await CallAsync<RenderStillResponse>(
-            server,
-            "render_still",
-            new() { ["outputPath"] = Path.Combine(Path.GetDirectoryName(projectPath)!, "still.png"), ["timeSeconds"] = 0.5 })).Value!;
+        OpenProjectResponse opened = (
+            await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })
+        ).Value!;
+        RenderStillResponse rendered = (
+            await CallAsync<RenderStillResponse>(
+                server,
+                "render_still",
+                new()
+                {
+                    ["outputPath"] = Path.Combine(Path.GetDirectoryName(projectPath)!, "still.png"),
+                    ["timeSeconds"] = 0.5,
+                }
+            )
+        ).Value!;
 
         Assert.Multiple(() =>
         {
@@ -478,12 +636,19 @@ public sealed class HeadlessExtensionTypesTests
             Assert.That(opened.RecoveryIncidents[0].ElementFile, Is.EqualTo("character0.belm"));
             Assert.That(opened.RecoveryIncidents[0].Reason, Is.EqualTo("TypeNotFound"));
             Assert.That(opened.Warnings, Has.Count.EqualTo(1));
-            Assert.That(opened.Warnings[0], Does.Contain("Test.UiBound 1.0.0 (1 object(s);").And.Not.Contain("not installed"));
+            Assert.That(
+                opened.Warnings[0],
+                Does.Contain("Test.UiBound 1.0.0 (1 object(s);").And.Not.Contain("not installed")
+            );
             // The render of the active element reports once that it left that object out, naming the package.
-            Assert.That(rendered.Warnings.Where(static warning => warning.StartsWith("The render left out")),
-                Has.Exactly(1).Contains("Test.UiBound 1.0.0 (1 object(s);"));
-            Assert.That(rendered.Warnings.Where(static warning => warning.StartsWith("The render left out")),
-                Has.None.Contains("not installed"));
+            Assert.That(
+                rendered.Warnings.Where(static warning => warning.StartsWith("The render left out")),
+                Has.Exactly(1).Contains("Test.UiBound 1.0.0 (1 object(s);")
+            );
+            Assert.That(
+                rendered.Warnings.Where(static warning => warning.StartsWith("The render left out")),
+                Has.None.Contains("not installed")
+            );
         });
     }
 
@@ -494,8 +659,12 @@ public sealed class HeadlessExtensionTypesTests
         (string projectPath, _) = CreateProject("[Missing.Assembly]Missing.Namespace:Thing");
 
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
-            _profile, services => services.RemoveAll<IInstalledExtensionPackages>());
-        OpenProjectResponse opened = (await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })).Value!;
+            _profile,
+            services => services.RemoveAll<IInstalledExtensionPackages>()
+        );
+        OpenProjectResponse opened = (
+            await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })
+        ).Value!;
 
         Assert.Multiple(() =>
         {
@@ -522,16 +691,22 @@ public sealed class HeadlessExtensionTypesTests
     {
         return
         [
-            .. AppDomain.CurrentDomain.GetAssemblies()
-                .Where(assembly => !assembly.IsDynamic
-                                   && assembly.Location.Length > 0
-                                   && AssemblyLoadContext.GetLoadContext(assembly) == AssemblyLoadContext.Default)
-                .Select(assembly => assembly.Location)
+            .. AppDomain
+                .CurrentDomain.GetAssemblies()
+                .Where(assembly =>
+                    !assembly.IsDynamic
+                    && assembly.Location.Length > 0
+                    && AssemblyLoadContext.GetLoadContext(assembly) == AssemblyLoadContext.Default
+                )
+                .Select(assembly => assembly.Location),
         ];
     }
 
     private static async Task<ToolResult<T>> CallAsync<T>(
-        InProcessAgentToolkitServer server, string tool, Dictionary<string, object?> arguments)
+        InProcessAgentToolkitServer server,
+        string tool,
+        Dictionary<string, object?> arguments
+    )
     {
         CallToolResult result = await server.Client.CallToolAsync(tool, arguments);
         ToolResult<T> read = ToolResultReader.Read<T>(result);

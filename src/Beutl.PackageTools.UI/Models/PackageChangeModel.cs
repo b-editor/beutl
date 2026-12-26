@@ -1,6 +1,5 @@
 ﻿using Beutl.Logging;
 using Beutl.PackageTools.UI.ViewModels;
-
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
 using NuGet.Versioning;
@@ -11,7 +10,7 @@ public enum PackageChangeAction
 {
     Install,
     Uninstall,
-    Update
+    Update,
 }
 
 public record PackageChangeModel(
@@ -19,7 +18,8 @@ public record PackageChangeModel(
     NuGetVersion Version,
     string DisplayName,
     bool IsRemote,
-    PackageChangeAction Action)
+    PackageChangeAction Action
+)
 {
     private static readonly ILogger s_logger = Log.CreateLogger<PackageChangeModel>();
 
@@ -47,7 +47,8 @@ public record PackageChangeModel(
     private static async Task<PackageChangeModel?> ReadLocalSource(
         PackageIdentity package,
         PackageChangeAction action,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string localNupkgPath = GetLocalNupkgPath(package);
         s_logger.LogDebug("Reading local source for package {PackageId} at path {Path}", package.Id, localNupkgPath);
@@ -57,11 +58,21 @@ public record PackageChangeModel(
             {
                 using var reader = new PackageArchiveReader(localNupkgPath);
                 NuspecReader nuspec = await reader.GetNuspecReaderAsync(cancellationToken);
-                s_logger.LogInformation("Successfully read local package {PackageId} from path {Path}", package.Id, localNupkgPath);
-                return new PackageChangeModel(package.Id, package.Version, PackageDisplayNames.Default.GetName(new LocalPackage(nuspec)), false, action)
+                s_logger.LogInformation(
+                    "Successfully read local package {PackageId} from path {Path}",
+                    package.Id,
+                    localNupkgPath
+                );
+                return new PackageChangeModel(
+                    package.Id,
+                    package.Version,
+                    PackageDisplayNames.Default.GetName(new LocalPackage(nuspec)),
+                    false,
+                    action
+                )
                 {
                     Description = nuspec.GetDescription(),
-                    Publisher = nuspec.GetAuthors()
+                    Publisher = nuspec.GetAuthors(),
                 };
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -70,7 +81,12 @@ public record PackageChangeModel(
             }
             catch (Exception ex)
             {
-                s_logger.LogError(ex, "An exception occurred while reading nupkg file for package {PackageId} at path {Path}", package.Id, localNupkgPath);
+                s_logger.LogError(
+                    ex,
+                    "An exception occurred while reading nupkg file for package {PackageId} at path {Path}",
+                    package.Id,
+                    localNupkgPath
+                );
             }
         }
         else
@@ -85,21 +101,34 @@ public record PackageChangeModel(
         BeutlApiApplication apiApp,
         string s,
         PackageChangeAction action,
-        CancellationToken cancellationToken)
-        => TryParse(apiApp, s, action, fromCommandLine: true, cancellationToken);
+        CancellationToken cancellationToken
+    ) => TryParse(apiApp, s, action, fromCommandLine: true, cancellationToken);
 
     internal static async ValueTask<PackageChangeModel?> TryParse(
-        BeutlApiApplication apiApp, string s, PackageChangeAction action, bool fromCommandLine, CancellationToken cancellationToken)
+        BeutlApiApplication apiApp,
+        string s,
+        PackageChangeAction action,
+        bool fromCommandLine,
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         string[] parts = s.Split('/');
         // The CLI can force an install or a specific update. Editor hand-offs always check the target.
-        bool force = fromCommandLine && (action == PackageChangeAction.Install || (action == PackageChangeAction.Update && parts.Length == 2));
+        bool force =
+            fromCommandLine
+            && (action == PackageChangeAction.Install || (action == PackageChangeAction.Update && parts.Length == 2));
         PackageChangeModel? model;
 
         if (parts.Length == 2)
         {
-            model = await ResolveVersionedAsync(apiApp.GetResource<DiscoverService>(), parts[0], parts[1], action, cancellationToken);
+            model = await ResolveVersionedAsync(
+                apiApp.GetResource<DiscoverService>(),
+                parts[0],
+                parts[1],
+                action,
+                cancellationToken
+            );
         }
         else if (parts.Length == 1)
         {
@@ -120,7 +149,8 @@ public record PackageChangeModel(
         string id,
         string version,
         PackageChangeAction action,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var pkg = new PackageIdentity(id, new NuGetVersion(version));
         PackageChangeModel? item = null;
@@ -130,12 +160,18 @@ public record PackageChangeModel(
             s_logger.LogDebug("Attempting to discover package {PackageId}", pkg.Id);
             Package package = await discover.GetPackage(pkg.Id, cancellationToken);
             s_logger.LogInformation("Successfully discovered package {PackageId}", pkg.Id);
-            item = new PackageChangeModel(pkg.Id, pkg.Version, PackageDisplayNames.Default.GetName(pkg.Id), true, action)
+            item = new PackageChangeModel(
+                pkg.Id,
+                pkg.Version,
+                PackageDisplayNames.Default.GetName(pkg.Id),
+                true,
+                action
+            )
             {
                 LogoUrl = package.LogoUrl.Value,
                 Publisher = package.Owner.Name,
                 Description = package.ShortDescription.Value,
-                Conflict = CheckLocalSource(pkg)
+                Conflict = CheckLocalSource(pkg),
             };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -147,7 +183,13 @@ public record PackageChangeModel(
             s_logger.LogError(ex, "An exception occurred while discovering package {PackageId}", pkg.Id);
             if (action == PackageChangeAction.Uninstall)
             {
-                item = new PackageChangeModel(pkg.Id, pkg.Version, PackageDisplayNames.Default.GetName(pkg.Id), false, action);
+                item = new PackageChangeModel(
+                    pkg.Id,
+                    pkg.Version,
+                    PackageDisplayNames.Default.GetName(pkg.Id),
+                    false,
+                    action
+                );
             }
             else if (CheckLocalSource(pkg))
             {
@@ -164,7 +206,8 @@ public record PackageChangeModel(
         string s,
         PackageChangeAction action,
         bool force,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -173,7 +216,10 @@ public record PackageChangeModel(
             Release? release;
             if (action != PackageChangeAction.Uninstall && !force)
             {
-                NuGetVersion? installed = apiApp.GetResource<InstalledPackageRepository>().GetLatestLocalPackage(s)?.Version;
+                NuGetVersion? installed = apiApp
+                    .GetResource<InstalledPackageRepository>()
+                    .GetLatestLocalPackage(s)
+                    ?.Version;
                 release = await package.GetLatestCompatibleReleaseAsync(cancellationToken, installed);
             }
             else
@@ -184,13 +230,23 @@ public record PackageChangeModel(
             if (release != null)
             {
                 var pkg = new PackageIdentity(package.Name, new NuGetVersion(release.Version.Value));
-                s_logger.LogInformation("Successfully discovered package {PackageId} with release version {Version}", package.Name, release.Version.Value);
+                s_logger.LogInformation(
+                    "Successfully discovered package {PackageId} with release version {Version}",
+                    package.Name,
+                    release.Version.Value
+                );
 
-                return new PackageChangeModel(pkg.Id, pkg.Version, PackageDisplayNames.Default.GetName(pkg.Id), true, action)
+                return new PackageChangeModel(
+                    pkg.Id,
+                    pkg.Version,
+                    PackageDisplayNames.Default.GetName(pkg.Id),
+                    true,
+                    action
+                )
                 {
                     LogoUrl = package.LogoUrl.Value,
                     Publisher = package.Owner.Name,
-                    Description = package.ShortDescription.Value
+                    Description = package.ShortDescription.Value,
                 };
             }
             else

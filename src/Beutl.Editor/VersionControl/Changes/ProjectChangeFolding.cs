@@ -42,21 +42,28 @@ internal static class ProjectChangeFolding
             {
                 // A path that names one of the items, such as a marker's name, does not name them all.
                 string? path = items[i].Path;
-                folded.Add(items[i] with
-                {
-                    Path = members.All(index => items[index].Path == path) ? path : null,
-                    OldValue = null,
-                    NewValue = null,
-                    Time = members.Select(index => items[index].Time).Where(time => time is not null).Min(),
-                    KeyFrameId = null,
-                    MarkerId = null,
-                    Count = members.Sum(index => items[index].Count),
-                });
+                folded.Add(
+                    items[i] with
+                    {
+                        Path = members.All(index => items[index].Path == path) ? path : null,
+                        OldValue = null,
+                        NewValue = null,
+                        Time = members.Select(index => items[index].Time).Where(time => time is not null).Min(),
+                        KeyFrameId = null,
+                        MarkerId = null,
+                        Count = members.Sum(index => items[index].Count),
+                    }
+                );
             }
         }
 
         return folded;
     }
 
-    private readonly record struct FoldKey(ProjectChangeKind Kind, string ObjectPath, string? PropertyName, string Title);
+    private readonly record struct FoldKey(
+        ProjectChangeKind Kind,
+        string ObjectPath,
+        string? PropertyName,
+        string Title
+    );
 }

@@ -21,25 +21,36 @@ internal static partial class SleepInhibitor
     [SupportedOSPlatform("linux")]
     internal static async Task<IDisposable> AcquireOnLinuxAsync(string reason, DBusAddresses addresses)
     {
-        Task<IDisposable> portal = WithConnectionAsync(addresses.Session, connection => InhibitThroughPortalAsync(connection, reason));
-        Task<IDisposable> logind = WithConnectionAsync(addresses.System, connection => InhibitThroughLogindAsync(connection, reason));
+        Task<IDisposable> portal = WithConnectionAsync(addresses.Session, connection =>
+            InhibitThroughPortalAsync(connection, reason)
+        );
+        Task<IDisposable> logind = WithConnectionAsync(addresses.System, connection =>
+            InhibitThroughLogindAsync(connection, reason)
+        );
         try
         {
             await Task.WhenAll(portal, logind).ConfigureAwait(false);
         }
         catch (Exception ex) when (portal.IsCompletedSuccessfully || logind.IsCompletedSuccessfully)
         {
-            Log.CreateLogger(typeof(SleepInhibitor)).LogInformation(
-                ex, "Only {Service} keeps the system awake.", portal.IsCompletedSuccessfully ? "the desktop portal" : "logind");
+            Log.CreateLogger(typeof(SleepInhibitor))
+                .LogInformation(
+                    ex,
+                    "Only {Service} keeps the system awake.",
+                    portal.IsCompletedSuccessfully ? "the desktop portal" : "logind"
+                );
         }
 
         return new CompositeDisposable(
-            new[] { portal, logind }.Where(task => task.IsCompletedSuccessfully).Select(task => task.Result));
+            new[] { portal, logind }.Where(task => task.IsCompletedSuccessfully).Select(task => task.Result)
+        );
     }
 
     // A connection of its own for each request: the portal takes back what a connection asked for when it closes.
     private static async Task<IDisposable> WithConnectionAsync(
-        string? address, Func<DBusConnection, Task<IDisposable>> inhibit)
+        string? address,
+        Func<DBusConnection, Task<IDisposable>> inhibit
+    )
     {
         if (string.IsNullOrEmpty(address))
             throw new InvalidOperationException("The address of the bus is not known.");
@@ -79,7 +90,8 @@ internal static partial class SleepInhibitor
                 path: "/org/freedesktop/portal/desktop",
                 @interface: "org.freedesktop.portal.Inhibit",
                 member: "Inhibit",
-                signature: "sua{sv}");
+                signature: "sua{sv}"
+            );
             writer.WriteString(""); // No parent window: the request shows nothing.
             writer.WriteUInt32(Suspend);
             writer.WriteDictionary(new Dictionary<string, VariantValue> { ["reason"] = reason });
@@ -91,9 +103,11 @@ internal static partial class SleepInhibitor
     private static async Task<IDisposable> InhibitThroughLogindAsync(DBusConnection connection, string reason)
     {
         // The lock lasts as long as the descriptor is open, also without the connection.
-        SafeFileHandle handle = await connection.CallMethodAsync(
-            CreateMessage(),
-            static (message, _) => message.GetBodyReader().ReadHandle<SafeFileHandle>()).ConfigureAwait(false);
+        SafeFileHandle handle = await connection
+            .CallMethodAsync(CreateMessage(), static (message, _) =>
+                message.GetBodyReader().ReadHandle<SafeFileHandle>()
+            )
+            .ConfigureAwait(false);
         connection.Dispose();
         return handle;
 
@@ -105,7 +119,8 @@ internal static partial class SleepInhibitor
                 path: "/org/freedesktop/login1",
                 @interface: "org.freedesktop.login1.Manager",
                 member: "Inhibit",
-                signature: "ssss");
+                signature: "ssss"
+            );
             // "idle" and not "sleep", which would also refuse a user who puts the computer to sleep.
             writer.WriteString("idle");
             writer.WriteString("Beutl");

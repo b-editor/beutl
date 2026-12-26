@@ -58,7 +58,12 @@ internal static class AgentCardChrome
     // One line of text cut short with an ellipsis; the tooltip holds the whole text, or tip when one is given.
     public static TextBlock Line(string text, string? tip = null, string? className = null)
     {
-        var line = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
+        var line = new TextBlock
+        {
+            Text = text,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = 1,
+        };
         if (className is not null)
             line.Classes.Add(className);
         ToolTip.SetTip(line, string.IsNullOrWhiteSpace(tip) ? text : tip);
@@ -74,14 +79,23 @@ internal static class AgentCardChrome
             Text = label,
             Classes = { "agent-caption" },
             VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis
+            TextTrimming = TextTrimming.CharacterEllipsis,
         };
         var note = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 5,
             Background = Brushes.Transparent,
-            Children = { new FluentIcon { Icon = icon, FontSize = 13, VerticalAlignment = VerticalAlignment.Center }, text }
+            Children =
+            {
+                new FluentIcon
+                {
+                    Icon = icon,
+                    FontSize = 13,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+                text,
+            },
         };
         note.Bind(TextElement.ForegroundProperty, note.GetResourceObservable("TextFillColorSecondaryBrush"));
         ToolTip.SetTip(note, explanation);
@@ -97,7 +111,7 @@ internal static class AgentCardChrome
             Name = "InfoGlyph",
             Background = Brushes.Transparent,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new FluentIcon { Icon = Icon.Info, FontSize = 13 }
+            Child = new FluentIcon { Icon = Icon.Info, FontSize = 13 },
         };
         glyph.Bind(TextElement.ForegroundProperty, glyph.GetResourceObservable("TextFillColorTertiaryBrush"));
         ToolTip.SetTip(glyph, help);
@@ -110,7 +124,12 @@ internal static class AgentCardChrome
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
         row.Children.Add(header);
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Top };
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
         foreach (Control button in buttons)
             panel.Children.Add(button);
         Grid.SetColumn(panel, 1);
@@ -123,14 +142,17 @@ internal static class AgentCardChrome
     // part up with the card's content edges.
     public static PropertyEditor? FitEditor(Control view)
     {
-        if ((view as PropertyEditor ?? view.GetLogicalDescendants().OfType<PropertyEditor>().FirstOrDefault()) is not { } editor)
+        if (
+            (view as PropertyEditor ?? view.GetLogicalDescendants().OfType<PropertyEditor>().FirstOrDefault())
+            is not { } editor
+        )
             return null;
         editor.Margin = new Thickness(-4, 0);
         return editor;
     }
 
-    public static void UseQuietActionTheme(Button button)
-        => button.Bind(StyledElement.ThemeProperty, button.GetResourceObservable("AgentCardActionTheme"));
+    public static void UseQuietActionTheme(Button button) =>
+        button.Bind(StyledElement.ThemeProperty, button.GetResourceObservable("AgentCardActionTheme"));
 
     // An icon-only button for a section header; its label is its tooltip and its accessible name.
     public static Button IconButton(string? name, Icon icon, string label)
@@ -143,7 +165,7 @@ internal static class AgentCardChrome
             Padding = default,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Content = new FluentIcon { Icon = icon, FontSize = 14 }
+            Content = new FluentIcon { Icon = icon, FontSize = 14 },
         };
         UseQuietActionTheme(button);
         ToolTip.SetTip(button, label);
@@ -159,7 +181,7 @@ internal static class AgentCardChrome
             Width = HeaderButtonSize,
             Height = HeaderButtonSize,
             Padding = default,
-            Content = new FluentIcon { Icon = icon, FontSize = 14 }
+            Content = new FluentIcon { Icon = icon, FontSize = 14 },
         };
         UseQuietActionTheme(toggle);
         ToolTip.SetTip(toggle, tip);
@@ -168,16 +190,26 @@ internal static class AgentCardChrome
     }
 
     // An icon with a label, as text buttons in cards show it.
-    public static StackPanel IconLabel(Icon icon, string label)
-        => new()
+    public static StackPanel IconLabel(Icon icon, string label) =>
+        new()
         {
             Orientation = Orientation.Horizontal,
             Spacing = 5,
             Children =
             {
-                new FluentIcon { Icon = icon, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center }
-            }
+                new FluentIcon
+                {
+                    Icon = icon,
+                    FontSize = 12,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+                new TextBlock
+                {
+                    Text = label,
+                    FontSize = 12,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+            },
         };
 
     // A text button: filled with the accent when it is the card's primary action, outlined otherwise.
@@ -190,7 +222,7 @@ internal static class AgentCardChrome
             MinHeight = 28,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Content = IconLabel(icon, label)
+            Content = IconLabel(icon, label),
         };
         if (primary)
             button.Classes.Add("accent");

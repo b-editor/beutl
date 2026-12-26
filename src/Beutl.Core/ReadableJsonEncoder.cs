@@ -14,9 +14,7 @@ internal sealed unsafe class ReadableJsonEncoder : JavaScriptEncoder
 
     private static readonly JsonWriterOptions s_writerOptions = new() { Encoder = Instance };
 
-    private ReadableJsonEncoder()
-    {
-    }
+    private ReadableJsonEncoder() { }
 
     // The JSON of a value on one line. Written directly rather than through JsonSerializer, which refuses a value
     // nested more than 64 levels deep.
@@ -46,9 +44,8 @@ internal sealed unsafe class ReadableJsonEncoder : JavaScriptEncoder
     public override int MaxOutputCharactersPerInputCharacter => 12;
 
     // The quote, the backslash and the controls, and the two separators a reader of the text would take as a line break.
-    public override bool WillEncode(int unicodeScalar)
-        => unicodeScalar < 0x20
-            || unicodeScalar is '"' or '\\' or (>= 0x7F and <= 0x9F) or 0x2028 or 0x2029;
+    public override bool WillEncode(int unicodeScalar) =>
+        unicodeScalar < 0x20 || unicodeScalar is '"' or '\\' or (>= 0x7F and <= 0x9F) or 0x2028 or 0x2029;
 
     public override int FindFirstCharacterToEncode(char* text, int textLength)
     {
@@ -72,7 +69,11 @@ internal sealed unsafe class ReadableJsonEncoder : JavaScriptEncoder
     }
 
     public override bool TryEncodeUnicodeScalar(
-        int unicodeScalar, char* buffer, int bufferLength, out int numberOfCharactersWritten)
+        int unicodeScalar,
+        char* buffer,
+        int bufferLength,
+        out int numberOfCharactersWritten
+    )
     {
         Span<char> escaped = stackalloc char[12];
         int length = unicodeScalar switch
@@ -84,7 +85,7 @@ internal sealed unsafe class ReadableJsonEncoder : JavaScriptEncoder
             '\n' => Short(escaped, 'n'),
             '\r' => Short(escaped, 'r'),
             '\t' => Short(escaped, 't'),
-            _ => Hex(escaped, unicodeScalar)
+            _ => Hex(escaped, unicodeScalar),
         };
         if (length > bufferLength)
         {

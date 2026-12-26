@@ -28,7 +28,8 @@ public partial class ColorGradingWheel : PropertyEditor
             nameof(Color),
             o => o.Color,
             (o, v) => o.Color = v,
-            defaultBindingMode: BindingMode.TwoWay);
+            defaultBindingMode: BindingMode.TwoWay
+        );
 
     // The chroma, in Cb and Cr, at the edge of the pad.
     private const double MaxChroma = 0.25;
@@ -124,14 +125,16 @@ public partial class ColorGradingWheel : PropertyEditor
         _master?.AddDisposableHandler(Thumb.DragCompletedEvent, OnMasterDragCompleted).DisposeWith(_partHandlers);
         _components?.AddDisposableHandler(ValueChangedEvent, OnComponentsValueChanged).DisposeWith(_partHandlers);
         _components?.AddDisposableHandler(ValueConfirmedEvent, OnComponentsValueConfirmed).DisposeWith(_partHandlers);
-        _components?.ConnectUnderlyingComponents(ReadUnderlyingComponentColor, OnUnderlyingComponentChanged).DisposeWith(_partHandlers);
+        _components
+            ?.ConnectUnderlyingComponents(ReadUnderlyingComponentColor, OnUnderlyingComponentChanged)
+            .DisposeWith(_partHandlers);
         if (_components is { } components)
         {
             components.OpenDragSession = (owner, stop) => OpenComponentDragSession?.Invoke(owner, () =>
-            {
-                _underlyingComponentEdit = null;
-                stop();
-            });
+                {
+                    _underlyingComponentEdit = null;
+                    stop();
+                });
         }
         _resetButton?.AddDisposableHandler(Button.ClickEvent, OnResetClick).DisposeWith(_partHandlers);
         UpdateParts();
@@ -142,8 +145,11 @@ public partial class ColorGradingWheel : PropertyEditor
         Size size = base.MeasureOverride(availableSize);
         if (_layout != null && _header != null && _master != null && _components != null)
         {
-            ChromeHeight = _header.DesiredSize.Height + _master.DesiredSize.Height + _components.DesiredSize.Height
-                           + (3 * _layout.RowSpacing);
+            ChromeHeight =
+                _header.DesiredSize.Height
+                + _master.DesiredSize.Height
+                + _components.DesiredSize.Height
+                + (3 * _layout.RowSpacing);
             ChromeWidth = Math.Max(Inner(_header), _components.MinWidth);
         }
 
@@ -156,9 +162,11 @@ public partial class ColorGradingWheel : PropertyEditor
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ColorProperty
+        if (
+            change.Property == ColorProperty
             || change.Property == NeutralProperty
-            || change.Property == IsReadOnlyProperty)
+            || change.Property == IsReadOnlyProperty
+        )
         {
             UpdateParts();
         }
@@ -278,8 +286,13 @@ public partial class ColorGradingWheel : PropertyEditor
         {
             _underlyingComponentEdit = null;
             if (_readUnderlyingColor?.Invoke() is { } underlying)
-                RaiseEvent(new PropertyEditorValueChangedEventArgs<GradingColor>(
-                    WithComponent(underlying, edit.Index, edit.Value), underlying, ValueConfirmedEvent));
+                RaiseEvent(
+                    new PropertyEditorValueChangedEventArgs<GradingColor>(
+                        WithComponent(underlying, edit.Index, edit.Value),
+                        underlying,
+                        ValueConfirmedEvent
+                    )
+                );
             return;
         }
 

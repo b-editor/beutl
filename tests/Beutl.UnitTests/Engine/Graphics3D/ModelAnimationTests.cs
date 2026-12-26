@@ -37,22 +37,26 @@ public sealed class ModelAnimationTests
             Node("Base", children: [1], translation: [2, 3, 4]),
             Node("Spinner", mesh: 0, translation: [0, 1, 0]),
         };
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             nodes,
             [0],
             [
-                new GltfAnimation("Move",
-                [
-                    VectorChannel(0, "translation", [0.5f, 1.5f], [2, 3, 4, 4, 5, 6]),
-                    RotationChannel(1, [0.5f, 1.5f],
+                new GltfAnimation(
+                    "Move",
                     [
-                        Quaternion.Identity,
-                        Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2),
-                    ]),
-                    VectorChannel(1, "scale", [0.5f, 1.5f], [1, 1, 1, 2, 3, 4]),
-                ]),
-            ]);
+                        VectorChannel(0, "translation", [0.5f, 1.5f], [2, 3, 4, 4, 5, 6]),
+                        RotationChannel(
+                            1,
+                            [0.5f, 1.5f],
+                            [Quaternion.Identity, Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2)]
+                        ),
+                        VectorChannel(1, "scale", [0.5f, 1.5f], [1, 1, 1, 2, 3, 4]),
+                    ]
+                ),
+            ]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
@@ -73,24 +77,21 @@ public sealed class ModelAnimationTests
         AssertTimes(spinnerAnimation.Scale, 0.5, 1.5);
         Assert.Multiple(() =>
         {
-            Assert.That(rootAnimation.Position.Select(key => key.Value), Is.EqualTo(new[]
-            {
-                new Vector3(2, -3, -4),
-                new Vector3(4, -5, -6),
-            }));
+            Assert.That(
+                rootAnimation.Position.Select(key => key.Value),
+                Is.EqualTo(new[] { new Vector3(2, -3, -4), new Vector3(4, -5, -6) })
+            );
             Assert.That(rootAnimation.Rotation, Is.Empty);
             Assert.That(rootAnimation.Scale, Is.Empty);
             Assert.That(spinnerAnimation.Position, Is.Empty);
-            Assert.That(spinnerAnimation.Rotation.Select(key => key.Value), Is.EqualTo(new[]
-            {
-                Vector3.Zero,
-                new Vector3(90, 0, 0),
-            }));
-            Assert.That(spinnerAnimation.Scale.Select(key => key.Value), Is.EqualTo(new[]
-            {
-                Vector3.One,
-                new Vector3(2, 3, 4),
-            }));
+            Assert.That(
+                spinnerAnimation.Rotation.Select(key => key.Value),
+                Is.EqualTo(new[] { Vector3.Zero, new Vector3(90, 0, 0) })
+            );
+            Assert.That(
+                spinnerAnimation.Scale.Select(key => key.Value),
+                Is.EqualTo(new[] { Vector3.One, new Vector3(2, 3, 4) })
+            );
         });
     }
 
@@ -114,14 +115,18 @@ public sealed class ModelAnimationTests
         float sign = axis == "X" ? 1f : -1f;
         int keyCount = 21;
         float[] times = [.. Enumerable.Range(0, keyCount).Select(i => i * 0.1f)];
-        Quaternion[] rotations = [.. Enumerable.Range(0, keyCount).Select(i =>
-            Quaternion.CreateFromAxisAngle(axisVector, i * MathF.PI / 2))];
+        Quaternion[] rotations =
+        [
+            .. Enumerable.Range(0, keyCount).Select(i => Quaternion.CreateFromAxisAngle(axisVector, i * MathF.PI / 2)),
+        ];
         string path = Path.Combine(_root, $"wheel-{axis}.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("WheelMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Wheel", mesh: 0)],
             [0],
-            [new GltfAnimation("Spin", [RotationChannel(0, times, rotations)])]);
+            [new GltfAnimation("Spin", [RotationChannel(0, times, rotations)])]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
@@ -137,7 +142,11 @@ public sealed class ModelAnimationTests
         Assert.That(last, Is.EqualTo(sign * 1800f).Within(0.5f));
         for (int i = 1; i < angles.Length; i++)
         {
-            Assert.That(sign * angles[i], Is.GreaterThan(sign * angles[i - 1]), $"angle {i} must keep growing: {string.Join(", ", angles)}");
+            Assert.That(
+                sign * angles[i],
+                Is.GreaterThan(sign * angles[i - 1]),
+                $"angle {i} must keep growing: {string.Join(", ", angles)}"
+            );
         }
     }
 
@@ -151,8 +160,9 @@ public sealed class ModelAnimationTests
         {
             beutlStart = Quaternion.CreateFromYawPitchRoll(Degrees(25), Degrees(-15), Degrees(40));
             Vector3 axis = Vector3.Normalize(new Vector3(1, 2, 3));
-            beutlEnd = Quaternion.Normalize(Quaternion.Concatenate(
-                beutlStart, Quaternion.CreateFromAxisAngle(axis, Degrees(150))));
+            beutlEnd = Quaternion.Normalize(
+                Quaternion.Concatenate(beutlStart, Quaternion.CreateFromAxisAngle(axis, Degrees(150)))
+            );
         }
         else
         {
@@ -163,11 +173,13 @@ public sealed class ModelAnimationTests
         Quaternion fileStart = ConjugateToBeutl(beutlStart);
         Quaternion fileEnd = ConjugateToBeutl(beutlEnd);
         string path = Path.Combine(_root, $"rotation-{kind}.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0)],
             [0],
-            [new GltfAnimation("Turn", [RotationChannel(0, [0f, 1f], [fileStart, fileEnd])])]);
+            [new GltfAnimation("Turn", [RotationChannel(0, [0f, 1f], [fileStart, fileEnd])])]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
@@ -208,22 +220,31 @@ public sealed class ModelAnimationTests
                     if (!animation.Position.IsEmpty)
                     {
                         ModelAnimationKey key = animation.Position.Single(k => Math.Abs(k.Time) < 1e-5);
-                        Assert.That(Vector3.Distance(key.Value, node.Position), Is.LessThan(1e-3f),
-                            $"{node.Name} position {key.Value} != {node.Position}");
+                        Assert.That(
+                            Vector3.Distance(key.Value, node.Position),
+                            Is.LessThan(1e-3f),
+                            $"{node.Name} position {key.Value} != {node.Position}"
+                        );
                     }
 
                     if (!animation.Rotation.IsEmpty)
                     {
                         ModelAnimationKey key = animation.Rotation.Single(k => Math.Abs(k.Time) < 1e-5);
-                        Assert.That(AngleDegrees(EulerToQuaternion(node.Rotation), EulerToQuaternion(key.Value)),
-                            Is.LessThan(0.01f), $"{node.Name} rotation {key.Value} != {node.Rotation}");
+                        Assert.That(
+                            AngleDegrees(EulerToQuaternion(node.Rotation), EulerToQuaternion(key.Value)),
+                            Is.LessThan(0.01f),
+                            $"{node.Name} rotation {key.Value} != {node.Rotation}"
+                        );
                     }
 
                     if (!animation.Scale.IsEmpty)
                     {
                         ModelAnimationKey key = animation.Scale.Single(k => Math.Abs(k.Time) < 1e-5);
-                        Assert.That(Vector3.Distance(key.Value, node.Scale), Is.LessThan(1e-3f),
-                            $"{node.Name} scale {key.Value} != {node.Scale}");
+                        Assert.That(
+                            Vector3.Distance(key.Value, node.Scale),
+                            Is.LessThan(1e-3f),
+                            $"{node.Name} scale {key.Value} != {node.Scale}"
+                        );
                     }
                 });
             }
@@ -282,8 +303,11 @@ public sealed class ModelAnimationTests
                 for (int v = 0; v < expected.Length; v++)
                 {
                     float error = Vector3.Distance(actualMesh[v], expected[v]);
-                    Assert.That(error, Is.LessThan(limit),
-                        $"{kind} time {t:F3} mesh {meshIndex} vertex {v}: {actualMesh[v]} != {expected[v]} (limit {limit})");
+                    Assert.That(
+                        error,
+                        Is.LessThan(limit),
+                        $"{kind} time {t:F3} mesh {meshIndex} vertex {v}: {actualMesh[v]} != {expected[v]} (limit {limit})"
+                    );
                 }
             }
         }
@@ -293,14 +317,13 @@ public sealed class ModelAnimationTests
     public void Scale_animation_can_pass_through_zero_and_back()
     {
         string path = Path.Combine(_root, "scale-zero.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0)],
             [0],
-            [new GltfAnimation("Pulse",
-            [
-                VectorChannel(0, "scale", [0f, 1f, 2f], [1, 1, 1, 0, 0, 0, 1, 1, 1]),
-            ])]);
+            [new GltfAnimation("Pulse", [VectorChannel(0, "scale", [0f, 1f, 2f], [1, 1, 1, 0, 0, 0, 1, 1, 1])])]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
@@ -309,12 +332,7 @@ public sealed class ModelAnimationTests
         AssertTimes(track, 0, 1, 2);
         Assert.Multiple(() =>
         {
-            Assert.That(track.Select(key => key.Value), Is.EqualTo(new[]
-            {
-                Vector3.One,
-                Vector3.Zero,
-                Vector3.One,
-            }));
+            Assert.That(track.Select(key => key.Value), Is.EqualTo(new[] { Vector3.One, Vector3.Zero, Vector3.One }));
         });
     }
 
@@ -322,14 +340,13 @@ public sealed class ModelAnimationTests
     public void Scale_that_is_zero_at_rest_still_imports_without_breaking_animation_reading()
     {
         string path = Path.Combine(_root, "scale-zero-rest.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0, scale: [0, 1, 1])],
             [0],
-            [new GltfAnimation("Move",
-            [
-                VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
-            ])]);
+            [new GltfAnimation("Move", [VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0])])]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
@@ -361,8 +378,13 @@ public sealed class ModelAnimationTests
             positions[i * 3] = 10f * u * u;
             positions[i * 3 + 1] = 2f * MathF.Sin(u * MathF.PI);
             positions[i * 3 + 2] = -3f * u;
-            Quaternion q = Quaternion.Normalize(Quaternion.CreateFromYawPitchRoll(
-                Degrees(140f * u), Degrees(60f * MathF.Sin(u * MathF.PI)), Degrees(45f * u * u)));
+            Quaternion q = Quaternion.Normalize(
+                Quaternion.CreateFromYawPitchRoll(
+                    Degrees(140f * u),
+                    Degrees(60f * MathF.Sin(u * MathF.PI)),
+                    Degrees(45f * u * u)
+                )
+            );
             rotations[i * 4] = q.X;
             rotations[i * 4 + 1] = q.Y;
             rotations[i * 4 + 2] = q.Z;
@@ -374,22 +396,29 @@ public sealed class ModelAnimationTests
         }
 
         string path = Path.Combine(_root, "baked.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 20, 0, 0, 0, 20, 20]))],
             [Node("Part", mesh: 0)],
             [0],
-            [new GltfAnimation("Baked",
             [
-                new GltfChannel(0, "translation", times, positions),
-                new GltfChannel(0, "rotation", times, rotations),
-                new GltfChannel(0, "scale", times, scales),
-            ])]);
+                new GltfAnimation(
+                    "Baked",
+                    [
+                        new GltfChannel(0, "translation", times, positions),
+                        new GltfChannel(0, "rotation", times, rotations),
+                        new GltfChannel(0, "scale", times, scales),
+                    ]
+                ),
+            ]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         ModelNodeAnimation animation = source.RootNode!.Animations[0]!;
         TestContext.WriteLine(
-            $"Baked keys: position={animation.Position.Length} rotation={animation.Rotation.Length} scale={animation.Scale.Length}");
+            $"Baked keys: position={animation.Position.Length} rotation={animation.Rotation.Length} scale={animation.Scale.Length}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(animation.Position.Length, Is.GreaterThan(1));
@@ -415,12 +444,21 @@ public sealed class ModelAnimationTests
             Quaternion actualRotation = EvaluateRotationTrack(animation.Rotation, t);
             Assert.Multiple(() =>
             {
-                Assert.That(Vector3.Distance(actualPosition, expectedPosition), Is.LessThanOrEqualTo(positionLimit),
-                    $"position at {t}");
-                Assert.That(Vector3.Distance(actualScale, expectedScale), Is.LessThanOrEqualTo(scaleLimit),
-                    $"scale at {t}");
-                Assert.That(AngleDegrees(actualRotation, expectedRotation), Is.LessThanOrEqualTo(0.1f),
-                    $"rotation at {t}");
+                Assert.That(
+                    Vector3.Distance(actualPosition, expectedPosition),
+                    Is.LessThanOrEqualTo(positionLimit),
+                    $"position at {t}"
+                );
+                Assert.That(
+                    Vector3.Distance(actualScale, expectedScale),
+                    Is.LessThanOrEqualTo(scaleLimit),
+                    $"scale at {t}"
+                );
+                Assert.That(
+                    AngleDegrees(actualRotation, expectedRotation),
+                    Is.LessThanOrEqualTo(0.1f),
+                    $"rotation at {t}"
+                );
             });
         }
     }
@@ -432,15 +470,22 @@ public sealed class ModelAnimationTests
         float[] times = [.. Enumerable.Range(0, frames).Select(i => i / 60f)];
         Vector3[] positions =
         [
-            .. Enumerable.Range(0, frames).Select(i => new Vector3(
-                0.05f * MathF.Cos(i * MathF.Tau / frames), 0.05f * MathF.Sin(i * MathF.Tau / frames), 0)),
+            .. Enumerable
+                .Range(0, frames)
+                .Select(i => new Vector3(
+                    0.05f * MathF.Cos(i * MathF.Tau / frames),
+                    0.05f * MathF.Sin(i * MathF.Tau / frames),
+                    0
+                )),
         ];
         string path = Path.Combine(_root, "scaled-parent.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 0.01f, 0, 0, 0, 0.01f, 0]))],
             [Node("Parent", children: [1], scale: [100, 100, 100]), Node("Part", mesh: 0)],
             [0],
-            [new GltfAnimation("Circle", [VectorChannel(1, "translation", times, positions)])]);
+            [new GltfAnimation("Circle", [VectorChannel(1, "translation", times, positions)])]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
 
@@ -458,29 +503,40 @@ public sealed class ModelAnimationTests
     public void Small_scale_is_animated_beside_a_large_one()
     {
         string path = Path.Combine(_root, "small-scale.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Large", mesh: 0, scale: [100, 100, 100]), Node("Small", mesh: 0, scale: [0.01f, 0.01f, 0.01f])],
             [0, 1],
-            [new GltfAnimation("Grow", [VectorChannel(1, "scale", [0f, 1f], [0.01f, 0.01f, 0.01f, 0.02f, 0.02f, 0.02f])])]);
+            [
+                new GltfAnimation(
+                    "Grow",
+                    [VectorChannel(1, "scale", [0f, 1f], [0.01f, 0.01f, 0.01f, 0.02f, 0.02f, 0.02f])]
+                ),
+            ]
+        );
         var source = new ModelSource();
 
         source.ReadFrom(new Uri(path));
 
         ModelNodeAnimation? animation = source.RootNode!.Children.Single(node => node.Name == "Small").Animations[0];
-        Assert.That(animation?.Scale.Select(key => key.Value),
-            Is.EqualTo(new[] { new Vector3(0.01f), new Vector3(0.02f) }));
+        Assert.That(
+            animation?.Scale.Select(key => key.Value),
+            Is.EqualTo(new[] { new Vector3(0.01f), new Vector3(0.02f) })
+        );
     }
 
     [Test]
     public void An_animation_that_starts_mirrored_stays_mirrored()
     {
         string path = Path.Combine(_root, "flip.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0)],
             [0],
-            [new GltfAnimation("Flip", [VectorChannel(0, "scale", [0f, 1f], [-1, 1, 1, 1, 1, 1])])]);
+            [new GltfAnimation("Flip", [VectorChannel(0, "scale", [0f, 1f], [-1, 1, 1, 1, 1, 1])])]
+        );
         var source = new ModelSource();
 
         source.ReadFrom(new Uri(path));
@@ -497,13 +553,32 @@ public sealed class ModelAnimationTests
         // Whether the first and the last angles come out exactly equal depends on the rounding.
         const int count = 60;
         string path = Path.Combine(_root, "pole.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [.. Enumerable.Range(0, count).Select(i => Node($"Part {i}", mesh: 0))],
             [.. Enumerable.Range(0, count)],
-            [new GltfAnimation("Turn", [.. Enumerable.Range(0, count).Select(i => RotationChannel(i,
-                [0f, 0.001f, 0.002f],
-                [ConjugateToBeutl(Near(i, 0)), ConjugateToBeutl(Near(i, 30)), ConjugateToBeutl(Near(i, 0))]))])]);
+            [
+                new GltfAnimation(
+                    "Turn",
+                    [
+                        .. Enumerable
+                            .Range(0, count)
+                            .Select(i =>
+                                RotationChannel(
+                                    i,
+                                    [0f, 0.001f, 0.002f],
+                                    [
+                                        ConjugateToBeutl(Near(i, 0)),
+                                        ConjugateToBeutl(Near(i, 30)),
+                                        ConjugateToBeutl(Near(i, 0)),
+                                    ]
+                                )
+                            ),
+                    ]
+                ),
+            ]
+        );
         var source = new ModelSource();
 
         source.ReadFrom(new Uri(path));
@@ -514,19 +589,26 @@ public sealed class ModelAnimationTests
             Assert.That(AngleDegrees(EvaluateRotationTrack(track, 0.001), Near(i, 30)), Is.LessThan(0.15f));
         }
 
-        static Quaternion Near(int i, float offset)
-            => Quaternion.CreateFromYawPitchRoll(Degrees((i * 3) + offset), Degrees(89.97f), Degrees(40 + offset));
+        static Quaternion Near(int i, float offset) =>
+            Quaternion.CreateFromYawPitchRoll(Degrees((i * 3) + offset), Degrees(89.97f), Degrees(40 + offset));
     }
 
     [Test]
     public void Keys_that_are_not_finite_are_left_out()
     {
         string path = Path.Combine(_root, "broken.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0)],
             [0],
-            [new GltfAnimation("Broken", [VectorChannel(0, "translation", [0f, 1f, 12345f], [0, 0, 0, 1, 0, 0, 2, 0, 0])])]);
+            [
+                new GltfAnimation(
+                    "Broken",
+                    [VectorChannel(0, "translation", [0f, 1f, 12345f], [0, 0, 0, 1, 0, 0, 2, 0, 0])]
+                ),
+            ]
+        );
         JsonNode json = JsonNode.Parse(File.ReadAllText(path))!;
         string[] uri = json["buffers"]![0]!["uri"]!.GetValue<string>().Split(',');
         byte[] buffer = Convert.FromBase64String(uri[1]);
@@ -549,16 +631,22 @@ public sealed class ModelAnimationTests
         float[] times = [.. Enumerable.Range(0, frames).Select(i => i * duration / (frames - 1))];
 
         string restPath = Path.Combine(_root, "constant-rest.gltf");
-        WriteGltf(restPath,
+        WriteGltf(
+            restPath,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0, translation: [1, 2, 3])],
             [0],
-            [new GltfAnimation("Stay",
             [
-                new GltfChannel(0, "translation", times, Repeat(1, 2, 3, frames)),
-                new GltfChannel(0, "rotation", times, RepeatQuaternion(Quaternion.Identity, frames)),
-                new GltfChannel(0, "scale", times, Repeat(1, 1, 1, frames)),
-            ])]);
+                new GltfAnimation(
+                    "Stay",
+                    [
+                        new GltfChannel(0, "translation", times, Repeat(1, 2, 3, frames)),
+                        new GltfChannel(0, "rotation", times, RepeatQuaternion(Quaternion.Identity, frames)),
+                        new GltfChannel(0, "scale", times, Repeat(1, 1, 1, frames)),
+                    ]
+                ),
+            ]
+        );
 
         var restSource = new ModelSource();
         restSource.ReadFrom(new Uri(restPath));
@@ -570,16 +658,22 @@ public sealed class ModelAnimationTests
         });
 
         string offsetPath = Path.Combine(_root, "constant-offset.gltf");
-        WriteGltf(offsetPath,
+        WriteGltf(
+            offsetPath,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0, translation: [1, 2, 3])],
             [0],
-            [new GltfAnimation("Hold",
             [
-                new GltfChannel(0, "translation", times, Repeat(4, 2, 3, frames)),
-                new GltfChannel(0, "rotation", times, RepeatQuaternion(Quaternion.Identity, frames)),
-                new GltfChannel(0, "scale", times, Repeat(1, 1, 1, frames)),
-            ])]);
+                new GltfAnimation(
+                    "Hold",
+                    [
+                        new GltfChannel(0, "translation", times, Repeat(4, 2, 3, frames)),
+                        new GltfChannel(0, "rotation", times, RepeatQuaternion(Quaternion.Identity, frames)),
+                        new GltfChannel(0, "scale", times, Repeat(1, 1, 1, frames)),
+                    ]
+                ),
+            ]
+        );
 
         var offsetSource = new ModelSource();
         offsetSource.ReadFrom(new Uri(offsetPath));
@@ -598,18 +692,24 @@ public sealed class ModelAnimationTests
     public void Applying_rotation_only_animation_leaves_a_user_moved_part_in_place()
     {
         string path = Path.Combine(_root, "rotate-only.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0)],
             [0],
-            [new GltfAnimation("Turn",
             [
-                RotationChannel(0, [0f, 1f],
-                [
-                    Quaternion.Identity,
-                    Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2),
-                ]),
-            ])]);
+                new GltfAnimation(
+                    "Turn",
+                    [
+                        RotationChannel(
+                            0,
+                            [0f, 1f],
+                            [Quaternion.Identity, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2)]
+                        ),
+                    ]
+                ),
+            ]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
@@ -624,8 +724,10 @@ public sealed class ModelAnimationTests
             Assert.That(part.Position.Value, Is.EqualTo(new Vector3(7, 8, 9)));
             Assert.That(part.Position.GetKeyFrameAnimation(), Is.Null);
             Assert.That(part.Rotation.GetKeyFrameAnimation(), Is.Not.Null);
-            Assert.That(part.Position.Evaluate(new CompositionContext(MediaTime.FromSeconds(0.5))),
-                Is.EqualTo(new Vector3(7, 8, 9)));
+            Assert.That(
+                part.Position.Evaluate(new CompositionContext(MediaTime.FromSeconds(0.5))),
+                Is.EqualTo(new Vector3(7, 8, 9))
+            );
         });
     }
 
@@ -633,24 +735,25 @@ public sealed class ModelAnimationTests
     public void Applying_second_animation_replaces_the_first_and_restores_untouched_values()
     {
         string path = Path.Combine(_root, "two-animations.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0, translation: [1, 2, 3])],
             [0],
             [
-                new GltfAnimation("First",
-                [
-                    VectorChannel(0, "translation", [0f, 1f], [1, 2, 3, 3, 2, 3]),
-                ]),
-                new GltfAnimation("Second",
-                [
-                    RotationChannel(0, [0f, 1f],
+                new GltfAnimation("First", [VectorChannel(0, "translation", [0f, 1f], [1, 2, 3, 3, 2, 3])]),
+                new GltfAnimation(
+                    "Second",
                     [
-                        Quaternion.Identity,
-                        Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2),
-                    ]),
-                ]),
-            ]);
+                        RotationChannel(
+                            0,
+                            [0f, 1f],
+                            [Quaternion.Identity, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2)]
+                        ),
+                    ]
+                ),
+            ]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
@@ -671,12 +774,17 @@ public sealed class ModelAnimationTests
             Assert.That(part.Rotation.GetKeyFrameAnimation(), Is.Not.Null);
             Assert.That(part.Position.Value, Is.EqualTo(new Vector3(1, -2, -3)));
             Assert.That(part.Position.Evaluate(context), Is.EqualTo(new Vector3(1, -2, -3)));
-            Assert.That(AngleDegrees(
-                Quaternion.CreateFromYawPitchRoll(
-                    Degrees(part.Rotation.Evaluate(context).Y),
-                    Degrees(part.Rotation.Evaluate(context).X),
-                    Degrees(part.Rotation.Evaluate(context).Z)),
-                Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 2)), Is.LessThan(0.01f));
+            Assert.That(
+                AngleDegrees(
+                    Quaternion.CreateFromYawPitchRoll(
+                        Degrees(part.Rotation.Evaluate(context).Y),
+                        Degrees(part.Rotation.Evaluate(context).X),
+                        Degrees(part.Rotation.Evaluate(context).Z)
+                    ),
+                    Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 2)
+                ),
+                Is.LessThan(0.01f)
+            );
         });
     }
 
@@ -684,14 +792,16 @@ public sealed class ModelAnimationTests
     public void Applying_an_animation_keeps_key_frames_that_no_other_animation_made()
     {
         string path = Path.Combine(_root, "own-keys.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0)],
             [0],
             [
                 new GltfAnimation("Move", [VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0])]),
                 new GltfAnimation("Grow", [VectorChannel(0, "scale", [0f, 1f], [1, 1, 1, 2, 2, 2])]),
-            ]);
+            ]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -711,14 +821,16 @@ public sealed class ModelAnimationTests
     public void Applying_another_animation_keeps_key_frames_with_a_changed_easing_or_clock(bool easing)
     {
         string path = Path.Combine(_root, "changed-keys.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0)],
             [0],
             [
                 new GltfAnimation("Move", [VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0])]),
                 new GltfAnimation("Grow", [VectorChannel(0, "scale", [0f, 1f], [1, 1, 1, 2, 2, 2])]),
-            ]);
+            ]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -738,31 +850,23 @@ public sealed class ModelAnimationTests
     [Test]
     public void Unnamed_identity_node_is_kept_only_when_an_animation_moves_it()
     {
-        NodeSpec[] nodes =
-        [
-            Node(null, children: [1]),
-            Node("Part", mesh: 0),
-        ];
+        NodeSpec[] nodes = [Node(null, children: [1]), Node("Part", mesh: 0)];
 
         string staticPath = Path.Combine(_root, "unnamed-static.gltf");
-        WriteGltf(staticPath,
-            [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
-            nodes,
-            [0]);
+        WriteGltf(staticPath, [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))], nodes, [0]);
         var staticSource = new ModelSource();
         staticSource.ReadFrom(new Uri(staticPath));
         var staticModel = new Model3D { Source = { Value = staticSource } };
         Assert.That(staticModel.Children.Single(), Is.TypeOf<MeshObject3D>());
 
         string animatedPath = Path.Combine(_root, "unnamed-animated.gltf");
-        WriteGltf(animatedPath,
+        WriteGltf(
+            animatedPath,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             nodes,
             [0],
-            [new GltfAnimation("Move",
-            [
-                VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
-            ])]);
+            [new GltfAnimation("Move", [VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0])])]
+        );
         var animatedSource = new ModelSource();
         animatedSource.ReadFrom(new Uri(animatedPath));
         var animatedModel = new Model3D { Source = { Value = animatedSource } };
@@ -773,18 +877,25 @@ public sealed class ModelAnimationTests
         Assert.That(animatedModel.AnimatableAnimationIndices(), Is.EqualTo(new[] { 0 }));
         animatedModel.ApplyAnimation(0);
         Assert.That(node.Position.GetKeyFrameAnimation(), Is.Not.Null);
-        Assert.That(node.Position.Evaluate(new CompositionContext(MediaTime.FromSeconds(1))),
-            Is.EqualTo(new Vector3(1, 0, 0)));
+        Assert.That(
+            node.Position.Evaluate(new CompositionContext(MediaTime.FromSeconds(1))),
+            Is.EqualTo(new Vector3(1, 0, 0))
+        );
     }
 
     [Test]
     public void Root_group_that_takes_its_name_from_its_mesh_is_kept()
     {
         string path = Path.Combine(_root, "named-mesh-root.gltf");
-        WriteGltf(path,
-            [MeshDef("Body", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0])), MeshDef("Lid", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+        WriteGltf(
+            path,
+            [
+                MeshDef("Body", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0])),
+                MeshDef("Lid", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0])),
+            ],
             [Node(null, mesh: 0, children: [1]), Node("Lid", mesh: 1, translation: [0, 1, 0])],
-            [0]);
+            [0]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
 
@@ -799,43 +910,53 @@ public sealed class ModelAnimationTests
     public void Nodes_with_the_same_name_do_not_get_the_animation_of_each_other()
     {
         string path = Path.Combine(_root, "same-names.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Wheel", mesh: 0), Node("Wheel", mesh: 0, translation: [5, 0, 0]), Node("Door", mesh: 0)],
             [0, 1, 2],
-            [new GltfAnimation("Move",
             [
-                VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
-                VectorChannel(2, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
-            ])]);
+                new GltfAnimation(
+                    "Move",
+                    [
+                        VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
+                        VectorChannel(2, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
+                    ]
+                ),
+            ]
+        );
         var source = new ModelSource();
 
         source.ReadFrom(new Uri(path));
 
-        Assert.That(source.RootNode!.Children.Select(node => node.Animations[0] != null),
-            Is.EqualTo(new[] { false, false, true }));
+        Assert.That(
+            source.RootNode!.Children.Select(node => node.Animations[0] != null),
+            Is.EqualTo(new[] { false, false, true })
+        );
     }
 
     [Test]
     public void Animation_of_joints_without_meshes_offers_nothing()
     {
         string path = Path.Combine(_root, "joints-animated.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
-            [
-                Node("Skeleton", children: [1]),
-                Node("Joint"),
-                Node("Part", mesh: 0),
-            ],
+            [Node("Skeleton", children: [1]), Node("Joint"), Node("Part", mesh: 0)],
             [0, 2],
-            [new GltfAnimation("Rig",
             [
-                RotationChannel(1, [0f, 1f],
-                [
-                    Quaternion.Identity,
-                    Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2),
-                ]),
-            ])]);
+                new GltfAnimation(
+                    "Rig",
+                    [
+                        RotationChannel(
+                            1,
+                            [0f, 1f],
+                            [Quaternion.Identity, Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2)]
+                        ),
+                    ]
+                ),
+            ]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
@@ -852,14 +973,13 @@ public sealed class ModelAnimationTests
     public void Flat_and_old_baked_models_have_nothing_to_apply()
     {
         string flatPath = Path.Combine(_root, "flat.gltf");
-        WriteGltf(flatPath,
+        WriteGltf(
+            flatPath,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0, matrix: [1, 0, 0, 0, 0.5f, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])],
             [0],
-            [new GltfAnimation("Move",
-            [
-                VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
-            ])]);
+            [new GltfAnimation("Move", [VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0])])]
+        );
         var flatSource = new ModelSource();
         flatSource.ReadFrom(new Uri(flatPath));
         var flatModel = new Model3D { Source = { Value = flatSource } };
@@ -872,14 +992,13 @@ public sealed class ModelAnimationTests
         flatModel.ApplyAnimation(0);
 
         string oldPath = Path.Combine(_root, "old.gltf");
-        WriteGltf(oldPath,
+        WriteGltf(
+            oldPath,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0)],
             [0],
-            [new GltfAnimation("Move",
-            [
-                VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
-            ])]);
+            [new GltfAnimation("Move", [VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0])])]
+        );
         var oldSource = new ModelSource();
         oldSource.ReadFrom(new Uri(oldPath));
         var oldModel = new Model3D { Source = { Value = oldSource } };
@@ -903,25 +1022,26 @@ public sealed class ModelAnimationTests
     public void Renamed_moved_or_deleted_parts_do_not_stop_the_others_from_being_animated()
     {
         string path = Path.Combine(_root, "parts.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [
                 MeshDef("MeshA", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0])),
                 MeshDef("MeshB", Primitive([0, 0, 0, 2, 0, 0, 0, 1, 0])),
                 MeshDef("MeshC", Primitive([0, 0, 0, 3, 0, 0, 0, 1, 0])),
             ],
-            [
-                Node("Model", children: [1, 2, 3]),
-                Node("A", mesh: 0),
-                Node("B", mesh: 1),
-                Node("C", mesh: 2),
-            ],
+            [Node("Model", children: [1, 2, 3]), Node("A", mesh: 0), Node("B", mesh: 1), Node("C", mesh: 2)],
             [0],
-            [new GltfAnimation("Move",
             [
-                VectorChannel(1, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
-                VectorChannel(2, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
-                VectorChannel(3, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
-            ])]);
+                new GltfAnimation(
+                    "Move",
+                    [
+                        VectorChannel(1, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
+                        VectorChannel(2, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
+                        VectorChannel(3, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
+                    ]
+                ),
+            ]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
@@ -945,22 +1065,23 @@ public sealed class ModelAnimationTests
             Assert.That(partC.Position.GetKeyFrameAnimation(), Is.Not.Null);
             Assert.That(group.Children, Does.Not.Contain(partB));
         });
-        Assert.That(partC.Position.Evaluate(new CompositionContext(MediaTime.FromSeconds(1))),
-            Is.EqualTo(new Vector3(1, 0, 0)));
+        Assert.That(
+            partC.Position.Evaluate(new CompositionContext(MediaTime.FromSeconds(1))),
+            Is.EqualTo(new Vector3(1, 0, 0))
+        );
     }
 
     [Test]
     public void Animation_follows_the_element_start_time()
     {
         string path = Path.Combine(_root, "element.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 20, 0, 0, 0, 20, 20]))],
             [Node("Part", mesh: 0)],
             [0],
-            [new GltfAnimation("Move",
-            [
-                VectorChannel(0, "translation", [0.5f, 1.5f], [0, 0, 0, 2, 0, 0]),
-            ])]);
+            [new GltfAnimation("Move", [VectorChannel(0, "translation", [0.5f, 1.5f], [0, 0, 0, 2, 0, 0])])]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
@@ -978,35 +1099,40 @@ public sealed class ModelAnimationTests
         element.AddObject(model);
         Assert.That(part.Start, Is.EqualTo(MediaTime.FromSeconds(3)));
 
-        using var resource = (Object3D.Resource)part.ToResource(
-            new CompositionContext(MediaTime.FromSeconds(3.5)));
+        using var resource = (Object3D.Resource)part.ToResource(new CompositionContext(MediaTime.FromSeconds(3.5)));
         Matrix4x4 world = resource.GetWorldMatrix();
         Assert.That(Vector3.Distance(world.Translation, new Vector3(0, 0, 0)), Is.LessThan(1e-3f));
-        using var resourceLater = (Object3D.Resource)part.ToResource(
-            new CompositionContext(MediaTime.FromSeconds(4.0)));
-        Assert.That(Vector3.Distance(resourceLater.GetWorldMatrix().Translation, new Vector3(1, 0, 0)),
-            Is.LessThan(1e-3f));
+        using var resourceLater = (Object3D.Resource)
+            part.ToResource(new CompositionContext(MediaTime.FromSeconds(4.0)));
+        Assert.That(
+            Vector3.Distance(resourceLater.GetWorldMatrix().Translation, new Vector3(1, 0, 0)),
+            Is.LessThan(1e-3f)
+        );
     }
 
     [Test]
     public void Save_reopen_and_relink_keep_applied_key_frames()
     {
         string path = Path.Combine(_root, "saved-animation.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0)],
             [0],
             [
-                new GltfAnimation("Move",
-                [
-                    VectorChannel(0, "translation", [0.5f, 1.5f], [0, 0, 0, 2, 0, 0]),
-                    RotationChannel(0, [0.5f, 1.5f],
+                new GltfAnimation(
+                    "Move",
                     [
-                        Quaternion.Identity,
-                        Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2),
-                    ]),
-                ]),
-            ]);
+                        VectorChannel(0, "translation", [0.5f, 1.5f], [0, 0, 0, 2, 0, 0]),
+                        RotationChannel(
+                            0,
+                            [0.5f, 1.5f],
+                            [Quaternion.Identity, Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2)]
+                        ),
+                    ]
+                ),
+            ]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
@@ -1029,10 +1155,14 @@ public sealed class ModelAnimationTests
         {
             Assert.That(restored.Source.Value!.HasUri, Is.True);
             Assert.That(restoredPart.Position.GetKeyFrameAnimation(), Is.Not.Null);
-            Assert.That(restoredPosition.KeyFrames.OfType<KeyFrame<Vector3>>().Select(k => k.Value.Value),
-                Is.EqualTo(positionValues));
-            Assert.That(restoredRotation.KeyFrames.OfType<KeyFrame<Vector3>>().Select(k => k.Value.Value),
-                Is.EqualTo(rotationValues));
+            Assert.That(
+                restoredPosition.KeyFrames.OfType<KeyFrame<Vector3>>().Select(k => k.Value.Value),
+                Is.EqualTo(positionValues)
+            );
+            Assert.That(
+                restoredRotation.KeyFrames.OfType<KeyFrame<Vector3>>().Select(k => k.Value.Value),
+                Is.EqualTo(rotationValues)
+            );
         });
 
         string relinkPath = Path.Combine(_root, "relinked-animation.gltf");
@@ -1047,10 +1177,14 @@ public sealed class ModelAnimationTests
         Assert.Multiple(() =>
         {
             Assert.That(restored.Source.Value!.AnimationNames, Is.EqualTo(new[] { "Move" }));
-            Assert.That(relinkedPosition.KeyFrames.OfType<KeyFrame<Vector3>>().Select(k => k.Value.Value),
-                Is.EqualTo(positionValues));
-            Assert.That(relinkedRotation.KeyFrames.OfType<KeyFrame<Vector3>>().Select(k => k.Value.Value),
-                Is.EqualTo(rotationValues));
+            Assert.That(
+                relinkedPosition.KeyFrames.OfType<KeyFrame<Vector3>>().Select(k => k.Value.Value),
+                Is.EqualTo(positionValues)
+            );
+            Assert.That(
+                relinkedRotation.KeyFrames.OfType<KeyFrame<Vector3>>().Select(k => k.Value.Value),
+                Is.EqualTo(rotationValues)
+            );
             Assert.That(restored.AnimatableAnimationIndices(), Does.Contain(0));
         });
     }
@@ -1059,14 +1193,13 @@ public sealed class ModelAnimationTests
     public void Applying_animation_keeps_a_user_expression_above_key_frames()
     {
         string path = Path.Combine(_root, "expression.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
             [Node("Part", mesh: 0)],
             [0],
-            [new GltfAnimation("Move",
-            [
-                VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 2, 0, 0]),
-            ])]);
+            [new GltfAnimation("Move", [VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 2, 0, 0])])]
+        );
 
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
@@ -1109,7 +1242,8 @@ public sealed class ModelAnimationTests
         Vector3? Translation = null,
         Quaternion? Rotation = null,
         Vector3? Scale = null,
-        float[]? Matrix = null);
+        float[]? Matrix = null
+    );
 
     private static NodeSpec Node(
         string? name,
@@ -1118,35 +1252,46 @@ public sealed class ModelAnimationTests
         float[]? translation = null,
         Quaternion? rotation = null,
         float[]? scale = null,
-        float[]? matrix = null)
-        => new(
+        float[]? matrix = null
+    ) =>
+        new(
             name,
             mesh,
             children,
             translation == null ? null : new Vector3(translation[0], translation[1], translation[2]),
             rotation,
             scale == null ? null : new Vector3(scale[0], scale[1], scale[2]),
-            matrix);
+            matrix
+        );
 
-    private static GltfChannel VectorChannel(int node, string path, float[] times, float[] values)
-        => new(node, path, times, values);
+    private static GltfChannel VectorChannel(int node, string path, float[] times, float[] values) =>
+        new(node, path, times, values);
 
-    private static GltfChannel VectorChannel(int node, string path, float[] times, params Vector3[] values)
-        => new(node, path, times, [.. values.SelectMany(v => new[] { v.X, v.Y, v.Z })]);
+    private static GltfChannel VectorChannel(int node, string path, float[] times, params Vector3[] values) =>
+        new(node, path, times, [.. values.SelectMany(v => new[] { v.X, v.Y, v.Z })]);
 
-    private static GltfChannel RotationChannel(int node, float[] times, params Quaternion[] values)
-        => new(node, "rotation", times, [.. values.SelectMany(q => new[] { q.X, q.Y, q.Z, q.W })]);
+    private static GltfChannel RotationChannel(int node, float[] times, params Quaternion[] values) =>
+        new(node, "rotation", times, [.. values.SelectMany(q => new[] { q.X, q.Y, q.Z, q.W })]);
 
     private sealed record GltfPrimitive(float[] Positions);
+
     private sealed record GltfMeshDef(string? Name, GltfPrimitive[] Primitives);
+
     private sealed record GltfAnimation(string? Name, GltfChannel[] Channels);
+
     private sealed record GltfChannel(int Node, string Path, float[] Times, float[] Values);
 
     private static GltfPrimitive Primitive(float[] positions) => new(positions);
+
     private static GltfMeshDef MeshDef(string? name, params GltfPrimitive[] primitives) => new(name, primitives);
 
     private static void WriteGltf(
-        string path, GltfMeshDef[] meshes, NodeSpec[] nodes, int[] roots, GltfAnimation[]? animations = null)
+        string path,
+        GltfMeshDef[] meshes,
+        NodeSpec[] nodes,
+        int[] roots,
+        GltfAnimation[]? animations = null
+    )
     {
         var buffer = new List<byte>();
         var bufferViews = new JsonArray();
@@ -1154,7 +1299,8 @@ public sealed class ModelAnimationTests
 
         static int Align(List<byte> buffer)
         {
-            while (buffer.Count % 4 != 0) buffer.Add(0);
+            while (buffer.Count % 4 != 0)
+                buffer.Add(0);
             return buffer.Count;
         }
 
@@ -1163,13 +1309,15 @@ public sealed class ModelAnimationTests
             int offset = Align(buffer);
             byte[] bytes = values.SelectMany(BitConverter.GetBytes).ToArray();
             buffer.AddRange(bytes);
-            bufferViews.Add(new JsonObject
-            {
-                ["buffer"] = 0,
-                ["byteOffset"] = offset,
-                ["byteLength"] = bytes.Length,
-                ["target"] = 34962,
-            });
+            bufferViews.Add(
+                new JsonObject
+                {
+                    ["buffer"] = 0,
+                    ["byteOffset"] = offset,
+                    ["byteLength"] = bytes.Length,
+                    ["target"] = 34962,
+                }
+            );
             var accessor = new JsonObject
             {
                 ["bufferView"] = bufferViews.Count - 1,
@@ -1210,18 +1358,21 @@ public sealed class ModelAnimationTests
             var primitives = new JsonArray();
             foreach (GltfPrimitive primitive in meshDef.Primitives)
             {
-                primitives.Add(new JsonObject
-                {
-                    ["attributes"] = new JsonObject
+                primitives.Add(
+                    new JsonObject
                     {
-                        ["POSITION"] = AddAccessor(primitive.Positions, 3, true, "VEC3"),
-                    },
-                    ["mode"] = 4,
-                });
+                        ["attributes"] = new JsonObject
+                        {
+                            ["POSITION"] = AddAccessor(primitive.Positions, 3, true, "VEC3"),
+                        },
+                        ["mode"] = 4,
+                    }
+                );
             }
 
             var mesh = new JsonObject { ["primitives"] = primitives };
-            if (meshDef.Name != null) mesh["name"] = meshDef.Name;
+            if (meshDef.Name != null)
+                mesh["name"] = meshDef.Name;
             gltfMeshes.Add(mesh);
         }
 
@@ -1229,8 +1380,10 @@ public sealed class ModelAnimationTests
         foreach (NodeSpec node in nodes)
         {
             var json = new JsonObject();
-            if (node.Name != null) json["name"] = node.Name;
-            if (node.Mesh != null) json["mesh"] = node.Mesh.Value;
+            if (node.Name != null)
+                json["name"] = node.Name;
+            if (node.Mesh != null)
+                json["mesh"] = node.Mesh.Value;
             if (node.Children != null)
                 json["children"] = new JsonArray([.. node.Children.Select(c => (JsonNode)c)]);
             if (node.Translation != null)
@@ -1264,32 +1417,30 @@ public sealed class ModelAnimationTests
             foreach (GltfChannel channel in animation.Channels)
             {
                 int input = AddAccessor(channel.Times, 1, true, "SCALAR");
-                int output = channel.Path == "rotation"
-                    ? AddAccessor(channel.Values, 4, false, "VEC4")
-                    : AddAccessor(channel.Values, 3, false, "VEC3");
-                samplersJson.Add(new JsonObject
-                {
-                    ["input"] = input,
-                    ["output"] = output,
-                    ["interpolation"] = "LINEAR",
-                });
-                channelsJson.Add(new JsonObject
-                {
-                    ["sampler"] = samplersJson.Count - 1,
-                    ["target"] = new JsonObject
+                int output =
+                    channel.Path == "rotation"
+                        ? AddAccessor(channel.Values, 4, false, "VEC4")
+                        : AddAccessor(channel.Values, 3, false, "VEC3");
+                samplersJson.Add(
+                    new JsonObject
                     {
-                        ["node"] = channel.Node,
-                        ["path"] = channel.Path,
-                    },
-                });
+                        ["input"] = input,
+                        ["output"] = output,
+                        ["interpolation"] = "LINEAR",
+                    }
+                );
+                channelsJson.Add(
+                    new JsonObject
+                    {
+                        ["sampler"] = samplersJson.Count - 1,
+                        ["target"] = new JsonObject { ["node"] = channel.Node, ["path"] = channel.Path },
+                    }
+                );
             }
 
-            var anim = new JsonObject
-            {
-                ["channels"] = channelsJson,
-                ["samplers"] = samplersJson,
-            };
-            if (animation.Name != null) anim["name"] = animation.Name;
+            var anim = new JsonObject { ["channels"] = channelsJson, ["samplers"] = samplersJson };
+            if (animation.Name != null)
+                anim["name"] = animation.Name;
             gltfAnimations.Add(anim);
         }
 
@@ -1297,17 +1448,18 @@ public sealed class ModelAnimationTests
         {
             ["asset"] = new JsonObject { ["version"] = "2.0" },
             ["scene"] = 0,
-            ["scenes"] = new JsonArray(new JsonObject
-            {
-                ["nodes"] = new JsonArray([.. roots.Select(r => (JsonNode)r)]),
-            }),
+            ["scenes"] = new JsonArray(
+                new JsonObject { ["nodes"] = new JsonArray([.. roots.Select(r => (JsonNode)r)]) }
+            ),
             ["nodes"] = gltfNodes,
             ["meshes"] = gltfMeshes,
-            ["buffers"] = new JsonArray(new JsonObject
-            {
-                ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer.ToArray()),
-                ["byteLength"] = buffer.Count,
-            }),
+            ["buffers"] = new JsonArray(
+                new JsonObject
+                {
+                    ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer.ToArray()),
+                    ["byteLength"] = buffer.Count,
+                }
+            ),
             ["bufferViews"] = bufferViews,
             ["accessors"] = accessors,
         };
@@ -1325,11 +1477,20 @@ public sealed class ModelAnimationTests
         {
             nodes =
             [
-                Node("Root", children: [1], translation: [2, 3, 4],
+                Node(
+                    "Root",
+                    children: [1],
+                    translation: [2, 3, 4],
                     rotation: Quaternion.CreateFromYawPitchRoll(Degrees(25), Degrees(-15), Degrees(40)),
-                    scale: [2, 1.5f, 1]),
-                Node("Middle", children: [2], translation: [-1, 2, 0.5f],
-                    rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitX, Degrees(30)), scale: [1, 2, 3]),
+                    scale: [2, 1.5f, 1]
+                ),
+                Node(
+                    "Middle",
+                    children: [2],
+                    translation: [-1, 2, 0.5f],
+                    rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitX, Degrees(30)),
+                    scale: [1, 2, 3]
+                ),
                 Node("Tip", mesh: 0, translation: [0.5f, -1, 2], scale: [2, 2, 2]),
             ];
             meshes = [MeshDef("TipMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 1]))];
@@ -1338,21 +1499,43 @@ public sealed class ModelAnimationTests
         {
             nodes =
             [
-                Node("MirrorRoot", children: [1, 2], translation: [1, 2, 3],
+                Node(
+                    "MirrorRoot",
+                    children: [1, 2],
+                    translation: [1, 2, 3],
                     rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Degrees(60)),
-                    scale: [-1, 1, 1]),
-                Node("MirrorChild", mesh: 0, children: [3], translation: [2, -1, 0.5f],
+                    scale: [-1, 1, 1]
+                ),
+                Node(
+                    "MirrorChild",
+                    mesh: 0,
+                    children: [3],
+                    translation: [2, -1, 0.5f],
                     rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitY, Degrees(30)),
-                    scale: [1, 2, 1]),
-                Node("DoubleNegative", mesh: 1, children: [4], translation: [-1, 0, 2],
+                    scale: [1, 2, 1]
+                ),
+                Node(
+                    "DoubleNegative",
+                    mesh: 1,
+                    children: [4],
+                    translation: [-1, 0, 2],
                     rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitX, Degrees(20)),
-                    scale: [-1, -1, 1]),
-                Node("InnerMirror", mesh: 2, translation: [0, 1, -0.5f],
+                    scale: [-1, -1, 1]
+                ),
+                Node(
+                    "InnerMirror",
+                    mesh: 2,
+                    translation: [0, 1, -0.5f],
                     rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Degrees(90)),
-                    scale: [-1, 2, 1]),
-                Node("DoubleChild", mesh: 3, translation: [0.5f, 0, 1],
+                    scale: [-1, 2, 1]
+                ),
+                Node(
+                    "DoubleChild",
+                    mesh: 3,
+                    translation: [0.5f, 0, 1],
                     rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitX, Degrees(-45)),
-                    scale: [2, -1, 1]),
+                    scale: [2, -1, 1]
+                ),
             ];
             meshes =
             [
@@ -1371,8 +1554,9 @@ public sealed class ModelAnimationTests
             Quaternion r = node.Rotation ?? Quaternion.Identity;
             Vector3 s = node.Scale ?? Vector3.One;
             channels.Add(VectorChannel(i, "translation", [0f, 1f], [t.X, t.Y, t.Z, t.X + 1, t.Y, t.Z]));
-            Quaternion r2 = Quaternion.Normalize(Quaternion.Concatenate(
-                r, Quaternion.CreateFromAxisAngle(Vector3.UnitY, Degrees(15))));
+            Quaternion r2 = Quaternion.Normalize(
+                Quaternion.Concatenate(r, Quaternion.CreateFromAxisAngle(Vector3.UnitY, Degrees(15)))
+            );
             channels.Add(RotationChannel(i, [0f, 1f], r, r2));
             channels.Add(VectorChannel(i, "scale", [0f, 1f], [s.X, s.Y, s.Z, s.X * 1.5f, s.Y * 1.5f, s.Z * 1.5f]));
         }
@@ -1385,16 +1569,42 @@ public sealed class ModelAnimationTests
     {
         NodeSpec[] nodes =
         [
-            Node("Root", children: [1, 2], translation: [1, 2, 3],
-                rotation: Quaternion.CreateFromYawPitchRoll(Degrees(30), Degrees(15), Degrees(45))),
-            Node("Mirror", mesh: 0, children: [3], translation: [2, -1, 0.5f],
-                rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Degrees(60)), scale: [-1, 1, 1]),
-            Node("DoubleNegative", mesh: 1, children: [4], translation: [-1, 2, 1],
-                rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitX, Degrees(20)), scale: [-1, -1, 1]),
-            Node("MirrorChild", mesh: 2, translation: [0.5f, 1, 0],
-                rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitY, Degrees(-30)), scale: [1, 2, 1]),
-            Node("DoubleChild", mesh: 3, translation: [0, 0, 0.5f],
-                rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Degrees(90)), scale: [2, 1, 1]),
+            Node(
+                "Root",
+                children: [1, 2],
+                translation: [1, 2, 3],
+                rotation: Quaternion.CreateFromYawPitchRoll(Degrees(30), Degrees(15), Degrees(45))
+            ),
+            Node(
+                "Mirror",
+                mesh: 0,
+                children: [3],
+                translation: [2, -1, 0.5f],
+                rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Degrees(60)),
+                scale: [-1, 1, 1]
+            ),
+            Node(
+                "DoubleNegative",
+                mesh: 1,
+                children: [4],
+                translation: [-1, 2, 1],
+                rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitX, Degrees(20)),
+                scale: [-1, -1, 1]
+            ),
+            Node(
+                "MirrorChild",
+                mesh: 2,
+                translation: [0.5f, 1, 0],
+                rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitY, Degrees(-30)),
+                scale: [1, 2, 1]
+            ),
+            Node(
+                "DoubleChild",
+                mesh: 3,
+                translation: [0, 0, 0.5f],
+                rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Degrees(90)),
+                scale: [2, 1, 1]
+            ),
         ];
         GltfMeshDef[] meshes =
         [
@@ -1403,24 +1613,32 @@ public sealed class ModelAnimationTests
             MeshDef("MirrorChildMesh", Primitive([0, 0, 0, 0.25f, 0, 0, 0, 0.25f, 0.5f])),
             MeshDef("DoubleChildMesh", Primitive([0, 0, 0, 0.75f, 0, 0, 0, 0.75f, 0.25f])),
         ];
-        GltfAnimation animation = new("Move",
-        [
-            VectorChannel(0, "translation", [0.5f, 2.0f], [1, 2, 3, 3, 4, 5]),
-            RotationChannel(1, [0.5f, 2.0f],
+        GltfAnimation animation = new(
+            "Move",
             [
-                Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Degrees(60)),
-                Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Degrees(135)),
-            ]),
-            VectorChannel(2, "translation", [0.5f, 2.0f], [-1, 2, 1, 0, 2, 1]),
-            VectorChannel(2, "scale", [0.5f, 2.0f], [-1, -1, 1, -2, -1, 1]),
-            VectorChannel(3, "translation", [0.5f, 2.0f], [0.5f, 1, 0, 1.5f, 1, 0]),
-            RotationChannel(3, [0.5f, 2.0f],
-            [
-                Quaternion.CreateFromAxisAngle(Vector3.UnitY, Degrees(-30)),
-                Quaternion.CreateFromAxisAngle(Vector3.UnitY, Degrees(30)),
-            ]),
-            VectorChannel(4, "translation", [0.5f, 2.0f], [0, 0, 0.5f, 1, 0.5f, 0.5f]),
-        ]);
+                VectorChannel(0, "translation", [0.5f, 2.0f], [1, 2, 3, 3, 4, 5]),
+                RotationChannel(
+                    1,
+                    [0.5f, 2.0f],
+                    [
+                        Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Degrees(60)),
+                        Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Degrees(135)),
+                    ]
+                ),
+                VectorChannel(2, "translation", [0.5f, 2.0f], [-1, 2, 1, 0, 2, 1]),
+                VectorChannel(2, "scale", [0.5f, 2.0f], [-1, -1, 1, -2, -1, 1]),
+                VectorChannel(3, "translation", [0.5f, 2.0f], [0.5f, 1, 0, 1.5f, 1, 0]),
+                RotationChannel(
+                    3,
+                    [0.5f, 2.0f],
+                    [
+                        Quaternion.CreateFromAxisAngle(Vector3.UnitY, Degrees(-30)),
+                        Quaternion.CreateFromAxisAngle(Vector3.UnitY, Degrees(30)),
+                    ]
+                ),
+                VectorChannel(4, "translation", [0.5f, 2.0f], [0, 0, 0.5f, 1, 0.5f, 0.5f]),
+            ]
+        );
         string path = Path.Combine(_root, "main.gltf");
         WriteGltf(path, meshes, nodes, [0], [animation]);
         expected = (sourceMeshIndex, time) => ExpectedGltfMeshVertices(nodes, meshes, animation, sourceMeshIndex, time);
@@ -1428,7 +1646,12 @@ public sealed class ModelAnimationTests
     }
 
     private static Vector3[] ExpectedGltfMeshVertices(
-        NodeSpec[] nodes, GltfMeshDef[] meshes, GltfAnimation animation, int sourceMeshIndex, double time)
+        NodeSpec[] nodes,
+        GltfMeshDef[] meshes,
+        GltfAnimation animation,
+        int sourceMeshIndex,
+        double time
+    )
     {
         var results = new List<Vector3[]>();
         Visit(0, Matrix4x4.Identity);
@@ -1446,7 +1669,8 @@ public sealed class ModelAnimationTests
             if (FindVectorChannel(animation, nodeIndex, "scale") is { } sc)
                 scale = SampleVectorChannel(sc, time);
 
-            Matrix4x4 local = Matrix4x4.CreateScale(scale)
+            Matrix4x4 local =
+                Matrix4x4.CreateScale(scale)
                 * Matrix4x4.CreateFromQuaternion(rotation)
                 * Matrix4x4.CreateTranslation(translation);
             Matrix4x4 world = local * parentWorld;
@@ -1470,11 +1694,11 @@ public sealed class ModelAnimationTests
         return results[sourceMeshIndex];
     }
 
-    private static GltfChannel? FindVectorChannel(GltfAnimation animation, int node, string path)
-        => animation.Channels.FirstOrDefault(c => c.Node == node && c.Path == path);
+    private static GltfChannel? FindVectorChannel(GltfAnimation animation, int node, string path) =>
+        animation.Channels.FirstOrDefault(c => c.Node == node && c.Path == path);
 
-    private static GltfChannel? FindRotationChannel(GltfAnimation animation, int node)
-        => animation.Channels.FirstOrDefault(c => c.Node == node && c.Path == "rotation");
+    private static GltfChannel? FindRotationChannel(GltfAnimation animation, int node) =>
+        animation.Channels.FirstOrDefault(c => c.Node == node && c.Path == "rotation");
 
     private static Vector3 SampleVectorChannel(GltfChannel channel, double time)
     {
@@ -1488,8 +1712,10 @@ public sealed class ModelAnimationTests
         while (high - low > 1)
         {
             int middle = (low + high) / 2;
-            if (channel.Times[middle] <= time) low = middle;
-            else high = middle;
+            if (channel.Times[middle] <= time)
+                low = middle;
+            else
+                high = middle;
         }
 
         float fraction = (float)((time - channel.Times[low]) / (channel.Times[high] - channel.Times[low]));
@@ -1510,20 +1736,23 @@ public sealed class ModelAnimationTests
         while (high - low > 1)
         {
             int middle = (low + high) / 2;
-            if (channel.Times[middle] <= time) low = middle;
-            else high = middle;
+            if (channel.Times[middle] <= time)
+                low = middle;
+            else
+                high = middle;
         }
 
         float fraction = (float)((time - channel.Times[low]) / (channel.Times[high] - channel.Times[low]));
         return IndependentSlerp(ReadQuaternion(channel.Values, low), ReadQuaternion(channel.Values, high), fraction);
     }
 
-    private static Vector3 ReadVector(float[] values, int index)
-        => new(values[index * 3], values[index * 3 + 1], values[index * 3 + 2]);
+    private static Vector3 ReadVector(float[] values, int index) =>
+        new(values[index * 3], values[index * 3 + 1], values[index * 3 + 2]);
 
-    private static Quaternion ReadQuaternion(float[] values, int index)
-        => Quaternion.Normalize(new Quaternion(
-            values[index * 4], values[index * 4 + 1], values[index * 4 + 2], values[index * 4 + 3]));
+    private static Quaternion ReadQuaternion(float[] values, int index) =>
+        Quaternion.Normalize(
+            new Quaternion(values[index * 4], values[index * 4 + 1], values[index * 4 + 2], values[index * 4 + 3])
+        );
 
     private static float[] Repeat(float x, float y, float z, int count)
     {
@@ -1557,7 +1786,9 @@ public sealed class ModelAnimationTests
         string path = Path.Combine(_root, "animated-pivot.fbx");
         long K = KTimePerSecond;
         long half = K * 2;
-        File.WriteAllText(path, $$"""
+        File.WriteAllText(
+            path,
+            $$"""
             ; FBX 7.4.0 project file
             FBXHeaderExtension:  {
             	FBXHeaderVersion: 1003
@@ -1791,7 +2022,8 @@ public sealed class ModelAnimationTests
             	C: "OP",900012,2000, "Lcl Rotation"
             	C: "OP",900022,2000, "Lcl Scaling"
             }
-            """);
+            """
+        );
         return path;
     }
 
@@ -1811,7 +2043,8 @@ public sealed class ModelAnimationTests
         Matrix4x4 scalingPivot = Matrix4x4.CreateTranslation(1, 0, 1);
         Matrix4x4 scaling = Matrix4x4.CreateScale(scale);
         Matrix4x4 scalingPivotInverse = Matrix4x4.CreateTranslation(-1, 0, -1);
-        Matrix4x4 pivoted = scalingPivotInverse
+        Matrix4x4 pivoted =
+            scalingPivotInverse
             * scaling
             * scalingPivot
             * scalingOffset
@@ -1825,9 +2058,7 @@ public sealed class ModelAnimationTests
         Matrix4x4 up = Matrix4x4.Identity;
         Matrix4x4 toBeutl = Matrix4x4.CreateScale(1, -1, -1);
         Matrix4x4 world = (meshIndex == 0 ? pivoted : child * pivoted) * up * toBeutl;
-        float[] raw = meshIndex == 0
-            ? [0, 0, 0, 1, 0, 0, 0, 1, 1]
-            : [0, 0, 0, 2, 0, 0, 0, 3, 1];
+        float[] raw = meshIndex == 0 ? [0, 0, 0, 1, 0, 0, 0, 1, 1] : [0, 0, 0, 2, 0, 0, 0, 3, 1];
         var result = new Vector3[raw.Length / 3];
         for (int i = 0; i < result.Length; i++)
             result[i] = Vector3.Transform(new Vector3(raw[i * 3], raw[i * 3 + 1], raw[i * 3 + 2]), world);
@@ -1840,7 +2071,10 @@ public sealed class ModelAnimationTests
         var result = new Dictionary<int, Vector3[]>();
         var lists = new Dictionary<int, List<Vector3>>();
         Matrix4x4 modelWorld = Object3D.ComposeMatrix(
-            model.Position.Evaluate(context), model.Rotation.Evaluate(context), model.Scale.Evaluate(context));
+            model.Position.Evaluate(context),
+            model.Rotation.Evaluate(context),
+            model.Scale.Evaluate(context)
+        );
         foreach (Object3D child in model.Children)
             Visit(child, modelWorld);
         foreach (var pair in lists)
@@ -1850,7 +2084,10 @@ public sealed class ModelAnimationTests
         void Visit(Object3D obj, Matrix4x4 parentWorld)
         {
             Matrix4x4 local = Object3D.ComposeMatrix(
-                obj.Position.Evaluate(context), obj.Rotation.Evaluate(context), obj.Scale.Evaluate(context));
+                obj.Position.Evaluate(context),
+                obj.Rotation.Evaluate(context),
+                obj.Scale.Evaluate(context)
+            );
             Matrix4x4 world = local * parentWorld;
             if (obj is MeshObject3D meshObject && meshObject.Mesh.Value is ModelMesh mesh)
             {
@@ -1900,8 +2137,10 @@ public sealed class ModelAnimationTests
         while (high - low > 1)
         {
             int middle = (low + high) / 2;
-            if (times[middle] <= time) low = middle;
-            else high = middle;
+            if (times[middle] <= time)
+                low = middle;
+            else
+                high = middle;
         }
 
         float fraction = (float)((time - times[low]) / (times[high] - times[low]));
@@ -1922,8 +2161,10 @@ public sealed class ModelAnimationTests
         while (high - low > 1)
         {
             int middle = (low + high) / 2;
-            if (times[middle] <= time) low = middle;
-            else high = middle;
+            if (times[middle] <= time)
+                low = middle;
+            else
+                high = middle;
         }
 
         float fraction = (float)((time - times[low]) / (times[high] - times[low]));
@@ -1945,18 +2186,24 @@ public sealed class ModelAnimationTests
         double theta = Math.Acos(dot);
         double sin = Math.Sin(theta);
         if (sin < 1e-7)
-            return Quaternion.Normalize(new Quaternion(
-                (float)(a.X + (b.X - a.X) * t),
-                (float)(a.Y + (b.Y - a.Y) * t),
-                (float)(a.Z + (b.Z - a.Z) * t),
-                (float)(a.W + (b.W - a.W) * t)));
+            return Quaternion.Normalize(
+                new Quaternion(
+                    (float)(a.X + (b.X - a.X) * t),
+                    (float)(a.Y + (b.Y - a.Y) * t),
+                    (float)(a.Z + (b.Z - a.Z) * t),
+                    (float)(a.W + (b.W - a.W) * t)
+                )
+            );
         double wa = Math.Sin((1 - t) * theta) / sin;
         double wb = Math.Sin(t * theta) / sin;
-        return Quaternion.Normalize(new Quaternion(
-            (float)(a.X * wa + b.X * wb),
-            (float)(a.Y * wa + b.Y * wb),
-            (float)(a.Z * wa + b.Z * wb),
-            (float)(a.W * wa + b.W * wb)));
+        return Quaternion.Normalize(
+            new Quaternion(
+                (float)(a.X * wa + b.X * wb),
+                (float)(a.Y * wa + b.Y * wb),
+                (float)(a.Z * wa + b.Z * wb),
+                (float)(a.W * wa + b.W * wb)
+            )
+        );
     }
 
     private static Vector3 EvaluateVectorTrack(ImmutableArray<ModelAnimationKey> track, double time)
@@ -1979,8 +2226,8 @@ public sealed class ModelAnimationTests
         return track[^1].Value;
     }
 
-    private static Quaternion EvaluateRotationTrack(ImmutableArray<ModelAnimationKey> track, double time)
-        => EulerToQuaternion(EvaluateVectorTrack(track, time));
+    private static Quaternion EvaluateRotationTrack(ImmutableArray<ModelAnimationKey> track, double time) =>
+        EulerToQuaternion(EvaluateVectorTrack(track, time));
 
     private static void AssertTimes(ImmutableArray<ModelAnimationKey> track, params double[] expected)
     {
@@ -1989,19 +2236,23 @@ public sealed class ModelAnimationTests
             Assert.That(track[i].Time, Is.EqualTo(expected[i]).Within(1e-5), $"key {i} time");
     }
 
-    private static Quaternion EulerToQuaternion(Vector3 euler)
-        => Quaternion.Normalize(Quaternion.CreateFromYawPitchRoll(
-            Degrees(euler.Y), Degrees(euler.X), Degrees(euler.Z)));
+    private static Quaternion EulerToQuaternion(Vector3 euler) =>
+        Quaternion.Normalize(Quaternion.CreateFromYawPitchRoll(Degrees(euler.Y), Degrees(euler.X), Degrees(euler.Z)));
 
-    private static Quaternion ConjugateToBeutl(Quaternion q)
-        => new(q.X, -q.Y, -q.Z, q.W);
+    private static Quaternion ConjugateToBeutl(Quaternion q) => new(q.X, -q.Y, -q.Z, q.W);
 
     private static float Degrees(float degrees) => degrees * MathF.PI / 180f;
 
     private static float AngleDegrees(Quaternion a, Quaternion b)
     {
-        double ax = a.X, ay = a.Y, az = a.Z, aw = a.W;
-        double bx = b.X, by = b.Y, bz = b.Z, bw = b.W;
+        double ax = a.X,
+            ay = a.Y,
+            az = a.Z,
+            aw = a.W;
+        double bx = b.X,
+            by = b.Y,
+            bz = b.Z,
+            bw = b.W;
         double al = Math.Sqrt(ax * ax + ay * ay + az * az + aw * aw);
         double bl = Math.Sqrt(bx * bx + by * by + bz * bz + bw * bw);
         if (al == 0 || bl == 0)

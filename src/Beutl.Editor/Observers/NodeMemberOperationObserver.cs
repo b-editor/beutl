@@ -28,7 +28,8 @@ public sealed class NodeMemberOperationObserver : IOperationObserver
         INodeMember nodeMember,
         OperationSequenceGenerator sequenceNumberGenerator,
         string propertyPath = "",
-        HashSet<string>? propertyPathsToTrack = null)
+        HashSet<string>? propertyPathsToTrack = null
+    )
     {
         _nodeMember = nodeMember;
         _sequenceNumberGenerator = sequenceNumberGenerator;
@@ -40,35 +41,42 @@ public sealed class NodeMemberOperationObserver : IOperationObserver
             _subscription = _operations.Subscribe(observer);
         }
 
-        HashSet<string>? propertiesToTrack =
-            OperationObserverHelpers.GetTrackedChildNames(_propertyPathsToTrack, _propertyPath);
+        HashSet<string>? propertiesToTrack = OperationObserverHelpers.GetTrackedChildNames(
+            _propertyPathsToTrack,
+            _propertyPath
+        );
 
         if (propertiesToTrack?.Contains("Property") != false)
         {
             RecreateChildObserver(_nodeMember.Property?.GetValue());
-            _nodeMember.Property?.GetObservable()
+            _nodeMember
+                .Property?.GetObservable()
                 .CombineWithPrevious()
                 .Skip(1)
                 .Subscribe(t => OnChanged(t.OldValue, t.NewValue))
                 .DisposeWith(_subscriptionToProperty);
         }
 
-        if (_nodeMember.Property is IAnimatablePropertyAdapter animatablePropertyAdapter &&
-            propertiesToTrack?.Contains("Animation") != false)
+        if (
+            _nodeMember.Property is IAnimatablePropertyAdapter animatablePropertyAdapter
+            && propertiesToTrack?.Contains("Animation") != false
+        )
         {
             RecreateAnimationObserver(animatablePropertyAdapter.Animation);
-            animatablePropertyAdapter.ObserveAnimation
-                .CombineWithPrevious()
+            animatablePropertyAdapter
+                .ObserveAnimation.CombineWithPrevious()
                 .Skip(1)
                 .Subscribe(t => OnAnimationChanged(t.OldValue, t.NewValue))
                 .DisposeWith(_subscriptionToProperty);
         }
 
-        if (_nodeMember.Property is IExpressionPropertyAdapter expressionPropertyAdapter &&
-            propertiesToTrack?.Contains("Expression") != false)
+        if (
+            _nodeMember.Property is IExpressionPropertyAdapter expressionPropertyAdapter
+            && propertiesToTrack?.Contains("Expression") != false
+        )
         {
-            expressionPropertyAdapter.ObserveExpression
-                .CombineWithPrevious()
+            expressionPropertyAdapter
+                .ObserveExpression.CombineWithPrevious()
                 .Skip(1)
                 .Subscribe(OnExpressionChanged)
                 .DisposeWith(_subscriptionToProperty);
@@ -77,13 +85,18 @@ public sealed class NodeMemberOperationObserver : IOperationObserver
 
     private void OnExpressionChanged((IExpression? OldValue, IExpression? NewValue) t)
     {
-        if (PublishingSuppression.IsSuppressed) return;
+        if (PublishingSuppression.IsSuppressed)
+            return;
 
-        var operation =
-            new UpdateNodeMemberOperation(_nodeMember,
-                OperationObserverHelpers.AppendPath(_propertyPath, "Expression"), t.NewValue,
-                t.OldValue)
-            { SequenceNumber = _sequenceNumberGenerator.GetNext() };
+        var operation = new UpdateNodeMemberOperation(
+            _nodeMember,
+            OperationObserverHelpers.AppendPath(_propertyPath, "Expression"),
+            t.NewValue,
+            t.OldValue
+        )
+        {
+            SequenceNumber = _sequenceNumberGenerator.GetNext(),
+        };
         _operations.OnNext(operation);
     }
 
@@ -104,20 +117,21 @@ public sealed class NodeMemberOperationObserver : IOperationObserver
                 animObject,
                 _sequenceNumberGenerator,
                 GetAnimationPath(),
-                _propertyPathsToTrack);
+                _propertyPathsToTrack
+            );
         }
     }
 
     private void OnAnimationChanged(IKeyFrameAnimation? oldAnimation, IKeyFrameAnimation? newAnimation)
     {
-        if (PublishingSuppression.IsSuppressed) return;
+        if (PublishingSuppression.IsSuppressed)
+            return;
 
         RecreateAnimationObserver(newAnimation);
 
-        var operation = new UpdateNodeMemberOperation(
-            _nodeMember, GetAnimationPath(), newAnimation, oldAnimation)
+        var operation = new UpdateNodeMemberOperation(_nodeMember, GetAnimationPath(), newAnimation, oldAnimation)
         {
-            SequenceNumber = _sequenceNumberGenerator.GetNext()
+            SequenceNumber = _sequenceNumberGenerator.GetNext(),
         };
         _operations.OnNext(operation);
     }
@@ -145,21 +159,26 @@ public sealed class NodeMemberOperationObserver : IOperationObserver
                     coreObject,
                     _sequenceNumberGenerator,
                     OperationObserverHelpers.AppendPath(_propertyPath, "Property"),
-                    _propertyPathsToTrack);
+                    _propertyPathsToTrack
+                );
                 break;
             case IList list:
                 _valueObserver = OperationObserverHelpers.CreateCollectionObserver(
-                    _operations, list, _nodeMember,
+                    _operations,
+                    list,
+                    _nodeMember,
                     OperationObserverHelpers.AppendPath(_propertyPath, "Property"),
                     _sequenceNumberGenerator,
-                    _propertyPathsToTrack);
+                    _propertyPathsToTrack
+                );
                 break;
         }
     }
 
     private void OnChanged(object? oldValue, object? newValue)
     {
-        if (PublishingSuppression.IsSuppressed) return;
+        if (PublishingSuppression.IsSuppressed)
+            return;
 
         RecreateChildObserver(newValue);
 
@@ -172,7 +191,7 @@ public sealed class NodeMemberOperationObserver : IOperationObserver
 
         var operation = new UpdateNodeMemberOperation(_nodeMember, fullPath, newValue, oldValue)
         {
-            SequenceNumber = _sequenceNumberGenerator.GetNext()
+            SequenceNumber = _sequenceNumberGenerator.GetNext(),
         };
         _operations.OnNext(operation);
     }

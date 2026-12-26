@@ -54,8 +54,7 @@ public class ParticleRenderNodeScaleTests
         emitter.MaxParticles.Value = 1;
         emitter.Speed.Value = 0;
         emitter.Gravity.Value = 0;
-        return (ParticleEmitter.Resource)emitter.ToResource(
-            new CompositionContext(MediaTime.FromSeconds(1)));
+        return (ParticleEmitter.Resource)emitter.ToResource(new CompositionContext(MediaTime.FromSeconds(1)));
     }
 
     [TestCase(1.0f)]
@@ -63,41 +62,66 @@ public class ParticleRenderNodeScaleTests
     public void MaterializedOutput_IsTaggedAtOutputScale_ConcreteNotUnbounded(float outputScale)
     {
         using ParticleEmitter.Resource resource = BuildResourceWithAliveParticles();
-        Assert.That(resource.GetAliveParticles().Length, Is.GreaterThanOrEqualTo(1),
-            "precondition: at least one alive particle is required for recording to emit a fragment");
+        Assert.That(
+            resource.GetAliveParticles().Length,
+            Is.GreaterThanOrEqualTo(1),
+            "precondition: at least one alive particle is required for recording to emit a fragment"
+        );
 
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             new ParticleRenderNode(resource),
-            ScaleRecordingTestHelper.Materialize());
+            ScaleRecordingTestHelper.Materialize()
+        );
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.Measure(pipeline, outputScale);
 
-        Assert.That(measurement.HasFragments, Is.True,
-            "ParticleRenderNode emitted no fragment despite alive particles");
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(outputScale).Within(1e-4),
-            $"the materialized particle composite was not tagged At(w) with w == s_out ({outputScale})");
-        Assert.That(measurement.EffectiveScale.IsUnbounded, Is.False,
-            "a materialized particle composite was reported as re-rasterizable vector (Unbounded)");
+        Assert.That(
+            measurement.HasFragments,
+            Is.True,
+            "ParticleRenderNode emitted no fragment despite alive particles"
+        );
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(outputScale).Within(1e-4),
+            $"the materialized particle composite was not tagged At(w) with w == s_out ({outputScale})"
+        );
+        Assert.That(
+            measurement.EffectiveScale.IsUnbounded,
+            Is.False,
+            "a materialized particle composite was reported as re-rasterizable vector (Unbounded)"
+        );
     }
 
     [Test]
     public void MaterializedOutput_WhenParticleDrawableBufferClamps_TagsActualDensity()
     {
         using ParticleEmitter.Resource resource = BuildResourceWithLargeParticleDrawable();
-        Assert.That(resource.GetAliveParticles().Length, Is.GreaterThanOrEqualTo(1),
-            "precondition: at least one alive particle is required for recording to emit a fragment");
+        Assert.That(
+            resource.GetAliveParticles().Length,
+            Is.GreaterThanOrEqualTo(1),
+            "precondition: at least one alive particle is required for recording to emit a fragment"
+        );
 
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             new ParticleRenderNode(resource),
-            ScaleRecordingTestHelper.Materialize());
+            ScaleRecordingTestHelper.Materialize()
+        );
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.Measure(pipeline, outputScale: 8);
 
-        Assert.That(measurement.HasFragments, Is.True,
-            "ParticleRenderNode emitted no fragment despite alive particles");
+        Assert.That(
+            measurement.HasFragments,
+            Is.True,
+            "ParticleRenderNode emitted no fragment despite alive particles"
+        );
         Assert.That(measurement.EffectiveScale.IsUnbounded, Is.False);
-        Assert.That(measurement.EffectiveScale.Value, Is.LessThan(8),
-            "the materialized particle output must report the clamped buffer density, not the nominal output scale");
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(
-            BufferDimensionBudget.EngineCeiling.ClampWorkingScale(new Rect(0, 0, 4000, 10), 8)).Within(1e-3));
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.LessThan(8),
+            "the materialized particle output must report the clamped buffer density, not the nominal output scale"
+        );
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(BufferDimensionBudget.EngineCeiling.ClampWorkingScale(new Rect(0, 0, 4000, 10), 8)).Within(1e-3)
+        );
     }
 
     [Test]
@@ -107,7 +131,8 @@ public class ParticleRenderNodeScaleTests
         Assert.That(resource.GetAliveParticles().Length, Is.GreaterThanOrEqualTo(1));
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             new ParticleRenderNode(resource),
-            ScaleRecordingTestHelper.Materialize());
+            ScaleRecordingTestHelper.Materialize()
+        );
 
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.Measure(pipeline, outputScale: 1);
 

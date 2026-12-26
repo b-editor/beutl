@@ -22,19 +22,41 @@ public sealed class ApplyEditResponseSizeTests
     // The members of the full response a small edit has always returned.
     private static readonly string[] s_fullMembers =
     [
-        "valid", "operations", "changeCount", "validationStatuses", "validationCount",
-        "createdIds", "createdIdCount", "changes", "validation", "appliedChangeSet",
+        "valid",
+        "operations",
+        "changeCount",
+        "validationStatuses",
+        "validationCount",
+        "createdIds",
+        "createdIdCount",
+        "changes",
+        "validation",
+        "appliedChangeSet",
     ];
 
     private static readonly string[] s_quietMembers =
     [
-        "valid", "operations", "changeCount", "validationStatuses", "validationCount", "createdIds", "createdIdCount",
+        "valid",
+        "operations",
+        "changeCount",
+        "validationStatuses",
+        "validationCount",
+        "createdIds",
+        "createdIdCount",
     ];
 
     private static readonly string[] s_summaryMembers =
     [
-        "valid", "operations", "changeCount", "validationStatuses", "validationCount",
-        "createdIds", "createdIdCount", "warnings", "firstChanges", "hint",
+        "valid",
+        "operations",
+        "changeCount",
+        "validationStatuses",
+        "validationCount",
+        "createdIds",
+        "createdIdCount",
+        "warnings",
+        "firstChanges",
+        "hint",
     ];
 
     [Test]
@@ -43,8 +65,9 @@ public sealed class ApplyEditResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        (JsonObject response, int length) = Read(session.CreateEditTools().ApplyEdit(
-            patch: InsertPatch(1), schemaVersion: SchemaVersion.Current));
+        (JsonObject response, int length) = Read(
+            session.CreateEditTools().ApplyEdit(patch: InsertPatch(1), schemaVersion: SchemaVersion.Current)
+        );
 
         Assert.Multiple(() =>
         {
@@ -53,7 +76,10 @@ public sealed class ApplyEditResponseSizeTests
             Assert.That(response["appliedChangeSet"]!.AsArray(), Has.Count.EqualTo(1));
             Assert.That(response["validation"]!.AsArray(), Is.Not.Empty);
             // Every Id the edit created, nested brushes and transforms included, as it has always listed them.
-            Assert.That(response["createdIds"]!.AsArray(), Has.Count.EqualTo(response["createdIdCount"]!.GetValue<int>()));
+            Assert.That(
+                response["createdIds"]!.AsArray(),
+                Has.Count.EqualTo(response["createdIdCount"]!.GetValue<int>())
+            );
             Assert.That(length, Is.LessThan(EditTools.SummaryThresholdCharacters));
         });
     }
@@ -64,18 +90,22 @@ public sealed class ApplyEditResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
-        Assert.That(tools.ApplyEdit(patch: InsertPatch(30), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess, Is.True);
+        Assert.That(
+            tools.ApplyEdit(patch: InsertPatch(30), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess,
+            Is.True
+        );
 
-        (JsonObject response, _) = Read(tools.ApplyEdit(
-            patch: new JsonObject
-            {
-                ["Elements"] = new JsonArray(new JsonObject
+        (JsonObject response, _) = Read(
+            tools.ApplyEdit(
+                patch: new JsonObject
                 {
-                    ["Id"] = scene.Children[4].Id.Value.ToString(),
-                    ["Name"] = "Renamed",
-                })
-            },
-            schemaVersion: SchemaVersion.Current));
+                    ["Elements"] = new JsonArray(
+                        new JsonObject { ["Id"] = scene.Children[4].Id.Value.ToString(), ["Name"] = "Renamed" }
+                    ),
+                },
+                schemaVersion: SchemaVersion.Current
+            )
+        );
 
         Assert.That(response.Select(pair => pair.Key), Is.EquivalentTo(s_fullMembers));
     }
@@ -86,8 +116,9 @@ public sealed class ApplyEditResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        (JsonObject response, int length) = Read(session.CreateEditTools().ApplyEdit(
-            patch: InsertPatch(10), schemaVersion: SchemaVersion.Current));
+        (JsonObject response, int length) = Read(
+            session.CreateEditTools().ApplyEdit(patch: InsertPatch(10), schemaVersion: SchemaVersion.Current)
+        );
 
         JsonArray createdIds = response["createdIds"]!.AsArray();
         JsonArray firstChanges = response["firstChanges"]!.AsArray();
@@ -101,21 +132,38 @@ public sealed class ApplyEditResponseSizeTests
             Assert.That(scene.Children, Has.Count.EqualTo(10));
 
             // The Elements the edit inserted, by name; what is nested in them is only counted.
-            Assert.That(createdIds.Select(item => item!["name"]!.GetValue<string>()),
-                Is.EquivalentTo(Enumerable.Range(0, 10).Select(index => $"Shot {index:00} card")));
-            Assert.That(createdIds.Select(item => item!["id"]!.GetValue<string>()),
-                Is.EquivalentTo(scene.Children.Select(element => element.Id.Value.ToString())));
-            Assert.That(createdIds.Select(item => item!["path"]!.GetValue<string>()), Has.All.StartsWith("$/Elements[Id="));
+            Assert.That(
+                createdIds.Select(item => item!["name"]!.GetValue<string>()),
+                Is.EquivalentTo(Enumerable.Range(0, 10).Select(index => $"Shot {index:00} card"))
+            );
+            Assert.That(
+                createdIds.Select(item => item!["id"]!.GetValue<string>()),
+                Is.EquivalentTo(scene.Children.Select(element => element.Id.Value.ToString()))
+            );
+            Assert.That(
+                createdIds.Select(item => item!["path"]!.GetValue<string>()),
+                Has.All.StartsWith("$/Elements[Id=")
+            );
             Assert.That(response["createdIdCount"]!.GetValue<int>(), Is.EqualTo(90));
 
             Assert.That(response["warnings"]!.AsArray(), Is.Empty);
-            Assert.That(firstChanges, Has.Count.EqualTo(int.Parse(EditTools.SummaryChangeLimitText, CultureInfo.InvariantCulture)));
-            Assert.That(firstChanges.Select(change => change!["operation"]!.GetValue<string>()), Has.All.EqualTo("insert-child"));
-            Assert.That(firstChanges.Select(change => change!["targetId"]!.GetValue<string>()),
-                Is.EqualTo(createdIds.Take(5).Select(item => item!["id"]!.GetValue<string>())));
+            Assert.That(
+                firstChanges,
+                Has.Count.EqualTo(int.Parse(EditTools.SummaryChangeLimitText, CultureInfo.InvariantCulture))
+            );
+            Assert.That(
+                firstChanges.Select(change => change!["operation"]!.GetValue<string>()),
+                Has.All.EqualTo("insert-child")
+            );
+            Assert.That(
+                firstChanges.Select(change => change!["targetId"]!.GetValue<string>()),
+                Is.EqualTo(createdIds.Take(5).Select(item => item!["id"]!.GetValue<string>()))
+            );
             // An inserted subtree is the bulk of a change and stays out of the first changes, absent rather than null.
-            Assert.That(firstChanges.Select(change => change!.AsObject().Select(pair => pair.Key)),
-                Has.All.EquivalentTo(new[] { "operation", "path", "targetId", "index" }));
+            Assert.That(
+                firstChanges.Select(change => change!.AsObject().Select(pair => pair.Key)),
+                Has.All.EquivalentTo(new[] { "operation", "path", "targetId", "index" })
+            );
             Assert.That(response["hint"]!.GetValue<string>(), Does.Contain("quiet:false"));
             Assert.That(length, Is.LessThan(6_000));
         });
@@ -127,8 +175,11 @@ public sealed class ApplyEditResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        (JsonObject response, _) = Read(session.CreateEditTools().ApplyEdit(
-            patch: InsertPatch(10), schemaVersion: SchemaVersion.Current, includeDocument: true));
+        (JsonObject response, _) = Read(
+            session
+                .CreateEditTools()
+                .ApplyEdit(patch: InsertPatch(10), schemaVersion: SchemaVersion.Current, includeDocument: true)
+        );
 
         Assert.Multiple(() =>
         {
@@ -143,7 +194,10 @@ public sealed class ApplyEditResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
-        Assert.That(tools.ApplyEdit(patch: InsertPatch(90), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess, Is.True);
+        Assert.That(
+            tools.ApplyEdit(patch: InsertPatch(90), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess,
+            Is.True
+        );
 
         // A desired document written without Ids replaces every element that no sibling of the scene has the name of: 90 removed,
         // 90 inserted. An element with the name of one of the scene keeps its Id instead, which a test below covers.
@@ -155,7 +209,9 @@ public sealed class ApplyEditResponseSizeTests
         }
 
         desired["Elements"] = rebuilt.DeepClone();
-        (JsonObject response, int length) = Read(tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current));
+        (JsonObject response, int length) = Read(
+            tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current)
+        );
 
         Assert.Multiple(() =>
         {
@@ -175,25 +231,43 @@ public sealed class ApplyEditResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
-        Assert.That(tools.ApplyEdit(patch: InsertPatch(2), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess, Is.True);
-        string[] before = [.. scene.Children.SelectMany(element => element.Objects.Select(obj => obj.Id.Value.ToString()).Prepend(element.Id.Value.ToString()))];
+        Assert.That(
+            tools.ApplyEdit(patch: InsertPatch(2), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess,
+            Is.True
+        );
+        string[] before =
+        [
+            .. scene.Children.SelectMany(element =>
+                element.Objects.Select(obj => obj.Id.Value.ToString()).Prepend(element.Id.Value.ToString())
+            ),
+        ];
 
         JsonObject desired = session.Documents.Read(scene);
         desired["Elements"] = InsertPatch(2)["Elements"]!.DeepClone();
-        (JsonObject response, _) = Read(tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current, quiet: false));
+        (JsonObject response, _) = Read(
+            tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current, quiet: false)
+        );
 
         JsonArray kept = response["keptIds"]!.AsArray();
         Assert.Multiple(() =>
         {
-            Assert.That(response.Select(pair => pair.Key), Is.EquivalentTo(s_fullMembers.Append("keptIds").Append("keptIdCount")));
+            Assert.That(
+                response.Select(pair => pair.Key),
+                Is.EquivalentTo(s_fullMembers.Append("keptIds").Append("keptIdCount"))
+            );
             // The two cards and the three objects of each, with nothing inserted.
             Assert.That(response["keptIdCount"]!.GetValue<int>(), Is.EqualTo(8));
             Assert.That(kept.Select(item => item!["id"]!.GetValue<string>()), Is.EqualTo(before));
             Assert.That(kept[0]!.AsObject().Select(pair => pair.Key), Is.EquivalentTo(new[] { "id", "type", "name" }));
-            Assert.That(kept.Select(item => item!["name"]!.GetValue<string>()).Take(4),
-                Is.EqualTo(new[] { "Shot 00 card", "Shot 00 background", "Shot 00 title", "Shot 00 caption" }));
+            Assert.That(
+                kept.Select(item => item!["name"]!.GetValue<string>()).Take(4),
+                Is.EqualTo(new[] { "Shot 00 card", "Shot 00 background", "Shot 00 title", "Shot 00 caption" })
+            );
             // What the cards hold without a name, such as the children of a transform and the keyframes, is inserted as it was.
-            Assert.That(response["createdIds"]!.AsArray().Select(item => item!["id"]!.GetValue<string>()).Intersect(before), Is.Empty);
+            Assert.That(
+                response["createdIds"]!.AsArray().Select(item => item!["id"]!.GetValue<string>()).Intersect(before),
+                Is.Empty
+            );
         });
     }
 
@@ -203,7 +277,10 @@ public sealed class ApplyEditResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
-        Assert.That(tools.ApplyEdit(patch: InsertPatch(30), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess, Is.True);
+        Assert.That(
+            tools.ApplyEdit(patch: InsertPatch(30), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess,
+            Is.True
+        );
         Guid[] before = [.. scene.Children.Select(element => element.Id.Value)];
 
         JsonObject desired = session.Documents.Read(scene);
@@ -212,15 +289,26 @@ public sealed class ApplyEditResponseSizeTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(response.Select(pair => pair.Key), Is.EquivalentTo(s_summaryMembers.Append("keptIds").Append("keptIdCount")));
+            Assert.That(
+                response.Select(pair => pair.Key),
+                Is.EquivalentTo(s_summaryMembers.Append("keptIds").Append("keptIdCount"))
+            );
             Assert.That(scene.Children.Select(element => element.Id.Value), Is.EqualTo(before));
             // Thirty cards and their ninety objects kept their Ids; the summary holds the first hundred, as createdIds does.
             Assert.That(response["keptIdCount"]!.GetValue<int>(), Is.EqualTo(120));
             Assert.That(response["keptIds"]!.AsArray(), Has.Count.EqualTo(100));
-            Assert.That(response["hint"]!.GetValue<string>(), Does.Contain("first 100 of the 120 entries that kept their Ids"));
+            Assert.That(
+                response["hint"]!.GetValue<string>(),
+                Does.Contain("first 100 of the 120 entries that kept their Ids")
+            );
             // The cards and their objects were not inserted, so createdIds holds none of them.
-            Assert.That(response["createdIds"]!.AsArray().Select(item => item!["id"]!.GetValue<string>())
-                .Intersect(before.Select(id => id.ToString())), Is.Empty);
+            Assert.That(
+                response["createdIds"]!
+                    .AsArray()
+                    .Select(item => item!["id"]!.GetValue<string>())
+                    .Intersect(before.Select(id => id.ToString())),
+                Is.Empty
+            );
         });
     }
 
@@ -231,7 +319,10 @@ public sealed class ApplyEditResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
-        Assert.That(tools.ApplyEdit(patch: InsertPatch(2), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess, Is.True);
+        Assert.That(
+            tools.ApplyEdit(patch: InsertPatch(2), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess,
+            Is.True
+        );
 
         // Two kept cards, and a text so long that the response is a summary.
         JsonObject desired = session.Documents.Read(scene);
@@ -242,10 +333,16 @@ public sealed class ApplyEditResponseSizeTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(response.Select(pair => pair.Key), Is.EquivalentTo(s_summaryMembers.Append("keptIds").Append("keptIdCount")));
+            Assert.That(
+                response.Select(pair => pair.Key),
+                Is.EquivalentTo(s_summaryMembers.Append("keptIds").Append("keptIdCount"))
+            );
             Assert.That(response["keptIds"]!.AsArray(), Has.Count.EqualTo(8));
             Assert.That(response["keptIdCount"]!.GetValue<int>(), Is.EqualTo(8));
-            Assert.That(response["hint"]!.GetValue<string>(), Does.Contain("keptIds lists").And.Not.Contain("keptIds holds"));
+            Assert.That(
+                response["hint"]!.GetValue<string>(),
+                Does.Contain("keptIds lists").And.Not.Contain("keptIds holds")
+            );
         });
     }
 
@@ -255,8 +352,11 @@ public sealed class ApplyEditResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        (JsonObject response, int length) = Read(session.CreateEditTools().ApplyEdit(
-            patch: InsertPatch(10), schemaVersion: SchemaVersion.Current, quiet: false));
+        (JsonObject response, int length) = Read(
+            session
+                .CreateEditTools()
+                .ApplyEdit(patch: InsertPatch(10), schemaVersion: SchemaVersion.Current, quiet: false)
+        );
 
         Assert.Multiple(() =>
         {
@@ -274,8 +374,11 @@ public sealed class ApplyEditResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        (JsonObject response, _) = Read(session.CreateEditTools().ApplyEdit(
-            patch: InsertPatch(10), schemaVersion: SchemaVersion.Current, quiet: true));
+        (JsonObject response, _) = Read(
+            session
+                .CreateEditTools()
+                .ApplyEdit(patch: InsertPatch(10), schemaVersion: SchemaVersion.Current, quiet: true)
+        );
 
         Assert.Multiple(() =>
         {
@@ -292,19 +395,34 @@ public sealed class ApplyEditResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
-        Assert.That(tools.ApplyEdit(patch: InsertPatch(20), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess, Is.True);
+        Assert.That(
+            tools.ApplyEdit(patch: InsertPatch(20), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess,
+            Is.True
+        );
 
         // Fifteen changes that are each a few words stay under the limit.
-        (JsonObject renames, int renamesLength) = Read(tools.ApplyEdit(
-            patch: new JsonObject
-            {
-                ["Elements"] = new JsonArray(scene.Children.Take(15).Select((element, index) => (JsonNode)new JsonObject
+        (JsonObject renames, int renamesLength) = Read(
+            tools.ApplyEdit(
+                patch: new JsonObject
                 {
-                    ["Id"] = element.Id.Value.ToString(),
-                    ["Name"] = $"Renamed {index}",
-                }).ToArray())
-            },
-            schemaVersion: SchemaVersion.Current));
+                    ["Elements"] = new JsonArray(
+                        scene
+                            .Children.Take(15)
+                            .Select(
+                                (element, index) =>
+                                    (JsonNode)
+                                        new JsonObject
+                                        {
+                                            ["Id"] = element.Id.Value.ToString(),
+                                            ["Name"] = $"Renamed {index}",
+                                        }
+                            )
+                            .ToArray()
+                    ),
+                },
+                schemaVersion: SchemaVersion.Current
+            )
+        );
 
         // One change that inserts a long text does not.
         JsonObject longText = InsertPatch(1);
@@ -333,7 +451,9 @@ public sealed class ApplyEditResponseSizeTests
             element!["Objects"]![1]!["FontFamily"] = "No Such Family 5778";
         }
 
-        (JsonObject response, _) = Read(session.CreateEditTools().ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current));
+        (JsonObject response, _) = Read(
+            session.CreateEditTools().ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current)
+        );
 
         JsonArray warnings = response["warnings"]!.AsArray();
         Assert.Multiple(() =>
@@ -359,7 +479,9 @@ public sealed class ApplyEditResponseSizeTests
             element!["Objects"]![1]!["FontFamily"] = $"No Such Family 5778-{family++}";
         }
 
-        (JsonObject response, _) = Read(session.CreateEditTools().ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current));
+        (JsonObject response, _) = Read(
+            session.CreateEditTools().ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current)
+        );
 
         Assert.Multiple(() =>
         {
@@ -380,7 +502,9 @@ public sealed class ApplyEditResponseSizeTests
             element!["Objects"]![1]!["Opacity"] = 250;
         }
 
-        (JsonObject response, _) = Read(session.CreateEditTools().ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current));
+        (JsonObject response, _) = Read(
+            session.CreateEditTools().ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current)
+        );
 
         JsonArray warnings = response["warnings"]!.AsArray();
         Assert.Multiple(() =>
@@ -399,8 +523,9 @@ public sealed class ApplyEditResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        (JsonObject response, int length) = Read(session.CreateEditTools().ApplyEdit(
-            patch: InsertPatch(120), schemaVersion: SchemaVersion.Current));
+        (JsonObject response, int length) = Read(
+            session.CreateEditTools().ApplyEdit(patch: InsertPatch(120), schemaVersion: SchemaVersion.Current)
+        );
 
         Assert.Multiple(() =>
         {
@@ -429,26 +554,33 @@ public sealed class ApplyEditResponseSizeTests
             objects.Add(copy);
         }
 
-        (JsonObject response, _) = Read(session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject
-            {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    ["Id"] = element.Id.Value.ToString(),
-                    ["Objects"] = objects,
-                })
-            },
-            schemaVersion: SchemaVersion.Current));
+        (JsonObject response, _) = Read(
+            session
+                .CreateEditTools()
+                .ApplyEdit(
+                    patch: new JsonObject
+                    {
+                        ["Elements"] = new JsonArray(
+                            new JsonObject { ["Id"] = element.Id.Value.ToString(), ["Objects"] = objects }
+                        ),
+                    },
+                    schemaVersion: SchemaVersion.Current
+                )
+        );
 
         JsonArray createdIds = response["createdIds"]!.AsArray();
         Assert.Multiple(() =>
         {
             Assert.That(response.Select(pair => pair.Key), Is.EquivalentTo(s_summaryMembers));
             Assert.That(element.Objects, Has.Count.EqualTo(10));
-            Assert.That(createdIds.Select(item => item!["name"]!.GetValue<string>()),
-                Is.EqualTo(Enumerable.Range(0, 10).Select(index => $"Line {index}")));
-            Assert.That(createdIds.Select(item => item!["path"]!.GetValue<string>()),
-                Has.All.Contain($"$/Elements[Id={element.Id.Value}]/Objects[Id="));
+            Assert.That(
+                createdIds.Select(item => item!["name"]!.GetValue<string>()),
+                Is.EqualTo(Enumerable.Range(0, 10).Select(index => $"Line {index}"))
+            );
+            Assert.That(
+                createdIds.Select(item => item!["path"]!.GetValue<string>()),
+                Has.All.Contain($"$/Elements[Id={element.Id.Value}]/Objects[Id=")
+            );
             // Each line's brush is created too, and only counted.
             Assert.That(response["createdIdCount"]!.GetValue<int>(), Is.EqualTo(20));
         });
@@ -462,7 +594,9 @@ public sealed class ApplyEditResponseSizeTests
         JsonObject patch = InsertPatch(10);
         patch["Elements"]![3]!["Start"] = "-00:00:01";
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -478,17 +612,21 @@ public sealed class ApplyEditResponseSizeTests
     public async Task A_client_gets_the_summary_unless_it_sets_quiet()
     {
         string workspace = TestWorkspace.CreateDirectory();
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
-        CallToolResult create = await client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = Path.Combine(workspace, "summary.bep"),
-            ["width"] = 320,
-            ["height"] = 180,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:30",
-        });
+        CallToolResult create = await client.CallToolAsync(
+            "create_project",
+            new Dictionary<string, object?>
+            {
+                ["path"] = Path.Combine(workspace, "summary.bep"),
+                ["width"] = 320,
+                ["height"] = 180,
+                ["frameRate"] = 30,
+                ["duration"] = "00:00:30",
+            }
+        );
         Assert.That(create.IsError, Is.Not.True);
 
         McpClientTool applyEdit = (await client.ListToolsAsync()).Single(tool => tool.Name == "apply_edit");
@@ -500,13 +638,15 @@ public sealed class ApplyEditResponseSizeTests
         // Four edits that insert ten elements each, one for every way a client may pass quiet.
         var results = new Dictionary<string, JsonObject>();
         int first = 0;
-        foreach ((string label, Dictionary<string, object?> extra) in new (string, Dictionary<string, object?>)[]
-                 {
-                     ("omitted", []),
-                     ("null", new() { ["quiet"] = null }),
-                     ("false", new() { ["quiet"] = false }),
-                     ("true", new() { ["quiet"] = true }),
-                 })
+        foreach (
+            (string label, Dictionary<string, object?> extra) in new (string, Dictionary<string, object?>)[]
+            {
+                ("omitted", []),
+                ("null", new() { ["quiet"] = null }),
+                ("false", new() { ["quiet"] = false }),
+                ("true", new() { ["quiet"] = true }),
+            }
+        )
         {
             var arguments = new Dictionary<string, object?>
             {
@@ -521,7 +661,9 @@ public sealed class ApplyEditResponseSizeTests
 
             CallToolResult result = await client.CallToolAsync("apply_edit", arguments);
             Assert.That(result.IsError, Is.Not.True, label);
-            results[label] = JsonNode.Parse(result.Content.OfType<TextContentBlock>().Single().Text)!["value"]!.AsObject();
+            results[label] = JsonNode.Parse(result.Content.OfType<TextContentBlock>().Single().Text)![
+                "value"
+            ]!.AsObject();
         }
 
         Assert.Multiple(() =>
@@ -538,15 +680,23 @@ public sealed class ApplyEditResponseSizeTests
     [Test]
     public void The_description_states_the_limits_of_the_summary()
     {
-        string description = typeof(EditTools).GetMethod(nameof(EditTools.ApplyEdit))!
-            .GetCustomAttribute<DescriptionAttribute>()!.Description;
-        string quietDescription = typeof(EditTools).GetMethod(nameof(EditTools.ApplyEdit))!.GetParameters()
-            .Single(parameter => parameter.Name == "quiet").GetCustomAttribute<DescriptionAttribute>()!.Description;
+        string description = typeof(EditTools)
+            .GetMethod(nameof(EditTools.ApplyEdit))!
+            .GetCustomAttribute<DescriptionAttribute>()!
+            .Description;
+        string quietDescription = typeof(EditTools)
+            .GetMethod(nameof(EditTools.ApplyEdit))!
+            .GetParameters()
+            .Single(parameter => parameter.Name == "quiet")
+            .GetCustomAttribute<DescriptionAttribute>()!
+            .Description;
 
         Assert.Multiple(() =>
         {
-            Assert.That(EditTools.SummaryThresholdText,
-                Is.EqualTo(EditTools.SummaryThresholdCharacters.ToString("N0", CultureInfo.InvariantCulture)));
+            Assert.That(
+                EditTools.SummaryThresholdText,
+                Is.EqualTo(EditTools.SummaryThresholdCharacters.ToString("N0", CultureInfo.InvariantCulture))
+            );
             Assert.That(description, Does.Contain($"past {EditTools.SummaryThresholdText} characters"));
             Assert.That(description, Does.Contain($"the first {EditTools.SummaryChangeLimitText} changes"));
             Assert.That(description, Does.Contain("quiet:false"));
@@ -557,14 +707,23 @@ public sealed class ApplyEditResponseSizeTests
     [Test]
     public void The_description_states_the_matching_rule_and_the_kept_ids()
     {
-        string description = typeof(EditTools).GetMethod(nameof(EditTools.ApplyEdit))!
-            .GetCustomAttribute<DescriptionAttribute>()!.Description;
-        string desiredDescription = typeof(EditTools).GetMethod(nameof(EditTools.ApplyEdit))!.GetParameters()
-            .Single(parameter => parameter.Name == "desired").GetCustomAttribute<DescriptionAttribute>()!.Description;
+        string description = typeof(EditTools)
+            .GetMethod(nameof(EditTools.ApplyEdit))!
+            .GetCustomAttribute<DescriptionAttribute>()!
+            .Description;
+        string desiredDescription = typeof(EditTools)
+            .GetMethod(nameof(EditTools.ApplyEdit))!
+            .GetParameters()
+            .Single(parameter => parameter.Name == "desired")
+            .GetCustomAttribute<DescriptionAttribute>()!
+            .Description;
 
         Assert.Multiple(() =>
         {
-            Assert.That(description, Does.Contain("omits Id").And.Contain("same $type and the same Name").And.Contain("in order"));
+            Assert.That(
+                description,
+                Does.Contain("omits Id").And.Contain("same $type and the same Name").And.Contain("in order")
+            );
             Assert.That(description, Does.Contain("keptIds").And.Contain("keptIdCount"));
             Assert.That(desiredDescription, Does.Contain("omits Id").And.Contain("same $type and Name"));
         });
@@ -579,8 +738,13 @@ public sealed class ApplyEditResponseSizeTests
     }
 
     // A patch that inserts elements as an agent writes them: a card of a background and two lines of text.
-    private static JsonObject InsertPatch(int count, int first = 0)
-        => new() { ["Elements"] = new JsonArray(Enumerable.Range(first, count).Select(index => (JsonNode)CreateElementJson(index)).ToArray()) };
+    private static JsonObject InsertPatch(int count, int first = 0) =>
+        new()
+        {
+            ["Elements"] = new JsonArray(
+                Enumerable.Range(first, count).Select(index => (JsonNode)CreateElementJson(index)).ToArray()
+            ),
+        };
 
     private static JsonObject CreateElementJson(int index)
     {
@@ -608,7 +772,14 @@ public sealed class ApplyEditResponseSizeTests
                     ["Transform"] = new JsonObject
                     {
                         ["$type"] = group,
-                        ["Children"] = new JsonArray(new JsonObject { ["$type"] = translate, ["X"] = 0, ["Y"] = 120 }),
+                        ["Children"] = new JsonArray(
+                            new JsonObject
+                            {
+                                ["$type"] = translate,
+                                ["X"] = 0,
+                                ["Y"] = 120,
+                            }
+                        ),
                     },
                 },
                 new JsonObject
@@ -633,7 +804,8 @@ public sealed class ApplyEditResponseSizeTests
                     ["Text"] = $"Caption of shot {index}",
                     ["Size"] = 36,
                     ["Fill"] = Brush("#ffb0b8c0"),
-                }),
+                }
+            ),
         };
     }
 }

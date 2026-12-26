@@ -16,7 +16,12 @@ public class WindowPlacementTests
     public void A_window_that_no_screen_shows_is_centered_on_the_primary_screen()
     {
         // Saved on a display that has since been unplugged.
-        var window = new Window { Width = 800, Height = 600, Position = new PixelPoint(5000, -3000) };
+        var window = new Window
+        {
+            Width = 800,
+            Height = 600,
+            Position = new PixelPoint(5000, -3000),
+        };
         try
         {
             window.Show();
@@ -37,7 +42,12 @@ public class WindowPlacementTests
     public void A_window_that_no_screen_shows_is_measured_at_the_scaling_of_the_screen_it_moves_to()
     {
         // Saved on a 200% display that has since been unplugged; the primary screen is at 100%.
-        var window = new Window { Width = 800, Height = 600, Position = new PixelPoint(5000, -3000) };
+        var window = new Window
+        {
+            Width = 800,
+            Height = 600,
+            Position = new PixelPoint(5000, -3000),
+        };
         try
         {
             window.Show();
@@ -51,7 +61,11 @@ public class WindowPlacementTests
 
             WindowPlacement.FitToWorkingArea(window);
 
-            Assert.That(window.DesktopScaling, Is.EqualTo(1), "precondition: the window took the primary screen's scaling");
+            Assert.That(
+                window.DesktopScaling,
+                Is.EqualTo(1),
+                "precondition: the window took the primary screen's scaling"
+            );
             Assert.That(window.Position, Is.EqualTo(new PixelPoint(560, 340)));
             Assert.That((window.Width, window.Height), Is.EqualTo((800d, 600d)));
         }
@@ -88,10 +102,17 @@ public class WindowPlacementTests
     private readonly record struct OpenedWindow(PixelPoint Position, double Width, double Height, Size ClientSize);
 
     private static async Task<OpenedWindow> OpenEditorWindowAsync(
-        bool mac, (int X, int Y)? savedPosition, (int Width, int Height)? savedSize)
+        bool mac,
+        (int X, int Y)? savedPosition,
+        (int Width, int Height)? savedSize
+    )
     {
         ViewConfig config = TestShell.Configuration.ViewConfig;
-        var previous = (WindowPosition: config.WindowPosition.Value, WindowSize: config.WindowSize.Value, IsWindowMaximized: config.IsWindowMaximized.Value);
+        var previous = (
+            WindowPosition: config.WindowPosition.Value,
+            WindowSize: config.WindowSize.Value,
+            IsWindowMaximized: config.IsWindowMaximized.Value
+        );
         config.WindowPosition.Value = savedPosition;
         config.WindowSize.Value = savedSize;
         config.IsWindowMaximized.Value = false;
@@ -122,7 +143,12 @@ public class WindowPlacementTests
     public void A_window_larger_than_a_scaled_screen_is_shrunk_to_its_pixels()
     {
         // 1200x800 device-independent units are 2400x1600 pixels at 200%, more than the screen holds.
-        var window = new Window { Width = 1200, Height = 800, Position = new PixelPoint(100, 100) };
+        var window = new Window
+        {
+            Width = 1200,
+            Height = 800,
+            Position = new PixelPoint(100, 100),
+        };
         try
         {
             window.Show();
@@ -142,7 +168,12 @@ public class WindowPlacementTests
     [AvaloniaTest]
     public void A_window_inside_the_working_area_stays_where_it_is()
     {
-        var window = new Window { Width = 800, Height = 600, Position = new PixelPoint(100, 50) };
+        var window = new Window
+        {
+            Width = 800,
+            Height = 600,
+            Position = new PixelPoint(100, 50),
+        };
         try
         {
             window.Show();

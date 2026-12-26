@@ -27,10 +27,16 @@ public partial class EditViewModel
     {
         // The tab that takes the element, or the one a new tab for it opens beside.
         ElementPropertyTabViewModel? open = ElementPropertyTabViewModel.FindReusable(this, element)
-                                            ?? FindToolTab<ElementPropertyTabViewModel>();
+            ?? FindToolTab<ElementPropertyTabViewModel>();
         bool propertiesInFront = open != null && DockHost.FindFrontTool(open) is ElementPropertyTabViewModel;
-        KeepingFrontTabs(() => _editorSelection.Select(element, notifyIfSelected: true), keepClosedTabs: !propertiesInFront);
-        if (!propertiesInFront || FindToolTab<ElementPropertyTabViewModel>(tab => tab.Element.Value == element) is not { } shown)
+        KeepingFrontTabs(
+            () => _editorSelection.Select(element, notifyIfSelected: true),
+            keepClosedTabs: !propertiesInFront
+        );
+        if (
+            !propertiesInFront
+            || FindToolTab<ElementPropertyTabViewModel>(tab => tab.Element.Value == element) is not { } shown
+        )
             return null;
 
         OpenToolTab(shown);
@@ -61,7 +67,8 @@ public partial class EditViewModel
             OpenInPropertyTab(
                 ObjectPropertyTabViewModel.FindReusable(this, selected),
                 () => new ObjectPropertyTabViewModel(this),
-                tab => tab.NavigateCore(selected, false, null));
+                tab => tab.NavigateCore(selected, false, null)
+            );
         }
 
         // The tool pickers leave the element property tab out, so selecting opens it even after it was closed.
@@ -71,7 +78,8 @@ public partial class EditViewModel
             OpenInPropertyTab(
                 ElementPropertyTabViewModel.FindReusable(this, element),
                 () => new ElementPropertyTabViewModel(this),
-                tab => tab.Element.Value = element);
+                tab => tab.Element.Value = element
+            );
         }
     }
 

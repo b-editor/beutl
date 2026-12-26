@@ -26,13 +26,16 @@ public partial class PlayerView
     {
         var storage = e.DataTransfer.TryGetValue(StorageDragData.Format);
         using var consumption = storage?.Consumption?.Claim();
-        if (DataContext is not PlayerViewModel { Scene: { } scene, EditViewModel: { } editViewModel } viewModel) return;
+        if (DataContext is not PlayerViewModel { Scene: { } scene, EditViewModel: { } editViewModel } viewModel)
+            return;
         MediaTime frame = viewModel.CurrentFrame.Value;
 
-        if (ViewportTransform is not { } viewport) return;
+        if (ViewportTransform is not { } viewport)
+            return;
         AvaPoint position = e.GetPosition(image);
         Point scaledPosition = viewport.ToFrame(position).ToBtlPoint();
-        Point centeredPosition = scaledPosition - new Point(scene.FrameSize.Value.Width / 2f, scene.FrameSize.Value.Height / 2f);
+        Point centeredPosition =
+            scaledPosition - new Point(scene.FrameSize.Value.Width / 2f, scene.FrameSize.Value.Height / 2f);
 
         if (storage != null)
         {
@@ -53,7 +56,15 @@ public partial class PlayerView
         bool containsTra = e.DataTransfer.Contains(BeutlDataFormats.Transform);
         if (containsFe || containsTra)
         {
-            await DropEffectOntoHitDrawableAsync(e, scene, editViewModel, frame, scaledPosition, containsFe, containsTra);
+            await DropEffectOntoHitDrawableAsync(
+                e,
+                scene,
+                editViewModel,
+                frame,
+                scaledPosition,
+                containsFe,
+                containsTra
+            );
         }
         else
         {
@@ -68,13 +79,17 @@ public partial class PlayerView
         MediaTime frame,
         Point scaledPosition,
         bool containsFe,
-        bool containsTra)
+        bool containsTra
+    )
     {
         Drawable? drawable = await RenderThread.Dispatcher.InvokeAsync(() =>
         {
             var compositor = editViewModel.Renderer.Value.Compositor;
             var compositionFrame = compositor.EvaluateGraphics(frame);
-            return editViewModel.Renderer.Value.HitTest(compositionFrame, new((float)scaledPosition.X, (float)scaledPosition.Y));
+            return editViewModel.Renderer.Value.HitTest(
+                compositionFrame,
+                new((float)scaledPosition.X, (float)scaledPosition.Y)
+            );
         });
 
         if (drawable != null)
@@ -92,17 +107,21 @@ public partial class PlayerView
 
             LibraryService? library = editViewModel.GetService<LibraryService>();
             string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
-            if (containsFe
+            if (
+                containsFe
                 && e.DataTransfer.TryGetValue(BeutlDataFormats.FilterEffect) is { } feTypeName
                 && TypeFormat.ToType(feTypeName) is { } feType
-                && LibraryItemFactory.CreateInstance(library, libraryItemId, feType) is FilterEffect newFe)
+                && LibraryItemFactory.CreateInstance(library, libraryItemId, feType) is FilterEffect newFe
+            )
             {
                 AddToGroupHelper.Add(drawable.FilterEffect, newFe);
             }
-            else if (containsTra
-                     && e.DataTransfer.TryGetValue(BeutlDataFormats.Transform) is { } traTypeName
-                     && TypeFormat.ToType(traTypeName) is { } traType
-                     && LibraryItemFactory.CreateInstance(library, libraryItemId, traType) is Transform newTra)
+            else if (
+                containsTra
+                && e.DataTransfer.TryGetValue(BeutlDataFormats.Transform) is { } traTypeName
+                && TypeFormat.ToType(traTypeName) is { } traType
+                && LibraryItemFactory.CreateInstance(library, libraryItemId, traType) is Transform newTra
+            )
             {
                 CanonicalTransformLayout.Insert(drawable.Transform, newTra);
             }
@@ -116,20 +135,27 @@ public partial class PlayerView
         Scene scene,
         EditViewModel editViewModel,
         MediaTime frame,
-        Point centeredPosition)
+        Point centeredPosition
+    )
     {
-        if (e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject) is { } typeName
-            && TypeFormat.ToType(typeName) is { } type)
+        if (
+            e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject) is { } typeName
+            && TypeFormat.ToType(typeName) is { } type
+        )
         {
             string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
-            if (LibraryElementDescription.Create(
+            if (
+                LibraryElementDescription.Create(
                     editViewModel.GetService<LibraryService>(),
                     libraryItemId,
                     type,
                     frame,
                     MediaTime.FromSeconds(5),
                     PlayheadPlacement.FindLayer(scene, frame),
-                    centeredPosition) is { } description)
+                    centeredPosition
+                ) is
+                { } description
+            )
             {
                 e.Handled = true;
                 await AddElement(editViewModel, description);
@@ -143,18 +169,31 @@ public partial class PlayerView
     }
 
     private Task DropFilesAsync(
-        EditViewModel editor, Scene scene, string[] files, MediaTime frame, Point position, StorageDragData? storage = null)
-        => SceneFileDrop.AddAsync(
-            editor, scene, files, frame, PlayheadPlacement.FindLayer(scene, frame), image, _captionTemplateChooser,
-            editor.FindToolTab<TimelineTabViewModel>(), position, storage);
+        EditViewModel editor,
+        Scene scene,
+        string[] files,
+        MediaTime frame,
+        Point position,
+        StorageDragData? storage = null
+    ) =>
+        SceneFileDrop.AddAsync(
+            editor,
+            scene,
+            files,
+            frame,
+            PlayheadPlacement.FindLayer(scene, frame),
+            image,
+            _captionTemplateChooser,
+            editor.FindToolTab<TimelineTabViewModel>(),
+            position,
+            storage
+        );
 
     private static Element? FindEnabledElementAt(Scene scene, int zIndex, MediaTime time)
     {
         return scene.Children.FirstOrDefault(v =>
-            v.IsEnabled.Value
-            && v.ZIndex.Value == zIndex
-            && v.Start.Value <= time
-            && time < v.Range.End);
+            v.IsEnabled.Value && v.ZIndex.Value == zIndex && v.Start.Value <= time && time < v.Range.End
+        );
     }
 
     internal async Task<ElementAddResult?> AddElement(EditViewModel editViewModel, ElementDescription description)
@@ -165,18 +204,15 @@ public partial class PlayerView
             {
                 return await timeline.AddElementWithResultAsync(description);
             }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (ObjectDisposedException)
-            {
-            }
+            catch (OperationCanceledException) { }
+            catch (ObjectDisposedException) { }
             return null;
         }
 
         ElementAddResult? result = await AddPlayerDropAsync(
             editViewModel.GetRequiredService<IElementAdder>(),
-            description);
+            description
+        );
         if (result is null)
             return null;
         if (result.IsSuccess)
@@ -194,17 +230,15 @@ public partial class PlayerView
             return result;
         }
 
-        _logger.LogError(
-            result.Failure?.Exception,
-            "Failed to add a player drop: {FailureId}",
-            result.Failure?.Id);
+        _logger.LogError(result.Failure?.Exception, "Failed to add a player drop: {FailureId}", result.Failure?.Id);
         Notifications.ShowError(Strings.AddElement, MessageStrings.UnexpectedError);
         return result;
     }
 
     internal static async Task<ElementAddResult?> AddPlayerDropAsync(
         IElementAdder elementAdder,
-        ElementDescription description)
+        ElementDescription description
+    )
     {
         try
         {
@@ -227,11 +261,13 @@ public partial class PlayerView
             e.DragEffects = storage.IsCurrent() ? DragDropEffects.Copy : DragDropEffects.None;
             return;
         }
-        if (e.DataTransfer.Contains(BeutlDataFormats.EngineObject)
+        if (
+            e.DataTransfer.Contains(BeutlDataFormats.EngineObject)
             || e.DataTransfer.Contains(BeutlDataFormats.FilterEffect)
             || e.DataTransfer.Contains(BeutlDataFormats.Transform)
             || e.DataTransfer.Contains(BrowserDownloadDragData.Format)
-            || e.DataTransfer.Contains(DataFormat.File))
+            || e.DataTransfer.Contains(DataFormat.File)
+        )
         {
             e.DragEffects = DragDropEffects.Copy;
         }

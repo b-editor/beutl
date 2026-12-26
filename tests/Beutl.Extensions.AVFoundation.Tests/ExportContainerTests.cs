@@ -21,8 +21,13 @@ public class ExportContainerTests
     [TearDown]
     public void TearDown()
     {
-        try { Directory.Delete(_workDir, recursive: true); }
-        catch { /* best-effort cleanup */ }
+        try
+        {
+            Directory.Delete(_workDir, recursive: true);
+        }
+        catch
+        { /* best-effort cleanup */
+        }
     }
 
     [Test]
@@ -48,7 +53,8 @@ public class ExportContainerTests
         await controller.Encode(
             new GradientFrameProvider(3, frameRate, 64, 64),
             new SineSampleProvider(4410, 44100),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // The file starts with its ftyp box: a 4-byte size, "ftyp", then the major brand.
         byte[] header = new byte[12];

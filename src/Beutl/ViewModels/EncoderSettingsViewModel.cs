@@ -14,11 +14,13 @@ public sealed class EncoderSettingsViewModel : IPropertyEditorContextVisitor, IS
     private readonly ExtensionProvider _extensionProvider;
 
     public EncoderSettingsViewModel(MediaEncoderSettings settings, ExtensionProvider extensionProvider)
-        : this(settings, extensionProvider, null)
-    {
-    }
+        : this(settings, extensionProvider, null) { }
 
-    public EncoderSettingsViewModel(MediaEncoderSettings settings, ExtensionProvider extensionProvider, IServiceProvider? services)
+    public EncoderSettingsViewModel(
+        MediaEncoderSettings settings,
+        ExtensionProvider extensionProvider,
+        IServiceProvider? services
+    )
     {
         Settings = settings;
         _extensionProvider = extensionProvider;
@@ -36,9 +38,7 @@ public sealed class EncoderSettingsViewModel : IPropertyEditorContextVisitor, IS
         return _services.GetService(serviceType);
     }
 
-    public void Visit(IPropertyEditorContext context)
-    {
-    }
+    public void Visit(IPropertyEditorContext context) { }
 
     private void InitializeCoreObject(MediaEncoderSettings obj)
     {
@@ -51,12 +51,14 @@ public sealed class EncoderSettingsViewModel : IPropertyEditorContextVisitor, IS
             context.Accept(this);
         });
 
-        tempItems.Sort((x, y) =>
-        {
-            int xx = CoreObjectPropertyEditorBuilder.GetDisplayAttribute(x)?.GetOrder() ?? 0;
-            int yy = CoreObjectPropertyEditorBuilder.GetDisplayAttribute(y)?.GetOrder() ?? 0;
-            return xx - yy;
-        });
+        tempItems.Sort(
+            (x, y) =>
+            {
+                int xx = CoreObjectPropertyEditorBuilder.GetDisplayAttribute(x)?.GetOrder() ?? 0;
+                int yy = CoreObjectPropertyEditorBuilder.GetDisplayAttribute(y)?.GetOrder() ?? 0;
+                return xx - yy;
+            }
+        );
 
         CoreObjectPropertyEditorBuilder.GroupByDisplayGroupName(tempItems);
 

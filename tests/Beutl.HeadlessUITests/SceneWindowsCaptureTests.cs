@@ -36,7 +36,8 @@ public sealed class SceneWindowsCaptureTests
     }
 
     [TearDown]
-    public void PutTheCultureBack() => (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (_culture!, _uiCulture!);
+    public void PutTheCultureBack() =>
+        (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (_culture!, _uiCulture!);
 
     [AvaloniaTest]
     public async Task Capture_the_scene_list()
@@ -125,7 +126,10 @@ public sealed class SceneWindowsCaptureTests
         string left = ThemeCaptureTests.Capture(main, "reopened-main-window.png");
         string[] right =
         [
-            .. editors.DetachedScenes.Select((detached, index) => ThemeCaptureTests.Capture(detached.Window!, $"reopened-scene-window-{index + 1}.png")),
+            .. editors.DetachedScenes.Select(
+                (detached, index) =>
+                    ThemeCaptureTests.Capture(detached.Window!, $"reopened-scene-window-{index + 1}.png")
+            ),
         ];
         Compose(Path.Combine(Path.GetDirectoryName(left)!, "reopened-main-and-scene-windows.png"), [left, .. right]);
         CloseSceneWindows(editors);
@@ -134,7 +138,10 @@ public sealed class SceneWindowsCaptureTests
     // A project with a title sequence, an interview and a nested lower third, as a user would have.
     private static string WriteProject()
     {
-        string folder = Path.Combine(TestShell.NewWorkspace($"scene-windows-capture-{Guid.NewGuid():N}"), "Summer trailer");
+        string folder = Path.Combine(
+            TestShell.NewWorkspace($"scene-windows-capture-{Guid.NewGuid():N}"),
+            "Summer trailer"
+        );
         var project = new Project { Uri = UriHelper.CreateFromPath(Path.Combine(folder, "Summer trailer.bep")) };
         foreach (string name in new[] { "Opening", "Interview", "Lower third" })
         {
@@ -178,12 +185,14 @@ public sealed class SceneWindowsCaptureTests
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Height = 40 };
         foreach (string glyph in new[] { "", "", "" })
         {
-            buttons.Children.Add(new Button
-            {
-                Theme = (ControlTheme)window.FindResource("FluentDrawnCaptionButton")!,
-                Content = glyph,
-                Height = 40,
-            });
+            buttons.Children.Add(
+                new Button
+                {
+                    Theme = (ControlTheme)window.FindResource("FluentDrawnCaptionButton")!,
+                    Content = glyph,
+                    Height = 40,
+                }
+            );
         }
 
         Canvas.SetRight(buttons, 0);
@@ -197,7 +206,9 @@ public sealed class SceneWindowsCaptureTests
         SKBitmap[] pictures = [.. inputs.Select(static input => SKBitmap.Decode(input))];
         const int Gap = 24;
         using var composed = new SKBitmap(
-            pictures.Sum(static picture => picture.Width) + (Gap * (pictures.Length + 1)), pictures.Max(static picture => picture.Height) + (Gap * 2));
+            pictures.Sum(static picture => picture.Width) + (Gap * (pictures.Length + 1)),
+            pictures.Max(static picture => picture.Height) + (Gap * 2)
+        );
         using (var canvas = new SKCanvas(composed))
         {
             canvas.Clear(new SKColor(0x3A, 0x4A, 0x5C));

@@ -41,7 +41,8 @@ internal sealed class VersionControlRelativeTimeFormatter
 
     public string FormatAbsoluteLocal(DateTimeOffset timestamp)
     {
-        return TimeZoneInfo.ConvertTime(timestamp, _timeProvider.LocalTimeZone)
+        return TimeZoneInfo
+            .ConvertTime(timestamp, _timeProvider.LocalTimeZone)
             .ToString("g", CultureInfo.CurrentUICulture);
     }
 

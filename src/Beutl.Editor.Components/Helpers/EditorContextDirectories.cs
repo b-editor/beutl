@@ -10,14 +10,15 @@ internal static class EditorContextDirectories
     {
         Scene? scene = editorContext.GetService<Scene>();
         Project? project = scene?.FindHierarchicalParent<Project>();
-        if (project?.Uri is { } projectUri
-            && Path.GetDirectoryName(projectUri.LocalPath) is { Length: > 0 } projectDirectory)
+        if (
+            project?.Uri is { } projectUri
+            && Path.GetDirectoryName(projectUri.LocalPath) is { Length: > 0 } projectDirectory
+        )
         {
             return projectDirectory;
         }
 
-        if (scene?.Uri is { } sceneUri
-            && Path.GetDirectoryName(sceneUri.LocalPath) is { Length: > 0 } sceneDirectory)
+        if (scene?.Uri is { } sceneUri && Path.GetDirectoryName(sceneUri.LocalPath) is { Length: > 0 } sceneDirectory)
         {
             return sceneDirectory;
         }

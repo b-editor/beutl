@@ -20,15 +20,19 @@ internal readonly record struct GroupContentItem(Element Element, int Depth)
         {
             List<Element> members = holder.GetMembers(scene);
             GroupElement[] groups = [.. members.Select(GroupElement.Of).OfType<GroupElement>()];
-            foreach (Element member in members
-                         .Where(member => !Array.Exists(groups, other => other.Holds(member)))
-                         .OrderBy(member => member.ZIndex.Value)
-                         .ThenBy(member => member.Start.Value))
+            foreach (
+                Element member in members
+                    .Where(member => !Array.Exists(groups, other => other.Holds(member)))
+                    .OrderBy(member => member.ZIndex.Value)
+                    .ThenBy(member => member.Start.Value)
+            )
             {
-                if (!listed.Add(member)) continue;
+                if (!listed.Add(member))
+                    continue;
 
                 items.Add(new GroupContentItem(member, depth));
-                if (GroupElement.Of(member) is { } inner) Add(inner, depth + 1);
+                if (GroupElement.Of(member) is { } inner)
+                    Add(inner, depth + 1);
             }
         }
     }

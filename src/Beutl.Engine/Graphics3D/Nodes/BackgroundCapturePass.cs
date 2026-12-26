@@ -18,9 +18,7 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
     private ITexture2D? _levelsPosition;
 
     public BackgroundCapturePass(IGraphicsContext context, IShaderCompiler shaderCompiler)
-        : base(context, shaderCompiler)
-    {
-    }
+        : base(context, shaderCompiler) { }
 
     public ITexture2D? OutputTexture { get; private set; }
 
@@ -53,7 +51,8 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
             SamplerFilter.Linear,
             SamplerFilter.Linear,
             SamplerAddressMode.ClampToEdge,
-            SamplerAddressMode.ClampToEdge);
+            SamplerAddressMode.ClampToEdge
+        );
     }
 
     private void EnsureLevels(ITexture2D positionTexture)
@@ -63,7 +62,9 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
 
         DisposeLevels();
         _downsamplePass = Context.CreateRenderPass3D(
-            [TextureFormat.RGBA16Float, TextureFormat.R32Float], depthFormat: null);
+            [TextureFormat.RGBA16Float, TextureFormat.R32Float],
+            depthFormat: null
+        );
         ITexture2D color = OutputTexture!;
         ITexture2D depth = positionTexture;
         for (int i = 0; i < 2; i++)
@@ -75,13 +76,17 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
             level.Color = Context.CreateTexture2D(width, height, TextureFormat.RGBA16Float);
             level.NearestDepth = Context.CreateTexture2D(width, height, TextureFormat.R32Float);
             level.Framebuffer = Context.CreateFramebuffer3D(
-                _downsamplePass, [level.Color, level.NearestDepth], depthTexture: null);
+                _downsamplePass,
+                [level.Color, level.NearestDepth],
+                depthTexture: null
+            );
             (level.Pipeline, level.Descriptors) = CreateTexturePipeline(
                 _downsamplePass,
                 CaptureVertexShader,
                 DownsampleFragmentShader(fromPosition: i == 0, positionTexture.SampleCount > 1),
                 PipelineOptions.Fullscreen,
-                textureCount: 2);
+                textureCount: 2
+            );
             level.Descriptors.UpdateTexture(0, color, _sampler!);
             level.Descriptors.UpdateTexture(1, depth, _sampler!);
             color = level.Color;
@@ -100,7 +105,8 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
         var (pipeline, descriptors) = CreateSingleTexturePipeline(
             CaptureVertexShader,
             multisampled ? MultisampleCaptureFragmentShader : CaptureFragmentShader,
-            PipelineOptions.Fullscreen);
+            PipelineOptions.Fullscreen
+        );
         _pipeline = (pipeline, descriptors, multisampled);
         return (pipeline, descriptors);
     }
@@ -110,8 +116,7 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
         if (Framebuffer == null || RenderPass == null || _sampler == null)
             return;
 
-        (IPipeline3D pipeline, IDescriptorSet descriptors) =
-            GetOrCreatePipeline(inputTexture.SampleCount > 1);
+        (IPipeline3D pipeline, IDescriptorSet descriptors) = GetOrCreatePipeline(inputTexture.SampleCount > 1);
         // A capture recorded earlier in the frame still reads this set, so it is written only for another input.
         if (!ReferenceEquals(inputTexture, _boundInput))
         {
@@ -133,16 +138,27 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
         var viewDepth = new Vector4(viewMatrix.M13, viewMatrix.M23, viewMatrix.M33, viewMatrix.M43);
         foreach (DownsampledLevel level in _levels)
         {
-            Draw(_downsamplePass!, level.Framebuffer!, level.Pipeline!, level.Descriptors!, [default, default],
-                viewDepth);
+            Draw(
+                _downsamplePass!,
+                level.Framebuffer!,
+                level.Pipeline!,
+                level.Descriptors!,
+                [default, default],
+                viewDepth
+            );
         }
 
         return [.. _levels.Select(level => level.Color!), .. _levels.Select(level => level.NearestDepth!)];
     }
 
     private static void Draw(
-        IRenderPass3D renderPass, IFramebuffer3D framebuffer, IPipeline3D pipeline, IDescriptorSet descriptors,
-        Span<Color> clearColors, Vector4? pushConstants = null)
+        IRenderPass3D renderPass,
+        IFramebuffer3D framebuffer,
+        IPipeline3D pipeline,
+        IDescriptorSet descriptors,
+        Span<Color> clearColors,
+        Vector4? pushConstants = null
+    )
     {
         renderPass.Begin(framebuffer, clearColors);
         try
@@ -164,7 +180,14 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
     protected override void OnDispose()
     {
         DisposeLevels();
-        DisposeResources([_pipeline?.Descriptors, _pipeline?.Pipeline, _sampler, Framebuffer, RenderPass, OutputTexture]);
+        DisposeResources([
+            _pipeline?.Descriptors,
+            _pipeline?.Pipeline,
+            _sampler,
+            Framebuffer,
+            RenderPass,
+            OutputTexture,
+        ]);
     }
 
     private void DisposeLevels()

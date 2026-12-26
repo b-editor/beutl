@@ -51,7 +51,11 @@ public class TrimDisabledFlowControllerTests
         var controller = AddDisabledController(element, offset: 1);
         int history = _harness.History.UndoCount;
 
-        bool applied = new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [element], Seconds(1));
+        bool applied = new ElementSlipService(_harness.History, decoders: _decoders).Slip(
+            _harness.Scene,
+            [element],
+            Seconds(1)
+        );
         controller.IsEnabled.Value = true;
         using var compositor = CreateCompositor(_harness.Scene);
         double position = Position(Videos(compositor.EvaluateGraphics(Seconds(3.9)).Objects.Single()).Single());
@@ -70,17 +74,34 @@ public class TrimDisabledFlowControllerTests
     [TestCase(50, 0, 2, 4, 5, 2)]
     [TestCase(0, 1, 2, 4, 5, 2)]
     public void Slip_DisabledController_AddsBoundsWithoutChangingTheOffsetClock(
-        float controllerSpeed, double controllerOffset, double length, int sourceLength, double requested, double expected)
+        float controllerSpeed,
+        double controllerOffset,
+        double length,
+        int sourceLength,
+        double requested,
+        double expected
+    )
     {
         var video = CreateVideo(sourceLength);
         Element element = AddElement(0, length, video);
         var controller = AddDisabledController(element, controllerSpeed, controllerOffset);
-        MediaTime preview = SlippableMedia.ClampSharedDelta(SlippableMedia.Collect(element, decoders: _decoders), Seconds(requested));
-        bool applied = new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [element], Seconds(requested));
+        MediaTime preview = SlippableMedia.ClampSharedDelta(
+            SlippableMedia.Collect(element, decoders: _decoders),
+            Seconds(requested)
+        );
+        bool applied = new ElementSlipService(_harness.History, decoders: _decoders).Slip(
+            _harness.Scene,
+            [element],
+            Seconds(requested)
+        );
         using var compositor = CreateCompositor(_harness.Scene);
-        double plainPosition = Position(Videos(compositor.EvaluateGraphics(Seconds(length - 0.1)).Objects.Single()).Single());
+        double plainPosition = Position(
+            Videos(compositor.EvaluateGraphics(Seconds(length - 0.1)).Objects.Single()).Single()
+        );
         controller.IsEnabled.Value = true;
-        double controlledPosition = Position(Videos(compositor.EvaluateGraphics(Seconds(length - 0.1)).Objects.Single()).Single());
+        double controlledPosition = Position(
+            Videos(compositor.EvaluateGraphics(Seconds(length - 0.1)).Objects.Single()).Single()
+        );
 
         Assert.Multiple(() =>
         {
@@ -101,8 +122,10 @@ public class TrimDisabledFlowControllerTests
         var controller = AddDisabledController(element, offset: 1);
         var constraints = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders);
         MediaTime preview = leftEdge ? constraints.ClampStart(MediaTime.Zero) : constraints.ClampLength(Seconds(4.5));
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene,
-            [new(element, MediaTime.Zero, Seconds(leftEdge ? 4 : 4.5), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, MediaTime.Zero, Seconds(leftEdge ? 4 : 4.5), 0)]
+        );
         using var compositor = CreateCompositor(_harness.Scene);
         var resource = Videos(compositor.EvaluateGraphics(element.Range.End - Seconds(0.1)).Objects.Single()).Single();
 
@@ -129,7 +152,15 @@ public class TrimDisabledFlowControllerTests
         Element back = AddElement(slide ? 4 : 3, 4, CreateVideo(20));
         var service = new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders);
         var pairs = new[] { new ElementTrimPair(front, back) };
-        MediaTime preview = ElementResizeService.CreateTrimConstraints(_harness.Scene, pairs, _testConfiguration.EditorConfig, _decoders, middle == null ? null : [middle]).Clamp(Seconds(2));
+        MediaTime preview = ElementResizeService
+            .CreateTrimConstraints(
+                _harness.Scene,
+                pairs,
+                _testConfiguration.EditorConfig,
+                _decoders,
+                middle == null ? null : [middle]
+            )
+            .Clamp(Seconds(2));
         bool applied = slide
             ? service.Slide(_harness.Scene, [new(front, [middle!], back)], Seconds(2))
             : service.Roll(_harness.Scene, pairs, Seconds(2));
@@ -156,7 +187,10 @@ public class TrimDisabledFlowControllerTests
         var video = CreateVideo(10);
         element.Objects.Add(video);
 
-        Assert.That(new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [element], Seconds(1)), Is.True);
+        Assert.That(
+            new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [element], Seconds(1)),
+            Is.True
+        );
         Assert.That(video.OffsetPosition.Value, Is.EqualTo(Seconds(1)));
     }
 
@@ -173,8 +207,15 @@ public class TrimDisabledFlowControllerTests
         // While disabled, the final controller consumes the first video. Enabling
         // the earlier controller moves that first input to the end of Flow, so
         // the final controller consumes the second video instead.
-        MediaTime preview = SlippableMedia.ClampSharedDelta(SlippableMedia.Collect(element, decoders: _decoders), Seconds(2));
-        bool applied = new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [element], Seconds(2));
+        MediaTime preview = SlippableMedia.ClampSharedDelta(
+            SlippableMedia.Collect(element, decoders: _decoders),
+            Seconds(2)
+        );
+        bool applied = new ElementSlipService(_harness.History, decoders: _decoders).Slip(
+            _harness.Scene,
+            [element],
+            Seconds(2)
+        );
         disabled.IsEnabled.Value = true;
         using var compositor = CreateCompositor(_harness.Scene);
         var frames = compositor.EvaluateGraphics(Seconds(1.9)).Objects.SelectMany(Videos).ToArray();
@@ -184,7 +225,11 @@ public class TrimDisabledFlowControllerTests
         {
             Assert.That(applied, Is.True);
             Assert.That(preview, Is.EqualTo(Seconds(1)));
-            Assert.That(first.OffsetPosition.Value, Is.EqualTo(Seconds(2)), "Its active 200% clock still owns the offset write.");
+            Assert.That(
+                first.OffsetPosition.Value,
+                Is.EqualTo(Seconds(2)),
+                "Its active 200% clock still owns the offset write."
+            );
             Assert.That(second.OffsetPosition.Value, Is.EqualTo(Seconds(1)));
             Assert.That(Position(secondFrame), Is.EqualTo(4.8).Within(0.000001));
         });
@@ -198,7 +243,10 @@ public class TrimDisabledFlowControllerTests
         var first = AddDisabledController(element, offset: 0.5);
         var second = AddDisabledController(element, offset: 0.5);
 
-        Assert.That(new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [element], Seconds(2)), Is.True);
+        Assert.That(
+            new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [element], Seconds(2)),
+            Is.True
+        );
         first.IsEnabled.Value = true;
         second.IsEnabled.Value = true;
         using var compositor = CreateCompositor(_harness.Scene);
@@ -221,7 +269,10 @@ public class TrimDisabledFlowControllerTests
         element.Objects.Add(presenterFirst ? video : presenter);
         var controller = AddDisabledController(element, speed: 200);
 
-        Assert.That(new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [element], Seconds(2)), Is.True);
+        Assert.That(
+            new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [element], Seconds(2)),
+            Is.True
+        );
         controller.IsEnabled.Value = true;
         using var compositor = CreateCompositor(_harness.Scene);
         var resources = compositor.EvaluateGraphics(Seconds(1.9)).Objects.SelectMany(Videos).ToArray();
@@ -239,7 +290,8 @@ public class TrimDisabledFlowControllerTests
     public void Slip_LinkedAudio_UsesOneTimelineDeltaAndRestoresOffsetsWithHistory(bool frozenVideo)
     {
         var video = CreateVideo(5);
-        if (frozenVideo) video.Speed.Value = 0;
+        if (frozenVideo)
+            video.Speed.Value = 0;
         Element element = AddElement(0, 2, video);
         AddDisabledController(element, speed: 200);
         var source = new SoundSource();
@@ -249,7 +301,14 @@ public class TrimDisabledFlowControllerTests
         audio.Objects.Add(sound);
         int history = _harness.History.UndoCount;
 
-        Assert.That(new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [element, audio], Seconds(2)), Is.True);
+        Assert.That(
+            new ElementSlipService(_harness.History, decoders: _decoders).Slip(
+                _harness.Scene,
+                [element, audio],
+                Seconds(2)
+            ),
+            Is.True
+        );
         Assert.Multiple(() =>
         {
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(Seconds(frozenVideo ? 0 : 0.5)));
@@ -281,7 +340,14 @@ public class TrimDisabledFlowControllerTests
         Element linkedElement = AddElement(5, 2, linked);
         int history = _harness.History.UndoCount;
 
-        Assert.That(new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [linkedElement, element], Seconds(1)), Is.False);
+        Assert.That(
+            new ElementSlipService(_harness.History, decoders: _decoders).Slip(
+                _harness.Scene,
+                [linkedElement, element],
+                Seconds(1)
+            ),
+            Is.False
+        );
         Assert.Multiple(() =>
         {
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
@@ -296,12 +362,19 @@ public class TrimDisabledFlowControllerTests
     {
         var video = CreateVideo(20);
         Element element = _harness.AddElement(MediaTime.Zero, Seconds(2));
-        if (incomingFlow) element.Objects.Add(video);
-        for (int i = 0; i < 8; i++) AddDisabledController(element, offset: 0.1);
-        if (!incomingFlow) element.Objects.Add(video);
+        if (incomingFlow)
+            element.Objects.Add(video);
+        for (int i = 0; i < 8; i++)
+            AddDisabledController(element, offset: 0.1);
+        if (!incomingFlow)
+            element.Objects.Add(video);
         int history = _harness.History.UndoCount;
 
-        bool applied = new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [element], Seconds(1));
+        bool applied = new ElementSlipService(_harness.History, decoders: _decoders).Slip(
+            _harness.Scene,
+            [element],
+            Seconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -324,7 +397,8 @@ public class TrimDisabledFlowControllerTests
         audioSource.ReadFrom(audioUri);
         Element element = AddElement(0, 2, new SourceVideo { Source = { Value = videoSource } });
         element.Objects.Add(new SourceSound { Source = { Value = audioSource } });
-        for (int i = 0; i < 7; i++) AddDisabledController(element, offset: 0.1);
+        for (int i = 0; i < 7; i++)
+            AddDisabledController(element, offset: 0.1);
 
         var targets = SlippableMedia.Collect(element, decoders: _decoders);
         MediaTime clamped = SlippableMedia.ClampSharedDelta(targets, Seconds(15));
@@ -382,24 +456,39 @@ public class TrimDisabledFlowControllerTests
         public Dictionary<string, double> Durations { get; } = new();
         public Dictionary<string, int> Opens { get; } = new();
         public int Disposals { get; private set; }
+
         public IEnumerable<string> VideoExtensions() => [".trim-duration-count"];
+
         public IEnumerable<string> AudioExtensions() => [".trim-duration-count"];
 
         public MediaReader? Open(string file, MediaOptions options)
         {
-            if (!Durations.TryGetValue(file, out double seconds)) return null;
+            if (!Durations.TryGetValue(file, out double seconds))
+                return null;
             Opens[file] = Opens.GetValueOrDefault(file) + 1;
             return new CountingDurationReader(seconds, this);
         }
 
         private sealed class CountingDurationReader(double seconds, CountingDurationDecoder owner) : MediaReader
         {
-            public override VideoStreamInfo VideoInfo { get; } = new("test", (int)(seconds * 30), new PixelSize(100, 100), new Rational(30, 1));
+            public override VideoStreamInfo VideoInfo { get; } =
+                new("test", (int)(seconds * 30), new PixelSize(100, 100), new Rational(30, 1));
             public override AudioStreamInfo AudioInfo { get; } = new("test", new Rational((int)seconds, 1), 44100, 2);
             public override bool HasVideo => true;
             public override bool HasAudio => true;
-            public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image) { image = null; return false; }
-            public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound) { sound = null; return false; }
+
+            public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
+            {
+                image = null;
+                return false;
+            }
+
+            public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
+            {
+                sound = null;
+                return false;
+            }
+
             protected override void Dispose(bool disposing) => owner.Disposals++;
         }
     }
@@ -410,7 +499,7 @@ public class TrimDisabledFlowControllerTests
         {
             IsEnabled = { Value = false },
             Speed = { Value = speed },
-            OffsetPosition = { Value = Seconds(offset) }
+            OffsetPosition = { Value = Seconds(offset) },
         };
         element.Objects.Add(controller);
         return controller;
@@ -425,15 +514,20 @@ public class TrimDisabledFlowControllerTests
 
     private static IEnumerable<SourceVideo.Resource> Videos(EngineObject.Resource resource)
     {
-        if (resource is SourceVideo.Resource video) yield return video;
+        if (resource is SourceVideo.Resource video)
+            yield return video;
         else if (resource is DrawableTimeController.Resource controller && controller.Target != null)
-            foreach (var target in Videos(controller.Target)) yield return target;
+            foreach (var target in Videos(controller.Target))
+                yield return target;
         else if (resource is DrawableGroup.Resource group)
             foreach (var child in group.Children)
-                foreach (var target in Videos(child)) yield return target;
+            foreach (var target in Videos(child))
+                yield return target;
         else if (resource is DrawablePresenter.Resource presenter && presenter.Target != null)
-            foreach (var target in Videos(presenter.Target)) yield return target;
+            foreach (var target in Videos(presenter.Target))
+                yield return target;
     }
 
-    private static double Position(SourceVideo.Resource resource) => (resource.RequestedPosition + resource.OffsetPosition).ToSeconds();
+    private static double Position(SourceVideo.Resource resource) =>
+        (resource.RequestedPosition + resource.OffsetPosition).ToSeconds();
 }

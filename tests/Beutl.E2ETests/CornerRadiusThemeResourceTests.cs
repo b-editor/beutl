@@ -17,7 +17,10 @@ public class CornerRadiusThemeResourceTests
     public void ControlCornerRadius_IsBeutlsRounding()
     {
         bool found = Application.Current!.TryGetResource(
-            "ControlCornerRadius", Application.Current.ActualThemeVariant, out object? value);
+            "ControlCornerRadius",
+            Application.Current.ActualThemeVariant,
+            out object? value
+        );
 
         Assert.Multiple(() =>
         {
@@ -30,7 +33,10 @@ public class CornerRadiusThemeResourceTests
     public void OverlayCornerRadius_IsBeutlsRounding()
     {
         bool found = Application.Current!.TryGetResource(
-            "OverlayCornerRadius", Application.Current.ActualThemeVariant, out object? value);
+            "OverlayCornerRadius",
+            Application.Current.ActualThemeVariant,
+            out object? value
+        );
 
         Assert.Multiple(() =>
         {

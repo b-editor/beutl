@@ -10,17 +10,13 @@ internal sealed class PinKeyProbeToolTabExtension : ToolTabExtension
 {
     public override bool CanMultiple => true;
 
-    public override bool TryCreateContent(
-        IEditorContext editorContext,
-        [NotNullWhen(true)] out Control? control)
+    public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
     {
         control = null;
         return false;
     }
 
-    public override bool TryCreateContext(
-        IEditorContext editorContext,
-        [NotNullWhen(true)] out IToolContext? context)
+    public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
     {
         context = null;
         return false;

@@ -12,15 +12,17 @@ internal sealed partial class DirectoryWatcherService : IDisposable
     private static readonly TimeSpan s_debounceInterval = TimeSpan.FromMilliseconds(300);
     private readonly ILogger _logger = Log.CreateLogger<DirectoryWatcherService>();
     private readonly object _stateSync = new();
+
     // Only background work takes this lock; starting and disposing the same watcher must not overlap.
     private readonly object _watchSetupSync = new();
     private readonly TimeSpan _debounceInterval;
     private readonly Action<Action> _postDelivery;
     private readonly Action<FileSystemWatcher> _startWatcher;
-    private readonly ConcurrentDictionary<string, string> _configuredSpecialDirectoryIdentities =
-        new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, DirectoryIdentity> _directoryIdentities =
-        new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, string> _configuredSpecialDirectoryIdentities = new(
+        StringComparer.Ordinal
+    );
+    private readonly ConcurrentDictionary<string, DirectoryIdentity> _directoryIdentities = new(StringComparer.Ordinal);
+
     // Limit consecutive rearm attempts because persistent failures recur immediately.
     private const int MaxErrorRearms = 3;
 
@@ -39,24 +41,20 @@ internal sealed partial class DirectoryWatcherService : IDisposable
     private long _watcherRequest;
 
     public DirectoryWatcherService()
-        : this(
-            s_debounceInterval,
-            callback => Dispatcher.UIThread.Post(callback, DispatcherPriority.Background))
-    {
-    }
+        : this(s_debounceInterval, callback => Dispatcher.UIThread.Post(callback, DispatcherPriority.Background)) { }
 
     internal DirectoryWatcherService(
         TimeSpan debounceInterval,
         Action<Action> postDelivery,
-        Action<FileSystemWatcher>? startWatcher = null)
+        Action<FileSystemWatcher>? startWatcher = null
+    )
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(debounceInterval, TimeSpan.Zero);
         ArgumentNullException.ThrowIfNull(postDelivery);
 
         _debounceInterval = debounceInterval;
         _postDelivery = postDelivery;
-        _startWatcher = startWatcher
-                        ?? (static watcher => watcher.EnableRaisingEvents = true);
+        _startWatcher = startWatcher ?? (static watcher => watcher.EnableRaisingEvents = true);
     }
 
     // ファイルシステムに変更があったときに発火する。UIスレッドで呼び出される。
@@ -126,25 +124,27 @@ internal sealed partial class DirectoryWatcherService : IDisposable
             ResetErrorBudget(pathResolved, canonicalPath, request);
 
         // Recursive watchers consume one inotify descriptor per subdirectory.
-        if (currentWatcher is not null
+        if (
+            currentWatcher is not null
             && currentWatcher.IncludeSubdirectories == includeSubdirectories
             && pathResolved
             && canonicalPath is not null
             && Directory.Exists(canonicalPath)
-            && string.Equals(
-                watchedCanonicalPath,
-                canonicalPath,
-                StringComparison.Ordinal)
-            && TryKeepCurrentWatcher(currentWatcher, canonicalPath, path!, request))
+            && string.Equals(watchedCanonicalPath, canonicalPath, StringComparison.Ordinal)
+            && TryKeepCurrentWatcher(currentWatcher, canonicalPath, path!, request)
+        )
         {
             return;
         }
 
-        if (!TryDetachWatcher(
+        if (
+            !TryDetachWatcher(
                 out long watchGeneration,
                 out CancellationTokenSource? previousDebounce,
                 out FileSystemWatcher? previousWatcher,
-                request))
+                request
+            )
+        )
         {
             return;
         }
@@ -178,11 +178,7 @@ internal sealed partial class DirectoryWatcherService : IDisposable
             if (_disposed || request != _watchRequest)
                 return;
 
-            if (!pathResolved
-                || !string.Equals(
-                    _failingCanonicalPath,
-                    canonicalPath,
-                    StringComparison.Ordinal))
+            if (!pathResolved || !string.Equals(_failingCanonicalPath, canonicalPath, StringComparison.Ordinal))
             {
                 _errorRearmCount = 0;
                 _failingCanonicalPath = null;
@@ -191,18 +187,22 @@ internal sealed partial class DirectoryWatcherService : IDisposable
     }
 
     // The watcher already covers the folder; only the spelling the items use changes.
-    private bool TryKeepCurrentWatcher(FileSystemWatcher currentWatcher, string canonicalPath, string path, long request)
+    private bool TryKeepCurrentWatcher(
+        FileSystemWatcher currentWatcher,
+        string canonicalPath,
+        string path,
+        long request
+    )
     {
         lock (_stateSync)
         {
-            if (!_disposed
+            if (
+                !_disposed
                 && request == _watchRequest
                 && !_watcherFailed
                 && ReferenceEquals(_watcher, currentWatcher)
-                && string.Equals(
-                    _watchedCanonicalPath,
-                    canonicalPath,
-                    StringComparison.Ordinal))
+                && string.Equals(_watchedCanonicalPath, canonicalPath, StringComparison.Ordinal)
+            )
             {
                 _watchedRequestedPath = Path.GetFullPath(path);
                 _watcherRequest = request;
@@ -219,7 +219,8 @@ internal sealed partial class DirectoryWatcherService : IDisposable
         out long generation,
         out CancellationTokenSource? debounce,
         out FileSystemWatcher? watcher,
-        long request)
+        long request
+    )
     {
         lock (_stateSync)
         {
@@ -267,7 +268,13 @@ internal sealed partial class DirectoryWatcherService : IDisposable
     }
 
     // False when a later Watch or Dispose superseded this one; the caller then still owns the watcher.
-    private bool TryInstallWatcher(FileSystemWatcher watcher, long generation, string canonicalPath, string path, long request)
+    private bool TryInstallWatcher(
+        FileSystemWatcher watcher,
+        long generation,
+        string canonicalPath,
+        string path,
+        long request
+    )
     {
         lock (_stateSync)
         {
@@ -421,7 +428,8 @@ internal sealed partial class DirectoryWatcherService : IDisposable
         _logger.LogWarning(
             "FileSystemWatcher for {Path} could not be rebuilt in {Count} attempts; leaving it off until the folder changes",
             requestedPath,
-            GetErrorRearmCount());
+            GetErrorRearmCount()
+        );
         return false;
     }
 
@@ -454,15 +462,10 @@ internal sealed partial class DirectoryWatcherService : IDisposable
             canonicalPath = FilePathComparison.ResolveCanonicalPath(path);
             return true;
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            _logger.LogWarning(
-                ex,
-                "Failed to resolve watched directory path {Path}",
-                path);
+            _logger.LogWarning(ex, "Failed to resolve watched directory path {Path}", path);
             return false;
         }
     }
@@ -502,10 +505,8 @@ internal sealed partial class DirectoryWatcherService : IDisposable
             if (entriesOnly && !ShouldCheckEntries(path))
                 return;
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             _logger.LogWarning(ex, "Failed to classify filesystem event path {Path}", path);
             return;
@@ -517,8 +518,7 @@ internal sealed partial class DirectoryWatcherService : IDisposable
         long deliveryGeneration;
         lock (_stateSync)
         {
-            if (_disposed
-                || sourceWatcher is not null && !IsCurrentWatcher(sourceWatcher))
+            if (_disposed || sourceWatcher is not null && !IsCurrentWatcher(sourceWatcher))
             {
                 nextDebounce.Dispose();
                 return;
@@ -529,9 +529,10 @@ internal sealed partial class DirectoryWatcherService : IDisposable
             {
                 // The watcher uses a canonical root; the displayed items retain the requested
                 // spelling (including directory aliases such as /var on macOS).
-                string requestedPath = sourceWatcher is FileSystemWatcher watcher && _watchedRequestedPath is { } root
-                    ? Path.GetFullPath(Path.Combine(root, Path.GetRelativePath(watcher.Path, path)))
-                    : Path.GetFullPath(path);
+                string requestedPath =
+                    sourceWatcher is FileSystemWatcher watcher && _watchedRequestedPath is { } root
+                        ? Path.GetFullPath(Path.Combine(root, Path.GetRelativePath(watcher.Path, path)))
+                        : Path.GetFullPath(path);
                 _pendingEntryPaths.Add(requestedPath);
             }
             else
@@ -549,16 +550,15 @@ internal sealed partial class DirectoryWatcherService : IDisposable
     private async Task PostDeliveryAfterDelayAsync(
         CancellationTokenSource debounce,
         CancellationToken token,
-        long deliveryGeneration)
+        long deliveryGeneration
+    )
     {
         try
         {
             await Task.Delay(_debounceInterval, token).ConfigureAwait(false);
             _postDelivery(() => TryDeliver(debounce, deliveryGeneration));
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
             ClearFailedDelivery(debounce, deliveryGeneration);
@@ -566,15 +566,12 @@ internal sealed partial class DirectoryWatcherService : IDisposable
         }
     }
 
-    private void ClearFailedDelivery(
-        CancellationTokenSource debounce,
-        long deliveryGeneration)
+    private void ClearFailedDelivery(CancellationTokenSource debounce, long deliveryGeneration)
     {
         bool ownsDebounce;
         lock (_stateSync)
         {
-            ownsDebounce = deliveryGeneration == _stateGeneration
-                           && ReferenceEquals(_debounceCts, debounce);
+            ownsDebounce = deliveryGeneration == _stateGeneration && ReferenceEquals(_debounceCts, debounce);
             if (ownsDebounce)
             {
                 _debounceCts = null;
@@ -592,9 +589,7 @@ internal sealed partial class DirectoryWatcherService : IDisposable
     {
         lock (_stateSync)
         {
-            if (_disposed
-                || deliveryGeneration != _stateGeneration
-                || !ReferenceEquals(_debounceCts, debounce))
+            if (_disposed || deliveryGeneration != _stateGeneration || !ReferenceEquals(_debounceCts, debounce))
             {
                 return;
             }

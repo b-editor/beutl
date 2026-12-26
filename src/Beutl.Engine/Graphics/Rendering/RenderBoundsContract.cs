@@ -22,7 +22,8 @@ public readonly struct RenderBoundsContract
         Func<Rect, Rect> transformBounds,
         Func<Rect, Rect> getRequiredInputBounds,
         bool requiresFullInput,
-        object structuralIdentity)
+        object structuralIdentity
+    )
     {
         _transformBounds = transformBounds;
         _getRequiredInputBounds = getRequiredInputBounds;
@@ -38,51 +39,41 @@ public readonly struct RenderBoundsContract
         _structuralIdentity = structuralIdentity;
     }
 
-    public static RenderBoundsContract Identity { get; } = new(
-        IdentityMap,
-        IdentityMap,
-        requiresFullInput: false,
-        RenderBoundsStructuralIdentity.Identity);
+    public static RenderBoundsContract Identity { get; } =
+        new(IdentityMap, IdentityMap, requiresFullInput: false, RenderBoundsStructuralIdentity.Identity);
 
-    public static RenderBoundsContract FullInput { get; } = new(
-        IdentityMap,
-        IdentityMap,
-        requiresFullInput: true,
-        RenderBoundsStructuralIdentity.FullInput);
+    public static RenderBoundsContract FullInput { get; } =
+        new(IdentityMap, IdentityMap, requiresFullInput: true, RenderBoundsStructuralIdentity.FullInput);
 
     public bool RequiresFullInput { get; }
 
-    public static RenderBoundsContract Create(
-        Func<Rect, Rect> transformBounds,
-        Func<Rect, Rect> getRequiredInputBounds)
+    public static RenderBoundsContract Create(Func<Rect, Rect> transformBounds, Func<Rect, Rect> getRequiredInputBounds)
     {
         ArgumentNullException.ThrowIfNull(transformBounds);
         ArgumentNullException.ThrowIfNull(getRequiredInputBounds);
-        RenderDescriptionValidation.ValidatePureMetadataCallback(
-            transformBounds,
-            nameof(transformBounds));
+        RenderDescriptionValidation.ValidatePureMetadataCallback(transformBounds, nameof(transformBounds));
         RenderDescriptionValidation.ValidatePureMetadataCallback(
             getRequiredInputBounds,
-            nameof(getRequiredInputBounds));
+            nameof(getRequiredInputBounds)
+        );
         return new RenderBoundsContract(
             transformBounds,
             getRequiredInputBounds,
             requiresFullInput: false,
-            RenderBoundsStructuralIdentity.Create(transformBounds, getRequiredInputBounds));
+            RenderBoundsStructuralIdentity.Create(transformBounds, getRequiredInputBounds)
+        );
     }
 
-    public static RenderBoundsContract CreateFullInput(
-        Func<Rect, Rect> transformBounds)
+    public static RenderBoundsContract CreateFullInput(Func<Rect, Rect> transformBounds)
     {
         ArgumentNullException.ThrowIfNull(transformBounds);
-        RenderDescriptionValidation.ValidatePureMetadataCallback(
-            transformBounds,
-            nameof(transformBounds));
+        RenderDescriptionValidation.ValidatePureMetadataCallback(transformBounds, nameof(transformBounds));
         return new RenderBoundsContract(
             transformBounds,
             IdentityMap,
             requiresFullInput: true,
-            RenderBoundsStructuralIdentity.CreateFullInput(transformBounds));
+            RenderBoundsStructuralIdentity.CreateFullInput(transformBounds)
+        );
     }
 
     /// <summary>
@@ -101,22 +92,23 @@ public readonly struct RenderBoundsContract
     public static RenderBoundsContract Create<TState>(
         TState state,
         Func<TState, Rect, Rect> transformBounds,
-        Func<TState, Rect, Rect> getRequiredInputBounds)
+        Func<TState, Rect, Rect> getRequiredInputBounds
+    )
     {
         ArgumentNullException.ThrowIfNull(transformBounds);
         ArgumentNullException.ThrowIfNull(getRequiredInputBounds);
-        RenderDescriptionValidation.ValidatePureMetadataCallback(
-            transformBounds,
-            nameof(transformBounds));
+        RenderDescriptionValidation.ValidatePureMetadataCallback(transformBounds, nameof(transformBounds));
         RenderDescriptionValidation.ValidatePureMetadataCallback(
             getRequiredInputBounds,
-            nameof(getRequiredInputBounds));
+            nameof(getRequiredInputBounds)
+        );
         var binding = new BoundsMapping<TState>(state, transformBounds, getRequiredInputBounds);
         return new RenderBoundsContract(
             binding.TransformBounds,
             binding.GetRequiredInputBounds,
             requiresFullInput: false,
-            RenderBoundsStructuralIdentity.Create(transformBounds, getRequiredInputBounds));
+            RenderBoundsStructuralIdentity.Create(transformBounds, getRequiredInputBounds)
+        );
     }
 
     /// <summary>
@@ -125,20 +117,17 @@ public readonly struct RenderBoundsContract
     /// <typeparam name="TState">The immutable state the mapping reads.</typeparam>
     /// <param name="state">The per-recording values the mapping needs, which are request data.</param>
     /// <param name="transformBounds">A pure forward mapping, declared <see langword="static"/>.</param>
-    public static RenderBoundsContract CreateFullInput<TState>(
-        TState state,
-        Func<TState, Rect, Rect> transformBounds)
+    public static RenderBoundsContract CreateFullInput<TState>(TState state, Func<TState, Rect, Rect> transformBounds)
     {
         ArgumentNullException.ThrowIfNull(transformBounds);
-        RenderDescriptionValidation.ValidatePureMetadataCallback(
-            transformBounds,
-            nameof(transformBounds));
+        RenderDescriptionValidation.ValidatePureMetadataCallback(transformBounds, nameof(transformBounds));
         var binding = new BoundsMapping<TState>(state, transformBounds, transformBounds);
         return new RenderBoundsContract(
             binding.TransformBounds,
             IdentityMap,
             requiresFullInput: true,
-            RenderBoundsStructuralIdentity.CreateFullInput(transformBounds));
+            RenderBoundsStructuralIdentity.CreateFullInput(transformBounds)
+        );
     }
 
     /// <summary>Creates a contract an engine object answers, under an identity its caller computed once.</summary>
@@ -176,10 +165,12 @@ public readonly struct RenderBoundsContract
         return result;
     }
 
-    private bool IsInitialized
-        => _structuralIdentity is not null
-           && (_transformBounds is IRenderBoundsMap
-               || (_transformBounds is not null && _getRequiredInputBounds is not null));
+    private bool IsInitialized =>
+        _structuralIdentity is not null
+        && (
+            _transformBounds is IRenderBoundsMap
+            || (_transformBounds is not null && _getRequiredInputBounds is not null)
+        );
 
     internal object StructuralIdentity
     {
@@ -196,7 +187,8 @@ public readonly struct RenderBoundsContract
         {
             throw new ArgumentException(
                 "default(RenderBoundsContract) is uninitialized; use Identity, FullInput, Create, or CreateFullInput.",
-                parameterName);
+                parameterName
+            );
         }
     }
 
@@ -205,7 +197,8 @@ public readonly struct RenderBoundsContract
         if (!IsInitialized)
         {
             throw new InvalidOperationException(
-                "default(RenderBoundsContract) is uninitialized; use Identity, FullInput, Create, or CreateFullInput.");
+                "default(RenderBoundsContract) is uninitialized; use Identity, FullInput, Create, or CreateFullInput."
+            );
         }
     }
 
@@ -215,7 +208,8 @@ public readonly struct RenderBoundsContract
     private sealed class BoundsMapping<TState>(
         TState state,
         Func<TState, Rect, Rect> transformBounds,
-        Func<TState, Rect, Rect> getRequiredInputBounds)
+        Func<TState, Rect, Rect> getRequiredInputBounds
+    )
     {
         public Rect TransformBounds(Rect value) => transformBounds(state, value);
 
@@ -226,25 +220,25 @@ public readonly struct RenderBoundsContract
 internal readonly record struct RenderBoundsStructuralIdentity(
     RenderBoundsContractKind Kind,
     object? ForwardMap,
-    object? BackwardMap)
+    object? BackwardMap
+)
 {
-    public static RenderBoundsStructuralIdentity Identity { get; } =
-        new(RenderBoundsContractKind.Identity, null, null);
+    public static RenderBoundsStructuralIdentity Identity { get; } = new(RenderBoundsContractKind.Identity, null, null);
 
     public static RenderBoundsStructuralIdentity FullInput { get; } =
         new(RenderBoundsContractKind.FullInput, null, null);
 
-    public static RenderBoundsStructuralIdentity Create(
-        Delegate transformBounds,
-        Delegate getRequiredInputBounds)
-        => new(
+    public static RenderBoundsStructuralIdentity Create(Delegate transformBounds, Delegate getRequiredInputBounds) =>
+        new(
             RenderBoundsContractKind.Custom,
             RenderDescriptionValidation.StructuralIdentityOf(transformBounds),
-            RenderDescriptionValidation.StructuralIdentityOf(getRequiredInputBounds));
+            RenderDescriptionValidation.StructuralIdentityOf(getRequiredInputBounds)
+        );
 
-    public static RenderBoundsStructuralIdentity CreateFullInput(Delegate transformBounds)
-        => new(
+    public static RenderBoundsStructuralIdentity CreateFullInput(Delegate transformBounds) =>
+        new(
             RenderBoundsContractKind.CustomFullInput,
             RenderDescriptionValidation.StructuralIdentityOf(transformBounds),
-            null);
+            null
+        );
 }

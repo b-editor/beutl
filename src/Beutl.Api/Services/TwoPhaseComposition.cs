@@ -17,7 +17,8 @@ internal static class TwoPhaseComposition
         Func<TCandidate, TKey> getKey,
         Dictionary<TKey, Exception> rejected,
         Func<TState> createState,
-        Func<TState, TCandidate, int, TState> applyPhase)
+        Func<TState, TCandidate, int, TState> applyPhase
+    )
         where TKey : notnull
     {
         while (true)
@@ -47,8 +48,9 @@ internal static class TwoPhaseComposition
                 return state;
 
             int latestFailedPhase = newFailures.Values.Max(failure => failure.Phase);
-            KeyValuePair<TKey, (Exception Exception, int Phase)> first =
-                newFailures.First(failure => failure.Value.Phase == latestFailedPhase);
+            KeyValuePair<TKey, (Exception Exception, int Phase)> first = newFailures.First(failure =>
+                failure.Value.Phase == latestFailedPhase
+            );
             rejected.TryAdd(first.Key, first.Value.Exception);
         }
     }

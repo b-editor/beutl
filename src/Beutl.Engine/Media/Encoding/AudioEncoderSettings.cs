@@ -7,9 +7,7 @@ namespace Beutl.Media.Encoding;
 public partial class AudioEncoderSettings : MediaEncoderSettings
 {
     public AudioEncoderSettings()
-        : this(128_000)
-    {
-    }
+        : this(128_000) { }
 
     // A derived type passes its own default for the bit rate.
     protected AudioEncoderSettings(int defaultBitrate)
@@ -28,20 +26,34 @@ public partial class AudioEncoderSettings : MediaEncoderSettings
         int previousChannels = Channels.Value;
         if (previousChannels > 0 && channels > 0 && Bitrate.Value > 0)
         {
-            Bitrate.Value = (int)Math.Round((double)Bitrate.Value * channels / previousChannels,
-                MidpointRounding.AwayFromZero);
+            Bitrate.Value = (int)
+                Math.Round((double)Bitrate.Value * channels / previousChannels, MidpointRounding.AwayFromZero);
         }
 
         Channels.Value = channels;
     }
 
-    [Display(Name = nameof(Strings.SampleRate), Description = nameof(Strings.SampleRate_Tip), ResourceType = typeof(Strings), Order = int.MinValue)]
+    [Display(
+        Name = nameof(Strings.SampleRate),
+        Description = nameof(Strings.SampleRate_Tip),
+        ResourceType = typeof(Strings),
+        Order = int.MinValue
+    )]
     public IProperty<int> SampleRate { get; } = Property.CreateValue(44100);
 
-    [Display(Name = nameof(Strings.Channels), Description = nameof(Strings.Channels_Tip), ResourceType = typeof(Strings), Order = int.MinValue + 1)]
+    [Display(
+        Name = nameof(Strings.Channels),
+        Description = nameof(Strings.Channels_Tip),
+        ResourceType = typeof(Strings),
+        Order = int.MinValue + 1
+    )]
     public IProperty<int> Channels { get; } = Property.CreateValue(2);
 
-    [Display(Name = nameof(Strings.Bitrate), Description = nameof(Strings.Bitrate_Tip), ResourceType = typeof(Strings), Order = int.MinValue + 2)]
+    [Display(
+        Name = nameof(Strings.Bitrate),
+        Description = nameof(Strings.Bitrate_Tip),
+        ResourceType = typeof(Strings),
+        Order = int.MinValue + 2
+    )]
     public IProperty<int> Bitrate { get; }
 }
-

@@ -34,13 +34,20 @@ public class TabComparisonCaptureTests
         tab.Show(element);
         SilenceSplitViewModel model = tab.Analysis.Value!;
         await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
-        model.SetWaveform(Enumerable.Range(0, 150).Select(i =>
-            i is >= 50 and < 100
-                ? new WaveformChunk(i, 0, 0)
-                : new WaveformChunk(i, -0.4f, 0.4f)).ToArray());
+        model.SetWaveform(
+            Enumerable
+                .Range(0, 150)
+                .Select(i => i is >= 50 and < 100 ? new WaveformChunk(i, 0, 0) : new WaveformChunk(i, -0.4f, 0.4f))
+                .ToArray()
+        );
 
         var view = new SilenceSplitTabView { DataContext = tab };
-        var window = new Window { Content = view, Width = 900, Height = 430 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 430,
+        };
         window.Show();
         try
         {

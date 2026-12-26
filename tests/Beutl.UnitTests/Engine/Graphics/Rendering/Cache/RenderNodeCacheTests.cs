@@ -1,5 +1,4 @@
 ﻿using System.Linq;
-
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
@@ -17,8 +16,14 @@ public class RenderNodeCacheTests
         var failure = new IOException("cache cleanup failed");
         using var faulting = new FailureTestRenderTarget(new PixelSize(1, 1), failure);
         var bounds = new Rect(0, 0, 1, 1);
-        RenderNodeCachePublication publication = RenderCacheTestSupport.CreatePublication(node.Cache, remaining, bounds);
-        RenderNodeCachedValue failedValue = RenderCacheTestSupport.CreatePublication(node.Cache, faulting, bounds).Values[0];
+        RenderNodeCachePublication publication = RenderCacheTestSupport.CreatePublication(
+            node.Cache,
+            remaining,
+            bounds
+        );
+        RenderNodeCachedValue failedValue = RenderCacheTestSupport
+            .CreatePublication(node.Cache, faulting, bounds)
+            .Values[0];
         RenderNodeCache.PublishAtomically([publication with { Values = [.. publication.Values, failedValue] }]);
 
         Assert.That(Assert.Throws<IOException>(node.Cache.Reset), Is.SameAs(failure));
@@ -40,11 +45,13 @@ public class RenderNodeCacheTests
         var bounds = new Rect(0, 0, 1, 1);
         RenderNodeCache.PublishAtomically([
             RenderCacheTestSupport.CreatePublication(first.Cache, remaining, bounds),
-            RenderCacheTestSupport.CreatePublication(second.Cache, faulting, bounds)]);
+            RenderCacheTestSupport.CreatePublication(second.Cache, faulting, bounds),
+        ]);
 
         IReadOnlyList<Exception> failures = RenderNodeCache.PublishAtomically([
             RenderCacheTestSupport.CreatePublication(first.Cache, firstReplacement, bounds),
-            RenderCacheTestSupport.CreatePublication(second.Cache, secondReplacement, bounds)]);
+            RenderCacheTestSupport.CreatePublication(second.Cache, secondReplacement, bounds),
+        ]);
 
         Assert.That(failures, Has.Exactly(1).SameAs(failure));
         Assert.That(faulting.IsDisposed, Is.True);
@@ -71,8 +78,9 @@ public class RenderNodeCacheTests
     public void DirtyNode_BeginLifecycleInvalidatesCacheAndResetsWarmup()
     {
         using var node = new ContainerRenderNode();
-        RenderNodeCache.PublishAtomically(
-            [RenderCacheTestSupport.CreatePublication(node.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1))]);
+        RenderNodeCache.PublishAtomically([
+            RenderCacheTestSupport.CreatePublication(node.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1)),
+        ]);
         node.Cache.RecordStableRequests();
         node.MarkChanged();
 
@@ -102,12 +110,23 @@ public class RenderNodeCacheTests
         root.AddChild(sibling);
         dirtyBranch.AddChild(dirtyLeaf);
 
-        RenderNodeCache.PublishAtomically(
-        [
+        RenderNodeCache.PublishAtomically([
             RenderCacheTestSupport.CreatePublication(root.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1)),
-            RenderCacheTestSupport.CreatePublication(dirtyBranch.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1)),
-            RenderCacheTestSupport.CreatePublication(dirtyLeaf.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1)),
-            RenderCacheTestSupport.CreatePublication(sibling.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1)),
+            RenderCacheTestSupport.CreatePublication(
+                dirtyBranch.Cache,
+                RenderTarget.CreateNull(1, 1),
+                new Rect(0, 0, 1, 1)
+            ),
+            RenderCacheTestSupport.CreatePublication(
+                dirtyLeaf.Cache,
+                RenderTarget.CreateNull(1, 1),
+                new Rect(0, 0, 1, 1)
+            ),
+            RenderCacheTestSupport.CreatePublication(
+                sibling.Cache,
+                RenderTarget.CreateNull(1, 1),
+                new Rect(0, 0, 1, 1)
+            ),
         ]);
         root.Cache.RecordStableRequests();
         dirtyBranch.Cache.RecordStableRequests();
@@ -174,10 +193,13 @@ public class RenderNodeCacheTests
         var lifecycle = new RenderNodeCacheLifecycle();
         lifecycle.Begin(first);
         lifecycle.CompleteSuccessfully(advanceWarmup: false);
-        RenderNodeCache.PublishAtomically(
-        [
+        RenderNodeCache.PublishAtomically([
             RenderCacheTestSupport.CreatePublication(first.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1)),
-            RenderCacheTestSupport.CreatePublication(firstChild.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1)),
+            RenderCacheTestSupport.CreatePublication(
+                firstChild.Cache,
+                RenderTarget.CreateNull(1, 1),
+                new Rect(0, 0, 1, 1)
+            ),
         ]);
         firstChild.MarkChanged();
 
@@ -226,8 +248,9 @@ public class RenderNodeCacheTests
         using var node = new ContainerRenderNode();
         var failure = new IOException("cache cleanup failed");
         using var faulting = new FailureTestRenderTarget(new PixelSize(1, 1), failure);
-        RenderNodeCache.PublishAtomically(
-            [RenderCacheTestSupport.CreatePublication(node.Cache, faulting, new Rect(0, 0, 1, 1))]);
+        RenderNodeCache.PublishAtomically([
+            RenderCacheTestSupport.CreatePublication(node.Cache, faulting, new Rect(0, 0, 1, 1)),
+        ]);
         node.MarkChanged();
         var lifecycle = new RenderNodeCacheLifecycle();
 
@@ -250,10 +273,14 @@ public class RenderNodeCacheTests
         right.AddChild(shared);
         RenderNodeCacheLifecycle.Create(root).CompleteSuccessfully(advanceWarmup: false);
         RenderNode[] nodes = [root, left, right, shared, unrelated];
-        RenderNodeCache.PublishAtomically(
-        [
-            .. nodes.Select(node => RenderCacheTestSupport.CreatePublication(
-                node.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1))),
+        RenderNodeCache.PublishAtomically([
+            .. nodes.Select(node =>
+                RenderCacheTestSupport.CreatePublication(
+                    node.Cache,
+                    RenderTarget.CreateNull(1, 1),
+                    new Rect(0, 0, 1, 1)
+                )
+            ),
         ]);
         foreach (RenderNode node in nodes)
             node.Cache.RecordStableRequests();
@@ -289,10 +316,14 @@ public class RenderNodeCacheTests
         right.AddChild(shared);
         RenderNodeCacheLifecycle.Create(root).CompleteSuccessfully(advanceWarmup: false);
         RenderNode[] nodes = [root, left, right, shared, unrelated];
-        RenderNodeCache.PublishAtomically(
-        [
-            .. nodes.Select(node => RenderCacheTestSupport.CreatePublication(
-                node.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1))),
+        RenderNodeCache.PublishAtomically([
+            .. nodes.Select(node =>
+                RenderCacheTestSupport.CreatePublication(
+                    node.Cache,
+                    RenderTarget.CreateNull(1, 1),
+                    new Rect(0, 0, 1, 1)
+                )
+            ),
         ]);
         shared.MarkChanged();
 

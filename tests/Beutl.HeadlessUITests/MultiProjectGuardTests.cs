@@ -60,7 +60,10 @@ public sealed class MultiProjectGuardTests
             HeadlessTestHelpers.Settle();
             Project active = TestShell.Project.CurrentProject.Value!;
             var handler = new PackageOperationHandler(
-                TestShell.MainViewModel._beutlClients, TestShell.Editor, TestShell.Project);
+                TestShell.MainViewModel._beutlClients,
+                TestShell.Editor,
+                TestShell.Project
+            );
 
             bool cancelled = await handler.HandleProjectCloseChoice(FAContentDialogResult.None, active);
             HeadlessTestHelpers.Settle();
@@ -77,8 +80,10 @@ public sealed class MultiProjectGuardTests
             {
                 Assert.That(closed, Is.True);
                 Assert.That(Registry.Sessions, Is.Empty);
-                Assert.That(CoreSerializer.RestoreFromUri<Scene>(backgroundScene.Uri!).Duration.Value,
-                    Is.EqualTo(MediaTime.FromSeconds(37)));
+                Assert.That(
+                    CoreSerializer.RestoreFromUri<Scene>(backgroundScene.Uri!).Duration.Value,
+                    Is.EqualTo(MediaTime.FromSeconds(37))
+                );
             });
         }
         finally
@@ -93,14 +98,23 @@ public sealed class MultiProjectGuardTests
     public async Task A_repository_link_activates_its_project_loaded_in_the_background()
     {
         await using RealGitScope git = await RealGitScope.StartAsync(
-            autoCommitOnSave: false, autoCommitOnClose: false, useLfsWhenAvailable: false);
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false
+        );
         Guid repositoryId = Guid.NewGuid();
         Project linked = await git.CreateProjectAsync("repository-link-background", "linked", initialize: false);
         string linkedFile = linked.Uri!.LocalPath;
         string root = Path.GetDirectoryName(linkedFile)!;
         await GitTestSupport.RunGitAsync(git.GitPath, root, "init");
-        await GitTestSupport.RunGitAsync(git.GitPath, root, "remote", "add", "origin",
-            $"{BeutlApiApplication.BaseUrl}/api/v3/git/{repositoryId:D}.git");
+        await GitTestSupport.RunGitAsync(
+            git.GitPath,
+            root,
+            "remote",
+            "add",
+            "origin",
+            $"{BeutlApiApplication.BaseUrl}/api/v3/git/{repositoryId:D}.git"
+        );
         await git.CreateProjectAsync("repository-link-active", "active", initialize: false);
         Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.SameAs(linked));
         var window = new Window { Width = 400, Height = 300 };
@@ -110,7 +124,9 @@ public sealed class MultiProjectGuardTests
             window.Show();
             var request = new RepositoryOpenRequest(repositoryId, null);
 
-            await TestShell.MainViewModel.RepositoryClone.OpenAsync(window, request).WaitAsync(TimeSpan.FromSeconds(30));
+            await TestShell
+                .MainViewModel.RepositoryClone.OpenAsync(window, request)
+                .WaitAsync(TimeSpan.FromSeconds(30));
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -118,13 +134,17 @@ public sealed class MultiProjectGuardTests
                 Assert.That(Registry.Sessions, Has.Count.EqualTo(2));
             });
 
-            await TestShell.MainViewModel.RepositoryClone.OpenAsync(window, request).WaitAsync(TimeSpan.FromSeconds(30));
+            await TestShell
+                .MainViewModel.RepositoryClone.OpenAsync(window, request)
+                .WaitAsync(TimeSpan.FromSeconds(30));
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(linked));
-                Assert.That(notifications.All.Select(notification => notification.Message),
-                    Does.Contain(Strings.HostedGit_ProjectAlreadyOpen));
+                Assert.That(
+                    notifications.All.Select(notification => notification.Message),
+                    Does.Contain(Strings.HostedGit_ProjectAlreadyOpen)
+                );
             });
         }
         finally
@@ -147,9 +167,11 @@ public sealed class MultiProjectGuardTests
         Project active = TestShell.Project.CurrentProject.Value!;
         ProjectSession background = Registry.Find(trackedFile)!;
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => TestShell.Project.CurrentTransition is null
-                  && Registry.Sessions.All(s => !TestShell.Editor.WorkspaceFor(s).Activity.HasActiveLeases),
-            message: "The loaded projects did not settle.");
+            () =>
+                TestShell.Project.CurrentTransition is null
+                && Registry.Sessions.All(s => !TestShell.Editor.WorkspaceFor(s).Activity.HasActiveLeases),
+            message: "The loaded projects did not settle."
+        );
         var coordinator = (VersionControlCoordinator)TestShell.Editor.WorkspaceFor(background).VersionControl!;
         Assert.That(coordinator.IsTracked.Value, Is.True);
         var asked = new List<string>();
@@ -159,14 +181,21 @@ public sealed class MultiProjectGuardTests
             return Task.FromResult(true);
         };
         var handler = new PackageOperationHandler(
-            TestShell.MainViewModel._beutlClients, TestShell.Editor, TestShell.Project);
+            TestShell.MainViewModel._beutlClients,
+            TestShell.Editor,
+            TestShell.Project
+        );
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step == StorageWriteStep.Replace && path == trackedFile)
-                       throw new IOException("Injected close-snapshot save failure.");
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step == StorageWriteStep.Replace && path == trackedFile)
+                        throw new IOException("Injected close-snapshot save failure.");
+                }
+            )
+        )
         {
             bool closed = await handler.HandleProjectCloseChoice(FAContentDialogResult.Primary, active);
             HeadlessTestHelpers.Settle();
@@ -175,8 +204,10 @@ public sealed class MultiProjectGuardTests
                 Assert.That(closed, Is.False);
                 Assert.That(asked, Is.Empty, "A package change asks only about the active project.");
                 Assert.That(Registry.Sessions, Does.Contain(background));
-                Assert.That(notifications.All.Where(n => n.Type == NotificationType.Warning).Select(n => n.Message),
-                    Has.Some.Contains(trackedFile));
+                Assert.That(
+                    notifications.All.Where(n => n.Type == NotificationType.Warning).Select(n => n.Message),
+                    Has.Some.Contains(trackedFile)
+                );
             });
 
             await TestShell.Project.CloseAllProjectsAsync();
@@ -192,8 +223,16 @@ public sealed class MultiProjectGuardTests
 
     private static async Task<string> CreateClosedProjectAsync(string name)
     {
-        Project project = (await TestShell.Project.CreateProject(
-            320, 180, new Rational(30), 44100, name, TestShell.NewWorkspace($"multi-project-guard-{name}")))!;
+        Project project = (
+            await TestShell.Project.CreateProject(
+                320,
+                180,
+                new Rational(30),
+                44100,
+                name,
+                TestShell.NewWorkspace($"multi-project-guard-{name}")
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         string file = project.Uri!.LocalPath;
         await TestShell.Project.CloseProjectAsync();

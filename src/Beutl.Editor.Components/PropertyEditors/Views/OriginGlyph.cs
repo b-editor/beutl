@@ -24,8 +24,8 @@ internal sealed partial class OriginGlyph : Control
     public partial RelativePoint Origin { get; set; }
 
     // The column and row, from 0 to 2, of an origin on one of the nine places, or null for any other.
-    public static (int Column, int Row)? FindPlace(RelativePoint origin)
-        => origin.Unit == RelativeUnit.Relative && Place(origin.Point.X) is { } column && Place(origin.Point.Y) is { } row
+    public static (int Column, int Row)? FindPlace(RelativePoint origin) =>
+        origin.Unit == RelativeUnit.Relative && Place(origin.Point.X) is { } column && Place(origin.Point.Y) is { } row
             ? (column, row)
             : null;
 
@@ -39,10 +39,23 @@ internal sealed partial class OriginGlyph : Control
             {
                 bool isOrigin = place == (column, row);
                 double radius = isOrigin ? 2 : 1.25;
-                context.DrawEllipse(isOrigin ? Accent : Foreground, null, new Point(2 + column * step, 2 + row * step), radius, radius);
+                context.DrawEllipse(
+                    isOrigin ? Accent : Foreground,
+                    null,
+                    new Point(2 + column * step, 2 + row * step),
+                    radius,
+                    radius
+                );
             }
         }
     }
 
-    private static int? Place(float value) => value switch { 0 => 0, 0.5f => 1, 1 => 2, _ => null };
+    private static int? Place(float value) =>
+        value switch
+        {
+            0 => 0,
+            0.5f => 1,
+            1 => 2,
+            _ => null,
+        };
 }

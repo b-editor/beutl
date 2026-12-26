@@ -65,11 +65,13 @@ public sealed class SvgImageTests
     [Test]
     public void An_SVG_with_only_a_view_box_opens_at_the_size_of_the_view_box()
     {
-        using ImageSource.Resource resource = Open("""
+        using ImageSource.Resource resource = Open(
+            """
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="5 5 30 40">
               <rect x="5" y="5" width="30" height="40" fill="#ff0000"/>
             </svg>
-            """);
+            """
+        );
 
         Assert.Multiple(() =>
         {
@@ -122,7 +124,9 @@ public sealed class SvgImageTests
     [TestCase("""<use href="{0}/b.svg#shape"/>""")]
     [TestCase("""<style>@import url("{0}/c.css");</style>""")]
     [TestCase("""<link xmlns="http://www.w3.org/1999/xhtml" rel="stylesheet" href="{0}/d.css"/>""")]
-    [TestCase("""<style>@font-face {{ font-family: remote; src: url("{0}/f.ttf"); }}</style><text font-family="remote">a</text>""")]
+    [TestCase(
+        """<style>@font-face {{ font-family: remote; src: url("{0}/f.ttf"); }}</style><text font-family="remote">a</text>"""
+    )]
     public async Task An_SVG_does_not_contact_another_host(string element)
     {
         int connections = await CountConnectionsWhileOpening(url => $"""
@@ -130,7 +134,8 @@ public sealed class SvgImageTests
               {string.Format(element, url)}
               <rect width="10" height="10" fill="#ff0000"/>
             </svg>
-            """);
+            """
+        );
 
         Assert.That(connections, Is.Zero);
     }
@@ -146,7 +151,8 @@ public sealed class SvgImageTests
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
               <text>{(doctype.Contains("remote") ? "&remote;" : "")}</text>
             </svg>
-            """);
+            """
+        );
 
         Assert.That(connections, Is.Zero);
     }
@@ -156,11 +162,13 @@ public sealed class SvgImageTests
     public void An_SVG_does_not_read_another_file(bool absolute)
     {
         string image = WriteGreenPng("other.png");
-        using ImageSource.Resource resource = Open($"""
+        using ImageSource.Resource resource = Open(
+            $"""
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
               <image href="{(absolute ? new Uri(image).AbsoluteUri : "other.png")}" width="10" height="10"/>
             </svg>
-            """);
+            """
+        );
 
         // The library paints a placeholder where an image is blocked or missing.
         Assert.Multiple(() =>
@@ -174,11 +182,15 @@ public sealed class SvgImageTests
     public void An_SVG_draws_an_image_embedded_in_it()
     {
         string image = WriteGreenPng("embedded.png");
-        using ImageSource.Resource resource = Open($"""
+        using ImageSource.Resource resource = Open(
+            $"""
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
-              <image href="data:image/png;base64,{Convert.ToBase64String(File.ReadAllBytes(image))}" width="10" height="10"/>
+              <image href="data:image/png;base64,{Convert.ToBase64String(
+                File.ReadAllBytes(image)
+            )}" width="10" height="10"/>
             </svg>
-            """);
+            """
+        );
 
         Assert.That(ReadPixel(resource.Bitmap!, 5, 5), Is.EqualTo(s_green));
     }
@@ -186,12 +198,14 @@ public sealed class SvgImageTests
     [Test]
     public void An_SVG_draws_what_it_refers_to_within_itself()
     {
-        using ImageSource.Resource resource = Open("""
+        using ImageSource.Resource resource = Open(
+            """
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
               <defs><rect id="shape" width="10" height="10" fill="#ff0000"/></defs>
               <use href="#shape"/>
             </svg>
-            """);
+            """
+        );
 
         Assert.That(ReadPixel(resource.Bitmap!, 5, 5), Is.EqualTo(new Bgra8888(255, 0, 0, 255)));
     }
@@ -202,7 +216,8 @@ public sealed class SvgImageTests
     public void An_SVG_that_declares_an_enormous_size_shows_as_offline(string width, string height)
     {
         using ImageSource.Resource resource = Open(
-            $"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"/>""");
+            $"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"/>"""
+        );
 
         Assert.That(resource.IsOffline, Is.True);
     }
@@ -211,7 +226,8 @@ public sealed class SvgImageTests
     public void An_SVG_at_the_largest_size_opens()
     {
         using ImageSource.Resource resource = Open(
-            """<svg xmlns="http://www.w3.org/2000/svg" width="16384" height="1"/>""");
+            """<svg xmlns="http://www.w3.org/2000/svg" width="16384" height="1"/>"""
+        );
 
         Assert.That(resource.FrameSize, Is.EqualTo(new PixelSize(16384, 1)));
     }
@@ -236,7 +252,12 @@ public sealed class SvgImageTests
     {
         using ImageBrush.Resource brush = OpenBrush(TooLargeForPixels);
         var constructor = new BrushConstructor(
-            new Rect(0, 0, 8, 8), brush, BlendMode.SrcOver, intent, drawableBrushMaterializer: null);
+            new Rect(0, 0, 8, 8),
+            brush,
+            BlendMode.SrcOver,
+            intent,
+            drawableBrushMaterializer: null
+        );
         using var surface = SKSurface.Create(new SKImageInfo(8, 8, SKColorType.Bgra8888, SKAlphaType.Premul));
         using var paint = new SKPaint();
 
@@ -258,9 +279,19 @@ public sealed class SvgImageTests
     {
         using ImageBrush.Resource brush = new ImageBrush().ToResource(CompositionContext.Default);
         var preview = new BrushConstructor(
-            new Rect(0, 0, 8, 8), brush, BlendMode.SrcOver, RenderIntent.Preview, drawableBrushMaterializer: null);
+            new Rect(0, 0, 8, 8),
+            brush,
+            BlendMode.SrcOver,
+            RenderIntent.Preview,
+            drawableBrushMaterializer: null
+        );
         var delivery = new BrushConstructor(
-            new Rect(0, 0, 8, 8), brush, BlendMode.SrcOver, RenderIntent.Delivery, drawableBrushMaterializer: null);
+            new Rect(0, 0, 8, 8),
+            brush,
+            BlendMode.SrcOver,
+            RenderIntent.Delivery,
+            drawableBrushMaterializer: null
+        );
         using var paint = new SKPaint();
 
         preview.ConfigurePaint(paint);
@@ -271,7 +302,8 @@ public sealed class SvgImageTests
             Assert.That(paint.Color.Alpha, Is.Zero);
             Assert.That(
                 () => delivery.CreateShader(),
-                Throws.InvalidOperationException.With.Message.Contain("no pixels"));
+                Throws.InvalidOperationException.With.Message.Contain("no pixels")
+            );
         });
     }
 
@@ -279,7 +311,8 @@ public sealed class SvgImageTests
     [Test]
     public void An_SVG_that_declares_entities_opens()
     {
-        using ImageSource.Resource resource = Open("""
+        using ImageSource.Resource resource = Open(
+            """
             <?xml version="1.0"?>
             <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [
               <!ENTITY ns_svg "http://www.w3.org/2000/svg">
@@ -287,7 +320,8 @@ public sealed class SvgImageTests
             <svg xmlns="&ns_svg;" width="20" height="10">
               <rect width="10" height="10" fill="#ff0000"/>
             </svg>
-            """);
+            """
+        );
 
         Assert.Multiple(() =>
         {
@@ -300,7 +334,8 @@ public sealed class SvgImageTests
     public void An_SVG_whose_entities_expand_without_end_does_not_stall()
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        using ImageSource.Resource resource = Open("""
+        using ImageSource.Resource resource = Open(
+            """
             <?xml version="1.0"?>
             <!DOCTYPE svg [
               <!ENTITY a "aaaaaaaaaa">
@@ -316,7 +351,8 @@ public sealed class SvgImageTests
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
               <text>&i;</text>
             </svg>
-            """);
+            """
+        );
         TestContext.Out.WriteLine($"offline={resource.IsOffline} elapsed={watch.Elapsed}");
 
         Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)));
@@ -347,12 +383,14 @@ public sealed class SvgImageTests
                     Interlocked.Increment(ref connections);
                 }
             }
-            catch (OperationCanceledException)
-            {
-            }
+            catch (OperationCanceledException) { }
         });
 
-        using (ImageSource.Resource resource = Open(content($"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}")))
+        using (
+            ImageSource.Resource resource = Open(
+                content($"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}")
+            )
+        )
         {
             Assert.That(resource.Bitmap, Is.Not.Null);
         }
@@ -561,11 +599,14 @@ public sealed class SvgImageTests
     private static RenderNodeMeasurement Measure(ImageSource.Resource source)
     {
         using var node = new ImageSourceRenderNode(source, Brushes.Resource.White, null);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
         return renderer.Measure();
     }
 

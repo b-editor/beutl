@@ -29,17 +29,18 @@ public sealed class WholeSourceFractionalScaleTests
             foreach (float scale in scales)
             {
                 using Bitmap bitmap = Render(scale);
-                coverageByScale.Add(
-                    scale,
-                    (CountNonTransparentPixels(bitmap), (long)bitmap.Width * bitmap.Height));
+                coverageByScale.Add(scale, (CountNonTransparentPixels(bitmap), (long)bitmap.Width * bitmap.Height));
             }
 
             foreach ((float scale, (long coverage, long pixels)) in coverageByScale)
                 TestContext.WriteLine($"scale {scale}: {coverage} / {pixels}");
 
             (long referenceCoverage, long referencePixels) = coverageByScale[1f];
-            Assert.That(referenceCoverage, Is.GreaterThan(0),
-                "the reference scale must exercise the source shader's Clamp edge");
+            Assert.That(
+                referenceCoverage,
+                Is.GreaterThan(0),
+                "the reference scale must exercise the source shader's Clamp edge"
+            );
             Assert.Multiple(() =>
             {
                 foreach ((float scale, (long coverage, long pixels)) in coverageByScale)
@@ -47,7 +48,8 @@ public sealed class WholeSourceFractionalScaleTests
                     Assert.That(
                         coverage * referencePixels,
                         Is.EqualTo(referenceCoverage * pixels),
-                        $"scale {scale} must preserve the non-transparent coverage fraction");
+                        $"scale {scale} must preserve the non-transparent coverage fraction"
+                    );
                 }
             });
         });
@@ -69,7 +71,8 @@ public sealed class WholeSourceFractionalScaleTests
             new PixelSize(256, 144),
             outputScale,
             outputScale * 2f,
-            MediaTime.Zero);
+            MediaTime.Zero
+        );
     }
 
     private static long CountNonTransparentPixels(Bitmap bitmap)

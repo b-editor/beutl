@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics.CodeAnalysis;
-
 using Beutl.Graphics.Backend;
 using Beutl.Logging;
 using Beutl.Media;
@@ -27,7 +26,8 @@ internal sealed class RenderTargetLeaseSession : IDisposable
         long contextGeneration,
         nint? expectedContextHandle,
         RenderTarget? externalTarget,
-        long maximumLiveBytes)
+        long maximumLiveBytes
+    )
     {
         _pool = pool;
         _maximumLiveBytes = maximumLiveBytes;
@@ -39,7 +39,8 @@ internal sealed class RenderTargetLeaseSession : IDisposable
         ExternalSurface = externalTarget?.RawValue;
         _cacheDeviceContextIdentity = new RenderCacheDeviceContextIdentity(
             pool,
-            new RenderTargetCacheContextIdentity(contextIdentity, contextGeneration));
+            new RenderTargetCacheContextIdentity(contextIdentity, contextGeneration)
+        );
     }
 
     public RenderIntent Intent { get; }
@@ -69,26 +70,29 @@ internal sealed class RenderTargetLeaseSession : IDisposable
 
     internal RenderCacheDeviceContextIdentity CacheDeviceContextIdentity => _cacheDeviceContextIdentity;
 
-    internal RenderCacheDeviceContextIdentity ProgramCacheDeviceContextIdentity => _pool.ResolveProgramCacheContext(this);
+    internal RenderCacheDeviceContextIdentity ProgramCacheDeviceContextIdentity =>
+        _pool.ResolveProgramCacheContext(this);
 
     internal long LiveBytes => Volatile.Read(ref _liveBytes);
 
     internal void MarkContentDropped() => ContentDropObserved = true;
 
-    internal RenderTargetCleanupFailureCheckpoint CaptureCleanupFailureCheckpoint()
-        => new(this, _cleanupFailures?.Count ?? 0);
+    internal RenderTargetCleanupFailureCheckpoint CaptureCleanupFailureCheckpoint() =>
+        new(this, _cleanupFailures?.Count ?? 0);
 
-    internal IReadOnlyList<Exception> GetCleanupFailuresSince(
-        RenderTargetCleanupFailureCheckpoint checkpoint)
+    internal IReadOnlyList<Exception> GetCleanupFailuresSince(RenderTargetCleanupFailureCheckpoint checkpoint)
     {
         int failureCount = _cleanupFailures?.Count ?? 0;
-        if (!ReferenceEquals(checkpoint.Session, this)
+        if (
+            !ReferenceEquals(checkpoint.Session, this)
             || checkpoint.FailureCount < 0
-            || checkpoint.FailureCount > failureCount)
+            || checkpoint.FailureCount > failureCount
+        )
         {
             throw new ArgumentException(
                 "The cleanup-failure checkpoint does not belong to this session.",
-                nameof(checkpoint));
+                nameof(checkpoint)
+            );
         }
 
         int count = failureCount - checkpoint.FailureCount;
@@ -115,7 +119,15 @@ internal sealed class RenderTargetLeaseSession : IDisposable
     public RenderTargetLease? TryAcquire(PixelSize deviceSize, bool clearContents = true, bool allowPreviewDrop = true)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
-        if (_pool.TryAcquire(this, deviceSize, out RenderTargetLease? lease, out RenderTargetAllocationException? failure, clearContents))
+        if (
+            _pool.TryAcquire(
+                this,
+                deviceSize,
+                out RenderTargetLease? lease,
+                out RenderTargetAllocationException? failure,
+                clearContents
+            )
+        )
             return lease;
 
         ReportAllocationFailure(failure, allowPreviewDrop);
@@ -152,7 +164,8 @@ internal sealed class RenderTargetLeaseSession : IDisposable
     internal bool TryReserveLiveBytes(
         PixelSize deviceSize,
         out long byteSize,
-        [NotNullWhen(false)] out RenderTargetAllocationException? failure)
+        [NotNullWhen(false)] out RenderTargetAllocationException? failure
+    )
     {
         const int BytesPerPixel = 8; // RGBA16F
         long pixelCount = (long)deviceSize.Width * deviceSize.Height;
@@ -198,10 +211,8 @@ internal sealed class RenderTargetLeaseSession : IDisposable
         }
     }
 
-    public void ThrowIfCleanupFailed()
-        => Requests.CleanupFailures.ThrowIfAny(
-            _cleanupFailures,
-            "One or more render targets failed to discharge.");
+    public void ThrowIfCleanupFailed() =>
+        Requests.CleanupFailures.ThrowIfAny(_cleanupFailures, "One or more render targets failed to discharge.");
 
     internal void Register(RenderTargetLease lease)
     {
@@ -249,8 +260,14 @@ internal sealed class RenderTargetLeaseSession : IDisposable
             catch (Exception ex)
             {
                 RecordCleanupFailure(ex);
-                try { _pool.RetireCurrentContext(); }
-                catch (Exception retirementFailure) { RecordCleanupFailure(retirementFailure); }
+                try
+                {
+                    _pool.RetireCurrentContext();
+                }
+                catch (Exception retirementFailure)
+                {
+                    RecordCleanupFailure(retirementFailure);
+                }
             }
             deferredRelease.Dispose();
         }
@@ -303,7 +320,10 @@ internal sealed class RenderTargetLeaseSession : IDisposable
             catch (Exception ex)
             {
                 current.Session.RecordCleanupFailure(ex);
-                try { s_logger.LogError(ex, "Deferred render-target release failed."); }
+                try
+                {
+                    s_logger.LogError(ex, "Deferred render-target release failed.");
+                }
                 catch { }
             }
         }
@@ -314,8 +334,7 @@ internal sealed class RenderTargetLeaseSession : IDisposable
 
 internal readonly record struct RenderTargetCleanupFailureCheckpoint(
     RenderTargetLeaseSession Session,
-    int FailureCount);
+    int FailureCount
+);
 
-internal readonly record struct RenderTargetCacheContextIdentity(
-    object BackendContextIdentity,
-    long Generation);
+internal readonly record struct RenderTargetCacheContextIdentity(object BackendContextIdentity, long Generation);

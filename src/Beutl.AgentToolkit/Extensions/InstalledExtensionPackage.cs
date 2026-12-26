@@ -11,7 +11,12 @@
 /// found.
 /// </param>
 /// <param name="LoadFailure">Null when the package loaded; otherwise one line that says why it could not.</param>
-public sealed record InstalledExtensionPackage(string Name, string Version, IReadOnlyList<string> Assemblies, string? LoadFailure);
+public sealed record InstalledExtensionPackage(
+    string Name,
+    string Version,
+    IReadOnlyList<string> Assemblies,
+    string? LoadFailure
+);
 
 /// <summary>
 /// The extension packages the profile has installed, as this host loaded them. A project that holds objects of a type this

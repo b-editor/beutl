@@ -9,13 +9,13 @@ internal static class ToolResultExtensions
     // The text is read by the agent and shown in the thread, not embedded in HTML, so non-ASCII text is written as is.
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
-        Encoder = ReadableJsonEncoder.Instance
+        Encoder = ReadableJsonEncoder.Instance,
     };
 
     // What the MCP SDK writes a tool's returned value with: its defaults, except for the encoder.
     internal static readonly JsonSerializerOptions ToolSerializerOptions = new(McpJsonUtilities.DefaultOptions)
     {
-        Encoder = ReadableJsonEncoder.Instance
+        Encoder = ReadableJsonEncoder.Instance,
     };
 
     // The same for the tools of a host that stops before the process does. The SDK keeps what it makes of a tool, which
@@ -34,17 +34,13 @@ internal static class ToolResultExtensions
     {
         var content = new List<ContentBlock>
         {
-            new TextContentBlock { Text = JsonSerializer.Serialize(result, JsonOptions) }
+            new TextContentBlock { Text = JsonSerializer.Serialize(result, JsonOptions) },
         };
         if (result.IsSuccess && extra is not null)
         {
             content.AddRange(extra);
         }
 
-        return new CallToolResult
-        {
-            Content = content,
-            IsError = false
-        };
+        return new CallToolResult { Content = content, IsError = false };
     }
 }

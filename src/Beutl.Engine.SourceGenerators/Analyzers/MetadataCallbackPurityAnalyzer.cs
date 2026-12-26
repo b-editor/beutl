@@ -24,24 +24,25 @@ public sealed partial class MetadataCallbackPurityAnalyzer : DiagnosticAnalyzer
         "Beutl.Graphics.Rendering.RenderInputDemandContract",
         "Beutl.Graphics.Rendering.OpaqueRenderBoundsContract",
         "Beutl.Graphics.Rendering.TargetCaptureScaleContract",
-
         // ShaderBindingBuilder retains callbacks under the same identity rules as the factories below.
-        "Beutl.Graphics.Shaders.ShaderBindingBuilder");
+        "Beutl.Graphics.Shaders.ShaderBindingBuilder"
+    );
 
-    private static readonly ImmutableArray<(string Type, string Method)> s_contractMethodNames =
-        ImmutableArray.Create(
-            ("Beutl.Graphics.Rendering.RenderNodeContext", "PaintedSource"),
-            ("Beutl.Graphics.Rendering.OpaqueRenderDescription", "Create"),
-            ("Beutl.Graphics.Rendering.TargetScopeDescription", "Create"),
-            ("Beutl.Graphics.Rendering.TargetCommandDescription", "Create"),
-            ("Beutl.Graphics.Rendering.RawTargetScopeDescription", "Create"),
-            ("Beutl.Graphics.Rendering.RawTargetCommandDescription", "Create"),
-            ("Beutl.Graphics.Effects.GeometryDescription", "Create"));
+    private static readonly ImmutableArray<(string Type, string Method)> s_contractMethodNames = ImmutableArray.Create(
+        ("Beutl.Graphics.Rendering.RenderNodeContext", "PaintedSource"),
+        ("Beutl.Graphics.Rendering.OpaqueRenderDescription", "Create"),
+        ("Beutl.Graphics.Rendering.TargetScopeDescription", "Create"),
+        ("Beutl.Graphics.Rendering.TargetCommandDescription", "Create"),
+        ("Beutl.Graphics.Rendering.RawTargetScopeDescription", "Create"),
+        ("Beutl.Graphics.Rendering.RawTargetCommandDescription", "Create"),
+        ("Beutl.Graphics.Effects.GeometryDescription", "Create")
+    );
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         ImmutableArray.Create(
             DiagnosticDescriptors.CapturingMetadataCallback,
-            DiagnosticDescriptors.StaticStateMetadataCallback);
+            DiagnosticDescriptors.StaticStateMetadataCallback
+        );
 
     public override void Initialize(AnalysisContext context)
     {
@@ -56,9 +57,7 @@ public sealed partial class MetadataCallbackPurityAnalyzer : DiagnosticAnalyzer
             if (Contracts.Resolve(start.Compilation) is not { } contracts)
                 return;
 
-            start.RegisterSyntaxNodeAction(
-                node => AnalyzeInvocation(node, contracts),
-                SyntaxKind.InvocationExpression);
+            start.RegisterSyntaxNodeAction(node => AnalyzeInvocation(node, contracts), SyntaxKind.InvocationExpression);
         });
     }
 
@@ -74,7 +73,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer : DiagnosticAnalyzer
 
         private Contracts(
             ImmutableHashSet<INamedTypeSymbol> types,
-            ImmutableDictionary<INamedTypeSymbol, ImmutableHashSet<string>> methods)
+            ImmutableDictionary<INamedTypeSymbol, ImmutableHashSet<string>> methods
+        )
         {
             _types = types;
             _methods = methods;
@@ -82,8 +82,9 @@ public sealed partial class MetadataCallbackPurityAnalyzer : DiagnosticAnalyzer
 
         public static Contracts? Resolve(Compilation compilation)
         {
-            ImmutableHashSet<INamedTypeSymbol>.Builder types =
-                ImmutableHashSet.CreateBuilder<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+            ImmutableHashSet<INamedTypeSymbol>.Builder types = ImmutableHashSet.CreateBuilder<INamedTypeSymbol>(
+                SymbolEqualityComparer.Default
+            );
 
             foreach (string name in s_contractTypeNames)
             {
@@ -93,7 +94,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer : DiagnosticAnalyzer
 
             ImmutableDictionary<INamedTypeSymbol, ImmutableHashSet<string>>.Builder methods =
                 ImmutableDictionary.CreateBuilder<INamedTypeSymbol, ImmutableHashSet<string>>(
-                    SymbolEqualityComparer.Default);
+                    SymbolEqualityComparer.Default
+                );
 
             foreach ((string typeName, string methodName) in s_contractMethodNames)
             {
@@ -121,22 +123,25 @@ public sealed partial class MetadataCallbackPurityAnalyzer : DiagnosticAnalyzer
             INamedTypeSymbol declaration = containingType.OriginalDefinition;
 
             return _types.Contains(declaration)
-                   || (_methods.TryGetValue(declaration, out ImmutableHashSet<string>? names)
-                       && names.Contains(method.Name));
+                || (
+                    _methods.TryGetValue(declaration, out ImmutableHashSet<string>? names)
+                    && names.Contains(method.Name)
+                );
         }
     }
 
     private static void AnalyzeInvocation(SyntaxNodeAnalysisContext context, Contracts contracts)
     {
         var invocation = (InvocationExpressionSyntax)context.Node;
-        if (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol
-            is not IMethodSymbol method)
+        if (
+            context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol
+            is not IMethodSymbol method
+        )
         {
             return;
         }
 
-        if (method.ContainingType is not { } containingType
-            || !contracts.Declares(method, containingType))
+        if (method.ContainingType is not { } containingType || !contracts.Declares(method, containingType))
         {
             return;
         }
@@ -147,17 +152,22 @@ public sealed partial class MetadataCallbackPurityAnalyzer : DiagnosticAnalyzer
                 continue;
 
             Location location = argument.GetLocation();
-            (ExpressionSyntax callback, SemanticModel model, string? unresolved) =
-                ResolveCallback(context, Unwrap(argument.Expression));
+            (ExpressionSyntax callback, SemanticModel model, string? unresolved) = ResolveCallback(
+                context,
+                Unwrap(argument.Expression)
+            );
 
             if ((unresolved ?? DescribeImpurity(context, model, callback)) is { } reason)
             {
-                context.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.CapturingMetadataCallback,
-                    location,
-                    containingType.Name,
-                    method.Name,
-                    reason));
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        DiagnosticDescriptors.CapturingMetadataCallback,
+                        location,
+                        containingType.Name,
+                        method.Name,
+                        reason
+                    )
+                );
             }
 
             ReportUnprovenStaticStateReads(context, model, containingType, method, callback, location);
@@ -178,11 +188,15 @@ public sealed partial class MetadataCallbackPurityAnalyzer : DiagnosticAnalyzer
     {
         for (SyntaxNode? current = node; current is not null; current = current.Parent)
         {
-            if (current is InvocationExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: "nameof" } })
+            if (
+                current is InvocationExpressionSyntax
+                {
+                    Expression: IdentifierNameSyntax { Identifier.ValueText: "nameof" }
+                }
+            )
                 return true;
 
-            if (current is AnonymousFunctionExpressionSyntax or MemberDeclarationSyntax
-                or LocalFunctionStatementSyntax)
+            if (current is AnonymousFunctionExpressionSyntax or MemberDeclarationSyntax or LocalFunctionStatementSyntax)
             {
                 return false;
             }

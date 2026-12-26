@@ -1,5 +1,4 @@
 ﻿using Beutl.Media;
-
 using SkiaSharp;
 
 namespace Beutl.Graphics;
@@ -26,4 +25,5 @@ public readonly record struct MaterializedDrawableBrush(SKImage Image, Rect Cont
 public delegate MaterializedDrawableBrush? DrawableBrushMaterializer(
     DrawableBrush.Resource brush,
     Rect bounds,
-    float scale);
+    float scale
+);

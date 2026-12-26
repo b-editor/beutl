@@ -35,6 +35,7 @@ internal sealed partial class AgentTabView : UserControl
     }
 
     internal void FocusComposer() => Composer.FocusPrompt();
+
     internal void OpenModelPicker() => Composer.OpenModelPicker();
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -52,7 +53,9 @@ internal sealed partial class AgentTabView : UserControl
         _shownModel?.SetViewInUse(this, false);
         _shownModel = model;
         if (model is not null && TopLevel.GetTopLevel(this) is WindowBase window)
-            _windowActivity = window.GetObservable(WindowBase.IsActiveProperty).Subscribe(active => model.SetViewInUse(this, active));
+            _windowActivity = window
+                .GetObservable(WindowBase.IsActiveProperty)
+                .Subscribe(active => model.SetViewInUse(this, active));
     }
 
     protected override async void OnLoaded(RoutedEventArgs e)
@@ -92,30 +95,49 @@ internal sealed partial class AgentTabView : UserControl
     {
         if (_focusModel is { HasPendingComposerFocus: true } model)
         {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (ReferenceEquals(_focusModel, model) && model.HasPendingComposerFocus
-                    && Composer.IsEffectivelyVisible && Composer.FocusPrompt())
-                    model.HasPendingComposerFocus = false;
-            }, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (
+                        ReferenceEquals(_focusModel, model)
+                        && model.HasPendingComposerFocus
+                        && Composer.IsEffectivelyVisible
+                        && Composer.FocusPrompt()
+                    )
+                        model.HasPendingComposerFocus = false;
+                },
+                DispatcherPriority.Background
+            );
         }
     }
 
-    internal static bool IsComposing(KeyEventArgs e)
-        => e.Key == Key.ImeProcessed || e.Source is Visual visual
+    internal static bool IsComposing(KeyEventArgs e) =>
+        e.Key == Key.ImeProcessed
+        || e.Source is Visual visual
             && visual.FindAncestorOfType<TextBox>(includeSelf: true) is { } box
-            && box.GetVisualDescendants().OfType<TextPresenter>().Any(presenter => !string.IsNullOrEmpty(presenter.PreeditText));
+            && box.GetVisualDescendants()
+                .OfType<TextPresenter>()
+                .Any(presenter => !string.IsNullOrEmpty(presenter.PreeditText));
 
     // A card's fields and embedded editors use Escape to cancel an edit or a drag, and a note its edit, so the tab leaves it
     // to them.
-    private static bool TakesEscape(KeyEventArgs e)
-        => e.Source is Visual visual && (visual.FindAncestorOfType<AgentSurfaceView>(includeSelf: true) is not null
-            || (visual.FindAncestorOfType<TextBox>(includeSelf: true) is { } box && box.FindAncestorOfType<AgentReviewNotesBar>() is not null));
+    private static bool TakesEscape(KeyEventArgs e) =>
+        e.Source is Visual visual
+        && (
+            visual.FindAncestorOfType<AgentSurfaceView>(includeSelf: true) is not null
+            || (
+                visual.FindAncestorOfType<TextBox>(includeSelf: true) is { } box
+                && box.FindAncestorOfType<AgentReviewNotesBar>() is not null
+            )
+        );
 
     private async void OnShortcutKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is not (Key.Escape or Key.Tab or Key.N or Key.K or Key.M)
-            || DataContext is not AgentTabViewModel viewModel || IsComposing(e))
+        if (
+            e.Key is not (Key.Escape or Key.Tab or Key.N or Key.K or Key.M)
+            || DataContext is not AgentTabViewModel viewModel
+            || IsComposing(e)
+        )
             return;
 
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
@@ -142,8 +164,14 @@ internal sealed partial class AgentTabView : UserControl
 
         // Shift+Tab moves focus back everywhere except in the composer, where it cycles the permission mode,
         // unless the caret is in a list item, which it moves out instead.
-        if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.Shift && Composer.IsKeyboardFocusWithin
-            && viewModel.CanConfigure && FindOpenPopup(e) is null && !Composer.PromptTakesTab)
+        if (
+            e.Key == Key.Tab
+            && e.KeyModifiers == KeyModifiers.Shift
+            && Composer.IsKeyboardFocusWithin
+            && viewModel.CanConfigure
+            && FindOpenPopup(e) is null
+            && !Composer.PromptTakesTab
+        )
         {
             e.Handled = true;
             await viewModel.CyclePermissionModeAsync();
@@ -206,7 +234,10 @@ internal sealed partial class AgentTabView : UserControl
 
     private void OnStarterPrompt(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: AgentStarterPrompt starter } && DataContext is AgentTabViewModel { CanManage: true } viewModel)
+        if (
+            sender is Button { DataContext: AgentStarterPrompt starter }
+            && DataContext is AgentTabViewModel { CanManage: true } viewModel
+        )
         {
             viewModel.ApplyStarterPrompt(starter);
             Composer.FocusPrompt();

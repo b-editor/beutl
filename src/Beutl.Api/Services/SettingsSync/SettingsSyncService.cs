@@ -37,6 +37,7 @@ internal sealed partial class SettingsSyncService : IDisposable
     private readonly SettingsSyncLocalStore _store;
     private readonly GlobalConfiguration _configuration;
     private readonly SettingsSyncSettingsDocument _settings;
+
     // The documents a user turns on and off, in the order a cycle syncs them.
     private readonly SettingsSyncDocument[] _documents;
     private readonly Func<Action, Task> _runOnUiThread;
@@ -45,27 +46,33 @@ internal sealed partial class SettingsSyncService : IDisposable
     private readonly SettingsSyncEnvironmentFile _environment;
     private readonly ReactivePropertySlim<SettingsSyncStatus> _status = new(SettingsSyncStatus.Off);
     private readonly CancellationTokenSource _lifetime = new();
+
     // One cycle or operation at a time in this process; sync.lock does the same between processes.
     private readonly SemaphoreSlim _cycleGate = new(1, 1);
     private readonly object _gate = new();
     private readonly object _statusGate = new();
     private readonly IDisposable _accountSubscription;
+
     // The revision of each document this process last applied here, and of "environments" the one it last wrote to the
     // cache. Kept in memory and not taken from state.json, which every Beutl on the home shares: a second process must
     // still apply a revision the first one fetched. Guarded by _gate.
     private readonly Dictionary<string, long> _appliedRevisions = new(StringComparer.Ordinal);
+
     // Fires PeriodicInterval after a cycle ended. Every cycle's end arms it again, so cycles never pile up.
     private readonly ITimer _periodicTimer;
     private SettingsSyncAccount? _account;
     private TaskCompletionSource? _queuedCycle;
+
     // Whether the waiting cycle is a full one. A full request that joins a waiting light cycle makes it full.
     private bool _queuedCycleIsFull;
+
     // When the last cycle ended, as a timestamp of _time. Null until the first one has, which is the startup's.
     private long? _lastCycleEnded;
     private ITimer? _debounceTimer;
     private Task _triggeredSync = Task.CompletedTask;
     private bool _started;
     private bool _syncing;
+
     // Whether this process has written its environment's lastSyncAt, which it does once at startup and then hourly.
     private bool _environmentTouched;
     private bool _disposed;
@@ -81,7 +88,8 @@ internal sealed partial class SettingsSyncService : IDisposable
         SettingsSyncEnvironmentIdentity identity,
         string clientVersion,
         IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null,
-        ISettingsSyncPackageSource? packages = null)
+        ISettingsSyncPackageSource? packages = null
+    )
     {
         _store = store;
         _configuration = configuration;
@@ -111,7 +119,11 @@ internal sealed partial class SettingsSyncService : IDisposable
 
         // Not armed until a cycle has ended.
         _periodicTimer = _time.CreateTimer(
-            _ => Trigger(full: false), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            _ => Trigger(full: false),
+            null,
+            Timeout.InfiniteTimeSpan,
+            Timeout.InfiniteTimeSpan
+        );
         PublishStatus();
         _accountSubscription = accounts.Subscribe(OnAccountChanged);
     }
@@ -157,16 +169,25 @@ internal sealed partial class SettingsSyncService : IDisposable
     // the home's sync files cannot be used, which leaves sync unavailable for the session. The additional documents are
     // the service's from here on: it disposes them, also when it could not be created.
     internal static SettingsSyncService? Create(
-        BeutlApiApplication app, GlobalConfiguration configuration, ContextCommandManager commands, string homeDirectory,
-        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null)
+        BeutlApiApplication app,
+        GlobalConfiguration configuration,
+        ContextCommandManager commands,
+        string homeDirectory,
+        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null
+    )
     {
         try
         {
             string version = BeutlApplication.Version;
             string deviceName = NativeOAuthClient.DeviceName(Environment.MachineName);
-            IObservable<SettingsSyncAccount?> accounts = app.AuthenticatedUser.Select(user => user is null
-                ? null
-                : new SettingsSyncAccount(user.Profile.Id, new ApiSettingsSyncServer(app, user, deviceName, version)));
+            IObservable<SettingsSyncAccount?> accounts = app.AuthenticatedUser.Select(user =>
+                user is null
+                    ? null
+                    : new SettingsSyncAccount(
+                        user.Profile.Id,
+                        new ApiSettingsSyncServer(app, user, deviceName, version)
+                    )
+            );
             return new SettingsSyncService(
                 new SettingsSyncLocalStore(homeDirectory, BeutlApiApplication.SettingsSyncServerKey),
                 configuration,
@@ -177,12 +198,13 @@ internal sealed partial class SettingsSyncService : IDisposable
                 SettingsSyncEnvironmentIdentity.ForThisMachine(homeDirectory),
                 version,
                 additionalDocuments,
-                new ApiSettingsSyncPackageSource(app));
+                new ApiSettingsSyncPackageSource(app)
+            );
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.CreateLogger<SettingsSyncService>().LogError(
-                ex, "Settings sync is unavailable, because its files in the home could not be used.");
+            Log.CreateLogger<SettingsSyncService>()
+                .LogError(ex, "Settings sync is unavailable, because its files in the home could not be used.");
             foreach (SettingsSyncDocument document in additionalDocuments ?? [])
                 document.Dispose();
 
@@ -226,8 +248,13 @@ internal sealed partial class SettingsSyncService : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed || _queuedCycle is not null || _cycleGate.CurrentCount == 0
-                || _lastCycleEnded is not { } ended || _time.GetElapsedTime(ended) <= ActivationFloor)
+            if (
+                _disposed
+                || _queuedCycle is not null
+                || _cycleGate.CurrentCount == 0
+                || _lastCycleEnded is not { } ended
+                || _time.GetElapsedTime(ended) <= ActivationFloor
+            )
             {
                 return;
             }
@@ -309,9 +336,7 @@ internal sealed partial class SettingsSyncService : IDisposable
             // After the cycle released sync.lock, so that another process on the home is not kept waiting.
             await SuggestPackagesAsync(Volatile.Read(ref _account), _lifetime.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "A settings sync cycle failed.");
@@ -375,7 +400,9 @@ internal sealed partial class SettingsSyncService : IDisposable
                 });
 
                 if (switched)
-                    _logger.LogInformation("Another account signed in, so settings sync was turned off and its pending changes dropped.");
+                    _logger.LogInformation(
+                        "Another account signed in, so settings sync was turned off and its pending changes dropped."
+                    );
                 else
                     signedInAgain = previous?.Id != account.Id;
             }
@@ -418,8 +445,11 @@ internal sealed partial class SettingsSyncService : IDisposable
     }
 
     // Writes to the outbox while sync is on for the document, also while signed out. False when it is off.
-    private bool Record(SettingsSyncDocument document, Func<SettingsSyncStateFile, IReadOnlyList<SettingsSyncWrite>> writes)
-        => _store.Locked(() =>
+    private bool Record(
+        SettingsSyncDocument document,
+        Func<SettingsSyncStateFile, IReadOnlyList<SettingsSyncWrite>> writes
+    ) =>
+        _store.Locked(() =>
         {
             SettingsSyncStateFile state = _store.ReadState();
             if (!IsRecording(state, document.Name))
@@ -440,12 +470,25 @@ internal sealed partial class SettingsSyncService : IDisposable
             {
                 // The last entry per document, key, slot and environment is kept; one for every environment replaces
                 // them all.
-                outbox.Entries.RemoveAll(entry => entry.Document == document.Name && entry.Key == write.Key
-                                                  && (write.Slot == SettingsSyncSlot.Every
-                                                      || (entry.Slot == write.Slot && entry.EnvironmentId == write.EnvironmentId)));
-                outbox.Entries.Add(new SettingsSyncOutboxEntry(
-                    document.Name, write.Key, write.Slot, write.Value?.DeepClone(), write.Removed, outbox.NextSequence++,
-                    write.EnvironmentId));
+                outbox.Entries.RemoveAll(entry =>
+                    entry.Document == document.Name
+                    && entry.Key == write.Key
+                    && (
+                        write.Slot == SettingsSyncSlot.Every
+                        || (entry.Slot == write.Slot && entry.EnvironmentId == write.EnvironmentId)
+                    )
+                );
+                outbox.Entries.Add(
+                    new SettingsSyncOutboxEntry(
+                        document.Name,
+                        write.Key,
+                        write.Slot,
+                        write.Value?.DeepClone(),
+                        write.Removed,
+                        outbox.NextSequence++,
+                        write.EnvironmentId
+                    )
+                );
             }
 
             _store.WriteOutbox(outbox);
@@ -518,12 +561,12 @@ internal sealed partial class SettingsSyncService : IDisposable
     }
 
     // Sync on, not stopped, and on for the document. The account need not be signed in.
-    private static bool IsRecording(SettingsSyncStateFile state, string document)
-        => state is { Enabled: true, StopReason: null, AccountId: not null } && IsDocumentEnabled(state, document);
+    private static bool IsRecording(SettingsSyncStateFile state, string document) =>
+        state is { Enabled: true, StopReason: null, AccountId: not null } && IsDocumentEnabled(state, document);
 
-    private static bool IsDocumentEnabled(SettingsSyncStateFile state, string document)
-        => state.Documents.TryGetValue(document, out SettingsSyncDocumentState? documentState)
-           && documentState is { Enabled: true, StopReason: null };
+    private static bool IsDocumentEnabled(SettingsSyncStateFile state, string document) =>
+        state.Documents.TryGetValue(document, out SettingsSyncDocumentState? documentState)
+        && documentState is { Enabled: true, StopReason: null };
 
     private static SettingsSyncDocumentState DocumentState(SettingsSyncStateFile state, string document)
     {
@@ -600,12 +643,24 @@ internal sealed partial class SettingsSyncService : IDisposable
         if (!state.Enabled)
             return SettingsSyncStatus.Off;
 
-        string[] enabled = [.. _documents.Select(document => document.Name).Where(name => IsDocumentEnabled(state, name))];
+        string[] enabled =
+        [
+            .. _documents.Select(document => document.Name).Where(name => IsDocumentEnabled(state, name)),
+        ];
         if (state.StopReason is { } reason)
-            return new SettingsSyncStatus(SettingsSyncStatusKind.Stopped, state.LastSyncAt, StopReason: reason, EnabledDocuments: enabled);
+            return new SettingsSyncStatus(
+                SettingsSyncStatusKind.Stopped,
+                state.LastSyncAt,
+                StopReason: reason,
+                EnabledDocuments: enabled
+            );
 
         if (account is null || account.Id != state.AccountId)
-            return new SettingsSyncStatus(SettingsSyncStatusKind.SignedOut, state.LastSyncAt, EnabledDocuments: enabled);
+            return new SettingsSyncStatus(
+                SettingsSyncStatusKind.SignedOut,
+                state.LastSyncAt,
+                EnabledDocuments: enabled
+            );
 
         if (syncing)
             return new SettingsSyncStatus(SettingsSyncStatusKind.Syncing, state.LastSyncAt, EnabledDocuments: enabled);
@@ -613,17 +668,29 @@ internal sealed partial class SettingsSyncService : IDisposable
         if (state.LastError is { } error)
         {
             return new SettingsSyncStatus(
-                SettingsSyncStatusKind.Error, state.LastSyncAt, error, state.LastErrorDocument, EnabledDocuments: enabled);
+                SettingsSyncStatusKind.Error,
+                state.LastSyncAt,
+                error,
+                state.LastErrorDocument,
+                EnabledDocuments: enabled
+            );
         }
 
         // A document sync turned off by itself, such as one that grew too large, until the user turns it on again.
         foreach (SettingsSyncDocument document in _documents)
         {
-            if (state.Documents.TryGetValue(document.Name, out SettingsSyncDocumentState? documentState)
-                && documentState.StopReason is { } stopped)
+            if (
+                state.Documents.TryGetValue(document.Name, out SettingsSyncDocumentState? documentState)
+                && documentState.StopReason is { } stopped
+            )
             {
                 return new SettingsSyncStatus(
-                    SettingsSyncStatusKind.Error, state.LastSyncAt, stopped, document.Name, EnabledDocuments: enabled);
+                    SettingsSyncStatusKind.Error,
+                    state.LastSyncAt,
+                    stopped,
+                    document.Name,
+                    EnabledDocuments: enabled
+                );
             }
         }
 
@@ -640,8 +707,8 @@ internal sealed partial class SettingsSyncService : IDisposable
         return result;
     }
 
-    private void RaiseUICultureChanged()
-        => UICultureChangedBySync?.Invoke(this, _configuration.ViewConfig.UICulture.Value);
+    private void RaiseUICultureChanged() =>
+        UICultureChangedBySync?.Invoke(this, _configuration.ViewConfig.UICulture.Value);
 
     private SettingsSyncEnvironmentFile EnvironmentSnapshot()
     {

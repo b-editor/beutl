@@ -16,8 +16,11 @@ public sealed class DeviceExtentLimitTests
     {
         IGraphicsContext context = GpuTestEnvironment.EnsureAvailable();
 
-        Assert.That(context.MaxCubeFaceDimension, Is.GreaterThan(0),
-            "a cube map is bounded by its own limit, so the device has to report one");
+        Assert.That(
+            context.MaxCubeFaceDimension,
+            Is.GreaterThan(0),
+            "a cube map is bounded by its own limit, so the device has to report one"
+        );
     }
 
     [Test]
@@ -31,8 +34,9 @@ public sealed class DeviceExtentLimitTests
             int limit = context.MaxAttachmentDimension;
             Assume.That(limit, Is.GreaterThan(0));
 
-            InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(
-                () => context.CreateTexture2D(limit + 1, 1, TextureFormat.RGBA8Unorm)?.Dispose());
+            InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(() =>
+                context.CreateTexture2D(limit + 1, 1, TextureFormat.RGBA8Unorm)?.Dispose()
+            );
 
             Assert.That(refusal!.Message, Does.Contain(limit.ToString()));
         });
@@ -47,8 +51,9 @@ public sealed class DeviceExtentLimitTests
             int limit = context.MaxCubeFaceDimension;
             Assume.That(limit, Is.GreaterThan(0));
 
-            InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(
-                () => context.CreateTextureCube(limit + 1, TextureFormat.Depth32Float)?.Dispose());
+            InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(() =>
+                context.CreateTextureCube(limit + 1, TextureFormat.Depth32Float)?.Dispose()
+            );
 
             Assert.That(refusal!.Message, Does.Contain(limit.ToString()));
         });

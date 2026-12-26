@@ -3,14 +3,13 @@
 namespace Beutl.UnitTests.Core.RuntimeComponents;
 
 // Stands in for the servers that installations download from. It counts what it was asked for.
-internal sealed class FakeServer(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+internal sealed class FakeServer(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond)
+    : HttpMessageHandler
 {
     private readonly List<string> _requests = [];
 
     public FakeServer(Func<HttpRequestMessage, HttpResponseMessage> respond)
-        : this((request, _) => Task.FromResult(respond(request)))
-    {
-    }
+        : this((request, _) => Task.FromResult(respond(request))) { }
 
     public string[] Requests
     {
@@ -21,11 +20,16 @@ internal sealed class FakeServer(Func<HttpRequestMessage, CancellationToken, Tas
         }
     }
 
-    public static HttpResponseMessage Ok(byte[] content) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(content) };
+    public static HttpResponseMessage Ok(byte[] content) =>
+        new(HttpStatusCode.OK) { Content = new ByteArrayContent(content) };
 
-    public static HttpResponseMessage Ok(Stream content) => new(HttpStatusCode.OK) { Content = new StreamContent(content) };
+    public static HttpResponseMessage Ok(Stream content) =>
+        new(HttpStatusCode.OK) { Content = new StreamContent(content) };
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken
+    )
     {
         lock (_requests)
             _requests.Add(request.RequestUri!.AbsoluteUri);
@@ -33,9 +37,7 @@ internal sealed class FakeServer(Func<HttpRequestMessage, CancellationToken, Tas
     }
 
     // One server answers several installations, each of which disposes its client.
-    protected override void Dispose(bool disposing)
-    {
-    }
+    protected override void Dispose(bool disposing) { }
 }
 
 // Sends the first byte, and the rest once then has completed: what it returns, or what it throws.

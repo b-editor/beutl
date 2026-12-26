@@ -36,8 +36,14 @@ public class ReferenceScopeTests
         RectShape inSecond = AddShape(_second, inFirst.Id.Value);
         inFirst.Width.Value = 10;
         inSecond.Width.Value = 20;
-        var presenter = new DrawablePresenter { Target = { Expression = new ReferenceExpression<Drawable?>(inFirst.Id.Value) } };
-        var width = new RectShape { Width = { Expression = new ReferenceExpression<float>(inFirst.Id.Value, "Width") } };
+        var presenter = new DrawablePresenter
+        {
+            Target = { Expression = new ReferenceExpression<Drawable?>(inFirst.Id.Value) },
+        };
+        var width = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(inFirst.Id.Value, "Width") },
+        };
         AddElement(_second, presenter, width);
 
         Assert.Multiple(() =>
@@ -51,7 +57,10 @@ public class ReferenceScopeTests
     public void AReferenceExpression_FindsAnObjectInAnotherSceneWhenItsOwnHasNone()
     {
         RectShape inFirst = AddShape(_first);
-        var presenter = new DrawablePresenter { Target = { Expression = new ReferenceExpression<Drawable?>(inFirst.Id.Value) } };
+        var presenter = new DrawablePresenter
+        {
+            Target = { Expression = new ReferenceExpression<Drawable?>(inFirst.Id.Value) },
+        };
         AddElement(_second, presenter);
 
         Assert.That(presenter.Target.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.SameAs(inFirst));
@@ -73,11 +82,27 @@ public class ReferenceScopeTests
     [Test]
     public async Task AReference_ResolvesWithinItsOwnProject_WhenTwoCopiesAreLoaded()
     {
-        (Project original, RectShape originalTarget, DrawablePresenter originalPresenter, RectShape originalWidth,
-            RectShape originalHolder) = CreateCopy(null);
-        (Project copy, RectShape copyTarget, DrawablePresenter copyPresenter, RectShape copyWidth, RectShape copyHolder)
-            = CreateCopy(originalTarget.Id.Value, originalPresenter.Id.Value, originalWidth.Id.Value, originalHolder.Id.Value,
-                ((Scene)original.Items[0]).Id.Value, ((Scene)original.Items[1]).Id.Value);
+        (
+            Project original,
+            RectShape originalTarget,
+            DrawablePresenter originalPresenter,
+            RectShape originalWidth,
+            RectShape originalHolder
+        ) = CreateCopy(null);
+        (
+            Project copy,
+            RectShape copyTarget,
+            DrawablePresenter copyPresenter,
+            RectShape copyWidth,
+            RectShape copyHolder
+        ) = CreateCopy(
+            originalTarget.Id.Value,
+            originalPresenter.Id.Value,
+            originalWidth.Id.Value,
+            originalHolder.Id.Value,
+            ((Scene)original.Items[0]).Id.Value,
+            ((Scene)original.Items[1]).Id.Value
+        );
         originalTarget.Width.Value = 10;
         copyTarget.Width.Value = 20;
         var app = new BeutlApplication { Projects = { original, copy } };
@@ -97,7 +122,10 @@ public class ReferenceScopeTests
             });
         }
 
-        Assert.That(await new ReferenceResolver(originalHolder, originalTarget.Id.Value).Resolve(), Is.SameAs(originalTarget));
+        Assert.That(
+            await new ReferenceResolver(originalHolder, originalTarget.Id.Value).Resolve(),
+            Is.SameAs(originalTarget)
+        );
         Assert.That(await new ReferenceResolver(copyHolder, copyTarget.Id.Value).Resolve(), Is.SameAs(copyTarget));
     }
 
@@ -107,7 +135,14 @@ public class ReferenceScopeTests
     {
         var holderScene = new Scene(64, 64, "Holder");
         var otherScene = new Scene(64, 64, "Other");
-        var app = new BeutlApplication { Projects = { new Project { Items = { holderScene } }, new Project { Items = { otherScene } } } };
+        var app = new BeutlApplication
+        {
+            Projects =
+            {
+                new Project { Items = { holderScene } },
+                new Project { Items = { otherScene } },
+            },
+        };
         RectShape holder = AddShape(holderScene);
         Guid id = Guid.NewGuid();
 
@@ -121,9 +156,20 @@ public class ReferenceScopeTests
     }
 
     // A project with a scene holding the target and a scene referring to it, with the given Ids or new ones.
-    private static (Project Project, RectShape Target, DrawablePresenter Presenter, RectShape Width, RectShape Holder) CreateCopy(
-        Guid? targetId, Guid presenterId = default, Guid widthId = default, Guid holderId = default,
-        Guid firstSceneId = default, Guid secondSceneId = default)
+    private static (
+        Project Project,
+        RectShape Target,
+        DrawablePresenter Presenter,
+        RectShape Width,
+        RectShape Holder
+    ) CreateCopy(
+        Guid? targetId,
+        Guid presenterId = default,
+        Guid widthId = default,
+        Guid holderId = default,
+        Guid firstSceneId = default,
+        Guid secondSceneId = default
+    )
     {
         var first = new Scene(64, 64, "First");
         var second = new Scene(64, 64, "Second");
@@ -135,7 +181,10 @@ public class ReferenceScopeTests
 
         var project = new Project { Items = { first, second } };
         RectShape target = AddShape(first, targetId);
-        var presenter = new DrawablePresenter { Target = { Expression = new ReferenceExpression<Drawable?>(target.Id.Value) } };
+        var presenter = new DrawablePresenter
+        {
+            Target = { Expression = new ReferenceExpression<Drawable?>(target.Id.Value) },
+        };
         var width = new RectShape { Width = { Expression = new ReferenceExpression<float>(target.Id.Value, "Width") } };
         var holder = new RectShape();
         if (targetId is not null)
@@ -160,7 +209,12 @@ public class ReferenceScopeTests
 
     private static void AddElement(Scene scene, params Drawable[] drawables)
     {
-        var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = scene.Children.Count } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(1) },
+            ZIndex = { Value = scene.Children.Count },
+        };
         foreach (Drawable drawable in drawables)
             element.AddObject(drawable);
         scene.Children.Add(element);

@@ -10,14 +10,19 @@ internal sealed class SettingsSyncTestCommands : ViewExtension
     public const string CommandId = "test.settingsSync.command";
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-    [
-        new ContextCommandDefinition(CommandId, "Synced command", null,
         [
-            new ContextCommandKeyGesture("Ctrl+K", OSPlatform.Windows),
-            new ContextCommandKeyGesture("Ctrl+K", OSPlatform.Linux),
-        ]),
-    ];
+            new ContextCommandDefinition(
+                CommandId,
+                "Synced command",
+                null,
+                [
+                    new ContextCommandKeyGesture("Ctrl+K", OSPlatform.Windows),
+                    new ContextCommandKeyGesture("Ctrl+K", OSPlatform.Linux),
+                ]
+            ),
+        ];
 
     // The slots of a gesture array as keymap.json stores them, read as values: JSON text escapes the "+".
-    public static string?[] Gestures(JsonNode? array) => [.. array!.AsArray().Select(gesture => gesture?.GetValue<string>())];
+    public static string?[] Gestures(JsonNode? array) =>
+        [.. array!.AsArray().Select(gesture => gesture?.GetValue<string>())];
 }

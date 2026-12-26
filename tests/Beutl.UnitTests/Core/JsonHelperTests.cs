@@ -21,7 +21,10 @@ public class JsonHelperTests
             new JsonObject { ["secret"] = "synthetic" }.JsonSave(path);
             Assert.That(File.GetUnixFileMode(path), Is.EqualTo(mode));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Test]
@@ -36,16 +39,23 @@ public class JsonHelperTests
         try
         {
             string path = Path.Combine(directory, "settings.json");
-            var config = (Beutl.Configuration.GlobalConfiguration)Activator.CreateInstance(typeof(Beutl.Configuration.GlobalConfiguration), nonPublic: true)!;
+            var config = (Beutl.Configuration.GlobalConfiguration)
+                Activator.CreateInstance(typeof(Beutl.Configuration.GlobalConfiguration), nonPublic: true)!;
             config.Save(path);
             UnixFileMode initialMode = File.GetUnixFileMode(path);
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+            File.SetUnixFileMode(
+                path,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead
+            );
 
             config.AiAgentConfig.LiveMcpToken.Value = "synthetic-test-token";
             UnixFileMode legacyMode = File.GetUnixFileMode(path);
             Assert.That(File.ReadAllText(path), Does.Contain("synthetic-test-token"));
 
-            string token = Beutl.Configuration.LiveMcpTokenStore.GetOrCreate(directory, config.AiAgentConfig.LiveMcpToken.Value);
+            string token = Beutl.Configuration.LiveMcpTokenStore.GetOrCreate(
+                directory,
+                config.AiAgentConfig.LiveMcpToken.Value
+            );
             config.AiAgentConfig.LiveMcpToken.Value = "";
             UnixFileMode migratedMode = File.GetUnixFileMode(path);
             JsonObject settings = JsonHelper.JsonRestore(path)!.AsObject();
@@ -61,7 +71,10 @@ public class JsonHelperTests
                 Assert.That(Beutl.Configuration.LiveMcpTokenStore.GetOrCreate(directory), Is.EqualTo(token));
             });
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Test]
@@ -80,7 +93,8 @@ public class JsonHelperTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -100,7 +114,8 @@ public class JsonHelperTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -128,7 +143,8 @@ public class JsonHelperTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -148,7 +164,8 @@ public class JsonHelperTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -249,11 +266,7 @@ public class JsonHelperTests
     }
 
     [FallbackType(typeof(FallbackImpl))]
-    private abstract class BaseWithFallback
-    {
-    }
+    private abstract class BaseWithFallback { }
 
-    private sealed class FallbackImpl : BaseWithFallback
-    {
-    }
+    private sealed class FallbackImpl : BaseWithFallback { }
 }

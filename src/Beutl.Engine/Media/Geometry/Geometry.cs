@@ -39,9 +39,7 @@ public abstract partial class Geometry : EngineObject
         /// An override reads every parameter it needs from this resource, so it must not reach for
         /// <see cref="EngineObject.Resource.GetOriginal"/>.
         /// </remarks>
-        public virtual void ApplyTo(IGeometryContext context)
-        {
-        }
+        public virtual void ApplyTo(IGeometryContext context) { }
 
         internal SKPath GetCachedPath()
         {
@@ -82,10 +80,12 @@ public abstract partial class Geometry : EngineObject
             // GetOriginal() is null for every detached pen, so keying on it makes any two of them compare equal.
             Guid penIdentity = EngineResourceIdentity.Of(pen);
             int penVersion = pen.Version;
-            if (_capturedVersion != Version
+            if (
+                _capturedVersion != Version
                 || _cachedStrokePath == null
                 || _cachedPen?.Identity != penIdentity
-                || _cachedPen?.Version != penVersion)
+                || _cachedPen?.Version != penVersion
+            )
             {
                 _cachedStrokePath?.Dispose();
                 _cachedPen = (penIdentity, penVersion);
@@ -132,7 +132,8 @@ public abstract partial class Geometry : EngineObject
         public bool StrokeContains(Pen.Resource? pen, Point point)
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
-            if (pen == null) return false;
+            if (pen == null)
+                return false;
 
             SKPath? strokePath = GetCachedStrokePath(pen);
 

@@ -12,9 +12,7 @@ public readonly struct RenderInputDemandContract
     private readonly Func<int, EffectiveScale, EffectiveScale>? _map;
     private readonly object? _structuralIdentity;
 
-    private RenderInputDemandContract(
-        Func<int, EffectiveScale, EffectiveScale> map,
-        object structuralIdentity)
+    private RenderInputDemandContract(Func<int, EffectiveScale, EffectiveScale> map, object structuralIdentity)
     {
         _map = map;
         _structuralIdentity = structuralIdentity;
@@ -33,14 +31,14 @@ public readonly struct RenderInputDemandContract
     /// side-effect-free.
     /// </param>
     /// <returns>A declarative backward-demand mapping contract.</returns>
-    public static RenderInputDemandContract MapOutputDemandToInput(
-        Func<EffectiveScale, EffectiveScale> map)
+    public static RenderInputDemandContract MapOutputDemandToInput(Func<EffectiveScale, EffectiveScale> map)
     {
         ArgumentNullException.ThrowIfNull(map);
         RenderDescriptionValidation.ValidatePureMetadataCallback(map, nameof(map));
         return new RenderInputDemandContract(
             (_, demand) => map(demand),
-            RenderDescriptionValidation.StructuralIdentityOf(map));
+            RenderDescriptionValidation.StructuralIdentityOf(map)
+        );
     }
 
     /// <summary>
@@ -58,8 +56,7 @@ public readonly struct RenderInputDemandContract
     /// while passing another through. A single map cannot express that, and leaving demand unchanged lets the
     /// enlarged input materialize below the density the enlargement consumes.
     /// </remarks>
-    public static RenderInputDemandContract MapOutputDemandPerInput(
-        Func<int, EffectiveScale, EffectiveScale> map)
+    public static RenderInputDemandContract MapOutputDemandPerInput(Func<int, EffectiveScale, EffectiveScale> map)
     {
         ArgumentNullException.ThrowIfNull(map);
         RenderDescriptionValidation.ValidatePureMetadataCallback(map, nameof(map));
@@ -74,14 +71,13 @@ public readonly struct RenderInputDemandContract
     /// <param name="map">A pure demand mapping, declared <see langword="static"/>.</param>
     public static RenderInputDemandContract MapOutputDemandToInput<TState>(
         TState state,
-        Func<TState, EffectiveScale, EffectiveScale> map)
+        Func<TState, EffectiveScale, EffectiveScale> map
+    )
     {
         ArgumentNullException.ThrowIfNull(map);
         RenderDescriptionValidation.ValidatePureMetadataCallback(map, nameof(map));
         var binding = new DemandMapping<TState>(state, map);
-        return new RenderInputDemandContract(
-            binding.Map,
-            RenderDescriptionValidation.StructuralIdentityOf(map));
+        return new RenderInputDemandContract(binding.Map, RenderDescriptionValidation.StructuralIdentityOf(map));
     }
 
     /// <summary>
@@ -92,14 +88,13 @@ public readonly struct RenderInputDemandContract
     /// <param name="map">A pure per-input demand mapping, declared <see langword="static"/>.</param>
     public static RenderInputDemandContract MapOutputDemandPerInput<TState>(
         TState state,
-        Func<TState, int, EffectiveScale, EffectiveScale> map)
+        Func<TState, int, EffectiveScale, EffectiveScale> map
+    )
     {
         ArgumentNullException.ThrowIfNull(map);
         RenderDescriptionValidation.ValidatePureMetadataCallback(map, nameof(map));
         var binding = new PerInputDemandMapping<TState>(state, map);
-        return new RenderInputDemandContract(
-            binding.Map,
-            RenderDescriptionValidation.StructuralIdentityOf(map));
+        return new RenderInputDemandContract(binding.Map, RenderDescriptionValidation.StructuralIdentityOf(map));
     }
 
     internal bool IsUnchanged => _map is null;
@@ -116,17 +111,14 @@ public readonly struct RenderInputDemandContract
         EffectiveScale mapped = _map(inputIndex, outputDemand);
         if (mapped.IsUnbounded)
         {
-            throw new InvalidOperationException(
-                "An output-demand mapping must return a concrete positive density.");
+            throw new InvalidOperationException("An output-demand mapping must return a concrete positive density.");
         }
 
         return EffectiveScale.At(mapped.Value);
     }
 
     /// <summary>Holds one recording's state so the mapping itself stays static.</summary>
-    private sealed class DemandMapping<TState>(
-        TState state,
-        Func<TState, EffectiveScale, EffectiveScale> map)
+    private sealed class DemandMapping<TState>(TState state, Func<TState, EffectiveScale, EffectiveScale> map)
     {
         public EffectiveScale Map(int inputIndex, EffectiveScale demand) => map(state, demand);
     }
@@ -134,7 +126,8 @@ public readonly struct RenderInputDemandContract
     /// <summary>Holds one recording's state so the per-input mapping itself stays static.</summary>
     private sealed class PerInputDemandMapping<TState>(
         TState state,
-        Func<TState, int, EffectiveScale, EffectiveScale> map)
+        Func<TState, int, EffectiveScale, EffectiveScale> map
+    )
     {
         public EffectiveScale Map(int inputIndex, EffectiveScale demand) => map(state, inputIndex, demand);
     }

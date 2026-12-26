@@ -13,8 +13,9 @@ namespace Beutl.PublicApiContractTests;
 public sealed class FilterEffectCompatibilityContractTests
 {
     private static readonly Rect s_bounds = new(3, 5, 12, 8);
-    private static readonly ShaderDescription s_identityShader =
-        ShaderDescription.CurrentPixel("half4 apply(half4 color) { return color; }");
+    private static readonly ShaderDescription s_identityShader = ShaderDescription.CurrentPixel(
+        "half4 apply(half4 color) { return color; }"
+    );
 
     [Test]
     public void ExecutionContexts_RequireExplicitIntentAndPurpose()
@@ -26,21 +27,24 @@ public sealed class FilterEffectCompatibilityContractTests
             builder,
             RenderIntent.Preview,
             RenderRequestPurpose.Frame,
-            drawableBrushMaterializer: null);
+            drawableBrushMaterializer: null
+        );
         using var unboundedCeilingExecutor = new FilterEffectExecutor(
             targets,
             builder,
             RenderIntent.Preview,
             RenderRequestPurpose.CacheWarmup,
             drawableBrushMaterializer: null,
-            maxWorkingScale: float.PositiveInfinity);
+            maxWorkingScale: float.PositiveInfinity
+        );
         using var deliveryExecutor = new FilterEffectExecutor(
             targets,
             builder,
             RenderIntent.Delivery,
             RenderRequestPurpose.Auxiliary,
             drawableBrushMaterializer: null,
-            maxWorkingScale: 2);
+            maxWorkingScale: 2
+        );
 
         Type[] expectedParameterTypes =
         [
@@ -66,27 +70,47 @@ public sealed class FilterEffectCompatibilityContractTests
         {
             Assert.That(executor.Intent, Is.EqualTo(RenderIntent.Preview));
             Assert.That(executor.Purpose, Is.EqualTo(RenderRequestPurpose.Frame));
-            Assert.That(unboundedCeilingExecutor.Intent, Is.EqualTo(RenderIntent.Preview),
-                "an unbounded working-scale ceiling must not promote a caller to delivery fail-fast");
+            Assert.That(
+                unboundedCeilingExecutor.Intent,
+                Is.EqualTo(RenderIntent.Preview),
+                "an unbounded working-scale ceiling must not promote a caller to delivery fail-fast"
+            );
             Assert.That(unboundedCeilingExecutor.Purpose, Is.EqualTo(RenderRequestPurpose.CacheWarmup));
-            Assert.That(deliveryExecutor.Intent, Is.EqualTo(RenderIntent.Delivery),
-                "a finite working-scale ceiling must not demote an explicit delivery intent");
+            Assert.That(
+                deliveryExecutor.Intent,
+                Is.EqualTo(RenderIntent.Delivery),
+                "a finite working-scale ceiling must not demote an explicit delivery intent"
+            );
             Assert.That(deliveryExecutor.Purpose, Is.EqualTo(RenderRequestPurpose.Auxiliary));
-            Assert.That(actualParameterTypes, Is.EqualTo(expectedParameterTypes),
-                "the only public constructor must require both execution classifications and the brush materializer");
+            Assert.That(
+                actualParameterTypes,
+                Is.EqualTo(expectedParameterTypes),
+                "the only public constructor must require both execution classifications and the brush materializer"
+            );
             Assert.That(constructorParameters[2].IsOptional, Is.False);
             Assert.That(constructorParameters[3].IsOptional, Is.False);
-            Assert.That(constructorParameters[4].IsOptional, Is.False,
-                "a materializer left implicit paints a DrawableBrush transparent instead of its content");
+            Assert.That(
+                constructorParameters[4].IsOptional,
+                Is.False,
+                "a materializer left implicit paints a DrawableBrush transparent instead of its content"
+            );
             Assert.That(constructorParameters.Skip(5).All(static parameter => parameter.IsOptional), Is.True);
-            Assert.That(typeof(FilterEffectExecutor).GetProperty(nameof(FilterEffectExecutor.Intent))!.CanWrite,
-                Is.False);
-            Assert.That(typeof(FilterEffectExecutor).GetProperty(nameof(FilterEffectExecutor.Purpose))!.CanWrite,
-                Is.False);
-            Assert.That(typeof(CustomFilterEffectContext).GetProperty(nameof(CustomFilterEffectContext.Intent))!.CanWrite,
-                Is.False);
-            Assert.That(typeof(CustomFilterEffectContext).GetProperty(nameof(CustomFilterEffectContext.Purpose))!.CanWrite,
-                Is.False);
+            Assert.That(
+                typeof(FilterEffectExecutor).GetProperty(nameof(FilterEffectExecutor.Intent))!.CanWrite,
+                Is.False
+            );
+            Assert.That(
+                typeof(FilterEffectExecutor).GetProperty(nameof(FilterEffectExecutor.Purpose))!.CanWrite,
+                Is.False
+            );
+            Assert.That(
+                typeof(CustomFilterEffectContext).GetProperty(nameof(CustomFilterEffectContext.Intent))!.CanWrite,
+                Is.False
+            );
+            Assert.That(
+                typeof(CustomFilterEffectContext).GetProperty(nameof(CustomFilterEffectContext.Purpose))!.CanWrite,
+                Is.False
+            );
         });
     }
 
@@ -96,22 +120,17 @@ public sealed class FilterEffectCompatibilityContractTests
         var bounds = new Rect(0, 0, 4, 4);
         RenderRequestPurpose? observedPurpose = null;
         using var renderTarget = new CpuRenderTarget(new PixelSize(4, 4));
-        using var targets = new EffectTargets
-        {
-            new EffectTarget(renderTarget, bounds, EffectiveScale.At(1)),
-        };
+        using var targets = new EffectTargets { new EffectTarget(renderTarget, bounds, EffectiveScale.At(1)) };
         using var builder = new SKImageFilterBuilder();
         using var executor = new FilterEffectExecutor(
             targets,
             builder,
             RenderIntent.Delivery,
             RenderRequestPurpose.CacheWarmup,
-            drawableBrushMaterializer: null);
+            drawableBrushMaterializer: null
+        );
         using var context = new FilterEffectContext(bounds);
-        context.CustomEffect(
-            0,
-            (_, execution) => observedPurpose = execution.Purpose,
-            static (_, value) => value);
+        context.CustomEffect(0, (_, execution) => observedPurpose = execution.Purpose, static (_, value) => value);
 
         executor.Apply(context);
 
@@ -153,8 +172,7 @@ public sealed class FilterEffectCompatibilityContractTests
             // Brightness(1) is an exact identity colour matrix and records no stage, so the effect-item
             // fixture contributes four items rather than five.
             Assert.That(context.CountItems(), Is.EqualTo(4));
-            Assert.That(executionOrder, Is.Empty,
-                "ApplyTo must record effectItem custom work rather than execute it.");
+            Assert.That(executionOrder, Is.Empty, "ApplyTo must record effectItem custom work rather than execute it.");
         });
     }
 
@@ -170,8 +188,11 @@ public sealed class FilterEffectCompatibilityContractTests
         using RenderNode filtered = CreateEffectNode(group, new SolidSourceNode(s_bounds, Colors.CornflowerBlue));
         using RenderNodeRasterization baseline = Rasterize(unfiltered);
 
-        Assert.That(executionOrder, Is.Empty,
-            "Constructing and recording the effectItem group must not invoke CustomEffect callbacks.");
+        Assert.That(
+            executionOrder,
+            Is.Empty,
+            "Constructing and recording the effectItem group must not invoke CustomEffect callbacks."
+        );
 
         using RenderNodeRasterization actual = Rasterize(filtered);
 
@@ -181,13 +202,18 @@ public sealed class FilterEffectCompatibilityContractTests
             Assert.That(actual.IsEmpty, Is.False);
             Assert.That(actual.Bitmap, Is.Not.Null);
             Assert.That(baseline.Bitmap, Is.Not.Null);
-            Assert.That(executionOrder, Is.EqualTo(new[]
-            {
-                "first:after-color",
-                "first:after-skia-transform",
-                "second:after-color",
-                "second:after-skia-transform",
-            }));
+            Assert.That(
+                executionOrder,
+                Is.EqualTo(
+                    new[]
+                    {
+                        "first:after-color",
+                        "first:after-skia-transform",
+                        "second:after-color",
+                        "second:after-skia-transform",
+                    }
+                )
+            );
             AssertBitmapsEqual(baseline.Bitmap!, actual.Bitmap!);
         });
     }
@@ -213,23 +239,20 @@ public sealed class FilterEffectCompatibilityContractTests
                     getterFailure = ex;
                 }
             },
-            static context => context.Brightness(0.75f));
+            static context => context.Brightness(0.75f)
+        );
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
-        using var root = new FilterInputNode(
-            new BoundsDependentWorkingScaleFilterNode(resource),
-            context =>
-            {
-                RenderFragmentHandle concrete = context.OpaqueSource(CreateMetadataSource(
-                    sourceBounds,
-                    RenderScaleContract.Custom(static _ => 4)));
-                RenderFragmentHandle scopedSource = context.OpaqueSource(CreateMetadataSource(
-                    sourceBounds,
-                    RenderScaleContract.Vector));
-                RenderFragmentHandle symbolic = context.TargetLayerScope(
-                    [scopedSource],
-                    TargetRegion.Full);
-                return [concrete, symbolic];
-            });
+        using var root = new FilterInputNode(new BoundsDependentWorkingScaleFilterNode(resource), context =>
+        {
+            RenderFragmentHandle concrete = context.OpaqueSource(
+                CreateMetadataSource(sourceBounds, RenderScaleContract.Custom(static _ => 4))
+            );
+            RenderFragmentHandle scopedSource = context.OpaqueSource(
+                CreateMetadataSource(sourceBounds, RenderScaleContract.Vector)
+            );
+            RenderFragmentHandle symbolic = context.TargetLayerScope([scopedSource], TargetRegion.Full);
+            return [concrete, symbolic];
+        });
         using var renderer = new RenderNodeRenderer(
             root,
             new RenderNodeRenderRequest
@@ -237,7 +260,8 @@ public sealed class FilterEffectCompatibilityContractTests
                 Intent = RenderIntent.Preview,
                 TargetDomain = targetDomain,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
 
@@ -245,12 +269,21 @@ public sealed class FilterEffectCompatibilityContractTests
         {
             Assert.That(measurement.HasFragments, Is.True);
             Assert.That(measurement.HasTargetEffects, Is.True);
-            Assert.That(measurement.OutputBounds, Is.EqualTo(targetDomain),
-                "the symbolic Full input must resolve against the owning target after base isolation");
-            Assert.That(measurement.EffectiveScale, Is.EqualTo(EffectiveScale.At(2)),
-                "the protected working-scale hook must be reevaluated through the base lowering path");
-            Assert.That(hasWorkingScale, Is.False,
-                "ApplyTo must not observe a provisional scale for a symbolic owning-target domain");
+            Assert.That(
+                measurement.OutputBounds,
+                Is.EqualTo(targetDomain),
+                "the symbolic Full input must resolve against the owning target after base isolation"
+            );
+            Assert.That(
+                measurement.EffectiveScale,
+                Is.EqualTo(EffectiveScale.At(2)),
+                "the protected working-scale hook must be reevaluated through the base lowering path"
+            );
+            Assert.That(
+                hasWorkingScale,
+                Is.False,
+                "ApplyTo must not observe a provisional scale for a symbolic owning-target domain"
+            );
             Assert.That(probedWorkingScale, Is.Zero);
             Assert.That(getterFailure, Is.Not.Null);
             Assert.That(getterFailure!.Message, Does.Contain("unavailable"));
@@ -276,27 +309,27 @@ public sealed class FilterEffectCompatibilityContractTests
                     getterFailure = ex;
                 }
             },
-            static context => context.Shader(s_identityShader));
+            static context => context.Shader(s_identityShader)
+        );
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
-        using var root = new FilterInputNode(
-            new BranchSensitiveWorkingScaleFilterNode(resource),
-            static context =>
-            {
-                RenderFragmentHandle first = context.OpaqueSource(CreateMetadataSource(
-                    s_bounds,
-                    RenderScaleContract.Custom(static _ => 1)));
-                RenderFragmentHandle second = context.OpaqueSource(CreateMetadataSource(
-                    s_bounds.Translate(new Point(20, 0)),
-                    RenderScaleContract.Custom(static _ => 2)));
-                return [first, second];
-            });
+        using var root = new FilterInputNode(new BranchSensitiveWorkingScaleFilterNode(resource), static context =>
+        {
+            RenderFragmentHandle first = context.OpaqueSource(
+                CreateMetadataSource(s_bounds, RenderScaleContract.Custom(static _ => 1))
+            );
+            RenderFragmentHandle second = context.OpaqueSource(
+                CreateMetadataSource(s_bounds.Translate(new Point(20, 0)), RenderScaleContract.Custom(static _ => 2))
+            );
+            return [first, second];
+        });
         using var renderer = new RenderNodeRenderer(
             root,
             new RenderNodeRenderRequest
             {
                 Intent = RenderIntent.Preview,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
 
@@ -304,8 +337,11 @@ public sealed class FilterEffectCompatibilityContractTests
         {
             Assert.That(measurement.HasFragments, Is.True);
             Assert.That(measurement.EffectiveScale, Is.EqualTo(EffectiveScale.At(2)));
-            Assert.That(hasWorkingScale, Is.False,
-                "one aggregate hint is not a final density when typed lowering keeps independent branches");
+            Assert.That(
+                hasWorkingScale,
+                Is.False,
+                "one aggregate hint is not a final density when typed lowering keeps independent branches"
+            );
             Assert.That(probedWorkingScale, Is.Zero);
             Assert.That(getterFailure, Is.Not.Null);
             Assert.That(getterFailure!.Message, Does.Contain("different branches"));
@@ -324,16 +360,12 @@ public sealed class FilterEffectCompatibilityContractTests
                 hasWorkingScale = context.TryGetWorkingScale(out probedWorkingScale);
                 getterWorkingScale = context.WorkingScale;
             },
-            static context => context.Shader(s_identityShader));
+            static context => context.Shader(s_identityShader)
+        );
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
-        using var root = new FilterInputNode(
-            new VectorWorkingScaleFilterNode(resource),
-            static context =>
-            [
-                context.OpaqueSource(CreateMetadataSource(
-                    s_bounds,
-                    RenderScaleContract.Custom(static _ => 1))),
-            ]);
+        using var root = new FilterInputNode(new VectorWorkingScaleFilterNode(resource), static context =>
+            [context.OpaqueSource(CreateMetadataSource(s_bounds, RenderScaleContract.Custom(static _ => 1)))]
+        );
         using var renderer = new RenderNodeRenderer(
             root,
             new RenderNodeRenderRequest
@@ -341,7 +373,8 @@ public sealed class FilterEffectCompatibilityContractTests
                 Intent = RenderIntent.Preview,
                 OutputScale = 2,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
 
@@ -350,8 +383,11 @@ public sealed class FilterEffectCompatibilityContractTests
             Assert.That(hasWorkingScale, Is.True);
             Assert.That(probedWorkingScale, Is.EqualTo(2));
             Assert.That(getterWorkingScale, Is.EqualTo(2));
-            Assert.That(measurement.EffectiveScale, Is.EqualTo(EffectiveScale.At(2)),
-                "a Vector hook must not leave the first CurrentPixel shader unbounded after exposing w = 2");
+            Assert.That(
+                measurement.EffectiveScale,
+                Is.EqualTo(EffectiveScale.At(2)),
+                "a Vector hook must not leave the first CurrentPixel shader unbounded after exposing w = 2"
+            );
         });
     }
 
@@ -365,12 +401,16 @@ public sealed class FilterEffectCompatibilityContractTests
 
     private static RenderNodeRasterization Rasterize(RenderNode node)
     {
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = 2,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = 2,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuTargetFactory()
+        );
         return renderer.Rasterize();
     }
 
@@ -390,10 +430,10 @@ public sealed class FilterEffectCompatibilityContractTests
         float maximumAlphaError = 0;
         for (int offset = 0; offset < expectedPixels.Length; offset += sizeof(ushort))
         {
-            float expectedValue = (float)BitConverter.UInt16BitsToHalf(
-                BinaryPrimitives.ReadUInt16LittleEndian(expectedPixels[offset..]));
-            float actualValue = (float)BitConverter.UInt16BitsToHalf(
-                BinaryPrimitives.ReadUInt16LittleEndian(actualPixels[offset..]));
+            float expectedValue = (float)
+                BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16LittleEndian(expectedPixels[offset..]));
+            float actualValue = (float)
+                BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16LittleEndian(actualPixels[offset..]));
             float error = MathF.Abs(expectedValue - actualValue);
             maximumChannelError = MathF.Max(maximumChannelError, error);
             if ((offset / sizeof(ushort)) % 4 == 3)
@@ -404,9 +444,13 @@ public sealed class FilterEffectCompatibilityContractTests
             maximumChannelError,
             Is.LessThanOrEqualTo(0.0025f),
             "Identity Skia filters may round RGBA16F channels while crossing effectItem custom-effect buffers, "
-            + "but must remain within a strict sub-visual-error bound.");
-        Assert.That(maximumAlphaError, Is.Zero,
-            "Identity effectItem operations must preserve premultiplied alpha exactly.");
+                + "but must remain within a strict sub-visual-error bound."
+        );
+        Assert.That(
+            maximumAlphaError,
+            Is.Zero,
+            "Identity effectItem operations must preserve premultiplied alpha exactly."
+        );
     }
 
     [SuppressResourceClassGeneration]
@@ -423,7 +467,8 @@ public sealed class FilterEffectCompatibilityContractTests
                     Assert.That(callback.Targets, Is.Not.Empty);
                     marker.Order.Add(marker.Name);
                 },
-                static (_, bounds) => bounds);
+                static (_, bounds) => bounds
+            );
             context.Blur(Size.Empty);
             context.Transform(Matrix.Identity, BitmapInterpolationMode.Default);
             context.CustomEffect(
@@ -433,7 +478,8 @@ public sealed class FilterEffectCompatibilityContractTests
                     Assert.That(callback.Targets, Is.Not.Empty);
                     marker.Order.Add(marker.Name);
                 },
-                static (_, bounds) => bounds);
+                static (_, bounds) => bounds
+            );
         }
 
         public override Resource ToResource(CompositionContext context)
@@ -446,8 +492,8 @@ public sealed class FilterEffectCompatibilityContractTests
 
         public new sealed class Resource : FilterEffect.Resource
         {
-            protected override void ApplyTo(FilterEffectContext context)
-                => ((EffectItemPluginEffect)RequireOriginal()).ApplyEffect(context);
+            protected override void ApplyTo(FilterEffectContext context) =>
+                ((EffectItemPluginEffect)RequireOriginal()).ApplyEffect(context);
         }
     }
 
@@ -456,7 +502,8 @@ public sealed class FilterEffectCompatibilityContractTests
     [SuppressResourceClassGeneration]
     private sealed partial class WorkingScaleProbeEffect(
         Action<FilterEffectContext> observe,
-        Action<FilterEffectContext> record) : FilterEffect
+        Action<FilterEffectContext> record
+    ) : FilterEffect
     {
         private void ApplyEffect(FilterEffectContext context)
         {
@@ -474,16 +521,17 @@ public sealed class FilterEffectCompatibilityContractTests
 
         public new sealed class Resource : FilterEffect.Resource
         {
-            protected override void ApplyTo(FilterEffectContext context)
-                => ((WorkingScaleProbeEffect)RequireOriginal()).ApplyEffect(context);
+            protected override void ApplyTo(FilterEffectContext context) =>
+                ((WorkingScaleProbeEffect)RequireOriginal()).ApplyEffect(context);
         }
     }
 
     private sealed class BoundsDependentWorkingScaleFilterNode(FilterEffect.Resource resource)
         : FilterEffectRenderNode(resource)
     {
-        private static readonly RenderScaleContract s_scale = RenderScaleContract.Custom(
-            static metadata => metadata.OutputBounds.Width >= 40 ? 2 : 0.5f);
+        private static readonly RenderScaleContract s_scale = RenderScaleContract.Custom(static metadata =>
+            metadata.OutputBounds.Width >= 40 ? 2 : 0.5f
+        );
 
         protected override RenderScaleContract? GetWorkingScaleContract() => s_scale;
     }
@@ -491,28 +539,29 @@ public sealed class FilterEffectCompatibilityContractTests
     private sealed class BranchSensitiveWorkingScaleFilterNode(FilterEffect.Resource resource)
         : FilterEffectRenderNode(resource)
     {
-        private static readonly RenderScaleContract s_scale = RenderScaleContract.Custom(
-            static metadata => metadata.InputSupplies.Count == 1
+        private static readonly RenderScaleContract s_scale = RenderScaleContract.Custom(static metadata =>
+            metadata.InputSupplies.Count == 1
                 ? metadata.InputSupplies[0].IsUnbounded
                     ? metadata.OutputScale
                     : metadata.InputSupplies[0].Value
-                : 4);
+                : 4
+        );
 
         protected override RenderScaleContract? GetWorkingScaleContract() => s_scale;
     }
 
-    private sealed class VectorWorkingScaleFilterNode(FilterEffect.Resource resource)
-        : FilterEffectRenderNode(resource)
+    private sealed class VectorWorkingScaleFilterNode(FilterEffect.Resource resource) : FilterEffectRenderNode(resource)
     {
         protected override RenderScaleContract? GetWorkingScaleContract() => RenderScaleContract.Vector;
     }
 
     private sealed class FilterInputNode(
         FilterEffectRenderNode filter,
-        Func<RenderNodeContext, RenderFragmentHandle[]> createInputs) : RenderNode
+        Func<RenderNodeContext, RenderFragmentHandle[]> createInputs
+    ) : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => context.PublishRange(context.RecordNode(filter, createInputs(context)));
+        public override void Process(RenderNodeContext context) =>
+            context.PublishRange(context.RecordNode(filter, createInputs(context)));
 
         protected override void OnDispose(bool disposing)
         {
@@ -530,7 +579,8 @@ public sealed class FilterEffectCompatibilityContractTests
             OpaqueRenderBoundsContract.Source(bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            scale);
+            scale
+        );
     }
 
     private sealed class OwnedEffectNode(FilterEffectRenderNode node, FilterEffect.Resource resource) : RenderNode

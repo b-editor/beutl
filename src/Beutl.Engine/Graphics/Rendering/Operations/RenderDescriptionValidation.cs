@@ -14,7 +14,8 @@ internal static class RenderDescriptionValidation
         TState state,
         Action<TSession, TState> execute,
         string stateParameterName,
-        string executeParameterName)
+        string executeParameterName
+    )
         where TState : notnull
     {
         ValidateStatePassingCallback(state, execute, stateParameterName, executeParameterName);
@@ -28,7 +29,8 @@ internal static class RenderDescriptionValidation
         TState state,
         Delegate execute,
         string stateParameterName,
-        string executeParameterName)
+        string executeParameterName
+    )
         where TState : notnull
     {
         ArgumentNullException.ThrowIfNull(execute, executeParameterName);
@@ -42,12 +44,12 @@ internal static class RenderDescriptionValidation
 
             ThrowIfExecutionFacadeIdentity(state, stateParameterName);
         }
-
     }
 
     public static RenderExecutionChannel<TSession> CreateRequestLocalChannel<TSession>(
         Action<TSession> execute,
-        string executeParameterName)
+        string executeParameterName
+    )
     {
         ArgumentNullException.ThrowIfNull(execute, executeParameterName);
         return RenderExecutionChannel<TSession>.RequestLocal(execute);
@@ -60,18 +62,19 @@ internal static class RenderDescriptionValidation
     public static void ThrowIfQueryContributionIncoherent(
         Rect queryBounds,
         RenderHitTestContract hitTest,
-        string parameterName)
+        string parameterName
+    )
     {
-        if ((queryBounds.Width > 0 && queryBounds.Height > 0)
-            || hitTest.Kind == RenderHitTestContractKind.None)
+        if ((queryBounds.Width > 0 && queryBounds.Height > 0) || hitTest.Kind == RenderHitTestContractKind.None)
         {
             return;
         }
 
         throw new ArgumentException(
             "A zero-area queryBounds contributes no query region, so the hit-test contract must be "
-            + "RenderHitTestContract.None.",
-            parameterName);
+                + "RenderHitTestContract.None.",
+            parameterName
+        );
     }
 
     public static void ValidatePureMetadataCallback(Delegate callback, string parameterName)
@@ -95,8 +98,8 @@ internal static class RenderDescriptionValidation
     /// the delegate, except for a target that is the declaring <see cref="RenderNode"/>, which is re-read on every
     /// recording and governed by <see cref="RenderNode.MarkChanged"/>, so the method is enough.
     /// </remarks>
-    public static object StructuralIdentityOfExecution(Delegate callback)
-        => callback.Target is RenderNode ? callback.Method : callback;
+    public static object StructuralIdentityOfExecution(Delegate callback) =>
+        callback.Target is RenderNode ? callback.Method : callback;
 
     /// <summary>
     /// Checks a description's bindings and copies them into the list the description keeps.
@@ -104,7 +107,8 @@ internal static class RenderDescriptionValidation
     /// <remarks>The description keeps the list after the call returns, so the caller's list is copied.</remarks>
     public static IReadOnlyList<RenderResourceBinding> CopyResourceBindings(
         IReadOnlyList<RenderResourceBinding>? resources,
-        string parameterName)
+        string parameterName
+    )
     {
         // An empty list has nothing to check, and the recording paths reach this once per operation per
         // frame with no resources at all - by far the common case - so the copy is made only once there is
@@ -124,7 +128,8 @@ internal static class RenderDescriptionValidation
     /// <summary>Checks every binding, scanning earlier ones for a repeated slot so that no set is allocated.</summary>
     internal static void ThrowIfBindingsUndeclarable(
         IReadOnlyList<RenderResourceBinding> bindings,
-        string parameterName)
+        string parameterName
+    )
     {
         for (int index = 0; index < bindings.Count; index++)
         {
@@ -133,7 +138,8 @@ internal static class RenderDescriptionValidation
             {
                 throw new ArgumentException(
                     "A declared render resource binding cannot be uninitialized.",
-                    parameterName);
+                    parameterName
+                );
             }
 
             for (int bound = 0; bound < index; bound++)
@@ -142,7 +148,8 @@ internal static class RenderDescriptionValidation
                 {
                     throw new ArgumentException(
                         "A render resource slot cannot be bound more than once.",
-                        parameterName);
+                        parameterName
+                    );
                 }
             }
 
@@ -165,8 +172,7 @@ internal static class RenderDescriptionValidation
     }
 
     /// <summary>Copies authored input readbacks, rejecting an uninitialized entry.</summary>
-    public static RenderInputReadback[] CopyInputReadbacks(
-        IEnumerable<RenderInputReadback>? inputReadbacks)
+    public static RenderInputReadback[] CopyInputReadbacks(IEnumerable<RenderInputReadback>? inputReadbacks)
     {
         if (inputReadbacks is null)
             return [];
@@ -185,7 +191,8 @@ internal static class RenderDescriptionValidation
         IReadOnlyList<RenderInputReadback> declared,
         int inputCount,
         string parameterName,
-        string mismatchMessage)
+        string mismatchMessage
+    )
     {
         if (declared.Count == 0)
             return Enumerable.Repeat(RenderInputReadback.None, inputCount).ToArray();
@@ -196,22 +203,26 @@ internal static class RenderDescriptionValidation
 
     private static void ThrowIfExecutionFacadeIdentity(object value, string parameterName)
     {
-        if (value is RenderExecutionInput
-            or RenderCallbackCanvas
-            or OpaqueRenderSession
-            or OpaqueRenderOutput
-            or GeometrySession
-            or ShaderExecutionContext
-            or ShaderUniformWriter
-            or ShaderResourceWriter
-            or TargetScopeSession
-            or TargetCommandSession
-            or RawTargetScopeSession
-            or RawTargetCommandSession)
+        if (
+            value
+            is RenderExecutionInput
+                or RenderCallbackCanvas
+                or OpaqueRenderSession
+                or OpaqueRenderOutput
+                or GeometrySession
+                or ShaderExecutionContext
+                or ShaderUniformWriter
+                or ShaderResourceWriter
+                or TargetScopeSession
+                or TargetCommandSession
+                or RawTargetScopeSession
+                or RawTargetCommandSession
+        )
         {
             throw new ArgumentException(
                 "A persistent identity or pure metadata callback cannot retain an execution session or facade.",
-                parameterName);
+                parameterName
+            );
         }
     }
 }

@@ -6,4 +6,5 @@ public sealed record RenderStillActiveElement(
     string Start,
     string Length,
     int ZIndex,
-    int ObjectCount);
+    int ObjectCount
+);

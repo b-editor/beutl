@@ -10,7 +10,9 @@ namespace Beutl.Editor.Components.PropertyEditors;
 
 // Links a property to another one by clicking it: the source gets the GetProperty<T> expression that reads the
 // target (PropertyPaths). The edit commits once, so undo restores the old expression.
-internal sealed class PropertyLinkSelectionService(INotificationService notifications) : IPropertyLinkSelection, IDisposable
+internal sealed class PropertyLinkSelectionService(INotificationService notifications)
+    : IPropertyLinkSelection,
+        IDisposable
 {
     private readonly ReactivePropertySlim<bool> _isSelecting = new();
     private readonly Subject<PropertyLinkFailure> _failure = new();
@@ -25,15 +27,16 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
 
     public IPropertyPicker? Picker => _picker;
 
-    public bool IsSource(PropertyEditorViewModel editor)
-        => _source is { } source && source.Matches(editor);
+    public bool IsSource(PropertyEditorViewModel editor) => _source is { } source && source.Matches(editor);
 
     public void BeginLinkSelection(PropertyEditorViewModel source)
     {
-        if (_disposed
+        if (
+            _disposed
             || source.IsDisposed
             || source.PropertyAdapter.GetEngineProperty() is not { } property
-            || property.GetOwnerObject() is not { } owner)
+            || property.GetOwnerObject() is not { } owner
+        )
         {
             CancelLinkSelection();
             return;
@@ -51,7 +54,8 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
     public void BeginPicking(IPropertyPicker picker)
     {
         CancelLinkSelection();
-        if (_disposed) return;
+        if (_disposed)
+            return;
 
         _picker = picker;
         _isSelecting.Value = true;
@@ -72,11 +76,14 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
         {
             _viewsWithRows--;
             // Another property tab can take the place of this one: selecting an element shows it in one after the other.
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (_viewsWithRows == 0)
-                    CancelLinkSelection();
-            }, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (_viewsWithRows == 0)
+                        CancelLinkSelection();
+                },
+                DispatcherPriority.Background
+            );
         });
     }
 
@@ -99,9 +106,11 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
             return false;
         // Another editor of the same property, as its object's own panel shows, is the property itself too. An object that is
         // still outside the scene, as a transform that its element lacks is until its first edit, would not be found again.
-        if (target.PropertyAdapter.GetEngineProperty() is not { } targetProperty
+        if (
+            target.PropertyAdapter.GetEngineProperty() is not { } targetProperty
             || targetProperty.GetOwnerObject() is null or IHierarchical { HierarchicalParent: null }
-            || PropertyLinkSource.IsSameProperty(source.Property, targetProperty))
+            || PropertyLinkSource.IsSameProperty(source.Property, targetProperty)
+        )
         {
             return false;
         }
@@ -111,7 +120,8 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
 
     public bool TryChooseLinkTarget(PropertyEditorViewModel target)
     {
-        if (!CanLinkTo(target)) return false;
+        if (!CanLinkTo(target))
+            return false;
 
         if (_picker is { } picker)
         {

@@ -21,7 +21,8 @@ internal sealed class DevelopmentExtensionReloader(
     InstalledPackageRepository installed,
     EditorService editors,
     INotificationService? notifications,
-    string? developmentRoot = null)
+    string? developmentRoot = null
+)
 {
     private static readonly ILogger s_logger = Log.CreateLogger<DevelopmentExtensionReloader>();
     private static readonly SemaphoreSlim s_gate = new(1, 1);
@@ -35,11 +36,17 @@ internal sealed class DevelopmentExtensionReloader(
     internal static event Action? BuildsChanged;
 
     public async Task<DevelopmentReloadReport> ReloadAsync(
-        string buildOutput, string? name = null, CancellationToken cancellationToken = default)
+        string buildOutput,
+        string? name = null,
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(buildOutput);
         if (!Directory.Exists(buildOutput))
-            throw new DevelopmentReloadException("build_not_found", $"The build output folder '{buildOutput}' does not exist.");
+            throw new DevelopmentReloadException(
+                "build_not_found",
+                $"The build output folder '{buildOutput}' does not exist."
+            );
         name ??= InferName(buildOutput);
         // The name becomes a folder under the development root, which copies and cleanups work in.
         if (!IsPlainName(name))
@@ -52,7 +59,10 @@ internal sealed class DevelopmentExtensionReloader(
         {
             RequireNoConflict(name);
             string copy = await Task.Run(
-                () => DevelopmentExtensions.CopyBuild(_root, buildOutput, name), cancellationToken).ConfigureAwait(false);
+                    () => DevelopmentExtensions.CopyBuild(_root, buildOutput, name),
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             return await Dispatcher.UIThread.InvokeAsync(() => ReloadOnUiThreadAsync(name, copy));
         }
         finally
@@ -82,9 +92,15 @@ internal sealed class DevelopmentExtensionReloader(
 
     private async Task<DevelopmentRemoveReport> RemoveOnUiThreadAsync(string name)
     {
-        LocalPackage? old = packages.FindLoadedPackage(name)
+        LocalPackage? old = packages
+            .FindLoadedPackage(name)
             .SingleOrDefault(package => DevelopmentExtensions.IsDevelopmentBuild(_root, package));
-        var report = new DevelopmentRemoveReport { Name = name, WasLoaded = old is not null, OldBuildCollected = true };
+        var report = new DevelopmentRemoveReport
+        {
+            Name = name,
+            WasLoaded = old is not null,
+            OldBuildCollected = true,
+        };
         if (old is not null)
         {
             WeakReference oldContext = HoldTabs(old, out HeldToolTabs tabs);
@@ -93,11 +109,14 @@ internal sealed class DevelopmentExtensionReloader(
             {
                 LoadedToolTabSwap.PutBack(tabs);
                 throw new DevelopmentReloadException(
-                    "extension_unload_failed", $"'{name}' could not be unloaded; see the Beutl log.");
+                    "extension_unload_failed",
+                    $"'{name}' could not be unloaded; see the Beutl log."
+                );
             }
 
-            (report.ObjectsTakenOut, report.ObjectsNotTakenOut, report.HistoriesCleared) =
-                await TakeOutObjectsAsync(oldContext);
+            (report.ObjectsTakenOut, report.ObjectsNotTakenOut, report.HistoriesCleared) = await TakeOutObjectsAsync(
+                oldContext
+            );
             // With the extension gone, every held tab closes in its place.
             report.TabsClosed = LoadedToolTabSwap.PutBack(tabs).Count;
             report.OldBuildCollected = await IsCollectedAsync(oldContext);
@@ -110,25 +129,34 @@ internal sealed class DevelopmentExtensionReloader(
         return report;
     }
 
-    private static bool IsPlainName(string name)
-        => name.Length > 0
-           && !name.StartsWith('.')
-           && Path.GetFileName(name) == name
-           && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
-           && name.IndexOfAny(['/', '\\']) < 0;
+    private static bool IsPlainName(string name) =>
+        name.Length > 0
+        && !name.StartsWith('.')
+        && Path.GetFileName(name) == name
+        && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+        && name.IndexOfAny(['/', '\\']) < 0;
 
     // The project's assembly: the one the build's deps.json is named after, or the only assembly in the folder.
     internal static string InferName(string buildOutput)
     {
         string[] deps = Directory.GetFiles(buildOutput, "*.deps.json");
-        string[] names = deps.Length > 0
-            ? [.. deps.Select(file => Path.GetFileName(file)[..^".deps.json".Length])]
-            : [.. Directory.GetFiles(buildOutput, "*.dll").Select(Path.GetFileNameWithoutExtension).OfType<string>()];
+        string[] names =
+            deps.Length > 0
+                ? [.. deps.Select(file => Path.GetFileName(file)[..^".deps.json".Length])]
+                :
+                [
+                    .. Directory
+                        .GetFiles(buildOutput, "*.dll")
+                        .Select(Path.GetFileNameWithoutExtension)
+                        .OfType<string>(),
+                ];
         names = [.. names.Where(candidate => File.Exists(Path.Combine(buildOutput, $"{candidate}.dll")))];
         return names.Length == 1
             ? names[0]
             : throw new DevelopmentReloadException(
-                "build_ambiguous", "Name the extension's assembly: the folder does not show which one it is.");
+                "build_ambiguous",
+                "Name the extension's assembly: the folder does not show which one it is."
+            );
     }
 
     // A package installed from the store, or a sideload, keeps its name; a development build may not take it over.
@@ -137,7 +165,9 @@ internal sealed class DevelopmentExtensionReloader(
         if (installed.GetLocalPackages(name).Any())
         {
             throw new DevelopmentReloadException(
-                "extension_version_conflict", $"'{name}' is installed from the Beutl Store; uninstall it first.");
+                "extension_version_conflict",
+                $"'{name}' is installed from the Beutl Store; uninstall it first."
+            );
         }
 
         foreach (LocalPackage loaded in packages.FindLoadedPackage(name))
@@ -145,21 +175,30 @@ internal sealed class DevelopmentExtensionReloader(
             if (!DevelopmentExtensions.IsDevelopmentBuild(_root, loaded))
             {
                 throw new DevelopmentReloadException(
-                    "extension_version_conflict", $"'{name}' is already loaded from elsewhere than a development build.");
+                    "extension_version_conflict",
+                    $"'{name}' is already loaded from elsewhere than a development build."
+                );
             }
         }
 
         if (packages.GetSideLoadPackages().Any(package => StringComparer.OrdinalIgnoreCase.Equals(package.Name, name)))
         {
             throw new DevelopmentReloadException(
-                "extension_version_conflict", $"'{name}' is in the sideload directory; remove it from there first.");
+                "extension_version_conflict",
+                $"'{name}' is in the sideload directory; remove it from there first."
+            );
         }
     }
 
     private async Task<DevelopmentReloadReport> ReloadOnUiThreadAsync(string name, string copy)
     {
         LocalPackage? old = packages.FindLoadedPackage(name).SingleOrDefault();
-        var report = new DevelopmentReloadReport { Name = name, LoadedFrom = copy, FirstLoad = old is null };
+        var report = new DevelopmentReloadReport
+        {
+            Name = name,
+            LoadedFrom = copy,
+            FirstLoad = old is null,
+        };
         HeldToolTabs? tabs = null;
         if (old is not null)
         {
@@ -173,11 +212,14 @@ internal sealed class DevelopmentExtensionReloader(
                 report.TabsMissing = Names(LoadedToolTabSwap.PutBack(tabs));
                 await Task.Run(() => DevelopmentExtensions.DeleteFailedCopy(copy));
                 throw new DevelopmentReloadException(
-                    "extension_unload_failed", $"'{name}' could not be unloaded; see the Beutl log.");
+                    "extension_unload_failed",
+                    $"'{name}' could not be unloaded; see the Beutl log."
+                );
             }
 
-            (report.ObjectsTakenOut, report.ObjectsNotTakenOut, report.HistoriesCleared) =
-                await TakeOutObjectsAsync(oldContext);
+            (report.ObjectsTakenOut, report.ObjectsNotTakenOut, report.HistoriesCleared) = await TakeOutObjectsAsync(
+                oldContext
+            );
             report.OldBuildCollected = await IsCollectedAsync(oldContext);
         }
 
@@ -194,8 +236,9 @@ internal sealed class DevelopmentExtensionReloader(
 
         if (report.LoadError is null && packages.GetLoadContext(package) is { } context)
         {
-            LoadedSceneSwapResult putBack = await LoadedSceneObjectSwap.PutBackAsync(
-                editors, type => ReferenceEquals(AssemblyLoadContext.GetLoadContext(type.Assembly), context));
+            LoadedSceneSwapResult putBack = await LoadedSceneObjectSwap.PutBackAsync(editors, type =>
+                ReferenceEquals(AssemblyLoadContext.GetLoadContext(type.Assembly), context)
+            );
             report.ObjectsPutBack = putBack.Objects.Swapped.Count;
             report.ObjectsNotPutBack = TypeNames(putBack.Objects.Left);
             report.HistoriesCleared += putBack.HistoryCleared.Count;
@@ -230,8 +273,9 @@ internal sealed class DevelopmentExtensionReloader(
     private WeakReference HoldTabs(LocalPackage old, out HeldToolTabs tabs)
     {
         PluginLoadContext? context = packages.GetLoadContext(old);
-        tabs = LoadedToolTabSwap.TakeOut(
-            editors, type => context is not null && ReferenceEquals(AssemblyLoadContext.GetLoadContext(type.Assembly), context));
+        tabs = LoadedToolTabSwap.TakeOut(editors, type =>
+            context is not null && ReferenceEquals(AssemblyLoadContext.GetLoadContext(type.Assembly), context)
+        );
         return new WeakReference(context, trackResurrection: true);
     }
 
@@ -240,8 +284,9 @@ internal sealed class DevelopmentExtensionReloader(
     [MethodImpl(MethodImplOptions.NoInlining)]
     private async Task<(int TakenOut, string[] Left, int HistoriesCleared)> TakeOutObjectsAsync(WeakReference context)
     {
-        LoadedSceneSwapResult result = await LoadedSceneObjectSwap.TakeOutAsync(
-            editors, type => ReferenceEquals(AssemblyLoadContext.GetLoadContext(type.Assembly), context.Target));
+        LoadedSceneSwapResult result = await LoadedSceneObjectSwap.TakeOutAsync(editors, type =>
+            ReferenceEquals(AssemblyLoadContext.GetLoadContext(type.Assembly), context.Target)
+        );
         return (result.Objects.Swapped.Count, TypeNames(result.Objects.Left), result.HistoryCleared.Count);
     }
 
@@ -256,7 +301,8 @@ internal sealed class DevelopmentExtensionReloader(
         {
             await WaitForViews();
             // The auto-save of the swap holds the old objects until it is written; a slow disk gets a few seconds.
-            if (i < 40 && IsAutoSaving()) continue;
+            if (i < 40 && IsAutoSaving())
+                continue;
             GC.Collect();
             GC.WaitForPendingFinalizers();
         }
@@ -264,13 +310,15 @@ internal sealed class DevelopmentExtensionReloader(
         return !context.IsAlive;
     }
 
-    private bool IsAutoSaving()
-        => LoadedSceneObjectSwap.SceneEditors(editors.TabItemsOfEveryWindow)
+    private bool IsAutoSaving() =>
+        LoadedSceneObjectSwap
+            .SceneEditors(editors.TabItemsOfEveryWindow)
             .Any(editor => editor.Workspace.Activity.CountOf(SessionActivityKind.AutoSave) > 0);
 
     private void Notify(DevelopmentReloadReport report)
     {
-        if (notifications is null) return;
+        if (notifications is null)
+            return;
         if (report.LoadError is not null)
         {
             notifications.ShowWarning(
@@ -280,7 +328,9 @@ internal sealed class DevelopmentExtensionReloader(
                         ? ExtensionsStrings.DevelopmentBuild_LoadFailedHistoryCleared
                         : ExtensionsStrings.DevelopmentBuild_LoadFailed,
                     report.Name,
-                    report.LoadError));
+                    report.LoadError
+                )
+            );
         }
         else
         {
@@ -288,7 +338,8 @@ internal sealed class DevelopmentExtensionReloader(
                 ExtensionsStrings.PackageInstaller,
                 report.HistoriesCleared > 0
                     ? string.Format(ExtensionsStrings.DevelopmentBuild_ReloadedHistoryCleared, report.Name)
-                    : string.Format(ExtensionsStrings.DevelopmentBuild_Reloaded, report.Name));
+                    : string.Format(ExtensionsStrings.DevelopmentBuild_Reloaded, report.Name)
+            );
         }
     }
 
@@ -300,11 +351,13 @@ internal sealed class DevelopmentExtensionReloader(
                 report.HistoriesCleared > 0
                     ? ExtensionsStrings.DevelopmentBuild_RemovedHistoryCleared
                     : ExtensionsStrings.DevelopmentBuild_Removed,
-                report.Name));
+                report.Name
+            )
+        );
     }
 
-    private static string[] TypeNames(IEnumerable<ICoreSerializable> objects)
-        => [.. objects.Select(FallbackHelper.GetTypeName)];
+    private static string[] TypeNames(IEnumerable<ICoreSerializable> objects) =>
+        [.. objects.Select(FallbackHelper.GetTypeName)];
 
     private static string[] Names(IEnumerable<HeldToolTab> tabs) => [.. tabs.Select(tab => tab.Name)];
 }

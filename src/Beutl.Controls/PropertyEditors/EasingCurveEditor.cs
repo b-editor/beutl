@@ -37,6 +37,7 @@ public sealed partial class EasingCurveEditor : Control
     private SplineEasing? _dragStart;
     private Point _pressPosition;
     private IPointer? _capturedPointer;
+
     // The vertical range follows the curve, so it is held still while a handle is dragged
     // or the plot would rescale under the pointer.
     private ValueRange? _frozenRange;
@@ -44,19 +45,31 @@ public sealed partial class EasingCurveEditor : Control
     private bool _isAttached;
     private Cursor? _handCursor;
 
-    public static readonly StyledProperty<IBrush?> GridBrushProperty =
-        AvaloniaProperty.Register<EasingCurveEditor, IBrush?>(nameof(GridBrush), Brushes.Gray);
+    public static readonly StyledProperty<IBrush?> GridBrushProperty = AvaloniaProperty.Register<
+        EasingCurveEditor,
+        IBrush?
+    >(nameof(GridBrush), Brushes.Gray);
 
-    public static readonly StyledProperty<IBrush?> CurveBrushProperty =
-        AvaloniaProperty.Register<EasingCurveEditor, IBrush?>(nameof(CurveBrush), Brushes.White);
+    public static readonly StyledProperty<IBrush?> CurveBrushProperty = AvaloniaProperty.Register<
+        EasingCurveEditor,
+        IBrush?
+    >(nameof(CurveBrush), Brushes.White);
 
-    public static readonly StyledProperty<IBrush?> HandleBrushProperty =
-        AvaloniaProperty.Register<EasingCurveEditor, IBrush?>(nameof(HandleBrush), Brushes.DodgerBlue);
+    public static readonly StyledProperty<IBrush?> HandleBrushProperty = AvaloniaProperty.Register<
+        EasingCurveEditor,
+        IBrush?
+    >(nameof(HandleBrush), Brushes.DodgerBlue);
 
     static EasingCurveEditor()
     {
         AffectsRender<EasingCurveEditor>(
-            EasingProperty, IsReadOnlyProperty, BackgroundProperty, GridBrushProperty, CurveBrushProperty, HandleBrushProperty);
+            EasingProperty,
+            IsReadOnlyProperty,
+            BackgroundProperty,
+            GridBrushProperty,
+            CurveBrushProperty,
+            HandleBrushProperty
+        );
     }
 
     public EasingCurveEditor()
@@ -72,7 +85,7 @@ public sealed partial class EasingCurveEditor : Control
     {
         None,
         First,
-        Second
+        Second,
     }
 
     private readonly record struct ValueRange(double Minimum, double Maximum);
@@ -178,7 +191,8 @@ public sealed partial class EasingCurveEditor : Control
         ValueRange range = GetRange(easing);
         DrawGrid(context, range);
 
-        if (easing is null) return;
+        if (easing is null)
+            return;
 
         DrawCurve(context, easing, range);
         // Handles invite a drag; a curve that cannot be dragged only shows its shape.
@@ -191,12 +205,15 @@ public sealed partial class EasingCurveEditor : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (IsDragging || GetEditableSpline() is not { } spline) return;
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (IsDragging || GetEditableSpline() is not { } spline)
+            return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
 
         ValueRange range = GetRange(spline);
         ControlPoint hit = HitTest(e.GetPosition(this), spline, range);
-        if (hit == ControlPoint.None) return;
+        if (hit == ControlPoint.None)
+            return;
 
         _dragging = hit;
         _selected = hit;
@@ -215,15 +232,19 @@ public sealed partial class EasingCurveEditor : Control
         base.OnPointerMoved(e);
         if (!IsDragging)
         {
-            UpdateHover(GetEditableSpline() is { } hoverSpline
-                ? HitTest(e.GetPosition(this), hoverSpline, GetRange(hoverSpline))
-                : ControlPoint.None);
+            UpdateHover(
+                GetEditableSpline() is { } hoverSpline
+                    ? HitTest(e.GetPosition(this), hoverSpline, GetRange(hoverSpline))
+                    : ControlPoint.None
+            );
             return;
         }
 
         // Only the pointer that began the drag moves the handle; another touch must not.
-        if (e.Pointer != _capturedPointer) return;
-        if (Easing is not SplineEasing current || _dragStart is not { } start || _frozenRange is not { } range) return;
+        if (e.Pointer != _capturedPointer)
+            return;
+        if (Easing is not SplineEasing current || _dragStart is not { } start || _frozenRange is not { } range)
+            return;
 
         // The handle follows the pointer's offset from the press, so grabbing it off-centre does not
         // make it jump, and returning to the press position restores the exact starting values.
@@ -233,7 +254,8 @@ public sealed partial class EasingCurveEditor : Control
         // KeySpline rejects X outside [0, 1]; Y may overshoot to describe anticipation and overshoot.
         float newX = (float)Math.Clamp(startX + (x - pressX), 0, 1);
         float newY = (float)(startY + (y - pressY));
-        if (!float.IsFinite(newY)) return;
+        if (!float.IsFinite(newY))
+            return;
 
         SplineEasing next = WithPoint(current, _dragging, newX, newY);
         e.Handled = true;
@@ -243,7 +265,8 @@ public sealed partial class EasingCurveEditor : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (!IsDragging || e.Pointer != _capturedPointer) return;
+        if (!IsDragging || e.Pointer != _capturedPointer)
+            return;
 
         CompleteDrag();
         e.Handled = true;
@@ -253,7 +276,8 @@ public sealed partial class EasingCurveEditor : Control
     {
         base.OnPointerCaptureLost(e);
         // A second touch is implicitly captured too; losing that capture must not end this drag.
-        if (e.Pointer != _capturedPointer) return;
+        if (e.Pointer != _capturedPointer)
+            return;
 
         CompleteDrag();
     }
@@ -290,7 +314,8 @@ public sealed partial class EasingCurveEditor : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (IsDragging || GetEditableSpline() is not { } spline) return;
+        if (IsDragging || GetEditableSpline() is not { } spline)
+            return;
 
         bool large = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         switch (e.Key)
@@ -325,13 +350,15 @@ public sealed partial class EasingCurveEditor : Control
     // One key press is one edit, the way one drag is.
     private bool MoveSelected(SplineEasing spline, float deltaX, float deltaY)
     {
-        if (!IsMovable(spline, _selected)) return false;
+        if (!IsMovable(spline, _selected))
+            return false;
 
         (float x, float y) = GetPoint(spline, _selected);
         // KeySpline rejects X outside [0, 1]; Y may overshoot to describe anticipation and overshoot.
         float newX = Math.Clamp(x + deltaX, 0f, 1f);
         float newY = y + deltaY;
-        if (newX == x && newY == y) return true;
+        if (newX == x && newY == y)
+            return true;
 
         SplineEasing next = WithPoint(spline, _selected, newX, newY);
         Editing?.Invoke(this, new EasingCurveEditedEventArgs(spline, next));
@@ -343,48 +370,55 @@ public sealed partial class EasingCurveEditor : Control
         return true;
     }
 
-    private static bool IsMovable(SplineEasing spline, ControlPoint point) => point switch
-    {
-        ControlPoint.First => float.IsFinite(spline.X1) && float.IsFinite(spline.Y1),
-        ControlPoint.Second => float.IsFinite(spline.X2) && float.IsFinite(spline.Y2),
-        _ => false,
-    };
+    private static bool IsMovable(SplineEasing spline, ControlPoint point) =>
+        point switch
+        {
+            ControlPoint.First => float.IsFinite(spline.X1) && float.IsFinite(spline.Y1),
+            ControlPoint.Second => float.IsFinite(spline.X2) && float.IsFinite(spline.Y2),
+            _ => false,
+        };
 
-    private static (float X, float Y) GetPoint(SplineEasing spline, ControlPoint point)
-        => point == ControlPoint.First ? (spline.X1, spline.Y1) : (spline.X2, spline.Y2);
+    private static (float X, float Y) GetPoint(SplineEasing spline, ControlPoint point) =>
+        point == ControlPoint.First ? (spline.X1, spline.Y1) : (spline.X2, spline.Y2);
 
-    private static SplineEasing WithPoint(SplineEasing spline, ControlPoint point, float x, float y)
-        => point == ControlPoint.First
+    private static SplineEasing WithPoint(SplineEasing spline, ControlPoint point, float x, float y) =>
+        point == ControlPoint.First
             ? new SplineEasing(x, y, spline.X2, spline.Y2)
             : new SplineEasing(spline.X1, spline.Y1, x, y);
 
     private ControlPoint FirstMovable(ControlPoint preferred)
     {
-        if (Easing is not SplineEasing spline) return ControlPoint.None;
+        if (Easing is not SplineEasing spline)
+            return ControlPoint.None;
 
         ControlPoint other = preferred == ControlPoint.First ? ControlPoint.Second : ControlPoint.First;
-        return IsMovable(spline, preferred) ? preferred : IsMovable(spline, other) ? other : ControlPoint.None;
+        return IsMovable(spline, preferred) ? preferred
+            : IsMovable(spline, other) ? other
+            : ControlPoint.None;
     }
 
     private void CompleteDrag()
     {
-        if (!IsDragging) return;
+        if (!IsDragging)
+            return;
 
         SplineEasing? start = _dragStart;
         EndDrag();
-        if (start == null || Easing is not SplineEasing end || ReferenceEquals(start, end)) return;
+        if (start == null || Easing is not SplineEasing end || ReferenceEquals(start, end))
+            return;
 
         // A drag that ends where it began reports the original as both values, so the owner puts
         // the original instance back and drops the drag's pending writes instead of recording them.
         // Equals treats a NaN control point left untouched as unchanged, unlike ==.
-        bool unchanged = start.X1.Equals(end.X1) && start.Y1.Equals(end.Y1)
-                         && start.X2.Equals(end.X2) && start.Y2.Equals(end.Y2);
+        bool unchanged =
+            start.X1.Equals(end.X1) && start.Y1.Equals(end.Y1) && start.X2.Equals(end.X2) && start.Y2.Equals(end.Y2);
         Edited?.Invoke(this, new EasingCurveEditedEventArgs(start, unchanged ? start : end));
     }
 
     private void CancelDrag()
     {
-        if (!IsDragging) return;
+        if (!IsDragging)
+            return;
 
         EndDrag();
     }
@@ -415,7 +449,8 @@ public sealed partial class EasingCurveEditor : Control
 
     private void UpdateHover(ControlPoint hovered)
     {
-        if (_hovered == hovered) return;
+        if (_hovered == hovered)
+            return;
 
         _hovered = hovered;
         Cursor = hovered == ControlPoint.None ? null : _handCursor ??= new Cursor(StandardCursorType.Hand);
@@ -424,7 +459,8 @@ public sealed partial class EasingCurveEditor : Control
 
     private void ObserveEasing(Easing? easing)
     {
-        if (ReferenceEquals(_observedEasing, easing)) return;
+        if (ReferenceEquals(_observedEasing, easing))
+            return;
 
         if (_observedEasing != null)
         {
@@ -449,7 +485,8 @@ public sealed partial class EasingCurveEditor : Control
     // and would leave much of the plot empty.
     private ValueRange GetRange(Easing? easing)
     {
-        if (_frozenRange is { } frozen) return frozen;
+        if (_frozenRange is { } frozen)
+            return frozen;
 
         double minimum = 0;
         double maximum = 1;
@@ -492,16 +529,18 @@ public sealed partial class EasingCurveEditor : Control
         Rect plot = GetPlotRect();
         return new Point(
             plot.X + x * plot.Width,
-            plot.Bottom - (y - range.Minimum) / (range.Maximum - range.Minimum) * plot.Height);
+            plot.Bottom - (y - range.Minimum) / (range.Maximum - range.Minimum) * plot.Height
+        );
     }
 
     private (double X, double Y) FromScreen(Point point, ValueRange range)
     {
         Rect plot = GetPlotRect();
         double x = plot.Width > 0 ? (point.X - plot.X) / plot.Width : 0;
-        double y = plot.Height > 0
-            ? range.Minimum + (plot.Bottom - point.Y) / plot.Height * (range.Maximum - range.Minimum)
-            : 0;
+        double y =
+            plot.Height > 0
+                ? range.Minimum + (plot.Bottom - point.Y) / plot.Height * (range.Maximum - range.Minimum)
+                : 0;
         return (x, y);
     }
 
@@ -510,9 +549,12 @@ public sealed partial class EasingCurveEditor : Control
         double first = Distance(position, ToScreen(spline.X1, spline.Y1, range));
         double second = Distance(position, ToScreen(spline.X2, spline.Y2, range));
         // A non-finite handle is not drawn, so it must never be hit; NaN would win every comparison below.
-        if (!double.IsFinite(first)) first = double.PositiveInfinity;
-        if (!double.IsFinite(second)) second = double.PositiveInfinity;
-        if (Math.Min(first, second) > HitRadius) return ControlPoint.None;
+        if (!double.IsFinite(first))
+            first = double.PositiveInfinity;
+        if (!double.IsFinite(second))
+            second = double.PositiveInfinity;
+        if (Math.Min(first, second) > HitRadius)
+            return ControlPoint.None;
 
         return first <= second ? ControlPoint.First : ControlPoint.Second;
     }
@@ -525,7 +567,8 @@ public sealed partial class EasingCurveEditor : Control
 
     private void DrawGrid(DrawingContext context, ValueRange range)
     {
-        if (GridBrush is not { } brush) return;
+        if (GridBrush is not { } brush)
+            return;
 
         var solid = new Pen(brush, 1);
         var dashed = new Pen(brush, 1, DashStyle.Dash);
@@ -589,15 +632,24 @@ public sealed partial class EasingCurveEditor : Control
     }
 
     private void DrawHandle(
-        DrawingContext context, Pen linePen, Point anchor, float x, float y, ValueRange range, ControlPoint point)
+        DrawingContext context,
+        Pen linePen,
+        Point anchor,
+        float x,
+        float y,
+        ValueRange range,
+        ControlPoint point
+    )
     {
         // SplineEasing accepts non-finite Y values, which have no position to draw.
-        if (!float.IsFinite(x) || !float.IsFinite(y)) return;
+        if (!float.IsFinite(x) || !float.IsFinite(y))
+            return;
 
         Point center = ToScreen(x, y, range);
         context.DrawLine(linePen, anchor, center);
         bool isKeyTarget = IsFocused && !IsDragging && _selected == point;
-        double radius = _dragging == point || (!IsDragging && _hovered == point) || isKeyTarget ? ActiveHandleRadius : HandleRadius;
+        double radius =
+            _dragging == point || (!IsDragging && _hovered == point) || isKeyTarget ? ActiveHandleRadius : HandleRadius;
         context.DrawEllipse(HandleBrush, null, center, radius, radius);
         if (isKeyTarget)
         {
@@ -605,7 +657,8 @@ public sealed partial class EasingCurveEditor : Control
         }
     }
 
-    private void AnnounceToAutomation() => (ControlAutomationPeer.FromElement(this) as CurveAutomationPeer)?.AnnounceChanges();
+    private void AnnounceToAutomation() =>
+        (ControlAutomationPeer.FromElement(this) as CurveAutomationPeer)?.AnnounceChanges();
 
     private sealed class CurveAutomationPeer(EasingCurveEditor owner) : ControlAutomationPeer(owner)
     {
@@ -615,7 +668,8 @@ public sealed partial class EasingCurveEditor : Control
         public void AnnounceChanges()
         {
             string? helpText = GetHelpText();
-            if (helpText == _announced) return;
+            if (helpText == _announced)
+                return;
 
             RaisePropertyChangedEvent(AutomationElementIdentifiers.HelpTextProperty, _announced, helpText);
             _announced = helpText;
@@ -632,16 +686,28 @@ public sealed partial class EasingCurveEditor : Control
                 return string.Format(
                     CultureInfo.InvariantCulture,
                     "{0}: {1}, {2}: {3}, {4}: {5}, {6}: {7}",
-                    GraphicsStrings.SpringEasing_Mass, spring.Mass,
-                    GraphicsStrings.SpringEasing_Stiffness, spring.Stiffness,
-                    GraphicsStrings.SpringEasing_Damping, spring.Damping,
-                    GraphicsStrings.SpringEasing_InitialVelocity, spring.InitialVelocity);
+                    GraphicsStrings.SpringEasing_Mass,
+                    spring.Mass,
+                    GraphicsStrings.SpringEasing_Stiffness,
+                    spring.Stiffness,
+                    GraphicsStrings.SpringEasing_Damping,
+                    spring.Damping,
+                    GraphicsStrings.SpringEasing_InitialVelocity,
+                    spring.InitialVelocity
+                );
             }
 
-            if (owner.Easing is not SplineEasing spline) return base.GetHelpTextCore();
+            if (owner.Easing is not SplineEasing spline)
+                return base.GetHelpTextCore();
 
             string points = string.Format(
-                CultureInfo.CurrentCulture, Strings.EasingCurve_ControlPoints, spline.X1, spline.Y1, spline.X2, spline.Y2);
+                CultureInfo.CurrentCulture,
+                Strings.EasingCurve_ControlPoints,
+                spline.X1,
+                spline.Y1,
+                spline.X2,
+                spline.Y2
+            );
             // Focus stays on the curve when Tab moves between its handles, so this is what tells them apart.
             return owner._selected switch
             {

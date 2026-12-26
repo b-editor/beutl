@@ -1,12 +1,9 @@
 ﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.PropertyEditors;
-
 using DynamicData;
 using DynamicData.Binding;
-
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 
@@ -27,7 +24,8 @@ public sealed class ProvidedChoiceEditorViewModel<T, TProvider> : PropertyEditor
         IObservable<IChangeSet<object>>? observable;
         if (_originalChoices is INotifyCollectionChanged incc)
         {
-            observable = _originalChoices.ToReadOnlyReactiveCollection(incc.ToCollectionChanged<object>())
+            observable = _originalChoices
+                .ToReadOnlyReactiveCollection(incc.ToCollectionChanged<object>())
                 .ToObservableChangeSet();
         }
         else
@@ -35,7 +33,8 @@ public sealed class ProvidedChoiceEditorViewModel<T, TProvider> : PropertyEditor
             observable = _originalChoices.AsObservableChangeSet();
         }
 
-        observable.Cast(i => new EnumItem(i.ToString() ?? "null", null, i))
+        observable
+            .Cast(i => new EnumItem(i.ToString() ?? "null", null, i))
             .ObserveOnUIDispatcher()
             .Bind(out _choices)
             .Subscribe()
@@ -52,11 +51,13 @@ public sealed class ProvidedChoiceEditorViewModel<T, TProvider> : PropertyEditor
 
     public override void ConfirmEdit(int oldValue, int newValue)
     {
-        if (IsDisposed) return;
+        if (IsDisposed)
+            return;
 
         // The box also confirms what it shows when that follows the playhead, which is no edit for the other elements either.
         T? value = FromEdit(newValue);
-        if (!EqualityComparer<T?>.Default.Equals(value, ShownValue.Value)) SetValue(ShownValue.Value, value);
+        if (!EqualityComparer<T?>.Default.Equals(value, ShownValue.Value))
+            SetValue(ShownValue.Value, value);
     }
 
     public override void Accept(IPropertyEditorContextVisitor visitor)

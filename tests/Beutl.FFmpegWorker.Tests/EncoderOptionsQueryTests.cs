@@ -24,7 +24,10 @@ public sealed class EncoderOptionsQueryTests
     [TestCase("h264_qsv", "preset", EncoderOptionKind.Choice)]
     [TestCase("h264_amf", "usage", EncoderOptionKind.Choice)]
     public void DiscoversOptionsAcrossEncodersWithoutOpeningHardwareDevices(
-        string codecName, string optionName, EncoderOptionKind kind)
+        string codecName,
+        string optionName,
+        EncoderOptionKind kind
+    )
     {
         EncoderOptionInfo option = Query(codecName).Single(o => o.Name == optionName);
         Assert.That(option.Kind, Is.EqualTo(kind));
@@ -65,7 +68,10 @@ public sealed class EncoderOptionsQueryTests
         Assert.That(quality.Maximum, Is.EqualTo(63));
         Assert.That(options.Single(o => o.Name == "deadline").Choices.Select(c => c.Value), Does.Contain("realtime"));
         Assert.That(options.Single(o => o.Name == "error-resilient").Kind, Is.EqualTo(EncoderOptionKind.Text));
-        Assert.That(options.Single(o => o.Name == "error-resilient").Choices.Select(c => c.Value), Does.Contain("partitions"));
+        Assert.That(
+            options.Single(o => o.Name == "error-resilient").Choices.Select(c => c.Value),
+            Does.Contain("partitions")
+        );
     }
 
     private static EncoderOptionInfo[] Query(string codecName)

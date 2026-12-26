@@ -33,12 +33,27 @@ public class TimelineThumbnailPreviewTests
     [TestCase(200, 100, true, -2, 2)]
     [TestCase(200, -100, true, 2, 6)]
     public void TimelineSlotRange_KeepsOriginalScaleDuringPreview(
-        double width, double offset, bool preview, int start, int end)
+        double width,
+        double offset,
+        bool preview,
+        int start,
+        int end
+    )
     {
         var control = new BoundsControl(width, height: 25);
 
-        Assert.That(TimelineSlotRange.Compute(control, scrollViewer: null, count: 4, buffer: 0,
-            contentWidth: 200, contentOffsetX: offset, allowOutOfRange: preview), Is.EqualTo((start, end)));
+        Assert.That(
+            TimelineSlotRange.Compute(
+                control,
+                scrollViewer: null,
+                count: 4,
+                buffer: 0,
+                contentWidth: 200,
+                contentOffsetX: offset,
+                allowOutOfRange: preview
+            ),
+            Is.EqualTo((start, end))
+        );
     }
 
     [Test]
@@ -56,21 +71,34 @@ public class TimelineThumbnailPreviewTests
             TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2)) },
         };
 
-        using var resource = (SourceVideo.Resource)video.ToResource(new CompositionContext(MediaTime.FromSeconds(1)) { Decoders = decoders });
+        using var resource = (SourceVideo.Resource)
+            video.ToResource(new CompositionContext(MediaTime.FromSeconds(1)) { Decoders = decoders });
 
         Assert.Multiple(() =>
         {
-            Assert.That(video.TryComputePreviewSourcePosition(resource, MediaTime.FromSeconds(-1), out var beforePos), Is.True);
+            Assert.That(
+                video.TryComputePreviewSourcePosition(resource, MediaTime.FromSeconds(-1), out var beforePos),
+                Is.True
+            );
             Assert.That(beforePos, Is.EqualTo(MediaTime.FromSeconds(1)));
 
-            Assert.That(video.TryComputePreviewSourcePosition(resource, MediaTime.FromSeconds(-3), out _), Is.False,
-                "Times before source start must report out-of-bounds instead of wrapping to the end.");
+            Assert.That(
+                video.TryComputePreviewSourcePosition(resource, MediaTime.FromSeconds(-3), out _),
+                Is.False,
+                "Times before source start must report out-of-bounds instead of wrapping to the end."
+            );
 
-            Assert.That(video.TryComputePreviewSourcePosition(resource, MediaTime.FromSeconds(3), out var afterPos), Is.True);
+            Assert.That(
+                video.TryComputePreviewSourcePosition(resource, MediaTime.FromSeconds(3), out var afterPos),
+                Is.True
+            );
             Assert.That(afterPos, Is.EqualTo(MediaTime.FromSeconds(5)));
 
-            Assert.That(video.TryComputePreviewSourcePosition(resource, MediaTime.FromSeconds(4.5), out _), Is.False,
-                "Times past source end must report out-of-bounds when loop is off.");
+            Assert.That(
+                video.TryComputePreviewSourcePosition(resource, MediaTime.FromSeconds(4.5), out _),
+                Is.False,
+                "Times past source end must report out-of-bounds when loop is off."
+            );
         });
     }
 
@@ -89,16 +117,23 @@ public class TimelineThumbnailPreviewTests
             TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(2)) },
         };
 
-        using var resource = (SourceVideo.Resource)video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
+        using var resource = (SourceVideo.Resource)
+            video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
 
         Assert.Multiple(() =>
         {
             // At 200% speed, -0.5s timeline = -1s source -> 2s - 1s = 1s.
-            Assert.That(video.TryComputePreviewSourcePosition(resource, MediaTime.FromSeconds(-0.5), out var backPos), Is.True);
+            Assert.That(
+                video.TryComputePreviewSourcePosition(resource, MediaTime.FromSeconds(-0.5), out var backPos),
+                Is.True
+            );
             Assert.That(backPos, Is.EqualTo(MediaTime.FromSeconds(1)));
 
             // At 200% speed, -1.5s timeline = -3s source -> 2s - 3s = -1s -> wraps to 5s on a 6s looping source.
-            Assert.That(video.TryComputePreviewSourcePosition(resource, MediaTime.FromSeconds(-1.5), out var wrappedPos), Is.True);
+            Assert.That(
+                video.TryComputePreviewSourcePosition(resource, MediaTime.FromSeconds(-1.5), out var wrappedPos),
+                Is.True
+            );
             Assert.That(wrappedPos, Is.EqualTo(MediaTime.FromSeconds(5)));
         });
     }
@@ -110,18 +145,22 @@ public class TimelineThumbnailPreviewTests
         var videoSource = new VideoSource();
         videoSource.ReadFrom(new Uri(TestMediaHelper.CreateTestVideoFile(64, 36, new Rational(30, 1), 300))); // 10s
         var speed = new KeyFrameAnimation<float> { UseGlobalClock = { Value = false } };
-        speed.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 100 },
-            Easing = { Value = new LinearEasing() }
-        });
-        speed.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(2) },
-            Value = { Value = 300 },
-            Easing = { Value = new LinearEasing() }
-        });
+        speed.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 100 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        speed.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = 300 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         var video = new SourceVideo
         {
             Source = { Value = videoSource },
@@ -130,14 +169,16 @@ public class TimelineThumbnailPreviewTests
         };
         video.Speed.SetKeyFrameAnimation(speed);
 
-        using var resource = (SourceVideo.Resource)video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
+        using var resource = (SourceVideo.Resource)
+            video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
         // At t = 1s on linear 100% -> 300% over 2s, f(1) = integral_0^1 (1 + u) du = 1.5s.
         // Adding a fixed slip source offset delta of +0.75s yields Offset(1) + f(1)(1.5) + 0.75 = 3.25s.
         bool ok = video.TryComputePreviewSourcePosition(
             resource,
             MediaTime.FromSeconds(1),
             out MediaTime sourcePos,
-            offsetDelta: MediaTime.FromSeconds(0.75));
+            offsetDelta: MediaTime.FromSeconds(0.75)
+        );
 
         Assert.Multiple(() =>
         {
@@ -161,24 +202,40 @@ public class TimelineThumbnailPreviewTests
         };
         new TestHierarchicalRoot().HierarchicalChildren.Add(video);
         var sources = new KeyFrameAnimation<VideoSource?> { UseGlobalClock = { Value = true } };
-        sources.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = source } });
-        sources.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(2.5) }, Value = { Value = nextSource } });
+        sources.KeyFrames.Add(
+            new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = source } }
+        );
+        sources.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2.5) },
+                Value = { Value = nextSource },
+            }
+        );
         video.Source.SetKeyFrameAnimation(sources);
-        video.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(Start + 2 * Time + Duration / 10)");
+        video.OffsetPosition.Expression = Expression.Create<MediaTime>(
+            "TimeSpan.FromSeconds(Start + 2 * Time + Duration / 10)"
+        );
 
         var loop = new KeyFrameAnimation<bool>();
-        loop.KeyFrames.Add(new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = false } });
-        loop.KeyFrames.Add(new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(1.5) }, Value = { Value = true } });
+        loop.KeyFrames.Add(
+            new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = false } }
+        );
+        loop.KeyFrames.Add(
+            new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(1.5) }, Value = { Value = true } }
+        );
         video.IsLoop.SetKeyFrameAnimation(loop);
 
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
         animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(4) },
-            Value = { Value = 300 },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(4) },
+                Value = { Value = 300 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         video.Speed.SetKeyFrameAnimation(animation);
 
         MediaTime relativeTime = MediaTime.FromSeconds(1);
@@ -186,8 +243,18 @@ public class TimelineThumbnailPreviewTests
         var conditions = CompositionConditions.Default with { Decoders = decoders };
         string? originalKey = video.GetThumbnailsCacheKey();
         using var original = video.ToResource(video.CreateThumbnailContext(relativeTime, MediaTime.Zero, conditions));
-        using var previewResource = video.ToResource(video.CreateThumbnailContext(relativeTime, startDelta, conditions, durationDelta: -startDelta));
-        Assert.That(video.TryComputePreviewSourcePosition(previewResource, relativeTime, out var preview, startDelta: startDelta), Is.True);
+        using var previewResource = video.ToResource(
+            video.CreateThumbnailContext(relativeTime, startDelta, conditions, durationDelta: -startDelta)
+        );
+        Assert.That(
+            video.TryComputePreviewSourcePosition(
+                previewResource,
+                relativeTime,
+                out var preview,
+                startDelta: startDelta
+            ),
+            Is.True
+        );
 
         video.TimeRange.Value = new TimeRange(video.Start + startDelta, video.Duration - startDelta);
         using var committed = video.ToResource(video.CreateThumbnailContext(relativeTime, MediaTime.Zero, conditions));
@@ -220,18 +287,32 @@ public class TimelineThumbnailPreviewTests
             TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2)) },
         };
         new TestHierarchicalRoot().HierarchicalChildren.Add(video);
-        video.Source.Expression = Expression.Create<VideoSource?>("Start + Time >= 1.5 && Start + Time < 2 ? null : Value");
+        video.Source.Expression = Expression.Create<VideoSource?>(
+            "Start + Time >= 1.5 && Start + Time < 2 ? null : Value"
+        );
         MediaTime delta = MediaTime.FromSeconds(0.5);
         var conditions = CompositionConditions.Default with { Decoders = decoders };
         using var atStart = video.ToResource(video.CreateThumbnailContext(MediaTime.Zero, delta, conditions, -delta));
         Assert.That(atStart.Source, Is.Null);
 
         var slots = new List<(int Index, int Count, bool HasThumbnail)>();
-        await foreach (var (index, count, thumbnail) in video.GetPreviewThumbnailLeasesAsync(
-                           TestFonts.Manager, count: 4, height: 25, indices: [0, 1], cache: null,
-                           ct: default, preferProxy: false, preset: ProxyPreset.Quarter,
-                           decoders, offsetDelta: MediaTime.Zero, previewLayout: new TimeRange(MediaTime.Zero, video.Duration),
-                           startDelta: delta, durationDelta: -delta))
+        await foreach (
+            var (index, count, thumbnail) in video.GetPreviewThumbnailLeasesAsync(
+                TestFonts.Manager,
+                count: 4,
+                height: 25,
+                indices: [0, 1],
+                cache: null,
+                ct: default,
+                preferProxy: false,
+                preset: ProxyPreset.Quarter,
+                decoders,
+                offsetDelta: MediaTime.Zero,
+                previewLayout: new TimeRange(MediaTime.Zero, video.Duration),
+                startDelta: delta,
+                durationDelta: -delta
+            )
+        )
         {
             using (thumbnail)
                 slots.Add((index, count, thumbnail != null));
@@ -254,7 +335,11 @@ public class TimelineThumbnailPreviewTests
             TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)) },
         };
         if (processing == "channel map")
-            sound.ChannelMap.Value = new AudioChannelMap(AudioChannelFormat.Stereo, AudioChannelLayout.Stereo, [-1, -1]);
+            sound.ChannelMap.Value = new AudioChannelMap(
+                AudioChannelFormat.Stereo,
+                AudioChannelLayout.Stereo,
+                [-1, -1]
+            );
         if (processing == "effect")
             sound.Effect.Value = new RingModulatorEffect { Frequency = { Value = 0 } };
 
@@ -287,12 +372,18 @@ public class TimelineThumbnailPreviewTests
     [TestCase(0f, 4096, "expression")]
     [TestCase(0f, 4096, "keyframes")]
     public async Task ScrolledSlipWaveform_MatchesTheCommittedEffectHistory(
-        float feedback, int samplesPerChunk, string? speedAnimation)
+        float feedback,
+        int samplesPerChunk,
+        string? speedAnimation
+    )
     {
         var decoders = TestMediaHelper.CreateRegistry();
         var sound = new SourceSound
         {
-            Source = { Value = SoundSource.Open(TestMediaHelper.CreateTestAudioFile(sampleRate: 8000, durationSeconds: 4)) },
+            Source =
+            {
+                Value = SoundSource.Open(TestMediaHelper.CreateTestAudioFile(sampleRate: 8000, durationSeconds: 4)),
+            },
             TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2)) },
             Effect =
             {
@@ -315,12 +406,14 @@ public class TimelineThumbnailPreviewTests
         {
             var speed = new KeyFrameAnimation<float>();
             speed.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 50f } });
-            speed.KeyFrames.Add(new KeyFrame<float>
-            {
-                KeyTime = { Value = MediaTime.FromSeconds(0.65) },
-                Value = { Value = 200f },
-                Easing = { Value = new LinearEasing() },
-            });
+            speed.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(0.65) },
+                    Value = { Value = 200f },
+                    Easing = { Value = new LinearEasing() },
+                }
+            );
             sound.Speed.SetKeyFrameAnimation(speed);
         }
 
@@ -329,8 +422,15 @@ public class TimelineThumbnailPreviewTests
         int chunkCount = speedAnimation == "keyframes" ? 200 : 20;
         int[] requested = speedAnimation == "keyframes" ? [60, 61, 123, 161] : [6, 7, 12, 16];
         var preview = new List<WaveformChunk>();
-        await foreach (var chunk in sound.GetPreviewWaveformChunksAsync(
-                           chunkCount, samplesPerChunk, requested, decoders: decoders, offsetDelta: delta))
+        await foreach (
+            var chunk in sound.GetPreviewWaveformChunksAsync(
+                chunkCount,
+                samplesPerChunk,
+                requested,
+                decoders: decoders,
+                offsetDelta: delta
+            )
+        )
         {
             preview.Add(chunk);
         }
@@ -348,16 +448,27 @@ public class TimelineThumbnailPreviewTests
         Assert.That(committed[0].MaxValue, samplesPerChunk >= 800 ? Is.GreaterThan(0.1f) : Is.Zero);
         for (int i = 0; i < requested.Length; i++)
         {
-            TestContext.Out.WriteLine(FormattableString.Invariant(
-                $"Chunk {requested[i]} preview {preview[i].MinValue:F4} {preview[i].MaxValue:F4} committed {committed[i].MinValue:F4} {committed[i].MaxValue:F4}"));
+            TestContext.Out.WriteLine(
+                FormattableString.Invariant(
+                    $"Chunk {requested[i]} preview {preview[i].MinValue:F4} {preview[i].MaxValue:F4} committed {committed[i].MinValue:F4} {committed[i].MaxValue:F4}"
+                )
+            );
         }
 
         Assert.Multiple(() =>
         {
             for (int i = 0; i < requested.Length; i++)
             {
-                Assert.That(preview[i].MinValue, Is.EqualTo(committed[i].MinValue).Within(1e-5), $"Minimum of chunk {requested[i]}");
-                Assert.That(preview[i].MaxValue, Is.EqualTo(committed[i].MaxValue).Within(1e-5), $"Maximum of chunk {requested[i]}");
+                Assert.That(
+                    preview[i].MinValue,
+                    Is.EqualTo(committed[i].MinValue).Within(1e-5),
+                    $"Minimum of chunk {requested[i]}"
+                );
+                Assert.That(
+                    preview[i].MaxValue,
+                    Is.EqualTo(committed[i].MaxValue).Within(1e-5),
+                    $"Maximum of chunk {requested[i]}"
+                );
             }
         });
     }

@@ -78,16 +78,22 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
     /// <summary>
     /// Gets the strength of screen-space ambient occlusion.
     /// </summary>
-    [Display(Name = nameof(GraphicsStrings.Scene3D_AmbientOcclusion),
-        Description = nameof(GraphicsStrings.Scene3D_AmbientOcclusion_Description), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Scene3D_AmbientOcclusion),
+        Description = nameof(GraphicsStrings.Scene3D_AmbientOcclusion_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(0f, 2f), NumberStep(0.1, 0.01)]
     public IExpressionProperty<float> AmbientOcclusion { get; } = Property.CreateAnimatable(0f);
 
     /// <summary>
     /// Gets the distance over which surfaces occlude their neighbors.
     /// </summary>
-    [Display(Name = nameof(GraphicsStrings.Scene3D_AmbientOcclusionRadius),
-        Description = nameof(GraphicsStrings.Scene3D_AmbientOcclusionRadius_Description), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Scene3D_AmbientOcclusionRadius),
+        Description = nameof(GraphicsStrings.Scene3D_AmbientOcclusionRadius_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(0.01f, float.MaxValue), NumberStep(10, 1)]
     public IExpressionProperty<float> AmbientOcclusionRadius { get; } = Property.CreateAnimatable(50f);
 
@@ -96,7 +102,11 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.Scene3D_RenderWidth), ResourceType = typeof(GraphicsStrings))]
     [Range(1f, 8192f)]
-    [CombinedEditor(nameof(RenderHeight), Name = nameof(GraphicsStrings.Scene3D_RenderSize), ResourceType = typeof(GraphicsStrings))]
+    [CombinedEditor(
+        nameof(RenderHeight),
+        Name = nameof(GraphicsStrings.Scene3D_RenderSize),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<float> RenderWidth { get; } = Property.CreateAnimatable(1920f);
 
     /// <summary>
@@ -107,13 +117,20 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
     public IExpressionProperty<float> RenderHeight { get; } = Property.CreateAnimatable(1080f);
 
     /// <summary>Gets the anti-aliasing requested for this scene.</summary>
-    [Display(Name = nameof(GraphicsStrings.Scene3D_AntiAliasing),
-        Description = nameof(GraphicsStrings.Scene3D_AntiAliasing_Description), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<AntiAliasingMode> AntiAliasing { get; } = Property.CreateExpression(AntiAliasingMode.Msaa4x);
+    [Display(
+        Name = nameof(GraphicsStrings.Scene3D_AntiAliasing),
+        Description = nameof(GraphicsStrings.Scene3D_AntiAliasing_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
+    public IExpressionProperty<AntiAliasingMode> AntiAliasing { get; } =
+        Property.CreateExpression(AntiAliasingMode.Msaa4x);
 
     /// <summary>Gets the shadow map resolution for this scene.</summary>
-    [Display(Name = nameof(GraphicsStrings.Scene3D_ShadowResolution),
-        Description = nameof(GraphicsStrings.Scene3D_ShadowResolution_Description), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Scene3D_ShadowResolution),
+        Description = nameof(GraphicsStrings.Scene3D_ShadowResolution_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<ShadowResolution> ShadowResolution { get; } =
         Property.CreateExpression(Beutl.Graphics3D.ShadowResolution.Standard);
 
@@ -235,7 +252,8 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
             context.DrawNode<Scene3DRenderNode, Resource>(
                 this,
                 static res => new Scene3DRenderNode(res),
-                static (node, res) => node.Update(res));
+                static (node, res) => node.Update(res)
+            );
         }
 
         partial void PostDispose(bool disposing)
@@ -302,14 +320,16 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
                 consumed: consumedLights,
                 field: Lights,
                 versions: _lightsVersion,
-                changed: ref changed);
+                changed: ref changed
+            );
             ResourceReconciler.ReconcileListFromFlow(
                 context: context,
                 property: obj.Objects,
                 consumed: consumedObjects,
                 field: Objects,
                 versions: _objectsVersion,
-                changed: ref changed);
+                changed: ref changed
+            );
 
             if (changed)
                 Version++;

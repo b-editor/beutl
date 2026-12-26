@@ -35,18 +35,20 @@ internal sealed partial class ElementHeadView : UserControl
     private ElementHeadViewModel? ViewModel => DataContext as ElementHeadViewModel;
 
     // The tab that shows the element, whose list of all properties the menu opens.
-    private ElementPropertyTabViewModel? Tab
-        => this.FindLogicalAncestorOfType<ElementPropertyTabView>()?.DataContext as ElementPropertyTabViewModel;
+    private ElementPropertyTabViewModel? Tab =>
+        this.FindLogicalAncestorOfType<ElementPropertyTabView>()?.DataContext as ElementPropertyTabViewModel;
 
-    private EngineObject? MainObject => ViewModel is { } viewModel ? ElementKind.FindMainObject(viewModel.Element) : null;
+    private EngineObject? MainObject =>
+        ViewModel is { } viewModel ? ElementKind.FindMainObject(viewModel.Element) : null;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
         EndRename(commit: false);
         _colorSubscription?.Dispose();
-        _colorSubscription = ViewModel?.Color.Subscribe(
-            color => tileIcon.Foreground = new ImmutableSolidColorBrush(ColorGenerator.GetTextColor(color)));
+        _colorSubscription = ViewModel?.Color.Subscribe(color =>
+            tileIcon.Foreground = new ImmutableSolidColorBrush(ColorGenerator.GetTextColor(color))
+        );
         ShowTimes(this.IsAttachedToVisualTree());
     }
 
@@ -81,7 +83,8 @@ internal sealed partial class ElementHeadView : UserControl
     // The buttons show the state of the element, which the click changes, so they do not change it themselves.
     private void VisibilityClick(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is not { } viewModel) return;
+        if (ViewModel is not { } viewModel)
+            return;
 
         viewModel.ToggleEnabled();
         visibilityButton.IsChecked = viewModel.IsEnabled.Value;
@@ -95,34 +98,41 @@ internal sealed partial class ElementHeadView : UserControl
 
     private void BeginRename()
     {
-        if (ViewModel is not { CanEdit.Value: true } viewModel) return;
+        if (ViewModel is not { CanEdit.Value: true } viewModel)
+            return;
 
         nameBox.Text = viewModel.Element.Name.Value;
         nameBox.IsVisible = true;
         title.IsVisible = false;
         // The menu gives the focus back when it closes, so the box takes it after that.
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (nameBox.IsVisible && nameBox.Focus())
-                nameBox.SelectAll();
-        }, DispatcherPriority.Input);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (nameBox.IsVisible && nameBox.Focus())
+                    nameBox.SelectAll();
+            },
+            DispatcherPriority.Input
+        );
     }
 
     private void EndRename(bool commit)
     {
-        if (!nameBox.IsVisible) return;
+        if (!nameBox.IsVisible)
+            return;
 
         string name = nameBox.Text ?? "";
         nameBox.IsVisible = false;
         title.IsVisible = true;
-        if (commit) ViewModel?.Rename(name);
+        if (commit)
+            ViewModel?.Rename(name);
     }
 
     private void NameBoxLostFocus(object? sender, RoutedEventArgs e) => EndRename(commit: true);
 
     private void NameBoxKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is not (Key.Enter or Key.Escape)) return;
+        if (e.Key is not (Key.Enter or Key.Escape))
+            return;
 
         EndRename(commit: e.Key == Key.Enter);
         e.Handled = true;
@@ -130,22 +140,31 @@ internal sealed partial class ElementHeadView : UserControl
 
     private void MenuOpening(object? sender, EventArgs e)
     {
-        sendToAgentItem.IsEnabled = Tab?.GetService<IEditorContext>() is { } editor && AgentComposerLauncher.IsAvailable(editor);
+        sendToAgentItem.IsEnabled =
+            Tab?.GetService<IEditorContext>() is { } editor && AgentComposerLauncher.IsAvailable(editor);
     }
 
     private void AllPropertiesClick(object? sender, RoutedEventArgs e)
     {
-        if (Tab is { } tab) tab.ShowsAllProperties.Value = true;
+        if (Tab is { } tab)
+            tab.ShowsAllProperties.Value = true;
     }
 
     private void SaveAsTemplateClick(object? sender, RoutedEventArgs e)
     {
-        if (Tab is not { } tab || MainObject is not { } obj) return;
+        if (Tab is not { } tab || MainObject is not { } obj)
+            return;
 
         var templates = tab.GetRequiredService<ObjectTemplateService>();
-        TemplateSaving.ShowSaveFlyout(tab.GetRequiredService<INotificationService>(),
-            templates, tab.GetService<Media.FontManager>(), menuButton, obj,
-            templates.GetUniqueName(TypeDisplayHelpers.GetLocalizedName(obj.GetType())), showAtPointer: false);
+        TemplateSaving.ShowSaveFlyout(
+            tab.GetRequiredService<INotificationService>(),
+            templates,
+            tab.GetService<Media.FontManager>(),
+            menuButton,
+            obj,
+            templates.GetUniqueName(TypeDisplayHelpers.GetLocalizedName(obj.GetType())),
+            showAtPointer: false
+        );
     }
 
     private async void SendToAgentClick(object? sender, RoutedEventArgs e)

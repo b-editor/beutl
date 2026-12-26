@@ -20,25 +20,30 @@ public sealed class ProfileSharedMediaFoldersTests
     public void The_server_takes_the_shared_media_folders_from_the_profile_settings()
     {
         string footage = Path.Combine(_profile, "media", "footage");
-        File.WriteAllText(Path.Combine(_profile, "settings.json"), new JsonObject
-        {
-            ["Editor"] = new JsonObject
+        File.WriteAllText(
+            Path.Combine(_profile, "settings.json"),
+            new JsonObject
             {
-                ["SharedMediaFolders"] = new JsonObject
+                ["Editor"] = new JsonObject
                 {
-                    ["footage"] = footage,
-                    ["relative"] = Path.Combine("media", "relative"),
-                    ["a/b"] = footage,
-                    ["number"] = 5,
+                    ["SharedMediaFolders"] = new JsonObject
+                    {
+                        ["footage"] = footage,
+                        ["relative"] = Path.Combine("media", "relative"),
+                        ["a/b"] = footage,
+                        ["number"] = 5,
+                    },
                 },
-            },
-        }.ToJsonString());
+            }.ToJsonString()
+        );
 
         using ServiceProvider services = new ServiceCollection().AddAgentToolkitServer(_profile).BuildServiceProvider();
         GlobalConfiguration configuration = services.GetRequiredService<GlobalConfiguration>();
 
-        Assert.That(configuration.EditorConfig.SharedMediaFolders,
-            Is.EquivalentTo(new Dictionary<string, string> { ["footage"] = footage }));
+        Assert.That(
+            configuration.EditorConfig.SharedMediaFolders,
+            Is.EquivalentTo(new Dictionary<string, string> { ["footage"] = footage })
+        );
     }
 
     [TestCase(null)]
@@ -50,7 +55,8 @@ public sealed class ProfileSharedMediaFoldersTests
     [TestCase("{\"Editor\": {\"SharedMediaFolders\": {\"footage\": \"/a\", \"footage\": \"/b\"}}}")]
     public void A_missing_or_unexpected_settings_file_gives_no_folders(string? contents)
     {
-        if (contents is not null) File.WriteAllText(Path.Combine(_profile, "settings.json"), contents);
+        if (contents is not null)
+            File.WriteAllText(Path.Combine(_profile, "settings.json"), contents);
         var editor = new EditorConfig();
 
         Assert.DoesNotThrow(() => ProfileSharedMediaFolders.Read(editor, _profile));

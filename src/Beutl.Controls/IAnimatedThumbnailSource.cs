@@ -32,7 +32,13 @@ public interface IAnimatedThumbnailSource
 public sealed class AnimatedThumbnailFrames
 {
     public AnimatedThumbnailFrames(
-        IImage sheet, Size frameSize, int columns, int count, int firstIndex, TimeSpan frameDuration)
+        IImage sheet,
+        Size frameSize,
+        int columns,
+        int count,
+        int firstIndex,
+        TimeSpan frameDuration
+    )
     {
         ArgumentNullException.ThrowIfNull(sheet);
         ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
@@ -68,6 +74,7 @@ public sealed class AnimatedThumbnailFrames
             index % Columns * FrameSize.Width,
             index / Columns * FrameSize.Height,
             FrameSize.Width,
-            FrameSize.Height);
+            FrameSize.Height
+        );
     }
 }

@@ -55,7 +55,11 @@ public sealed class PackageChangesQueueMergeTests
         Assert.Multiple(() =>
         {
             Assert.That(b.GetInstalls(), Is.Empty);
-            Assert.That(states, Is.EqualTo(new[] { PackageChangesQueue.EventType.None }), "only the state on subscribing");
+            Assert.That(
+                states,
+                Is.EqualTo(new[] { PackageChangesQueue.EventType.None }),
+                "only the state on subscribing"
+            );
             // What the hand-off to the package tools runs is the file's.
             Assert.That(b.GetProfileChanges().Installs, Is.EqualTo(new[] { s_first }));
         });
@@ -98,7 +102,10 @@ public sealed class PackageChangesQueueMergeTests
         Assert.Multiple(() =>
         {
             Assert.That(Open().GetInstalls(), Is.EqualTo(new[] { s_second }));
-            Assert.That(states, Is.EqualTo(new[] { PackageChangesQueue.EventType.Install, PackageChangesQueue.EventType.None }));
+            Assert.That(
+                states,
+                Is.EqualTo(new[] { PackageChangesQueue.EventType.Install, PackageChangesQueue.EventType.None })
+            );
         });
     }
 
@@ -119,7 +126,11 @@ public sealed class PackageChangesQueueMergeTests
         {
             Assert.That(saved.GetInstalls(), Is.Empty);
             Assert.That(saved.GetUninstalls(), Is.EqualTo(new[] { s_second }));
-            Assert.That(states, Is.EqualTo(new[] { PackageChangesQueue.EventType.None }), "nothing changed in this queue");
+            Assert.That(
+                states,
+                Is.EqualTo(new[] { PackageChangesQueue.EventType.None }),
+                "nothing changed in this queue"
+            );
             Assert.That(b.GetUnsavedArguments(), Is.Empty);
         });
     }
@@ -190,7 +201,10 @@ public sealed class PackageChangesQueueMergeTests
     [TestCase(null, TestName = "{m}(missing)")]
     [TestCase("not json", TestName = "{m}(not JSON)")]
     [TestCase("""{"Installs":["Queued.Install/1.0.0"],"Uninstalls":[]}""", TestName = "{m}(an old file)")]
-    [TestCase("""{"Installs":[{"Name":"Queued.Install","Version":"not a version"}],"Uninstalls":[]}""", TestName = "{m}(a version that cannot be read)")]
+    [TestCase(
+        """{"Installs":[{"Name":"Queued.Install","Version":"not a version"}],"Uninstalls":[]}""",
+        TestName = "{m}(a version that cannot be read)"
+    )]
     [TestCase("null", TestName = "{m}(null)")]
     public void A_file_that_cannot_be_read_is_replaced_by_the_changes_the_queue_holds(string? text)
     {
@@ -328,7 +342,11 @@ public sealed class PackageChangesQueueMergeTests
             queue => queue.UninstallQueue(s_first),
             queue => queue.InstallQueue(latest),
             queue => queue.UninstallQueue(s_third),
-            queue => queue.Remove(new PackageIdentity(latest.Id, NuGetVersion.Parse("4.0.0")), PackageChangesQueue.EventType.Install),
+            queue =>
+                queue.Remove(
+                    new PackageIdentity(latest.Id, NuGetVersion.Parse("4.0.0")),
+                    PackageChangesQueue.EventType.Install
+                ),
             queue => queue.InstallQueue(s_first),
             queue => queue.Cancel(s_third.Id),
             queue => queue.UninstallQueue(s_second),

@@ -10,14 +10,18 @@ public class SnapHelperTests
     private static readonly Rational s_24fps = new(24);
 
     // A grid of 120 BPM, a beat every half second, unless told otherwise.
-    private static BpmGridOptions Grid(int subdivisions = 1, double offset = 0, double bpm = 120, bool enabled = true)
-        => new(bpm, subdivisions, MediaTime.FromSeconds(offset), enabled);
+    private static BpmGridOptions Grid(
+        int subdivisions = 1,
+        double offset = 0,
+        double bpm = 120,
+        bool enabled = true
+    ) => new(bpm, subdivisions, MediaTime.FromSeconds(offset), enabled);
 
     // The timeline scale at which a second is this many pixels wide.
     private static float ScaleAt(double pixels) => (float)(pixels / FrameNumberHelper.SecondWidth);
 
-    private static MediaTime[] GridLines(BpmGridOptions grid, double seconds, float scale)
-        => [.. SnapHelper.CollectGridCandidates(grid, MediaTime.FromSeconds(seconds), s_24fps, scale)];
+    private static MediaTime[] GridLines(BpmGridOptions grid, double seconds, float scale) =>
+        [.. SnapHelper.CollectGridCandidates(grid, MediaTime.FromSeconds(seconds), s_24fps, scale)];
 
     private static MediaTime[] Seconds(params double[] seconds) => [.. seconds.Select(MediaTime.FromSeconds)];
 
@@ -66,8 +70,10 @@ public class SnapHelperTests
     {
         // At 128 BPM a beat is 0.46875 s, 14.0625 frames at 30 fps.
         var rate = new Rational(30);
-        MediaTime[] lines = [.. SnapHelper.CollectGridCandidates(
-            Grid(bpm: 128), MediaTime.FromSeconds(0.4), rate, ScaleAt(150))];
+        MediaTime[] lines =
+        [
+            .. SnapHelper.CollectGridCandidates(Grid(bpm: 128), MediaTime.FromSeconds(0.4), rate, ScaleAt(150)),
+        ];
 
         Assert.That(lines, Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromFrames(14, rate) }));
     }
@@ -88,8 +94,7 @@ public class SnapHelperTests
     public void The_grid_catches_the_time_when_no_target_is_in_reach()
     {
         // The target is 15 px away, the beat at 1 s 1.5 px.
-        SnapResult snap = SnapHelper.Snap(
-            MediaTime.FromSeconds(1.01), Seconds(1.11), Grid(), s_24fps, ScaleAt(150));
+        SnapResult snap = SnapHelper.Snap(MediaTime.FromSeconds(1.01), Seconds(1.11), Grid(), s_24fps, ScaleAt(150));
 
         Assert.That(snap, Is.EqualTo(new SnapResult(MediaTime.FromSeconds(1), true)));
     }

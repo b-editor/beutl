@@ -24,7 +24,8 @@ internal static class RenderExecutionCallbackGuard
         {
             throw new InvalidOperationException(
                 "A RenderNodeRenderer cannot be launched from a deferred render execution callback. "
-                + "Record a nested render request during RenderNode.Process instead.");
+                    + "Record a nested render request during RenderNode.Process instead."
+            );
         }
     }
 

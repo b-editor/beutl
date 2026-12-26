@@ -30,31 +30,34 @@ public sealed partial class PathFollowEffect : FilterEffect
     /// </summary>
     private static void FollowPath(
         (float offsetX, float offsetY, float rotationAngle) data,
-        CustomFilterEffectContext effectContext)
+        CustomFilterEffectContext effectContext
+    )
     {
-        effectContext.ForEach((_, target) =>
-        {
-
-            var translate = Matrix.CreateTranslation(data.offsetX, data.offsetY);
-            Matrix m1, m2;
-            if (data.rotationAngle != 0)
+        effectContext.ForEach(
+            (_, target) =>
             {
-                var center = new Vector(target.Bounds.Width / 2, target.Bounds.Height / 2);
-                var rotate = Matrix.CreateRotation(data.rotationAngle);
+                var translate = Matrix.CreateTranslation(data.offsetX, data.offsetY);
+                Matrix m1,
+                    m2;
+                if (data.rotationAngle != 0)
+                {
+                    var center = new Vector(target.Bounds.Width / 2, target.Bounds.Height / 2);
+                    var rotate = Matrix.CreateRotation(data.rotationAngle);
 
-                var offset1 = Matrix.CreateTranslation(center + target.Bounds.Position);
-                var offset2 = Matrix.CreateTranslation(center);
-                m1 = -offset1 * rotate * offset1 * translate;
-                m2 = -offset2 * rotate * offset2 * translate;
-            }
-            else
-            {
-                m1 = m2 = translate;
-            }
+                    var offset1 = Matrix.CreateTranslation(center + target.Bounds.Position);
+                    var offset2 = Matrix.CreateTranslation(center);
+                    m1 = -offset1 * rotate * offset1 * translate;
+                    m2 = -offset2 * rotate * offset2 * translate;
+                }
+                else
+                {
+                    m1 = m2 = translate;
+                }
 
-            return TransformEffect.RedrawTransformed(effectContext, target, target.Bounds.TransformToAABB(m1), m2)
-                ?? target;
-        });
+                return TransformEffect.RedrawTransformed(effectContext, target, target.Bounds.TransformToAABB(m1), m2)
+                    ?? target;
+            }
+        );
     }
 
     public new partial class Resource

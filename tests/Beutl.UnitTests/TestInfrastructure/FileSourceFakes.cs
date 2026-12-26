@@ -21,9 +21,8 @@ public sealed class TestFileSource : IFileSource
 [SuppressResourceClassGeneration]
 public sealed class TestEngineObjectWithFileSource : EngineObject
 {
-    public TestEngineObjectWithFileSource() : this(null)
-    {
-    }
+    public TestEngineObjectWithFileSource()
+        : this(null) { }
 
     public TestEngineObjectWithFileSource(IFileSource? fileSource)
     {

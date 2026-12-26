@@ -15,20 +15,27 @@ public sealed class RecordingSideEffectTests
         var tripwire = new SideEffectTripwire();
         var targetFactory = new CountingTargetFactory();
         using var node = new DeferredShapeProbeNode(tripwire);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = DeferredShapeProbeNode.Bounds,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, targetFactory);
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = DeferredShapeProbeNode.Bounds,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            targetFactory
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
 
         Assert.Multiple(() =>
         {
             Assert.That(measurement.HasFragments, Is.True);
-            Assert.That(tripwire.Touches, Is.Zero,
-                "Recording and metadata resolution must not execute any deferred callback.");
+            Assert.That(
+                tripwire.Touches,
+                Is.Zero,
+                "Recording and metadata resolution must not execute any deferred callback."
+            );
             Assert.That(targetFactory.CreateCalls, Is.Zero);
         });
     }
@@ -39,52 +46,67 @@ public sealed class RecordingSideEffectTests
 
         public override void Process(RenderNodeContext context)
         {
-            RenderFragmentHandle source = context.OpaqueSource(CreateOpaque(
-                OpaqueRenderBoundsContract.Source(Bounds),
-                RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale,
-                inputCount: 0));
+            RenderFragmentHandle source = context.OpaqueSource(
+                CreateOpaque(
+                    OpaqueRenderBoundsContract.Source(Bounds),
+                    RenderValueCardinality.Single,
+                    RenderScaleContract.MaterializeAtWorkingScale,
+                    inputCount: 0
+                )
+            );
             RenderFragmentHandle mapped = context.OpaqueMap(
                 source,
                 CreateOpaque(
                     OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
                     RenderValueCardinality.Single,
                     RenderScaleContract.PreserveInputSupply,
-                    inputCount: 1));
+                    inputCount: 1
+                )
+            );
             RenderFragmentHandle combined = context.OpaqueCombine(
                 [source, mapped],
                 CreateOpaque(
                     OpaqueRenderBoundsContract.Combine(
                         static inputs => inputs.Aggregate(static (left, right) => left.Union(right)),
-                        static (output, inputs) => inputs.Select(_ => output).ToArray()),
+                        static (output, inputs) => inputs.Select(_ => output).ToArray()
+                    ),
                     RenderValueCardinality.Single,
                     RenderScaleContract.MaterializeAtWorkingScale,
-                    inputCount: 2));
+                    inputCount: 2
+                )
+            );
             RenderFragmentHandle expanded = context.OpaqueExpand(
                 [source],
                 CreateOpaque(
-                    OpaqueRenderBoundsContract.FullInputs(
-                        static inputs => inputs.Aggregate(static (left, right) => left.Union(right))),
+                    OpaqueRenderBoundsContract.FullInputs(static inputs =>
+                        inputs.Aggregate(static (left, right) => left.Union(right))
+                    ),
                     RenderValueCardinality.Dynamic,
                     RenderScaleContract.MaterializeAtWorkingScale,
-                    inputCount: 1));
+                    inputCount: 1
+                )
+            );
             RenderFragmentHandle shader = context.Shader(
                 source,
-                ShaderDescription.CurrentPixel(
-                    "half4 apply(half4 color) { return color; }"));
+                ShaderDescription.CurrentPixel("half4 apply(half4 color) { return color; }")
+            );
             RenderFragmentHandle geometry = context.Geometry(
                 source,
                 GeometryDescription.CreateRequestLocal(
                     _ => tripwire.TouchAll(),
                     RenderBoundsContract.Identity,
                     RenderHitTestContract.AnyInput,
-                    requiresReadback: true));
+                    requiresReadback: true
+                )
+            );
             RenderFragmentHandle capture = context.TargetCapture(
                 TargetCaptureDescription.Create(
                     TargetRegion.Full,
                     Bounds,
                     RenderHitTestContract.OutputBounds,
-                    TargetCaptureScaleContract.MaterializeAtWorkingScale));
+                    TargetCaptureScaleContract.MaterializeAtWorkingScale
+                )
+            );
             RenderFragmentHandle command = context.TargetCommand(
                 [source],
                 TargetCommandDescription.CreateRequestLocal(
@@ -93,7 +115,9 @@ public sealed class RecordingSideEffectTests
                     Bounds,
                     RenderHitTestContract.OutputBounds,
                     TargetAccess.Readback,
-                    inputReadbacks: [RenderInputReadback.All]));
+                    inputReadbacks: [RenderInputReadback.All]
+                )
+            );
             RenderFragmentHandle scope = context.TargetScope(
                 source,
                 TargetScopeDescription.CreateRequestLocal(
@@ -101,29 +125,47 @@ public sealed class RecordingSideEffectTests
                     RenderBoundsContract.Identity,
                     RenderHitTestContract.AnyInput,
                     RenderScaleContract.PreserveInputSupply,
-                    deviceGridSensitivity: RenderDeviceGridSensitivity.PhaseDependent));
+                    deviceGridSensitivity: RenderDeviceGridSensitivity.PhaseDependent
+                )
+            );
             RenderFragmentHandle rawScope = context.RawTargetScope(
                 source,
                 RawTargetScopeDescription.CreateRequestLocal(
                     _ => tripwire.TouchAll(),
                     RenderBoundsContract.Identity,
                     RenderHitTestContract.AnyInput,
-                    RenderScaleContract.PreserveInputSupply));
+                    RenderScaleContract.PreserveInputSupply
+                )
+            );
             RenderFragmentHandle rawCommand = context.RawTargetCommand(
                 RawTargetCommandDescription.CreateRequestLocal(
                     _ => tripwire.TouchAll(),
                     Bounds,
-                    RenderHitTestContract.OutputBounds));
+                    RenderHitTestContract.OutputBounds
+                )
+            );
 
-            context.PublishRange(
-                [source, mapped, combined, expanded, shader, geometry, capture, command, scope, rawScope, rawCommand]);
+            context.PublishRange([
+                source,
+                mapped,
+                combined,
+                expanded,
+                shader,
+                geometry,
+                capture,
+                command,
+                scope,
+                rawScope,
+                rawCommand,
+            ]);
         }
 
         private OpaqueRenderDescription CreateOpaque(
             OpaqueRenderBoundsContract bounds,
             RenderValueCardinality cardinality,
             RenderScaleContract scale,
-            int inputCount)
+            int inputCount
+        )
         {
             return OpaqueRenderDescription.CreateRequestLocal(
                 _ => tripwire.TouchAll(),
@@ -131,7 +173,8 @@ public sealed class RecordingSideEffectTests
                 RenderHitTestContract.OutputBounds,
                 cardinality,
                 scale,
-                inputReadbacks: Enumerable.Repeat(RenderInputReadback.All, inputCount));
+                inputReadbacks: Enumerable.Repeat(RenderInputReadback.All, inputCount)
+            );
         }
     }
 
@@ -144,7 +187,8 @@ public sealed class RecordingSideEffectTests
             PixelSize deviceSize = allocation.DeviceSize;
             CreateCalls++;
             throw new AssertionException(
-                $"Recording unexpectedly requested a {deviceSize.Width}x{deviceSize.Height} render target.");
+                $"Recording unexpectedly requested a {deviceSize.Width}x{deviceSize.Height} render target."
+            );
         }
     }
 

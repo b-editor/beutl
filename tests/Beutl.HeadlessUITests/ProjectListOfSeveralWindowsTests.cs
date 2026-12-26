@@ -61,11 +61,13 @@ public sealed class ProjectListOfSeveralWindowsTests
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
         await TwoMainWindows.OpenProjectAsync(windows.First, TwoMainWindows.WriteProject("first"));
         await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.WriteProject("second"));
-        DockHostViewModel first = TwoMainWindows.EditorOf(windows.First).DockHost, second = TwoMainWindows.EditorOf(windows.Second).DockHost;
+        DockHostViewModel first = TwoMainWindows.EditorOf(windows.First).DockHost,
+            second = TwoMainWindows.EditorOf(windows.Second).DockHost;
         windows.Second.ProjectList.IsExpanded.Value = true;
         windows.First.ProjectList.IsExpanded.Value = false;
 
-        JsonObject closed = first.CaptureLayout(), open = second.CaptureLayout();
+        JsonObject closed = first.CaptureLayout(),
+            open = second.CaptureLayout();
         Assert.Multiple(() =>
         {
             Assert.That(DockLayoutProjectList.Find(closed), Is.False);
@@ -87,7 +89,9 @@ public sealed class ProjectListOfSeveralWindowsTests
     public async Task Switching_in_one_window_moves_no_project_in_another()
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        string a = TwoMainWindows.WriteProject("a"), b = TwoMainWindows.WriteProject("b"), c = TwoMainWindows.WriteProject("c");
+        string a = TwoMainWindows.WriteProject("a"),
+            b = TwoMainWindows.WriteProject("b"),
+            c = TwoMainWindows.WriteProject("c");
         await TwoMainWindows.OpenProjectAsync(windows.First, a);
         await TwoMainWindows.OpenProjectAsync(windows.First, b);
         await TwoMainWindows.OpenProjectAsync(windows.Second, c);
@@ -103,17 +107,21 @@ public sealed class ProjectListOfSeveralWindowsTests
         await third.WaitForDisposalAsync().WaitAsync(s_timeout);
         Assert.That(shown, Is.EqualTo(new[] { c, b, a }));
 
-        void AssertShown(params string[] files) => Assert.Multiple(() =>
-        {
-            Assert.That(Shown(windows.First), Is.EqualTo(files));
-            Assert.That(Shown(windows.Second), Is.EqualTo(files));
-        });
+        void AssertShown(params string[] files) =>
+            Assert.Multiple(() =>
+            {
+                Assert.That(Shown(windows.First), Is.EqualTo(files));
+                Assert.That(Shown(windows.Second), Is.EqualTo(files));
+            });
 
         static string[] Shown(MainViewModel window) => [.. window.ProjectList.Items.Select(item => item.FullName)];
     }
 
-    private static void AssertOpen(TwoMainWindows windows, bool first, bool second)
-        => Assert.That((windows.First.ProjectList.IsExpanded.Value, windows.Second.ProjectList.IsExpanded.Value), Is.EqualTo((first, second)));
+    private static void AssertOpen(TwoMainWindows windows, bool first, bool second) =>
+        Assert.That(
+            (windows.First.ProjectList.IsExpanded.Value, windows.Second.ProjectList.IsExpanded.Value),
+            Is.EqualTo((first, second))
+        );
 
     private static async Task<bool> IsOpenInNewWindowAsync(TwoMainWindows windows)
     {

@@ -21,7 +21,9 @@ public sealed partial class FilterEffectContext : IDisposable
 
     static FilterEffectContext()
     {
-        s_colorMatPool = new DefaultObjectPool<float[]>(new ArrayPooledObjectPolicy<float>(ColorMatrixShader.SkiaColorMatrixLength));
+        s_colorMatPool = new DefaultObjectPool<float[]>(
+            new ArrayPooledObjectPolicy<float>(ColorMatrixShader.SkiaColorMatrixLength)
+        );
     }
 
     /// <summary>Holds a Skia colour-matrix buffer rented from <see cref="s_colorMatPool"/> and returns it on dispose.</summary>
@@ -50,41 +52,41 @@ public sealed partial class FilterEffectContext : IDisposable
             workingScale,
             workingScaleResolver: null,
             hasResolvedWorkingScale: true,
-            new FilterEffectResourceState(renderContext: null))
-    {
-    }
+            new FilterEffectResourceState(renderContext: null)
+        ) { }
 
     internal FilterEffectContext(
         Rect bounds,
         float outputScale,
         float workingScale,
         RenderNodeContext renderContext,
-        bool hasResolvedWorkingScale = true)
+        bool hasResolvedWorkingScale = true
+    )
         : this(
             bounds,
             outputScale,
             workingScale,
             workingScaleResolver: null,
             hasResolvedWorkingScale,
-            new FilterEffectResourceState(renderContext))
-    {
-    }
+            new FilterEffectResourceState(renderContext)
+        ) { }
 
     internal FilterEffectContext(
         Rect bounds,
         float outputScale,
         Func<float> resolveWorkingScale,
-        RenderNodeContext renderContext)
+        RenderNodeContext renderContext
+    )
         : this(
             bounds,
             outputScale,
             resolvedWorkingScale: default,
             workingScaleResolver: new Lazy<float>(
-                resolveWorkingScale ?? throw new ArgumentNullException(nameof(resolveWorkingScale))),
+                resolveWorkingScale ?? throw new ArgumentNullException(nameof(resolveWorkingScale))
+            ),
             hasResolvedWorkingScale: true,
-            new FilterEffectResourceState(renderContext))
-    {
-    }
+            new FilterEffectResourceState(renderContext)
+        ) { }
 
     private FilterEffectContext(
         Rect bounds,
@@ -92,7 +94,8 @@ public sealed partial class FilterEffectContext : IDisposable
         float resolvedWorkingScale,
         Lazy<float>? workingScaleResolver,
         bool hasResolvedWorkingScale,
-        FilterEffectResourceState resourceState)
+        FilterEffectResourceState resourceState
+    )
     {
         _bounds = OriginalBounds = bounds;
         OutputScale = outputScale;
@@ -122,9 +125,7 @@ public sealed partial class FilterEffectContext : IDisposable
         NodeStamp = obj.NodeStamp;
     }
 
-    private FilterEffectContext(
-        FilterEffectContext obj,
-        Rect bounds)
+    private FilterEffectContext(FilterEffectContext obj, Rect bounds)
     {
         OriginalBounds = _bounds = bounds;
         OutputScale = obj.OutputScale;
@@ -145,7 +146,11 @@ public sealed partial class FilterEffectContext : IDisposable
     /// <summary>Gets whether the incoming render stream carries a linear scene depth channel from a 3D scene.</summary>
     public bool HasDepth
     {
-        get { ThrowIfDisposed(); return _depthMetadata.HasValue; }
+        get
+        {
+            ThrowIfDisposed();
+            return _depthMetadata.HasValue;
+        }
     }
 
     /// <summary>Gets the camera/depth metadata of the incoming 3D scene depth channel, if available.</summary>
@@ -213,14 +218,15 @@ public sealed partial class FilterEffectContext : IDisposable
     /// scale is not available. Use <see cref="TryGetWorkingScale"/> to probe availability and defer device-pixel
     /// math to execution-time shader, geometry, or custom-effect callbacks.
     /// </exception>
-    public float WorkingScale
-        => TryGetWorkingScale(out float workingScale)
+    public float WorkingScale =>
+        TryGetWorkingScale(out float workingScale)
             ? workingScale
             : throw new InvalidOperationException(
                 "The filter-effect working scale is unavailable because its input metadata is unresolved or "
-                + "different branches may lower at different densities. Use TryGetWorkingScale during ApplyTo "
-                + "and perform device-pixel math in an "
-                + "execution-time shader, geometry, or custom-effect callback.");
+                    + "different branches may lower at different densities. Use TryGetWorkingScale during ApplyTo "
+                    + "and perform device-pixel math in an "
+                    + "execution-time shader, geometry, or custom-effect callback."
+            );
 
     /// <summary>Tries to get the nominal effect-input working density available while authoring this effect.</summary>
     /// <param name="workingScale">
@@ -234,9 +240,7 @@ public sealed partial class FilterEffectContext : IDisposable
     /// <remarks>See the remarks on <see cref="WorkingScale"/>.</remarks>
     public bool TryGetWorkingScale(out float workingScale)
     {
-        workingScale = _hasResolvedWorkingScale
-            ? _workingScaleResolver?.Value ?? _resolvedWorkingScale
-            : default;
+        workingScale = _hasResolvedWorkingScale ? _workingScaleResolver?.Value ?? _resolvedWorkingScale : default;
         return _hasResolvedWorkingScale;
     }
 
@@ -275,7 +279,8 @@ public sealed partial class FilterEffectContext : IDisposable
         _resourceState.ValidateResources(
             description.Resources,
             static binding => binding.Resource,
-            nameof(description));
+            nameof(description)
+        );
         if (_skipColorStages && description.Kind == ShaderDescriptionKind.CurrentPixel)
             return;
 
@@ -295,7 +300,8 @@ public sealed partial class FilterEffectContext : IDisposable
         _resourceState.ValidateResources(
             description.Resources,
             static binding => binding.Resource,
-            nameof(description));
+            nameof(description)
+        );
         _depthMetadata = null;
         AppendDescription(new FEItem_Geometry(description));
     }
@@ -336,15 +342,18 @@ public sealed partial class FilterEffectContext : IDisposable
     /// </param>
     // The factory must not re-enter its executor.
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public void AppendSkiaFilter<T>(T data, Func<T, SKImageFilter?, FilterEffectExecutor, SKImageFilter?> factory,
-        Func<T, Rect, Rect> transformBounds, Func<T, Rect, Rect>? transformSamplingBounds = null)
+    public void AppendSkiaFilter<T>(
+        T data,
+        Func<T, SKImageFilter?, FilterEffectExecutor, SKImageFilter?> factory,
+        Func<T, Rect, Rect> transformBounds,
+        Func<T, Rect, Rect>? transformSamplingBounds = null
+    )
         where T : IEquatable<T>
     {
         _depthMetadata = null;
-        AppendDescription(new FEItem_Skia<T>(data, factory, transformBounds)
-        {
-            TransformSamplingBounds = transformSamplingBounds,
-        });
+        AppendDescription(
+            new FEItem_Skia<T>(data, factory, transformBounds) { TransformSamplingBounds = transformSamplingBounds }
+        );
     }
 
     /// <param name="needsBoundsCoordinates">See <see cref="IFEItem_Skia.NeedsBoundsCoordinates"/>.</param>
@@ -356,25 +365,29 @@ public sealed partial class FilterEffectContext : IDisposable
         Func<T, Rect, Rect>? transformSamplingBounds = null,
         bool needsBoundsCoordinates = false,
         bool needsOneTarget = false,
-        bool keepsPlacement = false)
+        bool keepsPlacement = false
+    )
         where T : IEquatable<T>
     {
         _depthMetadata = null;
-        AppendDescription(new FEItem_Skia<T>(
-            data,
-            (value, input, _) => factory(value, input),
-            // A built-in Skia filter only transforms its input, so bounds an earlier filter left empty, such as a crop
-            // to an empty rectangle, give it nothing to grow. Inflating them would spread them around their origin and
-            // have the renderer allocate and composite a blank target. The mapping lives on the item because the
-            // render graph resolves it again from the item and requires the same answer.
-            (value, bounds) => bounds.IsEmpty ? bounds : transformBounds(value, bounds))
-        {
-            DirectFactory = factory,
-            TransformSamplingBounds = transformSamplingBounds,
-            NeedsBoundsCoordinates = needsBoundsCoordinates,
-            NeedsOneTarget = needsOneTarget,
-            KeepsPlacement = keepsPlacement,
-        });
+        AppendDescription(
+            new FEItem_Skia<T>(
+                data,
+                (value, input, _) => factory(value, input),
+                // A built-in Skia filter only transforms its input, so bounds an earlier filter left empty, such as a crop
+                // to an empty rectangle, give it nothing to grow. Inflating them would spread them around their origin and
+                // have the renderer allocate and composite a blank target. The mapping lives on the item because the
+                // render graph resolves it again from the item and requires the same answer.
+                (value, bounds) => bounds.IsEmpty ? bounds : transformBounds(value, bounds)
+            )
+            {
+                DirectFactory = factory,
+                TransformSamplingBounds = transformSamplingBounds,
+                NeedsBoundsCoordinates = needsBoundsCoordinates,
+                NeedsOneTarget = needsOneTarget,
+                KeepsPlacement = keepsPlacement,
+            }
+        );
     }
 
     [EditorBrowsable(EditorBrowsableState.Never)]
@@ -388,8 +401,11 @@ public sealed partial class FilterEffectContext : IDisposable
         AddItem(new FEItem_SKColorFilter<T>(data, factory));
     }
 
-    public void CustomEffect<T>(T data, Action<T, CustomFilterEffectContext> action,
-        Func<T, Rect, Rect> transformBounds)
+    public void CustomEffect<T>(
+        T data,
+        Action<T, CustomFilterEffectContext> action,
+        Func<T, Rect, Rect> transformBounds
+    )
         where T : IEquatable<T>
     {
         _depthMetadata = null;
@@ -419,10 +435,13 @@ public sealed partial class FilterEffectContext : IDisposable
     /// set it to the logical output content bounds on replacement targets. The bounds transform also works
     /// in logical coordinates. A segment containing a regular custom callback uses the usual grid snapping.
     /// </remarks>
-    public void CustomEffectKeepingPlacement<T>(T data, Action<T, CustomFilterEffectContext> action,
-        Func<T, Rect, Rect> transformBounds)
-        where T : IEquatable<T>
-        => CustomEffect(data, action, transformBounds, CustomFilterEffectOptions.KeepsPlacement);
+    public void CustomEffectKeepingPlacement<T>(
+        T data,
+        Action<T, CustomFilterEffectContext> action,
+        Func<T, Rect, Rect> transformBounds
+    )
+        where T : IEquatable<T> =>
+        CustomEffect(data, action, transformBounds, CustomFilterEffectOptions.KeepsPlacement);
 
     /// <summary>Appends a placement-preserving custom effect whose output bounds are determined at execution.</summary>
     /// <remarks>
@@ -431,8 +450,8 @@ public sealed partial class FilterEffectContext : IDisposable
     /// The owning target domain resolves the unknown bounds, as with
     /// <see cref="CustomEffect{T}(T, Action{T, CustomFilterEffectContext})"/>.
     /// </remarks>
-    public void CustomEffectKeepingPlacement<T>(T data, Action<T, CustomFilterEffectContext> action)
-        => CustomEffect(data, action, CustomFilterEffectOptions.KeepsPlacement);
+    public void CustomEffectKeepingPlacement<T>(T data, Action<T, CustomFilterEffectContext> action) =>
+        CustomEffect(data, action, CustomFilterEffectOptions.KeepsPlacement);
 
     /// <summary>
     /// Appends an opaque custom effect, as <see cref="CustomEffect{T}(T, Action{T, CustomFilterEffectContext})"/>
@@ -451,7 +470,8 @@ public sealed partial class FilterEffectContext : IDisposable
     internal void CustomEffectWithSamplingBounds<T>(
         T data,
         Action<T, CustomFilterEffectContext> action,
-        Func<T, Rect, Rect> transformSamplingBounds)
+        Func<T, Rect, Rect> transformSamplingBounds
+    )
     {
         ArgumentNullException.ThrowIfNull(transformSamplingBounds);
         _depthMetadata = null;
@@ -467,9 +487,11 @@ public sealed partial class FilterEffectContext : IDisposable
     public void ContinuationEffect<T>(T data, Action<T, CustomFilterEffectContext, FilterEffectContinuation> action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        CustomEffect((Data: data, Action: action),
+        CustomEffect(
+            (Data: data, Action: action),
             static (state, context) => state.Action(state.Data, context, context.Continuation!),
-            CustomFilterEffectOptions.ControlsContinuation);
+            CustomFilterEffectOptions.ControlsContinuation
+        );
     }
 
     /// <summary>Records a custom effect that reads or replaces the composition target beneath it.</summary>
@@ -480,22 +502,38 @@ public sealed partial class FilterEffectContext : IDisposable
     public void TargetEffect<T>(T data, Action<T, CustomFilterEffectContext, CompositionTargetAccess> action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        CustomEffect((Data: data, Action: action),
-            static (state, context) => state.Action(state.Data, context, context.TargetAccess
-                ?? throw new InvalidOperationException("A composition-target effect runs only through the renderer.")),
-            CustomFilterEffectOptions.AccessesTarget);
+        CustomEffect(
+            (Data: data, Action: action),
+            static (state, context) =>
+                state.Action(
+                    state.Data,
+                    context,
+                    context.TargetAccess
+                        ?? throw new InvalidOperationException(
+                            "A composition-target effect runs only through the renderer."
+                        )
+                ),
+            CustomFilterEffectOptions.AccessesTarget
+        );
     }
 
-    internal void CustomEffect<T>(T data, Action<T, CustomFilterEffectContext> action,
-        Func<T, Rect, Rect> transformBounds, CustomFilterEffectOptions options)
+    internal void CustomEffect<T>(
+        T data,
+        Action<T, CustomFilterEffectContext> action,
+        Func<T, Rect, Rect> transformBounds,
+        CustomFilterEffectOptions options
+    )
         where T : IEquatable<T>
     {
         _depthMetadata = null;
         AppendDescription(new FEItem_CustomEffect<T>(data, action, transformBounds) { Options = options });
     }
 
-    internal void CustomEffect<T>(T data, Action<T, CustomFilterEffectContext> action,
-        CustomFilterEffectOptions options)
+    internal void CustomEffect<T>(
+        T data,
+        Action<T, CustomFilterEffectContext> action,
+        CustomFilterEffectOptions options
+    )
     {
         ArgumentNullException.ThrowIfNull(action);
         _depthMetadata = null;
@@ -511,9 +549,7 @@ public sealed partial class FilterEffectContext : IDisposable
     internal IReadOnlyList<IFEItem> GetOrderedItems()
     {
         ThrowIfDisposed();
-        return _renderTimeItems.Count == 0
-            ? _items.ToArray()
-            : [.. _items, .. _renderTimeItems];
+        return _renderTimeItems.Count == 0 ? _items.ToArray() : [.. _items, .. _renderTimeItems];
     }
 
     internal void ApplyTransactional(FilterEffect.Resource resource)
@@ -523,14 +559,17 @@ public sealed partial class FilterEffectContext : IDisposable
 
         RecordingCheckpoint checkpoint = Checkpoint();
         bool skippedColorStages = _skipColorStages;
-        _skipColorStages |= resource.GetOriginal() is { } original
+        _skipColorStages |=
+            resource.GetOriginal() is { } original
             && resource.EvaluationContext?.Conditions.SkipsColorStages(original) == true;
         try
         {
             resource.Record(this);
-            ValidateDeclaredOptions(resource,
+            ValidateDeclaredOptions(
+                resource,
                 RecordedOptions(_items.Span[checkpoint.ItemCount..])
-                | RecordedOptions(_renderTimeItems.Span[checkpoint.RenderTimeItemCount..]));
+                    | RecordedOptions(_renderTimeItems.Span[checkpoint.RenderTimeItemCount..])
+            );
         }
         catch
         {
@@ -545,33 +584,35 @@ public sealed partial class FilterEffectContext : IDisposable
 
     // Chains are split and target work is routed from the resource's declarations before anything is recorded,
     // so a recording that needs more than its resource declared would run silently wrong.
-    private static void ValidateDeclaredOptions(FilterEffect.Resource resource,
-        CustomFilterEffectOptions recorded)
+    private static void ValidateDeclaredOptions(FilterEffect.Resource resource, CustomFilterEffectOptions recorded)
     {
         if (recorded.HasFlag(CustomFilterEffectOptions.ControlsContinuation) && !resource.ControlsContinuation)
         {
             throw new InvalidOperationException(
                 $"{EffectName(resource)} recorded a continuation effect, so its resource must return true from "
-                + $"{nameof(FilterEffect.Resource.ControlsContinuation)}.");
+                    + $"{nameof(FilterEffect.Resource.ControlsContinuation)}."
+            );
         }
 
         if (recorded.HasFlag(CustomFilterEffectOptions.AccessesTarget) && !resource.MayAccessTarget)
         {
             throw new InvalidOperationException(
                 $"{EffectName(resource)} recorded a composition-target effect, so its resource must return true from "
-                + $"{nameof(FilterEffect.Resource.MayAccessTarget)}.");
+                    + $"{nameof(FilterEffect.Resource.MayAccessTarget)}."
+            );
         }
     }
 
-    private static string EffectName(FilterEffect.Resource resource)
-        => (resource.GetOriginal()?.GetType() ?? resource.GetType()).Name;
+    private static string EffectName(FilterEffect.Resource resource) =>
+        (resource.GetOriginal()?.GetType() ?? resource.GetType()).Name;
 
     private static CustomFilterEffectOptions RecordedOptions(ReadOnlySpan<IFEItem> items)
     {
         var options = CustomFilterEffectOptions.None;
         foreach (IFEItem item in items)
         {
-            if (item is IFEItem_Custom custom) options |= custom.Options;
+            if (item is IFEItem_Custom custom)
+                options |= custom.Options;
         }
 
         return options;
@@ -611,12 +652,18 @@ public sealed partial class FilterEffectContext : IDisposable
         FilterEffect.Resource? evaluated = null;
         try
         {
-            if (execution.Instance?.Time is { } time
-                && source.EvaluationContext is { } evaluation && time != evaluation.Time)
+            if (
+                execution.Instance?.Time is { } time
+                && source.EvaluationContext is { } evaluation
+                && time != evaluation.Time
+            )
                 evaluated = source.RequireOriginal().ToResource(evaluation.WithTime(time));
             execution.Continuation!.ApplyTo(execution.Targets, execution.Instance, evaluated ?? source);
         }
-        finally { evaluated?.Dispose(); }
+        finally
+        {
+            evaluated?.Dispose();
+        }
     }
 
     internal void ApplyTransactional(Action apply)
@@ -636,8 +683,8 @@ public sealed partial class FilterEffectContext : IDisposable
         }
     }
 
-    private RecordingCheckpoint Checkpoint()
-        => new(_items.Count, _renderTimeItems.Count, _resourceState.Count, _bounds, _depthMetadata);
+    private RecordingCheckpoint Checkpoint() =>
+        new(_items.Count, _renderTimeItems.Count, _resourceState.Count, _bounds, _depthMetadata);
 
     private void Rollback(in RecordingCheckpoint checkpoint)
     {
@@ -651,12 +698,16 @@ public sealed partial class FilterEffectContext : IDisposable
     }
 
     private readonly record struct RecordingCheckpoint(
-        int ItemCount, int RenderTimeItemCount, int ResourceCount, Rect Bounds, SceneDepthMetadata? DepthMetadata);
+        int ItemCount,
+        int RenderTimeItemCount,
+        int ResourceCount,
+        Rect Bounds,
+        SceneDepthMetadata? DepthMetadata
+    );
 
     internal void TransferResources() => _resourceState.Transfer();
 
-    internal void PrepareStandaloneResourcesForExecution()
-        => _resourceState.CommitStandaloneResources();
+    internal void PrepareStandaloneResourcesForExecution() => _resourceState.CommitStandaloneResources();
 
     internal static FilterEffectContext CreateEffectItemSegment(
         Rect bounds,
@@ -664,7 +715,8 @@ public sealed partial class FilterEffectContext : IDisposable
         float workingScale,
         IEnumerable<IFEItem> items,
         RenderInputStamp? inputStamp = null,
-        RenderInputStamp? nodeStamp = null)
+        RenderInputStamp? nodeStamp = null
+    )
     {
         ArgumentNullException.ThrowIfNull(items);
         var context = new FilterEffectContext(bounds, outputScale, workingScale)

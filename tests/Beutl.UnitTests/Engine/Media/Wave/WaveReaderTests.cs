@@ -1,7 +1,6 @@
 ﻿using Beutl.Audio;
 using Beutl.Media.Wave;
 using Beutl.UnitTests.Engine.Audio;
-
 using NAudio.Wave;
 
 namespace Beutl.UnitTests.Engine.Media.Wave;
@@ -108,7 +107,11 @@ public class WaveReaderTests
             Assert.That(reader.ReadAudio(start, 1, out AudioBuffer? sound), Is.True);
             using (sound)
             {
-                Assert.That(sound!.GetChannelData(0)[0], Is.EqualTo(SampleForFrame(start)).Within(1e-4f), $"start={start}");
+                Assert.That(
+                    sound!.GetChannelData(0)[0],
+                    Is.EqualTo(SampleForFrame(start)).Within(1e-4f),
+                    $"start={start}"
+                );
             }
         }
     }
@@ -122,10 +125,16 @@ public class WaveReaderTests
         Assert.That(reader.ReadAudio(0, length, out AudioBuffer? sound), Is.True);
         using (sound)
         {
-            Assert.That(sound!.SampleCount, Is.EqualTo(FrameCount),
-                "a read crossing EOF must report the actual decoded sample count, not the requested length");
+            Assert.That(
+                sound!.SampleCount,
+                Is.EqualTo(FrameCount),
+                "a read crossing EOF must report the actual decoded sample count, not the requested length"
+            );
 
-            Assert.That(sound.GetChannelData(0)[FrameCount - 1], Is.EqualTo(SampleForFrame(FrameCount - 1)).Within(1e-3f));
+            Assert.That(
+                sound.GetChannelData(0)[FrameCount - 1],
+                Is.EqualTo(SampleForFrame(FrameCount - 1)).Within(1e-3f)
+            );
         }
     }
 
@@ -171,30 +180,48 @@ public class WaveReaderTests
     [TestCase(6, true, 0x33u, 0u)]
     [TestCase(6, true, 0x8000003Fu, 0x3Fu)]
     [TestCase(6, true, 0x8000001Fu, 0u)]
-    public void ReadAudio_ReturnsNativeChannelOrderAndDeclaredLayout(int channels, bool extensible, uint mask, uint expectedMask)
+    public void ReadAudio_ReturnsNativeChannelOrderAndDeclaredLayout(
+        int channels,
+        bool extensible,
+        uint mask,
+        uint expectedMask
+    )
     {
-        AudioTestWaves.WithTemporaryWave(SampleRate, 8, (ch, i) => (ch * 8 + i) / 128f, source =>
-        {
-            using var reader = new WaveReader(source.Uri.LocalPath);
-            Assert.That(reader.AudioInfo.NumChannels, Is.EqualTo(channels));
-            Assert.That(reader.AudioInfo.ChannelLayout, Is.EqualTo(new AudioChannelLayout(channels, (AudioSpeakers)expectedMask)));
-            Assert.That(reader.ReadAudio(2, 20, out var audio), Is.True);
-            using (audio)
+        AudioTestWaves.WithTemporaryWave(
+            SampleRate,
+            8,
+            (ch, i) => (ch * 8 + i) / 128f,
+            source =>
             {
-                Assert.That(audio!.ChannelCount, Is.EqualTo(channels));
-                Assert.That(audio.SampleCount, Is.EqualTo(6));
-                for (int ch = 0; ch < channels; ch++)
-                    Assert.That(audio.GetChannelData(ch).ToArray(), Is.EqualTo(Enumerable.Range(2, 6).Select(i => (ch * 8 + i) / 128f)));
-            }
-            foreach ((int start, int length) in new[] { (0, 0), (8, 4), (12, 4) })
-            {
-                Assert.That(reader.ReadAudio(start, length, out var empty), Is.True);
-                using (empty)
+                using var reader = new WaveReader(source.Uri.LocalPath);
+                Assert.That(reader.AudioInfo.NumChannels, Is.EqualTo(channels));
+                Assert.That(
+                    reader.AudioInfo.ChannelLayout,
+                    Is.EqualTo(new AudioChannelLayout(channels, (AudioSpeakers)expectedMask))
+                );
+                Assert.That(reader.ReadAudio(2, 20, out var audio), Is.True);
+                using (audio)
                 {
-                    Assert.That(empty!.ChannelCount, Is.EqualTo(channels));
-                    Assert.That(empty.SampleCount, Is.Zero);
+                    Assert.That(audio!.ChannelCount, Is.EqualTo(channels));
+                    Assert.That(audio.SampleCount, Is.EqualTo(6));
+                    for (int ch = 0; ch < channels; ch++)
+                        Assert.That(
+                            audio.GetChannelData(ch).ToArray(),
+                            Is.EqualTo(Enumerable.Range(2, 6).Select(i => (ch * 8 + i) / 128f))
+                        );
                 }
-            }
-        }, channels, extensible ? (AudioSpeakers)mask : null);
+                foreach ((int start, int length) in new[] { (0, 0), (8, 4), (12, 4) })
+                {
+                    Assert.That(reader.ReadAudio(start, length, out var empty), Is.True);
+                    using (empty)
+                    {
+                        Assert.That(empty!.ChannelCount, Is.EqualTo(channels));
+                        Assert.That(empty.SampleCount, Is.Zero);
+                    }
+                }
+            },
+            channels,
+            extensible ? (AudioSpeakers)mask : null
+        );
     }
 }

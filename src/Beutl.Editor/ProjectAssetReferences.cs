@@ -23,8 +23,13 @@ internal sealed class ProjectAssetReferences
 
     // Capture on the editing thread. Each saved document gets its own visit so a source shared
     // through the same nested object in two documents is written to both files after a relink.
-    internal static ProjectAssetReferences Capture(Project project, IEnumerable<CoreObject> otherEditors,
-        IEnumerable<ChangeOperation> history, CancellationToken token, bool includeElementIds = false)
+    internal static ProjectAssetReferences Capture(
+        Project project,
+        IEnumerable<CoreObject> otherEditors,
+        IEnumerable<ChangeOperation> history,
+        CancellationToken token,
+        bool includeElementIds = false
+    )
     {
         var result = new ProjectAssetReferences();
         var documents = new HashSet<CoreObject>(ReferenceEqualityComparer.Instance) { project };
@@ -37,7 +42,8 @@ internal sealed class ProjectAssetReferences
                 token.ThrowIfCancellationRequested();
                 if (visit.Value is CoreObject { Uri: not null } referenced && visit.Parent != null)
                 {
-                    if (documents.Add(referenced)) pending.Enqueue(referenced);
+                    if (documents.Add(referenced))
+                        pending.Enqueue(referenced);
                     return CoreSerializationVisitAction.SkipChildren;
                 }
 
@@ -47,7 +53,8 @@ internal sealed class ProjectAssetReferences
                     if (!result.Sources.TryGetValue(source, out Use? use))
                     {
                         string[] files = [.. FileSourceFiles.EnumerateLocalPaths(source)];
-                        if (files.Length == 0) return CoreSerializationVisitAction.Continue;
+                        if (files.Length == 0)
+                            return CoreSerializationVisitAction.Continue;
                         result.Sources.Add(source, use = new Use(source, source.Uri, files));
                     }
                     use.Documents.Add(document);
@@ -57,8 +64,15 @@ internal sealed class ProjectAssetReferences
             });
         }
 
-        result.Documents = [.. documents.Select(document => document.Uri).OfType<Uri>()
-            .Where(uri => uri.IsFile).Select(uri => uri.LocalPath).Distinct(StringComparer.Ordinal)];
+        result.Documents =
+        [
+            .. documents
+                .Select(document => document.Uri)
+                .OfType<Uri>()
+                .Where(uri => uri.IsFile)
+                .Select(uri => uri.LocalPath)
+                .Distinct(StringComparer.Ordinal),
+        ];
         if (includeElementIds)
         {
             // A document visit expands a shared object only once. Visit each element to
@@ -79,7 +93,8 @@ internal sealed class ProjectAssetReferences
         {
             token.ThrowIfCancellationRequested();
             result.Protect(visit.Value, result.InUse);
-            if (visit.Value is IFileSource source) result.OtherEditorSources.Add(source);
+            if (visit.Value is IFileSource source)
+                result.OtherEditorSources.Add(source);
             return false;
         });
 
@@ -104,8 +119,11 @@ internal sealed class ProjectAssetReferences
     private void Protect(object value, HashSet<string> paths)
     {
         paths.UnionWith(FileSourceFiles.EnumerateReferencedPaths(value));
-        if (value is IFallback { Json: not null } or ModelSource { HasUri: true, MeshCount: 0 }
-            || value is CoreObject obj && (obj.SuppressedStorageSource != null || SceneRecovery.HoldsUnresolvedDroppedValue(obj)))
+        if (
+            value is IFallback { Json: not null } or ModelSource { HasUri: true, MeshCount: 0 }
+            || value is CoreObject obj
+                && (obj.SuppressedStorageSource != null || SceneRecovery.HoldsUnresolvedDroppedValue(obj))
+        )
         {
             Incomplete = true;
         }

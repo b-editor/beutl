@@ -23,7 +23,10 @@ public partial class GraphEditorTabView : UserControl
 
     private void ToggleComponentSeparationClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: GraphEditorTreeItemViewModel item } && DataContext is GraphEditorTabViewModel model)
+        if (
+            sender is Control { DataContext: GraphEditorTreeItemViewModel item }
+            && DataContext is GraphEditorTabViewModel model
+        )
         {
             model.ToggleComponentSeparation(item);
             e.Handled = true;
@@ -32,7 +35,10 @@ public partial class GraphEditorTabView : UserControl
 
     private void ToggleKeyFrameClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: GraphEditorTreeItemViewModel item } control && DataContext is GraphEditorTabViewModel model)
+        if (
+            sender is Control { DataContext: GraphEditorTreeItemViewModel item } control
+            && DataContext is GraphEditorTabViewModel model
+        )
         {
             if (!item.CanAnimate.Value && item.CanRemoveAnimation.Value)
                 control.ContextFlyout?.ShowAt(control);
@@ -44,7 +50,10 @@ public partial class GraphEditorTabView : UserControl
 
     private void RemoveAnimationClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: GraphEditorTreeItemViewModel item } && DataContext is GraphEditorTabViewModel model)
+        if (
+            sender is Control { DataContext: GraphEditorTreeItemViewModel item }
+            && DataContext is GraphEditorTabViewModel model
+        )
         {
             model.RemoveAnimation(item);
             e.Handled = true;

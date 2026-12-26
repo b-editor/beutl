@@ -9,7 +9,10 @@ namespace Beutl.Editor.Html;
 // project is opened compares like any other.
 internal sealed partial class HtmlCompositionSync
 {
-    private static readonly JsonSerializerOptions s_readingOptions = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+    private static readonly JsonSerializerOptions s_readingOptions = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
 
     /// <summary>
     /// For elements that have been put back to what the files of the scene hold, with what those files remember of the compositions:
@@ -79,7 +82,8 @@ internal sealed partial class HtmlCompositionSync
             placement.Defaults,
             placement.PageLength?.Flicks,
             placement.PageLayer,
-            placement.Deferred.Count > 0 ? placement.Deferred : null);
+            placement.Deferred.Count > 0 ? placement.Deferred : null
+        );
         JsonNode json = JsonSerializer.SerializeToNode(reading, s_readingOptions)!;
         placement.FirstReading ??= json;
         _scene.SourceParts.Remember(placement.Path, json);
@@ -92,5 +96,6 @@ internal sealed partial class HtmlCompositionSync
         Dictionary<string, JsonElement> Defaults,
         long? PageLength,
         int? PageLayer,
-        Dictionary<Guid, DeferredEdit>? Deferred);
+        Dictionary<Guid, DeferredEdit>? Deferred
+    );
 }

@@ -20,8 +20,14 @@ internal sealed class SettingsSyncTestProcess : IDisposable
     public const string ServerKey = "test";
 
     public SettingsSyncTestProcess(
-        FakeSettingsSyncServer server, string home, string machineName, OSPlatform? platform = null, string? machineId = null,
-        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null, ISettingsSyncPackageSource? packages = null)
+        FakeSettingsSyncServer server,
+        string home,
+        string machineName,
+        OSPlatform? platform = null,
+        string? machineId = null,
+        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null,
+        ISettingsSyncPackageSource? packages = null
+    )
     {
         Server = server;
         Home = home;
@@ -34,7 +40,9 @@ internal sealed class SettingsSyncTestProcess : IDisposable
             Configuration.Save(settings);
 
         Commands = new ContextCommandManager(
-            new ContextCommandSettingsStore(Path.Combine(home, "keymap.json")), new Beutl.Services.NotificationService());
+            new ContextCommandSettingsStore(Path.Combine(home, "keymap.json")),
+            new Beutl.Services.NotificationService()
+        );
         Commands.Register(new SettingsSyncTestCommands());
         Store = new SettingsSyncLocalStore(home, ServerKey);
         Service = new SettingsSyncService(
@@ -51,10 +59,16 @@ internal sealed class SettingsSyncTestProcess : IDisposable
                 return Task.CompletedTask;
             },
             Time,
-            SettingsSyncEnvironmentIdentity.Create(machineName, (platform ?? OSPlatform.Windows).ToString(), home, machineId),
+            SettingsSyncEnvironmentIdentity.Create(
+                machineName,
+                (platform ?? OSPlatform.Windows).ToString(),
+                home,
+                machineId
+            ),
             "1.0.0-test",
             additionalDocuments,
-            packages);
+            packages
+        );
         Service.Start();
     }
 
@@ -88,8 +102,8 @@ internal sealed class SettingsSyncTestProcess : IDisposable
 
     public KeyGesture?[] WindowsGestures => GesturesOn(OSPlatform.Windows);
 
-    public KeyGesture?[] GesturesOn(OSPlatform platform)
-        => [.. Command.KeyGestures.Where(gesture => gesture.Platform == platform).Select(gesture => gesture.KeyGesture)];
+    public KeyGesture?[] GesturesOn(OSPlatform platform) =>
+        [.. Command.KeyGestures.Where(gesture => gesture.Platform == platform).Select(gesture => gesture.KeyGesture)];
 
     public void SignIn(string account) => Accounts.OnNext(new SettingsSyncAccount(account, Server.For(account)));
 
@@ -106,8 +120,9 @@ internal sealed class SettingsSyncTestProcess : IDisposable
     }
 
     // Every Shared setting here, as settings.json writes it.
-    public Dictionary<string, string> SharedValues()
-        => SettingsSyncScopes.All.Where(pair => pair.Value == SettingSyncScope.Shared)
+    public Dictionary<string, string> SharedValues() =>
+        SettingsSyncScopes
+            .All.Where(pair => pair.Value == SettingSyncScope.Shared)
             .ToDictionary(pair => pair.Key, pair => Value(pair.Key)?.ToJsonString() ?? "null");
 
     public void Dispose()

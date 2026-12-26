@@ -99,7 +99,8 @@ public sealed class TitleBarActivityIndicatorTests
 
     [AvaloniaTest]
     public void A_task_that_ends_fades_out_as_it_last_looked(
-        [Values(TitleBarActivities.Update, TitleBarActivities.Output)] TitleBarActivities kind)
+        [Values(TitleBarActivities.Update, TitleBarActivities.Output)] TitleBarActivities kind
+    )
     {
         // Both install or are half exported; then one ends the way the app reports it, clearing that with the activity.
         TitleBarActivityIndicator[] indicators = [CreateIndicator(kind, 0.5), CreateIndicator(kind, 0.5)];
@@ -108,7 +109,13 @@ public sealed class TitleBarActivityIndicatorTests
 
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.AddRange(indicators.Select(Cell));
-        var window = new Window { Width = 64, Height = 32, RequestedThemeVariant = ThemeVariant.Dark, Content = row };
+        var window = new Window
+        {
+            Width = 64,
+            Height = 32,
+            RequestedThemeVariant = ThemeVariant.Dark,
+            Content = row,
+        };
         try
         {
             window.Show();
@@ -126,7 +133,8 @@ public sealed class TitleBarActivityIndicatorTests
             Assert.That(
                 Crop(frame, new PixelRect(0, 0, 32, 32)),
                 Is.EqualTo(Crop(frame, new PixelRect(32, 0, 32, 32))),
-                "the fading task should still show the gear or the lit dots");
+                "the fading task should still show the gear or the lit dots"
+            );
         }
         finally
         {
@@ -174,14 +182,19 @@ public sealed class TitleBarActivityIndicatorTests
             RunTo(indicators, _ => 0.9);
 
             var frame = HeadlessTestHelpers.CaptureFramePixels(window);
-            byte[][] pictures = Enumerable.Range(0, states.Length)
+            byte[][] pictures = Enumerable
+                .Range(0, states.Length)
                 .Select(i => Crop(frame, new PixelRect(i * 32, 0, 32, 32)))
                 .ToArray();
             for (int i = 0; i < pictures.Length; i++)
             {
                 for (int j = i + 1; j < pictures.Length; j++)
                 {
-                    Assert.That(pictures[i], Is.Not.EqualTo(pictures[j]), $"{states[i].Name} and {states[j].Name} look the same");
+                    Assert.That(
+                        pictures[i],
+                        Is.Not.EqualTo(pictures[j]),
+                        $"{states[i].Name} and {states[j].Name} look the same"
+                    );
                 }
             }
         }
@@ -211,7 +224,13 @@ public sealed class TitleBarActivityIndicatorTests
             OutputProgress = progress,
             Accent = Brushes.Blue,
         };
-        var window = new Window { Width = 32, Height = 32, RequestedThemeVariant = ThemeVariant.Dark, Content = Cell(indicator) };
+        var window = new Window
+        {
+            Width = 32,
+            Height = 32,
+            RequestedThemeVariant = ThemeVariant.Dark,
+            Content = Cell(indicator),
+        };
         try
         {
             window.Show();
@@ -235,7 +254,8 @@ public sealed class TitleBarActivityIndicatorTests
     private static int CountLitDots(Window window)
     {
         var (pixels, rowBytes, _) = HeadlessTestHelpers.CaptureFramePixels(window);
-        return Enumerable.Range(0, 16)
+        return Enumerable
+            .Range(0, 16)
             .TakeWhile(i =>
             {
                 int x = (int)((7 + 2.25 + (4.5 * (i % 4))) * 4);
@@ -250,7 +270,14 @@ public sealed class TitleBarActivityIndicatorTests
     // A sheet of moments for eyeballing the animations: a row per state, a column per moment.
     private static void CaptureSheet(string directory, ThemeVariant theme, double scale)
     {
-        (string Name, TitleBarActivities Activities, double? Progress, bool Installing, double Start, double Step)[] rows =
+        (
+            string Name,
+            TitleBarActivities Activities,
+            double? Progress,
+            bool Installing,
+            double Start,
+            double Step
+        )[] rows =
         [
             ("idle", TitleBarActivities.None, null, false, 0.5, 0.2),
             ("startup", TitleBarActivities.Startup, null, false, 0.5, 0.2),
@@ -303,7 +330,10 @@ public sealed class TitleBarActivityIndicatorTests
             RunTo(indicators, i => Math.Min(cells[i].Time, Turn));
             RunTo(indicators, i => cells[i].Time);
             using var frame = window.CaptureRenderedFrame();
-            frame!.Save(Path.Combine(directory, $"titlebar-activity-{theme}-{scale}x.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            frame!.Save(
+                Path.Combine(directory, $"titlebar-activity-{theme}-{scale}x.png"),
+                Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default
+            );
         }
         finally
         {
@@ -320,14 +350,25 @@ public sealed class TitleBarActivityIndicatorTests
             UpdateProgress = progress,
             InstallProgress = progress,
         };
-        indicator.Bind(TitleBarActivityIndicator.AccentProperty, indicator.GetResourceObservable("AccentFillColorDefaultBrush"));
-        indicator.Bind(TitleBarActivityIndicator.AccentLineProperty, indicator.GetResourceObservable("AccentTextFillColorPrimaryBrush"));
+        indicator.Bind(
+            TitleBarActivityIndicator.AccentProperty,
+            indicator.GetResourceObservable("AccentFillColorDefaultBrush")
+        );
+        indicator.Bind(
+            TitleBarActivityIndicator.AccentLineProperty,
+            indicator.GetResourceObservable("AccentTextFillColorPrimaryBrush")
+        );
         return indicator;
     }
 
     private static Border Cell(TitleBarActivityIndicator indicator)
     {
-        return new Border { Width = 32, Height = 32, Child = indicator };
+        return new Border
+        {
+            Width = 32,
+            Height = 32,
+            Child = indicator,
+        };
     }
 
     // Puts every indicator on its own clock and lets a frame draw it.
@@ -344,7 +385,13 @@ public sealed class TitleBarActivityIndicatorTests
         var bytes = new byte[rect.Width * rect.Height * 4];
         for (int y = 0; y < rect.Height; y++)
         {
-            Array.Copy(frame.Pixels, ((rect.Y + y) * frame.RowBytes) + (rect.X * 4), bytes, y * rect.Width * 4, rect.Width * 4);
+            Array.Copy(
+                frame.Pixels,
+                ((rect.Y + y) * frame.RowBytes) + (rect.X * 4),
+                bytes,
+                y * rect.Width * 4,
+                rect.Width * 4
+            );
         }
 
         return bytes;

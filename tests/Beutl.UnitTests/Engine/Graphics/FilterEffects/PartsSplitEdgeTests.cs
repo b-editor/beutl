@@ -66,13 +66,13 @@ public sealed class PartsSplitEdgeTests
             canvas.DrawRect(SKRect.Create(30, 20, 15, 11), paint);
         });
 
-        static TestCaseData Case(string name, int parts, Action<SKCanvas, SKPaint> draw)
-            => new TestCaseData(parts, draw).SetArgDisplayNames(name);
+        static TestCaseData Case(string name, int parts, Action<SKCanvas, SKPaint> draw) =>
+            new TestCaseData(parts, draw).SetArgDisplayNames(name);
     }
 
     [TestCaseSource(nameof(Contents))]
-    public void Parts_keep_every_pixel_on_the_cpu(int parts, Action<SKCanvas, SKPaint> draw)
-        => AssertPartsMakeUpTheContent(parts, draw, static size => new CpuRenderTarget(size));
+    public void Parts_keep_every_pixel_on_the_cpu(int parts, Action<SKCanvas, SKPaint> draw) =>
+        AssertPartsMakeUpTheContent(parts, draw, static size => new CpuRenderTarget(size));
 
     [TestCaseSource(nameof(Contents))]
     public void Parts_keep_every_pixel_on_the_gpu(int parts, Action<SKCanvas, SKPaint> draw)
@@ -82,8 +82,11 @@ public sealed class PartsSplitEdgeTests
     }
 
     private static void AssertPartsMakeUpTheContent(
-        int parts, Action<SKCanvas, SKPaint> draw, Func<PixelSize, RenderTarget> createSource)
-        => RenderThread.Dispatcher.Invoke(() =>
+        int parts,
+        Action<SKCanvas, SKPaint> draw,
+        Func<PixelSize, RenderTarget> createSource
+    ) =>
+        RenderThread.Dispatcher.Invoke(() =>
         {
             var size = new PixelSize(Width, Height);
             using RenderTarget source = createSource(size);
@@ -97,8 +100,13 @@ public sealed class PartsSplitEdgeTests
             using FilterEffect.Resource resource = new PartsSplitEffect().ToResource(CompositionContext.Default);
             context.Apply(resource);
             using var builder = new SKImageFilterBuilder();
-            using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Delivery,
-                RenderRequestPurpose.Auxiliary, drawableBrushMaterializer: null);
+            using var executor = new FilterEffectExecutor(
+                targets,
+                builder,
+                RenderIntent.Delivery,
+                RenderRequestPurpose.Auxiliary,
+                drawableBrushMaterializer: null
+            );
             executor.Apply(context);
             executor.Flush(false);
 
@@ -120,8 +128,12 @@ public sealed class PartsSplitEdgeTests
             {
                 for (int x = 0; x < Width; x++)
                 {
-                    largest = Math.Max(largest, Math.Abs(
-                        ImageMetrics.ReadPixel(expected, x, y).Alpha - ImageMetrics.ReadPixel(actual, x, y).Alpha));
+                    largest = Math.Max(
+                        largest,
+                        Math.Abs(
+                            ImageMetrics.ReadPixel(expected, x, y).Alpha - ImageMetrics.ReadPixel(actual, x, y).Alpha
+                        )
+                    );
                 }
             }
 

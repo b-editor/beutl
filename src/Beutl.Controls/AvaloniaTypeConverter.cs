@@ -27,17 +27,31 @@ public static class AvaloniaTypeConverter
     public static Matrix ToAvaMatrix(this in Graphics.Matrix matrix)
     {
         return new Matrix(
-            matrix.M11, matrix.M12, matrix.M13,
-            matrix.M21, matrix.M22, matrix.M23,
-            matrix.M31, matrix.M32, matrix.M33);
+            matrix.M11,
+            matrix.M12,
+            matrix.M13,
+            matrix.M21,
+            matrix.M22,
+            matrix.M23,
+            matrix.M31,
+            matrix.M32,
+            matrix.M33
+        );
     }
 
     public static Graphics.Matrix ToBtlMatrix(this in Matrix matrix)
     {
         return new Graphics.Matrix(
-            (float)matrix.M11, (float)matrix.M12, (float)matrix.M13,
-            (float)matrix.M21, (float)matrix.M22, (float)matrix.M23,
-            (float)matrix.M31, (float)matrix.M32, (float)matrix.M33);
+            (float)matrix.M11,
+            (float)matrix.M12,
+            (float)matrix.M13,
+            (float)matrix.M21,
+            (float)matrix.M22,
+            (float)matrix.M23,
+            (float)matrix.M31,
+            (float)matrix.M32,
+            (float)matrix.M33
+        );
     }
 
     public static Point ToAvaPoint(this in Graphics.Point point)
@@ -58,7 +72,7 @@ public static class AvaloniaTypeConverter
             BitmapColorType.Rgba8888 => PixelFormats.Rgba8888,
             BitmapColorType.Rgb565 => PixelFormats.Rgb565,
             BitmapColorType.Gray8 => PixelFormats.Gray8,
-            _ => null
+            _ => null,
         };
     }
 
@@ -68,7 +82,7 @@ public static class AvaloniaTypeConverter
         {
             BitmapAlphaType.Premul => AlphaFormat.Premul,
             BitmapAlphaType.Unpremul => AlphaFormat.Unpremul,
-            _ => null
+            _ => null,
         };
     }
 
@@ -93,21 +107,30 @@ public static class AvaloniaTypeConverter
         }
     }
 
-    public static unsafe WriteableBitmap ToAvaWriteableBitmap(this Media.Bitmap bitmap, WriteableBitmap? previous = null)
+    public static unsafe WriteableBitmap ToAvaWriteableBitmap(
+        this Media.Bitmap bitmap,
+        WriteableBitmap? previous = null
+    )
     {
         var pixelFormat = bitmap.ColorType.ToAvaPixelFormat();
         var alphaFormat = bitmap.AlphaType.ToAvaAlphaFormat();
         if (pixelFormat == null || alphaFormat == null)
         {
-            using var converted = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            using var converted = bitmap.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Premul,
+                BitmapColorSpace.Srgb
+            );
             return converted.ToAvaWriteableBitmap(previous);
         }
 
-        if (previous != null &&
-            previous.PixelSize.Width == bitmap.Width &&
-            previous.PixelSize.Height == bitmap.Height &&
-            previous.Format == pixelFormat &&
-            previous.AlphaFormat == alphaFormat)
+        if (
+            previous != null
+            && previous.PixelSize.Width == bitmap.Width
+            && previous.PixelSize.Height == bitmap.Height
+            && previous.Format == pixelFormat
+            && previous.AlphaFormat == alphaFormat
+        )
         {
             using var locked = previous.Lock();
             CopyBitmapToFramebuffer(bitmap, locked);

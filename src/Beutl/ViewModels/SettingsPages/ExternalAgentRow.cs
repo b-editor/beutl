@@ -11,9 +11,17 @@ public sealed class ExternalAgentRow : INotifyPropertyChanged
 {
     private static readonly string[] s_derived =
     [
-        nameof(IsInstalled), nameof(Detail), nameof(StateLabel), nameof(IsUpToDate), nameof(AsksForAction), nameof(IsFolderMissing),
-        nameof(CanInstall), nameof(CanUpdate), nameof(CanReinstall), nameof(CanUninstall),
-        nameof(CanRelocate)
+        nameof(IsInstalled),
+        nameof(Detail),
+        nameof(StateLabel),
+        nameof(IsUpToDate),
+        nameof(AsksForAction),
+        nameof(IsFolderMissing),
+        nameof(CanInstall),
+        nameof(CanUpdate),
+        nameof(CanReinstall),
+        nameof(CanUninstall),
+        nameof(CanRelocate),
     ];
 
     private AgentToolkitInstallationStatus? _status;
@@ -55,9 +63,16 @@ public sealed class ExternalAgentRow : INotifyPropertyChanged
         {
             if (_status is not { } status)
             {
-                var target = AgentToolkitTarget.Resolve(AgentId, AgentInstallScope.Global, "", new AgentToolkitOverrides());
-                return string.Format(SettingsStrings.AiAgents_FoundOnThisComputer,
-                    JoinParts(skills: true, target.SubagentsDirectory is not null, target.CanRegisterMcp));
+                var target = AgentToolkitTarget.Resolve(
+                    AgentId,
+                    AgentInstallScope.Global,
+                    "",
+                    new AgentToolkitOverrides()
+                );
+                return string.Format(
+                    SettingsStrings.AiAgents_FoundOnThisComputer,
+                    JoinParts(skills: true, target.SubagentsDirectory is not null, target.CanRegisterMcp)
+                );
             }
 
             string place = status.Installation is { Scope: AgentInstallScope.Global }
@@ -80,15 +95,16 @@ public sealed class ExternalAgentRow : INotifyPropertyChanged
 
     public bool IsFolderMissing => _status?.State == AgentToolkitInstallationState.FolderMissing;
 
-    public string StateLabel => NeedsAttention
-        ? SettingsStrings.AiAgents_ExternalNeedsAttention
-        : _status?.State switch
-        {
-            AgentToolkitInstallationState.UpToDate => SettingsStrings.AiAgents_ExternalUpToDate,
-            AgentToolkitInstallationState.Outdated => SettingsStrings.AiAgents_ExternalOutdated,
-            AgentToolkitInstallationState.FolderMissing => SettingsStrings.AiAgents_ExternalFolderMissing,
-            _ => "",
-        };
+    public string StateLabel =>
+        NeedsAttention
+            ? SettingsStrings.AiAgents_ExternalNeedsAttention
+            : _status?.State switch
+            {
+                AgentToolkitInstallationState.UpToDate => SettingsStrings.AiAgents_ExternalUpToDate,
+                AgentToolkitInstallationState.Outdated => SettingsStrings.AiAgents_ExternalOutdated,
+                AgentToolkitInstallationState.FolderMissing => SettingsStrings.AiAgents_ExternalFolderMissing,
+                _ => "",
+            };
 
     // What is being done with it now.
     public string Progress => _progress;
@@ -113,19 +129,20 @@ public sealed class ExternalAgentRow : INotifyPropertyChanged
     // A project can have been moved or renamed. The folder of every project is the user's own.
     public bool CanRelocate => IsFolderMissing && _status!.Installation.Scope == AgentInstallScope.Project;
 
-    internal static string GetName(string agentId)
-        => AgentCatalog.Find(agentId)?.DisplayName ?? SettingsStrings.AiAgents_ExternalCustom;
+    internal static string GetName(string agentId) =>
+        AgentCatalog.Find(agentId)?.DisplayName ?? SettingsStrings.AiAgents_ExternalCustom;
 
-    internal static AgentProviderBrand GetBrand(string agentId) => ProviderIdOf(agentId) switch
-    {
-        "claude" => AgentProviderBrand.ClaudeCode,
-        "codex" => AgentProviderBrand.Codex,
-        var id => AgentProviderPresets.Find(id)?.Brand ?? AgentProviderBrand.Acp,
-    };
+    internal static AgentProviderBrand GetBrand(string agentId) =>
+        ProviderIdOf(agentId) switch
+        {
+            "claude" => AgentProviderBrand.ClaudeCode,
+            "codex" => AgentProviderBrand.Codex,
+            var id => AgentProviderPresets.Find(id)?.Brand ?? AgentProviderBrand.Acp,
+        };
 
     // The agent's ID among the providers of the Agent tab, whose CLIs are looked for on this PC.
-    internal static string ProviderIdOf(string agentId)
-        => agentId == "claude-code" ? AgentProviderDescriptor.ClaudeCode.Id : agentId;
+    internal static string ProviderIdOf(string agentId) =>
+        agentId == "claude-code" ? AgentProviderDescriptor.ClaudeCode.Id : agentId;
 
     // What of the installation the file manager can show: its folder of skills or subagents, or else the MCP configuration.
     internal (string Path, bool IsDirectory)? FindPlace()
@@ -148,7 +165,8 @@ public sealed class ExternalAgentRow : INotifyPropertyChanged
         if (AgentId != other.AgentId)
             return false;
 
-        AgentToolkitInstallation? installation = _status?.Installation, otherInstallation = other._status?.Installation;
+        AgentToolkitInstallation? installation = _status?.Installation,
+            otherInstallation = other._status?.Installation;
         return installation is not null && otherInstallation is not null
             ? AgentToolkitInstallationFinder.IsSame(installation, otherInstallation)
             : (installation ?? otherInstallation) is null or { Scope: AgentInstallScope.Global };
@@ -190,13 +208,16 @@ public sealed class ExternalAgentRow : INotifyPropertyChanged
         NotifyAll();
     }
 
-    private static string JoinParts(bool skills, bool subagents, bool mcp)
-        => string.Join(AgentStrings.SceneListSeparator, new[]
-        {
-            skills ? SettingsStrings.AiAgents_Skills : null,
-            subagents ? SettingsStrings.AiAgents_Subagents : null,
-            mcp ? SettingsStrings.AiAgents_Mcp : null,
-        }.OfType<string>());
+    private static string JoinParts(bool skills, bool subagents, bool mcp) =>
+        string.Join(
+            AgentStrings.SceneListSeparator,
+            new[]
+            {
+                skills ? SettingsStrings.AiAgents_Skills : null,
+                subagents ? SettingsStrings.AiAgents_Subagents : null,
+                mcp ? SettingsStrings.AiAgents_Mcp : null,
+            }.OfType<string>()
+        );
 
     private void NotifyAll()
     {
@@ -211,6 +232,6 @@ public sealed class ExternalAgentRow : INotifyPropertyChanged
         Notify(nameof(HasSnippet));
     }
 
-    private void Notify([CallerMemberName] string? name = null)
-        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    private void Notify([CallerMemberName] string? name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

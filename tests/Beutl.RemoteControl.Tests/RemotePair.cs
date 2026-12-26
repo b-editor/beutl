@@ -16,7 +16,8 @@ internal sealed class RemotePair : IAsyncDisposable
         IReadOnlyList<string>? hostCapabilities = null,
         IReadOnlyList<string>? clientCapabilities = null,
         Func<RemoteHostOptions, RemoteHostOptions>? configureHost = null,
-        RemoteIdentity? hostIdentity = null)
+        RemoteIdentity? hostIdentity = null
+    )
     {
         _ownsHostIdentity = hostIdentity is null;
         HostIdentity = hostIdentity ?? RemoteIdentity.Create();
@@ -24,8 +25,10 @@ internal sealed class RemotePair : IAsyncDisposable
         Trusted.Add(ClientIdentity.PublicKey);
         var options = new RemoteHostOptions
         {
-            Trust = key => Trusted.Contains(key) ? RemoteTrust.Trusted
-                : AskForApproval ? RemoteTrust.ApprovalRequired : RemoteTrust.Untrusted,
+            Trust = key =>
+                Trusted.Contains(key) ? RemoteTrust.Trusted
+                : AskForApproval ? RemoteTrust.ApprovalRequired
+                : RemoteTrust.Untrusted,
             Info = new RemotePeerInfo("Beutl", "test"),
             Capabilities = hostCapabilities ?? ["projects", "threads"],
             SessionInitialized = session =>
@@ -60,8 +63,11 @@ internal sealed class RemotePair : IAsyncDisposable
 
     public TaskCompletionSource<CancellationToken> WaitStarted { get; private set; } = NewSource<CancellationToken>();
 
-    public RemoteClient CreateClient(IReadOnlyList<string>? capabilities = null, RemoteIdentity? identity = null,
-        Func<RemoteClientOptions, RemoteClientOptions>? configure = null)
+    public RemoteClient CreateClient(
+        IReadOnlyList<string>? capabilities = null,
+        RemoteIdentity? identity = null,
+        Func<RemoteClientOptions, RemoteClientOptions>? configure = null
+    )
     {
         var options = new RemoteClientOptions
         {
@@ -69,10 +75,15 @@ internal sealed class RemotePair : IAsyncDisposable
             Capabilities = capabilities ?? ["threads", "playback"],
             NotificationHandler = (_, method, parameters) =>
             {
-                if (method == "event") ClientEvents.Enqueue(parameters!.Value.GetProperty("n").GetInt32());
+                if (method == "event")
+                    ClientEvents.Enqueue(parameters!.Value.GetProperty("n").GetInt32());
             },
         };
-        return new RemoteClient(identity ?? ClientIdentity, HostIdentity.PublicKey, configure?.Invoke(options) ?? options);
+        return new RemoteClient(
+            identity ?? ClientIdentity,
+            HostIdentity.PublicKey,
+            configure?.Invoke(options) ?? options
+        );
     }
 
     // Replaces the host, as when the desktop restarts with the same key.
@@ -95,7 +106,8 @@ internal sealed class RemotePair : IAsyncDisposable
     }
 
     public async Task<(RemoteConnection Connection, MemoryTransport Client, MemoryTransport Host)> ConnectAsync(
-        RemoteClient? client = null)
+        RemoteClient? client = null
+    )
     {
         var (clientEnd, hostEnd) = MemoryTransport.CreatePair();
         _transports.Add(clientEnd);
@@ -108,21 +120,28 @@ internal sealed class RemotePair : IAsyncDisposable
         catch
         {
             // Surface the client's error, which says more than the host's.
-            if (connect.IsFaulted) await connect;
+            if (connect.IsFaulted)
+                await connect;
             throw;
         }
         return (await connect, clientEnd, hostEnd);
     }
 
-    private async Task<JsonElement?> HandleAsync(RemoteSession session, string method, JsonElement? parameters,
-        CancellationToken cancellationToken)
+    private async Task<JsonElement?> HandleAsync(
+        RemoteSession session,
+        string method,
+        JsonElement? parameters,
+        CancellationToken cancellationToken
+    )
     {
         switch (method)
         {
             case "echo":
                 return parameters;
             case "repeat":
-                return JsonSerializer.SerializeToElement(new { text = new string('x', parameters!.Value.GetProperty("length").GetInt32()) });
+                return JsonSerializer.SerializeToElement(
+                    new { text = new string('x', parameters!.Value.GetProperty("length").GetInt32()) }
+                );
             case "fail-large":
                 throw new RemoteRpcException(-2, new string('x', RemoteProtocol.MaxMessageBytes));
             case "fail":
@@ -151,12 +170,14 @@ internal sealed class RemotePair : IAsyncDisposable
         {
             await Client.DisposeAsync();
             await Host.DisposeAsync();
-            foreach (var transport in _transports) await transport.DisposeAsync();
+            foreach (var transport in _transports)
+                await transport.DisposeAsync();
         }
         finally
         {
             ClientIdentity.Dispose();
-            if (_ownsHostIdentity) HostIdentity.Dispose();
+            if (_ownsHostIdentity)
+                HostIdentity.Dispose();
         }
     }
 }

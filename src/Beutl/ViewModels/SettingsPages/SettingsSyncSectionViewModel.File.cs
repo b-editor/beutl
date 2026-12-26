@@ -36,13 +36,13 @@ internal sealed partial class SettingsSyncSectionViewModel
     public ReactivePropertySlim<bool> IsFileMessageCaution { get; } = new();
 
     // The name an export suggests for its file.
-    internal static string ExportFileName(DateTimeOffset now)
-        => $"beutl-settings-{now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.json";
+    internal static string ExportFileName(DateTimeOffset now) =>
+        $"beutl-settings-{now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.json";
 
     // Writes what this environment has to the file. The file is opened only once there is something to write, so that
     // an export that fails leaves no empty file behind.
-    public Task ExportAsync(Func<Task<Stream>> openWrite, string fileName)
-        => RunFileActionAsync(async service =>
+    public Task ExportAsync(Func<Task<Stream>> openWrite, string fileName) =>
+        RunFileActionAsync(async service =>
         {
             try
             {
@@ -63,7 +63,8 @@ internal sealed partial class SettingsSyncSectionViewModel
                 {
                     ShowFileMessage(
                         string.Format(SettingsStrings.SettingsSync_Export_Partial, fileName, Names(export.LeftOut)),
-                        caution: true);
+                        caution: true
+                    );
                 }
             }
             catch (Exception ex)
@@ -75,8 +76,8 @@ internal sealed partial class SettingsSyncSectionViewModel
 
     // Reads the file and asks before anything changes. A file that is refused is answered at once and asks nothing:
     // everything that can refuse it is decided here.
-    public Task RequestImportAsync(Func<Task<Stream>> openRead, string fileName)
-        => RunFileActionAsync(async service =>
+    public Task RequestImportAsync(Func<Task<Stream>> openRead, string fileName) =>
+        RunFileActionAsync(async service =>
         {
             try
             {
@@ -115,27 +116,30 @@ internal sealed partial class SettingsSyncSectionViewModel
             return;
 
         (SettingsSyncFileImport import, string fileName) = pending;
-        await RunFileActionAsync(async service =>
-        {
-            try
+        await RunFileActionAsync(
+            async service =>
             {
-                SettingsSyncFileImportResult result = await service.ImportAsync(import);
-                bool partial = result.Failed.Count > 0;
-                string message = partial
-                    ? string.Format(SettingsStrings.SettingsSync_Import_Partial, fileName, Names(result.Failed))
-                    : string.Format(SettingsStrings.SettingsSync_Import_Done, fileName);
-                // The app keeps the language it started in. Nothing to restart for when the file's is that one.
-                if (result.UICulture is { } culture && !culture.Equals(CultureInfo.CurrentUICulture))
-                    message += Environment.NewLine + SettingsStrings.SettingsSync_Import_LanguageChanged;
+                try
+                {
+                    SettingsSyncFileImportResult result = await service.ImportAsync(import);
+                    bool partial = result.Failed.Count > 0;
+                    string message = partial
+                        ? string.Format(SettingsStrings.SettingsSync_Import_Partial, fileName, Names(result.Failed))
+                        : string.Format(SettingsStrings.SettingsSync_Import_Done, fileName);
+                    // The app keeps the language it started in. Nothing to restart for when the file's is that one.
+                    if (result.UICulture is { } culture && !culture.Equals(CultureInfo.CurrentUICulture))
+                        message += Environment.NewLine + SettingsStrings.SettingsSync_Import_LanguageChanged;
 
-                ShowFileMessage(message, caution: partial);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Could not import the settings from a file.");
-                ShowFileMessage(string.Format(SettingsStrings.SettingsSync_Import_Failed, fileName), caution: true);
-            }
-        }, keepConfirmation: true);
+                    ShowFileMessage(message, caution: partial);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Could not import the settings from a file.");
+                    ShowFileMessage(string.Format(SettingsStrings.SettingsSync_Import_Failed, fileName), caution: true);
+                }
+            },
+            keepConfirmation: true
+        );
         CancelImport();
     }
 
@@ -159,8 +163,12 @@ internal sealed partial class SettingsSyncSectionViewModel
                 : SettingsStrings.SettingsSync_Import_OtherEnvironment,
         ];
         if (!import.Context.IsSameOs && import.Documents.Contains(SettingsSyncKeymapDocument.DocumentName))
-            lines.Add(string.Format(
-                SettingsStrings.SettingsSync_Import_OtherOs, SettingsSyncEnvironmentIdentity.OsDisplayName(import.Header.Os)));
+            lines.Add(
+                string.Format(
+                    SettingsStrings.SettingsSync_Import_OtherOs,
+                    SettingsSyncEnvironmentIdentity.OsDisplayName(import.Header.Os)
+                )
+            );
 
         if (syncOn)
             lines.Add(SettingsStrings.SettingsSync_Import_SyncOn);
@@ -168,8 +176,8 @@ internal sealed partial class SettingsSyncSectionViewModel
         return string.Join(Environment.NewLine, lines);
     }
 
-    internal static string DescribeRefusal(SettingsSyncFileError error, string fileName)
-        => string.Format(
+    internal static string DescribeRefusal(SettingsSyncFileError error, string fileName) =>
+        string.Format(
             error switch
             {
                 SettingsSyncFileError.NewerFormat => SettingsStrings.SettingsSync_Import_NewerFormat,
@@ -177,7 +185,8 @@ internal sealed partial class SettingsSyncSectionViewModel
                 SettingsSyncFileError.TooLarge => SettingsStrings.SettingsSync_Import_TooLarge,
                 _ => SettingsStrings.SettingsSync_Import_NotSettingsFile,
             },
-            fileName);
+            fileName
+        );
 
     private static string Names(IReadOnlyList<string> documents) => string.Join(", ", documents.Select(CategoryName));
 

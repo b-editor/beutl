@@ -1,6 +1,5 @@
 ﻿using System.Buffers.Binary;
 using System.Text;
-
 using Beutl.Embedding.MediaFoundation.Decoding;
 
 namespace Beutl.Extensions.MediaFoundation.Tests;
@@ -17,16 +16,16 @@ public class MFVideoTimeOriginTests
     }
 
     [Test]
-    public void NoVideoEdit_PreservesTheFirstVideoTimestamp()
-        => Assert.That(Read(Mp4(Track(null)), 2_000_000), Is.EqualTo(2_000_000));
+    public void NoVideoEdit_PreservesTheFirstVideoTimestamp() =>
+        Assert.That(Read(Mp4(Track(null)), 2_000_000), Is.EqualTo(2_000_000));
 
     [Test]
-    public void PartialTrim_AddsOnlyTheRemainingGap()
-        => Assert.That(Read(Mp4(Track(new[] { 100L })), 2_000_000), Is.EqualTo(1_000_000));
+    public void PartialTrim_AddsOnlyTheRemainingGap() =>
+        Assert.That(Read(Mp4(Track(new[] { 100L })), 2_000_000), Is.EqualTo(1_000_000));
 
     [Test]
-    public void EmptyEditBeforeMedia_UsesTheMediaTrim()
-        => Assert.That(Read(Mp4(Track(new[] { -1L, 200L })), 2_000_000), Is.Zero);
+    public void EmptyEditBeforeMedia_UsesTheMediaTrim() =>
+        Assert.That(Read(Mp4(Track(new[] { -1L, 200L })), 2_000_000), Is.Zero);
 
     [TestCase(0, 0L, 0L, 5_000_000L)]
     [TestCase(0, 0L, 5_000_000L, 0L)]
@@ -36,13 +35,21 @@ public class MFVideoTimeOriginTests
     [TestCase(0, 200L, 2_000_000L, 5_000_000L)]
     [TestCase(0, 200L, 7_000_000L, 0L)]
     public void LeadingEmptyEdit_ReportsTheVideoStartAndOmittedDelay(
-        int version, long mediaStart, long firstTimestamp, long expectedOmittedDelay)
+        int version,
+        long mediaStart,
+        long firstTimestamp,
+        long expectedOmittedDelay
+    )
     {
         byte[] movieHeader = Box("mvhd", UInt32((uint)version << 24), new byte[version == 1 ? 16 : 8], UInt32(8000));
         byte[] file = Mp4(movieHeader, Track(new[] { -1L, mediaStart }, version: version));
 
         using var stream = new MemoryStream(file);
-        long firstVideoTime = MFVideoTimeOrigin.GetFirstVideoTime(stream, firstTimestamp, out long omittedEmptyEditDelay);
+        long firstVideoTime = MFVideoTimeOrigin.GetFirstVideoTime(
+            stream,
+            firstTimestamp,
+            out long omittedEmptyEditDelay
+        );
         Assert.That(firstVideoTime, Is.EqualTo(5_000_000));
         Assert.That(omittedEmptyEditDelay, Is.EqualTo(expectedOmittedDelay));
     }
@@ -57,8 +64,11 @@ public class MFVideoTimeOriginTests
     [Test]
     public void AudioAndDisabledVideoTracks_DoNotOverrideTheSelectedVideo()
     {
-        byte[] file = Mp4(Track(new[] { 0L }, handler: "soun"),
-            Track(new[] { 0L }, enabled: false), Track(new[] { 200L }));
+        byte[] file = Mp4(
+            Track(new[] { 0L }, handler: "soun"),
+            Track(new[] { 0L }, enabled: false),
+            Track(new[] { 200L })
+        );
         Assert.That(Read(file, 2_000_000), Is.Zero);
     }
 
@@ -74,14 +84,17 @@ public class MFVideoTimeOriginTests
 
     [TestCase(0)]
     [TestCase(1)]
-    public void EmptyEditAfterMedia_RejectsTheNonlinearTimeline(int version)
-        => Assert.That(Read(Mp4(Track(new[] { -1L, 100L, -1L }, version: version)), 2_000_000), Is.Zero);
+    public void EmptyEditAfterMedia_RejectsTheNonlinearTimeline(int version) =>
+        Assert.That(Read(Mp4(Track(new[] { -1L, 100L, -1L }, version: version)), 2_000_000), Is.Zero);
 
     [Test]
     public void LargeMediaPayload_IsSkippedAndExtendedSizeMetadataIsRead()
     {
-        byte[] file = Join(Box("ftyp", "isom"u8.ToArray()), Box("mdat", new byte[1024 * 1024]),
-            ExtendedBox("moov", Track(new[] { 200L })));
+        byte[] file = Join(
+            Box("ftyp", "isom"u8.ToArray()),
+            Box("mdat", new byte[1024 * 1024]),
+            ExtendedBox("moov", Track(new[] { 200L }))
+        );
         Assert.That(Read(file, 2_000_000), Is.Zero);
     }
 
@@ -96,16 +109,16 @@ public class MFVideoTimeOriginTests
 
     [TestCase(0)]
     [TestCase(-1)]
-    public void NonpositiveFirstTimestamp_DoesNotShiftAudio(long timestamp)
-        => Assert.That(Read(Mp4(Track(null)), timestamp), Is.Zero);
+    public void NonpositiveFirstTimestamp_DoesNotShiftAudio(long timestamp) =>
+        Assert.That(Read(Mp4(Track(null)), timestamp), Is.Zero);
 
     [Test]
-    public void OtherContainer_PreservesItsNativeTimeOrigin()
-        => Assert.That(Read("RIFF\0\0\0\0WAVE"u8.ToArray(), 2_000_000), Is.EqualTo(2_000_000));
+    public void OtherContainer_PreservesItsNativeTimeOrigin() =>
+        Assert.That(Read("RIFF\0\0\0\0WAVE"u8.ToArray(), 2_000_000), Is.EqualTo(2_000_000));
 
     [TestCaseSource(nameof(UnsupportedMetadata))]
-    public void InvalidOrNonlinearEdits_DoNotApplyAnUnconditionalVideoGap(byte[] file)
-        => Assert.That(Read(file, 2_000_000), Is.Zero);
+    public void InvalidOrNonlinearEdits_DoNotApplyAnUnconditionalVideoGap(byte[] file) =>
+        Assert.That(Read(file, 2_000_000), Is.Zero);
 
     private static IEnumerable<TestCaseData> UnsupportedMetadata()
     {
@@ -117,7 +130,9 @@ public class MFVideoTimeOriginTests
         yield return new TestCaseData(Mp4(Track(new[] { 200L }, scale: 0))).SetName("ZeroTimescale");
         yield return new TestCaseData(Mp4(Track(new[] { 200L }, version: 2))).SetName("UnknownVersion");
         yield return new TestCaseData(Mp4(Track(new[] { 200L }, count: uint.MaxValue))).SetName("OversizedEditCount");
-        yield return new TestCaseData(Mp4(Track(new[] { long.MaxValue }, scale: 1, version: 1))).SetName("TimeOverflow");
+        yield return new TestCaseData(Mp4(Track(new[] { long.MaxValue }, scale: 1, version: 1))).SetName(
+            "TimeOverflow"
+        );
         yield return new TestCaseData(Box("ftyp", "isom"u8.ToArray())).SetName("MissingMovie");
 
         byte[] truncated = Mp4(Track(new[] { 200L }));
@@ -136,11 +151,18 @@ public class MFVideoTimeOriginTests
         return MFVideoTimeOrigin.GetFirstVideoTime(stream, timestamp, out _);
     }
 
-    private static byte[] Mp4(params byte[][] movieBoxes)
-        => Join(Box("ftyp", "isom"u8.ToArray()), Box("moov", movieBoxes));
+    private static byte[] Mp4(params byte[][] movieBoxes) =>
+        Join(Box("ftyp", "isom"u8.ToArray()), Box("moov", movieBoxes));
 
-    private static byte[] Track(long[]? edits, uint scale = 1000, int version = 0,
-        string handler = "vide", bool enabled = true, uint rate = 0x10000, uint? count = null)
+    private static byte[] Track(
+        long[]? edits,
+        uint scale = 1000,
+        int version = 0,
+        string handler = "vide",
+        bool enabled = true,
+        uint rate = 0x10000,
+        uint? count = null
+    )
     {
         byte[] mdhd = Box("mdhd", UInt32((uint)version << 24), new byte[version == 1 ? 16 : 8], UInt32(scale));
         byte[] mdia = Box("mdia", mdhd, Box("hdlr", new byte[8], Encoding.ASCII.GetBytes(handler)));

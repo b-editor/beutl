@@ -13,7 +13,10 @@ public class WindowsInstallerScriptTests
         Assert.Multiple(() =>
         {
             Assert.That(installer, Does.Contain("#define MyAppAssocExt \".bep\""));
-            Assert.That(installer, Does.Contain("\\SupportedTypes\"; ValueType: string; ValueName: \"{#MyAppAssocExt}\""));
+            Assert.That(
+                installer,
+                Does.Contain("\\SupportedTypes\"; ValueType: string; ValueName: \"{#MyAppAssocExt}\"")
+            );
             // .myp is the Inno Setup wizard's sample extension.
             Assert.That(installer, Does.Not.Contain(".myp"));
         });

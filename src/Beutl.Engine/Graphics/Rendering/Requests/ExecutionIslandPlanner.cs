@@ -12,22 +12,21 @@ internal sealed class ExecutionIslandPlanner
 {
     internal static bool HasCompatibleMergeScale(
         RenderFragmentReference predecessor,
-        RenderFragmentReference successor)
-        => predecessor.EffectiveScale.IsUnbounded
-           || predecessor.EffectiveScale == successor.EffectiveScale;
+        RenderFragmentReference successor
+    ) => predecessor.EffectiveScale.IsUnbounded || predecessor.EffectiveScale == successor.EffectiveScale;
 
     internal static bool HasCompatibleOpacityFusionMetadata(
         RenderFragmentReference input,
-        RenderFragmentReference opacity)
-        => input.Bounds == opacity.Bounds
-           && input.EffectiveScale == opacity.EffectiveScale;
+        RenderFragmentReference opacity
+    ) => input.Bounds == opacity.Bounds && input.EffectiveScale == opacity.EffectiveScale;
 
     public ExecutionIslandPlan Plan(
         RecordedRenderGraph graph,
         ImmutableArray<RenderFragmentReference> roots,
         RenderCacheResolution cacheResolution,
         FusionMode fusionMode,
-        SkslBackendBudget budget)
+        SkslBackendBudget budget
+    )
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(cacheResolution);
@@ -39,20 +38,19 @@ internal sealed class ExecutionIslandPlanner
 
         RenderFragmentReference[] references = GetOrderedReferences(graph, roots, cacheResolution);
 
-        Dictionary<RenderFragmentReference, int> consumerCounts = CountConsumers(
-            references,
-            roots,
-            cacheResolution);
+        Dictionary<RenderFragmentReference, int> consumerCounts = CountConsumers(references, roots, cacheResolution);
         Dictionary<RenderFragmentReference, StageCandidate> stageCandidates = ClassifyStageCandidates(
             references,
             cacheResolution,
-            fusionMode);
+            fusionMode
+        );
 
         Dictionary<RenderFragmentReference, RenderFragmentReference> successors = BuildMergeableSuccessors(
             references,
             stageCandidates,
             consumerCounts,
-            cacheResolution);
+            cacheResolution
+        );
         var stages = new StageGraph(stageCandidates, successors, InvertSuccessors(successors));
 
         var drafts = new List<IslandDraft>();
@@ -61,29 +59,30 @@ internal sealed class ExecutionIslandPlanner
             stages,
             fusionMode,
             budget,
-            drafts);
-        AddStandaloneIslandDrafts(
-            references,
-            compiledFragments,
-            cacheResolution,
-            drafts);
+            drafts
+        );
+        AddStandaloneIslandDrafts(references, compiledFragments, cacheResolution, drafts);
         return AssemblePlan(graph, drafts);
     }
 
     private static Dictionary<RenderFragmentReference, StageCandidate> ClassifyStageCandidates(
         RenderFragmentReference[] references,
         RenderCacheResolution cacheResolution,
-        FusionMode fusionMode)
+        FusionMode fusionMode
+    )
     {
         var stageCandidates = new Dictionary<RenderFragmentReference, StageCandidate>(
-            ReferenceEqualityComparer.Instance);
+            ReferenceEqualityComparer.Instance
+        );
         foreach (RenderFragmentReference reference in references)
         {
             if (cacheResolution.HasHitProducer(GetId(reference)))
                 continue;
 
-            if (TryCreateStage(reference, out StageCandidate stage)
-                && !(fusionMode == FusionMode.Disabled && stage.IsWholeSourceHeadOnly))
+            if (
+                TryCreateStage(reference, out StageCandidate stage)
+                && !(fusionMode == FusionMode.Disabled && stage.IsWholeSourceHeadOnly)
+            )
             {
                 stageCandidates.Add(reference, stage);
             }
@@ -93,10 +92,12 @@ internal sealed class ExecutionIslandPlanner
     }
 
     private static Dictionary<RenderFragmentReference, RenderFragmentReference> InvertSuccessors(
-        Dictionary<RenderFragmentReference, RenderFragmentReference> successors)
+        Dictionary<RenderFragmentReference, RenderFragmentReference> successors
+    )
     {
         var predecessors = new Dictionary<RenderFragmentReference, RenderFragmentReference>(
-            ReferenceEqualityComparer.Instance);
+            ReferenceEqualityComparer.Instance
+        );
         foreach ((RenderFragmentReference predecessor, RenderFragmentReference successor) in successors)
             predecessors.Add(successor, predecessor);
         return predecessors;
@@ -107,25 +108,24 @@ internal sealed class ExecutionIslandPlanner
         StageGraph stages,
         FusionMode fusionMode,
         SkslBackendBudget budget,
-        List<IslandDraft> drafts)
+        List<IslandDraft> drafts
+    )
     {
         var compiledFragments = new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
         var visitedStages = new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
 
         foreach (RenderFragmentReference reference in references)
         {
-            if (!stages.Candidates.ContainsKey(reference)
+            if (
+                !stages.Candidates.ContainsKey(reference)
                 || stages.Predecessors.ContainsKey(reference)
-                || visitedStages.Contains(reference))
+                || visitedStages.Contains(reference)
+            )
             {
                 continue;
             }
 
-            List<StageCandidate> chain = BuildChain(
-                reference,
-                stages.Candidates,
-                stages.Successors,
-                visitedStages);
+            List<StageCandidate> chain = BuildChain(reference, stages.Candidates, stages.Successors, visitedStages);
             if (!chain.Any(static item => item.Fragment.Kind == RenderFragmentKind.Shader))
                 continue;
 
@@ -136,7 +136,9 @@ internal sealed class ExecutionIslandPlanner
                     continue;
 
                 ImmutableArray<int> stageFragmentIndices =
-                [.. group.Stages.Select(static item => GetFragmentIndex(item.Fragment))];
+                [
+                    .. group.Stages.Select(static item => GetFragmentIndex(item.Fragment)),
+                ];
                 if (group.Stages[0].Description.Kind == ShaderDescriptionKind.WholeSource)
                 {
                     RenderFragmentReference head = group.Stages[0].Fragment;
@@ -144,13 +146,11 @@ internal sealed class ExecutionIslandPlanner
                     if (output.Bounds != head.Bounds || output.EffectiveScale != head.EffectiveScale)
                     {
                         throw new InvalidOperationException(
-                            "A WholeSource-headed run must preserve the head stage's output bounds and effective scale.");
+                            "A WholeSource-headed run must preserve the head stage's output bounds and effective scale."
+                        );
                     }
                 }
-                drafts.Add(new IslandDraft(
-                    GetId(group.Stages[0].Fragment).Value,
-                    stageFragmentIndices,
-                    group.Program));
+                drafts.Add(new IslandDraft(GetId(group.Stages[0].Fragment).Value, stageFragmentIndices, group.Program));
                 foreach (StageCandidate stage in group.Stages)
                     compiledFragments.Add(stage.Fragment);
             }
@@ -163,27 +163,25 @@ internal sealed class ExecutionIslandPlanner
         RenderFragmentReference[] references,
         HashSet<RenderFragmentReference> compiledFragments,
         RenderCacheResolution cacheResolution,
-        List<IslandDraft> drafts)
+        List<IslandDraft> drafts
+    )
     {
         foreach (RenderFragmentReference reference in references)
         {
-            if (compiledFragments.Contains(reference)
+            if (
+                compiledFragments.Contains(reference)
                 || cacheResolution.HasHitProducer(GetId(reference))
-                || reference.Kind is RenderFragmentKind.ContributeValues or RenderFragmentKind.MaterializedInput)
+                || reference.Kind is RenderFragmentKind.ContributeValues or RenderFragmentKind.MaterializedInput
+            )
             {
                 continue;
             }
 
-            drafts.Add(new IslandDraft(
-                GetId(reference).Value,
-                [GetFragmentIndex(reference)],
-                Program: null));
+            drafts.Add(new IslandDraft(GetId(reference).Value, [GetFragmentIndex(reference)], Program: null));
         }
     }
 
-    private static ExecutionIslandPlan AssemblePlan(
-        RecordedRenderGraph graph,
-        List<IslandDraft> drafts)
+    private static ExecutionIslandPlan AssemblePlan(RecordedRenderGraph graph, List<IslandDraft> drafts)
     {
         IslandDraft[] orderedDrafts = [.. drafts.OrderBy(static item => item.AuthoredOrder)];
         var islands = ImmutableArray.CreateBuilder<ExecutionIsland>(orderedDrafts.Length);
@@ -194,10 +192,7 @@ internal sealed class ExecutionIslandPlanner
                 ? new CompiledShaderRun(draft.FragmentIndices, draft.Program)
                 : null;
 
-            islands.Add(new ExecutionIsland(
-                index,
-                draft.FragmentIndices,
-                run));
+            islands.Add(new ExecutionIsland(index, draft.FragmentIndices, run));
         }
 
         return new ExecutionIslandPlan(graph.Fragments.Length, islands.MoveToImmutable());
@@ -206,28 +201,28 @@ internal sealed class ExecutionIslandPlanner
     private static RenderFragmentReference[] GetOrderedReferences(
         RecordedRenderGraph graph,
         ImmutableArray<RenderFragmentReference> roots,
-        RenderCacheResolution cacheResolution)
+        RenderCacheResolution cacheResolution
+    )
     {
         foreach (RenderFragmentReference root in roots)
         {
-            if (root.Id is not { } id
+            if (
+                root.Id is not { } id
                 || id.RequestId != graph.RequestId
                 || id.Value <= 0
                 || id.Value > graph.Fragments.Length
-                || !ReferenceEquals(graph.Fragments[checked((int)id.Value - 1)], root))
+                || !ReferenceEquals(graph.Fragments[checked((int)id.Value - 1)], root)
+            )
             {
                 throw new ArgumentException("A publication root is not part of the recorded graph.", nameof(roots));
             }
         }
 
-        var reachable = new HashSet<RenderFragmentReference>(
-            roots,
-            ReferenceEqualityComparer.Instance);
+        var reachable = new HashSet<RenderFragmentReference>(roots, ReferenceEqualityComparer.Instance);
         int reachableCount = 0;
         for (int index = graph.Fragments.Length - 1; index >= 0; index--)
         {
-            RenderFragmentReference reference = graph.GetFragment(
-                new RenderFragmentId(graph.RequestId, index + 1L));
+            RenderFragmentReference reference = graph.GetFragment(new RenderFragmentId(graph.RequestId, index + 1L));
             if (!reachable.Contains(reference))
                 continue;
             reachableCount++;
@@ -251,7 +246,8 @@ internal sealed class ExecutionIslandPlanner
     private static Dictionary<RenderFragmentReference, int> CountConsumers(
         IReadOnlyList<RenderFragmentReference> references,
         ImmutableArray<RenderFragmentReference> roots,
-        RenderCacheResolution cacheResolution)
+        RenderCacheResolution cacheResolution
+    )
     {
         var result = new Dictionary<RenderFragmentReference, int>(ReferenceEqualityComparer.Instance);
         foreach (RenderFragmentReference reference in references)
@@ -266,7 +262,8 @@ internal sealed class ExecutionIslandPlanner
                 if (!result.TryGetValue(input, out int count))
                 {
                     throw new InvalidOperationException(
-                        "An execution-planner input is not part of the recorded request graph.");
+                        "An execution-planner input is not part of the recorded request graph."
+                    );
                 }
                 result[input] = checked(count + 1);
             }
@@ -281,15 +278,19 @@ internal sealed class ExecutionIslandPlanner
         IReadOnlyList<RenderFragmentReference> references,
         IReadOnlyDictionary<RenderFragmentReference, StageCandidate> stages,
         IReadOnlyDictionary<RenderFragmentReference, int> consumerCounts,
-        RenderCacheResolution cacheResolution)
+        RenderCacheResolution cacheResolution
+    )
     {
         var candidates = new Dictionary<RenderFragmentReference, List<RenderFragmentReference>>(
-            ReferenceEqualityComparer.Instance);
+            ReferenceEqualityComparer.Instance
+        );
         foreach (RenderFragmentReference current in references)
         {
-            if (!stages.TryGetValue(current, out StageCandidate currentStage)
+            if (
+                !stages.TryGetValue(current, out StageCandidate currentStage)
                 || currentStage.IsWholeSourceHeadOnly
-                || current.Inputs.Length != 1)
+                || current.Inputs.Length != 1
+            )
                 continue;
 
             RenderFragmentReference input = current.Inputs[0];
@@ -305,13 +306,16 @@ internal sealed class ExecutionIslandPlanner
         }
 
         var result = new Dictionary<RenderFragmentReference, RenderFragmentReference>(
-            ReferenceEqualityComparer.Instance);
+            ReferenceEqualityComparer.Instance
+        );
         foreach ((RenderFragmentReference predecessor, List<RenderFragmentReference> values) in candidates)
         {
-            if (values.Count != 1
+            if (
+                values.Count != 1
                 || consumerCounts[predecessor] != 1
                 || cacheResolution.HasMissCaptureProducer(GetId(predecessor))
-                || !HasCompatibleMergeScale(predecessor, values[0]))
+                || !HasCompatibleMergeScale(predecessor, values[0])
+            )
             {
                 continue;
             }
@@ -325,7 +329,8 @@ internal sealed class ExecutionIslandPlanner
         RenderFragmentReference first,
         IReadOnlyDictionary<RenderFragmentReference, StageCandidate> stages,
         IReadOnlyDictionary<RenderFragmentReference, RenderFragmentReference> successors,
-        ISet<RenderFragmentReference> visited)
+        ISet<RenderFragmentReference> visited
+    )
     {
         var result = new List<StageCandidate>();
         RenderFragmentReference? current = first;
@@ -341,7 +346,8 @@ internal sealed class ExecutionIslandPlanner
     private static IReadOnlyList<ProgramGroup> BuildProgramGroups(
         IReadOnlyList<StageCandidate> chain,
         FusionMode fusionMode,
-        SkslBackendBudget budget)
+        SkslBackendBudget budget
+    )
     {
         if (fusionMode == FusionMode.Disabled)
         {
@@ -356,7 +362,8 @@ internal sealed class ExecutionIslandPlanner
 
         IReadOnlyList<SkslMergedProgram> programs = SkslSnippetMerger.MergeAndSplit(
             chain.SelectToArray(static item => item.Description),
-            budget);
+            budget
+        );
         var result = new List<ProgramGroup>(programs.Count);
         foreach (SkslMergedProgram program in programs)
         {
@@ -368,9 +375,7 @@ internal sealed class ExecutionIslandPlanner
         return result;
     }
 
-    private static bool TryCreateStage(
-        RenderFragmentReference fragment,
-        out StageCandidate stage)
+    private static bool TryCreateStage(RenderFragmentReference fragment, out StageCandidate stage)
     {
         stage = default;
         if (fragment.Kind is not (RenderFragmentKind.Shader or RenderFragmentKind.Opacity))
@@ -381,15 +386,16 @@ internal sealed class ExecutionIslandPlanner
         bool isOptionalStage =
             fragment.ValueCardinality.Equals(RenderValueCardinality.ZeroOrOne)
             && input.ValueCardinality.Equals(RenderValueCardinality.ZeroOrOne);
-        if (!fragment.ValueCardinality.Equals(RenderValueCardinality.Single)
-            && !isOptionalStage)
+        if (!fragment.ValueCardinality.Equals(RenderValueCardinality.Single) && !isOptionalStage)
         {
             return false;
         }
-        if (!fragment.CanBeUsedAsValueInput
+        if (
+            !fragment.CanBeUsedAsValueInput
             || !input.CanBeUsedAsValueInput
             || fragment.HasTargetEffects != input.HasTargetEffects
-            || fragment.HasOpaqueExternalWork != input.HasOpaqueExternalWork)
+            || fragment.HasOpaqueExternalWork != input.HasOpaqueExternalWork
+        )
         {
             return false;
         }
@@ -405,10 +411,12 @@ internal sealed class ExecutionIslandPlanner
         else
         {
             var payload = (OpacityRenderFragmentPayload?)fragment.Payload;
-            if (payload is null
+            if (
+                payload is null
                 || payload.Opacity < 0
                 || payload.Opacity > 1
-                || !HasCompatibleOpacityFusionMetadata(input, fragment))
+                || !HasCompatibleOpacityFusionMetadata(input, fragment)
+            )
             {
                 return false;
             }
@@ -419,19 +427,14 @@ internal sealed class ExecutionIslandPlanner
         return true;
     }
 
-    private static RenderFragmentId GetId(RenderFragmentReference reference)
-        => reference.Id
-           ?? throw new InvalidOperationException("An execution-planner fragment is not committed.");
+    private static RenderFragmentId GetId(RenderFragmentReference reference) =>
+        reference.Id ?? throw new InvalidOperationException("An execution-planner fragment is not committed.");
 
-    private static int GetFragmentIndex(RenderFragmentReference reference)
-        => GetFragmentIndex(GetId(reference));
+    private static int GetFragmentIndex(RenderFragmentReference reference) => GetFragmentIndex(GetId(reference));
 
-    private static int GetFragmentIndex(RenderFragmentId id)
-        => checked((int)id.Value - 1);
+    private static int GetFragmentIndex(RenderFragmentId id) => checked((int)id.Value - 1);
 
-    private readonly record struct StageCandidate(
-        RenderFragmentReference Fragment,
-        ShaderDescription Description)
+    private readonly record struct StageCandidate(RenderFragmentReference Fragment, ShaderDescription Description)
     {
         public bool IsWholeSourceHeadOnly => Description.Kind == ShaderDescriptionKind.WholeSource;
     }
@@ -440,14 +443,14 @@ internal sealed class ExecutionIslandPlanner
     private readonly record struct StageGraph(
         Dictionary<RenderFragmentReference, StageCandidate> Candidates,
         Dictionary<RenderFragmentReference, RenderFragmentReference> Successors,
-        Dictionary<RenderFragmentReference, RenderFragmentReference> Predecessors);
+        Dictionary<RenderFragmentReference, RenderFragmentReference> Predecessors
+    );
 
-    private readonly record struct ProgramGroup(
-        IReadOnlyList<StageCandidate> Stages,
-        SkslMergedProgram Program);
+    private readonly record struct ProgramGroup(IReadOnlyList<StageCandidate> Stages, SkslMergedProgram Program);
 
     private readonly record struct IslandDraft(
         long AuthoredOrder,
         ImmutableArray<int> FragmentIndices,
-        SkslMergedProgram? Program);
+        SkslMergedProgram? Program
+    );
 }

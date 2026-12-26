@@ -11,7 +11,7 @@ internal enum PreviewTool
     Hand,
     Crop,
     Camera3D,
-    Note
+    Note,
 }
 
 public partial class PlayerViewModel
@@ -29,7 +29,8 @@ public partial class PlayerViewModel
     private void InitializeNoteTool()
     {
         var session = EditViewModel.GetRequiredService<AgentReviewSession>();
-        IsNoteMode.CombineLatest(IsFrameOnlyView, static (isOn, frameOnly) => isOn && !frameOnly)
+        IsNoteMode
+            .CombineLatest(IsFrameOnlyView, static (isOn, frameOnly) => isOn && !frameOnly)
             .Subscribe(isMarking => session.IsMarking.Value = isMarking)
             .DisposeWith(_disposables);
     }
@@ -54,14 +55,15 @@ public partial class PlayerViewModel
             (_, true, _, _) => PreviewTool.Crop,
             (_, _, true, _) => PreviewTool.Camera3D,
             (_, _, _, true) => PreviewTool.Note,
-            _ => PreviewTool.Move
+            _ => PreviewTool.Move,
         };
         ApplyPreviewTool(PreviewTool.Hand);
     }
 
     internal void EndTemporaryHand()
     {
-        if (_toolAfterTemporaryHand is not { } tool) return;
+        if (_toolAfterTemporaryHand is not { } tool)
+            return;
 
         _toolAfterTemporaryHand = null;
         ApplyPreviewTool(tool);

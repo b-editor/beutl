@@ -97,7 +97,13 @@ internal sealed partial class AgentComposerView : UserControl
     {
         if (e.PropertyName is nameof(AgentTabViewModel.IncludeSceneContext) or null or "")
             UpdatePermissionCompact();
-        if (e.PropertyName is nameof(AgentTabViewModel.CanManage) or nameof(AgentTabViewModel.ShowComposer) or null or "")
+        if (
+            e.PropertyName
+            is nameof(AgentTabViewModel.CanManage)
+                or nameof(AgentTabViewModel.ShowComposer)
+                or null
+                or ""
+        )
         {
             if (_viewModel is not { CanManage: true, ShowComposer: true })
                 ComposerCard.Classes.Set("dragover", false);
@@ -117,9 +123,10 @@ internal sealed partial class AgentComposerView : UserControl
     private void UpdatePermissionCompact()
     {
         double width = ComposerCard.Bounds.Width;
-        double threshold = (DataContext as AgentTabViewModel)?.IncludeSceneContext == true
-            ? CompactPermissionThresholdWithScene
-            : CompactPermissionThreshold;
+        double threshold =
+            (DataContext as AgentTabViewModel)?.IncludeSceneContext == true
+                ? CompactPermissionThresholdWithScene
+                : CompactPermissionThreshold;
         PermissionPicker.IsCompact = width > 0 && width < threshold;
     }
 
@@ -137,14 +144,23 @@ internal sealed partial class AgentComposerView : UserControl
         KeyModifiers command = KeyGestureHelper.GetCommandModifier();
         bool commandPressed = e.KeyModifiers == command;
         bool alternateModifiersPressed = e.KeyModifiers == (command | KeyModifiers.Shift);
-        if (SuggestionsPopup.IsOpen
-            && (e.KeyModifiers == KeyModifiers.None || (e.Key == Key.Enter && (commandPressed || alternateModifiersPressed)))
-            && HandleSuggestionKey(e.Key))
+        if (
+            SuggestionsPopup.IsOpen
+            && (
+                e.KeyModifiers == KeyModifiers.None
+                || (e.Key == Key.Enter && (commandPressed || alternateModifiersPressed))
+            )
+            && HandleSuggestionKey(e.Key)
+        )
         {
             e.Handled = true;
             return;
         }
-        if (e.KeyModifiers == KeyModifiers.None && (e.Key is Key.Up or Key.Down) && PromptBox.SelectionStart == PromptBox.SelectionEnd)
+        if (
+            e.KeyModifiers == KeyModifiers.None
+            && (e.Key is Key.Up or Key.Down)
+            && PromptBox.SelectionStart == PromptBox.SelectionEnd
+        )
         {
             bool previous = e.Key == Key.Up;
             if (viewModel.RecallPrompt(previous ? -1 : 1, IsAtHistoryBoundary(previous)))
@@ -198,26 +214,30 @@ internal sealed partial class AgentComposerView : UserControl
     {
         if (DataContext is AgentTabViewModel viewModel)
         {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (ModelButton.Flyout?.IsOpen == true)
-                    ModelPicker.FocusSearch();
-            }, DispatcherPriority.Input);
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (ModelButton.Flyout?.IsOpen == true)
+                        ModelPicker.FocusSearch();
+                },
+                DispatcherPriority.Input
+            );
             await viewModel.OpenModelPickerAsync();
         }
     }
 
     private async void OnAttachFile(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not AgentTabViewModel viewModel || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
+        if (
+            DataContext is not AgentTabViewModel viewModel
+            || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage
+        )
             return;
         await viewModel.PickFilesAsync(async () =>
         {
-            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                Title = AgentStrings.AttachFile,
-                AllowMultiple = true
-            });
+            var files = await storage.OpenFilePickerAsync(
+                new FilePickerOpenOptions { Title = AgentStrings.AttachFile, AllowMultiple = true }
+            );
             using var ownership = SharedFilePickerOptions.OwnStorageFiles(files);
             return files.Select(file => file.TryGetLocalPath()).OfType<string>().ToArray();
         });

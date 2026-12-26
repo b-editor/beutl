@@ -31,7 +31,8 @@ internal sealed class DockLayoutJsonReader
         ILogger logger,
         string sceneId,
         List<BeutlToolDockable>? restoredTools,
-        bool restoringArrangementOnly)
+        bool restoringArrangementOnly
+    )
     {
         Factory = factory;
         _editViewModel = editViewModel;
@@ -86,24 +87,37 @@ internal sealed class DockLayoutJsonReader
         {
             foreach (var wItem in wArray)
             {
-                if (wItem is not JsonObject wObj) continue;
-                if (!wObj.TryGetPropertyValue("layout", out var layoutNode) || layoutNode is not JsonObject layoutObj) continue;
+                if (wItem is not JsonObject wObj)
+                    continue;
+                if (!wObj.TryGetPropertyValue("layout", out var layoutNode) || layoutNode is not JsonObject layoutObj)
+                    continue;
                 var layout = RestoreNode(layoutObj);
-                if (layout is null) continue;
+                if (layout is null)
+                    continue;
 
-                if (!BeutlDockFactory.Traverse(layout).Any(i => i is BeutlToolDockable or PlayerToolDockable or NewToolTabDockable))
+                if (
+                    !BeutlDockFactory
+                        .Traverse(layout)
+                        .Any(i => i is BeutlToolDockable or PlayerToolDockable or NewToolTabDockable)
+                )
                 {
                     continue;
                 }
 
                 var window = Factory.CreateDockWindow();
                 window.Layout = layout as IRootDock ?? CreateWindowRootDock(layout);
-                if (wObj["x"] is JsonValue xVal && xVal.TryGetValue(out double x)) window.X = x;
-                if (wObj["y"] is JsonValue yVal && yVal.TryGetValue(out double y)) window.Y = y;
-                if (wObj["width"] is JsonValue wVal && wVal.TryGetValue(out double width)) window.Width = width;
-                if (wObj["height"] is JsonValue hVal && hVal.TryGetValue(out double height)) window.Height = height;
-                if (wObj["topmost"] is JsonValue tVal && tVal.TryGetValue(out bool topmost)) window.Topmost = topmost;
-                if (wObj["title"] is JsonValue titleVal && titleVal.TryGetValue(out string? title)) window.Title = title ?? string.Empty;
+                if (wObj["x"] is JsonValue xVal && xVal.TryGetValue(out double x))
+                    window.X = x;
+                if (wObj["y"] is JsonValue yVal && yVal.TryGetValue(out double y))
+                    window.Y = y;
+                if (wObj["width"] is JsonValue wVal && wVal.TryGetValue(out double width))
+                    window.Width = width;
+                if (wObj["height"] is JsonValue hVal && hVal.TryGetValue(out double height))
+                    window.Height = height;
+                if (wObj["topmost"] is JsonValue tVal && tVal.TryGetValue(out bool topmost))
+                    window.Topmost = topmost;
+                if (wObj["title"] is JsonValue titleVal && titleVal.TryGetValue(out string? title))
+                    window.Title = title ?? string.Empty;
                 rootDock.Windows ??= Factory.CreateList<IDockWindow>();
                 rootDock.Windows.Add(window);
             }
@@ -130,9 +144,8 @@ internal sealed class DockLayoutJsonReader
     {
         var dock = Factory.CreateProportionalDock();
         dock.Id = obj["id"]?.GetValue<string>() ?? string.Empty;
-        dock.Orientation = obj["orientation"]?.GetValue<string>() == "horizontal"
-            ? Orientation.Horizontal
-            : Orientation.Vertical;
+        dock.Orientation =
+            obj["orientation"]?.GetValue<string>() == "horizontal" ? Orientation.Horizontal : Orientation.Vertical;
         if (obj["proportion"] is JsonValue pv && pv.TryGetValue(out double prop))
             RestoreProportion(dock, prop);
 
@@ -192,13 +205,19 @@ internal sealed class DockLayoutJsonReader
         if (obj["extension"] is not JsonObject extObj || !extObj.TryGetDiscriminator(out Type? extType))
             return null;
 
-        var extension = _editViewModel.ExtensionProvider.AllExtensions
-            .FirstOrDefault(x => x.GetType() == extType) as ToolTabExtension;
-        if (extension is null) return null;
+        var extension =
+            _editViewModel.ExtensionProvider.AllExtensions.FirstOrDefault(x => x.GetType() == extType)
+            as ToolTabExtension;
+        if (extension is null)
+            return null;
 
-        if (ExtensionGuard.Call(extension, _editViewModel.GetService<INotificationService>(),
-                () => extension.TryCreateContext(_editViewModel, out IToolContext? created) ? created : null)
-            is not { } ctx) return null;
+        if (
+            ExtensionGuard.Call(extension, _editViewModel.GetService<INotificationService>(), () =>
+                extension.TryCreateContext(_editViewModel, out IToolContext? created) ? created : null
+            )
+            is not { } ctx
+        )
+            return null;
 
         try
         {
@@ -213,7 +232,8 @@ internal sealed class DockLayoutJsonReader
                 ex,
                 "Failed to restore tool state for '{ToolType}' ({SceneId})",
                 extType.FullName,
-                _sceneId);
+                _sceneId
+            );
         }
 
         var dockable = new BeutlToolDockable(ctx, _editViewModel);
@@ -221,9 +241,7 @@ internal sealed class DockLayoutJsonReader
         // failure anywhere after construction can still dispose it.
         _restoredTools?.Add(dockable);
 
-        if (obj["id"] is JsonValue idValue
-            && idValue.TryGetValue(out string? savedId)
-            && savedId.Length > 0)
+        if (obj["id"] is JsonValue idValue && idValue.TryGetValue(out string? savedId) && savedId.Length > 0)
         {
             dockable.Id = savedId;
         }
@@ -244,7 +262,8 @@ internal sealed class DockLayoutJsonReader
 
         foreach (var item in array)
         {
-            if (item is not JsonObject itemObj) continue;
+            if (item is not JsonObject itemObj)
+                continue;
             var restored = RestoreNode(itemObj);
             if (restored is not null)
                 result.Add(restored);
@@ -253,12 +272,13 @@ internal sealed class DockLayoutJsonReader
         return result;
     }
 
-    private static Alignment ParseAlignment(string value) => value switch
-    {
-        "left" => Alignment.Left,
-        "right" => Alignment.Right,
-        "bottom" => Alignment.Bottom,
-        "top" => Alignment.Top,
-        _ => Alignment.Unset,
-    };
+    private static Alignment ParseAlignment(string value) =>
+        value switch
+        {
+            "left" => Alignment.Left,
+            "right" => Alignment.Right,
+            "bottom" => Alignment.Bottom,
+            "top" => Alignment.Top,
+            _ => Alignment.Unset,
+        };
 }

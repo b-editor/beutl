@@ -19,7 +19,8 @@ public partial class EditViewModel : ISceneLocator
 {
     void ISceneLocator.Locate(SceneLocation location, SceneLocateOptions options)
     {
-        if (IsDisposingOrDisposed) return;
+        if (IsDisposingOrDisposed)
+            return;
         Scene scene = location.Scene;
         if (ReferenceEquals(scene, Scene))
         {
@@ -35,7 +36,8 @@ public partial class EditViewModel : ISceneLocator
 
     private void LocateInScene(SceneLocation location, SceneLocateOptions options)
     {
-        if (IsDisposingOrDisposed || !IsEnabled.Value) return;
+        if (IsDisposingOrDisposed || !IsEnabled.Value)
+            return;
         IEditorClock clock = this.GetRequiredService<IEditorClock>();
         if (location.Element is not { } element || !Scene.Children.Contains(element))
         {
@@ -67,8 +69,10 @@ public partial class EditViewModel : ISceneLocator
             }
             else if (current < element.Range.Start || current >= element.Range.End)
             {
-                MediaTime last = (element.Range.End - new MediaTime(1))
-                    .RoundToFrame(Player.GetFrameRate(), MidpointRounding.ToNegativeInfinity);
+                MediaTime last = (element.Range.End - new MediaTime(1)).RoundToFrame(
+                    Player.GetFrameRate(),
+                    MidpointRounding.ToNegativeInfinity
+                );
                 clock.Seek(current < element.Range.Start || last < element.Range.Start ? element.Range.Start : last);
             }
         }
@@ -103,7 +107,8 @@ public partial class EditViewModel : ISceneLocator
         if (location.Marker is { } marker && Scene.Markers.Contains(marker))
         {
             MediaTime time = marker.Time.Value;
-            if (!Player.IsPlaying.Value) clock.Seek(time);
+            if (!Player.IsPlaying.Value)
+                clock.Seek(time);
             LocateOnTimeline(new TimeRange(time, new MediaTime(1)), null);
         }
         else if (location.Layer is { } layer && Scene.Layers.Contains(layer))
@@ -112,7 +117,8 @@ public partial class EditViewModel : ISceneLocator
         }
         else if (location.Range is { } range)
         {
-            if (!Player.IsPlaying.Value) clock.Seek(location.Time ?? range.Start);
+            if (!Player.IsPlaying.Value)
+                clock.Seek(location.Time ?? range.Start);
             LocateOnTimeline(range, location.LayerNumber, flashRange: true);
         }
         // An element that has left the scene, given without a marker, layer or span, shows nothing.
@@ -129,28 +135,36 @@ public partial class EditViewModel : ISceneLocator
     private void OpenGraphEditor(Element element, IKeyFrameAnimation animation)
     {
         GraphEditorTabViewModel graphEditor = GraphEditorTabViewModel.FindReusable(this, element, animation)
-                                               ?? new GraphEditorTabViewModel(this);
+            ?? new GraphEditorTabViewModel(this);
         graphEditor.Element.Value = element;
         graphEditor.Select(animation);
-        if (!OpenToolTab(graphEditor)) graphEditor.Dispose();
+        if (!OpenToolTab(graphEditor))
+            graphEditor.Dispose();
     }
 
     private void OpenNodeGraph(GraphModel root, GraphModel containing, GraphNode? node)
     {
         NodeGraphTabViewModel nodeGraph = ToolTabReuse.Find<NodeGraphTabViewModel>(
-            this, tab => tab.Model.Value == root, tab => tab.Model.Value is null, retargetAnyOpen: true)
-            ?? new NodeGraphTabViewModel(this);
+            this,
+            tab => tab.Model.Value == root,
+            tab => tab.Model.Value is null,
+            retargetAnyOpen: true
+        ) ?? new NodeGraphTabViewModel(this);
         nodeGraph.Model.Value = root;
         nodeGraph.NavigateTo(containing);
-        if (node is not null) nodeGraph.NodeGraph.Value?.RevealNode(node);
-        if (!OpenToolTab(nodeGraph)) nodeGraph.Dispose();
+        if (node is not null)
+            nodeGraph.NodeGraph.Value?.RevealNode(node);
+        if (!OpenToolTab(nodeGraph))
+            nodeGraph.Dispose();
     }
 
     private void RevealProperties(SceneLocation location, Element element, SceneLocateOptions options)
     {
         bool toFront = options.HasFlag(SceneLocateOptions.RevealProperties);
-        if ((toFront || options.HasFlag(SceneLocateOptions.RevealVisibleProperties))
-            && (location.PropertyOwner ?? location.TargetObject) is { } target)
+        if (
+            (toFront || options.HasFlag(SceneLocateOptions.RevealVisibleProperties))
+            && (location.PropertyOwner ?? location.TargetObject) is { } target
+        )
             RevealElementProperty(element, target, location.PropertyName, toFront);
     }
 
@@ -162,11 +176,14 @@ public partial class EditViewModel : ISceneLocator
 
         if (toFront)
             OpenToolTab(properties);
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (!IsDisposingOrDisposed && properties.Element.Value == element)
-                properties.Reveal(target, propertyName);
-        }, DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (!IsDisposingOrDisposed && properties.Element.Value == element)
+                    properties.Reveal(target, propertyName);
+            },
+            DispatcherPriority.Loaded
+        );
     }
 
     // flashRange flashes the span on the layer, for a place whose object is gone and so has no clip to flash.
@@ -177,10 +194,14 @@ public partial class EditViewModel : ISceneLocator
         else
             DockHost.OpenToolTabFromExtension(TimelineTabExtension.Instance, target: null);
         // A scene or a timeline that was just opened needs a view before it can scroll and flash.
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (IsDisposingOrDisposed || FindToolTab<TimelineTabViewModel>() is not { } target) return;
-            target.PendingLocate.Value = (range, layer, element, flashRange);
-        }, DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (IsDisposingOrDisposed || FindToolTab<TimelineTabViewModel>() is not { } target)
+                    return;
+                target.PendingLocate.Value = (range, layer, element, flashRange);
+            },
+            DispatcherPriority.Loaded
+        );
     }
 }

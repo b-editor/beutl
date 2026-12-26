@@ -17,7 +17,8 @@ internal static class ModelSceneItems
         Vector3 up = NormalizeOrKeep(Vector3.TransformNormal(camera.Up, world));
         float distance = Vector3.Dot(center - position, direction);
         // A target closer than a unit could round to the position, which leaves no direction to look in.
-        if (!(distance >= 1f)) distance = Camera3D.DefaultDistance;
+        if (!(distance >= 1f))
+            distance = Camera3D.DefaultDistance;
 
         Camera3D result;
         if (camera.OrthographicWidth is { } width)
@@ -27,11 +28,13 @@ internal static class ModelSceneItems
         else
         {
             var perspective = new PerspectiveCamera();
-            if (camera.FieldOfView is { } fieldOfView) perspective.FieldOfView.Value = fieldOfView;
+            if (camera.FieldOfView is { } fieldOfView)
+                perspective.FieldOfView.Value = fieldOfView;
             result = perspective;
         }
 
-        if (!string.IsNullOrWhiteSpace(camera.Name)) result.Name.Value = camera.Name;
+        if (!string.IsNullOrWhiteSpace(camera.Name))
+            result.Name.Value = camera.Name;
         result.Position.Value = position;
         result.Up.Value = up;
         result.Target.Value = position + direction * distance;
@@ -48,7 +51,8 @@ internal static class ModelSceneItems
 
     public static IReadOnlyList<Light3D> CreateLights(ModelSource source, Matrix4x4 world)
     {
-        if (source.Lights.Count == 0) return [];
+        if (source.Lights.Count == 0)
+            return [];
 
         float scale = ScaleOf(world);
         (Vector3 Min, Vector3 Max)[] bounds = [.. source.GetMeshBounds()];
@@ -59,7 +63,8 @@ internal static class ModelSceneItems
         {
             Vector3 position = Vector3.Transform(modelLight.Position, world);
             float distance = GetReferenceDistance(position, meshes, center);
-            if (distance == 0f) distance = 1f;
+            if (distance == 0f)
+                distance = 1f;
             float d = distance / scale;
 
             float constant = modelLight.Attenuation.X;
@@ -81,7 +86,8 @@ internal static class ModelSceneItems
                     ? maxComponent
                     : maxComponent / attenuation
                 : 0f;
-            if (!float.IsFinite(brightness)) brightness = 0f;
+            if (!float.IsFinite(brightness))
+                brightness = 0f;
 
             Vector3 direction = NormalizeOrKeep(Vector3.TransformNormal(modelLight.Direction, world));
             Light3D light = modelLight.Type switch
@@ -97,7 +103,8 @@ internal static class ModelSceneItems
                 },
             };
 
-            if (!string.IsNullOrWhiteSpace(modelLight.Name)) light.Name.Value = modelLight.Name;
+            if (!string.IsNullOrWhiteSpace(modelLight.Name))
+                light.Name.Value = modelLight.Name;
             light.Color.Value = hasColor ? ToColor(modelLight.Color / maxComponent) : Colors.Black;
 
             float constantAttenuation = constant / attenuation;
@@ -139,15 +146,15 @@ internal static class ModelSceneItems
     {
         return Color.FromRgb(Encode(linear.X), Encode(linear.Y), Encode(linear.Z));
 
-        static byte Encode(float value)
-            => (byte)MathF.Round(Color.LinearToSrgb(Math.Clamp(value, 0f, 1f)) * 255f);
+        static byte Encode(float value) => (byte)MathF.Round(Color.LinearToSrgb(Math.Clamp(value, 0f, 1f)) * 255f);
     }
 
     // How far what the light shines on is. The median of the meshes, so that a large floor or backdrop does not
     // count for more than any other mesh.
     private static float GetReferenceDistance(Vector3 light, (Vector3 Center, float Radius)[] meshes, Vector3 center)
     {
-        if (meshes.Length == 0) return Vector3.Distance(light, center);
+        if (meshes.Length == 0)
+            return Vector3.Distance(light, center);
 
         float[] distances = [.. meshes.Select(mesh => MathF.Max(Vector3.Distance(light, mesh.Center), mesh.Radius))];
         Array.Sort(distances);
@@ -155,14 +162,18 @@ internal static class ModelSceneItems
     }
 
     private static (Vector3 Center, float Radius) GetModelSphere(
-        IReadOnlyList<(Vector3 Min, Vector3 Max)> meshes, Matrix4x4 world)
+        IReadOnlyList<(Vector3 Min, Vector3 Max)> meshes,
+        Matrix4x4 world
+    )
     {
-        if (meshes.Count == 0) return (world.Translation, 0f);
+        if (meshes.Count == 0)
+            return (world.Translation, 0f);
 
         return GetSphere(
             meshes.Select(mesh => mesh.Min).Aggregate(Vector3.Min),
             meshes.Select(mesh => mesh.Max).Aggregate(Vector3.Max),
-            world);
+            world
+        );
     }
 
     private static (Vector3 Center, float Radius) GetSphere(Vector3 min, Vector3 max, Matrix4x4 world)
@@ -174,7 +185,8 @@ internal static class ModelSceneItems
             var corner = new Vector3(
                 (i & 1) == 0 ? min.X : max.X,
                 (i & 2) == 0 ? min.Y : max.Y,
-                (i & 4) == 0 ? min.Z : max.Z);
+                (i & 4) == 0 ? min.Z : max.Z
+            );
             Vector3 transformed = Vector3.Transform(corner, world);
             worldMin = Vector3.Min(worldMin, transformed);
             worldMax = Vector3.Max(worldMax, transformed);

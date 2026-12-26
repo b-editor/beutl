@@ -35,7 +35,12 @@ public sealed class AgentTimeInputTests
         SessionTools tools = TestSessions.CreateSessionTools(source, new AgentSessionManager());
 
         ToolResult<CreateProjectResponse> created = await tools.CreateProject(
-            Path.Combine(root, "time.bep"), width: 320, height: 180, frameRate: 30, duration: duration);
+            Path.Combine(root, "time.bep"),
+            width: 320,
+            height: 180,
+            frameRate: 30,
+            duration: duration
+        );
 
         Assert.That(created.IsSuccess, Is.True, created.Error?.Message);
         Assert.That(created.Value!.Summary.Scenes.Single().Duration, Is.EqualTo(expected));
@@ -55,7 +60,12 @@ public sealed class AgentTimeInputTests
         SessionTools tools = TestSessions.CreateSessionTools(source, new AgentSessionManager());
 
         ToolResult<CreateProjectResponse> result = await tools.CreateProject(
-            Path.Combine(root, "time.bep"), width: 320, height: 180, frameRate: 30, duration: duration);
+            Path.Combine(root, "time.bep"),
+            width: 320,
+            height: 180,
+            frameRate: 30,
+            duration: duration
+        );
 
         Assert.Multiple(() =>
         {
@@ -77,7 +87,12 @@ public sealed class AgentTimeInputTests
         SessionTools tools = TestSessions.CreateSessionTools(source, new AgentSessionManager());
 
         ToolResult<CreateProjectResponse> result = await tools.CreateProject(
-            Path.Combine(root, "time.bep"), width: 320, height: 180, frameRate: 30, duration: duration);
+            Path.Combine(root, "time.bep"),
+            width: 320,
+            height: 180,
+            frameRate: 30,
+            duration: duration
+        );
 
         Assert.Multiple(() =>
         {
@@ -91,17 +106,32 @@ public sealed class AgentTimeInputTests
     [TestCase("0", "10", "00:00:00", "00:00:10")]
     [TestCase("00:00:02", "00:00:03", "00:00:02", "00:00:03")]
     public async Task Add_scene_reads_the_start_and_the_duration_as_seconds_or_as_a_time_span(
-        string start, string duration, string expectedStart, string expectedDuration)
+        string start,
+        string duration,
+        string expectedStart,
+        string expectedDuration
+    )
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
         SessionTools tools = TestSessions.CreateSessionTools(source, new AgentSessionManager());
         ToolResult<CreateProjectResponse> created = await tools.CreateProject(
-            Path.Combine(root, "time.bep"), width: 320, height: 180, frameRate: 30, duration: "10");
+            Path.Combine(root, "time.bep"),
+            width: 320,
+            height: 180,
+            frameRate: 30,
+            duration: "10"
+        );
         Assert.That(created.IsSuccess, Is.True, created.Error?.Message);
 
         ToolResult<AddSceneResponse> added = await tools.AddScene(
-            created.Value!.Session, width: 320, height: 180, start: start, duration: duration, name: "second");
+            created.Value!.Session,
+            width: 320,
+            height: 180,
+            start: start,
+            duration: duration,
+            name: "second"
+        );
 
         Assert.That(added.IsSuccess, Is.True, added.Error?.Message);
         SceneSummary scene = added.Value!.Summary.Scenes.Single(item => item.Name == "second");
@@ -120,7 +150,12 @@ public sealed class AgentTimeInputTests
         using var source = new FileSessionSource(TestFonts.Manager);
         SessionTools tools = TestSessions.CreateSessionTools(source, new AgentSessionManager());
         ToolResult<CreateProjectResponse> created = await tools.CreateProject(
-            Path.Combine(root, "time.bep"), width: 320, height: 180, frameRate: 30, duration: "10");
+            Path.Combine(root, "time.bep"),
+            width: 320,
+            height: 180,
+            frameRate: 30,
+            duration: "10"
+        );
         Assert.That(created.IsSuccess, Is.True, created.Error?.Message);
 
         ToolResult<AddSceneResponse> added = await tools.AddScene(
@@ -128,7 +163,8 @@ public sealed class AgentTimeInputTests
             width: 320,
             height: 180,
             start: field == "start" ? text : "0",
-            duration: field == "duration" ? text : "2");
+            duration: field == "duration" ? text : "2"
+        );
 
         Assert.Multiple(() =>
         {
@@ -143,25 +179,34 @@ public sealed class AgentTimeInputTests
     [Test]
     public async Task The_tool_schema_names_the_time_form_on_each_time_parameter()
     {
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
 
         IList<McpClientTool> tools = await server.Client.ListToolsAsync();
 
         var described = new List<string>();
-        foreach ((string tool, string parameter) in new[]
-                 {
-                     ("create_project", "duration"), ("add_scene", "start"), ("add_scene", "duration")
-                 })
+        foreach (
+            (string tool, string parameter) in new[]
+            {
+                ("create_project", "duration"),
+                ("add_scene", "start"),
+                ("add_scene", "duration"),
+            }
+        )
         {
-            JsonElement property = tools.Single(item => item.Name == tool)
-                .JsonSchema.GetProperty("properties").GetProperty(parameter);
+            JsonElement property = tools
+                .Single(item => item.Name == tool)
+                .JsonSchema.GetProperty("properties")
+                .GetProperty(parameter);
             string description = property.TryGetProperty("description", out JsonElement text)
                 ? text.GetString() ?? string.Empty
                 : string.Empty;
-            if (!description.Contains("seconds", StringComparison.Ordinal)
+            if (
+                !description.Contains("seconds", StringComparison.Ordinal)
                 || !description.Contains("00:00:08", StringComparison.Ordinal)
-                || !description.Contains("0:08", StringComparison.Ordinal))
+                || !description.Contains("0:08", StringComparison.Ordinal)
+            )
             {
                 described.Add($"{tool}.{parameter}: {description}");
             }
@@ -175,59 +220,72 @@ public sealed class AgentTimeInputTests
     public async Task A_stdio_session_reads_bare_numbers_as_seconds_in_every_place_the_issue_names()
     {
         string workspace = TestWorkspace.CreateDirectory();
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
 
         // 1. An 8-second project from "8".
-        CallToolResult first = await client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = Path.Combine(workspace, "eight.bep"),
-            ["width"] = 320,
-            ["height"] = 180,
-            ["frameRate"] = 30,
-            ["duration"] = "8"
-        });
+        CallToolResult first = await client.CallToolAsync(
+            "create_project",
+            new Dictionary<string, object?>
+            {
+                ["path"] = Path.Combine(workspace, "eight.bep"),
+                ["width"] = 320,
+                ["height"] = 180,
+                ["frameRate"] = 30,
+                ["duration"] = "8",
+            }
+        );
         ToolResult<CreateProjectResponse> firstResult = ToolResultReader.Read<CreateProjectResponse>(first);
         Assert.That(firstResult.IsSuccess, Is.True, firstResult.Error?.Message);
         Assert.That(firstResult.Value!.Summary.Scenes.Single().Duration, Is.EqualTo("00:00:08"));
 
         // 2. An Element at 2 s lasting 1 s, in a 10-second scene.
-        CallToolResult second = await client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = Path.Combine(workspace, "ten.bep"),
-            ["width"] = 320,
-            ["height"] = 180,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:10"
-        });
+        CallToolResult second = await client.CallToolAsync(
+            "create_project",
+            new Dictionary<string, object?>
+            {
+                ["path"] = Path.Combine(workspace, "ten.bep"),
+                ["width"] = 320,
+                ["height"] = 180,
+                ["frameRate"] = 30,
+                ["duration"] = "00:00:10",
+            }
+        );
         Assert.That(ToolResultReader.Read<CreateProjectResponse>(second).IsSuccess, Is.True);
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-                [nameof(Element.Start)] = "2",
-                [nameof(Element.Length)] = "1",
-                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
-                    ["Animations"] = new JsonObject
-                    {
-                        // 3. A keyframe at 1 s, written as "1".
-                        [nameof(RectShape.Width)] = new JsonObject
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                    [nameof(Element.Start)] = "2",
+                    [nameof(Element.Length)] = "1",
+                    [nameof(Element.Objects)] = new JsonArray(
+                        new JsonObject
                         {
-                            [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(0, 100), new JsonArray("1", 200))
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                            ["Animations"] = new JsonObject
+                            {
+                                // 3. A keyframe at 1 s, written as "1".
+                                [nameof(RectShape.Width)] = new JsonObject
+                                {
+                                    [KeyFrameShorthand.PropertyName] = new JsonArray(
+                                        new JsonArray(0, 100),
+                                        new JsonArray("1", 200)
+                                    ),
+                                },
+                            },
                         }
-                    }
-                })
-            })
+                    ),
+                }
+            ),
         };
-        CallToolResult applied = await client.CallToolAsync("apply_edit", new Dictionary<string, object?>
-        {
-            ["patch"] = patch,
-            ["schemaVersion"] = SchemaVersion.Current
-        });
+        CallToolResult applied = await client.CallToolAsync(
+            "apply_edit",
+            new Dictionary<string, object?> { ["patch"] = patch, ["schemaVersion"] = SchemaVersion.Current }
+        );
         ToolResult<ApplyEditResponse> appliedResult = ToolResultReader.Read<ApplyEditResponse>(applied);
         Assert.That(appliedResult.IsSuccess, Is.True, appliedResult.Error?.Message);
 
@@ -238,15 +296,18 @@ public sealed class AgentTimeInputTests
 
         CallToolResult document = await client.CallToolAsync("read_document", new Dictionary<string, object?>());
         JsonObject root = ToolResultReader.Read<ReadDocumentResponse>(document).Value!.Document!;
-        JsonArray keyFrames = root["Elements"]![0]!["Objects"]![0]!["Animations"]![nameof(RectShape.Width)]!["KeyFrames"]!
-            .AsArray();
+        JsonArray keyFrames = root["Elements"]![0]!["Objects"]![0]!["Animations"]![nameof(RectShape.Width)]![
+            "KeyFrames"
+        ]!.AsArray();
 
         Assert.Multiple(() =>
         {
             Assert.That(element.Start, Is.EqualTo("00:00:02"));
             Assert.That(element.Length, Is.EqualTo("00:00:01"));
-            Assert.That(keyFrames.Select(keyFrame => keyFrame!["KeyTime"]!.GetValue<string>()),
-                Is.EqualTo(new[] { "00:00:00", "00:00:01" }));
+            Assert.That(
+                keyFrames.Select(keyFrame => keyFrame!["KeyTime"]!.GetValue<string>()),
+                Is.EqualTo(new[] { "00:00:00", "00:00:01" })
+            );
         });
     }
 
@@ -263,14 +324,18 @@ public sealed class AgentTimeInputTests
     // hh:mm, as TimeSpan reads it.
     [TestCase("0:08", "1", 480.0, 1.0)]
     public void An_inserted_Element_reads_Start_and_Length_as_seconds_or_as_a_time_span(
-        object start, object length, double expectedStart, double expectedLength)
+        object start,
+        object length,
+        double expectedStart,
+        double expectedLength
+    )
     {
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            patch: InsertRect(Json(start), Json(length)),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(patch: InsertRect(Json(start), Json(length)), schemaVersion: SchemaVersion.Current);
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         Element element = scene.Children.Single();
@@ -287,16 +352,19 @@ public sealed class AgentTimeInputTests
     [TestCase("0.0166667", "0.0166667")]
     [TestCase(0.0166667, "0.0166667")]
     [TestCase("0.0166667", 0.0166667)]
-    public void An_inserted_Element_ends_on_the_same_frame_whether_its_times_are_numbers_or_texts(object start, object length)
+    public void An_inserted_Element_ends_on_the_same_frame_whether_its_times_are_numbers_or_texts(
+        object start,
+        object length
+    )
     {
         var rate = new Rational(30, 1);
         Scene scene = TestWorkspace.CreateScene();
         scene.FrameRate.Value = rate;
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            patch: InsertRect(Json(start), Json(length)),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(patch: InsertRect(Json(start), Json(length)), schemaVersion: SchemaVersion.Current);
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         Element element = scene.Children.Single();
@@ -312,16 +380,21 @@ public sealed class AgentTimeInputTests
         Element element = TestWorkspace.AddElement(scene, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject
-            {
-                ["Elements"] = new JsonArray(new JsonObject
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    [nameof(Element.Length)] = Json(length)
-                })
-            },
-            schemaVersion: SchemaVersion.Current);
+                    ["Elements"] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                            [nameof(Element.Length)] = Json(length),
+                        }
+                    ),
+                },
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         Assert.Multiple(() =>
@@ -339,9 +412,12 @@ public sealed class AgentTimeInputTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject { [nameof(Scene.Duration)] = Json(duration) },
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: new JsonObject { [nameof(Scene.Duration)] = Json(duration) },
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         Assert.That(scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(12)));
@@ -357,20 +433,29 @@ public sealed class AgentTimeInputTests
         (EditTools tools, Scene scene, Element element) = CreateSceneWithRect();
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
-            patch: OpacityAnimationPatch(element, new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<float>)),
-                [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(new JsonObject
+            patch: OpacityAnimationPatch(
+                element,
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrame<float>)),
-                    [nameof(KeyFrame.KeyTime)] = Json(keyTime),
-                    [nameof(KeyFrame<float>.Value)] = 50
-                })
-            }),
-            schemaVersion: SchemaVersion.Current);
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<float>)),
+                    [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrame<float>)),
+                            [nameof(KeyFrame.KeyTime)] = Json(keyTime),
+                            [nameof(KeyFrame<float>.Value)] = 50,
+                        }
+                    ),
+                }
+            ),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
-        Assert.That(RequireOpacityAnimation(scene).KeyFrames.Single().KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        Assert.That(
+            RequireOpacityAnimation(scene).KeyFrames.Single().KeyTime.Value,
+            Is.EqualTo(MediaTime.FromSeconds(1))
+        );
     }
 
     [TestCase("8s")]
@@ -381,9 +466,9 @@ public sealed class AgentTimeInputTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            patch: InsertRect(Json(start), Json(1)),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(patch: InsertRect(Json(start), Json(1)), schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -402,25 +487,35 @@ public sealed class AgentTimeInputTests
         (EditTools tools, _, Element element) = CreateSceneWithRect();
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
-            patch: OpacityAnimationPatch(element, new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<float>)),
-                [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(new JsonObject
+            patch: OpacityAnimationPatch(
+                element,
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrame<float>)),
-                    [nameof(KeyFrame.KeyTime)] = Json(keyTime),
-                    [nameof(KeyFrame<float>.Value)] = 100
-                })
-            }),
-            schemaVersion: SchemaVersion.Current);
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<float>)),
+                    [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrame<float>)),
+                            [nameof(KeyFrame.KeyTime)] = Json(keyTime),
+                            [nameof(KeyFrame<float>.Value)] = 100,
+                        }
+                    ),
+                }
+            ),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
-            Assert.That(apply.Value!.Validation, Has.One.Matches<ValidationOutcome>(outcome =>
-                outcome is { Status: ValidationStatus.Warning, Message: { } message }
-                && message.Contains("00:00:03", StringComparison.Ordinal)
-                && message.Contains("outside Element", StringComparison.Ordinal)));
+            Assert.That(
+                apply.Value!.Validation,
+                Has.One.Matches<ValidationOutcome>(outcome =>
+                    outcome is { Status: ValidationStatus.Warning, Message: { } message }
+                    && message.Contains("00:00:03", StringComparison.Ordinal)
+                    && message.Contains("outside Element", StringComparison.Ordinal)
+                )
+            );
         });
     }
 
@@ -435,8 +530,9 @@ public sealed class AgentTimeInputTests
         JsonObject desired = session.Documents.Read(scene);
         ((JsonObject)((JsonArray)desired["Elements"]!)[0]!)[nameof(Element.Length)] = Json(length);
 
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         Assert.Multiple(() =>
@@ -454,7 +550,9 @@ public sealed class AgentTimeInputTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
         JsonObject desired = session.Documents.Read(scene);
-        ((JsonArray)desired["Elements"]!).Add(InsertRect(Json(705_600_000), Json(1_411_200_000))["Elements"]![0]!.DeepClone());
+        ((JsonArray)desired["Elements"]!).Add(
+            InsertRect(Json(705_600_000), Json(1_411_200_000))["Elements"]![0]!.DeepClone()
+        );
 
         new Reconciler(session.Fonts).Apply(session, desired);
 
@@ -492,8 +590,14 @@ public sealed class AgentTimeInputTests
         var rect = (RectShape)element.Objects.Single();
         var animation = new KeyFrameAnimation<float>();
         // Off every tick and frame, so that only flicks read as flicks give these back.
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = new MediaTime(987_654_321) }, Value = { Value = 10 } }, out _);
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = new MediaTime(1_234_567_891) }, Value = { Value = 20 } }, out _);
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = new MediaTime(987_654_321) }, Value = { Value = 10 } },
+            out _
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = new MediaTime(1_234_567_891) }, Value = { Value = 20 } },
+            out _
+        );
         rect.Opacity.SetKeyFrameAnimation(animation);
 
         ToolResult<DuplicateObjectResponse> result = tools.DuplicateObject(rect.Id.Value.ToString());
@@ -502,7 +606,8 @@ public sealed class AgentTimeInputTests
         var copy = (RectShape)element.Objects[1];
         Assert.That(
             copy.Opacity.GetKeyFrameAnimation()!.KeyFrames.Select(keyFrame => keyFrame.KeyTime.Value.Flicks),
-            Is.EqualTo(new long[] { 987_654_321, 1_234_567_891 }));
+            Is.EqualTo(new long[] { 987_654_321, 1_234_567_891 })
+        );
     }
 
     // --- The $kf shorthand ---
@@ -522,16 +627,24 @@ public sealed class AgentTimeInputTests
         (EditTools tools, Scene scene, Element element) = CreateSceneWithRect();
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
-            patch: OpacityAnimationPatch(element, new JsonObject
-            {
-                [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(0, 0), new JsonArray(Json(time), 100))
-            }),
-            schemaVersion: SchemaVersion.Current);
+            patch: OpacityAnimationPatch(
+                element,
+                new JsonObject
+                {
+                    [KeyFrameShorthand.PropertyName] = new JsonArray(
+                        new JsonArray(0, 0),
+                        new JsonArray(Json(time), 100)
+                    ),
+                }
+            ),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         Assert.That(
             RequireOpacityAnimation(scene).KeyFrames[1].KeyTime.Value,
-            Is.EqualTo(MediaTime.FromSeconds(expectedSeconds)));
+            Is.EqualTo(MediaTime.FromSeconds(expectedSeconds))
+        );
     }
 
     [TestCase("t", "2")]
@@ -543,14 +656,23 @@ public sealed class AgentTimeInputTests
         (EditTools tools, Scene scene, Element element) = CreateSceneWithRect();
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
-            patch: OpacityAnimationPatch(element, new JsonObject
-            {
-                [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonObject { [member] = Json(time), ["v"] = 100 })
-            }),
-            schemaVersion: SchemaVersion.Current);
+            patch: OpacityAnimationPatch(
+                element,
+                new JsonObject
+                {
+                    [KeyFrameShorthand.PropertyName] = new JsonArray(
+                        new JsonObject { [member] = Json(time), ["v"] = 100 }
+                    ),
+                }
+            ),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
-        Assert.That(RequireOpacityAnimation(scene).KeyFrames.Single().KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+        Assert.That(
+            RequireOpacityAnimation(scene).KeyFrames.Single().KeyTime.Value,
+            Is.EqualTo(MediaTime.FromSeconds(2))
+        );
     }
 
     [TestCase("1")]
@@ -559,14 +681,15 @@ public sealed class AgentTimeInputTests
     {
         var shorthand = new JsonObject
         {
-            [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(Json(time), 200))
+            [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(Json(time), 200)),
         };
 
         JsonObject expanded = KeyFrameShorthand.Expand(shorthand, typeof(float));
 
         Assert.That(
             expanded[nameof(IKeyFrameAnimation.KeyFrames)]![0]![nameof(KeyFrame.KeyTime)]!.GetValue<string>(),
-            Is.EqualTo("00:00:01"));
+            Is.EqualTo("00:00:01")
+        );
     }
 
     [TestCase("8s")]
@@ -577,11 +700,15 @@ public sealed class AgentTimeInputTests
         (EditTools tools, _, Element element) = CreateSceneWithRect();
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
-            patch: OpacityAnimationPatch(element, new JsonObject
-            {
-                [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(0, 0), new JsonArray(time, 100))
-            }),
-            schemaVersion: SchemaVersion.Current);
+            patch: OpacityAnimationPatch(
+                element,
+                new JsonObject
+                {
+                    [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(0, 0), new JsonArray(time, 100)),
+                }
+            ),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -601,11 +728,18 @@ public sealed class AgentTimeInputTests
         (EditTools tools, _, Element element) = CreateSceneWithRect();
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
-            patch: OpacityAnimationPatch(element, new JsonObject
-            {
-                [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(0, 0), new JsonArray(Json(time), 100))
-            }),
-            schemaVersion: SchemaVersion.Current);
+            patch: OpacityAnimationPatch(
+                element,
+                new JsonObject
+                {
+                    [KeyFrameShorthand.PropertyName] = new JsonArray(
+                        new JsonArray(0, 0),
+                        new JsonArray(Json(time), 100)
+                    ),
+                }
+            ),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -616,28 +750,30 @@ public sealed class AgentTimeInputTests
         });
     }
 
-    private static JsonNode Json(object value) => value switch
-    {
-        string text => JsonValue.Create(text)!,
-        int number => JsonValue.Create(number)!,
-        double number => JsonValue.Create(number)!,
-        _ => throw new ArgumentOutOfRangeException(nameof(value))
-    };
+    private static JsonNode Json(object value) =>
+        value switch
+        {
+            string text => JsonValue.Create(text)!,
+            int number => JsonValue.Create(number)!,
+            double number => JsonValue.Create(number)!,
+            _ => throw new ArgumentOutOfRangeException(nameof(value)),
+        };
 
     private static JsonObject InsertRect(JsonNode start, JsonNode length)
     {
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-                [nameof(Element.Start)] = start,
-                [nameof(Element.Length)] = length,
-                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape))
-                })
-            })
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                    [nameof(Element.Start)] = start,
+                    [nameof(Element.Length)] = length,
+                    [nameof(Element.Objects)] = new JsonArray(
+                        new JsonObject { ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)) }
+                    ),
+                }
+            ),
         };
     }
 
@@ -645,15 +781,19 @@ public sealed class AgentTimeInputTests
     {
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = element.Objects.Single().Id.Value.ToString(),
-                    ["Animations"] = new JsonObject { [nameof(RectShape.Opacity)] = animation }
-                })
-            })
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = element.Objects.Single().Id.Value.ToString(),
+                            ["Animations"] = new JsonObject { [nameof(RectShape.Opacity)] = animation },
+                        }
+                    ),
+                }
+            ),
         };
     }
 

@@ -17,7 +17,8 @@ public sealed class GraphModelEditorViewModel : ValueEditorViewModel<GraphModel?
         : base(property)
     {
         // Node members use IPropertyEditorFactory, so they are not created until Accept delivers the ExtensionProvider.
-        Value.CombineLatest(ObserveExtensionProvider())
+        Value
+            .CombineLatest(ObserveExtensionProvider())
             .Subscribe(t => RebuildNodeMembers(t.First))
             .DisposeWith(Disposables);
     }
@@ -30,7 +31,8 @@ public sealed class GraphModelEditorViewModel : ValueEditorViewModel<GraphModel?
         v?.Nodes.ForEachItem(
                 (originalIdx, item) => OnNodeAdded(v, originalIdx, item),
                 (originalIdx, item) => OnNodeRemoved(v, originalIdx, item),
-                DisposeNodeMembers)
+                DisposeNodeMembers
+            )
             .DisposeWith(_graphModelDisposables);
 
         AcceptChild();
@@ -41,8 +43,7 @@ public sealed class GraphModelEditorViewModel : ValueEditorViewModel<GraphModel?
         if (item is LayerInputNode layerInput)
         {
             int idx = ConvertFromOriginalIndex(originalIdx);
-            NodeMembers.Insert(idx,
-                new GraphModelNodeMemberViewModel(layerInput, originalIdx, v, this));
+            NodeMembers.Insert(idx, new GraphModelNodeMemberViewModel(layerInput, originalIdx, v, this));
 
             RenumberOriginalIndices(v, idx);
         }
@@ -89,15 +90,17 @@ public sealed class GraphModelEditorViewModel : ValueEditorViewModel<GraphModel?
 
     public void OpenNodeGraphTab()
     {
-        if (this.GetService<IEditorContext>() is not { } editorContext) return;
-        if (Value.Value == null) return;
+        if (this.GetService<IEditorContext>() is not { } editorContext)
+            return;
+        if (Value.Value == null)
+            return;
 
         NodeGraphTabViewModel tab = ToolTabReuse.Find<NodeGraphTabViewModel>(
-                                        editorContext,
-                                        t => t.Model.Value == Value.Value,
-                                        t => t.Model.Value is null,
-                                        retargetAnyOpen: true)
-                                    ?? new NodeGraphTabViewModel(editorContext);
+            editorContext,
+            t => t.Model.Value == Value.Value,
+            t => t.Model.Value is null,
+            retargetAnyOpen: true
+        ) ?? new NodeGraphTabViewModel(editorContext);
 
         tab.Model.Value = Value.Value;
 
@@ -142,8 +145,10 @@ public sealed class GraphModelEditorViewModel : ValueEditorViewModel<GraphModel?
             {
                 for (int i = 1; i < NodeMembers.Count; i++)
                 {
-                    if (NodeMembers[i - 1].OriginalIndex < originalIndex
-                        && originalIndex <= NodeMembers[i].OriginalIndex)
+                    if (
+                        NodeMembers[i - 1].OriginalIndex < originalIndex
+                        && originalIndex <= NodeMembers[i].OriginalIndex
+                    )
                     {
                         return i;
                     }

@@ -20,21 +20,26 @@ public partial class TransitionTabView : UserControl
 
     private async void OnTypeDropDownClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not TransitionTabViewModel viewModel) return;
+        if (DataContext is not TransitionTabViewModel viewModel)
+            return;
 
         await PickerGuard.RunAsync(typeEditor, typeEditor, async () =>
         {
             try
             {
-                var selectVm = CoreObjectPickerHelper.CreateTypePicker(this, viewModel,
+                var selectVm = CoreObjectPickerHelper.CreateTypePicker(
+                    this,
+                    viewModel,
                     KnownLibraryItemFormats.ClipTransition,
                     typeof(ClipTransition),
-                    LibraryThumbnailCapture.ForEdge(viewModel.ShownElement, viewModel.ShownEdge, viewModel));
+                    LibraryThumbnailCapture.ForEdge(viewModel.ShownElement, viewModel.ShownEdge, viewModel)
+                );
                 await selectVm.SelectTypeAsync(viewModel.Transition.Value?.GetType());
                 object? result = await LibraryItemPickerHelper.ShowAsync(
                     typeEditor,
                     selectVm,
-                    KnownLibraryItemFormats.ClipTransition);
+                    KnownLibraryItemFormats.ClipTransition
+                );
                 switch (result)
                 {
                     case Type type:

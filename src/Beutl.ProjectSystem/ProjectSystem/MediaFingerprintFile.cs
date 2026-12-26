@@ -37,9 +37,7 @@ internal sealed class MediaFingerprintFile : CoreObject
 
     internal bool IsFromLaterVersion => _laterVersion is not null;
 
-    public MediaFingerprintFile()
-    {
-    }
+    public MediaFingerprintFile() { }
 
     internal MediaFingerprintFile(IEnumerable<KeyValuePair<string, MediaFileFingerprint>> fingerprints)
     {
@@ -49,7 +47,8 @@ internal sealed class MediaFingerprintFile : CoreObject
         }
     }
 
-    internal static string GetPath(string scenePath) => Path.Combine(Path.GetDirectoryName(scenePath) ?? string.Empty, FileName);
+    internal static string GetPath(string scenePath) =>
+        Path.Combine(Path.GetDirectoryName(scenePath) ?? string.Empty, FileName);
 
     // The format version and the fingerprints, keyed relative to the file: Id and Name mean nothing here. An object
     // from a later version's file is never saved, and an embedded copy of it keeps only that version.
@@ -62,11 +61,12 @@ internal sealed class MediaFingerprintFile : CoreObject
 
     public override void Deserialize(ICoreSerializationContext context)
     {
-        long? version = context.GetValue<JsonNode>(VersionProperty) is JsonValue value
-                        && value.GetValueKind() == JsonValueKind.Number
-                        && value.TryGetValue(out long number)
-            ? number
-            : null;
+        long? version =
+            context.GetValue<JsonNode>(VersionProperty) is JsonValue value
+            && value.GetValueKind() == JsonValueKind.Number
+            && value.TryGetValue(out long number)
+                ? number
+                : null;
         if (version > CurrentVersion)
         {
             _laterVersion = version;
@@ -75,21 +75,31 @@ internal sealed class MediaFingerprintFile : CoreObject
             // handles every key itself.
             (context as IJsonSerializationContext)?.GetJsonObject();
         }
-        else if (version != CurrentVersion
-                 || context.GetValue<JsonNode>(FingerprintsProperty) is not JsonObject stored)
+        else if (version != CurrentVersion || context.GetValue<JsonNode>(FingerprintsProperty) is not JsonObject stored)
         {
             throw new JsonException($"The media fingerprints are not in format {CurrentVersion}.");
         }
         else
         {
-            foreach ((string key, MediaFileFingerprint? fingerprint)
-                     in stored.Deserialize<Dictionary<string, MediaFileFingerprint?>>(JsonHelper.SerializerOptions) ?? [])
+            foreach (
+                (string key, MediaFileFingerprint? fingerprint) in stored.Deserialize<
+                    Dictionary<string, MediaFileFingerprint?>
+                >(JsonHelper.SerializerOptions) ?? []
+            )
             {
-                if (!IsComplete(fingerprint)) continue;
+                if (!IsComplete(fingerprint))
+                    continue;
                 Uri uri;
-                try { uri = UriHelper.ResolvePersistedReference(key, context.BaseUri); }
-                catch (JsonException) { continue; }
-                if (uri.IsFile) Fingerprints[uri.AbsoluteUri] = fingerprint;
+                try
+                {
+                    uri = UriHelper.ResolvePersistedReference(key, context.BaseUri);
+                }
+                catch (JsonException)
+                {
+                    continue;
+                }
+                if (uri.IsFile)
+                    Fingerprints[uri.AbsoluteUri] = fingerprint;
             }
         }
     }
@@ -109,14 +119,16 @@ internal sealed class MediaFingerprintFile : CoreObject
             else if (stored is JsonValue reference && reference.TryGetValue(out string? value))
             {
                 source = UriHelper.ResolvePersistedReference(value, baseUri);
-                if (!source.IsFile || !File.Exists(source.LocalPath)) return null;
+                if (!source.IsFile || !File.Exists(source.LocalPath))
+                    return null;
                 CoreSerializer.PopulateFromUri(file, source);
                 if (file.IsFromLaterVersion)
                 {
                     s_logger.LogWarning(
                         "The media fingerprints in {Uri} have format version {Version}, which this version of Beutl does not read; the scene opens without them, and the file is left as it is.",
                         source,
-                        file._laterVersion);
+                        file._laterVersion
+                    );
                 }
             }
             else
@@ -128,7 +140,11 @@ internal sealed class MediaFingerprintFile : CoreObject
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
-            s_logger.LogWarning(ex, "Could not read the media fingerprints from {Uri}; the scene opens without them.", source);
+            s_logger.LogWarning(
+                ex,
+                "Could not read the media fingerprints from {Uri}; the scene opens without them.",
+                source
+            );
             return null;
         }
     }
@@ -139,18 +155,29 @@ internal sealed class MediaFingerprintFile : CoreObject
     // which rewrites it every time.
     internal bool Save(Uri fileUri)
     {
-        if (IsFromLaterVersion) return false;
+        if (IsFromLaterVersion)
+            return false;
         string path = fileUri.LocalPath;
-        JsonObject? json = Fingerprints.Count == 0
-            ? null
-            : CoreSerializer.SerializeToJsonObject(this, new CoreSerializerOptions { BaseUri = fileUri, Mode = CoreSerializationMode.Write });
+        JsonObject? json =
+            Fingerprints.Count == 0
+                ? null
+                : CoreSerializer.SerializeToJsonObject(
+                    this,
+                    new CoreSerializerOptions { BaseUri = fileUri, Mode = CoreSerializationMode.Write }
+                );
         if (File.Exists(path))
         {
             using JsonDocument? current = TryParse(path);
             if (current is not null && GetVersion(current.RootElement) > CurrentVersion)
                 return false;
-            if (current is not null && json is not null
-                && JsonElement.DeepEquals(current.RootElement, JsonSerializer.SerializeToElement(json, JsonHelper.SerializerOptions)))
+            if (
+                current is not null
+                && json is not null
+                && JsonElement.DeepEquals(
+                    current.RootElement,
+                    JsonSerializer.SerializeToElement(json, JsonHelper.SerializerOptions)
+                )
+            )
                 return false;
         }
         else if (json is null)
@@ -177,17 +204,24 @@ internal sealed class MediaFingerprintFile : CoreObject
         Uri sceneUri,
         Guid sceneId,
         IEnumerable<KeyValuePair<string, MediaFileFingerprint>> fingerprints,
-        Project? project)
+        Project? project
+    )
     {
         using (project?.UseSharedMediaFolders() ?? default)
         {
-            if (!File.Exists(sceneUri.LocalPath)) return false;
+            if (!File.Exists(sceneUri.LocalPath))
+                return false;
             JsonObject scene;
             using (FileStream stream = File.OpenRead(sceneUri.LocalPath))
-                scene = JsonNode.Parse(stream) as JsonObject ?? throw new JsonException("The scene file is not a JSON object.");
+                scene =
+                    JsonNode.Parse(stream) as JsonObject
+                    ?? throw new JsonException("The scene file is not a JSON object.");
             // The file can hold another scene by now, for example after a checkout.
-            if (!Guid.TryParse(scene[nameof(CoreObject.Id)]?.GetValue<string>(), out Guid id) || id != sceneId
-                || scene[SceneProperty] is null)
+            if (
+                !Guid.TryParse(scene[nameof(CoreObject.Id)]?.GetValue<string>(), out Guid id)
+                || id != sceneId
+                || scene[SceneProperty] is null
+            )
                 return false;
 
             return new MediaFingerprintFile(fingerprints).Save(UriHelper.CreateFromPath(GetPath(sceneUri.LocalPath)));
@@ -196,10 +230,10 @@ internal sealed class MediaFingerprintFile : CoreObject
 
     // Skips a null entry or one without a hash, at any depth, which a hand edit can leave: a save would fail on the
     // null, and an entry without a hash never matches.
-    private static bool IsComplete([NotNullWhen(true)] MediaFileFingerprint? fingerprint)
-        => fingerprint is not null
-           && !string.IsNullOrEmpty(fingerprint.Sha256)
-           && (fingerprint.Dependencies is not { } dependencies || dependencies.Values.All(IsComplete));
+    private static bool IsComplete([NotNullWhen(true)] MediaFileFingerprint? fingerprint) =>
+        fingerprint is not null
+        && !string.IsNullOrEmpty(fingerprint.Sha256)
+        && (fingerprint.Dependencies is not { } dependencies || dependencies.Values.All(IsComplete));
 
     // Keys relative to the file and in ordinal order, a model's dependencies too, so the text does not depend on
     // the order the files were scanned in.
@@ -220,12 +254,14 @@ internal sealed class MediaFingerprintFile : CoreObject
         var json = new JsonObject();
         foreach ((string key, MediaFileFingerprint fingerprint) in sortedEntries)
         {
-            JsonObject entry = JsonSerializer.SerializeToNode(
-                fingerprint with { Dependencies = null }, JsonHelper.SerializerOptions)!.AsObject();
+            JsonObject entry = JsonSerializer
+                .SerializeToNode(fingerprint with { Dependencies = null }, JsonHelper.SerializerOptions)!
+                .AsObject();
             if (fingerprint.Dependencies is { } dependencies)
             {
-                entry[nameof(MediaFileFingerprint.Dependencies)] =
-                    ToJson(dependencies.OrderBy(pair => pair.Key, StringComparer.Ordinal));
+                entry[nameof(MediaFileFingerprint.Dependencies)] = ToJson(
+                    dependencies.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                );
             }
 
             json[key] = entry;
@@ -234,11 +270,11 @@ internal sealed class MediaFingerprintFile : CoreObject
         return json;
     }
 
-    private static long? GetVersion(JsonElement root)
-        => root.ValueKind == JsonValueKind.Object
-           && root.TryGetProperty(VersionProperty, out JsonElement version)
-           && version.ValueKind == JsonValueKind.Number
-           && version.TryGetInt64(out long value)
+    private static long? GetVersion(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object
+        && root.TryGetProperty(VersionProperty, out JsonElement version)
+        && version.ValueKind == JsonValueKind.Number
+        && version.TryGetInt64(out long value)
             ? value
             : null;
 

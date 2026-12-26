@@ -25,7 +25,9 @@ public class ProjectChangeDetectorFoldingTests
         byte[] before = ToBytes(element);
         for (int i = 1; i <= count; i++)
         {
-            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(i) }, Value = { Value = i } });
+            animation.KeyFrames.Add(
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(i) }, Value = { Value = i } }
+            );
         }
 
         IReadOnlyList<ProjectChange> items = DetectItems(before, ToBytes(element));
@@ -67,8 +69,12 @@ public class ProjectChangeDetectorFoldingTests
 
         ProjectChangeSet changes = Detect(
             new Dictionary<string, byte[]?> { [MainScene.ScenePath] = before },
-            new Dictionary<string, byte[]?> { [MainScene.ScenePath] = ToBytes(CoreSerializer.SerializeToJsonObject(scene)) },
-            MainScene);
+            new Dictionary<string, byte[]?>
+            {
+                [MainScene.ScenePath] = ToBytes(CoreSerializer.SerializeToJsonObject(scene)),
+            },
+            MainScene
+        );
 
         IReadOnlyList<ProjectChange> items = changes.Scenes.Single().SceneItems;
         Assert.That(items, Has.Count.EqualTo(1));
@@ -100,9 +106,15 @@ public class ProjectChangeDetectorFoldingTests
 
         Assert.That(
             items.Select(item => item.Title),
-            Is.EqualTo(effects.Select(effect => string.Format(
-                CultureInfo.CurrentCulture,
-                Strings.VersionChange_AddedFormat,
-                TypeDisplayHelpers.GetLocalizedName(effect.GetType())))));
+            Is.EqualTo(
+                effects.Select(effect =>
+                    string.Format(
+                        CultureInfo.CurrentCulture,
+                        Strings.VersionChange_AddedFormat,
+                        TypeDisplayHelpers.GetLocalizedName(effect.GetType())
+                    )
+                )
+            )
+        );
     }
 }

@@ -8,8 +8,8 @@ namespace Beutl.Html.Tests;
 public class CefHostSwitchesTests
 {
     [Test]
-    public void No_host_name_resolves()
-        => Assert.That(CefHost.GetSwitches(), Does.Contain("host-resolver-rules=MAP * ~NOTFOUND"));
+    public void No_host_name_resolves() =>
+        Assert.That(CefHost.GetSwitches(), Does.Contain("host-resolver-rules=MAP * ~NOTFOUND"));
 
     [Test]
     public void What_needs_no_name_goes_to_a_proxy_that_nothing_listens_on_loopback_included()
@@ -66,7 +66,10 @@ public class CefHostSwitchesTests
             Assert.That(Directory.Exists(first), Is.True);
             if (!OperatingSystem.IsWindows())
             {
-                Assert.That(File.GetUnixFileMode(first), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute));
+                Assert.That(
+                    File.GetUnixFileMode(first),
+                    Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute)
+                );
             }
         }
         finally

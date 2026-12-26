@@ -134,9 +134,7 @@ public class DecoderFileExtensionsTests
     {
         var decoder = new FakeDecoderInfo([".fakevid"], []);
         _decoders.Register(decoder);
-        Assert.That(
-            _decoders.FileExtensions.GetFilePatterns(x => x.VideoExtensions()),
-            Does.Contain("*.fakevid"));
+        Assert.That(_decoders.FileExtensions.GetFilePatterns(x => x.VideoExtensions()), Does.Contain("*.fakevid"));
     }
 
     private sealed class FakeDecoderInfo(string[] video, string[] audio) : IDecoderInfo

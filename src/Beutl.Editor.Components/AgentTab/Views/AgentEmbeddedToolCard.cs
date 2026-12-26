@@ -39,10 +39,13 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
     private readonly AgentEmbeddableTool? _tool;
     private readonly StackPanel _content = new() { Spacing = AgentCardChrome.SectionSpacing };
     private readonly ToolBody _body = new() { ClipToBounds = true };
+
     // What the pinned target last resolved to, so that undoing its removal brings the tool back.
     private IHierarchical[] _lastKnown = [];
+
     // The target the user pinned the card to after following the selection. It lives as long as the card.
     private AgentUiToolTarget? _pinnedByUser;
+
     // The tool's settings as the user left them, kept while the tool is made again.
     private JsonObject? _settings;
     private bool _follow;
@@ -53,6 +56,7 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
     private CoreObject? _target;
     private IDisposable? _selection;
     private IDisposable? _heightInputs;
+
     // Collapsing a turn or a tool group hides an ancestor; Avalonia does not tell a control that it went out of sight.
     private IDisposable? _ancestorVisibility;
     private RenderTargetBitmap? _snapshot;
@@ -126,9 +130,12 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
         _owner?.EmbeddedToolSlots.Update();
     }
 
-    internal bool OpenInTab()
-        => _tool is not null && _editor is not null && _context is not null && (!_tool.IsTargetBound || _target is not null)
-            && _tool.OpenInTab(_editor, _context);
+    internal bool OpenInTab() =>
+        _tool is not null
+        && _editor is not null
+        && _context is not null
+        && (!_tool.IsTargetBound || _target is not null)
+        && _tool.OpenInTab(_editor, _context);
 
     internal void SetFollowSelection(bool follow)
     {
@@ -139,7 +146,11 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
         if (!follow && _target is not null)
         {
             Element? element = CoreObjectHelper.GetOwnerElement(_target);
-            _pinnedByUser = new AgentUiToolTarget(_target.Id.Value.ToString("D"), element?.Id.Value.ToString("D"), _node.Target?.SceneId);
+            _pinnedByUser = new AgentUiToolTarget(
+                _target.Id.Value.ToString("D"),
+                element?.Id.Value.ToString("D"),
+                _node.Target?.SceneId
+            );
         }
 
         _follow = follow;
@@ -189,7 +200,10 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
         note.IsVisible = false;
         _message = note.GetLogicalDescendants().OfType<TextBlock>().First();
         _content.Children.Add(note);
-        _body.HeightForWidth = width => _tool is null ? 0 : _view is { } view ? _tool.GetViewHeight(view, width) : _tool.ViewHeight;
+        _body.HeightForWidth = width =>
+            _tool is null ? 0
+            : _view is { } view ? _tool.GetViewHeight(view, width)
+            : _tool.ViewHeight;
         _body.IsVisible = false;
         _content.Children.Add(_body);
 
@@ -203,7 +217,8 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
         {
             _context = _tool.CreateContext(_editor);
             _view = _context is null ? null : _tool.CreateView(_editor);
-            _heightInputs = _context is null ? null
+            _heightInputs = _context is null
+                ? null
                 : _tool.HeightInputsChanged(_context)?.Subscribe(_ => Dispatcher.UIThread.Post(_body.Remeasure));
         }
         catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
@@ -286,9 +301,11 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
         _tool.SetTarget(_context, target, pinned: !_follow);
         if (target is not null)
         {
-            _lastKnown = owner is IHierarchical holder && !ReferenceEquals(owner, target) && target is IHierarchical effect
-                ? [holder, effect]
-                : target is IHierarchical single ? [single] : [];
+            _lastKnown =
+                owner is IHierarchical holder && !ReferenceEquals(owner, target) && target is IHierarchical effect
+                    ? [holder, effect]
+                : target is IHierarchical single ? [single]
+                : [];
             // The tab's view model lets go of an effect that leaves the scene, so the card is built again, not pointed at it.
             if (!_follow)
             {
@@ -316,11 +333,18 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
                 // A card first shown while its pinned target is gone, whether the object or only its effect is missing, has
                 // nothing to watch, so it follows the scene until the tool can bind again. The card shows no tool then, so
                 // checking after a change rebuilds nothing until the target is back.
-                if (_lastKnown.Length == 0 && (_pinnedByUser ?? _node.Target) is { } missing && _owner is { } tab
-                    && _tool is { } tool)
+                if (
+                    _lastKnown.Length == 0
+                    && (_pinnedByUser ?? _node.Target) is { } missing
+                    && _owner is { } tab
+                    && _tool is { } tool
+                )
                 {
                     AgentUiToolTarget sought = tab.FindElementId(missing) is { } element
-                        ? missing with { ElementId = element }
+                        ? missing with
+                        {
+                            ElementId = element,
+                        }
                         : missing;
                     if (tab.RetryChangesFor(sought) is { } changes)
                         RetryOn(changes, () => tool.FindTarget(_owner?.FindToolTarget(sought)?.Object) is not null);
@@ -344,7 +368,10 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
             _jump.IsVisible = target is not null;
             if (target is not null)
                 _jump.Tag = AgentMarkdownLink.FormatObject(
-                    target.Id.Value, CoreObjectHelper.GetOwnerElement(target)?.Id.Value, _node.Target?.SceneId);
+                    target.Id.Value,
+                    CoreObjectHelper.GetOwnerElement(target)?.Id.Value,
+                    _node.Target?.SceneId
+                );
         }
         if (_open is not null)
             _open.IsEnabled = target is not null;
@@ -401,8 +428,12 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
             return;
 
         var bounds = new Rect(Bounds.Size);
-        bool eligible = this.IsAttachedToVisualTree() && IsEffectivelyVisible
-            && bounds.Width > 0 && bounds.Height > 0 && _viewport.Intersects(bounds);
+        bool eligible =
+            this.IsAttachedToVisualTree()
+            && IsEffectivelyVisible
+            && bounds.Width > 0
+            && bounds.Height > 0
+            && _viewport.Intersects(bounds);
         if (eligible == _registered)
             return;
         _registered = eligible;
@@ -419,7 +450,8 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
             double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
             var bitmap = new RenderTargetBitmap(
                 new PixelSize((int)Math.Ceiling(bounds.Width * scale), (int)Math.Ceiling(bounds.Height * scale)),
-                new Vector(96 * scale, 96 * scale));
+                new Vector(96 * scale, 96 * scale)
+            );
             try
             {
                 bitmap.Render(view);
@@ -449,14 +481,16 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
         var panel = new Panel { Name = "ToolPaused" };
         if (_snapshot is not null)
         {
-            panel.Children.Add(new Image
-            {
-                Name = "ToolLastFrame",
-                Source = _snapshot,
-                Stretch = Stretch.Fill,
-                Opacity = 0.35,
-                IsHitTestVisible = false
-            });
+            panel.Children.Add(
+                new Image
+                {
+                    Name = "ToolLastFrame",
+                    Source = _snapshot,
+                    Stretch = Stretch.Fill,
+                    Opacity = 0.35,
+                    IsHitTestVisible = false,
+                }
+            );
         }
 
         var resume = new Button
@@ -474,14 +508,21 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Children =
                 {
-                    new FluentIcon { Icon = Icon.Play, FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center },
+                    new FluentIcon
+                    {
+                        Icon = Icon.Play,
+                        FontSize = 20,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                    },
                     new TextBlock
                     {
-                        Text = AgentStrings.SurfaceToolPaused, FontSize = 12.5, FontWeight = FontWeight.SemiBold,
-                        HorizontalAlignment = HorizontalAlignment.Center
-                    }
-                }
-            }
+                        Text = AgentStrings.SurfaceToolPaused,
+                        FontSize = 12.5,
+                        FontWeight = FontWeight.SemiBold,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                    },
+                },
+            },
         };
         // Why it paused and how to resume it is the button's tooltip.
         AutomationProperties.SetName(resume, AgentStrings.SurfaceToolResume);
@@ -494,12 +535,14 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
     private Control CreateHeader()
     {
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 8 };
-        header.Children.Add(new FluentIcon
-        {
-            Icon = _tool?.Icon ?? Icon.Wrench,
-            FontSize = 15,
-            VerticalAlignment = VerticalAlignment.Center
-        });
+        header.Children.Add(
+            new FluentIcon
+            {
+                Icon = _tool?.Icon ?? Icon.Wrench,
+                FontSize = 15,
+                VerticalAlignment = VerticalAlignment.Center,
+            }
+        );
 
         // Just the tool's name; what it edits is the name's tooltip.
         _caption = AgentCardChrome.SectionHeader(Title);
@@ -507,11 +550,20 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
         Grid.SetColumn(_caption, 1);
         header.Children.Add(_caption);
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         if (_tool is { IsTargetBound: true })
         {
-            ToggleButton follow = AgentCardChrome.IconToggle("ToolFollowSelectionButton", Icon.CursorClick,
-                AgentStrings.SurfaceToolFollowSelection, AgentStrings.SurfaceToolFollowSelectionTip);
+            ToggleButton follow = AgentCardChrome.IconToggle(
+                "ToolFollowSelectionButton",
+                Icon.CursorClick,
+                AgentStrings.SurfaceToolFollowSelection,
+                AgentStrings.SurfaceToolFollowSelectionTip
+            );
             follow.IsChecked = _follow;
             follow.IsCheckedChanged += (_, _) => SetFollowSelection(follow.IsChecked == true);
             buttons.Children.Add(follow);
@@ -537,13 +589,15 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
 
     private void SetCaption(string? caption)
     {
-        if (_caption is null) return;
+        if (_caption is null)
+            return;
         ToolTip.SetTip(_caption, string.IsNullOrEmpty(caption) ? Title : $"{Title} · {caption}");
     }
 
     private void ShowNote(string label, string explanation)
     {
-        if (_message is null) return;
+        if (_message is null)
+            return;
         _message.Text = label;
         if (_message.Parent is Control note)
         {
@@ -551,12 +605,14 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
             ToolTip.SetTip(note, explanation);
             AutomationProperties.SetHelpText(note, explanation);
         }
-        if (_open is not null) _open.IsEnabled = false;
+        if (_open is not null)
+            _open.IsEnabled = false;
     }
 
     private void HideNote()
     {
-        if (_message?.Parent is Control note) note.IsVisible = false;
+        if (_message?.Parent is Control note)
+            note.IsVisible = false;
     }
 
     // The element's name with the target's, as the timeline and the properties name them.
@@ -592,7 +648,10 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
             }
         }
 
-        protected override void ChildrenChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        protected override void ChildrenChanged(
+            object? sender,
+            System.Collections.Specialized.NotifyCollectionChangedEventArgs e
+        )
         {
             base.ChildrenChanged(sender, e);
             _width = double.NaN;

@@ -84,7 +84,8 @@ public class ExpressionGlobalsTests
         string function,
         double expected,
         double tolerance,
-        params double[] arguments)
+        params double[] arguments
+    )
     {
         double actual = function switch
         {
@@ -99,7 +100,12 @@ public class ExpressionGlobalsTests
             nameof(ExpressionGlobals.Lerp) => _globals.Lerp(arguments[0], arguments[1], arguments[2]),
             nameof(ExpressionGlobals.InverseLerp) => _globals.InverseLerp(arguments[0], arguments[1], arguments[2]),
             nameof(ExpressionGlobals.Remap) => _globals.Remap(
-                arguments[0], arguments[1], arguments[2], arguments[3], arguments[4]),
+                arguments[0],
+                arguments[1],
+                arguments[2],
+                arguments[3],
+                arguments[4]
+            ),
             nameof(ExpressionGlobals.Smoothstep) => _globals.Smoothstep(arguments[0], arguments[1], arguments[2]),
             nameof(ExpressionGlobals.Radians) => _globals.Radians(arguments[0]),
             nameof(ExpressionGlobals.Degrees) => _globals.Degrees(arguments[0]),

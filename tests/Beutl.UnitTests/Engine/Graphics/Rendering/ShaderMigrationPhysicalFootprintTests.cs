@@ -16,8 +16,7 @@ public sealed class ShaderMigrationPhysicalFootprintTests
     [Test]
     public void SourceLessSkslScript_UsesActualFootprintScaleAndCoversCompleteBacking()
     {
-        const string script =
-            """
+        const string script = """
             uniform float width;
             uniform float height;
             uniform float2 iResolution;
@@ -59,18 +58,23 @@ public sealed class ShaderMigrationPhysicalFootprintTests
             Assert.That(actual.Placement.Scale, Is.EqualTo(EffectiveScale.At(1)));
             Assert.That(bitmap.Width, Is.EqualTo(5));
             Assert.That(bitmap.Height, Is.EqualTo(4));
-            Assert.That(firstPixel, Is.EqualTo(new ushort[] { 0, 0, one, one }),
-                "metadata mismatches must not route through the magenta failure branch");
-            Assert.That(finalPixel, Is.EqualTo(new ushort[] { one, 0, 0, one }),
-                "RenderToTarget must cover the final physical backing pixel");
+            Assert.That(
+                firstPixel,
+                Is.EqualTo(new ushort[] { 0, 0, one, one }),
+                "metadata mismatches must not route through the magenta failure branch"
+            );
+            Assert.That(
+                finalPixel,
+                Is.EqualTo(new ushort[] { one, 0, 0, one }),
+                "RenderToTarget must cover the final physical backing pixel"
+            );
         });
     }
 
     [Test]
     public void SkslScript_SourceSamplingOutsideInputPreservesClampEdges()
     {
-        const string script =
-            """
+        const string script = """
             uniform shader src;
 
             half4 main(float2 fragCoord) {
@@ -79,9 +83,7 @@ public sealed class ShaderMigrationPhysicalFootprintTests
             """;
         var bounds = new Rect(0, 0, 2, 1);
         PixelRect deviceBounds = PixelRect.FromRect(bounds, 1);
-        using CpuRenderTarget backing = CreatePatternRenderTarget(
-            deviceBounds.Width,
-            deviceBounds.Height);
+        using CpuRenderTarget backing = CreatePatternRenderTarget(deviceBounds.Width, deviceBounds.Height);
         using EffectTargets targets = CreateTargets(backing, bounds, deviceBounds);
         var effect = new SKSLScriptEffect();
         effect.Script.Value = script;
@@ -98,8 +100,11 @@ public sealed class ShaderMigrationPhysicalFootprintTests
             Assert.That(pixels.Select(static pixel => (float)pixel.R), Is.All.EqualTo(1).Within(0.01f));
             Assert.That(pixels.Select(static pixel => (float)pixel.G), Is.All.EqualTo(0).Within(0.01f));
             Assert.That(pixels.Select(static pixel => (float)pixel.B), Is.All.EqualTo(0).Within(0.01f));
-            Assert.That(pixels.Select(static pixel => (float)pixel.A), Is.All.EqualTo(1).Within(0.01f),
-                "out-of-bounds script samples must repeat the nearest source edge");
+            Assert.That(
+                pixels.Select(static pixel => (float)pixel.A),
+                Is.All.EqualTo(1).Within(0.01f),
+                "out-of-bounds script samples must repeat the nearest source edge"
+            );
         });
     }
 
@@ -108,15 +113,11 @@ public sealed class ShaderMigrationPhysicalFootprintTests
     {
         var bounds = new Rect(1, 1, 10, 10);
         PixelRect tightDeviceBounds = PixelRect.FromRect(bounds, 1);
-        using var tightBacking = new CpuRenderTarget(
-            tightDeviceBounds.Width,
-            tightDeviceBounds.Height);
+        using var tightBacking = new CpuRenderTarget(tightDeviceBounds.Width, tightDeviceBounds.Height);
         DrawSeparatedContent(tightBacking.Value.Canvas, 0, 0);
 
         PixelRect apronDeviceBounds = RenderScaleUtilities.AddRasterApron(tightDeviceBounds);
-        using var apronBacking = new CpuRenderTarget(
-            apronDeviceBounds.Width,
-            apronDeviceBounds.Height);
+        using var apronBacking = new CpuRenderTarget(apronDeviceBounds.Width, apronDeviceBounds.Height);
         DrawSeparatedContent(apronBacking.Value.Canvas, 1, 1);
 
         var effect = new Invert();
@@ -130,8 +131,11 @@ public sealed class ShaderMigrationPhysicalFootprintTests
             Assert.That(apron.Bounds, Is.EqualTo(tight.Bounds));
             Assert.That(apron.DeviceBounds, Is.EqualTo(tightDeviceBounds));
             Assert.That(apron.RasterBounds, Is.EqualTo(tight.RasterBounds));
-            Assert.That(apron.Pixels.SequenceEqual(tight.Pixels), Is.True,
-                "an identity CurrentPixel stage must discard only the physical apron");
+            Assert.That(
+                apron.Pixels.SequenceEqual(tight.Pixels),
+                Is.True,
+                "an identity CurrentPixel stage must discard only the physical apron"
+            );
         });
     }
 
@@ -143,14 +147,16 @@ public sealed class ShaderMigrationPhysicalFootprintTests
         for (int i = 0; i < pixels.Length; i++)
         {
             float channel = (float)BitConverter.UInt16BitsToHalf(pixels[i]);
-            Assert.That(float.IsFinite(channel), Is.True,
-                $"pixel channel {i} must be finite before apron parity is accepted");
+            Assert.That(
+                float.IsFinite(channel),
+                Is.True,
+                $"pixel channel {i} must be finite before apron parity is accepted"
+            );
             if ((i % 4) == 3 && channel > 0)
                 hasVisiblePixel = true;
         }
 
-        Assert.That(hasVisiblePixel, Is.True,
-            "the tight apron-parity fixture must retain visible source content");
+        Assert.That(hasVisiblePixel, Is.True, "the tight apron-parity fixture must retain visible source content");
     }
 
     [Test]
@@ -159,35 +165,32 @@ public sealed class ShaderMigrationPhysicalFootprintTests
         var allocationBounds = new Rect(5.25f, 6.5f, 10, 10);
         var translation = new Vector(20, 30);
         PixelRect deviceBounds = PixelRect.FromRect(allocationBounds, 1);
-        using CpuRenderTarget backing = CreatePatternRenderTarget(
-            deviceBounds.Width,
-            deviceBounds.Height);
+        using CpuRenderTarget backing = CreatePatternRenderTarget(deviceBounds.Width, deviceBounds.Height);
         var effect = new ColorShift();
         effect.RedOffset.Value = new PixelPoint(-2, 1);
         effect.GreenOffset.Value = new PixelPoint(1, -1);
         effect.BlueOffset.Value = new PixelPoint(2, 2);
         effect.AlphaOffset.Value = new PixelPoint(-1, -2);
 
-        TargetSnapshot origin = ApplyMovedEffect(
-            effect,
-            allocationBounds,
-            allocationBounds,
-            backing,
-            deviceBounds);
+        TargetSnapshot origin = ApplyMovedEffect(effect, allocationBounds, allocationBounds, backing, deviceBounds);
         TargetSnapshot translated = ApplyMovedEffect(
             effect,
             allocationBounds,
             allocationBounds.Translate(translation),
             backing,
-            deviceBounds);
+            deviceBounds
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(origin.Pixels, Has.Some.Not.Zero);
             Assert.That(translated.Bounds, Is.EqualTo(origin.Bounds.Translate(translation)));
             Assert.That(translated.RasterBounds, Is.EqualTo(origin.RasterBounds.Translate(translation)));
-            Assert.That(translated.Pixels.SequenceEqual(origin.Pixels), Is.True,
-                "mapped SKSL input coordinates must follow current RasterBounds rather than immutable DeviceBounds");
+            Assert.That(
+                translated.Pixels.SequenceEqual(origin.Pixels),
+                Is.True,
+                "mapped SKSL input coordinates must follow current RasterBounds rather than immutable DeviceBounds"
+            );
         });
     }
 
@@ -196,7 +199,8 @@ public sealed class ShaderMigrationPhysicalFootprintTests
         Rect allocationBounds,
         Rect currentBounds,
         RenderTarget backing,
-        PixelRect deviceBounds)
+        PixelRect deviceBounds
+    )
     {
         using EffectTargets targets = CreateTargets(backing, allocationBounds, deviceBounds);
         targets[0].Bounds = currentBounds;
@@ -212,14 +216,11 @@ public sealed class ShaderMigrationPhysicalFootprintTests
             target.Bounds,
             target.Placement.DeviceBounds,
             target.Placement.RasterBounds,
-            bitmap.GetPixelSpan<ushort>().ToArray());
+            bitmap.GetPixelSpan<ushort>().ToArray()
+        );
     }
 
-    private static void ApplyDirect(
-        FilterEffect effect,
-        Rect bounds,
-        EffectTargets targets,
-        float workingScale = 1)
+    private static void ApplyDirect(FilterEffect effect, Rect bounds, EffectTargets targets, float workingScale = 1)
     {
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         using var context = new FilterEffectContext(bounds, outputScale: 1, workingScale);
@@ -233,7 +234,8 @@ public sealed class ShaderMigrationPhysicalFootprintTests
             drawableBrushMaterializer: null,
             outputScale: 1,
             workingScale,
-            maxWorkingScale: 1);
+            maxWorkingScale: 1
+        );
         executor.Apply(context);
         executor.Flush(false);
     }
@@ -242,7 +244,8 @@ public sealed class ShaderMigrationPhysicalFootprintTests
         RenderTarget backing,
         Rect bounds,
         PixelRect deviceBounds,
-        float scale = 1)
+        float scale = 1
+    )
     {
         return new EffectTargets
         {
@@ -282,5 +285,6 @@ public sealed class ShaderMigrationPhysicalFootprintTests
         Rect Bounds,
         PixelRect DeviceBounds,
         Rect RasterBounds,
-        ushort[] Pixels);
+        ushort[] Pixels
+    );
 }

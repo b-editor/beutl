@@ -14,8 +14,7 @@ namespace Beutl.UnitTests.Engine.Graphics.Rendering;
 [NonParallelizable]
 public sealed class RenderTargetFactoryReachTests
 {
-    private const string BlueShader =
-        "half4 apply(half4 color) { return half4(0.0, 0.0, color.a, color.a); }";
+    private const string BlueShader = "half4 apply(half4 color) { return half4(0.0, 0.0, color.a, color.a); }";
 
     private static readonly Rect s_bounds = new(0, 0, 8, 6);
 
@@ -36,16 +35,18 @@ public sealed class RenderTargetFactoryReachTests
                 OutputScale = 1,
                 WorkingScale = 1,
                 MaxWorkingScale = 1,
-                ProgramAcquirer = (target, source) => SkRuntimeEffectProgramCache.AcquireForDestination(
-                    cache,
-                    target.RenderTarget!,
-                    source),
+                ProgramAcquirer = (target, source) =>
+                    SkRuntimeEffectProgramCache.AcquireForDestination(cache, target.RenderTarget!, source),
                 RenderTargetLeaseSession = session,
                 Budget = BufferDimensionBudget.Resolve(BufferBudgetScope.Allocation),
-            });
+            }
+        );
 
-        Assert.That(factory.Targets, Is.Not.Empty,
-            "A typed shader stage must ask the caller's factory for its output surface.");
+        Assert.That(
+            factory.Targets,
+            Is.Not.Empty,
+            "A typed shader stage must ask the caller's factory for its output surface."
+        );
     }
 
     [Test]
@@ -61,7 +62,8 @@ public sealed class RenderTargetFactoryReachTests
             GeometryDescription.CreateRequestLocal(
                 static session => session.Canvas.Use(static canvas => canvas.Clear()),
                 RenderBoundsContract.Identity,
-                RenderHitTestContract.AnyInput),
+                RenderHitTestContract.AnyInput
+            ),
             new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary)
             {
                 OutputScale = 1,
@@ -69,10 +71,14 @@ public sealed class RenderTargetFactoryReachTests
                 MaxWorkingScale = 1,
                 RenderTargetLeaseSession = session,
                 Budget = BufferDimensionBudget.Resolve(BufferBudgetScope.Allocation),
-            });
+            }
+        );
 
-        Assert.That(factory.Targets, Is.Not.Empty,
-            "A typed geometry stage must ask the caller's factory for its output surface.");
+        Assert.That(
+            factory.Targets,
+            Is.Not.Empty,
+            "A typed geometry stage must ask the caller's factory for its output surface."
+        );
     }
 
     [Test]
@@ -90,7 +96,8 @@ public sealed class RenderTargetFactoryReachTests
                 WorkingScale = 1,
                 MaxWorkingScale = 1,
                 RenderTargetLeaseSession = session,
-            });
+            }
+        );
 
         using EffectTarget fresh = context.CreateTarget(s_bounds);
         int afterCreateTarget = factory.Targets.Count;
@@ -98,10 +105,12 @@ public sealed class RenderTargetFactoryReachTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(afterCreateTarget, Is.GreaterThan(0),
-                "CreateTarget must ask the caller's factory.");
-            Assert.That(factory.Targets, Has.Count.GreaterThan(afterCreateTarget),
-                "CreateTargetLike must ask the caller's factory.");
+            Assert.That(afterCreateTarget, Is.GreaterThan(0), "CreateTarget must ask the caller's factory.");
+            Assert.That(
+                factory.Targets,
+                Has.Count.GreaterThan(afterCreateTarget),
+                "CreateTargetLike must ask the caller's factory."
+            );
             Assert.That(fresh.RenderTarget, Is.Not.Null);
             Assert.That(replacement.RenderTarget, Is.Not.Null);
         });
@@ -122,7 +131,8 @@ public sealed class RenderTargetFactoryReachTests
                 WorkingScale = 1,
                 MaxWorkingScale = 1,
                 RenderTargetLeaseSession = session,
-            });
+            }
+        );
 
         using EffectTarget replacement = context.CreateNativeTargetLike(targets[0]);
 
@@ -133,7 +143,8 @@ public sealed class RenderTargetFactoryReachTests
             Assert.That(
                 session.ContentDropObserved,
                 Is.True,
-                "the preview kept the unfiltered source, so the request dropped content");
+                "the preview kept the unfiltered source, so the request dropped content"
+            );
         });
     }
 
@@ -152,18 +163,20 @@ public sealed class RenderTargetFactoryReachTests
                 WorkingScale = 1,
                 MaxWorkingScale = 1,
                 RenderTargetLeaseSession = session,
-            });
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 () => context.CreateNativeTargetLike(targets[0]),
-                Throws.TypeOf<RenderTargetAllocationException>()
-                    .With.Message.Contains("could not allocate"));
+                Throws.TypeOf<RenderTargetAllocationException>().With.Message.Contains("could not allocate")
+            );
             Assert.That(
                 session.ContentDropObserved,
                 Is.False,
-                "a delivery render fails rather than recording a drop and carrying on");
+                "a delivery render fails rather than recording a drop and carrying on"
+            );
         });
     }
 
@@ -189,27 +202,23 @@ public sealed class RenderTargetFactoryReachTests
             maxWorkingScale: 1f,
             RenderIntent.Preview,
             static (_, bounds, _) => new MaterializedDrawableBrush(CreateOpaqueImage(4, 4), bounds),
-            session);
+            session
+        );
 
         using SKShader? shader = constructor.CreateShader();
 
         Assert.Multiple(() =>
         {
             Assert.That(shader, Is.Not.Null, "The fixture must reach the tile-intermediate path.");
-            Assert.That(factory.Targets, Is.Not.Empty,
-                "A tile-brush intermediate must ask the caller's factory.");
+            Assert.That(factory.Targets, Is.Not.Empty, "A tile-brush intermediate must ask the caller's factory.");
         });
     }
 
     private static SKImage CreateOpaqueImage(int width, int height)
     {
-        using SKSurface surface = SKSurface.Create(new SKImageInfo(
-            width,
-            height,
-            SKColorType.RgbaF16,
-            SKAlphaType.Premul,
-            SKColorSpace.CreateSrgbLinear()))
-            ?? throw new InvalidOperationException("The materializer fixture needs a CPU surface.");
+        using SKSurface surface = SKSurface.Create(
+            new SKImageInfo(width, height, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear())
+        ) ?? throw new InvalidOperationException("The materializer fixture needs a CPU surface.");
         surface.Canvas.Clear(SKColors.White);
         return surface.Snapshot();
     }
@@ -218,20 +227,20 @@ public sealed class RenderTargetFactoryReachTests
     {
         using RenderTarget renderTarget = RenderTarget.Create((int)bounds.Width, (int)bounds.Height)
             ?? throw new InvalidOperationException("A CPU render target is required for this test.");
-        using (var canvas = new ImmediateCanvas(
-                   renderTarget,
-                   RenderIntent.Preview,
-                   density: 1,
-                   maxWorkingScale: 1,
-                   logicalSize: bounds.Size))
+        using (
+            var canvas = new ImmediateCanvas(
+                renderTarget,
+                RenderIntent.Preview,
+                density: 1,
+                maxWorkingScale: 1,
+                logicalSize: bounds.Size
+            )
+        )
         {
             canvas.Clear(Colors.Red);
         }
 
-        return new EffectTargets
-        {
-            new EffectTarget(renderTarget, bounds, EffectiveScale.At(1)),
-        };
+        return new EffectTargets { new EffectTarget(renderTarget, bounds, EffectiveScale.At(1)) };
     }
 
     private sealed class DecliningTargetFactory : IRenderTargetFactory

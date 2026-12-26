@@ -43,13 +43,15 @@ internal sealed class LinuxAppIconIntegration : IAppIconPlatformIntegration
     private readonly byte[]? _lightIcon;
 
     public LinuxAppIconIntegration()
-        : this("/", Environment.GetEnvironmentVariable, Environment.ProcessPath, LoadLightIcon)
-    {
-    }
+        : this("/", Environment.GetEnvironmentVariable, Environment.ProcessPath, LoadLightIcon) { }
 
     // root stands for "/" in the paths of the system's files, so that a test can put them in a temporary folder.
     internal LinuxAppIconIntegration(
-        string root, Func<string, string?> environment, string? processPath, Func<byte[]> loadLightIcon)
+        string root,
+        Func<string, string?> environment,
+        string? processPath,
+        Func<byte[]> loadLightIcon
+    )
     {
         _systemDesktopFile = Path.Combine(root, "usr", "share", "applications", DesktopFileName);
         string? home = environment("HOME");
@@ -112,9 +114,10 @@ internal sealed class LinuxAppIconIntegration : IAppIconPlatformIntegration
         string theme = Path.Combine(_dataHome!, "icons", "hicolor");
         string path = Path.Combine(theme, "256x256", "apps", FlatpakAppId + ".png");
         // An icon of the same name that the user put there is theirs, so Light leaves it in place of the light tile.
-        bool? changed = icon == AppIconVariant.Light
-            ? Step("write", path, () => PutLightIcon(path, replaceOtherImage: false))
-            : Step("remove", path, () => RemoveLightIcon(path));
+        bool? changed =
+            icon == AppIconVariant.Light
+                ? Step("write", path, () => PutLightIcon(path, replaceOtherImage: false))
+                : Step("remove", path, () => RemoveLightIcon(path));
 
         // GTK trusts the theme's icon-theme.cache only while it is newer than the theme directory, and a file added
         // to or removed from 256x256/apps does not change that directory's time.
@@ -144,9 +147,11 @@ internal sealed class LinuxAppIconIntegration : IAppIconPlatformIntegration
         {
             // Made again from the system's file on every apply, so that a package update to Exec= or the rest
             // reaches the override the next time Beutl starts.
-            if (!TryReadText(_systemDesktopFile, out string? system)
+            if (
+                !TryReadText(_systemDesktopFile, out string? system)
                 || system == null
-                || CreateOverride(system, iconPath) is not { } wanted)
+                || CreateOverride(system, iconPath) is not { } wanted
+            )
             {
                 return;
             }
@@ -261,11 +266,8 @@ internal sealed class LinuxAppIconIntegration : IAppIconPlatformIntegration
     }
 
     // The desktop entry spec's escapes for a string value.
-    private static string Escape(string value) => value
-        .Replace("\\", "\\\\")
-        .Replace("\n", "\\n")
-        .Replace("\r", "\\r")
-        .Replace("\t", "\\t");
+    private static string Escape(string value) =>
+        value.Replace("\\", "\\\\").Replace("\n", "\\n").Replace("\r", "\\r").Replace("\t", "\\t");
 
     // XDG_DATA_HOME when it holds an absolute path, which is all the XDG base directory spec accepts; otherwise
     // ~/.local/share. null without a home directory.
@@ -348,12 +350,12 @@ internal sealed class LinuxAppIconIntegration : IAppIconPlatformIntegration
     {
         string? read = null;
         bool done = Step("read", path, () =>
-        {
-            if (File.Exists(path))
-                read = File.ReadAllText(path);
+            {
+                if (File.Exists(path))
+                    read = File.ReadAllText(path);
 
-            return true;
-        }) != null;
+                return true;
+            }) != null;
         text = read;
         return done;
     }

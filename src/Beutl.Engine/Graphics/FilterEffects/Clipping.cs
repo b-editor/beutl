@@ -34,9 +34,11 @@ public sealed partial class Clipping : FilterEffect
 
     private static Rect TransformBounds(
         (Thickness thickness, bool autoCenter, bool autoClip, TargetAnalysisCache<Thickness> edges) data,
-        Rect rect)
+        Rect rect
+    )
     {
-        if (data.autoClip) return Rect.Invalid;
+        if (data.autoClip)
+            return Rect.Invalid;
 
         var result = rect.Deflate(data.thickness).Normalize();
         if (data.autoCenter)
@@ -61,10 +63,14 @@ public sealed partial class Clipping : FilterEffect
             {
                 if (row[x] != 0)
                 {
-                    if (x0 > x) x0 = x;
-                    if (y0 > y) y0 = y;
-                    if (x1 < x) x1 = x;
-                    if (y1 < y) y1 = y;
+                    if (x0 > x)
+                        x0 = x;
+                    if (y0 > y)
+                        y0 = y;
+                    if (x1 < x)
+                        x1 = x;
+                    if (y1 < y)
+                        y1 = y;
                 }
             }
         }
@@ -74,7 +80,8 @@ public sealed partial class Clipping : FilterEffect
 
     private static void Apply(
         (Thickness thickness, bool autoCenter, bool autoClip, TargetAnalysisCache<Thickness> edges) data,
-        CustomFilterEffectContext context)
+        CustomFilterEffectContext context
+    )
     {
         Thickness originalThickness = data.thickness;
         bool autoCenter = data.autoCenter;
@@ -95,7 +102,12 @@ public sealed partial class Clipping : FilterEffect
                     using Bitmap bitmap = target.RenderTarget!.SnapshotAlpha();
                     return FindRectAndReturnThickness(bitmap);
                 });
-                thickness += new Thickness(detected.Left / w, detected.Top / w, detected.Right / w, detected.Bottom / w);
+                thickness += new Thickness(
+                    detected.Left / w,
+                    detected.Top / w,
+                    detected.Right / w,
+                    detected.Bottom / w
+                );
             }
 
             Rect originalRect = target.Bounds.WithX(0).WithY(0);
@@ -143,8 +155,10 @@ public sealed partial class Clipping : FilterEffect
                 using (newCanvas.PushTransform(Matrix.CreateTranslation(pointX * w, pointY * w)))
                 {
                     newCanvas.Clear();
-                    newCanvas.DrawRenderTarget(target.RenderTarget!,
-                        new((target.Bounds.X - newBounds.X) * w, (target.Bounds.Y - newBounds.Y) * w));
+                    newCanvas.DrawRenderTarget(
+                        target.RenderTarget!,
+                        new((target.Bounds.X - newBounds.X) * w, (target.Bounds.Y - newBounds.Y) * w)
+                    );
                 }
 
                 context.Targets[i] = newTarget;

@@ -67,12 +67,16 @@ public static class BitmapColorSpaceMapping
     /// <see cref="BitmapColorSpace.Srgb"/> / <see cref="BitmapColorSpace.LinearSrgb"/> instances when
     /// the resolved transfer + gamut match them.
     /// </summary>
-    public static BitmapColorSpace BuildTargetColorSpace(BitmapColorTransfer transfer, BitmapColorPrimaries primaries)
-        => BuildTargetColorSpace(GetTransferFunction(transfer), GetPrimaries(primaries));
+    public static BitmapColorSpace BuildTargetColorSpace(
+        BitmapColorTransfer transfer,
+        BitmapColorPrimaries primaries
+    ) => BuildTargetColorSpace(GetTransferFunction(transfer), GetPrimaries(primaries));
 
     // The tag tables and existing color spaces give only values Skia can make a color space of.
-    internal static BitmapColorSpace BuildTargetColorSpace(BitmapColorSpaceTransferFn transferFn, BitmapColorSpaceXyz gamut)
-        => BitmapColorSpace.FromTransferAndMatrix(transferFn, gamut)!;
+    internal static BitmapColorSpace BuildTargetColorSpace(
+        BitmapColorSpaceTransferFn transferFn,
+        BitmapColorSpaceXyz gamut
+    ) => BitmapColorSpace.FromTransferAndMatrix(transferFn, gamut)!;
 
     /// <summary>
     /// Builds the HDR color space for a transfer/primaries tag pair. Skia converts it so that internal linear 1.0 is

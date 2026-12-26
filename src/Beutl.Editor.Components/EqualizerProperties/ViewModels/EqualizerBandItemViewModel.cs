@@ -19,13 +19,18 @@ public sealed class EqualizerBandItemViewModel : IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger<EqualizerBandItemViewModel>();
     private readonly CompositeDisposable _disposables = [];
+
     // The keyframes the edit on the curve has added.
     private readonly AddedKeyFrames _addedKeyFrames = new();
     private readonly Element? _element;
     private readonly IServiceProvider? _services;
 
-    public EqualizerBandItemViewModel(EqualizerBand band, IPropertyEditorFactory factory,
-        Element? element, IServiceProvider? services)
+    public EqualizerBandItemViewModel(
+        EqualizerBand band,
+        IPropertyEditorFactory factory,
+        Element? element,
+        IServiceProvider? services
+    )
     {
         Band = band;
         _element = element;
@@ -43,7 +48,8 @@ public sealed class EqualizerBandItemViewModel : IDisposable
 
         // BiQuadFilter ignores gainDb for LowPass/HighPass/BandPass/Notch, so showing the gain
         // editor for those types would just produce misleading no-op history entries.
-        IsGainVisible = band.FilterType.SubscribeCurrentValueChange()
+        IsGainVisible = band
+            .FilterType.SubscribeCurrentValueChange()
             .Select(IsGainUsed)
             .ToReadOnlyReactivePropertySlim(IsGainUsed(band.FilterType.Value))!
             .AddTo(_disposables);
@@ -108,14 +114,14 @@ public sealed class EqualizerBandItemViewModel : IDisposable
             property.Value = value;
     }
 
-    public bool CanEditProperty(IProperty<float> property)
-        => property is not IExpressionProperty { HasExpression: true }
-           && (property.GetKeyFrameAnimation() is null || FindKeyFrames(property) is not null);
+    public bool CanEditProperty(IProperty<float> property) =>
+        property is not IExpressionProperty { HasExpression: true }
+        && (property.GetKeyFrameAnimation() is null || FindKeyFrames(property) is not null);
 
     // The keyframes of property, or null while it has none or an expression covers them.
-    private static KeyFrameAnimation<float>? FindKeyFrames(IProperty<float> property)
-        => property is not IExpressionProperty { HasExpression: true }
-           && property.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation
+    private static KeyFrameAnimation<float>? FindKeyFrames(IProperty<float> property) =>
+        property is not IExpressionProperty { HasExpression: true }
+        && property.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation
             ? animation
             : null;
 

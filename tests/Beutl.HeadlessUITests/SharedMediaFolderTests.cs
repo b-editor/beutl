@@ -15,7 +15,8 @@ namespace Beutl.HeadlessUITests;
 public sealed class SharedMediaFolderTests
 {
     private static readonly byte[] s_png = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=");
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+    );
 
     [AvaloniaTest]
     public async Task A_project_created_and_opened_with_the_service_folders_keeps_its_media_in_them()
@@ -30,12 +31,15 @@ public sealed class SharedMediaFolderTests
         try
         {
             (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-                "SharedCreate", reset: false);
+                "SharedCreate",
+                reset: false
+            );
             ElementAddResult added = await TestShell.AddElementAsync(
                 editor,
                 () => new SourceImage { Source = { Value = ImageSource.Open(media) } },
                 MediaTime.Zero,
-                MediaTime.FromSeconds(1));
+                MediaTime.FromSeconds(1)
+            );
             Element element = added.Elements.Single();
             Assert.That(await editor.SaveAsync(), Is.True);
             await TestShell.WaitForAutoSavesAsync(editor);
@@ -75,25 +79,34 @@ public sealed class SharedMediaFolderTests
         try
         {
             (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-                "SharedMove", reset: false);
+                "SharedMove",
+                reset: false
+            );
             ElementAddResult added = await TestShell.AddElementAsync(
                 editor,
                 () => new SourceImage { Source = { Value = ImageSource.Open(media) } },
                 MediaTime.Zero,
-                MediaTime.FromSeconds(1));
+                MediaTime.FromSeconds(1)
+            );
             Assert.That(added.IsSuccess, Is.True);
             Assert.That(await editor.SaveAsync(), Is.True);
             await TestShell.WaitForAutoSavesAsync(editor);
             await editor.WaitForMediaFingerprintsAsync();
             string root = Path.GetDirectoryName(project.Uri!.LocalPath)!;
-            Dictionary<string, byte[]> saved = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-                .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}.beutl{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            Dictionary<string, byte[]> saved = Directory
+                .EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                .Where(path =>
+                    !path.Contains(
+                        $"{Path.DirectorySeparatorChar}.beutl{Path.DirectorySeparatorChar}",
+                        StringComparison.Ordinal
+                    )
+                )
                 .ToDictionary(path => path, File.ReadAllBytes, StringComparer.Ordinal);
             string folderB = Path.Combine(work, "moved-footage");
             Directory.Move(folderA, folderB);
 
-            var service = (SharedMediaFolderService)TestShell.MainViewModel.AppServices
-                .GetService(typeof(SharedMediaFolderService))!;
+            var service = (SharedMediaFolderService)
+                TestShell.MainViewModel.AppServices.GetService(typeof(SharedMediaFolderService))!;
             service.SetLocation("footage", folderB);
             await editor.WaitForMissingMediaAsync();
 
@@ -101,10 +114,14 @@ public sealed class SharedMediaFolderTests
             Assert.Multiple(() =>
             {
                 Assert.That(live.Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(folderB, "logo.png")));
-                Assert.That(project.SharedMediaFolders.GetLocation("footage"),
-                    Is.EqualTo(Path.TrimEndingDirectorySeparator(folderB)));
-                Assert.That(config.EditorConfig.SharedMediaFolders["footage"],
-                    Is.EqualTo(Path.TrimEndingDirectorySeparator(folderB)));
+                Assert.That(
+                    project.SharedMediaFolders.GetLocation("footage"),
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(folderB))
+                );
+                Assert.That(
+                    config.EditorConfig.SharedMediaFolders["footage"],
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(folderB))
+                );
                 foreach ((string path, byte[] bytes) in saved)
                     Assert.That(File.ReadAllBytes(path), Is.EqualTo(bytes), path);
             });
@@ -127,16 +144,26 @@ public sealed class SharedMediaFolderTests
         config.EditorConfig.SharedMediaFolders["footage"] = footage;
         try
         {
-            Project project = (await TestShell.Project.CreateProject(
-                640, 480, new Rational(30), 44100, "NewShared", TestShell.NewWorkspace("new-shared")))!;
-            var service = (SharedMediaFolderService)TestShell.MainViewModel.AppServices
-                .GetService(typeof(SharedMediaFolderService))!;
+            Project project = (
+                await TestShell.Project.CreateProject(
+                    640,
+                    480,
+                    new Rational(30),
+                    44100,
+                    "NewShared",
+                    TestShell.NewWorkspace("new-shared")
+                )
+            )!;
+            var service = (SharedMediaFolderService)
+                TestShell.MainViewModel.AppServices.GetService(typeof(SharedMediaFolderService))!;
 
             Assert.Multiple(() =>
             {
                 Assert.That(project.SharedMediaFolders, Is.SameAs(service.Current));
-                Assert.That(project.SharedMediaFolders.Locations["footage"],
-                    Is.EqualTo(Path.TrimEndingDirectorySeparator(footage)));
+                Assert.That(
+                    project.SharedMediaFolders.Locations["footage"],
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(footage))
+                );
             });
         }
         finally
@@ -146,5 +173,4 @@ public sealed class SharedMediaFolderTests
             Directory.Delete(work, recursive: true);
         }
     }
-
 }

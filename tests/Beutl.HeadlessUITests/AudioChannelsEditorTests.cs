@@ -34,7 +34,12 @@ public sealed class AudioChannelsEditorTests
         int defaultBitrate = settings.Bitrate.Value;
         using var model = new EncoderSettingsViewModel(settings, TestShell.MainViewModel.ExtensionProvider);
         var view = new PropertiesEditor { DataContext = model, HideMenu = true };
-        var window = new Window { Content = view, Width = 640, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -51,11 +56,16 @@ public sealed class AudioChannelsEditorTests
                 HeadlessTestHelpers.Settle();
 
                 Assert.That(settings.Channels.Value, Is.EqualTo(channels));
-                Assert.That(settings.Bitrate.Value, Is.EqualTo(defaultBitrate > 0 ? defaultBitrate * channels / 2 : defaultBitrate));
+                Assert.That(
+                    settings.Bitrate.Value,
+                    Is.EqualTo(defaultBitrate > 0 ? defaultBitrate * channels / 2 : defaultBitrate)
+                );
             }
 
-            Assert.That(view.GetVisualDescendants().OfType<NumberEditor<int>>().Select(e => e.Header),
-                Does.Contain(Strings.SampleRate).And.Contain(Strings.Bitrate).And.Not.Contain(Strings.Channels));
+            Assert.That(
+                view.GetVisualDescendants().OfType<NumberEditor<int>>().Select(e => e.Header),
+                Does.Contain(Strings.SampleRate).And.Contain(Strings.Bitrate).And.Not.Contain(Strings.Channels)
+            );
         }
         finally
         {
@@ -70,7 +80,12 @@ public sealed class AudioChannelsEditorTests
         var settings = new FFmpegAudioEncoderSettings { Channels = { Value = 7 }, Bitrate = { Value = 192_000 } };
         using var model = new EncoderSettingsViewModel(settings, TestShell.MainViewModel.ExtensionProvider);
         var view = new PropertiesEditor { DataContext = model, HideMenu = true };
-        var window = new Window { Content = view, Width = 640, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -87,18 +102,20 @@ public sealed class AudioChannelsEditorTests
             Assert.That(editor.Items[editor.SelectedIndex].Value, Is.EqualTo(3));
             Assert.That(settings.Bitrate.Value, Is.EqualTo(111_000));
 
-            EncoderSettingsJson.CopyTo(new AudioEncoderSettings
-            {
-                Channels = { Value = 6 },
-                Bitrate = { Value = 384_000 }
-            }, settings);
+            EncoderSettingsJson.CopyTo(
+                new AudioEncoderSettings { Channels = { Value = 6 }, Bitrate = { Value = 384_000 } },
+                settings
+            );
             HeadlessTestHelpers.Settle();
             AssertChoices(editor);
             Assert.That(editor.Items![editor.SelectedIndex].Value, Is.EqualTo(6));
             Assert.That(settings.Bitrate.Value, Is.EqualTo(384_000));
 
-            EncoderSettingsJson.PopulateAudioPreset(settings,
-                new JsonObject { ["Channels"] = 2, ["Bitrate"] = 192_000 }, appliesSampleRate: false);
+            EncoderSettingsJson.PopulateAudioPreset(
+                settings,
+                new JsonObject { ["Channels"] = 2, ["Bitrate"] = 192_000 },
+                appliesSampleRate: false
+            );
             HeadlessTestHelpers.Settle();
             Assert.That(editor.Items![editor.SelectedIndex].Value, Is.EqualTo(6));
             Assert.That(settings.Channels.Value, Is.EqualTo(6));
@@ -132,13 +149,19 @@ public sealed class AudioChannelsEditorTests
             output.SelectedEncoder.Value = encoder;
             var view = new OutputView { DataContext = output };
             var scroll = new ScrollViewer { Content = view };
-            var window = new Window { Content = scroll, Width = 640, Height = 640 };
+            var window = new Window
+            {
+                Content = scroll,
+                Width = 640,
+                Height = 640,
+            };
             try
             {
                 window.Show();
                 HeadlessTestHelpers.Render();
                 EnumEditor channels = ChannelEditor(view);
-                var audio = view.GetVisualDescendants().OfType<PropertiesEditor>()
+                var audio = view.GetVisualDescendants()
+                    .OfType<PropertiesEditor>()
                     .Single(p => ReferenceEquals(p.DataContext, output.AudioSettings.Value));
                 audio.BringIntoView();
                 HeadlessTestHelpers.Render();
@@ -150,7 +173,11 @@ public sealed class AudioChannelsEditorTests
                 var combo = channels.GetVisualDescendants().OfType<ComboBox>().Single();
                 combo.IsDropDownOpen = true;
                 HeadlessTestHelpers.Render();
-                HeadlessCapture.SaveIfRequested(window, nameof(AudioChannelsEditorTests), $"ffmpeg-{cultureName}-choices");
+                HeadlessCapture.SaveIfRequested(
+                    window,
+                    nameof(AudioChannelsEditorTests),
+                    $"ffmpeg-{cultureName}-choices"
+                );
                 combo.IsDropDownOpen = false;
             }
             finally
@@ -167,16 +194,23 @@ public sealed class AudioChannelsEditorTests
         }
     }
 
-    private static EnumEditor ChannelEditor(Control view)
-        => view.GetVisualDescendants().OfType<EnumEditor>().Single(editor => Equals(editor.Header, Strings.Channels));
+    private static EnumEditor ChannelEditor(Control view) =>
+        view.GetVisualDescendants().OfType<EnumEditor>().Single(editor => Equals(editor.Header, Strings.Channels));
 
     private static void AssertChoices(EnumEditor editor)
     {
         Assert.That(editor.Items!.Select(item => item.Value), Is.EqualTo(new[] { 1, 2, 6, 8 }));
-        Assert.That(editor.Items!.Select(item => item.DisplayName), Is.EqualTo(new[]
-        {
-            Strings.SpeakerLayout_Mono, Strings.SpeakerLayout_Stereo,
-            Strings.SpeakerLayout_Surround51, Strings.SpeakerLayout_Surround71
-        }));
+        Assert.That(
+            editor.Items!.Select(item => item.DisplayName),
+            Is.EqualTo(
+                new[]
+                {
+                    Strings.SpeakerLayout_Mono,
+                    Strings.SpeakerLayout_Stereo,
+                    Strings.SpeakerLayout_Surround51,
+                    Strings.SpeakerLayout_Surround71,
+                }
+            )
+        );
     }
 }

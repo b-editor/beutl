@@ -1,18 +1,13 @@
 ﻿using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
-
 using Beutl.Animation.Easings;
 
 namespace Beutl.Controls;
 
 public sealed partial class EasingGraph : TemplatedControl
 {
-    private readonly Pen _pen = new()
-    {
-        LineJoin = PenLineJoin.Round,
-        LineCap = PenLineCap.Round,
-    };
+    private readonly Pen _pen = new() { LineJoin = PenLineJoin.Round, LineCap = PenLineCap.Round };
 
     static EasingGraph()
     {
@@ -34,7 +29,8 @@ public sealed partial class EasingGraph : TemplatedControl
         Easing? easing = Easing;
         Size size = Bounds.Size;
 
-        if (easing is null) return;
+        if (easing is null)
+            return;
 
         const int steps = 100;
         Span<double> values = stackalloc double[steps + 1];
@@ -51,7 +47,7 @@ public sealed partial class EasingGraph : TemplatedControl
         for (int i = 0; i < steps; i++)
             context.DrawLine(_pen, PointAt(values, i), PointAt(values, i + 1));
 
-        Point PointAt(ReadOnlySpan<double> values, int i)
-            => new(i / (double)steps * size.Width, (most - values[i]) / (most - least) * size.Height);
+        Point PointAt(ReadOnlySpan<double> values, int i) =>
+            new(i / (double)steps * size.Width, (most - values[i]) / (most - least) * size.Height);
     }
 }

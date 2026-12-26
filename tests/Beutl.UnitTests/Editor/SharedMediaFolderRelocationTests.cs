@@ -24,7 +24,8 @@ public class SharedMediaFolderRelocationTests
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
     }
 
     [Test]
@@ -45,8 +46,10 @@ public class SharedMediaFolderRelocationTests
         Assert.Multiple(() =>
         {
             Assert.That(image.Source.Value!.Uri.LocalPath, Is.EqualTo(newPath));
-            Assert.That(moved[UriHelper.CreateFromPath(oldPath).AbsoluteUri],
-                Is.EqualTo(UriHelper.CreateFromPath(newPath).AbsoluteUri));
+            Assert.That(
+                moved[UriHelper.CreateFromPath(oldPath).AbsoluteUri],
+                Is.EqualTo(UriHelper.CreateFromPath(newPath).AbsoluteUri)
+            );
             Assert.That(scene.Uri, Is.Not.Null);
         });
     }
@@ -61,10 +64,9 @@ public class SharedMediaFolderRelocationTests
         (Project project, Scene scene, SourceImage image) = CreateProject(projectDir, [path]);
         var previous = new SharedMediaFolders([new("footage", folder)], defaultRoot);
         var current = new SharedMediaFolders([new("footage", folder)], defaultRoot);
-        scene.SetMediaFingerprints(new Dictionary<string, MediaFileFingerprint>
-        {
-            [image.Source.Value!.Uri.AbsoluteUri] = new(4, "AA"),
-        });
+        scene.SetMediaFingerprints(
+            new Dictionary<string, MediaFileFingerprint> { [image.Source.Value!.Uri.AbsoluteUri] = new(4, "AA") }
+        );
         string oldKey = scene.MediaFingerprints.Keys.Single();
 
         IReadOnlyDictionary<string, string> moved = SharedMediaFolderRelocation.Relocate(project, previous, current);
@@ -85,8 +87,11 @@ public class SharedMediaFolderRelocationTests
         string projectDir = Path.Combine(shared, "project");
         string inside = Path.Combine(projectDir, "resources", "inside.png");
         string outside = Path.Combine(shared, "Shared", "elsewhere.png");
-        (Project project, Scene _, SourceImage insideImage, SourceImage outsideImage) =
-            CreateProjectWithTwoImages(projectDir, inside, outside);
+        (Project project, Scene _, SourceImage insideImage, SourceImage outsideImage) = CreateProjectWithTwoImages(
+            projectDir,
+            inside,
+            outside
+        );
         var previous = new SharedMediaFolders([new("footage", shared)], Path.Combine(_root, "default"));
         var current = new SharedMediaFolders([new("footage", moved)], Path.Combine(_root, "default"));
 
@@ -95,8 +100,10 @@ public class SharedMediaFolderRelocationTests
         Assert.Multiple(() =>
         {
             Assert.That(insideImage.Source.Value!.Uri.LocalPath, Is.EqualTo(inside));
-            Assert.That(outsideImage.Source.Value!.Uri.LocalPath,
-                Is.EqualTo(Path.Combine(moved, "Shared", "elsewhere.png")));
+            Assert.That(
+                outsideImage.Source.Value!.Uri.LocalPath,
+                Is.EqualTo(Path.Combine(moved, "Shared", "elsewhere.png"))
+            );
         });
     }
 
@@ -129,8 +136,10 @@ public class SharedMediaFolderRelocationTests
 
         SharedMediaFolderRelocation.Relocate(project, previous, current);
 
-        Assert.That(image.Source.Value!.Uri.LocalPath,
-            Is.EqualTo(Path.Combine(defaultRoot, "footage", "Shared", "logo.png")));
+        Assert.That(
+            image.Source.Value!.Uri.LocalPath,
+            Is.EqualTo(Path.Combine(defaultRoot, "footage", "Shared", "logo.png"))
+        );
     }
 
     [Test]
@@ -176,7 +185,10 @@ public class SharedMediaFolderRelocationTests
         string projectDir = Path.Combine(_root, "project");
         string modelPath = Path.Combine(folderA, "model.obj");
         File.WriteAllText(modelPath, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
-        (Project project, Scene scene, SourceImage image) = CreateProject(projectDir, [Path.Combine(folderA, "logo.png")]);
+        (Project project, Scene scene, SourceImage image) = CreateProject(
+            projectDir,
+            [Path.Combine(folderA, "logo.png")]
+        );
         var source = new ModelSource();
         source.ReadFrom(UriHelper.CreateFromPath(modelPath));
         var model = new Model3D();
@@ -191,11 +203,13 @@ public class SharedMediaFolderRelocationTests
         modelElement.Objects.Add(scene3D);
         scene.Children.Insert(0, modelElement);
         var fingerprint = new MediaFileFingerprint(4, "AA");
-        scene.SetMediaFingerprints(new Dictionary<string, MediaFileFingerprint>
-        {
-            [source.Uri.AbsoluteUri] = fingerprint,
-            [image.Source.Value!.Uri.AbsoluteUri] = fingerprint,
-        });
+        scene.SetMediaFingerprints(
+            new Dictionary<string, MediaFileFingerprint>
+            {
+                [source.Uri.AbsoluteUri] = fingerprint,
+                [image.Source.Value!.Uri.AbsoluteUri] = fingerprint,
+            }
+        );
         var previous = new SharedMediaFolders([new("footage", folderA)], defaultRoot);
         var current = new SharedMediaFolders([new("footage", folderB)], defaultRoot);
 
@@ -248,10 +262,9 @@ public class SharedMediaFolderRelocationTests
         var current = new SharedMediaFolders([new("footage", folderB)], defaultRoot);
         SharedMediaFolderRelocation.Relocate(project, previous, current);
         string moved = image.Source.Value!.Uri.LocalPath;
-        scene.SetMediaFingerprints(new Dictionary<string, MediaFileFingerprint>
-        {
-            [image.Source.Value.Uri.AbsoluteUri] = new(4, "AA"),
-        });
+        scene.SetMediaFingerprints(
+            new Dictionary<string, MediaFileFingerprint> { [image.Source.Value.Uri.AbsoluteUri] = new(4, "AA") }
+        );
         string key = scene.MediaFingerprints.Keys.Single();
 
         IReadOnlyDictionary<string, string> first = SharedMediaFolderRelocation.Relocate(project, current, current);
@@ -267,43 +280,52 @@ public class SharedMediaFolderRelocationTests
     }
 
     private static (Project Project, Scene Scene, SourceImage Image) CreateProject(
-        string projectDir, string[] mediaPaths, string sceneName = "Scene")
+        string projectDir,
+        string[] mediaPaths,
+        string sceneName = "Scene"
+    )
     {
         (Project project, Scene scene, SourceImage[] images) = CreateProjectCore(projectDir, mediaPaths, sceneName);
         return (project, scene, images.Single());
     }
 
     private static (Project Project, Scene Scene, SourceImage First, SourceImage Second) CreateProjectWithTwoImages(
-        string projectDir, string first, string second)
+        string projectDir,
+        string first,
+        string second
+    )
     {
         (Project project, Scene scene, SourceImage[] images) = CreateProjectCore(projectDir, [first, second], "Scene");
         return (project, scene, images[0], images[1]);
     }
 
     private static (Project Project, Scene Scene, SourceImage[] Images) CreateProjectCore(
-        string projectDir, string[] mediaPaths, string sceneName)
+        string projectDir,
+        string[] mediaPaths,
+        string sceneName
+    )
     {
-        var project = new Project
-        {
-            Uri = UriHelper.CreateFromPath(Path.Combine(projectDir, "Video.bep")),
-        };
+        var project = new Project { Uri = UriHelper.CreateFromPath(Path.Combine(projectDir, "Video.bep")) };
         var scene = new Scene(64, 64, sceneName)
         {
             Uri = UriHelper.CreateFromPath(Path.Combine(projectDir, sceneName, $"{sceneName}.scene")),
         };
         project.Items.Add(scene);
-        SourceImage[] images = [.. mediaPaths.Select(path =>
-        {
-            var image = new SourceImage { Source = { Value = ImageSource.Open(path) } };
-            var element = new Element
+        SourceImage[] images =
+        [
+            .. mediaPaths.Select(path =>
             {
-                Length = { Value = MediaTime.FromSeconds(1) },
-                Uri = UriHelper.CreateFromPath(Path.Combine(projectDir, sceneName, $"{Guid.NewGuid():N}.belm")),
-            };
-            element.Objects.Add(image);
-            scene.Children.Add(element);
-            return image;
-        })];
+                var image = new SourceImage { Source = { Value = ImageSource.Open(path) } };
+                var element = new Element
+                {
+                    Length = { Value = MediaTime.FromSeconds(1) },
+                    Uri = UriHelper.CreateFromPath(Path.Combine(projectDir, sceneName, $"{Guid.NewGuid():N}.belm")),
+                };
+                element.Objects.Add(image);
+                scene.Children.Add(element);
+                return image;
+            }),
+        ];
         return (project, scene, images);
     }
 }

@@ -58,7 +58,13 @@ public interface IHtmlPageProvider
 /// <param name="DeviceScaleFactor">How many pixels of the frame one CSS pixel covers.</param>
 /// <param name="VariablesJson">The variables the page starts with, as a JSON object; a page reads them as it loads.</param>
 public sealed record HtmlPageRequest(
-    string Folder, string EntryFile, int Width, int Height, float DeviceScaleFactor = 1f, string? VariablesJson = null);
+    string Folder,
+    string EntryFile,
+    int Width,
+    int Height,
+    float DeviceScaleFactor = 1f,
+    string? VariablesJson = null
+);
 
 /// <summary>An open page. Drawing is blocking and in order; the engine does not draw one page from two threads at once.</summary>
 public interface IHtmlPage : IDisposable
@@ -93,8 +99,8 @@ public interface IHtmlPage : IDisposable
     /// </summary>
     /// <returns>The frame, with the same pixels as <see cref="Render(double, string?, CancellationToken)"/> gives. The caller owns it.</returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
-    HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
-        => HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken));
+    HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+        HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken));
 
     /// <summary>
     /// Draws one clip of a composition and nothing else of the page: the top-level timed clips of the composition, which are the
@@ -113,8 +119,8 @@ public interface IHtmlPage : IDisposable
     /// A page that cannot draw a part of itself draws the whole of it, which is what the default does. A clip that is drawn on its own
     /// does not blend with the others, and what it composes with is up to the timeline.
     /// </remarks>
-    Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
-        => Render(seconds, variablesJson, cancellationToken);
+    Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken) =>
+        Render(seconds, variablesJson, cancellationToken);
 
     /// <summary>
     /// Draws the parts of the page that <paramref name="clips"/> names, in one render, and nothing else of the page: the clips of the
@@ -156,7 +162,11 @@ public interface IHtmlPage : IDisposable
     /// A page can stack its clips differently as it plays, so the engine asks for each time that it draws, and keeps the answer for that
     /// time only. A page that answers null is not asked again.
     /// </remarks>
-    IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken) => null;
+    IReadOnlyDictionary<string, int>? GetPaintOrder(
+        double seconds,
+        string? variablesJson,
+        CancellationToken cancellationToken
+    ) => null;
 
     /// <summary>
     /// Says what the page knows of its top-level timed clips where it is at <paramref name="seconds"/>: where it paints each, and, if
@@ -175,7 +185,11 @@ public interface IHtmlPage : IDisposable
     /// </returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
     IReadOnlyDictionary<string, HtmlClipPaintInfo>? QueryClips(
-        double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
+        double seconds,
+        string? variablesJson,
+        bool includeStyles,
+        CancellationToken cancellationToken
+    )
     {
         IReadOnlyDictionary<string, int>? order = GetPaintOrder(seconds, variablesJson, cancellationToken);
         if (order is null)
@@ -201,8 +215,8 @@ public interface IHtmlPage : IDisposable
     /// The frame, with the same pixels as <see cref="Render(double, string?, string?, CancellationToken)"/> gives. The caller owns it.
     /// </returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
-    HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
-        => clipId is null
+    HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken) =>
+        clipId is null
             ? RenderFrame(seconds, variablesJson, cancellationToken)
             : HtmlFrame.FromBitmap(Render(seconds, variablesJson, clipId, cancellationToken));
 
@@ -244,8 +258,13 @@ public interface IHtmlPage : IDisposable
     /// <returns>The frame, as <see cref="RenderFrame(double, string?, HtmlClipSet, CancellationToken)"/> gives it. The caller owns it.</returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
     /// <exception cref="NotSupportedException">The page cannot draw over a backdrop, which <see cref="SupportsBackdrop"/> says.</exception>
-    HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, CancellationToken cancellationToken)
-        => throw new NotSupportedException("This page cannot draw clips over a picture of what is behind them.");
+    HtmlFrame RenderFrame(
+        double seconds,
+        string? variablesJson,
+        HtmlClipSet clips,
+        Bitmap backdrop,
+        CancellationToken cancellationToken
+    ) => throw new NotSupportedException("This page cannot draw clips over a picture of what is behind them.");
 
     /// <summary>
     /// Whether the page can say that it is as it was when it drew a frame, so that the frame stands for the frame at another time
@@ -270,8 +289,13 @@ public interface IHtmlPage : IDisposable
     /// </returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
     HtmlFrame? RenderFrameIfChanged(
-        double seconds, string? variablesJson, HtmlClipSet? clips, HtmlFrame previous, CancellationToken cancellationToken)
-        => clips is null
+        double seconds,
+        string? variablesJson,
+        HtmlClipSet? clips,
+        HtmlFrame previous,
+        CancellationToken cancellationToken
+    ) =>
+        clips is null
             ? RenderFrame(seconds, variablesJson, cancellationToken)
             : RenderFrame(seconds, variablesJson, clips, cancellationToken);
 
@@ -286,8 +310,11 @@ public interface IHtmlPage : IDisposable
     /// <returns>One measure for each id, in the order of the ids; null for a page that cannot measure, which is what the default is.</returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
     IReadOnlyList<HtmlClipMeasure>? MeasureClips(
-        double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken cancellationToken)
-        => null;
+        double seconds,
+        string? variablesJson,
+        IReadOnlyList<string> clipIds,
+        CancellationToken cancellationToken
+    ) => null;
 }
 
 /// <summary>Where a page lays out one of its elements, and what it or what it is inside does that a timeline cannot do.</summary>
@@ -320,7 +347,8 @@ public sealed record HtmlClipMeasure(
     double Opacity,
     double NaturalWidth,
     double NaturalHeight,
-    IReadOnlyList<string> Unsupported);
+    IReadOnlyList<string> Unsupported
+);
 
 /// <summary>Why a page could not be drawn.</summary>
 public enum HtmlPageFailure
@@ -342,8 +370,11 @@ public enum HtmlPageFailure
 }
 
 /// <summary>A page could not be opened or drawn.</summary>
-public class HtmlPageException(string message, HtmlPageFailure failure = HtmlPageFailure.Failed, Exception? inner = null)
-    : Exception(message, inner)
+public class HtmlPageException(
+    string message,
+    HtmlPageFailure failure = HtmlPageFailure.Failed,
+    Exception? inner = null
+) : Exception(message, inner)
 {
     public HtmlPageFailure Failure { get; } = failure;
 }

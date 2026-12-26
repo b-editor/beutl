@@ -20,77 +20,89 @@ public partial class PropertyConversionGoldenTests
         // In the order GlobalConfiguration writes them, each with values that do not depend on the machine.
         var json = new JsonObject
         {
-            ["View"] = CoreSerializer.SerializeToJsonObject(new ViewConfig
-            {
-                AppIcon = { Value = AppIconMode.FollowTheme },
-                UICulture = { Value = CultureInfo.GetCultureInfo("ja-JP") },
-                WindowPosition = { Value = (10, 20) },
-                WindowSize = { Value = (800, 600) },
-                IsWindowMaximized = { Value = true },
-                UseCustomAccentColor = { Value = true },
-                CustomAccentColor = { Value = "#FF112233" },
-                RecentProjectsLayout = { Value = RecentProjectsLayout.List },
-                IsProjectListExpanded = { Value = false },
-                ProjectListWidth = { Value = 320 },
-                UseNativeContextMenus = { Value = false },
-                ReduceMotion = { Value = true },
-                RecentFiles = { "/golden/a.belm" },
-                RecentProjects = { "/golden/p.bproj" },
-                ProjectListOrder = { "/golden/p.bproj" },
-                PinnedToolTabs = { "Golden.Tab" },
-                WindowProjectFiles = { "/golden/p.bproj", "/golden/q.bproj" },
-                LastOpenedProjectFile = { Value = "/golden/p.bproj" },
-                LastProjectTemplate = { Value = "builtin:square" },
-            }),
-            ["Telemetry"] = CoreSerializer.SerializeToJsonObject(new TelemetryConfig
-            {
-                Beutl_Logging = { Value = true },
-                Beutl_Application = { Value = false },
-            }),
-            ["Editor"] = CoreSerializer.SerializeToJsonObject(new EditorConfig
-            {
-                LastMediaDirectory = { Value = "/golden/media" },
-                DefaultProjectDirectory = { Value = "/golden/projects" },
-                AutoAdjustSceneDuration = { Value = false },
-                SeekOnTimelineClick = { Value = false },
-                FrameCacheMaxSize = { Value = 512 },
-                FrameCacheScale = { Value = FrameCacheConfigScale.Original },
-                TimelineLayerSize = { Value = TimelineLayerSize.Large },
-                TimelineAutoScrollMode = { Value = TimelineAutoScrollMode.AlwaysFollow },
-                ToneMappingMode = { Value = UIToneMappingOperator.ACES },
-                ToneMappingExposure = { Value = 0.5f },
-                OnionSkinPrevCount = { Value = 2 },
-                OnionSkinPrevOpacity = { Value = 0.25f },
-                PreviewSourceMode = { Value = PreviewSourceMode.ForceOriginal },
-                SharedMediaFolders = { ["footage"] = "/golden/footage" },
-            }),
-            ["Graphics"] = CoreSerializer.SerializeToJsonObject(new GraphicsConfig { SelectedGpuName = { Value = "Golden GPU" } }),
-            ["Tutorial"] = CoreSerializer.SerializeToJsonObject(new TutorialConfig { CompletedTutorialIds = { Value = ["golden"] } }),
-            ["AiAgent"] = CoreSerializer.SerializeToJsonObject(new AiAgentConfig
-            {
-                AgentId = { Value = "golden" },
-                InstallScope = { Value = "user" },
-                ProjectRoot = { Value = "/golden" },
-                InstallSubagents = { Value = false },
-                ComposerSendKey = { Value = AgentComposerSendKey.CtrlEnter },
-                SuggestNextMessage = { Value = true },
-                EnableNotifications = { Value = false },
-                EnableNotificationSound = { Value = false },
-                FollowLiveMcpEdits = { Value = true },
-                EnableFilmCraftSkill = { Value = true },
-            }),
-            ["ProxyStore"] = CoreSerializer.SerializeToJsonObject(new ProxyStoreConfig
-            {
-                StoreRootPath = { Value = proxyStorePath },
-                MaxTotalBytes = { Value = 1024 },
-                DefaultPreset = { Value = 1 },
-            }),
-            ["VersionControl"] = CoreSerializer.SerializeToJsonObject(new VersionControlConfig
-            {
-                EnableForNewProjects = { Value = false },
-                GitExecutablePath = { Value = "/golden/git" },
-                LargeMediaWarningThresholdMb = { Value = 10 },
-            }),
+            ["View"] = CoreSerializer.SerializeToJsonObject(
+                new ViewConfig
+                {
+                    AppIcon = { Value = AppIconMode.FollowTheme },
+                    UICulture = { Value = CultureInfo.GetCultureInfo("ja-JP") },
+                    WindowPosition = { Value = (10, 20) },
+                    WindowSize = { Value = (800, 600) },
+                    IsWindowMaximized = { Value = true },
+                    UseCustomAccentColor = { Value = true },
+                    CustomAccentColor = { Value = "#FF112233" },
+                    RecentProjectsLayout = { Value = RecentProjectsLayout.List },
+                    IsProjectListExpanded = { Value = false },
+                    ProjectListWidth = { Value = 320 },
+                    UseNativeContextMenus = { Value = false },
+                    ReduceMotion = { Value = true },
+                    RecentFiles = { "/golden/a.belm" },
+                    RecentProjects = { "/golden/p.bproj" },
+                    ProjectListOrder = { "/golden/p.bproj" },
+                    PinnedToolTabs = { "Golden.Tab" },
+                    WindowProjectFiles = { "/golden/p.bproj", "/golden/q.bproj" },
+                    LastOpenedProjectFile = { Value = "/golden/p.bproj" },
+                    LastProjectTemplate = { Value = "builtin:square" },
+                }
+            ),
+            ["Telemetry"] = CoreSerializer.SerializeToJsonObject(
+                new TelemetryConfig { Beutl_Logging = { Value = true }, Beutl_Application = { Value = false } }
+            ),
+            ["Editor"] = CoreSerializer.SerializeToJsonObject(
+                new EditorConfig
+                {
+                    LastMediaDirectory = { Value = "/golden/media" },
+                    DefaultProjectDirectory = { Value = "/golden/projects" },
+                    AutoAdjustSceneDuration = { Value = false },
+                    SeekOnTimelineClick = { Value = false },
+                    FrameCacheMaxSize = { Value = 512 },
+                    FrameCacheScale = { Value = FrameCacheConfigScale.Original },
+                    TimelineLayerSize = { Value = TimelineLayerSize.Large },
+                    TimelineAutoScrollMode = { Value = TimelineAutoScrollMode.AlwaysFollow },
+                    ToneMappingMode = { Value = UIToneMappingOperator.ACES },
+                    ToneMappingExposure = { Value = 0.5f },
+                    OnionSkinPrevCount = { Value = 2 },
+                    OnionSkinPrevOpacity = { Value = 0.25f },
+                    PreviewSourceMode = { Value = PreviewSourceMode.ForceOriginal },
+                    SharedMediaFolders = { ["footage"] = "/golden/footage" },
+                }
+            ),
+            ["Graphics"] = CoreSerializer.SerializeToJsonObject(
+                new GraphicsConfig { SelectedGpuName = { Value = "Golden GPU" } }
+            ),
+            ["Tutorial"] = CoreSerializer.SerializeToJsonObject(
+                new TutorialConfig { CompletedTutorialIds = { Value = ["golden"] } }
+            ),
+            ["AiAgent"] = CoreSerializer.SerializeToJsonObject(
+                new AiAgentConfig
+                {
+                    AgentId = { Value = "golden" },
+                    InstallScope = { Value = "user" },
+                    ProjectRoot = { Value = "/golden" },
+                    InstallSubagents = { Value = false },
+                    ComposerSendKey = { Value = AgentComposerSendKey.CtrlEnter },
+                    SuggestNextMessage = { Value = true },
+                    EnableNotifications = { Value = false },
+                    EnableNotificationSound = { Value = false },
+                    FollowLiveMcpEdits = { Value = true },
+                    EnableFilmCraftSkill = { Value = true },
+                }
+            ),
+            ["ProxyStore"] = CoreSerializer.SerializeToJsonObject(
+                new ProxyStoreConfig
+                {
+                    StoreRootPath = { Value = proxyStorePath },
+                    MaxTotalBytes = { Value = 1024 },
+                    DefaultPreset = { Value = 1 },
+                }
+            ),
+            ["VersionControl"] = CoreSerializer.SerializeToJsonObject(
+                new VersionControlConfig
+                {
+                    EnableForNewProjects = { Value = false },
+                    GitExecutablePath = { Value = "/golden/git" },
+                    LargeMediaWarningThresholdMb = { Value = 10 },
+                }
+            ),
             ["Update"] = CoreSerializer.SerializeToJsonObject(new UpdateConfig { AutoDownload = { Value = false } }),
         };
 
@@ -109,11 +121,14 @@ public partial class PropertyConversionGoldenTests
         try
         {
             string path = Path.Combine(directory, "settings.json");
-            File.WriteAllText(path, new JsonObject
-            {
-                ["view"] = new JsonObject { ["UICulture"] = "ja-JP", ["UseCustomAccentColor"] = true },
-                ["telemetry"] = new JsonObject { ["Beutl_Logging"] = true },
-            }.ToJsonString());
+            File.WriteAllText(
+                path,
+                new JsonObject
+                {
+                    ["view"] = new JsonObject { ["UICulture"] = "ja-JP", ["UseCustomAccentColor"] = true },
+                    ["telemetry"] = new JsonObject { ["Beutl_Logging"] = true },
+                }.ToJsonString()
+            );
             var config = new GlobalConfiguration();
             config.Restore(path);
 
@@ -147,22 +162,28 @@ public partial class PropertyConversionGoldenTests
         var json = new JsonObject
         {
             ["Video"] = CoreSerializer.SerializeToJsonObject(video),
-            ["Audio"] = CoreSerializer.SerializeToJsonObject(new FFmpegAudioEncoderSettings
-            {
-                SampleRate = { Value = 48000 },
-                Channels = { Value = 1 },
-                Bitrate = { Value = 192_000 },
-            }),
-            ["Encoding"] = CoreSerializer.SerializeToJsonObject(new FFmpegEncodingSettings
-            {
-                ThreadCount = { Value = 4 },
-                Acceleration = { Value = FFmpegEncodingSettings.AccelerationOptions.Auto },
-            }),
-            ["Decoding"] = CoreSerializer.SerializeToJsonObject(new FFmpegDecodingSettings
-            {
-                ThreadCount = { Value = 2 },
-                Acceleration = { Value = FFmpegDecodingSettings.AccelerationOptions.Auto },
-            }),
+            ["Audio"] = CoreSerializer.SerializeToJsonObject(
+                new FFmpegAudioEncoderSettings
+                {
+                    SampleRate = { Value = 48000 },
+                    Channels = { Value = 1 },
+                    Bitrate = { Value = 192_000 },
+                }
+            ),
+            ["Encoding"] = CoreSerializer.SerializeToJsonObject(
+                new FFmpegEncodingSettings
+                {
+                    ThreadCount = { Value = 4 },
+                    Acceleration = { Value = FFmpegEncodingSettings.AccelerationOptions.Auto },
+                }
+            ),
+            ["Decoding"] = CoreSerializer.SerializeToJsonObject(
+                new FFmpegDecodingSettings
+                {
+                    ThreadCount = { Value = 2 },
+                    Acceleration = { Value = FFmpegDecodingSettings.AccelerationOptions.Auto },
+                }
+            ),
         };
 
         AssertGolden(json, "encoder-settings");
@@ -202,6 +223,7 @@ public partial class PropertyConversionGoldenTests
         Assert.That(CoreSerializer.SerializeToJsonObject(settings).ToJsonString(), Is.EqualTo(expected.ToJsonString()));
     }
 
-    private static JsonObject ReadGolden(string name, [CallerFilePath] string source = "")
-        => (JsonObject)JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "Golden", $"{name}.json")))!;
+    private static JsonObject ReadGolden(string name, [CallerFilePath] string source = "") =>
+        (JsonObject)
+            JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "Golden", $"{name}.json")))!;
 }

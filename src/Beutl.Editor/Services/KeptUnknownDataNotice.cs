@@ -14,7 +14,8 @@ internal static class KeptUnknownDataNotice
     public static Notification? Create(Project project, Action? showDetails = null)
     {
         ArgumentNullException.ThrowIfNull(project);
-        if (!RootFileVersions.HasKeptUnknownData(project)) return null;
+        if (!RootFileVersions.HasKeptUnknownData(project))
+            return null;
 
         // The version that last saved the project; null when its file records none, or a value that is not a version.
         string? savedBy = RootFileVersions.GetLastSavedVersion(project);
@@ -27,6 +28,7 @@ internal static class KeptUnknownDataNotice
             message,
             NotificationType.Warning,
             Expiration: Timeout.InfiniteTimeSpan,
-            Actions: showDetails is null ? null : [new(UndisplayableDataStrings.ShowDetails, showDetails)]);
+            Actions: showDetails is null ? null : [new(UndisplayableDataStrings.ShowDetails, showDetails)]
+        );
     }
 }

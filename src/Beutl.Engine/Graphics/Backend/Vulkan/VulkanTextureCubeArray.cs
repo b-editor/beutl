@@ -10,7 +10,8 @@ internal sealed class VulkanTextureCubeArray : VulkanLayeredTexture, ITextureCub
         int size,
         uint arraySize,
         TextureFormat format,
-        ImageUsageFlags usage)
+        ImageUsageFlags usage
+    )
         : base(
             context,
             size,
@@ -21,7 +22,8 @@ internal sealed class VulkanTextureCubeArray : VulkanLayeredTexture, ITextureCub
             ImageCreateFlags.CreateCubeCompatibleBit,
             ImageViewType.TypeCubeArray,
             "cube map array image",
-            static layer => $"cube array face image view [{layer / 6},{layer % 6}]")
+            static layer => $"cube array face image view [{layer / 6},{layer % 6}]"
+        )
     {
         ArraySize = arraySize;
     }
@@ -35,8 +37,9 @@ internal sealed class VulkanTextureCubeArray : VulkanLayeredTexture, ITextureCub
             // nor the feature that is missing.
             throw new NotSupportedException(
                 "This Vulkan device does not support cube-array image views (imageCubeArray), which a cube "
-                + "texture array needs both for its view and for the SampledCubeArray capability its shaders "
-                + "declare.");
+                    + "texture array needs both for its view and for the SampledCubeArray capability its shaders "
+                    + "declare."
+            );
         }
 
         return arraySize * 6;

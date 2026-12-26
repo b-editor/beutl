@@ -9,7 +9,9 @@ public sealed class ProxyJob
         ProxyPreset preset,
         IProgress<ProxyJobProgress>? progress = null,
         CancellationToken cancellationToken = default,
-        int priority = 0, VideoDeinterlaceOptions deinterlace = default)
+        int priority = 0,
+        VideoDeinterlaceOptions deinterlace = default
+    )
     {
         Source = source;
         Preset = preset;

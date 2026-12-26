@@ -29,13 +29,13 @@ public sealed class CustomEffectSynchronizationTests
             var flushes = new List<ImmediateCanvasFlushKind>();
 
             using (ImmediateCanvas.ObserveFlushes(flushes.Add))
-            using (target.Snapshot())
-            {
-            }
+            using (target.Snapshot()) { }
 
-            Assert.That(flushes,
+            Assert.That(
+                flushes,
                 Is.EqualTo(new[] { ImmediateCanvasFlushKind.PrepareForSampling }),
-                "CPU readback must submit and wait before ReadPixels consumes the surface.");
+                "CPU readback must submit and wait before ReadPixels consumes the surface."
+            );
         });
     }
 
@@ -54,9 +54,11 @@ public sealed class CustomEffectSynchronizationTests
             using (ImmediateCanvas.ObserveFlushes(flushes.Add))
                 target.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
 
-            Assert.That(flushes,
+            Assert.That(
+                flushes,
                 Is.EqualTo(new[] { ImmediateCanvasFlushKind.PrepareForSampling }),
-                "Vulkan texture exposure must wait because Skia ordering does not cross the backend boundary.");
+                "Vulkan texture exposure must wait because Skia ordering does not cross the backend boundary."
+            );
         });
     }
 
@@ -79,12 +81,15 @@ public sealed class CustomEffectSynchronizationTests
             using (ImmediateCanvas.ObserveFlushes(flushes.Add))
             {
                 producer.PrepareForSampling(
-                    RenderTargetSamplingIntent.SameContextTextureSampling(consumer.Value.Context));
+                    RenderTargetSamplingIntent.SameContextTextureSampling(consumer.Value.Context)
+                );
             }
 
-            Assert.That(flushes,
+            Assert.That(
+                flushes,
                 Is.EqualTo(new[] { ImmediateCanvasFlushKind.PrepareForSamplingSubmit }),
-                "Sampling ordered within one Skia context needs submission but not CPU completion.");
+                "Sampling ordered within one Skia context needs submission but not CPU completion."
+            );
         });
     }
 
@@ -105,12 +110,15 @@ public sealed class CustomEffectSynchronizationTests
             using (ImmediateCanvas.ObserveFlushes(flushes.Add))
             {
                 producer.PrepareForSampling(
-                    RenderTargetSamplingIntent.SameContextTextureSampling(consumer.Value.Context));
+                    RenderTargetSamplingIntent.SameContextTextureSampling(consumer.Value.Context)
+                );
             }
 
-            Assert.That(flushes,
+            Assert.That(
+                flushes,
                 Is.EqualTo(new[] { ImmediateCanvasFlushKind.PrepareForSampling }),
-                "A context mismatch must conservatively retain the completion wait.");
+                "A context mismatch must conservatively retain the completion wait."
+            );
         });
     }
 
@@ -126,9 +134,9 @@ public sealed class CustomEffectSynchronizationTests
         using RenderNodeRasterization actual = effectRenderer.Rasterize();
         using RenderNodeRasterization expected = referenceRenderer.Rasterize();
 
-        using var destination = new CpuRenderTarget(new PixelSize(
-            (int)s_targetDomain.Width,
-            (int)s_targetDomain.Height));
+        using var destination = new CpuRenderTarget(
+            new PixelSize((int)s_targetDomain.Width, (int)s_targetDomain.Height)
+        );
         using var canvas = new ImmediateCanvas(destination, RenderIntent.Preview, logicalSize: s_targetDomain.Size);
         var flushes = new List<ImmediateCanvasFlushKind>();
         using (ImmediateCanvas.ObserveFlushes(flushes.Add))
@@ -139,11 +147,17 @@ public sealed class CustomEffectSynchronizationTests
             Assert.That(actual.Bounds, Is.EqualTo(expected.Bounds));
             Assert.That(actual.Bitmap, Is.Not.Null);
             Assert.That(expected.Bitmap, Is.Not.Null);
-            Assert.That(actual.Bitmap!.GetPixelSpan().SequenceEqual(expected.Bitmap!.GetPixelSpan()), Is.True,
-                "A deferred draw must retain its source after the callback disposes the source target.");
+            Assert.That(
+                actual.Bitmap!.GetPixelSpan().SequenceEqual(expected.Bitmap!.GetPixelSpan()),
+                Is.True,
+                "A deferred draw must retain its source after the callback disposes the source target."
+            );
             Assert.That(actual.Bitmap.GetPixelSpan().ToArray(), Has.Some.Not.Zero);
-            Assert.That(flushes, Is.Empty,
-                "CPU executor canvases must not flush the initialized shared GPU context or submit a raster surface.");
+            Assert.That(
+                flushes,
+                Is.Empty,
+                "CPU executor canvases must not flush the initialized shared GPU context or submit a raster surface."
+            );
         });
     }
 
@@ -156,7 +170,8 @@ public sealed class CustomEffectSynchronizationTests
             using FilterEffectRenderNode effectNode = CreateFilterNode(CreateCopyingCustomEffect());
             using RenderNodeRenderer effectRenderer = CreateGpuRenderer(effectNode);
             using FilterEffectRenderNode referenceNode = CreateFilterNode(
-                CreateCopyingCustomEffect(synchronizeSource: true));
+                CreateCopyingCustomEffect(synchronizeSource: true)
+            );
             using RenderNodeRenderer referenceRenderer = CreateGpuRenderer(referenceNode);
             var size = new PixelSize((int)s_targetDomain.Width, (int)s_targetDomain.Height);
             using RenderTarget actualTarget = RenderTarget.Create(size.Width, size.Height)
@@ -164,7 +179,11 @@ public sealed class CustomEffectSynchronizationTests
             using RenderTarget expectedTarget = RenderTarget.Create(size.Width, size.Height)
                 ?? throw new InvalidOperationException("Could not create the GPU reference target.");
 
-            var actualCanvas = new ImmediateCanvas(actualTarget, RenderIntent.Preview, logicalSize: s_targetDomain.Size);
+            var actualCanvas = new ImmediateCanvas(
+                actualTarget,
+                RenderIntent.Preview,
+                logicalSize: s_targetDomain.Size
+            );
             actualCanvas.Clear();
             var executionFlushes = new List<ImmediateCanvasFlushKind>();
             using (ImmediateCanvas.ObserveFlushes(executionFlushes.Add))
@@ -180,10 +199,13 @@ public sealed class CustomEffectSynchronizationTests
                 actual = actualTarget.Snapshot();
             using (actual)
             {
-                using (var expectedCanvas = new ImmediateCanvas(
-                           expectedTarget,
-                           RenderIntent.Preview,
-                           logicalSize: s_targetDomain.Size))
+                using (
+                    var expectedCanvas = new ImmediateCanvas(
+                        expectedTarget,
+                        RenderIntent.Preview,
+                        logicalSize: s_targetDomain.Size
+                    )
+                )
                 {
                     expectedCanvas.Clear();
                     referenceRenderer.Render(expectedCanvas);
@@ -194,22 +216,29 @@ public sealed class CustomEffectSynchronizationTests
                 {
                     Assert.That(actual.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));
                     Assert.That(expected.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));
-                    Assert.That(actual.GetPixelSpan().SequenceEqual(expected.GetPixelSpan()), Is.True,
-                        "The queued GPU copy must remain byte-exact after the callback disposes its source.");
+                    Assert.That(
+                        actual.GetPixelSpan().SequenceEqual(expected.GetPixelSpan()),
+                        Is.True,
+                        "The queued GPU copy must remain byte-exact after the callback disposes its source."
+                    );
                     Assert.That(actual.GetPixelSpan().ToArray(), Has.Some.Not.Zero);
-                    Assert.That(executionFlushes,
-                        Is.EqualTo(new[]
-                        {
-                            ImmediateCanvasFlushKind.CanvasSubmit,
-                            ImmediateCanvasFlushKind.CanvasSubmit,
-                        }),
-                        "Each executor-owned GPU canvas submits its queued work without a synchronous SourceSurface stall on same-context final draw.");
-                    Assert.That(callerCloseFlushes,
+                    Assert.That(
+                        executionFlushes,
+                        Is.EqualTo(
+                            new[] { ImmediateCanvasFlushKind.CanvasSubmit, ImmediateCanvasFlushKind.CanvasSubmit }
+                        ),
+                        "Each executor-owned GPU canvas submits its queued work without a synchronous SourceSurface stall on same-context final draw."
+                    );
+                    Assert.That(
+                        callerCloseFlushes,
                         Is.EqualTo(new[] { ImmediateCanvasFlushKind.CanvasClose }),
-                        "The caller-owned canvas retains its explicit close-time synchronization.");
-                    Assert.That(readbackFlushes,
+                        "The caller-owned canvas retains its explicit close-time synchronization."
+                    );
+                    Assert.That(
+                        readbackFlushes,
                         Is.EqualTo(new[] { ImmediateCanvasFlushKind.PrepareForSampling }),
-                        "The final CPU readback retains its explicit sampling synchronization.");
+                        "The final CPU readback retains its explicit sampling synchronization."
+                    );
                 });
             }
         });
@@ -222,16 +251,11 @@ public sealed class CustomEffectSynchronizationTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             var bounds = new Rect(0, 0, 16, 12);
-            using var source = new CpuRenderTarget(new PixelSize(
-                (int)bounds.Width,
-                (int)bounds.Height));
+            using var source = new CpuRenderTarget(new PixelSize((int)bounds.Width, (int)bounds.Height));
             source.Value.Canvas.Clear(SKColors.OrangeRed);
             source.Value.Flush();
             using Bitmap expected = source.Snapshot();
-            using var targets = new EffectTargets
-            {
-                new EffectTarget(source, bounds, EffectiveScale.At(1)),
-            };
+            using var targets = new EffectTargets { new EffectTarget(source, bounds, EffectiveScale.At(1)) };
             var effect = CreateCopyingCustomEffect();
             using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
             using var context = new FilterEffectContext(bounds);
@@ -247,7 +271,8 @@ public sealed class CustomEffectSynchronizationTests
                     MaxWorkingScale = 1,
                     DeviceGridOffset = default(Vector),
                     UseExecutorManagedCanvas = true,
-                });
+                }
+            );
             var flushes = new List<ImmediateCanvasFlushKind>();
 
             Assert.That(source.Value.Context, Is.Null);
@@ -260,11 +285,11 @@ public sealed class CustomEffectSynchronizationTests
             Assert.Multiple(() =>
             {
                 Assert.That(actual.GetPixelSpan().SequenceEqual(expected.GetPixelSpan()), Is.True);
-                Assert.That(flushes, Is.EqualTo(new[]
-                {
-                    ImmediateCanvasFlushKind.SourceSurface,
-                    ImmediateCanvasFlushKind.CanvasSubmit,
-                }), "A CPU source crossing to the GPU must flush before the GPU destination submits.");
+                Assert.That(
+                    flushes,
+                    Is.EqualTo(new[] { ImmediateCanvasFlushKind.SourceSurface, ImmediateCanvasFlushKind.CanvasSubmit }),
+                    "A CPU source crossing to the GPU must flush before the GPU destination submits."
+                );
             });
         });
     }
@@ -274,9 +299,9 @@ public sealed class CustomEffectSynchronizationTests
     {
         using FilterEffectRenderNode node = CreateFilterNode(CreateSamplingCustomEffect());
         using RenderNodeRenderer renderer = CreateRenderer(node);
-        using var destination = new CpuRenderTarget(new PixelSize(
-            (int)s_targetDomain.Width,
-            (int)s_targetDomain.Height));
+        using var destination = new CpuRenderTarget(
+            new PixelSize((int)s_targetDomain.Width, (int)s_targetDomain.Height)
+        );
         using var canvas = new ImmediateCanvas(destination, RenderIntent.Preview, logicalSize: s_targetDomain.Size);
         var flushes = new List<ImmediateCanvasFlushKind>();
 
@@ -285,10 +310,11 @@ public sealed class CustomEffectSynchronizationTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(flushes, Is.EqualTo(new[]
-            {
-                ImmediateCanvasFlushKind.PrepareForSamplingSubmit,
-            }), "Same-context shader sampling submits without waiting and final same-context draw avoids a synchronous SourceSurface flush.");
+            Assert.That(
+                flushes,
+                Is.EqualTo(new[] { ImmediateCanvasFlushKind.PrepareForSamplingSubmit }),
+                "Same-context shader sampling submits without waiting and final same-context draw avoids a synchronous SourceSurface flush."
+            );
         });
     }
 
@@ -297,16 +323,11 @@ public sealed class CustomEffectSynchronizationTests
     {
         VulkanTestEnvironment.EnsureAvailable();
         var bounds = new Rect(0, 0, 16, 12);
-        using var source = new CpuRenderTarget(new PixelSize(
-            (int)bounds.Width,
-            (int)bounds.Height));
+        using var source = new CpuRenderTarget(new PixelSize((int)bounds.Width, (int)bounds.Height));
         source.Value.Canvas.Clear(SKColors.OrangeRed);
         source.Value.Flush();
         using Bitmap expected = source.Snapshot();
-        using var targets = new EffectTargets
-        {
-            new EffectTarget(source, bounds, EffectiveScale.At(1)),
-        };
+        using var targets = new EffectTargets { new EffectTarget(source, bounds, EffectiveScale.At(1)) };
         var effect = CreateCopyingCustomEffect();
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         using var context = new FilterEffectContext(bounds);
@@ -320,7 +341,8 @@ public sealed class CustomEffectSynchronizationTests
             drawableBrushMaterializer: null,
             outputScale: 1,
             workingScale: 1,
-            maxWorkingScale: 1);
+            maxWorkingScale: 1
+        );
         var flushes = new List<ImmediateCanvasFlushKind>();
 
         using (ImmediateCanvas.ObserveFlushes(flushes.Add))
@@ -330,11 +352,11 @@ public sealed class CustomEffectSynchronizationTests
         Assert.Multiple(() =>
         {
             Assert.That(actual.GetPixelSpan().SequenceEqual(expected.GetPixelSpan()), Is.True);
-            Assert.That(flushes, Is.EqualTo(new[]
-            {
-                ImmediateCanvasFlushKind.SourceSurface,
-                ImmediateCanvasFlushKind.CanvasClose,
-            }), "The public standalone executor must retain its effectItem source and context flushes.");
+            Assert.That(
+                flushes,
+                Is.EqualTo(new[] { ImmediateCanvasFlushKind.SourceSurface, ImmediateCanvasFlushKind.CanvasClose }),
+                "The public standalone executor must retain its effectItem source and context flushes."
+            );
         });
     }
 
@@ -345,66 +367,88 @@ public sealed class CustomEffectSynchronizationTests
         return node;
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_targetDomain,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
-
-    private static RenderNodeRenderer CreateGpuRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_targetDomain,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        });
-
-    private static FilterEffect CreateCopyingCustomEffect(bool synchronizeSource = false)
-        => new EffectItemSuffixCallbackFilterEffect((context, _) => context.CustomEffect(
-            synchronizeSource,
-            static (synchronize, execution) => execution.ForEach((_, source) =>
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
             {
-                if (synchronize)
-                {
-                    using Bitmap snapshot = source.RenderTarget!.Snapshot();
-                }
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_targetDomain,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
-                EffectTarget replacement = execution.CreateTargetLike(source);
-                using (ImmediateCanvas canvas = execution.Open(replacement))
-                {
-                    canvas.Clear();
-                    source.Draw(canvas);
-                }
-
-                return replacement;
-            }),
-            static (_, bounds) => bounds));
-
-    private static FilterEffect CreateSamplingCustomEffect()
-        => new EffectItemSuffixCallbackFilterEffect(static (context, _) => context.CustomEffect(
-            0,
-            static (_, execution) => execution.ForEach((_, source) =>
+    private static RenderNodeRenderer CreateGpuRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
             {
-                using EffectTarget destination = execution.CreateTargetLike(source);
-                bool sampled = execution.UseMappedInputShader(
-                    source,
-                    destination,
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_targetDomain,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            }
+        );
+
+    private static FilterEffect CreateCopyingCustomEffect(bool synchronizeSource = false) =>
+        new EffectItemSuffixCallbackFilterEffect(
+            (context, _) =>
+                context.CustomEffect(
+                    synchronizeSource,
+                    static (synchronize, execution) =>
+                        execution.ForEach(
+                            (_, source) =>
+                            {
+                                if (synchronize)
+                                {
+                                    using Bitmap snapshot = source.RenderTarget!.Snapshot();
+                                }
+
+                                EffectTarget replacement = execution.CreateTargetLike(source);
+                                using (ImmediateCanvas canvas = execution.Open(replacement))
+                                {
+                                    canvas.Clear();
+                                    source.Draw(canvas);
+                                }
+
+                                return replacement;
+                            }
+                        ),
+                    static (_, bounds) => bounds
+                )
+        );
+
+    private static FilterEffect CreateSamplingCustomEffect() =>
+        new EffectItemSuffixCallbackFilterEffect(
+            static (context, _) =>
+                context.CustomEffect(
                     0,
-                    static (_, _) => { });
-                if (!sampled)
-                {
-                    throw new InvalidOperationException("The CPU source could not be sampled.");
-                }
+                    static (_, execution) =>
+                        execution.ForEach(
+                            (_, source) =>
+                            {
+                                using EffectTarget destination = execution.CreateTargetLike(source);
+                                bool sampled = execution.UseMappedInputShader(
+                                    source,
+                                    destination,
+                                    0,
+                                    static (_, _) => { }
+                                );
+                                if (!sampled)
+                                {
+                                    throw new InvalidOperationException("The CPU source could not be sampled.");
+                                }
 
-                return source;
-            }),
-            static (_, bounds) => bounds));
+                                return source;
+                            }
+                        ),
+                    static (_, bounds) => bounds
+                )
+        );
 }

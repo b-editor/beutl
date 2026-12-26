@@ -44,6 +44,9 @@ public class PackageInstallRequestTests
     [Test]
     public void RejectsOversizedInput()
     {
-        Assert.That(PackageInstallRequest.TryParse("beutl://install?package=" + new string('a', 2048), out _), Is.False);
+        Assert.That(
+            PackageInstallRequest.TryParse("beutl://install?package=" + new string('a', 2048), out _),
+            Is.False
+        );
     }
 }

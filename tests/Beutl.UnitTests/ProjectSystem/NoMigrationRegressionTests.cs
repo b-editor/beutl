@@ -73,11 +73,7 @@ public class NoMigrationRegressionTests
     public void JsonSave_always_writes_lf_line_endings()
     {
         string path = Path.Combine(_tempDirectory, "line-endings.json");
-        var json = new JsonObject
-        {
-            ["name"] = "Beutl",
-            ["items"] = new JsonArray(1, 2, 3),
-        };
+        var json = new JsonObject { ["name"] = "Beutl", ["items"] = new JsonArray(1, 2, 3) };
 
         json.JsonSave(path);
         byte[] bytes = File.ReadAllBytes(path);
@@ -97,14 +93,10 @@ public class NoMigrationRegressionTests
     {
         const string unknownDiscriminator = "[Missing.Extension]Missing.Extension:UnknownItem";
         string path = Path.Combine(_tempDirectory, "unknown-sidecar.json");
-        var json = new JsonObject
-        {
-            ["$type"] = unknownDiscriminator,
-        };
+        var json = new JsonObject { ["$type"] = unknownDiscriminator };
         json.JsonSave(path);
 
-        Assert.Throws<InvalidOperationException>(() =>
-            CoreSerializer.RestoreFromUri(new Uri(path), type));
+        Assert.Throws<InvalidOperationException>(() => CoreSerializer.RestoreFromUri(new Uri(path), type));
 
         JsonObject preserved = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
         Assert.That((string?)preserved["$type"], Is.EqualTo(unknownDiscriminator));
@@ -128,7 +120,8 @@ public class NoMigrationRegressionTests
             {
                 BaseUri = first.Uri,
                 Mode = CoreSerializationMode.Write | CoreSerializationMode.EmbedReferencedObjects,
-            });
+            }
+        );
 
         Assert.Multiple(() =>
         {

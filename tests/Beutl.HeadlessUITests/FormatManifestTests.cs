@@ -17,7 +17,8 @@ public sealed class FormatManifestTests
 #if WITHOUT_MEDIA_FOUNDATION
         Assert.Ignore(
             "This Windows ARM64 build leaves out Beutl.Extensions.MediaFoundation, as the app does, because the decoder "
-            + "builds as x64. The manifest lists its types, so it is compared and regenerated on other platforms.");
+                + "builds as x64. The manifest lists its types, so it is compared and regenerated on other platforms."
+        );
 #endif
         string path = Path.Combine(FindRepositoryRoot(), "tests", "Beutl.HeadlessUITests", "FormatManifest.txt");
         string actual = FormatManifest.Build();
@@ -41,25 +42,27 @@ public sealed class FormatManifestTests
             .. Except(expectedEntries, actualEntries).Select(entry => Prefix(entry, "- ")),
             .. Except(actualEntries, expectedEntries).Select(entry => Prefix(entry, "+ ")),
         ];
-        string report = changes.Length == 0
-            ? "(The same entries in another order.)"
-            : string.Join('\n', changes.Take(ReportedEntries));
+        string report =
+            changes.Length == 0
+                ? "(The same entries in another order.)"
+                : string.Join('\n', changes.Take(ReportedEntries));
         if (changes.Length > ReportedEntries)
             report += $"\n... and {changes.Length - ReportedEntries} more entries";
 
         Assert.Fail(
             $"""
-             What first-party code writes no longer matches {path}.
-             A rename, a change to a type's keys or to whether it is sealed, or a change to an enum's members changes the
-             format: what was saved under the old names no longer resolves, and a renumbered member reads as another one.
-             If the change is intended, regenerate the file and commit it with the change:
+            What first-party code writes no longer matches {path}.
+            A rename, a change to a type's keys or to whether it is sealed, or a change to an enum's members changes the
+            format: what was saved under the old names no longer resolves, and a renumbered member reads as another one.
+            If the change is intended, regenerate the file and commit it with the change:
 
-               {UpdateVariable}=1 dotnet test tests/Beutl.HeadlessUITests/Beutl.HeadlessUITests.csproj -f net11.0 --filter "FullyQualifiedName~FormatManifestTests"
+              {UpdateVariable}=1 dotnet test tests/Beutl.HeadlessUITests/Beutl.HeadlessUITests.csproj -f net11.0 --filter "FullyQualifiedName~FormatManifestTests"
 
-             Lines marked - are in the file, and lines marked + are what the code writes now:
+            Lines marked - are in the file, and lines marked + are what the code writes now:
 
-             {report}
-             """);
+            {report}
+            """
+        );
     }
 
     // The expression types a file can hold. An older build has nowhere to keep one it does not know, so it drops the
@@ -88,21 +91,29 @@ public sealed class FormatManifestTests
     {
 #if WITHOUT_MEDIA_FOUNDATION
         Assert.Ignore(
-            "This Windows ARM64 build leaves out Beutl.Extensions.MediaFoundation, whose types are read here as well.");
+            "This Windows ARM64 build leaves out Beutl.Extensions.MediaFoundation, whose types are read here as well."
+        );
 #endif
-        string[] types = FormatManifest.ScannedProjects.Values
-            .SelectMany(name => Assembly.Load(name).GetTypes())
-            .Where(type => !type.IsInterface && !type.IsAbstract
-                && typeof(IExpression).IsAssignableFrom(type) && !typeof(IPropertyAnimation).IsAssignableFrom(type))
+        string[] types = FormatManifest
+            .ScannedProjects.Values.SelectMany(name => Assembly.Load(name).GetTypes())
+            .Where(type =>
+                !type.IsInterface
+                && !type.IsAbstract
+                && typeof(IExpression).IsAssignableFrom(type)
+                && !typeof(IPropertyAnimation).IsAssignableFrom(type)
+            )
             .Select(type => type.FullName!)
             .ToArray();
 
-        Assert.That(types, Is.EquivalentTo(s_savedExpressionTypes.Concat(s_unsavedExpressionTypes)),
+        Assert.That(
+            types,
+            Is.EquivalentTo(s_savedExpressionTypes.Concat(s_unsavedExpressionTypes)),
             "The expression types under src/ changed. An older build drops an expression of a type it does not know "
-            + "when it saves, so a new type that a file can hold raises the format floor: in the same pull request set "
-            + "FileFormat.Floor (src/Beutl.Core/Serialization/FileFormat.cs) to the version in version.json, raising "
-            + "version.json first if that version is already released, and add the type to s_savedExpressionTypes. If "
-            + "no file can hold it, add it to s_unsavedExpressionTypes with the reason.");
+                + "when it saves, so a new type that a file can hold raises the format floor: in the same pull request set "
+                + "FileFormat.Floor (src/Beutl.Core/Serialization/FileFormat.cs) to the version in version.json, raising "
+                + "version.json first if that version is already released, and add the type to s_savedExpressionTypes. If "
+                + "no file can hold it, add it to s_unsavedExpressionTypes with the reason."
+        );
     }
 
     [Test]
@@ -110,21 +121,27 @@ public sealed class FormatManifestTests
     {
         // Every project file below src/ at any depth, leaving out the build output in bin and obj.
         string src = Path.Combine(FindRepositoryRoot(), "src");
-        string[] projects = Directory.GetFiles(src, "*.csproj", SearchOption.AllDirectories)
-            .Where(file => !Path.GetRelativePath(src, file)
-                .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                .Any(directory => directory is "bin" or "obj"))
+        string[] projects = Directory
+            .GetFiles(src, "*.csproj", SearchOption.AllDirectories)
+            .Where(file =>
+                !Path.GetRelativePath(src, file)
+                    .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                    .Any(directory => directory is "bin" or "obj")
+            )
             .Select(file => Path.GetFileNameWithoutExtension(file))
             .Order(StringComparer.Ordinal)
             .ToArray();
-        string[] classified = FormatManifest.ScannedProjects.Keys
-            .Concat(FormatManifest.SkippedProjects.Keys)
+        string[] classified = FormatManifest
+            .ScannedProjects.Keys.Concat(FormatManifest.SkippedProjects.Keys)
             .Order(StringComparer.Ordinal)
             .ToArray();
 
-        Assert.That(classified, Is.EqualTo(projects),
+        Assert.That(
+            classified,
+            Is.EqualTo(projects),
             "A project under src/ can declare types that are persisted: add it to FormatManifest.ScannedProjects, "
-            + "or to SkippedProjects with the reason the manifest leaves it out.");
+                + "or to SkippedProjects with the reason the manifest leaves it out."
+        );
     }
 
     private static List<string> Entries(string text)
@@ -161,9 +178,11 @@ public sealed class FormatManifestTests
 
     private static string FindRepositoryRoot()
     {
-        for (DirectoryInfo? directory = new(TestContext.CurrentContext.TestDirectory);
-             directory is not null;
-             directory = directory.Parent)
+        for (
+            DirectoryInfo? directory = new(TestContext.CurrentContext.TestDirectory);
+            directory is not null;
+            directory = directory.Parent
+        )
         {
             if (File.Exists(Path.Combine(directory.FullName, "Beutl.slnx")))
                 return directory.FullName;

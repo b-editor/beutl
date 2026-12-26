@@ -24,19 +24,27 @@ public sealed class SilenceSplitTabViewModel : AnalysisTabViewModel
 
     protected override bool TracksSaveProgress => true;
 
-    public static void Open(IEditorContext editor, Element element)
-        => AnalysisTabViewModel.Open<SilenceSplitTabViewModel>(editor, element, static e => new SilenceSplitTabViewModel(e),
-            static (scene, el) => SilenceSplitViewModel.CanAnalyze(scene, el));
+    public static void Open(IEditorContext editor, Element element) =>
+        AnalysisTabViewModel.Open<SilenceSplitTabViewModel>(
+            editor,
+            element,
+            static e => new SilenceSplitTabViewModel(e),
+            static (scene, el) => SilenceSplitViewModel.CanAnalyze(scene, el)
+        );
 
-    protected override bool CanAnalyze(Scene scene, Element element) => SilenceSplitViewModel.CanAnalyze(scene, element);
+    protected override bool CanAnalyze(Scene scene, Element element) =>
+        SilenceSplitViewModel.CanAnalyze(scene, element);
 
-    protected override IAnalysisPreview CreateAnalysis(Element element, HistoryManager history)
-        => new SilenceSplitViewModel(
+    protected override IAnalysisPreview CreateAnalysis(Element element, HistoryManager history) =>
+        new SilenceSplitViewModel(
             Editor.GetRequiredService<Beutl.Media.FontManager>(),
-            Editor.GetRequiredService<Scene>(), element, history,
+            Editor.GetRequiredService<Scene>(),
+            element,
+            history,
             Editor.GetRequiredService<GlobalConfiguration>().EditorConfig,
             ExtensionGuard.RequireService<DecoderRegistry>(Editor),
-            Editor.GetRequiredService<IPreviewPlayer>());
+            Editor.GetRequiredService<IPreviewPlayer>()
+        );
 
     protected override void CopySettings(IAnalysisPreview previous, IAnalysisPreview next)
     {
@@ -49,17 +57,22 @@ public sealed class SilenceSplitTabViewModel : AnalysisTabViewModel
         to.IncludeLinked.Value = from.IncludeLinked.Value;
     }
 
-    protected override void OnAnalysisChanged(IAnalysisPreview? analysis)
-        => Analysis.Value = (SilenceSplitViewModel?)analysis;
+    protected override void OnAnalysisChanged(IAnalysisPreview? analysis) =>
+        Analysis.Value = (SilenceSplitViewModel?)analysis;
 
     protected override void ReadSettings(JsonObject json, IAnalysisPreview analysis)
     {
         var model = (SilenceSplitViewModel)analysis;
-        if (json.TryGetPropertyValueAsJsonValue("threshold", out decimal threshold)) model.ThresholdDb.Value = threshold;
-        if (json.TryGetPropertyValueAsJsonValue("minimum", out decimal minimum)) model.MinimumMilliseconds.Value = minimum;
-        if (json.TryGetPropertyValueAsJsonValue("padding", out decimal padding)) model.PaddingMilliseconds.Value = padding;
-        if (json.TryGetPropertyValueAsJsonValue("mode", out int mode) && Enum.IsDefined(typeof(SilenceSplitMode), mode)) model.ModeIndex.Value = mode;
-        if (json.TryGetPropertyValueAsJsonValue("linked", out bool linked)) model.IncludeLinked.Value = linked;
+        if (json.TryGetPropertyValueAsJsonValue("threshold", out decimal threshold))
+            model.ThresholdDb.Value = threshold;
+        if (json.TryGetPropertyValueAsJsonValue("minimum", out decimal minimum))
+            model.MinimumMilliseconds.Value = minimum;
+        if (json.TryGetPropertyValueAsJsonValue("padding", out decimal padding))
+            model.PaddingMilliseconds.Value = padding;
+        if (json.TryGetPropertyValueAsJsonValue("mode", out int mode) && Enum.IsDefined(typeof(SilenceSplitMode), mode))
+            model.ModeIndex.Value = mode;
+        if (json.TryGetPropertyValueAsJsonValue("linked", out bool linked))
+            model.IncludeLinked.Value = linked;
     }
 
     protected override void WriteSettings(JsonObject json, IAnalysisPreview analysis)

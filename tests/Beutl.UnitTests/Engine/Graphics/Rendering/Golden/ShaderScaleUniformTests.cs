@@ -14,8 +14,7 @@ public class ShaderScaleUniformTests
     private static readonly PixelSize Frame = new(200, 200);
 
     // ---- (a) scale-unaware SKSL: a pure UV expression, independent of device density. ----
-    private const string SkslUvScript =
-        """
+    private const string SkslUvScript = """
         uniform shader src;
         uniform float2 iResolution;
 
@@ -62,18 +61,19 @@ public class ShaderScaleUniformTests
             using Drawable.Resource shadedResource = RotatedRect(MakeSkslUvEffect);
             using Bitmap shaded = GoldenImageHarness.RenderAtScale(shadedResource, Frame, 1f);
             using Drawable.Resource plainResource = RotatedRect(() => new FilterEffectGroup());
-            using Bitmap plain = GoldenImageHarness.RenderAtScale(
-                plainResource, Frame, 1f);
+            using Bitmap plain = GoldenImageHarness.RenderAtScale(plainResource, Frame, 1f);
             double ssim = ImageMetrics.Ssim(shaded, plain);
             TestContext.WriteLine($"[Sksl UV guard] shaded vs plain SSIM={ssim:F4}");
-            Assert.That(ssim, Is.LessThan(0.99),
-                "UV SKSL did not change the render — likely failed to compile, making the byte-identity test vacuous");
+            Assert.That(
+                ssim,
+                Is.LessThan(0.99),
+                "UV SKSL did not change the render — likely failed to compile, making the byte-identity test vacuous"
+            );
         });
     }
 
     // ---- (b) scale-aware SKSL reading iScale at reduced scale (s_out=0.5). ----
-    private const string SkslDiscScript =
-        """
+    private const string SkslDiscScript = """
         uniform shader src;
         uniform float2 iResolution;
         uniform float iScale;
@@ -99,7 +99,11 @@ public class ShaderScaleUniformTests
     [Test]
     public void Sksl_iScaleAware_ReducedScale_MatchesReference()
     {
-        Assert.That(new SKSLScriptEffect().ValidateScript(SkslDiscScript).Error, Is.Null, "iScale disc SKSL must compile");
+        Assert.That(
+            new SKSLScriptEffect().ValidateScript(SkslDiscScript).Error,
+            Is.Null,
+            "iScale disc SKSL must compile"
+        );
 
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -115,8 +119,7 @@ public class ShaderScaleUniformTests
     }
 
     // ---- (c) GLSL anchored to device-px Width/Height. Border of fixed logical thickness (10 px). ----
-    private const string GlslDevicePxBorder =
-        """
+    private const string GlslDevicePxBorder = """
         #version 450
         layout(location = 0) in vec2 fragCoord;     // normalized 0..1
         layout(location = 0) out vec4 outColor;
@@ -158,17 +161,23 @@ public class ShaderScaleUniformTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            Assert.That(new GLSLScriptEffect().ValidateScript(GlslDevicePxBorder).Error, Is.Null, "GLSL border must compile");
+            Assert.That(
+                new GLSLScriptEffect().ValidateScript(GlslDevicePxBorder).Error,
+                Is.Null,
+                "GLSL border must compile"
+            );
 
             using Drawable.Resource borderedResource = RotatedRect(MakeGlslBorderEffect);
             using Bitmap bordered = GoldenImageHarness.RenderAtScale(borderedResource, Frame, 1f);
             using Drawable.Resource plainResource = RotatedRect(() => new FilterEffectGroup());
-            using Bitmap plain = GoldenImageHarness.RenderAtScale(
-                plainResource, Frame, 1f);
+            using Bitmap plain = GoldenImageHarness.RenderAtScale(plainResource, Frame, 1f);
             double ssim = ImageMetrics.Ssim(bordered, plain);
             TestContext.WriteLine($"[GLSL guard] bordered vs plain SSIM={ssim:F4}");
-            Assert.That(ssim, Is.LessThan(0.99),
-                "GLSL border did not change the render — the shader likely failed to compile/apply");
+            Assert.That(
+                ssim,
+                Is.LessThan(0.99),
+                "GLSL border did not change the render — the shader likely failed to compile/apply"
+            );
         });
     }
 
@@ -189,14 +198,16 @@ public class ShaderScaleUniformTests
 
             double ssim = ImageMetrics.Ssim(r1, delivered);
             TestContext.WriteLine($"[GLSL device-px border] 2x-delivered vs 1:1 SSIM={ssim:F4}");
-            Assert.That(ssim, Is.GreaterThan(0.95),
-                "supersampled GLSL border diverged from 1:1 — Width/Height did not carry device px (× w)");
+            Assert.That(
+                ssim,
+                Is.GreaterThan(0.95),
+                "supersampled GLSL border diverged from 1:1 — Width/Height did not carry device px (× w)"
+            );
         });
     }
 
     // ---- (d)/(e) scale-aware GLSL reading the `scale` push constant (GLSL analogue of SKSL iScale disc). ----
-    private const string GlslScaleDisc =
-        """
+    private const string GlslScaleDisc = """
         #version 450
         layout(location = 0) in vec2 fragCoord;     // normalized 0..1
         layout(location = 0) out vec4 outColor;
@@ -238,17 +249,23 @@ public class ShaderScaleUniformTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            Assert.That(new GLSLScriptEffect().ValidateScript(GlslScaleDisc).Error, Is.Null, "scale-aware GLSL must compile");
+            Assert.That(
+                new GLSLScriptEffect().ValidateScript(GlslScaleDisc).Error,
+                Is.Null,
+                "scale-aware GLSL must compile"
+            );
 
             using Drawable.Resource discResource = RotatedRect(MakeGlslScaleDiscEffect);
             using Bitmap disc = GoldenImageHarness.RenderAtScale(discResource, Frame, 1f);
             using Drawable.Resource plainResource = RotatedRect(() => new FilterEffectGroup());
-            using Bitmap plain = GoldenImageHarness.RenderAtScale(
-                plainResource, Frame, 1f);
+            using Bitmap plain = GoldenImageHarness.RenderAtScale(plainResource, Frame, 1f);
             double ssim = ImageMetrics.Ssim(disc, plain);
             TestContext.WriteLine($"[GLSL scale guard] disc vs plain SSIM={ssim:F4}");
-            Assert.That(ssim, Is.LessThan(0.99),
-                "scale-aware GLSL disc did not change the render — the shader likely failed to compile/apply");
+            Assert.That(
+                ssim,
+                Is.LessThan(0.99),
+                "scale-aware GLSL disc did not change the render — the shader likely failed to compile/apply"
+            );
         });
     }
 

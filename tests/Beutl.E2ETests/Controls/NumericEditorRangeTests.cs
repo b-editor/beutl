@@ -24,14 +24,20 @@ public class NumericEditorRangeTests
     private static readonly EditorCase[] s_editors =
     [
         new("Number"),
-        new("Vector2"), new("Vector2", true),
-        new("Vector3"), new("Vector3", true),
-        new("Vector4"), new("Vector4", true),
-        new("RelativePoint"), new("RelativePoint", true),
-        new("RelativeRect"), new("RelativeRect", true),
+        new("Vector2"),
+        new("Vector2", true),
+        new("Vector3"),
+        new("Vector3", true),
+        new("Vector4"),
+        new("Vector4", true),
+        new("RelativePoint"),
+        new("RelativePoint", true),
+        new("RelativeRect"),
+        new("RelativeRect", true),
     ];
 
-    private static IEnumerable<EditorCase> NumberAndVectorEditors => s_editors.Where(x => !x.Kind.StartsWith("Relative"));
+    private static IEnumerable<EditorCase> NumberAndVectorEditors =>
+        s_editors.Where(x => !x.Kind.StartsWith("Relative"));
     private static IEnumerable<EditorCase> RelativeEditors => s_editors.Where(x => x.Kind.StartsWith("Relative"));
     private static IEnumerable<EditorCase> SeparateComponents => s_editors.Where(x => x.Kind != "Number" && !x.Uniform);
 
@@ -71,8 +77,15 @@ public class NumericEditorRangeTests
     public void Focus_loss_displays_bounded_values_even_when_the_value_is_unchanged(EditorCase editorCase)
     {
         using var editor = new BoundedEditor(editorCase);
-        foreach ((float start, string input, float boundary) in new[]
-                 { (100f, "7", 50f), (50f, "7", 50f), (100f, "300", 200f), (200f, "300", 200f) })
+        foreach (
+            (float start, string input, float boundary) in new[]
+            {
+                (100f, "7", 50f),
+                (50f, "7", 50f),
+                (100f, "300", 200f),
+                (200f, "300", 200f),
+            }
+        )
         {
             for (int index = 0; index < editor.VisibleComponentCount; index++)
             {
@@ -132,8 +145,9 @@ public class NumericEditorRangeTests
         using var editor = new BoundedEditor(editorCase);
         editor.Reset(195);
         TextBlock header = editor.Host.Require<TextBlock>("PART_HeaderTextBlock");
-        Point start = header.TranslatePoint(new Point(header.Bounds.Width / 2, header.Bounds.Height / 2),
-            editor.Host.Window)!.Value;
+        Point start = header
+            .TranslatePoint(new Point(header.Bounds.Width / 2, header.Bounds.Height / 2), editor.Host.Window)!
+            .Value;
 
         editor.Host.PressAndDrag(header, 40);
         Assert.That(editor.Values, Is.All.EqualTo(200));
@@ -157,11 +171,16 @@ public class NumericEditorRangeTests
         using var editor = new BoundedEditor(editorCase);
         var changes = new List<object?>();
         editor.Host.Editor.ValueChanged += (_, e) => changes.Add(e.NewValue);
-        foreach ((string input, int delta, float proposed, float bounded) in new[]
-                 {
-                     ("40", -1, 40f, 50f), ("210", 1, 210f, 200f), ("70", 1, 80f, 80f),
-                     ("7", 1, 60f, 60f), ("300", -1, 190f, 190f)
-                 })
+        foreach (
+            (string input, int delta, float proposed, float bounded) in new[]
+            {
+                ("40", -1, 40f, 50f),
+                ("210", 1, 210f, 200f),
+                ("70", 1, 80f, 80f),
+                ("7", 1, 60f, 60f),
+                ("300", -1, 190f, 190f),
+            }
+        )
         {
             for (int index = 0; index < editor.VisibleComponentCount; index++)
             {
@@ -177,10 +196,10 @@ public class NumericEditorRangeTests
                 float[] expected = editor.WithEditedValue(initial, index, bounded);
                 Assert.That(editor.Values, Is.EqualTo(expected));
                 editor.AssertTextMatchesValues();
-                Assert.That(changes, Is.EqualTo(new[]
-                {
-                    editor.Compose(editor.WithEditedValue(beforeWheel, index, proposed))
-                }));
+                Assert.That(
+                    changes,
+                    Is.EqualTo(new[] { editor.Compose(editor.WithEditedValue(beforeWheel, index, proposed)) })
+                );
                 Assert.That(editor.Confirmed, Is.Empty);
 
                 editor.Host.MoveFocusToSink();
@@ -357,8 +376,16 @@ public class NumericEditorRangeTests
                 "Vector2" => new Vector2Editor<float> { IsUniform = editorCase.Uniform },
                 "Vector3" => new Vector3Editor<float> { IsUniform = editorCase.Uniform },
                 "Vector4" => new Vector4Editor<float> { IsUniform = editorCase.Uniform },
-                "RelativePoint" => new RelativePointEditor { IsUniform = editorCase.Uniform, Unit = RelativeUnit.Absolute },
-                "RelativeRect" => new RelativeRectEditor { IsUniform = editorCase.Uniform, Unit = RelativeUnit.Absolute },
+                "RelativePoint" => new RelativePointEditor
+                {
+                    IsUniform = editorCase.Uniform,
+                    Unit = RelativeUnit.Absolute,
+                },
+                "RelativeRect" => new RelativeRectEditor
+                {
+                    IsUniform = editorCase.Uniform,
+                    Unit = RelativeUnit.Absolute,
+                },
                 _ => throw new ArgumentOutOfRangeException(nameof(editorCase)),
             };
             control.Header = $"{editorCase}: 50–200";
@@ -394,22 +421,25 @@ public class NumericEditorRangeTests
             return Values;
         }
 
-        public TextBox TextBox(int index) => Host.Require<TextBox>(_case.Kind == "Number"
-            ? "PART_InnerTextBox" : $"PART_Inner{Components[index]}TextBox");
+        public TextBox TextBox(int index) =>
+            Host.Require<TextBox>(
+                _case.Kind == "Number" ? "PART_InnerTextBox" : $"PART_Inner{Components[index]}TextBox"
+            );
 
-        public float[] WithEditedValue(float[] initial, int index, float value)
-            => initial.Select((x, i) => _case.Uniform || i == index ? value : x).ToArray();
+        public float[] WithEditedValue(float[] initial, int index, float value) =>
+            initial.Select((x, i) => _case.Uniform || i == index ? value : x).ToArray();
 
-        public object Compose(float[] values, RelativeUnit unit = RelativeUnit.Absolute) => _case.Kind switch
-        {
-            "Number" => values[0],
-            "Vector2" => (values[0], values[1]),
-            "Vector3" => (values[0], values[1], values[2]),
-            "Vector4" => (values[0], values[1], values[2], values[3]),
-            "RelativePoint" => new RelativePoint(values[0], values[1], unit),
-            "RelativeRect" => new RelativeRect(values[0], values[1], values[2], values[3], unit),
-            _ => throw new InvalidOperationException(),
-        };
+        public object Compose(float[] values, RelativeUnit unit = RelativeUnit.Absolute) =>
+            _case.Kind switch
+            {
+                "Number" => values[0],
+                "Vector2" => (values[0], values[1]),
+                "Vector3" => (values[0], values[1], values[2]),
+                "Vector4" => (values[0], values[1], values[2], values[3]),
+                "RelativePoint" => new RelativePoint(values[0], values[1], unit),
+                "RelativeRect" => new RelativeRect(values[0], values[1], values[2], values[3], unit),
+                _ => throw new InvalidOperationException(),
+            };
 
         public void AssertTextMatchesValues()
         {

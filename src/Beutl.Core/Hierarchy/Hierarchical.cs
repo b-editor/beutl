@@ -14,10 +14,7 @@ public abstract class Hierarchical : CoreObject, IHierarchical, IModifiableHiera
     public Hierarchical()
     {
         _root = this as IHierarchicalRoot;
-        _hierarchicalChildren = new CoreList<IHierarchical>()
-        {
-            ResetBehavior = ResetBehavior.Remove
-        };
+        _hierarchicalChildren = new CoreList<IHierarchical>() { ResetBehavior = ResetBehavior.Remove };
         _hierarchicalChildren.CollectionChanged += HierarchicalChildrenCollectionChanged;
     }
 
@@ -28,7 +25,8 @@ public abstract class Hierarchical : CoreObject, IHierarchical, IModifiableHiera
         private set
         {
             DocumentWriteCheck.Verify(this, nameof(HierarchicalParent));
-            if (!ValueReplacement.RequiresReplacement(_parent, value, false)) return;
+            if (!ValueReplacement.RequiresReplacement(_parent, value, false))
+                return;
 
             _parent = value;
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(HierarchicalParent)));
@@ -99,20 +97,17 @@ public abstract class Hierarchical : CoreObject, IHierarchical, IModifiableHiera
         }
     }
 
-    protected virtual void OnAttachedToHierarchy(in HierarchyAttachmentEventArgs args)
-    {
-    }
+    protected virtual void OnAttachedToHierarchy(in HierarchyAttachmentEventArgs args) { }
 
-    protected virtual void OnDetachedFromHierarchy(in HierarchyAttachmentEventArgs args)
-    {
-    }
+    protected virtual void OnDetachedFromHierarchy(in HierarchyAttachmentEventArgs args) { }
 
     private void OnAttachedToHierarchyCore(in HierarchyAttachmentEventArgs e)
     {
         if (_parent == null && this is not IHierarchicalRoot)
         {
             throw new InvalidOperationException(
-                $"OnAttachedToHierarchyCore called for '{GetType().Name}' but element has no logical parent.");
+                $"OnAttachedToHierarchyCore called for '{GetType().Name}' but element has no logical parent."
+            );
         }
 
         if (_root == null)

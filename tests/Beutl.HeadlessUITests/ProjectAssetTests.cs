@@ -71,8 +71,12 @@ public sealed class ProjectAssetTests
         string sources = Path.Combine(Path.GetDirectoryName(root)!, "outside");
         string first = MakeImage(Path.Combine(sources, "first", "photo #1.png"), SKColors.Red);
         string second = MakeImage(Path.Combine(sources, "second", "photo #1.png"), SKColors.Blue);
-        var unopened = new Scene(64, 64, "Unopened") { Uri = new Uri(Path.Combine(root, "unopened", "unopened.scene")) };
-        using (TestShell.Editor.SuppressProjectItemActivation()) project.Items.Add(unopened);
+        var unopened = new Scene(64, 64, "Unopened")
+        {
+            Uri = new Uri(Path.Combine(root, "unopened", "unopened.scene")),
+        };
+        using (TestShell.Editor.SuppressProjectItemActivation())
+            project.Items.Add(unopened);
         ImageSource inUnopened = AddImage(unopened, first, enabled: false);
         CoreSerializer.StoreToUri(project, project.Uri);
 
@@ -86,7 +90,13 @@ public sealed class ProjectAssetTests
 
             Assert.That(preview.External, Has.Length.EqualTo(2));
             Assert.That(Directory.Exists(Path.Combine(root, "resources")), Is.False, "Preview must be read-only.");
-            await Assets.ApplyAsync(project, preview, ProjectAssetAction.Collect, preview.External, CancellationToken.None);
+            await Assets.ApplyAsync(
+                project,
+                preview,
+                ProjectAssetAction.Collect,
+                preview.External,
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
@@ -107,8 +117,12 @@ public sealed class ProjectAssetTests
             string moved = root + "-moved";
             Directory.Move(root, moved);
             Project reopened = CoreSerializer.RestoreFromUri<Project>(new Uri(Path.Combine(moved, fileName)));
-            Uri movedFirst = UriHelper.CreateFromPath(Path.Combine(moved, Path.GetRelativePath(root, live.Uri.LocalPath)));
-            Uri movedSecond = UriHelper.CreateFromPath(Path.Combine(moved, Path.GetRelativePath(root, different.Uri.LocalPath)));
+            Uri movedFirst = UriHelper.CreateFromPath(
+                Path.Combine(moved, Path.GetRelativePath(root, live.Uri.LocalPath))
+            );
+            Uri movedSecond = UriHelper.CreateFromPath(
+                Path.Combine(moved, Path.GetRelativePath(root, different.Uri.LocalPath))
+            );
             Assert.That(ReadSceneMedia(reopened, scene), Is.EquivalentTo(new[] { movedFirst, movedSecond }));
             Assert.That(ReadSceneMedia(reopened, unopened), Is.EqualTo(new[] { movedFirst }));
             Assert.That(ReadColor(movedFirst.LocalPath), Is.EqualTo(SKColors.Red));
@@ -134,51 +148,78 @@ public sealed class ProjectAssetTests
         bool? transitionWasNullDuringWrite = null;
         Task? barrierTaskDuringWrite = null;
         EditorWorkspace workspace = TestShell.Editor.WorkspaceFor(project);
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, _) =>
-               {
-                   if (step == StorageWriteStep.Replace && transitionWasNullDuringWrite is null)
-                   {
-                       transitionWasNullDuringWrite = TestShell.Project.CurrentTransition is null;
-                       barrierTaskDuringWrite = workspace.WaitForCloseBarriersAsync(CancellationToken.None);
-                   }
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, _) =>
+                {
+                    if (step == StorageWriteStep.Replace && transitionWasNullDuringWrite is null)
+                    {
+                        transitionWasNullDuringWrite = TestShell.Project.CurrentTransition is null;
+                        barrierTaskDuringWrite = workspace.WaitForCloseBarriersAsync(CancellationToken.None);
+                    }
+                }
+            )
+        )
         {
-            await Assets.ApplyAsync(project, preview, ProjectAssetAction.Collect, preview.External, CancellationToken.None);
+            await Assets.ApplyAsync(
+                project,
+                preview,
+                ProjectAssetAction.Collect,
+                preview.External,
+                CancellationToken.None
+            );
         }
 
         Assert.Multiple(() =>
         {
-            Assert.That(transitionWasNullDuringWrite, Is.True,
-                "File I/O in ProjectAssetCoordinator.ApplyAsync should run outside the global transition gate.");
+            Assert.That(
+                transitionWasNullDuringWrite,
+                Is.True,
+                "File I/O in ProjectAssetCoordinator.ApplyAsync should run outside the global transition gate."
+            );
             Assert.That(barrierTaskDuringWrite, Is.Not.Null);
-            Assert.That(barrierTaskDuringWrite!.IsCompleted, Is.True,
-                "The workspace close barrier completes once ApplyAsync releases its guards.");
+            Assert.That(
+                barrierTaskDuringWrite!.IsCompleted,
+                Is.True,
+                "The workspace close barrier completes once ApplyAsync releases its guards."
+            );
         });
     }
 
-    private static Uri[] ReadSceneMedia(Project project, Scene original)
-        => MissingMediaService.GetFileUris(
-            new MediaReferenceIndex(project.Items.OfType<Scene>().Single(scene => scene.Id.Value == original.Id.Value)).GetReferences());
+    private static Uri[] ReadSceneMedia(Project project, Scene original) =>
+        MissingMediaService.GetFileUris(
+            new MediaReferenceIndex(
+                project.Items.OfType<Scene>().Single(scene => scene.Id.Value == original.Id.Value)
+            ).GetReferences()
+        );
 
     [AvaloniaTest]
     public async Task Collection_preserves_saved_fingerprints_in_another_scene_with_unsaved_edits()
     {
         (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("Asset fingerprints");
         var paths = new ProjectAssetPaths(project);
-        var other = new Scene(64, 64, "Other") { Uri = UriHelper.CreateFromPath(Path.Combine(paths.Root, "other", "other.scene")) };
-        using (TestShell.Editor.SuppressProjectItemActivation()) project.Items.Add(other);
+        var other = new Scene(64, 64, "Other")
+        {
+            Uri = UriHelper.CreateFromPath(Path.Combine(paths.Root, "other", "other.scene")),
+        };
+        using (TestShell.Editor.SuppressProjectItemActivation())
+            project.Items.Add(other);
         var otherEditor = (EditViewModel)TestShell.Editor.GetOrCreateBackgroundTabItem(other)!.Context.Value!;
         await TestShell.WaitForProjectWritesAsync();
 
         using (otherEditor.HistoryManager.SuppressRecording())
             AddImage(other, MakeImage(Path.Combine(paths.Resources, "saved.png"), SKColors.Red));
-        string savedUri = MissingMediaService.GetFileUris(new MediaReferenceIndex(other).GetReferences()).Single().AbsoluteUri;
+        string savedUri = MissingMediaService
+            .GetFileUris(new MediaReferenceIndex(other).GetReferences())
+            .Single()
+            .AbsoluteUri;
         await otherEditor.FlushMediaFingerprintsAsync();
         Assert.That(await otherEditor.SaveAsync(), Is.True);
         await otherEditor.WaitForMediaFingerprintsAsync();
         var fingerprint = other.MediaFingerprints[savedUri];
 
-        using (otherEditor.HistoryManager.SuppressRecording()) other.Children.Clear();
+        using (otherEditor.HistoryManager.SuppressRecording())
+            other.Children.Clear();
         using (editor.HistoryManager.SuppressRecording())
             AddImage(scene, MakeImage(Path.Combine(Path.GetDirectoryName(paths.Root)!, "external.png"), SKColors.Blue));
         ProjectAssetPreview preview = await Assets.PreviewAsync(project, CancellationToken.None);
@@ -187,14 +228,19 @@ public sealed class ProjectAssetTests
         await otherEditor.WaitForMediaFingerprintsAsync();
 
         Scene saved = CoreSerializer.RestoreFromUri<Scene>(other.Uri!);
-        Assert.That(MissingMediaService.GetFileUris(new MediaReferenceIndex(saved).GetReferences()).Single().AbsoluteUri, Is.EqualTo(savedUri));
+        Assert.That(
+            MissingMediaService.GetFileUris(new MediaReferenceIndex(saved).GetReferences()).Single().AbsoluteUri,
+            Is.EqualTo(savedUri)
+        );
         Assert.That(saved.MediaFingerprints[savedUri], Is.EqualTo(fingerprint));
     }
 
     [AvaloniaTest]
     public async Task Collection_records_fingerprints_for_other_references_saved_in_the_same_element()
     {
-        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("Asset fingerprint update");
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "Asset fingerprint update"
+        );
         var paths = new ProjectAssetPaths(project);
         string outside = MakeImage(Path.Combine(Path.GetDirectoryName(paths.Root)!, "external.png"), SKColors.Blue);
         string original = MakeImage(Path.Combine(paths.Resources, "original.png"), SKColors.Red);
@@ -210,14 +256,18 @@ public sealed class ProjectAssetTests
         Assert.That(await editor.SaveAsync(), Is.True);
         await editor.WaitForMediaFingerprintsAsync();
 
-        using (editor.HistoryManager.SuppressRecording()) other.ReadFrom(UriHelper.CreateFromPath(changed));
+        using (editor.HistoryManager.SuppressRecording())
+            other.ReadFrom(UriHelper.CreateFromPath(changed));
         ProjectAssetPreview preview = await Assets.PreviewAsync(project, CancellationToken.None);
         Assert.That(preview.External.Single().Path, Is.EqualTo(outside));
         await Assets.ApplyAsync(project, preview, ProjectAssetAction.Collect, preview.External, CancellationToken.None);
         await editor.WaitForMediaFingerprintsAsync();
 
         Scene saved = CoreSerializer.RestoreFromUri<Scene>(scene.Uri!);
-        Assert.That(MissingMediaService.GetFileUris(new MediaReferenceIndex(saved).GetReferences()), Is.EquivalentTo(new[] { collected.Uri, other.Uri }));
+        Assert.That(
+            MissingMediaService.GetFileUris(new MediaReferenceIndex(saved).GetReferences()),
+            Is.EquivalentTo(new[] { collected.Uri, other.Uri })
+        );
         Assert.That(saved.MediaFingerprints.Keys, Does.Contain(other.Uri.AbsoluteUri));
     }
 
@@ -250,8 +300,10 @@ public sealed class ProjectAssetTests
         Assert.That(await editor.SaveAsync(), Is.True);
 
         ProjectAssetPreview preview = await Assets.PreviewAsync(project, CancellationToken.None);
-        Assert.That(preview.External.Single().Files.Select(file => Path.GetFileName(file.Path)),
-            Is.EquivalentTo(new[] { "triangle.obj", "surface.mtl", "texture.png" }));
+        Assert.That(
+            preview.External.Single().Files.Select(file => Path.GetFileName(file.Path)),
+            Is.EquivalentTo(new[] { "triangle.obj", "surface.mtl", "texture.png" })
+        );
         await Assets.ApplyAsync(project, preview, ProjectAssetAction.Collect, preview.External, CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -292,14 +344,18 @@ public sealed class ProjectAssetTests
 
         ProjectAssetPreview saved = await Assets.PreviewAsync(project, CancellationToken.None);
         Assert.That(saved.Unused.Select(item => item.Path), Is.EqualTo(new[] { unused }));
-        await Assert.ThrowsAsync<ProjectAssetPlanChangedException>(() => Assets.ApplyAsync(project, beforeSave,
-            ProjectAssetAction.Quarantine, [material], CancellationToken.None));
+        await Assert.ThrowsAsync<ProjectAssetPlanChangedException>(() =>
+            Assets.ApplyAsync(project, beforeSave, ProjectAssetAction.Quarantine, [material], CancellationToken.None)
+        );
         Assert.That(File.Exists(materialFile) && File.Exists(textureFile), Is.True);
 
         File.Delete(modelFile);
         ProjectAssetPreview missing = await Assets.PreviewAsync(project, CancellationToken.None);
         Assert.That(missing.CleanupIssue, Is.EqualTo(ProjectAssetIssue.IncompleteReferences));
-        Assert.That(missing.Unused.Single(item => item.Path == unused).CanApply(ProjectAssetAction.Quarantine), Is.False);
+        Assert.That(
+            missing.Unused.Single(item => item.Path == unused).CanApply(ProjectAssetAction.Quarantine),
+            Is.False
+        );
     }
 
     // Another loaded project can use this project's files, such as a clip pasted from it, and the file browser already
@@ -312,7 +368,10 @@ public sealed class ProjectAssetTests
         string used = MakeImage(Path.Combine(resources, "used-elsewhere.png"), SKColors.Red);
         string history = MakeImage(Path.Combine(resources, "undo-elsewhere.png"), SKColors.Blue);
         string unused = MakeImage(Path.Combine(resources, "unused.png"), SKColors.Green);
-        (_, Scene otherScene, EditViewModel otherEditor) = await TestShell.OpenNewSceneAsync("Assets other", reset: false);
+        (_, Scene otherScene, EditViewModel otherEditor) = await TestShell.OpenNewSceneAsync(
+            "Assets other",
+            reset: false
+        );
         Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.SameAs(owner));
         AddImage(otherScene, used);
         AddImage(otherScene, history);
@@ -320,14 +379,14 @@ public sealed class ProjectAssetTests
         otherScene.Children.RemoveAt(otherScene.Children.Count - 1);
         otherEditor.HistoryManager.Commit();
 
-        ProjectAssetPreview preview = await TestShell.Editor.WorkspaceFor(owner).ProjectAssets!
-            .PreviewAsync(owner, CancellationToken.None);
+        ProjectAssetPreview preview = await TestShell
+            .Editor.WorkspaceFor(owner)
+            .ProjectAssets!.PreviewAsync(owner, CancellationToken.None);
 
-        Assert.That(preview.Unused.Select(item => (item.Path, item.Issue)), Is.EquivalentTo(new[]
-        {
-            (history, (ProjectAssetIssue?)ProjectAssetIssue.EditHistory),
-            (unused, null),
-        }));
+        Assert.That(
+            preview.Unused.Select(item => (item.Path, item.Issue)),
+            Is.EquivalentTo(new[] { (history, (ProjectAssetIssue?)ProjectAssetIssue.EditHistory), (unused, null) })
+        );
     }
 
     [AvaloniaTest]
@@ -336,7 +395,10 @@ public sealed class ProjectAssetTests
         (Project owner, _, _) = await TestShell.OpenNewSceneAsync("Assets owner cleanup lock");
         string resources = new ProjectAssetPaths(owner).Resources;
         string unused = MakeImage(Path.Combine(resources, "unused-lock.png"), SKColors.Green);
-        (_, _, EditViewModel otherEditor) = await TestShell.OpenNewSceneAsync("Assets other cleanup lock", reset: false);
+        (_, _, EditViewModel otherEditor) = await TestShell.OpenNewSceneAsync(
+            "Assets other cleanup lock",
+            reset: false
+        );
         await TestShell.Project.OpenProject(owner.Uri!.LocalPath);
         Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(owner));
 
@@ -344,11 +406,13 @@ public sealed class ProjectAssetTests
         Assert.That(otherBinding.IsAlive, Is.True);
 
         bool sawOtherDisabledDuringQuarantine = false;
-        using (otherEditor.IsEnabled.Subscribe(enabled =>
-        {
-            if (!enabled && !otherBinding.IsAlive)
-                sawOtherDisabledDuringQuarantine = true;
-        }))
+        using (
+            otherEditor.IsEnabled.Subscribe(enabled =>
+            {
+                if (!enabled && !otherBinding.IsAlive)
+                    sawOtherDisabledDuringQuarantine = true;
+            })
+        )
         {
             ProjectAssetPreview preview = await Assets.PreviewAsync(owner, CancellationToken.None);
             ProjectAssetItem item = preview.Unused.Single(entry => entry.Path == unused);
@@ -362,11 +426,13 @@ public sealed class ProjectAssetTests
         });
 
         bool sawOtherDisabledDuringDelete = false;
-        using (otherEditor.IsEnabled.Subscribe(enabled =>
-        {
-            if (!enabled && !otherBinding.IsAlive)
-                sawOtherDisabledDuringDelete = true;
-        }))
+        using (
+            otherEditor.IsEnabled.Subscribe(enabled =>
+            {
+                if (!enabled && !otherBinding.IsAlive)
+                    sawOtherDisabledDuringDelete = true;
+            })
+        )
         {
             ProjectAssetPreview trashPreview = await Assets.PreviewAsync(owner, CancellationToken.None);
             ProjectAssetItem trashed = trashPreview.Quarantined.Single();
@@ -423,17 +489,28 @@ public sealed class ProjectAssetTests
         Assert.That(preview.External.Single().Path, Is.EqualTo(original));
 
         string projectFile = project.Uri!.LocalPath;
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step != StorageWriteStep.Replace || path != projectFile) return;
-                   if (sourceChanged)
-                       File.SetLastWriteTimeUtc(original, File.GetLastWriteTimeUtc(original).AddMinutes(-1));
-                   else
-                       throw new IOException("injected project asset save failure");
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step != StorageWriteStep.Replace || path != projectFile)
+                        return;
+                    if (sourceChanged)
+                        File.SetLastWriteTimeUtc(original, File.GetLastWriteTimeUtc(original).AddMinutes(-1));
+                    else
+                        throw new IOException("injected project asset save failure");
+                }
+            )
+        )
         {
-            Task ApplyCollectionAsync() => Assets.ApplyAsync(project, preview, ProjectAssetAction.Collect,
-                preview.External, CancellationToken.None);
+            Task ApplyCollectionAsync() =>
+                Assets.ApplyAsync(
+                    project,
+                    preview,
+                    ProjectAssetAction.Collect,
+                    preview.External,
+                    CancellationToken.None
+                );
             if (sourceChanged)
                 await Assert.ThrowsAsync<ProjectAssetPlanChangedException>(ApplyCollectionAsync);
             else
@@ -455,7 +532,9 @@ public sealed class ProjectAssetTests
     [AvaloniaTest]
     public async Task Collection_rolls_back_when_the_published_parent_changes_during_save()
     {
-        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("Collection destination changed");
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "Collection destination changed"
+        );
         var paths = new ProjectAssetPaths(project);
         string original = MakeImage(Path.Combine(Path.GetDirectoryName(paths.Root)!, "external.png"), SKColors.Coral);
         ImageSource source = AddImage(scene, original);
@@ -468,15 +547,27 @@ public sealed class ProjectAssetTests
         string destination = preview.External.Single().Destination;
         string previousParent = Path.Combine(paths.Root, "previous-resources");
 
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step != StorageWriteStep.Replace || path != projectFile) return;
-                   Directory.Move(paths.Resources, previousParent);
-                   MakeImage(destination, SKColors.SeaGreen);
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step != StorageWriteStep.Replace || path != projectFile)
+                        return;
+                    Directory.Move(paths.Resources, previousParent);
+                    MakeImage(destination, SKColors.SeaGreen);
+                }
+            )
+        )
         {
-            await Assert.ThrowsAsync<ProjectAssetPlanChangedException>(() => Assets.ApplyAsync(project, preview,
-                ProjectAssetAction.Collect, preview.External, CancellationToken.None));
+            await Assert.ThrowsAsync<ProjectAssetPlanChangedException>(() =>
+                Assets.ApplyAsync(
+                    project,
+                    preview,
+                    ProjectAssetAction.Collect,
+                    preview.External,
+                    CancellationToken.None
+                )
+            );
         }
 
         Assert.Multiple(() =>
@@ -496,7 +587,9 @@ public sealed class ProjectAssetTests
         var animation = new KeyFrameAnimation<float>();
         var first = new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } };
         animation.KeyFrames.Add(first);
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 500 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 500 } }
+        );
         var shape = new Beutl.Graphics.Shapes.RectShape();
         shape.Width.SetKeyFrameAnimation(animation);
         await TestShell.AddElementAsync(editor, () => shape, default, MediaTime.FromSeconds(2));
@@ -506,7 +599,10 @@ public sealed class ProjectAssetTests
 
         ProjectAssetPreview preview = await Assets.PreviewAsync(project, CancellationToken.None);
         Assert.That(preview.CleanupIssue, Is.Null);
-        Assert.That(preview.Unused.Single(item => item.Path == unused).CanApply(ProjectAssetAction.Quarantine), Is.True);
+        Assert.That(
+            preview.Unused.Single(item => item.Path == unused).CanApply(ProjectAssetAction.Quarantine),
+            Is.True
+        );
     }
 
     [AvaloniaTest]
@@ -529,19 +625,31 @@ public sealed class ProjectAssetTests
         Assert.That(await editor.SaveAsync(), Is.True);
 
         ProjectAssetPreview preview = await Assets.PreviewAsync(project, CancellationToken.None);
-        Assert.That(preview.Unused.Select(item => (item.Path, item.Issue)), Is.EquivalentTo(new[]
-        {
-            (history, (ProjectAssetIssue?)ProjectAssetIssue.EditHistory),
-            (unused, null),
-            (changed, null),
-        }));
+        Assert.That(
+            preview.Unused.Select(item => (item.Path, item.Issue)),
+            Is.EquivalentTo(
+                new[] { (history, (ProjectAssetIssue?)ProjectAssetIssue.EditHistory), (unused, null), (changed, null) }
+            )
+        );
         AddImage(scene, changed);
-        await Assert.ThrowsAsync<ProjectAssetPlanChangedException>(() => Assets.ApplyAsync(project, preview,
-            ProjectAssetAction.Quarantine, preview.Unused.Where(item => item.Issue == null).ToArray(), CancellationToken.None));
+        await Assert.ThrowsAsync<ProjectAssetPlanChangedException>(() =>
+            Assets.ApplyAsync(
+                project,
+                preview,
+                ProjectAssetAction.Quarantine,
+                preview.Unused.Where(item => item.Issue == null).ToArray(),
+                CancellationToken.None
+            )
+        );
         Assert.That(File.Exists(unused), Is.True);
 
-        await Assets.ApplyAsync(project, preview, ProjectAssetAction.Quarantine,
-            [preview.Unused.Single(item => item.Path == unused)], CancellationToken.None);
+        await Assets.ApplyAsync(
+            project,
+            preview,
+            ProjectAssetAction.Quarantine,
+            [preview.Unused.Single(item => item.Path == unused)],
+            CancellationToken.None
+        );
         Assert.That(File.Exists(unused), Is.False);
         Uri projectUri = project.Uri!;
         await TestShell.Project.CloseProjectAsync();
@@ -552,16 +660,34 @@ public sealed class ProjectAssetTests
         MakeImage(unused, SKColors.Red);
         ProjectAssetPreview occupied = await Assets.PreviewAsync(project, CancellationToken.None);
         Assert.That(occupied.Quarantined.Single().Issue, Is.EqualTo(ProjectAssetIssue.DestinationExists));
-        await Assert.ThrowsAsync<ProjectAssetPlanChangedException>(() => Assets.ApplyAsync(project, reopened,
-            ProjectAssetAction.Restore, reopened.Quarantined, CancellationToken.None));
+        await Assert.ThrowsAsync<ProjectAssetPlanChangedException>(() =>
+            Assets.ApplyAsync(
+                project,
+                reopened,
+                ProjectAssetAction.Restore,
+                reopened.Quarantined,
+                CancellationToken.None
+            )
+        );
         Assert.That(ReadColor(unused), Is.EqualTo(SKColors.Red));
         File.Delete(unused);
-        await Assets.ApplyAsync(project, reopened, ProjectAssetAction.Restore, reopened.Quarantined, CancellationToken.None);
+        await Assets.ApplyAsync(
+            project,
+            reopened,
+            ProjectAssetAction.Restore,
+            reopened.Quarantined,
+            CancellationToken.None
+        );
         Assert.That(ReadColor(unused), Is.EqualTo(SKColors.Green));
 
         ProjectAssetPreview restored = await Assets.PreviewAsync(project, CancellationToken.None);
-        await Assets.ApplyAsync(project, restored, ProjectAssetAction.Quarantine,
-            [restored.Unused.Single(item => item.Path == unused)], CancellationToken.None);
+        await Assets.ApplyAsync(
+            project,
+            restored,
+            ProjectAssetAction.Quarantine,
+            [restored.Unused.Single(item => item.Path == unused)],
+            CancellationToken.None
+        );
         string restoreParent = Path.GetDirectoryName(unused)!;
         Directory.Delete(restoreParent);
         File.WriteAllText(restoreParent, "Blocks access to the original location");
@@ -570,9 +696,18 @@ public sealed class ProjectAssetTests
         Assert.That(quarantined.Issue, Is.EqualTo(ProjectAssetIssue.UnsafePath));
         Assert.That(quarantined.CanApply(ProjectAssetAction.Restore), Is.False);
         Assert.That(quarantined.CanApply(ProjectAssetAction.Delete), Is.True);
-        await Assets.ApplyAsync(project, beforeDelete, ProjectAssetAction.Delete, beforeDelete.Quarantined, CancellationToken.None);
+        await Assets.ApplyAsync(
+            project,
+            beforeDelete,
+            ProjectAssetAction.Delete,
+            beforeDelete.Quarantined,
+            CancellationToken.None
+        );
         Assert.That(File.Exists(quarantined.Path), Is.False);
-        Assert.That(File.Exists(used) && File.Exists(history) && File.Exists(changed) && File.Exists(fontFolderFile), Is.True);
+        Assert.That(
+            File.Exists(used) && File.Exists(history) && File.Exists(changed) && File.Exists(fontFolderFile),
+            Is.True
+        );
     }
 
     [AvaloniaTest]
@@ -582,10 +717,18 @@ public sealed class ProjectAssetTests
         var providers = TestShell.Editor.StorageProviders;
         TestShell.Editor.StorageProviders = null;
         var main = new MainView { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = main, Width = 1120, Height = 840 };
+        var window = new Window
+        {
+            Content = main,
+            Width = 1120,
+            Height = 840,
+        };
         try
         {
-            (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("Sample project", reset: false);
+            (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+                "Sample project",
+                reset: false
+            );
             var paths = new ProjectAssetPaths(project);
             string sourceDirectory = Path.GetDirectoryName(paths.Root)!;
             AddImage(scene, MakeImage(Path.Combine(sourceDirectory, "Cloudscape.png"), SKColors.CornflowerBlue));
@@ -596,14 +739,22 @@ public sealed class ProjectAssetTests
             string unused = MakeImage(Path.Combine(paths.Resources, "Unused take.png"), SKColors.SeaGreen);
             window.Show();
             HeadlessTestHelpers.Render();
-            var fileMenu = main.FindControl<Menu>("MenuBar")!.Items.OfType<MenuItem>().Single(item => Equals(item.Header, Strings.File));
-            var command = fileMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, ProjectAssetsStrings.MenuLabel)).Command!;
+            var fileMenu = main.FindControl<Menu>("MenuBar")!
+                .Items.OfType<MenuItem>()
+                .Single(item => Equals(item.Header, Strings.File));
+            var command = fileMenu
+                .Items.OfType<MenuItem>()
+                .Single(item => Equals(item.Header, ProjectAssetsStrings.MenuLabel))
+                .Command!;
             Assert.That(command.CanExecute(null), Is.True);
             command.Execute(null);
-            FileBrowserTabViewModel files = editor.FindToolTab<FileBrowserTabViewModel>(tab => tab.IsProjectAssetsView.Value)!;
+            FileBrowserTabViewModel files = editor.FindToolTab<FileBrowserTabViewModel>(tab =>
+                tab.IsProjectAssetsView.Value
+            )!;
             Assert.That(files, Is.Not.Null);
             Assert.That(files.HasStorageProviders, Is.False);
-            (FileBrowserTabView browser, ProjectAssetsView view, ProjectAssetsViewModel vm) = await WaitForAssetsViewAsync(window, files);
+            (FileBrowserTabView browser, ProjectAssetsView view, ProjectAssetsViewModel vm) =
+                await WaitForAssetsViewAsync(window, files);
             Assert.That(vm.Project, Is.SameAs(project));
             var selectAll = view.FindControl<CheckBox>("SelectAllAssets")!;
             Assert.That(selectAll.IsThreeState, Is.True);
@@ -619,7 +770,8 @@ public sealed class ProjectAssetTests
             HeadlessTestHelpers.Click(selectAll);
             Assert.That(selectAll.IsChecked, Is.True);
             HeadlessCapture.SaveIfRequested(view, nameof(ProjectAssetTests), "file-tab-collect");
-            foreach (ProjectAssetRow row in vm.Rows.Value) row.IsSelected = row.Item.Path == damaged;
+            foreach (ProjectAssetRow row in vm.Rows.Value)
+                row.IsSelected = row.Item.Path == damaged;
             HeadlessTestHelpers.Render();
             HeadlessTestHelpers.Click(view.FindControl<Button>("ApplyAssetsButton")!);
             await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsBusy.Value && vm.Error.Value != null);
@@ -636,16 +788,23 @@ public sealed class ProjectAssetTests
             HeadlessTestHelpers.Click(button, move: true);
             var menu = (FAMenuFlyout)button.Flyout!;
             Assert.That(menu.IsOpen, Is.True);
-            HeadlessTestHelpers.Click(menu.Items.OfType<FAMenuFlyoutItem>()
-                .Single(item => item.Text == ProjectAssetsStrings.MenuLabel), move: true);
+            HeadlessTestHelpers.Click(
+                menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == ProjectAssetsStrings.MenuLabel),
+                move: true
+            );
             (_, view, vm) = await WaitForAssetsViewAsync(window, files);
-            Assert.That(vm.Rows.Value.Select(row => row.Item.Issue), Is.EquivalentTo(new ProjectAssetIssue?[] { null, null, ProjectAssetIssue.Missing }));
+            Assert.That(
+                vm.Rows.Value.Select(row => row.Item.Issue),
+                Is.EquivalentTo(new ProjectAssetIssue?[] { null, null, ProjectAssetIssue.Missing })
+            );
 
             browser.FindControl<ComboBox>("AssetMode")!.SelectedIndex = 1;
             ProjectAssetRow beforeRefresh = vm.Rows.Value.Single();
             HeadlessTestHelpers.Render();
             HeadlessTestHelpers.Click(browser.FindControl<Button>("RefreshProjectAssetsButton")!);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsBusy.Value && !ReferenceEquals(vm.Rows.Value.Single(), beforeRefresh));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                !vm.IsBusy.Value && !ReferenceEquals(vm.Rows.Value.Single(), beforeRefresh)
+            );
             vm.Rows.Value.Single().IsSelected = true;
             HeadlessTestHelpers.Render();
             HeadlessCapture.SaveIfRequested(view, nameof(ProjectAssetTests), "file-tab-unused");
@@ -684,7 +843,8 @@ public sealed class ProjectAssetTests
         editor.HistoryManager.Commit();
 
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
-        var guard = (HistoryMutationPlaybackGuard)typeof(EditViewModel).GetField("_historyMutationPlaybackGuard", fields)!.GetValue(editor)!;
+        var guard = (HistoryMutationPlaybackGuard)
+            typeof(EditViewModel).GetField("_historyMutationPlaybackGuard", fields)!.GetValue(editor)!;
         var gate = (SemaphoreSlim)typeof(HistoryMutationPlaybackGuard).GetField("_gate", fields)!.GetValue(guard)!;
         int beforeMutations = 0;
         using var subscription = editor.HistoryManager.BeforeMutation.Subscribe(_ => beforeMutations++);
@@ -716,22 +876,33 @@ public sealed class ProjectAssetTests
     [AvaloniaTest]
     public async Task Collection_displays_the_apply_error_when_the_recovery_scan_fails()
     {
-        var project = new Project { Uri = UriHelper.CreateFromPath(Path.Combine(Path.GetTempPath(), "asset-test.bep")) };
+        var project = new Project
+        {
+            Uri = UriHelper.CreateFromPath(Path.Combine(Path.GetTempPath(), "asset-test.bep")),
+        };
         string original = Path.Combine(Path.GetTempPath(), "unreadable.png");
         var item = new ProjectAssetItem([new(original, original + ".copy", null)]);
         var preview = new ProjectAssetPreview(Guid.NewGuid(), [item], [], [], null);
         var error = new ProjectAssetValidationException(original, new InvalidDataException("Unreadable media"));
         int scans = 0;
-        var host = new TestAssetHost(project, _ => ++scans == 1
-            ? Task.FromResult(preview) : Task.FromException<ProjectAssetPreview>(new IOException("Scan failed")),
-            _ => Task.FromException(error));
+        var host = new TestAssetHost(
+            project,
+            _ =>
+                ++scans == 1
+                    ? Task.FromResult(preview)
+                    : Task.FromException<ProjectAssetPreview>(new IOException("Scan failed")),
+            _ => Task.FromException(error)
+        );
         using var viewModel = new ProjectAssetsViewModel(host, project);
         await viewModel.RefreshAsync();
         Assert.That(viewModel.CanApply.Value, Is.True);
         await viewModel.ApplyAsync();
 
         Assert.That(scans, Is.EqualTo(2));
-        Assert.That(viewModel.Error.Value, Is.EqualTo(string.Format(ProjectAssetsStrings.ValidationFailed, Path.GetFileName(original))));
+        Assert.That(
+            viewModel.Error.Value,
+            Is.EqualTo(string.Format(ProjectAssetsStrings.ValidationFailed, Path.GetFileName(original)))
+        );
         Assert.That(viewModel.ErrorDetails.Value, Is.EqualTo(error.Message));
     }
 
@@ -740,23 +911,34 @@ public sealed class ProjectAssetTests
     {
         string root = Path.GetTempPath();
         var project = new Project { Uri = UriHelper.CreateFromPath(Path.Combine(root, "asset-test.bep")) };
-        var first = new ProjectAssetItem([new(Path.Combine(root, "first.png"), Path.Combine(root, "resources", "first.png"), null)]);
-        var remaining = new ProjectAssetItem([new(Path.Combine(root, "second.png"), Path.Combine(root, "resources", "second.png"), null)]);
+        var first = new ProjectAssetItem([
+            new(Path.Combine(root, "first.png"), Path.Combine(root, "resources", "first.png"), null),
+        ]);
+        var remaining = new ProjectAssetItem([
+            new(Path.Combine(root, "second.png"), Path.Combine(root, "resources", "second.png"), null),
+        ]);
         var preview = new ProjectAssetPreview(Guid.NewGuid(), [], [], [first, remaining], null);
         bool deleted = false;
-        var host = new TestAssetHost(project, token =>
-        {
-            token.ThrowIfCancellationRequested();
-            return Task.FromResult(deleted ? preview with { Quarantined = [remaining] } : preview);
-        }, async token =>
-        {
-            try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
-            catch (OperationCanceledException)
+        var host = new TestAssetHost(
+            project,
+            token =>
             {
-                deleted = true;
-                throw new ProjectAssetDeleteCanceledException(1, token);
+                token.ThrowIfCancellationRequested();
+                return Task.FromResult(deleted ? preview with { Quarantined = [remaining] } : preview);
+            },
+            async token =>
+            {
+                try
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                }
+                catch (OperationCanceledException)
+                {
+                    deleted = true;
+                    throw new ProjectAssetDeleteCanceledException(1, token);
+                }
             }
-        });
+        );
         using var viewModel = new ProjectAssetsViewModel(host, project);
         viewModel.Mode.Value = 2;
         await viewModel.RefreshAsync();
@@ -773,38 +955,69 @@ public sealed class ProjectAssetTests
         if (HeadlessCapture.IsRequested)
         {
             var view = new ProjectAssetsView { DataContext = viewModel };
-            var window = new Window { Content = view, Width = 320, Height = 400 };
+            var window = new Window
+            {
+                Content = view,
+                Width = 320,
+                Height = 400,
+            };
             try
             {
                 window.Show();
                 HeadlessTestHelpers.Render();
                 HeadlessCapture.SaveIfRequested(view, nameof(ProjectAssetTests), "file-tab-delete-canceled");
             }
-            finally { window.Close(); }
+            finally
+            {
+                window.Close();
+            }
         }
     }
 
-    private sealed class TestAssetHost(Project project, Func<CancellationToken, Task<ProjectAssetPreview>> preview,
-        Func<CancellationToken, Task> apply) : IProjectAssetHost
+    private sealed class TestAssetHost(
+        Project project,
+        Func<CancellationToken, Task<ProjectAssetPreview>> preview,
+        Func<CancellationToken, Task> apply
+    ) : IProjectAssetHost
     {
-        public IReadOnlyReactiveProperty<Project?> CurrentProject { get; } = new ReactivePropertySlim<Project?>(project);
-        public event Action? AssetsChanged { add { } remove { } }
+        public IReadOnlyReactiveProperty<Project?> CurrentProject { get; } =
+            new ReactivePropertySlim<Project?>(project);
+        public event Action? AssetsChanged
+        {
+            add { }
+            remove { }
+        }
+
         public Task<ProjectAssetPreview> PreviewAsync(Project project, CancellationToken token) => preview(token);
-        public Task ApplyAsync(Project project, ProjectAssetPreview preview, ProjectAssetAction action,
-            IReadOnlyList<ProjectAssetItem> selected, CancellationToken token) => apply(token);
+
+        public Task ApplyAsync(
+            Project project,
+            ProjectAssetPreview preview,
+            ProjectAssetAction action,
+            IReadOnlyList<ProjectAssetItem> selected,
+            CancellationToken token
+        ) => apply(token);
     }
 
-    private static async Task<(FileBrowserTabView Browser, ProjectAssetsView View, ProjectAssetsViewModel ViewModel)> WaitForAssetsViewAsync(
-        Window window, FileBrowserTabViewModel files)
+    private static async Task<(
+        FileBrowserTabView Browser,
+        ProjectAssetsView View,
+        ProjectAssetsViewModel ViewModel
+    )> WaitForAssetsViewAsync(Window window, FileBrowserTabViewModel files)
     {
         FileBrowserTabView? browser = null;
         ProjectAssetsViewModel? viewModel = null;
         await HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
-            browser = window.GetVisualDescendants().OfType<FileBrowserTabView>().FirstOrDefault(view => ReferenceEquals(view.DataContext, files));
+            browser = window
+                .GetVisualDescendants()
+                .OfType<FileBrowserTabView>()
+                .FirstOrDefault(view => ReferenceEquals(view.DataContext, files));
             viewModel = files.ActiveProjectAssets.Value;
-            return browser?.IsEffectivelyVisible == true && viewModel is { IsBusy.Value: false } && viewModel.Rows.Value.Length > 0;
+            return browser?.IsEffectivelyVisible == true
+                && viewModel is { IsBusy.Value: false }
+                && viewModel.Rows.Value.Length > 0;
         });
         return (browser!, browser!.FindControl<ProjectAssetsView>("ProjectAssetsContent")!, viewModel!);
     }

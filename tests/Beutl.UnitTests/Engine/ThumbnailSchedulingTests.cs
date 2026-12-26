@@ -27,8 +27,9 @@ public class ThumbnailSchedulingTests
         Task<Task<int>>? start = null;
         try
         {
-            start = consumer.InvokeAsync<Task<int>>(() => ConsumeAsync(
-                CreateProvider(decoder.Path, video), video, cancellation.Token, decoder.Decoders));
+            start = consumer.InvokeAsync<Task<int>>(() =>
+                ConsumeAsync(CreateProvider(decoder.Path, video), video, cancellation.Token, decoder.Decoders)
+            );
             await decoder.OpenStarted.Task.WaitAsync(s_timeout);
 
             // The decoder is still blocked. The consumer must already have returned from MoveNext
@@ -54,9 +55,7 @@ public class ThumbnailSchedulingTests
                 if (start is not null)
                     await start.Unwrap().WaitAsync(s_timeout);
             }
-            catch (OperationCanceledException)
-            {
-            }
+            catch (OperationCanceledException) { }
             finally
             {
                 consumer.Shutdown();
@@ -71,17 +70,24 @@ public class ThumbnailSchedulingTests
         using var decoder = new DecoderScope(blockOpen: false);
         using var cancellation = new CancellationTokenSource();
         await using var first = CreateProvider(decoder.Path, video: false)
-            .GetWaveformChunksAsync(decoder.Decoders, 2, 4096, null).GetAsyncEnumerator();
+            .GetWaveformChunksAsync(decoder.Decoders, 2, 4096, null)
+            .GetAsyncEnumerator();
         await using var second = CreateProvider(decoder.Path, video: false)
-            .GetWaveformChunksAsync(decoder.Decoders, 2, 4096, null).GetAsyncEnumerator();
+            .GetWaveformChunksAsync(decoder.Decoders, 2, 4096, null)
+            .GetAsyncEnumerator();
         await using var waiting = CreateProvider(decoder.Path, video: false)
-            .GetWaveformChunksAsync(decoder.Decoders, 2, 4096, null, cancellation.Token).GetAsyncEnumerator();
+            .GetWaveformChunksAsync(decoder.Decoders, 2, 4096, null, cancellation.Token)
+            .GetAsyncEnumerator();
 
         Assert.That(await first.MoveNextAsync().AsTask().WaitAsync(s_timeout), Is.True);
         Assert.That(await second.MoveNextAsync().AsTask().WaitAsync(s_timeout), Is.True);
         Task<bool> queued = waiting.MoveNextAsync().AsTask();
         Assert.That(queued.IsCompleted, Is.False);
-        Assert.That(decoder.Readers.Count(r => !r.IsDisposed), Is.EqualTo(2), "waveform composition owns background readers");
+        Assert.That(
+            decoder.Readers.Count(r => !r.IsDisposed),
+            Is.EqualTo(2),
+            "waveform composition owns background readers"
+        );
 
         cancellation.Cancel();
         Assert.That(await queued.WaitAsync(s_timeout), Is.False);
@@ -89,8 +95,11 @@ public class ThumbnailSchedulingTests
 
         await first.DisposeAsync();
         Assert.That(decoder.Readers.Count(r => !r.IsDisposed), Is.EqualTo(1), "the second strip remains open");
-        await using (var resumed = CreateProvider(decoder.Path, video: false)
-                         .GetWaveformChunksAsync(decoder.Decoders, 1, 4096, null).GetAsyncEnumerator())
+        await using (
+            var resumed = CreateProvider(decoder.Path, video: false)
+                .GetWaveformChunksAsync(decoder.Decoders, 1, 4096, null)
+                .GetAsyncEnumerator()
+        )
         {
             Assert.That(await resumed.MoveNextAsync().AsTask().WaitAsync(s_timeout), Is.True);
         }
@@ -115,14 +124,29 @@ public class ThumbnailSchedulingTests
         return new SourceSound { Source = { Value = audioSource }, TimeRange = { Value = range } };
     }
 
-    private static async Task<int> ConsumeAsync(IThumbnailsProvider provider, bool video, CancellationToken token, DecoderRegistry decoders)
+    private static async Task<int> ConsumeAsync(
+        IThumbnailsProvider provider,
+        bool video,
+        CancellationToken token,
+        DecoderRegistry decoders
+    )
     {
         int count = 0;
         if (video)
         {
             // Exercise decoder initialization and cleanup without requiring GPU rasterization.
-            await foreach (var (_, _, thumbnail) in provider.GetThumbnailStripAsync(TestFonts.Manager,
-                               decoders, 100, 25, null, token, startIndex: 1, endIndex: 0))
+            await foreach (
+                var (_, _, thumbnail) in provider.GetThumbnailStripAsync(
+                    TestFonts.Manager,
+                    decoders,
+                    100,
+                    25,
+                    null,
+                    token,
+                    startIndex: 1,
+                    endIndex: 0
+                )
+            )
             {
                 thumbnail.Dispose();
                 count++;
@@ -154,7 +178,9 @@ public class ThumbnailSchedulingTests
         public ConcurrentQueue<MediaReader> Readers { get; } = new();
 
         public bool IsSupported(string file) => file == Path;
+
         public IEnumerable<string> VideoExtensions() => [".tmp"];
+
         public IEnumerable<string> AudioExtensions() => [".tmp"];
 
         public MediaReader? Open(string file, MediaOptions options)
@@ -164,9 +190,10 @@ public class ThumbnailSchedulingTests
             OpenStarted.TrySetResult();
             if (!ReleaseOpen.Wait(TimeSpan.FromSeconds(15)))
                 throw new TimeoutException("The test did not release decoder initialization.");
-            MediaReader reader = options.StreamsToLoad == MediaMode.Video
-                ? new TestMediaReader(new PixelSize(64, 36), new Rational(30), 30)
-                : new TestAudioReader(44100, 2, MediaTime.FromSeconds(1));
+            MediaReader reader =
+                options.StreamsToLoad == MediaMode.Video
+                    ? new TestMediaReader(new PixelSize(64, 36), new Rational(30), 30)
+                    : new TestAudioReader(44100, 2, MediaTime.FromSeconds(1));
             Readers.Enqueue(reader);
             return reader;
         }

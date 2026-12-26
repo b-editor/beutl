@@ -50,7 +50,11 @@ public sealed class OfflineSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(wasOffline, Is.True);
-            Assert.That((isChanged, askedAgain), Is.EqualTo((false, asked)), "An unchanged source is not opened with every frame.");
+            Assert.That(
+                (isChanged, askedAgain),
+                Is.EqualTo((false, asked)),
+                "An unchanged source is not opened with every frame."
+            );
             Assert.That((isChangedByDecoder, resource.IsOffline), Is.EqualTo((true, false)));
             Assert.That(resource.Version, Is.GreaterThan(version));
             Assert.That(resource.FrameSize, Is.EqualTo(new PixelSize(16, 16)));
@@ -119,7 +123,8 @@ public sealed class OfflineSourceTests
 
     private sealed class Reader : MediaReader
     {
-        public override VideoStreamInfo VideoInfo { get; } = new("test", 37, new PixelSize(16, 16), new Rational(25, 1));
+        public override VideoStreamInfo VideoInfo { get; } =
+            new("test", 37, new PixelSize(16, 16), new Rational(25, 1));
 
         public override AudioStreamInfo AudioInfo { get; } = new("test", new Rational(37, 25), 48000, 2);
 

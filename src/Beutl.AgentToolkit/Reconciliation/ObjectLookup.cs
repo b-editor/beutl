@@ -22,13 +22,17 @@ internal sealed class ObjectLookup(CoreObject root)
             return Find(id);
         }
 
-        _projectItemObjects ??= anchor.FindHierarchicalParent<ProjectItem>(includeSelf: true) is { } item ? Walk(item) : [];
+        _projectItemObjects ??= anchor.FindHierarchicalParent<ProjectItem>(includeSelf: true) is { } item
+            ? Walk(item)
+            : [];
         if (_projectItemObjects.TryGetValue(id, out ICoreObject? inItem))
         {
             return inItem;
         }
 
-        _projectObjects ??= Walk(ReferenceScope.SearchScope(anchor, anchor.FindHierarchicalRoot() as ICoreObject) ?? Root);
+        _projectObjects ??= Walk(
+            ReferenceScope.SearchScope(anchor, anchor.FindHierarchicalRoot() as ICoreObject) ?? Root
+        );
         return _projectObjects.GetValueOrDefault(id);
     }
 

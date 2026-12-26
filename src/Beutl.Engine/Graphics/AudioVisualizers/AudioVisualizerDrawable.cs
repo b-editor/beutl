@@ -43,6 +43,7 @@ public abstract partial class AudioVisualizerDrawable : Drawable
         private const int DefaultComposerSampleRate = 44100;
 
         private Composer? _composer;
+
         // Composes other ranges than the cached window. A composer keeps the state of effects such as a delay from one
         // range into the next when they follow on, so these ranges must not leave it to the cached window's.
         private Composer? _historyComposer;
@@ -103,10 +104,7 @@ public abstract partial class AudioVisualizerDrawable : Drawable
 
         protected override void OnDraw(GraphicsContext2D context)
         {
-            context.DrawNode(
-                this,
-                p => new AudioVisualizerRenderNode(p),
-                (node, p) => node.Update(p));
+            context.DrawNode(this, p => new AudioVisualizerRenderNode(p), (node, p) => node.Update(p));
         }
 
         partial void PostReconcile(AudioVisualizerDrawable obj, CompositionContext context)
@@ -161,7 +159,8 @@ public abstract partial class AudioVisualizerDrawable : Drawable
 
         internal void RenderToCanvas(ImmediateCanvas canvas, Rect bounds)
         {
-            if (Fill is null) return;
+            if (Fill is null)
+                return;
             RenderForeground(canvas, bounds);
         }
 
@@ -201,7 +200,8 @@ public abstract partial class AudioVisualizerDrawable : Drawable
                 _frameObjects,
                 sound.TimeRange.Value,
                 default,
-                new CompositionEligibility([sound]));
+                new CompositionEligibility([sound])
+            );
 
             AudioBuffer? buffer = composer.Compose(range, frame);
             try
@@ -255,14 +255,21 @@ public abstract partial class AudioVisualizerDrawable : Drawable
                 return;
             }
 
-            bool needsRecompose = _cachedSourceVersion != _source!.Version
+            bool needsRecompose =
+                _cachedSourceVersion != _source!.Version
                 || _cachedStart != targetStart
                 || _cachedDuration != targetDuration
                 || _cachedSampleRate != rate;
 
-            if (!needsRecompose) return;
+            if (!needsRecompose)
+                return;
 
-            int length = ComposeMonoInto(_composer!, new TimeRange(targetStart, targetDuration), ref _cachedSamples, ref rate);
+            int length = ComposeMonoInto(
+                _composer!,
+                new TimeRange(targetStart, targetDuration),
+                ref _cachedSamples,
+                ref rate
+            );
             _cachedSampleLength = length;
             _cachedSampleRate = rate;
             _cachedStart = targetStart;

@@ -95,16 +95,17 @@ public class ContainerTopologyCacheInvalidationTests
         Assert.That(node.Cache.IsCached, Is.False);
     }
 
-    private static void Settle(ContainerRenderNode node)
-        => RenderNodeCacheLifecycle.Create(node).CompleteSuccessfully(advanceWarmup: false);
+    private static void Settle(ContainerRenderNode node) =>
+        RenderNodeCacheLifecycle.Create(node).CompleteSuccessfully(advanceWarmup: false);
 
     private static void PublishAndSettle(RenderNode node)
     {
         RenderNodeCacheLifecycle lifecycle = RenderNodeCacheLifecycle.Create(node);
         using (var target = RenderTarget.CreateNull(1, 1))
         {
-            RenderNodeCache.PublishAtomically(
-                [RenderCacheTestSupport.CreatePublication(node.Cache, target, new Rect(0, 0, 1, 1))]);
+            RenderNodeCache.PublishAtomically([
+                RenderCacheTestSupport.CreatePublication(node.Cache, target, new Rect(0, 0, 1, 1)),
+            ]);
         }
 
         lifecycle.CompleteSuccessfully(advanceWarmup: false);

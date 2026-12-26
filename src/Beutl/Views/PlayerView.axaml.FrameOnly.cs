@@ -42,8 +42,12 @@ public partial class PlayerView
     {
         frameOnlyButton.Click += (_, _) => (DataContext as PlayerViewModel)?.ToggleFrameOnlyView();
         // Written as the tip opens, because the button's action and the key map can change while the view lives.
-        ToolTip.AddToolTipOpeningHandler(frameOnlyButton, (_, _) => ToolTip.SetTip(frameOnlyButton,
-            FormatToolTip(FrameOnlyButtonName, SceneEditorExtension.TogglePreviewFrameOnlyCommandId)));
+        ToolTip.AddToolTipOpeningHandler(frameOnlyButton, (_, _) =>
+            ToolTip.SetTip(
+                frameOnlyButton,
+                FormatToolTip(FrameOnlyButtonName, SceneEditorExtension.TogglePreviewFrameOnlyCommandId)
+            )
+        );
 
         // An open list lies outside the bar, and the pointer over it would leave the bar to hide.
         zoomComboBox.DropDownOpened += (_, _) => HoldFooter(ref _zoomDropDownHold);
@@ -73,13 +77,8 @@ public partial class PlayerView
 
     private void SubscribeFrameOnlyView(PlayerViewModel vm)
     {
-        vm.IsFrameOnlyView
-            .Subscribe(ApplyFrameOnlyView)
-            .DisposeWith(_disposables);
-        vm.IsPlaying
-            .ObserveOnUIDispatcher()
-            .Subscribe(_ => UpdateFrameOnlyCursor())
-            .DisposeWith(_disposables);
+        vm.IsFrameOnlyView.Subscribe(ApplyFrameOnlyView).DisposeWith(_disposables);
+        vm.IsPlaying.ObserveOnUIDispatcher().Subscribe(_ => UpdateFrameOnlyCursor()).DisposeWith(_disposables);
     }
 
     private void ApplyFrameOnlyView(bool frameOnly)
@@ -97,7 +96,9 @@ public partial class PlayerView
 
         Player.IsFrameOnly = frameOnly;
         Player.Margin = frameOnly ? default : s_playerMargin;
-        frameOnlyIcon.Icon = frameOnly ? FluentIcons.Common.Icon.FullScreenMinimize : FluentIcons.Common.Icon.FullScreenMaximize;
+        frameOnlyIcon.Icon = frameOnly
+            ? FluentIcons.Common.Icon.FullScreenMinimize
+            : FluentIcons.Common.Icon.FullScreenMaximize;
         AutomationProperties.SetName(frameOnlyButton, FrameOnlyButtonName);
         editingOverlays.IsVisible = !frameOnly;
         pathToolsHost.IsVisible = !frameOnly;
@@ -111,7 +112,8 @@ public partial class PlayerView
     // The pointer goes with the bar while the frame plays, as a video player hides it.
     private void UpdateFrameOnlyCursor()
     {
-        bool hide = DataContext is PlayerViewModel { IsFrameOnlyView.Value: true, IsPlaying.Value: true }
+        bool hide =
+            DataContext is PlayerViewModel { IsFrameOnlyView.Value: true, IsPlaying.Value: true }
             && !Player.IsFooterRevealed;
         Player.Cursor = hide ? s_hiddenCursor : null;
     }

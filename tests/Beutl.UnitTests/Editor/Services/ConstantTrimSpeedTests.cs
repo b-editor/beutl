@@ -80,8 +80,7 @@ public class ConstantTrimSpeedTests(string mediaKind)
     [TestCase(50f, 5, 8)]
     [TestCase(100f, 4, 3)]
     [TestCase(200f, 2, 0.5)]
-    public void Slip_SourceTailClampsLinkedMediaInTimelineTime(
-        float speed, double expectedOffset, double expectedDelta)
+    public void Slip_SourceTailClampsLinkedMediaInTimelineTime(float speed, double expectedOffset, double expectedDelta)
     {
         Element element = AddElement(1, 2);
         var offset = AddMedia(element, speed, 1);
@@ -122,8 +121,7 @@ public class ConstantTrimSpeedTests(string mediaKind)
         {
             Assert.That(applied, Is.True);
             Assert.That(offset.Value, Is.EqualTo(MediaTime.Zero));
-            Assert.That(linked.OffsetPosition.Value,
-                Is.EqualTo(MediaTime.FromSeconds(expectedLinkedOffset)));
+            Assert.That(linked.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(expectedLinkedOffset)));
         });
     }
 
@@ -138,7 +136,11 @@ public class ConstantTrimSpeedTests(string mediaKind)
     [TestCase(false, 0f, 1, 2)]
     [TestCase(true, 0f, -1, 2)]
     public void RollOrSlide_ConvertsBackInPointAndPreservesHistory(
-        bool slide, float speed, double delta, double expectedOffset)
+        bool slide,
+        float speed,
+        double delta,
+        double expectedOffset
+    )
     {
         Element front = AddElement(0, 4);
         Element? middle = slide ? AddElement(4, 2) : null;
@@ -195,7 +197,12 @@ public class ConstantTrimSpeedTests(string mediaKind)
         var fastBack = new SourceSound { Speed = { Value = 200 } };
         back.Objects.Add(fastBack);
 
-        var bounds = ElementResizeService.CreateTrimConstraints(Scene, [new ElementTrimPair(front, back)], _testConfiguration.EditorConfig, decoders: _decoders);
+        var bounds = ElementResizeService.CreateTrimConstraints(
+            Scene,
+            [new ElementTrimPair(front, back)],
+            _testConfiguration.EditorConfig,
+            decoders: _decoders
+        );
         Assert.That(bounds.Max, Is.EqualTo(MediaTime.FromSeconds(expectedLength - 2)));
 
         bool applied = Trim(front, middle, back, 15);
@@ -225,7 +232,12 @@ public class ConstantTrimSpeedTests(string mediaKind)
         Element back = AddElement(backStart, 2);
         var offset = AddMedia(back, speed, 1);
 
-        var bounds = ElementResizeService.CreateTrimConstraints(Scene, [new ElementTrimPair(front, back)], _testConfiguration.EditorConfig, decoders: _decoders);
+        var bounds = ElementResizeService.CreateTrimConstraints(
+            Scene,
+            [new ElementTrimPair(front, back)],
+            _testConfiguration.EditorConfig,
+            decoders: _decoders
+        );
         Assert.That(bounds.Min, Is.EqualTo(MediaTime.FromSeconds(expectedDelta)));
 
         bool applied = Trim(front, middle, back, -10);
@@ -264,7 +276,11 @@ public class ConstantTrimSpeedTests(string mediaKind)
     [TestCase(100f, 200f, 3, true)]
     [TestCase(200f, 0f, 1, false)]
     public void Slip_ConstantSpeedAnimation_UsesAnimatedValue(
-        float baseSpeed, float animatedSpeed, double expectedOffset, bool expectedApplied)
+        float baseSpeed,
+        float animatedSpeed,
+        double expectedOffset,
+        bool expectedApplied
+    )
     {
         Element element = AddElement(1, 1);
         var offset = AddMedia(element, baseSpeed, 1, AnimateSpeed(animatedSpeed, animatedSpeed));
@@ -316,7 +332,10 @@ public class ConstantTrimSpeedTests(string mediaKind)
     [TestCase(true, true, false)]
     [TestCase(true, true, true)]
     public void RollOrSlide_VaryingSpeedAnimation_UsesThePlaybackIntegral(
-        bool slide, bool animateFront, bool clampToSource)
+        bool slide,
+        bool animateFront,
+        bool clampToSource
+    )
     {
         _testConfiguration.EditorConfig.ClampResizeToOriginalLength.Value = clampToSource;
         Element front = AddElement(0, 2);
@@ -331,7 +350,12 @@ public class ConstantTrimSpeedTests(string mediaKind)
         History.Commit();
         int before = History.UndoCount;
 
-        var bounds = ElementResizeService.CreateTrimConstraints(Scene, [new ElementTrimPair(front, back)], _testConfiguration.EditorConfig, decoders: _decoders);
+        var bounds = ElementResizeService.CreateTrimConstraints(
+            Scene,
+            [new ElementTrimPair(front, back)],
+            _testConfiguration.EditorConfig,
+            decoders: _decoders
+        );
         bool applied = Trim(front, middle, back, 1);
 
         Assert.Multiple(() =>
@@ -369,8 +393,12 @@ public class ConstantTrimSpeedTests(string mediaKind)
     private static KeyFrameAnimation<float> AnimateSpeed(float first, float last)
     {
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = first } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = last } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = first } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = last } }
+        );
         return animation;
     }
 
@@ -381,7 +409,8 @@ public class ConstantTrimSpeedTests(string mediaKind)
         var offset = AddMedia(element, 200, 1, new KeyFrameAnimation<float>());
         if (element.Objects[0] is SourceVideo video)
         {
-            using var playback = (SourceVideo.Resource)video.ToResource(new CompositionContext(MediaTime.FromSeconds(1)) { Decoders = _decoders });
+            using var playback = (SourceVideo.Resource)
+                video.ToResource(new CompositionContext(MediaTime.FromSeconds(1)) { Decoders = _decoders });
             Assert.That(playback.Speed, Is.Zero);
             Assert.That(playback.RequestedPosition, Is.EqualTo(MediaTime.Zero));
         }
@@ -428,15 +457,16 @@ public class ConstantTrimSpeedTests(string mediaKind)
         double backStart = middle != null ? 4 : 2;
         Element back = AddElement(backStart, 2);
         var offset = AddMedia(back, 100, 1);
-        back.Objects.Add(new DrawableTimeController
-        {
-            Speed = { Value = 50 },
-            Target = { Value = explicitTarget ? new DrawableGroup() : null }
-        });
+        back.Objects.Add(
+            new DrawableTimeController
+            {
+                Speed = { Value = 50 },
+                Target = { Value = explicitTarget ? new DrawableGroup() : null },
+            }
+        );
 
-        bool applied = operation == "Slip"
-            ? _slip.Slip(Scene, [back], MediaTime.FromSeconds(1))
-            : Trim(front, middle, back, 1);
+        bool applied =
+            operation == "Slip" ? _slip.Slip(Scene, [back], MediaTime.FromSeconds(1)) : Trim(front, middle, back, 1);
 
         // The video is consumed by drawable Flow; audio never enters that flow.
         double geometryDelta = operation != "Slip" ? 1 : 0;
@@ -463,11 +493,7 @@ public class ConstantTrimSpeedTests(string mediaKind)
         double backStart = middle != null ? 4 : 2;
         Element back = AddElement(backStart, 2);
         var offset = AddMedia(back, frozen ? 0 : 200, 0);
-        var controller = new DrawableTimeController
-        {
-            Speed = { Value = 50 },
-            IsEnabled = { Value = frozen }
-        };
+        var controller = new DrawableTimeController { Speed = { Value = 50 }, IsEnabled = { Value = frozen } };
         back.Objects.Add(controller);
         var linked = new SourceSound();
         back.Objects.Add(linked);
@@ -480,9 +506,8 @@ public class ConstantTrimSpeedTests(string mediaKind)
         History.Commit();
         int before = History.UndoCount;
 
-        bool applied = operation == "Slip"
-            ? _slip.Slip(Scene, [back], MediaTime.FromSeconds(1))
-            : Trim(front, middle, back, 1);
+        bool applied =
+            operation == "Slip" ? _slip.Slip(Scene, [back], MediaTime.FromSeconds(1)) : Trim(front, middle, back, 1);
 
         double geometryDelta = operation == "Slip" ? 0 : 1;
         Assert.Multiple(() =>
@@ -497,15 +522,18 @@ public class ConstantTrimSpeedTests(string mediaKind)
         });
     }
 
-    private Element AddElement(double start, double length, int zIndex = 0)
-        => _harness.AddElement(MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), zIndex);
+    private Element AddElement(double start, double length, int zIndex = 0) =>
+        _harness.AddElement(MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), zIndex);
 
-    private bool Trim(Element front, Element? middle, Element back, double delta)
-        => middle == null
+    private bool Trim(Element front, Element? middle, Element back, double delta) =>
+        middle == null
             ? _resize.Roll(Scene, [new ElementTrimPair(front, back)], MediaTime.FromSeconds(delta))
             : _resize.Slide(Scene, [new ElementSlideLane(front, [middle], back)], MediaTime.FromSeconds(delta));
 
     private IProperty<MediaTime> AddMedia(
-        Element element, float speed, double offsetSeconds, KeyFrameAnimation<float>? animation = null)
-        => TrimTestMedia.AddMedia(element, mediaKind, speed, offsetSeconds, durationSeconds: 6, animation).Offset;
+        Element element,
+        float speed,
+        double offsetSeconds,
+        KeyFrameAnimation<float>? animation = null
+    ) => TrimTestMedia.AddMedia(element, mediaKind, speed, offsetSeconds, durationSeconds: 6, animation).Offset;
 }

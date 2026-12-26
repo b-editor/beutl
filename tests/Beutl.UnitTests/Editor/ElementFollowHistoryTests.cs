@@ -10,8 +10,16 @@ public class ElementFollowHistoryTests
     {
         var scene = new Scene();
         var marker = new SceneMarker(MediaTime.FromSeconds(2), "hit");
-        var first = new Element { FollowMarker = { Value = "hit" }, FollowOffset = { Value = MediaTime.FromSeconds(0.5) } };
-        var second = new Element { FollowMarker = { Value = "hit" }, FollowOffset = { Value = MediaTime.FromSeconds(-3) } };
+        var first = new Element
+        {
+            FollowMarker = { Value = "hit" },
+            FollowOffset = { Value = MediaTime.FromSeconds(0.5) },
+        };
+        var second = new Element
+        {
+            FollowMarker = { Value = "hit" },
+            FollowOffset = { Value = MediaTime.FromSeconds(-3) },
+        };
         scene.Markers.Add(marker);
         scene.Children.AddRange([first, second]);
         using var harness = new HistoryHarness(scene);
@@ -45,7 +53,11 @@ public class ElementFollowHistoryTests
     public void ChangingTempoRecordsTheBeatFollowerInTheSameUndoStep()
     {
         var scene = new Scene { Bpm = { Value = 120 } };
-        var follower = new Element { FollowBeat = { Value = 4.5 }, FollowOffset = { Value = MediaTime.FromSeconds(0.25) } };
+        var follower = new Element
+        {
+            FollowBeat = { Value = 4.5 },
+            FollowOffset = { Value = MediaTime.FromSeconds(0.25) },
+        };
         scene.Children.Add(follower);
         using var harness = new HistoryHarness(scene);
 

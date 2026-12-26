@@ -145,8 +145,7 @@ public class RationalArithmeticTests
     [Test]
     public void Division_ByZero_Throws()
     {
-        Assert.That(() => new Rational(1, 2) / Rational.Zero,
-            Throws.TypeOf<DivideByZeroException>());
+        Assert.That(() => new Rational(1, 2) / Rational.Zero, Throws.TypeOf<DivideByZeroException>());
     }
 
     [Test]
@@ -211,8 +210,7 @@ public class RationalArithmeticTests
     [Test]
     public void CompareTo_NonRational_Throws()
     {
-        Assert.That(() => new Rational(1).CompareTo("not a rational"),
-            Throws.ArgumentException);
+        Assert.That(() => new Rational(1).CompareTo("not a rational"), Throws.ArgumentException);
     }
 
     [Test]
@@ -320,18 +318,14 @@ public class RationalArithmeticTests
     [Test]
     public void MaxMagnitude_ReturnsLargerByAbsoluteValue()
     {
-        Assert.That(Rational.MaxMagnitude(new Rational(-3, 1), new Rational(2, 1)),
-            Is.EqualTo(new Rational(-3, 1)));
-        Assert.That(Rational.MaxMagnitude(Rational.NaN, new Rational(2)),
-            Is.EqualTo(Rational.NaN));
+        Assert.That(Rational.MaxMagnitude(new Rational(-3, 1), new Rational(2, 1)), Is.EqualTo(new Rational(-3, 1)));
+        Assert.That(Rational.MaxMagnitude(Rational.NaN, new Rational(2)), Is.EqualTo(Rational.NaN));
     }
 
     [Test]
     public void MinMagnitude_ReturnsSmallerByAbsoluteValue()
     {
-        Assert.That(Rational.MinMagnitude(new Rational(-3, 1), new Rational(2, 1)),
-            Is.EqualTo(new Rational(2, 1)));
-        Assert.That(Rational.MinMagnitude(Rational.NaN, new Rational(2)),
-            Is.EqualTo(Rational.NaN));
+        Assert.That(Rational.MinMagnitude(new Rational(-3, 1), new Rational(2, 1)), Is.EqualTo(new Rational(2, 1)));
+        Assert.That(Rational.MinMagnitude(Rational.NaN, new Rational(2)), Is.EqualTo(Rational.NaN));
     }
 }

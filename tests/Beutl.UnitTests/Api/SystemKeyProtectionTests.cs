@@ -37,7 +37,8 @@ public class SystemKeyProtectionTests
     [Test]
     [Platform("MacOSX")]
     [SupportedOSPlatform("macos")]
-    public void The_Secure_Enclave_signs_and_keeps_the_private_key() => AssertSignsAndKeepsThePrivateKey(new SecureEnclave());
+    public void The_Secure_Enclave_signs_and_keeps_the_private_key() =>
+        AssertSignsAndKeepsThePrivateKey(new SecureEnclave());
 
     [Test]
     [Explicit("Adds an item to your login keychain and removes it.")]
@@ -57,11 +58,13 @@ public class SystemKeyProtectionTests
 
         static void RemoveKeychainItem()
         {
-            using Process security = Process.Start(new ProcessStartInfo("/usr/bin/security", ["delete-generic-password", "-s", StoreName])
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            })!;
+            using Process security = Process.Start(
+                new ProcessStartInfo("/usr/bin/security", ["delete-generic-password", "-s", StoreName])
+                {
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                }
+            )!;
             security.WaitForExit();
         }
     }
@@ -70,8 +73,8 @@ public class SystemKeyProtectionTests
     [Explicit("Needs a desktop session, and leaves an entry named \"Beutl test\" in its keyring.")]
     [Platform("Linux")]
     [SupportedOSPlatform("linux")]
-    public void The_keyring_keeps_the_first_secret_stored()
-        => AssertKeepsTheFirstSecret(() => new LinuxSecretService(StoreName));
+    public void The_keyring_keeps_the_first_secret_stored() =>
+        AssertKeepsTheFirstSecret(() => new LinuxSecretService(StoreName));
 
     private static void AssertSignsAndKeepsThePrivateKey(IKeyChip chip)
     {
@@ -91,7 +94,10 @@ public class SystemKeyProtectionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(publicKey.VerifyData(s_data, key.SignData(s_data, HashAlgorithmName.SHA256), HashAlgorithmName.SHA256), Is.True);
+            Assert.That(
+                publicKey.VerifyData(s_data, key.SignData(s_data, HashAlgorithmName.SHA256), HashAlgorithmName.SHA256),
+                Is.True
+            );
             Assert.That(() => key.ExportParameters(true), Throws.InstanceOf<CryptographicException>());
             Assert.That(() => key.ExportPkcs8PrivateKey(), Throws.InstanceOf<CryptographicException>());
             Assert.That(() => chip.Open([1, 2, 3]), Throws.InstanceOf<CryptographicException>());

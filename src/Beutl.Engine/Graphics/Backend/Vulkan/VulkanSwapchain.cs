@@ -38,7 +38,8 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
         Device device,
         SurfaceKHR surface,
         uint width,
-        uint height)
+        uint height
+    )
     {
         _vk = vk;
         _physicalDevice = physicalDevice;
@@ -94,7 +95,9 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
     public Extent2D? GetSurfaceExtent()
     {
         SurfaceCapabilitiesKHR capabilities;
-        if (_khrSurface.GetPhysicalDeviceSurfaceCapabilities(_physicalDevice, _surface, &capabilities) != Result.Success)
+        if (
+            _khrSurface.GetPhysicalDeviceSurfaceCapabilities(_physicalDevice, _surface, &capabilities) != Result.Success
+        )
             return null;
 
         return UsableExtent(capabilities.CurrentExtent);
@@ -113,9 +116,10 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
     {
         uint index = 0;
         // A failed Recreate on macOS leaves no swapchain.
-        var result = _swapchain.Handle == 0
-            ? Result.ErrorSurfaceLostKhr
-            : _khrSwapchain.AcquireNextImage(_device, _swapchain, ulong.MaxValue, imageAvailable, fence, &index);
+        var result =
+            _swapchain.Handle == 0
+                ? Result.ErrorSurfaceLostKhr
+                : _khrSwapchain.AcquireNextImage(_device, _swapchain, ulong.MaxValue, imageAvailable, fence, &index);
         imageIndex = index;
         return result;
     }
@@ -131,7 +135,7 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
                 PWaitSemaphores = &renderFinished,
                 SwapchainCount = 1,
                 PSwapchains = pSwapchain,
-                PImageIndices = &imageIndex
+                PImageIndices = &imageIndex,
             };
 
             return _khrSwapchain.QueuePresent(queue, &presentInfo);
@@ -145,9 +149,14 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
     /// </summary>
     internal static bool RequiresShaderSrgbEncoding(Format format, ColorSpaceKHR colorSpace)
     {
-        if (colorSpace is ColorSpaceKHR.SpaceExtendedSrgbLinearExt or ColorSpaceKHR.SpaceDisplayP3LinearExt
-            or ColorSpaceKHR.SpaceBT709LinearExt or ColorSpaceKHR.SpaceBT2020LinearExt
-            or ColorSpaceKHR.SpaceAdobergbLinearExt)
+        if (
+            colorSpace
+            is ColorSpaceKHR.SpaceExtendedSrgbLinearExt
+                or ColorSpaceKHR.SpaceDisplayP3LinearExt
+                or ColorSpaceKHR.SpaceBT709LinearExt
+                or ColorSpaceKHR.SpaceBT2020LinearExt
+                or ColorSpaceKHR.SpaceAdobergbLinearExt
+        )
         {
             return false;
         }
@@ -164,7 +173,10 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
     /// and MoltenVK 1.4.0 offers only the latter. A Windows or X11 child window cannot be blended with its parent, so
     /// HdrBitmapView shapes it to the frame instead.
     /// </summary>
-    internal static CompositeAlphaFlagsKHR SelectCompositeAlpha(CompositeAlphaFlagsKHR supported, bool blendsWithUnderlay)
+    internal static CompositeAlphaFlagsKHR SelectCompositeAlpha(
+        CompositeAlphaFlagsKHR supported,
+        bool blendsWithUnderlay
+    )
     {
         if (blendsWithUnderlay)
         {
@@ -209,7 +221,7 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
             CompositeAlpha = SelectCompositeAlpha(capabilities.SupportedCompositeAlpha, OperatingSystem.IsMacOS()),
             PresentMode = presentMode,
             Clipped = Vk.True,
-            OldSwapchain = oldSwapchain
+            OldSwapchain = oldSwapchain,
         };
 
         SwapchainKHR swapchain;
@@ -241,7 +253,7 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
                     R = ComponentSwizzle.Identity,
                     G = ComponentSwizzle.Identity,
                     B = ComponentSwizzle.Identity,
-                    A = ComponentSwizzle.Identity
+                    A = ComponentSwizzle.Identity,
                 },
                 SubresourceRange = new ImageSubresourceRange
                 {
@@ -249,8 +261,8 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
                     BaseMipLevel = 0,
                     LevelCount = 1,
                     BaseArrayLayer = 0,
-                    LayerCount = 1
-                }
+                    LayerCount = 1,
+                },
             };
 
             ImageView view;
@@ -263,7 +275,13 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
 
         s_logger.LogInformation(
             "Created swapchain: {Width}x{Height}, Format={Format}, ColorSpace={ColorSpace}, HDR={IsHdr}, Images={ImageCount}",
-            _extent.Width, _extent.Height, _format, _colorSpace, _isHdr, _images.Length);
+            _extent.Width,
+            _extent.Height,
+            _format,
+            _colorSpace,
+            _isHdr,
+            _images.Length
+        );
     }
 
     private void SelectFormat(out Format format, out ColorSpaceKHR colorSpace, out bool isHdr)
@@ -296,8 +314,7 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
 
         foreach (var f in formats)
         {
-            if (f.Format == Format.B8G8R8A8Srgb &&
-                f.ColorSpace == ColorSpaceKHR.SpaceSrgbNonlinearKhr)
+            if (f.Format == Format.B8G8R8A8Srgb && f.ColorSpace == ColorSpaceKHR.SpaceSrgbNonlinearKhr)
             {
                 format = f.Format;
                 colorSpace = f.ColorSpace;
@@ -360,8 +377,9 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
                 ColorSpaceKHR.SpaceExtendedSrgbLinearExt or ColorSpaceKHR.SpaceBT709LinearExt => false,
                 _ => null,
             };
-            bool writesSrgbCurve = f.Format.ToString().Contains("Srgb", StringComparison.Ordinal)
-                                   || RequiresShaderSrgbEncoding(f.Format, f.ColorSpace);
+            bool writesSrgbCurve =
+                f.Format.ToString().Contains("Srgb", StringComparison.Ordinal)
+                || RequiresShaderSrgbEncoding(f.Format, f.ColorSpace);
             if (expectsSrgbCurve == writesSrgbCurve)
                 return f;
         }
@@ -398,7 +416,11 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
         return new Extent2D
         {
             Width = Math.Clamp(requestedWidth, capabilities.MinImageExtent.Width, capabilities.MaxImageExtent.Width),
-            Height = Math.Clamp(requestedHeight, capabilities.MinImageExtent.Height, capabilities.MaxImageExtent.Height)
+            Height = Math.Clamp(
+                requestedHeight,
+                capabilities.MinImageExtent.Height,
+                capabilities.MaxImageExtent.Height
+            ),
         };
     }
 

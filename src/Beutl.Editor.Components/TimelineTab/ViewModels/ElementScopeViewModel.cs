@@ -2,7 +2,6 @@
 using Beutl.Editor.Components.Helpers;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
-
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -27,21 +26,21 @@ public sealed class ElementScopeViewModel : IDisposable
         }
         Update();
 
-        Margin = parent.Margin.CombineLatest(parent.BorderMargin)
+        Margin = parent
+            .Margin.CombineLatest(parent.BorderMargin)
             .Select(t => t.First + t.Second)
             .ToReactiveProperty()
             .DisposeWith(_disposables);
 
-        Width = parent.Width
-            .ToReactiveProperty()
-            .DisposeWith(_disposables);
+        Width = parent.Width.ToReactiveProperty().DisposeWith(_disposables);
 
         IObservable<int> zIndex = element.ZIndex.GetObservable();
         IObservable<(int EndZIndex, int ZIndex, int Count)> zIndexTuple = zIndex
             .CombineLatest(Count)
             .Select(t => (t.First + t.Second + 1, t.First, t.Second));
 
-        Height = zIndexTuple.Select(t =>
+        Height = zIndexTuple
+            .Select(t =>
             {
                 if (t.Count == 0)
                 {
@@ -49,7 +48,8 @@ public sealed class ElementScopeViewModel : IDisposable
                 }
                 else
                 {
-                    return parent.Timeline.GetTrackedLayerTopObservable(t.ZIndex)
+                    return parent
+                        .Timeline.GetTrackedLayerTopObservable(t.ZIndex)
                         .CombineLatest(parent.Timeline.GetTrackedLayerTopObservable(t.EndZIndex))
                         .Select(t => t.Second - t.First);
                 }
@@ -59,7 +59,11 @@ public sealed class ElementScopeViewModel : IDisposable
             .DisposeWith(_disposables);
     }
 
-    public Func<(Thickness Margin, double Width, double Height), CancellationToken, Task> AnimationRequested { get; set; } = (_, _) => Task.CompletedTask;
+    public Func<
+        (Thickness Margin, double Width, double Height),
+        CancellationToken,
+        Task
+    > AnimationRequested { get; set; } = (_, _) => Task.CompletedTask;
 
     public ReactiveProperty<Thickness> Margin { get; }
 
@@ -77,7 +81,8 @@ public sealed class ElementScopeViewModel : IDisposable
     // drop on. Null leaves them to the portal.
     internal void ShowRows(int? rows)
     {
-        if (_shownRows == rows) return;
+        if (_shownRows == rows)
+            return;
         _shownRows = rows;
         Update();
     }
@@ -121,8 +126,7 @@ public sealed class ElementScopeViewModel : IDisposable
         PortalObject? model = null;
         foreach (EngineObject item in Model.Objects)
         {
-            if (item is PortalObject portal
-                && maxCount < portal.Count.Value)
+            if (item is PortalObject portal && maxCount < portal.Count.Value)
             {
                 model = portal;
                 maxCount = portal.Count.Value;
@@ -156,7 +160,10 @@ public sealed class ElementScopeViewModel : IDisposable
         TimelineTabViewModel timeline = Parent.Timeline;
         var margin = new Thickness(
             Model.Start.Value.TimeToPixel(timeline.Options.Value.Scale),
-            timeline.CalculateLayerTop(Model.ZIndex.Value), 0, 0);
+            timeline.CalculateLayerTop(Model.ZIndex.Value),
+            0,
+            0
+        );
 
         double width = Model.Length.Value.TimeToPixel(timeline.Options.Value.Scale);
         double height = 0;

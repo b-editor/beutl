@@ -16,7 +16,8 @@ public partial class DrawableBrush : TileBrush
         ScanProperties<DrawableBrush>();
     }
 
-    public DrawableBrush(Drawable drawable) : this()
+    public DrawableBrush(Drawable drawable)
+        : this()
     {
         Drawable.Value = drawable;
     }

@@ -21,7 +21,8 @@ public sealed partial class EditViewModel
 
     internal void ScheduleMediaFingerprints(bool finishSaveSnapshot = false, bool force = false)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         // Ordinary scans cannot request a Git snapshot or cancel a pending explicit save.
         _finishFingerprintSaveSnapshot |= finishSaveSnapshot;
         _forceFingerprintScanRequested |= force;
@@ -49,8 +50,16 @@ public sealed partial class EditViewModel
     {
         if (_fingerprintCaptureTask.IsCompleted)
             _fingerprintCaptureTask = CaptureMediaFingerprints?.Invoke(scene, _autoSaveCancellation.Token)
-                ?? new MissingMediaService(this.GetRequiredService<Beutl.Media.FontManager>(), this.GetRequiredService<DecoderRegistry>()).UpdateFingerprintsAsync(scene, _mediaReferences, _autoSaveCancellation.Token, force,
-                    cacheHashes: true);
+                ?? new MissingMediaService(
+                    this.GetRequiredService<Beutl.Media.FontManager>(),
+                    this.GetRequiredService<DecoderRegistry>()
+                ).UpdateFingerprintsAsync(
+                    scene,
+                    _mediaReferences,
+                    _autoSaveCancellation.Token,
+                    force,
+                    cacheHashes: true
+                );
         return _fingerprintCaptureTask;
     }
 
@@ -60,7 +69,8 @@ public sealed partial class EditViewModel
         // for the background metadata writer queued behind that reservation.
         try
         {
-            if (!_fingerprintCaptureTask.IsCompleted) await _fingerprintCaptureTask;
+            if (!_fingerprintCaptureTask.IsCompleted)
+                await _fingerprintCaptureTask;
             await CaptureMediaFingerprintsAsync(Scene, force: true);
             _forceFingerprintScanRequested = false;
             _fingerprintsFlushedForSave = true;
@@ -71,12 +81,16 @@ public sealed partial class EditViewModel
         }
     }
 
-    private HashSet<string> CollectMediaUris()
-        => MissingMediaService.GetFileUris(_mediaReferences.GetReferences()).Select(uri => uri.AbsoluteUri)
+    private HashSet<string> CollectMediaUris() =>
+        MissingMediaService
+            .GetFileUris(_mediaReferences.GetReferences())
+            .Select(uri => uri.AbsoluteUri)
             .ToHashSet(StringComparer.Ordinal);
 
-    private void CaptureSavedMediaUris(HashSet<string>? savedUris = null,
-        IReadOnlyDictionary<string, MediaFileFingerprint>? savedFingerprints = null)
+    private void CaptureSavedMediaUris(
+        HashSet<string>? savedUris = null,
+        IReadOnlyDictionary<string, MediaFileFingerprint>? savedFingerprints = null
+    )
     {
         _savedMediaUris = savedUris ?? CollectMediaUris();
         foreach (string key in _savedMediaFingerprints.Keys.Where(key => !_savedMediaUris.Contains(key)).ToArray())
@@ -101,32 +115,40 @@ public sealed partial class EditViewModel
         {
             do
             {
-                if (_disposed) return;
+                if (_disposed)
+                    return;
                 _fingerprintScanRequested = false;
                 bool force = _forceFingerprintScanRequested;
                 _forceFingerprintScanRequested = false;
                 Scene scene = Scene;
                 Uri[] before = MissingMediaService.GetFileUris(_mediaReferences.GetReferences());
                 await CaptureMediaFingerprintsAsync(scene, force);
-                if (_disposed) return;
+                if (_disposed)
+                    return;
                 Uri[] after = MissingMediaService.GetFileUris(_mediaReferences.GetReferences());
-                if (!before.ToHashSet().SetEquals(after)) _fingerprintScanRequested = true;
+                if (!before.ToHashSet().SetEquals(after))
+                    _fingerprintScanRequested = true;
 
                 using var write = await Workspace.BeginProjectFileWriteAsync(_autoSaveCancellation.Token);
-                if (_disposed || Workspace.IsWorktreeMutationActive || scene.Uri is not { IsFile: true } uri) return;
+                if (_disposed || Workspace.IsWorktreeMutationActive || scene.Uri is not { IsFile: true } uri)
+                    return;
                 // A save or edit can request another scan while hashing or waiting
                 // for admission. Keep its save intent until the final stable scan.
-                if (_fingerprintScanRequested) continue;
+                if (_fingerprintScanRequested)
+                    continue;
                 MergeSavedMediaFingerprints(scene.MediaFingerprints);
                 // Write the fingerprint file only; never serialize unsaved scene or element edits.
                 bool changed = MediaFingerprintFile.Update(
-                    uri, scene.Id.Value, _savedMediaFingerprints, scene.FindHierarchicalParent<Project>());
+                    uri,
+                    scene.Id.Value,
+                    _savedMediaFingerprints,
+                    scene.FindHierarchicalParent<Project>()
+                );
                 bool finishSaveSnapshot = _finishFingerprintSaveSnapshot;
                 _finishFingerprintSaveSnapshot = false;
                 if (changed && finishSaveSnapshot && Workspace.VersionControlSession is { } session)
                     await session.NotifySavedAsync(write, _autoSaveCancellation.Token);
-            }
-            while (_fingerprintScanRequested);
+            } while (_fingerprintScanRequested);
         }
         catch (OperationCanceledException) when (_autoSaveCancellation.IsCancellationRequested) { }
         catch (Exception ex)

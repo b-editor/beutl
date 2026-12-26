@@ -25,11 +25,7 @@ public sealed class FileBrowserFileManagerTests
     [Test]
     public async Task Started_helper_reports_a_nonzero_exit()
     {
-        var startInfo = new ProcessStartInfo("dotnet")
-        {
-            UseShellExecute = false,
-            RedirectStandardError = true
-        };
+        var startInfo = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardError = true };
         startInfo.ArgumentList.Add("exec");
         startInfo.ArgumentList.Add(Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.dll"));
 
@@ -79,8 +75,10 @@ public sealed class FileBrowserFileManagerTests
             Assert.That(linux.ArgumentList, Is.EqualTo(new[] { unixPath }));
         });
 
-        Assert.That(FileManagerLauncher.CreateStartInfo(@"C:\", true, OSPlatform.Windows).ArgumentList,
-            Is.EqualTo(new[] { @"C:\" }));
+        Assert.That(
+            FileManagerLauncher.CreateStartInfo(@"C:\", true, OSPlatform.Windows).ArgumentList,
+            Is.EqualTo(new[] { @"C:\" })
+        );
     }
 
     [Test]
@@ -91,12 +89,22 @@ public sealed class FileBrowserFileManagerTests
         Directory.CreateDirectory(appPath);
         try
         {
-            using var templates = new Beutl.Editor.Services.ObjectTemplateService(new SceneRenderServices(TestShell.FontManager), root);
-            using var thumbnails = new Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService(TestShell.Decoders, templates);
+            using var templates = new Beutl.Editor.Services.ObjectTemplateService(
+                new SceneRenderServices(TestShell.FontManager),
+                root
+            );
+            using var thumbnails = new Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService(
+                TestShell.Decoders,
+                templates
+            );
             using FileSystemItemViewModel item = FileSystemEnumerator.EnumerateDirectory(thumbnails, root).Single();
             Assert.That(item.IsDirectory, Is.True);
 
-            ProcessStartInfo startInfo = FileManagerLauncher.CreateStartInfo(item.FullPath, item.IsDirectory, OSPlatform.OSX);
+            ProcessStartInfo startInfo = FileManagerLauncher.CreateStartInfo(
+                item.FullPath,
+                item.IsDirectory,
+                OSPlatform.OSX
+            );
             Assert.That(startInfo.ArgumentList, Is.EqualTo(new[] { "-R", appPath }));
         }
         finally
@@ -117,7 +125,12 @@ public sealed class FileBrowserFileManagerTests
 
         var vm = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object);
         var view = new FileBrowserTabView { DataContext = vm };
-        var window = new Window { Content = view, Width = 400, Height = 360 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 400,
+            Height = 360,
+        };
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var launches = new List<ProcessStartInfo>();
         vm.LaunchFileManagerAsync = startInfo =>
@@ -135,7 +148,8 @@ public sealed class FileBrowserFileManagerTests
             foreach (string path in new[] { file, directory })
             {
                 FileSystemItemViewModel item = vm.Items.Single(x => x.FullPath == path);
-                Border border = view.GetVisualDescendants().OfType<Border>()
+                Border border = view.GetVisualDescendants()
+                    .OfType<Border>()
                     .Single(x => x.Classes.Contains("file-item") && ReferenceEquals(x.DataContext, item));
                 Point point = border.TranslatePoint(new Point(8, border.Bounds.Height / 2), window)!.Value;
                 window.MouseMove(point);
@@ -145,14 +159,20 @@ public sealed class FileBrowserFileManagerTests
 
                 FAMenuFlyout menu = (FAMenuFlyout)border.ContextFlyout!;
                 Assert.That(menu.IsOpen, Is.True);
-                FAMenuFlyoutItem action = menu.Items.OfType<FAMenuFlyoutItem>()
+                FAMenuFlyoutItem action = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(x => Equals(x.Tag, "OpenInFileManager"));
                 Assert.Multiple(() =>
                 {
                     Assert.That(action.Text, Is.EqualTo(FileManagerLauncher.MenuHeader));
                     Assert.That(action.Bounds.Height, Is.GreaterThan(0));
-                    Assert.That(action.GetVisualDescendants().OfType<TextBlock>()
-                        .Any(x => x.Text == FileManagerLauncher.MenuHeader), Is.True);
+                    Assert.That(
+                        action
+                            .GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Any(x => x.Text == FileManagerLauncher.MenuHeader),
+                        Is.True
+                    );
                 });
 
                 action.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
@@ -205,10 +225,14 @@ public sealed class FileBrowserFileManagerTests
             Assert.Multiple(() =>
             {
                 Assert.That(launches, Is.EqualTo(1));
-                Assert.That(notifications.All.Select(x => x.Type),
-                    Is.EqualTo(new[] { NotificationType.Error, NotificationType.Error }));
-                Assert.That(notifications.All.Select(x => x.Message),
-                    Is.EqualTo(new[] { MessageStrings.OperationFailed, MessageStrings.FileDoesNotExist }));
+                Assert.That(
+                    notifications.All.Select(x => x.Type),
+                    Is.EqualTo(new[] { NotificationType.Error, NotificationType.Error })
+                );
+                Assert.That(
+                    notifications.All.Select(x => x.Message),
+                    Is.EqualTo(new[] { MessageStrings.OperationFailed, MessageStrings.FileDoesNotExist })
+                );
             });
         }
         finally
@@ -234,7 +258,11 @@ public sealed class FileBrowserFileManagerTests
             FileSystemItemViewModel item = vm.Items.Single(x => x.FullPath == link);
             using var notifications = new NotificationCapture(TestShell.Notifications);
             int launches = 0;
-            vm.LaunchFileManagerAsync = _ => { launches++; return Task.FromResult(true); };
+            vm.LaunchFileManagerAsync = _ =>
+            {
+                launches++;
+                return Task.FromResult(true);
+            };
 
             await vm.OpenInFileManagerAsync(item);
 

@@ -4,7 +4,7 @@ public enum PropertyUnit
 {
     Percent,
     Degrees,
-    Ratio
+    Ratio,
 }
 
 [AttributeUsage(AttributeTargets.Property, Inherited = true, AllowMultiple = false)]

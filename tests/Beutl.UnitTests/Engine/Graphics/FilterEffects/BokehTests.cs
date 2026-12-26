@@ -27,8 +27,17 @@ public sealed class BokehTests
             dot.Fill.Value = new SolidColorBrush(Colors.White);
             dot.FilterEffect.Value = effect;
             using var resource = (Drawable.Resource)dot.ToResource(CompositionContext.Default);
-            using Bitmap rendered = GoldenImageHarness.RenderAtScale(resource, new PixelSize(Size, Size), scale, region);
-            using Bitmap bytes = rendered.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+            using Bitmap rendered = GoldenImageHarness.RenderAtScale(
+                resource,
+                new PixelSize(Size, Size),
+                scale,
+                region
+            );
+            using Bitmap bytes = rendered.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Unpremul,
+                BitmapColorSpace.Srgb
+            );
             pixels = new byte[size * size * 4];
             for (int y = 0; y < size; y++)
                 bytes.GetRow(y).CopyTo(pixels.AsSpan(y * size * 4));
@@ -49,7 +58,11 @@ public sealed class BokehTests
             dot.FilterEffect.Value = effect;
             using var resource = (Drawable.Resource)dot.ToResource(CompositionContext.Default);
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(resource, new PixelSize(Size, Size), scale, null);
-            using Bitmap linear = rendered.Convert(BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+            using Bitmap linear = rendered.Convert(
+                BitmapColorType.RgbaF16,
+                BitmapAlphaType.Premul,
+                BitmapColorSpace.LinearSrgb
+            );
             for (int y = 0; y < linear.Height; y++)
             {
                 Span<RgbaF16> row = linear.GetRow<RgbaF16>(y);
@@ -90,18 +103,34 @@ public sealed class BokehTests
 
         Assert.Multiple(() =>
         {
-            foreach ((float x, float y) in new[] { (1f, 0f), (0f, 1f), (-1f, 0f), (0f, -1f), (1f, 1f), (-1f, 1f), (1f, -1f), (-1f, -1f) })
+            foreach (
+                (float x, float y) in new[]
+                {
+                    (1f, 0f),
+                    (0f, 1f),
+                    (-1f, 0f),
+                    (0f, -1f),
+                    (1f, 1f),
+                    (-1f, 1f),
+                    (1f, -1f),
+                    (-1f, -1f),
+                }
+            )
                 Assert.That(Reach(pixels, x, y), Is.EqualTo(radius).Within(radius * 0.2f + 2), $"towards {x}, {y}");
 
             // No echoes of the dot inside the disc.
             int level = GreenAt(pixels, Size / 2, Size / 2);
             int inner = (int)(radius * 0.6f);
             for (int y = -inner; y <= inner; y += 3)
-                for (int x = -inner; x <= inner; x += 3)
-                {
-                    if (x * x + y * y <= inner * inner)
-                        Assert.That(GreenAt(pixels, Size / 2 + x, Size / 2 + y), Is.EqualTo(level).Within(level / 3), $"at {x}, {y}");
-                }
+            for (int x = -inner; x <= inner; x += 3)
+            {
+                if (x * x + y * y <= inner * inner)
+                    Assert.That(
+                        GreenAt(pixels, Size / 2 + x, Size / 2 + y),
+                        Is.EqualTo(level).Within(level / 3),
+                        $"at {x}, {y}"
+                    );
+            }
         });
     }
 
@@ -109,14 +138,23 @@ public sealed class BokehTests
     public void A_square_aperture_reaches_furthest_towards_its_corners_and_the_rotation_turns_them()
     {
         const float Radius = 40;
-        byte[] upright = RenderDot(new Bokeh { Radius = { Value = Radius }, Shape = { Value = BokehShape.Polygon }, Sides = { Value = 4 } });
-        byte[] turned = RenderDot(new Bokeh
-        {
-            Radius = { Value = Radius },
-            Shape = { Value = BokehShape.Polygon },
-            Sides = { Value = 4 },
-            Rotation = { Value = 45 },
-        });
+        byte[] upright = RenderDot(
+            new Bokeh
+            {
+                Radius = { Value = Radius },
+                Shape = { Value = BokehShape.Polygon },
+                Sides = { Value = 4 },
+            }
+        );
+        byte[] turned = RenderDot(
+            new Bokeh
+            {
+                Radius = { Value = Radius },
+                Shape = { Value = BokehShape.Polygon },
+                Sides = { Value = 4 },
+                Rotation = { Value = 45 },
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -130,12 +168,14 @@ public sealed class BokehTests
     [Test]
     public void A_triangle_points_its_corner_up_when_it_is_not_rotated()
     {
-        byte[] pixels = RenderDot(new Bokeh
-        {
-            Radius = { Value = 40 },
-            Shape = { Value = BokehShape.Polygon },
-            Sides = { Value = 3 },
-        });
+        byte[] pixels = RenderDot(
+            new Bokeh
+            {
+                Radius = { Value = 40 },
+                Shape = { Value = BokehShape.Polygon },
+                Sides = { Value = 3 },
+            }
+        );
 
         Assert.That(Reach(pixels, 0, -1) / Reach(pixels, 0, 1), Is.EqualTo(2).Within(0.5f));
     }
@@ -165,12 +205,14 @@ public sealed class BokehTests
 
         int middle = values.GetLength(0) / 2;
         int inner = (int)(Radius * Scale * 0.6f);
-        float lowest = float.MaxValue, highest = 0;
+        float lowest = float.MaxValue,
+            highest = 0;
         for (int y = -inner; y <= inner; y++)
         {
             for (int x = -inner; x <= inner; x++)
             {
-                if (x * x + y * y > inner * inner) continue;
+                if (x * x + y * y > inner * inner)
+                    continue;
 
                 lowest = MathF.Min(lowest, values[middle + y, middle + x]);
                 highest = MathF.Max(highest, values[middle + y, middle + x]);
@@ -221,7 +263,11 @@ public sealed class BokehTests
             shape.FilterEffect.Value = new Bokeh { Radius = { Value = 8 }, Highlight = { Value = 500 } };
             using var resource = (Drawable.Resource)shape.ToResource(CompositionContext.Default);
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(resource, new PixelSize(Size, Size), 1f);
-            using Bitmap bytes = rendered.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+            using Bitmap bytes = rendered.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Unpremul,
+                BitmapColorSpace.Srgb
+            );
             pixel = bytes.GetRow(Size / 2).Slice(Size / 2 * 4, 4).ToArray();
         });
 
@@ -239,8 +285,16 @@ public sealed class BokehTests
             dot.FilterEffect.Value = new Bokeh { Radius = { Value = 16 } };
             using var resource = (Drawable.Resource)dot.ToResource(CompositionContext.Default);
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(
-                resource, new PixelSize(Size, Size), 1f, clearColor: Colors.Transparent);
-            using Bitmap bytes = rendered.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+                resource,
+                new PixelSize(Size, Size),
+                1f,
+                clearColor: Colors.Transparent
+            );
+            using Bitmap bytes = rendered.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Unpremul,
+                BitmapColorSpace.Srgb
+            );
             row = bytes.GetRow(Size / 2).ToArray();
         });
 
@@ -279,7 +333,9 @@ public sealed class BokehTests
     public void The_bounds_grow_as_far_as_the_shape_can_reach()
     {
         var bounds = new Rect(10, 20, 100, 60);
-        using FilterEffect.Resource resource = new Bokeh { Radius = { Value = 10 } }.ToResource(CompositionContext.Default);
+        using FilterEffect.Resource resource = new Bokeh { Radius = { Value = 10 } }.ToResource(
+            CompositionContext.Default
+        );
         using var context = new FilterEffectContext(bounds);
 
         context.ApplyTransactional(resource);
@@ -290,7 +346,9 @@ public sealed class BokehTests
     [Test]
     public void Nothing_runs_without_a_radius()
     {
-        using FilterEffect.Resource resource = new Bokeh { Radius = { Value = 0 } }.ToResource(CompositionContext.Default);
+        using FilterEffect.Resource resource = new Bokeh { Radius = { Value = 0 } }.ToResource(
+            CompositionContext.Default
+        );
         using var context = new FilterEffectContext(new Rect(0, 0, 10, 10));
 
         context.ApplyTransactional(resource);

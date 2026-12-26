@@ -13,7 +13,8 @@ public sealed class TargetCommandDescription
         IReadOnlyList<RenderInputReadback> inputReadbacks,
         object definitionFingerprint,
         RenderInputDemandContract inputDemand,
-        IReadOnlyList<RenderResourceBinding> resources)
+        IReadOnlyList<RenderResourceBinding> resources
+    )
     {
         _execution = execution;
         AffectedRegion = affectedRegion;
@@ -71,14 +72,11 @@ public sealed class TargetCommandDescription
         TargetAccess access = TargetAccess.ReadWrite,
         IEnumerable<RenderInputReadback>? inputReadbacks = null,
         IReadOnlyList<RenderResourceBinding>? resources = null,
-        RenderInputDemandContract inputDemand = default)
-        where TState : notnull
-        => CreateCore(
-            RenderDescriptionValidation.CreateStateChannel(
-                state,
-                execute,
-                nameof(state),
-                nameof(execute)),
+        RenderInputDemandContract inputDemand = default
+    )
+        where TState : notnull =>
+        CreateCore(
+            RenderDescriptionValidation.CreateStateChannel(state, execute, nameof(state), nameof(execute)),
             affectedRegion,
             queryBounds,
             hitTest,
@@ -86,7 +84,8 @@ public sealed class TargetCommandDescription
             inputReadbacks,
             RenderDescriptionValidation.StructuralIdentityOfExecution(execute),
             inputDemand,
-            resources);
+            resources
+        );
 
     /// <summary>
     /// Creates a command whose effect on the target can never satisfy a later request's cache lookup.
@@ -105,8 +104,9 @@ public sealed class TargetCommandDescription
         TargetAccess access = TargetAccess.ReadWrite,
         IEnumerable<RenderInputReadback>? inputReadbacks = null,
         IReadOnlyList<RenderResourceBinding>? resources = null,
-        RenderInputDemandContract inputDemand = default)
-        => CreateCore(
+        RenderInputDemandContract inputDemand = default
+    ) =>
+        CreateCore(
             RenderDescriptionValidation.CreateRequestLocalChannel(execute, nameof(execute)),
             affectedRegion,
             queryBounds,
@@ -115,7 +115,8 @@ public sealed class TargetCommandDescription
             inputReadbacks,
             execute,
             inputDemand,
-            resources);
+            resources
+        );
 
     internal static TargetCommandDescription CreateCore(
         RenderExecutionChannel<TargetCommandSession> execution,
@@ -126,22 +127,21 @@ public sealed class TargetCommandDescription
         IEnumerable<RenderInputReadback>? inputReadbacks,
         object definitionFingerprint,
         RenderInputDemandContract inputDemand,
-        IReadOnlyList<RenderResourceBinding>? resources)
+        IReadOnlyList<RenderResourceBinding>? resources
+    )
     {
         affectedRegion.ThrowIfUninitialized(nameof(affectedRegion));
         RenderRectValidation.ThrowIfInvalidInput(queryBounds, nameof(queryBounds));
         hitTest.ThrowIfUninitialized(nameof(hitTest));
-        RenderDescriptionValidation.ThrowIfQueryContributionIncoherent(
-            queryBounds,
-            hitTest,
-            nameof(hitTest));
+        RenderDescriptionValidation.ThrowIfQueryContributionIncoherent(queryBounds, hitTest, nameof(hitTest));
         if (!Enum.IsDefined(access))
             throw new ArgumentOutOfRangeException(nameof(access), access, "The target access value is invalid.");
         if (access == TargetAccess.Readback && affectedRegion.Kind == TargetRegionKind.Empty)
         {
             throw new ArgumentException(
                 "A readback command requires a non-empty target region.",
-                nameof(affectedRegion));
+                nameof(affectedRegion)
+            );
         }
 
         ArgumentNullException.ThrowIfNull(definitionFingerprint);
@@ -156,15 +156,15 @@ public sealed class TargetCommandDescription
             Array.AsReadOnly(readbacks),
             definitionFingerprint,
             inputDemand,
-            RenderDescriptionValidation.CopyResourceBindings(resources, nameof(resources)));
+            RenderDescriptionValidation.CopyResourceBindings(resources, nameof(resources))
+        );
     }
 
-    internal IReadOnlyList<RenderInputReadback> ResolveInputReadbacks(
-        int inputCount,
-        string parameterName)
-        => RenderDescriptionValidation.ResolveInputReadbacks(
+    internal IReadOnlyList<RenderInputReadback> ResolveInputReadbacks(int inputCount, string parameterName) =>
+        RenderDescriptionValidation.ResolveInputReadbacks(
             InputReadbacks,
             inputCount,
             parameterName,
-            "The target-command input readback count must match the authored input count.");
+            "The target-command input readback count must match the authored input count."
+        );
 }

@@ -49,7 +49,8 @@ internal static class TransformHandleMath
         double anchorY,
         double originX,
         double originY,
-        Matrix rotation)
+        Matrix rotation
+    )
     {
         double preRx = (anchorX - originX) * (startScaleX - newScaleX) / 100.0;
         double preRy = (anchorY - originY) * (startScaleY - newScaleY) / 100.0;
@@ -70,7 +71,12 @@ internal static class TransformHandleMath
     /// point-reflected through the origin, so its centre lands on the far side of the image and the
     /// difference becomes a translation of thousands of pixels rather than an effect's offset.
     /// </remarks>
-    public static Matrix AlignUserMatrixToRenderedBounds(Matrix userMatrix, Size localSize, Rect renderedBounds, Rect? deliveredTo)
+    public static Matrix AlignUserMatrixToRenderedBounds(
+        Matrix userMatrix,
+        Size localSize,
+        Rect renderedBounds,
+        Rect? deliveredTo
+    )
     {
         Rect transformBounds = new Rect(localSize).TransformToDeliveredAABB(userMatrix, deliveredTo);
         if (transformBounds.IsEmpty)

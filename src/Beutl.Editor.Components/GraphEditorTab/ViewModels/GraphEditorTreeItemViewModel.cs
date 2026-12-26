@@ -15,25 +15,31 @@ public sealed class GraphEditorTreeItemViewModel : IDisposable
         Key = key;
         Parent = parent;
         IsExpanded.Value = parent == null;
-        SymbolIconVariant = HasKeyFrame.Select(hasKeyFrame => hasKeyFrame ? IconVariant.Filled : IconVariant.Regular)
+        SymbolIconVariant = HasKeyFrame
+            .Select(hasKeyFrame => hasKeyFrame ? IconVariant.Filled : IconVariant.Regular)
             .ToReadOnlyReactivePropertySlim();
-        ShowAnimationButton = CanAnimate.CombineLatest(CanRemoveAnimation, (canAnimate, canRemove) => canAnimate || canRemove)
+        ShowAnimationButton = CanAnimate
+            .CombineLatest(CanRemoveAnimation, (canAnimate, canRemove) => canAnimate || canRemove)
             .ToReadOnlyReactivePropertySlim();
-        ShowStandaloneExpressionBadge = HasExpression.CombineLatest(ShowAnimationButton, (hasExpression, showButton) => hasExpression && !showButton)
+        ShowStandaloneExpressionBadge = HasExpression
+            .CombineLatest(ShowAnimationButton, (hasExpression, showButton) => hasExpression && !showButton)
             .ToReadOnlyReactivePropertySlim();
-        AnimationToolTip = HasAnimation.CombineLatest(HasKeyFrame, CanAnimate, HasExpression,
-            (animated, hasKeyFrame, canAnimate, hasExpression) =>
+        AnimationToolTip = HasAnimation
+            .CombineLatest(HasKeyFrame, CanAnimate, HasExpression, (animated, hasKeyFrame, canAnimate, hasExpression) =>
             {
-                string tip = !canAnimate
-                    ? Strings.RemoveAnimation
+                string tip =
+                    !canAnimate ? Strings.RemoveAnimation
                     : !animated ? Strings.EnableAnimation
-                        : $"{(hasKeyFrame ? CommandNames.RemoveKeyFrame : CommandNames.InsertKeyFrame)}\n{MessageStrings.RightClickToShowMenu}";
+                    : $"{(hasKeyFrame ? CommandNames.RemoveKeyFrame : CommandNames.InsertKeyFrame)}\n{MessageStrings.RightClickToShowMenu}";
                 return hasExpression ? $"{tip}\n{MessageStrings.ExpressionIsSet}" : tip;
             })
             .ToReadOnlyReactivePropertySlim(Strings.EnableAnimation);
-        SeparationToolTip = HasSeparatedComponents.Select(separated => separated
-                ? $"{Strings.UnseparateComponents}\n{(Adapter is PropertyPair ? Strings.UnseparateComponents_SameTiming : Strings.UnseparateComponents_Description)}"
-                : Strings.SeparateComponents)
+        SeparationToolTip = HasSeparatedComponents
+            .Select(separated =>
+                separated
+                    ? $"{Strings.UnseparateComponents}\n{(Adapter is PropertyPair ? Strings.UnseparateComponents_SameTiming : Strings.UnseparateComponents_Description)}"
+                    : Strings.SeparateComponents
+            )
             .ToReadOnlyReactivePropertySlim(Strings.SeparateComponents);
     }
 
@@ -68,8 +74,10 @@ public sealed class GraphEditorTreeItemViewModel : IDisposable
         get => Property != null ? Property.GetKeyFrameAnimation() : (Adapter as IAnimatablePropertyAdapter)?.Animation;
         set
         {
-            if (Property != null) Property.SetKeyFrameAnimation(value);
-            else if (Adapter is IAnimatablePropertyAdapter adapter) adapter.Animation = value;
+            if (Property != null)
+                Property.SetKeyFrameAnimation(value);
+            else if (Adapter is IAnimatablePropertyAdapter adapter)
+                adapter.Animation = value;
         }
     }
 

@@ -4,8 +4,10 @@ internal enum CombineRefKind
 {
     LocalBranch,
     LocalTag,
+
     // refs/remotes/origin/<name>, which stands for origin's refs/heads/<name>.
     RemoteBranch,
+
     // A private copy of origin's refs/tags/<name>, fetched without touching the local tags.
     RemoteTag,
 }
@@ -20,16 +22,18 @@ internal sealed record CombineRef(
     string Value,
     string Commit,
     bool IsAnnotatedTag,
-    string? RemoteRef = null)
+    string? RemoteRef = null
+)
 {
     public bool IsTag => Kind is CombineRefKind.LocalTag or CombineRefKind.RemoteTag;
 
     public bool IsRemote => Kind is CombineRefKind.RemoteBranch or CombineRefKind.RemoteTag;
 
     // Only the namespace goes, so refs/tags/releases/tags/v1 stays releases/tags/v1.
-    public string ShortTagName => Kind == CombineRefKind.RemoteTag
-        ? Name[GitCliVersionControlService.CombineRemoteTagRefPrefix.Length..]
-        : Name["refs/tags/".Length..];
+    public string ShortTagName =>
+        Kind == CombineRefKind.RemoteTag
+            ? Name[GitCliVersionControlService.CombineRemoteTagRefPrefix.Length..]
+            : Name["refs/tags/".Length..];
 }
 
 /// <param name="Order">The position in a parents-first topological order.</param>
@@ -48,7 +52,8 @@ internal sealed class CombineHistoryPlan
         IReadOnlyDictionary<string, string> combinedInto,
         IReadOnlyList<string> rewritten,
         IReadOnlyList<CombineRef> touchedRefs,
-        IReadOnlySet<string> keptByUntouchedRefs)
+        IReadOnlySet<string> keptByUntouchedRefs
+    )
     {
         BaseCommit = baseCommit;
         Roots = roots;
@@ -77,17 +82,16 @@ internal sealed class CombineHistoryPlan
 
     public bool HasChanges { get; private init; }
 
-    public IEnumerable<string> RemovedCommits
-        => CombinedInto.Keys.Where(commit => !KeptByUntouchedRefs.Contains(commit) && !Roots.Contains(commit));
+    public IEnumerable<string> RemovedCommits =>
+        CombinedInto.Keys.Where(commit => !KeptByUntouchedRefs.Contains(commit) && !Roots.Contains(commit));
 
-    public int CombinedSnapshotCount
-        => CombinedInto.Keys.Count(commit => !KeptByUntouchedRefs.Contains(commit));
+    public int CombinedSnapshotCount => CombinedInto.Keys.Count(commit => !KeptByUntouchedRefs.Contains(commit));
 
-    public bool IsRemovedTag(CombineRef reference)
-        => reference.IsTag && CombinedInto.ContainsKey(reference.Commit);
+    public bool IsRemovedTag(CombineRef reference) => reference.IsTag && CombinedInto.ContainsKey(reference.Commit);
 
-    public IReadOnlyList<string> RemovedTagNames
-        => TouchedRefs.Where(IsRemovedTag)
+    public IReadOnlyList<string> RemovedTagNames =>
+        TouchedRefs
+            .Where(IsRemovedTag)
             .Select(static reference => reference.ShortTagName)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
@@ -103,7 +107,8 @@ internal sealed class CombineHistoryPlan
         IReadOnlyDictionary<string, CombineCommitNode> graph,
         IReadOnlyList<CombineRef> refs,
         string currentBranchRef,
-        string baseCommit)
+        string baseCommit
+    )
     {
         if (!graph.TryGetValue(baseCommit, out CombineCommitNode? baseNode))
         {
@@ -121,8 +126,7 @@ internal sealed class CombineHistoryPlan
             {
                 if (!descendants.Contains(reference.Commit))
                 {
-                    throw new InvalidOperationException(
-                        "The picked snapshot is not part of the current branch.");
+                    throw new InvalidOperationException("The picked snapshot is not part of the current branch.");
                 }
 
                 refBase = baseCommit;
@@ -151,8 +155,8 @@ internal sealed class CombineHistoryPlan
             }
         }
 
-        IEnumerable<string> orderedBases = bases.Values
-            .Where(commit => !string.Equals(commit, baseCommit, StringComparison.Ordinal))
+        IEnumerable<string> orderedBases = bases
+            .Values.Where(commit => !string.Equals(commit, baseCommit, StringComparison.Ordinal))
             .Distinct(StringComparer.Ordinal)
             .OrderByDescending(commit => graph[commit].CommitterTime)
             .ThenBy(static commit => commit, StringComparer.Ordinal)
@@ -186,22 +190,18 @@ internal sealed class CombineHistoryPlan
         HashSet<string> keptByUntouched = Walk(
                 graph,
                 untouched.Select(static reference => reference.Commit),
-                static _ => false)
+                static _ => false
+            )
             .ToHashSet(StringComparer.Ordinal);
         string[] rewritten = Walk(
                 graph,
                 bases.Keys.Select(static reference => reference.Commit),
-                combinedInto.ContainsKey)
+                combinedInto.ContainsKey
+            )
             .OrderBy(commit => graph[commit].Order)
             .ToArray();
         CombineRef[] touched = refs.Where(bases.ContainsKey).ToArray();
-        return new CombineHistoryPlan(
-            baseCommit,
-            roots,
-            combinedInto,
-            rewritten,
-            touched,
-            keptByUntouched)
+        return new CombineHistoryPlan(baseCommit, roots, combinedInto, rewritten, touched, keptByUntouched)
         {
             // A root that already has no parents only gets a new message; nothing goes away.
             HasChanges = roots.Any(root => graph[root].Parents.Count > 0),
@@ -210,7 +210,8 @@ internal sealed class CombineHistoryPlan
 
     private static HashSet<string> CollectDescendants(
         IReadOnlyDictionary<string, CombineCommitNode> graph,
-        string commit)
+        string commit
+    )
     {
         var children = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach ((string child, CombineCommitNode node) in graph)
@@ -251,7 +252,8 @@ internal sealed class CombineHistoryPlan
     private static string? FindFirstParentAtOrBefore(
         IReadOnlyDictionary<string, CombineCommitNode> graph,
         string commit,
-        long committerTime)
+        long committerTime
+    )
     {
         string? current = commit;
         while (current is not null && graph.TryGetValue(current, out CombineCommitNode? node))
@@ -271,7 +273,8 @@ internal sealed class CombineHistoryPlan
     private static List<string> Walk(
         IReadOnlyDictionary<string, CombineCommitNode> graph,
         IEnumerable<string> starts,
-        Func<string, bool> stop)
+        Func<string, bool> stop
+    )
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var result = new List<string>();

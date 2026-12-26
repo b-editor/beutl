@@ -7,10 +7,8 @@ internal static class FFmpegReaderIdlePolicy
 {
     // Four 4K SDR readers, each holding four BGRA ring buffer slots with 64 bytes of padding. Spelled out
     // instead of using FFmpegVideoSlotSizing, which the benchmarks compile into another namespace.
-    public static Limits DefaultLimits { get; } = new(
-        IdleGraceMilliseconds: 5000,
-        MaxIdleReaders: 8,
-        MaxIdleBytes: 4L * 4 * (3840L * 2160 * 4 + 64));
+    public static Limits DefaultLimits { get; } =
+        new(IdleGraceMilliseconds: 5000, MaxIdleReaders: 8, MaxIdleBytes: 4L * 4 * (3840L * 2160 * 4 + 64));
 
     public static List<int> SelectForSuspension(ReadOnlySpan<Candidate> readers, long nowTicks, Limits limits)
     {

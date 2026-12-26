@@ -29,7 +29,8 @@ internal sealed class MediaReferenceIndex(Scene scene)
     public void Invalidate(ChangeOperation operation)
     {
         // An easing curve holds no media.
-        if (operation is UpdateSplineEasingOperation or UpdateSpringEasingOperation) return;
+        if (operation is UpdateSplineEasingOperation or UpdateSpringEasingOperation)
+            return;
         _stale.Add(operation);
         if (!IsInElement(ChangeOperationTargets.Find(operation).Target))
         {
@@ -50,8 +51,10 @@ internal sealed class MediaReferenceIndex(Scene scene)
         {
             foreach (MediaReference reference in _inputs[input])
             {
-                if ((reference.Value is FontFamily || MissingMediaService.GetUri(reference.Value) is { IsFile: true })
-                    && (includeSharedReferences || seen.Add(reference.Value)))
+                if (
+                    (reference.Value is FontFamily || MissingMediaService.GetUri(reference.Value) is { IsFile: true })
+                    && (includeSharedReferences || seen.Add(reference.Value))
+                )
                 {
                     references.Add(reference);
                 }
@@ -62,8 +65,10 @@ internal sealed class MediaReferenceIndex(Scene scene)
         {
             foreach (MediaReference reference in _elements[element])
             {
-                if ((reference.Value is FontFamily || MissingMediaService.GetUri(reference.Value) is { IsFile: true })
-                    && (includeSharedReferences || seen.Add(reference.Value)))
+                if (
+                    (reference.Value is FontFamily || MissingMediaService.GetUri(reference.Value) is { IsFile: true })
+                    && (includeSharedReferences || seen.Add(reference.Value))
+                )
                 {
                     references.Add(reference);
                 }
@@ -77,7 +82,8 @@ internal sealed class MediaReferenceIndex(Scene scene)
     {
         for (object? current = target; current != null; current = (current as IHierarchical)?.HierarchicalParent)
         {
-            if (current is Element) return true;
+            if (current is Element)
+                return true;
         }
 
         return false;
@@ -87,7 +93,8 @@ internal sealed class MediaReferenceIndex(Scene scene)
     {
         foreach (Element element in scene.Children)
         {
-            if (_stale.Contains(element) || !_elements.ContainsKey(element)) _elements[element] = Scan(element);
+            if (_stale.Contains(element) || !_elements.ContainsKey(element))
+                _elements[element] = Scan(element);
         }
 
         _stale.Clear();
@@ -148,7 +155,8 @@ internal sealed class MediaReferenceIndex(Scene scene)
     {
         for (CoreSerializationVisit? parent = visit.Parent; parent is not null; parent = parent.Parent)
         {
-            if (parent.Value is Element element) return element;
+            if (parent.Value is Element element)
+                return element;
         }
 
         return null;

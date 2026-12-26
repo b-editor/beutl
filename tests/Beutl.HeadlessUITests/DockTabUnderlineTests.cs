@@ -29,7 +29,13 @@ public class DockTabUnderlineTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-tab-underline-new-tab");
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 1200, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 700,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
 
         try
         {
@@ -59,7 +65,10 @@ public class DockTabUnderlineTests
             }
 
             // A hovered tab paints its background, which has to stop short of the baseline under it.
-            ToolTabStripItem hovered = TabFor(control, dock.VisibleDockables!.First(d => !ReferenceEquals(d, dock.ActiveDockable)));
+            ToolTabStripItem hovered = TabFor(
+                control,
+                dock.VisibleDockables!.First(d => !ReferenceEquals(d, dock.ActiveDockable))
+            );
             window.MouseMove(HeadlessTestHelpers.Center(hovered, window));
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render();
@@ -80,7 +89,13 @@ public class DockTabUnderlineTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-tab-underline-rejoin");
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 1200, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 700,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
 
         try
         {
@@ -146,10 +161,19 @@ public class DockTabUnderlineTests
     private static void AssertUnderline(Window window, ToolControl control, string when)
     {
         ToolTabStrip strip = control.GetVisualDescendants().OfType<ToolTabStrip>().Single();
-        ToolTabStripItem selected = strip.GetVisualDescendants().OfType<ToolTabStripItem>().Single(item => item.IsSelected);
-        Border line = strip.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("toolTabUnderline"));
+        ToolTabStripItem selected = strip
+            .GetVisualDescendants()
+            .OfType<ToolTabStripItem>()
+            .Single(item => item.IsSelected);
+        Border line = strip
+            .GetVisualDescendants()
+            .OfType<Border>()
+            .Single(border => border.Classes.Contains("toolTabUnderline"));
         Color accent = ((ISolidColorBrush)line.Background!).Color;
-        Assert.That(control.TryFindResource("DockSeparatorBrush", control.ActualThemeVariant, out object? separatorBrush), Is.True);
+        Assert.That(
+            control.TryFindResource("DockSeparatorBrush", control.ActualThemeVariant, out object? separatorBrush),
+            Is.True
+        );
         Color separator = ((ISolidColorBrush)separatorBrush!).Color;
 
         double scale = window.RenderScaling;
@@ -185,7 +209,8 @@ public class DockTabUnderlineTests
         Assert.That(
             problems,
             Is.Empty,
-            $"The underline is broken {when} (selected tab at {tabLeft}..{tabRight} of {left}..{right}, accent {accent}, baseline {separator}).");
+            $"The underline is broken {when} (selected tab at {tabLeft}..{tabRight} of {left}..{right}, accent {accent}, baseline {separator})."
+        );
     }
 
     private static bool Near((int R, int G, int B) pixel, Color color)

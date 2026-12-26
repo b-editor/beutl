@@ -27,12 +27,15 @@ public class KeyFrameNavigationHelperTests
     [Test]
     public void EnumerateKeyFrameAnimations_EngineProperty_LocalClock_ReturnsAnimationWithElementOffset()
     {
-        var element = new Element { Start = { Value = MediaTime.FromSeconds(3) }, Length = { Value = MediaTime.FromSeconds(5) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(3) },
+            Length = { Value = MediaTime.FromSeconds(5) },
+        };
         var obj = new TestAnimatableObject();
         element.AddObject(obj);
 
-        var animation = CreateAnimation(useGlobalClock: false,
-            MediaTime.FromSeconds(0), MediaTime.FromSeconds(1));
+        var animation = CreateAnimation(useGlobalClock: false, MediaTime.FromSeconds(0), MediaTime.FromSeconds(1));
         obj.FloatValue.SetKeyFrameAnimation(animation);
 
         var result = KeyFrameNavigationHelper.EnumerateKeyFrameAnimations(element).ToList();
@@ -48,12 +51,15 @@ public class KeyFrameNavigationHelperTests
     [Test]
     public void EnumerateKeyFrameAnimations_EngineProperty_GlobalClock_ReturnsZeroOffset()
     {
-        var element = new Element { Start = { Value = MediaTime.FromSeconds(3) }, Length = { Value = MediaTime.FromSeconds(5) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(3) },
+            Length = { Value = MediaTime.FromSeconds(5) },
+        };
         var obj = new TestAnimatableObject();
         element.AddObject(obj);
 
-        var animation = CreateAnimation(useGlobalClock: true,
-            MediaTime.FromSeconds(0), MediaTime.FromSeconds(1));
+        var animation = CreateAnimation(useGlobalClock: true, MediaTime.FromSeconds(0), MediaTime.FromSeconds(1));
         obj.FloatValue.SetKeyFrameAnimation(animation);
 
         var result = KeyFrameNavigationHelper.EnumerateKeyFrameAnimations(element).ToList();
@@ -91,10 +97,10 @@ public class KeyFrameNavigationHelperTests
     public void EnumerateKeyFrameAnimations_NodeGraphMember_LocalClock_ReturnsAnimationWithGraphNodeOffset()
     {
         (Element element, KeyFrameNavTestGraphNode node) = CreateNodeGraphElement(
-            new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(5)));
+            new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(5))
+        );
 
-        var animation = CreateAnimation(useGlobalClock: false,
-            MediaTime.FromSeconds(0), MediaTime.FromSeconds(1));
+        var animation = CreateAnimation(useGlobalClock: false, MediaTime.FromSeconds(0), MediaTime.FromSeconds(1));
         node.Items.Add(new TestNodeMember<float>("Value", animation));
 
         var result = KeyFrameNavigationHelper.EnumerateKeyFrameAnimations(element).ToList();
@@ -111,10 +117,10 @@ public class KeyFrameNavigationHelperTests
     public void EnumerateKeyFrameAnimations_NodeGraphMember_GlobalClock_ReturnsZeroOffset()
     {
         (Element element, KeyFrameNavTestGraphNode node) = CreateNodeGraphElement(
-            new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(5)));
+            new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(5))
+        );
 
-        var animation = CreateAnimation(useGlobalClock: true,
-            MediaTime.FromSeconds(0), MediaTime.FromSeconds(1));
+        var animation = CreateAnimation(useGlobalClock: true, MediaTime.FromSeconds(0), MediaTime.FromSeconds(1));
         node.Items.Add(new TestNodeMember<float>("Value", animation));
 
         var result = KeyFrameNavigationHelper.EnumerateKeyFrameAnimations(element).ToList();
@@ -131,15 +137,17 @@ public class KeyFrameNavigationHelperTests
     public void EnumerateKeyFrameAnimations_EnginePropertyBackedInputPort_IsExcluded()
     {
         (Element element, KeyFrameNavTestGraphNode node) = CreateNodeGraphElement(
-            new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(5)));
+            new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(5))
+        );
 
         // The engine-property pass already covers EngineObject-backed properties, so the node-graph
         // pass skips IEnginePropertyBackedInputPort to avoid double-counting. The backing object is
         // intentionally kept out of the searched tree, so the excluded port is the only path that
         // could otherwise surface its animation.
         var backing = new TestAnimatableObject();
-        backing.FloatValue.SetKeyFrameAnimation(CreateAnimation(useGlobalClock: false,
-            MediaTime.Zero, MediaTime.FromSeconds(1)));
+        backing.FloatValue.SetKeyFrameAnimation(
+            CreateAnimation(useGlobalClock: false, MediaTime.Zero, MediaTime.FromSeconds(1))
+        );
         node.Items.Add(new EnginePropertyBackedInputPort<float>(backing, backing.FloatValue));
 
         var result = KeyFrameNavigationHelper.EnumerateKeyFrameAnimations(element).ToList();
@@ -158,18 +166,30 @@ public class KeyFrameNavigationHelperTests
     public void FindAdjacentKeyFrame_ReturnsNearestOtherKeyFrameInDirection(
         double currentSeconds,
         bool forward,
-        double expectedSeconds)
+        double expectedSeconds
+    )
     {
-        var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(10) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(10) },
+        };
         var obj = new TestAnimatableObject();
         element.AddObject(obj);
 
-        var animation = CreateAnimation(useGlobalClock: true,
-            MediaTime.FromSeconds(1), MediaTime.FromSeconds(3), MediaTime.FromSeconds(5));
+        var animation = CreateAnimation(
+            useGlobalClock: true,
+            MediaTime.FromSeconds(1),
+            MediaTime.FromSeconds(3),
+            MediaTime.FromSeconds(5)
+        );
         obj.FloatValue.SetKeyFrameAnimation(animation);
 
         MediaTime? result = KeyFrameNavigationHelper.FindAdjacentKeyFrame(
-            [element], MediaTime.FromSeconds(currentSeconds), forward);
+            [element],
+            MediaTime.FromSeconds(currentSeconds),
+            forward
+        );
 
         Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(expectedSeconds)));
     }
@@ -177,16 +197,22 @@ public class KeyFrameNavigationHelperTests
     [Test]
     public void FindAdjacentKeyFrame_NoKeyFrameInDirection_ReturnsNull()
     {
-        var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(10) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(10) },
+        };
         var obj = new TestAnimatableObject();
         element.AddObject(obj);
 
-        var animation = CreateAnimation(useGlobalClock: true,
-            MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
+        var animation = CreateAnimation(useGlobalClock: true, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         obj.FloatValue.SetKeyFrameAnimation(animation);
 
         MediaTime? result = KeyFrameNavigationHelper.FindAdjacentKeyFrame(
-            [element], MediaTime.FromSeconds(5), forward: true);
+            [element],
+            MediaTime.FromSeconds(5),
+            forward: true
+        );
 
         Assert.That(result, Is.Null);
     }
@@ -197,17 +223,18 @@ public class KeyFrameNavigationHelperTests
         var el1 = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(10) } };
         var obj1 = new TestAnimatableObject();
         el1.AddObject(obj1);
-        obj1.FloatValue.SetKeyFrameAnimation(CreateAnimation(useGlobalClock: true,
-            MediaTime.FromSeconds(5)));
+        obj1.FloatValue.SetKeyFrameAnimation(CreateAnimation(useGlobalClock: true, MediaTime.FromSeconds(5)));
 
         var el2 = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(10) } };
         var obj2 = new TestAnimatableObject();
         el2.AddObject(obj2);
-        obj2.FloatValue.SetKeyFrameAnimation(CreateAnimation(useGlobalClock: true,
-            MediaTime.FromSeconds(2)));
+        obj2.FloatValue.SetKeyFrameAnimation(CreateAnimation(useGlobalClock: true, MediaTime.FromSeconds(2)));
 
         MediaTime? result = KeyFrameNavigationHelper.FindAdjacentKeyFrame(
-            [el1, el2], MediaTime.FromSeconds(1), forward: true);
+            [el1, el2],
+            MediaTime.FromSeconds(1),
+            forward: true
+        );
 
         Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(2)));
     }
@@ -215,16 +242,22 @@ public class KeyFrameNavigationHelperTests
     [Test]
     public void FindAdjacentKeyFrame_WithOffset_AdjustsKeyFrameTime()
     {
-        var element = new Element { Start = { Value = MediaTime.FromSeconds(10) }, Length = { Value = MediaTime.FromSeconds(5) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(10) },
+            Length = { Value = MediaTime.FromSeconds(5) },
+        };
         var obj = new TestAnimatableObject();
         element.AddObject(obj);
 
-        var animation = CreateAnimation(useGlobalClock: false,
-            MediaTime.FromSeconds(0), MediaTime.FromSeconds(2));
+        var animation = CreateAnimation(useGlobalClock: false, MediaTime.FromSeconds(0), MediaTime.FromSeconds(2));
         obj.FloatValue.SetKeyFrameAnimation(animation);
 
         MediaTime? result = KeyFrameNavigationHelper.FindAdjacentKeyFrame(
-            [element], MediaTime.FromSeconds(9), forward: true);
+            [element],
+            MediaTime.FromSeconds(9),
+            forward: true
+        );
 
         Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(10)));
     }
@@ -232,8 +265,7 @@ public class KeyFrameNavigationHelperTests
     [Test]
     public void FindAdjacentKeyFrame_EmptyRoots_ReturnsNull()
     {
-        MediaTime? result = KeyFrameNavigationHelper.FindAdjacentKeyFrame(
-            [], MediaTime.FromSeconds(1), forward: true);
+        MediaTime? result = KeyFrameNavigationHelper.FindAdjacentKeyFrame([], MediaTime.FromSeconds(1), forward: true);
 
         Assert.That(result, Is.Null);
     }
@@ -247,12 +279,14 @@ public class KeyFrameNavigationHelperTests
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = useGlobalClock } };
         for (int i = 0; i < keyTimes.Length; i++)
         {
-            animation.KeyFrames.Add(new KeyFrame<float>
-            {
-                KeyTime = { Value = keyTimes[i] },
-                Value = { Value = i * 10f },
-                Easing = { Value = new LinearEasing() }
-            });
+            animation.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = keyTimes[i] },
+                    Value = { Value = i * 10f },
+                    Easing = { Value = new LinearEasing() },
+                }
+            );
         }
 
         return animation;
@@ -287,7 +321,11 @@ public class KeyFrameNavigationHelperTests
 
     private static (Element Element, KeyFrameNavTestGraphNode Node) CreateNodeGraphElement(TimeRange nodeTimeRange)
     {
-        var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(10) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(10) },
+        };
         var drawable = new NodeGraphDrawable();
         element.AddObject(drawable);
 
@@ -310,6 +348,4 @@ public class KeyFrameNavigationHelperTests
 }
 
 // Top-level (not nested) so the EngineObject Resource source generator can reference it.
-internal sealed partial class KeyFrameNavTestGraphNode : GraphNode
-{
-}
+internal sealed partial class KeyFrameNavTestGraphNode : GraphNode { }

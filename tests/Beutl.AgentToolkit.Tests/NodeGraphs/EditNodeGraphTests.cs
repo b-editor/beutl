@@ -23,11 +23,9 @@ public sealed class EditNodeGraphTests
         using var scene = new NodeGraphTestScene();
         int undoCount = scene.Session.History.UndoCount;
 
-        ToolResult<EditNodeGraphResponse> result = scene.Edit(OnePass(TintCode, new JsonObject
-        {
-            ["In.params.tint"] = "1,0.5,0.25,1",
-            ["In.params.amount"] = 0.5
-        }));
+        ToolResult<EditNodeGraphResponse> result = scene.Edit(
+            OnePass(TintCode, new JsonObject { ["In.params.tint"] = "1,0.5,0.25,1", ["In.params.amount"] = 0.5 })
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         EditNodeGraphResponse response = result.Value!;
@@ -41,7 +39,10 @@ public sealed class EditNodeGraphTests
             Assert.That(scene.Graph.AllConnections, Has.Count.EqualTo(2));
             Assert.That(Value(pass, "In.params.amount"), Is.EqualTo(0.5f));
             Assert.That(Value(pass, "In.params.tint"), Is.EqualTo(new System.Numerics.Vector4(1, 0.5f, 0.25f, 1)));
-            Assert.That(response.Ports["pass"].Select(port => port.Name), Does.Contain("In.params.amount").And.Contain("Out.color"));
+            Assert.That(
+                response.Ports["pass"].Select(port => port.Name),
+                Does.Contain("In.params.amount").And.Contain("Out.color")
+            );
             Assert.That(scene.Session.History.UndoCount, Is.EqualTo(undoCount + 1));
         });
 
@@ -153,13 +154,19 @@ public sealed class EditNodeGraphTests
             Connect("input.Output", "first.In.source"),
             Connect("first.Out.color", "middle.In.source"),
             Connect("middle.Out.color", "last.In.source"),
-            Connect("last.Out.color", "output.Output"));
+            Connect("last.Out.color", "output.Output")
+        );
         Assert.That(create.Value?.Applied, Is.True, create.Error?.Message ?? create.Value?.Hint);
         string firstId = create.Value!.Created.Single(node => node.Ref == "first").Id;
         string outputId = create.Value.Created.Single(node => node.Ref == "output").Id;
         var first = (ShaderFullscreenPassNode)scene.Node(firstId);
         string originalCode = first.Code.Value;
-        var editCode = new NodeGraphOperation { Op = "update", Node = firstId, Values = new JsonObject { ["Code"] = BrokenCode } };
+        var editCode = new NodeGraphOperation
+        {
+            Op = "update",
+            Node = firstId,
+            Values = new JsonObject { ["Code"] = BrokenCode },
+        };
 
         ToolResult<EditNodeGraphResponse> edit = scene.Edit(editCode);
         Assert.That(edit.IsSuccess, Is.True, edit.Error?.Message);
@@ -171,16 +178,31 @@ public sealed class EditNodeGraphTests
         ToolResult<ReadNodeGraphResponse> read = scene.Tools.ReadNodeGraph(scene.GraphId);
         Assert.That(read.IsSuccess, Is.True, read.Error?.Message);
         AssertUpstreamFailure(read.Value!.Diagnostics!, firstId, outputId);
-        Assert.That(read.Value.Connections!.Single(wire => wire.To == $"{outputId}.Output").Status, Is.EqualTo("error"));
-        Assert.That(read.Value.Nodes!.Where(node => node.Type == nameof(ShaderFullscreenPassNode) && node.Id != firstId)
-            .Select(node => node.Members.Single(member => member.Name == "Error").Value), Is.All.Null);
+        Assert.That(
+            read.Value.Connections!.Single(wire => wire.To == $"{outputId}.Output").Status,
+            Is.EqualTo("error")
+        );
+        Assert.That(
+            read.Value.Nodes!.Where(node => node.Type == nameof(ShaderFullscreenPassNode) && node.Id != firstId)
+                .Select(node => node.Members.Single(member => member.Name == "Error").Value),
+            Is.All.Null
+        );
 
-        ToolResult<EditNodeGraphResponse> repair = scene.Edit(editCode with { Values = new JsonObject { ["Code"] = originalCode } });
+        ToolResult<EditNodeGraphResponse> repair = scene.Edit(
+            editCode with
+            {
+                Values = new JsonObject { ["Code"] = originalCode },
+            }
+        );
         Assert.That(repair.Value?.Applied, Is.True, repair.Error?.Message ?? repair.Value?.Hint);
         Assert.That(repair.Value!.Diagnostics.Where(diagnostic => diagnostic.Severity == "error"), Is.Empty);
     }
 
-    private static void AssertUpstreamFailure(IReadOnlyList<NodeGraphDiagnostic> diagnostics, string firstId, string outputId)
+    private static void AssertUpstreamFailure(
+        IReadOnlyList<NodeGraphDiagnostic> diagnostics,
+        string firstId,
+        string outputId
+    )
     {
         NodeGraphDiagnostic[] errors = [.. diagnostics.Where(diagnostic => diagnostic.Severity == "error")];
         Assert.That(errors.Select(error => error.Node), Is.EquivalentTo(new[] { firstId, outputId }));
@@ -188,8 +210,13 @@ public sealed class EditNodeGraphTests
         NodeGraphDiagnostic output = errors.Single(error => error.Node == outputId);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(pass.Lines, Has.Some.Matches<ShaderCompilerMessage>(line =>
-                line is { Stage: "frag", Line: 4 } && line.Message.Contains("undeclaredThing", StringComparison.Ordinal)));
+            Assert.That(
+                pass.Lines,
+                Has.Some.Matches<ShaderCompilerMessage>(line =>
+                    line is { Stage: "frag", Line: 4 }
+                    && line.Message.Contains("undeclaredThing", StringComparison.Ordinal)
+                )
+            );
             Assert.That(output.Connection, Is.Not.Null);
             Assert.That(output.Lines, Is.Null);
             Assert.That(output.Message, Does.Contain("shader graph could not produce a picture"));
@@ -211,7 +238,8 @@ public sealed class EditNodeGraphTests
             // The message is in the UI language, and names the buffer as the code does.
             Assert.That(
                 result.Value.Diagnostics.Where(d => d.IsNew == true && d.NodeLabel == "pass").Select(d => d.Message),
-                Has.Some.Contain("data"));
+                Has.Some.Contain("data")
+            );
             Assert.That(scene.Capture(), Is.EqualTo(before));
         });
     }
@@ -229,7 +257,10 @@ public sealed class EditNodeGraphTests
         Assert.Multiple(() =>
         {
             Assert.That(result.Value!.Applied, Is.False);
-            Assert.That(result.Value.Diagnostics.Where(d => d.IsNew == true && d.Severity == "error").Select(d => d.NodeLabel), Does.Contain("pass"));
+            Assert.That(
+                result.Value.Diagnostics.Where(d => d.IsNew == true && d.Severity == "error").Select(d => d.NodeLabel),
+                Does.Contain("pass")
+            );
             Assert.That(scene.Capture(), Is.EqualTo(before));
         });
     }
@@ -239,7 +270,12 @@ public sealed class EditNodeGraphTests
     {
         using var scene = new NodeGraphTestScene();
         string before = scene.Capture();
-        NodeGraphOperation[] operations = [.. OnePass(TintCode), Add("time", "TimeNode"), Connect("time.Time", "pass.In.params.tint")];
+        NodeGraphOperation[] operations =
+        [
+            .. OnePass(TintCode),
+            Add("time", "TimeNode"),
+            Connect("time.Time", "pass.In.params.tint"),
+        ];
 
         ToolResult<EditNodeGraphResponse> result = scene.Edit(operations);
 
@@ -248,8 +284,13 @@ public sealed class EditNodeGraphTests
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(result.Error?.Message, Does.StartWith($"operations[{operations.Length - 1}]")
-                .And.Contain("float").And.Contain("Vector4").And.Contain("does not convert"));
+            Assert.That(
+                result.Error?.Message,
+                Does.StartWith($"operations[{operations.Length - 1}]")
+                    .And.Contain("float")
+                    .And.Contain("Vector4")
+                    .And.Contain("does not convert")
+            );
             Assert.That(scene.Capture(), Is.EqualTo(before));
         });
     }
@@ -257,41 +298,80 @@ public sealed class EditNodeGraphTests
     public static IEnumerable<TestCaseData> RefusedOperations()
     {
         NodeGraphOperation[] pass = OnePass(TintCode);
-        yield return new TestCaseData((object)new[] { Add("a", "TimeNode"), Add("a", "TimeNode") }, "already taken")
-            .SetName("A ref given twice");
-        yield return new TestCaseData((object)new[] { Add("a", "NoSuchNode") }, "is not a node type")
-            .SetName("An unknown type");
-        yield return new TestCaseData((object)new[] { new NodeGraphOperation { Op = "remove", Node = "ghost" } }, "is no node of this graph")
-            .SetName("An unknown node");
-        yield return new TestCaseData((object)new[] { pass[0], pass[1], Connect("input.Output", "pass.In.nope") }, "has no port 'In.nope'")
-            .SetName("An unknown port");
-        yield return new TestCaseData((object)new[] { pass[0], pass[1], pass[2], Connect("pass.In.source", "output.Output") }, "both inputs")
-            .SetName("Two inputs");
-        NodeGraphOperation[] connectedTwice = [.. pass, Connect("input.Output", "pass.In.source")];
-        yield return new TestCaseData((object)connectedTwice, "already connected")
-            .SetName("An input already connected");
         yield return new TestCaseData(
-                (object)new[]
+            (object)new[] { Add("a", "TimeNode"), Add("a", "TimeNode") },
+            "already taken"
+        ).SetName("A ref given twice");
+        yield return new TestCaseData((object)new[] { Add("a", "NoSuchNode") }, "is not a node type").SetName(
+            "An unknown type"
+        );
+        yield return new TestCaseData(
+            (object)
+                new[]
                 {
-                    Add("a", "ShaderFullscreenPassNode"), Add("b", "ShaderFullscreenPassNode"),
-                    Connect("a.Out.color", "b.In.source"), Connect("b.Out.color", "a.In.source")
+                    new NodeGraphOperation { Op = "remove", Node = "ghost" },
                 },
-                "would close a cycle")
-            .SetName("A cycle");
-        yield return new TestCaseData((object)new[] { Add("a", "TimeNode", new JsonObject { ["Nope"] = 1 }) }, "has no member 'Nope'")
-            .SetName("An unknown member");
-        yield return new TestCaseData((object)new[] { Add("a", "TimeNode", new JsonObject { ["Time"] = 1 }) }, "takes no value")
-            .SetName("A value for an output");
-        yield return new TestCaseData((object)new[] { pass[0], Add("pass", "ShaderFullscreenPassNode", new JsonObject { ["Padding"] = "wide" }) }, "takes float")
-            .SetName("A value that does not convert");
-        yield return new TestCaseData((object)new[] { new NodeGraphOperation { Op = "connect", From = "x.y", Ref = "r" } }, "takes no 'ref'")
-            .SetName("A field the operation does not take");
-        yield return new TestCaseData((object)new[] { new NodeGraphOperation { Op = "rename" } }, "is not an operation")
-            .SetName("An unknown operation");
+            "is no node of this graph"
+        ).SetName("An unknown node");
+        yield return new TestCaseData(
+            (object)new[] { pass[0], pass[1], Connect("input.Output", "pass.In.nope") },
+            "has no port 'In.nope'"
+        ).SetName("An unknown port");
+        yield return new TestCaseData(
+            (object)new[] { pass[0], pass[1], pass[2], Connect("pass.In.source", "output.Output") },
+            "both inputs"
+        ).SetName("Two inputs");
+        NodeGraphOperation[] connectedTwice = [.. pass, Connect("input.Output", "pass.In.source")];
+        yield return new TestCaseData((object)connectedTwice, "already connected").SetName(
+            "An input already connected"
+        );
+        yield return new TestCaseData(
+            (object)
+                new[]
+                {
+                    Add("a", "ShaderFullscreenPassNode"),
+                    Add("b", "ShaderFullscreenPassNode"),
+                    Connect("a.Out.color", "b.In.source"),
+                    Connect("b.Out.color", "a.In.source"),
+                },
+            "would close a cycle"
+        ).SetName("A cycle");
+        yield return new TestCaseData(
+            (object)new[] { Add("a", "TimeNode", new JsonObject { ["Nope"] = 1 }) },
+            "has no member 'Nope'"
+        ).SetName("An unknown member");
+        yield return new TestCaseData(
+            (object)new[] { Add("a", "TimeNode", new JsonObject { ["Time"] = 1 }) },
+            "takes no value"
+        ).SetName("A value for an output");
+        yield return new TestCaseData(
+            (object)new[] { pass[0], Add("pass", "ShaderFullscreenPassNode", new JsonObject { ["Padding"] = "wide" }) },
+            "takes float"
+        ).SetName("A value that does not convert");
+        yield return new TestCaseData(
+            (object)
+                new[]
+                {
+                    new NodeGraphOperation
+                    {
+                        Op = "connect",
+                        From = "x.y",
+                        Ref = "r",
+                    },
+                },
+            "takes no 'ref'"
+        ).SetName("A field the operation does not take");
+        yield return new TestCaseData(
+            (object)new[] { new NodeGraphOperation { Op = "rename" } },
+            "is not an operation"
+        ).SetName("An unknown operation");
     }
 
     [TestCaseSource(nameof(RefusedOperations))]
-    public void An_operation_that_cannot_apply_leaves_the_graph_as_it_was(NodeGraphOperation[] operations, string message)
+    public void An_operation_that_cannot_apply_leaves_the_graph_as_it_was(
+        NodeGraphOperation[] operations,
+        string message
+    )
     {
         using var scene = new NodeGraphTestScene();
         string before = scene.Capture();
@@ -303,7 +383,10 @@ public sealed class EditNodeGraphTests
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(result.Error?.Message, Does.Contain(message).And.StartWith($"operations[{operations.Length - 1}]"));
+            Assert.That(
+                result.Error?.Message,
+                Does.Contain(message).And.StartWith($"operations[{operations.Length - 1}]")
+            );
             Assert.That(scene.Capture(), Is.EqualTo(before));
             Assert.That(scene.Session.History.UndoCount, Is.EqualTo(undoCount));
         });
@@ -315,7 +398,11 @@ public sealed class EditNodeGraphTests
         using var scene = new NodeGraphTestScene();
         NodeGraphOperation[] pass = OnePass(TintCode);
 
-        ToolResult<EditNodeGraphResponse> result = scene.Edit(pass[0], pass[1], Connect("input.Output", "pass.In.sourc"));
+        ToolResult<EditNodeGraphResponse> result = scene.Edit(
+            pass[0],
+            pass[1],
+            Connect("input.Output", "pass.In.sourc")
+        );
 
         Assert.That(result.Error?.Hint, Does.Contain("In.source (input)").And.Contain("In.params.amount (input)"));
     }
@@ -326,12 +413,15 @@ public sealed class EditNodeGraphTests
         using var scene = new NodeGraphTestScene();
         Assert.That(scene.Edit(OnePass(TintCode)).IsSuccess, Is.True);
         string pass = scene.Graph.Nodes.OfType<ShaderFullscreenPassNode>().Single().Id.Value.ToString();
-        string input = scene.Graph.Nodes.Single(node => node is Beutl.NodeGraph.Nodes.FilterEffectInputNode).Id.Value.ToString();
+        string input = scene
+            .Graph.Nodes.Single(node => node is Beutl.NodeGraph.Nodes.FilterEffectInputNode)
+            .Id.Value.ToString();
 
         ToolResult<EditNodeGraphResponse> result = scene.Edit(
             Add("other", "ShaderFullscreenPassNode"),
             Connect($"{input}.Output", "other.In.source"),
-            Connect("other.Out.color", $"{pass}.In.source", replace: true));
+            Connect("other.Out.color", $"{pass}.In.source", replace: true)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
@@ -352,7 +442,9 @@ public sealed class EditNodeGraphTests
         var fill = (NodePropertyAdapter<Brush?>)target.Fill.Property!;
         fill.SetValue(brush);
         graph.Nodes.AddRange([original, replacement, target]);
-        INestedInputPort input = target.NestedInputPorts.Single(port => ReferenceEquals(port.Property!.GetEngineProperty(), brush.Opacity));
+        INestedInputPort input = target.NestedInputPorts.Single(port =>
+            ReferenceEquals(port.Property!.GetEngineProperty(), brush.Opacity)
+        );
         graph.Connect(input, original.Progress);
         Connection returnWire = graph.Connect(replacement.True, target.Output);
         fill.Animation = new KeyFrameAnimation<Brush?>();
@@ -361,13 +453,17 @@ public sealed class EditNodeGraphTests
         // Disconnecting can change both the port's availability and the graph's topology synchronously.
         input.Connection.ValueChanged += (_, _) =>
         {
-            if (!input.Connection.Value.IsNull) return;
+            if (!input.Connection.Value.IsNull)
+                return;
             fill.Animation = null;
             graph.Disconnect(returnWire);
         };
 
         var editor = new NodeGraphEditor(graph, frameRate: null);
-        editor.Apply([Connect($"{replacement.Id.Value}.Output", $"{target.Id.Value}.Fill.Opacity", replace: true)], [Guid.Empty]);
+        editor.Apply(
+            [Connect($"{replacement.Id.Value}.Output", $"{target.Id.Value}.Fill.Opacity", replace: true)],
+            [Guid.Empty]
+        );
 
         Assert.Multiple(() =>
         {
@@ -381,14 +477,24 @@ public sealed class EditNodeGraphTests
     {
         using var scene = new NodeGraphTestScene();
 
-        ToolResult<EditNodeGraphResponse> animated = scene.Edit(OnePass(TintCode, new JsonObject
-        {
-            ["In.params.amount"] = new JsonObject { ["$kf"] = new JsonArray(new JsonArray(0, 0), new JsonArray(1, 1, "CubicEaseOut")) }
-        }));
+        ToolResult<EditNodeGraphResponse> animated = scene.Edit(
+            OnePass(
+                TintCode,
+                new JsonObject
+                {
+                    ["In.params.amount"] = new JsonObject
+                    {
+                        ["$kf"] = new JsonArray(new JsonArray(0, 0), new JsonArray(1, 1, "CubicEaseOut")),
+                    },
+                }
+            )
+        );
 
         Assert.That(animated.IsSuccess, Is.True, animated.Error?.Message);
         GraphNode pass = scene.Node(animated.Value!.Created.Single(node => node.Ref == "pass").Id);
-        var animation = (KeyFrameAnimation<float>)((IAnimatablePropertyAdapter)Member(pass, "In.params.amount").Property!).Animation!;
+        var animation =
+            (KeyFrameAnimation<float>)
+                ((IAnimatablePropertyAdapter)Member(pass, "In.params.amount").Property!).Animation!;
         Assert.Multiple(() =>
         {
             Assert.That(animation.KeyFrames, Has.Count.EqualTo(2));
@@ -397,12 +503,14 @@ public sealed class EditNodeGraphTests
             Assert.That(animation.KeyFrames[1].Easing.Value, Is.TypeOf<Beutl.Animation.Easings.CubicEaseOut>());
         });
 
-        ToolResult<EditNodeGraphResponse> plain = scene.Edit(new NodeGraphOperation
-        {
-            Op = "update",
-            Node = pass.Id.Value.ToString(),
-            Values = new JsonObject { ["In.params.amount"] = 0.25 }
-        });
+        ToolResult<EditNodeGraphResponse> plain = scene.Edit(
+            new NodeGraphOperation
+            {
+                Op = "update",
+                Node = pass.Id.Value.ToString(),
+                Values = new JsonObject { ["In.params.amount"] = 0.25 },
+            }
+        );
 
         Assert.That(plain.IsSuccess, Is.True, plain.Error?.Message);
         Assert.Multiple(() =>
@@ -414,15 +522,18 @@ public sealed class EditNodeGraphTests
 
     [TestCase("[[1, 1], [0, 0]]", "[[0, 0], [1, 1]]", 1f)]
     [TestCase("[[1, 1], [0, 0], [1, 0.25]]", "[[0, 0], [1, 1], [1, 0.25]]", 0.25f)]
-    public void Keyframes_are_sorted_by_time_and_keep_equal_times_in_input_order(string input, string expected, float finalValue)
+    public void Keyframes_are_sorted_by_time_and_keep_equal_times_in_input_order(
+        string input,
+        string expected,
+        float finalValue
+    )
     {
         using var scene = new NodeGraphTestScene();
         const string memberName = "In.params.amount";
 
-        ToolResult<EditNodeGraphResponse> edit = scene.Edit(OnePass(TintCode, new JsonObject
-        {
-            [memberName] = new JsonObject { ["$kf"] = JsonNode.Parse(input) }
-        }));
+        ToolResult<EditNodeGraphResponse> edit = scene.Edit(
+            OnePass(TintCode, new JsonObject { [memberName] = new JsonObject { ["$kf"] = JsonNode.Parse(input) } })
+        );
 
         Assert.That(edit.IsSuccess, Is.True, edit.Error?.Message);
         Assert.That(edit.Value!.Applied, Is.True);
@@ -430,8 +541,11 @@ public sealed class EditNodeGraphTests
         ToolResult<ReadNodeGraphResponse> read = scene.Tools.ReadNodeGraph(scene.GraphId);
         Assert.That(read.IsSuccess, Is.True, read.Error?.Message);
         JsonNode? keyFrames = read.Value!.Nodes!.Single(node => node.Id == pass)
-            .Members.Single(member => member.Name == memberName).Value?["$kf"];
-        var animation = (KeyFrameAnimation<float>)((IAnimatablePropertyAdapter)Member(scene.Node(pass), memberName).Property!).Animation!;
+            .Members.Single(member => member.Name == memberName)
+            .Value?["$kf"];
+        var animation =
+            (KeyFrameAnimation<float>)
+                ((IAnimatablePropertyAdapter)Member(scene.Node(pass), memberName).Property!).Animation!;
 
         Assert.Multiple(() =>
         {
@@ -474,18 +588,26 @@ public sealed class EditNodeGraphTests
             Connect("loop.Image", "output.Output"),
             Add("step", "ShaderFullscreenPassNode", graph: "loop"),
             Connect("@ShaderLoopInput.Image", "step.In.source", graph: "loop"),
-            Connect("step.Out.color", "@ShaderLoopOutput.Image", graph: "loop"));
+            Connect("step.Out.color", "@ShaderLoopOutput.Image", graph: "loop")
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         var loop = (ShaderRepeatNode)scene.Node(result.Value!.Created.Single(node => node.Ref == "loop").Id);
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value.Applied, Is.True, string.Join("; ", result.Value.Diagnostics.Select(d => d.Message)));
+            Assert.That(
+                result.Value.Applied,
+                Is.True,
+                string.Join("; ", result.Value.Diagnostics.Select(d => d.Message))
+            );
             Assert.That(result.Value.Diagnostics, Is.Empty);
             Assert.That(loop.Group.Value.Nodes, Has.Count.EqualTo(4));
             Assert.That(loop.Group.Value.AllConnections, Has.Count.EqualTo(2));
             Assert.That(scene.Graph.AllConnections, Has.Count.EqualTo(2));
-            Assert.That(result.Value.Ports["loop"].Select(port => port.Name), Does.Contain("In.source").And.Contain("Out.color"));
+            Assert.That(
+                result.Value.Ports["loop"].Select(port => port.Name),
+                Does.Contain("In.source").And.Contain("Out.color")
+            );
         });
     }
 
@@ -504,13 +626,17 @@ public sealed class EditNodeGraphTests
             Connect("replay.Image", "output.Output"),
             Add("step", "ShaderFullscreenPassNode", new JsonObject { ["Code"] = NeedsBufferCode }, graph: "replay"),
             Connect("@ShaderLoopInput.Image", "step.In.source", graph: "replay"),
-            Connect("step.Out.color", "@ShaderLoopOutput.Image", graph: "replay"));
+            Connect("step.Out.color", "@ShaderLoopOutput.Image", graph: "replay")
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
         {
             Assert.That(result.Value!.Applied, Is.False);
-            Assert.That(result.Value.Diagnostics.Where(d => d.IsNew == true && d.Severity == "error").Select(d => d.NodeLabel), Does.Contain("step"));
+            Assert.That(
+                result.Value.Diagnostics.Where(d => d.IsNew == true && d.Severity == "error").Select(d => d.NodeLabel),
+                Does.Contain("step")
+            );
             Assert.That(scene.Capture(), Is.EqualTo(before));
         });
     }
@@ -525,12 +651,14 @@ public sealed class EditNodeGraphTests
         Assert.That(built.IsSuccess, Is.True, built.Error?.Message);
         string pass = built.Value!.Created.Single(node => node.Ref == "pass").Id;
 
-        ToolResult<EditNodeGraphResponse> result = scene.Edit(new NodeGraphOperation
-        {
-            Op = "update",
-            Node = pass,
-            Values = new JsonObject { ["In.params.amount"] = value, ["Code"] = newCode }
-        });
+        ToolResult<EditNodeGraphResponse> result = scene.Edit(
+            new NodeGraphOperation
+            {
+                Op = "update",
+                Node = pass,
+                Values = new JsonObject { ["In.params.amount"] = value, ["Code"] = newCode },
+            }
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(Value(scene.Node(pass), "In.params.amount"), Is.EqualTo(expected));
@@ -541,18 +669,30 @@ public sealed class EditNodeGraphTests
     {
         using var scene = new NodeGraphTestScene();
         NodeGraphOperation[] pass = OnePass(TintCode);
-        Assert.That(scene.Edit([.. pass, Add("inputs", "LayerInputNode"), Connect("inputs", "pass.In.params.amount")]).IsSuccess, Is.True);
-        string inputs = scene.Graph.Nodes.Single(node => node is Beutl.NodeGraph.Nodes.LayerInputNode).Id.Value.ToString();
+        Assert.That(
+            scene
+                .Edit([.. pass, Add("inputs", "LayerInputNode"), Connect("inputs", "pass.In.params.amount")])
+                .IsSuccess,
+            Is.True
+        );
+        string inputs = scene
+            .Graph.Nodes.Single(node => node is Beutl.NodeGraph.Nodes.LayerInputNode)
+            .Id.Value.ToString();
 
-        ToolResult<EditNodeGraphResponse> result = scene.Edit(new NodeGraphOperation
-        {
-            Op = "update",
-            Node = inputs,
-            Values = new JsonObject { ["In.params.amount"] = 0.75 }
-        });
+        ToolResult<EditNodeGraphResponse> result = scene.Edit(
+            new NodeGraphOperation
+            {
+                Op = "update",
+                Node = inputs,
+                Values = new JsonObject { ["In.params.amount"] = 0.75 },
+            }
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        MemberView member = scene.Tools.ReadNodeGraph(scene.GraphId).Value!.Nodes!.Single(node => node.Id == inputs).Members.Single();
+        MemberView member = scene
+            .Tools.ReadNodeGraph(scene.GraphId)
+            .Value!.Nodes!.Single(node => node.Id == inputs)
+            .Members.Single();
         Assert.Multiple(() =>
         {
             Assert.That(member.Kind, Is.EqualTo("output"));
@@ -565,16 +705,24 @@ public sealed class EditNodeGraphTests
     public void Disconnecting_a_port_name_that_names_two_ports_is_refused()
     {
         using var scene = new NodeGraphTestScene();
-        Assert.That(scene.Edit(
-            Add("input", "FilterEffectInputNode"),
-            Add("loop", "ShaderRepeatNode"),
-            Add("output", "OutputNode"),
-            Connect("input.Output", "loop.Image"),
-            Connect("loop.Image", "output.Output")).IsSuccess, Is.True);
+        Assert.That(
+            scene
+                .Edit(
+                    Add("input", "FilterEffectInputNode"),
+                    Add("loop", "ShaderRepeatNode"),
+                    Add("output", "OutputNode"),
+                    Connect("input.Output", "loop.Image"),
+                    Connect("loop.Image", "output.Output")
+                )
+                .IsSuccess,
+            Is.True
+        );
         string loop = scene.Graph.Nodes.OfType<ShaderRepeatNode>().Single().Id.Value.ToString();
         string before = scene.Capture();
 
-        ToolResult<EditNodeGraphResponse> result = scene.Edit(new NodeGraphOperation { Op = "disconnect", Port = $"{loop}.Image" });
+        ToolResult<EditNodeGraphResponse> result = scene.Edit(
+            new NodeGraphOperation { Op = "disconnect", Port = $"{loop}.Image" }
+        );
 
         Assert.Multiple(() =>
         {
@@ -590,28 +738,39 @@ public sealed class EditNodeGraphTests
         Assert.That(scene.Edit(OnePass(TintCode)).IsSuccess, Is.True);
         GraphNode pass = scene.Graph.Nodes.OfType<ShaderFullscreenPassNode>().Single();
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0f } }, out _);
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0f } },
+            out _
+        );
         animation.KeyFrames.Add(
             new KeyFrame<float>
             {
                 KeyTime = { Value = MediaTime.FromSeconds(1) },
                 Value = { Value = 1f },
-                Easing = { Value = new SplineEasing(0.1f, 0.2f, 0.3f, 0.9f) }
+                Easing = { Value = new SplineEasing(0.1f, 0.2f, 0.3f, 0.9f) },
             },
-            out _);
+            out _
+        );
         ((IAnimatablePropertyAdapter)Member(pass, "In.params.amount").Property!).Animation = animation;
-        JsonNode read = scene.Tools.ReadNodeGraph(scene.GraphId).Value!.Nodes!
-            .Single(node => node.Id == pass.Id.Value.ToString()).Members.Single(member => member.Name == "In.params.amount").Value!;
+        JsonNode read = scene
+            .Tools.ReadNodeGraph(scene.GraphId)
+            .Value!.Nodes!.Single(node => node.Id == pass.Id.Value.ToString())
+            .Members.Single(member => member.Name == "In.params.amount")
+            .Value!;
 
-        ToolResult<EditNodeGraphResponse> result = scene.Edit(new NodeGraphOperation
-        {
-            Op = "update",
-            Node = pass.Id.Value.ToString(),
-            Values = new JsonObject { ["In.params.amount"] = read.DeepClone() }
-        });
+        ToolResult<EditNodeGraphResponse> result = scene.Edit(
+            new NodeGraphOperation
+            {
+                Op = "update",
+                Node = pass.Id.Value.ToString(),
+                Values = new JsonObject { ["In.params.amount"] = read.DeepClone() },
+            }
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        var written = (KeyFrameAnimation<float>)((IAnimatablePropertyAdapter)Member(pass, "In.params.amount").Property!).Animation!;
+        var written =
+            (KeyFrameAnimation<float>)
+                ((IAnimatablePropertyAdapter)Member(pass, "In.params.amount").Property!).Animation!;
         var spline = (SplineEasing)written.KeyFrames[1].Easing.Value;
         Assert.Multiple(() =>
         {
@@ -625,20 +784,35 @@ public sealed class EditNodeGraphTests
     public void Enum_keyframes_apply_as_they_read()
     {
         using var scene = new NodeGraphTestScene();
-        ToolResult<EditNodeGraphResponse> built = scene.Edit(Add("blend", "ShaderBlendNode", new JsonObject
-        {
-            ["SourceColor"] = new JsonObject { ["$kf"] = new JsonArray(new JsonArray(0, "One"), new JsonArray(1, "OneMinusSrcAlpha")) }
-        }));
+        ToolResult<EditNodeGraphResponse> built = scene.Edit(
+            Add(
+                "blend",
+                "ShaderBlendNode",
+                new JsonObject
+                {
+                    ["SourceColor"] = new JsonObject
+                    {
+                        ["$kf"] = new JsonArray(new JsonArray(0, "One"), new JsonArray(1, "OneMinusSrcAlpha")),
+                    },
+                }
+            )
+        );
         Assert.That(built.IsSuccess, Is.True, built.Error?.Message);
         string blend = built.Value!.Created.Single().Id;
-        JsonNode read = scene.Tools.ReadNodeGraph(scene.GraphId).Value!.Nodes!.Single().Members.Single(member => member.Name == "SourceColor").Value!;
+        JsonNode read = scene
+            .Tools.ReadNodeGraph(scene.GraphId)
+            .Value!.Nodes!.Single()
+            .Members.Single(member => member.Name == "SourceColor")
+            .Value!;
 
-        ToolResult<EditNodeGraphResponse> again = scene.Edit(new NodeGraphOperation
-        {
-            Op = "update",
-            Node = blend,
-            Values = new JsonObject { ["SourceColor"] = read.DeepClone() }
-        });
+        ToolResult<EditNodeGraphResponse> again = scene.Edit(
+            new NodeGraphOperation
+            {
+                Op = "update",
+                Node = blend,
+                Values = new JsonObject { ["SourceColor"] = read.DeepClone() },
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -655,7 +829,8 @@ public sealed class EditNodeGraphTests
 
         ToolResult<EditNodeGraphResponse> result = scene.Edit(
             Add("group", "GroupNode"),
-            Add("node", type, graph: "group"));
+            Add("node", type, graph: "group")
+        );
 
         Assert.Multiple(() =>
         {
@@ -675,7 +850,8 @@ public sealed class EditNodeGraphTests
             Add("in", "GroupInput", graph: "group"),
             Add("out", "GroupOutput", graph: "group"),
             Add("time", "TimeNode", graph: "group"),
-            Connect("time.Progress", "out", graph: "group"));
+            Connect("time.Progress", "out", graph: "group")
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         var group = (GroupNode)scene.Node(result.Value!.Created.Single(node => node.Ref == "group").Id);
@@ -683,12 +859,16 @@ public sealed class EditNodeGraphTests
         Assert.Multiple(() =>
         {
             Assert.That(output.Items, Has.Count.EqualTo(1));
-            Assert.That(group.Items.OfType<IOutputPort>().Select(port => port.AssociatedType), Is.EqualTo(new[] { typeof(float) }));
+            Assert.That(
+                group.Items.OfType<IOutputPort>().Select(port => port.AssociatedType),
+                Is.EqualTo(new[] { typeof(float) })
+            );
             Assert.That(result.Value.Ports["group"].Select(port => port.Kind), Does.Contain("output"));
         });
     }
 
-    private static INodeMember Member(GraphNode node, string name) => node.Items.Single(item => item.Name.Value == name);
+    private static INodeMember Member(GraphNode node, string name) =>
+        node.Items.Single(item => item.Name.Value == name);
 
     private static object? Value(GraphNode node, string name) => Member(node, name).Property!.GetValue();
 }

@@ -128,16 +128,14 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
         PropertyChanged = null;
     }
 
-    protected void RaisePropertyChanged([CallerMemberName] string? propertyName = null)
-        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    protected void RaisePropertyChanged([CallerMemberName] string? propertyName = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 
-    protected virtual void OnDownloadStateChanged()
-    {
-    }
+    protected virtual void OnDownloadStateChanged() { }
 
     // A second line in a theme color; OptionsDisplayItem shows a string line in the secondary color only.
-    protected static TextBlock CreateSecondLine(string text, string brushResource)
-        => new()
+    protected static TextBlock CreateSecondLine(string text, string brushResource) =>
+        new()
         {
             Text = text,
             FontSize = 12,
@@ -147,8 +145,8 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
             [!TextBlock.ForegroundProperty] = new DynamicResourceExtension(brushResource),
         };
 
-    private static string FormatProgress(SharedMediaDownload download)
-        => download.IsCanceling
+    private static string FormatProgress(SharedMediaDownload download) =>
+        download.IsCanceling
             ? SettingsStrings.SharedMediaFolder_DownloadCanceling
             : download.ProgressText ?? SettingsStrings.SharedMediaFolder_DownloadPreparing;
 
@@ -188,9 +186,7 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
             {
                 DateTime now = DateTime.UtcNow;
                 TimeSpan since = now - _lastUpdateUtc;
-                wait = immediate || since >= ProgressUpdateInterval
-                    ? TimeSpan.Zero
-                    : ProgressUpdateInterval - since;
+                wait = immediate || since >= ProgressUpdateInterval ? TimeSpan.Zero : ProgressUpdateInterval - since;
                 _updateScheduled = true;
                 _lastUpdateUtc = now + wait;
                 if (wait > TimeSpan.Zero)
@@ -322,7 +318,8 @@ public sealed class SharedMediaFolderRowViewModel : SharedMediaRowViewModel
         string? remote = null,
         GitRepositorySummary? repository = null,
         SharedMediaFolderService? service = null,
-        bool needsPublish = false)
+        bool needsPublish = false
+    )
         : base(name, repository, service)
     {
         Location = location;
@@ -330,21 +327,19 @@ public sealed class SharedMediaFolderRowViewModel : SharedMediaRowViewModel
         Remote = string.IsNullOrEmpty(remote) ? null : remote;
         IsHostedRemote = Remote is not null && HostedGitRemoteUrl.TryGetRepositoryId(Remote, out _);
         NeedsPublish = !IsMissing && needsPublish && IsHostedRemote;
-        RepositoryText = Remote is null
-            ? null
-            : NeedsPublish
-                ? SettingsStrings.SharedMediaFolder_NotPublished
-                : IsHostedRemote
-                    ? SettingsStrings.SharedMediaFolder_SyncedWithHostedGit
-                    : string.Format(SettingsStrings.SharedMediaFolder_Repository, Remote);
-        _idleLine = IsMissing && CanDownload
-            ? CreateSecondLine(SettingsStrings.SharedMediaFolder_MissingCanDownload, "SystemFillColorCautionBrush")
+        RepositoryText =
+            Remote is null ? null
+            : NeedsPublish ? SettingsStrings.SharedMediaFolder_NotPublished
+            : IsHostedRemote ? SettingsStrings.SharedMediaFolder_SyncedWithHostedGit
+            : string.Format(SettingsStrings.SharedMediaFolder_Repository, Remote);
+        _idleLine =
+            IsMissing && CanDownload
+                ? CreateSecondLine(SettingsStrings.SharedMediaFolder_MissingCanDownload, "SystemFillColorCautionBrush")
             : NeedsPublish
                 ? CreateSecondLine(SettingsStrings.SharedMediaFolder_NotPublished, "SystemFillColorCautionBrush")
-                : RepositoryText;
-        _failureLine = IsMissing && FailureText is { } failure
-            ? CreateSecondLine(failure, "SystemFillColorCriticalBrush")
-            : null;
+            : RepositoryText;
+        _failureLine =
+            IsMissing && FailureText is { } failure ? CreateSecondLine(failure, "SystemFillColorCriticalBrush") : null;
     }
 
     public string Location { get; }
@@ -371,9 +366,10 @@ public sealed class SharedMediaFolderRowViewModel : SharedMediaRowViewModel
     public bool ShowStateLabel => IsMissing && !CanDownload && !IsDownloading;
 
     // While the folder downloads, the row says where to and how far, as a hosted row does.
-    public string Description => IsDownloading && DownloadDestination is { } destination
-        ? string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)
-        : Location;
+    public string Description =>
+        IsDownloading && DownloadDestination is { } destination
+            ? string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)
+            : Location;
 
     public object? DescriptionLine => IsDownloading ? ProgressText : _failureLine ?? _idleLine;
 
@@ -397,23 +393,21 @@ public sealed class HostedMediaFolderRowViewModel : SharedMediaRowViewModel
     // A running download whose folder is neither registered nor listed, such as one Missing Media started from
     // another remote: the row lasts while it runs, for its progress and Cancel.
     internal HostedMediaFolderRowViewModel(string name, SharedMediaFolderService service)
-        : base(name, repository: null, service)
-    {
-    }
+        : base(name, repository: null, service) { }
 
     public string? Remote => Repository?.Url;
 
-    public string Description => IsDownloading && DownloadDestination is { } destination
-        ? string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)
-        : SettingsStrings.SharedMediaFolder_OnHostedGit;
+    public string Description =>
+        IsDownloading && DownloadDestination is { } destination
+            ? string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)
+            : SettingsStrings.SharedMediaFolder_OnHostedGit;
 
     public object? DescriptionLine => IsDownloading ? ProgressText : _failureLine;
 
-    public FluentIcon Icon => HasFailure
-        ? FluentIcon.CloudError
-        : IsDownloading
-            ? FluentIcon.CloudArrowDown
-            : FluentIcon.Cloud;
+    public FluentIcon Icon =>
+        HasFailure ? FluentIcon.CloudError
+        : IsDownloading ? FluentIcon.CloudArrowDown
+        : FluentIcon.Cloud;
 
     protected override void OnDownloadStateChanged()
     {
@@ -426,9 +420,7 @@ public sealed class HostedMediaFolderRowViewModel : SharedMediaRowViewModel
 
 public abstract record HostedMediaFolderListResult
 {
-    private HostedMediaFolderListResult()
-    {
-    }
+    private HostedMediaFolderListResult() { }
 
     public sealed record SignedOut : HostedMediaFolderListResult;
 
@@ -439,9 +431,7 @@ public abstract record HostedMediaFolderListResult
 
 public abstract record HostedListState
 {
-    private HostedListState()
-    {
-    }
+    private HostedListState() { }
 
     public sealed record Idle : HostedListState;
 
@@ -457,7 +447,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     [
         Beutl.Configuration.TimelineLayerSize.Small,
         Beutl.Configuration.TimelineLayerSize.Medium,
-        Beutl.Configuration.TimelineLayerSize.Large
+        Beutl.Configuration.TimelineLayerSize.Large,
     ];
 
     private readonly CompositeDisposable _disposables = [];
@@ -477,21 +467,15 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     private bool _disposed;
 
     public EditorSettingsPageViewModel(GlobalConfiguration configuration)
-        : this(
-            configuration,
-            sharedMediaFolderService: null,
-            api: null,
-            requestIdentity: null,
-            notifications: null)
-    {
-    }
+        : this(configuration, sharedMediaFolderService: null, api: null, requestIdentity: null, notifications: null) { }
 
     internal EditorSettingsPageViewModel(
         GlobalConfiguration configuration,
         SharedMediaFolderService? sharedMediaFolderService,
         BeutlApiApplication? api,
         Func<CancellationToken, Task<GitIdentity?>>? requestIdentity,
-        INotificationService? notifications)
+        INotificationService? notifications
+    )
     {
         EditorConfig config = configuration.EditorConfig;
         _config = config;
@@ -511,11 +495,16 @@ public sealed class EditorSettingsPageViewModel : IDisposable
             config.DefaultProjectDirectory,
             static value => value ?? string.Empty,
             static value => string.IsNullOrWhiteSpace(value) ? null : value.Trim(),
-            _disposables);
+            _disposables
+        );
         // Looked for off the UI thread: a folder on a network drive that does not answer takes seconds to be found missing.
-        IsDefaultProjectDirectoryMissing = config.DefaultProjectDirectory.GetObservable()
-            .Select(static directory => Task.Run(() => directory is not null
-                && !(Path.IsPathFullyQualified(directory) && Directory.Exists(directory))))
+        IsDefaultProjectDirectoryMissing = config
+            .DefaultProjectDirectory.GetObservable()
+            .Select(static directory =>
+                Task.Run(() =>
+                    directory is not null && !(Path.IsPathFullyQualified(directory) && Directory.Exists(directory))
+                )
+            )
             .Switch()
             .ObserveOnUIDispatcher()
             .ToReadOnlyReactivePropertySlim()
@@ -523,7 +512,12 @@ public sealed class EditorSettingsPageViewModel : IDisposable
 
         AutoUnloadIdleProject = SettingBinding.Bind(config.AutoUnloadIdleProject, _disposables);
         IdleUnloadTimeoutMinutes = SettingBinding.Bind(
-            config.IdleUnloadTimeoutMinutes, v => v, v => Math.Max(1, v), _disposables, showHeld: true);
+            config.IdleUnloadTimeoutMinutes,
+            v => v,
+            v => Math.Max(1, v),
+            _disposables,
+            showHeld: true
+        );
 
         TimelineLayerSize = SettingBinding.BindIndex(config.TimelineLayerSize, s_timelineLayerSizeOrder, _disposables);
 
@@ -551,13 +545,20 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     }
 
     // Test seams: replace listing hosted repositories and cloning a folder, so settings tests need no server and no Git.
-    internal Func<CancellationToken, AuthenticatedUser, Task<IReadOnlyList<GitRepositorySummary>>>?
-        ListHostedMediaFoldersForTesting
-    { get; set; }
+    internal Func<
+        CancellationToken,
+        AuthenticatedUser,
+        Task<IReadOnlyList<GitRepositorySummary>>
+    >? ListHostedMediaFoldersForTesting { get; set; }
 
-    internal Func<string, string, string, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
-        CloneHostedMediaFolderForTesting
-    { get; set; }
+    internal Func<
+        string,
+        string,
+        string,
+        BeutlApiApplication?,
+        CancellationToken,
+        Task<SharedMediaCloneResult>
+    >? CloneHostedMediaFolderForTesting { get; set; }
 
     public ReactiveProperty<bool> AutoAdjustSceneDuration { get; }
 
@@ -598,17 +599,16 @@ public sealed class EditorSettingsPageViewModel : IDisposable
 
     public ReactivePropertySlim<string?> HostedListFailureMessage { get; } = new(null);
 
-    internal string DownloadDefaultRoot
-        => _sharedMediaFolderService?.Current.DefaultRoot ?? _config.CreateSharedMediaFolders().DefaultRoot;
+    internal string DownloadDefaultRoot =>
+        _sharedMediaFolderService?.Current.DefaultRoot ?? _config.CreateSharedMediaFolders().DefaultRoot;
 
-    public string AddSharedMediaFolder(string folderPath)
-        => SharedMediaFolderNaming.Add(_config.SharedMediaFolders, folderPath);
+    public string AddSharedMediaFolder(string folderPath) =>
+        SharedMediaFolderNaming.Add(_config.SharedMediaFolders, folderPath);
 
-    public void SetSharedMediaFolderLocation(string name, string folderPath)
-        => SharedMediaFolderNaming.SetLocation(_config.SharedMediaFolders, name, folderPath);
+    public void SetSharedMediaFolderLocation(string name, string folderPath) =>
+        SharedMediaFolderNaming.SetLocation(_config.SharedMediaFolders, name, folderPath);
 
-    public void RemoveSharedMediaFolder(string name)
-        => _config.SharedMediaFolders.Remove(name);
+    public void RemoveSharedMediaFolder(string name) => _config.SharedMediaFolders.Remove(name);
 
     // The page asks when it is attached, and signing in asks again: the list changes with the account.
     public void LoadHostedMediaFolders()
@@ -688,18 +688,22 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         var remoteIds = new HashSet<Guid>();
         foreach ((string name, string remote) in folders.Remotes)
         {
-            if (HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id) && Directory.Exists(folders.GetLocation(name)))
+            if (
+                HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id)
+                && Directory.Exists(folders.GetLocation(name))
+            )
                 remoteIds.Add(id);
         }
 
         var candidates = new List<GitRepositorySummary>();
         foreach (GitRepositorySummary repository in repositories)
         {
-            if (!SharedMediaHostedRepositories.IsMedia(repository)
+            if (
+                !SharedMediaHostedRepositories.IsMedia(repository)
                 || !SharedMediaFolders.IsValidName(repository.Name)
-                || (Guid.TryParseExact(repository.Id, "D", out Guid repositoryId)
-                    && remoteIds.Contains(repositoryId))
-                || IsOccupied(folders.GetLocation(repository.Name)))
+                || (Guid.TryParseExact(repository.Id, "D", out Guid repositoryId) && remoteIds.Contains(repositoryId))
+                || IsOccupied(folders.GetLocation(repository.Name))
+            )
             {
                 continue;
             }
@@ -707,8 +711,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
             candidates.Add(repository);
         }
 
-        candidates.Sort(static (left, right) =>
-            StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name));
+        candidates.Sort(static (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name));
         return new HostedMediaFolderListResult.Loaded(candidates);
     }
 
@@ -726,14 +729,20 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         }
     }
 
-    internal IReadOnlyList<string> GetDownloadDestinations(SharedMediaRowViewModel row)
-        => _sharedMediaFolderService?.GetDownloadDestinations(row.Name) ?? [];
+    internal IReadOnlyList<string> GetDownloadDestinations(SharedMediaRowViewModel row) =>
+        _sharedMediaFolderService?.GetDownloadDestinations(row.Name) ?? [];
 
     internal Task<string> ResolvePickedDestinationAsync(
-        SharedMediaRowViewModel row, string pickedFolder, CancellationToken cancellationToken = default)
+        SharedMediaRowViewModel row,
+        string pickedFolder,
+        CancellationToken cancellationToken = default
+    )
     {
-        if (_sharedMediaFolderService is not { } service || row.Repository is not { } repository
-            || string.IsNullOrEmpty(repository.Url))
+        if (
+            _sharedMediaFolderService is not { } service
+            || row.Repository is not { } repository
+            || string.IsNullOrEmpty(repository.Url)
+        )
         {
             return Task.FromResult(pickedFolder);
         }
@@ -759,19 +768,20 @@ public sealed class EditorSettingsPageViewModel : IDisposable
                     _api,
                     (name, remote, destinationFolder, _, api, cancellationToken) =>
                         clone(name, remote, destinationFolder, api, cancellationToken),
-                    CancellationToken.None);
+                    CancellationToken.None
+                );
             }
             else
             {
-                result = await service.CloneAsync(
-                    row.Name, repository.Url, destination, _api, CancellationToken.None);
+                result = await service.CloneAsync(row.Name, repository.Url, destination, _api, CancellationToken.None);
             }
         }
         catch (Exception ex)
         {
             _notifications?.ShowError(
                 Strings.SharedMediaFolder,
-                string.Format(SettingsStrings.SharedMediaFolder_CloneFailed, row.Name, ex.Message));
+                string.Format(SettingsStrings.SharedMediaFolder_CloneFailed, row.Name, ex.Message)
+            );
             return;
         }
 
@@ -780,22 +790,23 @@ public sealed class EditorSettingsPageViewModel : IDisposable
             case SharedMediaCloneResult.Cloned cloned:
                 _notifications?.ShowSuccess(
                     Strings.SharedMediaFolder,
-                    string.Format(SettingsStrings.SharedMediaFolder_Cloned, row.Name, cloned.Location));
+                    string.Format(SettingsStrings.SharedMediaFolder_Cloned, row.Name, cloned.Location)
+                );
                 break;
             case SharedMediaCloneResult.FoundExisting found:
                 _notifications?.ShowInformation(
                     Strings.SharedMediaFolder,
-                    string.Format(SettingsStrings.SharedMediaFolder_FoundExisting, row.Name, found.Location));
+                    string.Format(SettingsStrings.SharedMediaFolder_FoundExisting, row.Name, found.Location)
+                );
                 break;
             case SharedMediaCloneResult.Failed failed:
                 _notifications?.ShowError(
                     Strings.SharedMediaFolder,
-                    string.Format(SettingsStrings.SharedMediaFolder_CloneFailed, row.Name, failed.Reason));
+                    string.Format(SettingsStrings.SharedMediaFolder_CloneFailed, row.Name, failed.Reason)
+                );
                 break;
             case SharedMediaCloneResult.SignInRequired:
-                _notifications?.ShowError(
-                    Strings.SharedMediaFolder,
-                    SettingsStrings.SharedMediaFolder_CloneSignIn);
+                _notifications?.ShowError(Strings.SharedMediaFolder, SettingsStrings.SharedMediaFolder_CloneSignIn);
                 break;
             case SharedMediaCloneResult.Canceled:
                 break;
@@ -811,38 +822,45 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     public async Task PublishSharedMediaFolderAsync(SharedMediaFolderRowViewModel row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        if (_sharedMediaFolderService is not { } service
+        if (
+            _sharedMediaFolderService is not { } service
             || _notifications is not { } notifications
-            || !_publishingFolders.Add(row.Name))
+            || !_publishingFolders.Add(row.Name)
+        )
             return;
 
         try
         {
             notifications.ShowInformation(
                 Strings.SharedMediaFolder,
-                string.Format(SettingsStrings.SharedMediaFolder_Publishing, row.Name));
+                string.Format(SettingsStrings.SharedMediaFolder_Publishing, row.Name)
+            );
             SharedMediaPublishResult result = await service.PublishAsync(
                 row.Name,
                 _api,
                 _requestIdentity,
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
             switch (result)
             {
                 case SharedMediaPublishResult.Published published:
                     notifications.ShowSuccess(
                         Strings.SharedMediaFolder,
-                        string.Format(SettingsStrings.SharedMediaFolder_Published, row.Name, published.Remote));
+                        string.Format(SettingsStrings.SharedMediaFolder_Published, row.Name, published.Remote)
+                    );
                     break;
                 case SharedMediaPublishResult.SignInRequired:
                     notifications.ShowError(
                         Strings.SharedMediaFolder,
-                        string.Format(SettingsStrings.SharedMediaFolder_PublishSignIn, row.Name));
+                        string.Format(SettingsStrings.SharedMediaFolder_PublishSignIn, row.Name)
+                    );
                     break;
                 case SharedMediaPublishResult.InsideAnotherRepository:
                     notifications.ShowWarning(
                         Strings.SharedMediaFolder,
-                        string.Format(SettingsStrings.SharedMediaFolder_PublishInsideRepository, row.Name));
+                        string.Format(SettingsStrings.SharedMediaFolder_PublishInsideRepository, row.Name)
+                    );
                     break;
                 case SharedMediaPublishResult.AlreadyHasRemote alreadyHasRemote:
                     notifications.ShowWarning(
@@ -850,12 +868,15 @@ public sealed class EditorSettingsPageViewModel : IDisposable
                         string.Format(
                             SettingsStrings.SharedMediaFolder_PublishAlreadyHasRemote,
                             row.Name,
-                            alreadyHasRemote.Remote));
+                            alreadyHasRemote.Remote
+                        )
+                    );
                     break;
                 case SharedMediaPublishResult.Failed failed:
                     notifications.ShowError(
                         Strings.SharedMediaFolder,
-                        string.Format(SettingsStrings.SharedMediaFolder_PublishFailed, row.Name, failed.Reason));
+                        string.Format(SettingsStrings.SharedMediaFolder_PublishFailed, row.Name, failed.Reason)
+                    );
                     break;
             }
         }
@@ -863,7 +884,8 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         {
             notifications.ShowError(
                 Strings.SharedMediaFolder,
-                string.Format(SettingsStrings.SharedMediaFolder_PublishFailed, row.Name, ex.Message));
+                string.Format(SettingsStrings.SharedMediaFolder_PublishFailed, row.Name, ex.Message)
+            );
         }
         finally
         {
@@ -871,8 +893,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         }
     }
 
-    private void ApplyHostedMediaFolderList(
-        HostedMediaFolderListResult result, CancellationTokenSource cancellation)
+    private void ApplyHostedMediaFolderList(HostedMediaFolderListResult result, CancellationTokenSource cancellation)
     {
         if (ReferenceEquals(_hostedListCancellation, cancellation))
         {
@@ -941,10 +962,12 @@ public sealed class EditorSettingsPageViewModel : IDisposable
 
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            if (_disposed
+            if (
+                _disposed
                 || cancellationToken.IsCancellationRequested
                 || version != _hostedLoadVersion
-                || HostedListState.Value is not HostedListStateType.Loading)
+                || HostedListState.Value is not HostedListStateType.Loading
+            )
             {
                 return;
             }
@@ -996,8 +1019,8 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         RefreshSharedMediaFolders();
     }
 
-    private void OnSharedMediaFoldersChanged(object? sender, NotifyCollectionChangedEventArgs e)
-        => RefreshSharedMediaFolders();
+    private void OnSharedMediaFoldersChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        RefreshSharedMediaFolders();
 
     private void OnSharedMediaFolderServiceChanged(object? sender, SharedMediaFoldersChangedEventArgs e)
     {
@@ -1044,12 +1067,18 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         {
             string? remote = _sharedMediaFolderService?.Current.GetRemote(name);
             bool needsPublish = _sharedMediaFolderService?.Current.UnpublishedHostedFolders.Contains(name) == true;
-            GitRepositorySummary? repository = !Directory.Exists(location)
-                && byName.TryGetValue(name, out GitRepositorySummary? match)
-                    ? match
-                    : null;
-            SharedMediaFolderRows.Add(new SharedMediaFolderRowViewModel(
-                name, location, remote, repository, _sharedMediaFolderService, needsPublish));
+            GitRepositorySummary? repository =
+                !Directory.Exists(location) && byName.TryGetValue(name, out GitRepositorySummary? match) ? match : null;
+            SharedMediaFolderRows.Add(
+                new SharedMediaFolderRowViewModel(
+                    name,
+                    location,
+                    remote,
+                    repository,
+                    _sharedMediaFolderService,
+                    needsPublish
+                )
+            );
             shown.Add(name);
         }
 
@@ -1064,8 +1093,12 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         // folder this list does not hold, and the list empties when signing out or failing to load.
         if (_sharedMediaFolderService is { } service)
         {
-            foreach (SharedMediaDownload download in service.Downloads
-                         .OrderBy(static download => download.Name, StringComparer.OrdinalIgnoreCase))
+            foreach (
+                SharedMediaDownload download in service.Downloads.OrderBy(
+                    static download => download.Name,
+                    StringComparer.OrdinalIgnoreCase
+                )
+            )
             {
                 if (shown.Add(download.Name))
                     HostedMediaFolderRows.Add(new HostedMediaFolderRowViewModel(download.Name, service));
@@ -1075,7 +1108,8 @@ public sealed class EditorSettingsPageViewModel : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _authenticatedUserSubscription?.Dispose();
         CancelHostedListRequest();

@@ -29,8 +29,13 @@ public sealed class LetterboxTests
     [TearDown]
     public void TearDown()
     {
-        try { Directory.Delete(_workDir, recursive: true); }
-        catch { /* best-effort cleanup */ }
+        try
+        {
+            Directory.Delete(_workDir, recursive: true);
+        }
+        catch
+        { /* best-effort cleanup */
+        }
     }
 
     [Test]
@@ -39,10 +44,12 @@ public sealed class LetterboxTests
         using Bitmap decoded = await EncodeAndDecode(hdr: false);
 
         Assert.That(decoded.ColorType, Is.EqualTo(BitmapColorType.Bgra8888));
-        AssertRows(decoded, static pixel => pixel[0] <= 24 && pixel[1] <= 24 && pixel[2] <= 24,
-            static pixel => Math.Abs(pixel[0] - 40) <= 24
-                            && Math.Abs(pixel[1] - 160) <= 24
-                            && Math.Abs(pixel[2] - 200) <= 24);
+        AssertRows(
+            decoded,
+            static pixel => pixel[0] <= 24 && pixel[1] <= 24 && pixel[2] <= 24,
+            static pixel =>
+                Math.Abs(pixel[0] - 40) <= 24 && Math.Abs(pixel[1] - 160) <= 24 && Math.Abs(pixel[2] - 200) <= 24
+        );
     }
 
     [Test]
@@ -86,12 +93,14 @@ public sealed class LetterboxTests
 
     private static void AssertRows(Bitmap decoded, PixelCheck isBar, PixelCheck isPicture)
     {
-        foreach ((int start, int end, PixelCheck check, string what) in new[]
-                 {
-                     (0, 70, isBar, "a bar"),
-                     (100, 156, isPicture, "the picture"),
-                     (186, Height, isBar, "a bar"),
-                 })
+        foreach (
+            (int start, int end, PixelCheck check, string what) in new[]
+            {
+                (0, 70, isBar, "a bar"),
+                (100, 156, isPicture, "the picture"),
+                (186, Height, isBar, "a bar"),
+            }
+        )
         {
             for (int y = start; y < end; y++)
             {

@@ -9,11 +9,7 @@ public struct VertexInputDescription
     /// <summary>
     /// Gets an empty vertex input description (for fullscreen passes).
     /// </summary>
-    public static VertexInputDescription Empty => new()
-    {
-        Bindings = [],
-        Attributes = []
-    };
+    public static VertexInputDescription Empty => new() { Bindings = [], Attributes = [] };
 }
 
 public struct VertexBindingDescription
@@ -45,7 +41,7 @@ public struct VertexAttributeDescription
 public enum VertexInputRate
 {
     Vertex = 0,
-    Instance = 1
+    Instance = 1,
 }
 
 public enum VertexFormat
@@ -108,5 +104,5 @@ public enum VertexFormat
     /// <summary>
     /// Four 32-bit unsigned integers (uvec4).
     /// </summary>
-    UInt4 = 11
+    UInt4 = 11,
 }

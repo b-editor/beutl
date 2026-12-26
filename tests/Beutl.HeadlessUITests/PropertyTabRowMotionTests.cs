@@ -37,13 +37,13 @@ public sealed class PropertyTabRowMotionTests
         {
             Width = { Value = 200 },
             Height = { Value = 100 },
-            FilterEffect = { Value = new FilterEffectGroup { Children = { new Blur() } } }
+            FilterEffect = { Value = new FilterEffectGroup { Children = { new Blur() } } },
         };
         var element = new Element
         {
             Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"row-motion-{Guid.NewGuid():N}.belm")),
             // A second object, so the first one's expander has a whole group below it.
-            Objects = { shape, new RectShape() }
+            Objects = { shape, new RectShape() },
         };
         using var tab = new Tab(element);
         ElementPropertyTabView view = tab.View;
@@ -71,7 +71,8 @@ public sealed class PropertyTabRowMotionTests
         // viewport may cut them off, but the viewport still clips.
         ((FilterEffectEditorViewModel)filterEditor.DataContext!).IsExpanded.Value = false;
         HeadlessTestHelpers.Render();
-        ContentPresenter row = Rows(view).First(r => ItemsControl.ItemsControlFromItemContainer(r) is { Name: "propertiesList" });
+        ContentPresenter row = Rows(view)
+            .First(r => ItemsControl.ItemsControlFromItemContainer(r) is { Name: "propertiesList" });
         Visual[] between = row.GetVisualAncestors().TakeWhile(v => v is not ScrollContentPresenter).ToArray();
         Assert.That(between.Where(v => v.ClipToBounds), Is.Empty);
         Assert.That(row.FindAncestorOfType<ScrollContentPresenter>()!.ClipToBounds, Is.True);
@@ -88,7 +89,11 @@ public sealed class PropertyTabRowMotionTests
         var element = new Element
         {
             Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"list-motion-{Guid.NewGuid():N}.belm")),
-            Objects = { new RectShape { FilterEffect = { Value = effects } }, new RectShape() }
+            Objects =
+            {
+                new RectShape { FilterEffect = { Value = effects } },
+                new RectShape(),
+            },
         };
         using var tab = new Tab(element);
         ElementPropertyTabView view = tab.View;
@@ -100,7 +105,9 @@ public sealed class PropertyTabRowMotionTests
 
         ItemsControl groups = view.GetVisualDescendants().OfType<ItemsControl>().First(c => c.Name == "itemsControl");
         var groupBelow = (ContentPresenter)groups.ContainerFromIndex(1)!;
-        ItemsControl list = filterEditor.GetVisualDescendants().OfType<ItemsControl>()
+        ItemsControl list = filterEditor
+            .GetVisualDescendants()
+            .OfType<ItemsControl>()
             .First(c => ItemsMotion.GetRevealsAddedItems(c) && c.ItemCount == effects.Children.Count);
 
         // Added between the first and the second.
@@ -114,9 +121,16 @@ public sealed class PropertyTabRowMotionTests
             Assert.That(second.Bounds.Y, Is.GreaterThan(secondY));
             Assert.That(third.Bounds.Y, Is.GreaterThan(thirdY));
             Assert.That(groupBelow.Bounds.Y, Is.GreaterThan(groupY));
-            Assert.That(new[] { second, third, groupBelow }.All(ImplicitMotion.IsActive), "A row below jumped to its place.");
+            Assert.That(
+                new[] { second, third, groupBelow }.All(ImplicitMotion.IsActive),
+                "A row below jumped to its place."
+            );
         });
-        Assert.That(await MovesFrom(window, second), Is.True, "The rows below the added one were drawn in place at once.");
+        Assert.That(
+            await MovesFrom(window, second),
+            Is.True,
+            "The rows below the added one were drawn in place at once."
+        );
 
         // Removed again.
         (secondY, thirdY, groupY) = (second.Bounds.Y, third.Bounds.Y, groupBelow.Bounds.Y);
@@ -127,9 +141,16 @@ public sealed class PropertyTabRowMotionTests
             Assert.That(second.Bounds.Y, Is.LessThan(secondY));
             Assert.That(third.Bounds.Y, Is.LessThan(thirdY));
             Assert.That(groupBelow.Bounds.Y, Is.LessThan(groupY));
-            Assert.That(new[] { second, third, groupBelow }.All(ImplicitMotion.IsActive), "A row below jumped to its place.");
+            Assert.That(
+                new[] { second, third, groupBelow }.All(ImplicitMotion.IsActive),
+                "A row below jumped to its place."
+            );
         });
-        Assert.That(await MovesFrom(window, second), Is.True, "The rows below the removed one were drawn in place at once.");
+        Assert.That(
+            await MovesFrom(window, second),
+            Is.True,
+            "The rows below the removed one were drawn in place at once."
+        );
 
         // The first moved to the end: the others move up.
         (secondY, thirdY) = (second.Bounds.Y, third.Bounds.Y);
@@ -148,7 +169,10 @@ public sealed class PropertyTabRowMotionTests
         SlowDown(list, groupBelow);
         ContentPresenter dragged = Row(list, 0);
         object draggedEffect = effects.Children[0];
-        ToggleButton handle = dragged.GetVisualDescendants().OfType<ToggleButton>().First(b => b.Name == "reorderHandle");
+        ToggleButton handle = dragged
+            .GetVisualDescendants()
+            .OfType<ToggleButton>()
+            .First(b => b.Name == "reorderHandle");
         Point press = HeadlessTestHelpers.Center(handle, window);
         Point drop = press + new Vector(0, Row(list, 2).Bounds.Bottom - dragged.Bounds.Top);
         window.MouseMove(press);
@@ -158,7 +182,11 @@ public sealed class PropertyTabRowMotionTests
         window.MouseUp(drop, MouseButton.Left);
         window.MouseMove(new Point(2, 2));
         Assert.That(effects.Children[2], Is.SameAs(draggedEffect), "The drag did not move the effect to the end.");
-        Assert.That(await MovesFrom(window, Row(list, 0)), Is.False, "The rows slid into their new slots again after the drop.");
+        Assert.That(
+            await MovesFrom(window, Row(list, 0)),
+            Is.False,
+            "The rows slid into their new slots again after the drop."
+        );
     }
 
     // Closing an expander with the list scrolled to its end clamps the offset. The list comes down as far as the rows
@@ -171,7 +199,11 @@ public sealed class PropertyTabRowMotionTests
         {
             Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"clamp-motion-{Guid.NewGuid():N}.belm")),
             // The effects near the end of the list, in its last object.
-            Objects = { new RectShape(), new RectShape { FilterEffect = { Value = effects } } }
+            Objects =
+            {
+                new RectShape(),
+                new RectShape { FilterEffect = { Value = effects } },
+            },
         };
         using var tab = new Tab(element, height: 500);
         ElementPropertyTabView view = tab.View;
@@ -179,7 +211,8 @@ public sealed class PropertyTabRowMotionTests
         ScrollViewer scrollViewer = view.FindControl<ScrollViewer>("scrollViewer")!;
         ItemsControl groups = view.GetVisualDescendants().OfType<ItemsControl>().First(c => c.Name == "itemsControl");
         await UntilEveryRowMoves(view);
-        var filters = (FilterEffectEditorViewModel)view.GetVisualDescendants().OfType<FilterEffectEditor>().Last().DataContext!;
+        var filters = (FilterEffectEditorViewModel)
+            view.GetVisualDescendants().OfType<FilterEffectEditor>().Last().DataContext!;
         filters.IsExpanded.Value = true;
         await UntilEveryRowMoves(view);
 
@@ -192,11 +225,14 @@ public sealed class PropertyTabRowMotionTests
         (byte[] before, int rowBytes, _) = HeadlessTestHelpers.CaptureFramePixels(window);
 
         filters.IsExpanded.Value = false;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return scrollViewer.Offset.Y < end;
-        }, message: "Closing the expander did not clamp the offset.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return scrollViewer.Offset.Y < end;
+            },
+            message: "Closing the expander did not clamp the offset."
+        );
         (byte[] after, _, _) = HeadlessTestHelpers.CaptureFramePixels(window);
         int clamp = (int)Math.Round(end - scrollViewer.Offset.Y);
         Assert.That(clamp, Is.GreaterThanOrEqualTo(20), "The clamp is too small to tell a move from a jump.");
@@ -206,11 +242,14 @@ public sealed class PropertyTabRowMotionTests
 
         // The move is a one-off: the list, which is the scroll viewer's content, loses the animation, and scrolling
         // moves it at once again.
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return !ImplicitMotion.IsActive(groups);
-        }, message: "The list kept animating its moves.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return !ImplicitMotion.IsActive(groups);
+            },
+            message: "The list kept animating its moves."
+        );
     }
 
     // How far down the band at the top of the viewport is drawn in the second frame: the shift, up to most, at which
@@ -280,7 +319,8 @@ public sealed class PropertyTabRowMotionTests
         }
     }
 
-    private static ContentPresenter Row(ItemsControl list, int index) => (ContentPresenter)list.ContainerFromIndex(index)!;
+    private static ContentPresenter Row(ItemsControl list, int index) =>
+        (ContentPresenter)list.ContainerFromIndex(index)!;
 
     // The element property tab showing the element, in a window.
     private sealed class Tab : IDisposable
@@ -298,18 +338,27 @@ public sealed class PropertyTabRowMotionTests
             var extensions = TestShell.Extensions;
             var factory = new PropertyEditorFactoryAdapter(extensions);
             var host = TestShell.CreateEditorContextMock();
-            host.Setup(h => h.GetService(It.IsAny<Type>())).Returns((Type type) =>
-                type == typeof(IEditorSelection) ? selection.Object :
-                type == typeof(IPropertyEditorFactory) ? factory :
-                type == typeof(ExtensionProvider) ? extensions :
-                type == typeof(HistoryManager) ? _history :
-                type == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration :
-                type == typeof(Beutl.Media.FontManager) ? TestShell.FontManager :
-                type == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders :
-                type == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : null);
+            host.Setup(h => h.GetService(It.IsAny<Type>()))
+                .Returns(
+                    (Type type) =>
+                        type == typeof(IEditorSelection) ? selection.Object
+                        : type == typeof(IPropertyEditorFactory) ? factory
+                        : type == typeof(ExtensionProvider) ? extensions
+                        : type == typeof(HistoryManager) ? _history
+                        : type == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+                        : type == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+                        : type == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+                        : type == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+                        : null
+                );
             _model = new ElementPropertyTabViewModel(host.Object) { ShowsAllProperties = { Value = true } };
             View = new ElementPropertyTabView { DataContext = _model };
-            _window = new Window { Content = View, Width = 400, Height = height };
+            _window = new Window
+            {
+                Content = View,
+                Width = 400,
+                Height = height,
+            };
             _model.Element.Value = element;
             _window.Show();
         }
@@ -339,11 +388,15 @@ public sealed class PropertyTabRowMotionTests
 
     private static Task UntilEveryRowMoves(ElementPropertyTabView view)
     {
-        return HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            ContentPresenter[] rows = Rows(view);
-            return rows.Length > 1 && rows.All(row => ImplicitMotion.GetAnimatesOffset(row) && ImplicitMotion.IsActive(row));
-        }, message: "Not every row of the property tab moves with its layout.");
+        return HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                ContentPresenter[] rows = Rows(view);
+                return rows.Length > 1
+                    && rows.All(row => ImplicitMotion.GetAnimatesOffset(row) && ImplicitMotion.IsActive(row));
+            },
+            message: "Not every row of the property tab moves with its layout."
+        );
     }
 }

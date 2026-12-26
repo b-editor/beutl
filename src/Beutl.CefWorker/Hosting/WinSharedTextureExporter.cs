@@ -33,9 +33,7 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
     private uint _stagingWidth;
     private uint _stagingHeight;
 
-    private WinSharedTextureExporter()
-    {
-    }
+    private WinSharedTextureExporter() { }
 
     /// <summary>Opens a device on the default adapter and the host process, or says why textures cannot be handed over here.</summary>
     public static ISharedTextureExporter? TryCreate(int hostProcessId, out string? failure)
@@ -172,7 +170,12 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
                 return false;
             }
 
-            frame = new SharedTextureFrame((ulong)given, (int)description.Width, (int)description.Height, (int)description.Width * 4);
+            frame = new SharedTextureFrame(
+                (ulong)given,
+                (int)description.Width,
+                (int)description.Height,
+                (int)description.Width * 4
+            );
             failure = null;
             return true;
         }
@@ -189,7 +192,14 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
         }
     }
 
-    public bool TryReadPixels(void* info, void* destination, long capacity, out int width, out int height, out string? failure)
+    public bool TryReadPixels(
+        void* info,
+        void* destination,
+        long capacity,
+        out int width,
+        out int height,
+        out string? failure
+    )
     {
         width = 0;
         height = 0;
@@ -234,7 +244,12 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
             {
                 for (int y = 0; y < height; y++)
                 {
-                    Buffer.MemoryCopy((byte*)mapped.Data + ((long)y * mapped.RowPitch), (byte*)destination + ((long)y * width * 4), width * 4, width * 4);
+                    Buffer.MemoryCopy(
+                        (byte*)mapped.Data + ((long)y * mapped.RowPitch),
+                        (byte*)destination + ((long)y * width * 4),
+                        width * 4,
+                        width * 4
+                    );
                 }
             }
             finally
@@ -252,9 +267,7 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
     }
 
     // What the host is given is the host's own: nothing is kept here.
-    public void ReleaseExported()
-    {
-    }
+    public void ReleaseExported() { }
 
     private bool TryOpen(nint shared, out void* texture, out D3D11Texture2DDesc description, out string? failure)
     {
@@ -264,7 +277,8 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
         texture = opened;
         if (result < 0 || opened == null)
         {
-            failure = $"CEF's texture could not be opened on this device (0x{result:x8}): it may be on another adapter.";
+            failure =
+                $"CEF's texture could not be opened on this device (0x{result:x8}): it may be on another adapter.";
             return false;
         }
 

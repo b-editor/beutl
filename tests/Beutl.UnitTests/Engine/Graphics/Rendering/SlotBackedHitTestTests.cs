@@ -36,12 +36,13 @@ public sealed class SlotBackedHitTestTests
     public void AnUnboundSlotFailsInsteadOfSilentlyMissing()
     {
         var slot = new RenderResourceSlot<HitShape>();
-        RenderHitTestContract contract = RenderHitTestContract.FromSlot(
-            slot,
-            static (shape, point) => shape.Contains(point));
+        RenderHitTestContract contract = RenderHitTestContract.FromSlot(slot, static (shape, point) =>
+            shape.Contains(point)
+        );
 
-        KeyNotFoundException? exception = Assert.Throws<KeyNotFoundException>(
-            () => contract.Evaluate(s_bounds, [], [], new Point(20, 20)));
+        KeyNotFoundException? exception = Assert.Throws<KeyNotFoundException>(() =>
+            contract.Evaluate(s_bounds, [], [], new Point(20, 20))
+        );
 
         Assert.That(exception!.Message, Does.Contain("slot"));
     }
@@ -50,9 +51,9 @@ public sealed class SlotBackedHitTestTests
     public void TheContextOverloadSeesTheOperationBoundsAlongsideTheBoundResource()
     {
         var slot = new RenderResourceSlot<HitShape>();
-        RenderHitTestContract contract = RenderHitTestContract.FromSlot(
-            slot,
-            static (shape, context, point) => context.OutputBounds.Contains(point) && shape.Contains(point));
+        RenderHitTestContract contract = RenderHitTestContract.FromSlot(slot, static (shape, context, point) =>
+            context.OutputBounds.Contains(point) && shape.Contains(point)
+        );
 
         using var registry = new RenderRequestResourceRegistry();
         RenderResource<HitShape> token = registry.RegisterBorrowed(new HitShape(new Rect(0, 0, 200, 200)));
@@ -64,11 +65,13 @@ public sealed class SlotBackedHitTestTests
             Assert.That(
                 contract.Evaluate(s_bounds, [], bindings, new Point(50, 50)),
                 Is.True,
-                "inside both the bounds and the shape");
+                "inside both the bounds and the shape"
+            );
             Assert.That(
                 contract.Evaluate(s_bounds, [], bindings, new Point(150, 150)),
                 Is.False,
-                "inside the shape but outside the operation bounds");
+                "inside the shape but outside the operation bounds"
+            );
         });
     }
 
@@ -128,7 +131,8 @@ public sealed class SlotBackedHitTestTests
             Assert.That(
                 token.RegistrationState,
                 Is.EqualTo(RenderResourceRegistrationState.Released),
-                "the rollback still reached the resource the hit test had read");
+                "the rollback still reached the resource the hit test had read"
+            );
             Assert.That(token.OwnershipState, Is.EqualTo(RenderResourceOwnershipState.ReleasedToken));
         });
     }
@@ -176,17 +180,21 @@ public sealed class SlotBackedHitTestTests
 
         Assert.That(
             () => HitTest(node, new Point(20, 20)),
-            Throws.TypeOf<KeyNotFoundException>().With.Message.Contain("slot"));
+            Throws.TypeOf<KeyNotFoundException>().With.Message.Contain("slot")
+        );
     }
 
     private static bool HitTest(RenderNode node, Point point)
     {
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = 1f,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = 1f,
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
         return renderer.HitTest(point);
     }
 
@@ -220,7 +228,8 @@ public sealed class SlotBackedHitTestTests
 
         private static readonly RenderHitTestContract s_hitTest = RenderHitTestContract.FromSlot(
             s_shapeSlot,
-            static (shape, point) => shape.Contains(point));
+            static (shape, point) => shape.Contains(point)
+        );
 
         public bool Concrete { get; private set; }
 
@@ -234,19 +243,22 @@ public sealed class SlotBackedHitTestTests
         {
             RenderResource<HitShape> token = context.Borrow(shape);
             Token = token;
-            RenderFragmentHandle handle = context.OpaqueSource(OpaqueRenderDescription.Create(
-                s_bounds,
-                static (session, bounds) =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(bounds);
-                    output.Canvas.Use(static canvas => canvas.Clear(s_fill));
-                    session.Publish(output);
-                },
-                OpaqueRenderBoundsContract.Source(s_bounds),
-                s_hitTest,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Vector,
-                resources: [s_shapeSlot.Bind(token)]));
+            RenderFragmentHandle handle = context.OpaqueSource(
+                OpaqueRenderDescription.Create(
+                    s_bounds,
+                    static (session, bounds) =>
+                    {
+                        using OpaqueRenderOutput output = session.CreateOutput(bounds);
+                        output.Canvas.Use(static canvas => canvas.Clear(s_fill));
+                        session.Publish(output);
+                    },
+                    OpaqueRenderBoundsContract.Source(s_bounds),
+                    s_hitTest,
+                    RenderValueCardinality.Single,
+                    RenderScaleContract.Vector,
+                    resources: [s_shapeSlot.Bind(token)]
+                )
+            );
             Concrete = handle.TryHitTest(new Point(20, 20), out bool inside);
             HitInside = inside;
             handle.TryHitTest(new Point(80, 80), out bool outside);
@@ -255,15 +267,13 @@ public sealed class SlotBackedHitTestTests
             AfterRecording(context);
         }
 
-        protected virtual void AfterRecording(RenderNodeContext context)
-        {
-        }
+        protected virtual void AfterRecording(RenderNodeContext context) { }
     }
 
     private sealed class FailingRecordingTimeHitTestNode(HitShape shape) : RecordingTimeHitTestNode(shape)
     {
-        protected override void AfterRecording(RenderNodeContext context)
-            => throw new InvalidOperationException("The recording failed after the hit test.");
+        protected override void AfterRecording(RenderNodeContext context) =>
+            throw new InvalidOperationException("The recording failed after the hit test.");
     }
 
     private sealed class AbsorbingHitTestNode(RenderNode child) : RenderNode
@@ -285,10 +295,7 @@ public sealed class SlotBackedHitTestTests
         }
     }
 
-    private sealed class MaterializedInputSlotHitTestNode(
-        RenderTarget source,
-        HitShape shape,
-        bool bind) : RenderNode
+    private sealed class MaterializedInputSlotHitTestNode(RenderTarget source, HitShape shape, bool bind) : RenderNode
     {
         private static readonly RenderResourceSlot<HitShape> s_shapeSlot = new();
 
@@ -296,13 +303,16 @@ public sealed class SlotBackedHitTestTests
         {
             RenderResource<RenderTarget> target = context.Borrow(source);
             RenderResource<HitShape> shapeResource = context.Borrow(shape);
-            context.Publish(context.MaterializedInput(MaterializedInputDescription.FromRenderTarget(
-                target,
-                new RenderPlacement(s_bounds, EffectiveScale.At(1)),
-                RenderHitTestContract.FromSlot(
-                    s_shapeSlot,
-                    static (shape, point) => shape.Contains(point)),
-                resources: bind ? [s_shapeSlot.Bind(shapeResource)] : null)));
+            context.Publish(
+                context.MaterializedInput(
+                    MaterializedInputDescription.FromRenderTarget(
+                        target,
+                        new RenderPlacement(s_bounds, EffectiveScale.At(1)),
+                        RenderHitTestContract.FromSlot(s_shapeSlot, static (shape, point) => shape.Contains(point)),
+                        resources: bind ? [s_shapeSlot.Bind(shapeResource)] : null
+                    )
+                )
+            );
         }
     }
 
@@ -313,14 +323,15 @@ public sealed class SlotBackedHitTestTests
         public override void Process(RenderNodeContext context)
         {
             RenderResource<HitShape> shapeResource = context.Borrow(shape);
-            RenderFragmentHandle capture = context.TargetCapture(TargetCaptureDescription.Create(
-                TargetRegion.Region(s_bounds),
-                s_bounds,
-                RenderHitTestContract.FromSlot(
-                    s_shapeSlot,
-                    static (shape, point) => shape.Contains(point)),
-                TargetCaptureScaleContract.MaterializeAtWorkingScale,
-                resources: [s_shapeSlot.Bind(shapeResource)]));
+            RenderFragmentHandle capture = context.TargetCapture(
+                TargetCaptureDescription.Create(
+                    TargetRegion.Region(s_bounds),
+                    s_bounds,
+                    RenderHitTestContract.FromSlot(s_shapeSlot, static (shape, point) => shape.Contains(point)),
+                    TargetCaptureScaleContract.MaterializeAtWorkingScale,
+                    resources: [s_shapeSlot.Bind(shapeResource)]
+                )
+            );
             context.Publish(context.ContributeValues(capture));
         }
     }
@@ -332,26 +343,31 @@ public sealed class SlotBackedHitTestTests
 
         private static readonly RenderHitTestContract s_hitTest = RenderHitTestContract.FromSlot(
             s_shapeSlot,
-            static (shape, point) => shape.Contains(point));
+            static (shape, point) => shape.Contains(point)
+        );
 
         public override void Process(RenderNodeContext context)
         {
             RenderResource<Brush.Resource> fill = context.Borrow<Brush.Resource>(Brushes.Resource.White);
             RenderResource<HitShape> shapeResource = context.Borrow(shape);
-            context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-                s_bounds,
-                static (session, bounds) =>
-                    session.UseResource(s_fillSlot, fill =>
-                    {
-                        using OpaqueRenderOutput output = session.CreateOutput(bounds);
-                        output.Canvas.Use(canvas => canvas.DrawRectangle(bounds, fill, null));
-                        session.Publish(output);
-                    }),
-                OpaqueRenderBoundsContract.Source(s_bounds),
-                s_hitTest,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Vector,
-                resources: [s_fillSlot.Bind(fill), s_shapeSlot.Bind(shapeResource)])));
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.Create(
+                        s_bounds,
+                        static (session, bounds) => session.UseResource(s_fillSlot, fill =>
+                            {
+                                using OpaqueRenderOutput output = session.CreateOutput(bounds);
+                                output.Canvas.Use(canvas => canvas.DrawRectangle(bounds, fill, null));
+                                session.Publish(output);
+                            }),
+                        OpaqueRenderBoundsContract.Source(s_bounds),
+                        s_hitTest,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.Vector,
+                        resources: [s_fillSlot.Bind(fill), s_shapeSlot.Bind(shapeResource)]
+                    )
+                )
+            );
         }
     }
 }

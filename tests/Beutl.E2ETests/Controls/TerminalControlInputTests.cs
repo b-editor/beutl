@@ -30,7 +30,10 @@ public class TerminalControlInputTests
         terminal.StartPty("/bin/cat");
         terminal.Focus();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => terminal.HasActiveSession, TimeSpan.FromSeconds(5), "the PTY process did not start");
+            () => terminal.HasActiveSession,
+            TimeSpan.FromSeconds(5),
+            "the PTY process did not start"
+        );
 
         // A real desktop keystroke of Shift+A arrives as KeyDown (KeySymbol is the
         // unshifted "a" on macOS) followed by a TextInput event carrying "A".
@@ -41,21 +44,25 @@ public class TerminalControlInputTests
         // /bin/cat runs with tty echo on, so what the control writes to the PTY
         // comes straight back into the terminal buffer.
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => ScreenText(terminal).Contains('A'), TimeSpan.FromSeconds(5), "the echoed input never appeared");
+            () => ScreenText(terminal).Contains('A'),
+            TimeSpan.FromSeconds(5),
+            "the echoed input never appeared"
+        );
 
         string text = ScreenText(terminal);
-        Assert.That(text.Trim(), Is.EqualTo("A"),
-            "Shift+A must reach the PTY exactly once and as an uppercase letter");
+        Assert.That(text.Trim(), Is.EqualTo("A"), "Shift+A must reach the PTY exactly once and as an uppercase letter");
     }
 
     [AvaloniaTest]
     public async Task TerminalTab_RightClickAndControlCUseTheSelection()
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("Uses a Unix PTY with /bin/cat.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Uses a Unix PTY with /bin/cat.");
 
         using var view = new TerminalTabView();
         using var host = new ControlHost(view, 640, 320);
-        var clipboard = host.Window.Clipboard ?? throw new AssertionException("Expected a clipboard on the headless window.");
+        var clipboard = host.Window.Clipboard
+            ?? throw new AssertionException("Expected a clipboard on the headless window.");
         var terminal = view.FindControl<TerminalControl>("Terminal")!;
         terminal.StartPty("/bin/cat");
         terminal.WriteOutput("copy this"u8);
@@ -89,7 +96,10 @@ public class TerminalControlInputTests
 
     private static string ScreenText(TerminalControl control)
     {
-        Assert.That(control.TryExportSnapshot(TerminalSnapshotExportFormat.PlainText, default, out string text), Is.True);
+        Assert.That(
+            control.TryExportSnapshot(TerminalSnapshotExportFormat.PlainText, default, out string text),
+            Is.True
+        );
         return text;
     }
 }

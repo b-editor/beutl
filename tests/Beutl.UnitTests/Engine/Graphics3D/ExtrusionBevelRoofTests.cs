@@ -44,14 +44,25 @@ public class ExtrusionBevelRoofTests
             AssertPositions(
                 ExtrusionMeshBuilderTests.BevelVertices(solid.Faces).Select(v => v.Position),
                 [
-                    .. corners.Select(p => new Vector3(p, -0.3f)), .. ridgeEnds.Select(p => new Vector3(p, ridge)),
-                    .. corners.Select(p => new Vector3(p, 0.3f)), .. ridgeEnds.Select(p => new Vector3(p, -ridge)),
-                ]);
+                    .. corners.Select(p => new Vector3(p, -0.3f)),
+                    .. ridgeEnds.Select(p => new Vector3(p, ridge)),
+                    .. corners.Select(p => new Vector3(p, 0.3f)),
+                    .. ridgeEnds.Select(p => new Vector3(p, -ridge)),
+                ]
+            );
 
             int slopes = AssertTheNormalsOfTheNearestSide(solid.Faces, size, new Vector2(40, 4));
-            Assert.That(slopes, Is.EqualTo(12), "Two triangles for each long side and one for each end, front and back.");
+            Assert.That(
+                slopes,
+                Is.EqualTo(12),
+                "Two triangles for each long side and one for each end, front and back."
+            );
 
-            double volume = ExtrusionMeshBuilderTests.MeasureClosedSolid(solid.Faces, solid.Walls, everyEdgeTwice: true);
+            double volume = ExtrusionMeshBuilderTests.MeasureClosedSolid(
+                solid.Faces,
+                solid.Walls,
+                everyEdgeTwice: true
+            );
             // The heights fill a hipped roof: a prism 36 long under the ridge and the two halves of a pyramid.
             double heights = (36 * 4 * 2 / 2.0) + (4 * 4 * 2 / 3.0);
             Assert.That(volume, Is.EqualTo(ExpectedVolume(160, heights, size)).Within(1e-5).Percent);
@@ -74,14 +85,21 @@ public class ExtrusionBevelRoofTests
             AssertPositions(
                 ExtrusionMeshBuilderTests.BevelVertices(solid.Faces).Select(v => v.Position),
                 [
-                    .. corners.Select(p => new Vector3(p, -0.3f)), new Vector3(5, 5, apex),
-                    .. corners.Select(p => new Vector3(p, 0.3f)), new Vector3(5, 5, -apex),
-                ]);
+                    .. corners.Select(p => new Vector3(p, -0.3f)),
+                    new Vector3(5, 5, apex),
+                    .. corners.Select(p => new Vector3(p, 0.3f)),
+                    new Vector3(5, 5, -apex),
+                ]
+            );
 
             int slopes = AssertTheNormalsOfTheNearestSide(solid.Faces, size, new Vector2(10, 10));
             Assert.That(slopes, Is.EqualTo(8), "One triangle for each side, front and back.");
 
-            double volume = ExtrusionMeshBuilderTests.MeasureClosedSolid(solid.Faces, solid.Walls, everyEdgeTwice: true);
+            double volume = ExtrusionMeshBuilderTests.MeasureClosedSolid(
+                solid.Faces,
+                solid.Walls,
+                everyEdgeTwice: true
+            );
             Assert.That(volume, Is.EqualTo(ExpectedVolume(100, 100 * 5 / 3.0, size)).Within(1e-5).Percent);
         }
     }
@@ -130,10 +148,16 @@ public class ExtrusionBevelRoofTests
         {
             // The flat face is the block's, as it was. Where the arm's crease meets its right side it has a point a
             // float off the line as well, for the crease to end at.
-            Assert.That(solid.Bevel.Inner!.Points, Is.SupersetOf(new Vector2[] { new(5, 5), new(35, 5), new(35, 35), new(5, 35) }),
-                "The flat face keeps the block's corners");
-            Assert.That(solid.Bevel.Inner.Points.Where(p => !ExtrusionOutlineTests.IsOnSquare(p, 5, 35)), Is.Empty,
-                "and has no point off its sides.");
+            Assert.That(
+                solid.Bevel.Inner!.Points,
+                Is.SupersetOf(new Vector2[] { new(5, 5), new(35, 5), new(35, 35), new(5, 35) }),
+                "The flat face keeps the block's corners"
+            );
+            Assert.That(
+                solid.Bevel.Inner.Points.Where(p => !ExtrusionOutlineTests.IsOnSquare(p, 5, 35)),
+                Is.Empty,
+                "and has no point off its sides."
+            );
             for (float y = 3.03f; y < 37; y += 0.37f)
             {
                 AssertHeight(mesh, 37.5f, y, 2.5, size, "2.5 inside the block's right side");
@@ -166,9 +190,11 @@ public class ExtrusionBevelRoofTests
         {
             ExtrusionMeshBuilderTests.MeasureClosedSolid(faces, walls, everyEdgeTwice: true);
             ExtrusionMeshBuilderTests.AssertWindsInward(faces);
-            Assert.That(ExtrusionMeshBuilderTests.BevelVertices(faces).Select(v => v.Position),
+            Assert.That(
+                ExtrusionMeshBuilderTests.BevelVertices(faces).Select(v => v.Position),
                 Has.Some.Matches<Vector3>(p => Vector3.Distance(p, new Vector3(2, 2, FrontZAtHeight(2, size))) < 1e-5f),
-                "The crease ends where the ridges of the two arms meet.");
+                "The crease ends where the ridges of the two arms meet."
+            );
 
             for (float along = 2.2f; along < 3.9f; along += 0.17f)
             {
@@ -186,16 +212,25 @@ public class ExtrusionBevelRoofTests
 
             // Four slopes meet where the crease ends: those of the two outer sides, and on each side of the crease that
             // of one inner side. Each keeps the normal of its own plane there.
-            Vector3[] normals = [.. faces.Vertices
-                .Where(v => v.Normal.Z < 0 && Vector2.Distance(new Vector2(v.Position.X, v.Position.Y), new Vector2(2, 2)) < 1e-4f)
-                .Select(v => v.Normal)
-                .Distinct()];
+            Vector3[] normals =
+            [
+                .. faces
+                    .Vertices.Where(v =>
+                        v.Normal.Z < 0
+                        && Vector2.Distance(new Vector2(v.Position.X, v.Position.Y), new Vector2(2, 2)) < 1e-4f
+                    )
+                    .Select(v => v.Normal)
+                    .Distinct(),
+            ];
             Assert.That(normals, Has.Length.EqualTo(4), "A normal for each slope at the end of the crease");
             foreach (Vector2 outward in new Vector2[] { new(-1, 0), new(0, -1), new(1, 0), new(0, 1) })
             {
                 Vector3 expected = Vector3.Normalize(new Vector3(outward * Depth, -size));
-                Assert.That(normals, Has.Some.Matches<Vector3>(n => Vector3.Distance(n, expected) < 1e-5f),
-                    $"The normal of the slope that descends toward {outward}");
+                Assert.That(
+                    normals,
+                    Has.Some.Matches<Vector3>(n => Vector3.Distance(n, expected) < 1e-5f),
+                    $"The normal of the slope that descends toward {outward}"
+                );
             }
         }
     }
@@ -231,7 +266,10 @@ public class ExtrusionBevelRoofTests
     // coordinates' differences as the distance, which is exact and needs no roof to work out. Every vertex of the
     // front and every point a ray is sent at must be that high, and the back must be the front's mirror.
     [TestCaseSource(nameof(AxisAlignedCases))]
-    public void OnAnAxisAlignedShape_TheBevelIsAsHighAsTheMitredOffsetReaches_EverywhereOnBothFaces(Func<SKPath> create, float size)
+    public void OnAnAxisAlignedShape_TheBevelIsAsHighAsTheMitredOffsetReaches_EverywhereOnBothFaces(
+        Func<SKPath> create,
+        float size
+    )
     {
         using SKPath path = create();
         Solid solid = Build(path, size);
@@ -248,15 +286,22 @@ public class ExtrusionBevelRoofTests
             foreach (Vertex3D vertex in front)
             {
                 double ideal = IdealHeight(solid.Outline, vertex.Position.X, vertex.Position.Y, size);
-                Assert.That(HeightOf(vertex.Position.Z, size), Is.EqualTo(ideal).Within(HeightTolerance * size),
-                    $"The height of the vertex at {vertex.Position}");
+                Assert.That(
+                    HeightOf(vertex.Position.Z, size),
+                    Is.EqualTo(ideal).Within(HeightTolerance * size),
+                    $"The height of the vertex at {vertex.Position}"
+                );
             }
 
-            Assert.That(back.Select(v => v.Position with { Z = -v.Position.Z }).Distinct(),
-                Is.EquivalentTo(front.Select(v => v.Position).Distinct()), "The back is the mirror of the front.");
+            Assert.That(
+                back.Select(v => v.Position with { Z = -v.Position.Z }).Distinct(),
+                Is.EquivalentTo(front.Select(v => v.Position).Distinct()),
+                "The back is the mirror of the front."
+            );
 
             int sent = 0;
-            float stepX = (float)bounds.Width / 61, stepY = (float)bounds.Height / 61;
+            float stepX = (float)bounds.Width / 61,
+                stepY = (float)bounds.Height / 61;
             for (float y = (float)bounds.Top + (stepY * 0.31f); y < bounds.Bottom; y += stepY)
             {
                 for (float x = (float)bounds.Left + (stepX * 0.43f); x < bounds.Right; x += stepX)
@@ -275,11 +320,17 @@ public class ExtrusionBevelRoofTests
 
     private static IEnumerable<TestCaseData> CurvedCases()
     {
-        yield return new TestCaseData((Func<SKPath>)(() => Ring(50, 60, 10, 7)), 5f).SetArgDisplayNames("RingThinnerThanTwiceTheSize");
-        yield return new TestCaseData((Func<SKPath>)(() => ExtrusionMeshBuilderTests.TextPath("Beutl ag", FontWeight.Regular)), 4f)
-            .SetArgDisplayNames("LatinText");
-        yield return new TestCaseData((Func<SKPath>)(() => ExtrusionMeshBuilderTests.TextPath("永遠の春", FontWeight.Regular)), 3f)
-            .SetArgDisplayNames("JapaneseText");
+        yield return new TestCaseData((Func<SKPath>)(() => Ring(50, 60, 10, 7)), 5f).SetArgDisplayNames(
+            "RingThinnerThanTwiceTheSize"
+        );
+        yield return new TestCaseData(
+            (Func<SKPath>)(() => ExtrusionMeshBuilderTests.TextPath("Beutl ag", FontWeight.Regular)),
+            4f
+        ).SetArgDisplayNames("LatinText");
+        yield return new TestCaseData(
+            (Func<SKPath>)(() => ExtrusionMeshBuilderTests.TextPath("永遠の春", FontWeight.Regular)),
+            3f
+        ).SetArgDisplayNames("JapaneseText");
     }
 
     // A curve has no exact heights to compare with, but what holds for every bevel still must: the solid is
@@ -287,7 +338,9 @@ public class ExtrusionBevelRoofTests
     // triangle of the front folds over to face the back.
     [TestCaseSource(nameof(CurvedCases))]
     public void OnACurvedShapeNarrowerThanTwiceTheSize_TheBevelIsClosed_StaysBetweenTheOutlineAndTheFace_AndDoesNotFold(
-        Func<SKPath> create, float size)
+        Func<SKPath> create,
+        float size
+    )
     {
         using SKPath path = create();
         Solid solid = Build(path, size);
@@ -296,7 +349,11 @@ public class ExtrusionBevelRoofTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(solid.Bevel.BandHeights, Is.Not.Null, "The shape must have a part whose bevels meet for this to test them.");
+            Assert.That(
+                solid.Bevel.BandHeights,
+                Is.Not.Null,
+                "The shape must have a part whose bevels meet for this to test them."
+            );
             ExtrusionMeshBuilderTests.MeasureClosedSolid(solid.Faces, solid.Walls, everyEdgeTwice: true);
             ExtrusionMeshBuilderTests.AssertWindsInward(solid.Faces);
 
@@ -309,7 +366,11 @@ public class ExtrusionBevelRoofTests
                 var point = new Vector2(vertex.Position.X, vertex.Position.Y);
                 min = Vector2.Min(min, point);
                 max = Vector2.Max(max, point);
-                Assert.That(vertex.Position.Z, Is.InRange(ExtrusionMeshBuilder.FrontZ, frontEdge), $"The front at {point}");
+                Assert.That(
+                    vertex.Position.Z,
+                    Is.InRange(ExtrusionMeshBuilder.FrontZ, frontEdge),
+                    $"The front at {point}"
+                );
                 if (outlinePoints.Contains(point))
                 {
                     Assert.That(vertex.Position.Z, Is.EqualTo(frontEdge), $"{point}: a point of the outline");
@@ -321,9 +382,21 @@ public class ExtrusionBevelRoofTests
                 }
             }
 
-            Assert.That(atTheOutline, Is.EquivalentTo(outlinePoints), "Every point of the outline is a point of the bevel.");
-            Assert.That(min, Is.EqualTo(new Vector2(solid.Outline.Bounds.Left, solid.Outline.Bounds.Top)), "The faces reach the outline's bounds");
-            Assert.That(max, Is.EqualTo(new Vector2(solid.Outline.Bounds.Right, solid.Outline.Bounds.Bottom)), "and no farther.");
+            Assert.That(
+                atTheOutline,
+                Is.EquivalentTo(outlinePoints),
+                "Every point of the outline is a point of the bevel."
+            );
+            Assert.That(
+                min,
+                Is.EqualTo(new Vector2(solid.Outline.Bounds.Left, solid.Outline.Bounds.Top)),
+                "The faces reach the outline's bounds"
+            );
+            Assert.That(
+                max,
+                Is.EqualTo(new Vector2(solid.Outline.Bounds.Right, solid.Outline.Bounds.Bottom)),
+                "and no farther."
+            );
             Assert.That(ridges, Is.Positive, "The bevels meet below the face.");
 
             foreach ((Vertex3D a, Vertex3D b, Vertex3D c) in ExtrusionMeshBuilderTests.Triangles(solid.Faces))
@@ -332,7 +405,8 @@ public class ExtrusionBevelRoofTests
                     continue;
 
                 // A front triangle winds into the solid, toward +Z, however it slopes.
-                double turn = (((double)b.Position.X - a.Position.X) * ((double)c.Position.Y - a.Position.Y))
+                double turn =
+                    (((double)b.Position.X - a.Position.X) * ((double)c.Position.Y - a.Position.Y))
                     - (((double)b.Position.Y - a.Position.Y) * ((double)c.Position.X - a.Position.X));
                 Assert.That(turn, Is.GreaterThanOrEqualTo(0), $"The front triangle at {a.Position} faces the front.");
             }
@@ -383,7 +457,8 @@ public class ExtrusionBevelRoofTests
         Assert.That(heights, Is.Not.Null, "The strokes are narrower than twice the size.");
 
         ExtrusionOutline band = solid.Bevel.Band;
-        double level = band.Triangles.Chunk(3)
+        double level = band
+            .Triangles.Chunk(3)
             .Where(corners => corners.All(corner => heights![corner] == 0))
             .Sum(corners => AreaOf(band.Points[corners[0]], band.Points[corners[1]], band.Points[corners[2]]));
 
@@ -400,7 +475,10 @@ public class ExtrusionBevelRoofTests
     [TestCase(20.0, 5f)]
     [TestCase(10.0, 5f)]
     [TestCase(20.0, 10f)]
-    public void BesideASharpNotch_TheFlatFaceReachesAsFarAsTheCrease_AndEveryFacetSlopesAsABevelDoes(double opening, float size)
+    public void BesideASharpNotch_TheFlatFaceReachesAsFarAsTheCrease_AndEveryFacetSlopesAsABevelDoes(
+        double opening,
+        float size
+    )
     {
         // A plate 200 x 140 with a notch 60 deep in the middle of its top edge.
         double halfOpening = opening / 2 * Math.PI / 180;
@@ -424,7 +502,11 @@ public class ExtrusionBevelRoofTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(nearest, Is.LessThan(0.05f), $"How far the flat face's nearest corner lies from {corner}");
-            Assert.That(ShareOffTheSlopeOfABevel(solid.Bevel), Is.LessThan(1e-4), "The share of the bevel off a bevel's slope");
+            Assert.That(
+                ShareOffTheSlopeOfABevel(solid.Bevel),
+                Is.LessThan(1e-4),
+                "The share of the bevel off a bevel's slope"
+            );
             AssertClosedWithEveryProfile(solid, everyEdgeTwice: true);
         }
     }
@@ -449,7 +531,11 @@ public class ExtrusionBevelRoofTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ShareOffTheSlopeOfABevel(solid.Bevel), Is.LessThan(1e-3), "The share of the bevel off a bevel's slope");
+            Assert.That(
+                ShareOffTheSlopeOfABevel(solid.Bevel),
+                Is.LessThan(1e-3),
+                "The share of the bevel off a bevel's slope"
+            );
             AssertClosedWithEveryProfile(solid, everyEdgeTwice: true);
         }
     }
@@ -470,13 +556,18 @@ public class ExtrusionBevelRoofTests
         Assert.That(heights, Is.Not.Null, "The strokes are narrower than twice the size.");
 
         ExtrusionOutline band = solid.Bevel.Band;
-        double level = band.Triangles.Chunk(3)
+        double level = band
+            .Triangles.Chunk(3)
             .Where(corners => corners.All(corner => heights![corner] == 0))
             .Sum(corners => AreaOf(band.Points[corners[0]], band.Points[corners[1]], band.Points[corners[2]]));
         using (Assert.EnterMultipleScope())
         {
             Assert.That(level, Is.LessThan(1e-3), "The area of the level triangles");
-            Assert.That(ShareOffTheSlopeOfABevel(solid.Bevel), Is.LessThan(1e-3), "The share of the bevel off a bevel's slope");
+            Assert.That(
+                ShareOffTheSlopeOfABevel(solid.Bevel),
+                Is.LessThan(1e-3),
+                "The share of the bevel off a bevel's slope"
+            );
         }
     }
 
@@ -493,7 +584,12 @@ public class ExtrusionBevelRoofTests
         {
             foreach (ExtrusionBevelProfile profile in Enum.GetValues<ExtrusionBevelProfile>())
             {
-                ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(solid.Outline, solid.Bevel, Depth, profile: profile);
+                ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(
+                    solid.Outline,
+                    solid.Bevel,
+                    Depth,
+                    profile: profile
+                );
                 ExtrusionMeshBuilderTests.MeasureClosedSolid(faces, solid.Walls, everyEdgeTwice: true);
             }
         }
@@ -512,7 +608,11 @@ public class ExtrusionBevelRoofTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ShareOffTheSlopeOfABevel(solid.Bevel), Is.LessThan(1e-4), "The share of the bevel off a bevel's slope");
+            Assert.That(
+                ShareOffTheSlopeOfABevel(solid.Bevel),
+                Is.LessThan(1e-4),
+                "The share of the bevel off a bevel's slope"
+            );
             AssertClosedWithEveryProfile(solid, everyEdgeTwice: true);
         }
     }
@@ -523,13 +623,22 @@ public class ExtrusionBevelRoofTests
     [TestCase(948.53516f, 520.18304f, 959.96906f, 520.18304f, 973.9838f, 520.18304f)]
     [TestCase(0f, -10f, 0f, 0f, 0f, 10f)]
     [TestCase(-10f, -10f, 0f, 0f, 10f, 10f)]
-    public void APointOfTheFlatFaceInLineWithItsNeighbours_MovesOffTheLine(float ax, float ay, float bx, float by, float cx, float cy)
+    public void APointOfTheFlatFaceInLineWithItsNeighbours_MovesOffTheLine(
+        float ax,
+        float ay,
+        float bx,
+        float by,
+        float cx,
+        float cy
+    )
     {
         Vector2[] ring = [new(ax, ay), new(bx, by), new(cx, cy), new(cx + 5, cy + 20)];
 
         ExtrusionBevel.KeepPointsInLine(ring);
 
-        double cross = ((double)(ring[1].Y - ring[0].Y) * (ring[2].X - ring[1].X)) - ((double)(ring[1].X - ring[0].X) * (ring[2].Y - ring[1].Y));
+        double cross =
+            ((double)(ring[1].Y - ring[0].Y) * (ring[2].X - ring[1].X))
+            - ((double)(ring[1].X - ring[0].X) * (ring[2].Y - ring[1].Y));
         using (Assert.EnterMultipleScope())
         {
             Assert.That(cross, Is.Not.Zero, "The point lies off the line");
@@ -570,7 +679,11 @@ public class ExtrusionBevelRoofTests
     [TestCase("掌", FontWeight.Regular, 2f)]
     [TestCase("林", FontWeight.Regular, 3f)]
     [TestCase("煮", FontWeight.Regular, 3f)]
-    public void OnALetter_EveryCornerOfABevelsTriangleIsLitAsTheTriangleSlopes(string letter, FontWeight weight, float size)
+    public void OnALetter_EveryCornerOfABevelsTriangleIsLitAsTheTriangleSlopes(
+        string letter,
+        FontWeight weight,
+        float size
+    )
     {
         using SKPath path = ExtrusionMeshBuilderTests.TextPath(letter, weight);
         ExtrusionBevel bevel = Build(path, size).Bevel;
@@ -587,7 +700,9 @@ public class ExtrusionBevelRoofTests
                 ExtrusionBandCorners.Vertex vertex = corners.Vertices[corners.Corners[k]];
                 double cosine = (vertex.NormalX * x) + (vertex.NormalY * y);
                 if (cosine < limit)
-                    off.Add($"{bevel.Band.Points[vertex.Point]}: {Math.Acos(Math.Clamp(cosine, -1, 1)) * 180 / Math.PI:F0} degrees");
+                    off.Add(
+                        $"{bevel.Band.Points[vertex.Point]}: {Math.Acos(Math.Clamp(cosine, -1, 1)) * 180 / Math.PI:F0} degrees"
+                    );
             }
         }
 
@@ -604,7 +719,11 @@ public class ExtrusionBevelRoofTests
     // corner, and a bevel can reach past the corner along another edge that runs as one of the two.
     [TestCase("は", FontWeight.Bold, 3f)]
     [TestCase("別", FontWeight.Bold, 5f)]
-    public void AtASharpCorner_ATriangleThatSlopesAsAnEdgesBevelTakesTheEdgesNormal(string letter, FontWeight weight, float size)
+    public void AtASharpCorner_ATriangleThatSlopesAsAnEdgesBevelTakesTheEdgesNormal(
+        string letter,
+        FontWeight weight,
+        float size
+    )
     {
         using SKPath path = ExtrusionMeshBuilderTests.TextPath(letter, weight);
         ExtrusionBevel bevel = Build(path, size).Bevel;
@@ -641,7 +760,8 @@ public class ExtrusionBevelRoofTests
                 if ((incoming.X * outgoing.X) + (incoming.Y * outgoing.Y) > ExtrusionVector.SmoothTurnCosine)
                     continue;
 
-                (double X, double Y)? edge = (incoming.X * x) + (incoming.Y * y) > sameSlope ? incoming
+                (double X, double Y)? edge =
+                    (incoming.X * x) + (incoming.Y * y) > sameSlope ? incoming
                     : (outgoing.X * x) + (outgoing.Y * y) > sameSlope ? outgoing
                     : null;
                 if (edge is not { } expected)
@@ -650,7 +770,9 @@ public class ExtrusionBevelRoofTests
                 sloped++;
                 ExtrusionBandCorners.Vertex vertex = corners.Vertices[corners.Corners[k]];
                 if (Math.Abs(vertex.NormalX - expected.X) > 1e-9 || Math.Abs(vertex.NormalY - expected.Y) > 1e-9)
-                    wrong.Add($"{band.Points[point]}: ({vertex.NormalX:F4}, {vertex.NormalY:F4}) for ({expected.X:F4}, {expected.Y:F4})");
+                    wrong.Add(
+                        $"{band.Points[point]}: ({vertex.NormalX:F4}, {vertex.NormalY:F4}) for ({expected.X:F4}, {expected.Y:F4})"
+                    );
             }
         }
 
@@ -687,8 +809,20 @@ public class ExtrusionBevelRoofTests
         float[] heights = HeightsOf(bevel);
         for (int t = 0; t < band.Triangles.Length; t += 3)
         {
-            int a = band.Triangles[t], b = band.Triangles[t + 1], c = band.Triangles[t + 2];
-            if (ExtrusionBandRoof.Rise(band.Points[a], band.Points[b], band.Points[c], heights[a], heights[b], heights[c]) is not { } rise)
+            int a = band.Triangles[t],
+                b = band.Triangles[t + 1],
+                c = band.Triangles[t + 2];
+            if (
+                ExtrusionBandRoof.Rise(
+                    band.Points[a],
+                    band.Points[b],
+                    band.Points[c],
+                    heights[a],
+                    heights[b],
+                    heights[c]
+                )
+                is not { } rise
+            )
                 continue;
 
             double steepness = Math.Sqrt((rise.X * rise.X) + (rise.Y * rise.Y));
@@ -711,7 +845,12 @@ public class ExtrusionBevelRoofTests
     {
         foreach (ExtrusionBevelProfile profile in Enum.GetValues<ExtrusionBevelProfile>())
         {
-            ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(solid.Outline, solid.Bevel, Depth, profile: profile);
+            ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(
+                solid.Outline,
+                solid.Bevel,
+                Depth,
+                profile: profile
+            );
             ExtrusionMeshBuilderTests.MeasureClosedSolid(faces, solid.Walls, everyEdgeTwice);
             ExtrusionMeshBuilderTests.AssertWindsInward(faces);
         }
@@ -731,11 +870,16 @@ public class ExtrusionBevelRoofTests
         ExtrusionOutline band = bevel.Band;
         float[] heights = HeightsOf(bevel);
         float size = bevel.Size;
-        double area = 0, offSlope = 0;
+        double area = 0,
+            offSlope = 0;
         for (int t = 0; t < band.Triangles.Length; t += 3)
         {
-            int a = band.Triangles[t], b = band.Triangles[t + 1], c = band.Triangles[t + 2];
-            Vector2 pa = band.Points[a], pb = band.Points[b], pc = band.Points[c];
+            int a = band.Triangles[t],
+                b = band.Triangles[t + 1],
+                c = band.Triangles[t + 2];
+            Vector2 pa = band.Points[a],
+                pb = band.Points[b],
+                pc = band.Points[c];
             double triangle = AreaOf(pa, pb, pc);
             (double X, double Y)? rise = ExtrusionBandRoof.Rise(pa, pb, pc, heights[a], heights[b], heights[c]);
             double steepness = rise is { } r ? Math.Sqrt((r.X * r.X) + (r.Y * r.Y)) : 0;
@@ -770,9 +914,22 @@ public class ExtrusionBevelRoofTests
             foreach (Vertex3D vertex in solid.Faces.Vertices)
             {
                 bool front = vertex.Normal.Z < 0;
-                Assert.That(vertex.Position.Z, Is.EqualTo(front ? ExtrusionMeshBuilder.FrontZ + Depth : ExtrusionMeshBuilder.BackZ - Depth).Within(1e-6f));
-                Assert.That(Vector3.Distance(vertex.Normal, new Vector3(0, 0, front ? -1 : 1)), Is.LessThan(1e-6f), $"The normal at {vertex.Position}");
-                Assert.That(float.IsFinite(vertex.Tangent.X) && float.IsFinite(vertex.Tangent.Y) && float.IsFinite(vertex.Tangent.Z), $"The tangent at {vertex.Position}");
+                Assert.That(
+                    vertex.Position.Z,
+                    Is.EqualTo(front ? ExtrusionMeshBuilder.FrontZ + Depth : ExtrusionMeshBuilder.BackZ - Depth)
+                        .Within(1e-6f)
+                );
+                Assert.That(
+                    Vector3.Distance(vertex.Normal, new Vector3(0, 0, front ? -1 : 1)),
+                    Is.LessThan(1e-6f),
+                    $"The normal at {vertex.Position}"
+                );
+                Assert.That(
+                    float.IsFinite(vertex.Tangent.X)
+                        && float.IsFinite(vertex.Tangent.Y)
+                        && float.IsFinite(vertex.Tangent.Z),
+                    $"The tangent at {vertex.Position}"
+                );
             }
         }
     }
@@ -797,7 +954,11 @@ public class ExtrusionBevelRoofTests
                     float? z = FrontZAt(mesh, 50 + (cos * radius), 60 + (sin * radius));
                     Assert.That(z, Is.Not.Null, $"A ray at radius {radius} must hit the front.");
                     if (z is { } hit)
-                        Assert.That(HeightOf(hit, size), Is.EqualTo(height).Within(0.15), $"The height at radius {radius}, step {i}");
+                        Assert.That(
+                            HeightOf(hit, size),
+                            Is.EqualTo(height).Within(0.15),
+                            $"The height at radius {radius}, step {i}"
+                        );
                 }
             }
         }
@@ -809,7 +970,11 @@ public class ExtrusionBevelRoofTests
         ExtrusionBevel? bevel = ExtrusionBevel.Create(outline, size);
         Assert.That(bevel, Is.Not.Null, "The bevel's outlines must be built, or the solid has no bevel to test.");
         return new Solid(
-            outline, bevel!, ExtrusionMeshBuilder.BuildFaces(outline, bevel, Depth), ExtrusionMeshBuilder.BuildWalls(outline, Depth));
+            outline,
+            bevel!,
+            ExtrusionMeshBuilder.BuildFaces(outline, bevel, Depth),
+            ExtrusionMeshBuilder.BuildWalls(outline, Depth)
+        );
     }
 
     private static ModelMesh.Resource CreateMesh(ExtrusionMeshPart part)
@@ -820,8 +985,16 @@ public class ExtrusionBevelRoofTests
     // The Z of the front face at a point of the canvas, as a ray from before the solid finds it.
     internal static float? FrontZAt(Mesh.Resource mesh, float x, float y)
     {
-        return HitTester3D.RayIntersectsMesh(new Ray3D(new Vector3(x, y, -10), Vector3.UnitZ), mesh, cullBackFaces: true,
-            mirrored: false, cutout: null, out float distance) ? distance - 10 : null;
+        return HitTester3D.RayIntersectsMesh(
+            new Ray3D(new Vector3(x, y, -10), Vector3.UnitZ),
+            mesh,
+            cullBackFaces: true,
+            mirrored: false,
+            cutout: null,
+            out float distance
+        )
+            ? distance - 10
+            : null;
     }
 
     private static void AssertHeight(Mesh.Resource mesh, float x, float y, double height, float size, string what)
@@ -829,7 +1002,11 @@ public class ExtrusionBevelRoofTests
         float? z = FrontZAt(mesh, x, y);
         Assert.That(z, Is.Not.Null, $"A ray at ({x}, {y}) must hit the front: {what}.");
         if (z is { } hit)
-            Assert.That(HeightOf(hit, size), Is.EqualTo(height).Within(HeightTolerance * size), $"The height at ({x}, {y}): {what}");
+            Assert.That(
+                HeightOf(hit, size),
+                Is.EqualTo(height).Within(HeightTolerance * size),
+                $"The height at ({x}, {y}): {what}"
+            );
     }
 
     private static double HeightOf(float frontZ, float size)
@@ -875,8 +1052,11 @@ public class ExtrusionBevelRoofTests
         Assert.That(distinct, Has.Length.EqualTo(expected.Length), "The number of places the bevels' vertices lie at");
         foreach (Vector3 position in expected)
         {
-            Assert.That(distinct, Has.Some.Matches<Vector3>(p => Vector3.Distance(p, position) < 1e-5f),
-                $"A vertex of the bevels at {position}");
+            Assert.That(
+                distinct,
+                Has.Some.Matches<Vector3>(p => Vector3.Distance(p, position) < 1e-5f),
+                $"A vertex of the bevels at {position}"
+            );
         }
     }
 
@@ -890,14 +1070,20 @@ public class ExtrusionBevelRoofTests
             Vector3 middle = (a.Position + b.Position + c.Position) / 3;
             (float Distance, Vector2 Normal)[] sides =
             [
-                (middle.X, new(-1, 0)), (extent.X - middle.X, new(1, 0)), (middle.Y, new(0, -1)), (extent.Y - middle.Y, new(0, 1)),
+                (middle.X, new(-1, 0)),
+                (extent.X - middle.X, new(1, 0)),
+                (middle.Y, new(0, -1)),
+                (extent.Y - middle.Y, new(0, 1)),
             ];
             Vector2 outward = sides.MinBy(side => side.Distance).Normal;
             Vector3 expected = Vector3.Normalize(new Vector3(outward * Depth, middle.Z < 0 ? -size : size));
             foreach (Vertex3D vertex in new[] { a, b, c })
             {
-                Assert.That(Vector3.Distance(vertex.Normal, expected), Is.LessThan(1e-5f),
-                    $"The normal at {vertex.Position} of the slope around {middle}");
+                Assert.That(
+                    Vector3.Distance(vertex.Normal, expected),
+                    Is.LessThan(1e-5f),
+                    $"The normal at {vertex.Position} of the slope around {middle}"
+                );
             }
 
             count++;
@@ -906,5 +1092,10 @@ public class ExtrusionBevelRoofTests
         return count;
     }
 
-    private sealed record Solid(ExtrusionOutline Outline, ExtrusionBevel Bevel, ExtrusionMeshPart Faces, ExtrusionMeshPart Walls);
+    private sealed record Solid(
+        ExtrusionOutline Outline,
+        ExtrusionBevel Bevel,
+        ExtrusionMeshPart Faces,
+        ExtrusionMeshPart Walls
+    );
 }

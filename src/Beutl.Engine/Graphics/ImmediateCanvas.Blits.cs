@@ -24,11 +24,11 @@ public partial class ImmediateCanvas
         }
     }
 
-    public void DrawRenderTarget(RenderTarget renderTarget, Point point)
-        => DrawRenderTargetCore(renderTarget, point, flushSource: !CanConsumeWithoutFlush(renderTarget));
+    public void DrawRenderTarget(RenderTarget renderTarget, Point point) =>
+        DrawRenderTargetCore(renderTarget, point, flushSource: !CanConsumeWithoutFlush(renderTarget));
 
-    internal void DrawRenderTargetWithoutFlush(RenderTarget renderTarget, Point point)
-        => DrawRenderTargetCore(renderTarget, point, flushSource: !SharesContextWith(renderTarget.RawValue));
+    internal void DrawRenderTargetWithoutFlush(RenderTarget renderTarget, Point point) =>
+        DrawRenderTargetCore(renderTarget, point, flushSource: !SharesContextWith(renderTarget.RawValue));
 
     private void DrawRenderTargetCore(RenderTarget renderTarget, Point point, bool flushSource)
     {
@@ -53,9 +53,7 @@ public partial class ImmediateCanvas
     private SKSamplingOptions GetPointBlitSampling()
     {
         Matrix transform = _currentTransform;
-        return MathF.Abs(transform.M11) == 1f
-               && MathF.Abs(transform.M22) == 1f
-               && IsAxisAlignedAffine(transform)
+        return MathF.Abs(transform.M11) == 1f && MathF.Abs(transform.M22) == 1f && IsAxisAlignedAffine(transform)
             ? new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None)
             : s_compositeSampling;
     }
@@ -64,12 +62,8 @@ public partial class ImmediateCanvas
     /// Reports whether <paramref name="transform"/> only scales and translates: no rotation, shear or perspective,
     /// so the device axes stay parallel to the local ones.
     /// </summary>
-    private static bool IsAxisAlignedAffine(in Matrix transform)
-        => transform.M12 == 0
-           && transform.M13 == 0
-           && transform.M21 == 0
-           && transform.M23 == 0
-           && transform.M33 == 1;
+    private static bool IsAxisAlignedAffine(in Matrix transform) =>
+        transform.M12 == 0 && transform.M13 == 0 && transform.M21 == 0 && transform.M23 == 0 && transform.M33 == 1;
 
     /// <summary>Resets the shared fill paint for a raw blit: no brush, the direct blend mode and the given edge mode.</summary>
     private void PrepareBlitPaint(bool antialias)
@@ -79,14 +73,11 @@ public partial class ImmediateCanvas
         SharedFillPaint.IsAntialias = antialias;
     }
 
-    public void DrawRenderTargetScaled(RenderTarget renderTarget, Rect dest)
-        => DrawRenderTargetScaledCore(
-            renderTarget,
-            dest,
-            flushSource: !CanConsumeWithoutFlush(renderTarget));
+    public void DrawRenderTargetScaled(RenderTarget renderTarget, Rect dest) =>
+        DrawRenderTargetScaledCore(renderTarget, dest, flushSource: !CanConsumeWithoutFlush(renderTarget));
 
-    internal void DrawRenderTargetScaledWithoutFlush(RenderTarget renderTarget, Rect dest)
-        => DrawRenderTargetScaledCore(renderTarget, dest, flushSource: false);
+    internal void DrawRenderTargetScaledWithoutFlush(RenderTarget renderTarget, Rect dest) =>
+        DrawRenderTargetScaledCore(renderTarget, dest, flushSource: false);
 
     private bool CanConsumeWithoutFlush(RenderTarget renderTarget)
     {
@@ -124,19 +115,21 @@ public partial class ImmediateCanvas
         float sourceDensity,
         PixelSize sourceSize,
         float destinationDensity,
-        Matrix destinationTransform)
+        Matrix destinationTransform
+    )
     {
-        if (destinationDensity != sourceDensity
+        if (
+            destinationDensity != sourceDensity
             || destinationTransform.M11 != sourceDensity
             || destinationTransform.M22 != sourceDensity
-            || !IsAxisAlignedAffine(destinationTransform))
+            || !IsAxisAlignedAffine(destinationTransform)
+        )
         {
             return false;
         }
 
         PixelRect deviceBounds = PixelRect.FromRect(dest, sourceDensity);
-        if (deviceBounds.Size != sourceSize
-            || deviceBounds.ToRect(sourceDensity) != dest)
+        if (deviceBounds.Size != sourceSize || deviceBounds.ToRect(sourceDensity) != dest)
         {
             return false;
         }
@@ -144,8 +137,10 @@ public partial class ImmediateCanvas
         Point mappedOrigin = dest.Position * destinationTransform;
         int x = (int)MathF.Round(mappedOrigin.X);
         int y = (int)MathF.Round(mappedOrigin.Y);
-        if (MathF.Abs(mappedOrigin.X - x) > PixelAlignmentTolerance
-            || MathF.Abs(mappedOrigin.Y - y) > PixelAlignmentTolerance)
+        if (
+            MathF.Abs(mappedOrigin.X - x) > PixelAlignmentTolerance
+            || MathF.Abs(mappedOrigin.Y - y) > PixelAlignmentTolerance
+        )
         {
             return false;
         }
@@ -183,7 +178,8 @@ public partial class ImmediateCanvas
                 source,
                 destination,
                 new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None),
-                SharedFillPaint);
+                SharedFillPaint
+            );
         }
     }
 
@@ -204,10 +200,12 @@ public partial class ImmediateCanvas
         Point mappedFar = new Point(dest.Right, dest.Bottom) * transform;
         int x = (int)MathF.Round(mappedOrigin.X);
         int y = (int)MathF.Round(mappedOrigin.Y);
-        if (MathF.Abs(mappedOrigin.X - x) > PixelAlignmentTolerance
+        if (
+            MathF.Abs(mappedOrigin.X - x) > PixelAlignmentTolerance
             || MathF.Abs(mappedOrigin.Y - y) > PixelAlignmentTolerance
             || MathF.Abs(mappedFar.X - (x + sourceSize.Width)) > PixelAlignmentTolerance
-            || MathF.Abs(mappedFar.Y - (y + sourceSize.Height)) > PixelAlignmentTolerance)
+            || MathF.Abs(mappedFar.Y - (y + sourceSize.Height)) > PixelAlignmentTolerance
+        )
         {
             return false;
         }
@@ -224,10 +222,13 @@ public partial class ImmediateCanvas
         renderTarget.PrepareBackendForSkiaSampling();
 
         // Resampling a buffer that already lands on exact device pixels only softens and rings it.
-        if (TryGetLosslessDeviceOrigin(
+        if (
+            TryGetLosslessDeviceOrigin(
                 dest,
                 new PixelSize(renderTarget.Width, renderTarget.Height),
-                out PixelPoint deviceOrigin))
+                out PixelPoint deviceOrigin
+            )
+        )
         {
             DrawRenderTargetPixelsWithoutFlush(renderTarget, deviceOrigin.X, deviceOrigin.Y);
         }

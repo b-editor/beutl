@@ -17,14 +17,18 @@ public sealed class CompressorPropertiesExtension : PropertyEditorExtension
         registry.RegisterGroup(
             properties =>
             {
-                foreach (IGrouping<CoreObject, IPropertyAdapter> group in properties
-                             .Where(p => p.GetEngineProperty()?.GetOwnerObject() is CompressorEffect)
-                             .GroupBy(p => p.GetEngineProperty()!.GetOwnerObject()!))
+                foreach (
+                    IGrouping<CoreObject, IPropertyAdapter> group in properties
+                        .Where(p => p.GetEngineProperty()?.GetOwnerObject() is CompressorEffect)
+                        .GroupBy(p => p.GetEngineProperty()!.GetOwnerObject()!)
+                )
                 {
                     var compressor = (CompressorEffect)group.Key;
                     IPropertyAdapter[] matched = [.. group];
-                    if (matched.Any(p => ReferenceEquals(p.GetEngineProperty(), compressor.Threshold))
-                        && matched.Any(p => ReferenceEquals(p.GetEngineProperty(), compressor.Ratio)))
+                    if (
+                        matched.Any(p => ReferenceEquals(p.GetEngineProperty(), compressor.Threshold))
+                        && matched.Any(p => ReferenceEquals(p.GetEngineProperty(), compressor.Ratio))
+                    )
                     {
                         return matched;
                     }
@@ -33,6 +37,7 @@ public sealed class CompressorPropertiesExtension : PropertyEditorExtension
                 return [];
             },
             properties => new CompressorPropertiesViewModel(properties),
-            context => new CompressorPropertiesEditor(PropertiesEditorViewModel.SurfaceOf(context)));
+            context => new CompressorPropertiesEditor(PropertiesEditorViewModel.SurfaceOf(context))
+        );
     }
 }

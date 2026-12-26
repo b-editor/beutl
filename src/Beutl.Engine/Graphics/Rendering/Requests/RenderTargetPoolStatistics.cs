@@ -11,4 +11,5 @@ internal readonly record struct RenderTargetPoolStatistics(
     long OwnedBytes,
     long RetainedBytes,
     int PeakLiveTargets,
-    long PeakLiveBytes);
+    long PeakLiveBytes
+);

@@ -18,21 +18,27 @@ public class HtmlFrameCostBenchmark
         using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
         var client = new HtmlWorkerClient(process);
         var report = new StringBuilder();
-        report.AppendLine($"CEF {CefPin.Version}, {Environment.OSVersion}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}, {Environment.ProcessorCount} logical processors");
-        report.AppendLine("| size | scale | frames | seek+settle (ms) | begin frame + paint (ms) | worker total (ms) | copy to host (ms) | host total (ms) | frames per second |");
+        report.AppendLine(
+            $"CEF {CefPin.Version}, {Environment.OSVersion}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}, {Environment.ProcessorCount} logical processors"
+        );
+        report.AppendLine(
+            "| size | scale | frames | seek+settle (ms) | begin frame + paint (ms) | worker total (ms) | copy to host (ms) | host total (ms) | frames per second |"
+        );
         report.AppendLine("|---|---|---|---|---|---|---|---|---|");
 
         foreach ((int width, int height, float scale) in new[] { (1280, 720, 1f), (1920, 1080, 1f), (960, 540, 2f) })
         {
-            await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions
-            {
-                RootDirectory = CefTestEnvironment.PageFolder("perf-scene"),
-                Width = width,
-                Height = height,
-                DeviceScaleFactor = scale,
-                ReadyTimeout = TimeSpan.FromSeconds(30),
-                FrameTimeout = TimeSpan.FromSeconds(30),
-            });
+            await using HtmlPage page = await client.OpenPageAsync(
+                new HtmlPageOptions
+                {
+                    RootDirectory = CefTestEnvironment.PageFolder("perf-scene"),
+                    Width = width,
+                    Height = height,
+                    DeviceScaleFactor = scale,
+                    ReadyTimeout = TimeSpan.FromSeconds(30),
+                    FrameTimeout = TimeSpan.FromSeconds(30),
+                }
+            );
 
             for (int i = 0; i < 20; i++)
             {
@@ -59,12 +65,18 @@ public class HtmlFrameCostBenchmark
             {
                 double[] sorted = [.. values.Order()];
                 double mean = values.Average();
-                return string.Create(CultureInfo.InvariantCulture, $"{mean:0.00} (median {sorted[sorted.Length / 2]:0.00}, p95 {sorted[(int)(sorted.Length * 0.95)]:0.00})");
+                return string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{mean:0.00} (median {sorted[sorted.Length / 2]:0.00}, p95 {sorted[(int)(sorted.Length * 0.95)]:0.00})"
+                );
             }
 
-            report.AppendLine(string.Create(
-                CultureInfo.InvariantCulture,
-                $"| {width}x{height} | {scale:0.#} | {Frames} | {Cell(seek)} | {Cell(paint)} | {Cell(worker)} | {Cell(copy)} | {Cell(total)} | {1000.0 / total.Average():0.0} |"));
+            report.AppendLine(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"| {width}x{height} | {scale:0.#} | {Frames} | {Cell(seek)} | {Cell(paint)} | {Cell(worker)} | {Cell(copy)} | {Cell(total)} | {1000.0 / total.Average():0.0} |"
+                )
+            );
         }
 
         TestContext.Out.WriteLine(report.ToString());

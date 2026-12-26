@@ -2,9 +2,7 @@
 using Beutl.Editor.PropertyEditors;
 using Beutl.Media;
 using Microsoft.Extensions.DependencyInjection;
-
 using Reactive.Bindings;
-
 using AM = Avalonia.Media;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -20,18 +18,18 @@ public class GradientStopsEditorViewModel : PropertyEditorViewModel<ICoreList<Gr
         if (property.GetEngineProperty()?.GetOwnerObject() is GradientBrush brush)
             _displayStopsRevoker = brush.ObserveDisplayStops(CurrentTime, stops => DisplayStops.Value = stops);
 
-        Value = property.GetObservable()!
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(Disposables)!;
+        Value = property.GetObservable()!.ToReadOnlyReactivePropertySlim().DisposeWith(Disposables)!;
 
-        Value.Subscribe(v =>
-        {
-            _disposable?.Dispose();
+        Value
+            .Subscribe(v =>
+            {
+                _disposable?.Dispose();
 
-            var t = v.ToAvaGradientStopsSync(CurrentTime);
-            _disposable = t.Item2;
-            Stops.Value = t.Item1;
-        }).DisposeWith(Disposables);
+                var t = v.ToAvaGradientStopsSync(CurrentTime);
+                _disposable = t.Item2;
+                Stops.Value = t.Item1;
+            })
+            .DisposeWith(Disposables);
     }
 
     public ReadOnlyReactivePropertySlim<ICoreList<GradientStop>> Value { get; }
@@ -65,13 +63,11 @@ public class GradientStopsEditorViewModel : PropertyEditorViewModel<ICoreList<Gr
         NodeItems.Dispose();
     }
 
-    public void InsertGradientStop(int index, GradientStop item)
-        => GradientStopEdits.Insert(this, Value.Value, index, item);
+    public void InsertGradientStop(int index, GradientStop item) =>
+        GradientStopEdits.Insert(this, Value.Value, index, item);
 
-    public void RemoveGradientStop(int index)
-        => GradientStopEdits.Remove(this, Value.Value, index);
+    public void RemoveGradientStop(int index) => GradientStopEdits.Remove(this, Value.Value, index);
 
-    public void ConfirmeGradientStop(int oldIndex, int newIndex)
-        => GradientStopEdits.Confirm(this, Value.Value, oldIndex, newIndex);
-
+    public void ConfirmeGradientStop(int oldIndex, int newIndex) =>
+        GradientStopEdits.Confirm(this, Value.Value, oldIndex, newIndex);
 }

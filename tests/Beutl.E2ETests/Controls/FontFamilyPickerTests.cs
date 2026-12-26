@@ -58,10 +58,10 @@ public class FontFamilyPickerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Names(viewModel), Is.EqualTo(new[]
-            {
-                "Sans", "DejaVu Sans", "Noto Sans", "Noto Sans Arabic", "Noto Sans JP"
-            }));
+            Assert.That(
+                Names(viewModel),
+                Is.EqualTo(new[] { "Sans", "DejaVu Sans", "Noto Sans", "Noto Sans Arabic", "Noto Sans JP" })
+            );
             Assert.That(viewModel.SelectedItem.Value?.DisplayName, Is.EqualTo("Sans"));
         });
     }
@@ -69,8 +69,11 @@ public class FontFamilyPickerTests
     [Test]
     public void The_fonts_macOS_keeps_for_its_own_UI_come_last()
     {
-        var viewModel = new FontFamilyPickerFlyoutViewModel(TestFonts.Manager,
-            [new FontFamily(".SF NS"), new FontFamily(".LastResort"), .. s_families], TimeSpan.Zero);
+        var viewModel = new FontFamilyPickerFlyoutViewModel(
+            TestFonts.Manager,
+            [new FontFamily(".SF NS"), new FontFamily(".LastResort"), .. s_families],
+            TimeSpan.Zero
+        );
 
         string[] names = [.. viewModel.Items.Select(item => ((FontFamily)item.UserData).Name)];
 
@@ -397,7 +400,10 @@ public class FontFamilyPickerTests
         Assert.Multiple(() =>
         {
             Assert.That(rows, Has.Length.GreaterThan(1));
-            Assert.That(rows.Select(row => NameText(row).FontFamily.Name), Is.EqualTo(rows.Select(row => FontOf(row).Name)));
+            Assert.That(
+                rows.Select(row => NameText(row).FontFamily.Name),
+                Is.EqualTo(rows.Select(row => FontOf(row).Name))
+            );
         });
     }
 
@@ -409,9 +415,17 @@ public class FontFamilyPickerTests
         // typographic family name, so a font stack names its family "Beutl Test Blocks Light", and Avalonia looks
         // that name up without "Light".
         using var fonts = ProjectFonts.Load("BeutlTestBlocks.ttf", "BeutlTestBlocksLight.ttf");
-        FontFamily[] families = [.. TestFonts.Manager.FontFamilies
-            .Where(family => family.Name.StartsWith("Beutl Test Blocks", StringComparison.Ordinal))];
-        var viewModel = new FontFamilyPickerFlyoutViewModel(TestFonts.Manager, [.. families, TestFonts.Manager.DefaultTypeface.FontFamily], TimeSpan.Zero);
+        FontFamily[] families =
+        [
+            .. TestFonts.Manager.FontFamilies.Where(family =>
+                family.Name.StartsWith("Beutl Test Blocks", StringComparison.Ordinal)
+            ),
+        ];
+        var viewModel = new FontFamilyPickerFlyoutViewModel(
+            TestFonts.Manager,
+            [.. families, TestFonts.Manager.DefaultTypeface.FontFamily],
+            TimeSpan.Zero
+        );
         using var picker = PickerHost.Open(viewModel);
         HeadlessCapture.SaveIfRequested(picker.List, nameof(FontFamilyPickerTests), "fonts-only-beutl-reads");
 
@@ -422,11 +436,14 @@ public class FontFamilyPickerTests
             {
                 TextBlock name = NameText(picker.List.GetRealizedContainers().Single(row => FontOf(row) == family));
                 // A trimmed name ends in an ellipsis, which the UI font draws when the font has none.
-                string[] faces = [.. name.TextLayout.TextLines
-                    .SelectMany(line => line.TextRuns)
-                    .OfType<ShapedTextRun>()
-                    .Where(run => run.Text.ToString() != s_ellipsis)
-                    .Select(run => run.GlyphRun.GlyphTypeface.FamilyName)];
+                string[] faces =
+                [
+                    .. name
+                        .TextLayout.TextLines.SelectMany(line => line.TextRuns)
+                        .OfType<ShapedTextRun>()
+                        .Where(run => run.Text.ToString() != s_ellipsis)
+                        .Select(run => run.GlyphRun.GlyphTypeface.FamilyName),
+                ];
                 Assert.That(faces, Is.Not.Empty.And.All.EqualTo(family.Name), family.Name);
             }
         });
@@ -438,7 +455,9 @@ public class FontFamilyPickerTests
         // A plain name draws in the default font, while a font collection that cannot find the family throws when
         // the text is laid out.
         var family = new FontFamily("Beutl Test Missing Font");
-        using var picker = PickerHost.Open(new FontFamilyPickerFlyoutViewModel(TestFonts.Manager, [family], TimeSpan.Zero));
+        using var picker = PickerHost.Open(
+            new FontFamilyPickerFlyoutViewModel(TestFonts.Manager, [family], TimeSpan.Zero)
+        );
 
         Assert.That(NameText(picker.List.GetRealizedContainers().Single()).FontFamily.Key, Is.Null);
     }
@@ -468,11 +487,24 @@ public class FontFamilyPickerTests
                 byte[] revision = WithFontRevision(data, (uint)(uniqueFonts ? i : i % 2) + 0x10000);
                 File.WriteAllBytes(Path.Combine(directory, "font.ttf"), revision);
                 fonts.LoadProjectFonts(project);
-                Assert.That(BeutlFontCollection.GetOrRegister(Avalonia.Media.FontManager.Current, fonts), Is.SameAs(collection));
-                Assert.That(collection.TryGetGlyphTypeface(family.Name, Avalonia.Media.FontStyle.Normal,
-                    Avalonia.Media.FontWeight.Normal, Avalonia.Media.FontStretch.Normal, out var face), Is.True);
-                if (i < 2) copies[i] = face!;
-                else if (!uniqueFonts) Assert.That(face, Is.SameAs(copies[i % 2]));
+                Assert.That(
+                    BeutlFontCollection.GetOrRegister(Avalonia.Media.FontManager.Current, fonts),
+                    Is.SameAs(collection)
+                );
+                Assert.That(
+                    collection.TryGetGlyphTypeface(
+                        family.Name,
+                        Avalonia.Media.FontStyle.Normal,
+                        Avalonia.Media.FontWeight.Normal,
+                        Avalonia.Media.FontStretch.Normal,
+                        out var face
+                    ),
+                    Is.True
+                );
+                if (i < 2)
+                    copies[i] = face!;
+                else if (!uniqueFonts)
+                    Assert.That(face, Is.SameAs(copies[i % 2]));
                 Assert.That(collection.CopiedFontCount, Is.EqualTo(Math.Min(i + 1, 2)));
                 Assert.That(collection.CopiedBytes, Is.EqualTo(data.Length * (long)Math.Min(i + 1, 2)));
                 fonts.ClearProjectFonts(project);
@@ -498,7 +530,8 @@ public class FontFamilyPickerTests
         for (int i = 0; i < count; i++)
         {
             int table = 12 + i * 16;
-            if (BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(table)) != 0x68656164) continue;
+            if (BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(table)) != 0x68656164)
+                continue;
             int offset = (int)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(table + 8));
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset + 4), revision);
             return data;
@@ -523,9 +556,14 @@ public class FontFamilyPickerTests
             Assert.That(collection.CopiedBytes, Is.EqualTo(copied));
         });
 
-        static void Lookup(BeutlFontCollection collection, string familyName)
-            => collection.TryGetGlyphTypeface(familyName, Avalonia.Media.FontStyle.Normal, Avalonia.Media.FontWeight.Normal,
-                Avalonia.Media.FontStretch.Normal, out _);
+        static void Lookup(BeutlFontCollection collection, string familyName) =>
+            collection.TryGetGlyphTypeface(
+                familyName,
+                Avalonia.Media.FontStyle.Normal,
+                Avalonia.Media.FontWeight.Normal,
+                Avalonia.Media.FontStretch.Normal,
+                out _
+            );
     }
 
     [AvaloniaTest]
@@ -539,8 +577,13 @@ public class FontFamilyPickerTests
 
         ToolTip.SetIsOpen(name, true);
         HeadlessTestHelpers.Render();
-        TextBlock? tip = picker.Window.GetVisualDescendants().OfType<ToolTip>().SingleOrDefault()
-            ?.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault();
+        TextBlock? tip = picker
+            .Window.GetVisualDescendants()
+            .OfType<ToolTip>()
+            .SingleOrDefault()
+            ?.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .SingleOrDefault();
 
         Assert.Multiple(() =>
         {
@@ -555,8 +598,18 @@ public class FontFamilyPickerTests
         // The light test font has no ellipsis, and the row is too narrow for its name.
         using var fonts = ProjectFonts.Load("BeutlTestBlocks.ttf", "BeutlTestBlocksLight.ttf");
         var light = new FontFamily("Beutl Test Blocks Light");
-        Assume.That(TestFonts.Manager.IsRegistered(light), Is.True, "Needs a font stack that gives the light font a family of its own.");
-        using var picker = PickerHost.Open(new FontFamilyPickerFlyoutViewModel(TestFonts.Manager, [new FontFamily("Beutl Test Blocks"), light], TimeSpan.Zero));
+        Assume.That(
+            TestFonts.Manager.IsRegistered(light),
+            Is.True,
+            "Needs a font stack that gives the light font a family of its own."
+        );
+        using var picker = PickerHost.Open(
+            new FontFamilyPickerFlyoutViewModel(
+                TestFonts.Manager,
+                [new FontFamily("Beutl Test Blocks"), light],
+                TimeSpan.Zero
+            )
+        );
 
         TextBlock name = NameText(picker.List.GetRealizedContainers().Single(row => FontOf(row) == light));
         ShapedTextRun ellipsis = name.TextLayout.TextLines.Single().TextRuns.OfType<ShapedTextRun>().Last();
@@ -564,8 +617,11 @@ public class FontFamilyPickerTests
         Assert.Multiple(() =>
         {
             Assert.That(ellipsis.Text.ToString(), Is.EqualTo(s_ellipsis));
-            Assert.That(ellipsis.GlyphRun.GlyphInfos.Select(info => info.GlyphIndex), Has.None.EqualTo(0),
-                "Glyph 0 is the box a font draws for a missing glyph.");
+            Assert.That(
+                ellipsis.GlyphRun.GlyphInfos.Select(info => info.GlyphIndex),
+                Has.None.EqualTo(0),
+                "Glyph 0 is the box a font draws for a missing glyph."
+            );
         });
     }
 
@@ -597,7 +653,9 @@ public class FontFamilyPickerTests
     [AvaloniaTest]
     public void Confirming_a_search_without_matches_keeps_the_previewed_font()
     {
-        FontFamily initial = TestFonts.Manager.FontFamilies.OrderBy(family => FontFamilyNames.GetDisplayName(TestFonts.Manager, family)).First();
+        FontFamily initial = TestFonts
+            .Manager.FontFamilies.OrderBy(family => FontFamilyNames.GetDisplayName(TestFonts.Manager, family))
+            .First();
         var editor = new FontFamilyEditor { Header = "Font", Value = initial };
         using var host = new EditorTestHost<FontFamilyEditor>(editor, 600, 500);
         var previewed = new List<FontFamily>();
@@ -706,7 +764,10 @@ public class FontFamilyPickerTests
 
         public static ProjectFonts Load(params string[] resources)
         {
-            string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, "project-fonts-" + Guid.NewGuid().ToString("N"));
+            string root = Path.Combine(
+                BeutlHomeIsolation.CurrentHome!,
+                "project-fonts-" + Guid.NewGuid().ToString("N")
+            );
             string directory = Directory.CreateDirectory(Path.Combine(root, "resources", "fonts")).FullName;
             foreach (string resource in resources)
             {
@@ -756,12 +817,12 @@ public class FontFamilyPickerTests
 
         // The fonts whose rows show a checked pin, top to bottom.
         public string[] FontsShownPinned =>
-        [
-            .. List.GetRealizedContainers()
-                .OrderBy(List.IndexFromContainer)
-                .Where(row => PinOf(row).IsChecked == true)
-                .Select(row => ((PinnableLibraryItem)row.DataContext!).DisplayName)
-        ];
+            [
+                .. List.GetRealizedContainers()
+                    .OrderBy(List.IndexFromContainer)
+                    .Where(row => PinOf(row).IsChecked == true)
+                    .Select(row => ((PinnableLibraryItem)row.DataContext!).DisplayName),
+            ];
 
         public static PickerHost Open(FontFamilyPickerFlyoutViewModel viewModel)
         {
@@ -795,7 +856,8 @@ public class FontFamilyPickerTests
         // Clicks the pin of a font's row with the pointer, which shows the pin once it is over the row.
         public void ClickPin(string name)
         {
-            Control row = List.GetRealizedContainers().Single(row => ((PinnableLibraryItem)row.DataContext!).DisplayName == name);
+            Control row = List.GetRealizedContainers()
+                .Single(row => ((PinnableLibraryItem)row.DataContext!).DisplayName == name);
             Window.MouseMove(HeadlessTestHelpers.Center(row, Window));
             HeadlessTestHelpers.Render();
             HeadlessTestHelpers.Click(PinOf(row));

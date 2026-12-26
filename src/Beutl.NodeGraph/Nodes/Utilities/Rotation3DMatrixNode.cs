@@ -34,10 +34,7 @@ public partial class Rotation3DMatrixNode : MatrixNode
     {
         protected override Matrix GetMatrix()
         {
-            return Rotation3DTransform.CreateMatrix(
-                RotationX, RotationY, RotationZ,
-                CenterX, CenterY, CenterZ,
-                Depth);
+            return Rotation3DTransform.CreateMatrix(RotationX, RotationY, RotationZ, CenterX, CenterY, CenterZ, Depth);
         }
     }
 }

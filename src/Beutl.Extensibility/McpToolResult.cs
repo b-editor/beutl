@@ -11,7 +11,8 @@ public sealed class McpToolResult
     public McpToolResult(
         IEnumerable<McpToolContent> content,
         JsonElement? structuredContent = null,
-        bool isError = false)
+        bool isError = false
+    )
     {
         ArgumentNullException.ThrowIfNull(content);
         McpToolContent[] blocks = content.ToArray();
@@ -19,9 +20,7 @@ public sealed class McpToolResult
             throw new ArgumentException("Content cannot contain null.", nameof(content));
         if (structuredContent is { ValueKind: not JsonValueKind.Object })
         {
-            throw new ArgumentException(
-                "Structured content must be a JSON object.",
-                nameof(structuredContent));
+            throw new ArgumentException("Structured content must be a JSON object.", nameof(structuredContent));
         }
 
         Content = Array.AsReadOnly(blocks);
@@ -41,14 +40,15 @@ public sealed class McpToolResult
     /// Returns <paramref name="value"/> as text and, when it is a JSON object, also as structured
     /// content.
     /// </summary>
-    public static McpToolResult Json(JsonElement value)
-        => new(
+    public static McpToolResult Json(JsonElement value) =>
+        new(
             // The text block is read by the agent and the user, so it keeps non-ASCII text as it is.
             [new McpTextContent(ReadableJsonEncoder.Write(value))],
-            value.ValueKind == JsonValueKind.Object ? value : null);
+            value.ValueKind == JsonValueKind.Object ? value : null
+        );
 
-    public static McpToolResult Image(ReadOnlyMemory<byte> data, string mimeType)
-        => new([new McpImageContent(data, mimeType)]);
+    public static McpToolResult Image(ReadOnlyMemory<byte> data, string mimeType) =>
+        new([new McpImageContent(data, mimeType)]);
 
     public static McpToolResult Error(string message) => new([new McpTextContent(message)], isError: true);
 }
@@ -56,9 +56,7 @@ public sealed class McpToolResult
 /// <summary>One content block of an <see cref="McpToolResult"/>.</summary>
 public abstract class McpToolContent
 {
-    private protected McpToolContent()
-    {
-    }
+    private protected McpToolContent() { }
 }
 
 public sealed class McpTextContent : McpToolContent

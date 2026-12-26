@@ -17,7 +17,8 @@ internal static class ElementAudioSampler
         FontManager fonts,
         DecoderRegistry? decoders,
         CancellationToken cancellationToken,
-        IProgress<int>? progress = null)
+        IProgress<int>? progress = null
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (sampleRate <= 0)
@@ -32,20 +33,24 @@ internal static class ElementAudioSampler
         }
 
         var samples = new float[totalSamples];
-        ElementAudioComposition composition = await ElementAudioComposition.CreateAsync(
-            fonts, scene, element, sampleRate, decoders, cancellationToken).ConfigureAwait(false);
+        ElementAudioComposition composition = await ElementAudioComposition
+            .CreateAsync(fonts, scene, element, sampleRate, decoders, cancellationToken)
+            .ConfigureAwait(false);
         await using var _ = composition.ConfigureAwait(false);
 
         int reported = -1;
-        for (int written = 0; written < totalSamples;)
+        for (int written = 0; written < totalSamples; )
         {
             cancellationToken.ThrowIfCancellationRequested();
             int count = Math.Min(sampleRate, totalSamples - written);
             var window = new TimeRange(
                 range.Start + MediaTime.FromSamples(written, sampleRate),
-                AudioProcessContext.GetDurationForSampleCount(count, sampleRate));
+                AudioProcessContext.GetDurationForSampleCount(count, sampleRate)
+            );
 
-            using (AudioBuffer? buffer = await composition.ComposeAsync(window, cancellationToken).ConfigureAwait(false))
+            using (
+                AudioBuffer? buffer = await composition.ComposeAsync(window, cancellationToken).ConfigureAwait(false)
+            )
                 MixDown(buffer, samples.AsSpan(written, count));
 
             written += count;

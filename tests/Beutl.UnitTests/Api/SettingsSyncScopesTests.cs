@@ -17,7 +17,7 @@ public class SettingsSyncScopesTests
             .. WrittenKeys()
                 .Where(key => !SettingsSyncScopes.TryGetScope(key.Section, key.Key, out _))
                 .Select(key => $"{key.Section}.{key.Key}")
-                .Order(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal),
         ];
 
         Assert.That(missing, Is.Empty, $"Add a [SyncScope] attribute to: {string.Join(", ", missing)}");
@@ -29,15 +29,14 @@ public class SettingsSyncScopesTests
         HashSet<string> written = [.. WrittenKeys().Select(key => $"{key.Section}.{key.Key}")];
         string[] stale =
         [
-            .. SettingsSyncScopes.All.Keys
-                .Where(key => !written.Contains(key))
-                .Order(StringComparer.Ordinal)
+            .. SettingsSyncScopes.All.Keys.Where(key => !written.Contains(key)).Order(StringComparer.Ordinal),
         ];
 
         Assert.That(
             stale,
             Is.Empty,
-            $"These properties have a scope, but settings.json does not write them: {string.Join(", ", stale)}");
+            $"These properties have a scope, but settings.json does not write them: {string.Join(", ", stale)}"
+        );
     }
 
     // The tests above compare keys only, so a key listed under the wrong scope passes them. A new setting changes the
@@ -64,9 +63,13 @@ public class SettingsSyncScopesTests
         {
             Assert.That(SettingsSyncScopes.All["AiAgent.LiveMcpToken"], Is.EqualTo(SettingSyncScope.NotSynced));
             Assert.That(
-                SettingsSyncScopes.All["AiAgent.CustomRuntimeProvidersJson"], Is.EqualTo(SettingSyncScope.NotSynced));
+                SettingsSyncScopes.All["AiAgent.CustomRuntimeProvidersJson"],
+                Is.EqualTo(SettingSyncScope.NotSynced)
+            );
             Assert.That(
-                SettingsSyncScopes.All["AiAgent.DefaultPermissionMode"], Is.EqualTo(SettingSyncScope.PerEnvironment));
+                SettingsSyncScopes.All["AiAgent.DefaultPermissionMode"],
+                Is.EqualTo(SettingSyncScope.PerEnvironment)
+            );
         });
     }
 
@@ -88,17 +91,23 @@ public class SettingsSyncScopesTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(SettingsSyncScopes.OwnEnvironmentOnly, Is.EquivalentTo(new[]
-            {
-                "Graphics.SelectedGpuName",
-                "AiAgent.DefaultRuntimeProviderId",
-                "AiAgent.DefaultModel",
-                "AiAgent.DefaultReasoningEffort",
-                "AiAgent.DefaultPermissionMode",
-            }));
+            Assert.That(
+                SettingsSyncScopes.OwnEnvironmentOnly,
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "Graphics.SelectedGpuName",
+                        "AiAgent.DefaultRuntimeProviderId",
+                        "AiAgent.DefaultModel",
+                        "AiAgent.DefaultReasoningEffort",
+                        "AiAgent.DefaultPermissionMode",
+                    }
+                )
+            );
             Assert.That(
                 SettingsSyncScopes.OwnEnvironmentOnly.Select(key => SettingsSyncScopes.All[key]),
-                Is.All.EqualTo(SettingSyncScope.PerEnvironment));
+                Is.All.EqualTo(SettingSyncScope.PerEnvironment)
+            );
             Assert.That(SettingsSyncScopes.IsOwnEnvironmentOnly("AiAgent.DefaultPermissionMode"), Is.True);
             Assert.That(SettingsSyncScopes.IsOwnEnvironmentOnly("Editor.FrameCacheMaxSize"), Is.False);
             Assert.That(SettingsSyncScopes.IsOwnEnvironmentOnly("Editor.NoSuchSetting"), Is.False);

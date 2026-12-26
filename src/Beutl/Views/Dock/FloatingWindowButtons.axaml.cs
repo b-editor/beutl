@@ -24,7 +24,9 @@ internal sealed partial class FloatingWindowButtons : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _windowState = Window?.GetObservable(Avalonia.Controls.Window.WindowStateProperty).Subscribe(OnWindowStateChanged);
+        _windowState = Window
+            ?.GetObservable(Avalonia.Controls.Window.WindowStateProperty)
+            .Subscribe(OnWindowStateChanged);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

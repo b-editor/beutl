@@ -6,8 +6,7 @@ namespace Beutl.Controls.Styling.Themes;
 // BeutlDarkBorder.axaml must define every key its StaticResources use.
 public static class BeutlDarkBorderTheme
 {
-    public static Uri ResourceUri { get; } =
-        new("avares://Beutl.Controls/Styling/Themes/BeutlDarkBorder.axaml");
+    public static Uri ResourceUri { get; } = new("avares://Beutl.Controls/Styling/Themes/BeutlDarkBorder.axaml");
 
     // The dictionary's accent surfaces reference SystemAccentColor* dynamically, so whoever applies the
     // theme seeds those shades from here unless the user configured a custom accent.

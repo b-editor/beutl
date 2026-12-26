@@ -22,13 +22,14 @@ internal interface IConnectionExpressionController
     void UpdateExpression(bool enabled);
 }
 
-public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBackedInputPort, IConnectionExpressionController
+public class EnginePropertyBackedInputPort<T>
+    : InputPort<T>,
+        IEnginePropertyBackedInputPort,
+        IConnectionExpressionController
 {
     private IProperty<T>? _property;
 
-    protected EnginePropertyBackedInputPort()
-    {
-    }
+    protected EnginePropertyBackedInputPort() { }
 
     public EnginePropertyBackedInputPort(EngineObject obj, IProperty<T> property)
     {
@@ -37,7 +38,8 @@ public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBac
 
     protected void BindProperty(EngineObject obj, IProperty<T> property)
     {
-        if (ReferenceEquals(_property, property)) return;
+        if (ReferenceEquals(_property, property))
+            return;
         UnbindProperty();
         Name.Value = property.Name;
         Display.Value = property.GetAttributes()?.OfType<DisplayAttribute>().FirstOrDefault();
@@ -58,7 +60,8 @@ public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBac
         }
 
         Property = adapter;
-        if (!Connection.Value.IsNull) UpdateExpression();
+        if (!Connection.Value.IsNull)
+            UpdateExpression();
     }
 
     protected void UnbindProperty()
@@ -66,9 +69,11 @@ public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBac
         if (_property != null)
         {
             _property.Edited -= OnTargetEdited;
-            if (!Connection.Value.IsNull
+            if (
+                !Connection.Value.IsNull
                 && _property is IExpressionProperty<T> { Expression: NodePortExpression<T> expression } property
-                && !HasOtherConnectedInput())
+                && !HasOtherConnectedInput()
+            )
             {
                 using var suppression = HistoryReplay.Enter();
                 property.Expression = expression.Replaced;
@@ -85,23 +90,31 @@ public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBac
     {
         GraphNode? node = this.FindHierarchicalParent<GraphNode>();
         IEnumerable<IInputPort>? inputs = node?.FindHierarchicalParent<GraphModel>() is { } graph
-            ? graph.EnumerateConnectedInputs() : node?.GetConnectedInputs();
+            ? graph.EnumerateConnectedInputs()
+            : node?.GetConnectedInputs();
         // Rebinding can be in progress, so compare live targets rather than the topology cache.
-        return inputs?.Any(input => input != this
-            && ReferenceEquals(input.Property?.GetEngineProperty(), _property)
-            && (!acceptedOnly || input.FindHierarchicalParent<GraphNode>()?.CanConnectInput(input) == true)) == true;
+        return inputs?.Any(input =>
+                input != this
+                && ReferenceEquals(input.Property?.GetEngineProperty(), _property)
+                && (!acceptedOnly || input.FindHierarchicalParent<GraphNode>()?.CanConnectInput(input) == true)
+            ) == true;
     }
 
     private void UpdateExpression()
     {
-        if (_property is not IExpressionProperty<T> property) return;
+        if (_property is not IExpressionProperty<T> property)
+            return;
         // Observers must update their previous-expression state, but this derived change must not
         // be recorded separately from the connection (or replayed on a replaced object). The user's
         // expression rides along in the port expression, so undoing the connection gives it back.
         using var suppression = HistoryReplay.Enter();
         if (!Connection.Value.IsNull && property.Expression is not NodePortExpression<T>)
             property.Expression = new NodePortExpression<T> { Replaced = property.Expression };
-        else if (Connection.Value.IsNull && property.Expression is NodePortExpression<T> expression && !HasOtherConnectedInput())
+        else if (
+            Connection.Value.IsNull
+            && property.Expression is NodePortExpression<T> expression
+            && !HasOtherConnectedInput()
+        )
             property.Expression = expression.Replaced;
     }
 
@@ -111,8 +124,10 @@ public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBac
         {
             UpdateExpression();
         }
-        else if (_property is IExpressionProperty<T> { Expression: NodePortExpression<T> expression } property
-                 && !HasOtherConnectedInput(acceptedOnly: true))
+        else if (
+            _property is IExpressionProperty<T> { Expression: NodePortExpression<T> expression } property
+            && !HasOtherConnectedInput(acceptedOnly: true)
+        )
         {
             using var suppression = HistoryReplay.Enter();
             property.Expression = expression.Replaced;
@@ -121,7 +136,8 @@ public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBac
 
     public void CopyFrom(IItemValue itemValue)
     {
-        if (itemValue is not ItemValue<T> typed) return;
+        if (itemValue is not ItemValue<T> typed)
+            return;
         if (!Connection.Value.IsNull && _property is IExpressionProperty<T> { Expression: NodePortExpression<T> exp })
         {
             exp.Value = typed.Value;
@@ -156,8 +172,8 @@ public class NodePortExpression<T> : IReplacingExpression<T>, INodePortExpressio
     /// </summary>
     public IExpression<T>? Replaced { get; internal set; }
 
-    IExpression<T> IReplacingExpression<T>.WithReplaced(IExpression<T>? replaced)
-        => new NodePortExpression<T> { Value = Value, Replaced = replaced };
+    IExpression<T> IReplacingExpression<T>.WithReplaced(IExpression<T>? replaced) =>
+        new NodePortExpression<T> { Value = Value, Replaced = replaced };
 
     public string ExpressionString => "[NodePort Connected]";
 
@@ -197,7 +213,8 @@ internal class NodePortExpressionJsonConverter : JsonConverter<IExpression>
     public override IExpression? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         var node = JsonNode.Parse(ref reader);
-        if (node is not JsonObject obj) throw new JsonException();
+        if (node is not JsonObject obj)
+            throw new JsonException();
 
         // typeToConvertはNodePortExpression
         var expression = Activator.CreateInstance(typeToConvert) as IExpression;

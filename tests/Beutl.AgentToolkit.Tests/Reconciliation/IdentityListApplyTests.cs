@@ -24,14 +24,24 @@ public sealed class IdentityListApplyTests
     public void Elements_end_up_in_document_order(string order)
     {
         Scene scene = TestWorkspace.CreateScene();
-        Dictionary<string, Element> elements = "ABCDE".ToDictionary(name => name.ToString(), name => AddElement(scene, name.ToString()));
+        Dictionary<string, Element> elements = "ABCDE".ToDictionary(
+            name => name.ToString(),
+            name => AddElement(scene, name.ToString())
+        );
         using var session = new AgentToolkitTestSession(scene);
         JsonObject desired = session.Documents.Read(scene);
-        Dictionary<string, JsonNode> items = desired["Elements"]!.AsArray()
+        Dictionary<string, JsonNode> items = desired["Elements"]!
+            .AsArray()
             .ToDictionary(item => (string)item![nameof(CoreObject.Name)]!, item => item!.DeepClone());
-        desired["Elements"] = new JsonArray([.. order.Select(name => items.TryGetValue(name.ToString(), out JsonNode? item) ? item : NewElement(name.ToString()))]);
+        desired["Elements"] = new JsonArray([
+            .. order.Select(name =>
+                items.TryGetValue(name.ToString(), out JsonNode? item) ? item : NewElement(name.ToString())
+            ),
+        ]);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -57,7 +67,9 @@ public sealed class IdentityListApplyTests
         items[0]![nameof(CoreObject.Name)] = "Edited by the first entry";
         items[1]![nameof(CoreObject.Name)] = "Edited by the second entry";
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -83,7 +95,9 @@ public sealed class IdentityListApplyTests
         JsonArray items = desired["Elements"]!.AsArray();
         desired["Elements"] = new JsonArray(items[0]!.DeepClone(), items[2]!.DeepClone(), items[1]!.DeepClone());
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -104,9 +118,12 @@ public sealed class IdentityListApplyTests
         desired["Elements"]!.AsArray().RemoveAt(2);
         desired["Groups"] = new JsonArray(
             $"{elements[0].Id.Value}:{elements[1].Id.Value}:{Guid.NewGuid()}:not-a-guid",
-            $"{elements[2].Id.Value}:{elements[3].Id.Value}");
+            $"{elements[2].Id.Value}:{elements[3].Id.Value}"
+        );
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -115,14 +132,15 @@ public sealed class IdentityListApplyTests
         });
     }
 
-    private static JsonObject NewElement(string name) => new()
-    {
-        ["$type"] = "[Beutl.ProjectSystem]:Element",
-        [nameof(CoreObject.Name)] = name,
-        [nameof(Element.Start)] = TimeSpan.FromSeconds(100 + name[0]).ToString("c"),
-        [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
-        [nameof(Element.ZIndex)] = 9,
-    };
+    private static JsonObject NewElement(string name) =>
+        new()
+        {
+            ["$type"] = "[Beutl.ProjectSystem]:Element",
+            [nameof(CoreObject.Name)] = name,
+            [nameof(Element.Start)] = TimeSpan.FromSeconds(100 + name[0]).ToString("c"),
+            [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
+            [nameof(Element.ZIndex)] = 9,
+        };
 
     private static Element AddElement(Scene scene, string name)
     {

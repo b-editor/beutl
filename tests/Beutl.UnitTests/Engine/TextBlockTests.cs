@@ -15,7 +15,8 @@ namespace Beutl.UnitTests.Engine;
 
 public class TextBlockTests
 {
-    private const string Case1 = @"<b>吾輩</b><size=70>は</size><#ff0000>猫</#><size=70>である。</size>
+    private const string Case1 =
+        @"<b>吾輩</b><size=70>は</size><#ff0000>猫</#><size=70>である。</size>
 <i>名前</i><size=70>はまだ</size>無<size=70>い。</cspace>
 
 <single-line>
@@ -50,12 +51,15 @@ public class TextBlockTests
             resource.Render(context);
         }
 
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 1920, 1080),
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 1920, 1080),
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         Assert.That(rasterization.IsEmpty, Is.False);
     }
@@ -63,7 +67,8 @@ public class TextBlockTests
     [Test]
     public void Parse_AppliesEachTagToTheTextItEncloses()
     {
-        using TextBlock.Resource resource = CreateTextBlock(Case1).ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using TextBlock.Resource resource = CreateTextBlock(Case1)
+            .ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
         TextElements elements = resource.GetTextElements();
         TextElement Element(string text) => elements.Single(element => element.Text == text);
 
@@ -78,17 +83,22 @@ public class TextBlockTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(lines, Is.EqualTo(new[]
-            {
-                "吾輩は猫である。",
-                "名前はまだ無い。",
-                "",
-                "この文字列は複数行に分かれてます。",
-                "",
-                "縁取り",
-                "Roboto",
-                "<font='Noto Sans JP'><bold>Noto Sans</font></bold>",
-            }));
+            Assert.That(
+                lines,
+                Is.EqualTo(
+                    new[]
+                    {
+                        "吾輩は猫である。",
+                        "名前はまだ無い。",
+                        "",
+                        "この文字列は複数行に分かれてます。",
+                        "",
+                        "縁取り",
+                        "Roboto",
+                        "<font='Noto Sans JP'><bold>Noto Sans</font></bold>",
+                    }
+                )
+            );
             Assert.That(Element("吾輩").FontWeight, Is.EqualTo(FontWeight.Bold));
             Assert.That(Element("吾輩").Size, Is.EqualTo(100));
             Assert.That(Element("は").Size, Is.EqualTo(70));
@@ -106,14 +116,19 @@ public class TextBlockTests
 
     [Test]
     public void RenderedLines_AlignToTheLongestLine(
-        [Values] TextAlignment alignment, [Values] bool split, [Values(0f, 6f)] float spacing)
+        [Values] TextAlignment alignment,
+        [Values] bool split,
+        [Values(0f, 6f)] float spacing
+    )
     {
         // Matching first/last glyphs make the ink edges comparable even with different styles inside a line.
         TextBlock block = CreateTextBlock("HH\nHHHHHHHH\n\nH<b>H</b><cspace=12>H</cspace>H\nH", 40);
         block.TextAlignment.Value = alignment;
         block.SplitByCharacters.Value = split;
         block.Spacing.Value = spacing;
-        using TextBlock.Resource resource = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using TextBlock.Resource resource = block.ToResource(
+            new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+        );
         using var node = new DrawableRenderNode(resource);
         Record(resource, node);
 
@@ -145,7 +160,9 @@ public class TextBlockTests
     {
         TextBlock block = CreateTextBlock("HHHHHH\nHH", 40);
         block.SplitByCharacters.Value = split;
-        using TextBlock.Resource resource = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using TextBlock.Resource resource = block.ToResource(
+            new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+        );
         using var node = new DrawableRenderNode(resource);
         Record(resource, node);
         Rect[] before = RenderLineBounds(node);
@@ -254,16 +271,23 @@ public class TextBlockTests
         using (var canvas = new ImmediateCanvas(target, RenderIntent.Preview))
         {
             canvas.Clear();
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             renderer.Render(canvas);
         }
 
         using Bitmap snapshot = target.Snapshot();
-        using Bitmap bitmap = snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+        using Bitmap bitmap = snapshot.Convert(
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Unpremul,
+            BitmapColorSpace.Srgb
+        );
         var lines = new List<Rect>();
         Rect bounds = default;
         for (int outer = 0; outer < (vertical ? bitmap.Width : bitmap.Height); outer++)
@@ -273,7 +297,8 @@ public class TextBlockTests
             {
                 int x = vertical ? outer : inner;
                 int y = vertical ? inner : outer;
-                if (bitmap.GetRow(y)[x * 4 + 3] < 128) continue;
+                if (bitmap.GetRow(y)[x * 4 + 3] < 128)
+                    continue;
                 hasInk = true;
                 bounds = bounds.Union(new Rect(x, y, 1, 1));
             }
@@ -284,7 +309,8 @@ public class TextBlockTests
                 bounds = default;
             }
         }
-        if (bounds != default) lines.Add(bounds);
+        if (bounds != default)
+            lines.Add(bounds);
         return lines.ToArray();
     }
 

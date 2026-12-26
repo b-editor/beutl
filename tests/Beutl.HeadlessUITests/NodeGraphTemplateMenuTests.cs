@@ -32,13 +32,20 @@ public class NodeGraphTemplateMenuTests
             using var observer = new Beutl.Editor.Observers.CoreObjectOperationObserver(null, graph, sequence);
             history.Subscribe(observer);
             Mock<IEditorContext> editor = CreateEditor();
-            editor.Setup(x => x.GetService(typeof(INodeGraphMutationService))).Returns(new NodeGraphMutationService(history));
+            editor
+                .Setup(x => x.GetService(typeof(INodeGraphMutationService)))
+                .Returns(new NodeGraphMutationService(history));
             using var vm = new NodeGraphViewModel(graph, editor.Object)
             {
                 Templates = new Beutl.NodeGraph.Nodes.Group.GroupNodeTemplates(directory),
             };
             var view = new NodeGraphView { DataContext = vm };
-            var window = new Window { Content = view, Width = 800, Height = 550 };
+            var window = new Window
+            {
+                Content = view,
+                Width = 800,
+                Height = 550,
+            };
             try
             {
                 window.Show();
@@ -51,7 +58,8 @@ public class NodeGraphTemplateMenuTests
                 FAMenuFlyout menu = (FAMenuFlyout)zoom.ContextFlyout!;
                 menu.ShowAt(zoom);
                 HeadlessTestHelpers.Render(3);
-                FAMenuFlyoutSubItem templates = menu.Items.OfType<FAMenuFlyoutSubItem>()
+                FAMenuFlyoutSubItem templates = menu
+                    .Items.OfType<FAMenuFlyoutSubItem>()
                     .Single(item => Equals(item.Text, NodeGraphStrings.Template_Templates));
                 FAMenuFlyoutItem entry = templates.Items.Cast<FAMenuFlyoutItem>().Single();
                 Assert.That(entry.Text, Is.EqualTo("Time kit"));
@@ -78,7 +86,8 @@ public class NodeGraphTemplateMenuTests
 
     private static void AssertEachCopyHasItsOwnNode(GraphModel graph)
     {
-        var inner = graph.Nodes.OfType<Beutl.NodeGraph.Nodes.Group.GroupNode>()
+        var inner = graph
+            .Nodes.OfType<Beutl.NodeGraph.Nodes.Group.GroupNode>()
             .Select(g => g.Group.Value.Nodes.OfType<TimeNode>().Single().Id.Value)
             .ToArray();
         Assert.That(inner.Distinct().Count(), Is.EqualTo(2));
@@ -94,7 +103,10 @@ public class NodeGraphTemplateMenuTests
             string path = Path.Combine(directory, "Broken.json");
             File.WriteAllText(path, "[]");
             using var history = new Beutl.Editor.HistoryManager(new Beutl.Editor.OperationSequenceGenerator());
-            Mock<IEditorContext> editor = NodeGraphTestContext.Create(new NodeGraphMutationService(history), player: true);
+            Mock<IEditorContext> editor = NodeGraphTestContext.Create(
+                new NodeGraphMutationService(history),
+                player: true
+            );
             using var vm = new NodeGraphViewModel(new GraphModel(), editor.Object)
             {
                 Templates = new Beutl.NodeGraph.Nodes.Group.GroupNodeTemplates(directory),
@@ -103,8 +115,10 @@ public class NodeGraphTemplateMenuTests
             Assert.That(vm.AddTemplate(vm.Templates.List().Single(), default), Is.False);
             Assert.That(vm.TemplateError.Value, Is.EqualTo(NodeGraphStrings.Template_LoadFailed));
 
-            Beutl.NodeGraph.Nodes.Group.GroupNodeTemplate? readable =
-                vm.Templates.Save(new Beutl.NodeGraph.Nodes.Group.GroupNode(), "Readable");
+            Beutl.NodeGraph.Nodes.Group.GroupNodeTemplate? readable = vm.Templates.Save(
+                new Beutl.NodeGraph.Nodes.Group.GroupNode(),
+                "Readable"
+            );
             Assert.That(vm.AddTemplate(readable!, default), Is.True);
             Assert.That(vm.TemplateError.Value, Is.Null, "The message goes once a template is added.");
         }

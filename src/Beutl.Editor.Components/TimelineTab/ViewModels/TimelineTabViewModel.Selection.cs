@@ -15,7 +15,7 @@ public sealed partial class TimelineTabViewModel
         Layer,
         AtPosition,
         Group,
-        Invert
+        Invert,
     }
 
     // These actions replace the selection once. Like range selection they include locked elements;
@@ -38,13 +38,19 @@ public sealed partial class TimelineTabViewModel
 
         bool preceding = kind is ElementSelectionKind.Preceding or ElementSelectionKind.PrecedingAllLayers;
         bool following = kind is ElementSelectionKind.Following or ElementSelectionKind.FollowingAllLayers;
-        int? targetLayer = kind is ElementSelectionKind.FollowingAllLayers or ElementSelectionKind.PrecedingAllLayers
-            or ElementSelectionKind.AtPosition ? null : layer;
+        int? targetLayer = kind
+            is ElementSelectionKind.FollowingAllLayers
+                or ElementSelectionKind.PrecedingAllLayers
+                or ElementSelectionKind.AtPosition
+            ? null
+            : layer;
         using var candidates = new PooledList<Element>();
         Scene.ElementIndex.Query(
             preceding || kind == ElementSelectionKind.Layer ? MediaTime.MinValue : time,
             following || kind == ElementSelectionKind.Layer ? MediaTime.MaxValue : time,
-            candidates, targetLayer);
+            candidates,
+            targetLayer
+        );
 
         var selected = new HashSet<Element>(candidates.Count);
         foreach (Element element in candidates)
@@ -52,12 +58,14 @@ public sealed partial class TimelineTabViewModel
             bool matches = kind switch
             {
                 ElementSelectionKind.Following or ElementSelectionKind.FollowingAllLayers => element.Range.End > time,
-                ElementSelectionKind.Preceding or ElementSelectionKind.PrecedingAllLayers => element.Start.Value <= time,
+                ElementSelectionKind.Preceding or ElementSelectionKind.PrecedingAllLayers => element.Start.Value
+                    <= time,
                 ElementSelectionKind.Layer => true,
                 ElementSelectionKind.AtPosition => element.Range.Contains(time),
-                _ => throw new ArgumentOutOfRangeException(nameof(kind))
+                _ => throw new ArgumentOutOfRangeException(nameof(kind)),
             };
-            if (matches) selected.Add(element);
+            if (matches)
+                selected.Add(element);
         }
 
         ApplySelection(selected);

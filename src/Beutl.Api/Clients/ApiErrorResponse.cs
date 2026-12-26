@@ -8,7 +8,8 @@ public class ApiErrorResponse
     [JsonConverter(typeof(ApiErrorCodeConverter))]
     public required ApiErrorCode ErrorCode { get; init; }
 
-    [JsonPropertyName("message")] public required string? Message { get; init; }
+    [JsonPropertyName("message")]
+    public required string? Message { get; init; }
 
     [JsonPropertyName("documentation_url")]
     public required string? DocumentationUrl { get; init; }

@@ -28,7 +28,12 @@ public class TerminalSettingsTests
     public async Task Settings_menu_changes_display_on_open_and_new_terminals()
     {
         var settings = TestShell.Configuration.TerminalConfig;
-        var previous = (settings.ColorScheme.Value, settings.FontSize.Value, settings.FontFamily.Value, settings.ScrollbackLines.Value);
+        var previous = (
+            settings.ColorScheme.Value,
+            settings.FontSize.Value,
+            settings.FontFamily.Value,
+            settings.ScrollbackLines.Value
+        );
         var culture = CultureInfo.CurrentUICulture;
         using var model = TestShell.MainViewModel.CreateSettingsDialog();
         SettingsDialog? dialog = null;
@@ -54,7 +59,8 @@ public class TerminalSettingsTests
             var nav = dialog.FindControl<FANavigationView>("nav")!;
             nav.IsPaneOpen = true;
             HeadlessTestHelpers.Render(3);
-            var item = nav.MenuItemsSource!.OfType<FANavigationViewItem>().Single(i => Equals(i.Tag, typeof(TerminalSettingsPage)));
+            var item = nav.MenuItemsSource!.OfType<FANavigationViewItem>()
+                .Single(i => Equals(i.Tag, typeof(TerminalSettingsPage)));
             item.BringIntoView();
             HeadlessTestHelpers.Click(item);
             var frame = dialog.FindControl<FAFrame>("frame")!;
@@ -95,13 +101,21 @@ public class TerminalSettingsTests
             schemeBox.SelectedIndex = (int)TerminalColorScheme.FollowApplication;
             Assert.That(terminal.DefaultBackground.ToUInt32(), Is.EqualTo(applicationBackground));
             fontBox.SelectedIndex = 0;
-            Assert.That(terminal.FontFamilyName, Is.EqualTo(TerminalControl.FontFamilyNameProperty.GetDefaultValue(terminal)));
+            Assert.That(
+                terminal.FontFamilyName,
+                Is.EqualTo(TerminalControl.FontFamilyNameProperty.GetDefaultValue(terminal))
+            );
         }
         finally
         {
             dialog?.Close();
             CultureInfo.CurrentUICulture = culture;
-            (settings.ColorScheme.Value, settings.FontSize.Value, settings.FontFamily.Value, settings.ScrollbackLines.Value) = previous;
+            (
+                settings.ColorScheme.Value,
+                settings.FontSize.Value,
+                settings.FontFamily.Value,
+                settings.ScrollbackLines.Value
+            ) = previous;
         }
     }
 
@@ -158,7 +172,10 @@ public class TerminalSettingsTests
             second.TerminalConfig.FontSize.Value = 34;
             Assert.That(terminal.TerminalFontSize, Is.EqualTo(16.5));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -171,15 +188,15 @@ public class TerminalSettingsTests
             bool windows = OperatingSystem.IsWindows();
             settings.ShellPath.Value = windows ? Environment.GetEnvironmentVariable("COMSPEC") ?? "cmd.exe" : "/bin/sh";
             // Keep the first shell running while the settings are edited.
-            settings.ShellArguments.Value = windows
-                ? "/D\n/Q\n/C\nset /p input="
-                : "-c\nread -r input";
+            settings.ShellArguments.Value = windows ? "/D\n/Q\n/C\nset /p input=" : "-c\nread -r input";
             using var owner = new TerminalTabViewModel(TestShell.CreateEditorContextMock().Object);
             using var view = new TerminalTabView { DataContext = owner };
             using var host = new ControlHost(view, 640, 240);
             var terminal = view.FindControl<TerminalControl>("Terminal")!;
-            await HeadlessTestHelpers.WaitUntilAsync(() => terminal.HasActiveSession,
-                message: "The original terminal shell did not start.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => terminal.HasActiveSession,
+                message: "The original terminal shell did not start."
+            );
             using var originalShell = Process.GetProcessById(terminal.Pty!.ChildPid);
 
             var page = new TerminalSettingsPage { DataContext = new TerminalSettingsPageViewModel(settings) };
@@ -199,15 +216,20 @@ public class TerminalSettingsTests
             Assert.That(owner.IsProcessExited.Value, Is.False);
 
             originalShell.Kill();
-            await HeadlessTestHelpers.WaitUntilAsync(() => owner.IsProcessExited.Value,
-                message: "The terminal tab did not report the original shell's exit.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => owner.IsProcessExited.Value,
+                message: "The terminal tab did not report the original shell's exit."
+            );
             HeadlessTestHelpers.Render();
             var restart = view.FindControl<Button>("RestartButton")!;
             Assert.That(restart.IsEffectivelyVisible, Is.True);
             HeadlessTestHelpers.Click(restart);
-            await HeadlessTestHelpers.WaitUntilAsync(() => terminal.TryExportSnapshot(
-                TerminalSnapshotExportFormat.PlainText, default, out string text) && text.Contains("[terminal argument]"),
-                message: "The restarted shell did not print the configured argument.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                    terminal.TryExportSnapshot(TerminalSnapshotExportFormat.PlainText, default, out string text)
+                    && text.Contains("[terminal argument]"),
+                message: "The restarted shell did not print the configured argument."
+            );
         }
         finally
         {

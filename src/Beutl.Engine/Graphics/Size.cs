@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Serialization;
 using System.Text.Unicode;
-
 using Beutl.Converters;
 using Beutl.Media;
 using Beutl.Utilities;
@@ -15,28 +14,26 @@ namespace Beutl.Graphics;
 [TypeConverter(typeof(SizeConverter))]
 public readonly struct Size(float width, float height)
     : IEquatable<Size>,
-      IParsable<Size>,
-      ISpanParsable<Size>,
-      ISpanFormattable,
-      IUtf8SpanFormattable,
-      IUtf8SpanParsable<Size>,
-      IEqualityOperators<Size, Size, bool>,
-      IMultiplyOperators<Size, Vector, Size>,
-      IDivisionOperators<Size, Vector, Size>,
-      IDivisionOperators<Size, Size, Vector>,
-      IMultiplyOperators<Size, float, Size>,
-      IDivisionOperators<Size, float, Size>,
-      IAdditionOperators<Size, Size, Size>,
-      ISubtractionOperators<Size, Size, Size>,
-      IAdditionOperators<Size, Thickness, Size>,
-      ISubtractionOperators<Size, Thickness, Size>,
-      ITupleConvertible<Size, float>
+        IParsable<Size>,
+        ISpanParsable<Size>,
+        ISpanFormattable,
+        IUtf8SpanFormattable,
+        IUtf8SpanParsable<Size>,
+        IEqualityOperators<Size, Size, bool>,
+        IMultiplyOperators<Size, Vector, Size>,
+        IDivisionOperators<Size, Vector, Size>,
+        IDivisionOperators<Size, Size, Vector>,
+        IMultiplyOperators<Size, float, Size>,
+        IDivisionOperators<Size, float, Size>,
+        IAdditionOperators<Size, Size, Size>,
+        ISubtractionOperators<Size, Size, Size>,
+        IAdditionOperators<Size, Thickness, Size>,
+        ISubtractionOperators<Size, Thickness, Size>,
+        ITupleConvertible<Size, float>
 {
     // Expressions calculate in double, as Time is one.
     public Size(double width, double height)
-        : this((float)width, (float)height)
-    {
-    }
+        : this((float)width, (float)height) { }
 
     public static readonly Size Infinity = new(float.PositiveInfinity, float.PositiveInfinity);
 
@@ -117,9 +114,7 @@ public readonly struct Size(float width, float height)
     /// <returns>The size grown by the thickness.</returns>
     public static Size operator +(Size size, Thickness thickness)
     {
-        return new Size(
-            size.Width + thickness.Left + thickness.Right,
-            size.Height + thickness.Top + thickness.Bottom);
+        return new Size(size.Width + thickness.Left + thickness.Right, size.Height + thickness.Top + thickness.Bottom);
     }
 
     /// <summary>
@@ -132,7 +127,8 @@ public readonly struct Size(float width, float height)
     {
         return new Size(
             size.Width - (thickness.Left + thickness.Right),
-            size.Height - (thickness.Top + thickness.Bottom));
+            size.Height - (thickness.Top + thickness.Bottom)
+        );
     }
 
     public static bool TryParse(string? s, out Size size)
@@ -157,9 +153,7 @@ public readonly struct Size(float width, float height)
 
     public Size Constrain(Size constraint)
     {
-        return new Size(
-            MathF.Min(Width, constraint.Width),
-            MathF.Min(Height, constraint.Height));
+        return new Size(MathF.Min(Width, constraint.Width), MathF.Min(Height, constraint.Height));
     }
 
     /// <summary>
@@ -172,7 +166,8 @@ public readonly struct Size(float width, float height)
     {
         return new Size(
             MathF.Max(0, Width - thickness.Left - thickness.Right),
-            MathF.Max(0, Height - thickness.Top - thickness.Bottom));
+            MathF.Max(0, Height - thickness.Top - thickness.Bottom)
+        );
     }
 
     /// <summary>
@@ -183,9 +178,7 @@ public readonly struct Size(float width, float height)
     /// <remarks>The deflated size cannot be less than 0.</remarks>
     public Size Deflate(float thickness)
     {
-        return new Size(
-            MathF.Max(0, Width - (thickness * 2)),
-            MathF.Max(0, Height - (thickness * 2)));
+        return new Size(MathF.Max(0, Width - (thickness * 2)), MathF.Max(0, Height - (thickness * 2)));
     }
 
     /// <summary>
@@ -195,8 +188,7 @@ public readonly struct Size(float width, float height)
     /// <returns>True if this size is equal to other; False otherwise.</returns>
     public bool Equals(Size other)
     {
-        return Width == other.Width &&
-               Height == other.Height;
+        return Width == other.Width && Height == other.Height;
     }
 
     /// <summary>
@@ -206,8 +198,7 @@ public readonly struct Size(float width, float height)
     /// <returns>True if this size is equal to other; False otherwise.</returns>
     public bool NearlyEquals(Size other)
     {
-        return MathUtilities.AreClose(Width, other.Width) &&
-               MathUtilities.AreClose(Height, other.Height);
+        return MathUtilities.AreClose(Width, other.Width) && MathUtilities.AreClose(Height, other.Height);
     }
 
     public override bool Equals(object? obj)
@@ -222,16 +213,12 @@ public readonly struct Size(float width, float height)
 
     public Size Inflate(Thickness thickness)
     {
-        return new Size(
-            Width + thickness.Left + thickness.Right,
-            Height + thickness.Top + thickness.Bottom);
+        return new Size(Width + thickness.Left + thickness.Right, Height + thickness.Top + thickness.Bottom);
     }
 
     public Size Inflate(float thickness)
     {
-        return new Size(
-            Width + (thickness * 2),
-            Height + (thickness * 2));
+        return new Size(Width + (thickness * 2), Height + (thickness * 2));
     }
 
     public Size WithWidth(float width)
@@ -272,10 +259,12 @@ public readonly struct Size(float width, float height)
 
     public static Size Parse(ReadOnlySpan<char> s, IFormatProvider? provider)
     {
-        using var tokenizer = new RefStringTokenizer(s, provider ?? CultureInfo.InvariantCulture, exceptionMessage: "Invalid Size.");
-        return new Size(
-            tokenizer.ReadSingle(),
-            tokenizer.ReadSingle());
+        using var tokenizer = new RefStringTokenizer(
+            s,
+            provider ?? CultureInfo.InvariantCulture,
+            exceptionMessage: "Invalid Size."
+        );
+        return new Size(tokenizer.ReadSingle(), tokenizer.ReadSingle());
     }
 
     public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out Size result)
@@ -303,7 +292,12 @@ public readonly struct Size(float width, float height)
         self = new Size(tuple[0], tuple[1]);
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format = default,
+        IFormatProvider? provider = null
+    )
     {
         char separator = TokenizerHelper.GetSeparatorFromFormatProvider(provider);
         return MemoryExtensions.TryWrite(destination, provider, $"{Width}{separator} {Height}", out charsWritten);
@@ -315,7 +309,12 @@ public readonly struct Size(float width, float height)
         return string.Create(formatProvider, $"{Width}{separator} {Height}");
     }
 
-    public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+    public bool TryFormat(
+        Span<byte> utf8Destination,
+        out int bytesWritten,
+        ReadOnlySpan<char> format = default,
+        IFormatProvider? provider = null
+    )
     {
         char separator = TokenizerHelper.GetSeparatorFromFormatProvider(provider);
         return Utf8.TryWrite(utf8Destination, provider, $"{Width}{separator} {Height}", out bytesWritten);

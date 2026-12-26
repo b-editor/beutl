@@ -15,8 +15,14 @@ namespace Beutl.UnitTests.Engine.Graphics.Backend;
 [TestFixture]
 public class VulkanSwapchainRendererFailureTests
 {
-    private static readonly RenderParams s_params =
-        new(16, 9, Stretch.Uniform, UIToneMappingOperator.None, 0f, IsSourceLinear: true);
+    private static readonly RenderParams s_params = new(
+        16,
+        9,
+        Stretch.Uniform,
+        UIToneMappingOperator.None,
+        0f,
+        IsSourceLinear: true
+    );
 
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 
@@ -86,7 +92,10 @@ public class VulkanSwapchainRendererFailureTests
 
         var errors = _logs.Entries.Where(e => e.Level >= LogLevel.Error).ToArray();
         Assert.That(errors, Has.Length.EqualTo(1));
-        Assert.That(errors[0].Exception?.Message, Does.Contain("vkQueueSubmit").And.Contain(nameof(Result.ErrorDeviceLost)));
+        Assert.That(
+            errors[0].Exception?.Message,
+            Does.Contain("vkQueueSubmit").And.Contain(nameof(Result.ErrorDeviceLost))
+        );
     }
 
     // Acquiring an image of a swapchain the surface outgrew rebuilds it, and the frame is drawn into the new one.
@@ -166,7 +175,8 @@ public class VulkanSwapchainRendererFailureTests
     {
         Assert.That(
             _logs.Entries.Where(e => e.Level >= LogLevel.Error && e.Exception?.Message.Contains("failed with") != true),
-            Is.Empty);
+            Is.Empty
+        );
     }
 
     // Requests a frame and waits until the presentation thread has released it, which it does once the batch is done.
@@ -189,15 +199,20 @@ public class VulkanSwapchainRendererFailureTests
         PropertyInfo count = commandQueue.GetType().GetProperty("Count")!;
         Assert.That(
             SpinWait.SpinUntil(
-                () => (int)count.GetValue(commandQueue)! == 0 && _renderer.ExecutedBatches > executed, s_timeout),
-            Is.True, "The resize was not handled.");
+                () => (int)count.GetValue(commandQueue)! == 0 && _renderer.ExecutedBatches > executed,
+                s_timeout
+            ),
+            Is.True,
+            "The resize was not handled."
+        );
     }
 
     private static Ref<Bitmap> NewFrame(Action onRelease)
     {
         return Ref<Bitmap>.Create(
             new Bitmap(16, 9, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb),
-            onRelease);
+            onRelease
+        );
     }
 
     // Records each call, and returns the results queued for it before Success.
@@ -256,7 +271,8 @@ public class VulkanSwapchainRendererFailureTests
             return Next(nameof(AcquireNextImage), AcquireResults);
         }
 
-        public void RecordCommands(uint imageIndex, RenderParams renderParams) => _calls.Enqueue(nameof(RecordCommands));
+        public void RecordCommands(uint imageIndex, RenderParams renderParams) =>
+            _calls.Enqueue(nameof(RecordCommands));
 
         public Result QueueSubmit() => Next(nameof(QueueSubmit), SubmitResults);
 

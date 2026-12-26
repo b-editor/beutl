@@ -11,14 +11,14 @@ namespace Beutl.Editor.VersionControl.Changes;
 // slot declares, as an object in a slot of a sealed type has no $type.
 internal readonly record struct PersistedType(Type? Type, string? Name)
 {
-    public static PersistedType Of(JsonObject obj, Type? declaredType)
-        => obj.TryGetDiscriminator(out string? name)
+    public static PersistedType Of(JsonObject obj, Type? declaredType) =>
+        obj.TryGetDiscriminator(out string? name)
             ? new PersistedType(TypeFormat.ToType(name), name)
             : new PersistedType(declaredType, null);
 
     // Names that do not resolve are compared as written.
-    public bool IsSameAs(PersistedType other)
-        => Type is not null || other.Type is not null
+    public bool IsSameAs(PersistedType other) =>
+        Type is not null || other.Type is not null
             ? Type == other.Type
             : string.Equals(Name, other.Name, StringComparison.Ordinal);
 
@@ -65,7 +65,10 @@ internal static class PersistedMembers
     // the first of its former names that the version holds (FormerPersistedNames.ResolveMemberKey). A key is null on a
     // side that does not hold the member.
     public static IEnumerable<(string Name, string? OldKey, string? NewKey)> PairMembers(
-        JsonObject? oldObject, JsonObject? newObject, Type? type)
+        JsonObject? oldObject,
+        JsonObject? newObject,
+        Type? type
+    )
     {
         FormerNames formerNames = type is null ? FormerNames.None : s_formerNames.GetValue(type, CreateFormerNames);
         var paired = new HashSet<string>(StringComparer.Ordinal);
@@ -86,8 +89,13 @@ internal static class PersistedMembers
         {
             try
             {
-                if (current.GetProperty(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                    is { } property)
+                if (
+                    current.GetProperty(
+                        name,
+                        BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly
+                    ) is
+                    { } property
+                )
                 {
                     return property;
                 }
@@ -102,12 +110,12 @@ internal static class PersistedMembers
     }
 
     // An object's name and whether it is on carry no name of their own, as no editor row shows them.
-    public static string DisplayName(Type? owner, string member)
-        => (FindProperty(owner, member) is { } property ? TypeDisplayHelpers.GetLocalizedName(property) : member) switch
+    public static string DisplayName(Type? owner, string member) =>
+        (FindProperty(owner, member) is { } property ? TypeDisplayHelpers.GetLocalizedName(property) : member) switch
         {
             nameof(CoreObject.Name) => Strings.Name,
             nameof(EngineObject.IsEnabled) => Strings.VersionChange_Enabled,
-            var name => name
+            var name => name,
         };
 
     // T of an IProperty<T> member, or the type of a plain property.
@@ -136,23 +144,27 @@ internal static class PersistedMembers
     }
 
     // The type of the items of a list member, such as T of an IListProperty<T>.
-    public static Type? ItemType(Type? owner, string member)
-        => ValueType(owner, member) is { IsGenericType: true } list && list.GetGenericArguments() is [Type item]
+    public static Type? ItemType(Type? owner, string member) =>
+        ValueType(owner, member) is { IsGenericType: true } list && list.GetGenericArguments() is [Type item]
             ? item
             : null;
 
     // The members a fresh instance of type saves, or null when one cannot be made or saved here.
-    public static JsonObject? GetDefaults(Type type)
-        => s_defaults.GetValue(type, static t => new DefaultMembers(CreateDefaults(t))).Json;
+    public static JsonObject? GetDefaults(Type type) =>
+        s_defaults.GetValue(type, static t => new DefaultMembers(CreateDefaults(t))).Json;
 
-    private static bool IsGenericProperty(Type type)
-        => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IProperty<>);
+    private static bool IsGenericProperty(Type type) =>
+        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IProperty<>);
 
     private static JsonObject? CreateDefaults(Type type)
     {
         // Only a type the serializer could create from a file is created, never any type a file names.
-        if (!typeof(ICoreSerializable).IsAssignableFrom(type) || type.IsAbstract || type.ContainsGenericParameters
-            || type.GetConstructor(Type.EmptyTypes) is null)
+        if (
+            !typeof(ICoreSerializable).IsAssignableFrom(type)
+            || type.IsAbstract
+            || type.ContainsGenericParameters
+            || type.GetConstructor(Type.EmptyTypes) is null
+        )
         {
             return null;
         }
@@ -184,8 +196,11 @@ internal static class PersistedMembers
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (Type? current = type; current is not null; current = current.BaseType)
         {
-            foreach (PropertyInfo property in current.GetProperties(
-                         BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            foreach (
+                PropertyInfo property in current.GetProperties(
+                    BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly
+                )
+            )
             {
                 // A property hidden with new is the derived one's.
                 if (!seen.Add(property.Name))
@@ -196,7 +211,8 @@ internal static class PersistedMembers
                 string[] keys;
                 try
                 {
-                    keys = property.GetCustomAttributes<FormerPersistedNameAttribute>(inherit: false)
+                    keys = property
+                        .GetCustomAttributes<FormerPersistedNameAttribute>(inherit: false)
                         .Select(attribute => attribute.Name)
                         .Where(name => name.Length > 0)
                         .ToArray();
@@ -231,7 +247,9 @@ internal static class PersistedMembers
     private sealed class FormerNames(Dictionary<string, string> currentNames, Dictionary<string, string[]> formerKeys)
     {
         public static readonly FormerNames None = new(
-            new Dictionary<string, string>(StringComparer.Ordinal), new Dictionary<string, string[]>(StringComparer.Ordinal));
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            new Dictionary<string, string[]>(StringComparer.Ordinal)
+        );
 
         // The current name of each former name.
         public Dictionary<string, string> CurrentNames { get; } = currentNames;

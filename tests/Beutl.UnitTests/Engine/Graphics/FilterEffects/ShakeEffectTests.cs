@@ -43,8 +43,11 @@ public sealed class ShakeEffectTests
         Assert.That(shake.TryTransformSamplingBounds(output, out Rect input), Is.True);
         Assert.Multiple(() =>
         {
-            Assert.That(input.Contains(output.Inflate(new Thickness(MathF.Abs(x), MathF.Abs(y)))), Is.True,
-                "an offset as large as the strength must still find its pixels in what is read");
+            Assert.That(
+                input.Contains(output.Inflate(new Thickness(MathF.Abs(x), MathF.Abs(y)))),
+                Is.True,
+                "an offset as large as the strength must still find its pixels in what is read"
+            );
             Assert.That(input.Width, Is.LessThanOrEqualTo(output.Width + 2 * MathF.Abs(x) + 2));
             Assert.That(input.Height, Is.LessThanOrEqualTo(output.Height + 2 * MathF.Abs(y) + 2));
         });

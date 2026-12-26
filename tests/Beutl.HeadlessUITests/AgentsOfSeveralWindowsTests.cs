@@ -25,10 +25,12 @@ public sealed class AgentsOfSeveralWindowsTests
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2, asInApp: true);
         (MainViewModel other, MainViewModel own) = (windows[0], windows[1]);
-        Scene otherScene = await OpenProjectAsync(other, "other"), ownScene = await OpenProjectAsync(own, "own");
+        Scene otherScene = await OpenProjectAsync(other, "other"),
+            ownScene = await OpenProjectAsync(own, "own");
         // Like the agents of the app, it reaches every window through one server, and is told which one is its own.
         await using McpClient client = await ConnectAsync(other.AgentHostEndpoint);
-        TaskCompletionSource edited = new(), canceled = new();
+        TaskCompletionSource edited = new(),
+            canceled = new();
         var bridge = new AgentTabTestBridge { Script = WorkAsync };
         string home = TestShell.NewWorkspace($"agent-home-{Guid.NewGuid():N}");
         var config = new AiAgentConfig
@@ -38,9 +40,15 @@ public sealed class AgentsOfSeveralWindowsTests
             DefaultRuntimeProviderId = { Value = "codex" },
         };
         await using var runtime = new AgentRuntimeManager(
-            bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
+            bridge,
+            new AgentThreadStore(home),
+            new AgentBinaryLocator(probeVersions: false)
+        );
         var host = new BeutlAgentWorkspaceHost(runtime, own.AgentHostEndpoint, config, home);
-        host.ThreadSessions.BeginProjectActivity = own.EditorService.AgentWorkspaceHost!.ThreadSessions.BeginProjectActivity;
+        host.ThreadSessions.BeginProjectActivity = own.EditorService
+            .AgentWorkspaceHost!
+            .ThreadSessions
+            .BeginProjectActivity;
         own.EditorService.AgentWorkspaceHost = host;
         using AgentTabViewModel tab = host.CreateWorkspace(TwoMainWindows.EditorOf(own))!;
         await tab.InitializeAsync();
@@ -66,13 +74,19 @@ public sealed class AgentsOfSeveralWindowsTests
         {
             try
             {
-                Success(await client.CallToolAsync("apply_edit", new Dictionary<string, object?>
-                {
-                    ["instanceId"] = request.Context!.InstanceId,
-                    ["sceneId"] = request.Context.SceneId,
-                    ["schemaVersion"] = "1",
-                    ["patch"] = new JsonObject { ["Id"] = request.Context.SceneId, ["Name"] = "edited" },
-                }, cancellationToken: token));
+                Success(
+                    await client.CallToolAsync(
+                        "apply_edit",
+                        new Dictionary<string, object?>
+                        {
+                            ["instanceId"] = request.Context!.InstanceId,
+                            ["sceneId"] = request.Context.SceneId,
+                            ["schemaVersion"] = "1",
+                            ["patch"] = new JsonObject { ["Id"] = request.Context.SceneId, ["Name"] = "edited" },
+                        },
+                        cancellationToken: token
+                    )
+                );
                 edited.SetResult();
             }
             catch (Exception ex)
@@ -90,8 +104,8 @@ public sealed class AgentsOfSeveralWindowsTests
             }
         }
 
-        static int CountAgents(MainViewModel window)
-            => window.EditorService.ActiveWorkspace.Value.Activity.CountOf(SessionActivityKind.AgentThread);
+        static int CountAgents(MainViewModel window) =>
+            window.EditorService.ActiveWorkspace.Value.Activity.CountOf(SessionActivityKind.AgentThread);
     }
 
     [AvaloniaTest]
@@ -109,33 +123,52 @@ public sealed class AgentsOfSeveralWindowsTests
 
         JsonArray instances = Success(await client.CallToolAsync("list_instances"))["instances"]!.AsArray();
         Assert.That(
-            instances.Select(info => (Id: info!["instanceId"]!.GetValue<string>(), Process: info["processId"]!.GetValue<int>(),
-                Project: info["projectName"]?.GetValue<string>())),
-            Is.SupersetOf(new[]
-            {
-                (instance, Environment.ProcessId, "other"),
-                (own.AgentHostEndpoint.InstanceId, Environment.ProcessId, "own"),
-            }));
+            instances.Select(info =>
+                (
+                    Id: info!["instanceId"]!.GetValue<string>(),
+                    Process: info["processId"]!.GetValue<int>(),
+                    Project: info["projectName"]?.GetValue<string>()
+                )
+            ),
+            Is.SupersetOf(
+                new[]
+                {
+                    (instance, Environment.ProcessId, "other"),
+                    (own.AgentHostEndpoint.InstanceId, Environment.ProcessId, "own"),
+                }
+            )
+        );
 
-        AssertRefused(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = theirs }));
-        AssertRefused(await client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = theirs,
-            ["width"] = 64,
-            ["height"] = 64,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:01",
-            ["confirmOverwrite"] = true,
-        }));
+        AssertRefused(
+            await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = theirs })
+        );
+        AssertRefused(
+            await client.CallToolAsync(
+                "create_project",
+                new Dictionary<string, object?>
+                {
+                    ["path"] = theirs,
+                    ["width"] = 64,
+                    ["height"] = 64,
+                    ["frameRate"] = 30,
+                    ["duration"] = "00:00:01",
+                    ["confirmOverwrite"] = true,
+                }
+            )
+        );
         Assert.Multiple(() =>
         {
             Assert.That(File.ReadAllBytes(theirs), Is.EqualTo(content));
             Assert.That(windows.Runtime.LastUsedWindow, Is.SameAs(own), "The user did not ask for the project.");
         });
 
-        JsonObject scenes = Success(await client.CallToolAsync(
-            "list_scenes", new Dictionary<string, object?> { ["instanceId"] = instance }));
-        Assert.That(scenes["scenes"]!.AsArray().Single()!["sceneId"]!.GetValue<string>(), Is.EqualTo($"{otherScene.Id.Value}"));
+        JsonObject scenes = Success(
+            await client.CallToolAsync("list_scenes", new Dictionary<string, object?> { ["instanceId"] = instance })
+        );
+        Assert.That(
+            scenes["scenes"]!.AsArray().Single()!["sceneId"]!.GetValue<string>(),
+            Is.EqualTo($"{otherScene.Id.Value}")
+        );
 
         void AssertRefused(ModelContextProtocol.Protocol.CallToolResult result)
         {

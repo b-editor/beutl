@@ -14,7 +14,10 @@ internal sealed partial class PackageApiChecker
             var self = new ChainType(reader, handle, null, null);
             TypeDefinition type = self.Definition;
             (List<ChainType> bases, bool complete) = BaseTypes(self);
-            if ((type.Attributes & TypeAttributes.Interface) != 0 || !bases.Exists(candidate => candidate.Module != null))
+            if (
+                (type.Attributes & TypeAttributes.Interface) != 0
+                || !bases.Exists(candidate => candidate.Module != null)
+            )
             {
                 continue;
             }
@@ -22,14 +25,19 @@ internal sealed partial class PackageApiChecker
             ChainType host = bases.Find(candidate => candidate.Module != null);
             if ((host.Definition.Attributes & TypeAttributes.Sealed) != 0)
             {
-                _problems.Add(new(PackageApiProblemKind.SealedBaseType, host.Module!.Name, FullName(host.Reader, host.Handle)));
+                _problems.Add(
+                    new(PackageApiProblemKind.SealedBaseType, host.Module!.Name, FullName(host.Reader, host.Handle))
+                );
             }
 
             foreach (MethodDefinitionHandle methodHandle in type.GetMethods())
             {
                 MethodDefinition method = reader.GetMethodDefinition(methodHandle);
                 // An override is a virtual method that reuses a base slot instead of starting a new one.
-                if ((method.Attributes & (MethodAttributes.Virtual | MethodAttributes.NewSlot)) != MethodAttributes.Virtual)
+                if (
+                    (method.Attributes & (MethodAttributes.Virtual | MethodAttributes.NewSlot))
+                    != MethodAttributes.Virtual
+                )
                 {
                     continue;
                 }
@@ -38,10 +46,13 @@ internal sealed partial class PackageApiChecker
                 MethodSignature<SigType> signature = method.DecodeSignature(_provider, null);
                 if (!HasOverridableBase(bases, complete, name, Key(signature), assembly, publicKey))
                 {
-                    _problems.Add(new(
-                        PackageApiProblemKind.MissingMethod,
-                        host.Module!.Name,
-                        $"{FullName(host.Reader, host.Handle)}.{name}{Display(signature)}"));
+                    _problems.Add(
+                        new(
+                            PackageApiProblemKind.MissingMethod,
+                            host.Module!.Name,
+                            $"{FullName(host.Reader, host.Handle)}.{name}{Display(signature)}"
+                        )
+                    );
                 }
             }
 
@@ -57,15 +68,30 @@ internal sealed partial class PackageApiChecker
         }
     }
 
-    private bool HasOverridableBase(List<ChainType> bases, bool complete, string name, string key, string assembly, string publicKey)
+    private bool HasOverridableBase(
+        List<ChainType> bases,
+        bool complete,
+        string name,
+        string key,
+        string assembly,
+        string publicKey
+    )
     {
         foreach (ChainType candidate in bases)
         {
             if (FindMethod(candidate, name, key) is { } method)
             {
-                return (method.Attributes & (MethodAttributes.Virtual | MethodAttributes.Final)) == MethodAttributes.Virtual
-                       && (candidate.Module is null
-                           || CanAccessMember(method.Attributes & MethodAttributes.MemberAccessMask, candidate.Module, assembly, publicKey));
+                return (method.Attributes & (MethodAttributes.Virtual | MethodAttributes.Final))
+                        == MethodAttributes.Virtual
+                    && (
+                        candidate.Module is null
+                        || CanAccessMember(
+                            method.Attributes & MethodAttributes.MemberAccessMask,
+                            candidate.Module,
+                            assembly,
+                            publicKey
+                        )
+                    );
             }
         }
 
@@ -94,14 +120,21 @@ internal sealed partial class PackageApiChecker
                 {
                     overridden.Add((name, Key(signature)));
                 }
-                else if (type.Module != null
-                         && !overridden.Contains((name, Key(signature)))
-                         && !explicitOverrides.Contains(new(reader, type.Handle, name, Key(method.DecodeSignature(_provider, null)))))
+                else if (
+                    type.Module != null
+                    && !overridden.Contains((name, Key(signature)))
+                    && !explicitOverrides.Contains(
+                        new(reader, type.Handle, name, Key(method.DecodeSignature(_provider, null)))
+                    )
+                )
                 {
-                    _problems.Add(new(
-                        PackageApiProblemKind.UnimplementedMethod,
-                        type.Module.Name,
-                        $"{FullName(reader, type.Handle)}.{name}{Display(signature)}"));
+                    _problems.Add(
+                        new(
+                            PackageApiProblemKind.UnimplementedMethod,
+                            type.Module.Name,
+                            $"{FullName(reader, type.Handle)}.{name}{Display(signature)}"
+                        )
+                    );
                 }
             }
         }
@@ -131,7 +164,12 @@ internal sealed partial class PackageApiChecker
         if (declaration.Kind == HandleKind.MethodDefinition)
         {
             MethodDefinition method = reader.GetMethodDefinition((MethodDefinitionHandle)declaration);
-            return new(reader, method.GetDeclaringType(), reader.GetString(method.Name), Key(method.DecodeSignature(_provider, null)));
+            return new(
+                reader,
+                method.GetDeclaringType(),
+                reader.GetString(method.Name),
+                Key(method.DecodeSignature(_provider, null))
+            );
         }
 
         if (declaration.Kind != HandleKind.MemberReference)
@@ -140,21 +178,36 @@ internal sealed partial class PackageApiChecker
         }
 
         MemberReference member = reader.GetMemberReference((MemberReferenceHandle)declaration);
-        EntityHandle parent = member.Parent.Kind == HandleKind.TypeSpecification
-            ? Instantiation(reader, (TypeSpecificationHandle)member.Parent, null).Type
-            : member.Parent;
+        EntityHandle parent =
+            member.Parent.Kind == HandleKind.TypeSpecification
+                ? Instantiation(reader, (TypeSpecificationHandle)member.Parent, null).Type
+                : member.Parent;
         (MetadataReader Reader, TypeDefinitionHandle Handle)? type = parent.Kind switch
         {
             HandleKind.TypeDefinition => (reader, (TypeDefinitionHandle)parent),
-            HandleKind.TypeReference when Resolve(reader, (TypeReferenceHandle)parent) is { State: LookupState.Found or LookupState.Package } found
-                => (found.Module!.Reader, found.Handle),
+            HandleKind.TypeReference
+                when Resolve(reader, (TypeReferenceHandle)parent)
+                    is { State: LookupState.Found or LookupState.Package } found => (
+                found.Module!.Reader,
+                found.Handle
+            ),
             _ => null,
         };
         return type is { } owner
-            ? new(owner.Reader, owner.Handle, reader.GetString(member.Name), Key(member.DecodeMethodSignature(_provider, null)))
+            ? new(
+                owner.Reader,
+                owner.Handle,
+                reader.GetString(member.Name),
+                Key(member.DecodeMethodSignature(_provider, null))
+            )
             : null;
     }
 
     // A method by its declaring type definition, name and signature key.
-    private readonly record struct MethodTarget(MetadataReader Reader, TypeDefinitionHandle Type, string Name, string Key);
+    private readonly record struct MethodTarget(
+        MetadataReader Reader,
+        TypeDefinitionHandle Type,
+        string Name,
+        string Key
+    );
 }

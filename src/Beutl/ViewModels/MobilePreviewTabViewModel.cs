@@ -15,7 +15,10 @@ public sealed class MobilePreviewTabViewModel : IToolContext
 {
     private readonly PlayerViewModel _player;
     private readonly CompositeDisposable _lifetime = [];
-    private readonly DispatcherTimer _expiryTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _expiryTimer = new(DispatcherPriority.Background)
+    {
+        Interval = TimeSpan.FromSeconds(1),
+    };
     private MobilePreviewPlayer? _previewPlayer;
     private MobilePreviewServer? _server;
     private Bitmap? _qr;
@@ -28,10 +31,21 @@ public sealed class MobilePreviewTabViewModel : IToolContext
     {
         _player = editor.Player;
         _expiryTimer.Tick += (_, _) => UpdateExpiry();
-        IsActive = editor.EditorService.IsSelectedEditor(editor).ToReadOnlyReactivePropertySlim().DisposeWith(_lifetime);
-        CanToggle = IsActive.CombineLatest(IsBusy, (active, busy) => active && !busy)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_lifetime);
-        IsActive.Where(active => !active).Subscribe(active => { _ = StopSafelyAsync(); }).DisposeWith(_lifetime);
+        IsActive = editor
+            .EditorService.IsSelectedEditor(editor)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_lifetime);
+        CanToggle = IsActive
+            .CombineLatest(IsBusy, (active, busy) => active && !busy)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_lifetime);
+        IsActive
+            .Where(active => !active)
+            .Subscribe(active =>
+            {
+                _ = StopSafelyAsync();
+            })
+            .DisposeWith(_lifetime);
         _player.Disposing += OnPlayerDisposing;
     }
 
@@ -58,7 +72,8 @@ public sealed class MobilePreviewTabViewModel : IToolContext
 
     public void Dispose()
     {
-        if (_closed) return;
+        if (_closed)
+            return;
         _closed = true;
         _lifetime.Dispose();
         _player.Disposing -= OnPlayerDisposing;
@@ -66,23 +81,34 @@ public sealed class MobilePreviewTabViewModel : IToolContext
     }
 
     public object? GetService(Type serviceType) => _player.EditViewModel.GetService(serviceType);
+
     public void ReadFromJson(JsonObject json) { }
+
     public void WriteToJson(JsonObject json) { }
 
     private async Task StopSafelyAsync()
     {
-        try { await StopSharingAsync(); }
-        catch (Exception ex) { Log.CreateLogger<MobilePreviewTabViewModel>().LogError(ex, "Could not stop mobile preview."); }
+        try
+        {
+            await StopSharingAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.CreateLogger<MobilePreviewTabViewModel>().LogError(ex, "Could not stop mobile preview.");
+        }
     }
 
     public async Task ToggleSharingAsync()
     {
-        if (_closed || !CanToggle.Value) return;
+        if (_closed || !CanToggle.Value)
+            return;
         IsBusy.Value = true;
         try
         {
-            if (_server is not null) await StopSharingAsync();
-            else await StartSharingAsync();
+            if (_server is not null)
+                await StopSharingAsync();
+            else
+                await StartSharingAsync();
         }
         catch (OperationCanceledException) when (_closed || !IsActive.Value) { }
         catch (Exception ex)
@@ -90,12 +116,16 @@ public sealed class MobilePreviewTabViewModel : IToolContext
             Status.Value = Strings.MobilePreviewFailed;
             Log.CreateLogger<MobilePreviewTabViewModel>().LogError(ex, "Could not start mobile preview.");
         }
-        finally { IsBusy.Value = false; }
+        finally
+        {
+            IsBusy.Value = false;
+        }
     }
 
     internal Task StartSharingAsync(PreviewSessionResponse? session = null)
     {
-        if (_closed || !IsActive.Value || _server is not null || !_startup.IsCompleted) return _startup;
+        if (_closed || !IsActive.Value || _server is not null || !_startup.IsCompleted)
+            return _startup;
         _shutdown = null;
         return _startup = StartCoreAsync(session);
     }
@@ -108,9 +138,11 @@ public sealed class MobilePreviewTabViewModel : IToolContext
         {
             if (session is null)
             {
-                var api = GetService(typeof(BeutlApiApplication)) as BeutlApiApplication
+                var api =
+                    GetService(typeof(BeutlApiApplication)) as BeutlApiApplication
                     ?? throw new InvalidOperationException("The account service is unavailable.");
-                if (api.AuthenticatedUser.Value is null) await api.SignInAsync(cancellation.Token);
+                if (api.AuthenticatedUser.Value is null)
+                    await api.SignInAsync(cancellation.Token);
                 session = await api.CreatePreviewSessionAsync(cancellation.Token);
             }
             var server = await MobilePreviewServer.StartAsync(session, cancellation.Token);
@@ -124,8 +156,10 @@ public sealed class MobilePreviewTabViewModel : IToolContext
             server.RelayDisconnected += OnRelayDisconnected;
             // A phone app can move its remote control session onto this preview's DataChannel. The service is the app's,
             // which the editor's registry does not answer for.
-            if (_player.EditViewModel.EditorService.AppServices.GetService(typeof(Services.RemoteControlService))
-                is Services.RemoteControlService remoteControl)
+            if (
+                _player.EditViewModel.EditorService.AppServices.GetService(typeof(Services.RemoteControlService))
+                is Services.RemoteControlService remoteControl
+            )
                 server.ControlTransportOpened += remoteControl.AcceptDataChannel;
             _previewPlayer = new MobilePreviewPlayer(_player, server);
             using var data = QRCodeGenerator.GenerateQrCode(server.Endpoint.AbsoluteUri, QRCodeGenerator.ECCLevel.M);
@@ -159,9 +193,15 @@ public sealed class MobilePreviewTabViewModel : IToolContext
 
     private async Task StopCoreAsync()
     {
-        try { await _startup; }
+        try
+        {
+            await _startup;
+        }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Log.CreateLogger<MobilePreviewTabViewModel>().LogError(ex, "Mobile preview startup failed."); }
+        catch (Exception ex)
+        {
+            Log.CreateLogger<MobilePreviewTabViewModel>().LogError(ex, "Mobile preview startup failed.");
+        }
         await StopServerAsync();
     }
 
@@ -185,15 +225,21 @@ public sealed class MobilePreviewTabViewModel : IToolContext
         ShowDetails.Value = false;
         Clients.Clear();
         Status.Value = "";
-        if (server is not null) await server.DisposeAsync();
+        if (server is not null)
+            await server.DisposeAsync();
     }
 
-    private void OnClientsChanged(object? sender, EventArgs e)
-        => Dispatcher.UIThread.Post(() => { if (!_closed && ReferenceEquals(sender, _server)) UpdateClients(); });
+    private void OnClientsChanged(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_closed && ReferenceEquals(sender, _server))
+                UpdateClients();
+        });
 
     private void UpdateClients()
     {
-        if (_server is not { } server) return;
+        if (_server is not { } server)
+            return;
         var clients = server.GetClients();
         ClientsText.Value = string.Format(Strings.MobilePreviewClients, clients.Length);
         Clients.Clear();
@@ -208,16 +254,19 @@ public sealed class MobilePreviewTabViewModel : IToolContext
         }
     }
 
-    private void OnRelayDisconnected(object? sender, EventArgs e) => Dispatcher.UIThread.Post(async () =>
-    {
-        if (_closed || !ReferenceEquals(sender, _server)) return;
-        await StopSafelyAsync();
-        Status.Value = Strings.MobilePreviewRelayDisconnected;
-    });
+    private void OnRelayDisconnected(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(async () =>
+        {
+            if (_closed || !ReferenceEquals(sender, _server))
+                return;
+            await StopSafelyAsync();
+            Status.Value = Strings.MobilePreviewRelayDisconnected;
+        });
 
     private void UpdateCode()
     {
-        if (_server is not { } server) return;
+        if (_server is not { } server)
+            return;
         Code.Value = server.PairingCode;
         UpdateExpiry();
     }
@@ -230,15 +279,31 @@ public sealed class MobilePreviewTabViewModel : IToolContext
 
     internal static string FormatExpiry(DateTimeOffset expires, DateTimeOffset now)
     {
-        if (expires <= now) return Strings.MobilePreviewCodeExpired;
+        if (expires <= now)
+            return Strings.MobilePreviewCodeExpired;
         long seconds = (long)Math.Ceiling((expires - now).TotalSeconds);
-        return string.Format(Strings.MobilePreviewExpires, FormattableString.Invariant($"{seconds / 60}:{seconds % 60:00}"));
+        return string.Format(
+            Strings.MobilePreviewExpires,
+            FormattableString.Invariant($"{seconds / 60}:{seconds % 60:00}")
+        );
     }
 
-    public void RenewCode() { _server?.RenewPairingCode(); UpdateCode(); }
-    public void DisconnectAll() { _server?.DisconnectAll(); UpdateCode(); }
+    public void RenewCode()
+    {
+        _server?.RenewPairingCode();
+        UpdateCode();
+    }
+
+    public void DisconnectAll()
+    {
+        _server?.DisconnectAll();
+        UpdateCode();
+    }
+
     public void Disconnect(string id) => _server?.Disconnect(id);
+
     public void ShowConnectionInfo() => ShowDetails.Value = false;
+
     public void ReturnToDetails() => ShowDetails.Value = HasConnected.Value;
 }
 

@@ -79,8 +79,10 @@ public abstract class RuntimeComponent
     /// <param name="installed">What <see cref="FindInstalledAsync"/> found, to compare the version with.</param>
     /// <param name="httpClient">A client to ask the server with.</param>
     public virtual Task<RuntimeComponentRelease?> FindReleaseAsync(
-        RuntimeComponentInfo? installed, HttpClient httpClient, CancellationToken cancellationToken)
-        => Task.FromResult<RuntimeComponentRelease?>(null);
+        RuntimeComponentInfo? installed,
+        HttpClient httpClient,
+        CancellationToken cancellationToken
+    ) => Task.FromResult<RuntimeComponentRelease?>(null);
 
     /// <summary>
     /// Installs it, over what is there if there is something. When it fails or is canceled, what was there before is still there.
@@ -89,8 +91,8 @@ public abstract class RuntimeComponent
     public abstract Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken);
 
     /// <summary>Removes what <see cref="InstallAsync"/> installed.</summary>
-    public virtual Task UninstallAsync(CancellationToken cancellationToken)
-        => throw new NotSupportedException($"{DisplayName} cannot be uninstalled.");
+    public virtual Task UninstallAsync(CancellationToken cancellationToken) =>
+        throw new NotSupportedException($"{DisplayName} cannot be uninstalled.");
 
     /// <summary>
     /// Removes what earlier versions left behind and nothing uses any more. Beutl calls it once, some time after it started.
@@ -122,7 +124,10 @@ public enum RuntimeComponentOrigin
 /// <param name="Directory">The folder it is in, which the settings open and measure, or null when there is none to show.</param>
 /// <param name="Origin">Who installed it.</param>
 public sealed record RuntimeComponentInfo(
-    string? Version, string? Directory, RuntimeComponentOrigin Origin = RuntimeComponentOrigin.Beutl)
+    string? Version,
+    string? Directory,
+    RuntimeComponentOrigin Origin = RuntimeComponentOrigin.Beutl
+)
 {
     /// <summary>The name of the package manager that installed it.</summary>
     public string? Provider { get; init; }

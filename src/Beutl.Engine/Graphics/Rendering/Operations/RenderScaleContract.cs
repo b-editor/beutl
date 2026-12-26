@@ -15,6 +15,7 @@ public readonly struct RenderScaleContract
 {
     private readonly RenderScaleContractKind _kind;
     private readonly Func<RenderScaleContext, float>? _resolve;
+
     // A Func<EffectiveScale, EffectiveScale>, or an IRenderScaleMap that also answers the backward map.
     private readonly object? _mapInputSupply;
     private readonly Func<EffectiveScale, EffectiveScale>? _mapOutputDemandToInput;
@@ -38,9 +39,7 @@ public readonly struct RenderScaleContract
         _structuralIdentity = structuralIdentity;
     }
 
-    private RenderScaleContract(
-        Func<EffectiveScale, EffectiveScale> mapInputSupply,
-        object structuralIdentity)
+    private RenderScaleContract(Func<EffectiveScale, EffectiveScale> mapInputSupply, object structuralIdentity)
     {
         _kind = RenderScaleContractKind.MapInputSupply;
         _resolve = null;
@@ -52,7 +51,8 @@ public readonly struct RenderScaleContract
     private RenderScaleContract(
         Func<EffectiveScale, EffectiveScale> mapInputSupply,
         Func<EffectiveScale, EffectiveScale> mapOutputDemandToInput,
-        object structuralIdentity)
+        object structuralIdentity
+    )
     {
         _kind = RenderScaleContractKind.MapInputSupply;
         _resolve = null;
@@ -100,20 +100,24 @@ public readonly struct RenderScaleContract
     /// </remarks>
     public static RenderScaleContract MapInputSupply(
         Func<EffectiveScale, EffectiveScale> map,
-        Func<EffectiveScale, EffectiveScale> mapOutputDemandToInput)
+        Func<EffectiveScale, EffectiveScale> mapOutputDemandToInput
+    )
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(mapOutputDemandToInput);
         RenderDescriptionValidation.ValidatePureMetadataCallback(map, nameof(map));
         RenderDescriptionValidation.ValidatePureMetadataCallback(
             mapOutputDemandToInput,
-            nameof(mapOutputDemandToInput));
+            nameof(mapOutputDemandToInput)
+        );
         return new RenderScaleContract(
             map,
             mapOutputDemandToInput,
             new RenderScaleBidirectionalMappingStructuralIdentity(
                 RenderDescriptionValidation.StructuralIdentityOf(map),
-                RenderDescriptionValidation.StructuralIdentityOf(mapOutputDemandToInput)));
+                RenderDescriptionValidation.StructuralIdentityOf(mapOutputDemandToInput)
+            )
+        );
     }
 
     /// <summary>
@@ -134,8 +138,7 @@ public readonly struct RenderScaleContract
     /// The callback may be evaluated again during graph-wide metadata resolution when an upstream fragment has
     /// symbolic recording metadata, so it must remain deterministic and side-effect-free.
     /// </remarks>
-    public static RenderScaleContract MapInputSupplyPreservingDemand(
-        Func<EffectiveScale, EffectiveScale> map)
+    public static RenderScaleContract MapInputSupplyPreservingDemand(Func<EffectiveScale, EffectiveScale> map)
     {
         ArgumentNullException.ThrowIfNull(map);
         RenderDescriptionValidation.ValidatePureMetadataCallback(map, nameof(map));
@@ -150,14 +153,13 @@ public readonly struct RenderScaleContract
     /// <param name="map">A pure forward supply map, declared <see langword="static"/>.</param>
     public static RenderScaleContract MapInputSupplyPreservingDemand<TState>(
         TState state,
-        Func<TState, EffectiveScale, EffectiveScale> map)
+        Func<TState, EffectiveScale, EffectiveScale> map
+    )
     {
         ArgumentNullException.ThrowIfNull(map);
         RenderDescriptionValidation.ValidatePureMetadataCallback(map, nameof(map));
         var binding = new ScaleMapping<TState>(state, map, null);
-        return new RenderScaleContract(
-            binding.MapSupply,
-            RenderDescriptionValidation.StructuralIdentityOf(map));
+        return new RenderScaleContract(binding.MapSupply, RenderDescriptionValidation.StructuralIdentityOf(map));
     }
 
     /// <summary>
@@ -173,14 +175,11 @@ public readonly struct RenderScaleContract
     /// A custom resolver declares no backward map, so an output demand reaches this operation's inputs unchanged.
     /// A one-input operation that resamples must use <see cref="MapInputSupply"/> instead.
     /// </remarks>
-    public static RenderScaleContract Custom(
-        Func<RenderScaleContext, float> resolve)
+    public static RenderScaleContract Custom(Func<RenderScaleContext, float> resolve)
     {
         ArgumentNullException.ThrowIfNull(resolve);
         RenderDescriptionValidation.ValidatePureMetadataCallback(resolve, nameof(resolve));
-        return new RenderScaleContract(
-            resolve,
-            RenderDescriptionValidation.StructuralIdentityOf(resolve));
+        return new RenderScaleContract(resolve, RenderDescriptionValidation.StructuralIdentityOf(resolve));
     }
 
     /// <summary>
@@ -193,21 +192,25 @@ public readonly struct RenderScaleContract
     public static RenderScaleContract MapInputSupply<TState>(
         TState state,
         Func<TState, EffectiveScale, EffectiveScale> map,
-        Func<TState, EffectiveScale, EffectiveScale> mapOutputDemandToInput)
+        Func<TState, EffectiveScale, EffectiveScale> mapOutputDemandToInput
+    )
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(mapOutputDemandToInput);
         RenderDescriptionValidation.ValidatePureMetadataCallback(map, nameof(map));
         RenderDescriptionValidation.ValidatePureMetadataCallback(
             mapOutputDemandToInput,
-            nameof(mapOutputDemandToInput));
+            nameof(mapOutputDemandToInput)
+        );
         var binding = new ScaleMapping<TState>(state, map, mapOutputDemandToInput);
         return new RenderScaleContract(
             binding.MapSupply,
             binding.MapDemand,
             new RenderScaleBidirectionalMappingStructuralIdentity(
                 RenderDescriptionValidation.StructuralIdentityOf(map),
-                RenderDescriptionValidation.StructuralIdentityOf(mapOutputDemandToInput)));
+                RenderDescriptionValidation.StructuralIdentityOf(mapOutputDemandToInput)
+            )
+        );
     }
 
     /// <summary>
@@ -222,12 +225,14 @@ public readonly struct RenderScaleContract
     }
 
     /// <summary>The identity <see cref="MapInputSupply{TState}"/> gives a contract with these two maps.</summary>
-    internal static object CreateMapInputSupplyIdentity(Delegate map, Delegate mapOutputDemandToInput)
-        => new RenderScaleContractStructuralIdentity(
+    internal static object CreateMapInputSupplyIdentity(Delegate map, Delegate mapOutputDemandToInput) =>
+        new RenderScaleContractStructuralIdentity(
             RenderScaleContractKind.MapInputSupply,
             new RenderScaleBidirectionalMappingStructuralIdentity(
                 RenderDescriptionValidation.StructuralIdentityOf(map),
-                RenderDescriptionValidation.StructuralIdentityOf(mapOutputDemandToInput)));
+                RenderDescriptionValidation.StructuralIdentityOf(mapOutputDemandToInput)
+            )
+        );
 
     /// <summary>
     /// Resolves this operation's supply density from a resolver that reads call-owned state.
@@ -235,23 +240,20 @@ public readonly struct RenderScaleContract
     /// <typeparam name="TState">The immutable state the resolver reads.</typeparam>
     /// <param name="state">The per-recording values the resolver needs, which are request data.</param>
     /// <param name="resolve">A pure resolver, declared <see langword="static"/>.</param>
-    public static RenderScaleContract Custom<TState>(
-        TState state,
-        Func<TState, RenderScaleContext, float> resolve)
+    public static RenderScaleContract Custom<TState>(TState state, Func<TState, RenderScaleContext, float> resolve)
     {
         ArgumentNullException.ThrowIfNull(resolve);
         RenderDescriptionValidation.ValidatePureMetadataCallback(resolve, nameof(resolve));
         var binding = new ScaleResolver<TState>(state, resolve);
-        return new RenderScaleContract(
-            binding.Resolve,
-            RenderDescriptionValidation.StructuralIdentityOf(resolve));
+        return new RenderScaleContract(binding.Resolve, RenderDescriptionValidation.StructuralIdentityOf(resolve));
     }
 
     /// <summary>Holds one recording's state so the density maps themselves stay static.</summary>
     private sealed class ScaleMapping<TState>(
         TState state,
         Func<TState, EffectiveScale, EffectiveScale> map,
-        Func<TState, EffectiveScale, EffectiveScale>? mapOutputDemandToInput)
+        Func<TState, EffectiveScale, EffectiveScale>? mapOutputDemandToInput
+    )
     {
         public EffectiveScale MapSupply(EffectiveScale supply) => map(state, supply);
 
@@ -259,9 +261,7 @@ public readonly struct RenderScaleContract
     }
 
     /// <summary>Holds one recording's state so the resolver itself stays static.</summary>
-    private sealed class ScaleResolver<TState>(
-        TState state,
-        Func<TState, RenderScaleContext, float> resolve)
+    private sealed class ScaleResolver<TState>(TState state, Func<TState, RenderScaleContext, float> resolve)
     {
         public float Resolve(RenderScaleContext context) => resolve(state, context);
     }
@@ -292,8 +292,8 @@ public readonly struct RenderScaleContract
         IReadOnlyList<EffectiveScale> inputSupplies,
         Rect outputBounds,
         float outputScale,
-        float maxWorkingScale)
-        => Resolve(inputSupplies, outputBounds, outputScale, maxWorkingScale, fitToOutputBounds: true);
+        float maxWorkingScale
+    ) => Resolve(inputSupplies, outputBounds, outputScale, maxWorkingScale, fitToOutputBounds: true);
 
     /// <param name="fitToOutputBounds">Whether a buffer of all of <paramref name="outputBounds"/> has to fit the engine
     /// ceiling. A caller whose buffers hold only what a request needs fits the density to that request instead.</param>
@@ -302,7 +302,8 @@ public readonly struct RenderScaleContract
         Rect outputBounds,
         float outputScale,
         float maxWorkingScale,
-        bool fitToOutputBounds)
+        bool fitToOutputBounds
+    )
     {
         ThrowIfNotInitialized();
         ArgumentNullException.ThrowIfNull(inputSupplies);
@@ -310,7 +311,10 @@ public readonly struct RenderScaleContract
         if (!float.IsFinite(outputScale) || outputScale <= 0)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(outputScale), outputScale, "Output scale must be positive and finite.");
+                nameof(outputScale),
+                outputScale,
+                "Output scale must be positive and finite."
+            );
         }
 
         float ceiling = RenderScaleUtilities.SanitizeMaxWorkingScale(maxWorkingScale);
@@ -322,7 +326,8 @@ public readonly struct RenderScaleContract
             if (inputSupplies.Count != 1)
             {
                 throw new InvalidOperationException(
-                    "PreserveInputSupply requires exactly one corresponding input supply.");
+                    "PreserveInputSupply requires exactly one corresponding input supply."
+                );
             }
 
             return inputSupplies[0];
@@ -334,7 +339,8 @@ public readonly struct RenderScaleContract
             if (inputSupplies.Count != 1)
             {
                 throw new InvalidOperationException(
-                    "MapInputSupply and MapInputSupplyPreservingDemand require exactly one corresponding input supply.");
+                    "MapInputSupply and MapInputSupplyPreservingDemand require exactly one corresponding input supply."
+                );
             }
 
             EffectiveScale mapped = _mapInputSupply is IRenderScaleMap map
@@ -352,17 +358,21 @@ public readonly struct RenderScaleContract
         }
         else
         {
-            resolved = _resolve!(new RenderScaleContext(
-                inputSupplies is ReadOnlyCollection<EffectiveScale>
-                    ? inputSupplies
-                    : Array.AsReadOnly(inputSupplies.ToArray()),
-                outputBounds,
-                outputScale,
-                ceiling));
+            resolved = _resolve!(
+                new RenderScaleContext(
+                    inputSupplies is ReadOnlyCollection<EffectiveScale>
+                        ? inputSupplies
+                        : Array.AsReadOnly(inputSupplies.ToArray()),
+                    outputBounds,
+                    outputScale,
+                    ceiling
+                )
+            );
             if (!float.IsFinite(resolved) || resolved <= 0)
             {
                 throw new InvalidOperationException(
-                    "A custom render scale resolver must return a positive finite value.");
+                    "A custom render scale resolver must return a positive finite value."
+                );
             }
 
             resolved = MathF.Min(resolved, ceiling);
@@ -373,7 +383,8 @@ public readonly struct RenderScaleContract
         if (!float.IsFinite(resolved) || resolved <= 0)
         {
             throw new InvalidOperationException(
-                "The resolved render scale cannot produce a positive finite backing density.");
+                "The resolved render scale cannot produce a positive finite backing density."
+            );
         }
 
         return EffectiveScale.At(resolved);
@@ -385,17 +396,14 @@ public readonly struct RenderScaleContract
         if (outputDemand.IsUnbounded)
             throw new ArgumentException("Output demand must be concrete.", nameof(outputDemand));
 
-        EffectiveScale mapped = _kind != RenderScaleContractKind.MapInputSupply
-            ? outputDemand
-            : _mapOutputDemandToInput is not null
-                ? _mapOutputDemandToInput(outputDemand)
-                : _mapInputSupply is IRenderScaleMap map
-                    ? map.MapDemand(outputDemand)
-                    : outputDemand;
+        EffectiveScale mapped =
+            _kind != RenderScaleContractKind.MapInputSupply ? outputDemand
+            : _mapOutputDemandToInput is not null ? _mapOutputDemandToInput(outputDemand)
+            : _mapInputSupply is IRenderScaleMap map ? map.MapDemand(outputDemand)
+            : outputDemand;
         if (mapped.IsUnbounded)
         {
-            throw new InvalidOperationException(
-                "An output-demand mapping must return a concrete positive density.");
+            throw new InvalidOperationException("An output-demand mapping must return a concrete positive density.");
         }
 
         return EffectiveScale.At(mapped.Value);
@@ -407,19 +415,23 @@ public readonly struct RenderScaleContract
         {
             throw new ArgumentException(
                 "default(RenderScaleContract) is uninitialized; use a named or custom contract.",
-                parameterName);
+                parameterName
+            );
         }
     }
 
     internal void ThrowIfIncompatible(OpaqueRenderTopology topology, string parameterName)
     {
         ThrowIfUninitialized(parameterName);
-        if ((_kind is RenderScaleContractKind.PreserveInputSupply or RenderScaleContractKind.MapInputSupply)
-            && topology != OpaqueRenderTopology.Map)
+        if (
+            (_kind is RenderScaleContractKind.PreserveInputSupply or RenderScaleContractKind.MapInputSupply)
+            && topology != OpaqueRenderTopology.Map
+        )
         {
             throw new ArgumentException(
                 "A supply-preserving or supply-mapping contract is valid only for an element-wise one-input opaque map.",
-                parameterName);
+                parameterName
+            );
         }
     }
 
@@ -428,7 +440,8 @@ public readonly struct RenderScaleContract
         if (_kind == RenderScaleContractKind.Uninitialized || _structuralIdentity is null)
         {
             throw new InvalidOperationException(
-                "default(RenderScaleContract) is uninitialized; use a named or custom contract.");
+                "default(RenderScaleContract) is uninitialized; use a named or custom contract."
+            );
         }
     }
 }
@@ -445,8 +458,10 @@ internal enum RenderScaleContractKind : byte
 
 internal readonly record struct RenderScaleContractStructuralIdentity(
     RenderScaleContractKind Kind,
-    object CallbackIdentity);
+    object CallbackIdentity
+);
 
 internal readonly record struct RenderScaleBidirectionalMappingStructuralIdentity(
     MethodInfo SupplyMap,
-    MethodInfo DemandMap);
+    MethodInfo DemandMap
+);

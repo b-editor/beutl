@@ -30,13 +30,22 @@ public sealed class NodeTimePortEditorTests
         using var graphViewModel = new NodeGraphViewModel(graph, editor);
         var view = new GraphNodeView { DataContext = graphViewModel.Nodes.Single() };
         var next = new Button { Content = "Next" };
-        var window = new Window { Content = new StackPanel { Children = { view, next } }, Width = 360, Height = 420 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { view, next } },
+            Width = 360,
+            Height = 420,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            TextBox box = view.GetVisualDescendants().OfType<MediaTimeEditor>().Single()
-                .GetVisualDescendants().OfType<TextBox>().Single(x => x.Name == "PART_InnerTextBox");
+            TextBox box = view.GetVisualDescendants()
+                .OfType<MediaTimeEditor>()
+                .Single()
+                .GetVisualDescendants()
+                .OfType<TextBox>()
+                .Single(x => x.Name == "PART_InnerTextBox");
             box.Focus();
             box.SelectAll();
             window.KeyTextInput("00:00:02.5");

@@ -44,7 +44,13 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
     private float[] _truePeakHolds = [];
     private ClipLight[] _clips = [];
 
-    private readonly record struct BarMetrics(double ScaleWidth, double ClipLedHeight, double ClipLedY, double TopInset, double BarHeight);
+    private readonly record struct BarMetrics(
+        double ScaleWidth,
+        double ClipLedHeight,
+        double ClipLedY,
+        double TopInset,
+        double BarHeight
+    );
 
     // Samples holding a light on can stop the drawing for any length of time, so its hold starts when they let go.
     private struct ClipLight
@@ -55,7 +61,8 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
         public void Update(float peak, DateTime now)
         {
             bool over = peak >= AudioLoudnessAccumulator.ClipThreshold;
-            if (over || _held) _at = now;
+            if (over || _held)
+                _at = now;
             _held = over;
         }
 
@@ -73,7 +80,8 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
         context.FillRectangle(Brushes.Transparent, bounds);
 
         AudioSampleRingBuffer? buffer = RingBuffer;
-        if (buffer == null || bounds.Width < 20 || bounds.Height < 20) return;
+        if (buffer == null || bounds.Width < 20 || bounds.Height < 20)
+            return;
 
         int channelCount = buffer.ChannelCount;
         if (channelCount > 2)
@@ -125,7 +133,13 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
     private void RenderSurround(DrawingContext context, Rect bounds, AudioSampleRingBuffer buffer, int channelCount)
     {
         EnsureSurroundState(channelCount);
-        int got = buffer.ComputeChannelMeters(RmsWindowSamples, PlayheadTime, _meterChannels, _channelRms, _channelPeaks);
+        int got = buffer.ComputeChannelMeters(
+            RmsWindowSamples,
+            PlayheadTime,
+            _meterChannels,
+            _channelRms,
+            _channelPeaks
+        );
         if (got == 0)
         {
             Array.Clear(_channelRms);
@@ -192,12 +206,15 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
 
     private void EnsureSurroundState(int channelCount)
     {
-        if (_meterChannels.Length == channelCount) return;
+        if (_meterChannels.Length == channelCount)
+            return;
         _surroundLayout = AudioChannelLayout.GetDefault(channelCount);
         _meterChannels = new float[channelCount][];
-        for (int ch = 0; ch < channelCount; ch++) _meterChannels[ch] = new float[RmsWindowSamples];
+        for (int ch = 0; ch < channelCount; ch++)
+            _meterChannels[ch] = new float[RmsWindowSamples];
         _loudnessChannels = new float[channelCount][];
-        for (int ch = 0; ch < channelCount; ch++) _loudnessChannels[ch] = [];
+        for (int ch = 0; ch < channelCount; ch++)
+            _loudnessChannels[ch] = [];
         _channelRms = new float[channelCount];
         _channelPeaks = new float[channelCount];
         _peakHolds = new float[channelCount];
@@ -208,16 +225,19 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
     private void UpdateSurroundLoudnessAndTruePeak(AudioSampleRingBuffer buffer, int channelCount, double elapsed)
     {
         int sampleRate = buffer.SampleRate;
-        if (sampleRate <= 0) return;
+        if (sampleRate <= 0)
+            return;
 
         int n = (int)(LoudnessWindowSeconds * sampleRate);
         if (_loudnessChannels[0].Length < n)
         {
-            for (int ch = 0; ch < channelCount; ch++) _loudnessChannels[ch] = new float[n];
+            for (int ch = 0; ch < channelCount; ch++)
+                _loudnessChannels[ch] = new float[n];
         }
 
         int got = buffer.ReadChannelsAroundTime(PlayheadTime, _loudnessChannels, n, out int leadingZeros);
-        if (got <= 0) return;
+        if (got <= 0)
+            return;
 
         EaseDisplayLufs(_loudness.Compute(_loudnessChannels, leadingZeros, got, _surroundLayout, sampleRate), elapsed);
 
@@ -234,10 +254,16 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
         int loudest = 0;
         for (int ch = 1; ch < _truePeakHolds.Length; ch++)
         {
-            if (_truePeakHolds[ch] > _truePeakHolds[loudest]) loudest = ch;
+            if (_truePeakHolds[ch] > _truePeakHolds[loudest])
+                loudest = ch;
         }
 
-        DrawReadout(context, x, y, $"TP {LinearToDbtp(_truePeakHolds[loudest]),5:0.0} ({AudioChannelMap.GetChannelName(_surroundLayout, loudest)})");
+        DrawReadout(
+            context,
+            x,
+            y,
+            $"TP {LinearToDbtp(_truePeakHolds[loudest]), 5:0.0} ({AudioChannelMap.GetChannelName(_surroundLayout, loudest)})"
+        );
     }
 
     private double MeasureTextHeight(string text, double fontSize)
@@ -248,7 +274,8 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
             FlowDirection.LeftToRight,
             Typeface.Default,
             fontSize,
-            Brushes.White);
+            Brushes.White
+        );
         return formatted.Height;
     }
 
@@ -260,14 +287,16 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
             FlowDirection.LeftToRight,
             Typeface.Default,
             LabelFontSize,
-            Brushes.White);
+            Brushes.White
+        );
         context.DrawText(formatted, new Point(centerX - formatted.Width / 2, topY));
     }
 
     private void UpdateLoudnessAndTruePeak(AudioSampleRingBuffer buffer, double elapsed)
     {
         int sampleRate = buffer.SampleRate;
-        if (sampleRate <= 0) return;
+        if (sampleRate <= 0)
+            return;
 
         int n = (int)(LoudnessWindowSeconds * sampleRate);
         if (_loudnessLeft.Length < n)
@@ -277,7 +306,8 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
         }
 
         int got = buffer.ReadAroundTime(PlayheadTime, _loudnessLeft, _loudnessRight, n, out int leadingZeros);
-        if (got <= 0) return;
+        if (got <= 0)
+            return;
 
         // Exclude the zero-padded prefix from LUFS/true-peak analysis — otherwise
         // the silent samples dilute the mean square and pull the reading toward -∞.
@@ -304,19 +334,36 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
         }
     }
 
-    private void DrawLoudnessAndTruePeakText(DrawingContext context, double x, double y)
-        => DrawReadout(context, x, y, $"TP L {LinearToDbtp(_truePeakLHold),5:0.0}  R {LinearToDbtp(_truePeakRHold),5:0.0}");
+    private void DrawLoudnessAndTruePeakText(DrawingContext context, double x, double y) =>
+        DrawReadout(
+            context,
+            x,
+            y,
+            $"TP L {LinearToDbtp(_truePeakLHold), 5:0.0}  R {LinearToDbtp(_truePeakRHold), 5:0.0}"
+        );
 
     private void DrawReadout(DrawingContext context, double x, double y, string truePeakLabel)
     {
         Typeface tf = Typeface.Default;
 
-        string lufsLabel = _displayLufs <= -159f
-            ? "M  -∞ LUFS"
-            : $"M {_displayLufs,5:0.0} LUFS";
+        string lufsLabel = _displayLufs <= -159f ? "M  -∞ LUFS" : $"M {_displayLufs, 5:0.0} LUFS";
 
-        var lufsText = new FormattedText(lufsLabel, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, tf, LabelFontSize, Brushes.White);
-        var tpText = new FormattedText(truePeakLabel, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, tf, LabelFontSize, Brushes.White);
+        var lufsText = new FormattedText(
+            lufsLabel,
+            CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            tf,
+            LabelFontSize,
+            Brushes.White
+        );
+        var tpText = new FormattedText(
+            truePeakLabel,
+            CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            tf,
+            LabelFontSize,
+            Brushes.White
+        );
 
         context.DrawText(lufsText, new Point(x, y));
         context.DrawText(tpText, new Point(x, y + lufsText.Height));
@@ -324,13 +371,15 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
 
     private static float LinearToDbtp(float linear)
     {
-        if (linear <= 0f) return -60f;
+        if (linear <= 0f)
+            return -60f;
         return AudioMath.ConvertLinearToDb(linear);
     }
 
     private void DrawChannel(DrawingContext context, double x, double y, double w, double h, float rms, float peak)
     {
-        if (h <= 0) return;
+        if (h <= 0)
+            return;
 
         var bg = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255));
         context.FillRectangle(bg, new Rect(x, y, w, h));
@@ -352,9 +401,7 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
 
     private static void DrawClipLed(DrawingContext context, double x, double y, double w, double h, bool active)
     {
-        IBrush bg = active
-            ? Brushes.Red
-            : new SolidColorBrush(Color.FromArgb(60, 255, 80, 80));
+        IBrush bg = active ? Brushes.Red : new SolidColorBrush(Color.FromArgb(60, 255, 80, 80));
         context.FillRectangle(bg, new Rect(x, y, w, h));
     }
 
@@ -408,9 +455,18 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
         return result;
     }
 
-    private void DrawDbScale(DrawingContext context, double x, double y, double w, double h, double tickStart, double tickEnd)
+    private void DrawDbScale(
+        DrawingContext context,
+        double x,
+        double y,
+        double w,
+        double h,
+        double tickStart,
+        double tickEnd
+    )
     {
-        if (h <= 0) return;
+        if (h <= 0)
+            return;
 
         var tickPen = new Pen(new SolidColorBrush(Colors.Gray, 0.4), 0.5);
 
@@ -432,18 +488,21 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
                 FlowDirection.LeftToRight,
                 Typeface.Default,
                 LabelFontSize,
-                Brushes.LightGray);
+                Brushes.LightGray
+            );
             context.DrawText(formatted, new Point(x + w - formatted.Width - 1, entry.Top));
         }
     }
 
     private float DecayHold(float current, float instant, double elapsed)
     {
-        if (instant > current) return instant;
+        if (instant > current)
+            return instant;
         // Lowers the amplitude linearly by 0.5 per second.
         float decay = (float)(0.5 * elapsed);
         float v = current - decay;
-        if (v < instant) return instant;
+        if (v < instant)
+            return instant;
 
         IsSettling = true;
         return v;
@@ -459,8 +518,10 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
     private static double NormalizeDb(float db)
     {
         double t = (db - MinDb) / -MinDb;
-        if (t < 0) return 0;
-        if (t > 1) return 1;
+        if (t < 0)
+            return 0;
+        if (t > 1)
+            return 1;
         return t;
     }
 }

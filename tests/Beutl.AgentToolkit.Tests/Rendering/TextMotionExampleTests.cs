@@ -106,11 +106,13 @@ public sealed class TextMotionExampleTests
         Element threeElement = atThree.Children.Single();
         var retimePatch = new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = threeElement.Id.Value.ToString(),
-                [nameof(Element.Start)] = TimeSpan.FromSeconds(3).ToString("c")
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = threeElement.Id.Value.ToString(),
+                    [nameof(Element.Start)] = TimeSpan.FromSeconds(3).ToString("c"),
+                }
+            ),
         };
         ApplyPatch(atThree, retimePatch);
         Assert.That(threeElement.Start.Value.ToSeconds(), Is.EqualTo(3));
@@ -119,8 +121,7 @@ public sealed class TextMotionExampleTests
         {
             Frame zero = await RenderAsync(atZero, seconds);
             Frame three = await RenderAsync(atThree, seconds + 3);
-            Assert.That(MaxDifference(zero, three), Is.LessThanOrEqualTo(2f / 255f),
-                $"{seconds} s");
+            Assert.That(MaxDifference(zero, three), Is.LessThanOrEqualTo(2f / 255f), $"{seconds} s");
         }
     }
 
@@ -173,8 +174,11 @@ public sealed class TextMotionExampleTests
         Frame plain = await RenderAsync(scene, 0.10);
         List<WordBox> boxes = FindWordBoxes(plain, expectedWords: 4);
 
-        Assert.That(HighlightedWords(plain, boxes), Is.EqualTo(new[] { false, false, false, false }),
-            "before the first word");
+        Assert.That(
+            HighlightedWords(plain, boxes),
+            Is.EqualTo(new[] { false, false, false, false }),
+            "before the first word"
+        );
 
         for (int word = 0; word < starts.Length; word++)
         {
@@ -200,8 +204,11 @@ public sealed class TextMotionExampleTests
         List<WordBox> boxes = FindWordBoxes(plain, expectedWords: 4);
         Assert.That(boxes.Select(box => box.Top).Distinct().Count(), Is.EqualTo(2), "two lines");
 
-        Assert.That(HighlightedWords(plain, boxes), Is.EqualTo(new[] { false, false, false, false }),
-            "before the first word");
+        Assert.That(
+            HighlightedWords(plain, boxes),
+            Is.EqualTo(new[] { false, false, false, false }),
+            "before the first word"
+        );
 
         for (int word = 0; word < starts.Length; word++)
         {
@@ -221,12 +228,9 @@ public sealed class TextMotionExampleTests
     public async Task Caption_selects_each_word_when_hundred_divided_by_n_is_not_exact(int wordCount)
     {
         string[] words = ["One", "two", "three", "four", "five", "six", "seven"];
-        double[] starts = wordCount == 3
-            ? [0.20, 0.65, 1.10]
-            : [0.20, 0.45, 0.75, 1.05, 1.35, 1.70, 2.10];
+        double[] starts = wordCount == 3 ? [0.20, 0.65, 1.10] : [0.20, 0.45, 0.75, 1.05, 1.35, 1.70, 2.10];
         DeclarativeExample example = GetExample("insert-word-synced-caption");
-        Scene scene = ApplyCaptionVariant(
-            example, string.Join(' ', words.Take(wordCount)), starts, spokenSoFar: false);
+        Scene scene = ApplyCaptionVariant(example, string.Join(' ', words.Take(wordCount)), starts, spokenSoFar: false);
         Frame plain = await RenderAsync(scene, 0.10);
         List<WordBox> boxes = FindWordBoxes(plain, expectedWords: wordCount);
 
@@ -254,8 +258,11 @@ public sealed class TextMotionExampleTests
         Frame plain = await RenderAsync(scene, 0.10);
         List<WordBox> boxes = FindWordBoxes(plain, expectedWords: 4);
 
-        Assert.That(HighlightedWords(plain, boxes), Is.EqualTo(new[] { false, false, false, false }),
-            "before the first word");
+        Assert.That(
+            HighlightedWords(plain, boxes),
+            Is.EqualTo(new[] { false, false, false, false }),
+            "before the first word"
+        );
 
         for (int word = 0; word < starts.Length; word++)
         {
@@ -307,21 +314,37 @@ public sealed class TextMotionExampleTests
     [Test]
     public async Task Subtitle_cues_take_the_word_stagger_of_a_saved_template()
     {
-        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         FileEditingSession session = await CreateProjectAsync(server);
         Scene scene = session.Scene;
-        await CallAsync<ApplyEditResponse>(server, "apply_edit",
-            ("patch", GetExample("insert-text-word-stagger").Patch), ("schemaVersion", SchemaVersion.Current));
+        await CallAsync<ApplyEditResponse>(
+            server,
+            "apply_edit",
+            ("patch", GetExample("insert-text-word-stagger").Patch),
+            ("schemaVersion", SchemaVersion.Current)
+        );
         Element source = scene.Children.Single();
-        ObjectTemplateSummary template = await CallAsync<ObjectTemplateSummary>(server, "save_object_template",
-            ("objectId", source.Objects.OfType<TextBlock>().Single().Id.Value.ToString()), ("name", "Word stagger caption"));
+        ObjectTemplateSummary template = await CallAsync<ObjectTemplateSummary>(
+            server,
+            "save_object_template",
+            ("objectId", source.Objects.OfType<TextBlock>().Single().Id.Value.ToString()),
+            ("name", "Word stagger caption")
+        );
         source.IsEnabled.Value = false;
-        ImportSubtitlesResponse imported = await CallAsync<ImportSubtitlesResponse>(server, "import_subtitles",
-            ("path", await WriteTwoCuesAsync()), ("templateId", template.TemplateId));
+        ImportSubtitlesResponse imported = await CallAsync<ImportSubtitlesResponse>(
+            server,
+            "import_subtitles",
+            ("path", await WriteTwoCuesAsync()),
+            ("templateId", template.TemplateId)
+        );
         Element[] cues = FindElements(scene, imported.CreatedElementIds);
 
-        Assert.That(cues.Select(cue => cue.Objects.OfType<TextBlock>().Single().Text.Value),
-            Is.EqualTo(new[] { "First caption here", "Another line lands after it" }));
+        Assert.That(
+            cues.Select(cue => cue.Objects.OfType<TextBlock>().Single().Text.Value),
+            Is.EqualTo(new[] { "First caption here", "Another line lands after it" })
+        );
         foreach ((Element cue, int count) in cues.Zip([3, 5]))
         {
             double start = cue.Start.Value.ToSeconds();
@@ -339,36 +362,63 @@ public sealed class TextMotionExampleTests
     [Test]
     public async Task An_imported_cue_takes_the_word_highlight_through_apply_edit()
     {
-        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         FileEditingSession session = await CreateProjectAsync(server);
         Scene scene = session.Scene;
-        ImportSubtitlesResponse imported = await CallAsync<ImportSubtitlesResponse>(server, "import_subtitles",
-            ("path", await WriteTwoCuesAsync()));
+        ImportSubtitlesResponse imported = await CallAsync<ImportSubtitlesResponse>(
+            server,
+            "import_subtitles",
+            ("path", await WriteTwoCuesAsync())
+        );
         Element cue = FindElements(scene, imported.CreatedElementIds)[0];
         TextBlock text = cue.Objects.OfType<TextBlock>().Single();
         double[] starts = [0.1, 0.6, 1.2];
-        JsonObject variant = BuildCaptionVariant(GetExample("insert-word-synced-caption"), text.Text.Value!, starts, spokenSoFar: false);
+        JsonObject variant = BuildCaptionVariant(
+            GetExample("insert-word-synced-caption"),
+            text.Text.Value!,
+            starts,
+            spokenSoFar: false
+        );
         JsonNode effect = variant["Elements"]![0]!["Objects"]![0]![nameof(Drawable.FilterEffect)]!;
 
-        await CallAsync<ApplyEditResponse>(server, "apply_edit",
-            ("patch", new JsonObject
-            {
-                ["Elements"] = new JsonArray(new JsonObject
+        await CallAsync<ApplyEditResponse>(
+            server,
+            "apply_edit",
+            (
+                "patch",
+                new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = cue.Id.Value.ToString(),
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
-                    {
-                        [nameof(CoreObject.Id)] = text.Id.Value.ToString(),
-                        [nameof(TextBlock.SplitByCharacters)] = true,
-                        [nameof(Drawable.FilterEffect)] = effect.DeepClone()
-                    })
-                })
-            }),
-            ("schemaVersion", SchemaVersion.Current));
+                    ["Elements"] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = cue.Id.Value.ToString(),
+                            [nameof(Element.Objects)] = new JsonArray(
+                                new JsonObject
+                                {
+                                    [nameof(CoreObject.Id)] = text.Id.Value.ToString(),
+                                    [nameof(TextBlock.SplitByCharacters)] = true,
+                                    [nameof(Drawable.FilterEffect)] = effect.DeepClone(),
+                                }
+                            ),
+                        }
+                    ),
+                }
+            ),
+            ("schemaVersion", SchemaVersion.Current)
+        );
 
         double start = cue.Start.Value.ToSeconds();
-        List<WordBox> boxes = FindWordBoxes(await RenderAsync(scene, start + 0.05, renderScale: 2), expectedWords: 3, minimumGap: 18);
-        Assert.That(HighlightedWords(await RenderAsync(scene, start + 0.8, renderScale: 2), boxes), Is.EqualTo(new[] { false, true, false }));
+        List<WordBox> boxes = FindWordBoxes(
+            await RenderAsync(scene, start + 0.05, renderScale: 2),
+            expectedWords: 3,
+            minimumGap: 18
+        );
+        Assert.That(
+            HighlightedWords(await RenderAsync(scene, start + 0.8, renderScale: 2), boxes),
+            Is.EqualTo(new[] { false, true, false })
+        );
     }
 
     [Test]
@@ -394,10 +444,12 @@ public sealed class TextMotionExampleTests
         Frame flatLast = await RenderAsync(flat, 6.0);
         Vector2 flatBack = Movement(
             RequireBounds(flatFirst, "flat back card", ColorBounds(flatFirst, IsBlue)),
-            RequireBounds(flatLast, "flat back card", ColorBounds(flatLast, IsBlue)));
+            RequireBounds(flatLast, "flat back card", ColorBounds(flatLast, IsBlue))
+        );
         Vector2 flatFront = Movement(
             RequireBounds(flatFirst, "flat front card", ColorBounds(flatFirst, IsGreen)),
-            RequireBounds(flatLast, "flat front card", ColorBounds(flatLast, IsGreen)));
+            RequireBounds(flatLast, "flat front card", ColorBounds(flatLast, IsGreen))
+        );
 
         Assert.Multiple(() =>
         {
@@ -422,7 +474,11 @@ public sealed class TextMotionExampleTests
         PixelBounds back3D = RequireBounds(scene3D, "blue back card", ColorBounds(scene3D, IsBlue));
         PixelBounds back2D = RequireBounds(twoDimensional, "blue back card", ColorBounds(twoDimensional, IsBlue));
         PixelBounds middle3D = RequireBounds(scene3D, "orange middle card", ColorBounds(scene3D, IsOrange));
-        PixelBounds middle2D = RequireBounds(twoDimensional, "orange middle card", ColorBounds(twoDimensional, IsOrange));
+        PixelBounds middle2D = RequireBounds(
+            twoDimensional,
+            "orange middle card",
+            ColorBounds(twoDimensional, IsOrange)
+        );
         PixelBounds front3D = RequireBounds(scene3D, "green front card", ColorBounds(scene3D, IsGreen));
         PixelBounds front2D = RequireBounds(twoDimensional, "green front card", ColorBounds(twoDimensional, IsGreen));
 
@@ -441,37 +497,63 @@ public sealed class TextMotionExampleTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(generator.GenerateExamples(nameFilter: "insert-text-word-stagger").Single().Name,
-                Is.EqualTo("insert-text-word-stagger"));
-            Assert.That(generator.GenerateExamples(nameFilter: "insert-word-synced-caption").Single().Name,
-                Is.EqualTo("insert-word-synced-caption"));
-            Assert.That(generator.GenerateExamples(nameFilter: "insert-scene3d-text-cards").Single().Name,
-                Is.EqualTo("insert-scene3d-text-cards"));
+            Assert.That(
+                generator.GenerateExamples(nameFilter: "insert-text-word-stagger").Single().Name,
+                Is.EqualTo("insert-text-word-stagger")
+            );
+            Assert.That(
+                generator.GenerateExamples(nameFilter: "insert-word-synced-caption").Single().Name,
+                Is.EqualTo("insert-word-synced-caption")
+            );
+            Assert.That(
+                generator.GenerateExamples(nameFilter: "insert-scene3d-text-cards").Single().Name,
+                Is.EqualTo("insert-scene3d-text-cards")
+            );
 
-            Assert.That(generator.ListExamples(categoryFilter: "stagger").Select(example => example.Name),
-                Does.Contain("insert-text-word-stagger"));
-            Assert.That(generator.ListExamples(categoryFilter: "karaoke").Select(example => example.Name),
-                Does.Contain("insert-word-synced-caption"));
-            Assert.That(generator.ListExamples(categoryFilter: "parallax").Select(example => example.Name),
-                Does.Contain("insert-scene3d-text-cards"));
-            Assert.That(generator.ListExamples(categoryFilter: "typography").Select(example => example.Name),
-                Is.SupersetOf(new[] { "insert-text-word-stagger", "insert-word-synced-caption", "insert-scene3d-text-cards" }));
+            Assert.That(
+                generator.ListExamples(categoryFilter: "stagger").Select(example => example.Name),
+                Does.Contain("insert-text-word-stagger")
+            );
+            Assert.That(
+                generator.ListExamples(categoryFilter: "karaoke").Select(example => example.Name),
+                Does.Contain("insert-word-synced-caption")
+            );
+            Assert.That(
+                generator.ListExamples(categoryFilter: "parallax").Select(example => example.Name),
+                Does.Contain("insert-scene3d-text-cards")
+            );
+            Assert.That(
+                generator.ListExamples(categoryFilter: "typography").Select(example => example.Name),
+                Is.SupersetOf(
+                    new[] { "insert-text-word-stagger", "insert-word-synced-caption", "insert-scene3d-text-cards" }
+                )
+            );
 
-            Assert.That(generator.ListExamples(typeFilter: nameof(DelayAnimationEffect)).Select(example => example.Name),
-                Does.Contain("insert-text-word-stagger"));
-            Assert.That(generator.ListExamples(typeFilter: nameof(RangeAnimatorEffect)).Select(example => example.Name),
-                Does.Contain("insert-word-synced-caption"));
-            Assert.That(generator.ListExamples(typeFilter: nameof(DrawableObject3D)).Select(example => example.Name),
-                Does.Contain("insert-scene3d-text-cards"));
-            Assert.That(generator.ListExamples(typeFilter: nameof(SpringEasing)).Select(example => example.Name),
-                Does.Contain("insert-text-word-stagger"));
+            Assert.That(
+                generator.ListExamples(typeFilter: nameof(DelayAnimationEffect)).Select(example => example.Name),
+                Does.Contain("insert-text-word-stagger")
+            );
+            Assert.That(
+                generator.ListExamples(typeFilter: nameof(RangeAnimatorEffect)).Select(example => example.Name),
+                Does.Contain("insert-word-synced-caption")
+            );
+            Assert.That(
+                generator.ListExamples(typeFilter: nameof(DrawableObject3D)).Select(example => example.Name),
+                Does.Contain("insert-scene3d-text-cards")
+            );
+            Assert.That(
+                generator.ListExamples(typeFilter: nameof(SpringEasing)).Select(example => example.Name),
+                Does.Contain("insert-text-word-stagger")
+            );
         });
     }
 
     private static async Task<string> WriteTwoCuesAsync()
     {
         string path = Path.Combine(TestWorkspace.CreateDirectory(), "captions.srt");
-        await File.WriteAllTextAsync(path, """
+        await File.WriteAllTextAsync(
+            path,
+            """
             1
             00:00:02,000 --> 00:00:04,000
             First caption here
@@ -479,31 +561,46 @@ public sealed class TextMotionExampleTests
             2
             00:00:05,000 --> 00:00:07,500
             Another line lands after it
-            """);
+            """
+        );
         return path;
     }
 
-    private static Element[] FindElements(Scene scene, IReadOnlyList<string> ids)
-        => scene.Children.Where(element => ids.Contains(element.Id.Value.ToString())).OrderBy(element => element.Start.Value).ToArray();
+    private static Element[] FindElements(Scene scene, IReadOnlyList<string> ids) =>
+        scene
+            .Children.Where(element => ids.Contains(element.Id.Value.ToString()))
+            .OrderBy(element => element.Start.Value)
+            .ToArray();
 
     private static async Task<FileEditingSession> CreateProjectAsync(InProcessAgentToolkitServer server)
     {
-        await CallAsync<CreateProjectResponse>(server, "create_project",
+        await CallAsync<CreateProjectResponse>(
+            server,
+            "create_project",
             ("path", Path.Combine(TestWorkspace.CreateDirectory(), "Captions.bep")),
-            ("width", 1920), ("height", 1080), ("frameRate", 30), ("duration", "00:00:10"));
+            ("width", 1920),
+            ("height", 1080),
+            ("frameRate", 30),
+            ("duration", "00:00:10")
+        );
         return (FileEditingSession)server.Services.GetRequiredService<AgentSessionManager>().RequireSession();
     }
 
-    private static async Task<T> CallAsync<T>(InProcessAgentToolkitServer server, string tool, params (string Name, object? Value)[] args)
+    private static async Task<T> CallAsync<T>(
+        InProcessAgentToolkitServer server,
+        string tool,
+        params (string Name, object? Value)[] args
+    )
     {
         ToolResult<T> result = ToolResultReader.Read<T>(
-            await server.Client.CallToolAsync(tool, args.ToDictionary(arg => arg.Name, arg => arg.Value)));
+            await server.Client.CallToolAsync(tool, args.ToDictionary(arg => arg.Name, arg => arg.Value))
+        );
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         return result.Value!;
     }
 
-    private DeclarativeExample GetExample(string name)
-        => new SchemaGenerator(_library).GenerateExamples(nameFilter: name).Single();
+    private DeclarativeExample GetExample(string name) =>
+        new SchemaGenerator(_library).GenerateExamples(nameFilter: name).Single();
 
     private Scene CreateScene(string name, double durationSeconds = 12)
     {
@@ -531,8 +628,7 @@ public sealed class TextMotionExampleTests
         new Reconciler(TestFonts.Manager).Apply(session, desired);
     }
 
-    private Scene ApplyCaptionVariant(
-        DeclarativeExample example, string text, double[] starts, bool spokenSoFar)
+    private Scene ApplyCaptionVariant(DeclarativeExample example, string text, double[] starts, bool spokenSoFar)
     {
         Scene scene = CreateScene("caption-variant");
         ApplyPatch(scene, BuildCaptionVariant(example, text, starts, spokenSoFar));
@@ -549,7 +645,11 @@ public sealed class TextMotionExampleTests
     }
 
     private static JsonObject BuildCaptionVariant(
-        DeclarativeExample example, string text, double[] wordStarts, bool spokenSoFar)
+        DeclarativeExample example,
+        string text,
+        double[] wordStarts,
+        bool spokenSoFar
+    )
     {
         int wordCount = wordStarts.Length;
         float slot = 100f / wordCount;
@@ -585,23 +685,27 @@ public sealed class TextMotionExampleTests
         animation[nameof(IKeyFrameAnimation.UseGlobalClock)] = false;
         var keys = new JsonArray();
         animation[nameof(IKeyFrameAnimation.KeyFrames)] = keys;
-        keys.Add(new JsonObject
-        {
-            ["$type"] = keyFrameType,
-            [nameof(KeyFrame.KeyTime)] = TimeSpan.Zero.ToString("c"),
-            [nameof(KeyFrame<float>.Value)] = spokenSoFar ? 0 : -100,
-            [nameof(KeyFrame.Easing)] = linear
-        });
+        keys.Add(
+            new JsonObject
+            {
+                ["$type"] = keyFrameType,
+                [nameof(KeyFrame.KeyTime)] = TimeSpan.Zero.ToString("c"),
+                [nameof(KeyFrame<float>.Value)] = spokenSoFar ? 0 : -100,
+                [nameof(KeyFrame.Easing)] = linear,
+            }
+        );
         for (int index = 0; index < wordStarts.Length; index++)
         {
             float value = spokenSoFar ? (index + 1) * slot : index * slot;
-            keys.Add(new JsonObject
-            {
-                ["$type"] = keyFrameType,
-                [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(wordStarts[index]).ToString("c"),
-                [nameof(KeyFrame<float>.Value)] = value,
-                [nameof(KeyFrame.Easing)] = hold
-            });
+            keys.Add(
+                new JsonObject
+                {
+                    ["$type"] = keyFrameType,
+                    [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(wordStarts[index]).ToString("c"),
+                    [nameof(KeyFrame<float>.Value)] = value,
+                    [nameof(KeyFrame.Easing)] = hold,
+                }
+            );
         }
 
         return patch;
@@ -623,8 +727,11 @@ public sealed class TextMotionExampleTests
     private static JsonObject BuildFlatCardsVariant(DeclarativeExample example)
     {
         JsonObject patch = (JsonObject)example.Patch.DeepClone();
-        foreach (JsonObject card in ((JsonArray)patch["Elements"]!).Skip(1)
-                     .Select(element => ((JsonArray)element!["Objects"]!)[^1]!.AsObject()))
+        foreach (
+            JsonObject card in ((JsonArray)patch["Elements"]!)
+                .Skip(1)
+                .Select(element => ((JsonArray)element!["Objects"]!)[^1]!.AsObject())
+        )
         {
             string[] position = card[nameof(Object3D.Position)]!.GetValue<string>().Split(',');
             card[nameof(Object3D.Position)] = $"{position[0]},{position[1]},0";
@@ -639,54 +746,67 @@ public sealed class TextMotionExampleTests
         Scene scene = CreateScene("word-cards-2d", durationSeconds: 2);
         Element back = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2), "back.belm");
         back.ZIndex.Value = 1;
-        back.AddObject(new TextBlock
-        {
-            Name = { Value = "Back card text" },
-            Text = { Value = "Back" },
-            Size = { Value = 84 },
-            Fill = { Value = new SolidColorBrush(Color.Parse("#ff38bdf8")) },
-            Transform = { Value = new TranslateTransform(-430, -220) }
-        });
+        back.AddObject(
+            new TextBlock
+            {
+                Name = { Value = "Back card text" },
+                Text = { Value = "Back" },
+                Size = { Value = 84 },
+                Fill = { Value = new SolidColorBrush(Color.Parse("#ff38bdf8")) },
+                Transform = { Value = new TranslateTransform(-430, -220) },
+            }
+        );
 
         Element plate = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2), "plate.belm");
         plate.ZIndex.Value = 2;
-        plate.AddObject(new RectShape
-        {
-            Name = { Value = "Middle card plate" },
-            Width = { Value = 520 },
-            Height = { Value = 180 },
-            Fill = { Value = new SolidColorBrush(Color.Parse("#ffff9f1c")) },
-            Transform = { Value = new TranslateTransform(-20, 20) }
-        });
+        plate.AddObject(
+            new RectShape
+            {
+                Name = { Value = "Middle card plate" },
+                Width = { Value = 520 },
+                Height = { Value = 180 },
+                Fill = { Value = new SolidColorBrush(Color.Parse("#ffff9f1c")) },
+                Transform = { Value = new TranslateTransform(-20, 20) },
+            }
+        );
 
         Element middleText = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2), "middle.belm");
         middleText.ZIndex.Value = 3;
-        middleText.AddObject(new TextBlock
-        {
-            Name = { Value = "Middle card text" },
-            Text = { Value = "Middle" },
-            Size = { Value = 88 },
-            Fill = { Value = new SolidColorBrush(Color.Parse("#ff1f2937")) },
-            Transform = { Value = new TranslateTransform(-20, 20) }
-        });
+        middleText.AddObject(
+            new TextBlock
+            {
+                Name = { Value = "Middle card text" },
+                Text = { Value = "Middle" },
+                Size = { Value = 88 },
+                Fill = { Value = new SolidColorBrush(Color.Parse("#ff1f2937")) },
+                Transform = { Value = new TranslateTransform(-20, 20) },
+            }
+        );
 
         Element front = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2), "front.belm");
         front.ZIndex.Value = 4;
-        front.AddObject(new TextBlock
-        {
-            Name = { Value = "Front card text" },
-            Text = { Value = "Front" },
-            Size = { Value = 96 },
-            Fill = { Value = new SolidColorBrush(Color.Parse("#ff22c55e")) },
-            Transform = { Value = new TranslateTransform(400, 220) }
-        });
+        front.AddObject(
+            new TextBlock
+            {
+                Name = { Value = "Front card text" },
+                Text = { Value = "Front" },
+                Size = { Value = 96 },
+                Fill = { Value = new SolidColorBrush(Color.Parse("#ff22c55e")) },
+                Transform = { Value = new TranslateTransform(400, 220) },
+            }
+        );
         return scene;
     }
 
     private static async Task<Frame> RenderAsync(Scene scene, double seconds, float renderScale = 0.5f)
     {
         using Bitmap bitmap = await new StillRenderer(new DecoderRegistry(new())).RenderBitmapAsync(
-            scene, MediaTime.FromSeconds(seconds), renderScale, CancellationToken.None, TestFonts.Manager);
+            scene,
+            MediaTime.FromSeconds(seconds),
+            renderScale,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
         Assert.That(bitmap.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));
         Half[] raw = bitmap.GetPixelSpan<Half>().ToArray();
         float[] pixels = new float[raw.Length];
@@ -840,7 +960,9 @@ public sealed class TextMotionExampleTests
 
     private static (double X, double Y, double Ink) Measure(Frame frame, WordBox box)
     {
-        double x = 0, y = 0, ink = 0;
+        double x = 0,
+            y = 0,
+            ink = 0;
         for (int row = box.Top - 2; row < box.Bottom + 2; row++)
         {
             for (int column = box.Left - 2; column < box.Right + 2; column++)
@@ -910,7 +1032,10 @@ public sealed class TextMotionExampleTests
 
     private static PixelBounds? ColorBounds(Frame frame, Func<float, float, float, bool> matches)
     {
-        int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
+        int left = int.MaxValue,
+            top = int.MaxValue,
+            right = int.MinValue,
+            bottom = int.MinValue;
         for (int y = 0; y < frame.Height; y++)
         {
             for (int x = 0; x < frame.Width; x++)
@@ -950,30 +1075,24 @@ public sealed class TextMotionExampleTests
         Assert.That(actual.Height, Is.EqualTo(expected.Height).Within(4), $"{description} height");
     }
 
-    private static bool IsBlue(float r, float g, float b)
-        => b > r + 0.15f && b > g + 0.04f;
+    private static bool IsBlue(float r, float g, float b) => b > r + 0.15f && b > g + 0.04f;
 
-    private static bool IsGreen(float r, float g, float b)
-        => g > r + 0.15f && g > b + 0.06f;
+    private static bool IsGreen(float r, float g, float b) => g > r + 0.15f && g > b + 0.06f;
 
-    private static bool IsOrange(float r, float g, float b)
-        => r > g + 0.05f && g > b + 0.03f && r > 0.25f && b < 0.35f;
+    private static bool IsOrange(float r, float g, float b) => r > g + 0.05f && g > b + 0.03f && r > 0.25f && b < 0.35f;
 
-    private static Vector2 Movement(PixelBounds from, PixelBounds to)
-        => new((float)(to.CenterX - from.CenterX), (float)(to.CenterY - from.CenterY));
+    private static Vector2 Movement(PixelBounds from, PixelBounds to) =>
+        new((float)(to.CenterX - from.CenterX), (float)(to.CenterY - from.CenterY));
 
     private sealed class TestHierarchyRoot : Hierarchical, IHierarchicalRoot
     {
         public event EventHandler<IHierarchical>? DescendantAttached;
         public event EventHandler<IHierarchical>? DescendantDetached;
 
-        public void Attach(Project project)
-            => ((IModifiableHierarchical)this).AddChild(project);
+        public void Attach(Project project) => ((IModifiableHierarchical)this).AddChild(project);
 
-        public void OnDescendantAttached(IHierarchical descendant)
-            => DescendantAttached?.Invoke(this, descendant);
+        public void OnDescendantAttached(IHierarchical descendant) => DescendantAttached?.Invoke(this, descendant);
 
-        public void OnDescendantDetached(IHierarchical descendant)
-            => DescendantDetached?.Invoke(this, descendant);
+        public void OnDescendantDetached(IHierarchical descendant) => DescendantDetached?.Invoke(this, descendant);
     }
 }

@@ -37,21 +37,28 @@ internal sealed class SettingsSyncSettingsDocument : SettingsSyncScopedDocument
     // The document's own rules over what the outbox, a document's content and an environment's values hold.
 
     internal static void Overlay(
-        JsonObject values, IEnumerable<SettingsSyncOutboxEntry> entries, string environmentId,
-        IReadOnlySet<string>? environments = null)
-        => Overlay(s_rules, values, entries, environmentId, environments);
+        JsonObject values,
+        IEnumerable<SettingsSyncOutboxEntry> entries,
+        string environmentId,
+        IReadOnlySet<string>? environments = null
+    ) => Overlay(s_rules, values, entries, environmentId, environments);
 
-    internal static IEnumerable<string> SplitKeysOf(JsonObject content, string environmentId)
-        => SplitKeysOf(s_rules, content, environmentId);
+    internal static IEnumerable<string> SplitKeysOf(JsonObject content, string environmentId) =>
+        SplitKeysOf(s_rules, content, environmentId);
 
     internal static Dictionary<string, SettingsSyncKeyValues> ReadKeys(
-        JsonObject? content, IEnumerable<SettingsSyncOutboxEntry> pending, IEnumerable<string> keys,
-        string environmentId)
-        => ReadKeys(s_rules, content, pending, keys, environmentId);
+        JsonObject? content,
+        IEnumerable<SettingsSyncOutboxEntry> pending,
+        IEnumerable<string> keys,
+        string environmentId
+    ) => ReadKeys(s_rules, content, pending, keys, environmentId);
 
     internal static Dictionary<string, JsonNode?> ReadEnvironment(
-        JsonObject? content, IEnumerable<SettingsSyncOutboxEntry> pending, string thisEnvironmentId, string environmentId)
-        => ReadEnvironment(s_rules, content, pending, thisEnvironmentId, environmentId);
+        JsonObject? content,
+        IEnumerable<SettingsSyncOutboxEntry> pending,
+        string thisEnvironmentId,
+        string environmentId
+    ) => ReadEnvironment(s_rules, content, pending, thisEnvironmentId, environmentId);
 
     private void OnConfigurationChanged(object? sender, ConfigurationBase config)
     {
@@ -62,8 +69,8 @@ internal sealed class SettingsSyncSettingsDocument : SettingsSyncScopedDocument
 
     private sealed class SettingsRules : SettingsSyncKeyRules
     {
-        public override bool IsSynced(string key, out SettingSyncScope scope)
-            => SettingsSyncScopes.IsSynced(key, out scope);
+        public override bool IsSynced(string key, out SettingSyncScope scope) =>
+            SettingsSyncScopes.IsSynced(key, out scope);
 
         // Not a setting that can only be set on its own PC.
         public override bool CanWriteForOtherEnvironments(string key) => !SettingsSyncScopes.IsOwnEnvironmentOnly(key);

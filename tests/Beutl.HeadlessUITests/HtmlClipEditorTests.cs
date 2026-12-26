@@ -35,8 +35,12 @@ public sealed class HtmlClipEditorTests
         _directory = Directory.CreateTempSubdirectory("html-clip-editor-").FullName;
         WritePage(
             "first",
-            """[{"id":"title","type":"string","label":"Title","default":"Hello"},{"id":"size","type":"number","default":48},{"id":"accent","type":"color","default":"#ff8800"},{"id":"mode","type":"choice","default":"a"},{"id":"on","type":"boolean","default":true}]""");
-        WritePage("second", """[{"id":"accent","type":"color","default":"#0088ff"},{"id":"count","type":"number","default":3}]""");
+            """[{"id":"title","type":"string","label":"Title","default":"Hello"},{"id":"size","type":"number","default":48},{"id":"accent","type":"color","default":"#ff8800"},{"id":"mode","type":"choice","default":"a"},{"id":"on","type":"boolean","default":true}]"""
+        );
+        WritePage(
+            "second",
+            """[{"id":"accent","type":"color","default":"#0088ff"},{"id":"count","type":"number","default":3}]"""
+        );
     }
 
     [TearDown]
@@ -47,7 +51,10 @@ public sealed class HtmlClipEditorTests
         string folder = Path.Combine(_directory, name);
         Directory.CreateDirectory(folder);
         string path = Path.Combine(folder, "index.html");
-        File.WriteAllText(path, $"<!doctype html>\n<html data-composition-variables='{declarations}'>\n<body></body>\n</html>\n");
+        File.WriteAllText(
+            path,
+            $"<!doctype html>\n<html data-composition-variables='{declarations}'>\n<body></body>\n</html>\n"
+        );
         return path;
     }
 
@@ -55,7 +62,9 @@ public sealed class HtmlClipEditorTests
     {
         var editor = view.FindControl<StorageFileEditor>("FileEditor")!;
         editor.Value = new FileInfo(path);
-        editor.RaiseEvent(new PropertyEditorValueChangedEventArgs<FileInfo?>(editor.Value, null, PropertyEditor.ValueConfirmedEvent));
+        editor.RaiseEvent(
+            new PropertyEditorValueChangedEventArgs<FileInfo?>(editor.Value, null, PropertyEditor.ValueConfirmedEvent)
+        );
     }
 
     [AvaloniaTest]
@@ -75,11 +84,23 @@ public sealed class HtmlClipEditorTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(clip.Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_directory, "first", "index.html")));
-            Assert.That(clip.Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "title", "size", "accent", "mode", "on" }));
-            Assert.That(clip.Variables.Select(v => v.GetType().Name), Is.EqualTo(new[]
-            {
-                nameof(HtmlTextVariable), nameof(HtmlNumberVariable), nameof(HtmlColorVariable), nameof(HtmlTextVariable), nameof(HtmlBooleanVariable),
-            }));
+            Assert.That(
+                clip.Variables.Select(v => v.Name.Value),
+                Is.EqualTo(new[] { "title", "size", "accent", "mode", "on" })
+            );
+            Assert.That(
+                clip.Variables.Select(v => v.GetType().Name),
+                Is.EqualTo(
+                    new[]
+                    {
+                        nameof(HtmlTextVariable),
+                        nameof(HtmlNumberVariable),
+                        nameof(HtmlColorVariable),
+                        nameof(HtmlTextVariable),
+                        nameof(HtmlBooleanVariable),
+                    }
+                )
+            );
             Assert.That(((HtmlNumberVariable)clip.Variables[1]).Value.Value, Is.EqualTo(48f));
             Assert.That(history.UndoCount, Is.EqualTo(1), "The page and its variables are one step.");
         }
@@ -121,7 +142,8 @@ public sealed class HtmlClipEditorTests
             Assert.That(
                 ((HtmlColorVariable)clip.Variables.Single(v => v.Name.Value == "accent")).Value.Value,
                 Is.EqualTo(Beutl.Media.Colors.Red),
-                "The variable the new page also declares keeps the value that was set.");
+                "The variable the new page also declares keeps the value that was set."
+            );
             Assert.That(history.UndoCount, Is.EqualTo(2));
         }
     }
@@ -140,18 +162,30 @@ public sealed class HtmlClipEditorTests
     {
         ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
         var clip = new HtmlClip { Source = { Value = HtmlSource.Open(Path.Combine(_directory, "first")) } };
-        clip.SyncVariables(Beutl.Media.Html.HtmlVariableDeclaration.ReadFile(Path.Combine(_directory, "first", "index.html")));
-        var panel = new StackPanel { Spacing = 4, Margin = new Avalonia.Thickness(12), HorizontalAlignment = HorizontalAlignment.Stretch };
+        clip.SyncVariables(
+            Beutl.Media.Html.HtmlVariableDeclaration.ReadFile(Path.Combine(_directory, "first", "index.html"))
+        );
+        var panel = new StackPanel
+        {
+            Spacing = 4,
+            Margin = new Avalonia.Thickness(12),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
         ListEditorViewModel<HtmlVariable>? variables = null;
         foreach (IPropertyAdapter adapter in PropertyAdapterFactory.CreateAdapters(clip))
         {
             if (ReferenceEquals(adapter.GetEngineProperty(), clip.Variables))
             {
                 // The list of the variables, open, as the person sees it.
-                variables = new ListEditorViewModel<HtmlVariable>(new EnginePropertyAdapter<ICoreList<HtmlVariable>>(clip.Variables, clip));
-                variables.Accept(new ServiceVisitor(
-                    (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-                    (typeof(ExtensionProvider), TestShell.Extensions)));
+                variables = new ListEditorViewModel<HtmlVariable>(
+                    new EnginePropertyAdapter<ICoreList<HtmlVariable>>(clip.Variables, clip)
+                );
+                variables.Accept(
+                    new ServiceVisitor(
+                        (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+                        (typeof(ExtensionProvider), TestShell.Extensions)
+                    )
+                );
                 variables.IsExpanded.Value = true;
                 panel.Children.Add(new ListEditor { DataContext = variables });
                 continue;
@@ -179,8 +213,14 @@ public sealed class HtmlClipEditorTests
         // Two of the variables open, to show what each holds.
         foreach (int index in new[] { 0, 1 })
         {
-            if (variables!.Items[index].Context?.GetType().GetProperty("IsExpanded")?.GetValue(variables.Items[index].Context)
-                is ReactivePropertySlim<bool> expanded)
+            if (
+                variables!
+                    .Items[index]
+                    .Context?.GetType()
+                    .GetProperty("IsExpanded")
+                    ?.GetValue(variables.Items[index].Context)
+                is ReactivePropertySlim<bool> expanded
+            )
             {
                 expanded.Value = true;
             }

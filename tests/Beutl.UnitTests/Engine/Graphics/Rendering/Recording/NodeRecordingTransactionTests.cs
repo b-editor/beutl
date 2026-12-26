@@ -41,8 +41,11 @@ public sealed class NodeRecordingTransactionTests
             Assert.That(host.Commits[0].Fragments, Has.Length.EqualTo(2));
             Assert.That(host.Commits[0].Publications, Has.Length.EqualTo(2));
             Assert.That(publications, Is.EqualTo(host.Commits[0].Publications));
-            Assert.That(host.IsRenderCacheEnabled, Is.True,
-                "A node opting out of the cache must not move the request-wide policy.");
+            Assert.That(
+                host.IsRenderCacheEnabled,
+                Is.True,
+                "A node opting out of the cache must not move the request-wide policy."
+            );
             Assert.That(token.RegistrationState, Is.EqualTo(RenderResourceRegistrationState.Committed));
             Assert.That(resource.DisposeCount, Is.Zero, "A committed owned resource belongs to the request.");
         });
@@ -70,12 +73,14 @@ public sealed class NodeRecordingTransactionTests
         Assert.Multiple(() =>
         {
             Assert.That(host.Commits, Has.Count.EqualTo(1));
-            Assert.That(host.Commits[0].Fragments, Has.Length.EqualTo(4),
-                "Committed but unpublished fragments remain available for skipped-outcome reconciliation.");
+            Assert.That(
+                host.Commits[0].Fragments,
+                Has.Length.EqualTo(4),
+                "Committed but unpublished fragments remain available for skipped-outcome reconciliation."
+            );
             Assert.That(host.Commits[0].Fragments[0].Reference.Bounds, Is.EqualTo(publishedBounds));
         });
     }
-
 
     // Recording allocates one opacity fragment per drawable per pass. The SkSL text is a compile-time constant,
     // so a pass must neither re-tokenize it nor mint a description per fragment.
@@ -98,8 +103,8 @@ public sealed class NodeRecordingTransactionTests
         transaction.Publish(context.Opacity(source, 1f));
         transaction.Commit();
 
-        ShaderDescription[] descriptions = host.Commits[0].Fragments
-            .Select(static entry => entry.Reference.Payload)
+        ShaderDescription[] descriptions = host.Commits[0]
+            .Fragments.Select(static entry => entry.Reference.Payload)
             .OfType<OpacityRenderFragmentPayload>()
             .Select(static payload => payload.FusionDescription)
             .ToArray();
@@ -109,21 +114,23 @@ public sealed class NodeRecordingTransactionTests
             Assert.That(descriptions, Has.Length.EqualTo(11));
             Assert.That(
                 descriptions,
-                Has.All.Matches<ShaderDescription>(
-                    item => item is not null && ReferenceEquals(item.Source, descriptions[0].Source)),
-                "The constant fusion source must be normalized and validated once.");
+                Has.All.Matches<ShaderDescription>(item =>
+                    item is not null && ReferenceEquals(item.Source, descriptions[0].Source)
+                ),
+                "The constant fusion source must be normalized and validated once."
+            );
             Assert.That(
                 descriptions.Take(8),
                 Has.All.SameAs(descriptions[0]),
-                "Fragments sharing one opacity must share one immutable description.");
+                "Fragments sharing one opacity must share one immutable description."
+            );
             Assert.That(descriptions[8], Is.Not.SameAs(descriptions[0]));
             Assert.That(
                 descriptions[9],
                 Is.SameAs(descriptions[10]),
-                "An out-of-range opacity clamps onto the description of its normalized value.");
-            Assert.That(
-                descriptions[0],
-                Is.SameAs(OpacityRenderNode.CreateFusionDescription(0.375f)));
+                "An out-of-range opacity clamps onto the description of its normalized value."
+            );
+            Assert.That(descriptions[0], Is.SameAs(OpacityRenderNode.CreateFusionDescription(0.375f)));
         });
     }
 
@@ -132,25 +139,20 @@ public sealed class NodeRecordingTransactionTests
     {
         using var maskOwner = new RenderRequestOwner();
         using var maskRequest = CreateRequest(maskOwner);
-        var maskTransaction = new NodeRecordingTransaction(
-            new RecordingHost(maskRequest),
-            new object(),
-            []);
+        var maskTransaction = new NodeRecordingTransaction(new RecordingHost(maskRequest), new object(), []);
         var maskContext = new RenderNodeContext(maskTransaction);
         RenderResource<Brush.Resource> mask = maskContext.Borrow<Brush.Resource>(Brushes.Resource.White);
 
         using var renderOwner = new RenderRequestOwner();
         using var renderRequest = CreateRequest(renderOwner);
-        var renderTransaction = new NodeRecordingTransaction(
-            new RecordingHost(renderRequest),
-            new object(),
-            []);
+        var renderTransaction = new NodeRecordingTransaction(new RecordingHost(renderRequest), new object(), []);
         var renderContext = new RenderNodeContext(renderTransaction);
         var bounds = new Rect(0, 0, 10, 10);
         RenderFragmentHandle source = CreateSource(renderTransaction, bounds);
 
-        ArgumentException? exception = Assert.Throws<ArgumentException>(
-            () => renderContext.OpacityMask(source, mask, bounds));
+        ArgumentException? exception = Assert.Throws<ArgumentException>(() =>
+            renderContext.OpacityMask(source, mask, bounds)
+        );
 
         Assert.That(exception!.ParamName, Is.EqualTo("mask"));
         maskTransaction.Commit();
@@ -163,18 +165,12 @@ public sealed class NodeRecordingTransactionTests
     {
         using var owner = new RenderRequestOwner();
         using var maskRequest = CreateRequest(owner);
-        var maskTransaction = new NodeRecordingTransaction(
-            new RecordingHost(maskRequest),
-            new object(),
-            []);
+        var maskTransaction = new NodeRecordingTransaction(new RecordingHost(maskRequest), new object(), []);
         var maskContext = new RenderNodeContext(maskTransaction);
         RenderResource<Brush.Resource> mask = maskContext.Borrow<Brush.Resource>(Brushes.Resource.White);
 
         using var renderRequest = CreateRequest(owner);
-        var renderTransaction = new NodeRecordingTransaction(
-            new RecordingHost(renderRequest),
-            new object(),
-            []);
+        var renderTransaction = new NodeRecordingTransaction(new RecordingHost(renderRequest), new object(), []);
         var renderContext = new RenderNodeContext(renderTransaction);
         var bounds = new Rect(0, 0, 10, 10);
         RenderFragmentHandle source = CreateSource(renderTransaction, bounds);
@@ -201,15 +197,20 @@ public sealed class NodeRecordingTransactionTests
         transaction.Publish(fragment);
         transaction.DisableRenderCache();
 
-        InvalidOperationException? thrown = Assert.Throws<InvalidOperationException>(() => transaction.Rollback(primary));
+        InvalidOperationException? thrown = Assert.Throws<InvalidOperationException>(() =>
+            transaction.Rollback(primary)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(thrown, Is.SameAs(primary));
             Assert.That(transaction.State, Is.EqualTo(NodeRecordingTransactionState.RolledBack));
             Assert.That(host.Commits, Is.Empty);
-            Assert.That(host.IsRenderCacheEnabled, Is.True,
-                "A rolled-back cache disablement must not escape its checkpoint.");
+            Assert.That(
+                host.IsRenderCacheEnabled,
+                Is.True,
+                "A rolled-back cache disablement must not escape its checkpoint."
+            );
             Assert.That(token.RegistrationState, Is.EqualTo(RenderResourceRegistrationState.Released));
             Assert.That(resource.DisposeCount, Is.EqualTo(1));
             Assert.That(owner.PrimaryFailure?.SourceException, Is.SameAs(primary));
@@ -229,15 +230,21 @@ public sealed class NodeRecordingTransactionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(parent.IsRenderCacheEnabled, Is.True,
-                "A committed child must not decide the cache policy for the checkpoint that recorded it.");
+            Assert.That(
+                parent.IsRenderCacheEnabled,
+                Is.True,
+                "A committed child must not decide the cache policy for the checkpoint that recorded it."
+            );
             Assert.That(host.IsRenderCacheEnabled, Is.True);
         });
 
         parent.Commit();
 
-        Assert.That(host.IsRenderCacheEnabled, Is.True,
-            "Committing a checkpoint must leave the request-wide policy where it started.");
+        Assert.That(
+            host.IsRenderCacheEnabled,
+            Is.True,
+            "Committing a checkpoint must leave the request-wide policy where it started."
+        );
     }
 
     [Test]
@@ -256,8 +263,11 @@ public sealed class NodeRecordingTransactionTests
         parent.DisableRenderCache();
         _ = parent.RecordNode(childNode, [], subtree: false);
 
-        Assert.That(childSawCacheEnabled, Is.False,
-            "A node recorded inside a disabled checkpoint is part of the output that must not be cached.");
+        Assert.That(
+            childSawCacheEnabled,
+            Is.False,
+            "A node recorded inside a disabled checkpoint is part of the output that must not be cached."
+        );
     }
 
     [Test]
@@ -265,18 +275,12 @@ public sealed class NodeRecordingTransactionTests
     {
         using var owner = new RenderRequestOwner();
         using var request = CreateRequest(owner);
-        var host = new RecordingHost(request)
-        {
-            ChildAction = static context => context.PassThrough(),
-        };
+        var host = new RecordingHost(request) { ChildAction = static context => context.PassThrough() };
         var parent = new NodeRecordingTransaction(host, new object(), []);
         RenderFragmentHandle parentInput = CreateSource(parent, new Rect(1, 2, 30, 40));
         using var childNode = new MemoryNode<int>(0);
 
-        IReadOnlyList<RenderFragmentHandle> mapped = parent.RecordNode(
-            childNode,
-            [parentInput],
-            subtree: false);
+        IReadOnlyList<RenderFragmentHandle> mapped = parent.RecordNode(childNode, [parentInput], subtree: false);
 
         RenderFragmentHandle childFacade = host.LastChildInputs.Single();
         RenderFragmentHandle parentFacade = mapped.Single();
@@ -288,10 +292,16 @@ public sealed class NodeRecordingTransactionTests
             Assert.That(parentFacade.TryGetMetadata(out RenderFragmentMetadata parentFacadeMetadata), Is.True);
             Assert.That(parentInput.TryGetMetadata(out RenderFragmentMetadata parentInputMetadata), Is.True);
             Assert.That(parentFacadeMetadata, Is.EqualTo(parentInputMetadata));
-            Assert.That(() => childFacade.TryGetMetadata(out _), Throws.TypeOf<InvalidOperationException>(),
-                "Child facades must seal when the child checkpoint ends.");
-            Assert.That(() => parentInput.TryGetMetadata(out _), Throws.Nothing,
-                "The original parent handle remains active.");
+            Assert.That(
+                () => childFacade.TryGetMetadata(out _),
+                Throws.TypeOf<InvalidOperationException>(),
+                "Child facades must seal when the child checkpoint ends."
+            );
+            Assert.That(
+                () => parentInput.TryGetMetadata(out _),
+                Throws.Nothing,
+                "The original parent handle remains active."
+            );
         });
     }
 
@@ -307,10 +317,10 @@ public sealed class NodeRecordingTransactionTests
         var committedTransaction = new NodeRecordingTransaction(host, new object(), []);
         RecordedNestedRenderRequest committedNested = committedTransaction.RecordNestedRequest(
             root,
-            request.Options.CreateNestedAtScale(committedBinding, 1));
+            request.Options.CreateNestedAtScale(committedBinding, 1)
+        );
 
-        Assert.That(host.Commits, Is.Empty,
-            "A nested graph must remain checkpoint-local before the parent commits.");
+        Assert.That(host.Commits, Is.Empty, "A nested graph must remain checkpoint-local before the parent commits.");
 
         committedTransaction.Commit();
 
@@ -327,17 +337,18 @@ public sealed class NodeRecordingTransactionTests
         var rolledBackTransaction = new NodeRecordingTransaction(host, new object(), []);
         RecordedNestedRenderRequest rolledBackNested = rolledBackTransaction.RecordNestedRequest(
             root,
-            request.Options.CreateNestedAtScale(rolledBackBinding, 1));
+            request.Options.CreateNestedAtScale(rolledBackBinding, 1)
+        );
         var primary = new InvalidOperationException("rollback nested request");
 
-        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-            () => rolledBackTransaction.Rollback(primary));
+        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() =>
+            rolledBackTransaction.Rollback(primary)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(failure, Is.SameAs(primary));
-            Assert.That(host.Commits, Has.Count.EqualTo(1),
-                "Rollback must not publish the staged nested graph.");
+            Assert.That(host.Commits, Has.Count.EqualTo(1), "Rollback must not publish the staged nested graph.");
             Assert.That(rolledBackNested.Request.State, Is.EqualTo(RenderRequestState.Disposed));
         });
     }
@@ -359,32 +370,28 @@ public sealed class NodeRecordingTransactionTests
         var rolledBackContext = new RenderNodeContext(rolledBackTransaction);
         RenderFragmentHandle rolledBackHandle = CreateSource(rolledBackTransaction, new Rect(0, 0, 1, 1));
         var primary = new InvalidOperationException("rollback");
-        InvalidOperationException? rollbackFailure = Assert.Throws<InvalidOperationException>(
-            () => rolledBackTransaction.Rollback(primary));
+        InvalidOperationException? rollbackFailure = Assert.Throws<InvalidOperationException>(() =>
+            rolledBackTransaction.Rollback(primary)
+        );
         Assert.That(rollbackFailure, Is.SameAs(primary));
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                () => committedHandle.TryGetMetadata(out _),
-                Throws.TypeOf<InvalidOperationException>());
+            Assert.That(() => committedHandle.TryGetMetadata(out _), Throws.TypeOf<InvalidOperationException>());
             Assert.That(() => _ = committedContext.Inputs, Throws.TypeOf<InvalidOperationException>());
             Assert.That(() => _ = committedContext.Intent, Throws.TypeOf<InvalidOperationException>());
             Assert.That(() => _ = committedContext.Purpose, Throws.TypeOf<InvalidOperationException>());
             Assert.That(() => _ = committedContext.OutputScale, Throws.TypeOf<InvalidOperationException>());
             Assert.That(() => _ = committedContext.MaxWorkingScale, Throws.TypeOf<InvalidOperationException>());
             Assert.That(() => _ = committedContext.Supports3DRendering, Throws.TypeOf<InvalidOperationException>());
-            Assert.That(
-                () => _ = committedContext.Device3DExtentBudget,
-                Throws.TypeOf<InvalidOperationException>());
+            Assert.That(() => _ = committedContext.Device3DExtentBudget, Throws.TypeOf<InvalidOperationException>());
             Assert.That(() => _ = committedContext.IsRenderCacheEnabled, Throws.TypeOf<InvalidOperationException>());
             Assert.That(
                 () => committedContext.TryCalculateInputBounds(out _),
-                Throws.TypeOf<InvalidOperationException>());
+                Throws.TypeOf<InvalidOperationException>()
+            );
             Assert.That(() => committedContext.DisableRenderCache(), Throws.TypeOf<InvalidOperationException>());
-            Assert.That(
-                () => rolledBackHandle.TryGetMetadata(out _),
-                Throws.TypeOf<InvalidOperationException>());
+            Assert.That(() => rolledBackHandle.TryGetMetadata(out _), Throws.TypeOf<InvalidOperationException>());
             Assert.That(() => _ = rolledBackContext.Inputs, Throws.TypeOf<InvalidOperationException>());
             Assert.That(() => rolledBackContext.DisableRenderCache(), Throws.TypeOf<InvalidOperationException>());
         });
@@ -408,8 +415,9 @@ public sealed class NodeRecordingTransactionTests
         transaction.Own(second);
         transaction.Own(third);
 
-        InvalidOperationException? rollbackFailure = Assert.Throws<InvalidOperationException>(
-            () => transaction.Rollback(primary));
+        InvalidOperationException? rollbackFailure = Assert.Throws<InvalidOperationException>(() =>
+            transaction.Rollback(primary)
+        );
         Assert.That(rollbackFailure, Is.SameAs(primary));
 
         Assert.Multiple(() =>
@@ -446,8 +454,9 @@ public sealed class NodeRecordingTransactionTests
         RenderResource<TrackedDisposable> secondToken = transaction.Own(second);
         RenderResource<TrackedDisposable> thirdToken = transaction.Own(third);
 
-        AggregateException? failure = Assert.Throws<AggregateException>(
-            () => transaction.RollbackResources([firstToken, secondToken, thirdToken]));
+        AggregateException? failure = Assert.Throws<AggregateException>(() =>
+            transaction.RollbackResources([firstToken, secondToken, thirdToken])
+        );
 
         Assert.Multiple(() =>
         {
@@ -473,8 +482,9 @@ public sealed class NodeRecordingTransactionTests
             using var directRequest = CreateRequest(directOwner);
             var directRecorder = new RenderRequestRecorder(directRequest);
 
-            InvalidOperationException? directFailure = Assert.Throws<InvalidOperationException>(
-                () => directRecorder.Record(direct));
+            InvalidOperationException? directFailure = Assert.Throws<InvalidOperationException>(() =>
+                directRecorder.Record(direct)
+            );
 
             Assert.That(directFailure!.Message, Does.Contain(nameof(ContainerRenderNode)));
             Assert.That(directFailure.Message, Does.Contain("->"));
@@ -495,12 +505,15 @@ public sealed class NodeRecordingTransactionTests
             using var indirectRequest = CreateRequest(indirectOwner);
             var indirectRecorder = new RenderRequestRecorder(indirectRequest);
 
-            InvalidOperationException? indirectFailure = Assert.Throws<InvalidOperationException>(
-                () => indirectRecorder.Record(first));
+            InvalidOperationException? indirectFailure = Assert.Throws<InvalidOperationException>(() =>
+                indirectRecorder.Record(first)
+            );
 
             Assert.That(indirectFailure!.Message, Does.Contain("->"));
-            Assert.That(indirectFailure.Message.Split(nameof(ContainerRenderNode)).Length - 1,
-                Is.GreaterThanOrEqualTo(3));
+            Assert.That(
+                indirectFailure.Message.Split(nameof(ContainerRenderNode)).Length - 1,
+                Is.GreaterThanOrEqualTo(3)
+            );
         }
         finally
         {
@@ -523,8 +536,9 @@ public sealed class NodeRecordingTransactionTests
         InvalidOperationException? directFailure;
         using (directOwner.RecordingFamily.Enter(direct))
         {
-            directFailure = Assert.Throws<InvalidOperationException>(
-                () => directTransaction.RecordNode(direct, [], subtree: false));
+            directFailure = Assert.Throws<InvalidOperationException>(() =>
+                directTransaction.RecordNode(direct, [], subtree: false)
+            );
         }
 
         using var indirectOwner = new RenderRequestOwner();
@@ -538,8 +552,9 @@ public sealed class NodeRecordingTransactionTests
         using (indirectOwner.RecordingFamily.Enter(first))
         using (indirectOwner.RecordingFamily.Enter(second))
         {
-            indirectFailure = Assert.Throws<InvalidOperationException>(
-                () => indirectTransaction.RecordNode(first, [], subtree: false));
+            indirectFailure = Assert.Throws<InvalidOperationException>(() =>
+                indirectTransaction.RecordNode(first, [], subtree: false)
+            );
         }
 
         Assert.Multiple(() =>
@@ -564,8 +579,9 @@ public sealed class NodeRecordingTransactionTests
         InvalidOperationException? failure;
         using (owner.RecordingFamily.Enter(node))
         {
-            failure = Assert.Throws<InvalidOperationException>(
-                () => recorder.RecordNestedRequest(node, options.CreateNestedAtScale(binding, 1)));
+            failure = Assert.Throws<InvalidOperationException>(() =>
+                recorder.RecordNestedRequest(node, options.CreateNestedAtScale(binding, 1))
+            );
         }
 
         Assert.Multiple(() =>
@@ -633,7 +649,9 @@ public sealed class NodeRecordingTransactionTests
             Assert.That(
                 () => transaction.Commit(),
                 Throws.InvalidOperationException.With.Message.EqualTo(
-                    "A target-effect render fragment cannot be consumed or published more than once."));
+                    "A target-effect render fragment cannot be consumed or published more than once."
+                )
+            );
             Assert.That(host.Commits, Is.Empty);
         });
     }
@@ -655,7 +673,9 @@ public sealed class NodeRecordingTransactionTests
         Assert.That(
             () => transaction.Commit(),
             Throws.InvalidOperationException.With.Message.EqualTo(
-                "A target-effect render fragment cannot be consumed or published more than once."));
+                "A target-effect render fragment cannot be consumed or published more than once."
+            )
+        );
     }
 
     // The orphan sweep is skipped when no entry shares this transaction's origin, so absorbing one has to
@@ -679,13 +699,16 @@ public sealed class NodeRecordingTransactionTests
 
         Assert.That(
             () => parent.Commit(),
-            Throws.InvalidOperationException.With.Message
-                .StartsWith("A recorded target-effect fragment was neither published nor consumed.")
+            Throws
+                .InvalidOperationException.With.Message.StartsWith(
+                    "A recorded target-effect fragment was neither published nor consumed."
+                )
                 .And.Message.Contains($"Fragment kind: {RenderFragmentKind.TargetCommand}")
-                .And.Message.Contains($"recorded by: {typeof(SharedRecordingOrigin).FullName}"));
+                .And.Message.Contains($"recorded by: {typeof(SharedRecordingOrigin).FullName}")
+        );
 
-        static void transactionPublishesSomethingElse(NodeRecordingTransaction transaction, Rect bounds)
-            => transaction.Publish(CreateSource(transaction, bounds));
+        static void transactionPublishesSomethingElse(NodeRecordingTransaction transaction, Rect bounds) =>
+            transaction.Publish(CreateSource(transaction, bounds));
     }
 
     // A sealed transaction hands its ownership set back for reuse. A set that came back still holding its
@@ -712,14 +735,18 @@ public sealed class NodeRecordingTransactionTests
             Assert.That(
                 () => reusing.VerifyOwns(stale),
                 Throws.InvalidOperationException.With.Message.EqualTo(
-                    "The render fragment belongs to a different recording transaction."),
-                "A recycled ownership set must not vouch for its previous tenant's fragments.");
+                    "The render fragment belongs to a different recording transaction."
+                ),
+                "A recycled ownership set must not vouch for its previous tenant's fragments."
+            );
             Assert.That(() => reusing.VerifyOwns(own), Throws.Nothing);
             Assert.That(
                 () => sealedTransaction.VerifyOwns(stale),
                 Throws.InvalidOperationException.With.Message.EqualTo(
-                    "The render-node recording context and its fragment handles are no longer active."),
-                "A sealed transaction answers ownership questions with its seal, not with a released set.");
+                    "The render-node recording context and its fragment handles are no longer active."
+                ),
+                "A sealed transaction answers ownership questions with its seal, not with a released set."
+            );
         });
     }
 
@@ -765,7 +792,8 @@ public sealed class NodeRecordingTransactionTests
             _ = CreateSource(failed, bounds);
             Assert.That(
                 () => failed.Rollback(new InvalidOperationException("The node failed.")),
-                Throws.InvalidOperationException);
+                Throws.InvalidOperationException
+            );
         }
 
         using var owner = new RenderRequestOwner();
@@ -788,7 +816,8 @@ public sealed class NodeRecordingTransactionTests
     private static RenderFragmentHandle CreateTargetCommand(
         NodeRecordingTransaction transaction,
         Rect bounds,
-        RenderFragmentReference[] inputs)
+        RenderFragmentReference[] inputs
+    )
     {
         return transaction.CreateFragment(
             RenderFragmentKind.TargetCommand,
@@ -801,13 +830,15 @@ public sealed class NodeRecordingTransactionTests
             hasOpaqueExternalWork: false,
             inputs: [.. inputs],
             payload: null,
-            hitTest: RenderFragmentHitTest.Bounds);
+            hitTest: RenderFragmentHitTest.Bounds
+        );
     }
 
     private static RenderFragmentHandle CreateLayer(
         NodeRecordingTransaction transaction,
         Rect bounds,
-        RenderFragmentReference[] inputs)
+        RenderFragmentReference[] inputs
+    )
     {
         return transaction.CreateFragment(
             RenderFragmentKind.Layer,
@@ -820,7 +851,8 @@ public sealed class NodeRecordingTransactionTests
             hasOpaqueExternalWork: false,
             inputs: [.. inputs],
             payload: null,
-            hitTest: RenderFragmentHitTest.Bounds);
+            hitTest: RenderFragmentHitTest.Bounds
+        );
     }
 
     private sealed class SharedRecordingOrigin;
@@ -832,10 +864,7 @@ public sealed class NodeRecordingTransactionTests
 
     private static RenderRequestOptions CreateOptions(RenderRequestOwner owner)
     {
-        return new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            owner: owner);
+        return new RenderRequestOptions(RenderIntent.Preview, RenderRequestPurpose.Auxiliary, owner: owner);
     }
 
     private static RenderFragmentHandle CreateSource(NodeRecordingTransaction transaction, Rect bounds)
@@ -851,7 +880,8 @@ public sealed class NodeRecordingTransactionTests
             hasOpaqueExternalWork: false,
             inputs: [],
             payload: null,
-            hitTest: RenderFragmentHitTest.Bounds);
+            hitTest: RenderFragmentHitTest.Bounds
+        );
     }
 
     private sealed class RecordingHost(RenderRequest request) : IRenderRequestRecordingHost
@@ -870,7 +900,8 @@ public sealed class NodeRecordingTransactionTests
             NodeRecordingTransaction parent,
             RenderNode node,
             IReadOnlyList<RenderFragmentReference> inputs,
-            bool subtree)
+            bool subtree
+        )
         {
             var child = new NodeRecordingTransaction(this, node, inputs, parent);
             LastChildInputs = child.InputHandles;
@@ -879,12 +910,12 @@ public sealed class NodeRecordingTransactionTests
         }
 
         public IReadOnlyList<RenderFragmentReference> RecordSharedSubtree(
-            NodeRecordingTransaction parent, object identity, RenderNode root)
-            => RecordNode(parent, root, [], subtree: true);
+            NodeRecordingTransaction parent,
+            object identity,
+            RenderNode root
+        ) => RecordNode(parent, root, [], subtree: true);
 
-        public RecordedNestedRenderRequest RecordNestedRequest(
-            RenderNode root,
-            RenderRequestOptions options)
+        public RecordedNestedRenderRequest RecordNestedRequest(RenderNode root, RenderRequestOptions options)
         {
             var nestedRequest = new RenderRequest(options, Request);
             RecordedRenderGraph graph = new RecordedRenderGraphBuilder(nestedRequest.Id).Build();
@@ -898,7 +929,6 @@ public sealed class NodeRecordingTransactionTests
             {
                 Request.Options.Owner.ResourceRegistry.Commit(resource);
             }
-
         }
     }
 
@@ -918,19 +948,24 @@ public sealed class NodeRecordingTransactionTests
         public override void Process(RenderNodeContext context)
         {
             ProcessCalls++;
-            context.Publish(context.OpaqueSource(OpaqueRenderDescription.CreateEngineSource(
-                state: new Rect(0, 0, 10, 10),
-                execute: static (session, state) =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(state);
-                    output.Canvas.Use(static canvas => canvas.Clear());
-                    session.Publish(output);
-                },
-                directReplay: static (session, _) => session.Canvas.Clear(),
-                bounds: OpaqueRenderBoundsContract.Source(new Rect(0, 0, 10, 10)),
-                hitTest: RenderHitTestContract.OutputBounds,
-                scale: RenderScaleContract.Vector,
-                deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive)));
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.CreateEngineSource(
+                        state: new Rect(0, 0, 10, 10),
+                        execute: static (session, state) =>
+                        {
+                            using OpaqueRenderOutput output = session.CreateOutput(state);
+                            output.Canvas.Use(static canvas => canvas.Clear());
+                            session.Publish(output);
+                        },
+                        directReplay: static (session, _) => session.Canvas.Clear(),
+                        bounds: OpaqueRenderBoundsContract.Source(new Rect(0, 0, 10, 10)),
+                        hitTest: RenderHitTestContract.OutputBounds,
+                        scale: RenderScaleContract.Vector,
+                        deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive
+                    )
+                )
+            );
         }
     }
 
@@ -957,7 +992,8 @@ public sealed class NodeRecordingTransactionTests
     private sealed class TrackedDisposable(
         string name,
         List<string>? disposalOrder = null,
-        Exception? disposeFailure = null) : IDisposable
+        Exception? disposeFailure = null
+    ) : IDisposable
     {
         public int DisposeCount { get; private set; }
 
@@ -969,5 +1005,4 @@ public sealed class NodeRecordingTransactionTests
                 throw disposeFailure;
         }
     }
-
 }

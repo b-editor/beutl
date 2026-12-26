@@ -13,20 +13,37 @@ public class SharedApiStateSubscriptionTests
     public async Task SharedState_AllowsConcurrentSubscriptionAndDisposal()
     {
         using var http = new HttpClient();
-        await using var application = new BeutlApiApplication(http, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var application = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         IObservable<object?> state = application.AuthenticatedUser.Select(user => (object?)user);
         const int workerCount = 4;
         const int subscriptionsPerWorker = 5000;
         using var start = new Barrier(workerCount);
         int notifications = 0;
-        Task[] workers = Enumerable.Range(0, workerCount).Select(_ => Task.Factory.StartNew(() =>
-        {
-            start.SignalAndWait();
-            for (int i = 0; i < subscriptionsPerWorker; i++)
-            {
-                using IDisposable subscription = state.Subscribe(_ => Interlocked.Increment(ref notifications));
-            }
-        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
+        Task[] workers = Enumerable
+            .Range(0, workerCount)
+            .Select(_ =>
+                Task.Factory.StartNew(
+                    () =>
+                    {
+                        start.SignalAndWait();
+                        for (int i = 0; i < subscriptionsPerWorker; i++)
+                        {
+                            using IDisposable subscription = state.Subscribe(_ =>
+                                Interlocked.Increment(ref notifications)
+                            );
+                        }
+                    },
+                    CancellationToken.None,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default
+                )
+            )
+            .ToArray();
 
         await Task.WhenAll(workers);
         using IDisposable nextSubscription = state.Subscribe(_ => Interlocked.Increment(ref notifications));
@@ -50,27 +67,37 @@ public class SharedApiStateSubscriptionTests
 
         // A consumer reads Value under its own lock while the subscriber callback
         // needs that same lock.
-        Task<object?> reader = Task.Factory.StartNew(() =>
-        {
-            lock (consumerGate)
+        Task<object?> reader = Task.Factory.StartNew(
+            () =>
             {
-                readerHoldingGate.Set();
-                if (!callbackEntered.Wait(timeout))
-                    throw new TimeoutException("The subscriber did not receive the current value.");
+                lock (consumerGate)
+                {
+                    readerHoldingGate.Set();
+                    if (!callbackEntered.Wait(timeout))
+                        throw new TimeoutException("The subscriber did not receive the current value.");
 
-                return boxed ? ((IReadOnlyReactiveProperty)state).Value : state.Value;
-            }
-        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        Task delivery = Task.Factory.StartNew(() =>
-        {
-            if (!readerHoldingGate.Wait(timeout))
-                throw new TimeoutException("The reader did not acquire the consumer lock.");
+                    return boxed ? ((IReadOnlyReactiveProperty)state).Value : state.Value;
+                }
+            },
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default
+        );
+        Task delivery = Task.Factory.StartNew(
+            () =>
+            {
+                if (!readerHoldingGate.Wait(timeout))
+                    throw new TimeoutException("The reader did not acquire the consumer lock.");
 
-            if (initialReplay)
-                subscription = state.Subscribe(OnValue);
-            else
-                source.Value = expectedValue;
-        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                if (initialReplay)
+                    subscription = state.Subscribe(OnValue);
+                else
+                    source.Value = expectedValue;
+            },
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default
+        );
 
         try
         {

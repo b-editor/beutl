@@ -16,7 +16,11 @@ using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 
-public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditorContextVisitor, IServiceProvider, IFallbackObjectViewModel
+public sealed class EngineObjectPropertyViewModel
+    : IDisposable,
+        IPropertyEditorContextVisitor,
+        IServiceProvider,
+        IFallbackObjectViewModel
 {
     private const string PropertiesJsonKey = "properties";
     private const string FieldsJsonKey = "fields";
@@ -25,6 +29,7 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
     private bool _isDisposed;
     private CoreList<IPropertyEditorContext?>? _properties;
     private ObjectFieldsViewModel? _fields;
+
     // What was saved for Properties and for Fields, until they are made.
     private JsonObject? _pendingState;
     private JsonObject? _pendingFieldsState;
@@ -36,40 +41,45 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         CanEdit = parent.CanEdit;
         // Removing or replacing this object stays allowed on a recovery-protected element while the
         // object holds what could not be loaded: that is how the user repairs the element.
-        CanReplace = ElementEditability.ObserveRepair(
-                parent.DisplayedElement.Value, model, parent.GetService(typeof(Scene)) as Scene)
+        CanReplace = ElementEditability
+            .ObserveRepair(parent.DisplayedElement.Value, model, parent.GetService(typeof(Scene)) as Scene)
             .ToReadOnlyReactivePropertySlim();
         // A fallback that saves the JSON it was read from as it is would not save turning it on or off.
-        CanToggleEnabled = model is IFallback fallback && !fallback.SavesItsMembers()
-            ? new ReactivePropertySlim<bool>(false)
-            : CanEdit;
-        IsEnabled = model.IsEnabled.GetObservable()
-            .ToReactiveProperty();
-        _enabledSubscription = IsEnabled.Skip(1).Subscribe(v =>
-        {
-            if (v == Model.IsEnabled.Value) return;
-            if (!CanToggleEnabled.Value)
+        CanToggleEnabled =
+            model is IFallback fallback && !fallback.SavesItsMembers()
+                ? new ReactivePropertySlim<bool>(false)
+                : CanEdit;
+        IsEnabled = model.IsEnabled.GetObservable().ToReactiveProperty();
+        _enabledSubscription = IsEnabled
+            .Skip(1)
+            .Subscribe(v =>
             {
-                IsEnabled.Value = Model.IsEnabled.Value;
-                return;
-            }
+                if (v == Model.IsEnabled.Value)
+                    return;
+                if (!CanToggleEnabled.Value)
+                {
+                    IsEnabled.Value = Model.IsEnabled.Value;
+                    return;
+                }
 
-            IElementObjectService? service = this.GetService<IElementObjectService>();
-            if (service?.SetEnabled(Model, v) != true)
-                IsEnabled.Value = Model.IsEnabled.Value;
-        });
+                IElementObjectService? service = this.GetService<IElementObjectService>();
+                if (service?.SetEnabled(Model, v) != true)
+                    IsEnabled.Value = Model.IsEnabled.Value;
+            });
 
-        IsFallback = Observable.ReturnThenNever(model is IFallback)
-            .ToReadOnlyReactivePropertySlim();
+        IsFallback = Observable.ReturnThenNever(model is IFallback).ToReadOnlyReactivePropertySlim();
 
-        ActualTypeName = Observable.ReturnThenNever(FallbackHelper.GetTypeName(model))
+        ActualTypeName = Observable
+            .ReturnThenNever(FallbackHelper.GetTypeName(model))
             .ToReadOnlyReactivePropertySlim()!;
 
-        FallbackMessage = Observable.ReturnThenNever(FallbackHelper.GetFallbackMessage(model))
+        FallbackMessage = Observable
+            .ReturnThenNever(FallbackHelper.GetFallbackMessage(model))
             .ToReadOnlyReactivePropertySlim()!;
 
         IsShown = PropertyEditorScope.ObserveShows(model).ToReadOnlyReactivePropertySlim(true);
-        IsInPanel = IsShown.CombineLatest(IsPartOfGroup, (shown, isPartOfGroup) => shown && !isPartOfGroup)
+        IsInPanel = IsShown
+            .CombineLatest(IsPartOfGroup, (shown, isPartOfGroup) => shown && !isPartOfGroup)
             .ToReadOnlyReactivePropertySlim();
         TypeNames = PropertyEditorScope.DescribeTypes(model);
     }
@@ -141,24 +151,30 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
     internal IReadOnlyCollection<IPropertyEditorContext?> FindRows(string text)
     {
         SearchWords words = SearchWords.Parse(text);
-        if (words.IsEmpty) return Properties;
+        if (words.IsEmpty)
+            return Properties;
 
         IPropertyEditorContext?[] named = Find(isNested: false);
         return named.Length > 0 ? named : Find(isNested: true);
 
-        IPropertyEditorContext?[] Find(bool isNested)
-            => [.. Properties.Where(context => words.Match([.. Names(context, isNested)]))];
+        IPropertyEditorContext?[] Find(bool isNested) =>
+            [.. Properties.Where(context => words.Match([.. Names(context, isNested)]))];
     }
 
     // A group has the names of its rows as well as its own.
-    private static IEnumerable<string> Names(IPropertyEditorContext? context, bool isNested)
-        => context switch
+    private static IEnumerable<string> Names(IPropertyEditorContext? context, bool isNested) =>
+        context switch
         {
-            PropertyEditorGroupContext group => group.Properties.SelectMany(member => Names(member, isNested)).Prepend(group.GroupName),
-            PropertyEditorViewModel editor => (isNested ? editor.EngineProperties.SelectMany(NestedNames) : []).Prepend(editor.Header),
+            PropertyEditorGroupContext group => group
+                .Properties.SelectMany(member => Names(member, isNested))
+                .Prepend(group.GroupName),
+            PropertyEditorViewModel editor => (isNested ? editor.EngineProperties.SelectMany(NestedNames) : []).Prepend(
+                editor.Header
+            ),
             null => [],
             // An editor for several properties, such as the one that places a sound.
-            _ => PropertyEditorResolver.RegistrationOf(context)?.Properties.Select(property => property.DisplayName) ?? [],
+            _ => PropertyEditorResolver.RegistrationOf(context)?.Properties.Select(property => property.DisplayName)
+                ?? [],
         };
 
     // The names of the objects that property holds, and of their properties. An object it only refers to belongs elsewhere.
@@ -170,9 +186,11 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
             IListProperty list => list.OfType<EngineObject>(),
             _ => property.Value is EngineObject held ? [held] : [],
         };
-        return objects.SelectMany(obj => obj.GetDisplayProperties()
-            .SelectMany(nested => NestedNames(nested).Prepend(Property.GetLocalizedName(nested)))
-            .Prepend(TypeDisplayHelpers.GetLocalizedName(obj.GetType())));
+        return objects.SelectMany(obj =>
+            obj.GetDisplayProperties()
+                .SelectMany(nested => NestedNames(nested).Prepend(Property.GetLocalizedName(nested)))
+                .Prepend(TypeDisplayHelpers.GetLocalizedName(obj.GetType()))
+        );
     }
 
     public void RestoreState(JsonNode json)
@@ -213,7 +231,8 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
 
     public void Dispose()
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
         _isDisposed = true;
         if (_properties is not null)
         {
@@ -243,7 +262,8 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
 
     private CoreList<IPropertyEditorContext?> CreateProperties()
     {
-        if (_isDisposed) return [];
+        if (_isDisposed)
+            return [];
 
         var factory = this.GetRequiredService<IPropertyEditorFactory>();
         var adapters = PropertyAdapterFactory.CreateAdapters(Model);
@@ -257,27 +277,34 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         return properties;
     }
 
-    public void Visit(IPropertyEditorContext context)
-    {
-    }
+    public void Visit(IPropertyEditorContext context) { }
 
     // Returns the top-level editor that shows `target` or its `propertyName`, or null when the
     // change concerns the whole object. Nested objects (a transform, an effect, an animation and
     // its keyframes) resolve to the editor of the property that holds them. rows are those to look in, or null for all.
     internal IPropertyEditorContext? FindPropertyEditor(
-        CoreObject target, string? propertyName, IEnumerable<IPropertyEditorContext?>? rows = null)
+        CoreObject target,
+        string? propertyName,
+        IEnumerable<IPropertyEditorContext?>? rows = null
+    )
     {
         return ReferenceEquals(target, Model) && propertyName is null
             ? null
             : FindEditor(
-                (rows ?? Properties).SelectMany(context => context is PropertyEditorGroupContext group ? group.Properties : [context]),
+                (rows ?? Properties).SelectMany(context =>
+                    context is PropertyEditorGroupContext group ? group.Properties : [context]
+                ),
                 target,
-                propertyName);
+                propertyName
+            );
     }
 
     // The one of editors that shows `target`'s `propertyName`, or the property that holds `target`.
     internal static IPropertyEditorContext? FindEditor(
-        IEnumerable<IPropertyEditorContext?> editors, CoreObject target, string? propertyName)
+        IEnumerable<IPropertyEditorContext?> editors,
+        CoreObject target,
+        string? propertyName
+    )
     {
         foreach (IPropertyEditorContext? context in editors)
         {
@@ -288,8 +315,11 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
                     if (property.Name == propertyName)
                         return context;
                 }
-                else if (Holds(property.Value, target) || Holds(property.GetPropertyAnimation(), target)
-                         || (property is IListProperty list && list.OfType<object>().Any(item => Holds(item, target))))
+                else if (
+                    Holds(property.Value, target)
+                    || Holds(property.GetPropertyAnimation(), target)
+                    || (property is IListProperty list && list.OfType<object>().Any(item => Holds(item, target)))
+                )
                 {
                     return context;
                 }
@@ -311,8 +341,8 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         return adapters.Select(adapter => adapter.GetEngineProperty()).OfType<IProperty>();
     }
 
-    internal static bool Holds(object? value, CoreObject target)
-        => value is IHierarchical holder && ElementPropertyTabViewModel.IsWithin(target, holder);
+    internal static bool Holds(object? value, CoreObject target) =>
+        value is IHierarchical holder && ElementPropertyTabViewModel.IsWithin(target, holder);
 
     public object? GetService(Type serviceType)
     {
@@ -322,22 +352,25 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         return _parent.GetService(serviceType);
     }
 
-    public IObservable<string?> GetJsonString()
-        => FallbackHelper.GetFallbackJson(Observable.ReturnThenNever<EngineObject?>(Model));
+    public IObservable<string?> GetJsonString() =>
+        FallbackHelper.GetFallbackJson(Observable.ReturnThenNever<EngineObject?>(Model));
 
     public void SetJsonString(string? str)
     {
-        if (_isDisposed || !CanReplace.Value) return;
-        if (Model.HierarchicalParent is not Element element) return;
+        if (_isDisposed || !CanReplace.Value)
+            return;
+        if (Model.HierarchicalParent is not Element element)
+            return;
 
         int index = element.Objects.IndexOf(Model);
-        if (index < 0) return;
+        if (index < 0)
+            return;
 
         string message = MessageStrings.InvalidJson;
-        if (str is null) throw new Exception(message);
+        if (str is null)
+            throw new Exception(message);
 
-        ObjectPasteOutcome outcome = this.GetRequiredService<IElementObjectService>()
-            .PasteOver(element, index, str);
+        ObjectPasteOutcome outcome = this.GetRequiredService<IElementObjectService>().PasteOver(element, index, str);
         if (outcome != ObjectPasteOutcome.Pasted)
         {
             throw new Exception(message);

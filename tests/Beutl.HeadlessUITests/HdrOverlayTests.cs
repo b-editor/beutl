@@ -31,8 +31,16 @@ public sealed class HdrOverlayTests
     private static readonly Rect s_frame = new(50, 50, 100, 100);
 
     private sealed record Viewport(
-        Window Window, HdrBitmapView View, Panel FramePanel, Border Under, Control Slot, Border Over, Border Top,
-        Border Outside, HdrOverlay Overlay);
+        Window Window,
+        HdrBitmapView View,
+        Panel FramePanel,
+        Border Under,
+        Control Slot,
+        Border Over,
+        Border Top,
+        Border Outside,
+        HdrOverlay Overlay
+    );
 
     private static Border Square(IBrush brush, double x, double y, double size)
     {
@@ -43,7 +51,7 @@ public sealed class HdrOverlayTests
             Height = size,
             Margin = new Thickness(x, y, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top
+            VerticalAlignment = VerticalAlignment.Top,
         };
     }
 
@@ -59,7 +67,7 @@ public sealed class HdrOverlayTests
             Height = s_frame.Height,
             Margin = new Thickness(s_frame.X, s_frame.Y, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top
+            VerticalAlignment = VerticalAlignment.Top,
         };
         Border over = Square(Brushes.Blue, 60, 60, 20);
         var framePanel = new Panel { Children = { under, slot, over } };
@@ -73,7 +81,12 @@ public sealed class HdrOverlayTests
             content = new Grid { ColumnDefinitions = new ColumnDefinitions("200,100"), Children = { grid, beside } };
         }
 
-        var window = new Window { Content = content, Width = beside == null ? 200 : 300, Height = 200 };
+        var window = new Window
+        {
+            Content = content,
+            Width = beside == null ? 200 : 300,
+            Height = 200,
+        };
         window.Show();
         view.FrameRect = s_frame;
         HeadlessTestHelpers.Render();
@@ -165,7 +178,12 @@ public sealed class HdrOverlayTests
         Viewport viewport = Open();
         try
         {
-            var child = new Border { Background = Brushes.Fuchsia, Width = 10, Height = 10 };
+            var child = new Border
+            {
+                Background = Brushes.Fuchsia,
+                Width = 10,
+                Height = 10,
+            };
             Canvas.SetLeft(child, 85);
             Canvas.SetTop(child, 85);
             viewport.FramePanel.Children.Add(new Canvas { Children = { child } });
@@ -192,16 +210,27 @@ public sealed class HdrOverlayTests
     {
         var figure = new Beutl.Media.PathFigure();
         figure.Segments.Add(new Beutl.Media.LineSegment(50, 50));
-        Beutl.Media.CubicBezierSegment curve =
-            PathEditingOperations.Cubic(new BtlPoint(100, 0), new BtlPoint(150, 150), new BtlPoint(250, 150));
+        Beutl.Media.CubicBezierSegment curve = PathEditingOperations.Cubic(
+            new BtlPoint(100, 0),
+            new BtlPoint(150, 150),
+            new BtlPoint(250, 150)
+        );
         figure.Segments.Add(curve);
-        using PathEditorInteractionTests.Fixture fixture =
-            await PathEditorInteractionTests.Fixture.Create(pathFigure: figure);
+        using PathEditorInteractionTests.Fixture fixture = await PathEditorInteractionTests.Fixture.Create(
+            pathFigure: figure
+        );
         PathEditorViewModel model = fixture.Editor.Player.PathEditor;
         var view = new HdrBitmapView();
         var slot = new Border();
         var editor = new PathEditorView { DataContext = model };
-        var grid = new Grid { Children = { view, new Panel { Children = { slot, editor } } } };
+        var grid = new Grid
+        {
+            Children =
+            {
+                view,
+                new Panel { Children = { slot, editor } },
+            },
+        };
         fixture.Window.Content = grid;
         model.FigureContext.Value = fixture.Model.FigureContext.Value;
         model.SelectedOperation.Value = curve;
@@ -209,7 +238,10 @@ public sealed class HdrOverlayTests
         using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
         {
             Beutl.Graphics.Rendering.RenderThread.Dispatcher.Invoke(
-                static () => { }, Beutl.Threading.DispatchPriority.Low, timeout.Token);
+                static () => { },
+                Beutl.Threading.DispatchPriority.Low,
+                timeout.Token
+            );
         }
 
         HeadlessTestHelpers.Render(3);
@@ -226,7 +258,11 @@ public sealed class HdrOverlayTests
             Point control = Center(controlThumb);
             var middle = new Point((end.X + control.X) / 2, (end.Y + control.Y) / 2);
             Assert.That(view.FrameRegion.Contains(middle), Is.True, $"the line crosses the frame at {middle}");
-            Assert.That(model.GeometryResource.Value, Is.Not.Null, "the editor has the geometry it draws the lines from");
+            Assert.That(
+                model.GeometryResource.Value,
+                Is.Not.Null,
+                "the editor has the geometry it draws the lines from"
+            );
             using (WriteableBitmap shown = fixture.Window.CaptureRenderedFrame()!)
             {
                 Point at = view.TranslatePoint(middle, fixture.Window)!.Value;
@@ -234,8 +270,14 @@ public sealed class HdrOverlayTests
             }
 
             using SKPicture picture = overlay.Record(view.Bounds.Size, view.FrameRegion, 1);
-            using var copy = new SKBitmap(new SKImageInfo(
-                (int)view.Bounds.Width, (int)view.Bounds.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+            using var copy = new SKBitmap(
+                new SKImageInfo(
+                    (int)view.Bounds.Width,
+                    (int)view.Bounds.Height,
+                    SKColorType.Bgra8888,
+                    SKAlphaType.Premul
+                )
+            );
             using (var canvas = new SKCanvas(copy))
             {
                 canvas.Clear(SKColors.Transparent);
@@ -243,9 +285,13 @@ public sealed class HdrOverlayTests
             }
 
             // The line is a pixel thick, and it may fall between two rows.
-            byte alpha = Math.Max(copy.GetPixel((int)middle.X, (int)middle.Y).Alpha,
-                Math.Max(copy.GetPixel((int)middle.X, (int)middle.Y - 1).Alpha,
-                    copy.GetPixel((int)middle.X, (int)middle.Y + 1).Alpha));
+            byte alpha = Math.Max(
+                copy.GetPixel((int)middle.X, (int)middle.Y).Alpha,
+                Math.Max(
+                    copy.GetPixel((int)middle.X, (int)middle.Y - 1).Alpha,
+                    copy.GetPixel((int)middle.X, (int)middle.Y + 1).Alpha
+                )
+            );
             Assert.That(alpha, Is.GreaterThan(0));
         }
         finally
@@ -256,8 +302,8 @@ public sealed class HdrOverlayTests
             model.FigureContext.Value = null;
         }
 
-        Point Center(Control thumb)
-            => thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), view)!.Value;
+        Point Center(Control thumb) =>
+            thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), view)!.Value;
     }
 
     // Whether a captured pixel on the rows around point differs from the one at reference.
@@ -286,7 +332,10 @@ public sealed class HdrOverlayTests
         Viewport viewport = Open();
         try
         {
-            Assert.That(CountInvalidations(viewport, () => viewport.Over.Background = Brushes.Green), Is.GreaterThan(0));
+            Assert.That(
+                CountInvalidations(viewport, () => viewport.Over.Background = Brushes.Green),
+                Is.GreaterThan(0)
+            );
         }
         finally
         {
@@ -315,8 +364,19 @@ public sealed class HdrOverlayTests
     // it. A part of the bar moves on every seek, as the slider's track buttons do.
     private static (Border Footer, Border Bar, Border Part) AddFooter(Viewport viewport, bool overFrame)
     {
-        var part = new Border { Background = Brushes.Transparent, Width = 30, HorizontalAlignment = HorizontalAlignment.Left };
-        var bar = new Border { Background = Brushes.Transparent, Height = 26, Margin = new Thickness(0, -3), Child = part };
+        var part = new Border
+        {
+            Background = Brushes.Transparent,
+            Width = 30,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        var bar = new Border
+        {
+            Background = Brushes.Transparent,
+            Height = 26,
+            Margin = new Thickness(0, -3),
+            Child = part,
+        };
         var footer = new Border
         {
             Width = s_frame.Width,
@@ -325,7 +385,7 @@ public sealed class HdrOverlayTests
             Margin = new Thickness(s_frame.X, overFrame ? s_frame.Bottom - 20 : s_frame.Bottom, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
-            Child = bar
+            Child = bar,
         };
         ((Grid)viewport.View.GetVisualParent()!).Children.Add(footer);
         HeadlessTestHelpers.Render();
@@ -377,10 +437,14 @@ public sealed class HdrOverlayTests
         {
             Assert.Multiple(() =>
             {
-                Assert.That(CountInvalidations(viewport, () => viewport.FramePanel.Background = Brushes.Green), Is.Zero);
+                Assert.That(
+                    CountInvalidations(viewport, () => viewport.FramePanel.Background = Brushes.Green),
+                    Is.Zero
+                );
                 Assert.That(
                     CountInvalidations(viewport, () => viewport.FramePanel.RenderTransform = new ScaleTransform(2, 2)),
-                    Is.GreaterThan(0));
+                    Is.GreaterThan(0)
+                );
             });
         }
         finally
@@ -399,7 +463,10 @@ public sealed class HdrOverlayTests
         {
             Assert.Multiple(() =>
             {
-                Assert.That(CountInvalidations(viewport, () => HdrOverlay.InvalidateVisual(viewport.Over)), Is.GreaterThan(0));
+                Assert.That(
+                    CountInvalidations(viewport, () => HdrOverlay.InvalidateVisual(viewport.Over)),
+                    Is.GreaterThan(0)
+                );
                 Assert.That(CountInvalidations(viewport, () => HdrOverlay.InvalidateVisual(viewport.Outside)), Is.Zero);
             });
         }
@@ -460,7 +527,12 @@ public sealed class HdrOverlayTests
     public async Task The_copy_holds_a_dialog_the_window_shows_over_the_frame()
     {
         Viewport viewport = Open();
-        var content = new Border { Background = Brushes.Fuchsia, Width = 40, Height = 40 };
+        var content = new Border
+        {
+            Background = Brushes.Fuchsia,
+            Width = 40,
+            Height = 40,
+        };
         var dialog = new FAContentDialog { Content = content };
         Task<FAContentDialogResult>? closed = null;
         try
@@ -476,13 +548,19 @@ public sealed class HdrOverlayTests
                     Assert.That(shown, Is.GreaterThan(0), "showing the dialog invalidates the copy");
                     Assert.That(copy.GetPixel(100, 100), Is.EqualTo(SKColors.Fuchsia), "the dialog's content");
                     Assert.That(copy.GetPixel(51, 51).Alpha, Is.GreaterThan(0), "the dialog or the smoke around it");
-                    Assert.That(WorstDifferenceOverUnder(window, copy), Is.LessThanOrEqualTo(2),
-                        "over the red the frame covers, the copy shows what the window does");
+                    Assert.That(
+                        WorstDifferenceOverUnder(window, copy),
+                        Is.LessThanOrEqualTo(2),
+                        "over the red the frame covers, the copy shows what the window does"
+                    );
                 });
             }
 
-            Assert.That(CountInvalidations(viewport, () => HdrOverlay.InvalidateVisual(content)), Is.GreaterThan(0),
-                "a control in the dialog invalidates the copy through the helper");
+            Assert.That(
+                CountInvalidations(viewport, () => HdrOverlay.InvalidateVisual(content)),
+                Is.GreaterThan(0),
+                "a control in the dialog invalidates the copy through the helper"
+            );
 
             int hidden = CountInvalidations(viewport, dialog.Hide);
             await closed!.WaitAsync(TimeSpan.FromSeconds(5));
@@ -515,8 +593,11 @@ public sealed class HdrOverlayTests
             Assert.Multiple(() =>
             {
                 Assert.That(viewport.Overlay.Follows(inside), Is.False, "what a panel beside the view draws");
-                Assert.That(CountInvalidations(viewport, () => inside.Background = Brushes.Green), Is.Zero,
-                    "a change beside the view");
+                Assert.That(
+                    CountInvalidations(viewport, () => inside.Background = Brushes.Green),
+                    Is.Zero,
+                    "a change beside the view"
+                );
             });
 
             // Moved by layout, as a dragged splitter moves a panel, over the frame's middle.
@@ -527,8 +608,11 @@ public sealed class HdrOverlayTests
                 Assert.That(moved, Is.GreaterThan(0), "coming over the frame");
                 Assert.That(copy.GetPixel(100, 100), Is.EqualTo(SKColors.Green), "drawn over the frame");
                 Assert.That(viewport.Overlay.Follows(inside), Is.True, "what it draws over the frame");
-                Assert.That(CountInvalidations(viewport, () => inside.Background = Brushes.Orange), Is.GreaterThan(0),
-                    "a change over the frame");
+                Assert.That(
+                    CountInvalidations(viewport, () => inside.Background = Brushes.Orange),
+                    Is.GreaterThan(0),
+                    "a change over the frame"
+                );
             });
         }
         finally
@@ -544,13 +628,25 @@ public sealed class HdrOverlayTests
     public async Task A_root_out_of_the_window_follows_none_of_its_dialogs()
     {
         Viewport viewport = Open();
-        var dialog = new FAContentDialog { Content = new Border { Background = Brushes.Fuchsia, Width = 40, Height = 40 } };
+        var dialog = new FAContentDialog
+        {
+            Content = new Border
+            {
+                Background = Brushes.Fuchsia,
+                Width = 40,
+                Height = 40,
+            },
+        };
         Task? shown = null;
         try
         {
             OverlayLayer layer = OverlayLayer.GetOverlayLayer(viewport.Window)!;
             HeadlessTestHelpers.Render();
-            Assert.That(viewport.Overlay.Follows(layer), Is.True, "the window's overlay layer, with the root in the window");
+            Assert.That(
+                viewport.Overlay.Follows(layer),
+                Is.True,
+                "the window's overlay layer, with the root in the window"
+            );
 
             object? content = viewport.Window.Content;
             viewport.Window.Content = null;
@@ -558,8 +654,11 @@ public sealed class HdrOverlayTests
             Assert.Multiple(() =>
             {
                 Assert.That(viewport.Overlay.Follows(layer), Is.False, "the layer, once the root is out of the window");
-                Assert.That(CountInvalidations(viewport, () => shown = dialog.ShowAsync(viewport.Window)), Is.Zero,
-                    "a dialog shown while the root is out of the window");
+                Assert.That(
+                    CountInvalidations(viewport, () => shown = dialog.ShowAsync(viewport.Window)),
+                    Is.Zero,
+                    "a dialog shown while the root is out of the window"
+                );
             });
             await WaitUntilShown(dialog);
 
@@ -570,8 +669,11 @@ public sealed class HdrOverlayTests
             {
                 Assert.That(copy.GetPixel(100, 100), Is.EqualTo(SKColors.Fuchsia), "the dialog, once the root is back");
                 Assert.That(viewport.Overlay.Follows(dialog), Is.True, "the dialog is followed again");
-                Assert.That(CountInvalidations(viewport, () => HdrOverlay.InvalidateVisual(dialog)), Is.GreaterThan(0),
-                    "and invalidates the copy");
+                Assert.That(
+                    CountInvalidations(viewport, () => HdrOverlay.InvalidateVisual(dialog)),
+                    Is.GreaterThan(0),
+                    "and invalidates the copy"
+                );
             });
         }
         finally
@@ -600,7 +702,7 @@ public sealed class HdrOverlayTests
             Height = 20,
             Margin = new Thickness(80, 80, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top
+            VerticalAlignment = VerticalAlignment.Top,
         };
         SKPicture? recording = null;
         try
@@ -612,7 +714,8 @@ public sealed class HdrOverlayTests
                     HeadlessTestHelpers.Render();
                     return source.RefCount == 3;
                 },
-                message: "The window did not draw the picture: expected the test's, the view's and the window's.");
+                message: "The window did not draw the picture: expected the test's, the view's and the window's."
+            );
 
             recording = viewport.Overlay.Record(new Size(200, 200), viewport.View.FrameRegion, 1);
             int held = source.RefCount;
@@ -625,7 +728,8 @@ public sealed class HdrOverlayTests
                     HeadlessTestHelpers.Render();
                     return source.RefCount <= held - 2;
                 },
-                message: "The view or the window still holds the picture.");
+                message: "The view or the window still holds the picture."
+            );
             source.Dispose();
             // Checked before anything plays the copy: pixels freed under it would end the process there.
             Assert.That(source.RefCount, Is.EqualTo(1), "The copy's.");
@@ -683,12 +787,18 @@ public sealed class HdrOverlayTests
     internal static async Task WaitUntilShown(FAContentDialog dialog)
     {
         Panel? root = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            root ??= dialog.GetVisualDescendants().OfType<Panel>().FirstOrDefault(panel => panel.Name == "LayoutRoot");
-            return root is { Opacity: >= 1 };
-        }, message: "The dialog did not finish fading in.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                root ??= dialog
+                    .GetVisualDescendants()
+                    .OfType<Panel>()
+                    .FirstOrDefault(panel => panel.Name == "LayoutRoot");
+                return root is { Opacity: >= 1 };
+            },
+            message: "The dialog did not finish fading in."
+        );
 
         // The dialog's scale settles on the same frame as its opacity, or the one after.
         HeadlessTestHelpers.Render(2);
@@ -707,11 +817,16 @@ public sealed class HdrOverlayTests
             for (int x = (int)s_frame.X + 1; x < (int)s_frame.Right - 1; x++)
             {
                 int pixel = Marshal.ReadInt32(buffer.Address, y * buffer.RowBytes + x * 4);
-                int r = (pixel >> (bgra ? 16 : 0)) & 0xFF, g = (pixel >> 8) & 0xFF, b = (pixel >> (bgra ? 0 : 16)) & 0xFF;
+                int r = (pixel >> (bgra ? 16 : 0)) & 0xFF,
+                    g = (pixel >> 8) & 0xFF,
+                    b = (pixel >> (bgra ? 0 : 16)) & 0xFF;
 
                 // The copy is premultiplied, so red under it adds red times what it leaves uncovered.
                 int c = y * copy.RowBytes + x * 4;
-                int cb = copied[c], cg = copied[c + 1], cr = copied[c + 2], ca = copied[c + 3];
+                int cb = copied[c],
+                    cg = copied[c + 1],
+                    cr = copied[c + 2],
+                    ca = copied[c + 3];
                 cr += 255 - ca;
 
                 worst = Math.Max(worst, Math.Max(Math.Abs(r - cr), Math.Max(Math.Abs(g - cg), Math.Abs(b - cb))));

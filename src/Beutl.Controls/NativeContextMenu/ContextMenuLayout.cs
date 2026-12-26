@@ -33,7 +33,13 @@ internal static class ContextMenuLayout
     // Where a menu of the size goes, as the popup positioner would place it for the placement and with the
     // top-left corner a native menu is given. AppKit keeps the menu on the screen itself.
     public static Point GetLocation(
-        PlacementMode placement, PopupAnchor anchor, PopupGravity gravity, Rect target, Size menu, Point offset)
+        PlacementMode placement,
+        PopupAnchor anchor,
+        PopupGravity gravity,
+        Rect target,
+        Size menu,
+        Point offset
+    )
     {
         (anchor, gravity) = placement switch
         {
@@ -50,21 +56,27 @@ internal static class ContextMenuLayout
             PlacementMode.RightEdgeAlignedTop => (PopupAnchor.TopRight, PopupGravity.BottomRight),
             PlacementMode.RightEdgeAlignedBottom => (PopupAnchor.BottomRight, PopupGravity.TopRight),
             PlacementMode.AnchorAndGravity => (anchor, gravity),
-            _ => (PopupAnchor.None, PopupGravity.None)
+            _ => (PopupAnchor.None, PopupGravity.None),
         };
 
-        double x = anchor.HasFlag(PopupAnchor.Left) ? target.Left
+        double x =
+            anchor.HasFlag(PopupAnchor.Left) ? target.Left
             : anchor.HasFlag(PopupAnchor.Right) ? target.Right
             : target.Center.X;
-        double y = anchor.HasFlag(PopupAnchor.Top) ? target.Top
+        double y =
+            anchor.HasFlag(PopupAnchor.Top) ? target.Top
             : anchor.HasFlag(PopupAnchor.Bottom) ? target.Bottom
             : target.Center.Y;
 
-        if (gravity.HasFlag(PopupGravity.Left)) x -= menu.Width;
-        else if (!gravity.HasFlag(PopupGravity.Right)) x -= menu.Width / 2;
+        if (gravity.HasFlag(PopupGravity.Left))
+            x -= menu.Width;
+        else if (!gravity.HasFlag(PopupGravity.Right))
+            x -= menu.Width / 2;
 
-        if (gravity.HasFlag(PopupGravity.Top)) y -= menu.Height;
-        else if (!gravity.HasFlag(PopupGravity.Bottom)) y -= menu.Height / 2;
+        if (gravity.HasFlag(PopupGravity.Top))
+            y -= menu.Height;
+        else if (!gravity.HasFlag(PopupGravity.Bottom))
+            y -= menu.Height / 2;
 
         return new Point(x, y) + offset;
     }
@@ -72,20 +84,28 @@ internal static class ContextMenuLayout
     public static ulong GetModifierMask(KeyModifiers modifiers)
     {
         ulong mask = 0;
-        if (modifiers.HasFlag(KeyModifiers.Shift)) mask |= ShiftFlag;
-        if (modifiers.HasFlag(KeyModifiers.Control)) mask |= ControlFlag;
-        if (modifiers.HasFlag(KeyModifiers.Alt)) mask |= OptionFlag;
-        if (modifiers.HasFlag(KeyModifiers.Meta)) mask |= CommandFlag;
+        if (modifiers.HasFlag(KeyModifiers.Shift))
+            mask |= ShiftFlag;
+        if (modifiers.HasFlag(KeyModifiers.Control))
+            mask |= ControlFlag;
+        if (modifiers.HasFlag(KeyModifiers.Alt))
+            mask |= OptionFlag;
+        if (modifiers.HasFlag(KeyModifiers.Meta))
+            mask |= CommandFlag;
         return mask;
     }
 
     // Null for a key a menu item cannot show.
     public static string? GetKeyEquivalent(Key key)
     {
-        if (key is >= Key.A and <= Key.Z) return ((char)('a' + (key - Key.A))).ToString();
-        if (key is >= Key.D0 and <= Key.D9) return ((char)('0' + (key - Key.D0))).ToString();
-        if (key is >= Key.NumPad0 and <= Key.NumPad9) return ((char)('0' + (key - Key.NumPad0))).ToString();
-        if (key is >= Key.F1 and <= Key.F24) return ((char)(F1 + (key - Key.F1))).ToString();
+        if (key is >= Key.A and <= Key.Z)
+            return ((char)('a' + (key - Key.A))).ToString();
+        if (key is >= Key.D0 and <= Key.D9)
+            return ((char)('0' + (key - Key.D0))).ToString();
+        if (key is >= Key.NumPad0 and <= Key.NumPad9)
+            return ((char)('0' + (key - Key.NumPad0))).ToString();
+        if (key is >= Key.F1 and <= Key.F24)
+            return ((char)(F1 + (key - Key.F1))).ToString();
 
         char? character = key switch
         {
@@ -116,7 +136,7 @@ internal static class ContextMenuLayout
             Key.OemCloseBrackets => ']',
             Key.OemPipe or Key.OemBackslash => '\\',
             Key.OemTilde => '`',
-            _ => null
+            _ => null,
         };
         return character?.ToString();
     }

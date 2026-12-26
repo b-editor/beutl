@@ -17,10 +17,7 @@ internal static class TestWorkspace
     // A 1920x1080 scene whose file sits in a new directory.
     public static Scene CreateScene(string name = "Scene")
     {
-        return new Scene(1920, 1080, name)
-        {
-            Uri = new Uri(Path.Combine(CreateDirectory(), $"{name}.scene"))
-        };
+        return new Scene(1920, 1080, name) { Uri = new Uri(Path.Combine(CreateDirectory(), $"{name}.scene")) };
     }
 
     // Adds an element whose file sits next to the scene file.
@@ -30,7 +27,7 @@ internal static class TestWorkspace
         {
             Start = { Value = start },
             Length = { Value = length },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, fileName ?? "element.belm"))
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, fileName ?? "element.belm")),
         };
         scene.Children.Add(element);
         return element;
@@ -67,11 +64,23 @@ internal static class TestWorkspace
     {
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(
-            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = firstValue }, Easing = { Value = new LinearEasing() } },
-            out _);
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = firstValue },
+                Easing = { Value = new LinearEasing() },
+            },
+            out _
+        );
         animation.KeyFrames.Add(
-            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = secondValue }, Easing = { Value = new LinearEasing() } },
-            out _);
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = secondValue },
+                Easing = { Value = new LinearEasing() },
+            },
+            out _
+        );
         return animation;
     }
 }

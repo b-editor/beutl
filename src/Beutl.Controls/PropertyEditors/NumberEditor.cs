@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
-
 using Avalonia;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -10,27 +9,25 @@ namespace Beutl.Controls.PropertyEditors;
 public class NumberEditor<TValue> : ValueStringEditor<TValue>
     where TValue : INumber<TValue>
 {
-    public static readonly DirectProperty<NumberEditor<TValue>, TValue> ValueProperty =
-        AvaloniaProperty.RegisterDirect<NumberEditor<TValue>, TValue>(
-            nameof(Value),
-            o => o.Value,
-            (o, v) => o.Value = v,
-            defaultBindingMode: BindingMode.TwoWay);
+    public static readonly DirectProperty<NumberEditor<TValue>, TValue> ValueProperty = AvaloniaProperty.RegisterDirect<
+        NumberEditor<TValue>,
+        TValue
+    >(nameof(Value), o => o.Value, (o, v) => o.Value = v, defaultBindingMode: BindingMode.TwoWay);
 
-    public static readonly StyledProperty<TValue> LargeChangeProperty =
-        AvaloniaProperty.Register<NumberEditor<TValue>, TValue>(
-            nameof(LargeChange),
-            defaultValue: TValue.CreateTruncating(10));
+    public static readonly StyledProperty<TValue> LargeChangeProperty = AvaloniaProperty.Register<
+        NumberEditor<TValue>,
+        TValue
+    >(nameof(LargeChange), defaultValue: TValue.CreateTruncating(10));
 
-    public static readonly StyledProperty<TValue> SmallChangeProperty =
-        AvaloniaProperty.Register<NumberEditor<TValue>, TValue>(
-            nameof(SmallChange),
-            defaultValue: TValue.One);
+    public static readonly StyledProperty<TValue> SmallChangeProperty = AvaloniaProperty.Register<
+        NumberEditor<TValue>,
+        TValue
+    >(nameof(SmallChange), defaultValue: TValue.One);
 
-    public static readonly StyledProperty<string?> NumberFormatProperty =
-        AvaloniaProperty.Register<NumberEditor<TValue>, string?>(
-            nameof(NumberFormat),
-            defaultValue: null);
+    public static readonly StyledProperty<string?> NumberFormatProperty = AvaloniaProperty.Register<
+        NumberEditor<TValue>,
+        string?
+    >(nameof(NumberFormat), defaultValue: null);
 
     public NumberEditor()
         : base(TValue.Zero, canScrub: true)
@@ -86,7 +83,12 @@ public class NumberEditor<TValue> : ValueStringEditor<TValue>
         return NumberEditorHelper.StepByWheel(value, e, LargeChange, SmallChange);
     }
 
-    private protected override TValue Scrub(TValue value, ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e)
+    private protected override TValue Scrub(
+        TValue value,
+        ref HeaderScrubGesture scrub,
+        Visual header,
+        PointerEventArgs e
+    )
     {
         return NumberEditorHelper.AddPreservingScale(value, scrub.NextDelta<TValue>(header, e) * SmallChange);
     }

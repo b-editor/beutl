@@ -32,33 +32,36 @@ internal sealed class MediaHashCache
             {
                 foreach ((string file, JsonNode? node) in json)
                 {
-                    if (node is JsonObject entry
-                        && entry[LengthKey] is JsonValue length && length.TryGetValue(out long lengthValue)
-                        && entry[TimeKey] is JsonValue time && time.TryGetValue(out long timeValue)
-                        && entry[HashKey] is JsonValue hash && hash.TryGetValue(out string? hashValue)
-                        && !string.IsNullOrEmpty(hashValue))
+                    if (
+                        node is JsonObject entry
+                        && entry[LengthKey] is JsonValue length
+                        && length.TryGetValue(out long lengthValue)
+                        && entry[TimeKey] is JsonValue time
+                        && time.TryGetValue(out long timeValue)
+                        && entry[HashKey] is JsonValue hash
+                        && hash.TryGetValue(out string? hashValue)
+                        && !string.IsNullOrEmpty(hashValue)
+                    )
                     {
                         stored[file] = new Entry(lengthValue, timeValue, hashValue);
                     }
                 }
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 
         return new MediaHashCache(path, stored);
     }
 
-    public string? Find(FileInfo file)
-        => _stored.TryGetValue(file.FullName, out Entry? entry)
-           && entry.Length == file.Length
-           && entry.LastWriteTimeUtcTicks == file.LastWriteTimeUtc.Ticks
+    public string? Find(FileInfo file) =>
+        _stored.TryGetValue(file.FullName, out Entry? entry)
+        && entry.Length == file.Length
+        && entry.LastWriteTimeUtcTicks == file.LastWriteTimeUtc.Ticks
             ? entry.Sha256
             : null;
 
-    public void Add(FileInfo file, string hash)
-        => _read[file.FullName] = new Entry(file.Length, file.LastWriteTimeUtc.Ticks, hash);
+    public void Add(FileInfo file, string hash) =>
+        _read[file.FullName] = new Entry(file.Length, file.LastWriteTimeUtc.Ticks, hash);
 
     // A pass that read every file of the scene keeps only those; another one adds to what was stored.
     public void Save(bool readEveryFile)
@@ -69,8 +72,10 @@ internal sealed class MediaHashCache
             entries[file] = entry;
         }
 
-        if (entries.Count == _stored.Count
-            && entries.All(pair => _stored.TryGetValue(pair.Key, out Entry? stored) && stored == pair.Value))
+        if (
+            entries.Count == _stored.Count
+            && entries.All(pair => _stored.TryGetValue(pair.Key, out Entry? stored) && stored == pair.Value)
+        )
             return;
 
         var json = new JsonObject();

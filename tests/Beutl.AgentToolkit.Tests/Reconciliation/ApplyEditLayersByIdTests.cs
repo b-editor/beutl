@@ -36,22 +36,20 @@ public sealed class ApplyEditLayersByIdTests
     }
 
     // The document as an agent sends it back: the text of what it read.
-    private static JsonObject ReadAsText(AgentToolkitTestSession session, Scene scene)
-        => (JsonObject)JsonNode.Parse(session.Documents.Read(scene).ToJsonString())!;
+    private static JsonObject ReadAsText(AgentToolkitTestSession session, Scene scene) =>
+        (JsonObject)JsonNode.Parse(session.Documents.Read(scene).ToJsonString())!;
 
-    private static JsonObject EntryOf(JsonObject document, TimelineLayer layer)
-        => document["Layers"]!.AsArray().OfType<JsonObject>().Single(entry => entry["Id"]!.GetValue<string>() == layer.Id.Value.ToString());
+    private static JsonObject EntryOf(JsonObject document, TimelineLayer layer) =>
+        document["Layers"]!
+            .AsArray()
+            .OfType<JsonObject>()
+            .Single(entry => entry["Id"]!.GetValue<string>() == layer.Id.Value.ToString());
 
     private static Scene CreateSceneWithLayers(out TimelineLayer[] layers)
     {
         Scene scene = TestWorkspace.CreateScene();
         TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(1)).ZIndex.Value = 0;
-        layers =
-        [
-            CreateLayer("Music", 1),
-            CreateLayer("Voice", 2),
-            CreateLayer("Video", 3),
-        ];
+        layers = [CreateLayer("Music", 1), CreateLayer("Voice", 2), CreateLayer("Video", 3)];
         foreach (TimelineLayer layer in layers)
         {
             scene.Layers.Add(layer);
@@ -73,7 +71,10 @@ public sealed class ApplyEditLayersByIdTests
         Assert.Multiple(() =>
         {
             Assert.That(() => session.Documents.Write(scene, desired), Throws.InstanceOf<ReconcileException>());
-            Assert.That(scene.Layers.Select(layer => layer.Name.Value), Is.EqualTo(new[] { "Music", "Voice", "Video" }));
+            Assert.That(
+                scene.Layers.Select(layer => layer.Name.Value),
+                Is.EqualTo(new[] { "Music", "Voice", "Video" })
+            );
             Assert.That(scene.Layers, Is.EqualTo(layers));
         });
     }
@@ -100,7 +101,9 @@ public sealed class ApplyEditLayersByIdTests
             entry.Remove("Id");
         }
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -117,10 +120,12 @@ public sealed class ApplyEditLayersByIdTests
             Assert.That(
                 session.History.PeekUndo()?.Operations.Select(operation => operation.GetType().Name) ?? [],
                 Is.Empty,
-                "Nothing changed, so nothing is recorded.");
+                "Nothing changed, so nothing is recorded."
+            );
             Assert.That(
                 result.Value?.KeptIds?.Select(kept => kept.Id) ?? [],
-                carryId ? Is.Empty : Is.EqualTo(new[] { layer.Id.Value }));
+                carryId ? Is.Empty : Is.EqualTo(new[] { layer.Id.Value })
+            );
         });
     }
 
@@ -130,7 +135,12 @@ public sealed class ApplyEditLayersByIdTests
     public void A_locked_layer_stays_locked_when_its_entry_leaves_IsLocked_out(bool carryId)
     {
         Scene scene = TestWorkspace.CreateScene();
-        var layer = new TimelineLayer { Name = { Value = "Titles" }, ZIndex = { Value = 2 }, IsLocked = { Value = true } };
+        var layer = new TimelineLayer
+        {
+            Name = { Value = "Titles" },
+            ZIndex = { Value = 2 },
+            IsLocked = { Value = true },
+        };
         scene.Layers.Add(layer);
         using var session = new AgentToolkitTestSession(scene);
         JsonObject desired = ReadAsText(session, scene);
@@ -141,7 +151,9 @@ public sealed class ApplyEditLayersByIdTests
             entry.Remove("Id");
         }
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -164,7 +176,9 @@ public sealed class ApplyEditLayersByIdTests
         entry[nameof(TimelineLayer.IsAudioMuted)] = false;
         entry.Remove(nameof(TimelineLayer.Color));
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -176,8 +190,12 @@ public sealed class ApplyEditLayersByIdTests
             Assert.That(layers[1].IsSolo.Value, Is.True);
             Assert.That(layers[1].Color.Value, Is.EqualTo(Colors.Coral));
             Assert.That(
-                session.History.PeekUndo()!.Operations.OfType<IUpdatePropertyValueOperation>().Select(operation => operation.PropertyPath.Split('.')[^1]),
-                Is.EquivalentTo(new[] { nameof(TimelineLayer.Name), nameof(TimelineLayer.IsAudioMuted) }));
+                session
+                    .History.PeekUndo()!
+                    .Operations.OfType<IUpdatePropertyValueOperation>()
+                    .Select(operation => operation.PropertyPath.Split('.')[^1]),
+                Is.EquivalentTo(new[] { nameof(TimelineLayer.Name), nameof(TimelineLayer.IsAudioMuted) })
+            );
         });
 
         Assert.That(session.History.Undo(), Is.True);
@@ -206,7 +224,9 @@ public sealed class ApplyEditLayersByIdTests
             entry.Remove(member);
         }
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -222,13 +242,13 @@ public sealed class ApplyEditLayersByIdTests
             Assert.That(
                 session.History.PeekUndo()?.Operations.Select(operation => operation.GetType().Name) ?? [],
                 Is.Empty,
-                "Nothing changed, so nothing is recorded.");
-            Assert.That(
-                result.Value?.KeptIds?.Select(kept => kept.Id) ?? [],
-                Is.EqualTo(new[] { layer.Id.Value }));
+                "Nothing changed, so nothing is recorded."
+            );
+            Assert.That(result.Value?.KeptIds?.Select(kept => kept.Id) ?? [], Is.EqualTo(new[] { layer.Id.Value }));
             Assert.That(
                 result.Value?.KeptIds?.Select(kept => kept.Type) ?? [],
-                Is.EqualTo(new[] { IdentityHelper.WriteDiscriminator(typeof(TimelineLayer)) }));
+                Is.EqualTo(new[] { IdentityHelper.WriteDiscriminator(typeof(TimelineLayer)) })
+            );
         });
     }
 
@@ -237,17 +257,22 @@ public sealed class ApplyEditLayersByIdTests
     public void A_locked_layer_stays_locked_when_its_untyped_entry_omits_Id_and_IsLocked()
     {
         Scene scene = TestWorkspace.CreateScene();
-        var layer = new TimelineLayer { Name = { Value = "Titles" }, ZIndex = { Value = 2 }, IsLocked = { Value = true } };
+        var layer = new TimelineLayer
+        {
+            Name = { Value = "Titles" },
+            ZIndex = { Value = 2 },
+            IsLocked = { Value = true },
+        };
         scene.Layers.Add(layer);
         using var session = new AgentToolkitTestSession(scene);
         JsonObject desired = ReadAsText(session, scene);
-        desired["Layers"] = new JsonArray(new JsonObject
-        {
-            [nameof(TimelineLayer.Name)] = "Titles",
-            [nameof(TimelineLayer.ZIndex)] = 2,
-        });
+        desired["Layers"] = new JsonArray(
+            new JsonObject { [nameof(TimelineLayer.Name)] = "Titles", [nameof(TimelineLayer.ZIndex)] = 2 }
+        );
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -293,7 +318,9 @@ public sealed class ApplyEditLayersByIdTests
             }
         }
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         TimelineLayer[] applied = [.. scene.Layers];
         Assert.Multiple(() =>
@@ -327,11 +354,7 @@ public sealed class ApplyEditLayersByIdTests
         using var session = new AgentToolkitTestSession(scene);
         JsonObject desired = ReadAsText(session, scene);
         desired["Layers"] = new JsonArray(
-            new JsonObject
-            {
-                [nameof(TimelineLayer.Name)] = "Video",
-                [nameof(TimelineLayer.ZIndex)] = 3,
-            },
+            new JsonObject { [nameof(TimelineLayer.Name)] = "Video", [nameof(TimelineLayer.ZIndex)] = 3 },
             new JsonObject
             {
                 [nameof(TimelineLayer.Name)] = "Music",
@@ -343,9 +366,12 @@ public sealed class ApplyEditLayersByIdTests
                 [nameof(TimelineLayer.Name)] = "Effects",
                 [nameof(TimelineLayer.ZIndex)] = 4,
                 [nameof(TimelineLayer.IsSolo)] = true,
-            });
+            }
+        );
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         TimelineLayer[] applied = [.. scene.Layers];
         Assert.Multiple(() =>
@@ -372,14 +398,18 @@ public sealed class ApplyEditLayersByIdTests
             Assert.That(applied[2].IsAudioMuted.Value, Is.False);
             Assert.That(
                 result.Value?.KeptIds?.Select(kept => kept.Id) ?? [],
-                Is.EqualTo(new[] { layers[2].Id.Value, layers[0].Id.Value }));
+                Is.EqualTo(new[] { layers[2].Id.Value, layers[0].Id.Value })
+            );
             Assert.That(
                 result.Value?.KeptIds?.Select(kept => kept.Type) ?? [],
-                Is.EqualTo(new[]
-                {
-                    IdentityHelper.WriteDiscriminator(typeof(TimelineLayer)),
-                    IdentityHelper.WriteDiscriminator(typeof(TimelineLayer)),
-                }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        IdentityHelper.WriteDiscriminator(typeof(TimelineLayer)),
+                        IdentityHelper.WriteDiscriminator(typeof(TimelineLayer)),
+                    }
+                )
+            );
         });
 
         Assert.That(session.History.Undo(), Is.True);
@@ -399,9 +429,14 @@ public sealed class ApplyEditLayersByIdTests
         JsonObject desired = ReadAsText(session, scene);
         desired["Layers"]!.AsArray().RemoveAt(1);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
-        string[] operations = [.. session.History.PeekUndo()!.Operations.Select(operation => operation.GetType().Name.Split('`')[0])];
+        string[] operations =
+        [
+            .. session.History.PeekUndo()!.Operations.Select(operation => operation.GetType().Name.Split('`')[0]),
+        ];
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
@@ -426,12 +461,17 @@ public sealed class ApplyEditLayersByIdTests
         entries.RemoveAt(0);
         entries.Insert(1, first);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-            Assert.That(scene.Layers.Select(layer => layer.Name.Value), Is.EqualTo(new[] { "Voice", "Music", "Video" }));
+            Assert.That(
+                scene.Layers.Select(layer => layer.Name.Value),
+                Is.EqualTo(new[] { "Voice", "Music", "Video" })
+            );
             Assert.That(result.Value!.ChangeCount, Is.EqualTo(1));
         });
     }
@@ -443,16 +483,21 @@ public sealed class ApplyEditLayersByIdTests
         Scene scene = CreateSceneWithLayers(out TimelineLayer[] layers);
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject
-            {
-                ["Layers"] = new JsonArray(new JsonObject
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: new JsonObject
                 {
-                    ["Id"] = layers[1].Id.Value.ToString(),
-                    [nameof(TimelineLayer.IsAudioMuted)] = false,
-                })
-            },
-            schemaVersion: SchemaVersion.Current);
+                    ["Layers"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["Id"] = layers[1].Id.Value.ToString(),
+                            [nameof(TimelineLayer.IsAudioMuted)] = false,
+                        }
+                    ),
+                },
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.Multiple(() =>
         {
@@ -461,8 +506,12 @@ public sealed class ApplyEditLayersByIdTests
             Assert.That(layers[1].IsAudioMuted.Value, Is.False);
             Assert.That(layers.Select(layer => layer.IsVideoMuted.Value), Is.All.True);
             Assert.That(
-                session.History.PeekUndo()!.Operations.OfType<IUpdatePropertyValueOperation>().Select(operation => operation.PropertyPath.Split('.')[^1]),
-                Is.EqualTo(new[] { nameof(TimelineLayer.IsAudioMuted) }));
+                session
+                    .History.PeekUndo()!
+                    .Operations.OfType<IUpdatePropertyValueOperation>()
+                    .Select(operation => operation.PropertyPath.Split('.')[^1]),
+                Is.EqualTo(new[] { nameof(TimelineLayer.IsAudioMuted) })
+            );
             Assert.That(session.History.PeekUndo()!.Operations, Has.Count.EqualTo(1));
         });
     }
@@ -487,16 +536,21 @@ public sealed class ApplyEditLayersByIdTests
         }
         else
         {
-            result = session.CreateEditTools().ApplyEdit(
-                patch: new JsonObject
-                {
-                    ["Elements"] = new JsonArray(new JsonObject
+            result = session
+                .CreateEditTools()
+                .ApplyEdit(
+                    patch: new JsonObject
                     {
-                        ["Id"] = other.Id.Value.ToString(),
-                        [nameof(Element.AccentColor)] = "Coral",
-                    })
-                },
-                schemaVersion: SchemaVersion.Current);
+                        ["Elements"] = new JsonArray(
+                            new JsonObject
+                            {
+                                ["Id"] = other.Id.Value.ToString(),
+                                [nameof(Element.AccentColor)] = "Coral",
+                            }
+                        ),
+                    },
+                    schemaVersion: SchemaVersion.Current
+                );
         }
 
         Assert.Multiple(() =>
@@ -516,9 +570,12 @@ public sealed class ApplyEditLayersByIdTests
         using var session = new AgentToolkitTestSession(scene);
         JsonObject desired = ReadAsText(session, scene);
         desired["Layers"] = new JsonArray(
-            new JsonObject { [nameof(TimelineLayer.Name)] = "Only", [nameof(TimelineLayer.ZIndex)] = 5 });
+            new JsonObject { [nameof(TimelineLayer.Name)] = "Only", [nameof(TimelineLayer.ZIndex)] = 5 }
+        );
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -541,7 +598,9 @@ public sealed class ApplyEditLayersByIdTests
         desired["Layers"] = "none";
         string before = session.Documents.Read(scene).ToJsonString();
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {

@@ -22,7 +22,10 @@ public sealed class ProjectPathIdentityTests
             using var jobs = new RenderJobManager();
             var tools = new SessionTools(
                 new FileProjectSessionGateway(source, manager),
-                manager, new DestructiveGuard(), jobs);
+                manager,
+                new DestructiveGuard(),
+                jobs
+            );
             var created = await tools.CreateProject(original, 64, 64, 30, "00:00:01");
             Assert.That(created.IsSuccess, Is.True, created.Error?.Message);
             if (File.Exists(destination))
@@ -34,7 +37,10 @@ public sealed class ProjectPathIdentityTests
 
             if (destinationExists)
             {
-                CoreSerializer.StoreToUri(new Project { Name = { Value = "Existing destination" } }, new Uri(destination));
+                CoreSerializer.StoreToUri(
+                    new Project { Name = { Value = "Existing destination" } },
+                    new Uri(destination)
+                );
                 byte[] previousDestination = File.ReadAllBytes(destination);
                 var rejected = tools.SaveProject(path: destination);
                 Assert.That(rejected.IsSuccess, Is.False, "A distinct existing destination requires confirmation.");
@@ -50,7 +56,10 @@ public sealed class ProjectPathIdentityTests
                 Assert.That(File.ReadAllBytes(original), Is.EqualTo(originalBytes));
                 Assert.That(File.Exists(destination), Is.True);
                 Assert.That(FilePathComparison.AreSameCanonicalPath(saved.Value!.SavedPath, destination), Is.True);
-                Assert.That(CoreSerializer.RestoreFromUri<Project>(new Uri(destination)).Name.Value, Is.EqualTo("Independent copy"));
+                Assert.That(
+                    CoreSerializer.RestoreFromUri<Project>(new Uri(destination)).Name.Value,
+                    Is.EqualTo("Independent copy")
+                );
             });
         }
         finally

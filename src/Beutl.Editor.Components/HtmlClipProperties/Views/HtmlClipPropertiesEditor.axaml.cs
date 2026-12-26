@@ -11,9 +11,7 @@ namespace Beutl.Editor.Components.HtmlClipProperties.Views;
 public sealed partial class HtmlClipPropertiesEditor : UserControl
 {
     public HtmlClipPropertiesEditor()
-        : this(PropertyEditorSurface.Panel)
-    {
-    }
+        : this(PropertyEditorSurface.Panel) { }
 
     internal HtmlClipPropertiesEditor(PropertyEditorSurface surface)
     {
@@ -22,7 +20,8 @@ public sealed partial class HtmlClipPropertiesEditor : UserControl
             ? PropertyEditorContextToViewConverter.Field
             : PropertyEditorContextToViewConverter.Instance;
         InitializeComponent();
-        if (isField) ShowAsFields();
+        if (isField)
+            ShowAsFields();
         ExpandTransitionHelper.Attach(variablesToggle, variablesContent);
         ExpandTransitionHelper.Attach(otherClipVariablesToggle, otherClipVariablesList);
     }
@@ -36,10 +35,10 @@ public sealed partial class HtmlClipPropertiesEditor : UserControl
         rows.Spacing = PropertyFieldsPanel.Gap;
         variablesContent.Spacing = PropertyFieldsPanel.Gap;
         variablesContent.Margin = new(0, PropertyFieldsPanel.Gap, 0, 0);
-        foreach (Control row in (Control[])
-                 [
-                     renderErrorBanner, renderWarningsBanner, variablesToggle, otherClipVariablesToggle,
-                 ])
+        foreach (
+            Control row in (Control[])
+                [renderErrorBanner, renderWarningsBanner, variablesToggle, otherClipVariablesToggle]
+        )
         {
             row.Margin = default;
         }
@@ -57,18 +56,17 @@ public sealed partial class HtmlClipPropertiesEditor : UserControl
         ViewModel?.FollowCompositions();
     }
 
-    private void SyncVariables_Click(object? sender, RoutedEventArgs e)
-        => ViewModel?.SyncVariables();
+    private void SyncVariables_Click(object? sender, RoutedEventArgs e) => ViewModel?.SyncVariables();
 
-    private void AddTextVariable_Click(object? sender, RoutedEventArgs e)
-        => ViewModel?.AddVariable(typeof(HtmlTextVariable));
+    private void AddTextVariable_Click(object? sender, RoutedEventArgs e) =>
+        ViewModel?.AddVariable(typeof(HtmlTextVariable));
 
-    private void AddNumberVariable_Click(object? sender, RoutedEventArgs e)
-        => ViewModel?.AddVariable(typeof(HtmlNumberVariable));
+    private void AddNumberVariable_Click(object? sender, RoutedEventArgs e) =>
+        ViewModel?.AddVariable(typeof(HtmlNumberVariable));
 
-    private void AddColorVariable_Click(object? sender, RoutedEventArgs e)
-        => ViewModel?.AddVariable(typeof(HtmlColorVariable));
+    private void AddColorVariable_Click(object? sender, RoutedEventArgs e) =>
+        ViewModel?.AddVariable(typeof(HtmlColorVariable));
 
-    private void AddBooleanVariable_Click(object? sender, RoutedEventArgs e)
-        => ViewModel?.AddVariable(typeof(HtmlBooleanVariable));
+    private void AddBooleanVariable_Click(object? sender, RoutedEventArgs e) =>
+        ViewModel?.AddVariable(typeof(HtmlBooleanVariable));
 }

@@ -1,13 +1,10 @@
 ﻿using System.Reactive.Disposables;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
-
 using Beutl.Reactive;
-
 
 namespace Beutl.Controls.PropertyEditors;
 
@@ -32,10 +29,12 @@ public class SimpleColorPickerFlyoutPresenter : DraggablePickerFlyoutPresenter
         _paletteView = e.NameScope.Find<ColorPaletteView>("PaletteView");
         _contentPresenter = e.NameScope.Find<ContentPresenter>("ContentPresenter");
 
-        _spectrumTabButton?.AddDisposableHandler(ToggleButton.IsCheckedChangedEvent, OnTabButtonIsCheckedChanged)
+        _spectrumTabButton
+            ?.AddDisposableHandler(ToggleButton.IsCheckedChangedEvent, OnTabButtonIsCheckedChanged)
             .DisposeWith(_disposables);
 
-        _paletteTabButton?.AddDisposableHandler(ToggleButton.IsCheckedChangedEvent, OnTabButtonIsCheckedChanged)
+        _paletteTabButton
+            ?.AddDisposableHandler(ToggleButton.IsCheckedChangedEvent, OnTabButtonIsCheckedChanged)
             .DisposeWith(_disposables);
 
         if (_spectrumTabButton != null)
@@ -75,9 +74,7 @@ public class SimpleColorPickerFlyoutPresenter : DraggablePickerFlyoutPresenter
     {
         if (_paletteTabButton != null && _spectrumTabButton != null)
         {
-            if (_paletteTabButton.IsChecked == true
-                && _paletteContent != null
-                && _contentPresenter != null)
+            if (_paletteTabButton.IsChecked == true && _paletteContent != null && _contentPresenter != null)
             {
                 _paletteContent.MaxHeight = _contentPresenter.Bounds.Height;
             }

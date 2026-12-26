@@ -50,15 +50,15 @@ public sealed class Scene3DToolsTests
                     Position = { Value = new Vector3(0, 0, -935.3074f) },
                     Target = { Value = Vector3.Zero },
                     Up = { Value = -Vector3.UnitY },
-                    FieldOfView = { Value = 60f }
-                }
-            }
+                    FieldOfView = { Value = 60f },
+                },
+            },
         };
         var sceneElement = new Element
         {
             Name = { Value = "Scene3D layer" },
             Length = { Value = MediaTime.FromSeconds(8) },
-            ZIndex = { Value = 10 }
+            ZIndex = { Value = 10 },
         };
         sceneElement.AddObject(scene3D);
         ((PortalObject)sceneElement.Objects[0]).Count.Value = 2;
@@ -76,15 +76,15 @@ public sealed class Scene3DToolsTests
                 {
                     Albedo = { Value = Color.Parse("#ff4a90e2") },
                     Metallic = { Value = 0.4f },
-                    Roughness = { Value = 0.25f }
-                }
-            }
+                    Roughness = { Value = 0.25f },
+                },
+            },
         };
         var cubeElement = new Element
         {
             Name = { Value = "Cube layer" },
             Length = { Value = MediaTime.FromSeconds(8) },
-            ZIndex = { Value = 11 }
+            ZIndex = { Value = 11 },
         };
         cubeElement.AddObject(cube);
 
@@ -93,13 +93,13 @@ public sealed class Scene3DToolsTests
             Name = { Value = "Sun" },
             Direction = { Value = new Vector3(0.5f, 1, 1) },
             Intensity = { Value = 1.8f },
-            CastsShadow = { Value = true }
+            CastsShadow = { Value = true },
         };
         var lightElement = new Element
         {
             Name = { Value = "Light layer" },
             Length = { Value = MediaTime.FromSeconds(8) },
-            ZIndex = { Value = 12 }
+            ZIndex = { Value = 12 },
         };
         lightElement.AddObject(light);
 
@@ -157,28 +157,38 @@ public sealed class Scene3DToolsTests
 
         var camera = new PerspectiveCamera();
         var posAnim = new KeyFrameAnimation<Vector3> { UseGlobalClock = { Value = false } };
-        posAnim.KeyFrames.Add(new KeyFrame<Vector3> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = new Vector3(0, 0, -1000) }, Easing = { Value = new LinearEasing() } });
-        posAnim.KeyFrames.Add(new KeyFrame<Vector3> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = new Vector3(0, 0, -500) }, Easing = { Value = new LinearEasing() } });
+        posAnim.KeyFrames.Add(
+            new KeyFrame<Vector3>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = new Vector3(0, 0, -1000) },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        posAnim.KeyFrames.Add(
+            new KeyFrame<Vector3>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = new Vector3(0, 0, -500) },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         camera.Position.SetKeyFrameAnimation(posAnim);
 
-        var childCube = new Cube3D
-        {
-            Name = { Value = "Child cube" },
-            Position = { Value = new Vector3(100, 0, 0) }
-        };
+        var childCube = new Cube3D { Name = { Value = "Child cube" }, Position = { Value = new Vector3(100, 0, 0) } };
         var group = new Group3D
         {
             Name = { Value = "Rig group" },
             Position = { Value = new Vector3(0, 50, 0) },
             Rotation = { Value = new Vector3(0, 90, 0) },
-            Children = { childCube }
+            Children = { childCube },
         };
 
         var scene3D = new Scene3D
         {
             Camera = { Value = camera },
             Objects = { group },
-            Lights = { new PointLight3D { Position = { Value = new Vector3(0, -300, -300) } } }
+            Lights = { new PointLight3D { Position = { Value = new Vector3(0, -300, -300) } } },
         };
         var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
         element.AddObject(scene3D);
@@ -202,7 +212,8 @@ public sealed class Scene3DToolsTests
             // Closer camera at t=2 makes the projected cube wider than at t=0.
             Assert.That(
                 atTwo.Scenes.Single().Objects.Single().Bounds!.ProjectedViewportBounds!.Width,
-                Is.GreaterThan(groupNode.Bounds!.ProjectedViewportBounds!.Width * 1.5d));
+                Is.GreaterThan(groupNode.Bounds!.ProjectedViewportBounds!.Width * 1.5d)
+            );
             Assert.That(groupNode.SourceKind, Is.EqualTo("nested"));
             Assert.That(childNode.SourceKind, Is.EqualTo("child"));
             // 90 deg yaw around Y rotates local (+100, 0, 0) to (0, 0, -100) + group (0, 50, 0) = (0, 50, -100).
@@ -212,9 +223,10 @@ public sealed class Scene3DToolsTests
             // Unit quaternion for 90 deg yaw: (0, sin(45), 0, cos(45)).
             double qLen = Math.Sqrt(
                 childNode.WorldOrientation.X * childNode.WorldOrientation.X
-                + childNode.WorldOrientation.Y * childNode.WorldOrientation.Y
-                + childNode.WorldOrientation.Z * childNode.WorldOrientation.Z
-                + childNode.WorldOrientation.W * childNode.WorldOrientation.W);
+                    + childNode.WorldOrientation.Y * childNode.WorldOrientation.Y
+                    + childNode.WorldOrientation.Z * childNode.WorldOrientation.Z
+                    + childNode.WorldOrientation.W * childNode.WorldOrientation.W
+            );
             Assert.That(qLen, Is.EqualTo(1d).Within(1e-4));
             Assert.That(Math.Abs(childNode.WorldOrientation.Y), Is.EqualTo(Math.Sqrt(0.5)).Within(1e-3));
             Assert.That(Math.Abs(childNode.WorldOrientation.W), Is.EqualTo(Math.Sqrt(0.5)).Within(1e-3));
@@ -231,7 +243,7 @@ public sealed class Scene3DToolsTests
         var behindCube = new Cube3D
         {
             Name = { Value = "Behind camera" },
-            Position = { Value = new Vector3(0, 0, -2000) }
+            Position = { Value = new Vector3(0, 0, -2000) },
         };
         var straddlingCube = new Cube3D
         {
@@ -239,12 +251,9 @@ public sealed class Scene3DToolsTests
             Width = { Value = 400 },
             Height = { Value = 400 },
             Depth = { Value = 400 },
-            Position = { Value = new Vector3(0, 0, -935.3074f) }
+            Position = { Value = new Vector3(0, 0, -935.3074f) },
         };
-        var scene3D = new Scene3D
-        {
-            Objects = { behindCube, straddlingCube }
-        };
+        var scene3D = new Scene3D { Objects = { behindCube, straddlingCube } };
         var sceneElement = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 10 } };
         sceneElement.AddObject(scene3D);
 
@@ -290,7 +299,7 @@ public sealed class Scene3DToolsTests
             Width = { Value = 400 },
             Height = { Value = 200 },
             Fill = { Value = new SolidColorBrush(Colors.White) },
-            Transform = { Value = new TranslateTransform(100, -50) }
+            Transform = { Value = new TranslateTransform(100, -50) },
         };
         var card = new DrawableObject3D { Name = { Value = "2D Card" } };
         var scene3D = new Scene3D();
@@ -325,7 +334,12 @@ public sealed class Scene3DToolsTests
     {
         Scene scene2D = TestWorkspace.CreateScene("pure-2d");
         var rectElement = new Element { Length = { Value = MediaTime.FromSeconds(4) } };
-        var rect = new RectShape { Width = { Value = 200 }, Height = { Value = 100 }, Fill = { Value = new SolidColorBrush(Colors.White) } };
+        var rect = new RectShape
+        {
+            Width = { Value = 200 },
+            Height = { Value = 100 },
+            Fill = { Value = new SolidColorBrush(Colors.White) },
+        };
         rectElement.AddObject(rect);
         scene2D.Children.Add(rectElement);
 
@@ -338,11 +352,7 @@ public sealed class Scene3DToolsTests
         Scene scene3DHost = TestWorkspace.CreateScene("scene3d-bounds");
         scene3DHost.Duration.Value = MediaTime.FromSeconds(4);
 
-        var scene3D = new Scene3D
-        {
-            RenderWidth = { Value = 1280f },
-            RenderHeight = { Value = 720f }
-        };
+        var scene3D = new Scene3D { RenderWidth = { Value = 1280f }, RenderHeight = { Value = 720f } };
         var sceneElement = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 10 } };
         sceneElement.AddObject(scene3D);
         ((PortalObject)sceneElement.Objects[0]).Count.Value = 1;
@@ -380,13 +390,16 @@ public sealed class Scene3DToolsTests
             // ProjectedSceneBounds shifts the viewport projection by the centered 1280x720 offset (+320, +180).
             Assert.That(
                 measuredCube.ProjectedSceneBounds!.Left - measuredCube.ProjectedViewportBounds!.Left,
-                Is.EqualTo(320d).Within(1d));
+                Is.EqualTo(320d).Within(1d)
+            );
             Assert.That(
                 measuredCube.ProjectedSceneBounds.Top - measuredCube.ProjectedViewportBounds.Top,
-                Is.EqualTo(180d).Within(1d));
+                Is.EqualTo(180d).Within(1d)
+            );
             Assert.That(
                 scene3DBounds.Objects[0].MeasurementKind,
-                Is.AnyOf("render-node-query-bounds", "scene3d-render-target-bounds"));
+                Is.AnyOf("render-node-query-bounds", "scene3d-render-target-bounds")
+            );
         });
 
         // When Scene3D produces no render fragments (e.g., no GPU 3D context or no camera),
@@ -395,13 +408,15 @@ public sealed class Scene3DToolsTests
         {
             RenderWidth = { Value = 1280f },
             RenderHeight = { Value = 720f },
-            Camera = { Value = null }
+            Camera = { Value = null },
         };
         var headlessElement = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 20 } };
         headlessElement.AddObject(headlessScene3D);
         scene3DHost.Children.Add(headlessElement);
 
-        ObjectBoundsMeasurementResponse fallbackBounds = query3D.MeasureObjectBounds(headlessScene3D.Id.Value.ToString()).Value!;
+        ObjectBoundsMeasurementResponse fallbackBounds = query3D
+            .MeasureObjectBounds(headlessScene3D.Id.Value.ToString())
+            .Value!;
         Assert.Multiple(() =>
         {
             Assert.That(fallbackBounds.Objects, Has.Count.EqualTo(1));
@@ -419,20 +434,31 @@ public sealed class Scene3DToolsTests
 
         var camera = new PerspectiveCamera();
         var posAnim = new KeyFrameAnimation<Vector3> { UseGlobalClock = { Value = false } };
-        posAnim.KeyFrames.Add(new KeyFrame<Vector3> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = new Vector3(0, 0, -1000) }, Easing = { Value = new LinearEasing() } });
-        posAnim.KeyFrames.Add(new KeyFrame<Vector3> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = new Vector3(0, 0, -400) }, Easing = { Value = new LinearEasing() } });
+        posAnim.KeyFrames.Add(
+            new KeyFrame<Vector3>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = new Vector3(0, 0, -1000) },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        posAnim.KeyFrames.Add(
+            new KeyFrame<Vector3>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = new Vector3(0, 0, -400) },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         camera.Position.SetKeyFrameAnimation(posAnim);
 
         var scene3D = new Scene3D
         {
             Camera = { Value = camera },
             Objects = { new Cube3D { Name = { Value = "Remapped cube" } } },
-            Lights = { new DirectionalLight3D() }
+            Lights = { new DirectionalLight3D() },
         };
-        var controller = new DrawableTimeController
-        {
-            OffsetPosition = { Value = MediaTime.FromSeconds(2) }
-        };
+        var controller = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(2) } };
 
         var element = new Element { Length = { Value = MediaTime.FromSeconds(6) }, ZIndex = { Value = 5 } };
         element.AddObject(scene3D);
@@ -465,12 +491,12 @@ public sealed class Scene3DToolsTests
             RenderWidth = { Value = 1280f },
             RenderHeight = { Value = 720f },
             Objects = { cube },
-            Lights = { new DirectionalLight3D() }
+            Lights = { new DirectionalLight3D() },
         };
         var group = new DrawableGroup
         {
             Transform = { Value = new TranslateTransform(120, -40) },
-            Children = { scene3D }
+            Children = { scene3D },
         };
 
         var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 10 } };
@@ -484,7 +510,10 @@ public sealed class Scene3DToolsTests
 
         ReadScene3DResponse readResult = tools3D.ReadScene3D(scene3D.Id.Value.ToString(), timeSeconds: 0).Value!;
         Object3DBoundsMeasurement readBounds = readResult.Scenes.Single().Objects.Single().Bounds!;
-        ToolResult<ObjectBoundsMeasurementResponse> measureResult = queryTools.MeasureObjectBounds(scene3D.Id.Value.ToString(), timeSeconds: 0);
+        ToolResult<ObjectBoundsMeasurementResponse> measureResult = queryTools.MeasureObjectBounds(
+            scene3D.Id.Value.ToString(),
+            timeSeconds: 0
+        );
 
         Assert.Multiple(() =>
         {
@@ -492,10 +521,12 @@ public sealed class Scene3DToolsTests
             // Centered 1280x720 offset (+320, +180) plus enclosing DrawableGroup TranslateTransform (+120, -40) = (+440, +140).
             Assert.That(
                 readBounds.ProjectedSceneBounds!.Left - readBounds.ProjectedViewportBounds!.Left,
-                Is.EqualTo(440d).Within(1d));
+                Is.EqualTo(440d).Within(1d)
+            );
             Assert.That(
                 readBounds.ProjectedSceneBounds.Top - readBounds.ProjectedViewportBounds.Top,
-                Is.EqualTo(140d).Within(1d));
+                Is.EqualTo(140d).Within(1d)
+            );
             Assert.That(measureResult.IsSuccess, Is.True, measureResult.Error?.Message);
             Assert.That(measureResult.Value!.Objects3D, Has.Count.EqualTo(1));
             Assert.That(measureResult.Value.Objects3D![0].ObjectId, Is.EqualTo(cube.Id.Value.ToString()));
@@ -513,13 +544,9 @@ public sealed class Scene3DToolsTests
         {
             Name = { Value = "Disabled parent" },
             IsEnabled = { Value = false },
-            Children = { childCube }
+            Children = { childCube },
         };
-        var scene3D = new Scene3D
-        {
-            Objects = { disabledGroup },
-            Lights = { new DirectionalLight3D() }
-        };
+        var scene3D = new Scene3D { Objects = { disabledGroup }, Lights = { new DirectionalLight3D() } };
         var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
         element.AddObject(scene3D);
         scene.Children.Add(element);
@@ -528,7 +555,9 @@ public sealed class Scene3DToolsTests
         AgentSessionManager sessions = TestSessions.CreateManager(session);
         var queryTools = new QueryTools(sessions, new SchemaGenerator(_library), TestFonts.Manager);
 
-        ObjectBoundsMeasurementResponse unfiltered = queryTools.MeasureObjectBounds(childCube.Id.Value.ToString()).Value!;
+        ObjectBoundsMeasurementResponse unfiltered = queryTools
+            .MeasureObjectBounds(childCube.Id.Value.ToString())
+            .Value!;
         ObjectBoundsMeasurementResponse filtered = queryTools.MeasureObjectBounds(timeSeconds: 0).Value!;
 
         Assert.Multiple(() =>
@@ -551,37 +580,29 @@ public sealed class Scene3DToolsTests
             Name = { Value = "Unit cube" },
             Width = { Value = 200 },
             Height = { Value = 200 },
-            Depth = { Value = 200 }
+            Depth = { Value = 200 },
         };
         var rotatedGroup = new Group3D
         {
             Name = { Value = "Rotated group" },
             Rotation = { Value = new Vector3(0, 0, 45) },
-            Children = { rotatedChild }
+            Children = { rotatedChild },
         };
 
         // Two children outside the frustum on different axes: neither intersects the frustum.
         var offRightCube = new Cube3D
         {
             Name = { Value = "Off right" },
-            Position = { Value = new Vector3(5000, 0, 0) }
+            Position = { Value = new Vector3(5000, 0, 0) },
         };
-        var pastFarCube = new Cube3D
-        {
-            Name = { Value = "Past far" },
-            Position = { Value = new Vector3(0, 0, 20000) }
-        };
+        var pastFarCube = new Cube3D { Name = { Value = "Past far" }, Position = { Value = new Vector3(0, 0, 20000) } };
         var outsideGroup = new Group3D
         {
             Name = { Value = "Outside frustum group" },
-            Children = { offRightCube, pastFarCube }
+            Children = { offRightCube, pastFarCube },
         };
 
-        var scene3D = new Scene3D
-        {
-            Objects = { rotatedGroup, outsideGroup },
-            Lights = { new DirectionalLight3D() }
-        };
+        var scene3D = new Scene3D { Objects = { rotatedGroup, outsideGroup }, Lights = { new DirectionalLight3D() } };
         var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
         element.AddObject(scene3D);
         scene.Children.Add(element);
@@ -610,10 +631,7 @@ public sealed class Scene3DToolsTests
         Scene scene = TestWorkspace.CreateScene("scene3d-missing-light-no-materials");
         scene.Duration.Value = MediaTime.FromSeconds(4);
 
-        var scene3D = new Scene3D
-        {
-            Objects = { new Cube3D { Material = { Value = new PBRMaterial() } } }
-        };
+        var scene3D = new Scene3D { Objects = { new Cube3D { Material = { Value = new PBRMaterial() } } } };
         var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
         element.AddObject(scene3D);
         scene.Children.Add(element);
@@ -641,10 +659,7 @@ public sealed class Scene3DToolsTests
         {
             Objects =
             {
-                new Cube3D
-                {
-                    Material = { Value = new TransparentMaterial { DoubleSided = { Value = true } } },
-                },
+                new Cube3D { Material = { Value = new TransparentMaterial { DoubleSided = { Value = true } } } },
             },
         };
         var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
@@ -676,7 +691,7 @@ public sealed class Scene3DToolsTests
         {
             Start = { Value = MediaTime.FromSeconds(4) },
             Length = { Value = MediaTime.FromSeconds(6) },
-            ZIndex = { Value = 10 }
+            ZIndex = { Value = 10 },
         };
         sceneElement.AddObject(scene3D);
         ((PortalObject)sceneElement.Objects[0]).Count.Value = 1;
@@ -686,7 +701,7 @@ public sealed class Scene3DToolsTests
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(8) },
-            ZIndex = { Value = 11 }
+            ZIndex = { Value = 11 },
         };
         cubeElement.AddObject(cube);
 
@@ -697,7 +712,9 @@ public sealed class Scene3DToolsTests
         AgentSessionManager sessions = TestSessions.CreateManager(session);
         var queryTools = new QueryTools(sessions, new SchemaGenerator(_library), TestFonts.Manager);
 
-        ObjectBoundsMeasurementResponse sceneBounds = queryTools.MeasureObjectBounds(scene3D.Id.Value.ToString()).Value!;
+        ObjectBoundsMeasurementResponse sceneBounds = queryTools
+            .MeasureObjectBounds(scene3D.Id.Value.ToString())
+            .Value!;
         ObjectBoundsMeasurementResponse cubeBounds = queryTools.MeasureObjectBounds(cube.Id.Value.ToString()).Value!;
 
         Assert.Multiple(() =>
@@ -741,15 +758,11 @@ public sealed class Scene3DToolsTests
         Scene scene = TestWorkspace.CreateScene("scene3d-nested-ownership");
         scene.Duration.Value = MediaTime.FromSeconds(4);
 
-        var emptyScene3D = new Scene3D
-        {
-            RenderWidth = { Value = 1280f },
-            RenderHeight = { Value = 720f }
-        };
+        var emptyScene3D = new Scene3D { RenderWidth = { Value = 1280f }, RenderHeight = { Value = 720f } };
         var group = new DrawableGroup
         {
             Transform = { Value = new TranslateTransform(120, -40) },
-            Children = { emptyScene3D }
+            Children = { emptyScene3D },
         };
         var ownerElement = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
         ownerElement.AddObject(group);
@@ -766,10 +779,12 @@ public sealed class Scene3DToolsTests
 
         ToolResult<ObjectBoundsMeasurementResponse> mismatch = queryTools.MeasureObjectBounds(
             emptyScene3D.Id.Value.ToString(),
-            elementId: otherElement.Id.Value.ToString());
+            elementId: otherElement.Id.Value.ToString()
+        );
         ToolResult<ObjectBoundsMeasurementResponse> matching = queryTools.MeasureObjectBounds(
             emptyScene3D.Id.Value.ToString(),
-            elementId: ownerElement.Id.Value.ToString());
+            elementId: ownerElement.Id.Value.ToString()
+        );
 
         Assert.Multiple(() =>
         {
@@ -792,16 +807,8 @@ public sealed class Scene3DToolsTests
         scene.Duration.Value = MediaTime.FromSeconds(4);
 
         var cube = new Cube3D { Name = { Value = "Cube under disabled 2D group" } };
-        var scene3D = new Scene3D
-        {
-            Objects = { cube },
-            Lights = { new DirectionalLight3D() }
-        };
-        var disabledGroup = new DrawableGroup
-        {
-            IsEnabled = { Value = false },
-            Children = { scene3D }
-        };
+        var scene3D = new Scene3D { Objects = { cube }, Lights = { new DirectionalLight3D() } };
+        var disabledGroup = new DrawableGroup { IsEnabled = { Value = false }, Children = { scene3D } };
         var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
         element.AddObject(disabledGroup);
         scene.Children.Add(element);
@@ -828,7 +835,7 @@ public sealed class Scene3DToolsTests
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(4) },
-            ZIndex = { Value = 1 }
+            ZIndex = { Value = 1 },
         };
         preStartElement.AddObject(preStartScene);
         ((PortalObject)preStartElement.Objects[0]).Count.Value = 10;
@@ -839,7 +846,7 @@ public sealed class Scene3DToolsTests
         {
             Start = { Value = MediaTime.FromSeconds(5) },
             Length = { Value = MediaTime.FromSeconds(10) },
-            ZIndex = { Value = 5 }
+            ZIndex = { Value = 5 },
         };
         emptyPortalElement.AddObject(emptyPortalScene);
         var emptyPortal = (PortalObject)emptyPortalElement.Objects[0];
@@ -852,7 +859,7 @@ public sealed class Scene3DToolsTests
         {
             Start = { Value = MediaTime.FromSeconds(9) },
             Length = { Value = MediaTime.FromSeconds(6) },
-            ZIndex = { Value = 10 }
+            ZIndex = { Value = 10 },
         };
         consumingElement.AddObject(consumingScene);
         ((PortalObject)consumingElement.Objects[0]).Count.Value = 1;
@@ -862,7 +869,7 @@ public sealed class Scene3DToolsTests
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(15) },
-            ZIndex = { Value = 11 }
+            ZIndex = { Value = 11 },
         };
         cubeElement.AddObject(cube);
 
@@ -903,7 +910,8 @@ public sealed class Scene3DToolsTests
             v 1920 270 0
             v 1920 1080 0
             f 1 2 3
-            """);
+            """
+        );
 
         var modelSource = new ModelSource();
         modelSource.ReadFrom(new Uri(objPath));
@@ -911,15 +919,11 @@ public sealed class Scene3DToolsTests
         {
             Name = { Value = "Corner triangle" },
             Source = { Value = modelSource },
-            Scale = { Value = new Vector3(1) }
+            Scale = { Value = new Vector3(1) },
         };
         model.SourceChanged();
 
-        var scene3D = new Scene3D
-        {
-            Objects = { model },
-            Lights = { new DirectionalLight3D() }
-        };
+        var scene3D = new Scene3D { Objects = { model }, Lights = { new DirectionalLight3D() } };
         var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
         element.AddObject(scene3D);
         scene.Children.Add(element);
@@ -950,24 +954,32 @@ public sealed class Scene3DToolsTests
 
         var translate = new TranslateTransform();
         var xAnim = new KeyFrameAnimation<float> { UseGlobalClock = { Value = false } };
-        xAnim.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0f }, Easing = { Value = new LinearEasing() } });
-        xAnim.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 250f }, Easing = { Value = new LinearEasing() } });
+        xAnim.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 0f },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        xAnim.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = 250f },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         translate.X.SetKeyFrameAnimation(xAnim);
 
         var scene3D = new Scene3D
         {
             RenderWidth = { Value = 1280f },
             RenderHeight = { Value = 720f },
-            Transform = { Value = translate }
+            Transform = { Value = translate },
         };
-        var controller = new DrawableTimeController
-        {
-            OffsetPosition = { Value = MediaTime.FromSeconds(2) }
-        };
-        var group = new DrawableGroup
-        {
-            Children = { scene3D }
-        };
+        var controller = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(2) } };
+        var group = new DrawableGroup { Children = { scene3D } };
 
         var element = new Element { Length = { Value = MediaTime.FromSeconds(6) }, ZIndex = { Value = 5 } };
         element.AddObject(group);
@@ -978,7 +990,9 @@ public sealed class Scene3DToolsTests
         AgentSessionManager sessions = TestSessions.CreateManager(session);
         var queryTools = new QueryTools(sessions, new SchemaGenerator(_library), TestFonts.Manager);
 
-        ObjectBoundsMeasurementResponse result = queryTools.MeasureObjectBounds(scene3D.Id.Value.ToString(), timeSeconds: 0).Value!;
+        ObjectBoundsMeasurementResponse result = queryTools
+            .MeasureObjectBounds(scene3D.Id.Value.ToString(), timeSeconds: 0)
+            .Value!;
 
         Assert.Multiple(() =>
         {
@@ -1000,7 +1014,7 @@ public sealed class Scene3DToolsTests
         {
             Start = { Value = MediaTime.FromSeconds(4) },
             Length = { Value = MediaTime.FromSeconds(6) },
-            ZIndex = { Value = 10 }
+            ZIndex = { Value = 10 },
         };
         sceneElement.AddObject(scene3D);
         ((PortalObject)sceneElement.Objects[0]).Count.Value = 1;
@@ -1009,7 +1023,7 @@ public sealed class Scene3DToolsTests
         {
             Start = { Value = MediaTime.FromSeconds(6) },
             Length = { Value = MediaTime.FromSeconds(4) },
-            ZIndex = { Value = 11 }
+            ZIndex = { Value = 11 },
         };
         relayElement.AddObject(new PortalObject { Count = { Value = 1 } });
 
@@ -1018,7 +1032,7 @@ public sealed class Scene3DToolsTests
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(10) },
-            ZIndex = { Value = 12 }
+            ZIndex = { Value = 12 },
         };
         cubeElement.AddObject(cube);
 
@@ -1047,11 +1061,7 @@ public sealed class Scene3DToolsTests
         scene.Duration.Value = MediaTime.FromSeconds(8);
 
         var outgoingCube = new Cube3D { Name = { Value = "Outgoing cube" } };
-        var outgoingScene = new Scene3D
-        {
-            Objects = { outgoingCube },
-            Lights = { new DirectionalLight3D() }
-        };
+        var outgoingScene = new Scene3D { Objects = { outgoingCube }, Lights = { new DirectionalLight3D() } };
         var outgoingElement = new Element
         {
             Start = { Value = MediaTime.Zero },
@@ -1062,18 +1072,14 @@ public sealed class Scene3DToolsTests
                 Value = new PushTransition
                 {
                     Direction = { Value = ClipTransitionDirection.LeftToRight },
-                    Duration = { Value = MediaTime.FromSeconds(1) }
-                }
-            }
+                    Duration = { Value = MediaTime.FromSeconds(1) },
+                },
+            },
         };
         outgoingElement.AddObject(outgoingScene);
 
         var incomingCube = new Cube3D { Name = { Value = "Incoming cube" } };
-        var incomingScene = new Scene3D
-        {
-            Objects = { incomingCube },
-            Lights = { new DirectionalLight3D() }
-        };
+        var incomingScene = new Scene3D { Objects = { incomingCube }, Lights = { new DirectionalLight3D() } };
         var incomingElement = new Element
         {
             Start = { Value = MediaTime.FromSeconds(4) },
@@ -1084,9 +1090,9 @@ public sealed class Scene3DToolsTests
                 Value = new PushTransition
                 {
                     Direction = { Value = ClipTransitionDirection.LeftToRight },
-                    Duration = { Value = MediaTime.FromSeconds(1) }
-                }
-            }
+                    Duration = { Value = MediaTime.FromSeconds(1) },
+                },
+            },
         };
         incomingElement.AddObject(incomingScene);
 
@@ -1100,8 +1106,12 @@ public sealed class Scene3DToolsTests
         // Transition spans 3..5s, so t=4s is progress=0.5 in a 1920px-wide scene:
         // outgoing shifts +960px, incoming shifts -960px.
         ReadScene3DResponse response = tools.ReadScene3D(timeSeconds: 4).Value!;
-        Scene3DStructureSummary outgoingSummary = response.Scenes.Single(s => s.Scene3DId == outgoingScene.Id.Value.ToString());
-        Scene3DStructureSummary incomingSummary = response.Scenes.Single(s => s.Scene3DId == incomingScene.Id.Value.ToString());
+        Scene3DStructureSummary outgoingSummary = response.Scenes.Single(s =>
+            s.Scene3DId == outgoingScene.Id.Value.ToString()
+        );
+        Scene3DStructureSummary incomingSummary = response.Scenes.Single(s =>
+            s.Scene3DId == incomingScene.Id.Value.ToString()
+        );
         Object3DBoundsMeasurement outgoingBounds = outgoingSummary.Objects.Single().Bounds!;
         Object3DBoundsMeasurement incomingBounds = incomingSummary.Objects.Single().Bounds!;
 
@@ -1111,10 +1121,12 @@ public sealed class Scene3DToolsTests
             Assert.That(incomingSummary.IsActiveAtTime, Is.True);
             Assert.That(
                 outgoingBounds.ProjectedSceneBounds!.Left - outgoingBounds.ProjectedViewportBounds!.Left,
-                Is.EqualTo(960d).Within(1d));
+                Is.EqualTo(960d).Within(1d)
+            );
             Assert.That(
                 incomingBounds.ProjectedSceneBounds!.Left - incomingBounds.ProjectedViewportBounds!.Left,
-                Is.EqualTo(-960d).Within(1d));
+                Is.EqualTo(-960d).Within(1d)
+            );
         });
     }
 
@@ -1123,7 +1135,11 @@ public sealed class Scene3DToolsTests
     {
         Scene scene = TestWorkspace.CreateScene("scene3d-abs-time-overflow");
         scene.Start.Value = MediaTime.FromSeconds(10);
-        var element = new Element { Start = { Value = MediaTime.FromSeconds(10) }, Length = { Value = MediaTime.FromSeconds(4) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(10) },
+            Length = { Value = MediaTime.FromSeconds(4) },
+        };
         element.AddObject(new Scene3D());
         scene.Children.Add(element);
 
@@ -1135,7 +1151,9 @@ public sealed class Scene3DToolsTests
         // Fits in MediaTime on its own, but overflows when added to scene.Start (10s).
         double nearMaxSeconds = (long.MaxValue / MediaTime.FlicksPerSecond) - 2d;
         ToolResult<ReadScene3DResponse> readResult = tools3D.ReadScene3D(timeSeconds: nearMaxSeconds);
-        ToolResult<ObjectBoundsMeasurementResponse> measureResult = queryTools.MeasureObjectBounds(timeSeconds: nearMaxSeconds);
+        ToolResult<ObjectBoundsMeasurementResponse> measureResult = queryTools.MeasureObjectBounds(
+            timeSeconds: nearMaxSeconds
+        );
 
         Assert.Multiple(() =>
         {
@@ -1154,9 +1172,12 @@ public sealed class Scene3DToolsTests
         float[] vertices = [0, 0, 0, 1, 0, 0, 0, 1, 0];
         byte[] buffer = vertices.SelectMany(BitConverter.GetBytes).ToArray();
         string modelPath = Path.Combine(directory, "nested.gltf");
-        File.WriteAllText(modelPath, """
+        File.WriteAllText(
+            modelPath,
+            """
             {"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"name":"Parent","translation":[1,0,0],"children":[1]},{"name":"Child","mesh":0,"translation":[0,2,0]}],"meshes":[{"name":"Part","primitives":[{"attributes":{"POSITION":0},"mode":4}]}],"buffers":[{"uri":"data:application/octet-stream;base64,__BUFFER__","byteLength":36}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36,"target":34962}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}]}
-            """.Replace("__BUFFER__", Convert.ToBase64String(buffer)));
+            """.Replace("__BUFFER__", Convert.ToBase64String(buffer))
+        );
         var modelSource = new ModelSource();
         modelSource.ReadFrom(new Uri(modelPath));
         var model = new Model3D
@@ -1166,11 +1187,7 @@ public sealed class Scene3DToolsTests
             Scale = { Value = Vector3.One },
         };
         model.SourceChanged();
-        var scene3D = new Scene3D
-        {
-            Objects = { model },
-            Lights = { new DirectionalLight3D() },
-        };
+        var scene3D = new Scene3D { Objects = { model }, Lights = { new DirectionalLight3D() } };
         var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
         element.AddObject(scene3D);
         scene.Children.Add(element);

@@ -29,6 +29,7 @@ public partial class NodeGraphView : UserControl
     private bool _rangeSelectionPressed;
     private readonly List<(GraphNodeView GraphNode, bool IsSelectedOriginal)> _rangeSelection = [];
     private bool _matrixUpdating;
+
     // While the canvas takes in what a graph has, which appears as it is; what is added afterwards fades in.
     private bool _populating;
     private FAMenuFlyout? _portDropMenu;
@@ -38,11 +39,12 @@ public partial class NodeGraphView : UserControl
     internal FAMenuFlyout? PortDropMenu => _portDropMenu;
 
     public NodeGraphView()
-        : this(NativeScrollInput.UsesGestureAxes)
-    {
-    }
+        : this(NativeScrollInput.UsesGestureAxes) { }
 
-    internal NodeGraphView(Func<PointerWheelEventArgs, bool> usesGestureAxes, Func<TopLevel, IDisposable?>? attachNativeInput = null)
+    internal NodeGraphView(
+        Func<PointerWheelEventArgs, bool> usesGestureAxes,
+        Func<TopLevel, IDisposable?>? attachNativeInput = null
+    )
     {
         _usesGestureAxes = usesGestureAxes;
         NativeScrollInput.AttachWhileShown(this, attachNativeInput);
@@ -76,17 +78,21 @@ public partial class NodeGraphView : UserControl
         zoomBorder.EnableKeyboardNavigation = !ContextCommandInput.IsFromTextInput(e);
     }
 
-    private void OnDeleteKeyDown(object? sender, KeyEventArgs e)
-        => AppHelper.GetContextCommandManager?.Invoke()?.HandleKeyDown(NodeGraphTabExtension.Instance, this, e);
+    private void OnDeleteKeyDown(object? sender, KeyEventArgs e) =>
+        AppHelper.GetContextCommandManager?.Invoke()?.HandleKeyDown(NodeGraphTabExtension.Instance, this, e);
 
     internal bool DeleteSelectedNodes(object? source)
     {
-        if (DataContext is not NodeGraphViewModel model) return false;
+        if (DataContext is not NodeGraphViewModel model)
+            return false;
 
         GraphNodeViewModel[] nodes = [.. model.Nodes.Where(node => node.IsSelected.Value)];
-        if (nodes.Length == 0 && source is Visual visual
-            && visual.FindAncestorOfType<GraphNodeView>(includeSelf: true) is
-            { IsHeaderFocused: true, DataContext: GraphNodeViewModel focusedNode })
+        if (
+            nodes.Length == 0
+            && source is Visual visual
+            && visual.FindAncestorOfType<GraphNodeView>(includeSelf: true)
+                is { IsHeaderFocused: true, DataContext: GraphNodeViewModel focusedNode }
+        )
         {
             nodes = [focusedNode];
         }
@@ -111,11 +117,11 @@ public partial class NodeGraphView : UserControl
     }
 
     // A script too long for its field scrolls there, as it does with a mouse wheel.
-    private static bool IsInScrollingTextBox(object? source)
-        => source is Visual visual
-           && visual.FindAncestorOfType<TextBox>(includeSelf: true) is { } box
-           && box.FindDescendantOfType<ScrollViewer>() is { } scroll
-           && (scroll.ScrollBarMaximum.X > 0 || scroll.ScrollBarMaximum.Y > 0);
+    private static bool IsInScrollingTextBox(object? source) =>
+        source is Visual visual
+        && visual.FindAncestorOfType<TextBox>(includeSelf: true) is { } box
+        && box.FindDescendantOfType<ScrollViewer>() is { } scroll
+        && (scroll.ScrollBarMaximum.X > 0 || scroll.ScrollBarMaximum.Y > 0);
 
     private void OnGraphMagnify(object? sender, PointerDeltaEventArgs e)
     {
@@ -129,9 +135,11 @@ public partial class NodeGraphView : UserControl
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
-        if (DataContext is NodeGraphViewModel { CanEdit.Value: true } viewModel
+        if (
+            DataContext is NodeGraphViewModel { CanEdit.Value: true } viewModel
             && e.DataTransfer.TryGetValue(BeutlDataFormats.GraphNode) is { } typeName
-            && TypeFormat.ToType(typeName) is { } item)
+            && TypeFormat.ToType(typeName) is { } item
+        )
         {
             string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
             viewModel.AddNodeUnderPointer(item, e.GetPosition(canvas), libraryItemId);
@@ -140,7 +148,10 @@ public partial class NodeGraphView : UserControl
 
     private void OnDragEnter(object? sender, DragEventArgs e)
     {
-        if (e.DataTransfer.Contains(BeutlDataFormats.GraphNode) && DataContext is NodeGraphViewModel { CanEdit.Value: true })
+        if (
+            e.DataTransfer.Contains(BeutlDataFormats.GraphNode)
+            && DataContext is NodeGraphViewModel { CanEdit.Value: true }
+        )
         {
             e.DragEffects = DragDropEffects.Copy;
         }
@@ -249,8 +260,7 @@ public partial class NodeGraphView : UserControl
         }
         else if (point.Properties.IsLeftButtonPressed)
         {
-            if (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta
-                && e.Source is ZoomBorder)
+            if (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta && e.Source is ZoomBorder)
             {
                 zoomBorder.Focus();
                 _rangeSelectionPressed = true;
@@ -265,12 +275,15 @@ public partial class NodeGraphView : UserControl
         if (Interlocked.Exchange(ref _addNodeMenuRefreshQueued, 1) != 0)
             return;
 
-        Dispatcher.UIThread.Post(() =>
-        {
-            Volatile.Write(ref _addNodeMenuRefreshQueued, 0);
-            if (this.IsAttachedToVisualTree())
-                RebuildAddNodeMenu();
-        }, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                Volatile.Write(ref _addNodeMenuRefreshQueued, 0);
+                if (this.IsAttachedToVisualTree())
+                    RebuildAddNodeMenu();
+            },
+            DispatcherPriority.Background
+        );
     }
 
     private void CanvasMenuOpening(object? sender, EventArgs e) => RebuildAddNodeMenu();
@@ -297,15 +310,18 @@ public partial class NodeGraphView : UserControl
 
         Control? CreateNodeItem(GraphNodeRegistry.RegistryItem item)
         {
-            if (!isAvailable(item.Type)) return null;
+            if (!isAvailable(item.Type))
+                return null;
             var menuItem = new FAMenuFlyoutItem { Text = item.DisplayName, DataContext = item };
             menuItem.Click += AddNodeClick;
             return menuItem;
         }
     }
 
-    private static Control? CreateMenuItem(GraphNodeRegistry.BaseRegistryItem item,
-        Func<GraphNodeRegistry.RegistryItem, Control?> createNodeItem)
+    private static Control? CreateMenuItem(
+        GraphNodeRegistry.BaseRegistryItem item,
+        Func<GraphNodeRegistry.RegistryItem, Control?> createNodeItem
+    )
     {
         if (item is GraphNodeRegistry.GroupableRegistryItem group)
         {
@@ -323,11 +339,13 @@ public partial class NodeGraphView : UserControl
 
     internal void ShowCompatibleNodeMenu(NodePortViewModel source, Point canvasPoint)
     {
-        if (DataContext is not NodeGraphViewModel viewModel
+        if (
+            DataContext is not NodeGraphViewModel viewModel
             || source.GraphNodeViewModel.NodeGraphViewModel != viewModel
             || source.Model is not { } sourcePort
             || canvas.TranslatePoint(canvasPoint, zoomBorder) is not { } viewportPoint
-            || !new Rect(zoomBorder.Bounds.Size).Contains(viewportPoint))
+            || !new Rect(zoomBorder.Bounds.Size).Contains(viewportPoint)
+        )
             return;
 
         _portDropMenu?.Hide();
@@ -338,15 +356,19 @@ public partial class NodeGraphView : UserControl
         var items = new List<Control>();
         foreach (GraphNodeRegistry.BaseRegistryItem registry in registered)
         {
-            if (CreateMenuItem(registry, CreateCandidateItem) is { } item) items.Add(item);
+            if (CreateMenuItem(registry, CreateCandidateItem) is { } item)
+                items.Add(item);
         }
-        if (items.Count == 0) return;
+        if (items.Count == 0)
+            return;
 
         menu = new FAMenuFlyout { Placement = PlacementMode.Pointer };
-        foreach (var item in items) menu.Items.Add(item);
+        foreach (var item in items)
+            menu.Items.Add(item);
         menu.Closed += (_, _) =>
         {
-            if (ReferenceEquals(_portDropMenu, menu)) _portDropMenu = null;
+            if (ReferenceEquals(_portDropMenu, menu))
+                _portDropMenu = null;
         };
         _portDropMenu = menu;
         menu.ShowAt(canvas, true);
@@ -392,8 +414,10 @@ public partial class NodeGraphView : UserControl
 
     private void AddNodeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is NodeGraphViewModel viewModel
-            && sender is FAMenuFlyoutItem { DataContext: GraphNodeRegistry.RegistryItem item })
+        if (
+            DataContext is NodeGraphViewModel viewModel
+            && sender is FAMenuFlyoutItem { DataContext: GraphNodeRegistry.RegistryItem item }
+        )
         {
             viewModel.AddNodePort(item.Type, _rightClickedPosition);
         }
@@ -430,9 +454,12 @@ public partial class NodeGraphView : UserControl
             [!Line.EndPointProperty] = connVM.OutputPortPosition.ToBinding(),
             [!ConnectionLine.InputPortProperty] = connVM.InputPortVM.ToBinding(),
             [!ConnectionLine.OutputPortProperty] = connVM.OutputPortVM.ToBinding(),
-            [!IsVisibleProperty] = connVM.InputPortVM.CombineLatest(connVM.OutputPortVM, (input, output) =>
-                (input != null || connVM.FallbackInput != null) && (output != null || connVM.FallbackOutput != null)).ToBinding(),
-            ConnectionViewModel = connVM
+            [!IsVisibleProperty] = connVM
+                .InputPortVM.CombineLatest(connVM.OutputPortVM, (input, output) =>
+                    (input != null || connVM.FallbackInput != null) && (output != null || connVM.FallbackOutput != null)
+                )
+                .ToBinding(),
+            ConnectionViewModel = connVM,
         };
         if (connVM.HasFallback)
         {
@@ -458,9 +485,15 @@ public partial class NodeGraphView : UserControl
     {
         foreach (Control child in canvas.Children)
         {
-            if (child is GraphNodeView { DataContext: GraphNodeViewModel nodeVM, Opacity: < 1 }
-                && (nodeVM == connVM.InputPortVM.Value?.GraphNodeViewModel || nodeVM.GraphNode == connVM.FallbackInput
-                    || nodeVM == connVM.OutputPortVM.Value?.GraphNodeViewModel || nodeVM.GraphNode == connVM.FallbackOutput))
+            if (
+                child is GraphNodeView { DataContext: GraphNodeViewModel nodeVM, Opacity: < 1 }
+                && (
+                    nodeVM == connVM.InputPortVM.Value?.GraphNodeViewModel
+                    || nodeVM.GraphNode == connVM.FallbackInput
+                    || nodeVM == connVM.OutputPortVM.Value?.GraphNodeViewModel
+                    || nodeVM.GraphNode == connVM.FallbackOutput
+                )
+            )
             {
                 return true;
             }
@@ -475,13 +508,17 @@ public partial class NodeGraphView : UserControl
         {
             if (child is GraphNodeView { DataContext: GraphNodeViewModel nodeVM } nodeView)
             {
-                bool hasInput = nodeVM == connVM.InputPortVM.Value?.GraphNodeViewModel || nodeVM.GraphNode == connVM.FallbackInput;
-                bool hasOutput = nodeVM == connVM.OutputPortVM.Value?.GraphNodeViewModel || nodeVM.GraphNode == connVM.FallbackOutput;
+                bool hasInput =
+                    nodeVM == connVM.InputPortVM.Value?.GraphNodeViewModel || nodeVM.GraphNode == connVM.FallbackInput;
+                bool hasOutput =
+                    nodeVM == connVM.OutputPortVM.Value?.GraphNodeViewModel
+                    || nodeVM.GraphNode == connVM.FallbackOutput;
 
                 if (hasInput || hasOutput)
                 {
                     nodeView.UpdateNodePortPosition();
-                    if (hasInput && hasOutput) break;
+                    if (hasInput && hasOutput)
+                        break;
                 }
             }
         }
@@ -510,7 +547,8 @@ public partial class NodeGraphView : UserControl
                 {
                     RemoveCanvasChildren<GraphNodeView>();
                     PopulateUntilIdle();
-                })
+                }
+            )
             .DisposeWith(_disposables);
 
         obj.AllConnections.ForEachItem(
@@ -539,13 +577,12 @@ public partial class NodeGraphView : UserControl
                 {
                     RemoveCanvasChildren<ConnectionLine>();
                     PopulateUntilIdle();
-                })
+                }
+            )
             .DisposeWith(_disposables);
         _populating = false;
 
-        obj.Matrix.Where(_ => !_matrixUpdating)
-            .Subscribe(m => zoomBorder.SetMatrix(m, true))
-            .DisposeWith(_disposables);
+        obj.Matrix.Where(_ => !_matrixUpdating).Subscribe(m => zoomBorder.SetMatrix(m, true)).DisposeWith(_disposables);
         obj.PendingReveal.Where(target => target is not null)
             .Subscribe(_ => Dispatcher.UIThread.Post(RevealPendingNode, DispatcherPriority.Loaded))
             .DisposeWith(_disposables);
@@ -553,9 +590,13 @@ public partial class NodeGraphView : UserControl
 
     private void RevealPendingNode()
     {
-        if (DataContext is not NodeGraphViewModel { PendingReveal.Value: { } target } graph
-            || !this.IsAttachedToVisualTree() || !IsEffectivelyVisible
-            || zoomBorder.Bounds.Width <= 0 || zoomBorder.Bounds.Height <= 0)
+        if (
+            DataContext is not NodeGraphViewModel { PendingReveal.Value: { } target } graph
+            || !this.IsAttachedToVisualTree()
+            || !IsEffectivelyVisible
+            || zoomBorder.Bounds.Width <= 0
+            || zoomBorder.Bounds.Height <= 0
+        )
             return;
 
         if (!graph.Nodes.Contains(target))
@@ -565,8 +606,13 @@ public partial class NodeGraphView : UserControl
         }
 
         var view = canvas.Children.OfType<GraphNodeView>().FirstOrDefault(node => node.DataContext == target);
-        if (view is null || view.Bounds.Width <= 0 || view.Bounds.Height <= 0
-            || view.TranslatePoint(new Point(view.Bounds.Width / 2, view.Bounds.Height / 2), zoomBorder) is not { } center)
+        if (
+            view is null
+            || view.Bounds.Width <= 0
+            || view.Bounds.Height <= 0
+            || view.TranslatePoint(new Point(view.Bounds.Width / 2, view.Bounds.Height / 2), zoomBorder)
+                is not { } center
+        )
             return;
 
         graph.PendingReveal.Value = null;

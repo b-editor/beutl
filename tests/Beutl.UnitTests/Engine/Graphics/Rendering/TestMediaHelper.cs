@@ -37,7 +37,8 @@ internal static class TestMediaHelper
     public static string CreateTestVideoFile(int width, int height, Rational frameRate, int frameCount)
     {
         // Encode parameters in the file name so the test decoder can read them
-        var fileName = $"test-video-{width}x{height}@{frameRate.Numerator}_{frameRate.Denominator}f{frameCount}.testvideo";
+        var fileName =
+            $"test-video-{width}x{height}@{frameRate.Numerator}_{frameRate.Denominator}f{frameCount}.testvideo";
         var filePath = Path.Combine(Path.GetTempPath(), fileName);
 
         if (!File.Exists(filePath))
@@ -55,7 +56,8 @@ internal static class TestMediaHelper
         var match = System.Text.RegularExpressions.Regex.Match(
             fileName,
             @"test-video-(\d+)x(\d+)@(\d+)_(\d+)f(\d+)",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+        );
 
         if (!match.Success)
             throw new FormatException($"Invalid test video path: {path}");
@@ -90,7 +92,8 @@ internal static class TestMediaHelper
         var match = System.Text.RegularExpressions.Regex.Match(
             fileName,
             @"test-audio-(\d+)_(\d+)_(\d+)",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+        );
         if (!match.Success)
             throw new FormatException($"Invalid test audio path: {path}");
 
@@ -144,16 +147,8 @@ internal sealed class TestMediaReader : MediaReader
     {
         _frameSize = frameSize;
         _frameCount = frameCount;
-        _videoInfo = new VideoStreamInfo(
-            "test",
-            frameCount,
-            frameSize,
-            frameRate);
-        _audioInfo = new AudioStreamInfo(
-            "test",
-            Rational.Zero,
-            44100,
-            2);
+        _videoInfo = new VideoStreamInfo("test", frameCount, frameSize, frameRate);
+        _audioInfo = new AudioStreamInfo("test", Rational.Zero, 44100, 2);
     }
 
     public override VideoStreamInfo VideoInfo => _videoInfo;
@@ -201,7 +196,8 @@ internal sealed class TestAudioReader : MediaReader
             "test",
             new Rational(duration.Flicks, MediaTime.FlicksPerSecond),
             sampleRate,
-            channels);
+            channels
+        );
     }
 
     public override VideoStreamInfo VideoInfo => _videoInfo;

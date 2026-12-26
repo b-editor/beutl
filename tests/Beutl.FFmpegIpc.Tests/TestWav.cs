@@ -27,8 +27,8 @@ internal static class TestWav
     }
 
     /// <summary>The value of sample <paramref name="index"/> of <see cref="WriteSinePcmWav"/>, as FFmpeg decodes it to float.</summary>
-    public static float SineSample(int index, int sampleRate)
-        => (short)Math.Round(Math.Sin(2 * Math.PI * 440 * index / sampleRate) * 12000) / 32768f;
+    public static float SineSample(int index, int sampleRate) =>
+        (short)Math.Round(Math.Sin(2 * Math.PI * 440 * index / sampleRate) * 12000) / 32768f;
 
     // A 440 Hz tone, mono 16-bit, that FFmpeg decodes without loss.
     public static void WriteSinePcmWav(string path, int sampleRate, int sampleCount)

@@ -21,7 +21,10 @@ internal sealed class EncodingHandler
 
             // 共有メモリ作成 (ダブルバッファリング)
             long videoBufferSize = (long)request.SourceWidth * request.SourceHeight * 8 + 64;
-            var layout = new AudioChannelLayout(request.ProviderChannelCount, (AudioSpeakers)request.ProviderSpeakerMask);
+            var layout = new AudioChannelLayout(
+                request.ProviderChannelCount,
+                (AudioSpeakers)request.ProviderSpeakerMask
+            );
             long audioBufferSize = GetAudioBufferSize(request);
 
             (string videoShmName0, string videoShmName1, string audioShmName0, string audioShmName1) =
@@ -36,16 +39,21 @@ internal sealed class EncodingHandler
             SharedMemoryBuffer[] audioBuffers = [audioBuffer0, audioBuffer1];
 
             // 共有メモリ作成完了後にACK送信（名前とサイズを含む）
-            await connection.SendAsync(IpcMessage.Create(msg.Id, MessageType.StartEncodeAck,
-                new EncodeStartAckMessage
-                {
-                    VideoSharedMemoryName = videoShmName0,
-                    AudioSharedMemoryName = audioShmName0,
-                    VideoBufferSize = videoBufferSize,
-                    AudioBufferSize = audioBufferSize,
-                    VideoSharedMemoryName2 = videoShmName1,
-                    AudioSharedMemoryName2 = audioShmName1,
-                }));
+            await connection.SendAsync(
+                IpcMessage.Create(
+                    msg.Id,
+                    MessageType.StartEncodeAck,
+                    new EncodeStartAckMessage
+                    {
+                        VideoSharedMemoryName = videoShmName0,
+                        AudioSharedMemoryName = audioShmName0,
+                        VideoBufferSize = videoBufferSize,
+                        AudioBufferSize = audioBufferSize,
+                        VideoSharedMemoryName2 = videoShmName1,
+                        AudioSharedMemoryName2 = audioShmName1,
+                    }
+                )
+            );
 
             // Enable multiplexed receive on this dedicated encode connection so IpcFrameProvider's video prefetch
             // never blocks IpcSampleProvider's audio sample requests (and CancelEncode still cancels cleanly).
@@ -53,7 +61,10 @@ internal sealed class EncodingHandler
             connection.StopReceiveLoopOnShutdown = true;
             connection.CancelEncodeHandler = () =>
             {
-                try { encodeCts.Cancel(); }
+                try
+                {
+                    encodeCts.Cancel();
+                }
                 catch (ObjectDisposedException) { }
             };
             if (!connection.IsMultiplexed)
@@ -66,11 +77,21 @@ internal sealed class EncodingHandler
             // surfacing as an UnobservedTaskException.
             try
             {
-                using var frameProvider = new IpcFrameProvider(connection, videoBuffers,
-                    request.FrameCount, new Rational(request.FrameRateNum, request.FrameRateDen),
-                    request.SourceWidth, request.SourceHeight);
-                using var sampleProvider = new IpcSampleProvider(connection, audioBuffers,
-                    request.SampleCount, request.ProviderSampleRate, layout);
+                using var frameProvider = new IpcFrameProvider(
+                    connection,
+                    videoBuffers,
+                    request.FrameCount,
+                    new Rational(request.FrameRateNum, request.FrameRateDen),
+                    request.SourceWidth,
+                    request.SourceHeight
+                );
+                using var sampleProvider = new IpcSampleProvider(
+                    connection,
+                    audioBuffers,
+                    request.SampleCount,
+                    request.ProviderSampleRate,
+                    layout
+                );
 
                 await controller.Encode(frameProvider, sampleProvider, encodeCts.Token);
             }
@@ -79,7 +100,9 @@ internal sealed class EncodingHandler
                 connection.CancelEncodeHandler = null;
             }
 
-            return IpcMessage.Create(msg.Id, MessageType.EncodeComplete,
+            return IpcMessage.Create(
+                msg.Id,
+                MessageType.EncodeComplete,
                 new EncodeCompleteMessage
                 {
                     Success = true,
@@ -95,41 +118,52 @@ internal sealed class EncodingHandler
                     ColorRange = controller.ColorRangeName,
                     AudioCodecName = controller.AudioCodecName,
                     AudioBitrate = controller.AudioBitrate,
-                });
+                }
+            );
         }
         catch (OperationCanceledException)
         {
-            return IpcMessage.Create(msg.Id, MessageType.EncodeComplete,
-                new EncodeCompleteMessage { Success = false, Error = "Cancelled" });
+            return IpcMessage.Create(
+                msg.Id,
+                MessageType.EncodeComplete,
+                new EncodeCompleteMessage { Success = false, Error = "Cancelled" }
+            );
         }
         catch (Exception ex)
         {
             WorkerLog.Error("Encoding failed", ex);
-            return IpcMessage.Create(msg.Id, MessageType.EncodeComplete,
+            return IpcMessage.Create(
+                msg.Id,
+                MessageType.EncodeComplete,
                 new EncodeCompleteMessage
                 {
                     Success = false,
                     Error = ex.Message,
                     FFmpegErrorCode = FFmpegErrorCodeExtractor.TryGetFFmpegErrorCode(ex),
-                });
+                }
+            );
         }
     }
 
-    internal static long GetAudioBufferSize(EncodeStartRequest request)
-        => checked(request.ProviderSampleRate * request.ProviderChannelCount * sizeof(float) + 64);
+    internal static long GetAudioBufferSize(EncodeStartRequest request) =>
+        checked(request.ProviderSampleRate * request.ProviderChannelCount * sizeof(float) + 64);
 
     // The host names the buffers so that it can remove them should this process die before it acknowledges. An older
     // host sends no names, and the worker names them itself.
     internal static (string Video0, string Video1, string Audio0, string Audio1) GetSharedMemoryNames(
-        EncodeStartRequest request, int messageId)
+        EncodeStartRequest request,
+        int messageId
+    )
     {
-        if (request is
+        if (
+            request is
             {
                 VideoSharedMemoryName: { Length: > 0 } video0,
                 VideoSharedMemoryName2: { Length: > 0 } video1,
                 AudioSharedMemoryName: { Length: > 0 } audio0,
                 AudioSharedMemoryName2: { Length: > 0 } audio1,
-            })
+            }
+        )
         {
             return (video0, video1, audio0, audio1);
         }
@@ -184,16 +218,17 @@ internal sealed class EncodingHandler
 
     private static CodecRecord ToCodecRecord(string codecName)
     {
-        return codecName == "Default"
-            ? CodecRecord.Default
-            : new CodecRecord(codecName, codecName);
+        return codecName == "Default" ? CodecRecord.Default : new CodecRecord(codecName, codecName);
     }
 
     // StartEncode is handled sequentially, so this runs only after an encode has ended. A CancelEncode sent
     // during an encode is read by IpcConnection.SendAndReceiveAsync in place of a frame or sample reply.
     public IpcMessage HandleCancel(IpcMessage msg)
     {
-        return IpcMessage.Create(msg.Id, MessageType.EncodeComplete,
-            new EncodeCompleteMessage { Success = false, Error = "Cancelled" });
+        return IpcMessage.Create(
+            msg.Id,
+            MessageType.EncodeComplete,
+            new EncodeCompleteMessage { Success = false, Error = "Cancelled" }
+        );
     }
 }

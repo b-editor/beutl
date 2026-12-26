@@ -11,20 +11,22 @@ internal static class RecoveredElementJsonScanner
 {
     private static readonly Regex s_idPattern = new(
         "\"Id\"\\s*:\\s*\"(?<id>[0-9a-fA-F-]{36})\"",
-        RegexOptions.CultureInvariant);
+        RegexOptions.CultureInvariant
+    );
     private static readonly Regex s_typePattern = new(
         "\"\\$type\"\\s*:\\s*(?<type>\"(?:\\\\.|[^\"\\\\])*\")",
-        RegexOptions.CultureInvariant);
+        RegexOptions.CultureInvariant
+    );
 
     public static bool TryGetSerializedId(JsonObject? json, out Guid id)
     {
         id = Guid.Empty;
         return json is not null
-               && json.TryGetPropertyValue(nameof(CoreObject.Id), out JsonNode? idNode)
-               && idNode is JsonValue idValue
-               && idValue.TryGetValue(out string? idText)
-               && Guid.TryParse(idText, out id)
-               && id != Guid.Empty;
+            && json.TryGetPropertyValue(nameof(CoreObject.Id), out JsonNode? idNode)
+            && idNode is JsonValue idValue
+            && idValue.TryGetValue(out string? idText)
+            && Guid.TryParse(idText, out id)
+            && id != Guid.Empty;
     }
 
     public static JsonObject? TryParseTopLevelObject(string rawText)
@@ -42,22 +44,17 @@ internal static class RecoveredElementJsonScanner
     public static string DecodeRecoveryMetadata(byte[] rawBytes)
     {
         ReadOnlySpan<byte> bytes = rawBytes;
-        if (bytes.Length >= 4
-            && bytes[0] == 0xff && bytes[1] == 0xfe
-            && bytes[2] == 0x00 && bytes[3] == 0x00)
+        if (bytes.Length >= 4 && bytes[0] == 0xff && bytes[1] == 0xfe && bytes[2] == 0x00 && bytes[3] == 0x00)
         {
             return Encoding.UTF32.GetString(bytes[4..]);
         }
 
-        if (bytes.Length >= 4
-            && bytes[0] == 0x00 && bytes[1] == 0x00
-            && bytes[2] == 0xfe && bytes[3] == 0xff)
+        if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xfe && bytes[3] == 0xff)
         {
             return new UTF32Encoding(bigEndian: true, byteOrderMark: true).GetString(bytes[4..]);
         }
 
-        if (bytes.Length >= 3
-            && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf)
+        if (bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf)
         {
             return Encoding.UTF8.GetString(bytes[3..]);
         }
@@ -75,10 +72,7 @@ internal static class RecoveredElementJsonScanner
         return Encoding.UTF8.GetString(bytes);
     }
 
-    public static string? TryGetTopLevelTypeName(
-        ReadOnlySpan<byte> rawBytes,
-        string rawText,
-        JsonObject? root)
+    public static string? TryGetTopLevelTypeName(ReadOnlySpan<byte> rawBytes, string rawText, JsonObject? root)
     {
         if (root?.TryGetDiscriminator(out string? parsedTypeName) == true)
         {
@@ -106,11 +100,7 @@ internal static class RecoveredElementJsonScanner
         }
     }
 
-    public static bool TryGetTopLevelId(
-        ReadOnlySpan<byte> rawBytes,
-        string rawText,
-        JsonObject? root,
-        out Guid id)
+    public static bool TryGetTopLevelId(ReadOnlySpan<byte> rawBytes, string rawText, JsonObject? root, out Guid id)
     {
         if (TryGetSerializedId(root, out Guid parsedId))
         {
@@ -118,9 +108,11 @@ internal static class RecoveredElementJsonScanner
             return true;
         }
 
-        if (TryGetTopLevelStringProperty(rawBytes, nameof(CoreObject.Id), out string? scannedId)
+        if (
+            TryGetTopLevelStringProperty(rawBytes, nameof(CoreObject.Id), out string? scannedId)
             && Guid.TryParse(scannedId, out Guid scannedGuid)
-            && scannedGuid != Guid.Empty)
+            && scannedGuid != Guid.Empty
+        )
         {
             id = scannedGuid;
             return true;
@@ -130,9 +122,11 @@ internal static class RecoveredElementJsonScanner
         // with live objects, so anything else falls through to the deterministic filename Guid.
         MatchCollection matches = s_idPattern.Matches(rawText);
         Match? topLevelMatch = FindTopLevelMatch(rawText, matches);
-        if (topLevelMatch != null
+        if (
+            topLevelMatch != null
             && Guid.TryParse(topLevelMatch.Groups["id"].Value, out Guid topLevelId)
-            && topLevelId != Guid.Empty)
+            && topLevelId != Guid.Empty
+        )
         {
             id = topLevelId;
             return true;
@@ -145,13 +139,11 @@ internal static class RecoveredElementJsonScanner
     private static bool TryGetTopLevelStringProperty(
         ReadOnlySpan<byte> rawBytes,
         string propertyName,
-        out string? value)
+        out string? value
+    )
     {
         value = null;
-        if (rawBytes.Length >= 3
-            && rawBytes[0] == 0xef
-            && rawBytes[1] == 0xbb
-            && rawBytes[2] == 0xbf)
+        if (rawBytes.Length >= 3 && rawBytes[0] == 0xef && rawBytes[1] == 0xbb && rawBytes[2] == 0xbf)
         {
             rawBytes = rawBytes[3..];
         }
@@ -167,9 +159,11 @@ internal static class RecoveredElementJsonScanner
             int propertyDepth = reader.CurrentDepth + 1;
             while (reader.Read())
             {
-                if (reader.TokenType == JsonTokenType.PropertyName
+                if (
+                    reader.TokenType == JsonTokenType.PropertyName
                     && reader.CurrentDepth == propertyDepth
-                    && reader.ValueTextEquals(propertyName))
+                    && reader.ValueTextEquals(propertyName)
+                )
                 {
                     if (reader.Read() && reader.TokenType == JsonTokenType.String)
                     {
@@ -181,9 +175,7 @@ internal static class RecoveredElementJsonScanner
                 }
             }
         }
-        catch (JsonException)
-        {
-        }
+        catch (JsonException) { }
 
         return false;
     }
@@ -191,8 +183,7 @@ internal static class RecoveredElementJsonScanner
     private static Match? FindTopLevelMatch(string rawText, MatchCollection matches)
     {
         int rootStart = 0;
-        while (rootStart < rawText.Length
-               && (char.IsWhiteSpace(rawText[rootStart]) || rawText[rootStart] == '\uFEFF'))
+        while (rootStart < rawText.Length && (char.IsWhiteSpace(rawText[rootStart]) || rawText[rootStart] == '\uFEFF'))
         {
             rootStart++;
         }

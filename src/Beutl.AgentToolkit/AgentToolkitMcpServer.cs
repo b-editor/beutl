@@ -29,7 +29,10 @@ namespace Beutl.AgentToolkit;
 public static class AgentToolkitMcpServer
 {
     public static IServiceCollection AddAgentToolkitServer(
-        this IServiceCollection services, string profileDirectory, Guid? agentThreadId = null)
+        this IServiceCollection services,
+        string profileDirectory,
+        Guid? agentThreadId = null
+    )
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(profileDirectory);
@@ -59,7 +62,8 @@ public static class AgentToolkitMcpServer
             .AddSingleton(_ => components)
             .AddSingleton(_ => new ObjectTemplateService(
                 new SceneRenderServices(fonts, decoders, configuration.EditorConfig, configuration.ProxyStoreConfig),
-                Path.Combine(profileDirectory, "templates")))
+                Path.Combine(profileDirectory, "templates")
+            ))
             .AddSingleton(_ => TypeRegistration.CreateLibraryService())
             .AddSingleton<SchemaGenerator>()
             .AddSingleton<IOutputOperationLeaseProvider>(StandaloneOutputOperationLeaseProvider.Instance)
@@ -70,11 +74,17 @@ public static class AgentToolkitMcpServer
             .AddSingleton<AgentSessionManager>()
             .AddSingleton(_ => FeedbackClient.CreateDefault());
 
-        services.AddSingleton(provider => LiveMcpBroker.CreateForProfile(
-            profileDirectory, provider.GetService<ILoggerFactory>()?.CreateLogger<LiveMcpBroker>(), agentThreadId));
+        services.AddSingleton(provider =>
+            LiveMcpBroker.CreateForProfile(
+                profileDirectory,
+                provider.GetService<ILoggerFactory>()?.CreateLogger<LiveMcpBroker>(),
+                agentThreadId
+            )
+        );
         // File sessions leave the projects that a running Beutl has loaded to its live tools.
         services.AddSingleton<ILoadedProjectLocator>(provider => provider.GetRequiredService<LiveMcpBroker>());
-        services.AddOptions<McpServerOptions>()
+        services
+            .AddOptions<McpServerOptions>()
             .Configure<LiveMcpBroker>((options, broker) => broker.ConfigureServer(options))
             // Asked for as the server starts, as what nobody has asked for is not disposed at its end.
             .Configure<RuntimeComponentManager>(static (_, _) => { });
@@ -82,23 +92,33 @@ public static class AgentToolkitMcpServer
         // The tools of the installed packages' extensions, loaded as the server starts. They are added after the built-in
         // tools, which win a name collision, and run here without an editor; calls that name an instanceId still go to the
         // editor, which has the same tools with its editor.
-        services.AddSingleton(provider => HeadlessExtensionTools.Load(
-            profileDirectory,
-            provider.GetRequiredService<GlobalConfiguration>(),
-            provider.GetRequiredService<LibraryService>(),
-            provider.GetRequiredService<RuntimeComponentManager>(),
-            provider.GetService<ILoggerFactory>()));
-        services.AddSingleton<IExtensionCapabilitySource>(provider => provider.GetRequiredService<HeadlessExtensionTools>().Catalog);
+        services.AddSingleton(provider =>
+            HeadlessExtensionTools.Load(
+                profileDirectory,
+                provider.GetRequiredService<GlobalConfiguration>(),
+                provider.GetRequiredService<LibraryService>(),
+                provider.GetRequiredService<RuntimeComponentManager>(),
+                provider.GetService<ILoggerFactory>()
+            )
+        );
+        services.AddSingleton<IExtensionCapabilitySource>(provider =>
+            provider.GetRequiredService<HeadlessExtensionTools>().Catalog
+        );
         // open_project and the render tools name the installed package that holds the type of an object this host could not load.
-        services.AddSingleton<IInstalledExtensionPackages>(provider => provider.GetRequiredService<HeadlessExtensionTools>());
-        services.AddOptions<McpServerOptions>()
+        services.AddSingleton<IInstalledExtensionPackages>(provider =>
+            provider.GetRequiredService<HeadlessExtensionTools>()
+        );
+        services
+            .AddOptions<McpServerOptions>()
             .PostConfigure<HeadlessExtensionTools>((options, tools) => tools.Catalog.AddTo(options));
         return services;
     }
 
     // optionalSkillGroups are the optional skills to serve too (AgentToolkitOptionalGroups); none when null.
     public static IMcpServerBuilder WithAgentToolkitTools(
-        this IMcpServerBuilder builder, IReadOnlySet<string>? optionalSkillGroups = null)
+        this IMcpServerBuilder builder,
+        IReadOnlySet<string>? optionalSkillGroups = null
+    )
     {
         ArgumentNullException.ThrowIfNull(builder);
         return builder
@@ -116,21 +136,28 @@ public static class AgentToolkitMcpServer
     // Serves the bundled skills as skill:// resources: those outside an optional group, and those of optionalGroups
     // (AgentToolkitOptionalGroups); none of the optional ones when null. get_started recommends the same skills.
     public static IMcpServerBuilder WithAgentToolkitSkills(
-        this IMcpServerBuilder builder, IReadOnlySet<string>? optionalGroups = null)
+        this IMcpServerBuilder builder,
+        IReadOnlySet<string>? optionalGroups = null
+    )
     {
         ArgumentNullException.ThrowIfNull(builder);
         optionalGroups ??= AgentToolkitOptionalGroups.None;
         builder.Services.AddSingleton(new AgentToolkitServedSkills(optionalGroups));
 
 #pragma warning disable MCPEXP005 // The SDK marks its Skills extension experimental.
-        var packages = BundledAgentToolkitAssets.Load()
+        var packages = BundledAgentToolkitAssets
+            .Load()
             .Where(asset => asset.Kind == AgentToolkitAssetKind.Skill)
             .Offered(optionalGroups)
             .GroupBy(asset => asset.RelativePath.Split('/', 2)[0], StringComparer.Ordinal)
-            .Select(skill => McpServerSkillPackage.Create(
-                skill.Select(asset => McpServerSkillFile.FromText(
-                    asset.RelativePath[(skill.Key.Length + 1)..], asset.Content)),
-                new McpServerSkillPackageCreateOptions { Uri = GetSkillUri(skill.Key) }));
+            .Select(skill =>
+                McpServerSkillPackage.Create(
+                    skill.Select(asset =>
+                        McpServerSkillFile.FromText(asset.RelativePath[(skill.Key.Length + 1)..], asset.Content)
+                    ),
+                    new McpServerSkillPackageCreateOptions { Uri = GetSkillUri(skill.Key) }
+                )
+            );
 
         return builder.WithSkillPackages(packages);
 #pragma warning restore MCPEXP005
@@ -154,7 +181,9 @@ public static class AgentToolkitMcpServer
 
     // serializerOptions are those of the host's other tools, when it has its own (CreateToolSerializerOptions).
     public static IMcpServerBuilder WithSharedAgentToolkitTools(
-        this IMcpServerBuilder builder, JsonSerializerOptions? serializerOptions = null)
+        this IMcpServerBuilder builder,
+        JsonSerializerOptions? serializerOptions = null
+    )
     {
         ArgumentNullException.ThrowIfNull(builder);
         serializerOptions ??= ToolResultExtensions.ToolSerializerOptions;

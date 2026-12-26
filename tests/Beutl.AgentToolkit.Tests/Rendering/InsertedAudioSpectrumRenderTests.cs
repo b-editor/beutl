@@ -31,11 +31,15 @@ public sealed class InsertedAudioSpectrumRenderTests
 
         ToolResult<ApplyEditResponse> apply = new EditTools(manager).ApplyEdit(
             patch: InsertSpectrumOf(wav),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
 
         ToolResult<RenderStillResponse> still = ToolResultReader.Read<RenderStillResponse>(
-            await TestRenderTools.Create(manager, decoders: decoders).RenderStill(Path.Combine(directory, "still.png"), timeSeconds: 0.5));
+            await TestRenderTools
+                .Create(manager, decoders: decoders)
+                .RenderStill(Path.Combine(directory, "still.png"), timeSeconds: 0.5)
+        );
 
         Assert.That(still.IsSuccess, Is.True, still.Error?.Message);
         Assert.That(still.Value!.VisibilityAnalysis!.VisiblePixels, Is.GreaterThan(0));
@@ -46,22 +50,26 @@ public sealed class InsertedAudioSpectrumRenderTests
     {
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-                [nameof(Element.Start)] = "00:00:00",
-                [nameof(Element.Length)] = "00:00:01",
-                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(AudioSpectrumDrawable)),
-                    [nameof(CoreObject.Name)] = "spectrum",
-                    [nameof(AudioSpectrumDrawable.Source)] = new JsonObject
-                    {
-                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SourceSound)),
-                        [nameof(SourceSound.Source)] = new Uri(wav).AbsoluteUri
-                    }
-                })
-            })
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                    [nameof(Element.Start)] = "00:00:00",
+                    [nameof(Element.Length)] = "00:00:01",
+                    [nameof(Element.Objects)] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(AudioSpectrumDrawable)),
+                            [nameof(CoreObject.Name)] = "spectrum",
+                            [nameof(AudioSpectrumDrawable.Source)] = new JsonObject
+                            {
+                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SourceSound)),
+                                [nameof(SourceSound.Source)] = new Uri(wav).AbsoluteUri,
+                            },
+                        }
+                    ),
+                }
+            ),
         };
     }
 

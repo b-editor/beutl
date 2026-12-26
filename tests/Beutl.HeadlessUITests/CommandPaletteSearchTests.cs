@@ -25,7 +25,10 @@ public class CommandPaletteSearchTests
     [TestCase("current split", "timeline.split", "現在のフレームで分割")]
     [TestCase("export project", "MenuBar.ExportProject", "プロジェクトをエクスポート…")]
     public async Task Search_finds_Japanese_commands_by_localized_and_English_text(
-        string search, string commandId, string japaneseName)
+        string search,
+        string commandId,
+        string japaneseName
+    )
     {
         CultureInfo previousCulture = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("ja-JP");
@@ -33,7 +36,12 @@ public class CommandPaletteSearchTests
         {
             using var palette = CreatePalette(TimelineTabExtension.Instance);
             var view = new CommandPaletteView { DataContext = palette };
-            var window = new Window { Content = view, Width = 420, Height = 360 };
+            var window = new Window
+            {
+                Content = view,
+                Width = 420,
+                Height = 360,
+            };
             try
             {
                 window.Show();
@@ -45,12 +53,17 @@ public class CommandPaletteSearchTests
                 window.KeyTextInput(search);
                 await CommandPaletteTestHost.UntilAsync(() => palette.FilteredCommands.Count < unfilteredCount);
 
-                CommandPaletteItemViewModel match = palette.FilteredCommands.Single(item => item.Command.Id == commandId);
+                CommandPaletteItemViewModel match = palette.FilteredCommands.Single(item =>
+                    item.Command.Id == commandId
+                );
                 ListBox results = view.FindControl<ListBox>("ResultsListBox")!;
                 results.ScrollIntoView(match);
                 await CommandPaletteTestHost.UntilAsync(() => results.ContainerFromItem(match) is not null);
                 Control row = results.ContainerFromItem(match)!;
-                Assert.That(row.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text), Does.Contain(japaneseName));
+                Assert.That(
+                    row.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                    Does.Contain(japaneseName)
+                );
                 HeadlessCapture.SaveIfRequested(window, nameof(CommandPaletteSearchTests), search);
             }
             finally
@@ -69,7 +82,12 @@ public class CommandPaletteSearchTests
     [AvaloniaTest]
     public async Task English_and_Japanese_matches_rank_names_before_descriptions_and_categories()
     {
-        string[] expectedOrder = [SceneEditorExtension.PreviewZoomFitCommandId, "editor.togglePreviewCheckerboard", "main.saveAll"];
+        string[] expectedOrder =
+        [
+            SceneEditorExtension.PreviewZoomFitCommandId,
+            "editor.togglePreviewCheckerboard",
+            "main.saveAll",
+        ];
         CultureInfo previousCulture = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("ja-JP");
         try
@@ -99,8 +117,8 @@ public class CommandPaletteSearchTests
             palette.Query.Value = query;
             await CommandPaletteTestHost.UntilAsync(() => palette.FilteredCommands.Count > 0);
 
-            return palette.FilteredCommands
-                .Where(item => expectedOrder.Contains(item.Command.Id))
+            return palette
+                .FilteredCommands.Where(item => expectedOrder.Contains(item.Command.Id))
                 .Select(item => (item.Command.Id, item.Relevance))
                 .ToArray();
         }
@@ -113,8 +131,13 @@ public class CommandPaletteSearchTests
         commands.Register(MainViewExtension.Instance);
         commands.Register(extension);
 
-        var service = new CommandPaletteService(commands, new CommandPaletteHandlerProvider(() => main, main.EditorService),
-            () => main.MenuBar, main.EditorService, main.ExtensionProvider);
+        var service = new CommandPaletteService(
+            commands,
+            new CommandPaletteHandlerProvider(() => main, main.EditorService),
+            () => main.MenuBar,
+            main.EditorService,
+            main.ExtensionProvider
+        );
         return new CommandPaletteViewModel(service, main.EditorService);
     }
 }

@@ -40,8 +40,14 @@ public sealed class WorkOfSeveralWindowsTests
 
     public enum Work
     {
-        RenameProject, RenameScene, DeleteProject, CloseWithoutSaving, ChangePackages,
-        DeleteFile, DeleteProxies, PasteCaptions,
+        RenameProject,
+        RenameScene,
+        DeleteProject,
+        CloseWithoutSaving,
+        ChangePackages,
+        DeleteFile,
+        DeleteProxies,
+        PasteCaptions,
     }
 
     [AvaloniaTest]
@@ -59,8 +65,10 @@ public sealed class WorkOfSeveralWindowsTests
         (MainViewModel other, MainViewModel own) = (windows[0], windows[1]);
         string project = TwoMainWindows.WriteProject("own");
         await TwoMainWindows.OpenProjectAsync(own, project);
-        TaskCompletionSource asks = new(), asksTooLate = new();
-        Task<bool> confirmed = DoAsync(work, own, project, asks.Task), confirmedTooLate = DoAsync(work, own, project, asksTooLate.Task);
+        TaskCompletionSource asks = new(),
+            asksTooLate = new();
+        Task<bool> confirmed = DoAsync(work, own, project, asks.Task),
+            confirmedTooLate = DoAsync(work, own, project, asksTooLate.Task);
 
         windows.GoTo(other);
         var text = new TextBox();
@@ -95,27 +103,35 @@ public sealed class WorkOfSeveralWindowsTests
         EditViewModel editor = TwoMainWindows.EditorOf(window);
         Scene scene = editor.Scene;
         Project project = window.ProjectService.CurrentProject.Value!;
-        AppRuntime runtime = window.Services.GetService(typeof(AppRuntime)) as AppRuntime ?? throw new InvalidOperationException();
+        AppRuntime runtime =
+            window.Services.GetService(typeof(AppRuntime)) as AppRuntime ?? throw new InvalidOperationException();
         string image = TwoMainWindows.WriteImage(Path.GetDirectoryName(projectFile)!, $"{Guid.NewGuid():N}.png");
         switch (work)
         {
             case Work.RenameProject:
                 await asks;
-                return await new ProjectDiskRename(window.ProjectService, window.EditorService).RenameAsync(projectFile) is not null;
+                return await new ProjectDiskRename(window.ProjectService, window.EditorService).RenameAsync(projectFile)
+                    is not null;
 
             case Work.RenameScene:
                 await asks;
-                return await new SceneDiskRename(window.ProjectService, window.EditorService)
-                    .RenameAsync(project, scene) is not null;
+                return await new SceneDiskRename(window.ProjectService, window.EditorService).RenameAsync(
+                    project,
+                    scene
+                )
+                    is not null;
 
             case Work.DeleteProject:
                 await asks;
                 bool isDeleting = false;
-                await new ProjectDiskDeletion(window.ProjectService, window.EditorService).DeleteAsync(projectFile, () =>
-                {
-                    isDeleting = true;
-                    return Task.FromResult(false);
-                });
+                await new ProjectDiskDeletion(window.ProjectService, window.EditorService).DeleteAsync(
+                    projectFile,
+                    () =>
+                    {
+                        isDeleting = true;
+                        return Task.FromResult(false);
+                    }
+                );
                 return isDeleting;
 
             case Work.CloseWithoutSaving:
@@ -123,10 +139,14 @@ public sealed class WorkOfSeveralWindowsTests
                 return await window.EditorHost.ConfirmCloseWithoutSavingAsync(projectFile, CancellationToken.None);
 
             case Work.ChangePackages:
-                var packages = new PackageOperationHandler(runtime.ApiApplication, window.EditorService, window.ProjectService);
+                var packages = new PackageOperationHandler(
+                    runtime.ApiApplication,
+                    window.EditorService,
+                    window.ProjectService
+                );
                 await asks;
                 return await packages.ShowDialogAsync(new FAContentDialog { PrimaryButtonText = "Yes" })
-                       is FAContentDialogResult.Primary;
+                    is FAContentDialogResult.Primary;
 
             case Work.DeleteFile:
                 using (var browser = new FileBrowserTabViewModel(editor))
@@ -203,12 +223,18 @@ public sealed class WorkOfSeveralWindowsTests
         await TwoMainWindows.OpenProjectAsync(own, TwoMainWindows.WriteProject("own"));
         var asked = new List<ICommandWindow>();
         Func<ContextCommandManager?>? before = AppHelper.GetContextCommandManager;
-        var commands = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false), new NotificationService());
+        var commands = new ContextCommandManager(
+            new ContextCommandSettingsStore(new JsonObject(), persist: false),
+            new NotificationService()
+        );
         commands.Register(new EnableVersionControl(asked));
         AppHelper.GetContextCommandManager = () => commands;
         try
         {
-            using var tab = new VersionControlTabViewModel(VersionControlTabExtension.Instance, TwoMainWindows.EditorOf(own));
+            using var tab = new VersionControlTabViewModel(
+                VersionControlTabExtension.Instance,
+                TwoMainWindows.EditorOf(own)
+            );
             _ = new VersionControlTabView { DataContext = tab };
             windows.GoTo(other);
 
@@ -236,21 +262,30 @@ public sealed class WorkOfSeveralWindowsTests
         (Window floating, Control tool) = FloatTool(TwoMainWindows.EditorOf(own));
         if (OperatingSystem.IsMacOS())
         {
-            NativeMenu view = NativeMenu.GetMenu(floating)!.Items.OfType<NativeMenuItem>()
-                .Single(item => item.Header == Strings.View).Menu!;
-            Assert.That(view.Items.OfType<NativeMenuItem>().Select(item => item.Command),
-                Does.Contain(own.MenuBar.OpenToolWindow).And.Not.Contain(other.MenuBar.OpenToolWindow));
+            NativeMenu view = NativeMenu
+                .GetMenu(floating)!
+                .Items.OfType<NativeMenuItem>()
+                .Single(item => item.Header == Strings.View)
+                .Menu!;
+            Assert.That(
+                view.Items.OfType<NativeMenuItem>().Select(item => item.Command),
+                Does.Contain(own.MenuBar.OpenToolWindow).And.Not.Contain(other.MenuBar.OpenToolWindow)
+            );
         }
 
         windows.GoTo(other);
         KeyGesture palette = GetCommandGestureExtension.GetKeyGesture(
-            typeof(MainViewExtension), MainViewExtension.ShowCommandPaletteCommandId)!;
-        tool.RaiseEvent(new KeyEventArgs
-        {
-            RoutedEvent = InputElement.KeyDownEvent,
-            Key = palette.Key,
-            KeyModifiers = palette.KeyModifiers,
-        });
+            typeof(MainViewExtension),
+            MainViewExtension.ShowCommandPaletteCommandId
+        )!;
+        tool.RaiseEvent(
+            new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = palette.Key,
+                KeyModifiers = palette.KeyModifiers,
+            }
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -270,7 +305,8 @@ public sealed class WorkOfSeveralWindowsTests
         windows.GoTo(windows[0]);
 
         await new PackageOperationHandler(windows.Runtime.ApiApplication, own.EditorService, own.ProjectService)
-            .RestartAsync().WaitAsync(s_timeout);
+            .RestartAsync()
+            .WaitAsync(s_timeout);
 
         await windows.WaitForAsync("exit");
         Assert.That(windows.Log, Is.EqualTo(new[] { "hand-off of a restart", "exit" }));
@@ -296,7 +332,8 @@ public sealed class WorkOfSeveralWindowsTests
 
         // From the browser, on its page.
         windows.GoTo(second);
-        await new BrowserSettingsHost(second.CreateSettingsDialog).OpenBrowserSettingsAsync(windows.WindowOf(second))
+        await new BrowserSettingsHost(second.CreateSettingsDialog)
+            .OpenBrowserSettingsAsync(windows.WindowOf(second))
             .WaitAsync(s_timeout);
         AssertInFront();
         Assert.That(settings.FindControl<FAFrame>("frame")!.Content, Is.TypeOf<BrowserSettingsPage>());
@@ -310,7 +347,11 @@ public sealed class WorkOfSeveralWindowsTests
             Assert.Multiple(() =>
             {
                 Assert.That(windows.Lifetime.Windows.OfType<SettingsDialog>(), Is.EqualTo(new[] { settings }));
-                Assert.That(windows.Runtime.LastUsedWindow, Is.SameAs(first), "The settings are in front, over the first window.");
+                Assert.That(
+                    windows.Runtime.LastUsedWindow,
+                    Is.SameAs(first),
+                    "The settings are in front, over the first window."
+                );
             });
         }
     }
@@ -334,7 +375,11 @@ public sealed class WorkOfSeveralWindowsTests
         {
             Assert.That(windows.WindowOf(second).OwnedWindows, Is.Empty);
             Assert.That(tool.WindowState, Is.EqualTo(WindowState.Normal));
-            Assert.That(windows.Runtime.LastUsedWindow, Is.SameAs(first), "The tool is in front, over the first window.");
+            Assert.That(
+                windows.Runtime.LastUsedWindow,
+                Is.SameAs(first),
+                "The tool is in front, over the first window."
+            );
         });
 
         // It goes with its window, and opens over the one that asks for it next.
@@ -347,19 +392,27 @@ public sealed class WorkOfSeveralWindowsTests
     private static async Task<Control> WaitForQuestionAsync(Window window)
     {
         Control? question = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            question = FindQuestion(window);
-            return question is not null;
-        }, s_timeout, "The question does not show in its window.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                question = FindQuestion(window);
+                return question is not null;
+            },
+            s_timeout,
+            "The question does not show in its window."
+        );
         return question!;
     }
 
     // Popups are in the window that opens them in the headless platform.
-    private static Control? FindQuestion(Window window)
-        => window.GetVisualDescendants().OfType<Control>()
-            .FirstOrDefault(static control => control is FAContentDialog or FAPickerFlyoutPresenter or FAMenuFlyoutPresenter);
+    private static Control? FindQuestion(Window window) =>
+        window
+            .GetVisualDescendants()
+            .OfType<Control>()
+            .FirstOrDefault(static control =>
+                control is FAContentDialog or FAPickerFlyoutPresenter or FAMenuFlyoutPresenter
+            );
 
     // The first tool of the editor, in a window of its own.
     private static (Window Window, Control Tool) FloatTool(EditViewModel editor)
@@ -369,24 +422,28 @@ public sealed class WorkOfSeveralWindowsTests
         factory.SplitToWindow((IDock)tool.Owner!, tool, 20, 20, 500, 400, null);
         HeadlessTestHelpers.Render(2);
         var window = (Window)factory.FindRoot(tool, _ => true)!.Window!.Host!;
-        var content = (Control)window.GetVisualDescendants().OfType<ToolTabContent>()
-            .Single(view => ReferenceEquals(view.DataContext, tool)).Content!;
+        var content = (Control)
+            window
+                .GetVisualDescendants()
+                .OfType<ToolTabContent>()
+                .Single(view => ReferenceEquals(view.DataContext, tool))
+                .Content!;
         return (window, content);
     }
 
     private sealed class EnableVersionControl(List<ICommandWindow> asked) : ViewExtension
     {
         public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-        [
-            new ContextCommandDefinition<ICommandWindow>("main.enableVersionControl")
-            {
-                ExecuteOnAsync = (window, _) =>
+            [
+                new ContextCommandDefinition<ICommandWindow>("main.enableVersionControl")
                 {
-                    asked.Add(window);
-                    return Task.CompletedTask;
+                    ExecuteOnAsync = (window, _) =>
+                    {
+                        asked.Add(window);
+                        return Task.CompletedTask;
+                    },
                 },
-            },
-        ];
+            ];
     }
 
     private sealed class ToolThatOpensOnce : ToolWindowExtension

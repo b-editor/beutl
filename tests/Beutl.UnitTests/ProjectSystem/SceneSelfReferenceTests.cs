@@ -57,7 +57,8 @@ public class SceneSelfReferenceTests
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_basePath)) Directory.Delete(_basePath, recursive: true);
+        if (Directory.Exists(_basePath))
+            Directory.Delete(_basePath, recursive: true);
     }
 
     [Test]
@@ -134,42 +135,57 @@ public class SceneSelfReferenceTests
 
     private static MediaTime Seconds(double value) => MediaTime.FromSeconds(value);
 
-    private Scene CreateScene(string name) => new(100, 100, name)
-    {
-        Uri = new Uri(Path.Combine(_basePath, $"{name}.scene")),
-        Duration = { Value = Seconds(10) },
-    };
+    private Scene CreateScene(string name) =>
+        new(100, 100, name)
+        {
+            Uri = new Uri(Path.Combine(_basePath, $"{name}.scene")),
+            Duration = { Value = Seconds(10) },
+        };
 
-    private void AddElement(Scene scene, EngineObject obj, int zIndex)
-        => SceneDrawableTestHelpers.AddElement(scene, _basePath, obj, zIndex);
+    private void AddElement(Scene scene, EngineObject obj, int zIndex) =>
+        SceneDrawableTestHelpers.AddElement(scene, _basePath, obj, zIndex);
 
-    private static SceneDrawable Shows(Scene holder, Scene target)
-        => new() { ReferencedScene = { Expression = SceneReferenceTestHelper.Create(holder, target) } };
+    private static SceneDrawable Shows(Scene holder, Scene target) =>
+        new() { ReferencedScene = { Expression = SceneReferenceTestHelper.Create(holder, target) } };
 
-    private static SceneSound Plays(Scene holder, Scene target)
-        => new() { ReferencedScene = { Expression = SceneReferenceTestHelper.Create(holder, target) } };
+    private static SceneSound Plays(Scene holder, Scene target) =>
+        new() { ReferencedScene = { Expression = SceneReferenceTestHelper.Create(holder, target) } };
 
     // The objects the scene draws at 0.5 s, each scene reference with what it shows, or "none" where it shows nothing.
     private static string Draw(Scene scene)
     {
-        using var compositor = new SceneCompositor(scene, TestFonts.RenderServices) { DisableResourceShare = true, ForceOriginalSource = true };
+        using var compositor = new SceneCompositor(scene, TestFonts.RenderServices)
+        {
+            DisableResourceShare = true,
+            ForceOriginalSource = true,
+        };
         return Describe(compositor.EvaluateGraphics(Seconds(0.5)));
     }
 
-    private static string Describe(CompositionFrame frame)
-        => string.Join(", ", frame.Objects.Select(resource => resource switch
-        {
-            SceneDrawable.Resource { Frame: { } shown } => $"Scene({Describe(shown)})",
-            SceneDrawable.Resource => "Scene(none)",
-            RectShape.Resource => "Rect",
-            _ => resource.GetType().Name,
-        }));
+    private static string Describe(CompositionFrame frame) =>
+        string.Join(
+            ", ",
+            frame.Objects.Select(resource =>
+                resource switch
+                {
+                    SceneDrawable.Resource { Frame: { } shown } => $"Scene({Describe(shown)})",
+                    SceneDrawable.Resource => "Scene(none)",
+                    RectShape.Resource => "Rect",
+                    _ => resource.GetType().Name,
+                }
+            )
+        );
 
     // How often the counting sounds are processed as the scene plays 0.1 s from 0.5 s.
     private static int Play(Scene scene)
     {
         CountingSound.Processed = 0;
-        using var composer = new SceneComposer(scene, TestFonts.RenderServices, disableResourceShare: true, forceOriginalSource: true);
+        using var composer = new SceneComposer(
+            scene,
+            TestFonts.RenderServices,
+            disableResourceShare: true,
+            forceOriginalSource: true
+        );
         using AudioBuffer? buffer = composer.Compose(new TimeRange(Seconds(0.5), Seconds(0.1)));
         return CountingSound.Processed;
     }

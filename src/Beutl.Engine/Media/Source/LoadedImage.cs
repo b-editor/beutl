@@ -79,7 +79,8 @@ internal sealed class LoadedImage : IDisposable
             pixels.Dispose();
             return null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return null;
         }
@@ -123,7 +124,11 @@ internal sealed class LoadedImage : IDisposable
             if (bounds.Width is not (> 0 and <= MaxSvgSide) || bounds.Height is not (> 0 and <= MaxSvgSide))
                 throw new InvalidOperationException($"The SVG declares a size of {bounds.Width}x{bounds.Height}.");
 
-            return new LoadedImage(svg, picture, new PixelSize((int)MathF.Ceiling(bounds.Width), (int)MathF.Ceiling(bounds.Height)));
+            return new LoadedImage(
+                svg,
+                picture,
+                new PixelSize((int)MathF.Ceiling(bounds.Width), (int)MathF.Ceiling(bounds.Height))
+            );
         }
         catch
         {
@@ -137,9 +142,9 @@ internal sealed class LoadedImage : IDisposable
     {
         int maxSide = maxDimension > 0 ? Math.Min(maxDimension, MaxSvgSide) : MaxSvgSide;
         float sanitized = RenderScaleUtilities.SanitizeOutputScale(density);
-        float clamped = BufferDimensionBudget.Named(maxSide).ClampWorkingScale(
-            new Rect(0, 0, Size.Width, Size.Height),
-            sanitized);
+        float clamped = BufferDimensionBudget
+            .Named(maxSide)
+            .ClampWorkingScale(new Rect(0, 0, Size.Width, Size.Height), sanitized);
 
         int width = Math.Clamp((int)MathF.Ceiling(Size.Width * clamped), 1, maxSide);
         int height = Math.Clamp((int)MathF.Ceiling(Size.Height * clamped), 1, maxSide);
@@ -158,12 +163,15 @@ internal sealed class LoadedImage : IDisposable
         PixelSize targetSize,
         BitmapColorType colorType,
         BitmapAlphaType alphaType,
-        BitmapColorSpace colorSpace)
+        BitmapColorSpace colorSpace
+    )
     {
-        if (Picture == null
+        if (
+            Picture == null
             || targetSize.Width <= 0
             || targetSize.Height <= 0
-            || (long)targetSize.Width * targetSize.Height > MaxSvgPixels)
+            || (long)targetSize.Width * targetSize.Height > MaxSvgPixels
+        )
         {
             return null;
         }
@@ -188,6 +196,6 @@ internal sealed class LoadedImage : IDisposable
         }
     }
 
-    private Bitmap? Rasterize()
-        => RasterizePicture(Size, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+    private Bitmap? Rasterize() =>
+        RasterizePicture(Size, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
 }

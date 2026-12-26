@@ -66,45 +66,72 @@ public sealed class TransparentRefractionTests
             };
         }
 
-        var defaultPane = CreatePane(new TransparentMaterial
-        {
-            Color = { Value = Colors.White },
-            Opacity = { Value = 0.5f },
-            IndexOfRefraction = { Value = 1.5f },
-            Roughness = { Value = 0.1f },
-        }, rotation: new Vector3(60, 0, 0));
-        var zeroThicknessPane = CreatePane(new TransparentMaterial
-        {
-            Color = { Value = Colors.White },
-            Opacity = { Value = 0.5f },
-            IndexOfRefraction = { Value = 1.5f },
-            Roughness = { Value = 0.1f },
-            Thickness = { Value = 0f },
-        }, rotation: new Vector3(60, 0, 0));
-        var iorOnePane = CreatePane(new TransparentMaterial
-        {
-            Color = { Value = Colors.White },
-            Opacity = { Value = 0.5f },
-            IndexOfRefraction = { Value = 1f },
-            Roughness = { Value = 0.1f },
-            Thickness = { Value = 5f },
-        }, rotation: new Vector3(60, 0, 0));
-        var iorOneBaselinePane = CreatePane(new TransparentMaterial
-        {
-            Color = { Value = Colors.White },
-            Opacity = { Value = 0.5f },
-            IndexOfRefraction = { Value = 1f },
-            Roughness = { Value = 0.1f },
-        }, rotation: new Vector3(60, 0, 0));
+        var defaultPane = CreatePane(
+            new TransparentMaterial
+            {
+                Color = { Value = Colors.White },
+                Opacity = { Value = 0.5f },
+                IndexOfRefraction = { Value = 1.5f },
+                Roughness = { Value = 0.1f },
+            },
+            rotation: new Vector3(60, 0, 0)
+        );
+        var zeroThicknessPane = CreatePane(
+            new TransparentMaterial
+            {
+                Color = { Value = Colors.White },
+                Opacity = { Value = 0.5f },
+                IndexOfRefraction = { Value = 1.5f },
+                Roughness = { Value = 0.1f },
+                Thickness = { Value = 0f },
+            },
+            rotation: new Vector3(60, 0, 0)
+        );
+        var iorOnePane = CreatePane(
+            new TransparentMaterial
+            {
+                Color = { Value = Colors.White },
+                Opacity = { Value = 0.5f },
+                IndexOfRefraction = { Value = 1f },
+                Roughness = { Value = 0.1f },
+                Thickness = { Value = 5f },
+            },
+            rotation: new Vector3(60, 0, 0)
+        );
+        var iorOneBaselinePane = CreatePane(
+            new TransparentMaterial
+            {
+                Color = { Value = Colors.White },
+                Opacity = { Value = 0.5f },
+                IndexOfRefraction = { Value = 1f },
+                Roughness = { Value = 0.1f },
+            },
+            rotation: new Vector3(60, 0, 0)
+        );
 
         Rendered expected = Render(camera, [card, defaultPane], lights, background, sampleCount: samples, skybox: sky);
-        Rendered zero = Render(camera, [card, zeroThicknessPane], lights, background, sampleCount: samples, skybox: sky);
-        Rendered iorOneBaseline = Render(camera, [card, iorOneBaselinePane], lights, background, sampleCount: samples, skybox: sky);
+        Rendered zero = Render(
+            camera,
+            [card, zeroThicknessPane],
+            lights,
+            background,
+            sampleCount: samples,
+            skybox: sky
+        );
+        Rendered iorOneBaseline = Render(
+            camera,
+            [card, iorOneBaselinePane],
+            lights,
+            background,
+            sampleCount: samples,
+            skybox: sky
+        );
         Rendered iorOne = Render(camera, [card, iorOnePane], lights, background, sampleCount: samples, skybox: sky);
 
         TestContext.Out.WriteLine(
             $"skybox={skybox}, samples={samples}: expected samples {expected.SampleCount}, captures "
-            + $"{expected.CaptureCount}/{zero.CaptureCount}/{iorOne.CaptureCount}");
+                + $"{expected.CaptureCount}/{zero.CaptureCount}/{iorOne.CaptureCount}"
+        );
         Assert.Multiple(() =>
         {
             if (samples == 4)
@@ -148,29 +175,57 @@ public sealed class TransparentRefractionTests
         Vector3 normal = Vector3.Normalize(Vector3.TransformNormal(new Vector3(0, -1, 0), world));
         Vector3 cameraPosition = camera.Position.Value;
         Refraction refraction = ComputeRefraction(
-            Vector3.Zero, normal, cameraPosition, view, projection, thickness, ior, 1f, uv0);
+            Vector3.Zero,
+            normal,
+            cameraPosition,
+            view,
+            projection,
+            thickness,
+            ior,
+            1f,
+            uv0
+        );
         Vector4 behind = SampleBilinear(reference.Pixels, reference.Width, reference.Height, refraction.Uv1);
         Vector4 expected = CompositeSurfaceOnly(
-            material, normal, Vector3.Zero, cameraPosition, behind, material.Opacity.Value);
+            material,
+            normal,
+            Vector3.Zero,
+            cameraPosition,
+            behind,
+            material.Opacity.Value
+        );
         Vector4 pixel = actual.ReadFramePixel(Center, Center);
 
-        Vector2 flipped = uv0 + new Vector2(
-            aroundY ? -(refraction.Uv1.X - uv0.X) : refraction.Uv1.X - uv0.X,
-            aroundY ? refraction.Uv1.Y - uv0.Y : -(refraction.Uv1.Y - uv0.Y));
+        Vector2 flipped =
+            uv0
+            + new Vector2(
+                aroundY ? -(refraction.Uv1.X - uv0.X) : refraction.Uv1.X - uv0.X,
+                aroundY ? refraction.Uv1.Y - uv0.Y : -(refraction.Uv1.Y - uv0.Y)
+            );
         Vector4 wrong = SampleBilinear(reference.Pixels, reference.Width, reference.Height, flipped);
         Vector4 unrefracted = SampleBilinear(reference.Pixels, reference.Width, reference.Height, uv0);
         TestContext.Out.WriteLine(
             $"ortho={orthographic}, aroundY={aroundY}: uv0 {uv0}, uv1 {refraction.Uv1}, "
-            + $"pixel {pixel}, expected {expected}, wrong-sign {wrong}, unrefracted {unrefracted}");
+                + $"pixel {pixel}, expected {expected}, wrong-sign {wrong}, unrefracted {unrefracted}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(actual.CaptureCount, Is.EqualTo(1));
-            Assert.That(Vector4.Distance(pixel, expected), Is.LessThan(0.01f),
-                "The refracted sample matches the ramp at the projected exit position.");
-            Assert.That(Vector4.Distance(pixel, unrefracted), Is.GreaterThan(0.02f),
-                "The pane must move the sample away from the unrefracted pixel.");
-            Assert.That(Vector4.Distance(expected, wrong), Is.GreaterThan(0.03f),
-                "Flipping one axis of the offset must land on a different part of the ramp.");
+            Assert.That(
+                Vector4.Distance(pixel, expected),
+                Is.LessThan(0.01f),
+                "The refracted sample matches the ramp at the projected exit position."
+            );
+            Assert.That(
+                Vector4.Distance(pixel, unrefracted),
+                Is.GreaterThan(0.02f),
+                "The pane must move the sample away from the unrefracted pixel."
+            );
+            Assert.That(
+                Vector4.Distance(expected, wrong),
+                Is.GreaterThan(0.03f),
+                "Flipping one axis of the offset must land on a different part of the ramp."
+            );
         });
     }
 
@@ -201,18 +256,35 @@ public sealed class TransparentRefractionTests
         Vector3 normal = Vector3.Normalize(Vector3.TransformNormal(new Vector3(0, -1, 0), world));
         Vector3 cameraPosition = camera.Position.Value;
         Refraction refraction = ComputeRefraction(
-            Vector3.Zero, normal, cameraPosition, view, projection, thickness, ior, 1f, uv0);
+            Vector3.Zero,
+            normal,
+            cameraPosition,
+            view,
+            projection,
+            thickness,
+            ior,
+            1f,
+            uv0
+        );
         Vector4 behind = SampleBilinear(reference.Pixels, reference.Width, reference.Height, uv0);
         Vector4 expected = CompositeSurfaceOnly(
-            material, normal, Vector3.Zero, cameraPosition, behind, material.Opacity.Value);
+            material,
+            normal,
+            Vector3.Zero,
+            cameraPosition,
+            behind,
+            material.Opacity.Value
+        );
         Vector4 pixel = actual.ReadFramePixel(Center, Center);
 
-        TestContext.Out.WriteLine(
-            $"Facing pane: uv0 {uv0}, uv1 {refraction.Uv1}, pixel {pixel}, expected {expected}");
+        TestContext.Out.WriteLine($"Facing pane: uv0 {uv0}, uv1 {refraction.Uv1}, pixel {pixel}, expected {expected}");
         Assert.Multiple(() =>
         {
-            Assert.That(Vector2.Distance(refraction.Uv1, uv0), Is.LessThan(1e-5f),
-                "Exit on the view axis projects to the same pixel.");
+            Assert.That(
+                Vector2.Distance(refraction.Uv1, uv0),
+                Is.LessThan(1e-5f),
+                "Exit on the view axis projects to the same pixel."
+            );
             Assert.That(Vector4.Distance(pixel, expected), Is.LessThan(0.015f));
         });
     }
@@ -240,7 +312,13 @@ public sealed class TransparentRefractionTests
         Vector3 position = WorldPointOnRayAtZ(view, projection, FramePixelUv(x, y), 0f);
         Vector3 normal = Vector3.Normalize(Vector3.TransformNormal(new Vector3(0, -1, 0), PlaneWorld(pane)));
         Vector4 expected = CompositeSurfaceOnly(
-            material, normal, position, camera.Position.Value, reference.ReadFramePixel(x, y), 0f);
+            material,
+            normal,
+            position,
+            camera.Position.Value,
+            reference.ReadFramePixel(x, y),
+            0f
+        );
         Vector4 pixel = actual.ReadFramePixel(x, y);
         TestContext.Out.WriteLine($"({right}, {up}): pixel {pixel}, expected {expected}");
         Assert.That(Vector4.Distance(pixel, expected), Is.LessThan(0.005f));
@@ -259,7 +337,11 @@ public sealed class TransparentRefractionTests
         Vector3 cameraPosition = camera.Position.Value;
 
         (Vector2 Uv1, Vector4 Pixel, Vector4 Expected) Measure(
-            float thickness, float ior, float scale, int? sampleOverride = null)
+            float thickness,
+            float ior,
+            float scale,
+            int? sampleOverride = null
+        )
         {
             var material = new TransparentMaterial
             {
@@ -274,10 +356,25 @@ public sealed class TransparentRefractionTests
             Rendered rendered = Render(camera, [card, pane], [], s_background);
             Vector3 normal = Vector3.Normalize(Vector3.TransformNormal(new Vector3(0, -1, 0), world));
             Refraction refraction = ComputeRefraction(
-                Vector3.Zero, normal, cameraPosition, view, projection, thickness, ior, scale, uv0);
+                Vector3.Zero,
+                normal,
+                cameraPosition,
+                view,
+                projection,
+                thickness,
+                ior,
+                scale,
+                uv0
+            );
             Vector4 behind = SampleBilinear(reference.Pixels, reference.Width, reference.Height, refraction.Uv1);
             Vector4 expected = CompositeSurfaceOnly(
-                material, normal, Vector3.Zero, cameraPosition, behind, material.Opacity.Value);
+                material,
+                normal,
+                Vector3.Zero,
+                cameraPosition,
+                behind,
+                material.Opacity.Value
+            );
             return (refraction.Uv1, rendered.ReadFramePixel(Center, Center), expected);
         }
 
@@ -290,13 +387,17 @@ public sealed class TransparentRefractionTests
         float lowIorOffset = Vector2.Distance(lowIor.Uv1, uv0);
         float scaledOffset = Vector2.Distance(scaled.Uv1, uv0);
         TestContext.Out.WriteLine(
-            $"Offsets: thin {thinOffset}, thick {thickOffset}, low ior {lowIorOffset}, scaled {scaledOffset}");
+            $"Offsets: thin {thinOffset}, thick {thickOffset}, low ior {lowIorOffset}, scaled {scaledOffset}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(thickOffset, Is.GreaterThan(thinOffset * 1.5f), "Larger thickness moves farther.");
             Assert.That(thickOffset, Is.GreaterThan(lowIorOffset * 1.2f), "Higher IOR moves farther.");
-            Assert.That(scaledOffset, Is.EqualTo(thickOffset).Within(1e-4f),
-                "Scaling a model by 2 doubles the thickness.");
+            Assert.That(
+                scaledOffset,
+                Is.EqualTo(thickOffset).Within(1e-4f),
+                "Scaling a model by 2 doubles the thickness."
+            );
             Assert.That(Vector4.Distance(thin.Pixel, thin.Expected), Is.LessThan(0.02f));
             Assert.That(Vector4.Distance(thick.Pixel, thick.Expected), Is.LessThan(0.02f));
             Assert.That(Vector4.Distance(lowIor.Pixel, lowIor.Expected), Is.LessThan(0.02f));
@@ -308,9 +409,9 @@ public sealed class TransparentRefractionTests
     public void Glass_sphere_swaps_the_left_and_right_of_a_picture_near_its_rim()
     {
         var camera = CreateCamera();
-        ImageTextureSource picture = CreateMap(
-            "red-blue-picture.png", 128, 1,
-            (x, _) => x < 64 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)0, (byte)255, (byte)255));
+        ImageTextureSource picture = CreateMap("red-blue-picture.png", 128, 1, (x, _) =>
+            x < 64 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)0, (byte)255, (byte)255)
+        );
         var card = CreateCard(picture, width: 8f, height: 8f, z: 3f);
         const float radius = 1f;
         const float thickness = 4f;
@@ -343,31 +444,61 @@ public sealed class TransparentRefractionTests
                 int frameY = Center;
                 Vector2 uv0 = new((frameX + 0.5f) / Size, (frameY + 0.5f) / Size);
                 (Vector3 position, Vector3 normal) = IntersectSphereFront(
-                    camera, view, projection, Vector3.Zero, radius, uv0);
+                    camera,
+                    view,
+                    projection,
+                    Vector3.Zero,
+                    radius,
+                    uv0
+                );
                 Refraction refraction = ComputeRefraction(
-                    position, normal, camera.Position.Value, view, projection, thickness, ior, 1f, uv0);
-                Vector4 behind = SampleBilinear(
-                    reference.Pixels, reference.Width, reference.Height, refraction.Uv1);
+                    position,
+                    normal,
+                    camera.Position.Value,
+                    view,
+                    projection,
+                    thickness,
+                    ior,
+                    1f,
+                    uv0
+                );
+                Vector4 behind = SampleBilinear(reference.Pixels, reference.Width, reference.Height, refraction.Uv1);
                 Vector4 expected = CompositeSurfaceOnly(
-                    material, normal, position, camera.Position.Value, behind, material.Opacity.Value);
+                    material,
+                    normal,
+                    position,
+                    camera.Position.Value,
+                    behind,
+                    material.Opacity.Value
+                );
                 Vector4 pixel = actual.ReadFramePixel(frameX, frameY);
                 Vector4 direct = SampleBilinear(reference.Pixels, reference.Width, reference.Height, uv0);
                 bool directRed = direct.X > direct.Z;
                 bool expectedRed = expected.X > expected.Z;
                 TestContext.Out.WriteLine(
                     $"  direction {direction}: uv0 {uv0}, uv1 {refraction.Uv1}, direct {direct}, expected {expected}, "
-                    + $"pixel {pixel}");
-                Assert.That(Vector4.Distance(pixel, expected), Is.LessThan(0.02f),
-                    "The glass sphere shows the picture at the refracted position.");
-                Assert.That(directRed, Is.Not.EqualTo(expectedRed),
-                    "Near the rim the picture's sides must appear swapped.");
+                        + $"pixel {pixel}"
+                );
+                Assert.That(
+                    Vector4.Distance(pixel, expected),
+                    Is.LessThan(0.02f),
+                    "The glass sphere shows the picture at the refracted position."
+                );
+                Assert.That(
+                    directRed,
+                    Is.Not.EqualTo(expectedRed),
+                    "Near the rim the picture's sides must appear swapped."
+                );
             }
 
             int outsideX = Center + 42;
             Vector4 outside = actual.ReadFramePixel(outsideX, Center);
             Vector4 plainOutside = reference.ReadFramePixel(outsideX, Center);
-            Assert.That(Vector4.Distance(outside, plainOutside), Is.LessThan(0.01f),
-                "Outside the sphere the picture is unrefracted.");
+            Assert.That(
+                Vector4.Distance(outside, plainOutside),
+                Is.LessThan(0.01f),
+                "Outside the sphere the picture is unrefracted."
+            );
         });
     }
 
@@ -378,10 +509,15 @@ public sealed class TransparentRefractionTests
         Color background = Color.FromArgb(128, 40, 120, 200);
         Color ambientColor = Colors.White;
         const float ambientIntensity = 0.2f;
-        foreach ((float opacity, byte colorAlpha) in new[]
-        {
-            (0f, (byte)255), (0.5f, (byte)255), (1f, (byte)255), (0.6f, (byte)128),
-        })
+        foreach (
+            (float opacity, byte colorAlpha) in new[]
+            {
+                (0f, (byte)255),
+                (0.5f, (byte)255),
+                (1f, (byte)255),
+                (0.6f, (byte)128),
+            }
+        )
         {
             var material = new TransparentMaterial
             {
@@ -392,13 +528,18 @@ public sealed class TransparentRefractionTests
                 Thickness = { Value = 2f },
             };
             Plane3D pane = CreatePane(material);
-            Rendered actual = Render(
-                camera, [pane], [], background, ambientColor, ambientIntensity);
+            Rendered actual = Render(camera, [pane], [], background, ambientColor, ambientIntensity);
             Vector4 pixel = actual.ReadFramePixel(Center, Center);
             Vector4 expected = TransparentMaterialTests.ExpectedOverBackground(
-                material, background, opacity, ambientColor, ambientIntensity);
+                material,
+                background,
+                opacity,
+                ambientColor,
+                ambientIntensity
+            );
             TestContext.Out.WriteLine(
-                $"opacity {opacity}, color alpha {colorAlpha}: pixel {pixel}, expected {expected}");
+                $"opacity {opacity}, color alpha {colorAlpha}: pixel {pixel}, expected {expected}"
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(actual.CaptureCount, Is.EqualTo(1));
@@ -448,13 +589,28 @@ public sealed class TransparentRefractionTests
         Vector2 uv0 = FramePixelUv(Center, Center);
         Vector3 normal = Vector3.Normalize(Vector3.TransformNormal(new Vector3(0, -1, 0), world));
         Refraction refraction = ComputeRefraction(
-            Vector3.Zero, normal, camera.Position.Value, view, projection, 1.2f, 1.5f, 1f, uv0);
+            Vector3.Zero,
+            normal,
+            camera.Position.Value,
+            view,
+            projection,
+            1.2f,
+            1.5f,
+            1f,
+            uv0
+        );
         Vector4 unrefracted = SampleBilinear(reference.Pixels, reference.Width, reference.Height, uv0);
         Vector4 refracted = SampleBilinear(reference.Pixels, reference.Width, reference.Height, refraction.Uv1);
         Vector4 baseColor = material.Color.Value.ToLinearPremultiplied();
         Vector4 behind = Vector4.Lerp(unrefracted, refracted, baseColor.W);
         Vector4 expected = CompositeSurfaceOnly(
-            material, normal, Vector3.Zero, camera.Position.Value, behind, material.Opacity.Value);
+            material,
+            normal,
+            Vector3.Zero,
+            camera.Position.Value,
+            behind,
+            material.Opacity.Value
+        );
         Vector4 pixel = actual.ReadFramePixel(Center, Center);
         TestContext.Out.WriteLine($"Half color: pixel {pixel}, expected {expected}");
         Assert.Multiple(() =>
@@ -496,25 +652,54 @@ public sealed class TransparentRefractionTests
         Vector2 uv0 = FramePixelUv(Center, Center);
         Vector3 nearNormal = Vector3.Normalize(Vector3.TransformNormal(new Vector3(0, -1, 0), nearWorld));
         Refraction refraction = ComputeRefraction(
-            Vector3.Zero, nearNormal, camera.Position.Value, view, projection, 1.2f, 1.5f, 1f, uv0);
+            Vector3.Zero,
+            nearNormal,
+            camera.Position.Value,
+            view,
+            projection,
+            1.2f,
+            1.5f,
+            1f,
+            uv0
+        );
         Vector4 behindWithFar = SampleBilinear(
-            farReference.Pixels, farReference.Width, farReference.Height, refraction.Uv1);
+            farReference.Pixels,
+            farReference.Width,
+            farReference.Height,
+            refraction.Uv1
+        );
         Vector4 behindWithoutFar = SampleBilinear(
-            withoutFar.Pixels, withoutFar.Width, withoutFar.Height, refraction.Uv1);
+            withoutFar.Pixels,
+            withoutFar.Width,
+            withoutFar.Height,
+            refraction.Uv1
+        );
         Vector4 expected = CompositeSurfaceOnly(
-            nearMaterial, nearNormal, Vector3.Zero, camera.Position.Value, behindWithFar,
-            nearMaterial.Opacity.Value);
+            nearMaterial,
+            nearNormal,
+            Vector3.Zero,
+            camera.Position.Value,
+            behindWithFar,
+            nearMaterial.Opacity.Value
+        );
         Vector4 pixel = actual.ReadFramePixel(Center, Center);
         TestContext.Out.WriteLine(
             $"Far/near glass: capture count {actual.CaptureCount}, pixel {pixel}, expected {expected}, "
-            + $"without far {behindWithoutFar}");
+                + $"without far {behindWithoutFar}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(actual.CaptureCount, Is.EqualTo(2));
-            Assert.That(Vector4.Distance(pixel, expected), Is.LessThan(0.02f),
-                "Near glass refracts the captured far glass.");
-            Assert.That(Vector4.Distance(behindWithFar, behindWithoutFar), Is.GreaterThan(0.03f),
-                "The far glass must change what is seen through the near glass.");
+            Assert.That(
+                Vector4.Distance(pixel, expected),
+                Is.LessThan(0.02f),
+                "Near glass refracts the captured far glass."
+            );
+            Assert.That(
+                Vector4.Distance(behindWithFar, behindWithoutFar),
+                Is.GreaterThan(0.03f),
+                "The far glass must change what is seen through the near glass."
+            );
         });
     }
 
@@ -522,14 +707,15 @@ public sealed class TransparentRefractionTests
     public void Capture_counts_follow_refracting_objects_and_multi_part_models()
     {
         var camera = CreateCamera();
-        TransparentMaterial Glass() => new()
-        {
-            Color = { Value = Colors.White },
-            Opacity = { Value = 0.5f },
-            IndexOfRefraction = { Value = 1.5f },
-            Roughness = { Value = 0f },
-            Thickness = { Value = 1f },
-        };
+        TransparentMaterial Glass() =>
+            new()
+            {
+                Color = { Value = Colors.White },
+                Opacity = { Value = 0.5f },
+                IndexOfRefraction = { Value = 1.5f },
+                Roughness = { Value = 0f },
+                Thickness = { Value = 1f },
+            };
 
         var three = new List<Object3D>
         {
@@ -544,18 +730,16 @@ public sealed class TransparentRefractionTests
             Assert.That(threeRendered.CaptureCount, Is.EqualTo(3), "Three refracting objects capture three times.");
         });
 
-        var extrusion = new Extrusion3D
-        {
-            Depth = { Value = 10f },
-            Material = { Value = Glass() },
-        };
-        extrusion.Children.Add(new RectShape
-        {
-            Width = { Value = 70f },
-            Height = { Value = 70f },
-            Fill = { Value = Brushes.Red },
-            Transform = { Value = new TranslateTransform(29.5f, 29.5f) },
-        });
+        var extrusion = new Extrusion3D { Depth = { Value = 10f }, Material = { Value = Glass() } };
+        extrusion.Children.Add(
+            new RectShape
+            {
+                Width = { Value = 70f },
+                Height = { Value = 70f },
+                Fill = { Value = Brushes.Red },
+                Transform = { Value = new TranslateTransform(29.5f, 29.5f) },
+            }
+        );
         Rendered extrusionRendered = Render(camera, [extrusion], [], s_background);
         Assert.Multiple(() =>
         {
@@ -570,8 +754,11 @@ public sealed class TransparentRefractionTests
         Assert.Multiple(() =>
         {
             Assert.That(roughSidesRendered.EntryCount, Is.EqualTo(2));
-            Assert.That(roughSidesRendered.CaptureCount, Is.EqualTo(1),
-                "A rough part after a smooth one blurs the same capture, which does not show the smooth part.");
+            Assert.That(
+                roughSidesRendered.CaptureCount,
+                Is.EqualTo(1),
+                "A rough part after a smooth one blurs the same capture, which does not show the smooth part."
+            );
         });
 
         var nonRefractingMaterial = new TransparentMaterial
@@ -607,10 +794,25 @@ public sealed class TransparentRefractionTests
         Vector2 uv0 = FramePixelUv(Center, Center);
         Vector3 normal = Vector3.Normalize(Vector3.TransformNormal(new Vector3(0, -1, 0), world));
         Refraction refraction = ComputeRefraction(
-            Vector3.Zero, normal, camera.Position.Value, view, projection, 1.2f, 1.5f, 1f, uv0);
+            Vector3.Zero,
+            normal,
+            camera.Position.Value,
+            view,
+            projection,
+            1.2f,
+            1.5f,
+            1f,
+            uv0
+        );
         Vector4 behind = SampleBilinear(reference.Pixels, reference.Width, reference.Height, refraction.Uv1);
         Vector4 expected = CompositeSurfaceOnly(
-            material, normal, Vector3.Zero, camera.Position.Value, behind, material.Opacity.Value);
+            material,
+            normal,
+            Vector3.Zero,
+            camera.Position.Value,
+            behind,
+            material.Opacity.Value
+        );
         Vector4 pixel = actual.ReadFramePixel(Center, Center);
         Vector4 unrefracted = SampleBilinear(reference.Pixels, reference.Width, reference.Height, uv0);
         TestContext.Out.WriteLine($"Card through glass: pixel {pixel}, expected {expected}, plain {unrefracted}");
@@ -644,42 +846,57 @@ public sealed class TransparentRefractionTests
         Vector2 uv0 = FramePixelUv(Center, Center);
         Vector3 normal = Vector3.Normalize(Vector3.TransformNormal(new Vector3(0, -1, 0), world));
         Refraction refraction = ComputeRefraction(
-            Vector3.Zero, normal, camera.Position.Value, view, projection, thickness, 1.5f, 1f, uv0);
-        Vector3 spherePosition = WorldPointOnRayAtZ(
-            view, projection, refraction.Uv1, -1f);
+            Vector3.Zero,
+            normal,
+            camera.Position.Value,
+            view,
+            projection,
+            thickness,
+            1.5f,
+            1f,
+            uv0
+        );
+        Vector3 spherePosition = WorldPointOnRayAtZ(view, projection, refraction.Uv1, -1f);
         var occluder = new Sphere3D
         {
             Radius = { Value = 0.08f },
             Position = { Value = spherePosition },
             Material =
             {
-                Value = new PBRMaterial
-                {
-                    Albedo = { Value = Colors.Red },
-                    Roughness = { Value = 0.8f },
-                },
+                Value = new PBRMaterial { Albedo = { Value = Colors.Red }, Roughness = { Value = 0.8f } },
             },
         };
-        Rendered reference = Render(
-            camera, [occluder], [], background, ambientColor, ambientIntensity);
-        Rendered actual = Render(
-            camera, [occluder, pane], [], background, ambientColor, ambientIntensity);
+        Rendered reference = Render(camera, [occluder], [], background, ambientColor, ambientIntensity);
+        Rendered actual = Render(camera, [occluder, pane], [], background, ambientColor, ambientIntensity);
         Vector4 behind = SampleBilinear(reference.Pixels, reference.Width, reference.Height, uv0);
         Vector4 expected = CompositeSurfaceOnly(
-            glassMaterial, normal, Vector3.Zero, camera.Position.Value, behind,
-            glassMaterial.Opacity.Value, ambientColor, ambientIntensity);
+            glassMaterial,
+            normal,
+            Vector3.Zero,
+            camera.Position.Value,
+            behind,
+            glassMaterial.Opacity.Value,
+            ambientColor,
+            ambientIntensity
+        );
         Vector4 pixel = actual.ReadFramePixel(Center, Center);
-        Vector4 occluderColor = SampleBilinear(
-            reference.Pixels, reference.Width, reference.Height, refraction.Uv1);
+        Vector4 occluderColor = SampleBilinear(reference.Pixels, reference.Width, reference.Height, refraction.Uv1);
         TestContext.Out.WriteLine(
-            $"Occluder at {spherePosition}: pixel {pixel}, expected {expected}, occluder color {occluderColor}");
+            $"Occluder at {spherePosition}: pixel {pixel}, expected {expected}, occluder color {occluderColor}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(actual.CaptureCount, Is.EqualTo(1));
-            Assert.That(Vector4.Distance(pixel, expected), Is.LessThan(0.02f),
-                "Near opaque objects fall back to the unrefracted background.");
-            Assert.That(Vector4.Distance(behind, occluderColor), Is.GreaterThan(0.1f),
-                "The refracted position must look at the opaque object.");
+            Assert.That(
+                Vector4.Distance(pixel, expected),
+                Is.LessThan(0.02f),
+                "Near opaque objects fall back to the unrefracted background."
+            );
+            Assert.That(
+                Vector4.Distance(behind, occluderColor),
+                Is.GreaterThan(0.1f),
+                "The refracted position must look at the opaque object."
+            );
         });
     }
 
@@ -688,9 +905,9 @@ public sealed class TransparentRefractionTests
     public void Roughness_blurs_an_edge_through_the_glass_and_scales_with_the_image(int size)
     {
         var camera = CreateCamera();
-        ImageTextureSource edgeMap = CreateMap(
-            $"edge-{size}.png", 128, 1,
-            (x, _) => x < 64 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)0, (byte)255, (byte)255));
+        ImageTextureSource edgeMap = CreateMap($"edge-{size}.png", 128, 1, (x, _) =>
+            x < 64 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)0, (byte)255, (byte)255)
+        );
         var card = CreateCard(edgeMap, width: 8f, height: 8f, z: 3f);
         float MeasureWidth(float roughness)
         {
@@ -703,7 +920,13 @@ public sealed class TransparentRefractionTests
                 Thickness = { Value = 10f },
             };
             Rendered rendered = Render(
-                camera, [card, CreatePane(material)], [], s_background, width: size, height: size);
+                camera,
+                [card, CreatePane(material)],
+                [],
+                s_background,
+                width: size,
+                height: size
+            );
             int xStart = (int)(size * 0.28f);
             int xEnd = (int)(size * 0.72f);
             int yStart = (int)(size * 0.35f);
@@ -742,28 +965,32 @@ public sealed class TransparentRefractionTests
     {
         const int size = 256;
         var camera = CreateCamera();
-        ImageTextureSource checker = CreateMap(
-            "fine-checker.png", 128, 128,
-            (x, y) => ((x / 4) + (y / 4)) % 2 == 0
+        ImageTextureSource checker = CreateMap("fine-checker.png", 128, 128, (x, y) =>
+            ((x / 4) + (y / 4)) % 2 == 0
                 ? ((byte)255, (byte)255, (byte)255, (byte)255)
-                : ((byte)0, (byte)0, (byte)0, (byte)255));
+                : ((byte)0, (byte)0, (byte)0, (byte)255)
+        );
         var card = CreateCard(checker, width: 8f, height: 8f, z: 3f);
-        Plane3D pane = CreatePane(new TransparentMaterial
-        {
-            Opacity = { Value = 0f },
-            Roughness = { Value = 1f },
-            Thickness = { Value = 4f },
-        });
+        Plane3D pane = CreatePane(
+            new TransparentMaterial
+            {
+                Opacity = { Value = 0f },
+                Roughness = { Value = 1f },
+                Thickness = { Value = 4f },
+            }
+        );
 
         Rendered rendered = Render(camera, [card, pane], [], s_background, width: size, height: size);
         float sum = 0f;
         int count = 0;
         for (int y = (size / 2) - 24; y < (size / 2) + 24; y++)
-            for (int x = (size / 2) - 24; x < (size / 2) + 24; x++)
-            {
-                sum += MathF.Abs(ReadFinalPixel(rendered.Pixels, size, x, y).X - ReadFinalPixel(rendered.Pixels, size, x + 1, y).X);
-                count++;
-            }
+        for (int x = (size / 2) - 24; x < (size / 2) + 24; x++)
+        {
+            sum += MathF.Abs(
+                ReadFinalPixel(rendered.Pixels, size, x, y).X - ReadFinalPixel(rendered.Pixels, size, x + 1, y).X
+            );
+            count++;
+        }
 
         float grain = sum / count;
         TestContext.Out.WriteLine($"Mean step between neighbors: {grain}");
@@ -780,7 +1007,11 @@ public sealed class TransparentRefractionTests
         const int size = 512;
         var camera = CreateCamera();
         Plane3D card = CreateCard(
-            CreateMap("plain.png", 4, 4, (_, _) => (40, 120, 200, 255)), width: 12f, height: 12f, z: 3f);
+            CreateMap("plain.png", 4, 4, (_, _) => (40, 120, 200, 255)),
+            width: 12f,
+            height: 12f,
+            z: 3f
+        );
         Plane3D pane = CreatePane(
             new TransparentMaterial
             {
@@ -788,7 +1019,8 @@ public sealed class TransparentRefractionTests
                 Roughness = { Value = roughness },
                 Thickness = { Value = 4f },
             },
-            rotation: new Vector3(70, 0, 0));
+            rotation: new Vector3(70, 0, 0)
+        );
         var cube = new Cube3D
         {
             Width = { Value = 0.4f },
@@ -806,15 +1038,17 @@ public sealed class TransparentRefractionTests
         float largest = 0f;
         int covered = 0;
         for (int y = 1; y < size - 1; y++)
-            for (int x = 1; x < size - 1; x++)
-            {
-                if (IsCube(x - 1, y) || IsCube(x + 1, y) || IsCube(x, y - 1) || IsCube(x, y + 1) || IsCube(x, y))
-                    covered++;
-                else
-                    largest = MathF.Max(largest, Red(both, x, y) - Red(paneOnly, x, y));
-            }
+        for (int x = 1; x < size - 1; x++)
+        {
+            if (IsCube(x - 1, y) || IsCube(x + 1, y) || IsCube(x, y - 1) || IsCube(x, y + 1) || IsCube(x, y))
+                covered++;
+            else
+                largest = MathF.Max(largest, Red(both, x, y) - Red(paneOnly, x, y));
+        }
 
-        TestContext.Out.WriteLine($"Roughness {roughness}, {samples} samples: {covered} pixels of the cube, red {largest}");
+        TestContext.Out.WriteLine(
+            $"Roughness {roughness}, {samples} samples: {covered} pixels of the cube, red {largest}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(covered, Is.InRange(1000, size * size / 10));
@@ -822,8 +1056,18 @@ public sealed class TransparentRefractionTests
             Assert.That(largest, Is.LessThan(roughness > 0f ? 0.04f : 0.02f));
         });
 
-        Rendered RenderScene(IReadOnlyList<Object3D> objects) => Render(
-            camera, objects, [], s_background, Colors.White, 1f, sampleCount: samples, width: size, height: size);
+        Rendered RenderScene(IReadOnlyList<Object3D> objects) =>
+            Render(
+                camera,
+                objects,
+                [],
+                s_background,
+                Colors.White,
+                1f,
+                sampleCount: samples,
+                width: size,
+                height: size
+            );
 
         static float Red(Rendered rendered, int x, int y) => ReadFinalPixel(rendered.Pixels, size, x, y).X;
 
@@ -835,21 +1079,25 @@ public sealed class TransparentRefractionTests
     public void Rough_glass_looks_the_same_next_to_smooth_glass(bool smoothFirst)
     {
         var camera = CreateCamera();
-        ImageTextureSource checker = CreateMap(
-            "shared-checker.png", 128, 128,
-            (x, y) => ((x / 8) + (y / 8)) % 2 == 0
+        ImageTextureSource checker = CreateMap("shared-checker.png", 128, 128, (x, y) =>
+            ((x / 8) + (y / 8)) % 2 == 0
                 ? ((byte)255, (byte)255, (byte)255, (byte)255)
-                : ((byte)0, (byte)0, (byte)0, (byte)255));
+                : ((byte)0, (byte)0, (byte)0, (byte)255)
+        );
         var card = CreateCard(checker, width: 8f, height: 8f, z: 3f);
-        TransparentMaterial Glass(float roughness) => new()
-        {
-            Opacity = { Value = 0f },
-            Roughness = { Value = roughness },
-            Thickness = { Value = 1f },
-        };
+        TransparentMaterial Glass(float roughness) =>
+            new()
+            {
+                Opacity = { Value = 0f },
+                Roughness = { Value = roughness },
+                Thickness = { Value = 1f },
+            };
         Plane3D Rough() => CreatePane(Glass(0.9f), scale: new Vector3(0.4f), position: new Vector3(-0.5f, 0, 0));
         Plane3D smooth = CreatePane(
-            Glass(0.05f), scale: new Vector3(0.4f), position: new Vector3(0.5f, 0, smoothFirst ? 0.3f : -0.3f));
+            Glass(0.05f),
+            scale: new Vector3(0.4f),
+            position: new Vector3(0.5f, 0, smoothFirst ? 0.3f : -0.3f)
+        );
 
         Rendered alone = Render(camera, [card, Rough()], [], s_background);
         Rendered together = Render(camera, [card, Rough(), smooth], [], s_background);
@@ -858,8 +1106,11 @@ public sealed class TransparentRefractionTests
             Assert.That(together.CaptureCount, Is.EqualTo(2));
             Assert.That(
                 Vector4.Distance(
-                    alone.ReadFramePixel(RoughX(alone), Center), together.ReadFramePixel(RoughX(together), Center)),
-                Is.LessThan(0.001f));
+                    alone.ReadFramePixel(RoughX(alone), Center),
+                    together.ReadFramePixel(RoughX(together), Center)
+                ),
+                Is.LessThan(0.001f)
+            );
         });
 
         static int RoughX(Rendered rendered)
@@ -875,9 +1126,9 @@ public sealed class TransparentRefractionTests
         float Measure(int size)
         {
             var camera = CreateCamera();
-            ImageTextureSource edgeMap = CreateMap(
-                $"same-edge-{size}.png", 128, 1,
-                (x, _) => x < 64 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)0, (byte)255, (byte)255));
+            ImageTextureSource edgeMap = CreateMap($"same-edge-{size}.png", 128, 1, (x, _) =>
+                x < 64 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)0, (byte)255, (byte)255)
+            );
             var card = CreateCard(edgeMap, width: 8f, height: 8f, z: 3f);
             var material = new TransparentMaterial
             {
@@ -888,7 +1139,13 @@ public sealed class TransparentRefractionTests
                 Thickness = { Value = 10f },
             };
             Rendered rendered = Render(
-                camera, [card, CreatePane(material)], [], s_background, width: size, height: size);
+                camera,
+                [card, CreatePane(material)],
+                [],
+                s_background,
+                width: size,
+                height: size
+            );
             int xStart = (int)(size * 0.28f);
             int xEnd = (int)(size * 0.72f);
             int yStart = (int)(size * 0.35f);
@@ -911,21 +1168,28 @@ public sealed class TransparentRefractionTests
         float small = Measure(129);
         float large = Measure(258);
         TestContext.Out.WriteLine($"Relative blur width: 129 -> {small}, 258 -> {large}");
-        Assert.That(MathF.Abs(small - large), Is.LessThan(0.04f),
-            "The blur width relative to the image is the same at both render sizes.");
+        Assert.That(
+            MathF.Abs(small - large),
+            Is.LessThan(0.04f),
+            "The blur width relative to the image is the same at both render sizes."
+        );
     }
 
     [TestCase(false, 1)]
     [TestCase(false, 4)]
     [TestCase(true, 1)]
     [TestCase(true, 4)]
-    public void Double_sided_refracts_from_the_front_and_back_with_one_and_four_samples(
-        bool doubleSided, int samples)
+    public void Double_sided_refracts_from_the_front_and_back_with_one_and_four_samples(bool doubleSided, int samples)
     {
         foreach (bool back in new[] { false, true })
         {
             var camera = CreateCamera(back);
-            var card = CreateCard(CreateRampMap($"double-{doubleSided}-{samples}-{back}.png"), width: 8f, height: 8f, z: 3f);
+            var card = CreateCard(
+                CreateRampMap($"double-{doubleSided}-{samples}-{back}.png"),
+                width: 8f,
+                height: 8f,
+                z: 3f
+            );
             var material = new TransparentMaterial
             {
                 Color = { Value = Colors.White },
@@ -943,9 +1207,13 @@ public sealed class TransparentRefractionTests
             if (back && !doubleSided)
             {
                 TestContext.Out.WriteLine(
-                    $"Back, one-sided, samples {samples}: capture {actual.CaptureCount}, pixel {pixel}");
-                Assert.That(actual.Pixels, Is.EqualTo(reference.Pixels),
-                    "A one-sided pane viewed from behind is culled.");
+                    $"Back, one-sided, samples {samples}: capture {actual.CaptureCount}, pixel {pixel}"
+                );
+                Assert.That(
+                    actual.Pixels,
+                    Is.EqualTo(reference.Pixels),
+                    "A one-sided pane viewed from behind is culled."
+                );
                 continue;
             }
 
@@ -955,14 +1223,29 @@ public sealed class TransparentRefractionTests
             if (back)
                 normal = -normal;
             Refraction refraction = ComputeRefraction(
-                Vector3.Zero, normal, camera.Position.Value, view, projection, 1.2f, 1.5f, 1f, uv0);
-            Vector4 behind = SampleBilinear(
-                reference.Pixels, reference.Width, reference.Height, refraction.Uv1);
+                Vector3.Zero,
+                normal,
+                camera.Position.Value,
+                view,
+                projection,
+                1.2f,
+                1.5f,
+                1f,
+                uv0
+            );
+            Vector4 behind = SampleBilinear(reference.Pixels, reference.Width, reference.Height, refraction.Uv1);
             Vector4 expected = CompositeSurfaceOnly(
-                material, normal, Vector3.Zero, camera.Position.Value, behind, material.Opacity.Value);
+                material,
+                normal,
+                Vector3.Zero,
+                camera.Position.Value,
+                behind,
+                material.Opacity.Value
+            );
             TestContext.Out.WriteLine(
                 $"DoubleSided {doubleSided}, samples {samples}, back {back}: pixel {pixel}, expected {expected}, "
-                + $"captures {actual.CaptureCount}");
+                    + $"captures {actual.CaptureCount}"
+            );
             Assert.Multiple(() =>
             {
                 if (samples == 4)
@@ -978,20 +1261,20 @@ public sealed class TransparentRefractionTests
     public void Double_sided_sphere_shows_its_front_like_a_one_sided_one(int samples)
     {
         var camera = CreateCamera();
-        ImageTextureSource picture = CreateMap(
-            "double-sided-picture.png", 128, 1,
-            (x, _) => x / 8 % 2 == 0 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)0, (byte)255, (byte)255));
+        ImageTextureSource picture = CreateMap("double-sided-picture.png", 128, 1, (x, _) =>
+            x / 8 % 2 == 0 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)0, (byte)255, (byte)255)
+        );
         var card = CreateCard(picture, width: 8f, height: 8f, z: 3f);
 
         byte[] oneSided = RenderSphere(false).Pixels;
         byte[] doubleSided = RenderSphere(true).Pixels;
         int different = 0;
         for (int y = 0; y < Size; y++)
-            for (int x = 0; x < Size; x++)
-            {
-                if (Vector4.Distance(ReadFinalPixel(oneSided, Size, x, y), ReadFinalPixel(doubleSided, Size, x, y)) > 0.02f)
-                    different++;
-            }
+        for (int x = 0; x < Size; x++)
+        {
+            if (Vector4.Distance(ReadFinalPixel(oneSided, Size, x, y), ReadFinalPixel(doubleSided, Size, x, y)) > 0.02f)
+                different++;
+        }
 
         TestContext.Out.WriteLine($"Different pixels: {different} of {Size * Size}");
         // Where the front ends, samples on the silhouette can belong to either side.
@@ -1024,7 +1307,13 @@ public sealed class TransparentRefractionTests
     {
         (float Thickness, bool DoubleSided)[] frames =
         [
-            (0f, false), (4f, false), (4f, true), (0f, true), (4f, false), (0f, false), (4f, true),
+            (0f, false),
+            (4f, false),
+            (4f, true),
+            (0f, true),
+            (4f, false),
+            (0f, false),
+            (4f, true),
         ];
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
@@ -1061,16 +1350,18 @@ public sealed class TransparentRefractionTests
                     Thickness = { Value = thickness },
                     DoubleSided = { Value = doubleSided },
                 };
-                using var freshMaterialResource =
-                    (TransparentMaterial.Resource)freshMaterial.ToResource(composition);
+                using var freshMaterialResource = (TransparentMaterial.Resource)freshMaterial.ToResource(composition);
                 using var freshPane = CreatePaneResource(composition, freshMaterialResource);
                 renderer.Render(composition, cameraResource, [freshPane], [], s_background, Colors.White, 1f);
                 byte[] expected = renderer.DownloadPixels();
 
                 Assert.Multiple(() =>
                 {
-                    Assert.That(actual, Is.EqualTo(expected),
-                        $"Frame thickness={thickness}, doubleSided={doubleSided} matches a fresh material.");
+                    Assert.That(
+                        actual,
+                        Is.EqualTo(expected),
+                        $"Frame thickness={thickness}, doubleSided={doubleSided} matches a fresh material."
+                    );
                     Assert.That(captures, Is.EqualTo(thickness > 0f ? 1 : 0));
                 });
             }
@@ -1080,18 +1371,8 @@ public sealed class TransparentRefractionTests
     [Test]
     public void Thickness_survives_scene_save_and_load()
     {
-        var material = new TransparentMaterial
-        {
-            Thickness = { Value = 12.5f },
-            IndexOfRefraction = { Value = 1.7f },
-        };
-        var scene = new Scene3D
-        {
-            Objects =
-            {
-                new Cube3D { Material = { Value = material } },
-            },
-        };
+        var material = new TransparentMaterial { Thickness = { Value = 12.5f }, IndexOfRefraction = { Value = 1.7f } };
+        var scene = new Scene3D { Objects = { new Cube3D { Material = { Value = material } } } };
         JsonObject saved = CoreSerializer.SerializeToJsonObject(scene);
         var restored = (Scene3D)CoreSerializer.DeserializeFromJsonObject(saved, typeof(Scene3D));
         var restoredCube = (Cube3D)restored.Objects[0];
@@ -1112,7 +1393,8 @@ public sealed class TransparentRefractionTests
         Vector4 behind,
         float opacity,
         Color? ambientColor = null,
-        float ambientIntensity = 0f)
+        float ambientIntensity = 0f
+    )
     {
         Vector4 baseColor = material.Color.Value.ToLinearPremultiplied();
         float f0 = TransparentMaterialTests.FresnelF0(material.IndexOfRefraction.Value);
@@ -1121,18 +1403,23 @@ public sealed class TransparentRefractionTests
         float fresnel = f0 + (1f - f0) * MathF.Pow(1f - nDotV, 5f);
         float coverage = opacity + (1f - opacity) * (fresnel * 0.5f);
         float alpha = coverage * baseColor.W;
-        Vector3 ambient = baseColor.AsVector3()
+        Vector3 ambient =
+            baseColor.AsVector3()
             * ((ambientColor ?? Colors.White).ToLinearPremultiplied().AsVector3() * ambientIntensity);
         Vector3 surface = ambient * coverage;
         return new Vector4(
             surface.X + (behind.X * (1f - alpha)),
             surface.Y + (behind.Y * (1f - alpha)),
             surface.Z + (behind.Z * (1f - alpha)),
-            alpha + behind.W * (1f - alpha));
+            alpha + behind.W * (1f - alpha)
+        );
     }
 
     private static (Vector3 Origin, Vector3 Direction) PixelRay(
-        Matrix4x4 view, Matrix4x4 projection, Vector2 framebufferUv)
+        Matrix4x4 view,
+        Matrix4x4 projection,
+        Vector2 framebufferUv
+    )
     {
         if (!Matrix4x4.Invert(view * projection, out Matrix4x4 inverse))
             throw new InvalidOperationException("The camera matrix is not invertible.");
@@ -1140,7 +1427,9 @@ public sealed class TransparentRefractionTests
         static Vector3 Unproject(Vector2 uv, float ndcZ, Matrix4x4 inverseViewProjection)
         {
             Vector4 homogeneous = Vector4.Transform(
-                new Vector4((uv.X * 2f) - 1f, (uv.Y * 2f) - 1f, ndcZ, 1f), inverseViewProjection);
+                new Vector4((uv.X * 2f) - 1f, (uv.Y * 2f) - 1f, ndcZ, 1f),
+                inverseViewProjection
+            );
             return new Vector3(homogeneous.X, homogeneous.Y, homogeneous.Z) / homogeneous.W;
         }
 
@@ -1150,7 +1439,13 @@ public sealed class TransparentRefractionTests
     }
 
     private static (Vector3 Position, Vector3 Normal) IntersectSphereFront(
-        Camera3D camera, Matrix4x4 view, Matrix4x4 projection, Vector3 center, float radius, Vector2 uv)
+        Camera3D camera,
+        Matrix4x4 view,
+        Matrix4x4 projection,
+        Vector3 center,
+        float radius,
+        Vector2 uv
+    )
     {
         _ = camera;
         (Vector3 origin, Vector3 direction) = PixelRay(view, projection, uv);
@@ -1167,16 +1462,14 @@ public sealed class TransparentRefractionTests
         return (position, Vector3.Normalize(position - center));
     }
 
-    private static Vector3 WorldPointOnRayAtZ(
-        Matrix4x4 view, Matrix4x4 projection, Vector2 uv, float worldZ)
+    private static Vector3 WorldPointOnRayAtZ(Matrix4x4 view, Matrix4x4 projection, Vector2 uv, float worldZ)
     {
         (Vector3 origin, Vector3 direction) = PixelRay(view, projection, uv);
         float t = (worldZ - origin.Z) / direction.Z;
         return origin + (direction * t);
     }
 
-    private static Object3D.Resource CreatePaneResource(
-        CompositionContext composition, Material3D.Resource material)
+    private static Object3D.Resource CreatePaneResource(CompositionContext composition, Material3D.Resource material)
     {
         var pane = new Plane3D
         {
@@ -1198,18 +1491,18 @@ public sealed class TransparentRefractionTests
         float thickness,
         float ior,
         float scale,
-        Vector2 uv0)
+        Vector2 uv0
+    )
     {
         Vector3 N = Vector3.Normalize(normal);
-        Vector3 V = projection.M44 == 1f
-            ? Vector3.Normalize(new Vector3(view.M13, view.M23, view.M33))
-            : Vector3.Normalize(cameraPosition - fragWorldPos);
+        Vector3 V =
+            projection.M44 == 1f
+                ? Vector3.Normalize(new Vector3(view.M13, view.M23, view.M33))
+                : Vector3.Normalize(cameraPosition - fragWorldPos);
         float eta = 1f / ior;
         float nDotI = Vector3.Dot(N, -V);
         float k = 1f - (eta * eta * (1f - (nDotI * nDotI)));
-        Vector3 T = k < 0f
-            ? Vector3.Zero
-            : (eta * -V) - ((eta * nDotI) + MathF.Sqrt(k)) * N;
+        Vector3 T = k < 0f ? Vector3.Zero : (eta * -V) - ((eta * nDotI) + MathF.Sqrt(k)) * N;
         float d = thickness * scale;
         Vector3 exit = fragWorldPos + (T * d);
 
@@ -1229,9 +1522,7 @@ public sealed class TransparentRefractionTests
     private static Vector2 ScreenUv(Vector3 world, Matrix4x4 view, Matrix4x4 projection)
     {
         Vector4 clip = Vector4.Transform(new Vector4(world, 1f), view * projection);
-        return new Vector2(
-            ((clip.X / clip.W) * 0.5f) + 0.5f,
-            ((clip.Y / clip.W) * 0.5f) + 0.5f);
+        return new Vector2(((clip.X / clip.W) * 0.5f) + 0.5f, ((clip.Y / clip.W) * 0.5f) + 0.5f);
     }
 
     private readonly record struct Refraction(Vector3 Direction, Vector3 Exit, Vector2 Uv1);
@@ -1244,18 +1535,18 @@ public sealed class TransparentRefractionTests
         int CaptureCount,
         int EntryCount,
         int Width,
-        int Height)
+        int Height
+    )
     {
-        public Vector4 ReadFramePixel(int frameX, int frameY)
-            => ReadFinalPixel(Pixels, Width, frameX, Height - 1 - frameY);
+        public Vector4 ReadFramePixel(int frameX, int frameY) =>
+            ReadFinalPixel(Pixels, Width, frameX, Height - 1 - frameY);
     }
 
     private static Vector4 ReadFinalPixel(byte[] pixels, int width, int x, int y)
     {
         ReadOnlySpan<Half> values = MemoryMarshal.Cast<byte, Half>(pixels);
         int i = ((y * width) + x) * 4;
-        return new Vector4(
-            (float)values[i], (float)values[i + 1], (float)values[i + 2], (float)values[i + 3]);
+        return new Vector4((float)values[i], (float)values[i + 1], (float)values[i + 2], (float)values[i + 3]);
     }
 
     private static Vector4 SampleBilinear(byte[] finalPixels, int width, int height, Vector2 framebufferUv)
@@ -1267,9 +1558,24 @@ public sealed class TransparentRefractionTests
         float tx = x - x0;
         float ty = y - y0;
         Vector4 s00 = ReadFinalPixel(finalPixels, width, Math.Clamp(x0, 0, width - 1), Math.Clamp(y0, 0, height - 1));
-        Vector4 s10 = ReadFinalPixel(finalPixels, width, Math.Clamp(x0 + 1, 0, width - 1), Math.Clamp(y0, 0, height - 1));
-        Vector4 s01 = ReadFinalPixel(finalPixels, width, Math.Clamp(x0, 0, width - 1), Math.Clamp(y0 + 1, 0, height - 1));
-        Vector4 s11 = ReadFinalPixel(finalPixels, width, Math.Clamp(x0 + 1, 0, width - 1), Math.Clamp(y0 + 1, 0, height - 1));
+        Vector4 s10 = ReadFinalPixel(
+            finalPixels,
+            width,
+            Math.Clamp(x0 + 1, 0, width - 1),
+            Math.Clamp(y0, 0, height - 1)
+        );
+        Vector4 s01 = ReadFinalPixel(
+            finalPixels,
+            width,
+            Math.Clamp(x0, 0, width - 1),
+            Math.Clamp(y0 + 1, 0, height - 1)
+        );
+        Vector4 s11 = ReadFinalPixel(
+            finalPixels,
+            width,
+            Math.Clamp(x0 + 1, 0, width - 1),
+            Math.Clamp(y0 + 1, 0, height - 1)
+        );
         Vector4 top = Vector4.Lerp(s00, s10, tx);
         Vector4 bottom = Vector4.Lerp(s01, s11, tx);
         return Vector4.Lerp(top, bottom, ty);
@@ -1285,7 +1591,8 @@ public sealed class TransparentRefractionTests
         Skybox3D? skybox = null,
         int sampleCount = 1,
         int width = Size,
-        int height = Size)
+        int height = Size
+    )
     {
         return GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
@@ -1311,14 +1618,30 @@ public sealed class TransparentRefractionTests
 
                 if (skyboxResource is null)
                 {
-                    renderer.Render(composition, cameraResource, objectResources, lightResources,
-                        background, ambientColor ?? Colors.White, ambientIntensity);
+                    renderer.Render(
+                        composition,
+                        cameraResource,
+                        objectResources,
+                        lightResources,
+                        background,
+                        ambientColor ?? Colors.White,
+                        ambientIntensity
+                    );
                 }
                 else
                 {
-                    renderer.Render(composition, cameraResource, objectResources, lightResources,
-                        background, ambientColor ?? Colors.White, ambientIntensity,
-                        gizmoTarget: null, gizmoMode: GizmoMode.None, skybox: skyboxResource);
+                    renderer.Render(
+                        composition,
+                        cameraResource,
+                        objectResources,
+                        lightResources,
+                        background,
+                        ambientColor ?? Colors.White,
+                        ambientIntensity,
+                        gizmoTarget: null,
+                        gizmoMode: GizmoMode.None,
+                        skybox: skyboxResource
+                    );
                 }
 
                 byte[] pixels = renderer.DownloadPixels();
@@ -1330,7 +1653,8 @@ public sealed class TransparentRefractionTests
                     renderer.BackgroundCaptureCount,
                     renderer.TransparentEntryCount,
                     width,
-                    height);
+                    height
+                );
             }
             finally
             {
@@ -1343,8 +1667,7 @@ public sealed class TransparentRefractionTests
         });
     }
 
-    private static Vector2 FramePixelUv(int frameX, int frameY)
-        => new((frameX + 0.5f) / Size, (frameY + 0.5f) / Size);
+    private static Vector2 FramePixelUv(int frameX, int frameY) => new((frameX + 0.5f) / Size, (frameY + 0.5f) / Size);
 
     private static (Matrix4x4 View, Matrix4x4 Projection) CameraMatrices(Camera3D camera)
     {
@@ -1353,31 +1676,35 @@ public sealed class TransparentRefractionTests
         return (resource.GetViewMatrix(), resource.GetProjectionMatrix(1f));
     }
 
-    private static PerspectiveCamera CreateCamera(bool back = false) => new()
-    {
-        Position = { Value = new Vector3(0, 0, back ? CameraDistance : -CameraDistance) },
-        Target = { Value = Vector3.Zero },
-        Up = { Value = -Vector3.UnitY },
-        FieldOfView = { Value = 45f },
-        NearPlane = { Value = 0.1f },
-        FarPlane = { Value = 100f },
-    };
+    private static PerspectiveCamera CreateCamera(bool back = false) =>
+        new()
+        {
+            Position = { Value = new Vector3(0, 0, back ? CameraDistance : -CameraDistance) },
+            Target = { Value = Vector3.Zero },
+            Up = { Value = -Vector3.UnitY },
+            FieldOfView = { Value = 45f },
+            NearPlane = { Value = 0.1f },
+            FarPlane = { Value = 100f },
+        };
 
-    private static OrthographicCamera CreateOrthographicCamera() => new()
-    {
-        Position = { Value = new Vector3(0, 0, -CameraDistance) },
-        Target = { Value = Vector3.Zero },
-        Up = { Value = -Vector3.UnitY },
-        Width = { Value = 4f },
-        NearPlane = { Value = 0.1f },
-        FarPlane = { Value = 100f },
-    };
+    private static OrthographicCamera CreateOrthographicCamera() =>
+        new()
+        {
+            Position = { Value = new Vector3(0, 0, -CameraDistance) },
+            Target = { Value = Vector3.Zero },
+            Up = { Value = -Vector3.UnitY },
+            Width = { Value = 4f },
+            NearPlane = { Value = 0.1f },
+            FarPlane = { Value = 100f },
+        };
 
     private static Plane3D CreatePane(
         TransparentMaterial material,
         Vector3? rotation = null,
         Vector3? scale = null,
-        Vector3? position = null) => new()
+        Vector3? position = null
+    ) =>
+        new()
         {
             Width = { Value = 2f },
             Height = { Value = 2f },
@@ -1387,22 +1714,23 @@ public sealed class TransparentRefractionTests
             Material = { Value = material },
         };
 
-    private static Plane3D CreateCard(ImageTextureSource map, float width, float height, float z) => new()
-    {
-        Width = { Value = width },
-        Height = { Value = height },
-        Position = { Value = new Vector3(0, 0, z) },
-        Rotation = { Value = new Vector3(90, 0, 0) },
-        Material =
+    private static Plane3D CreateCard(ImageTextureSource map, float width, float height, float z) =>
+        new()
         {
-            Value = new UnlitMaterial
+            Width = { Value = width },
+            Height = { Value = height },
+            Position = { Value = new Vector3(0, 0, z) },
+            Rotation = { Value = new Vector3(90, 0, 0) },
+            Material =
             {
-                Color = { Value = Colors.White },
-                ColorMap = { Value = map },
-                AlphaMode = { Value = AlphaMode.Opaque },
+                Value = new UnlitMaterial
+                {
+                    Color = { Value = Colors.White },
+                    ColorMap = { Value = map },
+                    AlphaMode = { Value = AlphaMode.Opaque },
+                },
             },
-        },
-    };
+        };
 
     private static Matrix4x4 PlaneWorld(Plane3D pane)
     {
@@ -1411,13 +1739,18 @@ public sealed class TransparentRefractionTests
         Matrix4x4 rotation = Matrix4x4.CreateFromYawPitchRoll(
             pane.Rotation.Value.Y * toRadians,
             pane.Rotation.Value.X * toRadians,
-            pane.Rotation.Value.Z * toRadians);
+            pane.Rotation.Value.Z * toRadians
+        );
         Matrix4x4 translation = Matrix4x4.CreateTranslation(pane.Position.Value);
         return scale * rotation * translation;
     }
 
     private ImageTextureSource CreateMap(
-        string name, int width, int height, Func<int, int, (byte R, byte G, byte B, byte A)> pixelAt)
+        string name,
+        int width,
+        int height,
+        Func<int, int, (byte R, byte G, byte B, byte A)> pixelAt
+    )
     {
         string path = Path.Combine(_directory.FullName, name);
         using (var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul)))
@@ -1440,11 +1773,6 @@ public sealed class TransparentRefractionTests
         return new ImageTextureSource { Source = { Value = image } };
     }
 
-    private ImageTextureSource CreateRampMap(string name) => CreateMap(
-        name, 128, 128,
-        (x, y) => (
-            (byte)(x * 255 / 127),
-            (byte)(y * 255 / 127),
-            (byte)128,
-            (byte)255));
+    private ImageTextureSource CreateRampMap(string name) =>
+        CreateMap(name, 128, 128, (x, y) => ((byte)(x * 255 / 127), (byte)(y * 255 / 127), (byte)128, (byte)255));
 }

@@ -16,7 +16,8 @@ public sealed partial class Reconciler
     private void ValidateInsertedSubtrees(
         ObjectLookup sandbox,
         List<ChangeSetEntry> changes,
-        List<ValidationOutcome> validation)
+        List<ValidationOutcome> validation
+    )
     {
         foreach (ChangeSetEntry change in changes)
         {
@@ -27,14 +28,10 @@ public sealed partial class Reconciler
         }
     }
 
-    private void ValidateInsertedNode(
-        ObjectLookup sandbox,
-        JsonObject node,
-        List<ValidationOutcome> validation)
+    private void ValidateInsertedNode(ObjectLookup sandbox, JsonObject node, List<ValidationOutcome> validation)
     {
         // Start/Length have no property validator (see ValidateChangedElementTimelines).
-        if (CollectionReconciler.TryGetId(node, out Guid nodeId)
-            && sandbox.Find(nodeId) is Element element)
+        if (CollectionReconciler.TryGetId(node, out Guid nodeId) && sandbox.Find(nodeId) is Element element)
         {
             ValidateElementTimeline(element, validation);
         }
@@ -71,18 +68,23 @@ public sealed partial class Reconciler
     private static void ValidateChangedElementTimelines(
         ObjectLookup sandbox,
         List<ChangeSetEntry> changes,
-        List<ValidationOutcome> validation)
+        List<ValidationOutcome> validation
+    )
     {
         var seen = new HashSet<Guid>();
         foreach (ChangeSetEntry change in changes)
         {
-            if (change.Operation == ChangeOperations.SetProperty
+            if (
+                change.Operation == ChangeOperations.SetProperty
                 && change.TargetId is { } id
-                && (change.Path.EndsWith("/Start", StringComparison.Ordinal)
-                    || change.Path.EndsWith("/Length", StringComparison.Ordinal))
+                && (
+                    change.Path.EndsWith("/Start", StringComparison.Ordinal)
+                    || change.Path.EndsWith("/Length", StringComparison.Ordinal)
+                )
                 && Guid.TryParse(id, out Guid guid)
                 && seen.Add(guid)
-                && sandbox.Find(guid) is Element element)
+                && sandbox.Find(guid) is Element element
+            )
             {
                 ValidateElementTimeline(element, validation);
             }
@@ -94,20 +96,26 @@ public sealed partial class Reconciler
         string identity = DescribeElement(element);
         if (element.Start.Value < MediaTime.Zero)
         {
-            validation.Add(ValidationOutcome.Rejected(
-                element.Start.Value.ToTimeSpan().ToString("c"),
-                $"Element {identity} Start '{element.Start.Value.ToTimeSpan():c}' must be non-negative.",
-                options: null,
-                $"Set a non-negative Start on element {element.Id.Value}."));
+            validation.Add(
+                ValidationOutcome.Rejected(
+                    element.Start.Value.ToTimeSpan().ToString("c"),
+                    $"Element {identity} Start '{element.Start.Value.ToTimeSpan():c}' must be non-negative.",
+                    options: null,
+                    $"Set a non-negative Start on element {element.Id.Value}."
+                )
+            );
         }
 
         if (element.Length.Value <= MediaTime.Zero)
         {
-            validation.Add(ValidationOutcome.Rejected(
-                element.Length.Value.ToTimeSpan().ToString("c"),
-                $"Element {identity} Length '{element.Length.Value.ToTimeSpan():c}' must be positive.",
-                options: null,
-                $"Set a positive Length on element {element.Id.Value}."));
+            validation.Add(
+                ValidationOutcome.Rejected(
+                    element.Length.Value.ToTimeSpan().ToString("c"),
+                    $"Element {identity} Length '{element.Length.Value.ToTimeSpan():c}' must be positive.",
+                    options: null,
+                    $"Set a positive Length on element {element.Id.Value}."
+                )
+            );
         }
     }
 
@@ -116,17 +124,21 @@ public sealed partial class Reconciler
     private static void ValidateChangedObjectTimelines(
         ObjectLookup sandbox,
         List<ChangeSetEntry> changes,
-        List<ValidationOutcome> validation)
+        List<ValidationOutcome> validation
+    )
     {
         foreach (ChangeSetEntry change in changes)
         {
             string member = change.Path[(change.Path.LastIndexOf('/') + 1)..];
-            if (member is not (nameof(EngineObject.Start) or nameof(EngineObject.Duration) or nameof(EngineObject.ZIndex))
+            if (
+                member
+                    is not (nameof(EngineObject.Start) or nameof(EngineObject.Duration) or nameof(EngineObject.ZIndex))
                 || change is not { Operation: ChangeOperations.SetProperty, NewValue: { } requested }
                 || !Guid.TryParse(change.TargetId, out Guid id)
                 || sandbox.Find(id) is not EngineObject { HierarchicalParent: Element element } obj
                 // A type can save a property of its own by that name, as ClipTransition does its Duration.
-                || obj.Properties.Any(property => property.Name == member && CoreObject.IsAutoSerialized(property)))
+                || obj.Properties.Any(property => property.Name == member && CoreObject.IsAutoSerialized(property))
+            )
             {
                 continue;
             }
@@ -143,17 +155,21 @@ public sealed partial class Reconciler
             }
 
             string elementMember = member == nameof(EngineObject.Duration) ? nameof(Element.Length) : member;
-            validation.Add(ValidationOutcome.Rejected(
-                requested,
-                $"Object '{id}' takes its {member} from element {DescribeElement(element)}, so it cannot be set to '{requested}'.",
-                options: null,
-                $"Set {elementMember} on element {element.Id.Value}, which all its objects follow, and leave {member} out of the object. Put an object that needs its own {member} in a separate element."));
+            validation.Add(
+                ValidationOutcome.Rejected(
+                    requested,
+                    $"Object '{id}' takes its {member} from element {DescribeElement(element)}, so it cannot be set to '{requested}'.",
+                    options: null,
+                    $"Set {elementMember} on element {element.Id.Value}, which all its objects follow, and leave {member} out of the object. Put an object that needs its own {member} in a separate element."
+                )
+            );
         }
     }
 
     // Document times are whole ticks and snap to frames, so the same time can be some ticks off once it is applied.
-    private static bool IsSameTime(JsonNode requested, MediaTime applied)
-        => Math.Abs(requested.Deserialize<MediaTime>(JsonHelper.SerializerOptions).ToSeconds() - applied.ToSeconds()) < 1e-6;
+    private static bool IsSameTime(JsonNode requested, MediaTime applied) =>
+        Math.Abs(requested.Deserialize<MediaTime>(JsonHelper.SerializerOptions).ToSeconds() - applied.ToSeconds())
+        < 1e-6;
 
     // A full desired document or merge patch can set Scene Width/Height/Duration to a non-positive
     // value that create_project/add_scene reject on their own inputs but no per-property validator
@@ -167,20 +183,26 @@ public sealed partial class Reconciler
 
         if (scene.FrameSize.Value.Width <= 0 || scene.FrameSize.Value.Height <= 0)
         {
-            validation.Add(ValidationOutcome.Rejected(
-                $"{scene.FrameSize.Value.Width}x{scene.FrameSize.Value.Height}",
-                $"Scene frame size '{scene.FrameSize.Value.Width}x{scene.FrameSize.Value.Height}' must be positive.",
-                options: null,
-                "Set Width and Height to positive pixel values before applying."));
+            validation.Add(
+                ValidationOutcome.Rejected(
+                    $"{scene.FrameSize.Value.Width}x{scene.FrameSize.Value.Height}",
+                    $"Scene frame size '{scene.FrameSize.Value.Width}x{scene.FrameSize.Value.Height}' must be positive.",
+                    options: null,
+                    "Set Width and Height to positive pixel values before applying."
+                )
+            );
         }
 
         if (scene.Duration.Value <= MediaTime.Zero)
         {
-            validation.Add(ValidationOutcome.Rejected(
-                scene.Duration.Value.ToTimeSpan().ToString("c"),
-                $"Scene duration '{scene.Duration.Value.ToTimeSpan():c}' must be positive.",
-                options: null,
-                "Set a positive Duration before applying."));
+            validation.Add(
+                ValidationOutcome.Rejected(
+                    scene.Duration.Value.ToTimeSpan().ToString("c"),
+                    $"Scene duration '{scene.Duration.Value.ToTimeSpan():c}' must be positive.",
+                    options: null,
+                    "Set a positive Duration before applying."
+                )
+            );
         }
     }
 
@@ -189,7 +211,8 @@ public sealed partial class Reconciler
         CoreObject sandboxRoot,
         JsonObject currentDocument,
         JsonObject desiredDocument,
-        List<ValidationOutcome> validation)
+        List<ValidationOutcome> validation
+    )
     {
         if (sandboxRoot is not Scene sandboxScene)
         {
@@ -206,22 +229,32 @@ public sealed partial class Reconciler
             {
                 if (!float.IsFinite(pos.X) || !float.IsFinite(pos.Y))
                 {
-                    validation.Add(ValidationOutcome.Rejected(
-                        $"{pos.X}, {pos.Y}",
-                        $"Scene marker '{marker.Id.Value}' Position must use finite coordinates.",
-                        options: null,
-                        "Pass finite scene pixel coordinates for Position, or omit/null it for a timeline-only marker."));
+                    validation.Add(
+                        ValidationOutcome.Rejected(
+                            $"{pos.X}, {pos.Y}",
+                            $"Scene marker '{marker.Id.Value}' Position must use finite coordinates.",
+                            options: null,
+                            "Pass finite scene pixel coordinates for Position, or omit/null it for a timeline-only marker."
+                        )
+                    );
                 }
-                else if ((pos.X < 0 || pos.Y < 0 || pos.X > frameSize.Width || pos.Y > frameSize.Height)
-                         && !HadSamePosition(liveScene, currentSceneMarkers, desiredSceneMarkers, marker))
+                else if (
+                    (pos.X < 0 || pos.Y < 0 || pos.X > frameSize.Width || pos.Y > frameSize.Height)
+                    && !HadSamePosition(liveScene, currentSceneMarkers, desiredSceneMarkers, marker)
+                )
                 {
-                    validation.Add(ValidationOutcome.Rejected(
-                        FormattableString.Invariant($"{pos.X:0.##}, {pos.Y:0.##}"),
-                        FormattableString.Invariant(
-                            $"Scene marker '{marker.Id.Value}' Position ({pos.X:0.##}, {pos.Y:0.##}) is outside the scene frame (0..{frameSize.Width}, 0..{frameSize.Height})."),
-                        options: null,
-                        FormattableString.Invariant(
-                            $"Use scene pixel coordinates within [0, {frameSize.Width}] x [0, {frameSize.Height}], or null to unpin.")));
+                    validation.Add(
+                        ValidationOutcome.Rejected(
+                            FormattableString.Invariant($"{pos.X:0.##}, {pos.Y:0.##}"),
+                            FormattableString.Invariant(
+                                $"Scene marker '{marker.Id.Value}' Position ({pos.X:0.##}, {pos.Y:0.##}) is outside the scene frame (0..{frameSize.Width}, 0..{frameSize.Height})."
+                            ),
+                            options: null,
+                            FormattableString.Invariant(
+                                $"Use scene pixel coordinates within [0, {frameSize.Width}] x [0, {frameSize.Height}], or null to unpin."
+                            )
+                        )
+                    );
                 }
             }
         }
@@ -239,28 +272,42 @@ public sealed partial class Reconciler
                 continue;
             }
 
-            Element? liveElement = liveElements is not null && liveElements.TryGetValue(element.Id.Value, out var indexed)
-                ? indexed.Element
-                : null;
-            Dictionary<Guid, JsonObject> currentMarkers = currentElements.TryGetValue(element.Id.Value, out JsonObject? currentElementJson)
+            Element? liveElement =
+                liveElements is not null && liveElements.TryGetValue(element.Id.Value, out var indexed)
+                    ? indexed.Element
+                    : null;
+            Dictionary<Guid, JsonObject> currentMarkers = currentElements.TryGetValue(
+                element.Id.Value,
+                out JsonObject? currentElementJson
+            )
                 ? IndexSerializedItems(currentElementJson, nameof(Element.Markers))
                 : [];
-            Dictionary<Guid, JsonObject> desiredMarkers = desiredElements.TryGetValue(element.Id.Value, out JsonObject? desiredElementJson)
+            Dictionary<Guid, JsonObject> desiredMarkers = desiredElements.TryGetValue(
+                element.Id.Value,
+                out JsonObject? desiredElementJson
+            )
                 ? IndexSerializedItems(desiredElementJson, nameof(Element.Markers))
                 : [];
 
             foreach (ElementMarker marker in element.Markers)
             {
-                if (marker.Time.Value > element.Length.Value
-                    && !HadSameTime(liveElement, currentMarkers, desiredMarkers, marker))
+                if (
+                    marker.Time.Value > element.Length.Value
+                    && !HadSameTime(liveElement, currentMarkers, desiredMarkers, marker)
+                )
                 {
-                    validation.Add(ValidationOutcome.Rejected(
-                        marker.Time.Value.ToTimeSpan().ToString("c"),
-                        FormattableString.Invariant(
-                            $"Element marker '{marker.Id.Value}' Time ({marker.Time.Value.ToSeconds():0.###}s) exceeds element '{element.Id.Value}' length ({element.Length.Value.ToSeconds():0.###}s)."),
-                        options: null,
-                        FormattableString.Invariant(
-                            $"Set Time within [0, {element.Length.Value.ToSeconds():0.###}] seconds (relative to Element.Start).")));
+                    validation.Add(
+                        ValidationOutcome.Rejected(
+                            marker.Time.Value.ToTimeSpan().ToString("c"),
+                            FormattableString.Invariant(
+                                $"Element marker '{marker.Id.Value}' Time ({marker.Time.Value.ToSeconds():0.###}s) exceeds element '{element.Id.Value}' length ({element.Length.Value.ToSeconds():0.###}s)."
+                            ),
+                            options: null,
+                            FormattableString.Invariant(
+                                $"Set Time within [0, {element.Length.Value.ToSeconds():0.###}] seconds (relative to Element.Start)."
+                            )
+                        )
+                    );
                 }
 
                 bool hasObjectId = marker.ObjectId.Value.HasValue;
@@ -272,23 +319,27 @@ public sealed partial class Reconciler
                         continue;
                     }
 
-                    validation.Add(ValidationOutcome.Rejected(
-                        marker.Id.Value.ToString(),
-                        $"Element marker '{marker.Id.Value}' on element '{element.Id.Value}' must set both ObjectId and PropertyName, or neither.",
-                        options: null,
-                        "Set both ObjectId and PropertyName to attach the marker to a property, or set both to null for an element marker."));
+                    validation.Add(
+                        ValidationOutcome.Rejected(
+                            marker.Id.Value.ToString(),
+                            $"Element marker '{marker.Id.Value}' on element '{element.Id.Value}' must set both ObjectId and PropertyName, or neither.",
+                            options: null,
+                            "Set both ObjectId and PropertyName to attach the marker to a property, or set both to null for an element marker."
+                        )
+                    );
                     continue;
                 }
 
-                if (marker.TargetsProperty
-                    && marker.FindTarget(element) is null
-                    && !HadSameTarget(liveElement, marker))
+                if (marker.TargetsProperty && marker.FindTarget(element) is null && !HadSameTarget(liveElement, marker))
                 {
-                    validation.Add(ValidationOutcome.Rejected(
-                        $"{marker.ObjectId.Value}:{marker.PropertyName.Value}",
-                        $"Element marker '{marker.Id.Value}' targets property '{marker.PropertyName.Value}' on object '{marker.ObjectId.Value}', which was not found in element '{element.Id.Value}'.",
-                        options: null,
-                        "Pass an ObjectId belonging to an object inside the same Element and an existing PascalCase PropertyName, or clear both for an element marker."));
+                    validation.Add(
+                        ValidationOutcome.Rejected(
+                            $"{marker.ObjectId.Value}:{marker.PropertyName.Value}",
+                            $"Element marker '{marker.Id.Value}' targets property '{marker.PropertyName.Value}' on object '{marker.ObjectId.Value}', which was not found in element '{element.Id.Value}'.",
+                            options: null,
+                            "Pass an ObjectId belonging to an object inside the same Element and an existing PascalCase PropertyName, or clear both for an element marker."
+                        )
+                    );
                 }
             }
         }
@@ -298,10 +349,13 @@ public sealed partial class Reconciler
         Dictionary<Guid, JsonObject> currentMarkers,
         Dictionary<Guid, JsonObject> desiredMarkers,
         Guid markerId,
-        string propertyName)
+        string propertyName
+    )
     {
-        if (!currentMarkers.TryGetValue(markerId, out JsonObject? currentMarker)
-            || !desiredMarkers.TryGetValue(markerId, out JsonObject? desiredMarker))
+        if (
+            !currentMarkers.TryGetValue(markerId, out JsonObject? currentMarker)
+            || !desiredMarkers.TryGetValue(markerId, out JsonObject? desiredMarker)
+        )
         {
             return false;
         }
@@ -315,7 +369,8 @@ public sealed partial class Reconciler
         Scene? liveScene,
         Dictionary<Guid, JsonObject> currentMarkers,
         Dictionary<Guid, JsonObject> desiredMarkers,
-        SceneMarker marker)
+        SceneMarker marker
+    )
     {
         if (HasUnchangedDocumentProperty(currentMarkers, desiredMarkers, marker.Id.Value, nameof(SceneMarker.Position)))
         {
@@ -335,7 +390,8 @@ public sealed partial class Reconciler
         Element? liveElement,
         Dictionary<Guid, JsonObject> currentMarkers,
         Dictionary<Guid, JsonObject> desiredMarkers,
-        ElementMarker marker)
+        ElementMarker marker
+    )
     {
         // Compare document form first: a marker written from an earlier frame rate can lose sub-tick precision
         // when the sandbox reads it back under a different frame grid, even though the edit left Time unchanged.
@@ -362,8 +418,8 @@ public sealed partial class Reconciler
 
         ElementMarker? existing = liveElement.Markers.FirstOrDefault(item => item.Id.Value == marker.Id.Value);
         return existing is not null
-               && existing.ObjectId.Value == marker.ObjectId.Value
-               && string.Equals(existing.PropertyName.Value, marker.PropertyName.Value, StringComparison.Ordinal);
+            && existing.ObjectId.Value == marker.ObjectId.Value
+            && string.Equals(existing.PropertyName.Value, marker.PropertyName.Value, StringComparison.Ordinal);
     }
 
     private void CompareObject(
@@ -373,7 +429,8 @@ public sealed partial class Reconciler
         JsonObject desired,
         string path,
         List<ChangeSetEntry> changes,
-        List<ValidationOutcome> validation)
+        List<ValidationOutcome> validation
+    )
     {
         string? targetId = desired.TryGetPropertyValue(nameof(CoreObject.Id), out JsonNode? idNode)
             ? idNode?.GetValue<string>()
@@ -397,18 +454,25 @@ public sealed partial class Reconciler
             {
                 CompareArray(objects, appliedObjects, currentArray, desiredArray, childPath, changes, validation);
             }
-            else if (currentNode is null && pair.Value is JsonArray addedArray && CollectionReconciler.IsIdentityArray(addedArray))
+            else if (
+                currentNode is null
+                && pair.Value is JsonArray addedArray
+                && CollectionReconciler.IsIdentityArray(addedArray)
+            )
             {
                 CompareArray(objects, appliedObjects, [], addedArray, childPath, changes, validation);
             }
             else if (!JsonEquals(currentNode, pair.Value))
             {
-                changes.Add(new ChangeSetEntry(
-                    ChangeOperations.SetProperty,
-                    childPath,
-                    targetId,
-                    currentNode?.DeepClone(),
-                    pair.Value?.DeepClone()));
+                changes.Add(
+                    new ChangeSetEntry(
+                        ChangeOperations.SetProperty,
+                        childPath,
+                        targetId,
+                        currentNode?.DeepClone(),
+                        pair.Value?.DeepClone()
+                    )
+                );
                 AddValidation(objects, desired, pair.Key, pair.Value, validation);
             }
         }
@@ -419,10 +483,12 @@ public sealed partial class Reconciler
             {
                 // Some missing members clear (lists and nullable targets), while others keep their value.
                 // Consult the result of applying the document only when it actually omits a member.
-                if (Guid.TryParse(targetId, out Guid id)
+                if (
+                    Guid.TryParse(targetId, out Guid id)
                     && appliedObjects.Value.TryGetValue(id, out JsonObject? applied)
                     && applied.TryGetPropertyValue(pair.Key, out JsonNode? kept)
-                    && JsonEquals(pair.Value, kept))
+                    && JsonEquals(pair.Value, kept)
+                )
                 {
                     continue;
                 }
@@ -433,12 +499,15 @@ public sealed partial class Reconciler
                 }
                 else
                 {
-                    changes.Add(new ChangeSetEntry(
-                        ChangeOperations.SetProperty,
-                        $"{path}/{pair.Key}",
-                        targetId,
-                        pair.Value?.DeepClone(),
-                        null));
+                    changes.Add(
+                        new ChangeSetEntry(
+                            ChangeOperations.SetProperty,
+                            $"{path}/{pair.Key}",
+                            targetId,
+                            pair.Value?.DeepClone(),
+                            null
+                        )
+                    );
                 }
             }
         }
@@ -451,18 +520,22 @@ public sealed partial class Reconciler
         JsonArray desired,
         string path,
         List<ChangeSetEntry> changes,
-        List<ValidationOutcome> validation)
+        List<ValidationOutcome> validation
+    )
     {
         if (!CollectionReconciler.IsIdentityArray(current) && !CollectionReconciler.IsIdentityArray(desired))
         {
             if (!JsonEquals(current, desired))
             {
-                changes.Add(new ChangeSetEntry(
-                    ChangeOperations.SetProperty,
-                    path,
-                    null,
-                    current.DeepClone(),
-                    desired.DeepClone()));
+                changes.Add(
+                    new ChangeSetEntry(
+                        ChangeOperations.SetProperty,
+                        path,
+                        null,
+                        current.DeepClone(),
+                        desired.DeepClone()
+                    )
+                );
             }
 
             return;
@@ -474,47 +547,63 @@ public sealed partial class Reconciler
         // Absolute indices shift on insertion or removal. Only compare the relative order of
         // surviving siblings, recording the fewest moves as those outside the longest unchanged order.
         Guid[] survivors = [.. desiredById.Keys.Where(currentById.ContainsKey)];
-        HashSet<Guid> inOrder = LongestOrderedSurvivors(
-            survivors, [.. survivors.Select(id => currentById[id].Index)]);
+        HashSet<Guid> inOrder = LongestOrderedSurvivors(survivors, [.. survivors.Select(id => currentById[id].Index)]);
         foreach (KeyValuePair<Guid, (int Index, JsonObject Node)> desiredItem in desiredById)
         {
             if (!currentById.TryGetValue(desiredItem.Key, out (int Index, JsonObject Node) currentItem))
             {
-                changes.Add(new ChangeSetEntry(
-                    ChangeOperations.InsertChild,
-                    path,
-                    desiredItem.Key.ToString(),
-                    null,
-                    desiredItem.Value.Node.DeepClone(),
-                    desiredItem.Value.Index));
+                changes.Add(
+                    new ChangeSetEntry(
+                        ChangeOperations.InsertChild,
+                        path,
+                        desiredItem.Key.ToString(),
+                        null,
+                        desiredItem.Value.Node.DeepClone(),
+                        desiredItem.Value.Index
+                    )
+                );
                 continue;
             }
 
             if (!inOrder.Contains(desiredItem.Key))
             {
-                changes.Add(new ChangeSetEntry(
-                    ChangeOperations.MoveChild,
-                    path,
-                    desiredItem.Key.ToString(),
-                    null,
-                    null,
-                    desiredItem.Value.Index));
+                changes.Add(
+                    new ChangeSetEntry(
+                        ChangeOperations.MoveChild,
+                        path,
+                        desiredItem.Key.ToString(),
+                        null,
+                        null,
+                        desiredItem.Value.Index
+                    )
+                );
             }
 
-            CompareObject(objects, appliedObjects, currentItem.Node, desiredItem.Value.Node, $"{path}[Id={desiredItem.Key}]", changes, validation);
+            CompareObject(
+                objects,
+                appliedObjects,
+                currentItem.Node,
+                desiredItem.Value.Node,
+                $"{path}[Id={desiredItem.Key}]",
+                changes,
+                validation
+            );
         }
 
         foreach (KeyValuePair<Guid, (int Index, JsonObject Node)> currentItem in currentById)
         {
             if (!desiredById.ContainsKey(currentItem.Key))
             {
-                changes.Add(new ChangeSetEntry(
-                    ChangeOperations.RemoveChild,
-                    path,
-                    currentItem.Key.ToString(),
-                    currentItem.Value.Node.DeepClone(),
-                    null,
-                    currentItem.Value.Index));
+                changes.Add(
+                    new ChangeSetEntry(
+                        ChangeOperations.RemoveChild,
+                        path,
+                        currentItem.Key.ToString(),
+                        currentItem.Value.Node.DeepClone(),
+                        null,
+                        currentItem.Value.Index
+                    )
+                );
             }
         }
     }
@@ -541,7 +630,8 @@ public sealed partial class Reconciler
 
             previous[index] = low > 0 ? tails[low - 1] : -1;
             tails[low] = index;
-            if (low == length) length++;
+            if (low == length)
+                length++;
         }
 
         var result = new HashSet<Guid>(length);
@@ -572,7 +662,8 @@ public sealed partial class Reconciler
         JsonObject desiredOwner,
         string propertyName,
         JsonNode? valueNode,
-        List<ValidationOutcome> validation)
+        List<ValidationOutcome> validation
+    )
     {
         if (!CollectionReconciler.TryGetId(desiredOwner, out Guid ownerId))
         {
@@ -589,18 +680,23 @@ public sealed partial class Reconciler
             if (target is KeyFrame && propertyName == nameof(KeyFrame.Easing))
             {
                 string? easingError = DeclarativeDocumentApplier.ValidateEasingNode(valueNode);
-                validation.Add(easingError is null
-                    ? ValidationOutcome.Ok(valueNode, options: null)
-                    : ValidationOutcome.Rejected(null, $"{propertyName}: {easingError}", options: null));
+                validation.Add(
+                    easingError is null
+                        ? ValidationOutcome.Ok(valueNode, options: null)
+                        : ValidationOutcome.Rejected(null, $"{propertyName}: {easingError}", options: null)
+                );
                 return;
             }
 
             CoreSerializerOptions options = DeclarativeDocumentApplier.CreateOptions(
-                DeclarativeDocumentApplier.ResolveBaseUri(target) ?? objects.Root.Uri);
+                DeclarativeDocumentApplier.ResolveBaseUri(target) ?? objects.Root.Uri
+            );
 
             // A member the type writes itself, such as a node's Position, is not in the property's own form.
-            if (target.Properties.FirstOrDefault(p => p.Name == propertyName) is { } engineProperty
-                && CoreObject.IsAutoSerialized(engineProperty))
+            if (
+                target.Properties.FirstOrDefault(p => p.Name == propertyName) is { } engineProperty
+                && CoreObject.IsAutoSerialized(engineProperty)
+            )
             {
                 object? value = valueNode is null
                     ? null
@@ -611,16 +707,19 @@ public sealed partial class Reconciler
         catch (Exception ex)
         {
             Type? targetType = ResolvePropertyType(target, propertyName);
-            validation.Add(ValidationOutcome.Rejected(
-                null,
-                $"{propertyName}: {ex.Message}",
-                options: null,
-                targetType is null ? null : ValidationEvaluator.CreateValueHint(targetType)));
+            validation.Add(
+                ValidationOutcome.Rejected(
+                    null,
+                    $"{propertyName}: {ex.Message}",
+                    options: null,
+                    targetType is null ? null : ValidationEvaluator.CreateValueHint(targetType)
+                )
+            );
         }
     }
 
-    private static Type? ResolvePropertyType(CoreObject target, string propertyName)
-        => target.Properties.FirstOrDefault(p => p.Name == propertyName)?.ValueType;
+    private static Type? ResolvePropertyType(CoreObject target, string propertyName) =>
+        target.Properties.FirstOrDefault(p => p.Name == propertyName)?.ValueType;
 
     private static bool ShouldSkip(string propertyName)
     {

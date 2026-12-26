@@ -15,13 +15,21 @@ internal sealed class FallbackCharacterEllipsis : TextTrimming
     {
         TextRunProperties properties = createInfo.TextRunProperties;
         Typeface typeface = properties.Typeface;
-        if (!FontManager.Current.TryGetGlyphTypeface(typeface, out GlyphTypeface? glyphTypeface)
-            || !glyphTypeface.CharacterToGlyphMap.ContainsGlyph(Ellipsis[0]))
+        if (
+            !FontManager.Current.TryGetGlyphTypeface(typeface, out GlyphTypeface? glyphTypeface)
+            || !glyphTypeface.CharacterToGlyphMap.ContainsGlyph(Ellipsis[0])
+        )
         {
             properties = new GenericTextRunProperties(
                 new Typeface(FontFamily.Default, typeface.Style, typeface.Weight, typeface.Stretch),
-                properties.FontRenderingEmSize, properties.TextDecorations, properties.ForegroundBrush,
-                properties.BackgroundBrush, properties.BaselineAlignment, properties.CultureInfo, properties.FontFeatures);
+                properties.FontRenderingEmSize,
+                properties.TextDecorations,
+                properties.ForegroundBrush,
+                properties.BackgroundBrush,
+                properties.BaselineAlignment,
+                properties.CultureInfo,
+                properties.FontFeatures
+            );
         }
 
         return new TextTrailingCharacterEllipsis(Ellipsis, createInfo.Width, properties, createInfo.FlowDirection);

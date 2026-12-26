@@ -54,7 +54,13 @@ public interface IRenderPass3D : IDisposable
     /// <summary>
     /// Draws indexed primitives.
     /// </summary>
-    void DrawIndexed(uint indexCount, uint instanceCount = 1, uint firstIndex = 0, int vertexOffset = 0, uint firstInstance = 0);
+    void DrawIndexed(
+        uint indexCount,
+        uint instanceCount = 1,
+        uint firstIndex = 0,
+        int vertexOffset = 0,
+        uint firstInstance = 0
+    );
 
     /// <summary>
     /// Draws non-indexed primitives.
@@ -66,5 +72,6 @@ public interface IRenderPass3D : IDisposable
     /// </summary>
     /// <typeparam name="T">The type of push constants data.</typeparam>
     /// <param name="data">The push constants data.</param>
-    void SetPushConstants<T>(T data) where T : unmanaged;
+    void SetPushConstants<T>(T data)
+        where T : unmanaged;
 }

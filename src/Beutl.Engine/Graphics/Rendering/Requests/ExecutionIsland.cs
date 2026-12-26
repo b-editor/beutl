@@ -5,17 +5,15 @@ namespace Beutl.Graphics.Rendering.Requests;
 
 internal readonly struct ExecutionIsland
 {
-    public ExecutionIsland(
-        int index,
-        ImmutableArray<int> fragmentIndices,
-        CompiledShaderRun? shaderRun = null)
+    public ExecutionIsland(int index, ImmutableArray<int> fragmentIndices, CompiledShaderRun? shaderRun = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         if (fragmentIndices.IsDefaultOrEmpty)
         {
             throw new ArgumentException(
                 "An execution island must contain at least one fragment.",
-                nameof(fragmentIndices));
+                nameof(fragmentIndices)
+            );
         }
         foreach (int fragmentIndex in fragmentIndices)
             ArgumentOutOfRangeException.ThrowIfNegative(fragmentIndex, nameof(fragmentIndices));
@@ -23,14 +21,15 @@ internal readonly struct ExecutionIsland
         {
             throw new ArgumentException(
                 "A non-Shader execution island must identify exactly one semantic fragment.",
-                nameof(fragmentIndices));
+                nameof(fragmentIndices)
+            );
         }
-        if (shaderRun is not null
-            && !fragmentIndices.AsSpan().SequenceEqual(shaderRun.StageFragmentIndices.AsSpan()))
+        if (shaderRun is not null && !fragmentIndices.AsSpan().SequenceEqual(shaderRun.StageFragmentIndices.AsSpan()))
         {
             throw new ArgumentException(
                 "A Shader-run island must contain exactly its compiled stages in execution order.",
-                nameof(fragmentIndices));
+                nameof(fragmentIndices)
+            );
         }
         Index = index;
         FragmentIndices = fragmentIndices;

@@ -21,25 +21,25 @@ public sealed class SearchElementsTests
         var scene = new Scene(640, 360, "Scene");
         Element target = AddClip(scene, "Lower third", 5, 3, 2);
         var group = new DrawableGroup();
-        var title = new TextBlock
-        {
-            Text = { Value = "Release 42" },
-            FilterEffect = { Value = new Blur() }
-        };
+        var title = new TextBlock { Text = { Value = "Release 42" }, FilterEffect = { Value = new Blur() } };
         group.Children.Add(title);
         group.Children.Add(new TextBlock { Text = { Value = "Release 43" } });
         target.AddObject(group);
-        AddClip(scene, "Lower third", 3, 3, 1).AddObject(new TextBlock
-        {
-            Text = { Value = "Release 42" },
-            FilterEffect = { Value = new Blur() }
-        });
+        AddClip(scene, "Lower third", 3, 3, 1)
+            .AddObject(new TextBlock { Text = { Value = "Release 42" }, FilterEffect = { Value = new Blur() } });
         var query = CreateQuery(scene, library, out var session);
         using var _ = session;
 
         ToolResult<SearchElementsResponse> result = query.SearchElements(
-            name: "LOWER", text: @"^release \d+$", textIsRegex: true,
-            objectType: "TextBlock", zIndex: 2, startSeconds: 6, endSeconds: 9, hasEffect: true);
+            name: "LOWER",
+            text: @"^release \d+$",
+            textIsRegex: true,
+            objectType: "TextBlock",
+            zIndex: 2,
+            startSeconds: 6,
+            endSeconds: 9,
+            hasEffect: true
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         ElementSearchMatch match = result.Value!.Matches.Single();
@@ -66,8 +66,9 @@ public sealed class SearchElementsTests
         using var _ = session;
 
         SearchElementsResponse page1 = query.SearchElements(startSeconds: 2, endSeconds: 4, limit: 1).Value!;
-        SearchElementsResponse page2 = query.SearchElements(
-            startSeconds: 2, endSeconds: 4, limit: 1, offset: page1.NextOffset!.Value).Value!;
+        SearchElementsResponse page2 = query
+            .SearchElements(startSeconds: 2, endSeconds: 4, limit: 1, offset: page1.NextOffset!.Value)
+            .Value!;
         Assert.Multiple(() =>
         {
             Assert.That(page1.Matches.Single().ElementId, Is.EqualTo(first.Id.Value.ToString()));
@@ -103,10 +104,22 @@ public sealed class SearchElementsTests
         {
             Assert.That(query.SearchElements(limit: 101).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
             Assert.That(query.SearchElements(offset: -1).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(query.SearchElements(startSeconds: double.NaN).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(query.SearchElements(startSeconds: 3, endSeconds: 3).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(query.SearchElements(text: "[", textIsRegex: true).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(query.SearchElements(text: "(?<=a)b", textIsRegex: true).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(
+                query.SearchElements(startSeconds: double.NaN).Error?.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
+            Assert.That(
+                query.SearchElements(startSeconds: 3, endSeconds: 3).Error?.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
+            Assert.That(
+                query.SearchElements(text: "[", textIsRegex: true).Error?.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
+            Assert.That(
+                query.SearchElements(text: "(?<=a)b", textIsRegex: true).Error?.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
         });
     }
 
@@ -119,18 +132,23 @@ public sealed class SearchElementsTests
         Assert.That(tool.ProtocolTool.Annotations?.ReadOnlyHint, Is.True);
         Assert.That(tool.JsonSchema.GetProperty("properties").TryGetProperty("sceneId", out _), Is.True);
 
-        CallToolResult created = await client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = Path.Combine(TestWorkspace.CreateDirectory(), "search.bep"),
-            ["width"] = 32,
-            ["height"] = 18,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:01"
-        });
+        CallToolResult created = await client.CallToolAsync(
+            "create_project",
+            new Dictionary<string, object?>
+            {
+                ["path"] = Path.Combine(TestWorkspace.CreateDirectory(), "search.bep"),
+                ["width"] = 32,
+                ["height"] = 18,
+                ["frameRate"] = 30,
+                ["duration"] = "00:00:01",
+            }
+        );
         Assert.That(created.IsError, Is.Not.True);
 
-        CallToolResult searched = await client.CallToolAsync("search_elements",
-            new Dictionary<string, object?> { ["name"] = "caption", ["limit"] = 3 });
+        CallToolResult searched = await client.CallToolAsync(
+            "search_elements",
+            new Dictionary<string, object?> { ["name"] = "caption", ["limit"] = 3 }
+        );
         Assert.That(searched.IsError, Is.Not.True);
         using JsonDocument json = JsonDocument.Parse(searched.Content.OfType<TextContentBlock>().Single().Text);
         Assert.That(json.RootElement.GetProperty("isSuccess").GetBoolean(), Is.True);
@@ -144,14 +162,17 @@ public sealed class SearchElementsTests
             Name = { Value = name },
             Start = { Value = MediaTime.FromSeconds(start) },
             Length = { Value = MediaTime.FromSeconds(duration) },
-            ZIndex = { Value = layer }
+            ZIndex = { Value = layer },
         };
         scene.Children.Add(element);
         return element;
     }
 
     private static QueryTools CreateQuery(
-        Scene scene, Beutl.Services.LibraryService library, out AgentToolkitTestSession session)
+        Scene scene,
+        Beutl.Services.LibraryService library,
+        out AgentToolkitTestSession session
+    )
     {
         session = new AgentToolkitTestSession(scene);
         return new QueryTools(session.CreateManager(), new SchemaGenerator(library), TestFonts.Manager);

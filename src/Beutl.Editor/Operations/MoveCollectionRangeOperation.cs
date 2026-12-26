@@ -2,8 +2,10 @@
 
 namespace Beutl.Editor.Operations;
 
-public sealed class MoveCollectionRangeOperation<T> : CollectionChangeOperation<T>, ICollectionChangeOperation,
-    ICollectionChangeKindSource
+public sealed class MoveCollectionRangeOperation<T>
+    : CollectionChangeOperation<T>,
+        ICollectionChangeOperation,
+        ICollectionChangeKindSource
 {
     public required int OldIndex { get; set; }
 
@@ -26,8 +28,8 @@ public sealed class MoveCollectionRangeOperation<T> : CollectionChangeOperation<
     int? ICollectionChangeKindSource.Count => Count;
 
     // Without the items, stale indexes fail as before instead of moving something else.
-    private int GetDestination(IList<T> list, int index)
-        => MovedItems.Length == 0 ? index : GetMoveDestination(list, index, Count);
+    private int GetDestination(IList<T> list, int index) =>
+        MovedItems.Length == 0 ? index : GetMoveDestination(list, index, Count);
 
     protected override void ApplyToEngineProperty(IListProperty<T> listProperty)
     {

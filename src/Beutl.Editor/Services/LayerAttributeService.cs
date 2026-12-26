@@ -36,7 +36,8 @@ internal sealed class LayerAttributeService : ILayerAttributeService, IDisposabl
             return true;
         }
 
-        if (existing.Color.Value == color) return false;
+        if (existing.Color.Value == color)
+            return false;
 
         existing.Color.Value = color;
         _historyManager.Commit(CommandNames.ChangeLayerColor);
@@ -52,12 +53,14 @@ internal sealed class LayerAttributeService : ILayerAttributeService, IDisposabl
         if (layer is null)
         {
             // A layer move carries the models, not the rows, so the name needs a model to move with the layer.
-            if (name.Length == 0) return false;
+            if (name.Length == 0)
+                return false;
             scene.Layers.Add(new TimelineLayer { Name = { Value = name }, ZIndex = { Value = zIndex } });
         }
         else
         {
-            if (layer.Name.Value == name) return false;
+            if (layer.Name.Value == name)
+                return false;
 
             layer.Name.Value = name;
             if (CanPruneLayerModel(scene, layer))
@@ -70,23 +73,54 @@ internal sealed class LayerAttributeService : ILayerAttributeService, IDisposabl
         return true;
     }
 
-    public bool SetLocked(Scene scene, int zIndex, bool isLocked)
-        => SetLayerFlag(scene, zIndex, isLocked, l => l.IsLocked.Value, (l, v) => l.IsLocked.Value = v, CommandNames.ChangeLayerLocked);
+    public bool SetLocked(Scene scene, int zIndex, bool isLocked) =>
+        SetLayerFlag(
+            scene,
+            zIndex,
+            isLocked,
+            l => l.IsLocked.Value,
+            (l, v) => l.IsLocked.Value = v,
+            CommandNames.ChangeLayerLocked
+        );
 
-    public bool SetAudioMuted(Scene scene, int zIndex, bool isMuted)
-        => SetLayerFlag(scene, zIndex, isMuted, l => l.IsAudioMuted.Value, (l, v) => l.IsAudioMuted.Value = v, CommandNames.ChangeLayerAudioMuted);
+    public bool SetAudioMuted(Scene scene, int zIndex, bool isMuted) =>
+        SetLayerFlag(
+            scene,
+            zIndex,
+            isMuted,
+            l => l.IsAudioMuted.Value,
+            (l, v) => l.IsAudioMuted.Value = v,
+            CommandNames.ChangeLayerAudioMuted
+        );
 
-    public bool SetVideoMuted(Scene scene, int zIndex, bool isMuted)
-        => SetLayerFlag(scene, zIndex, isMuted, l => l.IsVideoMuted.Value, (l, v) => l.IsVideoMuted.Value = v, CommandNames.ChangeLayerVideoMuted);
+    public bool SetVideoMuted(Scene scene, int zIndex, bool isMuted) =>
+        SetLayerFlag(
+            scene,
+            zIndex,
+            isMuted,
+            l => l.IsVideoMuted.Value,
+            (l, v) => l.IsVideoMuted.Value = v,
+            CommandNames.ChangeLayerVideoMuted
+        );
 
-    public bool SetSolo(Scene scene, int zIndex, bool isSolo)
-        => SetLayerFlag(scene, zIndex, isSolo, l => l.IsSolo.Value, (l, v) => l.IsSolo.Value = v, CommandNames.ChangeLayerSolo);
+    public bool SetSolo(Scene scene, int zIndex, bool isSolo) =>
+        SetLayerFlag(
+            scene,
+            zIndex,
+            isSolo,
+            l => l.IsSolo.Value,
+            (l, v) => l.IsSolo.Value = v,
+            CommandNames.ChangeLayerSolo
+        );
 
     private bool SetLayerFlag(
-        Scene scene, int zIndex, bool newValue,
+        Scene scene,
+        int zIndex,
+        bool newValue,
         Func<TimelineLayer, bool> getter,
         Action<TimelineLayer, bool> setter,
-        string commandName)
+        string commandName
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(commandName);
@@ -94,7 +128,8 @@ internal sealed class LayerAttributeService : ILayerAttributeService, IDisposabl
         TimelineLayer? layer = FindLayer(scene, zIndex);
         if (layer is null)
         {
-            if (!newValue) return false;
+            if (!newValue)
+                return false;
             layer = new TimelineLayer { ZIndex = { Value = zIndex } };
             scene.Layers.Add(layer);
         }
@@ -116,11 +151,11 @@ internal sealed class LayerAttributeService : ILayerAttributeService, IDisposabl
     // A model with only default attributes can still hold the identity of a Ducking source.
     // Alpha 0 covers both default(Color) (#00000000) and Colors.Transparent
     // (#00FFFFFF) — either renders as "no tint" in the layer header.
-    private bool CanPruneLayerModel(Scene scene, TimelineLayer layer)
-        => layer is { IsLocked.Value: false, IsAudioMuted.Value: false, IsVideoMuted.Value: false, IsSolo.Value: false }
-           && string.IsNullOrEmpty(layer.Name.Value)
-           && layer.Color.Value.A == 0
-           && !IsDuckingSource(scene, layer.Id.Value);
+    private bool CanPruneLayerModel(Scene scene, TimelineLayer layer) =>
+        layer is { IsLocked.Value: false, IsAudioMuted.Value: false, IsVideoMuted.Value: false, IsSolo.Value: false }
+        && string.IsNullOrEmpty(layer.Name.Value)
+        && layer.Color.Value.A == 0
+        && !IsDuckingSource(scene, layer.Id.Value);
 
     private bool IsDuckingSource(Scene scene, Guid layerId)
     {
@@ -147,7 +182,8 @@ internal sealed class LayerAttributeService : ILayerAttributeService, IDisposabl
     {
         foreach (TimelineLayer layer in scene.Layers)
         {
-            if (layer.ZIndex.Value == zIndex) return layer;
+            if (layer.ZIndex.Value == zIndex)
+                return layer;
         }
 
         return null;

@@ -11,11 +11,9 @@ internal static class LutLibraryFolderPicker
         if (TopLevel.GetTopLevel(host)?.StorageProvider is not { } storage)
             return null;
 
-        IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            AllowMultiple = false,
-            Title = Strings.LutLibraryAddFolder
-        });
+        IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(
+            new FolderPickerOpenOptions { AllowMultiple = false, Title = Strings.LutLibraryAddFolder }
+        );
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 }

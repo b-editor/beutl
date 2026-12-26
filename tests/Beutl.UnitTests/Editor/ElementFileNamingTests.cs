@@ -29,8 +29,10 @@ public class ElementFileNamingTests
 
         Uri result = ElementFileNaming.GetUri(_sceneUri, id);
 
-        Assert.That(result.LocalPath,
-            Is.EqualTo(Path.Combine(_tempDirectory, "0123456789abcdef0123456789abcdef.belm")));
+        Assert.That(
+            result.LocalPath,
+            Is.EqualTo(Path.Combine(_tempDirectory, "0123456789abcdef0123456789abcdef.belm"))
+        );
     }
 
     [Test]
@@ -50,6 +52,7 @@ public class ElementFileNamingTests
     {
         Assert.That(
             () => ElementFileNaming.GetUri(new Uri("https://example.test/project.scene"), Guid.NewGuid()),
-            Throws.ArgumentException);
+            Throws.ArgumentException
+        );
     }
 }

@@ -22,12 +22,7 @@ internal sealed class StructuralPlanCache : IDisposable
         {
             lock (_gate)
             {
-                return new StructuralPlanCacheStatistics(
-                    _hits,
-                    _misses,
-                    _compilations,
-                    _replacements,
-                    _entries.Count);
+                return new StructuralPlanCacheStatistics(_hits, _misses, _compilations, _replacements, _entries.Count);
             }
         }
     }
@@ -36,7 +31,8 @@ internal sealed class StructuralPlanCache : IDisposable
         StructuralPlanIdentity identity,
         TState state,
         Func<TState, ExecutionIslandPlan> compile,
-        int familySlot = 0)
+        int familySlot = 0
+    )
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(compile);
@@ -45,7 +41,8 @@ internal sealed class StructuralPlanCache : IDisposable
             static (entry, args) => entry.Equals(args.Identity),
             static args => args.Identity,
             static args => args.Compile(args.State),
-            familySlot);
+            familySlot
+        );
     }
 
     /// <summary>
@@ -59,18 +56,27 @@ internal sealed class StructuralPlanCache : IDisposable
         RenderCacheResolution cacheResolution,
         TState state,
         Func<TState, ExecutionIslandPlan> compile,
-        int familySlot = 0)
+        int familySlot = 0
+    )
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(shaderBudget);
         ArgumentNullException.ThrowIfNull(compile);
         return GetOrCompile(
-            (Request: request, Graph: graph, ShaderBudget: shaderBudget, CacheResolution: cacheResolution,
-                State: state, Compile: compile),
+            (
+                Request: request,
+                Graph: graph,
+                ShaderBudget: shaderBudget,
+                CacheResolution: cacheResolution,
+                State: state,
+                Compile: compile
+            ),
             static (entry, args) => entry.Matches(args.Request, args.Graph, args.ShaderBudget, args.CacheResolution),
-            static args => StructuralPlanIdentity.Create(args.Request, args.Graph, args.ShaderBudget, args.CacheResolution),
+            static args =>
+                StructuralPlanIdentity.Create(args.Request, args.Graph, args.ShaderBudget, args.CacheResolution),
             static args => args.Compile(args.State),
-            familySlot);
+            familySlot
+        );
     }
 
     private ExecutionIslandPlan GetOrCompile<TArgs>(
@@ -78,7 +84,8 @@ internal sealed class StructuralPlanCache : IDisposable
         Func<StructuralPlanIdentity, TArgs, bool> matches,
         Func<TArgs, StructuralPlanIdentity> createIdentity,
         Func<TArgs, ExecutionIslandPlan> compile,
-        int familySlot)
+        int familySlot
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(familySlot);
 
@@ -88,7 +95,8 @@ internal sealed class StructuralPlanCache : IDisposable
             if (familySlot > _entries.Count)
             {
                 throw new InvalidOperationException(
-                    "Structural-plan family slots must be requested in parent-first depth-first order.");
+                    "Structural-plan family slots must be requested in parent-first depth-first order."
+                );
             }
 
             bool replacing = familySlot < _entries.Count;
@@ -139,11 +147,7 @@ internal sealed class StructuralPlanCache : IDisposable
         }
     }
 
-    private readonly record struct Entry(
-        StructuralPlanIdentity Identity,
-        ExecutionIslandPlan Plan);
+    private readonly record struct Entry(StructuralPlanIdentity Identity, ExecutionIslandPlan Plan);
 }
 
-internal readonly record struct StructuralCacheBoundaryIdentity(
-    int FragmentIndex,
-    RenderCacheResolutionKind Kind);
+internal readonly record struct StructuralCacheBoundaryIdentity(int FragmentIndex, RenderCacheResolutionKind Kind);

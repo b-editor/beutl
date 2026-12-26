@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel;
-
 using System.Reactive;
 using System.Text.Json.Serialization;
 using Beutl.Serialization;
@@ -7,7 +6,11 @@ using Beutl.Serialization;
 namespace Beutl.Configuration;
 
 [JsonConverter(typeof(JsonStringEnumConverter<AgentComposerSendKey>))]
-public enum AgentComposerSendKey { Enter, CtrlEnter }
+public enum AgentComposerSendKey
+{
+    Enter,
+    CtrlEnter,
+}
 
 // #2852 removed the agent workspace root (agent tools take absolute paths), so a stored WorkspaceRoot is dropped
 // rather than kept as an unknown member.
@@ -134,10 +137,15 @@ public sealed partial class AiAgentConfig : ConfigurationBase
         base.Deserialize(context);
         // Earlier versions had separate stdio and live MCP options. A profile that turned both off
         // opted out of MCP; keep that choice instead of re-enabling the unified option.
-        if (!context.Contains(nameof(InstallMcp))
-            && context.Contains(LegacyInstallStdioMcp) && context.Contains(LegacyInstallLiveMcp)
-            && TryReadValue(context, LegacyInstallStdioMcp, out bool stdio) && !stdio
-            && TryReadValue(context, LegacyInstallLiveMcp, out bool live) && !live)
+        if (
+            !context.Contains(nameof(InstallMcp))
+            && context.Contains(LegacyInstallStdioMcp)
+            && context.Contains(LegacyInstallLiveMcp)
+            && TryReadValue(context, LegacyInstallStdioMcp, out bool stdio)
+            && !stdio
+            && TryReadValue(context, LegacyInstallLiveMcp, out bool live)
+            && !live
+        )
         {
             InstallMcp.Value = false;
         }

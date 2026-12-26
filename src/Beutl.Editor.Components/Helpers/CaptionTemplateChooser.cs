@@ -39,7 +39,8 @@ internal sealed class CaptionTemplateChooser(IEditorWindowHost? host = null)
         (TopLevel.GetTopLevel(target) as Window)?.Activate();
         menu.ShowAt(target, true);
         CaptionTemplate? result = await closed.Task;
-        if (result is not null) _lastChoice = result.Descriptor.Id;
+        if (result is not null)
+            _lastChoice = result.Descriptor.Id;
         return result;
     }
 }

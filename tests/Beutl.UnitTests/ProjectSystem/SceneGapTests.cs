@@ -15,12 +15,10 @@ public class SceneGapTests
 
     private GlobalConfiguration _testConfiguration = new();
 
-    private static List<SceneGap> Gaps(Scene scene)
-        => scene.EnumerateGaps().ToList();
+    private static List<SceneGap> Gaps(Scene scene) => scene.EnumerateGaps().ToList();
 
     // The range the timeline searches: the whole scene.
-    private static TimeRange SceneRange(Scene scene)
-        => new(scene.Start.Value, scene.Duration.Value);
+    private static TimeRange SceneRange(Scene scene) => new(scene.Start.Value, scene.Duration.Value);
 
     [Test]
     public void EnumerateGaps_NoElements_ReturnsEmpty()
@@ -288,7 +286,11 @@ public class SceneGapTests
     {
         using var harness = new SceneHistoryHarness("beutl_scene_gaps");
         Scene scene = harness.Scene;
-        var orphan = new Element { Start = { Value = MediaTime.FromSeconds(1) }, Length = { Value = MediaTime.FromSeconds(2) } };
+        var orphan = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(1) },
+            Length = { Value = MediaTime.FromSeconds(2) },
+        };
 
         bool closed = scene.CloseGapAfter(orphan, true);
 
@@ -479,7 +481,8 @@ public class SceneGapTests
         // Two unlocked elements share Start 6s; the gap-close must move them as one cohort and
         // reach the same result no matter which order Children enumerates them in.
         harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
-        Element m, n;
+        Element m,
+            n;
         if (reversedInsertion)
         {
             n = harness.AddElement(MediaTime.FromSeconds(6), MediaTime.FromSeconds(3));
@@ -506,8 +509,12 @@ public class SceneGapTests
     {
         using var harness = new SceneHistoryHarness("beutl_scene_gaps");
         Scene scene = harness.Scene;
-        Element[] elements = [.. Enumerable.Range(0, 20)
-            .Select(i => harness.AddElement(MediaTime.FromSeconds(i * 3), MediaTime.FromSeconds(1)))];
+        Element[] elements =
+        [
+            .. Enumerable
+                .Range(0, 20)
+                .Select(i => harness.AddElement(MediaTime.FromSeconds(i * 3), MediaTime.FromSeconds(1))),
+        ];
         int moves = 0;
         foreach (Element element in elements)
         {
@@ -520,8 +527,10 @@ public class SceneGapTests
         {
             Assert.That(closed, Is.EqualTo(19));
             Assert.That(moves, Is.EqualTo(19), "The first element stays; every other one moves once.");
-            Assert.That(elements.Select(e => e.Start.Value),
-                Is.EqualTo(Enumerable.Range(0, 20).Select(i => MediaTime.FromSeconds(i))));
+            Assert.That(
+                elements.Select(e => e.Start.Value),
+                Is.EqualTo(Enumerable.Range(0, 20).Select(i => MediaTime.FromSeconds(i)))
+            );
         });
     }
 
@@ -537,7 +546,10 @@ public class SceneGapTests
         Assert.Multiple(() =>
         {
             Assert.That(actualClosed, Is.EqualTo(expectedClosed));
-            Assert.That(actual.Children.Select(e => e.Start.Value), Is.EqualTo(expected.Children.Select(e => e.Start.Value)));
+            Assert.That(
+                actual.Children.Select(e => e.Start.Value),
+                Is.EqualTo(expected.Children.Select(e => e.Start.Value))
+            );
         });
     }
 
@@ -555,13 +567,15 @@ public class SceneGapTests
             for (int i = random.Next(2, 14); i > 0; i--)
             {
                 bool locked = random.Next(6) == 0;
-                scene.Children.Add(new Element
-                {
-                    Start = { Value = MediaTime.FromSeconds(random.Next(80)) },
-                    Length = { Value = MediaTime.FromSeconds(random.Next(8)) },
-                    ZIndex = { Value = layer },
-                    IsLocked = { Value = locked },
-                });
+                scene.Children.Add(
+                    new Element
+                    {
+                        Start = { Value = MediaTime.FromSeconds(random.Next(80)) },
+                        Length = { Value = MediaTime.FromSeconds(random.Next(8)) },
+                        ZIndex = { Value = layer },
+                        IsLocked = { Value = locked },
+                    }
+                );
             }
         }
 
@@ -574,7 +588,8 @@ public class SceneGapTests
         int closed = 0;
         foreach (SceneGap gap in Gaps(scene).OrderByDescending(g => g.Range.Start))
         {
-            if (scene.CloseGapAfter(gap.Anchor, true)) closed++;
+            if (scene.CloseGapAfter(gap.Anchor, true))
+                closed++;
         }
 
         return closed;

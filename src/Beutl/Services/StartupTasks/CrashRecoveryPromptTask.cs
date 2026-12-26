@@ -14,12 +14,9 @@ public sealed class CrashRecoveryPromptTask : StartupTask
     private readonly ILogger<CrashRecoveryPromptTask> _logger = Log.CreateLogger<CrashRecoveryPromptTask>();
 
     public CrashRecoveryPromptTask(ViewConfig configuration)
-        : this(
-            configuration,
-            UnhandledExceptionHandler.LastExecutionExceptionWasThrown,
-            static dialog => dialog.ShowForLastUsedWindowAsync())
-    {
-    }
+        : this(configuration, UnhandledExceptionHandler.LastExecutionExceptionWasThrown, static dialog =>
+            dialog.ShowForLastUsedWindowAsync()
+        ) { }
 
     // crashed says whether the last run ended with an unhandled exception, and ask shows the prompt until the user has
     // answered it. A test gives its own, as the first reads a file of the home and the second needs a window.
@@ -50,25 +47,21 @@ public sealed class CrashRecoveryPromptTask : StartupTask
                     IsChecked = false,
                 };
 
-                var stack = new StackPanel
-                {
-                    Orientation = Orientation.Vertical,
-                    Spacing = 8,
-                };
-                stack.Children.Add(new TextBlock
-                {
-                    Text = MessageStrings.CrashRecoveryDescription,
-                    TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-                });
+                var stack = new StackPanel { Orientation = Orientation.Vertical, Spacing = 8 };
+                stack.Children.Add(
+                    new TextBlock
+                    {
+                        Text = MessageStrings.CrashRecoveryDescription,
+                        TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                    }
+                );
 
                 // One box for each project, so that the user can leave out one that made Beutl crash.
                 CheckBox[] restoreCheckBoxes =
                 [
                     .. offered.Select(static file => new CheckBox
                     {
-                        Content = string.Format(
-                            MessageStrings.CrashRecoveryRestoreOption,
-                            Path.GetFileName(file)),
+                        Content = string.Format(MessageStrings.CrashRecoveryRestoreOption, Path.GetFileName(file)),
                         IsChecked = true,
                     }),
                 ];

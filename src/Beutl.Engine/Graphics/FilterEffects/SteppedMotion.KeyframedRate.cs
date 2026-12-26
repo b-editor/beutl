@@ -26,6 +26,7 @@ public sealed partial class SteppedMotion
         private List<Key> _keys = [];
         private List<Key> _scratch = [];
         private KeyFrameAnimation<float>? _animation;
+
         // The scene time, in flicks, of the key frames' zero.
         private long _origin;
         private readonly Func<double, double> _rate;
@@ -50,15 +51,25 @@ public sealed partial class SteppedMotion
                 Easing easing = key.Easing.Value;
                 // A spline easing's handles move in place, which no event of the animation tells, so what the easing
                 // gives at a few progresses stands for it.
-                _scratch.Add(new Key(key.KeyTime.Value.Flicks + origin, value, easing,
-                    (easing.Ease(0.2f), easing.Ease(0.4f), easing.Ease(0.6f), easing.Ease(0.8f))));
+                _scratch.Add(
+                    new Key(
+                        key.KeyTime.Value.Flicks + origin,
+                        value,
+                        easing,
+                        (easing.Ease(0.2f), easing.Ease(0.4f), easing.Ease(0.6f), easing.Ease(0.8f))
+                    )
+                );
                 varies |= value != _scratch[0].Value;
             }
 
-            if (!varies) return false;
+            if (!varies)
+                return false;
 
-            if (!ReferenceEquals(animation, _animation) || origin != _origin
-                || !CollectionsMarshal.AsSpan(_scratch).SequenceEqual(CollectionsMarshal.AsSpan(_keys)))
+            if (
+                !ReferenceEquals(animation, _animation)
+                || origin != _origin
+                || !CollectionsMarshal.AsSpan(_scratch).SequenceEqual(CollectionsMarshal.AsSpan(_keys))
+            )
             {
                 (_keys, _scratch) = (_scratch, _keys);
                 _animation = animation;
@@ -76,9 +87,10 @@ public sealed partial class SteppedMotion
             long from = start.Flicks;
             long to = time.Flicks;
             double steps = Integral(from, to) / MediaTime.FlicksPerSecond;
-            double held = to >= from
-                ? Reach(from, 1, Math.Floor(steps + Snap) * MediaTime.FlicksPerSecond)
-                : Reach(from, -1, Math.Ceiling(steps - Snap) * MediaTime.FlicksPerSecond);
+            double held =
+                to >= from
+                    ? Reach(from, 1, Math.Floor(steps + Snap) * MediaTime.FlicksPerSecond)
+                    : Reach(from, -1, Math.Ceiling(steps - Snap) * MediaTime.FlicksPerSecond);
             return new MediaTime((long)Math.Round(held));
         }
 
@@ -87,7 +99,7 @@ public sealed partial class SteppedMotion
         {
             int direction = Math.Sign(to - from);
             double sum = 0;
-            for (long position = from; position != to;)
+            for (long position = from; position != to; )
             {
                 long next = Next(position, direction);
                 if (direction > 0 ? next < to : next > to)
@@ -101,7 +113,8 @@ public sealed partial class SteppedMotion
                 if (next is long.MaxValue or long.MinValue)
                     return sum + Math.Abs((double)to - position) * Rate(position + direction);
 
-                if (direction > 0) return sum + Prefix(Between(position, next), to);
+                if (direction > 0)
+                    return sum + Prefix(Between(position, next), to);
 
                 Piece piece = Between(next, position);
                 return sum + piece.Total - Prefix(piece, to);
@@ -113,9 +126,10 @@ public sealed partial class SteppedMotion
         // The time beyond from, in the direction, at which the integral from it reaches amount.
         private double Reach(long from, int direction, double amount)
         {
-            for (long position = from; ;)
+            for (long position = from; ; )
             {
-                if (amount <= 0) return position;
+                if (amount <= 0)
+                    return position;
 
                 long next = Next(position, direction);
                 // Past the last key frame, or before the first, the rate holds.
@@ -134,10 +148,12 @@ public sealed partial class SteppedMotion
         // The piece from a to b, which no key frame divides, divided where its rate needs it.
         private Piece Between(long a, long b)
         {
-            if (_pieces.TryGetValue((a, b), out Piece? piece)) return piece;
+            if (_pieces.TryGetValue((a, b), out Piece? piece))
+                return piece;
 
             // Pieces that began at an earlier start of the drawable are left behind by moving it.
-            if (_pieces.Count >= 2 * _keys.Count + 16) _pieces.Clear();
+            if (_pieces.Count >= 2 * _keys.Count + 16)
+                _pieces.Clear();
 
             double rate = ConstantRate(a, b);
             if (!double.IsNaN(rate))
@@ -163,25 +179,29 @@ public sealed partial class SteppedMotion
             // The key frame that ends the piece, whose easing shapes it.
             int next = FirstAtOrAfter(b);
             // Past the last key frame its value holds.
-            if (next == _keys.Count) return Clamp(_keys[^1].Value);
+            if (next == _keys.Count)
+                return Clamp(_keys[^1].Value);
 
             Key end = _keys[next];
             // Equal values stay equal through an easing that keeps its output finite.
-            if (next > 0) return _keys[next - 1].Value == end.Value && Bounded(end.Easing) ? Clamp(end.Value) : double.NaN;
+            if (next > 0)
+                return _keys[next - 1].Value == end.Value && Bounded(end.Easing) ? Clamp(end.Value) : double.NaN;
 
             // Before the first key frame its value holds throughout when it is at the key frames' zero, and otherwise
             // while its easing's progress, counted from that zero, stays in [0, 1].
             return end.Time == _origin || (a >= _origin && Bounded(end.Easing)) ? Clamp(end.Value) : double.NaN;
 
-            static bool Bounded(Easing easing)
-                => easing.TryGetOutputRange(out float minimum, out float maximum)
-                    && float.IsFinite(minimum) && float.IsFinite(maximum);
+            static bool Bounded(Easing easing) =>
+                easing.TryGetOutputRange(out float minimum, out float maximum)
+                && float.IsFinite(minimum)
+                && float.IsFinite(maximum);
         }
 
         // The integral from the piece's start to x, which lies in it.
         private double Prefix(Piece piece, double x)
         {
-            if (!double.IsNaN(piece.Rate)) return piece.Rate * (x - piece.Ends[0]);
+            if (!double.IsNaN(piece.Rate))
+                return piece.Rate * (x - piece.Ends[0]);
 
             return GaussKronrod.Prefix(_rate, piece.Ends, piece.Sums, x);
         }
@@ -191,7 +211,8 @@ public sealed partial class SteppedMotion
         // far set bisects it instead, as a kink in the rate can need.
         private double Inverse(Piece piece, double amount)
         {
-            if (!double.IsNaN(piece.Rate)) return piece.Ends[0] + amount / piece.Rate;
+            if (!double.IsNaN(piece.Rate))
+                return piece.Ends[0] + amount / piece.Rate;
 
             int i = GaussKronrod.FindInterval(piece.Sums, amount);
             double start = piece.Ends[i];
@@ -205,13 +226,18 @@ public sealed partial class SteppedMotion
             for (int step = 0; step < 64 && high - low > resolution; step++)
             {
                 double excess = GaussKronrod.Integrate(_rate, start, x) - target;
-                if (excess == 0) break;
-                if (excess < 0) low = x;
-                else high = x;
+                if (excess == 0)
+                    break;
+                if (excess < 0)
+                    low = x;
+                else
+                    high = x;
 
                 double next = x - excess / Rate(x);
-                if (!(next > low && next < high)) next = low + (high - low) / 2;
-                if (Math.Abs(next - x) < resolution) return next;
+                if (!(next > low && next < high))
+                    next = low + (high - low) / 2;
+                if (Math.Abs(next - x) < resolution)
+                    return next;
 
                 x = next;
             }
@@ -229,14 +255,15 @@ public sealed partial class SteppedMotion
             if (next < _keys.Count && _keys[next].Time > time)
             {
                 long span = _keys[next].Time - (next > 0 ? _keys[next - 1].Time : _origin);
-                if (span > 0) time = Math.Min(time, _keys[next].Time - (long)Math.Ceiling(Math.ScaleB((double)span, -24)));
+                if (span > 0)
+                    time = Math.Min(time, _keys[next].Time - (long)Math.Ceiling(Math.ScaleB((double)span, -24)));
             }
 
             return Clamp(_animation!.Interpolate(new MediaTime(time - _origin)));
         }
 
-        private static double Clamp(float rate)
-            => float.IsNaN(rate) ? MinimumRate : Math.Clamp(rate, (float)MinimumRate, MaximumRate);
+        private static double Clamp(float rate) =>
+            float.IsNaN(rate) ? MinimumRate : Math.Clamp(rate, (float)MinimumRate, MaximumRate);
 
         // The nearest key frame time beyond position in the direction, or MaxValue or MinValue when there is none.
         private long Next(long position, int direction)
@@ -260,8 +287,10 @@ public sealed partial class SteppedMotion
             while (low < high)
             {
                 int middle = (low + high) >>> 1;
-                if (_keys[middle].Time >= time) high = middle;
-                else low = middle + 1;
+                if (_keys[middle].Time >= time)
+                    high = middle;
+                else
+                    low = middle + 1;
             }
 
             return low;

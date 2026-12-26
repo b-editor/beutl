@@ -23,9 +23,7 @@ public abstract class ConfirmablePickerFlyout<TSelf, TPresenter> : FAPickerFlyou
     protected abstract TPresenter CreatePickerPresenter();
 
     // A flyout whose search waits for a typing pause applies what was typed so far here.
-    protected virtual void FlushPendingSearch()
-    {
-    }
+    protected virtual void FlushPendingSearch() { }
 
     protected sealed override Control CreatePresenter()
     {
@@ -45,12 +43,16 @@ public abstract class ConfirmablePickerFlyout<TSelf, TPresenter> : FAPickerFlyou
                     break;
             }
         };
-        presenter.AddHandler(InputElement.KeyDownEvent, (_, e) =>
-        {
-            // These move through the results, so show the results for everything typed so far first.
-            if (e.Key is Key.Up or Key.Down)
-                FlushPendingSearch();
-        }, RoutingStrategies.Tunnel);
+        presenter.AddHandler(
+            InputElement.KeyDownEvent,
+            (_, e) =>
+            {
+                // These move through the results, so show the results for everything typed so far first.
+                if (e.Key is Key.Up or Key.Down)
+                    FlushPendingSearch();
+            },
+            RoutingStrategies.Tunnel
+        );
         return presenter;
     }
 

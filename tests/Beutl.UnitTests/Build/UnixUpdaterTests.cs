@@ -15,9 +15,13 @@ public class UnixUpdaterTests
     [TestCase("osx", "backup")]
     [TestCase("osx", "install")]
     [TestCase("osx", "restore")]
-    public async Task Update_preserves_a_working_app_or_its_backup_and_releases_its_lock(string platform, string failure)
+    public async Task Update_preserves_a_working_app_or_its_backup_and_releases_its_lock(
+        string platform,
+        string failure
+    )
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("Exercises the Unix updater through bash.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Exercises the Unix updater through bash.");
         string root = Directory.CreateTempSubdirectory("beutl-update-script-").FullName;
         string processName = "beutl-test-" + Guid.NewGuid().ToString("N");
         string lockDirectory = "/tmp/" + processName + "_update.lock";
@@ -31,14 +35,19 @@ public class UnixUpdaterTests
             WriteExecutable(Path.Combine(bin, "sleep"), "#!/bin/bash\nexit 0\n");
             WriteExecutable(Path.Combine(bin, "pgrep"), "#!/bin/bash\nexit 1\n");
             WriteExecutable(Path.Combine(bin, "osascript"), "#!/bin/bash\nexit 0\n");
-            WriteExecutable(Path.Combine(bin, "rm"), """
+            WriteExecutable(
+                Path.Combine(bin, "rm"),
+                """
                 #!/bin/bash
                 if [ "$TEST_FAILURE" = remove ] && [ "$2" = "$TEST_ORIGINAL" ] && [ -f "$2/incomplete-new-file" ]; then
                     exit 13
                 fi
                 exec /bin/rm "$@"
-                """ + "\n");
-            WriteExecutable(Path.Combine(bin, "cp"), """
+                """ + "\n"
+            );
+            WriteExecutable(
+                Path.Combine(bin, "cp"),
+                """
                 #!/bin/bash
                 if [ "$TEST_FAILURE" = backup ] && [ "$2" = "$TEST_ORIGINAL" ]; then
                     exit 28
@@ -52,8 +61,11 @@ public class UnixUpdaterTests
                     exit 28
                 fi
                 exec /bin/cp "$@"
-                """ + "\n");
-            WriteExecutable(Path.Combine(bin, "ditto"), """
+                """ + "\n"
+            );
+            WriteExecutable(
+                Path.Combine(bin, "ditto"),
+                """
                 #!/bin/bash
                 if [ "$TEST_FAILURE" = backup ] && [ "$1" = "$TEST_ORIGINAL" ]; then
                     exit 28
@@ -72,7 +84,8 @@ public class UnixUpdaterTests
                 # Model ditto's merge semantics when running the macOS script on Linux CI.
                 mkdir -p "$2"
                 exec /bin/cp -R "$1/." "$2"
-                """ + "\n");
+                """ + "\n"
+            );
             string script = Path.Combine(RepositoryPaths.Root, "src", "Beutl", "Resources", $"{platform}-update.sh");
             var start = new ProcessStartInfo("/bin/bash")
             {
@@ -83,8 +96,11 @@ public class UnixUpdaterTests
             start.Environment["TEST_ORIGINAL"] = original;
             start.Environment["TEST_UPDATE"] = update;
             // Only the Linux success path reads the launch prompt. Every other path may exit first.
-            (int exitCode, string stdout, string stderr) =
-                await TestProcesses.RunAsync(start, TimeSpan.FromSeconds(15), input: "n\n");
+            (int exitCode, string stdout, string stderr) = await TestProcesses.RunAsync(
+                start,
+                TimeSpan.FromSeconds(15),
+                input: "n\n"
+            );
             string output = stdout + stderr;
             string[] backups = Directory.GetDirectories(root, "old app_backup_*");
 
@@ -96,8 +112,10 @@ public class UnixUpdaterTests
                 {
                     Assert.That(File.Exists(Path.Combine(original, "Beutl")), Is.True, output);
                     if (File.Exists(Path.Combine(original, "Beutl")))
-                        Assert.That(File.ReadAllText(Path.Combine(original, "Beutl")),
-                            Is.EqualTo(failure == "none" ? "updated" : "original"));
+                        Assert.That(
+                            File.ReadAllText(Path.Combine(original, "Beutl")),
+                            Is.EqualTo(failure == "none" ? "updated" : "original")
+                        );
                     Assert.That(File.Exists(Path.Combine(original, "incomplete-new-file")), Is.False);
                 }
                 if (failure is "install" or "restore" or "remove")
@@ -111,12 +129,14 @@ public class UnixUpdaterTests
                     Assert.That(Directory.GetDirectories(original, "old app_backup_*"), Is.Empty);
                     Assert.That(File.Exists(Path.Combine(original, "incomplete-new-file")), Is.True);
                 }
-                if (failure == "none") Assert.That(backups, Is.Empty);
+                if (failure == "none")
+                    Assert.That(backups, Is.Empty);
             });
         }
         finally
         {
-            if (Directory.Exists(lockDirectory)) Directory.Delete(lockDirectory, true);
+            if (Directory.Exists(lockDirectory))
+                Directory.Delete(lockDirectory, true);
             Directory.Delete(root, true);
         }
     }

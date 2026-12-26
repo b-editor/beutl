@@ -27,13 +27,13 @@ public sealed class CustomOperation : ChangeOperation
     public static CustomOperation Create(
         Action doAction,
         Action undoAction,
-        OperationSequenceGenerator sequenceGenerator)
+        OperationSequenceGenerator sequenceGenerator
+    )
     {
         ArgumentNullException.ThrowIfNull(doAction);
         ArgumentNullException.ThrowIfNull(undoAction);
         ArgumentNullException.ThrowIfNull(sequenceGenerator);
 
-        return new CustomOperation(doAction, undoAction)
-        { SequenceNumber = sequenceGenerator.GetNext() };
+        return new CustomOperation(doAction, undoAction) { SequenceNumber = sequenceGenerator.GetNext() };
     }
 }

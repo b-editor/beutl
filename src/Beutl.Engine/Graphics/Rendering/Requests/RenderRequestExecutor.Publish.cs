@@ -16,7 +16,8 @@ internal sealed partial class RenderRequestExecutor
         if (request.SelectedOutputBounds.Width != 0 && request.SelectedOutputBounds.Height != 0)
         {
             throw new InvalidOperationException(
-                "Only a request with an empty selected output can complete without execution.");
+                "Only a request with an empty selected output can complete without execution."
+            );
         }
 
         CompleteNoOpCore(request);
@@ -71,7 +72,8 @@ internal sealed partial class RenderRequestExecutor
     }
 
     private static IReadOnlyList<Exception> PublishCacheCapturesAtomically(
-        IReadOnlyList<RenderRequestExecutionState> frames)
+        IReadOnlyList<RenderRequestExecutionState> frames
+    )
     {
         HashSet<RenderNodeCache>? seenCaches = null;
         bool hasPublications = false;
@@ -136,7 +138,8 @@ internal sealed partial class RenderRequestExecutor
 
     private static RenderExecutionStatistics AggregateStatistics(
         IEnumerable<RenderRequestExecutionState> frames,
-        int nestedRootAcquisitions)
+        int nestedRootAcquisitions
+    )
     {
         int shaderRuns = 0;
         int shaderStages = 0;
@@ -164,7 +167,7 @@ internal sealed partial class RenderRequestExecutor
             spirvRuns,
             intermediateTargets,
             programCacheHits,
-            synchronizations);
+            synchronizations
+        );
     }
-
 }

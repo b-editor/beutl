@@ -12,4 +12,5 @@ public sealed record ExportedEncoderSettings(
     int? VideoBitrate,
     string? AudioCodec,
     int? AudioBitrate,
-    IReadOnlyDictionary<string, string> ContainerOptions);
+    IReadOnlyDictionary<string, string> ContainerOptions
+);

@@ -33,17 +33,19 @@ public sealed class GeometryPathAllocationTests
     private static PathGeometry CreateGeometry()
     {
         var geometry = new PathGeometry();
-        geometry.Figures.Add(new PathFigure
-        {
-            StartPoint = { Value = new Point(5, 5) },
-            IsClosed = { Value = true },
-            Segments =
+        geometry.Figures.Add(
+            new PathFigure
             {
-                new LineSegment(new Point(50, 5)),
-                new QuadraticBezierSegment(new Point(70, 15), new Point(50, 35)),
-                new CubicBezierSegment(new Point(40, 55), new Point(20, 55), new Point(10, 40)),
-            },
-        });
+                StartPoint = { Value = new Point(5, 5) },
+                IsClosed = { Value = true },
+                Segments =
+                {
+                    new LineSegment(new Point(50, 5)),
+                    new QuadraticBezierSegment(new Point(70, 15), new Point(50, 35)),
+                    new CubicBezierSegment(new Point(40, 55), new Point(20, 55), new Point(10, 40)),
+                },
+            }
+        );
         return geometry;
     }
 

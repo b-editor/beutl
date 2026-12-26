@@ -11,4 +11,5 @@ internal readonly record struct NodeRecordingCommit(
     ImmutableArray<RenderResource> Resources,
     ImmutableArray<RecordedNestedRenderRequest> NestedRequests,
     ImmutableArray<BuiltInBackdropBinding> BuiltInBackdropBindings,
-    ImmutableArray<RenderFragmentReference> Dropped);
+    ImmutableArray<RenderFragmentReference> Dropped
+);

@@ -10,8 +10,7 @@ public sealed class TelemetryEndpointTests
     [TestCase("http://localhost:4318", ExpectedResult = "http://localhost:4318")]
     [TestCase(" http://localhost:4318/ ", ExpectedResult = "http://localhost:4318")]
     [TestCase("https://collector.example/otel/", ExpectedResult = "https://collector.example/otel")]
-    public string A_collector_url_replaces_the_default(string configured)
-        => Telemetry.ResolveBaseUrl(configured);
+    public string A_collector_url_replaces_the_default(string configured) => Telemetry.ResolveBaseUrl(configured);
 
     [TestCase(null)]
     [TestCase("")]

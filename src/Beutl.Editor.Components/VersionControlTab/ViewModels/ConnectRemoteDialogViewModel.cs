@@ -22,44 +22,60 @@ internal sealed class ConnectRemoteDialogViewModel : IOperationDialogViewModel, 
     private bool _disposed;
 
     public ConnectRemoteDialogViewModel(
-        BeutlApiApplication? api, ConnectRemoteContext context,
+        BeutlApiApplication? api,
+        ConnectRemoteContext context,
         Dictionary<(string Owner, string Name), Guid> creationIds,
-        Func<GitRemoteUrl, CancellationToken, Task> apply, CancellationToken cancellationToken)
+        Func<GitRemoteUrl, CancellationToken, Task> apply,
+        CancellationToken cancellationToken
+    )
     {
         Context = context;
         _creationIds = creationIds;
         _apply = apply;
         _lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Picker = new HostedRepositoryPickerViewModel(api, _lifetime.Token).DisposeWith(_disposables);
-        Mode = new ReactivePropertySlim<int>()
-            .DisposeWith(_disposables);
+        Mode = new ReactivePropertySlim<int>().DisposeWith(_disposables);
         Name = new ReactivePropertySlim<string>(context.ProjectName).DisposeWith(_disposables);
         Url = new ReactivePropertySlim<string>(context.CurrentUrl).DisposeWith(_disposables);
         IsBusy = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         Error = new ReactivePropertySlim<string>().DisposeWith(_disposables);
         IsNameValid = Name.Select(HostedGitRepositoryService.IsValidRepositoryName)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        CanConnect = Mode.CombineLatest(IsNameValid, Url, Picker.NeedsSignIn, Picker.SelectedRepository, IsBusy,
-                static (mode, validName, url, needsSignIn, selected, busy) => !busy && mode switch
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        CanConnect = Mode.CombineLatest(
+                IsNameValid,
+                Url,
+                Picker.NeedsSignIn,
+                Picker.SelectedRepository,
+                IsBusy,
+                static (mode, validName, url, needsSignIn, selected, busy) =>
+                    !busy
+                    && mode switch
+                    {
+                        0 => !needsSignIn && validName,
+                        1 => !needsSignIn && selected is not null,
+                        _ => !string.IsNullOrWhiteSpace(url),
+                    }
+            )
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        ButtonText = Mode.Select(mode =>
+                (mode, Context.Publish) switch
                 {
-                    0 => !needsSignIn && validName,
-                    1 => !needsSignIn && selected is not null,
-                    _ => !string.IsNullOrWhiteSpace(url),
-                })
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        ButtonText = Mode.Select(mode => (mode, Context.Publish) switch
-            {
-                (0, true) => Strings.HostedGit_CreateAndPublish,
-                (0, false) => Strings.HostedGit_CreateAndConnect,
-                (_, true) => Strings.HostedGit_ConnectAndPublish,
-                _ => Strings.HostedGit_Connect,
-            })
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+                    (0, true) => Strings.HostedGit_CreateAndPublish,
+                    (0, false) => Strings.HostedGit_CreateAndConnect,
+                    (_, true) => Strings.HostedGit_ConnectAndPublish,
+                    _ => Strings.HostedGit_Connect,
+                }
+            )
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         Mode.Subscribe(mode =>
-        {
-            Error.Value = string.Empty;
-            Picker.SetActive(mode == 1);
-        }).DisposeWith(_disposables);
+            {
+                Error.Value = string.Empty;
+                Picker.SetActive(mode == 1);
+            })
+            .DisposeWith(_disposables);
     }
 
     public ConnectRemoteContext Context { get; }

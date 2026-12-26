@@ -60,8 +60,12 @@ internal sealed class EditorTestHost<TEditor> : IDisposable
         HeadlessTestHelpers.Settle();
     }
 
-    public void WheelOver(Control control, double deltaY, double deltaX = 0,
-        RawInputModifiers modifiers = RawInputModifiers.None)
+    public void WheelOver(
+        Control control,
+        double deltaY,
+        double deltaX = 0,
+        RawInputModifiers modifiers = RawInputModifiers.None
+    )
     {
         control.Focus();
         HeadlessTestHelpers.Settle();
@@ -103,7 +107,12 @@ internal sealed class EditorTestHost<TEditor> : IDisposable
     {
         IPointer? pointer = null;
         void OnPressed(object? sender, PointerPressedEventArgs e) => pointer = e.Pointer;
-        Window.AddHandler(InputElement.PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Window.AddHandler(
+            InputElement.PointerPressedEvent,
+            OnPressed,
+            RoutingStrategies.Tunnel,
+            handledEventsToo: true
+        );
         try
         {
             HeadlessTestHelpers.Settle();

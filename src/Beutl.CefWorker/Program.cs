@@ -122,7 +122,13 @@ internal static class Program
         return s_exitCode;
     }
 
-    private static async void ServeAsync(CefMainThread mainThread, string? pipeName, string cefDir, string? selfTest, CancellationToken ct)
+    private static async void ServeAsync(
+        CefMainThread mainThread,
+        string? pipeName,
+        string cefDir,
+        string? selfTest,
+        CancellationToken ct
+    )
     {
         try
         {
@@ -139,7 +145,13 @@ internal static class Program
         }
     }
 
-    private static async Task<int> RunAsync(CefMainThread mainThread, string? pipeName, string cefDir, string? selfTest, CancellationToken ct)
+    private static async Task<int> RunAsync(
+        CefMainThread mainThread,
+        string? pipeName,
+        string cefDir,
+        string? selfTest,
+        CancellationToken ct
+    )
     {
         AppHandler app;
         try
@@ -155,13 +167,19 @@ internal static class Program
 
         WorkerLog.Information(
             $"CEF {CefPin.Version} started; sandbox {(CefHost.Sandbox.Enabled ? "on" : "off")}"
-            + (CefHost.Sandbox.Note is { Length: > 0 } note ? $" ({note})." : "."));
+                + (CefHost.Sandbox.Note is { Length: > 0 } note ? $" ({note})." : ".")
+        );
         if (selfTest is not null)
         {
             return await SelfTest.RunAsync(selfTest);
         }
 
-        using var pipe = new NamedPipeClientStream(".", pipeName!, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var pipe = new NamedPipeClientStream(
+            ".",
+            pipeName!,
+            PipeDirection.InOut,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+        );
         try
         {
             await pipe.ConnectAsync(30000, ct);
@@ -181,7 +199,12 @@ internal static class Program
     }
 
     private static bool TryParseArguments(
-        string[] args, out string? pipeName, out int parentPid, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? cefDir, out string? selfTest)
+        string[] args,
+        out string? pipeName,
+        out int parentPid,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? cefDir,
+        out string? selfTest
+    )
     {
         pipeName = null;
         parentPid = -1;
@@ -240,9 +263,7 @@ internal static class Program
         {
             shutdown.Cancel();
         }
-        catch (ObjectDisposedException)
-        {
-        }
+        catch (ObjectDisposedException) { }
 
         CefMainThread.Current?.Stop();
     }

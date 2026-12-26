@@ -59,7 +59,10 @@ public class FontWatcherTests
         await WaitForRevision(fonts, 0x00010000);
 
         configuration.FontDirectories.Remove(folder);
-        await WaitFor(() => !fonts.IsRegistered(TestFontFiles.Variable), "The fonts of the removed folder are still registered.");
+        await WaitFor(
+            () => !fonts.IsRegistered(TestFontFiles.Variable),
+            "The fonts of the removed folder are still registered."
+        );
     }
 
     [Test]
@@ -80,9 +83,11 @@ public class FontWatcherTests
         Assert.That(TestFontFiles.VariableRevision(project), Is.EqualTo(0x00010000));
     }
 
-    private static Task WaitForRevision(FontManager fonts, uint revision)
-        => WaitFor(() => fonts.IsRegistered(TestFontFiles.Variable) && TestFontFiles.VariableRevision(fonts) == revision,
-            $"The font with revision 0x{revision:X8} was not read.");
+    private static Task WaitForRevision(FontManager fonts, uint revision) =>
+        WaitFor(
+            () => fonts.IsRegistered(TestFontFiles.Variable) && TestFontFiles.VariableRevision(fonts) == revision,
+            $"The font with revision 0x{revision:X8} was not read."
+        );
 
     private static async Task WaitFor(Func<bool> condition, string message)
     {

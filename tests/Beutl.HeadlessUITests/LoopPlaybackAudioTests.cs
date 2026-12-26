@@ -30,7 +30,13 @@ public sealed class LoopPlaybackAudioTests
     {
         int[] impulses =
         [
-            RangeStart - 1, RangeStart, RangeStart + 1000, 8000, RangeEnd - Lookahead, RangeEnd - 1, RangeEnd
+            RangeStart - 1,
+            RangeStart,
+            RangeStart + 1000,
+            8000,
+            RangeEnd - Lookahead,
+            RangeEnd - 1,
+            RangeEnd,
         ];
         DirectoryInfo directory = Directory.CreateTempSubdirectory("beutl-loop-latency-");
         var decoder = new WaveDecoderInfo();
@@ -54,15 +60,28 @@ public sealed class LoopPlaybackAudioTests
                 SampleRate = { Value = SampleRate },
             };
             AddSound(scene, path, frames, effect: null);
-            AddSound(scene, path, frames, new LimiterEffect { Lookahead = { Value = 10f }, Threshold = { Value = 0f } });
-            using var composer = new SceneComposer(scene, new SceneRenderServices(TestShell.FontManager, TestShell.Decoders))
+            AddSound(
+                scene,
+                path,
+                frames,
+                new LimiterEffect { Lookahead = { Value = 10f }, Threshold = { Value = 0f } }
+            );
+            using var composer = new SceneComposer(
+                scene,
+                new SceneRenderServices(TestShell.FontManager, TestShell.Decoders)
+            )
             {
                 SampleRate = SampleRate,
                 ChannelLayout = AudioChannelLayout.Stereo,
             };
             var range = new PlaybackRange(RangeStart / SamplesPerFrame, RangeEnd / SamplesPerFrame);
-            var loop = new LoopPlayback(range, new Rational(FrameRate), SampleRate, () => range,
-                MediaTime.FromSamples(firstSample, SampleRate));
+            var loop = new LoopPlayback(
+                range,
+                new Rational(FrameRate),
+                SampleRate,
+                () => range,
+                MediaTime.FromSamples(firstSample, SampleRate)
+            );
             MediaTime sceneEnd = scene.Start.Value + scene.Duration.Value;
 
             // Two whole passes after the first one, composed in the loop's own buffers.
@@ -72,16 +91,21 @@ public sealed class LoopPlaybackAudioTests
             var right = new List<float>();
             while (left.Count < count)
             {
-                using AudioBuffer audio = loop.ComposeAudio(MediaTime.FromSamples(left.Count, SampleRate), 2,
-                    (slice, passEnd) => PlayerViewModel.ComposeLoopAudio(composer, slice, passEnd, sceneEnd, generation: 1));
+                using AudioBuffer audio = loop.ComposeAudio(
+                    MediaTime.FromSamples(left.Count, SampleRate),
+                    2,
+                    (slice, passEnd) =>
+                        PlayerViewModel.ComposeLoopAudio(composer, slice, passEnd, sceneEnd, generation: 1)
+                );
                 Assert.That(audio.SampleCount, Is.EqualTo(bufferSamples));
                 left.AddRange(audio.GetChannelData(0).ToArray());
                 right.AddRange(audio.GetChannelData(1).ToArray());
             }
 
-            int SourceSample(int output) => output < RangeEnd - firstSample
-                ? firstSample + output
-                : RangeStart + (output - (RangeEnd - firstSample)) % (RangeEnd - RangeStart);
+            int SourceSample(int output) =>
+                output < RangeEnd - firstSample
+                    ? firstSample + output
+                    : RangeStart + (output - (RangeEnd - firstSample)) % (RangeEnd - RangeStart);
             bool[] heard = [.. Enumerable.Range(0, count).Select(i => impulses.Contains(SourceSample(i)))];
             Assert.Multiple(() =>
             {

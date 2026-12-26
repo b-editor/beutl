@@ -19,4 +19,5 @@ public sealed record ObjectBoundsMeasurement(
     ObjectBoundsPoint? UserTranslate,
     ObjectTransformMatrix UserTransformMatrix,
     string? Note = null,
-    ObjectBoundsPoint? GeometryBoundsOrigin = null);
+    ObjectBoundsPoint? GeometryBoundsOrigin = null
+);

@@ -10,11 +10,14 @@ namespace Beutl.Editor.Components.TimelineTab.Views;
 // The content of a folded group inside its bar: a stripe for each element in its color, where the element is in time.
 internal sealed class FoldedGroupMiniature : Control
 {
-    public static readonly StyledProperty<FoldedGroup?> FoldProperty
-        = AvaloniaProperty.Register<FoldedGroupMiniature, FoldedGroup?>(nameof(Fold));
+    public static readonly StyledProperty<FoldedGroup?> FoldProperty = AvaloniaProperty.Register<
+        FoldedGroupMiniature,
+        FoldedGroup?
+    >(nameof(Fold));
 
-    public static readonly StyledProperty<double> TopProperty
-        = AvaloniaProperty.Register<FoldedGroupMiniature, double>(nameof(Top));
+    public static readonly StyledProperty<double> TopProperty = AvaloniaProperty.Register<FoldedGroupMiniature, double>(
+        nameof(Top)
+    );
 
     private const double StripeHeight = 3;
     private const double StripeDistance = 4;
@@ -40,7 +43,8 @@ internal sealed class FoldedGroupMiniature : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == FoldProperty && _colors is not null) FollowColors();
+        if (change.Property == FoldProperty && _colors is not null)
+            FollowColors();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -60,7 +64,10 @@ internal sealed class FoldedGroupMiniature : Control
     {
         _colors?.Dispose();
         _colors = new CompositeDisposable(
-            (Fold?.Stripes ?? []).Select(stripe => stripe.Element.AccentColor.GetObservable().Skip(1).Subscribe(_ => InvalidateVisual())));
+            (Fold?.Stripes ?? []).Select(stripe =>
+                stripe.Element.AccentColor.GetObservable().Skip(1).Subscribe(_ => InvalidateVisual())
+            )
+        );
     }
 
     public override void Render(DrawingContext context)
@@ -69,8 +76,11 @@ internal sealed class FoldedGroupMiniature : Control
         foreach (FoldedStripe stripe in Fold?.Stripes ?? [])
         {
             var rect = new Rect(
-                stripe.Start * Bounds.Width, Top + (stripe.Slot * StripeDistance),
-                Math.Max(1, (stripe.End - stripe.Start) * Bounds.Width), StripeHeight);
+                stripe.Start * Bounds.Width,
+                Top + (stripe.Slot * StripeDistance),
+                Math.Max(1, (stripe.End - stripe.Start) * Bounds.Width),
+                StripeHeight
+            );
             context.FillRectangle(new ImmutableSolidColorBrush(stripe.Element.AccentColor.Value.ToAvaColor()), rect, 1);
         }
     }

@@ -53,8 +53,16 @@ public sealed partial class PathGeometry : Geometry
             {
                 SKPathVerb.Line => new LineSegment(points[1].ToGraphicsPoint()),
                 SKPathVerb.Quad => new QuadraticBezierSegment(points[1].ToGraphicsPoint(), points[2].ToGraphicsPoint()),
-                SKPathVerb.Conic => new ConicSegment(points[1].ToGraphicsPoint(), points[2].ToGraphicsPoint(), it.ConicWeight()),
-                SKPathVerb.Cubic => new CubicBezierSegment(points[1].ToGraphicsPoint(), points[2].ToGraphicsPoint(), points[3].ToGraphicsPoint()),
+                SKPathVerb.Conic => new ConicSegment(
+                    points[1].ToGraphicsPoint(),
+                    points[2].ToGraphicsPoint(),
+                    it.ConicWeight()
+                ),
+                SKPathVerb.Cubic => new CubicBezierSegment(
+                    points[1].ToGraphicsPoint(),
+                    points[2].ToGraphicsPoint(),
+                    points[3].ToGraphicsPoint()
+                ),
                 SKPathVerb.Done or _ => null,
             };
 
@@ -62,7 +70,6 @@ public sealed partial class PathGeometry : Geometry
             {
                 currentFigure.Segments.Add(segment);
             }
-
         } while (pathVerb != SKPathVerb.Done);
 
         if (currentFigure.Segments.Count > 0)
@@ -74,10 +81,7 @@ public sealed partial class PathGeometry : Geometry
     [Obsolete("Use 'StartPoint'.")]
     public void MoveTo(Point point)
     {
-        var figure = new PathFigure
-        {
-            StartPoint = { Value = point }
-        };
+        var figure = new PathFigure { StartPoint = { Value = point } };
         Figures.Add(figure);
     }
 
@@ -97,34 +101,43 @@ public sealed partial class PathGeometry : Geometry
 
     public void ArcTo(Size radius, float angle, bool isLargeArc, bool sweepClockwise, Point point)
     {
-        GetLastOrAdd().Segments.Add(new ArcSegment()
-        {
-            Radius = { Value = radius },
-            RotationAngle = { Value = angle },
-            IsLargeArc = { Value = isLargeArc },
-            SweepClockwise = { Value = sweepClockwise },
-            Point = { Value = point }
-        });
+        GetLastOrAdd()
+            .Segments.Add(
+                new ArcSegment()
+                {
+                    Radius = { Value = radius },
+                    RotationAngle = { Value = angle },
+                    IsLargeArc = { Value = isLargeArc },
+                    SweepClockwise = { Value = sweepClockwise },
+                    Point = { Value = point },
+                }
+            );
     }
 
     public void ConicTo(Point controlPoint, Point endPoint, float weight)
     {
-        GetLastOrAdd().Segments.Add(new ConicSegment()
-        {
-            ControlPoint = { Value = controlPoint },
-            EndPoint = { Value = endPoint },
-            Weight = { Value = weight }
-        });
+        GetLastOrAdd()
+            .Segments.Add(
+                new ConicSegment()
+                {
+                    ControlPoint = { Value = controlPoint },
+                    EndPoint = { Value = endPoint },
+                    Weight = { Value = weight },
+                }
+            );
     }
 
     public void CubicTo(Point controlPoint1, Point controlPoint2, Point endPoint)
     {
-        GetLastOrAdd().Segments.Add(new CubicBezierSegment()
-        {
-            ControlPoint1 = { Value = controlPoint1 },
-            ControlPoint2 = { Value = controlPoint2 },
-            EndPoint = { Value = endPoint }
-        });
+        GetLastOrAdd()
+            .Segments.Add(
+                new CubicBezierSegment()
+                {
+                    ControlPoint1 = { Value = controlPoint1 },
+                    ControlPoint2 = { Value = controlPoint2 },
+                    EndPoint = { Value = endPoint },
+                }
+            );
     }
 
     public void LineTo(Point point)
@@ -134,11 +147,14 @@ public sealed partial class PathGeometry : Geometry
 
     public void QuadraticTo(Point controlPoint, Point endPoint)
     {
-        GetLastOrAdd().Segments.Add(new QuadraticBezierSegment()
-        {
-            ControlPoint = { Value = controlPoint },
-            EndPoint = { Value = endPoint }
-        });
+        GetLastOrAdd()
+            .Segments.Add(
+                new QuadraticBezierSegment()
+                {
+                    ControlPoint = { Value = controlPoint },
+                    EndPoint = { Value = endPoint },
+                }
+            );
     }
 
     [Obsolete("Use 'IsClosed'.")]
@@ -188,7 +204,6 @@ public sealed partial class PathGeometry : Geometry
                             return item;
                         }
                     }
-
                 }
             }
 

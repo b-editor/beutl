@@ -11,8 +11,8 @@ namespace Beutl.Editor.VersionControl.Changes;
 // An element file as read for a comparison.
 internal sealed record ElementFile(string Path, Guid Id, JsonObject Root)
 {
-    public static ElementFile? TryRead(string path, byte[] bytes)
-        => PersistedJson.TryParseProjectFile(bytes) is { } root && PersistedJson.TryGetId(root, out Guid id)
+    public static ElementFile? TryRead(string path, byte[] bytes) =>
+        PersistedJson.TryParseProjectFile(bytes) is { } root && PersistedJson.TryGetId(root, out Guid id)
             ? new ElementFile(path, id, root)
             : null;
 }
@@ -25,31 +25,34 @@ internal sealed record ElementSummary(string Name, int Layer, MediaTime Start, M
         string? name = PersistedJson.GetString(root, nameof(Element.Name));
         if (string.IsNullOrEmpty(name))
         {
-            name = root[nameof(Element.Objects)] is JsonArray { Count: > 0 } objects
-                   && objects[0] is JsonObject first
-                   && PersistedType.Of(first, null).Type is { } type
-                ? TypeDisplayHelpers.GetLocalizedName(type)
-                : Strings.VersionChange_Element;
+            name =
+                root[nameof(Element.Objects)] is JsonArray { Count: > 0 } objects
+                && objects[0] is JsonObject first
+                && PersistedType.Of(first, null).Type is { } type
+                    ? TypeDisplayHelpers.GetLocalizedName(type)
+                    : Strings.VersionChange_Element;
         }
 
         PersistedRange range = PersistedValues.ReadRange(root, nameof(Element.Start), nameof(Element.Length));
         return new ElementSummary(
             name,
-            PersistedJson.TryReadValue(root[nameof(Element.ZIndex)], typeof(int), out object? layer) && layer is int zIndex
+            PersistedJson.TryReadValue(root[nameof(Element.ZIndex)], typeof(int), out object? layer)
+            && layer is int zIndex
                 ? zIndex
                 : 0,
             range.Start,
             range.Length,
             ReadColor(root[nameof(Element.AccentColor)])
-            ?? ReadColor(PersistedMembers.GetDefaults(typeof(Element))?[nameof(Element.AccentColor)])
-            ?? default);
+                ?? ReadColor(PersistedMembers.GetDefaults(typeof(Element))?[nameof(Element.AccentColor)])
+                ?? default
+        );
     }
 
-    public ElementChanges ToChanges(ElementFile file, ElementChangeStatus status, IReadOnlyList<ProjectChange> items)
-        => new(file.Id, status, Name, file.Path, Layer, Start, Length, AccentColor, items);
+    public ElementChanges ToChanges(ElementFile file, ElementChangeStatus status, IReadOnlyList<ProjectChange> items) =>
+        new(file.Id, status, Name, file.Path, Layer, Start, Length, AccentColor, items);
 
-    private static Color? ReadColor(JsonNode? node)
-        => PersistedJson.TryReadValue(node, typeof(Color), out object? value) && value is Color color ? color : null;
+    private static Color? ReadColor(JsonNode? node) =>
+        PersistedJson.TryReadValue(node, typeof(Color), out object? value) && value is Color color ? color : null;
 }
 
 // Classifies the difference between two versions of an element file into edits: moves and trims of the element, its
@@ -76,9 +79,7 @@ internal sealed partial class ElementChangeClassifier
 
     private readonly List<ProjectChange> _items = [];
 
-    private ElementChangeClassifier()
-    {
-    }
+    private ElementChangeClassifier() { }
 
     // The changes between the two versions of an element; null when there are none. A side that is null does not
     // have the element.
@@ -97,7 +98,8 @@ internal sealed partial class ElementChangeClassifier
                 NewValue: null,
                 Time: summary.Start,
                 ObjectPath: [],
-                PropertyName: null);
+                PropertyName: null
+            );
             return summary.ToChanges(file, added ? ElementChangeStatus.Added : ElementChangeStatus.Removed, [item]);
         }
 
@@ -116,12 +118,19 @@ internal sealed partial class ElementChangeClassifier
 
         Type elementType = PersistedType.Of(newRoot, typeof(Element)).Type ?? typeof(Element);
         var frame = new Frame([], [], elementType, oldRange.Start, newRange.Start);
-        foreach ((string name, string? oldKey, string? newKey) in PersistedMembers.PairMembers(oldRoot, newRoot, elementType))
+        foreach (
+            (string name, string? oldKey, string? newKey) in PersistedMembers.PairMembers(oldRoot, newRoot, elementType)
+        )
         {
             switch (name)
             {
-                case PersistedJson.IdKey or PersistedJson.TypeKey or StartKey or LengthKey or ZIndexKey
-                    or FileFormat.MinAppVersionKey or FileFormat.AppVersionKey:
+                case PersistedJson.IdKey
+                or PersistedJson.TypeKey
+                or StartKey
+                or LengthKey
+                or ZIndexKey
+                or FileFormat.MinAppVersionKey
+                or FileFormat.AppVersionKey:
                     break;
                 case EnterTransitionKey or ExitTransitionKey:
                     // Element.Serialize writes a transition only when there is one, so a missing one is an empty slot.
@@ -130,7 +139,8 @@ internal sealed partial class ElementChangeClassifier
                         name,
                         PersistedJson.Get(oldRoot, oldKey),
                         PersistedJson.Get(newRoot, newKey),
-                        ProjectChangeKind.PropertyChanged);
+                        ProjectChangeKind.PropertyChanged
+                    );
                     break;
                 case MarkersKey:
                     // Element.Serialize writes the markers only when there are any, so a missing list is an empty one.
@@ -140,10 +150,19 @@ internal sealed partial class ElementChangeClassifier
                         PersistedJson.Get(oldRoot, oldKey) as JsonArray ?? [],
                         PersistedJson.Get(newRoot, newKey) as JsonArray ?? [],
                         oldRange.Start,
-                        newRange.Start);
+                        newRange.Start
+                    );
                     break;
                 default:
-                    CompareMember(frame, name, oldRoot, oldKey, newRoot, newKey, ProjectChangeKind.ElementSettingChanged);
+                    CompareMember(
+                        frame,
+                        name,
+                        oldRoot,
+                        oldKey,
+                        newRoot,
+                        newKey,
+                        ProjectChangeKind.ElementSettingChanged
+                    );
                     break;
             }
         }
@@ -161,7 +180,8 @@ internal sealed partial class ElementChangeClassifier
                 StartKey,
                 ChangeValueFormatter.Time(oldRange.Start),
                 ChangeValueFormatter.Time(newRange.Start),
-                newRange.Start);
+                newRange.Start
+            );
         }
         else
         {
@@ -173,7 +193,8 @@ internal sealed partial class ElementChangeClassifier
                     StartKey,
                     ChangeValueFormatter.Time(oldRange.Start),
                     ChangeValueFormatter.Time(newRange.Start),
-                    newRange.Start);
+                    newRange.Start
+                );
             }
 
             if (change.End && (!change.Start || change.Length))
@@ -185,7 +206,8 @@ internal sealed partial class ElementChangeClassifier
                     LengthKey,
                     ChangeValueFormatter.Time(oldRange.Length),
                     ChangeValueFormatter.Time(newRange.Length),
-                    newRange.End);
+                    newRange.End
+                );
             }
         }
 
@@ -197,7 +219,8 @@ internal sealed partial class ElementChangeClassifier
                 ZIndexKey,
                 ChangeValueFormatter.Format(oldRoot[ZIndexKey], typeof(int)),
                 ChangeValueFormatter.Format(newRoot[ZIndexKey], typeof(int)),
-                newRange.Start);
+                newRange.Start
+            );
         }
     }
 
@@ -210,13 +233,16 @@ internal sealed partial class ElementChangeClassifier
         string? oldKey,
         JsonObject newObject,
         string? newKey,
-        ProjectChangeKind valueKind)
+        ProjectChangeKind valueKind
+    )
     {
         JsonNode? oldNode = PersistedJson.Get(oldObject, oldKey);
         JsonNode? newNode = PersistedJson.Get(newObject, newKey);
-        if (name is AnimationsKey or ExpressionsKey
+        if (
+            name is AnimationsKey or ExpressionsKey
             && (oldNode is null or JsonObject)
-            && (newNode is null or JsonObject))
+            && (newNode is null or JsonObject)
+        )
         {
             if (name == AnimationsKey)
             {
@@ -243,20 +269,32 @@ internal sealed partial class ElementChangeClassifier
     // it. It is an edit only when it holds something other than what a fresh object holds.
     private void CompareAddedMember(Frame frame, string name, JsonNode? newNode, ProjectChangeKind valueKind)
     {
-        if (frame.OwnerType is { } type
+        if (
+            frame.OwnerType is { } type
             && PersistedMembers.GetDefaults(type) is { } defaults
             && defaults.TryGetPropertyValue(name, out JsonNode? defaultNode)
             && !PersistedJson.Equal(defaultNode, newNode, ignoreIds: true)
-            && !PersistedValues.Match(defaultNode, newNode, GetValueType(frame, name)))
+            && !PersistedValues.Match(defaultNode, newNode, GetValueType(frame, name))
+        )
         {
             AddValueChange(frame, name, defaultNode, newNode, valueKind);
         }
     }
 
     private void CompareValues(
-        Frame frame, string name, JsonNode? oldNode, JsonNode? newNode, ProjectChangeKind valueKind)
+        Frame frame,
+        string name,
+        JsonNode? oldNode,
+        JsonNode? newNode,
+        ProjectChangeKind valueKind
+    )
     {
-        if (oldNode is JsonObject oldObject && newNode is JsonObject newObject && IsObject(oldObject) && IsObject(newObject))
+        if (
+            oldNode is JsonObject oldObject
+            && newNode is JsonObject newObject
+            && IsObject(oldObject)
+            && IsObject(newObject)
+        )
         {
             CompareSlot(frame, name, oldObject, newObject, valueKind);
         }
@@ -264,9 +302,14 @@ internal sealed partial class ElementChangeClassifier
         {
             CompareChildren(frame, name, oldArray, newArray);
         }
-        else if (frame.IsNodeMember && name == SetterKey
-                 && oldNode is JsonObject oldSetter && newNode is JsonObject newSetter
-                 && oldSetter[AnimationKey] is JsonObject && newSetter[AnimationKey] is JsonObject)
+        else if (
+            frame.IsNodeMember
+            && name == SetterKey
+            && oldNode is JsonObject oldSetter
+            && newNode is JsonObject newSetter
+            && oldSetter[AnimationKey] is JsonObject
+            && newSetter[AnimationKey] is JsonObject
+        )
         {
             // Both sides animate the port: compare the animation inside the Setter wrapper (see ComparePortSetter);
             // with an animation on one side only, the change stays one item for the port below.
@@ -280,7 +323,12 @@ internal sealed partial class ElementChangeClassifier
 
     // The objects in one member slot: another type replaces the object, the same type is compared member by member.
     private void CompareSlot(
-        Frame frame, string name, JsonObject oldObject, JsonObject newObject, ProjectChangeKind valueKind)
+        Frame frame,
+        string name,
+        JsonObject oldObject,
+        JsonObject newObject,
+        ProjectChangeKind valueKind
+    )
     {
         Type? declaredType = PersistedMembers.ValueType(frame.OwnerType, name);
         PersistedType oldType = PersistedType.Of(oldObject, declaredType);
@@ -296,7 +344,8 @@ internal sealed partial class ElementChangeClassifier
                 display,
                 name,
                 oldValue,
-                newValue);
+                newValue
+            );
         }
         else if (PersistedJson.TryGetId(newObject, out Guid id) && PersistedJson.TryGetId(oldObject, out _))
         {
@@ -322,7 +371,13 @@ internal sealed partial class ElementChangeClassifier
             OldAnchorStart = GetAnchorStart(oldObject, frame.OldAnchorStart),
             NewAnchorStart = GetAnchorStart(newObject, frame.NewAnchorStart),
         };
-        foreach ((string name, string? oldKey, string? newKey) in PersistedMembers.PairMembers(oldObject, newObject, frame.OwnerType))
+        foreach (
+            (string name, string? oldKey, string? newKey) in PersistedMembers.PairMembers(
+                oldObject,
+                newObject,
+                frame.OwnerType
+            )
+        )
         {
             if (name is PersistedJson.IdKey or PersistedJson.TypeKey || (frame.IsNodeMember && IsPortBookkeeping(name)))
             {
@@ -330,7 +385,8 @@ internal sealed partial class ElementChangeClassifier
             }
 
             // A time anchor's Start, Duration and ZIndex are copies of its element's, which the element's items report.
-            if (isTimeAnchor && name is StartKey or DurationKey or ZIndexKey) continue;
+            if (isTimeAnchor && name is StartKey or DurationKey or ZIndexKey)
+                continue;
 
             CompareMember(frame, name, oldObject, oldKey, newObject, newKey, ProjectChangeKind.PropertyChanged);
         }
@@ -348,7 +404,14 @@ internal sealed partial class ElementChangeClassifier
         {
             if (!newPositions.ContainsKey(id))
             {
-                AddChild(ProjectChangeKind.ObjectRemoved, Strings.VersionChange_RemovedFormat, frame, name, item, itemType);
+                AddChild(
+                    ProjectChangeKind.ObjectRemoved,
+                    Strings.VersionChange_RemovedFormat,
+                    frame,
+                    name,
+                    item,
+                    itemType
+                );
             }
         }
 
@@ -378,21 +441,25 @@ internal sealed partial class ElementChangeClassifier
                     item,
                     itemType,
                     GetPosition(oldPosition),
-                    GetPosition(newPositions[id]));
+                    GetPosition(newPositions[id])
+                );
             }
 
             CompareChild(frame, name, oldItems[oldPosition].Item, item, id, itemType);
         }
     }
 
-    private void CompareChild(
-        Frame frame, string name, JsonObject oldItem, JsonObject newItem, Guid id, Type? itemType)
+    private void CompareChild(Frame frame, string name, JsonObject oldItem, JsonObject newItem, Guid id, Type? itemType)
     {
         PersistedType oldType = PersistedType.Of(oldItem, itemType);
         PersistedType newType = PersistedType.Of(newItem, itemType);
         if (oldType.IsSameAs(newType))
         {
-            CompareObject(frame.Enter(id, GetChildName(frame.OwnerType, newItem, newType), newType.Type), oldItem, newItem);
+            CompareObject(
+                frame.Enter(id, GetChildName(frame.OwnerType, newItem, newType), newType.Type),
+                oldItem,
+                newItem
+            );
             return;
         }
 
@@ -404,19 +471,28 @@ internal sealed partial class ElementChangeClassifier
             null,
             name,
             oldValue,
-            newValue);
+            newValue
+        );
     }
 
     private void CompareAnimations(Frame frame, JsonObject? oldAnimations, JsonObject? newAnimations)
     {
-        foreach ((string key, string? oldKey, string? newKey)
-                 in PersistedMembers.PairMembers(oldAnimations, newAnimations, frame.OwnerType))
+        foreach (
+            (string key, string? oldKey, string? newKey) in PersistedMembers.PairMembers(
+                oldAnimations,
+                newAnimations,
+                frame.OwnerType
+            )
+        )
         {
             var oldAnimation = PersistedJson.Get(oldAnimations, oldKey) as JsonObject;
             var newAnimation = PersistedJson.Get(newAnimations, newKey) as JsonObject;
             string display = PersistedMembers.DisplayName(frame.OwnerType, key);
-            if (oldAnimation is not null && newAnimation is not null
-                && PersistedType.Of(oldAnimation, null).IsSameAs(PersistedType.Of(newAnimation, null)))
+            if (
+                oldAnimation is not null
+                && newAnimation is not null
+                && PersistedType.Of(oldAnimation, null).IsSameAs(PersistedType.Of(newAnimation, null))
+            )
             {
                 CompareAnimation(frame, key, display, oldAnimation, newAnimation);
                 continue;
@@ -430,7 +506,8 @@ internal sealed partial class ElementChangeClassifier
                     frame,
                     display,
                     key,
-                    time: GetFirstKeyFrameTime(oldAnimation, frame.OldAnchorStart));
+                    time: GetFirstKeyFrameTime(oldAnimation, frame.OldAnchorStart)
+                );
             }
 
             if (newAnimation is not null)
@@ -441,7 +518,8 @@ internal sealed partial class ElementChangeClassifier
                     frame,
                     display,
                     key,
-                    time: GetFirstKeyFrameTime(newAnimation, frame.NewAnchorStart));
+                    time: GetFirstKeyFrameTime(newAnimation, frame.NewAnchorStart)
+                );
             }
         }
     }
@@ -449,20 +527,33 @@ internal sealed partial class ElementChangeClassifier
     // Key frame items belong to the animated property: their object path ends at its owner and their property name
     // is the property's. Other members of the animation, such as UseGlobalClock, are the animation's own.
     private void CompareAnimation(
-        Frame frame, string key, string display, JsonObject oldAnimation, JsonObject newAnimation)
+        Frame frame,
+        string key,
+        string display,
+        JsonObject oldAnimation,
+        JsonObject newAnimation
+    )
     {
         Guid? id = PersistedJson.TryGetId(newAnimation, out Guid animationId) ? animationId : null;
         Frame animationFrame = frame.Enter(id, display, PersistedType.Of(newAnimation, null).Type);
-        foreach ((string name, string? oldKey, string? newKey)
-                 in PersistedMembers.PairMembers(oldAnimation, newAnimation, animationFrame.OwnerType))
+        foreach (
+            (string name, string? oldKey, string? newKey) in PersistedMembers.PairMembers(
+                oldAnimation,
+                newAnimation,
+                animationFrame.OwnerType
+            )
+        )
         {
             if (name is PersistedJson.IdKey or PersistedJson.TypeKey)
             {
                 continue;
             }
 
-            if (name == KeyFramesKey && PersistedJson.Get(oldAnimation, oldKey) is JsonArray oldKeyFrames
-                                     && PersistedJson.Get(newAnimation, newKey) is JsonArray newKeyFrames)
+            if (
+                name == KeyFramesKey
+                && PersistedJson.Get(oldAnimation, oldKey) is JsonArray oldKeyFrames
+                && PersistedJson.Get(newAnimation, newKey) is JsonArray newKeyFrames
+            )
             {
                 CompareKeyFrames(
                     frame,
@@ -471,12 +562,20 @@ internal sealed partial class ElementChangeClassifier
                     oldKeyFrames,
                     newKeyFrames,
                     GetTimeOrigin(oldAnimation, frame.OldAnchorStart),
-                    GetTimeOrigin(newAnimation, frame.NewAnchorStart));
+                    GetTimeOrigin(newAnimation, frame.NewAnchorStart)
+                );
             }
             else
             {
                 CompareMember(
-                    animationFrame, name, oldAnimation, oldKey, newAnimation, newKey, ProjectChangeKind.PropertyChanged);
+                    animationFrame,
+                    name,
+                    oldAnimation,
+                    oldKey,
+                    newAnimation,
+                    newKey,
+                    ProjectChangeKind.PropertyChanged
+                );
             }
         }
     }
@@ -491,7 +590,8 @@ internal sealed partial class ElementChangeClassifier
         JsonArray oldKeyFrames,
         JsonArray newKeyFrames,
         MediaTime oldOrigin,
-        MediaTime newOrigin)
+        MediaTime newOrigin
+    )
     {
         Type? propertyType = GetValueType(frame, key);
         var (oldItems, oldPositions) = IdentityItems.Of(oldKeyFrames);
@@ -507,9 +607,13 @@ internal sealed partial class ElementChangeClassifier
                     frame,
                     member,
                     key,
-                    oldValue: ChangeValueFormatter.Format(keyFrame[ValueKey], GetKeyFrameValueType(keyFrame, propertyType)),
+                    oldValue: ChangeValueFormatter.Format(
+                        keyFrame[ValueKey],
+                        GetKeyFrameValueType(keyFrame, propertyType)
+                    ),
                     time: oldOrigin + GetKeyTime(keyFrame),
-                    keyFrameId: id);
+                    keyFrameId: id
+                );
             }
         }
 
@@ -527,7 +631,8 @@ internal sealed partial class ElementChangeClassifier
                     key,
                     newValue: ChangeValueFormatter.Format(keyFrame[ValueKey], valueType),
                     time: time,
-                    keyFrameId: id);
+                    keyFrameId: id
+                );
                 continue;
             }
 
@@ -543,13 +648,17 @@ internal sealed partial class ElementChangeClassifier
                     ChangeValueFormatter.Time(oldOrigin + GetKeyTime(oldKeyFrame)),
                     ChangeValueFormatter.Time(time),
                     time,
-                    id);
+                    id
+                );
             }
 
             if (!PersistedValues.Match(oldKeyFrame[ValueKey], keyFrame[ValueKey], valueType))
             {
-                (ProjectChangeValue oldValue, ProjectChangeValue newValue)
-                    = ChangeValueFormatter.FormatChange(oldKeyFrame[ValueKey], keyFrame[ValueKey], valueType);
+                (ProjectChangeValue oldValue, ProjectChangeValue newValue) = ChangeValueFormatter.FormatChange(
+                    oldKeyFrame[ValueKey],
+                    keyFrame[ValueKey],
+                    valueType
+                );
                 Add(
                     ProjectChangeKind.KeyFrameValueChanged,
                     Strings.VersionChange_KeyFrameValueChanged,
@@ -559,14 +668,17 @@ internal sealed partial class ElementChangeClassifier
                     oldValue,
                     newValue,
                     time,
-                    id);
+                    id
+                );
             }
 
             // An easing is saved as the name of its type, which a former name also gives.
             if (!PersistedJson.TypeNamesEqual(oldKeyFrame[EasingKey], keyFrame[EasingKey]))
             {
-                (ProjectChangeValue oldValue, ProjectChangeValue newValue)
-                    = ChangeValueFormatter.FormatEasingChange(oldKeyFrame[EasingKey], keyFrame[EasingKey]);
+                (ProjectChangeValue oldValue, ProjectChangeValue newValue) = ChangeValueFormatter.FormatEasingChange(
+                    oldKeyFrame[EasingKey],
+                    keyFrame[EasingKey]
+                );
                 Add(
                     ProjectChangeKind.KeyFrameEasingChanged,
                     Strings.VersionChange_EasingChanged,
@@ -576,15 +688,21 @@ internal sealed partial class ElementChangeClassifier
                     oldValue,
                     newValue,
                     time,
-                    id);
+                    id
+                );
             }
         }
     }
 
     private void CompareExpressions(Frame frame, JsonObject? oldExpressions, JsonObject? newExpressions)
     {
-        foreach ((string key, string? oldKey, string? newKey)
-                 in PersistedMembers.PairMembers(oldExpressions, newExpressions, frame.OwnerType))
+        foreach (
+            (string key, string? oldKey, string? newKey) in PersistedMembers.PairMembers(
+                oldExpressions,
+                newExpressions,
+                frame.OwnerType
+            )
+        )
         {
             JsonNode? oldExpression = WithoutPortExpression(PersistedJson.Get(oldExpressions, oldKey));
             JsonNode? newExpression = WithoutPortExpression(PersistedJson.Get(newExpressions, newKey));
@@ -597,7 +715,8 @@ internal sealed partial class ElementChangeClassifier
                     frame,
                     display,
                     key,
-                    newValue: GetExpressionText(newExpression));
+                    newValue: GetExpressionText(newExpression)
+                );
             }
             else if (oldExpression is not null && newExpression is null)
             {
@@ -607,10 +726,14 @@ internal sealed partial class ElementChangeClassifier
                     frame,
                     display,
                     key,
-                    oldValue: GetExpressionText(oldExpression));
+                    oldValue: GetExpressionText(oldExpression)
+                );
             }
-            else if (oldExpression is not null && newExpression is not null
-                     && !PersistedJson.Equal(oldExpression, newExpression))
+            else if (
+                oldExpression is not null
+                && newExpression is not null
+                && !PersistedJson.Equal(oldExpression, newExpression)
+            )
             {
                 Add(
                     ProjectChangeKind.ExpressionChanged,
@@ -619,7 +742,8 @@ internal sealed partial class ElementChangeClassifier
                     display,
                     key,
                     GetExpressionText(oldExpression),
-                    GetExpressionText(newExpression));
+                    GetExpressionText(newExpression)
+                );
             }
         }
     }
@@ -630,20 +754,31 @@ internal sealed partial class ElementChangeClassifier
         string propertyName,
         ProjectChangeValue oldValue,
         ProjectChangeValue newValue,
-        MediaTime time)
+        MediaTime time
+    )
     {
         _items.Add(new ProjectChange(kind, title, null, oldValue, newValue, time, [], propertyName));
     }
 
     // A node's port or member changes as a whole: its path ends at it and its title names it.
-    private void AddValueChange(
-        Frame frame, string name, JsonNode? oldNode, JsonNode? newNode, ProjectChangeKind kind)
+    private void AddValueChange(Frame frame, string name, JsonNode? oldNode, JsonNode? newNode, ProjectChangeKind kind)
     {
-        (ProjectChangeValue oldValue, ProjectChangeValue newValue)
-            = ChangeValueFormatter.FormatChange(oldNode, newNode, GetValueType(frame, name));
+        (ProjectChangeValue oldValue, ProjectChangeValue newValue) = ChangeValueFormatter.FormatChange(
+            oldNode,
+            newNode,
+            GetValueType(frame, name)
+        );
         if (frame.IsNodeMember && frame.Crumbs.Count > 0)
         {
-            Add(kind, Format(Strings.VersionChange_ChangedFormat, frame.Crumbs[^1]), frame, null, name, oldValue, newValue);
+            Add(
+                kind,
+                Format(Strings.VersionChange_ChangedFormat, frame.Crumbs[^1]),
+                frame,
+                null,
+                name,
+                oldValue,
+                newValue
+            );
             return;
         }
 
@@ -660,7 +795,8 @@ internal sealed partial class ElementChangeClassifier
         JsonObject item,
         Type? itemType,
         ProjectChangeValue? oldValue = null,
-        ProjectChangeValue? newValue = null)
+        ProjectChangeValue? newValue = null
+    )
     {
         string title = Format(format, GetChildName(frame.OwnerType, item, PersistedType.Of(item, itemType)));
         Add(kind, title, frame, null, name, oldValue, newValue);
@@ -675,25 +811,40 @@ internal sealed partial class ElementChangeClassifier
         ProjectChangeValue? oldValue = null,
         ProjectChangeValue? newValue = null,
         MediaTime? time = null,
-        Guid? keyFrameId = null)
+        Guid? keyFrameId = null
+    )
     {
-        _items.Add(new ProjectChange(
-            kind, title, frame.GetPath(member), oldValue, newValue, time, frame.ObjectPath, propertyName, keyFrameId));
+        _items.Add(
+            new ProjectChange(
+                kind,
+                title,
+                frame.GetPath(member),
+                oldValue,
+                newValue,
+                time,
+                frame.ObjectPath,
+                propertyName,
+                keyFrameId
+            )
+        );
     }
 
-    internal static string Format(string format, string argument)
-        => string.Format(CultureInfo.CurrentCulture, format, argument);
+    internal static string Format(string format, string argument) =>
+        string.Format(CultureInfo.CurrentCulture, format, argument);
 
-    internal static string Format(string format, string first, string second)
-        => string.Format(CultureInfo.CurrentCulture, format, first, second);
+    internal static string Format(string format, string first, string second) =>
+        string.Format(CultureInfo.CurrentCulture, format, first, second);
 
     // The value type of a member: T of its property, or for a port's value, the port's T.
-    private static Type? GetValueType(Frame frame, string name)
-        => PersistedMembers.ValueType(frame.OwnerType, name)
-           ?? (frame.IsNodeMember && name == SetterKey ? GetNodeMemberValueType(frame.OwnerType) : null);
+    private static Type? GetValueType(Frame frame, string name) =>
+        PersistedMembers.ValueType(frame.OwnerType, name)
+        ?? (frame.IsNodeMember && name == SetterKey ? GetNodeMemberValueType(frame.OwnerType) : null);
 
     // Two types that show alike, such as two plugins' types of one name, show the names they are saved under.
-    private static (ProjectChangeValue Old, ProjectChangeValue New) DescribeTypes(PersistedType oldType, PersistedType newType)
+    private static (ProjectChangeValue Old, ProjectChangeValue New) DescribeTypes(
+        PersistedType oldType,
+        PersistedType newType
+    )
     {
         string oldText = oldType.DisplayName;
         string newText = newType.DisplayName;
@@ -707,12 +858,12 @@ internal sealed partial class ElementChangeClassifier
     }
 
     // An object, as opposed to a value saved as an object, has an Id or a $type.
-    private static bool IsObject(JsonObject obj)
-        => obj.ContainsKey(PersistedJson.IdKey) || obj.ContainsKey(PersistedJson.TypeKey);
+    private static bool IsObject(JsonObject obj) =>
+        obj.ContainsKey(PersistedJson.IdKey) || obj.ContainsKey(PersistedJson.TypeKey);
 
     // An array of objects that each have an Id of their own is a list of children.
-    private static bool IsIdentityArray(JsonArray oldArray, JsonArray newArray)
-        => oldArray.Count + newArray.Count > 0 && HasUniqueIds(oldArray) && HasUniqueIds(newArray);
+    private static bool IsIdentityArray(JsonArray oldArray, JsonArray newArray) =>
+        oldArray.Count + newArray.Count > 0 && HasUniqueIds(oldArray) && HasUniqueIds(newArray);
 
     private static bool HasUniqueIds(JsonArray array)
     {
@@ -729,7 +880,10 @@ internal sealed partial class ElementChangeClassifier
     }
 
     // The children common to both sides that are not on a longest run whose order the new side keeps.
-    private static HashSet<Guid> FindMoved(List<(Guid Id, JsonObject Item)> oldItems, Dictionary<Guid, int> newPositions)
+    private static HashSet<Guid> FindMoved(
+        List<(Guid Id, JsonObject Item)> oldItems,
+        Dictionary<Guid, int> newPositions
+    )
     {
         List<Guid> common = oldItems.Select(item => item.Id).Where(newPositions.ContainsKey).ToList();
         int[] positions = common.Select(id => newPositions[id]).ToArray();
@@ -773,30 +927,30 @@ internal sealed partial class ElementChangeClassifier
         return common.Where(id => !kept.Contains(id)).ToHashSet();
     }
 
-    private static ProjectChangeValue GetPosition(int index)
-        => ChangeValueFormatter.Text((index + 1).ToString(CultureInfo.CurrentCulture));
+    private static ProjectChangeValue GetPosition(int index) =>
+        ChangeValueFormatter.Text((index + 1).ToString(CultureInfo.CurrentCulture));
 
     // An object is shown by its name, or else by its type's.
-    private static string GetObjectName(JsonObject obj, PersistedType type)
-        => PersistedJson.GetString(obj, NameKey) is { Length: > 0 } name ? name : type.DisplayName;
+    private static string GetObjectName(JsonObject obj, PersistedType type) =>
+        PersistedJson.GetString(obj, NameKey) is { Length: > 0 } name ? name : type.DisplayName;
 
     // A node's ports are named as the node names the property they stand for.
-    private static string GetChildName(Type? ownerType, JsonObject item, PersistedType type)
-        => IsNodeMember(type.Type) ? GetPortName(item, ownerType) : GetObjectName(item, type);
+    private static string GetChildName(Type? ownerType, JsonObject item, PersistedType type) =>
+        IsNodeMember(type.Type) ? GetPortName(item, ownerType) : GetObjectName(item, type);
 
     // A time anchor persists the Start, Duration and ZIndex of its element (EngineObject.SerializeMembers).
-    private static bool IsTimeAnchor(JsonObject obj)
-        => obj.ContainsKey(StartKey) && obj.ContainsKey(DurationKey) && obj.ContainsKey(ZIndexKey);
+    private static bool IsTimeAnchor(JsonObject obj) =>
+        obj.ContainsKey(StartKey) && obj.ContainsKey(DurationKey) && obj.ContainsKey(ZIndexKey);
 
     // Key frame times count from the nearest time anchor. A transition is not one: it takes its element's range.
-    private static MediaTime GetAnchorStart(JsonObject obj, MediaTime inherited)
-        => IsTimeAnchor(obj) && PersistedJson.ReadTime(obj[StartKey]) is { } start ? start : inherited;
+    private static MediaTime GetAnchorStart(JsonObject obj, MediaTime inherited) =>
+        IsTimeAnchor(obj) && PersistedJson.ReadTime(obj[StartKey]) is { } start ? start : inherited;
 
-    private static MediaTime GetTimeOrigin(JsonObject animation, MediaTime anchorStart)
-        => PersistedJson.GetBoolean(animation, UseGlobalClockKey) ? MediaTime.Zero : anchorStart;
+    private static MediaTime GetTimeOrigin(JsonObject animation, MediaTime anchorStart) =>
+        PersistedJson.GetBoolean(animation, UseGlobalClockKey) ? MediaTime.Zero : anchorStart;
 
-    private static MediaTime GetKeyTime(JsonObject keyFrame)
-        => PersistedJson.ReadTime(keyFrame[KeyTimeKey]) ?? MediaTime.Zero;
+    private static MediaTime GetKeyTime(JsonObject keyFrame) =>
+        PersistedJson.ReadTime(keyFrame[KeyTimeKey]) ?? MediaTime.Zero;
 
     private static MediaTime? GetFirstKeyFrameTime(JsonObject animation, MediaTime anchorStart)
     {
@@ -805,8 +959,11 @@ internal sealed partial class ElementChangeClassifier
         {
             foreach (JsonNode? node in keyFrames)
             {
-                if (node is JsonObject keyFrame && PersistedJson.ReadTime(keyFrame[KeyTimeKey]) is { } keyTime
-                                                && (first is null || keyTime < first.Value))
+                if (
+                    node is JsonObject keyFrame
+                    && PersistedJson.ReadTime(keyFrame[KeyTimeKey]) is { } keyTime
+                    && (first is null || keyTime < first.Value)
+                )
                 {
                     first = keyTime;
                 }
@@ -817,11 +974,11 @@ internal sealed partial class ElementChangeClassifier
     }
 
     // T of the key frame's type, or else of the animated property.
-    private static Type? GetKeyFrameValueType(JsonObject keyFrame, Type? propertyType)
-        => PersistedMembers.ValueType(PersistedType.Of(keyFrame, null).Type, ValueKey) ?? propertyType;
+    private static Type? GetKeyFrameValueType(JsonObject keyFrame, Type? propertyType) =>
+        PersistedMembers.ValueType(PersistedType.Of(keyFrame, null).Type, ValueKey) ?? propertyType;
 
-    private static ProjectChangeValue GetExpressionText(JsonNode expression)
-        => ChangeValueFormatter.Text(PersistedJson.ToText(expression));
+    private static ProjectChangeValue GetExpressionText(JsonNode expression) =>
+        ChangeValueFormatter.Text(PersistedJson.ToText(expression));
 
     // Where a comparison is: the Ids and crumbs of the objects above, the type of the object whose members are
     // compared, and on each side the start of the time anchor that its key frame times count from.
@@ -830,13 +987,14 @@ internal sealed partial class ElementChangeClassifier
         IReadOnlyList<string> Crumbs,
         Type? OwnerType,
         MediaTime OldAnchorStart,
-        MediaTime NewAnchorStart)
+        MediaTime NewAnchorStart
+    )
     {
         public bool IsNodeMember => ElementChangeClassifier.IsNodeMember(OwnerType);
 
         // An object without an Id adds no Id to the path.
-        public Frame Enter(Guid? id, string crumb, Type? ownerType)
-            => this with
+        public Frame Enter(Guid? id, string crumb, Type? ownerType) =>
+            this with
             {
                 ObjectPath = id is { } value ? [.. ObjectPath, value] : ObjectPath,
                 Crumbs = [.. Crumbs, crumb],

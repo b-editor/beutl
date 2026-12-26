@@ -7,10 +7,7 @@ internal readonly struct ShaderUniformBinding
     private readonly ShaderUniformValue _directValue;
     private readonly Action<ShaderUniformWriter, ShaderExecutionContext>? _bind;
 
-    internal ShaderUniformBinding(
-        string name,
-        object definitionFingerprint,
-        ShaderUniformValue directValue)
+    internal ShaderUniformBinding(string name, object definitionFingerprint, ShaderUniformValue directValue)
     {
         Name = name;
         DefinitionFingerprint = definitionFingerprint;
@@ -21,7 +18,8 @@ internal readonly struct ShaderUniformBinding
     internal ShaderUniformBinding(
         string name,
         object definitionFingerprint,
-        Action<ShaderUniformWriter, ShaderExecutionContext> bind)
+        Action<ShaderUniformWriter, ShaderExecutionContext> bind
+    )
     {
         Name = name;
         DefinitionFingerprint = definitionFingerprint;

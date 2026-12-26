@@ -43,7 +43,10 @@ public class HistoryTransactionTests
 
         void Write(string property, MediaTime value, MediaTime old)
         {
-            var operation = new UpdatePropertyValueOperation<MediaTime>(element, property, value, old) { SequenceNumber = sequence++ };
+            var operation = new UpdatePropertyValueOperation<MediaTime>(element, property, value, old)
+            {
+                SequenceNumber = sequence++,
+            };
             operation.Apply();
             transaction.AddOperation(operation);
         }
@@ -75,7 +78,10 @@ public class HistoryTransactionTests
         if (editsItem)
             scope.Added.Value.Value = 5;
         else
-            scope.Animation.KeyFrames.Insert(1, new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) } });
+            scope.Animation.KeyFrames.Insert(
+                1,
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) } }
+            );
         IKeyFrame[] edited = [.. scope.Animation.KeyFrames.Where(keyFrame => keyFrame != scope.Added)];
         scope.Animation.KeyFrames.Remove(scope.Added);
         Assert.That(scope.History.HasPendingOperations, Is.True);
@@ -141,7 +147,13 @@ public class HistoryTransactionTests
     private sealed class UnmergeableOperation(Action compared) : ChangeOperation, IMergableChangeOperation
     {
         public override void Apply() { }
+
         public override void Revert() { }
-        public bool TryMerge(ChangeOperation other) { compared(); return false; }
+
+        public bool TryMerge(ChangeOperation other)
+        {
+            compared();
+            return false;
+        }
     }
 }

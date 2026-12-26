@@ -30,10 +30,16 @@ public class TimeStretchDrainTests
         int latency = stretched.GetDrainLatencySamples(SampleRate);
         using AudioBuffer tail = clip.Flush(Context(SampleRate, latency));
 
-        Assert.That(source.LastReadEnd, Is.LessThanOrEqualTo(24000),
-            "Analysis lookahead must not advance the live upstream beyond the trim boundary.");
-        Assert.That(tail.GetChannelData(0).ToArray(), Is.All.LessThanOrEqualTo(0.10001f),
-            "Post-trim audio must not replace the limiter's retained pre-trim samples.");
+        Assert.That(
+            source.LastReadEnd,
+            Is.LessThanOrEqualTo(24000),
+            "Analysis lookahead must not advance the live upstream beyond the trim boundary."
+        );
+        Assert.That(
+            tail.GetChannelData(0).ToArray(),
+            Is.All.LessThanOrEqualTo(0.10001f),
+            "Post-trim audio must not replace the limiter's retained pre-trim samples."
+        );
         Assert.That(tail.GetChannelData(0).ToArray(), Has.Some.GreaterThan(0.05f));
     }
 
@@ -55,8 +61,11 @@ public class TimeStretchDrainTests
         using AudioBuffer output = stretched.Process(Context(0, SampleRate * 2 + 1920));
 
         Assert.That(stretched.GetFiniteSourceEndSample(SampleRate), Is.EqualTo(96960));
-        Assert.That(output.GetChannelData(0).Slice(SampleRate * 2, 960).ToArray(), Has.Some.GreaterThan(0.05f),
-            "The child limiter's samples should remain audible after the child's nominal end.");
+        Assert.That(
+            output.GetChannelData(0).Slice(SampleRate * 2, 960).ToArray(),
+            Has.Some.GreaterThan(0.05f),
+            "The child limiter's samples should remain audible after the child's nominal end."
+        );
     }
 
     [TestCase(50f, false, false)]
@@ -67,15 +76,29 @@ public class TimeStretchDrainTests
     {
         var effect = new TimeStretchEffect
         {
-            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2)) }
+            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2)) },
         };
         effect.Speed.Value = speed;
         if (animated)
         {
             var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = globalClock } };
             MediaTime offset = globalClock ? effect.TimeRange.Value.Start : MediaTime.Zero;
-            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = offset }, Value = { Value = speed }, Easing = { Value = new LinearEasing() } });
-            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = offset + MediaTime.FromSeconds(2) }, Value = { Value = 200f }, Easing = { Value = new LinearEasing() } });
+            animation.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = offset },
+                    Value = { Value = speed },
+                    Easing = { Value = new LinearEasing() },
+                }
+            );
+            animation.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = offset + MediaTime.FromSeconds(2) },
+                    Value = { Value = 200f },
+                    Easing = { Value = new LinearEasing() },
+                }
+            );
             effect.Speed.SetKeyFrameAnimation(animation);
         }
         // The linear curve reaches its second keyframe at two seconds; integrate its first second.
@@ -101,8 +124,11 @@ public class TimeStretchDrainTests
         Assert.That(extended, Is.Not.SameAs(clip));
         Assert.That(source.ReadStarts.Count, Is.GreaterThan(reads));
         Assert.That(source.ReadStarts[reads], Is.EqualTo(sourceBoundary).Within(1));
-        Assert.That(output.GetChannelData(0).ToArray(), Is.All.GreaterThan(0.99f),
-            "The newly exposed source audio must play without a seek.");
+        Assert.That(
+            output.GetChannelData(0).ToArray(),
+            Is.All.GreaterThan(0.99f),
+            "The newly exposed source audio must play without a seek."
+        );
     }
 
     [Test]
@@ -113,7 +139,10 @@ public class TimeStretchDrainTests
         using var context = new AudioContext(SampleRate, 2);
         var source = context.AddNode(new StepSource(240));
         AudioNode stretched = effect.CreateNode(context, source);
-        ClipNode clip = context.CreateClipNode(MediaTime.Zero, AudioProcessContext.GetDurationForSampleCount(480, SampleRate));
+        ClipNode clip = context.CreateClipNode(
+            MediaTime.Zero,
+            AudioProcessContext.GetDurationForSampleCount(480, SampleRate)
+        );
         context.Connect(stretched, clip);
         using (clip.Process(Context(0, 128))) { }
         Assert.That(source.LastReadEnd, Is.EqualTo(240));
@@ -122,7 +151,10 @@ public class TimeStretchDrainTests
         context.BeginUpdate(context.Nodes.ToArray());
         context.AddNode(source);
         AudioNode reused = effect.CreateNode(context, source);
-        ClipNode extended = context.CreateClipNode(MediaTime.Zero, AudioProcessContext.GetDurationForSampleCount(960, SampleRate));
+        ClipNode extended = context.CreateClipNode(
+            MediaTime.Zero,
+            AudioProcessContext.GetDurationForSampleCount(960, SampleRate)
+        );
         context.Connect(reused, extended);
         context.EndUpdate();
         using AudioBuffer output = extended.Process(Context(128, 512));
@@ -136,8 +168,11 @@ public class TimeStretchDrainTests
 
         Assert.That(reused, Is.SameAs(stretched));
         Assert.That(source.ReadStarts.Count, Is.GreaterThan(reads));
-        Assert.That(source.ReadStarts[reads], Is.EqualTo(64),
-            "A finished stretcher may have read ahead to the old boundary; resume at the mapped playback position.");
+        Assert.That(
+            source.ReadStarts[reads],
+            Is.EqualTo(64),
+            "A finished stretcher may have read ahead to the old boundary; resume at the mapped playback position."
+        );
         Assert.That(output.GetChannelData(0).ToArray(), Is.EqualTo(expected.GetChannelData(0).ToArray()));
     }
 
@@ -187,19 +222,27 @@ public class TimeStretchDrainTests
         context.AddNode(limiter);
         context.Connect(source, limiter);
         AudioNode reused = effect.CreateNode(context, limiter);
-        ClipNode extended = context.CreateClipNode(MediaTime.Zero,
-            AudioProcessContext.GetDurationForSampleCount(SampleRate + 400, SampleRate));
+        ClipNode extended = context.CreateClipNode(
+            MediaTime.Zero,
+            AudioProcessContext.GetDurationForSampleCount(SampleRate + 400, SampleRate)
+        );
         context.Connect(reused, extended);
         context.EndUpdate();
         using AudioBuffer output = extended.Process(Context(SampleRate + 128, 256));
 
         Assert.That(reused, Is.SameAs(stretched));
         Assert.That(source.ReadStarts.Count, Is.GreaterThan(reads));
-        Assert.That(source.ReadStarts[reads], Is.EqualTo(24064),
-            "The live clip end can be before the old drain end; resume from the mapped playback position.");
+        Assert.That(
+            source.ReadStarts[reads],
+            Is.EqualTo(24064),
+            "The live clip end can be before the old drain end; resume from the mapped playback position."
+        );
         Assert.That(source.LastReadEnd, Is.LessThanOrEqualTo(24200));
-        Assert.That(output.GetChannelData(0).ToArray(), Is.All.Zero,
-            "The limiter should prime its live lookahead instead of replaying the cached drain tail.");
+        Assert.That(
+            output.GetChannelData(0).ToArray(),
+            Is.All.Zero,
+            "The limiter should prime its live lookahead instead of replaying the cached drain tail."
+        );
     }
 
     [TestCase(96000)]
@@ -215,8 +258,10 @@ public class TimeStretchDrainTests
         AudioNode initial = stretched;
         if (oldClipFrames > 0)
         {
-            ClipNode clip = context.CreateClipNode(MediaTime.Zero,
-                AudioProcessContext.GetDurationForSampleCount(oldClipFrames, SampleRate));
+            ClipNode clip = context.CreateClipNode(
+                MediaTime.Zero,
+                AudioProcessContext.GetDurationForSampleCount(oldClipFrames, SampleRate)
+            );
             context.Connect(stretched, clip);
             initial = clip;
         }
@@ -227,15 +272,20 @@ public class TimeStretchDrainTests
         context.BeginUpdate(context.Nodes.ToArray());
         context.AddNode(source);
         AudioNode reused = effect.CreateNode(context, source);
-        ClipNode shortened = context.CreateClipNode(MediaTime.Zero,
-            AudioProcessContext.GetDurationForSampleCount(1200, SampleRate));
+        ClipNode shortened = context.CreateClipNode(
+            MediaTime.Zero,
+            AudioProcessContext.GetDurationForSampleCount(1200, SampleRate)
+        );
         context.Connect(reused, shortened);
         context.EndUpdate();
         using AudioBuffer output = shortened.Process(Context(128, 1072));
 
         Assert.That(reused, Is.SameAs(stretched));
-        Assert.That(output.GetChannelData(0).ToArray(), Is.All.InRange(0.09999f, 0.10001f),
-            "Cached post-trim audio must not leak into the shortened clip.");
+        Assert.That(
+            output.GetChannelData(0).ToArray(),
+            Is.All.InRange(0.09999f, 0.10001f),
+            "Cached post-trim audio must not leak into the shortened clip."
+        );
         Assert.That(source.ReadStarts.Count, Is.GreaterThan(reads));
         Assert.That(source.ReadStarts[reads], Is.EqualTo(64));
         Assert.That(source.LastReadEnd, Is.LessThanOrEqualTo(600));
@@ -249,13 +299,14 @@ public class TimeStretchDrainTests
         return effect.CreateNode(context, source);
     }
 
-    private static AudioProcessContext Context(int start, int count)
-        => AudioTestContexts.Exact(MediaTime.FromSeconds(start / (double)SampleRate), count, SampleRate);
+    private static AudioProcessContext Context(int start, int count) =>
+        AudioTestContexts.Exact(MediaTime.FromSeconds(start / (double)SampleRate), count, SampleRate);
 
     private sealed class StepSource(long boundary) : AudioNode
     {
         public long LastReadEnd { get; private set; }
         public List<long> ReadStarts { get; } = [];
+
         public override AudioBuffer Process(AudioProcessContext context)
         {
             long start = context.TimeRange.Start.ToSamples(SampleRate, MidpointRounding.ToZero);
@@ -276,6 +327,7 @@ public class TimeStretchDrainTests
     private sealed class EndMarkerSource : AudioNode
     {
         internal override double? GetFiniteSourceEndSample(int sampleRate) => sampleRate;
+
         public override AudioBuffer Process(AudioProcessContext context)
         {
             long start = context.TimeRange.Start.ToSamples(SampleRate, MidpointRounding.ToZero);

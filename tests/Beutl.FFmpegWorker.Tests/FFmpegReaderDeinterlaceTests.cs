@@ -18,15 +18,20 @@ public sealed class FFmpegReaderDeinterlaceTests
     public void AutoReducesCombingOnInterlacedVideo(string parity, DeinterlaceMethod method)
     {
         using var original = Open(parity, default);
-        using var filtered = Open(parity, new(DeinterlaceMode.Auto, DeinterlaceFieldOrder.Auto, method, DeinterlaceFrameRateMode.Frame));
+        using var filtered = Open(
+            parity,
+            new(DeinterlaceMode.Auto, DeinterlaceFieldOrder.Auto, method, DeinterlaceFrameRateMode.Frame)
+        );
         int combed = CombEnergy(Read(original, 5), original.VideoInfo.FrameSize);
         int smooth = CombEnergy(Read(filtered, 5), filtered.VideoInfo.FrameSize);
         Assert.Multiple(() =>
         {
             Assert.That(original.VideoInfo.DeinterlaceStatus, Is.EqualTo(DeinterlaceApplicationStatus.Off));
             Assert.That(filtered.VideoInfo.DeinterlaceStatus, Is.EqualTo(DeinterlaceApplicationStatus.Applied));
-            Assert.That(filtered.VideoInfo.DetectedFieldOrder,
-                Is.EqualTo(parity == "tff" ? VideoFieldOrder.TopFieldFirst : VideoFieldOrder.BottomFieldFirst));
+            Assert.That(
+                filtered.VideoInfo.DetectedFieldOrder,
+                Is.EqualTo(parity == "tff" ? VideoFieldOrder.TopFieldFirst : VideoFieldOrder.BottomFieldFirst)
+            );
             Assert.That(filtered.VideoInfo.FrameRate, Is.EqualTo(original.VideoInfo.FrameRate));
             Assert.That(filtered.VideoInfo.NumFrames, Is.EqualTo(original.VideoInfo.NumFrames));
             Assert.That(combed, Is.GreaterThan(100_000), "the moving bar must have visible combing");
@@ -37,9 +42,17 @@ public sealed class FFmpegReaderDeinterlaceTests
     [TestCase("tff", DeinterlaceFieldOrder.TopFieldFirst, DeinterlaceFieldOrder.BottomFieldFirst)]
     [TestCase("bff", DeinterlaceFieldOrder.BottomFieldFirst, DeinterlaceFieldOrder.TopFieldFirst)]
     public void FieldRatePreservesDurationAndUsesTheSelectedParity(
-        string parity, DeinterlaceFieldOrder fieldOrder, DeinterlaceFieldOrder wrongOrder)
+        string parity,
+        DeinterlaceFieldOrder fieldOrder,
+        DeinterlaceFieldOrder wrongOrder
+    )
     {
-        var options = new VideoDeinterlaceOptions(DeinterlaceMode.On, fieldOrder, DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field);
+        var options = new VideoDeinterlaceOptions(
+            DeinterlaceMode.On,
+            fieldOrder,
+            DeinterlaceMethod.Bwdif,
+            DeinterlaceFrameRateMode.Field
+        );
         using var original = Open(parity, default);
         using var forced = Open(parity, options);
         using var automaticParity = Open(parity, options with { FieldOrder = DeinterlaceFieldOrder.Auto });
@@ -57,7 +70,10 @@ public sealed class FFmpegReaderDeinterlaceTests
             var second = Read(forced, frame + 1);
             PixelSize size = forced.VideoInfo.FrameSize;
             Assert.That(BarPosition(first, size), Is.LessThan(BarPosition(second, size) - 2));
-            Assert.That(BarPosition(Read(reversed, frame), size), Is.GreaterThan(BarPosition(Read(reversed, frame + 1), size) + 2));
+            Assert.That(
+                BarPosition(Read(reversed, frame), size),
+                Is.GreaterThan(BarPosition(Read(reversed, frame + 1), size) + 2)
+            );
             Assert.That(Read(automaticParity, frame), Is.EqualTo(first));
             Assert.That(Read(automaticParity, frame + 1), Is.EqualTo(second));
         }
@@ -66,7 +82,11 @@ public sealed class FFmpegReaderDeinterlaceTests
     [TestCase("tff", DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field)]
     [TestCase("bff", DeinterlaceMethod.Yadif, DeinterlaceFrameRateMode.Field)]
     [TestCase("tff", DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Frame)]
-    public void SeeksAndEofDrainMatchSequentialReads(string parity, DeinterlaceMethod method, DeinterlaceFrameRateMode rate)
+    public void SeeksAndEofDrainMatchSequentialReads(
+        string parity,
+        DeinterlaceMethod method,
+        DeinterlaceFrameRateMode rate
+    )
     {
         var options = new VideoDeinterlaceOptions(DeinterlaceMode.Auto, DeinterlaceFieldOrder.Auto, method, rate);
         using var sequential = Open(parity, options);
@@ -79,7 +99,11 @@ public sealed class FFmpegReaderDeinterlaceTests
             Assert.That(Read(seeking, frame).AsSpan().SequenceEqual(expected[frame]), Is.True, $"frame {frame}");
         }
         Assert.That(seeking.ReadVideo(count, out _), Is.False, "EOF");
-        Assert.That(expected[^2].AsSpan().SequenceEqual(expected[^1]), Is.False, "the final output must not just repeat the previous frame");
+        Assert.That(
+            expected[^2].AsSpan().SequenceEqual(expected[^1]),
+            Is.False,
+            "the final output must not just repeat the previous frame"
+        );
     }
 
     [TestCase(DeinterlaceFrameRateMode.Frame, 1)]
@@ -88,10 +112,14 @@ public sealed class FFmpegReaderDeinterlaceTests
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "marker-bframes-no-edit.mp4");
         using var original = new FFmpegReader(path, new MediaOptions(MediaMode.Video), new FFmpegDecodingSettings());
-        using var automatic = new FFmpegReader(path, new MediaOptions(MediaMode.Video)
-        {
-            Deinterlace = new(DeinterlaceMode.Auto, DeinterlaceFieldOrder.Auto, DeinterlaceMethod.Bwdif, rate),
-        }, new FFmpegDecodingSettings());
+        using var automatic = new FFmpegReader(
+            path,
+            new MediaOptions(MediaMode.Video)
+            {
+                Deinterlace = new(DeinterlaceMode.Auto, DeinterlaceFieldOrder.Auto, DeinterlaceMethod.Bwdif, rate),
+            },
+            new FFmpegDecodingSettings()
+        );
 
         Assert.Multiple(() =>
         {
@@ -113,8 +141,12 @@ public sealed class FFmpegReaderDeinterlaceTests
     public void AutoFollowsFrameFlagsInAnInterlacedContainer(DeinterlaceFrameRateMode rate, int samplesPerFrame)
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "deinterlace-mixed.mkv");
-        var options = new VideoDeinterlaceOptions(DeinterlaceMode.Auto, DeinterlaceFieldOrder.Auto,
-            DeinterlaceMethod.Bwdif, rate);
+        var options = new VideoDeinterlaceOptions(
+            DeinterlaceMode.Auto,
+            DeinterlaceFieldOrder.Auto,
+            DeinterlaceMethod.Bwdif,
+            rate
+        );
         var settings = new FFmpegDecodingSettings();
         using var original = new FFmpegReader(path, new MediaOptions(MediaMode.Video), settings);
         using var mixed = new FFmpegReader(path, new MediaOptions(MediaMode.Video) { Deinterlace = options }, settings);
@@ -129,21 +161,31 @@ public sealed class FFmpegReaderDeinterlaceTests
         for (int i = 0; i < samplesPerFrame; i++)
             Assert.That(Read(mixed, 5 * samplesPerFrame + i), Is.EqualTo(progressive));
 
-        Assert.That(CombEnergy(Read(mixed, 8 * samplesPerFrame), mixed.VideoInfo.FrameSize),
-            Is.LessThan(CombEnergy(Read(original, 8), original.VideoInfo.FrameSize) / 3));
+        Assert.That(
+            CombEnergy(Read(mixed, 8 * samplesPerFrame), mixed.VideoInfo.FrameSize),
+            Is.LessThan(CombEnergy(Read(original, 8), original.VideoInfo.FrameSize) / 3)
+        );
         var progressiveTail = Read(original, 13);
         for (int i = 0; i < samplesPerFrame; i++)
             Assert.That(Read(mixed, 13 * samplesPerFrame + i), Is.EqualTo(progressiveTail));
         Assert.That(Read(mixed, frameCount - 1), Is.Not.Empty);
         Assert.That(mixed.ReadVideo(frameCount, out _), Is.False);
-        Assert.That(Read(mixed, 5 * samplesPerFrame), Is.EqualTo(progressive), "seeking back keeps the progressive frame intact");
+        Assert.That(
+            Read(mixed, 5 * samplesPerFrame),
+            Is.EqualTo(progressive),
+            "seeking back keeps the progressive frame intact"
+        );
     }
 
     [Test]
     public void AFailedInitialLookaheadCanBeRetried()
     {
-        var options = new VideoDeinterlaceOptions(DeinterlaceMode.On, DeinterlaceFieldOrder.Auto,
-            DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field);
+        var options = new VideoDeinterlaceOptions(
+            DeinterlaceMode.On,
+            DeinterlaceFieldOrder.Auto,
+            DeinterlaceMethod.Bwdif,
+            DeinterlaceFrameRateMode.Field
+        );
         using var expected = Open("tff", options);
         using var reader = Open("tff", options);
 
@@ -168,8 +210,12 @@ public sealed class FFmpegReaderDeinterlaceTests
     [Test]
     public void AudioSeeksDoNotInterruptTemporalVideoDecoding()
     {
-        var options = new VideoDeinterlaceOptions(DeinterlaceMode.On, DeinterlaceFieldOrder.Auto,
-            DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field);
+        var options = new VideoDeinterlaceOptions(
+            DeinterlaceMode.On,
+            DeinterlaceFieldOrder.Auto,
+            DeinterlaceMethod.Bwdif,
+            DeinterlaceFrameRateMode.Field
+        );
         using var video = Open("tff", options);
         using var audioVideo = Open("tff", options, MediaMode.AudioVideo);
         using var audio = Open("tff", default, MediaMode.Audio);
@@ -188,9 +234,16 @@ public sealed class FFmpegReaderDeinterlaceTests
         }
     }
 
-    private static FFmpegReader Open(string parity, VideoDeinterlaceOptions options, MediaMode mode = MediaMode.Video)
-        => new(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"deinterlace-{parity}.mp4"),
-            new MediaOptions(mode) { Deinterlace = options }, new FFmpegDecodingSettings());
+    private static FFmpegReader Open(
+        string parity,
+        VideoDeinterlaceOptions options,
+        MediaMode mode = MediaMode.Video
+    ) =>
+        new(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", $"deinterlace-{parity}.mp4"),
+            new MediaOptions(mode) { Deinterlace = options },
+            new FFmpegDecodingSettings()
+        );
 
     private static byte[] Read(FFmpegReader reader, int frame)
     {
@@ -220,7 +273,8 @@ public sealed class FFmpegReaderDeinterlaceTests
             for (int x = 0; x < size.Width; x++)
             {
                 int brightness = pixels[(y * size.Width + x) * 4];
-                if (brightness < 100) continue;
+                if (brightness < 100)
+                    continue;
                 total += brightness;
                 weighted += brightness * x;
             }

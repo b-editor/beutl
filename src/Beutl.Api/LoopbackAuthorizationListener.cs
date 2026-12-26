@@ -29,7 +29,11 @@ internal static class LoopbackAuthorizationListener
     }
 
     public static async Task<string> GetResponseFromListener(
-        HttpListener listener, string expectedState, string expectedIssuer, CancellationToken ct)
+        HttpListener listener,
+        string expectedState,
+        string expectedIssuer,
+        CancellationToken ct
+    )
     {
         using var registration = ct.Register(listener.Stop);
         while (true)
@@ -46,11 +50,15 @@ internal static class LoopbackAuthorizationListener
             var query = context.Request.QueryString;
             string? code = query.Get("code");
             string? error = query.Get("error");
-            if (context.Request.HttpMethod != "GET"
-                || query.GetValues("state") is not { Length: 1 } || query.Get("state") != expectedState
-                || query.GetValues("iss") is not { Length: 1 } || query.Get("iss") != expectedIssuer
+            if (
+                context.Request.HttpMethod != "GET"
+                || query.GetValues("state") is not { Length: 1 }
+                || query.Get("state") != expectedState
+                || query.GetValues("iss") is not { Length: 1 }
+                || query.Get("iss") != expectedIssuer
                 || (string.IsNullOrWhiteSpace(code) == string.IsNullOrWhiteSpace(error))
-                || query.GetValues(code is null ? "error" : "code") is not { Length: 1 })
+                || query.GetValues(code is null ? "error" : "code") is not { Length: 1 }
+            )
             {
                 context.Response.StatusCode = 400;
                 context.Response.Close();
@@ -62,15 +70,17 @@ internal static class LoopbackAuthorizationListener
             context.Response.Headers["Cache-Control"] = "no-store";
             await input.CopyToAsync(context.Response.OutputStream, ct).ConfigureAwait(false);
             context.Response.Close();
-            if (error is not null) throw new InvalidOperationException("Device authorization was declined or failed.");
+            if (error is not null)
+                throw new InvalidOperationException("Device authorization was declined or failed.");
             return code!;
         }
     }
 
     private static Stream ReadClosePageResponse()
     {
-        Stream? stream =
-            typeof(BeutlApiApplication).Assembly.GetManifestResourceStream("Beutl.Api.Resources.index.html");
+        Stream? stream = typeof(BeutlApiApplication).Assembly.GetManifestResourceStream(
+            "Beutl.Api.Resources.index.html"
+        );
 
         return stream ?? throw new Exception("Embedded resource not found.");
     }

@@ -15,8 +15,9 @@ public static class KeyFrameNavigationHelper
     //   Pass 2 (INodeMember.Property): offset = parent GraphNode.Start (local clock),
     //     matching GraphSnapshot.LoadAnimatedValues. IEnginePropertyBackedInputPort is
     //     excluded to avoid double-counting with pass 1.
-    public static IEnumerable<(IKeyFrameAnimation Animation, MediaTime Offset)>
-        EnumerateKeyFrameAnimations(Element root)
+    public static IEnumerable<(IKeyFrameAnimation Animation, MediaTime Offset)> EnumerateKeyFrameAnimations(
+        Element root
+    )
     {
         ArgumentNullException.ThrowIfNull(root);
 
@@ -25,14 +26,15 @@ public static class KeyFrameNavigationHelper
         var enginePass = new ObjectSearcher(root, v => v is EngineObject);
         foreach (EngineObject obj in enginePass.SearchAll().OfType<EngineObject>())
         {
-            foreach (IProperty property in obj.Properties.SelectMany(p => p.GetPropertyAnimation() is IComponentAnimation components
-                ? components.Components : new[] { p }))
+            foreach (
+                IProperty property in obj.Properties.SelectMany(p =>
+                    p.GetPropertyAnimation() is IComponentAnimation components ? components.Components : new[] { p }
+                )
+            )
             {
                 if (property.GetKeyFrameAnimation() is { } kfa && visited.Add(kfa))
                 {
-                    MediaTime offset = kfa.UseGlobalClock.Value
-                        ? MediaTime.Zero
-                        : obj.TimeRange.Value.Start;
+                    MediaTime offset = kfa.UseGlobalClock.Value ? MediaTime.Zero : obj.TimeRange.Value.Start;
                     yield return (kfa, offset);
                 }
             }
@@ -44,8 +46,7 @@ public static class KeyFrameNavigationHelper
             if (member is IEnginePropertyBackedInputPort)
                 continue;
 
-            if (member.Property is IAnimatablePropertyAdapter { Animation: { } kfa }
-                && visited.Add(kfa))
+            if (member.Property is IAnimatablePropertyAdapter { Animation: { } kfa } && visited.Add(kfa))
             {
                 MediaTime offset;
                 if (kfa.UseGlobalClock.Value)
@@ -65,8 +66,7 @@ public static class KeyFrameNavigationHelper
         }
     }
 
-    public static MediaTime? FindAdjacentKeyFrame(
-        IEnumerable<Element> roots, MediaTime current, bool forward)
+    public static MediaTime? FindAdjacentKeyFrame(IEnumerable<Element> roots, MediaTime current, bool forward)
     {
         ArgumentNullException.ThrowIfNull(roots);
 
@@ -79,11 +79,11 @@ public static class KeyFrameNavigationHelper
                 foreach (IKeyFrame kf in anim.KeyFrames)
                 {
                     // Times within a tick of a frame, as a template's key times can be, count as that frame.
-                    MediaTime time = MediaTimeJsonConverter.SnapToFrame(kf.KeyTime.Value, rate)
-                                     + MediaTimeJsonConverter.SnapToFrame(offset, rate);
+                    MediaTime time =
+                        MediaTimeJsonConverter.SnapToFrame(kf.KeyTime.Value, rate)
+                        + MediaTimeJsonConverter.SnapToFrame(offset, rate);
                     bool inDirection = forward ? time > current : time < current;
-                    bool isCloser = target == null
-                        || (forward ? time < target.Value : time > target.Value);
+                    bool isCloser = target == null || (forward ? time < target.Value : time > target.Value);
                     if (inDirection && isCloser)
                         target = time;
                 }

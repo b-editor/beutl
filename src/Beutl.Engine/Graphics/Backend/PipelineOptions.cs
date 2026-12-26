@@ -86,58 +86,61 @@ public struct PipelineOptions
     /// <summary>
     /// Gets the default pipeline options for 3D rendering.
     /// </summary>
-    public static PipelineOptions Default => new()
-    {
-        SpecializationConstants = [],
-        DepthTestEnabled = true,
-        DepthWriteEnabled = true,
-        CullMode = CullMode.Back,
-        FrontFace = FrontFace.CounterClockwise,
-        BlendEnabled = false,
-        SrcColorBlendFactor = BlendFactor.One,
-        DstColorBlendFactor = BlendFactor.Zero,
-        SrcAlphaBlendFactor = BlendFactor.One,
-        DstAlphaBlendFactor = BlendFactor.Zero,
-        ColorBlendOp = BlendOp.Add,
-        AlphaBlendOp = BlendOp.Add
-    };
+    public static PipelineOptions Default =>
+        new()
+        {
+            SpecializationConstants = [],
+            DepthTestEnabled = true,
+            DepthWriteEnabled = true,
+            CullMode = CullMode.Back,
+            FrontFace = FrontFace.CounterClockwise,
+            BlendEnabled = false,
+            SrcColorBlendFactor = BlendFactor.One,
+            DstColorBlendFactor = BlendFactor.Zero,
+            SrcAlphaBlendFactor = BlendFactor.One,
+            DstAlphaBlendFactor = BlendFactor.Zero,
+            ColorBlendOp = BlendOp.Add,
+            AlphaBlendOp = BlendOp.Add,
+        };
 
     /// <summary>
     /// Gets pipeline options for fullscreen/post-processing passes.
     /// </summary>
-    public static PipelineOptions Fullscreen => new()
-    {
-        SpecializationConstants = [],
-        DepthTestEnabled = false,
-        DepthWriteEnabled = false,
-        CullMode = CullMode.None,
-        FrontFace = FrontFace.CounterClockwise,
-        BlendEnabled = false,
-        SrcColorBlendFactor = BlendFactor.One,
-        DstColorBlendFactor = BlendFactor.Zero,
-        SrcAlphaBlendFactor = BlendFactor.One,
-        DstAlphaBlendFactor = BlendFactor.Zero,
-        ColorBlendOp = BlendOp.Add,
-        AlphaBlendOp = BlendOp.Add
-    };
+    public static PipelineOptions Fullscreen =>
+        new()
+        {
+            SpecializationConstants = [],
+            DepthTestEnabled = false,
+            DepthWriteEnabled = false,
+            CullMode = CullMode.None,
+            FrontFace = FrontFace.CounterClockwise,
+            BlendEnabled = false,
+            SrcColorBlendFactor = BlendFactor.One,
+            DstColorBlendFactor = BlendFactor.Zero,
+            SrcAlphaBlendFactor = BlendFactor.One,
+            DstAlphaBlendFactor = BlendFactor.Zero,
+            ColorBlendOp = BlendOp.Add,
+            AlphaBlendOp = BlendOp.Add,
+        };
 
     /// <summary>
     /// Gets pipeline options for transparent object rendering.
     /// Depth test enabled but depth write disabled, standard alpha blending.
     /// </summary>
-    public static PipelineOptions Transparent => new()
-    {
-        SpecializationConstants = [],
-        DepthTestEnabled = true,
-        DepthWriteEnabled = false,
-        CullMode = CullMode.Back,
-        FrontFace = FrontFace.CounterClockwise,
-        BlendEnabled = true,
-        SrcColorBlendFactor = BlendFactor.One,
-        DstColorBlendFactor = BlendFactor.OneMinusSrcAlpha,
-        SrcAlphaBlendFactor = BlendFactor.One,
-        DstAlphaBlendFactor = BlendFactor.OneMinusSrcAlpha,
-        ColorBlendOp = BlendOp.Add,
-        AlphaBlendOp = BlendOp.Add
-    };
+    public static PipelineOptions Transparent =>
+        new()
+        {
+            SpecializationConstants = [],
+            DepthTestEnabled = true,
+            DepthWriteEnabled = false,
+            CullMode = CullMode.Back,
+            FrontFace = FrontFace.CounterClockwise,
+            BlendEnabled = true,
+            SrcColorBlendFactor = BlendFactor.One,
+            DstColorBlendFactor = BlendFactor.OneMinusSrcAlpha,
+            SrcAlphaBlendFactor = BlendFactor.One,
+            DstAlphaBlendFactor = BlendFactor.OneMinusSrcAlpha,
+            ColorBlendOp = BlendOp.Add,
+            AlphaBlendOp = BlendOp.Add,
+        };
 }

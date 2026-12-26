@@ -14,8 +14,16 @@ public class ExtensionsPageLayoutTests
         var page = new ExtensionsPage();
         try
         {
-            Assert.That(page.MinWidth, Is.GreaterThan(0), "window must declare a MinWidth floor so it can shrink without clipping");
-            Assert.That(page.MinHeight, Is.GreaterThan(0), "window must declare a MinHeight floor so it can shrink without clipping");
+            Assert.That(
+                page.MinWidth,
+                Is.GreaterThan(0),
+                "window must declare a MinWidth floor so it can shrink without clipping"
+            );
+            Assert.That(
+                page.MinHeight,
+                Is.GreaterThan(0),
+                "window must declare a MinHeight floor so it can shrink without clipping"
+            );
         }
         finally
         {

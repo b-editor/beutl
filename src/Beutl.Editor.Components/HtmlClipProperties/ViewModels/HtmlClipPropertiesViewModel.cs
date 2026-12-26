@@ -26,7 +26,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     // Retains what was last successfully read of each file path so Reset still resolves
     // each clip's declared default when its HTML file is temporarily deleted or unreadable.
     private static readonly Lock s_declarationCacheLock = new();
-    private static readonly Dictionary<string, (long Stamp, PageVariables Page, long AccessOrder)> s_declarationCache = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, (long Stamp, PageVariables Page, long AccessOrder)> s_declarationCache =
+        new(StringComparer.Ordinal);
     private static long s_declarationCacheAccessOrder;
     internal const int MaxCachedDeclarationFiles = 128;
 
@@ -35,7 +36,9 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     private readonly IReadOnlyList<IPropertyAdapter> _props;
     private readonly CompositeDisposable _subscriptions = [];
-    private readonly Dictionary<HtmlVariable, HtmlVariableItemViewModel> _itemsByVariable = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<HtmlVariable, HtmlVariableItemViewModel> _itemsByVariable = new(
+        ReferenceEqualityComparer.Instance
+    );
     private readonly Dictionary<string, PageVariables> _activePagesByPath = new(StringComparer.Ordinal);
     private PageVariables _page = PageVariables.Empty;
     private string? _declarationsPath;
@@ -59,13 +62,9 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_subscriptions);
 
-        Clip.Source.GetObservable()
-            .Subscribe(_ => OnSourceChanged())
-            .AddTo(_subscriptions);
+        Clip.Source.GetObservable().Subscribe(_ => OnSourceChanged()).AddTo(_subscriptions);
 
-        Clip.ClipId.GetObservable()
-            .Subscribe(_ => RefreshClipIdState())
-            .AddTo(_subscriptions);
+        Clip.ClipId.GetObservable().Subscribe(_ => RefreshClipIdState()).AddTo(_subscriptions);
 
         Clip.AttachedToHierarchy += OnHierarchyChanged;
         Clip.DetachedFromHierarchy += OnHierarchyChanged;
@@ -137,7 +136,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     public void Accept(IPropertyEditorContextVisitor visitor)
     {
         visitor.Visit(this);
-        if (visitor is not IServiceProvider services) return;
+        if (visitor is not IServiceProvider services)
+            return;
 
         _services = services;
         AttachProject();
@@ -164,7 +164,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     public void SyncVariables()
     {
-        if (_disposed || !CanEdit.Value) return;
+        if (_disposed || !CanEdit.Value)
+            return;
 
         if (_services?.GetService<MultiElementEditSession>() is { } session)
         {
@@ -172,7 +173,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             return;
         }
 
-        if (LocalFilePath.Value is not { } path) return;
+        if (LocalFilePath.Value is not { } path)
+            return;
 
         long stamp = TryGetFileStamp(path);
         if (!TryReadPageFromDisk(path, out PageVariables? page))
@@ -278,9 +280,12 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     public HtmlVariable? AddVariable(Type variableType)
     {
-        if (_disposed || !CanEdit.Value) return null;
-        if (!typeof(HtmlVariable).IsAssignableFrom(variableType) || variableType.IsAbstract) return null;
-        if (Activator.CreateInstance(variableType) is not HtmlVariable variable) return null;
+        if (_disposed || !CanEdit.Value)
+            return null;
+        if (!typeof(HtmlVariable).IsAssignableFrom(variableType) || variableType.IsAbstract)
+            return null;
+        if (Activator.CreateInstance(variableType) is not HtmlVariable variable)
+            return null;
 
         variable.Name.Value = SuggestVariableName();
         Clip.Variables.Add(variable);
@@ -289,12 +294,13 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         return variable;
     }
 
-    public bool CanRenameVariable(HtmlVariable variable)
-        => !_disposed && CanEdit.Value && !IsDeclaredInAnyEditableClip(variable);
+    public bool CanRenameVariable(HtmlVariable variable) =>
+        !_disposed && CanEdit.Value && !IsDeclaredInAnyEditableClip(variable);
 
     public bool CanDeleteVariable(HtmlVariable variable)
     {
-        if (_disposed) return false;
+        if (_disposed)
+            return false;
         if (_element is { IsRecoveryProtected: true })
         {
             return ElementEditability.CanRepair(_element, variable, _scene);
@@ -305,7 +311,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     public bool RenameVariable(HtmlVariable variable, string? newName)
     {
-        if (!CanRenameVariable(variable)) return false;
+        if (!CanRenameVariable(variable))
+            return false;
 
         string? trimmed = newName?.Trim();
         if (string.IsNullOrEmpty(trimmed) || string.Equals(trimmed, variable.Name.Value, StringComparison.Ordinal))
@@ -315,9 +322,9 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
         if (HasNameCollision(variable, trimmed))
         {
-            _services?.GetService<INotificationService>()?.ShowWarning(
-                GraphicsStrings.HtmlClipVariables,
-                GraphicsStrings.HtmlClip_DuplicateVariableName);
+            _services
+                ?.GetService<INotificationService>()
+                ?.ShowWarning(GraphicsStrings.HtmlClipVariables, GraphicsStrings.HtmlClip_DuplicateVariableName);
             return false;
         }
 
@@ -328,8 +335,10 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     public bool DeleteVariable(HtmlVariable variable)
     {
-        if (!CanDeleteVariable(variable)) return false;
-        if (!Clip.Variables.Remove(variable)) return false;
+        if (!CanDeleteVariable(variable))
+            return false;
+        if (!Clip.Variables.Remove(variable))
+            return false;
 
         if (_element is not null && _services?.GetService<HistoryManager>() is { } history)
         {
@@ -352,7 +361,10 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             IsOtherClipVariablesExpanded.Value = otherExpanded;
         }
 
-        if (json.TryGetPropertyValue(nameof(SourceEditor), out JsonNode? sourceNode) && sourceNode is JsonObject sourceObj)
+        if (
+            json.TryGetPropertyValue(nameof(SourceEditor), out JsonNode? sourceNode)
+            && sourceNode is JsonObject sourceObj
+        )
         {
             SourceEditor.Value?.ReadFromJson(sourceObj);
         }
@@ -395,14 +407,18 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         var factory = services.GetService<IPropertyEditorFactory>();
         var extensionProvider = services.GetService<ExtensionProvider>();
 
-        IPropertyAdapter? sourceAdapter = _props.FirstOrDefault(p => ReferenceEquals(p.GetEngineProperty(), Clip.Source));
+        IPropertyAdapter? sourceAdapter = _props.FirstOrDefault(p =>
+            ReferenceEquals(p.GetEngineProperty(), Clip.Source)
+        );
         if (sourceAdapter is not null && factory is not null)
         {
             SourceEditor.Value = factory.CreateEditor(sourceAdapter);
             SourceEditor.Value?.Accept(childVisitor);
         }
 
-        IPropertyAdapter? clipIdAdapter = _props.FirstOrDefault(p => ReferenceEquals(p.GetEngineProperty(), Clip.ClipId));
+        IPropertyAdapter? clipIdAdapter = _props.FirstOrDefault(p =>
+            ReferenceEquals(p.GetEngineProperty(), Clip.ClipId)
+        );
         if (clipIdAdapter is not null && factory is not null)
         {
             ClipIdEditor.Value = factory.CreateEditor(clipIdAdapter);
@@ -410,7 +426,9 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         }
 
         IPropertyAdapter? widthAdapter = _props.FirstOrDefault(p => ReferenceEquals(p.GetEngineProperty(), Clip.Width));
-        IPropertyAdapter? heightAdapter = _props.FirstOrDefault(p => ReferenceEquals(p.GetEngineProperty(), Clip.Height));
+        IPropertyAdapter? heightAdapter = _props.FirstOrDefault(p =>
+            ReferenceEquals(p.GetEngineProperty(), Clip.Height)
+        );
         if (widthAdapter is not null && heightAdapter is not null)
         {
             var sizeAdapters = new List<IPropertyAdapter> { widthAdapter, heightAdapter };
@@ -421,7 +439,12 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             }
             else
             {
-                PropertyEditorResolver.CreateContexts(sizeAdapters, [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, created.Add);
+                PropertyEditorResolver.CreateContexts(
+                    sizeAdapters,
+                    [PropertyEditorExtension.Instance],
+                    PropertyEditorSurface.Panel,
+                    created.Add
+                );
             }
 
             if (created is [var sizeCtx])
@@ -451,12 +474,12 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         _editabilitySubscription?.Dispose();
         _element = Clip.FindHierarchicalParent<Element>() ?? _services?.GetService<Element>();
         _scene = _element?.FindHierarchicalParent<Scene>() ?? _services?.GetService<Scene>();
-        _editabilitySubscription = ElementEditability.Observe(_element, _scene)
+        _editabilitySubscription = ElementEditability
+            .Observe(_element, _scene)
             .Subscribe(editable => CanEdit.Value = editable);
 
         _scopeSubscription?.Dispose();
-        _scopeSubscription = PropertyEditorScope.Of(Clip)?.Changed
-            .Subscribe(_ => OnScopeChanged());
+        _scopeSubscription = PropertyEditorScope.Of(Clip)?.Changed.Subscribe(_ => OnScopeChanged());
 
         FollowCompositions();
     }
@@ -465,7 +488,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     // again when the sync does. A panel that opens with a project is made before the sync, so the view asks again on screen.
     internal void FollowCompositions()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
 
         _compositions?.Reconciled -= OnCompositionReconciled;
         _compositions = _scene is null ? null : HtmlCompositionSync.For(_scene);
@@ -476,7 +500,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     private void OnScopeChanged()
     {
-        if (_disposed || !_editorsCreated) return;
+        if (_disposed || !_editorsCreated)
+            return;
 
         foreach (HtmlVariableItemViewModel item in _itemsByVariable.Values)
         {
@@ -488,7 +513,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     private void OnSourceChanged()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
 
         RefreshSourceState(forceReadDeclarations: false);
         if (_editorsCreated)
@@ -499,9 +525,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     private void RefreshSourceState(bool forceReadDeclarations)
     {
-        string? path = Clip.Source.Value is { HasUri: true, Uri.IsFile: true } source
-            ? source.Uri.LocalPath
-            : null;
+        string? path = Clip.Source.Value is { HasUri: true, Uri.IsFile: true } source ? source.Uri.LocalPath : null;
         LocalFilePath.Value = path;
 
         if (path is null)
@@ -514,9 +538,11 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         }
 
         long stamp = TryGetFileStamp(path);
-        if (forceReadDeclarations
+        if (
+            forceReadDeclarations
             || !string.Equals(_declarationsPath, path, StringComparison.Ordinal)
-            || _declarationsStamp != stamp)
+            || _declarationsStamp != stamp
+        )
         {
             // A file that is as it was when it was read, for another selection, is not read again.
             if (!forceReadDeclarations && stamp != 0 && GetCachedPage(path, stamp) is { } cached)
@@ -547,9 +573,10 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     private void UpdateEmptyVariablesMessage()
     {
-        EmptyVariablesMessage.Value = LocalFilePath.Value is not null && _declarationsStamp != 0 && _page.Declarations.Count == 0
-            ? GraphicsStrings.HtmlClip_NoDeclaredVariables
-            : GraphicsStrings.HtmlClip_NoVariables;
+        EmptyVariablesMessage.Value =
+            LocalFilePath.Value is not null && _declarationsStamp != 0 && _page.Declarations.Count == 0
+                ? GraphicsStrings.HtmlClip_NoDeclaredVariables
+                : GraphicsStrings.HtmlClip_NoVariables;
     }
 
     private void StorePage(string path, PageVariables page, long stamp)
@@ -674,7 +701,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     private void OnRenderDiagnosticsChanged(object? sender, EventArgs e)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
 
         if (Dispatcher.UIThread.CheckAccess())
         {
@@ -688,7 +716,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     private void RefreshDiagnostics()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
 
         RenderError.Value = Clip.RenderError;
         IReadOnlyList<string> warnings = Clip.RenderWarnings;
@@ -706,14 +735,13 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         RenderWarningsHeader.Value = hasWarnings
             ? string.Format(CultureInfo.CurrentCulture, GraphicsStrings.HtmlClip_RenderWarningsFormat, warnings.Count)
             : null;
-        RenderWarningsMessage.Value = hasWarnings
-            ? string.Join(Environment.NewLine, warnings)
-            : null;
+        RenderWarningsMessage.Value = hasWarnings ? string.Join(Environment.NewLine, warnings) : null;
     }
 
     private void OnVariablesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (_disposed || !_editorsCreated) return;
+        if (_disposed || !_editorsCreated)
+            return;
 
         RefreshSourceState(forceReadDeclarations: false);
         RebuildVariables();
@@ -721,7 +749,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     private void OnVariableItemNameChanged(HtmlVariableItemViewModel item)
     {
-        if (_disposed || !_editorsCreated) return;
+        if (_disposed || !_editorsCreated)
+            return;
 
         SyncVariableList();
     }
@@ -749,7 +778,12 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             }
             else
             {
-                _itemsByVariable[variable] = new HtmlVariableItemViewModel(this, variable, decl, OnVariableItemNameChanged);
+                _itemsByVariable[variable] = new HtmlVariableItemViewModel(
+                    this,
+                    variable,
+                    decl,
+                    OnVariableItemNameChanged
+                );
             }
         }
 
@@ -773,8 +807,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         var others = new List<HtmlVariableItemViewModel>();
         foreach (HtmlVariable variable in Clip.Variables)
         {
-            if (_itemsByVariable.TryGetValue(variable, out HtmlVariableItemViewModel? item)
-                && item.Editor is not null)
+            if (_itemsByVariable.TryGetValue(variable, out HtmlVariableItemViewModel? item) && item.Editor is not null)
             {
                 (IsOnlyForOtherClips(item, clips) ? others : own).Add(item);
             }
@@ -786,11 +819,17 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         HasOtherClipVariables.Value = others.Count > 0;
         UsesNoVariables.Value = own.Count == 0 && others.Count > 0;
         OtherClipVariablesHeader.Value = string.Format(
-            CultureInfo.CurrentCulture, GraphicsStrings.HtmlClip_OtherClipVariablesFormat, others.Count);
+            CultureInfo.CurrentCulture,
+            GraphicsStrings.HtmlClip_OtherClipVariablesFormat,
+            others.Count
+        );
     }
 
     // Changes a list to the items in place, so that the rows that stay in it keep their controls.
-    private static void Update(ObservableCollection<HtmlVariableItemViewModel> list, List<HtmlVariableItemViewModel> items)
+    private static void Update(
+        ObservableCollection<HtmlVariableItemViewModel> list,
+        List<HtmlVariableItemViewModel> items
+    )
     {
         for (int i = list.Count - 1; i >= 0; i--)
         {
@@ -816,10 +855,13 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     // A variable is folded away when every clip that is shown uses the page's other clips' alone. One that the page does not
     // declare, as one that a person added, stays with the others.
-    private static bool IsOnlyForOtherClips(HtmlVariableItemViewModel item, List<(string? ClipId, HtmlVariableUsage Usage)> clips)
-        => item.IsDeclared
-            && clips.Count > 0
-            && clips.TrueForAll(clip => clip.ClipId is { } clipId && clip.Usage.IsOnlyForOtherClips(item.Name, clipId));
+    private static bool IsOnlyForOtherClips(
+        HtmlVariableItemViewModel item,
+        List<(string? ClipId, HtmlVariableUsage Usage)> clips
+    ) =>
+        item.IsDeclared
+        && clips.Count > 0
+        && clips.TrueForAll(clip => clip.ClipId is { } clipId && clip.Usage.IsOnlyForOtherClips(item.Name, clipId));
 
     // The clip that the panel shows, or the one of each selected element, each with what its page ties to it.
     private List<(string? ClipId, HtmlVariableUsage Usage)> ShownClips()
@@ -854,9 +896,11 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     internal HtmlVariableDeclaration? FindMatchingDeclaration(HtmlVariable variable)
     {
         string name = variable.Name.Value;
-        if (string.IsNullOrEmpty(name)) return null;
+        if (string.IsNullOrEmpty(name))
+            return null;
 
-        return _page.Declarations.TryGetValue(name, out HtmlVariableDeclaration? decl)
+        return
+            _page.Declarations.TryGetValue(name, out HtmlVariableDeclaration? decl)
             && HtmlClip.VariableTypeFor(decl) == variable.GetType()
             ? decl
             : null;
@@ -871,8 +915,10 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
         foreach (HtmlClip targetClip in session.FindEditableTargets(Clip))
         {
-            if (targetClip.Source.Value is { HasUri: true, Uri.IsFile: true } source
-                && GetPageForPath(source.Uri.LocalPath) is { } page)
+            if (
+                targetClip.Source.Value is { HasUri: true, Uri.IsFile: true } source
+                && GetPageForPath(source.Uri.LocalPath) is { } page
+            )
             {
                 _activePagesByPath[source.Uri.LocalPath] = page;
             }
@@ -882,8 +928,10 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     internal HtmlVariableDeclaration? FindDeclarationForClip(HtmlClip clip, HtmlVariable variable)
     {
         string name = variable.Name.Value;
-        if (string.IsNullOrEmpty(name)) return null;
-        if (clip.Source.Value is not { HasUri: true, Uri.IsFile: true } source) return null;
+        if (string.IsNullOrEmpty(name))
+            return null;
+        if (clip.Source.Value is not { HasUri: true, Uri.IsFile: true } source)
+            return null;
 
         string path = source.Uri.LocalPath;
         PageVariables? page = GetPageForPath(path);
@@ -896,7 +944,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             _activePagesByPath.TryGetValue(path, out page);
         }
 
-        return page is not null
+        return
+            page is not null
             && page.Declarations.TryGetValue(name, out HtmlVariableDeclaration? decl)
             && HtmlClip.VariableTypeFor(decl) == variable.GetType()
             ? decl
@@ -906,11 +955,14 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     internal static HtmlVariableDeclaration? FindDeclarationFor(HtmlClip clip, HtmlVariable variable)
     {
         string name = variable.Name.Value;
-        if (string.IsNullOrEmpty(name)) return null;
-        if (clip.Source.Value is not { HasUri: true, Uri.IsFile: true } source) return null;
+        if (string.IsNullOrEmpty(name))
+            return null;
+        if (clip.Source.Value is not { HasUri: true, Uri.IsFile: true } source)
+            return null;
 
         PageVariables? page = GetPageForPath(source.Uri.LocalPath);
-        return page is not null
+        return
+            page is not null
             && page.Declarations.TryGetValue(name, out HtmlVariableDeclaration? decl)
             && HtmlClip.VariableTypeFor(decl) == variable.GetType()
             ? decl
@@ -931,8 +983,10 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
         foreach (HtmlVariable targetVar in session.FindEditableTargets(variable))
         {
-            if (targetVar.FindHierarchicalParent<HtmlClip>() is { } targetClip
-                && FindDeclarationForClip(targetClip, targetVar) is not null)
+            if (
+                targetVar.FindHierarchicalParent<HtmlClip>() is { } targetClip
+                && FindDeclarationForClip(targetClip, targetVar) is not null
+            )
             {
                 return true;
             }
@@ -943,8 +997,11 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     private bool HasNameCollision(HtmlVariable variable, string candidateName)
     {
-        if (Clip.Variables.Any(v => !ReferenceEquals(v, variable)
-            && string.Equals(v.Name.Value, candidateName, StringComparison.Ordinal)))
+        if (
+            Clip.Variables.Any(v =>
+                !ReferenceEquals(v, variable) && string.Equals(v.Name.Value, candidateName, StringComparison.Ordinal)
+            )
+        )
         {
             return true;
         }
@@ -956,9 +1013,13 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
         foreach (HtmlVariable targetVar in session.FindEditableTargets(variable))
         {
-            if (targetVar.FindHierarchicalParent<HtmlClip>() is { } targetClip
-                && targetClip.Variables.Any(v => !ReferenceEquals(v, targetVar)
-                    && string.Equals(v.Name.Value, candidateName, StringComparison.Ordinal)))
+            if (
+                targetVar.FindHierarchicalParent<HtmlClip>() is { } targetClip
+                && targetClip.Variables.Any(v =>
+                    !ReferenceEquals(v, targetVar)
+                    && string.Equals(v.Name.Value, candidateName, StringComparison.Ordinal)
+                )
+            )
             {
                 return true;
             }
@@ -995,7 +1056,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         Clip.AttachedToHierarchy -= OnHierarchyChanged;
@@ -1047,7 +1109,10 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     // What the panel keeps of a page that it read: the variables that it declares, and which clips each is tied to.
     private sealed record PageVariables(
-        IReadOnlyList<HtmlVariableDeclaration> List, Dictionary<string, HtmlVariableDeclaration> Declarations, HtmlVariableUsage Usage)
+        IReadOnlyList<HtmlVariableDeclaration> List,
+        Dictionary<string, HtmlVariableDeclaration> Declarations,
+        HtmlVariableUsage Usage
+    )
     {
         public static PageVariables Empty { get; } = new([], new(StringComparer.Ordinal), HtmlVariableUsage.None);
     }

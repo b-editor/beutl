@@ -88,7 +88,8 @@ public sealed class PBRAlphaCutoutTests
                     partialValues.Add(MathF.Round(red, 3));
                 }
             }
-            if (rowHasPartial) rowsWithPartial++;
+            if (rowHasPartial)
+                rowsWithPartial++;
         }
 
         int dark = 0;
@@ -102,13 +103,15 @@ public sealed class PBRAlphaCutoutTests
                 if (color.Y < 0.98f)
                 {
                     dark++;
-                    if (color.Y < darkest.Y) darkest = color;
+                    if (color.Y < darkest.Y)
+                        darkest = color;
                 }
             }
         }
 
         TestContext.Out.WriteLine(
-            $"Edge: partial rows {rowsWithPartial}/{edgeRows}, values {string.Join(", ", partialValues.Take(8))}, dark {dark}, darkest {darkest}");
+            $"Edge: partial rows {rowsWithPartial}/{edgeRows}, values {string.Join(", ", partialValues.Take(8))}, dark {dark}, darkest {darkest}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(partialValues, Has.Count.GreaterThan(0), "Expected partial edge pixels.");
@@ -141,19 +144,26 @@ public sealed class PBRAlphaCutoutTests
     public void Repeating_map_cuts_every_repetition()
     {
         // Texel (0, 0) is transparent; the other three texels of each 2x2 tile are opaque.
-        ImageTextureSource map = CreateMap("tile.png", 2, 2, [
-            (255, 255, 255, 0), (255, 255, 255, 255),
-            (255, 255, 255, 255), (255, 255, 255, 255),
-        ]);
-        var material = new PBRMaterial
-        {
-            AlbedoMap = { Value = map },
-            AlphaCutoff = { Value = 0.5f },
-        };
+        ImageTextureSource map = CreateMap(
+            "tile.png",
+            2,
+            2,
+            [(255, 255, 255, 0), (255, 255, 255, 255), (255, 255, 255, 255), (255, 255, 255, 255)]
+        );
+        var material = new PBRMaterial { AlbedoMap = { Value = map }, AlphaCutoff = { Value = 0.5f } };
         ModelMesh mesh = CreateFacingCameraQuad(3f, 3f, uvMax: 3f);
         var quad = new MeshObject3D { Mesh = { Value = mesh }, Material = { Value = material } };
-        byte[] pixels = RenderObjects([quad], [], new Vector3(0, 0, -CameraDistance), Vector3.Zero, -Vector3.UnitY,
-            Colors.Red, Colors.White, 1f, sampleCount: 1);
+        byte[] pixels = RenderObjects(
+            [quad],
+            [],
+            new Vector3(0, 0, -CameraDistance),
+            Vector3.Zero,
+            -Vector3.UnitY,
+            Colors.Red,
+            Colors.White,
+            1f,
+            sampleCount: 1
+        );
 
         ReadOnlySpan<Half> values = MemoryMarshal.Cast<byte, Half>(pixels);
         int holes = 0;
@@ -200,12 +210,8 @@ public sealed class PBRAlphaCutoutTests
     [Test]
     public void Cutoff_zero_with_a_transparent_map_renders_like_the_same_colors_with_opaque_alpha()
     {
-        ImageTextureSource transparent = CreateMap("transparent-colors.png", 2, 1, [
-            (255, 0, 0, 0), (0, 255, 0, 0),
-        ]);
-        ImageTextureSource opaque = CreateMap("opaque-colors.png", 2, 1, [
-            (255, 0, 0, 255), (0, 255, 0, 255),
-        ]);
+        ImageTextureSource transparent = CreateMap("transparent-colors.png", 2, 1, [(255, 0, 0, 0), (0, 255, 0, 0)]);
+        ImageTextureSource opaque = CreateMap("opaque-colors.png", 2, 1, [(255, 0, 0, 255), (0, 255, 0, 255)]);
         byte[] before = RenderMapPlane(transparent);
         byte[] after = RenderMapPlane(opaque);
 
@@ -228,7 +234,11 @@ public sealed class PBRAlphaCutoutTests
             Assert.That(onCenter.X, Is.GreaterThan(0.9f), "A double-sided plane seen from behind is drawn and lit.");
             Assert.That(onCenter.Y, Is.GreaterThan(0.9f));
             Assert.That(onCenter.Z, Is.GreaterThan(0.9f));
-            Assert.That(frontCenter.Y, Is.EqualTo(onCenter.Y).Within(0.02f), "Front and back have the same brightness.");
+            Assert.That(
+                frontCenter.Y,
+                Is.EqualTo(onCenter.Y).Within(0.02f),
+                "Front and back have the same brightness."
+            );
             Assert.That(offCenter.Z, Is.GreaterThan(0.9f), "A one-sided plane is culled from behind.");
             Assert.That(offCenter.X, Is.LessThan(0.1f));
             Assert.That(offCenter.Y, Is.LessThan(0.1f));
@@ -255,12 +265,8 @@ public sealed class PBRAlphaCutoutTests
     [TestCase("Point")]
     public void Cutout_caster_with_a_repeating_map_casts_a_smaller_shadow(string lightType)
     {
-        ImageTextureSource opaque = CreateMap("white.png", 2, 1, [
-            (255, 255, 255, 255), (255, 255, 255, 255),
-        ]);
-        ImageTextureSource half = CreateMap("repeating.png", 2, 1, [
-            (255, 255, 255, 0), (255, 255, 255, 255),
-        ]);
+        ImageTextureSource opaque = CreateMap("white.png", 2, 1, [(255, 255, 255, 255), (255, 255, 255, 255)]);
+        ImageTextureSource half = CreateMap("repeating.png", 2, 1, [(255, 255, 255, 0), (255, 255, 255, 255)]);
         int whole = RenderShadowCount(lightType, opaque);
         int cutout = RenderShadowCount(lightType, half);
         TestContext.Out.WriteLine($"{lightType}: whole {whole}, cutout {cutout}");
@@ -275,13 +281,17 @@ public sealed class PBRAlphaCutoutTests
     [Test]
     public void Switching_one_material_resource_between_variants_renders_like_fresh_materials()
     {
-        ImageTextureSource map = CreateMap("switch.png", 2, 1, [
-            (255, 255, 255, 0), (255, 255, 255, 255),
-        ]);
+        ImageTextureSource map = CreateMap("switch.png", 2, 1, [(255, 255, 255, 0), (255, 255, 255, 255)]);
         (float Cutoff, bool DoubleSided)[] frames =
         [
-            (0f, false), (0.5f, false), (0.5f, true), (0f, true),
-            (0f, false), (0.5f, false), (0.5f, true), (0.5f, false),
+            (0f, false),
+            (0.5f, false),
+            (0.5f, true),
+            (0f, true),
+            (0f, false),
+            (0.5f, false),
+            (0.5f, true),
+            (0.5f, false),
         ];
 
         byte[][] rendered = GpuTestEnvironment.InvokeOnRenderThread(() =>
@@ -302,12 +312,13 @@ public sealed class PBRAlphaCutoutTests
 
             var material = new PBRMaterial { AlbedoMap = { Value = map } };
             using var materialResource = (PBRMaterial.Resource)material.ToResource(composition);
-            using var nearResource = (Object3D.Resource)new Plane3D
-            {
-                Width = { Value = 2f },
-                Height = { Value = 2f },
-                Rotation = { Value = new Vector3(90, 0, 0) },
-            }.ToResource(composition);
+            using var nearResource = (Object3D.Resource)
+                new Plane3D
+                {
+                    Width = { Value = 2f },
+                    Height = { Value = 2f },
+                    Rotation = { Value = new Vector3(90, 0, 0) },
+                }.ToResource(composition);
             nearResource.Material = materialResource;
 
             var results = new List<byte[]>();
@@ -317,7 +328,15 @@ public sealed class PBRAlphaCutoutTests
                 material.DoubleSided.Value = doubleSided;
                 bool changed = false;
                 materialResource.Reconcile(material, composition, ref changed);
-                renderer.Render(composition, cameraResource, [nearResource, farResource], [], Colors.Black, Colors.White, 1f);
+                renderer.Render(
+                    composition,
+                    cameraResource,
+                    [nearResource, farResource],
+                    [],
+                    Colors.Black,
+                    Colors.White,
+                    1f
+                );
                 byte[] actual = renderer.DownloadPixels();
 
                 var freshMaterial = new PBRMaterial
@@ -334,10 +353,21 @@ public sealed class PBRAlphaCutoutTests
                     Material = { Value = freshMaterial },
                 };
                 using var freshResource = (Object3D.Resource)freshNear.ToResource(composition);
-                renderer.Render(composition, cameraResource, [freshResource, farResource], [], Colors.Black, Colors.White, 1f);
+                renderer.Render(
+                    composition,
+                    cameraResource,
+                    [freshResource, farResource],
+                    [],
+                    Colors.Black,
+                    Colors.White,
+                    1f
+                );
                 byte[] expected = renderer.DownloadPixels();
-                Assert.That(actual, Is.EqualTo(expected),
-                    $"Frame cutoff={cutoff}, doubleSided={doubleSided} must match a fresh material.");
+                Assert.That(
+                    actual,
+                    Is.EqualTo(expected),
+                    $"Frame cutoff={cutoff}, doubleSided={doubleSided} must match a fresh material."
+                );
                 results.Add(actual);
             }
             return results.ToArray();
@@ -349,14 +379,20 @@ public sealed class PBRAlphaCutoutTests
         Assert.Multiple(() =>
         {
             Assert.That(cutoff0.Y, Is.GreaterThan(0.9f), "With cutoff 0 the transparent half is drawn opaque.");
-            Assert.That(cutoffHalf.X, Is.GreaterThan(0.9f), "With cutoff 0.5 the transparent half shows the red plane.");
+            Assert.That(
+                cutoffHalf.X,
+                Is.GreaterThan(0.9f),
+                "With cutoff 0.5 the transparent half shows the red plane."
+            );
             Assert.That(cutoffHalf.Y, Is.LessThan(0.1f));
         });
     }
 
-    private (byte[] Pixels, int Samples) RenderHolesScene(ImageTextureSource map, float cutoff, int sampleCount)
-        => RenderInFrontOfRed(
-            new PBRMaterial { AlbedoMap = { Value = map }, AlphaCutoff = { Value = cutoff } }, sampleCount);
+    private (byte[] Pixels, int Samples) RenderHolesScene(ImageTextureSource map, float cutoff, int sampleCount) =>
+        RenderInFrontOfRed(
+            new PBRMaterial { AlbedoMap = { Value = map }, AlphaCutoff = { Value = cutoff } },
+            sampleCount
+        );
 
     private (byte[] Pixels, int Samples) RenderInFrontOfRed(PBRMaterial material, int sampleCount)
     {
@@ -383,7 +419,15 @@ public sealed class PBRAlphaCutoutTests
             using var cameraResource = CreateCamera(composition, front: true);
             using var nearResource = (Object3D.Resource)near.ToResource(composition);
             using var farResource = (Object3D.Resource)far.ToResource(composition);
-            renderer.Render(composition, cameraResource, [nearResource, farResource], [], Colors.Black, Colors.White, 1f);
+            renderer.Render(
+                composition,
+                cameraResource,
+                [nearResource, farResource],
+                [],
+                Colors.Black,
+                Colors.White,
+                1f
+            );
             return (renderer.DownloadPixels(), renderer.SampleCount);
         });
     }
@@ -426,8 +470,17 @@ public sealed class PBRAlphaCutoutTests
             Rotation = { Value = new Vector3(90, 0, 0) },
             Material = { Value = new PBRMaterial { AlbedoMap = { Value = map } } },
         };
-        return RenderObjects([plane], [], new Vector3(0, 0, -CameraDistance), Vector3.Zero, -Vector3.UnitY,
-            Colors.Black, Colors.White, 1f, sampleCount: 1);
+        return RenderObjects(
+            [plane],
+            [],
+            new Vector3(0, 0, -CameraDistance),
+            Vector3.Zero,
+            -Vector3.UnitY,
+            Colors.Black,
+            Colors.White,
+            1f,
+            sampleCount: 1
+        );
     }
 
     private byte[] RenderLitPlane(bool doubleSided, bool front, bool mirrored = false)
@@ -454,8 +507,17 @@ public sealed class PBRAlphaCutoutTests
             Intensity = { Value = 2f },
         };
         Vector3 cameraPosition = new(0, 0, front ? -CameraDistance : CameraDistance);
-        return RenderObjects([plane], [light], cameraPosition, Vector3.Zero, -Vector3.UnitY,
-            new Color(255, 0, 0, 255), Colors.Black, 0f, sampleCount: 1);
+        return RenderObjects(
+            [plane],
+            [light],
+            cameraPosition,
+            Vector3.Zero,
+            -Vector3.UnitY,
+            new Color(255, 0, 0, 255),
+            Colors.Black,
+            0f,
+            sampleCount: 1
+        );
     }
 
     private int RenderShadowCount(string lightType, ImageTextureSource map)
@@ -492,12 +554,36 @@ public sealed class PBRAlphaCutoutTests
         };
         Light3D light = CreateShadowLight(lightType);
 
-        byte[] shadowed = RenderObjects([ground, caster], [light], new Vector3(8, 10, 8), Vector3.Zero, Vector3.UnitY,
-            new Color(255, 40, 50, 60), Colors.White, 0.15f, sampleCount: 1, width: 600, height: 400, castShadows: true);
+        byte[] shadowed = RenderObjects(
+            [ground, caster],
+            [light],
+            new Vector3(8, 10, 8),
+            Vector3.Zero,
+            Vector3.UnitY,
+            new Color(255, 40, 50, 60),
+            Colors.White,
+            0.15f,
+            sampleCount: 1,
+            width: 600,
+            height: 400,
+            castShadows: true
+        );
         Light3D unshadowedLight = CreateShadowLight(lightType);
         unshadowedLight.CastsShadow.Value = false;
-        byte[] lit = RenderObjects([ground, caster], [unshadowedLight], new Vector3(8, 10, 8), Vector3.Zero, Vector3.UnitY,
-            new Color(255, 40, 50, 60), Colors.White, 0.15f, sampleCount: 1, width: 600, height: 400, castShadows: false);
+        byte[] lit = RenderObjects(
+            [ground, caster],
+            [unshadowedLight],
+            new Vector3(8, 10, 8),
+            Vector3.Zero,
+            Vector3.UnitY,
+            new Color(255, 40, 50, 60),
+            Colors.White,
+            0.15f,
+            sampleCount: 1,
+            width: 600,
+            height: 400,
+            castShadows: false
+        );
         return CountDarkenedPixels(shadowed, lit, 600, 400);
     }
 
@@ -543,7 +629,8 @@ public sealed class PBRAlphaCutoutTests
             int o = i * 4;
             float sl = 0.2126f * (float)s[o] + 0.7152f * (float)s[o + 1] + 0.0722f * (float)s[o + 2];
             float ul = 0.2126f * (float)u[o] + 0.7152f * (float)u[o + 1] + 0.0722f * (float)u[o + 2];
-            if (ul - sl > 0.05f) darkened++;
+            if (ul - sl > 0.05f)
+                darkened++;
         }
         return darkened;
     }
@@ -560,7 +647,8 @@ public sealed class PBRAlphaCutoutTests
         int sampleCount,
         int width = Size,
         int height = Size,
-        bool castShadows = true)
+        bool castShadows = true
+    )
     {
         foreach (Light3D light in lights)
             light.CastsShadow.Value = castShadows;
@@ -587,13 +675,23 @@ public sealed class PBRAlphaCutoutTests
                     objectResources.Add((Object3D.Resource)obj.ToResource(composition));
                 foreach (Light3D light in lights)
                     lightResources.Add((Light3D.Resource)light.ToResource(composition));
-                renderer.Render(composition, cameraResource, objectResources, lightResources, background, ambient, ambientIntensity);
+                renderer.Render(
+                    composition,
+                    cameraResource,
+                    objectResources,
+                    lightResources,
+                    background,
+                    ambient,
+                    ambientIntensity
+                );
                 return renderer.DownloadPixels();
             }
             finally
             {
-                foreach (Object3D.Resource obj in objectResources) obj.Dispose();
-                foreach (Light3D.Resource light in lightResources) light.Dispose();
+                foreach (Object3D.Resource obj in objectResources)
+                    obj.Dispose();
+                foreach (Light3D.Resource light in lightResources)
+                    light.Dispose();
             }
         });
     }
@@ -642,32 +740,31 @@ public sealed class PBRAlphaCutoutTests
 
     private static ModelMesh CreateMesh(Vertex3D[] vertices, uint[] indices)
     {
-        var mesh = new ModelMesh
-        {
-            Vertices = { Value = [.. vertices] },
-            Indices = { Value = [.. indices] },
-        };
+        var mesh = new ModelMesh { Vertices = { Value = [.. vertices] }, Indices = { Value = [.. indices] } };
         return mesh;
     }
 
-    private ImageTextureSource CreateMap(
-        string name, int width, int height, (byte R, byte G, byte B, byte A)[] pixels)
+    private ImageTextureSource CreateMap(string name, int width, int height, (byte R, byte G, byte B, byte A)[] pixels)
     {
         return CreateMap(name, width, height, (x, y) => pixels[y * width + x]);
     }
 
     private ImageTextureSource CreateMap(
-        string name, int width, int height, Func<int, int, (byte R, byte G, byte B, byte A)> pixelAt)
+        string name,
+        int width,
+        int height,
+        Func<int, int, (byte R, byte G, byte B, byte A)> pixelAt
+    )
     {
         string path = Path.Combine(_directory.FullName, name);
         using (var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul)))
         {
             for (int y = 0; y < height; y++)
-                for (int x = 0; x < width; x++)
-                {
-                    var p = pixelAt(x, y);
-                    bitmap.SetPixel(x, y, new SKColor(p.R, p.G, p.B, p.A));
-                }
+            for (int x = 0; x < width; x++)
+            {
+                var p = pixelAt(x, y);
+                bitmap.SetPixel(x, y, new SKColor(p.R, p.G, p.B, p.A));
+            }
             using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
             using FileStream stream = File.Create(path);
             data.SaveTo(stream);
@@ -678,13 +775,12 @@ public sealed class PBRAlphaCutoutTests
         return new ImageTextureSource { Source = { Value = image } };
     }
 
-    private static Vector4 ReadPixel(byte[] pixels, int width, int x, int y)
-        => ReadColor(MemoryMarshal.Cast<byte, Half>(pixels), width, x, y);
+    private static Vector4 ReadPixel(byte[] pixels, int width, int x, int y) =>
+        ReadColor(MemoryMarshal.Cast<byte, Half>(pixels), width, x, y);
 
     private static Vector4 ReadColor(ReadOnlySpan<Half> values, int width, int x, int y)
     {
         int i = (y * width + x) * 4;
-        return new Vector4(
-            (float)values[i], (float)values[i + 1], (float)values[i + 2], (float)values[i + 3]);
+        return new Vector4((float)values[i], (float)values[i + 1], (float)values[i + 2], (float)values[i + 3]);
     }
 }

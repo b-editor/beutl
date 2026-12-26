@@ -39,7 +39,12 @@ public sealed class FileBrowserStorageTests
         var second = new TestProvider("second", "Second storage");
         using var vm = Create(first, second);
         var view = new FileBrowserTabView { DataContext = vm };
-        var window = new Window { Content = view, Width = 320, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -56,7 +61,10 @@ public sealed class FileBrowserStorageTests
             Assert.That(menu.IsOpen, Is.True);
             Assert.That(menuButton.Flyout, Is.SameAs(menu));
             FAMenuFlyoutItem[] items = menu.Items.OfType<FAMenuFlyoutItem>().ToArray();
-            Assert.That(items.Select(item => item.Text), Is.EqualTo(new[] { Strings.LocalFiles, first.DisplayName, second.DisplayName }));
+            Assert.That(
+                items.Select(item => item.Text),
+                Is.EqualTo(new[] { Strings.LocalFiles, first.DisplayName, second.DisplayName })
+            );
             Assert.That(items[0].Focus(NavigationMethod.Directional), Is.True);
             TopLevel menuRoot = TopLevel.GetTopLevel(items[0])!;
             menuRoot.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
@@ -85,7 +93,10 @@ public sealed class FileBrowserStorageTests
             Assert.That(second.Browsers[0].Disposed, Is.True);
             Assert.That(vm.IsStorageView.Value, Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -112,7 +123,10 @@ public sealed class FileBrowserStorageTests
             first.OpenStorage(provider);
             Assert.That(provider.Browsers, Has.Count.EqualTo(3));
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [AvaloniaTest]
@@ -153,7 +167,10 @@ public sealed class FileBrowserStorageTests
             Assert.That(provider.Browsers[0].ViewsCreated, Is.EqualTo(2));
             Assert.That(provider.Browsers[0].Disposed, Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -169,7 +186,12 @@ public sealed class FileBrowserStorageTests
     {
         using var vm = Create();
         var view = new FileBrowserTabView { DataContext = vm };
-        var window = new Window { Content = view, Width = 320, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -178,7 +200,10 @@ public sealed class FileBrowserStorageTests
             Assert.That(view.FindControl<Button>("StorageLocationsButton")!.IsEffectivelyVisible, Is.False);
             Assert.That(vm.StorageProviders, Is.Empty);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -202,7 +227,12 @@ public sealed class FileBrowserStorageTests
         await storage.OpenAsync(Response());
         CloudStorageViewModel browser = storage.Browser;
         var view = new FileBrowserTabView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -211,7 +241,9 @@ public sealed class FileBrowserStorageTests
             var items = view.GetVisualDescendants().OfType<FileBrowserItemView>().ToArray();
             Assert.That(items, Is.Not.Empty);
             Assert.That(items.All(x => x.IsIconView), Is.True);
-            var modeButton = view.GetVisualDescendants().OfType<Button>().Single(x => x.Name == "StorageViewModeButton");
+            var modeButton = view.GetVisualDescendants()
+                .OfType<Button>()
+                .Single(x => x.Name == "StorageViewModeButton");
             modeButton.Focus();
             window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
@@ -224,19 +256,29 @@ public sealed class FileBrowserStorageTests
             handler.Requests[1].Complete(Response(folder: "folder & 日本"));
             await navigation;
             HeadlessTestHelpers.Render();
-            Assert.That(view.GetVisualDescendants().OfType<TextBlock>()
-                .Any(x => x.IsEffectivelyVisible && x.Text == "素材"), Is.True,
-                "The existing toolbar must observe breadcrumb collection changes.");
-            var root = view.GetVisualDescendants().OfType<TextBlock>()
+            Assert.That(
+                view.GetVisualDescendants().OfType<TextBlock>().Any(x => x.IsEffectivelyVisible && x.Text == "素材"),
+                Is.True,
+                "The existing toolbar must observe breadcrumb collection changes."
+            );
+            var root = view.GetVisualDescendants()
+                .OfType<TextBlock>()
                 .Single(x => x.IsEffectivelyVisible && x.Text == Strings.CloudStorage);
             var point = root.TranslatePoint(new Point(root.Bounds.Width / 2, root.Bounds.Height / 2), window)!.Value;
             window.MouseDown(point, MouseButton.Left);
             window.MouseUp(point, MouseButton.Left);
             await WaitFor(() => browser.Breadcrumbs.Count == 1 && !browser.IsLoading.Value);
-            Assert.That(handler.Requests, Has.Count.EqualTo(2), "Returning to a recently visited folder should use its cache.");
+            Assert.That(
+                handler.Requests,
+                Has.Count.EqualTo(2),
+                "Returning to a recently visited folder should use its cache."
+            );
             Assert.That(browser.Breadcrumbs, Has.Count.EqualTo(1));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -255,7 +297,7 @@ public sealed class FileBrowserStorageTests
             Content = view,
             Width = width,
             Height = 520,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -266,11 +308,16 @@ public sealed class FileBrowserStorageTests
             {
                 var button = view.FindControl<Button>(name)!;
                 Assert.That(button.IsEffectivelyVisible, Is.True);
-                Assert.That(button.TranslatePoint(default, view)!.Value.X + button.Bounds.Width,
-                    Is.LessThanOrEqualTo(width));
+                Assert.That(
+                    button.TranslatePoint(default, view)!.Value.X + button.Bounds.Width,
+                    Is.LessThanOrEqualTo(width)
+                );
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -290,7 +337,12 @@ public sealed class FileBrowserStorageTests
         handler.Requests[1].Complete(response.ToJsonString());
         await navigation;
         var view = new FileBrowserTabView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -298,18 +350,28 @@ public sealed class FileBrowserStorageTests
             var storageView = view.GetVisualDescendants().OfType<CloudStorageView>().Single();
             var list = storageView.FindControl<ListBox>("StorageItems")!;
             var itemPoint = list.ContainerFromIndex(0)!.TranslatePoint(new Point(20, 20), window)!.Value;
-            var root = view.GetVisualDescendants().OfType<TextBlock>().Single(x => x.IsEffectivelyVisible && x.Text == Strings.CloudStorage);
-            var rootPoint = root.TranslatePoint(new Point(root.Bounds.Width / 2, root.Bounds.Height / 2), window)!.Value;
+            var root = view.GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Single(x => x.IsEffectivelyVisible && x.Text == Strings.CloudStorage);
+            var rootPoint = root.TranslatePoint(
+                new Point(root.Bounds.Width / 2, root.Bounds.Height / 2),
+                window
+            )!.Value;
             window.MouseDown(itemPoint, MouseButton.Left);
             var toolbarGap = storageView.TranslatePoint(new Point(storageView.Bounds.Width - 2, -1), window)!.Value;
             window.MouseMove(toolbarGap, RawInputModifiers.LeftMouseButton);
             // A folder may be prefetched on focus before the drag captures the pointer.
             var prefetches = handler.Requests.Skip(2).ToArray();
             Assert.That(prefetches.Length, Is.LessThanOrEqualTo(isFolder ? 1 : 0));
-            Assert.That(prefetches.All(request => request.Method == HttpMethod.Get
-                && request.Uri.AbsolutePath == "/api/v3/storage/entries"), Is.True,
-                "Crossing toolbar padding must not start an export.");
-            foreach (var prefetch in prefetches) prefetch.Complete(Response(folder: "file", empty: true));
+            Assert.That(
+                prefetches.All(request =>
+                    request.Method == HttpMethod.Get && request.Uri.AbsolutePath == "/api/v3/storage/entries"
+                ),
+                Is.True,
+                "Crossing toolbar padding must not start an export."
+            );
+            foreach (var prefetch in prefetches)
+                prefetch.Complete(Response(folder: "file", empty: true));
             int moveIndex = 2 + prefetches.Length;
             window.MouseMove(rootPoint, RawInputModifiers.LeftMouseButton);
             window.MouseUp(rootPoint, MouseButton.Left);
@@ -327,7 +389,10 @@ public sealed class FileBrowserStorageTests
             Assert.That(browser.ActionError.Value, Is.Null);
             Assert.That(browser.IsTransferring.Value, Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -343,26 +408,39 @@ public sealed class FileBrowserStorageTests
         await storage.OpenAsync(Response(name: "clip.bin", folder: sourceFolder, fileSize: 8));
         CloudStorageViewModel browser = storage.Browser;
         var view = new FileBrowserTabView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         string? staging = null;
         StorageDragConsumption? consumption = null;
         try
         {
-            window.Show(); HeadlessTestHelpers.Render();
+            window.Show();
+            HeadlessTestHelpers.Render();
             var storageView = view.GetVisualDescendants().OfType<CloudStorageView>().Single();
             var list = storageView.FindControl<ListBox>("StorageItems")!;
             var press = list.ContainerFromIndex(breadcrumb ? 0 : 1)!.TranslatePoint(new Point(20, 20), window)!.Value;
             Control target = breadcrumb
-                ? view.GetVisualDescendants().OfType<TextBlock>().Single(x => x.IsEffectivelyVisible && x.Text == Strings.CloudStorage)
+                ? view.GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Single(x => x.IsEffectivelyVisible && x.Text == Strings.CloudStorage)
                 : storageView;
-            var dropPoint = breadcrumb ? new Point(target.Bounds.Width / 2, target.Bounds.Height / 2)
+            var dropPoint = breadcrumb
+                ? new Point(target.Bounds.Width / 2, target.Bounds.Height / 2)
                 : list.ContainerFromIndex(0)!.TranslatePoint(new Point(20, 20), target)!.Value;
             storageView.DragStarter = (_, data) =>
             {
                 staging = Path.GetDirectoryName(data.TryGetFile()!.TryGetLocalPath()!)!;
                 consumption = data.TryGetValue(StorageDragData.Format)!.Consumption;
-                target.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, data, target, dropPoint, KeyModifiers.None)
-                { DragEffects = DragDropEffects.Copy });
+                target.RaiseEvent(
+                    new DragEventArgs(DragDrop.DropEvent, data, target, dropPoint, KeyModifiers.None)
+                    {
+                        DragEffects = DragDropEffects.Copy,
+                    }
+                );
                 return Task.FromResult(DragDropEffects.Copy);
             };
             window.MouseDown(press, MouseButton.Left);
@@ -375,7 +453,12 @@ public sealed class FileBrowserStorageTests
             Assert.That(Directory.Exists(staging), Is.True);
             var move = JsonNode.Parse(await handler.Requests[2].ReadBodyAsync())!;
             Assert.That(move["parentId"]?.GetValue<string>(), Is.EqualTo(breadcrumb ? null : "folder & 日本"));
-            handler.Requests[2].Complete(failure ? "{\"error_code\":\"storageInvalidMove\"}" : "{\"affected\":1}", failure ? HttpStatusCode.Conflict : HttpStatusCode.OK);
+            handler
+                .Requests[2]
+                .Complete(
+                    failure ? "{\"error_code\":\"storageInvalidMove\"}" : "{\"affected\":1}",
+                    failure ? HttpStatusCode.Conflict : HttpStatusCode.OK
+                );
             await WaitFor(() => handler.Requests.Count == 4);
             handler.Requests[3].Complete(Response(folder: sourceFolder, empty: !failure, fileSize: 8));
             await consumption.Completion.WaitAsync(TimeSpan.FromSeconds(5));
@@ -388,9 +471,12 @@ public sealed class FileBrowserStorageTests
             window.MouseUp(new Point(700, 40), MouseButton.Left);
             window.Close();
             vm.Dispose();
-            foreach (var request in handler.Requests.Where(x => !x.Completion.Task.IsCompleted)) request.Complete(Response(empty: true));
-            if (consumption is { IsClaimed: true }) await consumption.Completion.WaitAsync(TimeSpan.FromSeconds(5));
-            if (staging != null && Directory.Exists(staging)) Directory.Delete(staging, true);
+            foreach (var request in handler.Requests.Where(x => !x.Completion.Task.IsCompleted))
+                request.Complete(Response(empty: true));
+            if (consumption is { IsClaimed: true })
+                await consumption.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+            if (staging != null && Directory.Exists(staging))
+                Directory.Delete(staging, true);
         }
     }
 
@@ -405,15 +491,24 @@ public sealed class FileBrowserStorageTests
     {
         var handler = new Handler();
         var http = new HttpClient(handler);
-        var clients = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        var clients = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         SignIn(clients, "a");
         BeutlStorageProvider provider = BeutlProvider(clients);
         return new BeutlStorage(handler, http, clients, provider, Create(provider));
     }
 
     private sealed class BeutlStorage(
-        Handler handler, HttpClient http, BeutlApiApplication clients, BeutlStorageProvider provider, FileBrowserTabViewModel tab)
-        : IAsyncDisposable
+        Handler handler,
+        HttpClient http,
+        BeutlApiApplication clients,
+        BeutlStorageProvider provider,
+        FileBrowserTabViewModel tab
+    ) : IAsyncDisposable
     {
         public Handler Handler => handler;
 
@@ -421,15 +516,19 @@ public sealed class FileBrowserStorageTests
 
         public CloudStorageViewModel Browser => (CloudStorageViewModel)tab.StorageBrowser.Value!;
 
-        public void Deconstruct(out Handler fakeHandler, out BeutlApiApplication apiClients, out FileBrowserTabViewModel browserTab)
-            => (fakeHandler, apiClients, browserTab) = (handler, clients, tab);
+        public void Deconstruct(
+            out Handler fakeHandler,
+            out BeutlApiApplication apiClients,
+            out FileBrowserTabViewModel browserTab
+        ) => (fakeHandler, apiClients, browserTab) = (handler, clients, tab);
 
         // Opens the storage and waits for its first request, which firstResponse answers when it is given.
         public async Task OpenAsync(string? firstResponse = null)
         {
             tab.OpenStorage(provider);
             await WaitFor(() => handler.Requests.Count == 1);
-            if (firstResponse is null) return;
+            if (firstResponse is null)
+                return;
             handler.Requests[0].Complete(firstResponse);
             await WaitFor(() => !Browser.IsLoading.Value);
         }
@@ -449,6 +548,7 @@ public sealed class FileBrowserStorageTests
         public string DisplayName => displayName;
         public List<TestBrowser> Browsers { get; } = [];
         public Action? OnCreate { get; set; }
+
         public IFileBrowserStorageBrowser CreateBrowser()
         {
             OnCreate?.Invoke();
@@ -464,7 +564,17 @@ public sealed class FileBrowserStorageTests
         public bool Disposed { get; private set; }
         public int ViewsCreated { get; private set; }
         public ICommand Refresh => _refresh;
-        public Control CreateView() { ViewsCreated++; return new TextBlock { Text = "Storage browser" }; }
-        public void Dispose() { Disposed = true; _refresh.Dispose(); }
+
+        public Control CreateView()
+        {
+            ViewsCreated++;
+            return new TextBlock { Text = "Storage browser" };
+        }
+
+        public void Dispose()
+        {
+            Disposed = true;
+            _refresh.Dispose();
+        }
     }
 }

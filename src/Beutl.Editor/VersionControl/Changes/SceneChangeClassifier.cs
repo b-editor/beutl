@@ -11,7 +11,8 @@ internal sealed class ElementFileLookup(
     ProjectFileSnapshot oldSide,
     ProjectFileSnapshot newSide,
     IReadOnlyDictionary<string, ElementFile> oldFiles,
-    IReadOnlyDictionary<string, ElementFile> newFiles)
+    IReadOnlyDictionary<string, ElementFile> newFiles
+)
 {
     private readonly Dictionary<string, ElementFile?> _unchanged = new(StringComparer.Ordinal);
 
@@ -75,7 +76,11 @@ internal sealed class SceneChangeClassifier
 
     // The items in the order of their times, those without a time after them, and by kind within each time.
     public static IReadOnlyList<ProjectChange> Classify(
-        JsonObject oldScene, JsonObject newScene, string scenePath, ElementFileLookup files)
+        JsonObject oldScene,
+        JsonObject newScene,
+        string scenePath,
+        ElementFileLookup files
+    )
     {
         var classifier = new SceneChangeClassifier(scenePath, files);
         classifier.CompareSettings(oldScene, newScene);
@@ -85,10 +90,11 @@ internal sealed class SceneChangeClassifier
         classifier.CompareInclusion(oldScene[ElementsKey] as JsonObject, newScene[ElementsKey] as JsonObject);
         return
         [
-            .. ProjectChangeFolding.Fold(classifier._items)
+            .. ProjectChangeFolding
+                .Fold(classifier._items)
                 .OrderBy(item => item.Time is null)
                 .ThenBy(item => item.Time)
-                .ThenBy(item => item.Kind)
+                .ThenBy(item => item.Kind),
         ];
     }
 
@@ -102,27 +108,50 @@ internal sealed class SceneChangeClassifier
         RangeChange range = PersistedValues.Compare(oldRange, newRange);
         if (range.Start)
         {
-            AddSetting(sceneType, StartKey, ChangeValueFormatter.Time(oldRange.Start), ChangeValueFormatter.Time(newRange.Start));
+            AddSetting(
+                sceneType,
+                StartKey,
+                ChangeValueFormatter.Time(oldRange.Start),
+                ChangeValueFormatter.Time(newRange.Start)
+            );
         }
 
         if (range.Length)
         {
-            AddSetting(sceneType, DurationKey, ChangeValueFormatter.Time(oldRange.Length), ChangeValueFormatter.Time(newRange.Length));
+            AddSetting(
+                sceneType,
+                DurationKey,
+                ChangeValueFormatter.Time(oldRange.Length),
+                ChangeValueFormatter.Time(newRange.Length)
+            );
         }
 
-        bool frameSizeChanged = oldScene.ContainsKey(FrameSizeKey) && newScene.ContainsKey(FrameSizeKey)
-                                && !PersistedValues.Match(
-                                    oldScene[FrameSizeKey],
-                                    newScene[FrameSizeKey],
-                                    PersistedMembers.ValueType(sceneType, FrameSizeKey));
+        bool frameSizeChanged =
+            oldScene.ContainsKey(FrameSizeKey)
+            && newScene.ContainsKey(FrameSizeKey)
+            && !PersistedValues.Match(
+                oldScene[FrameSizeKey],
+                newScene[FrameSizeKey],
+                PersistedMembers.ValueType(sceneType, FrameSizeKey)
+            );
         JsonObject? defaults = null;
-        foreach ((string name, string? oldKey, string? newKey) in PersistedMembers.PairMembers(oldScene, newScene, sceneType))
+        foreach (
+            (string name, string? oldKey, string? newKey) in PersistedMembers.PairMembers(oldScene, newScene, sceneType)
+        )
         {
             switch (name)
             {
-                case PersistedJson.IdKey or PersistedJson.TypeKey or FileFormat.MinAppVersionKey or FileFormat.AppVersionKey
-                    or MediaFingerprintFile.SceneProperty or StartKey or DurationKey or LayersKey or MarkersKey
-                    or GroupsKey or ElementsKey:
+                case PersistedJson.IdKey
+                or PersistedJson.TypeKey
+                or FileFormat.MinAppVersionKey
+                or FileFormat.AppVersionKey
+                or MediaFingerprintFile.SceneProperty
+                or StartKey
+                or DurationKey
+                or LayersKey
+                or MarkersKey
+                or GroupsKey
+                or ElementsKey:
                 case FrameSizeKey when !frameSizeChanged:
                 case WidthKey or HeightKey when frameSizeChanged:
                     continue;
@@ -148,8 +177,11 @@ internal sealed class SceneChangeClassifier
             Type? valueType = PersistedMembers.ValueType(sceneType, name);
             if (name == FrameSizeKey || !PersistedValues.Match(oldNode, newNode, valueType))
             {
-                (ProjectChangeValue oldValue, ProjectChangeValue newValue)
-                    = ChangeValueFormatter.FormatChange(oldNode, newNode, valueType);
+                (ProjectChangeValue oldValue, ProjectChangeValue newValue) = ChangeValueFormatter.FormatChange(
+                    oldNode,
+                    newNode,
+                    valueType
+                );
                 AddSetting(sceneType, name, oldValue, newValue);
             }
         }
@@ -187,17 +219,24 @@ internal sealed class SceneChangeClassifier
                     marker,
                     TimeKey,
                     ChangeValueFormatter.Time(PersistedJson.ReadTime(oldMarker[TimeKey]) ?? MediaTime.Zero),
-                    ChangeValueFormatter.Time(PersistedJson.ReadTime(marker[TimeKey]) ?? MediaTime.Zero));
+                    ChangeValueFormatter.Time(PersistedJson.ReadTime(marker[TimeKey]) ?? MediaTime.Zero)
+                );
             }
 
-            CompareEntry(oldMarker, marker, markerType, [TimeKey], (name, oldValue, newValue) => AddMarker(
-                ProjectChangeKind.MarkerChanged,
-                ElementChangeClassifier.Format(Strings.VersionChange_MarkerChangedFormat, GetMemberName(markerType, name)),
-                id,
-                marker,
-                name,
-                oldValue,
-                newValue));
+            CompareEntry(oldMarker, marker, markerType, [TimeKey], (name, oldValue, newValue) =>
+                AddMarker(
+                    ProjectChangeKind.MarkerChanged,
+                    ElementChangeClassifier.Format(
+                        Strings.VersionChange_MarkerChangedFormat,
+                        GetMemberName(markerType, name)
+                    ),
+                    id,
+                    marker,
+                    name,
+                    oldValue,
+                    newValue
+                )
+            );
         }
     }
 
@@ -224,7 +263,9 @@ internal sealed class SceneChangeClassifier
         for (int i = 0; i < newLayers.Count; i++)
         {
             JsonNode? zIndex = newLayers[i].Item[ZIndexKey];
-            int index = matches[i] is null ? unmatched.FindIndex(old => PersistedJson.Equal(old.Item[ZIndexKey], zIndex)) : -1;
+            int index = matches[i] is null
+                ? unmatched.FindIndex(old => PersistedJson.Equal(old.Item[ZIndexKey], zIndex))
+                : -1;
             if (index >= 0)
             {
                 matches[i] = unmatched[index].Item;
@@ -253,16 +294,24 @@ internal sealed class SceneChangeClassifier
                 NormalizeLayerName(newEntry),
                 layerType,
                 [ZIndexKey],
-                (name, oldValue, newValue) => _items.Add(new ProjectChange(
-                    ProjectChangeKind.LayerSettingChanged,
-                    ElementChangeClassifier.Format(
-                        Strings.VersionChange_LayerSettingChangedFormat, number, GetMemberName(layerType, name)),
-                    null,
-                    oldValue,
-                    newValue,
-                    null,
-                    id is { } value ? [value] : [],
-                    name)));
+                (name, oldValue, newValue) =>
+                    _items.Add(
+                        new ProjectChange(
+                            ProjectChangeKind.LayerSettingChanged,
+                            ElementChangeClassifier.Format(
+                                Strings.VersionChange_LayerSettingChangedFormat,
+                                number,
+                                GetMemberName(layerType, name)
+                            ),
+                            null,
+                            oldValue,
+                            newValue,
+                            null,
+                            id is { } value ? [value] : [],
+                            name
+                        )
+                    )
+            );
         }
     }
 
@@ -346,10 +395,13 @@ internal sealed class SceneChangeClassifier
         JsonObject newEntry,
         Type type,
         string[] skipped,
-        Action<string, ProjectChangeValue, ProjectChangeValue> add)
+        Action<string, ProjectChangeValue, ProjectChangeValue> add
+    )
     {
         JsonObject? defaults = null;
-        foreach ((string name, string? oldKey, string? newKey) in PersistedMembers.PairMembers(oldEntry, newEntry, type))
+        foreach (
+            (string name, string? oldKey, string? newKey) in PersistedMembers.PairMembers(oldEntry, newEntry, type)
+        )
         {
             if (name is PersistedJson.IdKey or PersistedJson.TypeKey || skipped.Contains(name) || newKey is null)
             {
@@ -368,11 +420,17 @@ internal sealed class SceneChangeClassifier
             }
 
             Type? valueType = PersistedMembers.ValueType(type, name);
-            if (oldNode is (null or JsonValue) && newNode is (null or JsonValue)
-                && !PersistedValues.Match(oldNode, newNode, valueType))
+            if (
+                oldNode is (null or JsonValue)
+                && newNode is (null or JsonValue)
+                && !PersistedValues.Match(oldNode, newNode, valueType)
+            )
             {
-                (ProjectChangeValue oldValue, ProjectChangeValue newValue)
-                    = ChangeValueFormatter.FormatChange(oldNode, newNode, valueType);
+                (ProjectChangeValue oldValue, ProjectChangeValue newValue) = ChangeValueFormatter.FormatChange(
+                    oldNode,
+                    newNode,
+                    valueType
+                );
                 add(name, oldValue, newValue);
             }
         }
@@ -381,15 +439,18 @@ internal sealed class SceneChangeClassifier
     private void AddSetting(Type sceneType, string name, ProjectChangeValue oldValue, ProjectChangeValue newValue)
     {
         string display = GetMemberName(sceneType, name);
-        _items.Add(new ProjectChange(
-            ProjectChangeKind.SceneSettingChanged,
-            ElementChangeClassifier.Format(Strings.VersionChange_ChangedFormat, display),
-            display,
-            oldValue,
-            newValue,
-            null,
-            [],
-            name));
+        _items.Add(
+            new ProjectChange(
+                ProjectChangeKind.SceneSettingChanged,
+                ElementChangeClassifier.Format(Strings.VersionChange_ChangedFormat, display),
+                display,
+                oldValue,
+                newValue,
+                null,
+                [],
+                name
+            )
+        );
     }
 
     // A marker is named in the path when it has a name, and its items are at its time.
@@ -400,31 +461,38 @@ internal sealed class SceneChangeClassifier
         JsonObject marker,
         string propertyName,
         ProjectChangeValue? oldValue = null,
-        ProjectChangeValue? newValue = null)
+        ProjectChangeValue? newValue = null
+    )
     {
-        _items.Add(new ProjectChange(
-            kind,
-            title,
-            PersistedJson.GetString(marker, NameKey) is { Length: > 0 } name ? name : null,
-            oldValue,
-            newValue,
-            PersistedJson.ReadTime(marker[TimeKey]),
-            [],
-            propertyName,
-            MarkerId: id));
+        _items.Add(
+            new ProjectChange(
+                kind,
+                title,
+                PersistedJson.GetString(marker, NameKey) is { Length: > 0 } name ? name : null,
+                oldValue,
+                newValue,
+                PersistedJson.ReadTime(marker[TimeKey]),
+                [],
+                propertyName,
+                MarkerId: id
+            )
+        );
     }
 
     private void AddGroup(string title, HashSet<Guid>? oldGroup, HashSet<Guid>? newGroup)
     {
-        _items.Add(new ProjectChange(
-            ProjectChangeKind.GroupChanged,
-            title,
-            null,
-            oldGroup is null ? null : CountOf(oldGroup),
-            newGroup is null ? null : CountOf(newGroup),
-            null,
-            [],
-            GroupsKey));
+        _items.Add(
+            new ProjectChange(
+                ProjectChangeKind.GroupChanged,
+                title,
+                null,
+                oldGroup is null ? null : CountOf(oldGroup),
+                newGroup is null ? null : CountOf(newGroup),
+                null,
+                [],
+                GroupsKey
+            )
+        );
     }
 
     // The element is named and placed from its file when the comparison has it, else by its file name.
@@ -432,18 +500,23 @@ internal sealed class SceneChangeClassifier
     {
         ElementFile? file = _files.Find(path);
         ElementSummary? summary = file is null ? null : ElementSummary.Read(file.Root);
-        _items.Add(new ProjectChange(
-            ProjectChangeKind.ElementInclusionChanged,
-            ElementChangeClassifier.Format(format, summary?.Name ?? path[(path.LastIndexOf('/') + 1)..]),
-            summary is null
-                ? null
-                : ElementChangeClassifier.Format(
-                    Strings.VersionChange_LayerFormat, summary.Layer.ToString(CultureInfo.CurrentCulture)),
-            null,
-            null,
-            summary?.Start,
-            file is null ? [] : [file.Id],
-            ElementsKey));
+        _items.Add(
+            new ProjectChange(
+                ProjectChangeKind.ElementInclusionChanged,
+                ElementChangeClassifier.Format(format, summary?.Name ?? path[(path.LastIndexOf('/') + 1)..]),
+                summary is null
+                    ? null
+                    : ElementChangeClassifier.Format(
+                        Strings.VersionChange_LayerFormat,
+                        summary.Layer.ToString(CultureInfo.CurrentCulture)
+                    ),
+                null,
+                null,
+                summary?.Start,
+                file is null ? [] : [file.Id],
+                ElementsKey
+            )
+        );
     }
 
     // The literal Exclude entries that name element files, as repository paths: a pattern is relative to the scene's
@@ -454,8 +527,12 @@ internal sealed class SceneChangeClassifier
         IEnumerable<JsonNode?> entries = patterns as JsonArray ?? (IEnumerable<JsonNode?>)[patterns];
         foreach (JsonNode? entry in entries)
         {
-            if (entry is JsonValue value && value.TryGetValue(out string? pattern)
-                && ResolveLiteral(pattern.Replace('\\', '/')) is { } path && !paths.Contains(path))
+            if (
+                entry is JsonValue value
+                && value.TryGetValue(out string? pattern)
+                && ResolveLiteral(pattern.Replace('\\', '/')) is { } path
+                && !paths.Contains(path)
+            )
             {
                 paths.Add(path);
             }
@@ -467,8 +544,11 @@ internal sealed class SceneChangeClassifier
     private string? ResolveLiteral(string pattern)
     {
         string fileName = pattern[(pattern.LastIndexOf('/') + 1)..];
-        if (pattern.Contains('*') || fileName is "" or "." or ".."
-            || !fileName.EndsWith("." + EditorConstants.ElementFileExtension, StringComparison.OrdinalIgnoreCase))
+        if (
+            pattern.Contains('*')
+            || fileName is "" or "." or ".."
+            || !fileName.EndsWith("." + EditorConstants.ElementFileExtension, StringComparison.OrdinalIgnoreCase)
+        )
         {
             return null;
         }
@@ -502,9 +582,12 @@ internal sealed class SceneChangeClassifier
     // (TimelineLayer.Deserialize).
     private static JsonObject NormalizeLayerName(JsonObject layer)
     {
-        if (PersistedJson.GetString(layer, NameKey) is { Length: > 0 } name
-            && PersistedJson.TryReadValue(layer[ZIndexKey], typeof(int), out object? zIndex) && zIndex is int number
-            && name == number.ToString(CultureInfo.InvariantCulture))
+        if (
+            PersistedJson.GetString(layer, NameKey) is { Length: > 0 } name
+            && PersistedJson.TryReadValue(layer[ZIndexKey], typeof(int), out object? zIndex)
+            && zIndex is int number
+            && name == number.ToString(CultureInfo.InvariantCulture)
+        )
         {
             var normalized = (JsonObject)layer.DeepClone();
             normalized[NameKey] = string.Empty;
@@ -539,8 +622,8 @@ internal sealed class SceneChangeClassifier
     }
 
     // Members the scene, its layers and markers show under the editor's own names.
-    internal static string GetMemberName(Type type, string name)
-        => name switch
+    internal static string GetMemberName(Type type, string name) =>
+        name switch
         {
             NameKey => Strings.Name,
             ColorKey => Strings.Color,
@@ -555,6 +638,6 @@ internal sealed class SceneChangeClassifier
             _ => PersistedMembers.DisplayName(type, name),
         };
 
-    private static ProjectChangeValue CountOf(HashSet<Guid> group)
-        => ChangeValueFormatter.Text(group.Count.ToString(CultureInfo.CurrentCulture));
+    private static ProjectChangeValue CountOf(HashSet<Guid> group) =>
+        ChangeValueFormatter.Text(group.Count.ToString(CultureInfo.CurrentCulture));
 }

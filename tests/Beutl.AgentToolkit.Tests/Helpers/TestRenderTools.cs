@@ -15,9 +15,11 @@ internal static class TestRenderTools
         AgentSessionManager manager,
         EncoderRegistration? encoders = null,
         RenderJobManager? renderJobs = null,
-        IOutputOperationLeaseProvider? outputOperations = null, DecoderRegistry? decoders = null,
+        IOutputOperationLeaseProvider? outputOperations = null,
+        DecoderRegistry? decoders = null,
         IExportObserver? exports = null,
-        IInstalledExtensionPackages? extensionPackages = null)
+        IInstalledExtensionPackages? extensionPackages = null
+    )
     {
         decoders ??= new DecoderRegistry(new());
         var stillRenderer = new StillRenderer(decoders);
@@ -28,10 +30,14 @@ internal static class TestRenderTools
             new StoryboardRenderer(),
             new FrameDifferenceAnalyzer(stillRenderer),
             decoders,
-            new VideoExporter(encoders ?? new EncoderRegistration(new ServiceCollection().BuildServiceProvider()), decoders),
+            new VideoExporter(
+                encoders ?? new EncoderRegistration(new ServiceCollection().BuildServiceProvider()),
+                decoders
+            ),
             renderJobs ?? new RenderJobManager(),
             outputOperations ?? StandaloneOutputOperationLeaseProvider.Instance,
             exports ?? UnobservedExports.Instance,
-            extensionPackages);
+            extensionPackages
+        );
     }
 }

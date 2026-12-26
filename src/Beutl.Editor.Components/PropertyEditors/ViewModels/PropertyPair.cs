@@ -27,7 +27,11 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
 
     private bool _restoredSeparation;
 
-    protected PropertyPair(IReadOnlyList<IAnimatablePropertyAdapter> adapters, string displayName, string expressionExample)
+    protected PropertyPair(
+        IReadOnlyList<IAnimatablePropertyAdapter> adapters,
+        string displayName,
+        string expressionExample
+    )
     {
         Properties = [.. adapters.Select(adapter => adapter.GetEngineProperty()!)];
         Adapters = adapters;
@@ -35,13 +39,16 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
         ExpressionExample = expressionExample;
     }
 
-    public static PropertyPair? Find(IPropertyAdapter adapter) => adapter as PropertyPair ?? Find(adapter.GetEngineProperty());
+    public static PropertyPair? Find(IPropertyAdapter adapter) =>
+        adapter as PropertyPair ?? Find(adapter.GetEngineProperty());
 
     // The pair a property is in, which every editor of it shares.
     public static PropertyPair? Find(IProperty? property)
     {
-        if (property == null) return null;
-        if (s_pairs.TryGetValue(property, out object? found)) return found as PropertyPair;
+        if (property == null)
+            return null;
+        if (s_pairs.TryGetValue(property, out object? found))
+            return found as PropertyPair;
 
         PropertyPair? pair = property.GetOwnerObject() is EngineObject owner ? Create(property, owner) : null;
         if (pair == null)
@@ -57,28 +64,48 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
 
     private static PropertyPair? Create(IProperty property, EngineObject owner)
     {
-        if (CombinedEditorAttribute.FindMembers(owner, property) is not [var first, ..] members) return null;
+        if (CombinedEditorAttribute.FindMembers(owner, property) is not [var first, ..] members)
+            return null;
 
-        IPropertyAdapter[] adapters = [.. members.Select(member => PropertyAdapterFactory.CreateAdapter(member, owner))];
+        IPropertyAdapter[] adapters =
+        [
+            .. members.Select(member => PropertyAdapterFactory.CreateAdapter(member, owner)),
+        ];
         // The property panel's row shows this name, as the graph editor and the inline view do.
-        string name = first.GetAttributes()!.OfType<CombinedEditorAttribute>().First().GetName() ?? adapters[0].DisplayName;
+        string name = first.GetAttributes()!.OfType<CombinedEditorAttribute>().First().GetName()
+            ?? adapters[0].DisplayName;
         // A width and a height are a size; two of anything else have an axis, which a point has. Three are a vector,
         // whose type the namespaces of an expression do not hold, so its example names it in full.
         bool isSize = first.Name.EndsWith("Width", StringComparison.Ordinal);
         return adapters switch
         {
-            [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b] when isSize
-                => new PropertyPair<float, Graphics.Size>([a, b], name, "new Size(Sin(Time) * 100, 100)"),
-            [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b]
-                => new PropertyPair<float, Graphics.Point>([a, b], name, "new Point(Sin(Time) * 100, 0)"),
-            [IAnimatablePropertyAdapter<int> a, IAnimatablePropertyAdapter<int> b] when isSize
-                => new PropertyPair<int, PixelSize>([a, b], name, "new PixelSize(100, 100)"),
-            [IAnimatablePropertyAdapter<int> a, IAnimatablePropertyAdapter<int> b]
-                => new PropertyPair<int, PixelPoint>([a, b], name, "new PixelPoint(100, 0)"),
-            [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b, IAnimatablePropertyAdapter<float> c]
-                => new PropertyPair<float, Vector3>([a, b, c], name,
-                    "new System.Numerics.Vector3((float)Sin(Time) * 100, 100, 100)"),
-            _ => null
+            [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b] when isSize => new PropertyPair<
+                float,
+                Graphics.Size
+            >([a, b], name, "new Size(Sin(Time) * 100, 100)"),
+            [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b] => new PropertyPair<
+                float,
+                Graphics.Point
+            >([a, b], name, "new Point(Sin(Time) * 100, 0)"),
+            [IAnimatablePropertyAdapter<int> a, IAnimatablePropertyAdapter<int> b] when isSize => new PropertyPair<
+                int,
+                PixelSize
+            >([a, b], name, "new PixelSize(100, 100)"),
+            [IAnimatablePropertyAdapter<int> a, IAnimatablePropertyAdapter<int> b] => new PropertyPair<int, PixelPoint>(
+                [a, b],
+                name,
+                "new PixelPoint(100, 0)"
+            ),
+            [
+                IAnimatablePropertyAdapter<float> a,
+                IAnimatablePropertyAdapter<float> b,
+                IAnimatablePropertyAdapter<float> c,
+            ] => new PropertyPair<float, Vector3>(
+                [a, b, c],
+                name,
+                "new System.Numerics.Vector3((float)Sin(Time) * 100, 100, 100)"
+            ),
+            _ => null,
         };
     }
 
@@ -130,8 +157,9 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
             SetKeepsSeparated(keepsSeparated);
     }
 
-    public bool Contains(IPropertyAdapter adapter)
-        => ReferenceEquals(adapter, this) || (adapter.GetEngineProperty() is { } property && Properties.Contains(property));
+    public bool Contains(IPropertyAdapter adapter) =>
+        ReferenceEquals(adapter, this)
+        || (adapter.GetEngineProperty() is { } property && Properties.Contains(property));
 
     // Between the edits of the properties they differ, which must not make them stand apart.
     public abstract void BeginEdit();
@@ -154,7 +182,8 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
         var values = new T[properties.Count];
         for (int i = 0; i < values.Length; i++)
         {
-            if (properties[i].GetDefaultValue() is not T value) return null;
+            if (properties[i].GetDefaultValue() is not T value)
+                return null;
             values[i] = value;
         }
 
@@ -163,8 +192,8 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
 
     // What source gives while separated is false, and null while it is true.
     internal static IObservable<TItem?> NullWhile<TItem>(IObservable<bool> separated, IObservable<TItem?> source)
-        where TItem : class
-        => separated
+        where TItem : class =>
+        separated
             .Select(value => value ? Observable.ReturnThenNever<TItem?>(null) : source)
             .Switch()
             .DistinctUntilChanged();
@@ -179,8 +208,10 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
 
     private readonly IAnimatablePropertyAdapter<T>[] _properties;
     private readonly KeyFrameAnimation<TValue> _joined = new();
+
     // The key of each property that a joined key stands for, in the order of the properties.
     private readonly Dictionary<KeyFrame<TValue>, KeyFrame<T>[]> _links = [];
+
     // Undo brings a key back with its joined key, which the graph editor's selection holds on to.
     private readonly ConditionalWeakTable<KeyFrame<T>, KeyFrame<TValue>> _joinedKeys = [];
     private readonly HashSet<Easing> _watchedEasings = [];
@@ -202,8 +233,10 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         var owner = (IHierarchical)Properties[0].GetOwnerObject()!;
         var joined = (IModifiableHierarchical)_joined;
         joined.SetParent(owner);
-        owner.AttachedToHierarchy += (_, e) => joined.NotifyAttachedToHierarchy(new HierarchyAttachmentEventArgs(e.Root, owner));
-        owner.DetachedFromHierarchy += (_, e) => joined.NotifyDetachedFromHierarchy(new HierarchyAttachmentEventArgs(e.Root, owner));
+        owner.AttachedToHierarchy += (_, e) =>
+            joined.NotifyAttachedToHierarchy(new HierarchyAttachmentEventArgs(e.Root, owner));
+        owner.DetachedFromHierarchy += (_, e) =>
+            joined.NotifyDetachedFromHierarchy(new HierarchyAttachmentEventArgs(e.Root, owner));
         owner.AttachedToHierarchy += (_, _) => ScheduleUpdate();
         owner.DetachedFromHierarchy += (_, _) => ScheduleUpdate();
 
@@ -246,7 +279,8 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         get => _isSeparated.Value ? null : _properties[0].Expression;
         set
         {
-            if (value != null) throw new NotSupportedException();
+            if (value != null)
+                throw new NotSupportedException();
 
             BeginEdit();
             try
@@ -261,8 +295,8 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         }
     }
 
-    public override IObservable<IExpression?> ObserveExpression
-        => NullWhile(_isSeparated, ((IExpressionPropertyAdapter)_properties[0]).ObserveExpression);
+    public override IObservable<IExpression?> ObserveExpression =>
+        NullWhile(_isSeparated, ((IExpressionPropertyAdapter)_properties[0]).ObserveExpression);
 
     public override void BeginEdit() => _editDepth++;
 
@@ -272,15 +306,18 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         Update();
     }
 
-    public bool TryParseExpression(string source, [NotNullWhen(true)] out IExpression<T>[]? expressions,
-        [NotNullWhen(false)] out string? error)
-        => ComponentExpression<TValue, T>.TryParse(source, out expressions, out error);
+    public bool TryParseExpression(
+        string source,
+        [NotNullWhen(true)] out IExpression<T>[]? expressions,
+        [NotNullWhen(false)] out string? error
+    ) => ComponentExpression<TValue, T>.TryParse(source, out expressions, out error);
 
     public override object? GetDefaultValue() => DefaultValues<T>(_properties) is { } values ? Compose(values) : null;
 
     public override void SetValue(object? value)
     {
-        if (value is not TValue typed) return;
+        if (value is not TValue typed)
+            return;
 
         for (int i = 0; i < _properties.Length; i++)
             _properties[i].SetValue(s_set.Components[i].Get(typed));
@@ -288,14 +325,16 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
 
     public override object? GetValue() => Compose([.. _properties.Select(property => property.GetValue())]);
 
-    public override IObservable<object?> GetObservable()
-        => _properties.Select(property => property.GetObservable()).CombineLatest(values => (object?)Compose([.. values]));
+    public override IObservable<object?> GetObservable() =>
+        _properties.Select(property => property.GetObservable()).CombineLatest(values => (object?)Compose([.. values]));
 
     private void Observe(IAnimatablePropertyAdapter<T> property)
     {
         property.GetEngineProperty()!.Edited += (_, _) => OnPropertyEdited();
-        property.ObserveAnimation
-            .Select(animation => animation?.KeyFrames.CollectionChangedAsObservable().Select(_ => 0) ?? Observable.Never<int>())
+        property
+            .ObserveAnimation.Select(animation =>
+                animation?.KeyFrames.CollectionChangedAsObservable().Select(_ => 0) ?? Observable.Never<int>()
+            )
             .Switch()
             .Subscribe(_ => OnPropertyEdited());
     }
@@ -307,8 +346,10 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         var animations = new KeyFrameAnimation<T>[_properties.Length];
         for (int i = 0; i < animations.Length; i++)
         {
-            if (_properties[i].Animation is not { } animation
-                || (i > 0 && animation.KeyFrames.Count != animations[0].KeyFrames.Count))
+            if (
+                _properties[i].Animation is not { } animation
+                || (i > 0 && animation.KeyFrames.Count != animations[0].KeyFrames.Count)
+            )
             {
                 return null;
             }
@@ -321,10 +362,16 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
 
     private void OnPropertyEdited()
     {
-        if (_syncing || _editDepth > 0) return;
+        if (_syncing || _editDepth > 0)
+            return;
 
         // Undo can take the keyframes off every property before the joined ones go.
-        if (Dispatcher.UIThread.CheckAccess() && _animation.Value != null && CanStand() && Animations() is { } animations)
+        if (
+            Dispatcher.UIThread.CheckAccess()
+            && _animation.Value != null
+            && CanStand()
+            && Animations() is { } animations
+        )
             ReadFromProperties(animations);
 
         ScheduleUpdate();
@@ -333,7 +380,8 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
     // Undo restores the properties one after the other, so whether they stand as one waits until it has finished.
     private void ScheduleUpdate()
     {
-        if (_updatePending) return;
+        if (_updatePending)
+            return;
         _updatePending = true;
         Dispatcher.UIThread.Post(() =>
         {
@@ -344,7 +392,8 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
 
     private void Update()
     {
-        if (_syncing || _editDepth > 0) return;
+        if (_syncing || _editDepth > 0)
+            return;
 
         PropertyPair? followed = FindFollowedPair();
         if (!ReferenceEquals(followed, _followedPair))
@@ -364,7 +413,8 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
 
         // Whoever shows the joined keyframes hears of the rows of the properties first, and of the joined keyframes before
         // the one row.
-        if (separated) _isSeparated.Value = true;
+        if (separated)
+            _isSeparated.Value = true;
         _animation.Value = animations != null ? _joined : null;
         _isSeparated.Value = separated;
     }
@@ -375,8 +425,10 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         if (_properties.Any(property => property.HasExpression))
         {
             // The keyframes below a link do not show, so only the followed pair decides.
-            if (FindFollowedPair() is { } followed) return !followed.IsSeparated.Value;
-            if (!ShareOneExpression()) return false;
+            if (FindFollowedPair() is { } followed)
+                return !followed.IsSeparated.Value;
+            if (!ShareOneExpression())
+                return false;
         }
 
         KeyFrameAnimation<T>? first = _properties[0].Animation;
@@ -385,11 +437,15 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
             KeyFrameAnimation<T>? other = _properties[p].Animation;
             if (first == null || other == null)
             {
-                if (first != other) return false;
+                if (first != other)
+                    return false;
                 continue;
             }
 
-            if (first.UseGlobalClock.Value != other.UseGlobalClock.Value || first.KeyFrames.Count != other.KeyFrames.Count)
+            if (
+                first.UseGlobalClock.Value != other.UseGlobalClock.Value
+                || first.KeyFrames.Count != other.KeyFrames.Count
+            )
                 return false;
 
             for (int i = 0; i < first.KeyFrames.Count; i++)
@@ -397,8 +453,12 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
                 IKeyFrame a = first.KeyFrames[i];
                 IKeyFrame b = other.KeyFrames[i];
                 // The menu of a property's own row is where the user removes an easing that could not be read.
-                if (a.KeyTime.Value != b.KeyTime.Value || !SameEasing(a.Easing.Value, b.Easing.Value)
-                    || SceneRecovery.IsRecoveryBlocker(a) || SceneRecovery.IsRecoveryBlocker(b))
+                if (
+                    a.KeyTime.Value != b.KeyTime.Value
+                    || !SameEasing(a.Easing.Value, b.Easing.Value)
+                    || SceneRecovery.IsRecoveryBlocker(a)
+                    || SceneRecovery.IsRecoveryBlocker(b)
+                )
                 {
                     return false;
                 }
@@ -410,11 +470,13 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
 
     private PropertyPair? FindFollowedPair()
     {
-        if (PropertyLinks.FindEdited(Properties[0]) is not { } first
+        if (
+            PropertyLinks.FindEdited(Properties[0]) is not { } first
             || Properties.Any(property => ReferenceEquals(property, first))
             || PropertyPair.Find(first) is not { } pair
             || ReferenceEquals(pair, this)
-            || pair.Properties.Count != Properties.Count)
+            || pair.Properties.Count != Properties.Count
+        )
         {
             return null;
         }
@@ -431,12 +493,17 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
     // Each property has its own component of the one expression.
     private bool ShareOneExpression()
     {
-        if (_properties[0].Expression is not IComponentExpression first) return false;
+        if (_properties[0].Expression is not IComponentExpression first)
+            return false;
 
         for (int i = 0; i < _properties.Length; i++)
         {
-            if (_properties[i].Expression is not IComponentExpression expression || expression.ComponentIndex != i
-                || expression.GetType() != first.GetType() || expression.Source != first.Source)
+            if (
+                _properties[i].Expression is not IComponentExpression expression
+                || expression.ComponentIndex != i
+                || expression.GetType() != first.GetType()
+                || expression.Source != first.Source
+            )
             {
                 return false;
             }
@@ -445,11 +512,9 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         return true;
     }
 
-    private static bool SameEasing(Easing first, Easing second)
-        => first.ValuesEqual(second);
+    private static bool SameEasing(Easing first, Easing second) => first.ValuesEqual(second);
 
-    private static Easing CopyOf(Easing easing)
-        => easing.Copy();
+    private static Easing CopyOf(Easing easing) => easing.Copy();
 
     public static T Component(TValue value, int index) => s_set.Components[index].Get(value);
 
@@ -467,12 +532,15 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         var animation = new KeyFrameAnimation<T> { UseGlobalClock = { Value = source.UseGlobalClock.Value } };
         foreach (IKeyFrame key in source.KeyFrames)
         {
-            animation.KeyFrames.Add(new KeyFrame<T>
-            {
-                KeyTime = { Value = key.KeyTime.Value },
-                Easing = { Value = CopyOf(key.Easing.Value) },
-                Value = { Value = get(((KeyFrame<TValue>)key).Value.Value) }
-            }, out _);
+            animation.KeyFrames.Add(
+                new KeyFrame<T>
+                {
+                    KeyTime = { Value = key.KeyTime.Value },
+                    Easing = { Value = CopyOf(key.Easing.Value) },
+                    Value = { Value = get(((KeyFrame<TValue>)key).Value.Value) },
+                },
+                out _
+            );
         }
 
         return animation;
@@ -481,14 +549,16 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
     // An edit of the joined keyframes, which goes to every property.
     private void WriteToProperties()
     {
-        if (_syncing || Animations() is not { } animations) return;
+        if (_syncing || Animations() is not { } animations)
+            return;
 
         _syncing = true;
         try
         {
             foreach ((KeyFrame<TValue> key, KeyFrame<T>[] link) in _links.ToArray())
             {
-                if (_joined.KeyFrames.Contains(key)) continue;
+                if (_joined.KeyFrames.Contains(key))
+                    continue;
 
                 for (int i = 0; i < animations.Length; i++)
                     animations[i].KeyFrames.Remove(link[i]);
@@ -581,8 +651,10 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
             for (int i = 0; i < keys.Length; i++)
             {
                 int index = _joined.KeyFrames.IndexOf(keys[i]);
-                if (index < 0) _joined.KeyFrames.Insert(i, keys[i]);
-                else if (index != i) _joined.KeyFrames.Move(index, i);
+                if (index < 0)
+                    _joined.KeyFrames.Insert(i, keys[i]);
+                else if (index != i)
+                    _joined.KeyFrames.Move(index, i);
             }
 
             WatchEasings();
@@ -610,29 +682,33 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         }
     }
 
-    private static IEnumerable<Easing> Easings(KeyFrameAnimation<T>? animation)
-        => animation?.KeyFrames.Select(key => key.Easing.Value)
-            .Where(easing => easing.ParameterNames.Count > 0) ?? [];
+    private static IEnumerable<Easing> Easings(KeyFrameAnimation<T>? animation) =>
+        animation?.KeyFrames.Select(key => key.Easing.Value).Where(easing => easing.ParameterNames.Count > 0) ?? [];
 
     private void OnEasingChanged(object? sender, EventArgs e)
     {
-        if (_syncing || sender is not Easing source) return;
+        if (_syncing || sender is not Easing source)
+            return;
 
         // The graph editor moves a control point of the easing a joined key has, which is the first property's.
         if (_animation.Value != null)
         {
             foreach (KeyFrame<T>[] link in _links.Values)
             {
-                if (!ReferenceEquals(link[0].Easing.Value, source)) continue;
+                if (!ReferenceEquals(link[0].Easing.Value, source))
+                    continue;
 
                 for (int i = 1; i < link.Length; i++)
                 {
-                    if (link[i].Easing.Value is not { } target) continue;
+                    if (link[i].Easing.Value is not { } target)
+                        continue;
 
                     foreach (string name in source.ParameterNames)
                     {
-                        if (source.TryGetParameter(name, out float value)
-                            && (!target.TryGetParameter(name, out float current) || current != value))
+                        if (
+                            source.TryGetParameter(name, out float value)
+                            && (!target.TryGetParameter(name, out float current) || current != value)
+                        )
                         {
                             target.TrySetParameter(name, value);
                         }

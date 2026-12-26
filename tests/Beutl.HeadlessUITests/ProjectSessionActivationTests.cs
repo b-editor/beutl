@@ -56,13 +56,18 @@ public class ProjectSessionActivationTests
             Assert.Multiple(() =>
             {
                 Assert.That(secondProject.Uri!.LocalPath, Is.EqualTo(second));
-                Assert.That(Registry.Sessions.Select(s => s.Project), Is.EqualTo(new[] { firstProject, secondProject }));
+                Assert.That(
+                    Registry.Sessions.Select(s => s.Project),
+                    Is.EqualTo(new[] { firstProject, secondProject })
+                );
                 Assert.That(Registry.ActiveSession.Value!.Project, Is.SameAs(secondProject));
                 Assert.That(BeutlApplication.Current.Projects, Is.EqualTo(new[] { firstProject, secondProject }));
                 Assert.That(firstProject.HierarchicalParent, Is.SameAs(BeutlApplication.Current));
                 // The editor shows the active session only; the first one's tabs wait aside.
-                Assert.That(TestShell.Editor.TabItems.Select(t => t.Context.Value.Object),
-                    Is.EqualTo(secondProject.Items));
+                Assert.That(
+                    TestShell.Editor.TabItems.Select(t => t.Context.Value.Object),
+                    Is.EqualTo(secondProject.Items)
+                );
                 Assert.That(TestShell.Editor.HasInactiveTabs(firstProject), Is.True);
                 Assert.That(TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value, Is.EqualTo(second));
             });
@@ -95,7 +100,8 @@ public class ProjectSessionActivationTests
             string? project = null;
             void Deactivated(ProjectService.ProjectTransitionCommit commit)
             {
-                if (commit.Change != ProjectService.ProjectSessionChange.Deactivated) return;
+                if (commit.Change != ProjectService.ProjectSessionChange.Deactivated)
+                    return;
 
                 Assert.That(Files(), Is.EqualTo(before));
                 // A second read of the file would fail from here on.
@@ -112,18 +118,22 @@ public class ProjectSessionActivationTests
             finally
             {
                 TestShell.Project.TransitionCommitted -= Deactivated;
-                if (project is not null) File.WriteAllText(second, project);
+                if (project is not null)
+                    File.WriteAllText(second, project);
             }
 
             Assert.That(project, Is.Not.Null, "The first project was deactivated.");
             Assert.That(TestShell.Project.CurrentProject.Value?.Uri!.LocalPath, Is.EqualTo(second));
 
             (string, DateTime, string)[] Files() =>
-            [
-                .. Directory.EnumerateFiles(Path.GetDirectoryName(second)!, "*", SearchOption.AllDirectories)
-                    .Order(StringComparer.Ordinal)
-                    .Select(file => (file, File.GetLastWriteTimeUtc(file), Convert.ToHexString(File.ReadAllBytes(file)))),
-            ];
+                [
+                    .. Directory
+                        .EnumerateFiles(Path.GetDirectoryName(second)!, "*", SearchOption.AllDirectories)
+                        .Order(StringComparer.Ordinal)
+                        .Select(file =>
+                            (file, File.GetLastWriteTimeUtc(file), Convert.ToHexString(File.ReadAllBytes(file)))
+                        ),
+                ];
         }
         finally
         {
@@ -142,7 +152,9 @@ public class ProjectSessionActivationTests
             await TestShell.Project.OpenProject(first);
             HeadlessTestHelpers.Settle();
             Project project = TestShell.Project.CurrentProject.Value!;
-            Scene edited = project.Items.OfType<Scene>().Single(s => Path.GetFileName(s.Uri!.LocalPath) == "extra.scene");
+            Scene edited = project
+                .Items.OfType<Scene>()
+                .Single(s => Path.GetFileName(s.Uri!.LocalPath) == "extra.scene");
             TestShell.Editor.ActivateTabItem(edited);
             HeadlessTestHelpers.Settle();
             EditorTabItem selectedTab = TestShell.Editor.SelectedTabItem.Value!;
@@ -162,7 +174,11 @@ public class ProjectSessionActivationTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project), "The model is reused, not read again.");
+                Assert.That(
+                    TestShell.Project.CurrentProject.Value,
+                    Is.SameAs(project),
+                    "The model is reused, not read again."
+                );
                 Assert.That(TestShell.Editor.TabItems, Is.EqualTo(tabs), "The same tabs come back.");
                 Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(selectedTab));
                 Assert.That(selectedTab.Context.Value, Is.SameAs(editor));
@@ -273,7 +289,11 @@ public class ProjectSessionActivationTests
 
             await TestShell.Project.CloseAllProjectsAsync();
             HeadlessTestHelpers.Settle();
-            Assert.That(TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value, Is.Null, "Nothing is left to recover.");
+            Assert.That(
+                TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value,
+                Is.Null,
+                "Nothing is left to recover."
+            );
         }
         finally
         {
@@ -301,13 +321,15 @@ public class ProjectSessionActivationTests
             ProjectSession foreground = Registry.ActiveSession.Value!;
             EditorTabItem[] foregroundTabs = [.. TestShell.Editor.TabItems];
             var commits = new List<(ProjectService.ProjectSessionChange Change, Project? Active)>();
-            Action<ProjectService.ProjectTransitionCommit> record =
-                commit => commits.Add((commit.Change, TestShell.Project.CurrentProject.Value));
+            Action<ProjectService.ProjectTransitionCommit> record = commit =>
+                commits.Add((commit.Change, TestShell.Project.CurrentProject.Value));
             TestShell.Project.TransitionCommitted += record;
             try
             {
                 bool closed = await TestShell.Project.TryCloseProjectAsync(
-                    background, ProjectService.ProjectCloseIntent.SaveChanges);
+                    background,
+                    ProjectService.ProjectCloseIntent.SaveChanges
+                );
                 HeadlessTestHelpers.Settle();
 
                 Assert.Multiple(() =>
@@ -318,10 +340,15 @@ public class ProjectSessionActivationTests
                     Assert.That(TestShell.Editor.TabItems, Is.EqualTo(foregroundTabs));
                     Assert.That(TestShell.Editor.HasInactiveTabs(background), Is.False);
                     Assert.That(backgroundEditor.IsDisposingOrDisposed, Is.True);
-                    Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
-                        Is.EqualTo(MediaTime.FromSeconds(41)), "The edits were saved before the tabs were disposed.");
-                    Assert.That(commits,
-                        Is.EqualTo(new[] { (ProjectService.ProjectSessionChange.Closed, (Project?)foreground.Project) }));
+                    Assert.That(
+                        CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
+                        Is.EqualTo(MediaTime.FromSeconds(41)),
+                        "The edits were saved before the tabs were disposed."
+                    );
+                    Assert.That(
+                        commits,
+                        Is.EqualTo(new[] { (ProjectService.ProjectSessionChange.Closed, (Project?)foreground.Project) })
+                    );
                 });
             }
             finally
@@ -376,11 +403,16 @@ public class ProjectSessionActivationTests
             Assert.Multiple(() =>
             {
                 Assert.That(closeKinds, Is.EqualTo(new[] { ProjectService.ProjectCloseKind.Deactivate }));
-                Assert.That(commits.Select(c => (c.Change, c.Session)), Is.EqualTo(new[]
-                {
-                    (ProjectService.ProjectSessionChange.Deactivated, from),
-                    (ProjectService.ProjectSessionChange.Activated, to),
-                }));
+                Assert.That(
+                    commits.Select(c => (c.Change, c.Session)),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            (ProjectService.ProjectSessionChange.Deactivated, from),
+                            (ProjectService.ProjectSessionChange.Activated, to),
+                        }
+                    )
+                );
                 Assert.That(activeProjects[0], Is.Null);
                 Assert.That(activeProjects[1], Is.SameAs(to.Project));
             });
@@ -407,9 +439,10 @@ public class ProjectSessionActivationTests
             ProjectSession current = Registry.ActiveSession.Value!;
             EditorTabItem[] currentTabs = [.. TestShell.Editor.TabItems];
             EditorTabItem currentSelection = TestShell.Editor.SelectedTabItem.Value!;
-            reject = project => ReferenceEquals(project, rejected.Project)
-                ? throw new IOException("The session cannot be activated.")
-                : Task.CompletedTask;
+            reject = project =>
+                ReferenceEquals(project, rejected.Project)
+                    ? throw new IOException("The session cannot be activated.")
+                    : Task.CompletedTask;
             TestShell.Project.Opened += reject;
 
             await TestShell.Project.OpenProject(first);
@@ -418,18 +451,25 @@ public class ProjectSessionActivationTests
             Assert.Multiple(() =>
             {
                 Assert.That(Registry.ActiveSession.Value, Is.SameAs(current));
-                Assert.That(Registry.Sessions, Is.EqualTo(new[] { rejected, current }),
-                    "A session that was loaded before stays loaded.");
+                Assert.That(
+                    Registry.Sessions,
+                    Is.EqualTo(new[] { rejected, current }),
+                    "A session that was loaded before stays loaded."
+                );
                 Assert.That(TestShell.Editor.TabItems, Is.EqualTo(currentTabs));
                 Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(currentSelection));
-                Assert.That(TestShell.Editor.HasInactiveTabs(rejected.Project), Is.True,
-                    "The rolled-back session keeps its tabs aside.");
+                Assert.That(
+                    TestShell.Editor.HasInactiveTabs(rejected.Project),
+                    Is.True,
+                    "The rolled-back session keeps its tabs aside."
+                );
                 Assert.That(TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value, Is.EqualTo(second));
             });
         }
         finally
         {
-            if (reject is not null) TestShell.Project.Opened -= reject;
+            if (reject is not null)
+                TestShell.Project.Opened -= reject;
             await TestReset.ResetShellAsync();
         }
     }
@@ -478,7 +518,8 @@ public class ProjectSessionActivationTests
         string? holdFile = null;
         Func<string, Task> hold = file =>
         {
-            if (file != holdFile) return Task.CompletedTask;
+            if (file != holdFile)
+                return Task.CompletedTask;
             held.TrySetResult();
             return release.Task;
         };
@@ -506,10 +547,19 @@ public class ProjectSessionActivationTests
             {
                 Assert.That(olderSession, Is.Not.Null, "The newer request did not cancel the older one.");
                 Assert.That(newerSession, Is.Not.Null);
-                Assert.That(Registry.Sessions.Select(s => s.FilePath), Is.EquivalentTo(new[] { current, older, newer }));
-                Assert.That(Registry.ActiveSession.Value, Is.SameAs(newerSession), "The newest request wins the activation.");
-                Assert.That(TestShell.Editor.TabItems.Select(t => t.Context.Value.Object),
-                    Is.EqualTo(newerSession!.Project.Items));
+                Assert.That(
+                    Registry.Sessions.Select(s => s.FilePath),
+                    Is.EquivalentTo(new[] { current, older, newer })
+                );
+                Assert.That(
+                    Registry.ActiveSession.Value,
+                    Is.SameAs(newerSession),
+                    "The newest request wins the activation."
+                );
+                Assert.That(
+                    TestShell.Editor.TabItems.Select(t => t.Context.Value.Object),
+                    Is.EqualTo(newerSession!.Project.Items)
+                );
             });
         }
         finally
@@ -573,8 +623,10 @@ public class ProjectSessionActivationTests
                 Assert.That(BeutlApplication.Current.Projects, Is.Empty);
                 Assert.That(TestShell.Editor.TabItems, Is.Empty);
                 Assert.That(TestShell.Editor.InactiveTabItems, Is.Empty);
-                Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
-                    Is.EqualTo(MediaTime.FromSeconds(29)));
+                Assert.That(
+                    CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
+                    Is.EqualTo(MediaTime.FromSeconds(29))
+                );
             });
         }
         finally
@@ -599,8 +651,13 @@ public class ProjectSessionActivationTests
             HeadlessTestHelpers.Settle();
             Project ownerProject = TestShell.Project.CurrentProject.Value!;
             Uri sceneUri = ownerProject.Items.OfType<Scene>().Single().Uri!;
-            Assert.That(await TestShell.Project.TryCloseProjectAsync(
-                ownerProject, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+            Assert.That(
+                await TestShell.Project.TryCloseProjectAsync(
+                    ownerProject,
+                    ProjectService.ProjectCloseIntent.SaveChanges
+                ),
+                Is.True
+            );
             await TestShell.Project.OpenProject(sharer);
             HeadlessTestHelpers.Settle();
             Project sharerProject = TestShell.Project.CurrentProject.Value!;
@@ -624,15 +681,23 @@ public class ProjectSessionActivationTests
                 HeadlessTestHelpers.Settle();
             }
 
-            Assert.That(await TestShell.Project.TryCloseProjectAsync(
-                sharerProject, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+            Assert.That(
+                await TestShell.Project.TryCloseProjectAsync(
+                    sharerProject,
+                    ProjectService.ProjectCloseIntent.SaveChanges
+                ),
+                Is.True
+            );
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
             {
                 Assert.That(Registry.Sessions.Select(s => s.Project), Does.Not.Contain(sharerProject));
-                Assert.That(CoreSerializer.RestoreFromUri<Scene>(sceneUri).Duration.Value,
-                    Is.EqualTo(original + MediaTime.FromSeconds(17)), "The other project's save is still on disk.");
+                Assert.That(
+                    CoreSerializer.RestoreFromUri<Scene>(sceneUri).Duration.Value,
+                    Is.EqualTo(original + MediaTime.FromSeconds(17)),
+                    "The other project's save is still on disk."
+                );
             });
         }
         finally
@@ -652,7 +717,13 @@ public class ProjectSessionActivationTests
             ProjectSession previous = Registry.ActiveSession.Value!;
 
             Project? created = await TestShell.Project.CreateProject(
-                320, 180, new Rational(30), 44100, "created", TestShell.NewWorkspace("created"));
+                320,
+                180,
+                new Rational(30),
+                44100,
+                "created",
+                TestShell.NewWorkspace("created")
+            );
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -665,7 +736,13 @@ public class ProjectSessionActivationTests
 
             // A project cannot be created over the files of one that is loaded.
             Project? duplicate = await TestShell.Project.CreateProject(
-                320, 180, new Rational(30), 44100, "before-create", Path.GetDirectoryName(Path.GetDirectoryName(first))!);
+                320,
+                180,
+                new Rational(30),
+                44100,
+                "before-create",
+                Path.GetDirectoryName(Path.GetDirectoryName(first))!
+            );
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -718,7 +795,10 @@ public class ProjectSessionActivationTests
         ProjectSession? closing = null;
         Func<ProjectService.ProjectCloseContext, CancellationToken, Task> hold = (context, _) =>
         {
-            if (context.Kind != ProjectService.ProjectCloseKind.Deactivate || !ReferenceEquals(context.Session, closing))
+            if (
+                context.Kind != ProjectService.ProjectCloseKind.Deactivate
+                || !ReferenceEquals(context.Session, closing)
+            )
                 return Task.CompletedTask;
             deactivating.TrySetResult();
             return release.Task;
@@ -737,7 +817,9 @@ public class ProjectSessionActivationTests
             // Both requested while A is still the active session, which the running switch is deactivating.
             Task<ProjectSession?> later = TestShell.Project.EnsureSessionAsync(c);
             Task<bool> close = TestShell.Project.TryCloseProjectAsync(
-                closing.Project, ProjectService.ProjectCloseIntent.DiscardChanges);
+                closing.Project,
+                ProjectService.ProjectCloseIntent.DiscardChanges
+            );
             release.TrySetResult();
             await switching.WaitAsync(TimeSpan.FromSeconds(10));
             bool closed = await close.WaitAsync(TimeSpan.FromSeconds(10));
@@ -748,7 +830,11 @@ public class ProjectSessionActivationTests
             {
                 Assert.That(closed, Is.True);
                 Assert.That(Registry.Sessions, Does.Not.Contain(closing));
-                Assert.That(laterSession, Is.Not.Null, "Closing a session that was becoming inactive canceled the open.");
+                Assert.That(
+                    laterSession,
+                    Is.Not.Null,
+                    "Closing a session that was becoming inactive canceled the open."
+                );
                 Assert.That(Registry.ActiveSession.Value, Is.SameAs(laterSession));
             });
         }
@@ -785,7 +871,9 @@ public class ProjectSessionActivationTests
                 if (closeByProject)
                 {
                     closingByProject = TestShell.Project.TryCloseProjectAsync(
-                        closing.Project, ProjectService.ProjectCloseIntent.DiscardChanges);
+                        closing.Project,
+                        ProjectService.ProjectCloseIntent.DiscardChanges
+                    );
                     close = closingByProject;
                 }
                 else
@@ -828,7 +916,8 @@ public class ProjectSessionActivationTests
         string? holdFile = null;
         Func<string, Task> hold = file =>
         {
-            if (file != holdFile) return Task.CompletedTask;
+            if (file != holdFile)
+                return Task.CompletedTask;
             held.TrySetResult();
             return release.Task;
         };
@@ -838,7 +927,8 @@ public class ProjectSessionActivationTests
             string current = await CreateClosedProjectAsync("notice-current");
             string newer = await CreateClosedProjectAsync("notice-newer");
             using var notifications = new NotificationCapture(TestShell.Notifications);
-            int Notices() => notifications.All.Count(n => n.Title == Beutl.Language.MessageStrings.UnmigratedNodeTreeTitle);
+            int Notices() =>
+                notifications.All.Count(n => n.Title == Beutl.Language.MessageStrings.UnmigratedNodeTreeTitle);
             await TestShell.Project.OpenProject(current);
             holdFile = current;
             TestShell.Project.Opening += hold;
@@ -880,7 +970,8 @@ public class ProjectSessionActivationTests
         string? holdFile = null;
         Func<string, Task> hold = file =>
         {
-            if (file != holdFile) return Task.CompletedTask;
+            if (file != holdFile)
+                return Task.CompletedTask;
             held.TrySetResult();
             return release.Task;
         };
@@ -908,8 +999,11 @@ public class ProjectSessionActivationTests
             {
                 Assert.That(newerSession, Is.Null);
                 Assert.That(olderSession, Is.Not.Null);
-                Assert.That(Registry.ActiveSession.Value, Is.SameAs(olderSession),
-                    "The project requested before the one that failed becomes active.");
+                Assert.That(
+                    Registry.ActiveSession.Value,
+                    Is.SameAs(olderSession),
+                    "The project requested before the one that failed becomes active."
+                );
             });
         }
         finally
@@ -949,7 +1043,10 @@ public class ProjectSessionActivationTests
             try
             {
                 await TestShell.Project.TryCloseProjectAsync(
-                    background.Project, ProjectService.ProjectCloseIntent.DiscardChanges, cancellation.Token);
+                    background.Project,
+                    ProjectService.ProjectCloseIntent.DiscardChanges,
+                    cancellation.Token
+                );
             }
             catch (Exception ex)
             {
@@ -994,10 +1091,16 @@ public class ProjectSessionActivationTests
 
             bool closed;
             using var notifications = new NotificationCapture(TestShell.Notifications);
-            using (StorageWriteTransaction.InjectFaultsForTesting((_, _) => throw new IOException("Injected save failure.")))
+            using (
+                StorageWriteTransaction.InjectFaultsForTesting(
+                    (_, _) => throw new IOException("Injected save failure.")
+                )
+            )
             {
                 closed = await TestShell.Project.TryCloseProjectAsync(
-                    background.Project, ProjectService.ProjectCloseIntent.SaveChanges);
+                    background.Project,
+                    ProjectService.ProjectCloseIntent.SaveChanges
+                );
             }
 
             HeadlessTestHelpers.Settle();
@@ -1009,8 +1112,10 @@ public class ProjectSessionActivationTests
                 Assert.That(editor.IsDisposingOrDisposed, Is.False);
                 Assert.That(editor.HasUnsavedSceneChanges, Is.True);
                 // The project is in the background, so the notice names it (#4920).
-                Assert.That(notifications.All.Where(n => n.Type == NotificationType.Error).Select(n => n.Title),
-                    Is.EqualTo(new[] { Path.GetFileNameWithoutExtension(first) }));
+                Assert.That(
+                    notifications.All.Where(n => n.Type == NotificationType.Error).Select(n => n.Title),
+                    Is.EqualTo(new[] { Path.GetFileNameWithoutExtension(first) })
+                );
             });
         }
         finally
@@ -1035,10 +1140,16 @@ public class ProjectSessionActivationTests
             HeadlessTestHelpers.Settle();
 
             bool closed;
-            using (StorageWriteTransaction.InjectFaultsForTesting((_, _) => throw new IOException("Injected save failure.")))
+            using (
+                StorageWriteTransaction.InjectFaultsForTesting(
+                    (_, _) => throw new IOException("Injected save failure.")
+                )
+            )
             {
                 closed = await TestShell.Project.TryCloseProjectAsync(
-                    background.Project, ProjectService.ProjectCloseIntent.SaveChanges);
+                    background.Project,
+                    ProjectService.ProjectCloseIntent.SaveChanges
+                );
             }
 
             HeadlessTestHelpers.Settle();
@@ -1068,7 +1179,11 @@ public class ProjectSessionActivationTests
             (ProjectSession background, _) = await OpenEditedProjectAsync("quit-background");
             (ProjectSession foreground, _) = await OpenEditedProjectAsync("quit-foreground");
 
-            using (StorageWriteTransaction.InjectFaultsForTesting((_, _) => throw new IOException("Injected save failure.")))
+            using (
+                StorageWriteTransaction.InjectFaultsForTesting(
+                    (_, _) => throw new IOException("Injected save failure.")
+                )
+            )
             {
                 await TestShell.Project.CloseAllProjectsAsync();
             }
@@ -1100,10 +1215,16 @@ public class ProjectSessionActivationTests
             HeadlessTestHelpers.Settle();
 
             bool closed;
-            using (StorageWriteTransaction.InjectFaultsForTesting((_, _) => throw new IOException("Injected save failure.")))
+            using (
+                StorageWriteTransaction.InjectFaultsForTesting(
+                    (_, _) => throw new IOException("Injected save failure.")
+                )
+            )
             {
                 closed = await TestShell.Project.TryCloseUnattendedAsync(
-                    background.Project, new ProjectService.UnattendedClose(_ => false));
+                    background.Project,
+                    new ProjectService.UnattendedClose(_ => false)
+                );
             }
 
             HeadlessTestHelpers.Settle();
@@ -1172,7 +1293,9 @@ public class ProjectSessionActivationTests
             HeadlessTestHelpers.Settle();
             Project project = TestShell.Project.CurrentProject.Value!;
             Scene kept = project.Items.OfType<Scene>().First(s => Path.GetFileName(s.Uri!.LocalPath) != "extra.scene");
-            Scene removed = project.Items.OfType<Scene>().Single(s => Path.GetFileName(s.Uri!.LocalPath) == "extra.scene");
+            Scene removed = project
+                .Items.OfType<Scene>()
+                .Single(s => Path.GetFileName(s.Uri!.LocalPath) == "extra.scene");
             TestShell.Editor.ActivateTabItem(kept);
             TestShell.Editor.ActivateTabItem(removed);
             HeadlessTestHelpers.Settle();
@@ -1232,16 +1355,24 @@ public class ProjectSessionActivationTests
             ProjectSession other = Registry.ActiveSession.Value!;
 
             warning.Actions![0].Callback();
-            await HeadlessTestHelpers.WaitUntilAsync(() => editor.FindToolTab<MissingMediaViewModel>() is not null,
-                message: "The repair tool did not open.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => editor.FindToolTab<MissingMediaViewModel>() is not null,
+                message: "The repair tool did not open."
+            );
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
             {
                 Assert.That(Registry.ActiveSession.Value, Is.SameAs(owner));
                 Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(tab));
-                Assert.That(TestShell.Editor.TabItems.Count(item => ReferenceEquals(item.Context.Value?.Object, scene)), Is.EqualTo(1));
-                Assert.That(TestShell.Editor.TryGetInactiveTabs(other.Project, out EditorService.InactiveTabSet? aside), Is.True);
+                Assert.That(
+                    TestShell.Editor.TabItems.Count(item => ReferenceEquals(item.Context.Value?.Object, scene)),
+                    Is.EqualTo(1)
+                );
+                Assert.That(
+                    TestShell.Editor.TryGetInactiveTabs(other.Project, out EditorService.InactiveTabSet? aside),
+                    Is.True
+                );
                 Assert.That((aside?.Items ?? []).Select(item => item.Context.Value?.Object), Has.None.SameAs(scene));
             });
         }
@@ -1311,17 +1442,21 @@ public class ProjectSessionActivationTests
             HeadlessTestHelpers.Settle();
             Assert.That(other.Items, Is.EqualTo(otherItems), "Nothing was added to the project shown before.");
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => TestShell.Project.CurrentTransition is null
-                      && ReferenceEquals(TestShell.Editor.SelectedTabItem.Value, tab),
-                message: "The scene was not shown in its own project.");
+                () =>
+                    TestShell.Project.CurrentTransition is null
+                    && ReferenceEquals(TestShell.Editor.SelectedTabItem.Value, tab),
+                message: "The scene was not shown in its own project."
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(Registry.ActiveSession.Value, Is.SameAs(owner));
                 Assert.That(tab.Context.Value, Is.SameAs(editor), "The editor that holds the unsaved edit is shown.");
                 Assert.That(editor.Scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
-                Assert.That(TestShell.Editor.TabItems.Count(item => ReferenceEquals(item.Context.Value?.Object, scene)),
-                    Is.EqualTo(1));
+                Assert.That(
+                    TestShell.Editor.TabItems.Count(item => ReferenceEquals(item.Context.Value?.Object, scene)),
+                    Is.EqualTo(1)
+                );
                 Assert.That(File.ReadAllText(second), Is.EqualTo(otherFile));
             });
         }
@@ -1401,8 +1536,16 @@ public class ProjectSessionActivationTests
 
     private static async Task<string> CreateClosedProjectAsync(string name, bool extraScene = false)
     {
-        Project project = (await TestShell.Project.CreateProject(
-            320, 180, new Rational(30), 44100, name, TestShell.NewWorkspace($"session-activation-{name}")))!;
+        Project project = (
+            await TestShell.Project.CreateProject(
+                320,
+                180,
+                new Rational(30),
+                44100,
+                name,
+                TestShell.NewWorkspace($"session-activation-{name}")
+            )
+        )!;
         if (extraScene)
         {
             Scene scene = project.Items.OfType<Scene>().Single();
@@ -1417,7 +1560,10 @@ public class ProjectSessionActivationTests
 
         HeadlessTestHelpers.Settle();
         string file = project.Uri!.LocalPath;
-        Assert.That(await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+        Assert.That(
+            await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges),
+            Is.True
+        );
         HeadlessTestHelpers.Settle();
         return file;
     }

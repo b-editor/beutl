@@ -62,33 +62,43 @@ internal sealed class AgentImagePreview : IDisposable
             return null;
         return new AgentImagePreview(
             () => canOpen?.Invoke(path) != false ? AgentAttachment.DecodeThumbnail(path) : null,
-            caption, path,
-            () => canOpen?.Invoke(path) != false ? LoadFile(path) : null);
+            caption,
+            path,
+            () => canOpen?.Invoke(path) != false ? LoadFile(path) : null
+        );
     }
 
     public static Bitmap? LoadFile(string path) => DecodeFile(path);
 
-    internal static Bitmap? DecodeFile(string path, int? maxWidth = null, int? maxHeight = null)
-        => Decode(() => File.OpenRead(path), AgentAttachment.MaxImageBytes, maxWidth, maxHeight);
+    internal static Bitmap? DecodeFile(string path, int? maxWidth = null, int? maxHeight = null) =>
+        Decode(() => File.OpenRead(path), AgentAttachment.MaxImageBytes, maxWidth, maxHeight);
 
     public static AgentImagePreview? FromToolOutput(AgentToolOutput output, string caption)
     {
-        string? path = Uri.TryCreate(output.Uri, UriKind.Absolute, out var uri) && uri.IsFile
-            && !uri.IsUnc && string.IsNullOrEmpty(uri.Host) ? uri.LocalPath : null;
+        string? path =
+            Uri.TryCreate(output.Uri, UriKind.Absolute, out var uri)
+            && uri.IsFile
+            && !uri.IsUnc
+            && string.IsNullOrEmpty(uri.Host)
+                ? uri.LocalPath
+                : null;
         Stream? Open()
         {
             if (output.Data is not { Length: > 0 } data)
                 return path is null ? null : File.OpenRead(path);
             return data.Length <= (MaxToolImageBytes + 2) / 3 * 4
-                ? new MemoryStream(Convert.FromBase64String(data), writable: false) : null;
+                ? new MemoryStream(Convert.FromBase64String(data), writable: false)
+                : null;
         }
 
         if (!Validate(Open, MaxToolImageBytes))
             return null;
         return new AgentImagePreview(
             () => Decode(Open, MaxToolImageBytes, MaxToolThumbnailWidth, MaxToolThumbnailHeight),
-            caption, path,
-            () => Decode(Open, MaxToolImageBytes));
+            caption,
+            path,
+            () => Decode(Open, MaxToolImageBytes)
+        );
     }
 
     // Of an encoded picture that Beutl drew.
@@ -96,8 +106,12 @@ internal sealed class AgentImagePreview : IDisposable
     {
         Stream Open() => new MemoryStream(data, writable: false);
         return Validate(Open, MaxToolImageBytes)
-            ? new AgentImagePreview(() => Decode(Open, MaxToolImageBytes, MaxToolThumbnailWidth * 2, MaxToolThumbnailHeight * 2), caption,
-                path: null, () => Decode(Open, MaxToolImageBytes))
+            ? new AgentImagePreview(
+                () => Decode(Open, MaxToolImageBytes, MaxToolThumbnailWidth * 2, MaxToolThumbnailHeight * 2),
+                caption,
+                path: null,
+                () => Decode(Open, MaxToolImageBytes)
+            )
             : null;
     }
 
@@ -132,7 +146,8 @@ internal sealed class AgentImagePreview : IDisposable
             if (width <= limitWidth && height <= limitHeight)
                 return new Bitmap(stream);
             return (double)width / limitWidth >= (double)height / limitHeight
-                ? Bitmap.DecodeToWidth(stream, limitWidth) : Bitmap.DecodeToHeight(stream, limitHeight);
+                ? Bitmap.DecodeToWidth(stream, limitWidth)
+                : Bitmap.DecodeToHeight(stream, limitHeight);
         }
         catch (Exception ex) when (IsImageFailure(ex))
         {
@@ -140,7 +155,13 @@ internal sealed class AgentImagePreview : IDisposable
         }
     }
 
-    private static bool IsImageFailure(Exception ex)
-        => ex is IOException or InvalidDataException or FormatException or ArgumentException
-            or UnauthorizedAccessException or InvalidOperationException or NotSupportedException;
+    private static bool IsImageFailure(Exception ex) =>
+        ex
+            is IOException
+                or InvalidDataException
+                or FormatException
+                or ArgumentException
+                or UnauthorizedAccessException
+                or InvalidOperationException
+                or NotSupportedException;
 }

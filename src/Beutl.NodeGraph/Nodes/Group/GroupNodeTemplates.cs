@@ -27,7 +27,8 @@ public sealed class GroupNodeTemplates(string directory)
         if (!System.IO.Directory.Exists(Directory))
             return [];
 
-        return System.IO.Directory.EnumerateFiles(Directory, "*.json")
+        return System
+            .IO.Directory.EnumerateFiles(Directory, "*.json")
             .Select(path => new GroupNodeTemplate(Path.GetFileNameWithoutExtension(path), path))
             .OrderBy(template => template.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();

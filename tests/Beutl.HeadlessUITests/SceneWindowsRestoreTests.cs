@@ -91,7 +91,9 @@ public sealed class SceneWindowsRestoreTests
         SceneWindow old = setup.Detach("second");
         Place(old, 500, 300, 900, 600);
 
-        MainViewModel? opened = await setup.Main.ProjectList.OpenInNewWindowAsync(await EntryAsync(setup.Main, setup.ProjectFile));
+        MainViewModel? opened = await setup.Main.ProjectList.OpenInNewWindowAsync(
+            await EntryAsync(setup.Main, setup.ProjectFile)
+        );
 
         Assert.That(opened, Is.Not.Null);
         setup.Windows.Adopt(opened!);
@@ -116,9 +118,18 @@ public sealed class SceneWindowsRestoreTests
         await setup.CloseProjectAsync();
         string folder = Path.GetDirectoryName(setup.ProjectFile)!;
         // A scene beside the project that the project does not list.
-        var outside = new Scene(64, 64, "outside") { Uri = UriHelper.CreateFromPath(Path.Combine(folder, "outside", "outside.scene")) };
+        var outside = new Scene(64, 64, "outside")
+        {
+            Uri = UriHelper.CreateFromPath(Path.Combine(folder, "outside", "outside.scene")),
+        };
         CoreSerializer.StoreToUri(outside, outside.Uri);
-        WriteState(setup.ProjectFile, "first", Entry("gone/gone.scene"), Entry("outside/outside.scene"), Entry("second/second.scene", 200, 150, 900, 600));
+        WriteState(
+            setup.ProjectFile,
+            "first",
+            Entry("gone/gone.scene"),
+            Entry("outside/outside.scene"),
+            Entry("second/second.scene", 200, 150, 900, 600)
+        );
         string?[] notices = setup.Windows.NotificationsIn(setup.Main);
 
         await setup.OpenProjectAsync();
@@ -139,15 +150,22 @@ public sealed class SceneWindowsRestoreTests
         await using Setup setup = await Setup.StartAsync(3);
         await setup.CloseProjectAsync();
         WriteState(
-            setup.ProjectFile, withSelected ? "second" : null,
-            Entry("first/first.scene", 100, 100, 800, 500), Entry("second/second.scene", 200, 200, 800, 500), Entry("third/third.scene", 300, 300, 800, 500));
+            setup.ProjectFile,
+            withSelected ? "second" : null,
+            Entry("first/first.scene", 100, 100, 800, 500),
+            Entry("second/second.scene", 200, 200, 800, 500),
+            Entry("third/third.scene", 300, 300, 800, 500)
+        );
 
         await setup.OpenProjectAsync();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(setup.SelectedName(), Is.EqualTo(withSelected ? "second" : "first"));
-            Assert.That(setup.DetachedNames(), Is.EqualTo(withSelected ? new[] { "first", "third" } : new[] { "second", "third" }));
+            Assert.That(
+                setup.DetachedNames(),
+                Is.EqualTo(withSelected ? new[] { "first", "third" } : new[] { "second", "third" })
+            );
             Assert.That(setup.MainView.EditorHost.DataContext, Is.SameAs(setup.EditorOf(setup.SelectedName()!)));
         }
     }
@@ -191,7 +209,9 @@ public sealed class SceneWindowsRestoreTests
     }
 
     [AvaloniaTest]
-    public async Task A_maximized_or_full_screen_window_comes_back_so([Values(WindowState.Maximized, WindowState.FullScreen)] WindowState state)
+    public async Task A_maximized_or_full_screen_window_comes_back_so(
+        [Values(WindowState.Maximized, WindowState.FullScreen)] WindowState state
+    )
     {
         await using Setup setup = await Setup.StartAsync(2);
         setup.Editors.ActivateTabItem(setup.Scene("first"));
@@ -207,7 +227,12 @@ public sealed class SceneWindowsRestoreTests
         {
             Assert.That(window.WindowState, Is.EqualTo(state));
             // What it goes back to lies on the screen.
-            Assert.That(new PixelRect(0, 0, 1920, 1280).Contains(new PixelRect(window.Position, PixelSize.FromSize(window.ClientSize, 1))), Is.True);
+            Assert.That(
+                new PixelRect(0, 0, 1920, 1280).Contains(
+                    new PixelRect(window.Position, PixelSize.FromSize(window.ClientSize, 1))
+                ),
+                Is.True
+            );
         }
     }
 
@@ -220,7 +245,11 @@ public sealed class SceneWindowsRestoreTests
         setup.Detach("third");
         await setup.CloseProjectAsync();
         await setup.OpenProjectAsync();
-        Assert.That(setup.DetachedNames(), Is.EqualTo(new[] { "second", "third" }), "precondition: both came back once");
+        Assert.That(
+            setup.DetachedNames(),
+            Is.EqualTo(new[] { "second", "third" }),
+            "precondition: both came back once"
+        );
 
         setup.WindowOf("third").Close();
         HeadlessTestHelpers.Settle();
@@ -230,7 +259,10 @@ public sealed class SceneWindowsRestoreTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(setup.DetachedNames(), Is.EqualTo(new[] { "second" }));
-            Assert.That(setup.Editors.TabItems.Select(tab => tab.Context.Value.Object), Does.Contain(setup.Scene("third")));
+            Assert.That(
+                setup.Editors.TabItems.Select(tab => tab.Context.Value.Object),
+                Does.Contain(setup.Scene("third"))
+            );
         }
     }
 
@@ -272,7 +304,8 @@ public sealed class SceneWindowsRestoreTests
         // The headless platform does not activate these windows when they are shown, whatever they ask for, so what they ask for
         // is read as they open.
         var shownActivated = new List<bool>();
-        setup.Windows.SceneWindowCreated = window => window.Opened += (_, _) => shownActivated.Add(window.ShowActivated);
+        setup.Windows.SceneWindowCreated = window =>
+            window.Opened += (_, _) => shownActivated.Add(window.ShowActivated);
 
         await setup.OpenProjectAsync();
         // The platform activates a window that is shown activated a moment later.
@@ -286,7 +319,11 @@ public sealed class SceneWindowsRestoreTests
             Assert.That(setup.WindowOf("third").IsActive, Is.False);
             Assert.That(setup.MainWindow.IsActive, Is.True);
             IInputElement? focused = setup.MainWindow.FocusManager?.GetFocusedElement();
-            Assert.That(TopLevel.GetTopLevel(focused as Visual), Is.SameAs(setup.MainWindow), "The focus stays in the main window.");
+            Assert.That(
+                TopLevel.GetTopLevel(focused as Visual),
+                Is.SameAs(setup.MainWindow),
+                "The focus stays in the main window."
+            );
             Assert.That(setup.Windows.Runtime.LastUsedWindow, Is.SameAs(setup.Main));
         }
     }
@@ -298,23 +335,34 @@ public sealed class SceneWindowsRestoreTests
         HeadlessTestHelpers.Settle();
     }
 
-    private static (int X, int Y, double Width, double Height) BoundsOf(Window window)
-        => (window.Position.X, window.Position.Y, window.ClientSize.Width, window.ClientSize.Height);
+    private static (int X, int Y, double Width, double Height) BoundsOf(Window window) =>
+        (window.Position.X, window.Position.Y, window.ClientSize.Width, window.ClientSize.Height);
 
     private static async Task<RecentProjectItem> EntryAsync(MainViewModel window, string file)
     {
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => window.ProjectList.Items.Any(item => IsAt(item, file)), s_timeout, "The project list does not list it.");
+            () => window.ProjectList.Items.Any(item => IsAt(item, file)),
+            s_timeout,
+            "The project list does not list it."
+        );
         return window.ProjectList.Items.First(item => IsAt(item, file));
     }
 
-    private static bool IsAt(RecentProjectItem item, string file)
-        => string.Equals(Path.GetFullPath(item.FullName), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase);
+    private static bool IsAt(RecentProjectItem item, string file) =>
+        string.Equals(Path.GetFullPath(item.FullName), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase);
 
     private static JsonObject Entry(string scene) => new() { ["scene"] = scene };
 
-    private static JsonObject Entry(string scene, int x, int y, int width, int height)
-        => new() { ["scene"] = scene, ["x"] = x, ["y"] = y, ["width"] = width, ["height"] = height, ["state"] = "normal" };
+    private static JsonObject Entry(string scene, int x, int y, int width, int height) =>
+        new()
+        {
+            ["scene"] = scene,
+            ["x"] = x,
+            ["y"] = y,
+            ["width"] = width,
+            ["height"] = height,
+            ["state"] = "normal",
+        };
 
     // The view state as Beutl writes it, with selected the scene the main window showed.
     private static void WriteState(string projectFile, string? selected, params JsonObject[] windows)
@@ -330,8 +378,8 @@ public sealed class SceneWindowsRestoreTests
         File.WriteAllText(file, state.ToJsonString());
     }
 
-    private static JsonObject ReadState(string projectFile)
-        => (JsonObject)JsonNode.Parse(File.ReadAllText(ProjectViewState.GetPath(projectFile)))!;
+    private static JsonObject ReadState(string projectFile) =>
+        (JsonObject)JsonNode.Parse(File.ReadAllText(ProjectViewState.GetPath(projectFile)))!;
 
     // A main window as App makes it, with a project of several scenes open in it.
     private sealed class Setup : IAsyncDisposable
@@ -367,7 +415,10 @@ public sealed class SceneWindowsRestoreTests
         // Scenes named first, second, third and so on, each in a folder of its own beside the project.
         private static string WriteProject(int count)
         {
-            string folder = Path.Combine(TestShell.NewWorkspace($"scene-windows-restore-{Guid.NewGuid():N}"), "scene-windows");
+            string folder = Path.Combine(
+                TestShell.NewWorkspace($"scene-windows-restore-{Guid.NewGuid():N}"),
+                "scene-windows"
+            );
             string[] names = ["first", "second", "third", "fourth"];
             var project = new Project { Uri = UriHelper.CreateFromPath(Path.Combine(folder, "scene-windows.bep")) };
             foreach (string name in names[..count])
@@ -395,25 +446,31 @@ public sealed class SceneWindowsRestoreTests
 
         public Scene Scene(string name) => Project.Items.OfType<Scene>().Single(scene => NameOf(scene) == name);
 
-        public EditViewModel EditorOf(string name)
-            => (EditViewModel)Editors.TabItems.Single(tab => tab.Context.Value?.Object == Scene(name)).Context.Value;
+        public EditViewModel EditorOf(string name) =>
+            (EditViewModel)Editors.TabItems.Single(tab => tab.Context.Value?.Object == Scene(name)).Context.Value;
 
         public SceneWindow Detach(string name)
         {
-            SceneInItsOwnWindow? detached = Editors.Detach(Editors.TabItems.Single(tab => tab.Context.Value?.Object == Scene(name)));
+            SceneInItsOwnWindow? detached = Editors.Detach(
+                Editors.TabItems.Single(tab => tab.Context.Value?.Object == Scene(name))
+            );
             Assert.That(detached, Is.Not.Null);
             HeadlessTestHelpers.Settle();
             return (SceneWindow)detached!.Window!;
         }
 
-        public SceneWindow WindowOf(string name)
-            => (SceneWindow)Editors.DetachedScenes.Single(detached => detached.Tab.Value?.Context.Value?.Object == Scene(name)).Window!;
+        public SceneWindow WindowOf(string name) =>
+            (SceneWindow)
+                Editors
+                    .DetachedScenes.Single(detached => detached.Tab.Value?.Context.Value?.Object == Scene(name))
+                    .Window!;
 
         // The names of the scenes in windows of their own, in the order they opened.
-        public string[] DetachedNames()
-            => [.. Editors.DetachedScenes.Select(static scene => Path.GetFileNameWithoutExtension(scene.SceneFile))];
+        public string[] DetachedNames() =>
+            [.. Editors.DetachedScenes.Select(static scene => Path.GetFileNameWithoutExtension(scene.SceneFile))];
 
-        public string? SelectedName() => Editors.SelectedTabItem.Value?.Context.Value?.Object is Scene scene ? NameOf(scene) : null;
+        public string? SelectedName() =>
+            Editors.SelectedTabItem.Value?.Context.Value?.Object is Scene scene ? NameOf(scene) : null;
 
         private static string NameOf(Scene scene) => Path.GetFileNameWithoutExtension(scene.Uri!.LocalPath);
 

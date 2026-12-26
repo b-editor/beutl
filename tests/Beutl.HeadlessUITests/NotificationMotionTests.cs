@@ -22,7 +22,12 @@ public sealed class NotificationMotionTests
     public async Task The_notification_below_one_that_expires_slides_up_after_the_exit_animation()
     {
         var mainView = new MainView();
-        var window = new Window { Content = mainView, Width = 900, Height = 520 };
+        var window = new Window
+        {
+            Content = mainView,
+            Width = 900,
+            Height = 520,
+        };
         using var cancellation = new CancellationTokenSource();
         var handler = new NotificationServiceHandler(() => mainView);
         // Long enough for the setup below, even on a loaded machine.
@@ -47,20 +52,25 @@ public sealed class NotificationMotionTests
             double? topAtRemoval = null;
             above.PropertyChanged += (_, e) =>
             {
-                if (e.Property == FAInfoBar.IsOpenProperty && !above.IsOpen) exit.Start();
+                if (e.Property == FAInfoBar.IsOpenProperty && !above.IsOpen)
+                    exit.Start();
             };
             mainView.NotificationPanel.Children.CollectionChanged += (_, e) =>
             {
-                if (e.OldItems?.Contains(above) != true) return;
+                if (e.OldItems?.Contains(above) != true)
+                    return;
                 exit.Stop();
                 topAtRemoval = below.Bounds.Y;
             };
 
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return ImplicitMotion.IsActive(below) && below.Opacity > 0.99;
-            }, message: "The lower notification did not finish appearing or does not move with its layout.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return ImplicitMotion.IsActive(below) && below.Opacity > 0.99;
+                },
+                message: "The lower notification did not finish appearing or does not move with its layout."
+            );
             // Slow and marked red, so a frame right after the move shows where it is drawn.
             ImplicitMotion.SetDuration(below, TimeSpan.FromSeconds(10));
             var marker = new Border { Height = 8, Background = Brushes.Red };
@@ -69,15 +79,23 @@ public sealed class NotificationMotionTests
             double top = below.Bounds.Y;
             int drawnTop = DrawnTop(window, marker);
             Assert.That(drawnTop, Is.GreaterThanOrEqualTo(0), "The lower notification is not drawn.");
-            Assert.That(exit.IsRunning || topAtRemoval != null, Is.False,
-                "The upper notification expired before the lower one was marked; its expiry is too short.");
+            Assert.That(
+                exit.IsRunning || topAtRemoval != null,
+                Is.False,
+                "The upper notification expired before the lower one was marked; its expiry is too short."
+            );
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => topAtRemoval != null,
-                message: "The upper notification was not removed.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => topAtRemoval != null,
+                message: "The upper notification was not removed."
+            );
             Assert.Multiple(() =>
             {
-                Assert.That(exit.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(150)),
-                    "It was removed before its exit animation ended.");
+                Assert.That(
+                    exit.Elapsed,
+                    Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(150)),
+                    "It was removed before its exit animation ended."
+                );
                 Assert.That(topAtRemoval, Is.EqualTo(top), "The lower notification moved during the exit animation.");
             });
 
@@ -86,10 +104,15 @@ public sealed class NotificationMotionTests
             Assert.That(newTop, Is.LessThan(top));
             // Still near its old place, neither jumped up nor moved down, and then on its way up.
             int drawn = DrawnTop(window, marker);
-            Assert.That(drawn, Is.InRange((int)(drawnTop - (top - newTop) / 2), drawnTop + 1),
-                $"The lower notification did not start from its old place: drawn at {drawn}, from {drawnTop}, laid out {top - newTop} higher.");
-            await HeadlessTestHelpers.WaitUntilAsync(() => DrawnTop(window, marker) is var now && now >= 0 && now < drawn - 2,
-                message: "The lower notification did not move up toward its new place.");
+            Assert.That(
+                drawn,
+                Is.InRange((int)(drawnTop - (top - newTop) / 2), drawnTop + 1),
+                $"The lower notification did not start from its old place: drawn at {drawn}, from {drawnTop}, laid out {top - newTop} higher."
+            );
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => DrawnTop(window, marker) is var now && now >= 0 && now < drawn - 2,
+                message: "The lower notification did not move up toward its new place."
+            );
         }
         finally
         {
@@ -101,12 +124,16 @@ public sealed class NotificationMotionTests
         async Task<FAInfoBar> Bar(Notification notification)
         {
             FAInfoBar? bar = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                bar = mainView.NotificationPanel.Children.OfType<FAInfoBar>()
-                    .FirstOrDefault(b => ReferenceEquals(b.DataContext, notification));
-                return bar != null;
-            }, message: $"{notification.Title} was not shown.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    bar = mainView
+                        .NotificationPanel.Children.OfType<FAInfoBar>()
+                        .FirstOrDefault(b => ReferenceEquals(b.DataContext, notification));
+                    return bar != null;
+                },
+                message: $"{notification.Title} was not shown."
+            );
             return bar!;
         }
     }
@@ -121,7 +148,8 @@ public sealed class NotificationMotionTests
         for (int y = 0; y < frame.PixelSize.Height; y++)
         {
             (int r, int g, int b) = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint((int)center.X, y));
-            if (r > 200 && g < 60 && b < 60) return y;
+            if (r > 200 && g < 60 && b < 60)
+                return y;
         }
 
         return -1;

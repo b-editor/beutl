@@ -5,10 +5,7 @@ namespace Beutl.Services;
 
 internal partial class VersionControlCoordinator
 {
-    private Task<bool> RunBranchCycleAsync(
-        string branchName,
-        bool create,
-        CancellationToken cancellationToken)
+    private Task<bool> RunBranchCycleAsync(string branchName, bool create, CancellationToken cancellationToken)
     {
         return RunProjectTransitionCycleAsync(
             async transition =>
@@ -22,10 +19,7 @@ internal partial class VersionControlCoordinator
                     {
                         if (create)
                         {
-                            return await CreateBranchAtCheckedOutCommitAsync(
-                                service,
-                                branchName,
-                                cancellationToken);
+                            return await CreateBranchAtCheckedOutCommitAsync(service, branchName, cancellationToken);
                         }
 
                         return await SwitchToBranchAsync(
@@ -34,11 +28,14 @@ internal partial class VersionControlCoordinator
                             project,
                             projectFile,
                             transition,
-                            cancellationToken);
+                            cancellationToken
+                        );
                     },
-                    cancellationToken);
+                    cancellationToken
+                );
             },
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     private async Task<bool> SwitchToBranchAsync(
@@ -47,12 +44,10 @@ internal partial class VersionControlCoordinator
         Project project,
         string projectFile,
         ProjectService.ProjectTransitionScope transition,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        if (!await SwitchTargetExistsAsync(
-                service,
-                branchName,
-                cancellationToken))
+        if (!await SwitchTargetExistsAsync(service, branchName, cancellationToken))
         {
             return false;
         }
@@ -83,10 +78,7 @@ internal partial class VersionControlCoordinator
         using IDisposable editorSuspension = SuspendEditorsBehindActivity(ProjectLifecycleActivity.SwitchingBranch);
         if (!await TrySaveOpenProjectAsync(project, CancellationToken.None))
         {
-            PublishNotification(() =>
-                _notifications.ShowError(
-                    Strings.VersionControl,
-                    MessageStrings.OperationFailed));
+            PublishNotification(() => _notifications.ShowError(Strings.VersionControl, MessageStrings.OperationFailed));
             return false;
         }
 
@@ -100,16 +92,14 @@ internal partial class VersionControlCoordinator
             service,
             status,
             SwitchSafetySnapshotMessage,
-            "The branch ref changed while the switch safety snapshot was committed.");
+            "The branch ref changed while the switch safety snapshot was committed."
+        );
         if (originalTip is null)
         {
             return false;
         }
 
-        if (!await SwitchTargetExistsAsync(
-                service,
-                branchName,
-                CancellationToken.None))
+        if (!await SwitchTargetExistsAsync(service, branchName, CancellationToken.None))
         {
             return false;
         }
@@ -122,9 +112,7 @@ internal partial class VersionControlCoordinator
         {
             await CloseProjectForOperationAsync(transition, CancellationToken.None);
             projectClosed = true;
-            await service.SwitchBranchAsync(
-                branchName,
-                CancellationToken.None);
+            await service.SwitchBranchAsync(branchName, CancellationToken.None);
             await ReopenProjectAsync(transition, projectFile);
             return true;
         }
@@ -133,18 +121,17 @@ internal partial class VersionControlCoordinator
             // A failed git switch leaves HEAD where it was; a project the target branch cannot
             // reopen goes back to the original branch.
             Exception? recoveryFailure = projectClosed
-                ? (await TryRestoreOriginalStateAsync(
-                    service,
-                    originalTip,
-                    revertCommittedRestore: false,
-                    transition,
-                    projectFile)).Failure
+                ? (
+                    await TryRestoreOriginalStateAsync(
+                        service,
+                        originalTip,
+                        revertCommittedRestore: false,
+                        transition,
+                        projectFile
+                    )
+                ).Failure
                 : null;
-            return HandleCycleFailure(
-                ex,
-                recoveryFailure,
-                $"branch '{branchName}'",
-                cancellationToken);
+            return HandleCycleFailure(ex, recoveryFailure, $"branch '{branchName}'", cancellationToken);
         }
         finally
         {
@@ -157,14 +144,15 @@ internal partial class VersionControlCoordinator
     private static async Task<bool> SwitchTargetExistsAsync(
         IProjectVersionControlTransaction service,
         string branchName,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         IReadOnlyList<BranchInfo> branches = await service.GetBranchesAsync(cancellationToken);
         BranchInfo? target = branches.FirstOrDefault(branch =>
-            string.Equals(branch.Name, branchName, StringComparison.Ordinal));
+            string.Equals(branch.Name, branchName, StringComparison.Ordinal)
+        );
         return target is not null
-               && (!target.IsRemote
-                   || await service.CanCreateBranchAsync(branchName, cancellationToken));
+            && (!target.IsRemote || await service.CanCreateBranchAsync(branchName, cancellationToken));
     }
 
     // Like git switch -c, a new branch starts at the checked-out commit and changes no file. The
@@ -173,7 +161,8 @@ internal partial class VersionControlCoordinator
     private async Task<bool> CreateBranchAtCheckedOutCommitAsync(
         IProjectVersionControlTransaction service,
         string branchName,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!await service.CanCreateBranchAsync(branchName, cancellationToken))
         {
@@ -182,7 +171,9 @@ internal partial class VersionControlCoordinator
             PublishNotification(() =>
                 _notifications.ShowWarning(
                     Strings.VersionControl,
-                    string.Format(Strings.VersionControl_BranchNameUnavailableFormat, branchName)));
+                    string.Format(Strings.VersionControl_BranchNameUnavailableFormat, branchName)
+                )
+            );
             return false;
         }
 
@@ -205,11 +196,7 @@ internal partial class VersionControlCoordinator
         }
         catch (Exception ex)
         {
-            return HandleCycleFailure(
-                ex,
-                recoveryFailure: null,
-                $"branch '{branchName}'",
-                cancellationToken);
+            return HandleCycleFailure(ex, recoveryFailure: null, $"branch '{branchName}'", cancellationToken);
         }
     }
 }

@@ -82,10 +82,12 @@ public class GraphicsContextFactory
 
         string? value = Environment.GetEnvironmentVariable(VulkanValidationEnvironmentVariable);
         return value is not null
-            && (value.Equals("1", StringComparison.OrdinalIgnoreCase)
+            && (
+                value.Equals("1", StringComparison.OrdinalIgnoreCase)
                 || value.Equals("true", StringComparison.OrdinalIgnoreCase)
                 || value.Equals("yes", StringComparison.OrdinalIgnoreCase)
-                || value.Equals("on", StringComparison.OrdinalIgnoreCase));
+                || value.Equals("on", StringComparison.OrdinalIgnoreCase)
+            );
     }
 
     public static IGraphicsContext CreateContext()
@@ -144,7 +146,10 @@ public class GraphicsContextFactory
             }
             catch (Exception e)
             {
-                s_logger.LogWarning(e, "Failed to initialize shared graphics context. Falling back to software rendering.");
+                s_logger.LogWarning(
+                    e,
+                    "Failed to initialize shared graphics context. Falling back to software rendering."
+                );
                 s_failedToInitialize = true;
             }
 
@@ -291,7 +296,8 @@ public class GraphicsContextFactory
             SharedContext,
             s_vulkanInstance,
             s_selectedPhysicalDevice,
-            s_failedToInitialize);
+            s_failedToInitialize
+        );
         SharedContext = replacement.SharedContext;
         s_vulkanInstance = replacement.VulkanInstance;
         s_selectedPhysicalDevice = replacement.PhysicalDevice;
@@ -307,4 +313,5 @@ internal readonly record struct InstalledGraphics(
     IGraphicsContext? SharedContext,
     VulkanInstance? VulkanInstance,
     VulkanPhysicalDeviceInfo? PhysicalDevice,
-    bool FailedToInitialize);
+    bool FailedToInitialize
+);

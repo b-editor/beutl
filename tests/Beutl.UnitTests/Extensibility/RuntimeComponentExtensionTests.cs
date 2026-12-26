@@ -12,7 +12,9 @@ public sealed class RuntimeComponentExtensionTests
     public void The_software_is_registered_for_as_long_as_the_extension_is_loaded()
     {
         string home = Path.Combine(Path.GetTempPath(), "beutl-component-extension");
-        using var components = new RuntimeComponentManager(home, () => throw new AssertionException("Nothing is to be downloaded."));
+        using var components = new RuntimeComponentManager(home, () =>
+            throw new AssertionException("Nothing is to be downloaded.")
+        );
         using var services = new EditorServiceRegistry().Add(() => components);
         var context = new ExtensionContext(services);
         var extension = new ToolExtension(home);

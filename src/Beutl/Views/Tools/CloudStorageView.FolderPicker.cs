@@ -15,7 +15,10 @@ namespace Beutl.Views.Tools;
 
 public sealed partial class CloudStorageView
 {
-    private async Task<StorageDestination?> PickStorageFolderAsync(CloudStorageViewModel vm, StorageActionContext context)
+    private async Task<StorageDestination?> PickStorageFolderAsync(
+        CloudStorageViewModel vm,
+        StorageActionContext context
+    )
     {
         using var picker = new StorageFolderPicker(this, vm, context);
         return await picker.ShowAsync();
@@ -36,7 +39,12 @@ public sealed partial class CloudStorageView
         private readonly ProgressBar _progress = new() { Height = 2, IsIndeterminate = true };
         private readonly Button _home = new() { Content = Strings.Home };
         private readonly Button _up = new() { Content = Strings.CloudStorageUp };
-        private readonly Button _retry = new() { Name = "StorageFolderRetry", Content = Strings.CloudStorageRetryLoadMore, IsVisible = false };
+        private readonly Button _retry = new()
+        {
+            Name = "StorageFolderRetry",
+            Content = Strings.CloudStorageRetryLoadMore,
+            IsVisible = false,
+        };
         private readonly ListBox _list;
         private readonly FAContentDialog _dialog;
         private string? _target;
@@ -57,12 +65,15 @@ public sealed partial class CloudStorageView
             {
                 ItemsSource = _choices,
                 Height = Math.Clamp((TopLevel.GetTopLevel(owner)?.Bounds.Height ?? 580) - 300, 160, 280),
-                ItemTemplate = new FuncDataTemplate<StorageEntryResponse>((folder, _) => new TextBlock
-                {
-                    Text = folder?.Name,
-                    Margin = new Thickness(4),
-                    Opacity = folder?.Id == _movingFolder ? 0.4 : 1,
-                }),
+                ItemTemplate = new FuncDataTemplate<StorageEntryResponse>(
+                    (folder, _) =>
+                        new TextBlock
+                        {
+                            Text = folder?.Name,
+                            Margin = new Thickness(4),
+                            Opacity = folder?.Id == _movingFolder ? 0.4 : 1,
+                        }
+                ),
             };
             _dialog = new FAContentDialog
             {
@@ -75,8 +86,21 @@ public sealed partial class CloudStorageView
                 {
                     Width = 320,
                     Spacing = 8,
-                    Children = { new TextBlock { Text = Strings.CloudStorageMoveDescription, TextWrapping = TextWrapping.Wrap },
-                        new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _home, _up } }, _location, _progress, _list, _error, _retry },
+                    Children =
+                    {
+                        new TextBlock { Text = Strings.CloudStorageMoveDescription, TextWrapping = TextWrapping.Wrap },
+                        new StackPanel
+                        {
+                            Orientation = Orientation.Horizontal,
+                            Spacing = 4,
+                            Children = { _home, _up },
+                        },
+                        _location,
+                        _progress,
+                        _list,
+                        _error,
+                        _retry,
+                    },
                 },
             };
 
@@ -84,12 +108,17 @@ public sealed partial class CloudStorageView
             _up.Click += async (_, _) => await LoadAsync(_parent);
             _retry.Click += async (_, _) => await LoadAsync(_failedLoad.Destination, _failedLoad.Append);
             _list.DoubleTapped += async (_, _) => await OpenSelectedAsync();
-            _list.AddHandler(KeyDownEvent, async (_, args) =>
-            {
-                if (args.Key != Key.Enter) return;
-                args.Handled = true;
-                await OpenSelectedAsync();
-            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            _list.AddHandler(
+                KeyDownEvent,
+                async (_, args) =>
+                {
+                    if (args.Key != Key.Enter)
+                        return;
+                    args.Handled = true;
+                    await OpenSelectedAsync();
+                },
+                Avalonia.Interactivity.RoutingStrategies.Tunnel
+            );
             _list.TemplateApplied += (_, _) =>
             {
                 if (_list.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is { } scroll)
@@ -104,7 +133,9 @@ public sealed partial class CloudStorageView
             var result = await shown;
             _cancellation.Cancel();
             await initial;
-            return result == FAContentDialogResult.Primary && _vm.IsActionCurrent(_context) ? new StorageDestination(_target) : null;
+            return result == FAContentDialogResult.Primary && _vm.IsActionCurrent(_context)
+                ? new StorageDestination(_target)
+                : null;
         }
 
         public void Dispose() => _cancellation.Dispose();
@@ -113,12 +144,16 @@ public sealed partial class CloudStorageView
         {
             _target = response.ParentId;
             _parent = response.Path.LastOrDefault()?.ParentId;
-            _location.Text = string.Join(" / ", new[] { Strings.CloudStorage }.Concat(response.Path.Select(x => x.Name)));
+            _location.Text = string.Join(
+                " / ",
+                new[] { Strings.CloudStorage }.Concat(response.Path.Select(x => x.Name))
+            );
         }
 
         private async Task LoadAsync(string? destination, bool append = false)
         {
-            if (_loading || _cancellation.IsCancellationRequested) return;
+            if (_loading || _cancellation.IsCancellationRequested)
+                return;
             _loading = true;
             int version = append ? _generation : ++_generation;
             _progress.IsVisible = true;
@@ -136,7 +171,8 @@ public sealed partial class CloudStorageView
             {
                 string? cursor = append ? _nextCursor : null;
                 var response = await _vm.GetFolderChoicesAsync(_context, destination, cursor, _cancellation.Token);
-                if (response == null || _cancellation.IsCancellationRequested || version != _generation) return;
+                if (response == null || _cancellation.IsCancellationRequested || version != _generation)
+                    return;
                 if (append && response.ParentId != destination)
                 {
                     // The old cursor and children belong to a different folder. Restart
@@ -149,14 +185,20 @@ public sealed partial class CloudStorageView
                     _dialog.IsPrimaryButtonEnabled = false;
                     SetLocation(response);
                     response = await _vm.GetFolderChoicesAsync(_context, destination, null, _cancellation.Token);
-                    if (response == null || _cancellation.IsCancellationRequested || version != _generation) return;
+                    if (response == null || _cancellation.IsCancellationRequested || version != _generation)
+                        return;
                 }
                 SetLocation(response);
                 foreach (var folder in response.Entries.Where(x => x.Kind == "folder"))
-                    if (_choices.All(x => x.Id != folder.Id)) _choices.Add(folder);
+                    if (_choices.All(x => x.Id != folder.Id))
+                        _choices.Add(folder);
                 _nextCursor = response.NextCursor != cursor ? response.NextCursor : null;
-                _dialog.IsPrimaryButtonEnabled = _target != _context.FolderId
-                    && (_movingFolder == null || _target != _movingFolder && response.Path.All(x => x.Id != _movingFolder));
+                _dialog.IsPrimaryButtonEnabled =
+                    _target != _context.FolderId
+                    && (
+                        _movingFolder == null
+                        || _target != _movingFolder && response.Path.All(x => x.Id != _movingFolder)
+                    );
             }
             catch (OperationCanceledException) { }
             catch (Exception)
@@ -187,8 +229,13 @@ public sealed partial class CloudStorageView
         // The next page loads once the list is scrolled within half a screen of its end.
         private async Task OnScrollChangedAsync(ScrollViewer scroll)
         {
-            if (!_loading && !_retry.IsVisible && _nextCursor != null && scroll.Viewport.Height > 0
-                && scroll.Extent.Height - scroll.Viewport.Height - scroll.Offset.Y < scroll.Viewport.Height / 2)
+            if (
+                !_loading
+                && !_retry.IsVisible
+                && _nextCursor != null
+                && scroll.Viewport.Height > 0
+                && scroll.Extent.Height - scroll.Viewport.Height - scroll.Offset.Y < scroll.Viewport.Height / 2
+            )
                 await LoadAsync(_target, append: true);
         }
     }

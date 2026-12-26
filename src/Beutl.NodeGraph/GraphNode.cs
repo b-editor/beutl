@@ -31,7 +31,8 @@ public abstract partial class GraphNode : EngineObject
         _nestedInputPorts.Attached += port =>
         {
             OnItemAttached(port);
-            if (!_nestedPortManager.IsSynchronizing) _nestedPortManager.Bind(port);
+            if (!_nestedPortManager.IsSynchronizing)
+                _nestedPortManager.Bind(port);
         };
         _nestedInputPorts.Detached += port =>
         {
@@ -40,7 +41,8 @@ public abstract partial class GraphNode : EngineObject
         };
         _nestedInputPorts.CollectionChanged += (_, _) =>
         {
-            if (!_nestedPortManager.IsSynchronizing) NotifyNestedInputPortsChanged();
+            if (!_nestedPortManager.IsSynchronizing)
+                NotifyNestedInputPortsChanged();
         };
     }
 
@@ -76,15 +78,17 @@ public abstract partial class GraphNode : EngineObject
 
     /// <summary>The dimensions chosen for this instance in the graph editor.</summary>
     [SuppressResourceClassGeneration]
-    public IProperty<NodeEditorSize> EditorSize { get; } = new ValueOnlyProperty<NodeEditorSize>(default)
-    {
-        AffectsRender = false,
-        Coerce = static (_, size) => size.Constrain()
-    };
+    public IProperty<NodeEditorSize> EditorSize { get; } =
+        new ValueOnlyProperty<NodeEditorSize>(default)
+        {
+            AffectsRender = false,
+            Coerce = static (_, size) => size.Constrain(),
+        };
 
     [NotAutoSerialized]
     [SuppressResourceClassGeneration]
-    public IProperty<(double X, double Y)> Position { get; } = new ValueOnlyProperty<(double X, double Y)>((0, 0)) { AffectsRender = false };
+    public IProperty<(double X, double Y)> Position { get; } =
+        new ValueOnlyProperty<(double X, double Y)>((0, 0)) { AffectsRender = false };
 
     [NotAutoSerialized]
     [SuppressResourceClassGeneration]
@@ -115,8 +119,11 @@ public abstract partial class GraphNode : EngineObject
     internal IInputPort[] GetConnectedInputs()
     {
         _nestedPortManager.EnsureSynchronized();
-        return _connectedInputs ??= Items.Concat<INodeMember>(_nestedInputPorts)
-            .OfType<IInputPort>().Where(p => !p.Connection.Value.IsNull).ToArray();
+        return _connectedInputs ??= Items
+            .Concat<INodeMember>(_nestedInputPorts)
+            .OfType<IInputPort>()
+            .Where(p => !p.Connection.Value.IsNull)
+            .ToArray();
     }
 
     // Check binding and ancestor overrides without consulting other connections. Alias indexing
@@ -124,27 +131,41 @@ public abstract partial class GraphNode : EngineObject
     internal bool IsInputTargetAvailable(IInputPort input)
     {
         _nestedPortManager.EnsureSynchronized();
-        if (input is INestedInputPort nestedInput
-            && (nestedInput.Property == null || _nestedPortManager.HasOverridingAncestor(nestedInput))) return false;
+        if (
+            input is INestedInputPort nestedInput
+            && (nestedInput.Property == null || _nestedPortManager.HasOverridingAncestor(nestedInput))
+        )
+            return false;
         return input.Property?.GetEngineProperty() is null or IExpressionProperty;
     }
 
     /// <summary>Object inputs and their descendant inputs cannot both supply a value.</summary>
     public bool CanConnectInput(IInputPort input)
     {
-        if (!IsInputTargetAvailable(input)) return false;
+        if (!IsInputTargetAvailable(input))
+            return false;
         IProperty? property = input.Property?.GetEngineProperty();
-        if (property != null && this.FindHierarchicalParent<GraphModel>() is { } graph
-            && graph.HasAliasedInput(input, property)) return false;
+        if (
+            property != null
+            && this.FindHierarchicalParent<GraphModel>() is { } graph
+            && graph.HasAliasedInput(input, property)
+        )
+            return false;
         foreach (IInputPort other in GetConnectedInputs())
         {
-            if (other == input) continue;
+            if (other == input)
+                continue;
             // Distinct paths can still drive the same expression when objects are shared.
-            if (property != null && ReferenceEquals(other.Property?.GetEngineProperty(), property)
-                && IsInputTargetAvailable(other)) return false;
+            if (
+                property != null
+                && ReferenceEquals(other.Property?.GetEngineProperty(), property)
+                && IsInputTargetAvailable(other)
+            )
+                return false;
             if (input is INestedInputPort nested)
             {
-                if (ConflictsWithNestedInput(nested, other)) return false;
+                if (ConflictsWithNestedInput(nested, other))
+                    return false;
             }
             else if (other is INestedInputPort descendant && descendant.RootMember.Id == input.Id.Value)
             {
@@ -159,9 +180,12 @@ public abstract partial class GraphNode : EngineObject
     private static bool ConflictsWithNestedInput(INestedInputPort nested, IInputPort other)
     {
         return other.Id.Value == nested.RootMember.Id
-               || other is INestedInputPort child && child.RootMember.Id == nested.RootMember.Id
-               && (IsPathPrefix(child.PropertyPath, nested.PropertyPath)
-                   || IsPathPrefix(nested.PropertyPath, child.PropertyPath));
+            || other is INestedInputPort child
+                && child.RootMember.Id == nested.RootMember.Id
+                && (
+                    IsPathPrefix(child.PropertyPath, nested.PropertyPath)
+                    || IsPathPrefix(nested.PropertyPath, child.PropertyPath)
+                );
     }
 
     // Re-adds the ports a node creates at run time from their serialized "Items".
@@ -181,18 +205,21 @@ public abstract partial class GraphNode : EngineObject
                 // retained node keeps its Id and object, so update it in place rather than append
                 // a second port with the same Id.
                 INodeMember incoming = port;
-                INodeMember? existing = Items.OfType<INodeMember>().FirstOrDefault(item =>
-                    item.Id.Value == incoming.Id.Value
-                    && item is TPort
-                    && item.GetType() == incoming.GetType());
+                INodeMember? existing = Items
+                    .OfType<INodeMember>()
+                    .FirstOrDefault(item =>
+                        item.Id.Value == incoming.Id.Value && item is TPort && item.GetType() == incoming.GetType()
+                    );
                 if (existing is null)
                 {
                     Items.Add(port);
                 }
-                else if (itemJson.TryGetPropertyValue(nameof(INodeMember.Name), out JsonNode? nameNode)
+                else if (
+                    itemJson.TryGetPropertyValue(nameof(INodeMember.Name), out JsonNode? nameNode)
                     && nameNode is JsonValue nameValue
                     && nameValue.TryGetValue(out string? savedName)
-                    && !string.Equals(existing.Name.Value, savedName, StringComparison.Ordinal))
+                    && !string.Equals(existing.Name.Value, savedName, StringComparison.Ordinal)
+                )
                 {
                     CoreSerializer.PopulateFromJsonObject((ICoreSerializable)existing, itemJson);
                 }
@@ -200,15 +227,16 @@ public abstract partial class GraphNode : EngineObject
         }
     }
 
-    internal static bool IsPathPrefix(IReadOnlyList<string> prefix, IReadOnlyList<string> path)
-        => prefix.Count <= path.Count && prefix.SequenceEqual(path.Take(prefix.Count));
+    internal static bool IsPathPrefix(IReadOnlyList<string> prefix, IReadOnlyList<string> path) =>
+        prefix.Count <= path.Count && prefix.SequenceEqual(path.Take(prefix.Count));
 
     public event EventHandler? TopologyChanged;
 
     protected void RaiseTopologyChanged()
     {
         _connectedInputs = null;
-        if (!_nestedPortManager.IsSynchronizing) TopologyChanged?.Invoke(this, EventArgs.Empty);
+        if (!_nestedPortManager.IsSynchronizing)
+            TopologyChanged?.Invoke(this, EventArgs.Empty);
     }
 
     protected InputPort<T> AddInput<T>(EngineObject obj, IProperty<T> property)
@@ -254,11 +282,18 @@ public abstract partial class GraphNode : EngineObject
         return port;
     }
 
-    protected NodeMonitor<T> AddMonitor<T>(string name,
+    protected NodeMonitor<T> AddMonitor<T>(
+        string name,
         NodeMonitorContentKind contentKind = NodeMonitorContentKind.Text,
-        DisplayAttribute? display = null)
+        DisplayAttribute? display = null
+    )
     {
-        var monitor = new NodeMonitor<T>() { Name = { Value = name }, Display = { Value = display }, ContentKind = contentKind };
+        var monitor = new NodeMonitor<T>()
+        {
+            Name = { Value = name },
+            Display = { Value = display },
+            ContentKind = contentKind,
+        };
         Items.Add(monitor);
         return monitor;
     }
@@ -341,8 +376,7 @@ public abstract partial class GraphNode : EngineObject
     public override void Deserialize(ICoreSerializationContext context)
     {
         base.Deserialize(context);
-        if (context.GetValue<string>(nameof(Position)) is { } posStr
-            && TryParsePosition(posStr, out var position))
+        if (context.GetValue<string>(nameof(Position)) is { } posStr && TryParsePosition(posStr, out var position))
         {
             Position.Value = position;
         }
@@ -358,10 +392,12 @@ public abstract partial class GraphNode : EngineObject
         {
             foreach (JsonNode? item in itemsArray)
             {
-                if (item is JsonObject itemObj
+                if (
+                    item is JsonObject itemObj
                     && itemObj.TryGetPropertyValue("Name", out var nameNode)
                     && nameNode is JsonValue nameValue
-                    && nameValue.TryGetValue(out string? itemName))
+                    && nameValue.TryGetValue(out string? itemName)
+                )
                 {
                     INodeMember? nodeMember = Items.FirstOrDefault(x => x.Name.Value == itemName);
                     if (nodeMember is ICoreSerializable serializable)
@@ -381,9 +417,13 @@ public abstract partial class GraphNode : EngineObject
     {
         _nestedPortManager.EnsureSynchronized(force: true);
         base.Serialize(context);
-        context.SetValue(nameof(Position), string.Create(CultureInfo.InvariantCulture, $"{Position.Value.X:R},{Position.Value.Y:R}"));
+        context.SetValue(
+            nameof(Position),
+            string.Create(CultureInfo.InvariantCulture, $"{Position.Value.X:R},{Position.Value.Y:R}")
+        );
         // A fallback with saved ports writes them back as they were read.
-        if (this is FallbackGraphNode { Json: not null }) return;
+        if (this is FallbackGraphNode { Json: not null })
+            return;
 
         context.SetValue(nameof(Items), Items);
         if (_nestedInputPorts.Count > 0)
@@ -397,11 +437,16 @@ public abstract partial class GraphNode : EngineObject
         int separator = span.IndexOf(',');
         // Older invariant-culture saves use the same two-field format. A comma-decimal save
         // can have more fields, but its original coordinates cannot be inferred reliably.
-        if (separator < 0 || span[(separator + 1)..].Contains(',')) return false;
+        if (separator < 0 || span[(separator + 1)..].Contains(','))
+            return false;
 
-        if (!double.TryParse(span[..separator], NumberStyles.Float, CultureInfo.InvariantCulture, out double x)
+        if (
+            !double.TryParse(span[..separator], NumberStyles.Float, CultureInfo.InvariantCulture, out double x)
             || !double.TryParse(span[(separator + 1)..], NumberStyles.Float, CultureInfo.InvariantCulture, out double y)
-            || !double.IsFinite(x) || !double.IsFinite(y)) return false;
+            || !double.IsFinite(x)
+            || !double.IsFinite(y)
+        )
+            return false;
 
         position = (x, y);
         return true;
@@ -414,20 +459,12 @@ public abstract partial class GraphNode : EngineObject
         public INodeMember[] Members { get; internal set; } = [];
         public Dictionary<INodeMember, int> ItemIndexMap { get; set; } = new();
 
-        public virtual void Initialize(GraphCompositionContext context)
-        {
-        }
+        public virtual void Initialize(GraphCompositionContext context) { }
 
-        public virtual void Uninitialize()
-        {
-        }
+        public virtual void Uninitialize() { }
 
-        public virtual void BindNodePortValues()
-        {
-        }
+        public virtual void BindNodePortValues() { }
 
-        public virtual void Update(GraphCompositionContext context)
-        {
-        }
+        public virtual void Update(GraphCompositionContext context) { }
     }
 }

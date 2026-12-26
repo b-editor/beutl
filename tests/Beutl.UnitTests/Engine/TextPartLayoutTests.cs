@@ -24,10 +24,20 @@ public class TextPartLayoutTests
         using var text = Create("A<b>B</b>, \u00A0C").ToResource(s_context);
 
         Assert.That(text.GetTextPartLayout().Counts, Is.EqualTo(new TextPartCounts(4, 2, 1)));
-        Assert.That(GetGlyphs(text), Is.EqualTo(new TextPartIndices[]
-        {
-            new(0, 0, 0), new(1, 0, 0), new(2, 0, 0), new(-1, -1, 0), new(-1, -1, 0), new(3, 1, 0),
-        }));
+        Assert.That(
+            GetGlyphs(text),
+            Is.EqualTo(
+                new TextPartIndices[]
+                {
+                    new(0, 0, 0),
+                    new(1, 0, 0),
+                    new(2, 0, 0),
+                    new(-1, -1, 0),
+                    new(-1, -1, 0),
+                    new(3, 1, 0),
+                }
+            )
+        );
     }
 
     [Test]
@@ -36,10 +46,10 @@ public class TextPartLayoutTests
         using var text = Create("日本語。").ToResource(s_context);
 
         Assert.That(text.GetTextPartLayout().Counts, Is.EqualTo(new TextPartCounts(4, 1, 1)));
-        Assert.That(GetGlyphs(text), Is.EqualTo(new TextPartIndices[]
-        {
-            new(0, 0, 0), new(1, 0, 0), new(2, 0, 0), new(3, 0, 0),
-        }));
+        Assert.That(
+            GetGlyphs(text),
+            Is.EqualTo(new TextPartIndices[] { new(0, 0, 0), new(1, 0, 0), new(2, 0, 0), new(3, 0, 0) })
+        );
     }
 
     [Test]
@@ -60,7 +70,10 @@ public class TextPartLayoutTests
         var lines = text.GetTextElements().Lines.GetEnumerator();
         Assert.That(lines.MoveNext(), Is.True);
 
-        Assert.That(lines.Current[0].GetGlyphParts().ToArray().Select(glyph => glyph.Cluster), Is.EqualTo(new[] { 0, 3 }));
+        Assert.That(
+            lines.Current[0].GetGlyphParts().ToArray().Select(glyph => glyph.Cluster),
+            Is.EqualTo(new[] { 0, 3 })
+        );
         Assert.That(GetGlyphs(text), Is.EqualTo(new TextPartIndices[] { new(0, 0, 0), new(1, 0, 0) }));
     }
 
@@ -77,15 +90,24 @@ public class TextPartLayoutTests
     public void RtlFallbackGlyphsRetainLogicalOffsets()
     {
         var (families, emoji) = TestFonts.Manager.GetFallbackFamilies();
-        TestFonts.Manager.SetFallbackFonts([TypefaceProvider.Typeface().FontFamily], new FontFamily("Noto Color Emoji"));
+        TestFonts.Manager.SetFallbackFonts(
+            [TypefaceProvider.Typeface().FontFamily],
+            new FontFamily("Noto Color Emoji")
+        );
         try
         {
             using var text = Create("א😀😁").ToResource(s_context);
             var lines = text.GetTextElements().Lines.GetEnumerator();
             Assert.That(lines.MoveNext(), Is.True);
 
-            Assert.That(lines.Current[0].GetGlyphParts().ToArray().Select(glyph => glyph.Cluster), Is.EqualTo(new[] { 3, 1, 0 }));
-            Assert.That(GetGlyphs(text), Is.EqualTo(new TextPartIndices[] { new(2, 0, 0), new(1, 0, 0), new(0, 0, 0) }));
+            Assert.That(
+                lines.Current[0].GetGlyphParts().ToArray().Select(glyph => glyph.Cluster),
+                Is.EqualTo(new[] { 3, 1, 0 })
+            );
+            Assert.That(
+                GetGlyphs(text),
+                Is.EqualTo(new TextPartIndices[] { new(2, 0, 0), new(1, 0, 0), new(0, 0, 0) })
+            );
         }
         finally
         {
@@ -104,10 +126,10 @@ public class TextPartLayoutTests
 
         Assert.That(layout.Counts, Is.EqualTo(new TextPartCounts(5, 2, 4)));
         Assert.That(columns[0].Runs.Select(run => run.Text.Text.Start), Is.EqualTo(new[] { 0, 1, 3 }));
-        Assert.That(layout.Runs.Take(columns[0].Runs.Count).SelectMany(run => run.Glyphs), Is.EqualTo(new TextPartIndices[]
-        {
-            new(0, 0, 0), new(1, 0, 0), new(2, 0, 0), new(3, 0, 0),
-        }));
+        Assert.That(
+            layout.Runs.Take(columns[0].Runs.Count).SelectMany(run => run.Glyphs),
+            Is.EqualTo(new TextPartIndices[] { new(0, 0, 0), new(1, 0, 0), new(2, 0, 0), new(3, 0, 0) })
+        );
         Assert.That(layout.Runs[^1].Glyphs, Is.EqualTo(new[] { new TextPartIndices(4, 1, 2) }));
     }
 
@@ -138,14 +160,15 @@ public class TextPartLayoutTests
         Assert.That(vertical.WritingMode, Is.EqualTo(WritingMode.VerticalRl));
     }
 
-    private static TextPartIndices[] GetGlyphs(TextBlock.Resource text)
-        => text.GetTextPartLayout().Runs.SelectMany(run => run.Glyphs).ToArray();
+    private static TextPartIndices[] GetGlyphs(TextBlock.Resource text) =>
+        text.GetTextPartLayout().Runs.SelectMany(run => run.Glyphs).ToArray();
 
-    private static TextBlock Create(string content) => new()
-    {
-        Text = { Value = content },
-        FontFamily = { Value = TypefaceProvider.Typeface().FontFamily },
-        Size = { Value = 40 },
-        SplitByCharacters = { Value = true },
-    };
+    private static TextBlock Create(string content) =>
+        new()
+        {
+            Text = { Value = content },
+            FontFamily = { Value = TypefaceProvider.Typeface().FontFamily },
+            Size = { Value = 40 },
+            SplitByCharacters = { Value = true },
+        };
 }

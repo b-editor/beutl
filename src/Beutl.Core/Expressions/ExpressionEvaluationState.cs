@@ -16,13 +16,20 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
 
     // A property already being evaluated in the context is in a cycle, so it gives its default value.
     public bool TryEvaluate<TProperty>(
-        TProperty property, EvaluationContext context, CoreObject? owner, string? name,
-        ref PropertyLookup? lookup, Func<TProperty, T, T> coerce, out T value)
+        TProperty property,
+        EvaluationContext context,
+        CoreObject? owner,
+        string? name,
+        ref PropertyLookup? lookup,
+        Func<TProperty, T, T> coerce,
+        out T value
+    )
         where TProperty : class, IProperty<T>
     {
         lookup ??= new PropertyLookup(
             (owner as IHierarchical)?.FindHierarchicalRoot() as ICoreObject ?? BeutlApplication.Current,
-            owner as IHierarchical);
+            owner as IHierarchical
+        );
 
         ExpressionContext expressionContext;
         if (context is ExpressionContext ec)
@@ -39,7 +46,7 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
         {
             expressionContext = new ExpressionContext(context.Time, property, lookup)
             {
-                PreviewTimeRange = context.PreviewTimeRange
+                PreviewTimeRange = context.PreviewTimeRange,
             };
         }
 
@@ -85,9 +92,14 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
         Volatile.Write(ref _error, exception.Message);
         if (Interlocked.Exchange(ref _reported, 1) == 0)
         {
-            Log.CreateLogger("PropertyExpression").LogWarning(exception,
-                "Expression for {OwnerType} ({OwnerId}).{PropertyName} failed; using the animation or current value.",
-                owner?.GetType().Name, owner?.Id.Value, propertyName);
+            Log.CreateLogger("PropertyExpression")
+                .LogWarning(
+                    exception,
+                    "Expression for {OwnerType} ({OwnerId}).{PropertyName} failed; using the animation or current value.",
+                    owner?.GetType().Name,
+                    owner?.Id.Value,
+                    propertyName
+                );
         }
     }
 }

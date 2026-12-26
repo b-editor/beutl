@@ -12,16 +12,23 @@ public sealed class ExtensionsPageViewModel : IToolWindowContext
     private Lazy<DiscoverPageViewModel>? _discover;
     private Lazy<LibraryPageViewModel>? _library;
 
-    public ExtensionsPageViewModel(BeutlApiApplication clients, EditorService editorService, ProjectService projectService)
+    public ExtensionsPageViewModel(
+        BeutlApiApplication clients,
+        EditorService editorService,
+        ProjectService projectService
+    )
     {
-        clients.AuthenticatedUser.Subscribe(user =>
+        clients
+            .AuthenticatedUser.Subscribe(user =>
             {
                 _authDisposables.Clear();
-                _discover = new(() => new DiscoverPageViewModel(clients, editorService, projectService)
-                    .DisposeWith(_authDisposables));
+                _discover = new(() =>
+                    new DiscoverPageViewModel(clients, editorService, projectService).DisposeWith(_authDisposables)
+                );
 
-                _library = new(() => new LibraryPageViewModel(user, clients, editorService, projectService)
-                    .DisposeWith(_authDisposables));
+                _library = new(() =>
+                    new LibraryPageViewModel(user, clients, editorService, projectService).DisposeWith(_authDisposables)
+                );
             })
             .DisposeWith(_disposables);
     }

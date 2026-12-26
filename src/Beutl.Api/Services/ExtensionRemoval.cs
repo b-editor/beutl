@@ -14,9 +14,7 @@ internal sealed class ExtensionRemoval
     /// Creates a removal ticket after the extensions have been synchronously retired from the
     /// registry's public view.
     /// </summary>
-    public ExtensionRemoval(
-        IReadOnlyList<Extension> extensions,
-        IReadOnlyList<Task>? providerLeaseDrains = null)
+    public ExtensionRemoval(IReadOnlyList<Extension> extensions, IReadOnlyList<Task>? providerLeaseDrains = null)
     {
         ArgumentNullException.ThrowIfNull(extensions);
         Extension[] snapshot = extensions.ToArray();
@@ -42,24 +40,18 @@ internal sealed class ExtensionRemoval
 /// Reports that registry observers failed after an extension batch was synchronously removed.
 /// The attached ticket must still be drained before the package can be unloaded.
 /// </summary>
-internal sealed class ExtensionRemovalNotificationException(
-    ExtensionRemoval removal,
-    Exception innerException)
+internal sealed class ExtensionRemovalNotificationException(ExtensionRemoval removal, Exception innerException)
     : Exception("An extension removal observer failed.", innerException)
 {
-    public ExtensionRemoval Removal { get; } = removal
-        ?? throw new ArgumentNullException(nameof(removal));
+    public ExtensionRemoval Removal { get; } = removal ?? throw new ArgumentNullException(nameof(removal));
 }
 
 /// <summary>
 /// Reports that registry observers rejected an extension batch after it was published and then
 /// synchronously retired. The attached ticket must drain before the package code can unload.
 /// </summary>
-internal sealed class ExtensionRegistrationNotificationException(
-    ExtensionRemoval removal,
-    Exception innerException)
+internal sealed class ExtensionRegistrationNotificationException(ExtensionRemoval removal, Exception innerException)
     : Exception("An extension registration observer failed.", innerException)
 {
-    public ExtensionRemoval Removal { get; } = removal
-        ?? throw new ArgumentNullException(nameof(removal));
+    public ExtensionRemoval Removal { get; } = removal ?? throw new ArgumentNullException(nameof(removal));
 }

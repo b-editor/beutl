@@ -16,16 +16,31 @@ public sealed class ScriptEditorExtension : PropertyEditorExtension
         registry.Register<string?, ScriptEditorViewModel>(
             p => new ScriptEditorViewModel(p),
             _ => new ScriptEditor(),
-            new PropertyEditorOptions { Match = IsScriptProperty });
+            new PropertyEditorOptions { Match = IsScriptProperty }
+        );
     }
 
     private static bool IsScriptProperty(IPropertyAdapter p)
     {
         IProperty? engineProperty = p.GetEngineProperty();
         return p.PropertyType == typeof(string)
-            && ((p.ImplementedType == typeof(GLSLScriptEffect) && engineProperty?.Name == nameof(GLSLScriptEffect.FragmentShader))
-            || (p.ImplementedType == typeof(SKSLScriptEffect) && engineProperty?.Name == nameof(SKSLScriptEffect.Script))
-            || (p.ImplementedType == typeof(CSharpScriptEffect) && engineProperty?.Name == nameof(CSharpScriptEffect.Script))
-            || (p.ImplementedType == typeof(CSharpScriptDrawable) && engineProperty?.Name == nameof(CSharpScriptDrawable.Script)));
+            && (
+                (
+                    p.ImplementedType == typeof(GLSLScriptEffect)
+                    && engineProperty?.Name == nameof(GLSLScriptEffect.FragmentShader)
+                )
+                || (
+                    p.ImplementedType == typeof(SKSLScriptEffect)
+                    && engineProperty?.Name == nameof(SKSLScriptEffect.Script)
+                )
+                || (
+                    p.ImplementedType == typeof(CSharpScriptEffect)
+                    && engineProperty?.Name == nameof(CSharpScriptEffect.Script)
+                )
+                || (
+                    p.ImplementedType == typeof(CSharpScriptDrawable)
+                    && engineProperty?.Name == nameof(CSharpScriptDrawable.Script)
+                )
+            );
     }
 }

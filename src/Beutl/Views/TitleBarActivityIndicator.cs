@@ -81,7 +81,9 @@ public sealed partial class TitleBarActivityIndicator : Control
         _pulseTrace.Opacity = 0;
         _pulseTrace.Bind(
             FluentIcon.ForegroundProperty,
-            this.GetObservable(AccentLineProperty).CombineLatest(this.GetObservable(AccentProperty), (line, fill) => line ?? fill));
+            this.GetObservable(AccentLineProperty)
+                .CombineLatest(this.GetObservable(AccentProperty), (line, fill) => line ?? fill)
+        );
 
         LogicalChildren.Add(_pulse);
         VisualChildren.Add(_pulse);
@@ -187,11 +189,13 @@ public sealed partial class TitleBarActivityIndicator : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ActivitiesProperty
+        if (
+            change.Property == ActivitiesProperty
             || change.Property == OutputProgressProperty
             || change.Property == UpdateProgressProperty
             || change.Property == IsUpdateInstallingProperty
-            || change.Property == InstallProgressProperty)
+            || change.Property == InstallProgressProperty
+        )
         {
             // The hand-over happens on the next frame, which knows the time.
             RequestFrame();
@@ -208,9 +212,7 @@ public sealed partial class TitleBarActivityIndicator : Control
     {
         _pulse.Measure(availableSize);
         _pulseTrace.Measure(availableSize);
-        return new Size(
-            Math.Max(BoxSize, _pulse.DesiredSize.Width),
-            Math.Max(BoxSize, _pulse.DesiredSize.Height));
+        return new Size(Math.Max(BoxSize, _pulse.DesiredSize.Width), Math.Max(BoxSize, _pulse.DesiredSize.Height));
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -230,7 +232,8 @@ public sealed partial class TitleBarActivityIndicator : Control
         double fade = FadeProgress;
         var origin = Matrix.CreateTranslation(
             Math.Round((Bounds.Width - BoxSize) / 2),
-            Math.Round((Bounds.Height - BoxSize) / 2));
+            Math.Round((Bounds.Height - BoxSize) / 2)
+        );
         using (context.PushTransform(origin))
         {
             if (_fading is { } fading)
@@ -308,7 +311,8 @@ public sealed partial class TitleBarActivityIndicator : Control
                 new ImmutableGradientStop(1, Color.FromArgb(0, 255, 255, 255)),
             ],
             startPoint: new RelativePoint(head - TraceTail, 0, RelativeUnit.Absolute),
-            endPoint: new RelativePoint(head + TraceEdge, 0, RelativeUnit.Absolute));
+            endPoint: new RelativePoint(head + TraceEdge, 0, RelativeUnit.Absolute)
+        );
     }
 
     private void RequestFrame()
@@ -332,7 +336,13 @@ public sealed partial class TitleBarActivityIndicator : Control
             RequestFrame();
     }
 
-    private void DrawActivity(DrawingContext context, TitleBarActivities kind, double opacity, IBrush foreground, IBrush accent)
+    private void DrawActivity(
+        DrawingContext context,
+        TitleBarActivities kind,
+        double opacity,
+        IBrush foreground,
+        IBrush accent
+    )
     {
         if (opacity <= 0)
             return;
@@ -362,7 +372,13 @@ public sealed partial class TitleBarActivityIndicator : Control
 
     // The dots that are lit stand for what is exported. The one after them beats, as a long export lights one only now and
     // then.
-    private static void DrawProgressGrid(DrawingContext context, double time, double progress, IBrush foreground, IBrush accent)
+    private static void DrawProgressGrid(
+        DrawingContext context,
+        double time,
+        double progress,
+        IBrush foreground,
+        IBrush accent
+    )
     {
         const double period = 1.6;
 
@@ -432,7 +448,13 @@ public sealed partial class TitleBarActivityIndicator : Control
     // and the glyph turns into a spinning gear while the update installs. The update's glyph is a download arrow, and
     // that of the software that Beutl installs is a package.
     private void DrawDownload(
-        DrawingContext context, IBrush foreground, IBrush accent, double? downloadProgress, bool installing, Geometry glyph)
+        DrawingContext context,
+        IBrush foreground,
+        IBrush accent,
+        double? downloadProgress,
+        bool installing,
+        Geometry glyph
+    )
     {
         const double radius = 7.8;
         var center = new Point(9, 9);
@@ -454,7 +476,14 @@ public sealed partial class TitleBarActivityIndicator : Control
             using (context.PushOpacity(TrackOpacity))
                 context.DrawEllipse(null, _trackPen, center, radius, radius);
 
-            DrawArc(context, center, radius, -Math.PI / 2, (-Math.PI / 2) + (2 * Math.PI * Math.Clamp(progress, 0, 1)), _ringPen);
+            DrawArc(
+                context,
+                center,
+                radius,
+                -Math.PI / 2,
+                (-Math.PI / 2) + (2 * Math.PI * Math.Clamp(progress, 0, 1)),
+                _ringPen
+            );
         }
         else
         {
@@ -505,7 +534,14 @@ public sealed partial class TitleBarActivityIndicator : Control
         using (StreamGeometryContext ctx = geometry.Open())
         {
             ctx.BeginFigure(PointOnCircle(center, radius, from), false);
-            ctx.ArcTo(PointOnCircle(center, radius, to), new Size(radius, radius), 0, sweep > Math.PI, SweepDirection.Clockwise, true);
+            ctx.ArcTo(
+                PointOnCircle(center, radius, to),
+                new Size(radius, radius),
+                0,
+                sweep > Math.PI,
+                SweepDirection.Clockwise,
+                true
+            );
             ctx.EndFigure(false);
         }
 
@@ -582,7 +618,15 @@ public sealed partial class TitleBarActivityIndicator : Control
             for (int tooth = 0; tooth < teeth; tooth++)
             {
                 double angle = tooth * 2 * Math.PI / teeth;
-                foreach ((double radius, double offset) in new[] { (inner, -0.34), (outer, -0.2), (outer, 0.2), (inner, 0.34) })
+                foreach (
+                    (double radius, double offset) in new[]
+                    {
+                        (inner, -0.34),
+                        (outer, -0.2),
+                        (outer, 0.2),
+                        (inner, 0.34),
+                    }
+                )
                 {
                     Point point = PointOnCircle(default, radius, angle + offset);
                     if (first)

@@ -16,7 +16,12 @@ using Bitmap = Beutl.Media.Bitmap;
 namespace Beutl.PreviewStreaming;
 
 // A scene of a loaded project, for a phone to play (#5544).
-internal sealed record RemotePlaybackScene(Scene Scene, string Path, SceneRenderServices Services, UIToneMappingOperator ToneMapping);
+internal sealed record RemotePlaybackScene(
+    Scene Scene,
+    string Path,
+    SceneRenderServices Services,
+    UIToneMappingOperator ToneMapping
+);
 
 // A phone's playback of a project (#5544): its own playhead, independent of the desktop's, and the stream that shows it.
 // The scene is rendered with a renderer of its own on the render thread, as an agent's render_frame does, so the
@@ -43,6 +48,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
     private readonly Task _audioLoop;
     private RemotePlaybackScene _scene;
     private bool _playing;
+
     // The playhead, in time from the scene's start, at _anchorClock.
     private MediaTime _anchor;
     private TimeSpan _anchorClock;
@@ -51,6 +57,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
     private RemotePreviewQuality _quality = RemotePreviewQuality.Full;
     private MobilePreviewServer? _server;
     private bool _disposed;
+
     // Used on the audio loop only; the composer is created and disposed on ComposeThread.
     private SceneComposer? _audioComposer;
     private (Scene Scene, int SampleRate, AudioChannelLayout ChannelLayout, long PlaybackId)? _audioComposerKey;
@@ -60,12 +67,18 @@ internal sealed class RemotePlayback : IAsyncDisposable
     private long _lastAudioEpoch = -1;
     private bool _audioActive;
     private bool _audioFailureLogged;
+
     // Used on the render thread only.
     private SceneRenderer? _renderer;
     private (Scene Scene, PixelSize Size, float Scale) _rendererKey;
 
-    internal RemotePlayback(string projectId, RemotePlaybackScene scene, Action<RemotePlaybackState> changed,
-        Action<RemotePreviewSignal> signal, Action<IRemoteTransport>? acceptDataChannel = null)
+    internal RemotePlayback(
+        string projectId,
+        RemotePlaybackScene scene,
+        Action<RemotePlaybackState> changed,
+        Action<RemotePreviewSignal> signal,
+        Action<IRemoteTransport>? acceptDataChannel = null
+    )
     {
         ProjectId = projectId;
         _scene = scene;
@@ -79,7 +92,14 @@ internal sealed class RemotePlayback : IAsyncDisposable
 
     internal string ProjectId { get; }
 
-    internal Scene Scene { get { lock (_gate) return _scene.Scene; } }
+    internal Scene Scene
+    {
+        get
+        {
+            lock (_gate)
+                return _scene.Scene;
+        }
+    }
 
     // A frame was rendered and published at this time from the scene's start; for tests.
     internal event Action<MediaTime, Bitmap>? FrameRendered;
@@ -88,19 +108,48 @@ internal sealed class RemotePlayback : IAsyncDisposable
     internal event Action<AudioFrameSnapshot>? AudioPublished;
 
     // Whether the audio loop is actively composing audio now; for tests.
-    internal bool IsAudioActive { get { lock (_gate) return _audioActive; } }
+    internal bool IsAudioActive
+    {
+        get
+        {
+            lock (_gate)
+                return _audioActive;
+        }
+    }
 
     // The playback ID the next audio block carries; for tests.
-    internal long PlaybackId { get { lock (_gate) return _playbackId; } }
+    internal long PlaybackId
+    {
+        get
+        {
+            lock (_gate)
+                return _playbackId;
+        }
+    }
 
     // The stream's server once the phone has offered, for tests.
-    internal MobilePreviewServer? Server { get { lock (_gate) return _server; } }
+    internal MobilePreviewServer? Server
+    {
+        get
+        {
+            lock (_gate)
+                return _server;
+        }
+    }
 
-    internal string ScenePath { get { lock (_gate) return _scene.Path; } }
+    internal string ScenePath
+    {
+        get
+        {
+            lock (_gate)
+                return _scene.Path;
+        }
+    }
 
     internal RemotePlaybackState State()
     {
-        lock (_gate) return StateLocked();
+        lock (_gate)
+            return StateLocked();
     }
 
     internal RemotePlaybackState SetScene(RemotePlaybackScene scene)
@@ -153,7 +202,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
         {
             bool paused = _playing;
             PauseLocked();
-            if (paused) _server?.ClearAudio();
+            if (paused)
+                _server?.ClearAudio();
         }
         return Changed();
     }
@@ -185,7 +235,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
             Rational rate = _scene.Scene.GetFrameRate();
             long frame = _anchor.ToFrame(rate, MidpointRounding.ToZero) + frames;
             _anchor = FrameAtOrBefore(MediaTime.FromFrames(Math.Max(0, frame), rate));
-            if (wasPlaying) _server?.ClearAudio();
+            if (wasPlaying)
+                _server?.ClearAudio();
         }
         return Changed();
     }
@@ -194,7 +245,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
     {
         if (!Enum.IsDefined(resolution))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "Unknown resolution.");
-        lock (_gate) _resolution = resolution;
+        lock (_gate)
+            _resolution = resolution;
         return Changed();
     }
 
@@ -204,7 +256,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "Unknown quality.");
         lock (_gate)
         {
-            if (_quality == quality) return;
+            if (_quality == quality)
+                return;
             bool hadAudio = HasAudio(_quality);
             _quality = quality;
             // The server starts again from a key frame at the new settings; a playing stream also renders at its rate.
@@ -213,7 +266,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
             if (hadAudio != HasAudio(quality))
             {
                 _audioEpoch++;
-                if (hadAudio) _server?.ClearAudio();
+                if (hadAudio)
+                    _server?.ClearAudio();
             }
         }
         Changed();
@@ -225,23 +279,28 @@ internal sealed class RemotePlayback : IAsyncDisposable
     internal async Task OfferAsync(RemotePreviewOfferParams offer, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(offer.ConnectionId) || offer.ConnectionId.Length > 64)
-            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The connection ID must have 1 to 64 characters.");
+            throw new RemoteRpcException(
+                RemoteErrorCodes.InvalidParams,
+                "The connection ID must have 1 to 64 characters."
+            );
         if (string.IsNullOrEmpty(offer.Sdp))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The offer has no SDP.");
-        var signal = JsonSerializer.SerializeToElement(new
-        {
-            type = "offer",
-            connectionId = offer.ConnectionId,
-            sdp = offer.Sdp,
-            hdr = offer.Hdr,
-            relayOnly = offer.RelayOnly,
-            iceServers = (offer.IceServers ?? []).Select(server => new
+        var signal = JsonSerializer.SerializeToElement(
+            new
             {
-                urls = server.Urls ?? [],
-                username = server.Username,
-                credential = server.Credential
-            })
-        });
+                type = "offer",
+                connectionId = offer.ConnectionId,
+                sdp = offer.Sdp,
+                hdr = offer.Hdr,
+                relayOnly = offer.RelayOnly,
+                iceServers = (offer.IceServers ?? []).Select(server => new
+                {
+                    urls = server.Urls ?? [],
+                    username = server.Username,
+                    credential = server.Credential,
+                }),
+            }
+        );
         await SignalAsync(signal, start: true, cancellationToken).ConfigureAwait(false);
         Changed();
     }
@@ -250,12 +309,14 @@ internal sealed class RemotePlayback : IAsyncDisposable
     {
         if (string.IsNullOrEmpty(candidate.Candidate))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The candidate is empty.");
-        var signal = JsonSerializer.SerializeToElement(new
-        {
-            type = "candidate",
-            connectionId = candidate.ConnectionId,
-            candidate = new { candidate = candidate.Candidate, sdpMid = candidate.SdpMid ?? "0" }
-        });
+        var signal = JsonSerializer.SerializeToElement(
+            new
+            {
+                type = "candidate",
+                connectionId = candidate.ConnectionId,
+                candidate = new { candidate = candidate.Candidate, sdpMid = candidate.SdpMid ?? "0" },
+            }
+        );
         return SignalAsync(signal, start: false, cancellationToken);
     }
 
@@ -273,9 +334,11 @@ internal sealed class RemotePlayback : IAsyncDisposable
             if (server is null)
             {
                 // A candidate before any offer belongs to nothing.
-                if (!start) return;
+                if (!start)
+                    return;
                 server = MobilePreviewServer.StartDirect(ViewerId, (_, message) => OnServerSignal(message));
-                if (_acceptDataChannel is { } accept) server.ControlTransportOpened += accept;
+                if (_acceptDataChannel is { } accept)
+                    server.ControlTransportOpened += accept;
                 bool disposed;
                 lock (_gate)
                 {
@@ -285,7 +348,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
                         _server = server;
                         _audioEpoch++;
                         server.SetQuality(ViewerId, _quality);
-                        if (_playing) server.SetPlaybackClock(_playbackId, PositionLocked().ToSeconds());
+                        if (_playing)
+                            server.SetPlaybackClock(_playbackId, PositionLocked().ToSeconds());
                     }
                 }
                 if (disposed)
@@ -296,9 +360,13 @@ internal sealed class RemotePlayback : IAsyncDisposable
             }
             await server.SignalAsync(ViewerId, signal, cancellationToken).ConfigureAwait(false);
         }
-        finally { _streamGate.Release(); }
+        finally
+        {
+            _streamGate.Release();
+        }
         // A new peer needs the paused picture.
-        if (start) Wake();
+        if (start)
+            Wake();
     }
 
     // The desktop closed the project: the phone's last state shows the playback stopped, then it ends.
@@ -309,7 +377,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
         {
             bool paused = _playing;
             PauseLocked();
-            if (paused) _server?.ClearAudio();
+            if (paused)
+                _server?.ClearAudio();
             state = StateLocked() with { IsStreaming = false };
         }
         _changed(state);
@@ -328,36 +397,54 @@ internal sealed class RemotePlayback : IAsyncDisposable
                 server = _server;
                 _server = null;
             }
-            if (server is not null) await server.DisposeAsync().ConfigureAwait(false);
+            if (server is not null)
+                await server.DisposeAsync().ConfigureAwait(false);
         }
-        finally { _streamGate.Release(); }
+        finally
+        {
+            _streamGate.Release();
+        }
         Changed();
     }
 
     private void OnServerSignal(JsonElement message)
     {
-        string? Read(string name) => message.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString() : null;
+        string? Read(string name) =>
+            message.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString()
+                : null;
         RemotePreviewSignal? signal = Read("type") switch
         {
-            "answer" => new(ProjectId, RemotePreviewSignalType.Answer, Read("connectionId"), Sdp: Read("sdp"),
-                Hdr: message.TryGetProperty("hdr", out var hdr) && hdr.ValueKind == JsonValueKind.True),
-            "candidate" when message.TryGetProperty("candidate", out var candidate) && candidate.ValueKind == JsonValueKind.Object
-                => new(ProjectId, RemotePreviewSignalType.Candidate, Read("connectionId"),
-                    Candidate: candidate.TryGetProperty("candidate", out var line) ? line.GetString() : null,
-                    SdpMid: candidate.TryGetProperty("sdpMid", out var mid) ? mid.GetString() : null),
+            "answer" => new(
+                ProjectId,
+                RemotePreviewSignalType.Answer,
+                Read("connectionId"),
+                Sdp: Read("sdp"),
+                Hdr: message.TryGetProperty("hdr", out var hdr) && hdr.ValueKind == JsonValueKind.True
+            ),
+            "candidate"
+                when message.TryGetProperty("candidate", out var candidate)
+                    && candidate.ValueKind == JsonValueKind.Object => new(
+                ProjectId,
+                RemotePreviewSignalType.Candidate,
+                Read("connectionId"),
+                Candidate: candidate.TryGetProperty("candidate", out var line) ? line.GetString() : null,
+                SdpMid: candidate.TryGetProperty("sdpMid", out var mid) ? mid.GetString() : null
+            ),
             "state" => new(ProjectId, RemotePreviewSignalType.State, Read("connectionId"), State: Read("state")),
             "error" => new(ProjectId, RemotePreviewSignalType.Error, Read("connectionId"), Message: Read("message")),
             // The browser viewer's own messages, such as control results, do not concern the phone.
-            _ => null
+            _ => null,
         };
-        if (signal is not null) _signal(signal);
+        if (signal is not null)
+            _signal(signal);
     }
 
     private RemotePlaybackState Changed()
     {
         RemotePlaybackState state;
-        lock (_gate) state = StateLocked();
+        lock (_gate)
+            state = StateLocked();
         Wake();
         _changed(state);
         return state;
@@ -368,7 +455,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
         scene.Scene.Edited += OnSceneEdited;
         scene.Scene.FrameSize.ValueChanged += OnFrameSizeChanged;
         scene.Scene.Duration.ValueChanged += OnDurationChanged;
-        if (scene.Services.Fonts is { } fonts) fonts.Changed += OnFontsChanged;
+        if (scene.Services.Fonts is { } fonts)
+            fonts.Changed += OnFontsChanged;
     }
 
     private void Detach(RemotePlaybackScene scene)
@@ -376,7 +464,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
         scene.Scene.Edited -= OnSceneEdited;
         scene.Scene.FrameSize.ValueChanged -= OnFrameSizeChanged;
         scene.Scene.Duration.ValueChanged -= OnDurationChanged;
-        if (scene.Services.Fonts is { } fonts) fonts.Changed -= OnFontsChanged;
+        if (scene.Services.Fonts is { } fonts)
+            fonts.Changed -= OnFontsChanged;
     }
 
     private void OnSceneEdited(object? sender, EventArgs e)
@@ -397,7 +486,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
         // Kept there, so stepping starts from it and a longer scene later does not move it back.
         lock (_gate)
         {
-            if (!_playing) _anchor = PositionLocked();
+            if (!_playing)
+                _anchor = PositionLocked();
         }
         Changed();
     }
@@ -412,7 +502,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
     {
         try
         {
-            if (semaphore.CurrentCount == 0) semaphore.Release();
+            if (semaphore.CurrentCount == 0)
+                semaphore.Release();
         }
         catch (SemaphoreFullException) { }
         catch (ObjectDisposedException) { }
@@ -431,21 +522,26 @@ internal sealed class RemotePlayback : IAsyncDisposable
             scene.Duration.Value.ToSeconds(),
             Beutl.Services.RemoteProjectCatalog.RateText(rate),
             _resolution,
-            [.. Enum.GetValues<RemotePlaybackResolution>().Select(choice =>
-            {
-                var (width, height) = ScaledSize(size.Width, size.Height, choice);
-                return new RemotePlaybackResolutionChoice(choice, width, height);
-            })],
+            [
+                .. Enum.GetValues<RemotePlaybackResolution>()
+                    .Select(choice =>
+                    {
+                        var (width, height) = ScaledSize(size.Width, size.Height, choice);
+                        return new RemotePlaybackResolutionChoice(choice, width, height);
+                    }),
+            ],
             _quality,
-            _server is not null);
+            _server is not null
+        );
     }
 
-    internal static float Scale(RemotePlaybackResolution resolution) => resolution switch
-    {
-        RemotePlaybackResolution.Half => 0.5f,
-        RemotePlaybackResolution.Quarter => 0.25f,
-        _ => 1f
-    };
+    internal static float Scale(RemotePlaybackResolution resolution) =>
+        resolution switch
+        {
+            RemotePlaybackResolution.Half => 0.5f,
+            RemotePlaybackResolution.Quarter => 0.25f,
+            _ => 1f,
+        };
 
     internal static (int Width, int Height) ScaledSize(int width, int height, RemotePlaybackResolution resolution)
     {
@@ -470,7 +566,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
 
     private void PauseLocked()
     {
-        if (!_playing) return;
+        if (!_playing)
+            return;
         _anchor = FrameAtOrBefore(PositionLocked());
         _playing = false;
         _playbackId++;
@@ -489,7 +586,9 @@ internal sealed class RemotePlayback : IAsyncDisposable
     {
         var frame = time.RoundToFrame(_scene.Scene.GetFrameRate(), MidpointRounding.ToZero);
         var last = LastFrameLocked();
-        return frame > last ? last : frame < MediaTime.Zero ? MediaTime.Zero : frame;
+        return frame > last ? last
+            : frame < MediaTime.Zero ? MediaTime.Zero
+            : frame;
     }
 
     private async Task RunAsync()
@@ -502,7 +601,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
                 MobilePreviewServer? server;
                 RemotePlaybackScene scene;
                 MediaTime time;
-                bool playing, ended = false;
+                bool playing,
+                    ended = false;
                 long playbackId;
                 float scale;
                 TimeSpan interval;
@@ -523,7 +623,9 @@ internal sealed class RemotePlayback : IAsyncDisposable
                         position = _anchor;
                         server?.ClearAudio();
                     }
-                    time = playing ? position.RoundToFrame(scene.Scene.GetFrameRate(), MidpointRounding.ToZero) : position;
+                    time = playing
+                        ? position.RoundToFrame(scene.Scene.GetFrameRate(), MidpointRounding.ToZero)
+                        : position;
                     playbackId = _playbackId;
                     scale = Scale(_resolution);
                     double sceneRate = scene.Scene.GetFrameRate().ToDouble();
@@ -539,9 +641,13 @@ internal sealed class RemotePlayback : IAsyncDisposable
                 {
                     try
                     {
-                        await RenderAndPublishAsync(server, scene, time, scale, playing, playbackId, token).ConfigureAwait(false);
+                        await RenderAndPublishAsync(server, scene, time, scale, playing, playbackId, token)
+                            .ConfigureAwait(false);
                     }
-                    catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        throw;
+                    }
                     catch (Exception ex)
                     {
                         _logger.LogWarning(ex, "Could not render a frame for a phone.");
@@ -550,7 +656,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
                 if (playing)
                 {
                     var wait = interval - (_clock.Elapsed - started);
-                    if (wait > TimeSpan.Zero) await _wake.WaitAsync(wait, token).ConfigureAwait(false);
+                    if (wait > TimeSpan.Zero)
+                        await _wake.WaitAsync(wait, token).ConfigureAwait(false);
                 }
                 else
                 {
@@ -566,26 +673,44 @@ internal sealed class RemotePlayback : IAsyncDisposable
         }
     }
 
-    private async Task RenderAndPublishAsync(MobilePreviewServer server, RemotePlaybackScene scene, MediaTime time, float scale,
-        bool playing, long playbackId, CancellationToken token)
+    private async Task RenderAndPublishAsync(
+        MobilePreviewServer server,
+        RemotePlaybackScene scene,
+        MediaTime time,
+        float scale,
+        bool playing,
+        long playbackId,
+        CancellationToken token
+    )
     {
-        Bitmap bitmap = await RenderThread.Dispatcher.InvokeAsync(() =>
-        {
-            // A renderer has the size the scene had when it was made.
-            var key = (scene.Scene, scene.Scene.FrameSize.Value, scale);
-            if (_renderer is null || _rendererKey != key)
-            {
-                DisposeRenderer();
-                // Its own resources, so the desktop's preview keeps its own.
-                _renderer = new SceneRenderer(scene.Scene, scene.Services, RenderIntent.Preview, scale,
-                    disableResourceShare: true, maxWorkingScale: WorkingScaleCeiling.Preview(scale));
-                // An edit inside a scene this one shows does not raise Scene.Edited.
-                _renderer.Compositor.NestedSceneEdited += OnSceneEdited;
-                _rendererKey = key;
-            }
-            _renderer.Render(_renderer.Compositor.EvaluateGraphics(scene.Scene.Start.Value + time));
-            return _renderer.Snapshot();
-        }, ct: token).ConfigureAwait(false);
+        Bitmap bitmap = await RenderThread
+            .Dispatcher.InvokeAsync(
+                () =>
+                {
+                    // A renderer has the size the scene had when it was made.
+                    var key = (scene.Scene, scene.Scene.FrameSize.Value, scale);
+                    if (_renderer is null || _rendererKey != key)
+                    {
+                        DisposeRenderer();
+                        // Its own resources, so the desktop's preview keeps its own.
+                        _renderer = new SceneRenderer(
+                            scene.Scene,
+                            scene.Services,
+                            RenderIntent.Preview,
+                            scale,
+                            disableResourceShare: true,
+                            maxWorkingScale: WorkingScaleCeiling.Preview(scale)
+                        );
+                        // An edit inside a scene this one shows does not raise Scene.Edited.
+                        _renderer.Compositor.NestedSceneEdited += OnSceneEdited;
+                        _rendererKey = key;
+                    }
+                    _renderer.Render(_renderer.Compositor.EvaluateGraphics(scene.Scene.Start.Value + time));
+                    return _renderer.Snapshot();
+                },
+                ct: token
+            )
+            .ConfigureAwait(false);
         using var image = Ref<Bitmap>.Create(bitmap);
         server.Publish(image, scene.ToneMapping, 0, playing, time.ToSeconds(), playbackId);
         FrameRendered?.Invoke(time, bitmap);
@@ -600,10 +725,15 @@ internal sealed class RemotePlayback : IAsyncDisposable
             {
                 MobilePreviewServer? server;
                 RemotePlaybackScene scene;
-                bool active, newPlayback, audioChanged;
+                bool active,
+                    newPlayback,
+                    audioChanged;
                 long playbackId;
                 long audioEpoch;
-                MediaTime position, anchor, sceneStart, sceneDuration;
+                MediaTime position,
+                    anchor,
+                    sceneStart,
+                    sceneDuration;
                 lock (_gate)
                 {
                     playbackId = _playbackId;
@@ -614,8 +744,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     _lastAudioEpoch = audioEpoch;
                     server = _server;
                     scene = _scene;
-                    active = !_disposed && server is not null && server.HasViewer
-                        && _playing && HasAudio(_quality);
+                    active = !_disposed && server is not null && server.HasViewer && _playing && HasAudio(_quality);
                     _audioActive = active;
                     position = _playing ? PlayedLocked() : PositionLocked();
                     anchor = _anchor;
@@ -637,14 +766,27 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     await DisposeAudioComposerAsync().ConfigureAwait(false);
                     try
                     {
-                        _audioComposer = await ComposeThread.Dispatcher.InvokeAsync(() =>
-                            new SceneComposer(scene.Scene, scene.Services, disableResourceShare: true, forceOriginalSource: true)
-                            {
-                                SampleRate = sampleRate,
-                                ChannelLayout = layout,
-                            }, ct: token).ConfigureAwait(false);
+                        _audioComposer = await ComposeThread
+                            .Dispatcher.InvokeAsync(
+                                () =>
+                                    new SceneComposer(
+                                        scene.Scene,
+                                        scene.Services,
+                                        disableResourceShare: true,
+                                        forceOriginalSource: true
+                                    )
+                                    {
+                                        SampleRate = sampleRate,
+                                        ChannelLayout = layout,
+                                    },
+                                ct: token
+                            )
+                            .ConfigureAwait(false);
                     }
-                    catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        break;
+                    }
                     catch (Exception ex)
                     {
                         LogAudioFailure(ex, "Could not create a composer for a phone's audio.");
@@ -673,10 +815,18 @@ internal sealed class RemotePlayback : IAsyncDisposable
                 try
                 {
                     snapshot = await ComposeAudioBlockAsync(
-                        new TimeRange(sceneStart + blockStart, duration), sceneStart + sceneDuration,
-                        blockStart, playbackId, token).ConfigureAwait(false);
+                            new TimeRange(sceneStart + blockStart, duration),
+                            sceneStart + sceneDuration,
+                            blockStart,
+                            playbackId,
+                            token
+                        )
+                        .ConfigureAwait(false);
                 }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    break;
+                }
                 catch (Exception ex)
                 {
                     LogAudioFailure(ex, "Could not compose audio for a phone.");
@@ -693,9 +843,15 @@ internal sealed class RemotePlayback : IAsyncDisposable
                 bool published = false;
                 lock (_gate)
                 {
-                    if (!_disposed && server is not null && ReferenceEquals(_server, server) && _playing
-                        && HasAudio(_quality) && _playbackId == playbackId
-                        && _audioEpoch == audioEpoch)
+                    if (
+                        !_disposed
+                        && server is not null
+                        && ReferenceEquals(_server, server)
+                        && _playing
+                        && HasAudio(_quality)
+                        && _playbackId == playbackId
+                        && _audioEpoch == audioEpoch
+                    )
                     {
                         server.PublishAudio(snapshot);
                         _audioNext = blockStart + duration;
@@ -707,7 +863,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     _audioFailureLogged = false;
                     AudioPublished?.Invoke(snapshot);
                 }
-                else await DisposeAudioComposerAsync().ConfigureAwait(false);
+                else
+                    await DisposeAudioComposerAsync().ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -718,40 +875,55 @@ internal sealed class RemotePlayback : IAsyncDisposable
         }
         finally
         {
-            lock (_gate) _audioActive = false;
+            lock (_gate)
+                _audioActive = false;
             await DisposeAudioComposerAsync().ConfigureAwait(false);
         }
     }
 
     private void LogAudioFailure(Exception exception, string message)
     {
-        if (_audioFailureLogged) return;
+        if (_audioFailureLogged)
+            return;
         _audioFailureLogged = true;
         _logger.LogWarning(exception, message);
     }
 
-    private async Task<AudioFrameSnapshot?> ComposeAudioBlockAsync(TimeRange range, MediaTime sceneEnd,
-        MediaTime start, long playbackId, CancellationToken token)
+    private async Task<AudioFrameSnapshot?> ComposeAudioBlockAsync(
+        TimeRange range,
+        MediaTime sceneEnd,
+        MediaTime start,
+        long playbackId,
+        CancellationToken token
+    )
     {
-        return await ComposeThread.Dispatcher.InvokeAsync(() =>
-        {
-            token.ThrowIfCancellationRequested();
-            if (_audioComposer is not { } composer) return null;
-            using AudioBuffer? audio = composer.ComposePlayback(range, sceneEnd);
-            if (audio is null || audio.SampleCount == 0) return null;
-            var interleaved = new float[audio.SampleCount * audio.ChannelCount];
-            AudioConversion.Interleave(audio, interleaved);
-            return new AudioFrameSnapshot(interleaved, audio.SampleRate, audio.ChannelCount, start)
-            {
-                PlaybackId = playbackId
-            };
-        }, ct: token).ConfigureAwait(false);
+        return await ComposeThread
+            .Dispatcher.InvokeAsync(
+                () =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (_audioComposer is not { } composer)
+                        return null;
+                    using AudioBuffer? audio = composer.ComposePlayback(range, sceneEnd);
+                    if (audio is null || audio.SampleCount == 0)
+                        return null;
+                    var interleaved = new float[audio.SampleCount * audio.ChannelCount];
+                    AudioConversion.Interleave(audio, interleaved);
+                    return new AudioFrameSnapshot(interleaved, audio.SampleRate, audio.ChannelCount, start)
+                    {
+                        PlaybackId = playbackId,
+                    };
+                },
+                ct: token
+            )
+            .ConfigureAwait(false);
     }
 
     private async Task DisposeAudioComposerAsync()
     {
         SceneComposer? composer = _audioComposer;
-        if (composer is null) return;
+        if (composer is null)
+            return;
         _audioComposer = null;
         _audioComposerKey = null;
         try
@@ -766,20 +938,27 @@ internal sealed class RemotePlayback : IAsyncDisposable
 
     private async Task WaitAudioAsync(CancellationToken token)
     {
-        try { await _audioWake.WaitAsync(token).ConfigureAwait(false); }
+        try
+        {
+            await _audioWake.WaitAsync(token).ConfigureAwait(false);
+        }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
     private async Task DelayAudioAsync(TimeSpan delay, CancellationToken token)
     {
-        try { await _audioWake.WaitAsync(delay, token).ConfigureAwait(false); }
+        try
+        {
+            await _audioWake.WaitAsync(delay, token).ConfigureAwait(false);
+        }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
     // On the render thread.
     private void DisposeRenderer()
     {
-        if (_renderer is null) return;
+        if (_renderer is null)
+            return;
         _renderer.Compositor.NestedSceneEdited -= OnSceneEdited;
         _renderer.Dispose();
         _renderer = null;
@@ -791,7 +970,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
         RemotePlaybackScene scene;
         lock (_gate)
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _disposed = true;
             server = _server;
             _server = null;
@@ -799,7 +979,10 @@ internal sealed class RemotePlayback : IAsyncDisposable
         }
         Detach(scene);
         _stop.Cancel();
-        try { await Task.WhenAll(_loop, _audioLoop).ConfigureAwait(false); }
+        try
+        {
+            await Task.WhenAll(_loop, _audioLoop).ConfigureAwait(false);
+        }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "A phone's playback did not stop cleanly.");
@@ -808,9 +991,13 @@ internal sealed class RemotePlayback : IAsyncDisposable
         try
         {
             server ??= _server;
-            if (server is not null) await server.DisposeAsync().ConfigureAwait(false);
+            if (server is not null)
+                await server.DisposeAsync().ConfigureAwait(false);
         }
-        finally { _streamGate.Release(); }
+        finally
+        {
+            _streamGate.Release();
+        }
         await RenderThread.Dispatcher.InvokeAsync(DisposeRenderer).ConfigureAwait(false);
         _stop.Dispose();
     }

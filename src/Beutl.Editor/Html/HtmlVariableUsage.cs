@@ -35,9 +35,28 @@ internal sealed partial class HtmlVariableUsage
     // Attributes whose values do not name variables: what names and times an element, and the fixed words of HTML.
     private static readonly HashSet<string> s_ignoredAttributes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "id", "class", "data-composition-id", "data-composition-src", "data-composition-variables", "data-start", "data-duration",
-        "data-end", "data-track-index", "data-width", "data-height", "data-media-start", "data-playback-start",
-        "data-playback-rate", "data-volume", "data-has-audio", "type", "rel", "lang", "dir", "charset", "role",
+        "id",
+        "class",
+        "data-composition-id",
+        "data-composition-src",
+        "data-composition-variables",
+        "data-start",
+        "data-duration",
+        "data-end",
+        "data-track-index",
+        "data-width",
+        "data-height",
+        "data-media-start",
+        "data-playback-start",
+        "data-playback-rate",
+        "data-volume",
+        "data-has-audio",
+        "type",
+        "rel",
+        "lang",
+        "dir",
+        "charset",
+        "role",
     };
 
     private static readonly IReadOnlySet<string> s_nowhere = new HashSet<string>();
@@ -79,24 +98,35 @@ internal sealed partial class HtmlVariableUsage
     }
 
     /// <summary>The clip ids that the variable is tied to, the empty one for the page's own element; none when nothing ties it.</summary>
-    public IReadOnlySet<string> ClipsOf(string variableId) => _ties.TryGetValue(variableId, out HashSet<string>? clips) ? clips : s_nowhere;
+    public IReadOnlySet<string> ClipsOf(string variableId) =>
+        _ties.TryGetValue(variableId, out HashSet<string>? clips) ? clips : s_nowhere;
 
     /// <summary>
     /// Whether the variable is tied to something and not to the clip, so that only other clips use it. A clip that the page does not
     /// have keeps every variable.
     /// </summary>
-    public bool IsOnlyForOtherClips(string variableId, string clipId)
-        => _clipIds.Contains(clipId) && _ties.TryGetValue(variableId, out HashSet<string>? clips) && !clips.Contains(clipId);
+    public bool IsOnlyForOtherClips(string variableId, string clipId) =>
+        _clipIds.Contains(clipId)
+        && _ties.TryGetValue(variableId, out HashSet<string>? clips)
+        && !clips.Contains(clipId);
 
     [GeneratedRegex(@"var\(\s*--(?<id>[^\s,()]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 2000)]
     private static partial Regex ReferencePattern();
 
     // The at-rules whose blocks hold rules and declarations that apply as those around them do.
-    [GeneratedRegex(@"^@(media|supports|container|layer|scope|starting-style|-moz-document)(?![A-Za-z-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 2000)]
+    [GeneratedRegex(
+        @"^@(media|supports|container|layer|scope|starting-style|-moz-document)(?![A-Za-z-])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        2000
+    )]
     private static partial Regex GroupingAtRulePattern();
 
     // The attribute selectors that the selector matcher does not read: the operators other than =, and the flags.
-    [GeneratedRegex("""\[\s*(?<name>[^\]\s~|^$*=]+)\s*(?:[~|^$*]=[^\]]*|=\s*(?:"[^"]*"|'[^']*'|[^\]\s"']+)\s+[is]\s*)\]""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 2000)]
+    [GeneratedRegex(
+        """\[\s*(?<name>[^\]\s~|^$*=]+)\s*(?:[~|^$*]=[^\]]*|=\s*(?:"[^"]*"|'[^']*'|[^\]\s"']+)\s+[is]\s*)\]""",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        2000
+    )]
     private static partial Regex AttributeConditionPattern();
 
     [GeneratedRegex(@"\[[^\]]*\]", RegexOptions.CultureInvariant, 2000)]
@@ -151,10 +181,12 @@ internal sealed partial class HtmlVariableUsage
             var holders = new HashSet<HtmlElement>(ReferenceEqualityComparer.Instance);
             foreach (HtmlElement element in document.Elements)
             {
-                if (clips.Count < HtmlCompositionReader.MaxClips
+                if (
+                    clips.Count < HtmlCompositionReader.MaxClips
                     && HtmlCompositionReader.IsClipCandidate(element, root)
                     && element.GetValue("id") is { } id
-                    && ClipIds.Add(id))
+                    && ClipIds.Add(id)
+                )
                 {
                     clips.Add(element, id);
                     HtmlElement? holder = element.Parent;
@@ -179,7 +211,8 @@ internal sealed partial class HtmlVariableUsage
                 else
                 {
                     // What holds clips is inherited by all of them, and a script can put the content of a template into any.
-                    _clipOf[element] = holders.Contains(element) || element.Name is "html" or "body" || element.IsInert ? null : Page;
+                    _clipOf[element] =
+                        holders.Contains(element) || element.Name is "html" or "body" || element.IsInert ? null : Page;
                 }
             }
         }
@@ -218,7 +251,11 @@ internal sealed partial class HtmlVariableUsage
         // Whether the word is in the text with no letter, digit, _ or $ next to it.
         private static bool HasWord(string text, string word)
         {
-            for (int at = text.IndexOf(word, StringComparison.Ordinal); at >= 0; at = text.IndexOf(word, at + 1, StringComparison.Ordinal))
+            for (
+                int at = text.IndexOf(word, StringComparison.Ordinal);
+                at >= 0;
+                at = text.IndexOf(word, at + 1, StringComparison.Ordinal)
+            )
             {
                 int end = at + word.Length;
                 if ((at == 0 || !IsWordPart(text[at - 1])) && (end == text.Length || !IsWordPart(text[end])))
@@ -269,7 +306,8 @@ internal sealed partial class HtmlVariableUsage
         {
             bool atRule = prelude.StartsWith('@');
             bool followed = depth < MaxNesting && (!atRule || GroupingAtRulePattern().IsMatch(prelude));
-            IReadOnlyList<string>? selectors = !followed ? null
+            IReadOnlyList<string>? selectors =
+                !followed ? null
                 : atRule ? parents
                 : Nest(parents, [.. HtmlStyles.SplitSelectorList(prelude)]);
             if (!followed || (!atRule && selectors is null))
@@ -288,7 +326,9 @@ internal sealed partial class HtmlVariableUsage
 
         private void TieMatches(string selectorText, string[] named)
         {
-            HashSet<string?>? clips = Loosen(selectorText) is { } loose ? ClipsMatching(loose.Selector, loose.Subject) : null;
+            HashSet<string?>? clips = Loosen(selectorText) is { } loose
+                ? ClipsMatching(loose.Selector, loose.Subject)
+                : null;
             // A rule that matches nothing in the file may be for what a script makes, as one that is not read may be for anything.
             if (clips is not { Count: > 0 })
             {
@@ -345,7 +385,11 @@ internal sealed partial class HtmlVariableUsage
             Match id = IdPartPattern().Match(bare);
             Match @class = ClassPartPattern().Match(bare);
             Match name = NamePartPattern().Match(bare);
-            string? part = id.Success ? id.Value : @class.Success ? @class.Value : name.Success ? name.Value.ToLowerInvariant() : null;
+            string? part =
+                id.Success ? id.Value
+                : @class.Success ? @class.Value
+                : name.Success ? name.Value.ToLowerInvariant()
+                : null;
             if (part is null)
             {
                 return document.Elements;
@@ -369,7 +413,11 @@ internal sealed partial class HtmlVariableUsage
 
                 if (element.GetValue("class") is { } classes)
                 {
-                    foreach (string name in classes.Split([' ', '\t', '\r', '\n', '\f'], StringSplitOptions.RemoveEmptyEntries).Distinct())
+                    foreach (
+                        string name in classes
+                            .Split([' ', '\t', '\r', '\n', '\f'], StringSplitOptions.RemoveEmptyEntries)
+                            .Distinct()
+                    )
                     {
                         Add($".{name}", element);
                     }
@@ -429,7 +477,9 @@ internal sealed partial class HtmlVariableUsage
         {
             if (parents is null)
             {
-                return selectors.Count <= MaxSelectors && selectors.TrueForAll(selector => selector.Length <= MaxSelectorLength)
+                return
+                    selectors.Count <= MaxSelectors
+                    && selectors.TrueForAll(selector => selector.Length <= MaxSelectorLength)
                     ? selectors
                     : null;
             }
@@ -441,9 +491,10 @@ internal sealed partial class HtmlVariableUsage
                 {
                     // The length is worked out before the text is made: each & takes the whole parent, so nesting multiplies it.
                     int ampersands = selector.AsSpan().Count('&');
-                    long length = ampersands == 0
-                        ? parent.Length + 1L + selector.Length
-                        : selector.Length + (ampersands * (parent.Length - 1L));
+                    long length =
+                        ampersands == 0
+                            ? parent.Length + 1L + selector.Length
+                            : selector.Length + (ampersands * (parent.Length - 1L));
                     if (nested.Count == MaxSelectors || length > MaxSelectorLength)
                     {
                         return null;
@@ -564,7 +615,10 @@ internal sealed partial class HtmlVariableUsage
                 }
 
                 quote = c is '"' or '\'' ? c : quote;
-                depth += c is '[' or '(' ? 1 : c is ']' or ')' ? -1 : 0;
+                depth +=
+                    c is '[' or '(' ? 1
+                    : c is ']' or ')' ? -1
+                    : 0;
                 compound.Append(c);
                 present = true;
             }
@@ -604,7 +658,8 @@ internal sealed partial class HtmlVariableUsage
             }
 
             ReadOnlySpan<char> type = compound.AsSpan(0, end);
-            return type.Equals("html", StringComparison.OrdinalIgnoreCase) || type.Equals("body", StringComparison.OrdinalIgnoreCase);
+            return type.Equals("html", StringComparison.OrdinalIgnoreCase)
+                || type.Equals("body", StringComparison.OrdinalIgnoreCase);
         }
 
         // The end of the parenthesized argument that starts at from, or from itself when there is none.

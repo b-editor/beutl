@@ -18,7 +18,8 @@ public sealed class GeometrySession
         RenderIntent intent,
         RenderRequestPurpose purpose,
         RenderCallbackCanvas canvas,
-        IReadOnlyList<RenderResourceBinding> resources)
+        IReadOnlyList<RenderResourceBinding> resources
+    )
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(canvas);
@@ -41,12 +42,20 @@ public sealed class GeometrySession
 
     public RenderExecutionInput Input
     {
-        get { _canvas.Token.ThrowIfInactive(); return field; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return field;
+        }
     }
 
     public Rect OutputBounds
     {
-        get { _canvas.Token.ThrowIfInactive(); return _outputBounds; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return _outputBounds;
+        }
     }
 
     /// <summary>The portion of the output allocated for this request.</summary>
@@ -54,27 +63,47 @@ public sealed class GeometrySession
 
     public float OutputScale
     {
-        get { _canvas.Token.ThrowIfInactive(); return field; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return field;
+        }
     }
 
     public float MaxWorkingScale
     {
-        get { _canvas.Token.ThrowIfInactive(); return field; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return field;
+        }
     }
 
     public RenderIntent Intent
     {
-        get { _canvas.Token.ThrowIfInactive(); return field; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return field;
+        }
     }
 
     public RenderRequestPurpose Purpose
     {
-        get { _canvas.Token.ThrowIfInactive(); return field; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return field;
+        }
     }
 
     public RenderCallbackCanvas Canvas
     {
-        get { _canvas.Token.ThrowIfInactive(); return _canvas; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return _canvas;
+        }
     }
 
     /// <summary>Uses the resource bound to a declared slot.</summary>
@@ -92,7 +121,8 @@ public sealed class GeometrySession
         {
             throw new ArgumentException(
                 "Geometry output bounds may only shrink within the allocated output bounds.",
-                nameof(logicalBounds));
+                nameof(logicalBounds)
+            );
         }
 
         _outputBounds = logicalBounds;

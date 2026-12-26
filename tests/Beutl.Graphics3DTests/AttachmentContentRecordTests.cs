@@ -15,8 +15,8 @@ public sealed class AttachmentContentRecordTests
         IGraphicsContext context = GpuTestEnvironment.EnsureAvailable();
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
-            int budget = Beutl.Graphics.Rendering.BufferDimensionBudget
-                .Resolve(Beutl.Graphics.Rendering.BufferBudgetScope.Allocation)
+            int budget = Beutl
+                .Graphics.Rendering.BufferDimensionBudget.Resolve(Beutl.Graphics.Rendering.BufferBudgetScope.Allocation)
                 .MaxDimension;
 
             using (Assert.EnterMultipleScope())
@@ -24,16 +24,18 @@ public sealed class AttachmentContentRecordTests
                 Assert.That(
                     context.MaxAttachmentDimension,
                     Is.GreaterThan(0),
-                    "precondition: the device has to report what it can attach");
+                    "precondition: the device has to report what it can attach"
+                );
                 Assert.That(
                     budget,
                     Is.LessThanOrEqualTo(context.MaxAttachmentDimension),
-                    "the budget decides how large a render target may be, so it cannot exceed the device");
+                    "the budget decides how large a render target may be, so it cannot exceed the device"
+                );
                 Assert.That(
                     budget,
-                    Is.LessThanOrEqualTo(
-                        Beutl.Graphics.Rendering.BufferDimensionBudget.EngineCeiling.MaxDimension),
-                    "nor the engine's own ceiling");
+                    Is.LessThanOrEqualTo(Beutl.Graphics.Rendering.BufferDimensionBudget.EngineCeiling.MaxDimension),
+                    "nor the engine's own ceiling"
+                );
             }
         });
     }
@@ -62,11 +64,13 @@ public sealed class AttachmentContentRecordTests
                 Assert.That(
                     transparentBeforeThePass,
                     Is.True,
-                    "precondition: a recorded clear is what the record is for");
+                    "precondition: a recorded clear is what the record is for"
+                );
                 Assert.That(
                     transparentAfterThePass,
                     Is.False,
-                    "a pass writes its attachments, so the record cannot still say transparent");
+                    "a pass writes its attachments, so the record cannot still say transparent"
+                );
             }
         });
     }

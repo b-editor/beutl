@@ -72,11 +72,12 @@ public sealed class FrameClock : IDisposable
             watch.Start();
     }
 
-    private const BindingFlags Members = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+    private const BindingFlags Members =
+        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
-    private static FieldInfo Field(Type type, string name)
-        => type.GetField(name, Members) ?? throw new MissingFieldException(type.FullName, name);
+    private static FieldInfo Field(Type type, string name) =>
+        type.GetField(name, Members) ?? throw new MissingFieldException(type.FullName, name);
 
-    private static PropertyInfo Property(Type type, string name)
-        => type.GetProperty(name, Members) ?? throw new MissingMemberException(type.FullName, name);
+    private static PropertyInfo Property(Type type, string name) =>
+        type.GetProperty(name, Members) ?? throw new MissingMemberException(type.FullName, name);
 }

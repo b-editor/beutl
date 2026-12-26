@@ -77,7 +77,9 @@ internal static partial class PrivateDurableFile
             return;
         int fd = UnixOpen(path, 0);
         if (fd < 0)
-            throw new IOException($"Unable to open directory for durability sync (errno {Marshal.GetLastWin32Error()}).");
+            throw new IOException(
+                $"Unable to open directory for durability sync (errno {Marshal.GetLastWin32Error()})."
+            );
         try
         {
             if (UnixFsync(fd) != 0)

@@ -15,7 +15,12 @@ public sealed class PannerNode : AudioNode
     private AudioChannelLayout _matrixOutput;
     private BalanceSide[] _balanceSides = [];
 
-    private enum BalanceSide : byte { Other, Left, Right }
+    private enum BalanceSide : byte
+    {
+        Other,
+        Left,
+        Right,
+    }
 
     public required IProperty<float> Pan { get; init; }
     public required IProperty<float> SurroundPan { get; init; }
@@ -25,8 +30,8 @@ public sealed class PannerNode : AudioNode
     public AudioChannelLayout OutputLayout { get; set; } = AudioChannelLayout.Stereo;
 
     // The surround, center and LFE controls need the speakers of these layouts.
-    internal static bool PositionsOnto(AudioChannelLayout output)
-        => output == AudioChannelLayout.Surround51 || output == AudioChannelLayout.Surround71;
+    internal static bool PositionsOnto(AudioChannelLayout output) =>
+        output == AudioChannelLayout.Surround51 || output == AudioChannelLayout.Surround71;
 
     // A clip of more than two channels keeps its own speaker positions, so the surround controls leave it alone.
     internal static bool IsPositionedClip(int clipChannels) => clipChannels <= 2;
@@ -52,14 +57,18 @@ public sealed class PannerNode : AudioNode
                 {
                     _balanceSides[channel] = OutputLayout.GetSpeaker(channel) switch
                     {
-                        FrontLeft or FrontLeftOfCenter or SideLeft or BackLeft or TopFrontLeft or TopBackLeft => BalanceSide.Left,
-                        FrontRight or FrontRightOfCenter or SideRight or BackRight or TopFrontRight or TopBackRight => BalanceSide.Right,
-                        _ => BalanceSide.Other
+                        FrontLeft or FrontLeftOfCenter or SideLeft or BackLeft or TopFrontLeft or TopBackLeft =>
+                            BalanceSide.Left,
+                        FrontRight or FrontRightOfCenter or SideRight or BackRight or TopFrontRight or TopBackRight =>
+                            BalanceSide.Right,
+                        _ => BalanceSide.Other,
                     };
                 }
                 // One/two-channel clips feed the panner's L/R sides; larger layouts retain positions.
-                AudioChannelLayout inputLayout = InputLayout.ChannelCount <= 2 && OutputLayout != AudioChannelLayout.Mono
-                    ? AudioChannelLayout.GetDefault(InputLayout.ChannelCount) : InputLayout;
+                AudioChannelLayout inputLayout =
+                    InputLayout.ChannelCount <= 2 && OutputLayout != AudioChannelLayout.Mono
+                        ? AudioChannelLayout.GetDefault(InputLayout.ChannelCount)
+                        : InputLayout;
                 _matrix = AudioChannelMatrix.Create(inputLayout, OutputLayout);
                 _matrixInput = InputLayout;
                 _matrixOutput = OutputLayout;
@@ -74,16 +83,33 @@ public sealed class PannerNode : AudioNode
                 _lfeFilter.CalculateCoefficients(BiQuadFilterType.LowPass, 120f, 0.70710678f, 0, context.SampleRate);
             }
 
-            bool animated = OutputLayout != AudioChannelLayout.Mono
-                && (AnimationSampler.IsAnimated(Pan) || (position
-                    && (AnimationSampler.IsAnimated(SurroundPan) || AnimationSampler.IsAnimated(CenterLevel)
-                        || AnimationSampler.IsAnimated(LfeLevel))));
+            bool animated =
+                OutputLayout != AudioChannelLayout.Mono
+                && (
+                    AnimationSampler.IsAnimated(Pan)
+                    || (
+                        position
+                        && (
+                            AnimationSampler.IsAnimated(SurroundPan)
+                            || AnimationSampler.IsAnimated(CenterLevel)
+                            || AnimationSampler.IsAnimated(LfeLevel)
+                        )
+                    )
+                );
             output = _matrix.IsIdentity ? input : _matrix.Apply(input);
             if (OutputLayout != AudioChannelLayout.Mono)
             {
                 if (!animated)
                 {
-                    ApplyStatic(input, output, Pan.Value, SurroundPan.Value, CenterLevel.Value, LfeLevel.Value, position);
+                    ApplyStatic(
+                        input,
+                        output,
+                        Pan.Value,
+                        SurroundPan.Value,
+                        CenterLevel.Value,
+                        LfeLevel.Value,
+                        position
+                    );
                 }
                 else
                 {
@@ -106,8 +132,15 @@ public sealed class PannerNode : AudioNode
         }
     }
 
-    private void ApplyStatic(AudioBuffer input, AudioBuffer output,
-        float pan, float surround, float center, float lfe, bool position)
+    private void ApplyStatic(
+        AudioBuffer input,
+        AudioBuffer output,
+        float pan,
+        float surround,
+        float center,
+        float lfe,
+        bool position
+    )
     {
         if (!position)
         {
@@ -118,7 +151,7 @@ public sealed class PannerNode : AudioNode
                 {
                     BalanceSide.Left => left,
                     BalanceSide.Right => right,
-                    _ => 1
+                    _ => 1,
                 };
                 if (gain != 1)
                     Scale(output.GetChannelData(channel), gain);
@@ -130,8 +163,15 @@ public sealed class PannerNode : AudioNode
         SurroundGains gains = GetSurroundGains(pan, surround, center, lfe, surround71);
         var writer = new SurroundWriter(input, output, 0, input.SampleCount, surround71, _lfeFilter);
         // The default matrix has already copied FL/FR exactly, including signed zeros.
-        if (gains.Left == 1 && gains.Right == 1 && gains.Front == 1 && gains.Side == 0 && gains.Back == 0
-            && gains.Center == 0 && gains.Lfe == 0)
+        if (
+            gains.Left == 1
+            && gains.Right == 1
+            && gains.Front == 1
+            && gains.Side == 0
+            && gains.Back == 0
+            && gains.Center == 0
+            && gains.Lfe == 0
+        )
         {
             for (int i = 0; i < input.SampleCount; i++)
                 writer.AdvanceLfe(i);
@@ -157,7 +197,8 @@ public sealed class PannerNode : AudioNode
             context.AnimationSampler.SampleBuffer(Pan, range, context.SampleRate, pan);
             if (!position)
             {
-                Span<float> left = pan, right = values.Slice(maxChunk, count);
+                Span<float> left = pan,
+                    right = values.Slice(maxChunk, count);
                 for (int i = 0; i < count; i++)
                     (_, left[i], right[i]) = GetBalance(pan[i]);
                 for (int channel = 0; channel < output.ChannelCount; channel++)
@@ -173,7 +214,8 @@ public sealed class PannerNode : AudioNode
             else
             {
                 Span<float> surround = values.Slice(maxChunk, count);
-                Span<float> center = values.Slice(maxChunk * 2, count), lfe = values.Slice(maxChunk * 3, count);
+                Span<float> center = values.Slice(maxChunk * 2, count),
+                    lfe = values.Slice(maxChunk * 3, count);
                 context.AnimationSampler.SampleBuffer(SurroundPan, range, context.SampleRate, surround);
                 context.AnimationSampler.SampleBuffer(CenterLevel, range, context.SampleRate, center);
                 context.AnimationSampler.SampleBuffer(LfeLevel, range, context.SampleRate, lfe);
@@ -195,8 +237,15 @@ public sealed class PannerNode : AudioNode
     {
         var (x, left, right) = GetBalance(pan);
         var (front, side, back) = GetSurroundWeights(Math.Clamp(surround / 100f, 0, 1), surround71);
-        return new SurroundGains(left, right, front, side, back,
-            Math.Clamp(center / 100f, 0, 1) * (1 - Math.Abs(x)), Math.Clamp(lfe / 100f, 0, 1));
+        return new SurroundGains(
+            left,
+            right,
+            front,
+            side,
+            back,
+            Math.Clamp(center / 100f, 0, 1) * (1 - Math.Abs(x)),
+            Math.Clamp(lfe / 100f, 0, 1)
+        );
     }
 
     private static (float Front, float Side, float Back) GetSurroundWeights(float y, bool surround71)
@@ -218,22 +267,37 @@ public sealed class PannerNode : AudioNode
         }
     }
 
-    private static (float Front, float Back) Crossfade(float y) => y switch
-    {
-        <= 0 => (1, 0),
-        >= 1 => (0, 1),
-        _ => (MathF.Cos(y * MathF.PI / 2), MathF.Sin(y * MathF.PI / 2))
-    };
+    private static (float Front, float Back) Crossfade(float y) =>
+        y switch
+        {
+            <= 0 => (1, 0),
+            >= 1 => (0, 1),
+            _ => (MathF.Cos(y * MathF.PI / 2), MathF.Sin(y * MathF.PI / 2)),
+        };
 
-    private static float Multiply(float value, float gain) => gain == 0 ? 0 : gain == 1 ? value : value * gain;
+    private static float Multiply(float value, float gain) =>
+        gain == 0 ? 0
+        : gain == 1 ? value
+        : value * gain;
 
     private static void Scale(Span<float> samples, float gain)
     {
-        if (gain == 0) samples.Clear();
-        else for (int i = 0; i < samples.Length; i++) samples[i] *= gain;
+        if (gain == 0)
+            samples.Clear();
+        else
+            for (int i = 0; i < samples.Length; i++)
+                samples[i] *= gain;
     }
 
-    private readonly record struct SurroundGains(float Left, float Right, float Front, float Side, float Back, float Center, float Lfe);
+    private readonly record struct SurroundGains(
+        float Left,
+        float Right,
+        float Front,
+        float Side,
+        float Back,
+        float Center,
+        float Lfe
+    );
 
     // One run of frames of a positioned clip, written with fixed or per-frame gains alike.
     private readonly ref struct SurroundWriter
@@ -252,7 +316,14 @@ public sealed class PannerNode : AudioNode
         private readonly bool _surround71;
         private readonly BiQuadFilter _lfeFilter;
 
-        public SurroundWriter(AudioBuffer input, AudioBuffer output, int offset, int count, bool surround71, BiQuadFilter lfeFilter)
+        public SurroundWriter(
+            AudioBuffer input,
+            AudioBuffer output,
+            int offset,
+            int count,
+            bool surround71,
+            BiQuadFilter lfeFilter
+        )
         {
             _mono = input.ChannelCount == 1;
             _surround71 = surround71;
@@ -270,17 +341,20 @@ public sealed class PannerNode : AudioNode
         }
 
         // Keeps the filter's state for a frame whose output is left as it is.
-        public void AdvanceLfe(int i)
-            => _lfeFilter.Process(_mono ? _sourceLeft[i] : (_sourceLeft[i] + _sourceRight[i]) / 2);
+        public void AdvanceLfe(int i) =>
+            _lfeFilter.Process(_mono ? _sourceLeft[i] : (_sourceLeft[i] + _sourceRight[i]) / 2);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Write(int i, in SurroundGains g)
         {
-            float a = _sourceLeft[i], b = _sourceRight[i];
+            float a = _sourceLeft[i],
+                b = _sourceRight[i];
             float low = _lfeFilter.Process(_mono ? a : (a + b) / 2);
             // Keep the balance, front weight and center share as separate multiplies for exact rounding.
-            float balancedLeft = Multiply(a, g.Left), balancedRight = Multiply(b, g.Right);
-            float lf = Multiply(balancedLeft, g.Front), rf = Multiply(balancedRight, g.Front);
+            float balancedLeft = Multiply(a, g.Left),
+                balancedRight = Multiply(b, g.Right);
+            float lf = Multiply(balancedLeft, g.Front),
+                rf = Multiply(balancedRight, g.Front);
             float cs = g.Center;
             _frontLeft[i] = Multiply(lf, 1 - cs);
             _frontRight[i] = Multiply(rf, 1 - cs);

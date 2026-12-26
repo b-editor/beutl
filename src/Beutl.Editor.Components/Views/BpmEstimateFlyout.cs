@@ -28,7 +28,8 @@ internal sealed class BpmEstimateFlyout : FAPickerFlyoutBase
         FontManager fonts,
         DecoderRegistry? decoders,
         BpmGridOptions current,
-        Action<BpmGridOptions> apply)
+        Action<BpmGridOptions> apply
+    )
     {
         _scene = scene;
         _element = element;
@@ -86,8 +87,13 @@ internal sealed class BpmEstimateFlyout : FAPickerFlyoutBase
         try
         {
             BpmEstimate? estimate = await BpmEstimateService.AnalyzeAsync(
-                _scene, _element, _fonts, _decoders, cancellation.Token,
-                new Progress<int>(_view.ShowProgress));
+                _scene,
+                _element,
+                _fonts,
+                _decoders,
+                cancellation.Token,
+                new Progress<int>(_view.ShowProgress)
+            );
             if (!IsOpen)
             {
                 return;
@@ -102,9 +108,7 @@ internal sealed class BpmEstimateFlyout : FAPickerFlyoutBase
                 _view.ShowError(Strings.BpmEstimate_NoBeats);
             }
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception ex)
         {
             if (IsOpen)
@@ -129,9 +133,6 @@ internal sealed class BpmEstimateFlyout : FAPickerFlyoutBase
 
     private Button? FindButton(string name)
     {
-        return _presenter?
-            .GetVisualDescendants()
-            .OfType<Button>()
-            .FirstOrDefault(button => button.Name == name);
+        return _presenter?.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == name);
     }
 }

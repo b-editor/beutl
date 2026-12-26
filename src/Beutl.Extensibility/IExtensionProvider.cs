@@ -64,6 +64,7 @@ public interface IExtensionProvider
     /// <summary>Acquires the extension identified by <paramref name="id"/> for one operation.</summary>
     bool TryAcquire<TExtension>(
         ExtensionId id,
-        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IExtensionLease<TExtension>? lease)
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IExtensionLease<TExtension>? lease
+    )
         where TExtension : Extension;
 }

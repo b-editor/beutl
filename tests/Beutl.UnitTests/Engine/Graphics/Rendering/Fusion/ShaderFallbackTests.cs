@@ -6,7 +6,6 @@ using Beutl.Graphics.Rendering.Requests;
 using Beutl.Graphics.Shaders;
 using Beutl.Media;
 using Beutl.UnitTests.Engine.Graphics.Backend;
-
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine.Graphics.Rendering.Fusion;
@@ -18,26 +17,30 @@ public sealed class ShaderFallbackTests
 
     [TestCase(ShaderDescriptionKind.CurrentPixel)]
     [TestCase(ShaderDescriptionKind.WholeSource)]
-    public void OrdinaryCpuBackend_RendersEveryPublicShaderFormWithoutSkipping(
-        ShaderDescriptionKind kind)
+    public void OrdinaryCpuBackend_RendersEveryPublicShaderFormWithoutSkipping(ShaderDescriptionKind kind)
     {
         using var source = new CpuRenderTarget(6, 4);
         source.Value.Canvas.Clear(new SKColor(64, 128, 192, 160));
         using Bitmap sourceBitmap = source.Snapshot();
-        ShaderDescription description = kind == ShaderDescriptionKind.CurrentPixel
-            ? ShaderDescription.CurrentPixel(
-                "half4 apply(half4 color) { return half4(color.bgr, color.a); }")
-            : ShaderDescription.WholeSource(
-                "uniform shader src; half4 main(float2 p) { return src.eval(p).bgra; }",
-                RenderBoundsContract.Identity);
+        ShaderDescription description =
+            kind == ShaderDescriptionKind.CurrentPixel
+                ? ShaderDescription.CurrentPixel("half4 apply(half4 color) { return half4(color.bgr, color.a); }")
+                : ShaderDescription.WholeSource(
+                    "uniform shader src; half4 main(float2 p) { return src.eval(p).bgra; }",
+                    RenderBoundsContract.Identity
+                );
         using var node = new ShaderNode(source, description);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            FusionMode = FusionMode.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                FusionMode = FusionMode.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
 
@@ -45,7 +48,10 @@ public sealed class ShaderFallbackTests
         {
             Assert.That(rasterization.Bitmap, Is.Not.Null);
             Assert.That(rasterization.Bounds, Is.EqualTo(s_bounds));
-            Assert.That(FusionBoundaryExecutionTestSupport.SumAbsoluteChannels(rasterization.Bitmap!), Is.GreaterThan(1));
+            Assert.That(
+                FusionBoundaryExecutionTestSupport.SumAbsoluteChannels(rasterization.Bitmap!),
+                Is.GreaterThan(1)
+            );
             AssertBlueRedSwap(sourceBitmap, rasterization.Bitmap!);
         });
     }
@@ -82,26 +88,30 @@ public sealed class ShaderFallbackTests
         using var source = new CpuRenderTarget(6, 4);
         ShaderDescription invalid = ShaderDescription.WholeSource(
             "uniform shader src; half4 main(float2 p) { this is not valid SkSL; }",
-            RenderBoundsContract.Identity);
+            RenderBoundsContract.Identity
+        );
         using var node = new ShaderNode(source, invalid);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            FusionMode = FusionMode.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                FusionMode = FusionMode.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         Assert.That(
             () => renderer.Rasterize(),
-            Throws.TypeOf<InvalidOperationException>()
-                .With.Message.StartsWith("SkSL program validation failed:"));
+            Throws.TypeOf<InvalidOperationException>().With.Message.StartsWith("SkSL program validation failed:")
+        );
     }
 
     [TestCase(ShaderDescriptionKind.WholeSource)]
     [TestCase(ShaderDescriptionKind.CurrentPixel)]
-    public void CompatibilityShaderProgramCache_ColdMissThenWarmHit(
-        ShaderDescriptionKind kind)
+    public void CompatibilityShaderProgramCache_ColdMissThenWarmHit(ShaderDescriptionKind kind)
     {
         using var source = new CpuRenderTarget(6, 4);
         source.Value.Canvas.Clear(new SKColor(64, 128, 192, 160));
@@ -111,33 +121,41 @@ public sealed class ShaderFallbackTests
         {
             description = ShaderDescription.WholeSource(
                 "uniform shader src; half4 main(float2 p) { return src.eval(p).bgra; }",
-                RenderBoundsContract.Identity);
+                RenderBoundsContract.Identity
+            );
         }
         else
         {
             string currentPixelSource =
                 $"/*{new string('界', 22_000)}*/\n"
                 + "uniform float gain; half4 apply(half4 color) { return color.bgra * gain; }";
-            description = ShaderDescription.CurrentPixel(
-                currentPixelSource,
-                static bindings => bindings.Uniform("gain", 1f));
+            description = ShaderDescription.CurrentPixel(currentPixelSource, static bindings =>
+                bindings.Uniform("gain", 1f)
+            );
             SkslMergedProgram fallback = SkslSnippetMerger.MergeAndSplit(
                 [description],
-                SkslBackendBudgetResolver.Portable)[0];
+                SkslBackendBudgetResolver.Portable
+            )[0];
             Assert.That(
                 fallback.OverflowReasons,
                 Does.Contain(SkslBackendLimit.SourceBytes),
-                "the test must exercise the backend-overflow compatibility path");
+                "the test must exercise the backend-overflow compatibility path"
+            );
         }
 
         using var node = new ShaderNode(source, description);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            FusionMode = FusionMode.Disabled,
-        }, new CpuRenderTargetFactory(), RenderProgramCaches.Create());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                FusionMode = FusionMode.Disabled,
+            },
+            new CpuRenderTargetFactory(),
+            RenderProgramCaches.Create()
+        );
 
         using RenderNodeRasterization cold = renderer.Rasterize();
         ProgramCacheStatistics coldStatistics = renderer.ProgramCacheStatistics;
@@ -169,24 +187,32 @@ public sealed class ShaderFallbackTests
         source.Value.Canvas.Clear(new SKColor(64, 128, 192, 160));
         // Over the portable source budget, so the request executor runs the stage on its own instead of in a run.
         ShaderDescription description = ShaderDescription.CurrentPixel(
-            $"/*{new string('界', 22_000)}*/\nhalf4 apply(half4 color) {{ return color.bgra; }}");
-        var afterCustomEffect = new EffectItemSuffixCallbackFilterEffect((context, _) =>
-        {
-            context.CustomEffect(0, static (_, _) => { });
-            context.Shader(description);
-        });
+            $"/*{new string('界', 22_000)}*/\nhalf4 apply(half4 color) {{ return color.bgra; }}"
+        );
+        var afterCustomEffect = new EffectItemSuffixCallbackFilterEffect(
+            (context, _) =>
+            {
+                context.CustomEffect(0, static (_, _) => { });
+                context.Shader(description);
+            }
+        );
         var fallback = new FilterEffectRenderNode(afterCustomEffect.ToResource(CompositionContext.Default));
         fallback.AddChild(new RectangleRenderNode(s_bounds, Brushes.Resource.Red, null));
         using var root = new ContainerRenderNode();
         root.AddChild(new ShaderNode(source, description));
         root.AddChild(fallback);
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            FusionMode = FusionMode.Disabled,
-        }, new CpuRenderTargetFactory(), RenderProgramCaches.Create());
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                FusionMode = FusionMode.Disabled,
+            },
+            new CpuRenderTargetFactory(),
+            RenderProgramCaches.Create()
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         ProgramCacheStatistics statistics = renderer.ProgramCacheStatistics;
@@ -213,8 +239,12 @@ public sealed class ShaderFallbackTests
             using var cpuCanvas = new ImmediateCanvas(cpu, RenderIntent.Preview);
             using var source = new CpuRenderTarget(6, 4);
             source.Value.Canvas.Clear(new SKColor(64, 128, 192, 160));
-            using var node = new ShaderNode(source, ShaderDescription.CurrentPixel(
-                $"/*{new string('界', 22_000)}*/\nhalf4 apply(half4 color) {{ return color.bgra; }}"));
+            using var node = new ShaderNode(
+                source,
+                ShaderDescription.CurrentPixel(
+                    $"/*{new string('界', 22_000)}*/\nhalf4 apply(half4 color) {{ return color.bgra; }}"
+                )
+            );
             var request = new RenderNodeRenderRequest
             {
                 Intent = RenderIntent.Preview,
@@ -235,8 +265,11 @@ public sealed class ShaderFallbackTests
             {
                 Assert.That(onGpu.LastExecutionStatistics.ProgramCacheHits, Is.EqualTo(1));
                 Assert.That(onCpu.LastExecutionStatistics.ProgramCacheHits, Is.EqualTo(1));
-                Assert.That(onGpu.ProgramCacheStatistics.Misses, Is.EqualTo(misses),
-                    "a renderer drawing on another context must not evict the program this one draws with");
+                Assert.That(
+                    onGpu.ProgramCacheStatistics.Misses,
+                    Is.EqualTo(misses),
+                    "a renderer drawing on another context must not evict the program this one draws with"
+                );
             });
         });
     }
@@ -247,8 +280,11 @@ public sealed class ShaderFallbackTests
         (float actualRed, float actualGreen, float actualBlue, float actualAlpha) = ChannelsAt(actual, 0, 0);
         Assert.Multiple(() =>
         {
-            Assert.That(sourceRed, Is.Not.EqualTo(sourceBlue).Within(0.001f),
-                "the source fixture must distinguish a skipped shader from a red/blue swap");
+            Assert.That(
+                sourceRed,
+                Is.Not.EqualTo(sourceBlue).Within(0.001f),
+                "the source fixture must distinguish a skipped shader from a red/blue swap"
+            );
             Assert.That(actualRed, Is.EqualTo(sourceBlue).Within(0.002f));
             Assert.That(actualGreen, Is.EqualTo(sourceGreen).Within(0.002f));
             Assert.That(actualBlue, Is.EqualTo(sourceRed).Within(0.002f));
@@ -256,10 +292,7 @@ public sealed class ShaderFallbackTests
         });
     }
 
-    private static (float Red, float Green, float Blue, float Alpha) ChannelsAt(
-        Bitmap bitmap,
-        int x,
-        int y)
+    private static (float Red, float Green, float Blue, float Alpha) ChannelsAt(Bitmap bitmap, int x, int y)
     {
         Span<ushort> row = bitmap.GetRow<ushort>(y);
         int offset = x * 4;
@@ -267,21 +300,23 @@ public sealed class ShaderFallbackTests
             (float)BitConverter.UInt16BitsToHalf(row[offset]),
             (float)BitConverter.UInt16BitsToHalf(row[offset + 1]),
             (float)BitConverter.UInt16BitsToHalf(row[offset + 2]),
-            (float)BitConverter.UInt16BitsToHalf(row[offset + 3]));
+            (float)BitConverter.UInt16BitsToHalf(row[offset + 3])
+        );
     }
 
-    private static RenderNodeRenderer CreateRenderer(
-        RenderNode node,
-        Rect requestedRegion,
-        FusionMode fusionMode)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            RequestedRegion = requestedRegion,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            FusionMode = fusionMode,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode node, Rect requestedRegion, FusionMode fusionMode) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                RequestedRegion = requestedRegion,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                FusionMode = fusionMode,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     private sealed class ShaderNode(RenderTarget source, ShaderDescription description) : RenderNode
     {
@@ -290,7 +325,8 @@ public sealed class ShaderFallbackTests
             RenderFragmentHandle input = FusionBoundaryExecutionTestSupport.BorrowMaterializedInput(
                 context,
                 source,
-                s_bounds);
+                s_bounds
+            );
             context.Publish(context.Shader(input, description));
         }
     }
@@ -303,11 +339,7 @@ public sealed class ShaderFallbackTests
         public BoundShaderChainNode(RenderTarget source, ICollection<Rect> observedInputBounds)
         {
             _source = source;
-            _stages =
-            [
-                CreateStage(0, observedInputBounds),
-                CreateStage(1, observedInputBounds),
-            ];
+            _stages = [CreateStage(0, observedInputBounds), CreateStage(1, observedInputBounds)];
         }
 
         public override void Process(RenderNodeContext context)
@@ -315,24 +347,21 @@ public sealed class ShaderFallbackTests
             RenderFragmentHandle current = FusionBoundaryExecutionTestSupport.BorrowMaterializedInput(
                 context,
                 _source,
-                s_bounds);
+                s_bounds
+            );
             foreach (ShaderDescription stage in _stages)
                 current = context.Shader(current, stage);
             context.Publish(current);
         }
 
-        private static ShaderDescription CreateStage(
-            int stage,
-            ICollection<Rect> observedInputBounds)
-            => ShaderDescription.CurrentPixel(
+        private static ShaderDescription CreateStage(int stage, ICollection<Rect> observedInputBounds) =>
+            ShaderDescription.CurrentPixel(
                 "uniform float gain; half4 apply(half4 color) { return color * gain; }",
-                bindings => bindings.Uniform(
-                    "gain",
-                    1f,
-                    (writer, value, execution) =>
+                bindings => bindings.Uniform("gain", 1f, (writer, value, execution) =>
                     {
                         observedInputBounds.Add(execution.InputBounds);
                         writer.Set(value);
-                    }));
+                    })
+            );
     }
 }

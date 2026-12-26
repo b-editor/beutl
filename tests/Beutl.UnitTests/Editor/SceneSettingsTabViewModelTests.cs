@@ -21,7 +21,8 @@ public class SceneSettingsTabViewModelTests
     {
         using SceneSettingsTabViewModel viewModel = CreateViewModel(
             out CaptureSceneSettingsService sceneSettingsService,
-            out BlockingPreviewPlayer previewPlayer);
+            out BlockingPreviewPlayer previewPlayer
+        );
 
         Task applyTask = viewModel.Apply.ExecuteAsync();
         await previewPlayer.PauseStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -46,18 +47,48 @@ public class SceneSettingsTabViewModelTests
         });
     }
 
-    [TestCase(0, 600, "00:00:03", "00:00:12", TestName = "Apply_DoesNotCommitAndNotifies_WhenWidthBecomesZeroWhilePausing")]
-    [TestCase(800, 0, "00:00:03", "00:00:12", TestName = "Apply_DoesNotCommitAndNotifies_WhenHeightBecomesZeroWhilePausing")]
-    [TestCase(800, 600, "-00:00:01", "00:00:12", TestName = "Apply_DoesNotCommitAndNotifies_WhenStartBecomesNegativeWhilePausing")]
-    [TestCase(800, 600, "00:00:03", "00:00:00", TestName = "Apply_DoesNotCommitAndNotifies_WhenDurationBecomesZeroWhilePausing")]
+    [TestCase(
+        0,
+        600,
+        "00:00:03",
+        "00:00:12",
+        TestName = "Apply_DoesNotCommitAndNotifies_WhenWidthBecomesZeroWhilePausing"
+    )]
+    [TestCase(
+        800,
+        0,
+        "00:00:03",
+        "00:00:12",
+        TestName = "Apply_DoesNotCommitAndNotifies_WhenHeightBecomesZeroWhilePausing"
+    )]
+    [TestCase(
+        800,
+        600,
+        "-00:00:01",
+        "00:00:12",
+        TestName = "Apply_DoesNotCommitAndNotifies_WhenStartBecomesNegativeWhilePausing"
+    )]
+    [TestCase(
+        800,
+        600,
+        "00:00:03",
+        "00:00:00",
+        TestName = "Apply_DoesNotCommitAndNotifies_WhenDurationBecomesZeroWhilePausing"
+    )]
     [NonParallelizable]
     public async Task Apply_WhenInputsBecomeInvalidWhilePausing_DoesNotCommitAndNotifies(
-        int width, int height, string start, string duration)
+        int width,
+        int height,
+        string start,
+        string duration
+    )
     {
         using var notifications = new NotificationCapture();
         using SceneSettingsTabViewModel viewModel = CreateViewModel(
             out CaptureSceneSettingsService sceneSettingsService,
-            out BlockingPreviewPlayer previewPlayer, notifications: notifications);
+            out BlockingPreviewPlayer previewPlayer,
+            notifications: notifications
+        );
 
         Task applyTask = viewModel.Apply.ExecuteAsync();
         await previewPlayer.PauseStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -74,9 +105,12 @@ public class SceneSettingsTabViewModelTests
         {
             Assert.That(sceneSettingsService.CallCount, Is.EqualTo(0));
             Assert.That(
-                notifications.All.Any(n => n.Message == Beutl.Language.MessageStrings.SceneSettings_ApplyCanceledInputsInvalid),
+                notifications.All.Any(n =>
+                    n.Message == Beutl.Language.MessageStrings.SceneSettings_ApplyCanceledInputsInvalid
+                ),
                 Is.True,
-                "Apply must warn the user instead of cancelling silently when inputs become invalid during the pause");
+                "Apply must warn the user instead of cancelling silently when inputs become invalid during the pause"
+            );
         });
     }
 
@@ -87,7 +121,9 @@ public class SceneSettingsTabViewModelTests
         using var notifications = new NotificationCapture();
         using SceneSettingsTabViewModel viewModel = CreateViewModel(
             out CaptureSceneSettingsService sceneSettingsService,
-            out BlockingPreviewPlayer previewPlayer, notifications: notifications);
+            out BlockingPreviewPlayer previewPlayer,
+            notifications: notifications
+        );
 
         Task applyTask = viewModel.Apply.ExecuteAsync();
         await previewPlayer.PauseStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -101,8 +137,11 @@ public class SceneSettingsTabViewModelTests
         {
             Assert.That(sceneSettingsService.CallCount, Is.EqualTo(0));
             Assert.That(
-                notifications.All.Any(n => n.Message == Beutl.Language.MessageStrings.SceneSettings_ApplyCanceledInputsInvalid),
-                Is.True);
+                notifications.All.Any(n =>
+                    n.Message == Beutl.Language.MessageStrings.SceneSettings_ApplyCanceledInputsInvalid
+                ),
+                Is.True
+            );
         });
     }
 
@@ -113,7 +152,8 @@ public class SceneSettingsTabViewModelTests
         using SceneSettingsTabViewModel viewModel = CreateViewModel(
             out CaptureSceneSettingsService sceneSettingsService,
             out BlockingPreviewPlayer previewPlayer,
-            isPlaying: false);
+            isPlaying: false
+        );
 
         Task applyTask = viewModel.Apply.ExecuteAsync();
         await previewPlayer.PauseStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -137,7 +177,10 @@ public class SceneSettingsTabViewModelTests
             Duration = { Value = MediaTime.FromFrames(301, rate) },
         };
         using SceneSettingsTabViewModel viewModel = CreateViewModel(
-            scene, out CaptureSceneSettingsService sceneSettingsService, out BlockingPreviewPlayer previewPlayer);
+            scene,
+            out CaptureSceneSettingsService sceneSettingsService,
+            out BlockingPreviewPlayer previewPlayer
+        );
         previewPlayer.CompletePause();
 
         viewModel.Width.Value = 800;
@@ -155,7 +198,8 @@ public class SceneSettingsTabViewModelTests
         });
 
         // A frame time as earlier versions showed it, rounded down to a tick.
-        static string Truncated(MediaTime time) => TimeSpan.FromTicks(time.ToTicks(MidpointRounding.ToNegativeInfinity)).ToString();
+        static string Truncated(MediaTime time) =>
+            TimeSpan.FromTicks(time.ToTicks(MidpointRounding.ToNegativeInfinity)).ToString();
     }
 
     // The player reads the volume with each buffer, so changing it alone does not stop playback.
@@ -164,7 +208,10 @@ public class SceneSettingsTabViewModelTests
     {
         var scene = new Scene(640, 480, string.Empty) { Duration = { Value = MediaTime.FromSeconds(5) } };
         using SceneSettingsTabViewModel viewModel = CreateViewModel(
-            scene, out CaptureSceneSettingsService sceneSettingsService, out BlockingPreviewPlayer previewPlayer);
+            scene,
+            out CaptureSceneSettingsService sceneSettingsService,
+            out BlockingPreviewPlayer previewPlayer
+        );
         viewModel.MasterVolume.Value = 40f;
 
         await viewModel.Apply.ExecuteAsync().WaitAsync(TimeSpan.FromSeconds(5));
@@ -208,7 +255,10 @@ public class SceneSettingsTabViewModelTests
             SampleRate = { Value = 48000 },
         };
         using SceneSettingsTabViewModel viewModel = CreateViewModel(
-            scene, out CaptureSceneSettingsService service, out BlockingPreviewPlayer player);
+            scene,
+            out CaptureSceneSettingsService service,
+            out BlockingPreviewPlayer player
+        );
         player.CompletePause();
 
         Assert.Multiple(() =>
@@ -258,7 +308,10 @@ public class SceneSettingsTabViewModelTests
             Duration = { Value = MediaTime.FromFrames(301, rate30) },
         };
         using SceneSettingsTabViewModel viewModel = CreateViewModel(
-            scene, out CaptureSceneSettingsService service, out BlockingPreviewPlayer player);
+            scene,
+            out CaptureSceneSettingsService service,
+            out BlockingPreviewPlayer player
+        );
         player.CompletePause();
 
         viewModel.FrameRateInput.Value = "60";
@@ -280,7 +333,11 @@ public class SceneSettingsTabViewModelTests
     [TestCase("30", "29.97", "00:00:05", 150)]
     [TestCase("30", "60", "00:00:01.0100000", 61)]
     public async Task Apply_takes_a_typed_start_to_the_nearest_frame(
-        string sceneRate, string typedRate, string typed, long frame)
+        string sceneRate,
+        string typedRate,
+        string typed,
+        long frame
+    )
     {
         var scene = new Scene(640, 480, string.Empty)
         {
@@ -288,7 +345,10 @@ public class SceneSettingsTabViewModelTests
             Duration = { Value = MediaTime.FromSeconds(10) },
         };
         using SceneSettingsTabViewModel viewModel = CreateViewModel(
-            scene, out CaptureSceneSettingsService service, out BlockingPreviewPlayer player);
+            scene,
+            out CaptureSceneSettingsService service,
+            out BlockingPreviewPlayer player
+        );
         player.CompletePause();
 
         viewModel.FrameRateInput.Value = typedRate;
@@ -311,7 +371,10 @@ public class SceneSettingsTabViewModelTests
             Duration = { Value = MediaTime.FromSeconds(10) },
         };
         using SceneSettingsTabViewModel viewModel = CreateViewModel(
-            scene, out CaptureSceneSettingsService service, out BlockingPreviewPlayer player);
+            scene,
+            out CaptureSceneSettingsService service,
+            out BlockingPreviewPlayer player
+        );
         player.CompletePause();
 
         viewModel.Width.Value = 800;
@@ -340,7 +403,11 @@ public class SceneSettingsTabViewModelTests
         };
         using var history = new HistoryHarness(scene);
         using SceneSettingsTabViewModel viewModel = CreateViewModel(
-            scene, out _, out BlockingPreviewPlayer player, service: new SceneSettingsService(history.History));
+            scene,
+            out _,
+            out BlockingPreviewPlayer player,
+            service: new SceneSettingsService(history.History)
+        );
         player.CompletePause();
 
         viewModel.StartInput.Value = "00:00:05";
@@ -361,14 +428,22 @@ public class SceneSettingsTabViewModelTests
     private static SceneSettingsTabViewModel CreateViewModel(
         out CaptureSceneSettingsService sceneSettingsService,
         out BlockingPreviewPlayer previewPlayer,
-        bool isPlaying = true, Beutl.Services.INotificationService? notifications = null)
+        bool isPlaying = true,
+        Beutl.Services.INotificationService? notifications = null
+    )
     {
         var scene = new Scene(640, 480, string.Empty)
         {
             Start = { Value = MediaTime.FromSeconds(1) },
             Duration = { Value = MediaTime.FromSeconds(5) },
         };
-        SceneSettingsTabViewModel viewModel = CreateViewModel(scene, out sceneSettingsService, out previewPlayer, isPlaying, notifications);
+        SceneSettingsTabViewModel viewModel = CreateViewModel(
+            scene,
+            out sceneSettingsService,
+            out previewPlayer,
+            isPlaying,
+            notifications
+        );
         viewModel.Width.Value = 800;
         viewModel.Height.Value = 600;
         viewModel.StartInput.Value = TimeSpan.FromSeconds(2).ToString();
@@ -380,8 +455,10 @@ public class SceneSettingsTabViewModelTests
         Scene scene,
         out CaptureSceneSettingsService sceneSettingsService,
         out BlockingPreviewPlayer previewPlayer,
-        bool isPlaying = true, Beutl.Services.INotificationService? notifications = null,
-        ISceneSettingsService? service = null)
+        bool isPlaying = true,
+        Beutl.Services.INotificationService? notifications = null,
+        ISceneSettingsService? service = null
+    )
     {
         sceneSettingsService = new CaptureSceneSettingsService();
         previewPlayer = new BlockingPreviewPlayer(isPlaying);
@@ -397,8 +474,8 @@ public class SceneSettingsTabViewModelTests
     {
         public Scene Scene { get; } = scene;
 
-        public IReactiveProperty<TimelineOptions> Options { get; } = new ReactiveProperty<TimelineOptions>(
-            new TimelineOptions { MaxLayerCount = 4 });
+        public IReactiveProperty<TimelineOptions> Options { get; } =
+            new ReactiveProperty<TimelineOptions>(new TimelineOptions { MaxLayerCount = 4 });
 
         public IObservable<float> Scale => Options.Select(x => x.Scale);
 

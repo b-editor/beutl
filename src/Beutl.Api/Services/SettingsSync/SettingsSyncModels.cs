@@ -73,7 +73,8 @@ internal sealed record SettingsSyncStatus(
     SettingsSyncErrorKind? Error = null,
     string? ErrorDocument = null,
     SettingsSyncStopReason? StopReason = null,
-    IReadOnlyList<string>? EnabledDocuments = null)
+    IReadOnlyList<string>? EnabledDocuments = null
+)
 {
     public static SettingsSyncStatus Off { get; } = new(SettingsSyncStatusKind.Off);
 
@@ -95,12 +96,23 @@ internal sealed record SettingsSyncLocalChange(string Key, JsonNode? Value, bool
 // EnvironmentId is null for an edit of this home's environment, and names the environment of an edit made here for
 // another one (#5192), whose slot is then that environment's own value.
 internal sealed record SettingsSyncOutboxEntry(
-    string Document, string Key, SettingsSyncSlot Slot, JsonNode? Value, bool Removed, long Sequence,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EnvironmentId = null);
+    string Document,
+    string Key,
+    SettingsSyncSlot Slot,
+    JsonNode? Value,
+    bool Removed,
+    long Sequence,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EnvironmentId = null
+);
 
 // What an outbox entry will write, before it has a sequence number.
 internal readonly record struct SettingsSyncWrite(
-    string Key, SettingsSyncSlot Slot, JsonNode? Value, bool Removed = false, string? EnvironmentId = null);
+    string Key,
+    SettingsSyncSlot Slot,
+    JsonNode? Value,
+    bool Removed = false,
+    string? EnvironmentId = null
+);
 
 // How a merge treats the cloud's content: a regular cycle, or turning a document on with a choice.
 internal sealed record SettingsSyncMergeContext(string EnvironmentId, SettingsSyncEnableChoice? EnableChoice = null)
@@ -125,7 +137,8 @@ internal sealed record SettingsSyncKeyValues(
     string ThisEnvironmentId,
     bool HasDefault,
     JsonNode? Default,
-    IReadOnlyDictionary<string, JsonNode?> EnvironmentValues)
+    IReadOnlyDictionary<string, JsonNode?> EnvironmentValues
+)
 {
     public bool HasOwnValue => EnvironmentValues.ContainsKey(ThisEnvironmentId);
 
@@ -147,7 +160,8 @@ internal sealed record SettingsSyncEnvironmentInfo(
     string? ClientVersion,
     DateTimeOffset? RegisteredAt,
     DateTimeOffset? LastSyncAt,
-    bool IsThisEnvironment)
+    bool IsThisEnvironment
+)
 {
     // The packages the environment has installed (#5195). None for one whose build does not list them.
     public IReadOnlyList<SettingsSyncEnvironmentPackage> Packages { get; init; } = [];

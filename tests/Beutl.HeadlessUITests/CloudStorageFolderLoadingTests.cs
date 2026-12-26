@@ -125,7 +125,8 @@ public sealed class CloudStorageFolderLoadingTests
         await using var scope = new StorageScope(() => DateTimeOffset.UnixEpoch);
         var vm = scope.ViewModel;
         await scope.LoadFirstAsync(FolderResponse(null));
-        for (int i = 0; i < 7; i++) await VisitNewFolder(i);
+        for (int i = 0; i < 7; i++)
+            await VisitNewFolder(i);
         await vm.OpenFolderAsync(vm.Items.Single(x => x.Id == "folder-0"));
         await vm.NavigateToAsync(vm.Breadcrumbs[0]);
         await VisitNewFolder(7);
@@ -134,7 +135,11 @@ public sealed class CloudStorageFolderLoadingTests
         Assert.That(scope.Handler.Requests, Has.Count.EqualTo(9), "The recently visited folder should remain cached.");
         await vm.NavigateToAsync(vm.Breadcrumbs[0]);
         await VisitNewFolder(1);
-        Assert.That(scope.Handler.Requests, Has.Count.EqualTo(10), "The least recently used folder should be fetched again.");
+        Assert.That(
+            scope.Handler.Requests,
+            Has.Count.EqualTo(10),
+            "The least recently used folder should be fetched again."
+        );
 
         async Task VisitNewFolder(int index)
         {
@@ -152,14 +157,22 @@ public sealed class CloudStorageFolderLoadingTests
             var json = JsonNode.Parse(Response(folder: folder))!;
             if (folder == null)
             {
-                var entries = new JsonArray(Enumerable.Range(0, 8).Select(i => (JsonNode)new JsonObject
-                {
-                    ["id"] = $"folder-{i}",
-                    ["kind"] = "folder",
-                    ["name"] = $"Folder {i}",
-                    ["parentId"] = null,
-                    ["actions"] = new JsonArray("open", "rename", "move", "delete"),
-                }).ToArray());
+                var entries = new JsonArray(
+                    Enumerable
+                        .Range(0, 8)
+                        .Select(i =>
+                            (JsonNode)
+                                new JsonObject
+                                {
+                                    ["id"] = $"folder-{i}",
+                                    ["kind"] = "folder",
+                                    ["name"] = $"Folder {i}",
+                                    ["parentId"] = null,
+                                    ["actions"] = new JsonArray("open", "rename", "move", "delete"),
+                                }
+                        )
+                        .ToArray()
+                );
                 foreach (var entry in json["entries"]!.AsArray().Where(x => x!["kind"]!.GetValue<string>() == "file"))
                     entries.Add(entry!.DeepClone());
                 json["entries"] = entries;
@@ -243,7 +256,12 @@ public sealed class CloudStorageFolderLoadingTests
         var vm = scope.ViewModel;
         await scope.LoadFirstAsync(Response());
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 320, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -264,7 +282,11 @@ public sealed class CloudStorageFolderLoadingTests
                 _ = vm.OpenFolderAsync(vm.Items[0]);
             else
             {
-                Assert.That(container.IsKeyboardFocusWithin, Is.True, "The folder must retain keyboard focus during prefetch.");
+                Assert.That(
+                    container.IsKeyboardFocusWithin,
+                    Is.True,
+                    "The folder must retain keyboard focus during prefetch."
+                );
                 Assert.That(list.SelectedIndex, Is.EqualTo(0));
                 window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
                 window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
@@ -275,6 +297,9 @@ public sealed class CloudStorageFolderLoadingTests
             await WaitFor(() => !vm.IsLoading.Value && vm.Items.Count == 1);
             Assert.That(vm.Items.Single().Id, Is.EqualTo("child"));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 }

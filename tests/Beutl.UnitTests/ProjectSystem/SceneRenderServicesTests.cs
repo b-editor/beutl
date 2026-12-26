@@ -33,7 +33,13 @@ public class SceneRenderServicesTests
         {
             Assert.That(copy, Is.EqualTo(services).And.Not.SameAs(services));
             Assert.That(services with { Fonts = new FontManager(new FontConfig()) }, Is.Not.EqualTo(services));
-            Assert.That(services with { Decoders = new DecoderRegistry(new ExtensionConfig()) }, Is.Not.EqualTo(services));
+            Assert.That(
+                services with
+                {
+                    Decoders = new DecoderRegistry(new ExtensionConfig()),
+                },
+                Is.Not.EqualTo(services)
+            );
             Assert.That(services with { EditorConfig = new EditorConfig() }, Is.Not.EqualTo(services));
             Assert.That(services with { ProxyConfig = new ProxyStoreConfig() }, Is.Not.EqualTo(services));
         });
@@ -55,7 +61,10 @@ public class SceneRenderServicesTests
         Assert.Multiple(() =>
         {
             Assert.That(defaultRenderer.CacheOptions, Is.SameAs(RenderCacheOptions.Default));
-            Assert.That(configuredRenderer.CacheOptions, Is.EqualTo(RenderCacheOptions.CreateFromConfiguration(configuration)));
+            Assert.That(
+                configuredRenderer.CacheOptions,
+                Is.EqualTo(RenderCacheOptions.CreateFromConfiguration(configuration))
+            );
             Assert.That(configuredRenderer.Compositor.Services, Is.SameAs(services));
         });
     }
@@ -109,7 +118,10 @@ public class SceneRenderServicesTests
             forwarded.Decoders = new DecoderRegistry(new ExtensionConfig());
             SceneCompositor.Refresh(ref nested, scene, new SceneDrawable(), forwarded);
             Assert.That(nested, Is.Not.SameAs(first));
-            Assert.That(nested!.Services, Is.EqualTo(services with { Fonts = forwarded.Fonts, Decoders = forwarded.Decoders }));
+            Assert.That(
+                nested!.Services,
+                Is.EqualTo(services with { Fonts = forwarded.Fonts, Decoders = forwarded.Decoders })
+            );
         }
         finally
         {
@@ -154,19 +166,36 @@ public class SceneRenderServicesTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(() => new SceneCompositor(scene, null!), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services"));
-            Assert.That(() => new SceneRenderer(scene, null!, RenderIntent.Preview), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services"));
-            Assert.That(() => new SceneComposer(scene, null!), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services"));
-            Assert.That(() => new ObjectTemplateService(null!), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("renderServices"));
-            Assert.That(() => new ObjectTemplateService(null!, directory.Path), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("renderServices"));
+            Assert.That(
+                () => new SceneCompositor(scene, null!),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services")
+            );
+            Assert.That(
+                () => new SceneRenderer(scene, null!, RenderIntent.Preview),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services")
+            );
+            Assert.That(
+                () => new SceneComposer(scene, null!),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services")
+            );
+            Assert.That(
+                () => new ObjectTemplateService(null!),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("renderServices")
+            );
+            Assert.That(
+                () => new ObjectTemplateService(null!, directory.Path),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("renderServices")
+            );
         });
     }
 
     [Test]
     public void TemplatePreviewMethodsRejectNullServices()
     {
-        Assert.That(async () => await ObjectTemplatePreviewRenderer.RenderPngAsync(null!, new AudioEffectGroup()),
-            Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services"));
+        Assert.That(
+            async () => await ObjectTemplatePreviewRenderer.RenderPngAsync(null!, new AudioEffectGroup()),
+            Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services")
+        );
     }
 
     [Test]
@@ -178,12 +207,14 @@ public class SceneRenderServicesTests
         using var templates = new ObjectTemplateService(services, directory.Path);
         var element = new Element { Length = { Value = MediaTime.FromSeconds(1) } };
         element.AddObject(new TemplateRenderServicesCapture());
-        element.AddObject(new RectShape
-        {
-            Width = { Value = 32 },
-            Height = { Value = 32 },
-            Fill = { Value = new SolidColorBrush(Colors.Red) },
-        });
+        element.AddObject(
+            new RectShape
+            {
+                Width = { Value = 32 },
+                Height = { Value = 32 },
+                Fill = { Value = new SolidColorBrush(Colors.Red) },
+            }
+        );
         var captured = new List<SceneRenderServices>();
         TemplateRenderServicesCapture.OnEvaluate = captured.Add;
 
@@ -205,8 +236,8 @@ public class SceneRenderServicesTests
         }
     }
 
-    private static SceneRenderServices CreateServices()
-        => new(TestFonts.Manager, new DecoderRegistry(new ExtensionConfig()), new EditorConfig(), new ProxyStoreConfig());
+    private static SceneRenderServices CreateServices() =>
+        new(TestFonts.Manager, new DecoderRegistry(new ExtensionConfig()), new EditorConfig(), new ProxyStoreConfig());
 
     private static void AddElement(Scene scene, EngineObject obj, int layer = 0)
     {

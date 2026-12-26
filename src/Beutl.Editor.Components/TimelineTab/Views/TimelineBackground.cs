@@ -31,15 +31,12 @@ public sealed partial class TimelineBackground : TemplatedControl
 
         double width = Bounds.Width;
         double height = Bounds.Height;
-        var pen = new Pen()
-        {
-            Brush = BorderBrush,
-            Thickness = 0.2,
-        };
+        var pen = new Pen() { Brush = BorderBrush, Thickness = 0.2 };
         double next = 0;
         foreach (double y in (DataContext as TimelineTabViewModel)?.GetRowLines() ?? [])
         {
-            if (y >= height) return;
+            if (y >= height)
+                return;
             context.DrawLine(pen, new Point(0, y), new Point(width, y));
             next = y + ItemHeight;
         }

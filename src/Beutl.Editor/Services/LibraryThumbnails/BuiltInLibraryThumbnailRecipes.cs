@@ -24,19 +24,23 @@ internal static class BuiltInLibraryThumbnailRecipes
 
     private static void RegisterBlurs()
     {
-        LibraryThumbnailRecipes.Register<Blur>((effect, context) =>
-            context.Animate(effect.Sigma, p => Square(context.Scale(36) * Wave(p))));
+        LibraryThumbnailRecipes.Register<Blur>(
+            (effect, context) => context.Animate(effect.Sigma, p => Square(context.Scale(36) * Wave(p)))
+        );
 
         // A thumbnail is a sixth of the frame, so the radius is wide enough to leave a halo there, and the amount no
         // more than a photograph takes before its edges glow.
-        LibraryThumbnailRecipes.Register<Sharpen>((effect, context) =>
-        {
-            effect.Radius.Value = context.Scale(24);
-            context.Animate(effect.Amount, p => 250 * Wave(p));
-        });
+        LibraryThumbnailRecipes.Register<Sharpen>(
+            (effect, context) =>
+            {
+                effect.Radius.Value = context.Scale(24);
+                context.Animate(effect.Amount, p => 250 * Wave(p));
+            }
+        );
 
-        LibraryThumbnailRecipes.Register<RadialBlur>((effect, context) =>
-            context.Animate(effect.Amount, p => 40 * Wave(p)));
+        LibraryThumbnailRecipes.Register<RadialBlur>(
+            (effect, context) => context.Animate(effect.Amount, p => 40 * Wave(p))
+        );
 
         // A motion blur only shows on moving content, so the picture sweeps from side to side, fastest at the middle.
         LibraryThumbnailRecipes.Register<MotionBlur>(LibraryThumbnailSample.Object, (effect, context) =>
@@ -141,32 +145,40 @@ internal static class BuiltInLibraryThumbnailRecipes
             context.Animate(effect.RangeOffset, p => -70 * (1 - Wave(p)));
         });
 
-        LibraryThumbnailRecipes.Register<Clipping>((effect, context) =>
-        {
-            context.Animate(effect.Left, p => context.Scale(300) * Wave(p));
-            context.Animate(effect.Right, p => context.Scale(300) * Wave(p));
-            context.Animate(effect.Top, p => context.Scale(150) * Wave(p));
-            context.Animate(effect.Bottom, p => context.Scale(150) * Wave(p));
-        });
+        LibraryThumbnailRecipes.Register<Clipping>(
+            (effect, context) =>
+            {
+                context.Animate(effect.Left, p => context.Scale(300) * Wave(p));
+                context.Animate(effect.Right, p => context.Scale(300) * Wave(p));
+                context.Animate(effect.Top, p => context.Scale(150) * Wave(p));
+                context.Animate(effect.Bottom, p => context.Scale(150) * Wave(p));
+            }
+        );
 
-        LibraryThumbnailRecipes.Register<DiagonalClipping>((effect, context) =>
-            context.Animate(effect.Width, p => context.Scale(2400 - (2000 * Wave(p)))));
+        LibraryThumbnailRecipes.Register<DiagonalClipping>(
+            (effect, context) => context.Animate(effect.Width, p => context.Scale(2400 - (2000 * Wave(p))))
+        );
 
         LibraryThumbnailRecipes.Register<Dilate>(LibraryThumbnailSample.Text, (effect, context) =>
-            AnimateRadius(effect.RadiusX, effect.RadiusY, context));
+            AnimateRadius(effect.RadiusX, effect.RadiusY, context)
+        );
 
         LibraryThumbnailRecipes.Register<Erode>(LibraryThumbnailSample.Text, (effect, context) =>
-            AnimateRadius(effect.RadiusX, effect.RadiusY, context));
+            AnimateRadius(effect.RadiusX, effect.RadiusY, context)
+        );
 
-        LibraryThumbnailRecipes.Register<SplitEffect>((effect, context) =>
-        {
-            effect.HorizontalDivisions.Value = 3;
-            context.Animate(effect.HorizontalSpacing, p => context.Scale(80) * Wave(p));
-            context.Animate(effect.VerticalSpacing, p => context.Scale(80) * Wave(p));
-        });
+        LibraryThumbnailRecipes.Register<SplitEffect>(
+            (effect, context) =>
+            {
+                effect.HorizontalDivisions.Value = 3;
+                context.Animate(effect.HorizontalSpacing, p => context.Scale(80) * Wave(p));
+                context.Animate(effect.VerticalSpacing, p => context.Scale(80) * Wave(p));
+            }
+        );
 
         LibraryThumbnailRecipes.Register<RepeatEffect>(LibraryThumbnailSample.Object, (effect, context) =>
-            context.Animate(effect.Spacing, p => Square(context.Scale(120) * Wave(p))));
+            context.Animate(effect.Spacing, p => Square(context.Scale(120) * Wave(p)))
+        );
 
         LibraryThumbnailRecipes.Register<TransformEffect>(LibraryThumbnailSample.Object, (effect, context) =>
         {
@@ -179,83 +191,100 @@ internal static class BuiltInLibraryThumbnailRecipes
         // edges.
         LibraryThumbnailRecipes.Register<ShakeEffect>(LibraryThumbnailSample.Object, (_, _) => { });
 
-        LibraryThumbnailRecipes.Register<MosaicEffect>((effect, context) =>
-            context.Animate(effect.TileSize, p => Square(context.Scale(8 + (72 * Wave(p))))));
+        LibraryThumbnailRecipes.Register<MosaicEffect>(
+            (effect, context) => context.Animate(effect.TileSize, p => Square(context.Scale(8 + (72 * Wave(p)))))
+        );
     }
 
     private static void RegisterColors()
     {
         LibraryThumbnailRecipes.Register<HueRotate>(LibraryThumbnailSample.Shapes, (effect, context) =>
-            context.Animate(effect.Angle, p => 360 * p));
+            context.Animate(effect.Angle, p => 360 * p)
+        );
 
-        LibraryThumbnailRecipes.Register<Saturate>((effect, context) =>
-            context.Animate(effect.Amount, p => 100 - (100 * Wave(p))));
+        LibraryThumbnailRecipes.Register<Saturate>(
+            (effect, context) => context.Animate(effect.Amount, p => 100 - (100 * Wave(p)))
+        );
 
-        LibraryThumbnailRecipes.Register<Brightness>((effect, context) =>
-            context.Animate(effect.Amount, p => 100 + (120 * Wave(p))));
+        LibraryThumbnailRecipes.Register<Brightness>(
+            (effect, context) => context.Animate(effect.Amount, p => 100 + (120 * Wave(p)))
+        );
 
-        LibraryThumbnailRecipes.Register<OpacityEffect>((effect, context) =>
-            context.Animate(effect.Opacity, p => 100 - (80 * Wave(p))));
+        LibraryThumbnailRecipes.Register<OpacityEffect>(
+            (effect, context) => context.Animate(effect.Opacity, p => 100 - (80 * Wave(p)))
+        );
 
-        LibraryThumbnailRecipes.Register<Gamma>((effect, context) =>
-            context.Animate(effect.Amount, p => 100 + (150 * Wave(p))));
+        LibraryThumbnailRecipes.Register<Gamma>(
+            (effect, context) => context.Animate(effect.Amount, p => 100 + (150 * Wave(p)))
+        );
 
-        LibraryThumbnailRecipes.Register<ToneMapping>((effect, context) =>
-            context.Animate(effect.Exposure, p => 2 * Wave(p)));
+        LibraryThumbnailRecipes.Register<ToneMapping>(
+            (effect, context) => context.Animate(effect.Exposure, p => 2 * Wave(p))
+        );
 
-        LibraryThumbnailRecipes.Register<Invert>((effect, context) =>
-            context.Animate(effect.Amount, p => 100 * Wave(p)));
+        LibraryThumbnailRecipes.Register<Invert>(
+            (effect, context) => context.Animate(effect.Amount, p => 100 * Wave(p))
+        );
 
-        LibraryThumbnailRecipes.Register<Negaposi>((effect, context) =>
-        {
-            effect.Red.Value = 255;
-            effect.Green.Value = 255;
-            effect.Blue.Value = 255;
-            context.Animate(effect.Strength, p => 100 * Wave(p));
-        });
+        LibraryThumbnailRecipes.Register<Negaposi>(
+            (effect, context) =>
+            {
+                effect.Red.Value = 255;
+                effect.Green.Value = 255;
+                effect.Blue.Value = 255;
+                context.Animate(effect.Strength, p => 100 * Wave(p));
+            }
+        );
 
         // The value is of linear light, where a quarter leaves the brighter part of a picture.
-        LibraryThumbnailRecipes.Register<Threshold>((effect, context) =>
-            context.Animate(effect.Value, p => 10 + (15 * Wave(p))));
+        LibraryThumbnailRecipes.Register<Threshold>(
+            (effect, context) => context.Animate(effect.Value, p => 10 + (15 * Wave(p)))
+        );
 
-        LibraryThumbnailRecipes.Register<HighContrast>((effect, context) =>
-            context.Animate(effect.Contrast, p => 90 * Wave(p)));
+        LibraryThumbnailRecipes.Register<HighContrast>(
+            (effect, context) => context.Animate(effect.Contrast, p => 90 * Wave(p))
+        );
 
-        LibraryThumbnailRecipes.Register<Lighting>((effect, context) =>
-        {
-            context.Animate(effect.Multiply, p => Mix(Colors.White, Color.FromRgb(0xFF, 0xA8, 0x70), Wave(p)));
-            context.Animate(effect.Add, p => Mix(Colors.Black, Color.FromRgb(0x30, 0x10, 0x00), Wave(p)));
-        });
-
-        LibraryThumbnailRecipes.Register<ColorGrading>((effect, context) =>
-        {
-            context.Animate(effect.Temperature, p => 70 * Wave(p));
-            context.Animate(effect.Contrast, p => 30 * Wave(p));
-            context.Animate(effect.Saturation, p => 25 * Wave(p));
-        });
-
-        LibraryThumbnailRecipes.Register<Curves>((effect, context) =>
-            context.Animate(effect.MasterCurve, p =>
+        LibraryThumbnailRecipes.Register<Lighting>(
+            (effect, context) =>
             {
-                float bend = 0.18f * Wave(p);
-                return new CurveMap(
-                [
-                    new CurveControlPoint(0, 0),
-                    new CurveControlPoint(0.25f, 0.25f - bend),
-                    new CurveControlPoint(0.75f, 0.75f + bend),
-                    new CurveControlPoint(1, 1),
-                ]);
-            }));
+                context.Animate(effect.Multiply, p => Mix(Colors.White, Color.FromRgb(0xFF, 0xA8, 0x70), Wave(p)));
+                context.Animate(effect.Add, p => Mix(Colors.Black, Color.FromRgb(0x30, 0x10, 0x00), Wave(p)));
+            }
+        );
+
+        LibraryThumbnailRecipes.Register<ColorGrading>(
+            (effect, context) =>
+            {
+                context.Animate(effect.Temperature, p => 70 * Wave(p));
+                context.Animate(effect.Contrast, p => 30 * Wave(p));
+                context.Animate(effect.Saturation, p => 25 * Wave(p));
+            }
+        );
+
+        LibraryThumbnailRecipes.Register<Curves>((effect, context) => context.Animate(effect.MasterCurve, p =>
+                {
+                    float bend = 0.18f * Wave(p);
+                    return new CurveMap([
+                        new CurveControlPoint(0, 0),
+                        new CurveControlPoint(0.25f, 0.25f - bend),
+                        new CurveControlPoint(0.75f, 0.75f + bend),
+                        new CurveControlPoint(1, 1),
+                    ]);
+                }));
 
         // The grain cells need to span a thumbnail pixel to show up at the thumbnail's density.
-        LibraryThumbnailRecipes.Register<FilmGrain>((effect, context) =>
-        {
-            effect.Size.Value = context.Scale(8);
-            context.Animate(effect.Amount, p => 70 * Wave(p));
-        });
+        LibraryThumbnailRecipes.Register<FilmGrain>(
+            (effect, context) =>
+            {
+                effect.Size.Value = context.Scale(8);
+                context.Animate(effect.Amount, p => 70 * Wave(p));
+            }
+        );
 
-        LibraryThumbnailRecipes.Register<Vignette>((effect, context) =>
-            context.Animate(effect.Amount, p => 100 * Wave(p)));
+        LibraryThumbnailRecipes.Register<Vignette>(
+            (effect, context) => context.Animate(effect.Amount, p => 100 * Wave(p))
+        );
 
         LibraryThumbnailRecipes.Register<ColorShift>(LibraryThumbnailSample.Shapes, (effect, context) =>
         {
@@ -264,26 +293,29 @@ internal static class BuiltInLibraryThumbnailRecipes
         });
 
         LibraryThumbnailRecipes.Register<LensChromaticAberration>(LibraryThumbnailSample.Shapes, (effect, context) =>
-            context.Animate(effect.Amount, p => 10 * Wave(p)));
+            context.Animate(effect.Amount, p => 10 * Wave(p))
+        );
 
-        LibraryThumbnailRecipes.Register<BlendEffect>((effect, context) =>
-        {
-            var brush = new LinearGradientBrush
+        LibraryThumbnailRecipes.Register<BlendEffect>(
+            (effect, context) =>
             {
-                StartPoint = { Value = RelativePoint.TopLeft },
-                EndPoint = { Value = RelativePoint.BottomRight },
-                GradientStops =
+                var brush = new LinearGradientBrush
                 {
-                    new GradientStop(Color.FromRgb(0xF4, 0x3F, 0x5E), 0),
-                    new GradientStop(Color.FromRgb(0x06, 0xB6, 0xD4), 1),
-                },
-            };
-            // Unlike the default, which keeps only the brush, this keeps the picture where the brush is clear, so
-            // the thumbnail starts from the picture.
-            effect.BlendMode.Value = BlendMode.SrcATop;
-            context.Animate(brush.Opacity, p => 70 * Wave(p));
-            effect.Brush.Value = brush;
-        });
+                    StartPoint = { Value = RelativePoint.TopLeft },
+                    EndPoint = { Value = RelativePoint.BottomRight },
+                    GradientStops =
+                    {
+                        new GradientStop(Color.FromRgb(0xF4, 0x3F, 0x5E), 0),
+                        new GradientStop(Color.FromRgb(0x06, 0xB6, 0xD4), 1),
+                    },
+                };
+                // Unlike the default, which keeps only the brush, this keeps the picture where the brush is clear, so
+                // the thumbnail starts from the picture.
+                effect.BlendMode.Value = BlendMode.SrcATop;
+                context.Animate(brush.Opacity, p => 70 * Wave(p));
+                effect.Brush.Value = brush;
+            }
+        );
     }
 
     private static void RegisterKeys()
@@ -321,13 +353,16 @@ internal static class BuiltInLibraryThumbnailRecipes
         });
 
         LibraryThumbnailRecipes.Register<PolarCoordinates>(LibraryThumbnailSample.Shapes, (effect, context) =>
-            context.Animate(effect.Amount, p => 100 * Wave(p)));
+            context.Animate(effect.Amount, p => 100 * Wave(p))
+        );
 
-        LibraryThumbnailRecipes.Register<PixelSortEffect>((effect, context) =>
-        {
-            effect.ThresholdMin.Value = 10;
-            context.Animate(effect.ThresholdMax, p => 20 + (75 * Wave(p)));
-        });
+        LibraryThumbnailRecipes.Register<PixelSortEffect>(
+            (effect, context) =>
+            {
+                effect.ThresholdMin.Value = 10;
+                context.Animate(effect.ThresholdMax, p => 20 + (75 * Wave(p)));
+            }
+        );
 
         // The map pushes the middle of the picture aside, most where the map is most opaque.
         LibraryThumbnailRecipes.Register<DisplacementMapEffect>(LibraryThumbnailSample.Shapes, (effect, context) =>
@@ -348,16 +383,26 @@ internal static class BuiltInLibraryThumbnailRecipes
 
         LibraryThumbnailRecipes.Register<MeshWarp>(LibraryThumbnailSample.Shapes, (effect, context) =>
         {
-            context.Animate(effect.Mesh, p => MeshWarpGrid.Default
-                .WithPoint(0, 2, new Point(0.5f, 0.22f * Wave(p)))
-                .WithPoint(2, 2, new Point(0.5f + 0.22f * Wave(p), 0.5f))
-                .WithPoint(4, 2, new Point(0.5f, 1 - 0.22f * Wave(p))));
+            context.Animate(effect.Mesh, p =>
+                MeshWarpGrid
+                    .Default.WithPoint(0, 2, new Point(0.5f, 0.22f * Wave(p)))
+                    .WithPoint(2, 2, new Point(0.5f + 0.22f * Wave(p), 0.5f))
+                    .WithPoint(4, 2, new Point(0.5f, 1 - 0.22f * Wave(p)))
+            );
         });
 
         LibraryThumbnailRecipes.Register<CornerPin>(LibraryThumbnailSample.Shapes, (effect, context) =>
         {
-            context.Animate(effect.TopLeft, p => new RelativePoint(0.28f * Wave(p), 0.24f * Wave(p), RelativeUnit.Relative));
-            context.Animate(effect.TopRight, p => new RelativePoint(1 - 0.16f * Wave(p), 0.12f * Wave(p), RelativeUnit.Relative));
+            context.Animate(effect.TopLeft, p => new RelativePoint(
+                0.28f * Wave(p),
+                0.24f * Wave(p),
+                RelativeUnit.Relative
+            ));
+            context.Animate(effect.TopRight, p => new RelativePoint(
+                1 - 0.16f * Wave(p),
+                0.12f * Wave(p),
+                RelativeUnit.Relative
+            ));
         });
 
         // The picture travels once around an ellipse.
@@ -372,7 +417,8 @@ internal static class BuiltInLibraryThumbnailRecipes
         });
 
         LibraryThumbnailRecipes.Register<EdgeDetection>(LibraryThumbnailSample.Shapes, (effect, context) =>
-            context.Animate(effect.Thickness, p => context.Scale(1 + (3 * Wave(p)))));
+            context.Animate(effect.Thickness, p => context.Scale(1 + (3 * Wave(p))))
+        );
     }
 
     // A green screen's green, which a chroma key removes. The green screen sample's backdrop is #01B03C, 11 degrees of
@@ -390,7 +436,11 @@ internal static class BuiltInLibraryThumbnailRecipes
         context.Subject?.Transform.Value = move;
     }
 
-    private static void AnimateRadius(IExpressionProperty<float> x, IExpressionProperty<float> y, LibraryThumbnailContext context)
+    private static void AnimateRadius(
+        IExpressionProperty<float> x,
+        IExpressionProperty<float> y,
+        LibraryThumbnailContext context
+    )
     {
         context.Animate(x, p => context.Scale(20) * Wave(p));
         context.Animate(y, p => context.Scale(20) * Wave(p));
@@ -406,6 +456,7 @@ internal static class BuiltInLibraryThumbnailRecipes
             Lerp(from.A, to.A, amount),
             Lerp(from.R, to.R, amount),
             Lerp(from.G, to.G, amount),
-            Lerp(from.B, to.B, amount));
+            Lerp(from.B, to.B, amount)
+        );
     }
 }

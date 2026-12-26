@@ -83,8 +83,14 @@ public sealed class CombinedHistoryAdoptionTests : RealGitTestRepository
                 string original = back == 0 ? local2 : local1;
                 string recreated = await RevParseAsync($"main~{back}");
                 Assert.That(recreated, Is.Not.EqualTo(original));
-                Assert.That(await RevParseAsync(recreated + "^{tree}"), Is.EqualTo(await RevParseAsync(original + "^{tree}")));
-                Assert.That(await GitAsync("log", "-1", "--format=%B", recreated), Is.EqualTo(await GitAsync("log", "-1", "--format=%B", original)));
+                Assert.That(
+                    await RevParseAsync(recreated + "^{tree}"),
+                    Is.EqualTo(await RevParseAsync(original + "^{tree}"))
+                );
+                Assert.That(
+                    await GitAsync("log", "-1", "--format=%B", recreated),
+                    Is.EqualTo(await GitAsync("log", "-1", "--format=%B", original))
+                );
                 Assert.That(await IdentityAsync(recreated), Is.EqualTo(await IdentityAsync(original)));
             }
 
@@ -177,7 +183,10 @@ public sealed class CombinedHistoryAdoptionTests : RealGitTestRepository
 
         await Assert.MultipleAsync(async () =>
         {
-            Assert.That(preflight, Is.EqualTo(new PullPreflightResult(new RemoteOpResult.Diverged(string.Empty), false, null)));
+            Assert.That(
+                preflight,
+                Is.EqualTo(new PullPreflightResult(new RemoteOpResult.Diverged(string.Empty), false, null))
+            );
             Assert.That(pushed, Is.TypeOf<RemoteOpResult.Diverged>());
             Assert.That(await RevParseAsync("HEAD"), Is.EqualTo(head));
         });
@@ -198,7 +207,10 @@ public sealed class CombinedHistoryAdoptionTests : RealGitTestRepository
 
         await Assert.MultipleAsync(async () =>
         {
-            Assert.That(pushed, Is.EqualTo(new RemoteOpResult.Failed(Strings.VersionControl_PushRefusedCombinedHistory)));
+            Assert.That(
+                pushed,
+                Is.EqualTo(new RemoteOpResult.Failed(Strings.VersionControl_PushRefusedCombinedHistory))
+            );
             Assert.That(await RunAsync(bare, "for-each-ref"), Is.EqualTo(refsBefore));
             Assert.That(await RunAsync(bare, "rev-list", "--all"), Does.Not.Contain(_shared[0]));
         });
@@ -228,7 +240,9 @@ public sealed class CombinedHistoryAdoptionTests : RealGitTestRepository
         await CombineOnAnotherCopyAsync(_shared[1]);
         RepositoryInfo fresh = await CloneAsync();
         await CommitInAsync(fresh, "fresh.txt", "fresh", "fresh change");
-        using var service = new GitCliVersionControlService(CreateInstalledLocator(), fresh, watcher: null, _ => Runner);
+        using var service = new GitCliVersionControlService(CreateInstalledLocator(), fresh, watcher: null, _ =>
+            Runner
+        );
 
         RemoteOpResult pushed = await service.PushAsync(null, CancellationToken.None);
 
@@ -239,14 +253,25 @@ public sealed class CombinedHistoryAdoptionTests : RealGitTestRepository
     public void Only_a_full_lowercase_id_counts_as_the_trailer()
     {
         string id = new('a', 40);
-        byte[] Commit(string trailer) => System.Text.Encoding.UTF8.GetBytes(
-            $"tree {new string('b', 40)}\nauthor A <a@b> 1 +0000\ncommitter A <a@b> 1 +0000\n\nCombined history up to 2026-01-01\n\n{trailer}\n");
+        byte[] Commit(string trailer) =>
+            System.Text.Encoding.UTF8.GetBytes(
+                $"tree {new string('b', 40)}\nauthor A <a@b> 1 +0000\ncommitter A <a@b> 1 +0000\n\nCombined history up to 2026-01-01\n\n{trailer}\n"
+            );
 
         Assert.Multiple(() =>
         {
-            Assert.That(GitCliVersionControlService.ReadCombinedHistoryTrailer(Commit($"Beutl-History-Combined: {id}")), Is.EqualTo(id));
-            Assert.That(GitCliVersionControlService.ReadCombinedHistoryTrailer(Commit($"Beutl-History-Combined: {id[..10]}")), Is.Null);
-            Assert.That(GitCliVersionControlService.ReadCombinedHistoryTrailer(Commit($"Other-Trailer: {id}")), Is.Null);
+            Assert.That(
+                GitCliVersionControlService.ReadCombinedHistoryTrailer(Commit($"Beutl-History-Combined: {id}")),
+                Is.EqualTo(id)
+            );
+            Assert.That(
+                GitCliVersionControlService.ReadCombinedHistoryTrailer(Commit($"Beutl-History-Combined: {id[..10]}")),
+                Is.Null
+            );
+            Assert.That(
+                GitCliVersionControlService.ReadCombinedHistoryTrailer(Commit($"Other-Trailer: {id}")),
+                Is.Null
+            );
         });
     }
 
@@ -262,7 +287,8 @@ public sealed class CombinedHistoryAdoptionTests : RealGitTestRepository
                 await transaction.CombineHistoryAsync(sha, CancellationToken.None);
                 return await transaction.PublishCombinedHistoryAsync(null, CancellationToken.None);
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
         Assert.That(published, Is.TypeOf<RemoteOpResult.Success>(), () => published.ToString());
         return peer;
     }
@@ -285,30 +311,35 @@ public sealed class CombinedHistoryAdoptionTests : RealGitTestRepository
         await RunAsync(repository, "commit", "-m", message);
     }
 
-    private GitCliVersionControlService CreateService()
-        => new(CreateInstalledLocator(), Repository, watcher: null, _ => Runner);
+    private GitCliVersionControlService CreateService() =>
+        new(CreateInstalledLocator(), Repository, watcher: null, _ => Runner);
 
-    private static Task<PullPreflightResult> PreflightAsync(GitCliVersionControlService service)
-        => service.ExecuteExclusiveAsync(
-            async transaction => await transaction.PreflightPullAsync(
-                await transaction.GetCheckedOutBranchTipAsync(CancellationToken.None),
-                CancellationToken.None),
-            CancellationToken.None);
+    private static Task<PullPreflightResult> PreflightAsync(GitCliVersionControlService service) =>
+        service.ExecuteExclusiveAsync(
+            async transaction =>
+                await transaction.PreflightPullAsync(
+                    await transaction.GetCheckedOutBranchTipAsync(CancellationToken.None),
+                    CancellationToken.None
+                ),
+            CancellationToken.None
+        );
 
-    private static Task<RemoteOpResult> AdoptAsync(GitCliVersionControlService service, CombinedHistoryAdoption adoption)
-        => service.ExecuteExclusiveAsync(
+    private static Task<RemoteOpResult> AdoptAsync(
+        GitCliVersionControlService service,
+        CombinedHistoryAdoption adoption
+    ) =>
+        service.ExecuteExclusiveAsync(
             transaction => transaction.AdoptCombinedHistoryAsync(adoption, CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
-    private async Task<string> RunAsync(RepositoryInfo repository, params string[] arguments)
-        => (await Runner.RunAsync(repository, arguments, GitCommandOptions.Local, CancellationToken.None)).Stdout.Trim();
+    private async Task<string> RunAsync(RepositoryInfo repository, params string[] arguments) =>
+        (await Runner.RunAsync(repository, arguments, GitCommandOptions.Local, CancellationToken.None)).Stdout.Trim();
 
-    private async Task<string> GitAsync(params string[] arguments)
-        => (await RunGitAsync(arguments)).Stdout.Trim();
+    private async Task<string> GitAsync(params string[] arguments) => (await RunGitAsync(arguments)).Stdout.Trim();
 
-    private Task<string> RevParseAsync(string revision)
-        => GitAsync("rev-parse", revision);
+    private Task<string> RevParseAsync(string revision) => GitAsync("rev-parse", revision);
 
-    private Task<string> IdentityAsync(string commit)
-        => GitAsync("log", "-1", "--format=%an|%ae|%ad|%cn|%ce|%cd", "--date=raw", commit);
+    private Task<string> IdentityAsync(string commit) =>
+        GitAsync("log", "-1", "--format=%an|%ae|%ad|%cn|%ce|%cd", "--date=raw", commit);
 }

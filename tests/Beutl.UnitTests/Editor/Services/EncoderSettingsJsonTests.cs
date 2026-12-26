@@ -15,7 +15,6 @@ public class EncoderSettingsJsonTests
         Assert.That(EncoderSettingsJson.Serialize(null), Is.Null);
     }
 
-
     [Test]
     public void PopulateVideoPreset_PreservesTimelineOwnedSettings()
     {
@@ -25,7 +24,7 @@ public class EncoderSettingsJsonTests
             DestinationSize = { Value = new PixelSize(640, 360) },
             FrameRate = { Value = new Rational(24, 1) },
             Bitrate = { Value = 2_000_000 },
-            KeyframeRate = { Value = 8 }
+            KeyframeRate = { Value = 8 },
         };
         var target = new VideoEncoderSettings
         {
@@ -33,11 +32,14 @@ public class EncoderSettingsJsonTests
             DestinationSize = { Value = new PixelSize(1920, 1080) },
             FrameRate = { Value = new Rational(60, 1) },
             Bitrate = { Value = 5_000_000 },
-            KeyframeRate = { Value = 12 }
+            KeyframeRate = { Value = 12 },
         };
 
         EncoderSettingsJson.PopulateVideoPreset(
-            target, EncoderSettingsJson.Serialize(preset)!, appliesFrameSizeAndRate: false);
+            target,
+            EncoderSettingsJson.Serialize(preset)!,
+            appliesFrameSizeAndRate: false
+        );
 
         Assert.Multiple(() =>
         {
@@ -57,7 +59,7 @@ public class EncoderSettingsJsonTests
             SourceSize = { Value = new PixelSize(640, 360) },
             DestinationSize = { Value = new PixelSize(640, 360) },
             FrameRate = { Value = new Rational(24, 1) },
-            Bitrate = { Value = 2_000_000 }
+            Bitrate = { Value = 2_000_000 },
         };
         JsonObject json = EncoderSettingsJson.Serialize(preset)!;
         json[nameof(VideoEncoderSettings.Bitrate)] = JsonValue.Create("invalid");
@@ -66,12 +68,13 @@ public class EncoderSettingsJsonTests
             SourceSize = { Value = new PixelSize(3840, 2160) },
             DestinationSize = { Value = new PixelSize(1920, 1080) },
             FrameRate = { Value = new Rational(60, 1) },
-            Bitrate = { Value = 5_000_000 }
+            Bitrate = { Value = 5_000_000 },
         };
 
         Assert.That(
             () => EncoderSettingsJson.PopulateVideoPreset(target, json, appliesFrameSizeAndRate: false),
-            Throws.Exception);
+            Throws.Exception
+        );
 
         Assert.Multiple(() =>
         {
@@ -92,7 +95,7 @@ public class EncoderSettingsJsonTests
             DestinationSize = { Value = new PixelSize(3840, 2160) },
             FrameRate = { Value = new Rational(60, 1) },
             Bitrate = { Value = 45_000_000 },
-            KeyframeRate = { Value = 120 }
+            KeyframeRate = { Value = 120 },
         };
         var target = new VideoEncoderSettings
         {
@@ -100,11 +103,14 @@ public class EncoderSettingsJsonTests
             DestinationSize = { Value = new PixelSize(1920, 1080) },
             FrameRate = { Value = new Rational(30, 1) },
             Bitrate = { Value = 5_000_000 },
-            KeyframeRate = { Value = 12 }
+            KeyframeRate = { Value = 12 },
         };
 
         EncoderSettingsJson.PopulateVideoPreset(
-            target, EncoderSettingsJson.Serialize(preset)!, appliesFrameSizeAndRate: true);
+            target,
+            EncoderSettingsJson.Serialize(preset)!,
+            appliesFrameSizeAndRate: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -123,16 +129,20 @@ public class EncoderSettingsJsonTests
         {
             SampleRate = { Value = 48000 },
             Channels = { Value = 1 },
-            Bitrate = { Value = 96_000 }
+            Bitrate = { Value = 96_000 },
         };
         var target = new AudioEncoderSettings
         {
             SampleRate = { Value = 44100 },
             Channels = { Value = 2 },
-            Bitrate = { Value = 128_000 }
+            Bitrate = { Value = 128_000 },
         };
 
-        EncoderSettingsJson.PopulateAudioPreset(target, EncoderSettingsJson.Serialize(preset)!, appliesSampleRate: true);
+        EncoderSettingsJson.PopulateAudioPreset(
+            target,
+            EncoderSettingsJson.Serialize(preset)!,
+            appliesSampleRate: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -163,7 +173,8 @@ public class EncoderSettingsJsonTests
 
         Assert.That(
             () => EncoderSettingsJson.PopulateVideoPreset(target, json, appliesFrameSizeAndRate: true),
-            Throws.Exception);
+            Throws.Exception
+        );
 
         Assert.Multiple(() =>
         {
@@ -182,7 +193,8 @@ public class EncoderSettingsJsonTests
 
         Assert.That(
             () => EncoderSettingsJson.PopulateAudioPreset(target, json, appliesSampleRate: true),
-            Throws.Exception);
+            Throws.Exception
+        );
 
         Assert.That(target.SampleRate.Value, Is.EqualTo(44100));
         Assert.That(target.Channels.Value, Is.EqualTo(2));
@@ -195,17 +207,20 @@ public class EncoderSettingsJsonTests
         {
             SampleRate = { Value = 48000 },
             Channels = { Value = 1 },
-            Bitrate = { Value = 96_000 }
+            Bitrate = { Value = 96_000 },
         };
         var target = new AudioEncoderSettings
         {
             SampleRate = { Value = 44100 },
             Channels = { Value = 6 },
-            Bitrate = { Value = 128_000 }
+            Bitrate = { Value = 128_000 },
         };
 
         EncoderSettingsJson.PopulateAudioPreset(
-            target, EncoderSettingsJson.Serialize(preset)!, appliesSampleRate: false);
+            target,
+            EncoderSettingsJson.Serialize(preset)!,
+            appliesSampleRate: false
+        );
 
         Assert.Multiple(() =>
         {
@@ -266,7 +281,7 @@ public class EncoderSettingsJsonTests
         {
             SampleRate = { Value = 48000 },
             Channels = { Value = 1 },
-            Bitrate = { Value = 96_000 }
+            Bitrate = { Value = 96_000 },
         };
         JsonObject json = EncoderSettingsJson.Serialize(preset)!;
         json[nameof(AudioEncoderSettings.Bitrate)] = JsonValue.Create("invalid");
@@ -274,12 +289,13 @@ public class EncoderSettingsJsonTests
         {
             SampleRate = { Value = 44100 },
             Channels = { Value = 2 },
-            Bitrate = { Value = 128_000 }
+            Bitrate = { Value = 128_000 },
         };
 
         Assert.That(
             () => EncoderSettingsJson.PopulateAudioPreset(target, json, appliesSampleRate: false),
-            Throws.Exception);
+            Throws.Exception
+        );
 
         Assert.That(target.SampleRate.Value, Is.EqualTo(44100));
         Assert.That(target.Channels.Value, Is.EqualTo(2));
@@ -294,7 +310,7 @@ public class EncoderSettingsJsonTests
             DestinationSize = { Value = new PixelSize(1280, 720) },
             FrameRate = { Value = new Rational(60, 1) },
             Bitrate = { Value = 7_000_000 },
-            KeyframeRate = { Value = 24 }
+            KeyframeRate = { Value = 24 },
         };
         var destination = new VideoEncoderSettings();
 

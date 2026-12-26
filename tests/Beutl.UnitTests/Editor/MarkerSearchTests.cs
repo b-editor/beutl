@@ -19,7 +19,10 @@ public class MarkerSearchTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(MarkerSearch.Find(scene, "  OPENING  ").Select(x => x.Marker), Is.EqualTo(new Marker[] { marker, noteMatch }));
+            Assert.That(
+                MarkerSearch.Find(scene, "  OPENING  ").Select(x => x.Marker),
+                Is.EqualTo(new Marker[] { marker, noteMatch })
+            );
             Assert.That(MarkerSearch.Find(scene, "ロゴ").Single().Marker, Is.SameAs(marker));
             Assert.That(MarkerSearch.Find(scene, "ろご　opening").Single().Marker, Is.SameAs(marker));
             Assert.That(MarkerSearch.Find(scene, "  "), Has.Length.EqualTo(2));

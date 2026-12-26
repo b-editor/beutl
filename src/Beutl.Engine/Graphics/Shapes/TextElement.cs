@@ -47,9 +47,7 @@ public class TextElement
                 nextReturn = !IgnoreLineBreaks && isReturnCode;
 
                 ii++;
-                if (c is '\r'
-                    && nextIdx < Text.Length
-                    && Text[nextIdx] is '\n')
+                if (c is '\r' && nextIdx < Text.Length && Text[nextIdx] is '\n')
                 {
                     i++;
                     isLast = (nextIdx + 1) == Text.Length;
@@ -79,9 +77,7 @@ public class TextElement
 
             if (isReturnCode || isLast)
             {
-                if (c is '\r'
-                    && nextIdx < Text.Length
-                    && Text[nextIdx] is '\n')
+                if (c is '\r' && nextIdx < Text.Length && Text[nextIdx] is '\n')
                 {
                     i++;
                 }
@@ -105,4 +101,3 @@ public class TextElement
         text.Pen = Pen;
     }
 }
-

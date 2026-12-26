@@ -1,9 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
-
 using Beutl.Graphics.Backend;
 using Beutl.Graphics.Shaders;
 using Beutl.Media;
-
 using SkiaSharp;
 
 namespace Beutl.Graphics.Rendering.Requests;
@@ -58,9 +56,7 @@ internal sealed partial class RenderTargetPool : IDisposable
     private long _peakLiveBytes;
     private bool _disposed;
 
-    public RenderTargetPool(
-        IRenderTargetFactory? factory,
-        RenderTargetPoolOptions? options = null)
+    public RenderTargetPool(IRenderTargetFactory? factory, RenderTargetPoolOptions? options = null)
     {
         options ??= new RenderTargetPoolOptions();
         if (options.MaximumRetainedBytes < 0)
@@ -78,18 +74,20 @@ internal sealed partial class RenderTargetPool : IDisposable
             s_livePools.Add(this);
     }
 
-    public RenderTargetPoolStatistics Statistics => new(
-        _creates,
-        _reuses,
-        _misses,
-        _evictions,
-        _ownedSlots.Count,
-        _availableLru.Count,
-        _leasedTargets,
-        _ownedBytes,
-        _retainedBytes,
-        _peakLiveTargets,
-        _peakLiveBytes);
+    public RenderTargetPoolStatistics Statistics =>
+        new(
+            _creates,
+            _reuses,
+            _misses,
+            _evictions,
+            _ownedSlots.Count,
+            _availableLru.Count,
+            _leasedTargets,
+            _ownedBytes,
+            _retainedBytes,
+            _peakLiveTargets,
+            _peakLiveBytes
+        );
 
     public bool HasTargetFactory => _factory is not null;
 
@@ -116,9 +114,7 @@ internal sealed partial class RenderTargetPool : IDisposable
         return new RenderCacheDeviceContextIdentity(identity, identity);
     }
 
-    public RenderTargetLeaseSession BeginSession(
-        RenderIntent intent,
-        RenderTarget? externalTarget = null)
+    public RenderTargetLeaseSession BeginSession(RenderIntent intent, RenderTarget? externalTarget = null)
     {
         if (!Enum.IsDefined(intent))
             throw new ArgumentOutOfRangeException(nameof(intent));
@@ -129,11 +125,7 @@ internal sealed partial class RenderTargetPool : IDisposable
             externalTarget.VerifyAccess();
             SKSurface surface = externalTarget.RawValue;
             GRRecordingContext? context = surface.Context;
-            return BeginSessionCore(
-                intent,
-                context ?? s_cpuContextIdentity,
-                context?.Handle ?? 0,
-                externalTarget);
+            return BeginSessionCore(intent, context ?? s_cpuContextIdentity, context?.Handle ?? 0, externalTarget);
         }
 
         return BeginImplicitSession(intent, GraphicsContextFactory.SharedContext);
@@ -142,9 +134,7 @@ internal sealed partial class RenderTargetPool : IDisposable
     /// <summary>
     /// <see cref="BeginSession"/> without a destination, against a named shared context rather than the live one.
     /// </summary>
-    internal RenderTargetLeaseSession BeginImplicitSession(
-        RenderIntent intent,
-        IGraphicsContext? sharedContext)
+    internal RenderTargetLeaseSession BeginImplicitSession(RenderIntent intent, IGraphicsContext? sharedContext)
     {
         if (!Enum.IsDefined(intent))
             throw new ArgumentOutOfRangeException(nameof(intent));
@@ -153,7 +143,8 @@ internal sealed partial class RenderTargetPool : IDisposable
             intent,
             ResolveImplicitContextIdentity(sharedContext),
             expectedContextHandle: null,
-            externalTarget: null);
+            externalTarget: null
+        );
     }
 
     /// <summary>The identity a target-less request is bound to.</summary>
@@ -212,8 +203,8 @@ internal sealed partial class RenderTargetPool : IDisposable
     /// Evicts every live pool's retained targets while the context is still installed, so their backend releases
     /// reach the live device. Leased targets are left to their holders.
     /// </summary>
-    internal static void RetireRetainedTargetsBeforeContextTeardown()
-        => CleanupFailures.RetireLive(s_livePools, static pool => pool.RetireCurrentContext(), CleanupFailureMessage);
+    internal static void RetireRetainedTargetsBeforeContextTeardown() =>
+        CleanupFailures.RetireLive(s_livePools, static pool => pool.RetireCurrentContext(), CleanupFailureMessage);
 
     /// <summary>Evicts every unleased retained target and reports the released byte count.</summary>
     /// <remarks>Disposes backend resources, so it must run on the renderer's thread.</remarks>
@@ -242,9 +233,7 @@ internal sealed partial class RenderTargetPool : IDisposable
         ThrowCleanupFailures(failures);
     }
 
-    internal RenderTargetLease Acquire(
-        RenderTargetLeaseSession request,
-        PixelSize deviceSize)
+    internal RenderTargetLease Acquire(RenderTargetLeaseSession request, PixelSize deviceSize)
     {
         if (TryAcquire(request, deviceSize, out RenderTargetLease? lease, out RenderTargetAllocationException? failure))
             return lease;
@@ -253,8 +242,8 @@ internal sealed partial class RenderTargetPool : IDisposable
 
     internal static RenderTargetAllocationException CreateAllocationFailure(
         PixelSize deviceSize,
-        int? maxDimension = null)
-        => new(deviceSize, maxDimension, maxDimension is null ? RenderTarget.TakeRefusalReason(deviceSize) : null);
+        int? maxDimension = null
+    ) => new(deviceSize, maxDimension, maxDimension is null ? RenderTarget.TakeRefusalReason(deviceSize) : null);
 
     /// <summary>
     /// Whether <paramref name="deviceSize"/> is past what <paramref name="request"/> may allocate, reporting
@@ -264,10 +253,7 @@ internal sealed partial class RenderTargetPool : IDisposable
     /// A caller consults this to describe a refusal, or to tell one apart from an allocator that merely
     /// declined this time; <see cref="TryAcquire"/> applies it itself.
     /// </remarks>
-    internal bool ExceedsBufferBudget(
-        RenderTargetLeaseSession request,
-        PixelSize deviceSize,
-        out int maxDimension)
+    internal bool ExceedsBufferBudget(RenderTargetLeaseSession request, PixelSize deviceSize, out int maxDimension)
     {
         BufferDimensionBudget budget = ResolveBufferBudget(request);
         maxDimension = budget.MaxDimension;
@@ -279,11 +265,13 @@ internal sealed partial class RenderTargetPool : IDisposable
     /// Only the pool's own allocator attaching through a shared context is measured against a device; anything
     /// else gets the engine ceiling. A named <see cref="RenderTargetPoolOptions.Budget"/> overrides both.
     /// </remarks>
-    private BufferDimensionBudget ResolveBufferBudget(RenderTargetLeaseSession request)
-        => _options.Budget
-           ?? (ResolveAttachmentContext(request) is { } context
-               ? BufferDimensionBudget.ForDevice(context)
-               : BufferDimensionBudget.EngineCeiling);
+    private BufferDimensionBudget ResolveBufferBudget(RenderTargetLeaseSession request) =>
+        _options.Budget
+        ?? (
+            ResolveAttachmentContext(request) is { } context
+                ? BufferDimensionBudget.ForDevice(context)
+                : BufferDimensionBudget.EngineCeiling
+        );
 
     /// <summary>
     /// The shared context this pool's own allocator attaches <paramref name="request"/>'s targets to, or
@@ -312,9 +300,8 @@ internal sealed partial class RenderTargetPool : IDisposable
     /// Read from what the request was opened with rather than from the handle <see cref="ValidateContext"/>
     /// adopts afterwards, so every buffer of one request is measured the same way.
     /// </remarks>
-    private static bool IsCpuBound(RenderTargetLeaseSession request)
-        => request.ExpectedContextHandle == 0
-           || ReferenceEquals(request.ContextIdentity, s_cpuContextIdentity);
+    private static bool IsCpuBound(RenderTargetLeaseSession request) =>
+        request.ExpectedContextHandle == 0 || ReferenceEquals(request.ContextIdentity, s_cpuContextIdentity);
 
     /// <summary>Leases an exact-size target, or reports why the budget or allocator refused it.</summary>
     /// <remarks>A stale slot or a contract-violating factory return still throws.</remarks>
@@ -327,7 +314,8 @@ internal sealed partial class RenderTargetPool : IDisposable
         PixelSize deviceSize,
         [NotNullWhen(true)] out RenderTargetLease? lease,
         [NotNullWhen(false)] out RenderTargetAllocationException? failure,
-        bool clearContents = true)
+        bool clearContents = true
+    )
     {
         VerifyActive(request);
         if (deviceSize.Width <= 0 || deviceSize.Height <= 0)
@@ -335,7 +323,8 @@ internal sealed partial class RenderTargetPool : IDisposable
             throw new ArgumentOutOfRangeException(
                 nameof(deviceSize),
                 deviceSize,
-                "A pooled render target requires a positive device size.");
+                "A pooled render target requires a positive device size."
+            );
         }
 
         // Planning clamps a density to the engine's fixed ceiling so a plan means the same thing on every
@@ -385,10 +374,7 @@ internal sealed partial class RenderTargetPool : IDisposable
         }
     }
 
-    private RenderTargetLease LeaseReusedSlot(
-        TargetSlot reusable,
-        RenderTargetLeaseSession request,
-        bool clearContents)
+    private RenderTargetLease LeaseReusedSlot(TargetSlot reusable, RenderTargetLeaseSession request, bool clearContents)
     {
         try
         {
@@ -411,7 +397,8 @@ internal sealed partial class RenderTargetPool : IDisposable
         PixelSize deviceSize,
         RenderTargetLeaseSession request,
         long byteSize,
-        bool clearContents)
+        bool clearContents
+    )
     {
         bool accepted = false;
         bool targetIsForeign = ReferenceEquals(target, request.ExternalTarget) || _knownTargets.Contains(target);
@@ -468,7 +455,8 @@ internal sealed partial class RenderTargetPool : IDisposable
         if (lease.State != RenderTargetLeaseState.Deferred)
         {
             throw new InvalidOperationException(
-                $"The render-target lease cannot complete a deferred release from {lease.State}.");
+                $"The render-target lease cannot complete a deferred release from {lease.State}."
+            );
         }
 
         VerifySlotHolds(lease);
@@ -515,12 +503,14 @@ internal sealed partial class RenderTargetPool : IDisposable
         RenderIntent intent,
         object contextIdentity,
         nint? expectedContextHandle,
-        RenderTarget? externalTarget)
+        RenderTarget? externalTarget
+    )
     {
         if (_activeSession is not null)
         {
             throw new InvalidOperationException(
-                "Concurrent render-target allocation sessions on one renderer are unsupported.");
+                "Concurrent render-target allocation sessions on one renderer are unsupported."
+            );
         }
 
         List<Exception> failures = [];
@@ -557,15 +547,14 @@ internal sealed partial class RenderTargetPool : IDisposable
             _contextGeneration,
             expectedContextHandle,
             externalTarget,
-            _options.MaximumLiveBytes);
+            _options.MaximumLiveBytes
+        );
         _activeSession = session;
         TrimIdle(session);
         return session;
     }
 
-    private RenderTargetLease Lease(
-        RenderTargetLeaseSession request,
-        TargetSlot slot)
+    private RenderTargetLease Lease(RenderTargetLeaseSession request, TargetSlot slot)
     {
         var lease = new RenderTargetLease(request, slot);
         slot.ActiveLease = lease;
@@ -602,40 +591,36 @@ internal sealed partial class RenderTargetPool : IDisposable
         }
     }
 
-    private RenderTarget? CreateTarget(PixelSize deviceSize, RenderTargetLeaseSession request)
-        => _factory is null
+    private RenderTarget? CreateTarget(PixelSize deviceSize, RenderTargetLeaseSession request) =>
+        _factory is null
             ? CreateDefaultTarget(deviceSize, ResolveAllocationContextHandle(request))
             : _factory.Create(GetAllocationDescriptor(deviceSize, request));
 
     private RenderTargetAllocationDescriptor GetAllocationDescriptor(
         PixelSize deviceSize,
-        RenderTargetLeaseSession request)
-        => new(
-            deviceSize,
-            _graphicsContext,
-            ResolveAllocationContextHandle(request));
+        RenderTargetLeaseSession request
+    ) => new(deviceSize, _graphicsContext, ResolveAllocationContextHandle(request));
 
     // Only a request rendering into a caller-owned destination carries a handle of its own. A
     // target-less request on a pool that already bound a context still has to allocate on that
     // context, because every surface the pool hands out is checked against it.
-    private nint? ResolveAllocationContextHandle(RenderTargetLeaseSession request)
-        => request.ExpectedContextHandle ?? (_hasContext ? _contextHandle : null);
+    private nint? ResolveAllocationContextHandle(RenderTargetLeaseSession request) =>
+        request.ExpectedContextHandle ?? (_hasContext ? _contextHandle : null);
 
-    private static RenderTarget? CreateDefaultTarget(
-        PixelSize deviceSize,
-        nint? contextHandle)
+    private static RenderTarget? CreateDefaultTarget(PixelSize deviceSize, nint? contextHandle)
     {
         if (contextHandle == 0)
         {
-            SKSurface? surface = SKSurface.Create(new SKImageInfo(
-                deviceSize.Width,
-                deviceSize.Height,
-                SKColorType.RgbaF16,
-                SKAlphaType.Premul,
-                SKColorSpace.CreateSrgbLinear()));
-            return surface is null
-                ? null
-                : new CpuRenderTarget(surface, deviceSize);
+            SKSurface? surface = SKSurface.Create(
+                new SKImageInfo(
+                    deviceSize.Width,
+                    deviceSize.Height,
+                    SKColorType.RgbaF16,
+                    SKAlphaType.Premul,
+                    SKColorSpace.CreateSrgbLinear()
+                )
+            );
+            return surface is null ? null : new CpuRenderTarget(surface, deviceSize);
         }
 
         return RenderTarget.Create(deviceSize.Width, deviceSize.Height);
@@ -643,8 +628,8 @@ internal sealed partial class RenderTargetPool : IDisposable
 
     private const string CleanupFailureMessage = "One or more pooled render targets failed to dispose.";
 
-    private static void ThrowCleanupFailures(List<Exception> failures)
-        => CleanupFailures.ThrowIfAny(failures, CleanupFailureMessage);
+    private static void ThrowCleanupFailures(List<Exception> failures) =>
+        CleanupFailures.ThrowIfAny(failures, CleanupFailureMessage);
 
     private sealed class CpuRenderTarget(SKSurface surface, PixelSize size)
         : RenderTarget(surface, size.Width, size.Height);

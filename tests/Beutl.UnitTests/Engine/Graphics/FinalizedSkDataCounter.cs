@@ -112,8 +112,10 @@ internal sealed class FinalizedSkDataCounter : EventListener
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void LeaveCopiesToTheFinalizer(int count)
     {
-        using SKRuntimeEffect effect = SKRuntimeEffect.CreateShader("uniform half4 color; half4 main(float2 p) { return color; }", out string? errors)
-                                       ?? throw new InvalidOperationException(errors);
+        using SKRuntimeEffect effect = SKRuntimeEffect.CreateShader(
+            "uniform half4 color; half4 main(float2 p) { return color; }",
+            out string? errors
+        ) ?? throw new InvalidOperationException(errors);
         using var uniforms = new SKRuntimeEffectUniforms(effect);
         for (int i = 0; i < count; i++)
         {
@@ -127,8 +129,6 @@ internal sealed class FinalizedSkDataCounter : EventListener
 
     private sealed class Fence
     {
-        ~Fence()
-        {
-        }
+        ~Fence() { }
     }
 }

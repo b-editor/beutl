@@ -53,7 +53,14 @@ public class SilenceSplitTabTests
         var element = new Element { Length = { Value = referenced.Duration.Value } };
         element.Objects.Add(new SoundGroup { Children = { new SoundGroup { Children = { sound } } } });
         scene.Children.Add(element);
-        using var model = new SilenceSplitViewModel(TestShell.FontManager, scene, element, editor.HistoryManager, TestShell.Configuration.EditorConfig, decoders: TestShell.Decoders);
+        using var model = new SilenceSplitViewModel(
+            TestShell.FontManager,
+            scene,
+            element,
+            editor.HistoryManager,
+            TestShell.Configuration.EditorConfig,
+            decoders: TestShell.Decoders
+        );
 
         Assert.That(SilenceSplitViewModel.CanAnalyze(scene, element), Is.True);
         await model.AnalyzeAsync();
@@ -90,21 +97,34 @@ public class SilenceSplitTabTests
         decoder.Setup(d => d.IsSupported(path)).Returns(true);
         decoder.Setup(d => d.AudioExtensions()).Returns([".silence-analysis"]);
         decoder.Setup(d => d.VideoExtensions()).Returns([]);
-        decoder.Setup(d => d.Open(path, Moq.It.IsAny<MediaOptions>())).Returns(() =>
-        {
-            openedOnUi |= Dispatcher.UIThread.CheckAccess();
-            started.TrySetResult();
-            if (!openedOnUi && !release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
-            return null;
-        });
+        decoder
+            .Setup(d => d.Open(path, Moq.It.IsAny<MediaOptions>()))
+            .Returns(() =>
+            {
+                openedOnUi |= Dispatcher.UIThread.CheckAccess();
+                started.TrySetResult();
+                if (!openedOnUi && !release.Wait(TimeSpan.FromSeconds(10)))
+                    throw new TimeoutException();
+                return null;
+            });
         TestShell.Decoders.Register(decoder.Object);
-        using var model = new SilenceSplitViewModel(TestShell.FontManager, scene, element, editor.HistoryManager, TestShell.Configuration.EditorConfig, decoders: TestShell.Decoders);
+        using var model = new SilenceSplitViewModel(
+            TestShell.FontManager,
+            scene,
+            element,
+            editor.HistoryManager,
+            TestShell.Configuration.EditorConfig,
+            decoders: TestShell.Decoders
+        );
         Task analysis = model.AnalyzeAsync();
         try
         {
             await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.That(openedOnUi, Is.False);
-            if (nested) referenced.Children.Clear(); else scene.Children.Remove(element);
+            if (nested)
+                referenced.Children.Clear();
+            else
+                scene.Children.Remove(element);
             release.Set();
             await analysis;
             Assert.That(model.CanApply.Value || model.IsBusy.Value, Is.False);
@@ -135,7 +155,10 @@ public class SilenceSplitTabTests
 
         tab.Show(audio);
         Assert.That(ToolWork(), Is.EqualTo(1));
-        await HeadlessTestHelpers.WaitUntilAsync(() => ToolWork() == 0, message: "The finished analysis ends its lease.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => ToolWork() == 0,
+            message: "The finished analysis ends its lease."
+        );
         Assert.That(tab.Analysis.Value!.IsBusy.Value, Is.False);
     }
 
@@ -162,7 +185,9 @@ public class SilenceSplitTabTests
         var model = tab.Analysis.Value!;
         await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
         model.PaddingMilliseconds.Value = 0;
-        model.SetWaveform(Enumerable.Range(0, 500).Select(i => new WaveformChunk(i, 0, i is >= 150 and < 200 ? 0 : 0.5f)).ToArray());
+        model.SetWaveform(
+            Enumerable.Range(0, 500).Select(i => new WaveformChunk(i, 0, i is >= 150 and < 200 ? 0 : 0.5f)).ToArray()
+        );
         model.ModeIndex.Value = (int)SilenceSplitMode.RippleDelete;
         // The editor can open the same source while ApplyAsync is still pausing playback.
         // Wait for the detached preparation's decoder before editing the live scene.
@@ -173,13 +198,17 @@ public class SilenceSplitTabTests
         decoder.Setup(d => d.IsSupported(path)).Returns(true);
         decoder.Setup(d => d.AudioExtensions()).Returns([".silence-retry"]);
         decoder.Setup(d => d.VideoExtensions()).Returns([]);
-        decoder.Setup(d => d.Open(path, Moq.It.IsAny<MediaOptions>())).Returns(() =>
-        {
-            if (!applyingContext.Value) return null;
-            started.TrySetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
-            return null;
-        });
+        decoder
+            .Setup(d => d.Open(path, Moq.It.IsAny<MediaOptions>()))
+            .Returns(() =>
+            {
+                if (!applyingContext.Value)
+                    return null;
+                started.TrySetResult();
+                if (!release.Wait(TimeSpan.FromSeconds(10)))
+                    throw new TimeoutException();
+                return null;
+            });
         TestShell.Decoders.Register(decoder.Object);
         applyingContext.Value = true;
         Task applying = tab.ApplyAsync();
@@ -187,7 +216,8 @@ public class SilenceSplitTabTests
         try
         {
             await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            if (edit) audio.Start.Value = MediaTime.FromSeconds(1);
+            if (edit)
+                audio.Start.Value = MediaTime.FromSeconds(1);
             release.Set();
             await applying;
             Assert.That(model.CanApply.Value, Is.EqualTo(!edit));
@@ -219,7 +249,12 @@ public class SilenceSplitTabTests
         var (_, scene, editor) = await TestShell.OpenNewSceneAsync("silence-progress");
         var audio = new Element { Length = { Value = MediaTime.FromSeconds(10) } };
         audio.Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "audio.belm"));
-        audio.Objects.Add(new SourceSound { Source = { Value = SoundSource.Open(Path.Combine(TestShell.ProjectRoot(editor), "audio.wav")) } });
+        audio.Objects.Add(
+            new SourceSound
+            {
+                Source = { Value = SoundSource.Open(Path.Combine(TestShell.ProjectRoot(editor), "audio.wav")) },
+            }
+        );
         scene.AddChild(audio, ElementOverlapHandling.Auto, true);
         editor.HistoryManager.Commit("Setup");
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
@@ -229,11 +264,20 @@ public class SilenceSplitTabTests
         tab.Show(audio);
         var model = tab.Analysis.Value!;
         await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
-        model.SetWaveform(Enumerable.Range(0, 500).Select(i =>
-            new WaveformChunk(i, 0, i is >= 100 and < 150 or >= 300 and < 350 ? 0 : 0.5f)).ToArray());
+        model.SetWaveform(
+            Enumerable
+                .Range(0, 500)
+                .Select(i => new WaveformChunk(i, 0, i is >= 100 and < 150 or >= 300 and < 350 ? 0 : 0.5f))
+                .ToArray()
+        );
         model.ModeIndex.Value = (int)SilenceSplitMode.RippleDelete;
         var view = new SilenceSplitTabView { DataContext = tab };
-        var window = new Window { Content = view, Width = width, Height = width == 360 ? 680 : 360 };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = width == 360 ? 680 : 360,
+        };
         window.Show();
         HeadlessTestHelpers.Render();
         var bar = view.FindControl<ProgressBar>("OperationProgress")!;
@@ -242,19 +286,27 @@ public class SilenceSplitTabTests
         int writes = 0;
         var earlier = new Scene { Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "earlier.scene")) };
         bool earlierFailed = false;
-        using var faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step == StorageWriteStep.Replace && path == earlier.Uri.LocalPath)
+        using var faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
             {
-                earlierFailed = true;
-                throw new IOException("Unrelated earlier save failure");
+                if (step == StorageWriteStep.Replace && path == earlier.Uri.LocalPath)
+                {
+                    earlierFailed = true;
+                    throw new IOException("Unrelated earlier save failure");
+                }
+                if (
+                    step != StorageWriteStep.Replace
+                    || !path.EndsWith(".belm", StringComparison.Ordinal)
+                    || Interlocked.Increment(ref writes) != 2
+                )
+                    return;
+                started.TrySetResult();
+                if (!release.Wait(TimeSpan.FromSeconds(15)))
+                    throw new TimeoutException();
+                if (action == "fail")
+                    throw new IOException("Injected progress save failure");
             }
-            if (step != StorageWriteStep.Replace || !path.EndsWith(".belm", StringComparison.Ordinal)
-                || Interlocked.Increment(ref writes) != 2) return;
-            started.TrySetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
-            if (action == "fail") throw new IOException("Injected progress save failure");
-        });
+        );
         using var status = model.Status.Subscribe(_ => Assert.That(Dispatcher.UIThread.CheckAccess(), Is.True));
         Assert.That(model.CanApply.Value, Is.True, model.Status.Value);
         Task applying = tab.ApplyAsync();
@@ -263,8 +315,12 @@ public class SilenceSplitTabTests
             if (action == "earlier-fail")
             {
                 using (await TestShell.Editor.BeginProjectFileWriteAsync(CancellationToken.None))
-                    await ((AutoSaveService)editor.GetService(typeof(AutoSaveService))!).AutoSaveAsync(
-                        [new UpdatePropertyValueOperation<string>(earlier, nameof(Scene.Name), "Earlier", "") { SequenceNumber = 1 }]);
+                    await ((AutoSaveService)editor.GetService(typeof(AutoSaveService))!).AutoSaveAsync([
+                        new UpdatePropertyValueOperation<string>(earlier, nameof(Scene.Name), "Earlier", "")
+                        {
+                            SequenceNumber = 1,
+                        },
+                    ]);
                 Assert.That(earlierFailed, Is.True);
             }
             Task first = await Task.WhenAny(started.Task, applying).WaitAsync(TimeSpan.FromSeconds(10));
@@ -287,7 +343,10 @@ public class SilenceSplitTabTests
             HeadlessCapture.SaveIfRequested(view, nameof(SilenceSplitTabTests), $"progress-saving-{width}-{action}");
             if (action is "retarget" or "close")
             {
-                if (action == "retarget") tab.Show(audio); else tab.Dispose();
+                if (action == "retarget")
+                    tab.Show(audio);
+                else
+                    tab.Dispose();
                 await applying.WaitAsync(TimeSpan.FromSeconds(10));
             }
             release.Set();
@@ -302,8 +361,10 @@ public class SilenceSplitTabTests
             {
                 HeadlessTestHelpers.Render();
                 Assert.That(model.IsBusy.Value || tab.IsApplying.Value || bar.IsVisible, Is.False);
-                Assert.That(model.Status.Value, action == "fail"
-                    ? Does.Contain("Injected progress save failure") : Is.EqualTo(Strings.Completed));
+                Assert.That(
+                    model.Status.Value,
+                    action == "fail" ? Does.Contain("Injected progress save failure") : Is.EqualTo(Strings.Completed)
+                );
             }
         }
         finally
@@ -345,21 +406,34 @@ public class SilenceSplitTabTests
         decoder.Setup(d => d.IsSupported(path)).Returns(true);
         decoder.Setup(d => d.AudioExtensions()).Returns([".silence-thread"]);
         decoder.Setup(d => d.VideoExtensions()).Returns([]);
-        decoder.Setup(d => d.Open(path, Moq.It.IsAny<MediaOptions>())).Returns(() =>
-        {
-            openedOnUi |= Dispatcher.UIThread.CheckAccess();
-            started.TrySetResult();
-            if (!openedOnUi && !release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
-            return null;
-        });
+        decoder
+            .Setup(d => d.Open(path, Moq.It.IsAny<MediaOptions>()))
+            .Returns(() =>
+            {
+                openedOnUi |= Dispatcher.UIThread.CheckAccess();
+                started.TrySetResult();
+                if (!openedOnUi && !release.Wait(TimeSpan.FromSeconds(10)))
+                    throw new TimeoutException();
+                return null;
+            });
         TestShell.Decoders.Register(decoder.Object);
         using var cancellation = new CancellationTokenSource();
         IDisposable? pendingMutation = null;
         Task<bool>? applying = null;
         try
         {
-            applying = new SilenceSplitService(editor.HistoryManager, TestShell.Configuration.EditorConfig, decoders: TestShell.Decoders).ApplyAsync(scene, audio,
-                [new(MediaTime.FromSeconds(3), MediaTime.FromSeconds(1))], SilenceSplitMode.RippleDelete, true, cancellation.Token);
+            applying = new SilenceSplitService(
+                editor.HistoryManager,
+                TestShell.Configuration.EditorConfig,
+                decoders: TestShell.Decoders
+            ).ApplyAsync(
+                scene,
+                audio,
+                [new(MediaTime.FromSeconds(3), MediaTime.FromSeconds(1))],
+                SilenceSplitMode.RippleDelete,
+                true,
+                cancellation.Token
+            );
             await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.That(openedOnUi, Is.False, "source metadata and fragment preparation belong to the worker");
             Assert.That(applying.IsCompleted, Is.False);
@@ -367,16 +441,26 @@ public class SilenceSplitTabTests
             Assert.That(audio.Length.Value.ToSeconds(), Is.EqualTo(10));
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount));
             await Dispatcher.UIThread.InvokeAsync(() => HeadlessTestHelpers.Render(), DispatcherPriority.Background);
-            if (action == "edit") audio.Length.Value = MediaTime.FromSeconds(12);
-            if (action == "lock") video.IsLocked.Value = true;
-            if (action == "ungroup") scene.Groups.Clear();
-            if (action == "pending") pendingMutation = editor.HistoryManager.BeforeMutation
-                .Subscribe(_ => audio.Length.Value = MediaTime.FromSeconds(12));
-            if (action == "cancel") cancellation.Cancel();
+            if (action == "edit")
+                audio.Length.Value = MediaTime.FromSeconds(12);
+            if (action == "lock")
+                video.IsLocked.Value = true;
+            if (action == "ungroup")
+                scene.Groups.Clear();
+            if (action == "pending")
+                pendingMutation = editor.HistoryManager.BeforeMutation.Subscribe(_ =>
+                    audio.Length.Value = MediaTime.FromSeconds(12)
+                );
+            if (action == "cancel")
+                cancellation.Cancel();
             release.Set();
             if (action == "cancel")
             {
-                try { await applying; Assert.Fail("Canceled preparation must not publish its result."); }
+                try
+                {
+                    await applying;
+                    Assert.Fail("Canceled preparation must not publish its result.");
+                }
                 catch (OperationCanceledException) { }
             }
             else
@@ -394,7 +478,14 @@ public class SilenceSplitTabTests
         finally
         {
             release.Set();
-            if (applying != null) { try { await applying; } catch (OperationCanceledException) { } }
+            if (applying != null)
+            {
+                try
+                {
+                    await applying;
+                }
+                catch (OperationCanceledException) { }
+            }
             TestShell.Decoders.Unregister(decoder.Object);
             pendingMutation?.Dispose();
         }
@@ -406,11 +497,18 @@ public class SilenceSplitTabTests
     public async Task Apply_BatchUpdatesTimelineAndRetainsLinkedGroups(int silenceCount)
     {
         MediaTime duration = MediaTime.FromSeconds(21600);
-        var (editor, timeline) = await TimelineTestHost.OpenTimelineAsync("silence-batch-timeline",
-        [
-            new(MediaTime.Zero, duration, 0, new ElementSource.EngineObject(() => new SourceSound())),
-            new(MediaTime.Zero, duration, 1, new ElementSource.EngineObject(() => new Beutl.Graphics.SourceVideo()))
-        ]);
+        var (editor, timeline) = await TimelineTestHost.OpenTimelineAsync(
+            "silence-batch-timeline",
+            [
+                new(MediaTime.Zero, duration, 0, new ElementSource.EngineObject(() => new SourceSound())),
+                new(
+                    MediaTime.Zero,
+                    duration,
+                    1,
+                    new ElementSource.EngineObject(() => new Beutl.Graphics.SourceVideo())
+                ),
+            ]
+        );
         Scene scene = editor.Scene;
         scene.Duration.Value = duration;
         Element[] original = scene.Children.ToArray();
@@ -418,25 +516,46 @@ public class SilenceSplitTabTests
         editor.HistoryManager.Commit("Setup");
         timeline.ClearSelected();
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 1000, Height = 420 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1000,
+            Height = 420,
+        };
         window.Show();
         try
         {
             HeadlessTestHelpers.Render();
-            var ranges = Enumerable.Range(0, silenceCount).Select(i => TimeRange.FromRange(
-                MediaTime.FromSeconds(3 + i * 2.5), MediaTime.FromSeconds(4 + i * 2.5))).ToArray();
+            var ranges = Enumerable
+                .Range(0, silenceCount)
+                .Select(i =>
+                    TimeRange.FromRange(MediaTime.FromSeconds(3 + i * 2.5), MediaTime.FromSeconds(4 + i * 2.5))
+                )
+                .ToArray();
             int undoCount = editor.HistoryManager.UndoCount;
             var watch = Stopwatch.StartNew();
-            await new SilenceSplitService(editor.HistoryManager, TestShell.Configuration.EditorConfig, decoders: TestShell.Decoders).ApplyAsync(scene, original[0], ranges, SilenceSplitMode.RippleDelete, true);
-            TestContext.Out.WriteLine($"Apply with open timeline / {silenceCount} silences / linked audio + video: {watch.Elapsed.TotalSeconds:F2} s");
+            await new SilenceSplitService(
+                editor.HistoryManager,
+                TestShell.Configuration.EditorConfig,
+                decoders: TestShell.Decoders
+            ).ApplyAsync(scene, original[0], ranges, SilenceSplitMode.RippleDelete, true);
+            TestContext.Out.WriteLine(
+                $"Apply with open timeline / {silenceCount} silences / linked audio + video: {watch.Elapsed.TotalSeconds:F2} s"
+            );
             HeadlessTestHelpers.Render();
             using (await TestShell.Editor.BeginProjectFileWriteAsync(CancellationToken.None)) { }
             TestContext.Out.WriteLine($"Including timeline render and auto-save: {watch.Elapsed.TotalSeconds:F2} s");
             Assert.That(scene.Children, Has.Count.EqualTo((silenceCount + 1) * 2));
-            Assert.That(timeline.RealizedElements, Has.Count.LessThan(scene.Children.Count),
-                "off-screen fragments must not allocate a view model");
-            Assert.That(view.GetVisualDescendants().OfType<ElementView>().Count(), Is.LessThan(40),
-                "off-screen fragments must not allocate a control tree");
+            Assert.That(
+                timeline.RealizedElements,
+                Has.Count.LessThan(scene.Children.Count),
+                "off-screen fragments must not allocate a view model"
+            );
+            Assert.That(
+                view.GetVisualDescendants().OfType<ElementView>().Count(),
+                Is.LessThan(40),
+                "off-screen fragments must not allocate a control tree"
+            );
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
             ElementViewModel fragment = timeline.GetViewModelFor(scene.Children[2])!;
             var linked = fragment.GetGroupOrSelectedElements();
@@ -444,8 +563,11 @@ public class SilenceSplitTabTests
             Assert.That(linked.All(e => e.Model.Range == fragment.Model.Range), Is.True);
             view.FindControl<ScrollViewer>("ContentScroll")!.Offset = new Vector(fragment.BorderMargin.Value.Left, 0);
             HeadlessTestHelpers.Render();
-            Assert.That(view.GetVisualDescendants().OfType<ElementView>().Any(v => v.DataContext == fragment), Is.True,
-                "scrolling must realize the newly visible clip");
+            Assert.That(
+                view.GetVisualDescendants().OfType<ElementView>().Any(v => v.DataContext == fragment),
+                Is.True,
+                "scrolling must realize the newly visible clip"
+            );
             HeadlessCapture.SaveIfRequested(view, nameof(SilenceSplitTabTests), $"batch-{silenceCount}");
 
             // Existing view models must observe membership changes and their undo without caching old groups.
@@ -458,7 +580,10 @@ public class SilenceSplitTabTests
             HeadlessTestHelpers.Render();
             Assert.That(scene.Children, Is.EqualTo(original));
             Assert.That(original.All(e => e.Length.Value == duration), Is.True);
-            Assert.That(timeline.GetViewModelFor(scene.Children[0])!.GetGroupOrSelectedElements(), Has.Count.EqualTo(2));
+            Assert.That(
+                timeline.GetViewModelFor(scene.Children[0])!.GetGroupOrSelectedElements(),
+                Has.Count.EqualTo(2)
+            );
         }
         finally
         {
@@ -471,16 +596,36 @@ public class SilenceSplitTabTests
     [TestCase(true)]
     public async Task ElementMenu_OpensTheClickedAudioAndReusesTheHiddenToolTab(bool grouped)
     {
-        Sound Audio() => grouped ? new SoundGroup { Children = { new SoundGroup { Children = { CreateSound() } } } } : CreateSound();
-        var (editor, timeline) = await TimelineTestHost.OpenTimelineAsync("silence-menu",
-        [
-            new(MediaTime.Zero, MediaTime.FromSeconds(2), 0, new ElementSource.EngineObject(Audio)),
-            new(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2), 0, new ElementSource.EngineObject(Audio)),
-            new(MediaTime.FromSeconds(6), MediaTime.FromSeconds(2), 0, new ElementSource.EngineObject(() =>
-                new SceneDrawable { ReferencedScene = { Value = new Scene { Children = { new Element { Objects = { CreateSound() } } } } } }))
-        ]);
+        Sound Audio() =>
+            grouped ? new SoundGroup { Children = { new SoundGroup { Children = { CreateSound() } } } } : CreateSound();
+        var (editor, timeline) = await TimelineTestHost.OpenTimelineAsync(
+            "silence-menu",
+            [
+                new(MediaTime.Zero, MediaTime.FromSeconds(2), 0, new ElementSource.EngineObject(Audio)),
+                new(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2), 0, new ElementSource.EngineObject(Audio)),
+                new(
+                    MediaTime.FromSeconds(6),
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() =>
+                        new SceneDrawable
+                        {
+                            ReferencedScene =
+                            {
+                                Value = new Scene { Children = { new Element { Objects = { CreateSound() } } } },
+                            },
+                        }
+                    )
+                ),
+            ]
+        );
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 1000, Height = 420 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1000,
+            Height = 420,
+        };
         window.Show();
         try
         {
@@ -489,11 +634,19 @@ public class SilenceSplitTabTests
             ((IEditorSelection)editor.GetService(typeof(IEditorSelection))!).Select(elements[1]);
             OpenMenu(elements[0], true, click: true);
             var tab = editor.FindToolTab<SilenceSplitTabViewModel>()!;
-            Assert.That(tab.Target, Is.SameAs(elements[0]), "the clicked element is independent of the current selection");
+            Assert.That(
+                tab.Target,
+                Is.SameAs(elements[0]),
+                "the clicked element is independent of the current selection"
+            );
             Assert.That(SilenceSplitTabExtension.Instance.Header, Is.Null);
-            Assert.That(TestShell.MainViewModel.MenuItems.Single(item => item.Header == Strings.View).Items!
-                .Single(item => item.Header == Strings.Tools).Items!
-                .Any(item => item.Header == Strings.AutoSplitBySilence), Is.False);
+            Assert.That(
+                TestShell
+                    .MainViewModel.MenuItems.Single(item => item.Header == Strings.View)
+                    .Items!.Single(item => item.Header == Strings.Tools)
+                    .Items!.Any(item => item.Header == Strings.AutoSplitBySilence),
+                Is.False
+            );
             OpenMenu(elements[1], true, click: true);
             Assert.That(editor.FindToolTab<SilenceSplitTabViewModel>(), Is.SameAs(tab));
             Assert.That(tab.Target, Is.SameAs(elements[1]));
@@ -504,21 +657,28 @@ public class SilenceSplitTabTests
             void OpenMenu(Element target, bool enabled, bool click)
             {
                 HeadlessTestHelpers.Render();
-                var element = view.GetVisualDescendants().OfType<ElementView>()
+                var element = view.GetVisualDescendants()
+                    .OfType<ElementView>()
                     .Single(v => v.DataContext is ElementViewModel vm && vm.Model == target);
                 var flyout = (FAMenuFlyout)element.FindControl<Border>("border")!.ContextFlyout!;
                 flyout.ShowAt(element);
                 HeadlessTestHelpers.Render(3);
                 var item = element.FindControl<FAMenuFlyoutItem>("autoSplitBySilence")!;
                 Assert.That(item.IsEnabled, Is.EqualTo(enabled));
-                HeadlessCapture.SaveIfRequested(element, nameof(SilenceSplitTabTests), $"audio-menu-{grouped}-{enabled}");
-                if (click) item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+                HeadlessCapture.SaveIfRequested(
+                    element,
+                    nameof(SilenceSplitTabTests),
+                    $"audio-menu-{grouped}-{enabled}"
+                );
+                if (click)
+                    item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 flyout.Hide();
             }
         }
         finally
         {
-            if (editor.FindToolTab<SilenceSplitTabViewModel>() is { } tab) editor.CloseToolTab(tab);
+            if (editor.FindToolTab<SilenceSplitTabViewModel>() is { } tab)
+                editor.CloseToolTab(tab);
             TimelineTestHost.Close(view, window);
         }
     }
@@ -528,7 +688,10 @@ public class SilenceSplitTabTests
     [TestCase(true)]
     public async Task ApplyButton_AwaitsPlaybackAndRequiresRefreshAfterEditing(bool editDuringPause)
     {
-        var scene = new Scene(100, 100, "silence") { Uri = new Uri(Path.Combine(Path.GetTempPath(), "silence-ui.scene")) };
+        var scene = new Scene(100, 100, "silence")
+        {
+            Uri = new Uri(Path.Combine(Path.GetTempPath(), "silence-ui.scene")),
+        };
         var element = new Element { Length = { Value = MediaTime.FromSeconds(10) } };
         element.Objects.Add(CreateSound());
         scene.Children.Add(element);
@@ -541,13 +704,23 @@ public class SilenceSplitTabTests
         tab.Show(element);
         var model = tab.Analysis.Value!;
         var view = new SilenceSplitTabView { DataContext = tab };
-        var window = new Window { Content = view, Width = 360, Height = 680 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 360,
+            Height = 680,
+        };
         window.Show();
         try
         {
             HeadlessTestHelpers.Render(30);
             await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
-            model.SetWaveform(Enumerable.Range(0, 500).Select(i => new WaveformChunk(i, 0, i is >= 100 and < 250 ? 0 : 0.5f)).ToArray());
+            model.SetWaveform(
+                Enumerable
+                    .Range(0, 500)
+                    .Select(i => new WaveformChunk(i, 0, i is >= 100 and < 250 ? 0 : 0.5f))
+                    .ToArray()
+            );
             model.ModeIndex.Value = 2;
             HeadlessTestHelpers.Render();
             var button = view.FindControl<Button>("ApplyButton")!;
@@ -558,7 +731,8 @@ public class SilenceSplitTabTests
             Assert.That(progress.IsVisible && progress.IsIndeterminate && progress.IsEffectivelyEnabled, Is.True);
             Assert.That(history.UndoCount, Is.Zero);
             Assert.That(scene.Children, Is.EqualTo(new[] { element }));
-            if (editDuringPause) element.Length.Value = MediaTime.FromSeconds(12);
+            if (editDuringPause)
+                element.Length.Value = MediaTime.FromSeconds(12);
             player.CompletePause();
             await HeadlessTestHelpers.WaitUntilAsync(() => !tab.IsApplying.Value);
             HeadlessTestHelpers.Render();
@@ -569,7 +743,8 @@ public class SilenceSplitTabTests
             Assert.That(model.CanApply.Value, Is.False);
             model.PaddingMilliseconds.Value = 200;
             Assert.That(model.CanApply.Value, Is.False, "changing parameters cannot reapply an old preview");
-            if (applied) history.Undo();
+            if (applied)
+                history.Undo();
             Assert.That(scene.Children, Is.EqualTo(new[] { element }));
             Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(editDuringPause ? 12 : 10)));
             view.FindControl<Button>("RefreshButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -592,9 +767,16 @@ public class SilenceSplitTabTests
     [TestCase(true)]
     public async Task ClosingOrRetargetingDuringPausePreventsOldEdits(bool retarget)
     {
-        var scene = new Scene(100, 100, "silence") { Uri = new Uri(Path.Combine(Path.GetTempPath(), "silence-pause.scene")) };
+        var scene = new Scene(100, 100, "silence")
+        {
+            Uri = new Uri(Path.Combine(Path.GetTempPath(), "silence-pause.scene")),
+        };
         var first = new Element { Length = { Value = MediaTime.FromSeconds(10) } };
-        var second = new Element { Start = { Value = MediaTime.FromSeconds(12) }, Length = { Value = MediaTime.FromSeconds(10) } };
+        var second = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(12) },
+            Length = { Value = MediaTime.FromSeconds(10) },
+        };
         first.Objects.Add(CreateSound());
         second.Objects.Add(CreateSound());
         scene.Children.AddRange([first, second]);
@@ -605,12 +787,16 @@ public class SilenceSplitTabTests
         await HeadlessTestHelpers.WaitUntilAsync(() => !tab.Analysis.Value!.IsBusy.Value);
         Task applying = tab.ApplyAsync();
         await HeadlessTestHelpers.WaitUntilAsync(() => player.PauseStarted);
-        if (retarget) tab.Show(second); else tab.Dispose();
+        if (retarget)
+            tab.Show(second);
+        else
+            tab.Dispose();
         player.CompletePause();
         await applying;
         Assert.That(scene.Children, Is.EqualTo(new[] { first, second }));
         Assert.That(first.Length.Value, Is.EqualTo(MediaTime.FromSeconds(10)));
-        if (retarget) Assert.That(tab.Target, Is.SameAs(second));
+        if (retarget)
+            Assert.That(tab.Target, Is.SameAs(second));
     }
 
     [AvaloniaTest]
@@ -636,15 +822,28 @@ public class SilenceSplitTabTests
         tab.Show(element);
         var model = tab.Analysis.Value!;
         var view = new SilenceSplitTabView { DataContext = tab };
-        var window = new Window { Content = view, Width = width, Height = 720, RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = 720,
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
+        };
         window.Show();
         try
         {
             HeadlessTestHelpers.Render(30);
             await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
-            model.SetWaveform(Enumerable.Range(0, 500).Select(i => new WaveformChunk(i,
-                i is >= 100 and < 250 ? -0.005f : -0.55f,
-                i is >= 100 and < 250 ? 0.005f : 0.65f)).ToArray());
+            model.SetWaveform(
+                Enumerable
+                    .Range(0, 500)
+                    .Select(i => new WaveformChunk(
+                        i,
+                        i is >= 100 and < 250 ? -0.005f : -0.55f,
+                        i is >= 100 and < 250 ? 0.005f : 0.65f
+                    ))
+                    .ToArray()
+            );
             HeadlessTestHelpers.Render();
             Assert.That(model.Ranges, Has.Count.EqualTo(1));
             var apply = view.FindControl<Button>("ApplyButton")!;
@@ -696,7 +895,11 @@ public class SilenceSplitTabTests
         CultureInfo previous = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
         var scene = new Scene(100, 100, "long-recording");
-        var element = new Element { Start = { Value = MediaTime.FromSeconds(10) }, Length = { Value = MediaTime.FromSeconds(1800) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(10) },
+            Length = { Value = MediaTime.FromSeconds(1800) },
+        };
         element.Name.Value = "Narration-30min.wav";
         // Fail the initial read immediately, then supply deterministic bins without decoding a large file in a layout test.
         element.Objects.Add(new SourceSound { Source = { Value = new SoundSource() } });
@@ -710,20 +913,32 @@ public class SilenceSplitTabTests
         tab.Show(element);
         var model = tab.Analysis.Value!;
         var view = new SilenceSplitTabView { DataContext = tab };
-        var window = new Window { Content = view, Width = width, Height = height, RequestedThemeVariant = language == "en" ? ThemeVariant.Dark : ThemeVariant.Light };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = height,
+            RequestedThemeVariant = language == "en" ? ThemeVariant.Dark : ThemeVariant.Light,
+        };
         window.Show();
         try
         {
             await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
-            model.SetWaveform(Enumerable.Range(0, 90000).Select(i =>
-            {
-                float peak = i / 50 % 5 == 4 ? 0.002f : 0.2f + 0.5f * MathF.Abs(MathF.Sin(i * 0.031f));
-                return new WaveformChunk(i, -peak, peak);
-            }).ToArray());
+            model.SetWaveform(
+                Enumerable
+                    .Range(0, 90000)
+                    .Select(i =>
+                    {
+                        float peak = i / 50 % 5 == 4 ? 0.002f : 0.2f + 0.5f * MathF.Abs(MathF.Sin(i * 0.031f));
+                        return new WaveformChunk(i, -peak, peak);
+                    })
+                    .ToArray()
+            );
             var ranges = model.Ranges;
             Assert.That(ranges, Has.Count.EqualTo(360));
             var zoomIn = view.FindControl<Button>("ZoomInButton")!;
-            for (int i = 0; i < 6; i++) zoomIn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (int i = 0; i < 6; i++)
+                zoomIn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             view.FindControl<ScrollBar>("PreviewScroll")!.Value = 1200;
             HeadlessTestHelpers.Render();
             Assert.That(model.PreviewRange.Start, Is.EqualTo(MediaTime.FromSeconds(1200)));
@@ -742,8 +957,11 @@ public class SilenceSplitTabTests
             var waveformPosition = view.FindControl<WaveformControl>("Waveform")!.TranslatePoint(default, window);
             view.FindControl<CheckBox>("Linked")!.BringIntoView();
             HeadlessTestHelpers.Render();
-            Assert.That(view.FindControl<WaveformControl>("Waveform")!.TranslatePoint(default, window), Is.EqualTo(waveformPosition),
-                "scrolling settings keeps the waveform visible");
+            Assert.That(
+                view.FindControl<WaveformControl>("Waveform")!.TranslatePoint(default, window),
+                Is.EqualTo(waveformPosition),
+                "scrolling settings keeps the waveform visible"
+            );
 
             window.Width = 360;
             window.Height = 760;
@@ -772,9 +990,20 @@ public class SilenceSplitTabTests
                 Assert.That(Grid.GetColumn(controls), Is.EqualTo(1));
                 Assert.That(waveform.Bounds.Width, Is.GreaterThan(controls.Bounds.Width));
                 var mode = view.FindControl<ComboBox>("Mode")!;
-                Assert.That(mode.TranslatePoint(default, controls)!.Value.Y + mode.Bounds.Height,
-                    Is.LessThanOrEqualTo(controls.Bounds.Height), "the apply mode fits inside the settings viewport");
-                foreach (Control control in new Control[] { waveform, apply, view.FindControl<NumericUpDown>("Threshold")!, view.FindControl<ComboBox>("Mode")! })
+                Assert.That(
+                    mode.TranslatePoint(default, controls)!.Value.Y + mode.Bounds.Height,
+                    Is.LessThanOrEqualTo(controls.Bounds.Height),
+                    "the apply mode fits inside the settings viewport"
+                );
+                foreach (
+                    Control control in new Control[]
+                    {
+                        waveform,
+                        apply,
+                        view.FindControl<NumericUpDown>("Threshold")!,
+                        view.FindControl<ComboBox>("Mode")!,
+                    }
+                )
                 {
                     var point = control.TranslatePoint(default, window)!.Value;
                     Assert.That(point.Y, Is.GreaterThanOrEqualTo(0));
@@ -813,14 +1042,23 @@ public class SilenceSplitTabTests
         // The scrollbar handles wheel events itself; preview zoom must get them first.
         var scroll = session.View.FindControl<ScrollBar>("PreviewScroll")!;
         double previous = model.PreviewRange.Duration.ToSeconds();
-        session.Scroll(scroll, new Point(scroll.Bounds.Width * 0.5, scroll.Bounds.Height * 0.5), new Vector(0, 1), modifier);
+        session.Scroll(
+            scroll,
+            new Point(scroll.Bounds.Width * 0.5, scroll.Bounds.Height * 0.5),
+            new Vector(0, 1),
+            modifier
+        );
         Assert.That(model.PreviewRange.Duration.ToSeconds(), Is.LessThan(previous));
         model.ResetPreview();
         model.ZoomPreview(3000d / 64, 0.5);
         previous = model.PreviewRange.Duration.ToSeconds();
         for (int i = 0; i < 20; i++)
             session.Scroll(waveform, new Point(waveform.Bounds.Width * 0.5, 2), new Vector(0, 0.02), modifier);
-        Assert.That(model.PreviewRange.Duration.ToSeconds(), Is.LessThan(previous), "fractional wheel input must accumulate");
+        Assert.That(
+            model.PreviewRange.Duration.ToSeconds(),
+            Is.LessThan(previous),
+            "fractional wheel input must accumulate"
+        );
         Assert.That(model.Ranges, Is.SameAs(ranges));
     }
 
@@ -842,7 +1080,10 @@ public class SilenceSplitTabTests
         }
         // A pinch over the scrollbar zooms as well, as the Ctrl + wheel does.
         var scroll = session.View.FindControl<ScrollBar>("PreviewScroll")!;
-        Assert.That(session.Pinch(scroll, new Point(scroll.Bounds.Width * 0.5, scroll.Bounds.Height * 0.5), 0.5), Is.True);
+        Assert.That(
+            session.Pinch(scroll, new Point(scroll.Bounds.Width * 0.5, scroll.Bounds.Height * 0.5), 0.5),
+            Is.True
+        );
         Assert.That(model.PreviewRange.Duration.ToSeconds(), Is.LessThan(range.Duration.ToSeconds()));
         Assert.That(session.View.FindControl<ScrollViewer>("BodyScroll")!.Offset, Is.EqualTo(default(Vector)));
     }
@@ -867,7 +1108,8 @@ public class SilenceSplitTabTests
                 foreach (var delta in new[] { new Vector(0, -1), new Vector(-0.4, -0.7) })
                 {
                     model.PanPreview(10);
-                    bool swapAxes = !gesture && (!swap ^ (OperatingSystem.IsWindows() && modifiers == RawInputModifiers.Shift));
+                    bool swapAxes =
+                        !gesture && (!swap ^ (OperatingSystem.IsWindows() && modifiers == RawInputModifiers.Shift));
                     double expected = 10 - (swapAxes ? delta.Y : delta.X) * 50 * 30 / waveform.Bounds.Width;
                     session.Scroll(waveform, new Point(100, 2), delta, modifiers);
                     Assert.That(model.PreviewRange.Start.ToSeconds(), Is.EqualTo(expected).Within(0.02));
@@ -877,14 +1119,22 @@ public class SilenceSplitTabTests
             model.PanPreview(0);
             session.Scroll(waveform, new Point(100, 2), new Vector(100, 100));
             Assert.That(model.PreviewRange.Start, Is.EqualTo(MediaTime.Zero));
-            while (model.CanZoomIn) model.ZoomPreview(true);
+            while (model.CanZoomIn)
+                model.ZoomPreview(true);
             model.PanPreview(10);
             var fineDelta = gesture || swap ? new Vector(-0.1, 0) : new Vector(0, -0.1);
-            for (int i = 0; i < 20; i++) session.Scroll(waveform, new Point(100, 2), fineDelta);
-            Assert.That(model.PreviewRange.Start.ToSeconds(), Is.EqualTo(10 + 100 / waveform.Bounds.Width).Within(0.02),
-                "sub-bin touchpad motion must accumulate at high zoom");
+            for (int i = 0; i < 20; i++)
+                session.Scroll(waveform, new Point(100, 2), fineDelta);
+            Assert.That(
+                model.PreviewRange.Start.ToSeconds(),
+                Is.EqualTo(10 + 100 / waveform.Bounds.Width).Within(0.02),
+                "sub-bin touchpad motion must accumulate at high zoom"
+            );
         }
-        finally { TestShell.Configuration.EditorConfig.SwapTimelineScrollDirection.Value = original; }
+        finally
+        {
+            TestShell.Configuration.EditorConfig.SwapTimelineScrollDirection.Value = original;
+        }
     }
 
     [AvaloniaTest]
@@ -947,7 +1197,12 @@ public class SilenceSplitTabTests
         using var restored = new SilenceSplitTabViewModel(editor);
         restored.ReadFromJson(json);
         var view = new SilenceSplitTabView { DataContext = restored };
-        var window = new Window { Content = view, Width = width, Height = 500 };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = 500,
+        };
         try
         {
             window.Show();
@@ -975,10 +1230,14 @@ public class SilenceSplitTabTests
         }
     }
 
-    private static SceneSound CreateSound() => new()
-    {
-        ReferencedScene = { Value = new Scene(100, 100, "audio") { Duration = { Value = MediaTime.FromSeconds(10) } } }
-    };
+    private static SceneSound CreateSound() =>
+        new()
+        {
+            ReferencedScene =
+            {
+                Value = new Scene(100, 100, "audio") { Duration = { Value = MediaTime.FromSeconds(10) } },
+            },
+        };
 
     private sealed class EditorContext(Scene scene, HistoryManager history, IPreviewPlayer player) : IEditorContext
     {
@@ -986,11 +1245,26 @@ public class SilenceSplitTabTests
         public CoreObject Object => scene;
         public EditorExtension Extension => null!;
         public IReactiveProperty<bool> IsEnabled { get; } = new ReactivePropertySlim<bool>(true);
-        public object? GetService(Type type) => type == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : type == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : type == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : type == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : type == typeof(Scene) ? scene : type == typeof(HistoryManager) ? history
-            : type == typeof(IPreviewPlayer) ? player : type == typeof(IEditorClock) ? Clock : null;
-        public T? FindToolTab<T>(Func<T, bool> condition) where T : IToolContext => default;
-        public T? FindToolTab<T>() where T : IToolContext => default;
+
+        public object? GetService(Type type) =>
+            type == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : type == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : type == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : type == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : type == typeof(Scene) ? scene
+            : type == typeof(HistoryManager) ? history
+            : type == typeof(IPreviewPlayer) ? player
+            : type == typeof(IEditorClock) ? Clock
+            : null;
+
+        public T? FindToolTab<T>(Func<T, bool> condition)
+            where T : IToolContext => default;
+
+        public T? FindToolTab<T>()
+            where T : IToolContext => default;
+
         public bool OpenToolTab(IToolContext item) => false;
+
         public void CloseToolTab(IToolContext item) => item.Dispose();
     }
 
@@ -998,7 +1272,9 @@ public class SilenceSplitTabTests
     {
         private readonly ReactivePropertySlim<MediaTime> _time = new();
         public IReadOnlyReactiveProperty<MediaTime> CurrentTime => _time;
-        public IReadOnlyReactiveProperty<MediaTime> MaximumTime { get; } = new ReactivePropertySlim<MediaTime>(MediaTime.FromSeconds(70));
+        public IReadOnlyReactiveProperty<MediaTime> MaximumTime { get; } =
+            new ReactivePropertySlim<MediaTime>(MediaTime.FromSeconds(70));
+
         public void Seek(MediaTime time) => _time.Value = time;
     }
 
@@ -1014,7 +1290,11 @@ public class SilenceSplitTabTests
         private PreviewSession(int width, Func<PointerWheelEventArgs, bool>? detector)
         {
             var scene = new Scene(100, 100, "navigation");
-            var element = new Element { Start = { Value = MediaTime.FromSeconds(10) }, Length = { Value = MediaTime.FromSeconds(60) } };
+            var element = new Element
+            {
+                Start = { Value = MediaTime.FromSeconds(10) },
+                Length = { Value = MediaTime.FromSeconds(60) },
+            };
             element.Objects.Add(new SourceSound { Source = { Value = new SoundSource() } });
             scene.Children.Add(element);
             Editor = new EditorContext(scene, _history, new BlockingPreviewPlayer());
@@ -1022,11 +1302,19 @@ public class SilenceSplitTabTests
             Tab.Show(element);
             View = detector == null ? new SilenceSplitTabView() : new SilenceSplitTabView(detector);
             View.DataContext = Tab;
-            Window = new Window { Content = View, Width = width, Height = width >= 800 ? 360 : 720 };
+            Window = new Window
+            {
+                Content = View,
+                Width = width,
+                Height = width >= 800 ? 360 : 720,
+            };
             Window.Show();
         }
 
-        public static async Task<PreviewSession> CreateAsync(int width, Func<PointerWheelEventArgs, bool>? detector = null)
+        public static async Task<PreviewSession> CreateAsync(
+            int width,
+            Func<PointerWheelEventArgs, bool>? detector = null
+        )
         {
             var session = new PreviewSession(width, detector);
             await HeadlessTestHelpers.WaitUntilAsync(() => !session.Model.IsBusy.Value);
@@ -1036,7 +1324,12 @@ public class SilenceSplitTabTests
             return session;
         }
 
-        public void Scroll(Control target, Point point, Vector delta, RawInputModifiers modifiers = RawInputModifiers.None)
+        public void Scroll(
+            Control target,
+            Point point,
+            Vector delta,
+            RawInputModifiers modifiers = RawInputModifiers.None
+        )
         {
             Window.MouseWheel(target.TranslatePoint(point, Window)!.Value, delta, modifiers);
             HeadlessTestHelpers.Render();
@@ -1045,7 +1338,12 @@ public class SilenceSplitTabTests
         public bool Pinch(Control target, Point point, double delta)
         {
             bool handled = Beutl.Editor.Components.Helpers.NativeScrollInput.RaiseMagnify(
-                Window, target.TranslatePoint(point, Window)!.Value, delta, KeyModifiers.None, 1);
+                Window,
+                target.TranslatePoint(point, Window)!.Value,
+                delta,
+                KeyModifiers.None,
+                1
+            );
             HeadlessTestHelpers.Render();
             return handled;
         }

@@ -33,6 +33,7 @@ internal sealed partial class LoadedProjects
     private readonly List<ProjectFileReservation> _files = [];
     private readonly List<WindowFileWork> _openings = [];
     private readonly List<WindowFileWork> _openingHolds = [];
+
     // Completed, and replaced, when one of the above ends.
     private TaskCompletionSource _fileWorkEnded = CreateCompletion();
 
@@ -66,8 +67,9 @@ internal sealed partial class LoadedProjects
 
     // The projects of the windows other than asking. One that a transition has closed to open it again goes on using
     // the files it used when it closed.
-    internal IEnumerable<Project> GetProjectsOfOthers(ProjectSessionRegistry asking)
-        => _registries.Where(registry => !ReferenceEquals(registry, asking))
+    internal IEnumerable<Project> GetProjectsOfOthers(ProjectSessionRegistry asking) =>
+        _registries
+            .Where(registry => !ReferenceEquals(registry, asking))
             .SelectMany(static registry => registry.Sessions)
             .Select(static session => session.Project)
             .Concat(GetFilesOfOthers(asking).Select(static reservation => reservation.ClosedProject).OfType<Project>())
@@ -139,20 +141,26 @@ internal sealed partial class LoadedProjects
 
     // Whether a worktree mutation of workspace could replace files that another window reads or writes to open a
     // project. Called holding WorkspaceSync.
-    internal bool AreFilesKeptByOthers(EditorWorkspace workspace)
-        => _files.Exists(reservation => reservation.KeepsFiles
-                                        && !ReferenceEquals(reservation.Registry, workspace.Owner.Sessions)
-                                        && workspace.OverlapsDirectory(reservation.Directory));
+    internal bool AreFilesKeptByOthers(EditorWorkspace workspace) =>
+        _files.Exists(reservation =>
+            reservation.KeepsFiles
+            && !ReferenceEquals(reservation.Registry, workspace.Owner.Sessions)
+            && workspace.OverlapsDirectory(reservation.Directory)
+        );
 
-    private EditorWorkspace? FindMutationOfOthers(string directory, ProjectSessionRegistry registry)
-        => Workspaces.FirstOrDefault(workspace => workspace.HasMutationAround(directory)
-                                                  && !ReferenceEquals(workspace.Owner.Sessions, registry));
+    private EditorWorkspace? FindMutationOfOthers(string directory, ProjectSessionRegistry registry) =>
+        Workspaces.FirstOrDefault(workspace =>
+            workspace.HasMutationAround(directory) && !ReferenceEquals(workspace.Owner.Sessions, registry)
+        );
 
     // Completes once no other window keeps the project of reservation from being opened, at once when none does.
     // readsFiles is false for a project that is loaded already. The answer can be out of date by the time the window
     // has its transition, so TryKeepFiles and TryBeginOpening decide.
     internal async Task WaitForOthersAsync(
-        ProjectFileReservation reservation, bool readsFiles, CancellationToken cancellationToken)
+        ProjectFileReservation reservation,
+        bool readsFiles,
+        CancellationToken cancellationToken
+    )
     {
         while (true)
         {
@@ -193,7 +201,9 @@ internal sealed partial class LoadedProjects
 
     // The same, once no other window holds openings back.
     internal async ValueTask<IDisposable> BeginOpeningAsync(
-        ProjectSessionRegistry registry, CancellationToken cancellationToken)
+        ProjectSessionRegistry registry,
+        CancellationToken cancellationToken
+    )
     {
         while (true)
         {
@@ -210,15 +220,16 @@ internal sealed partial class LoadedProjects
     // returned handle is disposed. Completes once none of them is at it, at once when none is. The caller holds the
     // transition of its own window, which keeps that window's projects as they are.
     internal ValueTask<IDisposable> HoldOpeningsAsync(
-        ProjectSessionRegistry registry, CancellationToken cancellationToken)
-        => HoldOpeningsAsync(new WindowFileWork(registry), cancellationToken);
+        ProjectSessionRegistry registry,
+        CancellationToken cancellationToken
+    ) => HoldOpeningsAsync(new WindowFileWork(registry), cancellationToken);
 
     // The same for a change that belongs to no window, as that of a package, which goes on when its window closes. It
     // keeps every window from it, also the one that began the change, and the caller holds no transition. The only window
     // there is when it begins goes on as long as it is the only one: the extensions page is modal to it, and a change that
     // does not end must not keep it from working.
-    internal ValueTask<IDisposable> HoldEveryOpeningAsync(CancellationToken cancellationToken)
-        => HoldOpeningsAsync(new WindowFileWork(null, _registries is [var only] ? only : null), cancellationToken);
+    internal ValueTask<IDisposable> HoldEveryOpeningAsync(CancellationToken cancellationToken) =>
+        HoldOpeningsAsync(new WindowFileWork(null, _registries is [var only] ? only : null), cancellationToken);
 
     private async ValueTask<IDisposable> HoldOpeningsAsync(WindowFileWork hold, CancellationToken cancellationToken)
     {
@@ -237,8 +248,10 @@ internal sealed partial class LoadedProjects
                 lock (WorkspaceSync)
                 {
                     ObjectDisposedException.ThrowIf(!_openingHolds.Contains(hold), typeof(ProjectSessionRegistry));
-                    if (ReferenceEquals(_openingHolds[0], hold)
-                        && !_openings.Exists(opening => HoldsBack(hold, opening.Registry!)))
+                    if (
+                        ReferenceEquals(_openingHolds[0], hold)
+                        && !_openings.Exists(opening => HoldsBack(hold, opening.Registry!))
+                    )
                     {
                         return Disposable.Create(() => End(_openingHolds, hold));
                     }
@@ -258,13 +271,13 @@ internal sealed partial class LoadedProjects
 
     // A window goes on while the hold whose turn it is leaves it alone, as its own does, or while it is opening a project
     // already: the hold then waits for it. Called holding WorkspaceSync.
-    private bool AreOpeningsHeldFrom(ProjectSessionRegistry registry)
-        => _openingHolds is [WindowFileWork turn, ..]
-           && HoldsBack(turn, registry)
-           && !_openings.Exists(opening => ReferenceEquals(opening.Registry, registry));
+    private bool AreOpeningsHeldFrom(ProjectSessionRegistry registry) =>
+        _openingHolds is [WindowFileWork turn, ..]
+        && HoldsBack(turn, registry)
+        && !_openings.Exists(opening => ReferenceEquals(opening.Registry, registry));
 
-    private bool HoldsBack(WindowFileWork hold, ProjectSessionRegistry registry)
-        => hold.Registry is { } own
+    private bool HoldsBack(WindowFileWork hold, ProjectSessionRegistry registry) =>
+        hold.Registry is { } own
             ? !ReferenceEquals(own, registry)
             : _registries.Count > 1 || !ReferenceEquals(hold.OnlyWindow, registry);
 

@@ -29,7 +29,8 @@ public class ExtensionSettingsStoreTests
             Assert.That(
                 (int?)json[typeof(RenamedExtension).FullName!]?[nameof(CountSettings.Count)],
                 Is.EqualTo(3),
-                "Saving writes the current name.");
+                "Saving writes the current name."
+            );
         });
     }
 

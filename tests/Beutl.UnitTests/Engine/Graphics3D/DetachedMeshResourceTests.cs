@@ -14,7 +14,12 @@ public sealed class DetachedMeshResourceTests
     [Test]
     public void ADetachedCube_GeneratesTheSameMeshAsItsAttachedCounterpart()
     {
-        using var detached = new CubeMesh.Resource { Width = 2, Height = 3, Depth = 4 };
+        using var detached = new CubeMesh.Resource
+        {
+            Width = 2,
+            Height = 3,
+            Depth = 4,
+        };
         using Mesh.Resource attached = new CubeMesh
         {
             Width = { Value = 2 },
@@ -34,50 +39,100 @@ public sealed class DetachedMeshResourceTests
     private static IEnumerable<TestCaseData> RoundMeshes()
     {
         yield return new TestCaseData(
-                (Func<Mesh.Resource>)(() => new CylinderMesh.Resource { Radius = 2, Height = 3, Segments = 5, Capped = false }),
-                (Func<Mesh>)(() => new CylinderMesh
-                {
-                    Radius = { Value = 2 },
-                    Height = { Value = 3 },
-                    Segments = { Value = 5 },
-                    Capped = { Value = false },
-                }))
-            .SetArgDisplayNames(nameof(CylinderMesh));
+            (Func<Mesh.Resource>)(
+                () =>
+                    new CylinderMesh.Resource
+                    {
+                        Radius = 2,
+                        Height = 3,
+                        Segments = 5,
+                        Capped = false,
+                    }
+            ),
+            (Func<Mesh>)(
+                () =>
+                    new CylinderMesh
+                    {
+                        Radius = { Value = 2 },
+                        Height = { Value = 3 },
+                        Segments = { Value = 5 },
+                        Capped = { Value = false },
+                    }
+            )
+        ).SetArgDisplayNames(nameof(CylinderMesh));
         yield return new TestCaseData(
-                (Func<Mesh.Resource>)(() => new ConeMesh.Resource { Radius = 2, Height = 3, Segments = 5, Capped = false }),
-                (Func<Mesh>)(() => new ConeMesh
-                {
-                    Radius = { Value = 2 },
-                    Height = { Value = 3 },
-                    Segments = { Value = 5 },
-                    Capped = { Value = false },
-                }))
-            .SetArgDisplayNames(nameof(ConeMesh));
+            (Func<Mesh.Resource>)(
+                () =>
+                    new ConeMesh.Resource
+                    {
+                        Radius = 2,
+                        Height = 3,
+                        Segments = 5,
+                        Capped = false,
+                    }
+            ),
+            (Func<Mesh>)(
+                () =>
+                    new ConeMesh
+                    {
+                        Radius = { Value = 2 },
+                        Height = { Value = 3 },
+                        Segments = { Value = 5 },
+                        Capped = { Value = false },
+                    }
+            )
+        ).SetArgDisplayNames(nameof(ConeMesh));
         yield return new TestCaseData(
-                (Func<Mesh.Resource>)(() => new TorusMesh.Resource { Radius = 3, TubeRadius = 1, Segments = 5, TubeSegments = 4 }),
-                (Func<Mesh>)(() => new TorusMesh
-                {
-                    Radius = { Value = 3 },
-                    TubeRadius = { Value = 1 },
-                    Segments = { Value = 5 },
-                    TubeSegments = { Value = 4 },
-                }))
-            .SetArgDisplayNames(nameof(TorusMesh));
+            (Func<Mesh.Resource>)(
+                () =>
+                    new TorusMesh.Resource
+                    {
+                        Radius = 3,
+                        TubeRadius = 1,
+                        Segments = 5,
+                        TubeSegments = 4,
+                    }
+            ),
+            (Func<Mesh>)(
+                () =>
+                    new TorusMesh
+                    {
+                        Radius = { Value = 3 },
+                        TubeRadius = { Value = 1 },
+                        Segments = { Value = 5 },
+                        TubeSegments = { Value = 4 },
+                    }
+            )
+        ).SetArgDisplayNames(nameof(TorusMesh));
         yield return new TestCaseData(
-                (Func<Mesh.Resource>)(() => new CapsuleMesh.Resource { Radius = 1, Height = 5, Segments = 5, Rings = 3 }),
-                (Func<Mesh>)(() => new CapsuleMesh
-                {
-                    Radius = { Value = 1 },
-                    Height = { Value = 5 },
-                    Segments = { Value = 5 },
-                    Rings = { Value = 3 },
-                }))
-            .SetArgDisplayNames(nameof(CapsuleMesh));
+            (Func<Mesh.Resource>)(
+                () =>
+                    new CapsuleMesh.Resource
+                    {
+                        Radius = 1,
+                        Height = 5,
+                        Segments = 5,
+                        Rings = 3,
+                    }
+            ),
+            (Func<Mesh>)(
+                () =>
+                    new CapsuleMesh
+                    {
+                        Radius = { Value = 1 },
+                        Height = { Value = 5 },
+                        Segments = { Value = 5 },
+                        Rings = { Value = 3 },
+                    }
+            )
+        ).SetArgDisplayNames(nameof(CapsuleMesh));
     }
 
     [TestCaseSource(nameof(RoundMeshes))]
     public void ADetachedRoundMesh_GeneratesTheSameMeshAsItsAttachedCounterpart(
-        Func<Mesh.Resource> createDetached, Func<Mesh> createAttached)
+        Func<Mesh.Resource> createDetached,
+        Func<Mesh> createAttached
+    )
     {
         using Mesh.Resource detached = createDetached();
         using var attached = (Mesh.Resource)createAttached().ToResource(CompositionContext.Default);
@@ -94,7 +149,12 @@ public sealed class DetachedMeshResourceTests
     [Test]
     public void AnUploadRecordsWhatItPutOnTheDevice_AndAnEmptyMeshKeepsNothing()
     {
-        using var cube = new CubeMesh.Resource { Width = 1, Height = 1, Depth = 1 };
+        using var cube = new CubeMesh.Resource
+        {
+            Width = 1,
+            Height = 1,
+            Depth = 1,
+        };
         IGraphicsContext context = CreateBufferingContext();
 
         using var populated = new ModelMesh.Resource
@@ -135,17 +195,73 @@ public sealed class DetachedMeshResourceTests
     [Test]
     public void EveryDetachedBuiltInMesh_ReportsItsCounts()
     {
-        using var cube = new CubeMesh.Resource { Width = 1, Height = 1, Depth = 1 };
-        using var plane = new PlaneMesh.Resource { Width = 2, Height = 2, WidthSegments = 2, HeightSegments = 3 };
-        using var sphere = new SphereMesh.Resource { Radius = 1, Segments = 8, Rings = 4 };
-        using var cylinder = new CylinderMesh.Resource { Radius = 1, Height = 1, Segments = 8, Capped = true };
-        using var cone = new ConeMesh.Resource { Radius = 1, Height = 1, Segments = 8, Capped = true };
-        using var torus = new TorusMesh.Resource { Radius = 2, TubeRadius = 0.5f, Segments = 8, TubeSegments = 4 };
-        using var capsule = new CapsuleMesh.Resource { Radius = 1, Height = 4, Segments = 8, Rings = 2 };
+        using var cube = new CubeMesh.Resource
+        {
+            Width = 1,
+            Height = 1,
+            Depth = 1,
+        };
+        using var plane = new PlaneMesh.Resource
+        {
+            Width = 2,
+            Height = 2,
+            WidthSegments = 2,
+            HeightSegments = 3,
+        };
+        using var sphere = new SphereMesh.Resource
+        {
+            Radius = 1,
+            Segments = 8,
+            Rings = 4,
+        };
+        using var cylinder = new CylinderMesh.Resource
+        {
+            Radius = 1,
+            Height = 1,
+            Segments = 8,
+            Capped = true,
+        };
+        using var cone = new ConeMesh.Resource
+        {
+            Radius = 1,
+            Height = 1,
+            Segments = 8,
+            Capped = true,
+        };
+        using var torus = new TorusMesh.Resource
+        {
+            Radius = 2,
+            TubeRadius = 0.5f,
+            Segments = 8,
+            TubeSegments = 4,
+        };
+        using var capsule = new CapsuleMesh.Resource
+        {
+            Radius = 1,
+            Height = 4,
+            Segments = 8,
+            Rings = 2,
+        };
         using var model = new ModelMesh.Resource
         {
-            Vertices = [.. new CubeMesh.Resource { Width = 1, Height = 1, Depth = 1 }.GetVertices()],
-            Indices = [.. new CubeMesh.Resource { Width = 1, Height = 1, Depth = 1 }.GetIndices()],
+            Vertices =
+            [
+                .. new CubeMesh.Resource
+                {
+                    Width = 1,
+                    Height = 1,
+                    Depth = 1,
+                }.GetVertices(),
+            ],
+            Indices =
+            [
+                .. new CubeMesh.Resource
+                {
+                    Width = 1,
+                    Height = 1,
+                    Depth = 1,
+                }.GetIndices(),
+            ],
         };
 
         using (Assert.EnterMultipleScope())
@@ -169,7 +285,12 @@ public sealed class DetachedMeshResourceTests
     [Test]
     public void RegeneratingAMesh_MarksItsGpuBuffersDirtyAgain()
     {
-        using var mesh = new CubeMesh.Resource { Width = 1, Height = 1, Depth = 1 };
+        using var mesh = new CubeMesh.Resource
+        {
+            Width = 1,
+            Height = 1,
+            Depth = 1,
+        };
         _ = mesh.GetVertices();
         mesh.BuffersDirty = false;
 
@@ -188,7 +309,12 @@ public sealed class DetachedMeshResourceTests
     [Test]
     public void AMeshServedFromItsCache_LeavesTheGpuBufferFlagAlone()
     {
-        using var mesh = new CubeMesh.Resource { Width = 1, Height = 1, Depth = 1 };
+        using var mesh = new CubeMesh.Resource
+        {
+            Width = 1,
+            Height = 1,
+            Depth = 1,
+        };
         _ = mesh.GetVertices();
         mesh.BuffersDirty = false;
 
@@ -200,7 +326,12 @@ public sealed class DetachedMeshResourceTests
     [Test]
     public void Ensure_UploadsNewBuffers_WhenMeshVersionChangesWithoutPriorVertexRead()
     {
-        using var mesh = new CubeMesh.Resource { Width = 1, Height = 1, Depth = 1 };
+        using var mesh = new CubeMesh.Resource
+        {
+            Width = 1,
+            Height = 1,
+            Depth = 1,
+        };
         IGraphicsContext context = CreateBufferingContext();
 
         MeshBufferUploadHelper.Ensure(context, mesh);

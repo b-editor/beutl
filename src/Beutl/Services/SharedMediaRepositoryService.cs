@@ -5,11 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
 
-internal sealed record SharedMediaPushFailure(
-    string Name,
-    string Location,
-    IReadOnlyList<string> Files,
-    string Reason);
+internal sealed record SharedMediaPushFailure(string Name, string Location, IReadOnlyList<string> Files, string Reason);
 
 // Commits and pushes the media a project uses in its shared media folders, and pulls those folders when a project
 // reports their files missing. One repository is operated on at a time for each folder.
@@ -21,18 +17,19 @@ internal sealed class SharedMediaRepositoryService : IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger = Log.CreateLogger<SharedMediaRepositoryService>();
     private readonly object _locationLock = new();
-    private readonly Dictionary<string, SemaphoreSlim> _locationGates =
-        new(StringComparer.FromComparison(PathBoundary.Comparison));
-    private readonly Dictionary<string, Task<bool>> _inFlightPulls =
-        new(StringComparer.FromComparison(PathBoundary.Comparison));
-    private readonly Dictionary<string, DateTimeOffset> _lastPullAttempts =
-        new(StringComparer.FromComparison(PathBoundary.Comparison));
+    private readonly Dictionary<string, SemaphoreSlim> _locationGates = new(
+        StringComparer.FromComparison(PathBoundary.Comparison)
+    );
+    private readonly Dictionary<string, Task<bool>> _inFlightPulls = new(
+        StringComparer.FromComparison(PathBoundary.Comparison)
+    );
+    private readonly Dictionary<string, DateTimeOffset> _lastPullAttempts = new(
+        StringComparer.FromComparison(PathBoundary.Comparison)
+    );
     private readonly CancellationTokenSource _lifetime = new();
     private bool _disposed;
 
-    public SharedMediaRepositoryService(
-        GitInstallationLocator installation,
-        TimeProvider? timeProvider = null)
+    public SharedMediaRepositoryService(GitInstallationLocator installation, TimeProvider? timeProvider = null)
     {
         _installation = installation ?? throw new ArgumentNullException(nameof(installation));
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -46,7 +43,8 @@ internal sealed class SharedMediaRepositoryService : IDisposable
         string? projectRepositoryRoot,
         IProgress<string>? progress,
         CancellationToken ct,
-        string? projectName = null)
+        string? projectName = null
+    )
     {
         ArgumentNullException.ThrowIfNull(groups);
         var failures = new List<SharedMediaPushFailure>();
@@ -58,7 +56,8 @@ internal sealed class SharedMediaRepositoryService : IDisposable
                     projectRepositoryRoot,
                     projectName,
                     progress,
-                    ct)
+                    ct
+                )
                 .ConfigureAwait(false);
             if (failure is not null)
                 failures.Add(failure);
@@ -95,8 +94,10 @@ internal sealed class SharedMediaRepositoryService : IDisposable
             }
             else
             {
-                if (_lastPullAttempts.TryGetValue(key, out DateTimeOffset last)
-                    && _timeProvider.GetUtcNow() - last < PullInterval)
+                if (
+                    _lastPullAttempts.TryGetValue(key, out DateTimeOffset last)
+                    && _timeProvider.GetUtcNow() - last < PullInterval
+                )
                 {
                     return false;
                 }
@@ -138,7 +139,8 @@ internal sealed class SharedMediaRepositoryService : IDisposable
         string key,
         string location,
         TaskCompletionSource<bool> completion,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         bool result = false;
         bool canceled = false;
@@ -158,8 +160,10 @@ internal sealed class SharedMediaRepositoryService : IDisposable
         {
             lock (_locationLock)
             {
-                if (_inFlightPulls.TryGetValue(key, out Task<bool>? running)
-                    && ReferenceEquals(running, completion.Task))
+                if (
+                    _inFlightPulls.TryGetValue(key, out Task<bool>? running)
+                    && ReferenceEquals(running, completion.Task)
+                )
                 {
                     _inFlightPulls.Remove(key);
                 }
@@ -172,10 +176,7 @@ internal sealed class SharedMediaRepositoryService : IDisposable
         }
     }
 
-    private async Task<bool> PullIfStaleCoreAsync(
-        string key,
-        string location,
-        CancellationToken cancellationToken)
+    private async Task<bool> PullIfStaleCoreAsync(string key, string location, CancellationToken cancellationToken)
     {
         SemaphoreSlim gate = GetLocationGate(key);
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -188,10 +189,8 @@ internal sealed class SharedMediaRepositoryService : IDisposable
                 _lastPullAttempts[key] = _timeProvider.GetUtcNow();
             }
 
-            using SharedMediaRepository? repository = await SharedMediaRepository.OpenAsync(
-                    _installation,
-                    location,
-                    cancellationToken)
+            using SharedMediaRepository? repository = await SharedMediaRepository
+                .OpenAsync(_installation, location, cancellationToken)
                 .ConfigureAwait(false);
             if (repository is null || !repository.IsRepositoryTop)
                 return false;
@@ -199,15 +198,15 @@ internal sealed class SharedMediaRepositoryService : IDisposable
                 return false;
 
             PullAttemptedForTesting?.Invoke(location);
-            RemoteOpResult result = await repository.PullAsync(progress: null, cancellationToken)
-                .ConfigureAwait(false);
+            RemoteOpResult result = await repository.PullAsync(progress: null, cancellationToken).ConfigureAwait(false);
             if (result is RemoteOpResult.Success)
                 return true;
 
             _logger.LogWarning(
                 "Pulling shared media folder at {Location} failed: {Reason}",
                 location,
-                VersionControlTabViewModel.GetRemoteResultMessage(result));
+                VersionControlTabViewModel.GetRemoteResultMessage(result)
+            );
             return false;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -230,7 +229,8 @@ internal sealed class SharedMediaRepositoryService : IDisposable
         string? projectRepositoryRoot,
         string? projectName,
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -244,7 +244,8 @@ internal sealed class SharedMediaRepositoryService : IDisposable
                         projectRepositoryRoot,
                         projectName,
                         progress,
-                        cancellationToken)
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
             }
             finally
@@ -262,7 +263,8 @@ internal sealed class SharedMediaRepositoryService : IDisposable
                 ex,
                 "Could not publish shared media folder {Name} at {Location}.",
                 group.Name,
-                group.Location);
+                group.Location
+            );
             return new SharedMediaPushFailure(group.Name, group.Location, group.Files, ex.Message);
         }
     }
@@ -272,17 +274,18 @@ internal sealed class SharedMediaRepositoryService : IDisposable
         string? projectRepositoryRoot,
         string? projectName,
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        using SharedMediaRepository? repository = await SharedMediaRepository.OpenAsync(
-                _installation,
-                group.Location,
-                cancellationToken)
+        using SharedMediaRepository? repository = await SharedMediaRepository
+            .OpenAsync(_installation, group.Location, cancellationToken)
             .ConfigureAwait(false);
         if (repository is null || !repository.IsRepositoryTop)
             return null;
-        if (projectRepositoryRoot is not null
-            && FilePathComparison.AreSameCanonicalPath(repository.RepositoryRoot, projectRepositoryRoot))
+        if (
+            projectRepositoryRoot is not null
+            && FilePathComparison.AreSameCanonicalPath(repository.RepositoryRoot, projectRepositoryRoot)
+        )
         {
             return null;
         }
@@ -297,8 +300,10 @@ internal sealed class SharedMediaRepositoryService : IDisposable
         }
         catch (GitIdentityRequiredException)
         {
-            if (!await AdoptProjectIdentityAsync(repository, projectRepositoryRoot, cancellationToken)
-                    .ConfigureAwait(false))
+            if (
+                !await AdoptProjectIdentityAsync(repository, projectRepositoryRoot, cancellationToken)
+                    .ConfigureAwait(false)
+            )
             {
                 throw;
             }
@@ -315,27 +320,26 @@ internal sealed class SharedMediaRepositoryService : IDisposable
             group.Name,
             group.Location,
             group.Files,
-            VersionControlTabViewModel.GetRemoteResultMessage(result));
+            VersionControlTabViewModel.GetRemoteResultMessage(result)
+        );
     }
 
     private async Task<bool> AdoptProjectIdentityAsync(
         SharedMediaRepository media,
         string? projectRepositoryRoot,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (string.IsNullOrWhiteSpace(projectRepositoryRoot))
             return false;
 
-        using SharedMediaRepository? projectRepository = await SharedMediaRepository.OpenAsync(
-                _installation,
-                projectRepositoryRoot,
-                cancellationToken)
+        using SharedMediaRepository? projectRepository = await SharedMediaRepository
+            .OpenAsync(_installation, projectRepositoryRoot, cancellationToken)
             .ConfigureAwait(false);
         if (projectRepository is null)
             return false;
 
-        GitIdentity? identity = await projectRepository.GetIdentityAsync(cancellationToken)
-            .ConfigureAwait(false);
+        GitIdentity? identity = await projectRepository.GetIdentityAsync(cancellationToken).ConfigureAwait(false);
         if (identity is null)
             return false;
 

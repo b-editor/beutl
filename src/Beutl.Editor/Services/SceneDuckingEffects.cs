@@ -21,8 +21,8 @@ internal sealed class SceneDuckingEffects : IDisposable
             _effects.UnionWith(scene.EnumerateAllChildren<DuckingEffect>());
     }
 
-    public bool Follows(Scene scene, IHierarchicalRoot root)
-        => ReferenceEquals(scene, _scene) && ReferenceEquals(root, _root);
+    public bool Follows(Scene scene, IHierarchicalRoot root) =>
+        ReferenceEquals(scene, _scene) && ReferenceEquals(root, _root);
 
     public bool Reads(Guid layerId)
     {
@@ -30,8 +30,8 @@ internal sealed class SceneDuckingEffects : IDisposable
             return Reads(_effects, layerId);
     }
 
-    public static bool Reads(IEnumerable<DuckingEffect> effects, Guid layerId)
-        => effects.Any(effect => effect.SourceLayers.Any(source => source.Id == layerId));
+    public static bool Reads(IEnumerable<DuckingEffect> effects, Guid layerId) =>
+        effects.Any(effect => effect.SourceLayers.Any(source => source.Id == layerId));
 
     public void Dispose()
     {

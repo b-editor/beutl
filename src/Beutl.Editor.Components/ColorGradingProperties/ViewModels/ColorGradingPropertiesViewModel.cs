@@ -27,7 +27,8 @@ public class ColorGradingPropertiesViewModel : IPropertyEditorContext, ISharedEd
 
     public ColorGrading? TryGetColorGrading()
     {
-        if (_props.Count == 0) return null;
+        if (_props.Count == 0)
+            return null;
         return _props[0].GetEngineProperty()?.GetOwnerObject() as ColorGrading;
     }
 
@@ -38,11 +39,13 @@ public class ColorGradingPropertiesViewModel : IPropertyEditorContext, ISharedEd
 
     private void CreateEditors()
     {
-        if (_editorsCreated) return;
+        if (_editorsCreated)
+            return;
         _editorsCreated = true;
 
         var factory = _parentServices?.GetService<IPropertyEditorFactory>();
-        if (factory == null) return;
+        if (factory == null)
+            return;
 
         Properties.EnsureCapacity(_props.Count);
         foreach (IPropertyAdapter prop in _props)
@@ -77,8 +80,10 @@ public class ColorGradingPropertiesViewModel : IPropertyEditorContext, ISharedEd
 
     public void ReadFromJson(JsonObject json)
     {
-        if (json.TryGetPropertyValue(nameof(IsExpanded), out JsonNode? isExpandedNode)
-            && isExpandedNode is JsonValue isExpanded)
+        if (
+            json.TryGetPropertyValue(nameof(IsExpanded), out JsonNode? isExpandedNode)
+            && isExpandedNode is JsonValue isExpanded
+        )
         {
             IsExpanded.Value = (bool)isExpanded;
         }
@@ -93,9 +98,7 @@ public class ColorGradingPropertiesViewModel : IPropertyEditorContext, ISharedEd
             json[nameof(IsExpanded)] = IsExpanded.Value;
             NestedEditorContextHelper.WriteEditorArray(json, nameof(Properties), Properties);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     public void Dispose()

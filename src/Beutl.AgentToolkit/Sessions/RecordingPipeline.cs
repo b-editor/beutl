@@ -11,7 +11,8 @@ public sealed class RecordingPipeline : IDisposable
     private RecordingPipeline(
         HistoryManager history,
         CoreObjectOperationObserver observer,
-        IDisposable historySubscription)
+        IDisposable historySubscription
+    )
     {
         History = history;
         _observer = observer;

@@ -16,6 +16,7 @@ public sealed partial class TimelineTabView
     private readonly Dictionary<Element, ViewportElement> _viewportEntries = [];
     private readonly List<ViewportElement> _viewportElements = [];
     private readonly List<ICompactClip> _viewportClips = [];
+
     // The run of narrow clips a pass is gathering for the next pair of layers, which copy it.
     private readonly List<ICompactClip> _compactRun = [];
     private readonly List<UnrealizedClip> _unrealizedClips = [];
@@ -34,28 +35,37 @@ public sealed partial class TimelineTabView
     // matter: vertical-only virtualization still realizes every clip on a densely populated row.
     internal void InvalidateElementViewport()
     {
-        if (_viewportUpdateQueued || _realizingElements || ViewModel is null) return;
+        if (_viewportUpdateQueued || _realizingElements || ViewModel is null)
+            return;
         _viewportUpdateQueued = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _viewportUpdateQueued = false;
-            UpdateElementViewport();
-        }, DispatcherPriority.Render);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _viewportUpdateQueued = false;
+                UpdateElementViewport();
+            },
+            DispatcherPriority.Render
+        );
     }
 
     private void AddElement(ElementViewModel model)
     {
-        _viewportEntries.Add(model.Model, new ViewportElement(model, InvalidateElementViewport, InvalidateCompactPaint));
+        _viewportEntries.Add(
+            model.Model,
+            new ViewportElement(model, InvalidateElementViewport, InvalidateCompactPaint)
+        );
         _viewportOrderChanged = true;
         InvalidateElementViewport();
     }
 
     private void RemoveElement(ElementViewModel model)
     {
-        if (!_viewportEntries.Remove(model.Model, out ViewportElement? entry)) return;
+        if (!_viewportEntries.Remove(model.Model, out ViewportElement? entry))
+            return;
         entry.Dispose();
         RecycleElement(entry);
-        if (ReferenceEquals(_activeCompactElement, entry)) _activeCompactElement = null;
+        if (ReferenceEquals(_activeCompactElement, entry))
+            _activeCompactElement = null;
         RemoveScope(entry);
         _viewportOrderChanged = true;
         InvalidateElementViewport();
@@ -77,24 +87,28 @@ public sealed partial class TimelineTabView
         _unrealizedClips.Clear();
         _showsUnrealizedClips = false;
         _viewportOrderChanged = false;
-        foreach (CompactElementLayer layer in _compactLayers) TimelinePanel.Children.Remove(layer);
+        foreach (CompactElementLayer layer in _compactLayers)
+            TimelinePanel.Children.Remove(layer);
         _compactLayers.Clear();
     }
 
     private void RecycleElement(ViewportElement entry)
     {
-        if (entry.View is not { } view) return;
+        if (entry.View is not { } view)
+            return;
         TimelinePanel.Children.Remove(view);
         view.DataContext = null;
         view.ClearValue(OpacityProperty);
         entry.View = null;
         // A bounded pool avoids rebuilding the XAML/context menus during ordinary scrolling.
-        if (_recycledElementViews.Count < 256) _recycledElementViews.Push(view);
+        if (_recycledElementViews.Count < 256)
+            _recycledElementViews.Push(view);
     }
 
     private void RemoveScope(ViewportElement entry)
     {
-        if (entry.Scope is not { } scope) return;
+        if (entry.Scope is not { } scope)
+            return;
         TimelinePanel.Children.Remove(scope);
         scope.DataContext = null;
         entry.Scope = null;
@@ -102,22 +116,32 @@ public sealed partial class TimelineTabView
 
     private void InvalidateCompactPaint()
     {
-        if (_compactPaintQueued) return;
+        if (_compactPaintQueued)
+            return;
         _compactPaintQueued = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _compactPaintQueued = false;
-            foreach (CompactElementLayer layer in _compactLayers) layer.InvalidateVisual();
-        }, DispatcherPriority.Render);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _compactPaintQueued = false;
+                foreach (CompactElementLayer layer in _compactLayers)
+                    layer.InvalidateVisual();
+            },
+            DispatcherPriority.Render
+        );
     }
 
     // A clip in view needs a view model to follow a drag, however narrow it is.
     internal void RealizeClipsInView(IEnumerable<Element> elements)
     {
-        if (ViewModel is not { } timeline) return;
+        if (ViewModel is not { } timeline)
+            return;
 
-        var viewport = new Rect(ContentScroll.Offset.X, ContentScroll.Offset.Y,
-            ContentScroll.Viewport.Width, ContentScroll.Viewport.Height);
+        var viewport = new Rect(
+            ContentScroll.Offset.X,
+            ContentScroll.Offset.Y,
+            ContentScroll.Viewport.Width,
+            ContentScroll.Viewport.Height
+        );
         foreach (Element element in elements)
         {
             if (timeline.FindViewModelFor(element) is null && timeline.GetElementBounds(element).Intersects(viewport))
@@ -127,7 +151,8 @@ public sealed partial class TimelineTabView
 
     private ElementView? RealizeCompactElement(ICompactClip clip)
     {
-        if (ViewModel is null) return null;
+        if (ViewModel is null)
+            return null;
         ViewportElement? entry = clip as ViewportElement;
         if (clip is UnrealizedClip unrealized && ViewModel.GetViewModelFor(unrealized.Element) is { } model)
         {
@@ -136,7 +161,8 @@ public sealed partial class TimelineTabView
             UpdateElementViewport();
         }
 
-        if (entry is not { ShowView: true }) return null;
+        if (entry is not { ShowView: true })
+            return null;
         _activeCompactElement = entry;
         UpdateElementViewport();
         TimelinePanel.UpdateLayout();
@@ -160,10 +186,15 @@ public sealed partial class TimelineTabView
 
     private void UpdateElementViewport()
     {
-        if (ViewModel is null || ContentScroll.Viewport.Width <= 0 || ContentScroll.Viewport.Height <= 0) return;
+        if (ViewModel is null || ContentScroll.Viewport.Width <= 0 || ContentScroll.Viewport.Height <= 0)
+            return;
 
-        var visibleViewport = new Rect(ContentScroll.Offset.X, ContentScroll.Offset.Y,
-            ContentScroll.Viewport.Width, ContentScroll.Viewport.Height);
+        var visibleViewport = new Rect(
+            ContentScroll.Offset.X,
+            ContentScroll.Offset.Y,
+            ContentScroll.Viewport.Width,
+            ContentScroll.Viewport.Height
+        );
         Rect viewport = visibleViewport.Inflate(new Thickness(200, 50));
 
         // The clips in view may have no view model yet, and those that have none report nothing, so look for them on
@@ -184,17 +215,29 @@ public sealed partial class TimelineTabView
         {
             // One in a folded group shows only where it has time beside the group, or while it goes into the bar.
             bool isTail = entry.Model.Tail.Value is not null;
-            bool isFolding = ViewModel.FoldMotion?.Clips.Contains(entry.Model.Model) == true
-                             && entry.Bounds.Width >= ElementViewModel.MinimumThumbnailWidth;
-            entry.ShowView = (!entry.Model.IsFoldedAway.Value || isFolding)
-                             && (entry.Bounds.Intersects(viewport) || entry.View?.KeepRealized == true);
-            if (entry.ShowView) entry.Model.SetFlowInputWarning(ViewModel.GetFlowInputWarning(entry.Model.Model));
-            entry.ShowDetails = entry.ShowView && (entry.Bounds.Width >= ElementViewModel.MinimumThumbnailWidth
-                || isTail || ReferenceEquals(entry, _activeCompactElement) || entry.View?.KeepRealized == true);
+            bool isFolding =
+                ViewModel.FoldMotion?.Clips.Contains(entry.Model.Model) == true
+                && entry.Bounds.Width >= ElementViewModel.MinimumThumbnailWidth;
+            entry.ShowView =
+                (!entry.Model.IsFoldedAway.Value || isFolding)
+                && (entry.Bounds.Intersects(viewport) || entry.View?.KeepRealized == true);
+            if (entry.ShowView)
+                entry.Model.SetFlowInputWarning(ViewModel.GetFlowInputWarning(entry.Model.Model));
+            entry.ShowDetails =
+                entry.ShowView
+                && (
+                    entry.Bounds.Width >= ElementViewModel.MinimumThumbnailWidth
+                    || isTail
+                    || ReferenceEquals(entry, _activeCompactElement)
+                    || entry.View?.KeepRealized == true
+                );
             entry.ShowScope = entry.ScopeBounds.Height > 0 && entry.ScopeBounds.Intersects(viewport);
-            if (!entry.ShowDetails) RecycleElement(entry);
-            if (!entry.ShowView || entry.ShowDetails) entry.ClearRename();
-            if (!entry.ShowScope) RemoveScope(entry);
+            if (!entry.ShowDetails)
+                RecycleElement(entry);
+            if (!entry.ShowView || entry.ShowDetails)
+                entry.ClearRename();
+            if (!entry.ShowScope)
+                RemoveScope(entry);
         }
 
         // Keep scene order even when scrolling backwards or inserting clips. Overlapping clips
@@ -215,8 +258,7 @@ public sealed partial class TimelineTabView
                 FlushCompactRun();
                 if (entry.View is null)
                 {
-                    entry.View = _recycledElementViews.TryPop(out ElementView? recycled)
-                        ? recycled : new ElementView();
+                    entry.View = _recycledElementViews.TryPop(out ElementView? recycled) ? recycled : new ElementView();
                     entry.View.DataContext = entry.Model;
                     entry.View.ZIndex = entry.Model.IsSelected.Value ? 5 : 0;
                 }
@@ -232,7 +274,8 @@ public sealed partial class TimelineTabView
                 _compactRun.Add(clip);
                 entry.Rename ??= () =>
                 {
-                    if (RealizeCompactElement(entry) is { }) entry.Model.RenameRequested();
+                    if (RealizeCompactElement(entry) is { })
+                        entry.Model.RenameRequested();
                 };
                 entry.Model.RenameRequested = entry.Rename;
             }
@@ -253,7 +296,8 @@ public sealed partial class TimelineTabView
 
         void FlushCompactRun()
         {
-            if (_compactRun.Count == 0) return;
+            if (_compactRun.Count == 0)
+                return;
             for (int selection = 0; selection < 2; selection++)
             {
                 if (layerIndex == _compactLayers.Count)
@@ -280,12 +324,15 @@ public sealed partial class TimelineTabView
                 continue;
             }
 
-            if (ViewModel!.Folding.Hides(element)) continue;
+            if (ViewModel!.Folding.Hides(element))
+                continue;
 
             Rect bounds = ViewModel.GetElementBounds(element);
-            if (!bounds.Intersects(viewport)) continue;
+            if (!bounds.Intersects(viewport))
+                continue;
 
-            if (used == _unrealizedClips.Count) _unrealizedClips.Add(new UnrealizedClip());
+            if (used == _unrealizedClips.Count)
+                _unrealizedClips.Add(new UnrealizedClip());
             UnrealizedClip clip = _unrealizedClips[used++];
             (IBrush fill, IPen border) = GetClipPaints(element.AccentColor.Value);
             clip.Update(element, bounds, fill, border, scene, ViewModel.GetFlowInputWarning(element) is not null);
@@ -302,8 +349,10 @@ public sealed partial class TimelineTabView
         if (!_clipPaints.TryGetValue(color, out (IBrush Fill, IPen Border) paints))
         {
             Avalonia.Media.Color fill = color.ToAvaColor();
-            paints = (new ImmutableSolidColorBrush(fill),
-                new Pen(new ImmutableSolidColorBrush(ElementViewModel.GetRestBorderColor(fill))));
+            paints = (
+                new ImmutableSolidColorBrush(fill),
+                new Pen(new ImmutableSolidColorBrush(ElementViewModel.GetRestBorderColor(fill)))
+            );
             _clipPaints.Add(color, paints);
         }
 
@@ -312,25 +361,30 @@ public sealed partial class TimelineTabView
 
     private void UpdateViewportOrder(Scene scene)
     {
-        if (!_viewportOrderChanged) return;
+        if (!_viewportOrderChanged)
+            return;
 
         _viewportOrderChanged = false;
         _viewportElements.Clear();
         foreach (Element element in scene.Children)
         {
-            if (_viewportEntries.TryGetValue(element, out ViewportElement? entry)) _viewportElements.Add(entry);
+            if (_viewportEntries.TryGetValue(element, out ViewportElement? entry))
+                _viewportElements.Add(entry);
         }
     }
 
     private void Place(Control control, int index)
     {
         var children = TimelinePanel.Children;
-        if (index < children.Count && ReferenceEquals(children[index], control)) return;
+        if (index < children.Count && ReferenceEquals(children[index], control))
+            return;
         // Layers of runs that scrolled away stay until the end of the pass and can sit before a
         // retained view. Move it rather than detaching it, which would end its drag or menu.
         int current = children.IndexOf(control);
-        if (current >= 0) children.Move(current, index);
-        else children.Insert(index, control);
+        if (current >= 0)
+            children.Move(current, index);
+        else
+            children.Insert(index, control);
     }
 
     // A clip too narrow to show its details, painted from its element. A selected clip always has a view model.
@@ -350,7 +404,14 @@ public sealed partial class TimelineTabView
 
         public bool HasFlowInputWarning { get; private set; }
 
-        public void Update(Element element, Rect bounds, IBrush fill, IPen border, Scene scene, bool hasFlowInputWarning)
+        public void Update(
+            Element element,
+            Rect bounds,
+            IBrush fill,
+            IPen border,
+            Scene scene,
+            bool hasFlowInputWarning
+        )
         {
             Element = element;
             Bounds = bounds;
@@ -370,10 +431,18 @@ public sealed partial class TimelineTabView
             Model = model;
             void Update()
             {
-                Bounds = new Rect(model.BorderMargin.Value.Left, model.Margin.Value.Top,
-                    Math.Max(0, model.Width.Value), model.ViewHeight.Value);
-                ScopeBounds = new Rect(model.Scope.Margin.Value.Left, model.Scope.Margin.Value.Top,
-                    Math.Max(0, model.Scope.Width.Value), Math.Max(0, model.Scope.Height.Value));
+                Bounds = new Rect(
+                    model.BorderMargin.Value.Left,
+                    model.Margin.Value.Top,
+                    Math.Max(0, model.Width.Value),
+                    model.ViewHeight.Value
+                );
+                ScopeBounds = new Rect(
+                    model.Scope.Margin.Value.Left,
+                    model.Scope.Margin.Value.Top,
+                    Math.Max(0, model.Scope.Width.Value),
+                    Math.Max(0, model.Scope.Height.Value)
+                );
                 invalidate();
             }
 
@@ -385,16 +454,20 @@ public sealed partial class TimelineTabView
             model.Scope.Margin.Subscribe(_ => Update()).DisposeWith(_subscriptions);
             model.Scope.Width.Subscribe(_ => Update()).DisposeWith(_subscriptions);
             model.Scope.Height.Subscribe(_ => Update()).DisposeWith(_subscriptions);
-            model.Color.Subscribe(color =>
-            {
-                FillBrush = new ImmutableSolidColorBrush(color);
-                invalidatePaint();
-            }).DisposeWith(_subscriptions);
-            model.RestBorderColor.Subscribe(color =>
-            {
-                RestBorderPen = new Pen(new ImmutableSolidColorBrush(color));
-                invalidatePaint();
-            }).DisposeWith(_subscriptions);
+            model
+                .Color.Subscribe(color =>
+                {
+                    FillBrush = new ImmutableSolidColorBrush(color);
+                    invalidatePaint();
+                })
+                .DisposeWith(_subscriptions);
+            model
+                .RestBorderColor.Subscribe(color =>
+                {
+                    RestBorderPen = new Pen(new ImmutableSolidColorBrush(color));
+                    invalidatePaint();
+                })
+                .DisposeWith(_subscriptions);
             model.IsSelected.Subscribe(_ => invalidatePaint()).DisposeWith(_subscriptions);
             model.IsEnabled.Subscribe(_ => invalidatePaint()).DisposeWith(_subscriptions);
             model.IsEditable.Subscribe(_ => invalidatePaint()).DisposeWith(_subscriptions);
@@ -414,6 +487,7 @@ public sealed partial class TimelineTabView
         public bool ShowView { get; set; }
         public bool ShowDetails { get; set; }
         public bool ShowScope { get; set; }
+
         public void ClearRename()
         {
             if (Rename is not null && ReferenceEquals(Model.RenameRequested, Rename))

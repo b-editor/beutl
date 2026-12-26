@@ -15,7 +15,8 @@ public partial class ImageBrush : TileBrush
         ScanProperties<ImageBrush>();
     }
 
-    public ImageBrush(ImageSource source) : this()
+    public ImageBrush(ImageSource source)
+        : this()
     {
         Source.Value = source;
     }

@@ -9,8 +9,9 @@ internal static class ColorSpaceMapper
     public static BitmapColorSpace BuildColorSpace(
         bool isHdr,
         BitmapColorTransfer transfer,
-        BitmapColorPrimaries primaries)
-        => isHdr
+        BitmapColorPrimaries primaries
+    ) =>
+        isHdr
             ? BitmapColorSpaceMapping.BuildHdrColorSpace(transfer, primaries)
             : BitmapColorSpaceMapping.BuildTargetColorSpace(transfer, primaries);
 }

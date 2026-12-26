@@ -24,7 +24,8 @@ internal sealed class CodecEditorViewModel : IPropertyEditorContext
         IPropertyAdapter<CodecRecord> property,
         PropertyEditorExtension extension,
         IReadOnlyList<object> choices,
-        string pinnedItemsKey)
+        string pinnedItemsKey
+    )
     {
         _property = property;
         Extension = extension;
@@ -42,18 +43,18 @@ internal sealed class CodecEditorViewModel : IPropertyEditorContext
         {
             editor.Header = _property.DisplayName;
 
-            _property.GetObservable()
-                .Subscribe(codec => editor.Text = codec?.LongName)
-                .DisposeWith(_disposables);
+            _property.GetObservable().Subscribe(codec => editor.Text = codec?.LongName).DisposeWith(_disposables);
 
-            editor.AddDisposableHandler(DropDownPickerEditor.DropDownClickEvent, OnDropDownClick)
+            editor
+                .AddDisposableHandler(DropDownPickerEditor.DropDownClickEvent, OnDropDownClick)
                 .DisposeWith(_disposables);
         }
     }
 
     private void OnDropDownClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is not DropDownPickerEditor editor) return;
+        if (sender is not DropDownPickerEditor editor)
+            return;
         // The picker does not light-dismiss, so the button that opened it closes it again.
         if (_picker != null)
         {
@@ -79,13 +80,9 @@ internal sealed class CodecEditorViewModel : IPropertyEditorContext
         flyout.ShowAt(editor);
     }
 
-    public void WriteToJson(JsonObject json)
-    {
-    }
+    public void WriteToJson(JsonObject json) { }
 
-    public void ReadFromJson(JsonObject json)
-    {
-    }
+    public void ReadFromJson(JsonObject json) { }
 
     public void Dispose()
     {

@@ -53,18 +53,22 @@ public class HtmlAnimatedPictureCefTests
     {
         string folder = CefTestEnvironment.PageFolder("animated-picture");
         string embed = drawn.Holder == "data" ? "background" : drawn.Holder;
-        string picture = drawn.Holder == "data"
-            ? "data:image/gif;base64," + Convert.ToBase64String(File.ReadAllBytes(Path.Combine(folder, drawn.Picture)))
-            : drawn.Picture;
-        await using HtmlPage page = await new HtmlWorkerClient(_process!).OpenPageAsync(new HtmlPageOptions
-        {
-            RootDirectory = folder,
-            Width = 200,
-            Height = 100,
-            VariablesJson = $$"""{"picture":"{{picture}}","mode":"{{drawn.Mode}}","embed":"{{embed}}"}""",
-            ReadyTimeout = TimeSpan.FromSeconds(20),
-            FrameTimeout = s_frameTimeout,
-        });
+        string picture =
+            drawn.Holder == "data"
+                ? "data:image/gif;base64,"
+                    + Convert.ToBase64String(File.ReadAllBytes(Path.Combine(folder, drawn.Picture)))
+                : drawn.Picture;
+        await using HtmlPage page = await new HtmlWorkerClient(_process!).OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = folder,
+                Width = 200,
+                Height = 100,
+                VariablesJson = $$"""{"picture":"{{picture}}","mode":"{{drawn.Mode}}","embed":"{{embed}}"}""",
+                ReadyTimeout = TimeSpan.FromSeconds(20),
+                FrameTimeout = s_frameTimeout,
+            }
+        );
 
         var milliseconds = new List<long>();
         try

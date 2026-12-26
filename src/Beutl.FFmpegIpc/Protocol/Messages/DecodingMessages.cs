@@ -67,13 +67,17 @@ public sealed class ReadVideoResponse
     public int Width { get; set; }
     public int Height { get; set; }
     public int BytesPerPixel { get; set; }
+
     // 共有メモリ名。リサイズにより変更された場合に設定される
     public string? SharedMemoryName { get; set; }
+
     // Color space can change per frame in some cases
     public float[]? TransferFn { get; set; }
     public float[]? ToXyzD50 { get; set; }
+
     // リングバッファ: フレームデータの読み取り位置
     public long SlotDataOffset { get; set; }
+
     // リサイズ時に更新されたリングバッファのサイズ情報
     public long? RingBufferSlotSize { get; set; }
     public int? RingBufferSlotCount { get; set; }

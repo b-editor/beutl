@@ -19,7 +19,8 @@ public sealed partial class AudioEffectGroup : AudioEffect
 
     public override AudioNode CreateNode(AudioContext context, AudioNode inputNode)
     {
-        return Children.Where(item => item.IsEnabled.Value)
+        return Children
+            .Where(item => item.IsEnabled.Value)
             .Aggregate(inputNode, (current, item) => context.CreateEffectNode(item, current));
     }
 
@@ -34,7 +35,9 @@ public sealed partial class AudioEffectGroup : AudioEffect
         {
             int latency = item.GetLatencySamples(sampleRate, inputLatency);
             if (latency < 0)
-                throw new InvalidOperationException($"{item.GetType().Name} reported a negative latency ({latency} samples).");
+                throw new InvalidOperationException(
+                    $"{item.GetType().Name} reported a negative latency ({latency} samples)."
+                );
 
             inputLatency = latency;
         }

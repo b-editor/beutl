@@ -18,15 +18,18 @@ internal sealed class LazyPresenterEditorParts
     private IDisposable? _presenterSubscription;
 
     public LazyPresenterEditorParts(
-        ToggleButton toggle, Visual content, Func<bool> canShow, Action buildContent, Action buildReference)
+        ToggleButton toggle,
+        Visual content,
+        Func<bool> canShow,
+        Action buildContent,
+        Action buildReference
+    )
     {
         _toggle = toggle;
         _content = content;
         _buildContent = buildContent;
         _buildReference = buildReference;
-        toggle.GetObservable(ToggleButton.IsCheckedProperty)
-            .Where(v => v == true)
-            .Subscribe(_ => EnsureContent());
+        toggle.GetObservable(ToggleButton.IsCheckedProperty).Where(v => v == true).Subscribe(_ => EnsureContent());
         ExpandTransitionHelper.Attach(toggle, content, canShow: canShow);
     }
 
@@ -36,7 +39,8 @@ internal sealed class LazyPresenterEditorParts
         bool populated = false;
         flyout.Opening += (_, _) =>
         {
-            if (populated) return;
+            if (populated)
+                return;
             populated = true;
             populate();
         };
@@ -44,7 +48,8 @@ internal sealed class LazyPresenterEditorParts
 
     public void EnsureContent()
     {
-        if (_contentCreated) return;
+        if (_contentCreated)
+            return;
         _contentCreated = true;
         _buildContent();
     }
@@ -78,7 +83,8 @@ internal sealed class LazyPresenterEditorParts
 
     private void EnsureReference()
     {
-        if (_referenceCreated) return;
+        if (_referenceCreated)
+            return;
         _referenceCreated = true;
         _buildReference();
     }

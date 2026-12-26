@@ -26,7 +26,8 @@ public class RendererFindRenderNodeTests
             Width,
             Height,
             renderer => (renderer.FindRenderNode(rect), DrawableNodesUnder(renderer, group)),
-            group);
+            group
+        );
 
         Assert.That(found.Drawn, Has.Length.EqualTo(1), "The child is drawn into a drawable node of its own.");
         Assert.That(found.Rect, Is.SameAs(found.Drawn[0]));
@@ -45,10 +46,16 @@ public class RendererFindRenderNodeTests
         (DrawableRenderNode? Inner, DrawableRenderNode? Rect, DrawableRenderNode[] Drawn) found = QueryFrame(
             Width,
             Height,
-            renderer => (renderer.FindRenderNode(inner), renderer.FindRenderNode(rect), DrawableNodesUnder(renderer, outer)),
-            outer);
+            renderer =>
+                (renderer.FindRenderNode(inner), renderer.FindRenderNode(rect), DrawableNodesUnder(renderer, outer)),
+            outer
+        );
 
-        Assert.That(found.Drawn, Has.Length.EqualTo(2), "The outer group draws the inner one, which draws the rectangle.");
+        Assert.That(
+            found.Drawn,
+            Has.Length.EqualTo(2),
+            "The outer group draws the inner one, which draws the rectangle."
+        );
         Assert.Multiple(() =>
         {
             Assert.That(found.Inner, Is.SameAs(found.Drawn[0]));

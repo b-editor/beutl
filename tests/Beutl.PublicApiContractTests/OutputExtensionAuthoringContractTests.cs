@@ -20,11 +20,7 @@ public sealed class OutputExtensionAuthoringContractTests
         using IDisposable outputOperation = outputOperations.TryBeginOutputOperation()!;
 
         extension.TryCreateContext(editor, out IOutputContext? context);
-        extension.TryCreateControl(
-            editor,
-            context!,
-            execution,
-            out _);
+        extension.TryCreateControl(editor, context!, execution, out _);
         await context!.RunAsync(cancellation.Token);
         execution.TryStart(out Task? executionTask);
         await executionTask!;
@@ -35,7 +31,8 @@ public sealed class OutputExtensionAuthoringContractTests
     {
         public override bool TryCreateContext(
             IEditorContext editorContext,
-            [NotNullWhen(true)] out IOutputContext? context)
+            [NotNullWhen(true)] out IOutputContext? context
+        )
         {
             context = new TestOutputContext(this);
             return true;
@@ -45,7 +42,8 @@ public sealed class OutputExtensionAuthoringContractTests
             IEditorContext editorContext,
             IOutputContext context,
             IOutputExecutionController execution,
-            [NotNullWhen(true)] out Control? control)
+            [NotNullWhen(true)] out Control? control
+        )
         {
             control = new Border();
             return true;
@@ -64,23 +62,16 @@ public sealed class OutputExtensionAuthoringContractTests
 
         public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
     }
 
     private sealed class TestOutputExecutionController : IOutputExecutionController
     {
-        public IReadOnlyReactiveProperty<bool> IsRunning { get; }
-            = new ReactivePropertySlim<bool>();
+        public IReadOnlyReactiveProperty<bool> IsRunning { get; } = new ReactivePropertySlim<bool>();
 
         public bool TryStart([NotNullWhen(true)] out Task? execution)
         {
@@ -88,15 +79,13 @@ public sealed class OutputExtensionAuthoringContractTests
             return true;
         }
 
-        public void Cancel()
-        {
-        }
+        public void Cancel() { }
     }
 
     private sealed class TestOutputOperationLeaseProvider : IOutputOperationLeaseProvider
     {
-        public IDisposable TryBeginOutputOperation()
-            => StandaloneOutputOperationLeaseProvider.Instance.TryBeginOutputOperation();
+        public IDisposable TryBeginOutputOperation() =>
+            StandaloneOutputOperationLeaseProvider.Instance.TryBeginOutputOperation();
     }
 
     private sealed class TestEditorContext : IEditorContext
@@ -108,18 +97,14 @@ public sealed class OutputExtensionAuthoringContractTests
         public IReactiveProperty<bool> IsEnabled { get; } = new ReactivePropertySlim<bool>(true);
 
         public T? FindToolTab<T>(Func<T, bool> condition)
-            where T : IToolContext
-            => default;
+            where T : IToolContext => default;
 
         public T? FindToolTab<T>()
-            where T : IToolContext
-            => default;
+            where T : IToolContext => default;
 
         public bool OpenToolTab(IToolContext item) => false;
 
-        public void CloseToolTab(IToolContext item)
-        {
-        }
+        public void CloseToolTab(IToolContext item) { }
 
         public object? GetService(Type serviceType) => null;
     }

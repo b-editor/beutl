@@ -11,7 +11,8 @@ internal sealed class RegionAnalysis
         IReadOnlyDictionary<RenderFragmentId, RequiredRegion> targetAccessRequirements,
         IReadOnlyDictionary<RenderFragmentId, ResolvedFragmentMetadata> metadata,
         ImmutableHashSet<RenderFragmentId> backingTargetBackdropCaptures,
-        bool isPreviewWorkingScaleClamped)
+        bool isPreviewWorkingScaleClamped
+    )
     {
         Measurement = measurement;
         FinalCommitBounds = finalCommitBounds;
@@ -35,15 +36,14 @@ internal sealed class RegionAnalysis
     public ImmutableHashSet<RenderFragmentId> BackingTargetBackdropCaptures { get; }
     public bool IsPreviewWorkingScaleClamped { get; }
 
-    public RequiredRegion GetFragmentRequirement(RenderFragmentReference reference)
-        => FragmentRequirements[GetId(reference)];
+    public RequiredRegion GetFragmentRequirement(RenderFragmentReference reference) =>
+        FragmentRequirements[GetId(reference)];
 
-    public RequiredRegion GetTargetAccessRequirement(RenderFragmentReference reference)
-        => TargetAccessRequirements.TryGetValue(GetId(reference), out RequiredRegion requirement)
+    public RequiredRegion GetTargetAccessRequirement(RenderFragmentReference reference) =>
+        TargetAccessRequirements.TryGetValue(GetId(reference), out RequiredRegion requirement)
             ? requirement
             : RequiredRegion.Empty;
 
-    private static RenderFragmentId GetId(RenderFragmentReference reference)
-        => reference.Id
-           ?? throw new InvalidOperationException("The fragment was not committed to the request graph.");
+    private static RenderFragmentId GetId(RenderFragmentReference reference) =>
+        reference.Id ?? throw new InvalidOperationException("The fragment was not committed to the request graph.");
 }

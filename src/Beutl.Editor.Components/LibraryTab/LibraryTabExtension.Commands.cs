@@ -13,38 +13,65 @@ public sealed partial class LibraryTabExtension
     private static readonly MediaTime s_defaultElementLength = MediaTime.FromSeconds(5);
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-    [
-        Command("library.addElement", Strings.AddElement, _ => true, AddElementAsync),
-        Command("library.addElementFromTemplate", Strings.AddFromTemplate,
-            editor => FindElementTemplates(editor).Length > 0, AddElementFromTemplateAsync),
-    ];
+        [
+            Command("library.addElement", Strings.AddElement, _ => true, AddElementAsync),
+            Command(
+                "library.addElementFromTemplate",
+                Strings.AddFromTemplate,
+                editor => FindElementTemplates(editor).Length > 0,
+                AddElementFromTemplateAsync
+            ),
+        ];
 
     private static ContextCommandDefinition Command(
-        string id, string displayName, Func<IEditorContext, bool> canExecute,
-        Func<IEditorContext, Scene, IContextCommandInteraction, Task> execute)
-        => new(id, displayName, "", [])
+        string id,
+        string displayName,
+        Func<IEditorContext, bool> canExecute,
+        Func<IEditorContext, Scene, IContextCommandInteraction, Task> execute
+    ) =>
+        new(id, displayName, "", [])
         {
             Scope = ContextCommandScope.Extension,
-            CanExecute = execution => execution.EditorContext is { } editor && editor.GetService<Scene>() is not null && canExecute(editor),
-            ExecuteAsync = execution => execution is { Interaction: { } interaction, EditorContext: { } editorContext }
+            CanExecute = execution =>
+                execution.EditorContext is { } editor && editor.GetService<Scene>() is not null && canExecute(editor),
+            ExecuteAsync = execution =>
+                execution is { Interaction: { } interaction, EditorContext: { } editorContext }
                 && editorContext.GetService<Scene>() is { } scene
                     ? execute(editorContext, scene, interaction)
-                    : Task.CompletedTask
+                    : Task.CompletedTask,
         };
 
-    private static async Task AddElementAsync(IEditorContext editorContext, Scene scene, IContextCommandInteraction interaction)
+    private static async Task AddElementAsync(
+        IEditorContext editorContext,
+        Scene scene,
+        IContextCommandInteraction interaction
+    )
     {
         LibraryService library = editorContext.GetRequiredService<LibraryService>();
         ContextCommandPickItem<LibraryElementItem>[] items = EnumerateEngineObjects(library.Items, null).ToArray();
-        if (await interaction.ShowQuickPickAsync(items) is not { Value: { } item }) return;
+        if (await interaction.ShowQuickPickAsync(items) is not { Value: { } item })
+            return;
 
         (MediaTime start, int layer) = PlayheadPlacement.Find(editorContext, scene);
-        await ElementAdding.AddAsync(editorContext, LibraryElementDescription.Create(
-            library, item.LibraryItemId, item.Type, start, s_defaultElementLength, layer), interaction.CancellationToken);
+        await ElementAdding.AddAsync(
+            editorContext,
+            LibraryElementDescription.Create(
+                library,
+                item.LibraryItemId,
+                item.Type,
+                start,
+                s_defaultElementLength,
+                layer
+            ),
+            interaction.CancellationToken
+        );
     }
 
     private static async Task AddElementFromTemplateAsync(
-        IEditorContext editorContext, Scene scene, IContextCommandInteraction interaction)
+        IEditorContext editorContext,
+        Scene scene,
+        IContextCommandInteraction interaction
+    )
     {
         // The directory path goes in the description, as a library group's does, so typing a package's name
         // filters to its templates.
@@ -53,29 +80,41 @@ public sealed partial class LibraryTabExtension
             .Flatten()
             .Select(t => new ContextCommandPickItem<ObjectTemplateItem>(t.Template.Name.Value, t.Template, t.Path))
             .ToArray();
-        if (await interaction.ShowQuickPickAsync(items) is not { Value: { } template }) return;
+        if (await interaction.ShowQuickPickAsync(items) is not { Value: { } template })
+            return;
 
         (MediaTime start, int layer) = PlayheadPlacement.Find(editorContext, scene);
         await ElementAdding.AddAsync(
-            editorContext, ElementTemplateResolver.CreateDescription(template, start, layer), interaction.CancellationToken);
+            editorContext,
+            ElementTemplateResolver.CreateDescription(template, start, layer),
+            interaction.CancellationToken
+        );
     }
 
     private static ObjectTemplateItem[] FindElementTemplates(IEditorContext editorContext)
     {
-        return ElementTemplateResolver.FindElementTemplates(editorContext.GetRequiredService<ObjectTemplateService>()).ToArray();
+        return ElementTemplateResolver
+            .FindElementTemplates(editorContext.GetRequiredService<ObjectTemplateService>())
+            .ToArray();
     }
 
     // Flattens the library the way the timeline's "Add element" menu does; the group path goes in the
     // description so typing a group name filters to its items.
     private static IEnumerable<ContextCommandPickItem<LibraryElementItem>> EnumerateEngineObjects(
-        IEnumerable<LibraryItem> items, string? group)
+        IEnumerable<LibraryItem> items,
+        string? group
+    )
     {
         foreach (LibraryItem item in items)
         {
             switch (item)
             {
                 case SingleTypeLibraryItem single when single.Format == KnownLibraryItemFormats.EngineObject:
-                    yield return new(single.DisplayName, new LibraryElementItem(single.Id, single.ImplementationType), group);
+                    yield return new(
+                        single.DisplayName,
+                        new LibraryElementItem(single.Id, single.ImplementationType),
+                        group
+                    );
                     break;
 
                 case MultipleTypeLibraryItem multiple
@@ -85,7 +124,9 @@ public sealed partial class LibraryTabExtension
 
                 case GroupLibraryItem child:
                     string path = group is null ? child.DisplayName : $"{group} / {child.DisplayName}";
-                    foreach (ContextCommandPickItem<LibraryElementItem> nested in EnumerateEngineObjects(child.Items, path))
+                    foreach (
+                        ContextCommandPickItem<LibraryElementItem> nested in EnumerateEngineObjects(child.Items, path)
+                    )
                         yield return nested;
                     break;
             }

@@ -15,24 +15,14 @@ public class TextElementsTests
     [Test]
     public void LinesEnumerator()
     {
-        using var items = new TextElements(TestFonts.Manager,
-        [
-            new TextElement()
-            {
-                Size = 72,
-                Text = "ABC\nDEF"
-            },
-            new TextElement()
-            {
-                Size = 64,
-                Text = "GHI\n\rJKL\r"
-            },
-            new TextElement()
-            {
-                Size = 56,
-                Text = "\nMNO"
-            }
-        ]);
+        using var items = new TextElements(
+            TestFonts.Manager,
+            [
+                new TextElement() { Size = 72, Text = "ABC\nDEF" },
+                new TextElement() { Size = 64, Text = "GHI\n\rJKL\r" },
+                new TextElement() { Size = 56, Text = "\nMNO" },
+            ]
+        );
 
         for (int enumeration = 0; enumeration < 2; enumeration++)
         {
@@ -45,15 +35,20 @@ public class TextElementsTests
                 lines.Add(texts);
             }
 
-            Assert.That(lines, Is.EqualTo(new[]
-            {
-                new[] { "ABC" },
-                new[] { "DEF", "GHI" },
-                new[] { "" },
-                new[] { "JKL" },
-                new[] { "" },
-                new[] { "MNO" },
-            }));
+            Assert.That(
+                lines,
+                Is.EqualTo(
+                    new[]
+                    {
+                        new[] { "ABC" },
+                        new[] { "DEF", "GHI" },
+                        new[] { "" },
+                        new[] { "JKL" },
+                        new[] { "" },
+                        new[] { "MNO" },
+                    }
+                )
+            );
 
             items[0].Text = "Changed\nmore\nlines";
         }

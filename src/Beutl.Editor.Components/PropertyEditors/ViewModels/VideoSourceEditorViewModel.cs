@@ -16,7 +16,8 @@ public sealed class VideoSourceEditorViewModel : LocalFileSourceEditorViewModel<
     private readonly EnumEditorViewModel<DeinterlaceFrameRateMode>? _deinterlaceFrameRate;
     private readonly SourceVideo? _video;
 
-    public VideoSourceEditorViewModel(IPropertyAdapter<VideoSource?> property) : base(property)
+    public VideoSourceEditorViewModel(IPropertyAdapter<VideoSource?> property)
+        : base(property)
     {
         if (SourceVideo.FindSourceOwner(property.GetEngineProperty()) is { } video)
         {
@@ -31,8 +32,7 @@ public sealed class VideoSourceEditorViewModel : LocalFileSourceEditorViewModel<
 
     internal bool HasTransferInterpretation => _transferEditor is not null;
 
-    internal VideoTransferInterpretation? SelectedTransferInterpretation
-        => GetSelectedValue(_transferEditor);
+    internal VideoTransferInterpretation? SelectedTransferInterpretation => GetSelectedValue(_transferEditor);
 
     internal bool HasDeinterlace => _deinterlaceMode != null;
 
@@ -82,12 +82,27 @@ public sealed class VideoSourceEditorViewModel : LocalFileSourceEditorViewModel<
         }
     }
 
-    internal async Task<VideoStreamInfo?> ProbeDeinterlaceStatusAsync(DecoderRegistry decoders, bool preferProxy, ProxyPreset preset)
+    internal async Task<VideoStreamInfo?> ProbeDeinterlaceStatusAsync(
+        DecoderRegistry decoders,
+        bool preferProxy,
+        ProxyPreset preset
+    )
     {
-        if (IsDisposed || _video == null || ValueDifference.Value != null || SelectedDeinterlaceMode is not { } mode
-            || (mode != DeinterlaceMode.Off && (SelectedDeinterlaceFieldOrder == null
-                || SelectedDeinterlaceMethod == null || SelectedDeinterlaceFrameRate == null))
-            || Value.Value is not { HasUri: true, Uri: { IsFile: true } uri })
+        if (
+            IsDisposed
+            || _video == null
+            || ValueDifference.Value != null
+            || SelectedDeinterlaceMode is not { } mode
+            || (
+                mode != DeinterlaceMode.Off
+                && (
+                    SelectedDeinterlaceFieldOrder == null
+                    || SelectedDeinterlaceMethod == null
+                    || SelectedDeinterlaceFrameRate == null
+                )
+            )
+            || Value.Value is not { HasUri: true, Uri: { IsFile: true } uri }
+        )
         {
             return null;
         }
@@ -112,11 +127,17 @@ public sealed class VideoSourceEditorViewModel : LocalFileSourceEditorViewModel<
                 return null;
             }
         });
-        return !IsDisposed && Value.Value is { HasUri: true } source && source.Uri == uri
-            && _video.GetDeinterlaceOptions() == options.Deinterlace ? info : null;
+        return
+            !IsDisposed
+            && Value.Value is { HasUri: true } source
+            && source.Uri == uri
+            && _video.GetDeinterlaceOptions() == options.Deinterlace
+            ? info
+            : null;
     }
 
-    private EnumEditorViewModel<T> CreateEnumEditor<T>(IProperty<T> property, SourceVideo owner) where T : struct, Enum
+    private EnumEditorViewModel<T> CreateEnumEditor<T>(IProperty<T> property, SourceVideo owner)
+        where T : struct, Enum
     {
         var adapter = (IPropertyAdapter<T>)PropertyAdapterFactory.CreateAdapter(property, owner);
         var editor = new EnumEditorViewModel<T>(adapter);
@@ -124,10 +145,11 @@ public sealed class VideoSourceEditorViewModel : LocalFileSourceEditorViewModel<
         return editor;
     }
 
-    private static T? GetSelectedValue<T>(EnumEditorViewModel<T>? editor) where T : struct, Enum
-        => editor is { ValueDifference.Value: null } ? editor.PropertyAdapter.GetValue() : null;
+    private static T? GetSelectedValue<T>(EnumEditorViewModel<T>? editor)
+        where T : struct, Enum => editor is { ValueDifference.Value: null } ? editor.PropertyAdapter.GetValue() : null;
 
-    private void SetEnumValue<T>(EnumEditorViewModel<T>? editor, T value) where T : struct, Enum
+    private void SetEnumValue<T>(EnumEditorViewModel<T>? editor, T value)
+        where T : struct, Enum
     {
         if (!IsDisposed && CanEditProperty.Value && editor != null)
             editor.SetValue(editor.PropertyAdapter.GetValue(), value);

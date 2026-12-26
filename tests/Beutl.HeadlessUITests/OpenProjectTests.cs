@@ -27,8 +27,16 @@ public class OpenProjectTests
         try
         {
             config.AutoCommitOnClose.Value = false;
-            Project original = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100,
-                "original", TestShell.NewWorkspace("failed-project-switch")))!;
+            Project original = (
+                await TestShell.Project.CreateProject(
+                    320,
+                    180,
+                    new Rational(30),
+                    44100,
+                    "original",
+                    TestShell.NewWorkspace("failed-project-switch")
+                )
+            )!;
             Scene scene = original.Items.OfType<Scene>().Single();
             var otherScene = new Scene(320, 180, "other")
             {
@@ -73,20 +81,37 @@ public class OpenProjectTests
                 Assert.That(TestShell.Editor.TabItems, Is.EqualTo(tabsBefore));
                 Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(selectedBefore));
                 Assert.That(TestShell.Editor.SelectedTabItem.Value?.Context.Value?.Object, Is.SameAs(scene));
-                Assert.That(TestShell.Project.Sessions.Sessions.Select(s => s.Project), Is.EqualTo(new[] { original }),
-                    "The target read for the failed switch is unloaded again.");
+                Assert.That(
+                    TestShell.Project.Sessions.Sessions.Select(s => s.Project),
+                    Is.EqualTo(new[] { original }),
+                    "The target read for the failed switch is unloaded again."
+                );
                 Assert.That(scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
                 Assert.That(published.LastOrDefault(), Is.SameAs(original));
-                Assert.That(TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value, Is.EqualTo(original.Uri.LocalPath));
+                Assert.That(
+                    TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value,
+                    Is.EqualTo(original.Uri.LocalPath)
+                );
             });
-            Assert.That(await ((ISavableEditorContext)TestShell.Editor.SelectedTabItem.Value!.Context.Value).SaveAsync(), Is.True);
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
+            Assert.That(
+                await ((ISavableEditorContext)TestShell.Editor.SelectedTabItem.Value!.Context.Value).SaveAsync(),
+                Is.True
+            );
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
+                Is.EqualTo(MediaTime.FromSeconds(73))
+            );
         }
         finally
         {
-            if (rejectTarget is not null) TestShell.Project.Opened -= rejectTarget;
-            if (recordTransition is not null) TestShell.Project.TransitionCommitted -= recordTransition;
-            try { await TestReset.ResetShellAsync(); }
+            if (rejectTarget is not null)
+                TestShell.Project.Opened -= rejectTarget;
+            if (recordTransition is not null)
+                TestShell.Project.TransitionCommitted -= recordTransition;
+            try
+            {
+                await TestReset.ResetShellAsync();
+            }
             finally
             {
                 config.AutoCommitOnClose.Value = oldAutoCommitOnClose;
@@ -99,10 +124,8 @@ public class OpenProjectTests
     public async Task ProjectOpenAttempt_complete_waits_for_in_progress_cancellation()
     {
         var attempt = new ProjectService.ProjectOpenAttempt("attempt.bep", 1);
-        var cancellationEntered = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseCancellation = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancellationEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseCancellation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using CancellationTokenRegistration registration = attempt.CancellationToken.Register(() =>
         {
             cancellationEntered.TrySetResult();
@@ -122,8 +145,16 @@ public class OpenProjectTests
     {
         await TestReset.ResetShellAsync();
 
-        Project created = (await TestShell.Project.CreateProject(
-            800, 600, new Rational(60), 22050, "reopen", TestShell.NewWorkspace("reopen")))!;
+        Project created = (
+            await TestShell.Project.CreateProject(
+                800,
+                600,
+                new Rational(60),
+                22050,
+                "reopen",
+                TestShell.NewWorkspace("reopen")
+            )
+        )!;
         HeadlessTestHelpers.Settle();
 
         string projectFile = created.Uri!.LocalPath;
@@ -160,8 +191,16 @@ public class OpenProjectTests
     {
         await TestReset.ResetShellAsync();
 
-        Project project = (await TestShell.Project.CreateProject(
-            640, 480, new Rational(30), 44100, "resave-version", TestShell.NewWorkspace("resave-version")))!;
+        Project project = (
+            await TestShell.Project.CreateProject(
+                640,
+                480,
+                new Rational(30),
+                44100,
+                "resave-version",
+                TestShell.NewWorkspace("resave-version")
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         string projectFile = project.Uri!.LocalPath;
 

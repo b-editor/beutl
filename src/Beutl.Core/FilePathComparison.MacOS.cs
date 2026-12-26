@@ -31,9 +31,14 @@ public static partial class FilePathComparison
             }
 
             string? name = DecodeMacEntryName(new ReadOnlySpan<byte>(buffer, BufferSize));
-            if (name is null
-                || !string.Equals(name.Normalize(NormalizationForm.FormC),
-                    component.Normalize(NormalizationForm.FormC), StringComparison.OrdinalIgnoreCase))
+            if (
+                name is null
+                || !string.Equals(
+                    name.Normalize(NormalizationForm.FormC),
+                    component.Normalize(NormalizationForm.FormC),
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 return null;
             }
@@ -95,7 +100,11 @@ public static partial class FilePathComparison
     [DllImport("libSystem.B.dylib", EntryPoint = "getattrlist", SetLastError = true)]
     private static extern unsafe int GetMacAttributes(
         [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
-        ref MacAttributeList attributes, byte* buffer, nuint bufferSize, nuint options);
+        ref MacAttributeList attributes,
+        byte* buffer,
+        nuint bufferSize,
+        nuint options
+    );
 
     [DllImport("libSystem.B.dylib", EntryPoint = "opendir", SetLastError = true)]
     private static extern nint OpenMacDirectory([MarshalAs(UnmanagedType.LPUTF8Str)] string path);

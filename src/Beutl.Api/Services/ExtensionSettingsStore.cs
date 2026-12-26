@@ -10,18 +10,18 @@ public sealed class ExtensionSettingsStore
 {
     private const string FileName = "extensionsSettings.json";
     private readonly string? _fileName;
+
     // Whether _json was read from the file. A save then changes the file as it is by then (#5235), and otherwise
     // replaces it with _json.
     private readonly bool _readFromFile;
+
     // The file is read once into _json, which every save changes. Extensions load on one thread while settings sync
     // sets the settings of those already loaded on another (#5194), so every use of it takes this.
     private readonly object _gate = new();
     private JsonObject _json = [];
 
     public ExtensionSettingsStore()
-        : this(Path.Combine(Helper.AppRoot, FileName))
-    {
-    }
+        : this(Path.Combine(Helper.AppRoot, FileName)) { }
 
     // The settings of another home than this process's: a test's.
     internal ExtensionSettingsStore(string fileName)
@@ -41,7 +41,8 @@ public sealed class ExtensionSettingsStore
     // Writes the settings after those under key were set in _json.
     private void SaveAll(string key, JsonObject settings)
     {
-        if (_fileName is null) return;
+        if (_fileName is null)
+            return;
 
         if (!_readFromFile)
         {

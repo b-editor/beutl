@@ -6,8 +6,11 @@ namespace Beutl.Controls;
 
 public sealed partial class ControlFonts
 {
-    private static readonly AttachedProperty<FontManager?> s_fallbackProperty =
-        AvaloniaProperty.RegisterAttached<ControlFonts, StyledElement, FontManager?>("FallbackFonts");
+    private static readonly AttachedProperty<FontManager?> s_fallbackProperty = AvaloniaProperty.RegisterAttached<
+        ControlFonts,
+        StyledElement,
+        FontManager?
+    >("FallbackFonts");
 
     [GeneratedAttachedProperty(Inherits = true)]
     public static partial FontManager? GetFonts(AvaloniaObject element);

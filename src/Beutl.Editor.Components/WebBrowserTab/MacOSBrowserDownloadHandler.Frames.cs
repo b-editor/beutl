@@ -1,6 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-
 using static Beutl.Controls.ObjCRuntime;
 using static Beutl.Editor.Components.WebBrowserTab.MacOSBlock;
 
@@ -14,35 +13,48 @@ internal sealed partial class MacOSBrowserDownloadHandler : IBrowserFrameScripts
     private const int MaxFrames = 200;
     private readonly List<(int Id, nint Frame)> _frames = [];
 
-    public IReadOnlyList<BrowserFrameScript> Frames
-        => _frames.Select(frame => new BrowserFrameScript(frame.Id, script => RunInFrameAsync(frame.Id, script))).ToArray();
+    public IReadOnlyList<BrowserFrameScript> Frames =>
+        _frames
+            .Select(frame => new BrowserFrameScript(frame.Id, script => RunInFrameAsync(frame.Id, script)))
+            .ToArray();
 
     private void RecordFrame(nint frame)
     {
         _frames.Add((BrowserFrameScript.NextId(), Send(frame, Selector("retain"))));
-        if (_frames.Count <= MaxFrames) return;
+        if (_frames.Count <= MaxFrames)
+            return;
         SendVoid(_frames[0].Frame, Selector("release"));
         _frames.RemoveAt(0);
     }
 
     private void ReleaseFrames()
     {
-        foreach ((_, nint frame) in _frames) SendVoid(frame, Selector("release"));
+        foreach ((_, nint frame) in _frames)
+            SendVoid(frame, Selector("release"));
         _frames.Clear();
     }
 
     private unsafe Task<string?> RunInFrameAsync(int id, string script)
     {
         nint frame = _frames.Find(known => known.Id == id).Frame;
-        if (_webView == 0 || frame == 0) return Task.FromResult<string?>(null);
+        if (_webView == 0 || frame == 0)
+            return Task.FromResult<string?>(null);
         var completion = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        nint block = CreateBlock((nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnFrameScriptCompleted,
-            GCHandle.ToIntPtr(GCHandle.Alloc(completion)));
+        nint block = CreateBlock(
+            (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnFrameScriptCompleted,
+            GCHandle.ToIntPtr(GCHandle.Alloc(completion))
+        );
         nint source = NewString(script);
         try
         {
-            SendVoid(_webView, Selector("evaluateJavaScript:inFrame:inContentWorld:completionHandler:"),
-                source, frame, Send(GetClass("WKContentWorld"), Selector("pageWorld")), block);
+            SendVoid(
+                _webView,
+                Selector("evaluateJavaScript:inFrame:inContentWorld:completionHandler:"),
+                source,
+                frame,
+                Send(GetClass("WKContentWorld"), Selector("pageWorld")),
+                block
+            );
         }
         finally
         {
@@ -59,7 +71,13 @@ internal sealed partial class MacOSBrowserDownloadHandler : IBrowserFrameScripts
         GCHandle state = GCHandle.FromIntPtr(GetState(block));
         var completion = (TaskCompletionSource<string?>)state.Target!;
         state.Free();
-        try { completion.TrySetResult(result == 0 ? null : ToManagedString(Send(result, Selector("description")))); }
-        catch (Exception ex) { completion.TrySetException(ex); }
+        try
+        {
+            completion.TrySetResult(result == 0 ? null : ToManagedString(Send(result, Selector("description"))));
+        }
+        catch (Exception ex)
+        {
+            completion.TrySetException(ex);
+        }
     }
 }

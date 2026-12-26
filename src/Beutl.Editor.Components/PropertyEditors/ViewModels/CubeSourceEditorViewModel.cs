@@ -16,12 +16,14 @@ public sealed class CubeSourceEditorViewModel(IPropertyAdapter<CubeSource?> prop
         return _libraryStore ??= LutLibraryStore.GetShared(
             LibraryFolderPathOverride is { Length: > 0 } path
                 ? path
-                : Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "luts"));
+                : Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "luts")
+        );
     }
 
     public void SetValueAndCommit(CubeSource? oldValue, CubeSource? newValue)
     {
-        if (!IsElementEditable) return;
+        if (!IsElementEditable)
+            return;
         if (!EqualityComparer<CubeSource?>.Default.Equals(oldValue, newValue))
         {
             WriteValue(newValue);

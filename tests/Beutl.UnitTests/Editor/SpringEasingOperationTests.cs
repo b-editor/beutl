@@ -20,9 +20,8 @@ public class SpringEasingOperationTests
         _parent = new TestCoreObject();
     }
 
-
-    private UpdateSpringEasingOperation CreateOp(SpringEasing easing, string path, float newValue, float oldValue)
-        => new(easing, path, newValue, oldValue) { SequenceNumber = _sequenceGenerator.GetNext() };
+    private UpdateSpringEasingOperation CreateOp(SpringEasing easing, string path, float newValue, float oldValue) =>
+        new(easing, path, newValue, oldValue) { SequenceNumber = _sequenceGenerator.GetNext() };
 
     [Test]
     public void Observer_PublishesSpringParameterChangesWithPaths()
@@ -30,7 +29,12 @@ public class SpringEasingOperationTests
         var easing = new SpringEasing(1f, 100f, 10f, 0f);
         var received = new List<ChangeOperation>();
         using var observer = new SpringEasingOperationObserver(
-            Observer.Create<ChangeOperation>(op => received.Add(op)), easing, _sequenceGenerator, _parent, "Easing");
+            Observer.Create<ChangeOperation>(op => received.Add(op)),
+            easing,
+            _sequenceGenerator,
+            _parent,
+            "Easing"
+        );
 
         easing.Mass = 2f;
         easing.Stiffness = 250f;
@@ -39,8 +43,10 @@ public class SpringEasingOperationTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(received.Cast<UpdateSpringEasingOperation>().Select(op => op.PropertyPath),
-                Is.EqualTo(new[] { "Easing.Mass", "Easing.Stiffness", "Easing.Damping", "Easing.InitialVelocity" }));
+            Assert.That(
+                received.Cast<UpdateSpringEasingOperation>().Select(op => op.PropertyPath),
+                Is.EqualTo(new[] { "Easing.Mass", "Easing.Stiffness", "Easing.Damping", "Easing.InitialVelocity" })
+            );
             Assert.That(received, Has.All.InstanceOf<UpdateSpringEasingOperation>());
             Assert.That(received.Cast<UpdateSpringEasingOperation>().Select(op => op.Parent), Has.All.SameAs(_parent));
         });
@@ -52,7 +58,11 @@ public class SpringEasingOperationTests
         var easing = new SpringEasing();
         var received = new List<ChangeOperation>();
         using var observer = new SpringEasingOperationObserver(
-            Observer.Create<ChangeOperation>(op => received.Add(op)), easing, _sequenceGenerator, _parent);
+            Observer.Create<ChangeOperation>(op => received.Add(op)),
+            easing,
+            _sequenceGenerator,
+            _parent
+        );
 
         easing.Mass = easing.Mass;
         using (PublishingSuppression.Enter())
@@ -84,8 +94,7 @@ public class SpringEasingOperationTests
             Assert.That(op.IsNoop, Is.False);
             Assert.That(CreateOp(easing, "Easing.Mass", 1f, 1f).IsNoop, Is.True);
             Assert.That(op.TryMerge(CreateOp(easing, "Easing.Damping", 1f, 2f)), Is.False);
-            Assert.Throws<ArgumentException>(
-                () => CreateOp(easing, "Easing.Nope", 1f, 0f).Apply());
+            Assert.Throws<ArgumentException>(() => CreateOp(easing, "Easing.Nope", 1f, 0f).Apply());
         });
     }
 
@@ -95,7 +104,11 @@ public class SpringEasingOperationTests
         var easing = new SpringEasing();
         var received = new List<ChangeOperation>();
         using var observer = new SpringEasingOperationObserver(
-            Observer.Create<ChangeOperation>(op => received.Add(op)), easing, _sequenceGenerator, null);
+            Observer.Create<ChangeOperation>(op => received.Add(op)),
+            easing,
+            _sequenceGenerator,
+            null
+        );
 
         easing.Stiffness = 300f;
         var operation = (UpdateSpringEasingOperation)received.Single();
@@ -114,7 +127,10 @@ public class SpringEasingOperationTests
         var frame = new KeyFrame<float> { Easing = { Value = new SplineEasing() } };
         var received = new List<ChangeOperation>();
         using var observer = new CoreObjectOperationObserver(
-            Observer.Create<ChangeOperation>(op => received.Add(op)), frame, _sequenceGenerator);
+            Observer.Create<ChangeOperation>(op => received.Add(op)),
+            frame,
+            _sequenceGenerator
+        );
 
         var spring = new SpringEasing();
         frame.Easing.Value = spring;
@@ -122,8 +138,10 @@ public class SpringEasingOperationTests
 
         spring.Mass = 4f;
 
-        Assert.That(received.OfType<UpdateSpringEasingOperation>().Select(op => op.PropertyPath),
-            Is.EqualTo(new[] { "Easing.Mass" }));
+        Assert.That(
+            received.OfType<UpdateSpringEasingOperation>().Select(op => op.PropertyPath),
+            Is.EqualTo(new[] { "Easing.Mass" })
+        );
     }
 
     private sealed class TestCoreObject : CoreObject

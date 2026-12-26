@@ -13,8 +13,9 @@ namespace Beutl.Editor.Components.VersionControlTab.ViewModels;
 // of edits it opens. The list is computed only while the tab is in front, and again on each status notification.
 internal partial class VersionControlTabViewModel
 {
-    private static readonly StringComparison s_scenePathComparison =
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    private static readonly StringComparison s_scenePathComparison = OperatingSystem.IsWindows()
+        ? StringComparison.OrdinalIgnoreCase
+        : StringComparison.Ordinal;
 
     private VersionChangeWorkingTreeSource _workingTreeSource = new();
     private CancellationTokenSource? _workingChangesCancellation;
@@ -30,7 +31,11 @@ internal partial class VersionControlTabViewModel
 
     public IReadOnlyList<VersionControlWorkingChangesRowViewModel> WorkingChangesRows { get; private set; }
 
-    public ReactivePropertySlim<VersionControlWorkingChangesRowViewModel?> SelectedWorkingChangesRow { get; private set; }
+    public ReactivePropertySlim<VersionControlWorkingChangesRowViewModel?> SelectedWorkingChangesRow
+    {
+        get;
+        private set;
+    }
 
     public ReadOnlyReactivePropertySlim<bool> IsWorkingChangesSelected { get; private set; }
 
@@ -58,31 +63,31 @@ internal partial class VersionControlTabViewModel
         nameof(WorkingChanges),
         nameof(DetailCaption),
         nameof(DetailTitle),
-        nameof(ShowWorkingChangesCommand))]
+        nameof(ShowWorkingChangesCommand)
+    )]
     private void InitializeWorkingChanges()
     {
-        HasWorkingChanges = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        WorkingChanges = new VersionChangeListViewModel(LocateChange, LoadChangeDiffAsync)
-            .DisposeWith(_disposables);
+        HasWorkingChanges = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        WorkingChanges = new VersionChangeListViewModel(LocateChange, LoadChangeDiffAsync).DisposeWith(_disposables);
         WorkingChangesRow = new VersionControlWorkingChangesRowViewModel(WorkingChanges.Summary);
         WorkingChangesRows = [WorkingChangesRow];
-        SelectedWorkingChangesRow = new ReactivePropertySlim<VersionControlWorkingChangesRowViewModel?>()
-            .DisposeWith(_disposables);
+        SelectedWorkingChangesRow = new ReactivePropertySlim<VersionControlWorkingChangesRowViewModel?>().DisposeWith(
+            _disposables
+        );
         IsWorkingChangesSelected = SelectedWorkingChangesRow
             .Select(static row => row is not null)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         DetailCaption = SelectedCommit
-            .CombineLatest(IsWorkingChangesSelected, static (commit, working) => working
-                ? Strings.VersionChange_WorkingTree
-                : commit?.Commit.ShortSha)
+            .CombineLatest(IsWorkingChangesSelected, static (commit, working) =>
+                working ? Strings.VersionChange_WorkingTree : commit?.Commit.ShortSha
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         DetailTitle = SelectedCommit
-            .CombineLatest(IsWorkingChangesSelected, static (commit, working) => working
-                ? Strings.VersionChange_SinceLastVersion
-                : commit?.DisplayMessage)
+            .CombineLatest(IsWorkingChangesSelected, static (commit, working) =>
+                working ? Strings.VersionChange_SinceLastVersion : commit?.DisplayMessage
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         ShowWorkingChangesCommand = new ReactiveCommandSlim()
@@ -92,12 +97,11 @@ internal partial class VersionControlTabViewModel
             .Where(static row => row is not null)
             .Subscribe(_ => OnWorkingChangesSelected())
             .DisposeWith(_disposables);
-        IsSelected
-            .Subscribe(OnVisibilityChanged)
-            .DisposeWith(_disposables);
+        IsSelected.Subscribe(OnVisibilityChanged).DisposeWith(_disposables);
         if (_editorContext.GetService(typeof(GlobalConfiguration)) is GlobalConfiguration configuration)
         {
-            configuration.EditorConfig.TimeDisplayFormat.GetObservable()
+            configuration
+                .EditorConfig.TimeDisplayFormat.GetObservable()
                 .Subscribe(format =>
                 {
                     _timeDisplayFormat = format;
@@ -212,10 +216,12 @@ internal partial class VersionControlTabViewModel
 
     private void RefreshWorkingChanges()
     {
-        if (_disposed
+        if (
+            _disposed
             || !HasWorkingChanges.Value
             || _service is not { Repository: { } repository } service
-            || _serviceBindingCancellation is null)
+            || _serviceBindingCancellation is null
+        )
         {
             return;
         }
@@ -238,9 +244,7 @@ internal partial class VersionControlTabViewModel
         {
             cancellation?.Cancel();
         }
-        catch (ObjectDisposedException)
-        {
-        }
+        catch (ObjectDisposedException) { }
 
         WorkingChanges.IsComputing.Value = false;
     }
@@ -250,7 +254,8 @@ internal partial class VersionControlTabViewModel
         IProjectVersionControlService service,
         RepositoryInfo repository,
         int revision,
-        CancellationTokenSource cancellation)
+        CancellationTokenSource cancellation
+    )
     {
         CancellationToken cancellationToken = cancellation.Token;
         IReadOnlyList<FileChange> statusChanges = _workingTreeChanges;
@@ -268,7 +273,8 @@ internal partial class VersionControlTabViewModel
                         head,
                         CreateChangeContext(repository),
                         statusChanges,
-                        cancellationToken)
+                        cancellationToken
+                    )
                     : VersionChangeWorkingTreeSource.ListFilesOnly(statusChanges, fallbackRevision);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -300,13 +306,15 @@ internal partial class VersionControlTabViewModel
         }
     }
 
-    private ProjectChangeContext CreateChangeContext(RepositoryInfo repository)
-        => new([
-            .. GetProjectScenes(repository).Select(static scene => new SceneDescriptor(
-                scene.Path,
-                string.IsNullOrWhiteSpace(scene.Scene.Name.Value)
-                    ? Path.GetFileNameWithoutExtension(scene.Path)
-                    : scene.Scene.Name.Value)),
+    private ProjectChangeContext CreateChangeContext(RepositoryInfo repository) =>
+        new([
+            .. GetProjectScenes(repository)
+                .Select(static scene => new SceneDescriptor(
+                    scene.Path,
+                    string.IsNullOrWhiteSpace(scene.Scene.Name.Value)
+                        ? Path.GetFileNameWithoutExtension(scene.Path)
+                        : scene.Scene.Name.Value
+                )),
         ]);
 
     private VersionChangeRowFormatter CreateRowFormatter()
@@ -321,21 +329,22 @@ internal partial class VersionControlTabViewModel
         }
 
         Rational fallback = GetEditorScene().GetFrameRate();
-        return new VersionChangeRowFormatter(
-            _timeDisplayFormat,
-            path => rates.TryGetValue(path, out Rational rate) ? rate : fallback);
+        return new VersionChangeRowFormatter(_timeDisplayFormat, path =>
+            rates.TryGetValue(path, out Rational rate) ? rate : fallback
+        );
     }
 
-    private Scene? GetEditorScene()
-        => _editorContext.GetService(typeof(Scene)) as Scene ?? _editorContext.Object as Scene;
+    private Scene? GetEditorScene() =>
+        _editorContext.GetService(typeof(Scene)) as Scene ?? _editorContext.Object as Scene;
 
     // The scenes of the open project, each with its file's path in the repository.
     private List<(Scene Scene, string Path)> GetProjectScenes(RepositoryInfo repository)
     {
         Scene? editorScene = GetEditorScene();
-        IEnumerable<Scene> scenes = editorScene?.FindHierarchicalParent<Project>() is { } project
-            ? project.Items.OfType<Scene>()
-            : editorScene is null ? [] : [editorScene];
+        IEnumerable<Scene> scenes =
+            editorScene?.FindHierarchicalParent<Project>() is { } project ? project.Items.OfType<Scene>()
+            : editorScene is null ? []
+            : [editorScene];
         var result = new List<(Scene Scene, string Path)>();
         foreach (Scene scene in scenes)
         {
@@ -351,10 +360,12 @@ internal partial class VersionControlTabViewModel
     private static string? ToRepositoryPath(RepositoryInfo repository, string fullPath)
     {
         string relative = Path.GetRelativePath(repository.RepoRoot, fullPath);
-        if (Path.IsPathRooted(relative)
+        if (
+            Path.IsPathRooted(relative)
             || relative == ".."
             || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-            || relative.StartsWith("../", StringComparison.Ordinal))
+            || relative.StartsWith("../", StringComparison.Ordinal)
+        )
         {
             return null;
         }
@@ -364,15 +375,19 @@ internal partial class VersionControlTabViewModel
 
     private void LocateChange(VersionChangeTarget target, SceneLocateOptions options)
     {
-        if (_disposed
+        if (
+            _disposed
             || _service?.Repository is not { } repository
-            || _editorContext.GetService(typeof(ISceneLocator)) is not ISceneLocator locator)
+            || _editorContext.GetService(typeof(ISceneLocator)) is not ISceneLocator locator
+        )
         {
             return;
         }
 
-        if (VersionChangeLocationResolver.Resolve(target, GetProjectScenes(repository), s_scenePathComparison)
-            is { } location)
+        if (
+            VersionChangeLocationResolver.Resolve(target, GetProjectScenes(repository), s_scenePathComparison) is
+            { } location
+        )
         {
             locator.Locate(location, options);
         }
@@ -383,13 +398,17 @@ internal partial class VersionControlTabViewModel
     private Task<string> LoadChangeDiffAsync(
         ProjectRevision revision,
         string path,
-        CancellationToken cancellationToken)
-        => revision switch
+        CancellationToken cancellationToken
+    ) =>
+        revision switch
         {
-            ProjectRevision.ParentOf parent when _service is { } service
-                => service.GetDiffAsync(parent.Sha, path, cancellationToken),
-            not ProjectRevision.ParentOf when _service is IProjectRevisionReader reader
-                => reader.GetDiffAgainstWorkingTreeAsync(revision, path, cancellationToken),
+            ProjectRevision.ParentOf parent when _service is { } service => service.GetDiffAsync(
+                parent.Sha,
+                path,
+                cancellationToken
+            ),
+            not ProjectRevision.ParentOf when _service is IProjectRevisionReader reader =>
+                reader.GetDiffAgainstWorkingTreeAsync(revision, path, cancellationToken),
             _ => Task.FromResult(string.Empty),
         };
 }

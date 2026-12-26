@@ -10,7 +10,9 @@ public sealed class InstallComponentsTask : StartupTask
     {
         Task = Task.Run(async () =>
         {
-            await startup.GetTask<LoadPrimitiveExtensionTask>().Task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await startup
+                .GetTask<LoadPrimitiveExtensionTask>()
+                .Task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             components.Start();
         });
     }

@@ -31,6 +31,7 @@ public sealed class DefaultPreferences : IPreferences
 
     private readonly ConcurrentDictionary<string, string> _preferences = new();
     private readonly string _filePath;
+
     // Keeps the threads of this process out of each other's read and write of the file. The lock file alone does not:
     // a Store goes on without it when it cannot be taken.
     private readonly object _storeGate = new();
@@ -109,9 +110,7 @@ public sealed class DefaultPreferences : IPreferences
             {
                 return (T)Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture);
             }
-            catch (FormatException)
-            {
-            }
+            catch (FormatException) { }
         }
 
         return defaultValue;
@@ -126,7 +125,9 @@ public sealed class DefaultPreferences : IPreferences
         {
             using FileStream stream = File.OpenRead(_filePath);
 
-            Dictionary<string, string>? readPreferences = JsonSerializer.Deserialize<Dictionary<string, string>>(stream);
+            Dictionary<string, string>? readPreferences = JsonSerializer.Deserialize<Dictionary<string, string>>(
+                stream
+            );
 
             if (readPreferences != null)
             {
@@ -135,9 +136,7 @@ public sealed class DefaultPreferences : IPreferences
                     _preferences.TryAdd(pair.Key, pair.Value);
             }
         }
-        catch (JsonException)
-        {
-        }
+        catch (JsonException) { }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             CanSave = false;

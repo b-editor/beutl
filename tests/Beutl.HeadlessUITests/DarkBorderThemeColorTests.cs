@@ -24,7 +24,11 @@ public class DarkBorderThemeColorTests
     {
         using ThemeVariantScope themeScope = ThemeVariantScope.Use(ThemeVariant.Dark);
 
-        var toggle = new ToggleButton { IsChecked = true, Content = new TextBlock { Text = "Solid" } };
+        var toggle = new ToggleButton
+        {
+            IsChecked = true,
+            Content = new TextBlock { Text = "Solid" },
+        };
         var window = new Window
         {
             Content = new StackPanel { Margin = new Thickness(16), Children = { toggle } },
@@ -36,22 +40,36 @@ public class DarkBorderThemeColorTests
             window.Show();
             HeadlessTestHelpers.Render(1);
 
-            Assert.That(toggle.TryFindResource("ColorPickerTypeTransparentToggleButtonStyle", out object? themeObj), Is.True,
-                "the flyout tab-button theme should resolve");
+            Assert.That(
+                toggle.TryFindResource("ColorPickerTypeTransparentToggleButtonStyle", out object? themeObj),
+                Is.True,
+                "the flyout tab-button theme should resolve"
+            );
             toggle.Theme = (ControlTheme)themeObj!;
             HeadlessTestHelpers.Render(3);
 
-            ContentPresenter presenter = toggle.GetVisualDescendants().OfType<ContentPresenter>()
+            ContentPresenter presenter = toggle
+                .GetVisualDescendants()
+                .OfType<ContentPresenter>()
                 .First(c => c.Name == "ContentPresenter");
 
-            Assert.That(presenter.Background, Is.InstanceOf<ISolidColorBrush>(),
-                "the selected tab must paint a solid background");
+            Assert.That(
+                presenter.Background,
+                Is.InstanceOf<ISolidColorBrush>(),
+                "the selected tab must paint a solid background"
+            );
             Color rendered = ((ISolidColorBrush)presenter.Background!).Color;
 
-            Assert.That(rendered.A, Is.GreaterThan(0),
-                "the selected tab background must not be transparent under the border theme");
-            Assert.That(rendered, Is.EqualTo(ResolveColor(toggle, "ToggleButtonBackgroundIndeterminate", ThemeVariant.Dark)),
-                "the selected tab must paint ToggleButtonBackgroundIndeterminate");
+            Assert.That(
+                rendered.A,
+                Is.GreaterThan(0),
+                "the selected tab background must not be transparent under the border theme"
+            );
+            Assert.That(
+                rendered,
+                Is.EqualTo(ResolveColor(toggle, "ToggleButtonBackgroundIndeterminate", ThemeVariant.Dark)),
+                "the selected tab must paint ToggleButtonBackgroundIndeterminate"
+            );
         }
         finally
         {
@@ -68,7 +86,12 @@ public class DarkBorderThemeColorTests
         using ThemeVariantScope themeScope = ThemeVariantScope.Use(ThemeVariant.Dark);
 
         var probe = new ToggleButton();
-        var window = new Window { Content = probe, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = probe,
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -78,11 +101,21 @@ public class DarkBorderThemeColorTests
             {
                 foreach (string suffix in new[] { "", "PointerOver", "Pressed" })
                 {
-                    (Color, double) toggle = ResolveFill(probe, $"ToggleButtonBackgroundIndeterminate{suffix}", ThemeVariant.Dark);
-                    Assert.That(toggle, Is.EqualTo(ResolveFill(probe, $"ListViewItemBackgroundSelected{suffix}", ThemeVariant.Dark)),
-                        $"ToggleButtonBackgroundIndeterminate{suffix} must mirror ListViewItemBackgroundSelected{suffix}");
-                    Assert.That(toggle, Is.EqualTo(ResolveFill(probe, $"TreeViewItemBackgroundSelected{suffix}", ThemeVariant.Dark)),
-                        $"ToggleButtonBackgroundIndeterminate{suffix} must mirror TreeViewItemBackgroundSelected{suffix}");
+                    (Color, double) toggle = ResolveFill(
+                        probe,
+                        $"ToggleButtonBackgroundIndeterminate{suffix}",
+                        ThemeVariant.Dark
+                    );
+                    Assert.That(
+                        toggle,
+                        Is.EqualTo(ResolveFill(probe, $"ListViewItemBackgroundSelected{suffix}", ThemeVariant.Dark)),
+                        $"ToggleButtonBackgroundIndeterminate{suffix} must mirror ListViewItemBackgroundSelected{suffix}"
+                    );
+                    Assert.That(
+                        toggle,
+                        Is.EqualTo(ResolveFill(probe, $"TreeViewItemBackgroundSelected{suffix}", ThemeVariant.Dark)),
+                        $"ToggleButtonBackgroundIndeterminate{suffix} must mirror TreeViewItemBackgroundSelected{suffix}"
+                    );
                 }
             });
         }
@@ -103,7 +136,12 @@ public class DarkBorderThemeColorTests
         FluentAvaloniaTheme faTheme = Application.Current!.Styles.OfType<FluentAvaloniaTheme>().Single();
 
         var probe = new Border();
-        var window = new Window { Content = probe, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = probe,
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -113,40 +151,57 @@ public class DarkBorderThemeColorTests
             faTheme.CustomAccentColor = custom;
             HeadlessTestHelpers.Render(1);
 
-            Assert.That(probe.TryFindResource("SystemAccentColorLight1", ThemeVariant.Dark, out object? light1Obj), Is.True,
-                "FluentAvalonia should expose the generated Light1 shade");
+            Assert.That(
+                probe.TryFindResource("SystemAccentColorLight1", ThemeVariant.Dark, out object? light1Obj),
+                Is.True,
+                "FluentAvalonia should expose the generated Light1 shade"
+            );
             var light1 = (Color)light1Obj!;
 
             Assert.Multiple(() =>
             {
-                Assert.That(ResolveColor(probe, "AccentFillColorDefaultBrush", ThemeVariant.Dark), Is.EqualTo(custom),
-                    "the accent fill must take the custom accent");
-                Assert.That(ResolveColor(probe, "AccentFillColorSecondaryBrush", ThemeVariant.Dark), Is.EqualTo(light1),
-                    "the hover accent fill must take the generated Light1 shade");
-                Assert.That(ResolveColor(probe, "FocusStrokeColorOuterBrush", ThemeVariant.Dark), Is.EqualTo(light1),
-                    "the focus ring must follow the accent");
+                Assert.That(
+                    ResolveColor(probe, "AccentFillColorDefaultBrush", ThemeVariant.Dark),
+                    Is.EqualTo(custom),
+                    "the accent fill must take the custom accent"
+                );
+                Assert.That(
+                    ResolveColor(probe, "AccentFillColorSecondaryBrush", ThemeVariant.Dark),
+                    Is.EqualTo(light1),
+                    "the hover accent fill must take the generated Light1 shade"
+                );
+                Assert.That(
+                    ResolveColor(probe, "FocusStrokeColorOuterBrush", ThemeVariant.Dark),
+                    Is.EqualTo(light1),
+                    "the focus ring must follow the accent"
+                );
 
-                foreach (string key in new[]
-                {
-                    "ToggleButtonBackgroundIndeterminate",
-                    "ToggleButtonBackgroundIndeterminatePointerOver",
-                    "ToggleButtonBackgroundIndeterminatePressed",
-                    "ListViewItemBackgroundSelected",
-                    "ListViewItemBackgroundSelectedPointerOver",
-                    "ListViewItemBackgroundSelectedPressed",
-                    "TreeViewItemBackgroundSelected",
-                    "TreeViewItemBackgroundSelectedPointerOver",
-                    "TreeViewItemBackgroundSelectedPressed",
-                    "DataGridRowSelectedBackgroundBrush",
-                    "DataGridRowSelectedHoveredBackgroundBrush",
-                    "DataGridRowSelectedUnfocusedBackgroundBrush",
-                    "DataGridRowSelectedHoveredUnfocusedBackgroundBrush",
-                })
+                foreach (
+                    string key in new[]
+                    {
+                        "ToggleButtonBackgroundIndeterminate",
+                        "ToggleButtonBackgroundIndeterminatePointerOver",
+                        "ToggleButtonBackgroundIndeterminatePressed",
+                        "ListViewItemBackgroundSelected",
+                        "ListViewItemBackgroundSelectedPointerOver",
+                        "ListViewItemBackgroundSelectedPressed",
+                        "TreeViewItemBackgroundSelected",
+                        "TreeViewItemBackgroundSelectedPointerOver",
+                        "TreeViewItemBackgroundSelectedPressed",
+                        "DataGridRowSelectedBackgroundBrush",
+                        "DataGridRowSelectedHoveredBackgroundBrush",
+                        "DataGridRowSelectedUnfocusedBackgroundBrush",
+                        "DataGridRowSelectedHoveredUnfocusedBackgroundBrush",
+                    }
+                )
                 {
                     Color color = ResolveColor(probe, key, ThemeVariant.Dark);
                     Assert.That(color.A, Is.GreaterThan(0), $"{key} must be visible");
-                    Assert.That(color.R, Is.EqualTo(color.G).And.EqualTo(color.B),
-                        $"{key} must stay achromatic under a custom accent");
+                    Assert.That(
+                        color.R,
+                        Is.EqualTo(color.G).And.EqualTo(color.B),
+                        $"{key} must stay achromatic under a custom accent"
+                    );
                 }
             });
         }
@@ -166,8 +221,19 @@ public class DarkBorderThemeColorTests
     {
         using ThemeVariantScope themeScope = ThemeVariantScope.Use(ThemeVariant.Dark);
 
-        var textBox = new TextBox { Text = "1920", Width = 160, IsEnabled = false };
-        var comboBox = new ComboBox { ItemsSource = new[] { "Spectrum" }, SelectedIndex = 0, Width = 160, IsEnabled = false };
+        var textBox = new TextBox
+        {
+            Text = "1920",
+            Width = 160,
+            IsEnabled = false,
+        };
+        var comboBox = new ComboBox
+        {
+            ItemsSource = new[] { "Spectrum" },
+            SelectedIndex = 0,
+            Width = 160,
+            IsEnabled = false,
+        };
 
         var window = new Window
         {
@@ -195,17 +261,32 @@ public class DarkBorderThemeColorTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(ResolveColor(textBox, "TextControlForegroundDisabled", ThemeVariant.Dark), Is.EqualTo(comboForeground),
-                    "TextControlForegroundDisabled must equal ComboBoxForegroundDisabled");
-                Assert.That(ResolveColor(textBox, "TextControlBackgroundDisabled", ThemeVariant.Dark), Is.EqualTo(comboBackground),
-                    "TextControlBackgroundDisabled must equal ComboBoxBackgroundDisabled");
-                Assert.That(ResolveColor(textBox, "TextControlBorderBrushDisabled", ThemeVariant.Dark), Is.EqualTo(comboBorder),
-                    "TextControlBorderBrushDisabled must equal ComboBoxBorderBrushDisabled");
+                Assert.That(
+                    ResolveColor(textBox, "TextControlForegroundDisabled", ThemeVariant.Dark),
+                    Is.EqualTo(comboForeground),
+                    "TextControlForegroundDisabled must equal ComboBoxForegroundDisabled"
+                );
+                Assert.That(
+                    ResolveColor(textBox, "TextControlBackgroundDisabled", ThemeVariant.Dark),
+                    Is.EqualTo(comboBackground),
+                    "TextControlBackgroundDisabled must equal ComboBoxBackgroundDisabled"
+                );
+                Assert.That(
+                    ResolveColor(textBox, "TextControlBorderBrushDisabled", ThemeVariant.Dark),
+                    Is.EqualTo(comboBorder),
+                    "TextControlBorderBrushDisabled must equal ComboBoxBorderBrushDisabled"
+                );
 
-                Assert.That(SolidColor(presenter.Foreground, "the rendered disabled TextBox foreground"), Is.EqualTo(comboForeground),
-                    "rendered disabled TextBox foreground");
-                Assert.That(SolidColor(border.Background, "the rendered disabled TextBox background"), Is.EqualTo(comboBackground),
-                    "rendered disabled TextBox background");
+                Assert.That(
+                    SolidColor(presenter.Foreground, "the rendered disabled TextBox foreground"),
+                    Is.EqualTo(comboForeground),
+                    "rendered disabled TextBox foreground"
+                );
+                Assert.That(
+                    SolidColor(border.Background, "the rendered disabled TextBox background"),
+                    Is.EqualTo(comboBackground),
+                    "rendered disabled TextBox background"
+                );
             });
         }
         finally
@@ -224,7 +305,12 @@ public class DarkBorderThemeColorTests
         using ThemeVariantScope themeScope = ThemeVariantScope.Use(ThemeVariant.Dark);
 
         var probe = new Border();
-        var window = new Window { Content = probe, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = probe,
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -233,15 +319,27 @@ public class DarkBorderThemeColorTests
             Color splitter = ResolveColor(probe, "DockSplitterIdleBrush", ThemeVariant.Dark);
             Assert.Multiple(() =>
             {
-                Assert.That(ResolveColor(probe, "TitleBarBottomBorderBrush", ThemeVariant.Dark), Is.EqualTo(splitter),
-                    "the border theme must paint the title-bar bottom border with the dock splitter color");
-                Assert.That(splitter.A, Is.GreaterThan(0),
-                    "the shared divider color must be visible under the border theme");
+                Assert.That(
+                    ResolveColor(probe, "TitleBarBottomBorderBrush", ThemeVariant.Dark),
+                    Is.EqualTo(splitter),
+                    "the border theme must paint the title-bar bottom border with the dock splitter color"
+                );
+                Assert.That(
+                    splitter.A,
+                    Is.GreaterThan(0),
+                    "the shared divider color must be visible under the border theme"
+                );
 
-                Assert.That(probe.TryFindResource("TitleBarBottomBorderBrush", ThemeVariant.Light, out object? light), Is.True,
-                    "non-border themes must still define the title-bar bottom border brush");
-                Assert.That(light, Is.InstanceOf<ISolidColorBrush>(),
-                    "the non-border fallback must be a solid color brush so the border stays painted");
+                Assert.That(
+                    probe.TryFindResource("TitleBarBottomBorderBrush", ThemeVariant.Light, out object? light),
+                    Is.True,
+                    "non-border themes must still define the title-bar bottom border brush"
+                );
+                Assert.That(
+                    light,
+                    Is.InstanceOf<ISolidColorBrush>(),
+                    "the non-border fallback must be a solid color brush so the border stays painted"
+                );
             });
         }
         finally
@@ -257,7 +355,12 @@ public class DarkBorderThemeColorTests
     public void Dock_splitter_divider_is_hidden_outside_the_border_theme()
     {
         var probe = new Border();
-        var window = new Window { Content = probe, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = probe,
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -265,15 +368,27 @@ public class DarkBorderThemeColorTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(ResolveColor(probe, "DockSplitterIdleBrush", ThemeVariant.Light).A, Is.EqualTo(0),
-                    "the resting divider must be invisible in Light");
-                Assert.That(ResolveColor(probe, "DockSplitterHoverBrush", ThemeVariant.Light).A, Is.EqualTo(0),
-                    "the hovered divider must be invisible in Light");
+                Assert.That(
+                    ResolveColor(probe, "DockSplitterIdleBrush", ThemeVariant.Light).A,
+                    Is.EqualTo(0),
+                    "the resting divider must be invisible in Light"
+                );
+                Assert.That(
+                    ResolveColor(probe, "DockSplitterHoverBrush", ThemeVariant.Light).A,
+                    Is.EqualTo(0),
+                    "the hovered divider must be invisible in Light"
+                );
 
-                Assert.That(ResolveColor(probe, "DockSplitterIdleBrush", ThemeVariant.Dark).A, Is.GreaterThan(0),
-                    "the border theme must paint the resting divider");
-                Assert.That(ResolveColor(probe, "DockSplitterHoverBrush", ThemeVariant.Dark).A, Is.GreaterThan(0),
-                    "the border theme must paint the hovered divider");
+                Assert.That(
+                    ResolveColor(probe, "DockSplitterIdleBrush", ThemeVariant.Dark).A,
+                    Is.GreaterThan(0),
+                    "the border theme must paint the resting divider"
+                );
+                Assert.That(
+                    ResolveColor(probe, "DockSplitterHoverBrush", ThemeVariant.Dark).A,
+                    Is.GreaterThan(0),
+                    "the border theme must paint the hovered divider"
+                );
             });
         }
         finally
@@ -301,7 +416,12 @@ public class DarkBorderThemeColorTests
         FluentAvaloniaTheme faTheme = Application.Current!.Styles.OfType<FluentAvaloniaTheme>().Single();
 
         var probe = new Border();
-        var window = new Window { Content = probe, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = probe,
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -321,10 +441,16 @@ public class DarkBorderThemeColorTests
             Assert.Multiple(() =>
             {
                 Assert.That(glyph, Is.EqualTo(expectedGlyph), "the glyph must take the derived foreground");
-                Assert.That(ContrastRatio(background, glyph), Is.GreaterThanOrEqualTo(3.0),
-                    "the checkmark must clear the 3:1 WCAG floor for a graphical object");
-                Assert.That(ContrastRatio(background, resolvedAccent), Is.LessThan(3.0),
-                    "precondition for the fix: painting the glyph with the accent itself does not clear it");
+                Assert.That(
+                    ContrastRatio(background, glyph),
+                    Is.GreaterThanOrEqualTo(3.0),
+                    "the checkmark must clear the 3:1 WCAG floor for a graphical object"
+                );
+                Assert.That(
+                    ContrastRatio(background, resolvedAccent),
+                    Is.LessThan(3.0),
+                    "precondition for the fix: painting the glyph with the accent itself does not clear it"
+                );
             });
         }
         finally
@@ -352,15 +478,17 @@ public class DarkBorderThemeColorTests
         return value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
     }
 
-    private static Color ResolveColor(Control context, string key, ThemeVariant variant)
-        => ResolveFill(context, key, variant).Color;
+    private static Color ResolveColor(Control context, string key, ThemeVariant variant) =>
+        ResolveFill(context, key, variant).Color;
 
     private static (Color Color, double Opacity) ResolveFill(Control context, string key, ThemeVariant variant)
     {
         if (!context.TryFindResource(key, variant, out object? value) || value is not ISolidColorBrush brush)
         {
-            Assert.Fail($"resource '{key}' should resolve to a solid color brush under {variant} "
-                + $"(got {value?.GetType().Name ?? "nothing"})");
+            Assert.Fail(
+                $"resource '{key}' should resolve to a solid color brush under {variant} "
+                    + $"(got {value?.GetType().Name ?? "nothing"})"
+            );
             return default;
         }
 

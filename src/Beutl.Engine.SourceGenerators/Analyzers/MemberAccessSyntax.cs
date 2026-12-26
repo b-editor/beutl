@@ -8,6 +8,6 @@ namespace Beutl.Engine.SourceGenerators.Analyzers;
 internal static class MemberAccessSyntax
 {
     /// <summary>The member access <paramref name="name"/> is the member of, or the name where it is not one.</summary>
-    public static ExpressionSyntax GetAccessExpression(SimpleNameSyntax name)
-        => name.Parent is MemberAccessExpressionSyntax access && access.Name == name ? access : name;
+    public static ExpressionSyntax GetAccessExpression(SimpleNameSyntax name) =>
+        name.Parent is MemberAccessExpressionSyntax access && access.Name == name ? access : name;
 }

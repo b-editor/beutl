@@ -15,7 +15,8 @@ public partial class AddOutputProfileDialog : FAContentDialog
     protected override void OnPrimaryButtonClick(FAContentDialogButtonClickEventArgs args)
     {
         base.OnPrimaryButtonClick(args);
-        if (DataContext is not AddOutputProfileViewModel vm) return;
+        if (DataContext is not AddOutputProfileViewModel vm)
+            return;
         vm.Add();
     }
 }

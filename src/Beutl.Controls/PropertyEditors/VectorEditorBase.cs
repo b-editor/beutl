@@ -2,7 +2,6 @@
 using System.Reactive.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -11,7 +10,6 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Logging;
-
 using Beutl.Extensibility;
 using Beutl.Reactive;
 
@@ -22,13 +20,27 @@ namespace Beutl.Controls.PropertyEditors;
 public abstract class VectorEditorBase : PropertyEditor
 {
     private static readonly string[] s_textBoxNames =
-        ["PART_InnerFirstTextBox", "PART_InnerSecondTextBox", "PART_InnerThirdTextBox", "PART_InnerFourthTextBox"];
+    [
+        "PART_InnerFirstTextBox",
+        "PART_InnerSecondTextBox",
+        "PART_InnerThirdTextBox",
+        "PART_InnerFourthTextBox",
+    ];
 
     private static readonly string[] s_headerNames =
-        ["PART_HeaderFirstTextBlock", "PART_HeaderSecondTextBlock", "PART_HeaderThirdTextBlock"];
+    [
+        "PART_HeaderFirstTextBlock",
+        "PART_HeaderSecondTextBlock",
+        "PART_HeaderThirdTextBlock",
+    ];
 
     private static readonly string[] s_focusPseudoClasses =
-        [":focus-1st-textbox", ":focus-2nd-textbox", ":focus-3rd-textbox", ":focus-4th-textbox"];
+    [
+        ":focus-1st-textbox",
+        ":focus-2nd-textbox",
+        ":focus-3rd-textbox",
+        ":focus-4th-textbox",
+    ];
 
     private const string FocusAnyTextBox = ":focus-any-textbox";
     private const string BorderPointerOver = ":border-pointerover";
@@ -49,6 +61,7 @@ public abstract class VectorEditorBase : PropertyEditor
     private readonly NumberBoxDrag _boxDrag;
     private readonly NumberBoxDrag _headerDrag;
     private Control? _editSource;
+
     // Whether the user changed a value since a box took the focus.
     private bool _edited;
     private (RoutedEventArgs Args, int EditedComponents, bool IsUnderlyingEdit)? _valueChange;
@@ -58,7 +71,10 @@ public abstract class VectorEditorBase : PropertyEditor
     // With componentHeaders, each component has a header that scrubs that component alone; otherwise only the
     // editor's header scrubs, and it scrubs every component.
     private protected VectorEditorBase(
-        DirectPropertyBase<string>[] textProperties, StyledProperty<bool> isUniformProperty, bool componentHeaders)
+        DirectPropertyBase<string>[] textProperties,
+        StyledProperty<bool> isUniformProperty,
+        bool componentHeaders
+    )
     {
         _textProperties = textProperties;
         _texts = new string[textProperties.Length];
@@ -79,7 +95,8 @@ public abstract class VectorEditorBase : PropertyEditor
             // A press on a box being edited, or on a value that does not parse, goes to the text box.
             canArm: box => !box.IsKeyboardFocusWithin && !DataValidationErrors.GetHasErrors(this),
             left: () => IsPointerOverChanged(false),
-            origin: this);
+            origin: this
+        );
         _headerDrag = new NumberBoxDrag(
             this,
             began: () => Values!.Snapshot(),
@@ -88,21 +105,31 @@ public abstract class VectorEditorBase : PropertyEditor
             canArm: _ => !DataValidationErrors.GetHasErrors(this),
             left: () => IsPointerOverChanged(false),
             origin: this,
-            beginOnPress: true);
+            beginOnPress: true
+        );
     }
 
     internal override bool EditsNumbers => true;
 
     // One number can stand for all of them, and two fit beside a short name.
-    internal override double? SharedValueWidth => IsUniformValue ? NumberWidth : _textBoxes.Length == 2 ? PairWidth : null;
+    internal override double? SharedValueWidth =>
+        IsUniformValue ? NumberWidth
+        : _textBoxes.Length == 2 ? PairWidth
+        : null;
 
     // What each number is called, or null until the theme or the context names it.
-    internal string?[] Letters
-        => [.. new[]
-        {
-            Vector4Editor.FirstHeaderProperty, Vector4Editor.SecondHeaderProperty,
-            Vector4Editor.ThirdHeaderProperty, Vector4Editor.FourthHeaderProperty,
-        }.Take(_textBoxes.Length).Select(GetValue)];
+    internal string?[] Letters =>
+        [
+            .. new[]
+            {
+                Vector4Editor.FirstHeaderProperty,
+                Vector4Editor.SecondHeaderProperty,
+                Vector4Editor.ThirdHeaderProperty,
+                Vector4Editor.FourthHeaderProperty,
+            }
+                .Take(_textBoxes.Length)
+                .Select(GetValue),
+        ];
 
     private protected VectorValues? Values { get; init; }
 
@@ -131,7 +158,8 @@ public abstract class VectorEditorBase : PropertyEditor
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
 
             field = value;
             _fieldPanel?.UpdateNumbers();
@@ -163,15 +191,18 @@ public abstract class VectorEditorBase : PropertyEditor
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
 
             field = value;
-            if (EditorStyle != PropertyEditorStyle.Field) return;
+            if (EditorStyle != PropertyEditorStyle.Field)
+                return;
 
             for (int i = 0; i < _textBoxes.Length; i++)
             {
                 // What is being typed stays, although other text in it leaves the rest more or less room.
-                if (!IsTextBoxFocused(i)) Values?.FormatText(i, focused: false);
+                if (!IsTextBoxFocused(i))
+                    Values?.FormatText(i, focused: false);
             }
         }
     } = NumberEditorHelper.ShortDecimals;
@@ -186,7 +217,8 @@ public abstract class VectorEditorBase : PropertyEditor
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
 
             field = value;
             _letters?.InvalidateVisual();
@@ -198,7 +230,8 @@ public abstract class VectorEditorBase : PropertyEditor
     internal void SetText(int index, string value)
     {
         // A text being typed that is no number yet, such as "-", stays while the value follows the playhead.
-        if (_textBoxes[index] is { IsKeyboardFocusWithin: true } box && Values?.IsValid(box.Text) == false) return;
+        if (_textBoxes[index] is { IsKeyboardFocusWithin: true } box && Values?.IsValid(box.Text) == false)
+            return;
 
         if (_editSource == null || _editSource != _textBoxes[index])
         {
@@ -209,8 +242,8 @@ public abstract class VectorEditorBase : PropertyEditor
         }
     }
 
-    internal bool IsTextBoxFocused(int index)
-        => index >= 0 && index < _textBoxes.Length && _textBoxes[index]?.IsFocused == true;
+    internal bool IsTextBoxFocused(int index) =>
+        index >= 0 && index < _textBoxes.Length && _textBoxes[index]?.IsFocused == true;
 
     internal void MarkEdited() => _edited = true;
 
@@ -229,8 +262,8 @@ public abstract class VectorEditorBase : PropertyEditor
         }
     }
 
-    internal bool SetComponent<T>(DirectPropertyBase<T> property, ref T field, T value)
-        => SetAndRaise(property, ref field, value);
+    internal bool SetComponent<T>(DirectPropertyBase<T> property, ref T field, T value) =>
+        SetAndRaise(property, ref field, value);
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -256,7 +289,8 @@ public abstract class VectorEditorBase : PropertyEditor
 
         foreach (TextBox? textBox in _textBoxes)
         {
-            if (textBox == null) continue;
+            if (textBox == null)
+                continue;
             textBox.AddDisposableHandler(GotFocusEvent, OnInnerTextBoxFocusChanged).DisposeWith(_disposables);
             textBox.AddDisposableHandler(LostFocusEvent, OnInnerTextBoxFocusChanged).DisposeWith(_disposables);
             textBox.GetObservable(IsPointerOverProperty).Subscribe(IsPointerOverChanged).DisposeWith(_disposables);
@@ -265,35 +299,53 @@ public abstract class VectorEditorBase : PropertyEditor
         foreach (TextBlock? header in _componentHeaders)
             header?.GetObservable(IsPointerOverProperty).Subscribe(IsPointerOverChanged).DisposeWith(_disposables);
 
-        _backgroundBorder?.GetObservable(IsPointerOverProperty).Subscribe(IsPointerOverChanged).DisposeWith(_disposables);
+        _backgroundBorder
+            ?.GetObservable(IsPointerOverProperty)
+            .Subscribe(IsPointerOverChanged)
+            .DisposeWith(_disposables);
 
-        if (Values is not { } values) return;
+        if (Values is not { } values)
+            return;
 
         values.FormatTexts();
 
         foreach (TextBox? textBox in _textBoxes)
         {
-            if (textBox == null) continue;
+            if (textBox == null)
+                continue;
             textBox.AddDisposableHandler(GotFocusEvent, OnInnerTextBoxGotFocus).DisposeWith(_disposables);
             textBox.AddDisposableHandler(LostFocusEvent, OnInnerTextBoxLostFocus).DisposeWith(_disposables);
-            textBox.GetPropertyChangedObservable(TextBox.TextProperty)
+            textBox
+                .GetPropertyChangedObservable(TextBox.TextProperty)
                 .Subscribe(change =>
                 {
                     if (change is AvaloniaPropertyChangedEventArgs<string> args && args.Sender is TextBox sender)
-                        OnInnerTextBoxTextChanged(sender, args.NewValue.GetValueOrDefault(), args.OldValue.GetValueOrDefault());
+                        OnInnerTextBoxTextChanged(
+                            sender,
+                            args.NewValue.GetValueOrDefault(),
+                            args.OldValue.GetValueOrDefault()
+                        );
                 })
                 .DisposeWith(_disposables);
-            textBox.AddDisposableHandler(PointerWheelChangedEvent, OnInnerTextBoxPointerWheelChanged, RoutingStrategies.Tunnel)
+            textBox
+                .AddDisposableHandler(
+                    PointerWheelChangedEvent,
+                    OnInnerTextBoxPointerWheelChanged,
+                    RoutingStrategies.Tunnel
+                )
                 .DisposeWith(_disposables);
-            textBox.AddDisposableHandler(TextInputEvent, OnInnerTextBoxTextInput, RoutingStrategies.Tunnel)
+            textBox
+                .AddDisposableHandler(TextInputEvent, OnInnerTextBoxTextInput, RoutingStrategies.Tunnel)
                 .DisposeWith(_disposables);
-            textBox.AddDisposableHandler(TextBox.PastingFromClipboardEvent, OnInnerTextBoxPasting)
+            textBox
+                .AddDisposableHandler(TextBox.PastingFromClipboardEvent, OnInnerTextBoxPasting)
                 .DisposeWith(_disposables);
         }
 
-        RoutingStrategies headerRoutes = _componentHeaders.Length > 0
-            ? RoutingStrategies.Tunnel
-            : RoutingStrategies.Direct | RoutingStrategies.Bubble;
+        RoutingStrategies headerRoutes =
+            _componentHeaders.Length > 0
+                ? RoutingStrategies.Tunnel
+                : RoutingStrategies.Direct | RoutingStrategies.Bubble;
         foreach (TextBlock? header in _componentHeaders)
             _headerDrag.SubscribeHeader(header, _disposables, headerRoutes);
 
@@ -314,7 +366,8 @@ public abstract class VectorEditorBase : PropertyEditor
     {
         foreach (TextBox? box in _textBoxes)
         {
-            if (box == null) continue;
+            if (box == null)
+                continue;
 
             _boxDrag.Subscribe(box, _disposables, RoutingStrategies.Tunnel);
             box.Classes.Add(ScrubBox);
@@ -324,7 +377,10 @@ public abstract class VectorEditorBase : PropertyEditor
 
     // bind binds the boxes; show puts a preview's result in them and, after a confirmation, the value the context kept.
     private protected void ConnectComponents<TEdit>(
-        IValueEditorContext<TEdit> context, Action<CompositeDisposable> bind, Action<TEdit> show)
+        IValueEditorContext<TEdit> context,
+        Action<CompositeDisposable> bind,
+        Action<TEdit> show
+    )
     {
         CompositeDisposable connection = StartConnection();
         TEdit shown = default!;
@@ -336,9 +392,19 @@ public abstract class VectorEditorBase : PropertyEditor
                 {
                     if (_valueChange is { } change && ReferenceEquals(change.Args, e))
                     {
-                        show(PreviewEdit(context, args.NewValue, change.IsUnderlyingEdit
-                            ? new ValueEditRequest { Focused = true }
-                            : new ValueEditRequest { Relative = IsRelativeEdit, EditedComponents = change.EditedComponents }));
+                        show(
+                            PreviewEdit(
+                                context,
+                                args.NewValue,
+                                change.IsUnderlyingEdit
+                                    ? new ValueEditRequest { Focused = true }
+                                    : new ValueEditRequest
+                                    {
+                                        Relative = IsRelativeEdit,
+                                        EditedComponents = change.EditedComponents,
+                                    }
+                            )
+                        );
                     }
                     else
                     {
@@ -351,7 +417,11 @@ public abstract class VectorEditorBase : PropertyEditor
     }
 
     // Shows one component of the context's value in property.
-    private protected void BindComponent<T>(AvaloniaProperty<T> property, IObservable<T> values, CompositeDisposable connection)
+    private protected void BindComponent<T>(
+        AvaloniaProperty<T> property,
+        IObservable<T> values,
+        CompositeDisposable connection
+    )
     {
         Bind(property, values.DistinctUntilChanged().ToBinding()).DisposeWith(connection);
     }
@@ -367,9 +437,13 @@ public abstract class VectorEditorBase : PropertyEditor
         {
             UpdateJoins();
         }
-        else if (change.Property == HeaderProperty || change.Property == Vector4Editor.FirstHeaderProperty
-            || change.Property == Vector4Editor.SecondHeaderProperty || change.Property == Vector4Editor.ThirdHeaderProperty
-            || change.Property == Vector4Editor.FourthHeaderProperty)
+        else if (
+            change.Property == HeaderProperty
+            || change.Property == Vector4Editor.FirstHeaderProperty
+            || change.Property == Vector4Editor.SecondHeaderProperty
+            || change.Property == Vector4Editor.ThirdHeaderProperty
+            || change.Property == Vector4Editor.FourthHeaderProperty
+        )
         {
             UpdateNumberNames();
         }
@@ -378,11 +452,13 @@ public abstract class VectorEditorBase : PropertyEditor
     // The rows of a table meet with corners that are hardly round.
     private void UpdateJoins()
     {
-        if (_fieldBorder is not { } border) return;
+        if (_fieldBorder is not { } border)
+            return;
 
         const double joined = 3;
         border.ClearValue(Border.CornerRadiusProperty);
-        if (VectorFieldPanel.GetTableRow(this) is not { } row || (!row.JoinsAbove && !row.JoinsBelow)) return;
+        if (VectorFieldPanel.GetTableRow(this) is not { } row || (!row.JoinsAbove && !row.JoinsBelow))
+            return;
 
         CornerRadius own = border.CornerRadius;
         double top = row.JoinsAbove ? joined : own.TopLeft;
@@ -393,7 +469,8 @@ public abstract class VectorEditorBase : PropertyEditor
     // Says to a screen reader what the boxes of a field are, as nothing beside them does.
     private void UpdateNumberNames()
     {
-        if (_fieldPanel is null) return;
+        if (_fieldPanel is null)
+            return;
 
         string?[] letters = Letters;
         for (int i = 0; i < _textBoxes.Length; i++)
@@ -413,13 +490,17 @@ public abstract class VectorEditorBase : PropertyEditor
 
     private void UpdateLitNumbers()
     {
-        if (_fieldPanel is null) return;
+        if (_fieldPanel is null)
+            return;
 
         // While a box or the name is held, it keeps the light that it had under the pointer.
         if (!_headerDrag.IsHeld && !_boxDrag.IsHeld)
         {
             int over = Array.FindIndex(_textBoxes, textBox => textBox?.IsPointerOver == true);
-            LitNumbers = over >= 0 ? 1 << over : _header?.IsPointerOver == true && !IsReadOnly ? NumbersOfHeader : 0;
+            LitNumbers =
+                over >= 0 ? 1 << over
+                : _header?.IsPointerOver == true && !IsReadOnly ? NumbersOfHeader
+                : 0;
         }
 
         _fieldPanel.UpdateNumbers();
@@ -441,7 +522,8 @@ public abstract class VectorEditorBase : PropertyEditor
     private void IsPointerOverChanged(bool obj)
     {
         // A pressed box holds the pointer, which leaves it and all the rest not over anything until the release.
-        bool isPointerOver = _headerDrag.IsHeld
+        bool isPointerOver =
+            _headerDrag.IsHeld
             || _boxDrag.IsHeld
             || _backgroundBorder?.IsPointerOver == true
             || Array.Exists(_textBoxes, textBox => textBox?.IsPointerOver == true)
@@ -476,14 +558,16 @@ public abstract class VectorEditorBase : PropertyEditor
         if (DataValidationErrors.GetHasErrors(this))
         {
             // The text stays to be corrected, but what was typed before it stopped parsing is an edit that ends here.
-            if (HasUnconfirmedEdit) Values!.RaiseConfirmedIfChanged();
+            if (HasUnconfirmedEdit)
+                Values!.RaiseConfirmedIfChanged();
         }
         else
         {
             int index = Array.IndexOf(_textBoxes, sender as TextBox);
             using var edit = new PropertyEditorEditScope(ref _editSource, this);
             // The values can have followed the playhead while the box had the focus, which is no edit.
-            if (_edited) Values!.RaiseConfirmedIfChanged();
+            if (_edited)
+                Values!.RaiseConfirmedIfChanged();
             if (index >= 0)
             {
                 Values!.FormatText(index, focused: false);
@@ -510,8 +594,13 @@ public abstract class VectorEditorBase : PropertyEditor
     // Replacing a selection with identical text raises no text change, but can still change the linked components.
     private void OnInnerTextBoxTextInput(object? sender, TextInputEventArgs e)
     {
-        if (IsUniformValue && !IsReadOnly && sender is TextBox { IsReadOnly: false } box
-            && e.Text is { Length: > 0 } input && input == box.SelectedText)
+        if (
+            IsUniformValue
+            && !IsReadOnly
+            && sender is TextBox { IsReadOnly: false } box
+            && e.Text is { Length: > 0 } input
+            && input == box.SelectedText
+        )
         {
             OnInnerTextBoxTextChanged(box, box.Text, box.Text);
         }
@@ -519,8 +608,13 @@ public abstract class VectorEditorBase : PropertyEditor
 
     private async void OnInnerTextBoxPasting(object? sender, RoutedEventArgs e)
     {
-        if (!IsUniformValue || IsReadOnly || sender is not TextBox { IsReadOnly: false, IsKeyboardFocusWithin: true } box
-            || box.SelectionStart == box.SelectionEnd || TopLevel.GetTopLevel(box)?.Clipboard is not { } clipboard)
+        if (
+            !IsUniformValue
+            || IsReadOnly
+            || sender is not TextBox { IsReadOnly: false, IsKeyboardFocusWithin: true } box
+            || box.SelectionStart == box.SelectionEnd
+            || TopLevel.GetTopLevel(box)?.Clipboard is not { } clipboard
+        )
         {
             return;
         }
@@ -531,13 +625,20 @@ public abstract class VectorEditorBase : PropertyEditor
         {
             input = await clipboard.TryGetTextAsync();
         }
-        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or UnauthorizedAccessException or COMException)
+        catch (Exception ex)
+            when (ex is TimeoutException or OperationCanceledException or UnauthorizedAccessException or COMException)
         {
-            Logger.TryGet(LogEventLevel.Warning, LogArea.Control)?.Log(this, "Failed to read text from clipboard: {Error}", ex);
+            Logger
+                .TryGet(LogEventLevel.Warning, LogArea.Control)
+                ?.Log(this, "Failed to read text from clipboard: {Error}", ex);
             return;
         }
 
-        if (string.IsNullOrEmpty(input) || !box.IsKeyboardFocusWithin || !Array.Exists(_textBoxes, part => ReferenceEquals(part, box)))
+        if (
+            string.IsNullOrEmpty(input)
+            || !box.IsKeyboardFocusWithin
+            || !Array.Exists(_textBoxes, part => ReferenceEquals(part, box))
+        )
             return;
 
         string? oldText = box.Text;
@@ -562,9 +663,7 @@ public abstract class VectorEditorBase : PropertyEditor
 
     private void OnInnerTextBoxPointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (!DataValidationErrors.GetHasErrors(this)
-            && sender is TextBox textBox
-            && textBox.IsKeyboardFocusWithin)
+        if (!DataValidationErrors.GetHasErrors(this) && sender is TextBox textBox && textBox.IsKeyboardFocusWithin)
         {
             using var edit = new PropertyEditorEditScope(ref _editSource, this);
             if (Values!.Step(Array.IndexOf(_textBoxes, textBox), textBox.Text, e))
@@ -576,8 +675,8 @@ public abstract class VectorEditorBase : PropertyEditor
     }
 
     // Scrubs the component of box, or every component while they are one value.
-    private void ScrubBoxComponent(ref HeaderScrubGesture gesture, Control box, PointerEventArgs e)
-        => ScrubComponent(IsUniformValue ? -1 : Array.IndexOf(_textBoxes, box as TextBox), ref gesture, e);
+    private void ScrubBoxComponent(ref HeaderScrubGesture gesture, Control box, PointerEventArgs e) =>
+        ScrubComponent(IsUniformValue ? -1 : Array.IndexOf(_textBoxes, box as TextBox), ref gesture, e);
 
     private void ScrubComponent(int index, ref HeaderScrubGesture gesture, PointerEventArgs e)
     {
@@ -588,7 +687,8 @@ public abstract class VectorEditorBase : PropertyEditor
     // The editor's own header is not among the component headers, so it scrubs every component, or moves the point that they are.
     private void ScrubFromHeader(ref HeaderScrubGesture gesture, Control header, PointerEventArgs e)
     {
-        if (Array.Exists(_textBoxes, textBox => textBox?.IsKeyboardFocusWithin == true)) return;
+        if (Array.Exists(_textBoxes, textBox => textBox?.IsKeyboardFocusWithin == true))
+            return;
 
         int component = Array.IndexOf(_componentHeaders, header as TextBlock);
         if (component < 0 && IsPoint && !IsUniformValue && _fieldPanel is not null)

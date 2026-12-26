@@ -18,7 +18,11 @@ public sealed class FFmpegComponentExtension : Extension
     {
         var components = context.Services.GetRequiredService<RuntimeComponentManager>();
         RuntimeComponentInstaller installer = components.Register(_component);
-        var notifier = new FFmpegInstallNotifier(components, installer, context.Services.GetRequiredService<INotificationService>());
+        var notifier = new FFmpegInstallNotifier(
+            components,
+            installer,
+            context.Services.GetRequiredService<INotificationService>()
+        );
         _notifier = notifier;
         // The others are looked for when Beutl starts, to be installed then.
         if (_component.AutoInstall == RuntimeComponentAutoInstall.Never)

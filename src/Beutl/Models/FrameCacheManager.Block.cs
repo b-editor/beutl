@@ -1,5 +1,4 @@
 ﻿using System.Collections.Immutable;
-
 using Beutl.Editor.Models;
 
 namespace Beutl.Models;
@@ -27,10 +26,8 @@ public partial class FrameCacheManager
         int expect = 0;
         int count = 0;
         bool isLocked = false;
-        IEnumerable<KeyValuePair<int, CacheEntry>> items
-            = start == int.MinValue && end == int.MaxValue
-                ? _entries
-                : GetRange(_entries, start, end);
+        IEnumerable<KeyValuePair<int, CacheEntry>> items =
+            start == int.MinValue && end == int.MaxValue ? _entries : GetRange(_entries, start, end);
 
         foreach ((int key, CacheEntry item) in items)
         {

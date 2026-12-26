@@ -13,6 +13,6 @@ public static class DockLayoutProjectList
     /// Whether <paramref name="layout"/> opens the project list, or null when it does not say: a layout saved before
     /// layouts kept it, or one a template brought.
     /// </summary>
-    public static bool? Find(JsonObject layout)
-        => layout.TryGetPropertyValueAsJsonValue(Key, out bool expanded) ? expanded : null;
+    public static bool? Find(JsonObject layout) =>
+        layout.TryGetPropertyValueAsJsonValue(Key, out bool expanded) ? expanded : null;
 }

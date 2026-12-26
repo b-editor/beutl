@@ -9,7 +9,8 @@ public class InputPort<T> : NodePort<T>, IInputPort
         Connection.ValueChanged += (_, _) => OnConnectionChanged();
     }
 
-    public IProperty<Reference<Connection>> Connection { get; } = new ValueOnlyProperty<Reference<Connection>>(default) { AffectsRender = false };
+    public IProperty<Reference<Connection>> Connection { get; } =
+        new ValueOnlyProperty<Reference<Connection>>(default) { AffectsRender = false };
 
     IObservable<Reference<Connection>> IInputPort.GetConnectionObservable()
     {
@@ -32,7 +33,8 @@ public class InputPort<T> : NodePort<T>, IInputPort
     public override void NotifyConnected(Connection connection)
     {
         base.NotifyConnected(connection);
-        if (!Connection.Value.IsNull) throw new InvalidOperationException("This input port is already connected.");
+        if (!Connection.Value.IsNull)
+            throw new InvalidOperationException("This input port is already connected.");
         Connection.Value = connection;
         connection.Status.Value = ConnectionStatus.Connected;
     }

@@ -14,17 +14,16 @@ public abstract partial class Marker : Hierarchical
     }
 
     [Display(Name = nameof(Strings.StartTime), ResourceType = typeof(Strings))]
-    public IProperty<MediaTime> Time { get; } = new ValueOnlyProperty<MediaTime>(MediaTime.Zero)
-    {
-        Coerce = static (_, value) => value < MediaTime.Zero ? MediaTime.Zero : value
-    };
+    public IProperty<MediaTime> Time { get; } =
+        new ValueOnlyProperty<MediaTime>(MediaTime.Zero)
+        {
+            Coerce = static (_, value) => value < MediaTime.Zero ? MediaTime.Zero : value,
+        };
 
     public IProperty<Color> Color { get; } = Property.CreateValue(Colors.Yellow);
 
-    public IProperty<string> Note { get; } = new ValueOnlyProperty<string>(string.Empty)
-    {
-        Coerce = static (_, value) => value ?? string.Empty
-    };
+    public IProperty<string> Note { get; } =
+        new ValueOnlyProperty<string>(string.Empty) { Coerce = static (_, value) => value ?? string.Empty };
 
     private protected void Initialize(MediaTime time, string? name, Color? color, string? note)
     {

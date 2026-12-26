@@ -14,18 +14,26 @@ internal static class CefLayout
     /// platform is part of the name because one home can be used by builds for more than one (an x64 and an arm64 build of
     /// the application, say), and a build of CEF does not load on the other.
     /// </summary>
-    public static string GetInstallDirectory(string homeDirectory, string version, string platform)
-        => Path.Combine(homeDirectory, "cef", version + "-" + platform);
+    public static string GetInstallDirectory(string homeDirectory, string version, string platform) =>
+        Path.Combine(homeDirectory, "cef", version + "-" + platform);
 
     /// <summary>The bundle the macOS distribution carries its framework and helper apps in.</summary>
     public static string MacMainBundle(string root) => Path.Combine(root, MacBundleName);
 
-    public static string MacFrameworkDirectory(string root)
-        => Path.Combine(MacMainBundle(root), "Contents", "Frameworks", "Chromium Embedded Framework.framework");
+    public static string MacFrameworkDirectory(string root) =>
+        Path.Combine(MacMainBundle(root), "Contents", "Frameworks", "Chromium Embedded Framework.framework");
 
     /// <summary>The executable CEF starts for every child process on macOS; it picks the variant for the GPU and renderer itself.</summary>
-    public static string MacHelperExecutable(string root)
-        => Path.Combine(MacMainBundle(root), "Contents", "Frameworks", MacHelperName + ".app", "Contents", "MacOS", MacHelperName);
+    public static string MacHelperExecutable(string root) =>
+        Path.Combine(
+            MacMainBundle(root),
+            "Contents",
+            "Frameworks",
+            MacHelperName + ".app",
+            "Contents",
+            "MacOS",
+            MacHelperName
+        );
 
     public static string ReleaseDirectory(string root) => Path.Combine(root, "Release");
 

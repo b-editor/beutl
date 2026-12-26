@@ -114,25 +114,36 @@ internal sealed class SettingsSyncExtensionTestProcess : IDisposable
     // The extensions given are loaded before the document is made, as those of a Beutl that started long ago are. Load
     // brings one in later, as startup does.
     public SettingsSyncExtensionTestProcess(
-        FakeSettingsSyncServer server, string home, string machineName, IReadOnlyList<Extension>? loaded = null,
-        bool withDocument = true)
+        FakeSettingsSyncServer server,
+        string home,
+        string machineName,
+        IReadOnlyList<Extension>? loaded = null,
+        bool withDocument = true
+    )
     {
         Directory.CreateDirectory(home);
         Extensions = new ExtensionProvider(new ExtensionConfig());
         Packages = new PackageManager(
             new InstalledPackageRepository(),
             Extensions,
-            new ContextCommandManager(new ContextCommandSettingsStore(Path.Combine(home, "extension-keymap.json")), new NotificationService()),
+            new ContextCommandManager(
+                new ContextCommandSettingsStore(Path.Combine(home, "extension-keymap.json")),
+                new NotificationService()
+            ),
             apiApplication: null!,
             services: new ServiceCollection().BuildServiceProvider(),
             updateConfig: new UpdateConfig(),
-            settingsStore: new ExtensionSettingsStore(SettingsPath(home)));
+            settingsStore: new ExtensionSettingsStore(SettingsPath(home))
+        );
         foreach (Extension extension in loaded ?? [])
             Load(extension);
 
         Process = new SettingsSyncTestProcess(
-            server, home, machineName,
-            additionalDocuments: withDocument ? [new SettingsSyncExtensionSettingsDocument(Packages)] : null);
+            server,
+            home,
+            machineName,
+            additionalDocuments: withDocument ? [new SettingsSyncExtensionSettingsDocument(Packages)] : null
+        );
     }
 
     public SettingsSyncTestProcess Process { get; }
@@ -151,8 +162,7 @@ internal sealed class SettingsSyncExtensionTestProcess : IDisposable
 
     // The key of a setting of an extension.
     public static string Key<TExtension>(string setting)
-        where TExtension : Extension
-        => $"{typeof(TExtension).FullName}.{setting}";
+        where TExtension : Extension => $"{typeof(TExtension).FullName}.{setting}";
 
     public Task SyncAsync() => Process.SyncAsync();
 
@@ -184,8 +194,8 @@ internal sealed class SettingsSyncExtensionTestProcess : IDisposable
     // A setting as a process starting now reads it from the home's extensionsSettings.json, or null when the file has
     // none.
     public JsonNode? Saved<TExtension>(string setting)
-        where TExtension : Extension
-        => JsonHelper.JsonRestore(SettingsPath(Process.Home)) is JsonObject file
+        where TExtension : Extension =>
+        JsonHelper.JsonRestore(SettingsPath(Process.Home)) is JsonObject file
             ? file[typeof(TExtension).FullName!]?[setting]?.DeepClone()
             : null;
 
@@ -212,7 +222,11 @@ internal sealed class SettingsSyncExtensionTestWorld : IDisposable
 
     // Signed in, with the cycle the sign-in starts finished. Sync is as the home left it: off on a new home.
     public async Task<SettingsSyncExtensionTestProcess> LaunchAsync(
-        string home, string machineName, IReadOnlyList<Extension>? loaded = null, bool withDocument = true)
+        string home,
+        string machineName,
+        IReadOnlyList<Extension>? loaded = null,
+        bool withDocument = true
+    )
     {
         var process = new SettingsSyncExtensionTestProcess(Server, home, machineName, loaded, withDocument);
         _processes.Add(process);
@@ -223,7 +237,10 @@ internal sealed class SettingsSyncExtensionTestWorld : IDisposable
 
     // A new home with sync turned on for every document.
     public async Task<SettingsSyncExtensionTestProcess> LaunchEnabledAsync(
-        string machineName, SettingsSyncEnableChoice choice, params Extension[] loaded)
+        string machineName,
+        SettingsSyncEnableChoice choice,
+        params Extension[] loaded
+    )
     {
         SettingsSyncExtensionTestProcess process = await LaunchAsync(NewHome(), machineName, loaded);
         await process.Service.EnableAsync(choice);
@@ -250,8 +267,8 @@ internal sealed class SettingsSyncExtensionTestWorld : IDisposable
     // An environment's own value of a key in the cloud, or null when it has none.
     public JsonNode? CloudOwn(string key, string environmentId) => CloudValues()[key]?["environments"]?[environmentId];
 
-    public bool CloudHasOwn(string key, string environmentId)
-        => CloudValues()[key]?["environments"] is JsonObject own && own.ContainsKey(environmentId);
+    public bool CloudHasOwn(string key, string environmentId) =>
+        CloudValues()[key]?["environments"] is JsonObject own && own.ContainsKey(environmentId);
 
     public void Dispose()
     {

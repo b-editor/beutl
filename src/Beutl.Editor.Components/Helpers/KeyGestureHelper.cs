@@ -18,7 +18,14 @@ public static class KeyGestureHelper
     }
 
     // Ctrl, Shift, Alt or the Windows (Command) key, on either side.
-    internal static bool IsModifierKey(Key key)
-        => key is Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LeftCtrl
-            or Key.RightCtrl or Key.LWin or Key.RWin;
+    internal static bool IsModifierKey(Key key) =>
+        key
+            is Key.LeftAlt
+                or Key.RightAlt
+                or Key.LeftShift
+                or Key.RightShift
+                or Key.LeftCtrl
+                or Key.RightCtrl
+                or Key.LWin
+                or Key.RWin;
 }

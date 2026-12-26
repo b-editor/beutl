@@ -21,10 +21,18 @@ public class SceneRoundTripTests
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_baseDir)) Directory.Delete(_baseDir, recursive: true);
+        if (Directory.Exists(_baseDir))
+            Directory.Delete(_baseDir, recursive: true);
     }
 
-    private Element NewElement(string fileName, MediaTime start, MediaTime length, int zIndex, bool isEnabled, Color accent)
+    private Element NewElement(
+        string fileName,
+        MediaTime start,
+        MediaTime length,
+        int zIndex,
+        bool isEnabled,
+        Color accent
+    )
     {
         return new Element
         {
@@ -47,9 +55,30 @@ public class SceneRoundTripTests
             Duration = { Value = MediaTime.FromSeconds(42) },
         };
 
-        Element a = NewElement("a.belm", MediaTime.FromSeconds(0), MediaTime.FromSeconds(3), 0, true, Color.FromArgb(255, 10, 20, 30));
-        Element b = NewElement("b.belm", MediaTime.FromSeconds(4), MediaTime.FromSeconds(2), 1, false, Color.FromArgb(255, 200, 100, 50));
-        Element c = NewElement("c.belm", MediaTime.FromSeconds(7), MediaTime.FromSeconds(5), 2, true, Color.FromArgb(128, 0, 255, 0));
+        Element a = NewElement(
+            "a.belm",
+            MediaTime.FromSeconds(0),
+            MediaTime.FromSeconds(3),
+            0,
+            true,
+            Color.FromArgb(255, 10, 20, 30)
+        );
+        Element b = NewElement(
+            "b.belm",
+            MediaTime.FromSeconds(4),
+            MediaTime.FromSeconds(2),
+            1,
+            false,
+            Color.FromArgb(255, 200, 100, 50)
+        );
+        Element c = NewElement(
+            "c.belm",
+            MediaTime.FromSeconds(7),
+            MediaTime.FromSeconds(5),
+            2,
+            true,
+            Color.FromArgb(128, 0, 255, 0)
+        );
         scene.Children.Add(a);
         scene.Children.Add(b);
         scene.Children.Add(c);
@@ -105,11 +134,15 @@ public class SceneRoundTripTests
     [Test]
     public void Scene_round_trips_through_json_string_with_embedded_elements()
     {
-        var scene = new Scene(640, 480, "embedded")
-        {
-            Uri = new Uri(Path.Combine(_baseDir, "embedded.scene")),
-        };
-        Element only = NewElement("only.belm", MediaTime.FromSeconds(2), MediaTime.FromSeconds(6), 3, false, Color.FromArgb(255, 1, 2, 3));
+        var scene = new Scene(640, 480, "embedded") { Uri = new Uri(Path.Combine(_baseDir, "embedded.scene")) };
+        Element only = NewElement(
+            "only.belm",
+            MediaTime.FromSeconds(2),
+            MediaTime.FromSeconds(6),
+            3,
+            false,
+            Color.FromArgb(255, 1, 2, 3)
+        );
         scene.Children.Add(only);
         var ellipse = new EllipseShape();
         ellipse.Width.Value = 64f;
@@ -152,7 +185,14 @@ public class SceneRoundTripTests
     [Test]
     public void Element_round_trips_standalone_through_disk()
     {
-        Element element = NewElement("solo.belm", MediaTime.FromSeconds(5), MediaTime.FromSeconds(8), 4, false, Color.FromArgb(255, 9, 8, 7));
+        Element element = NewElement(
+            "solo.belm",
+            MediaTime.FromSeconds(5),
+            MediaTime.FromSeconds(8),
+            4,
+            false,
+            Color.FromArgb(255, 9, 8, 7)
+        );
         var shape = new RectShape();
         shape.Width.Value = 12f;
         element.Objects.Add(shape);

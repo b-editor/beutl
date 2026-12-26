@@ -13,18 +13,27 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class ViewSettingsPageNativeContextMenuTests
 {
-    private static OptionsDisplayItem FindItem(ViewSettingsPage page) => page.GetLogicalDescendants()
-        .OfType<OptionsDisplayItem>()
-        .Single(item => Equals(item.Header, SettingsStrings.UseNativeContextMenus));
+    private static OptionsDisplayItem FindItem(ViewSettingsPage page) =>
+        page.GetLogicalDescendants()
+            .OfType<OptionsDisplayItem>()
+            .Single(item => Equals(item.Header, SettingsStrings.UseNativeContextMenus));
 
     [AvaloniaTest]
     [TestCase(true)]
     [TestCase(false)]
     public void The_switch_shows_only_where_native_menus_exist(bool supported)
     {
-        using var viewModel = new ViewSettingsPageViewModel(TestShell.Configuration.ViewConfig) { IsNativeContextMenuSupported = supported };
+        using var viewModel = new ViewSettingsPageViewModel(TestShell.Configuration.ViewConfig)
+        {
+            IsNativeContextMenuSupported = supported,
+        };
         var page = new ViewSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 700,
+        };
         try
         {
             window.Show();
@@ -54,9 +63,17 @@ public class ViewSettingsPageNativeContextMenuTests
         ViewConfig config = TestShell.Configuration.ViewConfig;
         bool original = config.UseNativeContextMenus.Value;
         config.UseNativeContextMenus.Value = true;
-        using var viewModel = new ViewSettingsPageViewModel(TestShell.Configuration.ViewConfig) { IsNativeContextMenuSupported = true };
+        using var viewModel = new ViewSettingsPageViewModel(TestShell.Configuration.ViewConfig)
+        {
+            IsNativeContextMenuSupported = true,
+        };
         var page = new ViewSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 700,
+        };
         try
         {
             window.Show();

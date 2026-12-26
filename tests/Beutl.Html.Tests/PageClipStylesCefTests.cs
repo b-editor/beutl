@@ -89,9 +89,21 @@ public sealed class PageClipStylesCefTests
     public async Task The_style_of_a_clip_says_what_it_does_to_what_is_behind_it()
     {
         var client = new HtmlWorkerClient(_process);
-        await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 400, Height = 800 });
+        await using HtmlPage page = await client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = _folder,
+                Width = 400,
+                Height = 800,
+            }
+        );
 
-        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(1, null, includeStyles: true, CancellationToken.None);
+        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(
+            1,
+            null,
+            includeStyles: true,
+            CancellationToken.None
+        );
         HtmlClipStyle Style(string id) => clips[id].Style ?? throw new AssertionException($"{id} has no style");
 
         using (Assert.EnterMultipleScope())
@@ -102,7 +114,10 @@ public sealed class PageClipStylesCefTests
             Assert.That(plain.Opacity, Is.EqualTo(1));
             Assert.That(plain.Box, Is.EqualTo(new Rect(10, 0, 120, 40)));
             Assert.That(plain.Radii, Is.EqualTo(new double[8]));
-            Assert.That((plain.ShapedBox, plain.DescendantBlend, plain.DescendantBackdrop, plain.BackdropRoot), Is.EqualTo((false, false, false, false)));
+            Assert.That(
+                (plain.ShapedBox, plain.DescendantBlend, plain.DescendantBackdrop, plain.BackdropRoot),
+                Is.EqualTo((false, false, false, false))
+            );
 
             HtmlClipStyle mult = Style("mult");
             Assert.That(mult.MixBlendMode, Is.EqualTo("multiply"));
@@ -112,22 +127,49 @@ public sealed class PageClipStylesCefTests
             Assert.That(glass.BackdropFilter, Is.EqualTo("blur(6px) brightness(1.2)"));
             Assert.That(glass.Opacity, Is.EqualTo(0.5).Within(1e-6));
             Assert.That(glass.Box, Is.EqualTo(new Rect(10, 100, 120, 40)));
-            Assert.That(glass.Radii, Is.EqualTo(new double[] { 8, 8, 12, 12, 16, 16, 20, 20 }), "the radii are of the corners clockwise from the top left");
+            Assert.That(
+                glass.Radii,
+                Is.EqualTo(new double[] { 8, 8, 12, 12, 16, 16, 20, 20 }),
+                "the radii are of the corners clockwise from the top left"
+            );
             Assert.That(glass.BackdropRoot, Is.True);
 
-            Assert.That(Style("ellipse").Radii, Is.EqualTo(new double[] { 20, 10, 20, 10, 20, 10, 20, 10 }), "across and down");
+            Assert.That(
+                Style("ellipse").Radii,
+                Is.EqualTo(new double[] { 20, 10, 20, 10, 20, 10, 20, 10 }),
+                "across and down"
+            );
             Assert.That(Style("turned").ShapedBox, Is.True, "a rotation is not a rectangle");
             Assert.That(Style("clipped").ShapedBox, Is.True, "a clip path is not a rectangle");
-            Assert.That(Style("rounded").Radii, Is.EqualTo(new double[] { 60, 20, 60, 20, 60, 20, 60, 20 }), "a percentage of the box");
+            Assert.That(
+                Style("rounded").Radii,
+                Is.EqualTo(new double[] { 60, 20, 60, 20, 60, 20, 60, 20 }),
+                "a percentage of the box"
+            );
 
             HtmlClipStyle deepBlend = Style("deepblend");
-            Assert.That((deepBlend.DescendantBlend, deepBlend.StackingContext), Is.EqualTo((true, false)), "what is in the clip blends with what is behind the clip");
+            Assert.That(
+                (deepBlend.DescendantBlend, deepBlend.StackingContext),
+                Is.EqualTo((true, false)),
+                "what is in the clip blends with what is behind the clip"
+            );
             HtmlClipStyle contained = Style("contained");
-            Assert.That((contained.DescendantBlend, contained.StackingContext), Is.EqualTo((true, true)), "an element with an opacity keeps it inside");
+            Assert.That(
+                (contained.DescendantBlend, contained.StackingContext),
+                Is.EqualTo((true, true)),
+                "an element with an opacity keeps it inside"
+            );
             HtmlClipStyle deepGlass = Style("deepglass");
-            Assert.That((deepGlass.DescendantBackdrop, deepGlass.BackdropRoot), Is.EqualTo((true, false)), "what is in the clip filters what is behind the clip");
+            Assert.That(
+                (deepGlass.DescendantBackdrop, deepGlass.BackdropRoot),
+                Is.EqualTo((true, false)),
+                "what is in the clip filters what is behind the clip"
+            );
             HtmlClipStyle rootGlass = Style("rootglass");
-            Assert.That((rootGlass.BackdropFilter, rootGlass.DescendantBackdrop, rootGlass.BackdropRoot), Is.EqualTo(("blur(2px)", true, true)));
+            Assert.That(
+                (rootGlass.BackdropFilter, rootGlass.DescendantBackdrop, rootGlass.BackdropRoot),
+                Is.EqualTo(("blur(2px)", true, true))
+            );
         }
     }
 
@@ -135,9 +177,21 @@ public sealed class PageClipStylesCefTests
     public async Task A_scale_leaves_the_box_scaled_against_the_radii_and_the_blur_that_are_written_in_the_pixels_of_the_page()
     {
         var client = new HtmlWorkerClient(_process);
-        await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 400, Height = 800 });
+        await using HtmlPage page = await client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = _folder,
+                Width = 400,
+                Height = 800,
+            }
+        );
 
-        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(1, null, includeStyles: true, CancellationToken.None);
+        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(
+            1,
+            null,
+            includeStyles: true,
+            CancellationToken.None
+        );
         bool Shaped(string id) => (clips[id].Style ?? throw new AssertionException($"{id} has no style")).ShapedBox;
 
         using (Assert.EnterMultipleScope())
@@ -145,7 +199,11 @@ public sealed class PageClipStylesCefTests
             Assert.That(Shaped("scaled"), Is.True, "a scale of the transform");
             Assert.That(Shaped("scaleprop"), Is.True, "the property that is called scale");
             Assert.That(Shaped("zoomed"), Is.True, "a zoom");
-            Assert.That(Shaped("moved"), Is.False, "a translation, by the transform and by the property of that name, moves the box and nothing else");
+            Assert.That(
+                Shaped("moved"),
+                Is.False,
+                "a translation, by the transform and by the property of that name, moves the box and nothing else"
+            );
             Assert.That(Shaped("unit"), Is.False, "a scale of one is no scale");
         }
     }
@@ -157,11 +215,28 @@ public sealed class PageClipStylesCefTests
         File.WriteAllText(
             Path.Combine(_folder, "index.html"),
             File.ReadAllText(Path.Combine(_folder, "index.html"))
-                .Replace("#root { position: relative; width: 400px; height: 800px; }", "#root { position: relative; width: 400px; height: 800px; transform: scale(1.25); transform-origin: 0 0; }", StringComparison.Ordinal));
+                .Replace(
+                    "#root { position: relative; width: 400px; height: 800px; }",
+                    "#root { position: relative; width: 400px; height: 800px; transform: scale(1.25); transform-origin: 0 0; }",
+                    StringComparison.Ordinal
+                )
+        );
         var client = new HtmlWorkerClient(_process);
-        await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 500, Height = 1000 });
+        await using HtmlPage page = await client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = _folder,
+                Width = 500,
+                Height = 1000,
+            }
+        );
 
-        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(1, null, includeStyles: true, CancellationToken.None);
+        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(
+            1,
+            null,
+            includeStyles: true,
+            CancellationToken.None
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -174,9 +249,21 @@ public sealed class PageClipStylesCefTests
     public async Task The_styles_are_left_out_of_an_answer_that_does_not_ask_for_them()
     {
         var client = new HtmlWorkerClient(_process);
-        await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 400, Height = 800 });
+        await using HtmlPage page = await client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = _folder,
+                Width = 400,
+                Height = 800,
+            }
+        );
 
-        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(1, null, includeStyles: false, CancellationToken.None);
+        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(
+            1,
+            null,
+            includeStyles: false,
+            CancellationToken.None
+        );
 
         using (Assert.EnterMultipleScope())
         {

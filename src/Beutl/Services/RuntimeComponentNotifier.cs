@@ -16,6 +16,7 @@ internal sealed class RuntimeComponentNotifier : IDisposable
 {
     private readonly RuntimeComponentManager _components;
     private readonly INotificationService _notifications;
+
     // Without holding the installers, as that of an extension would keep the extension from being unloaded.
     private readonly ConditionalWeakTable<RuntimeComponentInstaller, History> _histories = [];
     private int _watchers;
@@ -58,8 +59,11 @@ internal sealed class RuntimeComponentNotifier : IDisposable
             return;
         }
 
-        if (status is not { State: RuntimeComponentState.Failed, Failure: { } failure }
-            || !installer.Component.NotifiesFailure || Volatile.Read(ref _watchers) > 0)
+        if (
+            status is not { State: RuntimeComponentState.Failed, Failure: { } failure }
+            || !installer.Component.NotifiesFailure
+            || Volatile.Read(ref _watchers) > 0
+        )
             return;
 
         bool isKnown = history.ToldFailure == failure.Message;
@@ -69,11 +73,13 @@ internal sealed class RuntimeComponentNotifier : IDisposable
 
         _notifications.ShowError(
             installer.Component.DisplayName,
-            string.Format(CultureInfo.CurrentCulture, ComponentStrings.InstallFailed, RuntimeComponentText.DescribeFailure(failure)),
-            actions:
-            [
-                new NotificationAction(ComponentStrings.Retry, () => _ = installer.RetryAsync()),
-            ]);
+            string.Format(
+                CultureInfo.CurrentCulture,
+                ComponentStrings.InstallFailed,
+                RuntimeComponentText.DescribeFailure(failure)
+            ),
+            actions: [new NotificationAction(ComponentStrings.Retry, () => _ = installer.RetryAsync())]
+        );
     }
 
     // The others were asked for by something that shows that they are there.
@@ -83,7 +89,10 @@ internal sealed class RuntimeComponentNotifier : IDisposable
         if (!history.HasBegun)
             return;
         history.HasBegun = false;
-        if (installer.Component.AutoInstall == RuntimeComponentAutoInstall.AtStartup && Volatile.Read(ref _watchers) == 0)
+        if (
+            installer.Component.AutoInstall == RuntimeComponentAutoInstall.AtStartup
+            && Volatile.Read(ref _watchers) == 0
+        )
             _notifications.ShowSuccess(installer.Component.DisplayName, ComponentStrings.InstallSucceeded);
     }
 

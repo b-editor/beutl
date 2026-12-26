@@ -17,7 +17,8 @@ internal sealed class LoudnessMeter
 
     public void Reconfigure(int sampleRate)
     {
-        if (sampleRate == _configuredRate) return;
+        if (sampleRate == _configuredRate)
+            return;
         KWeighting.ConfigurePair(sampleRate, _pre, _rlb);
         ResetFilters();
         _configuredRate = sampleRate;
@@ -28,7 +29,8 @@ internal sealed class LoudnessMeter
     // a display floor.
     public float Compute(ReadOnlySpan<float> left, ReadOnlySpan<float> right, int sampleRate)
     {
-        if (left.Length == 0 || right.Length != left.Length) return -160f;
+        if (left.Length == 0 || right.Length != left.Length)
+            return -160f;
         Reconfigure(sampleRate);
 
         double sum = SumWeightedSquares(left, 1.0) + SumWeightedSquares(right, 1.0);
@@ -39,14 +41,16 @@ internal sealed class LoudnessMeter
     // weights them by their position in `layout`.
     public float Compute(float[][] channels, int offset, int count, AudioChannelLayout layout, int sampleRate)
     {
-        if (count <= 0 || channels.Length != layout.ChannelCount) return -160f;
+        if (count <= 0 || channels.Length != layout.ChannelCount)
+            return -160f;
         Reconfigure(sampleRate);
 
         double sum = 0;
         for (int ch = 0; ch < channels.Length; ch++)
         {
             double weight = LoudnessChannelWeights.GetWeight(layout, ch);
-            if (weight == 0) continue;
+            if (weight == 0)
+                continue;
             sum += SumWeightedSquares(channels[ch].AsSpan(offset, count), weight);
         }
 
@@ -56,7 +60,8 @@ internal sealed class LoudnessMeter
     private double SumWeightedSquares(ReadOnlySpan<float> samples, double weight)
     {
         int n = samples.Length;
-        if (_scratch.Length < n) _scratch = new float[n];
+        if (_scratch.Length < n)
+            _scratch = new float[n];
         Span<float> tmp = _scratch.AsSpan(0, n);
 
         // Reset the filter state per channel and call. Windows overlap between repaints,
@@ -66,13 +71,15 @@ internal sealed class LoudnessMeter
         _rlb.Process(tmp, tmp);
 
         double sum = 0;
-        for (int i = 0; i < n; i++) sum += tmp[i] * (double)tmp[i];
+        for (int i = 0; i < n; i++)
+            sum += tmp[i] * (double)tmp[i];
         return sum * weight;
     }
 
     private static float ToLufs(double meanSquare)
     {
-        if (meanSquare <= 0) return -160f;
+        if (meanSquare <= 0)
+            return -160f;
         return (float)(-0.691 + 10.0 * Math.Log10(meanSquare));
     }
 

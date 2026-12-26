@@ -163,10 +163,17 @@ public sealed class WindowsAppIconIntegrationTests
         Assert.That(IconOf(shortcut), Is.EqualTo((_lightIcon, 0)));
     }
 
-    private WindowsAppIconIntegration CreateIntegration() => new(
-        _exe, _lightIcon,
-        [new(_programs, IncludeSubfolders: true), new(_desktop, IncludeSubfolders: false), new(_pinned, IncludeSubfolders: false)],
-        () => _notifications++);
+    private WindowsAppIconIntegration CreateIntegration() =>
+        new(
+            _exe,
+            _lightIcon,
+            [
+                new(_programs, IncludeSubfolders: true),
+                new(_desktop, IncludeSubfolders: false),
+                new(_pinned, IncludeSubfolders: false),
+            ],
+            () => _notifications++
+        );
 
     private string CreateFile(params string[] parts)
     {

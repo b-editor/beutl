@@ -7,7 +7,7 @@ namespace Beutl.Editor.Components.WebBrowserTab;
 internal enum BrowserAgentAccess
 {
     Read,
-    Act
+    Act,
 }
 
 internal enum BrowserAgentRefusal
@@ -16,7 +16,7 @@ internal enum BrowserAgentRefusal
     Unavailable,
     Denied,
     UploadDenied,
-    Stopped
+    Stopped,
 }
 
 internal sealed class BrowserAgentException(BrowserAgentRefusal refusal, string message) : Exception(message)
@@ -27,10 +27,12 @@ internal sealed class BrowserAgentException(BrowserAgentRefusal refusal, string 
 internal enum BrowserAgentAnswer
 {
     Deny,
+
     // Until Beutl closes or the user stops the agent.
     Once,
+
     // Saved in the browser profile.
-    Always
+    Always,
 }
 
 // Whether the user lets agents use the browser. It is asked the first time, for every site and for reading and acting
@@ -41,6 +43,7 @@ internal static class BrowserAgentPermissions
     // One question at a time: the tabs an agent opens together would otherwise each ask.
     private static readonly SemaphoreSlim s_question = new(1, 1);
     private static bool s_once;
+
     // The user stopped an agent. Nothing is allowed until they answer the question again, not even when it is saved:
     // an agent that calls again a moment after Stop would otherwise carry on.
     private static bool s_suspended;
@@ -56,7 +59,8 @@ internal static class BrowserAgentPermissions
     {
         s_suspended = false;
         // A profile that cannot be written still lets the agent in for now.
-        if (!always || !profile.SetAgentsAllowed(true)) SetOnce(true);
+        if (!always || !profile.SetAgentsAllowed(true))
+            SetOnce(true);
     }
 
     internal static void Suspend()
@@ -74,7 +78,8 @@ internal static class BrowserAgentPermissions
 
     private static void SetOnce(bool once)
     {
-        if (s_once == once) return;
+        if (s_once == once)
+            return;
         s_once = once;
         OnceChanged?.Invoke();
     }
@@ -120,7 +125,12 @@ internal interface IBrowserTabAgentPage
     // starts. Null is returned when the tab saves something else. Without a policy, the document's own applies. document is
     // the one in a frame that uri was found in.
     BrowserAgentDownload? StartDownload(
-        string directory, Uri? uri, string? name, BrowserReferrerPolicy? referrerPolicy, Uri? document = null);
+        string directory,
+        Uri? uri,
+        string? name,
+        BrowserReferrerPolicy? referrerPolicy,
+        Uri? document = null
+    );
 
     // Lets the files the page starts from now on go to the user again.
     void EndDownloadWait();
@@ -184,8 +194,13 @@ internal sealed class BrowserTabAgent : IDisposable
     /// <param name="attach">Makes the page work while the tab is behind another one, until the agent is no longer active.</param>
     /// <param name="show">Brings the tab to the front for the question. Disposing the result puts back what was there.</param>
     internal async Task<BrowserTabAgentOperation> AcquireAsync(
-        BrowserAgentAccess access, Uri? destination, bool navigating, Action attach, Func<IDisposable?> show,
-        CancellationToken cancellationToken)
+        BrowserAgentAccess access,
+        Uri? destination,
+        bool navigating,
+        Action attach,
+        Func<IDisposable?> show,
+        CancellationToken cancellationToken
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         await _gate.WaitAsync(cancellationToken);
@@ -209,20 +224,25 @@ internal sealed class BrowserTabAgent : IDisposable
             bool Ready() => Page is { } page && (!waits || page.CanRunScripts);
             if (!await WaitUntilAsync(Ready, PageTimeout, linked.Token))
             {
-                throw new BrowserAgentException(BrowserAgentRefusal.Unavailable,
-                    "The browser tab has no page yet. Its web view may be unavailable on this system.");
+                throw new BrowserAgentException(
+                    BrowserAgentRefusal.Unavailable,
+                    "The browser tab has no page yet. Its web view may be unavailable on this system."
+                );
             }
 
             // A page that is still loading is not yet the one the address names.
-            if (waits) await WaitUntilAsync(() => !_isLoading(), PageTimeout, linked.Token);
+            if (waits)
+                await WaitUntilAsync(() => !_isLoading(), PageTimeout, linked.Token);
 
             Uri site = destination ?? _currentUri();
             bool web = IsWebSite(site);
             string host = HostOf(site);
             if (!web && access == BrowserAgentAccess.Act)
             {
-                throw new BrowserAgentException(BrowserAgentRefusal.Unavailable,
-                    "The browser tab shows no web page to act on. Navigate it to a page first.");
+                throw new BrowserAgentException(
+                    BrowserAgentRefusal.Unavailable,
+                    "The browser tab shows no web page to act on. Navigate it to a page first."
+                );
             }
 
             if (web && !BrowserAgentPermissions.IsAllowed(_profile))
@@ -235,7 +255,10 @@ internal sealed class BrowserTabAgent : IDisposable
                     // Stop, pressed before this resumes, outranks the answer: a grant recorded now would undo it.
                     linked.Token.ThrowIfCancellationRequested();
                     if (answer == BrowserAgentAnswer.Deny)
-                        throw new BrowserAgentException(BrowserAgentRefusal.Denied, "The user did not allow the agent to use the browser.");
+                        throw new BrowserAgentException(
+                            BrowserAgentRefusal.Denied,
+                            "The user did not allow the agent to use the browser."
+                        );
 
                     BrowserAgentPermissions.Allow(_profile, always: answer == BrowserAgentAnswer.Always);
                 }
@@ -248,17 +271,24 @@ internal sealed class BrowserTabAgent : IDisposable
         {
             bool stopped = operation.IsCancellationRequested && !cancellationToken.IsCancellationRequested;
             // Nothing was done in the tab, so it does not go on saying that an agent operates it.
-            if (!_disposed) _isActive.Value = false;
+            if (!_disposed)
+                _isActive.Value = false;
             Release(operation);
             // A tab that closes while a call waits ends the call as a closed tab, not as the user's refusal.
-            if (_disposed && ex is OperationCanceledException or BrowserAgentException) throw new ObjectDisposedException(nameof(BrowserTabAgent));
-            if (stopped && ex is OperationCanceledException) throw Stopped();
+            if (_disposed && ex is OperationCanceledException or BrowserAgentException)
+                throw new ObjectDisposedException(nameof(BrowserTabAgent));
+            if (stopped && ex is OperationCanceledException)
+                throw Stopped();
             throw;
         }
     }
 
     /// <summary>Asks the user, during a call, whether the agent may give files to a page. The answer is for these files alone.</summary>
-    internal async Task AskUploadAsync(BrowserAgentUpload upload, Func<IDisposable?> show, CancellationToken cancellationToken)
+    internal async Task AskUploadAsync(
+        BrowserAgentUpload upload,
+        Func<IDisposable?> show,
+        CancellationToken cancellationToken
+    )
     {
         using IDisposable question = await BrowserAgentPermissions.BeginQuestionAsync(cancellationToken);
         using IDisposable? shown = show();
@@ -268,9 +298,15 @@ internal sealed class BrowserTabAgent : IDisposable
             BrowserAgentAnswer answer = await AskAsync(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (answer != BrowserAgentAnswer.Once)
-                throw new BrowserAgentException(BrowserAgentRefusal.UploadDenied, "The user did not let the agent send these files.");
+                throw new BrowserAgentException(
+                    BrowserAgentRefusal.UploadDenied,
+                    "The user did not let the agent send these files."
+                );
         }
-        finally { AskedUpload = null; }
+        finally
+        {
+            AskedUpload = null;
+        }
     }
 
     // Ends what the agent is doing here. Its next call asks again before it goes on.
@@ -287,30 +323,38 @@ internal sealed class BrowserTabAgent : IDisposable
 
     public void Answer(BrowserAgentAnswer answer) => _answer?.TrySetResult(answer);
 
-    internal static BrowserAgentException Stopped()
-        => new(BrowserAgentRefusal.Stopped, "The user stopped the agent in this browser tab.");
+    internal static BrowserAgentException Stopped() =>
+        new(BrowserAgentRefusal.Stopped, "The user stopped the agent in this browser tab.");
 
     // The site's name as its pages report it, which is also the form that cannot pass for another site's. Empty
     // for an address that is no web site. Pages write an IPv6 address in brackets, which IdnHost leaves out.
-    internal static string HostOf(Uri uri)
-        => !IsWebSite(uri) ? "" : uri.HostNameType == UriHostNameType.IPv6 ? uri.Host : uri.IdnHost;
+    internal static string HostOf(Uri uri) =>
+        !IsWebSite(uri) ? ""
+        : uri.HostNameType == UriHostNameType.IPv6 ? uri.Host
+        : uri.IdnHost;
 
-    internal static bool IsWebSite(Uri uri)
-        => (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) && !string.IsNullOrEmpty(uri.Host);
+    internal static bool IsWebSite(Uri uri) =>
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) && !string.IsNullOrEmpty(uri.Host);
 
     internal void Release(CancellationTokenSource operation)
     {
-        if (!ReferenceEquals(_operation, operation)) return;
+        if (!ReferenceEquals(_operation, operation))
+            return;
         _operation = null;
         operation.Dispose();
         _gate.Release();
-        if (_disposed || !_isActive.Value) return;
+        if (_disposed || !_isActive.Value)
+            return;
         _idleTimer?.Dispose();
-        _idleTimer = DispatcherTimer.RunOnce(() =>
-        {
-            _idleTimer = null;
-            if (_operation == null && !_disposed) _isActive.Value = false;
-        }, IdleDelay);
+        _idleTimer = DispatcherTimer.RunOnce(
+            () =>
+            {
+                _idleTimer = null;
+                if (_operation == null && !_disposed)
+                    _isActive.Value = false;
+            },
+            IdleDelay
+        );
     }
 
     private async Task<BrowserAgentAnswer> AskAsync(CancellationToken cancellationToken)
@@ -329,17 +373,24 @@ internal sealed class BrowserTabAgent : IDisposable
         }
         finally
         {
-            if (ReferenceEquals(_answer, answer)) _answer = null;
-            if (!_disposed) _isAsking.Value = false;
+            if (ReferenceEquals(_answer, answer))
+                _answer = null;
+            if (!_disposed)
+                _isAsking.Value = false;
         }
     }
 
-    internal static async Task<bool> WaitUntilAsync(Func<bool> condition, TimeSpan timeout, CancellationToken cancellationToken)
+    internal static async Task<bool> WaitUntilAsync(
+        Func<bool> condition,
+        TimeSpan timeout,
+        CancellationToken cancellationToken
+    )
     {
         long deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
         while (!condition())
         {
-            if (Environment.TickCount64 >= deadline) return false;
+            if (Environment.TickCount64 >= deadline)
+                return false;
             await Task.Delay(s_pollInterval, cancellationToken);
         }
 
@@ -348,7 +399,8 @@ internal sealed class BrowserTabAgent : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _answer?.TrySetResult(BrowserAgentAnswer.Deny);
         _operation?.Cancel();
@@ -361,7 +413,8 @@ internal sealed class BrowserTabAgent : IDisposable
 }
 
 // One tool call's hold on a tab. Stopped is cancelled when the user stops the agent.
-internal sealed class BrowserTabAgentOperation(BrowserTabAgent agent, CancellationTokenSource operation, string host) : IDisposable
+internal sealed class BrowserTabAgentOperation(BrowserTabAgent agent, CancellationTokenSource operation, string host)
+    : IDisposable
 {
     internal CancellationToken Stopped { get; } = operation.Token;
 

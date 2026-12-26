@@ -37,10 +37,22 @@ using FluentIcons.Common;
 using Moq;
 using Reactive.Bindings;
 using FluentIcon = FluentIcons.Avalonia.Fluent.FluentIcon;
-using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
-using SizeRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Size, (float, float)>;
+using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<
+    float,
+    Beutl.Graphics.Point,
+    (float, float)
+>;
+using SizeRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<
+    float,
+    Beutl.Graphics.Size,
+    (float, float)
+>;
 using TextBlock = Avalonia.Controls.TextBlock;
-using Vector3Row = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, System.Numerics.Vector3, (float, float, float)>;
+using Vector3Row = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<
+    float,
+    System.Numerics.Vector3,
+    (float, float, float)
+>;
 
 namespace Beutl.HeadlessUITests;
 
@@ -52,12 +64,16 @@ public sealed class CombinedEditorTests
     {
         var contexts = new List<IPropertyEditorContext>();
         PropertyEditorResolver.CreateContexts(
-            PropertyAdapterFactory.CreateAdapters(owner), [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, contexts.Add);
+            PropertyAdapterFactory.CreateAdapters(owner),
+            [PropertyEditorExtension.Instance],
+            PropertyEditorSurface.Panel,
+            contexts.Add
+        );
         return [.. contexts];
     }
 
-    private static PointRow CreateCombined(Beutl.Graphics.Transformation.Transform transform)
-        => CreateCombined<PointRow>(transform);
+    private static PointRow CreateCombined(Beutl.Graphics.Transformation.Transform transform) =>
+        CreateCombined<PointRow>(transform);
 
     private static SizeRow CreateCombined(Beutl.Graphics.Shapes.Shape shape) => CreateCombined<SizeRow>(shape);
 
@@ -69,7 +85,8 @@ public sealed class CombinedEditorTests
         var combined = contexts.OfType<TRow>().First();
         foreach (IPropertyEditorContext context in contexts)
         {
-            if (!ReferenceEquals(context, combined)) context.Dispose();
+            if (!ReferenceEquals(context, combined))
+                context.Dispose();
         }
 
         return combined;
@@ -77,7 +94,10 @@ public sealed class CombinedEditorTests
 
     private static Control CreateControl(PropertyEditorViewModel context)
     {
-        Assert.That(PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Panel, out Control? control), Is.True);
+        Assert.That(
+            PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Panel, out Control? control),
+            Is.True
+        );
         control!.DataContext = context;
         return control;
     }
@@ -86,24 +106,38 @@ public sealed class CombinedEditorTests
     {
         var animation = new KeyFrameAnimation<float>();
         foreach (double time in seconds)
-            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(time) }, Value = { Value = (float)time } });
+            animation.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(time) },
+                    Value = { Value = (float)time },
+                }
+            );
         return animation;
     }
 
     private static PropertyEditorTestHost.ServiceVisitor Services(
-        HistoryManager history, IReadOnlyReactiveProperty<MediaTime>? time = null, Element? element = null)
+        HistoryManager history,
+        IReadOnlyReactiveProperty<MediaTime>? time = null,
+        Element? element = null
+    )
     {
         var clock = new Mock<IEditorClock>();
         clock.SetupGet(value => value.CurrentTime).Returns(time ?? new ReactivePropertySlim<MediaTime>());
         return new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(HistoryManager), history), (typeof(IEditorClock), clock.Object), (typeof(Element), element));
+            (typeof(HistoryManager), history),
+            (typeof(IEditorClock), clock.Object),
+            (typeof(Element), element)
+        );
     }
 
     private static bool IsSeparated(IPropertyEditorContext context)
     {
         HeadlessTestHelpers.Settle();
         bool separated = false;
-        using IDisposable _ = ((PropertyEditorViewModel)context).SeparatedProperties.Subscribe(value => separated = value != null);
+        using IDisposable _ = ((PropertyEditorViewModel)context).SeparatedProperties.Subscribe(value =>
+            separated = value != null
+        );
         return separated;
     }
 
@@ -112,9 +146,16 @@ public sealed class CombinedEditorTests
     {
         using var scale = new DisposableContexts(CreateContexts(new ScaleTransform()));
         Assert.That(scale.Contexts, Has.Length.EqualTo(2));
-        Assert.That(scale.Contexts[0], Is.TypeOf<NumberEditorViewModel<float>>(), "The scale before the pair stays first.");
+        Assert.That(
+            scale.Contexts[0],
+            Is.TypeOf<NumberEditorViewModel<float>>(),
+            "The scale before the pair stays first."
+        );
         var combined = (PointRow)scale.Contexts[1];
-        Assert.That(combined.EditedProperties.Select(p => p.GetEngineProperty()!.Name), Is.EqualTo(new[] { "ScaleX", "ScaleY" }));
+        Assert.That(
+            combined.EditedProperties.Select(p => p.GetEngineProperty()!.Name),
+            Is.EqualTo(new[] { "ScaleX", "ScaleY" })
+        );
         Assert.That(combined.Header, Is.EqualTo($"{GraphicsStrings.ScaleTransform_ScaleXY} (%)"));
 
         using var shape = new DisposableContexts(CreateContexts(new RectShape()));
@@ -128,7 +169,8 @@ public sealed class CombinedEditorTests
 
         public void Dispose()
         {
-            foreach (IPropertyEditorContext context in Contexts) context.Dispose();
+            foreach (IPropertyEditorContext context in Contexts)
+                context.Dispose();
         }
     }
 
@@ -136,32 +178,46 @@ public sealed class CombinedEditorTests
     [AvaloniaTest]
     public void Every_marked_property_makes_a_row_with_the_property_it_names()
     {
-        Type[] types = typeof(EngineObject).Assembly.GetTypes()
-            .Where(type => type is { IsAbstract: false, ContainsGenericParameters: false }
+        Type[] types = typeof(EngineObject)
+            .Assembly.GetTypes()
+            .Where(type =>
+                type is { IsAbstract: false, ContainsGenericParameters: false }
                 && typeof(EngineObject).IsAssignableFrom(type)
                 && type.GetConstructor(Type.EmptyTypes) != null
-                && type.GetProperties().Any(property => property.GetCustomAttribute<CombinedEditorAttribute>() != null))
+                && type.GetProperties().Any(property => property.GetCustomAttribute<CombinedEditorAttribute>() != null)
+            )
             .ToArray();
         Assert.That(types, Has.Length.GreaterThan(10));
 
         foreach (Type type in types)
         {
             var owner = (EngineObject)Activator.CreateInstance(type)!;
-            IProperty[] marked = owner.GetDisplayProperties()
+            IProperty[] marked = owner
+                .GetDisplayProperties()
                 .Where(property => property.GetAttributes()?.OfType<CombinedEditorAttribute>().Any() == true)
                 .ToArray();
             Assert.That(marked, Is.Not.Empty, type.FullName);
             using var contexts = new DisposableContexts(CreateContexts(owner));
             foreach (IProperty property in marked)
             {
-                CombinedEditorAttribute attribute = property.GetAttributes()!.OfType<CombinedEditorAttribute>().Single();
+                CombinedEditorAttribute attribute = property
+                    .GetAttributes()!
+                    .OfType<CombinedEditorAttribute>()
+                    .Single();
                 Assert.That(attribute.GetName(), Is.Not.Null.And.Not.Empty, $"{type.Name}.{property.Name}");
-                var row = contexts.Contexts.OfType<PropertyEditorViewModel>()
-                    .SingleOrDefault(context => context.EditedProperties.Any(p => ReferenceEquals(p.GetEngineProperty(), property)));
+                var row = contexts
+                    .Contexts.OfType<PropertyEditorViewModel>()
+                    .SingleOrDefault(context =>
+                        context.EditedProperties.Any(p => ReferenceEquals(p.GetEngineProperty(), property))
+                    );
                 string[] names = attribute.Third is { } third
                     ? [property.Name, attribute.Second, third]
                     : [property.Name, attribute.Second];
-                Assert.That(row?.EditedProperties.Select(p => p.GetEngineProperty()!.Name), Is.EqualTo(names), $"{type.Name}.{property.Name}");
+                Assert.That(
+                    row?.EditedProperties.Select(p => p.GetEngineProperty()!.Name),
+                    Is.EqualTo(names),
+                    $"{type.Name}.{property.Name}"
+                );
             }
         }
     }
@@ -187,16 +243,33 @@ public sealed class CombinedEditorTests
     public void The_pair_of_an_owner_that_is_not_an_engine_object_takes_a_row_each()
     {
         var owner = new NonEnginePairOwner();
-        IPropertyAdapter[] adapters = [PropertyAdapterFactory.CreateAdapter(owner.X, owner), PropertyAdapterFactory.CreateAdapter(owner.Y, owner)];
+        IPropertyAdapter[] adapters =
+        [
+            PropertyAdapterFactory.CreateAdapter(owner.X, owner),
+            PropertyAdapterFactory.CreateAdapter(owner.Y, owner),
+        ];
 
-        foreach (PropertyEditorRegistration registration in PropertyEditorResolver.RegistrationsOf(PropertyEditorExtension.Instance))
+        foreach (
+            PropertyEditorRegistration registration in PropertyEditorResolver.RegistrationsOf(
+                PropertyEditorExtension.Instance
+            )
+        )
         {
-            if (registration.Tier != PropertyEditorTier.Match || registration.Match!(adapters) is not { Count: > 0 } taken) continue;
+            if (
+                registration.Tier != PropertyEditorTier.Match
+                || registration.Match!(adapters) is not { Count: > 0 } taken
+            )
+                continue;
             Assert.DoesNotThrow(() => registration.CreateContext(taken)?.Dispose());
         }
 
         var contexts = new List<IPropertyEditorContext>();
-        PropertyEditorResolver.CreateContexts([.. adapters], [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, contexts.Add);
+        PropertyEditorResolver.CreateContexts(
+            [.. adapters],
+            [PropertyEditorExtension.Instance],
+            PropertyEditorSurface.Panel,
+            contexts.Add
+        );
         using var rows = new DisposableContexts([.. contexts]);
         Assert.That(rows.Contexts, Has.Length.EqualTo(2).And.All.TypeOf<NumberEditorViewModel<float>>());
     }
@@ -208,22 +281,34 @@ public sealed class CombinedEditorTests
     public void A_row_joins_only_the_properties_its_first_property_s_pair_joins()
     {
         var owner = new OverlappingPairOwner();
-        IPropertyAdapter Adapter(AnimatableProperty<float> property) => PropertyAdapterFactory.CreateAdapter(property, owner);
+        IPropertyAdapter Adapter(AnimatableProperty<float> property) =>
+            PropertyAdapterFactory.CreateAdapter(property, owner);
 
         var withoutA = new List<IPropertyEditorContext>();
-        PropertyEditorResolver.CreateContexts([Adapter(owner.B), Adapter(owner.C)], [PropertyEditorExtension.Instance],
-            PropertyEditorSurface.Panel, withoutA.Add);
+        PropertyEditorResolver.CreateContexts(
+            [Adapter(owner.B), Adapter(owner.C)],
+            [PropertyEditorExtension.Instance],
+            PropertyEditorSurface.Panel,
+            withoutA.Add
+        );
         using var rowsWithoutA = new DisposableContexts([.. withoutA]);
         Assert.That(rowsWithoutA.Contexts, Has.Length.EqualTo(2).And.All.TypeOf<NumberEditorViewModel<float>>());
 
         var all = new List<IPropertyEditorContext>();
-        PropertyEditorResolver.CreateContexts([Adapter(owner.A), Adapter(owner.B), Adapter(owner.C)],
-            [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, all.Add);
+        PropertyEditorResolver.CreateContexts(
+            [Adapter(owner.A), Adapter(owner.B), Adapter(owner.C)],
+            [PropertyEditorExtension.Instance],
+            PropertyEditorSurface.Panel,
+            all.Add
+        );
         using var rows = new DisposableContexts([.. all]);
         var row = rows.Contexts.OfType<PointRow>().Single();
         Assert.Multiple(() =>
         {
-            Assert.That(row.EditedProperties.Select(p => p.GetEngineProperty()), Is.EqualTo(new IProperty[] { owner.A, owner.B }));
+            Assert.That(
+                row.EditedProperties.Select(p => p.GetEngineProperty()),
+                Is.EqualTo(new IProperty[] { owner.A, owner.B })
+            );
             Assert.That(row.Header, Is.EqualTo("A"));
             Assert.That(rows.Contexts, Has.Length.EqualTo(2));
         });
@@ -304,7 +389,12 @@ public sealed class CombinedEditorTests
         combined.Accept(Services(history.History));
         history.History.Commit();
         int before = history.History.UndoCount;
-        var window = new Window { Width = 480, Height = 200, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 200,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
@@ -321,7 +411,10 @@ public sealed class CombinedEditorTests
             history.History.Undo();
             Assert.That(transform.X.Value, Is.EqualTo(1));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -415,7 +508,12 @@ public sealed class CombinedEditorTests
         combined.Accept(Services(scope.History.History, scope.Time));
         scope.History.History.Commit();
         int before = scope.History.History.UndoCount;
-        var window = new Window { Width = 480, Height = 200, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 200,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
@@ -439,7 +537,10 @@ public sealed class CombinedEditorTests
             Assert.That(combined.IsAtKeyFrame.Value, Is.False);
             Assert.That(scope.History.History.UndoCount, Is.EqualTo(before + 2));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -493,17 +594,27 @@ public sealed class CombinedEditorTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Keys(transform.X).Select(key => key.Value), Is.EqualTo(endsAtStart ? new object[] { 0f, 2f } : [0f, 8f, 2f]));
-            Assert.That(Keys(transform.Y).Select(key => key.Value), Is.EqualTo(endsAtStart ? new object[] { 0f, 2f } : [0f, start, 2f]));
+            Assert.That(
+                Keys(transform.X).Select(key => key.Value),
+                Is.EqualTo(endsAtStart ? new object[] { 0f, 2f } : [0f, 8f, 2f])
+            );
+            Assert.That(
+                Keys(transform.Y).Select(key => key.Value),
+                Is.EqualTo(endsAtStart ? new object[] { 0f, 2f } : [0f, start, 2f])
+            );
             Assert.That(scope.History.History.UndoCount, Is.EqualTo(endsAtStart ? 0 : 1));
             Assert.That(scope.History.History.HasPendingOperations, Is.False);
             Assert.That(IsSeparated(combined), Is.False);
         });
 
-        if (!endsAtStart) scope.History.History.Undo();
+        if (!endsAtStart)
+            scope.History.History.Undo();
         Assert.Multiple(() =>
         {
-            Assert.That(Keys(transform.X).Concat(Keys(transform.Y)).Select(key => key.Easing.Value), Is.EqualTo(easings));
+            Assert.That(
+                Keys(transform.X).Concat(Keys(transform.Y)).Select(key => key.Easing.Value),
+                Is.EqualTo(easings)
+            );
             Assert.That(IsSeparated(combined), Is.False);
             Assert.That(shown, Is.EqualTo((At(1.5), At(1.5))), "The row follows the playhead again.");
         });
@@ -515,8 +626,12 @@ public sealed class CombinedEditorTests
     public void Removing_the_only_keyframe_of_the_row_ends_the_animation_of_each_property()
     {
         var transform = new TranslateTransform(1, 2);
-        transform.X.SetKeyFrameAnimation(new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float> { Value = { Value = 5 } } } });
-        transform.Y.SetKeyFrameAnimation(new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float> { Value = { Value = 6 } } } });
+        transform.X.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float> { Value = { Value = 5 } } } }
+        );
+        transform.Y.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float> { Value = { Value = 6 } } } }
+        );
         using var scope = new AnimatedScope(transform);
         using var combined = CreateCombined(transform);
         combined.Accept(Services(scope.History.History, scope.Time));
@@ -532,8 +647,13 @@ public sealed class CombinedEditorTests
         });
 
         scope.History.History.Undo();
-        Assert.That(transform.X.GetKeyFrameAnimation()!.KeyFrames.Concat(transform.Y.GetKeyFrameAnimation()!.KeyFrames)
-            .Select(key => key.Value), Is.EqualTo(new object[] { 5f, 6f }));
+        Assert.That(
+            transform
+                .X.GetKeyFrameAnimation()!
+                .KeyFrames.Concat(transform.Y.GetKeyFrameAnimation()!.KeyFrames)
+                .Select(key => key.Value),
+            Is.EqualTo(new object[] { 5f, 6f })
+        );
         Assert.That((transform.X.Value, transform.Y.Value), Is.EqualTo((1f, 2f)));
     }
 
@@ -548,8 +668,12 @@ public sealed class CombinedEditorTests
         clock.SetupGet(value => value.CurrentTime).Returns(scope.Time);
         clock.Setup(value => value.Seek(It.IsAny<MediaTime>())).Callback<MediaTime>(time => scope.Time.Value = time);
         using var combined = CreateCombined(transform);
-        combined.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(HistoryManager), scope.History.History), (typeof(IEditorClock), clock.Object)));
+        combined.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(HistoryManager), scope.History.History),
+                (typeof(IEditorClock), clock.Object)
+            )
+        );
 
         Assert.That(combined.KeyFrameCount.Value, Is.EqualTo(2));
         combined.KeyFrameIndex.Value = 1;
@@ -562,21 +686,27 @@ public sealed class CombinedEditorTests
 
     public static IEnumerable<TestCaseData> Differences()
     {
-        yield return new TestCaseData(new Action<TranslateTransform>(t => t.X.SetKeyFrameAnimation(Animation(0, 1))))
-            .SetArgDisplayNames("One_has_keyframes");
-        yield return new TestCaseData(new Action<TranslateTransform>(t => t.Y.Expression = Expression.Create<float>("1f")))
-            .SetArgDisplayNames("One_has_an_expression");
-        yield return new TestCaseData(new Action<TranslateTransform>(t =>
-        {
-            t.X.SetKeyFrameAnimation(Animation(0, 1));
-            t.Y.SetKeyFrameAnimation(Animation(0, 2));
-        })).SetArgDisplayNames("Keyframes_at_other_times");
-        yield return new TestCaseData(new Action<TranslateTransform>(t =>
-        {
-            t.X.SetKeyFrameAnimation(Animation(0, 1));
-            t.Y.SetKeyFrameAnimation(Animation(0, 1));
-            t.Y.GetKeyFrameAnimation()!.UseGlobalClock.Value = true;
-        })).SetArgDisplayNames("Another_clock");
+        yield return new TestCaseData(
+            new Action<TranslateTransform>(t => t.X.SetKeyFrameAnimation(Animation(0, 1)))
+        ).SetArgDisplayNames("One_has_keyframes");
+        yield return new TestCaseData(
+            new Action<TranslateTransform>(t => t.Y.Expression = Expression.Create<float>("1f"))
+        ).SetArgDisplayNames("One_has_an_expression");
+        yield return new TestCaseData(
+            new Action<TranslateTransform>(t =>
+            {
+                t.X.SetKeyFrameAnimation(Animation(0, 1));
+                t.Y.SetKeyFrameAnimation(Animation(0, 2));
+            })
+        ).SetArgDisplayNames("Keyframes_at_other_times");
+        yield return new TestCaseData(
+            new Action<TranslateTransform>(t =>
+            {
+                t.X.SetKeyFrameAnimation(Animation(0, 1));
+                t.Y.SetKeyFrameAnimation(Animation(0, 1));
+                t.Y.GetKeyFrameAnimation()!.UseGlobalClock.Value = true;
+            })
+        ).SetArgDisplayNames("Another_clock");
     }
 
     [AvaloniaTest]
@@ -587,7 +717,12 @@ public sealed class CombinedEditorTests
         using PropertyEditorTestHost.HistoryScope history = new(transform);
         using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
-        var window = new Window { Width = 480, Height = 300, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 300,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
@@ -615,7 +750,10 @@ public sealed class CombinedEditorTests
             Assert.That(editor.IsEffectivelyVisible, Is.True, "The row returns once they match.");
             Assert.That(window.GetVisualDescendants().OfType<NumberEditor<float>>(), Is.Empty);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -636,7 +774,9 @@ public sealed class CombinedEditorTests
         key.KeyTime.Value = MediaTime.FromSeconds(1);
         Assert.That(IsSeparated(combined), Is.False);
 
-        transform.X.GetKeyFrameAnimation()!.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(4) } });
+        transform
+            .X.GetKeyFrameAnimation()!
+            .KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(4) } });
         Assert.That(IsSeparated(combined), Is.True, "Adding a keyframe to one differs too.");
     }
 
@@ -651,28 +791,43 @@ public sealed class CombinedEditorTests
         combined.Accept(Services(history.History));
         history.History.Commit();
         int before = history.History.UndoCount;
-        var window = new Window { Width = 480, Height = 300, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 300,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            var row = (PropertyEditorViewModel)window.GetVisualDescendants().OfType<NumberEditor<float>>().First().DataContext!;
+            var row = (PropertyEditorViewModel)
+                window.GetVisualDescendants().OfType<NumberEditor<float>>().First().DataContext!;
 
             row.RemoveAnimation();
             HeadlessTestHelpers.Render(3);
 
             Assert.That(transform.X.GetKeyFrameAnimation(), Is.Null);
             Assert.That(history.History.UndoCount, Is.EqualTo(before + 1));
-            Assert.That(window.GetVisualDescendants().OfType<Vector2Editor<float>>().Single().IsEffectivelyVisible, Is.True);
+            Assert.That(
+                window.GetVisualDescendants().OfType<Vector2Editor<float>>().Single().IsEffectivelyVisible,
+                Is.True
+            );
             Assert.That(window.GetVisualDescendants().OfType<NumberEditor<float>>(), Is.Empty);
             Assert.That(row.IsDisposed, Is.True);
 
             history.History.Undo();
             HeadlessTestHelpers.Render(3);
             Assert.That(transform.X.GetKeyFrameAnimation(), Is.Not.Null);
-            Assert.That(window.GetVisualDescendants().OfType<NumberEditor<float>>().Count(e => e.IsEffectivelyVisible), Is.EqualTo(2));
+            Assert.That(
+                window.GetVisualDescendants().OfType<NumberEditor<float>>().Count(e => e.IsEffectivelyVisible),
+                Is.EqualTo(2)
+            );
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // Typing in one field of the row carries the other field's shown result, which must not replace its own value.
@@ -815,7 +970,11 @@ public sealed class CombinedEditorTests
         using PropertyEditorTestHost.HistoryScope history = new(shape);
         using var combined = CreateCombined(shape);
         combined.Accept(Services(history.History));
-        Assert.That(combined.SetExpression("new Size(Value.Width + Value.Height, Value.Width * 2)", out string? error), Is.True, error);
+        Assert.That(
+            combined.SetExpression("new Size(Value.Width + Value.Height, Value.Width * 2)", out string? error),
+            Is.True,
+            error
+        );
 
         (float, float) shown = default;
         using IDisposable subscription = combined.EditValue.Subscribe(value => shown = value);
@@ -841,11 +1000,18 @@ public sealed class CombinedEditorTests
         using (var combined = CreateCombined(transform))
         {
             combined.Accept(Services(history.History));
-            Assert.That(combined.SetExpression("var size = 30; new Point(size, size * 2)", out string? error), Is.True, error);
+            Assert.That(
+                combined.SetExpression("var size = 30; new Point(size, size * 2)", out string? error),
+                Is.True,
+                error
+            );
         }
 
-        var copy = (TranslateTransform)CoreSerializer.DeserializeFromJsonObject(
-            CoreSerializer.SerializeToJsonObject(transform), typeof(TranslateTransform));
+        var copy = (TranslateTransform)
+            CoreSerializer.DeserializeFromJsonObject(
+                CoreSerializer.SerializeToJsonObject(transform),
+                typeof(TranslateTransform)
+            );
 
         var context = new EvaluationContext(MediaTime.Zero);
         Assert.That(copy.X.Evaluate(context), Is.EqualTo(30f));
@@ -866,7 +1032,12 @@ public sealed class CombinedEditorTests
         using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         Assert.That(combined.SetExpression("new Point(1, 2)", out string? error), Is.True, error);
-        var window = new Window { Width = 480, Height = 300, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 300,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
@@ -876,7 +1047,8 @@ public sealed class CombinedEditorTests
             Assert.That(combined.HasExpression.Value, Is.False, "The header's menu does not edit an expression.");
             Assert.That(combined.CanUnseparateComponents.Value, Is.True);
 
-            var row = (PropertyEditorViewModel)window.GetVisualDescendants().OfType<NumberEditor<float>>().First().DataContext!;
+            var row = (PropertyEditorViewModel)
+                window.GetVisualDescendants().OfType<NumberEditor<float>>().First().DataContext!;
             Assert.That(row.GetExpressionString(), Is.EqualTo("(new Point(1, 2)).X"));
             Assert.That(row.SetExpression(row.GetExpressionString()!, out error), Is.True, error);
             HeadlessTestHelpers.Render(3);
@@ -884,7 +1056,10 @@ public sealed class CombinedEditorTests
             Assert.That(transform.X.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(1f));
             Assert.That(combined.CanUnseparateComponents.Value, Is.False, "The two no longer share an expression.");
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // A script can have statements before what it returns, which a row of its own keeps.
@@ -895,10 +1070,18 @@ public sealed class CombinedEditorTests
         using PropertyEditorTestHost.HistoryScope history = new(transform);
         using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
-        Assert.That(combined.SetExpression("var size = 30; new Point(size, size * 2)", out string? error), Is.True, error);
+        Assert.That(
+            combined.SetExpression("var size = 30; new Point(size, size * 2)", out string? error),
+            Is.True,
+            error
+        );
         combined.SeparateComponents();
 
-        Assert.That(combined.Components[0].SetExpression(combined.Components[0].GetExpressionString()!, out error), Is.True, error);
+        Assert.That(
+            combined.Components[0].SetExpression(combined.Components[0].GetExpressionString()!, out error),
+            Is.True,
+            error
+        );
 
         Assert.That(transform.X.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(30f));
     }
@@ -913,7 +1096,12 @@ public sealed class CombinedEditorTests
         using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         Assert.That(combined.SetExpression("new Point(Value.X * 2, Value.Y * 2)", out string? error), Is.True, error);
-        var window = new Window { Width = 480, Height = 300, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 300,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
@@ -921,7 +1109,8 @@ public sealed class CombinedEditorTests
             combined.SeparateComponents();
             HeadlessTestHelpers.Render(3);
 
-            var row = (PropertyEditorViewModel)window.GetVisualDescendants().OfType<NumberEditor<float>>().First().DataContext!;
+            var row = (PropertyEditorViewModel)
+                window.GetVisualDescendants().OfType<NumberEditor<float>>().First().DataContext!;
             Assert.That(row.GetExpressionString(), Is.EqualTo("(new Point(Value.X * 2, Value.Y * 2)).X"));
             Assert.That(row.SetExpression(row.GetExpressionString()!, out error), Is.True, error);
             HeadlessTestHelpers.Render(3);
@@ -940,8 +1129,11 @@ public sealed class CombinedEditorTests
             transform.Y.Value = 40;
             Assert.That(transform.X.Evaluate(context), Is.EqualTo(70f));
 
-            var copy = (TranslateTransform)CoreSerializer.DeserializeFromJsonObject(
-                CoreSerializer.SerializeToJsonObject(transform), typeof(TranslateTransform));
+            var copy = (TranslateTransform)
+                CoreSerializer.DeserializeFromJsonObject(
+                    CoreSerializer.SerializeToJsonObject(transform),
+                    typeof(TranslateTransform)
+                );
             Assert.That(copy.X.Evaluate(context), Is.EqualTo(70f));
 
             // Replacing with a scalar expression using X's own float Value falls back cleanly to StringExpression<float>.
@@ -949,7 +1141,10 @@ public sealed class CombinedEditorTests
             Assert.That(transform.X.Expression, Is.TypeOf<StringExpression<float>>());
             Assert.That(transform.X.Evaluate(context), Is.EqualTo(15f));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -959,7 +1154,12 @@ public sealed class CombinedEditorTests
         using PropertyEditorTestHost.HistoryScope history = new(shape);
         using var combined = CreateCombined(shape);
         combined.Accept(Services(history.History));
-        var window = new Window { Width = 640, Height = 480, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 640,
+            Height = 480,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
@@ -969,7 +1169,8 @@ public sealed class CombinedEditorTests
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(3);
             var menu = (FAMenuFlyout)button.ContextFlyout!;
-            menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "editExpressionItem")
+            menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Name == "editExpressionItem")
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             menu.Hide();
             HeadlessTestHelpers.Render(3);
@@ -978,8 +1179,12 @@ public sealed class CombinedEditorTests
             var presenter = (ExpressionEditorFlyoutPresenter)popup.Child!;
             Assert.That(presenter.ExpressionHint, Does.Contain("new Size("));
             Assert.That(presenter.ExpressionPlaceholder, Does.StartWith("new Size("));
-            presenter.GetVisualDescendants().OfType<TextBox>().Single(text => text.Name == "ExpressionTextBox").Text = "new Size(30, 40)";
-            presenter.GetVisualDescendants().OfType<Button>().Single(accept => accept.Name == "AcceptButton")
+            presenter.GetVisualDescendants().OfType<TextBox>().Single(text => text.Name == "ExpressionTextBox").Text =
+                "new Size(30, 40)";
+            presenter
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(accept => accept.Name == "AcceptButton")
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(3);
 
@@ -1013,7 +1218,12 @@ public sealed class CombinedEditorTests
         using var scope = new AnimatedScope(transform);
         using var combined = CreateCombined(transform);
         combined.Accept(Services(scope.History.History, scope.Time));
-        var window = new Window { Width = 480, Height = 300, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 300,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
@@ -1022,7 +1232,10 @@ public sealed class CombinedEditorTests
 
             combined.SeparateComponents();
             HeadlessTestHelpers.Render(3);
-            Assert.That(MenuIcons(), Is.EqualTo(new[] { (Icon.Diamond, IconVariant.Filled), (Icon.Diamond, IconVariant.Filled) }));
+            Assert.That(
+                MenuIcons(),
+                Is.EqualTo(new[] { (Icon.Diamond, IconVariant.Filled), (Icon.Diamond, IconVariant.Filled) })
+            );
 
             combined.UnseparateComponents();
             HeadlessTestHelpers.Render(3);
@@ -1030,17 +1243,32 @@ public sealed class CombinedEditorTests
 
             transform.Y.SetKeyFrameAnimation(null);
             HeadlessTestHelpers.Render(3);
-            Assert.That(MenuIcons(), Is.EqualTo(new[] { (Icon.Diamond, IconVariant.Filled), (Icon.MoreVertical, IconVariant.Regular) }));
+            Assert.That(
+                MenuIcons(),
+                Is.EqualTo(new[] { (Icon.Diamond, IconVariant.Filled), (Icon.MoreVertical, IconVariant.Regular) })
+            );
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         (Icon, IconVariant)[] MenuIcons()
         {
-            PropertyEditorMenu[] menus = [.. window.GetVisualDescendants().OfType<PropertyEditorMenu>().Where(menu => menu.IsEffectivelyVisible)];
+            PropertyEditorMenu[] menus =
+            [
+                .. window.GetVisualDescendants().OfType<PropertyEditorMenu>().Where(menu => menu.IsEffectivelyVisible),
+            ];
             bool separated = menus.Length > 1;
             Assert.That(menus.Select(menu => ReferenceEquals(menu.DataContext, combined)), Is.All.EqualTo(!separated));
-            return [.. menus.Select(menu => menu.GetVisualDescendants().OfType<FluentIcon>().Single(icon => icon.Name == "symbolIcon"))
-                .Select(icon => (icon.Icon, icon.IconVariant))];
+            return
+            [
+                .. menus
+                    .Select(menu =>
+                        menu.GetVisualDescendants().OfType<FluentIcon>().Single(icon => icon.Name == "symbolIcon")
+                    )
+                    .Select(icon => (icon.Icon, icon.IconVariant)),
+            ];
         }
     }
 
@@ -1093,7 +1321,12 @@ public sealed class CombinedEditorTests
         using PropertyEditorTestHost.HistoryScope history = new(transform);
         using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History, element: new Element()));
-        var window = new Window { Width = 480, Height = 400, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 400,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
@@ -1112,16 +1345,30 @@ public sealed class CombinedEditorTests
                 Assert.That(Item(menu, "copyGetPropertyCodeItem").IsVisible, Is.False);
                 Assert.That(SubItem(menu, "copyPropertyPathSubItem").IsVisible, Is.True);
                 Assert.That(SubItem(menu, "copyGetPropertyCodeSubItem").IsVisible, Is.True);
-                Assert.That(menu.Items.OfType<FAMenuFlyoutSeparator>().Single(i => i.Name == "copyPropertyPathSeparator").IsVisible, Is.True);
-                Assert.That(menu.Items.OfType<FAToggleMenuFlyoutItem>().Single(i => i.Name == "uniformEditorToggle").IsVisible, Is.True);
+                Assert.That(
+                    menu.Items.OfType<FAMenuFlyoutSeparator>()
+                        .Single(i => i.Name == "copyPropertyPathSeparator")
+                        .IsVisible,
+                    Is.True
+                );
+                Assert.That(
+                    menu.Items.OfType<FAToggleMenuFlyoutItem>().Single(i => i.Name == "uniformEditorToggle").IsVisible,
+                    Is.True
+                );
             });
             Item(menu, "separateComponentsItem").RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             menu.Hide();
             HeadlessTestHelpers.Render(3);
 
             // Apart, each row has its own property's menu, which also joins the two again.
-            PropertyEditorMenu[] rows = [.. window.GetVisualDescendants().OfType<PropertyEditorMenu>().Where(item => item.IsEffectivelyVisible)];
-            Assert.That(rows.Select(row => ((PropertyEditorViewModel)row.DataContext!).Header), Is.EqualTo(new[] { "X", "Y" }));
+            PropertyEditorMenu[] rows =
+            [
+                .. window.GetVisualDescendants().OfType<PropertyEditorMenu>().Where(item => item.IsEffectivelyVisible),
+            ];
+            Assert.That(
+                rows.Select(row => ((PropertyEditorViewModel)row.DataContext!).Header),
+                Is.EqualTo(new[] { "X", "Y" })
+            );
             foreach (PropertyEditorMenu row in rows)
             {
                 FAMenuFlyout rowMenu = OpenMenu(row);
@@ -1130,7 +1377,11 @@ public sealed class CombinedEditorTests
                 {
                     Assert.That(Item(rowMenu, "separateComponentsItem").IsVisible, Is.False);
                     Assert.That(Item(rowMenu, "editAnimationItem").IsVisible, Is.True);
-                    Assert.That(Item(rowMenu, "editExpressionItem").IsVisible, Is.True, "Each row has its own expression.");
+                    Assert.That(
+                        Item(rowMenu, "editExpressionItem").IsVisible,
+                        Is.True,
+                        "Each row has its own expression."
+                    );
                     Assert.That(Item(rowMenu, "copyPropertyPathItem").IsVisible, Is.True, "Each row has its own path.");
                     Assert.That(SubItem(rowMenu, "copyPropertyPathSubItem").IsVisible, Is.False);
                     Assert.That(unseparate.IsVisible, Is.True);
@@ -1148,7 +1399,10 @@ public sealed class CombinedEditorTests
             xMenu.Hide();
             HeadlessTestHelpers.Render(3);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         static FAMenuFlyout OpenMenu(Control menu)
         {
@@ -1158,18 +1412,21 @@ public sealed class CombinedEditorTests
             return (FAMenuFlyout)button.ContextFlyout!;
         }
 
-        static FAMenuFlyoutItem Item(FAMenuFlyout menu, string name)
-            => menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == name);
+        static FAMenuFlyoutItem Item(FAMenuFlyout menu, string name) =>
+            menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == name);
     }
 
-    private static FAMenuFlyoutSubItem SubItem(FAMenuFlyout menu, string name)
-        => menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Name == name);
+    private static FAMenuFlyoutSubItem SubItem(FAMenuFlyout menu, string name) =>
+        menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Name == name);
 
     private static FAMenuFlyoutItem RowMenuItem(PropertyEditor editor, string name)
     {
         (editor.MenuContent as PropertyEditorMenu)?.EnsureMenuInitialized();
-        return ((FAMenuFlyout)((Control)editor.MenuContent!).GetVisualDescendants().OfType<Button>().First().ContextFlyout!)
-            .Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == name);
+        return (
+            (FAMenuFlyout)((Control)editor.MenuContent!).GetVisualDescendants().OfType<Button>().First().ContextFlyout!
+        )
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Single(item => item.Name == name);
     }
 
     // Apart, a width and a height show as the rows of any two properties, with nothing above them, and clicking the menu
@@ -1186,16 +1443,30 @@ public sealed class CombinedEditorTests
         history.History.Commit();
         int before = history.History.UndoCount;
         combined.SeparateComponents();
-        var window = new Window { Width = 480, Height = 600, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 600,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             NumberEditor<float>[] rows = [.. window.GetVisualDescendants().OfType<NumberEditor<float>>()];
-            Assert.That(rows.Select(row => row.Header), Is.EqualTo(new[] { GraphicsStrings.Width, GraphicsStrings.Height }));
+            Assert.That(
+                rows.Select(row => row.Header),
+                Is.EqualTo(new[] { GraphicsStrings.Width, GraphicsStrings.Height })
+            );
             Assert.That(rows.All(row => row.IsEffectivelyVisible), Is.True);
-            Assert.That(window.GetVisualDescendants().OfType<TextBlock>()
-                .Any(text => text.Text == combined.Header && text.IsEffectivelyVisible), Is.False, "Nothing names the two above them.");
+            Assert.That(
+                window
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Any(text => text.Text == combined.Header && text.IsEffectivelyVisible),
+                Is.False,
+                "Nothing names the two above them."
+            );
             Assert.That(window.GetVisualDescendants().OfType<TreeLineDecorator>().Single().IndentLevel, Is.Zero);
             var clickedRow = (PropertyEditorViewModel)rows[clicked].DataContext!;
 
@@ -1210,12 +1481,18 @@ public sealed class CombinedEditorTests
 
             Assert.That(menu.IsOpen, Is.False);
             Assert.That(IsSeparated(combined), Is.False);
-            Assert.That(window.GetVisualDescendants().OfType<Vector2Editor<float>>().Single().IsEffectivelyVisible, Is.True);
+            Assert.That(
+                window.GetVisualDescendants().OfType<Vector2Editor<float>>().Single().IsEffectivelyVisible,
+                Is.True
+            );
             Assert.That(window.GetVisualDescendants().OfType<NumberEditor<float>>(), Is.Empty);
             Assert.That(clickedRow.IsDisposed, Is.True);
             Assert.That(history.History.UndoCount, Is.EqualTo(before), "Only the view changes.");
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -1225,7 +1502,12 @@ public sealed class CombinedEditorTests
         using PropertyEditorTestHost.HistoryScope history = new(transform);
         using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
-        var window = new Window { Width = 480, Height = 400, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 400,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
@@ -1233,7 +1515,10 @@ public sealed class CombinedEditorTests
             var editor = window.GetVisualDescendants().OfType<Vector2Editor<float>>().Single();
             Button button = ((Control)editor.MenuContent!).GetVisualDescendants().OfType<Button>().First();
             Assert.That(await Copied("copyPropertyPathSubItem", 1), Is.EqualTo($"{{{transform.Id.Value}}}.ScaleY"));
-            Assert.That(await Copied("copyGetPropertyCodeSubItem", 0), Is.EqualTo($"GetProperty<float>(\"{{{transform.Id.Value}}}.ScaleX\")"));
+            Assert.That(
+                await Copied("copyGetPropertyCodeSubItem", 0),
+                Is.EqualTo($"GetProperty<float>(\"{{{transform.Id.Value}}}.ScaleX\")")
+            );
 
             async Task<string?> Copied(string subItemName, int index)
             {
@@ -1242,8 +1527,10 @@ public sealed class CombinedEditorTests
                 var menu = (FAMenuFlyout)button.ContextFlyout!;
                 FAMenuFlyoutSubItem subItem = SubItem(menu, subItemName);
                 FAMenuFlyoutItem[] items = [.. subItem.Items.Cast<FAMenuFlyoutItem>()];
-                Assert.That(items.Select(item => item.Text),
-                    Is.EqualTo(new[] { GraphicsStrings.ScaleTransform_ScaleX, GraphicsStrings.ScaleTransform_ScaleY }));
+                Assert.That(
+                    items.Select(item => item.Text),
+                    Is.EqualTo(new[] { GraphicsStrings.ScaleTransform_ScaleX, GraphicsStrings.ScaleTransform_ScaleY })
+                );
 
                 // A submenu opens a moment after the pointer reaches it.
                 TopLevel top = TopLevel.GetTopLevel(subItem)!;
@@ -1257,7 +1544,10 @@ public sealed class CombinedEditorTests
                 return await window.Clipboard!.TryGetTextAsync();
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -1274,7 +1564,12 @@ public sealed class CombinedEditorTests
         var combined = tab.Items[0].Properties.OfType<SizeRow>().First();
         TimelineTabViewModel timeline = editor.FindToolTab<TimelineTabViewModel>()!;
         var menu = new PropertyEditorMenu { DataContext = combined };
-        var window = new Window { Width = 320, Height = 240, Content = menu };
+        var window = new Window
+        {
+            Width = 320,
+            Height = 240,
+            Content = menu,
+        };
         try
         {
             window.Show();
@@ -1283,7 +1578,9 @@ public sealed class CombinedEditorTests
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(3);
             var flyout = (FAMenuFlyout)button.ContextFlyout!;
-            flyout.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "editInlineAnimationItem")
+            flyout
+                .Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Name == "editInlineAnimationItem")
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             flyout.Hide();
             HeadlessTestHelpers.Render(3);
@@ -1294,7 +1591,10 @@ public sealed class CombinedEditorTests
             Assert.That(inline.Header, Is.EqualTo(Strings.Size));
             Assert.That(inline.Property.Animation, Is.SameAs(combined.GetAnimation()));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -1324,37 +1624,73 @@ public sealed class CombinedEditorTests
         var host = new Mock<IPropertyEditorControlHost>();
         var childHost = new Mock<IPropertyEditorControlHost>();
         host.Setup(value => value.CreateChildHost(It.IsAny<IPropertyAdapter>())).Returns(childHost.Object);
-        childHost.Setup(value => value.WrapEditor(It.IsAny<IPropertyEditorContext>(), It.IsAny<Control>()))
+        childHost
+            .Setup(value => value.WrapEditor(It.IsAny<IPropertyEditorContext>(), It.IsAny<Control>()))
             .Returns<IPropertyEditorContext, Control>((_, editor) => new Border { Child = editor });
-        combined.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(HistoryManager), history.History), (typeof(IPropertyEditorControlHost), host.Object)));
+        combined.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(HistoryManager), history.History),
+                (typeof(IPropertyEditorControlHost), host.Object)
+            )
+        );
 
-        Assert.That(combined.GetService(typeof(IPropertyEditorControlHost)), Is.SameAs(host.Object),
-            "The hosts of the properties follow from the object that holds them.");
+        Assert.That(
+            combined.GetService(typeof(IPropertyEditorControlHost)),
+            Is.SameAs(host.Object),
+            "The hosts of the properties follow from the object that holds them."
+        );
         Assert.That(IsSeparated(combined), Is.True);
-        var window = new Window { Width = 480, Height = 300, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 300,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
 
-            Assert.That(window.GetVisualDescendants().OfType<Vector2Editor<float>>().Single().IsEffectivelyVisible, Is.False);
-            Assert.That(window.GetVisualDescendants().OfType<NumberEditor<float>>().Select(row => row.Header),
-                Is.EqualTo(new[] { "X", "Y" }));
-            Assert.That(window.GetVisualDescendants().OfType<Border>()
-                .Count(border => border.Child is PropertyLinkRow { Editor: NumberEditor<float> }), Is.EqualTo(2));
-            Assert.That(window.GetVisualDescendants().OfType<TextBlock>()
-                .Any(text => text.Text == combined.Header && text.IsEffectivelyVisible), Is.False);
+            Assert.That(
+                window.GetVisualDescendants().OfType<Vector2Editor<float>>().Single().IsEffectivelyVisible,
+                Is.False
+            );
+            Assert.That(
+                window.GetVisualDescendants().OfType<NumberEditor<float>>().Select(row => row.Header),
+                Is.EqualTo(new[] { "X", "Y" })
+            );
+            Assert.That(
+                window
+                    .GetVisualDescendants()
+                    .OfType<Border>()
+                    .Count(border => border.Child is PropertyLinkRow { Editor: NumberEditor<float> }),
+                Is.EqualTo(2)
+            );
+            Assert.That(
+                window
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Any(text => text.Text == combined.Header && text.IsEffectivelyVisible),
+                Is.False
+            );
             Assert.That(window.GetVisualDescendants().OfType<TreeLineDecorator>().Single().IndentLevel, Is.Zero);
-            Assert.That(window.GetVisualDescendants().OfType<NumberEditor<float>>()
-                    .Select(row => RowMenuItem(row, "unseparateComponentsItem").IsVisible), Is.All.False,
-                "A row with a port of its own cannot join the other.");
+            Assert.That(
+                window
+                    .GetVisualDescendants()
+                    .OfType<NumberEditor<float>>()
+                    .Select(row => RowMenuItem(row, "unseparateComponentsItem").IsVisible),
+                Is.All.False,
+                "A row with a port of its own cannot join the other."
+            );
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
-    private static (float, float, float) Rotation(Rotation3DTransform transform)
-        => (transform.RotationX.Value, transform.RotationY.Value, transform.RotationZ.Value);
+    private static (float, float, float) Rotation(Rotation3DTransform transform) =>
+        (transform.RotationX.Value, transform.RotationY.Value, transform.RotationZ.Value);
 
     // Three properties take one row, with a box for each that names the axis of its property.
     [AvaloniaTest]
@@ -1362,9 +1698,14 @@ public sealed class CombinedEditorTests
     {
         using var contexts = new DisposableContexts(CreateContexts(new Rotation3DTransform()));
         PropertyEditorViewModel[] rows = [.. contexts.Contexts.Cast<PropertyEditorViewModel>()];
-        Assert.That(rows.Select(row => string.Join(" ", row.EditedProperties.Select(p => p.GetEngineProperty()!.Name))),
-            Is.EqualTo(new[] { "RotationX RotationY RotationZ", "CenterX CenterY CenterZ", "Depth" }));
-        Assert.That(rows.Take(2).Select(row => row.Header), Is.EqualTo(new[] { GraphicsStrings.Rotation, GraphicsStrings.Center }));
+        Assert.That(
+            rows.Select(row => string.Join(" ", row.EditedProperties.Select(p => p.GetEngineProperty()!.Name))),
+            Is.EqualTo(new[] { "RotationX RotationY RotationZ", "CenterX CenterY CenterZ", "Depth" })
+        );
+        Assert.That(
+            rows.Take(2).Select(row => row.Header),
+            Is.EqualTo(new[] { GraphicsStrings.Rotation, GraphicsStrings.Center })
+        );
 
         var transform = new Rotation3DTransform(10, 20, 30, 0, 0, 0);
         using PropertyEditorTestHost.HistoryScope history = new(transform);
@@ -1374,8 +1715,14 @@ public sealed class CombinedEditorTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(new[] { editor.FirstHeader, editor.SecondHeader, editor.ThirdHeader }, Is.EqualTo(new[] { "X", "Y", "Z" }));
-            Assert.That(new[] { editor.FirstValue, editor.SecondValue, editor.ThirdValue }, Is.EqualTo(new[] { 10f, 20f, 30f }));
+            Assert.That(
+                new[] { editor.FirstHeader, editor.SecondHeader, editor.ThirdHeader },
+                Is.EqualTo(new[] { "X", "Y", "Z" })
+            );
+            Assert.That(
+                new[] { editor.FirstValue, editor.SecondValue, editor.ThirdValue },
+                Is.EqualTo(new[] { 10f, 20f, 30f })
+            );
         });
 
         transform.RotationZ.Value = 75;
@@ -1392,7 +1739,10 @@ public sealed class CombinedEditorTests
         history.History.Commit();
         int before = history.History.UndoCount;
 
-        Assert.That(combined.PreviewEdit((10, 20, 30), new ValueEditRequest { Relative = true }), Is.EqualTo((10f, 20f, 30f)));
+        Assert.That(
+            combined.PreviewEdit((10, 20, 30), new ValueEditRequest { Relative = true }),
+            Is.EqualTo((10f, 20f, 30f))
+        );
         combined.ConfirmEdit((1, 2, 3), (10, 20, 30));
 
         Assert.That(Rotation(transform), Is.EqualTo((10f, 20f, 30f)));
@@ -1415,7 +1765,10 @@ public sealed class CombinedEditorTests
         combined.PrepareToEditAnimation();
         Assert.Multiple(() =>
         {
-            Assert.That(properties.Select(p => p.GetKeyFrameAnimation()!.KeyFrames.Single().Value), Is.EqualTo(new[] { 1f, 2f, 3f }));
+            Assert.That(
+                properties.Select(p => p.GetKeyFrameAnimation()!.KeyFrames.Single().Value),
+                Is.EqualTo(new[] { 1f, 2f, 3f })
+            );
             Assert.That(scope.History.History.UndoCount, Is.EqualTo(before + 1));
             Assert.That(IsSeparated(combined), Is.False, "The row stays: each has one keyframe at the same time.");
         });
@@ -1445,7 +1798,12 @@ public sealed class CombinedEditorTests
         using PropertyEditorTestHost.HistoryScope history = new(transform);
         using Vector3Row combined = CreateCombined<Vector3Row>(transform);
         combined.Accept(Services(history.History));
-        var window = new Window { Width = 480, Height = 400, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 400,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
@@ -1460,11 +1818,17 @@ public sealed class CombinedEditorTests
             Assert.Multiple(() =>
             {
                 Assert.That(editor.IsEffectivelyVisible, Is.False);
-                Assert.That(rows.Select(row => row.Header), Is.EqualTo(new[]
-                {
-                    GraphicsStrings.Rotation3DTransform_RotationX, GraphicsStrings.Rotation3DTransform_RotationY,
-                    GraphicsStrings.Rotation3DTransform_RotationZ
-                }));
+                Assert.That(
+                    rows.Select(row => row.Header),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            GraphicsStrings.Rotation3DTransform_RotationX,
+                            GraphicsStrings.Rotation3DTransform_RotationY,
+                            GraphicsStrings.Rotation3DTransform_RotationZ,
+                        }
+                    )
+                );
                 Assert.That(rows.All(row => row.IsEffectivelyVisible && row.MenuContent != null), Is.True);
                 Assert.That(combined.CanUnseparateComponents.Value, Is.False);
             });
@@ -1476,7 +1840,10 @@ public sealed class CombinedEditorTests
             Assert.That(editor.IsEffectivelyVisible, Is.True, "The row returns once the three match.");
             Assert.That(window.GetVisualDescendants().OfType<NumberEditor<float>>(), Is.Empty);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // The last of the three rows joins them as the first does.
@@ -1488,15 +1855,26 @@ public sealed class CombinedEditorTests
         using Vector3Row combined = CreateCombined<Vector3Row>(transform);
         combined.Accept(Services(history.History));
         combined.SeparateComponents();
-        var window = new Window { Width = 480, Height = 600, Content = CreateControl(combined) };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 600,
+            Content = CreateControl(combined),
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             NumberEditor<float>[] rows = [.. window.GetVisualDescendants().OfType<NumberEditor<float>>()];
             Assert.That(rows, Has.Length.EqualTo(3));
-            Assert.That(window.GetVisualDescendants().OfType<TextBlock>()
-                .Any(text => text.Text == combined.Header && text.IsEffectivelyVisible), Is.False, "Nothing names the three above them.");
+            Assert.That(
+                window
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Any(text => text.Text == combined.Header && text.IsEffectivelyVisible),
+                Is.False,
+                "Nothing names the three above them."
+            );
 
             Button button = ((Control)rows[2].MenuContent!).GetVisualDescendants().OfType<Button>().First();
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -1507,10 +1885,16 @@ public sealed class CombinedEditorTests
             HeadlessTestHelpers.Click(unseparate, move: true, ticks: 3);
 
             Assert.That(IsSeparated(combined), Is.False);
-            Assert.That(window.GetVisualDescendants().OfType<Vector3Editor<float>>().Single().IsEffectivelyVisible, Is.True);
+            Assert.That(
+                window.GetVisualDescendants().OfType<Vector3Editor<float>>().Single().IsEffectivelyVisible,
+                Is.True
+            );
             Assert.That(window.GetVisualDescendants().OfType<NumberEditor<float>>(), Is.Empty);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -1524,7 +1908,11 @@ public sealed class CombinedEditorTests
         int before = history.History.UndoCount;
         const string source = "new System.Numerics.Vector3((float)Time + 10, 20, 30)";
 
-        Assert.That(combined.SetExpression("new Point(1, 2)", out string? problem), Is.False, "A point is not a vector.");
+        Assert.That(
+            combined.SetExpression("new Point(1, 2)", out string? problem),
+            Is.False,
+            "A point is not a vector."
+        );
         Assert.That(problem, Is.Not.Empty);
         Assert.That(combined.SetExpression(source, out string? error), Is.True, error);
 
@@ -1539,7 +1927,11 @@ public sealed class CombinedEditorTests
             Assert.That(combined.GetExpressionString(), Is.EqualTo(source));
         });
 
-        Assert.That(combined.SetExpression(combined.ExpressionExample!, out error), Is.True, $"The example works: {error}");
+        Assert.That(
+            combined.SetExpression(combined.ExpressionExample!, out error),
+            Is.True,
+            $"The example works: {error}"
+        );
     }
 
     private sealed class AnimatedScope : IDisposable

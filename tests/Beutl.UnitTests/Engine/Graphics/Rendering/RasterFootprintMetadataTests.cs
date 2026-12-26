@@ -31,7 +31,8 @@ public sealed class RasterFootprintMetadataTests
             deviceBounds,
             rasterBounds,
             inputImage,
-            createSnapshot: null);
+            createSnapshot: null
+        );
 
         using var target = new CpuRenderTarget(deviceBounds.Width, deviceBounds.Height);
         target.Value.Canvas.Clear(SKColors.Transparent);
@@ -41,7 +42,8 @@ public sealed class RasterFootprintMetadataTests
             bounds,
             deviceBounds,
             () => new ImmediateCanvas(target, RenderIntent.Preview, density, logicalSize: rasterBounds.Size),
-            CallbackCanvasCapability.Draw);
+            CallbackCanvasCapability.Draw
+        );
 
         canvas.Use(input.Draw);
         using Bitmap rendered = target.Snapshot();
@@ -54,7 +56,8 @@ public sealed class RasterFootprintMetadataTests
             Assert.That(input.Placement.LogicalOrigin, Is.EqualTo(rasterBounds.Position));
             Assert.That(
                 MeasureAlphaBounds(rendered),
-                Is.EqualTo(new PixelRect(0, 0, deviceBounds.Width, deviceBounds.Height)));
+                Is.EqualTo(new PixelRect(0, 0, deviceBounds.Width, deviceBounds.Height))
+            );
         });
 
         token.Complete();
@@ -66,11 +69,7 @@ public sealed class RasterFootprintMetadataTests
         const float density = 2;
         var logicalBounds = new Rect(10.25f, 20.25f, 8, 6);
         PixelRect canonical = PixelRect.FromRect(logicalBounds, density);
-        var deviceBounds = new PixelRect(
-            canonical.X - 1,
-            canonical.Y - 1,
-            canonical.Width + 2,
-            canonical.Height + 2);
+        var deviceBounds = new PixelRect(canonical.X - 1, canonical.Y - 1, canonical.Width + 2, canonical.Height + 2);
         Rect rasterBounds = deviceBounds.ToRect(density);
         var token = new RenderExecutionSessionToken();
         using RenderTarget target = RenderTarget.CreateNull(deviceBounds.Width, deviceBounds.Height);
@@ -80,7 +79,8 @@ public sealed class RasterFootprintMetadataTests
             logicalBounds,
             deviceBounds,
             () => new ImmediateCanvas(target, RenderIntent.Preview, density, logicalSize: rasterBounds.Size),
-            CallbackCanvasCapability.Draw);
+            CallbackCanvasCapability.Draw
+        );
 
         facade.Use(canvas =>
         {
@@ -114,7 +114,8 @@ public sealed class RasterFootprintMetadataTests
             inputDeviceBounds,
             inputDeviceBounds.ToRect(1),
             inputImage,
-            createSnapshot: null);
+            createSnapshot: null
+        );
         using var target = new CpuRenderTarget(64, 48);
         target.Value.Canvas.Clear(SKColors.Transparent);
         PixelRect callbackDeviceBounds = PixelRect.FromRect(callbackBounds, 1);
@@ -125,7 +126,8 @@ public sealed class RasterFootprintMetadataTests
             callbackDeviceBounds,
             () => new ImmediateCanvas(target, RenderIntent.Preview, logicalSize: new Size(64, 48)),
             CallbackCanvasCapability.TargetCommandRegion,
-            mapLogicalOrigin: false);
+            mapLogicalOrigin: false
+        );
 
         facade.Use(canvas => input.DrawDeviceSpace(canvas, new Point(14, 15)));
         using Bitmap rendered = target.Snapshot();
@@ -148,14 +150,18 @@ public sealed class RasterFootprintMetadataTests
                 token,
                 callbackBounds,
                 destination,
-                CallbackCanvasCapability.TargetCommandRegion);
+                CallbackCanvasCapability.TargetCommandRegion
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(facade.Placement.DeviceGridOffset, Is.EqualTo(expectedOffset));
                 Assert.That(
                     facade.Placement.RasterBounds,
-                    Is.EqualTo(facade.Placement.DeviceBounds.ToRect(facade.Placement.Scale.Value).Translate(-expectedOffset)));
+                    Is.EqualTo(
+                        facade.Placement.DeviceBounds.ToRect(facade.Placement.Scale.Value).Translate(-expectedOffset)
+                    )
+                );
                 Assert.That(facade.Placement.RasterBounds.Contains(callbackBounds), Is.True);
             });
         }
@@ -166,11 +172,7 @@ public sealed class RasterFootprintMetadataTests
     [Test]
     public void TargetAttachedCallback_AcceptsRoundingNoiseAcrossLargeDeviceTranslation()
     {
-        var callbackBounds = new Rect(
-            -0.025896728f,
-            -3.2809492E-06f,
-            150.05179f,
-            110);
+        var callbackBounds = new Rect(-0.025896728f, -3.2809492E-06f, 150.05179f, 110);
         var translation = new Vector(49.97410583f, 70);
         var token = new RenderExecutionSessionToken();
         using RenderTarget target = RenderTarget.CreateNull(256, 192);
@@ -181,7 +183,8 @@ public sealed class RasterFootprintMetadataTests
                 token,
                 callbackBounds,
                 destination,
-                CallbackCanvasCapability.TargetScope);
+                CallbackCanvasCapability.TargetScope
+            );
 
             Assert.Multiple(() =>
             {
@@ -207,15 +210,18 @@ public sealed class RasterFootprintMetadataTests
         try
         {
             Assert.That(
-                () => new RenderCallbackCanvas(
-                    token,
-                    density,
-                    logicalBounds,
-                    deviceBounds,
-                    static () => throw new InvalidOperationException("The constructor must not open a canvas."),
-                    CallbackCanvasCapability.Draw,
-                    rasterBounds: rasterBounds),
-                Throws.Nothing);
+                () =>
+                    new RenderCallbackCanvas(
+                        token,
+                        density,
+                        logicalBounds,
+                        deviceBounds,
+                        static () => throw new InvalidOperationException("The constructor must not open a canvas."),
+                        CallbackCanvasCapability.Draw,
+                        rasterBounds: rasterBounds
+                    ),
+                Throws.Nothing
+            );
         }
         finally
         {
@@ -230,13 +236,12 @@ public sealed class RasterFootprintMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                DeviceBoundsValidation.MatchesExtent(deviceExtent, density: 1, deviceExtent),
-                Is.True);
+            Assert.That(DeviceBoundsValidation.MatchesExtent(deviceExtent, density: 1, deviceExtent), Is.True);
             Assert.That(
                 DeviceBoundsValidation.MatchesExtent(deviceExtent + 1, density: 1, deviceExtent),
                 Is.False,
-                "An off-by-one backing extent must not be accepted when float ULPs exceed one pixel.");
+                "An off-by-one backing extent must not be accepted when float ULPs exceed one pixel."
+            );
         });
     }
 
@@ -247,24 +252,23 @@ public sealed class RasterFootprintMetadataTests
         var logicalBounds = new Rect(0, 0, 1920, 1080);
         PixelRect canonical = PixelRect.FromRect(logicalBounds, density);
         Rect rasterBounds = canonical.ToRect(density);
-        var mismatched = new PixelRect(
-            canonical.X,
-            canonical.Y,
-            canonical.Width + 1,
-            canonical.Height);
+        var mismatched = new PixelRect(canonical.X, canonical.Y, canonical.Width + 1, canonical.Height);
         var token = new RenderExecutionSessionToken();
         try
         {
             Assert.That(
-                () => new RenderCallbackCanvas(
-                    token,
-                    density,
-                    logicalBounds,
-                    mismatched,
-                    static () => throw new InvalidOperationException("The constructor must not open a canvas."),
-                    CallbackCanvasCapability.Draw,
-                    rasterBounds: rasterBounds),
-                Throws.ArgumentException.With.Message.Contains("backing size"));
+                () =>
+                    new RenderCallbackCanvas(
+                        token,
+                        density,
+                        logicalBounds,
+                        mismatched,
+                        static () => throw new InvalidOperationException("The constructor must not open a canvas."),
+                        CallbackCanvasCapability.Draw,
+                        rasterBounds: rasterBounds
+                    ),
+                Throws.ArgumentException.With.Message.Contains("backing size")
+            );
         }
         finally
         {
@@ -281,20 +285,25 @@ public sealed class RasterFootprintMetadataTests
         root.AddChild(new RectangleRenderNode(logicalBounds, Brushes.Resource.White, pen: null));
         using var target = new CpuRenderTarget(
             (int)Math.Ceiling(logicalBounds.Width * density),
-            (int)Math.Ceiling(logicalBounds.Height * density));
+            (int)Math.Ceiling(logicalBounds.Height * density)
+        );
         using var destination = new ImmediateCanvas(
             target,
             RenderIntent.Preview,
             density,
-            logicalSize: logicalBounds.Size);
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = logicalBounds,
-            OutputScale = density,
-            MaxWorkingScale = density,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+            logicalSize: logicalBounds.Size
+        );
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = logicalBounds,
+                OutputScale = density,
+                MaxWorkingScale = density,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
         Assert.That(() => renderer.Render(destination), Throws.Nothing);
     }
@@ -319,7 +328,8 @@ public sealed class RasterFootprintMetadataTests
                     token,
                     callbackBounds,
                     destination,
-                    CallbackCanvasCapability.TargetScope);
+                    CallbackCanvasCapability.TargetScope
+                );
                 expectedBounds = RenderScaleUtilities.AddRasterApron(facade.Placement.DeviceBounds);
                 using var paint = new SKPaint { Color = SKColors.White };
                 var session = new TargetScopeSession(
@@ -328,7 +338,8 @@ public sealed class RasterFootprintMetadataTests
                     RenderRequestPurpose.Frame,
                     facade,
                     [],
-                    canvas => canvas.Canvas.DrawRect(SKRect.Create(32, 16), paint));
+                    canvas => canvas.Canvas.DrawRect(SKRect.Create(32, 16), paint)
+                );
 
                 facade.Use(_ => session.ReplayInput());
                 session.ValidateCompletion();
@@ -347,15 +358,9 @@ public sealed class RasterFootprintMetadataTests
         const float density = 2;
         var bounds = new Rect(10.25f, 20.25f, 8, 6);
         PixelRect canonical = PixelRect.FromRect(bounds, density);
-        var deviceBounds = new PixelRect(
-            canonical.Position,
-            new PixelSize(canonical.Width + 1, canonical.Height + 2));
+        var deviceBounds = new PixelRect(canonical.Position, new PixelSize(canonical.Width + 1, canonical.Height + 2));
         using RenderTarget target = RenderTarget.CreateNull(deviceBounds.Width, deviceBounds.Height);
-        var value = new RenderNodeCachedValue(
-            target,
-            bounds,
-            EffectiveScale.At(density),
-            deviceBounds);
+        var value = new RenderNodeCachedValue(target, bounds, EffectiveScale.At(density), deviceBounds);
 
         Assert.Multiple(() =>
         {
@@ -371,16 +376,13 @@ public sealed class RasterFootprintMetadataTests
         const float density = 2;
         var bounds = new Rect(10.25f, 20.25f, 8, 6);
         PixelRect canonical = PixelRect.FromRect(bounds, density);
-        var shifted = new PixelRect(
-            canonical.X + 1,
-            canonical.Y,
-            canonical.Width,
-            canonical.Height);
+        var shifted = new PixelRect(canonical.X + 1, canonical.Y, canonical.Width, canonical.Height);
         using RenderTarget target = RenderTarget.CreateNull(shifted.Width, shifted.Height);
 
         Assert.That(
             () => new RenderNodeCachedValue(target, bounds, EffectiveScale.At(density), shifted),
-            Throws.ArgumentException.With.Property("ParamName").EqualTo("deviceBounds"));
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("deviceBounds")
+        );
     }
 
     [Test]
@@ -396,7 +398,8 @@ public sealed class RasterFootprintMetadataTests
             bounds,
             EffectiveScale.At(density),
             deviceBounds,
-            deviceGridOffset);
+            deviceGridOffset
+        );
         Rect initialRasterBounds = deviceBounds.ToRect(density).Translate(-deviceGridOffset);
         var translation = new Vector(3.25f, -1.5f);
 
@@ -433,9 +436,7 @@ public sealed class RasterFootprintMetadataTests
         {
             Assert.That(actual, Is.EqualTo(PixelRect.FromRect(bounds, density)));
             Assert.That(actual.Size, Is.EqualTo(new PixelSize(17, 13)));
-            Assert.That(
-                CustomFilterEffectContext.DeviceBufferSize(bounds, density),
-                Is.EqualTo((16, 12)));
+            Assert.That(CustomFilterEffectContext.DeviceBufferSize(bounds, density), Is.EqualTo((16, 12)));
         });
     }
 
@@ -444,35 +445,24 @@ public sealed class RasterFootprintMetadataTests
     {
         var sourceBounds = new Rect(0, 0, 1, 1);
         var gridOffset = new Vector(0.5f, 0);
-        PixelRect sourceDeviceBounds = PixelRect.FromRect(
-            sourceBounds.Translate(gridOffset),
-            1);
-        using RenderTarget backing = RenderTarget.CreateNull(
-            sourceDeviceBounds.Width,
-            sourceDeviceBounds.Height);
+        PixelRect sourceDeviceBounds = PixelRect.FromRect(sourceBounds.Translate(gridOffset), 1);
+        using RenderTarget backing = RenderTarget.CreateNull(sourceDeviceBounds.Width, sourceDeviceBounds.Height);
         using var source = new EffectTarget(
             backing,
             sourceBounds,
             EffectiveScale.At(1),
             sourceDeviceBounds,
-            gridOffset);
+            gridOffset
+        );
         using var targets = new EffectTargets { source.Clone() };
         var context = new CustomFilterEffectContext(
             targets,
-            new(RenderIntent.Preview, RenderRequestPurpose.Frame)
-            {
-                Budget = BufferDimensionBudget.EngineCeiling,
-            });
-        var requestedBounds = new Rect(
-            0,
-            0,
-            BufferDimensionBudget.EngineCeiling.MaxDimension,
-            1);
+            new(RenderIntent.Preview, RenderRequestPurpose.Frame) { Budget = BufferDimensionBudget.EngineCeiling }
+        );
+        var requestedBounds = new Rect(0, 0, BufferDimensionBudget.EngineCeiling.MaxDimension, 1);
 
         float density = context.ResolveTargetDensity(requestedBounds);
-        (int width, int height) = CustomFilterEffectContext.DeviceBufferSize(
-            requestedBounds,
-            density);
+        (int width, int height) = CustomFilterEffectContext.DeviceBufferSize(requestedBounds, density);
 
         Assert.Multiple(() =>
         {
@@ -491,34 +481,18 @@ public sealed class RasterFootprintMetadataTests
         var ambientOffset = new Vector(0.5f, 0.5f);
         PixelRect firstDeviceBounds = PixelRect.FromRect(bounds.Translate(firstOffset), 1);
         PixelRect secondDeviceBounds = PixelRect.FromRect(bounds.Translate(secondOffset), 1);
-        using RenderTarget firstBacking = RenderTarget.CreateNull(
-            firstDeviceBounds.Width,
-            firstDeviceBounds.Height);
-        using RenderTarget secondBacking = RenderTarget.CreateNull(
-            secondDeviceBounds.Width,
-            secondDeviceBounds.Height);
+        using RenderTarget firstBacking = RenderTarget.CreateNull(firstDeviceBounds.Width, firstDeviceBounds.Height);
+        using RenderTarget secondBacking = RenderTarget.CreateNull(secondDeviceBounds.Width, secondDeviceBounds.Height);
         using var targets = new EffectTargets
         {
-            new EffectTarget(
-                firstBacking,
-                bounds,
-                EffectiveScale.At(1),
-                firstDeviceBounds,
-                firstOffset),
-            new EffectTarget(
-                secondBacking,
-                bounds,
-                EffectiveScale.At(1),
-                secondDeviceBounds,
-                secondOffset),
+            new EffectTarget(firstBacking, bounds, EffectiveScale.At(1), firstDeviceBounds, firstOffset),
+            new EffectTarget(secondBacking, bounds, EffectiveScale.At(1), secondDeviceBounds, secondOffset),
         };
 
         var context = new CustomFilterEffectContext(
             targets,
-            new(RenderIntent.Preview, RenderRequestPurpose.Frame)
-            {
-                DeviceGridOffset = ambientOffset,
-            });
+            new(RenderIntent.Preview, RenderRequestPurpose.Frame) { DeviceGridOffset = ambientOffset }
+        );
 
         Assert.Multiple(() =>
         {
@@ -534,26 +508,13 @@ public sealed class RasterFootprintMetadataTests
         var bounds = new Rect(10, 12, 8, 6);
         var gridOffset = new Vector(0.25f, 0.75f);
         PixelRect deviceBounds = PixelRect.FromRect(bounds.Translate(gridOffset), 1);
-        using RenderTarget sourceBacking = RenderTarget.CreateNull(
-            deviceBounds.Width,
-            deviceBounds.Height);
-        using var source = new EffectTarget(
-            sourceBacking,
-            bounds,
-            EffectiveScale.At(1),
-            deviceBounds,
-            gridOffset);
+        using RenderTarget sourceBacking = RenderTarget.CreateNull(deviceBounds.Width, deviceBounds.Height);
+        using var source = new EffectTarget(sourceBacking, bounds, EffectiveScale.At(1), deviceBounds, gridOffset);
         using var targets = new EffectTargets { source.Clone() };
-        var context = new CustomFilterEffectContext(
-            targets,
-            new(RenderIntent.Preview, RenderRequestPurpose.Frame));
-        using RenderTarget replacementBacking = RenderTarget.CreateNull(
-            deviceBounds.Width,
-            deviceBounds.Height);
+        var context = new CustomFilterEffectContext(targets, new(RenderIntent.Preview, RenderRequestPurpose.Frame));
+        using RenderTarget replacementBacking = RenderTarget.CreateNull(deviceBounds.Width, deviceBounds.Height);
 
-        using EffectTarget replacement = context.CreateReplacement(
-            source,
-            replacementBacking);
+        using EffectTarget replacement = context.CreateReplacement(source, replacementBacking);
 
         Assert.Multiple(() =>
         {
@@ -576,20 +537,10 @@ public sealed class RasterFootprintMetadataTests
                 ?? throw new AssertionException("Vulkan did not create the mapped-input source target.");
             using RenderTarget destinationBacking = RenderTarget.Create(deviceBounds.Width, deviceBounds.Height)
                 ?? throw new AssertionException("Vulkan did not create the mapped-input destination target.");
-            using var source = new EffectTarget(
-                sourceBacking,
-                bounds,
-                EffectiveScale.At(1),
-                deviceBounds);
-            using var destination = new EffectTarget(
-                destinationBacking,
-                bounds,
-                EffectiveScale.At(1),
-                deviceBounds);
+            using var source = new EffectTarget(sourceBacking, bounds, EffectiveScale.At(1), deviceBounds);
+            using var destination = new EffectTarget(destinationBacking, bounds, EffectiveScale.At(1), deviceBounds);
             using var targets = new EffectTargets { source.Clone() };
-            var context = new CustomFilterEffectContext(
-                targets,
-                new(RenderIntent.Preview, RenderRequestPurpose.Frame));
+            var context = new CustomFilterEffectContext(targets, new(RenderIntent.Preview, RenderRequestPurpose.Frame));
             int[] callbackEntries = [0];
 
             bool rendered = context.UseMappedInputShader(
@@ -603,7 +554,8 @@ public sealed class RasterFootprintMetadataTests
                     Assert.That(remapped, Is.Not.Null);
                 },
                 SKShaderTileMode.Repeat,
-                SKShaderTileMode.Mirror);
+                SKShaderTileMode.Mirror
+            );
 
             Assert.Multiple(() =>
             {
@@ -613,18 +565,18 @@ public sealed class RasterFootprintMetadataTests
 
             Assert.Multiple(() =>
             {
-                Assert.Throws<ArgumentOutOfRangeException>(() => context.UseMappedInputShader(
-                    source,
-                    destination,
-                    0,
-                    static (_, _) => { },
-                    (SKShaderTileMode)(-1)));
-                Assert.Throws<ArgumentOutOfRangeException>(() => context.UseMappedInputShader(
-                    source,
-                    destination,
-                    0,
-                    static (_, _) => { },
-                    y: (SKShaderTileMode)(-1)));
+                Assert.Throws<ArgumentOutOfRangeException>(() =>
+                    context.UseMappedInputShader(source, destination, 0, static (_, _) => { }, (SKShaderTileMode)(-1))
+                );
+                Assert.Throws<ArgumentOutOfRangeException>(() =>
+                    context.UseMappedInputShader(
+                        source,
+                        destination,
+                        0,
+                        static (_, _) => { },
+                        y: (SKShaderTileMode)(-1)
+                    )
+                );
             });
         });
     }
@@ -637,22 +589,19 @@ public sealed class RasterFootprintMetadataTests
         using SKSLShader second = SKSLShader.Create(source);
         using SKSLShaderBuilder secondBuilder = second.CreateBuilder();
         using var targets = new EffectTargets();
-        var context = new CustomFilterEffectContext(
-            targets,
-            new(RenderIntent.Preview, RenderRequestPurpose.Frame));
+        var context = new CustomFilterEffectContext(targets, new(RenderIntent.Preview, RenderRequestPurpose.Frame));
         using var emptyTarget = new EffectTarget();
 
         Assert.That(
             () => first.RenderToTarget(context, secondBuilder, emptyTarget),
-            Throws.ArgumentException.With.Property("ParamName").EqualTo("builder"));
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("builder")
+        );
 
         using SKSLShader disposedOwner = SKSLShader.Create(source);
         using SKSLShaderBuilder disposedOwnerBuilder = disposedOwner.CreateBuilder();
         disposedOwner.Dispose();
 
-        Assert.That(
-            () => disposedOwnerBuilder.Build(),
-            Throws.TypeOf<ObjectDisposedException>());
+        Assert.That(() => disposedOwnerBuilder.Build(), Throws.TypeOf<ObjectDisposedException>());
     }
 
     [Test]
@@ -660,24 +609,15 @@ public sealed class RasterFootprintMetadataTests
     {
         var bounds = new Rect(10, 12, 8, 6);
         PixelRect deviceBounds = PixelRect.FromRect(bounds, 1);
-        using RenderTarget sourceBacking = RenderTarget.CreateNull(
-            deviceBounds.Width,
-            deviceBounds.Height);
-        using var source = new EffectTarget(
-            sourceBacking,
-            bounds,
-            EffectiveScale.At(1),
-            deviceBounds);
+        using RenderTarget sourceBacking = RenderTarget.CreateNull(deviceBounds.Width, deviceBounds.Height);
+        using var source = new EffectTarget(sourceBacking, bounds, EffectiveScale.At(1), deviceBounds);
         using var targets = new EffectTargets { source.Clone() };
-        var context = new CustomFilterEffectContext(
-            targets,
-            new(RenderIntent.Preview, RenderRequestPurpose.Frame));
-        using RenderTarget wrongSize = RenderTarget.CreateNull(
-            deviceBounds.Width + 1,
-            deviceBounds.Height);
+        var context = new CustomFilterEffectContext(targets, new(RenderIntent.Preview, RenderRequestPurpose.Frame));
+        using RenderTarget wrongSize = RenderTarget.CreateNull(deviceBounds.Width + 1, deviceBounds.Height);
 
-        ArgumentException exception = Assert.Throws<ArgumentException>(
-            () => context.CreateReplacement(source, wrongSize))!;
+        ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+            context.CreateReplacement(source, wrongSize)
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -695,7 +635,8 @@ public sealed class RasterFootprintMetadataTests
             1,
             BitmapColorType.RgbaF16,
             BitmapAlphaType.Premul,
-            BitmapColorSpace.LinearSrgb);
+            BitmapColorSpace.LinearSrgb
+        );
         Span<ushort> pixels = bitmap.GetPixelSpan<ushort>();
         float[] alphaValues = [float.NegativeInfinity, -1, 0, float.NaN, float.PositiveInfinity, 0.5f];
         for (int x = 0; x < alphaValues.Length; x++)
@@ -756,14 +697,19 @@ public sealed class RasterFootprintMetadataTests
             bounds,
             deviceBounds,
             () => new ImmediateCanvas(target, RenderIntent.Preview, density, logicalSize: bounds.Size),
-            CallbackCanvasCapability.Draw);
+            CallbackCanvasCapability.Draw
+        );
 
         try
         {
-            canvas.Use(guarded => Assert.That(
-                () => guarded.CanBlitLossless(bounds, deviceBounds.Size),
-                Throws.InstanceOf<InvalidOperationException>()
-                    .With.Message.Contains("render targets are not available")));
+            canvas.Use(guarded =>
+                Assert.That(
+                    () => guarded.CanBlitLossless(bounds, deviceBounds.Size),
+                    Throws
+                        .InstanceOf<InvalidOperationException>()
+                        .With.Message.Contains("render targets are not available")
+                )
+            );
         }
         finally
         {

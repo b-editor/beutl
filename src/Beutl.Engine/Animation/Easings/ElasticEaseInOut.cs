@@ -24,7 +24,11 @@ public sealed class ElasticEaseInOut : Easing
         }
         else
         {
-            return 0.5f * (MathF.Sin(-13f * HalfPI * ((2f * progress - 1f) + 1f)) * MathF.Pow(2f, -10f * (2f * progress - 1f)) + 2f);
+            return 0.5f
+                * (
+                    MathF.Sin(-13f * HalfPI * ((2f * progress - 1f) + 1f)) * MathF.Pow(2f, -10f * (2f * progress - 1f))
+                    + 2f
+                );
         }
     }
 }

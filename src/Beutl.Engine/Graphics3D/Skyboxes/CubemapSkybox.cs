@@ -46,11 +46,11 @@ public sealed partial class CubemapSkybox : Skybox3D
         private ITexture2D? _transparentFace;
         private FaceInput[] _uploadedFaces = new FaceInput[FaceCount];
 
-        protected internal override bool HasContent
-            => EnumerateFaces().Any(static face => face is { IsEnabled: true } source && source.HasContent);
+        protected internal override bool HasContent =>
+            EnumerateFaces().Any(static face => face is { IsEnabled: true } source && source.HasContent);
 
-        protected internal override IEnumerable<TextureSource.Resource> EnumerateTextureSources()
-            => EnumerateFaces().OfType<TextureSource.Resource>();
+        protected internal override IEnumerable<TextureSource.Resource> EnumerateTextureSources() =>
+            EnumerateFaces().OfType<TextureSource.Resource>();
 
         private IEnumerable<TextureSource.Resource?> EnumerateFaces()
         {
@@ -63,14 +63,23 @@ public sealed partial class CubemapSkybox : Skybox3D
         }
 
         protected internal override (IPipeline3D Pipeline, IDescriptorSet Descriptors)? PrepareDraw(
-            IGraphicsContext context, IShaderCompiler shaderCompiler, IRenderPass3D renderPass,
-            Matrix4x4 clipToSky, float surfaceDensity)
+            IGraphicsContext context,
+            IShaderCompiler shaderCompiler,
+            IRenderPass3D renderPass,
+            Matrix4x4 clipToSky,
+            float surfaceDensity
+        )
         {
             if (GetCube(context, surfaceDensity) is not { } cube)
                 return null;
 
             var pipeline = GetPipeline<SkyboxUniforms>(
-                context, shaderCompiler, renderPass, FragmentShader, SamplerAddressMode.ClampToEdge);
+                context,
+                shaderCompiler,
+                renderPass,
+                FragmentShader,
+                SamplerAddressMode.ClampToEdge
+            );
             var bindings = pipeline.AcquireBindings();
             bindings.Descriptors.UpdateTextureCube(1, cube, pipeline.Sampler);
             return pipeline.PrepareDraw(bindings, GetUniforms(clipToSky));
@@ -170,15 +179,21 @@ public sealed partial class CubemapSkybox : Skybox3D
 
         // A recorded drawable can reuse the same pooled texture with new pixels in the next nested request.
         private readonly record struct FaceInput(
-            TextureSource.Resource Source, int Version, ITexture2D? Texture, NestedRenderTargetBinding? Binding);
+            TextureSource.Resource Source,
+            int Version,
+            ITexture2D? Texture,
+            NestedRenderTargetBinding? Binding
+        );
 
-        private const string FragmentShader = FragmentHeader + """
-            layout(std140, binding = 0) uniform SkyboxUBO { SkyboxUniforms sky; };
-            layout(binding = 1) uniform samplerCube cubemap;
+        private const string FragmentShader =
+            FragmentHeader
+            + """
+                layout(std140, binding = 0) uniform SkyboxUBO { SkyboxUniforms sky; };
+                layout(binding = 1) uniform samplerCube cubemap;
 
-            void main() {
-                outColor = finishSky(texture(cubemap, skyDirection(sky)), sky);
-            }
-            """;
+                void main() {
+                    outColor = finishSky(texture(cubemap, skyDirection(sky)), sky);
+                }
+                """;
     }
 }

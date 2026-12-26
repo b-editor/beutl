@@ -12,7 +12,6 @@ public sealed class DestructiveGuard
             throw new DestructiveIntentException(path, "Overwriting an existing file requires explicit confirmation.");
         }
     }
-
 }
 
 public sealed class DestructiveIntentException : Exception

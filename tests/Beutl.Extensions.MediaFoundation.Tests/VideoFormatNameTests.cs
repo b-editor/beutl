@@ -1,5 +1,4 @@
 ﻿using Beutl.Embedding.MediaFoundation.Decoding;
-
 using Vortice.MediaFoundation;
 
 namespace Beutl.Extensions.MediaFoundation.Tests;
@@ -8,10 +7,9 @@ namespace Beutl.Extensions.MediaFoundation.Tests;
 public class VideoFormatNameTests
 {
     [Test]
-    public void GetName_KnownFormatGuid_ReturnsFieldName()
-        => Assert.That(VideoFormatName.GetName(VideoFormatGuids.YUY2), Is.EqualTo(nameof(VideoFormatGuids.YUY2)));
+    public void GetName_KnownFormatGuid_ReturnsFieldName() =>
+        Assert.That(VideoFormatName.GetName(VideoFormatGuids.YUY2), Is.EqualTo(nameof(VideoFormatGuids.YUY2)));
 
     [Test]
-    public void GetName_UnknownGuid_ReturnsNull()
-        => Assert.That(VideoFormatName.GetName(Guid.Empty), Is.Null);
+    public void GetName_UnknownGuid_ReturnsNull() => Assert.That(VideoFormatName.GetName(Guid.Empty), Is.Null);
 }

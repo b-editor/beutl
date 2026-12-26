@@ -12,13 +12,16 @@ public sealed class AnExtensionSettingsPageViewModel : PageContext, IPropertyEdi
 {
     private readonly PropertyEditorHostServices _services;
 
-    public AnExtensionSettingsPageViewModel(Extension extension, ExtensionProvider extensionProvider, IServiceProvider services)
+    public AnExtensionSettingsPageViewModel(
+        Extension extension,
+        ExtensionProvider extensionProvider,
+        IServiceProvider services
+    )
     {
         Extension = extension;
 
         var sequenceGenerator = new OperationSequenceGenerator();
-        _services = new PropertyEditorHostServices(
-            new HistoryManager(sequenceGenerator), extensionProvider, services);
+        _services = new PropertyEditorHostServices(new HistoryManager(sequenceGenerator), extensionProvider, services);
 
         InitializeCoreObject(extension.Settings!, extensionProvider);
 
@@ -40,20 +43,23 @@ public sealed class AnExtensionSettingsPageViewModel : PageContext, IPropertyEdi
         return _services.GetService(serviceType);
     }
 
-    public void Visit(IPropertyEditorContext context)
-    {
-    }
+    public void Visit(IPropertyEditorContext context) { }
 
     private void InitializeCoreObject(ExtensionSettings obj, ExtensionProvider extensionProvider)
     {
         List<IPropertyAdapter> props = CoreObjectPropertyEditorBuilder.CreateSettingsAdapters(obj);
 
         var tempItems = new List<IPropertyEditorContext?>(props.Count);
-        CoreObjectPropertyEditorBuilder.CreateContexts(props, extensionProvider, context =>
-        {
-            tempItems.Add(context);
-            context.Accept(this);
-        }, PropertyEditorSurface.Settings);
+        CoreObjectPropertyEditorBuilder.CreateContexts(
+            props,
+            extensionProvider,
+            context =>
+            {
+                tempItems.Add(context);
+                context.Accept(this);
+            },
+            PropertyEditorSurface.Settings
+        );
 
         CoreObjectPropertyEditorBuilder.GroupByDisplayGroupName(tempItems);
 

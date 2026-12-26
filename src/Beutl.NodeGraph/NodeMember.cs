@@ -16,7 +16,8 @@ public abstract class NodeMember : EngineObject
 
     [NotAutoSerialized]
     [NotTracked]
-    public IProperty<DisplayAttribute?> Display { get; } = new ValueOnlyProperty<DisplayAttribute?>(null) { AffectsRender = false };
+    public IProperty<DisplayAttribute?> Display { get; } =
+        new ValueOnlyProperty<DisplayAttribute?>(null) { AffectsRender = false };
 
     public event EventHandler? TopologyChanged;
 

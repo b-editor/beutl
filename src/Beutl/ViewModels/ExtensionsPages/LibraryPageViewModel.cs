@@ -26,7 +26,12 @@ public sealed class LibraryPageViewModel : BasePageViewModel, ISupportRefreshVie
     private readonly ProjectService _projectService;
     private readonly Task _initialRefresh;
 
-    public LibraryPageViewModel(AuthenticatedUser? user, BeutlApiApplication clients, EditorService editorService, ProjectService projectService)
+    public LibraryPageViewModel(
+        AuthenticatedUser? user,
+        BeutlApiApplication clients,
+        EditorService editorService,
+        ProjectService projectService
+    )
     {
         _user = user;
         _clients = clients;
@@ -35,67 +40,86 @@ public sealed class LibraryPageViewModel : BasePageViewModel, ISupportRefreshVie
         _projectService = projectService;
 
         Refresh = new AsyncReactiveCommand(IsBusy.Inverse())
-            .WithSubscribe(() => StorePageCommand.RunAsync(editorService.AppServices.GetRequiredService<INotificationService>(),
-                IsBusy, "LibraryPage.Refresh", _lifetimeCts.Token, _logger,
-                async activity =>
-                {
-                    Task task = RefreshLocalPackages(_lifetimeCts.Token);
-                    DisposeAll(Packages.OfType<IDisposable>());
-                    Packages.Clear();
-                    Packages.AddRange(Enumerable.Repeat(new DummyItem(), 6));
-
-                    using (await _clients.Lock.LockAsync(_lifetimeCts.Token))
+            .WithSubscribe(() =>
+                StorePageCommand.RunAsync(
+                    editorService.AppServices.GetRequiredService<INotificationService>(),
+                    IsBusy,
+                    "LibraryPage.Refresh",
+                    _lifetimeCts.Token,
+                    _logger,
+                    async activity =>
                     {
-                        activity?.AddEvent(new("Entered_AsyncLock"));
+                        Task task = RefreshLocalPackages(_lifetimeCts.Token);
+                        DisposeAll(Packages.OfType<IDisposable>());
+                        Packages.Clear();
+                        Packages.AddRange(Enumerable.Repeat(new DummyItem(), 6));
 
-                        if (_user != null)
+                        using (await _clients.Lock.LockAsync(_lifetimeCts.Token))
                         {
-                            await _user.RefreshAsync(_lifetimeCts.Token);
+                            activity?.AddEvent(new("Entered_AsyncLock"));
+
+                            if (_user != null)
+                            {
+                                await _user.RefreshAsync(_lifetimeCts.Token);
+                            }
+
+                            await RefreshPackages(_user != null, _lifetimeCts.Token);
+                            activity?.AddEvent(new("Refreshed_Packages"));
                         }
 
-                        await RefreshPackages(_user != null, _lifetimeCts.Token);
-                        activity?.AddEvent(new("Refreshed_Packages"));
+                        await task;
+                        UpdateLocalNames();
                     }
-
-                    await task;
-                    UpdateLocalNames();
-                }))
+                )
+            )
             .DisposeWith(_disposables);
 
         _initialRefresh = Refresh.ExecuteAsync();
 
         CheckUpdate = new AsyncReactiveCommand(IsBusy.Inverse())
-            .WithSubscribe(() => StorePageCommand.RunAsync(editorService.AppServices.GetRequiredService<INotificationService>(),
-                IsBusy, "LibraryPage.CheckUpdate", _lifetimeCts.Token, _logger,
-                async activity =>
-                {
-                    using (await _clients.Lock.LockAsync(_lifetimeCts.Token))
+            .WithSubscribe(() =>
+                StorePageCommand.RunAsync(
+                    editorService.AppServices.GetRequiredService<INotificationService>(),
+                    IsBusy,
+                    "LibraryPage.CheckUpdate",
+                    _lifetimeCts.Token,
+                    _logger,
+                    async activity =>
                     {
-                        activity?.AddEvent(new("Entered_AsyncLock"));
-
-                        if (_user != null)
+                        using (await _clients.Lock.LockAsync(_lifetimeCts.Token))
                         {
-                            await _user.RefreshAsync(_lifetimeCts.Token);
-                        }
+                            activity?.AddEvent(new("Entered_AsyncLock"));
 
-                        PackageManager manager = _clients.GetResource<PackageManager>();
-                        IReadOnlyList<PackageUpdate> updates = await manager.CheckUpdate(_lifetimeCts.Token);
-                        _lifetimeCts.Token.ThrowIfCancellationRequested();
-                        UpdateLocalNames();
-                        // A release may have been withdrawn or its target range changed since the last check.
-                        foreach (var candidate in LocalPackages.Select(row => row.LatestRelease)
-                                     .Concat(Packages.OfType<RemoteUserPackageViewModel>().Select(row => row.LatestRelease)))
-                        {
-                            candidate.Value = null;
-                        }
+                            if (_user != null)
+                            {
+                                await _user.RefreshAsync(_lifetimeCts.Token);
+                            }
 
-                        foreach (PackageUpdate item in updates)
-                        {
+                            PackageManager manager = _clients.GetResource<PackageManager>();
+                            IReadOnlyList<PackageUpdate> updates = await manager.CheckUpdate(_lifetimeCts.Token);
                             _lifetimeCts.Token.ThrowIfCancellationRequested();
-                            ApplyPackageUpdate(item);
+                            UpdateLocalNames();
+                            // A release may have been withdrawn or its target range changed since the last check.
+                            foreach (
+                                var candidate in LocalPackages
+                                    .Select(row => row.LatestRelease)
+                                    .Concat(
+                                        Packages.OfType<RemoteUserPackageViewModel>().Select(row => row.LatestRelease)
+                                    )
+                            )
+                            {
+                                candidate.Value = null;
+                            }
+
+                            foreach (PackageUpdate item in updates)
+                            {
+                                _lifetimeCts.Token.ThrowIfCancellationRequested();
+                                ApplyPackageUpdate(item);
+                            }
                         }
                     }
-                }))
+                )
+            )
             .DisposeWith(_disposables);
     }
 
@@ -154,8 +178,7 @@ public sealed class LibraryPageViewModel : BasePageViewModel, ISupportRefreshVie
         LocalPackages.Clear();
 
         var dict = new Dictionary<string, LocalPackage>(StringComparer.OrdinalIgnoreCase);
-        foreach (LocalPackage item in manager.GetLocalSourcePackages()
-                     .Concat(await manager.GetPackages()))
+        foreach (LocalPackage item in manager.GetLocalSourcePackages().Concat(await manager.GetPackages()))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (dict.TryGetValue(item.Name, out LocalPackage? localPackage))
@@ -197,10 +220,13 @@ public sealed class LibraryPageViewModel : BasePageViewModel, ISupportRefreshVie
         string[] names = [.. own.Select(i => i.Name).Union(installed.Select(i => i.Name))];
 
         // Looks up the installed packages missing from the library together rather than one by one.
-        Package?[] remotes = await Task.WhenAll(names.Select(name =>
-            own.FirstOrDefault(i => i.Name == name) is { } package
-                ? Task.FromResult<Package?>(package)
-                : TryGetPackage(discover, name, cancellationToken)));
+        Package?[] remotes = await Task.WhenAll(
+            names.Select(name =>
+                own.FirstOrDefault(i => i.Name == name) is { } package
+                    ? Task.FromResult<Package?>(package)
+                    : TryGetPackage(discover, name, cancellationToken)
+            )
+        );
 
         Packages.Clear();
         for (int i = 0; i < names.Length; i++)
@@ -208,10 +234,12 @@ public sealed class LibraryPageViewModel : BasePageViewModel, ISupportRefreshVie
             cancellationToken.ThrowIfCancellationRequested();
             if (remotes[i] is { } remote)
             {
-                Packages.Add(new RemoteUserPackageViewModel(remote, _clients, _editorService, _projectService)
-                {
-                    OnRemoveFromLibrary = OnPackageRemoveFromLibrary
-                });
+                Packages.Add(
+                    new RemoteUserPackageViewModel(remote, _clients, _editorService, _projectService)
+                    {
+                        OnRemoveFromLibrary = OnPackageRemoveFromLibrary,
+                    }
+                );
             }
             else
             {
@@ -222,7 +250,11 @@ public sealed class LibraryPageViewModel : BasePageViewModel, ISupportRefreshVie
         }
     }
 
-    private static async Task<Package?> TryGetPackage(DiscoverService discover, string name, CancellationToken cancellationToken)
+    private static async Task<Package?> TryGetPackage(
+        DiscoverService discover,
+        string name,
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -241,24 +273,24 @@ public sealed class LibraryPageViewModel : BasePageViewModel, ISupportRefreshVie
     // Shows the newer release on the installed package, and moves the library entry to the top.
     private void ApplyPackageUpdate(PackageUpdate item)
     {
-        LocalUserPackageViewModel? localPackage = LocalPackages.FirstOrDefault(
-            x => x.Package.Name.Equals(item.Package.Name, StringComparison.OrdinalIgnoreCase));
+        LocalUserPackageViewModel? localPackage = LocalPackages.FirstOrDefault(x =>
+            x.Package.Name.Equals(item.Package.Name, StringComparison.OrdinalIgnoreCase)
+        );
 
         if (localPackage != null)
         {
             localPackage.LatestRelease.Value = item.NewVersion;
         }
 
-        RemoteUserPackageViewModel? remotePackage = Packages.OfType<RemoteUserPackageViewModel>()
-            .FirstOrDefault(
-                x => x.Package.Name?.Equals(item.Package.Name,
-                    StringComparison.OrdinalIgnoreCase) == true);
+        RemoteUserPackageViewModel? remotePackage = Packages
+            .OfType<RemoteUserPackageViewModel>()
+            .FirstOrDefault(x => x.Package.Name?.Equals(item.Package.Name, StringComparison.OrdinalIgnoreCase) == true);
 
         if (remotePackage != null)
             Packages.Remove(remotePackage);
         remotePackage ??= new RemoteUserPackageViewModel(item.Package, _clients, _editorService, _projectService)
         {
-            OnRemoveFromLibrary = OnPackageRemoveFromLibrary
+            OnRemoveFromLibrary = OnPackageRemoveFromLibrary,
         };
 
         remotePackage.LatestRelease.Value = item.NewVersion;

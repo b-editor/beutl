@@ -18,9 +18,10 @@ public class LayerRenderNode(Rect limit) : ContainerRenderNode
 
     public override void Process(RenderNodeContext context)
     {
-        RenderFragmentHandle layer = Limit == default
-            ? context.TargetLayerScope(context.Inputs, TargetRegion.Full)
-            : context.Layer(context.Inputs, Limit);
+        RenderFragmentHandle layer =
+            Limit == default
+                ? context.TargetLayerScope(context.Inputs, TargetRegion.Full)
+                : context.Layer(context.Inputs, Limit);
         context.Publish(layer);
     }
 }

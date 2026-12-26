@@ -15,8 +15,8 @@ public class FallbackRenderTests
     private const int Size = 32;
 
     [Test]
-    public void AFallbackTransform_LeavesItsTargetInPlace()
-        => AssertSameFrame(Square(null), Square(new FallbackTransform()));
+    public void AFallbackTransform_LeavesItsTargetInPlace() =>
+        AssertSameFrame(Square(null), Square(new FallbackTransform()));
 
     [Test]
     public void AFallbackDrawable_DrawsNothing()
@@ -31,20 +31,21 @@ public class FallbackRenderTests
     }
 
     [Test]
-    public void AFallbackPathSegment_AddsNothingToThePath()
-        => AssertSameFrame(Triangle(withFallback: false), Triangle(withFallback: true));
+    public void AFallbackPathSegment_AddsNothingToThePath() =>
+        AssertSameFrame(Triangle(withFallback: false), Triangle(withFallback: true));
 
     // Without a start point, an open figure starts where its first segment ends and a closed one where its last ends.
     [TestCase(false)]
     [TestCase(true)]
-    public void AFallbackPathSegment_WhereAFigureTakesItsStart_LeavesTheStartToTheOtherSegments(bool closed)
-        => AssertSameFrame(PathShape(Figure(closed, withFallback: false)), PathShape(Figure(closed, withFallback: true)));
+    public void AFallbackPathSegment_WhereAFigureTakesItsStart_LeavesTheStartToTheOtherSegments(bool closed) =>
+        AssertSameFrame(PathShape(Figure(closed, withFallback: false)), PathShape(Figure(closed, withFallback: true)));
 
     [Test]
-    public void AFallbackPathSegment_DoesNotJoinItsFigureToTheOneBefore()
-        => AssertSameFrame(
+    public void AFallbackPathSegment_DoesNotJoinItsFigureToTheOneBefore() =>
+        AssertSameFrame(
             PathShape(Corner(), Figure(closed: false, withFallback: false)),
-            PathShape(Corner(), Figure(closed: false, withFallback: true)));
+            PathShape(Corner(), Figure(closed: false, withFallback: true))
+        );
 
     private static RectShape Square(Transform? transform)
     {
@@ -119,8 +120,8 @@ public class FallbackRenderTests
         });
     }
 
-    private static Bitmap Render(Drawable drawable)
-        => RenderThread.Dispatcher.Invoke(() =>
+    private static Bitmap Render(Drawable drawable) =>
+        RenderThread.Dispatcher.Invoke(() =>
         {
             using Renderer renderer = RendererTestSupport.CreateCpuRenderer(Size, Size);
             renderer.Render(RendererTestSupport.CreateFrame(new PixelSize(Size, Size), drawable));

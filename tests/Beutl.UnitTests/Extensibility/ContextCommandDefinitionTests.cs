@@ -1,5 +1,4 @@
 ﻿using System.Runtime.InteropServices;
-
 using Beutl.Extensibility;
 
 namespace Beutl.UnitTests.Extensibility;
@@ -14,7 +13,8 @@ public class ContextCommandDefinitionTests
     {
         var def = new ContextCommandDefinition(
             "test.exitTool",
-            keyGestures: [new ContextCommandKeyGesture("V"), new ContextCommandKeyGesture("Escape")]);
+            keyGestures: [new ContextCommandKeyGesture("V"), new ContextCommandKeyGesture("Escape")]
+        );
 
         Assert.That(def.KeyGestures, Is.Not.Null);
         foreach (OSPlatform platform in s_platforms)
@@ -29,13 +29,12 @@ public class ContextCommandDefinitionTests
     {
         var def = new ContextCommandDefinition(
             "test.cmd",
-            keyGestures:
-            [
-                new ContextCommandKeyGesture("A"),
-                new ContextCommandKeyGesture("B", OSPlatform.Windows),
-            ]);
+            keyGestures: [new ContextCommandKeyGesture("A"), new ContextCommandKeyGesture("B", OSPlatform.Windows)]
+        );
 
-        string?[] windows = def.KeyGestures!.Where(g => g.Platform == OSPlatform.Windows).Select(g => g.KeyGesture).ToArray();
+        string?[] windows = def.KeyGestures!.Where(g => g.Platform == OSPlatform.Windows)
+            .Select(g => g.KeyGesture)
+            .ToArray();
         string?[] osx = def.KeyGestures!.Where(g => g.Platform == OSPlatform.OSX).Select(g => g.KeyGesture).ToArray();
 
         Assert.Multiple(() =>
@@ -57,7 +56,7 @@ public class ContextCommandDefinitionTests
             {
                 runs++;
                 return Task.CompletedTask;
-            }
+            },
         };
         var execution = new ContextCommandExecution("test.run");
 
@@ -86,7 +85,7 @@ public class ContextCommandDefinitionTests
             {
                 list.Add(execution.CommandId);
                 return Task.CompletedTask;
-            }
+            },
         };
         var execution = new ContextCommandExecution("test.add");
         var list = new List<string>();

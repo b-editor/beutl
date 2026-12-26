@@ -16,7 +16,12 @@ internal sealed class AddedKeyFrames
     public bool AreUnchanged => _entries.TrueForAll(entry => entry.IsUnchanged);
 
     public IKeyFrame? Add(
-        IKeyFrameAnimation animation, MediaTime time, ILogger logger, Scene? scene, EngineObject? fallbackOwner = null)
+        IKeyFrameAnimation animation,
+        MediaTime time,
+        ILogger logger,
+        Scene? scene,
+        EngineObject? fallbackOwner = null
+    )
     {
         MediaTime keyTime = AnimationOperations.ConvertKeyTime(animation, time, scene, fallbackOwner);
         IKeyFrame? next = animation.GetPreviousAndNextKeyFrame(keyTime).Next;
@@ -34,7 +39,8 @@ internal sealed class AddedKeyFrames
         for (int i = _entries.Count - 1; i >= 0; i--)
         {
             Entry entry = _entries[i];
-            if (!entry.IsUnchanged || !entry.Animation.KeyFrames.Contains(entry.KeyFrame)) continue;
+            if (!entry.IsUnchanged || !entry.Animation.KeyFrames.Contains(entry.KeyFrame))
+                continue;
 
             if (entry.Next is { } next && ReferenceEquals(next.Easing.Value, entry.SplitEasing))
                 next.Easing.Value = entry.Easing!;
@@ -47,7 +53,13 @@ internal sealed class AddedKeyFrames
 
     // Value is what the animation made at the keyframe before, and Easing what the keyframe after it had.
     private sealed record Entry(
-        IKeyFrameAnimation Animation, IKeyFrame KeyFrame, object? Value, IKeyFrame? Next, Easing? Easing, Easing? SplitEasing)
+        IKeyFrameAnimation Animation,
+        IKeyFrame KeyFrame,
+        object? Value,
+        IKeyFrame? Next,
+        Easing? Easing,
+        Easing? SplitEasing
+    )
     {
         public bool IsUnchanged => Equals(KeyFrame.Value, Value);
     }

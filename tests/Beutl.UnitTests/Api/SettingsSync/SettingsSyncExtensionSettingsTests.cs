@@ -18,7 +18,9 @@ public sealed class SettingsSyncExtensionSettingsTests
 
     private static readonly string s_showHints = Key<SyncTestExtension>(nameof(SyncTestSettings.ShowHints));
     private static readonly string s_threadCount = Key<SyncTestExtension>(nameof(SyncTestSettings.ThreadCount));
-    private static readonly string s_bufferSize = Key<ClassScopedTestExtension>(nameof(ClassScopedTestSettings.BufferSize));
+    private static readonly string s_bufferSize = Key<ClassScopedTestExtension>(
+        nameof(ClassScopedTestSettings.BufferSize)
+    );
     private static readonly string s_label = Key<ClassScopedTestExtension>(nameof(ClassScopedTestSettings.Label));
     private static readonly string s_level = Key<QuietTestExtension>(nameof(QuietTestSettings.Level));
 
@@ -35,17 +37,27 @@ public sealed class SettingsSyncExtensionSettingsTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(Scopes(typeof(SyncTestSettings)), Is.EquivalentTo(new[]
-            {
-                (nameof(SyncTestSettings.ShowHints), SettingSyncScope.Shared),
-                (nameof(SyncTestSettings.ThreadCount), SettingSyncScope.PerEnvironment),
-            }));
-            Assert.That(Scopes(typeof(ClassScopedTestSettings)), Is.EquivalentTo(new[]
-            {
-                (nameof(ClassScopedTestSettings.BufferSize), SettingSyncScope.PerEnvironment),
-                (nameof(ClassScopedTestSettings.Label), SettingSyncScope.Shared),
-                (nameof(ClassScopedTestSettings.CachePath), SettingSyncScope.NotSynced),
-            }));
+            Assert.That(
+                Scopes(typeof(SyncTestSettings)),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        (nameof(SyncTestSettings.ShowHints), SettingSyncScope.Shared),
+                        (nameof(SyncTestSettings.ThreadCount), SettingSyncScope.PerEnvironment),
+                    }
+                )
+            );
+            Assert.That(
+                Scopes(typeof(ClassScopedTestSettings)),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        (nameof(ClassScopedTestSettings.BufferSize), SettingSyncScope.PerEnvironment),
+                        (nameof(ClassScopedTestSettings.Label), SettingSyncScope.Shared),
+                        (nameof(ClassScopedTestSettings.CachePath), SettingSyncScope.NotSynced),
+                    }
+                )
+            );
             Assert.That(Scopes(typeof(UndeclaredTestSettings)), Is.Empty);
         });
     }
@@ -72,15 +84,21 @@ public sealed class SettingsSyncExtensionSettingsTests
     public async Task Turning_sync_on_uploads_only_the_settings_that_declare_a_scope()
     {
         SettingsSyncExtensionTestProcess process = await _world.LaunchEnabledAsync(
-            "PC-1", SettingsSyncEnableChoice.ReplaceCloud,
-            new SyncTestExtension(), new ClassScopedTestExtension(), new UndeclaredTestExtension());
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud,
+            new SyncTestExtension(),
+            new ClassScopedTestExtension(),
+            new UndeclaredTestExtension()
+        );
 
         string id = process.EnvironmentId;
         JsonObject values = _world.CloudValues();
         Assert.Multiple(() =>
         {
             Assert.That(
-                values.Select(pair => pair.Key), Is.EquivalentTo(new[] { s_showHints, s_threadCount, s_bufferSize, s_label }));
+                values.Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { s_showHints, s_threadCount, s_bufferSize, s_label })
+            );
             // A Shared setting has a default, a PerEnvironment one only this environment's own value.
             Assert.That(values[s_showHints]!.ToJsonString(), Is.EqualTo("""{"default":true}"""));
             Assert.That(values[s_threadCount]!.ToJsonString(), Is.EqualTo($$$"""{"environments":{"{{{id}}}":4}}"""));
@@ -94,10 +112,16 @@ public sealed class SettingsSyncExtensionSettingsTests
     {
         var here = new SyncTestExtension();
         var there = new SyncTestExtension();
-        SettingsSyncExtensionTestProcess first =
-            await _world.LaunchEnabledAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud, here);
-        SettingsSyncExtensionTestProcess second =
-            await _world.LaunchEnabledAsync("PC-2", SettingsSyncEnableChoice.UseCloud, there);
+        SettingsSyncExtensionTestProcess first = await _world.LaunchEnabledAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud,
+            here
+        );
+        SettingsSyncExtensionTestProcess second = await _world.LaunchEnabledAsync(
+            "PC-2",
+            SettingsSyncEnableChoice.UseCloud,
+            there
+        );
 
         here.Settings.ShowHints.Value = false;
         here.Settings.ThreadCount.Value = 16;
@@ -133,8 +157,11 @@ public sealed class SettingsSyncExtensionSettingsTests
     {
         var first = new SyncTestExtension();
         first.Settings.ShowHints.Value = false;
-        SettingsSyncExtensionTestProcess firstProcess =
-            await _world.LaunchEnabledAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud, first);
+        SettingsSyncExtensionTestProcess firstProcess = await _world.LaunchEnabledAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud,
+            first
+        );
 
         // Uses the cloud: takes its default.
         var second = new SyncTestExtension();
@@ -165,8 +192,11 @@ public sealed class SettingsSyncExtensionSettingsTests
 
         // A computer without that extension syncs, and edits the settings of the extension it has.
         var other = new ClassScopedTestExtension();
-        SettingsSyncExtensionTestProcess second =
-            await _world.LaunchEnabledAsync("PC-2", SettingsSyncEnableChoice.UseCloud, other);
+        SettingsSyncExtensionTestProcess second = await _world.LaunchEnabledAsync(
+            "PC-2",
+            SettingsSyncEnableChoice.UseCloud,
+            other
+        );
         other.Settings.Label.Value = "edited";
         await second.DebouncedSyncAsync();
         await second.SyncAsync();
@@ -186,14 +216,20 @@ public sealed class SettingsSyncExtensionSettingsTests
     public async Task An_extension_that_loads_later_takes_what_this_home_last_synced()
     {
         var here = new SyncTestExtension();
-        SettingsSyncExtensionTestProcess first =
-            await _world.LaunchEnabledAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud, here);
+        SettingsSyncExtensionTestProcess first = await _world.LaunchEnabledAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud,
+            here
+        );
         here.Settings.ShowHints.Value = false;
         here.Settings.ThreadCount.Value = 16;
         await first.DebouncedSyncAsync();
 
         // This Beutl has synced, and its extension loads only now.
-        SettingsSyncExtensionTestProcess second = await _world.LaunchEnabledAsync("PC-2", SettingsSyncEnableChoice.UseCloud);
+        SettingsSyncExtensionTestProcess second = await _world.LaunchEnabledAsync(
+            "PC-2",
+            SettingsSyncEnableChoice.UseCloud
+        );
         int mark = _world.Server.Requests.Count;
         var late = new SyncTestExtension();
         await second.LoadAsync(late);
@@ -206,7 +242,10 @@ public sealed class SettingsSyncExtensionSettingsTests
             // From what the home keeps, without a request, and as an apply: not recorded, and saved.
             Assert.That(_world.Server.Requests.Skip(mark), Is.Empty);
             Assert.That(second.Outbox, Is.Empty);
-            Assert.That(second.Saved<SyncTestExtension>(nameof(SyncTestSettings.ShowHints))?.GetValue<bool>(), Is.False);
+            Assert.That(
+                second.Saved<SyncTestExtension>(nameof(SyncTestSettings.ShowHints))?.GetValue<bool>(),
+                Is.False
+            );
         });
 
         // The light cycle the load schedules reads the document although its revision is the one applied here, and
@@ -215,7 +254,10 @@ public sealed class SettingsSyncExtensionSettingsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(_world.Server.Requests.Skip(mark), Is.EqualTo(new[] { List, $"GET {Document}", $"PUT {Document}" }));
+            Assert.That(
+                _world.Server.Requests.Skip(mark),
+                Is.EqualTo(new[] { List, $"GET {Document}", $"PUT {Document}" })
+            );
             Assert.That(_world.CloudOwn(s_threadCount, second.EnvironmentId)!.GetValue<int>(), Is.EqualTo(4));
             Assert.That(_world.CloudOwn(s_threadCount, first.EnvironmentId)!.GetValue<int>(), Is.EqualTo(16));
             Assert.That(_world.CloudDefault(s_showHints)!.GetValue<bool>(), Is.False);
@@ -226,8 +268,11 @@ public sealed class SettingsSyncExtensionSettingsTests
     public async Task An_extension_that_loads_while_a_cycle_uploads_is_read_by_the_next_light_cycle()
     {
         var other = new ClassScopedTestExtension();
-        SettingsSyncExtensionTestProcess process =
-            await _world.LaunchEnabledAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud, other);
+        SettingsSyncExtensionTestProcess process = await _world.LaunchEnabledAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud,
+            other
+        );
 
         // The cycle has captured what is here, and the extension loads before the cycle ends.
         var late = new SyncTestExtension();
@@ -251,7 +296,10 @@ public sealed class SettingsSyncExtensionSettingsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(_world.Server.Requests.Skip(mark), Is.EqualTo(new[] { List, $"GET {Document}", $"PUT {Document}" }));
+            Assert.That(
+                _world.Server.Requests.Skip(mark),
+                Is.EqualTo(new[] { List, $"GET {Document}", $"PUT {Document}" })
+            );
             Assert.That(_world.CloudDefault(s_showHints)!.GetValue<bool>(), Is.True);
             Assert.That(_world.CloudOwn(s_threadCount, process.EnvironmentId)!.GetValue<int>(), Is.EqualTo(4));
         });
@@ -262,10 +310,16 @@ public sealed class SettingsSyncExtensionSettingsTests
     {
         var here = new SyncTestExtension();
         var there = new SyncTestExtension();
-        SettingsSyncExtensionTestProcess first =
-            await _world.LaunchEnabledAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud, here);
-        SettingsSyncExtensionTestProcess second =
-            await _world.LaunchEnabledAsync("PC-2", SettingsSyncEnableChoice.UseCloud, there);
+        SettingsSyncExtensionTestProcess first = await _world.LaunchEnabledAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud,
+            here
+        );
+        SettingsSyncExtensionTestProcess second = await _world.LaunchEnabledAsync(
+            "PC-2",
+            SettingsSyncEnableChoice.UseCloud,
+            there
+        );
         here.Settings.ShowHints.Value = false;
         await first.DebouncedSyncAsync();
         int puts = Puts();
@@ -277,7 +331,10 @@ public sealed class SettingsSyncExtensionSettingsTests
         {
             Assert.That(there.Settings.ShowHints.Value, Is.False);
             Assert.That(second.Outbox, Is.Empty);
-            Assert.That(second.Saved<SyncTestExtension>(nameof(SyncTestSettings.ShowHints))?.GetValue<bool>(), Is.False);
+            Assert.That(
+                second.Saved<SyncTestExtension>(nameof(SyncTestSettings.ShowHints))?.GetValue<bool>(),
+                Is.False
+            );
         });
 
         // Nothing was recorded, so nothing goes up.
@@ -294,19 +351,27 @@ public sealed class SettingsSyncExtensionSettingsTests
         await _world.LaunchEnabledAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud, here);
 
         var there = new QuietTestExtension();
-        SettingsSyncExtensionTestProcess second =
-            await _world.LaunchEnabledAsync("PC-2", SettingsSyncEnableChoice.UseCloud, there);
+        SettingsSyncExtensionTestProcess second = await _world.LaunchEnabledAsync(
+            "PC-2",
+            SettingsSyncEnableChoice.UseCloud,
+            there
+        );
 
         // The next start of that home reads the file.
         var restarted = new QuietTestExtension();
-        new ExtensionSettingsStore(SettingsSyncExtensionTestProcess.SettingsPath(second.Process.Home))
-            .Restore(restarted, restarted.Settings);
+        new ExtensionSettingsStore(SettingsSyncExtensionTestProcess.SettingsPath(second.Process.Home)).Restore(
+            restarted,
+            restarted.Settings
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(_world.CloudDefault(s_level)!.GetValue<int>(), Is.EqualTo(5));
             Assert.That(there.Settings.Level.Value, Is.EqualTo(5));
-            Assert.That(second.Saved<QuietTestExtension>(nameof(QuietTestSettings.Level))?.GetValue<int>(), Is.EqualTo(5));
+            Assert.That(
+                second.Saved<QuietTestExtension>(nameof(QuietTestSettings.Level))?.GetValue<int>(),
+                Is.EqualTo(5)
+            );
             Assert.That(restarted.Settings.Level.Value, Is.EqualTo(5));
         });
     }
@@ -318,10 +383,16 @@ public sealed class SettingsSyncExtensionSettingsTests
     {
         var here = new SyncTestExtension();
         var there = new SyncTestExtension();
-        SettingsSyncExtensionTestProcess first =
-            await _world.LaunchEnabledAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud, here);
-        SettingsSyncExtensionTestProcess second =
-            await _world.LaunchEnabledAsync("PC-2", SettingsSyncEnableChoice.UseCloud, there);
+        SettingsSyncExtensionTestProcess first = await _world.LaunchEnabledAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud,
+            here
+        );
+        SettingsSyncExtensionTestProcess second = await _world.LaunchEnabledAsync(
+            "PC-2",
+            SettingsSyncEnableChoice.UseCloud,
+            there
+        );
         // Both environments have their own value of the setting, as after it was PerEnvironment in an earlier version of
         // the extension. Each would hide an edit of the default from its environment.
         _world.Server.Update(Account, Document, content =>
@@ -329,13 +400,16 @@ public sealed class SettingsSyncExtensionSettingsTests
             {
                 [first.EnvironmentId] = true,
                 [second.EnvironmentId] = true,
-            });
+            }
+        );
         await first.SyncAsync();
 
         first.Service.EditScope = SettingsSyncEditScope.ThisEnvironment;
         here.Settings.ShowHints.Value = false;
         (SettingsSyncSlot Slot, bool Removed)[] recorded =
-            [.. first.Outbox.Where(entry => entry.Key == s_showHints).Select(entry => (entry.Slot, entry.Removed))];
+        [
+            .. first.Outbox.Where(entry => entry.Key == s_showHints).Select(entry => (entry.Slot, entry.Removed)),
+        ];
         await first.DebouncedSyncAsync();
         await second.SyncAsync();
 
@@ -355,8 +429,11 @@ public sealed class SettingsSyncExtensionSettingsTests
     [Test]
     public async Task The_per_key_values_of_the_settings_dialog_do_not_cover_extension_settings()
     {
-        SettingsSyncExtensionTestProcess process =
-            await _world.LaunchEnabledAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud, new SyncTestExtension());
+        SettingsSyncExtensionTestProcess process = await _world.LaunchEnabledAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud,
+            new SyncTestExtension()
+        );
 
         Assert.Multiple(() =>
         {
@@ -378,7 +455,10 @@ public sealed class SettingsSyncExtensionSettingsTests
         extension.Settings.ShowHints.Value = false;
         extension.Settings.ThreadCount.Value = 16;
         await process.DebouncedSyncAsync();
-        Assert.That(process.Outbox.Select(entry => entry.Key).Distinct(), Is.EquivalentTo(new[] { s_showHints, s_threadCount }));
+        Assert.That(
+            process.Outbox.Select(entry => entry.Key).Distinct(),
+            Is.EquivalentTo(new[] { s_showHints, s_threadCount })
+        );
         _world.Close(process);
         _world.Server.Offline = false;
 
@@ -407,7 +487,10 @@ public sealed class SettingsSyncExtensionSettingsTests
     [Test]
     public async Task An_unloaded_extension_is_no_longer_followed_and_its_keys_stay()
     {
-        SettingsSyncExtensionTestProcess process = await _world.LaunchEnabledAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncExtensionTestProcess process = await _world.LaunchEnabledAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud
+        );
         var extension = new SyncTestExtension();
         int package = await process.LoadAsync(extension);
         await process.DebouncedSyncAsync();
@@ -426,10 +509,16 @@ public sealed class SettingsSyncExtensionSettingsTests
     [Test]
     public async Task Removing_an_environment_removes_its_own_values_of_extension_settings()
     {
-        SettingsSyncExtensionTestProcess first =
-            await _world.LaunchEnabledAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud, new SyncTestExtension());
-        SettingsSyncExtensionTestProcess second =
-            await _world.LaunchEnabledAsync("PC-2", SettingsSyncEnableChoice.UseCloud, new SyncTestExtension());
+        SettingsSyncExtensionTestProcess first = await _world.LaunchEnabledAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud,
+            new SyncTestExtension()
+        );
+        SettingsSyncExtensionTestProcess second = await _world.LaunchEnabledAsync(
+            "PC-2",
+            SettingsSyncEnableChoice.UseCloud,
+            new SyncTestExtension()
+        );
         Assert.That(_world.CloudHasOwn(s_threadCount, second.EnvironmentId), Is.True);
 
         await first.Service.RemoveEnvironmentAsync(second.EnvironmentId);
@@ -467,7 +556,10 @@ public sealed class SettingsSyncExtensionSettingsTests
         {
             JsonObject values = content["values"]!.AsObject();
             values[formerShowHints] = new JsonObject { ["default"] = false };
-            values[formerThreadCount] = new JsonObject { ["environments"] = new JsonObject { ["before-the-rename"] = 16 } };
+            values[formerThreadCount] = new JsonObject
+            {
+                ["environments"] = new JsonObject { ["before-the-rename"] = 16 },
+            };
         });
         string showHints = _world.CloudValues()[formerShowHints]!.ToJsonString();
         string threadCount = _world.CloudValues()[formerThreadCount]!.ToJsonString();
@@ -525,12 +617,11 @@ public sealed class SettingsSyncExtensionSettingsTests
     }
 
     private static string Key<TExtension>(string setting)
-        where TExtension : Beutl.Extensibility.Extension
-        => SettingsSyncExtensionTestProcess.Key<TExtension>(setting);
+        where TExtension : Beutl.Extensibility.Extension => SettingsSyncExtensionTestProcess.Key<TExtension>(setting);
 
     // The scopes the settings type declares, as the document reads them.
-    private static (string Name, SettingSyncScope Scope)[] Scopes(Type settingsType)
-        => [.. SettingsSyncScopes.Read(settingsType).Select(setting => (setting.Name, setting.Scope))];
+    private static (string Name, SettingSyncScope Scope)[] Scopes(Type settingsType) =>
+        [.. SettingsSyncScopes.Read(settingsType).Select(setting => (setting.Name, setting.Scope))];
 
     private int Puts() => _world.Server.Requests.Count(request => request == $"PUT {Document}");
 }

@@ -30,8 +30,11 @@ public sealed class LibraryTabSearchLifetimeTests
             await search.WaitAsync(TimeSpan.FromSeconds(5));
             Dispatcher.UIThread.RunJobs();
 
-            Assert.That(viewModel.SearchResult, Is.Empty,
-                "A delayed match must not repopulate results after the library tab is closed.");
+            Assert.That(
+                viewModel.SearchResult,
+                Is.Empty,
+                "A delayed match must not repopulate results after the library tab is closed."
+            );
         }
         finally
         {
@@ -56,8 +59,11 @@ public sealed class LibraryTabSearchLifetimeTests
             viewModel.Dispose();
 
             await queuedSearch.WaitAsync(TimeSpan.FromSeconds(2));
-            Assert.That(activeSearch.IsCompleted, Is.False,
-                "Queued work must stop through lifetime cancellation while the active matcher is still blocked.");
+            Assert.That(
+                activeSearch.IsCompleted,
+                Is.False,
+                "Queued work must stop through lifetime cancellation while the active matcher is still blocked."
+            );
             type.Release();
             await activeSearch.WaitAsync(TimeSpan.FromSeconds(5));
             Dispatcher.UIThread.RunJobs();
@@ -76,15 +82,23 @@ public sealed class LibraryTabSearchLifetimeTests
     public void Search_orders_results_when_the_UI_receives_them_as_one_batch()
     {
         using var viewModel = CreateViewModel();
-        var low = new LibraryItemViewModel { DisplayName = "Other", FullDisplayName = "Other", Description = "Rect" };
+        var low = new LibraryItemViewModel
+        {
+            DisplayName = "Other",
+            FullDisplayName = "Other",
+            Description = "Rect",
+        };
         var high = new LibraryItemViewModel { DisplayName = "Rect", FullDisplayName = "Rect" };
         var middle = LibraryItemViewModel.CreateFromLibraryItem(
-            new SingleTypeLibraryItem(KnownLibraryItemFormats.Drawable, typeof(RectShape), "Other"));
+            new SingleTypeLibraryItem(KnownLibraryItemFormats.Drawable, typeof(RectShape), "Other")
+        );
         viewModel.AllItems.AddRange([low, high, middle]);
 
         // Keep the UI busy until the worker has queued all matches, as a render or layout pass can do.
         Task.Run(() => viewModel.Search("Rect", CancellationToken.None))
-            .WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+            .WaitAsync(TimeSpan.FromSeconds(5))
+            .GetAwaiter()
+            .GetResult();
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(viewModel.SearchResult, Is.EqualTo(new[] { high, middle, low }));
@@ -100,7 +114,9 @@ public sealed class LibraryTabSearchLifetimeTests
         var item = new LibraryItemViewModel { DisplayName = "Needle", FullDisplayName = "Needle" };
         viewModel.AllItems.Add(item);
         Task.Run(() => viewModel.Search("Needle", cancellation.Token))
-            .WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+            .WaitAsync(TimeSpan.FromSeconds(5))
+            .GetAwaiter()
+            .GetResult();
 
         if (disposeTab)
             viewModel.Dispose();
@@ -108,8 +124,11 @@ public sealed class LibraryTabSearchLifetimeTests
             cancellation.Cancel();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(viewModel.SearchResult, Is.Empty,
-            "Finishing the worker does not authorize a batch after cancellation or tab disposal.");
+        Assert.That(
+            viewModel.SearchResult,
+            Is.Empty,
+            "Finishing the worker does not authorize a batch after cancellation or tab disposal."
+        );
     }
 
     [AvaloniaTest]
@@ -120,10 +139,13 @@ public sealed class LibraryTabSearchLifetimeTests
         var second = new LibraryItemViewModel { DisplayName = "Second", FullDisplayName = "Second" };
         viewModel.AllItems.AddRange([first, second]);
         Task.Run(async () =>
-        {
-            await viewModel.Search("First", CancellationToken.None);
-            await viewModel.Search("Second", CancellationToken.None);
-        }).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+            {
+                await viewModel.Search("First", CancellationToken.None);
+                await viewModel.Search("Second", CancellationToken.None);
+            })
+            .WaitAsync(TimeSpan.FromSeconds(5))
+            .GetAwaiter()
+            .GetResult();
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(viewModel.SearchResult, Is.EqualTo(new[] { second }));
@@ -146,7 +168,8 @@ public sealed class LibraryTabSearchLifetimeTests
             await HeadlessTestHelpers.WaitUntilAsync(() => query.Length == 0 || viewModel.SearchResult.Count == 1);
             HeadlessTestHelpers.Render(2);
             Control row = list.ContainerFromIndex(0)!;
-            Avalonia.Controls.TextBlock text = row.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>()
+            Avalonia.Controls.TextBlock text = row.GetVisualDescendants()
+                .OfType<Avalonia.Controls.TextBlock>()
                 .First(t => t.Text == "Needle");
             Assert.That(row.DataContext, Is.SameAs(item), query);
             Assert.That(text.DataContext, Is.SameAs(item), query);
@@ -190,7 +213,11 @@ public sealed class LibraryTabSearchLifetimeTests
 
     private static LibraryTabViewModel CreateViewModel()
     {
-        var viewModel = new LibraryTabViewModel(TestShell.FontManager, TestShell.Library, TestShell.Configuration.EditorConfig);
+        var viewModel = new LibraryTabViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            TestShell.Configuration.EditorConfig
+        );
         viewModel.AllItems.Clear();
         return viewModel;
     }

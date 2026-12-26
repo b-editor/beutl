@@ -25,7 +25,13 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
     private readonly BeutlApiApplication _app;
     private readonly ReactivePropertySlim<string?> _unavailableVersion = new();
 
-    public PackageDetailsPageViewModel(Package package, BeutlApiApplication app, EditorService editorService, ProjectService projectService, string? requestedVersion = null)
+    public PackageDetailsPageViewModel(
+        Package package,
+        BeutlApiApplication app,
+        EditorService editorService,
+        ProjectService projectService,
+        string? requestedVersion = null
+    )
     {
         Package = package;
         _app = app;
@@ -33,29 +39,32 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
         _library = app.GetResource<LibraryService>();
         var releasesReady = new BehaviorSubject<bool>(false);
 
-        DisplayName = package.DisplayName
-            .Select(x => !string.IsNullOrWhiteSpace(x) ? x : Package.Name)
+        DisplayName = package
+            .DisplayName.Select(x => !string.IsNullOrWhiteSpace(x) ? x : Package.Name)
             .ToReadOnlyReactivePropertySlim(Package.Name)
             .DisposeWith(_disposables);
 
-        KindText = package.Tags
-            .Select(x => KindToText(x.GetPackageKind()))
+        KindText = package
+            .Tags.Select(x => KindToText(x.GetPackageKind()))
             .ToReadOnlyReactivePropertySlim(KindToText(PackageKind.Extension))
             .DisposeWith(_disposables);
 
         // The reserved tags say what kind the package is, which the badge above already
         // shows; listing them again reads like tags the author chose.
-        VisibleTags = package.Tags
-            .Select(x => x.VisibleTags().ToArray())
+        VisibleTags = package
+            .Tags.Select(x => x.VisibleTags().ToArray())
             .ToReadOnlyReactivePropertySlim<string[]>([])
             .DisposeWith(_disposables);
 
         VersionSelectionError = _unavailableVersion
-            .Select(version => version == null ? null : string.Format(ExtensionsStrings.RequestedVersionUnavailable, version))
+            .Select(version =>
+                version == null ? null : string.Format(ExtensionsStrings.RequestedVersionUnavailable, version)
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         _unavailableVersion.DisposeWith(_disposables);
-        SelectedRelease.Where(release => release != null)
+        SelectedRelease
+            .Where(release => release != null)
             .Subscribe(_ => _unavailableVersion.Value = null)
             .DisposeWith(_disposables);
 
@@ -73,29 +82,31 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
                         await PackageReleaseRefreshCoordinator.RefreshAsync(
                             releasesReady,
                             () => Package.RefreshAsync(_lifetimeCts.Token),
-                            (start, count) => package.GetReleasesAsync(
-                                _lifetimeCts.Token,
-                                start,
-                                count),
+                            (start, count) => package.GetReleasesAsync(_lifetimeCts.Token, start, count),
                             releases =>
                             {
-                                string? versionToSelect = requestedVersion ?? SelectedRelease.Value?.Version.Value ?? _unavailableVersion.Value;
+                                string? versionToSelect = requestedVersion
+                                    ?? SelectedRelease.Value?.Version.Value
+                                    ?? _unavailableVersion.Value;
                                 AllReleases.Clear();
                                 AllReleases.AddRange(releases);
 
                                 LatestRelease.Value = releases.FirstOrDefault();
-                                SelectedRelease.Value = versionToSelect == null
-                                    ? GetDefaultRelease(releases)
-                                    : releases.FirstOrDefault(release => NuGetVersion.Parse(release.Version.Value)
-                                        .Equals(NuGetVersion.Parse(versionToSelect)));
+                                SelectedRelease.Value =
+                                    versionToSelect == null
+                                        ? GetDefaultRelease(releases)
+                                        : releases.FirstOrDefault(release =>
+                                            NuGetVersion
+                                                .Parse(release.Version.Value)
+                                                .Equals(NuGetVersion.Parse(versionToSelect))
+                                        );
                                 _unavailableVersion.Value = SelectedRelease.Value == null ? versionToSelect : null;
                                 requestedVersion = null;
-                            });
+                            }
+                        );
                     }
                 }
-                catch (OperationCanceledException) when (_lifetimeCts.IsCancellationRequested)
-                {
-                }
+                catch (OperationCanceledException) when (_lifetimeCts.IsCancellationRequested) { }
                 catch (Exception e)
                 {
                     activity?.SetStatus(ActivityStatusCode.Error);
@@ -110,15 +121,18 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
             .DisposeWith(_disposables);
 
         IObservable<PackageChangesQueue.EventType> observable = _handler.Queue.GetObservable(package.Name);
-        CanCancel = observable.Select(x => x != PackageChangesQueue.EventType.None)
+        CanCancel = observable
+            .Select(x => x != PackageChangesQueue.EventType.None)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        CanInstallOrUpdate = SelectedRelease.Select(release => release?.CanInstall() == true)
+        CanInstallOrUpdate = SelectedRelease
+            .Select(release => release?.CanInstall() == true)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        IsVersionUnsupported = SelectedRelease.CombineLatest(CanInstallOrUpdate)
+        IsVersionUnsupported = SelectedRelease
+            .CombineLatest(CanInstallOrUpdate)
             .Select(x => x.First != null && !x.Second)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
@@ -130,30 +144,33 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        IObservable<PackageIdentity?> releaseResolutionRequests =
-            PackageReleaseResolver.ObserveWhenReleasesReady(
-                _handler.InstalledPackageRepository.GetPackageObservable(package.Name),
-                releasesReady,
-                UiThreadScheduler.Instance);
+        IObservable<PackageIdentity?> releaseResolutionRequests = PackageReleaseResolver.ObserveWhenReleasesReady(
+            _handler.InstalledPackageRepository.GetPackageObservable(package.Name),
+            releasesReady,
+            UiThreadScheduler.Instance
+        );
 
-        PackageReleaseResolver.ObserveLatest(
+        PackageReleaseResolver
+            .ObserveLatest(
                 releaseResolutionRequests,
                 UiThreadScheduler.Instance,
                 () => SelectedRelease.Value,
                 () => AllReleases,
                 version => Package.GetReleaseAsync(version, _lifetimeCts.Token),
-                ex => _logger.LogWarning(ex, "Failed to resolve installed release for {PackageId}.", Package.Name))
+                ex => _logger.LogWarning(ex, "Failed to resolve installed release for {PackageId}.", Package.Name)
+            )
             .Subscribe(release => CurrentRelease.Value = release)
             .DisposeWith(_disposables);
 
         IsUpdateButtonVisible = new[]
-            {
-                CurrentRelease.CombineLatest(SelectedRelease)
-                    .Select(x => x.First != null && x.First.Version.Value != x.Second?.Version.Value),
-                CanCancel.Inverse(),
-                CanInstallOrUpdate,
-                notBusy
-            }
+        {
+            CurrentRelease
+                .CombineLatest(SelectedRelease)
+                .Select(x => x.First != null && x.First.Version.Value != x.Second?.Version.Value),
+            CanCancel.Inverse(),
+            CanInstallOrUpdate,
+            notBusy,
+        }
             .CombineLatestValuesAreAllTrue()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
@@ -163,13 +180,15 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        Downgrade = SelectedRelease.CombineLatest(CurrentRelease)
+        Downgrade = SelectedRelease
+            .CombineLatest(CurrentRelease)
             .Select(x =>
             {
                 if (x.First is { } selected && x.Second is { } current)
                 {
-                    return NuGetVersion.Parse(selected.Version.Value)
-                        .CompareTo(NuGetVersion.Parse(current.Version.Value)) < 0;
+                    return NuGetVersion
+                            .Parse(selected.Version.Value)
+                            .CompareTo(NuGetVersion.Parse(current.Version.Value)) < 0;
                 }
                 else
                 {
@@ -179,12 +198,14 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        SelectingLatestVersion = SelectedRelease.CombineLatest(LatestRelease)
+        SelectingLatestVersion = SelectedRelease
+            .CombineLatest(LatestRelease)
             .Select(x => x.First?.Version?.Value == x.Second?.Version?.Value)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        InstallButtonText = Package.FormattedPrice.CombineLatest(Package.Owned)
+        InstallButtonText = Package
+            .FormattedPrice.CombineLatest(Package.Owned)
             .Select(t => (t.Second ? null : t.First) ?? ExtensionsStrings.Install)
             .ToReadOnlyReactivePropertySlim(ExtensionsStrings.Install)
             .DisposeWith(_disposables);
@@ -193,29 +214,25 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
             .WithSubscribe(InstallAsync)
             .DisposeWith(_disposables);
 
-        Update = new AsyncReactiveCommand(IsUpdateButtonVisible)
-            .WithSubscribe(UpdateAsync)
-            .DisposeWith(_disposables);
+        Update = new AsyncReactiveCommand(IsUpdateButtonVisible).WithSubscribe(UpdateAsync).DisposeWith(_disposables);
 
-        Uninstall = new AsyncReactiveCommand(IsBusy.Inverse())
-            .WithSubscribe(UninstallAsync)
-            .DisposeWith(_disposables);
+        Uninstall = new AsyncReactiveCommand(IsBusy.Inverse()).WithSubscribe(UninstallAsync).DisposeWith(_disposables);
 
-        Cancel = new AsyncReactiveCommand()
-            .WithSubscribe(CancelAsync)
-            .DisposeWith(_disposables);
+        Cancel = new AsyncReactiveCommand().WithSubscribe(CancelAsync).DisposeWith(_disposables);
 
-        Restart = new AsyncReactiveCommand()
-            .WithSubscribe(_handler.RestartAsync)
-            .DisposeWith(_disposables);
+        Restart = new AsyncReactiveCommand().WithSubscribe(_handler.RestartAsync).DisposeWith(_disposables);
 
         Refresh.Execute();
     }
 
     private Task InstallAsync()
     {
-        return StorePageCommand.RunAsync(_handler.Notifications,
-            IsBusy, "PackageDetailsPage.Install", _lifetimeCts.Token, _logger,
+        return StorePageCommand.RunAsync(
+            _handler.Notifications,
+            IsBusy,
+            "PackageDetailsPage.Install",
+            _lifetimeCts.Token,
+            _logger,
             async activity =>
             {
                 if (SelectedRelease.Value is not { } release)
@@ -238,13 +255,18 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
                     await _handler.InstallOrQueueAsync(release, packageId, _logger, _lifetimeCts.Token);
                 }
             },
-            statusText: StatusText);
+            statusText: StatusText
+        );
     }
 
     private Task UpdateAsync()
     {
-        return StorePageCommand.RunAsync(_handler.Notifications,
-            IsBusy, "PackageDetailsPage.Update", _lifetimeCts.Token, _logger,
+        return StorePageCommand.RunAsync(
+            _handler.Notifications,
+            IsBusy,
+            "PackageDetailsPage.Update",
+            _lifetimeCts.Token,
+            _logger,
             async activity =>
             {
                 if (SelectedRelease.Value is not { } release)
@@ -268,10 +290,12 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
                         packageId,
                         token => _handler.DownloadAndLoadPackage(release, packageId, token),
                         _logger,
-                        _lifetimeCts.Token);
+                        _lifetimeCts.Token
+                    );
                 }
             },
-            statusText: StatusText);
+            statusText: StatusText
+        );
     }
 
     private Task UninstallAsync()
@@ -281,13 +305,11 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
 
     private Task CancelAsync()
     {
-        return StorePageCommand.RunAsync(_handler.Notifications,
-            IsBusy, null, CancellationToken.None, _logger,
-            _ =>
-            {
-                _handler.Cancel(Package.Name);
-                return Task.CompletedTask;
-            });
+        return StorePageCommand.RunAsync(_handler.Notifications, IsBusy, null, CancellationToken.None, _logger, _ =>
+        {
+            _handler.Cancel(Package.Name);
+            return Task.CompletedTask;
+        });
     }
 
     private Release? GetDefaultRelease(Release[] releases)
@@ -381,7 +403,7 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
             PackageKind.Material => ExtensionsStrings.PackageKind_Material,
             PackageKind.Template => ExtensionsStrings.PackageKind_Template,
             PackageKind.Both => ExtensionsStrings.PackageKind_Both,
-            _ => ExtensionsStrings.PackageKind_Extension
+            _ => ExtensionsStrings.PackageKind_Extension,
         };
     }
 }

@@ -81,8 +81,20 @@ public partial class ShakeEffect : FilterEffect
         {
             base.Reconcile(obj, context, ref versionBumped);
 
-            ResourceReconciler.ReconcileValue(this, context, ((ShakeEffect)obj).StrengthX, ref _strengthX, ref versionBumped);
-            ResourceReconciler.ReconcileValue(this, context, ((ShakeEffect)obj).StrengthY, ref _strengthY, ref versionBumped);
+            ResourceReconciler.ReconcileValue(
+                this,
+                context,
+                ((ShakeEffect)obj).StrengthX,
+                ref _strengthX,
+                ref versionBumped
+            );
+            ResourceReconciler.ReconcileValue(
+                this,
+                context,
+                ((ShakeEffect)obj).StrengthY,
+                ref _strengthY,
+                ref versionBumped
+            );
             ResourceReconciler.ReconcileValue(this, context, ((ShakeEffect)obj).Speed, ref _speed, ref versionBumped);
 
             float oldTime = _time;
@@ -105,25 +117,35 @@ public partial class ShakeEffect : FilterEffect
 
             var effect = (ShakeEffect)RequireOriginal();
             context.CustomEffectWithSamplingBounds(
-                (time: Time, speed: Speed, strengthX: StrengthX, strengthY: StrengthY, random: effect._random, offset: effect._offset),
+                (
+                    time: Time,
+                    speed: Speed,
+                    strengthX: StrengthX,
+                    strengthY: StrengthY,
+                    random: effect._random,
+                    offset: effect._offset
+                ),
                 static (data, effectContext) =>
                 {
-                    effectContext.ForEach((i, target) =>
-                    {
-                        float a = data.time * data.speed / 100 + data.offset;
-                        float b = i + data.offset;
-                        float randomX = data.random.Perlin(a, b);
-                        float randomY = data.random.Perlin(b, a);
-                        randomX = (randomX - 0.5F) * 2F * data.strengthX;
-                        randomY = (randomY - 0.5F) * 2F * data.strengthY;
-                        randomX = ClampOffset(randomX);
-                        randomY = ClampOffset(randomY);
-                        target.Bounds = target.Bounds.Translate(new Vector(randomX, randomY));
-                    });
+                    effectContext.ForEach(
+                        (i, target) =>
+                        {
+                            float a = data.time * data.speed / 100 + data.offset;
+                            float b = i + data.offset;
+                            float randomX = data.random.Perlin(a, b);
+                            float randomY = data.random.Perlin(b, a);
+                            randomX = (randomX - 0.5F) * 2F * data.strengthX;
+                            randomY = (randomY - 0.5F) * 2F * data.strengthY;
+                            randomX = ClampOffset(randomX);
+                            randomY = ClampOffset(randomY);
+                            target.Bounds = target.Bounds.Translate(new Vector(randomX, randomY));
+                        }
+                    );
                 },
                 // A target moves by at most its strength on each axis, so a part of the output reads no further than
                 // that around it. Content far past the frame, such as a camera rig's, then is not drawn whole.
-                static (data, output) => output.Inflate(new Thickness(Reach(data.strengthX), Reach(data.strengthY))));
+                static (data, output) => output.Inflate(new Thickness(Reach(data.strengthX), Reach(data.strengthY)))
+            );
         }
 
         // The noise stays within [0, 1], so an offset is at most the clamped strength; a pixel more absorbs rounding.

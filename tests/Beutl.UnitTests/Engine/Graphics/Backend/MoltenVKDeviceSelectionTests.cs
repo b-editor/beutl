@@ -24,7 +24,8 @@ public sealed class MoltenVKDeviceSelectionTests
         string name,
         PhysicalDeviceType type,
         DriverId driver,
-        bool expected)
+        bool expected
+    )
     {
         VulkanPhysicalDeviceInfo device = CreateDevice(name, type, driver);
 
@@ -39,30 +40,47 @@ public sealed class MoltenVKDeviceSelectionTests
     public void OnMacOS_OnlyTheDevicesMoltenVKDrivesAreOffered()
     {
         VulkanPhysicalDeviceInfo swiftShader = CreateDevice(
-            "SwiftShader Device (Subzero)", PhysicalDeviceType.Cpu, DriverId.GoogleSwiftshader);
+            "SwiftShader Device (Subzero)",
+            PhysicalDeviceType.Cpu,
+            DriverId.GoogleSwiftshader
+        );
         VulkanPhysicalDeviceInfo intel = CreateDevice(
-            "Intel(R) UHD Graphics 630", PhysicalDeviceType.IntegratedGpu, DriverId.Moltenvk);
+            "Intel(R) UHD Graphics 630",
+            PhysicalDeviceType.IntegratedGpu,
+            DriverId.Moltenvk
+        );
         VulkanPhysicalDeviceInfo amd = CreateDevice(
-            "AMD Radeon Pro 5500M", PhysicalDeviceType.DiscreteGpu, DriverId.Moltenvk);
+            "AMD Radeon Pro 5500M",
+            PhysicalDeviceType.DiscreteGpu,
+            DriverId.Moltenvk
+        );
 
         // SwiftShader comes first, as the loader may enumerate it: a device left in the list could also be the one
         // chosen automatically.
         Assert.That(
             VulkanInstance.FilterRenderableDevices([swiftShader, intel, amd], macOS: true),
-            Is.EqualTo(new[] { intel, amd }));
+            Is.EqualTo(new[] { intel, amd })
+        );
     }
 
     [Test]
     public void ElsewhereEveryDeviceIsOffered()
     {
         VulkanPhysicalDeviceInfo swiftShader = CreateDevice(
-            "SwiftShader Device (Subzero)", PhysicalDeviceType.Cpu, DriverId.GoogleSwiftshader);
+            "SwiftShader Device (Subzero)",
+            PhysicalDeviceType.Cpu,
+            DriverId.GoogleSwiftshader
+        );
         VulkanPhysicalDeviceInfo radeon = CreateDevice(
-            "AMD Radeon RX 7600 (RADV NAVI33)", PhysicalDeviceType.DiscreteGpu, DriverId.MesaRadv);
+            "AMD Radeon RX 7600 (RADV NAVI33)",
+            PhysicalDeviceType.DiscreteGpu,
+            DriverId.MesaRadv
+        );
 
         Assert.That(
             VulkanInstance.FilterRenderableDevices([swiftShader, radeon], macOS: false),
-            Is.EqualTo(new[] { swiftShader, radeon }));
+            Is.EqualTo(new[] { swiftShader, radeon })
+        );
     }
 
     // Windows and Linux register the bundled SwiftShader beside the system drivers, and the loader may list it first.
@@ -70,11 +88,20 @@ public sealed class MoltenVKDeviceSelectionTests
     public void ElsewhereADiscreteThenAnIntegratedGpuIsSelectedBeforeSwiftShader()
     {
         VulkanPhysicalDeviceInfo swiftShader = CreateDevice(
-            "SwiftShader Device (Subzero)", PhysicalDeviceType.Cpu, DriverId.GoogleSwiftshader);
+            "SwiftShader Device (Subzero)",
+            PhysicalDeviceType.Cpu,
+            DriverId.GoogleSwiftshader
+        );
         VulkanPhysicalDeviceInfo intel = CreateDevice(
-            "Intel(R) UHD Graphics 770", PhysicalDeviceType.IntegratedGpu, DriverId.IntelOpenSourceMesa);
+            "Intel(R) UHD Graphics 770",
+            PhysicalDeviceType.IntegratedGpu,
+            DriverId.IntelOpenSourceMesa
+        );
         VulkanPhysicalDeviceInfo radeon = CreateDevice(
-            "AMD Radeon RX 7600 (RADV NAVI33)", PhysicalDeviceType.DiscreteGpu, DriverId.MesaRadv);
+            "AMD Radeon RX 7600 (RADV NAVI33)",
+            PhysicalDeviceType.DiscreteGpu,
+            DriverId.MesaRadv
+        );
 
         Assert.Multiple(() =>
         {
@@ -90,11 +117,15 @@ public sealed class MoltenVKDeviceSelectionTests
     public void OnMacOS_AMacWhoseOnlyDeviceIsSwiftShader_HasNoDeviceToSelect()
     {
         VulkanPhysicalDeviceInfo swiftShader = CreateDevice(
-            "SwiftShader Device (Subzero)", PhysicalDeviceType.Cpu, DriverId.GoogleSwiftshader);
+            "SwiftShader Device (Subzero)",
+            PhysicalDeviceType.Cpu,
+            DriverId.GoogleSwiftshader
+        );
 
         Assert.That(
             VulkanInstance.SelectBest(VulkanInstance.FilterRenderableDevices([swiftShader], macOS: true)),
-            Is.Null);
+            Is.Null
+        );
     }
 
     [Test]
@@ -102,7 +133,10 @@ public sealed class MoltenVKDeviceSelectionTests
     public void OnMacOS_ADeviceMoltenVKDoesNotDrive_IsRefusedBeforeAnythingIsCreatedOnIt()
     {
         VulkanPhysicalDeviceInfo swiftShader = CreateDevice(
-            "SwiftShader Device (Subzero)", PhysicalDeviceType.Cpu, DriverId.GoogleSwiftshader);
+            "SwiftShader Device (Subzero)",
+            PhysicalDeviceType.Cpu,
+            DriverId.GoogleSwiftshader
+        );
 
         // No instance is passed: the device has to be refused before the context calls into Vulkan or Metal at all,
         // so that GraphicsContextFactory falls back to CPU rendering without a half-built context.
@@ -137,17 +171,22 @@ public sealed class MoltenVKDeviceSelectionTests
         VulkanInstance instance = GraphicsContextFactory.VulkanInstance
             ?? throw new InvalidOperationException("The shared context exists without a Vulkan instance.");
 
-        VulkanPhysicalDeviceInfo[] enumerated = instance.EnumeratePhysicalDevices()
+        VulkanPhysicalDeviceInfo[] enumerated = instance
+            .EnumeratePhysicalDevices()
             .Select(instance.GetPhysicalDeviceDetails)
             .ToArray();
-        VulkanPhysicalDeviceInfo? swiftShader = enumerated.FirstOrDefault(
-            static device => device.Name.Contains("SwiftShader", StringComparison.OrdinalIgnoreCase));
+        VulkanPhysicalDeviceInfo? swiftShader = enumerated.FirstOrDefault(static device =>
+            device.Name.Contains("SwiftShader", StringComparison.OrdinalIgnoreCase)
+        );
         GraphicsDeviceInfo[] offered = GraphicsContextFactory.GetAvailableDevices();
 
         Assert.Multiple(() =>
         {
-            Assert.That(enumerated.Where(static device => device.IsMoltenVK), Is.Not.Empty,
-                "the shared context is up, so MoltenVK has to report at least one device by its driver ID");
+            Assert.That(
+                enumerated.Where(static device => device.IsMoltenVK),
+                Is.Not.Empty,
+                "the shared context is up, so MoltenVK has to report at least one device by its driver ID"
+            );
             Assert.That(offered, Is.Not.Empty);
             Assert.That(offered.Select(static device => device.IsMoltenVK), Has.All.True);
         });
@@ -165,13 +204,14 @@ public sealed class MoltenVKDeviceSelectionTests
         RenderThread.Dispatcher.Invoke(() =>
         {
             using var scope = InstalledGraphicsScope.InstallReleasing(
-                new InstalledGraphics(null, instance, swiftShader, FailedToInitialize: false));
+                new InstalledGraphics(null, instance, swiftShader, FailedToInitialize: false)
+            );
             fallback = GraphicsContextFactory.GetOrCreateShared();
         });
 
         Assert.That(fallback, Is.Null, "a SwiftShader context on macOS has no Skia GPU context to render with");
     }
 
-    private static VulkanPhysicalDeviceInfo CreateDevice(string name, PhysicalDeviceType type, DriverId driver)
-        => new(default, name, type, (uint)Vk.Version13, new VulkanMemoryInfo(0), driver);
+    private static VulkanPhysicalDeviceInfo CreateDevice(string name, PhysicalDeviceType type, DriverId driver) =>
+        new(default, name, type, (uint)Vk.Version13, new VulkanMemoryInfo(0), driver);
 }

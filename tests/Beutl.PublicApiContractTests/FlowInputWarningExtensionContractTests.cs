@@ -26,8 +26,10 @@ public sealed class FlowInputWarningExtensionContractTests
             Assert.That(operatorContract.RequiredInput, Is.EqualTo(FlowInputKind.Drawable));
             Assert.That(operatorContract.ConsumedInputs, Is.EqualTo(FlowInputKind.Drawable));
             Assert.That(operatorContract.HasNestedInput, Is.False);
-            Assert.That(operatorContract.MissingInputMessage,
-                Is.EqualTo("Plugin flow operator needs a visual input ({0})."));
+            Assert.That(
+                operatorContract.MissingInputMessage,
+                Is.EqualTo("Plugin flow operator needs a visual input ({0}).")
+            );
         }
 
         operatorObject.Children.Add(new RectShape());
@@ -39,9 +41,11 @@ public sealed class FlowInputWarningExtensionContractTests
     {
         IFlowInputOperator operatorContract = new MinimalFlowInputOperator();
         MethodInfo consumed = typeof(IFlowInputOperator)
-            .GetProperty(nameof(IFlowInputOperator.ConsumedInputs))!.GetMethod!;
+            .GetProperty(nameof(IFlowInputOperator.ConsumedInputs))!
+            .GetMethod!;
         MethodInfo nested = typeof(IFlowInputOperator)
-            .GetProperty(nameof(IFlowInputOperator.HasNestedInput))!.GetMethod!;
+            .GetProperty(nameof(IFlowInputOperator.HasNestedInput))!
+            .GetMethod!;
 
         using (Assert.EnterMultipleScope())
         {
@@ -59,19 +63,18 @@ public sealed class FlowInputWarningExtensionContractTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(typeof(IFlowOperator).GetMembers(
-                    BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly),
-                Is.Empty);
+            Assert.That(
+                typeof(IFlowOperator).GetMembers(
+                    BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly
+                ),
+                Is.Empty
+            );
             Assert.That(typeof(IFlowOperator).GetInterfaces(), Is.Empty);
             Assert.That(typeof(IFlowInputOperator).IsAssignableFrom(typeof(LegacyPluginFlowOperator)), Is.False);
         }
 
         var legacy = new LegacyPluginFlowOperator();
-        var element = new Element
-        {
-            Start = { Value = MediaTime.Zero },
-            Length = { Value = MediaTime.FromSeconds(2) }
-        };
+        var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(2) } };
         element.AddObject(legacy);
 
         using (Assert.EnterMultipleScope())
@@ -96,8 +99,10 @@ public sealed class FlowInputWarningExtensionContractTests
         ];
 
         Assert.That(builtIns.All(type => typeof(IFlowInputOperator).IsAssignableFrom(type)), Is.True);
-        Assert.That(FlowInputKind.Any,
-            Is.EqualTo(FlowInputKind.Drawable | FlowInputKind.Object3D | FlowInputKind.Light3D | FlowInputKind.Sound));
+        Assert.That(
+            FlowInputKind.Any,
+            Is.EqualTo(FlowInputKind.Drawable | FlowInputKind.Object3D | FlowInputKind.Light3D | FlowInputKind.Sound)
+        );
     }
 
     private sealed class MinimalFlowInputOperator : IFlowInputOperator
@@ -130,9 +135,7 @@ public sealed partial class PluginFlowOperator : Drawable, IFlowInputOperator
     {
         protected override Size MeasureCore(Size availableSize) => Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }
 
@@ -142,8 +145,6 @@ public sealed partial class LegacyPluginFlowOperator : Drawable, IFlowOperator
     {
         protected override Size MeasureCore(Size availableSize) => Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }

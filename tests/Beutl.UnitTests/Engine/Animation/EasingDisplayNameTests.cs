@@ -10,11 +10,14 @@ namespace Beutl.UnitTests.Engine.Animation;
 [TestFixture]
 public class EasingDisplayNameTests
 {
-    private static readonly Type[] s_builtInEasings = typeof(Easing).Assembly.GetTypes()
-        .Where(type => type.IsPublic
-                       && !type.IsAbstract
-                       && typeof(Easing).IsAssignableFrom(type)
-                       && type.GetConstructor(Type.EmptyTypes) is not null)
+    private static readonly Type[] s_builtInEasings = typeof(Easing)
+        .Assembly.GetTypes()
+        .Where(type =>
+            type.IsPublic
+            && !type.IsAbstract
+            && typeof(Easing).IsAssignableFrom(type)
+            && type.GetConstructor(Type.EmptyTypes) is not null
+        )
         .ToArray();
 
     [Test]
@@ -42,19 +45,23 @@ public class EasingDisplayNameTests
                 {
                     DisplayAttribute? display = type.GetCustomAttribute<DisplayAttribute>();
                     Assert.That(display, Is.Not.Null, $"{type.Name} has no DisplayAttribute");
-                    Assert.That(display!.ResourceType, Is.EqualTo(typeof(GraphicsStrings)),
-                        $"{type.Name} must read its name from GraphicsStrings");
+                    Assert.That(
+                        display!.ResourceType,
+                        Is.EqualTo(typeof(GraphicsStrings)),
+                        $"{type.Name} must read its name from GraphicsStrings"
+                    );
 
                     string? name = display.GetName();
                     string? translated = resources!.GetString(display.Name!, ignoreCase: false);
                     Assert.Multiple(() =>
                     {
-                        Assert.That(name, Is.Not.Null.And.Not.Empty,
-                            $"{type.Name} has no name in {label}");
-                        Assert.That(name, Is.Not.EqualTo(type.Name),
-                            $"{type.Name} shows its class name in {label}");
-                        Assert.That(translated, Is.Not.Null.And.Not.Empty,
-                            $"{type.Name} is missing from the {label} resource set");
+                        Assert.That(name, Is.Not.Null.And.Not.Empty, $"{type.Name} has no name in {label}");
+                        Assert.That(name, Is.Not.EqualTo(type.Name), $"{type.Name} shows its class name in {label}");
+                        Assert.That(
+                            translated,
+                            Is.Not.Null.And.Not.Empty,
+                            $"{type.Name} is missing from the {label} resource set"
+                        );
                     });
                 }
             }

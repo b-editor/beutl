@@ -62,9 +62,15 @@ public class ExportSnapshotGpuDownscaleTests
             {
                 Assert.That(gpuExport.Width, Is.EqualTo(64));
                 Assert.That(gpuExport.Height, Is.EqualTo(64));
-                Assert.That(gpuExport.ColorType, Is.EqualTo(sdrBgra ? BitmapColorType.Bgra8888 : BitmapColorType.RgbaF16));
+                Assert.That(
+                    gpuExport.ColorType,
+                    Is.EqualTo(sdrBgra ? BitmapColorType.Bgra8888 : BitmapColorType.RgbaF16)
+                );
                 Assert.That(gpuExport.AlphaType, Is.EqualTo(BitmapAlphaType.Premul));
-                Assert.That(gpuExport.ColorSpace, Is.EqualTo(sdrBgra ? BitmapColorSpace.Srgb : BitmapColorSpace.LinearSrgb));
+                Assert.That(
+                    gpuExport.ColorSpace,
+                    Is.EqualTo(sdrBgra ? BitmapColorSpace.Srgb : BitmapColorSpace.LinearSrgb)
+                );
             });
 
             // Center pixel must match the ellipse's color closely between GPU and CPU downscale/conversion paths.

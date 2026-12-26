@@ -21,14 +21,20 @@ public sealed class SwiftShaderLifetimeTests
         return TestWorkerProgram.RunAsync(
             start => start.Environment["VK_DRIVER_FILES"] = manifest,
             TestWorkerProgram.SwiftShaderLifetimeWorkerArgument,
-            action);
+            action
+        );
     }
 
     private static string GetBundledDriverManifest()
     {
         string architecture = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
         string manifest = Path.Combine(
-            AppContext.BaseDirectory, "runtimes", $"linux-{architecture}", "native", "vk_swiftshader_icd.json");
+            AppContext.BaseDirectory,
+            "runtimes",
+            $"linux-{architecture}",
+            "native",
+            "vk_swiftshader_icd.json"
+        );
         Assert.That(File.Exists(manifest), Is.True, "The regression must exercise the bundled SwiftShader driver.");
         return manifest;
     }
@@ -39,15 +45,19 @@ public sealed class SwiftShaderLifetimeTests
         try
         {
             string manifest = GetBundledDriverManifest();
-            Assert.That(Environment.GetEnvironmentVariable("VK_DRIVER_FILES"), Is.EqualTo(manifest),
-                "The worker must start with the bundled ICD selected before native Vulkan discovery.");
+            Assert.That(
+                Environment.GetEnvironmentVariable("VK_DRIVER_FILES"),
+                Is.EqualTo(manifest),
+                "The worker must start with the bundled ICD selected before native Vulkan discovery."
+            );
 
             VulkanTestEnvironment.InvokeOnRenderThread(() =>
             {
                 int cycles = action == "restart" ? 3 : 1;
                 for (int cycle = 0; cycle < cycles; cycle++)
                 {
-                    GraphicsDeviceInfo driver = GraphicsContextFactory.GetAvailableDevices()
+                    GraphicsDeviceInfo driver = GraphicsContextFactory
+                        .GetAvailableDevices()
                         .Single(device => device.Name.Contains("SwiftShader", StringComparison.OrdinalIgnoreCase));
                     Assert.That(GraphicsContextFactory.SelectGpuByName(driver.Name), Is.True);
 

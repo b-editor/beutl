@@ -29,16 +29,20 @@ public static class CoreObjectClipboard
         where T : class, ICoreObject
     {
         result = null;
-        if (string.IsNullOrEmpty(json)) return false;
+        if (string.IsNullOrEmpty(json))
+            return false;
         try
         {
-            if (JsonNode.Parse(json) is not JsonObject jsonObj) return false;
+            if (JsonNode.Parse(json) is not JsonObject jsonObj)
+                return false;
 
             Type baseType = typeof(T);
             Type? actualType = CoreSerializer.ResolveActualType(jsonObj, baseType);
-            if (actualType == null || !actualType.IsAssignableTo(baseType)) return false;
+            if (actualType == null || !actualType.IsAssignableTo(baseType))
+                return false;
 
-            if (Activator.CreateInstance(actualType) is not ICoreSerializable tmp) return false;
+            if (Activator.CreateInstance(actualType) is not ICoreSerializable tmp)
+                return false;
             CoreSerializer.PopulateFromJsonObject(tmp, actualType, jsonObj);
 
             ObjectRegenerator.Regenerate(tmp, actualType, out ICoreSerializable newInstance);
@@ -55,7 +59,8 @@ public static class CoreObjectClipboard
     // 先頭が '{' かどうかだけを見る簡易判定
     public static bool IsJsonData(string? data)
     {
-        if (string.IsNullOrWhiteSpace(data)) return false;
+        if (string.IsNullOrWhiteSpace(data))
+            return false;
         ReadOnlySpan<char> span = data.AsSpan().TrimStart();
         return span[0] == '{';
     }

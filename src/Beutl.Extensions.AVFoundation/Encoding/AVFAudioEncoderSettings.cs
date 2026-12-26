@@ -27,7 +27,7 @@ public sealed class AVFAudioEncoderSettings : AudioEncoderSettings
         Bits8 = 8,
         Bits16 = 16,
         Bits24 = 24,
-        Bits32 = 32
+        Bits32 = 32,
     }
 
     public enum AudioQuality

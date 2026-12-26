@@ -38,8 +38,13 @@ public sealed class SplitWarpPartBoundsTests
         using Bitmap picture = RenderThread.Dispatcher.Invoke(() =>
         {
             using var renderer = new Renderer(
-                64, 48, RenderIntent.Delivery, renderScale: 1.5f, maxWorkingScale: float.PositiveInfinity,
-                surface: new CpuRenderTarget(96, 72));
+                64,
+                48,
+                RenderIntent.Delivery,
+                renderScale: 1.5f,
+                maxWorkingScale: float.PositiveInfinity,
+                surface: new CpuRenderTarget(96, 72)
+            );
             renderer.Render(RendererTestSupport.CreateFrame(new PixelSize(64, 48), shape));
             return renderer.Snapshot();
         });

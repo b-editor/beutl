@@ -22,13 +22,15 @@ internal interface IProjectRevisionReader
     Task<IReadOnlyDictionary<string, byte[]?>> ReadFilesAsync(
         ProjectRevision revision,
         IReadOnlyCollection<string> paths,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     // Project files that differ between the revision and the working tree, untracked files included.
     // Added, Modified or Deleted; renames are not detected. Non-document rows carry a file type when known.
     Task<IReadOnlyList<FileChange>> GetChangesAgainstWorkingTreeAsync(
         ProjectRevision revision,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     // Project files that differ between two revisions; renames are not detected.
     // Non-document rows carry a file type when known.
@@ -36,14 +38,16 @@ internal interface IProjectRevisionReader
     Task<IReadOnlyList<FileChange>> GetChangesBetweenAsync(
         ProjectRevision from,
         ProjectRevision to,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     // The line diff of one repository-relative path from the revision to the working tree, cut like GetDiffAsync's.
     // An untracked file, which git diff leaves out, reads as added in full.
     Task<string> GetDiffAgainstWorkingTreeAsync(
         ProjectRevision revision,
         string path,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 }
 
 internal sealed class RevisionReadLimitExceededException : InvalidOperationException

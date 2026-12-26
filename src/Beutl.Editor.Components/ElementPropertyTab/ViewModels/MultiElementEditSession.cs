@@ -46,8 +46,9 @@ public sealed class MultiElementEditSession : IDisposable
         UpdateNotes();
 
         // The values the editors show move with the playhead, and so does whether the elements' values differ.
-        services.GetService<IEditorClock>()?.CurrentTime
-            .Skip(1)
+        services
+            .GetService<IEditorClock>()
+            ?.CurrentTime.Skip(1)
             .Sample(s_playheadSampling)
             .ObserveOnUIDispatcher()
             .Subscribe(_ => _valuesChanged.OnNext(Unit.Default))
@@ -114,10 +115,12 @@ public sealed class MultiElementEditSession : IDisposable
     {
         Element shown = ChooseShown();
         _current.KeepPlaceOf(Shown);
-        if (shown != Shown
+        if (
+            shown != Shown
             || !_current.Compared.SequenceEqual(ComparedElements(shown))
             || !Matches(shown, _current.Element)
-            || !_current.ShowsWhatTheElementsShare())
+            || !_current.ShowsWhatTheElementsShare()
+        )
         {
             Shown = shown;
             CopyState previous = _current;
@@ -152,8 +155,8 @@ public sealed class MultiElementEditSession : IDisposable
     private Element ChooseShown() => Elements.FirstOrDefault(IsEditable) ?? Elements[0];
 
     // A removed element is no longer recorded for undo, though the selection lets go of it only after.
-    private bool IsEditable(Element element)
-        => element.HierarchicalParent is Scene && ElementEditability.IsEditable(element, _scene);
+    private bool IsEditable(Element element) =>
+        element.HierarchicalParent is Scene && ElementEditability.IsEditable(element, _scene);
 
     // The elements other than shown that the tab compares the copy with: those an edit can change, or all of them while
     // none can, as the copy then only shows what they have in common.
@@ -172,10 +175,19 @@ public sealed class MultiElementEditSession : IDisposable
         Element[] compared = ComparedElements(shown);
         var correspondence = new MultiElementCorrespondence(copy);
         var root = new MultiEditRoot(
-            copy, ((IHierarchical)shown).FindHierarchicalRoot(), correspondence, compared, _changed);
+            copy,
+            ((IHierarchical)shown).FindHierarchicalRoot(),
+            correspondence,
+            compared,
+            _changed
+        );
         var replicator = new MultiElementReplicator(
-            correspondence, shown, [.. Elements.Where(element => element != shown)], IsEditable,
-            _services.GetService<IFrameCacheInvalidator>());
+            correspondence,
+            shown,
+            [.. Elements.Where(element => element != shown)],
+            IsEditable,
+            _services.GetService<IFrameCacheInvalidator>()
+        );
         replicator.ValueReached += reached => ReachedByLastValueEdit = [.. reached];
         var mirror = new MultiElementMirror(replicator, correspondence, compared, _valuesChanged, _services);
         return new CopyState(copy, root, correspondence, replicator, mirror, compared, _changed);
@@ -190,8 +202,8 @@ public sealed class MultiElementEditSession : IDisposable
 
     // Whether the copy still holds what the element does. The copy is read from the element and edits reach the element
     // exactly, Ids included, so they compare equal until something else changes the element.
-    private static bool Matches(Element element, Element copy)
-        => JsonNode.DeepEquals(Comparable(Serialize(element)), Comparable(Serialize(copy)));
+    private static bool Matches(Element element, Element copy) =>
+        JsonNode.DeepEquals(Comparable(Serialize(element)), Comparable(Serialize(copy)));
 
     private static JsonObject Serialize(Element element) => CoreSerializer.SerializeToJsonObject(element);
 
@@ -215,12 +227,19 @@ public sealed class MultiElementEditSession : IDisposable
         private readonly MultiElementReplicator _replicator;
         private readonly Subject<Unit> _changed;
         private string _shared;
+
         // Set when an edit of the copy changed what the elements hold, which it did to each of them alike.
         private bool _changedThroughCopy;
 
         public CopyState(
-            Element element, MultiEditRoot root, MultiElementCorrespondence correspondence, MultiElementReplicator replicator,
-            MultiElementMirror mirror, IReadOnlyList<Element> compared, Subject<Unit> changed)
+            Element element,
+            MultiEditRoot root,
+            MultiElementCorrespondence correspondence,
+            MultiElementReplicator replicator,
+            MultiElementMirror mirror,
+            IReadOnlyList<Element> compared,
+            Subject<Unit> changed
+        )
         {
             Element = element;
             _root = root;
@@ -249,15 +268,19 @@ public sealed class MultiElementEditSession : IDisposable
         // changes of time and layer reach no element.
         public void KeepPlaceOf(Element shown)
         {
-            if (Element.Start.Value != shown.Start.Value) Element.Start.Value = shown.Start.Value;
-            if (Element.Length.Value != shown.Length.Value) Element.Length.Value = shown.Length.Value;
-            if (Element.ZIndex.Value != shown.ZIndex.Value) Element.ZIndex.Value = shown.ZIndex.Value;
+            if (Element.Start.Value != shown.Start.Value)
+                Element.Start.Value = shown.Start.Value;
+            if (Element.Length.Value != shown.Length.Value)
+                Element.Length.Value = shown.Length.Value;
+            if (Element.ZIndex.Value != shown.ZIndex.Value)
+                Element.ZIndex.Value = shown.ZIndex.Value;
         }
 
         // The copy can be edited while one of the elements can.
         public void KeepLock(bool locked)
         {
-            if (Element.IsLocked.Value != locked) Element.IsLocked.Value = locked;
+            if (Element.IsLocked.Value != locked)
+                Element.IsLocked.Value = locked;
         }
 
         // Whether the elements still have in common what the copy shows of them: an edit made elsewhere can add or
@@ -314,8 +337,10 @@ public sealed class MultiElementEditSession : IDisposable
                         case IList list:
                             foreach (object? item in list)
                             {
-                                if (item is CoreObject listed and not IKeyFrame
-                                    && MultiElementCorrespondence.IsHeldBy(listed, obj))
+                                if (
+                                    item is CoreObject listed and not IKeyFrame
+                                    && MultiElementCorrespondence.IsHeldBy(listed, obj)
+                                )
                                 {
                                     VisitItem(listed);
                                 }
@@ -341,7 +366,12 @@ public sealed class MultiElementEditSession : IDisposable
 
     // The root of a copy, so that its objects count as attached, tool tabs opened on them see them leave, and the editors
     // of its objects show only what each of the elements it is compared with holds too.
-    private sealed class MultiEditRoot : Hierarchical, IHierarchicalRoot, IPropertyEditorScope, IChildObjectSource, IDisposable
+    private sealed class MultiEditRoot
+        : Hierarchical,
+            IHierarchicalRoot,
+            IPropertyEditorScope,
+            IChildObjectSource,
+            IDisposable
     {
         private readonly IHierarchical? _elementsRoot;
         private readonly MultiElementCorrespondence _correspondence;
@@ -350,8 +380,12 @@ public sealed class MultiElementEditSession : IDisposable
 
         // elementsRoot is the root of the elements' own hierarchy, such as the application that holds their project.
         public MultiEditRoot(
-            Element copy, IHierarchical? elementsRoot, MultiElementCorrespondence correspondence, IReadOnlyList<Element> compared,
-            IObservable<Unit> changed)
+            Element copy,
+            IHierarchical? elementsRoot,
+            MultiElementCorrespondence correspondence,
+            IReadOnlyList<Element> compared,
+            IObservable<Unit> changed
+        )
         {
             _copy = copy;
             _elementsRoot = elementsRoot;
@@ -374,15 +408,20 @@ public sealed class MultiElementEditSession : IDisposable
         // The keyframes of the elements can lie at other times, which an editor of keyframes shows of one element. The
         // rows of separated components edit the components of each element, so a property whose components the copy
         // separates is shown when each element separates them too.
-        public bool Shows(CoreObject owner, IProperty property)
-            => owner is IKeyFrame or IPropertyAnimation
-               || _compared.All(element => _correspondence.Find(owner, element) is { } found
-                                           && MultiElementCorrespondence.FindDisplayedProperty(found, property) is { } shared
-                                           && (property.GetPropertyAnimation() is not IComponentAnimation
-                                               || shared.GetPropertyAnimation() is IComponentAnimation));
+        public bool Shows(CoreObject owner, IProperty property) =>
+            owner is IKeyFrame or IPropertyAnimation
+            || _compared.All(element =>
+                _correspondence.Find(owner, element) is { } found
+                && MultiElementCorrespondence.FindDisplayedProperty(found, property) is { } shared
+                && (
+                    property.GetPropertyAnimation() is not IComponentAnimation
+                    || shared.GetPropertyAnimation() is IComponentAnimation
+                )
+            );
 
-        public bool Shows(CoreObject obj)
-            => obj is IKeyFrame or IPropertyAnimation || _compared.All(element => _correspondence.Find(obj, element) != null);
+        public bool Shows(CoreObject obj) =>
+            obj is IKeyFrame or IPropertyAnimation
+            || _compared.All(element => _correspondence.Find(obj, element) != null);
 
         // A search by Id from an object of the copy goes on from here into the elements' own hierarchy, as one from the
         // elements does: an expression or a reference of the copy names objects of other elements and scenes there. The
@@ -400,15 +439,19 @@ public sealed class MultiElementEditSession : IDisposable
                 yield return _elementsRoot;
         }
 
-        public IReadOnlyList<Type> TypesOf(CoreObject obj)
-            => [.. _compared.Select(element => _correspondence.Find(obj, element)?.GetType())
-                .Prepend(obj.GetType())
-                .OfType<Type>()
-                .Distinct()];
+        public IReadOnlyList<Type> TypesOf(CoreObject obj) =>
+            [
+                .. _compared
+                    .Select(element => _correspondence.Find(obj, element)?.GetType())
+                    .Prepend(obj.GetType())
+                    .OfType<Type>()
+                    .Distinct(),
+            ];
 
         public void Dispose()
         {
-            if (_copy is null) return;
+            if (_copy is null)
+                return;
 
             ((IModifiableHierarchical)this).RemoveChild(_copy);
             _copy = null;

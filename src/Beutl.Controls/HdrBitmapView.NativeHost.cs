@@ -17,11 +17,15 @@ public partial class HdrBitmapView
             "Static", // lpClassName
             "", // lpWindowName
             0x40000000 | 0x10000000, // WS_CHILD | WS_VISIBLE
-            0, 0, 1, 1,
+            0,
+            0,
+            1,
+            1,
             parent.Handle,
             IntPtr.Zero,
             GetModuleHandleW(null),
-            IntPtr.Zero);
+            IntPtr.Zero
+        );
 
         if (hwnd == IntPtr.Zero)
             throw new InvalidOperationException("Failed to create child HWND");
@@ -31,9 +35,19 @@ public partial class HdrBitmapView
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr CreateWindowExW(
-        uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle,
-        int x, int y, int nWidth, int nHeight,
-        IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+        uint dwExStyle,
+        string lpClassName,
+        string lpWindowName,
+        uint dwStyle,
+        int x,
+        int y,
+        int nWidth,
+        int nHeight,
+        IntPtr hWndParent,
+        IntPtr hMenu,
+        IntPtr hInstance,
+        IntPtr lpParam
+    );
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -102,7 +116,13 @@ public partial class HdrBitmapView
     private static extern IntPtr SetWindowLongPtrW(IntPtr hwnd, int index, IntPtr newLong);
 
     [DllImport("user32.dll")]
-    private static extern IntPtr CallWindowProcW(IntPtr previous, IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+    private static extern IntPtr CallWindowProcW(
+        IntPtr previous,
+        IntPtr hwnd,
+        uint message,
+        IntPtr wParam,
+        IntPtr lParam
+    );
 
     [DllImport("user32.dll")]
     private static extern IntPtr DefWindowProcW(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
@@ -181,7 +201,8 @@ public partial class HdrBitmapView
                 Selector("HDR10MetadataWithMinLuminance:maxLuminance:opticalOutputScale:"),
                 MasteringBlackNits,
                 PreviewDisplayMapping.ContentPeakNits,
-                PreviewDisplayMapping.ReferenceWhiteNits);
+                PreviewDisplayMapping.ReferenceWhiteNits
+            );
         }
 
         SendVoid(layer, Selector("setEDRMetadata:"), metadata);
@@ -215,11 +236,12 @@ public partial class HdrBitmapView
     // profile can be a table rather than a matrix, so converting colors serves where reading its tags would not.
     internal static unsafe DisplayPrimaries? GetMacOSPrimaries(IntPtr nsColorSpace)
     {
-        IntPtr colorSpace = nsColorSpace != IntPtr.Zero
-            ? Send(nsColorSpace, Selector("CGColorSpace"))
-            : IntPtr.Zero;
-        if (colorSpace == IntPtr.Zero || CGColorSpaceGetModel(colorSpace) != ColorSpaceModelRgb
-            || s_extendedLinearSrgb.Value == IntPtr.Zero)
+        IntPtr colorSpace = nsColorSpace != IntPtr.Zero ? Send(nsColorSpace, Selector("CGColorSpace")) : IntPtr.Zero;
+        if (
+            colorSpace == IntPtr.Zero
+            || CGColorSpaceGetModel(colorSpace) != ColorSpaceModelRgb
+            || s_extendedLinearSrgb.Value == IntPtr.Zero
+        )
         {
             return null;
         }
@@ -236,7 +258,11 @@ public partial class HdrBitmapView
 
             IntPtr color = CGColorCreate(colorSpace, components);
             IntPtr converted = CGColorCreateCopyByMatchingToColorSpace(
-                s_extendedLinearSrgb.Value, RenderingIntentRelativeColorimetric, color, IntPtr.Zero);
+                s_extendedLinearSrgb.Value,
+                RenderingIntentRelativeColorimetric,
+                color,
+                IntPtr.Zero
+            );
             CGColorRelease(color);
             if (converted == IntPtr.Zero)
                 return null;
@@ -280,7 +306,11 @@ public partial class HdrBitmapView
 
     [DllImport(CoreGraphicsLibrary)]
     private static extern IntPtr CGColorCreateCopyByMatchingToColorSpace(
-        IntPtr space, int intent, IntPtr color, IntPtr options);
+        IntPtr space,
+        int intent,
+        IntPtr color,
+        IntPtr options
+    );
 
     [DllImport(CoreGraphicsLibrary)]
     private static extern unsafe double* CGColorGetComponents(IntPtr color);
@@ -325,7 +355,11 @@ public partial class HdrBitmapView
             if (shape is { } rect)
             {
                 var rectangle = new XRectangle(
-                    (short)rect.X, (short)rect.Y, (ushort)Math.Max(0, rect.Width), (ushort)Math.Max(0, rect.Height));
+                    (short)rect.X,
+                    (short)rect.Y,
+                    (ushort)Math.Max(0, rect.Width),
+                    (ushort)Math.Max(0, rect.Height)
+                );
                 XShapeCombineRectangles(display, window, ShapeBounding, 0, 0, ref rectangle, 1, ShapeSet, Unsorted);
             }
             else
@@ -335,9 +369,7 @@ public partial class HdrBitmapView
 
             XFlush(display);
         }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
-        {
-        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -350,12 +382,28 @@ public partial class HdrBitmapView
     private static extern int XFlush(IntPtr display);
 
     [DllImport("libXext.so.6")]
-    private static extern void XShapeCombineRectangles(IntPtr display, IntPtr window, int destinationKind, int xOffset,
-        int yOffset, ref XRectangle rectangles, int count, int operation, int ordering);
+    private static extern void XShapeCombineRectangles(
+        IntPtr display,
+        IntPtr window,
+        int destinationKind,
+        int xOffset,
+        int yOffset,
+        ref XRectangle rectangles,
+        int count,
+        int operation,
+        int ordering
+    );
 
     [DllImport("libXext.so.6")]
-    private static extern void XShapeCombineMask(IntPtr display, IntPtr window, int destinationKind, int xOffset,
-        int yOffset, IntPtr pixmap, int operation);
+    private static extern void XShapeCombineMask(
+        IntPtr display,
+        IntPtr window,
+        int destinationKind,
+        int xOffset,
+        int yOffset,
+        IntPtr pixmap,
+        int operation
+    );
 
     #endregion
 

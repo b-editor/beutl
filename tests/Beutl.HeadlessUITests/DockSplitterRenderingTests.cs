@@ -30,11 +30,22 @@ public class DockSplitterRenderingTests
         IToolDock inspector = Pane(inspectorTool, 0.25);
         IProportionalDockSplitter innerDivider = factory.CreateProportionalDockSplitter();
         IProportionalDockSplitter outerDivider = factory.CreateProportionalDockSplitter();
-        IProportionalDock inner = Split(orientation, 0.5,
-            Pane(new Tool { Title = "Library" }, 0.25), factory.CreateProportionalDockSplitter(),
-            Pane(new Tool { Title = "Preview" }, 0.5), innerDivider, inspector);
-        IProportionalDock nested = Split(horizontal ? Orientation.Vertical : Orientation.Horizontal, 0.7,
-            inner, factory.CreateProportionalDockSplitter(), Pane(new Tool { Title = "Timeline" }, 0.5));
+        IProportionalDock inner = Split(
+            orientation,
+            0.5,
+            Pane(new Tool { Title = "Library" }, 0.25),
+            factory.CreateProportionalDockSplitter(),
+            Pane(new Tool { Title = "Preview" }, 0.5),
+            innerDivider,
+            inspector
+        );
+        IProportionalDock nested = Split(
+            horizontal ? Orientation.Vertical : Orientation.Horizontal,
+            0.7,
+            inner,
+            factory.CreateProportionalDockSplitter(),
+            Pane(new Tool { Title = "Timeline" }, 0.5)
+        );
         IProportionalDock split = Split(orientation, 1, nested, outerDivider, Pane(new Tool { Title = "Agent" }, 0.3));
         IRootDock root = factory.CreateRootDock();
         root.VisibleDockables = factory.CreateList<IDockable>(split);
@@ -46,7 +57,12 @@ public class DockSplitterRenderingTests
             Width = horizontal ? 805 : 460,
             Height = horizontal ? 460 : 805,
             RequestedThemeVariant = ThemeVariant.Dark,
-            Content = new DockControl { Factory = factory, Layout = root, Margin = new Thickness(2, 0) },
+            Content = new DockControl
+            {
+                Factory = factory,
+                Layout = root,
+                Margin = new Thickness(2, 0),
+            },
         };
         try
         {
@@ -67,17 +83,26 @@ public class DockSplitterRenderingTests
                 ? new Point(outerBounds.X - 0.25, innerCenter.Y)
                 : new Point(innerCenter.X, outerBounds.Y - 0.25);
 
-            Assert.That(outerControl.TryFindResource("DockSplitterIdleBrush", ThemeVariant.Dark, out object? brush), Is.True);
+            Assert.That(
+                outerControl.TryFindResource("DockSplitterIdleBrush", ThemeVariant.Dark, out object? brush),
+                Is.True
+            );
             Color color = ((ISolidColorBrush)brush!).Color;
             (int, int, int) idleColor = (color.R, color.G, color.B);
             using (var frame = window.CaptureRenderedFrame()!)
             {
                 Assert.Multiple(() =>
                 {
-                    Assert.That(HeadlessTestHelpers.ReadPixel(frame, PixelAt(outerBounds.Center)), Is.EqualTo(idleColor),
-                        "The outer splitter must still paint its divider.");
-                    Assert.That(HeadlessTestHelpers.ReadPixel(frame, PixelAt(paneEdge)), Is.Not.EqualTo(idleColor),
-                        "The inner splitter must leave the edge of the nested pane clear.");
+                    Assert.That(
+                        HeadlessTestHelpers.ReadPixel(frame, PixelAt(outerBounds.Center)),
+                        Is.EqualTo(idleColor),
+                        "The outer splitter must still paint its divider."
+                    );
+                    Assert.That(
+                        HeadlessTestHelpers.ReadPixel(frame, PixelAt(paneEdge)),
+                        Is.Not.EqualTo(idleColor),
+                        "The inner splitter must leave the edge of the nested pane clear."
+                    );
                 });
             }
 
@@ -129,9 +154,14 @@ public class DockSplitterRenderingTests
             return dock;
         }
 
-        ProportionalStackPanelSplitter Divider(IDockable model) => window.GetVisualDescendants()
-            .OfType<ProportionalStackPanelSplitter>().Single(control => ReferenceEquals(control.DataContext, model));
-        Rect BoundsInWindow(Control control) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
-        PixelPoint PixelAt(Point point) => new((int)(point.X * window.RenderScaling), (int)(point.Y * window.RenderScaling));
+        ProportionalStackPanelSplitter Divider(IDockable model) =>
+            window
+                .GetVisualDescendants()
+                .OfType<ProportionalStackPanelSplitter>()
+                .Single(control => ReferenceEquals(control.DataContext, model));
+        Rect BoundsInWindow(Control control) =>
+            new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
+        PixelPoint PixelAt(Point point) =>
+            new((int)(point.X * window.RenderScaling), (int)(point.Y * window.RenderScaling));
     }
 }

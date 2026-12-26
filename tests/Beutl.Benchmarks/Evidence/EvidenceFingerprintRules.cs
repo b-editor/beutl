@@ -10,8 +10,8 @@ public static class EvidenceFingerprintRules
 
     private const string DriverInfoField = "VulkanDriverInfo";
 
-    public static bool IsCpuDevice(string? deviceType)
-        => string.Equals(deviceType, CpuDeviceType, StringComparison.OrdinalIgnoreCase);
+    public static bool IsCpuDevice(string? deviceType) =>
+        string.Equals(deviceType, CpuDeviceType, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether a blank field is valid for the reported device type.</summary>
     /// <remarks>
@@ -20,7 +20,6 @@ public static class EvidenceFingerprintRules
     public static bool AllowsBlankValue(string fieldName, string? deviceType)
     {
         ArgumentNullException.ThrowIfNull(fieldName);
-        return IsCpuDevice(deviceType)
-               && string.Equals(fieldName, DriverInfoField, StringComparison.OrdinalIgnoreCase);
+        return IsCpuDevice(deviceType) && string.Equals(fieldName, DriverInfoField, StringComparison.OrdinalIgnoreCase);
     }
 }

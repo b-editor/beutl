@@ -43,8 +43,14 @@ internal sealed partial class CFObjects : IDisposable
     // The keys are names of constants of the Security framework.
     public nint CreateDictionary(params ReadOnlySpan<(string Key, nint Value)> entries)
     {
-        nint dictionary = Add(CFDictionaryCreateMutable(
-            0, 0, Symbol(CoreFoundation, "kCFTypeDictionaryKeyCallBacks"), Symbol(CoreFoundation, "kCFTypeDictionaryValueCallBacks")));
+        nint dictionary = Add(
+            CFDictionaryCreateMutable(
+                0,
+                0,
+                Symbol(CoreFoundation, "kCFTypeDictionaryKeyCallBacks"),
+                Symbol(CoreFoundation, "kCFTypeDictionaryValueCallBacks")
+            )
+        );
         foreach ((string key, nint value) in entries)
         {
             CFDictionarySetValue(dictionary, Constant(key), value);
@@ -90,7 +96,8 @@ internal sealed partial class CFObjects : IDisposable
         _objects.Clear();
     }
 
-    private static nint Symbol(string library, string name) => NativeLibrary.GetExport(NativeLibrary.Load(library), name);
+    private static nint Symbol(string library, string name) =>
+        NativeLibrary.GetExport(NativeLibrary.Load(library), name);
 
     [LibraryImport(CoreFoundation, StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint CFStringCreateWithCharacters(nint allocator, string characters, nint length);
@@ -108,7 +115,12 @@ internal sealed partial class CFObjects : IDisposable
     private static partial nint CFDataGetBytePtr(nint data);
 
     [LibraryImport(CoreFoundation)]
-    private static partial nint CFDictionaryCreateMutable(nint allocator, nint capacity, nint keyCallBacks, nint valueCallBacks);
+    private static partial nint CFDictionaryCreateMutable(
+        nint allocator,
+        nint capacity,
+        nint keyCallBacks,
+        nint valueCallBacks
+    );
 
     [LibraryImport(CoreFoundation)]
     private static partial void CFDictionarySetValue(nint dictionary, nint key, nint value);

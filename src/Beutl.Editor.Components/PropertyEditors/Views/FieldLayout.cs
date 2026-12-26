@@ -29,7 +29,9 @@ internal static class FieldLayout
     // Of what opens below a heading.
     public static readonly Thickness Content = new(0, PropertyFieldsPanel.Gap, 0, ButtonInset);
 
-    public static readonly ITemplate<Panel?> Rows = new FuncTemplate<Panel?>(() => new StackPanel { Spacing = PropertyFieldsPanel.Gap });
+    public static readonly ITemplate<Panel?> Rows = new FuncTemplate<Panel?>(() =>
+        new StackPanel { Spacing = PropertyFieldsPanel.Gap }
+    );
 
     // Shows the items of a list as rows of the panel, or nothing while it has none.
     public static void FitRows(ItemsControl items)
@@ -43,8 +45,11 @@ internal static class FieldLayout
     public static void Indent(Control rows)
     {
         rows.Margin = new Thickness(TextInset, rows.Margin.Top, 0, rows.Margin.Bottom);
-        rows.AttachedToVisualTree += (_, _) => PropertyFieldPanel.SetIndent(
-            rows, (rows.GetVisualParent<Control>() is { } parent ? PropertyFieldPanel.GetIndent(parent) : 0) + TextInset);
+        rows.AttachedToVisualTree += (_, _) =>
+            PropertyFieldPanel.SetIndent(
+                rows,
+                (rows.GetVisualParent<Control>() is { } parent ? PropertyFieldPanel.GetIndent(parent) : 0) + TextInset
+            );
     }
 
     // Leaves room for a grip before the names of the fields in row.

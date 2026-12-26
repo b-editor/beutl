@@ -20,12 +20,22 @@ public sealed class H264LevelTests
     [TestCase("3.0", 4096, 64, 30, 1, "4.0")]
     [TestCase("5.2", 7680, 4320, 60, 1, "6.1")]
     public void Explicit_h264_level_is_raised_only_if_needed(
-        string requested, int width, int height, int fpsNum, int fpsDen, string expected)
+        string requested,
+        int width,
+        int height,
+        int fpsNum,
+        int fpsDen,
+        string expected
+    )
     {
         KeyValuePair<string, string>[] options = [KeyValuePair.Create("level", requested)];
 
         string? warning = H264Level.RaiseIfNeeded(
-            AVCodecID.AV_CODEC_ID_H264, options, new PixelSize(width, height), new Rational(fpsNum, fpsDen));
+            AVCodecID.AV_CODEC_ID_H264,
+            options,
+            new PixelSize(width, height),
+            new Rational(fpsNum, fpsDen)
+        );
 
         Assert.Multiple(() =>
         {
@@ -53,8 +63,15 @@ public sealed class H264LevelTests
     {
         KeyValuePair<string, string>[] options = [KeyValuePair.Create("level", "6.2")];
 
-        Assert.That(() => H264Level.RaiseIfNeeded(
-            AVCodecID.AV_CODEC_ID_H264, options, new PixelSize(7680, 4320), new Rational(240)),
-            Throws.InvalidOperationException.With.Message.Contains("7680x4320 at 240 fps"));
+        Assert.That(
+            () =>
+                H264Level.RaiseIfNeeded(
+                    AVCodecID.AV_CODEC_ID_H264,
+                    options,
+                    new PixelSize(7680, 4320),
+                    new Rational(240)
+                ),
+            Throws.InvalidOperationException.With.Message.Contains("7680x4320 at 240 fps")
+        );
     }
 }

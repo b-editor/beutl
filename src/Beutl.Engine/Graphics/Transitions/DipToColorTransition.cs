@@ -42,8 +42,8 @@ public sealed partial class DipToColorTransition : ClipTransition
 
         public override void Draw(ClipTransitionContext context) => _dipFill.Draw(context);
 
-        partial void PostReconcile(DipToColorTransition obj, CompositionContext context)
-            => _dipFill.Update(this, Color, context);
+        partial void PostReconcile(DipToColorTransition obj, CompositionContext context) =>
+            _dipFill.Update(this, Color, context);
 
         partial void PostDispose(bool disposing) => _dipFill.Dispose();
     }

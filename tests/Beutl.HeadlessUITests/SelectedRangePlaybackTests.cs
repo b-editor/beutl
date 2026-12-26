@@ -1,5 +1,4 @@
 ﻿using System.Reactive.Linq;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -7,7 +6,6 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
-
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.Models;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -21,9 +19,7 @@ using Beutl.Media;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
-
 using Microsoft.Extensions.DependencyInjection;
-
 using Point = Avalonia.Point;
 using TextBlock = Beutl.Graphics.Shapes.TextBlock;
 
@@ -62,15 +58,17 @@ public sealed class SelectedRangePlaybackTests
         var shown = new List<int>();
         var firstShown = new TaskCompletionSource<MediaTime>(TaskCreationOptions.RunContinuationsAsynchronously);
         using IDisposable clean = editor.Player.AcquireCleanPreview();
-        using IDisposable cleanSubscription = editor.Player.CleanPreviewImage.Skip(1).Subscribe(_ =>
-        {
-            var frame = editor.Player.GetCleanPreviewFrame();
-            using (frame.Image)
+        using IDisposable cleanSubscription = editor
+            .Player.CleanPreviewImage.Skip(1)
+            .Subscribe(_ =>
             {
-                if (frame.PlaybackId != 0 && frame.Image != null && editor.Player.IsPlaying.Value)
-                    firstShown.TrySetResult(frame.Time);
-            }
-        });
+                var frame = editor.Player.GetCleanPreviewFrame();
+                using (frame.Image)
+                {
+                    if (frame.PlaybackId != 0 && frame.Image != null && editor.Player.IsPlaying.Value)
+                        firstShown.TrySetResult(frame.Time);
+                }
+            });
         using IDisposable clockSubscription = clock.CurrentTime.Skip(1).Subscribe(time => shown.Add(Frame(time)));
         editor.Player.IsLoopEnabled.Value = true;
 
@@ -173,7 +171,11 @@ public sealed class SelectedRangePlaybackTests
             ui.ChangeSelection(new FrameSelectionRange(Time(4), Time(8)));
             await HeadlessTestHelpers.WaitUntilAsync(() => HasWrap(shown, 7, 4), s_timeout, pump: false);
             int lastSceneFrame = shown.LastIndexOf(14);
-            Assert.That(lastSceneFrame, Is.GreaterThan(0), "the scene must reach its last frame before selected looping starts");
+            Assert.That(
+                lastSceneFrame,
+                Is.GreaterThan(0),
+                "the scene must reach its last frame before selected looping starts"
+            );
             Assert.That(shown[lastSceneFrame + 1], Is.EqualTo(4));
             Assert.That(shown.Skip(lastSceneFrame + 1), Has.All.InRange(4, 7));
             Assert.That(playing, Is.EqualTo(new[] { true }));
@@ -218,12 +220,16 @@ public sealed class SelectedRangePlaybackTests
                 await ui.CaptureAsync(clock, first, "shuttle-range-start-after-wrap");
             }
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => HasWrap(shown, forward ? last : first, forward ? first : last),
-                s_timeout, pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => HasWrap(shown, forward ? last : first, forward ? first : last),
+                s_timeout,
+                pump: false
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(shown, Has.All.InRange(first, last));
-                if (playhead < first || playhead > last) Assert.That(shown[0], Is.EqualTo(forward ? first : last));
+                if (playhead < first || playhead > last)
+                    Assert.That(shown[0], Is.EqualTo(forward ? first : last));
                 Assert.That(editor.Player.IsPlaying.Value, Is.True);
             });
         }
@@ -250,8 +256,11 @@ public sealed class SelectedRangePlaybackTests
         try
         {
             StartShuttle(editor.Player, forward, fineGrain: true);
-            await HeadlessTestHelpers.WaitUntilAsync(() => HasWrap(shown, forward ? 9 : 2, forward ? 2 : 9),
-                s_timeout, pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => HasWrap(shown, forward ? 9 : 2, forward ? 2 : 9),
+                s_timeout,
+                pump: false
+            );
             Assert.That(shown, Has.All.InRange(2, 9));
         }
         finally
@@ -272,23 +281,36 @@ public sealed class SelectedRangePlaybackTests
         IEditorClock clock = editor.GetRequiredService<IEditorClock>();
         clock.Seek(Time(6));
         var shown = new List<int>();
-        using IDisposable subscription = clock.CurrentTime.Skip(1).Subscribe(time =>
-        {
-            shown.Add(Frame(time));
-            if (shown.Count == 1) ui.ChangeSelection(clear ? null : new FrameSelectionRange(Time(10), Time(14)));
-        });
+        using IDisposable subscription = clock
+            .CurrentTime.Skip(1)
+            .Subscribe(time =>
+            {
+                shown.Add(Frame(time));
+                if (shown.Count == 1)
+                    ui.ChangeSelection(clear ? null : new FrameSelectionRange(Time(10), Time(14)));
+            });
         editor.Player.IsLoopEnabled.Value = true;
 
         try
         {
             StartShuttle(editor.Player, forward, fineGrain: true);
             int firstOutside = -1;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-                (firstOutside = shown.FindIndex(frame => frame is < 4 or > 7)) >= 0, s_timeout, pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => (firstOutside = shown.FindIndex(frame => frame is < 4 or > 7)) >= 0,
+                s_timeout,
+                pump: false
+            );
 
             Assert.That(firstOutside, Is.GreaterThan(0));
             Assert.That(shown[firstOutside - 1], Is.EqualTo(forward ? 7 : 4));
-            Assert.That(shown[firstOutside], Is.EqualTo(clear ? 0 : forward ? 10 : 13));
+            Assert.That(
+                shown[firstOutside],
+                Is.EqualTo(
+                    clear ? 0
+                    : forward ? 10
+                    : 13
+                )
+            );
         }
         finally
         {
@@ -327,29 +349,40 @@ public sealed class SelectedRangePlaybackTests
         const int framesPerPass = 2;
         var rate = new Rational(frameRate);
         MediaTime firstTime = MediaTime.FromFrames(first, rate);
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("slow-selected-loop", 320, 240,
-            frameRate: frameRate, sampleRate: 48000, duration: MediaTime.FromSeconds(1));
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "slow-selected-loop",
+            320,
+            240,
+            frameRate: frameRate,
+            sampleRate: 48000,
+            duration: MediaTime.FromSeconds(1)
+        );
         PlayerViewModel player = editor.Player;
-        editor.FindToolTab<TimelineTabViewModel>()!.FrameSelection.Value =
-            new FrameSelectionRange(firstTime, MediaTime.FromFrames(first + framesPerPass, rate));
+        editor.FindToolTab<TimelineTabViewModel>()!.FrameSelection.Value = new FrameSelectionRange(
+            firstTime,
+            MediaTime.FromFrames(first + framesPerPass, rate)
+        );
         RenderThreadDrain.Drain(s_timeout);
 
         using var stopDelay = new CancellationTokenSource();
         CancellationToken delayToken = stopDelay.Token;
         var frames = new List<(int VideoPosition, int LagInPasses)>();
         using IDisposable clean = player.AcquireCleanPreview();
-        using IDisposable shown = player.CleanPreviewImage.Skip(1).Subscribe(_ =>
-        {
-            var frame = player.GetCleanPreviewFrame();
-            using (frame.Image)
+        using IDisposable shown = player
+            .CleanPreviewImage.Skip(1)
+            .Subscribe(_ =>
             {
-                if (frame.Image == null || player.GetLoopPlaybackState() is not { } state) return;
+                var frame = player.GetCleanPreviewFrame();
+                using (frame.Image)
+                {
+                    if (frame.Image == null || player.GetLoopPlaybackState() is not { } state)
+                        return;
 
-                int videoPosition = (int)(frame.Time - firstTime).ToFrame(rate, MidpointRounding.AwayFromZero);
-                int lag = state.AudioPassPosition / framesPerPass - videoPosition / framesPerPass;
-                frames.Add((videoPosition, lag));
-            }
-        });
+                    int videoPosition = (int)(frame.Time - firstTime).ToFrame(rate, MidpointRounding.AwayFromZero);
+                    int lag = state.AudioPassPosition / framesPerPass - videoPosition / framesPerPass;
+                    frames.Add((videoPosition, lag));
+                }
+            });
 
         try
         {
@@ -359,20 +392,30 @@ public sealed class SelectedRangePlaybackTests
             RenderThread.Dispatcher.Dispatch(DelayRendering, Threading.DispatchPriority.Medium, delayToken);
             player.IsLoopEnabled.Value = true;
             player.Play();
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                if (player.GetLoopPlaybackState() is not { } state) return false;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    if (player.GetLoopPlaybackState() is not { } state)
+                        return false;
 
-                maxRetained = Math.Max(maxRetained, state.RetainedPassCount);
-                return state.AudioPassPosition >= 40 * framesPerPass && frames.Count >= 10
-                    && frames[^1].VideoPosition / framesPerPass >= state.AudioPassPosition / framesPerPass - 1;
-            }, s_timeout, message: "Audio and video did not advance through the short loop.", pump: false);
+                    maxRetained = Math.Max(maxRetained, state.RetainedPassCount);
+                    return state.AudioPassPosition >= 40 * framesPerPass
+                        && frames.Count >= 10
+                        && frames[^1].VideoPosition / framesPerPass >= state.AudioPassPosition / framesPerPass - 1;
+                },
+                s_timeout,
+                message: "Audio and video did not advance through the short loop.",
+                pump: false
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(frames.Select(frame => frame.LagInPasses), Has.All.InRange(-1, 1));
-                Assert.That(frames.Zip(frames.Skip(1)).Any(pair => pair.Second.VideoPosition > pair.First.VideoPosition + 1),
-                    Is.True, "The slow renderer must skip completed work to keep up.");
+                Assert.That(
+                    frames.Zip(frames.Skip(1)).Any(pair => pair.Second.VideoPosition > pair.First.VideoPosition + 1),
+                    Is.True,
+                    "The slow renderer must skip completed work to keep up."
+                );
                 // Three 100 ms buffers of history at most, plus boundary overlap and the previous pass.
                 Assert.That(maxRetained, Is.LessThanOrEqualTo(8));
             });
@@ -392,8 +435,10 @@ public sealed class SelectedRangePlaybackTests
 
     private static void StartShuttle(PlayerViewModel player, bool forward, bool fineGrain)
     {
-        if (forward) player.ShuttleForward(fineGrain);
-        else player.ShuttleBackward(fineGrain);
+        if (forward)
+            player.ShuttleForward(fineGrain);
+        else
+            player.ShuttleBackward(fineGrain);
     }
 
     private static MediaTime Time(int frame) => MediaTime.FromFrames(frame, new Rational(Rate));
@@ -404,7 +449,8 @@ public sealed class SelectedRangePlaybackTests
     {
         for (int i = 1; i < frames.Count; i++)
         {
-            if (frames[i - 1] == last && frames[i] == first) return true;
+            if (frames[i - 1] == last && frames[i] == first)
+                return true;
         }
 
         return false;
@@ -413,28 +459,48 @@ public sealed class SelectedRangePlaybackTests
     private static async Task<EditViewModel> OpenEditor(int frameCount)
     {
         TestGpu.RequireAnyDevice();
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("selected-loop", 640, 360,
-            frameRate: Rate, sampleRate: 48000, duration: Time(frameCount));
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "selected-loop",
+            640,
+            360,
+            frameRate: Rate,
+            sampleRate: 48000,
+            duration: Time(frameCount)
+        );
         RenderThreadDrain.Drain(s_timeout);
         return editor;
     }
 
     private static async Task AddCard(EditViewModel editor, string label, string color, int first, int end)
     {
-        await TestShell.AddElementAsync(editor, () => new RectShape
-        {
-            Name = { Value = label },
-            Width = { Value = 640 },
-            Height = { Value = 360 },
-            Fill = { Value = new SolidColorBrush(Color.Parse(color)) }
-        }, Time(first), Time(end - first), layer: 0);
-        await TestShell.AddElementAsync(editor, () => new TextBlock
-        {
-            Name = { Value = label },
-            Text = { Value = label },
-            Size = { Value = 48 },
-            Fill = { Value = new SolidColorBrush(Colors.White) }
-        }, Time(first), Time(end - first), layer: 1);
+        await TestShell.AddElementAsync(
+            editor,
+            () =>
+                new RectShape
+                {
+                    Name = { Value = label },
+                    Width = { Value = 640 },
+                    Height = { Value = 360 },
+                    Fill = { Value = new SolidColorBrush(Color.Parse(color)) },
+                },
+            Time(first),
+            Time(end - first),
+            layer: 0
+        );
+        await TestShell.AddElementAsync(
+            editor,
+            () =>
+                new TextBlock
+                {
+                    Name = { Value = label },
+                    Text = { Value = label },
+                    Size = { Value = 48 },
+                    Fill = { Value = new SolidColorBrush(Colors.White) },
+                },
+            Time(first),
+            Time(end - first),
+            layer: 1
+        );
     }
 
     private sealed class PlaybackWindow : IDisposable
@@ -454,7 +520,11 @@ public sealed class SelectedRangePlaybackTests
             if (includePreview)
             {
                 _player = new PlayerView { DataContext = editor.Player };
-                var layout = new Grid { RowDefinitions = new RowDefinitions("*,220"), Children = { _player, _timeline } };
+                var layout = new Grid
+                {
+                    RowDefinitions = new RowDefinitions("*,220"),
+                    Children = { _player, _timeline },
+                };
                 Grid.SetRow(_timeline, 1);
                 content = layout;
             }
@@ -464,7 +534,7 @@ public sealed class SelectedRangePlaybackTests
                 Width = 1100,
                 Height = includePreview ? 680 : 220,
                 Content = content,
-                RequestedThemeVariant = ThemeVariant.Dark
+                RequestedThemeVariant = ThemeVariant.Dark,
             };
             _ruler = _timeline.FindControl<TimelineScale>("Scale")!;
             _window.Show();
@@ -473,8 +543,13 @@ public sealed class SelectedRangePlaybackTests
 
         public void Select(int first, int end)
         {
-            Point At(int frame) => _ruler.TranslatePoint(
-                new Point(Time(frame).TimeToPixel(_model.Options.Value.Scale) - _ruler.Offset.X, 20), _window)!.Value;
+            Point At(int frame) =>
+                _ruler
+                    .TranslatePoint(
+                        new Point(Time(frame).TimeToPixel(_model.Options.Value.Scale) - _ruler.Offset.X, 20),
+                        _window
+                    )!
+                    .Value;
 
             Point from = At(first);
             Point to = At(end);
@@ -494,8 +569,10 @@ public sealed class SelectedRangePlaybackTests
         {
             // Headless pointer helpers drain the dispatcher while playback keeps posting work.
             // The initial selection already exercises the gesture. Commit the new range here.
-            if (range == null) _model.ClearSelected();
-            else _model.FrameSelection.Value = range;
+            if (range == null)
+                _model.ClearSelected();
+            else
+                _model.FrameSelection.Value = range;
         }
 
         public async Task CaptureAsync(IEditorClock clock, int frame, string name)
@@ -503,20 +580,27 @@ public sealed class SelectedRangePlaybackTests
             string root = Environment.GetEnvironmentVariable("BEUTL_HEADLESS_CAPTURE_DIR")!;
             string directory = Path.Combine(root, nameof(SelectedRangePlaybackTests));
             Directory.CreateDirectory(directory);
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                if (Frame(clock.CurrentTime.Value) != frame) return false;
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-                using WriteableBitmap? image = _window.GetLastRenderedFrame();
-                if (image == null) return false;
-                image.Save(Path.Combine(directory, name + ".png"), PngBitmapEncoderOptions.Default);
-                return true;
-            }, s_timeout, pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    if (Frame(clock.CurrentTime.Value) != frame)
+                        return false;
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                    using WriteableBitmap? image = _window.GetLastRenderedFrame();
+                    if (image == null)
+                        return false;
+                    image.Save(Path.Combine(directory, name + ".png"), PngBitmapEncoderOptions.Default);
+                    return true;
+                },
+                s_timeout,
+                pump: false
+            );
         }
 
         public void Dispose()
         {
-            if (_player != null) _player.DataContext = null;
+            if (_player != null)
+                _player.DataContext = null;
             _timeline.DataContext = null;
             _window.Close();
         }

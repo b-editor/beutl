@@ -7,8 +7,7 @@ namespace Beutl.Serialization;
 
 public partial class JsonSerializationContext
 {
-    private static object? Deserialize(
-        JsonNode node, Type baseType, ICoreSerializationContext? parent)
+    private static object? Deserialize(JsonNode node, Type baseType, ICoreSerializationContext? parent)
     {
         if (baseType.IsAssignableTo(typeof(JsonNode)))
         {
@@ -26,7 +25,7 @@ public partial class JsonSerializationContext
             JsonObject obj => DeserializeObject(obj, baseType, parent),
             JsonArray jarray => DeserializeArray(jarray, baseType, parent),
             JsonValue jsonValue => DeserializeValue(jsonValue, baseType, parent),
-            _ => DeserializeWithJsonSerializer(node, baseType)
+            _ => DeserializeWithJsonSerializer(node, baseType),
         };
     }
 
@@ -34,9 +33,9 @@ public partial class JsonSerializationContext
     private static bool IsCollectionWithOwnJsonConverter(Type type)
     {
         return type.IsAssignableTo(typeof(IEnumerable))
-               && !type.IsAssignableTo(typeof(ICoreSerializable))
-               && !type.IsAssignableTo(typeof(IReference))
-               && HasOwnJsonConverter(type);
+            && !type.IsAssignableTo(typeof(ICoreSerializable))
+            && !type.IsAssignableTo(typeof(IReference))
+            && HasOwnJsonConverter(type);
     }
 
     private static object? DeserializeWithJsonSerializer(JsonNode node, Type baseType)
@@ -45,8 +44,7 @@ public partial class JsonSerializationContext
         return node.Deserialize(baseType, JsonHelper.SerializerOptions);
     }
 
-    private static object? DeserializeObject(
-        JsonObject obj, Type baseType, ICoreSerializationContext? parent)
+    private static object? DeserializeObject(JsonObject obj, Type baseType, ICoreSerializationContext? parent)
     {
         if (TryDeserializeDictionary(obj, baseType, parent, out object? result))
         {
@@ -62,7 +60,11 @@ public partial class JsonSerializationContext
     }
 
     private static bool TryDeserializeDictionary(
-        JsonObject obj, Type baseType, ICoreSerializationContext? parent, out object? result)
+        JsonObject obj,
+        Type baseType,
+        ICoreSerializationContext? parent,
+        out object? result
+    )
     {
         result = null;
 
@@ -79,9 +81,10 @@ public partial class JsonSerializationContext
 
         foreach (KeyValuePair<string, JsonNode?> item in obj)
         {
-            object? value = item.Value == null
-                ? DefaultValueHelpers.GetDefault(valueType)
-                : Deserialize(item.Value, valueType, parent);
+            object? value =
+                item.Value == null
+                    ? DefaultValueHelpers.GetDefault(valueType)
+                    : Deserialize(item.Value, valueType, parent);
 
             output.Add(new(item.Key, value));
         }
@@ -91,13 +94,18 @@ public partial class JsonSerializationContext
     }
 
     private static bool TryDeserializeCoreSerializable(
-        JsonObject obj, Type baseType, ICoreSerializationContext? parent, out object? result)
+        JsonObject obj,
+        Type baseType,
+        ICoreSerializationContext? parent,
+        out object? result
+    )
     {
         result = null;
 
         Type? actualType = CoreSerializer.ResolveActualType(obj, baseType);
 
-        if (actualType?.IsAssignableTo(typeof(ICoreSerializable)) != true) return false;
+        if (actualType?.IsAssignableTo(typeof(ICoreSerializable)) != true)
+            return false;
 
         try
         {
@@ -106,16 +114,15 @@ public partial class JsonSerializationContext
             result = instance;
             return true;
         }
-        catch (Exception ex) when (FallbackDeserializationHelper.TryCreateFallback(
-            baseType, actualType, obj, ex) is { } fallback)
+        catch (Exception ex)
+            when (FallbackDeserializationHelper.TryCreateFallback(baseType, actualType, obj, ex) is { } fallback)
         {
             result = fallback;
             return true;
         }
     }
 
-    private static object? DeserializeArray(
-        JsonArray jarray, Type baseType, ICoreSerializationContext? parent)
+    private static object? DeserializeArray(JsonArray jarray, Type baseType, ICoreSerializationContext? parent)
     {
         Type? elementType = ArrayTypeHelpers.GetElementType(baseType);
 
@@ -131,7 +138,11 @@ public partial class JsonSerializationContext
     }
 
     private static void DeserializeArrayElements(
-        List<object?> output, JsonArray jarray, Type elementType, ICoreSerializationContext? parent)
+        List<object?> output,
+        JsonArray jarray,
+        Type elementType,
+        ICoreSerializationContext? parent
+    )
     {
         foreach (JsonNode? item in jarray)
         {
@@ -146,8 +157,7 @@ public partial class JsonSerializationContext
         }
     }
 
-    private static object? DeserializeValue(
-        JsonValue jsonValue, Type baseType, ICoreSerializationContext? parent)
+    private static object? DeserializeValue(JsonValue jsonValue, Type baseType, ICoreSerializationContext? parent)
     {
         if (jsonValue.TryGetValue(out Guid id) && baseType.IsAssignableTo(typeof(IReference)))
         {
@@ -156,9 +166,11 @@ public partial class JsonSerializationContext
 
         // 外部ファイル参照の ICoreSerializable の場合
         // IFileSourceを実装している場合はJsonConverterで処理されるのでここでは処理しない
-        if (jsonValue.TryGetValue(out string? uriString)
+        if (
+            jsonValue.TryGetValue(out string? uriString)
             && typeof(ICoreSerializable).IsAssignableFrom(baseType)
-            && !typeof(IFileSource).IsAssignableFrom(baseType))
+            && !typeof(IFileSource).IsAssignableFrom(baseType)
+        )
         {
             return DeserializeObjectFile(uriString, baseType, parent);
         }
@@ -166,8 +178,7 @@ public partial class JsonSerializationContext
         return DeserializeWithJsonSerializer(jsonValue, baseType);
     }
 
-    private static object DeserializeObjectFile(
-        string? uriString, Type type, ICoreSerializationContext? parent)
+    private static object DeserializeObjectFile(string? uriString, Type type, ICoreSerializationContext? parent)
     {
         Uri uri = UriHelper.ResolvePersistedReference(uriString, parent?.BaseUri);
         return CoreSerializer.RestoreFromUri(uri, type);
@@ -195,13 +206,9 @@ public partial class JsonSerializationContext
 
         if (node == null)
         {
-            return useOptionalDefault
-                ? DefaultValueHelpers.GetDefaultOrOptional(type)
-                : null;
+            return useOptionalDefault ? DefaultValueHelpers.GetDefaultOrOptional(type) : null;
         }
 
-        return TryGetPreservedValue(name, type, out object? preserved)
-            ? preserved
-            : Deserialize(node, type, this);
+        return TryGetPreservedValue(name, type, out object? preserved) ? preserved : Deserialize(node, type, this);
     }
 }

@@ -29,11 +29,12 @@ public partial class GraphEditorView : UserControl
     private int _contextVersion;
 
     public GraphEditorView()
-        : this(NativeScrollInput.UsesGestureAxes)
-    {
-    }
+        : this(NativeScrollInput.UsesGestureAxes) { }
 
-    internal GraphEditorView(Func<PointerWheelEventArgs, bool> usesGestureAxes, Func<TopLevel, IDisposable?>? attachNativeInput = null)
+    internal GraphEditorView(
+        Func<PointerWheelEventArgs, bool> usesGestureAxes,
+        Func<TopLevel, IDisposable?>? attachNativeInput = null
+    )
     {
         _usesGestureAxes = usesGestureAxes;
         NativeScrollInput.AttachWhileShown(this, attachNativeInput);
@@ -41,7 +42,9 @@ public partial class GraphEditorView : UserControl
         _rulerDrag = new TimelineRulerDrag(() => _mouseFlag = TimelineHelper.MouseFlags.Free);
         _space = new SpacePanKey(this);
         ToolTip.AddToolTipOpeningHandler(fitAllButton, (_, _) => UpdateGestureHint(fitAllGesture, "fitAll"));
-        ToolTip.AddToolTipOpeningHandler(fitSelectionButton, (_, _) => UpdateGestureHint(fitSelectionGesture, "fitSelection"));
+        ToolTip.AddToolTipOpeningHandler(fitSelectionButton, (_, _) =>
+            UpdateGestureHint(fitSelectionGesture, "fitSelection")
+        );
 
         RulerBar.PointerMoved += OnContentPointerMoved;
         RulerBar.PointerReleased += OnContentPointerReleased;
@@ -58,16 +61,17 @@ public partial class GraphEditorView : UserControl
 
         RulerBar.AddHandler(PointerWheelChangedEvent, OnHorizontalScalePointerWheelChanged, RoutingStrategies.Tunnel);
         graphPanel.AddHandler(PointerWheelChangedEvent, OnContentPointerWheelChanged, RoutingStrategies.Tunnel);
-        verticalScale.AddHandler(PointerWheelChangedEvent, OnVerticalScalePointerWheelChanged,
-            RoutingStrategies.Tunnel);
+        verticalScale.AddHandler(
+            PointerWheelChangedEvent,
+            OnVerticalScalePointerWheelChanged,
+            RoutingStrategies.Tunnel
+        );
         RulerBar.AddHandler(PointerTouchPadGestureMagnifyEvent, OnHorizontalRulerMagnify);
         graphPanel.AddHandler(PointerTouchPadGestureMagnifyEvent, OnPlotMagnify);
         verticalScale.AddHandler(PointerTouchPadGestureMagnifyEvent, OnVerticalRulerMagnify);
         scroll.ScrollChanged += OnScrollChanged;
 
-        this.SubscribeDataContextChange<GraphEditorViewModel>(
-            OnDataContextAttached,
-            OnDataContextDetached);
+        this.SubscribeDataContextChange<GraphEditorViewModel>(OnDataContextAttached, OnDataContextDetached);
 
         views.ContainerPrepared += OnContainerPrepared;
         views.ContainerClearing += OnContainerClearing;
@@ -76,8 +80,8 @@ public partial class GraphEditorView : UserControl
 
     public ControlPointMoveState? ControlPointMoveState { get; set; }
 
-    private static KeyGesture? GetShortcut(string id)
-        => GetCommandGestureExtension.GetKeyGesture(typeof(GraphEditorTabExtension), $"graphEditor.{id}");
+    private static KeyGesture? GetShortcut(string id) =>
+        GetCommandGestureExtension.GetKeyGesture(typeof(GraphEditorTabExtension), $"graphEditor.{id}");
 
     private static void UpdateGestureHint(TextBlock text, string id)
     {
@@ -87,7 +91,8 @@ public partial class GraphEditorView : UserControl
 
     private void GraphMenuOpening(object? sender, EventArgs e)
     {
-        if (sender is not FAMenuFlyout menu) return;
+        if (sender is not FAMenuFlyout menu)
+            return;
         foreach (FAMenuFlyoutItem item in menu.Items.OfType<FAMenuFlyoutItem>())
         {
             string? id = item.Tag switch
@@ -98,9 +103,10 @@ public partial class GraphEditorView : UserControl
                 "Velocity" => "velocity",
                 "DistributeEvenly" => "distributeEvenly",
                 "Reverse" => "reverse",
-                _ => null
+                _ => null,
             };
-            if (id is not null) item.InputGesture = GetShortcut(id);
+            if (id is not null)
+                item.InputGesture = GetShortcut(id);
         }
     }
 
@@ -137,37 +143,37 @@ public partial class GraphEditorView : UserControl
 
     private void OnDataContextAttached(GraphEditorViewModel obj)
     {
-        scroll.GetObservable(ScrollViewer.ViewportProperty)
+        scroll
+            .GetObservable(ScrollViewer.ViewportProperty)
             .Subscribe(viewport => obj.ViewportWidth.Value = viewport.Width)
             .DisposeWith(_disposables);
-        obj.SetClipboardViewContext(() => ReferenceEquals(DataContext, obj) && IsEffectivelyVisible
-            && TopLevel.GetTopLevel(this)?.PlatformImpl != null);
+        obj.SetClipboardViewContext(() =>
+            ReferenceEquals(DataContext, obj)
+            && IsEffectivelyVisible
+            && TopLevel.GetTopLevel(this)?.PlatformImpl != null
+        );
         AttachGraphInteractions(obj);
 
         foreach (GraphEditorViewViewModel view in obj.Views)
         {
             var item = new FARadioMenuFlyoutItem { Text = view.DisplayName, DataContext = view };
-            item.Bind(FARadioMenuFlyoutItem.IsCheckedProperty, view.IsSelected)
-                .DisposeWith(_disposables);
+            item.Bind(FARadioMenuFlyoutItem.IsCheckedProperty, view.IsSelected).DisposeWith(_disposables);
             item.Click += SelectedView_Click;
             UsageTracking.SetFeature(item, "GraphEditor.SelectedView");
             SelectedViewMenu.Items.Add(item);
         }
 
-        obj.MinHeight
-            .CombineLatest(scroll.GetObservable(BoundsProperty))
+        obj.MinHeight.CombineLatest(scroll.GetObservable(BoundsProperty))
             .ObserveOnUIDispatcher()
             .Subscribe(v => graphPanel.Height = Math.Max(v.First, v.Second.Height))
             .DisposeWith(_disposables);
 
-        obj.CurrentTime
-            .ObserveOnUIDispatcher()
+        obj.CurrentTime.ObserveOnUIDispatcher()
             .Subscribe(time => OnCurrentTimeChangedForAutoScroll(obj, time))
             .DisposeWith(_disposables);
 
         // A selected animation can change without loading the view again.
-        obj.ScrollOffset.Subscribe(offset => scroll.Offset = offset)
-            .DisposeWith(_disposables);
+        obj.ScrollOffset.Subscribe(offset => scroll.Offset = offset).DisposeWith(_disposables);
     }
 
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
@@ -190,7 +196,9 @@ public partial class GraphEditorView : UserControl
             PointerPoint pointerPt = e.GetCurrentPoint(graphPanel);
             viewModel.UpdatePointerPosition(pointerPt.Position.X);
             Rational rate = viewModel.Scene.GetFrameRate();
-            _pointerFrame = pointerPt.Position.X.PixelToTime(viewModel.Options.Value.Scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+            _pointerFrame = pointerPt
+                .Position.X.PixelToTime(viewModel.Options.Value.Scale)
+                .RoundToFrame(rate, MidpointRounding.AwayFromZero);
 
             if (_pointerFrame < MediaTime.Zero)
             {
@@ -225,8 +233,7 @@ public partial class GraphEditorView : UserControl
         double startingBarX = viewModel.StartingBarMargin.Value.Left;
         double endingBarX = viewModel.EndingBarMargin.Value.Left;
 
-        if (TimelineHelper.IsPointInTimelineScaleMarker(pointerPt.Position.X, posScale.Y, startingBarX,
-                endingBarX))
+        if (TimelineHelper.IsPointInTimelineScaleMarker(pointerPt.Position.X, posScale.Y, startingBarX, endingBarX))
         {
             scale.Cursor = new Cursor(StandardCursorType.SizeWestEast);
         }
@@ -238,7 +245,8 @@ public partial class GraphEditorView : UserControl
 
     private void OnContentPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (DataContext is not GraphEditorViewModel) return;
+        if (DataContext is not GraphEditorViewModel)
+            return;
         PointerPoint pointerPt = e.GetCurrentPoint(graphPanel);
 
         if (pointerPt.Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonReleased)
@@ -263,12 +271,19 @@ public partial class GraphEditorView : UserControl
                 Point scalePoint = e.GetPosition(scale);
 
                 _mouseFlag = _rulerDrag.Press(
-                    viewModel.Scene, pointerPt.Position.X, scalePoint.Y, startingBarX, endingBarX);
+                    viewModel.Scene,
+                    pointerPt.Position.X,
+                    scalePoint.Y,
+                    startingBarX,
+                    endingBarX
+                );
                 if (_mouseFlag == TimelineHelper.MouseFlags.SeekBarPressed)
                 {
-                    viewModel.Seek(pointerPt.Position.X
-                        .PixelToTime(viewModel.Options.Value.Scale)
-                        .RoundToFrame(viewModel.Scene.GetFrameRate(), MidpointRounding.AwayFromZero));
+                    viewModel.Seek(
+                        pointerPt
+                            .Position.X.PixelToTime(viewModel.Options.Value.Scale)
+                            .RoundToFrame(viewModel.Scene.GetFrameRate(), MidpointRounding.AwayFromZero)
+                    );
                 }
 
                 e.Pointer.Capture(RulerBar);
@@ -279,9 +294,11 @@ public partial class GraphEditorView : UserControl
 
     private void ZoomClick(object? sender, RoutedEventArgs e)
     {
-        if (e.Source is FAMenuFlyoutItem menuItem
+        if (
+            e.Source is FAMenuFlyoutItem menuItem
             && DataContext is GraphEditorViewModel viewModel
-            && TimelineHelper.TryParseZoom(menuItem.CommandParameter, out float zoom))
+            && TimelineHelper.TryParseZoom(menuItem.CommandParameter, out float zoom)
+        )
         {
             viewModel.ScaleY.Value = zoom;
         }
@@ -289,8 +306,10 @@ public partial class GraphEditorView : UserControl
 
     private void SelectedView_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is GraphEditorViewModel viewModel
-            && e.Source is FAMenuFlyoutItem { DataContext: GraphEditorViewViewModel itemViewModel })
+        if (
+            DataContext is GraphEditorViewModel viewModel
+            && e.Source is FAMenuFlyoutItem { DataContext: GraphEditorViewViewModel itemViewModel }
+        )
         {
             viewModel.SelectedView.Value = itemViewModel;
         }
@@ -298,7 +317,8 @@ public partial class GraphEditorView : UserControl
 
     private void ShowBpmGridFlyout(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not GraphEditorViewModel viewModel) return;
+        if (DataContext is not GraphEditorViewModel viewModel)
+            return;
 
         TimelineHelper.ShowBpmGridFlyout(viewModel.Options, graphPanel, viewModel.EditorContext);
     }

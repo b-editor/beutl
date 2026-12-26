@@ -1,7 +1,9 @@
 ﻿#if !Beutl_ExceptionHandler
 namespace Beutl;
+
 #else
 namespace Beutl.ExceptionHandler;
+
 #endif
 
 public static class BeutlEnvironment

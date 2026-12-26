@@ -37,7 +37,8 @@ public sealed class AudioSampleRingBuffer
     {
         get
         {
-            lock (_gate) return _version;
+            lock (_gate)
+                return _version;
         }
     }
 
@@ -45,7 +46,8 @@ public sealed class AudioSampleRingBuffer
     {
         get
         {
-            lock (_gate) return _sampleRate;
+            lock (_gate)
+                return _sampleRate;
         }
     }
 
@@ -54,18 +56,22 @@ public sealed class AudioSampleRingBuffer
     {
         get
         {
-            lock (_gate) return _sourceChannels.Length;
+            lock (_gate)
+                return _sourceChannels.Length;
         }
     }
 
     public void WriteInterleaved(ReadOnlySpan<float> interleaved, int channelCount, int sampleRate, MediaTime startTime)
     {
-        if (channelCount < 1) return;
+        if (channelCount < 1)
+            return;
         int frames = interleaved.Length / channelCount;
-        if (frames == 0) return;
-        AudioChannelMatrix? matrix = channelCount > 2
-            ? AudioChannelMatrix.Create(AudioChannelLayout.GetDefault(channelCount), AudioChannelLayout.Stereo)
-            : null;
+        if (frames == 0)
+            return;
+        AudioChannelMatrix? matrix =
+            channelCount > 2
+                ? AudioChannelMatrix.Create(AudioChannelLayout.GetDefault(channelCount), AudioChannelLayout.Stereo)
+                : null;
 
         lock (_gate)
         {
@@ -103,16 +109,20 @@ public sealed class AudioSampleRingBuffer
                     l = r = 0;
                     for (int channel = 0; channel < channelCount; channel++)
                     {
-                        float leftGain = matrix.GetCoefficient(0, channel), rightGain = matrix.GetCoefficient(1, channel);
-                        if (leftGain != 0) l += interleaved[baseIdx + channel] * leftGain;
-                        if (rightGain != 0) r += interleaved[baseIdx + channel] * rightGain;
+                        float leftGain = matrix.GetCoefficient(0, channel),
+                            rightGain = matrix.GetCoefficient(1, channel);
+                        if (leftGain != 0)
+                            l += interleaved[baseIdx + channel] * leftGain;
+                        if (rightGain != 0)
+                            r += interleaved[baseIdx + channel] * rightGain;
                         _sourceChannels[channel][idx] = interleaved[baseIdx + channel];
                     }
                 }
                 _left[idx] = l;
                 _right[idx] = r;
                 idx++;
-                if (idx >= capacity) idx = 0;
+                if (idx >= capacity)
+                    idx = 0;
             }
             _writeIndex = idx;
             _totalWritten += frames;
@@ -130,7 +140,8 @@ public sealed class AudioSampleRingBuffer
         {
             Array.Clear(_left);
             Array.Clear(_right);
-            foreach (float[] channel in _sourceChannels) Array.Clear(channel);
+            foreach (float[] channel in _sourceChannels)
+                Array.Clear(channel);
             _writeIndex = 0;
             _totalWritten = 0;
             _hasAnchor = false;
@@ -146,13 +157,20 @@ public sealed class AudioSampleRingBuffer
     // and reports the offset of those real samples within the destination span
     // via `leadingZeros` so callers doing analysis (RMS, LUFS, ...) can skip
     // the silent prefix.
-    public int ReadAroundTime(MediaTime playheadTime, Span<float> destLeft, Span<float> destRight, int length)
-        => ReadAroundTime(playheadTime, destLeft, destRight, length, out _);
+    public int ReadAroundTime(MediaTime playheadTime, Span<float> destLeft, Span<float> destRight, int length) =>
+        ReadAroundTime(playheadTime, destLeft, destRight, length, out _);
 
-    public int ReadAroundTime(MediaTime playheadTime, Span<float> destLeft, Span<float> destRight, int length, out int leadingZeros)
+    public int ReadAroundTime(
+        MediaTime playheadTime,
+        Span<float> destLeft,
+        Span<float> destRight,
+        int length,
+        out int leadingZeros
+    )
     {
         leadingZeros = 0;
-        if (destLeft.Length < length || destRight.Length < length) return 0;
+        if (destLeft.Length < length || destRight.Length < length)
+            return 0;
         lock (_gate)
         {
             int got = LocateLocked(playheadTime, length, out leadingZeros, out int ringStart);
@@ -170,10 +188,12 @@ public sealed class AudioSampleRingBuffer
         leadingZeros = 0;
         lock (_gate)
         {
-            if (dest.Length != _sourceChannels.Length) return 0;
+            if (dest.Length != _sourceChannels.Length)
+                return 0;
             foreach (float[] channel in dest)
             {
-                if (channel.Length < length) return 0;
+                if (channel.Length < length)
+                    return 0;
             }
 
             int got = LocateLocked(playheadTime, length, out leadingZeros, out int ringStart);
@@ -190,12 +210,15 @@ public sealed class AudioSampleRingBuffer
     // Snapshot of `windowSamples` ending at `playheadTime` used for RMS / peak
     // calculations.
     public (float LeftRms, float RightRms, float LeftPeak, float RightPeak) ComputeMeters(
-        int windowSamples, MediaTime playheadTime)
+        int windowSamples,
+        MediaTime playheadTime
+    )
     {
         Span<float> l = windowSamples <= 4096 ? stackalloc float[windowSamples] : new float[windowSamples];
         Span<float> r = windowSamples <= 4096 ? stackalloc float[windowSamples] : new float[windowSamples];
         int got = ReadAroundTime(playheadTime, l, r, windowSamples, out int leadingZeros);
-        if (got <= 0) return (0, 0, 0, 0);
+        if (got <= 0)
+            return (0, 0, 0, 0);
 
         // Real samples live at [leadingZeros, leadingZeros + got). Slicing from 0
         // would analyze the silent prefix and drop samples off the end.
@@ -205,19 +228,27 @@ public sealed class AudioSampleRingBuffer
             AudioMath.CalculateRms(lSlice),
             AudioMath.CalculateRms(rSlice),
             AudioMath.FindPeak(lSlice),
-            AudioMath.FindPeak(rSlice));
+            AudioMath.FindPeak(rSlice)
+        );
     }
 
     // Per-channel RMS / peak over `windowSamples` ending at `playheadTime`. `samples` is
     // caller-owned scratch shaped as ReadChannelsAroundTime expects. Returns the channel
     // count written to `rms` / `peak`, or 0 when nothing is buffered.
     public int ComputeChannelMeters(
-        int windowSamples, MediaTime playheadTime, float[][] samples, Span<float> rms, Span<float> peak)
+        int windowSamples,
+        MediaTime playheadTime,
+        float[][] samples,
+        Span<float> rms,
+        Span<float> peak
+    )
     {
         int channels = samples.Length;
-        if (rms.Length < channels || peak.Length < channels) return 0;
+        if (rms.Length < channels || peak.Length < channels)
+            return 0;
         int got = ReadChannelsAroundTime(playheadTime, samples, windowSamples, out int leadingZeros);
-        if (got <= 0) return 0;
+        if (got <= 0)
+            return 0;
 
         for (int ch = 0; ch < channels; ch++)
         {
@@ -236,15 +267,18 @@ public sealed class AudioSampleRingBuffer
     {
         leadingZeros = 0;
         ringStart = 0;
-        if (!_hasAnchor || _sampleRate <= 0) return 0;
+        if (!_hasAnchor || _sampleRate <= 0)
+            return 0;
 
         double secondsFromEnd = (_lastWriteEndTime - playheadTime).ToSeconds();
         long samplesFromEnd = (long)Math.Round(secondsFromEnd * _sampleRate);
         long endAbsIndex = _lastWriteEndIndex - samplesFromEnd;
 
         long oldestAbs = Math.Max(0L, _totalWritten - _capacity);
-        if (endAbsIndex > _totalWritten) endAbsIndex = _totalWritten;
-        if (endAbsIndex <= oldestAbs) return 0;
+        if (endAbsIndex > _totalWritten)
+            endAbsIndex = _totalWritten;
+        if (endAbsIndex <= oldestAbs)
+            return 0;
 
         long startAbs = endAbsIndex - length;
         if (startAbs < oldestAbs)
@@ -254,11 +288,13 @@ public sealed class AudioSampleRingBuffer
         }
 
         int toCopy = (int)(endAbsIndex - startAbs);
-        if (toCopy <= 0) return 0;
+        if (toCopy <= 0)
+            return 0;
 
         long backFromWriteIdx = _totalWritten - startAbs;
         ringStart = (int)(((long)_writeIndex - backFromWriteIdx) % _capacity);
-        if (ringStart < 0) ringStart += _capacity;
+        if (ringStart < 0)
+            ringStart += _capacity;
         return toCopy;
     }
 

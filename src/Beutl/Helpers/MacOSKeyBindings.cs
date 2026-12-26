@@ -31,8 +31,12 @@ internal static class MacOSKeyBindings
     {
         hotkeys.MoveCursorToTheStartOfDocument.Add(new KeyGesture(Key.Up, KeyModifiers.Meta));
         hotkeys.MoveCursorToTheEndOfDocument.Add(new KeyGesture(Key.Down, KeyModifiers.Meta));
-        hotkeys.MoveCursorToTheStartOfDocumentWithSelection.Add(new KeyGesture(Key.Up, KeyModifiers.Meta | KeyModifiers.Shift));
-        hotkeys.MoveCursorToTheEndOfDocumentWithSelection.Add(new KeyGesture(Key.Down, KeyModifiers.Meta | KeyModifiers.Shift));
+        hotkeys.MoveCursorToTheStartOfDocumentWithSelection.Add(
+            new KeyGesture(Key.Up, KeyModifiers.Meta | KeyModifiers.Shift)
+        );
+        hotkeys.MoveCursorToTheEndOfDocumentWithSelection.Add(
+            new KeyGesture(Key.Down, KeyModifiers.Meta | KeyModifiers.Shift)
+        );
         hotkeys.MoveCursorToTheStartOfLine.Add(new KeyGesture(Key.A, KeyModifiers.Control));
         hotkeys.MoveCursorToTheEndOfLine.Add(new KeyGesture(Key.E, KeyModifiers.Control));
     }
@@ -41,7 +45,10 @@ internal static class MacOSKeyBindings
     internal static void FixHideOthersGesture(NativeMenu applicationMenu)
     {
         var misplaced = new KeyGesture(Key.Q, KeyModifiers.Meta | KeyModifiers.Alt);
-        if (applicationMenu.Items.OfType<NativeMenuItem>().FirstOrDefault(item => misplaced.Equals(item.Gesture)) is { } hideOthers)
+        if (
+            applicationMenu.Items.OfType<NativeMenuItem>().FirstOrDefault(item => misplaced.Equals(item.Gesture)) is
+            { } hideOthers
+        )
             hideOthers.Gesture = new KeyGesture(Key.H, KeyModifiers.Meta | KeyModifiers.Alt);
     }
 
@@ -91,13 +98,15 @@ internal static class MacOSKeyBindings
     private static void Press(TextBox textBox, KeyEventArgs e, Key key, KeyModifiers modifiers = KeyModifiers.None)
     {
         e.Handled = true;
-        textBox.RaiseEvent(new KeyEventArgs
-        {
-            RoutedEvent = InputElement.KeyDownEvent,
-            Key = key,
-            KeyModifiers = modifiers,
-            Source = textBox
-        });
+        textBox.RaiseEvent(
+            new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = key,
+                KeyModifiers = modifiers,
+                Source = textBox,
+            }
+        );
     }
 
     // Only a window with commands of its own and the floating tool windows have a menu bar with Close Tab. The others show
@@ -105,8 +114,12 @@ internal static class MacOSKeyBindings
     // focused tab, and the dock closes it with the last one. A tab that cannot close stays, as in the main window.
     internal static void CloseSecondaryWindow(Window window, KeyEventArgs e)
     {
-        if (window.DataContext is ICommandWindow
-            || GetCommandGestureExtension.GetKeyGesture(typeof(MainViewExtension), MainViewExtension.CloseTabCommandId)?.Matches(e) != true)
+        if (
+            window.DataContext is ICommandWindow
+            || GetCommandGestureExtension
+                .GetKeyGesture(typeof(MainViewExtension), MainViewExtension.CloseTabCommandId)
+                ?.Matches(e) != true
+        )
         {
             return;
         }

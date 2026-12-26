@@ -13,6 +13,6 @@ internal static class WaveformSampleMath
     /// </summary>
     /// <remarks>It runs once per drawn bar or envelope point, so it is inlined into the shapes' loops.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static float PeakMagnitude(float min, float max, float gain)
-        => Math.Clamp(MathF.Max(MathF.Abs(min), MathF.Abs(max)) * gain, 0f, 1f);
+    public static float PeakMagnitude(float min, float max, float gain) =>
+        Math.Clamp(MathF.Max(MathF.Abs(min), MathF.Abs(max)) * gain, 0f, 1f);
 }

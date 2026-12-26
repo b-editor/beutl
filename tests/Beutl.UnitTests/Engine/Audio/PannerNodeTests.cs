@@ -11,15 +11,22 @@ public class PannerNodeTests
 {
     private const int Rate = 48000;
 
-    private static PannerNode Create(int input, int output, float pan = 0, float surround = 0, float center = 0, float lfe = 0)
-        => new()
+    private static PannerNode Create(
+        int input,
+        int output,
+        float pan = 0,
+        float surround = 0,
+        float center = 0,
+        float lfe = 0
+    ) =>
+        new()
         {
             InputLayout = AudioChannelLayout.GetDefault(input),
             OutputLayout = AudioChannelLayout.GetDefault(output),
             Pan = Property.CreateAnimatable(pan),
             SurroundPan = Property.CreateAnimatable(surround),
             CenterLevel = Property.CreateAnimatable(center),
-            LfeLevel = Property.CreateAnimatable(lfe)
+            LfeLevel = Property.CreateAnimatable(lfe),
         };
 
     [TestCase(1)]
@@ -47,8 +54,10 @@ public class PannerNodeTests
         node.AddInput(new BufferReplayNode(input));
         using var result = node.Process(AudioTestContexts.AtSample(0, 4, Rate));
         for (int ch = 0; ch < 2; ch++)
-            Assert.That(result.GetChannelData(ch).ToArray().Select(BitConverter.SingleToInt32Bits),
-                Is.EqualTo(input.GetChannelData(0).ToArray().Select(BitConverter.SingleToInt32Bits)));
+            Assert.That(
+                result.GetChannelData(ch).ToArray().Select(BitConverter.SingleToInt32Bits),
+                Is.EqualTo(input.GetChannelData(0).ToArray().Select(BitConverter.SingleToInt32Bits))
+            );
         for (int ch = 2; ch < channels; ch++)
             Assert.That(result.GetChannelData(ch).ToArray(), Is.All.Zero);
     }
@@ -108,10 +117,15 @@ public class PannerNodeTests
         using var node = Create(8, 6, -100, 100, 100, 100);
         using var input = AudioTestBuffers.CreateBuffer(8, 8, (ch, _) => (ch + 1) / 16f);
         node.AddInput(new BufferReplayNode(input));
-        using var expected = AudioChannelMatrix.Create(AudioChannelLayout.Surround71, AudioChannelLayout.Surround51).Apply(input);
+        using var expected = AudioChannelMatrix
+            .Create(AudioChannelLayout.Surround71, AudioChannelLayout.Surround51)
+            .Apply(input);
         using var result = node.Process(AudioTestContexts.AtSample(0, 8, Rate));
         for (int ch = 0; ch < 6; ch++)
-            Assert.That(result.GetChannelData(ch).ToArray(), Is.EqualTo(ch is 1 or 5 ? new float[8] : expected.GetChannelData(ch).ToArray()));
+            Assert.That(
+                result.GetChannelData(ch).ToArray(),
+                Is.EqualTo(ch is 1 or 5 ? new float[8] : expected.GetChannelData(ch).ToArray())
+            );
     }
 
     [Test]
@@ -120,7 +134,9 @@ public class PannerNodeTests
         using var node = Create(6, 1, 100, 100, 100, 100);
         using var input = AudioTestBuffers.CreateBuffer(6, 8, (ch, _) => (ch + 1) / 32f);
         node.AddInput(new BufferReplayNode(input));
-        using var expected = AudioChannelMatrix.Create(AudioChannelLayout.Surround51, AudioChannelLayout.Mono).Apply(input);
+        using var expected = AudioChannelMatrix
+            .Create(AudioChannelLayout.Surround51, AudioChannelLayout.Mono)
+            .Apply(input);
         using var result = node.Process(AudioTestContexts.AtSample(0, 8, Rate));
         Assert.That(result.GetChannelData(0).ToArray(), Is.EqualTo(expected.GetChannelData(0).ToArray()));
     }
@@ -182,8 +198,10 @@ public class PannerNodeTests
         node.AddInput(new BufferReplayNode(input));
         using var result = node.Process(AudioTestContexts.AtSample(0, 4096, Rate));
         for (int ch = 0; ch < 2; ch++)
-            Assert.That(result.GetChannelData(ch).ToArray().Select(BitConverter.SingleToInt32Bits),
-                Is.EqualTo(input.GetChannelData(0).ToArray().Select(BitConverter.SingleToInt32Bits)));
+            Assert.That(
+                result.GetChannelData(ch).ToArray().Select(BitConverter.SingleToInt32Bits),
+                Is.EqualTo(input.GetChannelData(0).ToArray().Select(BitConverter.SingleToInt32Bits))
+            );
     }
 
     [TestCase(1, 2)]
@@ -212,12 +230,16 @@ public class PannerNodeTests
         for (int offset = 0; offset < Rate; offset += 3001)
         {
             int count = Math.Min(3001, Rate - offset);
-            using var chunk = segmented.Process(AudioTestContexts.Exact(MediaTime.FromSamples(offset, Rate), count, Rate));
+            using var chunk = segmented.Process(
+                AudioTestContexts.Exact(MediaTime.FromSamples(offset, Rate), count, Rate)
+            );
             chunk.CopyTo(actual, offset);
         }
         for (int ch = 0; ch < outputChannels; ch++)
-            Assert.That(actual.GetChannelData(ch).ToArray().Select(BitConverter.SingleToInt32Bits),
-                Is.EqualTo(expected.GetChannelData(ch).ToArray().Select(BitConverter.SingleToInt32Bits)));
+            Assert.That(
+                actual.GetChannelData(ch).ToArray().Select(BitConverter.SingleToInt32Bits),
+                Is.EqualTo(expected.GetChannelData(ch).ToArray().Select(BitConverter.SingleToInt32Bits))
+            );
     }
 
     [Test]
@@ -225,9 +247,21 @@ public class PannerNodeTests
     {
         var sound = new SourceSound();
         using var context = new AudioContext(Rate, AudioChannelLayout.Surround51);
-        var first = context.CreatePannerNode(sound.Pan, sound.SurroundPan, sound.CenterLevel, sound.LfeLevel, AudioChannelLayout.Mono);
+        var first = context.CreatePannerNode(
+            sound.Pan,
+            sound.SurroundPan,
+            sound.CenterLevel,
+            sound.LfeLevel,
+            AudioChannelLayout.Mono
+        );
         context.BeginUpdate(context.Nodes.ToArray());
-        var reused = context.CreatePannerNode(sound.Pan, sound.SurroundPan, sound.CenterLevel, sound.LfeLevel, AudioChannelLayout.Surround51);
+        var reused = context.CreatePannerNode(
+            sound.Pan,
+            sound.SurroundPan,
+            sound.CenterLevel,
+            sound.LfeLevel,
+            AudioChannelLayout.Surround51
+        );
         context.EndUpdate();
         Assert.That(reused, Is.SameAs(first));
         Assert.That(reused.InputLayout, Is.EqualTo(AudioChannelLayout.Surround51));
@@ -243,19 +277,25 @@ public class PannerNodeTests
         public override AudioBuffer Process(AudioProcessContext context)
         {
             int start = (int)context.TimeRange.Start.ToSamples(context.SampleRate, MidpointRounding.ToZero);
-            return AudioTestBuffers.CreateBuffer(channels, context.GetSampleCount(),
-                (ch, i) => (((start + i) * 17 + ch * 11) % 101 - 50) / 128f, context.SampleRate);
+            return AudioTestBuffers.CreateBuffer(
+                channels,
+                context.GetSampleCount(),
+                (ch, i) => (((start + i) * 17 + ch * 11) % 101 - 50) / 128f,
+                context.SampleRate
+            );
         }
     }
 
     private sealed class ImpulseNode : AudioNode
     {
-        protected override AudioBuffer CreateSilentFlush(AudioProcessContext context)
-            => new(context.SampleRate, 1, context.GetSampleCount());
+        protected override AudioBuffer CreateSilentFlush(AudioProcessContext context) =>
+            new(context.SampleRate, 1, context.GetSampleCount());
+
         public override AudioBuffer Process(AudioProcessContext context)
         {
             var buffer = CreateSilentFlush(context);
-            if (context.TimeRange.Start == MediaTime.Zero) buffer.GetChannelData(0)[0] = 1;
+            if (context.TimeRange.Start == MediaTime.Zero)
+                buffer.GetChannelData(0)[0] = 1;
             return buffer;
         }
     }

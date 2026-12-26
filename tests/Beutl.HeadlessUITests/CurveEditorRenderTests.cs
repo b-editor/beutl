@@ -17,7 +17,12 @@ public sealed class CurveEditorRenderTests
     {
         var points = new ObservableCollection<CurveControlPoint> { new(0, 0.5f), new(1, 0.5f) };
         var editor = new CurveEditor { Points = points };
-        var window = new Window { Content = editor, Width = 120, Height = 120 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 120,
+            Height = 120,
+        };
         try
         {
             window.Show();

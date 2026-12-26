@@ -19,8 +19,10 @@ public partial class GraphModelNodeMemberView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (DataContext is GraphModelNodeMemberViewModel viewModel
-            && PropertiesEditorViewModel.SurfaceOf(viewModel) == PropertyEditorSurface.Field)
+        if (
+            DataContext is GraphModelNodeMemberViewModel viewModel
+            && PropertiesEditorViewModel.SurfaceOf(viewModel) == PropertyEditorSurface.Field
+        )
         {
             ShowAsFields();
         }
@@ -51,10 +53,7 @@ public partial class GraphModelNodeMemberView : UserControl
     {
         if (DataContext is GraphModelNodeMemberViewModel viewModel)
         {
-            var flyout = new RenameFlyout()
-            {
-                Text = viewModel.GraphNode.Name.Value
-            };
+            var flyout = new RenameFlyout() { Text = viewModel.GraphNode.Name.Value };
 
             flyout.Confirmed += OnNameConfirmed;
 
@@ -64,8 +63,7 @@ public partial class GraphModelNodeMemberView : UserControl
 
     private void OnNameConfirmed(object? sender, string? e)
     {
-        if (sender is RenameFlyout flyout
-            && DataContext is GraphModelNodeMemberViewModel viewModel)
+        if (sender is RenameFlyout flyout && DataContext is GraphModelNodeMemberViewModel viewModel)
         {
             flyout.Confirmed -= OnNameConfirmed;
             viewModel.UpdateName(e);

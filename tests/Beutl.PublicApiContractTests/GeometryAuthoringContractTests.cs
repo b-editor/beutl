@@ -12,16 +12,19 @@ namespace Beutl.PublicApiContractTests;
 public sealed class GeometryAuthoringContractTests
 {
     private static readonly RenderResourceSlot<GeometryResource> s_metadataSlot = new();
-    private static GeometryDescription MetadataGeometry(RenderResourceBinding binding)
-        => GeometryDescription.Create(
+
+    private static GeometryDescription MetadataGeometry(RenderResourceBinding binding) =>
+        GeometryDescription.Create(
             (byte)0,
             static (_, _) => { },
             RenderBoundsContract.Create(
                 static bounds => bounds.Inflate(new Thickness(2)),
-                static required => required.Inflate(new Thickness(2))),
+                static required => required.Inflate(new Thickness(2))
+            ),
             RenderHitTestContract.Custom(GeometryHitTest),
             requiresReadback: true,
-            resources: [binding]);
+            resources: [binding]
+        );
 
     [Test]
     public void Geometry_ExposesZeroOrOneBoundsHitTestResourceAndEligibilityContracts()
@@ -43,7 +46,9 @@ public sealed class GeometryAuthoringContractTests
                     static _ => throw new AssertionException("Metadata must not execute target commands."),
                     TargetRegion.Region(inputBounds),
                     Rect.Empty,
-                    RenderHitTestContract.None));
+                    RenderHitTestContract.None
+                )
+            );
 
             Assert.That(() => context.Geometry(command, description), Throws.TypeOf<ArgumentException>());
             context.Drop(command);
@@ -90,30 +95,34 @@ public sealed class GeometryAuthoringContractTests
             Assert.That(effect.ResourceUses, Is.EqualTo(1));
             Assert.That(effect.SnapshotUses, Is.EqualTo(1));
             Assert.That(effect.ObservedResource, Is.SameAs(declared));
-            Assert.That(effect.ObservedInputRasterBounds,
-                Is.EqualTo(PixelRect.FromRect(bounds, 1).ToRect(1)));
-            Assert.That(effect.ObservedCanvasRasterBounds,
-                Is.EqualTo(PixelRect.FromRect(bounds, 1).ToRect(1)));
-            Assert.That(rasterization.Bounds, Is.EqualTo(bounds),
-                "Runtime shrink does not narrow recording-time conservative bounds.");
+            Assert.That(effect.ObservedInputRasterBounds, Is.EqualTo(PixelRect.FromRect(bounds, 1).ToRect(1)));
+            Assert.That(effect.ObservedCanvasRasterBounds, Is.EqualTo(PixelRect.FromRect(bounds, 1).ToRect(1)));
+            Assert.That(
+                rasterization.Bounds,
+                Is.EqualTo(bounds),
+                "Runtime shrink does not narrow recording-time conservative bounds."
+            );
             Assert.That(rasterization.IsEmpty, Is.False);
             Assert.That(AlphaAt(rasterization.Bitmap!, 3, 2), Is.GreaterThan(0.9f));
             Assert.That(AlphaAt(rasterization.Bitmap!, 0, 0), Is.LessThan(0.01f));
             Assert.That(AlphaAt(rasterization.Bitmap!, 7, 5), Is.LessThan(0.01f));
             Assert.That(declared.DisposeCalls, Is.Zero, "Borrowed Geometry resources remain externally owned.");
 
-            Assert.That(() => _ = effect.RetainedSession!.OutputBounds,
-                Throws.TypeOf<InvalidOperationException>());
-            Assert.That(() => _ = effect.RetainedInput!.Placement.LogicalBounds,
-                Throws.TypeOf<InvalidOperationException>());
-            Assert.That(() => _ = effect.RetainedCanvas!.Placement.Scale.Value,
-                Throws.TypeOf<InvalidOperationException>());
-            Assert.That(() => effect.RetainedCanvas!.Use(static _ => { }),
-                Throws.TypeOf<InvalidOperationException>());
-            Assert.That(() => effect.RetainedInput!.UseSnapshot(static _ => { }),
-                Throws.TypeOf<InvalidOperationException>());
-            Assert.That(() => effect.RetainedSnapshot!.GetPixelSpan(),
-                Throws.TypeOf<ObjectDisposedException>());
+            Assert.That(() => _ = effect.RetainedSession!.OutputBounds, Throws.TypeOf<InvalidOperationException>());
+            Assert.That(
+                () => _ = effect.RetainedInput!.Placement.LogicalBounds,
+                Throws.TypeOf<InvalidOperationException>()
+            );
+            Assert.That(
+                () => _ = effect.RetainedCanvas!.Placement.Scale.Value,
+                Throws.TypeOf<InvalidOperationException>()
+            );
+            Assert.That(() => effect.RetainedCanvas!.Use(static _ => { }), Throws.TypeOf<InvalidOperationException>());
+            Assert.That(
+                () => effect.RetainedInput!.UseSnapshot(static _ => { }),
+                Throws.TypeOf<InvalidOperationException>()
+            );
+            Assert.That(() => effect.RetainedSnapshot!.GetPixelSpan(), Throws.TypeOf<ObjectDisposedException>());
         });
     }
 
@@ -134,7 +143,8 @@ public sealed class GeometryAuthoringContractTests
                     session.DiscardOutput();
                 },
                 RenderBoundsContract.Identity,
-                RenderHitTestContract.OutputBounds);
+                RenderHitTestContract.OutputBounds
+            );
             RenderFragmentHandle geometry = context.Geometry(source, call);
             Assert.That(geometry.ValueCardinality, Is.EqualTo(RenderValueCardinality.ZeroOrOne));
             context.Publish(geometry);
@@ -146,8 +156,11 @@ public sealed class GeometryAuthoringContractTests
         {
             Assert.That(executionCalls, Is.EqualTo(1));
             Assert.That(rasterization.Bounds, Is.EqualTo(bounds));
-            Assert.That(rasterization.IsEmpty, Is.False,
-                "A non-empty conservative request returns an owned bitmap even when Geometry discards its value.");
+            Assert.That(
+                rasterization.IsEmpty,
+                Is.False,
+                "A non-empty conservative request returns an owned bitmap even when Geometry discards its value."
+            );
             Assert.That(MaxAlpha(rasterization.Bitmap!), Is.LessThan(0.01f));
         });
     }
@@ -163,7 +176,8 @@ public sealed class GeometryAuthoringContractTests
                 session => session.Input.UseSnapshot(static _ => { }),
                 RenderBoundsContract.Identity,
                 RenderHitTestContract.AnyInput,
-                requiresReadback: false);
+                requiresReadback: false
+            );
             context.Publish(context.Geometry(source, call));
         });
 
@@ -172,15 +186,12 @@ public sealed class GeometryAuthoringContractTests
             {
                 using RenderNodeRasterization _ = Rasterize(node);
             },
-            Throws.TypeOf<InvalidOperationException>()
-                .With.Message.Contains("readback was not declared"));
+            Throws.TypeOf<InvalidOperationException>().With.Message.Contains("readback was not declared")
+        );
     }
 
-    private static RenderNodeRenderer CreateRenderer(
-        RenderNode node,
-        float outputScale,
-        float maxWorkingScale)
-        => new(
+    private static RenderNodeRenderer CreateRenderer(RenderNode node, float outputScale, float maxWorkingScale) =>
+        new(
             node,
             new RenderNodeRenderRequest
             {
@@ -189,7 +200,8 @@ public sealed class GeometryAuthoringContractTests
                 MaxWorkingScale = maxWorkingScale,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
             },
-            new CpuTargetFactory());
+            new CpuTargetFactory()
+        );
 
     private static RenderNodeRasterization Rasterize(RenderNode node)
     {
@@ -217,7 +229,8 @@ public sealed class GeometryAuthoringContractTests
             OpaqueRenderBoundsContract.Source(bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.Vector);
+            RenderScaleContract.Vector
+        );
     }
 
     private static bool GeometryHitTest(RenderHitTestContext context, Point point)
@@ -244,13 +257,13 @@ public sealed class GeometryAuthoringContractTests
             OpaqueRenderBoundsContract.Source(bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
     }
 
     [SuppressResourceClassGeneration]
-    private sealed partial class PluginGeometryEffect(
-        GeometryResource declaredResource,
-        Rect shrinkBounds) : FilterEffect
+    private sealed partial class PluginGeometryEffect(GeometryResource declaredResource, Rect shrinkBounds)
+        : FilterEffect
     {
         private static readonly RenderResourceSlot<GeometryResource> s_resourceSlot = new();
         public int ExecutionCalls { get; private set; }
@@ -276,13 +289,16 @@ public sealed class GeometryAuthoringContractTests
         private void ApplyEffect(FilterEffectContext context)
         {
             RenderResource<GeometryResource> token = context.Borrow(declaredResource);
-            context.Geometry(GeometryDescription.Create(
-                this,
-                static (session, effect) => effect.ExecuteGeometry(session),
-                RenderBoundsContract.Identity,
-                RenderHitTestContract.OutputBounds,
-                requiresReadback: true,
-                resources: [s_resourceSlot.Bind(token)]));
+            context.Geometry(
+                GeometryDescription.Create(
+                    this,
+                    static (session, effect) => effect.ExecuteGeometry(session),
+                    RenderBoundsContract.Identity,
+                    RenderHitTestContract.OutputBounds,
+                    requiresReadback: true,
+                    resources: [s_resourceSlot.Bind(token)]
+                )
+            );
         }
 
         private void ExecuteGeometry(GeometrySession session)
@@ -307,11 +323,13 @@ public sealed class GeometryAuthoringContractTests
             Assert.That(
                 () => session.Input.UseSnapshot(static _ => { }),
                 Throws.TypeOf<InvalidOperationException>(),
-                "A declared snapshot is still a one-shot lease.");
+                "A declared snapshot is still a one-shot lease."
+            );
             Assert.That(
                 () => session.SetOutputBounds(new Rect(-1, -1, 20, 20)),
                 Throws.TypeOf<ArgumentException>(),
-                "Geometry may shrink but cannot grow beyond its allocated forward bounds.");
+                "Geometry may shrink but cannot grow beyond its allocated forward bounds."
+            );
             session.Canvas.Use(canvas => session.Input.Draw(canvas));
             session.SetOutputBounds(shrinkBounds);
         }
@@ -328,8 +346,8 @@ public sealed class GeometryAuthoringContractTests
         {
             public override FilterEffectRenderNode CreateRenderNode() => new(this);
 
-            protected override void ApplyTo(FilterEffectContext context)
-                => ((PluginGeometryEffect)RequireOriginal()).ApplyEffect(context);
+            protected override void ApplyTo(FilterEffectContext context) =>
+                ((PluginGeometryEffect)RequireOriginal()).ApplyEffect(context);
         }
     }
 
@@ -345,7 +363,8 @@ public sealed class GeometryAuthoringContractTests
         EffectiveScale EffectiveScale,
         RenderValueCardinality Cardinality,
         bool ContributesValues,
-        bool CanBeUsedAsValueInput)
+        bool CanBeUsedAsValueInput
+    )
     {
         public static FragmentSnapshot From(RenderFragmentHandle handle)
         {
@@ -355,7 +374,8 @@ public sealed class GeometryAuthoringContractTests
                 metadata.EffectiveScale,
                 handle.ValueCardinality,
                 handle.ContributesValuesToTarget,
-                handle.CanBeUsedAsValueInput);
+                handle.CanBeUsedAsValueInput
+            );
         }
     }
 }

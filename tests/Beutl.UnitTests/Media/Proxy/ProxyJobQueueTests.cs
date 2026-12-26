@@ -1,6 +1,5 @@
 ﻿using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
-
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
@@ -18,8 +17,12 @@ public class ProxyJobQueueTests
         var generator = new ToggleAvailabilityGenerator();
         await using var queue = new ProxyJobQueue(generator);
         var source = CreateFingerprint("variants.mov");
-        var inactive = new VideoDeinterlaceOptions(DeinterlaceMode.Off, DeinterlaceFieldOrder.BottomFieldFirst,
-            DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field);
+        var inactive = new VideoDeinterlaceOptions(
+            DeinterlaceMode.Off,
+            DeinterlaceFieldOrder.BottomFieldFirst,
+            DeinterlaceMethod.Bwdif,
+            DeinterlaceFrameRateMode.Field
+        );
         var active = inactive with { Mode = DeinterlaceMode.On };
         var first = await queue.EnqueueAsync(source, ProxyPreset.Half);
         var off = await queue.EnqueueAsync(source, ProxyPreset.Half, deinterlace: inactive);
@@ -32,7 +35,10 @@ public class ProxyJobQueueTests
             Assert.That(duplicate, Is.SameAs(fields));
             Assert.That(fields, Is.Not.SameAs(first));
             Assert.That(queue.Pending(), Is.EquivalentTo(new[] { first, fields }));
-            Assert.That(queue.IsGenerating(source, ProxyPreset.Half, active with { Method = DeinterlaceMethod.Yadif }), Is.False);
+            Assert.That(
+                queue.IsGenerating(source, ProxyPreset.Half, active with { Method = DeinterlaceMethod.Yadif }),
+                Is.False
+            );
             Assert.That(queue.IsGenerating(source, ProxyPreset.Half, active), Is.True);
         });
     }
@@ -129,8 +135,7 @@ public class ProxyJobQueueTests
         TimeSpan timeout = TimeSpan.FromSeconds(5);
         var generator = new ControlledBlockingGenerator();
         await using var queue = new ProxyJobQueue(generator);
-        var jobCanceled = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var jobCanceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         queue.JobChanged += (_, e) =>
         {
             if (e.Kind == ProxyJobChangeKind.Canceled)
@@ -139,13 +144,15 @@ public class ProxyJobQueueTests
 
         ProxyJob job = await queue.EnqueueAsync(
             CreateFingerprint("cancellation-callback-query.mov"),
-            ProxyPreset.Quarter);
+            ProxyPreset.Quarter
+        );
         await generator.WaitForStartedCountAsync(1);
 
         // Keep the query callback registered through cancellation, independently of generator cleanup.
         IReadOnlyList<ProxyJob>? pendingDuringCancellation = null;
-        using CancellationTokenRegistration registration =
-            job.CancellationToken.Register(() => pendingDuringCancellation = queue.Pending());
+        using CancellationTokenRegistration registration = job.CancellationToken.Register(() =>
+            pendingDuringCancellation = queue.Pending()
+        );
 
         await Task.Run(() => queue.Cancel(job.JobId)).WaitAsync(timeout);
         await jobCanceled.Task.WaitAsync(timeout);
@@ -160,8 +167,7 @@ public class ProxyJobQueueTests
     [Test]
     public async Task Canceled_job_stays_active_until_token_callbacks_finish()
     {
-        var callbackStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbackStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var releaseCallback = new ManualResetEventSlim();
         var generator = new CancellationCallbackGenerator(() =>
         {
@@ -171,16 +177,15 @@ public class ProxyJobQueueTests
         await using var queue = new ProxyJobQueue(generator);
         ProxyJob job = await queue.EnqueueAsync(
             CreateFingerprint("blocking-cancellation-callback.mov"),
-            ProxyPreset.Quarter);
+            ProxyPreset.Quarter
+        );
         await generator.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         Task cancellation = Task.Run(() => queue.Cancel(job.JobId));
         try
         {
             await callbackStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.That(
-                job.Status,
-                Is.Not.EqualTo(ProxyJobStatus.Canceled));
+            Assert.That(job.Status, Is.Not.EqualTo(ProxyJobStatus.Canceled));
         }
         finally
         {
@@ -202,13 +207,19 @@ public class ProxyJobQueueTests
         var queue = new ProxyJobQueue(generator);
         ProxyJob job = await queue.EnqueueAsync(CreateFingerprint("a.mov"), ProxyPreset.Quarter);
         await WaitForTerminalAsync(job);
-        Assume.That(generator.AvailabilityChangedSubscriberCount, Is.EqualTo(1),
-            "the drain resolved the generator and subscribed to AvailabilityChanged");
+        Assume.That(
+            generator.AvailabilityChangedSubscriberCount,
+            Is.EqualTo(1),
+            "the drain resolved the generator and subscribed to AvailabilityChanged"
+        );
 
         await queue.DisposeAsync();
 
-        Assert.That(generator.AvailabilityChangedSubscriberCount, Is.EqualTo(0),
-            "DisposeAsync must unsubscribe so the generator no longer references the disposed queue");
+        Assert.That(
+            generator.AvailabilityChangedSubscriberCount,
+            Is.EqualTo(0),
+            "DisposeAsync must unsubscribe so the generator no longer references the disposed queue"
+        );
     }
 
     [Test]
@@ -226,7 +237,11 @@ public class ProxyJobQueueTests
         Assert.Multiple(() =>
         {
             Assert.That(second, Is.SameAs(first));
-            Assert.That(generator.StartedCount, Is.EqualTo(1), "a deduplicated enqueue must not run the generator twice");
+            Assert.That(
+                generator.StartedCount,
+                Is.EqualTo(1),
+                "a deduplicated enqueue must not run the generator twice"
+            );
         });
     }
 
@@ -278,7 +293,11 @@ public class ProxyJobQueueTests
         await WaitForTerminalAsync(job);
 
         Assert.DoesNotThrow(() => queue.Cancel(job.JobId));
-        Assert.That(job.Status, Is.EqualTo(ProxyJobStatus.Succeeded), "a late Cancel must not overwrite the terminal state");
+        Assert.That(
+            job.Status,
+            Is.EqualTo(ProxyJobStatus.Succeeded),
+            "a late Cancel must not overwrite the terminal state"
+        );
     }
 
     [Test]
@@ -394,7 +413,8 @@ public class ProxyJobQueueTests
             generator,
             store,
             minUnavailableBackoff: TimeSpan.FromMilliseconds(20),
-            maxUnavailableBackoff: TimeSpan.FromMilliseconds(40));
+            maxUnavailableBackoff: TimeSpan.FromMilliseconds(40)
+        );
         ProxyFingerprint source = CreateFingerprint("recover.mov");
 
         ProxyJob job = await queue.EnqueueAsync(source, ProxyPreset.Quarter);
@@ -446,7 +466,11 @@ public class ProxyJobQueueTests
         {
             Assert.That(urgentJob.Priority, Is.EqualTo(10));
             Assert.That(generator.StartedSources[0], Is.EqualTo(running));
-            Assert.That(generator.StartedSources[1], Is.EqualTo(urgent), "the high-priority job must jump the earlier-queued bulk");
+            Assert.That(
+                generator.StartedSources[1],
+                Is.EqualTo(urgent),
+                "the high-priority job must jump the earlier-queued bulk"
+            );
             Assert.That(generator.StartedSources.Skip(2), Is.EqualTo(new[] { bulkA, bulkB }));
         });
     }
@@ -481,8 +505,9 @@ public class ProxyJobQueueTests
 
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        await Assert.CatchAsync<OperationCanceledException>(
-            async () => await queue.EnqueueAsync(canceled, ProxyPreset.Quarter, priority: 10, cts.Token));
+        await Assert.CatchAsync<OperationCanceledException>(async () =>
+            await queue.EnqueueAsync(canceled, ProxyPreset.Quarter, priority: 10, cts.Token)
+        );
 
         ProxyJob? canceledJob;
         lock (canceledJobs)
@@ -502,8 +527,11 @@ public class ProxyJobQueueTests
         generator.ReleaseAll();
         await WaitForTerminalAsync(runningJob);
 
-        Assert.That(generator.StartedSources, Does.Not.Contain(canceled),
-            "an enqueue with an already-canceled token must not dispatch its job");
+        Assert.That(
+            generator.StartedSources,
+            Does.Not.Contain(canceled),
+            "an enqueue with an already-canceled token must not dispatch its job"
+        );
     }
 
     [Test]
@@ -517,7 +545,8 @@ public class ProxyJobQueueTests
             generator,
             store,
             minUnavailableBackoff: TimeSpan.FromSeconds(30),
-            maxUnavailableBackoff: TimeSpan.FromSeconds(30));
+            maxUnavailableBackoff: TimeSpan.FromSeconds(30)
+        );
 
         var enqueueAll = Task.Run(async () =>
         {
@@ -619,10 +648,22 @@ public class ProxyJobQueueTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(promoted, Is.SameAs(bulkAJob), "a duplicate enqueue must reuse the queued job, not create a new one");
-            Assert.That(bulkAJob.Priority, Is.EqualTo(10), "the queued job's priority must be promoted by the higher-priority duplicate");
+            Assert.That(
+                promoted,
+                Is.SameAs(bulkAJob),
+                "a duplicate enqueue must reuse the queued job, not create a new one"
+            );
+            Assert.That(
+                bulkAJob.Priority,
+                Is.EqualTo(10),
+                "the queued job's priority must be promoted by the higher-priority duplicate"
+            );
             Assert.That(generator.StartedSources[0], Is.EqualTo(running));
-            Assert.That(generator.StartedSources[1], Is.EqualTo(bulkA), "the promoted duplicate must jump ahead of the earlier-queued bulk");
+            Assert.That(
+                generator.StartedSources[1],
+                Is.EqualTo(bulkA),
+                "the promoted duplicate must jump ahead of the earlier-queued bulk"
+            );
             Assert.That(generator.StartedSources[2], Is.EqualTo(bulkB));
         });
     }
@@ -663,9 +704,17 @@ public class ProxyJobQueueTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(reenqueueError, Is.Null, "re-enqueue during the terminal window must not throw a duplicate-key error");
+            Assert.That(
+                reenqueueError,
+                Is.Null,
+                "re-enqueue during the terminal window must not throw a duplicate-key error"
+            );
             Assert.That(replacement, Is.Not.Null);
-            Assert.That(replacement, Is.Not.SameAs(first), "a terminal entry must be replaced by a fresh job, not returned");
+            Assert.That(
+                replacement,
+                Is.Not.SameAs(first),
+                "a terminal entry must be replaced by a fresh job, not returned"
+            );
         });
     }
 
@@ -707,7 +756,8 @@ public class ProxyJobQueueTests
             (Func<IProxyGenerator?>)Provider,
             store: null,
             minUnavailableBackoff: TimeSpan.FromMilliseconds(20),
-            maxUnavailableBackoff: TimeSpan.FromMilliseconds(40));
+            maxUnavailableBackoff: TimeSpan.FromMilliseconds(40)
+        );
         queueRef = queue;
         ProxyFingerprint source = CreateFingerprint("swap.mov");
 
@@ -732,7 +782,8 @@ public class ProxyJobQueueTests
             generator,
             store: null,
             minUnavailableBackoff: TimeSpan.FromSeconds(30),
-            maxUnavailableBackoff: TimeSpan.FromSeconds(30));
+            maxUnavailableBackoff: TimeSpan.FromSeconds(30)
+        );
 
         ProxyJob job = await queue.EnqueueAsync(parked, ProxyPreset.Quarter);
         await generator.FirstUnavailable.WaitAsync(TimeSpan.FromSeconds(5));
@@ -743,8 +794,11 @@ public class ProxyJobQueueTests
         Assert.Multiple(() =>
         {
             Assert.That(job.Status, Is.EqualTo(ProxyJobStatus.Queued));
-            Assert.That(job.StatusMessage, Is.EqualTo("scoped unavailable"),
-                "A job parked on generator unavailability must expose the reason, not render as a plain backlog entry.");
+            Assert.That(
+                job.StatusMessage,
+                Is.EqualTo("scoped unavailable"),
+                "A job parked on generator unavailability must expose the reason, not render as a plain backlog entry."
+            );
         });
     }
 
@@ -758,7 +812,8 @@ public class ProxyJobQueueTests
             generator,
             store: null,
             minUnavailableBackoff: TimeSpan.FromSeconds(30),
-            maxUnavailableBackoff: TimeSpan.FromSeconds(30));
+            maxUnavailableBackoff: TimeSpan.FromSeconds(30)
+        );
 
         ProxyJob parkedJob = await queue.EnqueueAsync(parked, ProxyPreset.Quarter);
         await generator.FirstUnavailable.WaitAsync(TimeSpan.FromSeconds(5));
@@ -789,7 +844,8 @@ public class ProxyJobQueueTests
             generator,
             store: null,
             minUnavailableBackoff: TimeSpan.FromSeconds(30),
-            maxUnavailableBackoff: TimeSpan.FromSeconds(30));
+            maxUnavailableBackoff: TimeSpan.FromSeconds(30)
+        );
         int canceledNotifications = 0;
         queue.JobChanged += (_, e) =>
         {
@@ -887,7 +943,8 @@ public class ProxyJobQueueTests
             (Func<IProxyGenerator?>)Provider,
             store: null,
             minUnavailableBackoff: TimeSpan.FromMilliseconds(20),
-            maxUnavailableBackoff: TimeSpan.FromMilliseconds(40));
+            maxUnavailableBackoff: TimeSpan.FromMilliseconds(40)
+        );
         ProxyFingerprint firstSource = CreateFingerprint("lazy-first.mov");
 
         ProxyJob firstJob = await queue.EnqueueAsync(firstSource, ProxyPreset.Quarter);
@@ -908,8 +965,12 @@ public class ProxyJobQueueTests
         var generator = new RecordingGenerator();
         await using var queue = new ProxyJobQueue(generator);
 
-        Task<ProxyJob>[] enqueues = [.. Enumerable.Range(0, 16)
-            .Select(n => queue.EnqueueAsync(CreateFingerprint($"burst-{n}.mov"), ProxyPreset.Quarter).AsTask())];
+        Task<ProxyJob>[] enqueues =
+        [
+            .. Enumerable
+                .Range(0, 16)
+                .Select(n => queue.EnqueueAsync(CreateFingerprint($"burst-{n}.mov"), ProxyPreset.Quarter).AsTask()),
+        ];
 
         ProxyJob[] jobs = await Task.WhenAll(enqueues);
         foreach (ProxyJob job in jobs)
@@ -937,18 +998,33 @@ public class ProxyJobQueueTests
             };
 
             int iteration = i;
-            Task<ProxyJob?>[] enqueues = [.. Enumerable.Range(0, 4).Select(n => Task.Run(async () =>
-            {
-                try
-                {
-                    return (ProxyJob?)await queue.EnqueueAsync(
-                        CreateFingerprint($"race-{iteration}-{n}.mov"), ProxyPreset.Quarter);
-                }
-                catch (Exception ex) when (ex is ObjectDisposedException or ChannelClosedException or OperationCanceledException)
-                {
-                    return null;
-                }
-            }))];
+            Task<ProxyJob?>[] enqueues =
+            [
+                .. Enumerable
+                    .Range(0, 4)
+                    .Select(n =>
+                        Task.Run(async () =>
+                        {
+                            try
+                            {
+                                return (ProxyJob?)
+                                    await queue.EnqueueAsync(
+                                        CreateFingerprint($"race-{iteration}-{n}.mov"),
+                                        ProxyPreset.Quarter
+                                    );
+                            }
+                            catch (Exception ex)
+                                when (ex
+                                        is ObjectDisposedException
+                                            or ChannelClosedException
+                                            or OperationCanceledException
+                                )
+                            {
+                                return null;
+                            }
+                        })
+                    ),
+            ];
 
             await Task.Delay(1);
             await queue.DisposeAsync();
@@ -964,8 +1040,14 @@ public class ProxyJobQueueTests
             {
                 Assert.That(
                     job.Status,
-                    Is.AnyOf(ProxyJobStatus.Succeeded, ProxyJobStatus.Failed, ProxyJobStatus.Canceled, ProxyJobStatus.Skipped),
-                    $"iteration {iteration}: job for {job.Source.AbsolutePath} left at {job.Status}");
+                    Is.AnyOf(
+                        ProxyJobStatus.Succeeded,
+                        ProxyJobStatus.Failed,
+                        ProxyJobStatus.Canceled,
+                        ProxyJobStatus.Skipped
+                    ),
+                    $"iteration {iteration}: job for {job.Source.AbsolutePath} left at {job.Status}"
+                );
             }
         }
     }
@@ -1021,8 +1103,7 @@ public class ProxyJobQueueTests
         {
             Assert.That(job.Status, Is.EqualTo(ProxyJobStatus.Failed));
             Assert.That(job.Error, Is.InstanceOf<OperationCanceledException>());
-            Assert.That(store.TryGet(source, ProxyPreset.Quarter)?.State,
-                Is.EqualTo(ProxyState.Failed));
+            Assert.That(store.TryGet(source, ProxyPreset.Quarter)?.State, Is.EqualTo(ProxyState.Failed));
         });
     }
 
@@ -1031,7 +1112,8 @@ public class ProxyJobQueueTests
     {
         await using var queue = new ProxyJobQueue(
             (Func<IProxyGenerator?>)(() => throw new InvalidOperationException("provider fault")),
-            store: null);
+            store: null
+        );
 
         ProxyJob first = await queue.EnqueueAsync(CreateFingerprint("provider-a.mov"), ProxyPreset.Quarter);
         await WaitForTerminalAsync(first);
@@ -1077,10 +1159,16 @@ public class ProxyJobQueueTests
             Assert.That(before.Status, Is.EqualTo(ProxyJobStatus.Succeeded));
             Assert.That(after.Status, Is.EqualTo(ProxyJobStatus.Succeeded));
             Assert.That(first.Sources, Does.Contain(beforeSource));
-            Assert.That(first.Sources, Does.Not.Contain(afterSource),
-                "after invalidation the queue must not reuse the first generator");
-            Assert.That(second.Sources, Does.Contain(afterSource),
-                "the re-resolved generator must handle the post-invalidation job");
+            Assert.That(
+                first.Sources,
+                Does.Not.Contain(afterSource),
+                "after invalidation the queue must not reuse the first generator"
+            );
+            Assert.That(
+                second.Sources,
+                Does.Contain(afterSource),
+                "the re-resolved generator must handle the post-invalidation job"
+            );
         });
     }
 
@@ -1089,8 +1177,16 @@ public class ProxyJobQueueTests
         // 10 s: generous against the suite's worst observed scheduling stall — the queue logic
         // under test completes in tens of milliseconds.
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        while (!cts.IsCancellationRequested
-               && job.Status is not (ProxyJobStatus.Succeeded or ProxyJobStatus.Failed or ProxyJobStatus.Canceled or ProxyJobStatus.Skipped))
+        while (
+            !cts.IsCancellationRequested
+            && job.Status
+                is not (
+                    ProxyJobStatus.Succeeded
+                    or ProxyJobStatus.Failed
+                    or ProxyJobStatus.Canceled
+                    or ProxyJobStatus.Skipped
+                )
+        )
         {
             await Task.Delay(10, cts.Token);
         }
@@ -1129,18 +1225,17 @@ public class ProxyJobQueueTests
             new PixelSize(480, 270),
             now,
             now,
-            null);
+            null
+        );
     }
 
     private sealed class CancellationCallbackGenerator(Action callback) : IProxyGenerator
     {
-        public TaskCompletionSource Started { get; } = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public async ValueTask GenerateAsync(ProxyJob job)
         {
-            using CancellationTokenRegistration registration =
-                job.CancellationToken.Register(callback);
+            using CancellationTokenRegistration registration = job.CancellationToken.Register(callback);
             Started.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, job.CancellationToken);
         }
@@ -1198,8 +1293,8 @@ public class ProxyJobQueueTests
 
     private sealed class OceThrowingGenerator : IProxyGenerator
     {
-        public ValueTask GenerateAsync(ProxyJob job)
-            => throw new OperationCanceledException("internal token, not the job's");
+        public ValueTask GenerateAsync(ProxyJob job) =>
+            throw new OperationCanceledException("internal token, not the job's");
     }
 
     private sealed class SkippingGenerator : IProxyGenerator
@@ -1243,9 +1338,12 @@ public class ProxyJobQueueTests
     // backoff) while succeeding for any other source. IsAvailable stays false so the parked job keeps
     // waiting until something wakes the drain loop; no availability event is ever raised.
     private sealed class SourceScopedUnavailableGenerator(ProxyFingerprint unavailableSource)
-        : IProxyGenerator, IProxyGeneratorAvailability
+        : IProxyGenerator,
+            IProxyGeneratorAvailability
     {
-        private readonly TaskCompletionSource _firstUnavailable = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _firstUnavailable = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         public bool IsAvailable => false;
 
@@ -1327,7 +1425,11 @@ public class ProxyJobQueueTests
     {
         private ProxyEntry? _entry;
 
-        public override ProxyEntry? TryGet(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default) => _entry;
+        public override ProxyEntry? TryGet(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            VideoDeinterlaceOptions deinterlace = default
+        ) => _entry;
 
         public override IReadOnlyList<ProxyEntry> Enumerate() => _entry is null ? [] : [_entry];
 
@@ -1337,7 +1439,11 @@ public class ProxyJobQueueTests
             onRegister();
         }
 
-        public override bool Delete(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default) => throw new IOException("delete failed");
+        public override bool Delete(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            VideoDeinterlaceOptions deinterlace = default
+        ) => throw new IOException("delete failed");
     }
 
     private sealed class MutatingThenThrowStore(Action onRegister) : StubProxyStore(Path.GetTempPath())
@@ -1345,7 +1451,11 @@ public class ProxyJobQueueTests
         private ProxyEntry? _entry;
         private bool _throwOnRegister = true;
 
-        public override ProxyEntry? TryGet(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default) => _entry;
+        public override ProxyEntry? TryGet(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            VideoDeinterlaceOptions deinterlace = default
+        ) => _entry;
 
         public override IReadOnlyList<ProxyEntry> Enumerate() => _entry is null ? [] : [_entry];
 
@@ -1360,7 +1470,11 @@ public class ProxyJobQueueTests
             }
         }
 
-        public override bool Delete(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default)
+        public override bool Delete(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            VideoDeinterlaceOptions deinterlace = default
+        )
         {
             bool removed = _entry is not null;
             _entry = null;

@@ -19,27 +19,35 @@ public sealed class RemoteControlSectionViewModel : IDisposable
     {
         _service = service;
         CanToggle = signedIn.ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        if (service is null) return;
+        if (service is null)
+            return;
 
         // Skip the value the property holds when subscribed: it is not the saved setting, and writing it would turn
         // control off whenever the page opens.
-        AllowControl.Skip(1).Subscribe(value =>
-        {
-            if (_updating) return;
-            service.SetAllowControl(value);
-            if (service.Store.AllowControl != value) Dispatcher.UIThread.Post(Refresh);
-        }).DisposeWith(_disposables);
+        AllowControl
+            .Skip(1)
+            .Subscribe(value =>
+            {
+                if (_updating)
+                    return;
+                service.SetAllowControl(value);
+                if (service.Store.AllowControl != value)
+                    Dispatcher.UIThread.Post(Refresh);
+            })
+            .DisposeWith(_disposables);
 
         EventHandler refresh = (_, _) => Dispatcher.UIThread.Post(Refresh);
         service.Store.Changed += refresh;
         service.Host.StatusChanged += refresh;
         service.Host.PendingChanged += refresh;
-        Disposable.Create(() =>
-        {
-            service.Store.Changed -= refresh;
-            service.Host.StatusChanged -= refresh;
-            service.Host.PendingChanged -= refresh;
-        }).DisposeWith(_disposables);
+        Disposable
+            .Create(() =>
+            {
+                service.Store.Changed -= refresh;
+                service.Host.StatusChanged -= refresh;
+                service.Host.PendingChanged -= refresh;
+            })
+            .DisposeWith(_disposables);
         signedIn.Subscribe(_ => Dispatcher.UIThread.Post(Refresh)).DisposeWith(_disposables);
         Refresh();
     }
@@ -65,12 +73,20 @@ public sealed class RemoteControlSectionViewModel : IDisposable
 
     internal void Refresh()
     {
-        if (_service is not { } service) return;
+        if (_service is not { } service)
+            return;
         _updating = true;
-        try { AllowControl.Value = service.Store.AllowControl; }
-        finally { _updating = false; }
+        try
+        {
+            AllowControl.Value = service.Store.AllowControl;
+        }
+        finally
+        {
+            _updating = false;
+        }
 
-        StatusText.Value = !service.IsSignedIn ? SettingsStrings.RemoteControl_SignInRequired
+        StatusText.Value =
+            !service.IsSignedIn ? SettingsStrings.RemoteControl_SignInRequired
             : !service.Store.AllowControl ? SettingsStrings.RemoteControl_Status_Off
             : service.Host.Status switch
             {
@@ -124,7 +140,10 @@ public sealed class RemotePendingDeviceViewModel
 
     internal static string Describe(string platform, RemotePublicKey key)
     {
-        string fingerprint = string.Format(SettingsStrings.RemoteControl_DeviceKey, RemoteControlService.ShortFingerprint(key));
+        string fingerprint = string.Format(
+            SettingsStrings.RemoteControl_DeviceKey,
+            RemoteControlService.ShortFingerprint(key)
+        );
         return string.IsNullOrWhiteSpace(platform) ? fingerprint : $"{platform} · {fingerprint}";
     }
 }
@@ -134,7 +153,11 @@ public sealed class RemoteApprovedDeviceViewModel
     private readonly RemoteControlService _service;
     private readonly RemotePublicKey _key;
 
-    internal RemoteApprovedDeviceViewModel(RemoteControlService service, RemotePublicKey key, RemoteTrustedDevice device)
+    internal RemoteApprovedDeviceViewModel(
+        RemoteControlService service,
+        RemotePublicKey key,
+        RemoteTrustedDevice device
+    )
     {
         _service = service;
         _key = key;

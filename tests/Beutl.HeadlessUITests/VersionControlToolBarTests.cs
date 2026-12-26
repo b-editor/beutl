@@ -32,7 +32,8 @@ public class VersionControlToolBarTests
         await TestReset.ResetShellAsync();
         string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, "adoption-without-editor");
         var repository = new RepositoryInfo(root, root);
-        bool accepted = await TestShell.VersionControl.ConfirmAdoptExistingRepositoryAsync(repository, CancellationToken.None)
+        bool accepted = await TestShell
+            .VersionControl.ConfirmAdoptExistingRepositoryAsync(repository, CancellationToken.None)
             .WaitAsync(TimeSpan.FromSeconds(3));
         Assert.That(accepted, Is.False);
         Assert.That(TestShell.VersionControl.PendingRepositoryAdoption, Is.Null);
@@ -46,7 +47,9 @@ public class VersionControlToolBarTests
         Directory.CreateDirectory(root);
         try
         {
-            Project project = (await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, "adoption-blocked", root))!;
+            Project project = (
+                await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, "adoption-blocked", root)
+            )!;
             TestShell.Editor.ActivateTabItem(project.Items.OfType<Scene>().Single());
             var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
             if (editor.FindToolTab<VersionControlTabViewModel>() is { } previous)
@@ -58,12 +61,19 @@ public class VersionControlToolBarTests
             blocker.SetupGet(x => x.Header).Returns(header);
             blocker.SetupGet(x => x.IsSelected).Returns(selected);
             Assert.That(editor.OpenToolTab(blocker.Object), Is.True);
-            bool accepted = await TestShell.VersionControl.ConfirmAdoptExistingRepositoryAsync(
-                new RepositoryInfo(root, root), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(3));
+            bool accepted = await TestShell
+                .VersionControl.ConfirmAdoptExistingRepositoryAsync(
+                    new RepositoryInfo(root, root),
+                    CancellationToken.None
+                )
+                .WaitAsync(TimeSpan.FromSeconds(3));
             Assert.That(accepted, Is.False);
             Assert.That(TestShell.VersionControl.PendingRepositoryAdoption, Is.Null);
         }
-        finally { await TestReset.ResetShellAsync(); }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]
@@ -77,19 +87,28 @@ public class VersionControlToolBarTests
         using var cancellation = new CancellationTokenSource();
         try
         {
-            Project project = (await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, "adoption-move", root))!;
+            Project project = (
+                await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, "adoption-move", root)
+            )!;
             Scene firstScene = project.Items.OfType<Scene>().Single();
             var secondScene = new Scene(640, 480, "Second") { Uri = new Uri(Path.Combine(root, "second.scene")) };
             project.Items.Add(secondScene);
             TestShell.Editor.ActivateTabItem(firstScene);
             var firstEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
-            Task<bool> confirmation = TestShell.VersionControl.ConfirmAdoptExistingRepositoryAsync(new RepositoryInfo(root, root), cancellation.Token);
-            await WaitUntilAsync(() => firstEditor.FindToolTab<VersionControlTabViewModel>()?.HasPendingRepositoryAdoption.Value == true);
+            Task<bool> confirmation = TestShell.VersionControl.ConfirmAdoptExistingRepositoryAsync(
+                new RepositoryInfo(root, root),
+                cancellation.Token
+            );
+            await WaitUntilAsync(() =>
+                firstEditor.FindToolTab<VersionControlTabViewModel>()?.HasPendingRepositoryAdoption.Value == true
+            );
             VersionControlTabViewModel firstTab = firstEditor.FindToolTab<VersionControlTabViewModel>()!;
             RepositoryAdoptionRequest request = firstTab.PendingRepositoryAdoption.Value!;
             TestShell.Editor.ActivateTabItem(secondScene);
             var secondEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
-            await WaitUntilAsync(() => secondEditor.FindToolTab<VersionControlTabViewModel>()?.HasPendingRepositoryAdoption.Value == true);
+            await WaitUntilAsync(() =>
+                secondEditor.FindToolTab<VersionControlTabViewModel>()?.HasPendingRepositoryAdoption.Value == true
+            );
             VersionControlTabViewModel secondTab = secondEditor.FindToolTab<VersionControlTabViewModel>()!;
             Assert.That(secondTab.PendingRepositoryAdoption.Value, Is.SameAs(request));
             firstEditor.CloseToolTab(firstTab);
@@ -117,7 +136,9 @@ public class VersionControlToolBarTests
         await TestReset.ResetShellAsync();
         string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"version-control-bars-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
-        Project project = (await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, "version-control-bars", root))!;
+        Project project = (
+            await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, "version-control-bars", root)
+        )!;
         Scene scene = project.Items.OfType<Scene>().Single();
         TestShell.Editor.ActivateTabItem(scene);
         HeadlessTestHelpers.Settle();
@@ -125,7 +146,10 @@ public class VersionControlToolBarTests
         using var model = new VersionControlTabViewModel(
             VersionControlTabExtension.Instance,
             TestShell.Editor.SelectedTabItem.Value!.Context.Value,
-            service, null, action => action());
+            service,
+            null,
+            action => action()
+        );
         await model.Initialization;
         var view = new VersionControlTabView { DataContext = model };
         var window = new Window
@@ -133,7 +157,7 @@ public class VersionControlToolBarTests
             Content = view,
             Width = width,
             Height = 480,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         try
         {
@@ -154,15 +178,19 @@ public class VersionControlToolBarTests
                 Assert.That(summary.Text, Is.EqualTo(model.DirtySummary.Value));
                 Assert.That(summary.FontWeight, Is.EqualTo(FontWeight.Normal));
                 Assert.That(scope.IsEffectivelyVisible, Is.False);
-                Assert.That(view.FindControl<Grid>("CommitComposer")!.TranslatePoint(default, status)!.Value.Y,
-                    Is.GreaterThanOrEqualTo(status.Bounds.Height));
+                Assert.That(
+                    view.FindControl<Grid>("CommitComposer")!.TranslatePoint(default, status)!.Value.Y,
+                    Is.GreaterThanOrEqualTo(status.Bounds.Height)
+                );
             });
             CheckBounds(summary, status);
 
             model.DirtySummary.Value = string.Format(Strings.VersionControl_DirtySummaryFormat, 12345);
             model.IsNestedRepository.Value = true;
-            model.RepositoryScopeText.Value = string.Format(Strings.VersionControl_EnclosingRepositoryScopeFormat,
-                "/workspace/parent-repository-with-a-long-name/projects/shared-assets");
+            model.RepositoryScopeText.Value = string.Format(
+                Strings.VersionControl_EnclosingRepositoryScopeFormat,
+                "/workspace/parent-repository-with-a-long-name/projects/shared-assets"
+            );
             HeadlessTestHelpers.Render();
             Assert.That(scope.IsEffectivelyVisible, Is.True);
             Assert.That(summary.Text, Is.EqualTo(model.DirtySummary.Value));
@@ -178,12 +206,21 @@ public class VersionControlToolBarTests
             var detail = new VersionControlDetailHeaderView
             {
                 DataContext = model,
-                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
             };
             var formatter = new VersionControlRelativeTimeFormatter(TimeProvider.System);
-            using var shortCommit = new VersionControlCommitViewModel(model,
-                new CommitInfo("abcdef1234567890", "abcdef1", "Update project", "Test Author", DateTimeOffset.UtcNow, SnapshotKind.Manual),
-                formatter);
+            using var shortCommit = new VersionControlCommitViewModel(
+                model,
+                new CommitInfo(
+                    "abcdef1234567890",
+                    "abcdef1",
+                    "Update project",
+                    "Test Author",
+                    DateTimeOffset.UtcNow,
+                    SnapshotKind.Manual
+                ),
+                formatter
+            );
             await model.OpenCommitDetailAsync(shortCommit);
             window.Content = detail;
             HeadlessTestHelpers.Render();
@@ -201,9 +238,18 @@ public class VersionControlToolBarTests
             CheckBounds(back, detailBar);
             CheckBounds(message, detailBar);
 
-            using var longCommit = new VersionControlCommitViewModel(model,
-                new CommitInfo("1234567890abcdef", "1234567", string.Concat(Enumerable.Repeat("長いコミットメッセージ / long commit message ", 12)),
-                    "Test Author", DateTimeOffset.UtcNow, SnapshotKind.Manual), formatter);
+            using var longCommit = new VersionControlCommitViewModel(
+                model,
+                new CommitInfo(
+                    "1234567890abcdef",
+                    "1234567",
+                    string.Concat(Enumerable.Repeat("長いコミットメッセージ / long commit message ", 12)),
+                    "Test Author",
+                    DateTimeOffset.UtcNow,
+                    SnapshotKind.Manual
+                ),
+                formatter
+            );
             await model.OpenCommitDetailAsync(longCommit);
             HeadlessTestHelpers.Render();
             Assert.That(message.Text, Is.EqualTo(longCommit.DisplayMessage));
@@ -220,7 +266,10 @@ public class VersionControlToolBarTests
             Assert.That(model.ShowingDetail.Value, Is.False);
             Assert.That(model.SelectedCommit.Value, Is.SameAs(longCommit));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -231,7 +280,9 @@ public class VersionControlToolBarTests
         await TestReset.ResetShellAsync();
         string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"adoption-panel-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
-        Project project = (await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, "adoption-panel", root))!;
+        Project project = (
+            await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, "adoption-panel", root)
+        )!;
         TestShell.Editor.ActivateTabItem(project.Items.OfType<Scene>().Single());
         HeadlessTestHelpers.Settle();
         var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
@@ -241,12 +292,17 @@ public class VersionControlToolBarTests
         {
             Width = width,
             Height = 640,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         try
         {
-            Task<bool> confirmation = TestShell.VersionControl.ConfirmAdoptExistingRepositoryAsync(repository, cancellation.Token);
-            await WaitUntilAsync(() => editor.FindToolTab<VersionControlTabViewModel>()?.HasPendingRepositoryAdoption.Value == true);
+            Task<bool> confirmation = TestShell.VersionControl.ConfirmAdoptExistingRepositoryAsync(
+                repository,
+                cancellation.Token
+            );
+            await WaitUntilAsync(() =>
+                editor.FindToolTab<VersionControlTabViewModel>()?.HasPendingRepositoryAdoption.Value == true
+            );
             VersionControlTabViewModel model = editor.FindToolTab<VersionControlTabViewModel>()!;
             var view = new VersionControlTabView { DataContext = model };
             window.Content = view;
@@ -262,8 +318,10 @@ public class VersionControlToolBarTests
                 Assert.That(view.PromptFlyout.IsOpen, Is.False);
                 EmptyState onboarding = view.FindControl<EmptyState>("UntrackedProjectPanel")!;
                 Assert.That(onboarding.IsAttachedToVisualTree() && onboarding.IsEffectivelyVisible, Is.False);
-                Assert.That(view.FindControl<TextBlock>("RepositoryAdoptionMessage")!.Text,
-                    Is.EqualTo(Strings.VersionControl_AdoptExistingRepository));
+                Assert.That(
+                    view.FindControl<TextBlock>("RepositoryAdoptionMessage")!.Text,
+                    Is.EqualTo(Strings.VersionControl_AdoptExistingRepository)
+                );
                 Assert.That(view.FindControl<SelectableTextBlock>("RepositoryAdoptionPath")!.Text, Is.EqualTo(root));
                 Assert.That(model.CanEnableVersionControl.Value, Is.False);
                 Assert.That(confirmation.IsCompleted, Is.False);
@@ -317,7 +375,9 @@ public class VersionControlToolBarTests
         void Click(Button button)
         {
             HeadlessTestHelpers.Render();
-            Point point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+            Point point = button
+                .TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!
+                .Value;
             window.MouseDown(point, MouseButton.Left);
             window.MouseUp(point, MouseButton.Left);
             HeadlessTestHelpers.Render();
@@ -332,7 +392,10 @@ public class VersionControlToolBarTests
             Assert.That(position.X, Is.GreaterThanOrEqualTo(bar.Padding.Left));
             Assert.That(position.Y, Is.GreaterThanOrEqualTo(bar.Padding.Top));
             Assert.That(position.X + control.Bounds.Width, Is.LessThanOrEqualTo(bar.Bounds.Width - bar.Padding.Right));
-            Assert.That(position.Y + control.Bounds.Height, Is.LessThanOrEqualTo(bar.Bounds.Height - bar.Padding.Bottom));
+            Assert.That(
+                position.Y + control.Bounds.Height,
+                Is.LessThanOrEqualTo(bar.Bounds.Height - bar.Padding.Bottom)
+            );
         });
     }
 }

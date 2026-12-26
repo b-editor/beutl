@@ -23,7 +23,11 @@ public sealed partial class ResamplingEffect : AudioEffect
         ScanProperties<ResamplingEffect>();
     }
 
-    [Display(Name = nameof(AudioStrings.ResamplingEffect_Method), Description = nameof(AudioStrings.ResamplingEffect_Method_Description), ResourceType = typeof(AudioStrings))]
+    [Display(
+        Name = nameof(AudioStrings.ResamplingEffect_Method),
+        Description = nameof(AudioStrings.ResamplingEffect_Method_Description),
+        ResourceType = typeof(AudioStrings)
+    )]
     [SuppressResourceClassGeneration]
     public IExpressionProperty<ResamplingMethod> Method { get; } = Property.CreateExpression(ResamplingMethod.Hold);
 
@@ -33,12 +37,14 @@ public sealed partial class ResamplingEffect : AudioEffect
         if (sourceSampleRate == context.SampleRate)
             return inputNode;
 
-        var node = context.AddNode(new ResamplingNode
-        {
-            SourceSampleRate = sourceSampleRate,
-            Method = Method,
-            ChannelCount = context.ChannelCount
-        });
+        var node = context.AddNode(
+            new ResamplingNode
+            {
+                SourceSampleRate = sourceSampleRate,
+                Method = Method,
+                ChannelCount = context.ChannelCount,
+            }
+        );
         context.Connect(inputNode, node);
         context.ChainSampleRate = context.SampleRate;
         return node;

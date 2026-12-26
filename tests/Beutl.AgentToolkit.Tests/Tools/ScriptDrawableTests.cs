@@ -15,8 +15,12 @@ public sealed class ScriptDrawableTests
 {
     private static readonly Type[] s_parameterTypes =
     [
-        typeof(NumberScriptParameter), typeof(ColorScriptParameter), typeof(PointScriptParameter),
-        typeof(BooleanScriptParameter), typeof(TextScriptParameter), typeof(ImageScriptParameter)
+        typeof(NumberScriptParameter),
+        typeof(ColorScriptParameter),
+        typeof(PointScriptParameter),
+        typeof(BooleanScriptParameter),
+        typeof(TextScriptParameter),
+        typeof(ImageScriptParameter),
     ];
 
     private LibraryService _library = null!;
@@ -35,18 +39,25 @@ public sealed class ScriptDrawableTests
     [Test]
     public void SchemaDescribesTheDrawableAndAllSixParameterTypes()
     {
-        string typeNames = string.Join(',', s_parameterTypes.Prepend(typeof(CSharpScriptDrawable)).Select(type => type.Name));
+        string typeNames = string.Join(
+            ',',
+            s_parameterTypes.Prepend(typeof(CSharpScriptDrawable)).Select(type => type.Name)
+        );
         var result = _query.GetSchema(type: typeNames, includeExamples: true);
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         CapabilitySchema schema = result.Value!;
         TypeDescriptor drawable = schema.Types.Single(type => type.Type == typeof(CSharpScriptDrawable).FullName);
-        PropertyDescriptor parameters = drawable.Properties.Single(property => property.Name == nameof(CSharpScriptDrawable.Parameters));
+        PropertyDescriptor parameters = drawable.Properties.Single(property =>
+            property.Name == nameof(CSharpScriptDrawable.Parameters)
+        );
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(drawable.Category, Is.EqualTo(KnownLibraryItemFormats.Drawable));
-            Assert.That(drawable.Properties.Single(property => property.Name == nameof(CSharpScriptDrawable.Script)).UsageHint,
-                Does.Contain("Canvas").And.Contain("MeasureText"));
+            Assert.That(
+                drawable.Properties.Single(property => property.Name == nameof(CSharpScriptDrawable.Script)).UsageHint,
+                Does.Contain("Canvas").And.Contain("MeasureText")
+            );
             Assert.That(parameters.ElementType, Is.EqualTo(typeof(ScriptParameter).FullName));
             Assert.That(parameters.ConcreteTypes, Is.EquivalentTo(s_parameterTypes.Select(type => type.Name)));
             Assert.That(schema.Examples.Select(example => example.Name), Does.Contain("insert-script-drawable"));
@@ -55,9 +66,14 @@ public sealed class ScriptDrawableTests
                 TypeDescriptor parameter = schema.Types.Single(type => type.Type == parameterType.FullName);
                 // A script finds a parameter by its name, so the schema must offer it, as a base field or a property.
                 Assert.That(
-                    parameter.BaseFields.Select(field => field.Name).Concat(parameter.Properties.Select(property => property.Name)),
-                    Does.Contain(nameof(CoreObject.Name)));
-                PropertyDescriptor value = parameter.Properties.Single(property => property.Name == nameof(NumberScriptParameter.Value));
+                    parameter
+                        .BaseFields.Select(field => field.Name)
+                        .Concat(parameter.Properties.Select(property => property.Name)),
+                    Does.Contain(nameof(CoreObject.Name))
+                );
+                PropertyDescriptor value = parameter.Properties.Single(property =>
+                    property.Name == nameof(NumberScriptParameter.Value)
+                );
                 Assert.That(value.SupportsExpression, Is.True);
                 Assert.That(value.Animatable, Is.EqualTo(parameterType != typeof(ImageScriptParameter)));
             }

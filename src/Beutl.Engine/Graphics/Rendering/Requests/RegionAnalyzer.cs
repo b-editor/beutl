@@ -16,13 +16,14 @@ internal sealed partial class RegionAnalyzer
     public RenderNodeMeasurement ResolveMeasurement(
         RenderRequestOptions options,
         IReadOnlyList<RenderFragmentReference> roots,
-        TargetDependencyPlan targetDependencies)
-        => ResolveMeasurementPass(options, roots, targetDependencies).Measurement;
+        TargetDependencyPlan targetDependencies
+    ) => ResolveMeasurementPass(options, roots, targetDependencies).Measurement;
 
     internal MetadataPass ResolveMeasurementPass(
         RenderRequestOptions options,
         IReadOnlyList<RenderFragmentReference> roots,
-        TargetDependencyPlan targetDependencies)
+        TargetDependencyPlan targetDependencies
+    )
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(roots);
@@ -33,7 +34,8 @@ internal sealed partial class RegionAnalyzer
     public RegionAnalysis Analyze(
         RenderRequestOptions options,
         IReadOnlyList<RenderFragmentReference> roots,
-        TargetDependencyPlan targetDependencies)
+        TargetDependencyPlan targetDependencies
+    )
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(roots);
@@ -46,7 +48,8 @@ internal sealed partial class RegionAnalyzer
         RenderRequestOptions options,
         IReadOnlyList<RenderFragmentReference> roots,
         TargetDependencyPlan targetDependencies,
-        MetadataPass pass)
+        MetadataPass pass
+    )
     {
         ImmutableArray<RenderFragmentReference> topologicalOrder = pass.TopologicalOrder;
         ImmutableHashSet<RenderFragmentId> backingTargetBackdropCaptures = pass.BackingTargetBackdropCaptures;
@@ -72,7 +75,8 @@ internal sealed partial class RegionAnalyzer
                 DenseFragmentMap<RequiredRegion>.Empty,
                 metadata,
                 backingTargetBackdropCaptures,
-                isPreviewWorkingScaleClamped: false);
+                isPreviewWorkingScaleClamped: false
+            );
         }
 
         var fragmentRequirements = new RequiredRegion[capacity];
@@ -83,7 +87,8 @@ internal sealed partial class RegionAnalyzer
                 root,
                 finalCommitBounds,
                 options.TargetDomain,
-                options.OutputScale);
+                options.OutputScale
+            );
             UnionRequirement(fragmentRequirements, GetIndex(root), requirement);
         }
 
@@ -106,7 +111,8 @@ internal sealed partial class RegionAnalyzer
                 fragmentRequirements,
                 targetRequirements,
                 ref hasAnyTargetRequirement,
-                ref hasAnyNonEmptyTargetRequirement);
+                ref hasAnyNonEmptyTargetRequirement
+            );
 
             if (hasAnyNonEmptyTargetRequirement && !targetDependencies.Steps.IsDefaultOrEmpty)
             {
@@ -119,7 +125,8 @@ internal sealed partial class RegionAnalyzer
                     targetRequirements,
                     fragmentRequirements,
                     ref scopeAncestorScratch,
-                    ref destinationPathScratch);
+                    ref destinationPathScratch
+                );
             }
             else
             {
@@ -131,10 +138,10 @@ internal sealed partial class RegionAnalyzer
             if (changed && remainingPasses == 0)
             {
                 throw new InvalidOperationException(
-                    "Target-token region propagation did not converge within the finite request graph.");
+                    "Target-token region propagation did not converge within the finite request graph."
+                );
             }
-        }
-        while (changed);
+        } while (changed);
 
         var fragmentRegionEntries = new DenseFragmentMap<RequiredRegion>.Entry[capacity];
         DenseFragmentMap<RequiredRegion>.Entry[]? targetAccessEntries = hasAnyTargetRequirement
@@ -168,9 +175,14 @@ internal sealed partial class RegionAnalyzer
 
             // A buffer budget can leave the working scale below the preview ceiling. Check nonempty
             // requirements before cache lookup so the diagnostic also covers cached contributions.
-            if (checkWorkingScale && !isWorkingScaleClamped && !requirement.IsEmpty
-                && !reference.EffectiveScale.IsUnbounded && reference.EffectiveScale.Value == options.MaxWorkingScale
-                && HasFilterEffectWorkingScale(reference))
+            if (
+                checkWorkingScale
+                && !isWorkingScaleClamped
+                && !requirement.IsEmpty
+                && !reference.EffectiveScale.IsUnbounded
+                && reference.EffectiveScale.Value == options.MaxWorkingScale
+                && HasFilterEffectWorkingScale(reference)
+            )
             {
                 uncapped ??= new UncappedWorkingScaleResolver(options.OutputScale);
                 isWorkingScaleClamped = uncapped.IsClamped(reference, requirement.ResolveWithin(reference.Bounds));
@@ -181,10 +193,12 @@ internal sealed partial class RegionAnalyzer
         var fragmentRegions = new DenseFragmentMap<RequiredRegion>(
             requestId,
             fragmentRegionEntries,
-            topologicalOrder.Length);
-        IReadOnlyDictionary<RenderFragmentId, RequiredRegion> targetAccessRegions = targetAccessCount == 0
-            ? DenseFragmentMap<RequiredRegion>.Empty
-            : new DenseFragmentMap<RequiredRegion>(requestId, targetAccessEntries!, targetAccessCount);
+            topologicalOrder.Length
+        );
+        IReadOnlyDictionary<RenderFragmentId, RequiredRegion> targetAccessRegions =
+            targetAccessCount == 0
+                ? DenseFragmentMap<RequiredRegion>.Empty
+                : new DenseFragmentMap<RequiredRegion>(requestId, targetAccessEntries!, targetAccessCount);
 
         return new RegionAnalysis(
             measurement,
@@ -193,18 +207,21 @@ internal sealed partial class RegionAnalyzer
             targetAccessRegions,
             metadata,
             backingTargetBackdropCaptures,
-            isWorkingScaleClamped);
+            isWorkingScaleClamped
+        );
     }
 
     private static MetadataPass ResolveMetadataPass(
         RenderRequestOptions options,
         IReadOnlyList<RenderFragmentReference> roots,
-        TargetDependencyPlan targetDependencies)
+        TargetDependencyPlan targetDependencies
+    )
     {
         ImmutableArray<RenderFragmentReference> topologicalOrder = GetTopologicalOrder(
             roots,
             out RenderRequestId requestId,
-            out int maxFragmentIndex);
+            out int maxFragmentIndex
+        );
 
         if (topologicalOrder.Length == 0)
         {
@@ -217,7 +234,8 @@ internal sealed partial class RegionAnalyzer
                 TargetDomains: [],
                 Metadata: DenseFragmentMap<ResolvedFragmentMetadata>.Empty,
                 Measurement: Measure(options, roots, queryBoundsByIndex: []),
-                HasSymbolicMutation: false);
+                HasSymbolicMutation: false
+            );
         }
 
         bool hasUnknownEffectBounds = false;
@@ -226,7 +244,8 @@ internal sealed partial class RegionAnalyzer
         {
             RenderFragmentReference reference = topologicalOrder[i];
             referencesById[GetIndex(reference)] = reference;
-            hasUnknownEffectBounds |= reference.Kind == RenderFragmentKind.FilterEffectSegment
+            hasUnknownEffectBounds |=
+                reference.Kind == RenderFragmentKind.FilterEffectSegment
                 && reference.BoundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain;
         }
 
@@ -235,12 +254,9 @@ internal sealed partial class RegionAnalyzer
             targetDependencies,
             referencesById,
             scopes,
-            out ImmutableHashSet<RenderFragmentId> backingTargetBackdropCaptures);
-        Rect?[] targetDomains = ResolveTargetDomains(
-            roots,
-            options.TargetDomain,
-            maxFragmentIndex,
-            captureScopes);
+            out ImmutableHashSet<RenderFragmentId> backingTargetBackdropCaptures
+        );
+        Rect?[] targetDomains = ResolveTargetDomains(roots, options.TargetDomain, maxFragmentIndex, captureScopes);
         IReadOnlyDictionary<RenderFragmentId, ResolvedFragmentMetadata> metadata = ResolveForwardMetadata(
             topologicalOrder,
             requestId,
@@ -248,7 +264,8 @@ internal sealed partial class RegionAnalyzer
             targetDomains,
             options,
             out Rect[] queryBounds,
-            out bool hasSymbolicMutation);
+            out bool hasSymbolicMutation
+        );
         return new MetadataPass(
             topologicalOrder,
             requestId,
@@ -257,8 +274,12 @@ internal sealed partial class RegionAnalyzer
             backingTargetBackdropCaptures,
             targetDomains,
             metadata,
-            Measure(options, roots, queryBounds) with { HasUnknownEffectBounds = hasUnknownEffectBounds },
-            hasSymbolicMutation);
+            Measure(options, roots, queryBounds) with
+            {
+                HasUnknownEffectBounds = hasUnknownEffectBounds,
+            },
+            hasSymbolicMutation
+        );
     }
 
     internal readonly record struct MetadataPass(
@@ -270,7 +291,8 @@ internal sealed partial class RegionAnalyzer
         Rect?[] TargetDomains,
         IReadOnlyDictionary<RenderFragmentId, ResolvedFragmentMetadata> Metadata,
         RenderNodeMeasurement Measurement,
-        bool HasSymbolicMutation);
+        bool HasSymbolicMutation
+    );
 
     private static int[] BuildTokenProducerIndex(ImmutableArray<TargetDependencyStep> steps)
     {
@@ -289,8 +311,7 @@ internal sealed partial class RegionAnalyzer
             int tokenValue = steps[i].OutputToken.Value;
             if (producers[tokenValue] >= 0)
             {
-                throw new InvalidOperationException(
-                    "Multiple target-dependency steps produced the same output token.");
+                throw new InvalidOperationException("Multiple target-dependency steps produced the same output token.");
             }
             producers[tokenValue] = i;
         }
@@ -298,9 +319,7 @@ internal sealed partial class RegionAnalyzer
         return producers;
     }
 
-    private static TargetScopePlan GetScope(
-        ImmutableArray<TargetScopePlan> scopes,
-        TargetScopeId id)
+    private static TargetScopePlan GetScope(ImmutableArray<TargetScopePlan> scopes, TargetScopeId id)
     {
         int index = id.Value - 1;
         if ((uint)index < (uint)scopes.Length && scopes[index].Id == id)
@@ -321,7 +340,8 @@ internal sealed partial class RegionAnalyzer
         RequiredRegion[] fragmentRequirements,
         RequiredRegion[] targetRequirements,
         ref bool hasAnyTargetRequirement,
-        ref bool hasAnyNonEmptyTargetRequirement)
+        ref bool hasAnyNonEmptyTargetRequirement
+    )
     {
         bool changed = false;
         for (int index = topologicalOrder.Length - 1; index >= 0; index--)
@@ -331,10 +351,7 @@ internal sealed partial class RegionAnalyzer
             RequiredRegion requirement = GetRequirement(fragmentRequirements, idx);
             Rect? targetDomain = targetDomains[idx];
 
-            RequiredRegion? targetRequirement = GetTargetAccessRequirement(
-                reference,
-                requirement,
-                targetDomain);
+            RequiredRegion? targetRequirement = GetTargetAccessRequirement(reference, requirement, targetDomain);
             if (targetRequirement is { } target)
             {
                 hasAnyTargetRequirement = true;
@@ -353,29 +370,31 @@ internal sealed partial class RegionAnalyzer
                     changed |= UnionRequirement(
                         fragmentRequirements,
                         GetIndex(reference.Inputs[inputIndex]),
-                        RequiredRegion.Empty);
+                        RequiredRegion.Empty
+                    );
                 }
                 continue;
             }
 
-            if (reference.Inputs.Length == 1
-                && TryGetSingleInputRequirement(reference, requirement, targetDomain, out RequiredRegion singleInputReq))
+            if (
+                reference.Inputs.Length == 1
+                && TryGetSingleInputRequirement(reference, requirement, targetDomain, out RequiredRegion singleInputReq)
+            )
             {
-                changed |= UnionRequirement(
-                    fragmentRequirements,
-                    GetIndex(reference.Inputs[0]),
-                    singleInputReq);
+                changed |= UnionRequirement(fragmentRequirements, GetIndex(reference.Inputs[0]), singleInputReq);
                 continue;
             }
 
             ImmutableArray<RequiredRegion> inputRequirements = GetInputRequirements(
                 reference,
                 requirement,
-                targetDomain);
+                targetDomain
+            );
             if (inputRequirements.Length != reference.Inputs.Length)
             {
                 throw new InvalidOperationException(
-                    "Region analysis must produce exactly one requirement per fragment input.");
+                    "Region analysis must produce exactly one requirement per fragment input."
+                );
             }
 
             for (int inputIndex = 0; inputIndex < reference.Inputs.Length; inputIndex++)
@@ -383,7 +402,8 @@ internal sealed partial class RegionAnalyzer
                 changed |= UnionRequirement(
                     fragmentRequirements,
                     GetIndex(reference.Inputs[inputIndex]),
-                    inputRequirements[inputIndex]);
+                    inputRequirements[inputIndex]
+                );
             }
         }
 
@@ -398,7 +418,8 @@ internal sealed partial class RegionAnalyzer
         RequiredRegion[] targetRequirements,
         RequiredRegion[] fragmentRequirements,
         ref int[]? scopeAncestorScratch,
-        ref int[]? destinationPathScratch)
+        ref int[]? destinationPathScratch
+    )
     {
         bool changed = false;
         ImmutableArray<TargetDependencyStep> steps = plan.Steps;
@@ -414,16 +435,15 @@ internal sealed partial class RegionAnalyzer
             TargetTokenId token = consumer.InputToken;
             TargetScopeId requirementScope = consumer.ScopeId;
             RequiredRegion requirement = targetRequirement;
-            while ((uint)token.Value < (uint)tokenProducers.Length
-                   && tokenProducers[token.Value] is int producerStepIndex and >= 0)
+            while (
+                (uint)token.Value < (uint)tokenProducers.Length
+                && tokenProducers[token.Value] is int producerStepIndex and >= 0
+            )
             {
                 TargetDependencyStep producer = steps[producerStepIndex];
                 int producerIdx = checked((int)producer.FragmentId.Value - 1);
                 RenderFragmentReference producerReference = referencesById[producerIdx]!;
-                TargetScopeId fragmentScope = ResolveFragmentOutputScope(
-                    producerReference,
-                    producer.ScopeId,
-                    scopes);
+                TargetScopeId fragmentScope = ResolveFragmentOutputScope(producerReference, producer.ScopeId, scopes);
                 RequiredRegion fragmentRequirement = MapRequirementBetweenScopes(
                     requirement,
                     requirementScope,
@@ -431,14 +451,12 @@ internal sealed partial class RegionAnalyzer
                     scopes,
                     referencesById,
                     ref scopeAncestorScratch,
-                    ref destinationPathScratch);
+                    ref destinationPathScratch
+                );
 
                 if (producer.Kind != TargetDependencyKind.Capture)
                 {
-                    changed |= UnionRequirement(
-                        fragmentRequirements,
-                        producerIdx,
-                        fragmentRequirement);
+                    changed |= UnionRequirement(fragmentRequirements, producerIdx, fragmentRequirement);
                 }
 
                 requirement = MapRequirementBetweenScopes(
@@ -448,7 +466,8 @@ internal sealed partial class RegionAnalyzer
                     scopes,
                     referencesById,
                     ref scopeAncestorScratch,
-                    ref destinationPathScratch);
+                    ref destinationPathScratch
+                );
                 requirementScope = producer.ScopeId;
                 token = producer.InputToken;
             }
@@ -460,12 +479,11 @@ internal sealed partial class RegionAnalyzer
     private static TargetScopeId ResolveFragmentOutputScope(
         RenderFragmentReference reference,
         TargetScopeId executionScope,
-        ImmutableArray<TargetScopePlan> scopes)
+        ImmutableArray<TargetScopePlan> scopes
+    )
     {
         TargetScopePlan scope = GetScope(scopes, executionScope);
-        return scope.OwnerFragmentId == reference.Id && scope.ParentId is { } parentId
-            ? parentId
-            : executionScope;
+        return scope.OwnerFragmentId == reference.Id && scope.ParentId is { } parentId ? parentId : executionScope;
     }
 
     private static RequiredRegion MapRequirementBetweenScopes(
@@ -475,7 +493,8 @@ internal sealed partial class RegionAnalyzer
         ImmutableArray<TargetScopePlan> scopes,
         RenderFragmentReference?[] referencesById,
         ref int[]? scopeAncestorScratch,
-        ref int[]? destinationPathScratch)
+        ref int[]? destinationPathScratch
+    )
     {
         if (requirement.IsEmpty || sourceScopeId == destinationScopeId)
             return requirement;
@@ -484,8 +503,10 @@ internal sealed partial class RegionAnalyzer
         Rect mapped = requirement.IsFull
             ? requirement.Resolve(
                 sourceScope.ResolvedDomain
-                ?? throw new InvalidOperationException(
-                    "A Full target-token requirement cannot cross an unresolved target scope."))
+                    ?? throw new InvalidOperationException(
+                        "A Full target-token requirement cannot cross an unresolved target scope."
+                    )
+            )
             : requirement.Value;
 
         // Fast path: source is a direct child of destination.
@@ -548,8 +569,7 @@ internal sealed partial class RegionAnalyzer
         }
 
         TargetScopeId commonAncestor = cursor
-            ?? throw new InvalidOperationException(
-                "Target-token scopes must belong to one rooted scope tree.");
+            ?? throw new InvalidOperationException("Target-token scopes must belong to one rooted scope tree.");
         cursor = sourceScopeId;
         while (cursor != commonAncestor)
         {
@@ -570,33 +590,40 @@ internal sealed partial class RegionAnalyzer
     private static Rect MapChildToParent(
         Rect requirement,
         TargetScopePlan child,
-        RenderFragmentReference?[] referencesById)
+        RenderFragmentReference?[] referencesById
+    )
     {
-        Rect mapped = child.OwnerFragmentId is { } ownerId
-                      && referencesById[checked((int)ownerId.Value - 1)]!.TryGetScopeBoundsContract(out RenderBoundsContract bounds)
-            ? bounds.TransformBounds(requirement)
-            : requirement;
+        Rect mapped =
+            child.OwnerFragmentId is { } ownerId
+            && referencesById[checked((int)ownerId.Value - 1)]!.TryGetScopeBoundsContract(
+                out RenderBoundsContract bounds
+            )
+                ? bounds.TransformBounds(requirement)
+                : requirement;
         return mapped;
     }
 
     private static Rect MapParentToChild(
         Rect requirement,
         TargetScopePlan child,
-        RenderFragmentReference?[] referencesById)
+        RenderFragmentReference?[] referencesById
+    )
     {
-        Rect mapped = child.OwnerFragmentId is { } ownerId
-                      && referencesById[checked((int)ownerId.Value - 1)]!.TryGetScopeBoundsContract(out RenderBoundsContract bounds)
-            ? bounds.GetRequiredInputBounds(requirement)
-            : requirement;
-        return child.ResolvedDomain is { } domain
-            ? mapped.Intersect(domain)
-            : mapped;
+        Rect mapped =
+            child.OwnerFragmentId is { } ownerId
+            && referencesById[checked((int)ownerId.Value - 1)]!.TryGetScopeBoundsContract(
+                out RenderBoundsContract bounds
+            )
+                ? bounds.GetRequiredInputBounds(requirement)
+                : requirement;
+        return child.ResolvedDomain is { } domain ? mapped.Intersect(domain) : mapped;
     }
 
     private static ImmutableArray<RenderFragmentReference> GetTopologicalOrder(
         IReadOnlyList<RenderFragmentReference> roots,
         out RenderRequestId requestId,
-        out int maxFragmentIndex)
+        out int maxFragmentIndex
+    )
     {
         requestId = default;
         maxFragmentIndex = 0;
@@ -628,7 +655,8 @@ internal sealed partial class RegionAnalyzer
             RenderFragmentReference reference,
             ref bool[] visited,
             ref int maxIndex,
-            ImmutableArray<RenderFragmentReference>.Builder result)
+            ImmutableArray<RenderFragmentReference>.Builder result
+        )
         {
             int idx = GetIndex(reference);
             if (idx >= visited.Length)
@@ -650,11 +678,11 @@ internal sealed partial class RegionAnalyzer
         }
     }
 
-    private static RenderFragmentId GetId(RenderFragmentReference reference)
-        => reference.Id
-           ?? throw new InvalidOperationException(
-               "Region analysis requires every fragment to be committed to the request graph.");
+    private static RenderFragmentId GetId(RenderFragmentReference reference) =>
+        reference.Id
+        ?? throw new InvalidOperationException(
+            "Region analysis requires every fragment to be committed to the request graph."
+        );
 
-    private static int GetIndex(RenderFragmentReference reference)
-        => checked((int)GetId(reference).Value - 1);
+    private static int GetIndex(RenderFragmentReference reference) => checked((int)GetId(reference).Value - 1);
 }

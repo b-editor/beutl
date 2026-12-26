@@ -35,16 +35,30 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class PreviewGuideOverlayTests
 {
-    private (bool Enabled, PreviewGuideKinds Kinds, string Color, float Opacity, int Columns, int Rows, string Ratios) _saved;
+    private (
+        bool Enabled,
+        PreviewGuideKinds Kinds,
+        string Color,
+        float Opacity,
+        int Columns,
+        int Rows,
+        string Ratios
+    ) _saved;
 
     private static EditorConfig Config => TestShell.Configuration.EditorConfig;
 
     [SetUp]
     public void SetUp()
     {
-        _saved = (Config.IsPreviewGuideEnabled.Value, Config.PreviewGuideKinds.Value, Config.PreviewGuideColor.Value,
-            Config.PreviewGuideOpacity.Value, Config.PreviewGuideGridColumns.Value, Config.PreviewGuideGridRows.Value,
-            Config.PreviewGuideAspectRatios.Value);
+        _saved = (
+            Config.IsPreviewGuideEnabled.Value,
+            Config.PreviewGuideKinds.Value,
+            Config.PreviewGuideColor.Value,
+            Config.PreviewGuideOpacity.Value,
+            Config.PreviewGuideGridColumns.Value,
+            Config.PreviewGuideGridRows.Value,
+            Config.PreviewGuideAspectRatios.Value
+        );
     }
 
     [TearDown]
@@ -63,7 +77,12 @@ public class PreviewGuideOverlayTests
     public void The_safe_areas_are_centered_fractions_of_the_frame()
     {
         var layout = PreviewGuideLayout.Create(
-            new Size(960, 540), PreviewGuideKinds.TitleSafe | PreviewGuideKinds.ActionSafe, 1, 1, []);
+            new Size(960, 540),
+            PreviewGuideKinds.TitleSafe | PreviewGuideKinds.ActionSafe,
+            1,
+            1,
+            []
+        );
 
         Assert.That(layout.Areas, Has.Count.EqualTo(2));
         AssertRect(layout.Areas[0], 24, 13.5, 912, 513);
@@ -75,7 +94,12 @@ public class PreviewGuideOverlayTests
     public void The_thirds_and_the_custom_grid_divide_the_frame()
     {
         var layout = PreviewGuideLayout.Create(
-            new Size(960, 540), PreviewGuideKinds.RuleOfThirds | PreviewGuideKinds.CustomGrid, 4, 2, []);
+            new Size(960, 540),
+            PreviewGuideKinds.RuleOfThirds | PreviewGuideKinds.CustomGrid,
+            4,
+            2,
+            []
+        );
 
         Assert.That(VerticalAt(layout), Is.EqualTo(new[] { 320.0, 640.0, 240.0, 480.0, 720.0 }).Within(1e-9));
         Assert.That(HorizontalAt(layout), Is.EqualTo(new[] { 180.0, 360.0, 270.0 }).Within(1e-9));
@@ -85,7 +109,12 @@ public class PreviewGuideOverlayTests
     public void The_diagonals_and_the_center_cross_meet_at_the_center()
     {
         var layout = PreviewGuideLayout.Create(
-            new Size(960, 540), PreviewGuideKinds.Diagonals | PreviewGuideKinds.CenterCross, 1, 1, []);
+            new Size(960, 540),
+            PreviewGuideKinds.Diagonals | PreviewGuideKinds.CenterCross,
+            1,
+            1,
+            []
+        );
 
         Assert.That(layout.Lines, Has.Count.EqualTo(4));
         AssertLine(layout.Lines[0], 0, 0, 960, 540);
@@ -129,7 +158,12 @@ public class PreviewGuideOverlayTests
         Config.IsPreviewGuideEnabled.Value = true;
 
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         window.Show();
         try
         {
@@ -154,7 +188,10 @@ public class PreviewGuideOverlayTests
             using (Ref<BtlBitmap> preview = editor.Player.PreviewImage.Value!.Clone())
             {
                 double scale = preview.Value.Width / overlay.Bounds.Width;
-                Assert.That(PixelBytes(preview.Value, third * scale), Is.EqualTo(PixelBytes(preview.Value, cell * scale)));
+                Assert.That(
+                    PixelBytes(preview.Value, third * scale),
+                    Is.EqualTo(PixelBytes(preview.Value, cell * scale))
+                );
             }
 
             // The zoom is divided out, so the lines stay a pixel wide on screen.
@@ -168,7 +205,11 @@ public class PreviewGuideOverlayTests
             Assert.That(overlay.IsVisible, Is.False);
             using (WriteableBitmap frame = window.CaptureRenderedFrame()!)
             {
-                Assert.That(Brightest(frame, overlay, third), Is.LessThan(40), "turning the guides off removes the line");
+                Assert.That(
+                    Brightest(frame, overlay, third),
+                    Is.LessThan(40),
+                    "turning the guides off removes the line"
+                );
             }
         }
         finally
@@ -183,12 +224,18 @@ public class PreviewGuideOverlayTests
     {
         TestGpu.RequireAnyDevice();
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-guides-all", 1920, 1080);
-        await TestShell.AddElementAsync(editor, () => new RectShape
-        {
-            Width = { Value = 1920 },
-            Height = { Value = 1080 },
-            Fill = { Value = new Beutl.Media.SolidColorBrush(Beutl.Media.Color.FromRgb(0xF4, 0xF4, 0xF4)) },
-        }, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(
+            editor,
+            () =>
+                new RectShape
+                {
+                    Width = { Value = 1920 },
+                    Height = { Value = 1080 },
+                    Fill = { Value = new Beutl.Media.SolidColorBrush(Beutl.Media.Color.FromRgb(0xF4, 0xF4, 0xF4)) },
+                },
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2)
+        );
         Config.PreviewGuideKinds.Value = Enum.GetValues<PreviewGuideKinds>()
             .Aggregate(PreviewGuideKinds.None, (kinds, kind) => kinds | kind);
         Config.PreviewGuideColor.Value = "#FFFFFFFF";
@@ -199,7 +246,12 @@ public class PreviewGuideOverlayTests
         Config.IsPreviewGuideEnabled.Value = true;
 
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 1000, Height = 640 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1000,
+            Height = 640,
+        };
         window.Show();
         try
         {
@@ -227,14 +279,24 @@ public class PreviewGuideOverlayTests
     public async Task AltG_toggles_the_guides_even_when_a_clip_is_selected()
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-guides-key");
-        await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(
+            editor,
+            () => new RectShape(),
+            MediaTime.FromSeconds(1),
+            MediaTime.FromSeconds(2)
+        );
         Config.PreviewGuideKinds.Value = PreviewGuideKinds.TitleSafe;
         Config.IsPreviewGuideEnabled.Value = false;
 
         // EditorHostView attaches the editor's commands this way.
         var editView = new EditView { DataContext = editor };
         TestShell.MainViewModel.ContextCommandManager.Attach(editView, SceneEditorExtension.Instance);
-        var window = new Window { Content = editView, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = editView,
+            Width = 1200,
+            Height = 700,
+        };
         window.Show();
         try
         {
@@ -250,8 +312,9 @@ public class PreviewGuideOverlayTests
             Assert.That(Config.IsPreviewGuideEnabled.Value, Is.False);
 
             ElementView clip = window.GetVisualDescendants().OfType<ElementView>().Single();
-            Point center = clip.border.TranslatePoint(
-                new Point(clip.border.Bounds.Width / 2, clip.border.Bounds.Height / 2), window)!.Value;
+            Point center = clip
+                .border.TranslatePoint(new Point(clip.border.Bounds.Width / 2, clip.border.Bounds.Height / 2), window)!
+                .Value;
             window.MouseDown(center, MouseButton.Left);
             window.MouseUp(center, MouseButton.Left);
             clip.Focus();
@@ -277,17 +340,26 @@ public class PreviewGuideOverlayTests
 
         using var vm = new PreviewSettingsTabViewModel(editor);
         var view = new PreviewSettingsTabView { DataContext = vm };
-        var window = new Window { Content = view, Width = 360, Height = 900 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 360,
+            Height = 900,
+        };
         window.Show();
         try
         {
             HeadlessTestHelpers.Render();
             HeadlessCapture.SaveIfRequested(window, nameof(PreviewGuideOverlayTests), "preview-settings-tab");
 
-            CheckBox diagonals = view.GetVisualDescendants().OfType<CheckBox>()
+            CheckBox diagonals = view.GetVisualDescendants()
+                .OfType<CheckBox>()
                 .Single(box => Equals(box.Content, Strings.PreviewGuide_Diagonals));
             diagonals.IsChecked = true;
-            Assert.That(Config.PreviewGuideKinds.Value, Is.EqualTo(PreviewGuideKinds.TitleSafe | PreviewGuideKinds.Diagonals));
+            Assert.That(
+                Config.PreviewGuideKinds.Value,
+                Is.EqualTo(PreviewGuideKinds.TitleSafe | PreviewGuideKinds.Diagonals)
+            );
 
             ToggleSwitch toggle = view.FindControl<ToggleSwitch>("GuidesToggle")!;
             toggle.IsChecked = false;
@@ -317,15 +389,26 @@ public class PreviewGuideOverlayTests
                 CultureInfo.CurrentUICulture = culture;
                 using var vm = new PreviewSettingsTabViewModel(editor);
                 var view = new PreviewSettingsTabView { DataContext = vm };
-                var window = new Window { Content = view, Width = 620, Height = 900 };
+                var window = new Window
+                {
+                    Content = view,
+                    Width = 620,
+                    Height = 900,
+                };
                 window.Show();
                 try
                 {
                     HeadlessTestHelpers.Render();
-                    HeadlessCapture.SaveIfRequested(window, nameof(PreviewGuideOverlayTests), $"guide-kinds-{culture.Name}");
+                    HeadlessCapture.SaveIfRequested(
+                        window,
+                        nameof(PreviewGuideOverlayTests),
+                        $"guide-kinds-{culture.Name}"
+                    );
 
                     WrapPanel panel = view.FindControl<StackPanel>("GuideSettings")!
-                        .GetVisualDescendants().OfType<WrapPanel>().First();
+                        .GetVisualDescendants()
+                        .OfType<WrapPanel>()
+                        .First();
                     CheckBox[] boxes = panel.GetVisualDescendants().OfType<CheckBox>().ToArray();
                     Assert.That(boxes, Has.Length.EqualTo(vm.Guides.Kinds.Count), culture.Name);
 
@@ -335,13 +418,20 @@ public class PreviewGuideOverlayTests
                         if (next.Y > boxes[i].TranslatePoint(default, panel)!.Value.Y)
                             continue; // the next box starts a new line
 
-                        Avalonia.Controls.TextBlock label = boxes[i].GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>()
+                        Avalonia.Controls.TextBlock label = boxes[i]
+                            .GetVisualDescendants()
+                            .OfType<Avalonia.Controls.TextBlock>()
                             .Single(text => text.Text == (string)boxes[i].Content!);
-                        double labelEnd = label.TranslatePoint(new Point(label.TextLayout.WidthIncludingTrailingWhitespace, 0), panel)!.Value.X;
+                        double labelEnd = label
+                            .TranslatePoint(new Point(label.TextLayout.WidthIncludingTrailingWhitespace, 0), panel)!
+                            .Value.X;
                         double gap = next.X - labelEnd;
                         gaps.Add($"{culture.Name} {label.Text}: {gap:0.#}");
-                        Assert.That(gap, Is.GreaterThanOrEqualTo(6),
-                            $"{culture.Name}: '{label.Text}' runs up to the next check box");
+                        Assert.That(
+                            gap,
+                            Is.GreaterThanOrEqualTo(6),
+                            $"{culture.Name}: '{label.Text}' runs up to the next check box"
+                        );
                     }
                 }
                 finally
@@ -371,7 +461,8 @@ public class PreviewGuideOverlayTests
         Row(SettingsStrings.PreviewGuideKinds).IsExpanded = true;
         HeadlessTestHelpers.Render();
 
-        CheckBox thirds = page.GetVisualDescendants().OfType<CheckBox>()
+        CheckBox thirds = page.GetVisualDescendants()
+            .OfType<CheckBox>()
             .Single(box => Equals(box.Content, Strings.PreviewGuide_RuleOfThirds));
         thirds.IsChecked = true;
         ((SimpleColorPickerButton)Row(Strings.PreviewGuide_Color).ActionButton!).Color = Avalonia.Media.Colors.Cyan;
@@ -391,8 +482,8 @@ public class PreviewGuideOverlayTests
             Assert.That(config.PreviewGuideAspectRatios.Value, Is.EqualTo("1:1, 9:16"));
         });
 
-        OptionsDisplayItem Row(string header)
-            => page.GetVisualDescendants().OfType<OptionsDisplayItem>().Single(item => Equals(item.Header, header));
+        OptionsDisplayItem Row(string header) =>
+            page.GetVisualDescendants().OfType<OptionsDisplayItem>().Single(item => Equals(item.Header, header));
     }
 
     private static void PressAltG(Window window)
@@ -401,11 +492,11 @@ public class PreviewGuideOverlayTests
         HeadlessTestHelpers.Settle();
     }
 
-    private static double[] VerticalAt(PreviewGuideLayout layout)
-        => [.. layout.Lines.Where(line => line.Start.X == line.End.X).Select(line => line.Start.X)];
+    private static double[] VerticalAt(PreviewGuideLayout layout) =>
+        [.. layout.Lines.Where(line => line.Start.X == line.End.X).Select(line => line.Start.X)];
 
-    private static double[] HorizontalAt(PreviewGuideLayout layout)
-        => [.. layout.Lines.Where(line => line.Start.Y == line.End.Y).Select(line => line.Start.Y)];
+    private static double[] HorizontalAt(PreviewGuideLayout layout) =>
+        [.. layout.Lines.Where(line => line.Start.Y == line.End.Y).Select(line => line.Start.Y)];
 
     private static void AssertLine(GuideLine actual, double x1, double y1, double x2, double y2)
     {
@@ -430,11 +521,11 @@ public class PreviewGuideOverlayTests
     }
 
     // The brightest gray across a few pixels on a row, since an antialiased line spreads over two.
-    private static int Brightest(WriteableBitmap frame, Visual overlay, Point point)
-        => Samples(frame, overlay, point).Max();
+    private static int Brightest(WriteableBitmap frame, Visual overlay, Point point) =>
+        Samples(frame, overlay, point).Max();
 
-    private static int Darkest(WriteableBitmap frame, Visual overlay, Point point)
-        => Samples(frame, overlay, point).Min();
+    private static int Darkest(WriteableBitmap frame, Visual overlay, Point point) =>
+        Samples(frame, overlay, point).Min();
 
     private static IEnumerable<int> Samples(WriteableBitmap frame, Visual overlay, Point point)
     {
@@ -442,7 +533,9 @@ public class PreviewGuideOverlayTests
         for (int dx = -2; dx <= 2; dx++)
         {
             (int r, int g, int b) = HeadlessTestHelpers.ReadPixel(
-                frame, new Avalonia.PixelPoint((int)Math.Round(origin.X) + dx, (int)Math.Round(origin.Y)));
+                frame,
+                new Avalonia.PixelPoint((int)Math.Round(origin.X) + dx, (int)Math.Round(origin.Y))
+            );
             yield return (r + g + b) / 3;
         }
     }
@@ -456,9 +549,7 @@ public class PreviewGuideOverlayTests
     private static async Task RenderPreview(EditViewModel editor)
     {
         var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subscription = editor.Player.AfterRendered
-            .Take(1)
-            .Subscribe(_ => rendered.TrySetResult());
+        using IDisposable subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
         editor.Player.QueuePreviewRender();
         await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         HeadlessTestHelpers.Render();

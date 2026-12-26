@@ -1,5 +1,4 @@
 ﻿using System.Text.Json;
-
 using Beutl.Evidence;
 
 namespace Beutl.UnitTests.Engine.Graphics.Rendering.Evidence;
@@ -18,9 +17,7 @@ public sealed class PairedBenchmarkAnalyzerTests
             Assert.That(PairedBenchmarkAnalyzer.DefaultBootstrapIterations, Is.EqualTo(100_000));
             Assert.That(PairedBenchmarkAnalyzer.ConfidenceLevel, Is.EqualTo(0.95));
             Assert.That(PairedBenchmarkAnalyzer.RequiredSamplesPerRun, Is.EqualTo(15));
-            Assert.That(
-                PairedBenchmarkAnalyzer.MaximumBaselineRepeatSymmetricToleranceFactor,
-                Is.EqualTo(1.20));
+            Assert.That(PairedBenchmarkAnalyzer.MaximumBaselineRepeatSymmetricToleranceFactor, Is.EqualTo(1.20));
         });
     }
 
@@ -55,14 +52,14 @@ public sealed class PairedBenchmarkAnalyzerTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                PairedBenchmarkAnalyzer.SymmetricToleranceFactor(
-                    new ConfidenceInterval { Lower = 0.5, Upper = 1.1 }),
+                PairedBenchmarkAnalyzer.SymmetricToleranceFactor(new ConfidenceInterval { Lower = 0.5, Upper = 1.1 }),
                 Is.EqualTo(2.0).Within(1e-12),
-                "1 / 0.5 dominates the upper bound and is not clipped");
+                "1 / 0.5 dominates the upper bound and is not clipped"
+            );
             Assert.That(
-                PairedBenchmarkAnalyzer.SymmetricToleranceFactor(
-                    new ConfidenceInterval { Lower = 0.95, Upper = 1.3 }),
-                Is.EqualTo(1.3).Within(1e-12));
+                PairedBenchmarkAnalyzer.SymmetricToleranceFactor(new ConfidenceInterval { Lower = 0.95, Upper = 1.3 }),
+                Is.EqualTo(1.3).Within(1e-12)
+            );
         });
     }
 
@@ -77,11 +74,13 @@ public sealed class PairedBenchmarkAnalyzerTests
             Assert.That(
                 first,
                 Is.EqualTo(DeterministicBootstrapRandom.DeriveSeed(PairedBenchmarkAnalyzer.BaseSeed, "SingleShader")),
-                "seed derivation must be a pure function of the base seed and the case name");
+                "seed derivation must be a pure function of the base seed and the case name"
+            );
             Assert.That(
                 DeterministicBootstrapRandom.Fnv1a32(string.Empty),
                 Is.EqualTo(2166136261u),
-                "the FNV-1a 32-bit offset basis");
+                "the FNV-1a 32-bit offset basis"
+            );
             Assert.That(DeterministicBootstrapRandom.Fnv1a32("a"), Is.EqualTo(0xE40C292Cu));
         });
     }
@@ -95,17 +94,28 @@ public sealed class PairedBenchmarkAnalyzerTests
         double[] denominator = Samples(1_000_000, 15);
 
         ConfidenceInterval first = PairedBenchmarkAnalyzer.BootstrapMedianRatioInterval(
-            numerator, denominator, 12345u, FastIterations);
+            numerator,
+            denominator,
+            12345u,
+            FastIterations
+        );
         ConfidenceInterval repeat = PairedBenchmarkAnalyzer.BootstrapMedianRatioInterval(
-            numerator, denominator, 12345u, FastIterations);
+            numerator,
+            denominator,
+            12345u,
+            FastIterations
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(repeat.Lower, Is.EqualTo(first.Lower));
             Assert.That(repeat.Upper, Is.EqualTo(first.Upper));
             Assert.That(first.Lower, Is.LessThanOrEqualTo(first.Upper));
-            Assert.That(first.Upper, Is.LessThan(1.0),
-                "a numerator that is uniformly half the denominator must land entirely below 1.0");
+            Assert.That(
+                first.Upper,
+                Is.LessThan(1.0),
+                "a numerator that is uniformly half the denominator must land entirely below 1.0"
+            );
         });
     }
 
@@ -134,7 +144,11 @@ public sealed class PairedBenchmarkAnalyzerTests
     {
         double[] samples = [.. Enumerable.Repeat(1_000_000.0, 15)];
         ConfidenceInterval interval = PairedBenchmarkAnalyzer.BootstrapMedianRatioInterval(
-            samples, samples, 1u, FastIterations);
+            samples,
+            samples,
+            1u,
+            FastIterations
+        );
         Assert.Multiple(() =>
         {
             Assert.That(interval.Lower, Is.EqualTo(1.0).Within(1e-12));
@@ -149,7 +163,8 @@ public sealed class PairedBenchmarkAnalyzerTests
         PairedBenchmarkManifest manifest = Analyze(
             baselineA: Samples(1_000_000, 15),
             feature: Samples(500_000, 15),
-            baselineB: Samples(1_000_000, 15));
+            baselineB: Samples(1_000_000, 15)
+        );
 
         PairedBenchmarkCaseResult primary = manifest.Cases["ShaderOpacityShader"];
         Assert.Multiple(() =>
@@ -176,16 +191,15 @@ public sealed class PairedBenchmarkAnalyzerTests
         PairedBenchmarkManifest manifest = Analyze(
             baselineA: Samples(1_000_000, 15),
             feature: Samples(400_000, 15),
-            baselineB: Samples(2_000_000, 15));
+            baselineB: Samples(2_000_000, 15)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(manifest.BaselineRepeatStable, Is.False);
             Assert.That(manifest.PrimaryAcceptancePassed, Is.False);
             Assert.That(manifest.OverallAcceptancePassed, Is.False);
-            Assert.That(
-                manifest.Cases["ShaderOpacityShader"].BaselineRepeatMedianRatio,
-                Is.EqualTo(2.0).Within(1e-9));
+            Assert.That(manifest.Cases["ShaderOpacityShader"].BaselineRepeatMedianRatio, Is.EqualTo(2.0).Within(1e-9));
             Assert.That(manifest.Cases["ShaderOpacityShader"].BaselineRepeatStable, Is.False);
         });
     }
@@ -193,28 +207,39 @@ public sealed class PairedBenchmarkAnalyzerTests
     [Test]
     public void Analyze_FailsAControlCaseThatRegressedBeyondItsOwnRepeatTolerance()
     {
-        var manifest = PairedBenchmarkAnalyzer.Analyze(new PairedBenchmarkAnalysisRequest
-        {
-            BaselineA = Run("baseline-a", new()
+        var manifest = PairedBenchmarkAnalyzer.Analyze(
+            new PairedBenchmarkAnalysisRequest
             {
-                ["ShaderOpacityShader"] = Samples(1_000_000, 15),
-                ["NoEffectControl"] = Samples(1_000_000, 15),
-            }),
-            Feature = Run("feature", new()
-            {
-                ["ShaderOpacityShader"] = Samples(500_000, 15),
-                ["NoEffectControl"] = Samples(3_000_000, 15),
-            }),
-            BaselineB = Run("baseline-b", new()
-            {
-                ["ShaderOpacityShader"] = Samples(1_000_000, 15),
-                ["NoEffectControl"] = Samples(1_000_000, 15),
-            }),
-            PrimaryCase = "ShaderOpacityShader",
-            ControlBarrierCases = ["NoEffectControl"],
-            ComparisonMode = "unit-test",
-            BootstrapIterations = FastIterations,
-        });
+                BaselineA = Run(
+                    "baseline-a",
+                    new()
+                    {
+                        ["ShaderOpacityShader"] = Samples(1_000_000, 15),
+                        ["NoEffectControl"] = Samples(1_000_000, 15),
+                    }
+                ),
+                Feature = Run(
+                    "feature",
+                    new()
+                    {
+                        ["ShaderOpacityShader"] = Samples(500_000, 15),
+                        ["NoEffectControl"] = Samples(3_000_000, 15),
+                    }
+                ),
+                BaselineB = Run(
+                    "baseline-b",
+                    new()
+                    {
+                        ["ShaderOpacityShader"] = Samples(1_000_000, 15),
+                        ["NoEffectControl"] = Samples(1_000_000, 15),
+                    }
+                ),
+                PrimaryCase = "ShaderOpacityShader",
+                ControlBarrierCases = ["NoEffectControl"],
+                ComparisonMode = "unit-test",
+                BootstrapIterations = FastIterations,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -230,16 +255,18 @@ public sealed class PairedBenchmarkAnalyzerTests
     [Test]
     public void Analyze_FailsWhenADeclaredControlCaseWasNeverMeasured()
     {
-        var manifest = PairedBenchmarkAnalyzer.Analyze(new PairedBenchmarkAnalysisRequest
-        {
-            BaselineA = Run("baseline-a", Single(Samples(1_000_000, 15))),
-            Feature = Run("feature", Single(Samples(500_000, 15))),
-            BaselineB = Run("baseline-b", Single(Samples(1_000_000, 15))),
-            PrimaryCase = "ShaderOpacityShader",
-            ControlBarrierCases = ["NoEffectControl"],
-            ComparisonMode = "unit-test",
-            BootstrapIterations = FastIterations,
-        });
+        var manifest = PairedBenchmarkAnalyzer.Analyze(
+            new PairedBenchmarkAnalysisRequest
+            {
+                BaselineA = Run("baseline-a", Single(Samples(1_000_000, 15))),
+                Feature = Run("feature", Single(Samples(500_000, 15))),
+                BaselineB = Run("baseline-b", Single(Samples(1_000_000, 15))),
+                PrimaryCase = "ShaderOpacityShader",
+                ControlBarrierCases = ["NoEffectControl"],
+                ComparisonMode = "unit-test",
+                BootstrapIterations = FastIterations,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -247,7 +274,8 @@ public sealed class PairedBenchmarkAnalyzerTests
             Assert.That(
                 manifest.ControlBarrierAcceptancePassed,
                 Is.False,
-                "a control workload the run never measured proves nothing");
+                "a control workload the run never measured proves nothing"
+            );
             Assert.That(manifest.OverallAcceptancePassed, Is.False);
         });
     }
@@ -259,21 +287,9 @@ public sealed class PairedBenchmarkAnalyzerTests
         double[] feature = Samples(500_000, 15);
         var request = new PairedBenchmarkAnalysisRequest
         {
-            BaselineA = Run("baseline-a", new()
-            {
-                ["ShaderOpacityShader"] = baseline,
-                ["BaselineOnly"] = baseline,
-            }),
-            Feature = Run("feature", new()
-            {
-                ["ShaderOpacityShader"] = feature,
-                ["FeatureOnly"] = feature,
-            }),
-            BaselineB = Run("baseline-b", new()
-            {
-                ["ShaderOpacityShader"] = baseline,
-                ["RepeatOnly"] = baseline,
-            }),
+            BaselineA = Run("baseline-a", new() { ["ShaderOpacityShader"] = baseline, ["BaselineOnly"] = baseline }),
+            Feature = Run("feature", new() { ["ShaderOpacityShader"] = feature, ["FeatureOnly"] = feature }),
+            BaselineB = Run("baseline-b", new() { ["ShaderOpacityShader"] = baseline, ["RepeatOnly"] = baseline }),
             PrimaryCase = "ShaderOpacityShader",
             ComparisonMode = "unit-test",
             BootstrapIterations = FastIterations,
@@ -281,10 +297,14 @@ public sealed class PairedBenchmarkAnalyzerTests
 
         Assert.That(
             () => PairedBenchmarkAnalyzer.Analyze(request),
-            Throws.InstanceOf<InvalidOperationException>()
-                .With.Message.Contains("exactly the same benchmark cases"));
+            Throws.InstanceOf<InvalidOperationException>().With.Message.Contains("exactly the same benchmark cases")
+        );
         PairedBenchmarkManifest manifest = PairedBenchmarkAnalyzer.Analyze(
-            request with { Cases = ["ShaderOpacityShader"] });
+            request with
+            {
+                Cases = ["ShaderOpacityShader"],
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -297,12 +317,14 @@ public sealed class PairedBenchmarkAnalyzerTests
     public void Analyze_RejectsARunThatDidNotSupplyFifteenSamples()
     {
         Assert.That(
-            () => Analyze(
-                baselineA: Samples(1_000_000, 14),
-                feature: Samples(500_000, 15),
-                baselineB: Samples(1_000_000, 15)),
-            Throws.InstanceOf<InvalidOperationException>()
-                .With.Message.Contains("requires exactly 15"));
+            () =>
+                Analyze(
+                    baselineA: Samples(1_000_000, 14),
+                    feature: Samples(500_000, 15),
+                    baselineB: Samples(1_000_000, 15)
+                ),
+            Throws.InstanceOf<InvalidOperationException>().With.Message.Contains("requires exactly 15")
+        );
     }
 
     [Test]
@@ -312,22 +334,24 @@ public sealed class PairedBenchmarkAnalyzerTests
         broken[3] = double.NaN;
         Assert.That(
             () => Analyze(baselineA: broken, feature: Samples(500_000, 15), baselineB: Samples(1_000_000, 15)),
-            Throws.InstanceOf<InvalidOperationException>()
-                .With.Message.Contains("non-finite"));
+            Throws.InstanceOf<InvalidOperationException>().With.Message.Contains("non-finite")
+        );
     }
 
     [Test]
     public void Analyze_RefusesToCallTwoRunsComparableWithoutFingerprints()
     {
-        var manifest = PairedBenchmarkAnalyzer.Analyze(new PairedBenchmarkAnalysisRequest
-        {
-            BaselineA = RunWithoutFingerprint("baseline-a", Single(Samples(1_000_000, 15))),
-            Feature = RunWithoutFingerprint("feature", Single(Samples(500_000, 15))),
-            BaselineB = RunWithoutFingerprint("baseline-b", Single(Samples(1_000_000, 15))),
-            PrimaryCase = "ShaderOpacityShader",
-            ComparisonMode = "unit-test",
-            BootstrapIterations = FastIterations,
-        });
+        var manifest = PairedBenchmarkAnalyzer.Analyze(
+            new PairedBenchmarkAnalysisRequest
+            {
+                BaselineA = RunWithoutFingerprint("baseline-a", Single(Samples(1_000_000, 15))),
+                Feature = RunWithoutFingerprint("feature", Single(Samples(500_000, 15))),
+                BaselineB = RunWithoutFingerprint("baseline-b", Single(Samples(1_000_000, 15))),
+                PrimaryCase = "ShaderOpacityShader",
+                ComparisonMode = "unit-test",
+                BootstrapIterations = FastIterations,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -337,7 +361,8 @@ public sealed class PairedBenchmarkAnalyzerTests
             Assert.That(
                 manifest.OverallAcceptancePassed,
                 Is.False,
-                "a result that cannot be shown to come from one machine is not an accepted result");
+                "a result that cannot be shown to come from one machine is not an accepted result"
+            );
         });
     }
 
@@ -346,15 +371,17 @@ public sealed class PairedBenchmarkAnalyzerTests
     {
         RenderEvidenceFingerprint here = TestFingerprint();
         RenderEvidenceFingerprint elsewhere = TestFingerprint() with { VulkanDeviceName = "Another GPU" };
-        var manifest = PairedBenchmarkAnalyzer.Analyze(new PairedBenchmarkAnalysisRequest
-        {
-            BaselineA = Run("baseline-a", Single(Samples(1_000_000, 15)), here),
-            Feature = Run("feature", Single(Samples(500_000, 15)), elsewhere),
-            BaselineB = Run("baseline-b", Single(Samples(1_000_000, 15)), here),
-            PrimaryCase = "ShaderOpacityShader",
-            ComparisonMode = "unit-test",
-            BootstrapIterations = FastIterations,
-        });
+        var manifest = PairedBenchmarkAnalyzer.Analyze(
+            new PairedBenchmarkAnalysisRequest
+            {
+                BaselineA = Run("baseline-a", Single(Samples(1_000_000, 15)), here),
+                Feature = Run("feature", Single(Samples(500_000, 15)), elsewhere),
+                BaselineB = Run("baseline-b", Single(Samples(1_000_000, 15)), here),
+                PrimaryCase = "ShaderOpacityShader",
+                ComparisonMode = "unit-test",
+                BootstrapIterations = FastIterations,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -370,59 +397,70 @@ public sealed class PairedBenchmarkAnalyzerTests
         PairedBenchmarkManifest manifest = Analyze(
             baselineA: Samples(1_000_000, 15),
             feature: Samples(500_000, 15),
-            baselineB: Samples(1_000_000, 15));
+            baselineB: Samples(1_000_000, 15)
+        );
 
         using JsonDocument document = JsonDocument.Parse(manifest.ToJson());
         JsonElement root = document.RootElement;
         JsonElement primary = root.GetProperty("cases").GetProperty("ShaderOpacityShader");
         Assert.Multiple(() =>
         {
-            foreach (string name in new[]
-                     {
-                         "baselineRepeatStabilityRule",
-                         "maximumBaselineRepeatSymmetricToleranceFactor",
-                         "baselineRepeatStable",
-                         "bootstrapSeed",
-                         "bootstrapIterations",
-                         "confidenceLevel",
-                         "comparisonMode",
-                         "environmentFingerprint",
-                     })
+            foreach (
+                string name in new[]
+                {
+                    "baselineRepeatStabilityRule",
+                    "maximumBaselineRepeatSymmetricToleranceFactor",
+                    "baselineRepeatStable",
+                    "bootstrapSeed",
+                    "bootstrapIterations",
+                    "confidenceLevel",
+                    "comparisonMode",
+                    "environmentFingerprint",
+                }
+            )
             {
                 Assert.That(root.TryGetProperty(name, out _), Is.True, $"manifest must record '{name}'");
             }
 
-            foreach (string name in new[]
-                     {
-                         "baselineSampleCount",
-                         "baselineFirstRunSampleCount",
-                         "baselineRepeatSampleCount",
-                         "baselineMedianNanoseconds",
-                         "baselineFirstRunMedianNanoseconds",
-                         "baselineRepeatMedianNanoseconds",
-                         "baselineRepeatMedianRatio",
-                         "baselineRepeatConfidenceInterval95",
-                         "baselineRepeatConfidenceContainsOne",
-                         "baselineRepeatSymmetricToleranceFactor",
-                         "baselineRepeatSymmetricToleranceInterval",
-                         "baselineRepeatStable",
-                     })
+            foreach (
+                string name in new[]
+                {
+                    "baselineSampleCount",
+                    "baselineFirstRunSampleCount",
+                    "baselineRepeatSampleCount",
+                    "baselineMedianNanoseconds",
+                    "baselineFirstRunMedianNanoseconds",
+                    "baselineRepeatMedianNanoseconds",
+                    "baselineRepeatMedianRatio",
+                    "baselineRepeatConfidenceInterval95",
+                    "baselineRepeatConfidenceContainsOne",
+                    "baselineRepeatSymmetricToleranceFactor",
+                    "baselineRepeatSymmetricToleranceInterval",
+                    "baselineRepeatStable",
+                }
+            )
             {
                 Assert.That(primary.TryGetProperty(name, out _), Is.True, $"case must record '{name}'");
             }
 
             Assert.That(root.GetProperty("bootstrapSeed").GetInt32(), Is.EqualTo(20040719));
-            Assert.That(root.GetProperty("primaryAcceptanceRule").GetString(),
-                Is.EqualTo(PairedBenchmarkAnalyzer.PrimaryAcceptanceRule));
+            Assert.That(
+                root.GetProperty("primaryAcceptanceRule").GetString(),
+                Is.EqualTo(PairedBenchmarkAnalyzer.PrimaryAcceptanceRule)
+            );
         });
     }
 
     [Test]
     public void ReadSamples_TakesOriginalValuesKeyedByTheCaseNameParameter()
     {
-        string path = Path.Combine(TestContext.CurrentContext.WorkDirectory,
-            $"paired-{Guid.NewGuid():N}-report-full.json");
-        File.WriteAllText(path, """
+        string path = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            $"paired-{Guid.NewGuid():N}-report-full.json"
+        );
+        File.WriteAllText(
+            path,
+            """
             {
               "Benchmarks": [
                 {
@@ -432,15 +470,19 @@ public sealed class PairedBenchmarkAnalyzerTests
                 }
               ]
             }
-            """);
+            """
+        );
         try
         {
             IReadOnlyDictionary<string, double[]> samples = PairedBenchmarkRun.ReadSamples(path);
             Assert.Multiple(() =>
             {
                 Assert.That(samples.Keys, Is.EquivalentTo(new[] { "SingleShader" }));
-                Assert.That(samples["SingleShader"], Is.EqualTo(new double[] { 3, 1, 2 }),
-                    "the raw values are consumed rather than BenchmarkDotNet's outlier-classified summary");
+                Assert.That(
+                    samples["SingleShader"],
+                    Is.EqualTo(new double[] { 3, 1, 2 }),
+                    "the raw values are consumed rather than BenchmarkDotNet's outlier-classified summary"
+                );
             });
         }
         finally
@@ -452,7 +494,8 @@ public sealed class PairedBenchmarkAnalyzerTests
     [Test]
     public void ReadSamples_PrefersTheUnabbreviatedFullNameOverTheAbbreviatedParameters()
     {
-        string path = WriteReport("""
+        string path = WriteReport(
+            """
             {
               "Benchmarks": [
                 {
@@ -463,12 +506,14 @@ public sealed class PairedBenchmarkAnalyzerTests
                 }
               ]
             }
-            """);
+            """
+        );
         try
         {
             Assert.That(
                 PairedBenchmarkRun.ReadSamples(path).Keys,
-                Is.EquivalentTo(new[] { "MultipleDrawablesTargetDependencies" }));
+                Is.EquivalentTo(new[] { "MultipleDrawablesTargetDependencies" })
+            );
         }
         finally
         {
@@ -479,7 +524,8 @@ public sealed class PairedBenchmarkAnalyzerTests
     [Test]
     public void ReadSamples_RefusesAnAbbreviatedCaseNameItCannotResolve()
     {
-        string path = WriteReport("""
+        string path = WriteReport(
+            """
             {
               "Benchmarks": [
                 {
@@ -489,12 +535,14 @@ public sealed class PairedBenchmarkAnalyzerTests
                 }
               ]
             }
-            """);
+            """
+        );
         try
         {
             Assert.That(
                 () => PairedBenchmarkRun.ReadSamples(path),
-                Throws.InstanceOf<InvalidOperationException>().With.Message.Contains("abbreviated"));
+                Throws.InstanceOf<InvalidOperationException>().With.Message.Contains("abbreviated")
+            );
         }
         finally
         {
@@ -506,73 +554,83 @@ public sealed class PairedBenchmarkAnalyzerTests
     {
         string path = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
-            $"paired-{Guid.NewGuid():N}-report-full.json");
+            $"paired-{Guid.NewGuid():N}-report-full.json"
+        );
         File.WriteAllText(path, json);
         return path;
     }
 
-    private static double[] Samples(double value, int count)
-        => [.. Enumerable.Range(0, count).Select(index => value + index - ((count - 1) / 2.0))];
+    private static double[] Samples(double value, int count) =>
+        [.. Enumerable.Range(0, count).Select(index => value + index - ((count - 1) / 2.0))];
 
-    private static Dictionary<string, double[]> Single(double[] samples)
-        => new(StringComparer.Ordinal) { ["ShaderOpacityShader"] = samples };
+    private static Dictionary<string, double[]> Single(double[] samples) =>
+        new(StringComparer.Ordinal) { ["ShaderOpacityShader"] = samples };
 
-    private static PairedBenchmarkManifest Analyze(double[] baselineA, double[] feature, double[] baselineB)
-        => PairedBenchmarkAnalyzer.Analyze(new PairedBenchmarkAnalysisRequest
-        {
-            BaselineA = Run("baseline-a", Single(baselineA)),
-            Feature = Run("feature", Single(feature)),
-            BaselineB = Run("baseline-b", Single(baselineB)),
-            PrimaryCase = "ShaderOpacityShader",
-            ComparisonMode = "unit-test",
-            BootstrapIterations = FastIterations,
-        });
+    private static PairedBenchmarkManifest Analyze(double[] baselineA, double[] feature, double[] baselineB) =>
+        PairedBenchmarkAnalyzer.Analyze(
+            new PairedBenchmarkAnalysisRequest
+            {
+                BaselineA = Run("baseline-a", Single(baselineA)),
+                Feature = Run("feature", Single(feature)),
+                BaselineB = Run("baseline-b", Single(baselineB)),
+                PrimaryCase = "ShaderOpacityShader",
+                ComparisonMode = "unit-test",
+                BootstrapIterations = FastIterations,
+            }
+        );
 
     private static PairedBenchmarkRun Run(
         string label,
         Dictionary<string, double[]> samples,
-        RenderEvidenceFingerprint? fingerprint = null)
-        => new()
+        RenderEvidenceFingerprint? fingerprint = null
+    ) =>
+        new()
         {
             Label = label,
             Samples = samples,
             Fingerprint = fingerprint ?? TestFingerprint(),
         };
 
-    private static PairedBenchmarkRun RunWithoutFingerprint(string label, Dictionary<string, double[]> samples)
-        => new() { Label = label, Samples = samples, Fingerprint = null };
+    private static PairedBenchmarkRun RunWithoutFingerprint(string label, Dictionary<string, double[]> samples) =>
+        new()
+        {
+            Label = label,
+            Samples = samples,
+            Fingerprint = null,
+        };
 
-    internal static RenderEvidenceFingerprint TestFingerprint() => new()
-    {
-        OsDescription = "Test OS 1.0",
-        OsVersion = "Unix 1.0",
-        OsArchitecture = "Arm64",
-        ProcessArchitecture = "Arm64",
-        RuntimeIdentifier = "osx-arm64",
-        FrameworkDescription = ".NET 10.0.0",
-        EnvironmentVersion = "10.0.0",
-        BuildConfiguration = "Release",
-        RendererBackend = "Vulkan",
-        SkiaBackend = "Vulkan",
-        DeviceSelection = "automatic-no-preferred-device",
-        MaxAttachmentDimension = 16384,
-        VulkanApiVersion = "1.2.0",
-        VulkanVendorId = "0x00001002",
-        VulkanDeviceId = "0x00000001",
-        VulkanDeviceType = "DiscreteGpu",
-        VulkanDeviceName = "Test GPU",
-        VulkanDeviceUuid = "00000000000000000000000000000001",
-        VulkanDriverUuid = "00000000000000000000000000000002",
-        VulkanDriverId = "DriverIDTest",
-        VulkanDriverName = "TestDriver",
-        VulkanDriverInfo = "1.0.0",
-        VulkanDriverVersionRaw = "1",
-        VulkanDriverVersionDecoded = "0.0.1",
-        VulkanEnabledExtensions = ["VK_KHR_surface"],
-        SkiaSharpManagedVersion = "3.0.0",
-        SkiaSharpNativeVersion = "119.0",
-        SilkNetVulkanVersion = "2.23.0",
-        BeutlEngineAssemblyVersion = "2.99.99+0123456789abcdef0123456789abcdef01234567",
-        BeutlEngineSourceRevision = "0123456789abcdef0123456789abcdef01234567",
-    };
+    internal static RenderEvidenceFingerprint TestFingerprint() =>
+        new()
+        {
+            OsDescription = "Test OS 1.0",
+            OsVersion = "Unix 1.0",
+            OsArchitecture = "Arm64",
+            ProcessArchitecture = "Arm64",
+            RuntimeIdentifier = "osx-arm64",
+            FrameworkDescription = ".NET 10.0.0",
+            EnvironmentVersion = "10.0.0",
+            BuildConfiguration = "Release",
+            RendererBackend = "Vulkan",
+            SkiaBackend = "Vulkan",
+            DeviceSelection = "automatic-no-preferred-device",
+            MaxAttachmentDimension = 16384,
+            VulkanApiVersion = "1.2.0",
+            VulkanVendorId = "0x00001002",
+            VulkanDeviceId = "0x00000001",
+            VulkanDeviceType = "DiscreteGpu",
+            VulkanDeviceName = "Test GPU",
+            VulkanDeviceUuid = "00000000000000000000000000000001",
+            VulkanDriverUuid = "00000000000000000000000000000002",
+            VulkanDriverId = "DriverIDTest",
+            VulkanDriverName = "TestDriver",
+            VulkanDriverInfo = "1.0.0",
+            VulkanDriverVersionRaw = "1",
+            VulkanDriverVersionDecoded = "0.0.1",
+            VulkanEnabledExtensions = ["VK_KHR_surface"],
+            SkiaSharpManagedVersion = "3.0.0",
+            SkiaSharpNativeVersion = "119.0",
+            SilkNetVulkanVersion = "2.23.0",
+            BeutlEngineAssemblyVersion = "2.99.99+0123456789abcdef0123456789abcdef01234567",
+            BeutlEngineSourceRevision = "0123456789abcdef0123456789abcdef01234567",
+        };
 }

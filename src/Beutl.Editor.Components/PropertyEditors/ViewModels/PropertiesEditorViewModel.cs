@@ -12,11 +12,13 @@ public sealed class PropertiesEditorViewModel : IDisposable, IJsonSerializable, 
     private readonly ExtensionProvider _extensionProvider;
 
     public PropertiesEditorViewModel(ICoreObject obj, ExtensionProvider extensionProvider)
-        : this(obj, extensionProvider, PropertyEditorSurface.Panel)
-    {
-    }
+        : this(obj, extensionProvider, PropertyEditorSurface.Panel) { }
 
-    internal PropertiesEditorViewModel(ICoreObject obj, ExtensionProvider extensionProvider, PropertyEditorSurface surface)
+    internal PropertiesEditorViewModel(
+        ICoreObject obj,
+        ExtensionProvider extensionProvider,
+        PropertyEditorSurface surface
+    )
     {
         _extensionProvider = extensionProvider;
         Surface = surface;
@@ -31,13 +33,19 @@ public sealed class PropertiesEditorViewModel : IDisposable, IJsonSerializable, 
         }
     }
 
-    public PropertiesEditorViewModel(EngineObject obj, ExtensionProvider extensionProvider, Func<IProperty, bool> predicate)
-        : this(obj, extensionProvider, predicate, PropertyEditorSurface.Panel)
-    {
-    }
+    public PropertiesEditorViewModel(
+        EngineObject obj,
+        ExtensionProvider extensionProvider,
+        Func<IProperty, bool> predicate
+    )
+        : this(obj, extensionProvider, predicate, PropertyEditorSurface.Panel) { }
 
     internal PropertiesEditorViewModel(
-        EngineObject obj, ExtensionProvider extensionProvider, Func<IProperty, bool> predicate, PropertyEditorSurface surface)
+        EngineObject obj,
+        ExtensionProvider extensionProvider,
+        Func<IProperty, bool> predicate,
+        PropertyEditorSurface surface
+    )
     {
         _extensionProvider = extensionProvider;
         Surface = surface;
@@ -51,8 +59,8 @@ public sealed class PropertiesEditorViewModel : IDisposable, IJsonSerializable, 
     internal PropertyEditorSurface Surface { get; }
 
     // The surface of the editors around the one that services belongs to, for the editors nested in it.
-    internal static PropertyEditorSurface SurfaceOf(IServiceProvider services)
-        => services.GetService(typeof(PropertyEditorSurface)) is PropertyEditorSurface surface
+    internal static PropertyEditorSurface SurfaceOf(IServiceProvider services) =>
+        services.GetService(typeof(PropertyEditorSurface)) is PropertyEditorSurface surface
             ? surface
             : PropertyEditorSurface.Panel;
 
@@ -96,11 +104,15 @@ public sealed class PropertiesEditorViewModel : IDisposable, IJsonSerializable, 
         if (obj is not CoreObject coreObject)
             return;
 
-        List<IPropertyAdapter> props = [.. coreObject.Properties.Where(p => !coreObject.IsOwnField(p)).Select(CreateAdapter)];
+        List<IPropertyAdapter> props =
+        [
+            .. coreObject.Properties.Where(p => !coreObject.IsOwnField(p)).Select(CreateAdapter),
+        ];
         props.AddRange(coreObject.Properties.Where(coreObject.IsOwnField).Select(CreateAdapter));
         AddContexts(props);
 
-        IPropertyAdapter CreateAdapter(IProperty property) => CoreObjectPropertyEditorBuilder.CreateAdapter(property, coreObject);
+        IPropertyAdapter CreateAdapter(IProperty property) =>
+            CoreObjectPropertyEditorBuilder.CreateAdapter(property, coreObject);
     }
 
     private void AddContexts(List<IPropertyAdapter> props)

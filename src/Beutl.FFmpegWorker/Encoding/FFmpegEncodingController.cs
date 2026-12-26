@@ -82,14 +82,18 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         var fps = VideoSettings.FrameRate.Value;
         // The bitmap is full-range RGB, even when the encoded output is limited-range YUV.
         _bufferSrcCtx = _filterGraph.AddVideoSrcFilter(
-            bufferSrc, $"video_size={width}x{height}:pix_fmt={(int)srcPixFmt}"
+            bufferSrc,
+            $"video_size={width}x{height}:pix_fmt={(int)srcPixFmt}"
                 + $":time_base={fps.Denominator}/{fps.Numerator}:pixel_aspect=1/1"
-                + $":frame_rate={fps.Numerator}/{fps.Denominator}:colorspace=gbr:range=pc");
+                + $":frame_rate={fps.Numerator}/{fps.Denominator}:colorspace=gbr:range=pc"
+        );
         _bufferSinkCtx = _filterGraph.AddVideoSinkFilter(bufferSink, [encoder.PixFmt]);
 
         // An output of another aspect ratio gets the whole frame with black bars rather than a stretched one.
         (string scaleStr, string? padStr) = FrameFit.GetFilterArguments(
-            VideoSettings.SourceSize.Value, VideoSettings.DestinationSize.Value);
+            VideoSettings.SourceSize.Value,
+            VideoSettings.DestinationSize.Value
+        );
         // Codec tags do not configure swscale. Use the same matrix/range for the pixels and the bitstream.
         scaleStr += $":in_range=pc:out_range={(int)encoder.ColorRange}";
         // swscale rejects matrices it cannot produce; those keep its default matrix, as before the tags were used.
@@ -120,21 +124,31 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     }
 
     private unsafe void ConfigureAudioStream(
-        OutputFormat outFormat, MediaMuxer muxer,
-        MediaFrame audioFrame, ISampleProvider sampleProvider, out MediaEncoder encoder, out MediaStream stream, out SampleConverter swr)
+        OutputFormat outFormat,
+        MediaMuxer muxer,
+        MediaFrame audioFrame,
+        ISampleProvider sampleProvider,
+        out MediaEncoder encoder,
+        out MediaStream stream,
+        out SampleConverter swr
+    )
     {
         var codec = AudioSettings.Codec.Value.Equals(CodecRecord.Default)
             ? MediaCodec.FindEncoder(outFormat.AudioCodec)
             : MediaCodec.FindEncoder(AudioSettings.Codec.Value.Name);
         AudioCodecName = codec.Name;
-        AVChannelLayout channelLayout = SelectChannelLayout(codec.GetChLayouts().ToArray(), AudioSettings.GetChannelLayout());
+        AVChannelLayout channelLayout = SelectChannelLayout(
+            codec.GetChLayouts().ToArray(),
+            AudioSettings.GetChannelLayout()
+        );
         bool retagsSevenPointOne = codec.Name == "aac" && IsSevenPointOne(channelLayout);
         // ADTS and MPEG-TS carry the channel configuration in a 3-bit field per frame, which cannot hold 12.
         if (retagsSevenPointOne && (outFormat.Flags & ffmpeg.AVFMT_GLOBALHEADER) == 0)
         {
             throw new InvalidOperationException(
                 $"7.1 AAC cannot be written to {outFormat.Name}: its per-frame header cannot tag the channels as 7.1, "
-                + "so players would place them as 7.1 (wide). Use MP4, MOV or MKV, or another codec such as PCM.");
+                    + "so players would place them as 7.1 (wide). Use MP4, MOV or MKV, or another codec such as PCM."
+            );
         }
 
         int sampleRate = AudioSettings.SampleRate.Value;
@@ -159,7 +173,8 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             else if (supportedSampleRates.Length > 0 && supportedSampleRates.All(i => i != sampleRate))
             {
                 throw new InvalidOperationException(
-                    $"Invalid sample rate.\nSupported sample rates: {string.Join(", ", supportedSampleRates)}");
+                    $"Invalid sample rate.\nSupported sample rates: {string.Join(", ", supportedSampleRates)}"
+                );
             }
 
             if (format == AVSampleFormat.AV_SAMPLE_FMT_NONE)
@@ -169,12 +184,12 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             else if (supportedFmts.Length > 0 && supportedFmts.All(i => i != format))
             {
                 throw new InvalidOperationException(
-                    $"Invalid sample format.\nSupported sample formats: {string.Join(", ", supportedFmts.Cast<FFmpegAudioEncoderSettings.AudioFormat>())}");
+                    $"Invalid sample format.\nSupported sample formats: {string.Join(", ", supportedFmts.Cast<FFmpegAudioEncoderSettings.AudioFormat>())}"
+                );
             }
 
             var layouts = codec.GetChLayouts().ToArray();
-            if (layouts.Length > 0
-                && layouts.All(i => !i.IsContentEqual(channelLayout)))
+            if (layouts.Length > 0 && layouts.All(i => !i.IsContentEqual(channelLayout)))
             {
                 throw new InvalidOperationException("Invalid channel layout");
             }
@@ -198,9 +213,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             RetagSevenPointOne(new Span<byte>(stream.Codecpar->extradata, stream.Codecpar->extradata_size));
         }
 
-        int nbsamples = (codec.Capabilities & ffmpeg.AV_CODEC_CAP_VARIABLE_FRAME_SIZE) != 0
-            ? 10000
-            : encoder.FrameSize;
+        int nbsamples = (codec.Capabilities & ffmpeg.AV_CODEC_CAP_VARIABLE_FRAME_SIZE) != 0 ? 10000 : encoder.FrameSize;
 
         // dst: the encoder's format, which resolves Auto (AV_SAMPLE_FMT_NONE) to one the codec supports
         swr = new SampleConverter();
@@ -218,8 +231,11 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     {
         foreach (AVChannelLayout layout in layouts)
         {
-            if (requested.HasPositions && layout.order == AVChannelOrder.AV_CHANNEL_ORDER_NATIVE
-                && layout.u.mask == (uint)requested.Speakers)
+            if (
+                requested.HasPositions
+                && layout.order == AVChannelOrder.AV_CHANNEL_ORDER_NATIVE
+                && layout.u.mask == (uint)requested.Speakers
+            )
                 return layout;
         }
 
@@ -233,7 +249,8 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     }
 
     private static bool IsSevenPointOne(AVChannelLayout layout) =>
-        layout.order == AVChannelOrder.AV_CHANNEL_ORDER_NATIVE && layout.u.mask == (ulong)AudioChannelLayout.Surround71.Speakers;
+        layout.order == AVChannelOrder.AV_CHANNEL_ORDER_NATIVE
+        && layout.u.mask == (ulong)AudioChannelLayout.Surround71.Speakers;
 
     // FFmpeg 8's AAC encoder tags 7.1 with channel configuration 7, which ISO 14496-3 defines as 7.1 (wide):
     // CoreAudio and AVFoundation then play FL/FR from Lc/Rc and the side pair from L/R (#3798). Configuration 12
@@ -268,18 +285,21 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         {
             int pos = bit + i;
             int mask = 1 << (7 - pos % 8);
-            data[pos / 8] = (byte)(((value >> (count - 1 - i)) & 1) != 0 ? data[pos / 8] | mask : data[pos / 8] & ~mask);
+            data[pos / 8] = (byte)(
+                ((value >> (count - 1 - i)) & 1) != 0 ? data[pos / 8] | mask : data[pos / 8] & ~mask
+            );
         }
     }
 
-    private static AVChannelLayout ToNativeLayout(AudioChannelLayout layout) => layout.HasPositions
-        ? new AVChannelLayout
-        {
-            order = AVChannelOrder.AV_CHANNEL_ORDER_NATIVE,
-            nb_channels = layout.ChannelCount,
-            u = new AVChannelLayout_u { mask = (uint)layout.Speakers },
-        }
-        : new AVChannelLayout { order = AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC, nb_channels = layout.ChannelCount };
+    private static AVChannelLayout ToNativeLayout(AudioChannelLayout layout) =>
+        layout.HasPositions
+            ? new AVChannelLayout
+            {
+                order = AVChannelOrder.AV_CHANNEL_ORDER_NATIVE,
+                nb_channels = layout.ChannelCount,
+                u = new AVChannelLayout_u { mask = (uint)layout.Speakers },
+            }
+            : new AVChannelLayout { order = AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC, nb_channels = layout.ChannelCount };
 
     // Legacy settings also contain level=4.0. Keep filtering these defaults to the H.264 encoders that parse them (#3434).
     private static bool IsH264Default(AdditionalOption option) =>
@@ -287,16 +307,21 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
     // The options the encoder is opened with: the ones the user set as they are, and the H.264 defaults it takes.
     internal static KeyValuePair<string, string>[] SelectVideoOptions(
-        MediaCodec codec, IEnumerable<AdditionalOption> options, IReadOnlyCollection<string>? explicitNames = null)
+        MediaCodec codec,
+        IEnumerable<AdditionalOption> options,
+        IReadOnlyCollection<string>? explicitNames = null
+    )
     {
         bool isH264 = codec.Id == AVCodecID.AV_CODEC_ID_H264;
         var named = new HashSet<string>(explicitNames ?? [], StringComparer.OrdinalIgnoreCase);
         // An option the caller named is kept, even one that looks like an H.264 default, so a strict check can judge it.
         return options
             .Where(item => !string.IsNullOrWhiteSpace(item.Name.Value))
-            .Where(item => named.Contains(item.Name.Value)
-                           || !IsH264Default(item)
-                           || (isH264 && ParsesOption(codec, item.Name.Value, item.Value.Value)))
+            .Where(item =>
+                named.Contains(item.Name.Value)
+                || !IsH264Default(item)
+                || (isH264 && ParsesOption(codec, item.Name.Value, item.Value.Value))
+            )
             .Select(item => new KeyValuePair<string, string>(item.Name.Value, item.Value.Value))
             .ToArray();
     }
@@ -305,7 +330,8 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     private static unsafe bool ParsesOption(MediaCodec codec, string name, string value)
     {
         AVCodecContext* context = ffmpeg.avcodec_alloc_context3(codec);
-        if (context == null) return false;
+        if (context == null)
+            return false;
         try
         {
             return ffmpeg.av_opt_set(context, name, value, ffmpeg.AV_OPT_SEARCH_CHILDREN) >= 0;
@@ -317,7 +343,9 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     }
 
     private static unsafe (List<string> Unknown, List<(string Name, string Value)> Invalid) CheckVideoOptions(
-        MediaCodec codec, IEnumerable<KeyValuePair<string, string>> options)
+        MediaCodec codec,
+        IEnumerable<KeyValuePair<string, string>> options
+    )
     {
         var unknown = new List<string>();
         var invalid = new List<(string Name, string Value)>();
@@ -344,8 +372,12 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     }
 
     private unsafe void ConfigureVideoStream(
-        OutputFormat outFormat, MediaMuxer muxer,
-        MediaFrame videoFrame, out MediaEncoder encoder, out MediaStream stream)
+        OutputFormat outFormat,
+        MediaMuxer muxer,
+        MediaFrame videoFrame,
+        out MediaEncoder encoder,
+        out MediaStream stream
+    )
     {
         var codec = VideoSettings.Codec.Value.Equals(CodecRecord.Default)
             ? MediaCodec.FindEncoder(outFormat.VideoCodec)
@@ -370,12 +402,15 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
         if (RejectUnknownOptions)
         {
-            (List<string> unknown, List<(string Name, string Value)> invalid) =
-                CheckVideoOptions(codec, selectedOptions);
+            (List<string> unknown, List<(string Name, string Value)> invalid) = CheckVideoOptions(
+                codec,
+                selectedOptions
+            );
             var explicitNames = new HashSet<string>(ExplicitVideoOptions, StringComparer.OrdinalIgnoreCase);
             var droppedDefaults = new HashSet<string>(
                 unknown.Concat(invalid.Select(option => option.Name)).Where(name => !explicitNames.Contains(name)),
-                StringComparer.Ordinal);
+                StringComparer.Ordinal
+            );
             if (droppedDefaults.Count > 0)
             {
                 selectedOptions = [.. selectedOptions.Where(option => !droppedDefaults.Contains(option.Key))];
@@ -386,55 +421,63 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             if (unknown.Count > 0)
             {
                 throw new InvalidOperationException(
-                    $"The {codec.Name} encoder does not know the option(s): {string.Join(", ", unknown.Distinct(StringComparer.Ordinal))}.");
+                    $"The {codec.Name} encoder does not know the option(s): {string.Join(", ", unknown.Distinct(StringComparer.Ordinal))}."
+                );
             }
 
             if (invalid.Count > 0)
             {
-                throw new InvalidOperationException(string.Join(
-                    " ",
-                    invalid.Select(option =>
-                        $"The {codec.Name} encoder cannot use '{option.Value}' for '{option.Name}'.")));
+                throw new InvalidOperationException(
+                    string.Join(
+                        " ",
+                        invalid.Select(option =>
+                            $"The {codec.Name} encoder cannot use '{option.Value}' for '{option.Name}'."
+                        )
+                    )
+                );
             }
         }
 
         var options = new MediaDictionary(selectedOptions);
 
-        encoder = MediaEncoder.Create(codec, codecContext =>
-        {
-            var supportedPixelFmts = codec.GetPixelFmts().ToArray();
-
-            if (width <= 0 || height <= 0 || fps.ToDouble() <= 0 || bitRate < 0)
-                throw new InvalidOperationException("Invalid video settings");
-            if (!supportedPixelFmts.Any())
-                throw new InvalidOperationException("Invalid video codec");
-
-            if (format == AVPixelFormat.AV_PIX_FMT_NONE)
-                format = supportedPixelFmts.First(i => ffmpeg.sws_isSupportedInput(i) != 0);
-            else if (supportedPixelFmts.All(i => i != format))
-                throw new InvalidOperationException(
-                    $"Invalid pixel format.\nSupported pixel formats: {string.Join(", ", supportedPixelFmts)}");
-            codecContext.Width = width;
-            codecContext.Height = height;
-            codecContext.TimeBase =
-                new AVRational { num = (int)fps.Denominator, den = (int)fps.Numerator };
-            codecContext.Framerate =
-                new AVRational { num = (int)fps.Numerator, den = (int)fps.Denominator };
-            codecContext.PixFmt = format;
-            codecContext.BitRate = bitRate;
-            codecContext.GopSize = VideoSettings.KeyframeRate.Value;
-            codecContext.ThreadCount = ResolveThreadCount(settings.ThreadCount.Value);
-
-            ConfigureVideoColor(codecContext, outFormat);
-
-            var hwType = HardwareAcceleration.ToHWDeviceType((int)settings.Acceleration.Value);
-            codecContext.InitHWDeviceContext(hwType);
-
-            if ((outFormat.Flags & ffmpeg.AVFMT_GLOBALHEADER) != 0)
+        encoder = MediaEncoder.Create(
+            codec,
+            codecContext =>
             {
-                codecContext.Flags |= ffmpeg.AV_CODEC_FLAG_GLOBAL_HEADER;
-            }
-        }, options);
+                var supportedPixelFmts = codec.GetPixelFmts().ToArray();
+
+                if (width <= 0 || height <= 0 || fps.ToDouble() <= 0 || bitRate < 0)
+                    throw new InvalidOperationException("Invalid video settings");
+                if (!supportedPixelFmts.Any())
+                    throw new InvalidOperationException("Invalid video codec");
+
+                if (format == AVPixelFormat.AV_PIX_FMT_NONE)
+                    format = supportedPixelFmts.First(i => ffmpeg.sws_isSupportedInput(i) != 0);
+                else if (supportedPixelFmts.All(i => i != format))
+                    throw new InvalidOperationException(
+                        $"Invalid pixel format.\nSupported pixel formats: {string.Join(", ", supportedPixelFmts)}"
+                    );
+                codecContext.Width = width;
+                codecContext.Height = height;
+                codecContext.TimeBase = new AVRational { num = (int)fps.Denominator, den = (int)fps.Numerator };
+                codecContext.Framerate = new AVRational { num = (int)fps.Numerator, den = (int)fps.Denominator };
+                codecContext.PixFmt = format;
+                codecContext.BitRate = bitRate;
+                codecContext.GopSize = VideoSettings.KeyframeRate.Value;
+                codecContext.ThreadCount = ResolveThreadCount(settings.ThreadCount.Value);
+
+                ConfigureVideoColor(codecContext, outFormat);
+
+                var hwType = HardwareAcceleration.ToHWDeviceType((int)settings.Acceleration.Value);
+                codecContext.InitHWDeviceContext(hwType);
+
+                if ((outFormat.Flags & ffmpeg.AVFMT_GLOBALHEADER) != 0)
+                {
+                    codecContext.Flags |= ffmpeg.AV_CODEC_FLAG_GLOBAL_HEADER;
+                }
+            },
+            options
+        );
         // Read once the encoder is open: an encoder option such as color_primaries is applied then.
         ColorPrimariesName = ffmpeg.av_color_primaries_name(encoder.ColorPrimaries);
         ColorTransferName = ffmpeg.av_color_transfer_name(encoder.ColorTrc);
@@ -442,7 +485,8 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         ColorRangeName = ffmpeg.av_color_range_name(encoder.ColorRange);
         // FFmpeg leaves the options the encoder did not take in the dictionary; only the rest were written.
         var leftover = new HashSet<string>(options.Keys, StringComparer.Ordinal);
-        WrittenVideoOptions = selectedOptions.Where(option => !leftover.Contains(option.Key))
+        WrittenVideoOptions = selectedOptions
+            .Where(option => !leftover.Contains(option.Key))
             .GroupBy(option => option.Key, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.Ordinal);
         if (!RejectUnknownOptions)
@@ -450,8 +494,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             string[] ignored = [.. leftover.Order(StringComparer.Ordinal)];
             if (ignored.Length > 0)
             {
-                AddWarning(
-                    $"The {codec.Name} encoder does not know the option(s): {string.Join(", ", ignored)}.");
+                AddWarning($"The {codec.Name} encoder does not know the option(s): {string.Join(", ", ignored)}.");
             }
         }
         ResolvedPixelFormatName = ffmpeg.av_get_pix_fmt_name(encoder.PixFmt);
@@ -473,9 +516,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
         videoFrame.Width = VideoSettings.SourceSize.Value.Width;
         videoFrame.Height = VideoSettings.SourceSize.Value.Height;
-        videoFrame.Format = _isHdr
-            ? (int)AVPixelFormat.AV_PIX_FMT_RGBA64LE
-            : (int)AVPixelFormat.AV_PIX_FMT_BGRA;
+        videoFrame.Format = _isHdr ? (int)AVPixelFormat.AV_PIX_FMT_RGBA64LE : (int)AVPixelFormat.AV_PIX_FMT_BGRA;
         videoFrame.ColorPrimaries = encoder.ColorPrimaries;
         videoFrame.ColorTrc = encoder.ColorTrc;
         videoFrame.Colorspace = AVColorSpace.AVCOL_SPC_RGB;
@@ -490,17 +531,30 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         context.Colorspace = (AVColorSpace)(int)VideoSettings.ColorSpace.Value;
         context.ColorRange = (AVColorRange)(int)VideoSettings.ColorRange.Value;
         // The bitmap color-space mapper falls back to sRGB for unsupported logarithmic curves.
-        if (context.ColorTrc is AVColorTransferCharacteristic.AVCOL_TRC_LOG or AVColorTransferCharacteristic.AVCOL_TRC_LOG_SQRT)
+        if (
+            context.ColorTrc
+            is AVColorTransferCharacteristic.AVCOL_TRC_LOG
+                or AVColorTransferCharacteristic.AVCOL_TRC_LOG_SQRT
+        )
             context.ColorTrc = AVColorTransferCharacteristic.AVCOL_TRC_IEC61966_2_1;
         bool hdr = ColorSpaceHelper.IsHdrTransfer(context.ColorTrc);
         bool rgb = (ffmpeg.av_pix_fmt_desc_get(context.PixFmt)->flags & ffmpeg.AV_PIX_FMT_FLAG_RGB) != 0;
-        VideoColorTarget target = rgb ? VideoColorTarget.Rgb
+        VideoColorTarget target =
+            rgb ? VideoColorTarget.Rgb
             // Every JPEG-family codec follows JFIF, and the mjpeg decoders read them as BT.601.
-            : context.CodecId is AVCodecID.AV_CODEC_ID_MJPEG or AVCodecID.AV_CODEC_ID_MJPEGB
-                or AVCodecID.AV_CODEC_ID_AMV or AVCodecID.AV_CODEC_ID_LJPEG ? VideoColorTarget.Jpeg
-            : context.PixFmt is AVPixelFormat.AV_PIX_FMT_YUVJ420P or AVPixelFormat.AV_PIX_FMT_YUVJ422P
-                or AVPixelFormat.AV_PIX_FMT_YUVJ444P or AVPixelFormat.AV_PIX_FMT_YUVJ440P
-                or AVPixelFormat.AV_PIX_FMT_YUVJ411P ? VideoColorTarget.FullRangeYCbCr
+            : context.CodecId
+                is AVCodecID.AV_CODEC_ID_MJPEG
+                    or AVCodecID.AV_CODEC_ID_MJPEGB
+                    or AVCodecID.AV_CODEC_ID_AMV
+                    or AVCodecID.AV_CODEC_ID_LJPEG
+                ? VideoColorTarget.Jpeg
+            : context.PixFmt
+                is AVPixelFormat.AV_PIX_FMT_YUVJ420P
+                    or AVPixelFormat.AV_PIX_FMT_YUVJ422P
+                    or AVPixelFormat.AV_PIX_FMT_YUVJ444P
+                    or AVPixelFormat.AV_PIX_FMT_YUVJ440P
+                    or AVPixelFormat.AV_PIX_FMT_YUVJ411P
+                ? VideoColorTarget.FullRangeYCbCr
             : VideoColorTarget.YCbCr;
         VideoColorTags defaults = VideoColorDefaults.Get(target, hdr, RecordsColor(context.CodecId, format));
 
@@ -516,25 +570,36 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     }
 
     // Bitstreams with a colour description, or containers that store one for any codec.
-    private static bool RecordsColor(AVCodecID codec, OutputFormat format)
-        => codec is AVCodecID.AV_CODEC_ID_H264 or AVCodecID.AV_CODEC_ID_HEVC or AVCodecID.AV_CODEC_ID_VVC
-            or AVCodecID.AV_CODEC_ID_AV1 or AVCodecID.AV_CODEC_ID_VP9 or AVCodecID.AV_CODEC_ID_MPEG2VIDEO
-            or AVCodecID.AV_CODEC_ID_PRORES
-            || format.Name is "mov" or "mp4" or "matroska" or "webm";
+    private static bool RecordsColor(AVCodecID codec, OutputFormat format) =>
+        codec
+            is AVCodecID.AV_CODEC_ID_H264
+                or AVCodecID.AV_CODEC_ID_HEVC
+                or AVCodecID.AV_CODEC_ID_VVC
+                or AVCodecID.AV_CODEC_ID_AV1
+                or AVCodecID.AV_CODEC_ID_VP9
+                or AVCodecID.AV_CODEC_ID_MPEG2VIDEO
+                or AVCodecID.AV_CODEC_ID_PRORES
+        || format.Name is "mov" or "mp4" or "matroska" or "webm";
 
-    public override async ValueTask Encode(IFrameProvider frameProvider, ISampleProvider sampleProvider,
-        CancellationToken cancellationToken)
+    public override async ValueTask Encode(
+        IFrameProvider frameProvider,
+        ISampleProvider sampleProvider,
+        CancellationToken cancellationToken
+    )
     {
         _warnings.Clear();
-        bool encodeVideo = false, encodeAudio = false;
+        bool encodeVideo = false,
+            encodeAudio = false;
         OutputFormat outputFormat = GuessOutputFormat(OutputFile);
         // A muxer that writes through a stream has no URL, and movflags=+faststart reopens the file by its URL to move the
         // index to the front. Only an encode with container options opens the file by its path, and it does so buffered:
         // MediaMuxer.Create(path) opens it directly, and a packet over 256 KiB then fails with EIO.
         using FileStream? fs = ContainerOptions.Count == 0 ? File.Create(OutputFile) : null;
-        using (var muxer = fs is null
-            ? BufferedFileMuxer.Create(OutputFile, outputFormat)
-            : MediaMuxer.Create(fs, outputFormat))
+        using (
+            var muxer = fs is null
+                ? BufferedFileMuxer.Create(OutputFile, outputFormat)
+                : MediaMuxer.Create(fs, outputFormat)
+        )
         using (var videoFrame = new MediaFrame())
         using (var audioFrame = new MediaFrame())
         {
@@ -550,7 +615,15 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             {
                 if (!VideoOnly && outFormat.AudioCodec != AVCodecID.AV_CODEC_ID_NONE)
                 {
-                    ConfigureAudioStream(outFormat, muxer, audioFrame, sampleProvider, out var encoder, out var stream, out swr);
+                    ConfigureAudioStream(
+                        outFormat,
+                        muxer,
+                        audioFrame,
+                        sampleProvider,
+                        out var encoder,
+                        out var stream,
+                        out swr
+                    );
                     encoders.Add((encoder, stream));
                     audioRef = (encoder, stream);
                     encodeAudio = true;
@@ -570,13 +643,17 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
                 muxer.WriteHeader(headerOptions);
                 if (headerOptions.Count > 0)
                 {
-                    string[] unknown = [.. headerOptions.Keys
-                        .Distinct(StringComparer.Ordinal)
-                        .Order(StringComparer.Ordinal)];
-                    string message = $"The {outFormat.Name} muxer "
-                        + (RejectUnknownOptions
-                            ? $"does not know the option(s): {string.Join(", ", unknown)}."
-                            : $"ignored the option(s): {string.Join(", ", unknown)}.");
+                    string[] unknown =
+                    [
+                        .. headerOptions.Keys.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal),
+                    ];
+                    string message =
+                        $"The {outFormat.Name} muxer "
+                        + (
+                            RejectUnknownOptions
+                                ? $"does not know the option(s): {string.Join(", ", unknown)}."
+                                : $"ignored the option(s): {string.Join(", ", unknown)}."
+                        );
                     if (RejectUnknownOptions)
                         throw new InvalidOperationException(message);
                     AddWarning(message);
@@ -587,18 +664,39 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
                 var audioState = new EncodeState();
                 while ((encodeVideo || encodeAudio) && !cancellationToken.IsCancellationRequested)
                 {
-                    if (encodeVideo &&
-                        (!encodeAudio || ffmpeg.av_compare_ts(videoState.NextPts,
-                            videoRef!.Value.Encoder.TimeBase,
-                            audioState.NextPts, audioRef!.Value.Encoder.TimeBase) <= 0))
+                    if (
+                        encodeVideo
+                        && (
+                            !encodeAudio
+                            || ffmpeg.av_compare_ts(
+                                videoState.NextPts,
+                                videoRef!.Value.Encoder.TimeBase,
+                                audioState.NextPts,
+                                audioRef!.Value.Encoder.TimeBase
+                            ) <= 0
+                        )
+                    )
                     {
                         encodeVideo = await WriteVideoFrame(
-                            muxer, videoRef!.Value.Encoder, videoRef!.Value.Stream, videoFrame, videoState, frameProvider);
+                            muxer,
+                            videoRef!.Value.Encoder,
+                            videoRef!.Value.Stream,
+                            videoFrame,
+                            videoState,
+                            frameProvider
+                        );
                     }
                     else
                     {
                         encodeAudio = await WriteAudioFrame(
-                            muxer, swr!, audioRef!.Value.Encoder, audioRef!.Value.Stream, audioFrame, audioState, sampleProvider);
+                            muxer,
+                            swr!,
+                            audioRef!.Value.Encoder,
+                            audioRef!.Value.Stream,
+                            audioFrame,
+                            audioState,
+                            sampleProvider
+                        );
                     }
                 }
 
@@ -643,7 +741,11 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             {
                 // The other encoder and the trailer follow all the same: the partial file still needs its index.
                 _logger.LogWarning(
-                    ex, "Failed to flush the {MediaType} encoder of {OutputFile}.", encoder.CodecType, OutputFile);
+                    ex,
+                    "Failed to flush the {MediaType} encoder of {OutputFile}.",
+                    encoder.CodecType,
+                    OutputFile
+                );
                 error ??= ex;
             }
         }
@@ -677,7 +779,8 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
     private void DisposeQuietly(IDisposable? disposable, string resourceName)
     {
-        if (disposable is null) return;
+        if (disposable is null)
+            return;
         try
         {
             disposable.Dispose();
@@ -695,14 +798,19 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         if ((AVOutputFormat*)outputFormat == null)
         {
             throw new InvalidOperationException(
-                $"Could not determine FFmpeg output format from the file extension: {outputFile}");
+                $"Could not determine FFmpeg output format from the file extension: {outputFile}"
+            );
         }
 
         return outputFormat;
     }
 
-    private static async ValueTask<MediaFrame?> GetAudioFrame(MediaFrame frame, SampleConverter swr, EncodeState state,
-        ISampleProvider sampleProvider)
+    private static async ValueTask<MediaFrame?> GetAudioFrame(
+        MediaFrame frame,
+        SampleConverter swr,
+        EncodeState state,
+        ISampleProvider sampleProvider
+    )
     {
         int remaining = (int)Math.Min(frame.NbSamples, sampleProvider.SampleCount - state.NextPts);
         if (remaining <= 0)
@@ -717,8 +825,13 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
         unsafe
         {
-            AudioConversion.Interleave(audio, new Span<float>((void*)frame.Data[0],
-                checked(frame.NbSamples * sampleProvider.ChannelLayout.ChannelCount)));
+            AudioConversion.Interleave(
+                audio,
+                new Span<float>(
+                    (void*)frame.Data[0],
+                    checked(frame.NbSamples * sampleProvider.ChannelLayout.ChannelCount)
+                )
+            );
         }
 
         var converted = swr.ConvertFrame(frame, out _, out _);
@@ -731,9 +844,14 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     }
 
     private static async ValueTask<bool> WriteAudioFrame(
-        MediaMuxer muxer, SampleConverter swr, MediaEncoder encoder, MediaStream stream,
-        MediaFrame src, EncodeState state,
-        ISampleProvider sampleProvider)
+        MediaMuxer muxer,
+        SampleConverter swr,
+        MediaEncoder encoder,
+        MediaStream stream,
+        MediaFrame src,
+        EncodeState state,
+        ISampleProvider sampleProvider
+    )
     {
         var f = await GetAudioFrame(src, swr, state, sampleProvider);
         try
@@ -747,7 +865,10 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     }
 
     private async ValueTask<MediaFrame?> GetVideoFrame(
-        MediaFrame srcFrame, EncodeState state, IFrameProvider frameProvider)
+        MediaFrame srcFrame,
+        EncodeState state,
+        IFrameProvider frameProvider
+    )
     {
         using Bitmap? bitmap = await frameProvider.ReadNextFrame();
         if (bitmap is null)
@@ -757,16 +878,23 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         BitmapAlphaType targetAlphaType = _isHdr ? BitmapAlphaType.Unpremul : BitmapAlphaType.Premul;
         BitmapColorSpace targetColorSpace = _targetColorSpace!;
 
-        if (bitmap.ColorType == targetColorType
+        if (
+            bitmap.ColorType == targetColorType
             && bitmap.AlphaType == targetAlphaType
-            && bitmap.ColorSpace.Equals(targetColorSpace))
+            && bitmap.ColorSpace.Equals(targetColorSpace)
+        )
         {
             unsafe
             {
                 // Already in the encoder's target format/color space (e.g. GPU-converted SDR); copy directly.
-                FFmpegUtil.CopyPlane(bitmap.Data, bitmap.RowBytes,
-                    (IntPtr)srcFrame.Data[0], srcFrame.Linesize[0],
-                    bitmap.Width * bitmap.BytesPerPixel, bitmap.Height);
+                FFmpegUtil.CopyPlane(
+                    bitmap.Data,
+                    bitmap.RowBytes,
+                    (IntPtr)srcFrame.Data[0],
+                    srcFrame.Linesize[0],
+                    bitmap.Width * bitmap.BytesPerPixel,
+                    bitmap.Height
+                );
             }
         }
         else
@@ -780,7 +908,8 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
                     srcFrame.Linesize[0],
                     targetColorType,
                     targetAlphaType,
-                    targetColorSpace);
+                    targetColorSpace
+                );
             }
 
             if (!convertedDirectly)
@@ -789,9 +918,14 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
                 unsafe
                 {
                     // FFmpeg aligns each row independently, so its stride can exceed the bitmap's row size.
-                    FFmpegUtil.CopyPlane(converted.Data, converted.RowBytes,
-                        (IntPtr)srcFrame.Data[0], srcFrame.Linesize[0],
-                        converted.Width * converted.BytesPerPixel, converted.Height);
+                    FFmpegUtil.CopyPlane(
+                        converted.Data,
+                        converted.RowBytes,
+                        (IntPtr)srcFrame.Data[0],
+                        srcFrame.Linesize[0],
+                        converted.Width * converted.BytesPerPixel,
+                        converted.Height
+                    );
                 }
             }
         }
@@ -814,9 +948,13 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     }
 
     private async ValueTask<bool> WriteVideoFrame(
-        MediaMuxer muxer, MediaEncoder encoder,
-        MediaStream stream, MediaFrame srcFrame,
-        EncodeState state, IFrameProvider frameProvider)
+        MediaMuxer muxer,
+        MediaEncoder encoder,
+        MediaStream stream,
+        MediaFrame srcFrame,
+        EncodeState state,
+        IFrameProvider frameProvider
+    )
     {
         var f = await GetVideoFrame(srcFrame, state, frameProvider);
         try
@@ -829,8 +967,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         }
     }
 
-    private static unsafe bool WriteFrame(MediaMuxer muxer, MediaEncoder encoder, MediaStream stream,
-        MediaFrame? frame)
+    private static unsafe bool WriteFrame(MediaMuxer muxer, MediaEncoder encoder, MediaStream stream, MediaFrame? frame)
     {
         foreach (var pkt in encoder.EncodeFrame(frame))
         {
@@ -849,6 +986,6 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
     // The encoding settings' ThreadCount, read as the decoder reads its own: 0 lets FFmpeg choose, a positive
     // count is capped at the processor count, and the default -1 keeps the automatic count of up to 16.
-    internal static int ResolveThreadCount(int threadCount)
-        => threadCount == 0 ? 0 : Math.Min(Environment.ProcessorCount, threadCount > 0 ? threadCount : 16);
+    internal static int ResolveThreadCount(int threadCount) =>
+        threadCount == 0 ? 0 : Math.Min(Environment.ProcessorCount, threadCount > 0 ? threadCount : 16);
 }

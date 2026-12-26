@@ -23,16 +23,13 @@ internal static class PickerListNavigation
         switch (e.Key)
         {
             case Key.Up:
-                listBox.SelectedIndex = listBox.SelectedIndex <= 0
-                    ? 0
-                    : listBox.SelectedIndex - 1;
+                listBox.SelectedIndex = listBox.SelectedIndex <= 0 ? 0 : listBox.SelectedIndex - 1;
                 ScrollSelectedIntoView(listBox);
                 e.Handled = true;
                 break;
             case Key.Down:
-                listBox.SelectedIndex = listBox.SelectedIndex >= listBox.ItemCount - 1
-                    ? listBox.ItemCount - 1
-                    : listBox.SelectedIndex + 1;
+                listBox.SelectedIndex =
+                    listBox.SelectedIndex >= listBox.ItemCount - 1 ? listBox.ItemCount - 1 : listBox.SelectedIndex + 1;
                 ScrollSelectedIntoView(listBox);
                 e.Handled = true;
                 break;
@@ -50,7 +47,8 @@ internal static class PickerListNavigation
             Key.Down => columns,
             _ => 0,
         };
-        if (step == 0 || listBox.ItemCount == 0) return;
+        if (step == 0 || listBox.ItemCount == 0)
+            return;
 
         int current = listBox.SelectedIndex;
         int next = current < 0 ? 0 : current + step;
@@ -71,19 +69,24 @@ internal static class PickerListNavigation
             if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: { } item })
                 confirm(item);
         };
-        listBox.AddHandler(InputElement.KeyDownEvent, (_, e) =>
-        {
-            if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None } && listBox.SelectedItem is { } item)
+        listBox.AddHandler(
+            InputElement.KeyDownEvent,
+            (_, e) =>
             {
-                e.Handled = true;
-                confirm(item);
-            }
-        }, RoutingStrategies.Tunnel);
+                if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None } && listBox.SelectedItem is { } item)
+                {
+                    e.Handled = true;
+                    confirm(item);
+                }
+            },
+            RoutingStrategies.Tunnel
+        );
     }
 
     public static void FocusList(ListBox? target)
     {
-        if (target is null) return;
+        if (target is null)
+            return;
         if (target.SelectedIndex < 0 && target.ItemCount > 0)
             target.SelectedIndex = 0;
 

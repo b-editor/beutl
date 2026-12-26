@@ -29,7 +29,8 @@ public sealed class PathEditorViewModel : IDisposable, IPathEditorContext
         _clock = editorContext.GetRequiredService<IEditorClock>();
         _scene = editorContext.GetRequiredService<Scene>();
 
-        SceneWidth = _scene.FrameSize.GetObservable()
+        SceneWidth = _scene
+            .FrameSize.GetObservable()
             .Select(v => v.Width)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
@@ -40,51 +41,70 @@ public sealed class PathEditorViewModel : IDisposable, IPathEditorContext
         PathGeometry = chain.PathGeometry;
         PathFigure = chain.PathFigure;
         Element = chain.Element;
-        Drawable = Geometry.Select(v => v?.FindHierarchicalParent<Drawable>())
+        Drawable = Geometry
+            .Select(v => v?.FindHierarchicalParent<Drawable>())
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
         var drawableResource = Drawable
-            .SwitchToEngineVersionedResource(_clock.CurrentTime, (o, c) => o.ToResource(c), EditorContext.GetRequiredService<FontManager>(), ExtensionGuard.FindService<DecoderRegistry>(EditorContext))
-            .Publish(null).RefCount();
+            .SwitchToEngineVersionedResource(
+                _clock.CurrentTime,
+                (o, c) => o.ToResource(c),
+                EditorContext.GetRequiredService<FontManager>(),
+                ExtensionGuard.FindService<DecoderRegistry>(EditorContext)
+            )
+            .Publish(null)
+            .RefCount();
 
-        GeometryResource = drawableResource.CombineLatest(Geometry, (handle, geometry) => handle?.Project(resource => resource switch
-            {
-                GeometryShape.Resource shape => shape.Data as PathGeometry.Resource,
-                TextBlock.Resource text => FindTextPath(text.FilterEffect, geometry),
-                _ => null,
-            }))
+        GeometryResource = drawableResource
+            .CombineLatest(Geometry, (handle, geometry) =>
+                handle?.Project(resource =>
+                    resource switch
+                    {
+                        GeometryShape.Resource shape => shape.Data as PathGeometry.Resource,
+                        TextBlock.Resource text => FindTextPath(text.FilterEffect, geometry),
+                        _ => null,
+                    }
+                )
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        Matrix = drawableResource.CombineLatest(Geometry, (handle, geometry) =>
-                handle?.Read(resource => CalculateMatrix(resource, geometry), Graphics.Matrix.Identity) ?? Graphics.Matrix.Identity)
+        Matrix = drawableResource
+            .CombineLatest(Geometry, (handle, geometry) =>
+                handle?.Read(resource => CalculateMatrix(resource, geometry), Graphics.Matrix.Identity)
+                ?? Graphics.Matrix.Identity
+            )
             .ToReadOnlyReactiveProperty()
             .DisposeWith(_disposables);
-        AvaMatrix = Matrix.Select(v => v.ToAvaMatrix())
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposables);
+        AvaMatrix = Matrix.Select(v => v.ToAvaMatrix()).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
 
-        IsVisible = _clock.CurrentTime
-            .CombineLatest(Element
-                .Select(e => e?.Start.GetObservable()
-                    .CombineLatest(e.Length.GetObservable())
-                    .Select(t => new TimeRange(t.First, t.Second)) ?? Observable.ReturnThenNever<TimeRange>(default))
-                .Switch())
+        IsVisible = _clock
+            .CurrentTime.CombineLatest(
+                Element
+                    .Select(e =>
+                        e?.Start.GetObservable()
+                            .CombineLatest(e.Length.GetObservable())
+                            .Select(t => new TimeRange(t.First, t.Second))
+                        ?? Observable.ReturnThenNever<TimeRange>(default)
+                    )
+                    .Switch()
+            )
             .Select(t => t.Second.Contains(t.First))
             .CombineLatest(player.IsPlaying, Context)
             .Select(t => t.First && !t.Second && t.Third != null)
             .ToReadOnlyReactiveProperty()
             .DisposeWith(_disposables);
 
-        IsClosed = PathFigure.Select(g =>
-                g?.IsClosed.SubscribeEngineProperty(g, _clock.CurrentTime) ?? Observable.ReturnThenNever(false))
+        IsClosed = PathFigure
+            .Select(g =>
+                g?.IsClosed.SubscribeEngineProperty(g, _clock.CurrentTime) ?? Observable.ReturnThenNever(false)
+            )
             .Switch()
             .ToReadOnlyReactiveProperty()
             .DisposeWith(_disposables);
 
-        FigureContext.Subscribe(_ => SelectedOperation.Value = null)
-            .DisposeWith(_disposables);
+        FigureContext.Subscribe(_ => SelectedOperation.Value = null).DisposeWith(_disposables);
     }
 
     private Matrix CalculateMatrix(Drawable.Resource drawable, Geometry? editedGeometry = null)
@@ -123,7 +143,10 @@ public sealed class PathEditorViewModel : IDisposable, IPathEditorContext
         if (geometry is null)
             return null;
 
-        if (effect is TextOnPathEffect.Resource { Path: PathGeometry.Resource path } && ReferenceEquals(path.GetOriginal(), geometry))
+        if (
+            effect is TextOnPathEffect.Resource { Path: PathGeometry.Resource path }
+            && ReferenceEquals(path.GetOriginal(), geometry)
+        )
             return path;
 
         if (effect is FilterEffectGroup.Resource group)
@@ -180,15 +203,22 @@ public sealed class PathEditorViewModel : IDisposable, IPathEditorContext
         // 図形の編集用エディターを展開する。
         context.ExpandForEditing();
 
-        var shapeResource = shape.ToResource(new CompositionContext(_clock.CurrentTime.Value) { Fonts = EditorContext.GetRequiredService<FontManager>(), Decoders = ExtensionGuard.FindService<DecoderRegistry>(EditorContext) });
+        var shapeResource = shape.ToResource(
+            new CompositionContext(_clock.CurrentTime.Value)
+            {
+                Fonts = EditorContext.GetRequiredService<FontManager>(),
+                Decoders = ExtensionGuard.FindService<DecoderRegistry>(EditorContext),
+            }
+        );
         Avalonia.Matrix matrix = CalculateMatrix(shapeResource).ToAvaMatrix();
-        if (matrix.TryInvert(out Avalonia.Matrix inverted)
+        if (
+            matrix.TryInvert(out Avalonia.Matrix inverted)
             && shapeResource is GeometryShape.Resource { Data: PathGeometry.Resource pathData } geometryShapeResource
-            && context.Value.Value is PathGeometry)
+            && context.Value.Value is PathGeometry
+        )
         {
             point = inverted.Transform(point);
-            PathFigure.Resource? figure = pathData.HitTestFigure(
-                point.ToBtlPoint(), geometryShapeResource.Pen);
+            PathFigure.Resource? figure = pathData.HitTestFigure(point.ToBtlPoint(), geometryShapeResource.Pen);
             if (figure != null)
             {
                 var figContext = context.FindPathFigureContext(figure.RequireOriginal());

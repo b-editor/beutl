@@ -19,9 +19,11 @@ internal sealed class ElementNudgeService : IElementNudgeService
     private readonly Action<Action>? _postToUi;
     private readonly Timer _timer;
     private readonly object _gate = new();
+
     // The nudge window's own edit session, so a nudge never lands in another feature's entry.
     private EditSession? _session;
     private bool _pending;
+
     // volatile for a quick cross-thread read; the lock-protected re-check in
     // Schedule() is the real guard against ObjectDisposedException on _timer.
     private volatile bool _disposed;
@@ -33,7 +35,11 @@ internal sealed class ElementNudgeService : IElementNudgeService
     /// commit inline on the timer thread — tests drive <see cref="Flush"/>
     /// synchronously this way.
     /// </param>
-    public ElementNudgeService(HistoryManager historyManager, EditorConfig configuration, Action<Action>? postToUi = null)
+    public ElementNudgeService(
+        HistoryManager historyManager,
+        EditorConfig configuration,
+        Action<Action>? postToUi = null
+    )
     {
         _configuration = configuration;
         _historyManager = historyManager ?? throw new ArgumentNullException(nameof(historyManager));
@@ -45,7 +51,8 @@ internal sealed class ElementNudgeService : IElementNudgeService
     {
         get
         {
-            lock (_gate) return _pending;
+            lock (_gate)
+                return _pending;
         }
     }
 
@@ -53,30 +60,33 @@ internal sealed class ElementNudgeService : IElementNudgeService
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(targets);
-        if (targets.Count == 0 || frames == 0 || _disposed) return;
+        if (targets.Count == 0 || frames == 0 || _disposed)
+            return;
 
         Rational rate = scene.GetFrameRate();
 
         // Anchor on the leftmost element so the delta lands on the frame grid
         // even when callers have off-grid starts.
-        Element anchor = targets
-            .OrderBy(e => e.Start.Value)
-            .ThenBy(e => e.ZIndex.Value)
-            .First();
-        MediaTime anchoredStart = anchor.Start.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero) + MediaTime.FromFrames(frames, rate);
-        if (anchoredStart < MediaTime.Zero) return;
+        Element anchor = targets.OrderBy(e => e.Start.Value).ThenBy(e => e.ZIndex.Value).First();
+        MediaTime anchoredStart =
+            anchor.Start.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero) + MediaTime.FromFrames(frames, rate);
+        if (anchoredStart < MediaTime.Zero)
+            return;
 
         MediaTime delta = anchoredStart - anchor.Start.Value;
-        if (delta == MediaTime.Zero) return;
+        if (delta == MediaTime.Zero)
+            return;
 
         // Nothing goes into a locked group.
         Element[] elements = [.. targets];
-        if (ElementMoveService.LandsInLock(scene, elements, delta, 0)) return;
+        if (ElementMoveService.LandsInLock(scene, elements, delta, 0))
+            return;
 
         if (_session is not { IsOpen: true })
         {
             // Another edit owns history until it ends; a nudge now would land in its entry.
-            if (_historyManager.IsEditing) return;
+            if (_historyManager.IsEditing)
+                return;
             _session = _historyManager.BeginYieldingEdit(CommandNames.MoveElement);
         }
 
@@ -100,7 +110,8 @@ internal sealed class ElementNudgeService : IElementNudgeService
     {
         lock (_gate)
         {
-            if (!_pending) return;
+            if (!_pending)
+                return;
             _pending = false;
             if (!_disposed)
             {
@@ -117,7 +128,8 @@ internal sealed class ElementNudgeService : IElementNudgeService
         // Schedule cannot reach _timer.Change after _timer.Dispose.
         lock (_gate)
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _disposed = true;
         }
 
@@ -131,7 +143,8 @@ internal sealed class ElementNudgeService : IElementNudgeService
         {
             // Recheck under the lock: Dispose may have flipped _disposed since
             // the unlocked guard in Nudge(), else _timer.Change would throw.
-            if (_disposed) return;
+            if (_disposed)
+                return;
 
             _pending = true;
             _timer.Change(DebounceWindow, Timeout.InfiniteTimeSpan);
@@ -157,7 +170,8 @@ internal sealed class ElementNudgeService : IElementNudgeService
     {
         lock (_gate)
         {
-            if (!_pending) return;
+            if (!_pending)
+                return;
             _pending = false;
         }
 

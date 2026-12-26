@@ -11,27 +11,32 @@ internal sealed class SceneInputPicker(IEditorContext editorContext, Scene scene
 {
     public bool CreatesInputs => input is null;
 
-    public string Prompt => input is null
-        ? MessageStrings.SceneInputs_PickNew
-        : string.Format(CultureInfo.CurrentCulture, MessageStrings.SceneInput_PickConnections, input.Name.Value);
+    public string Prompt =>
+        input is null
+            ? MessageStrings.SceneInputs_PickNew
+            : string.Format(CultureInfo.CurrentCulture, MessageStrings.SceneInput_PickConnections, input.Name.Value);
 
     // Brings the rows to click, those of the selected element, to the front.
     public static void Start(IEditorContext editorContext, Scene scene, SceneInput? input)
     {
-        editorContext.GetService<IPropertyLinkSelection>()?.BeginPicking(new SceneInputPicker(editorContext, scene, input));
+        editorContext
+            .GetService<IPropertyLinkSelection>()
+            ?.BeginPicking(new SceneInputPicker(editorContext, scene, input));
         if (editorContext.GetService<IEditorSelection>() is { SelectedObject.Value: Element element } selection)
             selection.Select(element, notifyIfSelected: true);
     }
 
     public bool CanPick(PropertyEditorViewModel row)
     {
-        if (!row.CanEditProperty.Value || !row.CanLinkToSceneInput()) return false;
+        if (!row.CanEditProperty.Value || !row.CanLinkToSceneInput())
+            return false;
 
         IReadOnlyList<IProperty> properties = row.EngineProperties;
         SceneInput? followed = SceneInputOperations.FindFollowed(properties);
         return input is null
             ? followed is null && SceneInputOperations.CanCreate(properties)
-            : !ReferenceEquals(followed, input) && SceneInputOperations.FindCompatible(scene, properties).Contains(input);
+            : !ReferenceEquals(followed, input)
+                && SceneInputOperations.FindCompatible(scene, properties).Contains(input);
     }
 
     public void Pick(PropertyEditorViewModel row)
@@ -45,7 +50,8 @@ internal sealed class SceneInputPicker(IEditorContext editorContext, Scene scene
     // The property tab can have covered the list that the picking started from.
     public void OnFinished()
     {
-        if (editorContext.FindToolTab<SceneSettingsTabViewModel>() is not { } tab) return;
+        if (editorContext.FindToolTab<SceneSettingsTabViewModel>() is not { } tab)
+            return;
 
         editorContext.OpenToolTab(tab);
         tab.Inputs.Reveal();

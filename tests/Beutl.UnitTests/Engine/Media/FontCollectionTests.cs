@@ -33,7 +33,10 @@ public class FontCollectionTests
         SKTypeface[] faces = [.. FontManager.OpenFontFaces(_collection)];
         try
         {
-            Assert.That(faces.Select(face => face.FamilyName).ToArray(), Is.EqualTo(new[] { "Roboto", "Beutl Test Variable" }));
+            Assert.That(
+                faces.Select(face => face.FamilyName).ToArray(),
+                Is.EqualTo(new[] { "Roboto", "Beutl Test Variable" })
+            );
             foreach (SKTypeface face in faces)
             {
                 // TextShaper builds its HarfBuzz face from this stream and index.
@@ -44,7 +47,8 @@ public class FontCollectionTests
         }
         finally
         {
-            foreach (SKTypeface face in faces) face.Dispose();
+            foreach (SKTypeface face in faces)
+                face.Dispose();
         }
     }
 
@@ -136,7 +140,8 @@ public class FontCollectionTests
         }
         finally
         {
-            foreach (SKTypeface? face in faces) face?.Dispose();
+            foreach (SKTypeface? face in faces)
+                face?.Dispose();
         }
     }
 
@@ -207,7 +212,10 @@ public class FontCollectionTests
             for (int table = 0; table < tables; table++)
             {
                 Span<byte> offset = fonts[i].AsSpan(12 + table * 16 + 8, 4);
-                BinaryPrimitives.WriteUInt32BigEndian(offset, BinaryPrimitives.ReadUInt32BigEndian(offset) + (uint)offsets[i]);
+                BinaryPrimitives.WriteUInt32BigEndian(
+                    offset,
+                    BinaryPrimitives.ReadUInt32BigEndian(offset) + (uint)offsets[i]
+                );
             }
 
             fonts[i].CopyTo(collection, offsets[i]);
@@ -218,8 +226,9 @@ public class FontCollectionTests
 
     private static byte[] ReadFont(string name)
     {
-        using Stream input = typeof(FontCollectionTests).Assembly
-            .GetManifestResourceStream("Beutl.UnitTests.Assets.Font." + name)!;
+        using Stream input = typeof(FontCollectionTests).Assembly.GetManifestResourceStream(
+            "Beutl.UnitTests.Assets.Font." + name
+        )!;
         using var output = new MemoryStream();
         input.CopyTo(output);
         return output.ToArray();

@@ -85,7 +85,10 @@ public sealed class SolidColorPrecisionTests
             var scene = new Scene(cell * s_grays.Length, cell, "dark-colors");
             for (int i = 0; i < s_grays.Length; i++)
             {
-                Drawable drawable = Create(kind, new SolidColorBrush(Color.FromArgb((byte)alpha, s_grays[i], s_grays[i], s_grays[i])));
+                Drawable drawable = Create(
+                    kind,
+                    new SolidColorBrush(Color.FromArgb((byte)alpha, s_grays[i], s_grays[i], s_grays[i]))
+                );
                 drawable.AlignmentX.Value = AlignmentX.Left;
                 drawable.AlignmentY.Value = AlignmentY.Top;
                 drawable.Transform.Value = new TranslateTransform((i * cell) + 12, 12);
@@ -94,10 +97,17 @@ public sealed class SolidColorPrecisionTests
                 scene.Children.Add(element);
             }
 
-            using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Delivery) { CacheOptions = RenderCacheOptions.Disabled };
+            using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Delivery)
+            {
+                CacheOptions = RenderCacheOptions.Disabled,
+            };
             renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.Zero));
             using Bitmap snapshot = renderer.Snapshot();
-            using Bitmap srgb = snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+            using Bitmap srgb = snapshot.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Unpremul,
+                BitmapColorSpace.Srgb
+            );
 
             Assert.Multiple(() =>
             {
@@ -115,8 +125,11 @@ public sealed class SolidColorPrecisionTests
                     }
 
                     Assert.That(channels, Has.Count.GreaterThan(90), $"sRGB {s_grays[i]} covered too few pixels");
-                    Assert.That(channels, Is.All.EqualTo(s_grays[i]).Within(1),
-                        $"sRGB {s_grays[i]} drew as {(channels.Count == 0 ? "nothing" : $"{channels.Min()} to {channels.Max()}")}");
+                    Assert.That(
+                        channels,
+                        Is.All.EqualTo(s_grays[i]).Within(1),
+                        $"sRGB {s_grays[i]} drew as {(channels.Count == 0 ? "nothing" : $"{channels.Min()} to {channels.Max()}")}"
+                    );
                 }
             });
         });
@@ -127,9 +140,19 @@ public sealed class SolidColorPrecisionTests
         switch (kind)
         {
             case Kind.Rectangle:
-                return new RectShape { Width = { Value = 30 }, Height = { Value = 30 }, Fill = { Value = fill } };
+                return new RectShape
+                {
+                    Width = { Value = 30 },
+                    Height = { Value = 30 },
+                    Fill = { Value = fill },
+                };
             case Kind.Ellipse:
-                return new EllipseShape { Width = { Value = 30 }, Height = { Value = 30 }, Fill = { Value = fill } };
+                return new EllipseShape
+                {
+                    Width = { Value = 30 },
+                    Height = { Value = 30 },
+                    Fill = { Value = fill },
+                };
             case Kind.RoundedRectangle:
                 return new RoundedRectShape
                 {
@@ -154,7 +177,10 @@ public sealed class SolidColorPrecisionTests
                     Width = { Value = size },
                     Height = { Value = size },
                     Fill = { Value = null },
-                    Pen = { Value = new Pen { Brush = { Value = fill }, Thickness = { Value = 10 } } },
+                    Pen =
+                    {
+                        Value = new Pen { Brush = { Value = fill }, Thickness = { Value = 10 } },
+                    },
                 };
             default:
                 return new TextBlock

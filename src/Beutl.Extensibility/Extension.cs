@@ -18,16 +18,12 @@ public abstract class Extension
     /// initialization, so write <see cref="Unload"/> to be idempotent and safe against
     /// partially initialized state.
     /// </summary>
-    public virtual void Load(IExtensionContext context)
-    {
-    }
+    public virtual void Load(IExtensionContext context) { }
 
     /// <summary>
     /// Called when the extension is unloaded. This may also be called to roll back a failed load —
     /// including after <see cref="Load"/> itself has thrown — so implementations must be idempotent
     /// and safe to run against partially initialized state.
     /// </summary>
-    public virtual void Unload(IExtensionContext context)
-    {
-    }
+    public virtual void Unload(IExtensionContext context) { }
 }

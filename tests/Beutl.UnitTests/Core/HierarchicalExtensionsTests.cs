@@ -20,9 +20,17 @@ public class HierarchicalExtensionsTests
 
         public ICoreReadOnlyList<IHierarchical> HierarchicalChildren { get; } = new CoreList<IHierarchical>();
 
-        public event EventHandler<HierarchyAttachmentEventArgs> AttachedToHierarchy { add { } remove { } }
+        public event EventHandler<HierarchyAttachmentEventArgs> AttachedToHierarchy
+        {
+            add { }
+            remove { }
+        }
 
-        public event EventHandler<HierarchyAttachmentEventArgs> DetachedFromHierarchy { add { } remove { } }
+        public event EventHandler<HierarchyAttachmentEventArgs> DetachedFromHierarchy
+        {
+            add { }
+            remove { }
+        }
     }
 
     [Test]
@@ -82,7 +90,8 @@ public class HierarchicalExtensionsTests
 
         Assert.That(
             () => ((IHierarchical)root).FindRequiredHierarchicalParent<TestHierarchicalRoot>(),
-            Throws.TypeOf<HierarchyException>());
+            Throws.TypeOf<HierarchyException>()
+        );
     }
 
     [Test]

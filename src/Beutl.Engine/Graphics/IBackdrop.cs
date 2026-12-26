@@ -16,7 +16,7 @@ public enum TransformOperator
     Append,
 
     /// <summary>Replaces the transform already in effect, placing the content in the scene's root space.</summary>
-    Set
+    Set,
 }
 
 public interface IBackdrop

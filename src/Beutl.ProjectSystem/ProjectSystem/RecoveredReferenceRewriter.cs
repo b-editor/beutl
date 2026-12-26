@@ -10,22 +10,23 @@ namespace Beutl.ProjectSystem;
 internal sealed class RecoveredReferenceRewriter(
     IReadOnlyDictionary<Guid, Guid> elementIdMigrations,
     IReadOnlyDictionary<Guid, Guid> descendantIdMigrations,
-    IReadOnlyDictionary<Guid, CoreObject> referenceTargets)
+    IReadOnlyDictionary<Guid, CoreObject> referenceTargets
+)
 {
     private readonly HashSet<object> _visited = new(ReferenceEqualityComparer.Instance);
 
     public bool TryGetMigratedId(Guid originalId, out Guid migratedId)
     {
         return elementIdMigrations.TryGetValue(originalId, out migratedId)
-               || descendantIdMigrations.TryGetValue(originalId, out migratedId);
+            || descendantIdMigrations.TryGetValue(originalId, out migratedId);
     }
 
-    private object ResolveMigratedReference(
-        IReference reference,
-        Guid migratedId)
+    private object ResolveMigratedReference(IReference reference, Guid migratedId)
     {
-        if (referenceTargets.TryGetValue(migratedId, out CoreObject? target)
-            && reference.ObjectType.IsInstanceOfType(target))
+        if (
+            referenceTargets.TryGetValue(migratedId, out CoreObject? target)
+            && reference.ObjectType.IsInstanceOfType(target)
+        )
         {
             return reference.Resolved(target);
         }
@@ -65,10 +66,10 @@ internal sealed class RecoveredReferenceRewriter(
                 ConstructorInfo? constructor = value.GetType().GetConstructor([optional.GetValueType()]);
                 return constructor?.Invoke([migratedItem]) ?? value;
             }
-            catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex)
-                                      && ex is TargetInvocationException
-                                               or ArgumentException
-                                               or MemberAccessException)
+            catch (Exception ex)
+                when (!ExceptionHelpers.ContainsFatalFailure(ex)
+                    && ex is TargetInvocationException or ArgumentException or MemberAccessException
+                )
             {
                 return value;
             }
@@ -91,7 +92,8 @@ internal sealed class RecoveredReferenceRewriter(
 
         if (changed)
         {
-            foreach (DictionaryEntry entry in entries) dictionary[entry.Key] = entry.Value;
+            foreach (DictionaryEntry entry in entries)
+                dictionary[entry.Key] = entry.Value;
         }
     }
 
@@ -128,8 +130,6 @@ internal sealed class RecoveredReferenceRewriter(
             return true;
         }
 
-        return current.GetType().IsValueType
-            ? !Equals(current, rewritten)
-            : true;
+        return current.GetType().IsValueType ? !Equals(current, rewritten) : true;
     }
 }

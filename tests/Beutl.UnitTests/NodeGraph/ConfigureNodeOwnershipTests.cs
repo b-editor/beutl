@@ -37,7 +37,8 @@ public sealed class ConfigureNodeOwnershipTests
         using var resource = (NodeGraphFilterEffect.Resource)graph.ToResource(CompositionContext.Default);
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             ScaleRecordingTestHelper.Source(EffectiveScale.At(1), bounds),
-            resource.CreateRenderNode());
+            resource.CreateRenderNode()
+        );
 
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.Measure(pipeline);
 
@@ -74,18 +75,30 @@ public sealed class ConfigureNodeOwnershipTests
 
             firstOutput.Dispose();
 
-            Assert.That(source.RenderNode.IsDisposed, Is.False,
-                "disposing one ConfigureNode output must not dispose its producer-owned input");
+            Assert.That(
+                source.RenderNode.IsDisposed,
+                Is.False,
+                "disposing one ConfigureNode output must not dispose its producer-owned input"
+            );
             Assert.That(secondOutput.IsDisposed, Is.False);
 
-            using var renderer = new RenderNodeRenderer(secondOutput, new RenderNodeRenderRequest { Intent = RenderIntent.Preview });
+            using var renderer = new RenderNodeRenderer(
+                secondOutput,
+                new RenderNodeRenderRequest { Intent = RenderIntent.Preview }
+            );
             Assert.DoesNotThrow(() => renderer.Measure());
-            Assert.That(source.RenderNode.ProcessCount, Is.EqualTo(1),
-                "the remaining ConfigureNode branch must still record its shared source");
+            Assert.That(
+                source.RenderNode.ProcessCount,
+                Is.EqualTo(1),
+                "the remaining ConfigureNode branch must still record its shared source"
+            );
         }
 
-        Assert.That(source.RenderNode.IsDisposed, Is.True,
-            "the source owner releases its RenderNode when the graph snapshot is torn down");
+        Assert.That(
+            source.RenderNode.IsDisposed,
+            Is.True,
+            "the source owner releases its RenderNode when the graph snapshot is torn down"
+        );
     }
 
     [Test]
@@ -93,9 +106,7 @@ public sealed class ConfigureNodeOwnershipTests
     {
         var child = new TrackingRenderNode();
 
-        using (var wrapper = new ReferencesChildRenderNode(child))
-        {
-        }
+        using (var wrapper = new ReferencesChildRenderNode(child)) { }
 
         Assert.That(child.IsDisposed, Is.False);
         child.Dispose();
@@ -124,16 +135,21 @@ public sealed class ConfigureNodeOwnershipTests
         using var resource = (NodeGraphFilterEffect.Resource)graph.ToResource(CompositionContext.Default);
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             new NonValueCommandRenderNode(),
-            resource.CreateRenderNode());
-        using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+            resource.CreateRenderNode()
+        );
+        using var renderer = new RenderNodeRenderer(
+            pipeline,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
         Assert.That(
             () => renderer.Measure(),
-            Throws.InvalidOperationException.And.Message.Contains("used by more than one consumer"));
+            Throws.InvalidOperationException.And.Message.Contains("used by more than one consumer")
+        );
     }
 
     [Test]
@@ -155,7 +171,8 @@ public sealed class ConfigureNodeOwnershipTests
 
             ContainerRenderNode output = consumer.OutputContainer
                 ?? throw new AssertionException("The ConfigureNode consumer did not produce a container.");
-            var reference = output.Children.Single() as ReferencesChildRenderNode
+            var reference =
+                output.Children.Single() as ReferencesChildRenderNode
                 ?? throw new AssertionException("ConfigureNode must wrap its input in a non-owning reference.");
             output.ClearChanges(output.ChangeVersion);
 
@@ -164,8 +181,11 @@ public sealed class ConfigureNodeOwnershipTests
             Assert.Multiple(() =>
             {
                 Assert.That(output.Children.Single(), Is.SameAs(reference));
-                Assert.That(output.HasChanges, Is.False,
-                    "an unchanged input must retain its existing wrapper without dirtying the output");
+                Assert.That(
+                    output.HasChanges,
+                    Is.False,
+                    "an unchanged input must retain its existing wrapper without dirtying the output"
+                );
             });
 
             source.Select(replacement);
@@ -176,11 +196,9 @@ public sealed class ConfigureNodeOwnershipTests
                 Assert.That(output.Children.Single(), Is.SameAs(reference));
                 Assert.That(reference.Child, Is.SameAs(replacement));
                 Assert.That(reference.IsDisposed, Is.False);
-                Assert.That(first.IsDisposed, Is.False,
-                    "retargeting a reference must not dispose its former producer");
+                Assert.That(first.IsDisposed, Is.False, "retargeting a reference must not dispose its former producer");
                 Assert.That(replacement.IsDisposed, Is.False);
-                Assert.That(output.HasChanges, Is.True,
-                    "retargeting a ConfigureNode input must invalidate its output");
+                Assert.That(output.HasChanges, Is.True, "retargeting a ConfigureNode input must invalidate its output");
             });
 
             output.ClearChanges(output.ChangeVersion);
@@ -190,13 +208,18 @@ public sealed class ConfigureNodeOwnershipTests
             Assert.Multiple(() =>
             {
                 Assert.That(output.Children, Is.Empty);
-                Assert.That(reference.IsDisposed, Is.True,
-                    "removing an input must dispose its no-longer-needed reference wrapper");
-                Assert.That(first.IsDisposed, Is.False,
-                    "removing an input must not dispose a producer it previously referenced");
+                Assert.That(
+                    reference.IsDisposed,
+                    Is.True,
+                    "removing an input must dispose its no-longer-needed reference wrapper"
+                );
+                Assert.That(
+                    first.IsDisposed,
+                    Is.False,
+                    "removing an input must not dispose a producer it previously referenced"
+                );
                 Assert.That(replacement.IsDisposed, Is.False);
-                Assert.That(output.HasChanges, Is.True,
-                    "removing a ConfigureNode input must invalidate its output");
+                Assert.That(output.HasChanges, Is.True, "removing a ConfigureNode input must invalidate its output");
             });
         }
 
@@ -207,8 +230,7 @@ public sealed class ConfigureNodeOwnershipTests
         });
     }
 
-    private static IInputPort GetConfigureInput(ConfigureNode node)
-        => (IInputPort)node.Items[1];
+    private static IInputPort GetConfigureInput(ConfigureNode node) => (IInputPort)node.Items[1];
 }
 
 internal sealed partial class FanOutConsumerNode : ConfigureNode
@@ -300,7 +322,8 @@ internal sealed partial class MutableOwnedRenderNodeSource : GraphNode
 
         partial void PostDispose(bool disposing)
         {
-            if (!disposing) return;
+            if (!disposing)
+                return;
 
             foreach (TrackingRenderNode node in RequireOriginal()._ownedNodes)
             {
@@ -326,10 +349,16 @@ internal sealed class NonValueCommandRenderNode : RenderNode
 {
     public override void Process(RenderNodeContext context)
     {
-        context.Publish(context.TargetCommand([], TargetCommandDescription.CreateRequestLocal(
-            static _ => { },
-            TargetRegion.Empty,
-            Rect.Empty,
-            RenderHitTestContract.None)));
+        context.Publish(
+            context.TargetCommand(
+                [],
+                TargetCommandDescription.CreateRequestLocal(
+                    static _ => { },
+                    TargetRegion.Empty,
+                    Rect.Empty,
+                    RenderHitTestContract.None
+                )
+            )
+        );
     }
 }

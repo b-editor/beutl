@@ -21,12 +21,18 @@ internal static class MarkerEditing
         }
 
         MediaTime time = sceneTime - element.Start.Value;
-        if (time < MediaTime.Zero) return MediaTime.Zero;
+        if (time < MediaTime.Zero)
+            return MediaTime.Zero;
         return time > element.Length.Value ? element.Length.Value : time;
     }
 
     // Adds a marker to element at the frame of sceneTime, on property when one is given, as one history entry.
-    internal static ElementMarker AddElementMarker(Element element, MediaTime sceneTime, IProperty? property, HistoryManager history)
+    internal static ElementMarker AddElementMarker(
+        Element element,
+        MediaTime sceneTime,
+        IProperty? property,
+        HistoryManager history
+    )
     {
         var marker = new ElementMarker(ToElementTime(element, sceneTime), DefaultName(element.Markers.Count));
         if (property != null)
@@ -41,7 +47,8 @@ internal static class MarkerEditing
     // whose property is gone is on the element.
     internal static string? DescribeTarget(ElementMarker marker, Element element)
     {
-        if (marker.FindTarget(element) is not { } property) return null;
+        if (marker.FindTarget(element) is not { } property)
+            return null;
 
         string name = Property.GetLocalizedName(property);
         return property.GetOwnerObject() is { } owner
@@ -60,7 +67,8 @@ internal static class MarkerEditing
         Action remove,
         Action? send,
         string? caption = null,
-        PlacementMode placementMode = PlacementMode.BottomEdgeAlignedLeft)
+        PlacementMode placementMode = PlacementMode.BottomEdgeAlignedLeft
+    )
     {
         string initialName = marker.Name.Value;
         string initialNote = marker.Note.Value;
@@ -108,7 +116,8 @@ internal static class MarkerEditing
         // A text box can report its text after the flyout has closed; what it closed with was applied then.
         flyout.ValuesChanged += (_, values) =>
         {
-            if (deleted || closed) return;
+            if (deleted || closed)
+                return;
             Apply(values.Name, values.Note, values.Color.ToBtlColor());
         };
 
@@ -124,7 +133,8 @@ internal static class MarkerEditing
         flyout.SendRequested += (_, _) => sent = true;
         flyout.Closed += (_, _) =>
         {
-            if (deleted) return;
+            if (deleted)
+                return;
             closed = true;
             // The values the flyout closed with: those typed when it was confirmed, the first ones when it was dismissed.
             Apply(flyout.MarkerName, flyout.Note, flyout.Color.ToBtlColor());
@@ -133,7 +143,8 @@ internal static class MarkerEditing
                 history.Commit(CommandNames.EditMarker);
             }
 
-            if (sent) send?.Invoke();
+            if (sent)
+                send?.Invoke();
         };
 
         // Anchored to the marker while letting the native popup resize as the note grows.

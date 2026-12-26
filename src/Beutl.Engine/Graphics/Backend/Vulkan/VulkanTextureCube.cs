@@ -5,11 +5,7 @@ namespace Beutl.Graphics.Backend.Vulkan;
 
 internal sealed class VulkanTextureCube : VulkanLayeredTexture, ITextureCube
 {
-    public VulkanTextureCube(
-        VulkanContext context,
-        int size,
-        TextureFormat format,
-        ImageUsageFlags usage)
+    public VulkanTextureCube(VulkanContext context, int size, TextureFormat format, ImageUsageFlags usage)
         : base(
             context,
             size,
@@ -20,9 +16,8 @@ internal sealed class VulkanTextureCube : VulkanLayeredTexture, ITextureCube
             ImageCreateFlags.CreateCubeCompatibleBit,
             ImageViewType.TypeCube,
             "cube map image",
-            static face => $"cube face image view {face}")
-    {
-    }
+            static face => $"cube face image view {face}"
+        ) { }
 
     public int Size => LayerWidth;
 

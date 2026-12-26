@@ -27,31 +27,39 @@ public class TransformEffectEquivalenceTests
         {
             using Drawable.Resource transformedThenBrightened = MakeTransformBrightnessChain(
                 transformKind,
-                transformFirst: true);
+                transformFirst: true
+            );
             using Drawable.Resource brightenedThenTransformed = MakeTransformBrightnessChain(
                 transformKind,
-                transformFirst: false);
+                transformFirst: false
+            );
             using Bitmap actual = GoldenImageHarness.RenderAtScale(
                 transformedThenBrightened,
                 TransformBrightnessFrame,
-                1f);
+                1f
+            );
             using Bitmap commuted = GoldenImageHarness.RenderAtScale(
                 brightenedThenTransformed,
                 TransformBrightnessFrame,
-                1f);
+                1f
+            );
 
             double ssim = ImageMetrics.Ssim(actual, commuted);
             double mae = ImageMetrics.MeanAbsoluteError(actual, commuted);
             TestContext.WriteLine($"{transformKind}: commuted-order SSIM={ssim:F4} MAE={mae:F4}");
             Assert.Multiple(() =>
             {
+                Assert.That(ImageMetrics.FirstNonFinite(("actual", actual), ("commuted", commuted)), Is.Null);
                 Assert.That(
-                    ImageMetrics.FirstNonFinite(("actual", actual), ("commuted", commuted)),
-                    Is.Null);
-                Assert.That(ssim, Is.GreaterThan(0.99),
-                    "TransformEffect followed by a current-pixel color effect must match the commuted rendering order within resampling tolerance.");
-                Assert.That(mae, Is.LessThan(0.01),
-                    "TransformEffect followed by a current-pixel color effect must not lose or shift the transformed raster.");
+                    ssim,
+                    Is.GreaterThan(0.99),
+                    "TransformEffect followed by a current-pixel color effect must match the commuted rendering order within resampling tolerance."
+                );
+                Assert.That(
+                    mae,
+                    Is.LessThan(0.01),
+                    "TransformEffect followed by a current-pixel color effect must not lose or shift the transformed raster."
+                );
             });
         });
     }
@@ -100,9 +108,7 @@ public class TransformEffectEquivalenceTests
         return shape.ToResource(CompositionContext.Default);
     }
 
-    private static Drawable.Resource MakeTransformBrightnessChain(
-        TransformKind transformKind,
-        bool transformFirst)
+    private static Drawable.Resource MakeTransformBrightnessChain(TransformKind transformKind, bool transformFirst)
     {
         var shape = new RectShape
         {
@@ -127,10 +133,7 @@ public class TransformEffectEquivalenceTests
                 },
             },
         };
-        var brightness = new Brightness
-        {
-            Amount = { Value = 160 },
-        };
+        var brightness = new Brightness { Amount = { Value = 160 } };
         var group = new FilterEffectGroup();
         group.Children.Add(transformFirst ? transform : brightness);
         group.Children.Add(transformFirst ? brightness : transform);
@@ -149,8 +152,11 @@ public class TransformEffectEquivalenceTests
 
             double ssim = ImageMetrics.Ssim(viaEffect, viaTransform);
             TestContext.WriteLine($"TransformEffect vs drawable.Transform @1 SSIM={ssim:F4}");
-            Assert.That(ssim, Is.GreaterThan(0.97),
-                "TransformEffect at w==1 diverged from the same transform as the drawable's own Transform — the w==1 blit/origin changed behaviour");
+            Assert.That(
+                ssim,
+                Is.GreaterThan(0.97),
+                "TransformEffect at w==1 diverged from the same transform as the drawable's own Transform — the w==1 blit/origin changed behaviour"
+            );
         });
     }
 

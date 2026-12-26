@@ -36,9 +36,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         _documentBaseUri = ResolveBaseUri(root);
         // Compared with the document as DocumentAdapter.Read wrote it; its times read on the scene's frame grid.
         using (MediaTimeJsonConverter.WriteTimeSpanStrings())
-        using (ResolveFrameRate(root, document) is { } rate
-                   ? MediaTimeJsonConverter.ReadOnFrameGrid(rate)
-                   : null)
+        using (ResolveFrameRate(root, document) is { } rate ? MediaTimeJsonConverter.ReadOnFrameGrid(rate) : null)
         {
             _originalFollowerStarts = (root as Scene)?.CaptureFollowerStarts();
             try
@@ -54,18 +52,18 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
     private static Rational? ResolveFrameRate(CoreObject root, JsonObject document)
     {
-        if (root is Scene
+        if (
+            root is Scene
             && document.TryGetPropertyValue(nameof(Scene.FrameRate), out JsonNode? rateNode)
-            && rateNode is not null)
+            && rateNode is not null
+        )
         {
             try
             {
                 Rational desiredRate = rateNode.Deserialize<Rational>(JsonHelper.SerializerOptions);
                 return IFrameRateSource.Normalize(desiredRate);
             }
-            catch (JsonException)
-            {
-            }
+            catch (JsonException) { }
         }
 
         return (root as IHierarchical)?.FindHierarchicalParent<Scene>(includeSelf: true) is { } scene
@@ -88,9 +86,11 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     {
         foreach (IProperty property in target.Properties)
         {
-            if (property.Value is MediaTime current
+            if (
+                property.Value is MediaTime current
                 && payload.TryGetPropertyValue(property.Name, out JsonNode? desiredNode)
-                && IsUnchangedDocumentTime(desiredNode, current))
+                && IsUnchangedDocumentTime(desiredNode, current)
+            )
             {
                 payload.Remove(property.Name);
             }
@@ -143,7 +143,8 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                         JsonObject current = SerializeCurrent(target);
                         foreach (string key in new[] { nameof(Connection.Input), nameof(Connection.Output) })
                         {
-                            if (JsonNode.DeepEquals(current[key], payload[key])) payload.Remove(key);
+                            if (JsonNode.DeepEquals(current[key], payload[key]))
+                                payload.Remove(key);
                         }
                     }
                 }
@@ -160,19 +161,24 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     // leave it as it is or remove it, but not edit it.
     private void ApplyFallback(IFallback fallback, JsonObject desired)
     {
-        if (JsonNode.DeepEquals(WithoutMetadata(desired), WithoutMetadata(fallback.Json))
-            && StaysInItsFile(fallback, desired))
+        if (
+            JsonNode.DeepEquals(WithoutMetadata(desired), WithoutMetadata(fallback.Json))
+            && StaysInItsFile(fallback, desired)
+        )
         {
             return;
         }
 
         // The type name comes from the file, so the message leaves it out.
         string target = fallback is CoreObject { Id.Value: var id } ? id.ToString() : string.Empty;
-        throw new ReconcileException(new ToolError(
-            ErrorCode.ValidationRejected,
-            $"Object '{target}' is of a type that could not be loaded, so it is kept as it was read and cannot be edited.",
-            target,
-            "Leave the object unchanged in the document, or remove it."));
+        throw new ReconcileException(
+            new ToolError(
+                ErrorCode.ValidationRejected,
+                $"Object '{target}' is of a type that could not be loaded, so it is kept as it was read and cannot be edited.",
+                target,
+                "Leave the object unchanged in the document, or remove it."
+            )
+        );
     }
 
     // Whether the Uri the document gives a fallback, if any, still resolves to the file the fallback was read
@@ -184,9 +190,11 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             return true;
         }
 
-        if (fallback is not CoreObject { Uri: { } own }
+        if (
+            fallback is not CoreObject { Uri: { } own }
             || node is not JsonValue value
-            || !value.TryGetValue(out string? reference))
+            || !value.TryGetValue(out string? reference)
+        )
         {
             return false;
         }
@@ -208,8 +216,10 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     // and $delete) an entry may carry, and the Uri of an object stored in a file of its own.
     private static JsonObject? WithoutMetadata(JsonObject? node)
     {
-        if (node is null
-            || !node.Any(static pair => pair.Key is "$index" or "$after" or "$before" or "$delete" or "Uri"))
+        if (
+            node is null
+            || !node.Any(static pair => pair.Key is "$index" or "$after" or "$before" or "$delete" or "Uri")
+        )
         {
             return node;
         }
@@ -238,11 +248,14 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 if (markersArray[index] is not JsonObject)
                 {
                     string entryPath = CreateIdentityListItemPath(nameof(Scene.Markers), index);
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.ValidationRejected,
-                        $"List entry at '{entryPath}' is not an object.",
-                        entryPath,
-                        "Each Markers member must be a JSON object; remove null/primitive entries."));
+                    throw new ReconcileException(
+                        new ToolError(
+                            ErrorCode.ValidationRejected,
+                            $"List entry at '{entryPath}' is not an object.",
+                            entryPath,
+                            "Each Markers member must be a JSON object; remove null/primitive entries."
+                        )
+                    );
                 }
             }
         }
@@ -256,29 +269,48 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 if (inputsArray[index] is not JsonObject inputJson)
                 {
                     string entryPath = CreateIdentityListItemPath(nameof(Scene.Inputs), index);
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.ValidationRejected,
-                        $"List entry at '{entryPath}' is not an object.",
-                        entryPath,
-                        "Each Inputs member must be a JSON object; remove null/primitive entries."));
+                    throw new ReconcileException(
+                        new ToolError(
+                            ErrorCode.ValidationRejected,
+                            $"List entry at '{entryPath}' is not an object.",
+                            entryPath,
+                            "Each Inputs member must be a JSON object; remove null/primitive entries."
+                        )
+                    );
                 }
 
                 // A text would name a file to read the holder from and to save it to.
                 if (inputJson[nameof(SceneInput.Holder)] is not (null or JsonObject))
                 {
-                    string holderPath = $"{CreateIdentityListItemPath(nameof(Scene.Inputs), index)}/{nameof(SceneInput.Holder)}";
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.ValidationRejected,
-                        $"'{holderPath}' is not an object.",
-                        holderPath,
-                        "Give the holder as a JSON object of a concrete type from get_schema."));
+                    string holderPath =
+                        $"{CreateIdentityListItemPath(nameof(Scene.Inputs), index)}/{nameof(SceneInput.Holder)}";
+                    throw new ReconcileException(
+                        new ToolError(
+                            ErrorCode.ValidationRejected,
+                            $"'{holderPath}' is not an object.",
+                            holderPath,
+                            "Give the holder as a JSON object of a concrete type from get_schema."
+                        )
+                    );
                 }
             }
         }
 
-        HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers), nameof(Scene.Inputs)];
-        if (desired.TryGetPropertyValue(nameof(Scene.Duration), out JsonNode? durationNode)
-            && IsUnchangedDocumentTime(durationNode, MediaTimeJsonConverter.LengthToWrite(scene.Start.Value, scene.Duration.Value)))
+        HashSet<string> excluded =
+        [
+            nameof(Scene.Children),
+            nameof(Scene.FrameSize),
+            "Groups",
+            nameof(Scene.Markers),
+            nameof(Scene.Inputs),
+        ];
+        if (
+            desired.TryGetPropertyValue(nameof(Scene.Duration), out JsonNode? durationNode)
+            && IsUnchangedDocumentTime(
+                durationNode,
+                MediaTimeJsonConverter.LengthToWrite(scene.Start.Value, scene.Duration.Value)
+            )
+        )
         {
             excluded.Add(nameof(Scene.Duration));
         }
@@ -316,7 +348,13 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
         if (desired.TryGetPropertyValue("Elements", out JsonNode? elementsNode))
         {
-            ApplyIdentityList(scene.Children, typeof(Element), "Elements", RequireArrayMember(elementsNode, "Elements"), scene);
+            ApplyIdentityList(
+                scene.Children,
+                typeof(Element),
+                "Elements",
+                RequireArrayMember(elementsNode, "Elements"),
+                scene
+            );
         }
         else
         {
@@ -353,7 +391,10 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     // Brings the groups to the document's, changing only what differs: a group the document still holds stays the same
     // object and in its place, so a document that holds every group as it is records nothing, and an edit of one group
     // records that group alone. The list ends in the document's order.
-    private static void ApplyGroups(IListProperty<ImmutableHashSet<Guid>> groups, IReadOnlyList<ImmutableHashSet<Guid>> desired)
+    private static void ApplyGroups(
+        IListProperty<ImmutableHashSet<Guid>> groups,
+        IReadOnlyList<ImmutableHashSet<Guid>> desired
+    )
     {
         // How many groups of each member set the document holds, to keep that many of the groups there now.
         var wanted = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -427,11 +468,14 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 if (markersArray[index] is not JsonObject)
                 {
                     string entryPath = CreateIdentityListItemPath(nameof(Element.Markers), index);
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.ValidationRejected,
-                        $"List entry at '{entryPath}' is not an object.",
-                        entryPath,
-                        "Each Markers member must be a JSON object; remove null/primitive entries."));
+                    throw new ReconcileException(
+                        new ToolError(
+                            ErrorCode.ValidationRejected,
+                            $"List entry at '{entryPath}' is not an object.",
+                            entryPath,
+                            "Each Markers member must be a JSON object; remove null/primitive entries."
+                        )
+                    );
                 }
             }
         }
@@ -447,14 +491,20 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         {
             // Changing scene timing may have moved this element already. The old Start in a merge patch's
             // document represents the position before that move.
-            MediaTime originalStart = _originalFollowerStarts?.GetValueOrDefault(element, element.Start.Value) ?? element.Start.Value;
+            MediaTime originalStart = _originalFollowerStarts?.GetValueOrDefault(element, element.Start.Value)
+                ?? element.Start.Value;
             if (IsUnchangedDocumentTime(payload[nameof(Element.Start)], originalStart))
             {
                 payload.Remove(nameof(Element.Start));
             }
 
-            if (payload.TryGetPropertyValue(nameof(Element.Length), out JsonNode? lengthNode)
-                && IsUnchangedDocumentTime(lengthNode, MediaTimeJsonConverter.LengthToWrite(originalStart, element.Length.Value)))
+            if (
+                payload.TryGetPropertyValue(nameof(Element.Length), out JsonNode? lengthNode)
+                && IsUnchangedDocumentTime(
+                    lengthNode,
+                    MediaTimeJsonConverter.LengthToWrite(originalStart, element.Length.Value)
+                )
+            )
             {
                 payload.Remove(nameof(Element.Length));
             }
@@ -467,16 +517,22 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         NormalizeRegisteredPropertyValues(element, payload);
 
         // A changed transition of the same type and Id is applied in place after the populate, which finds it unchanged.
-        List<(CoreObject Value, JsonObject Desired)> changedTransitions = isNew ? [] : TakeChangedTransitions(element, payload);
+        List<(CoreObject Value, JsonObject Desired)> changedTransitions = isNew
+            ? []
+            : TakeChangedTransitions(element, payload);
 
         // A start the edit names with a new anchor or offset is where the Element goes. It is set after them, so it is
         // measured from the new anchor instead of being moved again when the anchor changes.
         JsonNode? startAfterFollow = null;
-        if (!isNew
-            && (payload.ContainsKey(nameof(Element.FollowMarker))
+        if (
+            !isNew
+            && (
+                payload.ContainsKey(nameof(Element.FollowMarker))
                 || payload.ContainsKey(nameof(Element.FollowBeat))
-                || payload.ContainsKey(nameof(Element.FollowOffset)))
-            && payload.TryGetPropertyValue(nameof(Element.Start), out startAfterFollow))
+                || payload.ContainsKey(nameof(Element.FollowOffset))
+            )
+            && payload.TryGetPropertyValue(nameof(Element.Start), out startAfterFollow)
+        )
         {
             payload.Remove(nameof(Element.Start));
         }
@@ -499,7 +555,13 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
         if (desired.TryGetPropertyValue(nameof(Element.Objects), out JsonNode? objectsNode))
         {
-            ApplyIdentityList(element.Objects, typeof(EngineObject), "Objects", RequireArrayMember(objectsNode, "Objects"), element);
+            ApplyIdentityList(
+                element.Objects,
+                typeof(EngineObject),
+                "Objects",
+                RequireArrayMember(objectsNode, "Objects"),
+                element
+            );
         }
         else
         {
@@ -526,12 +588,14 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         var transitions = new List<(CoreObject, JsonObject)>();
         foreach (IProperty<ClipTransition?> property in new[] { element.EnterTransition, element.ExitTransition })
         {
-            if (property.Value is { } transition and not IFallback
+            if (
+                property.Value is { } transition and not IFallback
                 && payload[property.Name] is JsonObject json
                 && CoreSerializer.ResolveActualType(json, property.ValueType) == transition.GetType()
                 && IdentityMatches(transition, json)
                 && SerializeCurrent(transition) is var held
-                && !JsonNode.DeepEquals(held, json))
+                && !JsonNode.DeepEquals(held, json)
+            )
             {
                 payload[property.Name] = held;
                 transitions.Add((transition, json));
@@ -583,19 +647,29 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         {
             // Merge patches clear nullable properties by removing their key, so absent or null keys
             // reset a scene pin or property target back to null.
-            if (marker is SceneMarker sceneMarker
-                && (!desired.TryGetPropertyValue(nameof(SceneMarker.Position), out JsonNode? posNode) || posNode is null))
+            if (
+                marker is SceneMarker sceneMarker
+                && (
+                    !desired.TryGetPropertyValue(nameof(SceneMarker.Position), out JsonNode? posNode) || posNode is null
+                )
+            )
             {
                 sceneMarker.Position.Value = null;
             }
             else if (marker is ElementMarker elementMarker)
             {
-                if (!desired.TryGetPropertyValue(nameof(ElementMarker.ObjectId), out JsonNode? objIdNode) || objIdNode is null)
+                if (
+                    !desired.TryGetPropertyValue(nameof(ElementMarker.ObjectId), out JsonNode? objIdNode)
+                    || objIdNode is null
+                )
                 {
                     elementMarker.ObjectId.Value = null;
                 }
 
-                if (!desired.TryGetPropertyValue(nameof(ElementMarker.PropertyName), out JsonNode? propNameNode) || propNameNode is null)
+                if (
+                    !desired.TryGetPropertyValue(nameof(ElementMarker.PropertyName), out JsonNode? propNameNode)
+                    || propNameNode is null
+                )
                 {
                     elementMarker.PropertyName.Value = null;
                 }
@@ -611,7 +685,10 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         bool shouldRegenerateModelChildren = false;
         if (target is Model3D modelBeforePopulate)
         {
-            bool hasChildrenProperty = desired.TryGetPropertyValue(nameof(Group3D.Children), out JsonNode? desiredChildrenNode);
+            bool hasChildrenProperty = desired.TryGetPropertyValue(
+                nameof(Group3D.Children),
+                out JsonNode? desiredChildrenNode
+            );
             if (!hasChildrenProperty)
             {
                 shouldRegenerateModelChildren = true;
@@ -625,7 +702,10 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 else
                 {
                     JsonObject currentModelJson = SerializeCurrent(modelBeforePopulate);
-                    shouldRegenerateModelChildren = JsonNode.DeepEquals(currentModelJson[nameof(Group3D.Children)], desiredChildrenArray);
+                    shouldRegenerateModelChildren = JsonNode.DeepEquals(
+                        currentModelJson[nameof(Group3D.Children)],
+                        desiredChildrenArray
+                    );
                 }
             }
         }
@@ -663,7 +743,11 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         }
 
         // A list saved as a base field, like GraphNode.Items, stays in the payload: its owner reads it, as a node its ports by name.
-        foreach (IListProperty listProperty in target.Properties.OfType<IListProperty>().Where(list => !target.IsBaseField(list)))
+        foreach (
+            IListProperty listProperty in target
+                .Properties.OfType<IListProperty>()
+                .Where(list => !target.IsBaseField(list))
+        )
         {
             payload.Remove(listProperty.Name);
         }
@@ -718,19 +802,37 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             using (ThreadLocalSerializationContext.Enter(scope))
             {
                 if (desired.TryGetPropertyValue(nameof(GraphModel.Nodes), out JsonNode? nodes))
-                    ApplyIdentityList(graph.Nodes, typeof(GraphNode), graph.Nodes.Name, RequireArrayMember(nodes, graph.Nodes.Name), graph);
+                    ApplyIdentityList(
+                        graph.Nodes,
+                        typeof(GraphNode),
+                        graph.Nodes.Name,
+                        RequireArrayMember(nodes, graph.Nodes.Name),
+                        graph
+                    );
                 if (desired.TryGetPropertyValue(nameof(GraphModel.AllConnections), out JsonNode? connections))
-                    ApplyIdentityList(graph.AllConnections, typeof(Connection), graph.AllConnections.Name,
-                        RequireArrayMember(connections, graph.AllConnections.Name), graph);
+                    ApplyIdentityList(
+                        graph.AllConnections,
+                        typeof(Connection),
+                        graph.AllConnections.Name,
+                        RequireArrayMember(connections, graph.AllConnections.Name),
+                        graph
+                    );
 
                 var members = new JsonSerializationContext(typeof(NodeMember), scope);
-                foreach (NodeMember port in graph.Nodes.SelectMany(node => node.EnumerateMembers()).OfType<NodeMember>())
+                foreach (
+                    NodeMember port in graph.Nodes.SelectMany(node => node.EnumerateMembers()).OfType<NodeMember>()
+                )
                     members.AfterDeserialized(port);
                 scope.AfterDeserialized(graph);
             }
         }
 
-        ApplyListProperties(target, desired, isNew, skipProperty: regeneratedModelChildren ? nameof(Group3D.Children) : null);
+        ApplyListProperties(
+            target,
+            desired,
+            isNew,
+            skipProperty: regeneratedModelChildren ? nameof(Group3D.Children) : null
+        );
         ApplyAnimations(target, desired);
         ApplyExpressions(target, desired);
     }
@@ -740,7 +842,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     // by a new, equal object each time. A changed value of the same type and Id is taken out to apply in place and keep
     // unknown members.
     private List<(CoreObject Value, JsonObject Desired)> TakeChangedValuesOfTheSameObject(
-        CoreObject target, JsonObject payload)
+        CoreObject target,
+        JsonObject payload
+    )
     {
         var values = new List<(CoreObject, JsonObject)>();
         JsonObject? current = null;
@@ -763,11 +867,12 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
                     break;
                 // A member its type reads itself may be set even when left out of the payload, so the populate reads it.
-                case JsonObject json when held is CoreObject value
-                                          && value is not (IFallback or IEnumerable)
-                                          && CoreSerializer.ResolveActualType(json, property.ValueType) == value.GetType()
-                                          && IdentityMatches(value, json)
-                                          && !JsonNode.DeepEquals(SerializeCurrent(value), json):
+                case JsonObject json
+                    when held is CoreObject value
+                        && value is not (IFallback or IEnumerable)
+                        && CoreSerializer.ResolveActualType(json, property.ValueType) == value.GetType()
+                        && IdentityMatches(value, json)
+                        && !JsonNode.DeepEquals(SerializeCurrent(value), json):
                     payload.Remove(property.Name);
                     values.Add((value, json));
                     break;
@@ -783,9 +888,11 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         // rollback, and the list is applied entry by entry, so a late rejection would leave the entries before it applied.
         foreach (IProperty field in SavedBaseFields(target))
         {
-            if (field is IListProperty
+            if (
+                field is IListProperty
                 && !excluded.Contains(field.Name)
-                && desired.TryGetPropertyValue(field.Name, out JsonNode? listNode))
+                && desired.TryGetPropertyValue(field.Name, out JsonNode? listNode)
+            )
             {
                 JsonArray entries = RequireArrayMember(listNode, field.Name);
                 for (int index = 0; index < entries.Count; index++)
@@ -793,11 +900,14 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                     if (entries[index] is not JsonObject)
                     {
                         string entryPath = CreateIdentityListItemPath(field.Name, index);
-                        throw new ReconcileException(new ToolError(
-                            ErrorCode.ValidationRejected,
-                            $"List entry at '{entryPath}' is not an object.",
-                            entryPath,
-                            $"Each {field.Name} member must be a JSON object; remove null/primitive entries."));
+                        throw new ReconcileException(
+                            new ToolError(
+                                ErrorCode.ValidationRejected,
+                                $"List entry at '{entryPath}' is not an object.",
+                                entryPath,
+                                $"Each {field.Name} member must be a JSON object; remove null/primitive entries."
+                            )
+                        );
                     }
                 }
             }
@@ -814,7 +924,13 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             // that item in place, and a value it leaves out keeps what it was.
             if (field is IListProperty listField)
             {
-                ApplyIdentityList(listField, listField.ElementType, field.Name, RequireArrayMember(fieldNode, field.Name), target);
+                ApplyIdentityList(
+                    listField,
+                    listField.ElementType,
+                    field.Name,
+                    RequireArrayMember(fieldNode, field.Name),
+                    target
+                );
                 continue;
             }
 
@@ -846,8 +962,8 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     }
 
     // The base fields saved with target.
-    private static IEnumerable<IProperty> SavedBaseFields(CoreObject target)
-        => target.Properties.Where(property => target.IsBaseField(property) && CoreObject.IsAutoSerialized(property));
+    private static IEnumerable<IProperty> SavedBaseFields(CoreObject target) =>
+        target.Properties.Where(property => target.IsBaseField(property) && CoreObject.IsAutoSerialized(property));
 
     private static void NormalizePropertyValue(JsonObject payload, string propertyName, Type valueType)
     {
@@ -867,24 +983,28 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             {
                 BaseUri = ResolveBaseUri(target) ?? _documentBaseUri,
                 Mode = CoreSerializationMode.EmbedReferencedObjects,
-                KeepUnknownMembers = false
-            });
+                KeepUnknownMembers = false,
+            }
+        );
     }
 
     private static void ClearAbsentRegisteredObjectProperties(
         CoreObject target,
         JsonObject desired,
-        JsonObject serializedPayload)
+        JsonObject serializedPayload
+    )
     {
         // Lists (e.g. Element.Objects, KeyFrames) are cleared by their specialized handlers, never by nulling, and an
         // unsaved field never appears in a document, so its absence carries no intent.
         foreach (IProperty field in SavedBaseFields(target))
         {
-            if (field.ValueType.IsValueType
+            if (
+                field.ValueType.IsValueType
                 || field.ValueType == typeof(string)
                 || typeof(ICoreList).IsAssignableFrom(field.ValueType)
                 || desired.ContainsKey(field.Name)
-                || serializedPayload.ContainsKey(field.Name))
+                || serializedPayload.ContainsKey(field.Name)
+            )
             {
                 continue;
             }
@@ -899,16 +1019,19 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     private static void ResetAbsentObjectProperties(
         EngineObject target,
         JsonObject desired,
-        JsonObject serializedPayload)
+        JsonObject serializedPayload
+    )
     {
         foreach (IProperty property in target.Properties.Where(property => !target.IsBaseField(property)))
         {
-            if (property is IListProperty
+            if (
+                property is IListProperty
                 || !target.SavesProperty(property)
                 || property.ValueType.IsValueType
                 || property.ValueType == typeof(string)
                 || desired.ContainsKey(property.Name)
-                || serializedPayload.ContainsKey(property.Name))
+                || serializedPayload.ContainsKey(property.Name)
+            )
             {
                 continue;
             }
@@ -948,9 +1071,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         var normalizedArray = new JsonArray();
         foreach (JsonNode? item in array)
         {
-            normalizedArray.Add(item is JsonObject child
-                ? NormalizeCoreSerializableJson(child, elementBaseType)
-                : item?.DeepClone());
+            normalizedArray.Add(
+                item is JsonObject child ? NormalizeCoreSerializableJson(child, elementBaseType) : item?.DeepClone()
+            );
         }
 
         obj[propertyName] = normalizedArray;
@@ -966,7 +1089,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         // Assign a URI value only. This runs inside the validation sandbox (a dry-run) and before the
         // apply-time rehome, so it must not touch the filesystem; the directory is created at Save.
         string sceneDirectory = Path.GetDirectoryName(scene.Uri.LocalPath)
-                                ?? throw new InvalidOperationException("Scene Uri must have a directory.");
+            ?? throw new InvalidOperationException("Scene Uri must have a directory.");
 
         string path = Path.Combine(sceneDirectory, $"{element.Id.Value:N}.{EditorConstants.ElementFileExtension}");
         for (int index = 1; File.Exists(path) || scene.Children.Any(item => item.Uri?.LocalPath == path); index++)
@@ -981,9 +1104,14 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     // AssignNewElementUri, it reads nothing from the filesystem.
     private static bool TryKeepIncomingElementUri(Scene scene, Element element, Uri? incoming)
     {
-        if (incoming is not { IsFile: true }
-            || !incoming.LocalPath.EndsWith($".{EditorConstants.ElementFileExtension}", StringComparison.OrdinalIgnoreCase)
-            || scene.Children.Any(item => item.Uri?.LocalPath == incoming.LocalPath))
+        if (
+            incoming is not { IsFile: true }
+            || !incoming.LocalPath.EndsWith(
+                $".{EditorConstants.ElementFileExtension}",
+                StringComparison.OrdinalIgnoreCase
+            )
+            || scene.Children.Any(item => item.Uri?.LocalPath == incoming.LocalPath)
+        )
         {
             return false;
         }
@@ -1000,7 +1128,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     private static bool TypeMatches(CoreObject current, JsonObject desired)
     {
         return !desired.TryGetPropertyValue("$type", out JsonNode? typeNode)
-               || typeNode?.GetValue<string>() == IdentityHelper.WriteDiscriminator(current.GetType());
+            || typeNode?.GetValue<string>() == IdentityHelper.WriteDiscriminator(current.GetType());
     }
 
     // Applies an object created for the document. It is populated before it is inserted, so it cannot reach the
@@ -1021,8 +1149,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
     private static Uri? ResolveIncomingBaseUri(Uri? parentBaseUri, JsonObject itemJson)
     {
-        return itemJson["Uri"] is JsonValue value
-               && value.TryGetValue(out string? relative)
+        return itemJson["Uri"] is JsonValue value && value.TryGetValue(out string? relative)
             ? UriHelper.ResolvePersistedReference(relative, parentBaseUri)
             : null;
     }
@@ -1042,7 +1169,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             BaseUri = baseUri,
             Mode = CoreSerializationMode.Read | CoreSerializationMode.EmbedReferencedObjects,
             PreserveUnchangedValues = true,
-            KeepUnknownMembers = false
+            KeepUnknownMembers = false,
         };
     }
 
@@ -1055,9 +1182,11 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             return own;
         }
 
-        for (IHierarchical? parent = (target as IHierarchical)?.HierarchicalParent;
-             parent is not null;
-             parent = parent.HierarchicalParent)
+        for (
+            IHierarchical? parent = (target as IHierarchical)?.HierarchicalParent;
+            parent is not null;
+            parent = parent.HierarchicalParent
+        )
         {
             if (parent is CoreObject { Uri: not null } owner)
             {

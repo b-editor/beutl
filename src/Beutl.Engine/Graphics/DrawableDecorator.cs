@@ -63,9 +63,7 @@ public sealed partial class DrawableDecorator : Drawable, IFlowInputOperator, IN
             }
         }
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
 
         protected override Size MeasureCore(Size availableSize)
         {

@@ -57,7 +57,8 @@ public sealed class KeyingDegenerateBoundaryTests
                 effect,
                 key,
                 ellipse,
-                $"ChromaKey rgb({key.R},{key.G},{key.B}) Boundary={boundary:R} Ellipse={ellipse}");
+                $"ChromaKey rgb({key.R},{key.G},{key.B}) Boundary={boundary:R} Ellipse={ellipse}"
+            );
         });
     }
 
@@ -92,7 +93,8 @@ public sealed class KeyingDegenerateBoundaryTests
                 effect,
                 fill,
                 ellipse,
-                $"ChromaKey rgb({key.R},{key.G},{key.B}) over rgb({fill.R},{fill.G},{fill.B}) Ellipse={ellipse}");
+                $"ChromaKey rgb({key.R},{key.G},{key.B}) over rgb({fill.R},{fill.G},{fill.B}) Ellipse={ellipse}"
+            );
         });
     }
 
@@ -115,7 +117,8 @@ public sealed class KeyingDegenerateBoundaryTests
             Assert.That(
                 RenderMaximumAlpha(effect, Color.FromRgb(0, 0, (byte)level), ellipse: false),
                 Is.GreaterThan(0.99f),
-                $"ChromaKey Lime over a pure blue at sRGB {level}: blue is not green at any brightness.");
+                $"ChromaKey Lime over a pure blue at sRGB {level}: blue is not green at any brightness."
+            );
         });
     }
 
@@ -153,7 +156,8 @@ public sealed class KeyingDegenerateBoundaryTests
         Assert.That(
             RenderMaximumAlpha(key, fill, ellipse),
             Is.Zero,
-            $"{label}: keying a solid fill against its own colour must remove every pixel.");
+            $"{label}: keying a solid fill against its own colour must remove every pixel."
+        );
     }
 
     private static void AssertSurvives(FilterEffect key, Color fill, bool ellipse, string label)
@@ -161,14 +165,14 @@ public sealed class KeyingDegenerateBoundaryTests
         Assert.That(
             RenderMaximumAlpha(key, fill, ellipse),
             Is.GreaterThan(0.5f),
-            $"{label}: a tolerance that swallowed an unrelated key colour would make the effect useless.");
+            $"{label}: a tolerance that swallowed an unrelated key colour would make the effect useless."
+        );
     }
 
     private static float RenderMaximumAlpha(FilterEffect key, Color fill, bool ellipse)
     {
         using Drawable.Resource resource = CreateFlatShape(fill, ellipse, key);
-        using Bitmap rendered = GoldenImageHarness.RenderAtScale(
-            resource, s_frame, 1f, clearColor: Colors.Transparent);
+        using Bitmap rendered = GoldenImageHarness.RenderAtScale(resource, s_frame, 1f, clearColor: Colors.Transparent);
 
         return MaximumAlpha(rendered);
     }

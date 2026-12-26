@@ -21,13 +21,9 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
     public PenEditorViewModel(IPropertyAdapter<Pen?> property)
         : base(property)
     {
-        Value = property.GetObservable()
-            .ToReadOnlyReactiveProperty()
-            .DisposeWith(Disposables);
+        Value = property.GetObservable().ToReadOnlyReactiveProperty().DisposeWith(Disposables);
 
-        CanCopy = Value.Select(v => v is Pen)
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(Disposables);
+        CanCopy = Value.Select(v => v is Pen).ToReadOnlyReactivePropertySlim().DisposeWith(Disposables);
 
         // Build MajorProperties on first expansion and MinorProperties when minor section expands.
         IsExpanded
@@ -56,7 +52,10 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
             Span<IPropertyAdapter> span = props.AddSpan(5);
             span[0] = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)pen.Thickness, pen);
             span[1] = new SimplePropertyAdapter<StrokeJoin>((SimpleProperty<StrokeJoin>)pen.StrokeJoin, pen);
-            span[2] = new SimplePropertyAdapter<StrokeAlignment>((SimpleProperty<StrokeAlignment>)pen.StrokeAlignment, pen);
+            span[2] = new SimplePropertyAdapter<StrokeAlignment>(
+                (SimpleProperty<StrokeAlignment>)pen.StrokeAlignment,
+                pen
+            );
             span[3] = new SimplePropertyAdapter<StrokeOrder>((SimpleProperty<StrokeOrder>)pen.StrokeOrder, pen);
             span[4] = new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)pen.Brush, pen);
             // Two fields share a row, and the thickness and the color are what is set most.
@@ -87,7 +86,11 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
             span[7] = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)pen.Offset, pen);
 
             CoreObjectPropertyEditorBuilder.CreateContexts(
-                props, extensionProvider, MinorProperties.Add, PropertiesEditorViewModel.SurfaceOf(this));
+                props,
+                extensionProvider,
+                MinorProperties.Add,
+                PropertiesEditorViewModel.SurfaceOf(this)
+            );
         }
 
         AcceptMinorChildren();
@@ -101,7 +104,8 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
 
     private void AcceptMajorChildren()
     {
-        if (MajorProperties.Count == 0) return;
+        if (MajorProperties.Count == 0)
+            return;
         var visitor = new ChildVisitor(this);
         foreach (IPropertyEditorContext item in MajorProperties)
         {
@@ -111,7 +115,8 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
 
     private void AcceptMinorChildren()
     {
-        if (MinorProperties.Count == 0) return;
+        if (MinorProperties.Count == 0)
+            return;
         var visitor = new ChildVisitor(this);
         foreach (IPropertyEditorContext item in MinorProperties)
         {
@@ -126,28 +131,37 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
     public ReadOnlyReactiveProperty<Pen?> Value { get; }
 
     // How thick the stroke is at the playhead, for the field that stands for it; null without a stroke. Made for the first field.
-    internal IReadOnlyReactiveProperty<string?> ThicknessText => _thicknessText ??= Value
-        .Select(pen => pen is null
-            ? Observable.Return<string?>(null)
-            : Observable.FromEventPattern(h => pen.Edited += h, h => pen.Edited -= h)
-                .Select(_ => 0)
-                .StartWith(0)
-                .CombineLatest(CurrentTime, string? (_, time) => pen.Thickness.Evaluate(new EvaluationContext(time))
-                    .ToString("0.##", CultureInfo.InvariantCulture)))
-        .Switch()
-        .ToReadOnlyReactivePropertySlim()
-        .DisposeWith(Disposables);
+    internal IReadOnlyReactiveProperty<string?> ThicknessText =>
+        _thicknessText ??= Value
+            .Select(pen =>
+                pen is null
+                    ? Observable.Return<string?>(null)
+                    : Observable
+                        .FromEventPattern(h => pen.Edited += h, h => pen.Edited -= h)
+                        .Select(_ => 0)
+                        .StartWith(0)
+                        .CombineLatest(CurrentTime, string? (_, time) =>
+                            pen
+                                .Thickness.Evaluate(new EvaluationContext(time))
+                                .ToString("0.##", CultureInfo.InvariantCulture)
+                        )
+            )
+            .Switch()
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(Disposables);
 
     // The stroke's brush as the field shows it.
     internal IReadOnlyReactiveProperty<Avalonia.Media.Brush?> SwatchBrush
     {
         get
         {
-            if (_swatchBrush is not null) return _swatchBrush;
+            if (_swatchBrush is not null)
+                return _swatchBrush;
 
             _swatchBrush = new ReactivePropertySlim<Avalonia.Media.Brush?>().DisposeWith(Disposables);
             var shown = new SerialDisposable().DisposeWith(Disposables);
-            Value.Select(pen => pen?.Brush.GetObservable() ?? Observable.Return<Brush?>(null))
+            Value
+                .Select(pen => pen?.Brush.GetObservable() ?? Observable.Return<Brush?>(null))
                 .Switch()
                 .Subscribe(brush =>
                 {
@@ -175,7 +189,8 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
 
     public override void Reset()
     {
-        if (HasExpression.Value) return;
+        if (HasExpression.Value)
+            return;
         if (GetDefaultValue() is { } defaultValue)
         {
             SetValue(Value.Value, (Pen?)defaultValue);
@@ -189,7 +204,8 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
 
     private void SetValue(Pen? oldValue, Pen? newValue, string? commandName)
     {
-        if (!CanReplace(oldValue, newValue)) return;
+        if (!CanReplace(oldValue, newValue))
+            return;
         if (!EqualityComparer<Pen>.Default.Equals(oldValue, newValue))
         {
             PropertyAdapter.SetValue(newValue);
@@ -204,8 +220,10 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
 
     public bool ApplyTemplate(ObjectTemplateItem template)
     {
-        if (!CanReplace(Value.Value)) return false;
-        if (template.CreateInstance() is not Pen instance || !CanReplace(Value.Value, instance)) return false;
+        if (!CanReplace(Value.Value))
+            return false;
+        if (template.CreateInstance() is not Pen instance || !CanReplace(Value.Value, instance))
+            return false;
         IsExpanded.Value = true;
 
         SetValue(Value.Value, instance, CommandNames.ApplyTemplate);
@@ -214,9 +232,10 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
 
     public bool TryPasteJson(string json)
     {
-        if (!CanReplace(Value.Value)) return false;
-        if (!CoreObjectClipboard.TryDeserializeJson<Pen>(json, out var pasted)
-            || !CanReplace(Value.Value, pasted)) return false;
+        if (!CanReplace(Value.Value))
+            return false;
+        if (!CoreObjectClipboard.TryDeserializeJson<Pen>(json, out var pasted) || !CanReplace(Value.Value, pasted))
+            return false;
 
         IsExpanded.Value = true;
 
@@ -237,13 +256,17 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
     public override void ReadFromJson(JsonObject json)
     {
         base.ReadFromJson(json);
-        if (json.TryGetPropertyValue(nameof(IsExpanded), out JsonNode? isExpandedNode)
-            && isExpandedNode is JsonValue isExpanded)
+        if (
+            json.TryGetPropertyValue(nameof(IsExpanded), out JsonNode? isExpandedNode)
+            && isExpandedNode is JsonValue isExpanded
+        )
         {
             IsExpanded.Value = (bool)isExpanded;
         }
-        if (json.TryGetPropertyValue(nameof(IsMinorExpanded), out JsonNode? isMinorExpandedNode)
-            && isMinorExpandedNode is JsonValue isMinorExpanded)
+        if (
+            json.TryGetPropertyValue(nameof(IsMinorExpanded), out JsonNode? isMinorExpandedNode)
+            && isMinorExpandedNode is JsonValue isMinorExpanded
+        )
         {
             IsMinorExpanded.Value = (bool)isMinorExpanded;
         }

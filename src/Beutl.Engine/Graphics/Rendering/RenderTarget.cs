@@ -21,17 +21,23 @@ public partial class RenderTarget : IDisposable
     private readonly Dispatcher? _dispatcher;
     private bool _hasTransparentContents;
 
-    private RenderTarget(SKSurfaceCounter<SKSurface> surface, int width, int height,
+    private RenderTarget(
+        SKSurfaceCounter<SKSurface> surface,
+        int width,
+        int height,
         SKSurfaceCounter<ITexture2D>? texture = null,
-        RenderTargetPixelFormat? knownPixelFormat = null)
-        : this(surface, width, height, texture, knownPixelFormat, Dispatcher.Current)
-    {
-    }
+        RenderTargetPixelFormat? knownPixelFormat = null
+    )
+        : this(surface, width, height, texture, knownPixelFormat, Dispatcher.Current) { }
 
-    private RenderTarget(SKSurfaceCounter<SKSurface> surface, int width, int height,
+    private RenderTarget(
+        SKSurfaceCounter<SKSurface> surface,
+        int width,
+        int height,
         SKSurfaceCounter<ITexture2D>? texture,
         RenderTargetPixelFormat? knownPixelFormat,
-        Dispatcher? dispatcher)
+        Dispatcher? dispatcher
+    )
     {
         _surface = surface;
         Width = width;
@@ -47,9 +53,7 @@ public partial class RenderTarget : IDisposable
     /// subclass overrides it.
     /// </summary>
     protected RenderTarget(SKSurface surface, int width, int height)
-        : this(new SKSurfaceCounter<SKSurface>(surface), width, height)
-    {
-    }
+        : this(new SKSurfaceCounter<SKSurface>(surface), width, height) { }
 
     ~RenderTarget()
     {
@@ -114,8 +118,8 @@ public partial class RenderTarget : IDisposable
     /// or <see langword="null"/> when it would raster that target on the CPU instead.
     /// </summary>
     /// <param name="sharedContext">The shared context that applies where one is reached at all.</param>
-    internal static IGraphicsContext? ResolveCreationContext(IGraphicsContext? sharedContext)
-        => CreateAttachesToGraphicsContext ? sharedContext : null;
+    internal static IGraphicsContext? ResolveCreationContext(IGraphicsContext? sharedContext) =>
+        CreateAttachesToGraphicsContext ? sharedContext : null;
 
     /// <summary>
     /// The context <see cref="Create"/> would attach a new target to, building one where none is installed
@@ -127,8 +131,8 @@ public partial class RenderTarget : IDisposable
     /// ceiling while the allocation right behind it builds a device that may attach less. This asks the same
     /// question <see cref="Create"/> does, so the two cannot answer differently.
     /// </remarks>
-    internal static IGraphicsContext? ResolveCreationContextForAllocation()
-        => CreateAttachesToGraphicsContext ? s_allocationContext() : null;
+    internal static IGraphicsContext? ResolveCreationContextForAllocation() =>
+        CreateAttachesToGraphicsContext ? s_allocationContext() : null;
 
     /// <summary>Installs <paramref name="replacement"/> as the context creator, reporting what it replaced.</summary>
     /// <remarks>
@@ -178,14 +182,25 @@ public partial class RenderTarget : IDisposable
                 // BufferBudgetScope.Allocation, which would resolve a second one that may answer differently.
                 var deviceSize = new PixelSize(width, height);
                 if (!BufferDimensionBudget.ForDevice(context).Fits(deviceSize))
-                    return Refuse(width, height, new InvalidOperationException("The device cannot attach a target this large."));
+                    return Refuse(
+                        width,
+                        height,
+                        new InvalidOperationException("The device cannot attach a target this large.")
+                    );
 
                 surface = CreateSharedSurface(context, width, height, out sharedTexture);
             }
             else
             {
-                surface = SKSurface.Create(new SKImageInfo(
-                    width, height, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear()));
+                surface = SKSurface.Create(
+                    new SKImageInfo(
+                        width,
+                        height,
+                        SKColorType.RgbaF16,
+                        SKAlphaType.Premul,
+                        SKColorSpace.CreateSrgbLinear()
+                    )
+                );
             }
 
             if (surface == null)
@@ -193,12 +208,14 @@ public partial class RenderTarget : IDisposable
 
             // Skia refcounts the surface itself and only borrows the image behind it, so the
             // backend texture is the one resource that can outlive its last managed reference.
-            var textureRef = sharedTexture != null
-                ? new SKSurfaceCounter<ITexture2D>(
-                    sharedTexture,
-                    deferRelease: true,
-                    approximateBytes: (long)width * height * 8)
-                : null;
+            var textureRef =
+                sharedTexture != null
+                    ? new SKSurfaceCounter<ITexture2D>(
+                        sharedTexture,
+                        deferRelease: true,
+                        approximateBytes: (long)width * height * 8
+                    )
+                    : null;
 
             var result = new RenderTarget(
                 new SKSurfaceCounter<SKSurface>(surface),
@@ -207,7 +224,8 @@ public partial class RenderTarget : IDisposable
                 textureRef,
                 context is null or VulkanContext or CompositeContext
                     ? RenderTargetPixelFormat.LinearPremultipliedRgba16Float
-                    : null);
+                    : null
+            );
             try
             {
                 if (!result.HasTransparentContents)
@@ -239,11 +257,11 @@ public partial class RenderTarget : IDisposable
         return null;
     }
 
-    internal static RenderTarget? CreateUnpooled(PixelSize deviceSize, RenderTargetLeaseSession? session)
-        => session is null ? Create(deviceSize.Width, deviceSize.Height) : session.TryCreateUnpooled(deviceSize);
+    internal static RenderTarget? CreateUnpooled(PixelSize deviceSize, RenderTargetLeaseSession? session) =>
+        session is null ? Create(deviceSize.Width, deviceSize.Height) : session.TryCreateUnpooled(deviceSize);
 
-    internal void TrackLiveBytes(RenderTargetLeaseSession session, long byteSize)
-        => _surface.TrackLiveBytes(session, byteSize);
+    internal void TrackLiveBytes(RenderTargetLeaseSession session, long byteSize) =>
+        _surface.TrackLiveBytes(session, byteSize);
 
     // Why the last Create of this size on this thread returned null, if it did; taking it clears it.
     internal static Exception? TakeRefusalReason(PixelSize size)
@@ -268,7 +286,8 @@ public partial class RenderTarget : IDisposable
         IGraphicsContext context,
         int width,
         int height,
-        out ITexture2D? texture)
+        out ITexture2D? texture
+    )
     {
         ITexture2D createdTexture = context.CreateTexture2D(width, height, TextureFormat.RGBA16Float);
         texture = createdTexture;
@@ -346,7 +365,8 @@ public partial class RenderTarget : IDisposable
             Height,
             BitmapColorType.Alpha8,
             BitmapAlphaType.Premul,
-            BitmapColorSpace.LinearSrgb);
+            BitmapColorSpace.LinearSrgb
+        );
         return ReadInto(result);
     }
 
@@ -382,7 +402,13 @@ public partial class RenderTarget : IDisposable
         new(Width, Height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
 
     private Bitmap CreateUninitializedSnapshotBitmap() =>
-        Bitmap.CreateUninitialized(Width, Height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        Bitmap.CreateUninitialized(
+            Width,
+            Height,
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
 
     /// <summary>
     /// Reads the current surface into an existing <paramref name="destination"/> bitmap so
@@ -398,18 +424,22 @@ public partial class RenderTarget : IDisposable
         {
             throw new ArgumentException(
                 $"Destination bitmap size ({destination.Width}x{destination.Height}) must match the render target size ({Width}x{Height}).",
-                nameof(destination));
+                nameof(destination)
+            );
         }
 
         // Keep the reusable full-color snapshot contract exact even though Skia can convert during
         // ReadPixels; alpha-only callers use SnapshotAlpha instead.
-        if (destination.ColorType != BitmapColorType.RgbaF16
+        if (
+            destination.ColorType != BitmapColorType.RgbaF16
             || destination.AlphaType != BitmapAlphaType.Premul
-            || !destination.ColorSpace.Equals(BitmapColorSpace.LinearSrgb))
+            || !destination.ColorSpace.Equals(BitmapColorSpace.LinearSrgb)
+        )
         {
             throw new ArgumentException(
                 "Destination bitmap must be RgbaF16/Premul/LinearSrgb to match the render target surface format.",
-                nameof(destination));
+                nameof(destination)
+            );
         }
 
         PrepareForSampling(RenderTargetSamplingIntent.CpuReadback);
@@ -432,21 +462,26 @@ public partial class RenderTarget : IDisposable
     /// returns. Nothing checks the thread a target no dispatcher owns is used on, so as with <see cref="Snapshot()"/>
     /// the caller has to be on the thread that owns its context.
     /// </remarks>
-    public Task<Bitmap> SnapshotAsync()
-        => SnapshotAsync(drainReclaimOnCompletion: false);
+    public Task<Bitmap> SnapshotAsync() => SnapshotAsync(drainReclaimOnCompletion: false);
 
     internal Task<Bitmap> SnapshotAsync(bool drainReclaimOnCompletion)
     {
         VerifyAccess();
         PrepareForSampling(RenderTargetSamplingIntent.AsyncCpuReadback);
-        return ReadSurfaceAsync(_surface.Value!, CreateUninitializedSnapshotBitmap(), _dispatcher, drainReclaimOnCompletion);
+        return ReadSurfaceAsync(
+            _surface.Value!,
+            CreateUninitializedSnapshotBitmap(),
+            _dispatcher,
+            drainReclaimOnCompletion
+        );
     }
 
     internal static Task<Bitmap> ReadSurfaceAsync(
         SKSurface surface,
         Bitmap destination,
         Dispatcher? dispatcher,
-        bool drainReclaimOnCompletion = false)
+        bool drainReclaimOnCompletion = false
+    )
     {
         var readback = new SurfaceReadback(destination);
         try
@@ -454,7 +489,8 @@ public partial class RenderTarget : IDisposable
             surface.RequestReadPixels(
                 readback.Info,
                 new SKRectI(0, 0, destination.Width, destination.Height),
-                readback.Complete);
+                readback.Complete
+            );
             if (readback.Completion.IsCompleted)
                 return readback.Completion;
 
@@ -463,17 +499,19 @@ public partial class RenderTarget : IDisposable
                 // Complete any previously submitted async readbacks that have already finished on the GPU
                 // before queuing the next submit, avoiding unnecessary timer polling latency during streams.
                 context.CheckAsyncWorkCompletion();
-                if (drainReclaimOnCompletion && ReferenceEquals(context, GraphicsContextFactory.SharedContext?.SkiaContext))
+                if (
+                    drainReclaimOnCompletion
+                    && ReferenceEquals(context, GraphicsContextFactory.SharedContext?.SkiaContext)
+                )
                 {
                     readback.SetReclaimWatermark(GpuResourceReclaimQueue.CaptureWatermark());
                 }
 
                 // The read joined the work recorded for this surface; submitting starts the GPU on it.
                 context.Submit(synchronous: false);
-                readback.PollUntilComplete(
-                    dispatcher,
-                    context.CheckAsyncWorkCompletion,
-                    () => context.Handle == IntPtr.Zero);
+                readback.PollUntilComplete(dispatcher, context.CheckAsyncWorkCompletion, () =>
+                    context.Handle == IntPtr.Zero
+                );
             }
             else
             {
@@ -504,7 +542,8 @@ public partial class RenderTarget : IDisposable
             // Readback failed; the destination still holds stale pixels. Throw rather than
             // silently compositing them.
             throw new InvalidOperationException(
-                "Failed to read the render target surface into the destination bitmap.");
+                "Failed to read the render target surface into the destination bitmap."
+            );
         }
     }
 
@@ -520,10 +559,8 @@ public partial class RenderTarget : IDisposable
 
     internal bool CheckAccess() => _dispatcher is null || _dispatcher.CheckAccess();
 
-    internal Bitmap SnapshotOnOwningDispatcher()
-        => _dispatcher is { } dispatcher && !dispatcher.CheckAccess()
-            ? dispatcher.Invoke(Snapshot)
-            : Snapshot();
+    internal Bitmap SnapshotOnOwningDispatcher() =>
+        _dispatcher is { } dispatcher && !dispatcher.CheckAccess() ? dispatcher.Invoke(Snapshot) : Snapshot();
 
     public void VerifyAccess()
     {
@@ -546,7 +583,8 @@ public partial class RenderTarget : IDisposable
     /// </summary>
     protected virtual void Dispose(bool disposing)
     {
-        if (Interlocked.Exchange(ref _disposeState, 1) != 0) return;
+        if (Interlocked.Exchange(ref _disposeState, 1) != 0)
+            return;
 
         // Skia's GPU context is thread-affine, so the surface and its shared texture have to be
         // released on the dispatcher that allocated them — releasing from another thread corrupts
@@ -589,8 +627,8 @@ public partial class RenderTarget : IDisposable
         _texture?.Value?.PrepareForSkiaSampling(requireCompletion: false);
     }
 
-    internal bool HasTransparentContents
-        => _texture?.Value is ITransparentClearableTexture clearableTexture
+    internal bool HasTransparentContents =>
+        _texture?.Value is ITransparentClearableTexture clearableTexture
             ? clearableTexture.HasTransparentContents
             : _hasTransparentContents;
 
@@ -620,8 +658,7 @@ public partial class RenderTarget : IDisposable
         bool waitForCompletion = !intent.CanSubmitWithoutCompletion(_surface.Value!.Context);
         ITexture2D? texture = _texture?.Value;
 
-        if (intent.RequiresBackendInterop
-            && texture is { RequiresSkiaFlushForBackendInterop: false })
+        if (intent.RequiresBackendInterop && texture is { RequiresSkiaFlushForBackendInterop: false })
         {
             // A backend-produced target can remain in the same recording batch. There is no Skia
             // work to submit between consecutive native passes.
@@ -666,9 +703,11 @@ public partial class RenderTarget : IDisposable
             _surface.Value!.Flush(true, waitForCompletion);
         }
 
-        ImmediateCanvas.RecordFlush(waitForCompletion
-            ? ImmediateCanvasFlushKind.PrepareForSampling
-            : ImmediateCanvasFlushKind.PrepareForSamplingSubmit);
+        ImmediateCanvas.RecordFlush(
+            waitForCompletion
+                ? ImmediateCanvasFlushKind.PrepareForSampling
+                : ImmediateCanvasFlushKind.PrepareForSamplingSubmit
+        );
         if (intent.RequiresBackendInterop)
         {
             // The caller is about to touch the texture through the backend, which does not route

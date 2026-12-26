@@ -53,8 +53,10 @@ public sealed class PackageDataDisplayTests
     {
         foreach (string path in _paths)
         {
-            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
-            else if (File.Exists(path)) File.Delete(path);
+            if (Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+            else if (File.Exists(path))
+                File.Delete(path);
         }
 
         _paths.Clear();
@@ -74,27 +76,40 @@ public sealed class PackageDataDisplayTests
 
         // Wide enough for the three submenus to open to the right, as they do on a desktop.
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "package-template-menu", MediaTime.FromSeconds(10), width: 1280, theme: ThemeVariant.Dark);
+            "package-template-menu",
+            MediaTime.FromSeconds(10),
+            width: 1280,
+            theme: ThemeVariant.Dark
+        );
         host.Window.Height = 620;
         HeadlessTestHelpers.Render(5);
         var menu = (FAMenuFlyout)host.Timeline.ContextFlyout!;
         HeadlessTestHelpers.Click(host.Timeline, new Point(40, 100), MouseButton.Right, move: true, ticks: 5);
         Assert.That(menu.IsOpen, Is.True);
 
-        FAMenuFlyoutSubItem add = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.AddFromTemplate);
+        FAMenuFlyoutSubItem add = menu
+            .Items.OfType<FAMenuFlyoutSubItem>()
+            .Single(item => item.Text == Strings.AddFromTemplate);
         FAMenuFlyoutSubItem pack = add.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == StoreName);
         Assert.Multiple(() =>
         {
             Assert.That(add.Items.OfType<FAMenuFlyoutSubItem>().Select(item => item.Text), Does.Not.Contain(_id));
             // The user's own template stays one click away, after the submenus.
             Assert.That(add.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text), Does.Contain(own));
-            Assert.That(add.Items.Cast<object>().SkipWhile(item => item is FAMenuFlyoutSubItem), Has.All.InstanceOf<FAMenuFlyoutItem>());
-            Assert.That(pack.Items.Cast<object>().Select(item => ((FAMenuFlyoutSubItem)item).Text),
-                Is.EqualTo(new[] { "Lower thirds", "Titles" }));
+            Assert.That(
+                add.Items.Cast<object>().SkipWhile(item => item is FAMenuFlyoutSubItem),
+                Has.All.InstanceOf<FAMenuFlyoutItem>()
+            );
+            Assert.That(
+                pack.Items.Cast<object>().Select(item => ((FAMenuFlyoutSubItem)item).Text),
+                Is.EqualTo(new[] { "Lower thirds", "Titles" })
+            );
         });
         FAMenuFlyoutSubItem titles = pack.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == "Titles");
-        Assert.That(titles.Items.Cast<object>().Select(item => ((FAMenuFlyoutItem)item).Text),
-            Is.EquivalentTo(new[] { "Neon intro", "Neon outro" }));
+        Assert.That(
+            titles.Items.Cast<object>().Select(item => ((FAMenuFlyoutItem)item).Text),
+            Is.EquivalentTo(new[] { "Neon intro", "Neon outro" })
+        );
 
         OpenSubmenu(add);
         OpenSubmenu(pack);
@@ -118,22 +133,31 @@ public sealed class PackageDataDisplayTests
         string suffix = _id[^6..];
         string unanswered = $"Example.Countdowns.{suffix}";
         WriteTemplate(Path.Combine(InstallTemplatePackage("Font Pack", $"Example.Fonts.{suffix}"), "Font swap.json"));
-        WriteTemplate(Path.Combine(InstallTemplatePackage("Lower Thirds", $"Example.LowerThirds.{suffix}"), "Name tag.json"));
+        WriteTemplate(
+            Path.Combine(InstallTemplatePackage("Lower Thirds", $"Example.LowerThirds.{suffix}"), "Name tag.json")
+        );
         WriteTemplate(Path.Combine(InstallTemplatePackage(null, unanswered), "Countdown.json"));
         TestShell.Templates.RefreshFromFileSystem();
 
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "package-template-names", MediaTime.FromSeconds(10), width: 1280, theme: ThemeVariant.Dark);
+            "package-template-names",
+            MediaTime.FromSeconds(10),
+            width: 1280,
+            theme: ThemeVariant.Dark
+        );
         host.Window.Height = 620;
         HeadlessTestHelpers.Render(5);
         var menu = (FAMenuFlyout)host.Timeline.ContextFlyout!;
         HeadlessTestHelpers.Click(host.Timeline, new Point(40, 100), MouseButton.Right, move: true, ticks: 5);
         Assert.That(menu.IsOpen, Is.True);
 
-        FAMenuFlyoutSubItem add = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.AddFromTemplate);
+        FAMenuFlyoutSubItem add = menu
+            .Items.OfType<FAMenuFlyoutSubItem>()
+            .Single(item => item.Text == Strings.AddFromTemplate);
         Assert.That(
             add.Items.OfType<FAMenuFlyoutSubItem>().Select(item => item.Text),
-            Is.EquivalentTo(new[] { "Font Pack", "Lower Thirds", unanswered }));
+            Is.EquivalentTo(new[] { "Font Pack", "Lower Thirds", unanswered })
+        );
 
         OpenSubmenu(add);
         HeadlessCapture.SaveIfRequested(host.Window, nameof(PackageDataDisplayTests), "packages-named-apart");
@@ -150,7 +174,10 @@ public sealed class PackageDataDisplayTests
         WriteTemplate(outro);
         TestShell.Templates.RefreshFromFileSystem();
         ObjectTemplateItem[] templates =
-            [TestShell.Templates.TryLoadFromFile(intro)!, TestShell.Templates.TryLoadFromFile(outro)!];
+        [
+            TestShell.Templates.TryLoadFromFile(intro)!,
+            TestShell.Templates.TryLoadFromFile(outro)!,
+        ];
 
         ObjectTemplateFolder menu = ObjectTemplateFolder.Create(TestShell.Templates, templates).SkipSingleFolders();
 
@@ -158,7 +185,10 @@ public sealed class PackageDataDisplayTests
         {
             Assert.That(menu.Name, Is.EqualTo(StoreName));
             Assert.That(menu.Folders, Is.Empty);
-            Assert.That(menu.Templates.Select(template => template.Name.Value), Is.EqualTo(new[] { "Neon intro", "Neon outro" }));
+            Assert.That(
+                menu.Templates.Select(template => template.Name.Value),
+                Is.EqualTo(new[] { "Neon intro", "Neon outro" })
+            );
         });
     }
 
@@ -174,7 +204,13 @@ public sealed class PackageDataDisplayTests
 
         var vm = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object);
         var view = new FileBrowserTabView { DataContext = vm };
-        var window = new Window { Content = view, Width = 460, Height = 320, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 460,
+            Height = 320,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             vm.ViewMode.Value = FileBrowserViewMode.List;
@@ -186,16 +222,24 @@ public sealed class PackageDataDisplayTests
             Assert.Multiple(() =>
             {
                 Assert.That(item.Name.Value, Is.EqualTo(StoreName));
-                Assert.That(view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text), Does.Contain(StoreName));
-                Assert.That(view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text), Does.Not.Contain(_id));
+                Assert.That(
+                    view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                    Does.Contain(StoreName)
+                );
+                Assert.That(
+                    view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                    Does.Not.Contain(_id)
+                );
                 Assert.That(
                     vm.Items.Where(x => x.FullPath == package || x.FullPath == folder).Select(x => x.FullPath),
-                    Is.EqualTo(new[] { folder, package }));
+                    Is.EqualTo(new[] { folder, package })
+                );
             });
             HeadlessCapture.SaveIfRequested(window, nameof(PackageDataDisplayTests), "file-tab-list");
 
             // Renaming works on the directory, so it starts from the name on disk.
-            Border border = view.GetVisualDescendants().OfType<Border>()
+            Border border = view.GetVisualDescendants()
+                .OfType<Border>()
                 .Single(x => x.Classes.Contains("file-item") && ReferenceEquals(x.DataContext, item));
             Point point = border.TranslatePoint(new Point(8, border.Bounds.Height / 2), window)!.Value;
             window.MouseMove(point);
@@ -204,7 +248,8 @@ public sealed class PackageDataDisplayTests
             HeadlessTestHelpers.Render(3);
             var menu = (FAMenuFlyout)border.ContextFlyout!;
             Assert.That(menu.IsOpen, Is.True);
-            menu.Items.OfType<FAMenuFlyoutItem>().Single(x => x.Text == Strings.RenameMenu)
+            menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(x => x.Text == Strings.RenameMenu)
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             HeadlessTestHelpers.Render(5);
             Assert.That(window.GetVisualDescendants().OfType<TextBox>().Select(box => box.Text), Does.Contain(_id));
@@ -244,15 +289,30 @@ public sealed class PackageDataDisplayTests
 
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"package-template-property-{Guid.NewGuid():N}");
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await adder.AddAsync([new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(2), 0,
-            new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         Element element = editor.Scene.Children.First();
         var rect = (RectShape)element.Objects[0];
         using var model = new ElementPropertyTabViewModel(editor);
         model.Element.Value = element;
         model.Items[0].IsExpanded.Value = true;
         var view = new ElementPropertyTabView { DataContext = model };
-        var window = new Window { Content = view, Width = 480, Height = 900, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 480,
+            Height = 900,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -265,12 +325,17 @@ public sealed class PackageDataDisplayTests
             HeadlessTestHelpers.Settle();
             Assert.That(menu.IsOpen, Is.True);
 
-            FAMenuFlyoutSubItem apply = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.ApplyTemplate);
+            FAMenuFlyoutSubItem apply = menu
+                .Items.OfType<FAMenuFlyoutSubItem>()
+                .Single(item => item.Text == Strings.ApplyTemplate);
             FAMenuFlyoutSubItem pack = apply.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == StoreName);
             Assert.Multiple(() =>
             {
                 Assert.That(apply.IsVisible && apply.IsEnabled, Is.True);
-                Assert.That(pack.Items.Cast<object>().Select(item => ((FAMenuFlyoutItem)item).Text), Is.EqualTo(new[] { "Neon red" }));
+                Assert.That(
+                    pack.Items.Cast<object>().Select(item => ((FAMenuFlyoutItem)item).Text),
+                    Is.EqualTo(new[] { "Neon red" })
+                );
                 Assert.That(apply.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text), Does.Contain(own));
             });
 
@@ -298,7 +363,10 @@ public sealed class PackageDataDisplayTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         // Native events stay off, so that no file notification reaches the tab.
         using var watcher = new DirectoryWatcherService(
-            TimeSpan.Zero, action => Dispatcher.UIThread.Post(action), _ => started.TrySetResult());
+            TimeSpan.Zero,
+            action => Dispatcher.UIThread.Post(action),
+            _ => started.TrySetResult()
+        );
         using var vm = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, null, watcher);
         vm.ViewMode.Value = FileBrowserViewMode.List;
         vm.RootPath.Value = TemplatesRoot;
@@ -317,8 +385,8 @@ public sealed class PackageDataDisplayTests
             Assert.That(ShownOrder(), Is.EqualTo(new[] { Path.GetFileName(folder), "Zebra Titles" }));
         });
 
-        string[] ShownOrder()
-            => vm.Items.Where(x => x.FullPath == package || x.FullPath == folder).Select(x => x.Name.Value).ToArray();
+        string[] ShownOrder() =>
+            vm.Items.Where(x => x.FullPath == package || x.FullPath == folder).Select(x => x.Name.Value).ToArray();
     }
 
     // The header and the breadcrumb name the directory the way its row does, so they follow the store too.
@@ -328,7 +396,10 @@ public sealed class PackageDataDisplayTests
         string package = InstallTemplatePackage(storeName: null);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var watcher = new DirectoryWatcherService(
-            TimeSpan.Zero, action => Dispatcher.UIThread.Post(action), _ => started.TrySetResult());
+            TimeSpan.Zero,
+            action => Dispatcher.UIThread.Post(action),
+            _ => started.TrySetResult()
+        );
         using var vm = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, null, watcher);
         vm.RootPath.Value = package;
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -368,14 +439,23 @@ public sealed class PackageDataDisplayTests
         File.WriteAllText(Path.Combine(installed, $"{id}.{version}.nupkg"), "");
         File.WriteAllText(
             Path.Combine(installed, id + ".nuspec"),
-            $"<package><metadata><id>{id}</id><version>{version}</version><title>New release</title><authors>tests</authors><description>tests</description><tags>{PackageKinds.TemplateTag}</tags></metadata></package>");
+            $"<package><metadata><id>{id}</id><version>{version}</version><title>New release</title><authors>tests</authors><description>tests</description><tags>{PackageKinds.TemplateTag}</tags></metadata></package>"
+        );
 
         string directory = Path.Combine(TemplatesRoot, id);
         Directory.CreateDirectory(directory);
         _paths.Add(directory);
         File.WriteAllText(
             Path.Combine(directory, ".beutl-package-owner"),
-            JsonSerializer.Serialize(new { Name = id, Version = version, DeploymentId = Guid.NewGuid().ToString("N") }));
+            JsonSerializer.Serialize(
+                new
+                {
+                    Name = id,
+                    Version = version,
+                    DeploymentId = Guid.NewGuid().ToString("N"),
+                }
+            )
+        );
         if (storeName is not null)
             PackageDisplayNames.Default.Remember(id, storeName);
         return directory;
@@ -391,7 +471,10 @@ public sealed class PackageDataDisplayTests
             instance = element;
         }
 
-        ObjectTemplateItem template = ObjectTemplateItem.CreateFromInstance(instance, Path.GetFileNameWithoutExtension(path));
+        ObjectTemplateItem template = ObjectTemplateItem.CreateFromInstance(
+            instance,
+            Path.GetFileNameWithoutExtension(path)
+        );
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, ObjectTemplateItem.ToJson(template).ToJsonString());
         _paths.Add(path);

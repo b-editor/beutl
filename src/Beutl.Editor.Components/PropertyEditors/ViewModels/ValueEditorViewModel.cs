@@ -19,8 +19,11 @@ public class ValueEditorViewModel<T> : PropertyEditorViewModel<T, T>
     public override void Accept(IPropertyEditorContextVisitor visitor)
     {
         base.Accept(visitor);
-        if (!IsDisposed && visitor is PropertyEditor editor
-            && editor is IValueEditorControl<T> and (ValueStringEditor<T> or VectorEditorBase))
+        if (
+            !IsDisposed
+            && visitor is PropertyEditor editor
+            && editor is IValueEditorControl<T> and (ValueStringEditor<T> or VectorEditorBase)
+        )
             DragSession.Connect(editor, this, EndPreview, CompleteElementRepair);
     }
 

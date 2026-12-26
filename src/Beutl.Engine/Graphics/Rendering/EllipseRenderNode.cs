@@ -3,8 +3,7 @@ using Beutl.Media;
 
 namespace Beutl.Graphics.Rendering;
 
-public sealed class EllipseRenderNode(Rect rect, Brush.Resource? fill, Pen.Resource? pen)
-    : BrushRenderNode(fill, pen)
+public sealed class EllipseRenderNode(Rect rect, Brush.Resource? fill, Pen.Resource? pen) : BrushRenderNode(fill, pen)
 {
     public Rect Rect { get; private set; } = rect;
 
@@ -40,17 +39,19 @@ public sealed class EllipseRenderNode(Rect rect, Brush.Resource? fill, Pen.Resou
             return;
 
         bool hasStroke = pen is not null && pen.Thickness != 0;
-        context.Publish(context.PaintedSource(
-            rect,
-            draw: static (canvas, fill, pen, rect) =>
-                canvas.DrawEllipse(rect, fill, pen),
-            fill: fill,
-            pen: pen,
-            outputBounds: bounds,
-            hitTest: RenderHitTestContract.Custom(HitTest),
-            scale: RenderScaleContract.Vector,
-            directReplayAtExactIntegerReduction: false,
-            supportsDirectOpacity: (fill is not null) != hasStroke));
+        context.Publish(
+            context.PaintedSource(
+                rect,
+                draw: static (canvas, fill, pen, rect) => canvas.DrawEllipse(rect, fill, pen),
+                fill: fill,
+                pen: pen,
+                outputBounds: bounds,
+                hitTest: RenderHitTestContract.Custom(HitTest),
+                scale: RenderScaleContract.Vector,
+                directReplayAtExactIntegerReduction: false,
+                supportsDirectOpacity: (fill is not null) != hasStroke
+            )
+        );
     }
 
     //https://github.com/AvaloniaUI/Avalonia/blob/release/0.10.21/src/Avalonia.Visuals/Rendering/SceneGraph/EllipseNode.cs
@@ -59,9 +60,7 @@ public sealed class EllipseRenderNode(Rect rect, Brush.Resource? fill, Pen.Resou
         Rect rect = Rect;
         Pen.Resource? pen = Pen?.Resource;
         float thickness = pen?.Thickness ?? 0;
-        float realThickness = PenHelper.GetRealThickness(
-            pen?.StrokeAlignment ?? StrokeAlignment.Center,
-            thickness);
+        float realThickness = PenHelper.GetRealThickness(pen?.StrokeAlignment ?? StrokeAlignment.Center, thickness);
 
         Point center = rect.Center;
 

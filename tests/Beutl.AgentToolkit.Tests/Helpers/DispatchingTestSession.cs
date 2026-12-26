@@ -7,7 +7,8 @@ namespace Beutl.AgentToolkit.Tests.Helpers;
 // A live editor session that counts its dispatches. It can run a hook after the next Invoke, and it can
 // reject Root reads made outside a dispatch.
 internal sealed class DispatchingTestSession(CoreObject root, bool rootOnlyInsideDispatch = false)
-    : IEditingSession, IDisposable
+    : IEditingSession,
+        IDisposable
 {
     private readonly AgentToolkitTestSession _inner = new(root, EditingSessionSource.LiveEditor);
     private bool _insideDispatch;
@@ -20,9 +21,10 @@ internal sealed class DispatchingTestSession(CoreObject root, bool rootOnlyInsid
 
     public EditingSessionSource Source => EditingSessionSource.LiveEditor;
 
-    public CoreObject Root => !rootOnlyInsideDispatch || _insideDispatch
-        ? _inner.Root
-        : throw new InvalidOperationException("Live scene read escaped the session dispatcher.");
+    public CoreObject Root =>
+        !rootOnlyInsideDispatch || _insideDispatch
+            ? _inner.Root
+            : throw new InvalidOperationException("Live scene read escaped the session dispatcher.");
 
     public HistoryManager History => _inner.History;
 

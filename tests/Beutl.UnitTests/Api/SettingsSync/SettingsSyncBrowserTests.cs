@@ -64,13 +64,17 @@ public sealed class SettingsSyncBrowserTests
             Assert.That(second.Profile.Bookmarks, Is.EqualTo(new[] { blog, forum, github, docs }));
             foreach (SettingsSyncPinsBrowserTestProcess process in new[] { first, second })
             {
-                Assert.That(Settings(process.Profile),
-                    Is.EqualTo((BrowserSearchEngine.Bing, false, true, true, $"{EasyList} {OtherList}")));
+                Assert.That(
+                    Settings(process.Profile),
+                    Is.EqualTo((BrowserSearchEngine.Bing, false, true, true, $"{EasyList} {OtherList}"))
+                );
                 Assert.That(process.Outbox, Is.Empty);
             }
 
-            Assert.That(_world.CloudEntries().Select(pair => pair.Key).Where(key => key.StartsWith("bookmark/")),
-                Is.EquivalentTo(new[] { docs, github, forum, blog }.Select(bookmark => "bookmark/" + bookmark.Url)));
+            Assert.That(
+                _world.CloudEntries().Select(pair => pair.Key).Where(key => key.StartsWith("bookmark/")),
+                Is.EquivalentTo(new[] { docs, github, forum, blog }.Select(bookmark => "bookmark/" + bookmark.Url))
+            );
             Assert.That(_world.CloudEntries()[s_engineKey]!.GetValue<string>(), Is.EqualTo("Bing"));
         });
     }
@@ -96,8 +100,10 @@ public sealed class SettingsSyncBrowserTests
         {
             Assert.That(_world.CloudEntries().ContainsKey(key), Is.False);
             Assert.That(second.BookmarkUrls, Is.EqualTo(new[] { s_github.AbsoluteUri }));
-            Assert.That(second.ReopenProfile().Bookmarks.Select(bookmark => bookmark.Url),
-                Is.EqualTo(new[] { s_github.AbsoluteUri }));
+            Assert.That(
+                second.ReopenProfile().Bookmarks.Select(bookmark => bookmark.Url),
+                Is.EqualTo(new[] { s_github.AbsoluteUri })
+            );
             Assert.That(second.Outbox, Is.Empty);
         });
     }
@@ -107,7 +113,9 @@ public sealed class SettingsSyncBrowserTests
     [TestCase(true)]
     public async Task Turning_sync_on_keeps_both_sides_bookmarks_and_the_settings_follow_the_choice(bool replaceCloud)
     {
-        SettingsSyncEnableChoice choice = replaceCloud ? SettingsSyncEnableChoice.ReplaceCloud : SettingsSyncEnableChoice.UseCloud;
+        SettingsSyncEnableChoice choice = replaceCloud
+            ? SettingsSyncEnableChoice.ReplaceCloud
+            : SettingsSyncEnableChoice.UseCloud;
         SettingsSyncPinsBrowserTestProcess first = await _world.LaunchAsync("PC-1");
         first.Profile.AddBookmark(s_docs, "Docs");
         first.Profile.AddBookmark(s_github, "GitHub");
@@ -208,13 +216,19 @@ public sealed class SettingsSyncBrowserTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                _world.CloudEntries().Select(pair => pair.Key)
+                _world
+                    .CloudEntries()
+                    .Select(pair => pair.Key)
                     .Where(key => !key.StartsWith("bookmark/") && !key.StartsWith("setting/")),
-                Is.Empty);
+                Is.Empty
+            );
             Assert.That(cloud, Does.Not.Contain("clip").And.Not.Contain("media.example").And.Not.Contain("FilePath"));
             Assert.That(second.BookmarkUrls, Is.EqualTo(new[] { s_github.AbsoluteUri, s_docs.AbsoluteUri }));
             Assert.That(second.Profile.Downloads.Select(record => record.FilePath), Is.EqualTo(new[] { secondFile }));
-            Assert.That(second.ReopenProfile().Downloads.Select(record => record.FilePath), Is.EqualTo(new[] { secondFile }));
+            Assert.That(
+                second.ReopenProfile().Downloads.Select(record => record.FilePath),
+                Is.EqualTo(new[] { secondFile })
+            );
             Assert.That(first.Profile.Downloads.Select(record => record.FilePath), Is.EqualTo(new[] { firstFile }));
         });
     }
@@ -228,7 +242,9 @@ public sealed class SettingsSyncBrowserTests
     {
         SettingsSyncPinsBrowserTestProcess process = await _world.LaunchAsync("PC-1");
         await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
-        _world.Server.Update(Account, Browser, content => content[SettingsSyncBrowserDocument.EntriesProperty]![s_engineKey] = name);
+        _world.Server.Update(Account, Browser, content =>
+            content[SettingsSyncBrowserDocument.EntriesProperty]![s_engineKey] = name
+        );
 
         await process.SyncAsync();
 
@@ -270,8 +286,9 @@ public sealed class SettingsSyncBrowserTests
             entries[s_engineKey] = 1;
             entries[SettingsSyncBrowserDocument.SettingKey(nameof(BrowserProfile.BlockAds))] = "yes";
             // The profile takes https lists only.
-            entries[SettingsSyncBrowserDocument.SettingKey(nameof(BrowserProfile.AdBlockListUrls))] =
-                new JsonArray("http://lists.example/ads.txt");
+            entries[SettingsSyncBrowserDocument.SettingKey(nameof(BrowserProfile.AdBlockListUrls))] = new JsonArray(
+                "http://lists.example/ads.txt"
+            );
             // Kinds a newer build added.
             entries["setting/HomePage"] = "https://beutl.com/";
             entries["tab/1"] = new JsonObject { ["url"] = "https://beutl.com/" };
@@ -284,12 +301,20 @@ public sealed class SettingsSyncBrowserTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(process.Profile.Bookmarks, Is.EqualTo(new[]
-            {
-                new BrowserBookmark("https://unnamed.example/", "unnamed.example"),
-                new BrowserBookmark(s_docs.AbsoluteUri, "Docs"),
-            }));
-            Assert.That(Settings(process.Profile), Is.EqualTo((BrowserSearchEngine.Google, true, true, false, EasyList)));
+            Assert.That(
+                process.Profile.Bookmarks,
+                Is.EqualTo(
+                    new[]
+                    {
+                        new BrowserBookmark("https://unnamed.example/", "unnamed.example"),
+                        new BrowserBookmark(s_docs.AbsoluteUri, "Docs"),
+                    }
+                )
+            );
+            Assert.That(
+                Settings(process.Profile),
+                Is.EqualTo((BrowserSearchEngine.Google, true, true, false, EasyList))
+            );
             Assert.That(process.Outbox, Is.Empty);
             Assert.That(_world.Puts(Browser), Is.EqualTo(puts));
             Assert.That(JsonNode.DeepEquals(_world.Server.Read(Account, Browser), written), Is.True);
@@ -312,7 +337,9 @@ public sealed class SettingsSyncBrowserTests
                 edited = true;
                 process.Profile.AddBookmark(s_github, "GitHub");
                 // The bookmark and the setting this push carries.
-                process.Profile.RemoveBookmark(process.Profile.Bookmarks.Single(bookmark => bookmark.Url == s_forum.AbsoluteUri));
+                process.Profile.RemoveBookmark(
+                    process.Profile.Bookmarks.Single(bookmark => bookmark.Url == s_forum.AbsoluteUri)
+                );
                 process.Profile.UpdateSettings(BrowserSearchEngine.Google, true, true);
             }
 
@@ -326,24 +353,34 @@ public sealed class SettingsSyncBrowserTests
         string[] here = [s_github.AbsoluteUri, s_docs.AbsoluteUri];
         Assert.Multiple(() =>
         {
-            Assert.That(_world.CloudEntries().ContainsKey(SettingsSyncBrowserDocument.BookmarkKey(s_forum.AbsoluteUri)), Is.True);
+            Assert.That(
+                _world.CloudEntries().ContainsKey(SettingsSyncBrowserDocument.BookmarkKey(s_forum.AbsoluteUri)),
+                Is.True
+            );
             Assert.That(_world.CloudEntries()[s_engineKey]!.GetValue<string>(), Is.EqualTo("Bing"));
             Assert.That(process.BookmarkUrls, Is.EqualTo(here));
             Assert.That(process.Profile.Engine, Is.EqualTo(BrowserSearchEngine.Google));
-            Assert.That(process.OutboxKeys, Is.EqualTo(new[]
-            {
-                SettingsSyncBrowserDocument.BookmarkKey(s_github.AbsoluteUri),
-                SettingsSyncBrowserDocument.BookmarkKey(s_forum.AbsoluteUri),
-                s_engineKey,
-            }));
+            Assert.That(
+                process.OutboxKeys,
+                Is.EqualTo(
+                    new[]
+                    {
+                        SettingsSyncBrowserDocument.BookmarkKey(s_github.AbsoluteUri),
+                        SettingsSyncBrowserDocument.BookmarkKey(s_forum.AbsoluteUri),
+                        s_engineKey,
+                    }
+                )
+            );
         });
 
         await process.SyncAsync();
 
         Assert.Multiple(() =>
         {
-            Assert.That(_world.CloudEntries().Select(pair => pair.Key).Where(key => key.StartsWith("bookmark/")),
-                Is.EquivalentTo(here.Select(SettingsSyncBrowserDocument.BookmarkKey)));
+            Assert.That(
+                _world.CloudEntries().Select(pair => pair.Key).Where(key => key.StartsWith("bookmark/")),
+                Is.EquivalentTo(here.Select(SettingsSyncBrowserDocument.BookmarkKey))
+            );
             Assert.That(_world.CloudEntries()[s_engineKey]!.GetValue<string>(), Is.EqualTo("Google"));
             Assert.That(process.BookmarkUrls, Is.EqualTo(here));
             Assert.That(process.Profile.Engine, Is.EqualTo(BrowserSearchEngine.Google));
@@ -373,8 +410,10 @@ public sealed class SettingsSyncBrowserTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(_world.CloudEntries().Count(pair => pair.Key.StartsWith("bookmark/")),
-                Is.EqualTo(BrowserProfile.MaxEntries + 1));
+            Assert.That(
+                _world.CloudEntries().Count(pair => pair.Key.StartsWith("bookmark/")),
+                Is.EqualTo(BrowserProfile.MaxEntries + 1)
+            );
             Assert.That(second.Profile.Bookmarks, Is.EqualTo(full));
             Assert.That(changes, Is.Zero);
             Assert.That(second.Outbox, Is.Empty);
@@ -396,7 +435,12 @@ public sealed class SettingsSyncBrowserTests
         });
     }
 
-    private static (BrowserSearchEngine, bool, bool, bool, string) Settings(BrowserProfile profile)
-        => (profile.Engine, profile.SuggestionsEnabled, profile.RecordDownloads, profile.BlockAds,
-            string.Join(' ', profile.AdBlockListUrls));
+    private static (BrowserSearchEngine, bool, bool, bool, string) Settings(BrowserProfile profile) =>
+        (
+            profile.Engine,
+            profile.SuggestionsEnabled,
+            profile.RecordDownloads,
+            profile.BlockAds,
+            string.Join(' ', profile.AdBlockListUrls)
+        );
 }

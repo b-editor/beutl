@@ -12,7 +12,8 @@ public class AudioFormatDecisionTests
         AudioFormat[] items = [AudioFormat.S16, AudioFormat.Fltp];
 
         AudioFormat[] resolved = AudioFormatOptions.ResolveSupported(
-            new OptionsQueryResult<AudioFormat>(items, Degraded: false));
+            new OptionsQueryResult<AudioFormat>(items, Degraded: false)
+        );
 
         Assert.That(resolved, Is.EqualTo(items));
     }
@@ -21,11 +22,10 @@ public class AudioFormatDecisionTests
     public void ResolveSupportedFormats_Degraded_ReturnsEveryFormatExceptDefault()
     {
         AudioFormat[] resolved = AudioFormatOptions.ResolveSupported(
-            new OptionsQueryResult<AudioFormat>([], Degraded: true));
+            new OptionsQueryResult<AudioFormat>([], Degraded: true)
+        );
 
-        AudioFormat[] expected = Enum.GetValues<AudioFormat>()
-            .Where(f => f != AudioFormat.Default)
-            .ToArray();
+        AudioFormat[] expected = Enum.GetValues<AudioFormat>().Where(f => f != AudioFormat.Default).ToArray();
         Assert.That(resolved, Is.EqualTo(expected));
     }
 
@@ -40,8 +40,11 @@ public class AudioFormatDecisionTests
 
         AudioFormat[] supported = AudioFormatOptions.ResolveSupported(degraded);
         AudioFormat[] withSentinel = [AudioFormat.Default, .. supported];
-        FormatSelectionResult selection =
-            CodecFormatSelection.Resolve(withSentinel, AudioFormat.Fltp, AudioFormat.Default);
+        FormatSelectionResult selection = CodecFormatSelection.Resolve(
+            withSentinel,
+            AudioFormat.Fltp,
+            AudioFormat.Default
+        );
 
         Assert.That(selection.ResetToSentinel, Is.False, "degraded must keep the current format selected");
         Assert.That(withSentinel[selection.SelectedIndex], Is.EqualTo(AudioFormat.Fltp));

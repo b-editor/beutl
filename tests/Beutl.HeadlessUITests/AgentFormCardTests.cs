@@ -37,23 +37,37 @@ public sealed class AgentFormCardTests
         await using var workspace = new AgentTabTestWorkspace();
         string images = Directory.CreateDirectory(Path.Combine(workspace.Root, "renders")).FullName;
         string installedFont = InstalledFontFamily();
-        var surface = new AgentUiSurface("title-setup", Title, new AgentUiFormNode(
-        [
-            new AgentUiChoiceField("looks", "Looks",
-            [
-                new AgentUiChoiceOption("warm", "Warm", "Orange glow", Image: WritePng(images, "warm.png", SKColor.Parse("#d0773a"))),
-                new AgentUiChoiceOption("gone", "Gone", Image: Path.Combine(images, "gone.png")),
-                new AgentUiChoiceOption("cool", "Cool", Color: "#3A73D0"),
-                new AgentUiChoiceOption("wide", "Widescreen", Aspect: "16:9")
-            ], Multiple: true, Help: "Pick any that fit.", Required: true),
-            new AgentUiNumberField("threshold", "Silence threshold", -60, 0, 5, "dB", -40),
-            new AgentUiColorField("accent", "Accent color", Required: true),
-            new AgentUiPaletteField("palette", "Palette", ["#112233"], 3, Help: "Up to three colors."),
-            new AgentUiDurationField("hold", "Hold", 2.5, 0.5, 10, Required: true),
-            new AgentUiFontField("font", "Title font", [installedFont, MissingFont], Required: true),
-            new AgentUiToggleField("captions", "Burn in captions"),
-            new AgentUiTextField("note", "Note", Placeholder: "Anything else?", MaxLength: 40)
-        ]));
+        var surface = new AgentUiSurface(
+            "title-setup",
+            Title,
+            new AgentUiFormNode([
+                new AgentUiChoiceField(
+                    "looks",
+                    "Looks",
+                    [
+                        new AgentUiChoiceOption(
+                            "warm",
+                            "Warm",
+                            "Orange glow",
+                            Image: WritePng(images, "warm.png", SKColor.Parse("#d0773a"))
+                        ),
+                        new AgentUiChoiceOption("gone", "Gone", Image: Path.Combine(images, "gone.png")),
+                        new AgentUiChoiceOption("cool", "Cool", Color: "#3A73D0"),
+                        new AgentUiChoiceOption("wide", "Widescreen", Aspect: "16:9"),
+                    ],
+                    Multiple: true,
+                    Help: "Pick any that fit.",
+                    Required: true
+                ),
+                new AgentUiNumberField("threshold", "Silence threshold", -60, 0, 5, "dB", -40),
+                new AgentUiColorField("accent", "Accent color", Required: true),
+                new AgentUiPaletteField("palette", "Palette", ["#112233"], 3, Help: "Up to three colors."),
+                new AgentUiDurationField("hold", "Hold", 2.5, 0.5, 10, Required: true),
+                new AgentUiFontField("font", "Title font", [installedFont, MissingFont], Required: true),
+                new AgentUiToggleField("captions", "Burn in captions"),
+                new AgentUiTextField("note", "Note", Placeholder: "Anything else?", MaxLength: 40),
+            ])
+        );
         workspace.Bridge.Script = (request, _) =>
         {
             if (request.Text == "Ask me")
@@ -65,7 +79,9 @@ public sealed class AgentFormCardTests
         await vm.InitializeAsync();
         vm.Prompt = "Ask me";
         await vm.SendAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning && vm.DisplayTimeline.OfType<AgentSurfaceItem>().Any());
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            !vm.IsRunning && vm.DisplayTimeline.OfType<AgentSurfaceItem>().Any()
+        );
         AgentSurfaceItem item = vm.DisplayTimeline.OfType<AgentSurfaceItem>().Single();
         int UserMessages() => vm.Timeline.OfType<AgentUserItem>().Count();
 
@@ -94,18 +110,31 @@ public sealed class AgentFormCardTests
                     // Help reaches keyboard and screen reader users through the input, not only the pointer's info glyph.
                     if (!string.IsNullOrWhiteSpace(editor.Field.Help))
                     {
-                        Control[] focusable = editor.Root.GetLogicalDescendants().OfType<Control>()
-                            .Where(control => control.Focusable && control.Name != "InfoGlyph").ToArray();
+                        Control[] focusable = editor
+                            .Root.GetLogicalDescendants()
+                            .OfType<Control>()
+                            .Where(control => control.Focusable && control.Name != "InfoGlyph")
+                            .ToArray();
                         Assert.That(focusable, Is.Not.Empty, editor.Field.Id);
-                        Assert.That(focusable.Select(Avalonia.Automation.AutomationProperties.GetHelpText),
-                            Has.All.EqualTo(editor.Field.Help), editor.Field.Id);
+                        Assert.That(
+                            focusable.Select(Avalonia.Automation.AutomationProperties.GetHelpText),
+                            Has.All.EqualTo(editor.Field.Help),
+                            editor.Field.Id
+                        );
                     }
                     Assert.That(editor.Root.Bounds.Width, Is.GreaterThan(100), editor.Field.Id);
-                    Assert.That(editor.Root.TranslatePoint(new Point(editor.Root.Bounds.Width, 0), card)!.Value.X,
-                        Is.LessThanOrEqualTo(card.Bounds.Width + 0.5), editor.Field.Id);
+                    Assert.That(
+                        editor.Root.TranslatePoint(new Point(editor.Root.Bounds.Width, 0), card)!.Value.X,
+                        Is.LessThanOrEqualTo(card.Bounds.Width + 0.5),
+                        editor.Field.Id
+                    );
                 }
-                Assert.That(looks.OptionButtons.Select(button => button.TranslatePoint(new Point(button.Bounds.Width, 0), card)!.Value.X),
-                    Has.All.LessThanOrEqualTo(card.Bounds.Width + 0.5));
+                Assert.That(
+                    looks.OptionButtons.Select(button =>
+                        button.TranslatePoint(new Point(button.Bounds.Width, 0), card)!.Value.X
+                    ),
+                    Has.All.LessThanOrEqualTo(card.Bounds.Width + 0.5)
+                );
                 Assert.That(looks.PlaceholderStates, Is.EqualTo(new[] { false, true }));
                 Assert.That(font.InstalledStates, Is.EqualTo(new[] { true, false }));
                 Assert.That(font.OptionNames[0].FontFamily.Name, Is.EqualTo(installedFont));
@@ -128,9 +157,17 @@ public sealed class AgentFormCardTests
                 Assert.That(font.Error, Is.EqualTo(AgentStrings.SurfaceFormRequiredError));
                 Assert.That(threshold.Error, Is.Null);
                 Assert.That(note.Error, Is.Null);
-                Assert.That(card.Editors.Where(editor => editor.Error is not null)
-                    .Select(editor => editor.Root.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "FormFieldError").IsEffectivelyVisible),
-                    Has.All.True);
+                Assert.That(
+                    card.Editors.Where(editor => editor.Error is not null)
+                        .Select(editor =>
+                            editor
+                                .Root.GetVisualDescendants()
+                                .OfType<TextBlock>()
+                                .Single(text => text.Name == "FormFieldError")
+                                .IsEffectivelyVisible
+                        ),
+                    Has.All.True
+                );
                 Assert.That(UserMessages(), Is.EqualTo(1));
                 Assert.That(card.IsCompleted, Is.False);
             });
@@ -141,7 +178,17 @@ public sealed class AgentFormCardTests
             Assert.That(hold.Error, Is.EqualTo(AgentStrings.SurfaceFormDurationInvalid));
             hold.Box.Text = "00:00:12.00";
             Click(card.SubmitButton);
-            Assert.That(hold.Error, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, AgentStrings.SurfaceFormOutOfRange, "00:00:00.50", "00:00:10.00")));
+            Assert.That(
+                hold.Error,
+                Is.EqualTo(
+                    string.Format(
+                        CultureInfo.CurrentCulture,
+                        AgentStrings.SurfaceFormOutOfRange,
+                        "00:00:00.50",
+                        "00:00:10.00"
+                    )
+                )
+            );
             Assert.That(UserMessages(), Is.EqualTo(1));
 
             // Fill in the form: slider (snapped to its step), color picker, multiple choice, duration, palette, font, toggle and text.
@@ -191,16 +238,29 @@ public sealed class AgentFormCardTests
             JsonObject values = ExtractJson(sent);
             Assert.Multiple(() =>
             {
-                Assert.That(sent, Does.StartWith(string.Format(CultureInfo.CurrentCulture, AgentStrings.SurfaceFormAnswersPrompt, Title)));
+                Assert.That(
+                    sent,
+                    Does.StartWith(
+                        string.Format(CultureInfo.CurrentCulture, AgentStrings.SurfaceFormAnswersPrompt, Title)
+                    )
+                );
                 Assert.That(sent, Does.Contain("- Silence threshold: -10 dB"));
                 Assert.That(sent, Does.Contain("- Looks: Cool, Widescreen"));
-                Assert.That(values.Select(pair => pair.Key),
-                    Is.EqualTo(new[] { "looks", "threshold", "accent", "palette", "hold", "font", "captions", "note" }));
-                Assert.That(values["looks"]!.AsArray().Select(id => id!.GetValue<string>()), Is.EqualTo(new[] { "cool", "wide" }));
+                Assert.That(
+                    values.Select(pair => pair.Key),
+                    Is.EqualTo(new[] { "looks", "threshold", "accent", "palette", "hold", "font", "captions", "note" })
+                );
+                Assert.That(
+                    values["looks"]!.AsArray().Select(id => id!.GetValue<string>()),
+                    Is.EqualTo(new[] { "cool", "wide" })
+                );
                 Assert.That(values["threshold"]!.GetValueKind(), Is.EqualTo(JsonValueKind.Number));
                 Assert.That(values["threshold"]!.GetValue<double>(), Is.EqualTo(-10));
                 Assert.That(values["accent"]!.GetValue<string>(), Is.EqualTo("#FF3366CC"));
-                Assert.That(values["palette"]!.AsArray().Select(color => color!.GetValue<string>()), Is.EqualTo(new[] { "#FF112233", "#FF00AA55" }));
+                Assert.That(
+                    values["palette"]!.AsArray().Select(color => color!.GetValue<string>()),
+                    Is.EqualTo(new[] { "#FF112233", "#FF00AA55" })
+                );
                 Assert.That(values["hold"]!.GetValue<double>(), Is.EqualTo(3.25));
                 Assert.That(values["font"]!.GetValue<string>(), Is.EqualTo(installedFont));
                 Assert.That(values["captions"]!.GetValueKind(), Is.EqualTo(JsonValueKind.True));
@@ -209,11 +269,14 @@ public sealed class AgentFormCardTests
 
             // The form collapses into its answers and cannot be sent again. Its state is saved after the send starts, so
             // the collapse can follow the sent message by a moment.
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return card.IsCompleted;
-            }, message: "The form did not complete after its answer was sent.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return card.IsCompleted;
+                },
+                message: "The form did not complete after its answer was sent."
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(card.IsCompleted, Is.True);
@@ -238,7 +301,10 @@ public sealed class AgentFormCardTests
         AgentUiSurfaceStateChanged state = entries.OfType<AgentUiSurfaceStateChanged>().Single();
         Assert.Multiple(() =>
         {
-            Assert.That((state.SurfaceTurnId, state.ToolCallId, state.SurfaceId), Is.EqualTo((item.TurnId, "questions", "title-setup")));
+            Assert.That(
+                (state.SurfaceTurnId, state.ToolCallId, state.SurfaceId),
+                Is.EqualTo((item.TurnId, "questions", "title-setup"))
+            );
             Assert.That(state.SelectedOptionId, Is.Null);
             Assert.That(state.FormSkipped, Is.False);
             Assert.That(state.FormValues?.GetProperty("hold").GetDouble(), Is.EqualTo(3.25));
@@ -249,7 +315,13 @@ public sealed class AgentFormCardTests
         Assert.That(restoredItem.Choices.FormResult, Is.Not.Null);
 
         var restoredView = new AgentSurfaceView { DataContext = restoredItem, Surface = restoredItem.Surface };
-        var restoredWindow = new Window { Width = 420, Height = 900, RequestedThemeVariant = ThemeVariant.Dark, Content = restoredView };
+        var restoredWindow = new Window
+        {
+            Width = 420,
+            Height = 900,
+            RequestedThemeVariant = ThemeVariant.Dark,
+            Content = restoredView,
+        };
         try
         {
             restoredWindow.Show();
@@ -259,8 +331,15 @@ public sealed class AgentFormCardTests
             {
                 Assert.That(card.IsCompleted, Is.True);
                 Assert.That(card.Summary.IsEffectivelyVisible, Is.True);
-                Assert.That(restoredView.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible
-                    && button.Name is "FormSubmitButton" or "FormSkipButton"), Is.Empty);
+                Assert.That(
+                    restoredView
+                        .GetVisualDescendants()
+                        .OfType<Button>()
+                        .Where(button =>
+                            button.IsEffectivelyVisible && button.Name is "FormSubmitButton" or "FormSkipButton"
+                        ),
+                    Is.Empty
+                );
                 Assert.That(SummaryValues(card), Has.Count.EqualTo(8));
                 Assert.That(SummaryValues(card)["Looks"], Is.EqualTo("Cool, Widescreen"));
                 Assert.That(SummaryValues(card)["Burn in captions"], Is.EqualTo(AgentStrings.SurfaceFormOn));
@@ -278,8 +357,14 @@ public sealed class AgentFormCardTests
     public async Task Skip_sends_a_short_note_and_the_reopened_thread_shows_the_form_as_skipped()
     {
         await using var workspace = new AgentTabTestWorkspace();
-        var surface = new AgentUiSurface("pacing", "Pacing", new AgentUiFormNode(
-            [new AgentUiNumberField("gap", "Gap", 0, 500, 10, "ms", 120, Required: true)], SkipLabel: "Decide for me"));
+        var surface = new AgentUiSurface(
+            "pacing",
+            "Pacing",
+            new AgentUiFormNode(
+                [new AgentUiNumberField("gap", "Gap", 0, 500, 10, "ms", 120, Required: true)],
+                SkipLabel: "Decide for me"
+            )
+        );
         workspace.Bridge.Script = (request, _) =>
         {
             if (request.Text == "Ask me")
@@ -291,7 +376,9 @@ public sealed class AgentFormCardTests
         await vm.InitializeAsync();
         vm.Prompt = "Ask me";
         await vm.SendAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning && vm.DisplayTimeline.OfType<AgentSurfaceItem>().Any());
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            !vm.IsRunning && vm.DisplayTimeline.OfType<AgentSurfaceItem>().Any()
+        );
 
         var view = new AgentTabView { DataContext = vm };
         Window window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 420, 900);
@@ -300,16 +387,24 @@ public sealed class AgentFormCardTests
             window.Show();
             AgentFormCard card = await WaitForFormAsync(view);
             Assert.That(card.SkipButton.Content, Is.InstanceOf<StackPanel>());
-            Assert.That(((StackPanel)card.SkipButton.Content!).Children.OfType<TextBlock>().Single().Text, Is.EqualTo("Decide for me"));
+            Assert.That(
+                ((StackPanel)card.SkipButton.Content!).Children.OfType<TextBlock>().Single().Text,
+                Is.EqualTo("Decide for me")
+            );
 
             Click(card.SkipButton);
             string expected = AgentFormAnswers.BuildSkipPrompt("Pacing");
-            await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning && vm.Timeline.OfType<AgentUserItem>().Any(user => user.Text == expected));
             await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return card.IsCompleted;
-            }, message: "The form did not complete after it was skipped.");
+                !vm.IsRunning && vm.Timeline.OfType<AgentUserItem>().Any(user => user.Text == expected)
+            );
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return card.IsCompleted;
+                },
+                message: "The form did not complete after it was skipped."
+            );
             HeadlessTestHelpers.Render(2);
             Assert.Multiple(() =>
             {
@@ -336,7 +431,12 @@ public sealed class AgentFormCardTests
         restored.Restore(entries);
         AgentSurfaceItem restoredItem = restored.Items.OfType<AgentSurfaceItem>().Single();
         var restoredView = new AgentSurfaceView { DataContext = restoredItem, Surface = restoredItem.Surface };
-        var restoredWindow = new Window { Width = 420, Height = 600, Content = restoredView };
+        var restoredWindow = new Window
+        {
+            Width = 420,
+            Height = 600,
+            Content = restoredView,
+        };
         try
         {
             restoredWindow.Show();
@@ -362,12 +462,24 @@ public sealed class AgentFormCardTests
         var rate = new Rational(30, 1);
         Assert.Multiple(() =>
         {
-            Assert.That(AgentFormAnswers.TryParseDuration("00:00:02.50", rate, out double a) ? a : double.NaN, Is.EqualTo(2.5));
-            Assert.That(AgentFormAnswers.TryParseDuration("00:00:02:15", rate, out double b) ? b : double.NaN, Is.EqualTo(2.5));
+            Assert.That(
+                AgentFormAnswers.TryParseDuration("00:00:02.50", rate, out double a) ? a : double.NaN,
+                Is.EqualTo(2.5)
+            );
+            Assert.That(
+                AgentFormAnswers.TryParseDuration("00:00:02:15", rate, out double b) ? b : double.NaN,
+                Is.EqualTo(2.5)
+            );
             Assert.That(AgentFormAnswers.TryParseDuration("75f", rate, out double c) ? c : double.NaN, Is.EqualTo(2.5));
-            Assert.That(AgentFormAnswers.TryParseDuration("2.5s", rate, out double d) ? d : double.NaN, Is.EqualTo(2.5));
+            Assert.That(
+                AgentFormAnswers.TryParseDuration("2.5s", rate, out double d) ? d : double.NaN,
+                Is.EqualTo(2.5)
+            );
             Assert.That(AgentFormAnswers.TryParseDuration("1:05", rate, out double e) ? e : double.NaN, Is.EqualTo(65));
-            Assert.That(AgentFormAnswers.TryParseDuration("00:00:02:15", new Rational(60, 1), out double f) ? f : double.NaN, Is.EqualTo(2.25));
+            Assert.That(
+                AgentFormAnswers.TryParseDuration("00:00:02:15", new Rational(60, 1), out double f) ? f : double.NaN,
+                Is.EqualTo(2.25)
+            );
             Assert.That(AgentFormAnswers.TryParseDuration("+1m", rate, out double g) ? g : double.NaN, Is.EqualTo(60));
             Assert.That(AgentFormAnswers.TryParseDuration("soon", rate, out _), Is.False);
             Assert.That(AgentFormAnswers.TryParseDuration("-2s", rate, out _), Is.False);
@@ -378,12 +490,15 @@ public sealed class AgentFormCardTests
     [AvaloniaTest]
     public async Task Escape_and_shift_tab_in_a_field_stay_with_the_form()
     {
-        await using var workspace = new AgentTabTestWorkspace { DefaultPermissionMode = AgentPermissionMode.Supervised };
-        var surface = new AgentUiSurface("names", "Names", new AgentUiFormNode(
-        [
-            new AgentUiTextField("title", "Title"),
-            new AgentUiTextField("subtitle", "Subtitle")
-        ]));
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            DefaultPermissionMode = AgentPermissionMode.Supervised,
+        };
+        var surface = new AgentUiSurface(
+            "names",
+            "Names",
+            new AgentUiFormNode([new AgentUiTextField("title", "Title"), new AgentUiTextField("subtitle", "Subtitle")])
+        );
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         workspace.Bridge.Script = async (request, ct) =>
         {
@@ -397,7 +512,9 @@ public sealed class AgentFormCardTests
         await vm.InitializeAsync();
         vm.Prompt = "Ask me";
         Task run = vm.SendAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() => vm.IsRunning && vm.DisplayTimeline.OfType<AgentSurfaceItem>().Any());
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            vm.IsRunning && vm.DisplayTimeline.OfType<AgentSurfaceItem>().Any()
+        );
 
         using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
         var view = new AgentTabView { DataContext = vm };
@@ -430,7 +547,9 @@ public sealed class AgentFormCardTests
             // In the composer, Shift+Tab still cycles the permission mode.
             view.FocusComposer();
             Press(window, PhysicalKey.Tab, RawInputModifiers.Shift);
-            await HeadlessTestHelpers.WaitUntilAsync(() => vm.SelectedPermissionMode.Mode == AgentPermissionMode.AutoAcceptEdits);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                vm.SelectedPermissionMode.Mode == AgentPermissionMode.AutoAcceptEdits
+            );
         }
         finally
         {
@@ -448,14 +567,22 @@ public sealed class AgentFormCardTests
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-    private static string? SummaryState(AgentFormCard card)
-        => card.Summary.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "FormSummaryState").Text;
+    private static string? SummaryState(AgentFormCard card) =>
+        card.Summary.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "FormSummaryState").Text;
 
-    private static Dictionary<string, string?> SummaryValues(AgentFormCard card)
-        => card.Summary.GetVisualDescendants().OfType<Grid>().Where(grid => grid.Name == "FormSummaryRow")
+    private static Dictionary<string, string?> SummaryValues(AgentFormCard card) =>
+        card
+            .Summary.GetVisualDescendants()
+            .OfType<Grid>()
+            .Where(grid => grid.Name == "FormSummaryRow")
             .ToDictionary(
                 grid => grid.Children.OfType<TextBlock>().First().Text!,
-                grid => grid.GetVisualDescendants().OfType<SelectableTextBlock>().Single(text => text.Name == "FormSummaryValue").Text);
+                grid =>
+                    grid.GetVisualDescendants()
+                        .OfType<SelectableTextBlock>()
+                        .Single(text => text.Name == "FormSummaryValue")
+                        .Text
+            );
 
     private static JsonObject ExtractJson(string message)
     {
@@ -472,24 +599,58 @@ public sealed class AgentFormCardTests
     internal static string InstalledFontFamily()
     {
         IFontCollection fonts = FontManager.Current.SystemFonts;
-        string? name = fonts.Select(family => family.Name).FirstOrDefault(family =>
-            family != MissingFont && fonts.TryGetGlyphTypeface(family, FontStyle.Normal, FontWeight.Normal, FontStretch.Normal, out _));
+        string? name = fonts
+            .Select(family => family.Name)
+            .FirstOrDefault(family =>
+                family != MissingFont
+                && fonts.TryGetGlyphTypeface(family, FontStyle.Normal, FontWeight.Normal, FontStretch.Normal, out _)
+            );
         Assume.That(name, Is.Not.Null, "No system font is installed.");
         return name!;
     }
 
-    private static void EmitPresentUi(AgentTabTestWorkspace workspace, AgentTurnRequest request, AgentUiSurface surface, string toolCallId)
+    private static void EmitPresentUi(
+        AgentTabTestWorkspace workspace,
+        AgentTurnRequest request,
+        AgentUiSurface surface,
+        string toolCallId
+    )
     {
-        string envelope = JsonSerializer.Serialize(new
-        {
-            isSuccess = true,
-            value = new { uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion, surface = AgentUiSurfaceCodec.ToJsonElement(surface) }
-        });
+        string envelope = JsonSerializer.Serialize(
+            new
+            {
+                isSuccess = true,
+                value = new
+                {
+                    uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion,
+                    surface = AgentUiSurfaceCodec.ToJsonElement(surface),
+                },
+            }
+        );
         var now = DateTimeOffset.UtcNow;
-        workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, toolCallId, "mcp__beutl__present_ui", "beutl"));
-        workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, toolCallId, AgentToolStatus.Completed,
-            [new AgentToolOutput("text", envelope)]));
-        workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "A few questions first."));
+        workspace.Bridge.Emit(
+            new AgentToolCallStarted(
+                request.ThreadId,
+                request.TurnId,
+                now,
+                toolCallId,
+                "mcp__beutl__present_ui",
+                "beutl"
+            )
+        );
+        workspace.Bridge.Emit(
+            new AgentToolCallCompleted(
+                request.ThreadId,
+                request.TurnId,
+                now,
+                toolCallId,
+                AgentToolStatus.Completed,
+                [new AgentToolOutput("text", envelope)]
+            )
+        );
+        workspace.Bridge.Emit(
+            new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "A few questions first.")
+        );
     }
 
     private static async Task<AgentFormCard> WaitForFormAsync(Visual view)
@@ -498,7 +659,9 @@ public sealed class AgentFormCardTests
         await HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
-            card = view.GetVisualDescendants().OfType<AgentFormCard>().FirstOrDefault(control => control.IsEffectivelyVisible);
+            card = view.GetVisualDescendants()
+                .OfType<AgentFormCard>()
+                .FirstOrDefault(control => control.IsEffectivelyVisible);
             return card is not null;
         });
         await card!.ImagesLoaded;
@@ -522,11 +685,19 @@ public sealed class AgentFormCardTests
     [AvaloniaTest]
     public void Editors_keep_numbers_on_their_grid_answer_exact_defaults_and_leave_empty_answers_null()
     {
-        var services = new AgentUiSurfaceServices(new AgentUiSurfaceChoices(), null, _ => Task.FromResult(false),
-            (_, _, _) => Task.FromResult(false), () => new Rational(30, 1), null);
+        var services = new AgentUiSurfaceServices(
+            new AgentUiSurfaceChoices(),
+            null,
+            _ => Task.FromResult(false),
+            (_, _, _) => Task.FromResult(false),
+            () => new Rational(30, 1),
+            null
+        );
 
         // A grid that starts at 0.25 keeps its quarter even when Step is a whole number.
-        var number = new AgentFormNumberEditor(new AgentUiNumberField("gain", "Gain", 0.25, 5.25, Step: 1, Default: 0.25));
+        var number = new AgentFormNumberEditor(
+            new AgentUiNumberField("gain", "Gain", 0.25, 5.25, Step: 1, Default: 0.25)
+        );
         Assert.That(number.GetValue()!.GetValue<double>(), Is.EqualTo(0.25));
         number.Slider.Value = 5.2;
         Assert.That(number.GetValue()!.GetValue<double>(), Is.EqualTo(5.25));
@@ -546,8 +717,14 @@ public sealed class AgentFormCardTests
         Assert.That(duration.GetValue()!.GetValue<double>(), Is.EqualTo(2.345));
 
         // Unanswered optional fields are null, as present_ui documents.
-        var choice = new AgentFormChoiceEditor(new AgentUiChoiceField("looks", "Looks",
-            [new AgentUiChoiceOption("warm", "Warm"), new AgentUiChoiceOption("cool", "Cool")], Multiple: true));
+        var choice = new AgentFormChoiceEditor(
+            new AgentUiChoiceField(
+                "looks",
+                "Looks",
+                [new AgentUiChoiceOption("warm", "Warm"), new AgentUiChoiceOption("cool", "Cool")],
+                Multiple: true
+            )
+        );
         var palette = new AgentFormPaletteEditor(new AgentUiPaletteField("palette", "Palette"));
         Assert.Multiple(() =>
         {

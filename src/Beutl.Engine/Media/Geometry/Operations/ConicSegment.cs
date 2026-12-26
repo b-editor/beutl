@@ -13,7 +13,8 @@ public sealed partial class ConicSegment : PathSegment
         ScanProperties<ConicSegment>();
     }
 
-    public ConicSegment(Point controlPoint, Point endPoint, float weight) : this()
+    public ConicSegment(Point controlPoint, Point endPoint, float weight)
+        : this()
     {
         ControlPoint.Value = controlPoint;
         EndPoint.Value = endPoint;

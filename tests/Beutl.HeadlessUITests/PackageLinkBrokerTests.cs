@@ -67,8 +67,10 @@ public class PackageLinkBrokerTests
         if (OperatingSystem.IsWindows())
             Assert.Ignore("Flatpak uses Unix paths.");
 
-        Assert.That(PackageLinkBroker.ResolvePipeName("install", "net.beditor.Beutl", "/run/user/1000"),
-            Is.EqualTo("/run/user/1000/app/net.beditor.Beutl/install"));
+        Assert.That(
+            PackageLinkBroker.ResolvePipeName("install", "net.beditor.Beutl", "/run/user/1000"),
+            Is.EqualTo("/run/user/1000/app/net.beditor.Beutl/install")
+        );
         Assert.That(PackageLinkBroker.ResolvePipeName("install", null, "/run/user/1000"), Is.EqualTo("install"));
     }
 
@@ -77,7 +79,9 @@ public class PackageLinkBrokerTests
     [TestCase("relative")]
     public void FlatpakDoesNotFallBackToSandboxLocalTemporaryFiles(string? runtimeDirectory)
     {
-        Assert.Throws<IOException>(() => PackageLinkBroker.ResolvePipeName("install", "net.beditor.Beutl", runtimeDirectory));
+        Assert.Throws<IOException>(() =>
+            PackageLinkBroker.ResolvePipeName("install", "net.beditor.Beutl", runtimeDirectory)
+        );
     }
 
     [Test]

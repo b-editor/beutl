@@ -2,12 +2,12 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
-
 using NuGet.Packaging;
 
 namespace Beutl.Api.Services;
 
-public class PluginLoadContext(string mainDirectory, PackageFolderReader? reader = null) : AssemblyLoadContext(isCollectible: true)
+public class PluginLoadContext(string mainDirectory, PackageFolderReader? reader = null)
+    : AssemblyLoadContext(isCollectible: true)
 {
     private readonly AssemblyDependencyResolver _resolver = new AssemblyDependencyResolver(AppContext.BaseDirectory);
     private readonly PluginDependencyResolver _pluginResolver = new PluginDependencyResolver(mainDirectory, reader);
@@ -92,7 +92,8 @@ public class PluginLoadContext(string mainDirectory, PackageFolderReader? reader
             foreach (PluginLoadContext context in contexts)
             {
                 string? assemblyPath = context.ResolvePluginAssemblyToPath(name);
-                if (assemblyPath == null) continue;
+                if (assemblyPath == null)
+                    continue;
 
                 try
                 {
@@ -116,8 +117,9 @@ public class PluginLoadContext(string mainDirectory, PackageFolderReader? reader
 
     private static IntPtr ResolveNativeForDefaultContext(Assembly assembly, string name)
     {
-        return s_defaultContextAssemblies.TryGetValue(assembly, out PluginDependencyResolver? resolver)
-               && resolver.ResolveUnmanagedDllToPath(name) is { } path
+        return
+            s_defaultContextAssemblies.TryGetValue(assembly, out PluginDependencyResolver? resolver)
+            && resolver.ResolveUnmanagedDllToPath(name) is { } path
             ? NativeLibrary.Load(path)
             : IntPtr.Zero;
     }
@@ -125,7 +127,11 @@ public class PluginLoadContext(string mainDirectory, PackageFolderReader? reader
     private static bool Satisfies(AssemblyName definition, AssemblyName reference)
     {
         return string.Equals(definition.Name, reference.Name, StringComparison.OrdinalIgnoreCase)
-               && string.Equals(definition.CultureName ?? "", reference.CultureName ?? "", StringComparison.OrdinalIgnoreCase)
-               && (reference.Version == null || definition.Version >= reference.Version);
+            && string.Equals(
+                definition.CultureName ?? "",
+                reference.CultureName ?? "",
+                StringComparison.OrdinalIgnoreCase
+            )
+            && (reference.Version == null || definition.Version >= reference.Version);
     }
 }

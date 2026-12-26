@@ -30,7 +30,11 @@ public class NavigationToolTabBarTests
     public async Task Navigation_keeps_selection_menus_and_narrow_width_access(int width)
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("navigation-bars");
-        using var library = new LibraryTabViewModel(TestShell.FontManager, TestShell.Library, TestShell.Configuration.EditorConfig);
+        using var library = new LibraryTabViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            TestShell.Configuration.EditorConfig
+        );
         var originalModes = library.LibraryTabDisplayModes.ToArray();
         var libraryView = new LibraryTabView { DataContext = library };
         var window = new Window
@@ -38,7 +42,7 @@ public class NavigationToolTabBarTests
             Content = libraryView,
             Width = width,
             Height = 480,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         try
         {
@@ -109,23 +113,30 @@ public class NavigationToolTabBarTests
     {
         TopLevel top = TopLevel.GetTopLevel(control)!;
         TabStrip? strip = control.FindAncestorOfType<TabStrip>();
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            if (!IsDrawnAtLayout(control))
-                return false;
-
-            if (strip is not null)
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
             {
-                foreach (TabStripItem sibling in strip.GetLogicalDescendants().OfType<TabStripItem>())
-                {
-                    if (sibling.IsVisible && sibling.Bounds is { Width: > 4, Height: > 4 } && !IsDrawnAtLayout(sibling))
-                        return false;
-                }
-            }
+                HeadlessTestHelpers.Render();
+                if (!IsDrawnAtLayout(control))
+                    return false;
 
-            return true;
-        }, message: "The control is not drawn where it is laid out.");
+                if (strip is not null)
+                {
+                    foreach (TabStripItem sibling in strip.GetLogicalDescendants().OfType<TabStripItem>())
+                    {
+                        if (
+                            sibling.IsVisible
+                            && sibling.Bounds is { Width: > 4, Height: > 4 }
+                            && !IsDrawnAtLayout(sibling)
+                        )
+                            return false;
+                    }
+                }
+
+                return true;
+            },
+            message: "The control is not drawn where it is laid out."
+        );
 
         bool IsDrawnAtLayout(Control target)
         {
@@ -140,19 +151,22 @@ public class NavigationToolTabBarTests
                 && HitsLocal(target, new Point(midX, target.Bounds.Height - insetY));
         }
 
-        bool HitsLocal(Control target, Point local)
-            => target.TranslatePoint(local, top) is { } point && HitsAt(target, point);
+        bool HitsLocal(Control target, Point local) =>
+            target.TranslatePoint(local, top) is { } point && HitsAt(target, point);
 
-        bool HitsAt(Control target, Point point)
-            => top.InputHitTest(point) is Visual hit
-               && (hit == target || target.IsVisualAncestorOf(hit));
+        bool HitsAt(Control target, Point point) =>
+            top.InputHitTest(point) is Visual hit && (hit == target || target.IsVisualAncestorOf(hit));
     }
 
     [AvaloniaTest]
     public async Task Pressing_and_releasing_after_tab_shift_keeps_the_pressed_section_selected()
     {
         await TestShell.OpenNewSceneAsync("navigation-release-shift");
-        using var library = new LibraryTabViewModel(TestShell.FontManager, TestShell.Library, TestShell.Configuration.EditorConfig);
+        using var library = new LibraryTabViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            TestShell.Configuration.EditorConfig
+        );
         var originalModes = library.LibraryTabDisplayModes.ToArray();
         foreach (string key in library.LibraryTabDisplayModes.Keys.ToArray())
             library.LibraryTabDisplayModes[key] = LibraryTabDisplayMode.Show;
@@ -162,7 +176,7 @@ public class NavigationToolTabBarTests
             Content = view,
             Width = 640,
             Height = 480,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         try
         {
@@ -188,12 +202,17 @@ public class NavigationToolTabBarTests
             Assert.That(strip.SelectedIndex, Is.EqualTo(1));
 
             TabStripItem? releaseTab = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                releaseTab = (window.InputHitTest(pressPoint) as Visual)?.FindAncestorOfType<TabStripItem>(includeSelf: true);
-                return releaseTab is not null && !ReferenceEquals(releaseTab, items[1]);
-            }, message: "Another tab did not slide under the release point after selecting section 1.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    releaseTab = (window.InputHitTest(pressPoint) as Visual)?.FindAncestorOfType<TabStripItem>(
+                        includeSelf: true
+                    );
+                    return releaseTab is not null && !ReferenceEquals(releaseTab, items[1]);
+                },
+                message: "Another tab did not slide under the release point after selecting section 1."
+            );
             Assert.That(releaseTab, Is.Not.Null.And.Not.SameAs(items[1]));
 
             // Releasing at the same coordinate must not hijack selection onto the tab that slid underneath.

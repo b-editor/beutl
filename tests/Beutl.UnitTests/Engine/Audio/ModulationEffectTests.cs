@@ -9,7 +9,6 @@ using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Media;
 using Beutl.Media.Source;
-
 using static Beutl.UnitTests.Engine.Audio.AudioEffectAssertions;
 using static Beutl.UnitTests.Engine.Audio.AudioTestWaves;
 
@@ -21,8 +20,8 @@ public class ModulationEffectTests
     private const int SampleRate = 48000;
     private const int Window = 4800;
 
-    private static float Sine(long sample, double frequency = 440)
-        => 0.5f * (float)Math.Sin(Math.PI * 2 * frequency * sample / SampleRate);
+    private static float Sine(long sample, double frequency = 440) =>
+        0.5f * (float)Math.Sin(Math.PI * 2 * frequency * sample / SampleRate);
 
     [Test]
     public void The_properties_stay_in_their_ranges()
@@ -33,7 +32,12 @@ public class ModulationEffectTests
         AssertNameAndRange(vibrato.Rate, "Rate", VibratoEffect.RateMin, VibratoEffect.RateMax);
         AssertNameAndRange(vibrato.Depth, "Depth", VibratoEffect.DepthMin, VibratoEffect.DepthMax);
         var ring = new RingModulatorEffect();
-        AssertNameAndRange(ring.Frequency, "Frequency", RingModulatorEffect.FrequencyMin, RingModulatorEffect.FrequencyMax);
+        AssertNameAndRange(
+            ring.Frequency,
+            "Frequency",
+            RingModulatorEffect.FrequencyMin,
+            RingModulatorEffect.FrequencyMax
+        );
         AssertNameAndRange(ring.Mix, "Mix", 0, 100);
     }
 
@@ -82,12 +86,14 @@ public class ModulationEffectTests
         var effect = new RingModulatorEffect { Frequency = { Value = 100 } };
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = 100 },
-            Easing = { Value = new BackEaseOut() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 100 },
+                Easing = { Value = new BackEaseOut() },
+            }
+        );
         effect.Mix.SetKeyFrameAnimation(animation);
 
         float[] output = Run(effect, _ => 0.5f, SampleRate);
@@ -134,12 +140,14 @@ public class ModulationEffectTests
         var effect = new VibratoEffect();
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = VibratoEffect.DepthMax },
-            Easing = { Value = easeOut ? new BackEaseOut() : new BackEaseIn() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = VibratoEffect.DepthMax },
+                Easing = { Value = easeOut ? new BackEaseOut() : new BackEaseIn() },
+            }
+        );
         effect.Depth.SetKeyFrameAnimation(animation);
 
         float[] output = Run(effect, _ => 0.5f, SampleRate);
@@ -154,7 +162,10 @@ public class ModulationEffectTests
     {
         var effect = new VibratoEffect { Rate = { Value = 5 }, Depth = { Value = VibratoEffect.DepthMax } };
         using var context = new AudioContext(SampleRate, 2);
-        AudioNode node = effect.CreateNode(context, context.AddNode(new FunctionSource(sample => sample < Window ? 0.5f : 0f)));
+        AudioNode node = effect.CreateNode(
+            context,
+            context.AddNode(new FunctionSource(sample => sample < Window ? 0.5f : 0f))
+        );
         int latency = node.GetTotalLatencySamples(SampleRate);
 
         using (node.Process(AudioTestContexts.AtSample(0, Window, SampleRate))) { }
@@ -176,12 +187,25 @@ public class ModulationEffectTests
     {
         var effect = new VibratoEffect { Rate = { Value = 5 } };
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = VibratoEffect.DepthMax } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.1) }, Value = { Value = VibratoEffect.DepthMax } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.11) }, Value = { Value = 0 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = VibratoEffect.DepthMax } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(0.1) },
+                Value = { Value = VibratoEffect.DepthMax },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.11) }, Value = { Value = 0 } }
+        );
         effect.Depth.SetKeyFrameAnimation(animation);
         using var context = new AudioContext(SampleRate, 2);
-        AudioNode node = effect.CreateNode(context, context.AddNode(new FunctionSource(sample => sample < Window ? 0.5f : 0f)));
+        AudioNode node = effect.CreateNode(
+            context,
+            context.AddNode(new FunctionSource(sample => sample < Window ? 0.5f : 0f))
+        );
 
         using (node.Process(AudioTestContexts.AtSample(0, Window, SampleRate))) { }
         using AudioBuffer tail = node.Flush(AudioTestContexts.AtSample(Window, 960, SampleRate));
@@ -269,8 +293,12 @@ public class ModulationEffectTests
         var effect = new PitchShiftEffect();
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 12 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 12 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 12 } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 12 } }
+        );
         effect.Semitones.SetKeyFrameAnimation(animation);
 
         float[] output = Run(effect, sample => Sine(sample), SampleRate);
@@ -309,26 +337,40 @@ public class ModulationEffectTests
         var reads = new List<long>();
         var effect = new PitchShiftEffect { Semitones = { Value = 12 } };
         using var context = new AudioContext(SampleRate, 2);
-        AudioNode node = effect.CreateNode(context, context.AddNode(new FunctionSource(sample =>
-        {
-            reads.Add(sample);
-            return Sine(sample);
-        })));
+        AudioNode node = effect.CreateNode(
+            context,
+            context.AddNode(
+                new FunctionSource(sample =>
+                {
+                    reads.Add(sample);
+                    return Sine(sample);
+                })
+            )
+        );
 
         var blocks = new List<float>();
         for (int start = 0; start < End + Window; start += Window)
         {
-            var range = new TimeRange(MediaTime.FromSamples(start, SampleRate), MediaTime.FromSamples(Window, SampleRate));
-            using AudioBuffer buffer = node.Process(new AudioProcessContext(range, SampleRate, new Beutl.Animation.AnimationSampler(), range)
-            {
-                ProcessEndTime = MediaTime.FromSamples(End, SampleRate),
-            });
+            var range = new TimeRange(
+                MediaTime.FromSamples(start, SampleRate),
+                MediaTime.FromSamples(Window, SampleRate)
+            );
+            using AudioBuffer buffer = node.Process(
+                new AudioProcessContext(range, SampleRate, new Beutl.Animation.AnimationSampler(), range)
+                {
+                    ProcessEndTime = MediaTime.FromSamples(End, SampleRate),
+                }
+            );
             blocks.AddRange(buffer.GetChannelData(0).ToArray());
         }
 
         Assert.Multiple(() =>
         {
-            Assert.That(reads.Max(), Is.LessThan(End), "The upstream's tail starts at the end, so nothing past it is read.");
+            Assert.That(
+                reads.Max(),
+                Is.LessThan(End),
+                "The upstream's tail starts at the end, so nothing past it is read."
+            );
             Assert.That(blocks.Skip(End + SampleRate / 100), Is.All.EqualTo(0f));
             Assert.That(blocks.Take(End - SampleRate / 10).Max(Math.Abs), Is.GreaterThan(0.3f));
         });
@@ -339,25 +381,32 @@ public class ModulationEffectTests
     [Test]
     public void PitchShift_reads_a_real_file_at_the_positions_it_should()
     {
-        WithTemporaryWave(SampleRate, SampleRate * 4, i => (Sine(i, 440.25), Sine(i, 440.25)), source =>
-        {
-            float[] original = Compose(source, null);
-            float[] unshifted = Compose(source, new PitchShiftEffect());
-            // A keyframe that stays at no shift keeps the stretcher running without changing the sound.
-            var held = new PitchShiftEffect();
-            var animation = new KeyFrameAnimation<float>();
-            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } });
-            held.Semitones.SetKeyFrameAnimation(animation);
-            float[] stretched = Compose(source, held);
-            float[] shifted = Compose(source, new PitchShiftEffect { Semitones = { Value = 12 } });
-
-            Assert.Multiple(() =>
+        WithTemporaryWave(
+            SampleRate,
+            SampleRate * 4,
+            i => (Sine(i, 440.25), Sine(i, 440.25)),
+            source =>
             {
-                Assert.That(unshifted, Is.EqualTo(original));
-                Assert.That(stretched, Is.EqualTo(original).Within(0.001f));
-                Assert.That(Pitch(shifted), Is.EqualTo(880).Within(880 * 0.06));
-            });
-        });
+                float[] original = Compose(source, null);
+                float[] unshifted = Compose(source, new PitchShiftEffect());
+                // A keyframe that stays at no shift keeps the stretcher running without changing the sound.
+                var held = new PitchShiftEffect();
+                var animation = new KeyFrameAnimation<float>();
+                animation.KeyFrames.Add(
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } }
+                );
+                held.Semitones.SetKeyFrameAnimation(animation);
+                float[] stretched = Compose(source, held);
+                float[] shifted = Compose(source, new PitchShiftEffect { Semitones = { Value = 12 } });
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(unshifted, Is.EqualTo(original));
+                    Assert.That(stretched, Is.EqualTo(original).Within(0.001f));
+                    Assert.That(Pitch(shifted), Is.EqualTo(880).Within(880 * 0.06));
+                });
+            }
+        );
     }
 
     [Test]
@@ -368,9 +417,16 @@ public class ModulationEffectTests
         var limiter = new LimiterEffect { Lookahead = { Value = 10 }, Threshold = { Value = 0 } };
         var effect = new PitchShiftEffect { Semitones = { Value = 12 } };
         using var context = new AudioContext(SampleRate, 2);
-        AudioNode node = effect.CreateNode(context, limiter.CreateNode(context, context.AddNode(new FunctionSource(sample => Sine(sample)))));
+        AudioNode node = effect.CreateNode(
+            context,
+            limiter.CreateNode(context, context.AddNode(new FunctionSource(sample => Sine(sample))))
+        );
         var range = new TimeRange(MediaTime.Zero, MediaTime.FromSamples(End, SampleRate));
-        using (node.Process(new AudioProcessContext(range, SampleRate, new AnimationSampler(), range) { ProcessEndTime = range.End })) { }
+        using (
+            node.Process(
+                new AudioProcessContext(range, SampleRate, new AnimationSampler(), range) { ProcessEndTime = range.End }
+            )
+        ) { }
         int latency = node.GetTotalLatencySamples(SampleRate);
         Assert.That(latency, Is.GreaterThan(0));
 
@@ -389,11 +445,20 @@ public class ModulationEffectTests
         if (effect != null)
             sound.Effect.Value = effect;
 
-        using var resource = sound.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = Beutl.UnitTests.Engine.Graphics.Rendering.TestMediaHelper.CreateRegistry() });
+        using var resource = sound.ToResource(
+            new CompositionContext(MediaTime.Zero)
+            {
+                Decoders = Beutl.UnitTests.Engine.Graphics.Rendering.TestMediaHelper.CreateRegistry(),
+            }
+        );
         using var composer = new Composer { SampleRate = SampleRate };
         var range = new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
-        var frame = new CompositionFrame(ImmutableArray.Create<EngineObject.Resource>(resource),
-            range, default, new CompositionEligibility([sound]));
+        var frame = new CompositionFrame(
+            ImmutableArray.Create<EngineObject.Resource>(resource),
+            range,
+            default,
+            new CompositionEligibility([sound])
+        );
         using AudioBuffer? output = composer.Compose(range, frame);
         return output!.GetChannelData(0).ToArray();
     }
@@ -458,7 +523,8 @@ public class ModulationEffectTests
         {
             if (samples[i - 1] < 0 && samples[i] >= 0)
             {
-                if (first < 0) first = i;
+                if (first < 0)
+                    first = i;
                 last = i;
                 crossings++;
             }

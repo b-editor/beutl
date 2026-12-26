@@ -20,11 +20,9 @@ internal static class SkslSnippetMerger
     private const string StagePrefix = "__beutl_s";
     private const string SourceHeader = "uniform shader src;\n";
     private const string MainHeader =
-        "half4 main(float2 coord) {\n"
-        + "    half4 " + GeneratedPixelName + " = src.eval(coord);\n";
+        "half4 main(float2 coord) {\n" + "    half4 " + GeneratedPixelName + " = src.eval(coord);\n";
     private const string HeadMainHeader =
-        "half4 main(float2 coord) {\n"
-        + "    half4 " + GeneratedPixelName + " = " + HeadEntryPointName + "(coord);\n";
+        "half4 main(float2 coord) {\n" + "    half4 " + GeneratedPixelName + " = " + HeadEntryPointName + "(coord);\n";
     private const string MainFooter = "    return " + GeneratedPixelName + ";\n}\n";
     private static readonly HashSet<string> s_headEntryPoint = new(StringComparer.Ordinal) { "main" };
     private static readonly int s_currentPixelFixedSourceByteCount =
@@ -36,26 +34,20 @@ internal static class SkslSnippetMerger
         + SkslLexer.Tokenize(MainHeader).Count
         + SkslLexer.Tokenize(MainFooter).Count;
     private static readonly int s_headFixedSourceByteCount =
-        Encoding.UTF8.GetByteCount(HeadMainHeader)
-        + Encoding.UTF8.GetByteCount(MainFooter);
+        Encoding.UTF8.GetByteCount(HeadMainHeader) + Encoding.UTF8.GetByteCount(MainFooter);
     private static readonly int s_headFixedProgramTokenCount =
-        SkslLexer.Tokenize(HeadMainHeader).Count
-        + SkslLexer.Tokenize(MainFooter).Count;
+        SkslLexer.Tokenize(HeadMainHeader).Count + SkslLexer.Tokenize(MainFooter).Count;
 
-    public static SkslMergedProgram Merge(
-        IReadOnlyList<ShaderDescription> stages,
-        SkslBackendBudget? budget = null)
+    public static SkslMergedProgram Merge(IReadOnlyList<ShaderDescription> stages, SkslBackendBudget? budget = null)
     {
         PreparedStage[] prepared = ValidateAndPrepare(stages);
-        return CreateProgram(
-            prepared,
-            budget ?? SkslBackendBudget.Unlimited,
-            CalculateMetrics(prepared));
+        return CreateProgram(prepared, budget ?? SkslBackendBudget.Unlimited, CalculateMetrics(prepared));
     }
 
     public static IReadOnlyList<SkslMergedProgram> MergeAndSplit(
         IReadOnlyList<ShaderDescription> stages,
-        SkslBackendBudget budget)
+        SkslBackendBudget budget
+    )
     {
         ArgumentNullException.ThrowIfNull(budget);
         PreparedStage[] prepared = ValidateAndPrepare(stages);
@@ -115,7 +107,8 @@ internal static class SkslSnippetMerger
             {
                 throw new ArgumentException(
                     "A WholeSource shader can participate only as the first stage of a snippet run.",
-                    nameof(stages));
+                    nameof(stages)
+                );
             }
             result[index] = Prepare(index, description);
         }
@@ -126,9 +119,7 @@ internal static class SkslSnippetMerger
     {
         bool isWholeSourceHead = description.Kind == ShaderDescriptionKind.WholeSource;
         string prefix = isWholeSourceHead ? HeadPrefix : GetPrefix(index);
-        IReadOnlySet<string> renamedNames = isWholeSourceHead
-            ? s_headEntryPoint
-            : description.Source.TopLevelSymbols;
+        IReadOnlySet<string> renamedNames = isWholeSourceHead ? s_headEntryPoint : description.Source.TopLevelSymbols;
         RenameResult renamed = Rename(description.Source, prefix, renamedNames);
         bool appendNewline = renamed.Source.Length == 0 || renamed.Source[^1] != '\n';
         string invocation = isWholeSourceHead ? string.Empty : CreateInvocation(prefix);
@@ -139,9 +130,7 @@ internal static class SkslSnippetMerger
         if (invocation.Length != 0)
         {
             sourceBytes = SaturatingAdd(sourceBytes, Encoding.UTF8.GetByteCount(invocation));
-            programTokens = SaturatingAdd(
-                programTokens,
-                SkslLexer.Tokenize(invocation).Count);
+            programTokens = SaturatingAdd(programTokens, SkslLexer.Tokenize(invocation).Count);
         }
         return new PreparedStage(
             index,
@@ -154,13 +143,15 @@ internal static class SkslSnippetMerger
             GetUniformVectorCount(description.Source),
             description.Resources.Count,
             sourceBytes,
-            programTokens);
+            programTokens
+        );
     }
 
     private static SkslMergedProgram CreateProgram(
         IReadOnlyList<PreparedStage> stages,
         SkslBackendBudget budget,
-        ProgramMetrics metrics)
+        ProgramMetrics metrics
+    )
     {
         var source = new StringBuilder();
         bool hasWholeSourceHead = stages[0].IsWholeSourceHead;
@@ -185,7 +176,8 @@ internal static class SkslSnippetMerger
                 stageIndex,
                 prepared.Description,
                 prepared.IsWholeSourceHead ? string.Empty : prepared.Prefix,
-                bindingLayouts);
+                bindingLayouts
+            );
         }
 
         source.Append(hasWholeSourceHead ? HeadMainHeader : MainHeader);
@@ -206,7 +198,8 @@ internal static class SkslSnippetMerger
             metrics.SamplerCount,
             metrics.SourceByteCount,
             metrics.ProgramTokenCount,
-            overflow);
+            overflow
+        );
     }
 
     internal static bool IsRendererGeneratedName(string name)
@@ -219,21 +212,18 @@ internal static class SkslSnippetMerger
         ReadOnlySpan<char> suffix = name.AsSpan(StagePrefix.Length);
         int separator = suffix.IndexOf('_');
         return separator > 0
-               && (separator == 1 || suffix[0] != '0')
-               && separator + 1 < suffix.Length
-               && int.TryParse(suffix[..separator], out int stageIndex)
-               && stageIndex >= 0;
+            && (separator == 1 || suffix[0] != '0')
+            && separator + 1 < suffix.Length
+            && int.TryParse(suffix[..separator], out int stageIndex)
+            && stageIndex >= 0;
     }
 
     private static string GetPrefix(int stageIndex) => $"{StagePrefix}{stageIndex}_";
 
-    private static string CreateInvocation(string prefix)
-        => $"    {GeneratedPixelName} = {prefix}apply({GeneratedPixelName});\n";
+    private static string CreateInvocation(string prefix) =>
+        $"    {GeneratedPixelName} = {prefix}apply({GeneratedPixelName});\n";
 
-    private static RenameResult Rename(
-        SkslSource source,
-        string prefix,
-        IReadOnlySet<string> names)
+    private static RenameResult Rename(SkslSource source, string prefix, IReadOnlySet<string> names)
     {
         List<SkslToken> tokens = SkslLexer.Tokenize(source.Text);
         var result = new StringBuilder(source.Text.Length + (names.Count * prefix.Length));
@@ -241,9 +231,7 @@ internal static class SkslSnippetMerger
         for (int index = 0; index < tokens.Count; index++)
         {
             SkslToken token = tokens[index];
-            if (!token.IsIdentifier
-                || !names.Contains(token.Text)
-                || index > 0 && tokens[index - 1].Text == ".")
+            if (!token.IsIdentifier || !names.Contains(token.Text) || index > 0 && tokens[index - 1].Text == ".")
             {
                 continue;
             }
@@ -269,26 +257,23 @@ internal static class SkslSnippetMerger
         int stageIndex,
         ShaderDescription description,
         string prefix,
-        ImmutableArray<SkslMergedBindingLayout>.Builder result)
+        ImmutableArray<SkslMergedBindingLayout>.Builder result
+    )
     {
         for (int bindingIndex = 0; bindingIndex < description.Uniforms.Count; bindingIndex++)
         {
             ShaderUniformBinding binding = description.Uniforms[bindingIndex];
-            result.Add(new SkslMergedBindingLayout(
-                stageIndex,
-                bindingIndex,
-                SkslBindingKind.Uniform,
-                prefix + binding.Name));
+            result.Add(
+                new SkslMergedBindingLayout(stageIndex, bindingIndex, SkslBindingKind.Uniform, prefix + binding.Name)
+            );
         }
 
         for (int bindingIndex = 0; bindingIndex < description.Resources.Count; bindingIndex++)
         {
             ShaderResourceBinding binding = description.Resources[bindingIndex];
-            result.Add(new SkslMergedBindingLayout(
-                stageIndex,
-                bindingIndex,
-                SkslBindingKind.Resource,
-                prefix + binding.Name));
+            result.Add(
+                new SkslMergedBindingLayout(stageIndex, bindingIndex, SkslBindingKind.Resource, prefix + binding.Name)
+            );
         }
     }
 
@@ -314,9 +299,7 @@ internal static class SkslSnippetMerger
             return type[^1] - '0';
 
         int separator = type.IndexOf('x', StringComparison.Ordinal);
-        if (separator > 0
-            && type.AsSpan(separator + 1).Length == 1
-            && char.IsAsciiDigit(type[separator + 1]))
+        if (separator > 0 && type.AsSpan(separator + 1).Length == 1 && char.IsAsciiDigit(type[separator + 1]))
         {
             return type[separator + 1] - '0';
         }
@@ -324,9 +307,7 @@ internal static class SkslSnippetMerger
         return 1;
     }
 
-    private static ImmutableArray<SkslBackendLimit> GetOverflowReasons(
-        ProgramMetrics metrics,
-        SkslBackendBudget budget)
+    private static ImmutableArray<SkslBackendLimit> GetOverflowReasons(ProgramMetrics metrics, SkslBackendBudget budget)
     {
         Span<SkslBackendLimit> result = stackalloc SkslBackendLimit[5];
         int count = 0;
@@ -343,12 +324,12 @@ internal static class SkslSnippetMerger
         return ImmutableArray.Create(result[..count]);
     }
 
-    private static bool FitsBudget(ProgramMetrics metrics, SkslBackendBudget budget)
-        => metrics.StageCount <= budget.MaxStages
-           && metrics.UniformVectorCount <= budget.MaxUniformVectors
-           && metrics.SamplerCount <= budget.MaxSamplers
-           && metrics.SourceByteCount <= budget.MaxSourceBytes
-           && metrics.ProgramTokenCount <= budget.MaxProgramTokens;
+    private static bool FitsBudget(ProgramMetrics metrics, SkslBackendBudget budget) =>
+        metrics.StageCount <= budget.MaxStages
+        && metrics.UniformVectorCount <= budget.MaxUniformVectors
+        && metrics.SamplerCount <= budget.MaxSamplers
+        && metrics.SourceByteCount <= budget.MaxSourceBytes
+        && metrics.ProgramTokenCount <= budget.MaxProgramTokens;
 
     private static int SaturatingAdd(int left, int right)
     {
@@ -373,7 +354,8 @@ internal static class SkslSnippetMerger
         int UniformVectorCount,
         int ResourceCount,
         int SourceByteCount,
-        int ProgramTokenCount);
+        int ProgramTokenCount
+    );
 
     private readonly record struct RenameResult(string Source, int TokenCount);
 
@@ -383,26 +365,25 @@ internal static class SkslSnippetMerger
         int UniformVectorCount,
         int SamplerCount,
         int SourceByteCount,
-        int ProgramTokenCount)
+        int ProgramTokenCount
+    )
     {
-        public static ProgramMetrics CreateEmpty(bool hasWholeSourceHead)
-            => new(
+        public static ProgramMetrics CreateEmpty(bool hasWholeSourceHead) =>
+            new(
                 0,
                 0,
                 1,
-                hasWholeSourceHead
-                    ? s_headFixedSourceByteCount
-                    : s_currentPixelFixedSourceByteCount,
-                hasWholeSourceHead
-                    ? s_headFixedProgramTokenCount
-                    : s_currentPixelFixedProgramTokenCount);
+                hasWholeSourceHead ? s_headFixedSourceByteCount : s_currentPixelFixedSourceByteCount,
+                hasWholeSourceHead ? s_headFixedProgramTokenCount : s_currentPixelFixedProgramTokenCount
+            );
 
-        public ProgramMetrics Add(PreparedStage stage)
-            => new(
+        public ProgramMetrics Add(PreparedStage stage) =>
+            new(
                 SaturatingAdd(StageCount, 1),
                 SaturatingAdd(UniformVectorCount, stage.UniformVectorCount),
                 SaturatingAdd(SamplerCount, stage.ResourceCount),
                 SaturatingAdd(SourceByteCount, stage.SourceByteCount),
-                SaturatingAdd(ProgramTokenCount, stage.ProgramTokenCount));
+                SaturatingAdd(ProgramTokenCount, stage.ProgramTokenCount)
+            );
     }
 }

@@ -15,11 +15,7 @@ internal sealed unsafe class VulkanBuffer : IBuffer, IVulkanContextResource
 
     public VulkanContext OwnerContext => _context;
 
-    public VulkanBuffer(
-        VulkanContext context,
-        ulong size,
-        BufferUsage usage,
-        MemoryProperty memoryProperties)
+    public VulkanBuffer(VulkanContext context, ulong size, BufferUsage usage, MemoryProperty memoryProperties)
     {
         _context = context;
         _size = size;
@@ -35,7 +31,7 @@ internal sealed unsafe class VulkanBuffer : IBuffer, IVulkanContextResource
             SType = StructureType.BufferCreateInfo,
             Size = size,
             Usage = vulkanUsage,
-            SharingMode = SharingMode.Exclusive
+            SharingMode = SharingMode.Exclusive,
         };
 
         Buffer buffer;
@@ -65,7 +61,7 @@ internal sealed unsafe class VulkanBuffer : IBuffer, IVulkanContextResource
         {
             SType = StructureType.MemoryAllocateInfo,
             AllocationSize = memReqs.Size,
-            MemoryTypeIndex = memoryTypeIndex
+            MemoryTypeIndex = memoryTypeIndex,
         };
 
         DeviceMemory memory;
@@ -91,7 +87,8 @@ internal sealed unsafe class VulkanBuffer : IBuffer, IVulkanContextResource
 
     public Buffer Handle => _buffer;
 
-    public void Upload<T>(ReadOnlySpan<T> data) where T : unmanaged
+    public void Upload<T>(ReadOnlySpan<T> data)
+        where T : unmanaged
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -137,7 +134,8 @@ internal sealed unsafe class VulkanBuffer : IBuffer, IVulkanContextResource
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         Buffer buffer = _buffer;

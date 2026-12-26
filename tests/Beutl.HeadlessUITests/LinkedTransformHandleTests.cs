@@ -34,8 +34,20 @@ public sealed class LinkedTransformHandleTests
     public async Task A_body_drag_with_a_linked_x_moves_the_followed_elements_x()
     {
         using PreviewHost host = await PreviewHost.OpenAsync();
-        var (editor, view, window, source, target, sourceElement, targetElement, sourceTranslate, targetTranslate,
-            sourceRotation, targetRotation, sourceScale) = host;
+        var (
+            editor,
+            view,
+            window,
+            source,
+            target,
+            sourceElement,
+            targetElement,
+            sourceTranslate,
+            targetTranslate,
+            sourceRotation,
+            targetRotation,
+            sourceScale
+        ) = host;
         string link = PropertyPaths.GetPropertyCode(targetTranslate, targetTranslate.X);
         sourceTranslate.X.Expression = new StringExpression<float>(link);
         editor.HistoryManager.Commit("test setup");
@@ -58,8 +70,10 @@ public sealed class LinkedTransformHandleTests
             Assert.That(targetTranslate.X.Value, Is.EqualTo(expectedDeltaX).Within(0.5));
             Assert.That(sourceTranslate.X.Value, Is.EqualTo(0f), "The source keeps its stored value.");
             Assert.That(sourceTranslate.X.Expression?.ExpressionString, Is.EqualTo(link));
-            Assert.That(sourceTranslate.X.Evaluate(new EvaluationContext(MediaTime.Zero)),
-                Is.EqualTo(targetTranslate.X.Value));
+            Assert.That(
+                sourceTranslate.X.Evaluate(new EvaluationContext(MediaTime.Zero)),
+                Is.EqualTo(targetTranslate.X.Value)
+            );
             Assert.That(targetTranslate.Y.Value, Is.EqualTo(400f));
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(beforeUndo + 1));
         });
@@ -88,9 +102,12 @@ public sealed class LinkedTransformHandleTests
         Assert.That(overlay.HitTest(start), Is.EqualTo(TransformHandlesOverlay.HandleKind.Rotate));
         double radians = 20 * Math.PI / 180;
         Avalonia.Vector v = start - pivot;
-        AvaPoint end = pivot + new Avalonia.Vector(
-            v.X * Math.Cos(radians) - v.Y * Math.Sin(radians),
-            v.X * Math.Sin(radians) + v.Y * Math.Cos(radians));
+        AvaPoint end =
+            pivot
+            + new Avalonia.Vector(
+                v.X * Math.Cos(radians) - v.Y * Math.Sin(radians),
+                v.X * Math.Sin(radians) + v.Y * Math.Cos(radians)
+            );
 
         Drag(view, window, start, end);
         await RenderPreviewAsync(editor);
@@ -100,8 +117,10 @@ public sealed class LinkedTransformHandleTests
             Assert.That(targetRotation.Rotation.Value, Is.EqualTo(20).Within(0.5));
             Assert.That(sourceRotation.Rotation.Value, Is.EqualTo(0f), "The source keeps its stored value.");
             Assert.That(sourceRotation.Rotation.Expression?.ExpressionString, Is.EqualTo(link));
-            Assert.That(sourceRotation.Rotation.Evaluate(new EvaluationContext(MediaTime.Zero)),
-                Is.EqualTo(targetRotation.Rotation.Value));
+            Assert.That(
+                sourceRotation.Rotation.Evaluate(new EvaluationContext(MediaTime.Zero)),
+                Is.EqualTo(targetRotation.Rotation.Value)
+            );
         });
 
         editor.HistoryManager.Undo();
@@ -136,7 +155,8 @@ public sealed class LinkedTransformHandleTests
             Assert.That(host.SourceTranslate.X.Expression?.ExpressionString, Is.EqualTo(link));
             Assert.That(
                 notifications.All.Select(notification => (notification.Type, notification.Title, notification.Message)),
-                Is.EqualTo(new[] { (NotificationType.Warning, Strings.Lock, Strings.LayerIsLocked) }));
+                Is.EqualTo(new[] { (NotificationType.Warning, Strings.Lock, Strings.LayerIsLocked) })
+            );
         });
     }
 
@@ -164,16 +184,23 @@ public sealed class LinkedTransformHandleTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(target.Width.Value, Is.GreaterThan(105f),
-                "The changed axis is written once, not overwritten by the unchanged other axis.");
+            Assert.That(
+                target.Width.Value,
+                Is.GreaterThan(105f),
+                "The changed axis is written once, not overwritten by the unchanged other axis."
+            );
             Assert.That(sourceScale.ScaleX.Value, Is.EqualTo(100f));
             Assert.That(sourceScale.ScaleY.Value, Is.EqualTo(100f));
             Assert.That(sourceScale.ScaleX.Expression?.ExpressionString, Is.EqualTo(link));
             Assert.That(sourceScale.ScaleY.Expression?.ExpressionString, Is.EqualTo(link));
-            Assert.That(sourceScale.ScaleX.Evaluate(new EvaluationContext(MediaTime.Zero)),
-                Is.EqualTo(target.Width.Value));
-            Assert.That(sourceScale.ScaleY.Evaluate(new EvaluationContext(MediaTime.Zero)),
-                Is.EqualTo(target.Width.Value));
+            Assert.That(
+                sourceScale.ScaleX.Evaluate(new EvaluationContext(MediaTime.Zero)),
+                Is.EqualTo(target.Width.Value)
+            );
+            Assert.That(
+                sourceScale.ScaleY.Evaluate(new EvaluationContext(MediaTime.Zero)),
+                Is.EqualTo(target.Width.Value)
+            );
         });
     }
 
@@ -199,8 +226,11 @@ public sealed class LinkedTransformHandleTests
         Drag(view, window, from, to);
         await RenderPreviewAsync(editor);
 
-        Assert.That(target.Width.Value, Is.EqualTo(start + expectedDelta).Within(0.5),
-            "The axis that does not move leaves the change of the other.");
+        Assert.That(
+            target.Width.Value,
+            Is.EqualTo(start + expectedDelta).Within(0.5),
+            "The axis that does not move leaves the change of the other."
+        );
     }
 
     [AvaloniaTest]
@@ -215,14 +245,28 @@ public sealed class LinkedTransformHandleTests
         ((FilterEffectGroup)shape.FilterEffect.Value!).Children.Add(targetEffect);
         string link = PropertyPaths.GetPropertyCode(targetEffect, targetEffect.Position);
         sourceEffect.Position.Expression = new StringExpression<BtlPoint>(link);
-        await editor.GetRequiredService<IElementAdder>().AddAsync(
-            [new ElementDescription(
-                MediaTime.Zero, MediaTime.FromSeconds(4), 0, new ElementSource.EngineObject(() => shape))],
-            CancellationToken.None);
+        await editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(4),
+                        0,
+                        new ElementSource.EngineObject(() => shape)
+                    ),
+                ],
+                CancellationToken.None
+            );
         editor.GetRequiredService<IEditorSelection>().Select(sourceEffect);
         editor.HistoryManager.Commit("test setup");
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 900, Height = 560 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 560,
+        };
         try
         {
             window.Show();
@@ -237,8 +281,9 @@ public sealed class LinkedTransformHandleTests
             AvaPoint to = from + new Avalonia.Vector(32, 19);
             Assert.That(overlay.HitTestEditingHandle(from)?.Provider, Is.SameAs(sourceEffect));
             AvaPoint targetFrame = overlay.Viewport!.ToFrame(to);
-            BtlPoint expected = overlay.UserMatrix.Invert().Transform(
-                new BtlPoint((float)targetFrame.X, (float)targetFrame.Y));
+            BtlPoint expected = overlay
+                .UserMatrix.Invert()
+                .Transform(new BtlPoint((float)targetFrame.X, (float)targetFrame.Y));
 
             window.MouseDown(ToWindow(view, window, from), MouseButton.Left);
             window.MouseMove(ToWindow(view, window, Midpoint(from, to)), RawInputModifiers.LeftMouseButton);
@@ -290,17 +335,20 @@ public sealed class LinkedTransformHandleTests
     private static AvaPoint[] Corners(TransformHandlesOverlay overlay)
     {
         BtlRect bounds = overlay.LocalBounds;
-        return [.. new[] { bounds.TopLeft, bounds.TopRight, bounds.BottomRight, bounds.BottomLeft }.Select(local =>
-        {
-            BtlPoint p = overlay.UserMatrix.Transform(local);
-            return new AvaPoint(p.X * overlay.FrameScale, p.Y * overlay.FrameScale);
-        })];
+        return
+        [
+            .. new[] { bounds.TopLeft, bounds.TopRight, bounds.BottomRight, bounds.BottomLeft }.Select(local =>
+            {
+                BtlPoint p = overlay.UserMatrix.Transform(local);
+                return new AvaPoint(p.X * overlay.FrameScale, p.Y * overlay.FrameScale);
+            }),
+        ];
     }
 
     private static AvaPoint Midpoint(AvaPoint a, AvaPoint b) => new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
 
-    private static AvaPoint ToWindow(PlayerView view, Window window, AvaPoint imagePoint)
-        => view.image.TranslatePoint(imagePoint, window)!.Value;
+    private static AvaPoint ToWindow(PlayerView view, Window window, AvaPoint imagePoint) =>
+        view.image.TranslatePoint(imagePoint, window)!.Value;
 
     private static async Task RenderPreviewAsync(EditViewModel editor)
     {
@@ -316,10 +364,20 @@ public sealed class LinkedTransformHandleTests
     private sealed class PreviewHost : IDisposable
     {
         public PreviewHost(
-            Project project, Window window, EditViewModel editor, PlayerView view,
-            RectShape source, RectShape target, Element sourceElement, Element targetElement,
-            TranslateTransform sourceTranslate, TranslateTransform targetTranslate,
-            RotationTransform sourceRotation, RotationTransform targetRotation, ScaleTransform sourceScale)
+            Project project,
+            Window window,
+            EditViewModel editor,
+            PlayerView view,
+            RectShape source,
+            RectShape target,
+            Element sourceElement,
+            Element targetElement,
+            TranslateTransform sourceTranslate,
+            TranslateTransform targetTranslate,
+            RotationTransform sourceRotation,
+            RotationTransform targetRotation,
+            ScaleTransform sourceScale
+        )
         {
             Project = project;
             Window = window;
@@ -353,8 +411,10 @@ public sealed class LinkedTransformHandleTests
         public static async Task<PreviewHost> OpenAsync()
         {
             TestGpu.RequireAnyDevice();
-            (Project project, Scene scene, EditViewModel editor) =
-                await TestShell.OpenNewSceneAsync("linked-transform-handles", duration: MediaTime.FromSeconds(4));
+            (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+                "linked-transform-handles",
+                duration: MediaTime.FromSeconds(4)
+            );
             var source = new RectShape { Width = { Value = 200 }, Height = { Value = 100 } };
             var target = new RectShape { Width = { Value = 200 }, Height = { Value = 100 } };
             (TranslateTransform sourceTranslate, RotationTransform sourceRotation, ScaleTransform sourceScale) =
@@ -362,14 +422,29 @@ public sealed class LinkedTransformHandleTests
             (TranslateTransform targetTranslate, RotationTransform targetRotation, _) = AddCanonical(target);
             targetTranslate.Y.Value = 400;
             ElementAddResult sourceResult = await TestShell.AddElementAsync(
-                editor, () => source, MediaTime.Zero, MediaTime.FromSeconds(4), layer: 1);
+                editor,
+                () => source,
+                MediaTime.Zero,
+                MediaTime.FromSeconds(4),
+                layer: 1
+            );
             ElementAddResult targetResult = await TestShell.AddElementAsync(
-                editor, () => target, MediaTime.Zero, MediaTime.FromSeconds(4), layer: 2);
+                editor,
+                () => target,
+                MediaTime.Zero,
+                MediaTime.FromSeconds(4),
+                layer: 2
+            );
             Element sourceElement = sourceResult.Elements.Single();
             Element targetElement = targetResult.Elements.Single();
             editor.GetRequiredService<IEditorSelection>().Select(sourceElement);
             var view = new PlayerView { DataContext = editor.Player };
-            var window = new Window { Content = view, Width = 900, Height = 640 };
+            var window = new Window
+            {
+                Content = view,
+                Width = 900,
+                Height = 640,
+            };
             window.Show();
             HeadlessTestHelpers.Render();
             editor.Player.IsMoveMode.Value = true;
@@ -377,8 +452,20 @@ public sealed class LinkedTransformHandleTests
             HeadlessTestHelpers.Render(3);
             Assert.That(view.image.Bounds.Width, Is.GreaterThan(0));
             return new PreviewHost(
-                project, window, editor, view, source, target, sourceElement, targetElement,
-                sourceTranslate, targetTranslate, sourceRotation, targetRotation, sourceScale);
+                project,
+                window,
+                editor,
+                view,
+                source,
+                target,
+                sourceElement,
+                targetElement,
+                sourceTranslate,
+                targetTranslate,
+                sourceRotation,
+                targetRotation,
+                sourceScale
+            );
         }
 
         public void Dispose()
@@ -387,7 +474,8 @@ public sealed class LinkedTransformHandleTests
         }
 
         private static (TranslateTransform Translate, RotationTransform Rotation, ScaleTransform Scale) AddCanonical(
-            Drawable drawable)
+            Drawable drawable
+        )
         {
             var group = (TransformGroup)drawable.Transform.Value!;
             var translate = new TranslateTransform();
@@ -400,10 +488,19 @@ public sealed class LinkedTransformHandleTests
         }
 
         public void Deconstruct(
-            out EditViewModel editor, out PlayerView view, out Window window,
-            out RectShape source, out RectShape target, out Element sourceElement, out Element targetElement,
-            out TranslateTransform sourceTranslate, out TranslateTransform targetTranslate,
-            out RotationTransform sourceRotation, out RotationTransform targetRotation, out ScaleTransform sourceScale)
+            out EditViewModel editor,
+            out PlayerView view,
+            out Window window,
+            out RectShape source,
+            out RectShape target,
+            out Element sourceElement,
+            out Element targetElement,
+            out TranslateTransform sourceTranslate,
+            out TranslateTransform targetTranslate,
+            out RotationTransform sourceRotation,
+            out RotationTransform targetRotation,
+            out ScaleTransform sourceScale
+        )
         {
             editor = Editor;
             view = View;

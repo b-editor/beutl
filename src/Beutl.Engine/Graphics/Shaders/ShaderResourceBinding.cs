@@ -15,7 +15,8 @@ internal readonly struct ShaderResourceBinding
         RenderResource resource,
         ShaderResourceCoordinateSpace coordinateSpace,
         object binderIdentity,
-        Action<ShaderResourceWriter, object, ShaderExecutionContext> bind)
+        Action<ShaderResourceWriter, object, ShaderExecutionContext> bind
+    )
     {
         Name = name;
         _resource = resource;

@@ -8,7 +8,9 @@ public sealed class DispatcherCancellationTests
 {
     [TestCase(false)]
     [TestCase(true)]
-    public async Task InvokeAsync_CancelledWhileEnteringExecutionContext_DoesNotRaiseUnhandledException(bool returnsValue)
+    public async Task InvokeAsync_CancelledWhileEnteringExecutionContext_DoesNotRaiseUnhandledException(
+        bool returnsValue
+    )
     {
         var dispatcher = Dispatcher.Spawn();
         dispatcher.Thread.IsBackground = true;
@@ -35,12 +37,26 @@ public sealed class DispatcherCancellationTests
         {
             ambient.Value = marker;
             Task operation = returnsValue
-                ? dispatcher.InvokeAsync(() => { invoked = true; return 42; }, ct: cancellation.Token)
-                : dispatcher.InvokeAsync(() => { invoked = true; }, ct: cancellation.Token);
+                ? dispatcher.InvokeAsync(
+                    () =>
+                    {
+                        invoked = true;
+                        return 42;
+                    },
+                    ct: cancellation.Token
+                )
+                : dispatcher.InvokeAsync(
+                    () =>
+                    {
+                        invoked = true;
+                    },
+                    ct: cancellation.Token
+                );
             ambient.Value = null;
 
-            TaskCanceledException? failure = await Assert.ThrowsAsync<TaskCanceledException>(
-                async () => await operation.WaitAsync(TimeSpan.FromSeconds(5)));
+            TaskCanceledException? failure = await Assert.ThrowsAsync<TaskCanceledException>(async () =>
+                await operation.WaitAsync(TimeSpan.FromSeconds(5))
+            );
 
             // Drain the preceding operation, including its unhandled-exception notification.
             await dispatcher.InvokeAsync(() => { }).WaitAsync(TimeSpan.FromSeconds(5));

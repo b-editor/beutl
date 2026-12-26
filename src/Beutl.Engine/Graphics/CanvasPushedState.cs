@@ -22,9 +22,7 @@ public partial class ImmediateCanvas
         {
             public static readonly NoOpPushedState Instance = new();
 
-            public override void Pop(ImmediateCanvas canvas)
-            {
-            }
+            public override void Pop(ImmediateCanvas canvas) { }
         }
 
         // Restores matrix, density, and base transform to the enclosing scope.
@@ -63,7 +61,8 @@ public partial class ImmediateCanvas
             BlendMode BlendMode,
             bool ProductRectangleCoverage,
             int Count,
-            SKPaint Paint) : CanvasPushedState
+            SKPaint Paint
+        ) : CanvasPushedState
         {
             public override void Pop(ImmediateCanvas canvas)
             {
@@ -74,10 +73,8 @@ public partial class ImmediateCanvas
             }
         }
 
-        internal record DirectBlendModePushedState(
-            BlendMode BlendMode,
-            BlendMode? DirectBlendMode,
-            int Count) : CanvasPushedState
+        internal record DirectBlendModePushedState(BlendMode BlendMode, BlendMode? DirectBlendMode, int Count)
+            : CanvasPushedState
         {
             public override void Pop(ImmediateCanvas canvas)
             {
@@ -102,7 +99,8 @@ public partial class ImmediateCanvas
             float Opacity,
             float? DirectOpacity,
             SKColorFilter? DirectOpacityFilter,
-            CachedOpacityColorFilter? FilterLease) : CanvasPushedState
+            CachedOpacityColorFilter? FilterLease
+        ) : CanvasPushedState
         {
             public override void Pop(ImmediateCanvas canvas)
             {

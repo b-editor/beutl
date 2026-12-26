@@ -13,7 +13,9 @@ internal static class TimelineEditingModeMenu
 {
     public static void Populate(FAMenuFlyoutSubItem menu, string timelinePath)
     {
-        menu.Items.Add(CreateToggle(timelinePath, "IsRazorMode", "timeline.toggleRazorMode", Strings.RazorTool, Icon.Cut));
+        menu.Items.Add(
+            CreateToggle(timelinePath, "IsRazorMode", "timeline.toggleRazorMode", Strings.RazorTool, Icon.Cut)
+        );
         menu.Items.Add(CreateToggle(timelinePath, "IsSlipMode", "timeline.toggleSlipMode", Strings.SlipTool));
         menu.Items.Add(CreateToggle(timelinePath, "IsRollMode", "timeline.toggleRollMode", Strings.RollTool));
         menu.Items.Add(CreateToggle(timelinePath, "IsSlideMode", "timeline.toggleSlideMode", Strings.SlideTool));
@@ -22,12 +24,17 @@ internal static class TimelineEditingModeMenu
     }
 
     private static FAToggleMenuFlyoutItem CreateToggle(
-        string timelinePath, string property, string commandId, string text, Icon? icon = null)
+        string timelinePath,
+        string property,
+        string commandId,
+        string text,
+        Icon? icon = null
+    )
     {
         var item = new FAToggleMenuFlyoutItem
         {
             InputGesture = GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), commandId),
-            Text = text
+            Text = text,
         };
         if (icon is { } value)
         {
@@ -36,7 +43,8 @@ internal static class TimelineEditingModeMenu
 
         item.Bind(
             FAToggleMenuFlyoutItem.IsCheckedProperty,
-            new ReflectionBinding($"{timelinePath}{property}.Value") { Mode = BindingMode.TwoWay });
+            new ReflectionBinding($"{timelinePath}{property}.Value") { Mode = BindingMode.TwoWay }
+        );
         return item;
     }
 }

@@ -35,7 +35,9 @@ internal sealed class HeldDisk : IDisposable
             while (!_released.Exists(released => released(path)))
             {
                 if (onUIThread)
-                    throw new InvalidOperationException($"The UI thread asked about '{path}', and would wait for the disk.");
+                    throw new InvalidOperationException(
+                        $"The UI thread asked about '{path}', and would wait for the disk."
+                    );
                 if (!Monitor.Wait(_sync, s_patience))
                 {
                     _givenUp = path;
@@ -65,8 +67,10 @@ internal sealed class HeldDisk : IDisposable
         // Names the cause, as what a given up question leads to looks like a fault of the dialog.
         if (_givenUp is { } path)
         {
-            Assert.Fail($"The test held the answer about '{path}' for {s_patience.TotalMinutes} minutes, so HeldDisk "
-                + "gave it up. Other failures of this test may follow from that.");
+            Assert.Fail(
+                $"The test held the answer about '{path}' for {s_patience.TotalMinutes} minutes, so HeldDisk "
+                    + "gave it up. Other failures of this test may follow from that."
+            );
         }
     }
 }

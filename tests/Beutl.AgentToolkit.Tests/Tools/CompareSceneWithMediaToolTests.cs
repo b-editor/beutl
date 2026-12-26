@@ -28,10 +28,8 @@ public sealed class CompareSceneWithMediaToolTests
         double[] times = [0.1, 0.5, 1.5, 2.5];
 
         ToolResult<CompareSceneWithMediaResponse> result = ToolResultReader.Read<CompareSceneWithMediaResponse>(
-            await tools.CompareSceneWithMedia(
-                video,
-                timeSeconds: times,
-                cancellationToken: CancellationToken.None));
+            await tools.CompareSceneWithMedia(video, timeSeconds: times, cancellationToken: CancellationToken.None)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         CompareSceneWithMediaResponse response = result.Value!;
@@ -47,7 +45,10 @@ public sealed class CompareSceneWithMediaToolTests
             Assert.That(response.ComparedRegion, Is.EqualTo(new ComparedRegion(0, 0, 160, 90)));
             Assert.That(response.PixelDeltaThreshold, Is.EqualTo(48));
             Assert.That(response.Frames, Has.Count.EqualTo(4));
-            Assert.That(response.Frames.Select(frame => frame.ReferenceFrameIndex), Is.EqualTo(new[] { 3L, 15L, 45L, 75L }));
+            Assert.That(
+                response.Frames.Select(frame => frame.ReferenceFrameIndex),
+                Is.EqualTo(new[] { 3L, 15L, 45L, 75L })
+            );
         });
         for (int i = 0; i < times.Length; i++)
         {
@@ -80,10 +81,8 @@ public sealed class CompareSceneWithMediaToolTests
         double[] times = [0.1, 1.0, 2.5];
 
         ToolResult<CompareSceneWithMediaResponse> result = ToolResultReader.Read<CompareSceneWithMediaResponse>(
-            await tools.CompareSceneWithMedia(
-                video,
-                timeSeconds: times,
-                cancellationToken: CancellationToken.None));
+            await tools.CompareSceneWithMedia(video, timeSeconds: times, cancellationToken: CancellationToken.None)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         CompareSceneWithMediaResponse response = result.Value!;
@@ -91,7 +90,10 @@ public sealed class CompareSceneWithMediaToolTests
         {
             Assert.That(response.Frames, Has.Count.EqualTo(3));
             Assert.That(response.Frames.Select(frame => frame.ReferenceFrameIndex), Is.EqualTo(new[] { 3L, 30L, 75L }));
-            Assert.That(response.Frames.Select(frame => frame.StructuralSimilarity), Is.All.GreaterThanOrEqualTo(0.999));
+            Assert.That(
+                response.Frames.Select(frame => frame.StructuralSimilarity),
+                Is.All.GreaterThanOrEqualTo(0.999)
+            );
             Assert.That(response.Frames.Select(frame => frame.ChangedPixelRatio), Is.All.EqualTo(0));
         });
     }
@@ -107,16 +109,16 @@ public sealed class CompareSceneWithMediaToolTests
         RenderTools tools = CreateTools(session, decoder);
 
         ToolResult<CompareSceneWithMediaResponse> aligned = ToolResultReader.Read<CompareSceneWithMediaResponse>(
-            await tools.CompareSceneWithMedia(
-                video,
-                timeSeconds: [0.5],
-                cancellationToken: CancellationToken.None));
+            await tools.CompareSceneWithMedia(video, timeSeconds: [0.5], cancellationToken: CancellationToken.None)
+        );
         ToolResult<CompareSceneWithMediaResponse> shifted = ToolResultReader.Read<CompareSceneWithMediaResponse>(
             await tools.CompareSceneWithMedia(
                 video,
                 timeSeconds: [0.5],
                 referenceOffsetSeconds: 1.0 / 30,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -125,8 +127,10 @@ public sealed class CompareSceneWithMediaToolTests
             Assert.That(aligned.Value!.Frames.Single().ReferenceFrameIndex, Is.EqualTo(15));
             Assert.That(shifted.Value!.Frames.Single().ReferenceFrameIndex, Is.EqualTo(16));
             Assert.That(aligned.Value.Frames.Single().StructuralSimilarity, Is.GreaterThanOrEqualTo(0.999));
-            Assert.That(shifted.Value.Frames.Single().StructuralSimilarity,
-                Is.LessThan(aligned.Value.Frames.Single().StructuralSimilarity));
+            Assert.That(
+                shifted.Value.Frames.Single().StructuralSimilarity,
+                Is.LessThan(aligned.Value.Frames.Single().StructuralSimilarity)
+            );
             Assert.That(shifted.Value.Frames.Single().StructuralSimilarity, Is.LessThan(0.999));
             Assert.That(shifted.Value.Frames.Single().ChangedPixelRatio, Is.GreaterThan(0));
         });
@@ -147,17 +151,25 @@ public sealed class CompareSceneWithMediaToolTests
                 video,
                 timeSeconds: [1.5, 0.5, 0.1],
                 referenceTimeSeconds: [0.2, 1.8, 0.4],
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value!.Frames.Select(frame => frame.SceneTimeSeconds),
-                Is.EqualTo(new[] { 1.5, 0.5, 0.1 }).Within(1e-6));
-            Assert.That(result.Value.Frames.Select(frame => frame.ReferenceTimeSeconds),
-                Is.EqualTo(new[] { 0.2, 1.8, 0.4 }).Within(1e-6));
-            Assert.That(result.Value.Frames.Select(frame => frame.ReferenceFrameIndex),
-                Is.EqualTo(new[] { 6L, 54L, 12L }));
+            Assert.That(
+                result.Value!.Frames.Select(frame => frame.SceneTimeSeconds),
+                Is.EqualTo(new[] { 1.5, 0.5, 0.1 }).Within(1e-6)
+            );
+            Assert.That(
+                result.Value.Frames.Select(frame => frame.ReferenceTimeSeconds),
+                Is.EqualTo(new[] { 0.2, 1.8, 0.4 }).Within(1e-6)
+            );
+            Assert.That(
+                result.Value.Frames.Select(frame => frame.ReferenceFrameIndex),
+                Is.EqualTo(new[] { 6L, 54L, 12L })
+            );
         });
     }
 
@@ -166,20 +178,14 @@ public sealed class CompareSceneWithMediaToolTests
     {
         string workspace = TestWorkspace.CreateDirectory();
         string video = WriteVideo(workspace);
-        var decoder = new ReferenceMediaDecoderInfo
-        {
-            FrameSize = new PixelSize(160, 120),
-            SolidColor = (255, 0, 0),
-        };
+        var decoder = new ReferenceMediaDecoderInfo { FrameSize = new PixelSize(160, 120), SolidColor = (255, 0, 0) };
         Scene scene = CreateColorScene(workspace, sideBars: true);
         using var session = new AgentToolkitTestSession(scene);
         RenderTools tools = CreateTools(session, decoder);
 
         ToolResult<CompareSceneWithMediaResponse> result = ToolResultReader.Read<CompareSceneWithMediaResponse>(
-            await tools.CompareSceneWithMedia(
-                video,
-                timeSeconds: [0.5],
-                cancellationToken: CancellationToken.None));
+            await tools.CompareSceneWithMedia(video, timeSeconds: [0.5], cancellationToken: CancellationToken.None)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         CompareSceneWithMediaResponse response = result.Value!;
@@ -215,7 +221,9 @@ public sealed class CompareSceneWithMediaToolTests
                 video,
                 referenceOffsetSeconds: offset,
                 sampleCount: sampleCount,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         double lower = Math.Max(0, -offset);
@@ -239,7 +247,9 @@ public sealed class CompareSceneWithMediaToolTests
     [Test]
     [TestCase(false)]
     [TestCase(true)]
-    public async Task Compare_scene_with_media_writes_the_sheet_and_returns_image_only_when_requested(bool returnImageContent)
+    public async Task Compare_scene_with_media_writes_the_sheet_and_returns_image_only_when_requested(
+        bool returnImageContent
+    )
     {
         string workspace = TestWorkspace.CreateDirectory();
         string video = WriteVideo(workspace);
@@ -254,9 +264,9 @@ public sealed class CompareSceneWithMediaToolTests
             timeSeconds: [0.5, 1.5],
             outputPath: outputPath,
             returnImageContent: returnImageContent,
-            cancellationToken: CancellationToken.None);
-        ToolResult<CompareSceneWithMediaResponse> result =
-            ToolResultReader.Read<CompareSceneWithMediaResponse>(call);
+            cancellationToken: CancellationToken.None
+        );
+        ToolResult<CompareSceneWithMediaResponse> result = ToolResultReader.Read<CompareSceneWithMediaResponse>(call);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(result.Value!.ComparisonSheetPath, Is.Not.Null);
@@ -266,7 +276,8 @@ public sealed class CompareSceneWithMediaToolTests
             frameCount: 4,
             sourceWidth: 160,
             sourceHeight: 90,
-            maxColumns: 2);
+            maxColumns: 2
+        );
         Assert.Multiple(() =>
         {
             Assert.That(sheet, Is.Not.Null);
@@ -279,8 +290,10 @@ public sealed class CompareSceneWithMediaToolTests
             Assert.That(images, Has.Length.EqualTo(1));
             Assert.That(images[0].MimeType, Is.EqualTo("image/png"));
             using SKBitmap preview = SKBitmap.Decode(images[0].DecodedData.ToArray());
-            Assert.That(Math.Max(preview.Width, preview.Height),
-                Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge));
+            Assert.That(
+                Math.Max(preview.Width, preview.Height),
+                Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge)
+            );
         }
         else
         {
@@ -302,9 +315,9 @@ public sealed class CompareSceneWithMediaToolTests
             video,
             timeSeconds: [0.5],
             returnImageContent: true,
-            cancellationToken: CancellationToken.None);
-        ToolResult<CompareSceneWithMediaResponse> result =
-            ToolResultReader.Read<CompareSceneWithMediaResponse>(call);
+            cancellationToken: CancellationToken.None
+        );
+        ToolResult<CompareSceneWithMediaResponse> result = ToolResultReader.Read<CompareSceneWithMediaResponse>(call);
         ImageContentBlock image = call.Content.OfType<ImageContentBlock>().Single();
         JsonObject json = JsonNode.Parse(call.Content.OfType<TextContentBlock>().Single().Text)!["value"]!.AsObject();
 
@@ -333,13 +346,16 @@ public sealed class CompareSceneWithMediaToolTests
             sampleCount: 24,
             outputPath: writeSheet ? Path.Combine(workspace, "sheet.png") : null,
             returnImageContent: true,
-            cancellationToken: CancellationToken.None);
-        using SKBitmap image = SKBitmap.Decode(
-            call.Content.OfType<ImageContentBlock>().Single().DecodedData.ToArray());
+            cancellationToken: CancellationToken.None
+        );
+        using SKBitmap image = SKBitmap.Decode(call.Content.OfType<ImageContentBlock>().Single().DecodedData.ToArray());
 
         Assert.Multiple(() =>
         {
-            Assert.That(Math.Max(image.Width, image.Height), Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge));
+            Assert.That(
+                Math.Max(image.Width, image.Height),
+                Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge)
+            );
             Assert.That(Math.Min(image.Width, image.Height), Is.GreaterThan(400));
         });
     }
@@ -362,7 +378,9 @@ public sealed class CompareSceneWithMediaToolTests
                 timeSeconds: [0.5],
                 outputPath: video,
                 confirmOverwrite: confirmOverwrite,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -486,7 +504,9 @@ public sealed class CompareSceneWithMediaToolTests
                 referenceOffsetSeconds: referenceOffsetSeconds,
                 sampleCount: sampleCount,
                 outputPath: outputPath,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -511,10 +531,8 @@ public sealed class CompareSceneWithMediaToolTests
         RenderTools tools = CreateTools(session, decoder);
 
         ToolResult<CompareSceneWithMediaResponse> result = ToolResultReader.Read<CompareSceneWithMediaResponse>(
-            await tools.CompareSceneWithMedia(
-                video,
-                timeSeconds: [0.5],
-                cancellationToken: CancellationToken.None));
+            await tools.CompareSceneWithMedia(video, timeSeconds: [0.5], cancellationToken: CancellationToken.None)
+        );
 
         Assert.Multiple(() =>
         {
@@ -535,10 +553,8 @@ public sealed class CompareSceneWithMediaToolTests
         RenderTools tools = CreateTools(session, decoder);
 
         ToolResult<CompareSceneWithMediaResponse> result = ToolResultReader.Read<CompareSceneWithMediaResponse>(
-            await tools.CompareSceneWithMedia(
-                video,
-                timeSeconds: [0.5],
-                cancellationToken: CancellationToken.None));
+            await tools.CompareSceneWithMedia(video, timeSeconds: [0.5], cancellationToken: CancellationToken.None)
+        );
 
         Assert.Multiple(() =>
         {
@@ -575,12 +591,14 @@ public sealed class CompareSceneWithMediaToolTests
         };
         var source = new VideoSource();
         source.ReadFrom(new Uri(videoPath));
-        element.Objects.Add(new SourceVideo
-        {
-            Source = { Value = source },
-            OffsetPosition = { Value = MediaTime.Zero },
-            Speed = { Value = 100 },
-        });
+        element.Objects.Add(
+            new SourceVideo
+            {
+                Source = { Value = source },
+                OffsetPosition = { Value = MediaTime.Zero },
+                Speed = { Value = 100 },
+            }
+        );
         scene.Children.Add(element);
         return scene;
     }
@@ -612,7 +630,8 @@ public sealed class CompareSceneWithMediaToolTests
         float width,
         float height,
         Color color,
-        int zIndex)
+        int zIndex
+    )
     {
         var element = new Element
         {
@@ -621,12 +640,14 @@ public sealed class CompareSceneWithMediaToolTests
             ZIndex = { Value = zIndex },
             Uri = new Uri(Path.Combine(workspace, fileName)),
         };
-        element.Objects.Add(new RectShape
-        {
-            Width = { Value = width },
-            Height = { Value = height },
-            Fill = { Value = new SolidColorBrush(color) },
-        });
+        element.Objects.Add(
+            new RectShape
+            {
+                Width = { Value = width },
+                Height = { Value = height },
+                Fill = { Value = new SolidColorBrush(color) },
+            }
+        );
         scene.Children.Add(element);
     }
 

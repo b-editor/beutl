@@ -55,7 +55,11 @@ public class SourceVideoOriginalDurationTests
     [TestCase(200f, 1.0, 0.5, true)]
     [TestCase(50f, 1.0, 2.0, true)]
     public void TryGetOriginalDuration_OffsetAndSpeed_ReturnsTimeLeftOnTheTimeline(
-        float speed, double offset, double expected, bool keyframed)
+        float speed,
+        double offset,
+        double expected,
+        bool keyframed
+    )
     {
         SourceVideo video = CreateSourceVideo();
         video.OffsetPosition.Value = MediaTime.FromSeconds(offset);

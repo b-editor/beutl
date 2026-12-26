@@ -34,7 +34,12 @@ public partial class PlayerViewPlaybackInputTests
 
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await PreparePreview(view, window);
@@ -87,7 +92,12 @@ public partial class PlayerViewPlaybackInputTests
         editor.HistoryManager.Clear();
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await PreparePreview(view, window);
@@ -125,7 +135,12 @@ public partial class PlayerViewPlaybackInputTests
 
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await PreparePreview(view, window);
@@ -184,7 +199,12 @@ public partial class PlayerViewPlaybackInputTests
         float savedStep = config.Viewport3DTranslateSnapStep.Value;
 
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         Point point = default;
         try
         {
@@ -212,8 +232,11 @@ public partial class PlayerViewPlaybackInputTests
             Assert.Multiple(() =>
             {
                 Assert.That(x, Is.Not.EqualTo(12f).Within(1f), "Expected the cube to move during drag.");
-                Assert.That(MathF.Abs(x - MathF.Round(x / 50f) * 50f), Is.LessThan(1e-2f),
-                    $"Expected X={x} to align to 50-unit world grid.");
+                Assert.That(
+                    MathF.Abs(x - MathF.Round(x / 50f) * 50f),
+                    Is.LessThan(1e-2f),
+                    $"Expected X={x} to align to 50-unit world grid."
+                );
             });
         }
         finally
@@ -237,7 +260,12 @@ public partial class PlayerViewPlaybackInputTests
 
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await PreparePreview(view, window);
@@ -246,8 +274,14 @@ public partial class PlayerViewPlaybackInputTests
             await PreparePreview(view, window);
 
             Vector3Editor<float> editorControl = view.FindControl<Vector3Editor<float>>("gizmoHudEditor")!;
-            TextBox xBox = editorControl.GetVisualDescendants().OfType<TextBox>().First(static tb => tb.Name == "PART_InnerFirstTextBox");
-            TextBox yBox = editorControl.GetVisualDescendants().OfType<TextBox>().First(static tb => tb.Name == "PART_InnerSecondTextBox");
+            TextBox xBox = editorControl
+                .GetVisualDescendants()
+                .OfType<TextBox>()
+                .First(static tb => tb.Name == "PART_InnerFirstTextBox");
+            TextBox yBox = editorControl
+                .GetVisualDescendants()
+                .OfType<TextBox>()
+                .First(static tb => tb.Name == "PART_InnerSecondTextBox");
 
             // Focus and blur X without editing: precision is preserved and no undo entry is created.
             xBox.Focus();
@@ -272,7 +306,10 @@ public partial class PlayerViewPlaybackInputTests
 
             // Undo refreshes the HUD so a subsequent edit on Z does not restore the undone Y value.
             editor.HistoryManager.Undo();
-            TextBox zBox = editorControl.GetVisualDescendants().OfType<TextBox>().First(static tb => tb.Name == "PART_InnerThirdTextBox");
+            TextBox zBox = editorControl
+                .GetVisualDescendants()
+                .OfType<TextBox>()
+                .First(static tb => tb.Name == "PART_InnerThirdTextBox");
             zBox.Focus();
             zBox.Text = "77";
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);

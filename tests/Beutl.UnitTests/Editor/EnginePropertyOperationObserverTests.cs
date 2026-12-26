@@ -30,7 +30,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "Parent.FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "Parent.FloatValue"
+        );
         property.Value = 25f;
 
         Assert.That(receivedOperations, Has.Count.EqualTo(1));
@@ -47,7 +52,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<TestChildCoreObject>(
-            testObserver, engineObj, engineObj.Child, _sequenceGenerator, "Child");
+            testObserver,
+            engineObj,
+            engineObj.Child,
+            _sequenceGenerator,
+            "Child"
+        );
         childObj.Title.Value = "modified";
 
         Assert.That(receivedOperations, Has.Count.EqualTo(1));
@@ -66,7 +76,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<CoreList<TestChildCoreObject>>(
-            testObserver, engineObj, engineObj.Items, _sequenceGenerator, "Items");
+            testObserver,
+            engineObj,
+            engineObj.Items,
+            _sequenceGenerator,
+            "Items"
+        );
         item.Title.Value = "modified";
 
         Assert.That(receivedOperations, Has.Count.EqualTo(1));
@@ -84,9 +99,16 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 1.0f }, KeyTime = { Value = MediaTime.FromSeconds(1) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = 1.0f }, KeyTime = { Value = MediaTime.FromSeconds(1) } }
+        );
 
         Assert.That(receivedOperations, Has.Count.GreaterThanOrEqualTo(1));
     }
@@ -104,7 +126,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         property.Value = 75f;
 
@@ -127,7 +154,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         using (PublishingSuppression.Enter())
         {
@@ -148,7 +180,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<TestChildCoreObject>(
-            testObserver, engineObj, engineObj.Child, _sequenceGenerator, "Child");
+            testObserver,
+            engineObj,
+            engineObj.Child,
+            _sequenceGenerator,
+            "Child"
+        );
 
         var newChild = new TestChildCoreObject { Title = { Value = "new" } };
         engineObj.Child.Value = newChild;
@@ -170,7 +207,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<TestChildCoreObject>(
-            testObserver, engineObj, engineObj.Child, _sequenceGenerator, "Child");
+            testObserver,
+            engineObj,
+            engineObj.Child,
+            _sequenceGenerator,
+            "Child"
+        );
 
         var newChild = new TestChildCoreObject { Title = { Value = "new" } };
         engineObj.Child.Value = newChild;
@@ -190,7 +232,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         property.Value = 10f;
         property.Value = 20f;
@@ -221,7 +268,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         var newAnimation = new KeyFrameAnimation<float>();
         property.SetKeyFrameAnimation(newAnimation);
@@ -247,7 +299,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         using (PublishingSuppression.Enter())
         {
@@ -266,13 +323,20 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         var newAnimation = new KeyFrameAnimation<float>();
         property.SetKeyFrameAnimation(newAnimation);
         receivedOperations.Clear();
 
-        newAnimation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 1.0f }, KeyTime = { Value = MediaTime.FromSeconds(1) } });
+        newAnimation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = 1.0f }, KeyTime = { Value = MediaTime.FromSeconds(1) } }
+        );
 
         Assert.That(receivedOperations, Has.Count.GreaterThanOrEqualTo(1));
     }
@@ -289,13 +353,20 @@ public class EnginePropertyOperationObserverTests
         property.SetKeyFrameAnimation(oldAnimation);
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         var newAnimation = new KeyFrameAnimation<float>();
         property.SetKeyFrameAnimation(newAnimation);
         receivedOperations.Clear();
 
-        oldAnimation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 1.0f }, KeyTime = { Value = MediaTime.FromSeconds(1) } });
+        oldAnimation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = 1.0f }, KeyTime = { Value = MediaTime.FromSeconds(1) } }
+        );
 
         Assert.That(receivedOperations, Is.Empty);
     }
@@ -312,7 +383,12 @@ public class EnginePropertyOperationObserverTests
         property.SetKeyFrameAnimation(animation);
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
         receivedOperations.Clear();
 
         property.SetKeyFrameAnimation(null);
@@ -320,7 +396,10 @@ public class EnginePropertyOperationObserverTests
         Assert.That(receivedOperations, Has.Count.EqualTo(1));
         var operation = receivedOperations[0] as UpdatePropertyValueOperation<IExpression<float>>;
         Assert.That(operation, Is.Not.Null);
-        Assert.That((operation!.PropertyPath, operation.NewValue), Is.EqualTo(("FloatValue.Expression", (IExpression<float>?)null)));
+        Assert.That(
+            (operation!.PropertyPath, operation.NewValue),
+            Is.EqualTo(("FloatValue.Expression", (IExpression<float>?)null))
+        );
     }
 
     #endregion
@@ -336,7 +415,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         var expression = new TestExpression<float>(50f);
         property.Expression = expression;
@@ -361,7 +445,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         using (PublishingSuppression.Enter())
         {
@@ -382,7 +471,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
         receivedOperations.Clear();
 
         property.Expression = null;
@@ -405,7 +499,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
         receivedOperations.Clear();
 
         var newExpression = new TestExpression<float>(75f);
@@ -434,7 +533,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         observer.Dispose();
         property.Value = 50f;
@@ -451,7 +555,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         observer.Dispose();
         property.SetKeyFrameAnimation(new KeyFrameAnimation<float>());
@@ -468,7 +577,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         observer.Dispose();
         property.Expression = new TestExpression<float>(50f);
@@ -484,7 +598,12 @@ public class EnginePropertyOperationObserverTests
         bool completed = false;
 
         var observer = new EnginePropertyOperationObserver<float>(
-            null, engineObj, property, _sequenceGenerator, "FloatValue");
+            null,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
         using var subscription = observer.Operations.Subscribe(_ => { }, () => completed = true);
 
         observer.Dispose();
@@ -501,7 +620,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         var observer = new EnginePropertyOperationObserver<TestChildCoreObject>(
-            testObserver, engineObj, engineObj.Child, _sequenceGenerator, "Child");
+            testObserver,
+            engineObj,
+            engineObj.Child,
+            _sequenceGenerator,
+            "Child"
+        );
 
         observer.Dispose();
         childObj.Title.Value = "modified";
@@ -521,11 +645,18 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
         receivedOperations.Clear();
 
         observer.Dispose();
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 1.0f }, KeyTime = { Value = MediaTime.FromSeconds(1) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = 1.0f }, KeyTime = { Value = MediaTime.FromSeconds(1) } }
+        );
 
         Assert.That(receivedOperations, Is.Empty);
     }
@@ -544,7 +675,13 @@ public class EnginePropertyOperationObserverTests
         var propertyPathsToTrack = new HashSet<string> { "FloatValue.Animation" };
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue", propertyPathsToTrack);
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue",
+            propertyPathsToTrack
+        );
 
         property.Value = 50f;
 
@@ -561,12 +698,22 @@ public class EnginePropertyOperationObserverTests
         var propertyPathsToTrack = new HashSet<string> { "FloatValue.CurrentValue" };
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue", propertyPathsToTrack);
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue",
+            propertyPathsToTrack
+        );
 
         property.SetKeyFrameAnimation(new KeyFrameAnimation<float>());
 
-        var animationOps = receivedOperations.Where(op =>
-            op is UpdatePropertyValueOperation<KeyFrameAnimation<float>> update && update.PropertyPath.Contains("Animation")).ToList();
+        var animationOps = receivedOperations
+            .Where(op =>
+                op is UpdatePropertyValueOperation<KeyFrameAnimation<float>> update
+                && update.PropertyPath.Contains("Animation")
+            )
+            .ToList();
         Assert.That(animationOps, Is.Empty);
     }
 
@@ -580,12 +727,22 @@ public class EnginePropertyOperationObserverTests
         var propertyPathsToTrack = new HashSet<string> { "FloatValue.CurrentValue" };
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue", propertyPathsToTrack);
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue",
+            propertyPathsToTrack
+        );
 
         property.Expression = new TestExpression<float>(50f);
 
-        var expressionOps = receivedOperations.Where(op =>
-            op is UpdatePropertyValueOperation<IExpression<float>> update && update.PropertyPath.Contains("Expression")).ToList();
+        var expressionOps = receivedOperations
+            .Where(op =>
+                op is UpdatePropertyValueOperation<IExpression<float>> update
+                && update.PropertyPath.Contains("Expression")
+            )
+            .ToList();
         Assert.That(expressionOps, Is.Empty);
     }
 
@@ -598,7 +755,13 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue", null);
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue",
+            null
+        );
 
         property.Value = 50f;
         property.SetKeyFrameAnimation(new KeyFrameAnimation<float>());
@@ -620,7 +783,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         property.SetKeyFrameAnimation(new KeyFrameAnimation<float>());
         property.SetKeyFrameAnimation(new KeyFrameAnimation<float>());
@@ -638,7 +806,12 @@ public class EnginePropertyOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var observer = new EnginePropertyOperationObserver<float>(
-            testObserver, engineObj, property, _sequenceGenerator, "FloatValue");
+            testObserver,
+            engineObj,
+            property,
+            _sequenceGenerator,
+            "FloatValue"
+        );
 
         property.Expression = new TestExpression<float>(25f);
         property.Expression = new TestExpression<float>(50f);

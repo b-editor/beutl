@@ -7,10 +7,16 @@ internal static class AudioPlaybackOutput
     public static bool UseMultichannelBackend(AudioChannelLayout project) => project.ChannelCount > 2;
 
     // A factory seam keeps backend selection and initialization-failure coverage device-free.
-    public static T? TryCreateAVSampleBufferRenderer<T>(AudioChannelLayout project, bool isMacOS,
-        Func<T> createRenderer, ILogger logger) where T : class
+    public static T? TryCreateAVSampleBufferRenderer<T>(
+        AudioChannelLayout project,
+        bool isMacOS,
+        Func<T> createRenderer,
+        ILogger logger
+    )
+        where T : class
     {
-        if (!isMacOS || !UseMultichannelBackend(project)) return null;
+        if (!isMacOS || !UseMultichannelBackend(project))
+            return null;
         try
         {
             return createRenderer();
@@ -23,7 +29,9 @@ internal static class AudioPlaybackOutput
     }
 
     public static (AudioChannelLayout Layout, AudioChannelMatrix? Matrix) Create(
-        AudioChannelLayout project, AudioChannelLayout device)
+        AudioChannelLayout project,
+        AudioChannelLayout device
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(project.ChannelCount, nameof(project));
 

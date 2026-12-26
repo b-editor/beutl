@@ -48,7 +48,11 @@ public class PackageRestartButtonTests
                 Assert.That(restart.IsEffectivelyEnabled, Is.True);
                 Assert.That(restart.Classes, Does.Contain("accent"));
                 Assert.That(restart.Content, Is.EqualTo(Strings.Restart));
-                Assert.That(buttons.Where(x => x.Command == viewModel.Cancel), Is.Empty, "Cancel leaves the action cell.");
+                Assert.That(
+                    buttons.Where(x => x.Command == viewModel.Cancel),
+                    Is.Empty,
+                    "Cancel leaves the action cell."
+                );
                 Assert.That(buttons.Single(x => x.Command == viewModel.Install).Classes, Does.Contain("transparent"));
                 Assert.That(buttons.Single(x => x.Command == viewModel.Update).Classes, Does.Contain("transparent"));
                 Assert.That(buttons.Single(x => x.Command == viewModel.Uninstall).Classes, Does.Contain("transparent"));
@@ -104,7 +108,12 @@ public class PackageRestartButtonTests
     [TestCase(false, true, true, nameof(StubRow.Update))]
     [TestCase(false, false, false, nameof(StubRow.Install))]
     [TestCase(true, false, true, nameof(StubRow.Restart))]
-    public void Tab_reaches_only_the_action_a_library_row_shows(bool scheduled, bool update, bool installed, string shown)
+    public void Tab_reaches_only_the_action_a_library_row_shows(
+        bool scheduled,
+        bool update,
+        bool installed,
+        string shown
+    )
     {
         using var viewModel = new StubRow(scheduled, update, installed);
         (Window window, List<Button> buttons) = ShowRow(viewModel);
@@ -126,8 +135,11 @@ public class PackageRestartButtonTests
                     reached.Add(focused);
             }
 
-            Assert.That(reached, Is.EquivalentTo(new[] { action, overflow }),
-                string.Join(", ", reached.Select(x => x.Content)));
+            Assert.That(
+                reached,
+                Is.EquivalentTo(new[] { action, overflow }),
+                string.Join(", ", reached.Select(x => x.Content))
+            );
         }
         finally
         {
@@ -143,13 +155,33 @@ public class PackageRestartButtonTests
         using var handler = new StoreHandler(response, TestStore.CreateReleaseResponse("1.0.0"));
         using var http = new HttpClient(handler);
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        await using var app = new BeutlApiApplication(http, provider, TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var app = new BeutlApiApplication(
+            http,
+            provider,
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         var package = await app.GetResource<DiscoverService>().GetPackage(response.Name, CancellationToken.None);
-        using var viewModel = new PackageDetailsPageViewModel(package, app, new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
+        using var viewModel = new PackageDetailsPageViewModel(
+            package,
+            app,
+            new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            )
+        );
         await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
         PackageChangesQueue queue = app.GetResource<PackageChangesQueue>();
         var page = new PackageDetailsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 800,
+            Height = 600,
+        };
 
         try
         {
@@ -173,14 +205,21 @@ public class PackageRestartButtonTests
                 Assert.That(restart.Classes, Does.Contain("accent"));
                 Assert.That(restart.Content, Is.EqualTo(Strings.Restart));
                 Assert.That(cancel.IsEffectivelyVisible, Is.True);
-                Assert.That(restart.TranslatePoint(default, page)!.Value.Y, Is.LessThan(cancel.TranslatePoint(default, page)!.Value.Y));
+                Assert.That(
+                    restart.TranslatePoint(default, page)!.Value.Y,
+                    Is.LessThan(cancel.TranslatePoint(default, page)!.Value.Y)
+                );
                 Assert.That(FindButton(page, viewModel.Install).IsEffectivelyVisible, Is.False);
                 Assert.That(FindButton(page, viewModel.Update).IsEffectivelyVisible, Is.False);
                 Assert.That(FindButton(page, viewModel.Uninstall).IsEffectivelyVisible, Is.False);
             });
 
             // Without the runtime of the application, as here, Restart has nothing to quit and the change stays scheduled.
-            Assume.That(TestShell.MainViewModel.AppServices.GetService<AppRuntime>(), Is.Null, "Restarting would close a real shell.");
+            Assume.That(
+                TestShell.MainViewModel.AppServices.GetService<AppRuntime>(),
+                Is.Null,
+                "Restarting would close a real shell."
+            );
             await viewModel.Restart.ExecuteAsync().WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(viewModel.CanCancel.Value, Is.True);
         }
@@ -196,12 +235,13 @@ public class PackageRestartButtonTests
     {
         var page = new LibraryPage();
         var template = (IDataTemplate)page.Resources["UserPackageItemTemplate"]!;
-        Control content = new ContentPresenter
+        Control content = new ContentPresenter { Content = viewModel, ContentTemplate = template };
+        var window = new Window
         {
-            Content = viewModel,
-            ContentTemplate = template,
+            Content = content,
+            Width = 800,
+            Height = 300,
         };
-        var window = new Window { Content = content, Width = 800, Height = 300 };
         window.Show();
         HeadlessTestHelpers.Render();
         return (window, content.GetVisualDescendants().OfType<Button>().ToList());
@@ -237,8 +277,12 @@ public class PackageRestartButtonTests
             DisplayName = Observable.Return<string?>("Package").ToReadOnlyReactivePropertySlim();
             LogoUrl = Observable.Return<string?>(null).ToReadOnlyReactivePropertySlim();
             IsInstallButtonVisible = Observable.Return(!installed && !scheduled).ToReadOnlyReactivePropertySlim();
-            IsUninstallButtonVisible = Observable.Return(installed && !update && !scheduled).ToReadOnlyReactivePropertySlim();
-            IsUpdateButtonVisible = Observable.Return(installed && update && !scheduled).ToReadOnlyReactivePropertySlim();
+            IsUninstallButtonVisible = Observable
+                .Return(installed && !update && !scheduled)
+                .ToReadOnlyReactivePropertySlim();
+            IsUpdateButtonVisible = Observable
+                .Return(installed && update && !scheduled)
+                .ToReadOnlyReactivePropertySlim();
             CanCancel = Observable.Return(scheduled).ToReadOnlyReactivePropertySlim();
             Restart.Subscribe(() =>
             {

@@ -49,18 +49,16 @@ internal sealed class DrawableContentTexture : TextureSource.Resource, IRecorded
         RenderNode root = Record(1f);
         using var renderer = new RenderNodeRenderer(
             root,
-            new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = canvas,
-            });
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview, TargetDomain = canvas }
+        );
         Rect bounds = renderer.Measure().OutputBounds;
         float sanitizedDensity = RenderScaleUtilities.SanitizeOutputScale(density);
         // Anti-aliasing and glyph overshoot reach past the measured bounds; a 2D render keeps them, so the
         // card keeps a margin of device pixels for them too.
-        ContentBounds = !bounds.IsInvalid && bounds.Width > 0 && bounds.Height > 0
-            ? PixelAlign(bounds.Inflate(EdgeMargin / sanitizedDensity).Intersect(canvas), sanitizedDensity)
-            : default;
+        ContentBounds =
+            !bounds.IsInvalid && bounds.Width > 0 && bounds.Height > 0
+                ? PixelAlign(bounds.Inflate(EdgeMargin / sanitizedDensity).Intersect(canvas), sanitizedDensity)
+                : default;
     }
 
     /// <summary>
@@ -88,11 +86,8 @@ internal sealed class DrawableContentTexture : TextureSource.Resource, IRecorded
         RenderNode root = Record(1f);
         using var renderer = new RenderNodeRenderer(
             root,
-            new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(CanvasSize),
-            });
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview, TargetDomain = new Rect(CanvasSize) }
+        );
         return renderer.HitTest(canvasPoint);
     }
 

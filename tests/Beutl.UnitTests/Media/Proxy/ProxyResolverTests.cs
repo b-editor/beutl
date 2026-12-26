@@ -40,7 +40,8 @@ public class ProxyResolverTests
             ProxyPreset.Quarter,
             new PixelSize(100, 80),
             new PixelSize(25, 20),
-            new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        );
         DateTime beforeResolve = entry.LastUsedUtc;
         int touchCount = 0;
         _store.Changed += (_, e) =>
@@ -58,7 +59,10 @@ public class ProxyResolverTests
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.Not.Null);
-            Assert.That(result!.AbsoluteProxyFilePath, Is.EqualTo(Path.GetFullPath(Path.Combine(_root, entry.ProxyFileRelative))));
+            Assert.That(
+                result!.AbsoluteProxyFilePath,
+                Is.EqualTo(Path.GetFullPath(Path.Combine(_root, entry.ProxyFileRelative)))
+            );
             Assert.That(result.OriginalLogicalFrameSize, Is.EqualTo(new PixelSize(100, 80)));
             Assert.That(result.ProxyDecodedFrameSize, Is.EqualTo(new PixelSize(25, 20)));
             Assert.That(result.SupplyDensity, Is.EqualTo(0.25f).Within(1e-6));
@@ -195,8 +199,11 @@ public class ProxyResolverTests
         Assert.Multiple(() =>
         {
             Assert.That(expected, Is.GreaterThan(0));
-            Assert.That(_resolver.GetSourceVersion(pathKey), Is.EqualTo(expected),
-                "the path-keyed version must match the fingerprint-keyed one for an offline original");
+            Assert.That(
+                _resolver.GetSourceVersion(pathKey),
+                Is.EqualTo(expected),
+                "the path-keyed version must match the fingerprint-keyed one for an offline original"
+            );
         });
     }
 
@@ -259,14 +266,32 @@ public class ProxyResolverTests
         ProxyFingerprint baseFp = ProxyFingerprint.FromFile(source);
 
         // Older original: a denser Half proxy, generated earlier.
-        ProxyFingerprint oldFp = baseFp with { FileSizeBytes = 100, MtimeUtc = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc) };
-        RegisterProxyEntry(oldFp, ProxyPreset.Half, new PixelSize(100, 80), new PixelSize(50, 40),
-            new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        ProxyFingerprint oldFp = baseFp with
+        {
+            FileSizeBytes = 100,
+            MtimeUtc = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        };
+        RegisterProxyEntry(
+            oldFp,
+            ProxyPreset.Half,
+            new PixelSize(100, 80),
+            new PixelSize(50, 40),
+            new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        );
 
         // Newer original for the same path: a less-dense Quarter proxy, generated later.
-        ProxyFingerprint newFp = baseFp with { FileSizeBytes = 200, MtimeUtc = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc) };
-        RegisterProxyEntry(newFp, ProxyPreset.Quarter, new PixelSize(100, 80), new PixelSize(25, 20),
-            new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        ProxyFingerprint newFp = baseFp with
+        {
+            FileSizeBytes = 200,
+            MtimeUtc = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        };
+        RegisterProxyEntry(
+            newFp,
+            ProxyPreset.Quarter,
+            new PixelSize(100, 80),
+            new PixelSize(25, 20),
+            new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        );
 
         // Original gone → offline path-keyed resolve. Half is under the density cap and denser, so
         // density-only ranking would pick the OLD entry; the newest-source filter must beat that.
@@ -276,7 +301,11 @@ public class ProxyResolverTests
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.Not.Null);
-            Assert.That(result!.Source, Is.EqualTo(newFp), "the newest source version must win over a denser older proxy");
+            Assert.That(
+                result!.Source,
+                Is.EqualTo(newFp),
+                "the newest source version must win over a denser older proxy"
+            );
             Assert.That(result.Preset, Is.EqualTo(ProxyPreset.Quarter));
         });
     }
@@ -310,16 +339,40 @@ public class ProxyResolverTests
         ProxyFingerprint baseFp = ProxyFingerprint.FromFile(source);
 
         // Older source version: a Ready proxy generated earlier.
-        ProxyFingerprint oldFp = baseFp with { FileSizeBytes = 100, MtimeUtc = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc) };
-        RegisterProxyEntry(oldFp, ProxyPreset.Quarter, new PixelSize(100, 80), new PixelSize(25, 20),
-            new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        ProxyFingerprint oldFp = baseFp with
+        {
+            FileSizeBytes = 100,
+            MtimeUtc = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        };
+        RegisterProxyEntry(
+            oldFp,
+            ProxyPreset.Quarter,
+            new PixelSize(100, 80),
+            new PixelSize(25, 20),
+            new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        );
 
         // Newer source version (same path): only a Failed entry (regeneration failed), generated later.
-        ProxyFingerprint newFp = baseFp with { FileSizeBytes = 200, MtimeUtc = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc) };
+        ProxyFingerprint newFp = baseFp with
+        {
+            FileSizeBytes = 200,
+            MtimeUtc = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        };
         var newTime = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        _store.Register(new ProxyEntry(
-            newFp, ProxyPreset.Quarter, ProxyState.Failed, "hash/failed.mp4", 0,
-            new PixelSize(100, 80), new PixelSize(25, 20), newTime, newTime, "boom"));
+        _store.Register(
+            new ProxyEntry(
+                newFp,
+                ProxyPreset.Quarter,
+                ProxyState.Failed,
+                "hash/failed.mp4",
+                0,
+                new PixelSize(100, 80),
+                new PixelSize(25, 20),
+                newTime,
+                newTime,
+                "boom"
+            )
+        );
 
         // Original gone → offline path-keyed resolve. The newest source has no Ready proxy, so the
         // stale older Ready must not be served (returns null → fall back to original).
@@ -395,11 +448,17 @@ public class ProxyResolverTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(pinViolations, Is.Zero,
-                "IsPinned must be true immediately after Pin; a racing Unpin must not drop a concurrent Pin");
+            Assert.That(
+                pinViolations,
+                Is.Zero,
+                "IsPinned must be true immediately after Pin; a racing Unpin must not drop a concurrent Pin"
+            );
             Assert.That(liveHandles, Is.EqualTo(0));
-            Assert.That(_resolver.IsPinned(resolution.AbsoluteProxyFilePath), Is.False,
-                "after all handles are disposed, IsPinned must be false");
+            Assert.That(
+                _resolver.IsPinned(resolution.AbsoluteProxyFilePath),
+                Is.False,
+                "after all handles are disposed, IsPinned must be false"
+            );
         });
 
         // The count must not be stuck negative or corrupted: a subsequent single Pin makes IsPinned true.
@@ -414,24 +473,33 @@ public class ProxyResolverTests
     [TestCase("proxy.mp4", 0, false, true)] // invalid recorded size
     [TestCase("proxy.mp4", 3, false, false)] // proxy file missing
     [TestCase("proxy.mp4", 3, true, true)] // invalid original dimensions
-    public void Resolve_RejectsAReadyEntryItCannotServe(string relative, long recordedSize, bool emptyOriginal, bool writeFile)
+    public void Resolve_RejectsAReadyEntryItCannotServe(
+        string relative,
+        long recordedSize,
+        bool emptyOriginal,
+        bool writeFile
+    )
     {
         string root = Path.Combine(TestContext.CurrentContext.WorkDirectory, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         string source = CreateSourceFile();
         if (writeFile)
             File.WriteAllBytes(Path.Combine(root, relative), [1, 2, 3]);
-        var store = new UnsafeStore(root, new ProxyEntry(
-            ProxyFingerprint.FromFile(source),
-            ProxyPreset.Quarter,
-            ProxyState.Ready,
-            relative,
-            recordedSize,
-            emptyOriginal ? PixelSize.Empty : new PixelSize(100, 80),
-            new PixelSize(25, 20),
-            DateTime.UtcNow,
-            DateTime.UtcNow,
-            null));
+        var store = new UnsafeStore(
+            root,
+            new ProxyEntry(
+                ProxyFingerprint.FromFile(source),
+                ProxyPreset.Quarter,
+                ProxyState.Ready,
+                relative,
+                recordedSize,
+                emptyOriginal ? PixelSize.Empty : new PixelSize(100, 80),
+                new PixelSize(25, 20),
+                DateTime.UtcNow,
+                DateTime.UtcNow,
+                null
+            )
+        );
         var resolver = new ProxyResolver(store);
 
         ProxyResolution? result = resolver.Resolve(new Uri(source), ProxyPreset.Quarter);
@@ -444,10 +512,15 @@ public class ProxyResolverTests
     {
         var resolution = new ProxyResolution(
             Path.Combine(TestContext.CurrentContext.WorkDirectory, "proxy.mp4"),
-            new ProxyFingerprint(Path.Combine(TestContext.CurrentContext.WorkDirectory, "source.mov"), 1, DateTime.UtcNow),
+            new ProxyFingerprint(
+                Path.Combine(TestContext.CurrentContext.WorkDirectory, "source.mov"),
+                1,
+                DateTime.UtcNow
+            ),
             ProxyPreset.Quarter,
             new PixelSize(100, 80),
-            PixelSize.Empty);
+            PixelSize.Empty
+        );
 
         Assert.That(resolution.SupplyDensity, Is.EqualTo(1f));
     }
@@ -464,8 +537,8 @@ public class ProxyResolverTests
         ProxyPreset preset,
         PixelSize originalSize,
         PixelSize proxySize,
-        ProxyState state = ProxyState.Ready)
-        => RegisterProxyEntry(ProxyFingerprint.FromFile(source), preset, originalSize, proxySize, DateTime.UtcNow, state);
+        ProxyState state = ProxyState.Ready
+    ) => RegisterProxyEntry(ProxyFingerprint.FromFile(source), preset, originalSize, proxySize, DateTime.UtcNow, state);
 
     private ProxyEntry RegisterProxyEntry(
         ProxyFingerprint source,
@@ -473,7 +546,8 @@ public class ProxyResolverTests
         PixelSize originalSize,
         PixelSize proxySize,
         DateTime generatedAtUtc,
-        ProxyState state = ProxyState.Ready)
+        ProxyState state = ProxyState.Ready
+    )
     {
         string relative = Path.Combine(Guid.NewGuid().ToString("N"), $"{preset}.mp4");
         string path = Path.Combine(_root, relative);
@@ -490,7 +564,8 @@ public class ProxyResolverTests
             proxySize,
             generatedAtUtc,
             generatedAtUtc,
-            null);
+            null
+        );
 
         _store.Register(entry);
         return entry;
@@ -498,7 +573,11 @@ public class ProxyResolverTests
 
     private sealed class UnsafeStore(string root, ProxyEntry entry) : StubProxyStore(root)
     {
-        public override ProxyEntry? TryGet(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default)
+        public override ProxyEntry? TryGet(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            VideoDeinterlaceOptions deinterlace = default
+        )
         {
             return source == entry.Source && preset == entry.Preset ? entry : null;
         }

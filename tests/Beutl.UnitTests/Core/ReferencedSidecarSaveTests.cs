@@ -117,20 +117,22 @@ public class ReferencedSidecarSaveTests
         var second = Create("second", true);
         first.Next = second;
         second.Next = first;
-        JsonObject json = CoreSerializer.SerializeToJsonObject(first, new CoreSerializerOptions
-        {
-            BaseUri = first.Uri,
-            Mode = CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects,
-        });
+        JsonObject json = CoreSerializer.SerializeToJsonObject(
+            first,
+            new CoreSerializerOptions
+            {
+                BaseUri = first.Uri,
+                Mode = CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects,
+            }
+        );
         Assert.That(json["Next"]!.GetValue<string>(), Is.EqualTo("second.json"));
         Assert.That(Read(second)["Next"]!.GetValue<string>(), Is.EqualTo("first.json"));
     }
 
-    private FileNode Create(string name, bool converter)
-        => new() { Uri = new Uri(Path.Combine(_directory, name + ".json")), UseConverter = converter };
+    private FileNode Create(string name, bool converter) =>
+        new() { Uri = new Uri(Path.Combine(_directory, name + ".json")), UseConverter = converter };
 
-    private static JsonObject Read(FileNode node)
-        => JsonNode.Parse(File.ReadAllText(node.Uri!.LocalPath))!.AsObject();
+    private static JsonObject Read(FileNode node) => JsonNode.Parse(File.ReadAllText(node.Uri!.LocalPath))!.AsObject();
 
     private sealed class FileNode : CoreObject
     {
@@ -145,12 +147,14 @@ public class ReferencedSidecarSaveTests
         {
             // Turn unbounded recursion into an ordinary test failure, not a process-wide
             // StackOverflowException that would kill the rest of the test runner.
-            if (++SerializeCalls > 8) throw new InvalidOperationException("Recursive sidecar save did not terminate.");
+            if (++SerializeCalls > 8)
+                throw new InvalidOperationException("Recursive sidecar save did not terminate.");
             base.Serialize(context);
             context.SetValue(nameof(Value), Value);
             WriteReference(nameof(Next), Next);
             WriteReference(nameof(Other), Other);
-            if (ThrowAfterReferences) throw new InvalidOperationException("Injected save failure.");
+            if (ThrowAfterReferences)
+                throw new InvalidOperationException("Injected save failure.");
 
             void WriteReference(string name, FileNode? value)
             {

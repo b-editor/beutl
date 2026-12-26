@@ -21,8 +21,9 @@ public class AutoSaveServiceTests
     [SetUp]
     public void Setup()
     {
-        _directory = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.WorkDirectory,
-            "beutl-autosave-" + Guid.NewGuid().ToString("N")));
+        _directory = Path.GetFullPath(
+            Path.Combine(TestContext.CurrentContext.WorkDirectory, "beutl-autosave-" + Guid.NewGuid().ToString("N"))
+        );
         Directory.CreateDirectory(_directory);
     }
 
@@ -37,7 +38,10 @@ public class AutoSaveServiceTests
     [TestCase(false, false)]
     [TestCase(true, false)]
     [TestCase(true, true)]
-    public async Task FailedElementDeletionKeepsItsExclusionThroughSaveRetryAndUndo(bool asynchronous, bool removeWhileSaving)
+    public async Task FailedElementDeletionKeepsItsExclusionThroughSaveRetryAndUndo(
+        bool asynchronous,
+        bool removeWhileSaving
+    )
     {
         var scene = new Scene { Uri = CreateUri("main.scene") };
         var blocked = new Element { Uri = CreateUri("blocked/clip.belm") };
@@ -50,19 +54,26 @@ public class AutoSaveServiceTests
         var errors = new List<Exception>();
         using var errorSubscription = service.SaveError.Subscribe(errors.Add);
         IList<ChangeOperation> operations = [];
-        using var saveSubscription = harness.Observer.Operations.Buffer(harness.History.StateChanged)
+        using var saveSubscription = harness
+            .Observer.Operations.Buffer(harness.History.StateChanged)
             .Subscribe(batch => operations = batch);
         scene.Children.Add(blocked);
         harness.History.Commit("Add element");
 
         using var release = new ManualResetEventSlim();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (!removeWhileSaving || step != StorageWriteStep.Replace || path != blocked.Uri.LocalPath) return;
-                   started.TrySetResult();
-                   if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (!removeWhileSaving || step != StorageWriteStep.Replace || path != blocked.Uri.LocalPath)
+                        return;
+                    started.TrySetResult();
+                    if (!release.Wait(TimeSpan.FromSeconds(15)))
+                        throw new TimeoutException();
+                }
+            )
+        )
         {
             Task creation = SaveBatch(service, operations, asynchronous);
             try
@@ -71,7 +82,11 @@ public class AutoSaveServiceTests
                 {
                     await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
                     Assert.That(File.Exists(blocked.Uri.LocalPath), Is.False);
-                    new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Delete(scene, [blocked, removed]);
+                    new ElementStructureService(
+                        harness.History,
+                        new Beutl.Configuration.EditorConfig(),
+                        new DecoderRegistry(new())
+                    ).Delete(scene, [blocked, removed]);
                 }
             }
             finally
@@ -82,7 +97,11 @@ public class AutoSaveServiceTests
         }
         Assert.That(errors, Is.Empty);
         if (!removeWhileSaving)
-            new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Delete(scene, [blocked, removed]);
+            new ElementStructureService(
+                harness.History,
+                new Beutl.Configuration.EditorConfig(),
+                new DecoderRegistry(new())
+            ).Delete(scene, [blocked, removed]);
         IList<ChangeOperation> deletion = operations;
 
         // The editor serializes saves with its write lease. Fail the queued deletion only after
@@ -95,8 +114,10 @@ public class AutoSaveServiceTests
         else
         {
             mode = File.GetUnixFileMode(blockedDirectory);
-            File.SetUnixFileMode(blockedDirectory, mode
-                & ~(UnixFileMode.UserWrite | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite));
+            File.SetUnixFileMode(
+                blockedDirectory,
+                mode & ~(UnixFileMode.UserWrite | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)
+            );
         }
         try
         {
@@ -104,15 +125,21 @@ public class AutoSaveServiceTests
         }
         finally
         {
-            if (OperatingSystem.IsWindows()) File.SetAttributes(blocked.Uri.LocalPath, attributes);
-            else File.SetUnixFileMode(blockedDirectory, mode);
+            if (OperatingSystem.IsWindows())
+                File.SetAttributes(blocked.Uri.LocalPath, attributes);
+            else
+                File.SetUnixFileMode(blockedDirectory, mode);
         }
 
         Assert.Multiple(() =>
         {
             Assert.That(errors, Has.Count.EqualTo(1));
             Assert.That(File.Exists(blocked.Uri.LocalPath), Is.True);
-            Assert.That(File.Exists(removed.Uri.LocalPath), Is.False, "Other deletions in the same batch must still succeed.");
+            Assert.That(
+                File.Exists(removed.Uri.LocalPath),
+                Is.False,
+                "Other deletions in the same batch must still succeed."
+            );
             Assert.That(scene.Children, Is.EqualTo(new[] { retained }));
         });
         AssertRemovedElementsStayExcluded();
@@ -128,22 +155,31 @@ public class AutoSaveServiceTests
             Assert.That(errors, Is.Empty);
             Assert.That(File.Exists(blocked.Uri.LocalPath), Is.False);
             Assert.That(JsonNode.Parse(File.ReadAllText(scene.Uri.LocalPath))!["Elements"]!["Exclude"], Is.Null);
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri).Children.Select(child => child.Id.Value),
-                Is.EqualTo(new[] { retained.Id.Value }));
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Scene>(scene.Uri).Children.Select(child => child.Id.Value),
+                Is.EqualTo(new[] { retained.Id.Value })
+            );
         });
 
         harness.History.Undo();
         await SaveBatch(service, operations, asynchronous);
         Assert.That(errors, Is.Empty);
-        Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri).Children.Select(child => child.Id.Value),
-            Is.EquivalentTo(new[] { blocked.Id.Value, removed.Id.Value, retained.Id.Value }));
+        Assert.That(
+            CoreSerializer.RestoreFromUri<Scene>(scene.Uri).Children.Select(child => child.Id.Value),
+            Is.EquivalentTo(new[] { blocked.Id.Value, removed.Id.Value, retained.Id.Value })
+        );
 
         void AssertRemovedElementsStayExcluded()
         {
-            Assert.That(JsonNode.Parse(File.ReadAllText(scene.Uri.LocalPath))!["Elements"]!["Exclude"]?.GetValue<string>(),
-                Is.EqualTo("blocked/clip.belm"), "Keep only the file whose deletion failed excluded.");
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri).Children.Select(child => child.Id.Value),
-                Is.EqualTo(new[] { retained.Id.Value }));
+            Assert.That(
+                JsonNode.Parse(File.ReadAllText(scene.Uri.LocalPath))!["Elements"]!["Exclude"]?.GetValue<string>(),
+                Is.EqualTo("blocked/clip.belm"),
+                "Keep only the file whose deletion failed excluded."
+            );
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Scene>(scene.Uri).Children.Select(child => child.Id.Value),
+                Is.EqualTo(new[] { retained.Id.Value })
+            );
         }
     }
 
@@ -166,8 +202,8 @@ public class AutoSaveServiceTests
         var errors = new List<Exception>();
         using var errorSubscription = service.SaveError.Subscribe(errors.Add);
         Task pendingSave = Task.CompletedTask;
-        using var saveSubscription = harness.Observer.Operations
-            .Buffer(harness.History.StateChanged)
+        using var saveSubscription = harness
+            .Observer.Operations.Buffer(harness.History.StateChanged)
             .Subscribe(operations => pendingSave = SaveBatch(service, operations, asynchronous));
 
         scene.AddChild(element, ElementOverlapHandling.Auto, true);
@@ -178,7 +214,11 @@ public class AutoSaveServiceTests
         if (undoAddition)
             harness.History.Undo();
         else
-            new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Delete(scene, [element]);
+            new ElementStructureService(
+                harness.History,
+                new Beutl.Configuration.EditorConfig(),
+                new DecoderRegistry(new())
+            ).Delete(scene, [element]);
         await pendingSave;
 
         Assert.Multiple(() =>
@@ -234,11 +274,15 @@ public class AutoSaveServiceTests
         var errors = new List<Exception>();
         using var errorSubscription = service.SaveError.Subscribe(errors.Add);
         Task pendingSave = Task.CompletedTask;
-        using var saveSubscription = harness.Observer.Operations
-            .Buffer(harness.History.StateChanged)
+        using var saveSubscription = harness
+            .Observer.Operations.Buffer(harness.History.StateChanged)
             .Subscribe(operations => pendingSave = SaveBatch(service, operations, asynchronous));
 
-        new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Split(scene, [element], MediaTime.FromSeconds(4));
+        new ElementStructureService(
+            harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        ).Split(scene, [element], MediaTime.FromSeconds(4));
         await pendingSave;
 
         Element back = scene.Children.Single(child => child != element);
@@ -248,13 +292,18 @@ public class AutoSaveServiceTests
             Assert.That(errors, Is.Empty);
             Assert.That(File.Exists(back.Uri!.LocalPath), Is.True);
             Assert.That(patterns["Include"]!.GetValue<string>(), Is.EqualTo("**/*.belm"));
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri).Children.Select(child => child.Id.Value),
-                Is.EquivalentTo(new[] { element.Id.Value, back.Id.Value }));
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Scene>(scene.Uri).Children.Select(child => child.Id.Value),
+                Is.EquivalentTo(new[] { element.Id.Value, back.Id.Value })
+            );
         });
         harness.History.Undo();
         await pendingSave;
         Assert.That(File.Exists(back.Uri!.LocalPath), Is.False);
-        Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri).Children.Single().Length.Value, Is.EqualTo(MediaTime.FromSeconds(10)));
+        Assert.That(
+            CoreSerializer.RestoreFromUri<Scene>(scene.Uri).Children.Single().Length.Value,
+            Is.EqualTo(MediaTime.FromSeconds(10))
+        );
         harness.History.Redo();
         await pendingSave;
         Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri).Children, Has.Count.EqualTo(2));
@@ -325,7 +374,8 @@ public class AutoSaveServiceTests
 
     private static Task SaveBatch(AutoSaveService service, IEnumerable<ChangeOperation> operations, bool asynchronous)
     {
-        if (asynchronous) return service.AutoSaveAsync(operations);
+        if (asynchronous)
+            return service.AutoSaveAsync(operations);
         service.AutoSave(operations);
         return Task.CompletedTask;
     }
@@ -339,7 +389,10 @@ public class AutoSaveServiceTests
         obj.Payload["value"] = "After";
         obj.Uri = CreateUri("moved.json");
         write();
-        Assert.That(JsonNode.Parse(File.ReadAllText(original.LocalPath))!["Payload"]!["value"]!.GetValue<string>(), Is.EqualTo("Before"));
+        Assert.That(
+            JsonNode.Parse(File.ReadAllText(original.LocalPath))!["Payload"]!["value"]!.GetValue<string>(),
+            Is.EqualTo("Before")
+        );
         Assert.That(File.Exists(obj.Uri.LocalPath), Is.False);
     }
 
@@ -388,15 +441,22 @@ public class AutoSaveServiceTests
         using var release = new ManualResetEventSlim();
         int callerThread = Environment.CurrentManagedThreadId;
         int writerThread = callerThread;
-        using var faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step != StorageWriteStep.Replace || path != element.Uri.LocalPath) return;
-            writerThread = Environment.CurrentManagedThreadId;
-            started.Set();
-            if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
-        });
+        using var faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step != StorageWriteStep.Replace || path != element.Uri.LocalPath)
+                    return;
+                writerThread = Environment.CurrentManagedThreadId;
+                started.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(15)))
+                    throw new TimeoutException();
+            }
+        );
         element.Name.Value = "Snapshot";
-        var operation = new UpdatePropertyValueOperation<string>(element, nameof(Element.Name), "Snapshot", "Before") { SequenceNumber = 1 };
+        var operation = new UpdatePropertyValueOperation<string>(element, nameof(Element.Name), "Snapshot", "Before")
+        {
+            SequenceNumber = 1,
+        };
         Task saving = service.AutoSaveAsync([operation]);
         try
         {
@@ -430,12 +490,19 @@ public class AutoSaveServiceTests
         var errors = new List<Exception>();
         using var subscription = service.SaveError.Subscribe(errors.Add);
         element.Name.Value = "After";
-        var operation = new UpdatePropertyValueOperation<string>(element, nameof(Element.Name), "After", "Before") { SequenceNumber = 1 };
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step == StorageWriteStep.Replace && path == element.Uri.LocalPath)
-                       throw new IOException("Injected write failure");
-               }))
+        var operation = new UpdatePropertyValueOperation<string>(element, nameof(Element.Name), "After", "Before")
+        {
+            SequenceNumber = 1,
+        };
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step == StorageWriteStep.Replace && path == element.Uri.LocalPath)
+                        throw new IOException("Injected write failure");
+                }
+            )
+        )
         {
             await service.AutoSaveAsync([operation]);
         }
@@ -489,10 +556,7 @@ public class AutoSaveServiceTests
         var obj = new TestCoreObjectWithUri();
         obj.SetUri(CreateUri("test.json"));
 
-        var operation = new UpdatePropertyValueOperation<int>(obj, "Value", 10, 0)
-        {
-            SequenceNumber = 1
-        };
+        var operation = new UpdatePropertyValueOperation<int>(obj, "Value", 10, 0) { SequenceNumber = 1 };
 
         var objectsToSave = new HashSet<CoreObject>();
 
@@ -506,10 +570,7 @@ public class AutoSaveServiceTests
     {
         var obj = new TestCoreObject();
 
-        var operation = new UpdatePropertyValueOperation<int>(obj, "Value", 10, 0)
-        {
-            SequenceNumber = 1
-        };
+        var operation = new UpdatePropertyValueOperation<int>(obj, "Value", 10, 0) { SequenceNumber = 1 };
 
         var objectsToSave = new HashSet<CoreObject>();
 
@@ -527,10 +588,7 @@ public class AutoSaveServiceTests
         var child = new TestHierarchicalCoreObject();
         parent.AddChild(child);
 
-        var operation = new UpdatePropertyValueOperation<int>(child, "Value", 10, 0)
-        {
-            SequenceNumber = 1
-        };
+        var operation = new UpdatePropertyValueOperation<int>(child, "Value", 10, 0) { SequenceNumber = 1 };
 
         var objectsToSave = new HashSet<CoreObject>();
 
@@ -555,7 +613,7 @@ public class AutoSaveServiceTests
             PropertyPath = "Items",
             Items = ["NewItem"],
             Index = 0,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         var objectsToSave = new HashSet<CoreObject>();
@@ -574,10 +632,7 @@ public class AutoSaveServiceTests
         var item = new TestCoreObjectWithUri();
         item.SetUri(CreateUri("item.json"));
 
-        var operation = new TestCollectionOperationWithCoreObjectItems(owner, [item])
-        {
-            SequenceNumber = 1
-        };
+        var operation = new TestCollectionOperationWithCoreObjectItems(owner, [item]) { SequenceNumber = 1 };
 
         var objectsToSave = new HashSet<CoreObject>();
 
@@ -598,10 +653,7 @@ public class AutoSaveServiceTests
         var item = new TestHierarchicalCoreObject();
         itemParent.AddChild(item);
 
-        var operation = new TestCollectionOperationWithCoreObjectItems(owner, [item])
-        {
-            SequenceNumber = 1
-        };
+        var operation = new TestCollectionOperationWithCoreObjectItems(owner, [item]) { SequenceNumber = 1 };
 
         var objectsToSave = new HashSet<CoreObject>();
 
@@ -621,11 +673,7 @@ public class AutoSaveServiceTests
         parent.SetUri(CreateUri("parent.json"));
 
         var easing = new SplineEasing();
-        var operation = new UpdateSplineEasingOperation(easing, "X1", 0.5f, 0f)
-        {
-            Parent = parent,
-            SequenceNumber = 1
-        };
+        var operation = new UpdateSplineEasingOperation(easing, "X1", 0.5f, 0f) { Parent = parent, SequenceNumber = 1 };
 
         var objectsToSave = new HashSet<CoreObject>();
 
@@ -638,11 +686,7 @@ public class AutoSaveServiceTests
     public void CollectObjectsToSave_WithSplineEasingOperation_NullParent_ShouldNotThrow()
     {
         var easing = new SplineEasing();
-        var operation = new UpdateSplineEasingOperation(easing, "X1", 0.5f, 0f)
-        {
-            Parent = null,
-            SequenceNumber = 1
-        };
+        var operation = new UpdateSplineEasingOperation(easing, "X1", 0.5f, 0f) { Parent = null, SequenceNumber = 1 };
 
         var objectsToSave = new HashSet<CoreObject>();
 
@@ -660,10 +704,7 @@ public class AutoSaveServiceTests
         var nodeMember = new TestNodeMember();
         nodeMember.SetUri(CreateUri("nodeMember.json"));
 
-        var operation = new UpdateNodeMemberOperation(nodeMember, "Property", "new", "old")
-        {
-            SequenceNumber = 1
-        };
+        var operation = new UpdateNodeMemberOperation(nodeMember, "Property", "new", "old") { SequenceNumber = 1 };
 
         var objectsToSave = new HashSet<CoreObject>();
 
@@ -679,10 +720,7 @@ public class AutoSaveServiceTests
     [Test]
     public void CollectObjectsToSave_WithUnknownOperationType_ShouldNotThrow()
     {
-        var operation = new TestUnknownChangeOperation
-        {
-            SequenceNumber = 1
-        };
+        var operation = new TestUnknownChangeOperation { SequenceNumber = 1 };
 
         var objectsToSave = new HashSet<CoreObject>();
 
@@ -764,14 +802,8 @@ public class AutoSaveServiceTests
         var obj2 = new TestCoreObjectWithUri();
         obj2.SetUri(CreateUri("nonexistent/test2.json"));
 
-        var op1 = new UpdatePropertyValueOperation<int>(obj1, "Value", 10, 0)
-        {
-            SequenceNumber = 1
-        };
-        var op2 = new UpdatePropertyValueOperation<int>(obj2, "Value", 20, 0)
-        {
-            SequenceNumber = 2
-        };
+        var op1 = new UpdatePropertyValueOperation<int>(obj1, "Value", 10, 0) { SequenceNumber = 1 };
+        var op2 = new UpdatePropertyValueOperation<int>(obj2, "Value", 20, 0) { SequenceNumber = 2 };
 
         var errors = new List<Exception>();
         using var subscription = service.SaveError.Subscribe(errors.Add);
@@ -839,8 +871,11 @@ public class AutoSaveServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(errors, Is.EqualTo(new[] { failure }));
-            Assert.That(File.Exists(obj2.Uri!.LocalPath), Is.True,
-                "The next object must still be saved after a preceding serialization failure.");
+            Assert.That(
+                File.Exists(obj2.Uri!.LocalPath),
+                Is.True,
+                "The next object must still be saved after a preceding serialization failure."
+            );
         });
     }
 
@@ -906,7 +941,8 @@ public class AutoSaveServiceTests
         public override void Serialize(ICoreSerializationContext context)
         {
             base.Serialize(context);
-            if (SaveFailure is not null) throw SaveFailure;
+            if (SaveFailure is not null)
+                throw SaveFailure;
         }
     }
 

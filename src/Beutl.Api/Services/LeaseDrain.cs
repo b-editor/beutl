@@ -32,8 +32,7 @@ internal sealed class LeaseDrain
             _retired = true;
             return _activeLeases == 0
                 ? Task.CompletedTask
-                : (_drained ??= new TaskCompletionSource(
-                    TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+                : (_drained ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
         }
     }
 

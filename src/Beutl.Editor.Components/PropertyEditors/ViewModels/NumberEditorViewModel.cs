@@ -29,7 +29,8 @@ public sealed class NumberEditorViewModel<T>(IPropertyAdapter<T> property) : Val
                     editor.LargeChange = large;
                     editor.SmallChange = small;
                 },
-                format => editor.NumberFormat = format);
+                format => editor.NumberFormat = format
+            );
 
             if (editor is NumberSliderEditor<T> slider)
                 ApplyRange(slider);
@@ -61,8 +62,10 @@ public sealed class NumberEditorViewModel<T>(IPropertyAdapter<T> property) : Val
     // The bounds of the property's RangeAttribute; one given as text, such as "max", is not a number yet.
     private bool TryGetRange(out double minimum, out double maximum)
     {
-        if (PropertyAdapter.GetAttributes().OfType<RangeAttribute>().FirstOrDefault() is
-            { Minimum: IConvertible and not string, Maximum: IConvertible and not string } range)
+        if (
+            PropertyAdapter.GetAttributes().OfType<RangeAttribute>().FirstOrDefault() is
+            { Minimum: IConvertible and not string, Maximum: IConvertible and not string } range
+        )
         {
             minimum = Convert.ToDouble(range.Minimum, CultureInfo.InvariantCulture);
             maximum = Convert.ToDouble(range.Maximum, CultureInfo.InvariantCulture);

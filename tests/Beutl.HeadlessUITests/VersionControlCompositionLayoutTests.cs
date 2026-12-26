@@ -28,18 +28,33 @@ public class VersionControlCompositionLayoutTests
     {
         await TestReset.ResetShellAsync();
         string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"version-layout-{Guid.NewGuid():N}");
-        string message = "Adjust animation timing and preview layout across the entire composition\nKeep transitions smooth between scenes.";
+        string message =
+            "Adjust animation timing and preview layout across the entire composition\nKeep transitions smooth between scenes.";
         CommitInfo[] commits =
         [
             new("abcdef1234567890", "abcdef1", message, "Editor", DateTimeOffset.UtcNow, SnapshotKind.Manual),
-            new("1234567890abcdef", "1234567", "Save project", "Editor", DateTimeOffset.UtcNow.AddMinutes(-8), SnapshotKind.Save),
-            new("9876543210abcdef", "9876543", "Restore composition", "Editor", DateTimeOffset.UtcNow.AddHours(-1), SnapshotKind.Restore)
+            new(
+                "1234567890abcdef",
+                "1234567",
+                "Save project",
+                "Editor",
+                DateTimeOffset.UtcNow.AddMinutes(-8),
+                SnapshotKind.Save
+            ),
+            new(
+                "9876543210abcdef",
+                "9876543",
+                "Restore composition",
+                "Editor",
+                DateTimeOffset.UtcNow.AddHours(-1),
+                SnapshotKind.Restore
+            ),
         ];
         FileChange[] files =
         [
             new("scenes/main.scene", FileChangeStatus.Modified),
             new("assets/title-animation.belm", FileChangeStatus.Added),
-            new("assets/old-caption.belm", FileChangeStatus.Deleted)
+            new("assets/old-caption.belm", FileChangeStatus.Deleted),
         ];
         using MockedVersionControlTab tab = await MockedVersionControlTab.CreateAsync(
             root,
@@ -47,7 +62,8 @@ public class VersionControlCompositionLayoutTests
             files,
             "diff --git a/scenes/main.scene b/scenes/main.scene\n@@ -1,2 +1,2 @@\n- previous value\n+ updated value\n unchanged",
             new WorkspaceStatus("main", 0, 0, files, false),
-            Mock.Of<IProjectVersionControlCoordinator>());
+            Mock.Of<IProjectVersionControlCoordinator>()
+        );
         VersionControlTabViewModel model = tab.ViewModel;
         var view = new VersionControlTabView { DataContext = model };
         var window = new Window
@@ -55,7 +71,7 @@ public class VersionControlCompositionLayoutTests
             Content = view,
             Width = width,
             Height = 640,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -113,27 +129,41 @@ public class VersionControlCompositionLayoutTests
                 HeadlessTestHelpers.Render(3);
             }
 
-            VersionControlHistoryView history = view.FindControl<VersionControlHistoryView>(view.IsNarrowLayout ? "NarrowHistoryRoot" : "WideHistoryView")!;
+            VersionControlHistoryView history = view.FindControl<VersionControlHistoryView>(
+                view.IsNarrowLayout ? "NarrowHistoryRoot" : "WideHistoryView"
+            )!;
             ListBox list = history.FindControl<ListBox>("CommitList")!;
             var item = (ListBoxItem)list.ContainerFromIndex(0)!;
-            TextBlock title = item.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Name == "HistoryMessageText");
+            TextBlock title = item.GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Single(x => x.Name == "HistoryMessageText");
             Assert.That(title.TextLayout.TextLines, Has.Count.EqualTo(1));
-            Assert.That(item.GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text), Does.Not.Contain(commits[0].ShortSha));
+            Assert.That(
+                item.GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text),
+                Does.Not.Contain(commits[0].ShortSha)
+            );
             ToolTip.SetIsOpen(title, true);
             HeadlessTestHelpers.Render(3);
             var tip = (StackPanel)ToolTip.GetTip(title)!;
-            Assert.That(tip.Children.OfType<TextBlock>().Select(x => x.Text), Does.Contain(message).And.Contain(commits[0].ShortSha));
+            Assert.That(
+                tip.Children.OfType<TextBlock>().Select(x => x.Text),
+                Does.Contain(message).And.Contain(commits[0].ShortSha)
+            );
             Assert.That(tip.Children.OfType<TextBlock>().First().TextLayout.TextLines.Count, Is.GreaterThan(1));
             ToolTip.SetIsOpen(title, false);
             Click(item);
             Assert.That(model.SelectedCommit.Value?.Commit.Sha, Is.EqualTo(commits[0].Sha));
             VersionControlChangesView changes = view.IsNarrowLayout
-                ? view.FindControl<VersionControlChangesView>("NarrowChangesView")! : wideChanges;
+                ? view.FindControl<VersionControlChangesView>("NarrowChangesView")!
+                : wideChanges;
             await model.CommitChangesComputation;
             if (view.IsNarrowLayout)
                 await DrillDownPanelTests.UntilSettled(view.FindControl<DrillDownPanel>("NarrowLayoutRoot")!);
-            ListBox changeList = changes.FindControl<VersionChangeListView>("CommitChangeList")!.FindControl<ListBox>("ChangeList")!;
-            VersionChangeFileRowViewModel file = model.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>()
+            ListBox changeList = changes
+                .FindControl<VersionChangeListView>("CommitChangeList")!
+                .FindControl<ListBox>("ChangeList")!;
+            VersionChangeFileRowViewModel file = model
+                .CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>()
                 .Single(row => row.Path == files[0].Path);
             changeList.ScrollIntoView(file);
             HeadlessTestHelpers.Render(3);
@@ -143,12 +173,20 @@ public class VersionControlCompositionLayoutTests
             await file.DiffLoad;
             HeadlessTestHelpers.Render(3);
             Assert.That(file.DiffLines, Is.Not.Empty);
-            foreach (TextBlock text in view.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible))
+            foreach (
+                TextBlock text in view.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible)
+            )
                 Assert.That(text.FontWeight, Is.EqualTo(FontWeight.Normal), text.Text);
-            foreach (TextBlock header in view.GetVisualDescendants().OfType<TextBlock>()
-                         .Where(x => x.IsEffectivelyVisible && x.Classes.Contains("sectionHeader")))
-                Assert.That(((ISolidColorBrush)header.Foreground!).Color,
-                    Is.EqualTo(((ISolidColorBrush)input.Foreground!).Color), header.Text);
+            foreach (
+                TextBlock header in view.GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Where(x => x.IsEffectivelyVisible && x.Classes.Contains("sectionHeader"))
+            )
+                Assert.That(
+                    ((ISolidColorBrush)header.Foreground!).Color,
+                    Is.EqualTo(((ISolidColorBrush)input.Foreground!).Color),
+                    header.Text
+                );
             if (view.IsNarrowLayout)
             {
                 var detailHeader = view.FindControl<VersionControlDetailHeaderView>("NarrowDetailHeader")!;
@@ -160,8 +198,10 @@ public class VersionControlCompositionLayoutTests
             void AssertLayout()
             {
                 Assert.That(primary.Bounds.Width, Is.EqualTo(input.Bounds.Width).Within(1));
-                Assert.That(primary.TranslatePoint(default, view)!.Value.X,
-                    Is.EqualTo(input.TranslatePoint(default, view)!.Value.X).Within(1));
+                Assert.That(
+                    primary.TranslatePoint(default, view)!.Value.X,
+                    Is.EqualTo(input.TranslatePoint(default, view)!.Value.X).Within(1)
+                );
                 if (view.IsNarrowLayout)
                 {
                     Assert.That(input.Bounds.Width, Is.EqualTo(view.Bounds.Width - 16).Within(1));
@@ -173,20 +213,28 @@ public class VersionControlCompositionLayoutTests
                     ListBox historyList = wideHistory.FindControl<ListBox>("CommitList")!;
                     var row = (ListBoxItem)historyList.ContainerFromIndex(0)!;
                     Assert.That(input.Bounds.Width, Is.EqualTo(row.Bounds.Width).Within(1));
-                    Assert.That(input.TranslatePoint(default, view)!.Value.X,
-                        Is.EqualTo(row.TranslatePoint(default, view)!.Value.X).Within(1));
+                    Assert.That(
+                        input.TranslatePoint(default, view)!.Value.X,
+                        Is.EqualTo(row.TranslatePoint(default, view)!.Value.X).Within(1)
+                    );
                     Assert.That(wideChanges.TranslatePoint(default, layout)!.Value.Y, Is.EqualTo(0).Within(1));
                     Assert.That(wideChanges.Bounds.Height, Is.EqualTo(layout.Bounds.Height).Within(1));
                 }
             }
         }
-        finally { view.DataContext = null; window.Close(); }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+        }
 
         void Click(Control control)
         {
             control.BringIntoView();
             HeadlessTestHelpers.Render(3);
-            Point point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+            Point point = control
+                .TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!
+                .Value;
             window.MouseMove(point);
             window.MouseDown(point, MouseButton.Left);
             window.MouseUp(point, MouseButton.Left);

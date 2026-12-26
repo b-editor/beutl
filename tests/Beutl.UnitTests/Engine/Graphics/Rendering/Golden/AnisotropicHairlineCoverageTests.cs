@@ -20,7 +20,8 @@ public class AnisotropicHairlineCoverageTests
     [Test]
     public void AnEffectOverAHairline_KeepsTheInkItHasWithoutTheEffect(
         [Values("blur", "shadow-only", "dilate", "blur over shadow-only")] string scenario,
-        [Values(0.25f, 0.333f, 0.5f, 1f, 2f)] float outputScale)
+        [Values(0.25f, 0.333f, 0.5f, 1f, 2f)] float outputScale
+    )
     {
         FilterEffect effect = scenario switch
         {
@@ -45,7 +46,8 @@ public class AnisotropicHairlineCoverageTests
         FilterEffect effect,
         float outputScale,
         string scenario,
-        float scaleY = 100f)
+        float scaleY = 100f
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -56,13 +58,15 @@ public class AnisotropicHairlineCoverageTests
             Assert.That(
                 unfiltered,
                 Is.GreaterThan(0),
-                "the unfiltered hairline has to render, or the comparison proves nothing.");
+                "the unfiltered hairline has to render, or the comparison proves nothing."
+            );
             Assert.That(
                 filtered / unfiltered,
                 Is.EqualTo(1d).Within(InkTolerance),
                 $"{scenario} at output scale {outputScale} painted {filtered:F4} of ink where the same "
-                + $"content without the effect paints {unfiltered:F4}; an effect that conserves ink "
-                + "must not gain or lose it to the transform the drawable is composited through.");
+                    + $"content without the effect paints {unfiltered:F4}; an effect that conserves ink "
+                    + "must not gain or lose it to the transform the drawable is composited through."
+            );
         });
     }
 
@@ -139,7 +143,14 @@ public class AnisotropicHairlineCoverageTests
         element.AddObject(rectangle);
         scene.Children.Add(element);
 
-        using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview, outputScale, false, outputScale * 2f)
+        using var renderer = new SceneRenderer(
+            scene,
+            TestFonts.RenderServices,
+            RenderIntent.Preview,
+            outputScale,
+            false,
+            outputScale * 2f
+        )
         {
             CacheOptions = RenderCacheOptions.Disabled,
         };

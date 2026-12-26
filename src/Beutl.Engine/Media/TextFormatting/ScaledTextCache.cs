@@ -1,5 +1,4 @@
 ﻿using Beutl.Graphics;
-
 using SkiaSharp;
 
 namespace Beutl.Media.TextFormatting;
@@ -65,11 +64,7 @@ internal sealed class ScaledTextCache : IDisposable
 
     private sealed class Entry : IDisposable
     {
-        public Entry(
-            SKTextBlob? textBlob,
-            SKPath? strokePath,
-            Rect rasterBounds,
-            LinkedListNode<float> lruNode)
+        public Entry(SKTextBlob? textBlob, SKPath? strokePath, Rect rasterBounds, LinkedListNode<float> lruNode)
         {
             TextBlob = textBlob;
             StrokePath = strokePath;

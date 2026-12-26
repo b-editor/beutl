@@ -33,13 +33,14 @@ public class AudioEncoderSettingsTests
     [TestCase(128_001, 6, 8, 170_668)]
     [TestCase(128_001, 2, 1, 64_001)]
     [TestCase(128_000, 0, 6, 128_000)]
-    public void SetChannels_RoundsTheRatioAndToleratesAnUnknownOldCount(int bitrate, int oldChannels, int channels, int expected)
+    public void SetChannels_RoundsTheRatioAndToleratesAnUnknownOldCount(
+        int bitrate,
+        int oldChannels,
+        int channels,
+        int expected
+    )
     {
-        var settings = new AudioEncoderSettings
-        {
-            Channels = { Value = oldChannels },
-            Bitrate = { Value = bitrate }
-        };
+        var settings = new AudioEncoderSettings { Channels = { Value = oldChannels }, Bitrate = { Value = bitrate } };
 
         settings.SetChannels(channels);
 

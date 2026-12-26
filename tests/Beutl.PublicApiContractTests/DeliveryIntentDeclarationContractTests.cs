@@ -41,12 +41,17 @@ public sealed class DeliveryIntentDeclarationContractTests
         {
             Assert.That(intent.HasDefaultValue, Is.False);
             Assert.That(
-                typeof(ImmediateCanvas).GetConstructors(BindingFlags.Public | BindingFlags.Instance)
-                    .Any(static constructor => constructor.GetParameters()
-                        .All(static parameter => parameter.Name == "renderTarget" || parameter.HasDefaultValue)),
+                typeof(ImmediateCanvas)
+                    .GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+                    .Any(static constructor =>
+                        constructor
+                            .GetParameters()
+                            .All(static parameter => parameter.Name == "renderTarget" || parameter.HasDefaultValue)
+                    ),
                 Is.False,
                 "no public constructor may be reached with a render target alone, which would hand a delivery "
-                + "host a canvas that degrades instead of failing");
+                    + "host a canvas that degrades instead of failing"
+            );
         });
     }
 
@@ -66,7 +71,8 @@ public sealed class DeliveryIntentDeclarationContractTests
             Brushes.Resource.White,
             BlendMode.SrcOver,
             RenderIntent.Delivery,
-            drawableBrushMaterializer: null);
+            drawableBrushMaterializer: null
+        );
 
         Assert.That(constructor.Intent, Is.EqualTo(RenderIntent.Delivery));
     }
@@ -84,17 +90,19 @@ public sealed class DeliveryIntentDeclarationContractTests
             Assert.That(
                 () => FillARectangle(RenderIntent.Preview, brush),
                 Throws.Nothing,
-                "a preview canvas degrades the fill to transparent and keeps drawing");
+                "a preview canvas degrades the fill to transparent and keeps drawing"
+            );
             Assert.That(
                 () => FillARectangle(RenderIntent.Delivery, brush),
-                Throws.InvalidOperationException.With.Message.Contains("no runtime materializer"));
+                Throws.InvalidOperationException.With.Message.Contains("no runtime materializer")
+            );
         });
     }
 
     private static void FillARectangle(RenderIntent intent, Brush.Resource brush)
     {
         using RenderTarget target = RenderTarget.Create(64, 36)
-                                    ?? throw new InvalidOperationException("Could not create the canvas target.");
+            ?? throw new InvalidOperationException("Could not create the canvas target.");
         using var canvas = new ImmediateCanvas(target, intent, logicalSize: new Size(64, 36));
         canvas.DrawRectangle(new Rect(0, 0, 64, 36), brush, pen: null);
     }
@@ -116,11 +124,16 @@ public sealed class DeliveryIntentDeclarationContractTests
         {
             Assert.That(defaultRequest.HasDefaultValue, Is.False);
             Assert.That(
-                typeof(RenderNodeRenderer).GetConstructors(BindingFlags.Public | BindingFlags.Instance)
-                    .Any(static constructor => constructor.GetParameters()
-                        .All(static parameter => parameter.Name == "root" || parameter.HasDefaultValue)),
+                typeof(RenderNodeRenderer)
+                    .GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+                    .Any(static constructor =>
+                        constructor
+                            .GetParameters()
+                            .All(static parameter => parameter.Name == "root" || parameter.HasDefaultValue)
+                    ),
                 Is.False,
-                "no public constructor may be reached with a root alone, which would synthesize a Preview request");
+                "no public constructor may be reached with a root alone, which would synthesize a Preview request"
+            );
         });
     }
 
@@ -135,14 +148,16 @@ public sealed class DeliveryIntentDeclarationContractTests
         using var previewRenderer = new RenderNodeRenderer(
             previewNode,
             CreateRequest(RenderIntent.Preview),
-            new FailSecondTargetFactory());
+            new FailSecondTargetFactory()
+        );
         using RenderNodeRasterization dropped = previewRenderer.Rasterize();
 
         using FilterEffectRenderNode deliveryNode = CreateScene(resource, s_domain);
         using var deliveryRenderer = new RenderNodeRenderer(
             deliveryNode,
             CreateRequest(RenderIntent.Delivery),
-            new FailSecondTargetFactory());
+            new FailSecondTargetFactory()
+        );
 
         Assert.Multiple(() =>
         {
@@ -152,12 +167,13 @@ public sealed class DeliveryIntentDeclarationContractTests
                 {
                     using RenderNodeRasterization unexpected = deliveryRenderer.Rasterize();
                 },
-                Throws.TypeOf<RenderTargetAllocationException>());
+                Throws.TypeOf<RenderTargetAllocationException>()
+            );
         });
     }
 
-    private static RenderNodeRenderRequest CreateRequest(RenderIntent intent)
-        => new()
+    private static RenderNodeRenderRequest CreateRequest(RenderIntent intent) =>
+        new()
         {
             Intent = intent,
             TargetDomain = s_domain,
@@ -169,36 +185,26 @@ public sealed class DeliveryIntentDeclarationContractTests
 
     private static FilterEffect.Resource CreateStrokeEffectResource()
     {
-        var pen = new Pen
-        {
-            Thickness = { Value = 9 },
-            Brush = { Value = Brushes.OrangeRed },
-        };
-        var effect = new StrokeEffect
-        {
-            Pen = { Value = pen },
-        };
+        var pen = new Pen { Thickness = { Value = 9 }, Brush = { Value = Brushes.OrangeRed } };
+        var effect = new StrokeEffect { Pen = { Value = pen } };
         return effect.ToResource(CompositionContext.Default);
     }
 
-    private static PropertyInfo RequireProperty(Type type, string name)
-        => type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance)
-           ?? throw new InvalidOperationException($"{type.Name} declares no public '{name}'.");
+    private static PropertyInfo RequireProperty(Type type, string name) =>
+        type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance)
+        ?? throw new InvalidOperationException($"{type.Name} declares no public '{name}'.");
 
     private sealed class FailSecondTargetFactory : IRenderTargetFactory
     {
         private int _createCalls;
 
-        public RenderTarget? Create(RenderTargetAllocationDescriptor allocation)
-            => _createCalls++ == 1
-                ? null
-                : RenderTarget.Create(allocation.DeviceSize.Width, allocation.DeviceSize.Height);
+        public RenderTarget? Create(RenderTargetAllocationDescriptor allocation) =>
+            _createCalls++ == 1 ? null : RenderTarget.Create(allocation.DeviceSize.Width, allocation.DeviceSize.Height);
     }
 
     private static ParameterInfo RequireParameter(Type type, string name)
     {
-        foreach (ConstructorInfo constructor in type.GetConstructors(
-                     BindingFlags.Public | BindingFlags.Instance))
+        foreach (ConstructorInfo constructor in type.GetConstructors(BindingFlags.Public | BindingFlags.Instance))
         {
             foreach (ParameterInfo parameter in constructor.GetParameters())
             {

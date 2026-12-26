@@ -24,7 +24,11 @@ internal sealed partial class SecureEnclave : IKeyChip
         nint error = 0;
         // Beutl also calls the server while the screen is locked, when a phone controls it for example.
         nint access = SecAccessControlCreateWithFlags(
-            0, CFObjects.Constant("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly"), PrivateKeyUsage, ref error);
+            0,
+            CFObjects.Constant("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly"),
+            PrivateKeyUsage,
+            ref error
+        );
         ThrowIfFailed(error);
         objects.Add(access);
 
@@ -33,10 +37,16 @@ internal sealed partial class SecureEnclave : IKeyChip
                 ("kSecAttrKeyType", CFObjects.Constant("kSecAttrKeyTypeECSECPrimeRandom")),
                 ("kSecAttrKeySizeInBits", objects.CreateNumber(256)),
                 ("kSecAttrTokenID", CFObjects.Constant("kSecAttrTokenIDSecureEnclave")),
-                ("kSecPrivateKeyAttrs", objects.CreateDictionary(
-                    ("kSecAttrIsPermanent", CFObjects.False),
-                    ("kSecAttrAccessControl", access)))),
-            ref error);
+                (
+                    "kSecPrivateKeyAttrs",
+                    objects.CreateDictionary(
+                        ("kSecAttrIsPermanent", CFObjects.False),
+                        ("kSecAttrAccessControl", access)
+                    )
+                )
+            ),
+            ref error
+        );
         ThrowIfFailed(error);
         objects.Add(key);
 
@@ -54,8 +64,10 @@ internal sealed partial class SecureEnclave : IKeyChip
                 ("kSecAttrKeyType", CFObjects.Constant("kSecAttrKeyTypeECSECPrimeRandom")),
                 ("kSecAttrKeyClass", CFObjects.Constant("kSecAttrKeyClassPrivate")),
                 ("kSecAttrTokenID", CFObjects.Constant("kSecAttrTokenIDSecureEnclave")),
-                ("kSecAttrTokenOID", objects.CreateData(key))),
-            ref error);
+                ("kSecAttrTokenOID", objects.CreateData(key))
+            ),
+            ref error
+        );
         ThrowIfFailed(error);
         return new Key(handle);
     }
@@ -67,7 +79,9 @@ internal sealed partial class SecureEnclave : IKeyChip
 
         using var objects = new CFObjects();
         objects.Add(error);
-        throw new CryptographicException($"The Secure Enclave answered with the error {CFObjects.GetErrorCode(error)}.");
+        throw new CryptographicException(
+            $"The Secure Enclave answered with the error {CFObjects.GetErrorCode(error)}."
+        );
     }
 
     private sealed class Key : ECDsa
@@ -88,7 +102,11 @@ internal sealed partial class SecureEnclave : IKeyChip
             using var objects = new CFObjects();
             nint error = 0;
             nint signature = SecKeyCreateSignature(
-                _key, CFObjects.Constant("kSecKeyAlgorithmECDSASignatureDigestRFC4754SHA256"), objects.CreateData(hash), ref error);
+                _key,
+                CFObjects.Constant("kSecKeyAlgorithmECDSASignatureDigestRFC4754SHA256"),
+                objects.CreateData(hash),
+                ref error
+            );
             ThrowIfFailed(error);
             return CFObjects.ToArray(objects.Add(signature));
         }
@@ -127,7 +145,12 @@ internal sealed partial class SecureEnclave : IKeyChip
     }
 
     [LibraryImport(CFObjects.Security)]
-    private static partial nint SecAccessControlCreateWithFlags(nint allocator, nint protection, nuint flags, ref nint error);
+    private static partial nint SecAccessControlCreateWithFlags(
+        nint allocator,
+        nint protection,
+        nuint flags,
+        ref nint error
+    );
 
     [LibraryImport(CFObjects.Security)]
     private static partial nint SecKeyCreateRandomKey(nint parameters, ref nint error);

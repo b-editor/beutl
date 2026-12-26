@@ -6,7 +6,6 @@ using Beutl.Graphics.Rendering.Cache;
 using Beutl.Graphics.Rendering.Requests;
 using Beutl.Language;
 using Beutl.Media;
-
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine.Graphics.Rendering;
@@ -25,9 +24,7 @@ public sealed class RenderTargetByteBudgetTests
         using var pool = new RenderTargetPool(factory, new() { MaximumLiveBytes = TargetBytes });
         var smaller = new PixelSize(4, 8);
         using (RenderTargetLeaseSession warmup = pool.BeginSession(RenderIntent.Delivery))
-        using (warmup.Acquire(smaller))
-        {
-        }
+        using (warmup.Acquire(smaller)) { }
 
         using RenderTargetLeaseSession session = pool.BeginSession(RenderIntent.Preview);
         using RenderTargetLease first = session.Acquire(s_size);
@@ -58,16 +55,21 @@ public sealed class RenderTargetByteBudgetTests
     {
         using var pool = new RenderTargetPool(
             useFactory ? new CpuRenderTargetFactory() : null,
-            new() { MaximumLiveBytes = 2 * TargetBytes });
+            new() { MaximumLiveBytes = 2 * TargetBytes }
+        );
         using RenderTargetLeaseSession outer = pool.BeginSession(RenderIntent.Preview);
         using var targets = new EffectTargets();
-        var nested = new CustomFilterEffectContext(targets, new(RenderIntent.Preview, RenderRequestPurpose.Frame)
-        {
-            RenderTargetLeaseSession = outer,
-        });
+        var nested = new CustomFilterEffectContext(
+            targets,
+            new(RenderIntent.Preview, RenderRequestPurpose.Frame) { RenderTargetLeaseSession = outer }
+        );
 
         using EffectTarget source = EffectTarget.FromLease(
-            outer.Acquire(s_size), s_bounds, EffectiveScale.At(1), new PixelRect(default, s_size));
+            outer.Acquire(s_size),
+            s_bounds,
+            EffectiveScale.At(1),
+            new PixelRect(default, s_size)
+        );
         using EffectTarget replacement = nested.CreateTargetLike(source);
         Assert.That(replacement.IsEmpty, Is.False);
         using EffectTarget copy = replacement.Clone();
@@ -131,12 +133,14 @@ public sealed class RenderTargetByteBudgetTests
     {
         var nestedBounds = s_bounds;
         using var child = new RectangleRenderNode(s_bounds, Brushes.Resource.Red, null);
-        var effect = new EffectItemSuffixCallbackFilterEffect((context, _) =>
-            context.CustomEffect(0, (_, execution) =>
-            {
-                using RenderTargetImageLease image = execution.ExecutionContext!.RenderDependency(
-                    child, "nested", nestedBounds);
-            }));
+        var effect = new EffectItemSuffixCallbackFilterEffect((context, _) => context.CustomEffect(0, (_, execution) =>
+                {
+                    using RenderTargetImageLease image = execution.ExecutionContext!.RenderDependency(
+                        child,
+                        "nested",
+                        nestedBounds
+                    );
+                }));
         using var effectResource = effect.ToResource(CompositionContext.Default);
         var layer = new FilterEffectRenderNode(effectResource);
         layer.AddChild(new RectangleRenderNode(s_bounds, Brushes.Resource.Blue, null));
@@ -148,23 +152,40 @@ public sealed class RenderTargetByteBudgetTests
         const long parentBytes = 10 * 10 * 8 + TargetBytes;
         const long maximumLiveBytes = parentBytes + 8;
         var factory = new CpuRenderTargetFactory();
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = intent,
-            TargetDomain = s_bounds,
-            MaxWorkingScale = 1,
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, factory, programCaches: null, targetPoolOptions: new() { MaximumLiveBytes = maximumLiveBytes });
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = intent,
+                TargetDomain = s_bounds,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            factory,
+            programCaches: null,
+            targetPoolOptions: new() { MaximumLiveBytes = maximumLiveBytes }
+        );
         using var destination = new CpuRenderTarget(s_size);
         using var canvas = new ImmediateCanvas(destination, intent);
 
         if (intent == RenderIntent.Delivery)
         {
-            RenderTargetAllocationException? failure = Assert.Throws<RenderTargetAllocationException>(
-                () => renderer.Render(canvas));
-            Assert.That(failure!.Message, Is.EqualTo(string.Format(MessageStrings.RenderTargetLiveByteBudgetExceeded,
-                s_size.Width, s_size.Height, maximumLiveBytes, parentBytes)));
+            RenderTargetAllocationException? failure = Assert.Throws<RenderTargetAllocationException>(() =>
+                renderer.Render(canvas)
+            );
+            Assert.That(
+                failure!.Message,
+                Is.EqualTo(
+                    string.Format(
+                        MessageStrings.RenderTargetLiveByteBudgetExceeded,
+                        s_size.Width,
+                        s_size.Height,
+                        maximumLiveBytes,
+                        parentBytes
+                    )
+                )
+            );
         }
         else
         {

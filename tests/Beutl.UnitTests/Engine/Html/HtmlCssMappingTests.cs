@@ -40,27 +40,35 @@ public sealed class HtmlCssMappingTests
     [TestCase("")]
     [TestCase("multiplyy")]
     [TestCase("initial")]
-    public void A_blend_mode_that_beutl_has_no_equivalent_of_is_not_mapped(string css)
-        => Assert.That(HtmlCssMapping.TryMapBlendMode(css, out _), Is.False);
+    public void A_blend_mode_that_beutl_has_no_equivalent_of_is_not_mapped(string css) =>
+        Assert.That(HtmlCssMapping.TryMapBlendMode(css, out _), Is.False);
 
     [Test]
     public void The_functions_of_a_backdrop_filter_are_read_with_their_units()
     {
-        Assert.That(HtmlCssMapping.TryParseBackdropFilter(
-            "blur(8px) brightness(1.2) saturate(180%) grayscale(0.5) hue-rotate(90deg) invert(100%) opacity(0.25)", out var functions), Is.True);
+        Assert.That(
+            HtmlCssMapping.TryParseBackdropFilter(
+                "blur(8px) brightness(1.2) saturate(180%) grayscale(0.5) hue-rotate(90deg) invert(100%) opacity(0.25)",
+                out var functions
+            ),
+            Is.True
+        );
 
         Assert.That(
             functions,
-            Is.EqualTo(new[]
-            {
-                new HtmlBackdropFunction(HtmlBackdropKind.Blur, 8),
-                new HtmlBackdropFunction(HtmlBackdropKind.Brightness, 1.2),
-                new HtmlBackdropFunction(HtmlBackdropKind.Saturate, 1.8),
-                new HtmlBackdropFunction(HtmlBackdropKind.Grayscale, 0.5),
-                new HtmlBackdropFunction(HtmlBackdropKind.HueRotate, 90),
-                new HtmlBackdropFunction(HtmlBackdropKind.Invert, 1),
-                new HtmlBackdropFunction(HtmlBackdropKind.Opacity, 0.25),
-            }));
+            Is.EqualTo(
+                new[]
+                {
+                    new HtmlBackdropFunction(HtmlBackdropKind.Blur, 8),
+                    new HtmlBackdropFunction(HtmlBackdropKind.Brightness, 1.2),
+                    new HtmlBackdropFunction(HtmlBackdropKind.Saturate, 1.8),
+                    new HtmlBackdropFunction(HtmlBackdropKind.Grayscale, 0.5),
+                    new HtmlBackdropFunction(HtmlBackdropKind.HueRotate, 90),
+                    new HtmlBackdropFunction(HtmlBackdropKind.Invert, 1),
+                    new HtmlBackdropFunction(HtmlBackdropKind.Opacity, 0.25),
+                }
+            )
+        );
     }
 
     [TestCase("hue-rotate(0.5turn)", 180d)]
@@ -99,14 +107,19 @@ public sealed class HtmlCssMappingTests
     [TestCase("blur(4px")]
     [TestCase("blur 4px")]
     [TestCase("blur(4px),")]
-    public void A_backdrop_filter_that_beutl_has_no_effect_for_is_not_read_at_all(string css)
-        => Assert.That(HtmlCssMapping.TryParseBackdropFilter(css, out _), Is.False);
+    public void A_backdrop_filter_that_beutl_has_no_effect_for_is_not_read_at_all(string css) =>
+        Assert.That(HtmlCssMapping.TryParseBackdropFilter(css, out _), Is.False);
 
     [Test]
     public void The_effects_do_what_the_functions_do_in_the_same_order()
     {
-        Assert.That(HtmlCssMapping.TryParseBackdropFilter(
-            "blur(6px) brightness(1.5) saturate(0.5) grayscale(0.25) hue-rotate(30deg) invert(0.5) opacity(0.8)", out var functions), Is.True);
+        Assert.That(
+            HtmlCssMapping.TryParseBackdropFilter(
+                "blur(6px) brightness(1.5) saturate(0.5) grayscale(0.25) hue-rotate(30deg) invert(0.5) opacity(0.8)",
+                out var functions
+            ),
+            Is.True
+        );
 
         var group = (FilterEffectGroup)HtmlCssMapping.CreateEffect(functions);
 
@@ -138,8 +151,8 @@ public sealed class HtmlCssMappingTests
     }
 
     [Test]
-    public void A_style_that_reads_nothing_needs_nothing()
-        => Assert.That(HtmlCssMapping.Classify(Style()).Kind, Is.EqualTo(HtmlReadKind.None));
+    public void A_style_that_reads_nothing_needs_nothing() =>
+        Assert.That(HtmlCssMapping.Classify(Style()).Kind, Is.EqualTo(HtmlReadKind.None));
 
     [Test]
     public void A_mix_blend_mode_of_the_clip_is_the_blend_mode_of_beutl()
@@ -158,8 +171,9 @@ public sealed class HtmlCssMappingTests
     [Test]
     public void A_backdrop_filter_of_the_clip_is_a_filter_of_the_backdrop_in_the_box_of_the_clip()
     {
-        HtmlClipReading reading = HtmlCssMapping.Classify(Style(
-            backdrop: "blur(8px)", box: new Rect(10, 20, 100, 60), opacity: 0.5));
+        HtmlClipReading reading = HtmlCssMapping.Classify(
+            Style(backdrop: "blur(8px)", box: new Rect(10, 20, 100, 60), opacity: 0.5)
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -176,8 +190,9 @@ public sealed class HtmlCssMappingTests
     [Test]
     public void The_corners_of_the_box_are_the_corners_of_the_filtered_area()
     {
-        HtmlClipReading reading = HtmlCssMapping.Classify(Style(
-            backdrop: "blur(8px)", box: new Rect(0, 0, 100, 60), radii: [4, 4, 8, 8, 12, 12, 0, 0]));
+        HtmlClipReading reading = HtmlCssMapping.Classify(
+            Style(backdrop: "blur(8px)", box: new Rect(0, 0, 100, 60), radii: [4, 4, 8, 8, 12, 12, 0, 0])
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -191,8 +206,9 @@ public sealed class HtmlCssMappingTests
     public void Corners_that_would_meet_are_cut_down_as_the_browser_does()
     {
         // 100 + 100 across a box that is 100 wide: the corners are half of what was asked for, and so are the ones that were not too big.
-        HtmlClipReading reading = HtmlCssMapping.Classify(Style(
-            backdrop: "blur(8px)", box: new Rect(0, 0, 100, 100), radii: [100, 100, 100, 100, 10, 10, 10, 10]));
+        HtmlClipReading reading = HtmlCssMapping.Classify(
+            Style(backdrop: "blur(8px)", box: new Rect(0, 0, 100, 100), radii: [100, 100, 100, 100, 10, 10, 10, 10])
+        );
 
         Assert.That(reading.Shape.Radii, Is.EqualTo(new CornerRadius(50, 50, 5, 5)));
     }
@@ -231,39 +247,62 @@ public sealed class HtmlCssMappingTests
     [Test]
     public void A_backdrop_filter_in_an_area_that_is_not_a_rectangle_is_a_last_resort()
     {
-        Assert.That(HtmlCssMapping.Classify(Style(backdrop: "blur(8px)", shaped: true)).Kind, Is.EqualTo(HtmlReadKind.LastResort), "turned or clipped");
+        Assert.That(
+            HtmlCssMapping.Classify(Style(backdrop: "blur(8px)", shaped: true)).Kind,
+            Is.EqualTo(HtmlReadKind.LastResort),
+            "turned or clipped"
+        );
         Assert.That(
             HtmlCssMapping.Classify(Style(backdrop: "blur(8px)", radii: [20, 10, 0, 0, 0, 0, 0, 0])).Kind,
             Is.EqualTo(HtmlReadKind.LastResort),
-            "elliptical corner");
+            "elliptical corner"
+        );
         Assert.That(
             HtmlCssMapping.Classify(Style(backdrop: "blur(8px)", box: new Rect(0, 0, 0, 40))).Kind,
             Is.EqualTo(HtmlReadKind.LastResort),
-            "no box");
+            "no box"
+        );
     }
 
     [Test]
-    public void A_shape_that_is_turned_matters_only_for_a_backdrop_filter()
-        => Assert.That(HtmlCssMapping.Classify(Style(blend: "multiply", shaped: true)).Kind, Is.EqualTo(HtmlReadKind.Mapped));
+    public void A_shape_that_is_turned_matters_only_for_a_backdrop_filter() =>
+        Assert.That(
+            HtmlCssMapping.Classify(Style(blend: "multiply", shaped: true)).Kind,
+            Is.EqualTo(HtmlReadKind.Mapped)
+        );
 
     [Test]
     public void What_is_in_the_clip_blends_inside_it_where_its_element_is_a_stacking_context()
     {
-        Assert.That(HtmlCssMapping.Classify(Style(descendantBlend: true, stackingContext: true)).Kind, Is.EqualTo(HtmlReadKind.None));
-        Assert.That(HtmlCssMapping.Classify(Style(descendantBlend: true, stackingContext: false)).Kind, Is.EqualTo(HtmlReadKind.LastResort));
+        Assert.That(
+            HtmlCssMapping.Classify(Style(descendantBlend: true, stackingContext: true)).Kind,
+            Is.EqualTo(HtmlReadKind.None)
+        );
+        Assert.That(
+            HtmlCssMapping.Classify(Style(descendantBlend: true, stackingContext: false)).Kind,
+            Is.EqualTo(HtmlReadKind.LastResort)
+        );
     }
 
     [Test]
     public void What_is_in_the_clip_filters_the_backdrop_inside_it_where_its_element_is_a_backdrop_root()
     {
-        Assert.That(HtmlCssMapping.Classify(Style(descendantBackdrop: true, backdropRoot: true)).Kind, Is.EqualTo(HtmlReadKind.None));
-        Assert.That(HtmlCssMapping.Classify(Style(descendantBackdrop: true, backdropRoot: false)).Kind, Is.EqualTo(HtmlReadKind.LastResort));
+        Assert.That(
+            HtmlCssMapping.Classify(Style(descendantBackdrop: true, backdropRoot: true)).Kind,
+            Is.EqualTo(HtmlReadKind.None)
+        );
+        Assert.That(
+            HtmlCssMapping.Classify(Style(descendantBackdrop: true, backdropRoot: false)).Kind,
+            Is.EqualTo(HtmlReadKind.LastResort)
+        );
     }
 
     [Test]
     public void What_gets_out_of_the_clip_makes_the_clip_a_last_resort_even_where_its_element_is_mapped()
     {
-        HtmlClipReading reading = HtmlCssMapping.Classify(Style(blend: "multiply", descendantBackdrop: true, backdropRoot: false));
+        HtmlClipReading reading = HtmlCssMapping.Classify(
+            Style(blend: "multiply", descendantBackdrop: true, backdropRoot: false)
+        );
 
         Assert.That(reading.Kind, Is.EqualTo(HtmlReadKind.LastResort));
     }
@@ -278,8 +317,9 @@ public sealed class HtmlCssMappingTests
         bool backdropRoot = false,
         bool shaped = false,
         bool descendantBlend = false,
-        bool descendantBackdrop = false)
-        => new(
+        bool descendantBackdrop = false
+    ) =>
+        new(
             blend,
             backdrop,
             opacity,
@@ -289,5 +329,6 @@ public sealed class HtmlCssMappingTests
             backdropRoot,
             shaped,
             descendantBlend,
-            descendantBackdrop);
+            descendantBackdrop
+        );
 }

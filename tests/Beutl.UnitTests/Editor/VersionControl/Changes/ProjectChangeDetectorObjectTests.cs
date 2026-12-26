@@ -53,8 +53,14 @@ public class ProjectChangeDetectorObjectTests
             Assert.That(items[0].Kind, Is.EqualTo(ProjectChangeKind.ObjectReplaced));
             Assert.That(items[0].ObjectPath, Is.EqualTo(new[] { shape.Id.Value }));
             Assert.That(items[0].PropertyName, Is.EqualTo("Fill"));
-            Assert.That(items[0].OldValue?.Text, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(SolidColorBrush))));
-            Assert.That(items[0].NewValue?.Text, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(LinearGradientBrush))));
+            Assert.That(
+                items[0].OldValue?.Text,
+                Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(SolidColorBrush)))
+            );
+            Assert.That(
+                items[0].NewValue?.Text,
+                Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(LinearGradientBrush)))
+            );
         });
     }
 
@@ -73,7 +79,10 @@ public class ProjectChangeDetectorObjectTests
             Assert.That(items[0].Kind, Is.EqualTo(ProjectChangeKind.PropertyChanged));
             Assert.That(items[0].ObjectPath, Is.EqualTo(new[] { shape.Id.Value }));
             Assert.That(items[0].PropertyName, Is.EqualTo("Fill"));
-            Assert.That(items[0].OldValue?.Text, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(SolidColorBrush))));
+            Assert.That(
+                items[0].OldValue?.Text,
+                Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(SolidColorBrush)))
+            );
             Assert.That(items[0].NewValue?.Text, Is.EqualTo(Strings.VersionChange_None));
         });
     }

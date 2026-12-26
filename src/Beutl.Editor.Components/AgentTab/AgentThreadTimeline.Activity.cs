@@ -12,6 +12,7 @@ internal sealed partial class AgentThreadTimeline
     private DateTimeOffset _phaseSince;
     private AgentTurnPhase _phase;
     private string? _phaseTool;
+
     // Tool events and bindings can run under the provider's execution context. Keep the timeline's UI language.
     private readonly string _runningToolFormat = AgentStrings.RunningTool;
     public bool IsCompacting => _phase == AgentTurnPhase.Compacting;
@@ -20,33 +21,46 @@ internal sealed partial class AgentThreadTimeline
     public object Activity => (_phase, _phaseTool);
 
     // The row that already says what LiveStatus does: the thought the agent has, or the tool it runs.
-    public AgentTimelineItemViewModel? ActivityRow => _activityTurn is not { } turn ? null : _phase switch
-    {
-        AgentTurnPhase.Thinking => _reasoning.GetValueOrDefault((turn, null)),
-        AgentTurnPhase.RunningTool => _tools.Values.LastOrDefault(tool => tool.TurnId == turn && tool.Parent is null
-            && tool.IsInProgress && !tool.IsBackgroundWork && tool.ToolName == _phaseTool),
-        _ => null
-    };
+    public AgentTimelineItemViewModel? ActivityRow =>
+        _activityTurn is not { } turn
+            ? null
+            : _phase switch
+            {
+                AgentTurnPhase.Thinking => _reasoning.GetValueOrDefault((turn, null)),
+                AgentTurnPhase.RunningTool => _tools.Values.LastOrDefault(tool =>
+                    tool.TurnId == turn
+                    && tool.Parent is null
+                    && tool.IsInProgress
+                    && !tool.IsBackgroundWork
+                    && tool.ToolName == _phaseTool
+                ),
+                _ => null,
+            };
 
-    public Icon LiveStatusIcon => _phase switch
-    {
-        AgentTurnPhase.RunningTool => Icon.Wrench,
-        AgentTurnPhase.Responding => Icon.Chat,
-        AgentTurnPhase.Compacting => Icon.ArrowMinimize,
-        AgentTurnPhase.Retrying => Icon.ArrowSync,
-        _ => Icon.BrainCircuit
-    };
+    public Icon LiveStatusIcon =>
+        _phase switch
+        {
+            AgentTurnPhase.RunningTool => Icon.Wrench,
+            AgentTurnPhase.Responding => Icon.Chat,
+            AgentTurnPhase.Compacting => Icon.ArrowMinimize,
+            AgentTurnPhase.Retrying => Icon.ArrowSync,
+            _ => Icon.BrainCircuit,
+        };
 
-    public string LiveStatus => _phase switch
-    {
-        AgentTurnPhase.Responding => AgentStrings.Working,
-        AgentTurnPhase.RunningTool when _phaseTool is not null =>
-            string.Format(CultureInfo.CurrentCulture, _runningToolFormat, _phaseTool),
-        AgentTurnPhase.Compacting => AgentStrings.CompactingContext,
-        AgentTurnPhase.Retrying => AgentStrings.RetryingTurn,
-        _ when _activityTurn.HasValue => AgentReasoningItem.ThinkingFor(DateTimeOffset.UtcNow - _phaseSince),
-        _ => AgentStrings.ThinkingInProgress
-    };
+    public string LiveStatus =>
+        _phase switch
+        {
+            AgentTurnPhase.Responding => AgentStrings.Working,
+            AgentTurnPhase.RunningTool when _phaseTool is not null => string.Format(
+                CultureInfo.CurrentCulture,
+                _runningToolFormat,
+                _phaseTool
+            ),
+            AgentTurnPhase.Compacting => AgentStrings.CompactingContext,
+            AgentTurnPhase.Retrying => AgentStrings.RetryingTurn,
+            _ when _activityTurn.HasValue => AgentReasoningItem.ThinkingFor(DateTimeOffset.UtcNow - _phaseSince),
+            _ => AgentStrings.ThinkingInProgress,
+        };
 
     public void RefreshLiveStatus()
     {
@@ -101,7 +115,10 @@ internal sealed partial class AgentThreadTimeline
         var key = (entry.TurnId, entry.ParentToolCallId);
         if (!_reasoning.TryGetValue(key, out var item))
         {
-            var start = parent is null && _activityTurn == entry.TurnId && _phaseSince != default ? _phaseSince : entry.Timestamp;
+            var start =
+                parent is null && _activityTurn == entry.TurnId && _phaseSince != default
+                    ? _phaseSince
+                    : entry.Timestamp;
             _reasoning.Add(key, item = new AgentReasoningItem(entry.TurnId, start));
             (parent?.Children ?? _timeline).Add(item);
         }
@@ -128,9 +145,14 @@ internal sealed partial class AgentThreadTimeline
             ChangePhase(entry, AgentTurnPhase.RunningTool, tool.ToolName);
         else if (_phase == AgentTurnPhase.RunningTool)
         {
-            var running = _tools.Values.LastOrDefault(item => item.TurnId == entry.TurnId && item.Parent is null
-                && item.IsInProgress && !item.IsBackgroundWork);
-            ChangePhase(entry, running is null ? AgentTurnPhase.Thinking : AgentTurnPhase.RunningTool, running?.ToolName);
+            var running = _tools.Values.LastOrDefault(item =>
+                item.TurnId == entry.TurnId && item.Parent is null && item.IsInProgress && !item.IsBackgroundWork
+            );
+            ChangePhase(
+                entry,
+                running is null ? AgentTurnPhase.Thinking : AgentTurnPhase.RunningTool,
+                running?.ToolName
+            );
         }
     }
 

@@ -94,11 +94,17 @@ public class BrowserNavigationCancellationsTests
         Assert.That(references.Values, Is.All.EqualTo(0));
     }
 
-    private static BrowserNavigationCancellations Create(Dictionary<nint, int> references) => new(
-        navigation => references[navigation] = references.GetValueOrDefault(navigation) + 1,
-        navigation =>
-        {
-            Assert.That(references.GetValueOrDefault(navigation), Is.GreaterThan(0), "Each native release needs an owned reference.");
-            references[navigation]--;
-        });
+    private static BrowserNavigationCancellations Create(Dictionary<nint, int> references) =>
+        new(
+            navigation => references[navigation] = references.GetValueOrDefault(navigation) + 1,
+            navigation =>
+            {
+                Assert.That(
+                    references.GetValueOrDefault(navigation),
+                    Is.GreaterThan(0),
+                    "Each native release needs an owned reference."
+                );
+                references[navigation]--;
+            }
+        );
 }

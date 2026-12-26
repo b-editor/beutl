@@ -17,7 +17,8 @@ internal sealed partial class SceneInputConnectionsView : UserControl
 
     private void Entry_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Control { DataContext: SceneInputConnectionViewModel entry }) return;
+        if (sender is not Control { DataContext: SceneInputConnectionViewModel entry })
+            return;
 
         Leaving?.Invoke(this, EventArgs.Empty);
         entry.Reveal();
@@ -31,7 +32,8 @@ internal sealed partial class SceneInputConnectionsView : UserControl
 
     private void Connect_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not SceneInputConnectionsViewModel connections) return;
+        if (DataContext is not SceneInputConnectionsViewModel connections)
+            return;
 
         Leaving?.Invoke(this, EventArgs.Empty);
         connections.PickProperties();

@@ -7,7 +7,8 @@ internal sealed class BrowserDownloadNavigation
 
     internal void RecordRequest(Uri? uri, string? method, bool isMainFrame)
     {
-        if (!isMainFrame) return;
+        if (!isMainFrame)
+            return;
         _requestUri = uri;
         _requestMethod = method;
     }
@@ -16,8 +17,10 @@ internal sealed class BrowserDownloadNavigation
     // download as it is; otherwise null. A form's POST is never sent again: WebKit transfers the response it already
     // received. WebKit decides each redirect as a new request, so a 303 after a POST is recorded as its GET, while a
     // 307 or 308 keeps the POST, with its body, at the address that answers.
-    internal string? GetCompleteResponseMethod(Uri uri, nint statusCode) => statusCode == 200
-        && _requestMethod is "GET" or "POST" && _requestUri == uri
+    internal string? GetCompleteResponseMethod(Uri uri, nint statusCode) =>
+        statusCode == 200
+        && _requestMethod is "GET" or "POST"
+        && _requestUri == uri
         && BrowserMediaDownload.IsHttpUri(uri)
             ? _requestMethod
             : null;

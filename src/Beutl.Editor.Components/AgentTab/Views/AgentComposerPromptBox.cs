@@ -13,11 +13,15 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 // items on Tab and Shift+Tab, and writes a placeholder that it offers on Tab.
 internal sealed class AgentComposerPromptBox : TextBox
 {
-    public static readonly StyledProperty<bool> IsEditingProperty =
-        AvaloniaProperty.Register<AgentComposerPromptBox, bool>(nameof(IsEditing));
+    public static readonly StyledProperty<bool> IsEditingProperty = AvaloniaProperty.Register<
+        AgentComposerPromptBox,
+        bool
+    >(nameof(IsEditing));
 
-    public static readonly StyledProperty<bool> OffersPlaceholderProperty =
-        AvaloniaProperty.Register<AgentComposerPromptBox, bool>(nameof(OffersPlaceholder));
+    public static readonly StyledProperty<bool> OffersPlaceholderProperty = AvaloniaProperty.Register<
+        AgentComposerPromptBox,
+        bool
+    >(nameof(OffersPlaceholder));
 
     private AgentComposerTextPresenter? _presenter;
     private Control? _placeholder;
@@ -32,15 +36,20 @@ internal sealed class AgentComposerPromptBox : TextBox
     }
 
     // Whether the placeholder is a message that Tab writes into the empty prompt, as a key cap beside it says.
-    public bool OffersPlaceholder { get => GetValue(OffersPlaceholderProperty); set => SetValue(OffersPlaceholderProperty, value); }
+    public bool OffersPlaceholder
+    {
+        get => GetValue(OffersPlaceholderProperty);
+        set => SetValue(OffersPlaceholderProperty, value);
+    }
 
     internal AgentComposerTextPresenter? MarkdownPresenter => _presenter;
 
     // Whether Tab and Shift+Tab indent a list item here, so the tab leaves Shift+Tab to the prompt instead
     // of cycling the permission mode.
-    internal bool TakesTabForList
-        => Text is { Length: > 0 } text && !IsComposing
-            && AgentComposerListIndent.AppliesTo(CurrentDocument(text), SelectionStart, SelectionEnd);
+    internal bool TakesTabForList =>
+        Text is { Length: > 0 } text
+        && !IsComposing
+        && AgentComposerListIndent.AppliesTo(CurrentDocument(text), SelectionStart, SelectionEnd);
 
     internal bool IsComposing => !string.IsNullOrEmpty(_presenter?.PreeditText);
 
@@ -92,13 +101,15 @@ internal sealed class AgentComposerPromptBox : TextBox
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
-        if (_presenter is { } presenter
+        if (
+            _presenter is { } presenter
             && !IsReadOnly
             && e.ClickCount == 1
             && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
             && e.KeyModifiers == KeyModifiers.None
             && presenter.TryHitWidget(e.GetPosition(presenter), out AgentComposerMarker? marker, out int position)
-            && marker is not null)
+            && marker is not null
+        )
         {
             e.Handled = true;
             Focus(NavigationMethod.Pointer);
@@ -139,8 +150,11 @@ internal sealed class AgentComposerPromptBox : TextBox
         if (e.Key == Key.Enter && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None && TryEnterInList(e))
             return;
 
-        if (e.Key == Key.Tab && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None
-            && TryIndentList(outdent: e.KeyModifiers == KeyModifiers.Shift))
+        if (
+            e.Key == Key.Tab
+            && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None
+            && TryIndentList(outdent: e.KeyModifiers == KeyModifiers.Shift)
+        )
         {
             e.Handled = true;
             return;
@@ -155,8 +169,11 @@ internal sealed class AgentComposerPromptBox : TextBox
         // Hidden syntax is drawn as one object, so the caret steps over it whole. Avalonia's TextBox deletes
         // text by segmentation on Backspace, which would take one character of the syntax and leave the
         // rest, so the composer takes the key here.
-        if (e.Key == Key.Back && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None
-            && TryBackspaceHiddenSyntax())
+        if (
+            e.Key == Key.Back
+            && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None
+            && TryBackspaceHiddenSyntax()
+        )
         {
             e.Handled = true;
             return;
@@ -168,7 +185,13 @@ internal sealed class AgentComposerPromptBox : TextBox
     // Writes the placeholder that is offered as one edit, to be changed or sent.
     private bool TryTakePlaceholder()
     {
-        if (!OffersPlaceholder || IsReadOnly || !string.IsNullOrEmpty(Text) || IsComposing || string.IsNullOrEmpty(PlaceholderText))
+        if (
+            !OffersPlaceholder
+            || IsReadOnly
+            || !string.IsNullOrEmpty(Text)
+            || IsComposing
+            || string.IsNullOrEmpty(PlaceholderText)
+        )
             return false;
 
         SelectedText = PlaceholderText;
@@ -201,7 +224,13 @@ internal sealed class AgentComposerPromptBox : TextBox
     // break does, and the next item's marker is typed after it.
     private bool TryEnterInList(KeyEventArgs e)
     {
-        if (IsReadOnly || !AcceptsReturn || SelectionStart != SelectionEnd || Text is not { Length: > 0 } text || IsComposing)
+        if (
+            IsReadOnly
+            || !AcceptsReturn
+            || SelectionStart != SelectionEnd
+            || Text is not { Length: > 0 } text
+            || IsComposing
+        )
             return false;
 
         switch (AgentComposerListEnter.For(CurrentDocument(text), CaretIndex))
@@ -228,8 +257,13 @@ internal sealed class AgentComposerPromptBox : TextBox
     // selection on the same text. In a list item the key is taken even when the item cannot move.
     private bool TryIndentList(bool outdent)
     {
-        if (IsReadOnly || Text is not { Length: > 0 } text || IsComposing
-            || AgentComposerListIndent.For(CurrentDocument(text), SelectionStart, SelectionEnd, outdent) is not { } indent)
+        if (
+            IsReadOnly
+            || Text is not { Length: > 0 } text
+            || IsComposing
+            || AgentComposerListIndent.For(CurrentDocument(text), SelectionStart, SelectionEnd, outdent)
+                is not { } indent
+        )
         {
             return false;
         }
@@ -251,8 +285,10 @@ internal sealed class AgentComposerPromptBox : TextBox
     }
 
     // The parsed prompt: the one the presenter shows when it is current.
-    private AgentComposerMarkdownDocument CurrentDocument(string text)
-        => _presenter?.Display?.Document is { } shown && shown.Text == text ? shown : AgentComposerMarkdownDocument.Parse(text);
+    private AgentComposerMarkdownDocument CurrentDocument(string text) =>
+        _presenter?.Display?.Document is { } shown && shown.Text == text
+            ? shown
+            : AgentComposerMarkdownDocument.Parse(text);
 
     // Checks or clears a task as one undoable edit of its box character.
     private void ToggleTask(AgentComposerMarker marker)

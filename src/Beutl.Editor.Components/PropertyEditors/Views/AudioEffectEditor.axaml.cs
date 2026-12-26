@@ -22,15 +22,15 @@ public partial class AudioEffectEditor : UserControl
         AddHandler(DragDrop.DragOverEvent, DragOver);
         AddHandler(DragDrop.DropEvent, Drop);
 
-        EditorMenuHelper.AttachRepairMenus(
-            this,
-            (FAMenuFlyout)expandToggle.ContextFlyout!,
-            () => DataContext is AudioEffectEditorViewModel { NeedsRepair: true });
+        EditorMenuHelper.AttachRepairMenus(this, (FAMenuFlyout)expandToggle.ContextFlyout!, () =>
+            DataContext is AudioEffectEditorViewModel { NeedsRepair: true }
+        );
     }
 
     private void Drop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not AudioEffectEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not AudioEffectEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         EditorDragDropHelper.HandleEditorDrop(e, viewModel);
     }
@@ -48,7 +48,8 @@ public partial class AudioEffectEditor : UserControl
 
     private async void ChangeEffectTypeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not AudioEffectEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not AudioEffectEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         object? result = await ObjectListPicker.PickAsync(this, null, viewModel);
         if (result is not null)

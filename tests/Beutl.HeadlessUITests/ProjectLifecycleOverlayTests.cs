@@ -33,13 +33,11 @@ public sealed class ProjectLifecycleOverlayTests
             Border overlay = mainView.FindControl<Border>("ProjectLifecycleOverlay")!;
             TextBlock title = mainView.FindControl<TextBlock>("ProjectLifecycleTitle")!;
             TextBlock message = mainView.FindControl<TextBlock>("ProjectLifecycleMessage")!;
-            EditorHostFallback fallback = mainView.GetVisualDescendants()
-                .OfType<EditorHostFallback>()
-                .Single();
+            EditorHostFallback fallback = mainView.GetVisualDescendants().OfType<EditorHostFallback>().Single();
             // The hidden overlay has no layout yet; the start page fills the same editor area.
-            Point center = fallback.TranslatePoint(
-                new Point(fallback.Bounds.Width / 2, fallback.Bounds.Height / 2),
-                window)!.Value;
+            Point center = fallback
+                .TranslatePoint(new Point(fallback.Bounds.Width / 2, fallback.Bounds.Height / 2), window)!
+                .Value;
 
             Assert.Multiple(() =>
             {
@@ -114,24 +112,30 @@ public sealed class ProjectLifecycleOverlayTests
             TextBlock message = mainView.FindControl<TextBlock>("ProjectLifecycleMessage")!;
             // Enabling needs an open project, but the test app cannot show an editor (EditorHostView needs the real
             // app), so the hidden editor host is checked alongside the start page.
-            EditorHostView editorHost = mainView.GetVisualDescendants()
-                .OfType<EditorHostView>()
-                .Single();
-            EditorHostFallback fallback = mainView.GetVisualDescendants()
-                .OfType<EditorHostFallback>()
-                .Single();
+            EditorHostView editorHost = mainView.GetVisualDescendants().OfType<EditorHostView>().Single();
+            EditorHostFallback fallback = mainView.GetVisualDescendants().OfType<EditorHostFallback>().Single();
             Assert.That(editorHost.IsEnabled, Is.True);
 
-            activity = TestShell.Editor.BeginLifecycleActivity(applyingPull
-                ? ProjectLifecycleActivity.ApplyingPull
-                : ProjectLifecycleActivity.EnablingVersionControl);
+            activity = TestShell.Editor.BeginLifecycleActivity(
+                applyingPull ? ProjectLifecycleActivity.ApplyingPull : ProjectLifecycleActivity.EnablingVersionControl
+            );
             HeadlessTestHelpers.Render();
 
             Assert.Multiple(() =>
             {
                 Assert.That(overlay.IsEffectivelyVisible, Is.True);
-                Assert.That(title.Text, Is.EqualTo(applyingPull ? Strings.VersionControl : MessageStrings.EnablingVersionControl));
-                Assert.That(message.Text, Is.EqualTo(applyingPull ? Strings.VersionControl_ApplyingPull : MessageStrings.EnablingVersionControlMessage));
+                Assert.That(
+                    title.Text,
+                    Is.EqualTo(applyingPull ? Strings.VersionControl : MessageStrings.EnablingVersionControl)
+                );
+                Assert.That(
+                    message.Text,
+                    Is.EqualTo(
+                        applyingPull
+                            ? Strings.VersionControl_ApplyingPull
+                            : MessageStrings.EnablingVersionControlMessage
+                    )
+                );
                 Assert.That(editorHost.IsEnabled, Is.False);
                 Assert.That(fallback.IsEffectivelyEnabled, Is.False);
             });
@@ -217,8 +221,11 @@ public sealed class ProjectLifecycleOverlayTests
             {
                 Assert.That(
                     whileDeactivating,
-                    Is.EqualTo(new[] { (ProjectLifecycleActivity.OpeningProject, (string?)MessageStrings.OpeningProject) }),
-                    "The progress covers the editor area before the previous project goes.");
+                    Is.EqualTo(
+                        new[] { (ProjectLifecycleActivity.OpeningProject, (string?)MessageStrings.OpeningProject) }
+                    ),
+                    "The progress covers the editor area before the previous project goes."
+                );
                 Assert.That(whileOpening, Is.EqualTo(new[] { ProjectLifecycleActivity.OpeningProject }));
                 Assert.That(TestShell.Editor.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
                 Assert.That(overlay.IsVisible, Is.False);
@@ -231,7 +238,10 @@ public sealed class ProjectLifecycleOverlayTests
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
-                Assert.That(whileDeactivating.Select(seen => seen.Activity), Is.EqualTo(new[] { ProjectLifecycleActivity.None }));
+                Assert.That(
+                    whileDeactivating.Select(seen => seen.Activity),
+                    Is.EqualTo(new[] { ProjectLifecycleActivity.None })
+                );
                 Assert.That(whileOpening, Is.EqualTo(new[] { ProjectLifecycleActivity.None }));
             });
 
@@ -260,13 +270,22 @@ public sealed class ProjectLifecycleOverlayTests
     // Creates a project and closes it again, so it has to be read from its file to open.
     private static async Task<string> CreateClosedProjectAsync(string name)
     {
-        Project project = (await TestShell.Project.CreateProject(
-            320, 180, new Rational(30), 44100, name, TestShell.NewWorkspace($"lifecycle-overlay-{name}")))!;
+        Project project = (
+            await TestShell.Project.CreateProject(
+                320,
+                180,
+                new Rational(30),
+                44100,
+                name,
+                TestShell.NewWorkspace($"lifecycle-overlay-{name}")
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         string file = project.Uri!.LocalPath;
         Assert.That(
             await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges),
-            Is.True);
+            Is.True
+        );
         HeadlessTestHelpers.Settle();
         return file;
     }
@@ -274,22 +293,23 @@ public sealed class ProjectLifecycleOverlayTests
     [AvaloniaTest]
     public void Lifecycle_activity_can_end_from_a_worker_thread()
     {
-        var editorService = new EditorService(new Beutl.Api.Services.ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
+        var editorService = new EditorService(
+            new Beutl.Api.Services.ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.MainViewModel.AppServices,
+            TestShell.Sessions
+        );
         IDisposable activity = editorService.BeginLifecycleActivity(ProjectLifecycleActivity.ClosingProject);
-        Assert.That(
-            editorService.LifecycleActivity.Value,
-            Is.EqualTo(ProjectLifecycleActivity.ClosingProject));
+        Assert.That(editorService.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.ClosingProject));
 
         Task.Run(activity.Dispose).GetAwaiter().GetResult();
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                editorService.LifecycleActivity.Value,
-                Is.EqualTo(ProjectLifecycleActivity.None));
+            Assert.That(editorService.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                editorService.BeginLifecycleActivity(ProjectLifecycleActivity.None));
+                editorService.BeginLifecycleActivity(ProjectLifecycleActivity.None)
+            );
         });
     }
 
@@ -322,6 +342,6 @@ public sealed class ProjectLifecycleOverlayTests
     private static bool IsWithin(IInputElement? element, Visual ancestor)
     {
         return element is Visual visual
-               && (ReferenceEquals(visual, ancestor) || visual.GetVisualAncestors().Contains(ancestor));
+            && (ReferenceEquals(visual, ancestor) || visual.GetVisualAncestors().Contains(ancestor));
     }
 }

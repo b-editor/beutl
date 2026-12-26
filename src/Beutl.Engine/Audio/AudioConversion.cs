@@ -53,6 +53,11 @@ public static class AudioConversion
     }
 
     // Clipped, because casting a value past full scale wraps it to the opposite sign.
-    private static short ToInt16(float value)
-        => (short)Math.Clamp(MathF.Round(value * short.MaxValue, MidpointRounding.AwayFromZero), short.MinValue, short.MaxValue);
+    private static short ToInt16(float value) =>
+        (short)
+            Math.Clamp(
+                MathF.Round(value * short.MaxValue, MidpointRounding.AwayFromZero),
+                short.MinValue,
+                short.MaxValue
+            );
 }

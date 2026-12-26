@@ -9,13 +9,16 @@ namespace Beutl.Composition;
 public interface ICompositionEvaluationServices
 {
     object SessionIdentity { get; }
+
     /// <summary>Identifies one frame evaluation, including all its dependent layer queries.</summary>
     object FrameIdentity => this;
     PixelSize FrameSize { get; }
     Rational FrameRate { get; }
+
     /// <summary>Lists the elements on each layer at <paramref name="time"/>.</summary>
     /// <remarks>Layers are addressed by number, as in <see cref="EvaluateLayer"/>.</remarks>
     IReadOnlyList<CompositionLayerInfo> GetLayers(MediaTime time);
+
     /// <summary>Evaluates one layer independently of the frame being evaluated.</summary>
     /// <remarks>
     /// The layer is addressed by its current number, so reordering layers changes what a stored number refers
@@ -23,6 +26,7 @@ public interface ICompositionEvaluationServices
     /// media readers stay open across frames.
     /// </remarks>
     CompositionLayerLease EvaluateLayer(int zIndex, MediaTime time);
+
     /// <summary>Reads evaluated properties without creating a nested render dependency.</summary>
     /// <remarks>The callback must not retain or dispose resources. Their lifetime is limited to the callback.
     /// An implementation may reuse a layer lease already active on the current evaluation path.
@@ -73,5 +77,6 @@ public sealed class CompositionLayerLease(IReadOnlyList<EngineObject.Resource> r
             return _resources;
         }
     }
+
     public void Dispose() => Interlocked.Exchange(ref _release, null)?.Invoke();
 }

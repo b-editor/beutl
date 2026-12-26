@@ -74,7 +74,11 @@ internal sealed record HtmlRemovedClip(string ClipId, string Name, IReadOnlyList
 internal sealed record HtmlCopiedElement(string ClipId, string Name);
 
 internal sealed record HtmlCompositionReport(
-    string Path, HtmlCompositionReportKind Kind, IReadOnlyList<HtmlRemovedClip> Clips, string? Message = null);
+    string Path,
+    HtmlCompositionReportKind Kind,
+    IReadOnlyList<HtmlRemovedClip> Clips,
+    string? Message = null
+);
 
 /// <summary>What reading a composition again changed in a scene.</summary>
 internal sealed record HtmlCompositionChanges(
@@ -83,7 +87,8 @@ internal sealed record HtmlCompositionChanges(
     IReadOnlyList<string> Removed,
     IReadOnlyList<string> Updated,
     IReadOnlyList<HtmlRemovedClip> LostAdditions,
-    IReadOnlyList<string> Notes)
+    IReadOnlyList<string> Notes
+)
 {
     /// <summary>
     /// The elements that are copies of the element of a clip, which were found this time and not before: they are left as they are, not

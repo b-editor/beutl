@@ -34,22 +34,37 @@ public sealed partial class DrawableGroup : Drawable, IFlowInputOperator, INeste
     /// </summary>
     internal static PushedState PushCustomTransform(
         GraphicsContext2D context,
-        in (Transform.Resource? Transform, RelativePoint TransformOrigin, Size availableSize, MemoryNode<Rect> boundsMemory) transformParams)
-        => context.PushNode(
+        in (
+            Transform.Resource? Transform,
+            RelativePoint TransformOrigin,
+            Size availableSize,
+            MemoryNode<Rect> boundsMemory
+        ) transformParams
+    ) =>
+        context.PushNode(
             transformParams,
             b => new CustomTransformRenderNode(
-                b.Transform, b.TransformOrigin, b.availableSize,
-                Media.AlignmentX.Left, Media.AlignmentY.Top, b.boundsMemory),
-            (n, b) => n.Update(
-                b.Transform, b.TransformOrigin, b.availableSize,
-                Media.AlignmentX.Left, Media.AlignmentY.Top, b.boundsMemory));
+                b.Transform,
+                b.TransformOrigin,
+                b.availableSize,
+                Media.AlignmentX.Left,
+                Media.AlignmentY.Top,
+                b.boundsMemory
+            ),
+            (n, b) =>
+                n.Update(
+                    b.Transform,
+                    b.TransformOrigin,
+                    b.availableSize,
+                    Media.AlignmentX.Left,
+                    Media.AlignmentY.Top,
+                    b.boundsMemory
+                )
+        );
 
     /// <summary>Pushes the node that records the bounds of the content drawn inside it.</summary>
-    internal static PushedState PushContentBounds(GraphicsContext2D context, MemoryNode<Rect> boundsMemory)
-        => context.PushNode(
-            boundsMemory,
-            b => new ContentBoundsRenderNode(b),
-            (n, b) => n.Update(b));
+    internal static PushedState PushContentBounds(GraphicsContext2D context, MemoryNode<Rect> boundsMemory) =>
+        context.PushNode(boundsMemory, b => new ContentBoundsRenderNode(b), (n, b) => n.Update(b));
 
     public new partial class Resource
     {
@@ -70,9 +85,10 @@ public sealed partial class DrawableGroup : Drawable, IFlowInputOperator, INeste
             Size availableSize = context.Size;
             var boundsMemory = context.UseMemory<Rect>();
             var transformParams = (Transform, TransformOrigin, availableSize, boundsMemory);
-            bool isolatesContent = Opacity != 100f
-                                   || EvaluatedBlendMode != Graphics.BlendMode.SrcOver
-                                   || Children.Any(static child => child.BlendMode != Graphics.BlendMode.SrcOver);
+            bool isolatesContent =
+                Opacity != 100f
+                || EvaluatedBlendMode != Graphics.BlendMode.SrcOver
+                || Children.Any(static child => child.BlendMode != Graphics.BlendMode.SrcOver);
 
             using (context.PushBlendMode(BlendMode))
             using (PushCustomTransform(context, transformParams))
@@ -139,7 +155,8 @@ public sealed partial class DrawableGroup : Drawable, IFlowInputOperator, INeste
         Size screenSize,
         AlignmentX alignmentX,
         AlignmentY alignmentY,
-        MemoryNode<Rect> bounds) : ContainerRenderNode
+        MemoryNode<Rect> bounds
+    ) : ContainerRenderNode
     {
         public (Transform.Resource Resource, int Version)? Transform { get; private set; } = transform.Capture();
 
@@ -157,8 +174,13 @@ public sealed partial class DrawableGroup : Drawable, IFlowInputOperator, INeste
         internal Matrix Matrix => GetTransformMatrix(Bounds.Value);
 
         public bool Update(
-            Transform.Resource? transform, RelativePoint transformOrigin, Size screenSize,
-            AlignmentX alignmentX, AlignmentY alignmentY, MemoryNode<Rect> bounds)
+            Transform.Resource? transform,
+            RelativePoint transformOrigin,
+            Size screenSize,
+            AlignmentX alignmentX,
+            AlignmentY alignmentY,
+            MemoryNode<Rect> bounds
+        )
         {
             bool changed = false;
             if (!transform.Compare(Transform))
@@ -231,8 +253,10 @@ public sealed partial class DrawableGroup : Drawable, IFlowInputOperator, INeste
                 RenderScopeAmbientTransform.CreateScope(
                     new RenderScopeAmbientTransform(transform, TransformOperator.Prepend, context.TargetDomain),
                     transform,
-                    capturesBackingTarget: true),
-                static (context, input, value) => context.TargetScope(input, value));
+                    capturesBackingTarget: true
+                ),
+                static (context, input, value) => context.TargetScope(input, value)
+            );
         }
     }
 }

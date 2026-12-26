@@ -37,10 +37,14 @@ namespace Beutl.Serialization;
 /// </remarks>
 /// <param name="name">The former name.</param>
 [AttributeUsage(
-    AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface | AttributeTargets.Enum
-    | AttributeTargets.Property,
+    AttributeTargets.Class
+        | AttributeTargets.Struct
+        | AttributeTargets.Interface
+        | AttributeTargets.Enum
+        | AttributeTargets.Property,
     AllowMultiple = true,
-    Inherited = false)]
+    Inherited = false
+)]
 public sealed class FormerPersistedNameAttribute(string name) : Attribute
 {
     /// <summary>Gets the former name.</summary>
@@ -60,8 +64,10 @@ internal static class FormerPersistedNames
 
         foreach (Attribute attribute in attributes)
         {
-            if (attribute is FormerPersistedNameAttribute { Name: { Length: > 0 } formerName }
-                && context.Contains(formerName))
+            if (
+                attribute is FormerPersistedNameAttribute { Name: { Length: > 0 } formerName }
+                && context.Contains(formerName)
+            )
             {
                 return formerName;
             }
@@ -75,7 +81,8 @@ internal static class FormerPersistedNames
         IReadOnlyDictionary<string, TValue>? values,
         string name,
         Attribute[]? attributes,
-        [MaybeNullWhen(false)] out TValue value)
+        [MaybeNullWhen(false)] out TValue value
+    )
     {
         value = default;
         if (values is null)
@@ -92,8 +99,10 @@ internal static class FormerPersistedNames
         {
             foreach (Attribute attribute in attributes)
             {
-                if (attribute is FormerPersistedNameAttribute { Name: { Length: > 0 } formerName }
-                    && values.TryGetValue(formerName, out value))
+                if (
+                    attribute is FormerPersistedNameAttribute { Name: { Length: > 0 } formerName }
+                    && values.TryGetValue(formerName, out value)
+                )
                 {
                     return true;
                 }
@@ -115,8 +124,7 @@ internal static class FormerPersistedNames
         {
             foreach (Attribute attribute in attributes)
             {
-                if (attribute is FormerPersistedNameAttribute { Name: { Length: > 0 } formerName }
-                    && formerName == key)
+                if (attribute is FormerPersistedNameAttribute { Name: { Length: > 0 } formerName } && formerName == key)
                 {
                     return true;
                 }

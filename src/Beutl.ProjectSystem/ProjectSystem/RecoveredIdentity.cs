@@ -20,25 +20,16 @@ internal static class RecoveredIdentity
         return ClaimDeterministicId(relativePath, claimedIds, "element", relativePath);
     }
 
-    public static Guid ClaimRecoveredDescendantId(
-        string relativePath,
-        string remapKey,
-        ISet<Guid> claimedIds)
+    public static Guid ClaimRecoveredDescendantId(string relativePath, string remapKey, ISet<Guid> claimedIds)
     {
         return ClaimDeterministicId(remapKey, claimedIds, "descendant", relativePath);
     }
 
-    private static Guid ClaimDeterministicId(
-        string baseName,
-        ISet<Guid> claimedIds,
-        string kind,
-        string relativePath)
+    private static Guid ClaimDeterministicId(string baseName, ISet<Guid> claimedIds, string kind, string relativePath)
     {
         for (int attempt = 0; attempt < MaxRecoveredIdCollisionAttempts; attempt++)
         {
-            string candidateName = attempt == 0
-                ? baseName
-                : $"{baseName}#{attempt}";
+            string candidateName = attempt == 0 ? baseName : $"{baseName}#{attempt}";
             Guid candidate = CreateVersion5Guid(s_recoveredElementNamespace, candidateName);
             if (claimedIds.Add(candidate))
             {
@@ -46,23 +37,26 @@ internal static class RecoveredIdentity
             }
         }
 
-        throw new InvalidOperationException(
-            $"Could not assign a unique recovered {kind} Id for '{relativePath}'.");
+        throw new InvalidOperationException($"Could not assign a unique recovered {kind} Id for '{relativePath}'.");
     }
 
     public static bool TryGetRecoveredDescendantPositionalIdentity(
         IReadOnlyDictionary<string, Guid> identities,
         string relativePath,
         string positionalPath,
-        out Guid identityId)
+        out Guid identityId
+    )
     {
         string keyPrefix = $"{relativePath}!path:";
         string normalizedPath = SerializedGraphPaths.NormalizeSerializedGraphPositionalPath(positionalPath);
         var candidates = new HashSet<Guid>();
         foreach ((string key, Guid id) in identities)
         {
-            if (key.StartsWith(keyPrefix, StringComparison.Ordinal)
-                && SerializedGraphPaths.NormalizeSerializedGraphPositionalPath(key[keyPrefix.Length..]) == normalizedPath)
+            if (
+                key.StartsWith(keyPrefix, StringComparison.Ordinal)
+                && SerializedGraphPaths.NormalizeSerializedGraphPositionalPath(key[keyPrefix.Length..])
+                    == normalizedPath
+            )
             {
                 candidates.Add(id);
             }

@@ -13,8 +13,10 @@ internal sealed class RenderNodeCacheLifecycle
 {
     private readonly Dictionary<RenderNode, int> _indexes = new(ReferenceEqualityComparer.Instance);
     private readonly List<int> _pendingChildren = [];
+
     // Indexed in the order nodes are first reached, which is the order the caches are reset in.
     private NodeState[] _nodes = [];
+
     // Every node after the nodes it records through, so one pass in this order folds a mark up to its ancestors.
     private int[] _postOrder = [];
     private int[] _children = [];
@@ -81,8 +83,8 @@ internal sealed class RenderNodeCacheLifecycle
             for (int i = 0; i < _nodeCount; i++)
             {
                 ref NodeState node = ref _nodes[i];
-                node.ChangedDuringRequest = node.Node.HasChanges
-                    && (!node.WasDirty || node.Node.ChangeVersion != node.ObservedChangeVersion);
+                node.ChangedDuringRequest =
+                    node.Node.HasChanges && (!node.WasDirty || node.Node.ChangeVersion != node.ObservedChangeVersion);
                 changedDuringRequest |= node.ChangedDuringRequest;
             }
 
@@ -123,10 +125,12 @@ internal sealed class RenderNodeCacheLifecycle
                 for (int i = 0; i < _nodeCount; i++)
                 {
                     ref NodeState node = ref _nodes[i];
-                    if (!node.IsInvalidated
+                    if (
+                        !node.IsInvalidated
                         && !node.Node.IsDisposed
                         && !node.Node.HasChanges
-                        && node.Node.ChangeVersion == node.ObservedChangeVersion)
+                        && node.Node.ChangeVersion == node.ObservedChangeVersion
+                    )
                     {
                         node.Node.Cache.RecordSuccessfulStableRequest();
                     }
@@ -180,7 +184,8 @@ internal sealed class RenderNodeCacheLifecycle
             if (_nodes[existing].IsVisiting)
             {
                 throw new InvalidOperationException(
-                    "A render-node ChildNodes cycle was detected while preparing cache lifecycle state.");
+                    "A render-node ChildNodes cycle was detected while preparing cache lifecycle state."
+                );
             }
 
             return existing;

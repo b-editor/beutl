@@ -16,7 +16,8 @@ public interface IProxyJobQueue : IAsyncDisposable
         ProxyPreset preset,
         int priority = 0,
         CancellationToken cancellationToken = default,
-        VideoDeinterlaceOptions deinterlace = default);
+        VideoDeinterlaceOptions deinterlace = default
+    );
 
     IReadOnlyList<ProxyJob> Pending();
 

@@ -17,6 +17,7 @@ internal struct HeaderScrubGesture
     private bool _pointerLocked;
     private double _accumulator;
     private double _verticalAccumulator;
+
     // The travel of an armed press before its scrub began, which the scrub's first move adds.
     private Point _travel;
 
@@ -57,7 +58,10 @@ internal struct HeaderScrubGesture
     // on macOS reports only the moves after the lock.
     public bool TryBeginAtPress(Visual header, Point position)
     {
-        if (Math.Abs(position.X - _dragStart.X) < ClickTolerance && Math.Abs(position.Y - _dragStart.Y) < ClickTolerance)
+        if (
+            Math.Abs(position.X - _dragStart.X) < ClickTolerance
+            && Math.Abs(position.Y - _dragStart.Y) < ClickTolerance
+        )
             return false;
 
         Point travel = position - _dragStart;
@@ -101,9 +105,14 @@ internal struct HeaderScrubGesture
         Point move = NextMove(header, e);
         return (
             NumberEditorHelper.ConsumeScrubAccumulator<TValue>(
-                ref _accumulator, NumberEditorHelper.ApplyScrubModifier(move.X, e.KeyModifiers)),
+                ref _accumulator,
+                NumberEditorHelper.ApplyScrubModifier(move.X, e.KeyModifiers)
+            ),
             NumberEditorHelper.ConsumeScrubAccumulator<TValue>(
-                ref _verticalAccumulator, NumberEditorHelper.ApplyScrubModifier(move.Y, e.KeyModifiers)));
+                ref _verticalAccumulator,
+                NumberEditorHelper.ApplyScrubModifier(move.Y, e.KeyModifiers)
+            )
+        );
     }
 
     public void End()

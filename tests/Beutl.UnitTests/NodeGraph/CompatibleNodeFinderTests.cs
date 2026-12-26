@@ -51,8 +51,10 @@ public class CompatibleNodeFinderTests
         Assert.Multiple(() =>
         {
             Assert.That(results.ContainsKey(switchItem), Is.True);
-            Assert.That(results[switchItem].Ports.Select(port => port?.Name),
-                Is.EquivalentTo(new[] { "True", "False" }));
+            Assert.That(
+                results[switchItem].Ports.Select(port => port?.Name),
+                Is.EquivalentTo(new[] { "True", "False" })
+            );
             Assert.That(results.ContainsKey(measureItem), Is.False);
             Assert.That(results.ContainsKey(outputItem), Is.False);
         });
@@ -69,8 +71,11 @@ public class CompatibleNodeFinderTests
         var expressionItem = Item<ExpressionNode>("Expression");
         var dynamicItem = Item<GroupInput>("Group input");
 
-        var results = CompatibleNodeFinder.Find(graph, source.Maximum,
-            [numericItem, effectItem, expressionItem, dynamicItem]);
+        var results = CompatibleNodeFinder.Find(
+            graph,
+            source.Maximum,
+            [numericItem, effectItem, expressionItem, dynamicItem]
+        );
 
         Assert.Multiple(() =>
         {
@@ -96,7 +101,9 @@ public class CompatibleNodeFinderTests
         var graph = new GraphModel();
         var shape = new GeometryShapeNode();
         graph.Nodes.Add(shape);
-        var brushes = GraphNodeRegistry.GetRegistered().OfType<GraphNodeRegistry.GroupableRegistryItem>()
+        var brushes = GraphNodeRegistry
+            .GetRegistered()
+            .OfType<GraphNodeRegistry.GroupableRegistryItem>()
             .Single(group => group.DisplayName == GraphicsStrings.Brush);
 
         var candidates = CompatibleNodeFinder.Find(graph, shape.Fill, [brushes]);
@@ -122,10 +129,14 @@ public class CompatibleNodeFinderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(CompatibleNodeFinder.Find(root, rootSource.Output, [outputItem]).ContainsKey(outputItem),
-                Is.True);
-            Assert.That(CompatibleNodeFinder.Find(group, groupSource.Output, [outputItem]).ContainsKey(outputItem),
-                Is.False);
+            Assert.That(
+                CompatibleNodeFinder.Find(root, rootSource.Output, [outputItem]).ContainsKey(outputItem),
+                Is.True
+            );
+            Assert.That(
+                CompatibleNodeFinder.Find(group, groupSource.Output, [outputItem]).ContainsKey(outputItem),
+                Is.False
+            );
         });
     }
 
@@ -144,12 +155,15 @@ public class CompatibleNodeFinderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(CompatibleNodeFinder.Find(root, rootPass.Out("color"), [outputItem]).ContainsKey(outputItem),
-                Is.True);
-            Assert.That(CompatibleNodeFinder.Find(group, groupPass.Out("color"), [outputItem]).ContainsKey(outputItem),
-                Is.False);
-            Assert.That(CompatibleNodeFinder.Find(root, buffer.Output, [outputItem]).ContainsKey(outputItem),
-                Is.False);
+            Assert.That(
+                CompatibleNodeFinder.Find(root, rootPass.Out("color"), [outputItem]).ContainsKey(outputItem),
+                Is.True
+            );
+            Assert.That(
+                CompatibleNodeFinder.Find(group, groupPass.Out("color"), [outputItem]).ContainsKey(outputItem),
+                Is.False
+            );
+            Assert.That(CompatibleNodeFinder.Find(root, buffer.Output, [outputItem]).ContainsKey(outputItem), Is.False);
         });
     }
 
@@ -165,8 +179,8 @@ public class CompatibleNodeFinderTests
         graph.Nodes.Add(earlier);
         graph.Nodes.Add(pass);
 
-        IEnumerable<string?> Offered(IOutputPort source)
-            => CompatibleNodeFinder.Find(graph, source, [passItem])[passItem].Ports.Select(port => port?.Name);
+        IEnumerable<string?> Offered(IOutputPort source) =>
+            CompatibleNodeFinder.Find(graph, source, [passItem])[passItem].Ports.Select(port => port?.Name);
 
         Assert.Multiple(() =>
         {
@@ -176,7 +190,10 @@ public class CompatibleNodeFinderTests
             Assert.That(CompatibleNodeFinder.CanConnect(picture.Output, pass.Targets), Is.False);
             Assert.That(CompatibleNodeFinder.CanConnect(pass.Targets, picture.Output), Is.False);
             Assert.That(CompatibleNodeFinder.CanConnect(earlier.Out("color"), pass.Targets), Is.True);
-            Assert.That(CompatibleNodeFinder.Find(graph, pass.Targets, [Item<FilterEffectInputNode>("Effect input")]), Is.Empty);
+            Assert.That(
+                CompatibleNodeFinder.Find(graph, pass.Targets, [Item<FilterEffectInputNode>("Effect input")]),
+                Is.Empty
+            );
         });
     }
 
@@ -230,8 +247,16 @@ public class CompatibleNodeFinderTests
         Assert.That(CountingNode.Constructions, Is.EqualTo(1));
         Assert.That(first[item].Ports, Has.Count.EqualTo(1));
         Assert.That(second[item].Ports, Has.Count.EqualTo(1));
-        Assert.That(CompatibleNodeFinder.TryCreateSelection(first[item], first[item].Ports[0], source.Value,
-            out GraphNode? selected, out INodePort? port), Is.True);
+        Assert.That(
+            CompatibleNodeFinder.TryCreateSelection(
+                first[item],
+                first[item].Ports[0],
+                source.Value,
+                out GraphNode? selected,
+                out INodePort? port
+            ),
+            Is.True
+        );
         Assert.That(CountingNode.Constructions, Is.EqualTo(2));
         Assert.That(port?.FindHierarchicalParent<GraphNode>(), Is.SameAs(selected));
     }
@@ -271,8 +296,8 @@ public class CompatibleNodeFinderTests
         }
     }
 
-    private static GraphNodeRegistry.RegistryItem Item<T>(string name) where T : GraphNode
-        => new(name, Colors.Teal, typeof(T));
+    private static GraphNodeRegistry.RegistryItem Item<T>(string name)
+        where T : GraphNode => new(name, Colors.Teal, typeof(T));
 }
 
 public sealed partial class CountingNode : GraphNode
@@ -292,9 +317,7 @@ public sealed partial class BrokenNode : GraphNode
 {
     static BrokenNode() => throw new InvalidOperationException("Broken node initializer");
 
-    public BrokenNode()
-    {
-    }
+    public BrokenNode() { }
 }
 
 public sealed partial class FlakyNode : GraphNode
@@ -303,7 +326,8 @@ public sealed partial class FlakyNode : GraphNode
 
     public FlakyNode()
     {
-        if (Fail) throw new InvalidOperationException("Temporary node construction failure");
+        if (Fail)
+            throw new InvalidOperationException("Temporary node construction failure");
         Input = AddInput<float>("Input");
     }
 

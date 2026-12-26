@@ -29,7 +29,8 @@ public sealed class PerspectiveBoundsTests
             Assert.That(
                 matrix.GetTransformDivisor(corner),
                 Is.GreaterThanOrEqualTo(Rect.DefaultNearPlane),
-                "no corner may fall short of the cutoff, or the box is not the mapped-corner one");
+                "no corner may fall short of the cutoff, or the box is not the mapped-corner one"
+            );
         }
 
         Rect expected = s_local.TransformToMappedCornerAABB(matrix);
@@ -67,14 +68,18 @@ public sealed class PerspectiveBoundsTests
         {
             Assert.That(actual.Left, Is.EqualTo(expected.Left).Within(0.05f));
             Assert.That(actual.Right, Is.EqualTo(expected.Right).Within(0.05f));
-            Assert.That(actual.Width, Is.LessThan(unclipped.Width / 4f),
-                "the fixture must exercise a case where the cutoff changes the answer");
+            Assert.That(
+                actual.Width,
+                Is.LessThan(unclipped.Width / 4f),
+                "the fixture must exercise a case where the cutoff changes the answer"
+            );
 
             // What nearPlane documents: a lower cutoff widens the box.
             Assert.That(
                 s_local.TransformToAABB(matrix, 0.005f).Width,
                 Is.GreaterThan(actual.Width),
-                "a cutoff the near edge does reach must keep more of the box");
+                "a cutoff the near edge does reach must keep more of the box"
+            );
         });
     }
 
@@ -99,7 +104,8 @@ public sealed class PerspectiveBoundsTests
         Assert.That(matrix.GetTransformDivisor(new Point(0, 0)), Is.LessThan(0));
         Assert.That(
             matrix.GetTransformDivisor(new Point(42.5f, 0)),
-            Is.GreaterThan(0).And.LessThan(Rect.DefaultNearPlane));
+            Is.GreaterThan(0).And.LessThan(Rect.DefaultNearPlane)
+        );
 
         Assert.That(sliver.TransformToAABB(matrix), Is.EqualTo(Rect.Empty));
     }
@@ -121,7 +127,8 @@ public sealed class PerspectiveBoundsTests
                 Assert.That(
                     matrix.GetTransformDivisor(corner),
                     Is.GreaterThan(0).And.LessThan(Rect.DefaultNearPlane),
-                    "the fixture must put every corner in front of the eye and short of the cutoff");
+                    "the fixture must put every corner in front of the eye and short of the cutoff"
+                );
             }
 
             Assert.That(s_local.TransformToAABB(matrix), Is.EqualTo(Rect.Empty));
@@ -141,7 +148,8 @@ public sealed class PerspectiveBoundsTests
             Assert.That(
                 s_local.TransformToAABB(matrix),
                 Is.EqualTo(s_local.TransformToMappedCornerAABB(matrix)),
-                "a rectangle the cutoff never touches keeps its exact box");
+                "a rectangle the cutoff never touches keeps its exact box"
+            );
         });
     }
 
@@ -155,11 +163,13 @@ public sealed class PerspectiveBoundsTests
             Assert.That(
                 s_local.TransformToAABB(matrix, 0.02f),
                 Is.EqualTo(Rect.Empty),
-                "a cutoff above the divisor reaches nothing");
+                "a cutoff above the divisor reaches nothing"
+            );
             Assert.That(
                 s_local.TransformToAABB(matrix, 0.005f),
                 Is.EqualTo(s_local.TransformToMappedCornerAABB(matrix)),
-                "the same rectangle under a cutoff below the divisor keeps its whole box");
+                "the same rectangle under a cutoff below the divisor keeps its whole box"
+            );
         });
     }
 
@@ -190,18 +200,22 @@ public sealed class PerspectiveBoundsTests
         foreach (Point sample in SampleFrontHalf(matrix))
         {
             Point image = sample.Transform(matrix);
-            if (!Contains(clipped, image)) outsideClipped++;
-            if (!Contains(mappedCorners, image)) outsideMappedCorners++;
+            if (!Contains(clipped, image))
+                outsideClipped++;
+            if (!Contains(mappedCorners, image))
+                outsideMappedCorners++;
         }
 
         Assert.Multiple(() =>
         {
             Assert.That(clipped.Width, Is.GreaterThan(0).And.LessThan(float.PositiveInfinity));
             Assert.That(clipped.Height, Is.GreaterThan(0).And.LessThan(float.PositiveInfinity));
-            Assert.That(outsideClipped, Is.Zero,
-                "the clipped box must contain everything in front of the near plane");
-            Assert.That(outsideMappedCorners, Is.GreaterThan(0),
-                "the fixture must exercise a case the mapped-corner box gets wrong");
+            Assert.That(outsideClipped, Is.Zero, "the clipped box must contain everything in front of the near plane");
+            Assert.That(
+                outsideMappedCorners,
+                Is.GreaterThan(0),
+                "the fixture must exercise a case the mapped-corner box gets wrong"
+            );
         });
     }
 
@@ -209,21 +223,29 @@ public sealed class PerspectiveBoundsTests
     public void Rotation3DAtDepth50_BoundsTheWedgeAtItsOnlyFiniteExtremity()
     {
         // Rotation3DTransform(0, 60, 0) at Depth 50 over a 120-wide drawable: z reaches 51.96 > 50.
-        Matrix matrix = Compose(new Matrix(
-            MathF.Cos(MathF.PI / 3f), 0, MathF.Sin(MathF.PI / 3f) / 50f,
-            0, 1, 0,
-            0, 0, 1));
+        Matrix matrix = Compose(
+            new Matrix(MathF.Cos(MathF.PI / 3f), 0, MathF.Sin(MathF.PI / 3f) / 50f, 0, 1, 0, 0, 0, 1)
+        );
 
         Rect clipped = s_local.TransformToAABB(matrix);
 
         Assert.Multiple(() =>
         {
-            Assert.That(clipped.Right, Is.EqualTo(142.9479f).Within(0.001f),
-                "the image is a left-opening wedge whose only finite extremity is its right edge");
-            Assert.That(clipped.Left, Is.LessThan(0),
-                "the wedge opens left, so the box must reach past the frame origin");
-            Assert.That(s_local.TransformToMappedCornerAABB(matrix).Left, Is.EqualTo(142.9479f).Within(0.001f),
-                "the mapped-corner box puts its LEFT edge where the image ends");
+            Assert.That(
+                clipped.Right,
+                Is.EqualTo(142.9479f).Within(0.001f),
+                "the image is a left-opening wedge whose only finite extremity is its right edge"
+            );
+            Assert.That(
+                clipped.Left,
+                Is.LessThan(0),
+                "the wedge opens left, so the box must reach past the frame origin"
+            );
+            Assert.That(
+                s_local.TransformToMappedCornerAABB(matrix).Left,
+                Is.EqualTo(142.9479f).Within(0.001f),
+                "the mapped-corner box puts its LEFT edge where the image ends"
+            );
         });
     }
 
@@ -231,8 +253,9 @@ public sealed class PerspectiveBoundsTests
     [TestCase(-0.05f)]
     public void NonPositiveNearPlane_IsRejected(float nearPlane)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => s_local.TransformToAABB(Compose(Perspective(0.05f)), nearPlane));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            s_local.TransformToAABB(Compose(Perspective(0.05f)), nearPlane)
+        );
     }
 
     [Test]
@@ -247,15 +270,18 @@ public sealed class PerspectiveBoundsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(float.IsNegative(unsignedNaN), Is.False,
-                "the fixture must be a NaN that a sign test lets through");
+            Assert.That(
+                float.IsNegative(unsignedNaN),
+                Is.False,
+                "the fixture must be a NaN that a sign test lets through"
+            );
 
             foreach (Matrix matrix in new[] { crossing, nonCrossing, affine })
             {
-                Assert.Throws<ArgumentOutOfRangeException>(
-                    () => s_local.TransformToAABB(matrix, float.PositiveInfinity));
-                Assert.Throws<ArgumentOutOfRangeException>(
-                    () => s_local.TransformToAABB(matrix, unsignedNaN));
+                Assert.Throws<ArgumentOutOfRangeException>(() =>
+                    s_local.TransformToAABB(matrix, float.PositiveInfinity)
+                );
+                Assert.Throws<ArgumentOutOfRangeException>(() => s_local.TransformToAABB(matrix, unsignedNaN));
             }
         });
     }
@@ -268,16 +294,13 @@ public sealed class PerspectiveBoundsTests
         {
             for (int j = 0; j <= 40; j++)
             {
-                var p = new Point(
-                    s_local.Width * i / 200f,
-                    s_local.Height * j / 40f);
+                var p = new Point(s_local.Width * i / 200f, s_local.Height * j / 40f);
                 if (matrix.GetTransformDivisor(p) >= Rect.DefaultNearPlane)
                     yield return p;
             }
         }
     }
 
-    private static bool Contains(Rect rect, Point p)
-        => p.X >= rect.Left - 1e-3f && p.X <= rect.Right + 1e-3f
-                                    && p.Y >= rect.Top - 1e-3f && p.Y <= rect.Bottom + 1e-3f;
+    private static bool Contains(Rect rect, Point p) =>
+        p.X >= rect.Left - 1e-3f && p.X <= rect.Right + 1e-3f && p.Y >= rect.Top - 1e-3f && p.Y <= rect.Bottom + 1e-3f;
 }

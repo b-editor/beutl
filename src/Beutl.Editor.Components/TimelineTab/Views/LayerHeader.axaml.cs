@@ -31,11 +31,10 @@ public sealed partial class LayerHeader : UserControl
     internal const double TogglesMinWidth = 194;
     internal const double FullMinWidth = 248;
 
-    public static readonly DirectProperty<LayerHeader, double> PositionYProperty
-        = AvaloniaProperty.RegisterDirect<LayerHeader, double>(
-            nameof(PositionY),
-            o => o.PositionY,
-            (o, v) => o.PositionY = v);
+    public static readonly DirectProperty<LayerHeader, double> PositionYProperty = AvaloniaProperty.RegisterDirect<
+        LayerHeader,
+        double
+    >(nameof(PositionY), o => o.PositionY, (o, v) => o.PositionY = v);
 
     private bool _pressed;
     private TimelineTabView? _timeline;
@@ -72,13 +71,14 @@ public sealed partial class LayerHeader : UserControl
 
     internal LayerHeaderLayout HeaderLayout { get; private set; } = LayerHeaderLayout.Full;
 
-    internal static LayerHeaderLayout GetLayout(double width) => width switch
-    {
-        >= FullMinWidth => LayerHeaderLayout.Full,
-        >= TogglesMinWidth => LayerHeaderLayout.Toggles,
-        >= NameMinWidth => LayerHeaderLayout.Name,
-        _ => LayerHeaderLayout.HandleOnly,
-    };
+    internal static LayerHeaderLayout GetLayout(double width) =>
+        width switch
+        {
+            >= FullMinWidth => LayerHeaderLayout.Full,
+            >= TogglesMinWidth => LayerHeaderLayout.Toggles,
+            >= NameMinWidth => LayerHeaderLayout.Name,
+            _ => LayerHeaderLayout.HandleOnly,
+        };
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
@@ -89,7 +89,8 @@ public sealed partial class LayerHeader : UserControl
     // The color goes first, then the toggles, then the name; the handle's right-click menu offers what is hidden.
     private void ApplyLayout(LayerHeaderLayout layout)
     {
-        if (HeaderLayout == layout) return;
+        if (HeaderLayout == layout)
+            return;
 
         HeaderLayout = layout;
         NameTextBox.IsVisible = layout >= LayerHeaderLayout.Name;
@@ -100,7 +101,8 @@ public sealed partial class LayerHeader : UserControl
 
     private void HandleMenu_Opening(object? sender, EventArgs e)
     {
-        if (DataContext is not LayerHeaderViewModel vm) return;
+        if (DataContext is not LayerHeaderViewModel vm)
+            return;
 
         bool rename = !NameTextBox.IsVisible;
         bool toggles = !TogglePanel.IsVisible;
@@ -123,7 +125,8 @@ public sealed partial class LayerHeader : UserControl
 
     private void RenameMenuItem_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not LayerHeaderViewModel vm) return;
+        if (DataContext is not LayerHeaderViewModel vm)
+            return;
 
         var flyout = new RenameFlyout { Text = vm.Name.Value };
         flyout.Confirmed += (_, text) =>
@@ -161,7 +164,13 @@ public sealed partial class LayerHeader : UserControl
             if (_drag is null)
             {
                 // The first move opens the DragSession; null means another gesture holds history.
-                _drag = DragSession.Begin(vm.Timeline.EditorContext, border, CommandNames.MoveLayer, ConfirmDrag, CancelDrag);
+                _drag = DragSession.Begin(
+                    vm.Timeline.EditorContext,
+                    border,
+                    CommandNames.MoveLayer,
+                    ConfirmDrag,
+                    CancelDrag
+                );
                 if (_drag is null)
                 {
                     CancelDrag();
@@ -169,8 +178,8 @@ public sealed partial class LayerHeader : UserControl
                 }
 
                 Scene scene = vm.Timeline.Scene;
-                _elements = scene.Children
-                    .Where(i => i.ZIndex.Value == vm.Number && !scene.IsElementLocked(i))
+                _elements = scene
+                    .Children.Where(i => i.ZIndex.Value == vm.Number && !scene.IsElementLocked(i))
                     .ToArray();
             }
 
@@ -202,7 +211,8 @@ public sealed partial class LayerHeader : UserControl
     {
         // _pressed is only set on a left-button drag start; guard against right-click /
         // single-click reaching here and triggering an accidental MoveLayer to ZIndex 0.
-        if (!_pressed) return;
+        if (!_pressed)
+            return;
 
         if (_drag is { } drag)
             drag.Confirm();
@@ -288,15 +298,15 @@ public sealed partial class LayerHeader : UserControl
     private void Border_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
         PointerPoint point = e.GetCurrentPoint(border);
-        if (point.Properties.IsLeftButtonPressed
-            && !ViewModel.IsLocked.Value
-            && GetOrFindTimeline() is { } timeline)
+        if (point.Properties.IsLeftButtonPressed && !ViewModel.IsLocked.Value && GetOrFindTimeline() is { } timeline)
         {
             // The press need not take the focus from a name box, and a drag changes the layer each row holds, so a
             // name still being typed is saved now, on the layer it was typed for, not when the box loses the focus.
-            if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox focused
+            if (
+                TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox focused
                 && focused.FindLogicalAncestorOfType<LayerHeader>() is { } editing
-                && editing.NameTextBox == focused)
+                && editing.NameTextBox == focused
+            )
             {
                 editing.CommitName();
             }
@@ -331,7 +341,8 @@ public sealed partial class LayerHeader : UserControl
     // layer holds, which differs from the text when the text was blank or only the row's number.
     private void CommitName()
     {
-        if (DataContext is not LayerHeaderViewModel viewModel) return;
+        if (DataContext is not LayerHeaderViewModel viewModel)
+            return;
 
         viewModel.Rename(NameTextBox.Text);
         NameTextBox.SetCurrentValue(TextBox.TextProperty, viewModel.Name.Value);

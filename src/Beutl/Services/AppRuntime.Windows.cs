@@ -17,6 +17,7 @@ internal sealed partial class AppRuntime
     // The window used last is at the end. One that was never used is at the front, the newest first. So this is also the
     // order in which an exit closes them.
     private readonly List<MainViewModel> _windows = [];
+
     // The window used last, once the user has been in one.
     private MainViewModel? _userWindow;
     private readonly SerialDisposable _projectPalettes = new();
@@ -38,23 +39,23 @@ internal sealed partial class AppRuntime
     // Whether another window can be opened. One that came while an exit closes the others would be forgotten by it or keep
     // it from ending, and so would one beside the only window while that one closes, which can have started the installer
     // of an update by then. After the last one, what the windows share has gone.
-    public bool CanOpenWindow
-        => ExitUnderWay is null
-           && _shutdownRequestTask is null
-           && !_isLastWindowClosed
-           && _windows is not [{ IsClosing: true }];
+    public bool CanOpenWindow =>
+        ExitUnderWay is null
+        && _shutdownRequestTask is null
+        && !_isLastWindowClosed
+        && _windows is not [{ IsClosing: true }];
 
     // Opens another main window beside the one given, and returns it, or null when none opened. MainWindows does it, as it has
     // the windows on the screen; without it, as in the previewer, no window opens.
     public Func<MainViewModel, MainViewModel?>? WindowOpener { get; set; }
 
     // Whether a window that the user asks for in opener would open. Not beside one that is closing, which can be gone by then.
-    public bool CanOpenWindowFor(MainViewModel opener)
-        => WindowOpener is not null && CanOpenWindow && IsOpen(opener) && !opener.IsClosing;
+    public bool CanOpenWindowFor(MainViewModel opener) =>
+        WindowOpener is not null && CanOpenWindow && IsOpen(opener) && !opener.IsClosing;
 
     // New Window, and Open in New Window, used in opener.
-    public MainViewModel? OpenWindowBeside(MainViewModel opener)
-        => CanOpenWindowFor(opener) ? WindowOpener!(opener) : null;
+    public MainViewModel? OpenWindowBeside(MainViewModel opener) =>
+        CanOpenWindowFor(opener) ? WindowOpener!(opener) : null;
 
     // Whether a window other than window is open, so that closing it would leave Beutl running.
     public bool HasOtherWindows(MainViewModel window) => _windows.Exists(other => !ReferenceEquals(other, window));
@@ -64,8 +65,13 @@ internal sealed partial class AppRuntime
     {
         IsRunningStartupTasks.Value = true;
         var startup = new Startup(
-            ApiApplication, AppServices, firstWindow.ProjectService, firstWindow.EditorService, () => IsOpen(firstWindow),
-            () => OpenWindowBeside(firstWindow)?.ProjectService);
+            ApiApplication,
+            AppServices,
+            firstWindow.ProjectService,
+            firstWindow.EditorService,
+            () => IsOpen(firstWindow),
+            () => OpenWindowBeside(firstWindow)?.ProjectService
+        );
         ExtensionStartupRestrictedMode = GetExtensionStartupModeAsync(startup);
         startup.WaitAll().ContinueWith(_ => IsRunningStartupTasks.Value = false);
 
@@ -168,7 +174,8 @@ internal sealed partial class AppRuntime
         IDisposable subscription = window.EditorService.ActiveWorkspace.Subscribe(workspace =>
             attachment.Disposable = workspace.ColorPalettes is { } palettes
                 ? colorPalettes.AttachProjectHost(palettes)
-                : null);
+                : null
+        );
         _projectPalettes.Disposable = new CompositeDisposable(subscription, attachment);
     }
 
@@ -176,8 +183,8 @@ internal sealed partial class AppRuntime
     public void DisposeProjectPalettes() => _projectPalettes.Dispose();
 
     // The extensions for the window used last, whose projects close before packages change. Null while none is open.
-    public ExtensionsPageViewModel? CreateExtensionsPage()
-        => LastUsedWindow is { } window
+    public ExtensionsPageViewModel? CreateExtensionsPage() =>
+        LastUsedWindow is { } window
             ? new ExtensionsPageViewModel(ApiApplication, window.EditorService, window.ProjectService)
             : null;
 
@@ -185,7 +192,10 @@ internal sealed partial class AppRuntime
     // the window used last.
     public async void OpenExtensionsLibrary(bool checkUpdates)
     {
-        if (LastUsedWindow is not { EditorService.Window: { } owner } window || CreateExtensionsPage() is not { } context)
+        if (
+            LastUsedWindow is not { EditorService.Window: { } owner } window
+            || CreateExtensionsPage() is not { } context
+        )
             return;
 
         var notifications = window.Services.GetRequiredService<INotificationService>();

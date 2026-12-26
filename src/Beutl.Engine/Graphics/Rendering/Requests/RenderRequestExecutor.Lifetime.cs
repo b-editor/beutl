@@ -87,19 +87,18 @@ internal sealed partial class RenderRequestExecutor
             CleanupFailures.ThrowIfAny(failures, "One or more render values failed to dispose.");
         }
 
-        public RenderExecutionStatistics CreateStatistics()
-            => new(
+        public RenderExecutionStatistics CreateStatistics() =>
+            new(
                 _shaderRunExecutions,
                 _shaderStageExecutions,
                 _fusedShaderRunExecutions,
                 _spirvShaderRunExecutions,
                 _intermediateTargetAcquisitions,
                 _programCacheHits,
-                _synchronizations);
+                _synchronizations
+            );
 
-        public void ValidateExecutionCompleted(bool allowSkippedIslands)
-            => _executionLedger.ValidateCompleted(
-                allowSkippedIslands || PreviewAllocationDropObserved,
-                _regions);
+        public void ValidateExecutionCompleted(bool allowSkippedIslands) =>
+            _executionLedger.ValidateCompleted(allowSkippedIslands || PreviewAllocationDropObserved, _regions);
     }
 }

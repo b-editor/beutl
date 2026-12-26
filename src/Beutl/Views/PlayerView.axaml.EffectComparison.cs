@@ -22,14 +22,18 @@ public partial class PlayerView
             return;
         }
 
-        player.EffectComparisonImage.Select(frame => frame is not null).DistinctUntilChanged()
+        player
+            .EffectComparisonImage.Select(frame => frame is not null)
+            .DistinctUntilChanged()
             .ObserveOnUIDispatcher()
             .Subscribe(visible =>
             {
                 if (visible && player.ComparisonTarget is { Effect: var effect })
                 {
-                    beforeEffectComparisonText.Text = string.Format(Strings.EffectComparisonBefore,
-                        TypeDisplayHelpers.GetLocalizedName(effect.GetType()));
+                    beforeEffectComparisonText.Text = string.Format(
+                        Strings.EffectComparisonBefore,
+                        TypeDisplayHelpers.GetLocalizedName(effect.GetType())
+                    );
                     AutomationProperties.SetName(beforeEffectComparisonLabel, beforeEffectComparisonText.Text);
                     SetEffectComparisonOverlayVisible(true);
                 }
@@ -44,12 +48,14 @@ public partial class PlayerView
     private void SetEffectComparisonOverlayVisible(bool visible)
     {
         effectComparisonOverlay.IsVisible = visible;
-        if (visible) ArrangeEffectComparisonOverlay();
-        else EndEffectComparisonDrag();
+        if (visible)
+            ArrangeEffectComparisonOverlay();
+        else
+            EndEffectComparisonDrag();
     }
 
-    private void OnEffectComparisonToggleClick(object? sender, RoutedEventArgs e)
-        => (DataContext as PlayerViewModel)?.ToggleEffectComparison();
+    private void OnEffectComparisonToggleClick(object? sender, RoutedEventArgs e) =>
+        (DataContext as PlayerViewModel)?.ToggleEffectComparison();
 
     private void OnEffectComparisonLabelClick(object? sender, RoutedEventArgs e)
     {
@@ -79,30 +85,41 @@ public partial class PlayerView
 
     private void OnEffectComparisonDividerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (DataContext is not PlayerViewModel player || GetFrameRectIn(previewViewport) is not { } frame
-            || !e.GetCurrentPoint(effectComparisonDivider).Properties.IsLeftButtonPressed)
+        if (
+            DataContext is not PlayerViewModel player
+            || GetFrameRectIn(previewViewport) is not { } frame
+            || !e.GetCurrentPoint(effectComparisonDivider).Properties.IsLeftButtonPressed
+        )
             return;
 
         _effectComparisonDrag = e.Pointer;
-        _effectComparisonDragOffset = e.GetPosition(previewViewport).X - frame.X - (frame.Width * player.EffectComparisonDivider);
+        _effectComparisonDragOffset =
+            e.GetPosition(previewViewport).X - frame.X - (frame.Width * player.EffectComparisonDivider);
         e.Pointer.Capture(effectComparisonDivider);
         e.Handled = true;
     }
 
     private void OnEffectComparisonDividerMoved(object? sender, PointerEventArgs e)
     {
-        if (!ReferenceEquals(_effectComparisonDrag, e.Pointer) || e.Pointer.Captured != effectComparisonDivider
-            || DataContext is not PlayerViewModel player || GetFrameRectIn(previewViewport) is not { Width: > 0 } frame)
+        if (
+            !ReferenceEquals(_effectComparisonDrag, e.Pointer)
+            || e.Pointer.Captured != effectComparisonDivider
+            || DataContext is not PlayerViewModel player
+            || GetFrameRectIn(previewViewport) is not { Width: > 0 } frame
+        )
             return;
 
-        player.SetEffectComparisonDivider((e.GetPosition(previewViewport).X - _effectComparisonDragOffset - frame.X) / frame.Width);
+        player.SetEffectComparisonDivider(
+            (e.GetPosition(previewViewport).X - _effectComparisonDragOffset - frame.X) / frame.Width
+        );
         ArrangeEffectComparisonOverlay();
         e.Handled = true;
     }
 
     private void OnEffectComparisonDividerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!ReferenceEquals(_effectComparisonDrag, e.Pointer)) return;
+        if (!ReferenceEquals(_effectComparisonDrag, e.Pointer))
+            return;
         EndEffectComparisonDrag();
         e.Handled = true;
     }

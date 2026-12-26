@@ -23,7 +23,12 @@ public sealed class ParticlePrewarmEditorTests
     [AvaloniaTest]
     [TestCase(320, false, "ja", "2")]
     [TestCase(480, true, "en", "500.00:00:00")]
-    public void PrewarmDuration_CanBeEditedUndoneAndRedone(int width, bool light, string language, string unsupportedInput)
+    public void PrewarmDuration_CanBeEditedUndoneAndRedone(
+        int width,
+        bool light,
+        string language,
+        string unsupportedInput
+    )
     {
         var originalCulture = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
@@ -33,8 +38,12 @@ public sealed class ParticlePrewarmEditorTests
         using var observer = new CoreObjectOperationObserver(null, emitter, sequence);
         using var subscription = history.Subscribe(observer);
         using var model = new PropertiesEditorViewModel(emitter, TestShell.Extensions, property =>
-            property.Name is nameof(ParticleEmitter.PrewarmDuration) or nameof(ParticleEmitter.EmissionRate)
-                or nameof(ParticleEmitter.Lifetime) or nameof(ParticleEmitter.LifetimeRandom));
+            property.Name
+                is nameof(ParticleEmitter.PrewarmDuration)
+                    or nameof(ParticleEmitter.EmissionRate)
+                    or nameof(ParticleEmitter.Lifetime)
+                    or nameof(ParticleEmitter.LifetimeRandom)
+        );
         foreach (var context in model.Properties)
             context.Accept(ServiceVisitor.For(history));
 
@@ -42,7 +51,12 @@ public sealed class ParticlePrewarmEditorTests
         var done = new Button { Content = "OK", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
         var window = new Window
         {
-            Content = new StackPanel { Margin = new Thickness(12), Spacing = 12, Children = { view, done } },
+            Content = new StackPanel
+            {
+                Margin = new Thickness(12),
+                Spacing = 12,
+                Children = { view, done },
+            },
             Width = width,
             Height = 240,
             RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
@@ -71,8 +85,10 @@ public sealed class ParticlePrewarmEditorTests
             HeadlessTestHelpers.Render(3);
             Assert.That(editor.Value, Is.EqualTo(MediaTime.FromSeconds(2.25)));
             Assert.That(input.Bounds.Width, Is.GreaterThan(0));
-            Assert.That(input.TranslatePoint(default, view)!.Value.X + input.Bounds.Width,
-                Is.LessThanOrEqualTo(view.Bounds.Width + 1));
+            Assert.That(
+                input.TranslatePoint(default, view)!.Value.X + input.Bounds.Width,
+                Is.LessThanOrEqualTo(view.Bounds.Width + 1)
+            );
 
             Assert.That(input.Focus(), Is.True);
             input.Clear();

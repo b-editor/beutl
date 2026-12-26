@@ -28,7 +28,8 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
         VulkanVertexInputDescription vertexInputDescription,
         DescriptorSetLayoutBinding[] descriptorBindings,
         ImmutableArray<SpecializationConstant> specializationConstants,
-        in VulkanPipelineFixedFunctionState fixedFunctionState)
+        in VulkanPipelineFixedFunctionState fixedFunctionState
+    )
         : this(
             context,
             renderPass,
@@ -40,9 +41,8 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
             vertexInputDescription,
             descriptorBindings,
             specializationConstants,
-            in fixedFunctionState)
-    {
-    }
+            in fixedFunctionState
+        ) { }
 
     /// <summary>Creates a pipeline from every stage of a graphics program, which includes vertex and fragment.</summary>
     public VulkanPipeline3D(
@@ -53,7 +53,8 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
         DescriptorSetLayoutBinding[] descriptorBindings,
         ImmutableArray<SpecializationConstant> specializationConstants,
         in VulkanPipelineFixedFunctionState fixedFunctionState,
-        uint patchControlPoints = 3)
+        uint patchControlPoints = 3
+    )
     {
         _context = context;
         _patchControlPoints = patchControlPoints;
@@ -74,10 +75,23 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
                     _shaders.Add(stage, CreateShaderModule(vk, device, bytes));
             }
 
-            CreateLayouts(vk, device, descriptorBindings, PushConstantStages, out _descriptorSetLayout, out _pipelineLayout);
+            CreateLayouts(
+                vk,
+                device,
+                descriptorBindings,
+                PushConstantStages,
+                out _descriptorSetLayout,
+                out _pipelineLayout
+            );
 
             _pipeline = CreateGraphicsPipeline(
-                vk, device, renderPass, vertexInputDescription, in fixedFunctionState, specializationConstants);
+                vk,
+                device,
+                renderPass,
+                vertexInputDescription,
+                in fixedFunctionState,
+                specializationConstants
+            );
         }
         catch
         {
@@ -92,8 +106,7 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
     /// update to name all stages of every range it overlaps, and this layout declares one range spanning
     /// them. Reading it from here rather than from the caller is what keeps the two in step.
     /// </remarks>
-    public const ShaderStageFlags PushConstantStages =
-        ShaderStageFlags.AllGraphics;
+    public const ShaderStageFlags PushConstantStages = ShaderStageFlags.AllGraphics;
 
     /// <summary>The size of the pipeline layout's push-constant range, in bytes.</summary>
     /// <remarks>128 is the minimum every Vulkan implementation guarantees.</remarks>
@@ -117,13 +130,17 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
     {
         ArgumentNullException.ThrowIfNull(renderPass);
         return ReferenceEquals(_context, renderPass.OwnerContext)
-               && _compatibleRenderPass.Handle == renderPass.Handle.Handle;
+            && _compatibleRenderPass.Handle == renderPass.Handle.Handle;
     }
 
     private Pipeline CreateGraphicsPipeline(
-        Vk vk, Device device, VulkanRenderPass3D renderPass, VulkanVertexInputDescription vertexInput,
+        Vk vk,
+        Device device,
+        VulkanRenderPass3D renderPass,
+        VulkanVertexInputDescription vertexInput,
         in VulkanPipelineFixedFunctionState state,
-        ImmutableArray<SpecializationConstant> specializationConstants)
+        ImmutableArray<SpecializationConstant> specializationConstants
+    )
     {
         var specialization = new VulkanSpecializationData(specializationConstants);
         ShaderStage[] stages = [.. _shaders.Keys];
@@ -138,8 +155,12 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
                 ShaderStage stage = stages[i];
                 ShaderModule module = _shaders[stage];
                 values[i] = specialization.Describe(stage, entries, data);
-                shaderStages[i] = DescribeShaderStage(VulkanFlagConverter.ToVulkan(stage), module, mainPtr,
-                    values[i].MapEntryCount == 0 ? null : &values[i]);
+                shaderStages[i] = DescribeShaderStage(
+                    VulkanFlagConverter.ToVulkan(stage),
+                    module,
+                    mainPtr,
+                    values[i].MapEntryCount == 0 ? null : &values[i]
+                );
             }
             var tessellation = new PipelineTessellationStateCreateInfo
             {
@@ -156,21 +177,21 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
                     VertexBindingDescriptionCount = (uint)vertexInput.Bindings.Length,
                     PVertexBindingDescriptions = bindingsPtr,
                     VertexAttributeDescriptionCount = (uint)vertexInput.Attributes.Length,
-                    PVertexAttributeDescriptions = attributesPtr
+                    PVertexAttributeDescriptions = attributesPtr,
                 };
 
                 var inputAssembly = new PipelineInputAssemblyStateCreateInfo
                 {
                     SType = StructureType.PipelineInputAssemblyStateCreateInfo,
                     Topology = state.Topology,
-                    PrimitiveRestartEnable = Vk.False
+                    PrimitiveRestartEnable = Vk.False,
                 };
 
                 var viewportState = new PipelineViewportStateCreateInfo
                 {
                     SType = StructureType.PipelineViewportStateCreateInfo,
                     ViewportCount = 1,
-                    ScissorCount = 1
+                    ScissorCount = 1,
                 };
 
                 var rasterizer = DescribeRasterization(in state);
@@ -179,7 +200,7 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
                 {
                     SType = StructureType.PipelineMultisampleStateCreateInfo,
                     SampleShadingEnable = Vk.False,
-                    RasterizationSamples = (SampleCountFlags)renderPass.SampleCount
+                    RasterizationSamples = (SampleCountFlags)renderPass.SampleCount,
                 };
 
                 var depthStencil = DescribeDepthStencil(in state);
@@ -196,7 +217,7 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
                     SType = StructureType.PipelineColorBlendStateCreateInfo,
                     LogicOpEnable = Vk.False,
                     AttachmentCount = (uint)colorAttachmentCount,
-                    PAttachments = colorBlendAttachments
+                    PAttachments = colorBlendAttachments,
                 };
 
                 var dynamicStates = stackalloc DynamicState[] { DynamicState.Viewport, DynamicState.Scissor };
@@ -204,7 +225,7 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
                 {
                     SType = StructureType.PipelineDynamicStateCreateInfo,
                     DynamicStateCount = 2,
-                    PDynamicStates = dynamicStates
+                    PDynamicStates = dynamicStates,
                 };
 
                 var pipelineInfo = new GraphicsPipelineCreateInfo
@@ -223,7 +244,7 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
                     PDynamicState = &dynamicState,
                     Layout = _pipelineLayout,
                     RenderPass = renderPass.Handle,
-                    Subpass = 0
+                    Subpass = 0,
                 };
 
                 Pipeline pipeline;
@@ -243,8 +264,9 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
         ShaderStageFlags stage,
         ShaderModule module,
         byte* entryPoint,
-        SpecializationInfo* specialization)
-        => new()
+        SpecializationInfo* specialization
+    ) =>
+        new()
         {
             SType = StructureType.PipelineShaderStageCreateInfo,
             Stage = stage,
@@ -254,8 +276,9 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
         };
 
     private static PipelineRasterizationStateCreateInfo DescribeRasterization(
-        in VulkanPipelineFixedFunctionState state)
-        => new()
+        in VulkanPipelineFixedFunctionState state
+    ) =>
+        new()
         {
             SType = StructureType.PipelineRasterizationStateCreateInfo,
             DepthClampEnable = Vk.False,
@@ -264,11 +287,13 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
             LineWidth = 1.0f,
             CullMode = state.CullMode,
             FrontFace = state.FrontFace,
-            DepthBiasEnable = Vk.False
+            DepthBiasEnable = Vk.False,
         };
 
-    private static PipelineDepthStencilStateCreateInfo DescribeDepthStencil(in VulkanPipelineFixedFunctionState state)
-        => new()
+    private static PipelineDepthStencilStateCreateInfo DescribeDepthStencil(
+        in VulkanPipelineFixedFunctionState state
+    ) =>
+        new()
         {
             SType = StructureType.PipelineDepthStencilStateCreateInfo,
             DepthTestEnable = state.DepthTestEnabled ? Vk.True : Vk.False,
@@ -277,22 +302,26 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
             DepthBoundsTestEnable = Vk.False,
             StencilTestEnable = state.StencilEnabled,
             Front = state.StencilFront,
-            Back = state.StencilBack
+            Back = state.StencilBack,
         };
 
     private static PipelineColorBlendAttachmentState DescribeColorBlendAttachment(
-        in VulkanPipelineFixedFunctionState state)
-        => new()
+        in VulkanPipelineFixedFunctionState state
+    ) =>
+        new()
         {
-            ColorWriteMask = ColorComponentFlags.RBit | ColorComponentFlags.GBit |
-                             ColorComponentFlags.BBit | ColorComponentFlags.ABit,
+            ColorWriteMask =
+                ColorComponentFlags.RBit
+                | ColorComponentFlags.GBit
+                | ColorComponentFlags.BBit
+                | ColorComponentFlags.ABit,
             BlendEnable = state.BlendEnabled ? Vk.True : Vk.False,
             SrcColorBlendFactor = state.SrcColorBlendFactor,
             DstColorBlendFactor = state.DstColorBlendFactor,
             ColorBlendOp = state.ColorBlendOp,
             SrcAlphaBlendFactor = state.SrcAlphaBlendFactor,
             DstAlphaBlendFactor = state.DstAlphaBlendFactor,
-            AlphaBlendOp = state.AlphaBlendOp
+            AlphaBlendOp = state.AlphaBlendOp,
         };
 
     internal static ShaderModule CreateShaderModule(Vk vk, Device device, byte[] spirv)
@@ -303,7 +332,7 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
             {
                 SType = StructureType.ShaderModuleCreateInfo,
                 CodeSize = (nuint)spirv.Length,
-                PCode = (uint*)codePtr
+                PCode = (uint*)codePtr,
             };
 
             ShaderModule module;
@@ -324,8 +353,14 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
     /// Each handle is stored as soon as it exists, so an owner that passes its own fields still releases the
     /// descriptor set layout when the pipeline layout cannot be created.
     /// </remarks>
-    internal static void CreateLayouts(Vk vk, Device device, DescriptorSetLayoutBinding[] bindings,
-        ShaderStageFlags pushStages, out DescriptorSetLayout descriptorSetLayout, out PipelineLayout pipelineLayout)
+    internal static void CreateLayouts(
+        Vk vk,
+        Device device,
+        DescriptorSetLayoutBinding[] bindings,
+        ShaderStageFlags pushStages,
+        out DescriptorSetLayout descriptorSetLayout,
+        out PipelineLayout pipelineLayout
+    )
     {
         fixed (DescriptorSetLayoutBinding* bindingsPtr = bindings)
         {
@@ -333,7 +368,7 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
             {
                 SType = StructureType.DescriptorSetLayoutCreateInfo,
                 BindingCount = (uint)bindings.Length,
-                PBindings = bindingsPtr
+                PBindings = bindingsPtr,
             };
 
             DescriptorSetLayout descriptorLayout;
@@ -349,7 +384,7 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
         {
             StageFlags = pushStages,
             Offset = 0,
-            Size = MaxPushConstantsSize
+            Size = MaxPushConstantsSize,
         };
 
         var layouts = stackalloc DescriptorSetLayout[] { descriptorSetLayout };
@@ -359,7 +394,7 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
             SetLayoutCount = 1,
             PSetLayouts = layouts,
             PushConstantRangeCount = 1,
-            PPushConstantRanges = &pushConstantRange
+            PPushConstantRanges = &pushConstantRange,
         };
 
         PipelineLayout created;
@@ -380,7 +415,8 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
     /// <remarks>Also releases a partially built pipeline, whose later handles are still unset.</remarks>
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         Pipeline pipeline = _pipeline;

@@ -26,7 +26,8 @@ internal abstract unsafe class VulkanLayeredTexture : IVulkanContextResource
         ImageCreateFlags flags,
         ImageViewType viewType,
         string resourceName,
-        Func<uint, string> describeLayerView)
+        Func<uint, string> describeLayerView
+    )
     {
         OwnerContext = context;
         LayerWidth = width;
@@ -39,12 +40,26 @@ internal abstract unsafe class VulkanLayeredTexture : IVulkanContextResource
         var device = context.Device;
 
         ImageHandle = context.CreateTextureImage(
-            format, width, height, layerCount, usage, flags, pNext: null, resourceName);
+            format,
+            width,
+            height,
+            layerCount,
+            usage,
+            flags,
+            pNext: null,
+            resourceName
+        );
 
         _memory = context.AllocateAndBindImageMemory(ImageHandle, resourceName, out _);
 
         Result result = context.TryCreateImageView(
-            ImageHandle, format, viewType, baseArrayLayer: 0, layerCount, out ImageView fullView);
+            ImageHandle,
+            format,
+            viewType,
+            baseArrayLayer: 0,
+            layerCount,
+            out ImageView fullView
+        );
         if (result != Result.Success)
         {
             vk.DestroyImage(device, ImageHandle, null);
@@ -74,7 +89,8 @@ internal abstract unsafe class VulkanLayeredTexture : IVulkanContextResource
                 ImageLayout.ShaderReadOnlyOptimal,
                 format.GetAspectMask(),
                 baseArrayLayer: 0,
-                layerCount);
+                layerCount
+            );
         }
         catch
         {
@@ -143,7 +159,8 @@ internal abstract unsafe class VulkanLayeredTexture : IVulkanContextResource
             newLayout,
             Format.GetAspectMask(),
             baseArrayLayer: layerIndex,
-            layerCount: 1);
+            layerCount: 1
+        );
         _layerLayouts[layerIndex] = newLayout;
     }
 
@@ -165,7 +182,8 @@ internal abstract unsafe class VulkanLayeredTexture : IVulkanContextResource
             Format.GetAspectMask(),
             layerIndex,
             (uint)LayerWidth,
-            (uint)LayerHeight);
+            (uint)LayerHeight
+        );
 
         TransitionLayer(layerIndex, ImageLayout.ShaderReadOnlyOptimal);
     }
@@ -190,7 +208,8 @@ internal abstract unsafe class VulkanLayeredTexture : IVulkanContextResource
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         ImageView[] layerViews = _layerViews;

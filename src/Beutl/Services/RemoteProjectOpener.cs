@@ -4,7 +4,11 @@ namespace Beutl.Services;
 
 // A project loaded for a phone, and the lease that keeps it loaded while the phone has it open.
 internal sealed record RemoteLoadedProject(
-    bool Joined, IReadOnlyList<RemoteSceneInfo> Scenes, string? PreviewScene, IDisposable Lease);
+    bool Joined,
+    IReadOnlyList<RemoteSceneInfo> Scenes,
+    string? PreviewScene,
+    IDisposable Lease
+);
 
 // Loads projects for phones. The app's implementation loads them in the background of the current window.
 internal interface IRemoteProjectLoader
@@ -19,9 +23,11 @@ internal interface IRemoteHostedRepositoryLoader
 {
     Task<string> CloneHostedRepositoryAsync(string repositoryId, CancellationToken cancellationToken);
 
-    Task<string> CloneHostedRepositoryAsync(string repositoryId, Beutl.Api.Objects.AuthenticatedUser? expectedUser,
-        CancellationToken cancellationToken)
-        => CloneHostedRepositoryAsync(repositoryId, cancellationToken);
+    Task<string> CloneHostedRepositoryAsync(
+        string repositoryId,
+        Beutl.Api.Objects.AuthenticatedUser? expectedUser,
+        CancellationToken cancellationToken
+    ) => CloneHostedRepositoryAsync(repositoryId, cancellationToken);
 
     // Makes a cloned project's file discoverable as a listed project before it is described, so its returned ID can be
     // resolved by later requests.
@@ -37,11 +43,15 @@ internal sealed class RemoteProjectOpener
     private readonly RemoteProjectCatalog _catalog;
     private readonly IRemoteHostedRepositoryLoader? _hostedLoader;
     private readonly RemoteSessionProjects<LeaseGroup> _projects;
+
     // The threads an open result lists; a phone with more asks for the list.
     internal const int MaxOpenedThreads = 100;
 
-    public RemoteProjectOpener(IRemoteProjectLoader loader, RemoteProjectCatalog catalog,
-        IRemoteHostedRepositoryLoader? hostedLoader = null)
+    public RemoteProjectOpener(
+        IRemoteProjectLoader loader,
+        RemoteProjectCatalog catalog,
+        IRemoteHostedRepositoryLoader? hostedLoader = null
+    )
     {
         _loader = loader;
         _catalog = catalog;
@@ -53,8 +63,11 @@ internal sealed class RemoteProjectOpener
         });
     }
 
-    public async Task<RemoteProjectOpened> OpenAsync(RemoteSession session, RemoteProjectOpenParams parameters,
-        CancellationToken cancellationToken)
+    public async Task<RemoteProjectOpened> OpenAsync(
+        RemoteSession session,
+        RemoteProjectOpenParams parameters,
+        CancellationToken cancellationToken
+    )
     {
         Dictionary<string, long> closesBefore = _projects.CloseCountsSnapshot(session);
         string file = await _catalog.GetFileAsync(parameters.Id, cancellationToken).ConfigureAwait(false);
@@ -71,13 +84,34 @@ internal sealed class RemoteProjectOpener
         }
 
         string projectId = project.Id;
-        bool kept = Keep(session, projectId, file, loaded.Lease, closesBefore, parameters.Id, out LeaseGroup? keptGroup);
+        bool kept = Keep(
+            session,
+            projectId,
+            file,
+            loaded.Lease,
+            closesBefore,
+            parameters.Id,
+            out LeaseGroup? keptGroup
+        );
         try
         {
-            RemoteThreadList page = await _catalog.ListThreadsAsync(file, cancellationToken, MaxOpenedThreads,
-                boundBytes: session.Supports(RemoteThreadMethods.PagingCapability), includeArchived: false).ConfigureAwait(false);
-            return new RemoteProjectOpened(project, loaded.Joined, loaded.Scenes, page.Threads,
-                loaded.PreviewScene, MoreThreads: page.Next is not null);
+            RemoteThreadList page = await _catalog
+                .ListThreadsAsync(
+                    file,
+                    cancellationToken,
+                    MaxOpenedThreads,
+                    boundBytes: session.Supports(RemoteThreadMethods.PagingCapability),
+                    includeArchived: false
+                )
+                .ConfigureAwait(false);
+            return new RemoteProjectOpened(
+                project,
+                loaded.Joined,
+                loaded.Scenes,
+                page.Threads,
+                loaded.PreviewScene,
+                MoreThreads: page.Next is not null
+            );
         }
         catch
         {
@@ -92,18 +126,27 @@ internal sealed class RemoteProjectOpener
 
     // projects/hosted/open (#5563): clone the hosted repository when it is not cloned yet, then open its project in
     // the background as projects/open does.
-    public async Task<RemoteProjectOpened> OpenHostedAsync(RemoteSession session, RemoteHostedRepositoryOpenParams parameters,
-        CancellationToken cancellationToken)
-        => await OpenHostedAsync(session, parameters, null, cancellationToken).ConfigureAwait(false);
+    public async Task<RemoteProjectOpened> OpenHostedAsync(
+        RemoteSession session,
+        RemoteHostedRepositoryOpenParams parameters,
+        CancellationToken cancellationToken
+    ) => await OpenHostedAsync(session, parameters, null, cancellationToken).ConfigureAwait(false);
 
-    public async Task<RemoteProjectOpened> OpenHostedAsync(RemoteSession session, RemoteHostedRepositoryOpenParams parameters,
-        Beutl.Api.Objects.AuthenticatedUser? expectedUser, CancellationToken cancellationToken)
+    public async Task<RemoteProjectOpened> OpenHostedAsync(
+        RemoteSession session,
+        RemoteHostedRepositoryOpenParams parameters,
+        Beutl.Api.Objects.AuthenticatedUser? expectedUser,
+        CancellationToken cancellationToken
+    )
     {
         if (_hostedLoader is null)
-            throw new RemoteRpcException(RemoteErrorCodes.CapabilityNotNegotiated,
-                "Opening hosted repositories needs the \"projects.hosted\" capability.");
+            throw new RemoteRpcException(
+                RemoteErrorCodes.CapabilityNotNegotiated,
+                "Opening hosted repositories needs the \"projects.hosted\" capability."
+            );
         Dictionary<string, long> closesBefore = _projects.CloseCountsSnapshot(session);
-        string file = await _hostedLoader.CloneHostedRepositoryAsync(parameters.RepositoryId, expectedUser, cancellationToken)
+        string file = await _hostedLoader
+            .CloneHostedRepositoryAsync(parameters.RepositoryId, expectedUser, cancellationToken)
             .ConfigureAwait(false);
         RemoteLoadedProject loaded = await _loader.LoadAsync(file, cancellationToken).ConfigureAwait(false);
         RemoteProject project;
@@ -124,10 +167,23 @@ internal sealed class RemoteProjectOpener
         bool kept = Keep(session, projectId, file, loaded.Lease, closesBefore, null, out LeaseGroup? keptGroup);
         try
         {
-            RemoteThreadList page = await _catalog.ListThreadsAsync(file, cancellationToken, MaxOpenedThreads,
-                boundBytes: session.Supports(RemoteThreadMethods.PagingCapability), includeArchived: false).ConfigureAwait(false);
-            return new RemoteProjectOpened(project, loaded.Joined, loaded.Scenes, page.Threads,
-                loaded.PreviewScene, MoreThreads: page.Next is not null);
+            RemoteThreadList page = await _catalog
+                .ListThreadsAsync(
+                    file,
+                    cancellationToken,
+                    MaxOpenedThreads,
+                    boundBytes: session.Supports(RemoteThreadMethods.PagingCapability),
+                    includeArchived: false
+                )
+                .ConfigureAwait(false);
+            return new RemoteProjectOpened(
+                project,
+                loaded.Joined,
+                loaded.Scenes,
+                page.Threads,
+                loaded.PreviewScene,
+                MoreThreads: page.Next is not null
+            );
         }
         catch
         {
@@ -149,7 +205,8 @@ internal sealed class RemoteProjectOpener
                 existing.OpenCount--;
             return existing.OpenCount == 0;
         });
-        if (removed) group.PhysicalLease.Dispose();
+        if (removed)
+            group.PhysicalLease.Dispose();
     }
 
     public Task<object?> CloseAsync(RemoteSession session, RemoteProjectCloseParams parameters)
@@ -167,12 +224,24 @@ internal sealed class RemoteProjectOpener
 
     // True when this lease is now the one held; false when the session already held the project, or the phone closed
     // it after the open began (closes is the count of closes then).
-    private bool Keep(RemoteSession session, string id, string file, IDisposable lease,
-        Dictionary<string, long> closesBefore, string? alsoId, out LeaseGroup? keptGroup)
+    private bool Keep(
+        RemoteSession session,
+        string id,
+        string file,
+        IDisposable lease,
+        Dictionary<string, long> closesBefore,
+        string? alsoId,
+        out LeaseGroup? keptGroup
+    )
     {
         IDisposable? disposeAfter = null;
         var created = new LeaseGroup(file, lease);
-        RemoteSessionInsertOutcome outcome = _projects.TryAddOrJoin(session, id, alsoId, closesBefore, created,
+        RemoteSessionInsertOutcome outcome = _projects.TryAddOrJoin(
+            session,
+            id,
+            alsoId,
+            closesBefore,
+            created,
             existing =>
             {
                 if (!string.Equals(existing.File, file, StringComparison.Ordinal))
@@ -181,7 +250,8 @@ internal sealed class RemoteProjectOpener
                 existing.OpenCount++;
                 return true;
             },
-            out LeaseGroup? keptEntry);
+            out LeaseGroup? keptEntry
+        );
         bool kept = outcome is RemoteSessionInsertOutcome.Added or RemoteSessionInsertOutcome.Existing;
         bool conflict = outcome == RemoteSessionInsertOutcome.Conflict;
         if (outcome == RemoteSessionInsertOutcome.Existing)
@@ -195,8 +265,10 @@ internal sealed class RemoteProjectOpener
         if (session.IsClosed)
             throw new RemoteSessionClosedException("The session ended.");
         if (conflict)
-            throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound,
-                "The project ID now refers to a different file. Refresh the list and close the earlier open.");
+            throw new RemoteRpcException(
+                RemoteErrorCodes.ProjectNotFound,
+                "The project ID now refers to a different file. Refresh the list and close the earlier open."
+            );
         return kept;
     }
 

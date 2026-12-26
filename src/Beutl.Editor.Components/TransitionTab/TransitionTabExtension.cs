@@ -61,8 +61,8 @@ public sealed partial class TransitionTabExtension : ToolTabExtension
         return false;
     }
 
-    private static bool SupportsTransitions(IEditorContext editorContext)
-        => editorContext.GetService(typeof(Scene)) is Scene
-           && editorContext.GetService(typeof(IElementAttributeService)) is IElementAttributeService
-           && editorContext.GetService(typeof(IPropertiesEditorFactory)) is IPropertiesEditorFactory;
+    private static bool SupportsTransitions(IEditorContext editorContext) =>
+        editorContext.GetService(typeof(Scene)) is Scene
+        && editorContext.GetService(typeof(IElementAttributeService)) is IElementAttributeService
+        && editorContext.GetService(typeof(IPropertiesEditorFactory)) is IPropertiesEditorFactory;
 }

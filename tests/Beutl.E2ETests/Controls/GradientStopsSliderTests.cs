@@ -17,11 +17,7 @@ public class GradientStopsSliderTests
     [AvaloniaTest]
     public void Clicking_between_two_stops_adds_a_stop_colored_between_them()
     {
-        var stops = new GradientStops
-        {
-            new GradientStop(Colors.Black, 0.5),
-            new GradientStop(Colors.White, 1.0),
-        };
+        var stops = new GradientStops { new GradientStop(Colors.Black, 0.5), new GradientStop(Colors.White, 1.0) };
         var slider = new GradientStopsSlider { Stops = stops };
         var added = new List<GradientStop>();
         slider.Added += (_, e) =>
@@ -49,11 +45,7 @@ public class GradientStopsSliderTests
     [AvaloniaTest]
     public void Clicking_the_bar_adds_a_stop_of_the_color_the_bar_shows_there()
     {
-        var stops = new GradientStops
-        {
-            new GradientStop(Colors.Black, 0.5),
-            new GradientStop(Colors.White, 1.0),
-        };
+        var stops = new GradientStops { new GradientStop(Colors.Black, 0.5), new GradientStop(Colors.White, 1.0) };
         var slider = new GradientStopsSlider
         {
             Stops = stops,
@@ -91,11 +83,7 @@ public class GradientStopsSliderTests
     [TestCase(0.9)]
     public void A_stop_the_host_refuses_leaves_the_selection_where_it_was(double offset)
     {
-        var stops = new GradientStops
-        {
-            new GradientStop(Colors.Black, 0.2),
-            new GradientStop(Colors.White, 0.6),
-        };
+        var stops = new GradientStops { new GradientStop(Colors.Black, 0.2), new GradientStop(Colors.White, 0.6) };
         var slider = new GradientStopsSlider { Stops = stops, SelectedStop = stops[0] };
         int refused = 0;
         slider.Added += (_, _) => refused++;
@@ -121,13 +109,11 @@ public class GradientStopsSliderTests
     [AvaloniaTest]
     public void A_stop_added_where_two_stops_overlap_takes_the_earlier_stops_color()
     {
-        var stops = new GradientStops
-        {
-            new GradientStop(Colors.Red, 0.5),
-            new GradientStop(Colors.Blue, 0.5),
-        };
+        var stops = new GradientStops { new GradientStop(Colors.Red, 0.5), new GradientStop(Colors.Blue, 0.5) };
         MethodInfo resolve = typeof(GradientStopsSlider).GetMethod(
-            "ResolveInsertedStop", BindingFlags.NonPublic | BindingFlags.Static)!;
+            "ResolveInsertedStop",
+            BindingFlags.NonPublic | BindingFlags.Static
+        )!;
 
         var (color, index) = ((Color, int))resolve.Invoke(null, [stops, 0.5])!;
 

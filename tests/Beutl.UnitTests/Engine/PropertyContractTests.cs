@@ -16,8 +16,8 @@ public class PropertyContractTests(PropertyContractTests.PropertyKind kind)
         Animatable,
     }
 
-    private IExpressionProperty<T> Create<T>(T defaultValue, IValidator<T>? validator = null)
-        => kind == PropertyKind.Simple
+    private IExpressionProperty<T> Create<T>(T defaultValue, IValidator<T>? validator = null) =>
+        kind == PropertyKind.Simple
             ? new SimpleProperty<T>(defaultValue, validator)
             : new AnimatableProperty<T>(defaultValue, validator);
 

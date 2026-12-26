@@ -21,20 +21,23 @@ namespace Beutl.UnitTests.Editor.Services;
 [TestFixture]
 public class RecoveryProtectedElementTests
 {
-
     private string _root = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _root = Path.Combine(TestContext.CurrentContext.WorkDirectory, "recovery-protected-" + Guid.NewGuid().ToString("N"));
+        _root = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            "recovery-protected-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(_root);
     }
 
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
     }
 
     [Test]
@@ -46,20 +49,41 @@ public class RecoveryProtectedElementTests
         Element element = scene.Children.Single();
         MediaTime start = element.Start.Value;
         using var harness = new HistoryHarness(scene);
-        var resize = new ElementResizeService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
+        var resize = new ElementResizeService(
+            harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        );
 
-        resize.Resize(scene,
-            [new ElementResizeRequest(element, start + MediaTime.FromSeconds(1), element.Length.Value, element.ZIndex.Value)],
-            ripple: false);
+        resize.Resize(
+            scene,
+            [
+                new ElementResizeRequest(
+                    element,
+                    start + MediaTime.FromSeconds(1),
+                    element.Length.Value,
+                    element.ZIndex.Value
+                ),
+            ],
+            ripple: false
+        );
         CoreSerializer.StoreToUri(scene, sceneUri);
         Element reopened = CoreSerializer.RestoreFromUri<Scene>(sceneUri).Children.Single();
 
         Assert.Multiple(() =>
         {
-            Assert.That(element.SuppressedStorageSource, Is.Not.Null, "The unreadable easing must keep the file protected.");
+            Assert.That(
+                element.SuppressedStorageSource,
+                Is.Not.Null,
+                "The unreadable easing must keep the file protected."
+            );
             Assert.That(scene.IsElementLocked(element), Is.True);
             Assert.That(ElementEditability.IsEditable(element), Is.False);
-            Assert.That(element.Start.Value, Is.EqualTo(start), "The move must be refused, not accepted and then dropped.");
+            Assert.That(
+                element.Start.Value,
+                Is.EqualTo(start),
+                "The move must be refused, not accepted and then dropped."
+            );
             Assert.That(harness.History.CanUndo, Is.False);
             Assert.That(File.ReadAllBytes(elementPath), Is.EqualTo(original));
             Assert.That(reopened.Start.Value, Is.EqualTo(start));
@@ -74,13 +98,21 @@ public class RecoveryProtectedElementTests
         Element element = scene.Children.Single();
         using var harness = new HistoryHarness(scene);
         var objects = new ElementObjectService(harness.History);
-        var resize = new ElementResizeService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
+        var resize = new ElementResizeService(
+            harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        );
         EngineObject unavailable = element.Objects.Single();
         Assert.That(SceneRecovery.HoldsRecoveryBlocker(unavailable), Is.True);
 
         bool removed = objects.Remove(element, unavailable);
         MediaTime moved = element.Start.Value + MediaTime.FromSeconds(1);
-        resize.Resize(scene, [new ElementResizeRequest(element, moved, element.Length.Value, element.ZIndex.Value)], ripple: false);
+        resize.Resize(
+            scene,
+            [new ElementResizeRequest(element, moved, element.Length.Value, element.ZIndex.Value)],
+            ripple: false
+        );
         CoreSerializer.StoreToUri(scene, sceneUri);
         Element reopened = CoreSerializer.RestoreFromUri<Scene>(sceneUri).Children.Single();
 
@@ -103,7 +135,11 @@ public class RecoveryProtectedElementTests
         using var harness = new HistoryHarness(scene);
         var objects = new ElementObjectService(harness.History);
 
-        ObjectPasteOutcome outcome = objects.PasteOver(element, 0, CoreSerializer.SerializeToJsonString(new RectShape()));
+        ObjectPasteOutcome outcome = objects.PasteOver(
+            element,
+            0,
+            CoreSerializer.SerializeToJsonString(new RectShape())
+        );
 
         Assert.Multiple(() =>
         {
@@ -182,10 +218,15 @@ public class RecoveryProtectedElementTests
         Scene scene = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         using var harness = new HistoryHarness(scene);
         using var autoSave = new AutoSaveService();
-        using var subscription = harness.Observer.Operations.Buffer(harness.History.StateChanged)
+        using var subscription = harness
+            .Observer.Operations.Buffer(harness.History.StateChanged)
             .Subscribe(operations => autoSave.AutoSave(operations));
 
-        new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Delete(scene, [.. scene.Children]);
+        new ElementStructureService(
+            harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        ).Delete(scene, [.. scene.Children]);
 
         Assert.Multiple(() =>
         {
@@ -231,7 +272,11 @@ public class RecoveryProtectedElementTests
         Element element = scene.Children.Single();
         element.IsLocked.Value = true;
         using var harness = new HistoryHarness(scene);
-        var structure = new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
+        var structure = new ElementStructureService(
+            harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        );
         var objects = new ElementObjectService(harness.History);
 
         structure.Delete(scene, [element]);
@@ -311,7 +356,11 @@ public class RecoveryProtectedElementTests
     [Test]
     public void ProtectedFollower_IsARippleAnchor()
     {
-        using var harness = new SceneHistoryHarness("beutl_recovery_ripple", start: MediaTime.Zero, duration: MediaTime.FromSeconds(60));
+        using var harness = new SceneHistoryHarness(
+            "beutl_recovery_ripple",
+            start: MediaTime.Zero,
+            duration: MediaTime.FromSeconds(60)
+        );
         Element removed = harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(2), zIndex: 0);
         Element follower = harness.AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(2), zIndex: 0);
         Element grown = harness.AddElement(MediaTime.FromSeconds(10), MediaTime.FromSeconds(2), zIndex: 1);
@@ -319,24 +368,42 @@ public class RecoveryProtectedElementTests
         follower.SuppressedStorageSource = new SuppressedStorageSource([], follower.Uri!);
         secondFollower.SuppressedStorageSource = new SuppressedStorageSource([], secondFollower.Uri!);
 
-        new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Delete(harness.Scene, [removed], ripple: true);
+        new ElementStructureService(
+            harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        ).Delete(harness.Scene, [removed], ripple: true);
         // Growing the right edge from 12 to 15 would overlap the protected follower at [12,14].
-        new ElementResizeService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Resize(harness.Scene,
+        new ElementResizeService(
+            harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        ).Resize(
+            harness.Scene,
             [new ElementResizeRequest(grown, grown.Start.Value, MediaTime.FromSeconds(5), grown.ZIndex.Value)],
-            ripple: true);
+            ripple: true
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(follower.Start.Value, Is.EqualTo(MediaTime.FromSeconds(4)), "Shifting it would not be saved.");
             Assert.That(secondFollower.Start.Value, Is.EqualTo(MediaTime.FromSeconds(12)));
-            Assert.That(grown.Range.End, Is.EqualTo(MediaTime.FromSeconds(12)), "The grow stops at the protected follower.");
+            Assert.That(
+                grown.Range.End,
+                Is.EqualTo(MediaTime.FromSeconds(12)),
+                "The grow stops at the protected follower."
+            );
         });
     }
 
     [Test]
     public void CloseAllGaps_DoesNotMoveAProtectedElement()
     {
-        using var harness = new SceneHistoryHarness("beutl_recovery_gaps", start: MediaTime.Zero, duration: MediaTime.FromSeconds(60));
+        using var harness = new SceneHistoryHarness(
+            "beutl_recovery_gaps",
+            start: MediaTime.Zero,
+            duration: MediaTime.FromSeconds(60)
+        );
         harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
         Element protectedElement = harness.AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(2));
         protectedElement.SuppressedStorageSource = new SuppressedStorageSource([], protectedElement.Uri!);
@@ -424,7 +491,8 @@ public class RecoveryProtectedElementTests
                 Uri = new Uri(elementPaths[i]),
             };
             element.AddObject(new RectShape());
-            if (addHealthyObject) element.AddObject(new EllipseShape());
+            if (addHealthyObject)
+                element.AddObject(new EllipseShape());
             scene.Children.Add(element);
         }
 

@@ -27,16 +27,24 @@ public class NestedNodePortLayoutTests
         graph.Nodes.Add(node);
         using var vm = CreateViewModel(graph);
         GraphNodeViewModel nodeVm = vm.Nodes.Single();
-        var member = nodeVm.NestedItems.Single(p => ReferenceEquals(p.Model!.Property!.GetEngineProperty(), brush.Opacity));
+        var member = nodeVm.NestedItems.Single(p =>
+            ReferenceEquals(p.Model!.Property!.GetEngineProperty(), brush.Opacity)
+        );
         var view = new GraphNodeView { DataContext = nodeVm };
         var row = CreateRow(member);
         view.FindControl<StackPanel>("stackPanel")!.Children.Add(row);
-        var window = new Window { Content = view, Width = 320, Height = 300 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 300,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            var point = view.GetVisualDescendants().OfType<NodePortPoint>()
+            var point = view.GetVisualDescendants()
+                .OfType<NodePortPoint>()
                 .Single(p => ReferenceEquals(p.DataContext, member));
             Assert.That(point.IsEnabled, Is.True);
 
@@ -69,16 +77,24 @@ public class NestedNodePortLayoutTests
         graph.Nodes.Add(node);
         using var vm = CreateViewModel(graph);
         GraphNodeViewModel nodeVm = vm.Nodes.Single();
-        var member = nodeVm.NestedItems.Single(p => ReferenceEquals(p.Model!.Property!.GetEngineProperty(), pen.Thickness));
+        var member = nodeVm.NestedItems.Single(p =>
+            ReferenceEquals(p.Model!.Property!.GetEngineProperty(), pen.Thickness)
+        );
         var view = new GraphNodeView { DataContext = nodeVm };
         var row = CreateRow(member);
         view.FindControl<StackPanel>("stackPanel")!.Children.Add(row);
-        var window = new Window { Content = view, Width = 320, Height = 300 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 300,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            var point = view.GetVisualDescendants().OfType<NodePortPoint>()
+            var point = view.GetVisualDescendants()
+                .OfType<NodePortPoint>()
                 .Single(p => ReferenceEquals(p.DataContext, member));
             Assert.That(point.IsEnabled, Is.True);
             var root = (NodePropertyAdapter<Pen?>)node.Pen.Property;
@@ -109,7 +125,9 @@ public class NestedNodePortLayoutTests
     {
         var graph = new GraphModel();
         var node = new FactoryNode<TransformGroup>();
-        node.Object.Value.Children.AddRange(Enumerable.Range(0, itemCount).Select(i => (Transform)new TranslateTransform(i, 0)));
+        node.Object.Value.Children.AddRange(
+            Enumerable.Range(0, itemCount).Select(i => (Transform)new TranslateTransform(i, 0))
+        );
         graph.Nodes.Add(node);
         var port = node.NestedInputPorts.Last();
         graph.Connect(port, AddSource(graph, 42f));
@@ -118,13 +136,22 @@ public class NestedNodePortLayoutTests
         var view = new GraphNodeView { DataContext = nodeVm };
         var panel = view.FindControl<StackPanel>("stackPanel")!;
         var rows = nodeVm.NestedItems.Select(member => CreateRow(member)).ToArray();
-        foreach (var row in rows) panel.Children.Add(row);
-        var window = new Window { Content = new ScrollViewer { Content = view }, Width = 320, Height = 600 };
+        foreach (var row in rows)
+            panel.Children.Add(row);
+        var window = new Window
+        {
+            Content = new ScrollViewer { Content = view },
+            Width = 320,
+            Height = 600,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            Assert.That(view.GetVisualDescendants().OfType<NodePortView>().Count(), Is.GreaterThanOrEqualTo(itemCount * 2));
+            Assert.That(
+                view.GetVisualDescendants().OfType<NodePortView>().Count(),
+                Is.GreaterThanOrEqualTo(itemCount * 2)
+            );
             view.UpdateNodePortPosition();
 
             var connection = vm.AllConnections.Single();
@@ -137,7 +164,8 @@ public class NestedNodePortLayoutTests
         {
             view.DataContext = null;
             window.Close();
-            foreach (var row in rows) row.DataContext = null;
+            foreach (var row in rows)
+                row.DataContext = null;
         }
     }
 
@@ -163,34 +191,64 @@ public class NestedNodePortLayoutTests
         var view = new GraphNodeView { DataContext = nodeVm };
         var panel = view.FindControl<StackPanel>("stackPanel")!;
         // Only these parent/sibling rows are realized; the connected color editors are deferred.
-        var brushRow = CreateRow(nodeVm.NestedItems.Single(p => ReferenceEquals(p.Model!.Property!.GetEngineProperty(), pen.Brush)));
-        var siblingRow = CreateRow(nodeVm.NestedItems.Single(p => ReferenceEquals(p.Model!.Property!.GetEngineProperty(), pen.Thickness)));
-        var otherRootRow = CreateRow(nodeVm.NestedItems.Single(p => ReferenceEquals(p.Model!.Property!.GetEngineProperty(), fill.Opacity)));
+        var brushRow = CreateRow(
+            nodeVm.NestedItems.Single(p => ReferenceEquals(p.Model!.Property!.GetEngineProperty(), pen.Brush))
+        );
+        var siblingRow = CreateRow(
+            nodeVm.NestedItems.Single(p => ReferenceEquals(p.Model!.Property!.GetEngineProperty(), pen.Thickness))
+        );
+        var otherRootRow = CreateRow(
+            nodeVm.NestedItems.Single(p => ReferenceEquals(p.Model!.Property!.GetEngineProperty(), fill.Opacity))
+        );
         panel.Children.Add(brushRow);
         panel.Children.Add(siblingRow);
         panel.Children.Add(otherRootRow);
-        var window = new Window { Content = view, Width = 320, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 600,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             var rootRows = view.GetVisualDescendants().OfType<NodePortView>().ToArray();
-            NodePortView penRow = rootRows.Single(row => row.DataContext is NodeMemberViewModel m && m.Model == node.Pen);
-            NodePortView fillRow = rootRows.Single(row => row.DataContext is NodeMemberViewModel m && m.Model == node.Fill);
+            NodePortView penRow = rootRows.Single(row =>
+                row.DataContext is NodeMemberViewModel m && m.Model == node.Pen
+            );
+            NodePortView fillRow = rootRows.Single(row =>
+                row.DataContext is NodeMemberViewModel m && m.Model == node.Fill
+            );
             var penLink = vm.AllConnections.Single(c => c.Connection == penConnection);
             var fillLink = vm.AllConnections.Single(c => c.Connection == fillConnection);
-            Assert.That(penLink.InputPortPosition.Value, Is.EqualTo(brushRow.GetPortPosition()!.Value + nodeVm.Position.Value));
-            Assert.That(fillLink.InputPortPosition.Value, Is.EqualTo(fillRow.GetPortPosition()!.Value + nodeVm.Position.Value));
+            Assert.That(
+                penLink.InputPortPosition.Value,
+                Is.EqualTo(brushRow.GetPortPosition()!.Value + nodeVm.Position.Value)
+            );
+            Assert.That(
+                fillLink.InputPortPosition.Value,
+                Is.EqualTo(fillRow.GetPortPosition()!.Value + nodeVm.Position.Value)
+            );
 
             brushRow.IsVisible = false;
             HeadlessTestHelpers.Render(3);
-            Assert.That(penLink.InputPortPosition.Value, Is.EqualTo(penRow.GetPortPosition()!.Value + nodeVm.Position.Value));
-            Assert.That(fillLink.InputPortPosition.Value, Is.EqualTo(fillRow.GetPortPosition()!.Value + nodeVm.Position.Value));
+            Assert.That(
+                penLink.InputPortPosition.Value,
+                Is.EqualTo(penRow.GetPortPosition()!.Value + nodeVm.Position.Value)
+            );
+            Assert.That(
+                fillLink.InputPortPosition.Value,
+                Is.EqualTo(fillRow.GetPortPosition()!.Value + nodeVm.Position.Value)
+            );
 
             brushRow.IsVisible = true;
             nodeVm.Position.Value += new Point(15, 25);
             HeadlessTestHelpers.Render(3);
-            Assert.That(penLink.InputPortPosition.Value, Is.EqualTo(brushRow.GetPortPosition()!.Value + nodeVm.Position.Value));
+            Assert.That(
+                penLink.InputPortPosition.Value,
+                Is.EqualTo(brushRow.GetPortPosition()!.Value + nodeVm.Position.Value)
+            );
         }
         finally
         {
@@ -202,10 +260,15 @@ public class NestedNodePortLayoutTests
         }
     }
 
-    private static NodePortView CreateRow(InputPortViewModel member)
-        => new() { ProvidedEditor = new Border { Height = 18 }, DataContext = member };
+    private static NodePortView CreateRow(InputPortViewModel member) =>
+        new()
+        {
+            ProvidedEditor = new Border { Height = 18 },
+            DataContext = member,
+        };
 
-    private static NodeGraphViewModel CreateViewModel(GraphModel graph) => new(graph, NodeGraphTestContext.Create().Object);
+    private static NodeGraphViewModel CreateViewModel(GraphModel graph) =>
+        new(graph, NodeGraphTestContext.Create().Object);
 
     private static IOutputPort AddSource<T>(GraphModel graph, T value)
     {

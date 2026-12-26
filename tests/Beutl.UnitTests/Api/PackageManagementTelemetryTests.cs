@@ -17,13 +17,18 @@ public sealed class PackageManagementTelemetryTests
     {
         var recorded = new ConcurrentQueue<Activity>();
         using ActivityListener listener = ListenTo(
-            Telemetry.GetActivitySourceNames(CreateConsent(packageManagement: true)), recorded);
+            Telemetry.GetActivitySourceNames(CreateConsent(packageManagement: true)),
+            recorded
+        );
 
         await CreatePackageManager().GetPackages();
 
         Assert.That(
-            recorded.Where(a => a.Source == PackageManagementActivitySource.ActivitySource).Select(a => a.OperationName),
-            Does.Contain("GetPackages"));
+            recorded
+                .Where(a => a.Source == PackageManagementActivitySource.ActivitySource)
+                .Select(a => a.OperationName),
+            Does.Contain("GetPackages")
+        );
     }
 
     [Test]
@@ -31,7 +36,9 @@ public sealed class PackageManagementTelemetryTests
     {
         var recorded = new ConcurrentQueue<Activity>();
         using ActivityListener listener = ListenTo(
-            Telemetry.GetActivitySourceNames(CreateConsent(packageManagement: false)), recorded);
+            Telemetry.GetActivitySourceNames(CreateConsent(packageManagement: false)),
+            recorded
+        );
 
         await CreatePackageManager().GetPackages();
 
@@ -42,7 +49,12 @@ public sealed class PackageManagementTelemetryTests
     public async Task BeutlActivitySources_AreSubscribed_WhenAllTelemetryIsAllowed()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         // The sources these assemblies create. Beutl.Usage exists only in the Beutl app build,
         // which subscribes to it unconditionally.
         string[] sourceNames =
@@ -70,7 +82,10 @@ public sealed class PackageManagementTelemetryTests
     }
 
     // Subscribes like the tracer does: to exactly the named sources.
-    private static ActivityListener ListenTo(IReadOnlyCollection<string> sourceNames, ConcurrentQueue<Activity> recorded)
+    private static ActivityListener ListenTo(
+        IReadOnlyCollection<string> sourceNames,
+        ConcurrentQueue<Activity> recorded
+    )
     {
         var listener = new ActivityListener
         {
@@ -89,6 +104,12 @@ public sealed class PackageManagementTelemetryTests
             new InstalledPackageRepository(),
             new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
             new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService()),
-            apiApplication: null!, services: new Beutl.Editor.Services.EditorServiceRegistry().AddOwned<Beutl.Services.INotificationService>(() => new Beutl.Services.NotificationService()).Add<Beutl.Media.FontManager>(() => TestFonts.Manager).AddOwned(() => new Beutl.Media.Decoding.DecoderRegistry(new())), updateConfig: new Beutl.Configuration.UpdateConfig());
+            apiApplication: null!,
+            services: new Beutl.Editor.Services.EditorServiceRegistry()
+                .AddOwned<Beutl.Services.INotificationService>(() => new Beutl.Services.NotificationService())
+                .Add<Beutl.Media.FontManager>(() => TestFonts.Manager)
+                .AddOwned(() => new Beutl.Media.Decoding.DecoderRegistry(new())),
+            updateConfig: new Beutl.Configuration.UpdateConfig()
+        );
     }
 }

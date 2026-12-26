@@ -41,7 +41,11 @@ public sealed class ValueAtPlayheadTests
         {
             row.MoveTo(time);
             Assert.That(row.Model.EditingKeyFrame.Value, Is.Null, $"No keyframe is at {time}.");
-            Assert.That(editor.Value, Is.EqualTo(row.Animation.Interpolate(MediaTime.FromSeconds(time))), $"At {time}.");
+            Assert.That(
+                editor.Value,
+                Is.EqualTo(row.Animation.Interpolate(MediaTime.FromSeconds(time))),
+                $"At {time}."
+            );
         }
 
         row.MoveTo(3);
@@ -63,7 +67,11 @@ public sealed class ValueAtPlayheadTests
         Check("an easing", () => next.Easing.Value = new LinearEasing());
         Check("a new keyframe", () => row.Animation.KeyFrames.Add(added, out _));
         Check("a removed keyframe", () => row.Animation.KeyFrames.Remove(added));
-        Check("the object's start", () => row.Owner.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(10)), 1);
+        Check(
+            "the object's start",
+            () => row.Owner.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(10)),
+            1
+        );
 
         void Check(string change, Action edit, double time = 2)
         {
@@ -88,8 +96,11 @@ public sealed class ValueAtPlayheadTests
         Assert.Multiple(() =>
         {
             Assert.That(row.Keys, Is.EqualTo(edited));
-            Assert.That(row.Animation.KeyFrames[2].Easing.Value.ValuesEqual(row.Easings[1]), Is.False,
-                "The new keyframe takes the first part of the easing after it.");
+            Assert.That(
+                row.Animation.KeyFrames[2].Easing.Value.ValuesEqual(row.Easings[1]),
+                Is.False,
+                "The new keyframe takes the first part of the easing after it."
+            );
             Assert.That(row.Model.EditingKeyFrame.Value, Is.SameAs(row.Animation.KeyFrames[1]));
             Assert.That(((NumberEditor<float>)row.Control).Value, Is.EqualTo(320));
             Assert.That(row.History.UndoCount, Is.EqualTo(1));
@@ -173,7 +184,10 @@ public sealed class ValueAtPlayheadTests
         {
             Assert.That(row.Model.EditingKeyFrame.Value, Is.Null);
             Assert.That(row.Model.IsAtKeyFrame.Value, Is.False);
-            Assert.That(((NumberEditor<float>)row.Control).Value, Is.EqualTo(row.Animation.Interpolate(MediaTime.FromSeconds(3))));
+            Assert.That(
+                ((NumberEditor<float>)row.Control).Value,
+                Is.EqualTo(row.Animation.Interpolate(MediaTime.FromSeconds(3)))
+            );
         });
 
         row.Type("320");
@@ -281,9 +295,14 @@ public sealed class ValueAtPlayheadTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(row.Keys, Is.EqualTo(playhead == 2
-                ? new[] { (1.0, 200f), (2.0, 320f), (3.0, 400f), (5.0, 600f) }
-                : [(1.0, 200f), (3.0, 320f), (5.0, 600f)]));
+            Assert.That(
+                row.Keys,
+                Is.EqualTo(
+                    playhead == 2
+                        ? new[] { (1.0, 200f), (2.0, 320f), (3.0, 400f), (5.0, 600f) }
+                        : [(1.0, 200f), (3.0, 320f), (5.0, 600f)]
+                )
+            );
             Assert.That(row.History.UndoCount, Is.EqualTo(1));
             Assert.That(row.Box.Text, Is.EqualTo(playhead == 2 ? "500" : "460"), "The row follows the playhead again.");
         });
@@ -295,7 +314,8 @@ public sealed class ValueAtPlayheadTests
     public void Leaving_a_box_in_which_nothing_was_typed_writes_nothing_though_the_playhead_moved(string? expression)
     {
         using var row = new KeyedRow<float>(2, 200, 400, 600);
-        if (expression != null) row.Owner.Value.Expression = new StringExpression<float>(expression);
+        if (expression != null)
+            row.Owner.Value.Expression = new StringExpression<float>(expression);
         row.History.Commit();
         int undoCount = row.History.UndoCount;
         row.Show();
@@ -313,10 +333,13 @@ public sealed class ValueAtPlayheadTests
     [AvaloniaTest]
     [TestCase(null)]
     [TestCase("new Point(Value.X + 50, Value.Y)")]
-    public void Leaving_a_component_box_in_which_nothing_was_typed_writes_nothing_though_the_playhead_moved(string? expression)
+    public void Leaving_a_component_box_in_which_nothing_was_typed_writes_nothing_though_the_playhead_moved(
+        string? expression
+    )
     {
         using var row = new KeyedRow<Graphics.Point>(2, new(0, 0), new(100, 200), new(200, 400));
-        if (expression != null) row.Owner.Value.Expression = new StringExpression<Graphics.Point>(expression);
+        if (expression != null)
+            row.Owner.Value.Expression = new StringExpression<Graphics.Point>(expression);
         row.History.Commit();
         int undoCount = row.History.UndoCount;
         row.Show();
@@ -440,7 +463,10 @@ public sealed class ValueAtPlayheadTests
             Assert.Multiple(() =>
             {
                 Assert.That(row.Keys, Is.EqualTo(new[] { (1.0, 200f), (2.0, 320f), (3.0, 400f) }));
-                Assert.That(row.Animation.KeyFrames.Skip(1).Select(key => key.Easing.Value.GetType()), Is.All.EqualTo(easing.GetType()));
+                Assert.That(
+                    row.Animation.KeyFrames.Skip(1).Select(key => key.Easing.Value.GetType()),
+                    Is.All.EqualTo(easing.GetType())
+                );
             });
         }
     }
@@ -472,7 +498,8 @@ public sealed class ValueAtPlayheadTests
         var confirmed = new List<(float, float)>();
         row.Control.AddHandler(PropertyEditor.ValueConfirmedEvent, (_, e) =>
         {
-            if (e is PropertyEditorValueChangedEventArgs<float> args) confirmed.Add((args.OldValue, args.NewValue));
+            if (e is PropertyEditorValueChangedEventArgs<float> args)
+                confirmed.Add((args.OldValue, args.NewValue));
         });
         row.Show();
         row.Type("-");
@@ -515,9 +542,14 @@ public sealed class ValueAtPlayheadTests
 
         picker.Color = Avalonia.Media.Colors.Teal;
         Assert.That(row.Keys, Has.Length.EqualTo(live ? 4 : 3));
-        if (live) picker.Color = before;
-        HeadlessTestHelpers.Click(presenter.GetVisualDescendants().OfType<Button>()
-            .Single(button => button.Name == (live ? "CloseButton" : "DismissButton")));
+        if (live)
+            picker.Color = before;
+        HeadlessTestHelpers.Click(
+            presenter
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Name == (live ? "CloseButton" : "DismissButton"))
+        );
         HeadlessTestHelpers.Render(3);
 
         row.AssertUntouched(undoCount: 0);
@@ -536,10 +568,15 @@ public sealed class ValueAtPlayheadTests
         picker.Color = Avalonia.Media.Colors.Teal;
         row.MoveTo(4);
         picker.Color = Avalonia.Media.Colors.Orange;
-        HeadlessTestHelpers.Click(presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CloseButton"));
+        HeadlessTestHelpers.Click(
+            presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CloseButton")
+        );
         HeadlessTestHelpers.Render(3);
 
-        Assert.That(row.Keys, Is.EqualTo(new[] { (1.0, Colors.Red), (2.0, Colors.Orange), (3.0, Colors.Blue), (5.0, Colors.Lime) }));
+        Assert.That(
+            row.Keys,
+            Is.EqualTo(new[] { (1.0, Colors.Red), (2.0, Colors.Orange), (3.0, Colors.Blue), (5.0, Colors.Lime) })
+        );
         Assert.That(row.History.UndoCount, Is.EqualTo(1));
         row.History.Undo();
         row.AssertUntouched(undoCount: 0);
@@ -555,7 +592,10 @@ public sealed class ValueAtPlayheadTests
         using var row = new KeyedRow<FontFamily?>(2, fonts[0], fonts[1], fonts[0]);
         row.Show();
         var editor = (FontFamilyEditor)row.Control;
-        editor.GetVisualDescendants().OfType<DropDownButton>().Single(button => button.Name == "PART_InnerButton")
+        editor
+            .GetVisualDescendants()
+            .OfType<DropDownButton>()
+            .Single(button => button.Name == "PART_InnerButton")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render(3);
 
@@ -563,7 +603,11 @@ public sealed class ValueAtPlayheadTests
         {
             row.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
             HeadlessTestHelpers.Render();
-            Assert.That((row.Keys.Length, row.Keys[1].Item2), Is.Not.EqualTo((3, fonts[1])), "The highlighted font is previewed.");
+            Assert.That(
+                (row.Keys.Length, row.Keys[1].Item2),
+                Is.Not.EqualTo((3, fonts[1])),
+                "The highlighted font is previewed."
+            );
         }
 
         row.MoveTo(4);
@@ -615,13 +659,19 @@ public sealed class ValueAtPlayheadTests
         Assert.That(row.Keys, Is.EqualTo(new[] { (1.0, 200f) }));
     }
 
-    private static (SimpleColorPickerFlyoutPresenter Presenter, SimpleColorPicker Picker) OpenColorPicker(KeyedRow<Color> row)
+    private static (SimpleColorPickerFlyoutPresenter Presenter, SimpleColorPicker Picker) OpenColorPicker(
+        KeyedRow<Color> row
+    )
     {
-        row.Control.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PART_ColorPickerButton")
+        row.Control.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => button.Name == "PART_ColorPickerButton")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render(3);
-        SimpleColorPickerFlyoutPresenter presenter = row.Window.OpenedPopups
-            .Select(popup => popup.Child).OfType<SimpleColorPickerFlyoutPresenter>().Single();
+        SimpleColorPickerFlyoutPresenter presenter = row
+            .Window.OpenedPopups.Select(popup => popup.Child)
+            .OfType<SimpleColorPickerFlyoutPresenter>()
+            .Single();
         return (presenter, presenter.GetVisualDescendants().OfType<SimpleColorPicker>().Single());
     }
 
@@ -641,12 +691,14 @@ public sealed class ValueAtPlayheadTests
             Owner.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(10));
             for (int i = 0; i < values.Length; i++)
             {
-                Animation.KeyFrames.Add(new KeyFrame<T>
-                {
-                    KeyTime = { Value = MediaTime.FromSeconds(1 + i * 2) },
-                    Value = { Value = values[i] },
-                    Easing = { Value = i == 1 ? new SplineEasing(0.3f, 0.1f, 0.6f, 0.9f) : new LinearEasing() }
-                });
+                Animation.KeyFrames.Add(
+                    new KeyFrame<T>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(1 + i * 2) },
+                        Value = { Value = values[i] },
+                        Easing = { Value = i == 1 ? new SplineEasing(0.3f, 0.1f, 0.6f, 0.9f) : new LinearEasing() },
+                    }
+                );
             }
 
             Owner.Value.SetKeyFrameAnimation(Animation);
@@ -658,10 +710,15 @@ public sealed class ValueAtPlayheadTests
             var clock = new Mock<IEditorClock>();
             clock.SetupGet(x => x.CurrentTime).Returns(Time);
             (PropertyEditorViewModel model, Control) = PropertyEditorTestHost.CreateControl(
-                PropertyAdapterFactory.CreateAdapter(Owner.Value, Owner));
+                PropertyAdapterFactory.CreateAdapter(Owner.Value, Owner)
+            );
             Model = (PropertyEditorViewModel<T>)model;
-            Model.Accept(new PropertyEditorTestHost.ServiceVisitor(
-                (typeof(HistoryManager), History), (typeof(IEditorClock), clock.Object)));
+            Model.Accept(
+                new PropertyEditorTestHost.ServiceVisitor(
+                    (typeof(HistoryManager), History),
+                    (typeof(IEditorClock), clock.Object)
+                )
+            );
         }
 
         public ComponentTestObject<T> Owner { get; } = new();
@@ -681,13 +738,20 @@ public sealed class ValueAtPlayheadTests
 
         public Window Window => _host!.Window;
 
-        public TextBox[] Boxes => [.. Control.GetVisualDescendants().OfType<TextBox>()
-            .Where(box => box.IsEffectivelyVisible && box.Name?.StartsWith("PART_Inner", StringComparison.Ordinal) == true)];
+        public TextBox[] Boxes =>
+            [
+                .. Control
+                    .GetVisualDescendants()
+                    .OfType<TextBox>()
+                    .Where(box =>
+                        box.IsEffectivelyVisible && box.Name?.StartsWith("PART_Inner", StringComparison.Ordinal) == true
+                    ),
+            ];
 
         public TextBox Box => Boxes[0];
 
-        public (double, T)[] Keys
-            => [.. Animation.KeyFrames.Select(key => (key.KeyTime.Value.ToSeconds(), ((KeyFrame<T>)key).Value.Value!))];
+        public (double, T)[] Keys =>
+            [.. Animation.KeyFrames.Select(key => (key.KeyTime.Value.ToSeconds(), ((KeyFrame<T>)key).Value.Value!))];
 
         public void Show()
         {
@@ -743,7 +807,11 @@ public sealed class ValueAtPlayheadTests
                 Assert.That(Keys, Is.EqualTo(_keys));
                 for (int i = 0; i < Easings.Length; i++)
                 {
-                    Assert.That(Animation.KeyFrames[i].Easing.Value, Is.SameAs(Easings[i]), $"The easing of keyframe {i}.");
+                    Assert.That(
+                        Animation.KeyFrames[i].Easing.Value,
+                        Is.SameAs(Easings[i]),
+                        $"The easing of keyframe {i}."
+                    );
                     Assert.That(Easings[i].ValuesEqual(_easingCopies[i]), Is.True, $"The curve of keyframe {i}.");
                 }
 

@@ -43,9 +43,7 @@ public class ProjectPackageServiceTests
             {
                 Directory.Delete(_testDir, recursive: true);
             }
-            catch
-            {
-            }
+            catch { }
         }
     }
 
@@ -58,7 +56,13 @@ public class ProjectPackageServiceTests
         string outputPath = Path.Combine(_exportDir, "test.zip");
 
         await Assert.ThrowsAsync<ArgumentNullException>(async () =>
-            await service.ExportAsync(null!, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), outputPath));
+            await service.ExportAsync(
+                null!,
+                TestFonts.Manager,
+                new Beutl.Media.Decoding.DecoderRegistry(new()),
+                outputPath
+            )
+        );
     }
 
     [Test]
@@ -68,7 +72,13 @@ public class ProjectPackageServiceTests
         var project = new Project();
 
         await Assert.ThrowsAsync<ArgumentNullException>(async () =>
-            await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), null!));
+            await service.ExportAsync(
+                project,
+                TestFonts.Manager,
+                new Beutl.Media.Decoding.DecoderRegistry(new()),
+                null!
+            )
+        );
     }
 
     [Test]
@@ -79,7 +89,13 @@ public class ProjectPackageServiceTests
         string outputPath = Path.Combine(_exportDir, "test.zip");
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), outputPath));
+            await service.ExportAsync(
+                project,
+                TestFonts.Manager,
+                new Beutl.Media.Decoding.DecoderRegistry(new()),
+                outputPath
+            )
+        );
     }
 
     [Test]
@@ -89,7 +105,12 @@ public class ProjectPackageServiceTests
         Project project = CreateAndSaveTestProject();
         string outputPath = Path.Combine(_exportDir, "test.zip");
 
-        ExportResult result = await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), outputPath);
+        ExportResult result = await service.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            outputPath
+        );
 
         Assert.Multiple(() =>
         {
@@ -110,8 +131,14 @@ public class ProjectPackageServiceTests
         File.WriteAllText(page, "<!doctype html><html><body></body></html>");
         Project project = CreateAndSaveTestProjectWithItems();
         Scene scene = project.Items.OfType<Scene>().Single();
-        var element = new Element { Uri = new Uri(Path.Combine(_projectDir, "page.belm")), Length = { Value = MediaTime.FromSeconds(1) } };
-        element.AddObject(new HtmlClip { Source = { Value = HtmlSource.Open(page) }, ClipId = { Value = string.Empty } });
+        var element = new Element
+        {
+            Uri = new Uri(Path.Combine(_projectDir, "page.belm")),
+            Length = { Value = MediaTime.FromSeconds(1) },
+        };
+        element.AddObject(
+            new HtmlClip { Source = { Value = HtmlSource.Open(page) }, ClipId = { Value = string.Empty } }
+        );
         scene.Children.Add(element);
         scene.SourceParts.Set(page, [string.Empty, "deleted"]);
         scene.SourceParts.Remember(page, new JsonObject { ["PageLength"] = 1 });
@@ -121,19 +148,33 @@ public class ProjectPackageServiceTests
         CoreSerializer.StoreToUri(project, project.Uri!);
         string package = Path.Combine(_exportDir, "test.zip");
 
-        ExportResult result = await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), package);
+        ExportResult result = await ProjectPackageService.Current.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            package
+        );
 
         ZipFile.ExtractToDirectory(package, _importDir);
-        Project opened = CoreSerializer.RestoreFromUri<Project>(new Uri(Path.Combine(_importDir, "test_with_items.bep")));
+        Project opened = CoreSerializer.RestoreFromUri<Project>(
+            new Uri(Path.Combine(_importDir, "test_with_items.bep"))
+        );
         Scene openedScene = opened.Items.OfType<Scene>().Single();
-        string openedPage = openedScene.Children.Single().Objects.OfType<HtmlClip>().Single().Source.Value!.Uri.LocalPath;
+        string openedPage = openedScene
+            .Children.Single()
+            .Objects.OfType<HtmlClip>()
+            .Single()
+            .Source.Value!.Uri.LocalPath;
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Success, Is.True);
             Assert.That(openedPage, Does.StartWith(_importDir));
             Assert.That(openedScene.SourceParts.Paths, Is.EqualTo(new[] { openedPage }));
             Assert.That(openedScene.SourceParts.Contains(openedPage, "deleted"), Is.True);
-            Assert.That(openedScene.SourceParts.ReadingOf(openedPage)?.ToJsonString(), Is.EqualTo("""{"PageLength":1}"""));
+            Assert.That(
+                openedScene.SourceParts.ReadingOf(openedPage)?.ToJsonString(),
+                Is.EqualTo("""{"PageLength":1}""")
+            );
             Assert.That(File.ReadAllText(openedScene.Uri!.LocalPath), Does.Not.Contain("old.html"));
         }
     }
@@ -149,7 +190,14 @@ public class ProjectPackageServiceTests
         cts.Cancel();
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), outputPath, cancellationToken: cts.Token));
+            await service.ExportAsync(
+                project,
+                TestFonts.Manager,
+                new Beutl.Media.Decoding.DecoderRegistry(new()),
+                outputPath,
+                cancellationToken: cts.Token
+            )
+        );
     }
 
     [Test]
@@ -163,7 +211,12 @@ public class ProjectPackageServiceTests
         Directory.CreateDirectory(beutlDir);
         File.WriteAllText(Path.Combine(beutlDir, "state.json"), "{}");
 
-        ExportResult result = await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), outputPath);
+        ExportResult result = await service.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            outputPath
+        );
 
         Assert.That(result.Success, Is.True);
         using var archive = ZipFile.OpenRead(outputPath);
@@ -177,12 +230,18 @@ public class ProjectPackageServiceTests
         // so we can verify ExportAsync concatenates them into ExportResult.FailedResources.
         var stub = new StubRelocationService(
             new RelocationResult(2, ["missing/file_a.png", "missing/file_b.png"]),
-            new RelocationResult(1, ["MissingFamily1", "MissingFamily2"]));
+            new RelocationResult(1, ["MissingFamily1", "MissingFamily2"])
+        );
         var service = new ProjectPackageService(stub);
         Project project = CreateAndSaveTestProject();
         string outputPath = Path.Combine(_exportDir, "partial_failure.zip");
 
-        ExportResult result = await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), outputPath);
+        ExportResult result = await service.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            outputPath
+        );
 
         // Assert: the ZIP was still written (partial success), and FailedResources
         // contains file failures first, then font failures, preserving order.
@@ -190,13 +249,10 @@ public class ProjectPackageServiceTests
         {
             Assert.That(result.Success, Is.True);
             Assert.That(File.Exists(outputPath), Is.True);
-            Assert.That(result.FailedResources, Is.EqualTo(new[]
-            {
-                "missing/file_a.png",
-                "missing/file_b.png",
-                "MissingFamily1",
-                "MissingFamily2",
-            }));
+            Assert.That(
+                result.FailedResources,
+                Is.EqualTo(new[] { "missing/file_a.png", "missing/file_b.png", "MissingFamily1", "MissingFamily2" })
+            );
         });
     }
 
@@ -205,12 +261,18 @@ public class ProjectPackageServiceTests
     {
         var stub = new StubRelocationService(
             new RelocationResult(0, ["missing/only_file.png"]),
-            new RelocationResult(0, []));
+            new RelocationResult(0, [])
+        );
         var service = new ProjectPackageService(stub);
         Project project = CreateAndSaveTestProject();
         string outputPath = Path.Combine(_exportDir, "file_only.zip");
 
-        ExportResult result = await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), outputPath);
+        ExportResult result = await service.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            outputPath
+        );
 
         Assert.Multiple(() =>
         {
@@ -224,12 +286,18 @@ public class ProjectPackageServiceTests
     {
         var stub = new StubRelocationService(
             new RelocationResult(0, []),
-            new RelocationResult(0, ["MissingFontFamily"]));
+            new RelocationResult(0, ["MissingFontFamily"])
+        );
         var service = new ProjectPackageService(stub);
         Project project = CreateAndSaveTestProject();
         string outputPath = Path.Combine(_exportDir, "font_only.zip");
 
-        ExportResult result = await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), outputPath);
+        ExportResult result = await service.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            outputPath
+        );
 
         Assert.Multiple(() =>
         {
@@ -244,13 +312,19 @@ public class ProjectPackageServiceTests
         // Failures collected before the ZIP step fails must still be reported.
         var stub = new StubRelocationService(
             new RelocationResult(0, ["pre_abort_file.png"]),
-            new RelocationResult(0, ["pre_abort_font"]));
+            new RelocationResult(0, ["pre_abort_font"])
+        );
         var service = new ProjectPackageService(stub);
         Project project = CreateAndSaveTestProject();
         string invalidOutputPath = Path.Combine(_exportDir, "invalid_output_dir");
         Directory.CreateDirectory(invalidOutputPath);
 
-        ExportResult result = await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), invalidOutputPath);
+        ExportResult result = await service.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            invalidOutputPath
+        );
 
         Assert.Multiple(() =>
         {
@@ -268,8 +342,7 @@ public class ProjectPackageServiceTests
     {
         var service = ProjectPackageService.Current;
 
-        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
-            await service.ImportAsync(null!, _importDir));
+        await Assert.ThrowsAsync<ArgumentNullException>(async () => await service.ImportAsync(null!, _importDir));
     }
 
     [Test]
@@ -278,8 +351,7 @@ public class ProjectPackageServiceTests
         var service = ProjectPackageService.Current;
         string packagePath = Path.Combine(_exportDir, "test.zip");
 
-        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
-            await service.ImportAsync(packagePath, null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(async () => await service.ImportAsync(packagePath, null!));
     }
 
     [Test]
@@ -288,8 +360,7 @@ public class ProjectPackageServiceTests
         var service = ProjectPackageService.Current;
         string packagePath = Path.Combine(_exportDir, "nonexistent.zip");
 
-        await Assert.ThrowsAsync<FileNotFoundException>(async () =>
-            await service.ImportAsync(packagePath, _importDir));
+        await Assert.ThrowsAsync<FileNotFoundException>(async () => await service.ImportAsync(packagePath, _importDir));
     }
 
     [Test]
@@ -298,7 +369,12 @@ public class ProjectPackageServiceTests
         var service = ProjectPackageService.Current;
         Project originalProject = CreateAndSaveTestProject();
         string packagePath = Path.Combine(_exportDir, "test.zip");
-        await service.ExportAsync(originalProject, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), packagePath);
+        await service.ExportAsync(
+            originalProject,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            packagePath
+        );
 
         Project? importedProject = await service.ImportAsync(packagePath, _importDir);
 
@@ -311,13 +387,19 @@ public class ProjectPackageServiceTests
         var service = ProjectPackageService.Current;
         Project originalProject = CreateAndSaveTestProject();
         string packagePath = Path.Combine(_exportDir, "test.zip");
-        await service.ExportAsync(originalProject, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), packagePath);
+        await service.ExportAsync(
+            originalProject,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            packagePath
+        );
 
         using CancellationTokenSource cts = new();
         cts.Cancel();
 
         var ex = await Assert.CatchAsync<Exception>(async () =>
-            await service.ImportAsync(packagePath, _importDir, cancellationToken: cts.Token));
+            await service.ImportAsync(packagePath, _importDir, cancellationToken: cts.Token)
+        );
         Assert.That(ex, Is.InstanceOf<OperationCanceledException>());
     }
 
@@ -328,7 +410,12 @@ public class ProjectPackageServiceTests
         var service = ProjectPackageService.Current;
         Project originalProject = CreateAndSaveTestProject();
         string packagePath = Path.Combine(_exportDir, "test.zip");
-        await service.ExportAsync(originalProject, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), packagePath);
+        await service.ExportAsync(
+            originalProject,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            packagePath
+        );
 
         for (int i = 0; i < existingDirectories; i++)
             Directory.CreateDirectory(Path.Combine(_importDir, i == 0 ? "test" : $"test_{i}"));
@@ -359,8 +446,9 @@ public class ProjectPackageServiceTests
         string packagePath = Path.Combine(_exportDir, "newer.zip");
         ZipFile.CreateFromDirectory(packageDir, packagePath);
 
-        UnsupportedFileVersionException? refused = await Assert.ThrowsAsync<UnsupportedFileVersionException>(
-            async () => await ProjectPackageService.Current.ImportAsync(packagePath, _importDir));
+        UnsupportedFileVersionException? refused = await Assert.ThrowsAsync<UnsupportedFileVersionException>(async () =>
+            await ProjectPackageService.Current.ImportAsync(packagePath, _importDir)
+        );
 
         Assert.Multiple(() =>
         {
@@ -383,7 +471,12 @@ public class ProjectPackageServiceTests
 
         Directory.CreateDirectory(Path.Combine(_projectDir, "empty_dir"));
 
-        ExportResult result = await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), outputPath);
+        ExportResult result = await service.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            outputPath
+        );
 
         Assert.That(result.Success, Is.True);
     }
@@ -452,11 +545,20 @@ public class ProjectPackageServiceTests
         using var cancellation = new CancellationTokenSource();
         var progress = new InlineProgress(value =>
         {
-            if (value.Progress == 0.9) cancellation.Cancel();
+            if (value.Progress == 0.9)
+                cancellation.Cancel();
         });
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), output, progress, cancellation.Token));
+            await ProjectPackageService.Current.ExportAsync(
+                project,
+                TestFonts.Manager,
+                new Beutl.Media.Decoding.DecoderRegistry(new()),
+                output,
+                progress,
+                cancellation.Token
+            )
+        );
 
         Assert.That(File.ReadAllText(output), Is.EqualTo("previous complete package"));
         Assert.That(Directory.GetDirectories(_exportDir), Is.Empty);
@@ -482,14 +584,26 @@ public class ProjectPackageServiceTests
         File.WriteAllText(Path.Combine(_projectDir, ".gitignore"), ".beutl/");
         string output = Path.Combine(_exportDir, "shared.beutlpkg");
 
-        ExportResult result = await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), output);
+        ExportResult result = await ProjectPackageService.Current.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            output
+        );
 
         Assert.That(result.Success, Is.True);
         using var archive = ZipFile.OpenRead(output);
         string[] entries = archive.Entries.Select(entry => entry.FullName).ToArray();
-        Assert.That(entries.Any(path => path.Split('/').Any(part => part.Equals(".git", StringComparison.OrdinalIgnoreCase))), Is.False);
+        Assert.That(
+            entries.Any(path => path.Split('/').Any(part => part.Equals(".git", StringComparison.OrdinalIgnoreCase))),
+            Is.False
+        );
         Assert.That(entries, Does.Contain(".gitignore").And.Contain("nested/asset.txt"));
-        Assert.That(worktree ? File.Exists(git) : Directory.Exists(git), Is.True, "Export must not alter the source repository.");
+        Assert.That(
+            worktree ? File.Exists(git) : Directory.Exists(git),
+            Is.True,
+            "Export must not alter the source repository."
+        );
     }
 
     [Test]
@@ -522,8 +636,12 @@ public class ProjectPackageServiceTests
         string root = Path.GetDirectoryName(imported!.Uri!.LocalPath)!;
         Assert.Multiple(() =>
         {
-            Assert.That(Directory.GetFileSystemEntries(root, "*", SearchOption.AllDirectories)
-                .Any(path => Path.GetFileName(path).Equals(".git", StringComparison.OrdinalIgnoreCase)), Is.False);
+            Assert.That(
+                Directory
+                    .GetFileSystemEntries(root, "*", SearchOption.AllDirectories)
+                    .Any(path => Path.GetFileName(path).Equals(".git", StringComparison.OrdinalIgnoreCase)),
+                Is.False
+            );
             Assert.That(File.ReadAllText(Path.Combine(root, "assets", "keep.txt")), Is.EqualTo("shared asset"));
             Assert.That(File.Exists(Path.Combine(root, ".gitignore")), Is.True);
             Assert.That(File.Exists(Path.Combine(root, ".gitattributes")), Is.True);
@@ -553,14 +671,21 @@ public class ProjectPackageServiceTests
         using var arrived = new CountdownEvent(2);
         using var releaseFirst = new ManualResetEventSlim();
         using var releaseSecond = new ManualResetEventSlim();
-        InlineProgress Gate(ManualResetEventSlim release) => new(value =>
-        {
-            if (value.Progress != 0.3) return;
-            arrived.Signal();
-            if (!release.Wait(TimeSpan.FromSeconds(20))) throw new TimeoutException();
-        });
-        Task<Project?> firstTask = Task.Run(() => ProjectPackageService.Current.ImportAsync(package, _importDir, Gate(releaseFirst)));
-        Task<Project?> secondTask = Task.Run(() => ProjectPackageService.Current.ImportAsync(secondPackage, _importDir, Gate(releaseSecond)));
+        InlineProgress Gate(ManualResetEventSlim release) =>
+            new(value =>
+            {
+                if (value.Progress != 0.3)
+                    return;
+                arrived.Signal();
+                if (!release.Wait(TimeSpan.FromSeconds(20)))
+                    throw new TimeoutException();
+            });
+        Task<Project?> firstTask = Task.Run(() =>
+            ProjectPackageService.Current.ImportAsync(package, _importDir, Gate(releaseFirst))
+        );
+        Task<Project?> secondTask = Task.Run(() =>
+            ProjectPackageService.Current.ImportAsync(secondPackage, _importDir, Gate(releaseSecond))
+        );
         try
         {
             Assert.That(arrived.Wait(TimeSpan.FromSeconds(10)), Is.True);
@@ -576,7 +701,10 @@ public class ProjectPackageServiceTests
             Assert.Multiple(() =>
             {
                 Assert.That(File.Exists(firstFile), Is.True);
-                Assert.That(File.ReadAllText(Path.Combine(Path.GetDirectoryName(firstFile)!, "keep.txt")), Is.EqualTo("edits after first import"));
+                Assert.That(
+                    File.ReadAllText(Path.Combine(Path.GetDirectoryName(firstFile)!, "keep.txt")),
+                    Is.EqualTo("edits after first import")
+                );
                 Assert.That(second is null, Is.EqualTo(secondFails));
                 if (!secondFails)
                 {
@@ -622,11 +750,13 @@ public class ProjectPackageServiceTests
         using var cancellation = new CancellationTokenSource();
         var progress = new InlineProgress(value =>
         {
-            if (value.Progress == 0.8) cancellation.Cancel();
+            if (value.Progress == 0.8)
+                cancellation.Cancel();
         });
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await ProjectPackageService.Current.ImportAsync(package, _importDir, progress, cancellation.Token));
+            await ProjectPackageService.Current.ImportAsync(package, _importDir, progress, cancellation.Token)
+        );
         Assert.That(File.ReadAllText(Path.Combine(existing, "keep.txt")), Is.EqualTo("existing data"));
         Assert.That(Directory.GetDirectories(_importDir), Is.EqualTo(new[] { existing }));
     }
@@ -646,7 +776,12 @@ public class ProjectPackageServiceTests
         const UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         File.SetUnixFileMode(package, mode);
 
-        ExportResult result = await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), package);
+        ExportResult result = await ProjectPackageService.Current.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            package
+        );
 
         Assert.That(result.Success, Is.True);
         Assert.That(File.GetUnixFileMode(package), Is.EqualTo(mode));
@@ -677,7 +812,8 @@ public class ProjectPackageServiceTests
         {
             if (value.Progress == 0.2 && !OperatingSystem.IsWindows())
             {
-                staging = Directory.EnumerateDirectories(Path.GetTempPath(), "beutl_export_*")
+                staging = Directory
+                    .EnumerateDirectories(Path.GetTempPath(), "beutl_export_*")
                     .Single(directory => File.Exists(Path.Combine(directory, Path.GetFileName(_projectDir), fileName)));
                 stagingMode = File.GetUnixFileMode(staging);
                 copiedContents = File.ReadAllText(Path.Combine(staging, Path.GetFileName(_projectDir), fileName));
@@ -691,12 +827,26 @@ public class ProjectPackageServiceTests
         if (cancel)
         {
             await Assert.CatchAsync<OperationCanceledException>(async () =>
-                await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), output, progress, cancellation.Token));
+                await ProjectPackageService.Current.ExportAsync(
+                    project,
+                    TestFonts.Manager,
+                    new Beutl.Media.Decoding.DecoderRegistry(new()),
+                    output,
+                    progress,
+                    cancellation.Token
+                )
+            );
             Assert.That(File.ReadAllText(output), Is.EqualTo("previous package"));
         }
         else
         {
-            ExportResult result = await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), output, progress);
+            ExportResult result = await ProjectPackageService.Current.ExportAsync(
+                project,
+                TestFonts.Manager,
+                new Beutl.Media.Decoding.DecoderRegistry(new()),
+                output,
+                progress
+            );
             Assert.That(result.Success, Is.True);
         }
 
@@ -704,7 +854,10 @@ public class ProjectPackageServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(staging, Is.Not.Null);
-            Assert.That(stagingMode, Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute));
+            Assert.That(
+                stagingMode,
+                Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute)
+            );
             Assert.That(copiedContents, Is.EqualTo("private client data"));
             Assert.That(Directory.Exists(staging), Is.False);
             Assert.That(finalSourceMode, Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
@@ -720,12 +873,27 @@ public class ProjectPackageServiceTests
         File.WriteAllText(source, "private data from an earlier export");
         string output = Path.Combine(_projectDir, relativeOutput);
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-        Assert.That((await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), output)).Success, Is.True);
+        Assert.That(
+            (
+                await ProjectPackageService.Current.ExportAsync(
+                    project,
+                    TestFonts.Manager,
+                    new Beutl.Media.Decoding.DecoderRegistry(new()),
+                    output
+                )
+            ).Success,
+            Is.True
+        );
         using (var previous = ZipFile.OpenRead(output))
             Assert.That(previous.GetEntry("removed-private.txt"), Is.Not.Null);
         File.Delete(source);
 
-        ExportResult result = await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), output);
+        ExportResult result = await ProjectPackageService.Current.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            output
+        );
 
         Assert.That(result.Success, Is.True);
         Assert.That(result.FailedResources, Is.Empty);
@@ -747,7 +915,12 @@ public class ProjectPackageServiceTests
         string alias = Path.Combine(_exportDir, "alias");
         SymbolicLinks.CreateOrIgnore(alias, _projectDir, directory: true);
 
-        ExportResult result = await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), Path.Combine(alias, "shared.beutl"));
+        ExportResult result = await ProjectPackageService.Current.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            Path.Combine(alias, "shared.beutl")
+        );
 
         Assert.That(result.Success, Is.True);
         using var archive = ZipFile.OpenRead(output);
@@ -771,7 +944,12 @@ public class ProjectPackageServiceTests
         File.WriteAllText(output, "previous complete package");
         var service = new ProjectPackageService(new FailedSceneRelocationService());
 
-        ExportResult result = await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), output);
+        ExportResult result = await service.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            output
+        );
 
         Assert.That(result.Success, Is.False);
         Assert.That(result.FailedResources, Is.Not.Empty);
@@ -783,8 +961,11 @@ public class ProjectPackageServiceTests
     private sealed class FailedSceneRelocationService : ResourceRelocationService
     {
         public override Task<RelocationResult> RelocateFileSourcesAsync(
-            IEnumerable<(Guid Object, string PropertyName, Uri OriginalUri)> sources, Project stagingProject,
-            string projectDirectory, CancellationToken cancellationToken = default)
+            IEnumerable<(Guid Object, string PropertyName, Uri OriginalUri)> sources,
+            Project stagingProject,
+            string projectDirectory,
+            CancellationToken cancellationToken = default
+        )
         {
             Scene scene = stagingProject.Items.OfType<Scene>().Single(item => item.Name.Value == "External");
             Element element = scene.Children.Single();
@@ -816,7 +997,12 @@ public class ProjectPackageServiceTests
         project = CoreSerializer.RestoreFromUri<Project>(project.Uri!);
         string package = Path.Combine(_exportDir, "assets.beutlpkg");
 
-        ExportResult result = await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), package);
+        ExportResult result = await ProjectPackageService.Current.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            package
+        );
         Assert.That(result.Success, Is.True);
         Assert.That(result.FailedResources, Is.Empty);
         File.Delete(asset);
@@ -824,8 +1010,13 @@ public class ProjectPackageServiceTests
         Project? imported = await ProjectPackageService.Current.ImportAsync(package, _importDir);
 
         Assert.That(imported, Is.Not.Null);
-        ImageSource importedSource = imported!.Items.OfType<Scene>().Single().Children.Single()
-            .Objects.OfType<SourceImage>().Single().Source.Value!;
+        ImageSource importedSource = imported!
+            .Items.OfType<Scene>()
+            .Single()
+            .Children.Single()
+            .Objects.OfType<SourceImage>()
+            .Single()
+            .Source.Value!;
         string importedRoot = Path.GetDirectoryName(imported.Uri!.LocalPath)!;
         Assert.That(importedSource.Uri.LocalPath, Does.StartWith(importedRoot + Path.DirectorySeparatorChar));
         Assert.That(File.ReadAllBytes(importedSource.Uri.LocalPath), Is.EqualTo(imageBytes));
@@ -835,7 +1026,9 @@ public class ProjectPackageServiceTests
 
     [Test]
     public async Task Exported_fingerprints_follow_packaged_media_and_match_it_after_a_rename(
-        [Values] bool external, [Values] bool externalScene)
+        [Values] bool external,
+        [Values] bool externalScene
+    )
     {
         Project project = CreateAndSaveTestProjectWithItems();
         Scene scene = project.Items.OfType<Scene>().Single();
@@ -848,7 +1041,10 @@ public class ProjectPackageServiceTests
         Directory.CreateDirectory(mediaDirectory);
         string original = Path.Combine(mediaDirectory, "original.png");
         ImageSource source = TestImages.WriteImage(original);
-        var element = new Element { Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "media.belm")) };
+        var element = new Element
+        {
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "media.belm")),
+        };
         element.Objects.Add(new SourceImage { Source = { Value = source } });
         scene.Children.Add(element);
         var media = new MissingMediaService(TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()));
@@ -858,13 +1054,20 @@ public class ProjectPackageServiceTests
         string fingerprintFile = MediaFingerprintFile.GetPath(scene.Uri!.LocalPath);
         byte[] originalFingerprints = File.ReadAllBytes(fingerprintFile);
         string package = Path.Combine(_exportDir, "fingerprints.zip");
-        ExportResult result = await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), package);
+        ExportResult result = await ProjectPackageService.Current.ExportAsync(
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            package
+        );
         Assert.That(result.Success, Is.True);
         Assert.That(result.FailedResources, Is.Empty);
         // The export saves its copy of the scene with the packaged media's fingerprints, into the copy's folder.
         Assert.That(File.ReadAllBytes(fingerprintFile), Is.EqualTo(originalFingerprints));
         ZipFile.ExtractToDirectory(package, _importDir);
-        var packaged = CoreSerializer.RestoreFromUri<Project>(new Uri(Path.Combine(_importDir, Path.GetFileName(project.Uri!.LocalPath))));
+        var packaged = CoreSerializer.RestoreFromUri<Project>(
+            new Uri(Path.Combine(_importDir, Path.GetFileName(project.Uri!.LocalPath)))
+        );
         Scene packagedScene = packaged.Items.OfType<Scene>().Single();
         var packagedSource = packagedScene.Children.Single().Objects.OfType<SourceImage>().Single().Source.Value!;
         Assert.That(packagedScene.MediaFingerprints, Has.Count.EqualTo(1));
@@ -874,7 +1077,11 @@ public class ProjectPackageServiceTests
         File.Move(packagedSource.Uri.LocalPath, renamed);
         var missing = media.FindMissing(packagedScene).Single();
         Assert.That((await media.FindMatchesAsync([missing], _importDir))[missing].Single(), Is.EqualTo(renamed));
-        Assert.That(scene.MediaFingerprints[new Uri(original).AbsoluteUri].Sha256, Is.EqualTo(expectedHash), "Export must leave the original graph intact.");
+        Assert.That(
+            scene.MediaFingerprints[new Uri(original).AbsoluteUri].Sha256,
+            Is.EqualTo(expectedHash),
+            "Export must leave the original graph intact."
+        );
     }
 
     private sealed class InlineProgress(Action<(string Message, double Progress)> report)
@@ -899,20 +1106,12 @@ public class ProjectPackageServiceTests
         var model = new Model3D { Source = { Value = modelSource } };
         var scene3D = new Scene3D();
         scene3D.Objects.Add(model);
-        var folders = new SharedMediaFolders(
-            [new("footage", footage)], Path.Combine(_testDir, "default"));
+        var folders = new SharedMediaFolders([new("footage", footage)], Path.Combine(_testDir, "default"));
         string projectPath = Path.Combine(_projectDir, "shared.bep");
         string scenePath = Path.Combine(_projectDir, "shared.scene");
         string elementPath = Path.Combine(_projectDir, "shared.belm");
-        var project = new Project
-        {
-            Uri = UriHelper.CreateFromPath(projectPath),
-            SharedMediaFolders = folders,
-        };
-        var scene = new Scene(64, 64, "Shared")
-        {
-            Uri = UriHelper.CreateFromPath(scenePath),
-        };
+        var project = new Project { Uri = UriHelper.CreateFromPath(projectPath), SharedMediaFolders = folders };
+        var scene = new Scene(64, 64, "Shared") { Uri = UriHelper.CreateFromPath(scenePath) };
         var element = new Element { Uri = UriHelper.CreateFromPath(elementPath) };
         element.Objects.Add(new SourceImage { Source = { Value = source } });
         var modelElement = new Element { Uri = UriHelper.CreateFromPath(Path.Combine(_projectDir, "model.belm")) };
@@ -929,14 +1128,22 @@ public class ProjectPackageServiceTests
         string package = Path.Combine(_exportDir, "shared.beutlpkg");
 
         ExportResult result = await ProjectPackageService.Current.ExportAsync(
-            restored, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), package);
+            restored,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            package
+        );
 
-        Assert.That(result.Success, Is.True, result.FailedResources.Count == 0 ? null : string.Join(", ", result.FailedResources));
+        Assert.That(
+            result.Success,
+            Is.True,
+            result.FailedResources.Count == 0 ? null : string.Join(", ", result.FailedResources)
+        );
         using ZipArchive archive = ZipFile.OpenRead(package);
         ZipArchiveEntry mediaEntry = archive.Entries.Single(entry => entry.Name == "logo.png");
         ZipArchiveEntry modelEntry = archive.Entries.Single(entry => entry.Name == "model.obj");
-        bool hasSharedReference = archive.Entries
-            .Where(entry => Path.GetExtension(entry.Name) is ".bep" or ".scene" or ".belm" or ".json")
+        bool hasSharedReference = archive
+            .Entries.Where(entry => Path.GetExtension(entry.Name) is ".bep" or ".scene" or ".belm" or ".json")
             .Any(entry => ReadEntryText(entry).Contains("beutl-media:", StringComparison.Ordinal));
         Assert.Multiple(() =>
         {
@@ -968,7 +1175,10 @@ public class ProjectPackageServiceTests
         Project project = CreateAndSaveTestProjectWithItems();
         string beutl = Path.Combine(_projectDir, EditorConstants.BeutlFolder);
         Directory.CreateDirectory(Path.Combine(beutl, EditorConstants.ThumbnailFolder));
-        File.WriteAllBytes(Path.Combine(beutl, EditorConstants.ThumbnailFolder, "test_with_items.bep.png"), [0x89, 0x50, 0x4E, 0x47]);
+        File.WriteAllBytes(
+            Path.Combine(beutl, EditorConstants.ThumbnailFolder, "test_with_items.bep.png"),
+            [0x89, 0x50, 0x4E, 0x47]
+        );
         Directory.CreateDirectory(Path.Combine(beutl, EditorConstants.ViewStateFolder));
         // A tool's own state, such as a folder or an address, is this machine's and stays out of the package.
         File.WriteAllText(
@@ -978,27 +1188,43 @@ public class ProjectPackageServiceTests
               {"$type": "tool_dock", "tools": [
                 {"$type": "tool", "id": "Browser", "extension": {"$type": "[Beutl]Beutl:Tool"}, "RootPath": "/Users/me/private", "Url": "https://intranet.example/"},
                 {"$type": "player"}]}]}}
-            """);
+            """
+        );
         // The project's own view state, and anything else under .beutl, stays on this machine.
         File.WriteAllText(Path.Combine(beutl, EditorConstants.ViewStateFolder, "test_with_items.bep.config"), "{}");
         File.WriteAllText(Path.Combine(beutl, "state.json"), "{}");
         string outputPath = Path.Combine(_exportDir, "template.beutl");
 
         ExportResult result = await ProjectPackageService.Current.ExportAsync(
-            project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), outputPath);
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            outputPath
+        );
 
         Assert.That(result.Success, Is.True);
         using ZipArchive archive = ZipFile.OpenRead(outputPath);
         Assert.That(
-            archive.Entries.Select(entry => entry.FullName).Where(name => name.StartsWith(".beutl/", StringComparison.Ordinal)),
-            Is.EquivalentTo(new[] { ".beutl/thumbnails/test_with_items.bep.png", ".beutl/view-state/test_scene.config" }));
+            archive
+                .Entries.Select(entry => entry.FullName)
+                .Where(name => name.StartsWith(".beutl/", StringComparison.Ordinal)),
+            Is.EquivalentTo(
+                new[] { ".beutl/thumbnails/test_with_items.bep.png", ".beutl/view-state/test_scene.config" }
+            )
+        );
         using var reader = new StreamReader(archive.GetEntry(".beutl/view-state/test_scene.config")!.Open());
         var layout = (JsonObject)JsonNode.Parse(reader.ReadToEnd())!;
         var tools = (JsonArray)layout["DockLayout"]!["children"]![0]!["tools"]!;
         Assert.Multiple(() =>
         {
-            Assert.That(layout.Select(property => property.Key), Is.EquivalentTo(new[] { "_dockVersion", "DockLayout" }));
-            Assert.That(((JsonObject)tools[0]!).Select(property => property.Key), Is.EquivalentTo(new[] { "$type", "id", "extension" }));
+            Assert.That(
+                layout.Select(property => property.Key),
+                Is.EquivalentTo(new[] { "_dockVersion", "DockLayout" })
+            );
+            Assert.That(
+                ((JsonObject)tools[0]!).Select(property => property.Key),
+                Is.EquivalentTo(new[] { "$type", "id", "extension" })
+            );
             Assert.That(tools[1]!.ToJsonString(), Is.EqualTo("""{"$type":"player"}"""));
         });
     }
@@ -1028,12 +1254,17 @@ public class ProjectPackageServiceTests
     public async Task CreateFromTemplateAsync_GivesEachProjectAnIdOfItsOwn()
     {
         string package = await ExportTemplateAsync();
-        Guid template = CoreSerializer.RestoreFromUri<Project>(new Uri(Path.Combine(_projectDir, "test_with_items.bep"))).Id.Value;
+        Guid template = CoreSerializer
+            .RestoreFromUri<Project>(new Uri(Path.Combine(_projectDir, "test_with_items.bep")))
+            .Id.Value;
 
         string first = await ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, "First");
         string second = await ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, "Second");
 
-        Guid[] ids = [.. new[] { first, second }.Select(file => CoreSerializer.RestoreFromUri<Project>(new Uri(file)).Id.Value)];
+        Guid[] ids =
+        [
+            .. new[] { first, second }.Select(file => CoreSerializer.RestoreFromUri<Project>(new Uri(file)).Id.Value),
+        ];
         Assert.That(ids, Is.Unique);
         Assert.That(ids, Has.None.EqualTo(template).And.None.EqualTo(Guid.Empty));
     }
@@ -1046,7 +1277,8 @@ public class ProjectPackageServiceTests
         string package = await ExportTemplateAsync();
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, name));
+            ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, name)
+        );
 
         Assert.That(Directory.Exists(_importDir) ? Directory.GetFileSystemEntries(_importDir) : [], Is.Empty);
     }
@@ -1060,7 +1292,8 @@ public class ProjectPackageServiceTests
         File.WriteAllText(Path.Combine(folder, "keep.txt"), "kept");
 
         await Assert.ThrowsAsync<IOException>(() =>
-            ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, "Copy"));
+            ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, "Copy")
+        );
 
         Assert.Multiple(() =>
         {
@@ -1077,7 +1310,11 @@ public class ProjectPackageServiceTests
         File.WriteAllBytes(Path.Combine(thumbnails, "test_with_items.bep.png"), [0x89, 0x50, 0x4E, 0x47]);
         string package = Path.Combine(_exportDir, "template.beutl");
         ExportResult result = await ProjectPackageService.Current.ExportAsync(
-            project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), package);
+            project,
+            TestFonts.Manager,
+            new Beutl.Media.Decoding.DecoderRegistry(new()),
+            package
+        );
         Assert.That(result.Success, Is.True);
         return package;
     }
@@ -1097,23 +1334,22 @@ public class ProjectPackageServiceTests
         return CoreSerializer.RestoreFromUri<Project>(projectUri);
     }
 
-    private sealed class StubRelocationService(
-        RelocationResult fileResult,
-        RelocationResult fontResult) : ResourceRelocationService
+    private sealed class StubRelocationService(RelocationResult fileResult, RelocationResult fontResult)
+        : ResourceRelocationService
     {
         public override Task<RelocationResult> RelocateFileSourcesAsync(
             IEnumerable<(Guid Object, string PropertyName, Uri OriginalUri)> sources,
             Project stagingProject,
             string projectDirectory,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult(fileResult);
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(fileResult);
 
         public override Task<RelocationResult> RelocateFontsAsync(
             FontManager fonts,
             IEnumerable<FontFamily> fontFamilies,
             string projectDirectory,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult(fontResult);
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(fontResult);
     }
 
     private Project CreateAndSaveTestProjectWithItems()

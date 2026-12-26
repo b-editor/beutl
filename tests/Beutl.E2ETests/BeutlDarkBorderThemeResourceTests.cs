@@ -14,8 +14,9 @@ namespace Beutl.E2ETests;
 [TestFixture]
 public class BeutlDarkBorderThemeResourceTests
 {
-    private static readonly Uri s_graphEditorResourceUri =
-        new("avares://Beutl.Editor.Components/GraphEditorTab/Resources/GraphEditorResources.axaml");
+    private static readonly Uri s_graphEditorResourceUri = new(
+        "avares://Beutl.Editor.Components/GraphEditorTab/Resources/GraphEditorResources.axaml"
+    );
 
     [AvaloniaTest]
     public void ResourceDictionary_MergesStandalone_AndOverridesTheDarkPalette()
@@ -29,13 +30,19 @@ public class BeutlDarkBorderThemeResourceTests
             merged.Add(resources);
 
             bool found = Application.Current.TryGetResource(
-                "TextFillColorPrimary", ThemeVariant.Dark, out object? value);
+                "TextFillColorPrimary",
+                ThemeVariant.Dark,
+                out object? value
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(found, Is.True, "the merged dictionary must supply the palette keys");
-                Assert.That(value, Is.EqualTo(Color.FromRgb(0xEA, 0xEB, 0xED)),
-                    "the design value, not FluentAvalonia's stock dark");
+                Assert.That(
+                    value,
+                    Is.EqualTo(Color.FromRgb(0xEA, 0xEB, 0xED)),
+                    "the design value, not FluentAvalonia's stock dark"
+                );
             });
         }
         finally
@@ -66,15 +73,18 @@ public class BeutlDarkBorderThemeResourceTests
         try
         {
             merged.Add(graphEditorResources);
-            object[] dangling = resources.Keys
-                .Where(key => !Application.Current.TryGetResource(key, ThemeVariant.Dark, out _))
+            object[] dangling = resources
+                .Keys.Where(key => !Application.Current.TryGetResource(key, ThemeVariant.Dark, out _))
                 .ToArray();
 
             Assert.Multiple(() =>
             {
                 Assert.That(resources.Keys, Is.Not.Empty, "precondition: the theme defines keys");
-                Assert.That(dangling, Is.Empty,
-                    "the border theme must override an existing key, never introduce a dangling one");
+                Assert.That(
+                    dangling,
+                    Is.Empty,
+                    "the border theme must override an existing key, never introduce a dangling one"
+                );
             });
         }
         finally

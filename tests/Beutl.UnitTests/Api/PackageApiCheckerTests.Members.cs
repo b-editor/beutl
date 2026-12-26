@@ -92,17 +92,30 @@ public sealed partial class PackageApiCheckerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(PackageApiChecker.Check([pluginForV1], Host(v1)), Is.Empty);
-            Assert.That(PackageApiChecker.Check([plugin], Host(Compile("v2", "HostLib", "2.0.0.0", MembersV2))), Is.Empty);
+            Assert.That(
+                PackageApiChecker.Check([plugin], Host(Compile("v2", "HostLib", "2.0.0.0", MembersV2))),
+                Is.Empty
+            );
         }
     }
 
     [Test]
     public void Reports_each_removed_or_changed_member_that_a_package_built_for_an_older_host_uses()
     {
-        string plugin = Compile("plugin", "Plugin", "1.0.0.0", PluginUsingEveryMember, Compile("v1", "HostLib", "1.0.0.0", MembersV1));
+        string plugin = Compile(
+            "plugin",
+            "Plugin",
+            "1.0.0.0",
+            PluginUsingEveryMember,
+            Compile("v1", "HostLib", "1.0.0.0", MembersV1)
+        );
         string v2 = Compile("v2", "HostLib", "2.0.0.0", MembersV2);
         string v2GrantingPlugin = Compile(
-            "v2-friend", "HostLib", "2.0.0.0", "[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(\"Plugin\")]\n" + MembersV2);
+            "v2-friend",
+            "HostLib",
+            "2.0.0.0",
+            "[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(\"Plugin\")]\n" + MembersV2
+        );
         PackageApiProblem[] changed =
         [
             new(PackageApiProblemKind.MissingMethod, "HostLib", "HostLib.Widget.Measure(int)"),
@@ -115,7 +128,10 @@ public sealed partial class PackageApiCheckerTests
         {
             Assert.That(
                 PackageApiChecker.Check([plugin], Host(v2)),
-                Is.EqualTo(changed.Prepend(new(PackageApiProblemKind.MissingMethod, "HostLib", "HostLib.Widget.Hidden()"))));
+                Is.EqualTo(
+                    changed.Prepend(new(PackageApiProblemKind.MissingMethod, "HostLib", "HostLib.Widget.Hidden()"))
+                )
+            );
             Assert.That(PackageApiChecker.Check([plugin], Host(v2GrantingPlugin)), Is.EqualTo(changed));
         }
     }
@@ -123,7 +139,11 @@ public sealed partial class PackageApiCheckerTests
     [Test]
     public void Reports_the_members_that_a_package_built_for_a_newer_host_uses_and_the_host_lacks()
     {
-        string plugin = Compile("plugin", "Plugin", "1.0.0.0", """
+        string plugin = Compile(
+            "plugin",
+            "Plugin",
+            "1.0.0.0",
+            """
             public static class Uses
             {
                 public static void Run()
@@ -134,45 +154,85 @@ public sealed partial class PackageApiCheckerTests
                     widget.Pulled();
                 }
             }
-            """, Compile("v2", "HostLib", "2.0.0.0", MembersV2));
+            """,
+            Compile("v2", "HostLib", "2.0.0.0", MembersV2)
+        );
 
-        Assert.That(PackageApiChecker.Check([plugin], Host(Compile("v1", "HostLib", "1.0.0.0", MembersV1))), Is.EqualTo(new PackageApiProblem[]
-        {
-            new(PackageApiProblemKind.MissingType, "HostLib", "HostLib.WidgetBase"),
-            new(PackageApiProblemKind.MissingMethod, "HostLib", "HostLib.Widget.Resize(int, int)"),
-        }));
+        Assert.That(
+            PackageApiChecker.Check([plugin], Host(Compile("v1", "HostLib", "1.0.0.0", MembersV1))),
+            Is.EqualTo(
+                new PackageApiProblem[]
+                {
+                    new(PackageApiProblemKind.MissingType, "HostLib", "HostLib.WidgetBase"),
+                    new(PackageApiProblemKind.MissingMethod, "HostLib", "HostLib.Widget.Resize(int, int)"),
+                }
+            )
+        );
     }
 
     [Test]
     public void Reports_a_constructor_that_a_type_dropped_even_when_its_base_type_still_has_one()
     {
-        string v1 = Compile("v1", "HostLib", "1.0.0.0", """
+        string v1 = Compile(
+            "v1",
+            "HostLib",
+            "1.0.0.0",
+            """
             namespace HostLib;
             public class Base { public Base(int size) { } }
             public class Derived : Base { public Derived(int size) : base(size) { } }
-            """);
-        string v2 = Compile("v2", "HostLib", "2.0.0.0", """
+            """
+        );
+        string v2 = Compile(
+            "v2",
+            "HostLib",
+            "2.0.0.0",
+            """
             namespace HostLib;
             public class Base { public Base(int size) { } }
             public class Derived : Base { public Derived() : base(0) { } }
-            """);
-        string plugin = Compile("plugin", "Plugin", "1.0.0.0", "public class Uses { public object Make() => new HostLib.Derived(1); }", v1);
+            """
+        );
+        string plugin = Compile(
+            "plugin",
+            "Plugin",
+            "1.0.0.0",
+            "public class Uses { public object Make() => new HostLib.Derived(1); }",
+            v1
+        );
 
         Assert.That(
             PackageApiChecker.Check([plugin], Host(v2)),
-            Is.EqualTo(new PackageApiProblem[] { new(PackageApiProblemKind.MissingMethod, "HostLib", "HostLib.Derived..ctor(int)") }));
+            Is.EqualTo(
+                new PackageApiProblem[]
+                {
+                    new(PackageApiProblemKind.MissingMethod, "HostLib", "HostLib.Derived..ctor(int)"),
+                }
+            )
+        );
     }
 
     // Like a package compiled against netstandard and a host compiled against System.Runtime, neither in the host map.
     [Test]
     public void Matches_a_type_outside_the_host_by_name_whichever_assembly_each_side_names()
     {
-        const string Clock = "namespace HostLib; public static class Clock { public static void Take(Interop.Stamp stamp) { } }";
+        const string Clock =
+            "namespace HostLib; public static class Clock { public static void Take(Interop.Stamp stamp) { } }";
         string stampV1 = Compile("netstandard", "netstandard", "1.0.0.0", "namespace Interop; public struct Stamp { }");
         string stampV2 = Compile("runtime", "System.Runtime", "1.0.0.0", "namespace Interop; public struct Stamp { }");
         string v1 = Compile("v1", "HostLib", "1.0.0.0", Clock, stampV1);
-        string plugin = Compile("plugin", "Plugin", "1.0.0.0", "public static class Uses { public static void Run() => HostLib.Clock.Take(default); }", v1, stampV1);
+        string plugin = Compile(
+            "plugin",
+            "Plugin",
+            "1.0.0.0",
+            "public static class Uses { public static void Run() => HostLib.Clock.Take(default); }",
+            v1,
+            stampV1
+        );
 
-        Assert.That(PackageApiChecker.Check([plugin], Host(Compile("v2", "HostLib", "2.0.0.0", Clock, stampV2))), Is.Empty);
+        Assert.That(
+            PackageApiChecker.Check([plugin], Host(Compile("v2", "HostLib", "2.0.0.0", Clock, stampV2))),
+            Is.Empty
+        );
     }
 }

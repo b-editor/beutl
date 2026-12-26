@@ -11,11 +11,9 @@ internal sealed partial class AnimationSamplerTestRoot : EngineObject, IHierarch
     public event EventHandler<IHierarchical>? DescendantAttached;
     public event EventHandler<IHierarchical>? DescendantDetached;
 
-    public void OnDescendantAttached(IHierarchical descendant)
-        => DescendantAttached?.Invoke(this, descendant);
+    public void OnDescendantAttached(IHierarchical descendant) => DescendantAttached?.Invoke(this, descendant);
 
-    public void OnDescendantDetached(IHierarchical descendant)
-        => DescendantDetached?.Invoke(this, descendant);
+    public void OnDescendantDetached(IHierarchical descendant) => DescendantDetached?.Invoke(this, descendant);
 }
 
 [TestFixture]
@@ -30,13 +28,20 @@ public class AnimationSamplerTests
     }
 
     private static (IExpressionProperty<float> Property, EngineObject Owner) AttachedAnimatedFloat(
-        float from, float to, double durationSeconds, TimeRange ownerTimeRange, bool useGlobalClock)
+        float from,
+        float to,
+        double durationSeconds,
+        TimeRange ownerTimeRange,
+        bool useGlobalClock
+    )
     {
         var owner = new AnimationSamplerTestRoot { TimeRange = { Value = ownerTimeRange } };
 
         var property = Property.CreateAnimatable(from);
         property.SetAttributes("Value", []);
-        property.SetKeyFrameAnimation(TestAnimations.Linear(from, to, MediaTime.FromSeconds(durationSeconds), useGlobalClock));
+        property.SetKeyFrameAnimation(
+            TestAnimations.Linear(from, to, MediaTime.FromSeconds(durationSeconds), useGlobalClock)
+        );
         property.SetOwnerObject(owner);
         return (property, owner);
     }
@@ -96,7 +101,12 @@ public class AnimationSamplerTests
         var property = AnimatedFloat(0f, 100f, 1.0);
 
         Span<float> buffer = stackalloc float[1];
-        sampler.SampleBuffer(property, new TimeRange(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(0.5)), 4, buffer);
+        sampler.SampleBuffer(
+            property,
+            new TimeRange(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(0.5)),
+            4,
+            buffer
+        );
 
         Assert.That(buffer[0], Is.EqualTo(50f).Within(1f));
     }
@@ -107,8 +117,14 @@ public class AnimationSamplerTests
         var sampler = new AnimationSampler();
         var property = AnimatedFloat(0f, 10f, 1.0);
 
-        Assert.DoesNotThrow(() => sampler.SampleBuffer(
-            property, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), 4, Span<float>.Empty));
+        Assert.DoesNotThrow(() =>
+            sampler.SampleBuffer(
+                property,
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
+                4,
+                Span<float>.Empty
+            )
+        );
     }
 
     // 音声グラフでは ClipNode が要素ローカル時刻に変換した context を下流に流すため、
@@ -122,15 +138,12 @@ public class AnimationSamplerTests
             to: 100f,
             durationSeconds: 1.0,
             ownerTimeRange: new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1)),
-            useGlobalClock: false);
+            useGlobalClock: false
+        );
 
         Span<float> buffer = stackalloc float[10];
         // production と同じく ClipNode 通過後のローカル range (0..1s) を渡す。
-        sampler.SampleBuffer(
-            property,
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
-            10,
-            buffer);
+        sampler.SampleBuffer(property, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), 10, buffer);
 
         // UseGlobalClock=false かつローカル時刻のキーフレーム (0s=0, 1s=100) なので 0..90 に補間されるべき。
         Assert.That(buffer[0], Is.EqualTo(0f).Within(1e-3));
@@ -152,7 +165,8 @@ public class AnimationSamplerTests
             to: 100f,
             durationSeconds: 6.0,
             ownerTimeRange: new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1)),
-            useGlobalClock: useGlobalClock);
+            useGlobalClock: useGlobalClock
+        );
 
         Span<float> buffer = stackalloc float[10];
         sampler.SampleBuffer(property, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), 10, buffer);
@@ -173,17 +187,14 @@ public class AnimationSamplerTests
             to: 100f,
             durationSeconds: 1.0,
             ownerTimeRange: new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1)),
-            useGlobalClock: true);
+            useGlobalClock: true
+        );
 
         Span<float> buffer = stackalloc float[10];
         // production と同じくローカル range (0..1s) を渡す。owner が 5s に置かれているため、
         // グローバル時刻換算では 5s..6s に相当する。キーフレームは 0s/1s に存在するので
         // 最後の値 (100) で保持されることを期待する。
-        sampler.SampleBuffer(
-            property,
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
-            10,
-            buffer);
+        sampler.SampleBuffer(property, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), 10, buffer);
 
         for (int i = 0; i < buffer.Length; i++)
         {

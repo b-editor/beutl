@@ -36,7 +36,8 @@ public sealed class ExecutionIslandOrderTests
             Assert.That(
                 overlapBlue,
                 Is.GreaterThan(overlapRed),
-                "the overlap must carry the island that published second, not the one that published first");
+                "the overlap must carry the island that published second, not the one that published first"
+            );
             Assert.That(rightBlue, Is.GreaterThan(rightRed), "the second island alone covers the right columns");
         });
     }
@@ -46,8 +47,9 @@ public sealed class ExecutionIslandOrderTests
     [TestCase(15, 11)]
     public void TargetCaptureIsland_SamplesWhatTheEarlierSiblingIslandWrote(int x, int y)
     {
-        using Brush.Resource fill = new SolidColorBrush(new Color(128, 255, 0, 0))
-            .ToResource(CompositionContext.Default);
+        using Brush.Resource fill = new SolidColorBrush(new Color(128, 255, 0, 0)).ToResource(
+            CompositionContext.Default
+        );
         using var root = new ContainerRenderNode();
         root.AddChild(new RectangleRenderNode(s_frame, fill, null));
         root.AddChild(new ContributingTargetCaptureNode(s_frame));
@@ -75,11 +77,13 @@ public sealed class ExecutionIslandOrderTests
             Assert.That(
                 ImageMetrics.AlphaAt(raster.Bitmap!, 2, 6),
                 Is.EqualTo(1f).Within(0.03f),
-                "the unblended half stays opaque");
+                "the unblended half stays opaque"
+            );
             Assert.That(
                 ImageMetrics.AlphaAt(raster.Bitmap!, 12, 6),
                 Is.EqualTo(0f).Within(0.03f),
-                "the blend must erase the destination the earlier island wrote, not an empty target");
+                "the blend must erase the destination the earlier island wrote, not an empty target"
+            );
         });
     }
 
@@ -101,8 +105,11 @@ public sealed class ExecutionIslandOrderTests
             AssertReversePublicationOrder(cold.Bitmap!, "the cold plan");
             AssertReversePublicationOrder(warm.Bitmap!, "the reused plan");
             Assert.That(renderer.StructuralPlanCacheStatistics.Compilations, Is.EqualTo(1));
-            Assert.That(renderer.StructuralPlanCacheStatistics.Hits, Is.EqualTo(1),
-                "the warm frame must reuse the graph-independent plan");
+            Assert.That(
+                renderer.StructuralPlanCacheStatistics.Hits,
+                Is.EqualTo(1),
+                "the warm frame must reuse the graph-independent plan"
+            );
         });
     }
 
@@ -113,13 +120,17 @@ public sealed class ExecutionIslandOrderTests
         return renderer.Rasterize();
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode root)
-        => new(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_frame,
-            CacheOptions = RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode root) =>
+        new(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_frame,
+                CacheOptions = RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     private static void AssertReversePublicationOrder(Bitmap bitmap, string frame)
     {
@@ -130,10 +141,16 @@ public sealed class ExecutionIslandOrderTests
         Assert.Multiple(() =>
         {
             Assert.That(leftRed, Is.GreaterThan(leftBlue), $"{frame}: only red covers the left columns");
-            Assert.That(overlapRed, Is.EqualTo(1f).Within(0.03f),
-                $"{frame}: red was authored first but published last, so it must own the overlap");
-            Assert.That(overlapBlue, Is.EqualTo(0f).Within(0.03f),
-                $"{frame}: the earlier blue publication must be covered in the overlap");
+            Assert.That(
+                overlapRed,
+                Is.EqualTo(1f).Within(0.03f),
+                $"{frame}: red was authored first but published last, so it must own the overlap"
+            );
+            Assert.That(
+                overlapBlue,
+                Is.EqualTo(0f).Within(0.03f),
+                $"{frame}: the earlier blue publication must be covered in the overlap"
+            );
             Assert.That(rightBlue, Is.GreaterThan(rightRed), $"{frame}: only blue covers the right columns");
         });
     }
@@ -149,7 +166,8 @@ public sealed class ExecutionIslandOrderTests
                 pen: null,
                 outputBounds: rect,
                 hitTest: RenderHitTestContract.OutputBounds,
-                scale: RenderScaleContract.Vector);
+                scale: RenderScaleContract.Vector
+            );
             context.Publish(context.Blend(source, blendMode));
         }
     }
@@ -168,11 +186,14 @@ internal sealed class ContributingTargetCaptureNode(Rect bounds) : RenderNode
 {
     public override void Process(RenderNodeContext context)
     {
-        RenderFragmentHandle capture = context.TargetCapture(TargetCaptureDescription.Create(
-            TargetRegion.Region(bounds),
-            bounds,
-            RenderHitTestContract.OutputBounds,
-            TargetCaptureScaleContract.MaterializeAtWorkingScale));
+        RenderFragmentHandle capture = context.TargetCapture(
+            TargetCaptureDescription.Create(
+                TargetRegion.Region(bounds),
+                bounds,
+                RenderHitTestContract.OutputBounds,
+                TargetCaptureScaleContract.MaterializeAtWorkingScale
+            )
+        );
         context.Publish(context.ContributeValues(capture));
     }
 }

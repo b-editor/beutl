@@ -28,9 +28,9 @@ internal sealed record MovementKind(Func<string> Name, Easing Easing)
     ];
 
     // Whether easing moves this way. The one a keyframe starts with is a spline that goes straight.
-    public bool Matches(Easing? easing)
-        => easing?.GetType() == Easing.GetType()
-           || (Easing is LinearEasing && easing is SplineEasing { X1: 0, Y1: 0, X2: 1, Y2: 1 });
+    public bool Matches(Easing? easing) =>
+        easing?.GetType() == Easing.GetType()
+        || (Easing is LinearEasing && easing is SplineEasing { X1: 0, Y1: 0, X2: 1, Y2: 1 });
 }
 
 // The stretch of an animation from one keyframe to the next that the playhead is in, or the nearest to it.
@@ -38,24 +38,34 @@ internal readonly record struct MovementPart(int Index, IKeyFrame Start, IKeyFra
 {
     public static MovementPart? Find(IKeyFrameAnimation? animation, MediaTime time)
     {
-        if (animation is not { KeyFrames: { Count: > 1 } keys }) return null;
+        if (animation is not { KeyFrames: { Count: > 1 } keys })
+            return null;
 
         MediaTime local = time - AnimationOperations.GetTimeOrigin(animation);
         int index = 0;
-        while (index < keys.Count - 2 && local >= keys[index + 1].KeyTime.Value) index++;
+        while (index < keys.Count - 2 && local >= keys[index + 1].KeyTime.Value)
+            index++;
         return new MovementPart(
-            index, keys[index], keys[index + 1],
-            local >= keys[0].KeyTime.Value && local <= keys[^1].KeyTime.Value);
+            index,
+            keys[index],
+            keys[index + 1],
+            local >= keys[0].KeyTime.Value && local <= keys[^1].KeyTime.Value
+        );
     }
 
     // The part of the editor's animation, now and whenever the playhead, a keyframe, an easing or a move of its object on the
     // timeline changes it.
-    public static IObservable<MovementPart?> Observe(PropertyEditorViewModel editor)
-        => ((IAnimatablePropertyAdapter)editor.PropertyAdapter).ObserveAnimation
-            .Select(animation => animation is null
-                ? Observable.Return<IKeyFrameAnimation?>(null)
-                : AnimationOperations.ObserveChanges(animation)
-                    .CombineLatest(AnimationOperations.ObserveTimeOrigin(animation), IKeyFrameAnimation? (_, _) => animation))
+    public static IObservable<MovementPart?> Observe(PropertyEditorViewModel editor) =>
+        ((IAnimatablePropertyAdapter)editor.PropertyAdapter)
+            .ObserveAnimation.Select(animation =>
+                animation is null
+                    ? Observable.Return<IKeyFrameAnimation?>(null)
+                    : AnimationOperations
+                        .ObserveChanges(animation)
+                        .CombineLatest(AnimationOperations.ObserveTimeOrigin(animation), IKeyFrameAnimation? (_, _) =>
+                            animation
+                        )
+            )
             .Switch()
             .CombineLatest(editor.CurrentTime, Find);
 }
@@ -70,6 +80,7 @@ internal sealed class MovementViewModel : IDisposable
     private readonly IEditorClock? _clock;
     private readonly IPreviewPlayer? _player;
     private MovementPart? _part;
+
     // Where the playhead was before a part was played, and how often one was started.
     private MediaTime? _playedFrom;
     private int _plays;
@@ -108,7 +119,8 @@ internal sealed class MovementViewModel : IDisposable
 
     public void SetEasing(MovementKind kind)
     {
-        if (_part is not { } part || !CanEdit.Value || kind.Matches(part.End.Easing.Value)) return;
+        if (_part is not { } part || !CanEdit.Value || kind.Matches(part.End.Easing.Value))
+            return;
 
         part.End.Easing.Value = (Easing)Activator.CreateInstance(kind.Easing.GetType())!;
         _editor.Commit(CommandNames.ChangeEasing);
@@ -122,8 +134,13 @@ internal sealed class MovementViewModel : IDisposable
     // part, whose end already belongs to the next one. It ends with the window, and begins again when asked for on the way.
     public async Task PlayAsync()
     {
-        if (_part is not { } part || _clock is null || _player is null || ToScene(part.Start) is not { } from
-            || ToScene(part.End) is not { } to)
+        if (
+            _part is not { } part
+            || _clock is null
+            || _player is null
+            || ToScene(part.Start) is not { } from
+            || ToScene(part.End) is not { } to
+        )
         {
             return;
         }
@@ -135,20 +152,23 @@ internal sealed class MovementViewModel : IDisposable
         MediaTime before = _playedFrom ??= _clock.CurrentTime.Value;
         int play = ++_plays;
         await _player.Pause();
-        if (play != _plays || _closed.Task.IsCompleted) return;
+        if (play != _plays || _closed.Task.IsCompleted)
+            return;
 
         _clock.Seek(from);
         Task<bool> playing = _player.PlayUntilAsync(to);
         // One that is over at once was refused, as by a player that cannot play.
         bool isRefused = playing.IsCompleted;
         await Task.WhenAny(playing, _closed.Task);
-        if (play != _plays) return;
+        if (play != _plays)
+            return;
 
         // After a pause on the way the playhead stays where it is.
         if (isRefused || _closed.Task.IsCompleted || await playing)
         {
             await _player.Pause();
-            if (play != _plays) return;
+            if (play != _plays)
+                return;
 
             _clock.Seek(before);
         }
@@ -177,8 +197,10 @@ internal sealed class MovementViewModel : IDisposable
             return;
         }
 
-        if (!ReferenceEquals(_part?.Start, shown.Start)) Replace(Start, shown.Start, Strings.Movement_Start);
-        if (!ReferenceEquals(_part?.End, shown.End)) Replace(End, shown.End, Strings.Movement_End);
+        if (!ReferenceEquals(_part?.Start, shown.Start))
+            Replace(Start, shown.Start, Strings.Movement_Start);
+        if (!ReferenceEquals(_part?.End, shown.End))
+            Replace(End, shown.End, Strings.Movement_End);
         _part = shown;
         Easing.Value = shown.End.Easing.Value;
         int count = animation.KeyFrames.Count - 1;
@@ -196,16 +218,24 @@ internal sealed class MovementViewModel : IDisposable
         var holder = (CoreObject)key;
         Attribute[] attributes =
         [
-            .. _editor.PropertyAdapter.GetAttributes()
-                .Where(attribute => attribute is UnitAttribute or NumberStepAttribute or RangeAttribute or DisplayFormatAttribute),
+            .. _editor
+                .PropertyAdapter.GetAttributes()
+                .Where(attribute =>
+                    attribute is UnitAttribute or NumberStepAttribute or RangeAttribute or DisplayFormatAttribute
+                ),
         ];
         IPropertyEditorContext? context = PropertyEditorResolver.CreateContext(
             PropertyAdapterFactory.CreateEngineAdapter(
-                holder.Properties.First(property => property.Name == nameof(IKeyFrame.Value)), holder, attributes),
+                holder.Properties.First(property => property.Name == nameof(IKeyFrame.Value)),
+                holder,
+                attributes
+            ),
             [PropertyEditorExtension.Instance],
             PropertyEditorSurface.Field,
-            _editor.GetService<INotificationService>());
-        if (context is PropertyEditorViewModel editor) editor.RowName = name;
+            _editor.GetService<INotificationService>()
+        );
+        if (context is PropertyEditorViewModel editor)
+            editor.RowName = name;
 
         context?.Accept(new ChildVisitor(_editor));
         place.Value = context;
@@ -214,20 +244,27 @@ internal sealed class MovementViewModel : IDisposable
 
     private void GoTo(int offset)
     {
-        if (_part is not { } part || _editor.GetAnimation() is not { } animation) return;
+        if (_part is not { } part || _editor.GetAnimation() is not { } animation)
+            return;
 
         int index = part.Index + offset;
-        if (index < 0 || index >= animation.KeyFrames.Count - 1) return;
+        if (index < 0 || index >= animation.KeyFrames.Count - 1)
+            return;
 
         // The frame in the middle of the part, unless there is none within it.
         MediaTime origin = AnimationOperations.GetTimeOrigin(animation);
         MediaTime start = origin + animation.KeyFrames[index].KeyTime.Value;
         MediaTime end = origin + animation.KeyFrames[index + 1].KeyTime.Value;
         var middle = new MediaTime((start.Flicks + end.Flicks) / 2);
-        MediaTime frame = middle.RoundToFrame(_editor.GetService<Scene>().GetFrameRate(), MidpointRounding.ToNegativeInfinity);
+        MediaTime frame = middle.RoundToFrame(
+            _editor.GetService<Scene>().GetFrameRate(),
+            MidpointRounding.ToNegativeInfinity
+        );
         _clock?.Seek(frame >= start ? frame : middle);
     }
 
-    private MediaTime? ToScene(IKeyFrame key)
-        => _editor.GetAnimation() is { } animation ? AnimationOperations.GetTimeOrigin(animation) + key.KeyTime.Value : null;
+    private MediaTime? ToScene(IKeyFrame key) =>
+        _editor.GetAnimation() is { } animation
+            ? AnimationOperations.GetTimeOrigin(animation) + key.KeyTime.Value
+            : null;
 }

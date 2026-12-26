@@ -19,8 +19,10 @@ public class MFAudioLayoutTests
     [TestCase(MFAudioCodec.Float, 8, false, true)]
     public void ChannelValidationFollowsTheCodec(MFAudioCodec codec, int channels, bool windows10, bool accepted)
     {
-        Assert.That(() => MFEncodingController.ValidateAudioChannels(codec, channels, windows10),
-            accepted ? Throws.Nothing : Throws.TypeOf<NotSupportedException>().With.Message.Contains("AAC"));
+        Assert.That(
+            () => MFEncodingController.ValidateAudioChannels(codec, channels, windows10),
+            accepted ? Throws.Nothing : Throws.TypeOf<NotSupportedException>().With.Message.Contains("AAC")
+        );
     }
 
     [TestCase(1, false)]
@@ -34,14 +36,24 @@ public class MFAudioLayoutTests
         {
             var layout = AudioChannelLayout.GetDefault(channels);
             int bits = floatingPoint ? 32 : 16;
-            using var type = MFEncodingController.CreatePcm(floatingPoint ? AudioFormatGuids.Float : AudioFormatGuids.Pcm,
-                48000, layout, bits);
+            using var type = MFEncodingController.CreatePcm(
+                floatingPoint ? AudioFormatGuids.Float : AudioFormatGuids.Pcm,
+                48000,
+                layout,
+                bits
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(type.GetUInt32(MediaTypeAttributeKeys.AudioNumChannels), Is.EqualTo(channels));
                 Assert.That(type.GetUInt32(MediaTypeAttributeKeys.AudioChannelMask), Is.EqualTo((uint)layout.Speakers));
-                Assert.That(type.GetUInt32(MediaTypeAttributeKeys.AudioBlockAlignment), Is.EqualTo(channels * bits / 8));
-                Assert.That(type.GetUInt32(MediaTypeAttributeKeys.AudioAvgBytesPerSecond), Is.EqualTo(48000 * channels * bits / 8));
+                Assert.That(
+                    type.GetUInt32(MediaTypeAttributeKeys.AudioBlockAlignment),
+                    Is.EqualTo(channels * bits / 8)
+                );
+                Assert.That(
+                    type.GetUInt32(MediaTypeAttributeKeys.AudioAvgBytesPerSecond),
+                    Is.EqualTo(48000 * channels * bits / 8)
+                );
             });
         });
     }
@@ -55,7 +67,10 @@ public class MFAudioLayoutTests
         if (codec == MFAudioCodec.AAC && !OperatingSystem.IsWindowsVersionAtLeast(10))
             Assert.Ignore("Six-channel AAC requires Windows 10 or later.");
         const int rate = 48000;
-        string path = Path.Combine(Path.GetTempPath(), $"beutl-speakers-{Guid.NewGuid():N}" + (codec == MFAudioCodec.AAC ? ".m4a" : ".wav"));
+        string path = Path.Combine(
+            Path.GetTempPath(),
+            $"beutl-speakers-{Guid.NewGuid():N}" + (codec == MFAudioCodec.AAC ? ".m4a" : ".wav")
+        );
         try
         {
             var layout = AudioChannelLayout.GetDefault(channels);
@@ -77,7 +92,13 @@ public class MFAudioLayoutTests
                 var decoded = Enumerable.Range(0, channels).Select(_ => new List<float>()).ToArray();
                 while (true)
                 {
-                    using var sample = source.ReadSample(stream, SourceReaderControlFlag.None, out _, out var flags, out _);
+                    using var sample = source.ReadSample(
+                        stream,
+                        SourceReaderControlFlag.None,
+                        out _,
+                        out var flags,
+                        out _
+                    );
                     if (sample != null)
                     {
                         using var buffer = sample.ConvertToContiguousBuffer();
@@ -89,20 +110,33 @@ public class MFAudioLayoutTests
                             for (int i = 0; i < values.Length; i++)
                                 decoded[i % channels].Add(values[i]);
                         }
-                        finally { buffer.Unlock(); }
+                        finally
+                        {
+                            buffer.Unlock();
+                        }
                     }
-                    if (flags.HasFlag(SourceReaderFlag.EndOfStream)) break;
+                    if (flags.HasFlag(SourceReaderFlag.EndOfStream))
+                        break;
                 }
                 for (int ch = 0; ch < channels; ch++)
-                    for (int tone = 0; tone < channels; tone++)
-                    {
-                        double level = SpeakerToneSampleProvider.ToneLevel(decoded[ch].ToArray().AsSpan(rate / 2, rate),
-                            SpeakerToneSampleProvider.Frequency(tone), rate);
-                        Assert.That(level, tone == ch ? Is.InRange(0.18, 0.30) : Is.LessThan(0.025),
-                            $"Speaker {ch}, tone {tone}: {level}");
-                    }
+                for (int tone = 0; tone < channels; tone++)
+                {
+                    double level = SpeakerToneSampleProvider.ToneLevel(
+                        decoded[ch].ToArray().AsSpan(rate / 2, rate),
+                        SpeakerToneSampleProvider.Frequency(tone),
+                        rate
+                    );
+                    Assert.That(
+                        level,
+                        tone == ch ? Is.InRange(0.18, 0.30) : Is.LessThan(0.025),
+                        $"Speaker {ch}, tone {tone}: {level}"
+                    );
+                }
             });
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }

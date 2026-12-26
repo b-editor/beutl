@@ -19,4 +19,5 @@ public sealed record StillFrameVisibilityAnalysis(
     double BackgroundLuma,
     int VisibilityThreshold,
     int ForegroundDeltaThreshold,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings
+);

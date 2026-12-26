@@ -16,11 +16,13 @@ public sealed class SynchronousScriptCompilerTests
         try
         {
             File.WriteAllText(Path.Combine(directory, "loaded.csx"), "await System.Threading.Tasks.Task.Delay(1);");
-            var options = ScriptOptions.Default
-                .AddReferences(typeof(Task).Assembly)
+            var options = ScriptOptions
+                .Default.AddReferences(typeof(Task).Assembly)
                 .WithSourceResolver(new SourceFileResolver([], directory));
             var script = CSharpScript.Create<object>(
-                "#load \"loaded.csx\"\nawait System.Threading.Tasks.Task.Delay(1);", options);
+                "#load \"loaded.csx\"\nawait System.Threading.Tasks.Task.Delay(1);",
+                options
+            );
             Assert.That(script.GetCompilation().SyntaxTrees.Count(), Is.EqualTo(2));
 
             var errors = SynchronousScriptCompiler.GetErrors(script);
@@ -69,11 +71,12 @@ public sealed class SynchronousScriptCompilerTests
     [Test]
     public void SynchronousValidationIncludesEmitErrors()
     {
-        var options = ScriptOptions.Default
-            .WithFilePath("script.csx")
-            .WithEmitDebugInformation(true);
+        var options = ScriptOptions.Default.WithFilePath("script.csx").WithEmitDebugInformation(true);
         var script = CSharpScript.Create<object>("21 * 2", options);
-        Assert.That(script.GetCompilation().GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error), Is.False);
+        Assert.That(
+            script.GetCompilation().GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error),
+            Is.False
+        );
 
         var errors = SynchronousScriptCompiler.GetErrors(script);
 

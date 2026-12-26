@@ -28,17 +28,23 @@ public static class TutorialHelpers
     public static bool OpenLibraryTabIfNeeded(EditorService editorService)
     {
         var editVm = GetEditViewModel(editorService);
-        if (editVm == null) return false;
+        if (editVm == null)
+            return false;
 
         // Made as the menu makes it, so its thumbnails show the preview's frame.
         IToolContext? tab = editVm.FindToolTab<LibraryTabViewModel>();
-        if (tab == null && !LibraryTabExtension.Instance.TryCreateContext(editVm, out tab)) return false;
+        if (tab == null && !LibraryTabExtension.Instance.TryCreateContext(editVm, out tab))
+            return false;
 
         editVm.OpenToolTab(tab);
         return true;
     }
 
-    public static async Task<bool> EnsureProjectAsync(ProjectService projectService, EditorService editorService, string projectName = "Tutorial")
+    public static async Task<bool> EnsureProjectAsync(
+        ProjectService projectService,
+        EditorService editorService,
+        string projectName = "Tutorial"
+    )
     {
         Project? currentProject = projectService.CurrentProject.Value;
         if (currentProject == null)
@@ -54,7 +60,8 @@ public static class TutorialHelpers
                 framerate: new Rational(30),
                 samplerate: 44100,
                 name: fullProjectName,
-                location: tutorialDir);
+                location: tutorialDir
+            );
 
             if (currentProject == null)
             {
@@ -76,7 +83,8 @@ public static class TutorialHelpers
 
     public static IDisposable? SubscribeToElementSelection(EditViewModel? editVm, Action onSelected)
     {
-        if (editVm?.GetService<IEditorSelection>() is not { } editorSelection) return null;
+        if (editVm?.GetService<IEditorSelection>() is not { } editorSelection)
+            return null;
 
         // Already selected?
         if (editorSelection.SelectedObject.Value != null)
@@ -85,17 +93,20 @@ public static class TutorialHelpers
             return null;
         }
 
-        return editorSelection.SelectedObject.Where(obj => obj != null)
+        return editorSelection
+            .SelectedObject.Where(obj => obj != null)
             .Take(1)
             .Subscribe(_ => Dispatcher.UIThread.Post(onSelected));
     }
 
     public static IDisposable? SubscribeToAnimationEnabled<T>(
         IExpressionProperty<T>? property,
-        Action onAnimationEnabled)
+        Action onAnimationEnabled
+    )
         where T : struct
     {
-        if (property == null) return null;
+        if (property == null)
+            return null;
 
         if (property.GetKeyFrameAnimation() != null)
         {
@@ -123,10 +134,12 @@ public static class TutorialHelpers
     public static IDisposable? SubscribeToKeyFrameAdded<T>(
         KeyFrameAnimation<T>? animation,
         int requiredKeyFrameCount,
-        Action onKeyFrameAdded)
+        Action onKeyFrameAdded
+    )
         where T : struct
     {
-        if (animation == null) return null;
+        if (animation == null)
+            return null;
 
         // すでに十分なキーフレームがある場合
         if (animation.KeyFrames.Count >= requiredKeyFrameCount)
@@ -149,12 +162,14 @@ public static class TutorialHelpers
 
     public static CompositeDisposable SubscribeToEasingChanged<T>(
         KeyFrameAnimation<T>? animation,
-        Action onEasingChanged)
+        Action onEasingChanged
+    )
         where T : struct
     {
         var disposables = new CompositeDisposable();
 
-        if (animation == null) return disposables;
+        if (animation == null)
+            return disposables;
 
         void Handler(IKeyFrame _)
         {
@@ -168,25 +183,20 @@ public static class TutorialHelpers
 
         foreach (KeyFrame item in animation.KeyFrames.OfType<KeyFrame>())
         {
-            item.Easing.GetObservable().Skip(1)
-                .Subscribe(_ => EasingChangedHandler())
-                .DisposeWith(disposables);
+            item.Easing.GetObservable().Skip(1).Subscribe(_ => EasingChangedHandler()).DisposeWith(disposables);
         }
 
         animation.KeyFrames.Attached += Handler;
-        Disposable.Create(() => animation.KeyFrames.Attached -= Handler)
-            .DisposeWith(disposables);
+        Disposable.Create(() => animation.KeyFrames.Attached -= Handler).DisposeWith(disposables);
 
         return disposables;
     }
 
-    public static void PrepareForPlayback(
-        EditViewModel? editVm,
-        Element? element,
-        MediaTime? additionalDuration = null)
+    public static void PrepareForPlayback(EditViewModel? editVm, Element? element, MediaTime? additionalDuration = null)
     {
         var clock = editVm?.GetService<IEditorClock>();
-        if (editVm == null || element == null || clock == null) return;
+        if (editVm == null || element == null || clock == null)
+            return;
 
         var duration = additionalDuration ?? MediaTime.FromSeconds(1);
         editVm.Scene.Duration.Value = element.Range.End + duration;
@@ -197,8 +207,7 @@ public static class TutorialHelpers
     public static Element? FindElementWithObject<TEngineObject>(Scene? scene)
         where TEngineObject : EngineObject
     {
-        return scene?.Children.FirstOrDefault(e =>
-            e.Objects.OfType<TEngineObject>().Any());
+        return scene?.Children.FirstOrDefault(e => e.Objects.OfType<TEngineObject>().Any());
     }
 
     public static TEngineObject? GetObject<TEngineObject>(Element? element)
@@ -213,12 +222,11 @@ public static class TutorialHelpers
         return scene?.Children.Any(e => e.Objects.OfType<TEngineObject>().Any()) ?? false;
     }
 
-    public static IDisposable? SubscribeToElementAdded<TEngineObject>(
-        Scene? scene,
-        Action onElementAdded)
+    public static IDisposable? SubscribeToElementAdded<TEngineObject>(Scene? scene, Action onElementAdded)
         where TEngineObject : EngineObject
     {
-        if (scene == null) return null;
+        if (scene == null)
+            return null;
 
         // Already has element?
         if (HasElementWithObject<TEngineObject>(scene))
@@ -254,7 +262,8 @@ public static class TutorialHelpers
     public static void OpenTransformRow(EditViewModel editVm, Drawable drawable, Transform row)
     {
         Element? element = drawable.FindHierarchicalParent<Element>();
-        ElementPropertyTabViewModel? FindTab() => editVm.FindToolTab<ElementPropertyTabViewModel>(t => t.Element.Value == element);
+        ElementPropertyTabViewModel? FindTab() =>
+            editVm.FindToolTab<ElementPropertyTabViewModel>(t => t.Element.Value == element);
 
         // The tab opened with the selection, but it may have been closed since.
         if (FindTab() == null)
@@ -267,26 +276,27 @@ public static class TutorialHelpers
             ?.Properties.SelectMany(Flatten)
             .OfType<TransformEditorViewModel>()
             .FirstOrDefault(editor => ReferenceEquals(editor.PropertyAdapter.GetEngineProperty(), drawable.Transform));
-        if (section == null) return;
+        if (section == null)
+            return;
 
         section.IsExpanded.Value = true;
-        section.Group.Value?.Items
-            .Select(item => item.Context)
+        section
+            .Group.Value?.Items.Select(item => item.Context)
             .OfType<TransformEditorViewModel>()
             .FirstOrDefault(editor => ReferenceEquals(editor.Value.Value, row))
             ?.IsExpanded.Value = true;
     }
 
-    private static IEnumerable<IPropertyEditorContext?> Flatten(IPropertyEditorContext? context)
-        => context is PropertyEditorGroupContext group ? group.Properties.SelectMany(Flatten) : [context];
+    private static IEnumerable<IPropertyEditorContext?> Flatten(IPropertyEditorContext? context) =>
+        context is PropertyEditorGroupContext group ? group.Properties.SelectMany(Flatten) : [context];
 
     public static Drawable? GetDrawable(EditViewModel? editVm)
     {
-        if (editVm?.GetService<IEditorSelection>() is not { } editorSelection) return null;
+        if (editVm?.GetService<IEditorSelection>() is not { } editorSelection)
+            return null;
 
         Element? element = editorSelection.SelectedObject.Value as Element;
-        element ??= editVm.Scene.Children.FirstOrDefault(e =>
-            e.Objects.OfType<Drawable>().Any());
+        element ??= editVm.Scene.Children.FirstOrDefault(e => e.Objects.OfType<Drawable>().Any());
 
         return element?.Objects.OfType<Drawable>().FirstOrDefault();
     }
@@ -294,12 +304,14 @@ public static class TutorialHelpers
     // The float editor that window shows for the named property of a TOwner object.
     internal static Control? FindFloatEditor<TOwner>(TutorialWindow window, string propertyName)
     {
-        return window.TopLevel?.GetVisualDescendants()
+        return window
+            .TopLevel?.GetVisualDescendants()
             .OfType<NumberEditor<float>>()
             .FirstOrDefault(c =>
-                c.DataContext is PropertyEditorViewModel vm &&
-                vm.PropertyAdapter.GetEngineProperty() is IProperty prop &&
-                prop.GetOwnerObject() is TOwner &&
-                prop.Name == propertyName);
+                c.DataContext is PropertyEditorViewModel vm
+                && vm.PropertyAdapter.GetEngineProperty() is IProperty prop
+                && prop.GetOwnerObject() is TOwner
+                && prop.Name == propertyName
+            );
     }
 }

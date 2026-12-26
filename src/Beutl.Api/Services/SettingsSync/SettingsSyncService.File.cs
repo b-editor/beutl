@@ -18,39 +18,48 @@ internal sealed partial class SettingsSyncService
         var parts = new List<KeyValuePair<string, JsonObject>>();
         var leftOut = new List<string>();
         await _runOnUiThread(() =>
-        {
-            foreach (SettingsSyncDocument document in _documents)
             {
-                if (document is not ISettingsSyncFileDocument file)
-                    continue;
-
-                try
+                foreach (SettingsSyncDocument document in _documents)
                 {
-                    if (file.ExportToFile() is { } part)
-                    {
-                        parts.Add(new(document.Name, part));
+                    if (document is not ISettingsSyncFileDocument file)
                         continue;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Could not export {Document} to a file.", document.Name);
-                }
 
-                leftOut.Add(document.Name);
-            }
-        }).ConfigureAwait(false);
+                    try
+                    {
+                        if (file.ExportToFile() is { } part)
+                        {
+                            parts.Add(new(document.Name, part));
+                            continue;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Could not export {Document} to a file.", document.Name);
+                    }
+
+                    leftOut.Add(document.Name);
+                }
+            })
+            .ConfigureAwait(false);
 
         SettingsSyncEnvironmentFile environment = EnvironmentSnapshot();
         var header = new SettingsSyncFileHeader(
-            _clientVersion, _time.GetUtcNow(), environment.Id, environment.Name, environment.Os);
+            _clientVersion,
+            _time.GetUtcNow(),
+            environment.Id,
+            environment.Name,
+            environment.Os
+        );
         return new SettingsSyncFileExport(SettingsSyncExportFile.Write(header, parts), leftOut);
     }
 
     // Reads a file, and decides everything that can refuse it: its size, its header, and the form of every document
     // that takes part here. Throws a SettingsSyncFileException for a file that is refused. Nothing here changes, also
     // not for a file that is read: ImportAsync takes its values.
-    public async Task<SettingsSyncFileImport> ReadImportAsync(Stream stream, CancellationToken cancellationToken = default)
+    public async Task<SettingsSyncFileImport> ReadImportAsync(
+        Stream stream,
+        CancellationToken cancellationToken = default
+    )
     {
         byte[] content = await SettingsSyncExportFile.ReadBoundedAsync(stream, cancellationToken).ConfigureAwait(false);
         (SettingsSyncFileHeader header, JsonObject documents) = SettingsSyncExportFile.Read(content);
@@ -76,16 +85,20 @@ internal sealed partial class SettingsSyncService
         }
 
         // A document this build does not know, such as one a newer build added.
-        skipped.AddRange(documents.Select(pair => pair.Key)
-            .Where(name => Array.TrueForAll(_documents, document => document.Name != name)));
+        skipped.AddRange(
+            documents
+                .Select(pair => pair.Key)
+                .Where(name => Array.TrueForAll(_documents, document => document.Name != name))
+        );
 
         SettingsSyncEnvironmentFile environment = EnvironmentSnapshot();
         var context = new SettingsSyncFileImportContext(
             // An id is a home's own (SettingsSyncEnvironmentIdentity), so the same id is the same home. A file without
             // one is nobody's.
             IsSameEnvironment: header.EnvironmentId.Length > 0
-                               && string.Equals(header.EnvironmentId, environment.Id, StringComparison.Ordinal),
-            IsSameOs: string.Equals(header.Os, environment.Os, StringComparison.OrdinalIgnoreCase));
+                && string.Equals(header.EnvironmentId, environment.Id, StringComparison.Ordinal),
+            IsSameOs: string.Equals(header.Os, environment.Os, StringComparison.OrdinalIgnoreCase)
+        );
         return new SettingsSyncFileImport(header, context, parts, skipped);
     }
 
@@ -98,34 +111,40 @@ internal sealed partial class SettingsSyncService
         bool recorded = false;
         CultureInfo? uiCulture = null;
         await _runOnUiThread(() =>
-        {
-            foreach ((SettingsSyncDocument document, JsonObject part) in import.Parts)
             {
-                try
+                foreach ((SettingsSyncDocument document, JsonObject part) in import.Parts)
                 {
-                    if (((ISettingsSyncFileDocument)document).ImportFromFile(part, import.Context) is not { } changes)
+                    try
                     {
-                        failed.Add(document.Name);
-                        continue;
-                    }
+                        if (
+                            ((ISettingsSyncFileDocument)document).ImportFromFile(part, import.Context)
+                            is not { } changes
+                        )
+                        {
+                            failed.Add(document.Name);
+                            continue;
+                        }
 
-                    imported.Add(document.Name);
-                    // In the turn of the UI thread that set the values, as an edit by hand is recorded: the apply of a
-                    // cycle that is running finds them in the outbox, and leaves them as they are.
-                    recorded |= RecordImported(document, changes);
-                    if (ReferenceEquals(document, _settings)
-                        && changes.Any(change => change.Key == SettingsSyncSettingsDocument.UICultureKey))
+                        imported.Add(document.Name);
+                        // In the turn of the UI thread that set the values, as an edit by hand is recorded: the apply of a
+                        // cycle that is running finds them in the outbox, and leaves them as they are.
+                        recorded |= RecordImported(document, changes);
+                        if (
+                            ReferenceEquals(document, _settings)
+                            && changes.Any(change => change.Key == SettingsSyncSettingsDocument.UICultureKey)
+                        )
+                        {
+                            uiCulture = _configuration.ViewConfig.UICulture.Value;
+                        }
+                    }
+                    catch (Exception ex)
                     {
-                        uiCulture = _configuration.ViewConfig.UICulture.Value;
+                        _logger.LogError(ex, "Could not import {Document} from a file.", document.Name);
+                        failed.Add(document.Name);
                     }
                 }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Could not import {Document} from a file.", document.Name);
-                    failed.Add(document.Name);
-                }
-            }
-        }).ConfigureAwait(false);
+            })
+            .ConfigureAwait(false);
 
         // As after an edit, so that the values go up soon.
         if (recorded)
@@ -137,8 +156,8 @@ internal sealed partial class SettingsSyncService
     // Records what an import changed as OnLocalChanged records an edit, but always where an edit made outside the
     // Settings dialog goes: the dialog's scope selector, which may be set while its Account page imports, is not what
     // the file was exported with. Writes nothing when sync is off for the document.
-    private bool RecordImported(SettingsSyncDocument document, IReadOnlyList<SettingsSyncLocalChange> changes)
-        => changes.Count > 0 && Record(document, state =>
+    private bool RecordImported(SettingsSyncDocument document, IReadOnlyList<SettingsSyncLocalChange> changes) =>
+        changes.Count > 0 && Record(document, state =>
         {
             HashSet<string> splitKeys = [.. state.SplitKeys];
             return [.. changes.SelectMany(change => document.ToWrites(change, SettingsSyncEditScope.Auto, splitKeys))];
@@ -152,8 +171,11 @@ internal sealed record SettingsSyncFileExport(byte[] Content, IReadOnlyList<stri
 internal sealed class SettingsSyncFileImport
 {
     internal SettingsSyncFileImport(
-        SettingsSyncFileHeader header, SettingsSyncFileImportContext context,
-        IReadOnlyList<(SettingsSyncDocument Document, JsonObject Part)> parts, IReadOnlyList<string> skipped)
+        SettingsSyncFileHeader header,
+        SettingsSyncFileImportContext context,
+        IReadOnlyList<(SettingsSyncDocument Document, JsonObject Part)> parts,
+        IReadOnlyList<string> skipped
+    )
     {
         Header = header;
         Context = context;
@@ -178,4 +200,7 @@ internal sealed class SettingsSyncFileImport
 // it. The app keeps the language it started in, so the caller says that a new one needs a restart; a cycle says so
 // itself (UICultureChangedBySync).
 internal sealed record SettingsSyncFileImportResult(
-    IReadOnlyList<string> Imported, IReadOnlyList<string> Failed, CultureInfo? UICulture);
+    IReadOnlyList<string> Imported,
+    IReadOnlyList<string> Failed,
+    CultureInfo? UICulture
+);

@@ -5,8 +5,10 @@ using Windows.Win32.Media.MediaFoundation;
 
 #if MF_BUILD_IN
 namespace Beutl.Embedding.MediaFoundation.Decoding;
+
 #else
 namespace Beutl.Extensions.MediaFoundation.Decoding;
+
 #endif
 
 internal struct MFMediaInfo
@@ -14,7 +16,7 @@ internal struct MFMediaInfo
     public int VideoStreamIndex; // -1 で映像は存在しない
 
     public MFRatio Fps;
-    public long HnsDuration;    // 100ns units
+    public long HnsDuration; // 100ns units
     public int TotalFrameCount;
     public PixelSize StorageSize;
     public PixelSize DisplaySize;

@@ -9,7 +9,8 @@ public sealed record PaletteCommand(
     string CategoryName,
     KeyGesture? KeyGesture,
     Func<bool> CanExecute,
-    Func<IContextCommandInteraction?, Task> ExecuteAsync)
+    Func<IContextCommandInteraction?, Task> ExecuteAsync
+)
 {
     internal PaletteSearchText EnglishSearchText { get; init; }
 

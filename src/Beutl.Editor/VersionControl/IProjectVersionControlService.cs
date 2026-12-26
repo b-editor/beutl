@@ -8,37 +8,25 @@ internal interface IProjectVersionControlService
 
     Task<WorkspaceStatus> GetStatusAsync(CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<CommitInfo>> GetHistoryAsync(
-        int skip,
-        int take,
-        CancellationToken cancellationToken);
+    Task<IReadOnlyList<CommitInfo>> GetHistoryAsync(int skip, int take, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<FileChange>> GetCommitFilesAsync(
-        string sha,
-        CancellationToken cancellationToken);
+    Task<IReadOnlyList<FileChange>> GetCommitFilesAsync(string sha, CancellationToken cancellationToken);
 
-    Task<string> GetDiffAsync(
-        string sha,
-        string? path,
-        CancellationToken cancellationToken);
+    Task<string> GetDiffAsync(string sha, string? path, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<BranchInfo>> GetBranchesAsync(
-        CancellationToken cancellationToken);
+    Task<IReadOnlyList<BranchInfo>> GetBranchesAsync(CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<RemoteInfo>> GetRemotesAsync(
-        CancellationToken cancellationToken);
+    Task<IReadOnlyList<RemoteInfo>> GetRemotesAsync(CancellationToken cancellationToken);
 
     event EventHandler<WorkspaceStatus>? StatusChanged;
 }
 
-internal interface IProjectVersionControlBackend :
-    IProjectVersionControlService,
-    IRepositoryLockRecoveryService,
-    IDisposable
+internal interface IProjectVersionControlBackend
+    : IProjectVersionControlService,
+        IRepositoryLockRecoveryService,
+        IDisposable
 {
-    Task<RepositoryInfo?> DiscoverRepositoryAsync(
-        string projectRoot,
-        CancellationToken cancellationToken);
+    Task<RepositoryInfo?> DiscoverRepositoryAsync(string projectRoot, CancellationToken cancellationToken);
 
     /// <summary>
     /// Lists the repository-relative <c>.beutl/</c> and <c>*.tmp</c> entries the repository already
@@ -51,9 +39,7 @@ internal interface IProjectVersionControlBackend :
     /// Drops the given entries from the index and records that in its own commit. The files stay on
     /// disk. Requires the user's consent: a repository may be sharing them deliberately.
     /// </summary>
-    Task UntrackReservedPathsAsync(
-        IReadOnlyList<string> reservedPaths,
-        CancellationToken cancellationToken);
+    Task UntrackReservedPathsAsync(IReadOnlyList<string> reservedPaths, CancellationToken cancellationToken);
 
     Task InitializeAsync(InitOptions options, CancellationToken cancellationToken);
 
@@ -68,26 +54,19 @@ internal interface IProjectVersionControlBackend :
     /// snapshot Beutl committed for the project. That record is what distinguishes a repository
     /// version tracking was enabled for from one the user created and Beutl has never managed.
     /// </summary>
-    Task<bool> HasVersionTrackingOptInAsync(
-        RepositoryInfo repository,
-        CancellationToken cancellationToken);
+    Task<bool> HasVersionTrackingOptInAsync(RepositoryInfo repository, CancellationToken cancellationToken);
 
     /// <summary>
     /// Reports whether HEAD resolves to a commit. Hygiene requires a checked-out commit, so a
     /// repository whose branch has none yet cannot resume tracking; it can only be initialized,
     /// which accepts the unborn branch and records the first version.
     /// </summary>
-    Task<bool> HasCheckedOutCommitAsync(
-        RepositoryInfo repository,
-        CancellationToken cancellationToken);
+    Task<bool> HasCheckedOutCommitAsync(RepositoryInfo repository, CancellationToken cancellationToken);
 
     /// <summary>Checks known Git refusals before the caller saves project files for a manual commit.</summary>
     Task CheckManualCommitBeforeSaveAsync(bool interactive, CancellationToken cancellationToken);
 
-    Task<CommitResult> CommitAllAsync(
-        string message,
-        SnapshotKind kind,
-        CancellationToken cancellationToken);
+    Task<CommitResult> CommitAllAsync(string message, SnapshotKind kind, CancellationToken cancellationToken);
     Task<CommitResult> CommitNonInteractiveAsync(string message, CancellationToken cancellationToken);
 
     // Test setup only: unlike the GitRemoteUrl overload, this replaces the origin without checking it.
@@ -97,17 +76,14 @@ internal interface IProjectVersionControlBackend :
 
     Task<RemoteOpResult> PruneLocalLfsAsync(CancellationToken cancellationToken);
 
-    Task<RemoteOpResult> PushAsync(
-        IProgress<string>? progress,
-        CancellationToken cancellationToken);
+    Task<RemoteOpResult> PushAsync(IProgress<string>? progress, CancellationToken cancellationToken);
 
-    Task SetLocalIdentityAsync(
-        GitIdentity identity,
-        CancellationToken cancellationToken);
+    Task SetLocalIdentityAsync(GitIdentity identity, CancellationToken cancellationToken);
 
     Task<TResult> ExecuteExclusiveAsync<TResult>(
         Func<IProjectVersionControlTransaction, Task<TResult>> operation,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     Task<CommitResult?> RetireAsync(ProjectVersionControlFinalSnapshot? finalSnapshot);
 }
@@ -121,17 +97,15 @@ internal interface IRepositoryLockRecoveryService
 
 internal interface IProjectVersionControlTransaction
 {
-    Task<CommitResult> CommitAllAsync(
-        string message,
-        SnapshotKind kind,
-        CancellationToken cancellationToken);
+    Task<CommitResult> CommitAllAsync(string message, SnapshotKind kind, CancellationToken cancellationToken);
 
     Task<CheckedOutBranchTip> GetCheckedOutBranchTipAsync(CancellationToken cancellationToken);
 
     Task<PullPreflightResult> PreflightPullAsync(
         CheckedOutBranchTip expectedCurrent,
         CancellationToken cancellationToken,
-        IProgress<string>? progress = null);
+        IProgress<string>? progress = null
+    );
 
     /// <summary>
     /// Replaces the project's files with their state at <paramref name="sourceCommit"/> and records
@@ -143,25 +117,18 @@ internal interface IProjectVersionControlTransaction
         string sourceCommit,
         string message,
         SnapshotKind kind,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
-    Task<bool> RevisionContainsProjectFileAsync(
-        string sha,
-        string projectFile,
-        CancellationToken cancellationToken);
+    Task<bool> RevisionContainsProjectFileAsync(string sha, string projectFile, CancellationToken cancellationToken);
 
     Task<WorkspaceStatus> GetStatusAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<BranchInfo>> GetBranchesAsync(CancellationToken cancellationToken);
 
-    Task<bool> CanCreateBranchAsync(
-        string name,
-        CancellationToken cancellationToken);
+    Task<bool> CanCreateBranchAsync(string name, CancellationToken cancellationToken);
 
-    Task CreateBranchAsync(
-        string name,
-        string startPoint,
-        CancellationToken cancellationToken);
+    Task CreateBranchAsync(string name, string startPoint, CancellationToken cancellationToken);
 
     /// <summary>
     /// Downloads the Git LFS objects the named branch needs, so a later switch does not have to
@@ -181,7 +148,8 @@ internal interface IProjectVersionControlTransaction
         string sha,
         LfsPrefetchScope scope,
         CancellationToken cancellationToken,
-        IProgress<string>? progress = null);
+        IProgress<string>? progress = null
+    );
 
     Task SwitchBranchAsync(string name, CancellationToken cancellationToken);
 
@@ -190,9 +158,7 @@ internal interface IProjectVersionControlTransaction
     /// <c>git merge --ff-only</c>. The project's local changes are stashed for the merge and popped
     /// afterwards; when they cannot be popped, Git keeps the stash entry and the result says so.
     /// </summary>
-    Task<RemoteOpResult> PullFastForwardAsync(
-        string upstreamCommit,
-        CancellationToken cancellationToken);
+    Task<RemoteOpResult> PullFastForwardAsync(string upstreamCommit, CancellationToken cancellationToken);
 
     /// <summary>
     /// Moves the checked-out branch onto the combined history <see cref="PreflightPullAsync"/> found
@@ -203,7 +169,8 @@ internal interface IProjectVersionControlTransaction
     /// </summary>
     Task<RemoteOpResult> AdoptCombinedHistoryAsync(
         CombinedHistoryAdoption adoption,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     /// <summary>
     /// Reports what combining the history up to <paramref name="sha"/> would do. Local branches, local
@@ -218,7 +185,8 @@ internal interface IProjectVersionControlTransaction
         string sha,
         bool fetch,
         IProgress<string>? progress,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     /// <summary>
     /// Combines <paramref name="sha"/> and every snapshot before it into one parentless snapshot on
@@ -226,17 +194,13 @@ internal interface IProjectVersionControlTransaction
     /// backup refs until <see cref="PublishCombinedHistoryAsync"/> succeeds. Does not reach the
     /// network.
     /// </summary>
-    Task CombineHistoryAsync(
-        string sha,
-        CancellationToken cancellationToken);
+    Task CombineHistoryAsync(string sha, CancellationToken cancellationToken);
 
     /// <summary>
     /// Force-pushes each ref a combine rewrote to origin with a lease, resuming an earlier attempt,
     /// then removes the backups and shrinks the local copy. Without an origin it only does the latter.
     /// </summary>
-    Task<RemoteOpResult> PublishCombinedHistoryAsync(
-        IProgress<string>? progress,
-        CancellationToken cancellationToken);
+    Task<RemoteOpResult> PublishCombinedHistoryAsync(IProgress<string>? progress, CancellationToken cancellationToken);
 }
 
 internal enum LfsPrefetchScope
@@ -245,6 +209,4 @@ internal enum LfsPrefetchScope
     ProjectPathspec,
 }
 
-internal sealed record ProjectVersionControlFinalSnapshot(
-    string Message,
-    SnapshotKind Kind);
+internal sealed record ProjectVersionControlFinalSnapshot(string Message, SnapshotKind Kind);

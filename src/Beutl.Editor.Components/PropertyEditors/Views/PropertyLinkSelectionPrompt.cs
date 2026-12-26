@@ -19,14 +19,14 @@ internal sealed class PropertyLinkSelectionPrompt : Border
         {
             Name = "promptText",
             TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
         };
         _doneButton = new Button
         {
             Name = "doneButton",
             Content = Strings.Done,
             Margin = new Thickness(8, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
         };
         _doneButton.Click += (_, _) => _selection?.FinishLinkSelection();
         Grid.SetColumn(_doneButton, 1);

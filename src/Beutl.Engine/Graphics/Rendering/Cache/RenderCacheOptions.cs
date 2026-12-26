@@ -12,6 +12,7 @@ public record RenderCacheOptions(bool IsEnabled, RenderCacheRules Rules)
     {
         return new RenderCacheOptions(
             config.IsNodeCacheEnabled.Value,
-            RenderCacheRules.Create(config.NodeCacheMaxPixels.Value, config.NodeCacheMinPixels.Value));
+            RenderCacheRules.Create(config.NodeCacheMaxPixels.Value, config.NodeCacheMinPixels.Value)
+        );
     }
 }

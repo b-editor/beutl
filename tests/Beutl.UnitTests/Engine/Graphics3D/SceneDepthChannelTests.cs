@@ -26,7 +26,8 @@ public class SceneDepthChannelTests
             FocusDistance = { Value = 1234f },
         };
 
-        using PerspectiveCamera.Resource resource = (PerspectiveCamera.Resource)camera.ToResource(CompositionContext.Default);
+        using PerspectiveCamera.Resource resource = (PerspectiveCamera.Resource)
+            camera.ToResource(CompositionContext.Default);
         Assert.That(resource.ResolveFocusDistance(), Is.EqualTo(600f).Within(1e-3f));
 
         camera.FocusMode.Value = CameraFocusMode.Distance;
@@ -88,11 +89,12 @@ public class SceneDepthChannelTests
         using CompiledRenderRequest compiled = CompileRequest(root);
         Assert.That(compiled.DepthRequiredFragments, Is.Not.Empty);
         Assert.That(
-            compiled.Graph.Fragments.Any(static f => f.Kind == RenderFragmentKind.OpaqueSource && f.DepthMetadata.HasValue),
-            Is.True);
-        Assert.That(
-            compiled.Graph.Fragments.Any(static f => f.RequestsDepth),
-            Is.True);
+            compiled.Graph.Fragments.Any(static f =>
+                f.Kind == RenderFragmentKind.OpaqueSource && f.DepthMetadata.HasValue
+            ),
+            Is.True
+        );
+        Assert.That(compiled.Graph.Fragments.Any(static f => f.RequestsDepth), Is.True);
     }
 
     [Test]
@@ -102,12 +104,14 @@ public class SceneDepthChannelTests
         var bloomScene = CreateBasicScene();
         var bloomGroup = (FilterEffectGroup)bloomScene.FilterEffect.Value!;
         bloomGroup.Children.Add(new Bloom { Radius = { Value = 8f }, UseDepth = { Value = true } });
-        bloomGroup.Children.Add(new DisplacementMapEffect
-        {
-            MapSource = { Value = DisplacementMapSource.SceneDepth },
-            DepthNear = { Value = 100f },
-            DepthFar = { Value = 1500f },
-        });
+        bloomGroup.Children.Add(
+            new DisplacementMapEffect
+            {
+                MapSource = { Value = DisplacementMapSource.SceneDepth },
+                DepthNear = { Value = 100f },
+                DepthFar = { Value = 1500f },
+            }
+        );
 
         using (Scene3D.Resource resource = bloomScene.ToResource(CompositionContext.Default))
         using (var root = new ContainerRenderNode())
@@ -126,12 +130,14 @@ public class SceneDepthChannelTests
         var maskScene = CreateBasicScene();
         var maskGroup = (FilterEffectGroup)maskScene.FilterEffect.Value!;
         maskGroup.Children.Add(new DepthMask { NearDistance = { Value = 100f }, FarDistance = { Value = 1500f } });
-        maskGroup.Children.Add(new DisplacementMapEffect
-        {
-            MapSource = { Value = DisplacementMapSource.SceneDepth },
-            DepthNear = { Value = 100f },
-            DepthFar = { Value = 1500f },
-        });
+        maskGroup.Children.Add(
+            new DisplacementMapEffect
+            {
+                MapSource = { Value = DisplacementMapSource.SceneDepth },
+                DepthNear = { Value = 100f },
+                DepthFar = { Value = 1500f },
+            }
+        );
 
         using (Scene3D.Resource resource = maskScene.ToResource(CompositionContext.Default))
         using (var root = new ContainerRenderNode())
@@ -199,8 +205,8 @@ public class SceneDepthChannelTests
                         float d = texture(depthTexture, fragCoord).r;
                         outColor = vec4(texture(srcTexture, fragCoord).rgb, d > 0.0 ? 1.0 : 0.0);
                     }
-                    """
-            }
+                    """,
+            },
         };
 
         ScriptCompilationResult validation = effect.ValidateScript(effect.FragmentShader.Value);
@@ -215,30 +221,31 @@ public class SceneDepthChannelTests
 
     private static Scene3D CreateBasicScene()
     {
-        var scene = new Scene3D
-        {
-            RenderWidth = { Value = 128 },
-            RenderHeight = { Value = 128 },
-        };
-        scene.Objects.Add(new Cube3D
-        {
-            Width = { Value = 100 },
-            Height = { Value = 100 },
-            Depth = { Value = 100 },
-        });
+        var scene = new Scene3D { RenderWidth = { Value = 128 }, RenderHeight = { Value = 128 } };
+        scene.Objects.Add(
+            new Cube3D
+            {
+                Width = { Value = 100 },
+                Height = { Value = 100 },
+                Depth = { Value = 100 },
+            }
+        );
         return scene;
     }
 
     private static CompiledRenderRequest CompileRequest(RenderNode root)
     {
-        var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            outputScale: 1f,
-            maxWorkingScale: 1f,
-            targetDomain: new Rect(0, 0, 128, 128),
-            requestedRegion: new Rect(0, 0, 128, 128),
-            supports3DRendering: true));
+        var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                outputScale: 1f,
+                maxWorkingScale: 1f,
+                targetDomain: new Rect(0, 0, 128, 128),
+                requestedRegion: new Rect(0, 0, 128, 128),
+                supports3DRendering: true
+            )
+        );
         try
         {
             RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(root);

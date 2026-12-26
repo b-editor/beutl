@@ -10,9 +10,7 @@ public sealed partial class ObjectTemplateService
         private readonly FilePathComparison.ResolutionContext _resolutionContext;
 
         public CanonicalPathSet()
-            : this(FilePathComparison.CreateResolutionContext())
-        {
-        }
+            : this(FilePathComparison.CreateResolutionContext()) { }
 
         private CanonicalPathSet(FilePathComparison.ResolutionContext resolutionContext)
         {
@@ -24,10 +22,8 @@ public sealed partial class ObjectTemplateService
             var result = new CanonicalPathSet(FilePathComparison.CreateResolutionContext());
             foreach (string path in paths)
             {
-                string? canonicalPath = IsLiveFile(path)
-                    && result.TryResolve(path, out string resolvedPath)
-                    ? resolvedPath
-                    : null;
+                string? canonicalPath =
+                    IsLiveFile(path) && result.TryResolve(path, out string resolvedPath) ? resolvedPath : null;
                 result.AddKnown(path, canonicalPath);
             }
 
@@ -55,8 +51,10 @@ public sealed partial class ObjectTemplateService
             if (canonicalPath is not null)
             {
                 _canonicalPaths.Add(canonicalPath);
-                if (!_preferredPaths.TryGetValue(canonicalPath, out string? current)
-                    || IsPreferredPath(path, current, canonicalPath))
+                if (
+                    !_preferredPaths.TryGetValue(canonicalPath, out string? current)
+                    || IsPreferredPath(path, current, canonicalPath)
+                )
                 {
                     _preferredPaths[canonicalPath] = path;
                 }
@@ -67,15 +65,16 @@ public sealed partial class ObjectTemplateService
         {
             foreach (string path in paths)
             {
-                if (!_exactPaths.TryGetValue(path, out string? canonicalPath)
-                    || canonicalPath is null)
+                if (!_exactPaths.TryGetValue(path, out string? canonicalPath) || canonicalPath is null)
                 {
                     yield return path;
                     continue;
                 }
 
-                if (_preferredPaths.TryGetValue(canonicalPath, out string? preferredPath)
-                    && string.Equals(path, preferredPath, StringComparison.Ordinal))
+                if (
+                    _preferredPaths.TryGetValue(canonicalPath, out string? preferredPath)
+                    && string.Equals(path, preferredPath, StringComparison.Ordinal)
+                )
                 {
                     yield return path;
                 }
@@ -99,8 +98,7 @@ public sealed partial class ObjectTemplateService
                 return canonicalPath is not null;
             }
 
-            if (TryResolve(path, out string resolvedPath)
-                && _canonicalPaths.Contains(resolvedPath))
+            if (TryResolve(path, out string resolvedPath) && _canonicalPaths.Contains(resolvedPath))
             {
                 canonicalPath = resolvedPath;
                 return true;
@@ -113,7 +111,7 @@ public sealed partial class ObjectTemplateService
         public bool ContainsKnown(string path, string? canonicalPath)
         {
             return _exactPaths.ContainsKey(path)
-                   || canonicalPath is not null && _canonicalPaths.Contains(canonicalPath);
+                || canonicalPath is not null && _canonicalPaths.Contains(canonicalPath);
         }
 
         private bool TryResolve(string path, out string canonicalPath)
@@ -130,10 +128,7 @@ public sealed partial class ObjectTemplateService
             }
         }
 
-        private bool IsPreferredPath(
-            string candidate,
-            string current,
-            string canonicalPath)
+        private bool IsPreferredPath(string candidate, string current, string canonicalPath)
         {
             bool IsCanonicalEntry(string path)
             {
@@ -144,7 +139,8 @@ public sealed partial class ObjectTemplateService
                     && string.Equals(
                         Path.Combine(parent, Path.GetFileName(fullPath)),
                         canonicalPath,
-                        StringComparison.Ordinal);
+                        StringComparison.Ordinal
+                    );
             }
 
             bool candidateIsCanonical = IsCanonicalEntry(candidate);

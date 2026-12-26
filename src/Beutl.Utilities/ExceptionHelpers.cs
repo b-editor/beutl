@@ -8,15 +8,19 @@ namespace Beutl.Utilities;
 /// </summary>
 public static class ExceptionHelpers
 {
-    public static bool ContainsFatalFailure(Exception exception)
-        => Contains(exception, static current => current is OutOfMemoryException
-            or StackOverflowException
-            or AccessViolationException
-            or OperationCanceledException);
+    public static bool ContainsFatalFailure(Exception exception) =>
+        Contains(exception, static current =>
+            current
+                is OutOfMemoryException
+                    or StackOverflowException
+                    or AccessViolationException
+                    or OperationCanceledException
+        );
 
-    public static bool ContainsNonRecoverableFileSystemFailure(Exception exception)
-        => Contains(exception, static current => current is UnauthorizedAccessException
-            or IOException and not FileNotFoundException);
+    public static bool ContainsNonRecoverableFileSystemFailure(Exception exception) =>
+        Contains(exception, static current =>
+            current is UnauthorizedAccessException or IOException and not FileNotFoundException
+        );
 
     /// <summary>
     /// Returns the first <typeparamref name="T"/> in the exception chain, looking through the same
@@ -24,11 +28,10 @@ public static class ExceptionHelpers
     /// chain holds none.
     /// </summary>
     public static T? Find<T>(Exception exception)
-        where T : Exception
-        => (T?)Find(exception, static current => current is T);
+        where T : Exception => (T?)Find(exception, static current => current is T);
 
-    private static bool Contains(Exception exception, Func<Exception, bool> predicate)
-        => Find(exception, predicate) is not null;
+    private static bool Contains(Exception exception, Func<Exception, bool> predicate) =>
+        Find(exception, predicate) is not null;
 
     private static Exception? Find(Exception exception, Func<Exception, bool> predicate)
     {

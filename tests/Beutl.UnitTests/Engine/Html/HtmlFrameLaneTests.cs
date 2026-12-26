@@ -16,22 +16,35 @@ public sealed class HtmlFrameLaneTests
 
     private static HtmlPageRequest Request(int width = 8) => new("folder", "index.html", width, 8);
 
-    private static HtmlFrameService.FrameJob Job(double seconds, HtmlClipSet? clips, HtmlPageRequest? request = null, CancellationToken token = default)
-        => new(request ?? Request(), 1, seconds, 30, "{}", clips, token);
+    private static HtmlFrameService.FrameJob Job(
+        double seconds,
+        HtmlClipSet? clips,
+        HtmlPageRequest? request = null,
+        CancellationToken token = default
+    ) => new(request ?? Request(), 1, seconds, 30, "{}", clips, token);
 
-    private static Counter<HtmlFrame> Frame(HtmlFrameService service, double seconds, HtmlClipSet? clips, HtmlPageRequest? request = null)
-        => service.GetFrame(request ?? Request(), 1, seconds, 30, "{}", clips, CancellationToken.None);
+    private static Counter<HtmlFrame> Frame(
+        HtmlFrameService service,
+        double seconds,
+        HtmlClipSet? clips,
+        HtmlPageRequest? request = null
+    ) => service.GetFrame(request ?? Request(), 1, seconds, 30, "{}", clips, CancellationToken.None);
 
-    private static FakeHtmlPageProvider Provider(int delayMilliseconds = 100) => new()
-    {
-        Duration = 1000,
-        SupportsClipSets = true,
-        RenderDelay = TimeSpan.FromMilliseconds(delayMilliseconds),
-    };
+    private static FakeHtmlPageProvider Provider(int delayMilliseconds = 100) =>
+        new()
+        {
+            Duration = 1000,
+            SupportsClipSets = true,
+            RenderDelay = TimeSpan.FromMilliseconds(delayMilliseconds),
+        };
 
     // Asks for the two parts at the time as a scene does, a round after another, until the page has a second tab and the two draws
     // overlapped: the tab opens in the background, for the rounds that come after the one that asked for it.
-    private static int DrawRoundsUntilTheyOverlap(HtmlFrameService service, FakeHtmlPageProvider provider, double firstSeconds)
+    private static int DrawRoundsUntilTheyOverlap(
+        HtmlFrameService service,
+        FakeHtmlPageProvider provider,
+        double firstSeconds
+    )
     {
         for (int round = 0; round < 40; round++)
         {
@@ -88,7 +101,10 @@ public sealed class HtmlFrameLaneTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(provider.RenderedParts, Has.Count.EqualTo(2));
-            Assert.That(provider.RenderedParts.Select(r => r.Parts?.ToString()), Is.EquivalentTo(new[] { "page+a", "b+c" }));
+            Assert.That(
+                provider.RenderedParts.Select(r => r.Parts?.ToString()),
+                Is.EquivalentTo(new[] { "page+a", "b+c" })
+            );
         }
     }
 
@@ -99,16 +115,25 @@ public sealed class HtmlFrameLaneTests
         HtmlFrameService service = HtmlFrameService.For(provider);
         service.MaxLanes = 2;
         Frame(service, 0, s_a).Release();
-        Assert.That(DrawRoundsUntilTheyOverlap(service, provider, 1), Is.GreaterThanOrEqualTo(0), "the second tab is open");
+        Assert.That(
+            DrawRoundsUntilTheyOverlap(service, provider, 1),
+            Is.GreaterThanOrEqualTo(0),
+            "the second tab is open"
+        );
 
         // The second part is the slow one, and is the one that the second tab draws: the first tab is free for a long while before it is done.
-        provider.RenderDelayOf = static parts => parts?.ToString() == "b+c" ? TimeSpan.FromMilliseconds(400) : TimeSpan.FromMilliseconds(10);
+        provider.RenderDelayOf = static parts =>
+            parts?.ToString() == "b+c" ? TimeSpan.FromMilliseconds(400) : TimeSpan.FromMilliseconds(10);
         int before = provider.RenderedParts.Count;
         service.Prefetch([Job(200, s_a), Job(200, s_b)]);
         Frame(service, 200, s_a).Release();
         Frame(service, 200, s_b).Release();
 
-        Assert.That(provider.RenderedParts.Count - before, Is.EqualTo(2), "each part once, and the second one by the tab that was drawing it");
+        Assert.That(
+            provider.RenderedParts.Count - before,
+            Is.EqualTo(2),
+            "each part once, and the second one by the tab that was drawing it"
+        );
     }
 
     [Test]
@@ -159,7 +184,8 @@ public sealed class HtmlFrameLaneTests
     public void A_frame_that_could_not_be_drawn_ahead_is_left_to_the_clip_that_asks_for_it_to_report()
     {
         FakeHtmlPageProvider provider = Provider(delayMilliseconds: 0);
-        provider.RenderFailure = static (seconds, _) => seconds == 1 ? new InvalidOperationException("the page broke") : null;
+        provider.RenderFailure = static (seconds, _) =>
+            seconds == 1 ? new InvalidOperationException("the page broke") : null;
         HtmlFrameService service = HtmlFrameService.For(provider);
 
         service.Prefetch([Job(1, s_a), Job(1, s_b)]);
@@ -189,7 +215,11 @@ public sealed class HtmlFrameLaneTests
         {
             Assert.That(onOnePage, Is.EqualTo(1));
             Assert.That(provider.MostDrawsAtOnce, Is.EqualTo(2));
-            Assert.That(provider.Opened, Has.Count.EqualTo(2), "one tab for the page of the first size, and one for the page of the other");
+            Assert.That(
+                provider.Opened,
+                Has.Count.EqualTo(2),
+                "one tab for the page of the first size, and one for the page of the other"
+            );
         }
     }
 
@@ -197,7 +227,8 @@ public sealed class HtmlFrameLaneTests
     public void A_second_tab_that_cannot_be_opened_leaves_the_frames_to_the_first()
     {
         FakeHtmlPageProvider provider = Provider(delayMilliseconds: 10);
-        provider.OpenFailure = request => provider.Opened.Count > 1 ? new HtmlPageException("no room for another tab") : null;
+        provider.OpenFailure = request =>
+            provider.Opened.Count > 1 ? new HtmlPageException("no room for another tab") : null;
         HtmlFrameService service = HtmlFrameService.For(provider);
         service.MaxLanes = 2;
         Frame(service, 0, s_a).Release();
@@ -213,7 +244,11 @@ public sealed class HtmlFrameLaneTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(provider.RenderCount, Is.EqualTo(11), "every frame was drawn");
-            Assert.That(provider.Opened, Has.Count.EqualTo(2), "the second tab was tried once, and not tried again at once");
+            Assert.That(
+                provider.Opened,
+                Has.Count.EqualTo(2),
+                "the second tab was tried once, and not tried again at once"
+            );
             Assert.That(provider.RenderedOn.Select(r => r.Page).Distinct(), Is.EqualTo(new[] { 0 }));
         }
     }
@@ -252,7 +287,11 @@ public sealed class HtmlFrameLaneTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(SpinWait.SpinUntil(() => provider.DisposedPages == 1, TimeSpan.FromSeconds(5)), Is.True, "the tab was closed");
+            Assert.That(
+                SpinWait.SpinUntil(() => provider.DisposedPages == 1, TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the tab was closed"
+            );
             Assert.That(service.OpenPageCount, Is.EqualTo(1), "the first tab stays");
         }
     }
@@ -270,7 +309,11 @@ public sealed class HtmlFrameLaneTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(SpinWait.SpinUntil(() => provider.DisposedPages == 1, TimeSpan.FromSeconds(10)), Is.True, "the tab was closed");
+            Assert.That(
+                SpinWait.SpinUntil(() => provider.DisposedPages == 1, TimeSpan.FromSeconds(10)),
+                Is.True,
+                "the tab was closed"
+            );
             Assert.That(service.OpenPageCount, Is.EqualTo(1));
         }
     }
@@ -335,7 +378,11 @@ public sealed class HtmlFrameLaneTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(provider.ReuseQuestions, Has.Count.EqualTo(2), "each part was asked about once, by the draw ahead, and not again by its clip");
+            Assert.That(
+                provider.ReuseQuestions,
+                Has.Count.EqualTo(2),
+                "each part was asked about once, by the draw ahead, and not again by its clip"
+            );
             Assert.That(provider.RenderCount, Is.EqualTo(2));
             Assert.That(a2.Value, Is.SameAs(a1.Value));
             Assert.That(b2.Value, Is.SameAs(b1.Value));
@@ -369,7 +416,11 @@ public sealed class HtmlFrameLaneTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(provider.RenderCount, Is.EqualTo(1));
-            Assert.That(provider.ReuseQuestions, Has.Count.EqualTo(20), "one for each time, and none for the time that was kept");
+            Assert.That(
+                provider.ReuseQuestions,
+                Has.Count.EqualTo(20),
+                "one for each time, and none for the time that was kept"
+            );
         }
     }
 
@@ -547,7 +598,11 @@ public sealed class HtmlFrameLaneTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(provider.MostDrawsAtOnce, Is.GreaterThanOrEqualTo(2), "upcoming frames overlapped across multiple tabs");
+            Assert.That(
+                provider.MostDrawsAtOnce,
+                Is.GreaterThanOrEqualTo(2),
+                "upcoming frames overlapped across multiple tabs"
+            );
             Assert.That(provider.Opened.Count, Is.InRange(2, 3), "extra lanes opened up to MaxLanes");
             Assert.That(provider.RenderCount, Is.EqualTo(totalFrames), "each frame was drawn exactly once");
         }
@@ -569,7 +624,11 @@ public sealed class HtmlFrameLaneTests
             service.PrefetchAhead(in current, [Job((i + 1) / 30.0, null), Job((i + 2) / 30.0, null)]);
             if (i > 0)
             {
-                Assert.That(service.OpenPageCount, Is.EqualTo(1), "no pending extra tab was requested for a static page");
+                Assert.That(
+                    service.OpenPageCount,
+                    Is.EqualTo(1),
+                    "no pending extra tab was requested for a static page"
+                );
             }
 
             Frame(service, seconds, null).Release();
@@ -602,7 +661,11 @@ public sealed class HtmlFrameLaneTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(service.OpenPageCount, Is.EqualTo(1), "no pending extra tab was requested past the page duration");
+            Assert.That(
+                service.OpenPageCount,
+                Is.EqualTo(1),
+                "no pending extra tab was requested past the page duration"
+            );
             Assert.That(provider.RenderCount, Is.EqualTo(rendersAtEnd));
             Assert.That(provider.Opened, Has.Count.EqualTo(1), "no extra tab was opened past the page duration");
         }
@@ -623,7 +686,11 @@ public sealed class HtmlFrameLaneTests
             service.PrefetchAhead(in current, [Job((i + 1) / 30.0, null), Job((i + 2) / 30.0, null)]);
             if (i > 0)
             {
-                Assert.That(service.OpenPageCount, Is.EqualTo(1), "no pending extra tab was requested without the frame contract");
+                Assert.That(
+                    service.OpenPageCount,
+                    Is.EqualTo(1),
+                    "no pending extra tab was requested without the frame contract"
+                );
             }
 
             Frame(service, seconds, null).Release();

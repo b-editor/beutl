@@ -23,11 +23,14 @@ public partial class EditViewModel
     private long _sceneChangeRevision;
     private long _savedSceneChangeRevision;
     private readonly PropertyReferenceIndex _propertyReferences;
+
     // Each operation as it happens, the ones that are no step of history too.
     private readonly IObservable<ChangeOperation> _operations;
 
-    internal bool HasUnsavedSceneChanges
-        => _sceneChangeRevision != _savedSceneChangeRevision || HistoryManager.HasPendingOperations || HasMediaRepairs.Value;
+    internal bool HasUnsavedSceneChanges =>
+        _sceneChangeRevision != _savedSceneChangeRevision
+        || HistoryManager.HasPendingOperations
+        || HasMediaRepairs.Value;
 
     private void OnEditorConfigPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -39,7 +42,7 @@ public partial class EditViewModel
                 FrameCacheManager.Value.Options = FrameCacheManager.Value.Options with
                 {
                     ColorType = (FrameCacheColorType)config.FrameCacheColorType.Value,
-                    Scale = (FrameCacheScale)config.FrameCacheScale.Value
+                    Scale = (FrameCacheScale)config.FrameCacheScale.Value,
                 };
             }
             else if (e.PropertyName is nameof(EditorConfig.IsFrameCacheEnabled))
@@ -51,12 +54,20 @@ public partial class EditViewModel
                     FrameCacheManager.Value.Clear();
                 }
             }
-            else if (e.PropertyName is nameof(EditorConfig.IsNodeCacheEnabled)
-                     or nameof(EditorConfig.NodeCacheMaxPixels)
-                     or nameof(EditorConfig.NodeCacheMinPixels))
+            else if (
+                e.PropertyName
+                is nameof(EditorConfig.IsNodeCacheEnabled)
+                    or nameof(EditorConfig.NodeCacheMaxPixels)
+                    or nameof(EditorConfig.NodeCacheMinPixels)
+            )
             {
                 _logger.LogInformation("Updating RenderNodeCacheHelper options due to EditorConfig change.");
-                ApplyNodeCacheOptions(Renderer.Value, RenderCacheOptions.CreateFromConfiguration(this.GetRequiredService<GlobalConfiguration>().EditorConfig));
+                ApplyNodeCacheOptions(
+                    Renderer.Value,
+                    RenderCacheOptions.CreateFromConfiguration(
+                        this.GetRequiredService<GlobalConfiguration>().EditorConfig
+                    )
+                );
             }
         }
     }
@@ -123,9 +134,14 @@ public partial class EditViewModel
             return;
         }
 
-        if (e.Kind is not (ProxyStoreChangeKind.Registered
-            or ProxyStoreChangeKind.StateChanged
-            or ProxyStoreChangeKind.Deleted))
+        if (
+            e.Kind
+            is not (
+                ProxyStoreChangeKind.Registered
+                or ProxyStoreChangeKind.StateChanged
+                or ProxyStoreChangeKind.Deleted
+            )
+        )
         {
             return;
         }
@@ -188,8 +204,7 @@ public partial class EditViewModel
         }
 
         Rational rate = Player.GetFrameRate();
-        cache.DeleteAndUpdateBlocks(affectedRanges
-            .Select(range => FrameCacheRanges.ToFrameRange(range, rate)));
+        cache.DeleteAndUpdateBlocks(affectedRanges.Select(range => FrameCacheRanges.ToFrameRange(range, rate)));
 
         // While paused, the shown bitmap is cloned into PlayerViewModel and does not observe the
         // deletion above, so re-render when the playhead sits in a changed range.
@@ -259,8 +274,9 @@ public partial class EditViewModel
         if (Player is { } player && FrameCacheManager.Value is { } cache)
         {
             Rational rate = player.GetFrameRate();
-            cache.DeleteAndUpdateBlocks(WithTransitions([range])
-                .Select(item => FrameCacheRanges.ToFrameRange(item, rate)));
+            cache.DeleteAndUpdateBlocks(
+                WithTransitions([range]).Select(item => FrameCacheRanges.ToFrameRange(item, rate))
+            );
         }
     }
 
@@ -283,8 +299,9 @@ public partial class EditViewModel
         {
             // The queued preview must neither read the old frame nor lose its new one to a late invalidation.
             Rational rate = Player.GetFrameRate();
-            FrameCacheManager.Value.DeleteAndUpdateBlocks(affectedRanges
-                .Select(item => FrameCacheRanges.ToFrameRange(item, rate)));
+            FrameCacheManager.Value.DeleteAndUpdateBlocks(
+                affectedRanges.Select(item => FrameCacheRanges.ToFrameRange(item, rate))
+            );
 
             // The edit asks for a render only where the edited element itself shows.
             if (Player.IsEditAffectingPreview(followerRanges))
@@ -320,9 +337,7 @@ public partial class EditViewModel
         {
             try
             {
-                using IDisposable fileWrite =
-                    await Workspace.BeginProjectFileWriteAsync(
-                        _autoSaveCancellation.Token);
+                using IDisposable fileWrite = await Workspace.BeginProjectFileWriteAsync(_autoSaveCancellation.Token);
                 if (_disposed)
                 {
                     return;
@@ -338,7 +353,8 @@ public partial class EditViewModel
                 var savedMediaUris = CollectMediaUris();
                 var savedFingerprints = new Dictionary<string, MediaFileFingerprint>(Scene.MediaFingerprints);
                 await _autoSaveService.AutoSaveAsync(list, _autoSaveCancellation.Token);
-                if (_disposed) return;
+                if (_disposed)
+                    return;
                 if (!_autoSaveFailed)
                 {
                     // A failed batch can leave older changes on disk until the next full save.
@@ -349,10 +365,7 @@ public partial class EditViewModel
                     SaveState();
                 }
             }
-            catch (OperationCanceledException)
-                when (_autoSaveCancellation.IsCancellationRequested)
-            {
-            }
+            catch (OperationCanceledException) when (_autoSaveCancellation.IsCancellationRequested) { }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An exception occurred while auto-saving the editor state.");
@@ -363,7 +376,8 @@ public partial class EditViewModel
     private List<TimeRange> GetAffectedTimeRanges(IList<ChangeOperation> list, out List<TimeRange> followerRanges)
     {
         followerRanges = WithTransitions(
-            _propertyReferences.GetAffectedElements(list).Select(element => element.Range));
+            _propertyReferences.GetAffectedElements(list).Select(element => element.Range)
+        );
         return [.. WithTransitions(list.SelectMany(GetAffectedTimeRangesFromOperation)).Union(followerRanges)];
     }
 
@@ -402,9 +416,13 @@ public partial class EditViewModel
                 yield break;
             }
 
-            if (IsInputListChange(collectionOp)
+            if (
+                IsInputListChange(collectionOp)
                 || FindSceneInputFromObject(collectionOp.Object) is not null
-                || collectionOp.Items.Any(item => item is CoreObject coreObj && FindSceneInputFromObject(coreObj) is not null))
+                || collectionOp.Items.Any(item =>
+                    item is CoreObject coreObj && FindSceneInputFromObject(coreObj) is not null
+                )
+            )
             {
                 yield return InputRange();
                 yield break;
@@ -416,9 +434,11 @@ public partial class EditViewModel
                 yield return element.Range;
             }
 
-            foreach (Element? item in collectionOp.Items
-                         .Select(i => i is CoreObject coreObj ? FindElementFromObject(coreObj) : null)
-                         .Where(i => i != null))
+            foreach (
+                Element? item in collectionOp
+                    .Items.Select(i => i is CoreObject coreObj ? FindElementFromObject(coreObj) : null)
+                    .Where(i => i != null)
+            )
             {
                 yield return item!.Range;
             }
@@ -426,20 +446,21 @@ public partial class EditViewModel
     }
 
     // An input, or a marker that an expression reads, can change every element, also one past the end of the scene.
-    private TimeRange InputRange()
-        => Scene.Children.Aggregate(
-            new TimeRange(Scene.Start.Value, Scene.Duration.Value), (range, element) => range.Union(element.Range));
+    private TimeRange InputRange() =>
+        Scene.Children.Aggregate(new TimeRange(Scene.Start.Value, Scene.Duration.Value), (range, element) =>
+            range.Union(element.Range)
+        );
 
-    private static bool IsMarkerListChange(ICollectionChangeOperation operation)
-        => operation.Object is Scene
-           && PropertyPathHelper.GetPropertyNameFromPath(operation.PropertyPath) == nameof(Scene.Markers);
+    private static bool IsMarkerListChange(ICollectionChangeOperation operation) =>
+        operation.Object is Scene
+        && PropertyPathHelper.GetPropertyNameFromPath(operation.PropertyPath) == nameof(Scene.Markers);
 
-    private static bool IsInputListChange(ICollectionChangeOperation operation)
-        => operation.Object is Scene
-           && PropertyPathHelper.GetPropertyNameFromPath(operation.PropertyPath) == nameof(Scene.Inputs);
+    private static bool IsInputListChange(ICollectionChangeOperation operation) =>
+        operation.Object is Scene
+        && PropertyPathHelper.GetPropertyNameFromPath(operation.PropertyPath) == nameof(Scene.Inputs);
 
-    private static SceneInput? FindSceneInputFromObject(object obj)
-        => (obj as IHierarchical)?.EnumerateAncestors<SceneInput>().FirstOrDefault();
+    private static SceneInput? FindSceneInputFromObject(object obj) =>
+        (obj as IHierarchical)?.EnumerateAncestors<SceneInput>().FirstOrDefault();
 
     private TimeRange? GetAffectedTimeRangeFromUpdateOperation(IUpdatePropertyValueOperation updateOp)
     {
@@ -459,8 +480,9 @@ public partial class EditViewModel
         if (obj is SceneMarker marker)
         {
             string markerProperty = PropertyPathHelper.GetPropertyNameFromPath(propertyPath);
-            return markerProperty is nameof(Marker.Time) or nameof(CoreObject.Name)
-                   && marker.FindHierarchicalParent<Scene>()?.TimingAffectsRender == true
+            return
+                markerProperty is nameof(Marker.Time) or nameof(CoreObject.Name)
+                && marker.FindHierarchicalParent<Scene>()?.TimingAffectsRender == true
                 ? InputRange()
                 : null;
         }
@@ -481,9 +503,10 @@ public partial class EditViewModel
 
                 if (updateOp.OldValue is MediaTime oldTime)
                 {
-                    TimeRange oldRange = propertyName == nameof(Element.Start)
-                        ? currentRange.WithStart(oldTime)
-                        : currentRange.WithDuration(oldTime);
+                    TimeRange oldRange =
+                        propertyName == nameof(Element.Start)
+                            ? currentRange.WithStart(oldTime)
+                            : currentRange.WithDuration(oldTime);
                     return currentRange.Union(oldRange);
                 }
 
@@ -501,17 +524,21 @@ public partial class EditViewModel
             // ZIndex is absent because a layer's ZIndex only changes in
             // LayerMoveService.ApplyMove, whose Element.ZIndex writes already
             // invalidate the same frame ranges via the Element branch above.
-            bool affectsGraphics = propertyName is nameof(TimelineLayer.IsVideoMuted)
-                or nameof(TimelineLayer.IsSolo)
-                or nameof(TimelineLayer.IsAudioMuted);
-            if (!affectsGraphics) return null;
+            bool affectsGraphics =
+                propertyName
+                is nameof(TimelineLayer.IsVideoMuted)
+                    or nameof(TimelineLayer.IsSolo)
+                    or nameof(TimelineLayer.IsAudioMuted);
+            if (!affectsGraphics)
+                return null;
 
             // Solo re-filters every layer; video/audio-mute only affect their own zIndex.
             bool soloChanged = propertyName == nameof(TimelineLayer.IsSolo);
             TimeRange? union = null;
             foreach (Element el in Scene.Children)
             {
-                if (!soloChanged && el.ZIndex.Value != layer.ZIndex.Value) continue;
+                if (!soloChanged && el.ZIndex.Value != layer.ZIndex.Value)
+                    continue;
                 union = union is { } u ? u.Union(el.Range) : el.Range;
             }
 

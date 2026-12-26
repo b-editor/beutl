@@ -94,8 +94,9 @@ public class PropertyFactoryTests
             Assert.That(property.IsReference, Is.True);
             Assert.That(property.IsAnimatable, Is.False);
             Assert.That(property.Value, Is.Null);
-            Assert.Throws<InvalidOperationException>(
-                () => property.SetKeyFrameAnimation(new KeyFrameAnimation<Drawable?>()));
+            Assert.Throws<InvalidOperationException>(() =>
+                property.SetKeyFrameAnimation(new KeyFrameAnimation<Drawable?>())
+            );
         }
     }
 
@@ -128,9 +129,7 @@ public class PropertyFactoryTests
     public void GetLocalizedName_ReturnsDisplayNameWhenAttributeSet()
     {
         IExpressionProperty<int> property = Property.CreateExpression(0);
-        property.SetAttributes(
-            "RawName",
-            new Attribute[] { new DisplayAttribute { Name = "Friendly" } });
+        property.SetAttributes("RawName", new Attribute[] { new DisplayAttribute { Name = "Friendly" } });
 
         Assert.That(Property.GetLocalizedName(property), Is.EqualTo("Friendly"));
     }

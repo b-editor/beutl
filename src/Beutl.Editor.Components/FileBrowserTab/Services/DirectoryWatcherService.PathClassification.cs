@@ -12,13 +12,11 @@ internal sealed partial class DirectoryWatcherService
         return ShouldExcludePath(
             path,
             BeutlEnvironment.GetTemplatesDirectoryPath(),
-            BeutlEnvironment.GetMaterialsDirectoryPath());
+            BeutlEnvironment.GetMaterialsDirectoryPath()
+        );
     }
 
-    internal bool ShouldExcludePath(
-        string path,
-        string templatesDirectoryPath,
-        string materialsDirectoryPath)
+    internal bool ShouldExcludePath(string path, string templatesDirectoryPath, string materialsDirectoryPath)
     {
         // Atomic saves create <document>.<guid:N>.tmp before replacing the document. These
         // transient events must not rebuild the browser on every edit, even inside templates.
@@ -30,10 +28,7 @@ internal sealed partial class DirectoryWatcherService
 
         // Templates and materials live below BEUTL_HOME/.beutl by default, so this exception wins over
         // the reserved-metadata rule. Resolution is cached per directory, as a burst reports many siblings.
-        if (IsTemplateOrMaterialPath(
-                path,
-                templatesDirectoryPath,
-                materialsDirectoryPath))
+        if (IsTemplateOrMaterialPath(path, templatesDirectoryPath, materialsDirectoryPath))
         {
             return false;
         }
@@ -46,12 +41,16 @@ internal sealed partial class DirectoryWatcherService
         return IsEditorDocument(path) && !Directory.Exists(path);
     }
 
-    private bool ShouldCheckEntries(string path)
-        => (IsEditorDocument(path) || IsEditorSaveTemporaryFile(path))
-           && (!HasReservedMetadataSegment(path)
-               || IsTemplateOrMaterialPath(path,
-                   BeutlEnvironment.GetTemplatesDirectoryPath(),
-                   BeutlEnvironment.GetMaterialsDirectoryPath()));
+    private bool ShouldCheckEntries(string path) =>
+        (IsEditorDocument(path) || IsEditorSaveTemporaryFile(path))
+        && (
+            !HasReservedMetadataSegment(path)
+            || IsTemplateOrMaterialPath(
+                path,
+                BeutlEnvironment.GetTemplatesDirectoryPath(),
+                BeutlEnvironment.GetMaterialsDirectoryPath()
+            )
+        );
 
     internal static bool IsEditorSaveTemporaryFile(ReadOnlySpan<char> path)
     {
@@ -61,26 +60,20 @@ internal sealed partial class DirectoryWatcherService
         ReadOnlySpan<char> name = path[..^4];
         int separator = name.LastIndexOf('.');
         return separator >= 0
-               // TryParseExact trims whitespace; generated suffixes must already be 32 hex digits.
-               && name.Length - separator - 1 == 32
-               && Guid.TryParseExact(name[(separator + 1)..], "N", out _)
-               && IsEditorDocument(name[..separator]);
+            // TryParseExact trims whitespace; generated suffixes must already be 32 hex digits.
+            && name.Length - separator - 1 == 32
+            && Guid.TryParseExact(name[(separator + 1)..], "N", out _)
+            && IsEditorDocument(name[..separator]);
     }
 
-    private static bool IsEditorDocument(ReadOnlySpan<char> path)
-        => path.EndsWith(".bep", StringComparison.OrdinalIgnoreCase)
-           || path.EndsWith(".scene", StringComparison.OrdinalIgnoreCase)
-           || path.EndsWith(".belm", StringComparison.OrdinalIgnoreCase);
+    private static bool IsEditorDocument(ReadOnlySpan<char> path) =>
+        path.EndsWith(".bep", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".scene", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".belm", StringComparison.OrdinalIgnoreCase);
 
-    private bool IsTemplateOrMaterialPath(
-        string path,
-        string templatesDirectoryPath,
-        string materialsDirectoryPath)
+    private bool IsTemplateOrMaterialPath(string path, string templatesDirectoryPath, string materialsDirectoryPath)
     {
-        if (IsConfiguredSpecialDirectory(
-                path,
-                templatesDirectoryPath,
-                materialsDirectoryPath))
+        if (IsConfiguredSpecialDirectory(path, templatesDirectoryPath, materialsDirectoryPath))
         {
             return true;
         }
@@ -97,15 +90,11 @@ internal sealed partial class DirectoryWatcherService
         try
         {
             canonicalDirectory = ResolveDirectoryIdentity(Path.GetFullPath(directory));
-            canonicalTemplatesDirectory = ResolveConfiguredDirectoryIdentity(
-                templatesDirectoryPath);
-            canonicalMaterialsDirectory = ResolveConfiguredDirectoryIdentity(
-                materialsDirectoryPath);
+            canonicalTemplatesDirectory = ResolveConfiguredDirectoryIdentity(templatesDirectoryPath);
+            canonicalMaterialsDirectory = ResolveConfiguredDirectoryIdentity(materialsDirectoryPath);
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return false;
         }
@@ -115,28 +104,21 @@ internal sealed partial class DirectoryWatcherService
             _directoryIdentities.Clear();
         }
 
-        return FilePathComparison.IsSameOrDescendantCanonicalPath(
-                   canonicalTemplatesDirectory,
-                   canonicalDirectory)
-               || FilePathComparison.IsSameOrDescendantCanonicalPath(
-                   canonicalMaterialsDirectory,
-                   canonicalDirectory);
+        return FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalTemplatesDirectory, canonicalDirectory)
+            || FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalMaterialsDirectory, canonicalDirectory);
     }
 
-    private bool IsConfiguredSpecialDirectory(
-        string path,
-        string templatesDirectoryPath,
-        string materialsDirectoryPath)
+    private bool IsConfiguredSpecialDirectory(string path, string templatesDirectoryPath, string materialsDirectoryPath)
     {
         try
         {
             string fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-            string fullTemplatesDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(
-                templatesDirectoryPath));
-            string fullMaterialsDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(
-                materialsDirectoryPath));
-            if (string.Equals(fullPath, fullTemplatesDirectory, StringComparison.Ordinal)
-                || string.Equals(fullPath, fullMaterialsDirectory, StringComparison.Ordinal))
+            string fullTemplatesDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(templatesDirectoryPath));
+            string fullMaterialsDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(materialsDirectoryPath));
+            if (
+                string.Equals(fullPath, fullTemplatesDirectory, StringComparison.Ordinal)
+                || string.Equals(fullPath, fullMaterialsDirectory, StringComparison.Ordinal)
+            )
             {
                 return true;
             }
@@ -148,18 +130,18 @@ internal sealed partial class DirectoryWatcherService
 
             string canonicalPath = FilePathComparison.ResolveCanonicalPath(fullPath);
             return string.Equals(
-                       canonicalPath,
-                       ResolveConfiguredDirectoryIdentity(templatesDirectoryPath),
-                       StringComparison.Ordinal)
-                   || string.Equals(
-                       canonicalPath,
-                       ResolveConfiguredDirectoryIdentity(materialsDirectoryPath),
-                       StringComparison.Ordinal);
+                    canonicalPath,
+                    ResolveConfiguredDirectoryIdentity(templatesDirectoryPath),
+                    StringComparison.Ordinal
+                )
+                || string.Equals(
+                    canonicalPath,
+                    ResolveConfiguredDirectoryIdentity(materialsDirectoryPath),
+                    StringComparison.Ordinal
+                );
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return false;
         }
@@ -175,9 +157,7 @@ internal sealed partial class DirectoryWatcherService
             return canonicalPath;
         }
 
-        return _configuredSpecialDirectoryIdentities.TryGetValue(
-            fullPath,
-            out string? previousIdentity)
+        return _configuredSpecialDirectoryIdentities.TryGetValue(fullPath, out string? previousIdentity)
             ? previousIdentity
             : FilePathComparison.ResolveCanonicalPath(fullPath);
     }
@@ -185,8 +165,10 @@ internal sealed partial class DirectoryWatcherService
     private string ResolveDirectoryIdentity(string fullPath)
     {
         string fingerprint = CreateLinkFingerprint(fullPath);
-        if (_directoryIdentities.TryGetValue(fullPath, out DirectoryIdentity? identity)
-            && string.Equals(identity.LinkFingerprint, fingerprint, StringComparison.Ordinal))
+        if (
+            _directoryIdentities.TryGetValue(fullPath, out DirectoryIdentity? identity)
+            && string.Equals(identity.LinkFingerprint, fingerprint, StringComparison.Ordinal)
+        )
         {
             return identity.CanonicalPath;
         }
@@ -199,29 +181,27 @@ internal sealed partial class DirectoryWatcherService
     private static string CreateLinkFingerprint(string directory)
     {
         string root = Path.GetPathRoot(directory)
-                      ?? throw new ArgumentException(
-                          "The directory has no filesystem root.",
-                          nameof(directory));
+            ?? throw new ArgumentException("The directory has no filesystem root.", nameof(directory));
         string current = root;
         var fingerprint = new StringBuilder();
-        foreach (string segment in directory[root.Length..].Split(
-                     [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-                     StringSplitOptions.RemoveEmptyEntries))
+        foreach (
+            string segment in directory[root.Length..]
+                .Split(
+                    [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                    StringSplitOptions.RemoveEmptyEntries
+                )
+        )
         {
             current = Path.Combine(current, segment);
             var info = new DirectoryInfo(current);
             string? linkTarget = info.LinkTarget;
-            fingerprint.Append(segment)
-                .Append('=')
-                .Append(linkTarget);
+            fingerprint.Append(segment).Append('=').Append(linkTarget);
             if (linkTarget is not null)
             {
-                fingerprint.Append("->")
-                    .Append(info.ResolveLinkTarget(returnFinalTarget: true)?.FullName);
+                fingerprint.Append("->").Append(info.ResolveLinkTarget(returnFinalTarget: true)?.FullName);
             }
 
-            fingerprint
-                .Append('\0');
+            fingerprint.Append('\0');
         }
 
         return fingerprint.ToString();
@@ -231,14 +211,17 @@ internal sealed partial class DirectoryWatcherService
     {
         string fullPath = Path.GetFullPath(path);
         string root = Path.GetPathRoot(fullPath)
-                      ?? throw new ArgumentException("The path has no filesystem root.", nameof(path));
+            ?? throw new ArgumentException("The path has no filesystem root.", nameof(path));
         string parent = root;
-        foreach (string segment in fullPath[root.Length..].Split(
-                     [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-                     StringSplitOptions.RemoveEmptyEntries))
+        foreach (
+            string segment in fullPath[root.Length..]
+                .Split(
+                    [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                    StringSplitOptions.RemoveEmptyEntries
+                )
+        )
         {
-            if (AreSameChildPath(parent, segment, ".git")
-                || AreSameChildPath(parent, segment, ".beutl"))
+            if (AreSameChildPath(parent, segment, ".git") || AreSameChildPath(parent, segment, ".beutl"))
             {
                 return true;
             }
@@ -251,11 +234,6 @@ internal sealed partial class DirectoryWatcherService
 
     private static bool AreSameChildPath(string parent, string leftName, string rightName)
     {
-        return FilePathComparison.TryAreSameChildPath(
-                   parent,
-                   leftName,
-                   rightName,
-                   out bool areSame)
-               && areSame;
+        return FilePathComparison.TryAreSameChildPath(parent, leftName, rightName, out bool areSame) && areSame;
     }
 }

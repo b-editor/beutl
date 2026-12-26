@@ -20,7 +20,8 @@ internal static class BpmEstimateService
         FontManager fonts,
         DecoderRegistry? decoders,
         CancellationToken cancellationToken,
-        IProgress<int>? progress = null)
+        IProgress<int>? progress = null
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanAnalyze(element))
@@ -38,23 +39,17 @@ internal static class BpmEstimateService
 
         // Read once: the clip can be moved while its audio is composed.
         MediaTime start = element.Start.Value;
-        var range = new TimeRange(
-            start,
-            MediaTime.FromSamples(totalSamples, sampleRate));
-        float[] samples = await ElementAudioSampler.ReadMonoAsync(
-            scene,
-            element,
-            range,
-            sampleRate,
-            fonts,
-            decoders,
-            cancellationToken,
-            progress).ConfigureAwait(false);
+        var range = new TimeRange(start, MediaTime.FromSamples(totalSamples, sampleRate));
+        float[] samples = await ElementAudioSampler
+            .ReadMonoAsync(scene, element, range, sampleRate, fonts, decoders, cancellationToken, progress)
+            .ConfigureAwait(false);
 
         var analyzer = new AudioRhythmAnalyzer(decoders);
         AudioRhythmAnalysis analysis = await Task.Run(
-            () => analyzer.AnalyzePcm(samples, sampleRate, cancellationToken),
-            cancellationToken).ConfigureAwait(false);
+                () => analyzer.AnalyzePcm(samples, sampleRate, cancellationToken),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         if (!(analysis.EstimatedBpm > 0) || analysis.BeatTimesSeconds.Count == 0)
         {
             return null;
@@ -91,6 +86,7 @@ internal static class BpmEstimateService
             bpm,
             current.Subdivisions,
             MediaTime.FromSeconds(Math.Max(0, firstBeatOffsetSeconds)),
-            true);
+            true
+        );
     }
 }

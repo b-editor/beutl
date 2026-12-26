@@ -41,12 +41,22 @@ public sealed class TimelineLayerHeightTests
         {
             size.Value = TimelineLayerSize.Small;
             using var host = await TimelineTestHost.CreateAsync(
-                "timeline-row-height", MediaTime.FromSeconds(10), [Clip(1)],
-                theme: ThemeVariant.Dark);
+                "timeline-row-height",
+                MediaTime.FromSeconds(10),
+                [Clip(1)],
+                theme: ThemeVariant.Dark
+            );
             TimelineTabViewModel timeline = host.Model;
 
-            foreach (TimelineLayerSize preset in new[]
-                     { TimelineLayerSize.Small, TimelineLayerSize.Medium, TimelineLayerSize.Large, TimelineLayerSize.Small })
+            foreach (
+                TimelineLayerSize preset in new[]
+                {
+                    TimelineLayerSize.Small,
+                    TimelineLayerSize.Medium,
+                    TimelineLayerSize.Large,
+                    TimelineLayerSize.Small,
+                }
+            )
             {
                 size.Value = preset;
                 HeadlessTestHelpers.Render(3);
@@ -59,20 +69,29 @@ public sealed class TimelineLayerHeightTests
                     Assert.That(clip.Bounds.Y, Is.EqualTo(rowHeight));
                     Assert.That(header.Bounds.Height, Is.EqualTo(rowHeight));
                     Assert.That(timeline.LayerHeaders[1].Height.Value, Is.EqualTo(rowHeight));
-                    Assert.That(host.Timeline.Children.OfType<TimelineBackground>().Single().ItemHeight, Is.EqualTo(rowHeight));
+                    Assert.That(
+                        host.Timeline.Children.OfType<TimelineBackground>().Single().ItemHeight,
+                        Is.EqualTo(rowHeight)
+                    );
                     Assert.That(timeline.ToLayerNumber(1.75 * rowHeight), Is.EqualTo(1));
                     // The clip's top is still on row 1, while its centre is on row 2.
                     Assert.That(timeline.ToLayerNumber(new Thickness(0, 1.625 * rowHeight, 0, 0)), Is.EqualTo(2));
                 });
 
                 var headerGrid = (Grid)header.Content!;
-                Control[] buttons = headerGrid.GetVisualDescendants().OfType<Control>()
-                    .Where(child => child is ToggleButton or SimpleColorPickerButton).ToArray();
+                Control[] buttons = headerGrid
+                    .GetVisualDescendants()
+                    .OfType<Control>()
+                    .Where(child => child is ToggleButton or SimpleColorPickerButton)
+                    .ToArray();
                 Assert.That(buttons, Has.Length.EqualTo(5));
                 Assert.Multiple(() =>
                 {
                     Assert.That(buttons.Select(button => button.Bounds.Height), Is.All.EqualTo(25));
-                    Assert.That(buttons.Select(button => button.Bounds.Center.Y), Is.All.EqualTo(rowHeight / 2).Within(0.5));
+                    Assert.That(
+                        buttons.Select(button => button.Bounds.Center.Y),
+                        Is.All.EqualTo(rowHeight / 2).Within(0.5)
+                    );
                 });
 
                 int count = timeline.LayerHeaders.Count;
@@ -102,7 +121,10 @@ public sealed class TimelineLayerHeightTests
         {
             size.Value = TimelineLayerSize.Small;
             using var host = await TimelineTestHost.CreateAsync(
-                "timeline-centered-label", MediaTime.FromSeconds(10), [Clip(0)]);
+                "timeline-centered-label",
+                MediaTime.FromSeconds(10),
+                [Clip(0)]
+            );
             ElementView clip = FindClip(host, 0);
             var model = (ElementViewModel)clip.DataContext!;
             // A matte adds a leading column that the rename text must also clear.
@@ -162,24 +184,44 @@ public sealed class TimelineLayerHeightTests
             size.Value = TimelineLayerSize.Small;
             var shape = new RectShape();
             using var host = await TimelineTestHost.CreateAsync(
-                "timeline-inline-row-height", MediaTime.FromSeconds(10),
+                "timeline-inline-row-height",
+                MediaTime.FromSeconds(10),
                 [
-                    new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(2), 1,
-                        new ElementSource.EngineObject(() => shape)),
-                    Clip(2)
-                ], theme: ThemeVariant.Dark);
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(2),
+                        1,
+                        new ElementSource.EngineObject(() => shape)
+                    ),
+                    Clip(2),
+                ],
+                theme: ThemeVariant.Dark
+            );
             Element animated = host.Scene.Children.Single(clip => clip.ZIndex.Value == 1);
-            foreach (AnimatableProperty<float> property in
-                     new[] { (AnimatableProperty<float>)shape.Width, (AnimatableProperty<float>)shape.Opacity })
+            foreach (
+                AnimatableProperty<float> property in new[]
+                {
+                    (AnimatableProperty<float>)shape.Width,
+                    (AnimatableProperty<float>)shape.Opacity,
+                }
+            )
             {
                 var animation = new KeyFrameAnimation<float>();
-                animation.KeyFrames.Add(new KeyFrame<float>
-                { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 100 } });
+                animation.KeyFrames.Add(
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 100 } }
+                );
                 property.SetKeyFrameAnimation(animation);
                 host.Model.AttachInline(new AnimatablePropertyAdapter<float>(property, shape), animated);
             }
 
-            foreach (TimelineLayerSize preset in new[] { TimelineLayerSize.Medium, TimelineLayerSize.Small, TimelineLayerSize.Large })
+            foreach (
+                TimelineLayerSize preset in new[]
+                {
+                    TimelineLayerSize.Medium,
+                    TimelineLayerSize.Small,
+                    TimelineLayerSize.Large,
+                }
+            )
             {
                 size.Value = preset;
                 HeadlessTestHelpers.Render(3);
@@ -189,26 +231,42 @@ public sealed class TimelineLayerHeightTests
                 {
                     Assert.That(header.Inlines, Has.Count.EqualTo(2));
                     Assert.That(header.Height.Value, Is.EqualTo(3 * rowHeight));
-                    Assert.That(header.Inlines.Select(inline => inline.Margin.Value.Top),
-                        Is.EqualTo(new[] { 2 * rowHeight, 3 * rowHeight }));
+                    Assert.That(
+                        header.Inlines.Select(inline => inline.Margin.Value.Top),
+                        Is.EqualTo(new[] { 2 * rowHeight, 3 * rowHeight })
+                    );
                     Assert.That(FindClip(host, 2).Bounds.Y, Is.EqualTo(4 * rowHeight));
                 });
 
                 InlineAnimationLayer[] layers = host.Timeline.Children.OfType<InlineAnimationLayer>().ToArray();
-                InlineAnimationLayerHeader[] inlineHeaders = FindHeader(host, 1).GetVisualDescendants()
-                    .OfType<InlineAnimationLayerHeader>().ToArray();
+                InlineAnimationLayerHeader[] inlineHeaders = FindHeader(host, 1)
+                    .GetVisualDescendants()
+                    .OfType<InlineAnimationLayerHeader>()
+                    .ToArray();
                 Assert.Multiple(() =>
                 {
-                    Assert.That(layers.Select(layer => layer.Bounds.Height), Is.EqualTo(new[] { rowHeight, rowHeight }));
-                    Assert.That(layers.Select(layer => layer.Bounds.Y), Is.EqualTo(new[] { 2 * rowHeight, 3 * rowHeight }));
-                    Assert.That(inlineHeaders.Select(layer => layer.Bounds.Height), Is.EqualTo(new[] { rowHeight, rowHeight }));
+                    Assert.That(
+                        layers.Select(layer => layer.Bounds.Height),
+                        Is.EqualTo(new[] { rowHeight, rowHeight })
+                    );
+                    Assert.That(
+                        layers.Select(layer => layer.Bounds.Y),
+                        Is.EqualTo(new[] { 2 * rowHeight, 3 * rowHeight })
+                    );
+                    Assert.That(
+                        inlineHeaders.Select(layer => layer.Bounds.Height),
+                        Is.EqualTo(new[] { rowHeight, rowHeight })
+                    );
                 });
                 var inlineGrid = (Grid)inlineHeaders[0].Content!;
                 Button[] buttons = inlineGrid.Children.OfType<Button>().ToArray();
                 Assert.Multiple(() =>
                 {
                     Assert.That(buttons.Select(button => button.Bounds.Height), Is.All.EqualTo(25));
-                    Assert.That(buttons.Select(button => button.Bounds.Center.Y), Is.All.EqualTo(rowHeight / 2).Within(0.5));
+                    Assert.That(
+                        buttons.Select(button => button.Bounds.Center.Y),
+                        Is.All.EqualTo(rowHeight / 2).Within(0.5)
+                    );
                 });
                 if (preset == TimelineLayerSize.Large)
                     HeadlessCapture.SaveIfRequested(host.Window, nameof(TimelineLayerHeightTests), "large-inline");
@@ -251,13 +309,19 @@ public sealed class TimelineLayerHeightTests
         {
             size.Value = TimelineLayerSize.Small;
             using var host = await TimelineTestHost.CreateAsync(
-                "timeline-compact-row-height", MediaTime.FromSeconds(10),
+                "timeline-compact-row-height",
+                MediaTime.FromSeconds(10),
                 [
                     Clip(0, start: 1, length: 0.05),
-                    new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(2), 1,
-                        new ElementSource.EngineObject(() => new PortalObject { Count = { Value = 2 } })),
-                    Clip(3, start: 2, length: 0.05)
-                ]);
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(2),
+                        1,
+                        new ElementSource.EngineObject(() => new PortalObject { Count = { Value = 2 } })
+                    ),
+                    Clip(3, start: 2, length: 0.05),
+                ]
+            );
             TimelineTabViewModel timeline = host.Model;
             Element compact = host.Scene.Children.Single(clip => clip.ZIndex.Value == 0);
             Element portal = host.Scene.Children.Single(clip => clip.ZIndex.Value == 1);
@@ -280,14 +344,23 @@ public sealed class TimelineLayerHeightTests
                 Assert.That(timeline.FindViewModelFor(unrealized), Is.Null);
                 Assert.That(unrealizedBounds.Y, Is.EqualTo(192));
                 Assert.That(unrealizedBounds.Height, Is.EqualTo(64));
-                Assert.That(IsCompactHit(compactBounds, 48), Is.True, "The row-0 viewport entry must grow even though its top stays fixed.");
-                Assert.That(IsCompactHit(unrealizedBounds, 48), Is.True, "The compact surface must use the taller bounds.");
+                Assert.That(
+                    IsCompactHit(compactBounds, 48),
+                    Is.True,
+                    "The row-0 viewport entry must grow even though its top stays fixed."
+                );
+                Assert.That(
+                    IsCompactHit(unrealizedBounds, 48),
+                    Is.True,
+                    "The compact surface must use the taller bounds."
+                );
             });
 
             bool IsCompactHit(Rect bounds, double rowOffset)
             {
                 var point = new Point(bounds.Center.X, bounds.Y + rowOffset);
-                return host.Timeline.Children.OfType<CompactElementLayer>()
+                return host
+                    .Timeline.Children.OfType<CompactElementLayer>()
                     .Any(layer => layer.HitTest(host.Timeline.TranslatePoint(point, layer)!.Value));
             }
         }
@@ -307,7 +380,10 @@ public sealed class TimelineLayerHeightTests
         {
             size.Value = TimelineLayerSize.Small;
             using var host = await TimelineTestHost.CreateAsync(
-                "timeline-batched-row-height", MediaTime.FromSeconds(10), show: false);
+                "timeline-batched-row-height",
+                MediaTime.FromSeconds(10),
+                show: false
+            );
             TimelineTabViewModel timeline = host.Model;
             timeline.Options.Value = timeline.Options.Value with { MaxLayerCount = 60 };
             var notifications = new List<LayerHeaderViewModel?>();
@@ -327,7 +403,11 @@ public sealed class TimelineLayerHeightTests
             size.Value = TimelineLayerSize.Small;
             Assert.Multiple(() =>
             {
-                Assert.That(notifications, Has.Count.EqualTo(2), "An invalid preset falls back to Small without an extra update.");
+                Assert.That(
+                    notifications,
+                    Has.Count.EqualTo(2),
+                    "An invalid preset falls back to Small without an extra update."
+                );
                 Assert.That(lastRowTops[^1], Is.EqualTo(59 * 25));
             });
         }
@@ -349,7 +429,10 @@ public sealed class TimelineLayerHeightTests
         {
             size.Value = TimelineLayerSize.Large;
             using var host = await TimelineTestHost.CreateAsync(
-                "timeline-large-drag", MediaTime.FromSeconds(10), [Clip(0), Clip(1)]);
+                "timeline-large-drag",
+                MediaTime.FromSeconds(10),
+                [Clip(0), Clip(1)]
+            );
             host.Model.ClearSelected();
             HeadlessTestHelpers.Render(3);
             Element moved = host.Scene.Children.Single(clip => clip.ZIndex.Value == 0);
@@ -386,22 +469,34 @@ public sealed class TimelineLayerHeightTests
             config.TimelineLayerSize.Value = TimelineLayerSize.Small;
             using var viewModel = new EditorSettingsPageViewModel(TestShell.Configuration);
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 700,
+                RequestedThemeVariant = ThemeVariant.Dark,
+            };
             try
             {
                 window.Show();
                 HeadlessTestHelpers.Render(3);
-                var row = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+                var row = page.GetVisualDescendants()
+                    .OfType<OptionsDisplayItem>()
                     .Single(item => Equals(item.Header, SettingsStrings.TimelineLayerSize));
                 var picker = (ComboBox)row.ActionButton!;
                 Assert.Multiple(() =>
                 {
-                    Assert.That(picker.Items.OfType<ComboBoxItem>().Select(item => item.Content), Is.EqualTo(new[]
-                    {
-                        SettingsStrings.TimelineLayerSize_Small,
-                        SettingsStrings.TimelineLayerSize_Medium,
-                        SettingsStrings.TimelineLayerSize_Large
-                    }));
+                    Assert.That(
+                        picker.Items.OfType<ComboBoxItem>().Select(item => item.Content),
+                        Is.EqualTo(
+                            new[]
+                            {
+                                SettingsStrings.TimelineLayerSize_Small,
+                                SettingsStrings.TimelineLayerSize_Medium,
+                                SettingsStrings.TimelineLayerSize_Large,
+                            }
+                        )
+                    );
                     Assert.That(picker.SelectedIndex, Is.Zero);
                 });
 
@@ -439,7 +534,10 @@ public sealed class TimelineLayerHeightTests
     {
         await TestReset.ResetShellAsync();
         using var host = await TimelineTestHost.CreateAsync(
-            "timeline-layer-height-menu", MediaTime.FromSeconds(10), show: false);
+            "timeline-layer-height-menu",
+            MediaTime.FromSeconds(10),
+            show: false
+        );
         var menu = (FAMenuFlyout)host.Timeline.ContextFlyout!;
         Assert.That(MenuLabels(menu.Items), Does.Not.Contain(SettingsStrings.TimelineLayerSize));
 
@@ -461,14 +559,22 @@ public sealed class TimelineLayerHeightTests
         }
     }
 
-    private static ElementDescription Clip(int layer, double start = 0, double length = 2)
-        => new(MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layer, new ElementSource.EngineObject(() => new RectShape()));
+    private static ElementDescription Clip(int layer, double start = 0, double length = 2) =>
+        new(
+            MediaTime.FromSeconds(start),
+            MediaTime.FromSeconds(length),
+            layer,
+            new ElementSource.EngineObject(() => new RectShape())
+        );
 
-    private static ElementView FindClip(TimelineTestHost host, int layer)
-        => host.Timeline.Children.OfType<ElementView>()
+    private static ElementView FindClip(TimelineTestHost host, int layer) =>
+        host
+            .Timeline.Children.OfType<ElementView>()
             .Single(view => ((ElementViewModel)view.DataContext!).Model.ZIndex.Value == layer);
 
-    private static LayerHeader FindHeader(TimelineTestHost host, int layer)
-        => host.View.GetVisualDescendants().OfType<LayerHeader>()
+    private static LayerHeader FindHeader(TimelineTestHost host, int layer) =>
+        host
+            .View.GetVisualDescendants()
+            .OfType<LayerHeader>()
             .Single(header => ((LayerHeaderViewModel)header.DataContext!).Number == layer);
 }

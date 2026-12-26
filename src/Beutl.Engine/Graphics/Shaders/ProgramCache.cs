@@ -1,5 +1,4 @@
 ﻿using System.Runtime.ExceptionServices;
-
 using Beutl.Graphics.Effects;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
@@ -28,12 +27,9 @@ internal sealed class ProgramCache<TProgram> : IDisposable
     private long _evictions;
     private bool _disposed;
 
-    public ProgramCache(
-        Func<TProgram, long> retainedByteSize,
-        long maxRetainedBytes)
+    public ProgramCache(Func<TProgram, long> retainedByteSize, long maxRetainedBytes)
     {
-        _retainedByteSize = retainedByteSize
-            ?? throw new ArgumentNullException(nameof(retainedByteSize));
+        _retainedByteSize = retainedByteSize ?? throw new ArgumentNullException(nameof(retainedByteSize));
         ArgumentOutOfRangeException.ThrowIfNegative(maxRetainedBytes);
         _maxRetainedBytes = maxRetainedBytes;
     }
@@ -44,13 +40,7 @@ internal sealed class ProgramCache<TProgram> : IDisposable
         {
             lock (_gate)
             {
-                return new ProgramCacheStatistics(
-                    _hits,
-                    _misses,
-                    _creations,
-                    _evictions,
-                    _lru.Count,
-                    _retainedBytes);
+                return new ProgramCacheStatistics(_hits, _misses, _creations, _evictions, _lru.Count, _retainedBytes);
             }
         }
     }
@@ -62,7 +52,8 @@ internal sealed class ProgramCache<TProgram> : IDisposable
     public ProgramCacheLease<TProgram> GetOrCreate(
         SkslMergedProgram program,
         ProgramCacheContextKey context,
-        Func<SkslMergedProgram, TProgram> create)
+        Func<SkslMergedProgram, TProgram> create
+    )
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(create);
@@ -77,7 +68,8 @@ internal sealed class ProgramCache<TProgram> : IDisposable
         ShaderProgramIdentity identity,
         ProgramCacheContextKey context,
         TState factoryState,
-        Func<TState, TProgram> create)
+        Func<TState, TProgram> create
+    )
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(context);
@@ -89,7 +81,8 @@ internal sealed class ProgramCache<TProgram> : IDisposable
         ShaderProgramIdentity identity,
         ProgramCacheContextKey context,
         TState factoryState,
-        Func<TState, TProgram> create)
+        Func<TState, TProgram> create
+    )
     {
         lock (_gate)
         {
@@ -100,39 +93,24 @@ internal sealed class ProgramCache<TProgram> : IDisposable
                 _hits++;
                 Touch(entry);
                 entry.LeaseCount++;
-                return new ProgramCacheLease<TProgram>(
-                    this,
-                    entry,
-                    entry.Program,
-                    isCacheHit: true);
+                return new ProgramCacheLease<TProgram>(this, entry, entry.Program, isCacheHit: true);
             }
 
             _misses++;
             TProgram created = CreateProgram(factoryState, create, out long retainedBytes);
             if (_maxRetainedBytes == 0 || retainedBytes > _maxRetainedBytes)
             {
-                return new ProgramCacheLease<TProgram>(
-                    this,
-                    entry: null,
-                    created,
-                    isCacheHit: false);
+                return new ProgramCacheLease<TProgram>(this, entry: null, created, isCacheHit: false);
             }
 
             var key = new CacheKey(identity, context);
-            var inserted = new Entry(identity, context, created, retainedBytes)
-            {
-                LeaseCount = 1,
-            };
+            var inserted = new Entry(identity, context, created, retainedBytes) { LeaseCount = 1 };
             inserted.LruNode = _lru.AddFirst(inserted);
             _entries.Add(key, inserted);
             _retainedBytes = checked(_retainedBytes + retainedBytes);
             List<TProgram>? evicted = TrimToBudget();
             LogCleanupFailure(DisposeProgramsBestEffort(evicted));
-            return new ProgramCacheLease<TProgram>(
-                this,
-                inserted,
-                inserted.Program,
-                isCacheHit: false);
+            return new ProgramCacheLease<TProgram>(this, inserted, inserted.Program, isCacheHit: false);
         }
     }
 
@@ -145,8 +123,8 @@ internal sealed class ProgramCache<TProgram> : IDisposable
         ArgumentNullException.ThrowIfNull(deviceIdentity);
         ArgumentNullException.ThrowIfNull(contextIdentity);
         return EvictWhere(context =>
-            Equals(context.DeviceIdentity, deviceIdentity)
-            && Equals(context.ContextIdentity, contextIdentity));
+            Equals(context.DeviceIdentity, deviceIdentity) && Equals(context.ContextIdentity, contextIdentity)
+        );
     }
 
     /// <summary>
@@ -168,17 +146,16 @@ internal sealed class ProgramCache<TProgram> : IDisposable
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_activeContexts.TryGetValue(deviceIdentity, out object? current)
-                && Equals(current, contextIdentity))
+            if (_activeContexts.TryGetValue(deviceIdentity, out object? current) && Equals(current, contextIdentity))
             {
                 return 0;
             }
 
             _activeContexts[deviceIdentity] = contextIdentity;
-            Entry[] matches = _lru
-                .Where(entry =>
+            Entry[] matches = _lru.Where(entry =>
                     Equals(entry.Context.DeviceIdentity, deviceIdentity)
-                    && !Equals(entry.Context.ContextIdentity, contextIdentity))
+                    && !Equals(entry.Context.ContextIdentity, contextIdentity)
+                )
                 .ToArray();
             count = matches.Length;
             disposable = DetachEntries(matches);
@@ -219,7 +196,8 @@ internal sealed class ProgramCache<TProgram> : IDisposable
                 if (!ReferenceEquals(entry.Program, program) || entry.LeaseCount <= 0)
                 {
                     throw new InvalidOperationException(
-                        "A program-cache lease does not match an active cached checkout.");
+                        "A program-cache lease does not match an active cached checkout."
+                    );
                 }
 
                 entry.LeaseCount--;
@@ -238,10 +216,7 @@ internal sealed class ProgramCache<TProgram> : IDisposable
         disposalFailure?.Throw();
     }
 
-    private TProgram CreateProgram<TState>(
-        TState factoryState,
-        Func<TState, TProgram> create,
-        out long retainedBytes)
+    private TProgram CreateProgram<TState>(TState factoryState, Func<TState, TProgram> create, out long retainedBytes)
     {
         TProgram program = create(factoryState)
             ?? throw new InvalidOperationException("The program factory returned null.");
@@ -251,8 +226,7 @@ internal sealed class ProgramCache<TProgram> : IDisposable
             retainedBytes = _retainedByteSize(program);
             if (retainedBytes <= 0)
             {
-                throw new InvalidOperationException(
-                    "A compiled program must report a positive retained byte size.");
+                throw new InvalidOperationException("A compiled program must report a positive retained byte size.");
             }
 
             return program;
@@ -264,13 +238,9 @@ internal sealed class ProgramCache<TProgram> : IDisposable
         }
     }
 
-    private Entry? FindEntry(
-        ShaderProgramIdentity identity,
-        ProgramCacheContextKey context)
+    private Entry? FindEntry(ShaderProgramIdentity identity, ProgramCacheContextKey context)
     {
-        return _entries.TryGetValue(new CacheKey(identity, context), out Entry? entry)
-            ? entry
-            : null;
+        return _entries.TryGetValue(new CacheKey(identity, context), out Entry? entry) ? entry : null;
     }
 
     private void Touch(Entry entry)
@@ -382,7 +352,8 @@ internal sealed class ProgramCache<TProgram> : IDisposable
         ShaderProgramIdentity identity,
         ProgramCacheContextKey context,
         TProgram program,
-        long retainedBytes)
+        long retainedBytes
+    )
     {
         public ShaderProgramIdentity Identity { get; } = identity;
 
@@ -401,7 +372,5 @@ internal sealed class ProgramCache<TProgram> : IDisposable
         public bool IsEvicted { get; set; }
     }
 
-    private readonly record struct CacheKey(
-        ShaderProgramIdentity Identity,
-        ProgramCacheContextKey Context);
+    private readonly record struct CacheKey(ShaderProgramIdentity Identity, ProgramCacheContextKey Context);
 }

@@ -27,9 +27,8 @@ public sealed partial class BrushEditor : UserControl
     private readonly LazyPresenterEditorParts _parts;
     private readonly bool _isField;
 
-    public BrushEditor() : this(isField: false)
-    {
-    }
+    public BrushEditor()
+        : this(isField: false) { }
 
     // isField shows the brush as a field of the element panel: a swatch that opens the picker, and the menu with a right
     // click.
@@ -42,7 +41,8 @@ public sealed partial class BrushEditor : UserControl
             content,
             () => DataContext is not BrushEditorViewModel { IsPresenter.Value: true },
             BuildContent,
-            BuildReferenceEditor);
+            BuildReferenceEditor
+        );
         FallbackObjectViewHelper.Attach(this, view =>
         {
             _parts.EnsureContent();
@@ -101,8 +101,8 @@ public sealed partial class BrushEditor : UserControl
         }
     }
 
-    private void AttachLazyBrushTypeItems(FAMenuFlyout flyout)
-        => LazyPresenterEditorParts.PopulateOnFirstOpening(flyout, () => AddBrushTypeItems(flyout));
+    private void AttachLazyBrushTypeItems(FAMenuFlyout flyout) =>
+        LazyPresenterEditorParts.PopulateOnFirstOpening(flyout, () => AddBrushTypeItems(flyout));
 
     // The type menu and the reference editor's menu offer the same brush types.
     private void AddBrushTypeItems(FAMenuFlyout flyout)
@@ -116,7 +116,7 @@ public sealed partial class BrushEditor : UserControl
             ("PerlinNoise", "IsPerlinNoise.Value", GraphicsStrings.PerlinNoiseBrush),
             ("Drawable", "IsDrawable.Value", GraphicsStrings.Drawable),
             ("Presenter", "IsPresenter.Value", GraphicsStrings.Presenter),
-            ("Null", "!Value.Value", StatusStrings.None)
+            ("Null", "!Value.Value", StatusStrings.None),
         };
         foreach ((string tag, string isChecked, string text) in items)
         {
@@ -124,7 +124,10 @@ public sealed partial class BrushEditor : UserControl
             {
                 Tag = tag,
                 Text = text,
-                [!FARadioMenuFlyoutItem.IsCheckedProperty] = new ReflectionBinding(isChecked) { Mode = BindingMode.OneWay }
+                [!FARadioMenuFlyoutItem.IsCheckedProperty] = new ReflectionBinding(isChecked)
+                {
+                    Mode = BindingMode.OneWay,
+                },
             };
             item.Click += ChangeBrushType;
             flyout.Items.Add(item);
@@ -133,7 +136,8 @@ public sealed partial class BrushEditor : UserControl
 
     private void Drop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         if (EditorDragDropHelper.TryApplyDroppedTemplate(e, viewModel))
         {
@@ -164,7 +168,8 @@ public sealed partial class BrushEditor : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (_flyout == null) return;
+        if (_flyout == null)
+            return;
 
         if (change.Property == BrushProperty)
         {
@@ -199,7 +204,8 @@ public sealed partial class BrushEditor : UserControl
 
     private void OnDrawableBrushPropertyChanged(object? sender, PropertyValueChangedEventArgs<Drawable?> e)
     {
-        if (_flyout == null) return;
+        if (_flyout == null)
+            return;
 
         _flyout.DrawableName = GetDrawableName(e.NewValue);
         _flyout.CanEditDrawable = e.NewValue is not null;
@@ -221,7 +227,11 @@ public sealed partial class BrushEditor : UserControl
         return PickerGuard.RunAsync(this, button, () =>
         {
             var selectVm = CoreObjectPickerHelper.CreateTypePicker(
-                this, DataContext, KnownLibraryItemFormats.Drawable, typeof(Drawable));
+                this,
+                DataContext,
+                KnownLibraryItemFormats.Drawable,
+                typeof(Drawable)
+            );
 
             if (DataContext is BrushEditorViewModel { IsDisposed: false } vm)
             {
@@ -235,7 +245,8 @@ public sealed partial class BrushEditor : UserControl
 
     private void OpenFlyout_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not BrushEditorViewModel) return;
+        if (DataContext is not BrushEditorViewModel)
+            return;
 
         // The picker does not light-dismiss, so the button that opened it closes it again.
         if (_flyout is { IsOpen: true })
@@ -275,16 +286,20 @@ public sealed partial class BrushEditor : UserControl
 
     private void OnEditDrawableClicked(object? sender, EventArgs e)
     {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
-        if (viewModel.Value.Value is not DrawableBrush { Drawable.Value: { } drawable }) return;
-        if (viewModel.GetService<IEditorContext>() is not { } editorContext) return;
+        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel)
+            return;
+        if (viewModel.Value.Value is not DrawableBrush { Drawable.Value: { } drawable })
+            return;
+        if (viewModel.GetService<IEditorContext>() is not { } editorContext)
+            return;
 
         ObjectPropertyTabViewModel.Open(editorContext, drawable, viewModel);
     }
 
     private async void OnChangeDrawableClicked(object? sender, Button e)
     {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         object? result = await SelectTypeOrReference(e);
 
@@ -304,7 +319,8 @@ public sealed partial class BrushEditor : UserControl
 
     private void OnBrushTypeChanged(object? sender, BrushType e)
     {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         if (e == BrushType.SolidColorBrush)
         {
@@ -314,9 +330,7 @@ public sealed partial class BrushEditor : UserControl
         {
             viewModel.SetValue(viewModel.Value.Value, null);
         }
-        else if (e is BrushType.ConicGradientBrush
-                 or BrushType.LinearGradientBrush
-                 or BrushType.RadialGradientBrush)
+        else if (e is BrushType.ConicGradientBrush or BrushType.LinearGradientBrush or BrushType.RadialGradientBrush)
         {
             GradientBrush brush = CreateGradientBrush(e, viewModel.Value.Value);
 
@@ -340,11 +354,13 @@ public sealed partial class BrushEditor : UserControl
             BrushType.LinearGradientBrush => new LinearGradientBrush(),
             BrushType.ConicGradientBrush => new ConicGradientBrush(),
             BrushType.RadialGradientBrush => new RadialGradientBrush(),
-            _ => throw new ArgumentOutOfRangeException(nameof(e), e, null)
+            _ => throw new ArgumentOutOfRangeException(nameof(e), e, null),
         };
         if (current is GradientBrush oldBrush)
         {
-            brush.GradientStops.Replace([.. oldBrush.GradientStops.Select(v => new GradientStop(v.Color.Value, v.Offset.Value))]);
+            brush.GradientStops.Replace([
+                .. oldBrush.GradientStops.Select(v => new GradientStop(v.Color.Value, v.Offset.Value)),
+            ]);
             brush.InterpolationSpace.Value = oldBrush.InterpolationSpace.Value;
             brush.InterpolatePremultiplied.Value = oldBrush.InterpolatePremultiplied.Value;
         }
@@ -358,7 +374,8 @@ public sealed partial class BrushEditor : UserControl
 
     private void OnColorConfirmed(object? sender, (Color2 OldValue, Color2 NewValue) e)
     {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         switch (viewModel.Value.Value)
         {
@@ -376,49 +393,82 @@ public sealed partial class BrushEditor : UserControl
 
     private void OnColorChanged(object? sender, (Color2 OldValue, Color2 NewValue) e)
     {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
-        if (viewModel.FindEditedColor() is null) return;
+        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel)
+            return;
+        if (viewModel.FindEditedColor() is null)
+            return;
 
-        _drag.Write(viewModel, DragOwner, StopFlyoutDrag, () => viewModel.WriteColor(e.NewValue.ToBtlColor()), viewModel.EndPreview);
+        _drag.Write(
+            viewModel,
+            DragOwner,
+            StopFlyoutDrag,
+            () => viewModel.WriteColor(e.NewValue.ToBtlColor()),
+            viewModel.EndPreview
+        );
         viewModel.InvalidateFrameCache();
     }
 
     private Control? FlyoutPresenter => _flyout?.Popup.Child;
 
     // Only a drag in the flyout opens a session; a typed value is confirmed at once.
-    private Control? DragOwner => FlyoutPresenter is BrushEditorFlyoutPresenter { IsDragging: true } presenter ? presenter : null;
+    private Control? DragOwner =>
+        FlyoutPresenter is BrushEditorFlyoutPresenter { IsDragging: true } presenter ? presenter : null;
 
     private void StopFlyoutDrag() => (FlyoutPresenter as BrushEditorFlyoutPresenter)?.StopDrag();
 
     private void OnGradientStopAdded(object? sender, (int Index, Avalonia.Media.GradientStop Object) e)
     {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         viewModel.InsertGradientStop(e.Index, e.Object.ToBtlGradientStop());
     }
 
     private void OnGradientStopDeleted(object? sender, (int Index, Avalonia.Media.GradientStop Object) e)
     {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         viewModel.RemoveGradientStop(e.Index);
     }
 
     private void OnGradientStopConfirmed(
         object? sender,
-        (int OldIndex, int NewIndex,
-            Avalonia.Media.GradientStop Object, Avalonia.Media.Immutable.ImmutableGradientStop OldObject) e)
+        (
+            int OldIndex,
+            int NewIndex,
+            Avalonia.Media.GradientStop Object,
+            Avalonia.Media.Immutable.ImmutableGradientStop OldObject
+        ) e
+    )
     {
-        if (DataContext is BrushEditorViewModel { IsElementEditable: true, Value.Value: GradientBrush { GradientStops: { } list } } viewModel
-            && !_drag.Confirm())
+        if (
+            DataContext
+                is BrushEditorViewModel
+                {
+                    IsElementEditable: true,
+                    Value.Value: GradientBrush { GradientStops: { } list }
+                } viewModel
+            && !_drag.Confirm()
+        )
             GradientStopEdits.Release(viewModel, list, e.OldIndex, e.NewIndex);
     }
 
-    private void OnGradientStopChanged(object? sender,
-        (int OldIndex, int NewIndex, Avalonia.Media.GradientStop Object) e)
+    private void OnGradientStopChanged(
+        object? sender,
+        (int OldIndex, int NewIndex, Avalonia.Media.GradientStop Object) e
+    )
     {
-        if (DataContext is BrushEditorViewModel { IsElementEditable: true, Value.Value: GradientBrush { GradientStops: { } list } } viewModel)
-            _drag.Write(viewModel, DragOwner, StopFlyoutDrag, () => GradientStopEdits.Drag(viewModel, list, e.OldIndex, e.NewIndex, e.Object));
+        if (
+            DataContext is BrushEditorViewModel
+            {
+                IsElementEditable: true,
+                Value.Value: GradientBrush { GradientStops: { } list }
+            } viewModel
+        )
+            _drag.Write(viewModel, DragOwner, StopFlyoutDrag, () =>
+                GradientStopEdits.Drag(viewModel, list, e.OldIndex, e.NewIndex, e.Object)
+            );
     }
 
     private void Menu_Click(object? sender, RoutedEventArgs e)
@@ -431,8 +481,10 @@ public sealed partial class BrushEditor : UserControl
 
     private void ChangeBrushType(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
-        if (sender is not FARadioMenuFlyoutItem { Tag: string tag }) return;
+        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel)
+            return;
+        if (sender is not FARadioMenuFlyoutItem { Tag: string tag })
+            return;
 
         if (tag is "PerlinNoise")
         {
@@ -440,16 +492,19 @@ public sealed partial class BrushEditor : UserControl
         }
         else
         {
-            OnBrushTypeChanged(null, tag switch
-            {
-                "Solid" => BrushType.SolidColorBrush,
-                "LinearGradient" => BrushType.LinearGradientBrush,
-                "ConicGradient" => BrushType.ConicGradientBrush,
-                "RadialGradient" => BrushType.RadialGradientBrush,
-                "Drawable" => BrushType.DrawableBrush,
-                "Presenter" => BrushType.Presenter,
-                _ => BrushType.Null
-            });
+            OnBrushTypeChanged(
+                null,
+                tag switch
+                {
+                    "Solid" => BrushType.SolidColorBrush,
+                    "LinearGradient" => BrushType.LinearGradientBrush,
+                    "ConicGradient" => BrushType.ConicGradientBrush,
+                    "RadialGradient" => BrushType.RadialGradientBrush,
+                    "Drawable" => BrushType.DrawableBrush,
+                    "Presenter" => BrushType.Presenter,
+                    _ => BrushType.Null,
+                }
+            );
         }
 
         expandToggle.IsChecked = true;
@@ -457,7 +512,8 @@ public sealed partial class BrushEditor : UserControl
 
     private async void SelectTarget_Requested(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } vm) return;
+        if (DataContext is not BrushEditorViewModel { IsDisposed: false } vm)
+            return;
 
         await TargetSelectionHelper.PickTargetAsync(this, sender as Control, vm);
     }

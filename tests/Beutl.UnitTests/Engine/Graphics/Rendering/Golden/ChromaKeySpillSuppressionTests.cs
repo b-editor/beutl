@@ -20,8 +20,7 @@ public sealed class ChromaKeySpillSuppressionTests
 
     // ChromaKey's shader as it shipped before spill suppression, frozen here so that 0% is held to the
     // pixels existing projects already render rather than to the current shader itself.
-    private const string PreSpillShaderSource =
-        """
+    private const string PreSpillShaderSource = """
         uniform float3 keyColor;
         uniform float3 keyColorLinear;
         uniform float hueRange;
@@ -109,8 +108,7 @@ public sealed class ChromaKeySpillSuppressionTests
 
     // ChromaKey's shader as it shipped in preview.15 with spill suppression, frozen so that primary keys and green
     // and blue screens are held to the pixels existing projects already render rather than to the current shader.
-    private const string ShippedShaderSource =
-        """
+    private const string ShippedShaderSource = """
         uniform float3 keyColor;
         uniform float3 keyColorLinear;
         uniform float hueRange;
@@ -209,7 +207,13 @@ public sealed class ChromaKeySpillSuppressionTests
         """;
 
     [TestCaseSource(nameof(ZeroSuppressionCases))]
-    public void ZeroSuppression_RendersLikeThePreSpillShader(Color fill, Color key, float hueRange, float saturationRange, float boundary)
+    public void ZeroSuppression_RendersLikeThePreSpillShader(
+        Color fill,
+        Color key,
+        float hueRange,
+        float saturationRange,
+        float boundary
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -222,24 +226,24 @@ public sealed class ChromaKeySpillSuppressionTests
                 Boundary = { Value = boundary },
                 SpillSuppression = { Value = 0f },
             };
-            var reference = new EffectItemSuffixCallbackFilterEffect((context, _) =>
-                context.Shader(ShaderDescription.CurrentPixel(
-                    PreSpillShaderSource,
-                    bindings =>
-                    {
-                        bindings.Uniform("keyColor", new Vector3(key.R / 255f, key.G / 255f, key.B / 255f));
-                        bindings.Uniform("keyColorLinear", key.ToLinear().AsVector3());
-                        bindings.Uniform("hueRange", hueRange / 360f);
-                        bindings.Uniform("saturationRange", saturationRange / 100f);
-                        bindings.Uniform("boundary", boundary / 100f);
-                    })));
+            var reference = new EffectItemSuffixCallbackFilterEffect(
+                (context, _) => context.Shader(ShaderDescription.CurrentPixel(PreSpillShaderSource, bindings =>
+                        {
+                            bindings.Uniform("keyColor", new Vector3(key.R / 255f, key.G / 255f, key.B / 255f));
+                            bindings.Uniform("keyColorLinear", key.ToLinear().AsVector3());
+                            bindings.Uniform("hueRange", hueRange / 360f);
+                            bindings.Uniform("saturationRange", saturationRange / 100f);
+                            bindings.Uniform("boundary", boundary / 100f);
+                        }))
+            );
 
             using Bitmap expected = RenderEffect(fill, reference);
             using Bitmap actual = RenderEffect(fill, effect);
             GoldenImageHarness.AssertByteIdentical(
                 expected,
                 actual,
-                $"rgba({fill.R},{fill.G},{fill.B},{fill.A}) keyed by rgb({key.R},{key.G},{key.B})");
+                $"rgba({fill.R},{fill.G},{fill.B},{fill.A}) keyed by rgb({key.R},{key.G},{key.B})"
+            );
         });
     }
 
@@ -344,22 +348,24 @@ public sealed class ChromaKeySpillSuppressionTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             var effect = new ChromaKey { Color = { Value = key }, SpillSuppression = { Value = spillSuppression } };
-            var reference = new EffectItemSuffixCallbackFilterEffect((context, _) =>
-                context.Shader(ShaderDescription.CurrentPixel(
-                    ShippedShaderSource,
-                    bindings =>
-                    {
-                        Vector3 keyColorLinear = key.ToLinear().AsVector3();
-                        bindings.Uniform("keyColor", new Vector3(key.R / 255f, key.G / 255f, key.B / 255f));
-                        bindings.Uniform("keyColorLinear", keyColorLinear);
-                        bindings.Uniform("hueRange", 0f);
-                        bindings.Uniform("saturationRange", 0f);
-                        bindings.Uniform("boundary", 2f / 100f);
-                        bindings.Uniform("spillSuppression", spillSuppression / 100f);
-                        bindings.Uniform("spillAxis", keyColorLinear.Y >= MathF.Max(keyColorLinear.X, keyColorLinear.Z)
-                            ? Vector3.UnitY
-                            : keyColorLinear.Z >= keyColorLinear.X ? Vector3.UnitZ : Vector3.UnitX);
-                    })));
+            var reference = new EffectItemSuffixCallbackFilterEffect(
+                (context, _) => context.Shader(ShaderDescription.CurrentPixel(ShippedShaderSource, bindings =>
+                        {
+                            Vector3 keyColorLinear = key.ToLinear().AsVector3();
+                            bindings.Uniform("keyColor", new Vector3(key.R / 255f, key.G / 255f, key.B / 255f));
+                            bindings.Uniform("keyColorLinear", keyColorLinear);
+                            bindings.Uniform("hueRange", 0f);
+                            bindings.Uniform("saturationRange", 0f);
+                            bindings.Uniform("boundary", 2f / 100f);
+                            bindings.Uniform("spillSuppression", spillSuppression / 100f);
+                            bindings.Uniform(
+                                "spillAxis",
+                                keyColorLinear.Y >= MathF.Max(keyColorLinear.X, keyColorLinear.Z) ? Vector3.UnitY
+                                    : keyColorLinear.Z >= keyColorLinear.X ? Vector3.UnitZ
+                                    : Vector3.UnitX
+                            );
+                        }))
+            );
 
             using Bitmap expected = RenderEffect(fill, reference);
             using Bitmap actual = RenderEffect(fill, effect);
@@ -367,7 +373,8 @@ public sealed class ChromaKeySpillSuppressionTests
                 expected,
                 actual,
                 $"rgba({fill.R},{fill.G},{fill.B},{fill.A}) keyed by rgb({key.R},{key.G},{key.B}) at {spillSuppression}%",
-                requireVisibleContent: true);
+                requireVisibleContent: true
+            );
         });
     }
 
@@ -410,7 +417,11 @@ public sealed class ChromaKeySpillSuppressionTests
             float[] before = Channels(original);
             float[] halfway = Channels(ReadCenter(half));
             float[] after = Channels(ReadCenter(full));
-            float weak = before[red == 0 ? 0 : green == 0 ? 1 : 2];
+            float weak = before[
+                red == 0 ? 0
+                : green == 0 ? 1
+                : 2
+            ];
             Assert.Multiple(() =>
             {
                 Assert.That(before.Max(), Is.GreaterThan(weak + 0.03f), "the fill carries the key's spill");
@@ -446,6 +457,6 @@ public sealed class ChromaKeySpillSuppressionTests
         return GoldenImageHarness.RenderAtScale(resource, s_frame, 1f, clearColor: Colors.Transparent);
     }
 
-    private static Rgba ReadCenter(Bitmap bitmap)
-        => ImageMetrics.ReadPixel(bitmap, bitmap.Width / 2, bitmap.Height / 2);
+    private static Rgba ReadCenter(Bitmap bitmap) =>
+        ImageMetrics.ReadPixel(bitmap, bitmap.Width / 2, bitmap.Height / 2);
 }

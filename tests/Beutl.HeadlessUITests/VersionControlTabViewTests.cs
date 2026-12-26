@@ -46,23 +46,42 @@ public class VersionControlTabViewTests
     {
         var started = new TaskCompletionSource<IProgress<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
-        coordinator.Setup(x => x.PullAsync(It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
-            .Returns<IProgress<string>, CancellationToken>(async (progress, cancellationToken) =>
-            {
-                started.SetResult(progress);
-                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-                return new RemoteOpResult.Success();
-            });
+        coordinator
+            .Setup(x => x.PullAsync(It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .Returns<IProgress<string>, CancellationToken>(
+                async (progress, cancellationToken) =>
+                {
+                    started.SetResult(progress);
+                    await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                    return new RemoteOpResult.Success();
+                }
+            );
         using MockedVersionControlTab tab = await MockedVersionControlTab.CreateAsync(
             Path.GetTempPath(),
-            [new CommitInfo("0123456789abcdef", "0123456", "Update project", "Editor", DateTimeOffset.UtcNow, SnapshotKind.Manual)],
+            [
+                new CommitInfo(
+                    "0123456789abcdef",
+                    "0123456",
+                    "Update project",
+                    "Editor",
+                    DateTimeOffset.UtcNow,
+                    SnapshotKind.Manual
+                ),
+            ],
             [],
             string.Empty,
             status: new WorkspaceStatus("main", 0, 2, [], false),
             coordinator: coordinator.Object,
-            remote: new RemoteInfo("origin", "https://example.invalid/project.git"));
+            remote: new RemoteInfo("origin", "https://example.invalid/project.git")
+        );
         var view = new VersionControlTabView { DataContext = tab.ViewModel };
-        var window = new Window { Content = view, Width = 380, Height = 460, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 380,
+            Height = 460,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -128,8 +147,7 @@ public class VersionControlTabViewTests
         var window = new Window { Width = 420, Height = 120 };
         try
         {
-            TitleBarBranchViewModel viewModel =
-                TestShell.MainViewModel.TitleBarBranch;
+            TitleBarBranchViewModel viewModel = TestShell.MainViewModel.TitleBarBranch;
             var view = new TitleBarBranchView { DataContext = viewModel };
             window.Content = view;
             window.Show();
@@ -141,21 +159,15 @@ public class VersionControlTabViewTests
             await git.CreateProjectAsync("title-bar-branch-widget", "title-bar-branch-widget");
             await WaitUntilAsync(() => viewModel.IsVisible.Value);
 
-            TestShell.VersionControl.ConfirmSwitchBranchAsync =
-                static (_, _) => Task.FromResult(true);
-            bool branchCreated = await TestShell.VersionControl.CreateBranchAsync(
-                "feature",
-                CancellationToken.None);
+            TestShell.VersionControl.ConfirmSwitchBranchAsync = static (_, _) => Task.FromResult(true);
+            bool branchCreated = await TestShell.VersionControl.CreateBranchAsync("feature", CancellationToken.None);
             Assert.That(branchCreated, Is.True);
             await WaitUntilAsync(() =>
-                viewModel.IsVisible.Value
-                && viewModel.DisplayText.Value.StartsWith(
-                    "feature",
-                    StringComparison.Ordinal));
+                viewModel.IsVisible.Value && viewModel.DisplayText.Value.StartsWith("feature", StringComparison.Ordinal)
+            );
             HeadlessTestHelpers.Render();
 
-            Button branchButton =
-                view.FindControl<Button>("TitleBarBranchButton")!;
+            Button branchButton = view.FindControl<Button>("TitleBarBranchButton")!;
             Assert.Multiple(() =>
             {
                 Assert.That(view.IsVisible, Is.True);
@@ -164,26 +176,19 @@ public class VersionControlTabViewTests
                 Assert.That(viewModel.DisplayText.Value, Does.StartWith("feature"));
             });
 
-            IProjectVersionControlService service =
-                TestShell.VersionControl.CurrentService!;
-            await RunGitAsync(
-                git.GitPath,
-                service.Repository!.RepoRoot,
-                "branch",
-                "flyout-refresh");
+            IProjectVersionControlService service = TestShell.VersionControl.CurrentService!;
+            await RunGitAsync(git.GitPath, service.Repository!.RepoRoot, "branch", "flyout-refresh");
 
             branchButton.Flyout!.ShowAt(branchButton);
             await WaitUntilAsync(() => viewModel.Branches.Count == 3);
             HeadlessTestHelpers.Render();
 
-            ItemsControl branchList =
-                view.FindControl<ItemsControl>("BranchList")!;
-            int currentIndex = viewModel.Branches
-                .Select((branch, index) => (branch, index))
+            ItemsControl branchList = view.FindControl<ItemsControl>("BranchList")!;
+            int currentIndex = viewModel
+                .Branches.Select((branch, index) => (branch, index))
                 .Single(item => item.branch.IsCurrent)
                 .index;
-            Control currentContainer =
-                (Control)branchList.ContainerFromIndex(currentIndex)!;
+            Control currentContainer = (Control)branchList.ContainerFromIndex(currentIndex)!;
             FluentIcon currentMark = currentContainer
                 .GetVisualDescendants()
                 .OfType<FluentIcon>()
@@ -192,12 +197,8 @@ public class VersionControlTabViewTests
             Assert.Multiple(() =>
             {
                 Assert.That(branchList.Items, Has.Count.EqualTo(3));
-                Assert.That(
-                    viewModel.Branches.Select(branch => branch.Name),
-                    Does.Contain("feature"));
-                Assert.That(
-                    viewModel.Branches.Select(branch => branch.Name),
-                    Does.Contain("flyout-refresh"));
+                Assert.That(viewModel.Branches.Select(branch => branch.Name), Does.Contain("feature"));
+                Assert.That(viewModel.Branches.Select(branch => branch.Name), Does.Contain("flyout-refresh"));
                 Assert.That(currentMark.Icon.ToString(), Is.EqualTo("Checkmark"));
                 Assert.That(currentMark.IsVisible, Is.True);
             });
@@ -222,12 +223,8 @@ public class VersionControlTabViewTests
                 Assert.That(branchPrompt.Presenter, Is.TypeOf<FAPickerFlyoutPresenter>());
                 Assert.That(branchPrompt.Presenter!.Width, Is.EqualTo(320));
                 Assert.That(branchPrompt.Presenter.Padding, Is.EqualTo(new Thickness(8, 4)));
-                Assert.That(
-                    branchPrompt.TitleTextBlock.Text,
-                    Is.EqualTo(Strings.VersionControl_NewBranch));
-                Assert.That(
-                    branchPrompt.PrimaryTextBox.PlaceholderText,
-                    Is.EqualTo(Strings.VersionControl_BranchName));
+                Assert.That(branchPrompt.TitleTextBlock.Text, Is.EqualTo(Strings.VersionControl_NewBranch));
+                Assert.That(branchPrompt.PrimaryTextBox.PlaceholderText, Is.EqualTo(Strings.VersionControl_BranchName));
                 Assert.That(branchPrompt.PrimaryTextBox.Text, Is.Null);
                 Assert.That(branchPrompt.MessageTextBlock.IsVisible, Is.False);
             });
@@ -240,8 +237,7 @@ public class VersionControlTabViewTests
             });
 
             branchPrompt.PrimaryTextBox.Text = "headless-branch";
-            acceptButton.RaiseEvent(
-                new RoutedEventArgs(Button.ClickEvent));
+            acceptButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             string? requestedBranchName = await branchNameTask;
 
             Assert.Multiple(() =>
@@ -266,19 +262,15 @@ public class VersionControlTabViewTests
 
         try
         {
-            await git.CreateProjectAsync(
-                "title-bar-branch-handler-errors",
-                "title-bar-branch-handler-errors");
+            await git.CreateProjectAsync("title-bar-branch-handler-errors", "title-bar-branch-handler-errors");
 
-            TitleBarBranchViewModel viewModel =
-                TestShell.MainViewModel.TitleBarBranch;
+            TitleBarBranchViewModel viewModel = TestShell.MainViewModel.TitleBarBranch;
             var view = new TitleBarBranchView { DataContext = viewModel };
             window.Content = view;
             window.Show();
             await WaitUntilAsync(() => viewModel.IsVisible.Value);
 
-            IProjectVersionControlService service =
-                TestShell.VersionControl.CurrentService!;
+            IProjectVersionControlService service = TestShell.VersionControl.CurrentService!;
             // No Git command works with a broken configuration. Windows refuses to rename .git while the app watches it.
             gitConfig = Path.Combine(service.Repository!.RepoRoot, ".git", "config");
             savedConfig = File.ReadAllText(gitConfig);
@@ -288,7 +280,8 @@ public class VersionControlTabViewTests
             await view.HandleBranchFlyoutOpeningAsync();
             using var invalidBranch = new TitleBarBranchItemViewModel(
                 new BranchInfo(string.Empty, false),
-                viewModel.IsBusy);
+                viewModel.IsBusy
+            );
             var invalidBranchButton = new Button { DataContext = invalidBranch };
             await view.HandleBranchClickAsync(invalidBranchButton);
 
@@ -296,9 +289,9 @@ public class VersionControlTabViewTests
             {
                 Assert.That(notifications.All, Has.Count.EqualTo(2));
                 Assert.That(
-                    notifications.All.All(notification =>
-                        notification.Type == NotificationType.Error),
-                    Is.True);
+                    notifications.All.All(notification => notification.Type == NotificationType.Error),
+                    Is.True
+                );
             });
         }
         finally
@@ -317,23 +310,18 @@ public class VersionControlTabViewTests
         var window = new Window { Width = 900, Height = 700 };
         try
         {
-            Project project = await git.CreateProjectAsync(
-                "version-control-tab-startup-race",
-                "tracked-before-tab");
+            Project project = await git.CreateProjectAsync("version-control-tab-startup-race", "tracked-before-tab");
 
-            IProjectVersionControlService readyService =
-                TestShell.VersionControl.CurrentService!;
+            IProjectVersionControlService readyService = TestShell.VersionControl.CurrentService!;
             TestShell.Editor.ActiveWorkspace.Value.PublishProjectVersionControlService(null);
             Scene scene = project.Items.OfType<Scene>().Single();
             TestShell.Editor.ActivateTabItem(scene);
             HeadlessTestHelpers.Settle();
-            IEditorContext editorContext =
-                TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+            IEditorContext editorContext = TestShell.Editor.SelectedTabItem.Value!.Context.Value;
             Assert.That(
-                VersionControlTabExtension.Instance.TryCreateContext(
-                    editorContext,
-                    out IToolContext? context),
-                Is.True);
+                VersionControlTabExtension.Instance.TryCreateContext(editorContext, out IToolContext? context),
+                Is.True
+            );
             using var viewModel = (VersionControlTabViewModel)context!;
             var view = new VersionControlTabView { DataContext = viewModel };
             window.Content = view;
@@ -344,14 +332,11 @@ public class VersionControlTabViewTests
             Assert.Multiple(() =>
             {
                 Assert.That(viewModel.IsTracked.Value, Is.False);
-                Assert.That(
-                    view.FindControl<EmptyState>("UntrackedProjectPanel")!.IsVisible,
-                    Is.True);
+                Assert.That(view.FindControl<EmptyState>("UntrackedProjectPanel")!.IsVisible, Is.True);
             });
 
             TestShell.Editor.ActiveWorkspace.Value.PublishProjectVersionControlService(readyService);
-            await WaitUntilAsync(
-                () => viewModel.IsTracked.Value && viewModel.Commits.Count > 0);
+            await WaitUntilAsync(() => viewModel.IsTracked.Value && viewModel.Commits.Count > 0);
             HeadlessTestHelpers.Render();
 
             Assert.Multiple(() =>
@@ -359,12 +344,8 @@ public class VersionControlTabViewTests
                 Assert.That(window.Content, Is.SameAs(view));
                 Assert.That(viewModel.IsTracked.Value, Is.True);
                 Assert.That(viewModel.Commits, Is.Not.Empty);
-                Assert.That(
-                    view.FindControl<EmptyState>("UntrackedProjectPanel")!.IsVisible,
-                    Is.False);
-                Assert.That(
-                    view.FindControl<Grid>("WideLayoutRoot")!.IsVisible,
-                    Is.True);
+                Assert.That(view.FindControl<EmptyState>("UntrackedProjectPanel")!.IsVisible, Is.False);
+                Assert.That(view.FindControl<Grid>("WideLayoutRoot")!.IsVisible, Is.True);
             });
         }
         finally
@@ -380,26 +361,25 @@ public class VersionControlTabViewTests
         var window = new Window { Width = 900, Height = 700 };
         // The tab runs the main window's EnableVersionControl command, which a recorder stands in for.
         Func<ContextCommandManager?>? previousManager = AppHelper.GetContextCommandManager;
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false), new NotificationService());
+        var manager = new ContextCommandManager(
+            new ContextCommandSettingsStore(new JsonObject(), persist: false),
+            new NotificationService()
+        );
         manager.Register(new EnableVersionControlExtension());
         AppHelper.GetContextCommandManager = () => manager;
         AppHelper.OverrideTopLevel = window;
         try
         {
-            Project project = await git.CreateProjectAsync(
-                "version-control-tab-view",
-                "untracked",
-                initialize: false);
+            Project project = await git.CreateProjectAsync("version-control-tab-view", "untracked", initialize: false);
             Scene scene = project.Items.OfType<Scene>().Single();
             TestShell.Editor.ActivateTabItem(scene);
             HeadlessTestHelpers.Settle();
             IEditorContext editorContext = TestShell.Editor.SelectedTabItem.Value!.Context.Value;
 
             Assert.That(
-                VersionControlTabExtension.Instance.TryCreateContext(
-                    editorContext,
-                    out IToolContext? context),
-                Is.True);
+                VersionControlTabExtension.Instance.TryCreateContext(editorContext, out IToolContext? context),
+                Is.True
+            );
             using var viewModel = (VersionControlTabViewModel)context!;
             var view = new VersionControlTabView { DataContext = viewModel };
             var recorder = new EnableRecorder();
@@ -413,13 +393,9 @@ public class VersionControlTabViewTests
             Button enableButton = view.FindControl<Button>("EnableVersionControlButton")!;
             Assert.Multiple(() =>
             {
-                Assert.That(
-                    view.FindControl<EmptyState>("UntrackedProjectPanel")!.IsVisible,
-                    Is.True);
+                Assert.That(view.FindControl<EmptyState>("UntrackedProjectPanel")!.IsVisible, Is.True);
                 Assert.That(enableButton.IsVisible, Is.True);
-                Assert.That(
-                    view.FindControl<HyperlinkButton>("DownloadGitButton")!.IsVisible,
-                    Is.False);
+                Assert.That(view.FindControl<HyperlinkButton>("DownloadGitButton")!.IsVisible, Is.False);
             });
 
             enableButton.Command!.Execute(null);
@@ -429,36 +405,22 @@ public class VersionControlTabViewTests
 
             bool initialized = await GitTestSupport.InitializeCurrentProjectAsync(
                 TestShell.Project.CurrentProject.Value!,
-                _ => Task.FromResult<GitIdentity?>(new GitIdentity(
-                    "Beutl Headless Test",
-                    "headless@example.invalid")));
+                _ => Task.FromResult<GitIdentity?>(new GitIdentity("Beutl Headless Test", "headless@example.invalid"))
+            );
             Assert.That(initialized, Is.True);
-            await WaitUntilAsync(
-                () => viewModel.IsTracked.Value && viewModel.Commits.Count > 0);
+            await WaitUntilAsync(() => viewModel.IsTracked.Value && viewModel.Commits.Count > 0);
             await viewModel.Initialization;
-            await WaitUntilAsync(
-                () => !viewModel.IsLoading.Value && viewModel.Commits.Count > 0);
-            IProjectVersionControlService trackedService =
-                TestShell.VersionControl.CurrentService!;
-            string requestedSha = (await trackedService.GetHistoryAsync(
-                    0,
-                    1,
-                    CancellationToken.None))
-                .Single()
-                .Sha;
+            await WaitUntilAsync(() => !viewModel.IsLoading.Value && viewModel.Commits.Count > 0);
+            IProjectVersionControlService trackedService = TestShell.VersionControl.CurrentService!;
+            string requestedSha = (await trackedService.GetHistoryAsync(0, 1, CancellationToken.None)).Single().Sha;
 
-            SplitButton primaryAction =
-                view.FindControl<SplitButton>("PrimaryActionSplitButton")!;
-            TextBox commitMessageTextBox =
-                view.FindControl<TextBox>("CommitMessageTextBox")!;
-            Grid commitComposer =
-                view.FindControl<Grid>("CommitComposer")!;
+            SplitButton primaryAction = view.FindControl<SplitButton>("PrimaryActionSplitButton")!;
+            TextBox commitMessageTextBox = view.FindControl<TextBox>("CommitMessageTextBox")!;
+            Grid commitComposer = view.FindControl<Grid>("CommitComposer")!;
             var primaryActionFlyout = (FAMenuFlyout)primaryAction.Flyout!;
             Assert.Multiple(() =>
             {
-                Assert.That(
-                    primaryAction.Content,
-                    Is.EqualTo(Strings.VersionControl_PublishBranch));
+                Assert.That(primaryAction.Content, Is.EqualTo(Strings.VersionControl_PublishBranch));
                 Assert.That(primaryAction.IsEnabled, Is.True);
                 Assert.That(commitMessageTextBox.AcceptsReturn, Is.True);
                 Assert.That(commitMessageTextBox.MinLines, Is.EqualTo(1));
@@ -482,33 +444,27 @@ public class VersionControlTabViewTests
 
             VersionControlPickerFlyout tabPrompt = view.PromptFlyout;
             CommitInfo selectedCommitInfo = viewModel.Commits[0].Commit;
-            Task<string?> branchNameTask =
-                viewModel.RequestBranchNameAsync(selectedCommitInfo);
+            Task<string?> branchNameTask = viewModel.RequestBranchNameAsync(selectedCommitInfo);
             HeadlessTestHelpers.Render();
 
             Assert.Multiple(() =>
             {
                 Assert.That(tabPrompt.IsOpen, Is.True);
-                Assert.That(
-                    tabPrompt.TitleTextBlock.Text,
-                    Is.EqualTo(Strings.VersionControl_CreateBranchTitle));
-                Assert.That(
-                    tabPrompt.PrimaryTextBox.Text,
-                    Is.EqualTo($"restore-{selectedCommitInfo.ShortSha}"));
+                Assert.That(tabPrompt.TitleTextBlock.Text, Is.EqualTo(Strings.VersionControl_CreateBranchTitle));
+                Assert.That(tabPrompt.PrimaryTextBox.Text, Is.EqualTo($"restore-{selectedCommitInfo.ShortSha}"));
                 Assert.That(tabPrompt.MessageTextBlock.IsVisible, Is.False);
             });
 
             Button dismissButton = GetPickerButton(tabPrompt, "DismissButton");
-            dismissButton.RaiseEvent(
-                new RoutedEventArgs(Button.ClickEvent));
+            dismissButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.That(await branchNameTask, Is.Null);
 
-            string longWarning = string.Concat(
-                Enumerable.Repeat("LongWarningText", 20));
+            string longWarning = string.Concat(Enumerable.Repeat("LongWarningText", 20));
             Task<bool> confirmationTask = tabPrompt.ShowConfirmationAsync(
                 primaryAction,
                 Strings.VersionControl_Pull,
-                longWarning);
+                longWarning
+            );
             HeadlessTestHelpers.Render();
             FAPickerFlyoutPresenter presenter = tabPrompt.Presenter!;
             ScrollViewer presenterScrollViewer = presenter
@@ -519,65 +475,47 @@ public class VersionControlTabViewTests
             {
                 Assert.That(tabPrompt.IsOpen, Is.True);
                 Assert.That(tabPrompt.MessageTextBlock.IsVisible, Is.True);
-                Assert.That(
-                    tabPrompt.MessageTextBlock.Text,
-                    Is.EqualTo(longWarning));
-                Assert.That(
-                    tabPrompt.TitleTextBlock.TextWrapping,
-                    Is.EqualTo(TextWrapping.Wrap));
-                Assert.That(
-                    tabPrompt.MessageTextBlock.TextWrapping,
-                    Is.EqualTo(TextWrapping.Wrap));
-                Assert.That(
-                    tabPrompt.MessageTextBlock.Bounds.Width,
-                    Is.LessThanOrEqualTo(304));
-                Assert.That(
-                    tabPrompt.MessageTextBlock.Bounds.Height,
-                    Is.GreaterThan(30));
+                Assert.That(tabPrompt.MessageTextBlock.Text, Is.EqualTo(longWarning));
+                Assert.That(tabPrompt.TitleTextBlock.TextWrapping, Is.EqualTo(TextWrapping.Wrap));
+                Assert.That(tabPrompt.MessageTextBlock.TextWrapping, Is.EqualTo(TextWrapping.Wrap));
+                Assert.That(tabPrompt.MessageTextBlock.Bounds.Width, Is.LessThanOrEqualTo(304));
+                Assert.That(tabPrompt.MessageTextBlock.Bounds.Height, Is.GreaterThan(30));
                 Assert.That(
                     ScrollViewer.GetHorizontalScrollBarVisibility(presenter),
-                    Is.EqualTo(ScrollBarVisibility.Disabled));
+                    Is.EqualTo(ScrollBarVisibility.Disabled)
+                );
                 Assert.That(
                     presenterScrollViewer.Extent.Width,
-                    Is.LessThanOrEqualTo(presenterScrollViewer.Viewport.Width));
+                    Is.LessThanOrEqualTo(presenterScrollViewer.Viewport.Width)
+                );
                 Assert.That(tabPrompt.PrimaryTextBox.IsVisible, Is.False);
                 Assert.That(tabPrompt.SecondaryTextBox.IsVisible, Is.False);
             });
-            GetPickerButton(tabPrompt, "AcceptButton")
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            GetPickerButton(tabPrompt, "AcceptButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.That(await confirmationTask, Is.True);
 
-            Task<VersionControlIdentityInput?> identityTask =
-                tabPrompt.ShowIdentityAsync(
-                    primaryAction,
-                    Strings.VersionControl_IdentityTitle,
-                    Strings.VersionControl_IdentityName,
-                    Strings.VersionControl_IdentityEmail,
-                    "Headless User",
-                    "headless@example.invalid",
-                    CancellationToken.None);
+            Task<VersionControlIdentityInput?> identityTask = tabPrompt.ShowIdentityAsync(
+                primaryAction,
+                Strings.VersionControl_IdentityTitle,
+                Strings.VersionControl_IdentityName,
+                Strings.VersionControl_IdentityEmail,
+                "Headless User",
+                "headless@example.invalid",
+                CancellationToken.None
+            );
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
-                Assert.That(
-                    tabPrompt.PrimaryLabelTextBlock.Text,
-                    Is.EqualTo(Strings.VersionControl_IdentityName));
-                Assert.That(
-                    tabPrompt.SecondaryLabelTextBlock.Text,
-                    Is.EqualTo(Strings.VersionControl_IdentityEmail));
+                Assert.That(tabPrompt.PrimaryLabelTextBlock.Text, Is.EqualTo(Strings.VersionControl_IdentityName));
+                Assert.That(tabPrompt.SecondaryLabelTextBlock.Text, Is.EqualTo(Strings.VersionControl_IdentityEmail));
                 Assert.That(tabPrompt.PrimaryTextBox.Text, Is.EqualTo("Headless User"));
-                Assert.That(
-                    tabPrompt.SecondaryTextBox.Text,
-                    Is.EqualTo("headless@example.invalid"));
+                Assert.That(tabPrompt.SecondaryTextBox.Text, Is.EqualTo("headless@example.invalid"));
             });
-            GetPickerButton(tabPrompt, "AcceptButton")
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            GetPickerButton(tabPrompt, "AcceptButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.That(
                 await identityTask,
-                Is.EqualTo(
-                    new VersionControlIdentityInput(
-                        "Headless User",
-                        "headless@example.invalid")));
+                Is.EqualTo(new VersionControlIdentityInput("Headless User", "headless@example.invalid"))
+            );
 
             Notification notification;
             using (var notificationHandler = new NotificationCapture(TestShell.Notifications))
@@ -589,27 +527,18 @@ public class VersionControlTabViewTests
             Assert.Multiple(() =>
             {
                 Assert.That(notification.Type, Is.EqualTo(NotificationType.Error));
-                Assert.That(
-                    notification.Title,
-                    Is.EqualTo(Strings.VersionControl_ErrorTitle));
-                Assert.That(
-                    notification.Message,
-                    Is.EqualTo(Strings.VersionControl_Offline));
+                Assert.That(notification.Title, Is.EqualTo(Strings.VersionControl_ErrorTitle));
+                Assert.That(notification.Message, Is.EqualTo(Strings.VersionControl_Offline));
                 Assert.That(tabPrompt.IsOpen, Is.False);
             });
 
             Grid wideLayout = view.FindControl<Grid>("WideLayoutRoot")!;
             var narrowLayout = view.FindControl<DrillDownPanel>("NarrowLayoutRoot")!;
-            UserControl wideHistory =
-                view.FindControl<UserControl>("WideHistoryView")!;
-            UserControl narrowHistory =
-                view.FindControl<UserControl>("NarrowHistoryRoot")!;
-            UserControl wideChanges =
-                view.FindControl<UserControl>("WideChangesView")!;
-            UserControl narrowChanges =
-                view.FindControl<UserControl>("NarrowChangesView")!;
-            UserControl detailHeader =
-                view.FindControl<UserControl>("NarrowDetailHeader")!;
+            UserControl wideHistory = view.FindControl<UserControl>("WideHistoryView")!;
+            UserControl narrowHistory = view.FindControl<UserControl>("NarrowHistoryRoot")!;
+            UserControl wideChanges = view.FindControl<UserControl>("WideChangesView")!;
+            UserControl narrowChanges = view.FindControl<UserControl>("NarrowChangesView")!;
+            UserControl detailHeader = view.FindControl<UserControl>("NarrowDetailHeader")!;
 
             Assert.Multiple(() =>
             {
@@ -618,12 +547,12 @@ public class VersionControlTabViewTests
                 Assert.That(narrowLayout.IsVisible, Is.False);
                 Assert.That(
                     wideHistory.FindControl<TextBlock>("HistoryEmptyHint")!.Text,
-                    Is.EqualTo(
-                        narrowHistory.FindControl<TextBlock>("HistoryEmptyHint")!.Text));
+                    Is.EqualTo(narrowHistory.FindControl<TextBlock>("HistoryEmptyHint")!.Text)
+                );
                 Assert.That(
                     wideChanges.FindControl<TextBlock>("ChangedFilesEmptyHint")!.Text,
-                    Is.EqualTo(
-                        narrowChanges.FindControl<TextBlock>("ChangedFilesEmptyHint")!.Text));
+                    Is.EqualTo(narrowChanges.FindControl<TextBlock>("ChangedFilesEmptyHint")!.Text)
+                );
             });
 
             window.Width = 500;
@@ -649,18 +578,17 @@ public class VersionControlTabViewTests
                     pushed ??= narrowHistory.IsVisible;
             };
 
-            ListBox changeList = narrowChanges.FindControl<VersionChangeListView>("CommitChangeList")!
+            ListBox changeList = narrowChanges
+                .FindControl<VersionChangeListView>("CommitChangeList")!
                 .FindControl<ListBox>("ChangeList")!;
             VersionChangeFileRowViewModel? changedFile = null;
             ListBoxItem? changedFileItem = null;
             await WaitUntilAsync(() =>
             {
                 HeadlessTestHelpers.Render();
-                VersionControlCommitViewModel? currentCommit = viewModel.Commits
-                    .FirstOrDefault(commit => string.Equals(
-                        commit.Commit.Sha,
-                        requestedSha,
-                        StringComparison.Ordinal));
+                VersionControlCommitViewModel? currentCommit = viewModel.Commits.FirstOrDefault(commit =>
+                    string.Equals(commit.Commit.Sha, requestedSha, StringComparison.Ordinal)
+                );
                 if (currentCommit is null)
                 {
                     return false;
@@ -673,14 +601,16 @@ public class VersionControlTabViewTests
                 }
 
                 // The first version of a project adds its files, which the list shows under "Other files".
-                if (!viewModel.ShowingDetail.Value
+                if (
+                    !viewModel.ShowingDetail.Value
                     || !ReferenceEquals(viewModel.SelectedCommit.Value, currentCommit)
                     || viewModel.CommitChanges.IsComputing.Value
                     || viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().FirstOrDefault()
                         is not { } currentFile
                     || changeList.ContainerFromItem(currentFile) is not ListBoxItem currentItem
                     || !ReferenceEquals(commitList.SelectedItem, currentCommit)
-                    || !ReferenceEquals(wideCommitList.SelectedItem, currentCommit))
+                    || !ReferenceEquals(wideCommitList.SelectedItem, currentCommit)
+                )
                 {
                     return false;
                 }
@@ -695,21 +625,15 @@ public class VersionControlTabViewTests
                 .OfType<TextBlock>()
                 .Single(textBlock => textBlock.Text == changedFile!.Path);
             TabStrip modeStrip = narrowChanges.FindControl<TabStrip>("CommitChangesModeStrip")!;
-            Button restoreButton =
-                narrowChanges.FindControl<Button>("RestoreButton")!;
-            Button restoreToNewBranchButton =
-                narrowChanges.FindControl<Button>("RestoreToNewBranchButton")!;
+            Button restoreButton = narrowChanges.FindControl<Button>("RestoreButton")!;
+            Button restoreToNewBranchButton = narrowChanges.FindControl<Button>("RestoreToNewBranchButton")!;
             Assert.Multiple(() =>
             {
                 Assert.That(narrowHistory.IsVisible, Is.False);
                 Assert.That(narrowDetail.IsVisible, Is.True);
                 Assert.That(pushed, Is.True, "The details took the history's place at once.");
-                Assert.That(
-                    viewModel.SelectedCommit.Value?.Commit.Sha,
-                    Is.EqualTo(requestedSha));
-                Assert.That(
-                    wideCommitList.SelectedItem,
-                    Is.SameAs(viewModel.SelectedCommit.Value));
+                Assert.That(viewModel.SelectedCommit.Value?.Commit.Sha, Is.EqualTo(requestedSha));
+                Assert.That(wideCommitList.SelectedItem, Is.SameAs(viewModel.SelectedCommit.Value));
                 Assert.That(wideHistory.Margin, Is.EqualTo(default(Thickness)));
                 Assert.That(wideChanges.Margin, Is.EqualTo(default(Thickness)));
                 Assert.That(narrowHistory.Margin, Is.EqualTo(default(Thickness)));
@@ -719,50 +643,41 @@ public class VersionControlTabViewTests
                 Assert.That(modeStrip.SelectedIndex, Is.Zero);
                 Assert.That(changedFile!.StatusText, Is.EqualTo("A"));
                 Assert.That(changePathText.IsEffectivelyVisible, Is.True);
-                Assert.That(
-                    narrowChanges.FindControl<WrapPanel>("SelectedCommitActionBar")!.IsVisible,
-                    Is.True);
+                Assert.That(narrowChanges.FindControl<WrapPanel>("SelectedCommitActionBar")!.IsVisible, Is.True);
                 Assert.That(restoreButton.Command, Is.Null);
                 Assert.That(restoreButton.IsEffectivelyEnabled, Is.True);
                 Assert.That(restoreToNewBranchButton.Command, Is.Null);
                 Assert.That(restoreToNewBranchButton.IsEffectivelyEnabled, Is.True);
-                Assert.That(
-                    detailHeader.FindControl<Button>("BackButton")!.IsVisible,
-                    Is.True);
+                Assert.That(detailHeader.FindControl<Button>("BackButton")!.IsVisible, Is.True);
             });
 
             detailHeader.FindControl<Button>("BackButton")!.Command!.Execute(null);
-            Assert.That((narrowHistory.IsVisible, narrowDetail.IsVisible), Is.EqualTo((true, true)),
-                "The history took the details' place at once.");
+            Assert.That(
+                (narrowHistory.IsVisible, narrowDetail.IsVisible),
+                Is.EqualTo((true, true)),
+                "The history took the details' place at once."
+            );
             await DrillDownPanelTests.UntilSettled(narrowLayout);
             HeadlessTestHelpers.Render();
             await WaitUntilAsync(() =>
                 viewModel.SelectedCommit.Value is { } currentCommit
-                && string.Equals(
-                    currentCommit.Commit.Sha,
-                    requestedSha,
-                    StringComparison.Ordinal)
-                && ReferenceEquals(commitList.SelectedItem, currentCommit));
+                && string.Equals(currentCommit.Commit.Sha, requestedSha, StringComparison.Ordinal)
+                && ReferenceEquals(commitList.SelectedItem, currentCommit)
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(viewModel.ShowingDetail.Value, Is.False);
                 Assert.That(narrowHistory.IsVisible, Is.True);
                 Assert.That(narrowDetail.IsVisible, Is.False);
-                Assert.That(
-                    viewModel.SelectedCommit.Value?.Commit.Sha,
-                    Is.EqualTo(requestedSha));
-                Assert.That(
-                    commitList.SelectedItem,
-                    Is.SameAs(viewModel.SelectedCommit.Value));
+                Assert.That(viewModel.SelectedCommit.Value?.Commit.Sha, Is.EqualTo(requestedSha));
+                Assert.That(commitList.SelectedItem, Is.SameAs(viewModel.SelectedCommit.Value));
             });
 
             var selectedItem = (ListBoxItem)commitList.ContainerFromIndex(0)!;
-            Point selectedItemCenter = selectedItem.TranslatePoint(
-                new Point(
-                    selectedItem.Bounds.Width / 2,
-                    selectedItem.Bounds.Height / 2),
-                window)!.Value;
+            Point selectedItemCenter = selectedItem
+                .TranslatePoint(new Point(selectedItem.Bounds.Width / 2, selectedItem.Bounds.Height / 2), window)!
+                .Value;
             window.MouseDown(selectedItemCenter, MouseButton.Left);
             window.MouseUp(selectedItemCenter, MouseButton.Left);
             await WaitUntilAsync(() => viewModel.ShowingDetail.Value);
@@ -776,23 +691,17 @@ public class VersionControlTabViewTests
             HeadlessTestHelpers.Render();
             await WaitUntilAsync(() =>
                 viewModel.SelectedCommit.Value is { } currentCommit
-                && string.Equals(
-                    currentCommit.Commit.Sha,
-                    requestedSha,
-                    StringComparison.Ordinal)
-                && ReferenceEquals(wideCommitList.SelectedItem, currentCommit));
+                && string.Equals(currentCommit.Commit.Sha, requestedSha, StringComparison.Ordinal)
+                && ReferenceEquals(wideCommitList.SelectedItem, currentCommit)
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(view.IsNarrowLayout, Is.False);
                 Assert.That(wideLayout.IsVisible, Is.True);
                 Assert.That(narrowLayout.IsVisible, Is.False);
-                Assert.That(
-                    wideCommitList.SelectedItem,
-                    Is.SameAs(viewModel.SelectedCommit.Value));
-                Assert.That(
-                    wideChanges.FindControl<WrapPanel>("SelectedCommitActionBar")!.IsVisible,
-                    Is.True);
+                Assert.That(wideCommitList.SelectedItem, Is.SameAs(viewModel.SelectedCommit.Value));
+                Assert.That(wideChanges.FindControl<WrapPanel>("SelectedCommitActionBar")!.IsVisible, Is.True);
             });
 
             commitMessageTextBox.Focus();
@@ -801,25 +710,30 @@ public class VersionControlTabViewTests
             commitMessageTextBox.CaretIndex = commitMessageTextBox.Text!.Length;
             await File.WriteAllTextAsync(
                 Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "dirty.txt"),
-                "dirty\n");
-            WorkspaceStatus statusBeforeEnter = await trackedService.GetStatusAsync(
-                CancellationToken.None);
-            string[] revisionsBeforeEnter = (await trackedService.GetHistoryAsync(
+                "dirty\n"
+            );
+            WorkspaceStatus statusBeforeEnter = await trackedService.GetStatusAsync(CancellationToken.None);
+            string[] revisionsBeforeEnter = (
+                await trackedService.GetHistoryAsync(
                     0,
                     VersionControlTabViewModel.HistoryPageSize,
-                    CancellationToken.None))
+                    CancellationToken.None
+                )
+            )
                 .Select(static commit => commit.Sha)
                 .ToArray();
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             HeadlessTestHelpers.Settle();
-            string[] revisionsAfterEnter = (await trackedService.GetHistoryAsync(
+            string[] revisionsAfterEnter = (
+                await trackedService.GetHistoryAsync(
                     0,
                     VersionControlTabViewModel.HistoryPageSize,
-                    CancellationToken.None))
+                    CancellationToken.None
+                )
+            )
                 .Select(static commit => commit.Sha)
                 .ToArray();
-            WorkspaceStatus statusAfterEnter = await trackedService.GetStatusAsync(
-                CancellationToken.None);
+            WorkspaceStatus statusAfterEnter = await trackedService.GetStatusAsync(CancellationToken.None);
 
             Assert.Multiple(() =>
             {
@@ -842,9 +756,17 @@ public class VersionControlTabViewTests
     {
         await using RealGitScope git = await RealGitScope.StartAsync();
         var recorder = new EnableRecorder();
-        var window = new Window { Width = 1200, Height = 720, DataContext = recorder };
+        var window = new Window
+        {
+            Width = 1200,
+            Height = 720,
+            DataContext = recorder,
+        };
         Func<ContextCommandManager?>? previousManager = AppHelper.GetContextCommandManager;
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false), new NotificationService());
+        var manager = new ContextCommandManager(
+            new ContextCommandSettingsStore(new JsonObject(), persist: false),
+            new NotificationService()
+        );
         manager.Register(new EnableVersionControlExtension());
         AppHelper.GetContextCommandManager = () => manager;
         AppHelper.OverrideTopLevel = window;
@@ -854,7 +776,8 @@ public class VersionControlTabViewTests
             Project project = await git.CreateProjectAsync(
                 "version-control-tab-floating",
                 "untracked",
-                initialize: false);
+                initialize: false
+            );
             TestShell.Editor.ActivateTabItem(project.Items.OfType<Scene>().Single());
             HeadlessTestHelpers.Settle();
             var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
@@ -864,11 +787,13 @@ public class VersionControlTabViewTests
 
             Assert.That(
                 VersionControlTabExtension.Instance.TryCreateContext(editor, out IToolContext? context),
-                Is.True);
+                Is.True
+            );
             var viewModel = (VersionControlTabViewModel)context!;
             Assert.That(editor.OpenToolTab(viewModel), Is.True);
             BeutlDockFactory factory = editor.DockHost.Factory;
-            BeutlToolDockable dockable = factory.EnumerateTools()
+            BeutlToolDockable dockable = factory
+                .EnumerateTools()
                 .Single(tool => ReferenceEquals(tool.ToolContext, viewModel));
             factory.SplitToWindow((IDock)dockable.Owner!, dockable, 20, 20, 500, 400, null);
             HeadlessTestHelpers.Render(2);
@@ -876,7 +801,8 @@ public class VersionControlTabViewTests
             await viewModel.Initialization;
             HeadlessTestHelpers.Render();
 
-            VersionControlTabView view = ((Window)floatingHost!).GetVisualDescendants()
+            VersionControlTabView view = ((Window)floatingHost!)
+                .GetVisualDescendants()
                 .OfType<VersionControlTabView>()
                 .Single();
             Button enableButton = view.FindControl<Button>("EnableVersionControlButton")!;
@@ -911,30 +837,31 @@ public class VersionControlTabViewTests
             window.Show();
             HeadlessTestHelpers.Render();
             using var cancellation = new CancellationTokenSource();
-            Task request = prompt == "identity"
-                ? flyout.ShowIdentityAsync(
-                    anchor,
-                    Strings.VersionControl_IdentityTitle,
-                    Strings.VersionControl_IdentityName,
-                    Strings.VersionControl_IdentityEmail,
-                    "Headless User",
-                    "headless@example.invalid",
-                    cancellation.Token)
-                : flyout.ShowTextInputAsync(
-                    anchor,
-                    "Set remote",
-                    Strings.VersionControl_RemoteUrl,
-                    "https://example.invalid/old.git",
-                    cancellation.Token);
+            Task request =
+                prompt == "identity"
+                    ? flyout.ShowIdentityAsync(
+                        anchor,
+                        Strings.VersionControl_IdentityTitle,
+                        Strings.VersionControl_IdentityName,
+                        Strings.VersionControl_IdentityEmail,
+                        "Headless User",
+                        "headless@example.invalid",
+                        cancellation.Token
+                    )
+                    : flyout.ShowTextInputAsync(
+                        anchor,
+                        "Set remote",
+                        Strings.VersionControl_RemoteUrl,
+                        "https://example.invalid/old.git",
+                        cancellation.Token
+                    );
             HeadlessTestHelpers.Render();
 
             Assert.That(flyout.IsOpen, Is.True);
 
             await Dispatcher.UIThread.InvokeAsync(cancellation.Cancel);
             Assert.That(flyout.IsOpen, Is.False);
-            Assert.That(
-                async () => await request,
-                Throws.InstanceOf<OperationCanceledException>());
+            Assert.That(async () => await request, Throws.InstanceOf<OperationCanceledException>());
         }
         finally
         {
@@ -965,19 +892,33 @@ public class VersionControlTabViewTests
             Project project = await git.CreateProjectAsync(
                 $"remote-credentials-{Guid.NewGuid():N}",
                 "remote-credentials",
-                initialize: false);
+                initialize: false
+            );
             TestShell.Editor.ActivateTabItem(project.Items.OfType<Scene>().Single());
-            Assert.That(await GitTestSupport.InitializeCurrentProjectAsync(
-                project,
-                _ => Task.FromResult<GitIdentity?>(new GitIdentity("Beutl Headless Test", "headless@example.invalid"))),
-                Is.True);
+            Assert.That(
+                await GitTestSupport.InitializeCurrentProjectAsync(project, _ =>
+                    Task.FromResult<GitIdentity?>(new GitIdentity("Beutl Headless Test", "headless@example.invalid"))
+                ),
+                Is.True
+            );
             IProjectVersionControlService service = TestShell.VersionControl.CurrentService!;
-            await RunGitAsync(git.GitPath, service.Repository!.RepoRoot,
-                "config", "credential.helper", "store --file .git/test-credentials");
+            await RunGitAsync(
+                git.GitPath,
+                service.Repository!.RepoRoot,
+                "config",
+                "credential.helper",
+                "store --file .git/test-credentials"
+            );
             HeadlessTestHelpers.Settle();
             IEditorContext editorContext = TestShell.Editor.SelectedTabItem.Value!.Context.Value;
-            Assert.That(editorContext.GetService(typeof(BeutlApiApplication)), Is.SameAs(TestShell.MainViewModel._beutlClients));
-            Assert.That(VersionControlTabExtension.Instance.TryCreateContext(editorContext, out IToolContext? context), Is.True);
+            Assert.That(
+                editorContext.GetService(typeof(BeutlApiApplication)),
+                Is.SameAs(TestShell.MainViewModel._beutlClients)
+            );
+            Assert.That(
+                VersionControlTabExtension.Instance.TryCreateContext(editorContext, out IToolContext? context),
+                Is.True
+            );
             using var viewModel = (VersionControlTabViewModel)context!;
             var view = new VersionControlTabView { DataContext = viewModel };
             window.Content = view;
@@ -989,10 +930,13 @@ public class VersionControlTabViewTests
             dialog = await FindDialogAsync();
             dialog.GetVisualDescendants().OfType<TabStrip>().Single().SelectedIndex = 2;
             HeadlessTestHelpers.Render();
-            dialog.GetVisualDescendants().OfType<TextBox>().Single(box => box.IsEffectivelyVisible).Text
-                = "https://user:secret@example.invalid/repository.git";
+            dialog.GetVisualDescendants().OfType<TextBox>().Single(box => box.IsEffectivelyVisible).Text =
+                "https://user:secret@example.invalid/repository.git";
             HeadlessTestHelpers.Render();
-            dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, Strings.HostedGit_Connect))
+            dialog
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => Equals(button.Content, Strings.HostedGit_Connect))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await configure;
             HeadlessTestHelpers.Render();
@@ -1005,12 +949,19 @@ public class VersionControlTabViewTests
 
             Task configureAgain = viewModel.SetRemoteAsync();
             dialog = await FindDialogAsync();
-            Assert.That(dialog.GetVisualDescendants().OfType<TextBlock>().Any(block =>
-                block.IsEffectivelyVisible && block.Text == Strings.HostedGit_ReplaceOrigin), Is.True);
+            Assert.That(
+                dialog
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Any(block => block.IsEffectivelyVisible && block.Text == Strings.HostedGit_ReplaceOrigin),
+                Is.True
+            );
             dialog.GetVisualDescendants().OfType<TabStrip>().Single().SelectedIndex = 2;
             HeadlessTestHelpers.Render();
-            Assert.That(dialog.GetVisualDescendants().OfType<TextBox>().Single(box => box.IsEffectivelyVisible).Text,
-                Is.EqualTo(remoteUrl));
+            Assert.That(
+                dialog.GetVisualDescendants().OfType<TextBox>().Single(box => box.IsEffectivelyVisible).Text,
+                Is.EqualTo(remoteUrl)
+            );
             if (Environment.GetEnvironmentVariable("BEUTL_THEME_CAPTURE_DIR") is not null)
             {
                 await Task.Delay(350);
@@ -1040,11 +991,12 @@ public class VersionControlTabViewTests
 
     // The states waited on here are reached behind real git subprocesses, which take longer
     // than five seconds under the load of a full-suite run even though they are not stuck.
-    private static Task WaitUntilAsync(Func<bool> condition)
-        => HeadlessTestHelpers.WaitUntilAsync(
+    private static Task WaitUntilAsync(Func<bool> condition) =>
+        HeadlessTestHelpers.WaitUntilAsync(
             condition,
             TimeSpan.FromSeconds(30),
-            "The expected UI state was not reached.");
+            "The expected UI state was not reached."
+        );
 
     private sealed class EnableRecorder
     {
@@ -1054,26 +1006,21 @@ public class VersionControlTabViewTests
     private sealed class EnableVersionControlExtension : ViewExtension
     {
         public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-        [
-            new ContextCommandDefinition<EnableRecorder>("main.enableVersionControl")
-            {
-                ExecuteOnAsync = (recorder, _) =>
+            [
+                new ContextCommandDefinition<EnableRecorder>("main.enableVersionControl")
                 {
-                    recorder.Runs++;
-                    return Task.CompletedTask;
-                }
-            },
-        ];
+                    ExecuteOnAsync = (recorder, _) =>
+                    {
+                        recorder.Runs++;
+                        return Task.CompletedTask;
+                    },
+                },
+            ];
     }
 
-    private static Button GetPickerButton(
-        VersionControlPickerFlyout flyout,
-        string name)
+    private static Button GetPickerButton(VersionControlPickerFlyout flyout, string name)
     {
         HeadlessTestHelpers.Render();
-        return flyout.Presenter!
-            .GetVisualDescendants()
-            .OfType<Button>()
-            .Single(button => button.Name == name);
+        return flyout.Presenter!.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name);
     }
 }

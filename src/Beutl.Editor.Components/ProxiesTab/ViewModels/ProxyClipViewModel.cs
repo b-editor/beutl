@@ -19,7 +19,9 @@ public sealed class ProxyClipViewModel : IDisposable
         ProxyPreset preset,
         ProxyEntry? entry,
         bool followingDefault,
-        bool explicitlyChosen, VideoDeinterlaceOptions deinterlace = default)
+        bool explicitlyChosen,
+        VideoDeinterlaceOptions deinterlace = default
+    )
     {
         _owner = owner;
         Path = path;
@@ -27,57 +29,40 @@ public sealed class ProxyClipViewModel : IDisposable
         Deinterlace = deinterlace.Normalize();
         IsFollowingDefault = followingDefault;
         IsExplicitlyChosen = explicitlyChosen;
-        Preset = new ReactiveProperty<ProxyPreset>(preset)
-            .DisposeWith(_disposables);
-        State = new ReactiveProperty<string>()
-            .DisposeWith(_disposables);
-        ProxyInfoText = new ReactiveProperty<string>()
-            .DisposeWith(_disposables);
-        LastUsedText = new ReactiveProperty<string>()
-            .DisposeWith(_disposables);
-        FailureReason = new ReactiveProperty<string?>()
-            .DisposeWith(_disposables);
-        IsReady = new ReactiveProperty<bool>()
-            .DisposeWith(_disposables);
-        IsStale = new ReactiveProperty<bool>()
-            .DisposeWith(_disposables);
-        IsFailed = new ReactiveProperty<bool>()
-            .DisposeWith(_disposables);
-        IsMissing = new ReactiveProperty<bool>()
-            .DisposeWith(_disposables);
+        Preset = new ReactiveProperty<ProxyPreset>(preset).DisposeWith(_disposables);
+        State = new ReactiveProperty<string>().DisposeWith(_disposables);
+        ProxyInfoText = new ReactiveProperty<string>().DisposeWith(_disposables);
+        LastUsedText = new ReactiveProperty<string>().DisposeWith(_disposables);
+        FailureReason = new ReactiveProperty<string?>().DisposeWith(_disposables);
+        IsReady = new ReactiveProperty<bool>().DisposeWith(_disposables);
+        IsStale = new ReactiveProperty<bool>().DisposeWith(_disposables);
+        IsFailed = new ReactiveProperty<bool>().DisposeWith(_disposables);
+        IsMissing = new ReactiveProperty<bool>().DisposeWith(_disposables);
         SourceInfoText = string.Format(
             CultureInfo.CurrentCulture,
             Strings.ProxySourceInfoFormat,
             MediaFileInfo.FormatFileSize(source.FileSizeBytes),
-            source.MtimeUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture));
-        HasJob = new ReactiveProperty<bool>()
-            .DisposeWith(_disposables);
-        JobStatus = new ReactiveProperty<string>()
-            .DisposeWith(_disposables);
-        JobProgressValue = new ReactiveProperty<double>()
-            .DisposeWith(_disposables);
-        JobProgressText = new ReactiveProperty<string>()
-            .DisposeWith(_disposables);
-        IsSelected = new ReactiveProperty<bool>()
-            .DisposeWith(_disposables);
-        IsSelected.Subscribe(_ => _owner.UpdateClipSummary())
-            .DisposeWith(_disposables);
+            source.MtimeUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture)
+        );
+        HasJob = new ReactiveProperty<bool>().DisposeWith(_disposables);
+        JobStatus = new ReactiveProperty<string>().DisposeWith(_disposables);
+        JobProgressValue = new ReactiveProperty<double>().DisposeWith(_disposables);
+        JobProgressText = new ReactiveProperty<string>().DisposeWith(_disposables);
+        IsSelected = new ReactiveProperty<bool>().DisposeWith(_disposables);
+        IsSelected.Subscribe(_ => _owner.UpdateClipSummary()).DisposeWith(_disposables);
         GenerateCommand = new AsyncReactiveCommand()
             .WithSubscribe(() => _owner.GenerateAsync(this))
             .DisposeWith(_disposables);
         RegenerateCommand = new AsyncReactiveCommand()
             .WithSubscribe(() => _owner.GenerateAsync(this))
             .DisposeWith(_disposables);
-        DeleteCommand = new ReactiveCommand()
-            .WithSubscribe(() => _owner.Delete(this))
-            .DisposeWith(_disposables);
-        CancelJobCommand = new ReactiveCommand()
-            .WithSubscribe(() => _owner.CancelJob(this))
-            .DisposeWith(_disposables);
+        DeleteCommand = new ReactiveCommand().WithSubscribe(() => _owner.Delete(this)).DisposeWith(_disposables);
+        CancelJobCommand = new ReactiveCommand().WithSubscribe(() => _owner.CancelJob(this)).DisposeWith(_disposables);
 
         bool initialized = false;
         ProxyPreset previousPreset = preset;
-        Preset.Subscribe(newPreset =>
+        Preset
+            .Subscribe(newPreset =>
             {
                 if (initialized)
                 {
@@ -136,9 +121,16 @@ public sealed class ProxyClipViewModel : IDisposable
     {
         get
         {
-            if (!HasDeinterlaceSettings) return null;
-            string mode = Deinterlace.Mode == DeinterlaceMode.Auto ? GraphicsStrings.VideoDeinterlace_Auto : GraphicsStrings.VideoDeinterlace_On;
-            string method = Deinterlace.Method == DeinterlaceMethod.Bwdif ? GraphicsStrings.VideoDeinterlace_Bwdif : GraphicsStrings.VideoDeinterlace_Yadif;
+            if (!HasDeinterlaceSettings)
+                return null;
+            string mode =
+                Deinterlace.Mode == DeinterlaceMode.Auto
+                    ? GraphicsStrings.VideoDeinterlace_Auto
+                    : GraphicsStrings.VideoDeinterlace_On;
+            string method =
+                Deinterlace.Method == DeinterlaceMethod.Bwdif
+                    ? GraphicsStrings.VideoDeinterlace_Bwdif
+                    : GraphicsStrings.VideoDeinterlace_Yadif;
             string rate = Deinterlace.FrameRateMode == DeinterlaceFrameRateMode.Field ? "2×" : "1×";
             string parity = Deinterlace.FieldOrder switch
             {
@@ -201,40 +193,41 @@ public sealed class ProxyClipViewModel : IDisposable
     internal void UpdateEntry(ProxyEntry? entry)
     {
         EntrySource = entry?.Source;
-        ProxyState state = entry == null
-            ? ProxyState.None
-            : entry.Source == Source
-                ? entry.State
-                : ProxyState.Stale;
+        ProxyState state =
+            entry == null ? ProxyState.None
+            : entry.Source == Source ? entry.State
+            : ProxyState.Stale;
         FailureReason.Value = state == ProxyState.Failed ? entry?.FailureReason : null;
         State.Value = ProxiesTabViewModel.GetProxyStateText(state);
         IsReady.Value = state == ProxyState.Ready;
         IsStale.Value = state == ProxyState.Stale;
         IsFailed.Value = state == ProxyState.Failed;
         IsMissing.Value = state == ProxyState.None;
-        ProxyInfoText.Value = entry == null
-            ? Strings.ProxyMissingForSelectedPreset
-            : string.Format(
-                CultureInfo.CurrentCulture,
-                Strings.ProxyInfoFormat,
-                ProxiesTabViewModel.FormatSize(entry.OriginalLogicalFrameSize),
-                ProxiesTabViewModel.FormatSize(entry.ProxyDecodedFrameSize),
-                MediaFileInfo.FormatFileSize(entry.ProxyFileSizeBytes));
-        LastUsedText.Value = entry == null
-            ? string.Empty
-            : string.Format(
-                CultureInfo.CurrentCulture,
-                Strings.ProxyLastUsedFormat,
-                entry.LastUsedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture));
+        ProxyInfoText.Value =
+            entry == null
+                ? Strings.ProxyMissingForSelectedPreset
+                : string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.ProxyInfoFormat,
+                    ProxiesTabViewModel.FormatSize(entry.OriginalLogicalFrameSize),
+                    ProxiesTabViewModel.FormatSize(entry.ProxyDecodedFrameSize),
+                    MediaFileInfo.FormatFileSize(entry.ProxyFileSizeBytes)
+                );
+        LastUsedText.Value =
+            entry == null
+                ? string.Empty
+                : string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.ProxyLastUsedFormat,
+                    entry.LastUsedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture)
+                );
     }
 
     internal void UpdateJob(ProxyJob? job)
     {
         JobId = job?.JobId;
         HasJob.Value = job != null;
-        JobStatus.Value = job == null
-            ? string.Empty
-            : ProxiesTabViewModel.GetJobStatusText(job);
+        JobStatus.Value = job == null ? string.Empty : ProxiesTabViewModel.GetJobStatusText(job);
         JobProgressValue.Value = job?.LatestProgress?.FractionComplete ?? 0;
         JobProgressText.Value = job?.LatestProgress is { } progress
             ? ProxiesTabViewModel.FormatProgress(progress.FractionComplete)

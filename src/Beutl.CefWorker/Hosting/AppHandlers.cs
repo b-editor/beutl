@@ -22,7 +22,11 @@ internal sealed unsafe class AppHandler : CefHandler<cef_app_t>
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void OnBeforeCommandLineProcessing(cef_app_t* self, cef_string_t* processType, cef_command_line_t* commandLine)
+    private static void OnBeforeCommandLineProcessing(
+        cef_app_t* self,
+        cef_string_t* processType,
+        cef_command_line_t* commandLine
+    )
     {
         try
         {
@@ -55,8 +59,8 @@ internal sealed unsafe class AppHandler : CefHandler<cef_app_t>
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_browser_process_handler_t* GetBrowserProcessHandler(cef_app_t* self)
-        => Of<AppHandler>(self)._browserProcess.Share();
+    private static cef_browser_process_handler_t* GetBrowserProcessHandler(cef_app_t* self) =>
+        Of<AppHandler>(self)._browserProcess.Share();
 }
 
 /// <summary>Tells the loop when CEF wants a turn, and when the browser process is ready, and tells each process it starts where CEF is.</summary>
@@ -102,10 +106,10 @@ internal sealed unsafe class BrowserProcessHandler : CefHandler<cef_browser_proc
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void OnContextInitialized(cef_browser_process_handler_t* self)
-        => Of<BrowserProcessHandler>(self)._contextInitialized.TrySetResult();
+    private static void OnContextInitialized(cef_browser_process_handler_t* self) =>
+        Of<BrowserProcessHandler>(self)._contextInitialized.TrySetResult();
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void OnScheduleMessagePumpWork(cef_browser_process_handler_t* self, long delayMs)
-        => CefMainThread.Current?.SchedulePumpWork(delayMs);
+    private static void OnScheduleMessagePumpWork(cef_browser_process_handler_t* self, long delayMs) =>
+        CefMainThread.Current?.SchedulePumpWork(delayMs);
 }

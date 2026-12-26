@@ -17,10 +17,10 @@ public sealed class GeometryPass : GraphicsNode3D
     // G-Buffer formats
     public static readonly TextureFormat[] GBufferFormats =
     [
-        TextureFormat.RGBA16Float,  // Position
-        TextureFormat.RGBA16Float,  // Normal + Metallic
-        TextureFormat.RGBA8Unorm,   // Albedo + Roughness
-        TextureFormat.RGBA16Float   // Emission + AO
+        TextureFormat.RGBA16Float, // Position
+        TextureFormat.RGBA16Float, // Normal + Metallic
+        TextureFormat.RGBA8Unorm, // Albedo + Roughness
+        TextureFormat.RGBA16Float, // Emission + AO
     ];
 
     // Default material for objects without a material
@@ -29,9 +29,7 @@ public sealed class GeometryPass : GraphicsNode3D
     private BasicMaterial.Resource? _defaultMaterialResource;
 
     public GeometryPass(IGraphicsContext context, IShaderCompiler shaderCompiler)
-        : this(context, shaderCompiler, 1)
-    {
-    }
+        : this(context, shaderCompiler, 1) { }
 
     internal GeometryPass(IGraphicsContext context, IShaderCompiler shaderCompiler, int sampleCount)
         : base(context, shaderCompiler)
@@ -97,7 +95,8 @@ public sealed class GeometryPass : GraphicsNode3D
         Framebuffer = Context.CreateFramebuffer3D(
             RenderPass,
             new[] { PositionTexture, NormalMetallicTexture, AlbedoRoughnessTexture, EmissionAOTexture },
-            DepthTexture);
+            DepthTexture
+        );
     }
 
     /// <summary>
@@ -111,7 +110,8 @@ public sealed class GeometryPass : GraphicsNode3D
         IReadOnlyList<LightData> lightDataList,
         Color ambientColor,
         float ambientIntensity,
-        float surfaceDensity = 1f)
+        float surfaceDensity = 1f
+    )
     {
         DrawnPartCount = 0;
         if (Framebuffer == null || RenderPass == null)
@@ -129,16 +129,17 @@ public sealed class GeometryPass : GraphicsNode3D
             ambientColor.ToLinearPremultiplied().AsVector3() * ambientIntensity,
             lightDataList,
             compositionContext,
-            surfaceDensity);
+            surfaceDensity
+        );
         var frustum = new ViewFrustum(viewMatrix * projectionMatrix);
 
         // Clear values; Position's alpha 0 marks the background.
         Span<Color> clearColors =
         [
-            new Color(0, 0, 0, 0),       // Position (black, alpha=0 for invalid background)
+            new Color(0, 0, 0, 0), // Position (black, alpha=0 for invalid background)
             new Color(255, 128, 128, 0), // Normal (0.5,0.5,0 = (0,0,-1)) + Metallic=1
-            new Color(0, 0, 0, 0),       // Albedo (black) + Roughness=0
-            new Color(255, 0, 0, 0)      // Emission (none) + AO=1
+            new Color(0, 0, 0, 0), // Albedo (black) + Roughness=0
+            new Color(255, 0, 0, 0), // Emission (none) + AO=1
         ];
 
         using (UsePass(clearColors))
@@ -167,13 +168,28 @@ public sealed class GeometryPass : GraphicsNode3D
 
     private void DisposeGBuffer()
     {
-        DisposeResources([Framebuffer, RenderPass, PositionTexture, NormalMetallicTexture,
-            AlbedoRoughnessTexture, EmissionAOTexture, DepthTexture]);
+        DisposeResources([
+            Framebuffer,
+            RenderPass,
+            PositionTexture,
+            NormalMetallicTexture,
+            AlbedoRoughnessTexture,
+            EmissionAOTexture,
+            DepthTexture,
+        ]);
     }
 
     protected override void OnDispose()
     {
-        DisposeResources([_defaultMaterialResource, Framebuffer, RenderPass, PositionTexture,
-            NormalMetallicTexture, AlbedoRoughnessTexture, EmissionAOTexture, DepthTexture]);
+        DisposeResources([
+            _defaultMaterialResource,
+            Framebuffer,
+            RenderPass,
+            PositionTexture,
+            NormalMetallicTexture,
+            AlbedoRoughnessTexture,
+            EmissionAOTexture,
+            DepthTexture,
+        ]);
     }
 }

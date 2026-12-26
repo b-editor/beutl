@@ -39,9 +39,11 @@ public sealed class HistoryTransactionContractTests
                         value = 2;
                         manager.Record(() => value = 2, () => value = 1);
                     },
-                    "Inner");
+                    "Inner"
+                );
             },
-            "Outer");
+            "Outer"
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -60,21 +62,25 @@ public sealed class HistoryTransactionContractTests
         using var manager = new HistoryManager(new OperationSequenceGenerator());
         int value = 0;
 
-        Assert.Throws<InvalidDataException>(() => manager.ExecuteInTransaction(
-            () =>
-            {
-                value = 1;
-                manager.Record(() => value = 1, () => value = 0);
-                manager.ExecuteInTransaction(
-                    () =>
-                    {
-                        value = 2;
-                        manager.Record(() => value = 2, () => value = 1);
-                        throw new InvalidDataException();
-                    },
-                    "Inner");
-            },
-            "Outer"));
+        Assert.Throws<InvalidDataException>(() =>
+            manager.ExecuteInTransaction(
+                () =>
+                {
+                    value = 1;
+                    manager.Record(() => value = 1, () => value = 0);
+                    manager.ExecuteInTransaction(
+                        () =>
+                        {
+                            value = 2;
+                            manager.Record(() => value = 2, () => value = 1);
+                            throw new InvalidDataException();
+                        },
+                        "Inner"
+                    );
+                },
+                "Outer"
+            )
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -116,10 +122,9 @@ public sealed class HistoryTransactionContractTests
         using IDisposable subscription = manager.BeforeMutation.Subscribe(_ => cancellation.Cancel());
         bool actionInvoked = false;
 
-        Assert.Throws<OperationCanceledException>(() => manager.ExecuteInTransaction(
-            () => actionInvoked = true,
-            "Cancelled",
-            cancellationToken: cancellation.Token));
+        Assert.Throws<OperationCanceledException>(() =>
+            manager.ExecuteInTransaction(() => actionInvoked = true, "Cancelled", cancellationToken: cancellation.Token)
+        );
 
         using (Assert.EnterMultipleScope())
         {

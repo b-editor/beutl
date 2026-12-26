@@ -30,8 +30,12 @@ public class TimelineTabViewModelShortcutTests
             Assert.That(commands.Select(command => command.Id), Has.No.Member("timeline.exclude"));
         });
 
-        string?[] Gestures(OSPlatform platform)
-            => [.. delete.KeyGestures!.Where(gesture => gesture.Platform == platform).Select(gesture => gesture.KeyGesture)];
+        string?[] Gestures(OSPlatform platform) =>
+            [
+                .. delete
+                    .KeyGestures!.Where(gesture => gesture.Platform == platform)
+                    .Select(gesture => gesture.KeyGesture),
+            ];
     }
 
     [Test]
@@ -61,7 +65,10 @@ public class TimelineTabViewModelShortcutTests
         var nudgeService = new CaptureNudgeService();
         var gapService = new CaptureGapService(nudgeService);
         using TimelineTabViewModel viewModel = TimelineTabViewModelTests.CreateViewModel(
-            harness.Scene, nudgeService: nudgeService, gapService: gapService);
+            harness.Scene,
+            nudgeService: nudgeService,
+            gapService: gapService
+        );
         viewModel.SelectedElements.Add(viewModel.GetViewModelFor(anchor)!);
 
         viewModel.CloseGap.Execute();
@@ -82,7 +89,11 @@ public class TimelineTabViewModelShortcutTests
         var nudgeService = new CaptureNudgeService();
         var gapService = new CaptureGapService(nudgeService);
         using TimelineTabViewModel viewModel = TimelineTabViewModelTests.CreateViewModel(
-            harness.Scene, nudgeService: nudgeService, gapService: gapService, notifications: notifications);
+            harness.Scene,
+            nudgeService: nudgeService,
+            gapService: gapService,
+            notifications: notifications
+        );
 
         viewModel.CloseGap.Execute();
 
@@ -103,8 +114,9 @@ public class TimelineTabViewModelShortcutTests
         harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         harness.AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
 
-        MediaTime? target = TimelineTabViewModel.FindGapNavigationTarget(
-            harness.Scene, MediaTime.Zero, forward: true)?.Target;
+        MediaTime? target = TimelineTabViewModel
+            .FindGapNavigationTarget(harness.Scene, MediaTime.Zero, forward: true)
+            ?.Target;
 
         Assert.That(target, Is.EqualTo(MediaTime.FromSeconds(4)));
     }
@@ -116,8 +128,9 @@ public class TimelineTabViewModelShortcutTests
         harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         harness.AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
 
-        MediaTime? target = TimelineTabViewModel.FindGapNavigationTarget(
-            harness.Scene, MediaTime.FromSeconds(10), forward: true)?.Target;
+        MediaTime? target = TimelineTabViewModel
+            .FindGapNavigationTarget(harness.Scene, MediaTime.FromSeconds(10), forward: true)
+            ?.Target;
 
         Assert.That(target, Is.Null);
     }
@@ -128,12 +141,14 @@ public class TimelineTabViewModelShortcutTests
         using var harness = new SceneHistoryHarness(
             "beutl_timeline_gap_nav",
             start: MediaTime.FromSeconds(10),
-            duration: MediaTime.FromSeconds(20));
+            duration: MediaTime.FromSeconds(20)
+        );
         harness.AddElement(MediaTime.FromSeconds(11), MediaTime.FromSeconds(2));
         harness.AddElement(MediaTime.FromSeconds(15), MediaTime.FromSeconds(2));
 
-        MediaTime? target = TimelineTabViewModel.FindGapNavigationTarget(
-            harness.Scene, MediaTime.Zero, forward: true)?.Target;
+        MediaTime? target = TimelineTabViewModel
+            .FindGapNavigationTarget(harness.Scene, MediaTime.Zero, forward: true)
+            ?.Target;
 
         Assert.That(target, Is.EqualTo(MediaTime.FromSeconds(14)));
     }
@@ -144,14 +159,16 @@ public class TimelineTabViewModelShortcutTests
         using var harness = new SceneHistoryHarness(
             "beutl_timeline_gap_nav",
             start: MediaTime.FromSeconds(10),
-            duration: MediaTime.FromSeconds(20));
+            duration: MediaTime.FromSeconds(20)
+        );
         // Ends exactly at the scene start, so the gap [10s, 14s] begins on the boundary. It lies
         // wholly in range, so navigating forward from before the scene must land on it.
         harness.AddElement(MediaTime.FromSeconds(9), MediaTime.FromSeconds(1));
         harness.AddElement(MediaTime.FromSeconds(14), MediaTime.FromSeconds(2));
 
-        MediaTime? target = TimelineTabViewModel.FindGapNavigationTarget(
-            harness.Scene, MediaTime.Zero, forward: true)?.Target;
+        MediaTime? target = TimelineTabViewModel
+            .FindGapNavigationTarget(harness.Scene, MediaTime.Zero, forward: true)
+            ?.Target;
 
         Assert.That(target, Is.EqualTo(MediaTime.FromSeconds(12)));
     }
@@ -166,8 +183,9 @@ public class TimelineTabViewModelShortcutTests
         // in range, so navigating back from beyond the scene must land on it, not skip to [5s, 10s].
         harness.AddElement(MediaTime.FromSeconds(20), MediaTime.FromSeconds(5));
 
-        MediaTime? target = TimelineTabViewModel.FindGapNavigationTarget(
-            harness.Scene, MediaTime.FromSeconds(100), forward: false)?.Target;
+        MediaTime? target = TimelineTabViewModel
+            .FindGapNavigationTarget(harness.Scene, MediaTime.FromSeconds(100), forward: false)
+            ?.Target;
 
         Assert.That(target, Is.EqualTo(MediaTime.FromSeconds(17.5)));
     }
@@ -181,10 +199,12 @@ public class TimelineTabViewModelShortcutTests
         {
             Assert.That(
                 TimelineTabViewModel.FindGapNavigationTarget(harness.Scene, MediaTime.Zero, forward: true),
-                Is.Null);
+                Is.Null
+            );
             Assert.That(
                 TimelineTabViewModel.FindGapNavigationTarget(harness.Scene, MediaTime.Zero, forward: false),
-                Is.Null);
+                Is.Null
+            );
         });
     }
 
@@ -212,14 +232,18 @@ public class TimelineTabViewModelShortcutTests
         using var harness = new SceneHistoryHarness(
             "beutl_timeline_gap_nav",
             start: MediaTime.FromSeconds(50),
-            duration: MediaTime.FromSeconds(30));
+            duration: MediaTime.FromSeconds(30)
+        );
         // The gap 10s-100s straddles the active range 50s-80s; its start is clipped to 50s. The anchor
         // ends off-scene at 10s, so navigation must not select it (Close Gap would collapse 10s-100s).
         harness.AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(5));
         harness.AddElement(MediaTime.FromSeconds(100), MediaTime.FromSeconds(5));
 
         var result = TimelineTabViewModel.FindGapNavigationTarget(
-            harness.Scene, MediaTime.FromSeconds(40), forward: true);
+            harness.Scene,
+            MediaTime.FromSeconds(40),
+            forward: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -236,7 +260,8 @@ public class TimelineTabViewModelShortcutTests
         using var harness = new SceneHistoryHarness(
             "beutl_timeline_gap_nav",
             start: MediaTime.FromSeconds(50),
-            duration: MediaTime.FromSeconds(50));
+            duration: MediaTime.FromSeconds(50)
+        );
         // The gap 90s-120s straddles the active range 50s-100s; its end is clipped to 100s. The anchor
         // (85s clip) abuts the visible start, but closing the gap would move the off-scene 120s clip,
         // so navigation must not select it.
@@ -244,7 +269,10 @@ public class TimelineTabViewModelShortcutTests
         harness.AddElement(MediaTime.FromSeconds(120), MediaTime.FromSeconds(5));
 
         var result = TimelineTabViewModel.FindGapNavigationTarget(
-            harness.Scene, MediaTime.FromSeconds(60), forward: true);
+            harness.Scene,
+            MediaTime.FromSeconds(60),
+            forward: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -259,7 +287,8 @@ public class TimelineTabViewModelShortcutTests
         using var harness = new SceneHistoryHarness(
             "beutl_timeline_gap_ptr",
             start: MediaTime.FromSeconds(50),
-            duration: MediaTime.FromSeconds(50));
+            duration: MediaTime.FromSeconds(50)
+        );
         // Active scene is 50s-100s. Layer 0 has a gap fully inside (60s-70s); layer 1 has one that
         // straddles the scene end (90s-120s). Only the fully-inside gap may be closed by a click.
         harness.AddElement(MediaTime.FromSeconds(55), MediaTime.FromSeconds(5), zIndex: 0);
@@ -270,16 +299,21 @@ public class TimelineTabViewModelShortcutTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                TimelineTabViewModel.ResolvePointerGapToClose(harness.Scene, MediaTime.FromSeconds(65), layer: 0)?.Range,
-                Is.EqualTo(new TimeRange(MediaTime.FromSeconds(60), MediaTime.FromSeconds(10))));
+                TimelineTabViewModel
+                    .ResolvePointerGapToClose(harness.Scene, MediaTime.FromSeconds(65), layer: 0)
+                    ?.Range,
+                Is.EqualTo(new TimeRange(MediaTime.FromSeconds(60), MediaTime.FromSeconds(10)))
+            );
             // Clicking the visible part of a gap that runs past the scene end must not close it.
             Assert.That(
                 TimelineTabViewModel.ResolvePointerGapToClose(harness.Scene, MediaTime.FromSeconds(95), layer: 1),
-                Is.Null);
+                Is.Null
+            );
             // A click beyond the scene end lands in the straddling gap but is rejected.
             Assert.That(
                 TimelineTabViewModel.ResolvePointerGapToClose(harness.Scene, MediaTime.FromSeconds(110), layer: 1),
-                Is.Null);
+                Is.Null
+            );
         });
     }
 
@@ -292,7 +326,10 @@ public class TimelineTabViewModelShortcutTests
         var nudgeService = new CaptureNudgeService();
         var gapService = new CaptureGapService(nudgeService);
         using TimelineTabViewModel viewModel = TimelineTabViewModelTests.CreateViewModel(
-            harness.Scene, nudgeService: nudgeService, gapService: gapService);
+            harness.Scene,
+            nudgeService: nudgeService,
+            gapService: gapService
+        );
 
         viewModel.CloseAllGaps.Execute();
 
@@ -308,18 +345,14 @@ public class TimelineTabViewModelShortcutTests
     {
         public int FlushCount { get; private set; }
 
-        public void Nudge(Scene scene, IReadOnlyList<Element> targets, int frames)
-        {
-        }
+        public void Nudge(Scene scene, IReadOnlyList<Element> targets, int frames) { }
 
         public void Flush()
         {
             FlushCount++;
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 
     private sealed class CaptureGapService(CaptureNudgeService nudgeService) : IElementGapService

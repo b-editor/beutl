@@ -118,5 +118,8 @@ public static class LibraryThumbnailRecipes
 
     // The module is the one whose code the recipe runs, so a new build of it draws the thumbnail again.
     internal sealed record Recipe(
-        Module Module, LibraryThumbnailSample Sample, Action<EngineObject, LibraryThumbnailContext> Apply);
+        Module Module,
+        LibraryThumbnailSample Sample,
+        Action<EngineObject, LibraryThumbnailContext> Apply
+    );
 }

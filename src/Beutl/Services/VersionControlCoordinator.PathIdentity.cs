@@ -11,16 +11,14 @@ internal partial class VersionControlCoordinator
 
     private static bool NullablePathsEqual(string? left, string? right)
     {
-        return left is null || right is null
-            ? left is null && right is null
-            : PathsEqual(left, right);
+        return left is null || right is null ? left is null && right is null : PathsEqual(left, right);
     }
 
     private static bool RepositoriesEqual(RepositoryInfo left, RepositoryInfo right)
     {
         return left.IsNestedInForeignRepo == right.IsNestedInForeignRepo
-               && PathsEqual(left.RepoRoot, right.RepoRoot)
-               && PathsEqual(left.ProjectRoot, right.ProjectRoot);
+            && PathsEqual(left.RepoRoot, right.RepoRoot)
+            && PathsEqual(left.ProjectRoot, right.ProjectRoot);
     }
 
     // Walks up from the path to the ancestor that is the root, and reports whether the path stays
@@ -37,10 +35,8 @@ internal partial class VersionControlCoordinator
                 {
                     string relativePath = Path.GetRelativePath(ancestor, fullPath);
                     return relativePath != ".."
-                           && !relativePath.StartsWith(
-                               $"..{Path.DirectorySeparatorChar}",
-                               StringComparison.Ordinal)
-                           && !Path.IsPathRooted(relativePath);
+                        && !relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                        && !Path.IsPathRooted(relativePath);
                 }
             }
             catch (Exception ex) when (IsPathResolutionFailure(ex))
@@ -55,14 +51,13 @@ internal partial class VersionControlCoordinator
         return false;
     }
 
-    private static void EnsureProjectFileIsPhysicallyContained(
-        RepositoryInfo repository,
-        string projectFile)
+    private static void EnsureProjectFileIsPhysicallyContained(RepositoryInfo repository, string projectFile)
     {
         if (!IsProjectFileContained(repository.ProjectRoot, projectFile))
         {
             throw new InvalidOperationException(
-                $"The project file '{projectFile}' resolves outside the version-controlled project root.");
+                $"The project file '{projectFile}' resolves outside the version-controlled project root."
+            );
         }
     }
 
@@ -86,9 +81,6 @@ internal partial class VersionControlCoordinator
     // surface.
     private static bool IsPathResolutionFailure(Exception exception)
     {
-        return exception is IOException
-            or UnauthorizedAccessException
-            or NotSupportedException
-            or ArgumentException;
+        return exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException;
     }
 }

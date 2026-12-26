@@ -14,7 +14,11 @@ internal sealed class FFmpegInstallNotifier : IDisposable
     private readonly INotificationService _notifications;
     private long _lastNotifiedTicks;
 
-    public FFmpegInstallNotifier(RuntimeComponentManager components, RuntimeComponentInstaller installer, INotificationService notifications)
+    public FFmpegInstallNotifier(
+        RuntimeComponentManager components,
+        RuntimeComponentInstaller installer,
+        INotificationService notifications
+    )
     {
         _components = components;
         _installer = installer;
@@ -27,8 +31,10 @@ internal sealed class FFmpegInstallNotifier : IDisposable
     public void NotifyMissing()
     {
         // One that the user canceled does not come by itself any more. Why another one failed was told when it did.
-        if (_components.InstallsAtStartup(_installer.Component)
-            && _installer.Start().Failure is not { Kind: RuntimeComponentFailureKind.Declined })
+        if (
+            _components.InstallsAtStartup(_installer.Component)
+            && _installer.Start().Failure is not { Kind: RuntimeComponentFailureKind.Declined }
+        )
             return;
 
         if (!TryAcquireNotifySlot(Environment.TickCount64))
@@ -39,7 +45,8 @@ internal sealed class FFmpegInstallNotifier : IDisposable
             Strings.FFmpegMissing_Description,
             actions: _installer.Component.FindObstacle() is null
                 ? [new(Strings.Install, () => _ = _installer.InstallAsync(reinstall: false, CancellationToken.None))]
-                : null);
+                : null
+        );
     }
 
     // CAS guard: only the thread whose CompareExchange swaps `last` -> `now`

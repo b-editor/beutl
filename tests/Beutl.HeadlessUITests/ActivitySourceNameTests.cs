@@ -15,16 +15,29 @@ public sealed class ActivitySourceNameTests
     public async Task Every_activity_source_is_subscribed_and_every_subscription_names_a_source()
     {
         using var httpClient = new HttpClient();
-        await using var api = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var api = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         HashSet<string> sources = [api.ActivitySource.Name];
         List<string> instanceOwners = [];
-        foreach (FieldInfo field in BeutlAssemblies()
-                     .SelectMany(LoadableTypes)
-                     .Where(type => !type.ContainsGenericParameters)
-                     .SelectMany(type => type.GetFields(
-                         BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
-                         | BindingFlags.DeclaredOnly))
-                     .Where(field => field.FieldType == typeof(ActivitySource)))
+        foreach (
+            FieldInfo field in BeutlAssemblies()
+                .SelectMany(LoadableTypes)
+                .Where(type => !type.ContainsGenericParameters)
+                .SelectMany(type =>
+                    type.GetFields(
+                        BindingFlags.Static
+                            | BindingFlags.Instance
+                            | BindingFlags.Public
+                            | BindingFlags.NonPublic
+                            | BindingFlags.DeclaredOnly
+                    )
+                )
+                .Where(field => field.FieldType == typeof(ActivitySource))
+        )
         {
             if (field.IsStatic)
                 sources.Add(((ActivitySource)field.GetValue(null)!).Name);
@@ -32,13 +45,15 @@ public sealed class ActivitySourceNameTests
                 instanceOwners.Add(field.DeclaringType!.FullName!);
         }
 
-        List<string> subscribed = Telemetry.GetActivitySourceNames(new TelemetryConfig
-        {
-            Beutl_Application = { Value = true },
-            Beutl_PackageManagement = { Value = true },
-            Beutl_Api_Client = { Value = true },
-            Beutl_Logging = { Value = true },
-        });
+        List<string> subscribed = Telemetry.GetActivitySourceNames(
+            new TelemetryConfig
+            {
+                Beutl_Application = { Value = true },
+                Beutl_PackageManagement = { Value = true },
+                Beutl_Api_Client = { Value = true },
+                Beutl_Logging = { Value = true },
+            }
+        );
 
         Assert.Multiple(() =>
         {

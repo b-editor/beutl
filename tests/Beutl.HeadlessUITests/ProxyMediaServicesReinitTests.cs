@@ -12,7 +12,8 @@ namespace Beutl.HeadlessUITests;
 [NonParallelizable] // changes TestShell.Configuration
 public sealed class ProxyMediaServicesReinitTests
 {
-    private static (string Root, long Cap) Snapshot(ProxyStoreConfig config) => (config.StoreRootPath.Value, config.MaxTotalBytes.Value);
+    private static (string Root, long Cap) Snapshot(ProxyStoreConfig config) =>
+        (config.StoreRootPath.Value, config.MaxTotalBytes.Value);
 
     private static void Restore(ProxyStoreConfig config, (string Root, long Cap) prior)
     {
@@ -92,9 +93,20 @@ public sealed class ProxyMediaServicesReinitTests
 
         // A subscriber bound to the facade before the rebuild must receive events from the new store.
         var fingerprint = new ProxyFingerprint(Path.Combine(fixture.Second, "source.mov"), 1, DateTime.UtcNow);
-        services.Store.Register(new ProxyEntry(
-            fingerprint, ProxyPreset.Quarter, ProxyState.Generating, $"proxy/{Guid.NewGuid():N}.mp4", 0,
-            new PixelSize(100, 100), default, DateTime.UtcNow, DateTime.UtcNow, null));
+        services.Store.Register(
+            new ProxyEntry(
+                fingerprint,
+                ProxyPreset.Quarter,
+                ProxyState.Generating,
+                $"proxy/{Guid.NewGuid():N}.mp4",
+                0,
+                new PixelSize(100, 100),
+                default,
+                DateTime.UtcNow,
+                DateTime.UtcNow,
+                null
+            )
+        );
 
         Assert.That(changedCount, Is.GreaterThan(0));
     }
@@ -205,21 +217,33 @@ public sealed class ProxyMediaServicesReinitTests
         ProxyMediaServices services = null!;
         try
         {
-            Assert.DoesNotThrow(() => services = new ProxyMediaServices(TestShell.Configuration, TestShell.Notifications, TestShell.Decoders));
+            Assert.DoesNotThrow(() =>
+                services = new ProxyMediaServices(TestShell.Configuration, TestShell.Notifications, TestShell.Decoders)
+            );
 
             string defaultRoot = Path.GetFullPath(ProxyStoreConfig.DefaultStoreRootPath);
             Assert.Multiple(() =>
             {
                 Assert.That(TestShell.Decoders.ProxyResolver, Is.SameAs(services.Resolver));
                 Assert.That(services.Store.StoreRootPath, Is.EqualTo(defaultRoot));
-                Assert.That(config.StoreRootPath.Value, Is.EqualTo(defaultRoot), "the bad persisted path must be repaired to the default");
+                Assert.That(
+                    config.StoreRootPath.Value,
+                    Is.EqualTo(defaultRoot),
+                    "the bad persisted path must be repaired to the default"
+                );
             });
         }
         finally
         {
             services?.DisposeAsync().AsTask().GetAwaiter().GetResult();
             Restore(config, prior);
-            try { File.Delete(badFile); } catch { /* best-effort test cleanup */ }
+            try
+            {
+                File.Delete(badFile);
+            }
+            catch
+            { /* best-effort test cleanup */
+            }
         }
     }
 

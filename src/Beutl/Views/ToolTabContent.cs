@@ -21,7 +21,8 @@ public sealed class ToolTabContent : ContentControl
 
     private void RecordInteraction()
     {
-        if (DataContext is BeutlToolDockable dockable) dockable.RecordInteraction();
+        if (DataContext is BeutlToolDockable dockable)
+            dockable.RecordInteraction();
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -51,9 +52,11 @@ public sealed class ToolTabContent : ContentControl
             return;
         }
 
-        if (control.Parent is ContentControl previousOwner
+        if (
+            control.Parent is ContentControl previousOwner
             && !ReferenceEquals(previousOwner, this)
-            && ReferenceEquals(previousOwner.Content, control))
+            && ReferenceEquals(previousOwner.Content, control)
+        )
         {
             previousOwner.Content = null;
         }
@@ -65,17 +68,21 @@ public sealed class ToolTabContent : ContentControl
     internal static Control? GetOrCreateContent(BeutlToolDockable dockable)
     {
         ToolTabExtension extension = dockable.ToolContext.Extension;
-        if (extension.ReuseContentAcrossActivation && dockable.ToolContent is { } existing) return existing;
+        if (extension.ReuseContentAcrossActivation && dockable.ToolContent is { } existing)
+            return existing;
 
-        Control? control = ExtensionGuard.Call(extension, dockable.Notifications,
-            () => extension.TryCreateContent(dockable.EditViewModel, out Control? content) ? content : null);
-        if (control is null) return null;
+        Control? control = ExtensionGuard.Call(extension, dockable.Notifications, () =>
+            extension.TryCreateContent(dockable.EditViewModel, out Control? content) ? content : null
+        );
+        if (control is null)
+            return null;
 
         var cm = AppHelper.GetContextCommandManager?.Invoke();
         cm?.Attach(control, extension);
         control.DataContext = dockable.ToolContext;
         dockable.TrackContent(control);
-        if (extension.ReuseContentAcrossActivation) dockable.ToolContent = control;
+        if (extension.ReuseContentAcrossActivation)
+            dockable.ToolContent = control;
         return control;
     }
 
@@ -84,9 +91,9 @@ public sealed class ToolTabContent : ContentControl
         return new TextBlock
         {
             Text = $"""
-                    Error:
-                        {MessageStrings.CannotDisplayContext}
-                    """
+                Error:
+                    {MessageStrings.CannotDisplayContext}
+                """,
         };
     }
 }

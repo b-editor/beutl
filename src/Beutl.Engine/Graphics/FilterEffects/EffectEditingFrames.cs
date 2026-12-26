@@ -17,7 +17,8 @@ internal sealed class EffectEditingFrames
 
     public bool Capture(MediaTime displayedTime, Rect bounds, MediaTime evaluationTime)
     {
-        if (!HasArea(bounds)) return false;
+        if (!HasArea(bounds))
+            return false;
 
         lock (_lock)
         {
@@ -72,8 +73,12 @@ internal sealed class EffectEditingFrames
         }
     }
 
-    internal static bool HasArea(Rect bounds) => RenderRectValidation.IsFiniteNonNegative(bounds)
-        && bounds.Width > 0 && bounds.Height > 0 && float.IsFinite(bounds.Right) && float.IsFinite(bounds.Bottom);
+    internal static bool HasArea(Rect bounds) =>
+        RenderRectValidation.IsFiniteNonNegative(bounds)
+        && bounds.Width > 0
+        && bounds.Height > 0
+        && float.IsFinite(bounds.Right)
+        && float.IsFinite(bounds.Bottom);
 
     internal static void CaptureOnly(Pending capture, CustomFilterEffectContext context)
     {
@@ -96,15 +101,22 @@ internal sealed class EffectEditingFrames
             return;
         }
 
-        animation.KeyFrames.Add(new KeyFrame<T>
-        {
-            Easing = { Value = new SplineEasing() },
-            KeyTime = { Value = keyTime },
-            Value = { Value = value },
-        }, out _);
+        animation.KeyFrames.Add(
+            new KeyFrame<T>
+            {
+                Easing = { Value = new SplineEasing() },
+                KeyTime = { Value = keyTime },
+                Value = { Value = value },
+            },
+            out _
+        );
     }
 
-    internal readonly record struct Pending(EffectEditingFrames Frames, MediaTime DisplayedTime, MediaTime EvaluationTime)
+    internal readonly record struct Pending(
+        EffectEditingFrames Frames,
+        MediaTime DisplayedTime,
+        MediaTime EvaluationTime
+    )
     {
         public bool Capture(Rect bounds) => Frames.Capture(DisplayedTime, bounds, EvaluationTime);
     }

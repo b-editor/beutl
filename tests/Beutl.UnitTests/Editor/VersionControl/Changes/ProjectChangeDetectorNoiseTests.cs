@@ -105,7 +105,9 @@ public class ProjectChangeDetectorNoiseTests
     {
         (Element element, RectShape shape) = CreateElement();
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 10 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 10 } }
+        );
         shape.Width.SetKeyFrameAnimation(animation);
         shape.Height.Expression = Expression.Create<float>("Time * 10");
         byte[] before = ToBytes(element);
@@ -120,10 +122,12 @@ public class ProjectChangeDetectorNoiseTests
     }
 
     // The same tree with the members of every object in reverse order.
-    private static JsonNode? Reverse(JsonNode? node)
-        => node switch
+    private static JsonNode? Reverse(JsonNode? node) =>
+        node switch
         {
-            JsonObject obj => new JsonObject(obj.Reverse().Select(member => KeyValuePair.Create(member.Key, Reverse(member.Value)))),
+            JsonObject obj => new JsonObject(
+                obj.Reverse().Select(member => KeyValuePair.Create(member.Key, Reverse(member.Value)))
+            ),
             JsonArray array => new JsonArray(array.Select(Reverse).ToArray()),
             _ => node?.DeepClone(),
         };

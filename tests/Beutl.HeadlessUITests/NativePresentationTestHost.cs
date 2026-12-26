@@ -29,11 +29,18 @@ internal static partial class NativeTimelineTestHost
         {
             var (_, _, editor) = await TestShell.OpenNewSceneAsync("native-presentation");
             view = new PlayerView { DataContext = editor.Player };
-            owner = new Window { Content = view, Width = 640, Height = 480, Title = "Beutl presentation regression" };
+            owner = new Window
+            {
+                Content = view,
+                Width = 640,
+                Height = 480,
+                Title = "Beutl presentation regression",
+            };
             owner.Show();
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
 
-            Button button = view.GetVisualDescendants().OfType<Button>()
+            Button button = view.GetVisualDescendants()
+                .OfType<Button>()
                 .Single(b => AutomationProperties.GetName(b) == Strings.PresentationWindow);
             Screen[] screens = owner.Screens.All.ToArray();
             for (int index = 0; index < screens.Length; index++)
@@ -43,7 +50,9 @@ internal static partial class NativeTimelineTestHost
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
                 var popup = owner.OpenedPopups.Single(p => p.Child is FAMenuFlyoutPresenter);
                 var menu = (FAMenuFlyoutPresenter)popup.Child!;
-                menu.Items.OfType<FAMenuFlyoutItem>().ElementAt(index + 1).RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+                menu.Items.OfType<FAMenuFlyoutItem>()
+                    .ElementAt(index + 1)
+                    .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 popup.IsOpen = false;
                 PresentationWindow output = view.Presentation!;
                 bool IsNativeFullScreen()
@@ -59,15 +68,23 @@ internal static partial class NativeTimelineTestHost
                 var elapsed = Stopwatch.StartNew();
                 while (!IsNativeFullScreen() && elapsed.Elapsed < TimeSpan.FromSeconds(5))
                     await Task.Delay(50);
-                Console.WriteLine($"Monitor {index + 1}: state={output.WindowState}, nativeFullscreen={IsNativeFullScreen()}, size={output.ClientSize}, scaling={output.RenderScaling}");
-                Assert.That(IsNativeFullScreen(), Is.True, "The native window must fill the selected display, not only report the requested state.");
+                Console.WriteLine(
+                    $"Monitor {index + 1}: state={output.WindowState}, nativeFullscreen={IsNativeFullScreen()}, size={output.ClientSize}, scaling={output.RenderScaling}"
+                );
+                Assert.That(
+                    IsNativeFullScreen(),
+                    Is.True,
+                    "The native window must fill the selected display, not only report the requested state."
+                );
                 await Task.Delay(750); // Let the Space transition complete before inspecting placement or leaving.
                 Assert.That(output.Screens.ScreenFromWindow(output), Is.EqualTo(screens[index]));
 
                 output.ToggleFullScreen();
                 elapsed.Restart();
-                while ((output.WindowState != WindowState.Normal || IsNativeFullScreen())
-                       && elapsed.Elapsed < TimeSpan.FromSeconds(5))
+                while (
+                    (output.WindowState != WindowState.Normal || IsNativeFullScreen())
+                    && elapsed.Elapsed < TimeSpan.FromSeconds(5)
+                )
                     await Task.Delay(50);
                 // X11's WindowState getter reads the state confirmed by the window manager.
                 // A resize during the transition alone must not count as leaving fullscreen.
@@ -81,7 +98,9 @@ internal static partial class NativeTimelineTestHost
             view.OpenPresentation(owner.Screens.Primary, false);
             owner.Close();
             Assert.That(view.Presentation, Is.Null, "Closing the editor must also close its independent output.");
-            Console.WriteLine($"Native presentation: fullscreen entry, exit and placement passed on {screens.Length} monitor(s).");
+            Console.WriteLine(
+                $"Native presentation: fullscreen entry, exit and placement passed on {screens.Length} monitor(s)."
+            );
             exitCode = 0;
         }
         catch (Exception ex)

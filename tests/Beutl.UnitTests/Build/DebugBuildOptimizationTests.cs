@@ -22,8 +22,8 @@ public class DebugBuildOptimizationTests
         });
     }
 
-    private static bool IsJitOptimizerDisabled(Assembly assembly)
-        => assembly.GetCustomAttribute<DebuggableAttribute>()?.IsJITOptimizerDisabled == true;
+    private static bool IsJitOptimizerDisabled(Assembly assembly) =>
+        assembly.GetCustomAttribute<DebuggableAttribute>()?.IsJITOptimizerDisabled == true;
 #endif
 
     // CI tests what its solution build produced, and a solution build passes Configuration=Debug globally, so the

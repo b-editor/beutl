@@ -17,9 +17,12 @@ internal sealed partial class AppRuntime
         if (_windows.Count < 2 && _windows.TrueForAll(static window => window.EditorService.DetachedScenes.Count == 0))
             return;
 
-        foreach (EditViewModel editor in _windows.SelectMany(static window => window.EditorService.AllTabItems)
-                     .Select(static tab => tab.Context.Value)
-                     .OfType<EditViewModel>())
+        foreach (
+            EditViewModel editor in _windows
+                .SelectMany(static window => window.EditorService.AllTabItems)
+                .Select(static tab => tab.Context.Value)
+                .OfType<EditViewModel>()
+        )
         {
             // Not IsPlaying, which is false for a moment between two rounds of a loop.
             if (!AreInOneWindow(editor, started) && !editor.IsDisposingOrDisposed && editor.Player.IsPlaybackActive)
@@ -29,9 +32,9 @@ internal sealed partial class AppRuntime
 
     // Every editor of a main window is in that window, also one whose scene it does not show now, except for those of scenes in
     // windows of their own.
-    private static bool AreInOneWindow(EditViewModel first, EditViewModel second)
-        => ReferenceEquals(first.EditorService, second.EditorService)
-           && ReferenceEquals(first.EditorService.FindDetached(first), second.EditorService.FindDetached(second));
+    private static bool AreInOneWindow(EditViewModel first, EditViewModel second) =>
+        ReferenceEquals(first.EditorService, second.EditorService)
+        && ReferenceEquals(first.EditorService.FindDetached(first), second.EditorService.FindDetached(second));
 
     private async Task PauseAsync(EditViewModel editor)
     {

@@ -28,7 +28,8 @@ public sealed class CodexSubagentConverterTests
             Assert.That(toml, Does.StartWith("name = \"beutl-agent-timeline-builder\""));
             Assert.That(
                 toml,
-                Does.Contain("description = \"Builds Beutl timelines. Use for \\\"scoped\\\" timeline tasks.\""));
+                Does.Contain("description = \"Builds Beutl timelines. Use for \\\"scoped\\\" timeline tasks.\"")
+            );
             Assert.That(toml, Does.Contain("developer_instructions = '''"));
             Assert.That(toml, Does.Contain("You are a Beutl timeline-building specialist."));
             Assert.That(toml, Does.Contain("- Convert shot-list timing into `Element` structure."));
@@ -60,7 +61,8 @@ public sealed class CodexSubagentConverterTests
             ---
             Body with ''' inside and a back\slash.
             """,
-            "x");
+            "x"
+        );
 
         Assert.Multiple(() =>
         {
@@ -72,18 +74,24 @@ public sealed class CodexSubagentConverterTests
     [Test]
     public void Every_bundled_subagent_converts_with_its_own_name()
     {
-        foreach (AgentToolkitAsset asset in BundledAgentToolkitAssets.Load()
-                     .Where(a => a.Kind == AgentToolkitAssetKind.Subagent))
+        foreach (
+            AgentToolkitAsset asset in BundledAgentToolkitAssets
+                .Load()
+                .Where(a => a.Kind == AgentToolkitAssetKind.Subagent)
+        )
         {
             string toml = CodexSubagentConverter.Convert(
-                asset.Content, Path.GetFileNameWithoutExtension(asset.RelativePath));
+                asset.Content,
+                Path.GetFileNameWithoutExtension(asset.RelativePath)
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(
                     toml,
                     Does.StartWith($"name = \"{Path.GetFileNameWithoutExtension(asset.RelativePath)}\""),
-                    asset.RelativePath);
+                    asset.RelativePath
+                );
                 Assert.That(toml, Does.Contain("developer_instructions = '''"), asset.RelativePath);
             });
         }

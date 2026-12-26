@@ -65,7 +65,8 @@ public class CoreDictionaryTests
     public void NonGenericIndexer_RaisesMatchingCollectionAndPropertyChanges(bool replace)
     {
         var dict = new CoreDictionary<string, int>();
-        if (replace) dict.Add("key", 1);
+        if (replace)
+            dict.Add("key", 1);
         var changes = new List<NotifyCollectionChangedEventArgs>();
         var properties = new List<string?>();
         dict.CollectionChanged += (_, e) => changes.Add(e);
@@ -79,13 +80,19 @@ public class CoreDictionaryTests
             Assert.That(changes, Has.Count.EqualTo(1));
             if (changes.Count == 1)
             {
-                Assert.That(changes[0].Action,
-                    Is.EqualTo(replace ? NotifyCollectionChangedAction.Replace : NotifyCollectionChangedAction.Add));
-                Assert.That(changes[0].NewItems!.Cast<KeyValuePair<string, int>>(),
-                    Is.EqualTo(new[] { new KeyValuePair<string, int>("key", 2) }));
+                Assert.That(
+                    changes[0].Action,
+                    Is.EqualTo(replace ? NotifyCollectionChangedAction.Replace : NotifyCollectionChangedAction.Add)
+                );
+                Assert.That(
+                    changes[0].NewItems!.Cast<KeyValuePair<string, int>>(),
+                    Is.EqualTo(new[] { new KeyValuePair<string, int>("key", 2) })
+                );
                 if (replace)
-                    Assert.That(changes[0].OldItems!.Cast<KeyValuePair<string, int>>(),
-                        Is.EqualTo(new[] { new KeyValuePair<string, int>("key", 1) }));
+                    Assert.That(
+                        changes[0].OldItems!.Cast<KeyValuePair<string, int>>(),
+                        Is.EqualTo(new[] { new KeyValuePair<string, int>("key", 1) })
+                    );
             }
 
             Assert.That(properties, Is.EqualTo(replace ? new[] { "Item[key]" } : ["Count", "Item[key]"]));
@@ -118,7 +125,11 @@ public class CoreDictionaryTests
     [TestCase(1, 1, typeof(ArgumentException))]
     [TestCase("key", "wrong", typeof(ArgumentException))]
     [TestCase("key", null, typeof(ArgumentNullException))]
-    public void NonGenericIndexer_InvalidAssignment_PreservesDictionaryExceptions(object? key, object? value, Type exceptionType)
+    public void NonGenericIndexer_InvalidAssignment_PreservesDictionaryExceptions(
+        object? key,
+        object? value,
+        Type exceptionType
+    )
     {
         IDictionary dict = new CoreDictionary<string, int>();
 
@@ -200,10 +211,9 @@ public class CoreDictionaryTests
         var dict = new CoreDictionary<string, int> { ["a"] = 1, ["b"] = 2 };
         var actual = dict.OrderBy(kv => kv.Key).ToArray();
 
-        Assert.That(actual, Is.EqualTo(new[]
-        {
-            new KeyValuePair<string, int>("a", 1),
-            new KeyValuePair<string, int>("b", 2),
-        }));
+        Assert.That(
+            actual,
+            Is.EqualTo(new[] { new KeyValuePair<string, int>("a", 1), new KeyValuePair<string, int>("b", 2) })
+        );
     }
 }

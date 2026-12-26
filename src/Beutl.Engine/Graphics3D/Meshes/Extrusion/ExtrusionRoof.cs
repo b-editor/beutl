@@ -104,7 +104,8 @@ internal sealed class ExtrusionRoof
     /// </remarks>
     public static double ScaleOf(ExtrusionOutline outline, bool[] selected, double size)
     {
-        double area = 0, perimeter = 0;
+        double area = 0,
+            perimeter = 0;
         for (int r = 0; r < outline.Rings.Length; r++)
         {
             if (!selected[r])
@@ -115,7 +116,8 @@ internal sealed class ExtrusionRoof
             {
                 Vector2 from = outline.Points[ring.Start + i];
                 Vector2 to = outline.Points[ring.Start + ((i + 1) % ring.Count)];
-                double dx = (double)to.X - from.X, dy = (double)to.Y - from.Y;
+                double dx = (double)to.X - from.X,
+                    dy = (double)to.Y - from.Y;
                 perimeter += Math.Sqrt((dx * dx) + (dy * dy));
                 // Twice the area: holes run the other way round, so they come off.
                 area += ((double)from.X * to.Y) - ((double)to.X * from.Y);
@@ -154,11 +156,18 @@ internal sealed class ExtrusionRoof
     private struct Corner
     {
         // Where the corner was at Time, and how it moves per unit of offset.
-        public double X, Y, Time, VelocityX, VelocityY;
+        public double X,
+            Y,
+            Time,
+            VelocityX,
+            VelocityY;
 
         // The edges of the outline whose offsets end and start here, and the corners before and after along the
         // front.
-        public int Incoming, Outgoing, Previous, Next;
+        public int Incoming,
+            Outgoing,
+            Previous,
+            Next;
         public bool Alive;
 
         // Whether the corner has its motion yet. The corners of the outline get theirs one after another.
@@ -176,7 +185,11 @@ internal sealed class ExtrusionRoof
 
         // The edges of the outline, by the index of the point they start at: a point, the direction, and the normal
         // toward the outline's area.
-        private readonly double[] _directionX, _directionY, _normalX, _normalY, _lengths;
+        private readonly double[] _directionX,
+            _directionY,
+            _normalX,
+            _normalY,
+            _lengths;
 
         // The point each edge ends at.
         private readonly int[] _ends;
@@ -189,9 +202,14 @@ internal sealed class ExtrusionRoof
         private Dictionary<int, List<int>>? _morePieces;
 
         // The edges in the cells of a grid over the selected rings.
-        private readonly double _gridLeft, _gridTop, _cellSize, _searchStep;
-        private readonly int _columns, _rows;
-        private readonly int[] _cellStarts, _cellEdges;
+        private readonly double _gridLeft,
+            _gridTop,
+            _cellSize,
+            _searchStep;
+        private readonly int _columns,
+            _rows;
+        private readonly int[] _cellStarts,
+            _cellEdges;
         private readonly int[] _seen;
         private int _query;
 
@@ -216,8 +234,10 @@ internal sealed class ExtrusionRoof
             _seen = new int[count];
             _corners = new List<Corner>(count * 2);
 
-            double minX = double.PositiveInfinity, minY = double.PositiveInfinity;
-            double maxX = double.NegativeInfinity, maxY = double.NegativeInfinity;
+            double minX = double.PositiveInfinity,
+                minY = double.PositiveInfinity;
+            double maxX = double.NegativeInfinity,
+                maxY = double.NegativeInfinity;
             var edges = new List<int>(count);
             Array.Fill(_piece, -1);
             for (int r = 0; r < outline.Rings.Length; r++)
@@ -251,17 +271,19 @@ internal sealed class ExtrusionRoof
                     maxY = Math.Max(maxY, from.Y);
                     edges.Add(index);
 
-                    _corners.Add(new Corner
-                    {
-                        X = from.X,
-                        Y = from.Y,
-                        Incoming = ring.Start + ((i + ring.Count - 1) % ring.Count),
-                        Outgoing = index,
-                        Previous = first + ((i + ring.Count - 1) % ring.Count),
-                        Next = first + ((i + 1) % ring.Count),
-                        Alive = true,
-                        Origin = new End(EndKind.OutlinePoint, index),
-                    });
+                    _corners.Add(
+                        new Corner
+                        {
+                            X = from.X,
+                            Y = from.Y,
+                            Incoming = ring.Start + ((i + ring.Count - 1) % ring.Count),
+                            Outgoing = index,
+                            Previous = first + ((i + ring.Count - 1) % ring.Count),
+                            Next = first + ((i + 1) % ring.Count),
+                            Alive = true,
+                            Origin = new End(EndKind.OutlinePoint, index),
+                        }
+                    );
                     _piece[index] = first + i;
                 }
             }
@@ -413,10 +435,12 @@ internal sealed class ExtrusionRoof
             int kept = 0;
             for (int i = 0; i < rings.Count; i++)
             {
-                if (points[i] is { } ring
+                if (
+                    points[i] is { } ring
                     && Math.Sign(areas[i]) != _outerSign
                     && Math.Abs(areas[i]) > _closeEnough * Perimeter(ring)
-                    && !outer.Any(other => Contains(other, ring[0])))
+                    && !outer.Any(other => Contains(other, ring[0]))
+                )
                 {
                     foreach (int top in rings[i])
                         Tops[top] = new Vector2(float.NaN, float.NaN);
@@ -434,7 +458,8 @@ internal sealed class ExtrusionRoof
             double area = 0;
             for (int i = 0; i < ring.Length; i++)
             {
-                Vector2 a = ring[i], b = ring[(i + 1) % ring.Length];
+                Vector2 a = ring[i],
+                    b = ring[(i + 1) % ring.Length];
                 area += ((double)a.X * b.Y) - ((double)b.X * a.Y);
             }
 
@@ -454,9 +479,12 @@ internal sealed class ExtrusionRoof
             bool inside = false;
             for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
             {
-                Vector2 a = ring[i], b = ring[j];
-                if ((a.Y > point.Y) != (b.Y > point.Y)
-                    && point.X < a.X + ((double)(b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y)))
+                Vector2 a = ring[i],
+                    b = ring[j];
+                if (
+                    (a.Y > point.Y) != (b.Y > point.Y)
+                    && point.X < a.X + ((double)(b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y))
+                )
                 {
                     inside = !inside;
                 }
@@ -512,7 +540,16 @@ internal sealed class ExtrusionRoof
                 Arcs.Add(new Arc(from, to));
         }
 
-        private int AddCorner(double x, double y, double time, int incoming, int outgoing, int previous, int next, End origin)
+        private int AddCorner(
+            double x,
+            double y,
+            double time,
+            int incoming,
+            int outgoing,
+            int previous,
+            int next,
+            End origin
+        )
         {
             // A corner lies on the pieces of its two edges: after the corner before it along the one, and before the
             // corner after it along the other. Offsets that run back along each other within rounding can meet
@@ -521,25 +558,29 @@ internal sealed class ExtrusionRoof
             (double mx, double my) = Meet(incoming, outgoing, time, x, y);
             (double px, double py) = At(_corners[previous], time);
             (double qx, double qy) = At(_corners[next], time);
-            if ((((mx - px) * _directionX[incoming]) + ((my - py) * _directionY[incoming]) >= -_closeEnough)
-                && (((qx - mx) * _directionX[outgoing]) + ((qy - my) * _directionY[outgoing]) >= -_closeEnough))
+            if (
+                (((mx - px) * _directionX[incoming]) + ((my - py) * _directionY[incoming]) >= -_closeEnough)
+                && (((qx - mx) * _directionX[outgoing]) + ((qy - my) * _directionY[outgoing]) >= -_closeEnough)
+            )
             {
                 (x, y) = (mx, my);
             }
 
             int index = _corners.Count;
-            _corners.Add(new Corner
-            {
-                X = x,
-                Y = y,
-                Time = time,
-                Incoming = incoming,
-                Outgoing = outgoing,
-                Previous = previous,
-                Next = next,
-                Alive = true,
-                Origin = origin,
-            });
+            _corners.Add(
+                new Corner
+                {
+                    X = x,
+                    Y = y,
+                    Time = time,
+                    Incoming = incoming,
+                    Outgoing = outgoing,
+                    Previous = previous,
+                    Next = next,
+                    Alive = true,
+                    Origin = origin,
+                }
+            );
             Link(previous, index);
             Link(index, next);
             return index;
@@ -550,7 +591,10 @@ internal sealed class ExtrusionRoof
         // them from where their offsets meet, and a corner put there would miss what comes next.
         private (double X, double Y) Meet(int incoming, int outgoing, double time, double x, double y)
         {
-            double ax = _normalX[incoming], ay = _normalY[incoming], bx = _normalX[outgoing], by = _normalY[outgoing];
+            double ax = _normalX[incoming],
+                ay = _normalY[incoming],
+                bx = _normalX[outgoing],
+                by = _normalY[outgoing];
             // Edges that go on in much the same direction meet all along themselves; the point given is as good.
             if ((ax * bx) + (ay * by) > 0)
                 return (x, y);
@@ -623,7 +667,8 @@ internal sealed class ExtrusionRoof
 
                 double nx = _normalX[corner.Incoming] + _normalX[corner.Outgoing];
                 double ny = _normalY[corner.Incoming] + _normalY[corner.Outgoing];
-                double cosine = (_normalX[corner.Incoming] * _normalX[corner.Outgoing])
+                double cosine =
+                    (_normalX[corner.Incoming] * _normalX[corner.Outgoing])
                     + (_normalY[corner.Incoming] * _normalY[corner.Outgoing]);
                 double dx = _directionX[corner.Outgoing];
                 double dy = _directionY[corner.Outgoing];
@@ -637,9 +682,10 @@ internal sealed class ExtrusionRoof
                 double toNext = Distance(qx, qy, corner.X, corner.Y);
                 double reach = Math.Min(toPrevious, toNext);
                 bool pair = previous == next;
-                double gap = toPrevious <= toNext
-                    ? Math.Abs(Ahead(corner.Outgoing, px, py, time))
-                    : Math.Abs(Ahead(corner.Incoming, qx, qy, time));
+                double gap =
+                    toPrevious <= toNext
+                        ? Math.Abs(Ahead(corner.Outgoing, px, py, time))
+                        : Math.Abs(Ahead(corner.Incoming, qx, qy, time));
                 // Offsets of edges that run straight back along each other never meet in a point, so they can only
                 // have met along themselves.
                 bool facing = cosine < -0.5 && (gap <= _closeEnough || 1 + cosine < 1e-9);
@@ -664,9 +710,10 @@ internal sealed class ExtrusionRoof
                 if (pair)
                 {
                     // Two corners with the same two edges between them: the front has closed.
-                    End end = Distance(px, py, corner.X, corner.Y) <= _closeEnough && corner.Origin.Kind == EndKind.Node
-                        ? corner.Origin
-                        : AddNode(px, py, time);
+                    End end =
+                        Distance(px, py, corner.X, corner.Y) <= _closeEnough && corner.Origin.Kind == EndKind.Node
+                            ? corner.Origin
+                            : AddNode(px, py, time);
                     AddArc(corner.Origin, end);
                     AddArc(_corners[previous].Origin, end);
                     Kill(previous);
@@ -675,13 +722,18 @@ internal sealed class ExtrusionRoof
 
                 bool previousEnds = !(toPrevious > toNext + _closeEnough);
                 bool nextEnds = !(toNext > toPrevious + _closeEnough);
-                double mx = previousEnds && nextEnds ? (px + qx) / 2 : previousEnds ? px : qx;
-                double my = previousEnds && nextEnds ? (py + qy) / 2 : previousEnds ? py : qy;
+                double mx =
+                    previousEnds && nextEnds ? (px + qx) / 2
+                    : previousEnds ? px
+                    : qx;
+                double my =
+                    previousEnds && nextEnds ? (py + qy) / 2
+                    : previousEnds ? py
+                    : qy;
                 // The corner's own node stands for the meeting when the front closes there. A corner is put where the
                 // offsets of its edges meet, which can lie well away from the event that made it.
-                End meeting = reach <= _closeEnough && IsNear(corner.Origin, mx, my)
-                    ? corner.Origin
-                    : AddNode(mx, my, time);
+                End meeting =
+                    reach <= _closeEnough && IsNear(corner.Origin, mx, my) ? corner.Origin : AddNode(mx, my, time);
                 AddArc(corner.Origin, meeting);
 
                 int before = previousEnds ? _corners[previous].Previous : previous;
@@ -801,10 +853,14 @@ internal sealed class ExtrusionRoof
             (double sx, double sy) = At(corner, from);
             (double ex, double ey) = At(corner, until);
             double reach = until * 4;
-            double left = Math.Min(sx, ex) - reach, right = Math.Max(sx, ex) + reach;
-            double top = Math.Min(sy, ey) - reach, bottom = Math.Max(sy, ey) + reach;
-            int firstColumn = Column(left), lastColumn = Column(right);
-            int firstRow = Row(top), lastRow = Row(bottom);
+            double left = Math.Min(sx, ex) - reach,
+                right = Math.Max(sx, ex) + reach;
+            double top = Math.Min(sy, ey) - reach,
+                bottom = Math.Max(sy, ey) + reach;
+            int firstColumn = Column(left),
+                lastColumn = Column(right);
+            int firstRow = Row(top),
+                lastRow = Row(bottom);
             int query = ++_query;
             for (int row = firstRow; row <= lastRow; row++)
             {
@@ -823,8 +879,10 @@ internal sealed class ExtrusionRoof
 
                         // How far the corner is in front of the edge's offset now, and how fast that shrinks.
                         Vector2 on = _points[edge];
-                        double ahead = ((corner.X - on.X) * _normalX[edge]) + ((corner.Y - on.Y) * _normalY[edge]) - now;
-                        double closing = 1 - ((corner.VelocityX * _normalX[edge]) + (corner.VelocityY * _normalY[edge]));
+                        double ahead =
+                            ((corner.X - on.X) * _normalX[edge]) + ((corner.Y - on.Y) * _normalY[edge]) - now;
+                        double closing =
+                            1 - ((corner.VelocityX * _normalX[edge]) + (corner.VelocityY * _normalY[edge]));
                         if (ahead < -_closeEnough || closing <= 1e-9)
                             continue;
 
@@ -834,7 +892,8 @@ internal sealed class ExtrusionRoof
                             continue;
 
                         // An offset reaches past its edge's ends by no more than a mitre lets it.
-                        double along = ((corner.X + (corner.VelocityX * (time - now)) - on.X) * _directionX[edge])
+                        double along =
+                            ((corner.X + (corner.VelocityX * (time - now)) - on.X) * _directionX[edge])
                             + ((corner.Y + (corner.VelocityY * (time - now)) - on.Y) * _directionY[edge]);
                         double margin = (time * 8) + _closeEnough;
                         if (along >= -margin && along <= _lengths[edge] + margin)
@@ -922,14 +981,15 @@ internal sealed class ExtrusionRoof
             Corner moving = _corners[corner];
             Corner b = _corners[end];
             bool startedHere = moving.Origin.Kind == EndKind.Node && time - moving.Time <= _closeEnough;
-            if (from >= -_closeEnough
-                && (startedHere || a.Incoming == moving.Incoming || a.Incoming == moving.Outgoing))
+            if (
+                from >= -_closeEnough
+                && (startedHere || a.Incoming == moving.Incoming || a.Incoming == moving.Outgoing)
+            )
             {
                 return false;
             }
 
-            if (to <= _closeEnough
-                && (startedHere || b.Outgoing == moving.Incoming || b.Outgoing == moving.Outgoing))
+            if (to <= _closeEnough && (startedHere || b.Outgoing == moving.Incoming || b.Outgoing == moving.Outgoing))
             {
                 return false;
             }
@@ -943,8 +1003,10 @@ internal sealed class ExtrusionRoof
             if (!(distance > 0))
                 return true;
 
-            int firstColumn = Column(x - distance), lastColumn = Column(x + distance);
-            int firstRow = Row(y - distance), lastRow = Row(y + distance);
+            int firstColumn = Column(x - distance),
+                lastColumn = Column(x + distance);
+            int firstRow = Row(y - distance),
+                lastRow = Row(y + distance);
             double limit = distance * distance;
             int query = ++_query;
             for (int row = firstRow; row <= lastRow; row++)
@@ -959,10 +1021,17 @@ internal sealed class ExtrusionRoof
                             continue;
 
                         _seen[edge] = query;
-                        Vector2 a = _points[edge], b = _points[_ends[edge]];
-                        double ex = (double)b.X - a.X, ey = (double)b.Y - a.Y;
-                        double along = Math.Clamp((((x - a.X) * ex) + ((y - a.Y) * ey)) / ((ex * ex) + (ey * ey)), 0, 1);
-                        double dx = x - (a.X + (ex * along)), dy = y - (a.Y + (ey * along));
+                        Vector2 a = _points[edge],
+                            b = _points[_ends[edge]];
+                        double ex = (double)b.X - a.X,
+                            ey = (double)b.Y - a.Y;
+                        double along = Math.Clamp(
+                            (((x - a.X) * ex) + ((y - a.Y) * ey)) / ((ex * ex) + (ey * ey)),
+                            0,
+                            1
+                        );
+                        double dx = x - (a.X + (ex * along)),
+                            dy = y - (a.Y + (ey * along));
                         if ((dx * dx) + (dy * dy) < limit)
                             return false;
                     }
@@ -980,8 +1049,10 @@ internal sealed class ExtrusionRoof
         {
             Vector2 from = _points[edge];
             Vector2 to = _points[_ends[edge]];
-            int firstColumn = Column(Math.Min(from.X, to.X)), lastColumn = Column(Math.Max(from.X, to.X));
-            int firstRow = Row(Math.Min(from.Y, to.Y)), lastRow = Row(Math.Max(from.Y, to.Y));
+            int firstColumn = Column(Math.Min(from.X, to.X)),
+                lastColumn = Column(Math.Max(from.X, to.X));
+            int firstRow = Row(Math.Min(from.Y, to.Y)),
+                lastRow = Row(Math.Max(from.Y, to.Y));
             for (int row = firstRow; row <= lastRow; row++)
             {
                 for (int column = firstColumn; column <= lastColumn; column++)

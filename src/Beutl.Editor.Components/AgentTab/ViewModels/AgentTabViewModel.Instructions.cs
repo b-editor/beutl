@@ -13,9 +13,7 @@ internal sealed partial class AgentTabViewModel
             SetError(null);
             return new(await AgentProjectInstructions.LoadAsync(_projectPath, ct));
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
         {
             ReportError(ex);
@@ -24,5 +22,6 @@ internal sealed partial class AgentTabViewModel
     }
 
     // Leaves it to the user to add to the request and to send it.
-    internal Task AskForInstructionsAsync() => PopulateComposerAsync(message: AgentStrings.DraftProjectInstructionsPrompt);
+    internal Task AskForInstructionsAsync() =>
+        PopulateComposerAsync(message: AgentStrings.DraftProjectInstructionsPrompt);
 }

@@ -35,7 +35,8 @@ public sealed class MediaTimeMediaPositionTests
             Source = { Value = source },
             TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromFrames(300, rate)) },
         };
-        using var resource = (SourceVideo.Resource)video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using var resource = (SourceVideo.Resource)
+            video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
 
         var mismatches = new List<string>();
         for (int frame = 0; frame < 300; frame++)
@@ -74,7 +75,8 @@ public sealed class MediaTimeMediaPositionTests
             Source = { Value = source },
             TimeRange = { Value = new TimeRange(MediaTime.Zero, duration) },
         };
-        using var resource = (SourceVideo.Resource)video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using var resource = (SourceVideo.Resource)
+            video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
         var graph = new GraphModel();
         var videoNode = new VideoSourceNode();
         videoNode.Source.Property!.SetValue(source);
@@ -83,9 +85,13 @@ public sealed class MediaTimeMediaPositionTests
         snapshot.Build(graph, new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
 
         // Include the last flick, the exclusive end, and a return to the beginning after reading past EOF.
-        MediaTime[] times = [
+        MediaTime[] times =
+        [
             .. Enumerable.Range(0, 60).Select(f => MediaTime.FromFrames(f, new Rational(60))).Where(t => t < duration),
-            duration - new MediaTime(1), duration, duration + MediaTime.FromFrames(1, rate), MediaTime.Zero,
+            duration - new MediaTime(1),
+            duration,
+            duration + MediaTime.FromFrames(1, rate),
+            MediaTime.Zero,
         ];
         var mismatches = new List<string>();
         foreach (MediaTime time in times)
@@ -100,7 +106,9 @@ public sealed class MediaTimeMediaPositionTests
 
             videoNode.Time.Property!.SetValue(time);
             snapshot.Evaluate(context);
-            var nodeOutput = ((VideoSourceNode.Resource)snapshot.GetResource(snapshot.FindSlotIndex(videoNode))!).Output!;
+            var nodeOutput = (
+                (VideoSourceNode.Resource)snapshot.GetResource(snapshot.FindSlotIndex(videoNode))!
+            ).Output!;
 
             foreach (var (name, output) in new[] { ("drawable", drawableOutput), ("node", nodeOutput) })
             {
@@ -120,7 +128,12 @@ public sealed class MediaTimeMediaPositionTests
     [TestCase(100f, 5, false, 39, 15)]
     [TestCase(100f, 0, true, 59, 0)]
     public void SourceVideo_keeps_the_last_frame_after_speed_offset_and_loop_mapping(
-        float speed, int offsetFrames, bool loop, int lastOutputFrame, int nextSourceFrame)
+        float speed,
+        int offsetFrames,
+        bool loop,
+        int lastOutputFrame,
+        int nextSourceFrame
+    )
     {
         var rate = new Rational(15);
         var source = new VideoSource();
@@ -132,11 +145,16 @@ public sealed class MediaTimeMediaPositionTests
             OffsetPosition = { Value = MediaTime.FromFrames(offsetFrames, rate) },
             IsLoop = { Value = loop },
         };
-        using var resource = (SourceVideo.Resource)video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using var resource = (SourceVideo.Resource)
+            video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
         foreach (var (outputFrame, expected) in new[] { (lastOutputFrame, 14), (lastOutputFrame + 1, nextSourceFrame) })
         {
             bool versionBumped = false;
-            resource.Reconcile(video, new CompositionContext(MediaTime.FromFrames(outputFrame, new Rational(60))) { Decoders = _decoders }, ref versionBumped);
+            resource.Reconcile(
+                video,
+                new CompositionContext(MediaTime.FromFrames(outputFrame, new Rational(60))) { Decoders = _decoders },
+                ref versionBumped
+            );
             using var root = new ContainerRenderNode();
             using (var drawing = new GraphicsContext2D(root, new Size(16, 16)))
                 resource.DrawInternal(drawing);
@@ -150,15 +168,25 @@ public sealed class MediaTimeMediaPositionTests
     {
         var mismatches = new List<string>();
         MediaTime length = MediaTime.FromSamples(4096, sampleRate);
-        foreach (long sample in (long[])[0, 1, 1023, 1024, sampleRate - 1, sampleRate, 7L * sampleRate + 13, 3600L * sampleRate])
+        foreach (
+            long sample in (long[])
+                [0, 1, 1023, 1024, sampleRate - 1, sampleRate, 7L * sampleRate + 13, 3600L * sampleRate]
+        )
         {
             MediaTime start = MediaTime.FromSamples(sample, sampleRate);
-            var context = new AudioProcessContext(new TimeRange(start, length), sampleRate, new AnimationSampler(), null);
-            if (context.GetSampleCount() != 4096
+            var context = new AudioProcessContext(
+                new TimeRange(start, length),
+                sampleRate,
+                new AnimationSampler(),
+                null
+            );
+            if (
+                context.GetSampleCount() != 4096
                 || context.GetTimeForSample(4095) != start + MediaTime.FromSamples(4095, sampleRate)
                 || context.GetSampleForTime(start + MediaTime.FromSamples(17, sampleRate)) != 17
                 || AudioProcessContext.GetDurationForSampleCount(4096, sampleRate) != length
-                || !context.ContinuesFrom(start))
+                || !context.ContinuesFrom(start)
+            )
             {
                 mismatches.Add($"sample {sample}");
             }
@@ -204,15 +232,23 @@ public sealed class MediaTimeMediaPositionTests
     {
         var source = new SoundSource();
         source.ReadFrom(new Uri(TestMediaHelper.CreateTestAudioFile(sampleRate, 2, 2)));
-        using var resource = (SoundSource.Resource)source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using var resource = (SoundSource.Resource)
+            source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
 
-        Assert.That(resource.Read(MediaTime.FromSamples(sampleRate / 2, sampleRate), MediaTime.FromSamples(1000, sampleRate), out AudioBuffer? sound), Is.True);
+        Assert.That(
+            resource.Read(
+                MediaTime.FromSamples(sampleRate / 2, sampleRate),
+                MediaTime.FromSamples(1000, sampleRate),
+                out AudioBuffer? sound
+            ),
+            Is.True
+        );
         using (sound)
             Assert.That(sound!.SampleCount, Is.EqualTo(1000));
     }
 
-    private static MediaTime Saved(MediaTime time)
-        => MediaTime.FromTicks(time.ToTicks(MidpointRounding.ToNegativeInfinity), MidpointRounding.ToPositiveInfinity);
+    private static MediaTime Saved(MediaTime time) =>
+        MediaTime.FromTicks(time.ToTicks(MidpointRounding.ToNegativeInfinity), MidpointRounding.ToPositiveInfinity);
 
     // Records the sample each block starts at, truncated as a source reading a file does.
     private sealed class ReadRecordingNode : AudioNode

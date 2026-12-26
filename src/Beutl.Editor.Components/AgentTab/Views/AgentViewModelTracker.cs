@@ -47,7 +47,9 @@ internal static class AgentAncestorVisibility
     {
         var subscriptions = new CompositeDisposable();
         foreach (Visual ancestor in visual.GetVisualAncestors())
-            subscriptions.Add(ancestor.GetPropertyChangedObservable(Visual.IsVisibleProperty).Subscribe(_ => changed()));
+            subscriptions.Add(
+                ancestor.GetPropertyChangedObservable(Visual.IsVisibleProperty).Subscribe(_ => changed())
+            );
         return subscriptions;
     }
 }

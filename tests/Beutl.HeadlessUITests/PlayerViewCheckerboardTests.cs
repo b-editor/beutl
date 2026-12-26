@@ -31,8 +31,12 @@ public sealed class PlayerViewCheckerboardTests
     [SetUp]
     public void SetUp()
     {
-        _saved = (Config.UseHdrPreview.Value, Config.IsPreviewCheckerboardEnabled.Value, Config.IsPreviewGuideEnabled.Value,
-            Config.IsOnionSkinEnabled.Value);
+        _saved = (
+            Config.UseHdrPreview.Value,
+            Config.IsPreviewCheckerboardEnabled.Value,
+            Config.IsPreviewGuideEnabled.Value,
+            Config.IsOnionSkinEnabled.Value
+        );
         Config.IsPreviewGuideEnabled.Value = false;
         Config.IsOnionSkinEnabled.Value = false;
     }
@@ -52,7 +56,12 @@ public sealed class PlayerViewCheckerboardTests
         Config.UseHdrPreview.Value = hdr;
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-checkerboard", 1920, 1080);
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         window.Show();
         HeadlessTestHelpers.Render();
         await RenderThread.Dispatcher.InvokeAsync(static () => { });
@@ -75,7 +84,8 @@ public sealed class PlayerViewCheckerboardTests
             HeadlessTestHelpers.Render();
             int[] atFit = ReadSquares(view, window);
 
-            view.zoomComboBox.SelectedItem = view.zoomComboBox.Items.Cast<PreviewZoomOption>()
+            view.zoomComboBox.SelectedItem = view
+                .zoomComboBox.Items.Cast<PreviewZoomOption>()
                 .Single(option => option.Level == 4);
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render();
@@ -137,8 +147,12 @@ public sealed class PlayerViewCheckerboardTests
     private static int[] ReadSquares(PlayerView view, Window window)
     {
         Point origin = view.image.TranslatePoint(default, window)!.Value;
-        Point middle = view.previewViewport.TranslatePoint(
-            new Point(view.previewViewport.Bounds.Width / 2, view.previewViewport.Bounds.Height / 2), window)!.Value;
+        Point middle = view
+            .previewViewport.TranslatePoint(
+                new Point(view.previewViewport.Bounds.Width / 2, view.previewViewport.Bounds.Height / 2),
+                window
+            )!
+            .Value;
         int column = (int)Math.Floor((middle.X - origin.X) / Square);
         int row = (int)Math.Floor((middle.Y - origin.Y) / Square);
         if ((column + row) % 2 != 0)

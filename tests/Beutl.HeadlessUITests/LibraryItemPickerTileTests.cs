@@ -4,10 +4,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-
 using Beutl.Controls.PropertyEditors;
 using Beutl.Testing.Headless;
-
 using Reactive.Bindings;
 
 namespace Beutl.HeadlessUITests;
@@ -31,7 +29,12 @@ public class LibraryItemPickerTileTests
             CanShowTiles = canShowTiles,
             ShowTiles = showTiles,
         };
-        var window = new Window { Width = 480, Height = 640, Content = presenter };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 640,
+            Content = presenter,
+        };
         window.Show();
         HeadlessTestHelpers.Render(3);
         return (window, presenter);
@@ -44,7 +47,9 @@ public class LibraryItemPickerTileTests
 
     private static Button? FindToggle(LibraryItemPickerFlyoutPresenter presenter)
     {
-        return presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
+        return presenter
+            .GetVisualDescendants()
+            .OfType<Avalonia.Controls.Primitives.ToggleButton>()
             .SingleOrDefault(toggle => toggle.Name == "ShowTilesButton");
     }
 

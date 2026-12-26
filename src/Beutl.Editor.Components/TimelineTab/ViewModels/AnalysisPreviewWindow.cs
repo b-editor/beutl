@@ -20,8 +20,8 @@ internal sealed class AnalysisPreviewWindow(MediaTime duration)
 
     public bool CanZoomOut => Count < Total;
 
-    public TimeRange Range => Total == 0 ? new(MediaTime.Zero, duration)
-        : TimeRange.FromRange(Position(Start), Position(Start + Count));
+    public TimeRange Range =>
+        Total == 0 ? new(MediaTime.Zero, duration) : TimeRange.FromRange(Position(Start), Position(Start + Count));
 
     public void Reset(int total)
     {
@@ -35,13 +35,14 @@ internal sealed class AnalysisPreviewWindow(MediaTime duration)
     // Each of these returns whether the window moved.
     public bool Zoom(double factor, double anchor)
     {
-        if (Total == 0 || !double.IsFinite(factor) || factor <= 0 || !double.IsFinite(anchor)) return false;
+        if (Total == 0 || !double.IsFinite(factor) || factor <= 0 || !double.IsFinite(anchor))
+            return false;
         // Preserve fractional input so small touchpad deltas accumulate across samples.
         _zoomCount = Math.Clamp(_zoomCount / factor, Math.Min(50, Total), Total);
         int count = (int)Math.Ceiling(_zoomCount);
-        if (count == Count) return false;
-        Start = Math.Clamp(Start + (int)Math.Round((Count - count) * Math.Clamp(anchor, 0, 1)),
-            0, Total - count);
+        if (count == Count)
+            return false;
+        Start = Math.Clamp(Start + (int)Math.Round((Count - count) * Math.Clamp(anchor, 0, 1)), 0, Total - count);
         Count = count;
         _offset = Position(Start).ToSeconds();
         return true;
@@ -51,14 +52,16 @@ internal sealed class AnalysisPreviewWindow(MediaTime duration)
 
     public bool Pan(double seconds)
     {
-        if (Total == 0 || !double.IsFinite(seconds)) return false;
+        if (Total == 0 || !double.IsFinite(seconds))
+            return false;
         _offset = Math.Clamp(seconds, 0, Position(Total - Count).ToSeconds());
-        int start = (int)Math.Clamp(Math.Round(_offset / duration.ToSeconds() * Total),
-            0, Total - Count);
-        if (start == Start) return false;
+        int start = (int)Math.Clamp(Math.Round(_offset / duration.ToSeconds() * Total), 0, Total - Count);
+        if (start == Start)
+            return false;
         Start = start;
         return true;
     }
 
-    private MediaTime Position(int index) => Total == 0 ? MediaTime.Zero : SilenceDetector.BinStart(duration, index, Total);
+    private MediaTime Position(int index) =>
+        Total == 0 ? MediaTime.Zero : SilenceDetector.BinStart(duration, index, Total);
 }

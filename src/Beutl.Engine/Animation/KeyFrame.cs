@@ -4,7 +4,6 @@ using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-
 using Beutl.Animation.Easings;
 using Beutl.Converters;
 using Beutl.Engine;
@@ -19,11 +18,12 @@ public partial class KeyFrame : Hierarchical
 {
     // Every key frame starts with this one easing, as the CoreProperty's default value was shared.
     private static readonly LinearEasing s_defaultEasing = new();
+
     // Shared by every key frame, so that none allocates handlers of its own.
-    private static readonly EventHandler<PropertyValueChangedEventArgs<Easing>> s_easingChanged =
-        static (_, e) => ((KeyFrame)e.Property.GetOwnerObject()!).OnEasingChanged();
-    private static readonly EventHandler<PropertyValueChangedEventArgs<MediaTime>> s_keyTimeChanged =
-        static (_, e) => ((KeyFrame)e.Property.GetOwnerObject()!).OnKeyTimeChanged();
+    private static readonly EventHandler<PropertyValueChangedEventArgs<Easing>> s_easingChanged = static (_, e) =>
+        ((KeyFrame)e.Property.GetOwnerObject()!).OnEasingChanged();
+    private static readonly EventHandler<PropertyValueChangedEventArgs<MediaTime>> s_keyTimeChanged = static (_, e) =>
+        ((KeyFrame)e.Property.GetOwnerObject()!).OnKeyTimeChanged();
     private Easing? _lossyFallbackEasing;
     private JsonNode? _lossyFallbackEasingJson;
     private (FallbackReason Reason, string? TypeName, string Message) _lossyEasingFailure;
@@ -47,23 +47,20 @@ public partial class KeyFrame : Hierarchical
 
     internal JsonNode? LossyEasingJson => HasLossyEasing ? _lossyFallbackEasingJson : null;
 
-    internal (FallbackReason Reason, string? TypeName, string Message)? LossyEasingFailure
-        => HasLossyEasing ? _lossyEasingFailure : null;
+    internal (FallbackReason Reason, string? TypeName, string Message)? LossyEasingFailure =>
+        HasLossyEasing ? _lossyEasingFailure : null;
 
-    private protected virtual void OnEasingChanged()
-    {
-    }
+    private protected virtual void OnEasingChanged() { }
 
-    private protected virtual void OnKeyTimeChanged()
-    {
-    }
+    private protected virtual void OnKeyTimeChanged() { }
 
     public IValidator? Validator { get; set; }
 
     private static bool TryReadSplinePoint(JsonObject value, string name, float fallback, out float result)
     {
         result = fallback;
-        if (!value.TryGetPropertyValue(name, out JsonNode? node)) return true;
+        if (!value.TryGetPropertyValue(name, out JsonNode? node))
+            return true;
         return node is JsonValue number && number.TryGetValue(out result);
     }
 
@@ -76,15 +73,10 @@ public partial class KeyFrame : Hierarchical
         {
             if (context.Contains(nameof(Easing)))
             {
-                UseFallbackEasing(
-                    easingNode,
-                    FallbackReason.DeserializationFailed,
-                    null,
-                    "The easing value is null.");
+                UseFallbackEasing(easingNode, FallbackReason.DeserializationFailed, null, "The easing value is null.");
             }
         }
-        else if (easingNode is JsonValue easingTypeValue
-                 && easingTypeValue.TryGetValue(out string? easingType))
+        else if (easingNode is JsonValue easingTypeValue && easingTypeValue.TryGetValue(out string? easingType))
         {
             DeserializeEasingType(easingNode, easingType);
         }
@@ -109,7 +101,8 @@ public partial class KeyFrame : Hierarchical
                 easingNode,
                 FallbackReason.DeserializationFailed,
                 null,
-                "The easing value has an unsupported JSON representation.");
+                "The easing value has an unsupported JSON representation."
+            );
         }
     }
 
@@ -122,7 +115,8 @@ public partial class KeyFrame : Hierarchical
                 easingNode,
                 FallbackReason.TypeNotFound,
                 easingType,
-                $"The easing type '{easingType}' could not be resolved.");
+                $"The easing type '{easingType}' could not be resolved."
+            );
         }
         else if (!IsInstantiableEasingType(type))
         {
@@ -130,7 +124,8 @@ public partial class KeyFrame : Hierarchical
                 easingNode,
                 FallbackReason.DeserializationFailed,
                 easingType,
-                $"The easing type '{easingType}' cannot be instantiated as an Easing.");
+                $"The easing type '{easingType}' cannot be instantiated as an Easing."
+            );
         }
         else
         {
@@ -146,14 +141,18 @@ public partial class KeyFrame : Hierarchical
                         easingNode,
                         FallbackReason.DeserializationFailed,
                         easingType,
-                        $"The easing type '{easingType}' did not create an Easing instance.");
+                        $"The easing type '{easingType}' did not create an Easing instance."
+                    );
                 }
             }
-            catch (Exception ex) when (ex is MissingMethodException
-                                            or MemberAccessException
-                                            or TargetInvocationException
-                                            or TypeInitializationException
-                                            or NotSupportedException)
+            catch (Exception ex)
+                when (ex
+                        is MissingMethodException
+                            or MemberAccessException
+                            or TargetInvocationException
+                            or TypeInitializationException
+                            or NotSupportedException
+                )
             {
                 if (ExceptionHelpers.ContainsFatalFailure(ex))
                 {
@@ -169,15 +168,15 @@ public partial class KeyFrame : Hierarchical
                     easingNode,
                     FallbackReason.DeserializationFailed,
                     easingType,
-                    $"{ex.GetType().Name}: {ex.Message}");
+                    $"{ex.GetType().Name}: {ex.Message}"
+                );
             }
         }
     }
 
     private static bool IsInstantiableEasingType(Type type)
     {
-        return EasingJsonConverter.IsConcreteEasingType(type)
-            && type.GetConstructor(Type.EmptyTypes) is not null;
+        return EasingJsonConverter.IsConcreteEasingType(type) && type.GetConstructor(Type.EmptyTypes) is not null;
     }
 
     private void DeserializeSplineEasing(JsonNode easingNode, JsonObject easingObject)
@@ -192,11 +191,17 @@ public partial class KeyFrame : Hierarchical
                 easingNode,
                 FallbackReason.DeserializationFailed,
                 easingObject.TryGetPropertyValueAsJsonValue("$type", out string? name) ? name : null,
-                "The spline easing object does not contain four valid control-point values.");
+                "The spline easing object does not contain four valid control-point values."
+            );
         }
     }
 
-    private void DeserializeParameterizedEasing(JsonNode easingNode, JsonObject easingObject, Type easingType, string typeName)
+    private void DeserializeParameterizedEasing(
+        JsonNode easingNode,
+        JsonObject easingObject,
+        Type easingType,
+        string typeName
+    )
     {
         Easing? easing = null;
         bool read = false;
@@ -207,9 +212,15 @@ public partial class KeyFrame : Hierarchical
                 easing = Activator.CreateInstance(easingType) as Easing;
                 read = easing is not null && easing.TryReadParameters(easingObject);
             }
-            catch (Exception ex) when (ex is ArgumentException or MissingMethodException
-                                            or MemberAccessException or TargetInvocationException
-                                            or TypeInitializationException or NotSupportedException)
+            catch (Exception ex)
+                when (ex
+                        is ArgumentException
+                            or MissingMethodException
+                            or MemberAccessException
+                            or TargetInvocationException
+                            or TypeInitializationException
+                            or NotSupportedException
+                )
             {
                 if (ExceptionHelpers.ContainsFatalFailure(ex))
                 {
@@ -231,7 +242,8 @@ public partial class KeyFrame : Hierarchical
                 easingNode,
                 FallbackReason.DeserializationFailed,
                 typeName,
-                "The easing object does not contain valid parameter values.");
+                "The easing object does not contain valid parameter values."
+            );
             return;
         }
 
@@ -240,15 +252,22 @@ public partial class KeyFrame : Hierarchical
 
     private static bool TryReadSplineEasing(JsonObject easingObject, [NotNullWhen(true)] out SplineEasing? easing)
     {
-        bool isSplineEncoding = !easingObject.TryGetPropertyValue("$type", out JsonNode? typeNode)
-            || typeNode is JsonValue typeValue && typeValue.TryGetValue(out string? typeName)
-            && TypeFormat.ToType(typeName!) == typeof(SplineEasing);
-        if (isSplineEncoding && TryReadSplinePoint(easingObject, "X1", 0, out float x1)
+        bool isSplineEncoding =
+            !easingObject.TryGetPropertyValue("$type", out JsonNode? typeNode)
+            || typeNode is JsonValue typeValue
+                && typeValue.TryGetValue(out string? typeName)
+                && TypeFormat.ToType(typeName!) == typeof(SplineEasing);
+        if (
+            isSplineEncoding
+            && TryReadSplinePoint(easingObject, "X1", 0, out float x1)
             && TryReadSplinePoint(easingObject, "Y1", 0, out float y1)
             && TryReadSplinePoint(easingObject, "X2", 1, out float x2)
             && TryReadSplinePoint(easingObject, "Y2", 1, out float y2)
-            && float.IsFinite(y1) && float.IsFinite(y2)
-            && x1 is >= 0 and <= 1 && x2 is >= 0 and <= 1)
+            && float.IsFinite(y1)
+            && float.IsFinite(y2)
+            && x1 is >= 0 and <= 1
+            && x2 is >= 0 and <= 1
+        )
         {
             easing = new SplineEasing(x1, y1, x2, y2);
             return true;
@@ -258,11 +277,7 @@ public partial class KeyFrame : Hierarchical
         return false;
     }
 
-    private void UseFallbackEasing(
-        JsonNode? originalJson,
-        FallbackReason reason,
-        string? typeName,
-        string message)
+    private void UseFallbackEasing(JsonNode? originalJson, FallbackReason reason, string? typeName, string message)
     {
         DeserializationIncidents.RecordFallback(reason, typeName, message, this);
         _lossyFallbackEasing = new LinearEasing();
@@ -281,13 +296,16 @@ public partial class KeyFrame : Hierarchical
         }
         else if (Easing.Value is SplineEasing splineEasing)
         {
-            context.SetValue(nameof(Easing), new JsonObject
-            {
-                ["X1"] = splineEasing.X1,
-                ["Y1"] = splineEasing.Y1,
-                ["X2"] = splineEasing.X2,
-                ["Y2"] = splineEasing.Y2,
-            });
+            context.SetValue(
+                nameof(Easing),
+                new JsonObject
+                {
+                    ["X1"] = splineEasing.X1,
+                    ["Y1"] = splineEasing.Y1,
+                    ["X2"] = splineEasing.X2,
+                    ["Y2"] = splineEasing.Y2,
+                }
+            );
         }
         else if (TryWriteParameterizedEasing(context))
         {
@@ -303,7 +321,8 @@ public partial class KeyFrame : Hierarchical
     private bool TryWriteParameterizedEasing(ICoreSerializationContext context)
     {
         var easingObject = new JsonObject();
-        if (!Easing.Value.TrySerializeParameters(easingObject)) return false;
+        if (!Easing.Value.TrySerializeParameters(easingObject))
+            return false;
 
         easingObject.WriteDiscriminator(Easing.Value.GetType());
         context.SetValue(nameof(Easing), easingObject);

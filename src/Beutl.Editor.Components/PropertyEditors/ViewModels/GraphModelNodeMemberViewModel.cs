@@ -18,7 +18,12 @@ public sealed class GraphModelNodeMemberViewModel : IDisposable, IPropertyEditor
     private GraphModel? _graphModel;
     private GraphModelEditorViewModel _parent;
 
-    public GraphModelNodeMemberViewModel(LayerInputNode node, int originalIndex, GraphModel graphModel, GraphModelEditorViewModel parent)
+    public GraphModelNodeMemberViewModel(
+        LayerInputNode node,
+        int originalIndex,
+        GraphModel graphModel,
+        GraphModelEditorViewModel parent
+    )
     {
         GraphNode = node;
         OriginalIndex = originalIndex;
@@ -35,17 +40,14 @@ public sealed class GraphModelNodeMemberViewModel : IDisposable, IPropertyEditor
             _defaultName = nodeType.Name;
         }
 
-        NodeName = node.Name.GetObservable()
+        NodeName = node
+            .Name.GetObservable()
             .Select(x => string.IsNullOrWhiteSpace(x) ? _defaultName : x)
             .ToReadOnlyReactiveProperty()
             .DisposeWith(_disposables)!;
 
-        IsExpanded = node.IsExpanded.GetObservable()
-            .ToReactiveProperty()
-            .DisposeWith(_disposables);
-        IsExpanded
-            .Subscribe(v => GraphNode.IsExpanded.Value = v)
-            .DisposeWith(_disposables);
+        IsExpanded = node.IsExpanded.GetObservable().ToReactiveProperty().DisposeWith(_disposables);
+        IsExpanded.Subscribe(v => GraphNode.IsExpanded.Value = v).DisposeWith(_disposables);
 
         InitializeProperties();
     }
@@ -62,19 +64,24 @@ public sealed class GraphModelNodeMemberViewModel : IDisposable, IPropertyEditor
 
     public void Remove()
     {
-        if (!_parent.IsElementEditable) return;
-        if (_graphModel == null) return;
+        if (!_parent.IsElementEditable)
+            return;
+        if (_graphModel == null)
+            return;
         // 削除するとDisposeされるので、事前にHistoryManagerを取得しておく
         var historyManager = _parent.GetRequiredService<HistoryManager>();
 
-        Connection[] allConnections = GraphNode.EnumerateMembers()
-            .SelectMany<INodeMember, Reference<Connection>>(i => i switch
-            {
-                IOutputPort outputNodePort => outputNodePort.Connections,
-                IListPort listNodePort => listNodePort.Connections,
-                IInputPort { Connection.Value: var connection } => [connection],
-                _ => []
-            })
+        Connection[] allConnections = GraphNode
+            .EnumerateMembers()
+            .SelectMany<INodeMember, Reference<Connection>>(i =>
+                i switch
+                {
+                    IOutputPort outputNodePort => outputNodePort.Connections,
+                    IListPort listNodePort => listNodePort.Connections,
+                    IInputPort { Connection.Value: var connection } => [connection],
+                    _ => [],
+                }
+            )
             .Select(conn => _graphModel.AllConnections.FirstOrDefault(a => a.Id.Value == conn.Id))
             .Where(a => a != null)
             .ToArray()!;
@@ -88,7 +95,8 @@ public sealed class GraphModelNodeMemberViewModel : IDisposable, IPropertyEditor
 
     public void UpdateName(string? name)
     {
-        if (!_parent.IsElementEditable) return;
+        if (!_parent.IsElementEditable)
+            return;
         GraphNode.Name.Value = name!;
         _parent.GetRequiredService<HistoryManager>().Commit(CommandNames.RenameNode);
     }
@@ -180,12 +188,11 @@ public sealed class GraphModelNodeMemberViewModel : IDisposable, IPropertyEditor
     public object? GetService(Type serviceType)
     {
         // A node member's animation has no parent, so its editors find their clock through the node.
-        if (serviceType == typeof(GraphNode)) return GraphNode;
+        if (serviceType == typeof(GraphNode))
+            return GraphNode;
 
         return _parent.GetService(serviceType);
     }
 
-    public void Visit(IPropertyEditorContext context)
-    {
-    }
+    public void Visit(IPropertyEditorContext context) { }
 }

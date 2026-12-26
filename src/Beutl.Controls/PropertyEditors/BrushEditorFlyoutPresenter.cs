@@ -37,7 +37,12 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
     public event EventHandler<(int OldIndex, int NewIndex, GradientStop Object)>? GradientStopChanged;
 
     // ドラッグ操作完了
-    public event EventHandler<(int OldIndex, int NewIndex, GradientStop Object, ImmutableGradientStop OldObject)>? GradientStopConfirmed;
+    public event EventHandler<(
+        int OldIndex,
+        int NewIndex,
+        GradientStop Object,
+        ImmutableGradientStop OldObject
+    )>? GradientStopConfirmed;
 
     public event EventHandler<(int Index, GradientStop Object)>? GradientStopDeleted;
 
@@ -69,7 +74,8 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
     public partial bool CanEditDrawable { get; set; }
 
     // Whether a stop, or the color picker's spectrum, sliders or previewer, is being dragged.
-    public bool IsDragging => _gradientStopsSlider?.IsDragging == true || Content is SimpleColorPicker { IsDragging: true };
+    public bool IsDragging =>
+        _gradientStopsSlider?.IsDragging == true || Content is SimpleColorPicker { IsDragging: true };
 
     // Ends the stop or color drag in progress without confirming it, for a host that ended the gesture itself.
     public void StopDrag()
@@ -116,7 +122,8 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
 
     private void UpdateTabCheckedState()
     {
-        if (_solidBrushTabButton == null || _gradientBrushTabButton == null || _drawableBrushTabButton == null) return;
+        if (_solidBrushTabButton == null || _gradientBrushTabButton == null || _drawableBrushTabButton == null)
+            return;
 
         switch (OriginalBrush)
         {
@@ -211,9 +218,11 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
     // Follows the color the model gives the brush, as after Undo or a cancelled drag.
     private void OnSolidBrushPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == SolidColorBrush.ColorProperty
+        if (
+            e.Property == SolidColorBrush.ColorProperty
             && sender is SolidColorBrush solid
-            && Content is SimpleColorPicker { IsDragging: false } colorPicker)
+            && Content is SimpleColorPicker { IsDragging: false } colorPicker
+        )
         {
             colorPicker.Color = solid.Color;
         }
@@ -276,8 +285,7 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
 
         foreach (ToggleButton? item in GetTabButtons())
         {
-            item?.AddDisposableHandler(Button.ClickEvent, OnTagButtonClicked)
-                .DisposeWith(_disposables);
+            item?.AddDisposableHandler(Button.ClickEvent, OnTagButtonClicked).DisposeWith(_disposables);
         }
 
         UpdateTabCheckedState();
@@ -286,7 +294,8 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
         {
             _gradientTypeBox.SelectedIndex = GetGradientTabIndex(Brush?.GetType());
 
-            _gradientTypeBox.GetObservable(SelectingItemsControl.SelectedIndexProperty)
+            _gradientTypeBox
+                .GetObservable(SelectingItemsControl.SelectedIndexProperty)
                 .Subscribe(OnGradientTypeChanged)
                 .DisposeWith(_disposables);
         }
@@ -298,23 +307,24 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
 
         if (_changeDrawableTypeButton != null)
         {
-            _changeDrawableTypeButton.AddDisposableHandler(Button.ClickEvent, (_, _) => ChangeDrawableClicked?.Invoke(this, _changeDrawableTypeButton))
+            _changeDrawableTypeButton
+                .AddDisposableHandler(Button.ClickEvent, (_, _) =>
+                    ChangeDrawableClicked?.Invoke(this, _changeDrawableTypeButton)
+                )
                 .DisposeWith(_disposables);
         }
 
         if (_editDrawableButton != null)
         {
-            _editDrawableButton.AddDisposableHandler(Button.ClickEvent, (_, _) => EditDrawableClicked?.Invoke(this, EventArgs.Empty))
+            _editDrawableButton
+                .AddDisposableHandler(Button.ClickEvent, (_, _) => EditDrawableClicked?.Invoke(this, EventArgs.Empty))
                 .DisposeWith(_disposables);
         }
     }
 
     private ToggleButton?[] GetTabButtons()
     {
-        return new[]
-        {
-            _solidBrushTabButton, _gradientBrushTabButton, _drawableBrushTabButton, _paletteTabButton
-        };
+        return new[] { _solidBrushTabButton, _gradientBrushTabButton, _drawableBrushTabButton, _paletteTabButton };
     }
 
     private void SubscribeGradientStopsSlider(GradientStopsSlider slider)
@@ -325,26 +335,34 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
             slider.SelectedStop = stops.FirstOrDefault();
         }
 
-        slider.GetObservable(GradientStopsSlider.SelectedStopProperty)
+        slider
+            .GetObservable(GradientStopsSlider.SelectedStopProperty)
             // The preview's color can arrive after the stop is selected.
             .Select(stop => stop?.GetObservable(GradientStop.ColorProperty) ?? Observable.Empty<Color>())
             .Switch()
             .Subscribe(OnSelectedStopColorChanged)
             .DisposeWith(_disposables);
 
-        Observable.FromEventPattern<(int OldIndex, int NewIndex, GradientStop Object)>(slider, nameof(slider.Changed))
+        Observable
+            .FromEventPattern<(int OldIndex, int NewIndex, GradientStop Object)>(slider, nameof(slider.Changed))
             .Subscribe(t => GradientStopChanged?.Invoke(this, t.EventArgs))
             .DisposeWith(_disposables);
 
-        Observable.FromEventPattern<(int OldIndex, int NewIndex, GradientStop Object, ImmutableGradientStop OldObject)>(slider, nameof(slider.Confirmed))
+        Observable
+            .FromEventPattern<(int OldIndex, int NewIndex, GradientStop Object, ImmutableGradientStop OldObject)>(
+                slider,
+                nameof(slider.Confirmed)
+            )
             .Subscribe(t => GradientStopConfirmed?.Invoke(this, t.EventArgs))
             .DisposeWith(_disposables);
 
-        Observable.FromEventPattern<(int Index, GradientStop Object)>(slider, nameof(slider.Added))
+        Observable
+            .FromEventPattern<(int Index, GradientStop Object)>(slider, nameof(slider.Added))
             .Subscribe(t => GradientStopAdded?.Invoke(this, t.EventArgs))
             .DisposeWith(_disposables);
 
-        Observable.FromEventPattern<(int Index, GradientStop Object)>(slider, nameof(slider.Deleted))
+        Observable
+            .FromEventPattern<(int Index, GradientStop Object)>(slider, nameof(slider.Deleted))
             .Subscribe(t => GradientStopDeleted?.Invoke(this, t.EventArgs))
             .DisposeWith(_disposables);
     }
@@ -376,7 +394,7 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
             0 => typeof(LinearGradientBrush),
             1 => typeof(ConicGradientBrush),
             2 => typeof(RadialGradientBrush),
-            _ => null
+            _ => null,
         };
     }
 
@@ -387,7 +405,7 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
             0 => BrushType.LinearGradientBrush,
             1 => BrushType.ConicGradientBrush,
             2 => BrushType.RadialGradientBrush,
-            _ => null
+            _ => null,
         };
     }
 
@@ -455,9 +473,11 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
 
     private void OnSelectedStopColorChanged(Color color)
     {
-        if (Content is SimpleColorPicker { IsDragging: false } colorPicker
+        if (
+            Content is SimpleColorPicker { IsDragging: false } colorPicker
             && _gradientBrushTabButton?.IsChecked == true
-            && (Color)colorPicker.Color != color)
+            && (Color)colorPicker.Color != color
+        )
         {
             colorPicker.Color = color;
         }
@@ -465,12 +485,14 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
 
     private void OnTabButtonIsCheckedChanged()
     {
-        if (_paletteTabButton != null && _solidBrushTabButton != null && _gradientBrushTabButton != null &&
-            _drawableBrushTabButton != null)
+        if (
+            _paletteTabButton != null
+            && _solidBrushTabButton != null
+            && _gradientBrushTabButton != null
+            && _drawableBrushTabButton != null
+        )
         {
-            if (_paletteTabButton.IsChecked == true
-                && _paletteContent != null
-                && _contentPresenter != null)
+            if (_paletteTabButton.IsChecked == true && _paletteContent != null && _contentPresenter != null)
             {
                 _paletteContent.MaxHeight = _contentPresenter.Bounds.Height;
             }
@@ -487,9 +509,7 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
             {
                 MakeSolidColorBrush();
             }
-            else if (_paletteTabButton.IsChecked == true)
-            {
-            }
+            else if (_paletteTabButton.IsChecked == true) { }
             else if (_drawableBrushTabButton.IsChecked == true)
             {
                 MakeDrawableBrush();

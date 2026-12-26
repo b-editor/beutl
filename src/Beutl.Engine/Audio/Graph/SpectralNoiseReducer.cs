@@ -7,7 +7,8 @@ internal readonly record struct NoiseReductionSettings(
     float ReductionDb,
     float SensitivityDb,
     float Smoothing,
-    float AdaptationSeconds);
+    float AdaptationSeconds
+);
 
 // Short-time spectral noise reduction for a stream addressed by absolute sample positions.
 // Channel pairs share a complex FFT per 75%-overlapped Hann frame, and all channels share one
@@ -117,8 +118,8 @@ internal sealed class SpectralNoiseReducer : IReadAheadInput
         Reset(0, 0);
     }
 
-    private static float[][] CreateChannels(int channels, int length)
-        => Enumerable.Range(0, channels).Select(_ => new float[length]).ToArray();
+    private static float[][] CreateChannels(int channels, int length) =>
+        Enumerable.Range(0, channels).Select(_ => new float[length]).ToArray();
 
     // Test-only (via InternalsVisibleTo); production code reads only HopSize.
     public int FrameSize => _frameSize;
@@ -236,9 +237,7 @@ internal sealed class SpectralNoiseReducer : IReadAheadInput
     public long GetRequiredInputEnd(long outputEnd)
     {
         // Every frame that starts before outputEnd contributes to it; the last of them ends a frame later.
-        return outputEnd <= _outputPosition
-            ? _inputBase
-            : FloorToHop(outputEnd - 1, _hopSize) + _frameSize;
+        return outputEnd <= _outputPosition ? _inputBase : FloorToHop(outputEnd - 1, _hopSize) + _frameSize;
     }
 
     /// <summary>
@@ -318,8 +317,8 @@ internal sealed class SpectralNoiseReducer : IReadAheadInput
         int offset = (int)(replay - _inputBase);
         var interleaved = new float[count * _channels];
         for (int channel = 0; channel < _channels; channel++)
-            for (int i = 0; i < count; i++)
-                interleaved[i * _channels + channel] = _input[channel][offset + i];
+        for (int i = 0; i < count; i++)
+            interleaved[i * _channels + channel] = _input[channel][offset + i];
 
         Reset(replay, _outputPosition, keepNoiseFloor: true);
         Write(interleaved);
@@ -406,7 +405,8 @@ internal sealed class SpectralNoiseReducer : IReadAheadInput
         float[] window = _window;
         for (int pair = 0; pair < _real.Length; pair++)
         {
-            float[] real = _real[pair], imag = _imag[pair];
+            float[] real = _real[pair],
+                imag = _imag[pair];
             int channel = pair * 2;
             float[] first = _input[channel];
             if (channel + 1 < _channels)
@@ -430,9 +430,10 @@ internal sealed class SpectralNoiseReducer : IReadAheadInput
 
         long validStart = Math.Max(start, _origin);
         long validEnd = Math.Min(start + _frameSize, _paddingStart);
-        double fraction = validEnd > validStart
-            ? (_windowEnergy[validEnd - start] - _windowEnergy[validStart - start]) / _windowEnergy[_frameSize]
-            : 0;
+        double fraction =
+            validEnd > validStart
+                ? (_windowEnergy[validEnd - start] - _windowEnergy[validStart - start]) / _windowEnergy[_frameSize]
+                : 0;
         if (fraction < MinFrameEnergyFraction)
             return fraction;
 
@@ -443,7 +444,8 @@ internal sealed class SpectralNoiseReducer : IReadAheadInput
         Array.Clear(power);
         for (int pair = 0; pair < _real.Length; pair++)
         {
-            float[] real = _real[pair], imag = _imag[pair];
+            float[] real = _real[pair],
+                imag = _imag[pair];
             for (int k = 0; k < _bins; k++)
             {
                 int mirror = (_frameSize - k) & mask;
@@ -573,7 +575,8 @@ internal sealed class SpectralNoiseReducer : IReadAheadInput
         float[] window = _window;
         for (int pair = 0; pair < _real.Length; pair++)
         {
-            float[] real = _real[pair], imag = _imag[pair];
+            float[] real = _real[pair],
+                imag = _imag[pair];
             for (int k = 0; k < _frameSize; k++)
             {
                 // Mirrored bins share a gain; conjugating around Forward computes the inverse.
@@ -613,7 +616,9 @@ internal sealed class SpectralNoiseReducer : IReadAheadInput
             int offset = (int)(start - _inputBase);
             for (int channel = 0; channel < _channels; channel++)
             {
-                float[] block = _block[channel], input = _input[channel], overlap = _overlap[channel];
+                float[] block = _block[channel],
+                    input = _input[channel],
+                    overlap = _overlap[channel];
                 for (int i = 0; i < _hopSize; i++)
                     block[i] = input[offset + i] + overlap[i];
             }
@@ -661,8 +666,8 @@ internal sealed class SpectralNoiseReducer : IReadAheadInput
         return used;
     }
 
-    private int GetSubWindowLength(float adaptationSeconds)
-        => Math.Max(1, (int)Math.Round(adaptationSeconds / (SubWindowCount * _hopSeconds)));
+    private int GetSubWindowLength(float adaptationSeconds) =>
+        Math.Max(1, (int)Math.Round(adaptationSeconds / (SubWindowCount * _hopSeconds)));
 
     // The minimum of the smoothed power over a window of frames sits below the mean noise power;
     // this factor restores the mean. Measured on Gaussian noise for windows of 2^i frames, it is the

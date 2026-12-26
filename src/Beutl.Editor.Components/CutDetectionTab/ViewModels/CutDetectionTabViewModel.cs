@@ -23,21 +23,33 @@ public sealed class CutDetectionTabViewModel : AnalysisTabViewModel
 
     protected override bool TracksSaveProgress => true;
 
-    public static void Open(IEditorContext editor, Element element)
-        => AnalysisTabViewModel.Open<CutDetectionTabViewModel>(editor, element, static e => new CutDetectionTabViewModel(e),
-            static (scene, el) => CutDetectionViewModel.CanAnalyze(scene, el));
+    public static void Open(IEditorContext editor, Element element) =>
+        AnalysisTabViewModel.Open<CutDetectionTabViewModel>(
+            editor,
+            element,
+            static e => new CutDetectionTabViewModel(e),
+            static (scene, el) => CutDetectionViewModel.CanAnalyze(scene, el)
+        );
 
-    protected override bool CanAnalyze(Scene scene, Element element) => CutDetectionViewModel.CanAnalyze(scene, element);
+    protected override bool CanAnalyze(Scene scene, Element element) =>
+        CutDetectionViewModel.CanAnalyze(scene, element);
 
-    protected override string FormatFailure(Exception error) => string.Format(Strings.CutDetection_Failed, error.Message);
+    protected override string FormatFailure(Exception error) =>
+        string.Format(Strings.CutDetection_Failed, error.Message);
 
     // The cuts were found; it is the file that could not be written.
-    protected override string FormatSaveFailure(Exception error) => $"{MessageStrings.UnableToSaveFile} {error.Message}";
+    protected override string FormatSaveFailure(Exception error) =>
+        $"{MessageStrings.UnableToSaveFile} {error.Message}";
 
-    protected override IAnalysisPreview CreateAnalysis(Element element, HistoryManager history)
-        => new CutDetectionViewModel(Editor.GetRequiredService<Scene>(), element, history,
+    protected override IAnalysisPreview CreateAnalysis(Element element, HistoryManager history) =>
+        new CutDetectionViewModel(
+            Editor.GetRequiredService<Scene>(),
+            element,
+            history,
             Editor.GetRequiredService<GlobalConfiguration>().EditorConfig,
-            Editor.GetRequiredService<DecoderRegistry>(), Editor.GetService<IPreviewPlayer>());
+            Editor.GetRequiredService<DecoderRegistry>(),
+            Editor.GetService<IPreviewPlayer>()
+        );
 
     protected override void CopySettings(IAnalysisPreview previous, IAnalysisPreview next)
     {
@@ -49,16 +61,20 @@ public sealed class CutDetectionTabViewModel : AnalysisTabViewModel
         to.IncludeLinked.Value = from.IncludeLinked.Value;
     }
 
-    protected override void OnAnalysisChanged(IAnalysisPreview? analysis)
-        => Analysis.Value = (CutDetectionViewModel?)analysis;
+    protected override void OnAnalysisChanged(IAnalysisPreview? analysis) =>
+        Analysis.Value = (CutDetectionViewModel?)analysis;
 
     protected override void ReadSettings(JsonObject json, IAnalysisPreview analysis)
     {
         var model = (CutDetectionViewModel)analysis;
-        if (json.TryGetPropertyValueAsJsonValue("threshold", out decimal threshold)) model.Threshold.Value = threshold;
-        if (json.TryGetPropertyValueAsJsonValue("minimum", out decimal minimum)) model.MinimumMilliseconds.Value = minimum;
-        if (json.TryGetPropertyValueAsJsonValue("mode", out int mode)) model.ModeIndex.Value = Math.Clamp(mode, 0, 1);
-        if (json.TryGetPropertyValueAsJsonValue("linked", out bool linked)) model.IncludeLinked.Value = linked;
+        if (json.TryGetPropertyValueAsJsonValue("threshold", out decimal threshold))
+            model.Threshold.Value = threshold;
+        if (json.TryGetPropertyValueAsJsonValue("minimum", out decimal minimum))
+            model.MinimumMilliseconds.Value = minimum;
+        if (json.TryGetPropertyValueAsJsonValue("mode", out int mode))
+            model.ModeIndex.Value = Math.Clamp(mode, 0, 1);
+        if (json.TryGetPropertyValueAsJsonValue("linked", out bool linked))
+            model.IncludeLinked.Value = linked;
     }
 
     protected override void WriteSettings(JsonObject json, IAnalysisPreview analysis)

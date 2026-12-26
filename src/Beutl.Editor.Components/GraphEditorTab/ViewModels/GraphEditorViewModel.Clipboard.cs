@@ -34,16 +34,21 @@ public sealed partial class GraphEditorViewModel
     {
         int version = _clipboardContextVersion;
         var channel = SelectedView.Value;
-        return () => CanEdit.Value && IsClipboardContextActive && version == _clipboardContextVersion
+        return () =>
+            CanEdit.Value
+            && IsClipboardContextActive
+            && version == _clipboardContextVersion
             && ReferenceEquals(SelectedView.Value, channel);
     }
 
     internal async Task<bool> CopySelectionAsync(IClipboardGateway? clipboard = null)
     {
         clipboard ??= AvaloniaClipboardGateway.Resolve(EditorContext);
-        if (!IsClipboardContextActive || SelectedView.Value is not { } channel || clipboard == null) return false;
+        if (!IsClipboardContextActive || SelectedView.Value is not { } channel || clipboard == null)
+            return false;
         var selected = channel.KeyFrames.Where(x => x.IsSelected.Value).Select(x => x.Model).ToArray();
-        if (selected.Length == 0) return false;
+        if (selected.Length == 0)
+            return false;
         try
         {
             var copy = (IKeyFrameAnimation)Activator.CreateInstance(Animation.GetType())!;
@@ -53,7 +58,11 @@ public sealed partial class GraphEditorViewModel
                 copy.KeyFrames.Add((IKeyFrame)clone);
             }
             ObjectRegenerator.Regenerate(copy, out string json);
-            List<ClipboardEntry> entries = [new(BeutlClipboardFormats.Text, json), new(BeutlClipboardFormats.KeyFrameSelection, json)];
+            List<ClipboardEntry> entries =
+            [
+                new(BeutlClipboardFormats.Text, json),
+                new(BeutlClipboardFormats.KeyFrameSelection, json),
+            ];
             if (selected.Length == 1)
             {
                 ObjectRegenerator.Regenerate(copy.KeyFrames[0], out string keyJson);
@@ -64,7 +73,9 @@ public sealed partial class GraphEditorViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to copy selected keyframes");
-            EditorContext.GetRequiredService<INotificationService>().ShowError(Strings.Copy, MessageStrings.FailedToCopyKeyframe);
+            EditorContext
+                .GetRequiredService<INotificationService>()
+                .ShowError(Strings.Copy, MessageStrings.FailedToCopyKeyframe);
             return false;
         }
     }
@@ -72,7 +83,8 @@ public sealed partial class GraphEditorViewModel
     internal async Task PasteSelectionAsync(IClipboardGateway? clipboard = null, IKeyFrame? target = null)
     {
         clipboard ??= AvaloniaClipboardGateway.Resolve(EditorContext);
-        if (!IsClipboardContextActive || clipboard == null || SelectedView.Value == null) return;
+        if (!IsClipboardContextActive || clipboard == null || SelectedView.Value == null)
+            return;
         var canPaste = CapturePasteContext();
         MediaTime start = target?.KeyTime.Value ?? ConvertKeyTime(CurrentTime.Value);
         try
@@ -80,24 +92,35 @@ public sealed partial class GraphEditorViewModel
             string? json = await clipboard.TryGetStringAsync(BeutlClipboardFormats.KeyFrameSelection)
                 ?? await clipboard.TryGetStringAsync(BeutlClipboardFormats.KeyFrameAnimation)
                 ?? await clipboard.TryGetStringAsync(BeutlClipboardFormats.KeyFrame);
-            if (!canPaste()) return;
+            if (!canPaste())
+                return;
             PasteSelection(json, start, target);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to paste selected keyframes");
-            if (canPaste()) EditorContext.GetRequiredService<INotificationService>().ShowError(Strings.Paste, MessageStrings.FailedToPasteKeyframe);
+            if (canPaste())
+                EditorContext
+                    .GetRequiredService<INotificationService>()
+                    .ShowError(Strings.Paste, MessageStrings.FailedToPasteKeyframe);
         }
     }
 
     private void PasteSelection(string? json, MediaTime start, IKeyFrame? target = null)
     {
-        if (!IsClipboardContextActive || SelectedView.Value is not { } channel
-            || target != null && !Animation.KeyFrames.Contains(target)) return;
-        if (start < MediaTime.Zero) start = MediaTime.Zero;
+        if (
+            !IsClipboardContextActive
+            || SelectedView.Value is not { } channel
+            || target != null && !Animation.KeyFrames.Contains(target)
+        )
+            return;
+        if (start < MediaTime.Zero)
+            start = MediaTime.Zero;
         if (KeyFrameSelectionClipboard.Read(json) is not { } source || source.Keys.Length == 0)
         {
-            EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
+            EditorContext
+                .GetRequiredService<INotificationService>()
+                .ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
             return;
         }
         var (type, copied) = source;
@@ -105,10 +128,18 @@ public sealed partial class GraphEditorViewModel
         {
             if (target != null && copied.Length == 1)
             {
-                HistoryManager.ExecuteInTransaction(() => target.Easing.Value = copied[0].Easing.Value, CommandNames.PasteKeyFrame);
-                EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.GraphEditor, MessageStrings.KeyframePropertyTypeMismatch_EasingApplied);
+                HistoryManager.ExecuteInTransaction(
+                    () => target.Easing.Value = copied[0].Easing.Value,
+                    CommandNames.PasteKeyFrame
+                );
+                EditorContext
+                    .GetRequiredService<INotificationService>()
+                    .ShowWarning(Strings.GraphEditor, MessageStrings.KeyframePropertyTypeMismatch_EasingApplied);
             }
-            else EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
+            else
+                EditorContext
+                    .GetRequiredService<INotificationService>()
+                    .ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
             return;
         }
         var pasted = KeyFrameSelectionClipboard.Paste(Animation, copied, start, HistoryManager);

@@ -11,8 +11,7 @@ internal sealed class RenderRequestOwner : IDisposable
 
     public ExceptionDispatchInfo? PrimaryFailure => _primaryFailure;
 
-    public ImmutableArray<Exception> CleanupFailures
-        => _cleanupFailures is null ? [] : [.. _cleanupFailures];
+    public ImmutableArray<Exception> CleanupFailures => _cleanupFailures is null ? [] : [.. _cleanupFailures];
 
     public bool IsCleanedUp { get; private set; }
 
@@ -22,8 +21,7 @@ internal sealed class RenderRequestOwner : IDisposable
 
     public RenderRecordingFamily RecordingFamily { get; } = new();
 
-    public void CommitBuiltInBackdropBindings(
-        IEnumerable<BuiltInBackdropBinding> bindings)
+    public void CommitBuiltInBackdropBindings(IEnumerable<BuiltInBackdropBinding> bindings)
     {
         ArgumentNullException.ThrowIfNull(bindings);
         if (IsCleanedUp)
@@ -36,9 +34,7 @@ internal sealed class RenderRequestOwner : IDisposable
         }
     }
 
-    public bool TryGetBuiltInBackdrop(
-        object identity,
-        out RenderFragmentReference? reference)
+    public bool TryGetBuiltInBackdrop(object identity, out RenderFragmentReference? reference)
     {
         ArgumentNullException.ThrowIfNull(identity);
         if (_builtInBackdropBindings is null)
@@ -65,8 +61,8 @@ internal sealed class RenderRequestOwner : IDisposable
             PreviewDiagnostics = PreviewDiagnostics with { Warning = message };
     }
 
-    public void RecordPreviewWorkingScaleClamp()
-        => PreviewDiagnostics = PreviewDiagnostics with { IsWorkingScaleClamped = true };
+    public void RecordPreviewWorkingScaleClamp() =>
+        PreviewDiagnostics = PreviewDiagnostics with { IsWorkingScaleClamped = true };
 
     public void Cleanup()
     {

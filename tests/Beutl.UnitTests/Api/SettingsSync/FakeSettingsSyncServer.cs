@@ -79,7 +79,9 @@ internal sealed class FakeSettingsSyncServer
     {
         lock (_gate)
         {
-            long revision = _documents.TryGetValue((account, name), out var document) ? document.Revision + 1 : NewRevision();
+            long revision = _documents.TryGetValue((account, name), out var document)
+                ? document.Revision + 1
+                : NewRevision();
             _documents[(account, name)] = (revision, content.ToJsonString());
         }
     }
@@ -96,7 +98,7 @@ internal sealed class FakeSettingsSyncServer
 
         bool isPart = name.StartsWith(PartPrefix, StringComparison.Ordinal);
         return names.Count(other => other.StartsWith(PartPrefix, StringComparison.Ordinal) == isPart)
-               >= (isPart ? maxParts : MaxDocuments);
+            >= (isPart ? maxParts : MaxDocuments);
     }
 
     public void Update(string account, string name, Action<JsonObject> change)
@@ -116,7 +118,13 @@ internal sealed class FakeSettingsSyncServer
     public IReadOnlyList<string> NamesOf(string account)
     {
         lock (_gate)
-            return [.. _documents.Keys.Where(key => key.Account == account).Select(key => key.Name).Order(StringComparer.Ordinal)];
+            return
+            [
+                .. _documents
+                    .Keys.Where(key => key.Account == account)
+                    .Select(key => key.Name)
+                    .Order(StringComparer.Ordinal),
+            ];
     }
 
     public void DeleteAll(string account)
@@ -141,12 +149,17 @@ internal sealed class FakeSettingsSyncServer
             Check("LIST", null);
             lock (server._gate)
             {
-                return Task.FromResult<IReadOnlyList<SettingsSyncDocumentInfo>>(
-                [
-                    .. server._documents.Where(pair => pair.Key.Account == account).Select(pair =>
-                        new SettingsSyncDocumentInfo(
-                            pair.Key.Name, pair.Value.Revision, Encoding.UTF8.GetByteCount(pair.Value.Content),
-                            DateTimeOffset.UnixEpoch, "Fake", "1.0.0"))
+                return Task.FromResult<IReadOnlyList<SettingsSyncDocumentInfo>>([
+                    .. server
+                        ._documents.Where(pair => pair.Key.Account == account)
+                        .Select(pair => new SettingsSyncDocumentInfo(
+                            pair.Key.Name,
+                            pair.Value.Revision,
+                            Encoding.UTF8.GetByteCount(pair.Value.Content),
+                            DateTimeOffset.UnixEpoch,
+                            "Fake",
+                            "1.0.0"
+                        )),
                 ]);
             }
         }
@@ -158,7 +171,11 @@ internal sealed class FakeSettingsSyncServer
             lock (server._gate)
             {
                 remote = server._documents.TryGetValue((account, name), out var document)
-                    ? new SettingsSyncRemoteDocument(name, document.Revision, JsonNode.Parse(document.Content)!.AsObject())
+                    ? new SettingsSyncRemoteDocument(
+                        name,
+                        document.Revision,
+                        JsonNode.Parse(document.Content)!.AsObject()
+                    )
                     : null;
             }
 
@@ -167,7 +184,11 @@ internal sealed class FakeSettingsSyncServer
         }
 
         public async Task<long> PutAsync(
-            string name, long? baseRevision, JsonObject content, CancellationToken cancellationToken)
+            string name,
+            long? baseRevision,
+            JsonObject content,
+            CancellationToken cancellationToken
+        )
         {
             Check($"PUT {name}", name);
             if (server.BeforePut is { } beforePut)

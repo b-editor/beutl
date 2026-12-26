@@ -20,7 +20,8 @@ internal sealed partial class ElementChangeClassifier
         JsonArray oldArray,
         JsonArray newArray,
         MediaTime oldStart,
-        MediaTime newStart)
+        MediaTime newStart
+    )
     {
         var (oldMarkers, oldPositions) = IdentityItems.Of(oldArray);
         var (newMarkers, newPositions) = IdentityItems.Of(newArray);
@@ -29,7 +30,15 @@ internal sealed partial class ElementChangeClassifier
         {
             if (!newPositions.ContainsKey(id))
             {
-                AddMarker(ProjectChangeKind.MarkerRemoved, Strings.VersionChange_MarkerRemoved, oldRoot, id, marker, oldStart, MarkersKey);
+                AddMarker(
+                    ProjectChangeKind.MarkerRemoved,
+                    Strings.VersionChange_MarkerRemoved,
+                    oldRoot,
+                    id,
+                    marker,
+                    oldStart,
+                    MarkersKey
+                );
             }
         }
 
@@ -37,7 +46,15 @@ internal sealed partial class ElementChangeClassifier
         {
             if (!oldPositions.TryGetValue(id, out int oldPosition))
             {
-                AddMarker(ProjectChangeKind.MarkerAdded, Strings.VersionChange_MarkerAdded, newRoot, id, marker, newStart, MarkersKey);
+                AddMarker(
+                    ProjectChangeKind.MarkerAdded,
+                    Strings.VersionChange_MarkerAdded,
+                    newRoot,
+                    id,
+                    marker,
+                    newStart,
+                    MarkersKey
+                );
                 continue;
             }
 
@@ -53,15 +70,23 @@ internal sealed partial class ElementChangeClassifier
                     newStart,
                     MarkerTimeKey,
                     ChangeValueFormatter.Time(oldStart + GetMarkerTime(oldMarker)),
-                    ChangeValueFormatter.Time(newStart + GetMarkerTime(marker)));
+                    ChangeValueFormatter.Time(newStart + GetMarkerTime(marker))
+                );
             }
 
-            if (!PersistedValues.Match(oldMarker[MarkerObjectIdKey], marker[MarkerObjectIdKey], typeof(Guid?))
-                || !PersistedValues.Match(oldMarker[MarkerPropertyNameKey], marker[MarkerPropertyNameKey], typeof(string)))
+            if (
+                !PersistedValues.Match(oldMarker[MarkerObjectIdKey], marker[MarkerObjectIdKey], typeof(Guid?))
+                || !PersistedValues.Match(
+                    oldMarker[MarkerPropertyNameKey],
+                    marker[MarkerPropertyNameKey],
+                    typeof(string)
+                )
+            )
             {
                 (ProjectChangeValue oldTarget, ProjectChangeValue newTarget) = ChangeValueFormatter.TextPair(
                     GetMarkerTargetName(oldRoot, oldMarker),
-                    GetMarkerTargetName(newRoot, marker));
+                    GetMarkerTargetName(newRoot, marker)
+                );
                 AddMarker(
                     ProjectChangeKind.MarkerChanged,
                     Strings.VersionChange_MarkerTargetChanged,
@@ -71,7 +96,8 @@ internal sealed partial class ElementChangeClassifier
                     newStart,
                     MarkerObjectIdKey,
                     oldTarget,
-                    newTarget);
+                    newTarget
+                );
             }
 
             Type markerType = PersistedType.Of(marker, typeof(ElementMarker)).Type ?? typeof(ElementMarker);
@@ -80,16 +106,22 @@ internal sealed partial class ElementChangeClassifier
                 marker,
                 markerType,
                 [MarkerTimeKey, MarkerObjectIdKey, MarkerPropertyNameKey],
-                (name, oldValue, newValue) => AddMarker(
-                    ProjectChangeKind.MarkerChanged,
-                    Format(Strings.VersionChange_MarkerChangedFormat, SceneChangeClassifier.GetMemberName(markerType, name)),
-                    newRoot,
-                    id,
-                    marker,
-                    newStart,
-                    name,
-                    oldValue,
-                    newValue));
+                (name, oldValue, newValue) =>
+                    AddMarker(
+                        ProjectChangeKind.MarkerChanged,
+                        Format(
+                            Strings.VersionChange_MarkerChangedFormat,
+                            SceneChangeClassifier.GetMemberName(markerType, name)
+                        ),
+                        newRoot,
+                        id,
+                        marker,
+                        newStart,
+                        name,
+                        oldValue,
+                        newValue
+                    )
+            );
         }
     }
 
@@ -103,7 +135,8 @@ internal sealed partial class ElementChangeClassifier
         MediaTime elementStart,
         string propertyName,
         ProjectChangeValue? oldValue = null,
-        ProjectChangeValue? newValue = null)
+        ProjectChangeValue? newValue = null
+    )
     {
         var crumbs = GetMarkerTargetCrumbs(root, marker) ?? [];
         if (PersistedJson.GetString(marker, NameKey) is { Length: > 0 } name)
@@ -111,24 +144,27 @@ internal sealed partial class ElementChangeClassifier
             crumbs.Add(name);
         }
 
-        _items.Add(new ProjectChange(
-            kind,
-            title,
-            crumbs.Count == 0 ? null : string.Join(PathSeparator, crumbs),
-            oldValue,
-            newValue,
-            elementStart + GetMarkerTime(marker),
-            [],
-            propertyName,
-            MarkerId: id));
+        _items.Add(
+            new ProjectChange(
+                kind,
+                title,
+                crumbs.Count == 0 ? null : string.Join(PathSeparator, crumbs),
+                oldValue,
+                newValue,
+                elementStart + GetMarkerTime(marker),
+                [],
+                propertyName,
+                MarkerId: id
+            )
+        );
     }
 
-    private static MediaTime GetMarkerTime(JsonObject marker)
-        => PersistedJson.ReadTime(marker[MarkerTimeKey]) ?? MediaTime.Zero;
+    private static MediaTime GetMarkerTime(JsonObject marker) =>
+        PersistedJson.ReadTime(marker[MarkerTimeKey]) ?? MediaTime.Zero;
 
     // The property a marker is on, or the element for a marker on the element itself.
-    private static string GetMarkerTargetName(JsonObject root, JsonObject marker)
-        => GetMarkerTargetCrumbs(root, marker) is { } crumbs
+    private static string GetMarkerTargetName(JsonObject root, JsonObject marker) =>
+        GetMarkerTargetCrumbs(root, marker) is { } crumbs
             ? string.Join(PathSeparator, crumbs)
             : Strings.VersionChange_Element;
 
@@ -136,9 +172,12 @@ internal sealed partial class ElementChangeClassifier
     // property whose object is gone is named alone.
     private static List<string>? GetMarkerTargetCrumbs(JsonObject root, JsonObject marker)
     {
-        if (marker[MarkerObjectIdKey] is not JsonValue idValue || !idValue.TryGetValue(out string? idText)
+        if (
+            marker[MarkerObjectIdKey] is not JsonValue idValue
+            || !idValue.TryGetValue(out string? idText)
             || !Guid.TryParse(idText, out Guid objectId)
-            || PersistedJson.GetString(marker, MarkerPropertyNameKey) is not { Length: > 0 } propertyName)
+            || PersistedJson.GetString(marker, MarkerPropertyNameKey) is not { Length: > 0 } propertyName
+        )
         {
             return null;
         }
@@ -168,8 +207,10 @@ internal sealed partial class ElementChangeClassifier
             {
                 Type? childType = PersistedType.Of(child, PersistedMembers.ValueType(type, name)).Type;
                 crumbs.Add(PersistedMembers.DisplayName(type, name));
-                if ((PersistedJson.TryGetId(child, out Guid childId) && childId == id)
-                    || FindObject(child, childType, id, crumbs, out childType))
+                if (
+                    (PersistedJson.TryGetId(child, out Guid childId) && childId == id)
+                    || FindObject(child, childType, id, crumbs, out childType)
+                )
                 {
                     found = childType;
                     return true;

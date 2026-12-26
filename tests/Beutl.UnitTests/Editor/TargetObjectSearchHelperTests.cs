@@ -24,10 +24,14 @@ public class TargetObjectSearchHelperTests
         scene.Inputs.Add(input);
 
         var services = new SceneServices(scene);
-        CoreObject[] shapes = TargetObjectSearchHelper.GetAvailableTargets<RectShape>(services)
-            .Select(target => target.Object).ToArray();
-        CoreObject[] brushes = TargetObjectSearchHelper.GetAvailableTargets<Brush>(services)
-            .Select(target => target.Object).ToArray();
+        CoreObject[] shapes = TargetObjectSearchHelper
+            .GetAvailableTargets<RectShape>(services)
+            .Select(target => target.Object)
+            .ToArray();
+        CoreObject[] brushes = TargetObjectSearchHelper
+            .GetAvailableTargets<Brush>(services)
+            .Select(target => target.Object)
+            .ToArray();
 
         Assert.Multiple(() =>
         {

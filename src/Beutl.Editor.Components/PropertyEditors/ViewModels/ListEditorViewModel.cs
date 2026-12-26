@@ -98,7 +98,11 @@ public interface IListEditorViewModel
 
 public sealed class ListItemEditorViewModel<TItem> : IDisposable, IListItemEditorViewModel
 {
-    public ListItemEditorViewModel(ListEditorViewModel<TItem> parent, ListItemAccessorImpl<TItem?> itemAccessor, IPropertyEditorFactory factory)
+    public ListItemEditorViewModel(
+        ListEditorViewModel<TItem> parent,
+        ListItemAccessorImpl<TItem?> itemAccessor,
+        IPropertyEditorFactory factory
+    )
     {
         Parent = parent;
         ItemAccessor = itemAccessor;
@@ -109,7 +113,8 @@ public sealed class ListItemEditorViewModel<TItem> : IDisposable, IListItemEdito
         }
 
         // An item that takes the place of another keeps its row, which then tells of the new item.
-        IsShown = itemAccessor.GetObservable()
+        IsShown = itemAccessor
+            .GetObservable()
             .Select(item => PropertyEditorScope.ObserveShows(item))
             .Switch()
             .ToReadOnlyReactivePropertySlim(true);
@@ -148,20 +153,23 @@ public sealed class ListItemEditorViewModel<TItem> : IDisposable, IListItemEdito
 
 public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListEditorViewModel
 {
-    private static readonly NotifyCollectionChangedEventArgs s_resetCollectionChanged =
-        new(NotifyCollectionChangedAction.Reset);
+    private static readonly NotifyCollectionChangedEventArgs s_resetCollectionChanged = new(
+        NotifyCollectionChangedAction.Reset
+    );
 
     private INotifyCollectionChanged? _incc;
 
     public ListEditorViewModel(IPropertyAdapter property)
         : base(property)
     {
-        List = property.GetObservable()
+        List = property
+            .GetObservable()
             .Select(x => x as IList<TItem?>)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        IsExpanded.Skip(1)
+        IsExpanded
+            .Skip(1)
             .Take(1)
             // Creating the items uses IPropertyEditorFactory, so wait until Accept delivers the ExtensionProvider.
             .SelectMany(_ => ObserveExtensionProvider().Take(1))
@@ -183,11 +191,13 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
                             var args = new NotifyCollectionChangedEventArgs(
                                 action: NotifyCollectionChangedAction.Add,
                                 changedItems: list.ToArray(),
-                                startingIndex: 0);
+                                startingIndex: 0
+                            );
                             OnCollectionChanged(args);
                         }
                     })
-                    .DisposeWith(Disposables))
+                    .DisposeWith(Disposables)
+            )
             .DisposeWith(Disposables);
     }
 
@@ -212,7 +222,11 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
         {
             var visitor = new ChildVisitor(this);
             var itemAccessor = new ListItemAccessorImpl<TItem?>(index, obj, List.Value!);
-            var item = new ListItemEditorViewModel<TItem>(this, itemAccessor, this.GetRequiredService<IPropertyEditorFactory>());
+            var item = new ListItemEditorViewModel<TItem>(
+                this,
+                itemAccessor,
+                this.GetRequiredService<IPropertyEditorFactory>()
+            );
 
             item.Context?.Accept(visitor);
             Items.Insert(index, item);
@@ -293,7 +307,8 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
     public void Initialize()
     {
         // Clearing the list can discard items that could not be loaded, which repairs the element.
-        if (!CanReplace(List.Value)) return;
+        if (!CanReplace(List.Value))
+            return;
 
         if (List.Value == null)
         {
@@ -321,7 +336,8 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
 
     public void Delete()
     {
-        if (!CanReplace(List.Value)) return;
+        if (!CanReplace(List.Value))
+            return;
         if (List.Value != null)
         {
             if (PropertyAdapter.IsReadOnly)
@@ -335,23 +351,23 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
 
     public override void Reset()
     {
-        if (HasExpression.Value) return;
+        if (HasExpression.Value)
+            return;
         try
         {
             Initialize();
         }
-        catch (InvalidOperationException)
-        {
-        }
+        catch (InvalidOperationException) { }
     }
 
-    public void AddItem(Type type)
-        => AddItem(type, null);
+    public void AddItem(Type type) => AddItem(type, null);
 
     public void AddItem(Type type, string? libraryItemId)
     {
-        if (LibraryItemFactory.CreateInstance(
-                this.GetService<Beutl.Services.LibraryService>(), libraryItemId, type) is TItem item)
+        if (
+            LibraryItemFactory.CreateInstance(this.GetService<Beutl.Services.LibraryService>(), libraryItemId, type)
+            is TItem item
+        )
         {
             AddItem(item);
         }
@@ -359,7 +375,8 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
 
     public void AddItem(TItem? item)
     {
-        if (!IsElementEditable) return;
+        if (!IsElementEditable)
+            return;
         List.Value!.Add(item);
         Commit();
     }
@@ -367,8 +384,10 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
     public void RemoveItem(int index)
     {
         // Removing an item that could not be loaded repairs the element; removing another one is an ordinary edit.
-        if (!IsElementEditable
-            && !CanReplace(List.Value is { } list && index >= 0 && index < list.Count ? list[index] : null))
+        if (
+            !IsElementEditable
+            && !CanReplace(List.Value is { } list && index >= 0 && index < list.Count ? list[index] : null)
+        )
         {
             return;
         }
@@ -380,7 +399,8 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
 
     public void MoveItem(int oldIndex, int newIndex)
     {
-        if (!IsElementEditable) return;
+        if (!IsElementEditable)
+            return;
         if (List.Value is ICoreList<TItem> coreList)
         {
             coreList.Move(oldIndex, newIndex);
@@ -403,9 +423,7 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
             IsExpanded.Value = (bool)json[nameof(IsExpanded)]!;
             NestedEditorContextHelper.ReadEditorArray(json, nameof(Items), Items);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     public override void WriteToJson(JsonObject json)
@@ -416,9 +434,7 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
             json[nameof(IsExpanded)] = IsExpanded.Value;
             NestedEditorContextHelper.WriteEditorArray(json, nameof(Items), Items);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     public override void Accept(IPropertyEditorContextVisitor visitor)

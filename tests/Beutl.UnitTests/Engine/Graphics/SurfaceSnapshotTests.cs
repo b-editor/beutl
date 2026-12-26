@@ -59,8 +59,7 @@ public sealed class SurfaceSnapshotTests
 
     private static SKSurface CreateSurface()
     {
-        SKSurface surface = SKSurface.Create(
-            new SKImageInfo(4, 4, SKColorType.Rgba8888, SKAlphaType.Premul))
+        SKSurface surface = SKSurface.Create(new SKImageInfo(4, 4, SKColorType.Rgba8888, SKAlphaType.Premul))
             ?? throw new InvalidOperationException("SKSurface.Create returned null.");
         surface.Canvas.Clear(SKColors.Red);
         return surface;

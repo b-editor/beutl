@@ -22,28 +22,41 @@ public class BrowserSessionViewTests
     {
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
-        using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, new Uri("https://media.test/page"), profile);
+        using var vm = new WebBrowserTabViewModel(
+            TestShell.CreateEditorContextMock().Object,
+            new Uri("https://media.test/page"),
+            profile
+        );
         var browser = new NativeWebView();
         using var view = new WebBrowserTabView(_ => browser, () => (true, null, false)) { DataContext = vm };
         using var handler = new SessionHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
         view.DownloadCookiesProvider = (source, _) =>
         {
             Assert.That(source, Is.SameAs(browser));
-            return Task.FromResult<IReadOnlyList<Cookie>>(
-                [new("session", "private-token", "/", "media.test") { HttpOnly = true, Secure = true },
-                    new("other", "unrelated-token", "/", "other.test")]);
+            return Task.FromResult<IReadOnlyList<Cookie>>([
+                new("session", "private-token", "/", "media.test") { HttpOnly = true, Secure = true },
+                new("other", "unrelated-token", "/", "other.test"),
+            ]);
         };
         try
         {
             await view.DownloadMediaAsync(new Uri("https://media.test/media.mp4"), null);
             Assert.That(handler.Cookies, Is.EqualTo("session=private-token"));
             Assert.That(profile.Downloads, Has.Count.EqualTo(1));
-            Assert.That(File.ReadAllText(Path.Combine(root, "profile.json")), Does.Not.Contain("private-token").And.Not.Contain("unrelated-token"));
+            Assert.That(
+                File.ReadAllText(Path.Combine(root, "profile.json")),
+                Does.Not.Contain("private-token").And.Not.Contain("unrelated-token")
+            );
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
@@ -51,11 +64,15 @@ public class BrowserSessionViewTests
     {
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object);
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (true, null, false)) { DataContext = vm };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (true, null, false))
+        {
+            DataContext = vm,
+        };
         using var handler = new SessionHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
         var pending = new TaskCompletionSource<IReadOnlyList<Cookie>>();
         view.DownloadCookiesProvider = (_, token) => pending.Task.WaitAsync(token);
         Task download = view.DownloadMediaAsync(new Uri("https://media.test/media.mp4"), null);
@@ -74,11 +91,15 @@ public class BrowserSessionViewTests
         Mock<IEditorContext> editor = TestShell.CreateEditorContextMock();
         editor.Setup(x => x.GetService(typeof(Beutl.Editor.Components.Helpers.IToolActivityHost))).Returns(host);
         using var vm = new WebBrowserTabViewModel(editor.Object);
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (true, null, false)) { DataContext = vm };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (true, null, false))
+        {
+            DataContext = vm,
+        };
         using var handler = new SessionHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
         var cookies = new TaskCompletionSource<IReadOnlyList<Cookie>>();
         view.DownloadCookiesProvider = (_, token) => cookies.Task.WaitAsync(token);
         try
@@ -89,13 +110,20 @@ public class BrowserSessionViewTests
             await download.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(host.Held, Is.Zero);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
     public void SettingsPageOwnsAnInvisibleProfileControlAcrossAttachAndDetach()
     {
-        using var vm = new BrowserSettingsPageViewModel(new BrowserProfile(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "profile.json")), () => null);
+        using var vm = new BrowserSettingsPageViewModel(
+            new BrowserProfile(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "profile.json")),
+            () => null
+        );
         var page = new BrowserSettingsPage(() => true) { DataContext = vm };
         var window = new Window { Content = page };
         int registrations = 0;
@@ -133,7 +161,10 @@ public class BrowserSessionViewTests
             window.Show();
             Assert.That(page.GetVisualDescendants().OfType<NativeWebView>(), Is.Empty);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private sealed class CountingActivityHost : Beutl.Editor.Components.Helpers.IToolActivityHost
@@ -150,14 +181,25 @@ public class BrowserSessionViewTests
     private sealed class SessionHandler : HttpMessageHandler
     {
         internal string? Cookies { get; private set; }
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             Cookies = request.Headers.TryGetValues("Cookie", out var values) ? string.Join("; ", values) : "";
-            return Task.FromResult(new HttpResponseMessage(Cookies == "session=private-token" ? HttpStatusCode.OK : HttpStatusCode.Unauthorized)
-            {
-                RequestMessage = request,
-                Content = new ByteArrayContent([1, 2, 3]) { Headers = { ContentType = new MediaTypeHeaderValue("video/mp4") } }
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(
+                    Cookies == "session=private-token" ? HttpStatusCode.OK : HttpStatusCode.Unauthorized
+                )
+                {
+                    RequestMessage = request,
+                    Content = new ByteArrayContent([1, 2, 3])
+                    {
+                        Headers = { ContentType = new MediaTypeHeaderValue("video/mp4") },
+                    },
+                }
+            );
         }
     }
 }

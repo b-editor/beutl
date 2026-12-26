@@ -12,31 +12,37 @@ public sealed class DeclaredPlannerTraitContractTests
     [Test]
     public void Descriptions_ValidateTheirDeclaredDeviceGridTraits()
     {
-        ArgumentOutOfRangeException? opaque = Assert.Throws<ArgumentOutOfRangeException>(
-            static () => OpaqueRenderDescription.Create(
+        ArgumentOutOfRangeException? opaque = Assert.Throws<ArgumentOutOfRangeException>(static () =>
+            OpaqueRenderDescription.Create(
                 (byte)0,
                 static (_, _) => { },
                 OpaqueRenderBoundsContract.Source(s_bounds),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
                 RenderScaleContract.MaterializeAtWorkingScale,
-                deviceGridSensitivity: (RenderDeviceGridSensitivity)7));
-        ArgumentOutOfRangeException? scopeMapping = Assert.Throws<ArgumentOutOfRangeException>(
-            static () => TargetScopeDescription.Create(
+                deviceGridSensitivity: (RenderDeviceGridSensitivity)7
+            )
+        );
+        ArgumentOutOfRangeException? scopeMapping = Assert.Throws<ArgumentOutOfRangeException>(static () =>
+            TargetScopeDescription.Create(
                 (byte)0,
                 static (_, _) => { },
                 RenderBoundsContract.Identity,
                 RenderHitTestContract.AnyInput,
                 RenderScaleContract.PreserveInputSupply,
-                deviceGridMapping: (RenderDeviceGridMapping)7));
-        ArgumentOutOfRangeException? scopeSensitivity = Assert.Throws<ArgumentOutOfRangeException>(
-            static () => TargetScopeDescription.Create(
+                deviceGridMapping: (RenderDeviceGridMapping)7
+            )
+        );
+        ArgumentOutOfRangeException? scopeSensitivity = Assert.Throws<ArgumentOutOfRangeException>(static () =>
+            TargetScopeDescription.Create(
                 (byte)0,
                 static (_, _) => { },
                 RenderBoundsContract.Identity,
                 RenderHitTestContract.AnyInput,
                 RenderScaleContract.PreserveInputSupply,
-                deviceGridSensitivity: (RenderDeviceGridSensitivity)7));
+                deviceGridSensitivity: (RenderDeviceGridSensitivity)7
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -61,7 +67,9 @@ public sealed class DeclaredPlannerTraitContractTests
                     RenderHitTestContract.AnyInput,
                     RenderScaleContract.PreserveInputSupply,
                     deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive,
-                    deviceGridMapping: RenderDeviceGridMapping.Preserved));
+                    deviceGridMapping: RenderDeviceGridMapping.Preserved
+                )
+            );
             valueEligible = scope.CanBeUsedAsValueInput;
             context.Publish(scope);
         });
@@ -88,7 +96,8 @@ public sealed class DeclaredPlannerTraitContractTests
                 TargetDomain = s_bounds,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
                 Purpose = RenderRequestPurpose.Frame,
-            });
+            }
+        );
 
         for (int i = 0; i < 5; i++)
         {
@@ -122,8 +131,8 @@ public sealed class DeclaredPlannerTraitContractTests
         });
     }
 
-    private static OpaqueRenderDescription SourceDescription(Color color)
-        => OpaqueRenderDescription.Create(
+    private static OpaqueRenderDescription SourceDescription(Color color) =>
+        OpaqueRenderDescription.Create(
             color,
             static (session, current) =>
             {
@@ -135,17 +144,15 @@ public sealed class DeclaredPlannerTraitContractTests
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
             RenderScaleContract.MaterializeAtWorkingScale,
-            RenderDeviceGridSensitivity.Insensitive);
+            RenderDeviceGridSensitivity.Insensitive
+        );
 
     private static RenderNodeMeasurement Measure(RenderNode node)
     {
         using var renderer = new RenderNodeRenderer(
             node,
-            new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = s_bounds
-            });
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview, TargetDomain = s_bounds }
+        );
         return renderer.Measure();
     }
 
@@ -154,8 +161,8 @@ public sealed class DeclaredPlannerTraitContractTests
         // Declared out of Process on purpose. An unmarked public setter over state the execution callback
         // reads is what this fixture is demonstrating, and BESG005 reports exactly that shape once the
         // callback is written inside Process for its walk to follow.
-        private static readonly Action<OpaqueRenderSession, StatefulSourceNode> s_execute =
-            static (session, node) => node.Execute(session);
+        private static readonly Action<OpaqueRenderSession, StatefulSourceNode> s_execute = static (session, node) =>
+            node.Execute(session);
 
         public Color Color { get; set; } = initialColor;
 
@@ -163,15 +170,20 @@ public sealed class DeclaredPlannerTraitContractTests
 
         public List<Color> ExecutedColors { get; } = [];
 
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-                this,
-                s_execute,
-                OpaqueRenderBoundsContract.Source(s_bounds),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale,
-                RenderDeviceGridSensitivity.Insensitive)));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.Create(
+                        this,
+                        s_execute,
+                        OpaqueRenderBoundsContract.Source(s_bounds),
+                        RenderHitTestContract.OutputBounds,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.MaterializeAtWorkingScale,
+                        RenderDeviceGridSensitivity.Insensitive
+                    )
+                )
+            );
 
         private void Execute(OpaqueRenderSession session)
         {

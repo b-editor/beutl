@@ -1,5 +1,4 @@
 ﻿using System.Reactive.Disposables;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -29,7 +28,8 @@ internal sealed class NumberBoxDrag(
     Func<bool>? canBegin = null,
     Action? left = null,
     Visual? origin = null,
-    bool beginOnPress = false)
+    bool beginOnPress = false
+)
 {
     private HeaderScrubGesture _gesture;
 
@@ -39,19 +39,24 @@ internal sealed class NumberBoxDrag(
     // Whether a press is armed or scrubbing.
     public bool IsHeld => _gesture.IsHeld;
 
-    public void Subscribe(Control box, CompositeDisposable disposables, RoutingStrategies routes)
-        => Handlers(routes).SubscribePointer(box, disposables);
+    public void Subscribe(Control box, CompositeDisposable disposables, RoutingStrategies routes) =>
+        Handlers(routes).SubscribePointer(box, disposables);
 
-    public void SubscribeHeader(TextBlock? header, CompositeDisposable disposables, RoutingStrategies routes)
-        => Handlers(routes).Subscribe(header, disposables);
+    public void SubscribeHeader(TextBlock? header, CompositeDisposable disposables, RoutingStrategies routes) =>
+        Handlers(routes).Subscribe(header, disposables);
 
-    private ScrubHeaderHandlers Handlers(RoutingStrategies routes)
-        => new(OnPressed, OnReleased, OnMoved, OnCaptureLost, routes);
+    private ScrubHeaderHandlers Handlers(RoutingStrategies routes) =>
+        new(OnPressed, OnReleased, OnMoved, OnCaptureLost, routes);
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (sender is not Control box || editor.IsReadOnly || _gesture.IsHeld
-            || editor.ValueDragOwner != null || canArm?.Invoke(box) == false)
+        if (
+            sender is not Control box
+            || editor.IsReadOnly
+            || _gesture.IsHeld
+            || editor.ValueDragOwner != null
+            || canArm?.Invoke(box) == false
+        )
             return;
 
         PointerPoint point = e.GetCurrentPoint(origin ?? box);
@@ -99,8 +104,11 @@ internal sealed class NumberBoxDrag(
 
     private void OnReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (sender is not Control box || !_gesture.IsHeld
-            || (!beginOnPress && e.InitialPressMouseButton != MouseButton.Left))
+        if (
+            sender is not Control box
+            || !_gesture.IsHeld
+            || (!beginOnPress && e.InitialPressMouseButton != MouseButton.Left)
+        )
             return;
 
         e.Handled = true;

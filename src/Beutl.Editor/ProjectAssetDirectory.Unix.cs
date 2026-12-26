@@ -16,24 +16,38 @@ internal sealed partial class ProjectAssetDirectory
         private const int MacSearch = 0x40100000;
         private const int LinuxPath = 0x200000;
         private static readonly bool s_mac = OperatingSystem.IsMacOS();
-        private static readonly bool s_arm = RuntimeInformation.ProcessArchitecture is Architecture.Arm64 or Architecture.Arm;
+        private static readonly bool s_arm =
+            RuntimeInformation.ProcessArchitecture is Architecture.Arm64 or Architecture.Arm;
         private static readonly bool s_macArm = s_mac && s_arm;
         private static readonly int s_closeOnExec = s_mac ? 0x1000000 : 0x80000;
-        private static readonly int s_noFollow = s_mac ? 0x100 : s_arm ? 0x8000 : 0x20000;
+        private static readonly int s_noFollow =
+            s_mac ? 0x100
+            : s_arm ? 0x8000
+            : 0x20000;
+
         // Darwin O_SEARCH and Linux O_PATH keep traversal possible through search-only ancestors.
-        private static readonly int s_directoryFlags = s_closeOnExec | s_noFollow
-            | (s_mac ? MacSearch : LinuxPath | (s_arm ? 0x4000 : 0x10000));
+        private static readonly int s_directoryFlags =
+            s_closeOnExec | s_noFollow | (s_mac ? MacSearch : LinuxPath | (s_arm ? 0x4000 : 0x10000));
 
         internal static SafeFileHandle OpenRoot(string path)
         {
-            if (!s_mac && !OperatingSystem.IsLinux()) throw new PlatformNotSupportedException();
+            if (!s_mac && !OperatingSystem.IsLinux())
+                throw new PlatformNotSupportedException();
             int fd;
-            do { fd = Open(path, s_directoryFlags); }
-            while (fd < 0 && Marshal.GetLastPInvokeError() == Interrupted);
+            do
+            {
+                fd = Open(path, s_directoryFlags);
+            } while (fd < 0 && Marshal.GetLastPInvokeError() == Interrupted);
             return OwnFileHandle(fd, path);
         }
 
-        internal static SafeFileHandle OpenDirectory(SafeFileHandle parent, string name, string path, bool create, out bool created)
+        internal static SafeFileHandle OpenDirectory(
+            SafeFileHandle parent,
+            string name,
+            string path,
+            bool create,
+            out bool created
+        )
         {
             int fd = OpenChild(parent, name, s_directoryFlags);
             created = false;
@@ -62,8 +76,10 @@ internal sealed partial class ProjectAssetDirectory
                 const uint DeviceAndFileId = 0x02000002; // ATTR_CMN_FILEID | ATTR_CMN_DEVID
                 const int IdentitySize = 16;
                 var attributes = new MacAttributeList { BitmapCount = 5, CommonAttributes = DeviceAndFileId };
-                return GetMacAttributes(handle, ref attributes, out MacFileIdentity info, IdentitySize, 0) == 0
-                       && info.Size == IdentitySize && info.FileId != 0
+                return
+                    GetMacAttributes(handle, ref attributes, out MacFileIdentity info, IdentitySize, 0) == 0
+                    && info.Size == IdentitySize
+                    && info.FileId != 0
                     ? new DirectoryIdentity(info.Device, info.FileId)
                     : null;
             }
@@ -72,8 +88,10 @@ internal sealed partial class ProjectAssetDirectory
             {
                 const int EmptyPath = 0x1000;
                 const uint Inode = 0x100;
-                return Statx(handle, "", EmptyPath, Inode, out LinuxFileIdentity info) == 0
-                       && (info.Mask & Inode) != 0 && info.Inode != 0
+                return
+                    Statx(handle, "", EmptyPath, Inode, out LinuxFileIdentity info) == 0
+                    && (info.Mask & Inode) != 0
+                    && info.Inode != 0
                     ? new DirectoryIdentity(((ulong)info.DeviceMajor << 32) | info.DeviceMinor, info.Inode)
                     : null;
             }
@@ -83,7 +101,13 @@ internal sealed partial class ProjectAssetDirectory
             }
         }
 
-        internal static bool Publish(SafeFileHandle source, string name, SafeFileHandle destination, string destinationName, string path)
+        internal static bool Publish(
+            SafeFileHandle source,
+            string name,
+            SafeFileHandle destination,
+            string destinationName,
+            string path
+        )
         {
             try
             {
@@ -92,10 +116,12 @@ internal sealed partial class ProjectAssetDirectory
                 int result = s_mac
                     ? RenameAtMac(source, name, destination, destinationName, MacRenameExclusive)
                     : RenameAtLinux(source, name, destination, destinationName, LinuxRenameNoReplace);
-                if (result == 0) return false;
+                if (result == 0)
+                    return false;
                 int error = Marshal.GetLastPInvokeError();
                 bool unavailable = s_mac ? error is 45 or 78 or 102 : error is 38 or 95;
-                if (!unavailable && error != InvalidArgument) throw FileError(path, error);
+                if (!unavailable && error != InvalidArgument)
+                    throw FileError(path, error);
             }
             catch (EntryPointNotFoundException)
             {
@@ -112,7 +138,8 @@ internal sealed partial class ProjectAssetDirectory
         internal static void Delete(SafeFileHandle parent, string name, string path, bool directory)
         {
             int removeDirectory = s_mac ? 0x80 : 0x200;
-            if (UnlinkAt(parent, name, directory ? removeDirectory : 0) == 0) return;
+            if (UnlinkAt(parent, name, directory ? removeDirectory : 0) == 0)
+                return;
             int error = Marshal.GetLastPInvokeError();
             int notEmpty = s_mac ? 66 : 39;
             if (error != NoSuchEntry && !(directory && (error == notEmpty || error == EntryExists)))
@@ -124,27 +151,30 @@ internal sealed partial class ProjectAssetDirectory
             int fd;
             do
             {
-                fd = s_macArm && mode != 0
-                    ? OpenAtMacArm(parent, name, flags, 0, 0, 0, 0, 0, mode)
-                    : OpenAt(parent, name, flags, mode);
-            }
-            while (fd < 0 && Marshal.GetLastPInvokeError() == Interrupted);
+                fd =
+                    s_macArm && mode != 0
+                        ? OpenAtMacArm(parent, name, flags, 0, 0, 0, 0, 0, mode)
+                        : OpenAt(parent, name, flags, mode);
+            } while (fd < 0 && Marshal.GetLastPInvokeError() == Interrupted);
             return fd;
         }
 
         private static SafeFileHandle OwnFileHandle(int fd, string path)
         {
-            if (fd < 0) throw FileError(path, Marshal.GetLastPInvokeError());
+            if (fd < 0)
+                throw FileError(path, Marshal.GetLastPInvokeError());
             // SafeFileHandle treats fd 0 as invalid, though open can return it when stdin is closed.
             if (fd == 0)
             {
                 const int MacDuplicateCloseOnExec = 67;
                 const int LinuxDuplicateCloseOnExec = 1030;
-                fd = s_macArm ? FcntlMacArm(0, MacDuplicateCloseOnExec, 0, 0, 0, 0, 0, 0, 1)
+                fd = s_macArm
+                    ? FcntlMacArm(0, MacDuplicateCloseOnExec, 0, 0, 0, 0, 0, 0, 1)
                     : Fcntl(0, s_mac ? MacDuplicateCloseOnExec : LinuxDuplicateCloseOnExec, 1);
                 int error = Marshal.GetLastPInvokeError();
                 Close(0);
-                if (fd < 0) throw FileError(path, error);
+                if (fd < 0)
+                    throw FileError(path, error);
             }
             return new SafeFileHandle(fd, ownsHandle: true);
         }
@@ -173,55 +203,118 @@ internal sealed partial class ProjectAssetDirectory
         [StructLayout(LayoutKind.Explicit, Size = 256)]
         private struct LinuxFileIdentity
         {
-            [FieldOffset(0)] public uint Mask;
-            [FieldOffset(32)] public ulong Inode;
-            [FieldOffset(136)] public uint DeviceMajor;
-            [FieldOffset(140)] public uint DeviceMinor;
+            [FieldOffset(0)]
+            public uint Mask;
+
+            [FieldOffset(32)]
+            public ulong Inode;
+
+            [FieldOffset(136)]
+            public uint DeviceMajor;
+
+            [FieldOffset(140)]
+            public uint DeviceMinor;
         }
 
         [DllImport("libc", EntryPoint = "fgetattrlist")]
-        private static extern int GetMacAttributes(SafeFileHandle handle, ref MacAttributeList attributes,
-            out MacFileIdentity info, nuint length, nuint flags);
+        private static extern int GetMacAttributes(
+            SafeFileHandle handle,
+            ref MacAttributeList attributes,
+            out MacFileIdentity info,
+            nuint length,
+            nuint flags
+        );
 
         [DllImport("libc", EntryPoint = "statx")]
-        private static extern int Statx(SafeFileHandle handle, [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
-            int flags, uint mask, out LinuxFileIdentity info);
+        private static extern int Statx(
+            SafeFileHandle handle,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
+            int flags,
+            uint mask,
+            out LinuxFileIdentity info
+        );
 
         [DllImport("libc", EntryPoint = "open", SetLastError = true)]
         private static extern int Open([MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags);
 
         [DllImport("libc", EntryPoint = "openat", SetLastError = true)]
-        private static extern int OpenAt(SafeFileHandle directory, [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
-            int flags, int mode);
+        private static extern int OpenAt(
+            SafeFileHandle directory,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
+            int flags,
+            int mode
+        );
 
         // Darwin ARM64 passes C variadic arguments on the stack. Fill x3-x7 so mode is placed there.
         [DllImport("libc", EntryPoint = "openat", SetLastError = true)]
-        private static extern int OpenAtMacArm(SafeFileHandle directory, [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
-            int flags, nint x3, nint x4, nint x5, nint x6, nint x7, int mode);
+        private static extern int OpenAtMacArm(
+            SafeFileHandle directory,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
+            int flags,
+            nint x3,
+            nint x4,
+            nint x5,
+            nint x6,
+            nint x7,
+            int mode
+        );
 
         [DllImport("libc", EntryPoint = "mkdirat", SetLastError = true)]
-        private static extern int MkdirAt(SafeFileHandle directory, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, int mode);
+        private static extern int MkdirAt(
+            SafeFileHandle directory,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
+            int mode
+        );
 
         [DllImport("libc", EntryPoint = "renameat2", SetLastError = true)]
-        private static extern int RenameAtLinux(SafeFileHandle source, [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
-            SafeFileHandle destination, [MarshalAs(UnmanagedType.LPUTF8Str)] string destinationName, uint flags);
+        private static extern int RenameAtLinux(
+            SafeFileHandle source,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
+            SafeFileHandle destination,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string destinationName,
+            uint flags
+        );
 
         [DllImport("libc", EntryPoint = "renameatx_np", SetLastError = true)]
-        private static extern int RenameAtMac(SafeFileHandle source, [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
-            SafeFileHandle destination, [MarshalAs(UnmanagedType.LPUTF8Str)] string destinationName, uint flags);
+        private static extern int RenameAtMac(
+            SafeFileHandle source,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
+            SafeFileHandle destination,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string destinationName,
+            uint flags
+        );
 
         [DllImport("libc", EntryPoint = "linkat", SetLastError = true)]
-        private static extern int LinkAt(SafeFileHandle source, [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
-            SafeFileHandle destination, [MarshalAs(UnmanagedType.LPUTF8Str)] string destinationName, int flags);
+        private static extern int LinkAt(
+            SafeFileHandle source,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
+            SafeFileHandle destination,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string destinationName,
+            int flags
+        );
 
         [DllImport("libc", EntryPoint = "unlinkat", SetLastError = true)]
-        private static extern int UnlinkAt(SafeFileHandle directory, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, int flags);
+        private static extern int UnlinkAt(
+            SafeFileHandle directory,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
+            int flags
+        );
 
         [DllImport("libc", EntryPoint = "fcntl", SetLastError = true)]
         private static extern int Fcntl(int fd, int command, int argument);
 
         [DllImport("libc", EntryPoint = "fcntl", SetLastError = true)]
-        private static extern int FcntlMacArm(int fd, int command, nint x2, nint x3, nint x4, nint x5, nint x6, nint x7, int argument);
+        private static extern int FcntlMacArm(
+            int fd,
+            int command,
+            nint x2,
+            nint x3,
+            nint x4,
+            nint x5,
+            nint x6,
+            nint x7,
+            int argument
+        );
 
         [DllImport("libc", EntryPoint = "close")]
         private static extern int Close(int fd);

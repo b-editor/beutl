@@ -46,15 +46,17 @@ public class ObjectPropertyToolBarTests
             Content = referenceView,
             Width = width,
             Height = 500,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             ToolTabBar referenceBar = referenceView.FindControl<ToolTabBar>("ToolBar")!;
-            double referenceLeftInset = referenceView.FindControl<Button>("UndoButton")!
-                .TranslatePoint(default, referenceBar)!.Value.X;
+            double referenceLeftInset = referenceView
+                .FindControl<Button>("UndoButton")!
+                .TranslatePoint(default, referenceBar)!
+                .Value.X;
             double referenceHeight = referenceBar.Bounds.Height;
             window.Content = view;
             HeadlessTestHelpers.Render();
@@ -98,11 +100,16 @@ public class ObjectPropertyToolBarTests
                     Assert.That(back.Command, Is.Not.Null);
                     Assert.That(ToolTip.GetTip(back), Is.EqualTo(Strings.Back));
                     Assert.That(AutomationProperties.GetName(back), Is.EqualTo(Strings.Back));
-                    Assert.That(properties.TranslatePoint(default, view)!.Value.Y,
-                        Is.GreaterThanOrEqualTo(bar.TranslatePoint(default, view)!.Value.Y + bar.Bounds.Height));
+                    Assert.That(
+                        properties.TranslatePoint(default, view)!.Value.Y,
+                        Is.GreaterThanOrEqualTo(bar.TranslatePoint(default, view)!.Value.Y + bar.Bounds.Height)
+                    );
                 });
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 }

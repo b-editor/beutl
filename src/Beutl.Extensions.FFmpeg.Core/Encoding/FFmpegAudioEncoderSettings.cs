@@ -3,8 +3,10 @@ using Beutl.Serialization;
 
 #if BEUTL_FFMPEG_WORKER
 namespace Beutl.FFmpegWorker.Encoding;
+
 #else
 namespace Beutl.Extensions.FFmpeg.Encoding;
+
 #endif
 
 public sealed class FFmpegAudioEncoderSettings : AudioEncoderSettings
@@ -29,7 +31,8 @@ public sealed class FFmpegAudioEncoderSettings : AudioEncoderSettings
         string? codecName = context.GetValue<string>(nameof(Codec));
         if (codecName != null)
         {
-            Codec.Value = AudioCodecChoicesProvider.GetChoices()
+            Codec.Value = AudioCodecChoicesProvider
+                .GetChoices()
                 .Cast<CodecRecord>()
                 .FirstOrDefault(i => i.Name == codecName, CodecRecord.Default);
         }
@@ -55,7 +58,7 @@ public sealed class FFmpegAudioEncoderSettings : AudioEncoderSettings
         Fltp = 8,
         Dblp = 9,
         S64 = 10,
-        S64p = 11
+        S64p = 11,
     }
 }
 

@@ -29,8 +29,11 @@ public sealed class FFmpegDecoderInfoTests
     {
         IDecoderInfo decoder = new FFmpegDecoderInfo(new FFmpegDecodingSettings());
         _decoders.Register(decoder);
-        Assert.That(_decoders.GuessDecoder(file), Does.Contain(decoder),
-            "FFmpeg must remain a candidate when Media Foundation rejects a supported file extension.");
+        Assert.That(
+            _decoders.GuessDecoder(file),
+            Does.Contain(decoder),
+            "FFmpeg must remain a candidate when Media Foundation rejects a supported file extension."
+        );
     }
 
     // PackageManager.LoadExtension only instantiates [Export]-marked types, so without the attribute
@@ -41,7 +44,8 @@ public sealed class FFmpegDecoderInfoTests
         Assert.That(
             typeof(FFmpegProxyExtension).GetCustomAttribute<ExportAttribute>(),
             Is.Not.Null,
-            "FFmpegProxyExtension must be [Export]-marked like the decoding/encoding extensions.");
+            "FFmpegProxyExtension must be [Export]-marked like the decoding/encoding extensions."
+        );
     }
 
     [Test]
@@ -121,11 +125,18 @@ public sealed class FFmpegDecoderInfoTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(FFmpegDecoderInfo.SelectWorker(new MediaOptions(MediaMode.Video) { IsBackground = true }),
-                Is.SameAs(FFmpegWorkerProcess.BackgroundDecodingInstance));
-            Assert.That(FFmpegDecoderInfo.SelectWorker(new MediaOptions(MediaMode.Video)),
-                Is.SameAs(FFmpegWorkerProcess.DecodingInstance));
-            Assert.That(FFmpegWorkerProcess.BackgroundDecodingInstance, Is.Not.SameAs(FFmpegWorkerProcess.DecodingInstance));
+            Assert.That(
+                FFmpegDecoderInfo.SelectWorker(new MediaOptions(MediaMode.Video) { IsBackground = true }),
+                Is.SameAs(FFmpegWorkerProcess.BackgroundDecodingInstance)
+            );
+            Assert.That(
+                FFmpegDecoderInfo.SelectWorker(new MediaOptions(MediaMode.Video)),
+                Is.SameAs(FFmpegWorkerProcess.DecodingInstance)
+            );
+            Assert.That(
+                FFmpegWorkerProcess.BackgroundDecodingInstance,
+                Is.Not.SameAs(FFmpegWorkerProcess.DecodingInstance)
+            );
         });
     }
 
@@ -147,7 +158,8 @@ public sealed class FFmpegDecoderInfoTests
         {
             Assert.That(
                 decoder.Requests.Select(options => options.StreamsToLoad),
-                Is.EqualTo(new[] { MediaMode.Video, MediaMode.Audio }));
+                Is.EqualTo(new[] { MediaMode.Video, MediaMode.Audio })
+            );
             Assert.That(decoder.Requests.Select(options => options.IsBackground), Is.All.True);
         });
     }
@@ -160,7 +172,8 @@ public sealed class FFmpegDecoderInfoTests
             new FFmpegDecodingSettings(),
             _ => throw new InvalidOperationException("moov atom not found"),
             FFmpegReaderIdleTracker.Shared,
-            logger: new CapturingLogger(entries));
+            logger: new CapturingLogger(entries)
+        );
 
         MediaReader? reader = decoder.Open("corrupt.mp4", new MediaOptions(MediaMode.Video));
 
@@ -174,7 +187,8 @@ public sealed class FFmpegDecoderInfoTests
 
     private sealed class CapturingLogger(List<(LogLevel Level, string Message)> entries) : ILogger
     {
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
@@ -183,7 +197,8 @@ public sealed class FFmpegDecoderInfoTests
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter)
+            Func<TState, Exception?, string> formatter
+        )
         {
             entries.Add((logLevel, formatter(state, exception)));
         }

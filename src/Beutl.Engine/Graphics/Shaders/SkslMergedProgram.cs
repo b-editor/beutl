@@ -14,7 +14,8 @@ internal sealed class SkslMergedProgram
         int samplerCount,
         int sourceByteCount,
         int programTokenCount,
-        ImmutableArray<SkslBackendLimit> overflowReasons)
+        ImmutableArray<SkslBackendLimit> overflowReasons
+    )
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(budget);
@@ -58,5 +59,4 @@ internal sealed class SkslMergedProgram
     public ImmutableArray<SkslBackendLimit> OverflowReasons { get; }
 
     public bool RequiresStandaloneExecution => !OverflowReasons.IsEmpty;
-
 }

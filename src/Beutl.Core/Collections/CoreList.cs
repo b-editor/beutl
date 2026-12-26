@@ -10,7 +10,9 @@ namespace Beutl.Collections;
 public class CoreList<T> : ICoreList<T>
 {
     private static readonly PropertyChangedEventArgs s_countPropertyChanged = new(nameof(CoreList<object>.Count));
-    private static readonly NotifyCollectionChangedEventArgs s_resetCollectionChanged = new(NotifyCollectionChangedAction.Reset);
+    private static readonly NotifyCollectionChangedEventArgs s_resetCollectionChanged = new(
+        NotifyCollectionChangedAction.Reset
+    );
     private static readonly PropertyChangedEventArgs s_indexerPropertyChanged = new("Item[]");
 
     public CoreList()
@@ -80,11 +82,10 @@ public class CoreList<T> : ICoreList<T>
                 Inner[index] = value;
 
                 PropertyChanged?.Invoke(this, s_indexerPropertyChanged);
-                CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(
-                    NotifyCollectionChangedAction.Replace,
-                    value,
-                    old,
-                    index));
+                CollectionChanged?.Invoke(
+                    this,
+                    new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, value, old, index)
+                );
             }
         }
     }
@@ -133,17 +134,17 @@ public class CoreList<T> : ICoreList<T>
             List<T>? items = null;
             NotifyCollectionChangedEventArgs? eventArgs = null;
 
-            if ((CollectionChanged != null && ResetBehavior == ResetBehavior.Remove)
-                || Detached != null)
+            if ((CollectionChanged != null && ResetBehavior == ResetBehavior.Remove) || Detached != null)
             {
                 items = [.. Inner];
             }
 
             if (CollectionChanged != null)
             {
-                eventArgs = ResetBehavior == ResetBehavior.Reset
-                    ? s_resetCollectionChanged
-                    : new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, items, 0);
+                eventArgs =
+                    ResetBehavior == ResetBehavior.Reset
+                        ? s_resetCollectionChanged
+                        : new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, items, 0);
             }
 
             Inner.Clear();
@@ -177,7 +178,8 @@ public class CoreList<T> : ICoreList<T>
             return;
         }
 
-        foreach (T item in newItems) VerifyInsert(item);
+        foreach (T item in newItems)
+            VerifyInsert(item);
         T[] oldItems = [.. Inner];
         bool reset = ResetBehavior == ResetBehavior.Reset;
         // Each handler is called on its own and the first failure is rethrown once the swap is done.
@@ -191,7 +193,8 @@ public class CoreList<T> : ICoreList<T>
         {
             RaiseEach(
                 new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, oldItems, 0),
-                ref failure);
+                ref failure
+            );
         }
 
         // Inserted at 0 rather than appended so the list matches the Add notification
@@ -206,7 +209,8 @@ public class CoreList<T> : ICoreList<T>
         {
             RaiseEach(
                 new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, newItems, 0),
-                ref failure);
+                ref failure
+            );
         }
 
         failure?.Throw();
@@ -276,7 +280,8 @@ public class CoreList<T> : ICoreList<T>
         {
             if (list.Count > 0)
             {
-                foreach (T item in collection) VerifyInsert(item);
+                foreach (T item in collection)
+                    VerifyInsert(item);
                 Inner.InsertRange(index, collection);
                 NotifyAdd(list, index);
             }
@@ -308,8 +313,10 @@ public class CoreList<T> : ICoreList<T>
             {
                 T[] insertedItems = notificationItems.ToArray();
                 InvokeEach(attached: true, insertedItems, ref failure);
-                RaiseEach(new NotifyCollectionChangedEventArgs(
-                    NotifyCollectionChangedAction.Add, insertedItems, index), ref failure);
+                RaiseEach(
+                    new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, insertedItems, index),
+                    ref failure
+                );
             }
             failure?.Throw();
         }
@@ -320,7 +327,8 @@ public class CoreList<T> : ICoreList<T>
         VerifyWriter();
         if (items.Length > 0)
         {
-            foreach (T item in items) VerifyInsert(item);
+            foreach (T item in items)
+                VerifyInsert(item);
             EnsureCapacity(Inner.Count + items.Length);
 
             ReadOnlySpan<T>.Enumerator en = items.GetEnumerator();
@@ -340,7 +348,8 @@ public class CoreList<T> : ICoreList<T>
         VerifyWriter();
         if (items.Length > 0)
         {
-            foreach (T item in items) VerifyInsert(item);
+            foreach (T item in items)
+                VerifyInsert(item);
             EnsureCapacity(Inner.Count + items.Length);
 
             int insertIndex = index;
@@ -364,11 +373,10 @@ public class CoreList<T> : ICoreList<T>
         Inner.Insert(newIndex, item);
 
         PropertyChanged?.Invoke(this, s_indexerPropertyChanged);
-        CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(
-            NotifyCollectionChangedAction.Move,
-            item,
-            newIndex,
-            oldIndex));
+        CollectionChanged?.Invoke(
+            this,
+            new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Move, item, newIndex, oldIndex)
+        );
     }
 
     public void MoveRange(int oldIndex, int count, int newIndex)
@@ -385,11 +393,10 @@ public class CoreList<T> : ICoreList<T>
         Inner.InsertRange(newIndex, items);
 
         PropertyChanged?.Invoke(this, s_indexerPropertyChanged);
-        CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(
-            NotifyCollectionChangedAction.Move,
-            items,
-            newIndex,
-            oldIndex));
+        CollectionChanged?.Invoke(
+            this,
+            new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Move, items, newIndex, oldIndex)
+        );
     }
 
     public void EnsureCapacity(int capacity)
@@ -471,9 +478,7 @@ public class CoreList<T> : ICoreList<T>
     private void VerifyWriter() => DocumentWriteCheck.Verify(WriteOwner, "Items");
 
     // Lets a derived list reject an item before the list changes.
-    private protected virtual void VerifyInsert(T item)
-    {
-    }
+    private protected virtual void VerifyInsert(T item) { }
 
     // For in-repo loops: unlike the enumerator, the span does not throw when the list changes.
     internal Span<T> AsSpan()

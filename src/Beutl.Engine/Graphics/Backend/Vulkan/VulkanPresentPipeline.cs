@@ -197,7 +197,13 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
     private Framebuffer[] _framebuffers = [];
     private bool _disposed;
 
-    public VulkanPresentPipeline(Vk vk, Device device, Format swapchainFormat, ImageView[] swapchainImageViews, Extent2D extent)
+    public VulkanPresentPipeline(
+        Vk vk,
+        Device device,
+        Format swapchainFormat,
+        ImageView[] swapchainImageViews,
+        Extent2D extent
+    )
     {
         _vk = vk;
         _device = device;
@@ -234,7 +240,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
                 SType = StructureType.DescriptorSetAllocateInfo,
                 DescriptorPool = _descriptorPool,
                 DescriptorSetCount = 1,
-                PSetLayouts = pLayout
+                PSetLayouts = pLayout,
             };
 
             DescriptorSet descriptorSet;
@@ -264,7 +270,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
         {
             Sampler = _sampler,
             ImageView = textureView,
-            ImageLayout = ImageLayout.ShaderReadOnlyOptimal
+            ImageLayout = ImageLayout.ShaderReadOnlyOptimal,
         };
 
         var write = new WriteDescriptorSet
@@ -275,7 +281,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
             DstArrayElement = 0,
             DescriptorType = VkDescriptorType.CombinedImageSampler,
             DescriptorCount = 1,
-            PImageInfo = &imageInfo
+            PImageInfo = &imageInfo,
         };
 
         _vk.UpdateDescriptorSets(_device, 1, &write, 0, null);
@@ -298,20 +304,20 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
             StencilLoadOp = VkAttachmentLoadOp.DontCare,
             StencilStoreOp = AttachmentStoreOp.DontCare,
             InitialLayout = ImageLayout.Undefined,
-            FinalLayout = ImageLayout.PresentSrcKhr
+            FinalLayout = ImageLayout.PresentSrcKhr,
         };
 
         var colorAttachmentRef = new AttachmentReference
         {
             Attachment = 0,
-            Layout = ImageLayout.ColorAttachmentOptimal
+            Layout = ImageLayout.ColorAttachmentOptimal,
         };
 
         var subpass = new SubpassDescription
         {
             PipelineBindPoint = PipelineBindPoint.Graphics,
             ColorAttachmentCount = 1,
-            PColorAttachments = &colorAttachmentRef
+            PColorAttachments = &colorAttachmentRef,
         };
 
         var dependency = new SubpassDependency
@@ -321,7 +327,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
             SrcStageMask = PipelineStageFlags.ColorAttachmentOutputBit,
             SrcAccessMask = 0,
             DstStageMask = PipelineStageFlags.ColorAttachmentOutputBit,
-            DstAccessMask = AccessFlags.ColorAttachmentWriteBit
+            DstAccessMask = AccessFlags.ColorAttachmentWriteBit,
         };
 
         var renderPassInfo = new RenderPassCreateInfo
@@ -332,7 +338,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
             SubpassCount = 1,
             PSubpasses = &subpass,
             DependencyCount = 1,
-            PDependencies = &dependency
+            PDependencies = &dependency,
         };
 
         RenderPass renderPass;
@@ -353,7 +359,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
                 Binding = i == 0 ? SourceBinding : OverlayBinding,
                 DescriptorType = VkDescriptorType.CombinedImageSampler,
                 DescriptorCount = 1,
-                StageFlags = ShaderStageFlags.FragmentBit
+                StageFlags = ShaderStageFlags.FragmentBit,
             };
         }
 
@@ -361,7 +367,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
         {
             SType = StructureType.DescriptorSetLayoutCreateInfo,
             BindingCount = 2,
-            PBindings = bindings
+            PBindings = bindings,
         };
 
         DescriptorSetLayout layout;
@@ -378,7 +384,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
         {
             StageFlags = ShaderStageFlags.FragmentBit,
             Offset = 0,
-            Size = (uint)sizeof(PresentPushConstants)
+            Size = (uint)sizeof(PresentPushConstants),
         };
 
         fixed (DescriptorSetLayout* pLayout = &_descriptorSetLayout)
@@ -389,7 +395,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
                 SetLayoutCount = 1,
                 PSetLayouts = pLayout,
                 PushConstantRangeCount = 1,
-                PPushConstantRanges = &pushConstantRange
+                PPushConstantRanges = &pushConstantRange,
             };
 
             PipelineLayout pipelineLayout;
@@ -422,32 +428,32 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
                     SType = StructureType.PipelineShaderStageCreateInfo,
                     Stage = ShaderStageFlags.VertexBit,
                     Module = vertModule,
-                    PName = entryPoint
+                    PName = entryPoint,
                 };
                 shaderStages[1] = new PipelineShaderStageCreateInfo
                 {
                     SType = StructureType.PipelineShaderStageCreateInfo,
                     Stage = ShaderStageFlags.FragmentBit,
                     Module = fragModule,
-                    PName = entryPoint
+                    PName = entryPoint,
                 };
 
                 var vertexInputInfo = new PipelineVertexInputStateCreateInfo
                 {
-                    SType = StructureType.PipelineVertexInputStateCreateInfo
+                    SType = StructureType.PipelineVertexInputStateCreateInfo,
                 };
 
                 var inputAssembly = new PipelineInputAssemblyStateCreateInfo
                 {
                     SType = StructureType.PipelineInputAssemblyStateCreateInfo,
-                    Topology = Silk.NET.Vulkan.PrimitiveTopology.TriangleList
+                    Topology = Silk.NET.Vulkan.PrimitiveTopology.TriangleList,
                 };
 
                 var viewportState = new PipelineViewportStateCreateInfo
                 {
                     SType = StructureType.PipelineViewportStateCreateInfo,
                     ViewportCount = 1,
-                    ScissorCount = 1
+                    ScissorCount = 1,
                 };
 
                 var rasterizer = new PipelineRasterizationStateCreateInfo
@@ -456,27 +462,30 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
                     PolygonMode = PolygonMode.Fill,
                     LineWidth = 1.0f,
                     CullMode = CullModeFlags.None,
-                    FrontFace = VkFrontFace.CounterClockwise
+                    FrontFace = VkFrontFace.CounterClockwise,
                 };
 
                 var multisampling = new PipelineMultisampleStateCreateInfo
                 {
                     SType = StructureType.PipelineMultisampleStateCreateInfo,
-                    RasterizationSamples = SampleCountFlags.Count1Bit
+                    RasterizationSamples = SampleCountFlags.Count1Bit,
                 };
 
                 var colorBlendAttachment = new PipelineColorBlendAttachmentState
                 {
-                    ColorWriteMask = ColorComponentFlags.RBit | ColorComponentFlags.GBit |
-                                     ColorComponentFlags.BBit | ColorComponentFlags.ABit,
-                    BlendEnable = Vk.False
+                    ColorWriteMask =
+                        ColorComponentFlags.RBit
+                        | ColorComponentFlags.GBit
+                        | ColorComponentFlags.BBit
+                        | ColorComponentFlags.ABit,
+                    BlendEnable = Vk.False,
                 };
 
                 var colorBlending = new PipelineColorBlendStateCreateInfo
                 {
                     SType = StructureType.PipelineColorBlendStateCreateInfo,
                     AttachmentCount = 1,
-                    PAttachments = &colorBlendAttachment
+                    PAttachments = &colorBlendAttachment,
                 };
 
                 var dynamicStates = stackalloc DynamicState[] { DynamicState.Viewport, DynamicState.Scissor };
@@ -484,7 +493,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
                 {
                     SType = StructureType.PipelineDynamicStateCreateInfo,
                     DynamicStateCount = 2,
-                    PDynamicStates = dynamicStates
+                    PDynamicStates = dynamicStates,
                 };
 
                 var pipelineInfo = new GraphicsPipelineCreateInfo
@@ -501,7 +510,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
                     PDynamicState = &dynamicState,
                     Layout = _pipelineLayout,
                     RenderPass = _renderPass,
-                    Subpass = 0
+                    Subpass = 0,
                 };
 
                 Pipeline pipeline;
@@ -534,7 +543,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
             AddressModeV = VkSamplerAddressMode.ClampToEdge,
             AddressModeW = VkSamplerAddressMode.ClampToEdge,
             MipmapMode = SamplerMipmapMode.Linear,
-            MaxLod = 1.0f
+            MaxLod = 1.0f,
         };
 
         Silk.NET.Vulkan.Sampler sampler;
@@ -548,11 +557,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
     private void CreateDescriptorPool()
     {
         // Two images, the frame and the overlay, for each set.
-        var poolSize = new VkDescriptorPoolSize
-        {
-            Type = VkDescriptorType.CombinedImageSampler,
-            DescriptorCount = 8
-        };
+        var poolSize = new VkDescriptorPoolSize { Type = VkDescriptorType.CombinedImageSampler, DescriptorCount = 8 };
 
         var poolInfo = new DescriptorPoolCreateInfo
         {
@@ -560,7 +565,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
             PoolSizeCount = 1,
             PPoolSizes = &poolSize,
             MaxSets = 4,
-            Flags = DescriptorPoolCreateFlags.FreeDescriptorSetBit
+            Flags = DescriptorPoolCreateFlags.FreeDescriptorSetBit,
         };
 
         DescriptorPool pool;
@@ -587,7 +592,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
                 PAttachments = &attachment,
                 Width = extent.Width,
                 Height = extent.Height,
-                Layers = 1
+                Layers = 1,
             };
 
             Framebuffer framebuffer;

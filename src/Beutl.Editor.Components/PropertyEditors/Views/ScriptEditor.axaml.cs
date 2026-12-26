@@ -17,9 +17,11 @@ public partial class ScriptEditor : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (DataContext is ScriptEditorViewModel { IsDisposed: false } viewModel
+        if (
+            DataContext is ScriptEditorViewModel { IsDisposed: false } viewModel
             && PropertiesEditorViewModel.SurfaceOf(viewModel) == PropertyEditorSurface.Field
-            && ScriptStringEditor.EditorStyle != PropertyEditorStyle.Field)
+            && ScriptStringEditor.EditorStyle != PropertyEditorStyle.Field
+        )
         {
             PropertyEditorControls.FitField(viewModel, this, isInPlace: true);
         }
@@ -27,15 +29,18 @@ public partial class ScriptEditor : UserControl
 
     private void OnValueConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)
     {
-        if (DataContext is not ScriptEditorViewModel { IsDisposed: false } vm) return;
-        if (e.Expect<string?>(sender) is not { } args) return;
+        if (DataContext is not ScriptEditorViewModel { IsDisposed: false } vm)
+            return;
+        if (e.Expect<string?>(sender) is not { } args)
+            return;
 
         vm.SetValue(args.OldValue, args.NewValue);
     }
 
     private void OnValueChanged(object? sender, PropertyEditorValueChangedEventArgs e)
     {
-        if (DataContext is not ScriptEditorViewModel { IsDisposed: false } vm) return;
+        if (DataContext is not ScriptEditorViewModel { IsDisposed: false } vm)
+            return;
 
         if (sender is StringEditor editor)
         {

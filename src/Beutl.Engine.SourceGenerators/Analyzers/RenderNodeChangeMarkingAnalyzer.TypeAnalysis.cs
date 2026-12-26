@@ -12,10 +12,12 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         Compilation compilation,
         INamedTypeSymbol type,
         INamedTypeSymbol renderNodeType,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        private readonly Dictionary<IMethodSymbol, ImmutableHashSet<ISymbol>> _readStateByProcess =
-            new(SymbolEqualityComparer.Default);
+        private readonly Dictionary<IMethodSymbol, ImmutableHashSet<ISymbol>> _readStateByProcess = new(
+            SymbolEqualityComparer.Default
+        );
 
         private readonly Dictionary<IMethodSymbol, bool> _marksChanged = new(SymbolEqualityComparer.Default);
 
@@ -43,9 +45,11 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
 
                         foreach (IMethodSymbol callee in ResolveCallees(body.Model, name))
                         {
-                            if (IsOwnTypeChainMember(callee)
+                            if (
+                                IsOwnTypeChainMember(callee)
                                 && callee.DeclaringSyntaxReferences.Length > 0
-                                && visited.Add(callee.OriginalDefinition))
+                                && visited.Add(callee.OriginalDefinition)
+                            )
                             {
                                 pending.Push(callee.OriginalDefinition);
                             }
@@ -87,8 +91,10 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
                 {
                     foreach (SyntaxNode node in body.Body.DescendantNodesAndSelf())
                     {
-                        if (GetStateReference(body.Model, node) is not { Symbol: { } symbol } reference
-                            || !IsTrackedInstanceState(symbol))
+                        if (
+                            GetStateReference(body.Model, node) is not { Symbol: { } symbol } reference
+                            || !IsTrackedInstanceState(symbol)
+                        )
                         {
                             continue;
                         }
@@ -125,16 +131,16 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         /// <remarks>Only the parts of the member that run are read, as in <see cref="MarksChanged"/>.</remarks>
         public IEnumerable<StateAssignment> FindStateAssignments(
             IMethodSymbol method,
-            ImmutableHashSet<ISymbol> trackedState)
+            ImmutableHashSet<ISymbol> trackedState
+        )
         {
             foreach (BodyWithModel body in GetBodies(method))
             {
-                foreach (SyntaxNode node in body.Body.DescendantNodesAndSelf(
-                    child => RunsNestedFunction(
-                        body.Model,
-                        body.Body,
-                        child,
-                        localFunctionsFollowedAsCallees: false)))
+                foreach (
+                    SyntaxNode node in body.Body.DescendantNodesAndSelf(child =>
+                        RunsNestedFunction(body.Model, body.Body, child, localFunctionsFollowedAsCallees: false)
+                    )
+                )
                 {
                     if (GetStateReference(body.Model, node) is not { Symbol: { } symbol } reference)
                         continue;
@@ -143,9 +149,11 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
                     // node's state when every binding this member gives it names that state.
                     if (symbol is ILocalSymbol { RefKind: RefKind.Ref } alias)
                     {
-                        if (ChangesTheState(body.Model, reference.Access)
+                        if (
+                            ChangesTheState(body.Model, reference.Access)
                             && ResolveRefTarget(body.Model, body.Body, alias, trackedState, cancellationToken)
-                            is { } aliased)
+                                is { } aliased
+                        )
                         {
                             yield return new StateAssignment(aliased, reference.Access.GetLocation());
                         }
@@ -174,12 +182,11 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
 
             foreach (BodyWithModel body in GetBodies(method))
             {
-                foreach (SyntaxNode node in body.Body.DescendantNodesAndSelf(
-                    child => RunsNestedFunction(
-                        body.Model,
-                        body.Body,
-                        child,
-                        localFunctionsFollowedAsCallees: true)))
+                foreach (
+                    SyntaxNode node in body.Body.DescendantNodesAndSelf(child =>
+                        RunsNestedFunction(body.Model, body.Body, child, localFunctionsFollowedAsCallees: true)
+                    )
+                )
                 {
                     if (node is not SimpleNameSyntax name || IsInsideNameOf(name))
                         continue;
@@ -192,8 +199,10 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
                     ISymbol? symbol = body.Model.GetSymbolInfo(name).Symbol;
 
                     // A call the compiler removes is not a mark; asked here so both branches answer alike.
-                    if (symbol is IMethodSymbol called
-                        && !ConditionalCompilation.IsCallCompiled(compilation, called, name.SyntaxTree))
+                    if (
+                        symbol is IMethodSymbol called
+                        && !ConditionalCompilation.IsCallCompiled(compilation, called, name.SyntaxTree)
+                    )
                     {
                         continue;
                     }
@@ -203,9 +212,11 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
 
                     foreach (IMethodSymbol callee in ResolveCallees(body.Model, name))
                     {
-                        if (IsOwnTypeChainMember(callee)
+                        if (
+                            IsOwnTypeChainMember(callee)
                             && callee.DeclaringSyntaxReferences.Length > 0
-                            && MarksChangedCore(callee, visited))
+                            && MarksChangedCore(callee, visited)
+                        )
                         {
                             return true;
                         }
@@ -220,15 +231,14 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
             SemanticModel model,
             SyntaxNode body,
             SyntaxNode nested,
-            bool localFunctionsFollowedAsCallees)
-            => (!localFunctionsFollowedAsCallees || nested is not LocalFunctionStatementSyntax)
-               && NestedFunctionSyntax.Runs(model, body, nested, CancellationToken.None);
+            bool localFunctionsFollowedAsCallees
+        ) =>
+            (!localFunctionsFollowedAsCallees || nested is not LocalFunctionStatementSyntax)
+            && NestedFunctionSyntax.Runs(model, body, nested, CancellationToken.None);
 
-        private bool IsMarkChanged(ISymbol? symbol)
-            => symbol is IMethodSymbol { Name: MarkChangedMethodName, IsStatic: false } method
-               && SymbolEqualityComparer.Default.Equals(
-                   method.ContainingType?.OriginalDefinition,
-                   renderNodeType);
+        private bool IsMarkChanged(ISymbol? symbol) =>
+            symbol is IMethodSymbol { Name: MarkChangedMethodName, IsStatic: false } method
+            && SymbolEqualityComparer.Default.Equals(method.ContainingType?.OriginalDefinition, renderNodeType);
 
         private bool IsTrackedInstanceState(ISymbol? symbol)
         {
@@ -239,7 +249,8 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
             {
                 IFieldSymbol { IsConst: false, AssociatedSymbol: null } => true,
                 IParameterSymbol parameter => parameter.DeclaringSyntaxReferences.Any(reference =>
-                    reference.GetSyntax() is ParameterSyntax { Parent.Parent: TypeDeclarationSyntax }),
+                    reference.GetSyntax() is ParameterSyntax { Parent.Parent: TypeDeclarationSyntax }
+                ),
 
                 // The backing field a property body names with the field keyword. Nothing else in source can
                 // reach it, so tracking it reports the setter that writes it and never doubles up with the
@@ -277,22 +288,32 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         public IEnumerable<IMethodSymbol> ConstructorSubscriptions(INamedTypeSymbol declaring)
         {
             foreach (INamedTypeSymbol current in EnumerateTypeChain(declaring, renderNodeType))
-                foreach (IMethodSymbol constructor in current.InstanceConstructors)
-                    foreach (BodyWithModel body in GetBodies(constructor))
-                        foreach (AnonymousFunctionExpressionSyntax lambda in body.Body.DescendantNodes(child => RunsNestedFunction(body.Model, body.Body, child,
-                                     localFunctionsFollowedAsCallees: false)).OfType<AnonymousFunctionExpressionSyntax>())
-                        {
-                            if (IsSubscriptionCallback(lambda, body.Model) && body.Model.GetOperation(lambda) is IAnonymousFunctionOperation operation)
-                                yield return operation.Symbol;
-                        }
+            foreach (IMethodSymbol constructor in current.InstanceConstructors)
+            foreach (BodyWithModel body in GetBodies(constructor))
+            foreach (
+                AnonymousFunctionExpressionSyntax lambda in body
+                    .Body.DescendantNodes(child =>
+                        RunsNestedFunction(body.Model, body.Body, child, localFunctionsFollowedAsCallees: false)
+                    )
+                    .OfType<AnonymousFunctionExpressionSyntax>()
+            )
+            {
+                if (
+                    IsSubscriptionCallback(lambda, body.Model)
+                    && body.Model.GetOperation(lambda) is IAnonymousFunctionOperation operation
+                )
+                    yield return operation.Symbol;
+            }
         }
 
         private static bool IsSubscriptionCallback(AnonymousFunctionExpressionSyntax lambda, SemanticModel model)
         {
-            bool eventHandler = lambda.Parent is AssignmentExpressionSyntax assignment
+            bool eventHandler =
+                lambda.Parent is AssignmentExpressionSyntax assignment
                 && assignment.IsKind(SyntaxKind.AddAssignmentExpression)
                 && model.GetSymbolInfo(assignment.Left).Symbol is IEventSymbol;
-            bool subscription = lambda.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax invocation }
+            bool subscription =
+                lambda.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax invocation }
                 && model.GetSymbolInfo(invocation).Symbol is IMethodSymbol { Name: "Subscribe" };
             return eventHandler || subscription;
         }

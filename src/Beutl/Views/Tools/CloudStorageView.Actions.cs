@@ -24,6 +24,7 @@ public sealed partial class CloudStorageView
     private FAMenuFlyout? _storageMenu;
     private FAContentDialog? _storageDialog;
     private CancellationTokenSource? _downloadCancellation;
+
     // Seams for tests, which read the open menu and dialog and replace the prompts and the launcher.
     internal FAMenuFlyout? StorageMenu => _storageMenu;
     internal FAContentDialog? StorageDialog => _storageDialog;
@@ -42,11 +43,13 @@ public sealed partial class CloudStorageView
 
     private void OnStorageContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (DataContext is not CloudStorageViewModel vm) return;
+        if (DataContext is not CloudStorageViewModel vm)
+            return;
         CloudStorageItem[] targets = ResolveContextTargets(e, out bool pointer, out ListBoxItem? container);
         var context = vm.CaptureActionContext(targets);
         e.Handled = true;
-        if (context == null) return;
+        if (context == null)
+            return;
         CancelPrefetchIntent();
         _storageMenu?.Hide();
         var menu = CreateStorageMenu(targets, context);
@@ -61,20 +64,25 @@ public sealed partial class CloudStorageView
     private CloudStorageItem[] ResolveContextTargets(
         ContextRequestedEventArgs e,
         out bool pointer,
-        out ListBoxItem? container)
+        out ListBoxItem? container
+    )
     {
         pointer = e.TryGetPosition(StorageItems, out _);
         container = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
         var clicked = container?.DataContext as CloudStorageItem;
-        if (!pointer && clicked == null) clicked = StorageItems.SelectedItem as CloudStorageItem;
+        if (!pointer && clicked == null)
+            clicked = StorageItems.SelectedItem as CloudStorageItem;
         CloudStorageItem[] targets = [];
         if (clicked != null)
         {
             if (clicked.IsFolder || StorageItems.SelectedItems?.Contains(clicked) != true)
                 StorageItems.SelectedItem = clicked;
-            targets = clicked.IsFolder ? [clicked] : StorageItems.SelectedItems!.OfType<CloudStorageItem>().Where(x => !x.IsFolder).ToArray();
+            targets = clicked.IsFolder
+                ? [clicked]
+                : StorageItems.SelectedItems!.OfType<CloudStorageItem>().Where(x => !x.IsFolder).ToArray();
         }
-        else if (pointer) StorageItems.SelectedItem = null;
+        else if (pointer)
+            StorageItems.SelectedItem = null;
         return targets;
     }
 
@@ -84,10 +92,17 @@ public sealed partial class CloudStorageView
         int lastGroup = -1;
         void Add(string id, string label, Icon icon, int group)
         {
-            if (lastGroup != -1 && lastGroup != group) menu.Items.Add(new FAMenuFlyoutSeparator());
+            if (lastGroup != -1 && lastGroup != group)
+                menu.Items.Add(new FAMenuFlyoutSeparator());
             lastGroup = group;
-            var item = new FAMenuFlyoutItem { Name = $"StorageAction_{id}", Text = label, IconSource = new FluentIconSource { Icon = icon, FontSize = 16 } };
-            if (id == "delete") item.Classes.Add("storage-destructive");
+            var item = new FAMenuFlyoutItem
+            {
+                Name = $"StorageAction_{id}",
+                Text = label,
+                IconSource = new FluentIconSource { Icon = icon, FontSize = 16 },
+            };
+            if (id == "delete")
+                item.Classes.Add("storage-destructive");
             item.Click += async (_, _) => await ExecuteStorageActionAsync(id, context);
             menu.Items.Add(item);
         }
@@ -98,27 +113,47 @@ public sealed partial class CloudStorageView
         }
         else if (targets is [var folder] && folder.IsFolder)
         {
-            if (folder.Can("open")) Add("open", Strings.Open, Icon.FolderOpen, 0);
-            if (folder.Can("rename")) Add("rename", Strings.RenameMenu, Icon.Rename, 1);
-            if (folder.Can("move")) Add("move", Strings.CloudStorageMoveMenu, Icon.FolderArrowRight, 1);
-            if (folder.Can("delete")) Add("delete", Strings.DeleteWithConfirmation, Icon.Delete, 3);
+            if (folder.Can("open"))
+                Add("open", Strings.Open, Icon.FolderOpen, 0);
+            if (folder.Can("rename"))
+                Add("rename", Strings.RenameMenu, Icon.Rename, 1);
+            if (folder.Can("move"))
+                Add("move", Strings.CloudStorageMoveMenu, Icon.FolderArrowRight, 1);
+            if (folder.Can("delete"))
+                Add("delete", Strings.DeleteWithConfirmation, Icon.Delete, 3);
         }
         else
         {
             var single = targets.Length == 1 ? targets[0] : null;
-            if (single?.Can("open") == true) Add("open", Strings.Open, Icon.Open, 0);
-            if (single?.Can("download") == true) Add("download", Strings.CloudStorageDownloadMenu, Icon.ArrowDownload, 0);
-            if (single?.Can("copyLink") == true) Add("copyLink", Strings.CloudStorageCopyLink, Icon.Link, 0);
-            if (single?.Can("rename") == true) Add("rename", Strings.RenameMenu, Icon.Rename, 1);
-            if (targets.All(x => x.Can("move"))) Add("move", Strings.CloudStorageMoveMenu, Icon.FolderArrowRight, 1);
-            if (single?.Can("details") == true) Add("details", Strings.Details, Icon.Info, 1);
-            if (targets.All(x => x.Can("setPublic"))) Add("setPublic", Strings.CloudStorageSetPublic, Icon.Globe, 2);
-            if (targets.All(x => x.Can("setPrivate"))) Add("setPrivate", Strings.CloudStorageSetPrivate, Icon.LockClosed, 2);
-            if (targets.Any(x => x.Can("delete"))) Add("delete", Strings.DeleteWithConfirmation, Icon.Delete, 3);
+            if (single?.Can("open") == true)
+                Add("open", Strings.Open, Icon.Open, 0);
+            if (single?.Can("download") == true)
+                Add("download", Strings.CloudStorageDownloadMenu, Icon.ArrowDownload, 0);
+            if (single?.Can("copyLink") == true)
+                Add("copyLink", Strings.CloudStorageCopyLink, Icon.Link, 0);
+            if (single?.Can("rename") == true)
+                Add("rename", Strings.RenameMenu, Icon.Rename, 1);
+            if (targets.All(x => x.Can("move")))
+                Add("move", Strings.CloudStorageMoveMenu, Icon.FolderArrowRight, 1);
+            if (single?.Can("details") == true)
+                Add("details", Strings.Details, Icon.Info, 1);
+            if (targets.All(x => x.Can("setPublic")))
+                Add("setPublic", Strings.CloudStorageSetPublic, Icon.Globe, 2);
+            if (targets.All(x => x.Can("setPrivate")))
+                Add("setPrivate", Strings.CloudStorageSetPrivate, Icon.LockClosed, 2);
+            if (targets.Any(x => x.Can("delete")))
+                Add("delete", Strings.DeleteWithConfirmation, Icon.Delete, 3);
             if (targets.All(x => x.Entry?.Visibility == "DEDICATED"))
             {
                 menu.Items.Add(new FAMenuFlyoutSeparator());
-                menu.Items.Add(new FAMenuFlyoutItem { IsEnabled = false, Text = Strings.CloudStorageDedicatedHint, Classes = { "storage-hint" } });
+                menu.Items.Add(
+                    new FAMenuFlyoutItem
+                    {
+                        IsEnabled = false,
+                        Text = Strings.CloudStorageDedicatedHint,
+                        Classes = { "storage-hint" },
+                    }
+                );
             }
         }
         return menu;
@@ -127,7 +162,8 @@ public sealed partial class CloudStorageView
     internal async Task ExecuteStorageActionAsync(string action, StorageActionContext context)
     {
         _storageMenu?.Hide();
-        if (DataContext is not CloudStorageViewModel vm || !vm.IsActionCurrent(context)) return;
+        if (DataContext is not CloudStorageViewModel vm || !vm.IsActionCurrent(context))
+            return;
         int affected = action == "move" ? context.Items.Length : context.Items.Count(x => x.Can(action));
         if (affected > 200 && action is "delete" or "move" or "setPublic" or "setPrivate")
         {
@@ -146,7 +182,10 @@ public sealed partial class CloudStorageView
                     await OpenStorageItemAsync(vm, context);
                     break;
                 case "copyLink" when single?.Can("copyLink") == true:
-                    if (await vm.GetContentUriAsync(context, publicOnly: true) is { } link && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+                    if (
+                        await vm.GetContentUriAsync(context, publicOnly: true) is { } link
+                        && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard
+                    )
                         await clipboard.SetTextAsync(link.AbsoluteUri);
                     break;
                 case "download" when single?.Can("download") == true:
@@ -165,76 +204,135 @@ public sealed partial class CloudStorageView
                     break;
                 case "move":
                     var destination = await PickStorageFolderAsync(vm, context);
-                    if (destination != null) await vm.MoveAsync(context, destination.Id);
+                    if (destination != null)
+                        await vm.MoveAsync(context, destination.Id);
                     break;
-                case "setPublic": await vm.SetVisibilityAsync(context, true); break;
-                case "setPrivate": await vm.SetVisibilityAsync(context, false); break;
+                case "setPublic":
+                    await vm.SetVisibilityAsync(context, true);
+                    break;
+                case "setPrivate":
+                    await vm.SetVisibilityAsync(context, false);
+                    break;
                 case "delete":
                     await DeleteWithConfirmationAsync(vm, context, single);
                     break;
-                case "refresh": await Task.WhenAll(vm.LoadAsync(), vm.LoadUsageAsync()); break;
+                case "refresh":
+                    await Task.WhenAll(vm.LoadAsync(), vm.LoadUsageAsync());
+                    break;
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (vm.IsActionCurrent(context)) vm.ReportActionError(ex); }
+        catch (Exception ex)
+        {
+            if (vm.IsActionCurrent(context))
+                vm.ReportActionError(ex);
+        }
     }
 
     private async Task OpenStorageItemAsync(CloudStorageViewModel vm, StorageActionContext context)
     {
         if (await vm.GetContentUriAsync(context) is { } uri)
         {
-            if (UriLauncher != null) await UriLauncher(uri);
-            else Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            if (UriLauncher != null)
+                await UriLauncher(uri);
+            else
+                Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
         }
     }
 
     // Asks before deleting, naming what a folder holds or how many files go and how many stay.
-    private async Task DeleteWithConfirmationAsync(CloudStorageViewModel vm, StorageActionContext context, CloudStorageItem? single)
+    private async Task DeleteWithConfirmationAsync(
+        CloudStorageViewModel vm,
+        StorageActionContext context,
+        CloudStorageItem? single
+    )
     {
         string message;
         if (single is { IsFolder: true })
         {
-            if (await vm.GetFolderDetailsAsync(context, single.Id) is not { } summary) return;
-            message = string.Format(Strings.CloudStorageDeleteFolder, single.Name, summary.FolderCount, summary.FileCount);
+            if (await vm.GetFolderDetailsAsync(context, single.Id) is not { } summary)
+                return;
+            message = string.Format(
+                Strings.CloudStorageDeleteFolder,
+                single.Name,
+                summary.FolderCount,
+                summary.FileCount
+            );
         }
         else
         {
             int count = context.Items.Count(x => x.Can("delete"));
-            if (count == 0) return;
+            if (count == 0)
+                return;
             message = string.Format(Strings.CloudStorageDeleteFiles, count);
-            if (count < context.Items.Length) message += Environment.NewLine + string.Format(Strings.CloudStorageDeleteSkipped, context.Items.Length - count);
+            if (count < context.Items.Length)
+                message +=
+                    Environment.NewLine
+                    + string.Format(Strings.CloudStorageDeleteSkipped, context.Items.Length - count);
         }
         bool confirmed = DeletePrompt != null ? await DeletePrompt(message) : await ConfirmStorageDeleteAsync(message);
-        if (confirmed) await vm.DeleteAsync(context);
+        if (confirmed)
+            await vm.DeleteAsync(context);
     }
 
     private async Task<FAContentDialogResult> ShowStorageDialogAsync(FAContentDialog dialog)
     {
-        if (!_attached || TopLevel.GetTopLevel(this) is not { } owner) return FAContentDialogResult.None;
+        if (!_attached || TopLevel.GetTopLevel(this) is not { } owner)
+            return FAContentDialogResult.None;
         _storageDialog = dialog;
-        try { return await dialog.ShowAsync(owner); }
-        finally { if (ReferenceEquals(_storageDialog, dialog)) _storageDialog = null; }
+        try
+        {
+            return await dialog.ShowAsync(owner);
+        }
+        finally
+        {
+            if (ReferenceEquals(_storageDialog, dialog))
+                _storageDialog = null;
+        }
     }
 
     private async Task<string?> PromptStorageNameAsync(string title, string initialName, bool selectStem)
     {
-        if (NamePrompt != null) return await NamePrompt(title, initialName, selectStem);
-        var input = new TextBox { Text = initialName, MaxLength = 255, MinWidth = 240 };
-        var validation = new TextBlock { Text = Strings.CloudStorageInvalidName, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        if (NamePrompt != null)
+            return await NamePrompt(title, initialName, selectStem);
+        var input = new TextBox
+        {
+            Text = initialName,
+            MaxLength = 255,
+            MinWidth = 240,
+        };
+        var validation = new TextBlock
+        {
+            Text = Strings.CloudStorageInvalidName,
+            TextWrapping = TextWrapping.Wrap,
+            IsVisible = false,
+        };
         var dialog = new FAContentDialog
         {
             Title = title,
             PrimaryButtonText = Strings.OK,
             CloseButtonText = Strings.Cancel,
             DefaultButton = FAContentDialogButton.Primary,
-            Content = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = Strings.Name }, input, validation } },
+            Content = new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    new TextBlock { Text = Strings.Name },
+                    input,
+                    validation,
+                },
+            },
         };
-        using var subscription = input.GetObservable(TextBox.TextProperty).Subscribe(text =>
-        {
-            bool valid = CloudStorageViewModel.IsValidName(text ?? "");
-            dialog.IsPrimaryButtonEnabled = valid && (initialName.Length == 0 || text?.Trim() != initialName.Trim());
-            validation.IsVisible = !string.IsNullOrEmpty(text) && !valid;
-        });
+        using var subscription = input
+            .GetObservable(TextBox.TextProperty)
+            .Subscribe(text =>
+            {
+                bool valid = CloudStorageViewModel.IsValidName(text ?? "");
+                dialog.IsPrimaryButtonEnabled =
+                    valid && (initialName.Length == 0 || text?.Trim() != initialName.Trim());
+                validation.IsVisible = !string.IsNullOrEmpty(text) && !valid;
+            });
         dialog.Opened += (_, _) =>
         {
             input.Focus();
@@ -245,26 +343,44 @@ public sealed partial class CloudStorageView
         return await ShowStorageDialogAsync(dialog) == FAContentDialogResult.Primary ? input.Text?.Trim() : null;
     }
 
-    private async Task<bool> ConfirmStorageDeleteAsync(string message) => await ShowStorageDialogAsync(new FAContentDialog
-    {
-        Title = Strings.Delete,
-        Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 },
-        PrimaryButtonText = Strings.Delete,
-        CloseButtonText = Strings.Cancel,
-        DefaultButton = FAContentDialogButton.Close,
-    }) == FAContentDialogResult.Primary;
+    private async Task<bool> ConfirmStorageDeleteAsync(string message) =>
+        await ShowStorageDialogAsync(
+            new FAContentDialog
+            {
+                Title = Strings.Delete,
+                Content = new TextBlock
+                {
+                    Text = message,
+                    TextWrapping = TextWrapping.Wrap,
+                    MaxWidth = 420,
+                },
+                PrimaryButtonText = Strings.Delete,
+                CloseButtonText = Strings.Cancel,
+                DefaultButton = FAContentDialogButton.Close,
+            }
+        ) == FAContentDialogResult.Primary;
 
-    private async Task SaveStorageFileAsync(CloudStorageViewModel vm, StorageActionContext context, CloudStorageItem item)
+    private async Task SaveStorageFileAsync(
+        CloudStorageViewModel vm,
+        StorageActionContext context,
+        CloudStorageItem item
+    )
     {
-        if (TopLevel.GetTopLevel(this) is not { } owner) return;
-        string safeName = string.Concat(item.Name.Select(c => c < 32 || c is '/' or '\\' || Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-        using var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = Strings.CloudStorageDownload,
-            SuggestedFileName = safeName,
-            ShowOverwritePrompt = true,
-        });
-        if (file == null || !vm.IsActionCurrent(context)) return;
+        if (TopLevel.GetTopLevel(this) is not { } owner)
+            return;
+        string safeName = string.Concat(
+            item.Name.Select(c => c < 32 || c is '/' or '\\' || Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)
+        );
+        using var file = await owner.StorageProvider.SaveFilePickerAsync(
+            new FilePickerSaveOptions
+            {
+                Title = Strings.CloudStorageDownload,
+                SuggestedFileName = safeName,
+                ShowOverwritePrompt = true,
+            }
+        );
+        if (file == null || !vm.IsActionCurrent(context))
+            return;
         string? local = file.TryGetLocalPath();
         if (local == null)
         {
@@ -280,27 +396,43 @@ public sealed partial class CloudStorageView
         try
         {
             bool downloaded;
-            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
+            await using (
+                var output = new FileStream(
+                    temporary,
+                    FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None,
+                    81920,
+                    true
+                )
+            )
                 downloaded = await vm.DownloadAsync(context, output, cancellation.Token);
-            if (!downloaded || cancellation.IsCancellationRequested) return;
+            if (!downloaded || cancellation.IsCancellationRequested)
+                return;
             File.Move(temporary, local, overwrite: true);
         }
         finally
         {
-            if (ReferenceEquals(_downloadCancellation, cancellation)) _downloadCancellation = null;
-            if (File.Exists(temporary)) File.Delete(temporary);
+            if (ReferenceEquals(_downloadCancellation, cancellation))
+                _downloadCancellation = null;
+            if (File.Exists(temporary))
+                File.Delete(temporary);
         }
     }
 
     private void OnStorageSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (DataContext is CloudStorageViewModel { DetailsItem.Value: not null } vm)
-            vm.DetailsItem.Value = StorageItems.SelectedItems is { Count: 1 } selected
-                && selected[0] is CloudStorageItem { IsFolder: false } item ? item : null;
+            vm.DetailsItem.Value =
+                StorageItems.SelectedItems is { Count: 1 } selected
+                && selected[0] is CloudStorageItem { IsFolder: false } item
+                    ? item
+                    : null;
     }
 
     private void OnCloseStorageDetails(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is CloudStorageViewModel vm) vm.DetailsItem.Value = null;
+        if (DataContext is CloudStorageViewModel vm)
+            vm.DetailsItem.Value = null;
     }
 }

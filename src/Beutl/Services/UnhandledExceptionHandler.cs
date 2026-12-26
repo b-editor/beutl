@@ -19,7 +19,8 @@ public static class UnhandledExceptionHandler
     public static void Initialize(string sessionId, GlobalConfiguration configuration)
     {
         s_sessionId = sessionId;
-        AppDomain.CurrentDomain.UnhandledException += (sender, args) => OnUnhandledException(sender, args, configuration);
+        AppDomain.CurrentDomain.UnhandledException += (sender, args) =>
+            OnUnhandledException(sender, args, configuration);
         s_logger = Log.LoggerFactory.CreateLogger(typeof(UnhandledExceptionHandler));
     }
 
@@ -29,13 +30,21 @@ public static class UnhandledExceptionHandler
         return File.Exists(Path.Combine(Helper.AppRoot, LastUnhandledExeptionFileName));
     }
 
-    private static void OnUnhandledException(object sender, UnhandledExceptionEventArgs e, GlobalConfiguration configuration)
+    private static void OnUnhandledException(
+        object sender,
+        UnhandledExceptionEventArgs e,
+        GlobalConfiguration configuration
+    )
     {
         try
         {
             if (e.ExceptionObject is Exception ex)
             {
-                s_logger?.LogCritical(ex, "An unhandled exception occurred. (IsTerminating: {IsTerminating})", e.IsTerminating);
+                s_logger?.LogCritical(
+                    ex,
+                    "An unhandled exception occurred. (IsTerminating: {IsTerminating})",
+                    e.IsTerminating
+                );
                 SaveException(ex);
             }
 
@@ -48,9 +57,7 @@ public static class UnhandledExceptionHandler
             startInfo.ArgumentList.Add(s_sessionId);
             Process.Start(startInfo);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private static void SaveException(Exception ex)
@@ -59,9 +66,7 @@ public static class UnhandledExceptionHandler
         {
             File.WriteAllText(Path.Combine(Helper.AppRoot, LastUnhandledExeptionFileName), ex.ToString());
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private static void PrivateExit(GlobalConfiguration configuration)
@@ -72,9 +77,7 @@ public static class UnhandledExceptionHandler
         // Each step stands alone, so a failure cannot skip the render-thread shutdown or the log flush.
         // The flag is set first so that Exit() does not run the sequence a second time.
         s_exited = true;
-        RunOrLog(
-            () => configuration.Save(GlobalConfiguration.DefaultFilePath),
-            "save the configuration");
+        RunOrLog(() => configuration.Save(GlobalConfiguration.DefaultFilePath), "save the configuration");
         RunOrLog(GraphicsContextFactory.Shutdown, "shut the graphics context down");
         RunOrLog(RenderThread.Dispatcher.Shutdown, "shut the render dispatcher down");
         RunOrLog(BeutlApplication.Current.LoggerFactory.Dispose, "dispose the logger factory");

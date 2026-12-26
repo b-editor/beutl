@@ -16,7 +16,6 @@ public sealed class OutputIdentityFanOutCostTests
     private const int Doublings = 26;
 
     [Test]
-
     public void HashingAndComparing_CostTheGraphsEdgesNotItsPaths()
     {
         using var owner = new RenderRequestOwner();
@@ -36,8 +35,11 @@ public sealed class OutputIdentityFanOutCostTests
         {
             Assert.That(equal, Is.True, "Two identities of one fragment must agree.");
             Assert.That(hash, Is.EqualTo(second.GetHashCode()));
-            Assert.That(elapsed.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)),
-                $"{Doublings} doublings must cost their edges, not their paths.");
+            Assert.That(
+                elapsed.Elapsed,
+                Is.LessThan(TimeSpan.FromSeconds(5)),
+                $"{Doublings} doublings must cost their edges, not their paths."
+            );
         });
     }
 
@@ -55,13 +57,16 @@ public sealed class OutputIdentityFanOutCostTests
         return root;
     }
 
-    private static RenderRequest CreateRequest(RenderRequestOwner owner)
-        => new(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            outputScale: 1,
-            maxWorkingScale: 1,
-            owner: owner));
+    private static RenderRequest CreateRequest(RenderRequestOwner owner) =>
+        new(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                outputScale: 1,
+                maxWorkingScale: 1,
+                owner: owner
+            )
+        );
 
     private static RenderFragmentReference RootOf(RecordedRenderGraph graph)
     {
@@ -71,8 +76,8 @@ public sealed class OutputIdentityFanOutCostTests
 
     private sealed class SourceNode(Rect bounds) : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.OpaqueSource(DescribeSource(bounds)));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(context.OpaqueSource(DescribeSource(bounds)));
     }
 
     /// <summary>Consumes its child's fragment twice, so one identity is reached by two edges.</summary>
@@ -85,23 +90,25 @@ public sealed class OutputIdentityFanOutCostTests
         }
     }
 
-    private static OpaqueRenderDescription DescribeSource(Rect bounds)
-        => OpaqueRenderDescription.Create(
+    private static OpaqueRenderDescription DescribeSource(Rect bounds) =>
+        OpaqueRenderDescription.Create(
             bounds,
             Draw,
             OpaqueRenderBoundsContract.Source(bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
 
-    private static OpaqueRenderDescription DescribeCombine(Rect bounds)
-        => OpaqueRenderDescription.Create(
+    private static OpaqueRenderDescription DescribeCombine(Rect bounds) =>
+        OpaqueRenderDescription.Create(
             bounds,
             Draw,
             OpaqueRenderBoundsContract.FullInputs(_ => bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
 
     // Colors.White computes its value in a getter, which a recording callback cannot be shown answers
     // the same way twice; a snapshot of it can be.

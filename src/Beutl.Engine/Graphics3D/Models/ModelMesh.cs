@@ -15,8 +15,10 @@ public sealed partial class ModelMesh : Mesh
 {
     internal Guid SourceChildId { get; set; }
     internal int SourceMeshIndex { get; set; } = -1;
+
     // The mesh by the names of its nodes, which stay when a file lists its meshes in another order.
     internal string? SourceNode { get; set; }
+
     // The vertices are in the space of the object. Otherwise the transforms of the file are baked into them, as in
     // projects saved before the nodes were imported.
     internal bool IsLocal { get; set; }
@@ -50,10 +52,12 @@ public sealed partial class ModelMesh : Mesh
     }
 
     [Display(Name = nameof(GraphicsStrings.ModelMesh_Vertices), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<ImmutableArray<Vertex3D>> Vertices { get; } = Property.CreateExpression<ImmutableArray<Vertex3D>>([]);
+    public IExpressionProperty<ImmutableArray<Vertex3D>> Vertices { get; } =
+        Property.CreateExpression<ImmutableArray<Vertex3D>>([]);
 
     [Display(Name = nameof(GraphicsStrings.ModelMesh_Indices), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<ImmutableArray<uint>> Indices { get; } = Property.CreateExpression<ImmutableArray<uint>>([]);
+    public IExpressionProperty<ImmutableArray<uint>> Indices { get; } =
+        Property.CreateExpression<ImmutableArray<uint>>([]);
 
     public partial class Resource
     {

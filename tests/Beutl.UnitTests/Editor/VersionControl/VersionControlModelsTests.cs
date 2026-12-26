@@ -11,10 +11,7 @@ public class VersionControlModelsTests
     public void WorkspaceStatus_is_clean_only_without_changes()
     {
         var clean = new WorkspaceStatus("main", 0, 0, [], HasConflicts: false);
-        var dirty = clean with
-        {
-            Changes = [new FileChange("project.bep", FileChangeStatus.Modified)],
-        };
+        var dirty = clean with { Changes = [new FileChange("project.bep", FileChangeStatus.Modified)] };
 
         Assert.Multiple(() =>
         {
@@ -35,18 +32,14 @@ public class VersionControlModelsTests
         {
             Assert.That(repository.IsNestedInForeignRepo, Is.True);
             Assert.That(repository.Pathspec, Is.EqualTo("projects/movie"));
-            Assert.That(
-                () => new RepositoryInfo(root, Path.GetTempPath()),
-                Throws.ArgumentException);
+            Assert.That(() => new RepositoryInfo(root, Path.GetTempPath()), Throws.ArgumentException);
         });
     }
 
     [Test]
     public void RepositoryInfo_identity_follows_the_on_disk_directory_not_the_spelling()
     {
-        string temporaryRoot = Path.Combine(
-            Path.GetTempPath(),
-            $"beutl-repository-identity-{Guid.NewGuid():N}");
+        string temporaryRoot = Path.Combine(Path.GetTempPath(), $"beutl-repository-identity-{Guid.NewGuid():N}");
         string repositoryRoot = Path.Combine(temporaryRoot, "Repo");
         Directory.CreateDirectory(repositoryRoot);
         try
@@ -58,8 +51,7 @@ public class VersionControlModelsTests
             {
                 // A case-sensitive volume: the alias is a different directory, so it is not
                 // contained in the repository root and must be rejected rather than merged.
-                Assert.Throws<ArgumentException>(
-                    () => new RepositoryInfo(repositoryRoot, alias));
+                Assert.Throws<ArgumentException>(() => new RepositoryInfo(repositoryRoot, alias));
                 return;
             }
 
@@ -82,9 +74,7 @@ public class VersionControlModelsTests
     [Test]
     public void RepositoryInfo_identity_resolves_symbolic_link_aliases()
     {
-        string temporaryRoot = Path.Combine(
-            Path.GetTempPath(),
-            $"beutl-repository-symlink-{Guid.NewGuid():N}");
+        string temporaryRoot = Path.Combine(Path.GetTempPath(), $"beutl-repository-symlink-{Guid.NewGuid():N}");
         string realRoot = Path.Combine(temporaryRoot, "real");
         string linkRoot = Path.Combine(temporaryRoot, "link");
         Directory.CreateDirectory(realRoot);
@@ -92,9 +82,7 @@ public class VersionControlModelsTests
         {
             SymbolicLinks.CreateOrIgnore(linkRoot, realRoot, directory: true);
 
-            Assert.That(
-                new RepositoryInfo(linkRoot, linkRoot),
-                Is.EqualTo(new RepositoryInfo(realRoot, realRoot)));
+            Assert.That(new RepositoryInfo(linkRoot, linkRoot), Is.EqualTo(new RepositoryInfo(realRoot, realRoot)));
         }
         finally
         {
@@ -105,9 +93,7 @@ public class VersionControlModelsTests
     [Test]
     public void RepositoryInfo_accepts_a_contained_project_that_differs_only_in_path_casing()
     {
-        string temporaryRoot = Path.Combine(
-            Path.GetTempPath(),
-            $"beutl-repository-casing-{Guid.NewGuid():N}");
+        string temporaryRoot = Path.Combine(Path.GetTempPath(), $"beutl-repository-casing-{Guid.NewGuid():N}");
         string repositoryRoot = Path.Combine(temporaryRoot, "Repo");
         string projectRoot = Path.Combine(repositoryRoot, "project");
         Directory.CreateDirectory(projectRoot);
@@ -119,9 +105,7 @@ public class VersionControlModelsTests
                 Assert.Ignore("The temporary volume is case-sensitive.");
             }
 
-            var repository = new RepositoryInfo(
-                repositoryRoot,
-                Path.Combine(aliasRepositoryRoot, "project"));
+            var repository = new RepositoryInfo(repositoryRoot, Path.Combine(aliasRepositoryRoot, "project"));
 
             Assert.Multiple(() =>
             {
@@ -138,9 +122,7 @@ public class VersionControlModelsTests
     [Test]
     public void RepositoryInfo_accepts_a_contained_project_that_differs_only_in_unicode_normalization()
     {
-        string temporaryRoot = Path.Combine(
-            Path.GetTempPath(),
-            $"beutl-repository-normalization-{Guid.NewGuid():N}");
+        string temporaryRoot = Path.Combine(Path.GetTempPath(), $"beutl-repository-normalization-{Guid.NewGuid():N}");
         string repositoryRoot = Path.Combine(temporaryRoot, "caf\u00e9");
         string projectRoot = Path.Combine(repositoryRoot, "project");
         Directory.CreateDirectory(projectRoot);
@@ -152,9 +134,7 @@ public class VersionControlModelsTests
                 Assert.Ignore("The temporary volume is Unicode-normalization-sensitive.");
             }
 
-            var repository = new RepositoryInfo(
-                repositoryRoot,
-                Path.Combine(aliasRepositoryRoot, "project"));
+            var repository = new RepositoryInfo(repositoryRoot, Path.Combine(aliasRepositoryRoot, "project"));
 
             Assert.Multiple(() =>
             {
@@ -171,8 +151,7 @@ public class VersionControlModelsTests
     [TestCase("fatal: Unable to create '.git/index.lock': File exists.")]
     [TestCase("fatal: Unable to acquire '/repo/.git/HEAD.lock': File exists.")]
     [TestCase("fatal: Unable to acquire '/repo/.git/config.lock': File exists.")]
-    public void GitOperationException_preserves_safe_stderr_and_detects_lock_failure(
-        string stderr)
+    public void GitOperationException_preserves_safe_stderr_and_detects_lock_failure(string stderr)
     {
         var exception = new GitOperationException(128, stderr);
 
@@ -190,15 +169,14 @@ public class VersionControlModelsTests
         const string secret = "super-secret-token";
         var exception = new GitOperationException(
             128,
-            $"fatal: Authentication failed for 'https://user:{secret}@example.invalid/repo.git/'");
+            $"fatal: Authentication failed for 'https://user:{secret}@example.invalid/repo.git/'"
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(exception.Stderr, Does.Not.Contain(secret));
             Assert.That(exception.Message, Does.Not.Contain(secret));
-            Assert.That(
-                exception.Stderr,
-                Does.Contain("https://***@example.invalid/repo.git/"));
+            Assert.That(exception.Stderr, Does.Contain("https://***@example.invalid/repo.git/"));
         });
     }
 }

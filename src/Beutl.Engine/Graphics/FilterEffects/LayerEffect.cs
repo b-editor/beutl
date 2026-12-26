@@ -11,7 +11,8 @@ public partial class LayerEffect : FilterEffect
     {
         Rect bounds = context.Targets.CalculateBounds();
         EffectTarget output = context.CreateTarget(bounds);
-        if (output.IsEmpty) return output;
+        if (output.IsEmpty)
+            return output;
         output.TextPart = TextPartTag.GetCommon(context.Targets, static target => target.TextPart);
 
         try
@@ -36,7 +37,8 @@ public partial class LayerEffect : FilterEffect
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
-            context.CustomEffect(Unit.Default,
+            context.CustomEffect(
+                Unit.Default,
                 (_, ctx) =>
                 {
                     EffectTarget newTarget = CreateComposite(ctx);
@@ -52,7 +54,8 @@ public partial class LayerEffect : FilterEffect
                 // Flattening the targets into their own union never leaves the incoming extent.
                 static (_, bounds) => bounds,
                 // Flattening moves nothing, so the content stays where it is drawn without the effect.
-                CustomFilterEffectOptions.KeepsPlacement);
+                CustomFilterEffectOptions.KeepsPlacement
+            );
         }
     }
 }

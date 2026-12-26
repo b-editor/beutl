@@ -32,6 +32,7 @@ internal sealed class HdrOverlay : IDisposable
     private readonly Visual _root;
     private readonly HdrBitmapView _target;
     private readonly HashSet<Visual> _tracked = [];
+
     // Above the root: its ancestors up to the window's root, and the visuals they draw after the root's branch.
     private List<Visual> _ancestors = [];
     private List<Visual> _later = [];
@@ -86,7 +87,11 @@ internal sealed class HdrOverlay : IDisposable
         try
         {
             Visual child = _anchor;
-            for (Visual? parent = child.GetVisualParent(); parent != null; child = parent, parent = parent.GetVisualParent())
+            for (
+                Visual? parent = child.GetVisualParent();
+                parent != null;
+                child = parent, parent = parent.GetVisualParent()
+            )
             {
                 if (parent.TransformToVisual(_target) is { } parentToTarget)
                 {
@@ -106,8 +111,11 @@ internal sealed class HdrOverlay : IDisposable
             // cost several times the rest of it.
             foreach (Visual later in _later)
             {
-                if (later.IsVisible && _tracked.Contains(later)
-                    && later.GetVisualParent()?.TransformToVisual(_target) is { } parentToTarget)
+                if (
+                    later.IsVisible
+                    && _tracked.Contains(later)
+                    && later.GetVisualParent()?.TransformToVisual(_target) is { } parentToTarget
+                )
                 {
                     DrawCopy(canvas, later, parentToTarget, region, scaling);
                 }
@@ -175,8 +183,10 @@ internal sealed class HdrOverlay : IDisposable
         var clip = new Rect(new Point(Math.Min(covered.X, 0), Math.Min(covered.Y, 0)), covered.BottomRight);
         using var recorder = new SKPictureRecorder();
         SKCanvas copy = recorder.BeginRecording(SKRect.Create((float)clip.Width, (float)clip.Height));
-        DrawingContextHelper.RenderAsync(copy, visual, clip, new Vector(96 * scaling, 96 * scaling))
-            .GetAwaiter().GetResult();
+        DrawingContextHelper
+            .RenderAsync(copy, visual, clip, new Vector(96 * scaling, 96 * scaling))
+            .GetAwaiter()
+            .GetResult();
         using SKPicture picture = recorder.EndRecording();
 
         SKMatrix placement = (Matrix.CreateTranslation(clip.Position) * slot).ToSKMatrix();
@@ -233,7 +243,8 @@ internal sealed class HdrOverlay : IDisposable
             QueueFollowAboveRoot();
     }
 
-    private void OnAncestorChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e) => QueueFollowAboveRoot();
+    private void OnAncestorChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        QueueFollowAboveRoot();
 
     // Follows the root's ancestors again once layout settles, so any number of changes take one pass, and invalidates
     // the copy: what lies above the root may have come, gone or moved over the frame.
@@ -243,15 +254,18 @@ internal sealed class HdrOverlay : IDisposable
             return;
 
         _aboveRootQueued = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _aboveRootQueued = false;
-            if (_disposed)
-                return;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _aboveRootQueued = false;
+                if (_disposed)
+                    return;
 
-            FollowAboveRoot(_root.IsAttachedToVisualTree());
-            Invalidate();
-        }, DispatcherPriority.Loaded);
+                FollowAboveRoot(_root.IsAttachedToVisualTree());
+                Invalidate();
+            },
+            DispatcherPriority.Loaded
+        );
     }
 
     // Above the root, the copy follows where the root's ancestors and the visuals they draw after its branch lie, and
@@ -263,7 +277,11 @@ internal sealed class HdrOverlay : IDisposable
         if (attached)
         {
             Visual child = _root;
-            for (Visual? parent = child.GetVisualParent(); parent != null; child = parent, parent = parent.GetVisualParent())
+            for (
+                Visual? parent = child.GetVisualParent();
+                parent != null;
+                child = parent, parent = parent.GetVisualParent()
+            )
             {
                 ancestors.Add(parent);
                 later.AddRange(ChildrenAfter(parent, child));
@@ -322,7 +340,8 @@ internal sealed class HdrOverlay : IDisposable
     // Whether a visual's bounds meet the rectangle, in the view's coordinates.
     private bool Meets(Visual visual, Rect rect)
     {
-        return rect.Width > 0 && rect.Height > 0
+        return rect.Width > 0
+            && rect.Height > 0
             && visual.TransformToVisual(_target) is { } toTarget
             && new Rect(visual.Bounds.Size).TransformToAABB(toTarget).Intersects(rect);
     }
@@ -330,10 +349,14 @@ internal sealed class HdrOverlay : IDisposable
     // Whether a property changes where a visual draws, or whether it does at all, rather than what it draws.
     private static bool IsPlacement(AvaloniaProperty? property)
     {
-        return property == Visual.BoundsProperty || property == Visual.IsVisibleProperty
-            || property == Visual.RenderTransformProperty || property == Visual.RenderTransformOriginProperty
-            || property == Visual.OpacityProperty || property == Visual.ClipToBoundsProperty
-            || property == Visual.ClipProperty || property == Visual.ZIndexProperty;
+        return property == Visual.BoundsProperty
+            || property == Visual.IsVisibleProperty
+            || property == Visual.RenderTransformProperty
+            || property == Visual.RenderTransformOriginProperty
+            || property == Visual.OpacityProperty
+            || property == Visual.ClipToBoundsProperty
+            || property == Visual.ClipProperty
+            || property == Visual.ZIndexProperty;
     }
 
     private void OnChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -393,7 +416,8 @@ internal sealed class HdrOverlay : IDisposable
             return IsInDrawnLayer(visual, region);
 
         // A visual that moved out of the frame leaves its old place to draw again.
-        return property == Visual.BoundsProperty && e!.OldValue is Rect old
+        return property == Visual.BoundsProperty
+            && e!.OldValue is Rect old
             && visual.GetVisualParent()?.TransformToVisual(_target) is { } parentToTarget
             && old.TransformToAABB(parentToTarget).Intersects(region)
             && IsInDrawnLayer(visual, region);

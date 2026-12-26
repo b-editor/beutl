@@ -35,7 +35,10 @@ public sealed class PackageNameDisplayTests
         _queue = new AppRootFileBackup("packageChanges.json");
         // Nothing is looked up outside this home.
         Directory.CreateDirectory(Helper.LocalSourcePath);
-        File.WriteAllText(_nugetConfig.Path, $"<configuration><packageSources><clear /><add key=\"Local\" value=\"{Helper.LocalSourcePath}\" /></packageSources></configuration>");
+        File.WriteAllText(
+            _nugetConfig.Path,
+            $"<configuration><packageSources><clear /><add key=\"Local\" value=\"{Helper.LocalSourcePath}\" /></packageSources></configuration>"
+        );
         _oldId = new PackageIdentity($"NameDisplay.{Guid.NewGuid():N}", NuGetVersion.Parse("1.0.0"));
         _newId = new PackageIdentity(_oldId.Id, NuGetVersion.Parse("2.0.0"));
         _cleanup.Add(Helper.PackagePathResolver.GetInstallPath(_newId));
@@ -65,21 +68,46 @@ public sealed class PackageNameDisplayTests
 
         await operation.InstallOrQueueAsync(releaseWithoutFile, _newId, NullLogger.Instance, CancellationToken.None);
         await operation.UpdateOrQueueAsync(
-            _newId.Id, _newId, _ => throw new HttpRequestException("The download failed."), NullLogger.Instance, CancellationToken.None);
+            _newId.Id,
+            _newId,
+            _ => throw new HttpRequestException("The download failed."),
+            NullLogger.Instance,
+            CancellationToken.None
+        );
         operation.Cancel(_newId.Id);
         await operation.InstallOrQueueAsync(release, _newId, NullLogger.Instance, CancellationToken.None);
-        await operation.UpdateOrQueueAsync(_newId.Id, _newId, _ => Task.CompletedTask, NullLogger.Instance, CancellationToken.None);
+        await operation.UpdateOrQueueAsync(
+            _newId.Id,
+            _newId,
+            _ => Task.CompletedTask,
+            NullLogger.Instance,
+            CancellationToken.None
+        );
         await operation.UninstallOrQueueAsync(
-            _newId.Id, new ReactivePropertySlim<bool>(), new ReactivePropertySlim<string?>(), null, NullLogger.Instance, CancellationToken.None);
+            _newId.Id,
+            new ReactivePropertySlim<bool>(),
+            new ReactivePropertySlim<string?>(),
+            null,
+            NullLogger.Instance,
+            CancellationToken.None
+        );
 
-        Assert.That(notifications.All.Select(notification => notification.Message), Is.EqualTo(new[]
-        {
-            string.Format(ExtensionsStrings.PackageInstaller_ScheduledInstallation, TestStore.PackageDisplayName),
-            string.Format(ExtensionsStrings.PackageInstaller_ScheduledUpdate, TestStore.PackageDisplayName),
-            string.Format(ExtensionsStrings.PackageInstaller_Installed, TestStore.PackageDisplayName),
-            string.Format(ExtensionsStrings.PackageInstaller_Updated, TestStore.PackageDisplayName),
-            string.Format(ExtensionsStrings.PackageInstaller_Uninstalled, TestStore.PackageDisplayName),
-        }));
+        Assert.That(
+            notifications.All.Select(notification => notification.Message),
+            Is.EqualTo(
+                new[]
+                {
+                    string.Format(
+                        ExtensionsStrings.PackageInstaller_ScheduledInstallation,
+                        TestStore.PackageDisplayName
+                    ),
+                    string.Format(ExtensionsStrings.PackageInstaller_ScheduledUpdate, TestStore.PackageDisplayName),
+                    string.Format(ExtensionsStrings.PackageInstaller_Installed, TestStore.PackageDisplayName),
+                    string.Format(ExtensionsStrings.PackageInstaller_Updated, TestStore.PackageDisplayName),
+                    string.Format(ExtensionsStrings.PackageInstaller_Uninstalled, TestStore.PackageDisplayName),
+                }
+            )
+        );
     }
 
     [AvaloniaTest]
@@ -88,7 +116,8 @@ public sealed class PackageNameDisplayTests
         await TestReset.ResetShellAsync();
         using var store = new StoreHandler(
             TestStore.CreatePackageResponse(_newId.Id),
-            TestStore.CreateReleaseResponse("2.0.0", targetVersion: $"({BeutlApplication.Version},)"));
+            TestStore.CreateReleaseResponse("2.0.0", targetVersion: $"({BeutlApplication.Version},)")
+        );
         using var http = new HttpClient(store, disposeHandler: false);
         await using BeutlApiApplication app = CreateApp(http, store);
         Package package = await app.GetResource<DiscoverService>().GetPackage(_newId.Id, CancellationToken.None);
@@ -102,7 +131,10 @@ public sealed class PackageNameDisplayTests
         Assert.Multiple(() =>
         {
             Assert.That(notice.Title, Is.EqualTo(TestStore.PackageDisplayName));
-            Assert.That(notice.Message, Is.EqualTo(ExtensionsStrings.This_extension_does_not_support_your_Beutl_version));
+            Assert.That(
+                notice.Message,
+                Is.EqualTo(ExtensionsStrings.This_extension_does_not_support_your_Beutl_version)
+            );
         });
     }
 
@@ -112,10 +144,17 @@ public sealed class PackageNameDisplayTests
     {
         await TestReset.ResetShellAsync();
         using var http = new HttpClient();
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         MainViewModel main = TestShell.MainViewModel;
         PackageIdentity source = TestPackages.CreateNupkg("NameDisplay", "1.0.0", _cleanup);
-        LocalPackage listed = app.GetResource<PackageManager>().GetLocalSourcePackages().Single(package => package.Name == source.Id);
+        LocalPackage listed = app.GetResource<PackageManager>()
+            .GetLocalSourcePackages()
+            .Single(package => package.Name == source.Id);
         using var listedRow = new LocalUserPackageViewModel(listed, app, main.EditorService, main.ProjectService);
         LocalPackage installed = TestPackages.CreateExtracted(_oldId, data: false, cleanup: _cleanup, title: Title);
         app.GetResource<InstalledPackageRepository>().UpgradePackagesAndDeferNotifications(_oldId)();
@@ -126,11 +165,16 @@ public sealed class PackageNameDisplayTests
         await listedRow.Install.ExecuteAsync();
         await installedRow.Uninstall.ExecuteAsync();
 
-        Assert.That(notifications.All.Select(notification => notification.Message), Is.EqualTo(new[]
-        {
-            string.Format(ExtensionsStrings.PackageInstaller_ScheduledInstallation, "Local package test"),
-            string.Format(ExtensionsStrings.PackageInstaller_Uninstalled, Title),
-        }));
+        Assert.That(
+            notifications.All.Select(notification => notification.Message),
+            Is.EqualTo(
+                new[]
+                {
+                    string.Format(ExtensionsStrings.PackageInstaller_ScheduledInstallation, "Local package test"),
+                    string.Format(ExtensionsStrings.PackageInstaller_Uninstalled, Title),
+                }
+            )
+        );
     }
 
     // It is needed for the command line tool, and the store has no page that tells it.
@@ -140,18 +184,32 @@ public sealed class PackageNameDisplayTests
         await TestReset.ResetShellAsync();
         await using var clients = new StoreClients();
         MainViewModel main = TestShell.MainViewModel;
-        var package = new LocalPackage { Name = _oldId.Id, DisplayName = Title, Version = "1.0.0" };
+        var package = new LocalPackage
+        {
+            Name = _oldId.Id,
+            DisplayName = Title,
+            Version = "1.0.0",
+        };
         using var row = new LocalUserPackageViewModel(package, clients.App, main.EditorService, main.ProjectService);
 
         string[] lines = ((string)LibraryPage.CreateLocalPackageDialog(row).Content!).Split('\n');
 
         Assert.Multiple(() =>
         {
-            Assert.That(lines[0], Is.EqualTo(string.Format(ExtensionsStrings.Could_not_find_a_package_from_remote, Title)));
+            Assert.That(
+                lines[0],
+                Is.EqualTo(string.Format(ExtensionsStrings.Could_not_find_a_package_from_remote, Title))
+            );
             Assert.That(lines.Where(line => line.Contains(_oldId.Id)), Is.EqualTo(new[] { lines[^1] }));
         });
     }
 
-    private static BeutlApiApplication CreateApp(HttpClient http, HttpMessageHandler store)
-        => new(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, disposeHandler: false));
+    private static BeutlApiApplication CreateApp(HttpClient http, HttpMessageHandler store) =>
+        new(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig,
+            () => new HttpClient(store, disposeHandler: false)
+        );
 }

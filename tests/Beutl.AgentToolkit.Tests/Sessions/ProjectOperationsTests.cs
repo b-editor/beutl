@@ -14,7 +14,8 @@ public sealed class ProjectOperationsTests
     {
         _tempRoot = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
-            "project-operations-" + Guid.NewGuid().ToString("N"));
+            "project-operations-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(_tempRoot);
     }
 
@@ -30,20 +31,27 @@ public sealed class ProjectOperationsTests
     [Test]
     public void AddScene_WithNameColliding_DerivesDistinctSidecarDirectory()
     {
-        Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(
-            Path.Combine(_tempRoot, "proj.bep"),
-            Width: 1920,
-            Height: 1080,
-            FrameRate: new Rational(30),
-            Duration: TimeSpan.FromSeconds(10)));
+        Project project = ProjectOperations.CreateProject(
+            new ProjectCreateOptions(
+                Path.Combine(_tempRoot, "proj.bep"),
+                Width: 1920,
+                Height: 1080,
+                FrameRate: new Rational(30),
+                Duration: TimeSpan.FromSeconds(10)
+            )
+        );
 
         // CreateProject seeds a scene named after the project ("proj") at proj/proj.scene.
-        Scene added = ProjectOperations.AddScene(project, new SceneCreateOptions(
-            Width: 1920,
-            Height: 1080,
-            Start: TimeSpan.Zero,
-            Duration: TimeSpan.FromSeconds(5),
-            Name: "proj"));
+        Scene added = ProjectOperations.AddScene(
+            project,
+            new SceneCreateOptions(
+                Width: 1920,
+                Height: 1080,
+                Start: TimeSpan.Zero,
+                Duration: TimeSpan.FromSeconds(5),
+                Name: "proj"
+            )
+        );
 
         Scene seeded = project.Items.OfType<Scene>().First();
         string seededDir = Path.GetDirectoryName(seeded.Uri!.LocalPath)!;
@@ -56,12 +64,15 @@ public sealed class ProjectOperationsTests
     [Test]
     public void Save_RehomesSceneSidecarOutsideProject_RegeneratesInsideProject()
     {
-        Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(
-            Path.Combine(_tempRoot, "proj.bep"),
-            Width: 1920,
-            Height: 1080,
-            FrameRate: new Rational(30),
-            Duration: TimeSpan.FromSeconds(10)));
+        Project project = ProjectOperations.CreateProject(
+            new ProjectCreateOptions(
+                Path.Combine(_tempRoot, "proj.bep"),
+                Width: 1920,
+                Height: 1080,
+                FrameRate: new Rational(30),
+                Duration: TimeSpan.FromSeconds(10)
+            )
+        );
 
         string projectDir = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         Scene scene = project.Items.OfType<Scene>().First();
@@ -76,7 +87,8 @@ public sealed class ProjectOperationsTests
         Assert.That(
             regeneratedDir.StartsWith(projectDir, PathBoundary.Comparison),
             Is.True,
-            $"Scene sidecar must be regenerated inside the project directory, got: {scene.Uri.LocalPath}");
+            $"Scene sidecar must be regenerated inside the project directory, got: {scene.Uri.LocalPath}"
+        );
         Assert.That(File.Exists(outside), Is.False, "The out-of-project sidecar must not be written.");
     }
 
@@ -88,8 +100,15 @@ public sealed class ProjectOperationsTests
     [TestCase(true, "dangling-link")]
     public void Save_RehomesHealthyElementWithoutOverwritingExistingEntry(bool normalizeFirst, string entryKind)
     {
-        Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(
-            Path.Combine(_tempRoot, "project", "proj.bep"), 1920, 1080, new Rational(30), TimeSpan.FromSeconds(10)));
+        Project project = ProjectOperations.CreateProject(
+            new ProjectCreateOptions(
+                Path.Combine(_tempRoot, "project", "proj.bep"),
+                1920,
+                1080,
+                new Rational(30),
+                TimeSpan.FromSeconds(10)
+            )
+        );
         Scene scene = project.Items.OfType<Scene>().Single();
         string sceneDirectory = Path.GetDirectoryName(scene.Uri!.LocalPath)!;
         Directory.CreateDirectory(sceneDirectory);
@@ -131,16 +150,20 @@ public sealed class ProjectOperationsTests
     [Test]
     public void Save_RehomesRecoveredElementOutsideProject_WithoutChangingItsRelativeName()
     {
-        Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(
-            Path.Combine(_tempRoot, "proj.bep"),
-            Width: 1920,
-            Height: 1080,
-            FrameRate: new Rational(30),
-            Duration: TimeSpan.FromSeconds(10)));
+        Project project = ProjectOperations.CreateProject(
+            new ProjectCreateOptions(
+                Path.Combine(_tempRoot, "proj.bep"),
+                Width: 1920,
+                Height: 1080,
+                FrameRate: new Rational(30),
+                Duration: TimeSpan.FromSeconds(10)
+            )
+        );
         Scene scene = project.Items.OfType<Scene>().Single();
         string outsideDirectory = Path.Combine(
             Path.GetDirectoryName(_tempRoot)!,
-            "project-operations-outside-" + Guid.NewGuid().ToString("N"));
+            "project-operations-outside-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(outsideDirectory);
         try
         {
@@ -164,8 +187,10 @@ public sealed class ProjectOperationsTests
                 Assert.That(Path.GetDirectoryName(recovered.Uri!.LocalPath), Is.EqualTo(sceneDirectory));
                 Assert.That(Path.GetFileName(recovered.Uri.LocalPath), Is.EqualTo("recovered.belm"));
                 Assert.That(File.ReadAllBytes(recovered.Uri.LocalPath), Is.EqualTo(retainedBytes));
-                Assert.That(CoreSerializer.RestoreFromUri<Project>(project.Uri!).Items.OfType<Scene>()
-                    .Single().Children, Has.Count.EqualTo(1));
+                Assert.That(
+                    CoreSerializer.RestoreFromUri<Project>(project.Uri!).Items.OfType<Scene>().Single().Children,
+                    Has.Count.EqualTo(1)
+                );
             });
         }
         finally
@@ -179,41 +204,56 @@ public sealed class ProjectOperationsTests
     [Test]
     public void Save_NullsDuplicateSidecarUris_RegeneratesDistinctPaths()
     {
-        Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(
-            Path.Combine(_tempRoot, "proj.bep"),
-            Width: 1920,
-            Height: 1080,
-            FrameRate: new Rational(30),
-            Duration: TimeSpan.FromSeconds(10)));
+        Project project = ProjectOperations.CreateProject(
+            new ProjectCreateOptions(
+                Path.Combine(_tempRoot, "proj.bep"),
+                Width: 1920,
+                Height: 1080,
+                FrameRate: new Rational(30),
+                Duration: TimeSpan.FromSeconds(10)
+            )
+        );
 
         Scene first = project.Items.OfType<Scene>().First();
-        Scene second = ProjectOperations.AddScene(project, new SceneCreateOptions(
-            Width: 1920,
-            Height: 1080,
-            Start: TimeSpan.Zero,
-            Duration: TimeSpan.FromSeconds(5),
-            Name: "other"));
+        Scene second = ProjectOperations.AddScene(
+            project,
+            new SceneCreateOptions(
+                Width: 1920,
+                Height: 1080,
+                Start: TimeSpan.Zero,
+                Duration: TimeSpan.FromSeconds(5),
+                Name: "other"
+            )
+        );
 
         second.Uri = first.Uri;
 
         ProjectOperations.Save(project);
 
-        Assert.That(second.Uri, Is.Not.EqualTo(first.Uri), "Duplicate sidecar Uri must be regenerated on a distinct path.");
+        Assert.That(
+            second.Uri,
+            Is.Not.EqualTo(first.Uri),
+            "Duplicate sidecar Uri must be regenerated on a distinct path."
+        );
         Assert.That(
             Path.GetDirectoryName(second.Uri!.LocalPath),
             Is.Not.EqualTo(Path.GetDirectoryName(first.Uri!.LocalPath)),
-            "Regenerated sidecar must live in its own directory.");
+            "Regenerated sidecar must live in its own directory."
+        );
     }
 
     [Test]
     public void Save_RehomesSceneSidecarThroughInProjectSymlink_RegeneratesInsideProject()
     {
-        Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(
-            Path.Combine(_tempRoot, "proj.bep"),
-            Width: 1920,
-            Height: 1080,
-            FrameRate: new Rational(30),
-            Duration: TimeSpan.FromSeconds(10)));
+        Project project = ProjectOperations.CreateProject(
+            new ProjectCreateOptions(
+                Path.Combine(_tempRoot, "proj.bep"),
+                Width: 1920,
+                Height: 1080,
+                FrameRate: new Rational(30),
+                Duration: TimeSpan.FromSeconds(10)
+            )
+        );
 
         string projectDir = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         string outsideDir = Path.Combine(Path.GetTempPath(), "po-escape-" + Guid.NewGuid().ToString("N"));
@@ -234,7 +274,8 @@ public sealed class ProjectOperationsTests
             Assert.That(
                 regenerated.StartsWith(projectDir, PathBoundary.Comparison),
                 Is.True,
-                $"Scene sidecar must be regenerated inside the project directory, got: {regenerated}");
+                $"Scene sidecar must be regenerated inside the project directory, got: {regenerated}"
+            );
             Assert.That(Directory.EnumerateFileSystemEntries(outsideDir), Is.Empty);
         }
         finally
@@ -264,12 +305,15 @@ public sealed class ProjectOperationsTests
     [Test]
     public void NormalizeSidecarUrisWithinProject_RehomesOutOfProjectUris_WithoutTouchingTheFilesystem()
     {
-        Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(
-            Path.Combine(_tempRoot, "proj.bep"),
-            Width: 1920,
-            Height: 1080,
-            FrameRate: new Rational(30),
-            Duration: TimeSpan.FromSeconds(10)));
+        Project project = ProjectOperations.CreateProject(
+            new ProjectCreateOptions(
+                Path.Combine(_tempRoot, "proj.bep"),
+                Width: 1920,
+                Height: 1080,
+                FrameRate: new Rational(30),
+                Duration: TimeSpan.FromSeconds(10)
+            )
+        );
 
         string projectDir = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         Scene scene = project.Items.OfType<Scene>().First();
@@ -281,7 +325,7 @@ public sealed class ProjectOperationsTests
         var element = new Element
         {
             Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(outsideDir, "escape.belm"))
+            Uri = new Uri(Path.Combine(outsideDir, "escape.belm")),
         };
         scene.Children.Add(element);
 
@@ -293,12 +337,14 @@ public sealed class ProjectOperationsTests
             Assert.That(
                 Path.GetFullPath(scene.Uri!.LocalPath).StartsWith(projectDir, PathBoundary.Comparison),
                 Is.True,
-                $"Scene sidecar must be rehomed inside the project, got: {scene.Uri.LocalPath}");
+                $"Scene sidecar must be rehomed inside the project, got: {scene.Uri.LocalPath}"
+            );
             Assert.That(element.Uri, Is.Not.Null);
             Assert.That(
                 Path.GetFullPath(element.Uri!.LocalPath).StartsWith(projectDir, PathBoundary.Comparison),
                 Is.True,
-                $"Element sidecar must be inside the project, got: {element.Uri!.LocalPath}");
+                $"Element sidecar must be inside the project, got: {element.Uri!.LocalPath}"
+            );
             Assert.That(Directory.Exists(outsideDir), Is.False, "No out-of-project directory may be created.");
             Assert.That(Directory.Exists(rehomedSceneDir), Is.False, "URI normalization must not create directories.");
         });

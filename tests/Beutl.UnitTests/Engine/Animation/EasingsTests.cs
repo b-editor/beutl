@@ -30,11 +30,14 @@ public class EasingsTests
 
     private static readonly Easing[] s_easings =
     [
-        .. typeof(Easing).Assembly.GetTypes()
-            .Where(static type => type.IsPublic
+        .. typeof(Easing)
+            .Assembly.GetTypes()
+            .Where(static type =>
+                type.IsPublic
                 && !type.IsAbstract
                 && typeof(Easing).IsAssignableFrom(type)
-                && type.GetConstructor(Type.EmptyTypes) is not null)
+                && type.GetConstructor(Type.EmptyTypes) is not null
+            )
             .Select(static type => (Easing)Activator.CreateInstance(type)!),
     ];
 
@@ -90,8 +93,7 @@ public class EasingsTests
 
     public sealed class DerivedSplineEasing() : SplineEasing(0.25f, 0.1f, 0.25f, 1f);
 
-    public sealed class StatefulSplineEasing(float x1, float y1, float x2, float y2)
-        : SplineEasing(x1, y1, x2, y2);
+    public sealed class StatefulSplineEasing(float x1, float y1, float x2, float y2) : SplineEasing(x1, y1, x2, y2);
 
     [Test]
     public void SplineEasing_Copy_CreatesIndependentInstanceOfSubclass()

@@ -26,13 +26,15 @@ internal static class AppIconAssets
     private static WindowIcon? s_darkWindowIcon;
     private static WindowIcon? s_lightWindowIcon;
 
-    public static Bitmap GetImage(AppIconVariant icon) => icon == AppIconVariant.Light
-        ? s_lightImage ??= Load(LightTile)
-        : s_darkImage ??= Load(new Uri("avares://Beutl.Controls/Assets/logo.png"));
+    public static Bitmap GetImage(AppIconVariant icon) =>
+        icon == AppIconVariant.Light
+            ? s_lightImage ??= Load(LightTile)
+            : s_darkImage ??= Load(new Uri("avares://Beutl.Controls/Assets/logo.png"));
 
-    public static WindowIcon GetWindowIcon(AppIconVariant icon) => icon == AppIconVariant.Light
-        ? s_lightWindowIcon ??= new WindowIcon(GetImage(icon))
-        : s_darkWindowIcon ??= new WindowIcon(GetImage(icon));
+    public static WindowIcon GetWindowIcon(AppIconVariant icon) =>
+        icon == AppIconVariant.Light
+            ? s_lightWindowIcon ??= new WindowIcon(GetImage(icon))
+            : s_darkWindowIcon ??= new WindowIcon(GetImage(icon));
 
     // Puts the icon where the windows and the images look it up. An icon already there is left alone, so nothing
     // re-renders for it.

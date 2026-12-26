@@ -14,15 +14,16 @@ public class CustomTargetClampConsistencyTests
     // Below every device the suite runs on, so the clamp fires and the buffer stays allocatable everywhere.
     private const int TestBufferDimension = 8192;
 
-    private static CustomFilterEffectContext Context(float workingScale)
-        => new(
+    private static CustomFilterEffectContext Context(float workingScale) =>
+        new(
             new EffectTargets(),
             new FilterEffectExecutionSettings(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary)
             {
                 OutputScale = 1f,
                 WorkingScale = workingScale,
                 Budget = BufferDimensionBudget.Named(TestBufferDimension),
-            });
+            }
+        );
 
     [Test]
     public void CreateTarget_WithinBudget_KeepsWorkingScale_AndOpenMatches()
@@ -34,12 +35,18 @@ public class CustomTargetClampConsistencyTests
             using EffectTarget target = context.CreateTarget(new Rect(0, 0, 100, 80));
 
             Assert.That(target.Placement.Scale.IsUnbounded, Is.False);
-            Assert.That(target.Placement.Scale.Value, Is.EqualTo(2f).Within(1e-4),
-                "an in-budget buffer must keep the context working scale");
+            Assert.That(
+                target.Placement.Scale.Value,
+                Is.EqualTo(2f).Within(1e-4),
+                "an in-budget buffer must keep the context working scale"
+            );
 
             using ImmediateCanvas canvas = context.Open(target);
-            Assert.That(canvas.SurfaceDensity, Is.EqualTo(target.Placement.Scale.Value).Within(1e-4),
-                "Open must tag the canvas with the target's actual density");
+            Assert.That(
+                canvas.SurfaceDensity,
+                Is.EqualTo(target.Placement.Scale.Value).Within(1e-4),
+                "Open must tag the canvas with the target's actual density"
+            );
         });
     }
 
@@ -58,8 +65,7 @@ public class CustomTargetClampConsistencyTests
             {
                 Assert.That(target.RenderTarget!.Width, Is.EqualTo(182));
                 Assert.That(target.RenderTarget.Height, Is.EqualTo(102));
-                Assert.That(target.Placement.RasterBounds,
-                    Is.EqualTo(new Rect(bounds.Position, new Size(182, 102))));
+                Assert.That(target.Placement.RasterBounds, Is.EqualTo(new Rect(bounds.Position, new Size(182, 102))));
                 Assert.That(canvas.LogicalSize, Is.EqualTo(bounds.Size));
                 Assert.That(canvas.Transform.Transform(default(Point)), Is.EqualTo(default(Point)));
             });
@@ -81,7 +87,8 @@ public class CustomTargetClampConsistencyTests
             Assert.That(
                 (double)(bounds.X + gridOffset.X) * 2,
                 Is.LessThan(-127d),
-                "The edge comes back short of the pixel.");
+                "The edge comes back short of the pixel."
+            );
             var context = new CustomFilterEffectContext(
                 new EffectTargets(),
                 new FilterEffectExecutionSettings(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary)
@@ -90,7 +97,8 @@ public class CustomTargetClampConsistencyTests
                     WorkingScale = 2f,
                     Budget = BufferDimensionBudget.Named(TestBufferDimension),
                     DeviceGridOffset = gridOffset,
-                });
+                }
+            );
             using EffectTarget target = context.CreateTarget(bounds);
 
             Assert.That(target.Placement.DeviceBounds, Is.EqualTo(deviceBounds));
@@ -140,14 +148,20 @@ public class CustomTargetClampConsistencyTests
             using EffectTarget target = context.CreateTarget(bounds);
 
             Assert.That(target.Placement.Scale.IsUnbounded, Is.False);
-            Assert.That(target.Placement.Scale.Value, Is.LessThan(2f),
-                "CreateTarget did not clamp the density for an over-budget buffer");
+            Assert.That(
+                target.Placement.Scale.Value,
+                Is.LessThan(2f),
+                "CreateTarget did not clamp the density for an over-budget buffer"
+            );
             float expectedFit = BufferDimensionBudget.Named(TestBufferDimension).ClampWorkingScale(bounds, 2f);
             Assert.That(target.Placement.Scale.Value, Is.EqualTo(expectedFit).Within(1e-4));
 
             using ImmediateCanvas canvas = context.Open(target);
-            Assert.That(canvas.SurfaceDensity, Is.EqualTo(target.Placement.Scale.Value).Within(1e-4),
-                "Open must tag the canvas with the clamped density, not context.WorkingScale (2.0)");
+            Assert.That(
+                canvas.SurfaceDensity,
+                Is.EqualTo(target.Placement.Scale.Value).Within(1e-4),
+                "Open must tag the canvas with the clamped density, not context.WorkingScale (2.0)"
+            );
             Assert.That(canvas.SurfaceDensity, Is.LessThan(2f));
         });
     }

@@ -32,8 +32,8 @@ public struct GizmoVertex
                 {
                     Binding = 0,
                     Stride = (uint)Marshal.SizeOf<GizmoVertex>(),
-                    InputRate = VertexInputRate.Vertex
-                }
+                    InputRate = VertexInputRate.Vertex,
+                },
             ],
             Attributes =
             [
@@ -42,16 +42,16 @@ public struct GizmoVertex
                     Binding = 0,
                     Location = 0,
                     Format = VertexFormat.Float3,
-                    Offset = 0
+                    Offset = 0,
                 },
                 new VertexAttributeDescription
                 {
                     Binding = 0,
                     Location = 1,
                     Format = VertexFormat.Float3,
-                    Offset = (uint)Marshal.OffsetOf<GizmoVertex>(nameof(Color))
-                }
-            ]
+                    Offset = (uint)Marshal.OffsetOf<GizmoVertex>(nameof(Color)),
+                },
+            ],
         };
     }
 }
@@ -290,7 +290,8 @@ internal static class GizmoMesh
         Vector3 a,
         Vector3 b,
         Vector3 c,
-        float brightness)
+        float brightness
+    )
     {
         uint baseIndex = (uint)vertices.Count;
         var color = new Vector3(brightness);
@@ -305,7 +306,13 @@ internal static class GizmoMesh
         indices.Add(baseIndex + 1);
     }
 
-    private static void CreateArrow(Vector3 origin, Vector3 direction, Vector3 color, List<GizmoVertex> vertices, List<uint> indices)
+    private static void CreateArrow(
+        Vector3 origin,
+        Vector3 direction,
+        Vector3 color,
+        List<GizmoVertex> vertices,
+        List<uint> indices
+    )
     {
         uint baseIndex = (uint)vertices.Count;
 
@@ -386,7 +393,8 @@ internal static class GizmoMesh
             float majorCos = MathF.Cos(majorAngle);
             float majorSin = MathF.Sin(majorAngle);
 
-            var ringCenter = tangent1 * majorCos * GizmoDimensions.RotateRingRadius
+            var ringCenter =
+                tangent1 * majorCos * GizmoDimensions.RotateRingRadius
                 + tangent2 * majorSin * GizmoDimensions.RotateRingRadius;
             var ringDir = Vector3.Normalize(ringCenter);
 
@@ -422,7 +430,12 @@ internal static class GizmoMesh
         }
     }
 
-    private static void CreateScaleAxis(Vector3 direction, Vector3 color, List<GizmoVertex> vertices, List<uint> indices)
+    private static void CreateScaleAxis(
+        Vector3 direction,
+        Vector3 color,
+        List<GizmoVertex> vertices,
+        List<uint> indices
+    )
     {
         uint baseIndex = (uint)vertices.Count;
 
@@ -482,7 +495,13 @@ internal static class GizmoMesh
         }
     }
 
-    private static void CreateCube(Vector3 center, float size, Vector3 color, List<GizmoVertex> vertices, List<uint> indices)
+    private static void CreateCube(
+        Vector3 center,
+        float size,
+        Vector3 color,
+        List<GizmoVertex> vertices,
+        List<uint> indices
+    )
     {
         uint baseIndex = (uint)vertices.Count;
         float half = size * 0.5f;
@@ -497,7 +516,7 @@ internal static class GizmoMesh
             center + new Vector3(half, -half, -half),
             center + new Vector3(-half, -half, -half),
             center + new Vector3(-half, half, -half),
-            center + new Vector3(half, half, -half)
+            center + new Vector3(half, half, -half),
         ];
 
         foreach (var v in cubeVerts)
@@ -527,7 +546,13 @@ internal static class GizmoMesh
     /// Creates a plane indicator quad for translation gizmo.
     /// The quad is positioned at (PlaneOffset, PlaneOffset) in the plane defined by axis1 and axis2.
     /// </summary>
-    private static void CreatePlaneQuad(Vector3 axis1, Vector3 axis2, Vector3 color, List<GizmoVertex> vertices, List<uint> indices)
+    private static void CreatePlaneQuad(
+        Vector3 axis1,
+        Vector3 axis2,
+        Vector3 color,
+        List<GizmoVertex> vertices,
+        List<uint> indices
+    )
     {
         uint baseIndex = (uint)vertices.Count;
 

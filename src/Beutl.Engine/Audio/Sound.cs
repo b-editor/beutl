@@ -36,7 +36,11 @@ public abstract partial class Sound : EngineObject
     public override CompositionTarget GetCompositionTarget() => CompositionTarget.Audio;
 
     // Groups and scenes feed the panner in the project layout.
-    public virtual AudioChannelLayout GetClipLayout(AudioChannelLayout projectLayout, MediaTime time, DecoderRegistry decoders) => projectLayout;
+    public virtual AudioChannelLayout GetClipLayout(
+        AudioChannelLayout projectLayout,
+        MediaTime time,
+        DecoderRegistry decoders
+    ) => projectLayout;
 
     /// <summary>Whether <see cref="GetClipLayout"/> can answer differently at another time.</summary>
     public virtual bool HasTimeDependentClipLayout => false;
@@ -77,15 +81,18 @@ public abstract partial class Sound : EngineObject
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(100f);
 
-    [Display(Name = nameof(AudioStrings.AudioEffect), ResourceType = typeof(AudioStrings),
-        GroupName = nameof(AudioStrings.AudioEffect))]
+    [Display(
+        Name = nameof(AudioStrings.AudioEffect),
+        ResourceType = typeof(AudioStrings),
+        GroupName = nameof(AudioStrings.AudioEffect)
+    )]
     public IExpressionProperty<AudioEffect?> Effect { get; } = Property.CreateExpression<AudioEffect?>();
 
-    public virtual void Compose(AudioContext context, Resource resource)
-        => ComposeCore(context, resource, previewOffset: null);
+    public virtual void Compose(AudioContext context, Resource resource) =>
+        ComposeCore(context, resource, previewOffset: null);
 
-    internal AudioNode? ComposeForWaveformPreview(AudioContext context, Resource resource, MediaTime offsetDelta)
-        => ComposeCore(context, resource, offsetDelta);
+    internal AudioNode? ComposeForWaveformPreview(AudioContext context, Resource resource, MediaTime offsetDelta) =>
+        ComposeCore(context, resource, offsetDelta);
 
     private AudioNode? ComposeCore(AudioContext context, Resource resource, MediaTime? previewOffset)
     {
@@ -107,23 +114,34 @@ public abstract partial class Sound : EngineObject
         var sourceNode = context.CreateSourceNode(soundSource, resource.GetChannelMap());
         var clipLayout = sourceNode.ClipLayout;
 
-        var shiftNode = previewOffset is { } offsetDelta && offsetDelta != MediaTime.Zero
-            ? context.CreateShiftNode(OffsetPosition.Value + offsetDelta)
-            : context.CreateShiftNode(OffsetPosition);
+        var shiftNode =
+            previewOffset is { } offsetDelta && offsetDelta != MediaTime.Zero
+                ? context.CreateShiftNode(OffsetPosition.Value + offsetDelta)
+                : context.CreateShiftNode(OffsetPosition);
         context.Connect(sourceNode, shiftNode);
 
         var speedNode = context.CreateSpeedNode(Speed, clipLayout.ChannelCount);
         context.Connect(shiftNode, speedNode);
 
-        return ComposeOutputStages(context, speedNode, clipLayout, soundSource.SampleRate, includeClipNode: !previewOffset.HasValue);
+        return ComposeOutputStages(
+            context,
+            speedNode,
+            clipLayout,
+            soundSource.SampleRate,
+            includeClipNode: !previewOffset.HasValue
+        );
     }
 
     // What every kind of sound ends with, after input delivers its audio in inputLayout. Input at a source's own rate
     // keeps it through the effects, so that a ResamplingEffect can convert it the way it is asked to, and whatever is
     // left at the source's rate is converted after them.
     private protected AudioNode ComposeOutputStages(
-        AudioContext context, AudioNode input, AudioChannelLayout inputLayout, int? sourceSampleRate = null,
-        bool includeClipNode = true)
+        AudioContext context,
+        AudioNode input,
+        AudioChannelLayout inputLayout,
+        int? sourceSampleRate = null,
+        bool includeClipNode = true
+    )
     {
         context.ChainSampleRate = sourceSampleRate ?? context.SampleRate;
         var pannerNode = context.CreatePannerNode(Pan, SurroundPan, CenterLevel, LfeLevel, inputLayout);

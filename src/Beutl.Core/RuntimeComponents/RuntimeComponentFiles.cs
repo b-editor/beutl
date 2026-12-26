@@ -43,8 +43,8 @@ public static class RuntimeComponentFiles
         TryDelete(removed, s_logger);
     }
 
-    internal static string GetTemporaryPath(string parent, string prefix)
-        => Path.Combine(parent, prefix + Guid.NewGuid().ToString("N")[..8]);
+    internal static string GetTemporaryPath(string parent, string prefix) =>
+        Path.Combine(parent, prefix + Guid.NewGuid().ToString("N")[..8]);
 
     // Windows refuses to rename a folder while a file in it is open, as by a virus scanner that looks at what is new or by a program that is
     // ending, so that is tried again for a moment. A folder that a program runs from, or has loaded a library from, is renamed.
@@ -61,7 +61,10 @@ public static class RuntimeComponentFiles
             catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException)
             {
                 if (waited.Elapsed > s_inUseTimeout)
-                    throw new RuntimeComponentException($"{directory} is in use: {ex.Message}", ex) { Kind = RuntimeComponentFailureKind.InUse };
+                    throw new RuntimeComponentException($"{directory} is in use: {ex.Message}", ex)
+                    {
+                        Kind = RuntimeComponentFailureKind.InUse,
+                    };
             }
 
             await Task.Delay(100, cancellationToken).ConfigureAwait(false);
@@ -80,7 +83,14 @@ public static class RuntimeComponentFiles
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.None);
+                return new FileStream(
+                    path,
+                    FileMode.OpenOrCreate,
+                    FileAccess.ReadWrite,
+                    FileShare.None,
+                    1,
+                    FileOptions.None
+                );
             }
             catch (IOException) when (waited.Elapsed < s_lockTimeout)
             {
@@ -88,7 +98,10 @@ public static class RuntimeComponentFiles
             }
             catch (IOException ex)
             {
-                throw new RuntimeComponentException("Another installation did not finish in time.", ex) { Kind = RuntimeComponentFailureKind.InUse };
+                throw new RuntimeComponentException("Another installation did not finish in time.", ex)
+                {
+                    Kind = RuntimeComponentFailureKind.InUse,
+                };
             }
         }
     }
@@ -99,9 +112,16 @@ public static class RuntimeComponentFiles
         {
             string name = Path.GetFileName(directory);
             // What was removed is of no use to anybody. Windows keeps the library in it that was loaded then until the program ends.
-            if (name.StartsWith(RemovedPrefix, StringComparison.Ordinal)
-                || ((name.StartsWith(WorkPrefix, StringComparison.Ordinal) || name.StartsWith(OldPrefix, StringComparison.Ordinal))
-                    && Directory.GetLastWriteTimeUtc(directory) < DateTime.UtcNow - s_leftoverAge))
+            if (
+                name.StartsWith(RemovedPrefix, StringComparison.Ordinal)
+                || (
+                    (
+                        name.StartsWith(WorkPrefix, StringComparison.Ordinal)
+                        || name.StartsWith(OldPrefix, StringComparison.Ordinal)
+                    )
+                    && Directory.GetLastWriteTimeUtc(directory) < DateTime.UtcNow - s_leftoverAge
+                )
+            )
             {
                 TryDelete(directory, logger);
             }
@@ -126,7 +146,9 @@ public static class RuntimeComponentFiles
             if (Path.GetFileName(directory).StartsWith('.') || Path.GetFullPath(directory) == Path.GetFullPath(current))
                 continue;
             string marker = Path.Combine(directory, markerName);
-            DateTime used = File.Exists(marker) ? File.GetLastWriteTimeUtc(marker) : Directory.GetLastWriteTimeUtc(directory);
+            DateTime used = File.Exists(marker)
+                ? File.GetLastWriteTimeUtc(marker)
+                : Directory.GetLastWriteTimeUtc(directory);
             if (used < DateTime.UtcNow - s_unusedAge)
             {
                 logger.LogInformation("Deleting {Directory}, which nothing has used since {Used:d}", directory, used);
@@ -143,9 +165,7 @@ public static class RuntimeComponentFiles
             if (File.GetLastWriteTimeUtc(marker) < DateTime.UtcNow.AddDays(-1))
                 File.SetLastWriteTimeUtc(marker, DateTime.UtcNow);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     internal static void TryDelete(string directory, ILogger logger)

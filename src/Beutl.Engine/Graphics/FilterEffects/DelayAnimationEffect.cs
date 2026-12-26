@@ -18,16 +18,25 @@ public partial class DelayAnimationEffect : FilterEffect
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_Delay), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> Delay { get; } = Property.CreateAnimatable(0f);
 
-    [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_DelayMode), Description = nameof(GraphicsStrings.DelayAnimationEffect_DelayMode_Description),
-        ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<DelayAnimationMode> DelayMode { get; } = Property.CreateAnimatable(DelayAnimationMode.PerStep);
+    [Display(
+        Name = nameof(GraphicsStrings.DelayAnimationEffect_DelayMode),
+        Description = nameof(GraphicsStrings.DelayAnimationEffect_DelayMode_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
+    public IExpressionProperty<DelayAnimationMode> DelayMode { get; } =
+        Property.CreateAnimatable(DelayAnimationMode.PerStep);
 
     [Display(Name = nameof(GraphicsStrings.TextAnimationUnit), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<TextAnimationUnit> Unit { get; } = Property.CreateAnimatable(TextAnimationUnit.Characters);
+    public IExpressionProperty<TextAnimationUnit> Unit { get; } =
+        Property.CreateAnimatable(TextAnimationUnit.Characters);
 
-    [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_Order), Description = nameof(GraphicsStrings.DelayAnimationEffect_Order_Description),
-        ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<DelayAnimationOrder> Order { get; } = Property.CreateAnimatable(DelayAnimationOrder.Forward);
+    [Display(
+        Name = nameof(GraphicsStrings.DelayAnimationEffect_Order),
+        Description = nameof(GraphicsStrings.DelayAnimationEffect_Order_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
+    public IExpressionProperty<DelayAnimationOrder> Order { get; } =
+        Property.CreateAnimatable(DelayAnimationOrder.Forward);
 
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_RandomSeed), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<int> RandomSeed { get; } = Property.CreateAnimatable(0);
@@ -45,24 +54,41 @@ public partial class DelayAnimationEffect : FilterEffect
     /// Applies the child effect to each target at its delayed time, keeping one child resource per target.
     /// </summary>
     private static void ApplyDelayed(
-        (float delay, DelayAnimationMode delayMode, TextAnimationUnit unit, DelayAnimationOrder order, int randomSeed, MediaTime globalTime,
-            FilterEffect childEffect, List<FilterEffect.Resource> cache,
-            bool disableResourceShare, CompositionConditions conditions) data,
-        CustomFilterEffectContext effectContext)
+        (
+            float delay,
+            DelayAnimationMode delayMode,
+            TextAnimationUnit unit,
+            DelayAnimationOrder order,
+            int randomSeed,
+            MediaTime globalTime,
+            FilterEffect childEffect,
+            List<FilterEffect.Resource> cache,
+            bool disableResourceShare,
+            CompositionConditions conditions
+        ) data,
+        CustomFilterEffectContext effectContext
+    )
     {
         int targetCount = effectContext.Targets.Count;
         Span<float> ranks = targetCount <= 128 ? stackalloc float[targetCount] : new float[targetCount];
-        float lastRank = DelayAnimationOrdering.ComputeTargetRanks(data.order, data.randomSeed, effectContext.Targets, ranks, data.unit);
+        float lastRank = DelayAnimationOrdering.ComputeTargetRanks(
+            data.order,
+            data.randomSeed,
+            effectContext.Targets,
+            ranks,
+            data.unit
+        );
         if (data.delayMode == DelayAnimationMode.Total)
             NormalizeTotalRanks(data.order, effectContext.Targets, ranks, lastRank);
 
         for (int i = data.cache.Count; i < targetCount; i++)
         {
             MediaTime delayedTime = GetDelayedTime(data.globalTime, data.delay, ranks[i]);
-            data.cache.Add(data.childEffect.ToResource(CreateDelayedContext(
-                delayedTime,
-                data.disableResourceShare,
-                data.conditions)));
+            data.cache.Add(
+                data.childEffect.ToResource(
+                    CreateDelayedContext(delayedTime, data.disableResourceShare, data.conditions)
+                )
+            );
         }
 
         while (data.cache.Count > targetCount)
@@ -75,29 +101,30 @@ public partial class DelayAnimationEffect : FilterEffect
         for (int i = 0, j = 0; j < targetCount; i++, j++)
         {
             EffectTarget target = effectContext.Targets[i];
-            if (target.IsEmpty) continue;
+            if (target.IsEmpty)
+                continue;
 
             MediaTime delayedTime = GetDelayedTime(data.globalTime, data.delay, ranks[j]);
-            var delayedContext = CreateDelayedContext(
-                delayedTime,
-                data.disableResourceShare,
-                data.conditions);
+            var delayedContext = CreateDelayedContext(delayedTime, data.disableResourceShare, data.conditions);
             var versionBumped = false;
             data.cache[j].Reconcile(data.childEffect, delayedContext, ref versionBumped);
 
-            if (!data.cache[j].IsEnabled) continue;
+            if (!data.cache[j].IsEnabled)
+                continue;
 
             // Forward output scale and working density into the nested re-application.
             using var childFEContext = new FilterEffectContext(
-                target.Bounds, effectContext.OutputScale, effectContext.WorkingScale);
+                target.Bounds,
+                effectContext.OutputScale,
+                effectContext.WorkingScale
+            );
             childFEContext.ApplyTransactional(data.cache[j]);
 
             target.OriginalBounds = target.Bounds.WithX(0).WithY(0);
             using var singleTargets = new EffectTargets();
             singleTargets.Add(target.Clone());
             using var builder = new SKImageFilterBuilder();
-            using FilterEffectExecutor executor =
-                effectContext.CreateExecutor(singleTargets, builder);
+            using FilterEffectExecutor executor = effectContext.CreateExecutor(singleTargets, builder);
             executor.Apply(childFEContext);
             executor.Flush(false);
 
@@ -107,7 +134,12 @@ public partial class DelayAnimationEffect : FilterEffect
         }
     }
 
-    private static void NormalizeTotalRanks(DelayAnimationOrder order, EffectTargets targets, Span<float> ranks, float last)
+    private static void NormalizeTotalRanks(
+        DelayAnimationOrder order,
+        EffectTargets targets,
+        Span<float> ranks,
+        float last
+    )
     {
         // There may be no part at the visual center. Measure the total from the first occupied rank.
         float first = 0;
@@ -144,12 +176,8 @@ public partial class DelayAnimationEffect : FilterEffect
     private static CompositionContext CreateDelayedContext(
         MediaTime delayedTime,
         bool disableResourceShare,
-        CompositionConditions conditions)
-        => new(delayedTime)
-        {
-            DisableResourceShare = disableResourceShare,
-            Conditions = conditions,
-        };
+        CompositionConditions conditions
+    ) => new(delayedTime) { DisableResourceShare = disableResourceShare, Conditions = conditions };
 
     public override Resource ToResource(CompositionContext context)
     {
@@ -217,7 +245,8 @@ public partial class DelayAnimationEffect : FilterEffect
             _fontRevision = context.Fonts?.Revision ?? 0;
 
             // Catalog and proxy changes must invalidate the cached delayed targets.
-            bool selectionChanged = oldConditions.PreferProxy != _conditions.PreferProxy
+            bool selectionChanged =
+                oldConditions.PreferProxy != _conditions.PreferProxy
                 || oldConditions.PreferredProxyPreset != _conditions.PreferredProxyPreset
                 || !ReferenceEquals(oldConditions.Fonts, _conditions.Fonts)
                 || !ReferenceEquals(oldConditions.Decoders, _conditions.Decoders)
@@ -246,32 +275,48 @@ public partial class DelayAnimationEffect : FilterEffect
         protected override void ApplyTo(FilterEffectContext context)
         {
             // Delaying nothing changes nothing, but running the callback would still move the content's edges.
-            if (Effect == null || DoesNothing(Effect)) return;
+            if (Effect == null || DoesNothing(Effect))
+                return;
 
             FilterEffect childEffect = Effect.RequireOriginal();
 
             context.CustomEffect(
-                (delay: Delay, delayMode: DelayMode, unit: Unit, order: Order, randomSeed: RandomSeed, globalTime: GlobalTime,
-                 childEffect, cache: DelayedResources,
-                 disableResourceShare: DisableResourceShare,
-                 conditions: _conditions),
+                (
+                    delay: Delay,
+                    delayMode: DelayMode,
+                    unit: Unit,
+                    order: Order,
+                    randomSeed: RandomSeed,
+                    globalTime: GlobalTime,
+                    childEffect,
+                    cache: DelayedResources,
+                    disableResourceShare: DisableResourceShare,
+                    conditions: _conditions
+                ),
                 ApplyDelayed,
-                CustomFilterEffectOptions.AcceptsMaterializedTargets);
+                CustomFilterEffectOptions.AcceptsMaterializedTargets
+            );
         }
 
-        private static bool DoesNothing(FilterEffect.Resource effect)
-            => !effect.IsEnabled
-               || (effect is FilterEffectGroup.Resource group && group.Children.All(DoesNothing));
+        private static bool DoesNothing(FilterEffect.Resource effect) =>
+            !effect.IsEnabled || (effect is FilterEffectGroup.Resource group && group.Children.All(DoesNothing));
     }
 }
 
 internal static class DelayAnimationOrdering
 {
-    internal static float ComputeTargetRanks(DelayAnimationOrder order, int seed, EffectTargets targets, Span<float> ranks,
-        TextAnimationUnit unit)
+    internal static float ComputeTargetRanks(
+        DelayAnimationOrder order,
+        int seed,
+        EffectTargets targets,
+        Span<float> ranks,
+        TextAnimationUnit unit
+    )
     {
-        if ((!ReadsBounds(order) && targets.ClippedText.Count > 0)
-            || targets.Any(static target => target.TextPart.HasValue))
+        if (
+            (!ReadsBounds(order) && targets.ClippedText.Count > 0)
+            || targets.Any(static target => target.TextPart.HasValue)
+        )
         {
             return TextAnimationOrdering.ComputeUnitRanks(order, seed, unit, targets, ranks);
         }
@@ -301,14 +346,21 @@ internal static class DelayAnimationOrdering
     }
 
     // The orders ComputeRanks places by bounds; every other value, undefined ones included, reads none.
-    internal static bool ReadsBounds(DelayAnimationOrder order)
-        => order is DelayAnimationOrder.FromCenter
-            or DelayAnimationOrder.LeftToRight or DelayAnimationOrder.RightToLeft
-            or DelayAnimationOrder.TopToBottom or DelayAnimationOrder.BottomToTop;
+    internal static bool ReadsBounds(DelayAnimationOrder order) =>
+        order
+            is DelayAnimationOrder.FromCenter
+                or DelayAnimationOrder.LeftToRight
+                or DelayAnimationOrder.RightToLeft
+                or DelayAnimationOrder.TopToBottom
+                or DelayAnimationOrder.BottomToTop;
 
     // Positional orders read one bounds entry per rank. Null marks an empty target.
     internal static void ComputeRanks(
-        DelayAnimationOrder order, int seed, ReadOnlySpan<Rect?> bounds, Span<float> ranks)
+        DelayAnimationOrder order,
+        int seed,
+        ReadOnlySpan<Rect?> bounds,
+        Span<float> ranks
+    )
     {
         if (ranks.Length <= 1)
         {
@@ -332,9 +384,12 @@ internal static class DelayAnimationOrdering
             case DelayAnimationOrder.RightToLeft:
             case DelayAnimationOrder.TopToBottom:
             case DelayAnimationOrder.BottomToTop:
-                ComputePositionRanks(bounds, ranks,
+                ComputePositionRanks(
+                    bounds,
+                    ranks,
                     horizontal: order is DelayAnimationOrder.LeftToRight or DelayAnimationOrder.RightToLeft,
-                    reverse: order is DelayAnimationOrder.RightToLeft or DelayAnimationOrder.BottomToTop);
+                    reverse: order is DelayAnimationOrder.RightToLeft or DelayAnimationOrder.BottomToTop
+                );
                 break;
             default:
                 for (int i = 0; i < ranks.Length; i++)
@@ -345,9 +400,8 @@ internal static class DelayAnimationOrdering
 
     private static void ComputeRandomRanks(int seed, Span<float> ranks)
     {
-        Span<(ulong Key, int Index)> keys = ranks.Length <= 128
-            ? stackalloc (ulong, int)[ranks.Length]
-            : new (ulong, int)[ranks.Length];
+        Span<(ulong Key, int Index)> keys =
+            ranks.Length <= 128 ? stackalloc (ulong, int)[ranks.Length] : new (ulong, int)[ranks.Length];
         // Part i takes the i-th value of a SplitMix64 stream that starts from the seed's own mixed value. Mixing the
         // seed alone first keeps small seeds, 0 included, from giving the first parts the smallest keys.
         ulong stream = SplitMix64.Mix((uint)seed);
@@ -360,7 +414,11 @@ internal static class DelayAnimationOrdering
     }
 
     private static void ComputePositionRanks(
-        ReadOnlySpan<Rect?> bounds, Span<float> ranks, bool horizontal, bool reverse)
+        ReadOnlySpan<Rect?> bounds,
+        Span<float> ranks,
+        bool horizontal,
+        bool reverse
+    )
     {
         Span<float> sizes = ranks.Length <= 128 ? stackalloc float[ranks.Length] : new float[ranks.Length];
         int sizeCount = 0;
@@ -402,8 +460,13 @@ internal static class DelayAnimationOrdering
         double bottom = double.NegativeInfinity;
         foreach (Rect? entry in bounds)
         {
-            if (entry is not { } part || !float.IsFinite(part.X) || !float.IsFinite(part.Y)
-                || !float.IsFinite(part.Width) || !float.IsFinite(part.Height))
+            if (
+                entry is not { } part
+                || !float.IsFinite(part.X)
+                || !float.IsFinite(part.Y)
+                || !float.IsFinite(part.Width)
+                || !float.IsFinite(part.Height)
+            )
                 continue;
 
             left = Math.Min(left, part.X);

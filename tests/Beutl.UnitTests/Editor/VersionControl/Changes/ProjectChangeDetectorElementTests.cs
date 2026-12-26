@@ -26,7 +26,8 @@ public class ProjectChangeDetectorElementTests
         // The object saves a copy of the element's start, which the move changed too.
         Assert.That(
             FirstObject(after)["Start"]!.ToJsonString(),
-            Is.Not.EqualTo(FirstObject(before)["Start"]!.ToJsonString()));
+            Is.Not.EqualTo(FirstObject(before)["Start"]!.ToJsonString())
+        );
 
         IReadOnlyList<ProjectChange> items = DetectItems(before, after);
 
@@ -114,11 +115,10 @@ public class ProjectChangeDetectorElementTests
 
         IReadOnlyList<ProjectChange> items = DetectItems(before, ToBytes(element));
 
-        Assert.That(items.Select(item => (item.Kind, item.PropertyName)), Is.EqualTo(new[]
-        {
-            (ProjectChangeKind.Moved, "Start"),
-            (ProjectChangeKind.Trimmed, "Length"),
-        }));
+        Assert.That(
+            items.Select(item => (item.Kind, item.PropertyName)),
+            Is.EqualTo(new[] { (ProjectChangeKind.Moved, "Start"), (ProjectChangeKind.Trimmed, "Length") })
+        );
         Assert.Multiple(() =>
         {
             Assert.That(items[0].Time, Is.EqualTo(MediaTime.FromSeconds(3)));
@@ -150,8 +150,10 @@ public class ProjectChangeDetectorElementTests
     {
         string opening = "[Plugin]Some.Long.Namespace:" + new string('N', 80) + "<";
 
-        (ProjectChangeValue oldName, ProjectChangeValue newName)
-            = ChangeValueFormatter.TextPair(opening + "Brush>", opening + "Color>");
+        (ProjectChangeValue oldName, ProjectChangeValue newName) = ChangeValueFormatter.TextPair(
+            opening + "Brush>",
+            opening + "Color>"
+        );
 
         Assert.Multiple(() =>
         {
@@ -171,12 +173,17 @@ public class ProjectChangeDetectorElementTests
 
         IReadOnlyList<ProjectChange> items = DetectItems(before, ToBytes(element));
 
-        Assert.That(items.Select(item => (item.Kind, item.PropertyName)), Is.EquivalentTo(new[]
-        {
-            (ProjectChangeKind.ElementSettingChanged, "Name"),
-            (ProjectChangeKind.ElementSettingChanged, "IsEnabled"),
-            (ProjectChangeKind.ElementSettingChanged, "AccentColor"),
-        }));
+        Assert.That(
+            items.Select(item => (item.Kind, item.PropertyName)),
+            Is.EquivalentTo(
+                new[]
+                {
+                    (ProjectChangeKind.ElementSettingChanged, "Name"),
+                    (ProjectChangeKind.ElementSettingChanged, "IsEnabled"),
+                    (ProjectChangeKind.ElementSettingChanged, "AccentColor"),
+                }
+            )
+        );
         ProjectChange name = items.Single(item => item.PropertyName == "Name");
         ProjectChange enabled = items.Single(item => item.PropertyName == "IsEnabled");
         ProjectChange accent = items.Single(item => item.PropertyName == "AccentColor");
@@ -210,11 +217,20 @@ public class ProjectChangeDetectorElementTests
             // The code names are what the list showed before these members had display names.
             Assert.That(Property.GetLocalizedName(element.AccentColor), Is.Not.EqualTo(nameof(Element.AccentColor)));
             Assert.That(Property.GetLocalizedName(element.IsEnabled), Is.Not.EqualTo(nameof(Element.IsEnabled)));
-            Assert.That(Property.GetLocalizedName(element.MatteSourceKind), Is.Not.EqualTo(nameof(Element.MatteSourceKind)));
+            Assert.That(
+                Property.GetLocalizedName(element.MatteSourceKind),
+                Is.Not.EqualTo(nameof(Element.MatteSourceKind))
+            );
             Assert.That(Property.GetLocalizedName(element.MatteMode), Is.Not.EqualTo(nameof(Element.MatteMode)));
-            Assert.That(Property.GetLocalizedName(element.IsVisibleInOutput), Is.Not.EqualTo(nameof(Element.IsVisibleInOutput)));
+            Assert.That(
+                Property.GetLocalizedName(element.IsVisibleInOutput),
+                Is.Not.EqualTo(nameof(Element.IsVisibleInOutput))
+            );
             Assert.That(Property.GetLocalizedName(element.IsLocked), Is.Not.EqualTo(nameof(Element.IsLocked)));
-            Assert.That(Property.GetLocalizedName(animation.UseGlobalClock), Is.Not.EqualTo(nameof(KeyFrameAnimation<float>.UseGlobalClock)));
+            Assert.That(
+                Property.GetLocalizedName(animation.UseGlobalClock),
+                Is.Not.EqualTo(nameof(KeyFrameAnimation<float>.UseGlobalClock))
+            );
         });
     }
 
@@ -226,7 +242,8 @@ public class ProjectChangeDetectorElementTests
         ProjectChangeSet changes = Detect(
             new Dictionary<string, byte[]?>(),
             new Dictionary<string, byte[]?> { [ElementPath] = ToBytes(element) },
-            MainScene);
+            MainScene
+        );
 
         ElementChanges added = changes.Scenes.Single().Elements.Single();
         Assert.Multiple(() =>
@@ -254,7 +271,8 @@ public class ProjectChangeDetectorElementTests
         ProjectChangeSet changes = Detect(
             new Dictionary<string, byte[]?> { [ElementPath] = ToBytes(element) },
             new Dictionary<string, byte[]?> { [ElementPath] = null },
-            MainScene);
+            MainScene
+        );
 
         ElementChanges removed = changes.Scenes.Single().Elements.Single();
         Assert.Multiple(() =>
@@ -262,7 +280,10 @@ public class ProjectChangeDetectorElementTests
             Assert.That(removed.Status, Is.EqualTo(ElementChangeStatus.Removed));
             Assert.That(removed.ElementPath, Is.EqualTo(ElementPath));
             Assert.That(removed.Layer, Is.EqualTo(4));
-            Assert.That(removed.Items.Select(item => item.Kind), Is.EqualTo(new[] { ProjectChangeKind.ElementRemoved }));
+            Assert.That(
+                removed.Items.Select(item => item.Kind),
+                Is.EqualTo(new[] { ProjectChangeKind.ElementRemoved })
+            );
         });
     }
 
@@ -275,12 +296,14 @@ public class ProjectChangeDetectorElementTests
         ProjectChangeSet unchanged = Detect(
             new Dictionary<string, byte[]?> { ["scene/old.belm"] = before },
             new Dictionary<string, byte[]?> { ["scene/new.belm"] = before },
-            MainScene);
+            MainScene
+        );
         element.Name.Value = "Renamed";
         ProjectChangeSet changed = Detect(
             new Dictionary<string, byte[]?> { ["scene/old.belm"] = before },
             new Dictionary<string, byte[]?> { ["scene/new.belm"] = ToBytes(element) },
-            MainScene);
+            MainScene
+        );
 
         Assert.That(unchanged.IsEmpty, Is.True);
         ElementChanges modified = changed.Scenes.Single().Elements.Single();
@@ -302,11 +325,13 @@ public class ProjectChangeDetectorElementTests
         ProjectChangeSet changes = Detect(
             new Dictionary<string, byte[]?>(),
             new Dictionary<string, byte[]?> { [ElementPath] = ToBytes(element) },
-            MainScene);
+            MainScene
+        );
 
         Assert.That(
             changes.Scenes.Single().Elements.Single().Name,
-            Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(RectShape))));
+            Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(RectShape)))
+        );
     }
 
     [Test]
@@ -384,7 +409,8 @@ public class ProjectChangeDetectorElementTests
             {
                 Assert.That(
                     items.Take(3).Select(item => item.Title),
-                    Is.EqualTo(new[] { "Moved", "Trimmed the end", "Moved to another layer" }));
+                    Is.EqualTo(new[] { "Moved", "Trimmed the end", "Moved to another layer" })
+                );
                 Assert.That(colorChange.Title, Is.EqualTo($"Changed {color}"));
                 Assert.That(colorChange.Path, Is.EqualTo($"Box › {fill} › {color}"));
             });

@@ -42,7 +42,10 @@ public class ChannelMapEditorTests
                 var format = control.FindControl<EnumEditor>("FormatEditor")!;
                 var toggle = control.FindControl<ToggleButton>("expandToggle")!;
                 var title = (TextBlock)toggle.Content!;
-                var header = format.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_HeaderTextBlock");
+                var header = format
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Single(text => text.Name == "PART_HeaderTextBlock");
                 Assert.That(title.Text, Is.EqualTo(vm.Header));
                 Assert.That(title.FontWeight, Is.EqualTo(FontWeight.Normal));
                 Assert.That(header.Text, Is.EqualTo(AudioStrings.ChannelMap_Format));
@@ -56,7 +59,10 @@ public class ChannelMapEditorTests
                 Assert.That(menu.GetVisualDescendants().OfType<Button>().Single().IsEffectivelyVisible, Is.True);
                 Assert.That(menu.IsEffectivelyEnabled, Is.True);
             }
-            finally { window.Close(); }
+            finally
+            {
+                window.Close();
+            }
         }
     }
 
@@ -68,7 +74,10 @@ public class ChannelMapEditorTests
             var sound = new SourceSound
             {
                 Source = { Value = source },
-                ChannelMap = { Value = AudioChannelMap.CreateDefault(AudioChannelFormat.Stereo, AudioChannelLayout.GetDefault(4)) }
+                ChannelMap =
+                {
+                    Value = AudioChannelMap.CreateDefault(AudioChannelFormat.Stereo, AudioChannelLayout.GetDefault(4)),
+                },
             };
             using var history = new PropertyEditorTestHost.HistoryScope(sound);
             var (vm, control) = CreateEditor(sound, expand: false);
@@ -103,7 +112,10 @@ public class ChannelMapEditorTests
                     Assert.That(GetChannelBox(control, "L"), Is.SameAs(left));
                     Assert.That(history.History.UndoCount, Is.Zero);
                 }
-                finally { window.Close(); }
+                finally
+                {
+                    window.Close();
+                }
             }
         });
     }
@@ -128,9 +140,20 @@ public class ChannelMapEditorTests
     public void MissingOrInvalidExpansionStateIsIgnored([Values] bool expanded)
     {
         var sound = new SourceSound();
-        using var vm = new ChannelMapEditorViewModel(new EnginePropertyAdapter<AudioChannelMap>(sound.ChannelMap, sound));
+        using var vm = new ChannelMapEditorViewModel(
+            new EnginePropertyAdapter<AudioChannelMap>(sound.ChannelMap, sound)
+        );
         vm.IsExpanded.Value = expanded;
-        foreach (string json in new[] { "{}", "{\"IsExpanded\":null}", "{\"IsExpanded\":1}", "{\"IsExpanded\":\"false\"}", "{\"IsExpanded\":{}}" })
+        foreach (
+            string json in new[]
+            {
+                "{}",
+                "{\"IsExpanded\":null}",
+                "{\"IsExpanded\":1}",
+                "{\"IsExpanded\":\"false\"}",
+                "{\"IsExpanded\":{}}",
+            }
+        )
         {
             vm.ReadFromJson(JsonNode.Parse(json)!.AsObject());
             Assert.That(vm.IsExpanded.Value, Is.EqualTo(expanded), json);
@@ -185,14 +208,21 @@ public class ChannelMapEditorTests
                         Assert.That(sound.ChannelMap.Value.SourceLayout, Is.EqualTo(AudioChannelLayout.GetDefault(4)));
                         Assert.That(history.History.UndoCount, Is.EqualTo(3));
                         Assert.That(history.History.HasPendingOperations, Is.False);
-                        Assert.That(vm.Channels[0].SourceChannels.Select(item => item.DisplayName), Is.EqualTo(new[] { AudioStrings.ChannelMap_None, "1 (L)", "2 (R)", "3 (Ls)", "4 (Rs)" }));
+                        Assert.That(
+                            vm.Channels[0].SourceChannels.Select(item => item.DisplayName),
+                            Is.EqualTo(new[] { AudioStrings.ChannelMap_None, "1 (L)", "2 (R)", "3 (Ls)", "4 (Rs)" })
+                        );
                         Assert.That(control.GetVisualDescendants().OfType<PropertyEditorMenu>().Count(), Is.EqualTo(1));
                         Assert.That(left.GetVisualAncestors().OfType<TreeLineDecorator>().Any(), Is.True);
                         Assert.That(control.Bounds.Width, Is.LessThanOrEqualTo(width));
                         AssertComboBoxesAligned(control);
                         if (HeadlessCapture.IsRequested)
                             await WaitForExpansionState(control);
-                        HeadlessCapture.SaveIfRequested(window, nameof(ChannelMapEditorTests), $"stereo-{culture}-{width}");
+                        HeadlessCapture.SaveIfRequested(
+                            window,
+                            nameof(ChannelMapEditorTests),
+                            $"stereo-{culture}-{width}"
+                        );
 
                         history.History.Undo();
                         HeadlessTestHelpers.Render();
@@ -214,9 +244,16 @@ public class ChannelMapEditorTests
                             HeadlessTestHelpers.Render();
                             Assert.That(vm.Channels.Count, Is.EqualTo(8));
                             Assert.That(vm.Channels[0], Is.Not.SameAs(rows[0]));
-                            Assert.That(sound.ChannelMap.Value.Sources, Is.EqualTo(new[] { 0, 1, -1, -1, 2, 3, -1, -1 }));
+                            Assert.That(
+                                sound.ChannelMap.Value.Sources,
+                                Is.EqualTo(new[] { 0, 1, -1, -1, 2, 3, -1, -1 })
+                            );
                             AssertComboBoxesAligned(control);
-                            HeadlessCapture.SaveIfRequested(window, nameof(ChannelMapEditorTests), "surround71-ja-JP-280");
+                            HeadlessCapture.SaveIfRequested(
+                                window,
+                                nameof(ChannelMapEditorTests),
+                                "surround71-ja-JP-280"
+                            );
                         }
 
                         void AssertRowsRetained()
@@ -227,11 +264,17 @@ public class ChannelMapEditorTests
                             Assert.That(GetChannelBox(control, "R"), Is.SameAs(right));
                         }
                     }
-                    finally { window.Close(); }
+                    finally
+                    {
+                        window.Close();
+                    }
                 }
             });
         }
-        finally { CultureInfo.CurrentUICulture = previousCulture; }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
     }
 
     [AvaloniaTest]
@@ -255,7 +298,9 @@ public class ChannelMapEditorTests
                     HeadlessCapture.SaveIfRequested(window, nameof(ChannelMapEditorTests), "source-unavailable-280");
                     using (history.History.SuppressRecording())
                     {
-                        sound.Source.Value = SoundSource.Open(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.wav"));
+                        sound.Source.Value = SoundSource.Open(
+                            Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.wav")
+                        );
                         HeadlessTestHelpers.Render();
                         AssertUnavailable();
                         sound.Source.Value = source;
@@ -264,7 +309,11 @@ public class ChannelMapEditorTests
                         Assert.That(vm.Channels.Count, Is.EqualTo(2));
                         Assert.That(vm.CanEditMap.Value, Is.True);
 
-                        var mismatchedMap = new AudioChannelMap(AudioChannelFormat.Mono, AudioChannelLayout.Discrete(4), [2]);
+                        var mismatchedMap = new AudioChannelMap(
+                            AudioChannelFormat.Mono,
+                            AudioChannelLayout.Discrete(4),
+                            [2]
+                        );
                         sound.ChannelMap.Value = mismatchedMap;
                         HeadlessTestHelpers.Render();
                         Assert.That(vm.SelectedFormatIndex.Value, Is.Zero);
@@ -277,11 +326,17 @@ public class ChannelMapEditorTests
                     }
                     Assert.That(history.History.UndoCount, Is.Zero);
                 }
-                finally { window.Close(); }
+                finally
+                {
+                    window.Close();
+                }
 
                 void AssertUnavailable()
                 {
-                    Assert.That(vm.Formats.Select(item => item.DisplayName), Is.EqualTo(new[] { AudioStrings.ChannelMap_Auto }));
+                    Assert.That(
+                        vm.Formats.Select(item => item.DisplayName),
+                        Is.EqualTo(new[] { AudioStrings.ChannelMap_Auto })
+                    );
                     Assert.That(GetFormatBox(control).IsEffectivelyEnabled, Is.False);
                     Assert.That(vm.SelectedFormatIndex.Value, Is.Zero);
                     Assert.That(vm.Channels, Is.Empty);
@@ -300,7 +355,10 @@ public class ChannelMapEditorTests
             var sound = new SourceSound
             {
                 Source = { Value = source },
-                ChannelMap = { Value = AudioChannelMap.CreateDefault(AudioChannelFormat.Stereo, AudioChannelLayout.GetDefault(4)) }
+                ChannelMap =
+                {
+                    Value = AudioChannelMap.CreateDefault(AudioChannelFormat.Stereo, AudioChannelLayout.GetDefault(4)),
+                },
             };
             using var history = new PropertyEditorTestHost.HistoryScope(sound);
             var (vm, control) = CreateEditor(sound);
@@ -315,30 +373,44 @@ public class ChannelMapEditorTests
                     using (history.History.SuppressRecording())
                         sound.ChannelMap.Expression = new StringExpression<AudioChannelMap>("default");
                     HeadlessTestHelpers.Render();
-                    Assert.That(control.GetVisualDescendants().OfType<ComboBox>().All(box => !box.IsEffectivelyEnabled), Is.True);
+                    Assert.That(
+                        control.GetVisualDescendants().OfType<ComboBox>().All(box => !box.IsEffectivelyEnabled),
+                        Is.True
+                    );
                     var toggle = control.FindControl<ToggleButton>("expandToggle")!;
                     var menu = (PropertyEditorMenu)toggle.Tag!;
-                    Assert.That(menu.IsEffectivelyEnabled, Is.True,
-                        "The property menu remains available to remove the expression.");
+                    Assert.That(
+                        menu.IsEffectivelyEnabled,
+                        Is.True,
+                        "The property menu remains available to remove the expression."
+                    );
 
                     var button = menu.GetVisualDescendants().OfType<Button>().Single();
                     HeadlessTestHelpers.Click(button, button: MouseButton.Right);
                     var flyout = (FAMenuFlyout)button.ContextFlyout!;
                     Assert.That(flyout.IsOpen, Is.True);
-                    var remove = flyout.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "removeExpressionItem");
+                    var remove = flyout
+                        .Items.OfType<FAMenuFlyoutItem>()
+                        .Single(item => item.Name == "removeExpressionItem");
                     Assert.That(remove.IsEnabled, Is.True);
                     HeadlessTestHelpers.Click(remove);
                     HeadlessTestHelpers.Render();
                     Assert.That(sound.ChannelMap.Expression, Is.Null);
                     Assert.That(vm.IsExpanded.Value, Is.True, "The header menu must not toggle expansion.");
                     Assert.That(history.History.UndoCount, Is.EqualTo(1));
-                    Assert.That(control.GetVisualDescendants().OfType<ComboBox>().All(box => box.IsEffectivelyEnabled), Is.True);
+                    Assert.That(
+                        control.GetVisualDescendants().OfType<ComboBox>().All(box => box.IsEffectivelyEnabled),
+                        Is.True
+                    );
                     Assert.That(vm.Channels[0], Is.SameAs(rows[0]));
                     GetChannelBox(control, "L").SelectedIndex = 3;
                     Assert.That(sound.ChannelMap.Value.Sources, Is.EqualTo(new[] { 2, 1 }));
                     Assert.That(history.History.UndoCount, Is.EqualTo(2));
                 }
-                finally { window.Close(); }
+                finally
+                {
+                    window.Close();
+                }
             }
         });
     }
@@ -346,23 +418,31 @@ public class ChannelMapEditorTests
     private static (ChannelMapEditorViewModel Vm, Control Control) CreateEditor(SourceSound sound, bool expand = true)
     {
         var adapter = PropertyAdapterFactory.CreateAdapter(sound.ChannelMap, sound);
-        var context = PropertyEditorResolver.CreateContext(adapter,
-            LoadPrimitiveExtensionTask.PrimitiveExtensions.OfType<PropertyEditorExtension>().ToArray(), PropertyEditorSurface.Panel);
+        var context = PropertyEditorResolver.CreateContext(
+            adapter,
+            LoadPrimitiveExtensionTask.PrimitiveExtensions.OfType<PropertyEditorExtension>().ToArray(),
+            PropertyEditorSurface.Panel
+        );
         Assert.That(context, Is.TypeOf<ChannelMapEditorViewModel>());
         var vm = (ChannelMapEditorViewModel)context!;
         if (expand)
             vm.IsExpanded.Value = true;
-        Assert.That(PropertyEditorHost.TryCreateControl(context!, PropertyEditorSurface.Panel, out var control), Is.True);
+        Assert.That(
+            PropertyEditorHost.TryCreateControl(context!, PropertyEditorSurface.Panel, out var control),
+            Is.True
+        );
         control!.DataContext = context;
         return (vm, control);
     }
 
-    private static ComboBox GetChannelBox(Control control, string channel)
-        => control.GetVisualDescendants().OfType<ComboBox>()
+    private static ComboBox GetChannelBox(Control control, string channel) =>
+        control
+            .GetVisualDescendants()
+            .OfType<ComboBox>()
             .Single(box => box.DataContext is ChannelAssignmentViewModel row && row.Name == channel);
 
-    private static ComboBox GetFormatBox(Control control)
-        => control.FindControl<EnumEditor>("FormatEditor")!.GetVisualDescendants().OfType<ComboBox>().Single();
+    private static ComboBox GetFormatBox(Control control) =>
+        control.FindControl<EnumEditor>("FormatEditor")!.GetVisualDescendants().OfType<ComboBox>().Single();
 
     private static void AssertComboBoxesAligned(Control control)
     {
@@ -384,7 +464,7 @@ public class ChannelMapEditorTests
             Content = new Border { Padding = new Thickness(12), Child = control },
             Width = width,
             Height = height,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         window.Show();
         HeadlessTestHelpers.Render();

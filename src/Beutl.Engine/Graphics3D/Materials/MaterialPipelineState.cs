@@ -35,7 +35,8 @@ internal sealed class MaterialPipelineState
         string fragmentShaderSource,
         uint textureCount,
         PipelineOptions? options,
-        ReadOnlySpan<byte[]> fallbackTextures)
+        ReadOnlySpan<byte[]> fallbackTextures
+    )
         where TUbo : struct
     {
         var graphicsContext = context.GraphicsContext;
@@ -57,7 +58,8 @@ internal sealed class MaterialPipelineState
             fragmentSpirv,
             MaterialGpuResources.CreateDescriptorBindings(textureCount),
             Vertex3D.GetVertexInputDescription(),
-            options);
+            options
+        );
 
         DrawBindings = MaterialDrawBindingPool.Create<TUbo>(graphicsContext, Pipeline, textureCount);
 
@@ -80,7 +82,12 @@ internal sealed class MaterialPipelineState
     /// </summary>
     /// <remarks>Such a map covers the part once, so its far edge must not bleed in at its border.</remarks>
     public void UpdateColorMap(
-        IGraphicsContext graphicsContext, MaterialDrawBindings bindings, int binding, ITexture2D? texture, bool suppliedByPart)
+        IGraphicsContext graphicsContext,
+        MaterialDrawBindings bindings,
+        int binding,
+        ITexture2D? texture,
+        bool suppliedByPart
+    )
     {
         if (texture == null || !suppliedByPart)
         {
@@ -102,17 +109,21 @@ internal sealed class MaterialPipelineState
     {
         _clampSampler ??= MaterialGpuResources.CreateLinearClampSampler(graphicsContext);
         _environmentPrefilteredFallback ??= graphicsContext.CreateTextureCubeArray(
-            1, EnvironmentLightingPass.RoughnessLevels, TextureFormat.RGBA16Float);
+            1,
+            EnvironmentLightingPass.RoughnessLevels,
+            TextureFormat.RGBA16Float
+        );
         _environmentIrradianceFallback ??= graphicsContext.CreateTextureCube(1, TextureFormat.RGBA16Float);
     }
 
     public void UpdateEnvironmentTextures(
-        MaterialDrawBindings bindings, ITextureCubeArray? prefiltered, ITextureCube? irradiance)
+        MaterialDrawBindings bindings,
+        ITextureCubeArray? prefiltered,
+        ITextureCube? irradiance
+    )
     {
-        bindings.Descriptors.UpdateTextureCubeArray(
-            2, prefiltered ?? _environmentPrefilteredFallback!, _clampSampler!);
-        bindings.Descriptors.UpdateTextureCube(
-            3, irradiance ?? _environmentIrradianceFallback!, _clampSampler!);
+        bindings.Descriptors.UpdateTextureCubeArray(2, prefiltered ?? _environmentPrefilteredFallback!, _clampSampler!);
+        bindings.Descriptors.UpdateTextureCube(3, irradiance ?? _environmentIrradianceFallback!, _clampSampler!);
     }
 
     public void Dispose()

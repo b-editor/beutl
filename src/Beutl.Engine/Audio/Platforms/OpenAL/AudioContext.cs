@@ -11,13 +11,11 @@ public sealed unsafe class AudioContext : IDisposable
     private readonly Context* _context;
     private readonly int _directChannelsMode;
 
-    public AudioContext() : this(soft: false)
-    {
-    }
+    public AudioContext()
+        : this(soft: false) { }
 
-    public AudioContext(bool soft) : this(soft, null, [])
-    {
-    }
+    public AudioContext(bool soft)
+        : this(soft, null, []) { }
 
     // Takes ownership of the supplied device, allowing tests to use OpenAL Soft's loopback output.
     internal AudioContext(bool soft, Device* device, ReadOnlySpan<int> attributes)
@@ -36,7 +34,10 @@ public sealed unsafe class AudioContext : IDisposable
         bool supportsDirectChannels = _al.IsExtensionPresent("AL_SOFT_direct_channels");
         bool supportsDirectChannelsRemix = _al.IsExtensionPresent("AL_SOFT_direct_channels_remix");
         VerifyAudioError();
-        _directChannelsMode = supportsDirectChannelsRemix ? 2 : supportsDirectChannels ? 1 : 0;
+        _directChannelsMode =
+            supportsDirectChannelsRemix ? 2
+            : supportsDirectChannels ? 1
+            : 0;
 
         int? outputMode = null;
         if (_alc.IsExtensionPresent(_device, "ALC_SOFT_output_mode"))
@@ -58,13 +59,15 @@ public sealed unsafe class AudioContext : IDisposable
 
     public AudioChannelLayout DeviceLayout { get; }
 
-    internal static AudioChannelLayout GetDeviceLayout(int? outputMode, bool supportsMultichannel)
-        => supportsMultichannel ? outputMode switch
-        {
-            0x1504 or 0x1505 => AudioChannelLayout.Surround51, // ALC_SURROUND_5_1_SOFT / ALC_SURROUND_6_1_SOFT
-            0x1506 => AudioChannelLayout.Surround71, // ALC_SURROUND_7_1_SOFT
-            _ => AudioChannelLayout.Stereo
-        } : AudioChannelLayout.Stereo;
+    internal static AudioChannelLayout GetDeviceLayout(int? outputMode, bool supportsMultichannel) =>
+        supportsMultichannel
+            ? outputMode switch
+            {
+                0x1504 or 0x1505 => AudioChannelLayout.Surround51, // ALC_SURROUND_5_1_SOFT / ALC_SURROUND_6_1_SOFT
+                0x1506 => AudioChannelLayout.Surround71, // ALC_SURROUND_7_1_SOFT
+                _ => AudioChannelLayout.Stereo,
+            }
+            : AudioChannelLayout.Stereo;
 
     internal static BufferFormat GetBufferFormat(AudioChannelLayout layout)
     {
@@ -144,7 +147,8 @@ public sealed unsafe class AudioContext : IDisposable
 
     public void Dispose()
     {
-        if (IsDisposed) return;
+        if (IsDisposed)
+            return;
 
         _alc.MakeContextCurrent(null);
         _alc.DestroyContext(_context);
@@ -217,8 +221,7 @@ public sealed unsafe class AudioContext : IDisposable
         VerifyAudioError();
     }
 
-    public void BufferData(uint bid, AudioBuffer audio)
-        => BufferData(bid, audio, AudioChannelLayout.Stereo);
+    public void BufferData(uint bid, AudioBuffer audio) => BufferData(bid, audio, AudioChannelLayout.Stereo);
 
     public void BufferData(uint bid, AudioBuffer audio, AudioChannelLayout layout)
     {

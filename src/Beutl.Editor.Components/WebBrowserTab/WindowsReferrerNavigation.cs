@@ -2,7 +2,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Text.Json.Nodes;
-
 using Avalonia.Platform;
 using static Beutl.Editor.Components.WebBrowserTab.WebView2Vtable;
 
@@ -17,18 +16,27 @@ internal static unsafe partial class WindowsReferrerNavigation
     {
         // The adapter lends this reference for the synchronous call.
         nint webView = handle.CoreWebView2;
-        if (webView == 0) return false;
+        if (webView == 0)
+            return false;
         void* completed = null;
         try
         {
             string parameters = new JsonObject { ["url"] = uri.AbsoluteUri, ["referrer"] = referrer }.ToJsonString();
-            completed = ComInterfaceMarshaller<IDevToolsMethodCompletedHandler>.ConvertToUnmanaged(new NavigateCompletedHandler(fallback));
+            completed = ComInterfaceMarshaller<IDevToolsMethodCompletedHandler>.ConvertToUnmanaged(
+                new NavigateCompletedHandler(fallback)
+            );
             fixed (char* method = "Page.navigate")
             fixed (char* json = parameters)
             {
                 // ICoreWebView2::CallDevToolsProtocolMethod
-                Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, char*, char*, void*, int>)Method(webView, 36))(
-                    webView, method, json, completed));
+                Marshal.ThrowExceptionForHR(
+                    ((delegate* unmanaged[Stdcall]<nint, char*, char*, void*, int>)Method(webView, 36))(
+                        webView,
+                        method,
+                        json,
+                        completed
+                    )
+                );
             }
             return true;
         }
@@ -39,7 +47,8 @@ internal static unsafe partial class WindowsReferrerNavigation
         }
         finally
         {
-            if (completed != null) ComInterfaceMarshaller<IDevToolsMethodCompletedHandler>.Free(completed);
+            if (completed != null)
+                ComInterfaceMarshaller<IDevToolsMethodCompletedHandler>.Free(completed);
         }
     }
 
@@ -49,7 +58,8 @@ internal static unsafe partial class WindowsReferrerNavigation
         // A failed call started no navigation. A navigation that starts and then fails reports success here.
         public void Invoke(int errorCode, nint returnObjectAsJson)
         {
-            if (errorCode >= 0) return;
+            if (errorCode >= 0)
+                return;
             Trace.TraceError("WebView2 refused Page.navigate: 0x{0:X8}", errorCode);
             fallback();
         }

@@ -48,7 +48,10 @@ internal sealed class RecentProjectsFeed : IDisposable
     // thumbnailDecodeWidth, when given, is the width the entries hold their pictures at. keepsPlaces lists the projects in
     // the order of ViewConfig.ProjectListOrder instead of most recent first, so that opening one moves no entry.
     public RecentProjectsFeed(
-        ObservableCollection<RecentProjectItem> items, int? thumbnailDecodeWidth = null, bool keepsPlaces = false)
+        ObservableCollection<RecentProjectItem> items,
+        int? thumbnailDecodeWidth = null,
+        bool keepsPlaces = false
+    )
     {
         _items = items;
         _thumbnailDecodeWidth = thumbnailDecodeWidth;
@@ -144,10 +147,12 @@ internal sealed class RecentProjectsFeed : IDisposable
     {
         _repositoryScan?.Cancel();
         _repositoryScan = null;
-        if (_repositoryOwner is not { } owner
+        if (
+            _repositoryOwner is not { } owner
             || _repositorySource is not { RepositoryListUser: { } user } source
             || !ReferenceEquals(source.User, user)
-            || source.Repositories.Value is not { Count: > 0 } repositories)
+            || source.Repositories.Value is not { Count: > 0 } repositories
+        )
         {
             _hostedRepositories = [];
             _localRepositories.Clear();
@@ -164,13 +169,20 @@ internal sealed class RecentProjectsFeed : IDisposable
     }
 
     private async Task LoadHostedProjectsAsync(
-        LocalRepositoryLocator locator, string[] paths, IReadOnlyList<GitRepositorySummary> repositories,
-        AuthenticatedUser user, CancellationTokenSource scan)
+        LocalRepositoryLocator locator,
+        string[] paths,
+        IReadOnlyList<GitRepositorySummary> repositories,
+        AuthenticatedUser user,
+        CancellationTokenSource scan
+    )
     {
         try
         {
-            Task<Dictionary<string, Guid>> localTask =
-                locator.FindProjectRepositoriesAsync(paths, repositories, scan.Token);
+            Task<Dictionary<string, Guid>> localTask = locator.FindProjectRepositoriesAsync(
+                paths,
+                repositories,
+                scan.Token
+            );
             Task<HashSet<Guid>> sharedMediaTask = _sharedMediaFolders is { } sharedMediaFolders
                 ? SharedMediaHostedRepositories.FindLocalAsync(sharedMediaFolders.Current, repositories, scan.Token)
                 : Task.FromResult(new HashSet<Guid>());
@@ -178,9 +190,7 @@ internal sealed class RecentProjectsFeed : IDisposable
             if (ReferenceEquals(_repositoryScan, scan) && ReferenceEquals(_repositorySource?.User, user))
                 ShowHostedRepositories(repositories, localTask.Result, sharedMediaTask.Result);
         }
-        catch (OperationCanceledException) when (scan.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (scan.IsCancellationRequested) { }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Could not match hosted repositories to recent projects.");
@@ -197,12 +207,16 @@ internal sealed class RecentProjectsFeed : IDisposable
 
     // Lists repositories, with localRepositories naming the recent projects that are clones of them. Tests stand in
     // for the account's repositories here.
-    internal void ShowHostedRepositories(IReadOnlyList<GitRepositorySummary> repositories, Dictionary<string, Guid> localRepositories)
-        => ShowHostedRepositories(repositories, localRepositories, new HashSet<Guid>());
+    internal void ShowHostedRepositories(
+        IReadOnlyList<GitRepositorySummary> repositories,
+        Dictionary<string, Guid> localRepositories
+    ) => ShowHostedRepositories(repositories, localRepositories, new HashSet<Guid>());
 
     internal void ShowHostedRepositories(
-        IReadOnlyList<GitRepositorySummary> repositories, Dictionary<string, Guid> localRepositories,
-        IReadOnlySet<Guid> sharedMediaRepositories)
+        IReadOnlyList<GitRepositorySummary> repositories,
+        Dictionary<string, Guid> localRepositories,
+        IReadOnlySet<Guid> sharedMediaRepositories
+    )
     {
         _hostedRepositories = repositories;
         _localRepositories = localRepositories;
@@ -227,8 +241,10 @@ internal sealed class RecentProjectsFeed : IDisposable
 
         foreach (Guid id in _sharedMediaRepositories)
         {
-            if (!listed.TryGetValue(id, out GitRepositorySummary? repository)
-                || SharedMediaHostedRepositories.IsMedia(repository))
+            if (
+                !listed.TryGetValue(id, out GitRepositorySummary? repository)
+                || SharedMediaHostedRepositories.IsMedia(repository)
+            )
             {
                 continue;
             }
@@ -247,7 +263,11 @@ internal sealed class RecentProjectsFeed : IDisposable
     }
 
     private async Task MarkSharedMediaRepositoryAsync(
-        Guid repositoryId, Func<Guid, Task>? seam, HostedGitRepositoryService? service, AuthenticatedUser? user)
+        Guid repositoryId,
+        Func<Guid, Task>? seam,
+        HostedGitRepositoryService? service,
+        AuthenticatedUser? user
+    )
     {
         try
         {
@@ -258,16 +278,26 @@ internal sealed class RecentProjectsFeed : IDisposable
         }
         catch (Exception ex)
         {
-            s_logger.LogInformation(ex, "Could not mark shared media repository {RepositoryId} as media.", repositoryId);
+            s_logger.LogInformation(
+                ex,
+                "Could not mark shared media repository {RepositoryId} as media.",
+                repositoryId
+            );
         }
     }
 
     // Asks before deleting the hosted repository of item, the one it was cloned from or the one it stands for.
-    public async Task DeleteHostedRepositoryAsync(TopLevel owner, RecentProjectItem item, INotificationService notifications)
+    public async Task DeleteHostedRepositoryAsync(
+        TopLevel owner,
+        RecentProjectItem item,
+        INotificationService notifications
+    )
     {
-        if (_deletingHostedRepository
+        if (
+            _deletingHostedRepository
             || _repositorySource is not { RepositoryListUser: { } user } source
-            || !ReferenceEquals(source.User, user))
+            || !ReferenceEquals(source.User, user)
+        )
         {
             return;
         }
@@ -279,7 +309,9 @@ internal sealed class RecentProjectsFeed : IDisposable
             return;
 
         string id = repositoryId.ToString("D");
-        var repository = source.Repositories.Value.FirstOrDefault(repo => string.Equals(repo.Id, id, StringComparison.OrdinalIgnoreCase));
+        var repository = source.Repositories.Value.FirstOrDefault(repo =>
+            string.Equals(repo.Id, id, StringComparison.OrdinalIgnoreCase)
+        );
         if (repository is null)
             return;
 
@@ -298,9 +330,7 @@ internal sealed class RecentProjectsFeed : IDisposable
             if (deleted)
                 PublishHostedRepositoryDeleted(repositoryId);
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (HostedGitApiException ex)
         {
             notifications.ShowError(Strings.HostedGit_DeleteRepository, ex.Message);
@@ -317,8 +347,8 @@ internal sealed class RecentProjectsFeed : IDisposable
     }
 
     // Tells the other feeds of the window that repositoryId is gone.
-    internal void PublishHostedRepositoryDeleted(Guid repositoryId)
-        => _repositoryOwner?.PublishHostedRepositoryDeleted(this, repositoryId);
+    internal void PublishHostedRepositoryDeleted(Guid repositoryId) =>
+        _repositoryOwner?.PublishHostedRepositoryDeleted(this, repositoryId);
 
     private void OnHostedRepositoryDeleted(RecentProjectsFeed sender, Guid repositoryId)
     {
@@ -327,7 +357,10 @@ internal sealed class RecentProjectsFeed : IDisposable
 
         // Drops it now and fetches the list again, so a later match against the local clones does not bring it back.
         string id = repositoryId.ToString("D");
-        _hostedRepositories = [.. _hostedRepositories.Where(repo => !string.Equals(repo.Id, id, StringComparison.OrdinalIgnoreCase))];
+        _hostedRepositories =
+        [
+            .. _hostedRepositories.Where(repo => !string.Equals(repo.Id, id, StringComparison.OrdinalIgnoreCase)),
+        ];
         Sync();
         _ = _repositorySource?.RefreshAsync();
     }
@@ -351,9 +384,8 @@ internal sealed class RecentProjectsFeed : IDisposable
     // Holds what the recent projects list asks for, most recent first unless this list keeps places.
     private void Sync()
     {
-        string[] allRecentFiles = _configuration != null
-            ? [.. _configuration.RecentProjects.Distinct(StringComparer.Ordinal)]
-            : [];
+        string[] allRecentFiles =
+            _configuration != null ? [.. _configuration.RecentProjects.Distinct(StringComparer.Ordinal)] : [];
         var clonedIds = new HashSet<Guid>();
         var files = new List<string>();
         for (int i = 0; i < allRecentFiles.Length; i++)
@@ -367,10 +399,13 @@ internal sealed class RecentProjectsFeed : IDisposable
         var hosted = new Dictionary<Guid, GitRepositorySummary>();
         foreach (GitRepositorySummary repository in _hostedRepositories.OrderByDescending(repo => repo.UpdatedAt))
         {
-            if (Guid.TryParseExact(repository.Id, "D", out Guid id) && id != Guid.Empty
+            if (
+                Guid.TryParseExact(repository.Id, "D", out Guid id)
+                && id != Guid.Empty
                 && !clonedIds.Contains(id)
                 && !SharedMediaHostedRepositories.IsMedia(repository)
-                && !_sharedMediaRepositories.Contains(id))
+                && !_sharedMediaRepositories.Contains(id)
+            )
             {
                 hosted.TryAdd(id, repository);
             }
@@ -404,7 +439,9 @@ internal sealed class RecentProjectsFeed : IDisposable
             int current = IndexOfItem(item => item.FullName == path && !item.IsRemoteOnly);
             if (current < 0)
             {
-                var item = _thumbnailDecodeWidth is { } width ? new RecentProjectItem(path, width) : new RecentProjectItem(path);
+                var item = _thumbnailDecodeWidth is { } width
+                    ? new RecentProjectItem(path, width)
+                    : new RecentProjectItem(path);
                 _items.Insert(i, item);
                 _ = item.LoadAsync();
             }
@@ -412,7 +449,9 @@ internal sealed class RecentProjectsFeed : IDisposable
             {
                 _items.Move(current, i);
             }
-            _items[i].RepositoryLabel.Value = _localRepositories.ContainsKey(path) ? Strings.HostedGit_ClonedProject : null;
+            _items[i].RepositoryLabel.Value = _localRepositories.ContainsKey(path)
+                ? Strings.HostedGit_ClonedProject
+                : null;
         }
 
         int position = files.Count;
@@ -421,12 +460,19 @@ internal sealed class RecentProjectsFeed : IDisposable
             int current = IndexOfItem(item => item.UnclonedRepositoryId == id);
             if (current < 0)
             {
-                var item = new RecentProjectItem(id, repository.Name, repository.UpdatedAt, repository.ThumbnailUpdatedAt,
-                    _thumbnailDecodeWidth);
+                var item = new RecentProjectItem(
+                    id,
+                    repository.Name,
+                    repository.UpdatedAt,
+                    repository.ThumbnailUpdatedAt,
+                    _thumbnailDecodeWidth
+                );
                 _items.Insert(position, item);
-                if (repository.ThumbnailUpdatedAt.HasValue
+                if (
+                    repository.ThumbnailUpdatedAt.HasValue
                     && _repositorySource?.Service is { } service
-                    && _repositorySource.User is { } user)
+                    && _repositorySource.User is { } user
+                )
                 {
                     _ = item.LoadRemoteThumbnailAsync(service, user, _remoteThumbnailGate);
                 }
@@ -445,8 +491,7 @@ internal sealed class RecentProjectsFeed : IDisposable
     {
         try
         {
-            order.Replace(
-            [
+            order.Replace([
                 .. recentProjects.Except(order, StringComparer.Ordinal),
                 .. order.Intersect(recentProjects, StringComparer.Ordinal),
             ]);

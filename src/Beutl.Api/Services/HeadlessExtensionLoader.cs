@@ -42,6 +42,7 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
     private readonly Beutl.Services.LibraryService _library;
     private readonly ILogger _logger;
     private readonly object _gate = new();
+
     // Every package whose assemblies are loaded, with or without tools. The list keeps each load context alive: a
     // collectible context that nothing refers to is unloaded, and its types would stop resolving.
     private readonly List<LoadedPackage> _loaded = [];
@@ -54,7 +55,8 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         ExtensionProvider provider,
         IServiceProvider services,
         Beutl.Services.LibraryService library,
-        ILogger logger)
+        ILogger logger
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(profileDirectory);
         ArgumentNullException.ThrowIfNull(provider);
@@ -69,8 +71,11 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         _settings = new ExtensionSettingsStore(Path.Combine(profileDirectory, "extensionsSettings.json"));
         // The editor's check results name the assemblies of the editor, which this host does not have, so this host keeps
         // its own: one file for both would have each overwrite the other's result for the same package.
-        _assemblies = new PackageAssemblyLoader(new PackageCompatibility(
-            new PackageApiCheckCache(Path.Combine(profileDirectory, "packageApiChecks.mcp.json"))));
+        _assemblies = new PackageAssemblyLoader(
+            new PackageCompatibility(
+                new PackageApiCheckCache(Path.Combine(profileDirectory, "packageApiChecks.mcp.json"))
+            )
+        );
     }
 
     // The extension packages the profile has installed, in the order they were loaded, with whether each loaded: what a
@@ -92,7 +97,11 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         long started = Stopwatch.GetTimestamp();
         var repository = new InstalledPackageRepository(_profileDirectory);
         var resolver = new PackagePathResolver(Path.Combine(_profileDirectory, "packages"));
-        foreach (PackageIdentity identity in repository.GetLocalPackages().OrderBy(package => package.Id, StringComparer.OrdinalIgnoreCase))
+        foreach (
+            PackageIdentity identity in repository
+                .GetLocalPackages()
+                .OrderBy(package => package.Id, StringComparer.OrdinalIgnoreCase)
+        )
         {
             try
             {
@@ -103,9 +112,18 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
                 else
                 {
                     // The profile lists it, and its folder is gone: its types are named by the package's own id.
-                    _logger.LogWarning("Skipping package {PackageId}: its folder is not in the profile's packages folder.", identity.Id);
-                    RecordStatus(new PackageStatus(
-                        identity.Id, identity.Version.ToString(), [], "its files are not in the profile's packages folder"));
+                    _logger.LogWarning(
+                        "Skipping package {PackageId}: its folder is not in the profile's packages folder.",
+                        identity.Id
+                    );
+                    RecordStatus(
+                        new PackageStatus(
+                            identity.Id,
+                            identity.Version.ToString(),
+                            [],
+                            "its files are not in the profile's packages folder"
+                        )
+                    );
                 }
             }
             catch (Exception ex)
@@ -122,7 +140,8 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             "Loaded the installed packages in {Elapsed} ms: {Loaded} loaded, {Failed} could not be loaded here.",
             (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
             packages.Count(package => package.Failure is null),
-            packages.Count(package => package.Failure is not null));
+            packages.Count(package => package.Failure is not null)
+        );
     }
 
     private void LoadPackage(LocalPackage package)
@@ -144,7 +163,8 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             _logger.LogWarning(
                 ex,
                 "Skipping package {PackageId}: it could not be loaded here, so a project keeps the data of its types and does not draw them.",
-                package.Name);
+                package.Name
+            );
             RecordStatus(new PackageStatus(package.Name, package.Version, FindAssemblyNames(package), Describe(ex)));
             return;
         }
@@ -157,7 +177,9 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             // check is for the whole package: an exported tool can inherit McpToolExtension through a base class in
             // another assembly of the package, and its own assembly then need not name McpToolExtension.
             bool mayHoldTools = assemblies.Any(assembly => ReferencesMcpToolExtension(assembly.Location));
-            IEnumerable<Type> types = mayHoldTools ? assemblies.SelectMany(assembly => FindExtensionTypes(assembly, package)) : [];
+            IEnumerable<Type> types = mayHoldTools
+                ? assemblies.SelectMany(assembly => FindExtensionTypes(assembly, package))
+                : [];
             // The software first, which a tool may look for as it loads.
             foreach (Type type in types.OrderBy(type => type.IsAssignableTo(typeof(McpToolExtension))))
             {
@@ -174,7 +196,11 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Skipping the MCP tools of package {PackageId}: they could not be loaded here.", package.Name);
+            _logger.LogWarning(
+                ex,
+                "Skipping the MCP tools of package {PackageId}: they could not be loaded here.",
+                package.Name
+            );
             foreach (Extension extension in extensions)
                 RollBack(extension, unload: true);
             extensions.Clear();
@@ -187,18 +213,29 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             _loaded.Add(new LoadedPackage(package, loadContext, extensions));
         }
 
-        RecordStatus(new PackageStatus(
-            package.Name, package.Version, [.. assemblies.Select(assembly => assembly.GetName().Name).OfType<string>()], null));
+        RecordStatus(
+            new PackageStatus(
+                package.Name,
+                package.Version,
+                [.. assemblies.Select(assembly => assembly.GetName().Name).OfType<string>()],
+                null
+            )
+        );
 
         if (extensions.OfType<McpToolExtension>().Count() is > 0 and var toolExtensions)
         {
             _logger.LogInformation(
-                "Loaded {Count} MCP tool extension(s) of package {PackageId}.", toolExtensions, package.Name);
+                "Loaded {Count} MCP tool extension(s) of package {PackageId}.",
+                toolExtensions,
+                package.Name
+            );
         }
         else
         {
             _logger.LogInformation(
-                "Loaded the assemblies of package {PackageId}, which have no MCP tools, so that its types resolve.", package.Name);
+                "Loaded the assemblies of package {PackageId}, which have no MCP tools, so that its types resolve.",
+                package.Name
+            );
         }
     }
 
@@ -215,7 +252,13 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
     {
         try
         {
-            return [.. _assemblies.FindAssemblyPaths(package.InstalledPath).Select(Path.GetFileNameWithoutExtension).OfType<string>()];
+            return
+            [
+                .. _assemblies
+                    .FindAssemblyPaths(package.InstalledPath)
+                    .Select(Path.GetFileNameWithoutExtension)
+                    .OfType<string>(),
+            ];
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -230,7 +273,9 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         if (exception is PackageApiMismatchException mismatch)
         {
             string examples = string.Join(", ", mismatch.Problems.Take(3).Select(problem => problem.Api));
-            string builtFor = mismatch.Package.TargetVersion is { } target ? $"it was built for Beutl {target} and uses" : "it uses";
+            string builtFor = mismatch.Package.TargetVersion is { } target
+                ? $"it was built for Beutl {target} and uses"
+                : "it uses";
             return $"{builtFor} {mismatch.Problems.Count} API(s) that Beutl {BeutlApplication.Version} does not have, such as {examples}";
         }
 
@@ -255,8 +300,11 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         {
             _logger.LogInformation(
                 "{Count} type(s) of {Assembly} in package {PackageId} cannot load here and are skipped: {Reason}",
-                ex.Types.Count(type => type is null), assembly.GetName().Name, package.Name,
-                ex.LoaderExceptions.FirstOrDefault()?.Message);
+                ex.Types.Count(type => type is null),
+                assembly.GetName().Name,
+                package.Name,
+                ex.LoaderExceptions.FirstOrDefault()?.Message
+            );
             types = [.. ex.Types.OfType<Type>()];
         }
 
@@ -265,14 +313,23 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             bool isExtension;
             try
             {
-                isExtension = type.IsVisible
-                              && !type.IsAbstract
-                              && (type.IsAssignableTo(typeof(McpToolExtension)) || type.IsAssignableTo(typeof(RuntimeComponentExtension)))
-                              && type.GetCustomAttribute<ExportAttribute>() is not null;
+                isExtension =
+                    type.IsVisible
+                    && !type.IsAbstract
+                    && (
+                        type.IsAssignableTo(typeof(McpToolExtension))
+                        || type.IsAssignableTo(typeof(RuntimeComponentExtension))
+                    )
+                    && type.GetCustomAttribute<ExportAttribute>() is not null;
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Skipping type {Type} of package {PackageId}: it could not be inspected.", type.FullName, package.Name);
+                _logger.LogWarning(
+                    ex,
+                    "Skipping type {Type} of package {PackageId}: it could not be inspected.",
+                    type.FullName,
+                    package.Name
+                );
                 continue;
             }
 
@@ -305,12 +362,18 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         {
             _library.RegisterItems(items);
             _logger.LogInformation(
-                "Registered {Count} library item(s) of package {PackageId}.", items.Count, package.Name);
+                "Registered {Count} library item(s) of package {PackageId}.",
+                items.Count,
+                package.Name
+            );
         }
         catch (Exception ex)
         {
             _logger.LogWarning(
-                ex, "Skipping the library items of package {PackageId}: they could not be registered here.", package.Name);
+                ex,
+                "Skipping the library items of package {PackageId}: they could not be registered here.",
+                package.Name
+            );
         }
     }
 
@@ -333,18 +396,22 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             bool isLibraryType;
             try
             {
-                isLibraryType = type.IsVisible
-                                && type.IsClass
-                                && !type.IsAbstract
-                                && !type.ContainsGenericParameters
-                                && type.GetConstructor(Type.EmptyTypes) is not null
-                                && FindLibraryFormats(type).Length > 0;
+                isLibraryType =
+                    type.IsVisible
+                    && type.IsClass
+                    && !type.IsAbstract
+                    && !type.ContainsGenericParameters
+                    && type.GetConstructor(Type.EmptyTypes) is not null
+                    && FindLibraryFormats(type).Length > 0;
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 _logger.LogWarning(
-                    ex, "Skipping type {Type} of package {PackageId}: it could not be inspected as a library item.",
-                    type.FullName, package.Name);
+                    ex,
+                    "Skipping type {Type} of package {PackageId}: it could not be inspected as a library item.",
+                    type.FullName,
+                    package.Name
+                );
                 continue;
             }
 
@@ -395,7 +462,12 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Skipping extension {Type} of package {PackageId}: it could not be loaded here.", type.FullName, package.Name);
+            _logger.LogWarning(
+                ex,
+                "Skipping extension {Type} of package {PackageId}: it could not be loaded here.",
+                type.FullName,
+                package.Name
+            );
             if (extension is not null)
                 RollBack(extension, loadStarted);
             return null;
@@ -462,8 +534,10 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             foreach (TypeReferenceHandle handle in reader.TypeReferences)
             {
                 TypeReference reference = reader.GetTypeReference(handle);
-                if (reader.StringComparer.Equals(reference.Name, nameof(McpToolExtension))
-                    && reader.StringComparer.Equals(reference.Namespace, "Beutl.Extensibility"))
+                if (
+                    reader.StringComparer.Equals(reference.Name, nameof(McpToolExtension))
+                    && reader.StringComparer.Equals(reference.Namespace, "Beutl.Extensibility")
+                )
                 {
                     return true;
                 }
@@ -515,7 +589,8 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             {
                 _logger.LogWarning(
                     "A tool of package {PackageId} was still running at shutdown, so its extensions were not unloaded.",
-                    package.Package.Name);
+                    package.Package.Name
+                );
             }
             catch (Exception ex)
             {
@@ -524,7 +599,11 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         }
     }
 
-    private sealed record LoadedPackage(LocalPackage Package, PluginLoadContext LoadContext, IReadOnlyList<Extension> Extensions);
+    private sealed record LoadedPackage(
+        LocalPackage Package,
+        PluginLoadContext LoadContext,
+        IReadOnlyList<Extension> Extensions
+    );
 }
 
 // An installed extension package as this host loaded it. Assemblies are the names of those it brings, which the types it adds

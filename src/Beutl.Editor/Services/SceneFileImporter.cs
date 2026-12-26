@@ -14,11 +14,13 @@ using Beutl.Services;
 namespace Beutl.Editor.Services;
 
 internal sealed record SceneFileImportResult(
-    ElementAddResult AddResult, int FirstCaptionIndex, IReadOnlyList<string> FilesWithSkippedCues)
+    ElementAddResult AddResult,
+    int FirstCaptionIndex,
+    IReadOnlyList<string> FilesWithSkippedCues
+)
 {
-    public Element? FirstCaption => AddResult.Items.Count > FirstCaptionIndex
-        ? AddResult.Items[FirstCaptionIndex].PrimaryElement
-        : null;
+    public Element? FirstCaption =>
+        AddResult.Items.Count > FirstCaptionIndex ? AddResult.Items[FirstCaptionIndex].PrimaryElement : null;
 }
 
 internal sealed class SceneFileImporter(
@@ -27,7 +29,8 @@ internal sealed class SceneFileImporter(
     ObjectTemplateService templates,
     INotificationService notifications,
     Func<bool> hasFileSourceOverride,
-    IEditorContext editor)
+    IEditorContext editor
+)
 {
     private static readonly MediaTime s_defaultLength = MediaTime.FromSeconds(5);
 
@@ -39,15 +42,21 @@ internal sealed class SceneFileImporter(
         Point? position = null,
         Func<IReadOnlyList<CaptionTemplate>, Task<CaptionTemplate?>>? chooseCaptionTemplate = null,
         Func<ElementDescription, ElementDescription>? place = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
-        if (files.Count == 0) return null;
+        if (files.Count == 0)
+            return null;
 
         // A drag starts with whichever file was grabbed, so base the layout on the names.
         var byName = StringComparer.Create(CultureInfo.CurrentCulture, CompareOptions.NumericOrdering);
-        string[] ordered = [.. files.Distinct(StringComparer.Ordinal)
-            .OrderBy(Path.GetFileName, byName)
-            .ThenBy(static file => file, StringComparer.Ordinal)];
+        string[] ordered =
+        [
+            .. files
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(Path.GetFileName, byName)
+                .ThenBy(static file => file, StringComparer.Ordinal),
+        ];
         string[] captions = [.. ordered.Where(CaptionFileImport.IsCaptionFile)];
         CaptionTemplate? captionTemplate = null;
         if (captions.Length > 0)
@@ -56,7 +65,8 @@ internal sealed class SceneFileImporter(
             {
                 IReadOnlyList<CaptionTemplate> choices = CaptionFileImport.GetTemplates(templates);
                 captionTemplate = choices.Count == 1 ? choices[0] : await chooseCaptionTemplate(choices);
-                if (captionTemplate is null || !editor.IsEnabled.Value) return null;
+                if (captionTemplate is null || !editor.IsEnabled.Value)
+                    return null;
             }
             else
             {
@@ -68,19 +78,37 @@ internal sealed class SceneFileImporter(
         string[] clipFiles = [.. ordered.Except(captions)];
         List<ElementDescription> descriptions = await Task.Run(
             () => CreateClipDescriptions(clipFiles, start, layer, position, cancellationToken),
-            cancellationToken);
+            cancellationToken
+        );
         if (descriptions.Count == 0 && captions.Length == 0)
         {
             // Let the element adder explain the refusal when no file is recognized.
-            descriptions.Add(new ElementDescription(start, s_defaultLength, layer, new ElementSource.File(ordered[0]), Position: position));
+            descriptions.Add(
+                new ElementDescription(
+                    start,
+                    s_defaultLength,
+                    layer,
+                    new ElementSource.File(ordered[0]),
+                    Position: position
+                )
+            );
         }
 
-        if (place is not null) descriptions = [.. descriptions.Select(place)];
+        if (place is not null)
+            descriptions = [.. descriptions.Select(place)];
         int firstCaptionIndex = descriptions.Count;
-        IReadOnlyList<string> skippedCues = captionTemplate is null ? []
+        IReadOnlyList<string> skippedCues = captionTemplate is null
+            ? []
             : await CaptionFileImport.AppendDescriptionsAsync(
-                scene, captions, descriptions, captionTemplate, notifications, cancellationToken);
-        if (descriptions.Count == 0) return null;
+                scene,
+                captions,
+                descriptions,
+                captionTemplate,
+                notifications,
+                cancellationToken
+            );
+        if (descriptions.Count == 0)
+            return null;
 
         ElementAddResult result = await adder.AddAsync(descriptions, cancellationToken);
         return new SceneFileImportResult(result, firstCaptionIndex, skippedCues);
@@ -92,12 +120,18 @@ internal sealed class SceneFileImporter(
         {
             notifications.ShowWarning(
                 Strings.AddElement,
-                string.Format(CultureInfo.CurrentCulture, Strings.SubtitleFile_SomeSkipped, Path.GetFileName(file)));
+                string.Format(CultureInfo.CurrentCulture, Strings.SubtitleFile_SomeSkipped, Path.GetFileName(file))
+            );
         }
     }
 
     private List<ElementDescription> CreateClipDescriptions(
-        IReadOnlyList<string> files, MediaTime start, int layer, Point? position, CancellationToken cancellationToken)
+        IReadOnlyList<string> files,
+        MediaTime start,
+        int layer,
+        Point? position,
+        CancellationToken cancellationToken
+    )
     {
         var clips = new List<(string File, ObjectTemplateItem? Template)>();
         var sounds = new List<string>();
@@ -109,9 +143,11 @@ internal sealed class SceneFileImporter(
         foreach (string file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (string.Equals(Path.GetExtension(file), ".json", StringComparison.OrdinalIgnoreCase)
+            if (
+                string.Equals(Path.GetExtension(file), ".json", StringComparison.OrdinalIgnoreCase)
                 && templates.TryLoadFromFile(file) is { } template
-                && ElementTemplateResolver.CanCreateDescription(template))
+                && ElementTemplateResolver.CanCreateDescription(template)
+            )
             {
                 clips.Add((file, template));
             }
@@ -123,8 +159,10 @@ internal sealed class SceneFileImporter(
             {
                 clips.Add((file, null));
             }
-            else if (MediaFileMatcher.Matches(file, video)
-                     && (files.Count == 1 || !MediaFileMatcher.Matches(file, audio) || HoldsVideo(file, decoders)))
+            else if (
+                MediaFileMatcher.Matches(file, video)
+                && (files.Count == 1 || !MediaFileMatcher.Matches(file, audio) || HoldsVideo(file, decoders))
+            )
             {
                 clips.Add((file, null));
                 // A video's own sound uses the next layer.
@@ -148,7 +186,13 @@ internal sealed class SceneFileImporter(
         foreach ((string file, ObjectTemplateItem? template) in clips)
         {
             ElementDescription description = template is null
-                ? new ElementDescription(start, s_defaultLength, layer, new ElementSource.File(file), Position: position)
+                ? new ElementDescription(
+                    start,
+                    s_defaultLength,
+                    layer,
+                    new ElementSource.File(file),
+                    Position: position
+                )
                 : ElementTemplateResolver.CreateDescription(template, start, layer);
             descriptions.Add(description with { FollowsPrevious = true });
         }
@@ -160,11 +204,18 @@ internal sealed class SceneFileImporter(
 
         foreach (string sound in sounds)
         {
-            descriptions.Add(new ElementDescription(start, s_defaultLength, checked(layer + clipLayerCount), new ElementSource.File(sound))
-            {
-                FollowsPrevious = true,
-                PlaceOnSeparateAudioTrack = clips.Count > 0,
-            });
+            descriptions.Add(
+                new ElementDescription(
+                    start,
+                    s_defaultLength,
+                    checked(layer + clipLayerCount),
+                    new ElementSource.File(sound)
+                )
+                {
+                    FollowsPrevious = true,
+                    PlaceOnSeparateAudioTrack = clips.Count > 0,
+                }
+            );
         }
         return descriptions;
     }
@@ -183,7 +234,8 @@ internal sealed class SceneFileImporter(
             s_defaultLength,
             layer,
             new ElementSource.EngineObject(() => CreatePageClip(file)),
-            Name: Path.GetFileNameWithoutExtension(file))
+            Name: Path.GetFileNameWithoutExtension(file)
+        )
         {
             FollowsPrevious = true,
         };

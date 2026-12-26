@@ -20,18 +20,31 @@ internal sealed partial class AgentTabViewModel
             return GetMentionSuggestions(token.Prefix);
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        AgentComposerSuggestion[] builtIn = token.Trigger == '/'
-            ? [new("compact", AgentStrings.CompactContext, AgentComposerSuggestionKind.Command),
-                new("clear", AgentStrings.ClearContext, AgentComposerSuggestionKind.Command)]
-            : [];
-        return builtIn.Concat(_host.BundledSkills).Concat(_providerSuggestions)
-            .Where(suggestion => !string.IsNullOrWhiteSpace(suggestion.Name)
-                && (token.Trigger == '/' || suggestion.Kind == AgentComposerSuggestionKind.Skill))
+        AgentComposerSuggestion[] builtIn =
+            token.Trigger == '/'
+                ?
+                [
+                    new("compact", AgentStrings.CompactContext, AgentComposerSuggestionKind.Command),
+                    new("clear", AgentStrings.ClearContext, AgentComposerSuggestionKind.Command),
+                ]
+                : [];
+        return builtIn
+            .Concat(_host.BundledSkills)
+            .Concat(_providerSuggestions)
+            .Where(suggestion =>
+                !string.IsNullOrWhiteSpace(suggestion.Name)
+                && (token.Trigger == '/' || suggestion.Kind == AgentComposerSuggestionKind.Skill)
+            )
             .Select(suggestion => (Suggestion: suggestion, Name: NormalizeSuggestionName(suggestion.Name)))
-            .Where(item => item.Name.Length > 0 && item.Name.All(AgentComposerToken.IsNameCharacter)
-                && item.Name.StartsWith(token.Prefix, StringComparison.OrdinalIgnoreCase) && names.Add(item.Name))
+            .Where(item =>
+                item.Name.Length > 0
+                && item.Name.All(AgentComposerToken.IsNameCharacter)
+                && item.Name.StartsWith(token.Prefix, StringComparison.OrdinalIgnoreCase)
+                && names.Add(item.Name)
+            )
             .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(item => new AgentComposerSuggestionRow(token.Trigger + item.Name, item.Suggestion)).ToArray();
+            .Select(item => new AgentComposerSuggestionRow(token.Trigger + item.Name, item.Suggestion))
+            .ToArray();
     }
 
     private AgentComposerSuggestionRow[] GetMentionSuggestions(string prefix)
@@ -39,10 +52,14 @@ internal sealed partial class AgentTabViewModel
         prefix = prefix.Replace('\\', '/');
         var matches = _mentionCandidates
             .Select(candidate => new AgentComposerSuggestionRow(MentionToken(candidate.Mention), Candidate: candidate))
-            .Where(row => row.Title.Contains(prefix, StringComparison.OrdinalIgnoreCase)
+            .Where(row =>
+                row.Title.Contains(prefix, StringComparison.OrdinalIgnoreCase)
                 || row.Token.Contains(prefix, StringComparison.OrdinalIgnoreCase)
-                || (row.Candidate!.Mention.Kind == AgentContextMentionKind.File
-                    && row.Candidate.Detail.Contains(prefix, StringComparison.OrdinalIgnoreCase)))
+                || (
+                    row.Candidate!.Mention.Kind == AgentContextMentionKind.File
+                    && row.Candidate.Detail.Contains(prefix, StringComparison.OrdinalIgnoreCase)
+                )
+            )
             .OrderBy(row => row.Candidate!.Mention.Kind)
             .ThenBy(row => row.Title, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.Detail, StringComparer.OrdinalIgnoreCase)
@@ -57,8 +74,10 @@ internal sealed partial class AgentTabViewModel
 
     private static string MentionToken(AgentContextMention mention)
     {
-        string name = string.Concat(mention.Name.Select(character =>
-            AgentComposerToken.IsNameCharacter(character) ? character : '-')).Trim('-');
+        string name = string.Concat(
+                mention.Name.Select(character => AgentComposerToken.IsNameCharacter(character) ? character : '-')
+            )
+            .Trim('-');
         return "@" + (name.Length == 0 ? mention.Kind.ToString().ToLowerInvariant() : name);
     }
 
@@ -76,9 +95,16 @@ internal sealed partial class AgentTabViewModel
     {
         string token = baseToken;
         int suffix = 2;
-        while (_acceptedMentions.TryGetValue(token, out var existing)
-            && (existing.Kind != mention.Kind || existing.TargetId != mention.TargetId || existing.Path != mention.Path
-                || existing.SceneId != mention.SceneId || existing.ElementId != mention.ElementId))
+        while (
+            _acceptedMentions.TryGetValue(token, out var existing)
+            && (
+                existing.Kind != mention.Kind
+                || existing.TargetId != mention.TargetId
+                || existing.Path != mention.Path
+                || existing.SceneId != mention.SceneId
+                || existing.ElementId != mention.ElementId
+            )
+        )
         {
             token = FormattableString.Invariant($"{baseToken}-{suffix++}");
         }
@@ -95,13 +121,19 @@ internal sealed partial class AgentTabViewModel
         var ordered = new List<AgentContextMention>();
         for (int index = 0; index < prompt.Length; index++)
         {
-            if (prompt[index] != '@' || (index > 0 && !char.IsWhiteSpace(prompt[index - 1]))
-                || !AgentComposerToken.TryFind(prompt, index + 1, out var token))
+            if (
+                prompt[index] != '@'
+                || (index > 0 && !char.IsWhiteSpace(prompt[index - 1]))
+                || !AgentComposerToken.TryFind(prompt, index + 1, out var token)
+            )
                 continue;
             string name = prompt[index..token.End];
-            if ((_acceptedMentions.TryGetValue(name, out var mention)
-                 || _acceptedMentions.TryGetValue(name.TrimEnd('.', ':'), out mention))
-                && mentions.Add(mention))
+            if (
+                (
+                    _acceptedMentions.TryGetValue(name, out var mention)
+                    || _acceptedMentions.TryGetValue(name.TrimEnd('.', ':'), out mention)
+                ) && mentions.Add(mention)
+            )
             {
                 ordered.Add(mention);
             }
@@ -123,10 +155,14 @@ internal sealed partial class AgentTabViewModel
     private string[] GetInvokedProviderSkills(string prompt)
     {
         var names = AgentComposerToken.InvokedNames(prompt).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return _providerSuggestions.Where(suggestion => suggestion.Kind == AgentComposerSuggestionKind.Skill
-                && !string.IsNullOrWhiteSpace(suggestion.Name))
-            .Select(suggestion => NormalizeSuggestionName(suggestion.Name)).Where(names.Contains)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return _providerSuggestions
+            .Where(suggestion =>
+                suggestion.Kind == AgentComposerSuggestionKind.Skill && !string.IsNullOrWhiteSpace(suggestion.Name)
+            )
+            .Select(suggestion => NormalizeSuggestionName(suggestion.Name))
+            .Where(names.Contains)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
     }
 
     private static string NormalizeSuggestionName(string name) => name.Trim().TrimStart('/', '$');
@@ -163,9 +199,7 @@ internal sealed partial class AgentTabViewModel
                 ComposerSuggestionsChanged?.Invoke();
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
         {
             if (!_disposed && version == _mentionVersion)
@@ -194,21 +228,20 @@ internal sealed partial class AgentTabViewModel
                 ComposerSuggestionsChanged?.Invoke();
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
     }
 
-    private void OnComposerSuggestionsChanged(AgentComposerSuggestionsChanged update) => Post(() =>
-    {
-        if (update.ThreadId != _selectedThread?.Id)
-            return;
+    private void OnComposerSuggestionsChanged(AgentComposerSuggestionsChanged update) =>
+        Post(() =>
+        {
+            if (update.ThreadId != _selectedThread?.Id)
+                return;
 
-        _suggestionsVersion++;
-        _suggestionsRequested = true;
-        _providerSuggestions = update.Suggestions;
-        ComposerSuggestionsChanged?.Invoke();
-    });
+            _suggestionsVersion++;
+            _suggestionsRequested = true;
+            _providerSuggestions = update.Suggestions;
+            ComposerSuggestionsChanged?.Invoke();
+        });
 
     private void ResetComposerSuggestions()
     {
@@ -221,17 +254,23 @@ internal sealed partial class AgentTabViewModel
 }
 
 internal sealed record AgentComposerSuggestionRow(
-    string Token, AgentComposerSuggestion? Suggestion = null, AgentMentionCandidate? Candidate = null)
+    string Token,
+    AgentComposerSuggestion? Suggestion = null,
+    AgentMentionCandidate? Candidate = null
+)
 {
     public string Title => Candidate is { } candidate ? "@" + candidate.Mention.Name : Token;
     public string? ArgumentHint => Suggestion?.ArgumentHint;
     public string? Detail => Candidate?.Detail ?? Suggestion?.Description;
-    public string KindLabel => Candidate?.Mention.Kind switch
-    {
-        AgentContextMentionKind.Scene => AgentStrings.MentionScene,
-        AgentContextMentionKind.Element => AgentStrings.MentionElement,
-        AgentContextMentionKind.File => AgentStrings.MentionFile,
-        AgentContextMentionKind.Object => AgentStrings.MentionObject,
-        _ => Suggestion?.Kind == AgentComposerSuggestionKind.Skill ? AgentStrings.SuggestionSkill : AgentStrings.SuggestionCommand
-    };
+    public string KindLabel =>
+        Candidate?.Mention.Kind switch
+        {
+            AgentContextMentionKind.Scene => AgentStrings.MentionScene,
+            AgentContextMentionKind.Element => AgentStrings.MentionElement,
+            AgentContextMentionKind.File => AgentStrings.MentionFile,
+            AgentContextMentionKind.Object => AgentStrings.MentionObject,
+            _ => Suggestion?.Kind == AgentComposerSuggestionKind.Skill
+                ? AgentStrings.SuggestionSkill
+                : AgentStrings.SuggestionCommand,
+        };
 }

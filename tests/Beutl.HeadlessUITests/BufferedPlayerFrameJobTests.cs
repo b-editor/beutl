@@ -1,11 +1,9 @@
 ﻿using Avalonia.Headless.NUnit;
-
 using Beutl.Graphics.Rendering;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
-
 using Reactive.Bindings;
 
 namespace Beutl.HeadlessUITests;
@@ -45,7 +43,11 @@ public class BufferedPlayerFrameJobTests
         {
             player.Start(RangeOf(editor));
             await arrival.WaitAsync(TimeSpan.FromSeconds(20));
-            Assert.That(player.QueuedFrames, Is.EqualTo(1), "The producer must be held while it draws the second frame.");
+            Assert.That(
+                player.QueuedFrames,
+                Is.EqualTo(1),
+                "The producer must be held while it draws the second frame."
+            );
 
             // Not Invoke, which would wait for the frame that waits at the gate.
             Task<int> job = RenderThread.Dispatcher.InvokeAsync(() => player.QueuedFrames);
@@ -54,17 +56,25 @@ public class BufferedPlayerFrameJobTests
             Assert.That(queued, Is.LessThan(BudgetFrames), "The job must not wait for the read-ahead to fill.");
 
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => player.QueuedFrames == BudgetFrames, TimeSpan.FromSeconds(20), pump: false);
+                () => player.QueuedFrames == BudgetFrames,
+                TimeSpan.FromSeconds(20),
+                pump: false
+            );
             Assert.DoesNotThrow(
                 () => RenderThread.Dispatcher.Invoke(static () => { }, TimeSpan.FromSeconds(5)),
-                "A full read-ahead must leave the render thread free.");
+                "A full read-ahead must leave the render thread free."
+            );
             Assert.That(player.ProducerStopped, Is.False);
         }
         finally
         {
             gate.Open();
             isPlaying.Value = false;
-            await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(10), pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => player.ProducerStopped,
+                TimeSpan.FromSeconds(10),
+                pump: false
+            );
         }
     }
 
@@ -79,7 +89,10 @@ public class BufferedPlayerFrameJobTests
         using BufferedPlayer player = CreatePlayer(editor, isPlaying);
         player.Start(RangeOf(editor));
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => player.QueuedFrames == BudgetFrames, TimeSpan.FromSeconds(20), pump: false);
+            () => player.QueuedFrames == BudgetFrames,
+            TimeSpan.FromSeconds(20),
+            pump: false
+        );
 
         if (dispose)
             player.Dispose();
@@ -90,14 +103,14 @@ public class BufferedPlayerFrameJobTests
         Assert.That(player.QueuedFrames, Is.EqualTo(dispose ? 0 : BudgetFrames));
     }
 
-    private static BufferedPlayer CreatePlayer(EditViewModel editor, ReactivePropertySlim<bool> isPlaying)
-        => new(editor, isPlaying, new Rational(Rate), CancellationToken.None)
+    private static BufferedPlayer CreatePlayer(EditViewModel editor, ReactivePropertySlim<bool> isPlaying) =>
+        new(editor, isPlaying, new Rational(Rate), CancellationToken.None)
         {
             ReadAheadBytes = ReadAheadBudget.SnapshotBytes(editor.Renderer.Value.DeviceSize) * BudgetFrames,
         };
 
-    private static PlaybackRange RangeOf(EditViewModel editor)
-        => PlaybackRange.From(MediaTime.Zero, editor.Scene.Start.Value, editor.Scene.Duration.Value, new Rational(Rate));
+    private static PlaybackRange RangeOf(EditViewModel editor) =>
+        PlaybackRange.From(MediaTime.Zero, editor.Scene.Start.Value, editor.Scene.Duration.Value, new Rational(Rate));
 
     private static async Task<EditViewModel> OpenEditor()
     {

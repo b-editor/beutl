@@ -37,34 +37,57 @@ public sealed class DeclarativeAnimationTests
         var red = (IProperty<byte>)components.Components[0];
         var animation = new KeyFrameAnimation<byte>();
         animation.KeyFrames.Add(new KeyFrame<byte> { Value = { Value = 0 } });
-        animation.KeyFrames.Add(new KeyFrame<byte> { Value = { Value = 255 }, KeyTime = { Value = MediaTime.FromSeconds(2) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<byte> { Value = { Value = 255 }, KeyTime = { Value = MediaTime.FromSeconds(2) } }
+        );
         red.SetKeyFrameAnimation(animation);
         JsonObject brushJson = DocumentJson.Serialize(desiredBrush);
         var newTracks = brushJson["Animations"]!["Color"]!.AsObject();
         newTracks.Remove("Id");
         var redJson = newTracks["Animations"]!["R"]!.AsObject();
         redJson.Remove("Id");
-        foreach (var key in redJson["KeyFrames"]!.AsArray()) key!.AsObject().Remove("Id");
-        var result = tools.ApplyEdit(patch: PatchTextObject(element, text, new JsonObject { ["Fill"] = brushJson }), schemaVersion: SchemaVersion.Current);
+        foreach (var key in redJson["KeyFrames"]!.AsArray())
+            key!.AsObject().Remove("Id");
+        var result = tools.ApplyEdit(
+            patch: PatchTextObject(element, text, new JsonObject { ["Fill"] = brushJson }),
+            schemaVersion: SchemaVersion.Current
+        );
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(brush.Color.GetPropertyAnimation(), Is.InstanceOf<IComponentAnimation>());
-        Assert.That(brush.Color.Evaluate(new CompositionContext(MediaTime.FromSeconds(1)) { Fonts = TestFonts.Manager }).R, Is.EqualTo(188));
+        Assert.That(
+            brush.Color.Evaluate(new CompositionContext(MediaTime.FromSeconds(1)) { Fonts = TestFonts.Manager }).R,
+            Is.EqualTo(188)
+        );
 
         var liveComponents = (IComponentAnimation)brush.Color.GetPropertyAnimation()!;
         var liveRed = liveComponents.Components.Single(p => p.Name == "R").GetKeyFrameAnimation()!;
         var firstKey = liveRed.KeyFrames[0];
         brushJson = DocumentJson.Serialize(brush);
-        brushJson["Animations"]!["Color"]!["Animations"]!["R"]!["KeyFrames"]![0]!["KeyTime"] = TimeSpan.FromSeconds(3).ToString("c");
+        brushJson["Animations"]!["Color"]!["Animations"]!["R"]!["KeyFrames"]![0]!["KeyTime"] = TimeSpan
+            .FromSeconds(3)
+            .ToString("c");
         brushJson["Animations"]!["Color"]!["Animations"]!["R"]!["KeyFrames"]![1]!["Value"] = 128;
-        result = tools.ApplyEdit(patch: PatchTextObject(element, text, new JsonObject { ["Fill"] = brushJson }), schemaVersion: SchemaVersion.Current);
+        result = tools.ApplyEdit(
+            patch: PatchTextObject(element, text, new JsonObject { ["Fill"] = brushJson }),
+            schemaVersion: SchemaVersion.Current
+        );
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        Assert.That(brush.Color.Evaluate(new CompositionContext(MediaTime.FromSeconds(2)) { Fonts = TestFonts.Manager }).R, Is.EqualTo(128));
-        Assert.That(brush.Color.Evaluate(new CompositionContext(MediaTime.FromSeconds(2)) { Fonts = TestFonts.Manager }).G, Is.EqualTo(40));
+        Assert.That(
+            brush.Color.Evaluate(new CompositionContext(MediaTime.FromSeconds(2)) { Fonts = TestFonts.Manager }).R,
+            Is.EqualTo(128)
+        );
+        Assert.That(
+            brush.Color.Evaluate(new CompositionContext(MediaTime.FromSeconds(2)) { Fonts = TestFonts.Manager }).G,
+            Is.EqualTo(40)
+        );
         Assert.Multiple(() =>
         {
             Assert.That(liveComponents.Components[0].GetKeyFrameAnimation(), Is.SameAs(liveRed));
             Assert.That(liveRed.KeyFrames.Last(), Is.SameAs(firstKey));
-            Assert.That(brush.Color.Evaluate(new CompositionContext(MediaTime.FromSeconds(3)) { Fonts = TestFonts.Manager }).R, Is.Zero);
+            Assert.That(
+                brush.Color.Evaluate(new CompositionContext(MediaTime.FromSeconds(3)) { Fonts = TestFonts.Manager }).R,
+                Is.Zero
+            );
         });
     }
 
@@ -85,14 +108,21 @@ public sealed class DeclarativeAnimationTests
         keys[0]!["Value"] = -10;
         keys[0]!["KeyTime"] = TimeSpan.FromSeconds(3).ToString("c");
 
-        var result = session.CreateEditTools().ApplyEdit(
-            patch: PatchTextObject(element, text, new JsonObject { ["FilterEffect"] = json }), schemaVersion: SchemaVersion.Current);
+        var result = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: PatchTextObject(element, text, new JsonObject { ["FilterEffect"] = json }),
+                schemaVersion: SchemaVersion.Current
+            );
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         var components = (IComponentAnimation)blur.Sigma.GetPropertyAnimation()!;
         var animation = components.Components.Single(p => p.Name == "Width").GetKeyFrameAnimation()!;
         Assert.That(animation.KeyFrames.Select(k => k.KeyTime.Value), Is.Ordered);
         Assert.That(animation.KeyFrames.Last().Value, Is.EqualTo(0f));
-        Assert.That(blur.Sigma.Evaluate(new CompositionContext(MediaTime.FromSeconds(3)) { Fonts = TestFonts.Manager }), Is.EqualTo(Size.Empty));
+        Assert.That(
+            blur.Sigma.Evaluate(new CompositionContext(MediaTime.FromSeconds(3)) { Fonts = TestFonts.Manager }),
+            Is.EqualTo(Size.Empty)
+        );
     }
 
     [TestCase(false)]
@@ -102,12 +132,16 @@ public sealed class DeclarativeAnimationTests
         Scene scene = CreateSceneWithText(out Element element, out TextBlock text);
         text.TransformOrigin.Value = new RelativePoint(10, 20, RelativeUnit.Absolute);
         var animation = new KeyFrameAnimation<RelativePoint>();
-        animation.KeyFrames.Add(new KeyFrame<RelativePoint> { Value = { Value = new RelativePoint(0.25f, 0.5f, RelativeUnit.Relative) } });
-        animation.KeyFrames.Add(new KeyFrame<RelativePoint>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(2) },
-            Value = { Value = new RelativePoint(0.75f, 1, RelativeUnit.Relative) }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<RelativePoint> { Value = { Value = new RelativePoint(0.25f, 0.5f, RelativeUnit.Relative) } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<RelativePoint>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = new RelativePoint(0.75f, 1, RelativeUnit.Relative) },
+            }
+        );
         text.TransformOrigin.SetKeyFrameAnimation(animation);
         var components = (ComponentAnimation<RelativePoint, float>)ComponentAnimations.Separate(text.TransformOrigin);
         var unitSource = components.UnitSource.Value;
@@ -117,21 +151,31 @@ public sealed class DeclarativeAnimationTests
         EditTools tools = session.CreateEditTools();
 
         // Omitting UnitSource from a partial patch must retain the inherited schedule.
-        var update = tools.ApplyEdit(patch: PatchAnimation(new JsonObject { ["BaseValue"] = "100, 200" }), schemaVersion: SchemaVersion.Current);
+        var update = tools.ApplyEdit(
+            patch: PatchAnimation(new JsonObject { ["BaseValue"] = "100, 200" }),
+            schemaVersion: SchemaVersion.Current
+        );
         Assert.That(update.IsSuccess, Is.True, update.Error?.Message);
         Assert.That(components.UnitSource.Value, Is.SameAs(unitSource));
-        Assert.That(text.TransformOrigin.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }),
-            Is.EqualTo(new RelativePoint(0.25f, 0.5f, RelativeUnit.Relative)));
+        Assert.That(
+            text.TransformOrigin.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }),
+            Is.EqualTo(new RelativePoint(0.25f, 0.5f, RelativeUnit.Relative))
+        );
 
         ToolResult<ApplyEditResponse> remove;
         if (usePatch)
         {
-            remove = tools.ApplyEdit(patch: PatchAnimation(new JsonObject { ["UnitSource"] = null }), schemaVersion: SchemaVersion.Current);
+            remove = tools.ApplyEdit(
+                patch: PatchAnimation(new JsonObject { ["UnitSource"] = null }),
+                schemaVersion: SchemaVersion.Current
+            );
         }
         else
         {
             JsonObject desired = session.Documents.Read(session.Root);
-            desired["Elements"]![0]!["Objects"]![0]!["Animations"]![nameof(Drawable.TransformOrigin)]!.AsObject().Remove("UnitSource");
+            desired["Elements"]![0]!["Objects"]![0]!["Animations"]![nameof(Drawable.TransformOrigin)]!
+                .AsObject()
+                .Remove("UnitSource");
             remove = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
         }
 
@@ -142,20 +186,30 @@ public sealed class DeclarativeAnimationTests
             Assert.That(text.TransformOrigin.GetPropertyAnimation(), Is.SameAs(components));
             Assert.That(components.Components[0].GetKeyFrameAnimation(), Is.SameAs(xAnimation));
             Assert.That(xAnimation.KeyFrames[0], Is.SameAs(firstKey));
-            Assert.That(text.TransformOrigin.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }),
-                Is.EqualTo(new RelativePoint(0.25f, 0.5f, RelativeUnit.Absolute)));
+            Assert.That(
+                text.TransformOrigin.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }),
+                Is.EqualTo(new RelativePoint(0.25f, 0.5f, RelativeUnit.Absolute))
+            );
         });
         session.History.Undo();
         Assert.That(components.UnitSource.Value, Is.SameAs(unitSource));
-        Assert.That(text.TransformOrigin.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }).Unit, Is.EqualTo(RelativeUnit.Relative));
+        Assert.That(
+            text.TransformOrigin.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }).Unit,
+            Is.EqualTo(RelativeUnit.Relative)
+        );
         session.History.Redo();
         Assert.That(components.UnitSource.Value, Is.Null);
-        Assert.That(text.TransformOrigin.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }).Unit, Is.EqualTo(RelativeUnit.Absolute));
+        Assert.That(
+            text.TransformOrigin.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }).Unit,
+            Is.EqualTo(RelativeUnit.Absolute)
+        );
 
-        JsonObject PatchAnimation(JsonObject patch) => PatchTextObject(element, text, new JsonObject
-        {
-            ["Animations"] = new JsonObject { [nameof(Drawable.TransformOrigin)] = patch }
-        });
+        JsonObject PatchAnimation(JsonObject patch) =>
+            PatchTextObject(
+                element,
+                text,
+                new JsonObject { ["Animations"] = new JsonObject { [nameof(Drawable.TransformOrigin)] = patch } }
+            );
     }
 
     [Test]
@@ -167,27 +221,29 @@ public sealed class DeclarativeAnimationTests
 
         JsonObject createPatch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
-                    [nameof(CoreObject.Name)] = "animated-new-text",
-                    [nameof(TextBlock.Text)] = "Animated",
-                    ["Animations"] = new JsonObject
-                    {
-                        ["Opacity"] = CreateOpacityAnimationDocument()
-                    }
-                })
-            })
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
+                            [nameof(CoreObject.Name)] = "animated-new-text",
+                            [nameof(TextBlock.Text)] = "Animated",
+                            ["Animations"] = new JsonObject { ["Opacity"] = CreateOpacityAnimationDocument() },
+                        }
+                    ),
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> createApply = tools.ApplyEdit(
             patch: createPatch,
-            schemaVersion: SchemaVersion.Current);
-        TextBlock createdText = element.Objects
-            .OfType<TextBlock>()
+            schemaVersion: SchemaVersion.Current
+        );
+        TextBlock createdText = element
+            .Objects.OfType<TextBlock>()
             .Single(item => item.Name.Value == "animated-new-text");
         var animation = (KeyFrameAnimation<float>)createdText.Opacity.GetKeyFrameAnimation()!;
 
@@ -210,17 +266,13 @@ public sealed class DeclarativeAnimationTests
         JsonObject createPatch = PatchTextObject(
             element,
             text,
-            new JsonObject
-            {
-                ["Animations"] = new JsonObject
-                {
-                    ["Opacity"] = CreateOpacityAnimationDocument()
-                }
-            });
+            new JsonObject { ["Animations"] = new JsonObject { ["Opacity"] = CreateOpacityAnimationDocument() } }
+        );
 
         ToolResult<ApplyEditResponse> createApply = tools.ApplyEdit(
             patch: createPatch,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -245,22 +297,25 @@ public sealed class DeclarativeAnimationTests
                             new JsonObject
                             {
                                 [nameof(CoreObject.Id)] = createdFrames[0].Id.Value.ToString(),
-                                ["$delete"] = true
+                                ["$delete"] = true,
                             },
                             new JsonObject
                             {
                                 [nameof(CoreObject.Id)] = createdFrames[1].Id.Value.ToString(),
                                 [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(1.5).ToString("c"),
                                 [nameof(KeyFrame<float>.Value)] = 80,
-                                [nameof(KeyFrame.Easing)] = nameof(HoldEasing)
-                            })
-                    }
-                }
-            });
+                                [nameof(KeyFrame.Easing)] = nameof(HoldEasing),
+                            }
+                        ),
+                    },
+                },
+            }
+        );
 
         ToolResult<ApplyEditResponse> updateApply = tools.ApplyEdit(
             patch: updatePatch,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(updateApply.IsSuccess, Is.True, updateApply.Error?.Message);
 
@@ -272,7 +327,10 @@ public sealed class DeclarativeAnimationTests
             Assert.That(createApply.Value!.Changes, Has.Count.GreaterThanOrEqualTo(1));
             Assert.That(createdFrames, Has.Length.EqualTo(2));
             Assert.That(createdValues, Is.EqualTo(new[] { 0f, 100f }));
-            Assert.That(updateApply.Value!.Changes!.Select(change => change.Operation), Does.Contain(ChangeOperations.RemoveChild));
+            Assert.That(
+                updateApply.Value!.Changes!.Select(change => change.Operation),
+                Does.Contain(ChangeOperations.RemoveChild)
+            );
             Assert.That(remaining.Id.Value, Is.EqualTo(createdFrames[1].Id.Value));
             Assert.That(remaining.KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(1.5)));
             Assert.That(remaining.Value.Value, Is.EqualTo(80f));
@@ -299,11 +357,15 @@ public sealed class DeclarativeAnimationTests
         text.Opacity.SetKeyFrameAnimation(animation);
         using var session = new AgentToolkitTestSession(scene);
         JsonObject desired = session.Documents.Read(scene);
-        JsonArray frames = desired["Elements"]![0]![nameof(Element.Objects)]![0]!["Animations"]!["Opacity"]![nameof(IKeyFrameAnimation.KeyFrames)]!.AsArray();
+        JsonArray frames = desired["Elements"]![0]![nameof(Element.Objects)]![0]!["Animations"]!["Opacity"]![
+            nameof(IKeyFrameAnimation.KeyFrames)
+        ]!.AsArray();
         frames[0]![nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(2).ToString("c");
         frames[1]![nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(3).ToString("c");
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -326,20 +388,31 @@ public sealed class DeclarativeAnimationTests
         text.Opacity.SetKeyFrameAnimation(animation);
         using var session = new AgentToolkitTestSession(scene);
         JsonObject desired = session.Documents.Read(scene);
-        JsonArray frames = desired["Elements"]![0]![nameof(Element.Objects)]![0]!["Animations"]!["Opacity"]![nameof(IKeyFrameAnimation.KeyFrames)]!.AsArray();
+        JsonArray frames = desired["Elements"]![0]![nameof(Element.Objects)]![0]!["Animations"]!["Opacity"]![
+            nameof(IKeyFrameAnimation.KeyFrames)
+        ]!.AsArray();
         JsonObject newFrame = frames[1]!.DeepClone().AsObject();
         newFrame.Remove(nameof(CoreObject.Id));
         newFrame[nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(2).ToString("c");
         frames.Add(newFrame);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(animation.KeyFrames, Has.Count.EqualTo(3));
-            Assert.That(animation.KeyFrames, Has.Exactly(1).Matches<KeyFrame<float>>(frame =>
-                frame is not null && frame.Id.Value != first.Id.Value && frame.KeyTime.Value == MediaTime.FromSeconds(2)));
+            Assert.That(
+                animation.KeyFrames,
+                Has.Exactly(1)
+                    .Matches<KeyFrame<float>>(frame =>
+                        frame is not null
+                        && frame.Id.Value != first.Id.Value
+                        && frame.KeyTime.Value == MediaTime.FromSeconds(2)
+                    )
+            );
         });
     }
 
@@ -355,22 +428,19 @@ public sealed class DeclarativeAnimationTests
         // Present the keyframes in descending KeyTime order; CoreSerializer preserves array order.
         animationDocument[nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(
             frames[1]!.DeepClone(),
-            frames[0]!.DeepClone());
+            frames[0]!.DeepClone()
+        );
 
         JsonObject createPatch = PatchTextObject(
             element,
             text,
-            new JsonObject
-            {
-                ["Animations"] = new JsonObject
-                {
-                    ["Opacity"] = animationDocument
-                }
-            });
+            new JsonObject { ["Animations"] = new JsonObject { ["Opacity"] = animationDocument } }
+        );
 
         ToolResult<ApplyEditResponse> createApply = tools.ApplyEdit(
             patch: createPatch,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         Assert.That(createApply.IsSuccess, Is.True, createApply.Error?.Message);
 
         var animation = (KeyFrameAnimation<float>)text.Opacity.GetKeyFrameAnimation()!;
@@ -378,8 +448,10 @@ public sealed class DeclarativeAnimationTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(resultFrames.Select(frame => frame.KeyTime.Value),
-                Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(1) }));
+            Assert.That(
+                resultFrames.Select(frame => frame.KeyTime.Value),
+                Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(1) })
+            );
             Assert.That(resultFrames[0].Value.Value, Is.EqualTo(0f));
             Assert.That(resultFrames[1].Value.Value, Is.EqualTo(100f));
         });
@@ -395,17 +467,13 @@ public sealed class DeclarativeAnimationTests
         JsonObject createPatch = PatchTextObject(
             element,
             text,
-            new JsonObject
-            {
-                ["Animations"] = new JsonObject
-                {
-                    ["Opacity"] = CreateOpacityAnimationDocument()
-                }
-            });
+            new JsonObject { ["Animations"] = new JsonObject { ["Opacity"] = CreateOpacityAnimationDocument() } }
+        );
 
         ToolResult<ApplyEditResponse> createApply = tools.ApplyEdit(
             patch: createPatch,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         Assert.That(createApply.IsSuccess, Is.True, createApply.Error?.Message);
 
         var createdAnimation = (KeyFrameAnimation<float>)text.Opacity.GetKeyFrameAnimation()!;
@@ -425,15 +493,15 @@ public sealed class DeclarativeAnimationTests
                             new JsonObject
                             {
                                 [nameof(CoreObject.Id)] = createdFrames[0].Id.Value.ToString(),
-                                [nameof(KeyFrame.Easing)] = "EaseInOutCubicTYPO"
-                            })
-                    }
-                }
-            });
+                                [nameof(KeyFrame.Easing)] = "EaseInOutCubicTYPO",
+                            }
+                        ),
+                    },
+                },
+            }
+        );
 
-        ToolResult<ApplyEditResponse> badApply = tools.ApplyEdit(
-            patch: badPatch,
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> badApply = tools.ApplyEdit(patch: badPatch, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -472,12 +540,14 @@ public sealed class DeclarativeAnimationTests
                                     ["Mass"] = 2,
                                     ["Stiffness"] = 250,
                                     ["Damping"] = 3,
-                                    ["InitialVelocity"] = -1.5
-                                }
-                            })
-                    }
-                }
-            });
+                                    ["InitialVelocity"] = -1.5,
+                                },
+                            }
+                        ),
+                    },
+                },
+            }
+        );
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 
@@ -520,12 +590,14 @@ public sealed class DeclarativeAnimationTests
                                 [nameof(KeyFrame.Easing)] = new JsonObject
                                 {
                                     ["$type"] = "[Beutl.Engine]Beutl.Animation.Easings:SpringEasing",
-                                    ["Mass"] = "abc"
-                                }
-                            })
-                    }
-                }
-            });
+                                    ["Mass"] = "abc",
+                                },
+                            }
+                        ),
+                    },
+                },
+            }
+        );
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 
@@ -544,14 +616,12 @@ public sealed class DeclarativeAnimationTests
         JsonObject createPatch = PatchTextObject(
             element,
             text,
-            new JsonObject
-            {
-                ["Animations"] = new JsonObject
-                {
-                    ["Opacity"] = CreateOpacityAnimationDocument()
-                }
-            });
-        ToolResult<ApplyEditResponse> result = tools.ApplyEdit(patch: createPatch, schemaVersion: SchemaVersion.Current);
+            new JsonObject { ["Animations"] = new JsonObject { ["Opacity"] = CreateOpacityAnimationDocument() } }
+        );
+        ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
+            patch: createPatch,
+            schemaVersion: SchemaVersion.Current
+        );
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
     }
 
@@ -565,20 +635,19 @@ public sealed class DeclarativeAnimationTests
         JsonObject createPatch = PatchTextObject(
             element,
             text,
-            new JsonObject
-            {
-                ["Animations"] = new JsonObject
-                {
-                    ["Opacity"] = CreateOpacityAnimationDocument()
-                }
-            });
+            new JsonObject { ["Animations"] = new JsonObject { ["Opacity"] = CreateOpacityAnimationDocument() } }
+        );
 
         ToolResult<ApplyEditResponse> createApply = tools.ApplyEdit(
             patch: createPatch,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         JsonObject desired = session.Documents.Read(session.Root);
-        ToolResult<ApplyEditResponse> roundTripApply = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> roundTripApply = tools.ApplyEdit(
+            desired: desired,
+            schemaVersion: SchemaVersion.Current
+        );
 
         var animation = (KeyFrameAnimation<float>)text.Opacity.GetKeyFrameAnimation()!;
         var second = (KeyFrame<float>)animation.KeyFrames[1];
@@ -605,32 +674,43 @@ public sealed class DeclarativeAnimationTests
             {
                 ["Animations"] = new JsonObject
                 {
-                    ["Opacity"] = CreateOpacityAnimationDocument(MediaTime.Zero, MediaTime.FromSeconds(3.5))
-                }
-            });
+                    ["Opacity"] = CreateOpacityAnimationDocument(MediaTime.Zero, MediaTime.FromSeconds(3.5)),
+                },
+            }
+        );
         ToolResult<ApplyEditResponse> createApply = tools.ApplyEdit(
             patch: createPatch,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         JsonObject retimePatch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c")
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
+                }
+            ),
         };
         ToolResult<ApplyEditResponse> retimeApply = tools.ApplyEdit(
             patch: retimePatch,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(createApply.IsSuccess, Is.True, createApply.Error?.Message);
-            Assert.That(createApply.Value!.Validation!.Select(item => item.Status), Does.Not.Contain(ValidationStatus.Warning));
+            Assert.That(
+                createApply.Value!.Validation!.Select(item => item.Status),
+                Does.Not.Contain(ValidationStatus.Warning)
+            );
             Assert.That(retimeApply.IsSuccess, Is.True, retimeApply.Error?.Message);
             Assert.That(retimeApply.Value!.Valid, Is.True);
-            Assert.That(retimeApply.Value.Validation!.Select(item => item.Status), Does.Contain(ValidationStatus.Warning));
+            Assert.That(
+                retimeApply.Value.Validation!.Select(item => item.Status),
+                Does.Contain(ValidationStatus.Warning)
+            );
             Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
         });
     }
@@ -641,55 +721,69 @@ public sealed class DeclarativeAnimationTests
         string workspace = TestWorkspace.CreateDirectory();
         var manager = new AgentSessionManager();
         using var source = new FileSessionSource(TestFonts.Manager);
-        var sessionTools = new SessionTools(new FileProjectSessionGateway(source, manager), manager, new DestructiveGuard(), new RenderJobManager());
+        var sessionTools = new SessionTools(
+            new FileProjectSessionGateway(source, manager),
+            manager,
+            new DestructiveGuard(),
+            new RenderJobManager()
+        );
         var editTools = new EditTools(manager);
         ToolResult<CreateProjectResponse> created = await sessionTools.CreateProject(
             Path.Combine(workspace, "local-keyframes.bep"),
             width: 320,
             height: 180,
             frameRate: 30,
-            duration: "00:00:08");
+            duration: "00:00:08"
+        );
         Assert.That(created.IsSuccess, Is.True, created.Error?.Message);
 
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-                [nameof(CoreObject.Name)] = "delayed-local-animation",
-                [nameof(Element.Start)] = TimeSpan.FromSeconds(5).ToString("c"),
-                [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
-                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
-                    [nameof(CoreObject.Name)] = "fading-rect",
-                    [nameof(RectShape.Width)] = 120,
-                    [nameof(RectShape.Height)] = 80,
-                    [nameof(Shape.Fill)] = CoreSerializer.SerializeToJsonObject(new SolidColorBrush(Colors.White)),
-                    ["Animations"] = new JsonObject
-                    {
-                        [nameof(Drawable.Opacity)] = CreateLinearFloatAnimationDocument(100, 0)
-                    }
-                })
-            })
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                    [nameof(CoreObject.Name)] = "delayed-local-animation",
+                    [nameof(Element.Start)] = TimeSpan.FromSeconds(5).ToString("c"),
+                    [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
+                    [nameof(Element.Objects)] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                            [nameof(CoreObject.Name)] = "fading-rect",
+                            [nameof(RectShape.Width)] = 120,
+                            [nameof(RectShape.Height)] = 80,
+                            [nameof(Shape.Fill)] = CoreSerializer.SerializeToJsonObject(
+                                new SolidColorBrush(Colors.White)
+                            ),
+                            ["Animations"] = new JsonObject
+                            {
+                                [nameof(Drawable.Opacity)] = CreateLinearFloatAnimationDocument(100, 0),
+                            },
+                        }
+                    ),
+                }
+            ),
         };
 
-        ToolResult<ApplyEditResponse> apply = editTools.ApplyEdit(
-            patch: patch,
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = editTools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
 
         Element element = ((FileEditingSession)source.CurrentSession!).Scene.Children.Single();
         var rect = (RectShape)element.Objects.Single();
         var animation = (KeyFrameAnimation<float>)rect.Opacity.GetKeyFrameAnimation()!;
-        float actual = rect.Opacity.Evaluate(new CompositionContext(MediaTime.FromSeconds(5.5)) { Fonts = TestFonts.Manager });
+        float actual = rect.Opacity.Evaluate(
+            new CompositionContext(MediaTime.FromSeconds(5.5)) { Fonts = TestFonts.Manager }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
             Assert.That(animation.UseGlobalClock.Value, Is.False);
-            Assert.That(animation.KeyFrames.Cast<KeyFrame<float>>().Select(frame => frame.KeyTime.Value),
-                Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(1) }));
+            Assert.That(
+                animation.KeyFrames.Cast<KeyFrame<float>>().Select(frame => frame.KeyTime.Value),
+                Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(1) })
+            );
             Assert.That(actual, Is.EqualTo(50f).Within(0.001f));
         });
     }
@@ -700,43 +794,53 @@ public sealed class DeclarativeAnimationTests
         string workspace = TestWorkspace.CreateDirectory();
         var manager = new AgentSessionManager();
         using var source = new FileSessionSource(TestFonts.Manager);
-        var sessionTools = new SessionTools(new FileProjectSessionGateway(source, manager), manager, new DestructiveGuard(), new RenderJobManager());
+        var sessionTools = new SessionTools(
+            new FileProjectSessionGateway(source, manager),
+            manager,
+            new DestructiveGuard(),
+            new RenderJobManager()
+        );
         var editTools = new EditTools(manager);
         ToolResult<CreateProjectResponse> created = await sessionTools.CreateProject(
             Path.Combine(workspace, "nested-local-keyframes.bep"),
             width: 320,
             height: 180,
             frameRate: 30,
-            duration: "00:00:05");
+            duration: "00:00:05"
+        );
         Assert.That(created.IsSuccess, Is.True, created.Error?.Message);
 
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-                [nameof(CoreObject.Name)] = "delayed-nested-local-animation",
-                [nameof(Element.Start)] = TimeSpan.FromSeconds(2).ToString("c"),
-                [nameof(Element.Length)] = TimeSpan.FromSeconds(1.5).ToString("c"),
-                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
-                    [nameof(CoreObject.Name)] = "moving-fading-rect",
-                    [nameof(RectShape.Width)] = 120,
-                    [nameof(RectShape.Height)] = 80,
-                    [nameof(Shape.Fill)] = CoreSerializer.SerializeToJsonObject(new SolidColorBrush(Colors.White)),
-                    [nameof(Drawable.Transform)] = CreateTransformGroupWithAnimatedTranslateYDocument(),
-                    ["Animations"] = new JsonObject
-                    {
-                        [nameof(Drawable.Opacity)] = CreateLinearFloatAnimationDocument(0, 100)
-                    }
-                })
-            })
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                    [nameof(CoreObject.Name)] = "delayed-nested-local-animation",
+                    [nameof(Element.Start)] = TimeSpan.FromSeconds(2).ToString("c"),
+                    [nameof(Element.Length)] = TimeSpan.FromSeconds(1.5).ToString("c"),
+                    [nameof(Element.Objects)] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                            [nameof(CoreObject.Name)] = "moving-fading-rect",
+                            [nameof(RectShape.Width)] = 120,
+                            [nameof(RectShape.Height)] = 80,
+                            [nameof(Shape.Fill)] = CoreSerializer.SerializeToJsonObject(
+                                new SolidColorBrush(Colors.White)
+                            ),
+                            [nameof(Drawable.Transform)] = CreateTransformGroupWithAnimatedTranslateYDocument(),
+                            ["Animations"] = new JsonObject
+                            {
+                                [nameof(Drawable.Opacity)] = CreateLinearFloatAnimationDocument(0, 100),
+                            },
+                        }
+                    ),
+                }
+            ),
         };
 
-        ToolResult<ApplyEditResponse> apply = editTools.ApplyEdit(
-            patch: patch,
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = editTools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
 
         Scene scene = ((FileEditingSession)source.CurrentSession!).Scene;
@@ -752,15 +856,24 @@ public sealed class DeclarativeAnimationTests
             MediaTime.FromSeconds(2.5),
             outputPath,
             renderScale: 1,
-            CancellationToken.None, fonts: TestFonts.Manager);
-        float opacity = rect.Opacity.Evaluate(new CompositionContext(MediaTime.FromSeconds(2.5)) { Fonts = TestFonts.Manager });
-        float translateY = translate.Y.Evaluate(new CompositionContext(MediaTime.FromSeconds(2.5)) { Fonts = TestFonts.Manager });
+            CancellationToken.None,
+            fonts: TestFonts.Manager
+        );
+        float opacity = rect.Opacity.Evaluate(
+            new CompositionContext(MediaTime.FromSeconds(2.5)) { Fonts = TestFonts.Manager }
+        );
+        float translateY = translate.Y.Evaluate(
+            new CompositionContext(MediaTime.FromSeconds(2.5)) { Fonts = TestFonts.Manager }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(render.VisibilityAnalysis!.VisiblePixelRatio, Is.GreaterThan(0));
             Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
-            Assert.That(((KeyFrameAnimation<float>)rect.Opacity.GetKeyFrameAnimation()!).UseGlobalClock.Value, Is.False);
+            Assert.That(
+                ((KeyFrameAnimation<float>)rect.Opacity.GetKeyFrameAnimation()!).UseGlobalClock.Value,
+                Is.False
+            );
             Assert.That(((KeyFrameAnimation<float>)translate.Y.GetKeyFrameAnimation()!).UseGlobalClock.Value, Is.False);
             Assert.That(opacity, Is.EqualTo(50f).Within(0.001f));
             Assert.That(translateY, Is.EqualTo(50f).Within(0.001f));
@@ -772,16 +885,18 @@ public sealed class DeclarativeAnimationTests
         textPatch[nameof(CoreObject.Id)] = text.Id.Value.ToString();
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(textPatch)
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(textPatch),
+                }
+            ),
         };
     }
 
-    private static JsonObject CreateOpacityAnimationDocument()
-        => CreateOpacityAnimationDocument(MediaTime.Zero, MediaTime.FromSeconds(1));
+    private static JsonObject CreateOpacityAnimationDocument() =>
+        CreateOpacityAnimationDocument(MediaTime.Zero, MediaTime.FromSeconds(1));
 
     private static JsonObject CreateOpacityAnimationDocument(MediaTime firstKeyTime, MediaTime secondKeyTime)
     {
@@ -791,23 +906,25 @@ public sealed class DeclarativeAnimationTests
             {
                 KeyTime = { Value = firstKeyTime },
                 Value = { Value = 0 },
-                Easing = { Value = new LinearEasing() }
+                Easing = { Value = new LinearEasing() },
             },
-            out _);
+            out _
+        );
         animation.KeyFrames.Add(
             new KeyFrame<float>
             {
                 KeyTime = { Value = secondKeyTime },
                 Value = { Value = 100 },
-                Easing = { Value = new SineEaseOut() }
+                Easing = { Value = new SineEaseOut() },
             },
-            out _);
+            out _
+        );
 
         return SamplePatchBuilder.SerializeWithoutIds(animation);
     }
 
-    private static JsonObject CreateLinearFloatAnimationDocument(float firstValue, float secondValue)
-        => SamplePatchBuilder.SerializeWithoutIds(TestWorkspace.CreateLinearFloatAnimation(firstValue, secondValue));
+    private static JsonObject CreateLinearFloatAnimationDocument(float firstValue, float secondValue) =>
+        SamplePatchBuilder.SerializeWithoutIds(TestWorkspace.CreateLinearFloatAnimation(firstValue, secondValue));
 
     private static JsonObject CreateTransformGroupWithAnimatedTranslateYDocument()
     {

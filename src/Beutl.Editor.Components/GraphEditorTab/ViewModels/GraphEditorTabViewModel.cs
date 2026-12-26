@@ -29,17 +29,24 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
     {
         _editorContext = editorContext;
         _clock = editorContext.GetRequiredService<IEditorClock>();
-        Element.Subscribe(element =>
-        {
-            if (element != null) Input.Value = null;
-        }).DisposeWith(_disposables);
-        Input.Subscribe(input =>
-        {
-            if (input != null) Element.Value = null;
-        }).DisposeWith(_disposables);
+        Element
+            .Subscribe(element =>
+            {
+                if (element != null)
+                    Input.Value = null;
+            })
+            .DisposeWith(_disposables);
+        Input
+            .Subscribe(input =>
+            {
+                if (input != null)
+                    Element.Value = null;
+            })
+            .DisposeWith(_disposables);
 
         IObservable<Hierarchical?> shown = Element.CombineLatest(Input, (_, _) => Shown).DistinctUntilChanged();
-        shown.CombineWithPrevious()
+        shown
+            .CombineWithPrevious()
             .Subscribe(v =>
             {
                 if (v.OldValue is { } old)
@@ -53,12 +60,19 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
             })
             .DisposeWith(_disposables);
 
-        SelectedAnimation = SelectedItem.CombineLatest(shown)
+        SelectedAnimation = SelectedItem
+            .CombineLatest(shown)
             .Select(t =>
             {
-                if (t.First == null || t.Second == null) return null;
+                if (t.First == null || t.Second == null)
+                    return null;
 
-                return new GraphEditorViewModel(_editorContext, t.First.Object, t.Second as Element, t.First.AnimationOwner);
+                return new GraphEditorViewModel(
+                    _editorContext,
+                    t.First.Object,
+                    t.Second as Element,
+                    t.First.AnimationOwner
+                );
             })
             .Do(graph =>
             {
@@ -75,40 +89,57 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
             .DisposeWith(_disposables);
 
         Header = shown
-            .Select(target => target switch
-            {
-                Element element => ToolTabHeaderHelper.ObserveElementLabel(element),
-                SceneInput input => input.Name.GetObservable(),
-                _ => Observable.ReturnThenNever(string.Empty),
-            })
+            .Select(target =>
+                target switch
+                {
+                    Element element => ToolTabHeaderHelper.ObserveElementLabel(element),
+                    SceneInput input => input.Name.GetObservable(),
+                    _ => Observable.ReturnThenNever(string.Empty),
+                }
+            )
             .Switch()
             .CombineLatest(SelectedItem, (label, item) => (label, property: item?.Name))
-            .Select(t => (t.label, t.property) switch
-            {
-                // The row of an input has the input's name.
-                ({ Length: > 0 } e, { Length: > 0 } p) when p != e => ToolTabHeaderHelper.Compose(e, p),
-                ({ Length: > 0 } e, _) => ToolTabHeaderHelper.Compose(Strings.GraphEditor, e),
-                (_, { Length: > 0 } p) => ToolTabHeaderHelper.Compose(Strings.GraphEditor, p),
-                _ => Strings.GraphEditor,
-            })
+            .Select(t =>
+                (t.label, t.property) switch
+                {
+                    // The row of an input has the input's name.
+                    ({ Length: > 0 } e, { Length: > 0 } p) when p != e => ToolTabHeaderHelper.Compose(e, p),
+                    ({ Length: > 0 } e, _) => ToolTabHeaderHelper.Compose(Strings.GraphEditor, e),
+                    (_, { Length: > 0 } p) => ToolTabHeaderHelper.Compose(Strings.GraphEditor, p),
+                    _ => Strings.GraphEditor,
+                }
+            )
             .ToReadOnlyReactivePropertySlim(Strings.GraphEditor)
             .DisposeWith(_disposables)!;
 
-        SelectedTreeItem.Subscribe(item =>
-        {
-            if (!_synchronizingTree) SelectTreeItem(item);
-        }).DisposeWith(_disposables);
+        SelectedTreeItem
+            .Subscribe(item =>
+            {
+                if (!_synchronizingTree)
+                    SelectTreeItem(item);
+            })
+            .DisposeWith(_disposables);
         shown.Subscribe(_ => Refresh()).DisposeWith(_disposables);
-        Input.Select(input => input is null
-                ? Observable.Empty<int>()
-                : input.Name.GetObservable().Skip(1).Select(_ => 0)
-                    .Merge(input.PropertyNames.CollectionChangedAsObservable().Select(_ => 0)))
+        Input
+            .Select(input =>
+                input is null
+                    ? Observable.Empty<int>()
+                    : input
+                        .Name.GetObservable()
+                        .Skip(1)
+                        .Select(_ => 0)
+                        .Merge(input.PropertyNames.CollectionChangedAsObservable().Select(_ => 0))
+            )
             .Switch()
             .Subscribe(_ => Refresh())
             .DisposeWith(_disposables);
-        shown.Select(target => (target?.FindHierarchicalParent<Scene>() ?? _editorContext.GetService<Scene>())
-                ?.FrameRate.GetObservable().Skip(1)
-                ?? Observable.Empty<Rational>())
+        shown
+            .Select(target =>
+                (target?.FindHierarchicalParent<Scene>() ?? _editorContext.GetService<Scene>())
+                    ?.FrameRate.GetObservable()
+                    .Skip(1)
+                ?? Observable.Empty<Rational>()
+            )
             .Switch()
             .Subscribe(_ => UpdateKeyFrameStates())
             .DisposeWith(_disposables);
@@ -139,13 +170,15 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
         _disposed = true;
         if (Shown is { } shown)
             shown.DetachedFromHierarchy -= OnElementDetached;
-        if (Shown is INotifyEdited edited) edited.Edited -= OnElementEdited;
+        if (Shown is INotifyEdited edited)
+            edited.Edited -= OnElementEdited;
         _animationDisposables.Dispose();
         _pairDisposables.Dispose();
         _observedPairs.Clear();
         _disposables.Dispose();
         _activeGraph?.Dispose();
-        foreach (var item in _treeCache.Values) item.Dispose();
+        foreach (var item in _treeCache.Values)
+            item.Dispose();
         _treeCache.Clear();
         SelectedTreeItem.Dispose();
     }
@@ -157,12 +190,14 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
 
     public void Refresh()
     {
-        if (!_disposed) RefreshTree();
+        if (!_disposed)
+            RefreshTree();
     }
 
     private void OnElementDetached(object? sender, HierarchyAttachmentEventArgs e)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         Dispatcher.UIThread.Post(() =>
         {
             if (!_disposed)
@@ -182,18 +217,24 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
     /// Occupied tabs are not retargeted; callers create a new tab when needed.
     /// </remarks>
     public static GraphEditorTabViewModel? FindReusable(
-        IEditorContext editorContext, Element? element, IKeyFrameAnimation? animation)
-        => FindReusable(editorContext, (Hierarchical?)element, animation);
+        IEditorContext editorContext,
+        Element? element,
+        IKeyFrameAnimation? animation
+    ) => FindReusable(editorContext, (Hierarchical?)element, animation);
 
     // For an element or an input.
     internal static GraphEditorTabViewModel? FindReusable(
-        IEditorContext editorContext, Hierarchical? shown, IKeyFrameAnimation? animation)
+        IEditorContext editorContext,
+        Hierarchical? shown,
+        IKeyFrameAnimation? animation
+    )
     {
         return ToolTabReuse.Find<GraphEditorTabViewModel>(
             editorContext,
             t => t.Shown == shown && t.SelectedItem.Value?.Object == animation,
             t => t.Shown is null,
-            retargetAnyOpen: false);
+            retargetAnyOpen: false
+        );
     }
 
     public void Select(IKeyFrameAnimation? animation)
@@ -221,28 +262,32 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
         try
         {
             var scene = _editorContext.GetRequiredService<Scene>();
-            if (json.TryGetPropertyValueAsJsonValue("elementId", out Guid elmId)
-                && scene.FindById(elmId) is Element elm)
+            if (
+                json.TryGetPropertyValueAsJsonValue("elementId", out Guid elmId) && scene.FindById(elmId) is Element elm
+            )
             {
                 Element.Value = elm;
                 RestoreSelection(json);
             }
-            else if (json.TryGetPropertyValueAsJsonValue("inputId", out Guid inputId)
-                && scene.Inputs.FirstOrDefault(input => input.Id.Value == inputId) is { } input)
+            else if (
+                json.TryGetPropertyValueAsJsonValue("inputId", out Guid inputId)
+                && scene.Inputs.FirstOrDefault(input => input.Id.Value == inputId) is { } input
+            )
             {
                 Input.Value = input;
                 RestoreSelection(json);
             }
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private void RestoreSelection(JsonObject json)
     {
-        if (json.TryGetPropertyValueAsJsonValue("propertyPath", out string? path)
-            && path != null && _treeCache.TryGetValue(path, out var item))
+        if (
+            json.TryGetPropertyValueAsJsonValue("propertyPath", out string? path)
+            && path != null
+            && _treeCache.TryGetValue(path, out var item)
+        )
         {
             ExpandAncestors(item);
             SelectedTreeItem.Value = item;
@@ -256,13 +301,21 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
 
     public void WriteToJson(JsonObject json)
     {
-        if (Element.Value is { } element) json["elementId"] = element.Id.Value;
-        else json.Remove("elementId");
-        if (Input.Value is { } input) json["inputId"] = input.Id.Value;
-        else json.Remove("inputId");
-        if (SelectedAnimation.Value is { Animation: ICoreObject { Id.Value: var anmId } }) json["animationId"] = anmId;
-        else json.Remove("animationId");
-        if (SelectedTreeItem.Value is { } item) json["propertyPath"] = item.Key;
-        else json.Remove("propertyPath");
+        if (Element.Value is { } element)
+            json["elementId"] = element.Id.Value;
+        else
+            json.Remove("elementId");
+        if (Input.Value is { } input)
+            json["inputId"] = input.Id.Value;
+        else
+            json.Remove("inputId");
+        if (SelectedAnimation.Value is { Animation: ICoreObject { Id.Value: var anmId } })
+            json["animationId"] = anmId;
+        else
+            json.Remove("animationId");
+        if (SelectedTreeItem.Value is { } item)
+            json["propertyPath"] = item.Key;
+        else
+            json.Remove("propertyPath");
     }
 }

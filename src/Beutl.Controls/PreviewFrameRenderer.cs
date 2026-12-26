@@ -102,15 +102,29 @@ internal static class PreviewFrameRenderer
         s_toneMappingEffect = SKRuntimeEffect.CreateShader(sksl, out _);
     }
 
-    internal static void Draw(SKCanvas canvas, BtlBitmap bitmap, SKRect sourceRect, SKRect destRect,
-        BitmapInterpolationMode interpolationMode, UIToneMappingOperator tmOperator, float tmExposure)
+    internal static void Draw(
+        SKCanvas canvas,
+        BtlBitmap bitmap,
+        SKRect sourceRect,
+        SKRect destRect,
+        BitmapInterpolationMode interpolationMode,
+        UIToneMappingOperator tmOperator,
+        float tmExposure
+    )
     {
         using var image = bitmap.CreateImageWithoutCopy();
         Draw(canvas, image, sourceRect, destRect, interpolationMode, tmOperator, tmExposure);
     }
 
-    internal static void Draw(SKCanvas canvas, SKImage? image, SKRect sourceRect, SKRect destRect,
-        BitmapInterpolationMode interpolationMode, UIToneMappingOperator tmOperator, float tmExposure)
+    internal static void Draw(
+        SKCanvas canvas,
+        SKImage? image,
+        SKRect sourceRect,
+        SKRect destRect,
+        BitmapInterpolationMode interpolationMode,
+        UIToneMappingOperator tmOperator,
+        float tmExposure
+    )
     {
         if (image == null)
             return;
@@ -119,10 +133,9 @@ internal static class PreviewFrameRenderer
         {
             BitmapInterpolationMode.None => SKSamplingOptions.Default,
             BitmapInterpolationMode.LowQuality => new SKSamplingOptions(SKFilterMode.Linear),
-            BitmapInterpolationMode.MediumQuality =>
-                new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear),
+            BitmapInterpolationMode.MediumQuality => new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear),
             BitmapInterpolationMode.HighQuality => new SKSamplingOptions(SKCubicResampler.Mitchell),
-            _ => new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
+            _ => new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear),
         };
 
         // Nothing here shows HDR, so Auto clips as SDR exports do.
@@ -137,9 +150,11 @@ internal static class PreviewFrameRenderer
         // Skia builds the mipmaps of an image in main memory on the CPU, hundreds of milliseconds for a 1920 x 1080
         // half-float frame, and those of a texture on the GPU. The textures are made outside the cache's budget, so
         // that a new frame does not push the window's other pictures out of the cache.
-        GRContext? context = sampling.Mipmap != SKMipmapMode.None && !image.IsTextureBacked
-            ? canvas.Context as GRContext : null;
-        using SKImage? upload = context is null ? null : image.ToTextureImage(context, mipmapped: false, budgeted: false);
+        GRContext? context =
+            sampling.Mipmap != SKMipmapMode.None && !image.IsTextureBacked ? canvas.Context as GRContext : null;
+        using SKImage? upload = context is null
+            ? null
+            : image.ToTextureImage(context, mipmapped: false, budgeted: false);
         using SKImage? texture = upload?.ToTextureImage(context!, mipmapped: true, budgeted: false);
         SKImage drawn = texture ?? upload ?? image;
 
@@ -152,8 +167,11 @@ internal static class PreviewFrameRenderer
             var localMatrix = SKMatrix.CreateScaleTranslation(1 / scaleX, 1 / scaleY, transX, transY);
 
             using var imageShader = drawn.ToShader(
-                SKShaderTileMode.Clamp, SKShaderTileMode.Clamp,
-                sampling, localMatrix);
+                SKShaderTileMode.Clamp,
+                SKShaderTileMode.Clamp,
+                sampling,
+                localMatrix
+            );
             using var uniforms = new SKRuntimeEffectUniforms(s_toneMappingEffect!);
             uniforms["exposure"] = tmExposure;
             uniforms["tmOperator"] = (int)tmOperator;

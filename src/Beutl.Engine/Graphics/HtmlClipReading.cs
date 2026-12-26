@@ -24,7 +24,15 @@ internal enum HtmlReadKind
 /// <summary>The area that the <c>backdrop-filter</c> of an element covers: its border box, with the radii of its corners.</summary>
 /// <param name="TopLeft">The radius of the top left corner, which is the same across and down.</param>
 internal readonly record struct HtmlClipShape(
-    float X, float Y, float Width, float Height, float TopLeft, float TopRight, float BottomRight, float BottomLeft)
+    float X,
+    float Y,
+    float Width,
+    float Height,
+    float TopLeft,
+    float TopRight,
+    float BottomRight,
+    float BottomLeft
+)
 {
     public Rect Box => new(X, Y, Width, Height);
 
@@ -40,7 +48,12 @@ internal readonly record struct HtmlClipShape(
 /// <param name="BackdropOpacity">How much of the filtered backdrop shows: the opacity of the element and of what it is inside.</param>
 /// <param name="Shape">Where the filtered backdrop shows.</param>
 internal readonly record struct HtmlClipReading(
-    HtmlReadKind Kind, BlendMode? Blend, string Backdrop, float BackdropOpacity, HtmlClipShape Shape)
+    HtmlReadKind Kind,
+    BlendMode? Blend,
+    string Backdrop,
+    float BackdropOpacity,
+    HtmlClipShape Shape
+)
 {
     public static HtmlClipReading None => default;
 
@@ -125,15 +138,23 @@ internal static class HtmlCssMapping
 
         if (rootBackdrop)
         {
-            if (style.ShapedBox
+            if (
+                style.ShapedBox
                 || !TryParseBackdropFilter(style.BackdropFilter, out _)
-                || !TryGetShape(style, out shape))
+                || !TryGetShape(style, out shape)
+            )
             {
                 return new HtmlClipReading(HtmlReadKind.LastResort, null, "", opacity, default);
             }
         }
 
-        return new HtmlClipReading(HtmlReadKind.Mapped, blend, rootBackdrop ? style.BackdropFilter : "", opacity, shape);
+        return new HtmlClipReading(
+            HtmlReadKind.Mapped,
+            blend,
+            rootBackdrop ? style.BackdropFilter : "",
+            opacity,
+            shape
+        );
     }
 
     /// <summary>The Beutl blend mode of a <c>mix-blend-mode</c>; false for <c>plus-darker</c> and for what is not known.</summary>
@@ -259,18 +280,26 @@ internal static class HtmlCssMapping
         foreach (HtmlBackdropFunction function in functions)
         {
             float value = (float)function.Value;
-            group.Children.Add(function.Kind switch
-            {
-                HtmlBackdropKind.Blur => new Blur { Sigma = { Value = new Size(value, value) } },
-                HtmlBackdropKind.Brightness => new Brightness { Amount = { Value = value * 100f } },
-                HtmlBackdropKind.Saturate => new Saturate { Amount = { Value = value * 100f } },
-                // The two have the same weights of red, green and blue, so a grayscale is a saturation that is as much less.
-                HtmlBackdropKind.Grayscale => new Saturate { Amount = { Value = (1f - Math.Clamp(value, 0f, 1f)) * 100f } },
-                HtmlBackdropKind.HueRotate => new HueRotate { Angle = { Value = value } },
-                HtmlBackdropKind.Invert => new Invert { Amount = { Value = Math.Clamp(value, 0f, 1f) * 100f } },
-                HtmlBackdropKind.Opacity => new OpacityEffect { Opacity = { Value = Math.Clamp(value, 0f, 1f) * 100f } },
-                _ => throw new ArgumentOutOfRangeException(nameof(functions)),
-            });
+            group.Children.Add(
+                function.Kind switch
+                {
+                    HtmlBackdropKind.Blur => new Blur { Sigma = { Value = new Size(value, value) } },
+                    HtmlBackdropKind.Brightness => new Brightness { Amount = { Value = value * 100f } },
+                    HtmlBackdropKind.Saturate => new Saturate { Amount = { Value = value * 100f } },
+                    // The two have the same weights of red, green and blue, so a grayscale is a saturation that is as much less.
+                    HtmlBackdropKind.Grayscale => new Saturate
+                    {
+                        Amount = { Value = (1f - Math.Clamp(value, 0f, 1f)) * 100f },
+                    },
+                    HtmlBackdropKind.HueRotate => new HueRotate { Angle = { Value = value } },
+                    HtmlBackdropKind.Invert => new Invert { Amount = { Value = Math.Clamp(value, 0f, 1f) * 100f } },
+                    HtmlBackdropKind.Opacity => new OpacityEffect
+                    {
+                        Opacity = { Value = Math.Clamp(value, 0f, 1f) * 100f },
+                    },
+                    _ => throw new ArgumentOutOfRangeException(nameof(functions)),
+                }
+            );
         }
 
         if (encoded)
@@ -334,7 +363,10 @@ internal static class HtmlCssMapping
         }
 
         bool percent = text.EndsWith('%');
-        if (!double.TryParse(percent ? text[..^1] : text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) || !double.IsFinite(value))
+        if (
+            !double.TryParse(percent ? text[..^1] : text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+            || !double.IsFinite(value)
+        )
         {
             return false;
         }
@@ -356,7 +388,8 @@ internal static class HtmlCssMapping
         }
 
         string number = text.EndsWith("px", StringComparison.OrdinalIgnoreCase) ? text[..^2] : text;
-        return double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out pixels) && double.IsFinite(pixels);
+        return double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out pixels)
+            && double.IsFinite(pixels);
     }
 
     private static bool TryAngle(string text, out double degrees)
@@ -376,7 +409,10 @@ internal static class HtmlCssMapping
             _ => ("", 1d),
         };
         string number = unit.Length > 0 ? text[..^unit.Length] : text;
-        if (!double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || !double.IsFinite(value))
+        if (
+            !double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            || !double.IsFinite(value)
+        )
         {
             return false;
         }
@@ -395,7 +431,10 @@ internal static class HtmlCssMapping
             return false;
         }
 
-        float topLeft = 0, topRight = 0, bottomRight = 0, bottomLeft = 0;
+        float topLeft = 0,
+            topRight = 0,
+            bottomRight = 0,
+            bottomLeft = 0;
         if (style.Radii.Count == 8)
         {
             for (int corner = 0; corner < 4; corner++)

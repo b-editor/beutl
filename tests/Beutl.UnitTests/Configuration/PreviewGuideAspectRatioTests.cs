@@ -39,8 +39,14 @@ public class PreviewGuideAspectRatioTests
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("es-ES");
         try
         {
-            Assert.That(PreviewGuideAspectRatio.TryParseList("2.39:1, 1:1", out PreviewGuideAspectRatio[] ratios), Is.True);
-            Assert.That(ratios, Is.EqualTo(new[] { new PreviewGuideAspectRatio(2.39, 1), new PreviewGuideAspectRatio(1, 1) }));
+            Assert.That(
+                PreviewGuideAspectRatio.TryParseList("2.39:1, 1:1", out PreviewGuideAspectRatio[] ratios),
+                Is.True
+            );
+            Assert.That(
+                ratios,
+                Is.EqualTo(new[] { new PreviewGuideAspectRatio(2.39, 1), new PreviewGuideAspectRatio(1, 1) })
+            );
             Assert.That(ratios[0].ToString(), Is.EqualTo("2.39:1"));
         }
         finally
@@ -52,8 +58,14 @@ public class PreviewGuideAspectRatioTests
     [Test]
     public void A_list_keeps_the_ratios_it_reads_and_reports_the_rest()
     {
-        Assert.That(PreviewGuideAspectRatio.TryParseList("9:16, wide, ,1:1,", out PreviewGuideAspectRatio[] ratios), Is.False);
-        Assert.That(ratios, Is.EqualTo(new[] { new PreviewGuideAspectRatio(9, 16), new PreviewGuideAspectRatio(1, 1) }));
+        Assert.That(
+            PreviewGuideAspectRatio.TryParseList("9:16, wide, ,1:1,", out PreviewGuideAspectRatio[] ratios),
+            Is.False
+        );
+        Assert.That(
+            ratios,
+            Is.EqualTo(new[] { new PreviewGuideAspectRatio(9, 16), new PreviewGuideAspectRatio(1, 1) })
+        );
     }
 
     [TestCase(null)]
@@ -70,7 +82,13 @@ public class PreviewGuideAspectRatioTests
     {
         var config = new EditorConfig();
 
-        Assert.That(PreviewGuideAspectRatio.TryParseList(config.PreviewGuideAspectRatios.Value, out PreviewGuideAspectRatio[] ratios), Is.True);
+        Assert.That(
+            PreviewGuideAspectRatio.TryParseList(
+                config.PreviewGuideAspectRatios.Value,
+                out PreviewGuideAspectRatio[] ratios
+            ),
+            Is.True
+        );
         Assert.That(ratios.Select(r => r.ToString()), Is.EqualTo(new[] { "9:16", "1:1", "4:5", "2.39:1" }));
     }
 
@@ -95,7 +113,10 @@ public class PreviewGuideAspectRatioTests
         Assert.Multiple(() =>
         {
             Assert.That(restored.IsPreviewGuideEnabled.Value, Is.True);
-            Assert.That(restored.PreviewGuideKinds.Value, Is.EqualTo(PreviewGuideKinds.RuleOfThirds | PreviewGuideKinds.AspectRatio));
+            Assert.That(
+                restored.PreviewGuideKinds.Value,
+                Is.EqualTo(PreviewGuideKinds.RuleOfThirds | PreviewGuideKinds.AspectRatio)
+            );
             Assert.That(restored.PreviewGuideColor.Value, Is.EqualTo("#FF00E5FF"));
             Assert.That(restored.PreviewGuideOpacity.Value, Is.EqualTo(0.5f));
             Assert.That(restored.PreviewGuideGridColumns.Value, Is.EqualTo(6));

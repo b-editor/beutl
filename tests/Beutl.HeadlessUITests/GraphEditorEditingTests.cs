@@ -81,8 +81,10 @@ public class GraphEditorEditingTests
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var clipboard = new Mock<IClipboard>();
         IAsyncDataTransfer? data = null;
-        clipboard.Setup(x => x.SetDataAsync(It.IsAny<IAsyncDataTransfer?>()))
-            .Callback<IAsyncDataTransfer?>(value => data = value).Returns(completed.Task);
+        clipboard
+            .Setup(x => x.SetDataAsync(It.IsAny<IAsyncDataTransfer?>()))
+            .Callback<IAsyncDataTransfer?>(value => data = value)
+            .Returns(completed.Task);
         int undo = graph.Model.HistoryManager.UndoCount;
         if (change == "spring")
         {
@@ -98,39 +100,66 @@ public class GraphEditorEditingTests
             Assert.That(graph.Animation.KeyFrames, Has.Count.EqualTo(2));
             switch (change)
             {
-                case "switch": graph.View.DataContext = otherModel; break;
+                case "switch":
+                    graph.View.DataContext = otherModel;
+                    break;
                 case "switch-back":
                     graph.View.DataContext = otherModel;
                     graph.View.DataContext = graph.Model;
                     break;
-                case "detach": graph.Window.Content = null; break;
+                case "detach":
+                    graph.Window.Content = null;
+                    break;
                 case "reattach":
                     graph.Window.Content = null;
                     graph.Window.Content = graph.View;
                     break;
-                case "close": graph.Window.Close(); break;
-                case "dispose": graph.Model.Dispose(); break;
-                case "channel": graph.Model.SelectedView.Value = null; break;
+                case "close":
+                    graph.Window.Close();
+                    break;
+                case "dispose":
+                    graph.Model.Dispose();
+                    break;
+                case "channel":
+                    graph.Model.SelectedView.Value = null;
+                    break;
                 case "channel-back":
                     var channel = graph.Model.SelectedView.Value;
                     graph.Model.SelectedView.Value = null;
                     graph.Model.SelectedView.Value = channel;
                     break;
-                case "value": graph.First.Value.Value = 120; break;
-                case "value-back": graph.First.Value.Value = 120; graph.First.Value.Value = 100; break;
-                case "time": graph.First.KeyTime.Value = MediaTime.FromSeconds(0.7); break;
-                case "easing": graph.Second.Easing.Value = new CubicEaseIn(); break;
-                case "tangent": ((SplineEasing)graph.Second.Easing.Value).Y1 = 0.1f; break;
-                case "spring": ((SpringEasing)graph.Second.Easing.Value).Mass = 2f; break;
-                case "selection": graph.Model.SelectedView.Value!.SetSelection([graph.First]); break;
+                case "value":
+                    graph.First.Value.Value = 120;
+                    break;
+                case "value-back":
+                    graph.First.Value.Value = 120;
+                    graph.First.Value.Value = 100;
+                    break;
+                case "time":
+                    graph.First.KeyTime.Value = MediaTime.FromSeconds(0.7);
+                    break;
+                case "easing":
+                    graph.Second.Easing.Value = new CubicEaseIn();
+                    break;
+                case "tangent":
+                    ((SplineEasing)graph.Second.Easing.Value).Y1 = 0.1f;
+                    break;
+                case "spring":
+                    ((SpringEasing)graph.Second.Easing.Value).Mass = 2f;
+                    break;
+                case "selection":
+                    graph.Model.SelectedView.Value!.SetSelection([graph.First]);
+                    break;
                 case "selection-back":
                     graph.Model.SelectedView.Value!.SetSelection([]);
                     graph.Model.SelectedView.Value.SetSelection([graph.First, graph.Second]);
                     break;
             }
             string beforeCompletion = GraphScope.Snapshot(graph.Animation);
-            if (change == "failure") completed.SetException(new IOException("Clipboard write failed."));
-            else completed.SetResult();
+            if (change == "failure")
+                completed.SetException(new IOException("Clipboard write failed."));
+            else
+                completed.SetResult();
             await cut;
             Assert.That(otherAnimation.KeyFrames, Has.Count.EqualTo(1));
             Assert.That(graph.Animation.KeyFrames.Count, Is.EqualTo(change == "active" ? 0 : 2));
@@ -143,7 +172,10 @@ public class GraphEditorEditingTests
                 Assert.That(graph.Animation.KeyFrames, Is.EqualTo(new[] { graph.First, graph.Second }));
             }
         }
-        finally { data?.Dispose(); }
+        finally
+        {
+            data?.Dispose();
+        }
     }
 
     [AvaloniaTest]
@@ -153,8 +185,16 @@ public class GraphEditorEditingTests
     {
         using var graph = await GraphScope.CreateAsync();
         var animation = new KeyFrameAnimation<Beutl.Media.Color>();
-        animation.KeyFrames.Add(new KeyFrame<Beutl.Media.Color> { Value = { Value = Beutl.Media.Color.FromArgb(255, 10, 20, 30) } });
-        animation.KeyFrames.Add(new KeyFrame<Beutl.Media.Color> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = Beutl.Media.Color.FromArgb(255, 30, 40, 50) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<Beutl.Media.Color> { Value = { Value = Beutl.Media.Color.FromArgb(255, 10, 20, 30) } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<Beutl.Media.Color>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = Beutl.Media.Color.FromArgb(255, 30, 40, 50) },
+            }
+        );
         var shape = graph.Model.Element!.Objects.OfType<Beutl.Graphics.Shapes.RectShape>().Single();
         var brush = new Beutl.Media.SolidColorBrush();
         brush.Color.SetKeyFrameAnimation(animation);
@@ -167,8 +207,10 @@ public class GraphEditorEditingTests
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var clipboard = new Mock<IClipboard>();
         IAsyncDataTransfer? data = null;
-        clipboard.Setup(x => x.SetDataAsync(It.IsAny<IAsyncDataTransfer?>()))
-            .Callback<IAsyncDataTransfer?>(value => data = value).Returns(completed.Task);
+        clipboard
+            .Setup(x => x.SetDataAsync(It.IsAny<IAsyncDataTransfer?>()))
+            .Callback<IAsyncDataTransfer?>(value => data = value)
+            .Returns(completed.Task);
         int undo = model.HistoryManager.UndoCount;
         try
         {
@@ -184,14 +226,30 @@ public class GraphEditorEditingTests
             Assert.That(animation.KeyFrames.Count, Is.EqualTo(navigate ? 2 : 0));
             Assert.That(model.HistoryManager.UndoCount, Is.EqualTo(undo + (navigate ? 0 : 1)));
         }
-        finally { data?.Dispose(); graph.View.DataContext = null; }
+        finally
+        {
+            data?.Dispose();
+            graph.View.DataContext = null;
+        }
     }
 
     [AvaloniaTest]
     [Combinatorial]
     public async Task Pending_graph_paste_requires_the_same_active_context(
-        [Values("active", "switch", "switch-back", "detach", "reattach", "close", "dispose", "channel-back", "selection-back")] string change,
-        [Values("selection", "key", "background")] string entry)
+        [Values(
+            "active",
+            "switch",
+            "switch-back",
+            "detach",
+            "reattach",
+            "close",
+            "dispose",
+            "channel-back",
+            "selection-back"
+        )]
+            string change,
+        [Values("selection", "key", "background")] string entry
+    )
     {
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         var otherAnimation = new KeyFrameAnimation<float>();
@@ -205,19 +263,38 @@ public class GraphEditorEditingTests
         int undo = graph.Model.HistoryManager.UndoCount;
         Task paste = entry switch
         {
-            "key" => ((GraphEditorKeyFrameViewModel)graph.KeyFrame(graph.Second).DataContext!).PasteAsync(new AvaloniaClipboardGateway(clipboard.Object)),
-            "background" => graph.Model.PasteKeyFrameAtPositionAsync(MediaTime.FromSeconds(3), new AvaloniaClipboardGateway(clipboard.Object)),
-            _ => graph.Model.PasteSelectionAsync(new AvaloniaClipboardGateway(clipboard.Object))
+            "key" => ((GraphEditorKeyFrameViewModel)graph.KeyFrame(graph.Second).DataContext!).PasteAsync(
+                new AvaloniaClipboardGateway(clipboard.Object)
+            ),
+            "background" => graph.Model.PasteKeyFrameAtPositionAsync(
+                MediaTime.FromSeconds(3),
+                new AvaloniaClipboardGateway(clipboard.Object)
+            ),
+            _ => graph.Model.PasteSelectionAsync(new AvaloniaClipboardGateway(clipboard.Object)),
         };
         Assert.That(paste.IsCompleted, Is.False);
         switch (change)
         {
-            case "switch": graph.View.DataContext = other; break;
-            case "switch-back": graph.View.DataContext = other; graph.View.DataContext = graph.Model; break;
-            case "detach": graph.Window.Content = null; break;
-            case "reattach": graph.Window.Content = null; graph.Window.Content = graph.View; break;
-            case "close": graph.Window.Close(); break;
-            case "dispose": graph.Model.Dispose(); break;
+            case "switch":
+                graph.View.DataContext = other;
+                break;
+            case "switch-back":
+                graph.View.DataContext = other;
+                graph.View.DataContext = graph.Model;
+                break;
+            case "detach":
+                graph.Window.Content = null;
+                break;
+            case "reattach":
+                graph.Window.Content = null;
+                graph.Window.Content = graph.View;
+                break;
+            case "close":
+                graph.Window.Close();
+                break;
+            case "dispose":
+                graph.Model.Dispose();
+                break;
             case "channel-back":
                 var channel = graph.Model.SelectedView.Value;
                 graph.Model.SelectedView.Value = null;
@@ -233,7 +310,8 @@ public class GraphEditorEditingTests
         Assert.That(otherAnimation.KeyFrames, Has.Count.EqualTo(1));
         Assert.That(otherAnimation.KeyFrames[0].Value, Is.EqualTo(50));
         Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo + (change == "active" ? 1 : 0)));
-        if (change == "active") graph.Model.HistoryManager.Undo();
+        if (change == "active")
+            graph.Model.HistoryManager.Undo();
         Assert.That(GraphScope.Snapshot(graph.Animation), Is.EqualTo(before));
 
         async Task<IAsyncDataTransfer?> Read()
@@ -251,12 +329,17 @@ public class GraphEditorEditingTests
         ICoreSerializable value = format == "key" ? key : animation;
         string json = GraphScope.Snapshot(value);
         var data = new DataTransfer();
-        data.Add(DataTransferItem.Create(format switch
-        {
-            "key" => BeutlDataFormats.KeyFrame,
-            "animation" => BeutlDataFormats.KeyFrameAnimation,
-            _ => BeutlDataFormats.KeyFrameSelection
-        }, json));
+        data.Add(
+            DataTransferItem.Create(
+                format switch
+                {
+                    "key" => BeutlDataFormats.KeyFrame,
+                    "animation" => BeutlDataFormats.KeyFrameAnimation,
+                    _ => BeutlDataFormats.KeyFrameSelection,
+                },
+                json
+            )
+        );
         return data;
     }
 
@@ -292,15 +375,26 @@ public class GraphEditorEditingTests
     [TestCase(false, true, true, true)]
     [TestCase(true, true, false, true)]
     [TestCase(true, true, true, true)]
-    public async Task Graph_selection_pastes_into_timeline_without_replacing_other_keys(bool globalClock, bool occupied, bool locked, bool keyMenu = false)
+    public async Task Graph_selection_pastes_into_timeline_without_replacing_other_keys(
+        bool globalClock,
+        bool occupied,
+        bool locked,
+        bool keyMenu = false
+    )
     {
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
-        Assert.That(await graph.Model.CopySelectionAsync(new AvaloniaClipboardGateway(graph.Window.Clipboard!)), Is.True);
+        Assert.That(
+            await graph.Model.CopySelectionAsync(new AvaloniaClipboardGateway(graph.Window.Clipboard!)),
+            Is.True
+        );
         var shape = graph.Model.Element!.Objects.OfType<Beutl.Graphics.Shapes.RectShape>().Single();
         var target = new KeyFrameAnimation<float> { UseGlobalClock = { Value = globalClock } };
         target.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 20 } });
         double start = globalClock ? 5 : 3;
-        if (occupied) target.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(start) }, Value = { Value = 900 } });
+        if (occupied)
+            target.KeyFrames.Add(
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(start) }, Value = { Value = 900 } }
+            );
         shape.Height.SetKeyFrameAnimation(target);
         graph.Model.Element.Start.Value = MediaTime.FromSeconds(2);
         graph.Model.Element.IsLocked.Value = locked;
@@ -310,15 +404,25 @@ public class GraphEditorEditingTests
         using var inline = new InlineAnimationLayerViewModel(property, timeline, timeline.AllElements().Single());
         string before = GraphScope.Snapshot(target);
         int undo = graph.Model.HistoryManager.UndoCount;
-        if (keyMenu) await inline.Items.Single(item => item.Model.KeyTime.Value.ToSeconds() == start).PasteAsync(new AvaloniaClipboardGateway(graph.Window.Clipboard!));
-        else await inline.PasteKeyFrameAtPositionAsync(MediaTime.FromSeconds(5), new AvaloniaClipboardGateway(graph.Window.Clipboard!));
+        if (keyMenu)
+            await inline
+                .Items.Single(item => item.Model.KeyTime.Value.ToSeconds() == start)
+                .PasteAsync(new AvaloniaClipboardGateway(graph.Window.Clipboard!));
+        else
+            await inline.PasteKeyFrameAtPositionAsync(
+                MediaTime.FromSeconds(5),
+                new AvaloniaClipboardGateway(graph.Window.Clipboard!)
+            );
         if (locked)
         {
             Assert.That(GraphScope.Snapshot(target), Is.EqualTo(before));
             Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo));
             return;
         }
-        Assert.That(target.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds()), Is.EqualTo(new[] { 0, start, start + 1 }));
+        Assert.That(
+            target.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds()),
+            Is.EqualTo(new[] { 0, start, start + 1 })
+        );
         Assert.That(target.KeyFrames.Select(key => key.Value), Is.EqualTo(new[] { 20f, 100f, 500f }));
         Assert.That(target.UseGlobalClock.Value, Is.EqualTo(globalClock));
         Assert.That(graph.Animation.KeyFrames, Has.Count.EqualTo(2));
@@ -352,17 +456,24 @@ public class GraphEditorEditingTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var clipboard = new Mock<IClipboard>();
         clipboard.Setup(x => x.TryGetDataAsync()).Returns(Read);
-        Task paste = inline.PasteKeyFrameAtPositionAsync(MediaTime.FromSeconds(3), new AvaloniaClipboardGateway(clipboard.Object));
+        Task paste = inline.PasteKeyFrameAtPositionAsync(
+            MediaTime.FromSeconds(3),
+            new AvaloniaClipboardGateway(clipboard.Object)
+        );
         Assert.That(paste.IsCompleted, Is.False);
-        if (change == "lock") graph.Model.Element.IsLocked.Value = true;
-        else if (change == "replace") shape.Height.SetKeyFrameAnimation(new KeyFrameAnimation<float>());
-        else inline.Dispose();
+        if (change == "lock")
+            graph.Model.Element.IsLocked.Value = true;
+        else if (change == "replace")
+            shape.Height.SetKeyFrameAnimation(new KeyFrameAnimation<float>());
+        else
+            inline.Dispose();
         int undo = graph.Model.HistoryManager.UndoCount;
         gate.SetResult();
         await paste;
         Assert.That(target.KeyFrames, Has.Count.EqualTo(1));
         Assert.That(target.KeyFrames[0].Value, Is.EqualTo(20));
-        if (change == "replace") Assert.That(((KeyFrameAnimation<float>)shape.Height.GetKeyFrameAnimation()!).KeyFrames, Is.Empty);
+        if (change == "replace")
+            Assert.That(((KeyFrameAnimation<float>)shape.Height.GetKeyFrameAnimation()!).KeyFrames, Is.Empty);
         Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo));
 
         async Task<IAsyncDataTransfer?> Read()
@@ -383,7 +494,9 @@ public class GraphEditorEditingTests
         await graph.Model.CopySelectionAsync(new AvaloniaClipboardGateway(graph.Window.Clipboard!));
         var shape = graph.Model.Element!.Objects.OfType<Beutl.Graphics.Shapes.RectShape>().Single();
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 20 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 20 } }
+        );
         shape.Height.SetKeyFrameAnimation(animation);
         var timeline = ((EditViewModel)graph.Model.EditorContext).FindToolTab<TimelineTabViewModel>()!;
         var property = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Height, shape);
@@ -394,15 +507,31 @@ public class GraphEditorEditingTests
         graph.Window.Width = 960;
         try
         {
-            await inline.PasteKeyFrameAtPositionAsync(MediaTime.FromSeconds(3), new AvaloniaClipboardGateway(graph.Window.Clipboard!));
+            await inline.PasteKeyFrameAtPositionAsync(
+                MediaTime.FromSeconds(3),
+                new AvaloniaClipboardGateway(graph.Window.Clipboard!)
+            );
             HeadlessTestHelpers.Render(3);
-            var layer = view.GetVisualDescendants().OfType<InlineAnimationLayer>().Single(item => ReferenceEquals(item.DataContext, inline));
-            var keys = layer.GetVisualDescendants().OfType<AvaloniaPath>().Where(item => item.DataContext is InlineKeyFrameViewModel).ToArray();
+            var layer = view.GetVisualDescendants()
+                .OfType<InlineAnimationLayer>()
+                .Single(item => ReferenceEquals(item.DataContext, inline));
+            var keys = layer
+                .GetVisualDescendants()
+                .OfType<AvaloniaPath>()
+                .Where(item => item.DataContext is InlineKeyFrameViewModel)
+                .ToArray();
             Assert.That(keys, Has.Length.EqualTo(3));
             foreach (var key in keys)
-                Assert.That(key.TranslatePoint(default, graph.Window)!.Value.X, Is.InRange(0, graph.Window.Bounds.Width));
+                Assert.That(
+                    key.TranslatePoint(default, graph.Window)!.Value.X,
+                    Is.InRange(0, graph.Window.Bounds.Width)
+                );
         }
-        finally { view.DataContext = null; timeline.DetachInline(inline); }
+        finally
+        {
+            view.DataContext = null;
+            timeline.DetachInline(inline);
+        }
     }
 
     [AvaloniaTest]
@@ -423,7 +552,10 @@ public class GraphEditorEditingTests
         graph.Window.KeyRelease(Key.V, modifier, PhysicalKey.V, null);
         await HeadlessTestHelpers.WaitUntilAsync(() => graph.Animation.KeyFrames.Count == 4);
         HeadlessTestHelpers.Render();
-        Assert.That(graph.Animation.KeyFrames.Select(x => x.KeyTime.Value.ToSeconds()), Is.EqualTo(new[] { 0.5, 1.5, 3, 4 }));
+        Assert.That(
+            graph.Animation.KeyFrames.Select(x => x.KeyTime.Value.ToSeconds()),
+            Is.EqualTo(new[] { 0.5, 1.5, 3, 4 })
+        );
         Assert.That(graph.Animation.KeyFrames.Select(x => x.Id.Value).Distinct().Count(), Is.EqualTo(4));
         Assert.That(graph.Animation.KeyFrames[2].Value, Is.EqualTo(100f));
         Assert.That(graph.Animation.KeyFrames[3].Value, Is.EqualTo(500f));
@@ -438,10 +570,15 @@ public class GraphEditorEditingTests
     [TestCase(false, true)]
     [TestCase(true, false)]
     [TestCase(true, true)]
-    public async Task Keyframe_menu_paste_targets_the_clicked_key_and_preserves_cross_type_values(bool crossType, bool animationFormat)
+    public async Task Keyframe_menu_paste_targets_the_clicked_key_and_preserves_cross_type_values(
+        bool crossType,
+        bool animationFormat
+    )
     {
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
-        IKeyFrame source = crossType ? new KeyFrame<int> { Value = { Value = 42 } } : new KeyFrame<float> { Value = { Value = 42 } };
+        IKeyFrame source = crossType
+            ? new KeyFrame<int> { Value = { Value = 42 } }
+            : new KeyFrame<float> { Value = { Value = 42 } };
         source.KeyTime.Value = MediaTime.FromSeconds(8);
         source.Easing.Value = new SplineEasing(0.2f, 0.1f, 0.6f, 0.9f);
         ICoreSerializable payload = source;
@@ -453,14 +590,21 @@ public class GraphEditorEditingTests
         }
         ObjectRegenerator.Regenerate(payload, out string json);
         var data = new DataTransfer();
-        data.Add(DataTransferItem.Create(animationFormat ? BeutlDataFormats.KeyFrameAnimation : BeutlDataFormats.KeyFrame, json));
+        data.Add(
+            DataTransferItem.Create(
+                animationFormat ? BeutlDataFormats.KeyFrameAnimation : BeutlDataFormats.KeyFrame,
+                json
+            )
+        );
         await graph.Window.Clipboard!.SetDataAsync(data);
         graph.Model.Seek(MediaTime.FromSeconds(0.5));
         var original = graph.Second.Easing.Value;
         int undo = graph.Model.HistoryManager.UndoCount;
         var key = graph.KeyFrame(graph.Second);
         graph.RightClick(key.TranslatePoint(default, graph.Window)!.Value);
-        var menuItem = ((FAMenuFlyout)key.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>().Single(x => Equals(x.Text, Strings.Paste));
+        var menuItem = ((FAMenuFlyout)key.ContextFlyout!)
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Single(x => Equals(x.Text, Strings.Paste));
         var keyModel = (GraphEditorKeyFrameViewModel)key.DataContext!;
         Assert.That(menuItem.Command, Is.SameAs(keyModel.PasteCommand));
         await keyModel.PasteAsync(new AvaloniaClipboardGateway(graph.Window.Clipboard!));
@@ -491,12 +635,22 @@ public class GraphEditorEditingTests
         }
         ObjectRegenerator.Regenerate(payload, out string json);
         var data = new DataTransfer();
-        data.Add(DataTransferItem.Create(fullAnimation ? BeutlDataFormats.KeyFrameAnimation : BeutlDataFormats.KeyFrame, json));
+        data.Add(
+            DataTransferItem.Create(
+                fullAnimation ? BeutlDataFormats.KeyFrameAnimation : BeutlDataFormats.KeyFrame,
+                json
+            )
+        );
         await graph.Window.Clipboard!.SetDataAsync(data);
         graph.Model.Seek(MediaTime.Zero);
-        await graph.Model.PasteKeyFrameAtPositionAsync(MediaTime.FromSeconds(3), new AvaloniaClipboardGateway(graph.Window.Clipboard!));
-        Assert.That(graph.Animation.KeyFrames.Select(x => x.KeyTime.Value.ToSeconds()),
-            Is.EqualTo(fullAnimation ? new[] { 8d } : new[] { 0.5, 1.5, 3 }));
+        await graph.Model.PasteKeyFrameAtPositionAsync(
+            MediaTime.FromSeconds(3),
+            new AvaloniaClipboardGateway(graph.Window.Clipboard!)
+        );
+        Assert.That(
+            graph.Animation.KeyFrames.Select(x => x.KeyTime.Value.ToSeconds()),
+            Is.EqualTo(fullAnimation ? new[] { 8d } : new[] { 0.5, 1.5, 3 })
+        );
         Assert.That(graph.Animation.KeyFrames[^1].Value, Is.EqualTo(42f));
     }
 
@@ -509,7 +663,11 @@ public class GraphEditorEditingTests
     [TestCase(true, false, true)]
     [TestCase(true, true, false)]
     [TestCase(true, true, true)]
-    public async Task Selected_keys_pasted_from_background_preserve_other_keys_and_use_the_pointer(bool multiple, bool globalClock, bool occupied)
+    public async Task Selected_keys_pasted_from_background_preserve_other_keys_and_use_the_pointer(
+        bool multiple,
+        bool globalClock,
+        bool occupied
+    )
     {
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         graph.Model.Element!.Start.Value = MediaTime.FromSeconds(2);
@@ -520,27 +678,46 @@ public class GraphEditorEditingTests
         KeyFrame<float>? existing = null;
         if (occupied)
         {
-            existing = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(pasteTime) }, Value = { Value = 900 } };
+            existing = new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(pasteTime) },
+                Value = { Value = 900 },
+            };
             graph.Animation.KeyFrames.Add(existing);
         }
         graph.Model.HistoryManager.Commit();
         graph.Model.SelectedView.Value!.SetSelection(multiple ? [graph.First, third] : [graph.First]);
         string before = GraphScope.Snapshot(graph.Animation);
-        Assert.That(await graph.Model.CopySelectionAsync(new AvaloniaClipboardGateway(graph.Window.Clipboard!)), Is.True);
+        Assert.That(
+            await graph.Model.CopySelectionAsync(new AvaloniaClipboardGateway(graph.Window.Clipboard!)),
+            Is.True
+        );
         graph.Model.Seek(MediaTime.Zero);
         int undo = graph.Model.HistoryManager.UndoCount;
-        await graph.Model.PasteKeyFrameAtPositionAsync(MediaTime.FromSeconds(5), new AvaloniaClipboardGateway(graph.Window.Clipboard!));
+        await graph.Model.PasteKeyFrameAtPositionAsync(
+            MediaTime.FromSeconds(5),
+            new AvaloniaClipboardGateway(graph.Window.Clipboard!)
+        );
         Assert.That(graph.Animation.KeyFrames, Does.Contain(graph.Second));
         Assert.That(graph.Second.Value.Value, Is.EqualTo(500));
-        Assert.That(graph.Animation.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds()),
-            Is.EqualTo(multiple ? new[] { 0.5, 1.5, 2.5, pasteTime, pasteTime + 2 } : new[] { 0.5, 1.5, 2.5, pasteTime }));
+        Assert.That(
+            graph.Animation.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds()),
+            Is.EqualTo(
+                multiple ? new[] { 0.5, 1.5, 2.5, pasteTime, pasteTime + 2 } : new[] { 0.5, 1.5, 2.5, pasteTime }
+            )
+        );
         var pasted = graph.Animation.KeyFrames.Single(key => key.KeyTime.Value.ToSeconds() == pasteTime);
         Assert.That(pasted.Value, Is.EqualTo(100f));
-        if (existing != null) Assert.That(pasted, Is.SameAs(existing));
-        if (multiple) Assert.That(graph.Animation.KeyFrames[^1].Value, Is.EqualTo(200f));
+        if (existing != null)
+            Assert.That(pasted, Is.SameAs(existing));
+        if (multiple)
+            Assert.That(graph.Animation.KeyFrames[^1].Value, Is.EqualTo(200f));
         Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo + 1));
-        Assert.That(await graph.Window.Clipboard!.TryGetValueAsync(BeutlDataFormats.KeyFrameAnimation), Is.Null,
-            "A key selection must not advertise itself as a whole-animation replacement.");
+        Assert.That(
+            await graph.Window.Clipboard!.TryGetValueAsync(BeutlDataFormats.KeyFrameAnimation),
+            Is.Null,
+            "A key selection must not advertise itself as a whole-animation replacement."
+        );
         graph.Model.HistoryManager.Undo();
         Assert.That(GraphScope.Snapshot(graph.Animation), Is.EqualTo(before));
     }
@@ -561,11 +738,19 @@ public class GraphEditorEditingTests
             Assert.That(channel.SelectionCount.Value, Is.EqualTo(channel.KeyFrames.Count(key => key.IsSelected.Value)));
             Assert.That(channel.KeyFrames.Select(key => key.Model), Is.EqualTo(graph.Animation.KeyFrames));
         };
-        var replacement = new KeyFrame<float> { KeyTime = { Value = graph.First.KeyTime.Value }, Value = { Value = 300 } };
+        var replacement = new KeyFrame<float>
+        {
+            KeyTime = { Value = graph.First.KeyTime.Value },
+            Value = { Value = 300 },
+        };
         switch (action)
         {
-            case "remove": graph.Animation.KeyFrames.Remove(graph.First); break;
-            case "replace": graph.Animation.KeyFrames[0] = replacement; break;
+            case "remove":
+                graph.Animation.KeyFrames.Remove(graph.First);
+                break;
+            case "replace":
+                graph.Animation.KeyFrames[0] = replacement;
+                break;
             // A list property raises Remove, so its own list is made to raise a Reset, as another list can.
             case "reset":
                 ((CoreList<IKeyFrame>)graph.Animation.KeyFrames.Value).ResetBehavior = ResetBehavior.Reset;
@@ -603,7 +788,9 @@ public class GraphEditorEditingTests
         Point oldHandle = adorner.TranslatePoint(adorner.Selection!.Value.Center, graph.Window)!.Value;
         var key = graph.KeyFrame(graph.Second);
         graph.RightClick(key.TranslatePoint(default, graph.Window)!.Value);
-        var delete = ((FAMenuFlyout)key.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.Delete));
+        var delete = ((FAMenuFlyout)key.ContextFlyout!)
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Single(item => Equals(item.Text, Strings.Delete));
         delete.Command!.Execute(delete.CommandParameter);
         Assert.That(graph.Animation.KeyFrames, Is.Empty);
         Assert.That(adorner.Selection, Is.Null);
@@ -627,7 +814,10 @@ public class GraphEditorEditingTests
         Assert.That(graph.Animation.KeyFrames, Is.Empty);
         Assert.That(channel.SelectionCount.Value, Is.Zero);
         graph.Model.HistoryManager.Undo();
-        Assert.That(channel.KeyFrames.Where(x => x.IsSelected.Value).Select(x => x.Model), Is.EqualTo(new[] { graph.First, graph.Second }));
+        Assert.That(
+            channel.KeyFrames.Where(x => x.IsSelected.Value).Select(x => x.Model),
+            Is.EqualTo(new[] { graph.First, graph.Second })
+        );
         graph.Model.HistoryManager.Redo();
         Assert.That(channel.KeyFrames, Is.Empty);
         Assert.That(channel.SelectionCount.Value, Is.Zero);
@@ -647,16 +837,18 @@ public class GraphEditorEditingTests
         channel.SetSelection([graph.Second]);
         HeadlessTestHelpers.Render(3);
         Assert.That(speed.GetCurveGeometry(first, second), Is.SameAs(geometry));
-        foreach (Action edit in new Action[]
-        {
-            () => graph.Second.Value.Value += 50,
-            () => graph.First.KeyTime.Value += MediaTime.FromSeconds(0.1),
-            () => ((SplineEasing)graph.Second.Easing.Value).Y1 = -0.3f,
-            () => ((SplineEasing)graph.Second.Easing.Value).X2 = 0.9f,
-            () => graph.Model.ScaleY.Value *= 1.2,
-            () => graph.Model.Options.Value = graph.Model.Options.Value with { Scale = 1.2f },
-            () => graph.Second.Easing.Value = new LinearEasing()
-        })
+        foreach (
+            Action edit in new Action[]
+            {
+                () => graph.Second.Value.Value += 50,
+                () => graph.First.KeyTime.Value += MediaTime.FromSeconds(0.1),
+                () => ((SplineEasing)graph.Second.Easing.Value).Y1 = -0.3f,
+                () => ((SplineEasing)graph.Second.Easing.Value).X2 = 0.9f,
+                () => graph.Model.ScaleY.Value *= 1.2,
+                () => graph.Model.Options.Value = graph.Model.Options.Value with { Scale = 1.2f },
+                () => graph.Second.Easing.Value = new LinearEasing(),
+            }
+        )
         {
             edit();
             HeadlessTestHelpers.Render(3);
@@ -678,10 +870,13 @@ public class GraphEditorEditingTests
         Assert.That(graph.Handle("ControlPoint1").IsVisible, Is.False);
         Assert.That(graph.Handle("ControlPoint2").IsVisible, Is.True);
         Assert.That(graph.KeyFrame(graph.Second).Fill, Is.Not.SameAs(graph.KeyFrame(graph.First).Fill));
-        Assert.That(((ISolidColorBrush)graph.KeyFrame(graph.Second).Fill!).Color,
-            Is.EqualTo(((ISolidColorBrush)graph.KeyFrame(graph.Second).Stroke!).Color));
+        Assert.That(
+            ((ISolidColorBrush)graph.KeyFrame(graph.Second).Fill!).Color,
+            Is.EqualTo(((ISolidColorBrush)graph.KeyFrame(graph.Second).Stroke!).Color)
+        );
         var spline = (SplineEasing)graph.Second.Easing.Value;
-        float x = spline.X2, y = spline.Y2;
+        float x = spline.X2,
+            y = spline.Y2;
         int undo = graph.Model.HistoryManager.UndoCount;
         Point point = graph.Handle("ControlPoint2").TranslatePoint(default, graph.Window)!.Value;
         graph.HitTest(point);
@@ -745,6 +940,7 @@ public class GraphEditorEditingTests
             Assert.That(button.Bounds.Width, Is.GreaterThan(15));
         }
     }
+
     [AvaloniaTest]
     [TestCase(640, false, "Button")]
     [TestCase(360, true, "Button")]
@@ -776,13 +972,21 @@ public class GraphEditorEditingTests
         numbers["OutgoingInfluence"].Value = 45;
         HeadlessTestHelpers.Render(3);
         var preview = (SplineEasing)graph.Second.Easing.Value;
-        Assert.That(preview.X1, Is.EqualTo(0.45f).Within(0.001), "Editing the picker must update the curve immediately.");
+        Assert.That(
+            preview.X1,
+            Is.EqualTo(0.45f).Within(0.001),
+            "Editing the picker must update the curve immediately."
+        );
         Assert.That(preview.X2, Is.EqualTo(0.55f).Within(0.001));
         Assert.That(preview.Y1, Is.Zero);
         Assert.That(preview.Y2, Is.EqualTo(1));
         Assert.That(graph.Model.HistoryManager.IsEditing, Is.True, "The preview holds an edit session.");
         graph.Model.HistoryManager.Commit();
-        Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo), "A preview must not leak into an unrelated history commit.");
+        Assert.That(
+            graph.Model.HistoryManager.UndoCount,
+            Is.EqualTo(undo),
+            "A preview must not leak into an unrelated history commit."
+        );
         PickerButton(flyout, "AcceptButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.That(flyout.IsOpen, Is.False);
         var easing = (SplineEasing)graph.Second.Easing.Value;
@@ -857,7 +1061,8 @@ public class GraphEditorEditingTests
         var flyout = OpenVelocityFlyout(graph, "Button");
         var header = flyout.Popup.Child!.GetVisualDescendants().OfType<Panel>().Single(x => x.Name == "DragArea");
         Point from = header.TranslatePoint(new Point(100, 20), graph.Window)!.Value;
-        double x = flyout.Popup.HorizontalOffset, y = flyout.Popup.VerticalOffset;
+        double x = flyout.Popup.HorizontalOffset,
+            y = flyout.Popup.VerticalOffset;
         graph.HitTest(from);
         graph.Window.MouseDown(from, MouseButton.Left);
         foreach (var delta in new[] { new Vector(12, -12), new Vector(30, -55) })
@@ -887,7 +1092,11 @@ public class GraphEditorEditingTests
         try
         {
             var flyout = OpenVelocityFlyout(graph, "Button");
-            flyout.Popup.Child!.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "IncomingSpeed").Value = 0;
+            flyout
+                .Popup.Child!.GetVisualDescendants()
+                .OfType<NumericUpDown>()
+                .Single(x => x.Name == "IncomingSpeed")
+                .Value = 0;
             Assert.That(graph.Second.Easing.Value, Is.TypeOf<SplineEasing>());
             Assert.That(edits, Is.GreaterThan(0), "Preview edits must notify the renderer without a history commit.");
             int previews = edits;
@@ -895,7 +1104,10 @@ public class GraphEditorEditingTests
             Assert.That(graph.Second.Easing.Value, Is.SameAs(original));
             Assert.That(edits, Is.GreaterThan(previews), "Cancel must redraw the original easing too.");
         }
-        finally { graph.Model.Scene.Edited -= edited; }
+        finally
+        {
+            graph.Model.Scene.Edited -= edited;
+        }
     }
 
     [AvaloniaTest]
@@ -909,7 +1121,10 @@ public class GraphEditorEditingTests
         var flyout = OpenVelocityFlyout(graph, "Button");
         if (editAndRevert)
         {
-            var number = flyout.Popup.Child!.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "IncomingInfluence");
+            var number = flyout
+                .Popup.Child!.GetVisualDescendants()
+                .OfType<NumericUpDown>()
+                .Single(x => x.Name == "IncomingInfluence");
             decimal? value = number.Value;
             number.Value = 45;
             number.Value = value;
@@ -930,9 +1145,15 @@ public class GraphEditorEditingTests
         graph.First.Value.Value = 120;
         var original = graph.Second.Easing.Value;
         var flyout = OpenVelocityFlyout(graph, "Button");
-        flyout.Popup.Child!.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "IncomingSpeed").Value = 0;
-        if (confirm) PickerButton(flyout, "AcceptButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        else flyout.Hide();
+        flyout
+            .Popup.Child!.GetVisualDescendants()
+            .OfType<NumericUpDown>()
+            .Single(x => x.Name == "IncomingSpeed")
+            .Value = 0;
+        if (confirm)
+            PickerButton(flyout, "AcceptButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        else
+            flyout.Hide();
         Assert.That(graph.First.Value.Value, Is.EqualTo(120));
         if (confirm)
         {
@@ -960,7 +1181,11 @@ public class GraphEditorEditingTests
         graph.Model.HistoryManager.Commit();
         var original = graph.Second.Easing.Value;
         var flyout = OpenVelocityFlyout(graph, "Button");
-        flyout.Popup.Child!.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "IncomingSpeed").Value = 0;
+        flyout
+            .Popup.Child!.GetVisualDescendants()
+            .OfType<NumericUpDown>()
+            .Single(x => x.Name == "IncomingSpeed")
+            .Value = 0;
         graph.Model.HistoryManager.Undo();
         Assert.That(flyout.IsOpen, Is.False);
         Assert.That(graph.First.Value.Value, Is.EqualTo(100));
@@ -976,13 +1201,18 @@ public class GraphEditorEditingTests
         var other = history.BeginEdit("Other");
         using IDisposable completeOther = history.BeforeMutation.Subscribe(_ =>
         {
-            if (other.IsOpen) other.Complete();
+            if (other.IsOpen)
+                other.Complete();
         });
         Task queued = history.RunAfterEditAsync(() => graph.Model.SelectedView.Value!.SetSelection([graph.First]));
         var flyout = OpenVelocityFlyout(graph, "Button");
 
         // The preview flushes history first, which runs the queued edit, and that closes the flyout.
-        flyout.Popup.Child!.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "IncomingSpeed").Value = 0;
+        flyout
+            .Popup.Child!.GetVisualDescendants()
+            .OfType<NumericUpDown>()
+            .Single(x => x.Name == "IncomingSpeed")
+            .Value = 0;
         HeadlessTestHelpers.Render(3);
 
         Assert.Multiple(() =>
@@ -1021,11 +1251,14 @@ public class GraphEditorEditingTests
         {
             graph.BackgroundMenu.ShowAt(graph.View.FindControl<Panel>("graphPanel")!);
             HeadlessTestHelpers.Render();
-            graph.BackgroundMenu.Items.OfType<FAMenuFlyoutItem>().Single(x => Equals(x.Tag, "Velocity"))
+            graph
+                .BackgroundMenu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(x => Equals(x.Tag, "Velocity"))
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             graph.BackgroundMenu.Hide();
         }
-        else graph.View.FindControl<Button>("VelocityButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        else
+            graph.View.FindControl<Button>("VelocityButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render(3);
         Assert.That(graph.View.VelocityFlyout, Is.Not.Null);
         Assert.That(graph.View.VelocityFlyout!.IsOpen, Is.True);
@@ -1034,8 +1267,8 @@ public class GraphEditorEditingTests
         return graph.View.VelocityFlyout;
     }
 
-    private static Button PickerButton(KeyFrameVelocityFlyout flyout, string name) => flyout.Popup.Child!
-        .GetVisualDescendants().OfType<Button>().Single(x => x.Name == name);
+    private static Button PickerButton(KeyFrameVelocityFlyout flyout, string name) =>
+        flyout.Popup.Child!.GetVisualDescendants().OfType<Button>().Single(x => x.Name == name);
 
     [AvaloniaTest]
     [TestCase(typeof(CustomQuadraticEasing))]
@@ -1050,7 +1283,7 @@ public class GraphEditorEditingTests
         {
             KeyTime = { Value = MediaTime.FromSeconds(2.5) },
             Value = { Value = 200 },
-            Easing = { Value = new SplineEasing(0.25f, 0.2f, 0.75f, 0.8f) }
+            Easing = { Value = new SplineEasing(0.25f, 0.2f, 0.75f, 0.8f) },
         };
         graph.Animation.KeyFrames.Add(third);
         graph.Model.SelectedView.Value!.SetSelection(graph.Animation.KeyFrames);
@@ -1058,20 +1291,24 @@ public class GraphEditorEditingTests
         var snapshot = new GraphEditorDragSnapshot(graph.Model.SelectedView.Value);
         string before = GraphScope.Snapshot(graph.Animation);
         int undo = graph.Model.HistoryManager.UndoCount;
-        graph.Model.HistoryManager.ExecuteInTransaction(() => snapshot.Apply(
-            entry => (3 - entry.Time.ToSeconds(), entry.Number * 2), -1, 2, transformHandles: true));
+        graph.Model.HistoryManager.ExecuteInTransaction(() =>
+            snapshot.Apply(entry => (3 - entry.Time.ToSeconds(), entry.Number * 2), -1, 2, transformHandles: true)
+        );
         Assert.That(GraphScope.Snapshot(graph.Animation), Is.EqualTo(before));
         Assert.That(graph.Second.Easing.Value, Is.SameAs(original));
         Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo));
         Assert.That(graph.Model.HistoryManager.HasPendingOperations, Is.False);
         Assert.That(graph.Model.SelectedView.Value.SelectionCount.Value, Is.EqualTo(3));
 
-        graph.Model.HistoryManager.ExecuteInTransaction(() => snapshot.Apply(entry => (entry.Time.ToSeconds() + 0.2, entry.Number + 10)));
+        graph.Model.HistoryManager.ExecuteInTransaction(() =>
+            snapshot.Apply(entry => (entry.Time.ToSeconds() + 0.2, entry.Number + 10))
+        );
         Assert.That(graph.First.KeyTime.Value.ToSeconds(), Is.EqualTo(0.7).Within(0.00001));
         Assert.That(graph.First.Value.Value, Is.EqualTo(110));
         string moved = GraphScope.Snapshot(graph.Animation);
-        graph.Model.HistoryManager.ExecuteInTransaction(() => snapshot.Apply(
-            entry => (3 - entry.Time.ToSeconds(), entry.Number * 2), -1, 2, transformHandles: true));
+        graph.Model.HistoryManager.ExecuteInTransaction(() =>
+            snapshot.Apply(entry => (3 - entry.Time.ToSeconds(), entry.Number * 2), -1, 2, transformHandles: true)
+        );
         Assert.That(GraphScope.Snapshot(graph.Animation), Is.EqualTo(moved));
         Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo + 1));
         graph.Model.HistoryManager.Undo();
@@ -1113,7 +1350,12 @@ public class GraphEditorEditingTests
     {
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         graph.Second.Easing.Value = new CubicEaseIn();
-        var third = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2.5) }, Value = { Value = 200 }, Easing = { Value = new CustomQuadraticEasing() } };
+        var third = new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(2.5) },
+            Value = { Value = 200 },
+            Easing = { Value = new CustomQuadraticEasing() },
+        };
         graph.Animation.KeyFrames.Add(third);
         graph.Model.HistoryManager.Commit();
         var original = third.Easing.Value;
@@ -1167,9 +1409,15 @@ public class GraphEditorEditingTests
     [TestCase(typeof(BackEaseOut), typeof(BackEaseIn))]
     [TestCase(typeof(BounceEaseIn), typeof(BounceEaseOut))]
     [TestCase(typeof(BounceEaseOut), typeof(BounceEaseIn))]
-    public async Task Reversing_selection_mirrors_directional_easing_and_preserves_undo(Type sourceType, Type reversedType)
+    public async Task Reversing_selection_mirrors_directional_easing_and_preserves_undo(
+        Type sourceType,
+        Type reversedType
+    )
     {
-        using var graph = await GraphScope.CreateAsync(light: sourceType == typeof(CubicEaseOut), separateHandles: true);
+        using var graph = await GraphScope.CreateAsync(
+            light: sourceType == typeof(CubicEaseOut),
+            separateHandles: true
+        );
         var original = (Easing)Activator.CreateInstance(sourceType)!;
         var firstEasing = graph.First.Easing.Value;
         graph.Second.Easing.Value = original;
@@ -1184,7 +1432,10 @@ public class GraphEditorEditingTests
         Assert.That(graph.Animation.KeyFrames[0], Is.SameAs(graph.Second));
         Assert.That(graph.First.Easing.Value.GetType(), Is.EqualTo(reversedType));
         for (int i = 0; i <= 100; i++)
-            Assert.That(graph.First.Easing.Value.Ease(i / 100f), Is.EqualTo(1 - original.Ease(1 - i / 100f)).Within(0.00001));
+            Assert.That(
+                graph.First.Easing.Value.Ease(i / 100f),
+                Is.EqualTo(1 - original.Ease(1 - i / 100f)).Within(0.00001)
+            );
         Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo + 1));
         // The reversed result must remain an ordinary, serializable built-in easing.
         ObjectRegenerator.Regenerate(graph.Animation, out KeyFrameAnimation<float> restored);
@@ -1245,7 +1496,9 @@ public class GraphEditorEditingTests
         graph.Second.Easing.Value = easing;
         HeadlessTestHelpers.Render();
 
-        EaseLine line = graph.View.GetVisualDescendants().OfType<EaseLine>()
+        EaseLine line = graph
+            .View.GetVisualDescendants()
+            .OfType<EaseLine>()
             .Single(x => x.DataContext is GraphEditorKeyFrameViewModel model && model.Model == graph.Second);
         Assert.That(line.Easing, Is.SameAs(easing));
     }

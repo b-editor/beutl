@@ -27,10 +27,9 @@ public sealed class KeyFrameShorthandTests
         (EditTools tools, Scene scene, Element element) = CreateSceneWithRect();
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
-            patch: OpacityPatch(element, new JsonArray(
-                new JsonArray(0, 0, "CubicEaseOut"),
-                new JsonArray(0.4, 100))),
-            schemaVersion: SchemaVersion.Current);
+            patch: OpacityPatch(element, new JsonArray(new JsonArray(0, 0, "CubicEaseOut"), new JsonArray(0.4, 100))),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
 
@@ -52,9 +51,18 @@ public sealed class KeyFrameShorthandTests
     {
         (EditTools tools, Scene scene, Element element) = CreateSceneWithRect();
 
-        JsonObject patch = OpacityPatch(element, new JsonArray(
-            new JsonObject { ["t"] = 0, ["v"] = 0 },
-            new JsonObject { ["t"] = "00:00:01", ["v"] = 100, ["easing"] = "BackEaseOut" }));
+        JsonObject patch = OpacityPatch(
+            element,
+            new JsonArray(
+                new JsonObject { ["t"] = 0, ["v"] = 0 },
+                new JsonObject
+                {
+                    ["t"] = "00:00:01",
+                    ["v"] = 100,
+                    ["easing"] = "BackEaseOut",
+                }
+            )
+        );
         patch["Elements"]![0]!["Objects"]![0]!["Animations"]!["Opacity"]!["UseGlobalClock"] = true;
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -78,13 +86,18 @@ public sealed class KeyFrameShorthandTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            patch: InsertElementWith(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
-                [nameof(RectShape.Transform)] = TranslateYShorthand()
-            }),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: InsertElementWith(
+                    new JsonObject
+                    {
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                        [nameof(RectShape.Transform)] = TranslateYShorthand(),
+                    }
+                ),
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         var rect = (RectShape)scene.Children.Single().Objects.Single();
@@ -93,7 +106,10 @@ public sealed class KeyFrameShorthandTests
         {
             Assert.That(animation.KeyFrames, Has.Count.EqualTo(2));
             Assert.That(animation.KeyFrames[1].Easing.Value, Is.TypeOf<CubicEaseOut>());
-            Assert.That(apply.Value!.AppliedChangeSet!.ToJsonString(), Does.Not.Contain(KeyFrameShorthand.PropertyName));
+            Assert.That(
+                apply.Value!.AppliedChangeSet!.ToJsonString(),
+                Does.Not.Contain(KeyFrameShorthand.PropertyName)
+            );
         });
     }
 
@@ -106,17 +122,22 @@ public sealed class KeyFrameShorthandTests
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    ["Objects"] = new JsonArray(new JsonObject
+                ["Elements"] = new JsonArray(
+                    new JsonObject
                     {
-                        [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
-                        [nameof(RectShape.Transform)] = TranslateYShorthand()
-                    })
-                })
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                        ["Objects"] = new JsonArray(
+                            new JsonObject
+                            {
+                                [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
+                                [nameof(RectShape.Transform)] = TranslateYShorthand(),
+                            }
+                        ),
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         Assert.That(scene.Children.Single().Objects.Single(), Is.SameAs(rect));
@@ -129,29 +150,37 @@ public sealed class KeyFrameShorthandTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            patch: InsertElementWith(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
-                [nameof(RectShape.FilterEffect)] = new JsonObject
-                {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(FilterEffectGroup)),
-                    [nameof(FilterEffectGroup.Children)] = new JsonArray(new JsonObject
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: InsertElementWith(
+                    new JsonObject
                     {
-                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(ColorShift)),
-                        ["Animations"] = new JsonObject
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                        [nameof(RectShape.FilterEffect)] = new JsonObject
                         {
-                            [nameof(ColorShift.RedOffset)] = new JsonObject
-                            {
-                                [KeyFrameShorthand.PropertyName] = new JsonArray(
-                                    new JsonArray(0, "30, 0"),
-                                    new JsonArray(0.4, "0, 0"))
-                            }
-                        }
-                    })
-                }
-            }),
-            schemaVersion: SchemaVersion.Current);
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(FilterEffectGroup)),
+                            [nameof(FilterEffectGroup.Children)] = new JsonArray(
+                                new JsonObject
+                                {
+                                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(ColorShift)),
+                                    ["Animations"] = new JsonObject
+                                    {
+                                        [nameof(ColorShift.RedOffset)] = new JsonObject
+                                        {
+                                            [KeyFrameShorthand.PropertyName] = new JsonArray(
+                                                new JsonArray(0, "30, 0"),
+                                                new JsonArray(0.4, "0, 0")
+                                            ),
+                                        },
+                                    },
+                                }
+                            ),
+                        },
+                    }
+                ),
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         var rect = (RectShape)scene.Children.Single().Objects.Single();
@@ -171,22 +200,30 @@ public sealed class KeyFrameShorthandTests
         using var session = new AgentToolkitTestSession(scene);
 
         // Pen is sealed, so its nodes carry no $type and only the property holding it names the type.
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            patch: InsertElementWith(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
-                [nameof(RectShape.Pen)] = new JsonObject
-                {
-                    ["Animations"] = new JsonObject
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: InsertElementWith(
+                    new JsonObject
                     {
-                        [nameof(Pen.TrimEnd)] = new JsonObject
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                        [nameof(RectShape.Pen)] = new JsonObject
                         {
-                            [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(0, 0), new JsonArray(0.5, 100))
-                        }
+                            ["Animations"] = new JsonObject
+                            {
+                                [nameof(Pen.TrimEnd)] = new JsonObject
+                                {
+                                    [KeyFrameShorthand.PropertyName] = new JsonArray(
+                                        new JsonArray(0, 0),
+                                        new JsonArray(0.5, 100)
+                                    ),
+                                },
+                            },
+                        },
                     }
-                }
-            }),
-            schemaVersion: SchemaVersion.Current);
+                ),
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         var rect = (RectShape)scene.Children.Single().Objects.Single();
@@ -202,26 +239,32 @@ public sealed class KeyFrameShorthandTests
         JsonObject animation = shorthand
             ? new JsonObject
             {
-                [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(0, -25), new JsonArray(0.5, 4))
+                [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(0, -25), new JsonArray(0.5, 4)),
             }
             : new JsonObject
             {
                 ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<float>)),
                 [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(
                     CreateLongFormKeyFrame(0, -25),
-                    CreateLongFormKeyFrame(0.5, 4))
+                    CreateLongFormKeyFrame(0.5, 4)
+                ),
             };
 
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            patch: InsertElementWith(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
-                [nameof(RectShape.Pen)] = new JsonObject
-                {
-                    ["Animations"] = new JsonObject { [nameof(Pen.Thickness)] = animation }
-                }
-            }),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: InsertElementWith(
+                    new JsonObject
+                    {
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                        [nameof(RectShape.Pen)] = new JsonObject
+                        {
+                            ["Animations"] = new JsonObject { [nameof(Pen.Thickness)] = animation },
+                        },
+                    }
+                ),
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         var rect = (RectShape)scene.Children.Single().Objects.Single();
@@ -229,8 +272,12 @@ public sealed class KeyFrameShorthandTests
         {
             Assert.That(
                 rect.Pen.Value!.Thickness.GetKeyFrameAnimation()!.KeyFrames.Select(keyFrame => keyFrame.Value),
-                Is.EqualTo(new object[] { 0f, 4f }));
-            Assert.That(apply.Value!.Validation!.Count(outcome => outcome.Status == ValidationStatus.Coerced), Is.EqualTo(1));
+                Is.EqualTo(new object[] { 0f, 4f })
+            );
+            Assert.That(
+                apply.Value!.Validation!.Count(outcome => outcome.Status == ValidationStatus.Coerced),
+                Is.EqualTo(1)
+            );
         });
     }
 
@@ -241,7 +288,8 @@ public sealed class KeyFrameShorthandTests
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: OpacityPatch(element, new JsonArray(new JsonArray(0, 0, "SwooshEaseOut"))),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -258,7 +306,8 @@ public sealed class KeyFrameShorthandTests
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: OpacityPatch(element, new JsonArray(new JsonArray(0, 0), "nonsense")),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -273,12 +322,17 @@ public sealed class KeyFrameShorthandTests
         (EditTools tools, _, Element element) = CreateSceneWithRect();
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
-            patch: OpacityPatch(element, new JsonArray(
-                new JsonArray(0, 0),
-                new JsonArray(0.5, 50),
-                new JsonArray(1.0, 100),
-                new JsonArray(1.5, 0))),
-            schemaVersion: SchemaVersion.Current);
+            patch: OpacityPatch(
+                element,
+                new JsonArray(
+                    new JsonArray(0, 0),
+                    new JsonArray(0.5, 50),
+                    new JsonArray(1.0, 100),
+                    new JsonArray(1.5, 0)
+                )
+            ),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -296,13 +350,15 @@ public sealed class KeyFrameShorthandTests
 
         tools.ApplyEdit(
             patch: OpacityPatch(element, new JsonArray(new JsonArray(0, 0), new JsonArray(1.0, 100))),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         // A merge-patch over the existing animation retains its KeyFrames member next to $kf.
         // The expansion must win, or apply_edit reports success while keeping the old envelope.
         ToolResult<ApplyEditResponse> second = tools.ApplyEdit(
             patch: OpacityPatch(element, new JsonArray(new JsonArray(0, 100), new JsonArray(0.5, 25))),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         var animation = (IKeyFrameAnimation)RequireOpacityAnimation(scene);
         IReadOnlyList<ChangeSetEntry> changes = second.Value!.Changes!;
@@ -328,7 +384,8 @@ public sealed class KeyFrameShorthandTests
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: OpacityPatch(element, new JsonArray(new JsonArray(seconds, 0))),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -344,16 +401,20 @@ public sealed class KeyFrameShorthandTests
         (EditTools tools, Scene scene, Element element) = CreateSceneWithRect();
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
-            patch: OpacityPatch(element, new JsonArray(
-                new JsonArray(TimeSpan.MaxValue.ToString("c", CultureInfo.InvariantCulture), 100))),
-            schemaVersion: SchemaVersion.Current);
+            patch: OpacityPatch(
+                element,
+                new JsonArray(new JsonArray(TimeSpan.MaxValue.ToString("c", CultureInfo.InvariantCulture), 100))
+            ),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
             Assert.That(
                 ((IKeyFrameAnimation)RequireOpacityAnimation(scene)).KeyFrames.Single().KeyTime.Value,
-                Is.EqualTo(MediaTime.MaxValue));
+                Is.EqualTo(MediaTime.MaxValue)
+            );
         });
     }
 
@@ -363,16 +424,17 @@ public sealed class KeyFrameShorthandTests
         (EditTools tools, Scene scene, Element element) = CreateSceneWithRect();
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
-            patch: OpacityPatch(element, new JsonArray(
-                new JsonArray(TimeSpan.MaxValue.TotalSeconds, 100))),
-            schemaVersion: SchemaVersion.Current);
+            patch: OpacityPatch(element, new JsonArray(new JsonArray(TimeSpan.MaxValue.TotalSeconds, 100))),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
             Assert.That(
                 ((IKeyFrameAnimation)RequireOpacityAnimation(scene)).KeyFrames.Single().KeyTime.Value,
-                Is.EqualTo(MediaTime.MaxValue));
+                Is.EqualTo(MediaTime.MaxValue)
+            );
         });
     }
 
@@ -383,7 +445,8 @@ public sealed class KeyFrameShorthandTests
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: OpacityPatch(element, new JsonArray(new JsonArray(0, 0), new JsonArray(1, 100, 3))),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -401,7 +464,8 @@ public sealed class KeyFrameShorthandTests
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: OpacityPatch(element, new JsonArray(new JsonObject { ["t"] = 1 })),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -420,38 +484,42 @@ public sealed class KeyFrameShorthandTests
         JsonObject animation = shorthand
             ? new JsonObject
             {
-                [KeyFrameShorthand.PropertyName] = new JsonArray(
-                    new JsonArray(0, -25),
-                    new JsonArray(1, 125))
+                [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(0, -25), new JsonArray(1, 125)),
             }
             : new JsonObject
             {
                 ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<float>)),
                 [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(
                     CreateLongFormKeyFrame(0, -25),
-                    CreateLongFormKeyFrame(1, 125))
+                    CreateLongFormKeyFrame(1, 125)
+                ),
             };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: OpacityAnimationPatch(element, animation),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         var keyFrames = ((IKeyFrameAnimation)RequireOpacityAnimation(scene)).KeyFrames;
         ChangeSetEntry animationChange = apply.Value!.Changes!.Single(change =>
-            change.Path.EndsWith("/Animations/Opacity", StringComparison.Ordinal));
+            change.Path.EndsWith("/Animations/Opacity", StringComparison.Ordinal)
+        );
         JsonArray reportedKeyFrames = (JsonArray)animationChange.NewValue![nameof(IKeyFrameAnimation.KeyFrames)]!;
-        JsonObject appliedAnimationChange = apply.Value.AppliedChangeSet!
-            .OfType<JsonObject>()
-            .Single(change => change["path"]!.GetValue<string>()
-                .EndsWith("/Animations/Opacity", StringComparison.Ordinal));
-        JsonArray appliedKeyFrames = (JsonArray)appliedAnimationChange["newValue"]![nameof(IKeyFrameAnimation.KeyFrames)]!;
+        JsonObject appliedAnimationChange = apply
+            .Value.AppliedChangeSet!.OfType<JsonObject>()
+            .Single(change =>
+                change["path"]!.GetValue<string>().EndsWith("/Animations/Opacity", StringComparison.Ordinal)
+            );
+        JsonArray appliedKeyFrames = (JsonArray)
+            appliedAnimationChange["newValue"]![nameof(IKeyFrameAnimation.KeyFrames)]!;
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 apply.Value.Validation!.Count(outcome => outcome.Status == ValidationStatus.Coerced),
-                Is.EqualTo(2));
+                Is.EqualTo(2)
+            );
             Assert.That(keyFrames.Select(keyFrame => keyFrame.Value), Is.EqualTo(new object[] { 0f, 100f }));
             Assert.That(ReadKeyFrameValues(reportedKeyFrames), Is.EqualTo(new[] { 0f, 100f }));
             Assert.That(ReadKeyFrameValues(appliedKeyFrames), Is.EqualTo(new[] { 0f, 100f }));
@@ -471,17 +539,22 @@ public sealed class KeyFrameShorthandTests
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    ["Objects"] = new JsonArray(new JsonObject
+                ["Elements"] = new JsonArray(
+                    new JsonObject
                     {
-                        [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
-                        [nameof(CoreObject.Name)] = "renamed"
-                    })
-                })
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                        ["Objects"] = new JsonArray(
+                            new JsonObject
+                            {
+                                [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
+                                [nameof(CoreObject.Name)] = "renamed",
+                            }
+                        ),
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -490,8 +563,12 @@ public sealed class KeyFrameShorthandTests
             Assert.That(rect.Opacity.GetKeyFrameAnimation(), Is.SameAs(animation));
             Assert.That(keyFrame.Value.Value, Is.EqualTo(-25));
             Assert.That(apply.Value!.Changes!.Select(change => change.Path), Has.None.Contains("Animations"));
-            Assert.That(apply.Value.Validation, Has.None.Matches<ValidationOutcome>(outcome =>
-                outcome is { Status: ValidationStatus.Coerced or ValidationStatus.Rejected }));
+            Assert.That(
+                apply.Value.Validation,
+                Has.None.Matches<ValidationOutcome>(outcome =>
+                    outcome is { Status: ValidationStatus.Coerced or ValidationStatus.Rejected }
+                )
+            );
         });
     }
 
@@ -511,9 +588,11 @@ public sealed class KeyFrameShorthandTests
                 new JsonObject
                 {
                     [nameof(CoreObject.Id)] = animation.Id.Value.ToString(),
-                    [nameof(IKeyFrameAnimation.UseGlobalClock)] = true
-                }),
-            schemaVersion: SchemaVersion.Current);
+                    [nameof(IKeyFrameAnimation.UseGlobalClock)] = true,
+                }
+            ),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -522,8 +601,12 @@ public sealed class KeyFrameShorthandTests
             Assert.That(animation.UseGlobalClock.Value, Is.True);
             Assert.That(keyFrame.Value.Value, Is.EqualTo(-25));
             Assert.That(apply.Value!.Changes!.Select(change => change.Path), Has.None.EndsWith("/Value"));
-            Assert.That(apply.Value.Validation, Has.None.Matches<ValidationOutcome>(outcome =>
-                outcome is { Status: ValidationStatus.Coerced or ValidationStatus.Rejected }));
+            Assert.That(
+                apply.Value.Validation,
+                Has.None.Matches<ValidationOutcome>(outcome =>
+                    outcome is { Status: ValidationStatus.Coerced or ValidationStatus.Rejected }
+                )
+            );
         });
     }
 
@@ -535,10 +618,18 @@ public sealed class KeyFrameShorthandTests
         var scene = new Scene(1920, 1080, "Scene") { Uri = new Uri(Path.Combine(dir, "Scene.scene")) };
         float firstOpacity = invalidFirst ? -25 : 50;
         float secondOpacity = invalidFirst ? 50 : -25;
-        (Element firstElement, RectShape firstRect, KeyFrame<float> firstKeyFrame) =
-            AddAnimatedRect(scene, dir, "first", firstOpacity);
-        (_, RectShape secondRect, KeyFrame<float> secondKeyFrame) =
-            AddAnimatedRect(scene, dir, "second", secondOpacity);
+        (Element firstElement, RectShape firstRect, KeyFrame<float> firstKeyFrame) = AddAnimatedRect(
+            scene,
+            dir,
+            "first",
+            firstOpacity
+        );
+        (_, RectShape secondRect, KeyFrame<float> secondKeyFrame) = AddAnimatedRect(
+            scene,
+            dir,
+            "second",
+            secondOpacity
+        );
         secondRect.Id.Value = firstRect.Id.Value;
 
         var session = new AgentToolkitTestSession(scene);
@@ -546,7 +637,8 @@ public sealed class KeyFrameShorthandTests
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: new JsonObject { [nameof(CoreObject.Name)] = "renamed" },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -556,8 +648,12 @@ public sealed class KeyFrameShorthandTests
             Assert.That(firstKeyFrame.Value.Value, Is.EqualTo(firstOpacity));
             Assert.That(secondKeyFrame.Value.Value, Is.EqualTo(secondOpacity));
             Assert.That(apply.Value!.Changes!.Select(change => change.Path), Has.None.Contains("Animations"));
-            Assert.That(apply.Value.Validation, Has.None.Matches<ValidationOutcome>(outcome =>
-                outcome is { Status: ValidationStatus.Coerced or ValidationStatus.Rejected }));
+            Assert.That(
+                apply.Value.Validation,
+                Has.None.Matches<ValidationOutcome>(outcome =>
+                    outcome is { Status: ValidationStatus.Coerced or ValidationStatus.Rejected }
+                )
+            );
         });
     }
 
@@ -567,20 +663,27 @@ public sealed class KeyFrameShorthandTests
     {
         string dir = TestWorkspace.CreateDirectory();
         var scene = new Scene(1920, 1080, "Scene") { Uri = new Uri(Path.Combine(dir, "Scene.scene")) };
-        (Element firstElement, RectShape firstRect, KeyFrame<float> firstKeyFrame) =
-            AddAnimatedRect(scene, dir, "first", 25);
-        (Element secondElement, RectShape secondRect, KeyFrame<float> secondKeyFrame) =
-            AddAnimatedRect(scene, dir, "second", 75);
+        (Element firstElement, RectShape firstRect, KeyFrame<float> firstKeyFrame) = AddAnimatedRect(
+            scene,
+            dir,
+            "first",
+            25
+        );
+        (Element secondElement, RectShape secondRect, KeyFrame<float> secondKeyFrame) = AddAnimatedRect(
+            scene,
+            dir,
+            "second",
+            75
+        );
         secondRect.Id.Value = firstRect.Id.Value;
 
         var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
-            patch: OpacityPatch(
-                targetFirst ? firstElement : secondElement,
-                new JsonArray(new JsonArray(0, -25))),
-            schemaVersion: SchemaVersion.Current);
+            patch: OpacityPatch(targetFirst ? firstElement : secondElement, new JsonArray(new JsonArray(0, -25))),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.False);
         Assert.That(apply.Error, Is.Not.Null);
@@ -615,18 +718,20 @@ public sealed class KeyFrameShorthandTests
         objects.Add(second);
         objects.Add(first);
 
-        ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
-            desired: desired,
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         Assert.Multiple(() =>
         {
             Assert.That(firstElement.Objects.Select(item => item.Name.Value), Is.EqualTo(new[] { "second", "first" }));
             Assert.That(
-                firstElement.Objects.Cast<RectShape>()
-                    .Select(item => ((KeyFrameAnimation<float>)item.Opacity.GetKeyFrameAnimation()!).KeyFrames[0].Value),
-                Is.EqualTo(new[] { 75f, 25f }));
+                firstElement
+                    .Objects.Cast<RectShape>()
+                    .Select(item =>
+                        ((KeyFrameAnimation<float>)item.Opacity.GetKeyFrameAnimation()!).KeyFrames[0].Value
+                    ),
+                Is.EqualTo(new[] { 75f, 25f })
+            );
         });
     }
 
@@ -636,29 +741,31 @@ public sealed class KeyFrameShorthandTests
     {
         (EditTools tools, _, Element element) = CreateSceneWithRect();
         JsonObject animation = shorthand
-            ? new JsonObject
-            {
-                [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(3, 100))
-            }
+            ? new JsonObject { [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(3, 100)) }
             : new JsonObject
             {
                 ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<float>)),
-                [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(CreateLongFormKeyFrame(3, 100))
+                [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(CreateLongFormKeyFrame(3, 100)),
             };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: OpacityAnimationPatch(element, animation),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
-            Assert.That(apply.Value!.Validation, Has.One.Matches<ValidationOutcome>(outcome =>
-                outcome is { Status: ValidationStatus.Warning, Message: { } message, Hint: { } hint }
-                && message.Contains("00:00:03", StringComparison.Ordinal)
-                && message.Contains("outside Element", StringComparison.Ordinal)
-                && message.Contains("UseGlobalClock=false", StringComparison.Ordinal)
-                && hint.Contains("UseGlobalClock=true", StringComparison.Ordinal)));
+            Assert.That(
+                apply.Value!.Validation,
+                Has.One.Matches<ValidationOutcome>(outcome =>
+                    outcome is { Status: ValidationStatus.Warning, Message: { } message, Hint: { } hint }
+                    && message.Contains("00:00:03", StringComparison.Ordinal)
+                    && message.Contains("outside Element", StringComparison.Ordinal)
+                    && message.Contains("UseGlobalClock=false", StringComparison.Ordinal)
+                    && hint.Contains("UseGlobalClock=true", StringComparison.Ordinal)
+                )
+            );
         });
     }
 
@@ -668,16 +775,22 @@ public sealed class KeyFrameShorthandTests
         (EditTools tools, _, Element element) = CreateSceneWithRect();
         tools.ApplyEdit(
             patch: OpacityPatch(element, new JsonArray(new JsonArray(0, 0), new JsonArray(1, 100))),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: OpacityPatch(element, new JsonArray(new JsonArray(0, 0), new JsonArray(3, 100))),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
-        Assert.That(apply.Value!.Validation, Has.One.Matches<ValidationOutcome>(outcome =>
-            outcome is { Status: ValidationStatus.Warning, Message: { } message }
-            && message.Contains("00:00:03", StringComparison.Ordinal)));
+        Assert.That(
+            apply.Value!.Validation,
+            Has.One.Matches<ValidationOutcome>(outcome =>
+                outcome is { Status: ValidationStatus.Warning, Message: { } message }
+                && message.Contains("00:00:03", StringComparison.Ordinal)
+            )
+        );
     }
 
     private static IKeyFrameAnimation RequireOpacityAnimation(Scene scene)
@@ -688,27 +801,26 @@ public sealed class KeyFrameShorthandTests
         return property.GetKeyFrameAnimation()!;
     }
 
-    private static JsonObject OpacityPatch(Element element, JsonArray keyframes)
-        => OpacityAnimationPatch(
-            element,
-            new JsonObject { [KeyFrameShorthand.PropertyName] = keyframes });
+    private static JsonObject OpacityPatch(Element element, JsonArray keyframes) =>
+        OpacityAnimationPatch(element, new JsonObject { [KeyFrameShorthand.PropertyName] = keyframes });
 
     private static JsonObject OpacityAnimationPatch(Element element, JsonObject animation)
     {
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = element.Objects.Single().Id.Value.ToString(),
-                    ["Animations"] = new JsonObject
-                    {
-                        ["Opacity"] = animation
-                    }
-                })
-            })
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = element.Objects.Single().Id.Value.ToString(),
+                            ["Animations"] = new JsonObject { ["Opacity"] = animation },
+                        }
+                    ),
+                }
+            ),
         };
     }
 
@@ -716,13 +828,15 @@ public sealed class KeyFrameShorthandTests
     {
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-                [nameof(Element.Start)] = "00:00:00",
-                [nameof(Element.Length)] = "00:00:01",
-                ["Objects"] = new JsonArray(drawable)
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                    [nameof(Element.Start)] = "00:00:00",
+                    [nameof(Element.Length)] = "00:00:01",
+                    ["Objects"] = new JsonArray(drawable),
+                }
+            ),
         };
     }
 
@@ -737,9 +851,10 @@ public sealed class KeyFrameShorthandTests
                 {
                     [KeyFrameShorthand.PropertyName] = new JsonArray(
                         new JsonArray(0, 0),
-                        new JsonArray(0.5, 100, "CubicEaseOut"))
-                }
-            }
+                        new JsonArray(0.5, 100, "CubicEaseOut")
+                    ),
+                },
+            },
         };
     }
 
@@ -749,12 +864,12 @@ public sealed class KeyFrameShorthandTests
         {
             ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrame<float>)),
             [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(seconds).ToString("c"),
-            [nameof(KeyFrame<float>.Value)] = value
+            [nameof(KeyFrame<float>.Value)] = value,
         };
     }
 
-    private static float[] ReadKeyFrameValues(JsonArray keyFrames)
-        => keyFrames
+    private static float[] ReadKeyFrameValues(JsonArray keyFrames) =>
+        keyFrames
             .OfType<JsonObject>()
             .Select(keyFrame => keyFrame[nameof(KeyFrame<float>.Value)]!.Deserialize<float>())
             .ToArray();
@@ -763,14 +878,15 @@ public sealed class KeyFrameShorthandTests
         Scene scene,
         string directory,
         string name,
-        float opacity)
+        float opacity
+    )
     {
         var element = new Element
         {
             Name = { Value = name },
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(directory, $"{name}.belm"))
+            Uri = new Uri(Path.Combine(directory, $"{name}.belm")),
         };
         var rect = new RectShape { Name = { Value = name } };
         var animation = new KeyFrameAnimation<float>();

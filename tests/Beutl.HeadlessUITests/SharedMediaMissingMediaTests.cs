@@ -17,7 +17,8 @@ namespace Beutl.HeadlessUITests;
 public sealed class SharedMediaMissingMediaTests
 {
     private static readonly byte[] s_png = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=");
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+    );
 
     [AvaloniaTest]
     public async Task NotifyMissingMedia_pulls_a_peer_file_from_the_shared_folder_and_reports_nothing_missing()
@@ -25,7 +26,8 @@ public sealed class SharedMediaMissingMediaTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-missing-pull-").FullName;
         string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
         var configuration = TestShell.Configuration;
@@ -40,8 +42,8 @@ public sealed class SharedMediaMissingMediaTests
             await CommitAndPushFileAsync(git.GitPath, peer, "new.png", s_png, "peer media");
 
             // Opening the scene and adding the image start scans of their own, which may pull before the one below.
-            repositoryService = (SharedMediaRepositoryService)TestShell.MainViewModel.AppServices
-                .GetService(typeof(SharedMediaRepositoryService))!;
+            repositoryService = (SharedMediaRepositoryService)
+                TestShell.MainViewModel.AppServices.GetService(typeof(SharedMediaRepositoryService))!;
             var attempts = new List<string>();
             repositoryService.PullAttemptedForTesting = attempts.Add;
             Project project = await git.CreateProjectAsync("shared-media-missing-pull", "SharedMissing");
@@ -83,7 +85,8 @@ public sealed class SharedMediaMissingMediaTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-missing-throttle-").FullName;
         string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
         var configuration = TestShell.Configuration;
@@ -98,8 +101,8 @@ public sealed class SharedMediaMissingMediaTests
             await CommitAndPushFileAsync(git.GitPath, peer, "new.png", s_png, "peer media");
 
             // Opening the scene and adding the image start scans of their own, which may pull before the one below.
-            repositoryService = (SharedMediaRepositoryService)TestShell.MainViewModel.AppServices
-                .GetService(typeof(SharedMediaRepositoryService))!;
+            repositoryService = (SharedMediaRepositoryService)
+                TestShell.MainViewModel.AppServices.GetService(typeof(SharedMediaRepositoryService))!;
             var attempts = new List<string>();
             repositoryService.PullAttemptedForTesting = attempts.Add;
             Project project = await git.CreateProjectAsync("shared-media-missing-throttle", "SharedThrottle");
@@ -145,7 +148,8 @@ public sealed class SharedMediaMissingMediaTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-missing-skip-").FullName;
         string plain = Directory.CreateDirectory(Path.Combine(work, "plain")).FullName;
         string absent = Path.Combine(work, "absent");
@@ -170,8 +174,8 @@ public sealed class SharedMediaMissingMediaTests
             AddImage(scene, Path.Combine(absent, "missing.png"));
             AddImage(scene, Path.Combine(nested, "missing.png"));
 
-            repositoryService = (SharedMediaRepositoryService)TestShell.MainViewModel.AppServices
-                .GetService(typeof(SharedMediaRepositoryService))!;
+            repositoryService = (SharedMediaRepositoryService)
+                TestShell.MainViewModel.AppServices.GetService(typeof(SharedMediaRepositoryService))!;
             var attempts = new List<string>();
             repositoryService.PullAttemptedForTesting = attempts.Add;
             editor.NotifyMissingMedia();
@@ -201,7 +205,8 @@ public sealed class SharedMediaMissingMediaTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-missing-reload-").FullName;
         string footage = Path.Combine(work, "footage");
         try
@@ -211,11 +216,18 @@ public sealed class SharedMediaMissingMediaTests
             await CommitAndPushAsync(git.GitPath, footage, "existing.png", "old\n", "initial media");
             string modelPath = Path.Combine(footage, "model.obj");
             await CommitAndPushFileAsync(
-                git.GitPath, footage, "model.obj", Encoding.UTF8.GetBytes(SharedMediaFolderCloneTestSupport.Obj), "model");
+                git.GitPath,
+                footage,
+                "model.obj",
+                Encoding.UTF8.GetBytes(SharedMediaFolderCloneTestSupport.Obj),
+                "model"
+            );
             TestShell.Configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
 
-            (Project project, Scene scene, EditViewModel editor) =
-                await TestShell.OpenNewSceneAsync("SharedPullReload", reset: false);
+            (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+                "SharedPullReload",
+                reset: false
+            );
             using (editor.HistoryManager.SuppressRecording())
                 SharedMediaFolderCloneTestSupport.AddModelElement(scene, modelPath);
             Assert.That(await editor.SaveAsync(), Is.True);
@@ -260,7 +272,8 @@ public sealed class SharedMediaMissingMediaTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-missing-own-").FullName;
         string team = Path.Combine(work, "team");
         var configuration = TestShell.Configuration;
@@ -274,11 +287,15 @@ public sealed class SharedMediaMissingMediaTests
             await CommitAndPushFileAsync(git.GitPath, peer, "media.png", s_png, "peer media");
             configuration.EditorConfig.SharedMediaFolders["team"] = team;
 
-            repositoryService = (SharedMediaRepositoryService)TestShell.MainViewModel.AppServices
-                .GetService(typeof(SharedMediaRepositoryService))!;
+            repositoryService = (SharedMediaRepositoryService)
+                TestShell.MainViewModel.AppServices.GetService(typeof(SharedMediaRepositoryService))!;
             var attempts = new List<string>();
             repositoryService.PullAttemptedForTesting = attempts.Add;
-            Project project = await git.CreateProjectAsync(Path.Combine(team, "projects"), "TeamCut", initialize: false);
+            Project project = await git.CreateProjectAsync(
+                Path.Combine(team, "projects"),
+                "TeamCut",
+                initialize: false
+            );
             Assert.That(project.Uri!.LocalPath, Does.StartWith(team + Path.DirectorySeparatorChar));
             Scene scene = project.Items.OfType<Scene>().Single();
             TestShell.Editor.ActivateTabItem(scene);
@@ -312,7 +329,8 @@ public sealed class SharedMediaMissingMediaTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-missing-nested-").FullName;
         string team = Path.Combine(work, "team");
         var configuration = TestShell.Configuration;
@@ -326,11 +344,15 @@ public sealed class SharedMediaMissingMediaTests
             await CommitAndPushFileAsync(git.GitPath, peer, "media.png", s_png, "peer media");
             configuration.EditorConfig.SharedMediaFolders["team"] = team;
 
-            repositoryService = (SharedMediaRepositoryService)TestShell.MainViewModel.AppServices
-                .GetService(typeof(SharedMediaRepositoryService))!;
+            repositoryService = (SharedMediaRepositoryService)
+                TestShell.MainViewModel.AppServices.GetService(typeof(SharedMediaRepositoryService))!;
             var attempts = new List<string>();
             repositoryService.PullAttemptedForTesting = attempts.Add;
-            Project project = await git.CreateProjectAsync(Path.Combine(team, "projects"), "NestedCut", initialize: false);
+            Project project = await git.CreateProjectAsync(
+                Path.Combine(team, "projects"),
+                "NestedCut",
+                initialize: false
+            );
             string projectFile = project.Uri!.LocalPath;
             string projectFolder = Path.GetDirectoryName(projectFile)!;
             await RunGitAsync(git.GitPath, projectFolder, "init", "-q");
@@ -380,9 +402,9 @@ public sealed class SharedMediaMissingMediaTests
         var element = new Element { Length = { Value = MediaTime.FromSeconds(3) } };
         if (scene.Uri != null)
         {
-            element.Uri = new Uri(Path.Combine(
-                Path.GetDirectoryName(scene.Uri.LocalPath)!,
-                $"{element.Id.Value}.belm"));
+            element.Uri = new Uri(
+                Path.Combine(Path.GetDirectoryName(scene.Uri.LocalPath)!, $"{element.Id.Value}.belm")
+            );
         }
 
         element.Objects.Add(new SourceImage { Source = { Value = ImageSource.Open(path) } });

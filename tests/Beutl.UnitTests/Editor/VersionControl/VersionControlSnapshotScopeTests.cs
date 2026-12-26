@@ -16,39 +16,40 @@ public class VersionControlSnapshotScopeTests : RealGitTestRepository
         await WriteProjectFileAsync("project.bep", """{"name":"Snapshot scope fixture"}""" + "\n");
         await WriteProjectFileAsync(
             changedElement,
-            """{"id":"11111111-1111-1111-1111-111111111111","opacity":1.0}""" + "\n");
+            """{"id":"11111111-1111-1111-1111-111111111111","opacity":1.0}""" + "\n"
+        );
         await WriteProjectFileAsync(
             unchangedElement,
-            """{"id":"22222222-2222-2222-2222-222222222222","opacity":1.0}""" + "\n");
+            """{"id":"22222222-2222-2222-2222-222222222222","opacity":1.0}""" + "\n"
+        );
         await WriteProjectFileAsync(".gitignore", "**/.beutl/\n*.tmp\n");
         await RunGitAsync("add", "-A", "--", ".");
         await RunGitAsync("commit", "-m", "saved project baseline");
 
         await WriteProjectFileAsync(
             changedElement,
-            """{"id":"11111111-1111-1111-1111-111111111111","opacity":0.5}""" + "\n");
+            """{"id":"11111111-1111-1111-1111-111111111111","opacity":0.5}""" + "\n"
+        );
         await WriteProjectFileAsync(".beutl/view-state.json", """{"zoom":2}""" + "\n");
         await WriteProjectFileAsync("render-cache.tmp", "ignored\n");
         using var service = CreateService();
 
-        var commit = (CommitResult.Committed)await service.CommitAllAsync(
-            "beutl: snapshot on save",
-            SnapshotKind.Save,
-            CancellationToken.None);
-        IReadOnlyList<FileChange> changedFiles = await service.GetCommitFilesAsync(
-            commit.Sha,
-            CancellationToken.None);
+        var commit = (CommitResult.Committed)
+            await service.CommitAllAsync("beutl: snapshot on save", SnapshotKind.Save, CancellationToken.None);
+        IReadOnlyList<FileChange> changedFiles = await service.GetCommitFilesAsync(commit.Sha, CancellationToken.None);
 
+        Assert.That(changedFiles, Is.EqualTo([new FileChange(changedElement, FileChangeStatus.Modified)]));
         Assert.That(
             changedFiles,
-            Is.EqualTo(
-            [
-                new FileChange(changedElement, FileChangeStatus.Modified),
-            ]));
-        Assert.That(changedFiles, Has.None.Matches<FileChange>(
-            change => change is not null && (change.Path.EndsWith(".bep", StringComparison.Ordinal)
-                      || change.Path.Contains(".beutl", StringComparison.Ordinal)
-                      || change.Path == unchangedElement)));
+            Has.None.Matches<FileChange>(change =>
+                change is not null
+                && (
+                    change.Path.EndsWith(".bep", StringComparison.Ordinal)
+                    || change.Path.Contains(".beutl", StringComparison.Ordinal)
+                    || change.Path == unchangedElement
+                )
+            )
+        );
     }
 
     [Test]
@@ -69,17 +70,14 @@ public class VersionControlSnapshotScopeTests : RealGitTestRepository
         await WriteProjectFileAsync("render-cache.tmp", "machine-local\n");
         using var service = CreateService();
 
-        var revision = (CommitResult.Committed)await service.CommitAllAsync(
-            "beutl: snapshot on save",
-            SnapshotKind.Save,
-            CancellationToken.None);
+        var revision = (CommitResult.Committed)
+            await service.CommitAllAsync("beutl: snapshot on save", SnapshotKind.Save, CancellationToken.None);
         IReadOnlyList<FileChange> changedFiles = await service.GetCommitFilesAsync(
             revision.Sha,
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
-        Assert.That(
-            changedFiles,
-            Is.EqualTo([new FileChange("project.bep", FileChangeStatus.Modified)]));
+        Assert.That(changedFiles, Is.EqualTo([new FileChange("project.bep", FileChangeStatus.Modified)]));
         GitCommandResult status = await RunGitAsync("status", "--porcelain=v1");
         Assert.That(status.Stdout, Is.EqualTo(" M .beutl/output-profile.json\n M render-cache.tmp\n"));
     }
@@ -100,21 +98,18 @@ public class VersionControlSnapshotScopeTests : RealGitTestRepository
             CreateInstalledLocator(),
             repository: null,
             watcher: null,
-            _ => CreateRunner(TimeSpan.FromSeconds(30)));
+            _ => CreateRunner(TimeSpan.FromSeconds(30))
+        );
 
         await service.InitializeAsync(
             new InitOptions(Repository, UseLfsWhenAvailable: false)
             {
                 Identity = new GitIdentity("Beutl Test", "beutl-test@example.invalid"),
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
-        GitCommandResult changedFiles = await RunGitAsync(
-            "diff-tree",
-            "--no-commit-id",
-            "--name-only",
-            "-r",
-            "HEAD");
+        GitCommandResult changedFiles = await RunGitAsync("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD");
         GitCommandResult status = await RunGitAsync("status", "--porcelain=v1");
         Assert.Multiple(() =>
         {
@@ -127,11 +122,9 @@ public class VersionControlSnapshotScopeTests : RealGitTestRepository
 
     private GitCliVersionControlService CreateService()
     {
-        return new GitCliVersionControlService(
-            CreateInstalledLocator(),
-            Repository,
-            watcher: null,
-            _ => CreateRunner(TimeSpan.FromSeconds(30)));
+        return new GitCliVersionControlService(CreateInstalledLocator(), Repository, watcher: null, _ =>
+            CreateRunner(TimeSpan.FromSeconds(30))
+        );
     }
 
     private async Task WriteProjectFileAsync(string relativePath, string contents)

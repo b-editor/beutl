@@ -14,17 +14,17 @@ public class GroupContentEditTests
 {
     private static readonly EditorConfig s_config = new();
 
-    private static ElementMoveService Moves(GroupTestTimeline timeline)
-        => new(timeline.History, s_config, new ElementDuplicateService(timeline.History, s_config));
+    private static ElementMoveService Moves(GroupTestTimeline timeline) =>
+        new(timeline.History, s_config, new ElementDuplicateService(timeline.History, s_config));
 
-    private static ElementStructureService Structure(GroupTestTimeline timeline)
-        => new(timeline.History, s_config, new DecoderRegistry(new()));
+    private static ElementStructureService Structure(GroupTestTimeline timeline) =>
+        new(timeline.History, s_config, new DecoderRegistry(new()));
 
     private static MediaTime Seconds(double seconds) => MediaTime.FromSeconds(seconds);
 
     // Everything a command on the element acts on.
-    private static Element[] Targets(GroupTestTimeline timeline, params string[] names)
-        => DuplicateHelper.FindTargets(timeline.Scene, timeline[names].Select(element => element.Id.Value));
+    private static Element[] Targets(GroupTestTimeline timeline, params string[] names) =>
+        DuplicateHelper.FindTargets(timeline.Scene, timeline[names].Select(element => element.Id.Value));
 
     // Runs the edit, checks that one undo takes it back, and gives the timeline after it.
     private static string Edit(GroupTestTimeline timeline, Action edit)
@@ -47,13 +47,15 @@ public class GroupContentEditTests
     private static string Move(string timelineText, string[] names, double seconds, int rows)
     {
         using var timeline = new GroupTestTimeline(timelineText);
-        return Edit(timeline, () => Moves(timeline).Move(timeline.Scene, Targets(timeline, names), Seconds(seconds), rows));
+        return Edit(timeline, () =>
+            Moves(timeline).Move(timeline.Scene, Targets(timeline, names), Seconds(seconds), rows)
+        );
     }
 
     [TestCase(1, 0, "g@0+2 1-6, a@1 1-3, b@2 4-8, out@4 0-9")]
     [TestCase(0, 1, "g@1+2 0-5, a@2 0-2, b@3 3-7, out@4 0-9")]
-    public void TheBarTakesItsContentAlong(double seconds, int rows, string after)
-        => Assert.That(Move("g@0+2 0-5, a@1 0-2, b@2 3-7, out@4 0-9", ["g"], seconds, rows), Is.EqualTo(after));
+    public void TheBarTakesItsContentAlong(double seconds, int rows, string after) =>
+        Assert.That(Move("g@0+2 0-5, a@1 0-2, b@2 3-7, out@4 0-9", ["g"], seconds, rows), Is.EqualTo(after));
 
     [Test]
     public void WhatIsLinkedWithTheContentGoesAlongToo()
@@ -61,8 +63,14 @@ public class GroupContentEditTests
         using var timeline = new GroupTestTimeline("g@0+1 0-5, a@1 0-5, sound@3 0-5");
         timeline.Scene.Groups.Add([timeline["a"].Id.Value, timeline["sound"].Id.Value]);
 
-        Assert.That(Targets(timeline, "g").Select(element => element.Name.Value), Is.EqualTo(new[] { "g", "a", "sound" }));
-        Assert.That(Targets(timeline, "sound").Select(element => element.Name.Value), Is.EqualTo(new[] { "a", "sound" }));
+        Assert.That(
+            Targets(timeline, "g").Select(element => element.Name.Value),
+            Is.EqualTo(new[] { "g", "a", "sound" })
+        );
+        Assert.That(
+            Targets(timeline, "sound").Select(element => element.Name.Value),
+            Is.EqualTo(new[] { "a", "sound" })
+        );
     }
 
     // The row right below the content takes an element in, and the box grows to it.
@@ -77,22 +85,22 @@ public class GroupContentEditTests
     // A box with rows to spare keeps its rows.
     [TestCase("g@0+3 0-5, a@1 0-5, x@4 0-5", 0, -1, "g@0+3 0-5, a@1 0-5, x@3 0-5")]
     [TestCase("g@0+3 0-5, a@1 0-5, x@5 0-5", 0, -1, "g@0+3 0-5, a@1 0-5, x@4 0-5")]
-    public void AnElementMovedIn(string before, double seconds, int rows, string after)
-        => Assert.That(Move(before, ["x"], seconds, rows), Is.EqualTo(after));
+    public void AnElementMovedIn(string before, double seconds, int rows, string after) =>
+        Assert.That(Move(before, ["x"], seconds, rows), Is.EqualTo(after));
 
     [TestCase("g@0+2 0-5, a@1 0-5, x@2 0-5", 0, 1, "g@0+1 0-5, a@1 0-5, x@3 0-5")]
     [TestCase("g@0+2 0-5, a@1 0-5, x@2 0-5", 6, 0, "g@0+1 0-5, a@1 0-5, x@2 6-11")]
     [TestCase("g@0+1 0-5, x@1 0-5", 0, 1, "g@0+0 0-5, x@2 0-5")]
     [TestCase("g@0+3 0-5, a@2 0-5, x@3 0-5", 0, 1, "g@0+2 0-5, a@2 0-5, x@4 0-5")]
     [TestCase("g@0+4 0-5, a@1 0-5, x@2 0-5", 0, 3, "g@0+4 0-5, a@1 0-5, x@5 0-5")]
-    public void AnElementMovedOut(string before, double seconds, int rows, string after)
-        => Assert.That(Move(before, ["x"], seconds, rows), Is.EqualTo(after));
+    public void AnElementMovedOut(string before, double seconds, int rows, string after) =>
+        Assert.That(Move(before, ["x"], seconds, rows), Is.EqualTo(after));
 
     [TestCase("g@0+3 0-5, a@1 0-5, x@3 0-5", 0, -1, "g@0+2 0-5, a@1 0-5, x@2 0-5")]
     [TestCase("g@0+3 0-5, a@1 0-5, x@3 0-4", 2, 0, "g@0+3 0-5, a@1 0-5, x@3 2-6")]
     [TestCase("g@0+3 0-5, x@1 0-5, b@2 0-5, c@3 0-5", 0, 3, "g@0+4 0-5, b@2 0-5, c@3 0-5, x@4 0-5")]
-    public void AnElementMovedWithin(string before, double seconds, int rows, string after)
-        => Assert.That(Move(before, ["x"], seconds, rows), Is.EqualTo(after));
+    public void AnElementMovedWithin(string before, double seconds, int rows, string after) =>
+        Assert.That(Move(before, ["x"], seconds, rows), Is.EqualTo(after));
 
     [Test]
     public void AGroupMovedIntoAnotherBringsItsRows()
@@ -106,10 +114,14 @@ public class GroupContentEditTests
     public void TheBoxOfAnOuterGroupFollowsTheInnerOne()
     {
         // The inner box grows to take x in, so the outer one has to reach further too.
-        Assert.That(Move("outer@0+2 0-9, g@1+1 0-9, a@2 0-9, x@4 0-9", ["x"], 0, -1),
-            Is.EqualTo("outer@0+3 0-9, g@1+2 0-9, a@2 0-9, x@3 0-9"));
-        Assert.That(Move("outer@0+3 0-9, g@1+2 0-9, a@2 0-9, x@3 0-9", ["x"], 0, 1),
-            Is.EqualTo("outer@0+2 0-9, g@1+1 0-9, a@2 0-9, x@4 0-9"));
+        Assert.That(
+            Move("outer@0+2 0-9, g@1+1 0-9, a@2 0-9, x@4 0-9", ["x"], 0, -1),
+            Is.EqualTo("outer@0+3 0-9, g@1+2 0-9, a@2 0-9, x@3 0-9")
+        );
+        Assert.That(
+            Move("outer@0+3 0-9, g@1+2 0-9, a@2 0-9, x@3 0-9", ["x"], 0, 1),
+            Is.EqualTo("outer@0+2 0-9, g@1+1 0-9, a@2 0-9, x@4 0-9")
+        );
     }
 
     [Test]
@@ -119,18 +131,37 @@ public class GroupContentEditTests
         timeline["g"].IsLocked.Value = true;
         timeline.History.Commit("Lock");
 
-        Assert.That(Moves(timeline).Move(timeline.Scene, [timeline["x"]], MediaTime.Zero, -1), Is.EqualTo(ElementMoveOutcome.None));
-        Assert.That(Moves(timeline).Move(timeline.Scene, Targets(timeline, "g"), Seconds(1), 0), Is.EqualTo(ElementMoveOutcome.None));
+        Assert.That(
+            Moves(timeline).Move(timeline.Scene, [timeline["x"]], MediaTime.Zero, -1),
+            Is.EqualTo(ElementMoveOutcome.None)
+        );
+        Assert.That(
+            Moves(timeline).Move(timeline.Scene, Targets(timeline, "g"), Seconds(1), 0),
+            Is.EqualTo(ElementMoveOutcome.None)
+        );
 
         // Next to a locked box its row stays its own.
-        Assert.That(Moves(timeline).Move(timeline.Scene, [timeline["x"]], Seconds(1), 1), Is.EqualTo(ElementMoveOutcome.Moved));
-        Assert.That(Moves(timeline).Move(timeline.Scene, [timeline["x"]], MediaTime.Zero, -1), Is.EqualTo(ElementMoveOutcome.Moved));
+        Assert.That(
+            Moves(timeline).Move(timeline.Scene, [timeline["x"]], Seconds(1), 1),
+            Is.EqualTo(ElementMoveOutcome.Moved)
+        );
+        Assert.That(
+            Moves(timeline).Move(timeline.Scene, [timeline["x"]], MediaTime.Zero, -1),
+            Is.EqualTo(ElementMoveOutcome.Moved)
+        );
         Assert.That(timeline.ToString(), Is.EqualTo("g@0+2 0-9, a@1 0-9, b@2 0-3, x@3 5-7"));
 
         // A copy finds its place outside the box, too.
-        Assert.That(new ElementDuplicateService(timeline.History, s_config)
-            .DuplicateAtClickedPosition(timeline.Scene, [timeline["x"]], Seconds(5), 2, null).Success, Is.True);
-        Assert.That(timeline.Scene.GroupElements.Single().GetMembers(timeline.Scene), Is.EquivalentTo(new[] { timeline["a"], timeline["b"] }));
+        Assert.That(
+            new ElementDuplicateService(timeline.History, s_config)
+                .DuplicateAtClickedPosition(timeline.Scene, [timeline["x"]], Seconds(5), 2, null)
+                .Success,
+            Is.True
+        );
+        Assert.That(
+            timeline.Scene.GroupElements.Single().GetMembers(timeline.Scene),
+            Is.EquivalentTo(new[] { timeline["a"], timeline["b"] })
+        );
     }
 
     [Test]
@@ -142,9 +173,18 @@ public class GroupContentEditTests
         timeline.History.Commit("Lock");
 
         // Beside the wall the only place is in the group.
-        (MediaTime Start, int Layer) preview = ElementMoveService.PreviewMove(timeline.Scene, [timeline["x"]], timeline["x"], Seconds(2.5), -3);
+        (MediaTime Start, int Layer) preview = ElementMoveService.PreviewMove(
+            timeline.Scene,
+            [timeline["x"]],
+            timeline["x"],
+            Seconds(2.5),
+            -3
+        );
         Assert.That(preview, Is.EqualTo((MediaTime.Zero, 4)));
-        Assert.That(Moves(timeline).Move(timeline.Scene, [timeline["x"]], Seconds(2.5), -3), Is.EqualTo(ElementMoveOutcome.None));
+        Assert.That(
+            Moves(timeline).Move(timeline.Scene, [timeline["x"]], Seconds(2.5), -3),
+            Is.EqualTo(ElementMoveOutcome.None)
+        );
 
         using var nudge = new ElementNudgeService(timeline.History, s_config);
         nudge.Nudge(timeline.Scene, [timeline["wall"]], 45);
@@ -168,8 +208,11 @@ public class GroupContentEditTests
         using var growing = new GroupTestTimeline("g@0+1 4-5, x@1 0-1, y@1 1-2");
         growing["g"].IsLocked.Value = true;
         growing.History.Commit("Lock");
-        new ElementResizeService(growing.History, s_config, new DecoderRegistry(new()))
-            .Resize(growing.Scene, [new(growing["x"], Seconds(0), Seconds(4), 1)], ripple: true);
+        new ElementResizeService(growing.History, s_config, new DecoderRegistry(new())).Resize(
+            growing.Scene,
+            [new(growing["x"], Seconds(0), Seconds(4), 1)],
+            ripple: true
+        );
         Assert.That(growing.ToString(), Is.EqualTo("g@0+1 4-5, x@1 0-4, y@1 4-5"));
     }
 
@@ -177,7 +220,9 @@ public class GroupContentEditTests
     public void AnElementIsAskedForItsLockOnceForEachGroupAroundIt()
     {
         using var timeline = new GroupTestTimeline(
-            string.Join(", ", Enumerable.Range(0, 40).Select(row => $"g{row}@{row}+{40 - row} 0-9")) + ", x@40 0-9, other@50+0 0-9");
+            string.Join(", ", Enumerable.Range(0, 40).Select(row => $"g{row}@{row}+{40 - row} 0-9"))
+                + ", x@40 0-9, other@50+0 0-9"
+        );
         timeline["other"].IsLocked.Value = true;
         Assert.That(timeline.Scene.IsElementLocked(timeline["x"]), Is.False);
         timeline["g0"].IsLocked.Value = true;
@@ -197,16 +242,17 @@ public class GroupContentEditTests
             new(timeline["f"], [timeline["g"]], timeline["b"]),
             new(timeline["c"], [timeline["m"]], timeline["d"]),
         ];
-        Assert.That(Edit(timeline, () => service.Slide(timeline.Scene, lanes, Seconds(1))),
-            Is.EqualTo("f@0 0-3, g@0+1 3-5, b@0 5-6, c@1 0-3, m@1 3-5, d@1 5-6"));
+        Assert.That(
+            Edit(timeline, () => service.Slide(timeline.Scene, lanes, Seconds(1))),
+            Is.EqualTo("f@0 0-3, g@0+1 3-5, b@0 5-6, c@1 0-3, m@1 3-5, d@1 5-6")
+        );
     }
 
     [Test]
     public void ACountWithAnExpressionIsNeverWritten()
     {
         using var timeline = new GroupTestTimeline("g@0+1 0-5, a@1 0-5, x@3 0-5");
-        timeline["g"].Objects.OfType<PortalObject>().Single().Count.Expression
-            = new StringExpression<int>("1");
+        timeline["g"].Objects.OfType<PortalObject>().Single().Count.Expression = new StringExpression<int>("1");
         Moves(timeline).Move(timeline.Scene, [timeline["x"]], MediaTime.Zero, -1);
         Assert.That(timeline.RowsOf("g"), Is.EqualTo(1));
     }
@@ -216,25 +262,37 @@ public class GroupContentEditTests
     {
         using var timeline = new GroupTestTimeline("g@0+1 0-5, a@1 0-5, x@3 0-5");
         var service = new ElementResizeService(timeline.History, s_config, new DecoderRegistry(new()));
-        Assert.That(Edit(timeline, () => service.Resize(timeline.Scene, [new(timeline["x"], Seconds(1), Seconds(5), 2)])),
-            Is.EqualTo("g@0+2 0-5, a@1 0-5, x@2 1-6"));
+        Assert.That(
+            Edit(timeline, () => service.Resize(timeline.Scene, [new(timeline["x"], Seconds(1), Seconds(5), 2)])),
+            Is.EqualTo("g@0+2 0-5, a@1 0-5, x@2 1-6")
+        );
 
         // A trim of the group changes its time, not its rows, so that its content is back when it is made longer again.
-        Assert.That(Edit(timeline, () => service.Resize(timeline.Scene, [new(timeline["g"], Seconds(0), Seconds(0.5), 0)])),
-            Is.EqualTo("g@0+2 0-0.5, a@1 0-5, x@2 1-6"));
+        Assert.That(
+            Edit(timeline, () => service.Resize(timeline.Scene, [new(timeline["g"], Seconds(0), Seconds(0.5), 0)])),
+            Is.EqualTo("g@0+2 0-0.5, a@1 0-5, x@2 1-6")
+        );
         service.Resize(timeline.Scene, [new(timeline["g"], Seconds(0), Seconds(5), 0)]);
-        Assert.That(Edit(timeline, () => service.Resize(timeline.Scene, [new(timeline["x"], Seconds(5.5), Seconds(0.5), 2)])),
-            Is.EqualTo("g@0+1 0-5, a@1 0-5, x@2 5.5-6"), "a part cut off the time of the group is out of it");
+        Assert.That(
+            Edit(timeline, () => service.Resize(timeline.Scene, [new(timeline["x"], Seconds(5.5), Seconds(0.5), 2)])),
+            Is.EqualTo("g@0+1 0-5, a@1 0-5, x@2 5.5-6"),
+            "a part cut off the time of the group is out of it"
+        );
     }
 
     [Test]
     public void ADeletedOrCutElementLetsTheBoxDrawBack()
     {
         using var timeline = new GroupTestTimeline("g@0+3 0-5, a@1 0-5, b@2 0-5, x@3 0-5");
-        Assert.That(Edit(timeline, () => Structure(timeline).Delete(timeline.Scene, [timeline["x"]])),
-            Is.EqualTo("g@0+2 0-5, a@1 0-5, b@2 0-5"));
-        Assert.That(Edit(timeline, () => Structure(timeline).Delete(timeline.Scene, [timeline["a"]])),
-            Is.EqualTo("g@0+2 0-5, b@2 0-5"), "a gap above the content stays");
+        Assert.That(
+            Edit(timeline, () => Structure(timeline).Delete(timeline.Scene, [timeline["x"]])),
+            Is.EqualTo("g@0+2 0-5, a@1 0-5, b@2 0-5")
+        );
+        Assert.That(
+            Edit(timeline, () => Structure(timeline).Delete(timeline.Scene, [timeline["a"]])),
+            Is.EqualTo("g@0+2 0-5, b@2 0-5"),
+            "a gap above the content stays"
+        );
         Assert.That(Edit(timeline, () => Structure(timeline).Delete(timeline.Scene, Targets(timeline, "g"))), Is.Empty);
     }
 
@@ -257,33 +315,47 @@ public class GroupContentEditTests
     public void ASplitCutsTheContentAndFitsBothHalves()
     {
         using var timeline = new GroupTestTimeline("g@0+3 0-6, a@1 0-6, b@2 0-3, c@3 0-2, far@4 0-9");
-        Assert.That(Edit(timeline, () => Structure(timeline).Split(timeline.Scene, Targets(timeline, "g"), Seconds(4))),
-            Is.EqualTo("g@0+3 0-4, g@0+1 4-6, a@1 0-4, a@1 4-6, b@2 0-3, c@3 0-2, far@4 0-9"));
+        Assert.That(
+            Edit(timeline, () => Structure(timeline).Split(timeline.Scene, Targets(timeline, "g"), Seconds(4))),
+            Is.EqualTo("g@0+3 0-4, g@0+1 4-6, a@1 0-4, a@1 4-6, b@2 0-3, c@3 0-2, far@4 0-9")
+        );
 
         using var nested = new GroupTestTimeline("outer@0+3 4-9, inner@1+2 0-6, a@2 0-6, b@3 0-3");
-        Assert.That(Edit(nested, () => Structure(nested).Split(nested.Scene, Targets(nested, "inner"), Seconds(4))),
-            Is.EqualTo("outer@0+2 4-9, inner@1+2 0-4, inner@1+1 4-6, a@2 0-4, a@2 4-6, b@3 0-3"));
+        Assert.That(
+            Edit(nested, () => Structure(nested).Split(nested.Scene, Targets(nested, "inner"), Seconds(4))),
+            Is.EqualTo("outer@0+2 4-9, inner@1+2 0-4, inner@1+1 4-6, a@2 0-4, a@2 4-6, b@3 0-3")
+        );
 
         using var spare = new GroupTestTimeline("g@0+5 0-6, a@1 0-6, b@2 0-3");
-        Assert.That(Edit(spare, () => Structure(spare).Split(spare.Scene, Targets(spare, "g"), Seconds(4))),
-            Is.EqualTo("g@0+5 0-4, g@0+5 4-6, a@1 0-4, a@1 4-6, b@2 0-3"));
+        Assert.That(
+            Edit(spare, () => Structure(spare).Split(spare.Scene, Targets(spare, "g"), Seconds(4))),
+            Is.EqualTo("g@0+5 0-4, g@0+5 4-6, a@1 0-4, a@1 4-6, b@2 0-3")
+        );
     }
 
     // A group leaves its gap on all of its rows, and one that closes it takes its content along.
-    [TestCase("g@0+2 0-5, a@1 0-5, b@2 1-4, loose@2 6-8, h@0+2 9-14, c@1 9-12, d@2 10-14, row@3 6-8", "g",
-        "h@0+2 4-9, c@1 4-7, loose@2 1-3, d@2 5-9, row@3 6-8")]
+    [TestCase(
+        "g@0+2 0-5, a@1 0-5, b@2 1-4, loose@2 6-8, h@0+2 9-14, c@1 9-12, d@2 10-14, row@3 6-8",
+        "g",
+        "h@0+2 4-9, c@1 4-7, loose@2 1-3, d@2 5-9, row@3 6-8"
+    )]
     [TestCase("x@0 0-2, g@0+1 3-6, a@1 3-5, other@1 7-9", "x", "g@0+1 1-4, a@1 1-3, other@1 7-9")]
     // The elements below an effect stay when others are in their way, and close up among themselves as ever.
     [TestCase("x@0 0-2, g@0+1 4-8, a@1 0-4, b@1 4-8", "x", "g@0+1 2-6, a@1 0-4, b@1 4-8")]
     [TestCase("g@0+1 0-9, x@1 0-2, a@1 3-5, b@1 10-12", "x", "g@0+1 0-9, a@1 1-3, b@1 8-10")]
     // What stays of one group is in the way of the content of the next.
-    [TestCase("x@0 0-1, g@0+2 10-12, a@1 10-12, c@2 10-12, wall@2 8-10, h@0+1 13-15, b@1 12-15", "x",
-        "g@0+2 9-11, h@0+1 12-14, a@1 10-12, b@1 12-15, wall@2 8-10, c@2 10-12")]
+    [TestCase(
+        "x@0 0-1, g@0+2 10-12, a@1 10-12, c@2 10-12, wall@2 8-10, h@0+1 13-15, b@1 12-15",
+        "x",
+        "g@0+2 9-11, h@0+1 12-14, a@1 10-12, b@1 12-15, wall@2 8-10, c@2 10-12"
+    )]
     public void ARippleDeleteMovesGroupsAsAWhole(string before, string deleted, string after)
     {
         using var timeline = new GroupTestTimeline(before);
-        Assert.That(Edit(timeline, () => Structure(timeline).Delete(timeline.Scene, Targets(timeline, deleted), ripple: true)),
-            Is.EqualTo(after));
+        Assert.That(
+            Edit(timeline, () => Structure(timeline).Delete(timeline.Scene, Targets(timeline, deleted), ripple: true)),
+            Is.EqualTo(after)
+        );
     }
 
     [Test]
@@ -291,12 +363,24 @@ public class GroupContentEditTests
     {
         // As an agent can ask for it.
         using var timeline = new GroupTestTimeline("g@0+1 0-5, a@1 1-3, loose@1 6-7, x@0 6-8");
-        Assert.That(Edit(timeline, () => Structure(timeline).Delete(timeline.Scene, [timeline["g"]], ripple: true)),
-            Is.EqualTo("x@0 1-3, a@1 1-3, loose@1 6-7"));
+        Assert.That(
+            Edit(timeline, () => Structure(timeline).Delete(timeline.Scene, [timeline["g"]], ripple: true)),
+            Is.EqualTo("x@0 1-3, a@1 1-3, loose@1 6-7")
+        );
     }
 
-    [TestCase("g@0+1 0-5, a@1 0-3, loose@1 6-7, h@0+1 8-10, b@1 8-10", 0, 3, "g@0+1 0-3, h@0+1 6-8, a@1 0-3, loose@1 4-5, b@1 6-8")]
-    [TestCase("g@0+1 0-5, a@1 0-3, loose@1 6-7, h@0+1 8-10, b@1 8-10", 0, 6, "g@0+1 0-6, h@0+1 9-11, a@1 0-3, loose@1 7-8, b@1 9-11")]
+    [TestCase(
+        "g@0+1 0-5, a@1 0-3, loose@1 6-7, h@0+1 8-10, b@1 8-10",
+        0,
+        3,
+        "g@0+1 0-3, h@0+1 6-8, a@1 0-3, loose@1 4-5, b@1 6-8"
+    )]
+    [TestCase(
+        "g@0+1 0-5, a@1 0-3, loose@1 6-7, h@0+1 8-10, b@1 8-10",
+        0,
+        6,
+        "g@0+1 0-6, h@0+1 9-11, a@1 0-3, loose@1 7-8, b@1 9-11"
+    )]
     [TestCase("g@0+1 0-5, a@1 4-5, loose@1 6-7", 0, 3, "g@0+1 0-3, a@1 4-5, loose@1 6-7")]
     [TestCase("h@0+1 0-2, b@1 0-2, g@0+1 2-6, a@1 4-6", 3, 6, "h@0+1 1-3, g@0+1 3-6, b@1 1-3, a@1 4-6")]
     // It grows as far as there is room for what is before it on its rows.
@@ -305,8 +389,16 @@ public class GroupContentEditTests
     {
         using var timeline = new GroupTestTimeline(before);
         var service = new ElementResizeService(timeline.History, s_config, new DecoderRegistry(new()));
-        Assert.That(Edit(timeline, () => service.Resize(
-            timeline.Scene, [new(timeline["g"], Seconds(start), Seconds(end - start), 0)], ripple: true)), Is.EqualTo(after));
+        Assert.That(
+            Edit(timeline, () =>
+                service.Resize(
+                    timeline.Scene,
+                    [new(timeline["g"], Seconds(start), Seconds(end - start), 0)],
+                    ripple: true
+                )
+            ),
+            Is.EqualTo(after)
+        );
     }
 
     [Test]
@@ -329,20 +421,26 @@ public class GroupContentEditTests
     {
         using var timeline = new GroupTestTimeline("x@0 0-2, g@0+1 4-6, a@1 4-6, h@0+1 9-12, b@1 10-11, y@1 0-1");
         var service = new ElementGapService(timeline.History, s_config);
-        Assert.That(Edit(timeline, () => service.CloseGapAfter(timeline.Scene, timeline["x"])),
-            Is.EqualTo("x@0 0-2, g@0+1 2-4, h@0+1 7-10, y@1 0-1, a@1 2-4, b@1 8-9"));
+        Assert.That(
+            Edit(timeline, () => service.CloseGapAfter(timeline.Scene, timeline["x"])),
+            Is.EqualTo("x@0 0-2, g@0+1 2-4, h@0+1 7-10, y@1 0-1, a@1 2-4, b@1 8-9")
+        );
 
         // The content keeps its place in its group, rather than closing up to what is before it.
-        Assert.That(Edit(timeline, () => service.CloseAllGaps(timeline.Scene)),
-            Is.EqualTo("x@0 0-2, g@0+1 2-4, h@0+1 4-7, y@1 0-1, a@1 2-4, b@1 5-6"));
+        Assert.That(
+            Edit(timeline, () => service.CloseAllGaps(timeline.Scene)),
+            Is.EqualTo("x@0 0-2, g@0+1 2-4, h@0+1 4-7, y@1 0-1, a@1 2-4, b@1 5-6")
+        );
     }
 
     [Test]
     public void GapsAmongTheContentOfOneGroupClose()
     {
         using var timeline = new GroupTestTimeline("g@0+1 0-20, a@1 0-2, b@1 3-5, c@1 8-9, late@1 22-24");
-        Assert.That(Edit(timeline, () => new ElementGapService(timeline.History, s_config).CloseAllGaps(timeline.Scene)),
-            Is.EqualTo("g@0+1 0-20, a@1 0-2, b@1 2-4, c@1 4-5, late@1 5-7"));
+        Assert.That(
+            Edit(timeline, () => new ElementGapService(timeline.History, s_config).CloseAllGaps(timeline.Scene)),
+            Is.EqualTo("g@0+1 0-20, a@1 0-2, b@1 2-4, c@1 4-5, late@1 5-7")
+        );
     }
 
     // Two that start together stay, whichever comes first, as one of them is the first of the group.
@@ -368,10 +466,10 @@ public class GroupContentEditTests
         timeline.History.Commit("Follow");
 
         Assert.That(Edit(timeline, () =>
-        {
-            marker.Time.Value = Seconds(5);
-            timeline.History.Commit("Marker");
-        }), Is.EqualTo("g@0+2 5-9, a@1 5-7, b@2 6-12, out@3 2-6"));
+            {
+                marker.Time.Value = Seconds(5);
+                timeline.History.Commit("Marker");
+            }), Is.EqualTo("g@0+2 5-9, a@1 5-7, b@2 6-12, out@3 2-6"));
     }
 
     [Test]
@@ -398,7 +496,11 @@ public class GroupContentEditTests
         marker.Time.Value = Seconds(0);
         Assert.That(timeline.ToString(), Is.EqualTo("g@0+1 1-6, a@1 0-2"));
         marker.Time.Value = Seconds(5);
-        Assert.That((timeline["g"].Start.Value, timeline["a"].Start.Value), Is.EqualTo((Seconds(5), Seconds(4))), "it comes back with the marker");
+        Assert.That(
+            (timeline["g"].Start.Value, timeline["a"].Start.Value),
+            Is.EqualTo((Seconds(5), Seconds(4))),
+            "it comes back with the marker"
+        );
     }
 
     [TestCase(0, 5, "x@0 0-9, y@1 0-9, g@2+2 0-5, a@3 0-5, b@4 0-5")]
@@ -417,8 +519,10 @@ public class GroupContentEditTests
         // The rows below the last one are there to drop on, but take nothing further down than the row that moves.
         to = Math.Min(to, 4);
 
-        Assert.That(Edit(timeline, () => new LayerMoveService(timeline.History).ApplyMove(timeline.Scene, from, to, row)),
-            Is.EqualTo(after));
+        Assert.That(
+            Edit(timeline, () => new LayerMoveService(timeline.History).ApplyMove(timeline.Scene, from, to, row)),
+            Is.EqualTo(after)
+        );
     }
 
     [Test]
@@ -428,8 +532,12 @@ public class GroupContentEditTests
         TimelineLayer named = new() { ZIndex = { Value = 2 }, Name = { Value = "Names" } };
         timeline.Scene.Layers.Add(named);
         timeline.History.Commit("Name");
-        Assert.That(Edit(timeline, () => new LayerMoveService(timeline.History).ApplyMove(timeline.Scene, 1, 0, [timeline["g"]])),
-            Is.EqualTo("g@0+2 0-5, a@1 0-5, late@1 6-9, b@2 0-5, x@3 0-9, y@4 0-9"));
+        Assert.That(
+            Edit(timeline, () =>
+                new LayerMoveService(timeline.History).ApplyMove(timeline.Scene, 1, 0, [timeline["g"]])
+            ),
+            Is.EqualTo("g@0+2 0-5, a@1 0-5, late@1 6-9, b@2 0-5, x@3 0-9, y@4 0-9")
+        );
         Assert.That(named.ZIndex.Value, Is.EqualTo(1));
     }
 
@@ -437,7 +545,11 @@ public class GroupContentEditTests
     public void ARowOfAnInnerGroupMovesTheOuterBox()
     {
         using var timeline = new GroupTestTimeline("outer@0+3 0-9, x@1 0-9, g@2+1 0-9, a@3 0-9, y@4 0-9");
-        Assert.That(Edit(timeline, () => new LayerMoveService(timeline.History).ApplyMove(timeline.Scene, 2, 4, [timeline["g"]])),
-            Is.EqualTo("outer@0+1 0-9, x@1 0-9, y@2 0-9, g@3+1 0-9, a@4 0-9"));
+        Assert.That(
+            Edit(timeline, () =>
+                new LayerMoveService(timeline.History).ApplyMove(timeline.Scene, 2, 4, [timeline["g"]])
+            ),
+            Is.EqualTo("outer@0+1 0-9, x@1 0-9, y@2 0-9, g@3+1 0-9, a@4 0-9")
+        );
     }
 }

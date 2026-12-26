@@ -25,7 +25,8 @@ public class SceneDrawableBoundsTests
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_basePath)) Directory.Delete(_basePath, recursive: true);
+        if (Directory.Exists(_basePath))
+            Directory.Delete(_basePath, recursive: true);
     }
 
     [Test]
@@ -51,17 +52,17 @@ public class SceneDrawableBoundsTests
         Assert.Multiple(() =>
         {
             Assert.That(measurement.QueryBounds, Is.EqualTo(new Rect(0, 0, 120, 90)));
-            Assert.That(measurement.OutputBounds, Is.EqualTo(new Rect(0, 0, 20, 20)),
-                "widening the frame's query footprint must not widen what it actually draws");
+            Assert.That(
+                measurement.OutputBounds,
+                Is.EqualTo(new Rect(0, 0, 20, 20)),
+                "widening the frame's query footprint must not widen what it actually draws"
+            );
         });
     }
 
     private static Scene CreateInnerScene(string basePath, int width, int height)
     {
-        return new Scene(width, height, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(basePath, "inner.scene"))
-        };
+        return new Scene(width, height, string.Empty) { Uri = new Uri(Path.Combine(basePath, "inner.scene")) };
     }
 
     private static void AddTopLeftRect(Scene scene, string basePath, int size)

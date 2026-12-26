@@ -16,16 +16,18 @@ public partial class CurveMapEditor : UserControl
 
     private void OpenCurvesTab_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is CurveMapEditorViewModel { IsDisposed: false } viewModel
+        if (
+            DataContext is CurveMapEditorViewModel { IsDisposed: false } viewModel
             && viewModel.GetService<IEditorContext>() is { } editorContext
-            && viewModel.TryGetCurves() is { } curves)
+            && viewModel.TryGetCurves() is { } curves
+        )
         {
             CurvesTabViewModel context = ToolTabReuse.Find<CurvesTabViewModel>(
-                                             editorContext,
-                                             t => t.Effect.Value == curves,
-                                             t => t.Effect.Value is null,
-                                             retargetAnyOpen: true)
-                                         ?? new CurvesTabViewModel(editorContext);
+                editorContext,
+                t => t.Effect.Value == curves,
+                t => t.Effect.Value is null,
+                retargetAnyOpen: true
+            ) ?? new CurvesTabViewModel(editorContext);
 
             context.Effect.Value = curves;
             var prop = viewModel.PropertyAdapter.GetEngineProperty();

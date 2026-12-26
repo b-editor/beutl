@@ -40,8 +40,14 @@ public sealed class RepeatEffectTests
 
     // BGRA bytes in sRGB without premultiplying, one array per row. Linear ones are premultiplied, so that a pixel that
     // differs by rounding moves as little near black or with next to no alpha as anywhere else.
-    private static byte[][] Render(Drawable drawable, FilterEffect? effect, float scale = 1f, Rect? region = null, PixelSize? frame = null,
-        bool linear = false)
+    private static byte[][] Render(
+        Drawable drawable,
+        FilterEffect? effect,
+        float scale = 1f,
+        Rect? region = null,
+        PixelSize? frame = null,
+        bool linear = false
+    )
     {
         byte[][] rows = [];
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -49,7 +55,12 @@ public sealed class RepeatEffectTests
             drawable.FilterEffect.Value = effect;
             using var resource = (Drawable.Resource)drawable.ToResource(CompositionContext.Default);
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(
-                resource, frame ?? new PixelSize(Width, Height), scale, region, Colors.Transparent);
+                resource,
+                frame ?? new PixelSize(Width, Height),
+                scale,
+                region,
+                Colors.Transparent
+            );
             using Bitmap bytes = linear
                 ? rendered.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb)
                 : rendered.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
@@ -61,16 +72,19 @@ public sealed class RepeatEffectTests
     private static char At(byte[][] rows, int x, int y)
     {
         byte[] row = rows[y];
-        int blue = row[x * 4], red = row[x * 4 + 2], alpha = row[x * 4 + 3];
-        return alpha < 8 ? '.' : red > 200 && blue < 55 ? 'R' : blue > 200 && red < 55 ? 'B' : '?';
+        int blue = row[x * 4],
+            red = row[x * 4 + 2],
+            alpha = row[x * 4 + 3];
+        return alpha < 8 ? '.'
+            : red > 200 && blue < 55 ? 'R'
+            : blue > 200 && red < 55 ? 'B'
+            : '?';
     }
 
     // What is at each x along the row, one letter per position.
-    private static string Across(byte[][] rows, int y, params int[] xs)
-        => new([.. xs.Select(x => At(rows, x, y))]);
+    private static string Across(byte[][] rows, int y, params int[] xs) => new([.. xs.Select(x => At(rows, x, y))]);
 
-    private static string Down(byte[][] rows, int x, params int[] ys)
-        => new([.. ys.Select(y => At(rows, x, y))]);
+    private static string Down(byte[][] rows, int x, params int[] ys) => new([.. ys.Select(y => At(rows, x, y))]);
 
     [SetUp]
     public void SetUp() => VulkanTestEnvironment.EnsureAvailable();
@@ -82,7 +96,10 @@ public sealed class RepeatEffectTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Across(rows, 50, 35, 45, 59, 60, 79, 80, 99, 100, 119, 120, 139, 140, 159, 165), Is.EqualTo(".RRBBRRBBRRBB."));
+            Assert.That(
+                Across(rows, 50, 35, 45, 59, 60, 79, 80, 99, 100, 119, 120, 139, 140, 159, 165),
+                Is.EqualTo(".RRBBRRBBRRBB.")
+            );
             Assert.That(Down(rows, 100, 35, 45, 65), Is.EqualTo(".B."));
         });
     }
@@ -90,7 +107,15 @@ public sealed class RepeatEffectTests
     [Test]
     public void The_spacing_leaves_a_gap_between_the_copies()
     {
-        byte[][] rows = Render(Picture(), new RepeatEffect { Columns = { Value = 3 }, Rows = { Value = 1 }, Spacing = { Value = new Size(10, 0) } });
+        byte[][] rows = Render(
+            Picture(),
+            new RepeatEffect
+            {
+                Columns = { Value = 3 },
+                Rows = { Value = 1 },
+                Spacing = { Value = new Size(10, 0) },
+            }
+        );
 
         // 40 wide with 10 between them: 30 to 70, 80 to 120 and 130 to 170.
         Assert.That(Across(rows, 50, 25, 35, 65, 75, 85, 115, 125, 135, 165, 175), Is.EqualTo(".RB.RB.RB."));
@@ -99,7 +124,15 @@ public sealed class RepeatEffectTests
     [Test]
     public void The_rows_repeat_too()
     {
-        byte[][] rows = Render(Picture(vertical: true), new RepeatEffect { Columns = { Value = 1 }, Rows = { Value = 2 }, Spacing = { Value = new Size(0, 10) } });
+        byte[][] rows = Render(
+            Picture(vertical: true),
+            new RepeatEffect
+            {
+                Columns = { Value = 1 },
+                Rows = { Value = 2 },
+                Spacing = { Value = new Size(0, 10) },
+            }
+        );
 
         // 20 tall with 10 between them: 25 to 45 and 55 to 75.
         Assert.That(Down(rows, 100, 20, 30, 40, 50, 60, 70, 80), Is.EqualTo(".RB.RB."));
@@ -108,7 +141,15 @@ public sealed class RepeatEffectTests
     [Test]
     public void The_offset_moves_the_copies_and_what_leaves_one_end_comes_back_at_the_other()
     {
-        byte[][] rows = Render(Picture(), new RepeatEffect { Columns = { Value = 2 }, Rows = { Value = 1 }, Offset = { Value = new Point(10, 0) } });
+        byte[][] rows = Render(
+            Picture(),
+            new RepeatEffect
+            {
+                Columns = { Value = 2 },
+                Rows = { Value = 1 },
+                Offset = { Value = new Point(10, 0) },
+            }
+        );
 
         // Still 60 to 140, with the last 10 of the second copy at the start.
         Assert.That(Across(rows, 50, 55, 65, 75, 95, 115, 135, 145), Is.EqualTo(".BRBRB."));
@@ -117,8 +158,24 @@ public sealed class RepeatEffectTests
     [Test]
     public void The_offset_wraps_around_in_the_other_direction_and_past_the_whole_grid()
     {
-        byte[][] back = Render(Picture(), new RepeatEffect { Columns = { Value = 2 }, Rows = { Value = 1 }, Offset = { Value = new Point(-10, 0) } });
-        byte[][] around = Render(Picture(), new RepeatEffect { Columns = { Value = 2 }, Rows = { Value = 1 }, Offset = { Value = new Point(170, 0) } });
+        byte[][] back = Render(
+            Picture(),
+            new RepeatEffect
+            {
+                Columns = { Value = 2 },
+                Rows = { Value = 1 },
+                Offset = { Value = new Point(-10, 0) },
+            }
+        );
+        byte[][] around = Render(
+            Picture(),
+            new RepeatEffect
+            {
+                Columns = { Value = 2 },
+                Rows = { Value = 1 },
+                Offset = { Value = new Point(170, 0) },
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -132,7 +189,15 @@ public sealed class RepeatEffectTests
     [Test]
     public void One_copy_with_an_offset_scrolls_inside_the_picture()
     {
-        byte[][] rows = Render(Picture(), new RepeatEffect { Columns = { Value = 1 }, Rows = { Value = 1 }, Offset = { Value = new Point(10, 0) } });
+        byte[][] rows = Render(
+            Picture(),
+            new RepeatEffect
+            {
+                Columns = { Value = 1 },
+                Rows = { Value = 1 },
+                Offset = { Value = new Point(10, 0) },
+            }
+        );
 
         Assert.That(Across(rows, 50, 75, 85, 95, 115, 125), Is.EqualTo(".BRB."));
     }
@@ -143,8 +208,24 @@ public sealed class RepeatEffectTests
     [TestCase(RepeatEffectMirror.Both, "RBBR", "RBBR")]
     public void Mirroring_flips_every_other_copy(RepeatEffectMirror mirror, string across, string down)
     {
-        byte[][] wide = Render(Picture(), new RepeatEffect { Columns = { Value = 2 }, Rows = { Value = 1 }, Mirror = { Value = mirror } });
-        byte[][] tall = Render(Picture(vertical: true), new RepeatEffect { Columns = { Value = 1 }, Rows = { Value = 2 }, Mirror = { Value = mirror } });
+        byte[][] wide = Render(
+            Picture(),
+            new RepeatEffect
+            {
+                Columns = { Value = 2 },
+                Rows = { Value = 1 },
+                Mirror = { Value = mirror },
+            }
+        );
+        byte[][] tall = Render(
+            Picture(vertical: true),
+            new RepeatEffect
+            {
+                Columns = { Value = 1 },
+                Rows = { Value = 2 },
+                Mirror = { Value = mirror },
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -157,13 +238,16 @@ public sealed class RepeatEffectTests
     [Test]
     public void Flipped_copies_keep_alternating_when_the_offset_moves_them()
     {
-        byte[][] rows = Render(Picture(), new RepeatEffect
-        {
-            Columns = { Value = 3 },
-            Rows = { Value = 1 },
-            Offset = { Value = new Point(40, 0) },
-            Mirror = { Value = RepeatEffectMirror.Columns },
-        });
+        byte[][] rows = Render(
+            Picture(),
+            new RepeatEffect
+            {
+                Columns = { Value = 3 },
+                Rows = { Value = 1 },
+                Offset = { Value = new Point(40, 0) },
+                Mirror = { Value = RepeatEffectMirror.Columns },
+            }
+        );
 
         Assert.That(Across(rows, 50, 50, 70, 90, 110, 130, 150), Is.EqualTo("BRRBBR"));
     }
@@ -173,14 +257,17 @@ public sealed class RepeatEffectTests
     [TestCase(RepeatEffectMirror.Columns)]
     public void Copies_that_touch_show_no_seam_between_pixels(RepeatEffectMirror mirror)
     {
-        byte[][] rows = Render(Picture(), new RepeatEffect
-        {
-            Columns = { Value = 3 },
-            Rows = { Value = 1 },
-            Spacing = { Value = new Size(0, 10) },
-            Offset = { Value = new Point(0.5f, 0) },
-            Mirror = { Value = mirror },
-        });
+        byte[][] rows = Render(
+            Picture(),
+            new RepeatEffect
+            {
+                Columns = { Value = 3 },
+                Rows = { Value = 1 },
+                Spacing = { Value = new Size(0, 10) },
+                Offset = { Value = new Point(0.5f, 0) },
+                Mirror = { Value = mirror },
+            }
+        );
 
         int[] alphas = [.. Enumerable.Range(40, 120).Select(x => (int)rows[50][x * 4 + 3])];
         Assert.That(alphas, Is.All.EqualTo(255));
@@ -193,7 +280,15 @@ public sealed class RepeatEffectTests
         RectShape picture = Picture();
         picture.Width.Value = 1.5f;
 
-        byte[][] rows = Render(picture, new RepeatEffect { Columns = { Value = 3 }, Rows = { Value = 1 }, Offset = { Value = new Point(0.25f, 0) } });
+        byte[][] rows = Render(
+            picture,
+            new RepeatEffect
+            {
+                Columns = { Value = 3 },
+                Rows = { Value = 1 },
+                Offset = { Value = new Point(0.25f, 0) },
+            }
+        );
 
         byte[] pixel = rows[50][(98 * 4)..(99 * 4)];
         Assert.Multiple(() =>
@@ -223,13 +318,16 @@ public sealed class RepeatEffectTests
     [Test]
     public void Copies_next_to_a_gap_fade_at_their_edges_between_pixels()
     {
-        byte[][] rows = Render(Picture(), new RepeatEffect
-        {
-            Columns = { Value = 2 },
-            Rows = { Value = 1 },
-            Spacing = { Value = new Size(10, 0) },
-            Offset = { Value = new Point(0.75f, 0) },
-        });
+        byte[][] rows = Render(
+            Picture(),
+            new RepeatEffect
+            {
+                Columns = { Value = 2 },
+                Rows = { Value = 1 },
+                Spacing = { Value = new Size(10, 0) },
+                Offset = { Value = new Point(0.75f, 0) },
+            }
+        );
 
         // 55.75 to 95.75 and 105.75 to 145.75, so the pixels that hold those edges are a quarter off their centers.
         int Alpha(int x) => rows[50][x * 4 + 3];
@@ -261,7 +359,12 @@ public sealed class RepeatEffectTests
     [Test]
     public void One_copy_that_stays_in_place_records_nothing()
     {
-        using var resource = new RepeatEffect.Resource { Columns = 1, Rows = 1, Spacing = new Size(50, 50) };
+        using var resource = new RepeatEffect.Resource
+        {
+            Columns = 1,
+            Rows = 1,
+            Spacing = new Size(50, 50),
+        };
         using var context = new FilterEffectContext(s_bounds);
         context.ApplyTransactional(resource);
 
@@ -276,10 +379,22 @@ public sealed class RepeatEffectTests
     [TestCase(2f)]
     public void The_copies_follow_the_output_scale(float scale)
     {
-        byte[][] rows = Render(Picture(), new RepeatEffect { Columns = { Value = 3 }, Rows = { Value = 1 }, Spacing = { Value = new Size(10, 0) } }, scale);
+        byte[][] rows = Render(
+            Picture(),
+            new RepeatEffect
+            {
+                Columns = { Value = 3 },
+                Rows = { Value = 1 },
+                Spacing = { Value = new Size(10, 0) },
+            },
+            scale
+        );
 
         int X(int x) => (int)(x * scale);
-        Assert.That(Across(rows, X(50), X(25), X(35), X(65), X(75), X(85), X(115), X(125), X(135), X(165), X(175)), Is.EqualTo(".RB.RB.RB."));
+        Assert.That(
+            Across(rows, X(50), X(25), X(35), X(65), X(75), X(85), X(115), X(125), X(135), X(165), X(175)),
+            Is.EqualTo(".RB.RB.RB.")
+        );
     }
 
     // The part goes through the object's transform like the whole, on whatever grid of pixels that puts it.
@@ -310,12 +425,12 @@ public sealed class RepeatEffectTests
         // Up to its edges: the outermost pixels of the part read past what was asked for, as the whole's do.
         (int Difference, int X, int Y) largest = default;
         for (int y = 500; y < 1000; y++)
-            for (int x = 300 * 4; x < 1000 * 4; x++)
-            {
-                int difference = Math.Abs(part[y][x] - whole[y][x]);
-                if (difference > largest.Difference)
-                    largest = (difference, x / 4, y);
-            }
+        for (int x = 300 * 4; x < 1000 * 4; x++)
+        {
+            int difference = Math.Abs(part[y][x] - whole[y][x]);
+            if (difference > largest.Difference)
+                largest = (difference, x / 4, y);
+        }
         Assert.That(largest.Difference, Is.LessThanOrEqualTo(2), $"at ({largest.X}, {largest.Y})");
     }
 
@@ -343,24 +458,33 @@ public sealed class RepeatEffectTests
 
     // What a row through a grid of tiles that fills the frame shows at each x, moved by the offset, with every other
     // column flipped if asked.
-    private static string TileRow(int width, float offset = 0, bool flipped = false)
-        => new([.. Enumerable.Range(0, width).Select(x =>
-        {
-            double position = x + 0.5 - offset;
-            double index = Math.Floor(position / 10);
-            double local = position - index * 10;
-            if (flipped && Math.Abs(index % 2) == 1)
-                local = 10 - local;
-            return local < 5 ? 'R' : 'B';
-        })]);
+    private static string TileRow(int width, float offset = 0, bool flipped = false) =>
+        new([
+            .. Enumerable
+                .Range(0, width)
+                .Select(x =>
+                {
+                    double position = x + 0.5 - offset;
+                    double index = Math.Floor(position / 10);
+                    double local = position - index * 10;
+                    if (flipped && Math.Abs(index % 2) == 1)
+                        local = 10 - local;
+                    return local < 5 ? 'R' : 'B';
+                }),
+        ]);
 
-    private static RepeatEffect TileGrid(PixelSize frame, float offset = 0, RepeatEffectMirror mirror = RepeatEffectMirror.None) => new()
-    {
-        Columns = { Value = frame.Width / 10 },
-        Rows = { Value = frame.Height / 10 },
-        Offset = { Value = new Point(offset, 0) },
-        Mirror = { Value = mirror },
-    };
+    private static RepeatEffect TileGrid(
+        PixelSize frame,
+        float offset = 0,
+        RepeatEffectMirror mirror = RepeatEffectMirror.None
+    ) =>
+        new()
+        {
+            Columns = { Value = frame.Width / 10 },
+            Rows = { Value = frame.Height / 10 },
+            Offset = { Value = new Point(offset, 0) },
+            Mirror = { Value = mirror },
+        };
 
     // With no spacing a 10 x 10 tile fills a 1080p frame with 192 x 108 copies and a 4K frame with 384 x 216, as long as
     // the grid stays centered on the tile.
@@ -393,7 +517,10 @@ public sealed class RepeatEffectTests
 
         byte[][] rows = Render(Tile(), TileGrid(frame, 3, mirror), frame: frame);
 
-        Assert.That(Across(rows, 540, [.. Enumerable.Range(0, 1920)]), Is.EqualTo(TileRow(1920, 3, mirror == RepeatEffectMirror.Columns)));
+        Assert.That(
+            Across(rows, 540, [.. Enumerable.Range(0, 1920)]),
+            Is.EqualTo(TileRow(1920, 3, mirror == RepeatEffectMirror.Columns))
+        );
     }
 
     // The part's images have other sizes, so CI's SwiftShader can round a sampling position differently: linear
@@ -405,20 +532,29 @@ public sealed class RepeatEffectTests
         var region = new Rect(1003, 597, 400, 300);
         byte[][] whole = Render(Tile(), TileGrid(frame, 3, RepeatEffectMirror.Columns), frame: frame, linear: true);
 
-        byte[][] part = Render(Tile(), TileGrid(frame, 3, RepeatEffectMirror.Columns), region: region, frame: frame, linear: true);
+        byte[][] part = Render(
+            Tile(),
+            TileGrid(frame, 3, RepeatEffectMirror.Columns),
+            region: region,
+            frame: frame,
+            linear: true
+        );
 
         (int Difference, int X, int Y) largest = default;
         for (int y = 597; y < 897; y++)
-            for (int x = 1003 * 4; x < 1403 * 4; x++)
-            {
-                int difference = Math.Abs(part[y][x] - whole[y][x]);
-                if (difference > largest.Difference)
-                    largest = (difference, x / 4, y);
-            }
+        for (int x = 1003 * 4; x < 1403 * 4; x++)
+        {
+            int difference = Math.Abs(part[y][x] - whole[y][x]);
+            if (difference > largest.Difference)
+                largest = (difference, x / 4, y);
+        }
 
         Assert.Multiple(() =>
         {
-            Assert.That(Across(part, 600, [.. Enumerable.Range(1003, 400)]), Is.EqualTo(TileRow(3840, 3, true)[1003..1403]));
+            Assert.That(
+                Across(part, 600, [.. Enumerable.Range(1003, 400)]),
+                Is.EqualTo(TileRow(3840, 3, true)[1003..1403])
+            );
             Assert.That(largest.Difference, Is.LessThanOrEqualTo(2), $"at ({largest.X}, {largest.Y})");
         });
     }
@@ -442,8 +578,12 @@ public sealed class RepeatEffectTests
         }
 
         byte[][] alone = Render(Picture4K(), null, frame: frame, linear: true);
-        byte[][] rows = Render(Picture4K(), new RepeatEffect { Columns = { Value = 400 }, Rows = { Value = 400 } }, frame: frame,
-            linear: true);
+        byte[][] rows = Render(
+            Picture4K(),
+            new RepeatEffect { Columns = { Value = 400 }, Rows = { Value = 400 } },
+            frame: frame,
+            linear: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -494,7 +634,14 @@ public sealed class RepeatEffectTests
     {
         var group = new FilterEffectGroup();
         group.Children.Add(new SplitEffect { HorizontalDivisions = { Value = 2 }, VerticalDivisions = { Value = 1 } });
-        group.Children.Add(new RepeatEffect { Columns = { Value = 3 }, Rows = { Value = 1 }, Offset = { Value = new Point(0.5f, 0) } });
+        group.Children.Add(
+            new RepeatEffect
+            {
+                Columns = { Value = 3 },
+                Rows = { Value = 1 },
+                Offset = { Value = new Point(0.5f, 0) },
+            }
+        );
 
         byte[][] rows = Render(Picture(), group);
 
@@ -517,8 +664,17 @@ public sealed class RepeatEffectTests
         RectShape picture = Picture();
         picture.Fill.Value = gradient;
         var group = new FilterEffectGroup();
-        group.Children.Add(new SplitEffect { HorizontalDivisions = { Value = divisions }, VerticalDivisions = { Value = 1 } });
-        group.Children.Add(new RepeatEffect { Columns = { Value = 3 }, Rows = { Value = 1 }, Offset = { Value = new Point(offset, 0) } });
+        group.Children.Add(
+            new SplitEffect { HorizontalDivisions = { Value = divisions }, VerticalDivisions = { Value = 1 } }
+        );
+        group.Children.Add(
+            new RepeatEffect
+            {
+                Columns = { Value = 3 },
+                Rows = { Value = 1 },
+                Offset = { Value = new Point(offset, 0) },
+            }
+        );
 
         byte[][] rows = Render(picture, group);
 
@@ -528,7 +684,12 @@ public sealed class RepeatEffectTests
 
     // However many the grid has, a 1920 x 1080 frame shows ten columns of these: 120 x 80, one every 200. The row at
     // y = 620 goes through a copy, and along it a copy starts every 200 from x = 0.
-    private static byte[][] RenderInFrame(FilterEffect effect, Drawable? drawable = null, Rect? region = null, bool linear = false)
+    private static byte[][] RenderInFrame(
+        FilterEffect effect,
+        Drawable? drawable = null,
+        Rect? region = null,
+        bool linear = false
+    )
     {
         if (drawable is null)
         {
@@ -557,17 +718,25 @@ public sealed class RepeatEffectTests
         return group;
     }
 
-    private static readonly string s_frameRow =
-        new([.. Enumerable.Range(0, 1920).Select(static x => x % 200 < 60 ? 'R' : x % 200 < 120 ? 'B' : '.')]);
+    private static readonly string s_frameRow = new([
+        .. Enumerable
+            .Range(0, 1920)
+            .Select(static x =>
+                x % 200 < 60 ? 'R'
+                : x % 200 < 120 ? 'B'
+                : '.'
+            ),
+    ]);
 
     private static string FrameRow(byte[][] rows) => Across(rows, 620, [.. Enumerable.Range(0, 1920)]);
 
-    private static RepeatEffect WideGrid(int count) => new()
-    {
-        Columns = { Value = count },
-        Rows = { Value = count },
-        Spacing = { Value = new Size(80, 120) },
-    };
+    private static RepeatEffect WideGrid(int count) =>
+        new()
+        {
+            Columns = { Value = count },
+            Rows = { Value = count },
+            Spacing = { Value = new Size(80, 120) },
+        };
 
     [TestCase(10)]
     [TestCase(30)]
@@ -606,12 +775,12 @@ public sealed class RepeatEffectTests
         // differently with them, which can move a pixel by a step.
         (int Difference, int X, int Y) largest = default;
         for (int y = region.Y; y < region.Bottom; y++)
-            for (int x = region.X * 4; x < region.Right * 4; x++)
-            {
-                int difference = Math.Abs(part[y][x] - whole[y][x]);
-                if (difference > largest.Difference)
-                    largest = (difference, x / 4, y);
-            }
+        for (int x = region.X * 4; x < region.Right * 4; x++)
+        {
+            int difference = Math.Abs(part[y][x] - whole[y][x]);
+            if (difference > largest.Difference)
+                largest = (difference, x / 4, y);
+        }
         Assert.Multiple(() =>
         {
             Assert.That(Across(part, 620, 459, 460, 519, 520), Is.EqualTo("RBB."));
@@ -632,11 +801,16 @@ public sealed class RepeatEffectTests
             Color = { Value = Colors.Black },
         }.ToResource(CompositionContext.Default);
 
-        byte[][] rows = RenderInFrame(new EffectItemSuffixCallbackFilterEffect((context, _) =>
-        {
-            context.Apply(grid);
-            context.Apply(shadow);
-        }), Halves());
+        byte[][] rows = RenderInFrame(
+            new EffectItemSuffixCallbackFilterEffect(
+                (context, _) =>
+                {
+                    context.Apply(grid);
+                    context.Apply(shadow);
+                }
+            ),
+            Halves()
+        );
 
         Assert.That(Across(rows, 620, 1000, 1059, 1060, 1119), Is.EqualTo("RRBB"));
     }
@@ -648,12 +822,17 @@ public sealed class RepeatEffectTests
     {
         using FilterEffect.Resource grid = WideGrid(10).ToResource(CompositionContext.Default);
 
-        byte[][] rows = RenderInFrame(new EffectItemSuffixCallbackFilterEffect((context, _) =>
-        {
-            context.Apply(grid);
-            Rect bounds = context.Bounds;
-            context.Crop(new Rect(bounds.X + 800, bounds.Y + 1000, 200, 200), GradientSpreadMethod.Repeat);
-        }), Halves());
+        byte[][] rows = RenderInFrame(
+            new EffectItemSuffixCallbackFilterEffect(
+                (context, _) =>
+                {
+                    context.Apply(grid);
+                    Rect bounds = context.Bounds;
+                    context.Crop(new Rect(bounds.X + 800, bounds.Y + 1000, 200, 200), GradientSpreadMethod.Repeat);
+                }
+            ),
+            Halves()
+        );
 
         Assert.That(FrameRow(rows), Is.EqualTo(s_frameRow));
     }
@@ -664,8 +843,9 @@ public sealed class RepeatEffectTests
     [Test]
     public void A_tiled_crop_over_a_group_wider_than_a_buffer_still_fills_the_frame()
     {
-        int width = VulkanTestEnvironment.InvokeOnRenderThread(
-            static () => BufferDimensionBudget.Resolve(BufferBudgetScope.Allocation).MaxDimension * 6 / 10);
+        int width = VulkanTestEnvironment.InvokeOnRenderThread(static () =>
+            BufferDimensionBudget.Resolve(BufferBudgetScope.Allocation).MaxDimension * 6 / 10
+        );
         var group = new DrawableGroup();
         foreach (float x in new[] { -width / 2f, width / 2f })
         {
@@ -675,11 +855,16 @@ public sealed class RepeatEffectTests
             group.Children.Add(half);
         }
 
-        byte[][] rows = RenderInFrame(new EffectItemSuffixCallbackFilterEffect((context, _) =>
-        {
-            Rect bounds = context.Bounds;
-            context.Crop(new Rect(bounds.X, bounds.Y, 50, 50), GradientSpreadMethod.Repeat);
-        }), group);
+        byte[][] rows = RenderInFrame(
+            new EffectItemSuffixCallbackFilterEffect(
+                (context, _) =>
+                {
+                    Rect bounds = context.Bounds;
+                    context.Crop(new Rect(bounds.X, bounds.Y, 50, 50), GradientSpreadMethod.Repeat);
+                }
+            ),
+            group
+        );
 
         Assert.That(Across(rows, 540, 0, 960, 1919), Is.EqualTo("RRR"));
     }
@@ -691,11 +876,15 @@ public sealed class RepeatEffectTests
     {
         using FilterEffect.Resource grid = WideGrid(count).ToResource(CompositionContext.Default);
 
-        byte[][] rows = RenderInFrame(new EffectItemSuffixCallbackFilterEffect((context, _) =>
-        {
-            context.CustomEffect(0, static (_, _) => { }, static (_, _) => Rect.Invalid);
-            context.Apply(grid);
-        }));
+        byte[][] rows = RenderInFrame(
+            new EffectItemSuffixCallbackFilterEffect(
+                (context, _) =>
+                {
+                    context.CustomEffect(0, static (_, _) => { }, static (_, _) => Rect.Invalid);
+                    context.Apply(grid);
+                }
+            )
+        );
 
         Assert.That(FrameRow(rows), Is.EqualTo(s_frameRow));
     }
@@ -707,21 +896,27 @@ public sealed class RepeatEffectTests
     {
         using FilterEffect.Resource grid = WideGrid(count).ToResource(CompositionContext.Default);
 
-        byte[][] rows = RenderInFrame(new EffectItemSuffixCallbackFilterEffect((context, _) =>
-        {
-            context.TargetEffect(0, static (_, _, _) => { });
-            context.Apply(grid);
-        }, declaresTargetAccess: true));
+        byte[][] rows = RenderInFrame(
+            new EffectItemSuffixCallbackFilterEffect(
+                (context, _) =>
+                {
+                    context.TargetEffect(0, static (_, _, _) => { });
+                    context.Apply(grid);
+                },
+                declaresTargetAccess: true
+            )
+        );
 
         Assert.That(FrameRow(rows), Is.EqualTo(s_frameRow));
     }
 
-    private static DropShadow Shadow() => new()
-    {
-        Position = { Value = new Point(10, 10) },
-        Sigma = { Value = new Size(4, 4) },
-        Color = { Value = Colors.Black },
-    };
+    private static DropShadow Shadow() =>
+        new()
+        {
+            Position = { Value = new Point(10, 10) },
+            Sigma = { Value = new Size(4, 4) },
+            Color = { Value = Colors.Black },
+        };
 
     // A Skia filter after the grid makes only what the frame shows, so 16384 pixels across the whole grid set no limit.
     [TestCase(30)]
@@ -746,7 +941,9 @@ public sealed class RepeatEffectTests
     {
         var effects = new FilterEffectGroup();
         if (!group)
-            effects.Children.Add(new SplitEffect { HorizontalDivisions = { Value = 2 }, VerticalDivisions = { Value = 1 } });
+            effects.Children.Add(
+                new SplitEffect { HorizontalDivisions = { Value = 2 }, VerticalDivisions = { Value = 1 } }
+            );
         effects.Children.Add(WideGrid(100));
         effects.Children.Add(Shadow());
 
@@ -769,12 +966,12 @@ public sealed class RepeatEffectTests
         // from y = 600 are from 660.
         (int Difference, int X, int Y) largest = default;
         for (int y = 600; y < 900; y++)
-            for (int x = 900 * 4; x < 1500 * 4; x++)
-            {
-                int difference = Math.Abs(wide[y][x] - small[y][x]);
-                if (difference > largest.Difference)
-                    largest = (difference, x / 4, y);
-            }
+        for (int x = 900 * 4; x < 1500 * 4; x++)
+        {
+            int difference = Math.Abs(wide[y][x] - small[y][x]);
+            if (difference > largest.Difference)
+                largest = (difference, x / 4, y);
+        }
         Assert.That(largest.Difference, Is.LessThanOrEqualTo(2), $"at ({largest.X}, {largest.Y})");
 
         static byte[][] RenderScaledUp(int count)
@@ -806,22 +1003,29 @@ public sealed class RepeatEffectTests
             gridNode.AddChild(new PictureSourceNode());
             using var shadowNode = new FilterEffectRenderNode(shadow);
             shadowNode.AddChild(gridNode);
-            using var renderer = new RenderNodeRenderer(shadowNode, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                Purpose = RenderRequestPurpose.Frame,
-                TargetDomain = frame,
-                OutputScale = 1,
-                // The default rules keep nothing larger than a million pixels.
-                CacheOptions = new RenderCacheOptions(true, RenderCacheRules.Create(1920 * 1080, 1)),
-            });
+            using var renderer = new RenderNodeRenderer(
+                shadowNode,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    Purpose = RenderRequestPurpose.Frame,
+                    TargetDomain = frame,
+                    OutputScale = 1,
+                    // The default rules keep nothing larger than a million pixels.
+                    CacheOptions = new RenderCacheOptions(true, RenderCacheRules.Create(1920 * 1080, 1)),
+                }
+            );
 
             var result = new List<string>();
             for (int index = 0; index < 3; index++)
             {
                 using RenderNodeRasterization raster = renderer.Rasterize();
                 Assert.That(raster.Bounds, Is.EqualTo(frame));
-                using Bitmap bytes = raster.Bitmap!.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+                using Bitmap bytes = raster.Bitmap!.Convert(
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Unpremul,
+                    BitmapColorSpace.Srgb
+                );
                 byte[][] frameRows = [.. Enumerable.Range(0, bytes.Height).Select(y => bytes.GetRow(y).ToArray())];
                 result.Add(Across(frameRows, 620, 1000, 1059, 1060, 1119));
                 // The next frame stores the filter's value, and the last one takes it back.
@@ -845,25 +1049,30 @@ public sealed class RepeatEffectTests
     {
         private static readonly Rect s_picture = new(900, 500, 120, 80);
 
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-                (Red: Colors.Red, Blue: Colors.Blue),
-                static (session, colors) =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(s_picture);
-                    output.Canvas.Use(canvas =>
-                    {
-                        using (canvas.PushClip(new Rect(900, 500, 60, 80)))
-                            canvas.Clear(colors.Red);
-                        using (canvas.PushClip(new Rect(960, 500, 60, 80)))
-                            canvas.Clear(colors.Blue);
-                    });
-                    session.Publish(output);
-                },
-                OpaqueRenderBoundsContract.Source(s_picture),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale)));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.Create(
+                        (Red: Colors.Red, Blue: Colors.Blue),
+                        static (session, colors) =>
+                        {
+                            using OpaqueRenderOutput output = session.CreateOutput(s_picture);
+                            output.Canvas.Use(canvas =>
+                            {
+                                using (canvas.PushClip(new Rect(900, 500, 60, 80)))
+                                    canvas.Clear(colors.Red);
+                                using (canvas.PushClip(new Rect(960, 500, 60, 80)))
+                                    canvas.Clear(colors.Blue);
+                            });
+                            session.Publish(output);
+                        },
+                        OpaqueRenderBoundsContract.Source(s_picture),
+                        RenderHitTestContract.OutputBounds,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.MaterializeAtWorkingScale
+                    )
+                )
+            );
     }
 
     [TestCase(30)]
@@ -883,17 +1092,19 @@ public sealed class RepeatEffectTests
     // outside the frame add nothing to it, and a grid too wide for one buffer has to draw like one that fits.
     [TestCase(RadialBlurMode.Zoom)]
     [TestCase(RadialBlurMode.Spin)]
-    public void A_wide_grid_under_a_radial_blur_draws_like_a_small_one(RadialBlurMode mode)
-        => AssertAWideGridDrawsLikeASmallOne(() => new RadialBlur
-        {
-            Mode = { Value = mode },
-            // A spin of 4 degrees keeps what the corners of the frame read on the small grid.
-            Amount = { Value = mode == RadialBlurMode.Spin ? 4 : 10 },
-        });
+    public void A_wide_grid_under_a_radial_blur_draws_like_a_small_one(RadialBlurMode mode) =>
+        AssertAWideGridDrawsLikeASmallOne(() =>
+            new RadialBlur
+            {
+                Mode = { Value = mode },
+                // A spin of 4 degrees keeps what the corners of the frame read on the small grid.
+                Amount = { Value = mode == RadialBlurMode.Spin ? 4 : 10 },
+            }
+        );
 
     [Test]
-    public void A_wide_grid_under_light_rays_draws_like_a_small_one()
-        => AssertAWideGridDrawsLikeASmallOne(() => new LightRays { Threshold = { Value = 0.1f } });
+    public void A_wide_grid_under_light_rays_draws_like_a_small_one() =>
+        AssertAWideGridDrawsLikeASmallOne(() => new LightRays { Threshold = { Value = 0.1f } });
 
     private static void AssertAWideGridDrawsLikeASmallOne(Func<FilterEffect> effect)
     {
@@ -903,12 +1114,12 @@ public sealed class RepeatEffectTests
 
         (int Difference, int X, int Y) largest = default;
         for (int y = 0; y < wide.Length; y++)
-            for (int x = 0; x < wide[y].Length; x++)
-            {
-                int difference = Math.Abs(wide[y][x] - small[y][x]);
-                if (difference > largest.Difference)
-                    largest = (difference, x / 4, y);
-            }
+        for (int x = 0; x < wide[y].Length; x++)
+        {
+            int difference = Math.Abs(wide[y][x] - small[y][x]);
+            if (difference > largest.Difference)
+                largest = (difference, x / 4, y);
+        }
         Assert.That(largest.Difference, Is.LessThanOrEqualTo(2), $"at ({largest.X}, {largest.Y})");
 
         byte[][] RenderUnder(int count)
@@ -962,12 +1173,12 @@ public sealed class RepeatEffectTests
 
         (int Difference, int X, int Y) largest = default;
         for (int y = region.Y; y < region.Bottom; y++)
-            for (int x = region.X * 4; x < region.Right * 4; x++)
-            {
-                int difference = Math.Abs(part[y][x] - whole[y][x]);
-                if (difference > largest.Difference)
-                    largest = (difference, x / 4, y);
-            }
+        for (int x = region.X * 4; x < region.Right * 4; x++)
+        {
+            int difference = Math.Abs(part[y][x] - whole[y][x]);
+            if (difference > largest.Difference)
+                largest = (difference, x / 4, y);
+        }
         Assert.That(largest.Difference, Is.LessThanOrEqualTo(2), $"at ({largest.X}, {largest.Y})");
     }
 
@@ -991,7 +1202,9 @@ public sealed class RepeatEffectTests
         }
         else
         {
-            effects.Children.Add(new SplitEffect { HorizontalDivisions = { Value = 3 }, VerticalDivisions = { Value = 1 } });
+            effects.Children.Add(
+                new SplitEffect { HorizontalDivisions = { Value = 3 }, VerticalDivisions = { Value = 1 } }
+            );
         }
 
         effects.Children.Add(WideGrid(10));
@@ -1009,7 +1222,11 @@ public sealed class RepeatEffectTests
         picture.Width.Value = 1920;
         picture.Height.Value = 1080;
 
-        byte[][] rows = Render(picture, new RepeatEffect { Columns = { Value = count }, Rows = { Value = count } }, frame: new PixelSize(1920, 1080));
+        byte[][] rows = Render(
+            picture,
+            new RepeatEffect { Columns = { Value = count }, Rows = { Value = count } },
+            frame: new PixelSize(1920, 1080)
+        );
 
         int[] alphas = [.. Enumerable.Range(0, 1920).Select(x => (int)rows[270][x * 4 + 3])];
         Assert.Multiple(() =>
@@ -1058,7 +1275,13 @@ public sealed class RepeatEffectTests
     {
         Rect Grid(Point offset)
         {
-            using var resource = new RepeatEffect.Resource { Columns = 3, Rows = 2, Spacing = new Size(10, 5), Offset = offset };
+            using var resource = new RepeatEffect.Resource
+            {
+                Columns = 3,
+                Rows = 2,
+                Spacing = new Size(10, 5),
+                Offset = offset,
+            };
             using var context = new FilterEffectContext(s_bounds);
             context.ApplyTransactional(resource);
             return context.Bounds;
@@ -1074,7 +1297,12 @@ public sealed class RepeatEffectTests
     [Test]
     public void Counts_and_spacing_stay_in_range()
     {
-        var effect = new RepeatEffect { Columns = { Value = 0 }, Rows = { Value = 1000 }, Spacing = { Value = new Size(-10, -10) } };
+        var effect = new RepeatEffect
+        {
+            Columns = { Value = 0 },
+            Rows = { Value = 1000 },
+            Spacing = { Value = new Size(-10, -10) },
+        };
 
         Assert.Multiple(() =>
         {

@@ -34,8 +34,10 @@ public partial class EditViewModel
             {
                 _logger.LogWarning(
                     "Explicit save requested but view state save is suppressed this session ({SceneId}).",
-                    SceneId);
-                this.GetRequiredService<INotificationService>().ShowWarning(string.Empty, MessageStrings.ViewStateSaveSuppressed);
+                    SceneId
+                );
+                this.GetRequiredService<INotificationService>()
+                    .ShowWarning(string.Empty, MessageStrings.ViewStateSaveSuppressed);
             }
             return;
         }
@@ -46,14 +48,18 @@ public partial class EditViewModel
             ["selected-object"] = _editorSelection.SelectedObject.Value?.Id.Value,
             ["max-layer-count"] = _timelineOptionsProvider.Options.Value.MaxLayerCount,
             ["scale"] = _timelineOptionsProvider.Options.Value.Scale,
-            ["offset"] = new JsonObject { ["x"] = _timelineOptionsProvider.Options.Value.Offset.X, ["y"] = _timelineOptionsProvider.Options.Value.Offset.Y, },
+            ["offset"] = new JsonObject
+            {
+                ["x"] = _timelineOptionsProvider.Options.Value.Offset.X,
+                ["y"] = _timelineOptionsProvider.Options.Value.Offset.Y,
+            },
             ["bpm-grid"] = new JsonObject
             {
                 ["bpm"] = _timelineOptionsProvider.Options.Value.BpmGrid.Bpm,
                 ["subdivisions"] = _timelineOptionsProvider.Options.Value.BpmGrid.Subdivisions,
                 ["offset"] = _timelineOptionsProvider.Options.Value.BpmGrid.Offset.ToTimeSpan().ToString("c"),
                 ["is-enabled"] = _timelineOptionsProvider.Options.Value.BpmGrid.IsEnabled,
-            }
+            },
         };
         // The scene holds the grid now; the values above are a copy for older versions, never read back in. A grid moved
         // in from an older view state this session may not have reached the scene's file yet, so that view state stays
@@ -91,7 +97,8 @@ public partial class EditViewModel
             JsonObject jsonObject;
             using (var stream = new FileStream(viewStateFile, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                jsonObject = JsonNode.Parse(stream) as JsonObject
+                jsonObject =
+                    JsonNode.Parse(stream) as JsonObject
                     ?? throw new JsonException("The view state root is not a JSON object.");
             }
 
@@ -100,9 +107,11 @@ public partial class EditViewModel
             // Before scenes saved their beat grid, the view state held it: a scene whose file has no grid of its own takes
             // it from a view state an older version wrote, one without "in-scene", without an undo step. Later view states
             // keep a copy for older versions only.
-            if (!Scene.HasSavedBeatGrid
+            if (
+                !Scene.HasSavedBeatGrid
                 && jsonObject["bpm-grid"] is JsonObject oldGrid
-                && !oldGrid.ContainsKey("in-scene"))
+                && !oldGrid.ContainsKey("in-scene")
+            )
             {
                 _beatGridMigrated = true;
                 using (HistoryManager.SuppressRecording())
@@ -115,7 +124,7 @@ public partial class EditViewModel
 
             _timelineOptionsProvider.Options.Value = timelineOptions with
             {
-                BpmGrid = _timelineOptionsProvider.WithSceneBeatGrid(timelineOptions.BpmGrid)
+                BpmGrid = _timelineOptionsProvider.WithSceneBeatGrid(timelineOptions.BpmGrid),
             };
 
             DockHost.ReadFromJson(jsonObject);
@@ -124,8 +133,10 @@ public partial class EditViewModel
             // saved in front.
             KeepingFrontTabs(() => RestoreSelectedObject(jsonObject, viewStateFile));
 
-            if (jsonObject.TryGetPropertyValueAsJsonValue("current-time", out string? currentTimeStr)
-                && TimeSpan.TryParse(currentTimeStr, out TimeSpan currentTime))
+            if (
+                jsonObject.TryGetPropertyValueAsJsonValue("current-time", out string? currentTimeStr)
+                && TimeSpan.TryParse(currentTimeStr, out TimeSpan currentTime)
+            )
             {
                 // The view state is a file of the project, read on its frame grid.
                 _editorClock.Seek(MediaTimeJsonConverter.FromFileTicks(currentTime.Ticks, Player.GetFrameRate()));
@@ -135,9 +146,17 @@ public partial class EditViewModel
         {
             // A file that could not be read, by a lock for example, may still hold the layout, so this session
             // does not replace it. A file that vanished holds nothing.
-            _viewStateSaveSuppressed = !parsed
-                && ex is UnauthorizedAccessException or (IOException and not (FileNotFoundException or DirectoryNotFoundException));
-            _logger.LogError(ex, "Could not restore view state from {ViewStateFile}; opening default tabs ({SceneId}).", viewStateFile, SceneId);
+            _viewStateSaveSuppressed =
+                !parsed
+                && ex
+                    is UnauthorizedAccessException
+                        or (IOException and not (FileNotFoundException or DirectoryNotFoundException));
+            _logger.LogError(
+                ex,
+                "Could not restore view state from {ViewStateFile}; opening default tabs ({SceneId}).",
+                viewStateFile,
+                SceneId
+            );
             SafeOpenDefaultTabs();
         }
     }
@@ -157,7 +176,12 @@ public partial class EditViewModel
         {
             // Selection is non-critical state; let the rest of restore continue.
             // OOM / cancellation propagate and abort the restore.
-            _logger.LogWarning(ex, "Could not restore the selected object from {ViewStateFile}; selection cleared ({SceneId}).", viewStateFile, SceneId);
+            _logger.LogWarning(
+                ex,
+                "Could not restore the selected object from {ViewStateFile}; selection cleared ({SceneId}).",
+                viewStateFile,
+                SceneId
+            );
         }
     }
 
@@ -165,30 +189,38 @@ public partial class EditViewModel
     {
         var timelineOptions = new TimelineOptions();
 
-        if (jsonObject.TryGetPropertyValue("max-layer-count", out JsonNode? maxLayer)
+        if (
+            jsonObject.TryGetPropertyValue("max-layer-count", out JsonNode? maxLayer)
             && maxLayer is JsonValue maxLayerValue
-            && maxLayerValue.TryGetValue(out int maxLayerCount))
+            && maxLayerValue.TryGetValue(out int maxLayerCount)
+        )
         {
             timelineOptions = timelineOptions with { MaxLayerCount = maxLayerCount };
         }
 
-        if (jsonObject.TryGetPropertyValue("scale", out JsonNode? scaleNode)
+        if (
+            jsonObject.TryGetPropertyValue("scale", out JsonNode? scaleNode)
             && scaleNode is JsonValue scaleValue
-            && scaleValue.TryGetValue(out float scale))
+            && scaleValue.TryGetValue(out float scale)
+        )
         {
             timelineOptions = timelineOptions with { Scale = scale };
         }
 
-        if (jsonObject.TryGetPropertyValue("offset", out JsonNode? offsetNode)
+        if (
+            jsonObject.TryGetPropertyValue("offset", out JsonNode? offsetNode)
             && offsetNode is JsonObject offsetObj
             && offsetObj.TryGetPropertyValueAsJsonValue("x", out float x)
-            && offsetObj.TryGetPropertyValueAsJsonValue("y", out float y))
+            && offsetObj.TryGetPropertyValueAsJsonValue("y", out float y)
+        )
         {
             timelineOptions = timelineOptions with { Offset = new Vector2(x, y) };
         }
 
-        if (jsonObject.TryGetPropertyValue("bpm-grid", out JsonNode? bpmGridNode)
-            && bpmGridNode is JsonObject bpmGridObj)
+        if (
+            jsonObject.TryGetPropertyValue("bpm-grid", out JsonNode? bpmGridNode)
+            && bpmGridNode is JsonObject bpmGridObj
+        )
         {
             var bpmGrid = ReadBpmGrid(bpmGridObj, frameRate);
 
@@ -201,9 +233,11 @@ public partial class EditViewModel
     // Writes the grid the timeline options hold into the scene, when it differs, as one undo step.
     private void WriteBeatGrid(BpmGridOptions grid)
     {
-        if (Scene.Bpm.Value == grid.Bpm
+        if (
+            Scene.Bpm.Value == grid.Bpm
             && Scene.BeatSubdivisions.Value == grid.Subdivisions
-            && Scene.BeatOffset.Value == grid.Offset)
+            && Scene.BeatOffset.Value == grid.Offset
+        )
         {
             return;
         }
@@ -234,8 +268,10 @@ public partial class EditViewModel
         if (bpmGridObj.TryGetPropertyValueAsJsonValue("subdivisions", out int subdivisions))
             bpmGrid = bpmGrid with { Subdivisions = subdivisions };
 
-        if (bpmGridObj.TryGetPropertyValueAsJsonValue("offset", out string? bpmOffsetStr)
-            && TimeSpan.TryParseExact(bpmOffsetStr, "c", CultureInfo.InvariantCulture, out TimeSpan bpmOffset))
+        if (
+            bpmGridObj.TryGetPropertyValueAsJsonValue("offset", out string? bpmOffsetStr)
+            && TimeSpan.TryParseExact(bpmOffsetStr, "c", CultureInfo.InvariantCulture, out TimeSpan bpmOffset)
+        )
             bpmGrid = bpmGrid with { Offset = MediaTimeJsonConverter.FromFileTicks(bpmOffset.Ticks, frameRate) };
 
         if (bpmGridObj.TryGetPropertyValueAsJsonValue("is-enabled", out bool isEnabled))
@@ -256,7 +292,8 @@ public partial class EditViewModel
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogError(ex, "Failed to open default tabs ({SceneId}).", SceneId);
-            this.GetRequiredService<INotificationService>().ShowError(string.Empty, MessageStrings.DefaultTabsOpenFailed);
+            this.GetRequiredService<INotificationService>()
+                .ShowError(string.Empty, MessageStrings.DefaultTabsOpenFailed);
         }
     }
 }

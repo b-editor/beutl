@@ -15,7 +15,8 @@ internal sealed record AgentToolkitInstallationStatus(
     bool HasSkills,
     bool HasSubagents,
     bool HasMcp,
-    AgentToolkitInstallationState State)
+    AgentToolkitInstallationState State
+)
 {
     // This build ships something newer than what is installed. An Outdated installation without it only differs in the
     // optional skills, which a setting turned on or off since.
@@ -42,7 +43,8 @@ internal sealed record AgentToolkitInstallReport(
     IReadOnlyList<BackedUpFile> BackedUpFiles,
     IReadOnlyList<string> RemovedFiles,
     ManualMcpEdit? ManualMcpEdit,
-    IReadOnlyList<string> CliErrors);
+    IReadOnlyList<string> CliErrors
+);
 
 // The places of an installation, null where it has nothing.
 internal sealed record AgentToolkitDestinations(string? Skills, string? Subagents, string? Mcp)
@@ -53,7 +55,12 @@ internal sealed record AgentToolkitDestinations(string? Skills, string? Subagent
 
 // ManualRemoval is a configuration file to edit by hand, which Beutl does not rewrite.
 internal sealed record AgentToolkitUninstallReport(
-    int RemovedFileCount, IReadOnlyList<string> KeptFiles, bool RemovedMcp, string? ManualRemoval, IReadOnlyList<string> CliErrors);
+    int RemovedFileCount,
+    IReadOnlyList<string> KeptFiles,
+    bool RemovedMcp,
+    string? ManualRemoval,
+    IReadOnlyList<string> CliErrors
+);
 
 /// <summary>
 /// Installs the toolkit for agents, and keeps the record of where each installation is, whether it is what this build
@@ -93,34 +100,60 @@ internal sealed class AgentToolkitInstallationManager
     {
         var environment = new Dictionary<string, string>
         {
-            [BeutlEnvironment.HomeVariable] = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath())
+            [BeutlEnvironment.HomeVariable] = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath()),
         };
         if (optionalGroups.Count > 0)
-            environment[AgentToolkitOptionalGroups.EnvironmentVariable] = AgentToolkitOptionalGroups.Format(optionalGroups);
+            environment[AgentToolkitOptionalGroups.EnvironmentVariable] = AgentToolkitOptionalGroups.Format(
+                optionalGroups
+            );
         return environment;
     }
 
     // The command that registers the server with an agent whose registrations only its CLI changes.
     public static McpCliCommand? BuildRegistration(
-        AgentToolkitTarget target, AgentToolkitMcpServerCommand server, IReadOnlySet<string> optionalGroups)
-        => AgentMcpCliCommands.BuildStdio(
-            target.AgentId, target.Scope, AgentToolkitInstallOptions.DefaultServerName,
-            server.Command, server.Arguments, GetMcpServerEnvironment(optionalGroups));
+        AgentToolkitTarget target,
+        AgentToolkitMcpServerCommand server,
+        IReadOnlySet<string> optionalGroups
+    ) =>
+        AgentMcpCliCommands.BuildStdio(
+            target.AgentId,
+            target.Scope,
+            AgentToolkitInstallOptions.DefaultServerName,
+            server.Command,
+            server.Arguments,
+            GetMcpServerEnvironment(optionalGroups)
+        );
 
     // Where an install for the agent goes, in the global scope under UserProfile.
     public AgentToolkitTarget Resolve(
-        string agentId, AgentInstallScope scope, string projectRoot = "", AgentToolkitOverrides? overrides = null)
-        => AgentToolkitTarget.Resolve(agentId, scope, projectRoot, overrides ?? new AgentToolkitOverrides(), UserProfile);
+        string agentId,
+        AgentInstallScope scope,
+        string projectRoot = "",
+        AgentToolkitOverrides? overrides = null
+    ) => AgentToolkitTarget.Resolve(agentId, scope, projectRoot, overrides ?? new AgentToolkitOverrides(), UserProfile);
 
-    public AgentToolkitTarget GetTarget(AgentToolkitInstallation installation)
-        => Resolve(installation.AgentId, installation.Scope, installation.Root, new AgentToolkitOverrides(
-            installation.Skills?.Directory, installation.Subagents?.Directory,
-            installation.McpConfigFileName, installation.McpServersPropertyName));
+    public AgentToolkitTarget GetTarget(AgentToolkitInstallation installation) =>
+        Resolve(
+            installation.AgentId,
+            installation.Scope,
+            installation.Root,
+            new AgentToolkitOverrides(
+                installation.Skills?.Directory,
+                installation.Subagents?.Directory,
+                installation.McpConfigFileName,
+                installation.McpServersPropertyName
+            )
+        );
 
     // optionalGroups are the ones the settings turn on now.
-    public IReadOnlyList<AgentToolkitInstallationStatus> List(IReadOnlySet<string> optionalGroups)
-        => LoadManifest() is { } manifest
-            ? [.. manifest.Installations!.Select(installation => Describe(manifest, installation, optionalGroups)).OfType<AgentToolkitInstallationStatus>()]
+    public IReadOnlyList<AgentToolkitInstallationStatus> List(IReadOnlySet<string> optionalGroups) =>
+        LoadManifest() is { } manifest
+            ?
+            [
+                .. manifest
+                    .Installations!.Select(installation => Describe(manifest, installation, optionalGroups))
+                    .OfType<AgentToolkitInstallationStatus>(),
+            ]
             : [];
 
     // The manifest with every installation and registration in it, whichever version wrote it.
@@ -130,46 +163,81 @@ internal sealed class AgentToolkitInstallationManager
             return null;
 
         // Earlier versions recorded a file by the way it was written, which can lead through a link.
-        manifest = manifest with { Files = [.. manifest.Files.Select(file => file with { Path = ResolvePath(file.Path) })] };
+        manifest = manifest with
+        {
+            Files = [.. manifest.Files.Select(file => file with { Path = ResolvePath(file.Path) })],
+        };
 
         // Without the unrecorded registrations, an update would leave their old entries, which hold a token, where they are.
         if (manifest.McpTargets is null && AgentToolkitInstallManifestStore.IsMcpLayoutOutdated(manifest))
         {
             manifest = manifest with
             {
-                McpTargets = AgentToolkitInstallationFinder.FindUnrecordedMcp(manifest, UserProfile, ExpectsUnrecordedMcp),
+                McpTargets = AgentToolkitInstallationFinder.FindUnrecordedMcp(
+                    manifest,
+                    UserProfile,
+                    ExpectsUnrecordedMcp
+                ),
             };
         }
 
-        return manifest with { Installations = AgentToolkitInstallationFinder.Find(manifest, PreferredAgentId, UserProfile) };
+        return manifest with
+        {
+            Installations = AgentToolkitInstallationFinder.Find(manifest, PreferredAgentId, UserProfile),
+        };
     }
 
     // Null when nothing is left of it: its files were removed by hand.
     private AgentToolkitInstallationStatus? Describe(
-        AgentToolkitInstallManifest manifest, AgentToolkitInstallation installation, IReadOnlySet<string> optionalGroups)
+        AgentToolkitInstallManifest manifest,
+        AgentToolkitInstallation installation,
+        IReadOnlySet<string> optionalGroups
+    )
     {
         if (!Directory.Exists(installation.Root))
         {
             return new AgentToolkitInstallationStatus(
-                installation, installation.Skills is not null, installation.Subagents is not null,
-                installation.McpLocation is not null, AgentToolkitInstallationState.FolderMissing);
+                installation,
+                installation.Skills is not null,
+                installation.Subagents is not null,
+                installation.McpLocation is not null,
+                AgentToolkitInstallationState.FolderMissing
+            );
         }
 
-        InstalledFileRecord[] skills = GetFiles(manifest, installation, installation.Skills, AgentToolkitAssetKind.Skill);
-        InstalledFileRecord[] subagents = GetFiles(manifest, installation, installation.Subagents, AgentToolkitAssetKind.Subagent);
+        InstalledFileRecord[] skills = GetFiles(
+            manifest,
+            installation,
+            installation.Skills,
+            AgentToolkitAssetKind.Skill
+        );
+        InstalledFileRecord[] subagents = GetFiles(
+            manifest,
+            installation,
+            installation.Subagents,
+            AgentToolkitAssetKind.Subagent
+        );
         InstalledMcpTarget? mcp = FindMcpTarget(manifest, installation);
         if (skills.Length == 0 && subagents.Length == 0 && mcp is null)
             return null;
 
-        bool behind = mcp is { Layout: < AgentToolkitInstallManifest.CurrentMcpLayout }
-                      || (skills.Length > 0 && IsBehind(installation, installation.Skills!, AgentToolkitAssetKind.Skill, skills))
-                      || (subagents.Length > 0
-                          && IsBehind(installation, installation.Subagents!, AgentToolkitAssetKind.Subagent, subagents));
-        bool otherSkills = skills.Length > 0
-                           && !GetOptionalGroups(installation, installation.Skills!, skills).SetEquals(optionalGroups);
+        bool behind =
+            mcp is { Layout: < AgentToolkitInstallManifest.CurrentMcpLayout }
+            || (skills.Length > 0 && IsBehind(installation, installation.Skills!, AgentToolkitAssetKind.Skill, skills))
+            || (
+                subagents.Length > 0
+                && IsBehind(installation, installation.Subagents!, AgentToolkitAssetKind.Subagent, subagents)
+            );
+        bool otherSkills =
+            skills.Length > 0
+            && !GetOptionalGroups(installation, installation.Skills!, skills).SetEquals(optionalGroups);
         return new AgentToolkitInstallationStatus(
-            installation, skills.Length > 0, subagents.Length > 0, mcp is not null,
-            behind || otherSkills ? AgentToolkitInstallationState.Outdated : AgentToolkitInstallationState.UpToDate)
+            installation,
+            skills.Length > 0,
+            subagents.Length > 0,
+            mcp is not null,
+            behind || otherSkills ? AgentToolkitInstallationState.Outdated : AgentToolkitInstallationState.UpToDate
+        )
         {
             IsBehindBundle = behind,
         };
@@ -178,67 +246,96 @@ internal sealed class AgentToolkitInstallationManager
     // Compares what an installation took with the same part of what this build ships: a change to an optional group it
     // left out asks for no update.
     private bool IsBehind(
-        AgentToolkitInstallation installation, InstalledAssets installed, AgentToolkitAssetKind kind, InstalledFileRecord[] files)
+        AgentToolkitInstallation installation,
+        InstalledAssets installed,
+        AgentToolkitAssetKind kind,
+        InstalledFileRecord[] files
+    )
     {
         AgentToolkitAsset[] offered =
         [
-            .. Assets.Where(asset => asset.Kind == kind).Offered(GetOptionalGroups(installation, installed, files))
+            .. Assets.Where(asset => asset.Kind == kind).Offered(GetOptionalGroups(installation, installed, files)),
         ];
         if (installed.Hash is { } hash)
             return hash != AgentToolkitInstallManifestStore.ComputeAssetsHash(offered);
 
-        SubagentFileFormat format = AgentCatalog.Find(installation.AgentId)?.SubagentFormat ?? SubagentFileFormat.Markdown;
+        SubagentFileFormat format = AgentCatalog.Find(installation.AgentId)?.SubagentFormat
+            ?? SubagentFileFormat.Markdown;
         string directory = TryGetDirectory(installation.Root, installed.Directory) ?? "";
         Dictionary<string, string> current = offered
             .Select(asset => AgentToolkitInstaller.Render(asset, format))
             .ToDictionary(
                 file => Path.GetFullPath(Path.Combine(directory, file.RelativePath)),
                 file => AgentToolkitInstallManifestStore.ComputeContentHash(file.Content),
-                AgentToolkitInstallManifestStore.PathComparer);
-        return current.Any(expected => !files.Any(file =>
-                   AgentToolkitInstallManifestStore.PathComparer.Equals(file.Path, expected.Key)
-                   && string.Equals(file.Sha256, expected.Value, StringComparison.OrdinalIgnoreCase)))
-               // An update removes a file that is no longer shipped, unless it was edited.
-               || files.Any(file => !current.ContainsKey(file.Path) && AgentToolkitInstallManifestStore.IsUnedited(file) == true);
+                AgentToolkitInstallManifestStore.PathComparer
+            );
+        return current.Any(expected =>
+                !files.Any(file =>
+                    AgentToolkitInstallManifestStore.PathComparer.Equals(file.Path, expected.Key)
+                    && string.Equals(file.Sha256, expected.Value, StringComparison.OrdinalIgnoreCase)
+                )
+            )
+            // An update removes a file that is no longer shipped, unless it was edited.
+            || files.Any(file =>
+                !current.ContainsKey(file.Path) && AgentToolkitInstallManifestStore.IsUnedited(file) == true
+            );
     }
 
     private IReadOnlySet<string> GetOptionalGroups(
-        AgentToolkitInstallation installation, InstalledAssets installed, InstalledFileRecord[] files)
+        AgentToolkitInstallation installation,
+        InstalledAssets installed,
+        InstalledFileRecord[] files
+    )
     {
         if (installed.Hash is not null)
             return (installed.OptionalGroups ?? []).ToHashSet(StringComparer.Ordinal);
 
         string directory = TryGetDirectory(installation.Root, installed.Directory) ?? "";
-        HashSet<string> paths = files.Select(file => file.Path).ToHashSet(AgentToolkitInstallManifestStore.PathComparer);
+        HashSet<string> paths = files
+            .Select(file => file.Path)
+            .ToHashSet(AgentToolkitInstallManifestStore.PathComparer);
         return Assets
-            .Where(asset => asset.OptionalGroup is not null
-                            && paths.Contains(Path.GetFullPath(Path.Combine(directory, asset.RelativePath))))
+            .Where(asset =>
+                asset.OptionalGroup is not null
+                && paths.Contains(Path.GetFullPath(Path.Combine(directory, asset.RelativePath)))
+            )
             .Select(asset => asset.OptionalGroup!)
             .ToHashSet(StringComparer.Ordinal);
     }
 
     public Task<AgentToolkitInstallReport> UpdateAsync(
-        AgentToolkitInstallationStatus status, AgentToolkitMcpServerCommand? mcpServer, IReadOnlySet<string> optionalGroups)
-        => InstallAsync(CreateUpdate(status, status.Installation, mcpServer, optionalGroups));
+        AgentToolkitInstallationStatus status,
+        AgentToolkitMcpServerCommand? mcpServer,
+        IReadOnlySet<string> optionalGroups
+    ) => InstallAsync(CreateUpdate(status, status.Installation, mcpServer, optionalGroups));
 
-    public Task<AgentToolkitInstallReport> InstallAsync(AgentToolkitInstallRequest request)
-        => ChangeAsync(() => InstallCoreAsync(request));
+    public Task<AgentToolkitInstallReport> InstallAsync(AgentToolkitInstallRequest request) =>
+        ChangeAsync(() => InstallCoreAsync(request));
 
     // Goes on in root with an installation whose folder was moved there or renamed, and brings it up to date.
     public Task<AgentToolkitInstallReport> RelocateAsync(
-        AgentToolkitInstallationStatus status, string root, AgentToolkitMcpServerCommand? mcpServer,
-        IReadOnlySet<string> optionalGroups)
-        => ChangeAsync(() =>
+        AgentToolkitInstallationStatus status,
+        string root,
+        AgentToolkitMcpServerCommand? mcpServer,
+        IReadOnlySet<string> optionalGroups
+    ) =>
+        ChangeAsync(() =>
         {
             root = Path.GetFullPath(root);
             if (LoadManifest() is { } manifest)
                 AgentToolkitInstallManifestStore.Save(ManifestPath, Relocate(manifest, status.Installation.Root, root));
-            return InstallCoreAsync(CreateUpdate(status, status.Installation with { Root = root }, mcpServer, optionalGroups));
+            return InstallCoreAsync(
+                CreateUpdate(status, status.Installation with { Root = root }, mcpServer, optionalGroups)
+            );
         });
 
     private AgentToolkitInstallRequest CreateUpdate(
-        AgentToolkitInstallationStatus status, AgentToolkitInstallation installation,
-        AgentToolkitMcpServerCommand? mcpServer, IReadOnlySet<string> optionalGroups) => new(GetTarget(installation))
+        AgentToolkitInstallationStatus status,
+        AgentToolkitInstallation installation,
+        AgentToolkitMcpServerCommand? mcpServer,
+        IReadOnlySet<string> optionalGroups
+    ) =>
+        new(GetTarget(installation))
         {
             InstallSkills = status.HasSkills,
             InstallSubagents = status.HasSubagents,
@@ -262,34 +359,48 @@ internal sealed class AgentToolkitInstallationManager
 
     // Everything recorded in the folder moved with it, whichever agent it is for, so that the files are still told from
     // the ones the user edited. What was already recorded in the new folder comes first.
-    private static AgentToolkitInstallManifest Relocate(AgentToolkitInstallManifest manifest, string oldRoot, string newRoot)
+    private static AgentToolkitInstallManifest Relocate(
+        AgentToolkitInstallManifest manifest,
+        string oldRoot,
+        string newRoot
+    )
     {
         // The files and registrations are recorded by their canonical paths.
-        string from = ResolvePath(oldRoot), to = ResolvePath(newRoot);
+        string from = ResolvePath(oldRoot),
+            to = ResolvePath(newRoot);
         StringComparer paths = AgentToolkitInstallManifestStore.PathComparer;
         return manifest with
         {
             Files =
             [
-                .. manifest.Files.OrderBy(file => IsInside(file.Path, from))
-                    .Select(file => file with { Path = Move(file.Path) }).DistinctBy(file => file.Path, paths)
+                .. manifest
+                    .Files.OrderBy(file => IsInside(file.Path, from))
+                    .Select(file => file with { Path = Move(file.Path) })
+                    .DistinctBy(file => file.Path, paths),
             ],
             McpTargets =
             [
-                .. (manifest.McpTargets ?? []).OrderBy(target => IsInside(target.Location, from))
-                    .Select(target => target with { Location = Move(target.Location) }).DistinctBy(target => target.Location, paths)
+                .. (manifest.McpTargets ?? [])
+                    .OrderBy(target => IsInside(target.Location, from))
+                    .Select(target => target with { Location = Move(target.Location) })
+                    .DistinctBy(target => target.Location, paths),
             ],
             Installations =
             [
-                .. manifest.Installations!.OrderBy(IsMoved)
-                    .Select(installation => IsMoved(installation)
-                        ? installation with
-                        {
-                            Root = newRoot,
-                            McpLocation = installation.McpLocation is { } location ? Move(location) : null,
-                        }
-                        : installation)
-                    .DistinctBy(installation => (installation.AgentId, installation.Scope, ResolvePath(installation.Root)))
+                .. manifest
+                    .Installations!.OrderBy(IsMoved)
+                    .Select(installation =>
+                        IsMoved(installation)
+                            ? installation with
+                            {
+                                Root = newRoot,
+                                McpLocation = installation.McpLocation is { } location ? Move(location) : null,
+                            }
+                            : installation
+                    )
+                    .DistinctBy(installation =>
+                        (installation.AgentId, installation.Scope, ResolvePath(installation.Root))
+                    ),
             ],
         };
 
@@ -303,81 +414,110 @@ internal sealed class AgentToolkitInstallationManager
         {
             return FilePathComparison.ResolveCanonicalPath(path);
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex)
+            when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             return path;
         }
     }
 
     // By the canonical paths alone, for a folder that need not be there.
-    private static bool IsInside(string path, string folder)
-        => path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar,
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    private static bool IsInside(string path, string folder) =>
+        path.StartsWith(
+            Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar,
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal
+        );
 
     // Tells what was removed by hand, and is no longer recorded, from what is on a drive that is not connected.
     private static Func<string, bool> CreateRemovedCheck(AgentToolkitInstallManifest manifest)
     {
         string[] missingRoots =
-            [.. manifest.Installations!.Where(installation => !Directory.Exists(installation.Root)).Select(installation => ResolvePath(installation.Root))];
-        return path => AgentToolkitInstallManifestStore.IsMissing(path) && !missingRoots.Any(root => IsInside(path, root));
+        [
+            .. manifest
+                .Installations!.Where(installation => !Directory.Exists(installation.Root))
+                .Select(installation => ResolvePath(installation.Root)),
+        ];
+        return path =>
+            AgentToolkitInstallManifestStore.IsMissing(path) && !missingRoots.Any(root => IsInside(path, root));
     }
 
     private async Task<AgentToolkitInstallReport> InstallCoreAsync(AgentToolkitInstallRequest request)
     {
         AgentToolkitTarget target = request.Target;
-        AgentToolkitMcpServerCommand? server = string.IsNullOrWhiteSpace(request.McpServer?.Command) ? null : request.McpServer;
+        AgentToolkitMcpServerCommand? server = string.IsNullOrWhiteSpace(request.McpServer?.Command)
+            ? null
+            : request.McpServer;
         bool installSubagents = request.InstallSubagents && target.SubagentsDirectory is not null;
         AgentToolkitInstallManifest? previous = LoadManifest();
-        AgentToolkitInstallResult result = await AgentToolkitInstaller.InstallAsync(
-            new AgentToolkitInstallOptions
-            {
-                AgentRoot = target.Root,
-                SkillsDirectory = target.SkillsDirectory,
-                SubagentsDirectory = target.SubagentsDirectory ?? "agents",
-                SubagentFormat = target.SubagentFormat,
-                InstallSkills = request.InstallSkills,
-                InstallSubagents = installSubagents,
-                InstallMcp = request.InstallMcp && target.McpConfigFileName is not null && server is not null,
-                McpConfigFileName = target.McpConfigFileName ?? ".mcp.json",
-                McpConfigRoot = target.McpConfigRoot,
-                McpConfigFormat = target.McpConfigFormat,
-                McpServersPropertyName = target.McpServersPropertyName,
-                McpTypeValue = target.McpTypeValue,
-                McpCommand = server?.Command,
-                McpArguments = server?.Arguments ?? [],
-                McpEnvironment = GetMcpServerEnvironment(request.OptionalGroups),
-                // The recorded hashes tell an untouched earlier install from a file the user edited.
-                PreviousFiles = previous?.Files ?? [],
-                OptionalGroups = request.OptionalGroups,
-            },
-            Assets).ConfigureAwait(false);
+        AgentToolkitInstallResult result = await AgentToolkitInstaller
+            .InstallAsync(
+                new AgentToolkitInstallOptions
+                {
+                    AgentRoot = target.Root,
+                    SkillsDirectory = target.SkillsDirectory,
+                    SubagentsDirectory = target.SubagentsDirectory ?? "agents",
+                    SubagentFormat = target.SubagentFormat,
+                    InstallSkills = request.InstallSkills,
+                    InstallSubagents = installSubagents,
+                    InstallMcp = request.InstallMcp && target.McpConfigFileName is not null && server is not null,
+                    McpConfigFileName = target.McpConfigFileName ?? ".mcp.json",
+                    McpConfigRoot = target.McpConfigRoot,
+                    McpConfigFormat = target.McpConfigFormat,
+                    McpServersPropertyName = target.McpServersPropertyName,
+                    McpTypeValue = target.McpTypeValue,
+                    McpCommand = server?.Command,
+                    McpArguments = server?.Arguments ?? [],
+                    McpEnvironment = GetMcpServerEnvironment(request.OptionalGroups),
+                    // The recorded hashes tell an untouched earlier install from a file the user edited.
+                    PreviousFiles = previous?.Files ?? [],
+                    OptionalGroups = request.OptionalGroups,
+                },
+                Assets
+            )
+            .ConfigureAwait(false);
 
         var cliErrors = new List<string>();
-        InstalledMcpTarget? mcp = result.McpConfigPath is { } configPath
-            ? new InstalledMcpTarget(configPath, IsConfigFile: true, AgentToolkitInstallManifest.CurrentMcpLayout)
-            {
-                ServersPropertyName = target.McpServersPropertyName,
-                ConfigFormat = target.McpConfigFormat,
-            }
-            : request.InstallMcp && target.UseCliForMcp && server is not null
-              && await RegisterThroughCliAsync(target, server, request.OptionalGroups, cliErrors).ConfigureAwait(false)
-                ? new InstalledMcpTarget(target.CliLocation, IsConfigFile: false, AgentToolkitInstallManifest.CurrentMcpLayout)
-                : null;
+        InstalledMcpTarget? mcp =
+            result.McpConfigPath is { } configPath
+                ? new InstalledMcpTarget(configPath, IsConfigFile: true, AgentToolkitInstallManifest.CurrentMcpLayout)
+                {
+                    ServersPropertyName = target.McpServersPropertyName,
+                    ConfigFormat = target.McpConfigFormat,
+                }
+            : request.InstallMcp
+            && target.UseCliForMcp
+            && server is not null
+            && await RegisterThroughCliAsync(target, server, request.OptionalGroups, cliErrors).ConfigureAwait(false)
+                ? new InstalledMcpTarget(
+                    target.CliLocation,
+                    IsConfigFile: false,
+                    AgentToolkitInstallManifest.CurrentMcpLayout
+                )
+            : null;
 
         IReadOnlyList<string> removed = Record(request, installSubagents, result, mcp);
         return new AgentToolkitInstallReport(
-            result.InstalledFiles, result.BackedUpFiles, removed, result.ManualMcpEdit, cliErrors);
+            result.InstalledFiles,
+            result.BackedUpFiles,
+            removed,
+            result.ManualMcpEdit,
+            cliErrors
+        );
     }
 
     // Records the install, and removes the files of an earlier one that this build no longer ships, but only among the
     // components installed this time. The records of everything else are carried over.
     private IReadOnlyList<string> Record(
-        AgentToolkitInstallRequest request, bool installedSubagents, AgentToolkitInstallResult result, InstalledMcpTarget? installedMcp)
+        AgentToolkitInstallRequest request,
+        bool installedSubagents,
+        AgentToolkitInstallResult result,
+        InstalledMcpTarget? installedMcp
+    )
     {
         AgentToolkitTarget target = request.Target;
         AgentToolkitInstallManifest? previous = LoadManifest();
-        HashSet<string> currentPaths = result.AssetFileRecords
-            .Select(file => file.Path)
+        HashSet<string> currentPaths = result
+            .AssetFileRecords.Select(file => file.Path)
             .ToHashSet(AgentToolkitInstallManifestStore.PathComparer);
 
         IReadOnlyList<string> removed = [];
@@ -392,46 +532,66 @@ internal sealed class AgentToolkitInstallationManager
             InstalledFileRecord[] inScope =
             [
                 .. previous.Files.Where(file =>
-                    MatchFile(file, file.EffectiveKind == AgentToolkitAssetKind.Skill ? skills : subagents) == FileMatch.Inside)
+                    MatchFile(file, file.EffectiveKind == AgentToolkitAssetKind.Skill ? skills : subagents)
+                    == FileMatch.Inside
+                ),
             ];
             removed = AgentToolkitInstallManifestStore.RemoveStaleFiles(inScope, currentPaths);
 
             HashSet<string> gone = removed.ToHashSet(AgentToolkitInstallManifestStore.PathComparer);
-            carriedOver.AddRange(previous.Files.Where(file =>
-                !currentPaths.Contains(file.Path) && !gone.Contains(file.Path) && !isRemoved(file.Path)));
-            otherMcp = [.. (previous.McpTargets ?? []).Where(mcp =>
-                !AgentToolkitInstallManifestStore.PathComparer.Equals(mcp.Location, installedMcp?.Location)
-                && (!mcp.IsConfigFile || !isRemoved(mcp.Location)))];
+            carriedOver.AddRange(
+                previous.Files.Where(file =>
+                    !currentPaths.Contains(file.Path) && !gone.Contains(file.Path) && !isRemoved(file.Path)
+                )
+            );
+            otherMcp =
+            [
+                .. (previous.McpTargets ?? []).Where(mcp =>
+                    !AgentToolkitInstallManifestStore.PathComparer.Equals(mcp.Location, installedMcp?.Location)
+                    && (!mcp.IsConfigFile || !isRemoved(mcp.Location))
+                ),
+            ];
         }
 
         // Advance the MCP layout only when this install replaced the entry or there is nothing to migrate,
         // and no other target is left behind; otherwise keep the old layout, which asks for the update.
         InstalledMcpTarget[] mcpTargets = installedMcp is null ? otherMcp : [installedMcp, .. otherMcp];
-        bool mcpSettled = installedMcp is not null || !request.InstallMcp
-                          || (!target.HasRelativeCodexHome && !target.CanRegisterMcp);
-        int mcpLayout = mcpSettled && mcpTargets.All(mcp => mcp.Layout >= AgentToolkitInstallManifest.CurrentMcpLayout)
-            ? AgentToolkitInstallManifest.CurrentMcpLayout
-            : previous?.McpLayout ?? 0;
+        bool mcpSettled =
+            installedMcp is not null || !request.InstallMcp || (!target.HasRelativeCodexHome && !target.CanRegisterMcp);
+        int mcpLayout =
+            mcpSettled && mcpTargets.All(mcp => mcp.Layout >= AgentToolkitInstallManifest.CurrentMcpLayout)
+                ? AgentToolkitInstallManifest.CurrentMcpLayout
+                : previous?.McpLayout ?? 0;
         string[] optionalGroups = [.. request.OptionalGroups.Order(StringComparer.Ordinal)];
-        AgentToolkitInstallManifestStore.Save(ManifestPath, new AgentToolkitInstallManifest(
-            AgentToolkitInstallManifestStore.ComputeAssetsHash(Assets.Offered(request.OptionalGroups)),
-            [.. result.AssetFileRecords, .. carriedOver],
-            mcpLayout,
-            mcpTargets,
-            optionalGroups,
-            RecordInstallation(previous, request, installedSubagents, installedMcp, optionalGroups)));
+        AgentToolkitInstallManifestStore.Save(
+            ManifestPath,
+            new AgentToolkitInstallManifest(
+                AgentToolkitInstallManifestStore.ComputeAssetsHash(Assets.Offered(request.OptionalGroups)),
+                [.. result.AssetFileRecords, .. carriedOver],
+                mcpLayout,
+                mcpTargets,
+                optionalGroups,
+                RecordInstallation(previous, request, installedSubagents, installedMcp, optionalGroups)
+            )
+        );
         return removed;
     }
 
     // The others are recorded with it, also those that were only told from their files until now.
     private AgentToolkitInstallation[] RecordInstallation(
-        AgentToolkitInstallManifest? previous, AgentToolkitInstallRequest request, bool installedSubagents,
-        InstalledMcpTarget? installedMcp, string[] optionalGroups)
+        AgentToolkitInstallManifest? previous,
+        AgentToolkitInstallRequest request,
+        bool installedSubagents,
+        InstalledMcpTarget? installedMcp,
+        string[] optionalGroups
+    )
     {
         AgentToolkitTarget target = request.Target;
         IReadOnlyList<AgentToolkitInstallation> known = previous?.Installations ?? [];
         var installation = new AgentToolkitInstallation(target.AgentId, target.Scope, target.Root);
-        AgentToolkitInstallation? earlier = known.FirstOrDefault(other => AgentToolkitInstallationFinder.IsSame(other, installation));
+        AgentToolkitInstallation? earlier = known.FirstOrDefault(other =>
+            AgentToolkitInstallationFinder.IsSame(other, installation)
+        );
         installation = (earlier ?? installation) with
         {
             Skills = request.InstallSkills
@@ -449,15 +609,20 @@ internal sealed class AgentToolkitInstallationManager
             {
                 McpLocation = installedMcp.Location,
                 McpConfigFileName = target.McpConfigFileName == own.McpConfigFileName ? null : target.McpConfigFileName,
-                McpServersPropertyName = target.McpServersPropertyName == own.McpServersPropertyName ? null : target.McpServersPropertyName,
+                McpServersPropertyName =
+                    target.McpServersPropertyName == own.McpServersPropertyName ? null : target.McpServersPropertyName,
             };
         }
 
         AgentToolkitInstallation[] others = [.. known.Where(other => other != earlier)];
-        return installation is { Skills: null, Subagents: null, McpLocation: null } ? others : [.. others, installation];
+        return installation is { Skills: null, Subagents: null, McpLocation: null }
+            ? others
+            : [.. others, installation];
 
-        string Hash(AgentToolkitAssetKind kind) => AgentToolkitInstallManifestStore.ComputeAssetsHash(
-            Assets.Where(asset => asset.Kind == kind).Offered(request.OptionalGroups));
+        string Hash(AgentToolkitAssetKind kind) =>
+            AgentToolkitInstallManifestStore.ComputeAssetsHash(
+                Assets.Where(asset => asset.Kind == kind).Offered(request.OptionalGroups)
+            );
     }
 
     // Asks confirm which of the places to remove, and removes them. Null when there was nothing or confirm said no.
@@ -465,129 +630,208 @@ internal sealed class AgentToolkitInstallationManager
     public async Task<AgentToolkitUninstallReport?> UninstallAsync(
         AgentToolkitInstallation installation,
         Func<AgentToolkitDestinations, Task<AgentToolkitDestinations?>> confirm,
-        string? fallbackProperty = null)
+        string? fallbackProperty = null
+    )
     {
         // Back on the caller's thread to ask.
         (AgentToolkitInstallManifest? manifest, AgentToolkitDestinations? destinations) = await Task.Run(() =>
             LoadManifest() is { } loaded
                 ? (loaded, GetDestinations(loaded, installation))
-                : default((AgentToolkitInstallManifest?, AgentToolkitDestinations?)));
-        if (manifest is null
+                : default((AgentToolkitInstallManifest?, AgentToolkitDestinations?))
+        );
+        if (
+            manifest is null
             || destinations is null or { Skills: null, Subagents: null, Mcp: null, Shared.Count: 0 }
-            || await confirm(destinations) is not { } selected)
+            || await confirm(destinations) is not { } selected
+        )
         {
             return null;
         }
 
         // The place of what others share is given up, whatever was selected of the rest.
-        return await ChangeAsync(() => UninstallCoreAsync(
-            manifest, installation, selected with { Shared = destinations.Shared }, fallbackProperty)).ConfigureAwait(false);
+        return await ChangeAsync(() =>
+                UninstallCoreAsync(
+                    manifest,
+                    installation,
+                    selected with
+                    {
+                        Shared = destinations.Shared,
+                    },
+                    fallbackProperty
+                )
+            )
+            .ConfigureAwait(false);
     }
 
     private async Task<AgentToolkitUninstallReport> UninstallCoreAsync(
-        AgentToolkitInstallManifest manifest, AgentToolkitInstallation installation,
-        AgentToolkitDestinations selected, string? fallbackProperty)
+        AgentToolkitInstallManifest manifest,
+        AgentToolkitInstallation installation,
+        AgentToolkitDestinations selected,
+        string? fallbackProperty
+    )
     {
         InstalledMcpTarget? mcp = selected.Mcp is null ? null : FindMcpTarget(manifest, installation);
         var cliErrors = new List<string>();
         string? manualRemoval = null;
         if (mcp is { IsConfigFile: false })
         {
-            cliErrors.AddRange(await RemoveCliEntriesAsync(installation.AgentId, installation.Scope).ConfigureAwait(false));
+            cliErrors.AddRange(
+                await RemoveCliEntriesAsync(installation.AgentId, installation.Scope).ConfigureAwait(false)
+            );
         }
         else if (mcp is not null)
         {
             AgentToolkitTarget target = GetTarget(installation);
-            bool isRemoved = await AgentToolkitInstaller.RemoveMcpAsync(
-                mcp, target.McpConfigFormat,
-                string.IsNullOrWhiteSpace(fallbackProperty) ? target.McpServersPropertyName : fallbackProperty)
+            bool isRemoved = await AgentToolkitInstaller
+                .RemoveMcpAsync(
+                    mcp,
+                    target.McpConfigFormat,
+                    string.IsNullOrWhiteSpace(fallbackProperty) ? target.McpServersPropertyName : fallbackProperty
+                )
                 .ConfigureAwait(false);
             manualRemoval = isRemoved ? null : mcp.Location;
         }
 
         InstalledMcpTarget? removedMcp = cliErrors.Count == 0 && manualRemoval is null ? mcp : null;
-        (IReadOnlyList<string> removed, InstalledFileRecord[] kept) = RemoveFiles(manifest, installation, selected, removedMcp);
+        (IReadOnlyList<string> removed, InstalledFileRecord[] kept) = RemoveFiles(
+            manifest,
+            installation,
+            selected,
+            removedMcp
+        );
         return new AgentToolkitUninstallReport(
-            removed.Count, [.. kept.Select(file => file.Path)], removedMcp is not null, manualRemoval, cliErrors);
+            removed.Count,
+            [.. kept.Select(file => file.Path)],
+            removedMcp is not null,
+            manualRemoval,
+            cliErrors
+        );
     }
 
     // Forgets an installation whose folder is gone, with what the manifest has of it. What others share stays recorded.
-    public Task ForgetAsync(AgentToolkitInstallation installation) => ChangeAsync(() =>
-    {
-        if (LoadManifest() is { } manifest)
+    public Task ForgetAsync(AgentToolkitInstallation installation) =>
+        ChangeAsync(() =>
         {
-            AgentToolkitInstallation[] others =
-                [.. manifest.Installations!.Where(other => !AgentToolkitInstallationFinder.IsSame(other, installation))];
-            string[] forgotten = GetFolders(installation), kept = [.. others.SelectMany(GetFolders)];
-            SaveOrDelete(manifest with
+            if (LoadManifest() is { } manifest)
             {
-                Files =
+                AgentToolkitInstallation[] others =
                 [
-                    .. manifest.Files.Where(file => !forgotten.Any(folder => IsInside(file.Path, folder))
-                                                    || kept.Any(folder => IsInside(file.Path, folder)))
-                ],
-                McpTargets =
+                    .. manifest.Installations!.Where(other =>
+                        !AgentToolkitInstallationFinder.IsSame(other, installation)
+                    ),
+                ];
+                string[] forgotten = GetFolders(installation),
+                    kept = [.. others.SelectMany(GetFolders)];
+                SaveOrDelete(
+                    manifest with
+                    {
+                        Files =
+                        [
+                            .. manifest.Files.Where(file =>
+                                !forgotten.Any(folder => IsInside(file.Path, folder))
+                                || kept.Any(folder => IsInside(file.Path, folder))
+                            ),
+                        ],
+                        McpTargets =
+                        [
+                            .. (manifest.McpTargets ?? []).Where(target =>
+                                !IsAt(target, installation) || others.Any(other => IsAt(target, other))
+                            ),
+                        ],
+                        Installations = others,
+                    }
+                );
+            }
+
+            return Task.FromResult(true);
+
+            static string[] GetFolders(AgentToolkitInstallation installation) =>
                 [
-                    .. (manifest.McpTargets ?? []).Where(target =>
-                        !IsAt(target, installation) || others.Any(other => IsAt(target, other)))
-                ],
-                Installations = others,
-            });
-        }
+                    .. new[] { installation.Skills, installation.Subagents }
+                        .OfType<InstalledAssets>()
+                        .Select(assets => ResolvePath(Path.Combine(installation.Root, assets.Directory))),
+                ];
+            static bool IsAt(InstalledMcpTarget target, AgentToolkitInstallation installation) =>
+                AgentToolkitInstallManifestStore.PathComparer.Equals(target.Location, installation.McpLocation);
+        });
 
-        return Task.FromResult(true);
-
-        static string[] GetFolders(AgentToolkitInstallation installation) =>
-        [
-            .. new[] { installation.Skills, installation.Subagents }.OfType<InstalledAssets>()
-                .Select(assets => ResolvePath(Path.Combine(installation.Root, assets.Directory)))
-        ];
-        static bool IsAt(InstalledMcpTarget target, AgentToolkitInstallation installation)
-            => AgentToolkitInstallManifestStore.PathComparer.Equals(target.Location, installation.McpLocation);
-    });
-
-    private static AgentToolkitDestinations GetDestinations(AgentToolkitInstallManifest manifest, AgentToolkitInstallation installation)
+    private static AgentToolkitDestinations GetDestinations(
+        AgentToolkitInstallManifest manifest,
+        AgentToolkitInstallation installation
+    )
     {
         AgentToolkitInstallation[] others =
-            [.. manifest.Installations!.Where(other => !AgentToolkitInstallationFinder.IsSame(other, installation))];
+        [
+            .. manifest.Installations!.Where(other => !AgentToolkitInstallationFinder.IsSame(other, installation)),
+        ];
         string? skills = GetPlace(manifest, installation, installation.Skills, AgentToolkitAssetKind.Skill);
         string? subagents = GetPlace(manifest, installation, installation.Subagents, AgentToolkitAssetKind.Subagent);
         string? mcp = FindMcpTarget(manifest, installation)?.Location;
-        bool sharesSkills = skills is not null && others.Any(other =>
-            IsPlace(skills, GetPlace(manifest, other, other.Skills, AgentToolkitAssetKind.Skill)));
-        bool sharesSubagents = subagents is not null && others.Any(other =>
-            IsPlace(subagents, GetPlace(manifest, other, other.Subagents, AgentToolkitAssetKind.Subagent)));
+        bool sharesSkills =
+            skills is not null
+            && others.Any(other =>
+                IsPlace(skills, GetPlace(manifest, other, other.Skills, AgentToolkitAssetKind.Skill))
+            );
+        bool sharesSubagents =
+            subagents is not null
+            && others.Any(other =>
+                IsPlace(subagents, GetPlace(manifest, other, other.Subagents, AgentToolkitAssetKind.Subagent))
+            );
         bool sharesMcp = mcp is not null && others.Any(other => IsPlace(mcp, other.McpLocation));
         return new AgentToolkitDestinations(
-            sharesSkills ? null : skills, sharesSubagents ? null : subagents, sharesMcp ? null : mcp)
+            sharesSkills ? null : skills,
+            sharesSubagents ? null : subagents,
+            sharesMcp ? null : mcp
+        )
         {
             Shared =
             [
-                .. new[] { sharesSkills ? skills : null, sharesSubagents ? subagents : null, sharesMcp ? mcp : null }
-                    .OfType<string>()
+                .. new[]
+                {
+                    sharesSkills ? skills : null,
+                    sharesSubagents ? subagents : null,
+                    sharesMcp ? mcp : null,
+                }.OfType<string>(),
             ],
         };
 
-        static bool IsPlace(string place, string? other)
-            => other is not null && AgentToolkitInstallationFinder.IsSamePath(place, other);
+        static bool IsPlace(string place, string? other) =>
+            other is not null && AgentToolkitInstallationFinder.IsSamePath(place, other);
     }
 
     private static string? GetPlace(
-        AgentToolkitInstallManifest manifest, AgentToolkitInstallation installation, InstalledAssets? installed, AgentToolkitAssetKind kind)
-        => GetFiles(manifest, installation, installed, kind).Length > 0
+        AgentToolkitInstallManifest manifest,
+        AgentToolkitInstallation installation,
+        InstalledAssets? installed,
+        AgentToolkitAssetKind kind
+    ) =>
+        GetFiles(manifest, installation, installed, kind).Length > 0
             ? TryGetDirectory(installation.Root, installed!.Directory)
             : null;
 
     private static InstalledFileRecord[] GetFiles(
-        AgentToolkitInstallManifest manifest, AgentToolkitInstallation installation, InstalledAssets? installed, AgentToolkitAssetKind kind)
-        => installed is not null && TryGetDirectory(installation.Root, installed.Directory) is { } directory
-            ? [.. manifest.Files.Where(file => file.EffectiveKind == kind && MatchFile(file, directory) != FileMatch.Outside)]
+        AgentToolkitInstallManifest manifest,
+        AgentToolkitInstallation installation,
+        InstalledAssets? installed,
+        AgentToolkitAssetKind kind
+    ) =>
+        installed is not null && TryGetDirectory(installation.Root, installed.Directory) is { } directory
+            ?
+            [
+                .. manifest.Files.Where(file =>
+                    file.EffectiveKind == kind && MatchFile(file, directory) != FileMatch.Outside
+                ),
+            ]
             : [];
 
-    private static InstalledMcpTarget? FindMcpTarget(AgentToolkitInstallManifest manifest, AgentToolkitInstallation installation)
-        => manifest.McpTargets?.FirstOrDefault(target =>
+    private static InstalledMcpTarget? FindMcpTarget(
+        AgentToolkitInstallManifest manifest,
+        AgentToolkitInstallation installation
+    ) =>
+        manifest.McpTargets?.FirstOrDefault(target =>
             AgentToolkitInstallManifestStore.PathComparer.Equals(target.Location, installation.McpLocation)
-            && (!target.IsConfigFile || !AgentToolkitInstallManifestStore.IsMissing(target.Location)));
+            && (!target.IsConfigFile || !AgentToolkitInstallManifestStore.IsMissing(target.Location))
+        );
 
     // An unused override may be invalid even though the other components installed successfully.
     private static string? TryGetDirectory(string root, string directory)
@@ -596,15 +840,19 @@ internal sealed class AgentToolkitInstallationManager
         {
             return AgentToolkitInstaller.GetSafeTargetPath(root, directory);
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex)
+            when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             return null;
         }
     }
 
     private (IReadOnlyList<string> Removed, InstalledFileRecord[] Kept) RemoveFiles(
-        AgentToolkitInstallManifest offered, AgentToolkitInstallation installation,
-        AgentToolkitDestinations selected, InstalledMcpTarget? removedMcp)
+        AgentToolkitInstallManifest offered,
+        AgentToolkitInstallation installation,
+        AgentToolkitDestinations selected,
+        InstalledMcpTarget? removedMcp
+    )
     {
         // Only act on records offered for confirmation. Preserve installs made while the
         // dialog was open or the CLI was running, including their update metadata.
@@ -629,19 +877,29 @@ internal sealed class AgentToolkitInstallationManager
 
         // Edited copies now belong to the user. Keep failed deletions registered for retry.
         var edited = new HashSet<InstalledFileRecord>();
-        IReadOnlyList<string> removed = AgentToolkitInstallManifestStore.RemoveStaleFiles(files, new HashSet<string>(), edited);
+        IReadOnlyList<string> removed = AgentToolkitInstallManifestStore.RemoveStaleFiles(
+            files,
+            new HashSet<string>(),
+            edited
+        );
         kept.AddRange(files.Where(file => !AgentToolkitInstallManifestStore.IsMissing(file.Path)));
         HashSet<string> deleted = removed.ToHashSet(AgentToolkitInstallManifestStore.PathComparer);
         Func<string, bool> isRemoved = CreateRemovedCheck(current);
         InstalledFileRecord[] remainingFiles =
-            [.. current.Files.Where(file => !deleted.Contains(file.Path) && !edited.Contains(file) && !isRemoved(file.Path))];
+        [
+            .. current.Files.Where(file =>
+                !deleted.Contains(file.Path) && !edited.Contains(file) && !isRemoved(file.Path)
+            ),
+        ];
         InstalledMcpTarget[] remainingMcp = [.. (current.McpTargets ?? []).Where(target => target != removedMcp)];
         AgentToolkitInstallManifest updated = current with
         {
             Files = remainingFiles,
             McpTargets = remainingMcp,
-            McpLayout = remainingMcp.Length > 0
-                ? remainingMcp.Min(target => target.Layout) : AgentToolkitInstallManifest.CurrentMcpLayout,
+            McpLayout =
+                remainingMcp.Length > 0
+                    ? remainingMcp.Min(target => target.Layout)
+                    : AgentToolkitInstallManifest.CurrentMcpLayout,
         };
         SaveOrDelete(updated with { Installations = RecordRemoval(current, updated, installation, selected) });
         return (removed, [.. kept]);
@@ -650,26 +908,43 @@ internal sealed class AgentToolkitInstallationManager
     // What was not selected stays with the installation, and so does what could not be removed. A place that others share
     // stays on the disk, but this installation gives it up.
     private static AgentToolkitInstallation[] RecordRemoval(
-        AgentToolkitInstallManifest current, AgentToolkitInstallManifest updated,
-        AgentToolkitInstallation installation, AgentToolkitDestinations selected)
+        AgentToolkitInstallManifest current,
+        AgentToolkitInstallManifest updated,
+        AgentToolkitInstallation installation,
+        AgentToolkitDestinations selected
+    )
     {
         return
         [
-            .. current.Installations!
-                .Select(other => AgentToolkitInstallationFinder.IsSame(other, installation) ? Reduce(other) : other)
-                .Where(other => other is not { Skills: null, Subagents: null, McpLocation: null })
+            .. current
+                .Installations!.Select(other =>
+                    AgentToolkitInstallationFinder.IsSame(other, installation) ? Reduce(other) : other
+                )
+                .Where(other => other is not { Skills: null, Subagents: null, McpLocation: null }),
         ];
 
-        AgentToolkitInstallation Reduce(AgentToolkitInstallation reduced) => reduced with
-        {
-            Skills = IsGone(GetPlace(updated, reduced, reduced.Skills, AgentToolkitAssetKind.Skill), selected.Skills)
-                ? null : reduced.Skills,
-            Subagents = IsGone(GetPlace(updated, reduced, reduced.Subagents, AgentToolkitAssetKind.Subagent), selected.Subagents)
-                ? null : reduced.Subagents,
-            McpLocation = IsGone(FindMcpTarget(updated, reduced)?.Location, selected.Mcp) ? null : reduced.McpLocation,
-        };
+        AgentToolkitInstallation Reduce(AgentToolkitInstallation reduced) =>
+            reduced with
+            {
+                Skills = IsGone(
+                    GetPlace(updated, reduced, reduced.Skills, AgentToolkitAssetKind.Skill),
+                    selected.Skills
+                )
+                    ? null
+                    : reduced.Skills,
+                Subagents = IsGone(
+                    GetPlace(updated, reduced, reduced.Subagents, AgentToolkitAssetKind.Subagent),
+                    selected.Subagents
+                )
+                    ? null
+                    : reduced.Subagents,
+                McpLocation = IsGone(FindMcpTarget(updated, reduced)?.Location, selected.Mcp)
+                    ? null
+                    : reduced.McpLocation,
+            };
 
-        bool IsGone(string? place, string? removed) => place is null || (removed is null && selected.Shared.Contains(place));
+        bool IsGone(string? place, string? removed) =>
+            place is null || (removed is null && selected.Shared.Contains(place));
     }
 
     private void SaveOrDelete(AgentToolkitInstallManifest manifest)
@@ -680,7 +955,12 @@ internal sealed class AgentToolkitInstallationManager
             AgentToolkitInstallManifestStore.Save(ManifestPath, manifest);
     }
 
-    private enum FileMatch { Outside, Inside, Inaccessible }
+    private enum FileMatch
+    {
+        Outside,
+        Inside,
+        Inaccessible,
+    }
 
     private static FileMatch MatchFile(InstalledFileRecord file, string? root)
     {
@@ -696,7 +976,8 @@ internal sealed class AgentToolkitInstallationManager
             // A lexical match can report an inaccessible file, never authorize its deletion.
             string prefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
             return file.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                ? FileMatch.Inaccessible : FileMatch.Outside;
+                ? FileMatch.Inaccessible
+                : FileMatch.Outside;
         }
     }
 
@@ -719,7 +1000,11 @@ internal sealed class AgentToolkitInstallationManager
 
     // Returns whether the agent's CLI now holds the current entry.
     private async Task<bool> RegisterThroughCliAsync(
-        AgentToolkitTarget target, AgentToolkitMcpServerCommand server, IReadOnlySet<string> optionalGroups, List<string> errors)
+        AgentToolkitTarget target,
+        AgentToolkitMcpServerCommand server,
+        IReadOnlySet<string> optionalGroups,
+        List<string> errors
+    )
     {
         if (BuildRegistration(target, server, optionalGroups) is not { } command)
             return false;

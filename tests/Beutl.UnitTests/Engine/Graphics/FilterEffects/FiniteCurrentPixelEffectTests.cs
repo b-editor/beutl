@@ -21,7 +21,10 @@ public sealed class FiniteCurrentPixelEffectTests
     }
 
     [TestCase(ToneMappingOperator.Reinhard, "return c / (float3(1.0) + c);")]
-    [TestCase(ToneMappingOperator.Aces, "clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), float3(0.0), float3(1.0))")]
+    [TestCase(
+        ToneMappingOperator.Aces,
+        "clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), float3(0.0), float3(1.0))"
+    )]
     [TestCase(ToneMappingOperator.Hable, "hablePartial(c) / hablePartial(float3(11.2))")]
     public void ToneMapping_ShaderBoundsCurveAndHalfConversion(ToneMappingOperator op, string curve)
     {
@@ -52,10 +55,7 @@ public sealed class FiniteCurrentPixelEffectTests
     [TestCase(CubeFileDimension.ThreeDimension)]
     public void LutEffect_ShaderBoundsTransferFunctions(CubeFileDimension dimension)
     {
-        var effect = new LutEffect
-        {
-            Source = { Value = CreateLutSource(dimension) },
-        };
+        var effect = new LutEffect { Source = { Value = CreateLutSource(dimension) } };
 
         string source = RecordSource(effect);
 
@@ -69,21 +69,17 @@ public sealed class FiniteCurrentPixelEffectTests
         });
     }
 
-    private static string RecordSource(FilterEffect effect)
-        => FilterEffectTestHarness.RecordShader(effect, new Rect(0, 0, 1, 1)).Description.Source.Text;
+    private static string RecordSource(FilterEffect effect) =>
+        FilterEffectTestHarness.RecordShader(effect, new Rect(0, 0, 1, 1)).Description.Source.Text;
 
     private static CubeSource CreateLutSource(CubeFileDimension dimension)
     {
-        string header = dimension == CubeFileDimension.OneDimension
-            ? "LUT_1D_SIZE 2"
-            : "LUT_3D_SIZE 2";
+        string header = dimension == CubeFileDimension.OneDimension ? "LUT_1D_SIZE 2" : "LUT_3D_SIZE 2";
         int entries = dimension == CubeFileDimension.OneDimension ? 2 : 8;
-        string cubeText = $"{header}\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n"
-                          + string.Concat(Enumerable.Repeat("0 0 0\n", entries));
+        string cubeText =
+            $"{header}\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n" + string.Concat(Enumerable.Repeat("0 0 0\n", entries));
         var source = new CubeSource();
-        source.ReadFrom(new Uri(
-            "data:text/plain;base64,"
-            + Convert.ToBase64String(Encoding.ASCII.GetBytes(cubeText))));
+        source.ReadFrom(new Uri("data:text/plain;base64," + Convert.ToBase64String(Encoding.ASCII.GetBytes(cubeText))));
         return source;
     }
 }

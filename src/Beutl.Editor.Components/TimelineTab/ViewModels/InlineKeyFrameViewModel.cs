@@ -19,31 +19,29 @@ public sealed class InlineKeyFrameViewModel : IDisposable
     private readonly ILogger _logger = Log.CreateLogger<InlineKeyFrameViewModel>();
     private readonly CompositeDisposable _disposables = [];
 
-    public InlineKeyFrameViewModel(IKeyFrame keyframe, IKeyFrameAnimation animation,
-        InlineAnimationLayerViewModel parent)
+    public InlineKeyFrameViewModel(
+        IKeyFrame keyframe,
+        IKeyFrameAnimation animation,
+        InlineAnimationLayerViewModel parent
+    )
     {
         Model = keyframe;
         Animation = animation;
         Timeline = parent.Timeline;
         Parent = parent;
 
-        Left = ((KeyFrame)keyframe).KeyTime.GetObservable()
+        Left = ((KeyFrame)keyframe)
+            .KeyTime.GetObservable()
             .CombineLatest(Timeline.Options)
             .Select(item => item.First.TimeToPixel(item.Second.Scale))
             .ToReactiveProperty()
             .DisposeWith(_disposables);
 
-        CopyCommand = new AsyncReactiveCommand()
-            .WithSubscribe(CopyAsync)
-            .DisposeWith(_disposables);
+        CopyCommand = new AsyncReactiveCommand().WithSubscribe(CopyAsync).DisposeWith(_disposables);
 
-        PasteCommand = new AsyncReactiveCommand()
-            .WithSubscribe(() => PasteAsync())
-            .DisposeWith(_disposables);
+        PasteCommand = new AsyncReactiveCommand().WithSubscribe(() => PasteAsync()).DisposeWith(_disposables);
 
-        RemoveCommand = new ReactiveCommand()
-            .WithSubscribe(Remove)
-            .DisposeWith(_disposables);
+        RemoveCommand = new ReactiveCommand().WithSubscribe(Remove).DisposeWith(_disposables);
     }
 
     public InlineAnimationLayerViewModel Parent { get; }
@@ -71,38 +69,52 @@ public sealed class InlineKeyFrameViewModel : IDisposable
         await KeyFrameClipboardCommands.CopyAsync(Timeline.EditorContext, Model, BeutlClipboardFormats.KeyFrame, ex =>
         {
             _logger.LogError(ex, "Failed to copy keyframe");
-            Timeline.EditorContext.GetRequiredService<INotificationService>().ShowError(Strings.Copy, MessageStrings.FailedToCopyKeyframe);
+            Timeline
+                .EditorContext.GetRequiredService<INotificationService>()
+                .ShowError(Strings.Copy, MessageStrings.FailedToCopyKeyframe);
         });
     }
 
     internal async Task PasteAsync(IClipboardGateway? clipboard = null)
     {
-        if (!Parent.IsEditable) return;
+        if (!Parent.IsEditable)
+            return;
         clipboard ??= AvaloniaClipboardGateway.Resolve(Timeline.EditorContext);
-        if (clipboard == null) return;
+        if (clipboard == null)
+            return;
 
         try
         {
-            if (await clipboard.TryGetStringAsync(BeutlClipboardFormats.KeyFrame) is { } json
-                && JsonNode.Parse(json) is JsonObject jsonObj)
+            if (
+                await clipboard.TryGetStringAsync(BeutlClipboardFormats.KeyFrame) is { } json
+                && JsonNode.Parse(json) is JsonObject jsonObj
+            )
             {
                 ApplyPastedKeyFrame(jsonObj);
                 return;
             }
             else if (await clipboard.TryGetStringAsync(BeutlClipboardFormats.KeyFrameSelection) is { } selectionJson)
             {
-                if (!Parent.IsEditable || !ReferenceEquals(Parent.Property.Animation, Animation)
-                    || !Animation.KeyFrames.Contains(Model)) return;
+                if (
+                    !Parent.IsEditable
+                    || !ReferenceEquals(Parent.Property.Animation, Animation)
+                    || !Animation.KeyFrames.Contains(Model)
+                )
+                    return;
                 Parent.PasteSelection(selectionJson, Model.KeyTime.Value);
                 return;
             }
 
-            Timeline.EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
+            Timeline
+                .EditorContext.GetRequiredService<INotificationService>()
+                .ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to paste keyframe");
-            Timeline.EditorContext.GetRequiredService<INotificationService>().ShowError(Strings.Paste, MessageStrings.FailedToPasteKeyframe);
+            Timeline
+                .EditorContext.GetRequiredService<INotificationService>()
+                .ShowError(Strings.Paste, MessageStrings.FailedToPasteKeyframe);
         }
     }
 
@@ -110,17 +122,22 @@ public sealed class InlineKeyFrameViewModel : IDisposable
     {
         // Re-check after the awaited clipboard read: the clip or its layer may have been
         // locked while it was pending, and the writes below must honor that.
-        if (!Parent.IsEditable) return;
+        if (!Parent.IsEditable)
+            return;
 
         if (!jsonObj.TryGetDiscriminator(out Type? type))
         {
-            Timeline.EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat_MissingType);
+            Timeline
+                .EditorContext.GetRequiredService<INotificationService>()
+                .ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat_MissingType);
             return;
         }
 
         if (!type.IsAssignableTo(typeof(KeyFrame)))
         {
-            Timeline.EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat_TypeIsNotKeyFrame);
+            Timeline
+                .EditorContext.GetRequiredService<INotificationService>()
+                .ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat_TypeIsNotKeyFrame);
             return;
         }
 
@@ -132,8 +149,9 @@ public sealed class InlineKeyFrameViewModel : IDisposable
         {
             Model.Easing.Value = newKeyFrame.Easing.Value;
             history.Commit(CommandNames.ChangeEasing);
-            Timeline.EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.GraphEditor,
-                MessageStrings.KeyframePropertyTypeMismatch_EasingApplied);
+            Timeline
+                .EditorContext.GetRequiredService<INotificationService>()
+                .ShowWarning(Strings.GraphEditor, MessageStrings.KeyframePropertyTypeMismatch_EasingApplied);
         }
         else
         {
@@ -147,18 +165,17 @@ public sealed class InlineKeyFrameViewModel : IDisposable
 
     private void Remove()
     {
-        if (!Parent.IsEditable) return;
+        if (!Parent.IsEditable)
+            return;
         HistoryManager history = Timeline.EditorContext.GetRequiredService<HistoryManager>();
-        AnimationOperations.RemoveKeyFrame(
-            animation: Animation,
-            keyframe: Model,
-            logger: _logger);
+        AnimationOperations.RemoveKeyFrame(animation: Animation, keyframe: Model, logger: _logger);
         history.Commit(CommandNames.RemoveKeyFrame);
     }
 
     public void UpdateKeyTime()
     {
-        if (!Parent.IsEditable) return;
+        if (!Parent.IsEditable)
+            return;
         float scale = Timeline.Options.Value.Scale;
         Rational rate = Timeline.Scene.GetFrameRate();
         HistoryManager history = Timeline.EditorContext.GetRequiredService<HistoryManager>();
@@ -175,12 +192,13 @@ public sealed class InlineKeyFrameViewModel : IDisposable
     // frame beside its neighbour would land on it.
     internal SnapResult SnapTime(MediaTime time, bool disabled)
     {
-        IEnumerable<MediaTime> keys = Timeline.Inlines
-            .Where(row => !ReferenceEquals(row, Parent))
+        IEnumerable<MediaTime> keys = Timeline
+            .Inlines.Where(row => !ReferenceEquals(row, Parent))
             .SelectMany(row => row.Items)
             .Select(item => item.Animation.ToScene(item.Model.KeyTime.Value));
         SnapResult snap = Timeline.SnapTime(time, Timeline.Options.Value.Scale, disabled, exclude: null, extra: keys);
-        if (!snap.DidSnap) return snap;
+        if (!snap.DidSnap)
+            return snap;
 
         // Key times stay on the frames of their own clock, so with an origin between the scene's frames a key lands on
         // the frame nearest its target. It is shown there during the drag too, rather than moving on release.

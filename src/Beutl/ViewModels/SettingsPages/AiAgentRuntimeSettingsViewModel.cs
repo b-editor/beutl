@@ -25,7 +25,8 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     private readonly Action? _refreshAgentProviders;
     private readonly bool _probesProviders;
     private bool _hasProbed;
-    private IReadOnlyDictionary<string, AgentProviderStatus> _providerStatuses = new Dictionary<string, AgentProviderStatus>();
+    private IReadOnlyDictionary<string, AgentProviderStatus> _providerStatuses =
+        new Dictionary<string, AgentProviderStatus>();
     private IReadOnlySet<string> _availableProviders = new HashSet<string>();
     private IReadOnlySet<string> _signedOutProviders = new HashSet<string>();
     private IReadOnlyList<AgentProviderDescriptor> _providers = [];
@@ -34,23 +35,34 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     // probesProviders is false for the settings of another environment (#5192), whose CLIs are not this PC's: nothing
     // is looked for or started here, and the open Agent tabs are left alone. runtime has the models of the providers.
     internal AiAgentRuntimeSettingsViewModel(
-        AiAgentConfig config, Action? refreshAgentProviders = null, bool probesProviders = true,
-        AgentRuntimeManager? runtime = null)
+        AiAgentConfig config,
+        Action? refreshAgentProviders = null,
+        bool probesProviders = true,
+        AgentRuntimeManager? runtime = null
+    )
     {
         _config = config;
         _refreshAgentProviders = probesProviders ? refreshAgentProviders : null;
         _probesProviders = probesProviders;
         _probe.DisposeWith(_disposables);
-        DefaultModel = new AgentDefaultModelViewModel(config, probesProviders ? runtime : null).DisposeWith(_disposables);
+        DefaultModel = new AgentDefaultModelViewModel(config, probesProviders ? runtime : null).DisposeWith(
+            _disposables
+        );
         ClaudeCodeExecutablePath = BindText(config.ClaudeCodeExecutablePath);
         CodexExecutablePath = BindText(config.CodexExecutablePath);
-        DefaultPermission = BindChoice(ReadDefaultPermission(), value => config.DefaultPermissionMode.Value = value.Mode.ToString());
+        DefaultPermission = BindChoice(ReadDefaultPermission(), value =>
+            config.DefaultPermissionMode.Value = value.Mode.ToString()
+        );
         SendAction = BindChoice(ReadSendAction(), value => config.SteerOnSend.Value = value.Steer);
         ComposerSendKey = BindChoice(ReadComposerSendKey(), value => config.ComposerSendKey.Value = value.Key);
         ClaudeCodeStatus = new ReactivePropertySlim<string>().DisposeWith(_disposables);
         CodexStatus = new ReactivePropertySlim<string>().DisposeWith(_disposables);
-        CustomProviders = new ReactivePropertySlim<IReadOnlyList<AgentCustomProviderItem>>([]).DisposeWith(_disposables);
-        ProviderPresets = new ReactivePropertySlim<IReadOnlyList<AgentProviderPresetItem>>([]).DisposeWith(_disposables);
+        CustomProviders = new ReactivePropertySlim<IReadOnlyList<AgentCustomProviderItem>>([]).DisposeWith(
+            _disposables
+        );
+        ProviderPresets = new ReactivePropertySlim<IReadOnlyList<AgentProviderPresetItem>>([]).DisposeWith(
+            _disposables
+        );
         ProviderRows = [];
         InstallableProviderRows = [];
         FoundAgents = new ReactivePropertySlim<IReadOnlySet<string>>(new HashSet<string>()).DisposeWith(_disposables);
@@ -67,24 +79,32 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
 
     // Finds the CLIs of the providers, and has read the login shell's PATH once it has looked for one.
     internal AgentBinaryLocator Locator { get; } = new();
-    internal IReadOnlyList<AgentPermissionChoiceItem> PermissionChoices { get; } = AgentPermissionChoiceItem.CreateAll();
+    internal IReadOnlyList<AgentPermissionChoiceItem> PermissionChoices { get; } =
+        AgentPermissionChoiceItem.CreateAll();
     internal ReactivePropertySlim<AgentPermissionChoiceItem?> DefaultPermission { get; }
+
     // The provider, the model and the reasoning effort of new threads.
     internal AgentDefaultModelViewModel DefaultModel { get; }
     public IReadOnlyList<AgentRuntimeSendOption> SendActions { get; } =
     [
         new(false, AgentStrings.QueueMessage, SettingsStrings.AiAgents_SendWhileRunning_Queue),
-        new(true, AgentStrings.SteerNow, SettingsStrings.AiAgents_SendWhileRunning_Steer)
+        new(true, AgentStrings.SteerNow, SettingsStrings.AiAgents_SendWhileRunning_Steer),
     ];
     public ReactivePropertySlim<AgentRuntimeSendOption?> SendAction { get; }
     public IReadOnlyList<AgentComposerSendKeyOption> ComposerSendKeys { get; } =
     [
-        new(AgentComposerSendKey.Enter, SettingsStrings.AiAgents_RuntimeComposerSendKeyEnter,
-            SettingsStrings.AiAgents_SendKey_EnterDescription),
-        new(AgentComposerSendKey.CtrlEnter, OperatingSystem.IsMacOS()
-            ? SettingsStrings.AiAgents_RuntimeComposerSendKeyCommandEnter
-            : SettingsStrings.AiAgents_RuntimeComposerSendKeyCtrlEnter,
-            SettingsStrings.AiAgents_SendKey_CommandDescription)
+        new(
+            AgentComposerSendKey.Enter,
+            SettingsStrings.AiAgents_RuntimeComposerSendKeyEnter,
+            SettingsStrings.AiAgents_SendKey_EnterDescription
+        ),
+        new(
+            AgentComposerSendKey.CtrlEnter,
+            OperatingSystem.IsMacOS()
+                ? SettingsStrings.AiAgents_RuntimeComposerSendKeyCommandEnter
+                : SettingsStrings.AiAgents_RuntimeComposerSendKeyCtrlEnter,
+            SettingsStrings.AiAgents_SendKey_CommandDescription
+        ),
     ];
     public ReactivePropertySlim<AgentComposerSendKeyOption?> ComposerSendKey { get; }
     public IProperty<bool> SuggestNextMessage => _config.SuggestNextMessage;
@@ -96,10 +116,12 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     public ReactivePropertySlim<string> CodexStatus { get; }
     public ReactivePropertySlim<IReadOnlyList<AgentCustomProviderItem>> CustomProviders { get; }
     public ReactivePropertySlim<IReadOnlyList<AgentProviderPresetItem>> ProviderPresets { get; }
+
     // The providers this PC can use or the user added; the presets whose CLI is not found yet are in
     // InstallableProviderRows, which the page keeps under adding a provider.
     public ObservableCollection<AgentProviderRow> ProviderRows { get; }
     public ObservableCollection<AgentProviderRow> InstallableProviderRows { get; }
+
     // The agents whose CLI is on this PC, by the ID of their provider or preset, whatever ID the user's own provider has.
     public ReactivePropertySlim<IReadOnlySet<string>> FoundAgents { get; }
     public ReactivePropertySlim<string> CustomProvidersError { get; }
@@ -171,7 +193,8 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         return PermissionChoices.First(option => option.Mode == mode);
     }
 
-    private AgentRuntimeSendOption ReadSendAction() => SendActions.First(option => option.Steer == _config.SteerOnSend.Value);
+    private AgentRuntimeSendOption ReadSendAction() =>
+        SendActions.First(option => option.Steer == _config.SteerOnSend.Value);
 
     private AgentComposerSendKeyOption ReadComposerSendKey() =>
         ComposerSendKeys.FirstOrDefault(option => option.Key == _config.ComposerSendKey.Value) ?? ComposerSendKeys[0];
@@ -203,13 +226,17 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         if (!_hasProbed)
         {
             _ = DefaultModel.SetProvidersAsync(
-                [.. _providers.Select(provider => new AgentProviderChoice(provider, false, null, null))], isProbed: false);
+                [.. _providers.Select(provider => new AgentProviderChoice(provider, false, null, null))],
+                isProbed: false
+            );
         }
 
         if (_probesProviders)
         {
-            PendingProbe = ProbeProvidersAsync(
-                [.. _providers, .. _availablePresets.Select(preset => preset.ToDescriptor())]);
+            PendingProbe = ProbeProvidersAsync([
+                .. _providers,
+                .. _availablePresets.Select(preset => preset.ToDescriptor()),
+            ]);
         }
     }
 
@@ -224,7 +251,10 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         IsProbing.Value = true;
         try
         {
-            var probes = await Task.Run(() => Task.WhenAll(providers.Select(provider => Locator.ProbeAsync(provider, ct))), ct);
+            var probes = await Task.Run(
+                () => Task.WhenAll(providers.Select(provider => Locator.ProbeAsync(provider, ct))),
+                ct
+            );
             if (ct.IsCancellationRequested)
                 return;
 
@@ -237,15 +267,16 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
                 SetProviderStatuses(probes);
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
         {
             if (ct.IsCancellationRequested)
                 return;
             s_logger.LogWarning(ex, "Could not locate agent runtime executables.");
-            var failed = new AgentProviderStatus(AgentProviderState.Failed, SettingsStrings.AiAgents_RuntimeProbeFailed);
+            var failed = new AgentProviderStatus(
+                AgentProviderState.Failed,
+                SettingsStrings.AiAgents_RuntimeProbeFailed
+            );
             SetProviderStatuses(providers, _ => failed);
         }
         finally
@@ -256,37 +287,60 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     }
 
     // Only the built-in CLIs say whether they are signed in. One too old to run is updated first.
-    private async Task<IReadOnlySet<string>> FindSignedOutAsync(IEnumerable<AgentProviderProbeResult> probes, CancellationToken ct)
+    private async Task<IReadOnlySet<string>> FindSignedOutAsync(
+        IEnumerable<AgentProviderProbeResult> probes,
+        CancellationToken ct
+    )
     {
-        (string Id, bool? IsSignedIn)[] answers = await Task.WhenAll(probes
-            .Where(probe => probe is { IsAvailable: true, IsOutdated: false })
-            .Select(async probe => (probe.Provider.Id, await Locator.CheckAuthenticationAsync(probe, ct).ConfigureAwait(false))));
-        return answers.Where(answer => answer.IsSignedIn == false).Select(answer => answer.Id).ToHashSet(StringComparer.Ordinal);
+        (string Id, bool? IsSignedIn)[] answers = await Task.WhenAll(
+            probes
+                .Where(probe => probe is { IsAvailable: true, IsOutdated: false })
+                .Select(async probe =>
+                    (probe.Provider.Id, await Locator.CheckAuthenticationAsync(probe, ct).ConfigureAwait(false))
+                )
+        );
+        return answers
+            .Where(answer => answer.IsSignedIn == false)
+            .Select(answer => answer.Id)
+            .ToHashSet(StringComparer.Ordinal);
     }
 
     private void SetProviderStatuses(IReadOnlyList<AgentProviderProbeResult> probes)
     {
         _hasProbed = true;
         _providerStatuses = probes.ToDictionary(probe => probe.Provider.Id, ReadProbeStatus, StringComparer.Ordinal);
-        _availableProviders = probes.Where(probe => probe.ExecutablePath is not null)
+        _availableProviders = probes
+            .Where(probe => probe.ExecutablePath is not null)
             .Select(probe => probe.Provider.Id)
             .ToHashSet(StringComparer.Ordinal);
         ApplyProviderLists();
-        FoundAgents.Value = probes.Where(probe => probe.ExecutablePath is not null)
+        FoundAgents.Value = probes
+            .Where(probe => probe.ExecutablePath is not null)
             .Select(probe => AgentProviderPresets.FindForProvider(probe.Provider)?.Id ?? probe.Provider.Id)
             .ToHashSet(StringComparer.Ordinal);
-        Dictionary<string, AgentProviderProbeResult> byId = probes.ToDictionary(probe => probe.Provider.Id, StringComparer.Ordinal);
+        Dictionary<string, AgentProviderProbeResult> byId = probes.ToDictionary(
+            probe => probe.Provider.Id,
+            StringComparer.Ordinal
+        );
         _ = DefaultModel.SetProvidersAsync(
             [
-                .. _providers.Where(provider => byId.ContainsKey(provider.Id)).Select(provider => new AgentProviderChoice(
-                    provider, byId[provider.Id].IsAvailable, byId[provider.Id].CliVersion,
-                    AgentDiagnosticClassifier.FromProbe(byId[provider.Id])))
+                .. _providers
+                    .Where(provider => byId.ContainsKey(provider.Id))
+                    .Select(provider => new AgentProviderChoice(
+                        provider,
+                        byId[provider.Id].IsAvailable,
+                        byId[provider.Id].CliVersion,
+                        AgentDiagnosticClassifier.FromProbe(byId[provider.Id])
+                    )),
             ],
-            isProbed: true);
+            isProbed: true
+        );
     }
 
     private void SetProviderStatuses(
-        IEnumerable<AgentProviderDescriptor> providers, Func<AgentProviderDescriptor, AgentProviderStatus> status)
+        IEnumerable<AgentProviderDescriptor> providers,
+        Func<AgentProviderDescriptor, AgentProviderStatus> status
+    )
     {
         _providerStatuses = providers.ToDictionary(provider => provider.Id, status, StringComparer.Ordinal);
         ApplyProviderLists();
@@ -301,17 +355,29 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
             return new(AgentProviderState.NotFound, text);
         if (probe.IsOutdated)
         {
-            return new(AgentProviderState.Outdated, text,
-                string.Format(SettingsStrings.AiAgents_RuntimeOutdatedDetail, probe.CliVersion, probe.MinimumVersion, path),
-                AgentDiagnosticClassifier.FromProbe(probe)?.Command);
+            return new(
+                AgentProviderState.Outdated,
+                text,
+                string.Format(
+                    SettingsStrings.AiAgents_RuntimeOutdatedDetail,
+                    probe.CliVersion,
+                    probe.MinimumVersion,
+                    path
+                ),
+                AgentDiagnosticClassifier.FromProbe(probe)?.Command
+            );
         }
 
         string detail = probe.CliVersion is { } version
             ? string.Format(SettingsStrings.AiAgents_RuntimeAvailableVersion, version, path)
             : path;
         return _signedOutProviders.Contains(probe.Provider.Id)
-            ? new(AgentProviderState.SignInRequired, text, detail,
-                AgentDiagnosticClassifier.FromFailure("", probe.Provider, AgentDiagnosticKind.AuthRequired).Command)
+            ? new(
+                AgentProviderState.SignInRequired,
+                text,
+                detail,
+                AgentDiagnosticClassifier.FromFailure("", probe.Provider, AgentDiagnosticKind.AuthRequired).Command
+            )
             : new(AgentProviderState.Installed, text, detail);
     }
 
@@ -320,7 +386,12 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         if (probe.ExecutablePath is not { } path)
             return SettingsStrings.AiAgents_RuntimeNotFound;
         if (probe.IsOutdated)
-            return string.Format(SettingsStrings.AiAgents_RuntimeOutdated, probe.CliVersion, probe.MinimumVersion, path);
+            return string.Format(
+                SettingsStrings.AiAgents_RuntimeOutdated,
+                probe.CliVersion,
+                probe.MinimumVersion,
+                path
+            );
         return probe.CliVersion is { } version
             ? string.Format(SettingsStrings.AiAgents_RuntimeAvailableVersion, version, path)
             : string.Format(SettingsStrings.AiAgents_RuntimeAvailable, path);
@@ -330,13 +401,23 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     {
         ClaudeCodeStatus.Value = Status(AgentProviderDescriptor.ClaudeCode.Id);
         CodexStatus.Value = Status(AgentProviderDescriptor.Codex.Id);
-        CustomProviders.Value = _providers.Skip(2).Select(provider =>
-            new AgentCustomProviderItem(provider.Id, provider.DisplayName, provider.Command,
+        CustomProviders.Value = _providers
+            .Skip(2)
+            .Select(provider => new AgentCustomProviderItem(
+                provider.Id,
+                provider.DisplayName,
+                provider.Command,
                 provider.Arguments is { Count: > 0 } arguments ? string.Join(Environment.NewLine, arguments) : "",
-                Status(provider.Id), provider.Brand))
+                Status(provider.Id),
+                provider.Brand
+            ))
             .ToArray();
         ProviderPresets.Value = _availablePresets
-            .Select(preset => new AgentProviderPresetItem(preset, Status(preset.Id), _availableProviders.Contains(preset.Id)))
+            .Select(preset => new AgentProviderPresetItem(
+                preset,
+                Status(preset.Id),
+                _availableProviders.Contains(preset.Id)
+            ))
             .ToArray();
 
         List<AgentProviderRow> rows =
@@ -346,20 +427,41 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
             Row(AgentProviderRowKind.BuiltIn, AgentProviderDescriptor.Codex, CodexExecutablePath),
             .. _providers.Skip(2).Select(provider => Row(AgentProviderRowKind.Custom, provider)),
             .. ProviderPresets.Value.Select(item => new AgentProviderRow(
-                AgentProviderRowKind.Preset, item.Id, item.DisplayName, item.Brand, item.CommandLine,
-                ProviderStatus(item.Id), installCommand: item.InstallCommand))
+                AgentProviderRowKind.Preset,
+                item.Id,
+                item.DisplayName,
+                item.Brand,
+                item.CommandLine,
+                ProviderStatus(item.Id),
+                installCommand: item.InstallCommand
+            )),
         ];
 
         // Keep the instances, so a probe updates the rows in place instead of building them again.
         SyncProviderRows(ProviderRows, rows.Where(row => !row.IsInstallable).ToArray());
         SyncProviderRows(InstallableProviderRows, rows.Where(row => row.IsInstallable).ToArray());
 
-        AgentProviderRow Row(AgentProviderRowKind kind, AgentProviderDescriptor provider, ReactivePropertySlim<string>? path = null)
-            => new(kind, provider.Id, provider.DisplayName, provider.Brand, CommandLineOf(provider.Command, provider.Arguments),
-                ProviderStatus(provider.Id), path, AgentDiagnosticClassifier.GetInstallCommand(provider));
+        AgentProviderRow Row(
+            AgentProviderRowKind kind,
+            AgentProviderDescriptor provider,
+            ReactivePropertySlim<string>? path = null
+        ) =>
+            new(
+                kind,
+                provider.Id,
+                provider.DisplayName,
+                provider.Brand,
+                CommandLineOf(provider.Command, provider.Arguments),
+                ProviderStatus(provider.Id),
+                path,
+                AgentDiagnosticClassifier.GetInstallCommand(provider)
+            );
     }
 
-    private static void SyncProviderRows(ObservableCollection<AgentProviderRow> target, IReadOnlyList<AgentProviderRow> rows)
+    private static void SyncProviderRows(
+        ObservableCollection<AgentProviderRow> target,
+        IReadOnlyList<AgentProviderRow> rows
+    )
     {
         for (int i = target.Count - 1; i >= 0; i--)
         {
@@ -384,7 +486,11 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         }
     }
 
-    private static int IndexOfProviderRow(ObservableCollection<AgentProviderRow> target, AgentProviderRowKind kind, string id)
+    private static int IndexOfProviderRow(
+        ObservableCollection<AgentProviderRow> target,
+        AgentProviderRowKind kind,
+        string id
+    )
     {
         for (int i = 0; i < target.Count; i++)
         {
@@ -407,25 +513,42 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     {
         if (AgentProviderPresets.Find(id) is not { } preset || !TryReadCustomProviders(out var providers))
             return;
-        if (providers.Any(provider => provider is not null
-                && (string.Equals(provider.Id?.Trim(), preset.Id, StringComparison.Ordinal)
-                    || AgentProviderPresets.FindForProvider(provider.ToDescriptor())?.Id == preset.Id)))
+        if (
+            providers.Any(provider =>
+                provider is not null
+                && (
+                    string.Equals(provider.Id?.Trim(), preset.Id, StringComparison.Ordinal)
+                    || AgentProviderPresets.FindForProvider(provider.ToDescriptor())?.Id == preset.Id
+                )
+            )
+        )
         {
             return;
         }
 
-        _config.CustomRuntimeProvidersJson.Value = AgentRuntimeConfiguration.WriteCustomProviders(
-            [.. providers, new AgentCustomProviderConfig(preset.Id, preset.DisplayName, preset.Command, preset.Arguments)]);
+        _config.CustomRuntimeProvidersJson.Value = AgentRuntimeConfiguration.WriteCustomProviders([
+            .. providers,
+            new AgentCustomProviderConfig(preset.Id, preset.DisplayName, preset.Command, preset.Arguments),
+        ]);
     }
 
     private void AddCustomProvider()
     {
-        if (!TryReadCustomProviders(out var providers) || !NewProvider.TryRead(out string name, out string command, out string[] arguments))
+        if (
+            !TryReadCustomProviders(out var providers)
+            || !NewProvider.TryRead(out string name, out string command, out string[] arguments)
+        )
             return;
 
-        string id = CreateProviderId(name, command, providers.Select(provider => provider?.Id?.Trim()).OfType<string>());
-        _config.CustomRuntimeProvidersJson.Value = AgentRuntimeConfiguration.WriteCustomProviders(
-            [.. providers, new AgentCustomProviderConfig(id, name, command, arguments)]);
+        string id = CreateProviderId(
+            name,
+            command,
+            providers.Select(provider => provider?.Id?.Trim()).OfType<string>()
+        );
+        _config.CustomRuntimeProvidersJson.Value = AgentRuntimeConfiguration.WriteCustomProviders([
+            .. providers,
+            new AgentCustomProviderConfig(id, name, command, arguments),
+        ]);
         NewProvider.Clear();
     }
 
@@ -435,42 +558,69 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     {
         var used = new HashSet<string>(taken, StringComparer.Ordinal)
         {
-            AgentProviderDescriptor.ClaudeCode.Id, AgentProviderDescriptor.Codex.Id
+            AgentProviderDescriptor.ClaudeCode.Id,
+            AgentProviderDescriptor.Codex.Id,
         };
-        used.UnionWith(AgentProviderPresets.All
-            .Where(preset => AgentProviderPresets.ResolveBrand(null, command) != preset.Brand).Select(preset => preset.Id));
+        used.UnionWith(
+            AgentProviderPresets
+                .All.Where(preset => AgentProviderPresets.ResolveBrand(null, command) != preset.Brand)
+                .Select(preset => preset.Id)
+        );
 
-        string slug = Slug(name) is { Length: > 0 } fromName ? fromName
-            : Slug(Path.GetFileNameWithoutExtension(command)) is { Length: > 0 } fromCommand ? fromCommand : "agent";
+        string slug =
+            Slug(name) is { Length: > 0 } fromName ? fromName
+            : Slug(Path.GetFileNameWithoutExtension(command)) is { Length: > 0 } fromCommand ? fromCommand
+            : "agent";
         string id = slug;
         for (int number = 2; used.Contains(id); number++)
             id = $"{slug}-{number}";
         return id;
 
-        static string Slug(string text) => string.Join('-', text.ToLowerInvariant()
-            .Split([.. text.ToLowerInvariant().Where(c => !char.IsAsciiLetterOrDigit(c))], StringSplitOptions.RemoveEmptyEntries));
+        static string Slug(string text) =>
+            string.Join(
+                '-',
+                text.ToLowerInvariant()
+                    .Split(
+                        [.. text.ToLowerInvariant().Where(c => !char.IsAsciiLetterOrDigit(c))],
+                        StringSplitOptions.RemoveEmptyEntries
+                    )
+            );
     }
 
     // Opens the form in the row of a provider that was added, with what it was added with.
     public void EditProvider(AgentProviderRow row)
     {
-        if (TryReadCustomProviders(out var providers) && providers.FirstOrDefault(provider => provider?.Id?.Trim() == row.Id) is { } provider)
+        if (
+            TryReadCustomProviders(out var providers)
+            && providers.FirstOrDefault(provider => provider?.Id?.Trim() == row.Id) is { } provider
+        )
             row.BeginEdit(provider.DisplayName, provider.Command, provider.Arguments);
     }
 
     public void SaveProvider(AgentProviderRow row)
     {
-        if (row.Form is not { } form || !TryReadCustomProviders(out var providers)
-            || !form.TryRead(out string name, out string command, out string[] arguments))
+        if (
+            row.Form is not { } form
+            || !TryReadCustomProviders(out var providers)
+            || !form.TryRead(out string name, out string command, out string[] arguments)
+        )
         {
             return;
         }
 
         row.EndEdit();
-        _config.CustomRuntimeProvidersJson.Value = AgentRuntimeConfiguration.WriteCustomProviders(providers.Select(provider =>
-            provider?.Id?.Trim() == row.Id
-                ? provider with { DisplayName = name, Command = command, Arguments = arguments }
-                : provider));
+        _config.CustomRuntimeProvidersJson.Value = AgentRuntimeConfiguration.WriteCustomProviders(
+            providers.Select(provider =>
+                provider?.Id?.Trim() == row.Id
+                    ? provider with
+                    {
+                        DisplayName = name,
+                        Command = command,
+                        Arguments = arguments,
+                    }
+                    : provider
+            )
+        );
     }
 
     public void RemoveProvider(string id)
@@ -495,10 +645,17 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
 }
 
 public sealed record AgentRuntimeSendOption(bool Steer, string Label, string Description);
+
 public sealed record AgentComposerSendKeyOption(AgentComposerSendKey Key, string Label, string Description);
+
 public sealed record AgentCustomProviderItem(
-    string Id, string DisplayName, string Command, string Arguments, string Status,
-    AgentProviderBrand Brand = AgentProviderBrand.Acp);
+    string Id,
+    string DisplayName,
+    string Command,
+    string Arguments,
+    string Status,
+    AgentProviderBrand Brand = AgentProviderBrand.Acp
+);
 
 public sealed record AgentProviderPresetItem(AgentProviderPreset Preset, string Status, bool IsAvailable)
 {
@@ -509,19 +666,38 @@ public sealed record AgentProviderPresetItem(AgentProviderPreset Preset, string 
     public string InstallCommand => Preset.InstallCommand ?? "";
 }
 
-public enum AgentProviderRowKind { BuiltIn, Custom, Preset }
+public enum AgentProviderRowKind
+{
+    BuiltIn,
+    Custom,
+    Preset,
+}
 
-public enum AgentProviderState { Checking, Installed, SignInRequired, Outdated, NotFound, Failed }
+public enum AgentProviderState
+{
+    Checking,
+    Installed,
+    SignInRequired,
+    Outdated,
+    NotFound,
+    Failed,
+}
 
 // What the last probe found: Text is the whole sentence (the built-in statuses), Detail what a row adds to its badge, and
 // Command what to run in a terminal about it.
-public sealed record AgentProviderStatus(AgentProviderState State, string Text, string Detail = "", string? Command = null);
+public sealed record AgentProviderStatus(
+    AgentProviderState State,
+    string Text,
+    string Detail = "",
+    string? Command = null
+);
 
 // The fields of a provider that is started by a command, to add one or to change one that was added.
 public sealed class AgentProviderForm
 {
     public ReactivePropertySlim<string> Name { get; } = new("");
     public ReactivePropertySlim<string> Command { get; } = new("");
+
     // One to a line.
     public ReactivePropertySlim<string> Arguments { get; } = new("");
     public ReactivePropertySlim<string> Error { get; } = new("");
@@ -544,9 +720,17 @@ public sealed class AgentProviderRow : INotifyPropertyChanged
 {
     private static readonly string[] s_derived =
     [
-        nameof(StateLabel), nameof(IsInstalled), nameof(NeedsAction), nameof(IsFailed), nameof(HasExecutableOverride),
-        nameof(Detail), nameof(ShortDetail), nameof(HasDetail), nameof(HasInstallCommand), nameof(TerminalCommand),
-        nameof(HasTerminalCommand)
+        nameof(StateLabel),
+        nameof(IsInstalled),
+        nameof(NeedsAction),
+        nameof(IsFailed),
+        nameof(HasExecutableOverride),
+        nameof(Detail),
+        nameof(ShortDetail),
+        nameof(HasDetail),
+        nameof(HasInstallCommand),
+        nameof(TerminalCommand),
+        nameof(HasTerminalCommand),
     ];
 
     private string _displayName;
@@ -557,9 +741,15 @@ public sealed class AgentProviderRow : INotifyPropertyChanged
     private AgentProviderForm? _form;
 
     public AgentProviderRow(
-        AgentProviderRowKind kind, string id, string displayName, AgentProviderBrand brand,
-        string commandLine, AgentProviderStatus status, ReactivePropertySlim<string>? executablePath = null,
-        string? installCommand = null)
+        AgentProviderRowKind kind,
+        string id,
+        string displayName,
+        AgentProviderBrand brand,
+        string commandLine,
+        AgentProviderStatus status,
+        ReactivePropertySlim<string>? executablePath = null,
+        string? installCommand = null
+    )
     {
         Kind = kind;
         Id = id;
@@ -575,12 +765,28 @@ public sealed class AgentProviderRow : INotifyPropertyChanged
 
     public AgentProviderRowKind Kind { get; }
     public string Id { get; }
-    public string DisplayName { get => _displayName; private set => Set(ref _displayName, value); }
-    public AgentProviderBrand Brand { get => _brand; private set => Set(ref _brand, value); }
-    public string CommandLine { get => _commandLine; private set => Set(ref _commandLine, value); }
+    public string DisplayName
+    {
+        get => _displayName;
+        private set => Set(ref _displayName, value);
+    }
+    public AgentProviderBrand Brand
+    {
+        get => _brand;
+        private set => Set(ref _brand, value);
+    }
+    public string CommandLine
+    {
+        get => _commandLine;
+        private set => Set(ref _commandLine, value);
+    }
     public AgentProviderState State => _status.State;
     public string Status => _status.Text;
-    public string? InstallCommand { get => _installCommand; private set => Set(ref _installCommand, value); }
+    public string? InstallCommand
+    {
+        get => _installCommand;
+        private set => Set(ref _installCommand, value);
+    }
     public ReactivePropertySlim<string>? ExecutablePath { get; }
 
     public bool HasPathEditor => ExecutablePath is not null;
@@ -592,45 +798,60 @@ public sealed class AgentProviderRow : INotifyPropertyChanged
     public bool IsInstalled => State == AgentProviderState.Installed;
     public bool NeedsAction => State is AgentProviderState.SignInRequired or AgentProviderState.Outdated;
     public bool IsFailed => State == AgentProviderState.Failed;
+
     // A preset not found on this PC (or not looked for yet) is offered under adding a provider, not in the list.
     public bool IsInstallable => IsPreset && !IsAvailable;
 
-    public string StateLabel => State switch
-    {
-        AgentProviderState.Installed => AgentStrings.ProviderAvailable,
-        AgentProviderState.SignInRequired => SettingsStrings.AiAgents_RuntimeStateSignIn,
-        AgentProviderState.Outdated => SettingsStrings.AiAgents_RuntimeStateOutdated,
-        AgentProviderState.Failed => SettingsStrings.AiAgents_RuntimeStateFailed,
-        // A path the user chose that is not there is not something to install.
-        AgentProviderState.NotFound when HasExecutableOverride => SettingsStrings.AiAgents_RuntimeNotFound,
-        AgentProviderState.NotFound => SettingsStrings.AiAgents_RuntimeStateNotInstalled,
-        _ => SettingsStrings.AiAgents_RuntimeChecking
-    };
+    public string StateLabel =>
+        State switch
+        {
+            AgentProviderState.Installed => AgentStrings.ProviderAvailable,
+            AgentProviderState.SignInRequired => SettingsStrings.AiAgents_RuntimeStateSignIn,
+            AgentProviderState.Outdated => SettingsStrings.AiAgents_RuntimeStateOutdated,
+            AgentProviderState.Failed => SettingsStrings.AiAgents_RuntimeStateFailed,
+            // A path the user chose that is not there is not something to install.
+            AgentProviderState.NotFound when HasExecutableOverride => SettingsStrings.AiAgents_RuntimeNotFound,
+            AgentProviderState.NotFound => SettingsStrings.AiAgents_RuntimeStateNotInstalled,
+            _ => SettingsStrings.AiAgents_RuntimeChecking,
+        };
 
     // The version and where the CLI is; for one that is missing, the path it was told to use, or the command line of a
     // provider Beutl has no install command for. A missing CLI that can be installed shows that command instead.
-    public string Detail => State switch
-    {
-        _ when IsPreset && IsAvailable => string.Format(SettingsStrings.AiAgents_FoundOnThisComputer, _status.Detail),
-        AgentProviderState.Installed or AgentProviderState.SignInRequired or AgentProviderState.Outdated => _status.Detail,
-        AgentProviderState.NotFound when HasExecutableOverride => ExecutablePath!.Value,
-        AgentProviderState.NotFound when !HasInstallCommand => CommandLine,
-        _ => ""
-    };
+    public string Detail =>
+        State switch
+        {
+            _ when IsPreset && IsAvailable => string.Format(
+                SettingsStrings.AiAgents_FoundOnThisComputer,
+                _status.Detail
+            ),
+            AgentProviderState.Installed or AgentProviderState.SignInRequired or AgentProviderState.Outdated =>
+                _status.Detail,
+            AgentProviderState.NotFound when HasExecutableOverride => ExecutablePath!.Value,
+            AgentProviderState.NotFound when !HasInstallCommand => CommandLine,
+            _ => "",
+        };
 
     // With the user's folder as "~", so that the end of the path, which tells one CLI from another, is not cut off.
     public string ShortDetail => HomePathDisplay.Shorten(Detail);
 
     public bool HasDetail => Detail.Length > 0;
-    public bool HasInstallCommand => State == AgentProviderState.NotFound && !HasExecutableOverride
-                                     && !string.IsNullOrEmpty(InstallCommand);
+    public bool HasInstallCommand =>
+        State == AgentProviderState.NotFound && !HasExecutableOverride && !string.IsNullOrEmpty(InstallCommand);
 
     // What to run in a terminal to get the CLI ready: install it, update it or sign in.
     public string TerminalCommand => (HasInstallCommand ? InstallCommand : _status.Command) ?? "";
     public bool HasTerminalCommand => TerminalCommand.Length > 0;
 
     // The fields of the provider while it is edited in its row.
-    public AgentProviderForm? Form { get => _form; private set { Set(ref _form, value); Notify(nameof(IsEditing)); } }
+    public AgentProviderForm? Form
+    {
+        get => _form;
+        private set
+        {
+            Set(ref _form, value);
+            Notify(nameof(IsEditing));
+        }
+    }
     public bool IsEditing => Form is not null;
 
     internal void BeginEdit(string name, string command, IReadOnlyList<string>? arguments)

@@ -21,7 +21,9 @@ internal sealed class PreviewSurface : Border, IDisposable
         DataContext = player;
         Background = Brushes.Black;
         ClipToBounds = true;
-        _hdrSubscription = player.EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig.UseHdrPreview.GetObservable()
+        _hdrSubscription = player
+            .EditViewModel.GetRequiredService<GlobalConfiguration>()
+            .EditorConfig.UseHdrPreview.GetObservable()
             .ObserveOnUIDispatcher()
             .Subscribe(useHdr =>
             {
@@ -35,17 +37,25 @@ internal sealed class PreviewSurface : Border, IDisposable
     internal static Control CreateImage(bool useHdr, string sourcePath)
     {
         Control image = useHdr ? new HdrBitmapView() : new BitmapView();
-        image.Bind(useHdr ? HdrBitmapView.SourceProperty : BitmapView.SourceProperty,
-            new ReflectionBinding(sourcePath) { Mode = BindingMode.OneWay });
-        image.Bind(useHdr ? HdrBitmapView.ToneMappingProperty : BitmapView.ToneMappingProperty,
-            new ReflectionBinding("ToneMappingMode.Value") { Mode = BindingMode.OneWay });
-        image.Bind(useHdr ? HdrBitmapView.ToneMappingExposureProperty : BitmapView.ToneMappingExposureProperty,
-            new ReflectionBinding("ToneMappingExposure.Value") { Mode = BindingMode.OneWay });
+        image.Bind(
+            useHdr ? HdrBitmapView.SourceProperty : BitmapView.SourceProperty,
+            new ReflectionBinding(sourcePath) { Mode = BindingMode.OneWay }
+        );
+        image.Bind(
+            useHdr ? HdrBitmapView.ToneMappingProperty : BitmapView.ToneMappingProperty,
+            new ReflectionBinding("ToneMappingMode.Value") { Mode = BindingMode.OneWay }
+        );
+        image.Bind(
+            useHdr ? HdrBitmapView.ToneMappingExposureProperty : BitmapView.ToneMappingExposureProperty,
+            new ReflectionBinding("ToneMappingExposure.Value") { Mode = BindingMode.OneWay }
+        );
         // An SDR preview rolls highlights off into its own white, so only the HDR one takes the display's peak.
         if (useHdr)
         {
-            image.Bind(HdrBitmapView.DisplayPeakLuminanceProperty,
-                new ReflectionBinding("DisplayPeakLuminance.Value") { Mode = BindingMode.OneWay });
+            image.Bind(
+                HdrBitmapView.DisplayPeakLuminanceProperty,
+                new ReflectionBinding("DisplayPeakLuminance.Value") { Mode = BindingMode.OneWay }
+            );
         }
 
         return image;

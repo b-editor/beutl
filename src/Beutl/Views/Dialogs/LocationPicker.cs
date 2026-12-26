@@ -15,8 +15,6 @@ internal static class LocationPicker
         var options = new FolderPickerOpenOptions();
         IReadOnlyList<IStorageFolder> result = await parent.StorageProvider.OpenFolderPickerAsync(options);
 
-        return result.Count > 0 && result[0].TryGetLocalPath() is string localPath
-            ? localPath
-            : null;
+        return result.Count > 0 && result[0].TryGetLocalPath() is string localPath ? localPath : null;
     }
 }

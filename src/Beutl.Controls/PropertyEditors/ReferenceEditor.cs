@@ -1,12 +1,10 @@
 ﻿using System.Reactive.Disposables;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Interactivity;
-
 using Beutl.Reactive;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -14,10 +12,10 @@ namespace Beutl.Controls.PropertyEditors;
 [TemplatePart("PART_TargetPickerButton", typeof(Button))]
 public partial class ReferenceEditor : PropertyEditor
 {
-    public static readonly RoutedEvent<RoutedEventArgs> SelectTargetRequestedEvent =
-        RoutedEvent.Register<ReferenceEditor, RoutedEventArgs>(
-            nameof(SelectTargetRequested),
-            RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<RoutedEventArgs> SelectTargetRequestedEvent = RoutedEvent.Register<
+        ReferenceEditor,
+        RoutedEventArgs
+    >(nameof(SelectTargetRequested), RoutingStrategies.Bubble);
 
     private readonly CompositeDisposable _eventRevokers = new(2);
 
@@ -40,7 +38,8 @@ public partial class ReferenceEditor : PropertyEditor
         Button? targetPickerButton = e.NameScope.Find<Button>("PART_TargetPickerButton");
         if (targetPickerButton != null)
         {
-            targetPickerButton.AddDisposableHandler(Button.ClickEvent, OnTargetPickerButtonClick)
+            targetPickerButton
+                .AddDisposableHandler(Button.ClickEvent, OnTargetPickerButtonClick)
                 .DisposeWith(_eventRevokers);
         }
     }

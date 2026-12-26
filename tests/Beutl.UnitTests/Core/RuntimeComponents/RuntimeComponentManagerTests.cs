@@ -77,7 +77,10 @@ public sealed class RuntimeComponentManagerTests
             RuntimeComponentInstaller installer = next.Register(component);
             next.Start();
             await Task.Delay(100, _timeout.Token);
-            Assert.That((await installer.EnsureInstalledAsync(_timeout.Token)).Failure?.Kind, Is.EqualTo(RuntimeComponentFailureKind.Declined));
+            Assert.That(
+                (await installer.EnsureInstalledAsync(_timeout.Token)).Failure?.Kind,
+                Is.EqualTo(RuntimeComponentFailureKind.Declined)
+            );
             Assert.That(component.Installations, Is.Zero);
 
             await installer.InstallAsync(reinstall: false, _timeout.Token);
@@ -126,7 +129,10 @@ public sealed class RuntimeComponentManagerTests
 
         manager.Unregister(component);
 
-        Assert.That((isCanceled, changes, manager.Find("fake")), Is.EqualTo((true, 1, (RuntimeComponentInstaller?)null)));
+        Assert.That(
+            (isCanceled, changes, manager.Find("fake")),
+            Is.EqualTo((true, 1, (RuntimeComponentInstaller?)null))
+        );
         manager.Register(component);
     }
 
@@ -137,7 +143,11 @@ public sealed class RuntimeComponentManagerTests
         component.Installing = async (context, token) =>
         {
             string work = context.CreateWorkDirectory(Path.Combine(_home, "software"));
-            await context.DownloadAsync(new RuntimeComponentDownload("https://example.com/file"), Path.Combine(work, "file"), token);
+            await context.DownloadAsync(
+                new RuntimeComponentDownload("https://example.com/file"),
+                Path.Combine(work, "file"),
+                token
+            );
         };
         var server = new FakeServer(_ => FakeServer.Ok(new HeldStream(new byte[100], new TaskCompletionSource().Task)));
         RuntimeComponentManager manager = Manager(server);
@@ -233,17 +243,21 @@ public sealed class RuntimeComponentManagerTests
         File.WriteAllText(file, "x");
         using FileStream use = File.OpenRead(file);
 
-        var failure = await Assert.ThrowsAsync<RuntimeComponentException>(() => RuntimeComponentFiles.DeleteDirectoryAsync(directory, _timeout.Token));
+        var failure = await Assert.ThrowsAsync<RuntimeComponentException>(() =>
+            RuntimeComponentFiles.DeleteDirectoryAsync(directory, _timeout.Token)
+        );
 
         Assert.That(failure!.Kind, Is.EqualTo(RuntimeComponentFailureKind.InUse));
         Assert.That(File.Exists(file), Is.True);
     }
 
-    private FakeComponent Component(string id, RuntimeComponentAutoInstall when = RuntimeComponentAutoInstall.WhenNeeded)
-        => new(Path.Combine(_home, id), id) { When = when };
+    private FakeComponent Component(
+        string id,
+        RuntimeComponentAutoInstall when = RuntimeComponentAutoInstall.WhenNeeded
+    ) => new(Path.Combine(_home, id), id) { When = when };
 
-    private RuntimeComponentManager Manager(FakeServer? server = null)
-        => new(_home, () => server ?? new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded.")));
+    private RuntimeComponentManager Manager(FakeServer? server = null) =>
+        new(_home, () => server ?? new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded.")));
 
     private async Task WaitUntilAsync(Func<bool> condition)
     {

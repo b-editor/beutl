@@ -13,14 +13,20 @@ public static class KeyFrameListExtensions
     }
 
     // The keyframe at keyTime, where a key time within a tick of a frame, as a template's can be, is at that frame.
-    internal static IKeyFrame? FindKeyFrameOnFrame(this IEnumerable<IKeyFrame> keyFrames, MediaTime keyTime, Rational rate)
+    internal static IKeyFrame? FindKeyFrameOnFrame(
+        this IEnumerable<IKeyFrame> keyFrames,
+        MediaTime keyTime,
+        Rational rate
+    )
     {
         MediaTime at = MediaTimeJsonConverter.SnapToFrame(keyTime, rate);
         return keyFrames.FirstOrDefault(k => MediaTimeJsonConverter.SnapToFrame(k.KeyTime.Value, rate) == at);
     }
 
     public static (IKeyFrame? Previous, IKeyFrame? Next) GetPreviousAndNextKeyFrame(
-        this ICoreList<IKeyFrame> keyFrames, IKeyFrame keyframe)
+        this ICoreList<IKeyFrame> keyFrames,
+        IKeyFrame keyframe
+    )
     {
         int index = keyFrames.IndexOf(keyframe);
         IKeyFrame? prev = null;
@@ -44,7 +50,9 @@ public static class KeyFrameListExtensions
     }
 
     public static (IKeyFrame? Previous, IKeyFrame? Next) GetPreviousAndNextKeyFrame(
-        this ICoreList<IKeyFrame> keyFrames, MediaTime timeSpan)
+        this ICoreList<IKeyFrame> keyFrames,
+        MediaTime timeSpan
+    )
     {
         int index = keyFrames.IndexAtOrCount(timeSpan);
         IKeyFrame? prev = index > 0 ? keyFrames[index - 1] : null;

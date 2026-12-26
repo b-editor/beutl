@@ -10,21 +10,26 @@ public sealed partial class MeshWarp
 
     private static bool HasArea(Rect bounds) => EffectEditingFrames.HasArea(bounds);
 
-    private static Point MapPoint(Rect bounds, Point normalized)
-        => new(bounds.X + (double)normalized.X * bounds.Width, bounds.Y + (double)normalized.Y * bounds.Height);
+    private static Point MapPoint(Rect bounds, Point normalized) =>
+        new(bounds.X + (double)normalized.X * bounds.Width, bounds.Y + (double)normalized.Y * bounds.Height);
 
     private static float Normalize(float value, float start, float length) => (float)(((double)value - start) / length);
 
     private static Rect TransformBounds((Tessellation Mesh, EffectEditingFrames.Pending? Capture) data, Rect bounds)
     {
-        if (bounds.IsInvalid) return bounds;
-        if (!HasArea(bounds)) return Rect.Empty;
+        if (bounds.IsInvalid)
+            return bounds;
+        if (!HasArea(bounds))
+            return Rect.Empty;
 
         var output = new Rect(MapPoint(bounds, data.Mesh.Minimum), MapPoint(bounds, data.Mesh.Maximum));
         return HasArea(output) ? output : Rect.Empty;
     }
 
-    private static void Apply((Tessellation Mesh, EffectEditingFrames.Pending? Capture) data, CustomFilterEffectContext context)
+    private static void Apply(
+        (Tessellation Mesh, EffectEditingFrames.Pending? Capture) data,
+        CustomFilterEffectContext context
+    )
     {
         Rect sharedBounds = context.Targets.CalculateCompleteBounds();
         EffectEditingFrames.CaptureRendered(data.Capture, context, sharedBounds);
@@ -39,7 +44,8 @@ public sealed partial class MeshWarp
         for (int i = 0; i < context.Targets.Count; i++)
         {
             EffectTarget target = context.Targets[i];
-            if (!target.IsMaterialized) continue;
+            if (!target.IsMaterialized)
+                continue;
 
             Tessellation? tileMesh = data.Mesh;
             Rect warpBounds = target.Bounds;
@@ -89,9 +95,20 @@ public sealed partial class MeshWarp
             EffectTarget output = context.CreateTarget(bounds, target);
             try
             {
-                if (!output.IsEmpty && TriangleWarpRenderer.Draw(
-                        warpBounds, tileMesh.Rest, tileMesh.Warped, tileMesh.Indices, tileMesh.GetOutline(edges),
-                        context, target, output, s_logger))
+                if (
+                    !output.IsEmpty
+                    && TriangleWarpRenderer.Draw(
+                        warpBounds,
+                        tileMesh.Rest,
+                        tileMesh.Warped,
+                        tileMesh.Indices,
+                        tileMesh.GetOutline(edges),
+                        context,
+                        target,
+                        output,
+                        s_logger
+                    )
+                )
                     context.Targets[i] = output;
             }
             finally
@@ -130,7 +147,8 @@ public sealed partial class MeshWarp
         float strength,
         MeshWarpInterpolation interpolation,
         int rows,
-        int columns)
+        int columns
+    )
     {
         internal const float SampleMergeEpsilon = 1e-6f;
         private readonly int _rows = rows;
@@ -159,8 +177,9 @@ public sealed partial class MeshWarp
                 for (int row = 0; row < _rows; row++)
                 {
                     int vertex = row * stride + _columns - 1;
-                    outline.Add(new(vertex + 1, vertex + stride + 1, vertex + stride,
-                        Triangle(row, _columns - 1, second: true)));
+                    outline.Add(
+                        new(vertex + 1, vertex + stride + 1, vertex + stride, Triangle(row, _columns - 1, second: true))
+                    );
                 }
             }
 
@@ -169,8 +188,9 @@ public sealed partial class MeshWarp
                 for (int column = 0; column < _columns; column++)
                 {
                     int vertex = (_rows - 1) * stride + column;
-                    outline.Add(new(vertex + stride + 1, vertex + stride, vertex + 1,
-                        Triangle(_rows - 1, column, second: true)));
+                    outline.Add(
+                        new(vertex + stride + 1, vertex + stride, vertex + 1, Triangle(_rows - 1, column, second: true))
+                    );
                 }
             }
 
@@ -195,7 +215,8 @@ public sealed partial class MeshWarp
             for (int i = 0; i < targets.Count; i++)
             {
                 EffectTarget target = targets[i];
-                if (!target.IsMaterialized) continue;
+                if (!target.IsMaterialized)
+                    continue;
 
                 boundaryXs.Add(Normalize(target.Bounds.X, sharedBounds.X, sharedBounds.Width));
                 boundaryXs.Add(Normalize(target.Bounds.Right, sharedBounds.X, sharedBounds.Width));
@@ -224,7 +245,8 @@ public sealed partial class MeshWarp
 
         public Tessellation? CreateSubMesh(Rect normalizedSubRect, float[] sharedXs, float[] sharedYs)
         {
-            if (!HasArea(normalizedSubRect)) return null;
+            if (!HasArea(normalizedSubRect))
+                return null;
 
             float[] tileXs = SliceRange(sharedXs, normalizedSubRect.X, normalizedSubRect.Right);
             float[] tileYs = SliceRange(sharedYs, normalizedSubRect.Y, normalizedSubRect.Bottom);
@@ -236,22 +258,30 @@ public sealed partial class MeshWarp
 
         public Tessellation? CreateGlobalSubMesh(Rect normalizedSubRect)
         {
-            if (!HasArea(normalizedSubRect)) return null;
+            if (!HasArea(normalizedSubRect))
+                return null;
 
             int subdivisions = FitSubdivisions(grid, 3, 3);
             float[] tileXs = SliceRange(
-                MergeWithGlobal(SortAndDeduplicate([normalizedSubRect.X, normalizedSubRect.Right]), grid.Columns * subdivisions),
-                normalizedSubRect.X, normalizedSubRect.Right);
+                MergeWithGlobal(
+                    SortAndDeduplicate([normalizedSubRect.X, normalizedSubRect.Right]),
+                    grid.Columns * subdivisions
+                ),
+                normalizedSubRect.X,
+                normalizedSubRect.Right
+            );
             float[] tileYs = SliceRange(
-                MergeWithGlobal(SortAndDeduplicate([normalizedSubRect.Y, normalizedSubRect.Bottom]), grid.Rows * subdivisions),
-                normalizedSubRect.Y, normalizedSubRect.Bottom);
+                MergeWithGlobal(
+                    SortAndDeduplicate([normalizedSubRect.Y, normalizedSubRect.Bottom]),
+                    grid.Rows * subdivisions
+                ),
+                normalizedSubRect.Y,
+                normalizedSubRect.Bottom
+            );
             return CreateFromSamples(grid, strength, interpolation, tileXs, tileYs, normalizedSubRect);
         }
 
-        public static Tessellation? Create(
-            MeshWarpGrid grid,
-            float strength,
-            MeshWarpInterpolation interpolation)
+        public static Tessellation? Create(MeshWarpGrid grid, float strength, MeshWarpInterpolation interpolation)
         {
             int subdivisions = FitSubdivisions(grid, 1, 1);
             int rows = grid.Rows * subdivisions;
@@ -272,7 +302,8 @@ public sealed partial class MeshWarp
             MeshWarpInterpolation interpolation,
             float[] xs,
             float[] ys,
-            Rect? normalizedSubRect)
+            Rect? normalizedSubRect
+        )
         {
             if (xs.Length < 2 || ys.Length < 2 || (long)xs.Length * ys.Length > ushort.MaxValue)
                 return null;
@@ -281,15 +312,21 @@ public sealed partial class MeshWarp
             int columns = xs.Length - 1;
             int stride = columns + 1;
             var result = new Tessellation(grid, strength, interpolation, rows, columns);
-            float left = float.PositiveInfinity, top = float.PositiveInfinity;
-            float right = float.NegativeInfinity, bottom = float.NegativeInfinity;
+            float left = float.PositiveInfinity,
+                top = float.PositiveInfinity;
+            float right = float.NegativeInfinity,
+                bottom = float.NegativeInfinity;
             int nextIndex = 0;
 
             for (int row = 0; row <= rows; row++)
             {
                 float sharedY = ys[row];
                 float tileRestY = normalizedSubRect is { } subForY
-                    ? row == 0 ? 0f : row == rows ? 1f : Math.Clamp(Normalize(sharedY, subForY.Y, subForY.Height), 0f, 1f)
+                    ? row == 0
+                        ? 0f
+                        : row == rows
+                            ? 1f
+                            : Math.Clamp(Normalize(sharedY, subForY.Y, subForY.Height), 0f, 1f)
                     : sharedY;
 
                 for (int column = 0; column <= columns; column++)
@@ -297,12 +334,17 @@ public sealed partial class MeshWarp
                     int vertex = row * stride + column;
                     float sharedX = xs[column];
                     float tileRestX = normalizedSubRect is { } subForX
-                        ? column == 0 ? 0f : column == columns ? 1f : Math.Clamp(Normalize(sharedX, subForX.X, subForX.Width), 0f, 1f)
+                        ? column == 0
+                            ? 0f
+                            : column == columns
+                                ? 1f
+                                : Math.Clamp(Normalize(sharedX, subForX.X, subForX.Width), 0f, 1f)
                         : sharedX;
 
                     var sharedRest = new Point(sharedX, sharedY);
                     Point warped = MeshWarpGrid.Lerp(sharedRest, grid.Evaluate(sharedRest, interpolation), strength);
-                    if (!MeshWarpGrid.IsFinite(warped)) return null;
+                    if (!MeshWarpGrid.IsFinite(warped))
+                        return null;
 
                     result.Rest[vertex] = new Point(tileRestX, tileRestY);
                     result.Warped[vertex] = warped;
@@ -338,12 +380,14 @@ public sealed partial class MeshWarp
             return subdivisions;
         }
 
-        private static bool FitsIndices(MeshWarpGrid grid, int subdivisions, int extraRows, int extraColumns)
-            => (long)(grid.Rows * subdivisions + extraRows) * (grid.Columns * subdivisions + extraColumns) <= ushort.MaxValue;
+        private static bool FitsIndices(MeshWarpGrid grid, int subdivisions, int extraRows, int extraColumns) =>
+            (long)(grid.Rows * subdivisions + extraRows) * (grid.Columns * subdivisions + extraColumns)
+            <= ushort.MaxValue;
 
         private static float[] SortAndDeduplicate(List<float> values)
         {
-            if (values.Count == 0) return [];
+            if (values.Count == 0)
+                return [];
             values.Sort();
             var result = new List<float>(values.Count) { values[0] };
             for (int i = 1; i < values.Count; i++)
@@ -373,10 +417,13 @@ public sealed partial class MeshWarp
         private static bool ContainsNear(float[] sorted, float value)
         {
             int idx = Array.BinarySearch(sorted, value);
-            if (idx >= 0) return true;
+            if (idx >= 0)
+                return true;
             int next = ~idx;
-            if (next < sorted.Length && MathF.Abs(sorted[next] - value) <= SampleMergeEpsilon) return true;
-            if (next > 0 && MathF.Abs(sorted[next - 1] - value) <= SampleMergeEpsilon) return true;
+            if (next < sorted.Length && MathF.Abs(sorted[next] - value) <= SampleMergeEpsilon)
+                return true;
+            if (next > 0 && MathF.Abs(sorted[next - 1] - value) <= SampleMergeEpsilon)
+                return true;
             return false;
         }
 
@@ -396,10 +443,13 @@ public sealed partial class MeshWarp
         private static int FindNearestIndex(float[] sorted, float value)
         {
             int idx = Array.BinarySearch(sorted, value);
-            if (idx >= 0) return idx;
+            if (idx >= 0)
+                return idx;
             int next = ~idx;
-            if (next == 0) return 0;
-            if (next >= sorted.Length) return sorted.Length - 1;
+            if (next == 0)
+                return 0;
+            if (next >= sorted.Length)
+                return sorted.Length - 1;
             return MathF.Abs(sorted[next] - value) < MathF.Abs(value - sorted[next - 1]) ? next : next - 1;
         }
     }
@@ -411,16 +461,19 @@ public sealed partial class MeshWarp
 
         protected override void ApplyTo(FilterEffectContext context)
         {
-            EffectEditingFrames.Pending? capture = context.IsPreviewFrame && GetOriginal() is MeshWarp owner
-                ? owner._editingFrames.CaptureOrDefer(EvaluationContext, context.Bounds)
-                : null;
+            EffectEditingFrames.Pending? capture =
+                context.IsPreviewFrame && GetOriginal() is MeshWarp owner
+                    ? owner._editingFrames.CaptureOrDefer(EvaluationContext, context.Bounds)
+                    : null;
 
             if (float.IsFinite(Strength) && Strength != 0 && Mesh is not null && !Mesh.IsIdentity())
             {
                 if (_tessellationVersion != Version)
                 {
                     MeshWarpGrid grid = Mesh.Resample(Rows, Columns, Interpolation);
-                    _tessellation = grid.IsIdentity() ? null : Tessellation.Create(grid, Strength / 100f, Interpolation);
+                    _tessellation = grid.IsIdentity()
+                        ? null
+                        : Tessellation.Create(grid, Strength / 100f, Interpolation);
                     _tessellationVersion = Version;
                 }
 
@@ -432,8 +485,12 @@ public sealed partial class MeshWarp
             }
 
             if (capture is { } pendingCapture)
-                context.CustomEffect(pendingCapture, EffectEditingFrames.CaptureOnly, static (_, r) => r,
-                    CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.AcceptsMaterializedTargets);
+                context.CustomEffect(
+                    pendingCapture,
+                    EffectEditingFrames.CaptureOnly,
+                    static (_, r) => r,
+                    CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.AcceptsMaterializedTargets
+                );
         }
     }
 }

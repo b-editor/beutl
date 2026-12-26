@@ -11,8 +11,15 @@ internal sealed class AgentAttachment : AgentBindable, IDisposable
     internal const long MaxImageBytes = 20L * 1024 * 1024;
     private readonly Action<AgentAttachment> _remove;
 
-    private AgentAttachment(AgentAttachedFile file, string label, string detail, Icon icon,
-        Bitmap? thumbnail, Action<AgentAttachment> remove, string? preview = null)
+    private AgentAttachment(
+        AgentAttachedFile file,
+        string label,
+        string detail,
+        Icon icon,
+        Bitmap? thumbnail,
+        Action<AgentAttachment> remove,
+        string? preview = null
+    )
     {
         File = file;
         Label = label;
@@ -28,7 +35,11 @@ internal sealed class AgentAttachment : AgentBindable, IDisposable
     public string Label { get; }
     public string Detail { get; }
     public Icon Icon { get; }
-    public Bitmap? Thumbnail { get; private set => Set(ref field, value); }
+    public Bitmap? Thumbnail
+    {
+        get;
+        private set => Set(ref field, value);
+    }
     public bool HasThumbnail => Thumbnail is not null;
     public bool IsPastedText => File.MediaType == AgentAttachmentStore.PastedTextMediaType;
     public string RemoveLabel => AgentStrings.RemoveAttachment;
@@ -41,29 +52,47 @@ internal sealed class AgentAttachment : AgentBindable, IDisposable
         if (file.MediaType == AgentAttachmentStore.PastedTextMediaType)
         {
             var (pastedDetail, preview) = ReadPastedText(file.Path);
-            return new AgentAttachment(file, AgentStrings.PastedText, pastedDetail, Icon.Document, null, remove, preview);
+            return new AgentAttachment(
+                file,
+                AgentStrings.PastedText,
+                pastedDetail,
+                Icon.Document,
+                null,
+                remove,
+                preview
+            );
         }
 
         string name = System.IO.Path.GetFileName(file.Path);
-        string label = !string.IsNullOrWhiteSpace(file.Label)
-            ? file.Label
+        string label =
+            !string.IsNullOrWhiteSpace(file.Label) ? file.Label
             : file.MediaType == "image/png"
                 ? name.StartsWith(AgentAttachmentStore.PastedImagePrefix, StringComparison.Ordinal)
-                    ? AgentStrings.PastedImage
+                        ? AgentStrings.PastedImage
                     : AgentStrings.CurrentFrame
-                : name;
+            : name;
         string extension = System.IO.Path.GetExtension(file.Path).TrimStart('.').ToLowerInvariant();
         string detail = !string.IsNullOrWhiteSpace(file.Detail) ? file.Detail : extension.ToUpperInvariant();
         string? type = file.MediaType?.Split('/', 2)[0].ToLowerInvariant();
         var icon = (type, extension) switch
         {
-            ("image", _) or (_, "png" or "jpg" or "jpeg" or "webp" or "gif" or "bmp" or "tif" or "tiff" or "avif" or "ico") => Icon.Image,
-            ("video", _) or (_, "mp4" or "m4v" or "mov" or "mkv" or "avi" or "webm" or "wmv" or "mpeg" or "mpg") => Icon.Video,
-            ("audio", _) or (_, "mp3" or "wav" or "m4a" or "aac" or "flac" or "ogg" or "opus" or "aiff") => Icon.MusicNote2,
-            _ => Icon.Document
+            ("image", _)
+            or (_, "png" or "jpg" or "jpeg" or "webp" or "gif" or "bmp" or "tif" or "tiff" or "avif" or "ico") =>
+                Icon.Image,
+            ("video", _) or (_, "mp4" or "m4v" or "mov" or "mkv" or "avi" or "webm" or "wmv" or "mpeg" or "mpg") =>
+                Icon.Video,
+            ("audio", _) or (_, "mp3" or "wav" or "m4a" or "aac" or "flac" or "ogg" or "opus" or "aiff") =>
+                Icon.MusicNote2,
+            _ => Icon.Document,
         };
-        return new AgentAttachment(file, label, detail, icon,
-            icon == Icon.Image ? DecodeThumbnail(file.Path) : null, remove);
+        return new AgentAttachment(
+            file,
+            label,
+            detail,
+            icon,
+            icon == Icon.Image ? DecodeThumbnail(file.Path) : null,
+            remove
+        );
     }
 
     public void Remove() => _remove(this);
@@ -127,5 +156,6 @@ internal sealed class AgentAttachment : AgentBindable, IDisposable
         return count;
     }
 
-    internal static Bitmap? DecodeThumbnail(string path) => AgentImagePreview.DecodeFile(path, ThumbnailExtent, ThumbnailExtent);
+    internal static Bitmap? DecodeThumbnail(string path) =>
+        AgentImagePreview.DecodeFile(path, ThumbnailExtent, ThumbnailExtent);
 }

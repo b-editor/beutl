@@ -25,13 +25,9 @@ public sealed class RenderNodeAuthoringContractTests
             Assert.Multiple(() =>
             {
                 Assert.That(context.Inputs, Has.Count.EqualTo(2));
-                Assert.That(
-                    context.Inputs[0].TryGetMetadata(out RenderFragmentMetadata firstMetadata),
-                    Is.True);
+                Assert.That(context.Inputs[0].TryGetMetadata(out RenderFragmentMetadata firstMetadata), Is.True);
                 Assert.That(firstMetadata.Bounds, Is.EqualTo(firstBounds));
-                Assert.That(
-                    context.Inputs[1].TryGetMetadata(out RenderFragmentMetadata secondMetadata),
-                    Is.True);
+                Assert.That(context.Inputs[1].TryGetMetadata(out RenderFragmentMetadata secondMetadata), Is.True);
                 Assert.That(secondMetadata.Bounds, Is.EqualTo(secondBounds));
                 Assert.That(context.TryCalculateInputBounds(out Rect inputBounds), Is.True);
                 Assert.That(inputBounds, Is.EqualTo(firstBounds.Union(secondBounds)));
@@ -89,14 +85,13 @@ public sealed class RenderNodeAuthoringContractTests
 
         var stateMappedBounds = new List<Rect>();
         using var stateNode = new DelegateContainerNode(context =>
-            context.PublishMappedInputs(
-                stateMappedBounds,
-                static (current, input, observedBounds) =>
-                {
-                    Assert.That(input.TryGetMetadata(out RenderFragmentMetadata metadata), Is.True);
-                    observedBounds.Add(metadata.Bounds);
-                    return current.Opacity(input, 0.75f);
-                }));
+            context.PublishMappedInputs(stateMappedBounds, static (current, input, observedBounds) =>
+            {
+                Assert.That(input.TryGetMetadata(out RenderFragmentMetadata metadata), Is.True);
+                observedBounds.Add(metadata.Bounds);
+                return current.Opacity(input, 0.75f);
+            })
+        );
         stateNode.AddChild(SourceNode(firstBounds));
 
         RenderNodeMeasurement stateMeasurement = Measure(stateNode);
@@ -105,7 +100,8 @@ public sealed class RenderNodeAuthoringContractTests
         {
             Assert.That(
                 mappedInputs.Select(static snapshot => snapshot.Bounds),
-                Is.EqualTo(new[] { firstBounds, secondBounds }));
+                Is.EqualTo(new[] { firstBounds, secondBounds })
+            );
             Assert.That(mappedOutputs, Is.EqualTo(mappedInputs));
             Assert.That(simpleMeasurement.ValueCardinality, Is.EqualTo(RenderValueCardinality.Exactly(2)));
             Assert.That(simpleMeasurement.HasContributingValues, Is.True);
@@ -123,13 +119,12 @@ public sealed class RenderNodeAuthoringContractTests
     {
         var mapperCalls = new List<int>();
         using var node = new DelegateContainerNode(context =>
-            context.PublishMappedInputs(
-                mapperCalls,
-                static (current, input, calls) =>
-                {
-                    calls.Add(0);
-                    return current.Opacity(input, 0.5f);
-                }));
+            context.PublishMappedInputs(mapperCalls, static (current, input, calls) =>
+            {
+                calls.Add(0);
+                return current.Opacity(input, 0.5f);
+            })
+        );
 
         RenderNodeMeasurement measurement = Measure(node);
 
@@ -151,7 +146,8 @@ public sealed class RenderNodeAuthoringContractTests
             {
                 context.Publish(input);
                 return context.Opacity(input, 0.5f);
-            }));
+            })
+        );
         node.AddChild(SourceNode(new Rect(0, 0, 10, 10)));
 
         InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(() => Measure(node));
@@ -168,29 +164,33 @@ public sealed class RenderNodeAuthoringContractTests
 
         using var node = new DelegateNode(context =>
         {
-            RenderFragmentHandle first = context.OpaqueSource(SourceDescription(
-                firstBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Vector));
-            RenderFragmentHandle second = context.OpaqueSource(SourceDescription(
-                secondBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Custom(static _ => 2f)));
-            RenderFragmentHandle map = context.OpaqueMap(
-                first,
-                MapDescription(RenderValueCardinality.ZeroOrOne));
+            RenderFragmentHandle first = context.OpaqueSource(
+                SourceDescription(firstBounds, RenderValueCardinality.Single, RenderScaleContract.Vector)
+            );
+            RenderFragmentHandle second = context.OpaqueSource(
+                SourceDescription(
+                    secondBounds,
+                    RenderValueCardinality.Single,
+                    RenderScaleContract.Custom(static _ => 2f)
+                )
+            );
+            RenderFragmentHandle map = context.OpaqueMap(first, MapDescription(RenderValueCardinality.ZeroOrOne));
             RenderFragmentHandle combine = context.OpaqueCombine(
                 [first, second],
-                CombineDescription(RenderValueCardinality.Single));
+                CombineDescription(RenderValueCardinality.Single)
+            );
             RenderFragmentHandle expand = context.OpaqueExpand(
                 [first, second],
-                CombineDescription(RenderValueCardinality.Dynamic));
+                CombineDescription(RenderValueCardinality.Dynamic)
+            );
             RenderFragmentHandle emptyCombine = context.OpaqueCombine(
                 [],
-                EmptyInputDescription(RenderValueCardinality.ZeroOrOne));
+                EmptyInputDescription(RenderValueCardinality.ZeroOrOne)
+            );
             RenderFragmentHandle emptyExpand = context.OpaqueExpand(
                 [],
-                EmptyInputDescription(RenderValueCardinality.Dynamic));
+                EmptyInputDescription(RenderValueCardinality.Dynamic)
+            );
 
             observed["source"] = FragmentSnapshot.From(first);
             observed["map"] = FragmentSnapshot.From(map);
@@ -245,8 +245,7 @@ public sealed class RenderNodeAuthoringContractTests
         var bounds = new Rect(4, 6, 20, 10);
         var observed = new Dictionary<string, FragmentSnapshot>();
         var fallbackBrush = new FallbackBrush();
-        using Brush.Resource fallbackMask =
-            (Brush.Resource)fallbackBrush.ToResource(CompositionContext.Default);
+        using Brush.Resource fallbackMask = (Brush.Resource)fallbackBrush.ToResource(CompositionContext.Default);
 
         using var node = new DelegateNode(context =>
         {
@@ -259,22 +258,15 @@ public sealed class RenderNodeAuthoringContractTests
                     static _ => throw new AssertionException("Metadata queries must not execute target commands."),
                     TargetRegion.Region(bounds),
                     bounds,
-                    RenderHitTestContract.OutputBounds));
+                    RenderHitTestContract.OutputBounds
+                )
+            );
 
             RenderFragmentHandle opacityValue = context.Opacity(source, 0.5f);
             RenderFragmentHandle opacityCommand = context.Opacity(command, 0.5f);
-            RenderFragmentHandle maskValue = context.OpacityMask(
-                source,
-                whiteMask,
-                bounds);
-            RenderFragmentHandle maskCommand = context.OpacityMask(
-                command,
-                whiteMask,
-                bounds);
-            RenderFragmentHandle maskFallback = context.OpacityMask(
-                source,
-                fallbackMaskToken,
-                bounds);
+            RenderFragmentHandle maskValue = context.OpacityMask(source, whiteMask, bounds);
+            RenderFragmentHandle maskCommand = context.OpacityMask(command, whiteMask, bounds);
+            RenderFragmentHandle maskFallback = context.OpacityMask(source, fallbackMaskToken, bounds);
             RenderFragmentHandle blend = context.Blend(source, BlendMode.SrcOver);
             RenderFragmentHandle targetScope = context.TargetScope(
                 source,
@@ -282,10 +274,10 @@ public sealed class RenderNodeAuthoringContractTests
                     static _ => throw new AssertionException("Metadata queries must not execute target scopes."),
                     RenderBoundsContract.Identity,
                     RenderHitTestContract.AnyInput,
-                    RenderScaleContract.PreserveInputSupply));
-            RenderFragmentHandle targetLayer = context.TargetLayerScope(
-                [source, command],
-                TargetRegion.Region(bounds));
+                    RenderScaleContract.PreserveInputSupply
+                )
+            );
+            RenderFragmentHandle targetLayer = context.TargetLayerScope([source, command], TargetRegion.Region(bounds));
             RenderFragmentHandle layer = context.Layer([source, command], bounds);
 
             observed["opacity-value"] = FragmentSnapshot.From(opacityValue);
@@ -301,12 +293,12 @@ public sealed class RenderNodeAuthoringContractTests
 
             Assert.That(
                 () => context.OpaqueMap(command, MapDescription(RenderValueCardinality.Single)),
-                Throws.TypeOf<ArgumentException>());
+                Throws.TypeOf<ArgumentException>()
+            );
             Assert.That(() => context.ContributeValues(command), Throws.TypeOf<ArgumentException>());
 
             context.Drop(targetLayer);
-            context.PublishRange(
-                [opacityValue, maskValue, maskFallback, blend, targetScope, layer]);
+            context.PublishRange([opacityValue, maskValue, maskFallback, blend, targetScope, layer]);
         });
 
         _ = Measure(node, targetDomain: bounds);
@@ -351,7 +343,9 @@ public sealed class RenderNodeAuthoringContractTests
                 MaterializedInputDescription.FromRenderTarget(
                     targetToken,
                     new RenderPlacement(bounds, EffectiveScale.At(2)),
-                    RenderHitTestContract.OutputBounds));
+                    RenderHitTestContract.OutputBounds
+                )
+            );
             materialized = FragmentSnapshot.From(input);
 
             RenderFragmentHandle declaredResourceSource = context.OpaqueSource(
@@ -361,11 +355,9 @@ public sealed class RenderNodeAuthoringContractTests
                     RenderHitTestContract.None,
                     RenderValueCardinality.Single,
                     RenderScaleContract.Vector,
-                    resources:
-                    [
-                        s_ownedSlot.Bind(ownedToken),
-                        s_borrowedSlot.Bind(borrowedToken),
-                    ]));
+                    resources: [s_ownedSlot.Bind(ownedToken), s_borrowedSlot.Bind(borrowedToken)]
+                )
+            );
             context.PublishRange([input, declaredResourceSource]);
         });
 
@@ -413,14 +405,14 @@ public sealed class RenderNodeAuthoringContractTests
                     static _ => { },
                     TargetRegion.Region(bounds),
                     Rect.Empty,
-                    RenderHitTestContract.None));
+                    RenderHitTestContract.None
+                )
+            );
             context.Publish(command);
             context.Publish(command);
         });
 
-        Assert.That(
-            () => Measure(effectfulNode, targetDomain: bounds),
-            Throws.TypeOf<InvalidOperationException>());
+        Assert.That(() => Measure(effectfulNode, targetDomain: bounds), Throws.TypeOf<InvalidOperationException>());
 
         using var indirectWrapperNode = new DelegateNode(context =>
         {
@@ -430,11 +422,10 @@ public sealed class RenderNodeAuthoringContractTests
                     static _ => { },
                     TargetRegion.Region(bounds),
                     Rect.Empty,
-                    RenderHitTestContract.None));
-            context.PublishRange([
-                context.Opacity(command, 0.5f),
-                context.Opacity(command, 0.75f),
-            ]);
+                    RenderHitTestContract.None
+                )
+            );
+            context.PublishRange([context.Opacity(command, 0.5f), context.Opacity(command, 0.75f)]);
         });
         using var duplicateLayerInputNode = new DelegateNode(context =>
         {
@@ -444,7 +435,9 @@ public sealed class RenderNodeAuthoringContractTests
                     static _ => { },
                     TargetRegion.Region(bounds),
                     Rect.Empty,
-                    RenderHitTestContract.None));
+                    RenderHitTestContract.None
+                )
+            );
             context.Publish(context.Layer([command, command], bounds));
         });
 
@@ -452,10 +445,12 @@ public sealed class RenderNodeAuthoringContractTests
         {
             Assert.That(
                 () => Measure(indirectWrapperNode, targetDomain: bounds),
-                Throws.TypeOf<InvalidOperationException>());
+                Throws.TypeOf<InvalidOperationException>()
+            );
             Assert.That(
                 () => Measure(duplicateLayerInputNode, targetDomain: bounds),
-                Throws.TypeOf<InvalidOperationException>());
+                Throws.TypeOf<InvalidOperationException>()
+            );
         });
     }
 
@@ -467,22 +462,25 @@ public sealed class RenderNodeAuthoringContractTests
 
         using var node = new DelegateNode(context =>
         {
-            RenderFragmentHandle source = context.OpaqueSource(SourceDescription(
-                bounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Custom(static scaleContext =>
-                {
-                    Assert.Multiple(() =>
+            RenderFragmentHandle source = context.OpaqueSource(
+                SourceDescription(
+                    bounds,
+                    RenderValueCardinality.Single,
+                    RenderScaleContract.Custom(static scaleContext =>
                     {
-                        // Is.Empty is a get-only static property NUnit ships as metadata, so BESG004 cannot
-                        // read its getter and reports it; Is.EqualTo is a method and states the same thing.
-                        Assert.That(scaleContext.InputSupplies.Count, Is.EqualTo(0));
-                        Assert.That(scaleContext.OutputBounds, Is.EqualTo(new Rect(0, 0, 100, 80)));
-                        Assert.That(scaleContext.OutputScale, Is.EqualTo(1.5f));
-                        Assert.That(scaleContext.MaxWorkingScale, Is.EqualTo(4));
-                    });
-                    return 6;
-                })));
+                        Assert.Multiple(() =>
+                        {
+                            // Is.Empty is a get-only static property NUnit ships as metadata, so BESG004 cannot
+                            // read its getter and reports it; Is.EqualTo is a method and states the same thing.
+                            Assert.That(scaleContext.InputSupplies.Count, Is.EqualTo(0));
+                            Assert.That(scaleContext.OutputBounds, Is.EqualTo(new Rect(0, 0, 100, 80)));
+                            Assert.That(scaleContext.OutputScale, Is.EqualTo(1.5f));
+                            Assert.That(scaleContext.MaxWorkingScale, Is.EqualTo(4));
+                        });
+                        return 6;
+                    })
+                )
+            );
             Assert.That(source.TryGetMetadata(out RenderFragmentMetadata metadata), Is.True);
             observedScale = metadata.EffectiveScale;
             context.Publish(source);
@@ -502,19 +500,24 @@ public sealed class RenderNodeAuthoringContractTests
             Assert.That(RenderScaleUtilities.SanitizeMaxWorkingScale(3), Is.EqualTo(3));
             Assert.That(
                 RenderScaleUtilities.ResolveWorkingScale(inputs, outputScale: 1.5f, maxWorkingScale: 2.5f),
-                Is.EqualTo(2.5f));
+                Is.EqualTo(2.5f)
+            );
             Assert.That(clamped, Is.GreaterThan(0).And.LessThan(1));
             Assert.That(
                 Math.Ceiling(20_000d * clamped),
-                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+            );
         });
 
         using var invalidNode = new DelegateNode(context =>
         {
-            _ = context.OpaqueSource(SourceDescription(
-                bounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Custom(static _ => float.NaN)));
+            _ = context.OpaqueSource(
+                SourceDescription(
+                    bounds,
+                    RenderValueCardinality.Single,
+                    RenderScaleContract.Custom(static _ => float.NaN)
+                )
+            );
         });
         Assert.That(() => Measure(invalidNode), Throws.TypeOf<InvalidOperationException>());
     }
@@ -565,9 +568,7 @@ public sealed class RenderNodeAuthoringContractTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(
-                    symbolicFilter.TryGetMetadata(out RenderFragmentMetadata filterMetadata),
-                    Is.False);
+                Assert.That(symbolicFilter.TryGetMetadata(out RenderFragmentMetadata filterMetadata), Is.False);
                 Assert.That(filterMetadata, Is.EqualTo(default(RenderFragmentMetadata)));
                 Assert.That(symbolicFilter.TryHitTest(layerDomain.Center, out bool filterHit), Is.False);
                 Assert.That(filterHit, Is.False);
@@ -575,9 +576,7 @@ public sealed class RenderNodeAuthoringContractTests
                 Assert.That(symbolicFilter.ContributesValuesToTarget, Is.True);
                 Assert.That(symbolicFilter.CanBeUsedAsValueInput, Is.True);
 
-                Assert.That(
-                    symbolicBackdrop.TryGetMetadata(out RenderFragmentMetadata backdropMetadata),
-                    Is.False);
+                Assert.That(symbolicBackdrop.TryGetMetadata(out RenderFragmentMetadata backdropMetadata), Is.False);
                 Assert.That(backdropMetadata, Is.EqualTo(default(RenderFragmentMetadata)));
                 Assert.That(symbolicBackdrop.TryHitTest(layerDomain.Center, out bool backdropHit), Is.False);
                 Assert.That(backdropHit, Is.False);
@@ -585,9 +584,7 @@ public sealed class RenderNodeAuthoringContractTests
                 Assert.That(symbolicBackdrop.ContributesValuesToTarget, Is.False);
                 Assert.That(symbolicBackdrop.CanBeUsedAsValueInput, Is.True);
 
-                Assert.That(
-                    symbolicDescendant.TryGetMetadata(out RenderFragmentMetadata descendantMetadata),
-                    Is.False);
+                Assert.That(symbolicDescendant.TryGetMetadata(out RenderFragmentMetadata descendantMetadata), Is.False);
                 Assert.That(descendantMetadata, Is.EqualTo(default(RenderFragmentMetadata)));
                 Assert.That(symbolicDescendant.TryHitTest(layerDomain.Center, out bool descendantHit), Is.False);
                 Assert.That(descendantHit, Is.False);
@@ -631,13 +628,16 @@ public sealed class RenderNodeAuthoringContractTests
             Assert.That(() => RenderValueCardinality.Range(-1, null), Throws.TypeOf<ArgumentOutOfRangeException>());
             Assert.That(() => RenderValueCardinality.Range(2, 1), Throws.TypeOf<ArgumentOutOfRangeException>());
             Assert.That(
-                () => RenderDescriptionFactory.Opaque(
-                    static _ => { },
-                    OpaqueRenderBoundsContract.Source(new Rect(0, 0, 1, 1)),
-                    RenderHitTestContract.None,
-                    default,
-                    RenderScaleContract.Vector),
-                Throws.TypeOf<ArgumentException>());
+                () =>
+                    RenderDescriptionFactory.Opaque(
+                        static _ => { },
+                        OpaqueRenderBoundsContract.Source(new Rect(0, 0, 1, 1)),
+                        RenderHitTestContract.None,
+                        default,
+                        RenderScaleContract.Vector
+                    ),
+                Throws.TypeOf<ArgumentException>()
+            );
         });
 
         using var invalidMap = new DelegateNode(context =>
@@ -650,9 +650,7 @@ public sealed class RenderNodeAuthoringContractTests
         using var invalidCombine = new DelegateNode(context =>
         {
             RenderFragmentHandle source = context.OpaqueSource(SourceDescription(new Rect(0, 0, 1, 1)));
-            _ = context.OpaqueCombine(
-                [source],
-                CombineDescription(RenderValueCardinality.Exactly(2)));
+            _ = context.OpaqueCombine([source], CombineDescription(RenderValueCardinality.Exactly(2)));
         });
         Assert.That(() => Measure(invalidCombine), Throws.TypeOf<ArgumentException>());
     }
@@ -666,20 +664,22 @@ public sealed class RenderNodeAuthoringContractTests
         });
     }
 
-    private static OpaqueRenderDescription SourceDescription(Rect bounds)
-        => SourceDescription(bounds, RenderValueCardinality.Single, RenderScaleContract.Vector);
+    private static OpaqueRenderDescription SourceDescription(Rect bounds) =>
+        SourceDescription(bounds, RenderValueCardinality.Single, RenderScaleContract.Vector);
 
     private static OpaqueRenderDescription SourceDescription(
         Rect bounds,
         RenderValueCardinality cardinality,
-        RenderScaleContract scale)
+        RenderScaleContract scale
+    )
     {
         return RenderDescriptionFactory.Opaque(
             static _ => throw new AssertionException("Metadata queries must not execute opaque callbacks."),
             OpaqueRenderBoundsContract.Source(bounds),
             RenderHitTestContract.OutputBounds,
             cardinality,
-            scale);
+            scale
+        );
     }
 
     private static OpaqueRenderDescription MapDescription(RenderValueCardinality cardinality)
@@ -689,7 +689,8 @@ public sealed class RenderNodeAuthoringContractTests
             OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
             RenderHitTestContract.AnyInput,
             cardinality,
-            RenderScaleContract.PreserveInputSupply);
+            RenderScaleContract.PreserveInputSupply
+        );
     }
 
     private static OpaqueRenderDescription CombineDescription(RenderValueCardinality cardinality)
@@ -699,18 +700,19 @@ public sealed class RenderNodeAuthoringContractTests
             OpaqueRenderBoundsContract.FullInputs(UnionAll),
             RenderHitTestContract.AnyInput,
             cardinality,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
     }
 
     private static OpaqueRenderDescription EmptyInputDescription(RenderValueCardinality cardinality)
     {
         return RenderDescriptionFactory.Opaque(
             static _ => throw new AssertionException("Metadata queries must not execute opaque callbacks."),
-            OpaqueRenderBoundsContract.FullInputs(
-                static _ => new Rect(40, 50, 3, 2)),
+            OpaqueRenderBoundsContract.FullInputs(static _ => new Rect(40, 50, 3, 2)),
             RenderHitTestContract.OutputBounds,
             cardinality,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
     }
 
     private static Rect UnionAll(IReadOnlyList<Rect> inputs)
@@ -728,7 +730,8 @@ public sealed class RenderNodeAuthoringContractTests
         RenderNode node,
         Rect? targetDomain = null,
         float outputScale = 1,
-        float maxWorkingScale = float.PositiveInfinity)
+        float maxWorkingScale = float.PositiveInfinity
+    )
     {
         using var renderer = new RenderNodeRenderer(
             node,
@@ -739,7 +742,8 @@ public sealed class RenderNodeAuthoringContractTests
                 OutputScale = outputScale,
                 MaxWorkingScale = maxWorkingScale,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
         return renderer.Measure();
     }
 
@@ -763,8 +767,8 @@ public sealed class RenderNodeAuthoringContractTests
 
         public new sealed class Resource : FilterEffect.Resource
         {
-            protected override void ApplyTo(FilterEffectContext context)
-                => context.CustomEffect(Unit.Default, static (_, _) => { });
+            protected override void ApplyTo(FilterEffectContext context) =>
+                context.CustomEffect(Unit.Default, static (_, _) => { });
         }
     }
 
@@ -774,14 +778,16 @@ public sealed class RenderNodeAuthoringContractTests
         RenderValueCardinality Cardinality,
         bool ContributesValues,
         bool CanBeUsedAsValueInput,
-        bool HitAtCenter)
+        bool HitAtCenter
+    )
     {
         public static FragmentSnapshot From(RenderFragmentHandle handle)
         {
             Assert.That(handle.TryGetMetadata(out RenderFragmentMetadata metadata), Is.True);
             Point center = new(
                 metadata.Bounds.X + metadata.Bounds.Width / 2,
-                metadata.Bounds.Y + metadata.Bounds.Height / 2);
+                metadata.Bounds.Y + metadata.Bounds.Height / 2
+            );
             Assert.That(handle.TryHitTest(center, out bool hitAtCenter), Is.True);
             return new FragmentSnapshot(
                 metadata.Bounds,
@@ -789,7 +795,8 @@ public sealed class RenderNodeAuthoringContractTests
                 handle.ValueCardinality,
                 handle.ContributesValuesToTarget,
                 handle.CanBeUsedAsValueInput,
-                hitAtCenter);
+                hitAtCenter
+            );
         }
     }
 }

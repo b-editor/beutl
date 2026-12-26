@@ -3,7 +3,6 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
-
 using Interaction = Avalonia.Xaml.Interactivity.Interaction;
 
 namespace Beutl.Editor.Components.WebBrowserTab.Views;
@@ -21,14 +20,22 @@ internal partial class BrowserDownloadOptionsView : UserControl
         CustomDestination.IsCheckedChanged += OnCustomDestinationIsCheckedChanged;
     }
 
-    public BrowserDownloadOptionsView(Uri uri, string? projectDirectory, string materialsDirectory, bool canImport, string? suggestedName = null)
+    public BrowserDownloadOptionsView(
+        Uri uri,
+        string? projectDirectory,
+        string materialsDirectory,
+        bool canImport,
+        string? suggestedName = null
+    )
         : this()
     {
         SourceUrl = uri.AbsoluteUri;
         SourceHost = uri.Host;
         FileName = string.IsNullOrWhiteSpace(suggestedName)
-            ? Uri.UnescapeDataString(Path.GetFileName(uri.AbsolutePath)) : suggestedName;
-        if (string.IsNullOrWhiteSpace(FileName)) FileName = uri.Host;
+            ? Uri.UnescapeDataString(Path.GetFileName(uri.AbsolutePath))
+            : suggestedName;
+        if (string.IsNullOrWhiteSpace(FileName))
+            FileName = uri.Host;
         ProjectDirectory = projectDirectory;
         MaterialsDirectory = materialsDirectory;
         CanImport = canImport;
@@ -38,11 +45,16 @@ internal partial class BrowserDownloadOptionsView : UserControl
         ProjectDestination.IsChecked = HasProject;
         MaterialsDestination.IsChecked = !HasProject;
         AddToTimelineCheckBox.IsChecked = canImport;
-        Interaction.GetBehaviors(ConfirmDownloadButton).Add(new BrowserDownloadDragBehavior
-        {
-            // A custom destination with no folder picked cannot start a drag: there is nowhere to save to yet.
-            CreateDragData = () => SelectedDirectory is { } directory ? DragDataFactory?.Invoke(directory) : null
-        });
+        Interaction
+            .GetBehaviors(ConfirmDownloadButton)
+            .Add(
+                new BrowserDownloadDragBehavior
+                {
+                    // A custom destination with no folder picked cannot start a drag: there is nowhere to save to yet.
+                    CreateDragData = () =>
+                        SelectedDirectory is { } directory ? DragDataFactory?.Invoke(directory) : null,
+                }
+            );
     }
 
     public string SourceUrl { get; } = string.Empty;
@@ -60,7 +72,8 @@ internal partial class BrowserDownloadOptionsView : UserControl
         get => _customDirectory;
         private set
         {
-            if (_customDirectory == value) return;
+            if (_customDirectory == value)
+                return;
             _customDirectory = value;
             UpdateCustomLocationText();
         }
@@ -73,7 +86,8 @@ internal partial class BrowserDownloadOptionsView : UserControl
     {
         get
         {
-            if (CustomDestination.IsChecked == true) return CustomDirectory;
+            if (CustomDestination.IsChecked == true)
+                return CustomDirectory;
             return HasProject && ProjectDestination.IsChecked == true ? ProjectDirectory! : MaterialsDirectory;
         }
     }
@@ -84,9 +98,11 @@ internal partial class BrowserDownloadOptionsView : UserControl
     internal static string? RememberedCustomDirectory { get; set; }
 
     internal bool AddToTimeline => CanImport && AddToTimelineCheckBox.IsChecked == true;
+
     // Returns the pending download to drag, or null when the drag must not start. Set by the browser tab before the
     // options are shown.
     internal Func<string, BrowserDownloadDragData?>? DragDataFactory { get; set; }
+
     // Replaced by tests to stand in for the platform folder picker.
     internal Func<Task<string?>>? FolderPicker { get; set; }
     internal event Action? Confirmed;
@@ -112,7 +128,8 @@ internal partial class BrowserDownloadOptionsView : UserControl
         // Choosing the custom destination without a folder asks for one first; canceling the picker
         // leaves the options open instead of saving anywhere the user did not choose. Only this click's own
         // pick confirms: a folder picked by a Browse click that superseded it does not confirm for it.
-        if (SelectedDirectory == null && !await PickCustomFolderAsync()) return;
+        if (SelectedDirectory == null && !await PickCustomFolderAsync())
+            return;
 
         Confirmed?.Invoke();
     }
@@ -139,8 +156,10 @@ internal partial class BrowserDownloadOptionsView : UserControl
             return false;
         }
 
-        if (request != _folderPickRequest) return false;
-        if (string.IsNullOrWhiteSpace(picked)) return false;
+        if (request != _folderPickRequest)
+            return false;
+        if (string.IsNullOrWhiteSpace(picked))
+            return false;
         CustomDirectory = picked;
         RememberedCustomDirectory = picked;
         return true;
@@ -149,13 +168,12 @@ internal partial class BrowserDownloadOptionsView : UserControl
     // The folder picked on the window that holds host; the browser tab passes itself, as the options sit in a popup.
     internal static async Task<string?> PickFolderAsync(Control host)
     {
-        if (TopLevel.GetTopLevel(host)?.StorageProvider is not { } storage) return null;
+        if (TopLevel.GetTopLevel(host)?.StorageProvider is not { } storage)
+            return null;
 
-        IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            AllowMultiple = false,
-            Title = Strings.BrowserDownloadDestination
-        });
+        IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(
+            new FolderPickerOpenOptions { AllowMultiple = false, Title = Strings.BrowserDownloadDestination }
+        );
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 }

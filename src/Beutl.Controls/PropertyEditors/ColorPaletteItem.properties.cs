@@ -13,15 +13,18 @@ public partial class ColorPaletteItem
     /// <summary>
     /// Defines the <see cref="Color"/> property
     /// </summary>
-    public static readonly DirectProperty<ColorPaletteItem, Color> ColorProperty =
-        AvaloniaProperty.RegisterDirect<ColorPaletteItem, Color>(nameof(Color),
-            x => x.Color, (x, v) => x.Color = v);
+    public static readonly DirectProperty<ColorPaletteItem, Color> ColorProperty = AvaloniaProperty.RegisterDirect<
+        ColorPaletteItem,
+        Color
+    >(nameof(Color), x => x.Color, (x, v) => x.Color = v);
 
     /// <summary>
     /// Defines the <see cref="Click"/> event
     /// </summary>
-    public static readonly RoutedEvent<RoutedEventArgs> ClickEvent =
-        RoutedEvent.Register<ColorPaletteItem, RoutedEventArgs>(nameof(Click), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<RoutedEventArgs> ClickEvent = RoutedEvent.Register<
+        ColorPaletteItem,
+        RoutedEventArgs
+    >(nameof(Click), RoutingStrategies.Bubble);
 
     /// <summary>
     /// Gets or sets the color this item should represent

@@ -16,7 +16,8 @@ internal sealed class ExtensionTool(
     Tool protocolTool,
     IExtensionProvider extensions,
     IExtensionToolRunner runner,
-    ILogger logger) : McpServerTool
+    ILogger logger
+) : McpServerTool
 {
     public string ExtensionType => extensionType;
 
@@ -29,7 +30,8 @@ internal sealed class ExtensionTool(
 
     public override async ValueTask<CallToolResult> InvokeAsync(
         RequestContext<CallToolRequestParams> request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (!extensions.TryAcquire(extensionId, out IExtensionLease<McpToolExtension>? lease))
             return CreateUnavailableResult(protocolTool.Name);
@@ -42,9 +44,7 @@ internal sealed class ExtensionTool(
                 McpToolResult? result = await runner
                     .InvokeAsync(lease.Extension, declaredName, arguments, cancellationToken)
                     .ConfigureAwait(false);
-                return result is null
-                    ? Failed("The extension returned no result.")
-                    : ToProtocolResult(result);
+                return result is null ? Failed("The extension returned no result.") : ToProtocolResult(result);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -52,52 +52,61 @@ internal sealed class ExtensionTool(
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "MCP tool {ToolName} from {ExtensionType} failed.", protocolTool.Name, extensionType);
+                logger.LogWarning(
+                    ex,
+                    "MCP tool {ToolName} from {ExtensionType} failed.",
+                    protocolTool.Name,
+                    extensionType
+                );
                 return Failed(ex.Message);
             }
         }
     }
 
-    private static JsonElement CreateArguments(IDictionary<string, JsonElement>? arguments)
-        => JsonSerializer.SerializeToElement(arguments ?? new Dictionary<string, JsonElement>());
+    private static JsonElement CreateArguments(IDictionary<string, JsonElement>? arguments) =>
+        JsonSerializer.SerializeToElement(arguments ?? new Dictionary<string, JsonElement>());
 
     private static CallToolResult ToProtocolResult(McpToolResult result)
     {
         var content = new List<ContentBlock>(result.Content.Count);
         foreach (McpToolContent block in result.Content)
         {
-            content.Add(block switch
-            {
-                McpTextContent text => new TextContentBlock { Text = text.Text },
-                McpImageContent image => ImageContentBlock.FromBytes(image.Data, image.MimeType),
-                _ => throw new NotSupportedException($"Unsupported MCP tool content '{block.GetType().Name}'.")
-            });
+            content.Add(
+                block switch
+                {
+                    McpTextContent text => new TextContentBlock { Text = text.Text },
+                    McpImageContent image => ImageContentBlock.FromBytes(image.Data, image.MimeType),
+                    _ => throw new NotSupportedException($"Unsupported MCP tool content '{block.GetType().Name}'."),
+                }
+            );
         }
 
         return new CallToolResult
         {
             Content = content,
             StructuredContent = result.StructuredContent,
-            IsError = result.IsError
+            IsError = result.IsError,
         };
     }
 
-    public static CallToolResult CreateUnavailableResult(string toolName)
-        => Error(
+    public static CallToolResult CreateUnavailableResult(string toolName) =>
+        Error(
             toolName,
             ErrorCode.ExtensionToolUnavailable,
             $"The extension that provided '{toolName}' is no longer loaded.",
-            "Call tools/list for the tools that are currently available.");
+            "Call tools/list for the tools that are currently available."
+        );
 
-    private CallToolResult Failed(string message)
-        => Error(
+    private CallToolResult Failed(string message) =>
+        Error(
             protocolTool.Name,
             ErrorCode.ExtensionToolFailed,
             $"'{protocolTool.Name}' failed: {message}",
-            "The tool may have applied part of its work. Read back the current state before retrying.");
+            "The tool may have applied part of its work. Read back the current state before retrying."
+        );
 
-    private static CallToolResult Error(string toolName, string code, string message, string hint)
-        => new()
+    private static CallToolResult Error(string toolName, string code, string message, string hint) =>
+        new()
         {
             Content =
             [
@@ -105,9 +114,10 @@ internal sealed class ExtensionTool(
                 {
                     Text = JsonSerializer.Serialize(
                         ToolResult<object?>.Failure(code, message, toolName, hint),
-                        ToolResultExtensions.JsonOptions)
-                }
+                        ToolResultExtensions.JsonOptions
+                    ),
+                },
             ],
-            IsError = true
+            IsError = true,
         };
 }

@@ -17,14 +17,14 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class EditorProjectSessionGatewayTests
 {
-    private static EditorProjectSessionGateway CreateGateway()
-        => new(TestShell.Project, TestShell.Editor);
+    private static EditorProjectSessionGateway CreateGateway() => new(TestShell.Project, TestShell.Editor);
 
     private static string CreateProjectFilesOnDisk(string name, TimeSpan duration)
     {
         string path = Path.Combine(TestShell.NewWorkspace(name), $"{name}.bep");
-        Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(
-            path, 640, 360, new Rational(30), duration));
+        Project project = ProjectOperations.CreateProject(
+            new ProjectCreateOptions(path, 640, 360, new Rational(30), duration)
+        );
         ProjectOperations.Save(project);
         return path;
     }
@@ -42,7 +42,10 @@ public class EditorProjectSessionGatewayTests
     private static EditViewModel AsideEditorOf(Project project, Scene scene)
     {
         Assert.That(TestShell.Editor.TryGetInactiveTabs(project, out EditorService.InactiveTabSet? tabs), Is.True);
-        return tabs!.Items.Select(item => item.Context.Value).OfType<EditViewModel>().Single(editor => editor.Scene == scene);
+        return tabs!
+            .Items.Select(item => item.Context.Value)
+            .OfType<EditViewModel>()
+            .Single(editor => editor.Scene == scene);
     }
 
     [AvaloniaTest]
@@ -178,12 +181,18 @@ public class EditorProjectSessionGatewayTests
         string root = TestShell.NewWorkspace("gateway-case-" + Guid.NewGuid().ToString("N"));
         string first = Path.Combine(root, "Project.bep");
         string second = Path.Combine(root, "project.bep");
-        ProjectOperations.Save(ProjectOperations.CreateProject(new ProjectCreateOptions(
-            first, 64, 64, new Rational(30), TimeSpan.FromSeconds(1), Name: "First")));
+        ProjectOperations.Save(
+            ProjectOperations.CreateProject(
+                new ProjectCreateOptions(first, 64, 64, new Rational(30), TimeSpan.FromSeconds(1), Name: "First")
+            )
+        );
         if (File.Exists(second))
             Assert.Ignore("Requires a case-sensitive filesystem.");
-        ProjectOperations.Save(ProjectOperations.CreateProject(new ProjectCreateOptions(
-            second, 64, 64, new Rational(30), TimeSpan.FromSeconds(1), Name: "Second")));
+        ProjectOperations.Save(
+            ProjectOperations.CreateProject(
+                new ProjectCreateOptions(second, 64, 64, new Rational(30), TimeSpan.FromSeconds(1), Name: "Second")
+            )
+        );
         EditorProjectSessionGateway gateway = CreateGateway();
         ProjectSessionResult opened = await gateway.OpenProjectAsync(first);
 
@@ -228,8 +237,9 @@ public class EditorProjectSessionGatewayTests
         string path = Path.Combine(TestShell.NewWorkspace("gateway-create"), "fresh.bep");
         EditorProjectSessionGateway gateway = CreateGateway();
 
-        ProjectSessionResult result = await gateway.CreateProjectAsync(new ProjectCreateOptions(
-            path, 800, 450, new Rational(24), TimeSpan.FromSeconds(6)));
+        ProjectSessionResult result = await gateway.CreateProjectAsync(
+            new ProjectCreateOptions(path, 800, 450, new Rational(24), TimeSpan.FromSeconds(6))
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -252,8 +262,9 @@ public class EditorProjectSessionGatewayTests
         ProjectSessionResult opened = await ShowAndAttachAsync(gateway, first);
         string second = Path.Combine(TestShell.NewWorkspace("gateway-create-second"), "other.bep");
 
-        ProjectSessionResult created = await gateway.CreateProjectAsync(new ProjectCreateOptions(
-            second, 640, 360, new Rational(30), TimeSpan.FromSeconds(4)));
+        ProjectSessionResult created = await gateway.CreateProjectAsync(
+            new ProjectCreateOptions(second, 640, 360, new Rational(30), TimeSpan.FromSeconds(4))
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -277,10 +288,17 @@ public class EditorProjectSessionGatewayTests
         string second = Path.Combine(TestShell.NewWorkspace("gateway-create-unrelated-new"), "other.bep");
         Task<ProjectSessionResult> creating;
         bool writtenWhileTheActiveProjectSaves = false;
-        using (IProjectFileWriteLease activeWrite = await TestShell.Editor.BeginProjectFileWriteAsync(CancellationToken.None))
+        using (
+            IProjectFileWriteLease activeWrite = await TestShell.Editor.BeginProjectFileWriteAsync(
+                CancellationToken.None
+            )
+        )
         {
-            creating = gateway.CreateProjectAsync(new ProjectCreateOptions(
-                second, 640, 360, new Rational(30), TimeSpan.FromSeconds(4))).AsTask();
+            creating = gateway
+                .CreateProjectAsync(
+                    new ProjectCreateOptions(second, 640, 360, new Rational(30), TimeSpan.FromSeconds(4))
+                )
+                .AsTask();
             for (int i = 0; i < 500 && !writtenWhileTheActiveProjectSaves; i++)
             {
                 await Task.Delay(10);
@@ -312,8 +330,10 @@ public class EditorProjectSessionGatewayTests
         string contents = File.ReadAllText(background);
 
         ReconcileException? rejection = await Assert.CatchAsync<ReconcileException>(async () =>
-            await gateway.CreateProjectAsync(new ProjectCreateOptions(
-                background, 320, 180, new Rational(24), TimeSpan.FromSeconds(2))));
+            await gateway.CreateProjectAsync(
+                new ProjectCreateOptions(background, 320, 180, new Rational(24), TimeSpan.FromSeconds(2))
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -333,8 +353,10 @@ public class EditorProjectSessionGatewayTests
         Project openedProject = (await ShowAndAttachAsync(gateway, openPath)).Project;
 
         ReconcileException? rejection = await Assert.CatchAsync<ReconcileException>(async () =>
-            await gateway.CreateProjectAsync(new ProjectCreateOptions(
-                openPath, 640, 360, new Rational(30), TimeSpan.FromSeconds(4))));
+            await gateway.CreateProjectAsync(
+                new ProjectCreateOptions(openPath, 640, 360, new Rational(30), TimeSpan.FromSeconds(4))
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -353,8 +375,10 @@ public class EditorProjectSessionGatewayTests
         ProjectSessionResult opened = await ShowAndAttachAsync(gateway, projectFile);
         var selectedTab = TestShell.Editor.SelectedTabItem.Value;
 
-        ProjectSceneResult added = await gateway.AddSceneAsync(opened.Session, new SceneCreateOptions(
-            320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "second-scene"));
+        ProjectSceneResult added = await gateway.AddSceneAsync(
+            opened.Session,
+            new SceneCreateOptions(320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "second-scene")
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -380,8 +404,10 @@ public class EditorProjectSessionGatewayTests
         written.Name.Value = "written-on-disk";
         CoreSerializer.StoreToUri(written, written.Uri!);
 
-        await gateway.AddSceneAsync(opened.Session, new SceneCreateOptions(
-            320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "second-scene"));
+        await gateway.AddSceneAsync(
+            opened.Session,
+            new SceneCreateOptions(320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "second-scene")
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.That(CoreSerializer.RestoreFromUri<Scene>(existing.Uri!).Name.Value, Is.EqualTo("written-on-disk"));
@@ -405,8 +431,11 @@ public class EditorProjectSessionGatewayTests
         HeadlessTestHelpers.Settle();
 
         SessionUnavailableException? rejection = await Assert.CatchAsync<SessionUnavailableException>(async () =>
-            await gateway.AddSceneAsync(opened.Session, new SceneCreateOptions(
-                320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "orphan-scene")));
+            await gateway.AddSceneAsync(
+                opened.Session,
+                new SceneCreateOptions(320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "orphan-scene")
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -424,7 +453,8 @@ public class EditorProjectSessionGatewayTests
         string projectPath = CreateProjectFilesOnDisk("addscene-rollback", TimeSpan.FromSeconds(4));
         EditorProjectSessionGateway gateway = CreateGateway();
         ProjectSessionResult opened = await ShowAndAttachAsync(gateway, projectPath);
-        string[] originalSceneUris = BeutlApplication.Current.ActiveProject.Value!.Items.OfType<Scene>()
+        string[] originalSceneUris = BeutlApplication
+            .Current.ActiveProject.Value!.Items.OfType<Scene>()
             .Select(s => s.Uri!.LocalPath)
             .ToArray();
 
@@ -434,8 +464,11 @@ public class EditorProjectSessionGatewayTests
         Directory.CreateDirectory(projectPath);
 
         Exception? failure = await Assert.CatchAsync<Exception>(async () =>
-            await gateway.AddSceneAsync(opened.Session, new SceneCreateOptions(
-                320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "second-scene")));
+            await gateway.AddSceneAsync(
+                opened.Session,
+                new SceneCreateOptions(320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "second-scene")
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -443,7 +476,8 @@ public class EditorProjectSessionGatewayTests
             Assert.That(BeutlApplication.Current.ActiveProject.Value!.Items.OfType<Scene>().Count(), Is.EqualTo(1));
             Assert.That(
                 BeutlApplication.Current.ActiveProject.Value!.Items.OfType<Scene>().Select(s => s.Uri!.LocalPath),
-                Is.EqualTo(originalSceneUris));
+                Is.EqualTo(originalSceneUris)
+            );
         });
     }
 
@@ -456,15 +490,18 @@ public class EditorProjectSessionGatewayTests
         try
         {
             string outsideProject = Path.Combine(outsideDir, "outside.bep");
-            Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(
-                outsideProject, 640, 360, new Rational(30), TimeSpan.FromSeconds(4)));
+            Project project = ProjectOperations.CreateProject(
+                new ProjectCreateOptions(outsideProject, 640, 360, new Rational(30), TimeSpan.FromSeconds(4))
+            );
             ProjectOperations.Save(project);
             EditorProjectSessionGateway gateway = CreateGateway();
             ProjectSessionResult opened = await gateway.OpenProjectAsync(outsideProject);
             HeadlessTestHelpers.Settle();
 
-            ProjectSceneResult added = await gateway.AddSceneAsync(opened.Session, new SceneCreateOptions(
-                320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "second-scene"));
+            ProjectSceneResult added = await gateway.AddSceneAsync(
+                opened.Session,
+                new SceneCreateOptions(320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "second-scene")
+            );
 
             Assert.Multiple(() =>
             {
@@ -491,8 +528,10 @@ public class EditorProjectSessionGatewayTests
         HeadlessTestHelpers.Settle();
         EditorTabItem[] tabs = [.. TestShell.Editor.TabItems];
 
-        ProjectSceneResult added = await gateway.AddSceneAsync(background.Session, new SceneCreateOptions(
-            320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "background-scene"));
+        ProjectSceneResult added = await gateway.AddSceneAsync(
+            background.Session,
+            new SceneCreateOptions(320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "background-scene")
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>

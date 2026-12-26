@@ -18,11 +18,12 @@ public static partial class CoreSerializer
     /// </summary>
     private static StoredVersion TakeVersionFields(JsonObject json, Uri uri)
     {
-        string? appVersion = json.TryGetPropertyValue(FileFormat.AppVersionKey, out JsonNode? appNode)
-                             && appNode is JsonValue appValue
-                             && appValue.TryGetValue(out string? recordedAppVersion)
-            ? recordedAppVersion
-            : null;
+        string? appVersion =
+            json.TryGetPropertyValue(FileFormat.AppVersionKey, out JsonNode? appNode)
+            && appNode is JsonValue appValue
+            && appValue.TryGetValue(out string? recordedAppVersion)
+                ? recordedAppVersion
+                : null;
         json.Remove(FileFormat.AppVersionKey);
 
         string? minAppVersion = null;
@@ -33,7 +34,10 @@ public static partial class CoreSerializer
                 // Refused whatever it holds, but named as a newer version when its text reads as one.
                 string recorded = minNode.ToJsonString();
                 throw new UnsupportedFileVersionException(
-                    uri, recorded, FileFormat.Compare(recorded, BeutlApplication.Version) > 0);
+                    uri,
+                    recorded,
+                    FileFormat.Compare(recorded, BeutlApplication.Version) > 0
+                );
             }
 
             int? order = FileFormat.Compare(minAppVersion, BeutlApplication.Version);
@@ -174,11 +178,13 @@ public static partial class CoreSerializer
             // A save writes many files, and the project file it raised or read for the first is still the
             // same file for the others. One changed outside Beutl, by a checkout for example, has another
             // timestamp or length, and is read again.
-            if (RootFileVersions.GetProjectFileState(project) is { } known
+            if (
+                RootFileVersions.GetProjectFileState(project) is { } known
                 && string.Equals(known.Path, path, StringComparison.Ordinal)
                 && known.LastWriteTimeUtc == info.LastWriteTimeUtc
                 && known.Length == info.Length
-                && FileFormat.IsAtLeast(known.MinAppVersion, required))
+                && FileFormat.IsAtLeast(known.MinAppVersion, required)
+            )
             {
                 return;
             }
@@ -210,10 +216,7 @@ public static partial class CoreSerializer
             }
 
             WriteVersionFields(json, BeutlApplication.Version, required);
-            WriteJsonAtomically(
-                path,
-                project,
-                writer => json.WriteTo(writer, JsonHelper.SerializerOptions));
+            WriteJsonAtomically(path, project, writer => json.WriteTo(writer, JsonHelper.SerializerOptions));
             RootFileVersions.RecordAppVersion(project, BeutlApplication.Version);
             RememberProjectFile(project, path, required);
         }
@@ -232,7 +235,8 @@ public static partial class CoreSerializer
 
         RootFileVersions.SetProjectFileState(
             project,
-            new RootFileVersions.ProjectFileState(path, info.LastWriteTimeUtc, info.Length, minAppVersion));
+            new RootFileVersions.ProjectFileState(path, info.LastWriteTimeUtc, info.Length, minAppVersion)
+        );
         StorageWriteTransaction.Current?.OnRollback(() => RootFileVersions.SetProjectFileState(project, null));
     }
 
@@ -243,8 +247,7 @@ public static partial class CoreSerializer
         return json[FileFormat.MinAppVersionKey] switch
         {
             null => true,
-            JsonValue value when value.TryGetValue(out string? recorded) =>
-                FileFormat.Compare(recorded, required) < 0,
+            JsonValue value when value.TryGetValue(out string? recorded) => FileFormat.Compare(recorded, required) < 0,
             _ => false,
         };
     }

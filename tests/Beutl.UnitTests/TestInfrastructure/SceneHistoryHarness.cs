@@ -45,20 +45,16 @@ public sealed class SceneHistoryHarness : IDisposable
     /// </param>
     /// <param name="start">Scene start; <see langword="null"/> leaves the property default.</param>
     /// <param name="duration">Scene duration; <see langword="null"/> leaves the property default.</param>
-    public SceneHistoryHarness(
-        string namePrefix,
-        MediaTime? start = null,
-        MediaTime? duration = null)
+    public SceneHistoryHarness(string namePrefix, MediaTime? start = null, MediaTime? duration = null)
     {
         BasePath = Path.Combine(Path.GetTempPath(), $"{namePrefix}_{Guid.NewGuid():N}");
         Directory.CreateDirectory(BasePath);
 
-        Scene = new Scene(100, 100, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(BasePath, "test.scene")),
-        };
-        if (start is { } s) Scene.Start.Value = s;
-        if (duration is { } d) Scene.Duration.Value = d;
+        Scene = new Scene(100, 100, string.Empty) { Uri = new Uri(Path.Combine(BasePath, "test.scene")) };
+        if (start is { } s)
+            Scene.Start.Value = s;
+        if (duration is { } d)
+            Scene.Duration.Value = d;
 
         _history = new HistoryHarness(Scene);
     }
@@ -92,15 +88,15 @@ public sealed class SceneHistoryHarness : IDisposable
     /// Attribute-oriented overload: a fixed 1s start, 2s length element on layer 0 with a toggleable
     /// enabled flag, matching the element-attribute fixture.
     /// </summary>
-    public Element AddElement(bool isEnabled = true)
-        => AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0, isEnabled);
+    public Element AddElement(bool isEnabled = true) =>
+        AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0, isEnabled);
 
     /// <summary>
     /// Layer-oriented overload: derives <c>Start</c> from <paramref name="zIndex"/> (one second per
     /// layer) and uses a one-second length, matching the layer-service fixtures.
     /// </summary>
-    public Element AddElement(int zIndex, bool isEnabled = true)
-        => AddElement(MediaTime.FromSeconds(zIndex), MediaTime.FromSeconds(1), zIndex, isEnabled);
+    public Element AddElement(int zIndex, bool isEnabled = true) =>
+        AddElement(MediaTime.FromSeconds(zIndex), MediaTime.FromSeconds(1), zIndex, isEnabled);
 
     public TimelineLayer AddLayer(int zIndex)
     {
@@ -112,6 +108,7 @@ public sealed class SceneHistoryHarness : IDisposable
     public void Dispose()
     {
         _history.Dispose();
-        if (Directory.Exists(BasePath)) Directory.Delete(BasePath, recursive: true);
+        if (Directory.Exists(BasePath))
+            Directory.Delete(BasePath, recursive: true);
     }
 }

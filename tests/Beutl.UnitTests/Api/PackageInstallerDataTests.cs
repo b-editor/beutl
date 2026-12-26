@@ -13,27 +13,45 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     public void FailedCommitRecord_PreservesPublishedPayloadAndRecoversRegistration()
     {
         const string name = "Beutl.Package.DataTest.CommitRecord";
-        LocalPackage old = CreateDataPackage(name, [PackageKinds.MaterialTag, PackageKinds.TemplateTag], "1.0.0",
-            [("materials/item.txt", "old"), ("templates/item.txt", "old")]);
-        LocalPackage current = CreateDataPackage(name, [PackageKinds.MaterialTag, PackageKinds.TemplateTag], "2.0.0",
-            [("materials/item.txt", "new"), ("templates/item.txt", "new")]);
+        LocalPackage old = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
+            "1.0.0",
+            [("materials/item.txt", "old"), ("templates/item.txt", "old")]
+        );
+        LocalPackage current = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
+            "2.0.0",
+            [("materials/item.txt", "new"), ("templates/item.txt", "new")]
+        );
         _installer.InstallDataPackage(old);
         _repository.UpgradePackagesAndDeferNotifications(new PackageIdentity(name, NuGetVersion.Parse("1.0.0")))();
         string? staging = null;
         _installer.AfterDataInstallStep = step =>
         {
-            if (step != "registered") return;
+            if (step != "registered")
+                return;
             staging = Directory.GetDirectories(Helper.AppRoot, ".data-install-*").Single();
             Track(staging);
             Directory.CreateDirectory(Path.Combine(staging, "install.json.tmp"));
         };
         using (var deployment = _installer.PrepareDataPackage(current, CancellationToken.None))
-            Assert.DoesNotThrow(() => deployment.Commit(() => _repository.UpgradePackagesAndDeferNotifications(new PackageIdentity(name, NuGetVersion.Parse("2.0.0")))()));
+            Assert.DoesNotThrow(() =>
+                deployment.Commit(() =>
+                    _repository.UpgradePackagesAndDeferNotifications(
+                        new PackageIdentity(name, NuGetVersion.Parse("2.0.0"))
+                    )()
+                )
+            );
         _installer.AfterDataInstallStep = null;
         Assert.That(staging, Is.Not.Null);
         Assert.That(File.ReadAllText(Path.Combine(MaterialsDirectoryOf(name), "item.txt")), Is.EqualTo("new"));
         Assert.That(_repository.ExistsPackage(name, "2.0.0"), Is.True);
-        Assert.Throws<IOException>(() => _installer.InstallDataPackage(current), "Pending recovery must prevent another publication.");
+        Assert.Throws<IOException>(
+            () => _installer.InstallDataPackage(current),
+            "Pending recovery must prevent another publication."
+        );
         Assert.Throws<IOException>(() => _installer.UninstallDataPackage(name));
 
         Directory.Delete(Path.Combine(staging!, "install.json.tmp"));
@@ -47,10 +65,18 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     public void RegistrationFailure_RestoresBothPayloadsAndCleansJournal()
     {
         const string name = "Beutl.Package.DataTest.RegistrationRollback";
-        LocalPackage old = CreateDataPackage(name, [PackageKinds.MaterialTag, PackageKinds.TemplateTag], "1.0.0",
-            [("materials/item.txt", "old"), ("templates/item.txt", "old")]);
-        LocalPackage current = CreateDataPackage(name, [PackageKinds.MaterialTag, PackageKinds.TemplateTag], "2.0.0",
-            [("materials/item.txt", "new"), ("templates/item.txt", "new")]);
+        LocalPackage old = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
+            "1.0.0",
+            [("materials/item.txt", "old"), ("templates/item.txt", "old")]
+        );
+        LocalPackage current = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
+            "2.0.0",
+            [("materials/item.txt", "new"), ("templates/item.txt", "new")]
+        );
         _installer.InstallDataPackage(old);
         using (var deployment = _installer.PrepareDataPackage(current, CancellationToken.None))
             Assert.Throws<IOException>(() => deployment.Commit(() => throw new IOException("Registration failed.")));
@@ -64,7 +90,12 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     {
         const string name = "Beutl.Package.DataTest.PublicationLock";
         LocalPackage package = CreateDataPackage(name, PackageKinds.MaterialTag, ("materials/item.txt", "new"));
-        using var held = new FileStream(Path.Combine(Helper.AppRoot, ".data-install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using var held = new FileStream(
+            Path.Combine(Helper.AppRoot, ".data-install.lock"),
+            FileMode.OpenOrCreate,
+            FileAccess.ReadWrite,
+            FileShare.None
+        );
         Assert.Throws<IOException>(() => _installer.InstallDataPackage(package));
         Assert.That(Directory.Exists(MaterialsDirectoryOf(name)), Is.False);
     }
@@ -74,7 +105,12 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     {
         const string name = "Beutl.Package.DataTest.CancelStaged";
         LocalPackage old = CreateDataPackage(name, PackageKinds.MaterialTag, "1.0.0", [("materials/data.txt", "old")]);
-        LocalPackage current = CreateDataPackage(name, PackageKinds.MaterialTag, "2.0.0", [("materials/data.txt", "new")]);
+        LocalPackage current = CreateDataPackage(
+            name,
+            PackageKinds.MaterialTag,
+            "2.0.0",
+            [("materials/data.txt", "new")]
+        );
         _repository.UpgradePackagesAndDeferNotifications(new PackageIdentity(name, NuGetVersion.Parse("1.0.0")))();
         _installer.InstallDataPackage(old);
         using var cancellation = new CancellationTokenSource();
@@ -121,16 +157,20 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         string userFile = Path.Combine(directory, "mine.txt");
         File.WriteAllText(userFile, "user data");
         string marker = Path.Combine(directory, ".beutl-package-owner");
-        if (contents == "directory") Directory.CreateDirectory(marker);
-        else File.WriteAllText(marker, contents);
+        if (contents == "directory")
+            Directory.CreateDirectory(marker);
+        else
+            File.WriteAllText(marker, contents);
 
         Assert.Throws<IOException>(() => _installer.InstallDataPackage(package));
         Assert.That(_installer.UninstallDataPackage(name), Is.True);
         Assert.That(File.ReadAllText(userFile), Is.EqualTo("user data"));
 
         // Only actual absence enables the legacy fallback.
-        if (contents == "directory") Directory.Delete(marker);
-        else File.Delete(marker);
+        if (contents == "directory")
+            Directory.Delete(marker);
+        else
+            File.Delete(marker);
         Assert.DoesNotThrow(() => _installer.InstallDataPackage(package));
         Assert.That(File.Exists(userFile), Is.False);
         Assert.That(File.ReadAllText(Path.Combine(directory, "new.txt")), Is.EqualTo("package"));
@@ -144,16 +184,32 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         var oldId = new PackageIdentity(name, NuGetVersion.Parse("1.0.0"));
         var newId = new PackageIdentity(name, NuGetVersion.Parse("2.0.0"));
         LocalPackage old = CreateDataPackage(name, PackageKinds.MaterialTag, "1.0.0", [("materials/item.txt", "old")]);
-        LocalPackage current = CreateDataPackage(name, PackageKinds.MaterialTag, "2.0.0", [("materials/item.txt", "new")]);
+        LocalPackage current = CreateDataPackage(
+            name,
+            PackageKinds.MaterialTag,
+            "2.0.0",
+            [("materials/item.txt", "new")]
+        );
         WriteNuspec(old, PackageKinds.MaterialTag);
-        LocalPackage other = CreateDataPackage(name + ".Other", PackageKinds.MaterialTag, ("materials/other.txt", "other"));
+        LocalPackage other = CreateDataPackage(
+            name + ".Other",
+            PackageKinds.MaterialTag,
+            ("materials/other.txt", "other")
+        );
         var otherId = new PackageIdentity(other.Name, NuGetVersion.Parse(other.Version));
         RestoreRegistrations(oldId, newId, otherId);
         _installer.InstallDataPackage(current);
         _installer.InstallDataPackage(other);
         PackageIdentity[] removed = [newId, otherId];
         IReadOnlyList<string> failures;
-        using (var blocked = new FileStream(Path.Combine(old.InstalledPath!, "materials/item.txt"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        using (
+            var blocked = new FileStream(
+                Path.Combine(old.InstalledPath!, "materials/item.txt"),
+                FileMode.Open,
+                FileAccess.ReadWrite,
+                FileShare.None
+            )
+        )
         {
             if (clean)
             {
@@ -163,7 +219,10 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
             }
             else
             {
-                var context = new PackageUninstallContext(newId, current.InstalledPath) { UnnecessaryPackages = removed };
+                var context = new PackageUninstallContext(newId, current.InstalledPath)
+                {
+                    UnnecessaryPackages = removed,
+                };
                 _installer.Uninstall(context, new Progress<double>());
                 failures = context.FailedPackages;
             }
@@ -183,12 +242,24 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         var oldId = new PackageIdentity(name, NuGetVersion.Parse("1.0.0"));
         var newId = new PackageIdentity(name, NuGetVersion.Parse("2.0.0"));
         LocalPackage old = CreateDataPackage(name, [PackageKinds.MaterialTag], "1.0.0", [("materials/a.png", "old")]);
-        LocalPackage current = CreateDataPackage(name, [PackageKinds.MaterialTag], "2.0.0", [("materials/a.png", "new")]);
+        LocalPackage current = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag],
+            "2.0.0",
+            [("materials/a.png", "new")]
+        );
         _repository.UpgradePackagesAndDeferNotifications(newId)();
         _installer.InstallDataPackage(current);
-        _installer.Uninstall(new PackageUninstallContext(oldId, old.InstalledPath) { UnnecessaryPackages = [oldId] }, new Progress<double>());
+        _installer.Uninstall(
+            new PackageUninstallContext(oldId, old.InstalledPath) { UnnecessaryPackages = [oldId] },
+            new Progress<double>()
+        );
         Assert.That(_repository.ExistsPackage(newId), Is.True);
-        Assert.That(File.Exists(Path.Combine(MaterialsDirectoryOf(name), "a.png")), Is.True, "Current version still owns this material");
+        Assert.That(
+            File.Exists(Path.Combine(MaterialsDirectoryOf(name), "a.png")),
+            Is.True,
+            "Current version still owns this material"
+        );
     }
 
     [Test]
@@ -196,14 +267,23 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     {
         const string name = "Beutl.Package.DataTest.InstallFailure";
         LocalPackage old = CreateDataPackage(name, [PackageKinds.MaterialTag], "1.0.0", [("materials/a.png", "old")]);
-        LocalPackage current = CreateDataPackage(name, [PackageKinds.MaterialTag], "2.0.0", [("materials/a.png", "new")]);
+        LocalPackage current = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag],
+            "2.0.0",
+            [("materials/a.png", "new")]
+        );
         _installer.InstallDataPackage(old);
         string unreadable = Path.Combine(current.InstalledPath!, "materials", "a.png");
         using (new FileStream(unreadable, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             Assert.Throws<IOException>(() => _installer.InstallDataPackage(current));
         }
-        Assert.That(File.Exists(Path.Combine(MaterialsDirectoryOf(name), "a.png")), Is.True, "Failed update must preserve the installed material");
+        Assert.That(
+            File.Exists(Path.Combine(MaterialsDirectoryOf(name), "a.png")),
+            Is.True,
+            "Failed update must preserve the installed material"
+        );
     }
 
     [Test]
@@ -212,8 +292,12 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         const string name = "Beutl.Package.DataTest.PublishRollback";
         LocalPackage old = CreateDataPackage(name, PackageKinds.MaterialTag, ("materials/a.png", "old"));
         _installer.InstallDataPackage(old);
-        LocalPackage current = CreateDataPackage(name, [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
-            "2.0.0", [("materials/a.png", "new"), ("templates/title.json", "new")]);
+        LocalPackage current = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
+            "2.0.0",
+            [("materials/a.png", "new"), ("templates/title.json", "new")]
+        );
         string obstruction = TemplatesDirectoryOf(name);
         Directory.CreateDirectory(Path.GetDirectoryName(obstruction)!);
         File.WriteAllText(obstruction, "existing file");
@@ -224,7 +308,10 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
             {
                 Assert.That(File.ReadAllText(Path.Combine(MaterialsDirectoryOf(name), "a.png")), Is.EqualTo("old"));
                 Assert.That(File.ReadAllText(obstruction), Is.EqualTo("existing file"));
-                Assert.That(Directory.GetDirectories(BeutlEnvironment.GetHomeDirectoryPath(), ".data-install-*"), Is.Empty);
+                Assert.That(
+                    Directory.GetDirectories(BeutlEnvironment.GetHomeDirectoryPath(), ".data-install-*"),
+                    Is.Empty
+                );
             });
         }
         finally
@@ -238,10 +325,27 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     {
         const string name = "Beutl.Package.DataTest.StageRollback";
         string[] tags = [PackageKinds.MaterialTag, PackageKinds.TemplateTag];
-        LocalPackage old = CreateDataPackage(name, tags, "1.0.0", [("materials/a.png", "old"), ("templates/title.json", "old")]);
+        LocalPackage old = CreateDataPackage(
+            name,
+            tags,
+            "1.0.0",
+            [("materials/a.png", "old"), ("templates/title.json", "old")]
+        );
         _installer.InstallDataPackage(old);
-        LocalPackage current = CreateDataPackage(name, tags, "2.0.0", [("materials/a.png", "new"), ("templates/title.json", "new")]);
-        using (new FileStream(Path.Combine(current.InstalledPath!, "templates", "title.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        LocalPackage current = CreateDataPackage(
+            name,
+            tags,
+            "2.0.0",
+            [("materials/a.png", "new"), ("templates/title.json", "new")]
+        );
+        using (
+            new FileStream(
+                Path.Combine(current.InstalledPath!, "templates", "title.json"),
+                FileMode.Open,
+                FileAccess.ReadWrite,
+                FileShare.None
+            )
+        )
             Assert.Throws<IOException>(() => _installer.InstallDataPackage(current));
         Assert.Multiple(() =>
         {
@@ -274,14 +378,25 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         var oldId = new PackageIdentity(name, NuGetVersion.Parse("1.0.0"));
         var newId = new PackageIdentity(name, NuGetVersion.Parse("2.0.0"));
         LocalPackage old = CreateDataPackage(name, [PackageKinds.MaterialTag], "1.0.0", [("materials/a.png", "old")]);
-        LocalPackage current = CreateDataPackage(name, [PackageKinds.MaterialTag], "2.0.0", [("materials/a.png", "new")]);
+        LocalPackage current = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag],
+            "2.0.0",
+            [("materials/a.png", "new")]
+        );
         WriteNuspec(old, PackageKinds.MaterialTag);
         RestoreRegistrations(oldId, newId);
         _installer.InstallDataPackage(current);
-        File.WriteAllText(Path.Combine(MaterialsDirectoryOf(name), ".beutl-package-owner"),
-            System.Text.Json.JsonSerializer.Serialize(new { Name = name, Version = ownerVersion }));
-        if (missingSurvivor) Directory.Delete(old.InstalledPath!, true);
-        _installer.Uninstall(new PackageUninstallContext(newId, current.InstalledPath) { UnnecessaryPackages = [newId] }, new Progress<double>());
+        File.WriteAllText(
+            Path.Combine(MaterialsDirectoryOf(name), ".beutl-package-owner"),
+            System.Text.Json.JsonSerializer.Serialize(new { Name = name, Version = ownerVersion })
+        );
+        if (missingSurvivor)
+            Directory.Delete(old.InstalledPath!, true);
+        _installer.Uninstall(
+            new PackageUninstallContext(newId, current.InstalledPath) { UnnecessaryPackages = [newId] },
+            new Progress<double>()
+        );
         if (missingSurvivor)
             Assert.That(Directory.Exists(MaterialsDirectoryOf(name)), Is.False);
         else
@@ -295,7 +410,12 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         var oldId = new PackageIdentity(name, NuGetVersion.Parse("1.0.0"));
         var newId = new PackageIdentity(name, NuGetVersion.Parse("2.0.0"));
         LocalPackage old = CreateDataPackage(name, [PackageKinds.MaterialTag], "1.0.0", [("materials/a.png", "old")]);
-        LocalPackage current = CreateDataPackage(name, [PackageKinds.MaterialTag], "2.0.0", [("materials/a.png", "new")]);
+        LocalPackage current = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag],
+            "2.0.0",
+            [("materials/a.png", "new")]
+        );
         WriteNuspec(old, PackageKinds.MaterialTag);
         RestoreRegistrations(oldId, newId);
         _installer.InstallDataPackage(current);
@@ -333,7 +453,8 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     {
         Assert.That(
             new[] { PackageKinds.MaterialTag, "fonts", "cc0" }.VisibleTags(),
-            Is.EqualTo(new[] { "fonts", "cc0" }));
+            Is.EqualTo(new[] { "fonts", "cc0" })
+        );
     }
 
     [Test]
@@ -355,7 +476,8 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
             "Beutl.Package.DataTest.Templates",
             PackageKinds.TemplateTag,
             ("templates/title.json", "{}"),
-            ("templates/lower-thirds/name.json", "{}"));
+            ("templates/lower-thirds/name.json", "{}")
+        );
 
         _installer.InstallDataPackage(package);
 
@@ -364,8 +486,10 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         {
             Assert.That(File.Exists(Path.Combine(root, "title.json")), Is.True);
             Assert.That(
-                File.Exists(Path.Combine(root, "lower-thirds", "name.json")), Is.True,
-                "nested template files must survive the copy");
+                File.Exists(Path.Combine(root, "lower-thirds", "name.json")),
+                Is.True,
+                "nested template files must survive the copy"
+            );
         });
     }
 
@@ -376,7 +500,8 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
             "Beutl.Package.DataTest.Materials",
             PackageKinds.MaterialTag,
             ("materials/logo.png", "png"),
-            ("materials/audio/sting.wav", "wav"));
+            ("materials/audio/sting.wav", "wav")
+        );
 
         _installer.InstallDataPackage(package);
 
@@ -386,8 +511,10 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
             Assert.That(File.Exists(Path.Combine(root, "logo.png")), Is.True);
             Assert.That(File.Exists(Path.Combine(root, "audio", "sting.wav")), Is.True);
             Assert.That(
-                Directory.Exists(TemplatesDirectoryOf(package.Name)), Is.False,
-                "a material package must not create a templates directory");
+                Directory.Exists(TemplatesDirectoryOf(package.Name)),
+                Is.False,
+                "a material package must not create a templates directory"
+            );
         });
     }
 
@@ -398,7 +525,8 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
             "Beutl.Package.DataTest.Both",
             [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
             "1.0.0",
-            [("materials/logo.png", "png"), ("templates/title.json", "{}")]);
+            [("materials/logo.png", "png"), ("templates/title.json", "{}")]
+        );
 
         _installer.InstallDataPackage(package);
 
@@ -414,11 +542,19 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     {
         const string Name = "Beutl.Package.DataTest.Update";
         LocalPackage first = CreateDataPackage(
-            Name, PackageKinds.TemplateTag, ("templates/old.json", "{}"), ("templates/kept.json", "{}"));
+            Name,
+            PackageKinds.TemplateTag,
+            ("templates/old.json", "{}"),
+            ("templates/kept.json", "{}")
+        );
         _installer.InstallDataPackage(first);
 
         LocalPackage second = CreateDataPackage(
-            Name, PackageKinds.TemplateTag, version: "2.0.0", files: [("templates/kept.json", "{ \"v\": 2 }")]);
+            Name,
+            PackageKinds.TemplateTag,
+            version: "2.0.0",
+            files: [("templates/kept.json", "{ \"v\": 2 }")]
+        );
         _installer.InstallDataPackage(second);
 
         string root = TemplatesDirectoryOf(Name);
@@ -435,8 +571,12 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     {
         const string name = "Beutl.Package.DataTest.OmittedPayload";
         string[] tags = [PackageKinds.MaterialTag, PackageKinds.TemplateTag];
-        LocalPackage old = CreateDataPackage(name, tags, "1.0.0",
-            [("materials/item.txt", "old"), ("templates/item.txt", "old")]);
+        LocalPackage old = CreateDataPackage(
+            name,
+            tags,
+            "1.0.0",
+            [("materials/item.txt", "old"), ("templates/item.txt", "old")]
+        );
         LocalPackage next = CreateDataPackage(name, tags, "2.0.0", [(updated + "/item.txt", "new")]);
         _installer.InstallDataPackage(old);
         string kept = omitted == "materials" ? MaterialsDirectoryOf(name) : TemplatesDirectoryOf(name);
@@ -469,7 +609,10 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     public void InstallDataPackage_Rejects_AnExtensionPackage()
     {
         LocalPackage package = CreateDataPackage(
-            "Beutl.Package.DataTest.Extension", tag: "effects", files: [("templates/a.json", "{}")]);
+            "Beutl.Package.DataTest.Extension",
+            tag: "effects",
+            files: [("templates/a.json", "{}")]
+        );
 
         Assert.Throws<ArgumentException>(() => _installer.InstallDataPackage(package));
     }
@@ -478,8 +621,12 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     public void UninstallDataPackage_RemovesBothPayloadDirectories()
     {
         const string Name = "Beutl.Package.DataTest.Uninstall";
-        LocalPackage templates = CreateDataPackage(Name, [PackageKinds.TemplateTag, PackageKinds.MaterialTag], "1.0.0",
-            [("templates/a.json", "{}"), ("materials/a.png", "image")]);
+        LocalPackage templates = CreateDataPackage(
+            Name,
+            [PackageKinds.TemplateTag, PackageKinds.MaterialTag],
+            "1.0.0",
+            [("templates/a.json", "{}"), ("materials/a.png", "image")]
+        );
         _installer.InstallDataPackage(templates);
 
         bool removed = _installer.UninstallDataPackage(Name);
@@ -538,8 +685,8 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     }
 
     // As another program does for a moment: nobody else can read which package owns the directory.
-    private static FileStream HoldOwnerFile(string directory)
-        => File.Open(Path.Combine(directory, ".beutl-package-owner"), FileMode.Open, FileAccess.Read, FileShare.None);
+    private static FileStream HoldOwnerFile(string directory) =>
+        File.Open(Path.Combine(directory, ".beutl-package-owner"), FileMode.Open, FileAccess.Read, FileShare.None);
 
     [UnsupportedOSPlatform("windows")]
     private sealed class UnixModeRestore(string directory, UnixFileMode mode) : IDisposable
@@ -583,7 +730,12 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         var oldIdentity = new PackageIdentity(Name, NuGetVersion.Parse("1.0.0"));
         var newIdentity = new PackageIdentity(Name, NuGetVersion.Parse("2.0.0"));
         LocalPackage old = CreateDataPackage(Name, [PackageKinds.MaterialTag], "1.0.0", [("materials/a.png", "old")]);
-        LocalPackage current = CreateDataPackage(Name, [PackageKinds.MaterialTag], "2.0.0", [("materials/a.png", "new")]);
+        LocalPackage current = CreateDataPackage(
+            Name,
+            [PackageKinds.MaterialTag],
+            "2.0.0",
+            [("materials/a.png", "new")]
+        );
         _installer.InstallDataPackage(current);
         _repository.UpgradePackagesAndDeferNotifications(newIdentity)();
 
@@ -598,7 +750,10 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     }
 
     [Test]
-    public void PayloadDeletionFailure_KeepsTheExtractedPackageForARetry([Values] bool clean, [Values] bool holdsOwnerFile)
+    public void PayloadDeletionFailure_KeepsTheExtractedPackageForARetry(
+        [Values] bool clean,
+        [Values] bool holdsOwnerFile
+    )
     {
         // PrepareForClean rediscovers candidates from extracted package directories, and
         // UninstallViewModel keys its failure state off FailedPackages, so a payload that
@@ -639,8 +794,7 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     public void Removal_RemovesThePayloadDirectory_WhenTheLastIdentityGoes(bool clean)
     {
         var identity = new PackageIdentity("Beutl.Package.DataTest.FullRemoval", NuGetVersion.Parse("1.0.0"));
-        LocalPackage package = CreateDataPackage(
-            identity.Id, PackageKinds.MaterialTag, ("materials/logo.png", "png"));
+        LocalPackage package = CreateDataPackage(identity.Id, PackageKinds.MaterialTag, ("materials/logo.png", "png"));
         _installer.InstallDataPackage(package);
         _repository.UpgradePackagesAndDeferNotifications(identity)();
 
@@ -658,8 +812,7 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     public void Uninstall_RemovesThePayload_EvenWhenTheExtractedPackageIsGone()
     {
         var identity = new PackageIdentity("Beutl.Package.DataTest.Orphan", NuGetVersion.Parse("1.0.0"));
-        LocalPackage package = CreateDataPackage(
-            identity.Id, PackageKinds.TemplateTag, ("templates/a.json", "{}"));
+        LocalPackage package = CreateDataPackage(identity.Id, PackageKinds.TemplateTag, ("templates/a.json", "{}"));
         _installer.InstallDataPackage(package);
         _repository.UpgradePackagesAndDeferNotifications(identity)();
 
@@ -668,7 +821,8 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
 
         _installer.Uninstall(
             new PackageUninstallContext(identity, installedPath) { UnnecessaryPackages = [identity] },
-            new Progress<double>());
+            new Progress<double>()
+        );
 
         Assert.That(Directory.Exists(TemplatesDirectoryOf(identity.Id)), Is.False);
     }
@@ -679,8 +833,12 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     {
         const string name = "Beutl.Package.DataTest.MissingLegacyMetadata";
         var identity = new PackageIdentity(name, NuGetVersion.Parse("1.0.0"));
-        LocalPackage package = CreateDataPackage(name, [PackageKinds.MaterialTag, PackageKinds.TemplateTag], "1.0.0",
-            [("materials/item.txt", "material"), ("templates/item.json", "template")]);
+        LocalPackage package = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
+            "1.0.0",
+            [("materials/item.txt", "material"), ("templates/item.json", "template")]
+        );
         _repository.UpgradePackagesAndDeferNotifications(identity)();
         _installer.InstallDataPackage(package);
         File.Delete(Path.Combine(MaterialsDirectoryOf(name), ".beutl-package-owner"));
@@ -688,7 +846,11 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         string installedPath = package.InstalledPath!;
         Directory.Delete(installedPath, true);
 
-        LocalPackage other = CreateDataPackage(name + ".Other", PackageKinds.MaterialTag, ("materials/other.txt", "other"));
+        LocalPackage other = CreateDataPackage(
+            name + ".Other",
+            PackageKinds.MaterialTag,
+            ("materials/other.txt", "other")
+        );
         var otherIdentity = new PackageIdentity(other.Name, NuGetVersion.Parse(other.Version));
         _repository.UpgradePackagesAndDeferNotifications(otherIdentity)();
         _installer.InstallDataPackage(other);
@@ -700,8 +862,14 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
             {
                 Assert.That(failures, Is.EqualTo(new[] { installedPath }));
                 Assert.That(_repository.ExistsPackage(identity), Is.True);
-                Assert.That(File.ReadAllText(Path.Combine(MaterialsDirectoryOf(name), "item.txt")), Is.EqualTo("material"));
-                Assert.That(File.ReadAllText(Path.Combine(TemplatesDirectoryOf(name), "item.json")), Is.EqualTo("template"));
+                Assert.That(
+                    File.ReadAllText(Path.Combine(MaterialsDirectoryOf(name), "item.txt")),
+                    Is.EqualTo("material")
+                );
+                Assert.That(
+                    File.ReadAllText(Path.Combine(TemplatesDirectoryOf(name), "item.json")),
+                    Is.EqualTo("template")
+                );
                 Assert.That(_repository.ExistsPackage(otherIdentity), Is.False);
                 Assert.That(Directory.Exists(MaterialsDirectoryOf(other.Name)), Is.False);
             });
@@ -758,7 +926,9 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
 
         LocalPackage extension = CreateDataPackage(name, "effects", "2.0.0", []);
         using var deployment = _installer.PrepareDataPackage(extension, CancellationToken.None);
-        Assert.Throws<IOException>(() => deployment.Commit(() => _repository.UpgradePackagesAndDeferNotifications(newIdentity)()));
+        Assert.Throws<IOException>(() =>
+            deployment.Commit(() => _repository.UpgradePackagesAndDeferNotifications(newIdentity)())
+        );
         Assert.Multiple(() =>
         {
             Assert.That(_repository.ExistsPackage(oldIdentity), Is.True);
@@ -777,15 +947,17 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         return Path.Combine(BeutlEnvironment.GetMaterialsDirectoryPath(), packageName);
     }
 
-    private static void WriteNuspec(LocalPackage package, string tags)
-        => File.WriteAllText(
+    private static void WriteNuspec(LocalPackage package, string tags) =>
+        File.WriteAllText(
             Path.Combine(package.InstalledPath!, package.Name + ".nuspec"),
-            $"<package><metadata><id>{package.Name}</id><version>{package.Version}</version><authors>tests</authors><description>tests</description><tags>{tags}</tags></metadata></package>");
+            $"<package><metadata><id>{package.Name}</id><version>{package.Version}</version><authors>tests</authors><description>tests</description><tags>{tags}</tags></metadata></package>"
+        );
 
     private LocalPackage CreateDataPackage(
         string name,
         string tag,
-        params (string RelativePath, string Content)[] files)
+        params (string RelativePath, string Content)[] files
+    )
     {
         return CreateDataPackage(name, tag, "1.0.0", files);
     }
@@ -794,7 +966,8 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         string name,
         string tag,
         string version,
-        (string RelativePath, string Content)[] files)
+        (string RelativePath, string Content)[] files
+    )
     {
         return CreateDataPackage(name, [tag], version, files);
     }
@@ -803,7 +976,8 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         string name,
         string[] tags,
         string version,
-        (string RelativePath, string Content)[] files)
+        (string RelativePath, string Content)[] files
+    )
     {
         string directory = Path.Combine(Helper.InstallPath, $"{name}.{version}");
         Directory.CreateDirectory(directory);
@@ -827,7 +1001,7 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
             Name = name,
             Version = version,
             Tags = [.. tags],
-            InstalledPath = directory
+            InstalledPath = directory,
         };
     }
 }

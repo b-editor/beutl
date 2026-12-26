@@ -9,16 +9,25 @@ public class VideoColorDefaultsTests
     [TestCase(VideoColorTarget.Jpeg, BitmapColorTransfer.Srgb, VideoColorMatrix.Bt601, VideoColorRange.Full)]
     [TestCase(VideoColorTarget.Rgb, BitmapColorTransfer.Srgb, VideoColorMatrix.Identity, VideoColorRange.Full)]
     public void Get_ResolvesSdrDefaultsByTarget(
-        VideoColorTarget target, BitmapColorTransfer transfer, VideoColorMatrix matrix, VideoColorRange range)
+        VideoColorTarget target,
+        BitmapColorTransfer transfer,
+        VideoColorMatrix matrix,
+        VideoColorRange range
+    )
     {
-        Assert.That(VideoColorDefaults.Get(target, hdr: false, recordsColor: true),
-            Is.EqualTo(new VideoColorTags(transfer, BitmapColorPrimaries.Bt709, matrix, range)));
+        Assert.That(
+            VideoColorDefaults.Get(target, hdr: false, recordsColor: true),
+            Is.EqualTo(new VideoColorTags(transfer, BitmapColorPrimaries.Bt709, matrix, range))
+        );
     }
 
     [TestCase(VideoColorTarget.YCbCr, VideoColorMatrix.Bt2020, VideoColorRange.Limited)]
     [TestCase(VideoColorTarget.Rgb, VideoColorMatrix.Identity, VideoColorRange.Full)]
     public void Get_UsesRec2020ForHdrEvenWhereNothingRecordsTheTags(
-        VideoColorTarget target, VideoColorMatrix matrix, VideoColorRange range)
+        VideoColorTarget target,
+        VideoColorMatrix matrix,
+        VideoColorRange range
+    )
     {
         VideoColorTags tags = VideoColorDefaults.Get(target, hdr: true, recordsColor: false);
 
@@ -34,6 +43,9 @@ public class VideoColorDefaultsTests
     [TestCase(VideoColorTarget.Jpeg)]
     public void Get_LeavesSdrUntaggedWhereNothingRecordsTheTags(VideoColorTarget target)
     {
-        Assert.That(VideoColorDefaults.Get(target, hdr: false, recordsColor: false), Is.EqualTo(default(VideoColorTags)));
+        Assert.That(
+            VideoColorDefaults.Get(target, hdr: false, recordsColor: false),
+            Is.EqualTo(default(VideoColorTags))
+        );
     }
 }

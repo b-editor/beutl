@@ -10,6 +10,6 @@ internal static class ToolResultReader
     {
         TextContentBlock text = result.Content.OfType<TextContentBlock>().Single();
         return JsonSerializer.Deserialize<ToolResult<T>>(text.Text, JsonSerializerOptions.Web)
-               ?? throw new InvalidOperationException("Tool result JSON could not be deserialized.");
+            ?? throw new InvalidOperationException("Tool result JSON could not be deserialized.");
     }
 }

@@ -6,24 +6,21 @@ internal sealed partial class RenderRequestExecutor
 {
     private sealed partial class RenderRequestExecutionState
     {
-        private bool IsCacheCaptureValue(MaterializedRenderValue value)
-            => _cacheCaptureValues?.Contains(value) == true;
+        private bool IsCacheCaptureValue(MaterializedRenderValue value) => _cacheCaptureValues?.Contains(value) == true;
 
-        private void AddCacheCaptureValue(MaterializedRenderValue value)
-            => (_cacheCaptureValues ??= new(ReferenceEqualityComparer.Instance)).Add(value);
+        private void AddCacheCaptureValue(MaterializedRenderValue value) =>
+            (_cacheCaptureValues ??= new(ReferenceEqualityComparer.Instance)).Add(value);
 
-        private void RemoveCacheCaptureValue(MaterializedRenderValue value)
-            => _cacheCaptureValues?.Remove(value);
+        private void RemoveCacheCaptureValue(MaterializedRenderValue value) => _cacheCaptureValues?.Remove(value);
 
-        private void ClearCacheCaptureValues()
-            => _cacheCaptureValues = null;
+        private void ClearCacheCaptureValues() => _cacheCaptureValues = null;
 
         private bool TryMaterializeCacheHit(
             RenderFragmentReference fragment,
-            out IReadOnlyList<MaterializedRenderValue>? values)
+            out IReadOnlyList<MaterializedRenderValue>? values
+        )
         {
-            if (fragment.Id is not { } id
-                || !_cacheResolution.TryGetHit(id, out RenderCacheDecision hit))
+            if (fragment.Id is not { } id || !_cacheResolution.TryGetHit(id, out RenderCacheDecision hit))
             {
                 values = null;
                 return false;
@@ -32,7 +29,8 @@ internal sealed partial class RenderRequestExecutor
             if (hit.HitEntry!.Payload is not RenderNodeCachedOutput cachedOutput)
             {
                 throw new InvalidOperationException(
-                    "A selected render-cache hit does not contain a node-cache output payload.");
+                    "A selected render-cache hit does not contain a node-cache output payload."
+                );
             }
 
             var acquired = new List<MaterializedRenderValue>(cachedOutput.Values.Count);
@@ -41,12 +39,17 @@ internal sealed partial class RenderRequestExecutor
             {
                 foreach (RenderNodeCachedValue cached in cachedOutput.Values)
                 {
-                    if (cached.EffectiveScale.IsUnbounded
-                        || (!supportsIndependentOutputDensities
-                            && !MatchesPlannedDensity(cached.EffectiveScale.Value, hit.Identity!.Density)))
+                    if (
+                        cached.EffectiveScale.IsUnbounded
+                        || (
+                            !supportsIndependentOutputDensities
+                            && !MatchesPlannedDensity(cached.EffectiveScale.Value, hit.Identity!.Density)
+                        )
+                    )
                     {
                         throw new InvalidOperationException(
-                            "A render-cache hit payload does not match its planned materialization density.");
+                            "A render-cache hit payload does not match its planned materialization density."
+                        );
                     }
 
                     MaterializedRenderValue value = CreateOwnedShallowCopy(
@@ -55,7 +58,8 @@ internal sealed partial class RenderRequestExecutor
                         cached.EffectiveScale,
                         cached.DeviceBounds,
                         cached.DeviceGridOffset,
-                        completeBounds: cached.CompleteBounds);
+                        completeBounds: cached.CompleteBounds
+                    );
                     value.TextPart = cached.TextPart;
                     value.AttachDepthCopy(cached.Depth);
                     _ownedValues.Add(value);
@@ -73,9 +77,7 @@ internal sealed partial class RenderRequestExecutor
             return true;
         }
 
-        private void StageCacheCaptures(
-            RenderFragmentReference fragment,
-            IReadOnlyList<MaterializedRenderValue> values)
+        private void StageCacheCaptures(RenderFragmentReference fragment, IReadOnlyList<MaterializedRenderValue> values)
         {
             if (PreviewAllocationDropObserved)
                 return;
@@ -103,11 +105,14 @@ internal sealed partial class RenderRequestExecutor
                 {
                     foreach (MaterializedRenderValue value in values)
                     {
-                        if (!supportsIndependentOutputDensities
-                            && !MatchesPlannedDensity(value.EffectiveScale.Value, miss.Identity!.Density))
+                        if (
+                            !supportsIndependentOutputDensities
+                            && !MatchesPlannedDensity(value.EffectiveScale.Value, miss.Identity!.Density)
+                        )
                         {
                             throw new InvalidOperationException(
-                                "A render-cache capture does not match its planned materialization density.");
+                                "A render-cache capture does not match its planned materialization density."
+                            );
                         }
 
                         MaterializedRenderValue? capture = CopyForCacheCapture(value);
@@ -150,8 +155,8 @@ internal sealed partial class RenderRequestExecutor
         }
 
         // Compared bit for bit: the plan's density is the exact float the value was materialized at.
-        private static bool MatchesPlannedDensity(float density, float plannedDensity)
-            => BitConverter.SingleToInt32Bits(density) == BitConverter.SingleToInt32Bits(plannedDensity);
+        private static bool MatchesPlannedDensity(float density, float plannedDensity) =>
+            BitConverter.SingleToInt32Bits(density) == BitConverter.SingleToInt32Bits(plannedDensity);
 
         private void ReleaseCaptures(List<MaterializedRenderValue> captures)
         {
@@ -178,7 +183,8 @@ internal sealed partial class RenderRequestExecutor
                     source.DeviceBounds,
                     source.DeviceGridOffset,
                     physicalDeviceBoundsAreAligned: true,
-                    allowPreviewDrop: true);
+                    allowPreviewDrop: true
+                );
             }
             catch (PreviewAllocationDropException)
             {
@@ -196,7 +202,8 @@ internal sealed partial class RenderRequestExecutor
                     _options.MaxWorkingScale,
                     capture.RasterBounds.Size,
                     _options.Intent,
-                    capture.DeviceBounds.Position);
+                    capture.DeviceBounds.Position
+                );
                 canvas.DrawRenderTargetPixelsWithoutFlush(source.Target, 0, 0);
                 succeeded = true;
                 return capture;
@@ -243,7 +250,8 @@ internal sealed partial class RenderRequestExecutor
                 if (!(seenCaches ??= new(ReferenceEqualityComparer.Instance)).Add(cache))
                 {
                     throw new InvalidOperationException(
-                        "One request family cannot atomically publish two independent outputs to the same node cache.");
+                        "One request family cannot atomically publish two independent outputs to the same node cache."
+                    );
                 }
                 found = true;
             }
@@ -253,7 +261,8 @@ internal sealed partial class RenderRequestExecutor
         public void AppendCachePublications(
             ICollection<RenderNodeCachePublication> publications,
             ICollection<RenderTarget> transferredTargets,
-            ICollection<RenderDepthSnapshot> transferredDepths)
+            ICollection<RenderDepthSnapshot> transferredDepths
+        )
         {
             ArgumentNullException.ThrowIfNull(publications);
             ArgumentNullException.ThrowIfNull(transferredTargets);
@@ -281,25 +290,25 @@ internal sealed partial class RenderRequestExecutor
                     RenderDepthSnapshot? detachedDepth = value.DetachDepth();
                     if (detachedDepth is not null)
                         transferredDepths.Add(detachedDepth);
-                    cachedValues.Add(new RenderNodeCachedValue(
-                        target,
-                        value.Bounds,
-                        value.EffectiveScale,
-                        value.DeviceBounds,
-                        value.DeviceGridOffset)
-                    {
-                        CompleteBounds = value.CompleteBounds,
-                        TextPart = value.TextPart,
-                        Depth = detachedDepth,
-                    });
+                    cachedValues.Add(
+                        new RenderNodeCachedValue(
+                            target,
+                            value.Bounds,
+                            value.EffectiveScale,
+                            value.DeviceBounds,
+                            value.DeviceGridOffset
+                        )
+                        {
+                            CompleteBounds = value.CompleteBounds,
+                            TextPart = value.TextPart,
+                            Depth = detachedDepth,
+                        }
+                    );
                     _ownedValues.Remove(value);
                     RemoveCacheCaptureValue(value);
                 }
 
-                publications.Add(new RenderNodeCachePublication(
-                    cache,
-                    decision.Identity!,
-                    cachedValues));
+                publications.Add(new RenderNodeCachePublication(cache, decision.Identity!, cachedValues));
             }
         }
 

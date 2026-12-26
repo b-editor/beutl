@@ -17,8 +17,8 @@ internal interface IEditorWindowHost
     Window? FindWindow() => Window ?? (IsWindowClosed ? null : AppHelper.GetTopLevel() as Window);
 
     // The same for an editor context. That of an extension does not know its window, and uses the window used last.
-    static Window? Find(IServiceProvider editor)
-        => editor.GetService(typeof(IEditorWindowHost)) is IEditorWindowHost host
+    static Window? Find(IServiceProvider editor) =>
+        editor.GetService(typeof(IEditorWindowHost)) is IEditorWindowHost host
             ? host.FindWindow()
             : AppHelper.GetTopLevel() as Window;
 }

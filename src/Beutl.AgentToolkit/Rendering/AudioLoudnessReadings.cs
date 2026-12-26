@@ -13,7 +13,8 @@ public sealed record AudioLoudnessReadings(
     double? TruePeakDbtp,
     long ClippedSamples,
     double? FirstClippedSeconds,
-    IReadOnlyList<AudioSilenceRange> SilentRanges)
+    IReadOnlyList<AudioSilenceRange> SilentRanges
+)
 {
     internal static AudioLoudnessReadings From(AudioLoudnessMetrics metrics)
     {
@@ -26,11 +27,16 @@ public sealed record AudioLoudnessReadings(
             Round(metrics.TruePeakDbtp),
             metrics.ClippedSamples,
             metrics.FirstClippedSeconds is { } seconds ? RoundSeconds(seconds) : null,
-            [.. metrics.SilentRanges.Select(range => new AudioSilenceRange(
-                RoundSeconds(range.StartSeconds), RoundSeconds(range.EndSeconds)))]);
+            [
+                .. metrics.SilentRanges.Select(range => new AudioSilenceRange(
+                    RoundSeconds(range.StartSeconds),
+                    RoundSeconds(range.EndSeconds)
+                )),
+            ]
+        );
 
-        static double? Round(double? value)
-            => value is { } number ? Math.Round(number, 2, MidpointRounding.AwayFromZero) : null;
+        static double? Round(double? value) =>
+            value is { } number ? Math.Round(number, 2, MidpointRounding.AwayFromZero) : null;
     }
 
     internal static double RoundSeconds(double seconds) => Math.Round(seconds, 4, MidpointRounding.AwayFromZero);

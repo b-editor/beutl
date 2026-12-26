@@ -38,14 +38,22 @@ public sealed class ColorPaletteViewTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(HeaderNames(view), Is.EqualTo(new[]
-            {
-                Strings.ColorPalette_RecentColors, "Brand", "Mine", Strings.ColorPalette_DefaultPalette
-            }));
+            Assert.That(
+                HeaderNames(view),
+                Is.EqualTo(
+                    new[] { Strings.ColorPalette_RecentColors, "Brand", "Mine", Strings.ColorPalette_DefaultPalette }
+                )
+            );
             Assert.That(Panels(view).Select(p => p.Children.Count), Is.EqualTo(new[] { 2, 2, 1, 140 }));
-            Assert.That(ProjectIcons(view), Is.EqualTo(new[] { "Brand" }),
-                "Only the project's palette is marked as kept in the project.");
-            Assert.That(view.GetVisualDescendants().OfType<Button>().Count(b => b.Name == "NewPaletteButton"), Is.EqualTo(1));
+            Assert.That(
+                ProjectIcons(view),
+                Is.EqualTo(new[] { "Brand" }),
+                "Only the project's palette is marked as kept in the project."
+            );
+            Assert.That(
+                view.GetVisualDescendants().OfType<Button>().Count(b => b.Name == "NewPaletteButton"),
+                Is.EqualTo(1)
+            );
         });
     }
 
@@ -113,10 +121,13 @@ public sealed class ColorPaletteViewTests
     {
         var view = new ColorPaletteView { Service = CreateService() };
         using var host = new ControlHost(view, 240, 760);
-        Control focused = target == "color"
-            ? Panels(view)[2].Children[0]
-            : Header(view, "Mine").GetVisualDescendants().OfType<Button>()
-                .Single(b => (string?)ToolTip.GetTip(b) == Strings.ColorPalette_AddCurrentColor);
+        Control focused =
+            target == "color"
+                ? Panels(view)[2].Children[0]
+                : Header(view, "Mine")
+                    .GetVisualDescendants()
+                    .OfType<Button>()
+                    .Single(b => (string?)ToolTip.GetTip(b) == Strings.ColorPalette_AddCurrentColor);
         host.Window.MouseMove(new Point(230, 750));
 
         focused.Focus(NavigationMethod.Tab);
@@ -131,8 +142,14 @@ public sealed class ColorPaletteViewTests
         Popup? popup = menu.FindLogicalAncestorOfType<Popup>();
         Assert.Multiple(() =>
         {
-            Assert.That(menu.GetVisualDescendants().OfType<FAMenuFlyoutItem>().Select(i => i.Text), Does.Contain(
-                target == "color" ? Strings.ColorPalette_ReplaceWithCurrentColor : Strings.ColorPalette_SaveInProject));
+            Assert.That(
+                menu.GetVisualDescendants().OfType<FAMenuFlyoutItem>().Select(i => i.Text),
+                Does.Contain(
+                    target == "color"
+                        ? Strings.ColorPalette_ReplaceWithCurrentColor
+                        : Strings.ColorPalette_SaveInProject
+                )
+            );
             Assert.That(popup?.PlacementTarget, Is.SameAs(focused));
             Assert.That(popup?.Placement, Is.Not.EqualTo(PlacementMode.Pointer));
         });
@@ -158,16 +175,23 @@ public sealed class ColorPaletteViewTests
         ColorPaletteService service = CreateService();
         var view = new ColorPaletteView { Service = service, CurrentColor = s_teal };
         using var host = new ControlHost(view, 240, 760);
-        Button add = Header(view, "Mine").GetVisualDescendants().OfType<Button>()
+        Button add = Header(view, "Mine")
+            .GetVisualDescendants()
+            .OfType<Button>()
             .Single(b => (string?)ToolTip.GetTip(b) == Strings.ColorPalette_AddCurrentColor);
 
         TimelineTestHost.WaitForHitTest(host.Window, add, HeadlessTestHelpers.Center(add, host.Window));
         HeadlessTestHelpers.Click(add);
 
-        Assert.That(service.GetPalettes(PaletteScope.User)[0].Colors.Select(c => c.Argb),
-            Is.EqualTo(new[] { 0xFF0000FFu, s_teal.ToUInt32() }));
-        Assert.That(Panels(view).Select(p => p.Children.Count), Is.EqualTo(new[] { 2, 2, 2, 140 }),
-            "The view shows the color it added.");
+        Assert.That(
+            service.GetPalettes(PaletteScope.User)[0].Colors.Select(c => c.Argb),
+            Is.EqualTo(new[] { 0xFF0000FFu, s_teal.ToUInt32() })
+        );
+        Assert.That(
+            Panels(view).Select(p => p.Children.Count),
+            Is.EqualTo(new[] { 2, 2, 2, 140 }),
+            "The view shows the color it added."
+        );
     }
 
     // What settings sync (#5087) applies from another environment while a picker is open.
@@ -179,19 +203,30 @@ public sealed class ColorPaletteViewTests
         using var host = new ControlHost(view, 240, 760);
         HeadlessTestHelpers.Render();
 
-        service.ReplaceUserPalettes(
-        [
-            new ColorPalette("Synced", [new PaletteColor(0xFF112233), new PaletteColor(0xFF445566), new PaletteColor(0xFF778899)]),
+        service.ReplaceUserPalettes([
+            new ColorPalette(
+                "Synced",
+                [new PaletteColor(0xFF112233), new PaletteColor(0xFF445566), new PaletteColor(0xFF778899)]
+            ),
             new ColorPalette("Also synced", []),
         ]);
         HeadlessTestHelpers.Render();
 
         Assert.Multiple(() =>
         {
-            Assert.That(HeaderNames(view), Is.EqualTo(new[]
-            {
-                Strings.ColorPalette_RecentColors, "Brand", "Synced", "Also synced", Strings.ColorPalette_DefaultPalette
-            }));
+            Assert.That(
+                HeaderNames(view),
+                Is.EqualTo(
+                    new[]
+                    {
+                        Strings.ColorPalette_RecentColors,
+                        "Brand",
+                        "Synced",
+                        "Also synced",
+                        Strings.ColorPalette_DefaultPalette,
+                    }
+                )
+            );
             // An empty palette shows a hint in place of its colors.
             Assert.That(Panels(view).Select(p => p.Children.Count), Is.EqualTo(new[] { 2, 2, 3, 140 }));
         });
@@ -209,15 +244,20 @@ public sealed class ColorPaletteViewTests
         TimelineTestHost.WaitForHitTest(host.Window, button, HeadlessTestHelpers.Center(button, host.Window));
         HeadlessTestHelpers.Click(button, ticks: 3);
         TextBox name = host.Window.GetVisualDescendants().OfType<TextBox>().Single();
-        Assert.That(name.Text, Is.EqualTo(
-            string.Format(CultureInfo.CurrentCulture, Strings.ColorPalette_NewPaletteName, 1)));
+        Assert.That(
+            name.Text,
+            Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.ColorPalette_NewPaletteName, 1))
+        );
 
         AssertTakesTyping(host.Window, name);
         host.Window.KeyTextInput("Skin tones");
         host.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         HeadlessTestHelpers.Render(3);
 
-        Assert.That(service.GetPalettes(PaletteScope.User).Select(p => p.Name), Is.EqualTo(new[] { "Mine", "Skin tones" }));
+        Assert.That(
+            service.GetPalettes(PaletteScope.User).Select(p => p.Name),
+            Is.EqualTo(new[] { "Mine", "Skin tones" })
+        );
         Assert.That(host.Window.GetVisualDescendants().OfType<TextBox>(), Is.Empty, "Enter closes the name box.");
         Assert.That(HeaderNames(view), Does.Contain("Skin tones"));
     }
@@ -248,7 +288,9 @@ public sealed class ColorPaletteViewTests
         ColorPaletteService service = CreateService();
         var view = new ColorPaletteView { Service = service };
         using var host = new ControlHost(view, 240, 760);
-        Button actions = Header(view, "Mine").GetVisualDescendants().OfType<Button>()
+        Button actions = Header(view, "Mine")
+            .GetVisualDescendants()
+            .OfType<Button>()
             .Single(b => (string?)ToolTip.GetTip(b) == Strings.ColorPalette_PaletteActions);
 
         ClickWhenReachable(host.Window, actions);
@@ -267,8 +309,10 @@ public sealed class ColorPaletteViewTests
         ColorPaletteService service = CreateService();
         var view = new ColorPaletteView { Service = service };
         using var host = new ControlHost(view, 240, 760);
-        ColorPaletteItem blue = Swatches(view).Single(i => i.Color == Color.FromUInt32(0xFF0000FF) && i.Tag != null
-            && Panels(view)[2].Children.Contains(i));
+        ColorPaletteItem blue = Swatches(view)
+            .Single(i =>
+                i.Color == Color.FromUInt32(0xFF0000FF) && i.Tag != null && Panels(view)[2].Children.Contains(i)
+            );
 
         TimelineTestHost.WaitForHitTest(host.Window, blue, HeadlessTestHelpers.Center(blue, host.Window));
         HeadlessTestHelpers.Click(blue, button: MouseButton.Right, ticks: 3);
@@ -276,7 +320,10 @@ public sealed class ColorPaletteViewTests
         ClickWhenReachable(host.Window, MenuItem(host.Window, Strings.RenameMenu));
         Rename(host.Window, expected: "Blue", typed: "Link");
 
-        Assert.That(service.GetPalettes(PaletteScope.User)[0].Colors, Is.EqualTo(new[] { new PaletteColor(0xFF0000FF, "Link") }));
+        Assert.That(
+            service.GetPalettes(PaletteScope.User)[0].Colors,
+            Is.EqualTo(new[] { new PaletteColor(0xFF0000FF, "Link") })
+        );
         ColorPaletteItem renamed = Panels(view)[2].Children.OfType<ColorPaletteItem>().Single();
         Assert.That(ToolTip.GetTip(renamed), Is.EqualTo("Link\n#0000FF"));
     }
@@ -311,12 +358,18 @@ public sealed class ColorPaletteViewTests
         Press(host.Window, Key.Enter);
         HeadlessTestHelpers.Render(3);
 
-        ClickWhenReachable(host.Window, MenuItem(host.Window, change switch
-        {
-            "moved down" => Strings.ColorPalette_MoveDown,
-            "renamed" => Strings.RenameMenu,
-            _ => Strings.ColorPalette_SaveInProject,
-        }));
+        ClickWhenReachable(
+            host.Window,
+            MenuItem(
+                host.Window,
+                change switch
+                {
+                    "moved down" => Strings.ColorPalette_MoveDown,
+                    "renamed" => Strings.RenameMenu,
+                    _ => Strings.ColorPalette_SaveInProject,
+                }
+            )
+        );
         if (change == "renamed")
             Rename(host.Window, expected: "Mine", typed: "Ours");
         HeadlessTestHelpers.Render(3);
@@ -331,12 +384,17 @@ public sealed class ColorPaletteViewTests
     public void The_keyboard_returns_to_the_button_whose_menu_renamed_one_of_two_palettes_that_are_alike()
     {
         ColorPaletteService service = CreateService();
-        service.EditPalette(PaletteScope.Project, 0, _ => new ColorPalette("Mine", service.GetPalettes(PaletteScope.User)[0].Colors));
+        service.EditPalette(PaletteScope.Project, 0, _ => new ColorPalette(
+            "Mine",
+            service.GetPalettes(PaletteScope.User)[0].Colors
+        ));
         var view = new ColorPaletteView { Service = service };
         using var host = new ControlHost(view, 240, 760);
         HeadlessTestHelpers.Render(3);
-        view.GetVisualDescendants().OfType<Button>()
-            .Last(b => (string?)ToolTip.GetTip(b) == Strings.ColorPalette_AddCurrentColor).Focus(NavigationMethod.Tab);
+        view.GetVisualDescendants()
+            .OfType<Button>()
+            .Last(b => (string?)ToolTip.GetTip(b) == Strings.ColorPalette_AddCurrentColor)
+            .Focus(NavigationMethod.Tab);
         Press(host.Window, Key.Apps);
         HeadlessTestHelpers.Render(3);
 
@@ -367,9 +425,12 @@ public sealed class ColorPaletteViewTests
         ClickWhenReachable(host.Window, MenuItem(host.Window, Strings.Delete));
         HeadlessTestHelpers.Render(3);
 
-        Assert.That(Focused(host.Window), Is.SameAs(another
-            ? Panels(view)[2].Children[0]
-            : HeaderButton(view, "Mine", Strings.ColorPalette_AddCurrentColor)));
+        Assert.That(
+            Focused(host.Window),
+            Is.SameAs(
+                another ? Panels(view)[2].Children[0] : HeaderButton(view, "Mine", Strings.ColorPalette_AddCurrentColor)
+            )
+        );
     }
 
     // Two pickers can be open at once, and both rebuild when a palette changes.
@@ -380,7 +441,10 @@ public sealed class ColorPaletteViewTests
         var other = new ColorPaletteView { Service = service };
         var view = new ColorPaletteView { Service = service, CurrentColor = s_teal };
         using var host = new ControlHost(
-            new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Children = { other, view } }, 520, 760);
+            new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Children = { other, view } },
+            520,
+            760
+        );
         HeadlessTestHelpers.Render(3);
         HeaderButton(view, "Mine", Strings.ColorPalette_AddCurrentColor).Focus(NavigationMethod.Tab);
 
@@ -426,11 +490,11 @@ public sealed class ColorPaletteViewTests
         Assert.That(Focused(host.Window), Is.SameAs(Panels(view)[0].Children[0]));
     }
 
-    private static Button HeaderButton(ColorPaletteView view, string palette, string tip)
-        => Header(view, palette).GetVisualDescendants().OfType<Button>().Single(b => (string?)ToolTip.GetTip(b) == tip);
+    private static Button HeaderButton(ColorPaletteView view, string palette, string tip) =>
+        Header(view, palette).GetVisualDescendants().OfType<Button>().Single(b => (string?)ToolTip.GetTip(b) == tip);
 
-    private static FAMenuFlyoutItem MenuItem(Window window, string text)
-        => window.GetVisualDescendants().OfType<FAMenuFlyoutItem>().Single(i => i.Text == text);
+    private static FAMenuFlyoutItem MenuItem(Window window, string text) =>
+        window.GetVisualDescendants().OfType<FAMenuFlyoutItem>().Single(i => i.Text == text);
 
     private static IInputElement? Focused(Window window) => window.FocusManager?.GetFocusedElement();
 
@@ -459,8 +523,18 @@ public sealed class ColorPaletteViewTests
         var second = new ColorPaletteService(new TestPreferences());
         var firstTarget = new Button { Content = "First" };
         var secondTarget = new Button { Content = "Second" };
-        var firstWindow = new Window { Content = firstTarget, Width = 600, Height = 900 };
-        var secondWindow = new Window { Content = secondTarget, Width = 600, Height = 900 };
+        var firstWindow = new Window
+        {
+            Content = firstTarget,
+            Width = 600,
+            Height = 900,
+        };
+        var secondWindow = new Window
+        {
+            Content = secondTarget,
+            Width = 600,
+            Height = 900,
+        };
         ColorPaletteService.SetService(firstWindow, first);
         ColorPaletteService.SetService(secondWindow, second);
         var flyout = new SimpleColorPickerFlyout();
@@ -497,24 +571,41 @@ public sealed class ColorPaletteViewTests
     public void An_unscoped_color_editor_applies_a_default_swatch_without_recording_recents()
     {
         var editor = new ColorEditor { Value = s_red, IsLivePreviewEnabled = true };
-        var window = new Window { Content = editor, Width = 1000, Height = 900 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 1000,
+            Height = 900,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            Button open = editor.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_ColorPickerButton");
+            Button open = editor
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(b => b.Name == "PART_ColorPickerButton");
             ClickWhenReachable(window, open);
             var presenter = window.GetVisualDescendants().OfType<SimpleColorPickerFlyoutPresenter>().Single();
-            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Name == "PaletteTabButton"));
+            ClickWhenReachable(
+                window,
+                presenter.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Name == "PaletteTabButton")
+            );
             var palette = presenter.GetVisualDescendants().OfType<ColorPaletteView>().Single();
             Assert.That(palette.Service, Is.Null);
-            ColorPaletteItem teal = palette.GetVisualDescendants().OfType<ColorPaletteItem>().First(i => i.Color == s_teal);
+            ColorPaletteItem teal = palette
+                .GetVisualDescendants()
+                .OfType<ColorPaletteItem>()
+                .First(i => i.Color == s_teal);
             teal.BringIntoView();
             ClickWhenReachable(window, teal);
             ClickWhenReachable(window, open);
             Assert.That(editor.Value, Is.EqualTo(s_teal));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // Types a name into the open name box, which shows the expected name first, and confirms it with Enter.
@@ -539,20 +630,34 @@ public sealed class ColorPaletteViewTests
             Header = "Color",
             Value = Color.FromUInt32(0xFF000000),
             IsLivePreviewEnabled = true,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
         };
-        var window = new Window { Content = editor, Width = 1000, Height = 900 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 1000,
+            Height = 900,
+        };
         ColorPaletteService.SetService(window, service);
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            Button open = editor.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_ColorPickerButton");
+            Button open = editor
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(b => b.Name == "PART_ColorPickerButton");
             ClickWhenReachable(window, open);
             var presenter = window.GetVisualDescendants().OfType<SimpleColorPickerFlyoutPresenter>().Single();
-            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Name == "PaletteTabButton"));
+            ClickWhenReachable(
+                window,
+                presenter.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Name == "PaletteTabButton")
+            );
             HeadlessCapture.SaveIfRequested(presenter, nameof(ColorPaletteViewTests), "color-editor-palette-tab");
-            ColorPaletteItem teal = presenter.GetVisualDescendants().OfType<ColorPaletteItem>().First(i => i.Color == s_teal);
+            ColorPaletteItem teal = presenter
+                .GetVisualDescendants()
+                .OfType<ColorPaletteItem>()
+                .First(i => i.Color == s_teal);
             teal.BringIntoView();
             ClickWhenReachable(window, teal);
 
@@ -568,7 +673,6 @@ public sealed class ColorPaletteViewTests
         {
             window.Close();
         }
-
     }
 
     // A pick in the brush editor's palette applies to the solid brush and returns to its tab.
@@ -581,16 +685,24 @@ public sealed class ColorPaletteViewTests
         using var history = new PropertyEditorTestHost.HistoryScope(shape);
         using var viewModel = new Beutl.Editor.Components.PropertyEditors.ViewModels.BrushEditorViewModel(
             new Beutl.PropertyAdapters.SimplePropertyAdapter<Beutl.Media.Brush?>(
-                (Beutl.SimpleProperty<Beutl.Media.Brush?>)shape.Fill, shape));
+                (Beutl.SimpleProperty<Beutl.Media.Brush?>)shape.Fill,
+                shape
+            )
+        );
         viewModel.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
         var editor = new Beutl.Editor.Components.PropertyEditors.Views.BrushEditor
         {
             DataContext = viewModel,
             Width = 360,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
         };
-        var window = new Window { Content = editor, Width = 900, Height = 900 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 900,
+            Height = 900,
+        };
         ColorPaletteService.SetService(window, service);
         try
         {
@@ -598,15 +710,29 @@ public sealed class ColorPaletteViewTests
             HeadlessTestHelpers.Render();
             ClickWhenReachable(window, editor.BrushPreviewButton);
             var presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
-            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
-                .Single(b => b.Name == "PaletteTabButton"));
-            ColorPaletteItem teal = presenter.GetVisualDescendants().OfType<ColorPaletteItem>().First(i => i.Color == s_teal);
+            ClickWhenReachable(
+                window,
+                presenter
+                    .GetVisualDescendants()
+                    .OfType<Avalonia.Controls.Primitives.ToggleButton>()
+                    .Single(b => b.Name == "PaletteTabButton")
+            );
+            ColorPaletteItem teal = presenter
+                .GetVisualDescendants()
+                .OfType<ColorPaletteItem>()
+                .First(i => i.Color == s_teal);
             teal.BringIntoView();
             ClickWhenReachable(window, teal);
 
             Assert.That(brush.Color.Value, Is.EqualTo(Beutl.Media.Color.FromUInt32(s_teal.ToUInt32())));
-            Assert.That(presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
-                .Single(b => b.Name == "SolidBrushTabButton").IsChecked, Is.True);
+            Assert.That(
+                presenter
+                    .GetVisualDescendants()
+                    .OfType<Avalonia.Controls.Primitives.ToggleButton>()
+                    .Single(b => b.Name == "SolidBrushTabButton")
+                    .IsChecked,
+                Is.True
+            );
 
             ClickWhenReachable(window, editor.BrushPreviewButton);
             Assert.That(service.RecentColors, Is.EqualTo(new[] { s_teal }));
@@ -627,16 +753,24 @@ public sealed class ColorPaletteViewTests
         using var history = new PropertyEditorTestHost.HistoryScope(shape);
         using var viewModel = new Beutl.Editor.Components.PropertyEditors.ViewModels.BrushEditorViewModel(
             new Beutl.PropertyAdapters.SimplePropertyAdapter<Beutl.Media.Brush?>(
-                (Beutl.SimpleProperty<Beutl.Media.Brush?>)shape.Fill, shape));
+                (Beutl.SimpleProperty<Beutl.Media.Brush?>)shape.Fill,
+                shape
+            )
+        );
         viewModel.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
         var editor = new Beutl.Editor.Components.PropertyEditors.Views.BrushEditor
         {
             DataContext = viewModel,
             Width = 360,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
         };
-        var window = new Window { Content = editor, Width = 900, Height = 900 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 900,
+            Height = 900,
+        };
         ColorPaletteService.SetService(window, service);
         try
         {
@@ -644,17 +778,33 @@ public sealed class ColorPaletteViewTests
             HeadlessTestHelpers.Render();
             ClickWhenReachable(window, editor.BrushPreviewButton);
             var presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
-            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
-                .Single(b => b.Name == "PaletteTabButton"));
-            ColorPaletteItem teal = presenter.GetVisualDescendants().OfType<ColorPaletteItem>().First(i => i.Color == s_teal);
+            ClickWhenReachable(
+                window,
+                presenter
+                    .GetVisualDescendants()
+                    .OfType<Avalonia.Controls.Primitives.ToggleButton>()
+                    .Single(b => b.Name == "PaletteTabButton")
+            );
+            ColorPaletteItem teal = presenter
+                .GetVisualDescendants()
+                .OfType<ColorPaletteItem>()
+                .First(i => i.Color == s_teal);
             teal.BringIntoView();
             ClickWhenReachable(window, teal);
 
             Assert.That(shape.Fill.Value, Is.TypeOf<Beutl.Media.SolidColorBrush>());
-            Assert.That(((Beutl.Media.SolidColorBrush)shape.Fill.Value!).Color.Value,
-                Is.EqualTo(Beutl.Media.Color.FromUInt32(s_teal.ToUInt32())));
-            Assert.That(presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
-                .Single(b => b.Name == "SolidBrushTabButton").IsChecked, Is.True);
+            Assert.That(
+                ((Beutl.Media.SolidColorBrush)shape.Fill.Value!).Color.Value,
+                Is.EqualTo(Beutl.Media.Color.FromUInt32(s_teal.ToUInt32()))
+            );
+            Assert.That(
+                presenter
+                    .GetVisualDescendants()
+                    .OfType<Avalonia.Controls.Primitives.ToggleButton>()
+                    .Single(b => b.Name == "SolidBrushTabButton")
+                    .IsChecked,
+                Is.True
+            );
 
             ClickWhenReachable(window, editor.BrushPreviewButton);
             Assert.That(service.RecentColors, Is.EqualTo(new[] { s_teal }));
@@ -662,8 +812,11 @@ public sealed class ColorPaletteViewTests
             Assert.That(history.History.Undo(), Is.True);
             Assert.That(shape.Fill.Value, Is.Null, "One Undo takes back the whole pick.");
             Assert.That(history.History.Redo(), Is.True);
-            Assert.That((shape.Fill.Value as Beutl.Media.SolidColorBrush)?.Color.Value,
-                Is.EqualTo(Beutl.Media.Color.FromUInt32(s_teal.ToUInt32())), "Redo brings the teal brush back.");
+            Assert.That(
+                (shape.Fill.Value as Beutl.Media.SolidColorBrush)?.Color.Value,
+                Is.EqualTo(Beutl.Media.Color.FromUInt32(s_teal.ToUInt32())),
+                "Redo brings the teal brush back."
+            );
         }
         finally
         {
@@ -678,7 +831,12 @@ public sealed class ColorPaletteViewTests
     {
         var flyout = new BrushEditorFlyout();
         var target = new Border { Width = 40, Height = 24 };
-        var window = new Window { Content = target, Width = 900, Height = 900 };
+        var window = new Window
+        {
+            Content = target,
+            Width = 900,
+            Height = 900,
+        };
         var brushTypes = new List<BrushType>();
         var colors = new List<Color>();
         try
@@ -707,11 +865,21 @@ public sealed class ColorPaletteViewTests
 
             presenter.SetColorPaletteItem(s_teal);
 
-            Assert.That(brushTypes, Is.EqualTo(new[] { BrushType.SolidColorBrush }), "The solid tab asks for a brush once.");
+            Assert.That(
+                brushTypes,
+                Is.EqualTo(new[] { BrushType.SolidColorBrush }),
+                "The solid tab asks for a brush once."
+            );
             Assert.That(colors, Is.EqualTo(new[] { s_teal }), "The color goes to the brush the host made.");
             Assert.That((Color)((SimpleColorPicker)presenter.Content!).Color, Is.EqualTo(s_teal));
-            Assert.That(presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
-                .Single(b => b.Name == "SolidBrushTabButton").IsChecked, Is.True);
+            Assert.That(
+                presenter
+                    .GetVisualDescendants()
+                    .OfType<Avalonia.Controls.Primitives.ToggleButton>()
+                    .Single(b => b.Name == "SolidBrushTabButton")
+                    .IsChecked,
+                Is.True
+            );
         }
         finally
         {
@@ -735,29 +903,61 @@ public sealed class ColorPaletteViewTests
         };
         var confirmed = new List<(Color OldValue, Color NewValue)>();
         button.ColorConfirmed += (_, args) => confirmed.Add(args);
-        var window = new Window { Content = button, Width = 600, Height = 900, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = button,
+            Width = 600,
+            Height = 900,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         ColorPaletteService.SetService(window, service);
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            ClickWhenReachable(window, button.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Button"));
+            ClickWhenReachable(
+                window,
+                button.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Button")
+            );
             var presenter = window.GetVisualDescendants().OfType<SimpleColorPickerFlyoutPresenter>().Single();
             var picker = (SimpleColorPicker)presenter.Content!;
-            Assert.That(presenter.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "OpacityBox").IsEffectivelyVisible,
-                Is.False, "A picker without alpha shows no opacity.");
+            Assert.That(
+                presenter
+                    .GetVisualDescendants()
+                    .OfType<TextBox>()
+                    .Single(b => b.Name == "OpacityBox")
+                    .IsEffectivelyVisible,
+                Is.False,
+                "A picker without alpha shows no opacity."
+            );
 
-            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Name == "PaletteTabButton"));
+            ClickWhenReachable(
+                window,
+                presenter.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Name == "PaletteTabButton")
+            );
             HeadlessCapture.SaveIfRequested(presenter, nameof(ColorPaletteViewTests), "color-button-palette-tab");
-            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<ColorPaletteItem>().First(i => i.Color.A == 0));
-            Assert.That((Color)picker.Color, Is.EqualTo(Color.FromUInt32(0xFFFFFFFF)), "Transparent picks its color, opaque.");
+            ClickWhenReachable(
+                window,
+                presenter.GetVisualDescendants().OfType<ColorPaletteItem>().First(i => i.Color.A == 0)
+            );
+            Assert.That(
+                (Color)picker.Color,
+                Is.EqualTo(Color.FromUInt32(0xFFFFFFFF)),
+                "Transparent picks its color, opaque."
+            );
 
-            ColorPaletteItem teal = presenter.GetVisualDescendants().OfType<ColorPaletteItem>().First(i => i.Color == s_teal);
+            ColorPaletteItem teal = presenter
+                .GetVisualDescendants()
+                .OfType<ColorPaletteItem>()
+                .First(i => i.Color == s_teal);
             teal.BringIntoView();
             ClickWhenReachable(window, teal);
             Assert.That(button.Color, Is.EqualTo(black), "Nothing applies before the picker is confirmed.");
 
-            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AcceptButton"));
+            ClickWhenReachable(
+                window,
+                presenter.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AcceptButton")
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(button.Color, Is.EqualTo(s_teal));
@@ -786,31 +986,36 @@ public sealed class ColorPaletteViewTests
     private static ColorPaletteService CreateService()
     {
         var service = new ColorPaletteService(new TestPreferences());
-        service.AttachProjectHost(new TestProjectHost(
-            [new ColorPalette("Brand", [new PaletteColor(s_red.ToUInt32(), "Red"), new PaletteColor(s_teal.ToUInt32())])]));
+        service.AttachProjectHost(
+            new TestProjectHost([
+                new ColorPalette(
+                    "Brand",
+                    [new PaletteColor(s_red.ToUInt32(), "Red"), new PaletteColor(s_teal.ToUInt32())]
+                ),
+            ])
+        );
         service.AddPalette(PaletteScope.User, new ColorPalette("Mine", [new PaletteColor(0xFF0000FF, "Blue")]));
         service.AddRecentColor(s_teal);
         service.AddRecentColor(s_red);
         return service;
     }
 
-    private static IEnumerable<Grid> Headers(ColorPaletteView view)
-        => view.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("palette-header"));
+    private static IEnumerable<Grid> Headers(ColorPaletteView view) =>
+        view.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("palette-header"));
 
-    private static Grid Header(ColorPaletteView view, string name)
-        => Headers(view).Single(g => NameOf(g) == name);
+    private static Grid Header(ColorPaletteView view, string name) => Headers(view).Single(g => NameOf(g) == name);
 
-    private static string? NameOf(Grid header)
-        => header.Children.OfType<TextBlock>().Single(t => t.Classes.Contains("palette-name")).Text;
+    private static string? NameOf(Grid header) =>
+        header.Children.OfType<TextBlock>().Single(t => t.Classes.Contains("palette-name")).Text;
 
     private static string?[] HeaderNames(ColorPaletteView view) => [.. Headers(view).Select(NameOf)];
 
-    private static string?[] ProjectIcons(ColorPaletteView view)
-        => [.. Headers(view).Where(g => g.Children.Any(c => c.Classes.Contains("palette-project-icon"))).Select(NameOf)];
+    private static string?[] ProjectIcons(ColorPaletteView view) =>
+        [.. Headers(view).Where(g => g.Children.Any(c => c.Classes.Contains("palette-project-icon"))).Select(NameOf)];
 
-    private static ColorSwatchPanel[] Panels(ColorPaletteView view)
-        => [.. view.GetVisualDescendants().OfType<ColorSwatchPanel>()];
+    private static ColorSwatchPanel[] Panels(ColorPaletteView view) =>
+        [.. view.GetVisualDescendants().OfType<ColorSwatchPanel>()];
 
-    private static IEnumerable<ColorPaletteItem> Swatches(ColorPaletteView view)
-        => view.GetVisualDescendants().OfType<ColorPaletteItem>();
+    private static IEnumerable<ColorPaletteItem> Swatches(ColorPaletteView view) =>
+        view.GetVisualDescendants().OfType<ColorPaletteItem>();
 }

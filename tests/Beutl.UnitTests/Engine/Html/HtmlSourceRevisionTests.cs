@@ -25,7 +25,8 @@ public sealed class HtmlSourceRevisionTests
     [TearDown]
     public void TearDown() => Directory.Delete(_folder, recursive: true);
 
-    private static HtmlSource.Resource Make(HtmlSource source) => (HtmlSource.Resource)source.ToResource(CompositionContext.Default);
+    private static HtmlSource.Resource Make(HtmlSource source) =>
+        (HtmlSource.Resource)source.ToResource(CompositionContext.Default);
 
     private void Edit()
     {
@@ -53,7 +54,11 @@ public sealed class HtmlSourceRevisionTests
         Edit();
         using HtmlSource.Resource after = Make(HtmlSource.Open(_file));
 
-        Assert.That(after.Revision, Is.Not.EqualTo(before.Revision), "It would take the page of before the edit as its own.");
+        Assert.That(
+            after.Revision,
+            Is.Not.EqualTo(before.Revision),
+            "It would take the page of before the edit as its own."
+        );
     }
 
     [Test]
@@ -91,7 +96,11 @@ public sealed class HtmlSourceRevisionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(a.Revision, Is.Not.EqualTo(before));
-            Assert.That(b.Revision, Is.EqualTo(a.Revision), "A reload of the file is a reload for every clip that shows it.");
+            Assert.That(
+                b.Revision,
+                Is.EqualTo(a.Revision),
+                "A reload of the file is a reload for every clip that shows it."
+            );
         }
     }
 

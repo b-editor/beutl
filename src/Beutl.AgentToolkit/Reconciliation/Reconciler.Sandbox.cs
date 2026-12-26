@@ -15,10 +15,12 @@ public sealed partial class Reconciler
     internal CoreObject BuildValidationSandbox(
         IEditingSession session,
         JsonObject currentDocument,
-        JsonObject desiredDocument)
+        JsonObject desiredDocument
+    )
     {
         // The clone may have no parent hierarchy, so its times are read on the live scene's frame grid, as Apply reads them there.
-        using IDisposable? frameGrid = (session.Root as IHierarchical)?.FindHierarchicalParent<Scene>(includeSelf: true) is { } scene
+        using IDisposable? frameGrid = (session.Root as IHierarchical)?.FindHierarchicalParent<Scene>(includeSelf: true)
+            is { } scene
             ? MediaTimeJsonConverter.ReadOnFrameGrid(scene.GetFrameRate())
             : null;
         CoreObject sandboxRoot;
@@ -26,7 +28,8 @@ public sealed partial class Reconciler
         using (var baseline = DeserializationIncidents.BeginCapture())
         {
             sandboxRoot = CloneCurrentRoot(session, currentDocument);
-            existingIncidents = baseline.Incidents.GroupBy(CreateIncidentIdentity)
+            existingIncidents = baseline
+                .Incidents.GroupBy(CreateIncidentIdentity)
                 .ToDictionary(group => group.Key, group => group.Count());
         }
         JsonObject payload = (JsonObject)desiredDocument.DeepClone();
@@ -43,11 +46,14 @@ public sealed partial class Reconciler
         }
         catch (Exception ex)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"Desired document could not be applied in the validation sandbox: {ex.Message}",
-                null,
-                "Call get_schema for the concrete type, then retry apply_edit with the serialized property shapes returned by the schema."));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"Desired document could not be applied in the validation sandbox: {ex.Message}",
+                    null,
+                    "Call get_schema for the concrete type, then retry apply_edit with the serialized property shapes returned by the schema."
+                )
+            );
         }
 
         ValidateNoNewFallbackObjects(session, sandboxRoot);
@@ -64,7 +70,8 @@ public sealed partial class Reconciler
 
     private static void ValidateNoNewIncidents(
         IReadOnlyList<DeserializationIncidents.DeserializationIncident> incidents,
-        Dictionary<IncidentIdentity, int> baseline)
+        Dictionary<IncidentIdentity, int> baseline
+    )
     {
         var existingIncidents = new Dictionary<IncidentIdentity, int>(baseline);
         foreach (var incident in incidents)
@@ -76,13 +83,20 @@ public sealed partial class Reconciler
                 continue;
             }
 
-            var occurrence = new FallbackOccurrence("$", identity.TypeName, identity.Reason,
-                incident.Fallback?.ErrorMessage ?? incident.Message);
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"Desired document produced a fallback object for {identity.TypeName ?? "unknown serialized type"}.",
-                occurrence.Path,
-                CreateFallbackHint(occurrence)));
+            var occurrence = new FallbackOccurrence(
+                "$",
+                identity.TypeName,
+                identity.Reason,
+                incident.Fallback?.ErrorMessage ?? incident.Message
+            );
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"Desired document produced a fallback object for {identity.TypeName ?? "unknown serialized type"}.",
+                    occurrence.Path,
+                    CreateFallbackHint(occurrence)
+                )
+            );
         }
     }
 
@@ -91,12 +105,14 @@ public sealed partial class Reconciler
         if (incident.Fallback is { } fallback)
         {
             fallback.TryGetTypeName(out string? typeName);
-            return new IncidentIdentity(typeName, fallback.Reason.ToString(),
-                fallback.Json?.ToJsonString());
+            return new IncidentIdentity(typeName, fallback.Reason.ToString(), fallback.Json?.ToJsonString());
         }
 
-        return new IncidentIdentity(incident.TypeName,
-            incident.Reason?.ToString() ?? nameof(FallbackReason.DeserializationFailed), null);
+        return new IncidentIdentity(
+            incident.TypeName,
+            incident.Reason?.ToString() ?? nameof(FallbackReason.DeserializationFailed),
+            null
+        );
     }
 
     private readonly record struct IncidentIdentity(string? TypeName, string Reason, string? Json);
@@ -110,11 +126,14 @@ public sealed partial class Reconciler
             string typeDetail = string.IsNullOrWhiteSpace(occurrence.FallbackTypeName)
                 ? "unknown serialized type"
                 : occurrence.FallbackTypeName;
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"Desired document produced a fallback object at '{occurrence.Path}' for {typeDetail}.",
-                occurrence.Path,
-                CreateFallbackHint(occurrence)));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"Desired document produced a fallback object at '{occurrence.Path}' for {typeDetail}.",
+                    occurrence.Path,
+                    CreateFallbackHint(occurrence)
+                )
+            );
         }
     }
 
@@ -145,7 +164,8 @@ public sealed partial class Reconciler
     private static FallbackOccurrence? FindFirstNewFallback(
         CoreObject root,
         string path,
-        Dictionary<FallbackIdentity, int> existingFallbacks)
+        Dictionary<FallbackIdentity, int> existingFallbacks
+    )
     {
         FallbackOccurrence? result = null;
         SerializedGraphTraversal.Visit(root, path, (node, nodePath) =>
@@ -167,7 +187,8 @@ public sealed partial class Reconciler
                 nodePath,
                 fallbackTypeName,
                 fallback.Reason.ToString(),
-                fallback.ErrorMessage);
+                fallback.ErrorMessage
+            );
             return true;
         });
         return result;
@@ -177,14 +198,13 @@ public sealed partial class Reconciler
     {
         return fallback is CoreObject { Id.Value: var id } && id != Guid.Empty
             ? new FallbackIdentity(id, null)
-            : new FallbackIdentity(
-                null,
-                $"{fallback.GetType().AssemblyQualifiedName}|{fallback.Json?.ToJsonString()}");
+            : new FallbackIdentity(null, $"{fallback.GetType().AssemblyQualifiedName}|{fallback.Json?.ToJsonString()}");
     }
 
     private static string CreateFallbackHint(FallbackOccurrence occurrence)
     {
-        string baseHint = "Call get_schema for the exact drawable/effect/brush/transform/pen/animation type and use the discriminator and PascalCase property names it returns. Timeline Elements use '$type': '[Beutl.ProjectSystem]:Element'. Objects require concrete EngineObject discriminators from get_schema; typed property values such as Pen, Brush, Transform, Effect, and Animation also require concrete schema-returned object shapes.";
+        string baseHint =
+            "Call get_schema for the exact drawable/effect/brush/transform/pen/animation type and use the discriminator and PascalCase property names it returns. Timeline Elements use '$type': '[Beutl.ProjectSystem]:Element'. Objects require concrete EngineObject discriminators from get_schema; typed property values such as Pen, Brush, Transform, Effect, and Animation also require concrete schema-returned object shapes.";
         if (!string.IsNullOrWhiteSpace(occurrence.Message))
         {
             return $"{baseHint} Deserialization error: {occurrence.Message}";
@@ -195,9 +215,5 @@ public sealed partial class Reconciler
 
     private readonly record struct FallbackIdentity(Guid? Id, string? Signature);
 
-    private sealed record FallbackOccurrence(
-        string Path,
-        string? FallbackTypeName,
-        string Reason,
-        string? Message);
+    private sealed record FallbackOccurrence(string Path, string? FallbackTypeName, string Reason, string? Message);
 }

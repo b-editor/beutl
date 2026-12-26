@@ -85,7 +85,7 @@ public sealed class AgentExportTests
                 {
                     asked = ((StackPanel)dialog.Content!).Children.OfType<TextBlock>().Last().Text;
                     return Task.FromResult(FAContentDialogResult.Primary);
-                }
+                },
             };
 
             Assert.That(await prompt.TryStopOutputsAsync(), Is.True);
@@ -118,15 +118,19 @@ public sealed class AgentExportTests
             {
                 _client = await ConnectAsync(_host, turn.ThreadId);
                 await CallExportAsync();
-            }
+            },
         };
         var config = new AiAgentConfig
         {
             StdioCommand = { Value = "test-mcp" },
             CodexExecutablePath = { Value = Environment.ProcessPath! },
-            DefaultRuntimeProviderId = { Value = "codex" }
+            DefaultRuntimeProviderId = { Value = "codex" },
         };
-        await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
+        await using var runtime = new AgentRuntimeManager(
+            bridge,
+            new AgentThreadStore(home),
+            new AgentBinaryLocator(probeVersions: false)
+        );
         var workspace = new BeutlAgentWorkspaceHost(runtime, _host, config, home);
         using AgentTabViewModel tab = workspace.CreateWorkspace(_editor)!;
         try
@@ -140,7 +144,10 @@ public sealed class AgentExportTests
             RunningOutputViewModel export = tab.Exports.Single();
             Assert.Multiple(() =>
             {
-                Assert.That(export.FileTitle.Value, Is.EqualTo(string.Format(AgentStrings.ExportingFile, "movie.held")));
+                Assert.That(
+                    export.FileTitle.Value,
+                    Is.EqualTo(string.Format(AgentStrings.ExportingFile, "movie.held"))
+                );
                 Assert.That(export.FileStatus.Value, Is.EqualTo($"{0.5:P0}"));
             });
 
@@ -192,7 +199,12 @@ public sealed class AgentExportTests
         using var notifications = new NotificationCapture(TestShell.Notifications);
         try
         {
-            using var export = new AgentExport(TestShell.Editor.ActiveWorkspace.Value, scene, "movie.held", TestShell.Notifications);
+            using var export = new AgentExport(
+                TestShell.Editor.ActiveWorkspace.Value,
+                scene,
+                "movie.held",
+                TestShell.Notifications
+            );
             await Task.Run(() =>
             {
                 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("es");
@@ -201,8 +213,10 @@ public sealed class AgentExportTests
             });
             HeadlessTestHelpers.Settle();
 
-            Assert.That(notifications.All.Select(notification => notification.Title),
-                Is.EqualTo(new[] { Strings.Completed, MessageStrings.OutputException }));
+            Assert.That(
+                notifications.All.Select(notification => notification.Title),
+                Is.EqualTo(new[] { Strings.Completed, MessageStrings.OutputException })
+            );
         }
         finally
         {
@@ -226,24 +240,29 @@ public sealed class AgentExportTests
         _notifications = new NotificationCapture(TestShell.Notifications);
         _host = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, new AiAgentConfig())
         {
-            Encoders = new EncoderRegistration(_encoder)
+            Encoders = new EncoderRegistration(_encoder),
         };
         await _host.StartAsync();
     }
 
     private async Task CallExportAsync()
     {
-        JsonObject export = Success(await _client.CallToolAsync("export_video", new Dictionary<string, object?>
-        {
-            ["sceneId"] = _scene.Id.Value.ToString(),
-            ["outputPath"] = Path.Combine(Path.GetDirectoryName(_scene.Uri!.LocalPath)!, "movie.held"),
-            ["background"] = true
-        }));
+        JsonObject export = Success(
+            await _client.CallToolAsync(
+                "export_video",
+                new Dictionary<string, object?>
+                {
+                    ["sceneId"] = _scene.Id.Value.ToString(),
+                    ["outputPath"] = Path.Combine(Path.GetDirectoryName(_scene.Uri!.LocalPath)!, "movie.held"),
+                    ["background"] = true,
+                }
+            )
+        );
         _jobId = export["jobId"]!.GetValue<string>();
     }
 
-    private async Task<JsonObject> ReadJobAsync()
-        => Success(await _client.CallToolAsync("read_render_job", new Dictionary<string, object?> { ["jobId"] = _jobId }));
+    private async Task<JsonObject> ReadJobAsync() =>
+        Success(await _client.CallToolAsync("read_render_job", new Dictionary<string, object?> { ["jobId"] = _jobId }));
 
     private async Task EndAsync()
     {

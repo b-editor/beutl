@@ -26,7 +26,8 @@ namespace Beutl.Views;
 
 public sealed partial class MainView : UserControl, INotificationHost
 {
-    private INotificationService Notifications => (DataContext as MainViewModel)?.Services.GetService<INotificationService>()
+    private INotificationService Notifications =>
+        (DataContext as MainViewModel)?.Services.GetService<INotificationService>()
         ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
     private readonly ILogger<MainView> _logger = Log.CreateLogger<MainView>();
@@ -44,17 +45,23 @@ public sealed partial class MainView : UserControl, INotificationHost
         InitializeComponent();
         AddHandler(KeyDownEvent, TabSwitcherOverlay.HandleKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, TabSwitcherOverlay.HandleKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
-        AddHandler(PointerPressedEvent, OnProjectListOverlayPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(
+            PointerPressedEvent,
+            OnProjectListOverlayPointerPressed,
+            RoutingStrategies.Tunnel,
+            handledEventsToo: true
+        );
         AddHandler(KeyDownEvent, OnProjectListOverlayKeyDown, RoutingStrategies.Tunnel);
 
-        ((Avalonia.Controls.Primitives.PopupFlyoutBase)OpenNotificationsButton.Flyout!).Opening += OnNotificationsFlyoutOpening;
+        ((Avalonia.Controls.Primitives.PopupFlyoutBase)OpenNotificationsButton.Flyout!).Opening +=
+            OnNotificationsFlyoutOpening;
         if (UseMacOSTitleBarForTesting ?? OperatingSystem.IsMacOS())
         {
             // The branch button takes its own presses.
-            WindowTitleBarLayout.UseMacOSLayout(
-                this, Titlebar, WindowIcon, MenuBar, NotificationPanel,
-                static e => e.Source is Visual source
-                            && source.FindAncestorOfType<TitleBarBranchView>(includeSelf: true) is not null);
+            WindowTitleBarLayout.UseMacOSLayout(this, Titlebar, WindowIcon, MenuBar, NotificationPanel, static e =>
+                e.Source is Visual source
+                && source.FindAncestorOfType<TitleBarBranchView>(includeSelf: true) is not null
+            );
 
             // Whatever comes first keeps clear of the traffic lights: the sidebar toggle or, while the start screen hides it,
             // the breadcrumb.
@@ -66,8 +73,8 @@ public sealed partial class MainView : UserControl, INotificationHost
 
     Panel INotificationHost.HiddenNotificationPanel => HiddenNotificationPanel;
 
-    private void OnNotificationsFlyoutOpening(object? sender, EventArgs e)
-        => WindowTitleBarLayout.KeepEmptyFlyoutClosed(HiddenNotificationPanel, e);
+    private void OnNotificationsFlyoutOpening(object? sender, EventArgs e) =>
+        WindowTitleBarLayout.KeepEmptyFlyoutClosed(HiddenNotificationPanel, e);
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -93,8 +100,12 @@ public sealed partial class MainView : UserControl, INotificationHost
     private void InitializeCommands(MainViewModel viewModel)
     {
         viewModel.VersionControl.RequestIdentityAsync = RequestGitIdentityAsync;
-        _commandHandlers = new WindowCommandHandlers(this, viewModel.Commands, Notifications, viewModel.ToolWindows)
-            .AddTo(_disposables);
+        _commandHandlers = new WindowCommandHandlers(
+            this,
+            viewModel.Commands,
+            Notifications,
+            viewModel.ToolWindows
+        ).AddTo(_disposables);
         viewModel.MenuBar.CollectGarbage.Subscribe(RunGcCollect).AddTo(_disposables);
         viewModel.MenuBar.MonitorKeyModifiers.Subscribe(OpenKeyModifierMonitor).AddTo(_disposables);
         viewModel.MenuBar.ThrowUnhandledException.Subscribe(ThrowDebugException).AddTo(_disposables);
@@ -115,7 +126,8 @@ public sealed partial class MainView : UserControl, INotificationHost
             Strings.VersionControl_IdentityEmail,
             viewModel.Name.Value,
             viewModel.Email.Value,
-            cancellationToken);
+            cancellationToken
+        );
         cancellationToken.ThrowIfCancellationRequested();
         if (input is not { } identity)
         {
@@ -160,17 +172,19 @@ public sealed partial class MainView : UserControl, INotificationHost
         if (!Within(ProjectListPane, source) && !Within(ProjectListToggle, source))
             list.IsOverlayOpen.Value = false;
 
-        static bool Within(Visual? container, Visual source)
-            => container is not null && (container == source || container.IsVisualAncestorOf(source));
+        static bool Within(Visual? container, Visual source) =>
+            container is not null && (container == source || container.IsVisualAncestorOf(source));
     }
 
     // Escape closes the topmost thing: while something drawn above the overlay has the focus, such as the command
     // palette, the key is left to it.
     private void OnProjectListOverlayKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape
+        if (
+            e.Key == Key.Escape
             && _projectList is { IsOverlayOpen.Value: true } list
-            && !IsAboveProjectListPane(e.Source as Visual))
+            && !IsAboveProjectListPane(e.Source as Visual)
+        )
         {
             list.IsOverlayOpen.Value = false;
             e.Handled = true;
@@ -202,7 +216,8 @@ public sealed partial class MainView : UserControl, INotificationHost
         var topLevel = (TopLevel)sender!;
         topLevel.Opened -= OnParentWindowOpened;
         var viewModel = DataContext as MainViewModel;
-        GlobalConfiguration? configuration = viewModel?.Configuration ?? ControlConfiguration.GetConfiguration(topLevel);
+        GlobalConfiguration? configuration = viewModel?.Configuration
+            ?? ControlConfiguration.GetConfiguration(topLevel);
         var cm = viewModel?.ContextCommandManager;
         cm?.Attach(this, MainViewExtension.Instance);
 
@@ -212,7 +227,11 @@ public sealed partial class MainView : UserControl, INotificationHost
         if (configuration != null && viewModel?.TryBeginStartupNotices() != false)
         {
             StartupNotificationService.ShowTelemetryConsent(Notifications, configuration.TelemetryConfig);
-            StartupNotificationService.ShowReleaseNotes(Notifications, configuration.LastStartedVersion, BeutlApplication.Version);
+            StartupNotificationService.ShowReleaseNotes(
+                Notifications,
+                configuration.LastStartedVersion,
+                BeutlApplication.Version
+            );
             await CheckAgentToolkitUpdateAsync();
         }
 
@@ -241,9 +260,11 @@ public sealed partial class MainView : UserControl, INotificationHost
                 expiration: TimeSpan.FromSeconds(30),
                 actions:
                 [
-                    new(agents.Count > 1 ? SettingsStrings.AiAgents_ExternalUpdateAll : ExtensionsStrings.Update,
-                        () => _ = UpdateExternalAgentsAsync(updater))
-                ]);
+                    new(agents.Count > 1 ? SettingsStrings.AiAgents_ExternalUpdateAll : ExtensionsStrings.Update, () =>
+                        _ = UpdateExternalAgentsAsync(updater)
+                    ),
+                ]
+            );
         }
         catch (Exception ex)
         {
@@ -276,7 +297,8 @@ public sealed partial class MainView : UserControl, INotificationHost
 
     private void OpenFeedbackClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainViewModel viewModel) return;
+        if (DataContext is not MainViewModel viewModel)
+            return;
         string url = $"https://beutl.beditor.net/feedback?traceId={viewModel.SessionId}";
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }

@@ -24,9 +24,8 @@ public sealed class LoadSideloadExtensionTask : StartupTask
             prepared => manager.Load(prepared),
             names => StartupNotificationService.ConfirmSideloadExtensions(startup.Notifications, names),
             failures => AfterLoadingExtensionsTask.ShowFailures(startup.Notifications, failures),
-            Log.CreateLogger<LoadSideloadExtensionTask>())
-    {
-    }
+            Log.CreateLogger<LoadSideloadExtensionTask>()
+        ) { }
 
     internal LoadSideloadExtensionTask(
         Func<IReadOnlyList<LocalPackage>> getSideloads,
@@ -35,7 +34,8 @@ public sealed class LoadSideloadExtensionTask : StartupTask
         Action<PreparedPackage> load,
         Func<IReadOnlyList<string>, Task<bool>> confirm,
         Action<IReadOnlyList<(LocalPackage, Exception)>> showFailures,
-        ILogger logger)
+        ILogger logger
+    )
     {
         _prepare = prepare;
         _loadAfter = loadAfter;
@@ -51,10 +51,13 @@ public sealed class LoadSideloadExtensionTask : StartupTask
                 if (getSideloads() is { Count: > 0 } sideloads)
                 {
                     activity?.AddEvent(new ActivityEvent("Done_GetSideLoadPackages"));
-                    Task<bool> confirmation = _confirm(sideloads.Select(x => PackageDisplayNames.Default.GetName(x)).ToArray());
+                    Task<bool> confirmation = _confirm(
+                        sideloads.Select(x => PackageDisplayNames.Default.GetName(x)).ToArray()
+                    );
                     _confirmationTask = confirmation;
-                    _deferredLoadingTask = System.Threading.Tasks.Task.Run(
-                        () => LoadAfterConfirmation(sideloads, confirmation));
+                    _deferredLoadingTask = System.Threading.Tasks.Task.Run(() =>
+                        LoadAfterConfirmation(sideloads, confirmation)
+                    );
                 }
             }
         });
@@ -99,8 +102,9 @@ public sealed class LoadSideloadExtensionTask : StartupTask
         using Activity? activity = Telemetry.StartActivity("LoadSideloadExtensionsAfterConfirmation");
         activity?.AddEvent(new ActivityEvent("Started loading side-load-packages."));
 
-        await LoadInstalledExtensionTask.LoadPackagesAsync(
-            sideloads, _prepare, _loadAfter(), _load, _logger, activity, Failures).ConfigureAwait(false);
+        await LoadInstalledExtensionTask
+            .LoadPackagesAsync(sideloads, _prepare, _loadAfter(), _load, _logger, activity, Failures)
+            .ConfigureAwait(false);
 
         activity?.AddEvent(new ActivityEvent("Finished loading side-load-packages."));
 

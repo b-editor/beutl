@@ -44,8 +44,7 @@ public sealed class AgentHostEndpointTests
                 {
                     Assert.That(binding.IsAlive, Is.False);
                     Assert.That(session.ProbeIsAlive(), Is.False);
-                    Assert.Throws<SessionUnavailableException>(
-                        () => session.Invoke(() => invocations++));
+                    Assert.Throws<SessionUnavailableException>(() => session.Invoke(() => invocations++));
                     Assert.That(invocations, Is.Zero);
                 });
             }
@@ -74,10 +73,14 @@ public sealed class AgentHostEndpointTests
     {
         try
         {
-            (Project project, _, EditViewModel editor) =
-                await TestShell.OpenNewSceneAsync("agent-add-scene-disabled-editor");
+            (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+                "agent-add-scene-disabled-editor"
+            );
             string location = Path.GetDirectoryName(project.Uri!.LocalPath)!;
-            LiveEditingSession session = LiveEditingSession.Create(new EditViewModelLiveBinding(editor), TestShell.FontManager);
+            LiveEditingSession session = LiveEditingSession.Create(
+                new EditViewModelLiveBinding(editor),
+                TestShell.FontManager
+            );
             var gateway = new EditorProjectSessionGateway(TestShell.Project, TestShell.Editor);
             Dictionary<string, string> filesBefore = SnapshotFiles(location);
 
@@ -87,12 +90,10 @@ public sealed class AgentHostEndpointTests
                 SessionUnavailableException? rejection = null;
                 try
                 {
-                    await gateway.AddSceneAsync(session, new SceneCreateOptions(
-                        320,
-                        180,
-                        TimeSpan.Zero,
-                        TimeSpan.FromSeconds(2),
-                        "blocked-scene"));
+                    await gateway.AddSceneAsync(
+                        session,
+                        new SceneCreateOptions(320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "blocked-scene")
+                    );
                     Assert.Fail("Expected a SessionUnavailableException.");
                 }
                 catch (SessionUnavailableException ex)
@@ -112,12 +113,10 @@ public sealed class AgentHostEndpointTests
                 editor.IsEnabled.Value = true;
             }
 
-            ProjectSceneResult added = await gateway.AddSceneAsync(session, new SceneCreateOptions(
-                320,
-                180,
-                TimeSpan.Zero,
-                TimeSpan.FromSeconds(2),
-                "added-scene"));
+            ProjectSceneResult added = await gateway.AddSceneAsync(
+                session,
+                new SceneCreateOptions(320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "added-scene")
+            );
 
             Assert.Multiple(() =>
             {
@@ -134,12 +133,14 @@ public sealed class AgentHostEndpointTests
 
     private static Dictionary<string, string> SnapshotFiles(string root)
     {
-        return Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+        return Directory
+            .GetFiles(root, "*", SearchOption.AllDirectories)
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToDictionary(
                 path => Path.GetRelativePath(root, path),
                 path => Convert.ToBase64String(File.ReadAllBytes(path)),
-                StringComparer.Ordinal);
+                StringComparer.Ordinal
+            );
     }
 
     [AvaloniaTest]
@@ -153,7 +154,8 @@ public sealed class AgentHostEndpointTests
 
             FieldInfo disposed = typeof(EditViewModel).GetField(
                 "_disposed",
-                BindingFlags.Instance | BindingFlags.NonPublic)!;
+                BindingFlags.Instance | BindingFlags.NonPublic
+            )!;
             disposed.SetValue(editor, true);
 
             Assert.Multiple(() =>
@@ -179,7 +181,8 @@ public sealed class AgentHostEndpointTests
             var binding = new EditViewModelLiveBinding(editor);
             FieldInfo sceneField = typeof(EditViewModel).GetField(
                 "<Scene>k__BackingField",
-                BindingFlags.Instance | BindingFlags.NonPublic)!;
+                BindingFlags.Instance | BindingFlags.NonPublic
+            )!;
 
             sceneField.SetValue(editor, null);
             try
@@ -202,12 +205,27 @@ public sealed class AgentHostEndpointTests
     {
         await TestReset.ResetShellAsync();
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
-            AvailablePort(), "test-token");
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
+            AvailablePort(),
+            "test-token"
+        );
         await endpoint.StartAsync();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        typeof(AgentHostEndpoint).GetField("_startupTask",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+        typeof(AgentHostEndpoint)
+            .GetField(
+                "_startupTask",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+            )!
             .SetValue(endpoint, completion.Task);
         try
         {
@@ -229,13 +247,26 @@ public sealed class AgentHostEndpointTests
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
-            AvailablePort(), "test-token", _ =>
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
+            AvailablePort(),
+            "test-token",
+            _ =>
             {
                 entered.TrySetResult();
                 release.Wait();
                 return Task.CompletedTask;
-            });
+            }
+        );
         Task startup = Task.Run(() => endpoint.StartAsync());
         try
         {
@@ -246,7 +277,10 @@ public sealed class AgentHostEndpointTests
         finally
         {
             release.Set();
-            try { await startup.WaitAsync(TimeSpan.FromSeconds(5)); }
+            try
+            {
+                await startup.WaitAsync(TimeSpan.FromSeconds(5));
+            }
             catch (OperationCanceledException) { }
         }
     }
@@ -255,7 +289,20 @@ public sealed class AgentHostEndpointTests
     public async Task Endpoint_binds_default_loopback_port_accepts_only_its_bearer_token_and_stops_cleanly()
     {
         await TestReset.ResetShellAsync();
-        static AgentHostEndpoint Create() => new(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions));
+        static AgentHostEndpoint Create() =>
+            new(
+                new ProjectService(
+                    TestShell.Configuration.ViewConfig,
+                    TestShell.FontManager,
+                    TestShell.Notifications,
+                    TestShell.Sessions
+                ),
+                new EditorService(
+                    new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                    TestShell.MainViewModel.AppServices,
+                    TestShell.Sessions
+                )
+            );
 
         AgentHostEndpoint endpoint = Create();
         try
@@ -289,7 +336,8 @@ public sealed class AgentHostEndpointTests
 
             // A token in the query string does not authenticate.
             using HttpResponseMessage queryRejected = await client.GetAsync(
-                new Uri(endpoint.EndpointUri + "?token=" + endpoint.Token));
+                new Uri(endpoint.EndpointUri + "?token=" + endpoint.Token)
+            );
             Assert.That((int)queryRejected.StatusCode, Is.EqualTo(401));
 
             using HttpRequestMessage request = new(HttpMethod.Get, endpoint.EndpointUri);
@@ -318,8 +366,36 @@ public sealed class AgentHostEndpointTests
         var secondConfig = new AiAgentConfig { LiveMcpToken = { Value = "old-snapshot-token" } };
         try
         {
-            await using var first = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions), firstConfig, directory);
-            await using var second = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions), secondConfig, directory);
+            await using var first = new AgentHostEndpoint(
+                new ProjectService(
+                    TestShell.Configuration.ViewConfig,
+                    TestShell.FontManager,
+                    TestShell.Notifications,
+                    TestShell.Sessions
+                ),
+                new EditorService(
+                    new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                    TestShell.MainViewModel.AppServices,
+                    TestShell.Sessions
+                ),
+                firstConfig,
+                directory
+            );
+            await using var second = new AgentHostEndpoint(
+                new ProjectService(
+                    TestShell.Configuration.ViewConfig,
+                    TestShell.FontManager,
+                    TestShell.Notifications,
+                    TestShell.Sessions
+                ),
+                new EditorService(
+                    new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                    TestShell.MainViewModel.AppServices,
+                    TestShell.Sessions
+                ),
+                secondConfig,
+                directory
+            );
             string firstInstanceId = first.InstanceId;
             await first.StartAsync();
             await second.StartAsync();
@@ -338,11 +414,16 @@ public sealed class AgentHostEndpointTests
             http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", first.Token);
             foreach (AgentHostEndpoint endpoint in new[] { first, second })
             {
-                AgentHostInstanceInfo? info = await http.GetFromJsonAsync<AgentHostInstanceInfo>(new Uri(endpoint.EndpointUri!, "/agent-host"));
+                AgentHostInstanceInfo? info = await http.GetFromJsonAsync<AgentHostInstanceInfo>(
+                    new Uri(endpoint.EndpointUri!, "/agent-host")
+                );
                 Assert.That(info?.InstanceId, Is.EqualTo(endpoint.InstanceId));
             }
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [AvaloniaTest]
@@ -357,9 +438,26 @@ public sealed class AgentHostEndpointTests
         var config = new AiAgentConfig { LiveMcpToken = { Value = "pending-migration-token" } };
         try
         {
-            await using var endpoint = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions), config, directory);
-            Assert.That(File.Exists(Path.Combine(directory, "live-mcp-token.lock")), Is.False,
-                "Editor construction must not acquire the token store or wait for its lock.");
+            await using var endpoint = new AgentHostEndpoint(
+                new ProjectService(
+                    TestShell.Configuration.ViewConfig,
+                    TestShell.FontManager,
+                    TestShell.Notifications,
+                    TestShell.Sessions
+                ),
+                new EditorService(
+                    new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                    TestShell.MainViewModel.AppServices,
+                    TestShell.Sessions
+                ),
+                config,
+                directory
+            );
+            Assert.That(
+                File.Exists(Path.Combine(directory, "live-mcp-token.lock")),
+                Is.False,
+                "Editor construction must not acquire the token store or wait for its lock."
+            );
             endpoint.StartInBackground();
             await Assert.ThrowsAsync<InvalidDataException>(async () => await endpoint.StartAsync());
             Assert.Multiple(() =>
@@ -373,7 +471,10 @@ public sealed class AgentHostEndpointTests
             if (fileName == "settings.json")
                 Assert.That(File.Exists(Path.Combine(directory, LiveMcpTokenStore.FileName)), Is.False);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [AvaloniaTest]
@@ -383,10 +484,20 @@ public sealed class AgentHostEndpointTests
         using TcpListener occupiedPort = ReserveLoopbackPortWithAvailableSuccessor();
         int preferredPort = ((IPEndPoint)occupiedPort.LocalEndpoint).Port;
         var endpoint = new AgentHostEndpoint(
-            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions),
-            new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
             preferredPort,
-            "test-token");
+            "test-token"
+        );
 
         try
         {
@@ -415,8 +526,19 @@ public sealed class AgentHostEndpointTests
         int preferredPort = ((IPEndPoint)reservedPort.LocalEndpoint).Port;
         var attemptedPorts = new List<int>();
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
-            preferredPort, "test-token",
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
+            preferredPort,
+            "test-token",
             createBoundListenSocket: address =>
             {
                 int port = ((IPEndPoint)address).Port;
@@ -428,7 +550,8 @@ public sealed class AgentHostEndpointTests
                 }
 
                 return SocketTransportOptions.CreateDefaultBoundListenSocket(address);
-            });
+            }
+        );
 
         await endpoint.StartAsync().WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -450,16 +573,29 @@ public sealed class AgentHostEndpointTests
         var error = new SocketException((int)SocketError.AccessDenied);
         var attemptedPorts = new List<int>();
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
-            IPEndPoint.MaxPort - 1, "test-token",
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
+            IPEndPoint.MaxPort - 1,
+            "test-token",
             createBoundListenSocket: address =>
             {
                 attemptedPorts.Add(((IPEndPoint)address).Port);
                 throw error;
-            });
+            }
+        );
 
-        SocketException? actual = await Assert.ThrowsAsync<SocketException>(
-            async () => await endpoint.StartAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+        SocketException? actual = await Assert.ThrowsAsync<SocketException>(async () =>
+            await endpoint.StartAsync().WaitAsync(TimeSpan.FromSeconds(5))
+        );
 
         Assert.Multiple(() =>
         {
@@ -477,16 +613,29 @@ public sealed class AgentHostEndpointTests
         var error = new SocketException((int)SocketError.NetworkDown);
         var attemptedPorts = new List<int>();
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
-            AgentHostEndpoint.DefaultPort, "test-token",
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
+            AgentHostEndpoint.DefaultPort,
+            "test-token",
             createBoundListenSocket: address =>
             {
                 attemptedPorts.Add(((IPEndPoint)address).Port);
                 throw error;
-            });
+            }
+        );
 
-        SocketException? actual = await Assert.ThrowsAsync<SocketException>(
-            async () => await endpoint.StartAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+        SocketException? actual = await Assert.ThrowsAsync<SocketException>(async () =>
+            await endpoint.StartAsync().WaitAsync(TimeSpan.FromSeconds(5))
+        );
 
         Assert.Multiple(() =>
         {
@@ -501,20 +650,28 @@ public sealed class AgentHostEndpointTests
     public async Task ConcurrentStartCallersCancelOnlyTheirOwnWaits()
     {
         await TestReset.ResetShellAsync();
-        var startupEntered = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseStartup = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var startupEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStartup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var endpoint = new AgentHostEndpoint(
-            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions),
-            new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
             AvailablePort(),
             "test-token",
             async token =>
             {
                 startupEntered.TrySetResult();
                 await releaseStartup.Task.WaitAsync(token);
-            });
+            }
+        );
         using var firstCancellation = new CancellationTokenSource();
         using var laterCancellation = new CancellationTokenSource();
         Task first = endpoint.StartAsync(firstCancellation.Token);
@@ -545,7 +702,19 @@ public sealed class AgentHostEndpointTests
     public async Task StopAsync_before_start_keeps_the_endpoint_stopped()
     {
         await TestReset.ResetShellAsync();
-        var endpoint = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions));
+        var endpoint = new AgentHostEndpoint(
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            )
+        );
 
         // A stop requested before startup must win: StartAsync must not bring the host up afterward.
         _ = endpoint.StopAsync();
@@ -564,7 +733,19 @@ public sealed class AgentHostEndpointTests
     public async Task StopAsync_marks_endpoint_stopped_without_awaiting_host_shutdown()
     {
         await TestReset.ResetShellAsync();
-        var endpoint = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions));
+        var endpoint = new AgentHostEndpoint(
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            )
+        );
 
         await endpoint.StartAsync();
         _ = endpoint.StopAsync();
@@ -582,20 +763,28 @@ public sealed class AgentHostEndpointTests
     public async Task StopAsync_joins_background_startup_and_leaves_no_published_endpoint()
     {
         await TestReset.ResetShellAsync();
-        var startupEntered = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseStartup = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var startupEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStartup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var endpoint = new AgentHostEndpoint(
-            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions),
-            new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
             AvailablePort(),
             "test-token",
             async _ =>
             {
                 startupEntered.TrySetResult();
                 await releaseStartup.Task;
-            });
+            }
+        );
 
         endpoint.StartInBackground();
         await startupEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -615,20 +804,28 @@ public sealed class AgentHostEndpointTests
     public async Task StopAsync_bounds_a_startup_path_that_does_not_observe_cancellation()
     {
         await TestReset.ResetShellAsync();
-        var startupEntered = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseStartup = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var startupEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStartup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var endpoint = new AgentHostEndpoint(
-            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions),
-            new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
             AvailablePort(),
             "test-token",
             async _ =>
             {
                 startupEntered.TrySetResult();
                 await releaseStartup.Task;
-            });
+            }
+        );
         Task startup = endpoint.StartAsync();
         await startupEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -649,10 +846,20 @@ public sealed class AgentHostEndpointTests
     {
         await TestReset.ResetShellAsync();
         var endpoint = new AgentHostEndpoint(
-            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions),
-            new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
             AvailablePort(),
-            "test-token");
+            "test-token"
+        );
 
         try
         {
@@ -683,8 +890,11 @@ public sealed class AgentHostEndpointTests
         string directory = CreateDirectory("agent-host-skills-");
         try
         {
-            var editor = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
-                TestShell.MainViewModel.AppServices, TestShell.Sessions);
+            var editor = new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            );
             await using var endpoint = CreateHost(editor, directory, "test-token");
             await endpoint.StartAsync();
             await using McpClient client = await ConnectAsync(endpoint);
@@ -695,8 +905,10 @@ public sealed class AgentHostEndpointTests
             var skill = skills.Single(entry => entry.Name == "beutl-agent-source-grounding");
             var result = await client.ReadSkillResourceAsync(skill, skill.Uri);
 #pragma warning restore MCPEXP005
-            Assert.That(result.Contents.OfType<TextResourceContents>().Single().Text,
-                Does.Contain("# Beutl Runtime Grounding"));
+            Assert.That(
+                result.Contents.OfType<TextResourceContents>().Single().Text,
+                Does.Contain("# Beutl Runtime Grounding")
+            );
         }
         finally
         {
@@ -710,10 +922,20 @@ public sealed class AgentHostEndpointTests
         // tools/list alone never constructs tool classes, so only a call catches a DI registration missing from this host.
         await TestReset.ResetShellAsync();
         var endpoint = new AgentHostEndpoint(
-            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions),
-            new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
             AvailablePort(),
-            "test-token");
+            "test-token"
+        );
 
         try
         {
@@ -725,12 +947,11 @@ public sealed class AgentHostEndpointTests
                 "analyze_audio_rhythm",
                 new Dictionary<string, object?>
                 {
-                    ["path"] = Path.Combine(Path.GetTempPath(), $"does-not-exist-{Guid.NewGuid():N}.wav")
-                });
+                    ["path"] = Path.Combine(Path.GetTempPath(), $"does-not-exist-{Guid.NewGuid():N}.wav"),
+                }
+            );
 
-            string text = string.Join(
-                "\n",
-                result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+            string text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
             Assert.That(text, Does.Contain("media_not_found"));
         }
         finally
@@ -743,8 +964,17 @@ public sealed class AgentHostEndpointTests
     public async Task ListScenes_without_open_editor_returns_an_empty_list()
     {
         await TestReset.ResetShellAsync();
-        var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
-        var projects = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.MainViewModel.AppServices,
+            TestShell.Sessions
+        );
+        var projects = new ProjectService(
+            TestShell.Configuration.ViewConfig,
+            TestShell.FontManager,
+            TestShell.Notifications,
+            TestShell.Sessions
+        );
         var gateway = new EditorProjectSessionGateway(projects, editorService);
         var tools = new AgentHostTools(projects, editorService, gateway);
 
@@ -780,8 +1010,14 @@ public sealed class AgentHostEndpointTests
 
     private static async Task AssertCanceledAsync(Task task)
     {
-        try { await task.WaitAsync(TimeSpan.FromSeconds(5)); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            await task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         Assert.Fail("Expected startup cancellation.");
     }
 }

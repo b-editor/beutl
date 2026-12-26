@@ -18,21 +18,29 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
     private static readonly Typeface s_deltaTypeface = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
     private static readonly FontFeatureCollection s_tabularNumbers = [new FontFeature { Tag = "tnum" }];
 
-    public static readonly DirectProperty<TimelineOverlay, Vector> OffsetProperty
-        = AvaloniaProperty.RegisterDirect<TimelineOverlay, Vector>(
-            nameof(Offset), o => o.Offset, (o, v) => o.Offset = v);
+    public static readonly DirectProperty<TimelineOverlay, Vector> OffsetProperty = AvaloniaProperty.RegisterDirect<
+        TimelineOverlay,
+        Vector
+    >(nameof(Offset), o => o.Offset, (o, v) => o.Offset = v);
 
-    public static readonly DirectProperty<TimelineOverlay, Size> ViewportProperty
-        = AvaloniaProperty.RegisterDirect<TimelineOverlay, Size>(
-            nameof(Viewport), o => o.Viewport, (o, v) => o.Viewport = v);
+    public static readonly DirectProperty<TimelineOverlay, Size> ViewportProperty = AvaloniaProperty.RegisterDirect<
+        TimelineOverlay,
+        Size
+    >(nameof(Viewport), o => o.Viewport, (o, v) => o.Viewport = v);
 
-    public static readonly DirectProperty<TimelineOverlay, Rect> SelectionRangeProperty
-        = AvaloniaProperty.RegisterDirect<TimelineOverlay, Rect>(
-            nameof(SelectionRange), o => o.SelectionRange, (o, v) => o.SelectionRange = v);
+    public static readonly DirectProperty<TimelineOverlay, Rect> SelectionRangeProperty =
+        AvaloniaProperty.RegisterDirect<TimelineOverlay, Rect>(
+            nameof(SelectionRange),
+            o => o.SelectionRange,
+            (o, v) => o.SelectionRange = v
+        );
 
-    public static readonly DirectProperty<TimelineOverlay, double?> SnapBarPositionProperty
-        = AvaloniaProperty.RegisterDirect<TimelineOverlay, double?>(
-            nameof(SnapBarPosition), o => o.SnapBarPosition, (o, v) => o.SnapBarPosition = v);
+    public static readonly DirectProperty<TimelineOverlay, double?> SnapBarPositionProperty =
+        AvaloniaProperty.RegisterDirect<TimelineOverlay, double?>(
+            nameof(SnapBarPosition),
+            o => o.SnapBarPosition,
+            (o, v) => o.SnapBarPosition = v
+        );
 
     private Vector _offset;
     private double? _snapBarPosition;
@@ -50,7 +58,8 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
             SnapBarBrushProperty,
             ReadoutBackgroundProperty,
             ReadoutForegroundProperty,
-            ReadoutBorderBrushProperty);
+            ReadoutBorderBrushProperty
+        );
     }
 
     public TimelineOverlay()
@@ -98,7 +107,8 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
 
     internal void SetDragReadout((Point Position, string Change, string Details)? value)
     {
-        if (DragReadout == value) return;
+        if (DragReadout == value)
+            return;
         DragReadout = value;
         InvalidateVisual();
     }
@@ -108,7 +118,8 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
 
     internal void SetDragHint((Point Position, string Text)? value)
     {
-        if (DragHint == value) return;
+        if (DragHint == value)
+            return;
         DragHint = value;
         InvalidateVisual();
     }
@@ -147,9 +158,20 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
         Rect? readoutBounds = DragReadout is { } shown ? GetReadoutBounds(shown.Position) : null;
         if (DragHint is { } hint)
         {
-            using var text = new TextLayout(hint.Text, s_readoutTypeface, 12, ReadoutForeground,
-                textTrimming: TextTrimming.CharacterEllipsis, maxWidth: ReadoutWidth, maxLines: 1);
-            Rect plate = GetHintBounds(hint.Position, text.WidthIncludingTrailingWhitespace + 2 * HintPadding, readoutBounds);
+            using var text = new TextLayout(
+                hint.Text,
+                s_readoutTypeface,
+                12,
+                ReadoutForeground,
+                textTrimming: TextTrimming.CharacterEllipsis,
+                maxWidth: ReadoutWidth,
+                maxLines: 1
+            );
+            Rect plate = GetHintBounds(
+                hint.Position,
+                text.WidthIncludingTrailingWhitespace + 2 * HintPadding,
+                readoutBounds
+            );
             context.DrawRectangle(ReadoutBackground, new Pen(ReadoutBorderBrush), plate.Deflate(0.5), 8, 8);
             text.Draw(context, new Point(plate.X + HintPadding, plate.Y + (HintHeight - text.Height) / 2));
         }
@@ -158,10 +180,26 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
         {
             context.DrawRectangle(ReadoutBackground, new Pen(ReadoutBorderBrush), bounds, 5, 5);
             double textWidth = bounds.Width - 2 * ReadoutPadding;
-            using var change = new TextLayout(readout.Change, s_deltaTypeface, 13, ReadoutForeground,
-                textTrimming: TextTrimming.CharacterEllipsis, maxWidth: textWidth, maxLines: 1, fontFeatures: s_tabularNumbers);
-            using var details = new TextLayout(readout.Details, s_readoutTypeface, 11, ReadoutForeground,
-                textTrimming: TextTrimming.CharacterEllipsis, maxWidth: textWidth, maxLines: 1, fontFeatures: s_tabularNumbers);
+            using var change = new TextLayout(
+                readout.Change,
+                s_deltaTypeface,
+                13,
+                ReadoutForeground,
+                textTrimming: TextTrimming.CharacterEllipsis,
+                maxWidth: textWidth,
+                maxLines: 1,
+                fontFeatures: s_tabularNumbers
+            );
+            using var details = new TextLayout(
+                readout.Details,
+                s_readoutTypeface,
+                11,
+                ReadoutForeground,
+                textTrimming: TextTrimming.CharacterEllipsis,
+                maxWidth: textWidth,
+                maxLines: 1,
+                fontFeatures: s_tabularNumbers
+            );
             change.Draw(context, new Point(bounds.X + ReadoutPadding, bounds.Y + 5));
             details.Draw(context, new Point(bounds.X + ReadoutPadding, bounds.Y + 24));
         }
@@ -171,8 +209,14 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
     {
         // A group can end past the right edge; the hint stays on screen.
         double right = _offset.X + _viewport.Width;
-        var bounds = new Rect(Math.Max(_offset.X, Math.Min(position.X, right - width - PointerGap)), position.Y, width, HintHeight);
-        if (readout is not { } taken || !taken.Intersects(bounds)) return bounds;
+        var bounds = new Rect(
+            Math.Max(_offset.X, Math.Min(position.X, right - width - PointerGap)),
+            position.Y,
+            width,
+            HintHeight
+        );
+        if (readout is not { } taken || !taken.Intersects(bounds))
+            return bounds;
 
         // Near the end of the group's bar the readout would lie on it. There it follows the readout.
         double below = taken.Bottom + HintGap;
@@ -182,17 +226,22 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
 
     internal Rect? GetReadoutBounds(Point pointer)
     {
-        if (_viewport.Width <= 2 * ReadoutPadding || _viewport.Height < ReadoutHeight) return null;
+        if (_viewport.Width <= 2 * ReadoutPadding || _viewport.Height < ReadoutHeight)
+            return null;
 
         double width = Math.Min(ReadoutWidth, _viewport.Width);
         double x = pointer.X + PointerGap;
         double y = pointer.Y + PointerGap;
-        if (x + width > _viewport.Width) x = pointer.X - PointerGap - width;
-        if (y + ReadoutHeight > _viewport.Height) y = pointer.Y - PointerGap - ReadoutHeight;
+        if (x + width > _viewport.Width)
+            x = pointer.X - PointerGap - width;
+        if (y + ReadoutHeight > _viewport.Height)
+            y = pointer.Y - PointerGap - ReadoutHeight;
 
         return new Rect(
             _offset.X + Math.Clamp(x, 0, _viewport.Width - width),
             _offset.Y + Math.Clamp(y, 0, _viewport.Height - ReadoutHeight),
-            width, ReadoutHeight);
+            width,
+            ReadoutHeight
+        );
     }
 }

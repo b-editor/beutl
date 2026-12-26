@@ -5,8 +5,11 @@ namespace Beutl.ProjectSystem;
 // A directory for the matcher that leaves out the subdirectories in excluded, given as paths from this root with '/'
 // between names and compared by the set's own comparer. The matcher never opens them and needs no exclude pattern for
 // them; it would test each such pattern against every file.
-internal sealed class FilteredDirectoryInfo(DirectoryInfoBase inner, IReadOnlySet<string> excluded, string? relativePath = null)
-    : DirectoryInfoBase
+internal sealed class FilteredDirectoryInfo(
+    DirectoryInfoBase inner,
+    IReadOnlySet<string> excluded,
+    string? relativePath = null
+) : DirectoryInfoBase
 {
     public override string Name => inner.Name;
 

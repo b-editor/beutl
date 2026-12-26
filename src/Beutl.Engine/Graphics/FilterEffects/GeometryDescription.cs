@@ -19,7 +19,8 @@ public sealed class GeometryDescription
         object definitionFingerprint,
         bool requiresReadback,
         RenderInputDemandContract inputDemand,
-        IReadOnlyList<RenderResourceBinding> resources)
+        IReadOnlyList<RenderResourceBinding> resources
+    )
     {
         _execution = execution;
         Bounds = bounds;
@@ -33,7 +34,8 @@ public sealed class GeometryDescription
             hitTest.StructuralIdentity,
             requiresReadback,
             inputDemand.StructuralIdentity,
-            resources.Select(static binding => binding.Resource.ValueType).ToArray());
+            resources.Select(static binding => binding.Resource.ValueType).ToArray()
+        );
     }
 
     /// <summary>Gets the pure mapping from complete input bounds to conservative complete output bounds.</summary>
@@ -93,20 +95,18 @@ public sealed class GeometryDescription
         RenderHitTestContract hitTest,
         bool requiresReadback = false,
         RenderInputDemandContract inputDemand = default,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
-        where TState : notnull
-        => CreateCore(
-            RenderDescriptionValidation.CreateStateChannel(
-                state,
-                render,
-                nameof(state),
-                nameof(render)),
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    )
+        where TState : notnull =>
+        CreateCore(
+            RenderDescriptionValidation.CreateStateChannel(state, render, nameof(state), nameof(render)),
             bounds,
             hitTest,
             RenderDescriptionValidation.StructuralIdentityOfExecution(render),
             requiresReadback,
             inputDemand,
-            resources);
+            resources
+        );
 
     /// <summary>
     /// Creates a geometry description whose value can never satisfy a later request's cache lookup.
@@ -122,15 +122,17 @@ public sealed class GeometryDescription
         RenderHitTestContract hitTest,
         bool requiresReadback = false,
         RenderInputDemandContract inputDemand = default,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
-        => CreateCore(
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    ) =>
+        CreateCore(
             RenderDescriptionValidation.CreateRequestLocalChannel(render, nameof(render)),
             bounds,
             hitTest,
             render,
             requiresReadback,
             inputDemand,
-            resources);
+            resources
+        );
 
     internal static GeometryDescription CreateCore(
         RenderExecutionChannel<GeometrySession> execution,
@@ -139,14 +141,16 @@ public sealed class GeometryDescription
         object definitionFingerprint,
         bool requiresReadback,
         RenderInputDemandContract inputDemand,
-        IReadOnlyList<RenderResourceBinding>? resources)
+        IReadOnlyList<RenderResourceBinding>? resources
+    )
     {
         bounds.ThrowIfUninitialized(nameof(bounds));
         hitTest.ThrowIfUninitialized(nameof(hitTest));
         ArgumentNullException.ThrowIfNull(definitionFingerprint);
         IReadOnlyList<RenderResourceBinding> resourceCopy = RenderDescriptionValidation.CopyResourceBindings(
             resources,
-            nameof(resources));
+            nameof(resources)
+        );
 
         return new GeometryDescription(
             execution,
@@ -155,7 +159,8 @@ public sealed class GeometryDescription
             definitionFingerprint,
             requiresReadback,
             inputDemand,
-            resourceCopy);
+            resourceCopy
+        );
     }
 }
 
@@ -165,17 +170,17 @@ internal sealed class GeometryStructuralIdentity(
     object hitTest,
     bool requiresReadback,
     object inputDemand,
-    Type[] resourceTypes)
-    : IEquatable<GeometryStructuralIdentity>
+    Type[] resourceTypes
+) : IEquatable<GeometryStructuralIdentity>
 {
-    public bool Equals(GeometryStructuralIdentity? other)
-        => other is not null
-           && Equals(key, other.Key)
-           && Equals(bounds, other.Bounds)
-           && Equals(hitTest, other.HitTest)
-           && requiresReadback == other.RequiresReadback
-           && Equals(inputDemand, other.InputDemand)
-           && resourceTypes.AsSpan().SequenceEqual(other.ResourceTypes);
+    public bool Equals(GeometryStructuralIdentity? other) =>
+        other is not null
+        && Equals(key, other.Key)
+        && Equals(bounds, other.Bounds)
+        && Equals(hitTest, other.HitTest)
+        && requiresReadback == other.RequiresReadback
+        && Equals(inputDemand, other.InputDemand)
+        && resourceTypes.AsSpan().SequenceEqual(other.ResourceTypes);
 
     public override bool Equals(object? obj) => obj is GeometryStructuralIdentity other && Equals(other);
 

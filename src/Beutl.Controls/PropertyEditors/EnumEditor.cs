@@ -40,7 +40,10 @@ public partial class EnumEditor : PropertyEditor, IValueEditorControl<int>
         base.OnApplyTemplate(e);
         InnerComboBox = e.NameScope.Get<ComboBox>("PART_InnerComboBox");
 
-        _disposable = InnerComboBox.AddDisposableHandler(SelectingItemsControl.SelectionChangedEvent, OnComboBoxSelectionChanged);
+        _disposable = InnerComboBox.AddDisposableHandler(
+            SelectingItemsControl.SelectionChangedEvent,
+            OnComboBoxSelectionChanged
+        );
 
         PrevSelectedIndex = SelectedIndex;
     }
@@ -57,7 +60,13 @@ public partial class EnumEditor : PropertyEditor, IValueEditorControl<int>
         // A change that only clears the selection is ignored.
         if (e.AddedItems.Count > 0)
         {
-            RaiseEvent(new PropertyEditorValueChangedEventArgs<int>(InnerComboBox.SelectedIndex, PrevSelectedIndex, ValueConfirmedEvent));
+            RaiseEvent(
+                new PropertyEditorValueChangedEventArgs<int>(
+                    InnerComboBox.SelectedIndex,
+                    PrevSelectedIndex,
+                    ValueConfirmedEvent
+                )
+            );
             PrevSelectedIndex = SelectedIndex;
         }
     }

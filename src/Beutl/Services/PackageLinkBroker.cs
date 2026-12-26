@@ -17,9 +17,11 @@ namespace Beutl.Services;
 internal sealed partial class PackageLinkBroker : IDisposable
 {
     private static readonly UTF8Encoding s_encoding = new(false, true);
+
     // A message is a link or a window request, whose arguments can be longer than a link.
     private const int MaxMessageLength = 64 * 1024;
     private const string WindowRequestKind = "window";
+
     // How long a start waits for the answer to its window request. Much longer than WindowAnswerTimeout: once the application
     // has taken the request, the answer comes after the window is made, which takes a few seconds on a slow machine, and a
     // start that stopped listening would go on by itself while a window opens for it.
@@ -36,10 +38,14 @@ internal sealed partial class PackageLinkBroker : IDisposable
 
     // A name whose socket does not fit in the temporary folder (#5822) is a path in a private short folder instead. The hash is
     // predictable, so that folder is the user's own and not a shared one, where another user could take the name first.
-    internal static string PipeName => PipeNames.Resolve(ResolvePipeName(
-        CreatePipeName(Environment.UserName, BeutlEnvironment.GetHomeDirectoryPath(), AppContext.BaseDirectory),
-        OperatingSystem.IsLinux() ? Environment.GetEnvironmentVariable("FLATPAK_ID") : null,
-        Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR")));
+    internal static string PipeName =>
+        PipeNames.Resolve(
+            ResolvePipeName(
+                CreatePipeName(Environment.UserName, BeutlEnvironment.GetHomeDirectoryPath(), AppContext.BaseDirectory),
+                OperatingSystem.IsLinux() ? Environment.GetEnvironmentVariable("FLATPAK_ID") : null,
+                Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR")
+            )
+        );
 
     // How long a window request waits for the application to answer it.
     internal TimeSpan WindowAnswerTimeout { get; set; } = TimeSpan.FromSeconds(3);
@@ -48,9 +54,13 @@ internal sealed partial class PackageLinkBroker : IDisposable
     // same home (#5307). A development build beside an installed Beutl, or a start with another BEUTL_HOME, has a pipe and an
     // ownership of its own, and so do its links. The application directory is compared, not the process path, which is the
     // dotnet host when Beutl runs as a dll.
-    internal static string CreatePipeName(string user, string home, string application)
-        => "beutl-install-" + Convert.ToHexString(SHA256.HashData(
-            Encoding.UTF8.GetBytes(user + "\n" + NormalizePath(home) + "\n" + NormalizePath(application))))[..24];
+    internal static string CreatePipeName(string user, string home, string application) =>
+        "beutl-install-"
+        + Convert.ToHexString(
+            SHA256.HashData(
+                Encoding.UTF8.GetBytes(user + "\n" + NormalizePath(home) + "\n" + NormalizePath(application))
+            )
+        )[..24];
 
     private static string NormalizePath(string path)
     {
@@ -71,8 +81,13 @@ internal sealed partial class PackageLinkBroker : IDisposable
 
     private PackageLinkBroker(string pipeName, IDisposable instance)
     {
-        _pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        _pipe = new NamedPipeServerStream(
+            pipeName,
+            PipeDirection.InOut,
+            1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+        );
         _instance = instance;
         _listener = Task.Run(ListenAsync);
     }
@@ -129,7 +144,10 @@ internal sealed partial class PackageLinkBroker : IDisposable
 
     // Asks the process that owns the pipe for a window for a start with arguments. Null when it gave no answer: nothing
     // listens, it timed out, or it is a Beutl that does not know window requests and drops them.
-    public static async Task<LaunchAnswer?> TryRequestWindowAsync(IReadOnlyList<string> arguments, string? pipeName = null)
+    public static async Task<LaunchAnswer?> TryRequestWindowAsync(
+        IReadOnlyList<string> arguments,
+        string? pipeName = null
+    )
     {
         byte[] payload = EncodeWindowRequest(arguments);
         if (payload.Length > MaxMessageLength)
@@ -137,8 +155,12 @@ internal sealed partial class PackageLinkBroker : IDisposable
 
         try
         {
-            using var pipe = new NamedPipeClientStream(".", pipeName ?? PipeName, PipeDirection.InOut,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            using var pipe = new NamedPipeClientStream(
+                ".",
+                pipeName ?? PipeName,
+                PipeDirection.InOut,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+            );
             using (var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(3)))
                 await pipe.ConnectAsync(connectTimeout.Token).ConfigureAwait(false);
 
@@ -149,7 +171,8 @@ internal sealed partial class PackageLinkBroker : IDisposable
             var answer = (LaunchAnswer)await ExchangeAsync(pipe, payload, timeout.Token).ConfigureAwait(false);
             return Enum.IsDefined(answer) ? answer : null;
         }
-        catch (Exception e) when (e is IOException or OperationCanceledException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception e)
+            when (e is IOException or OperationCanceledException or UnauthorizedAccessException or ArgumentException)
         {
             return null;
         }
@@ -202,11 +225,13 @@ internal sealed partial class PackageLinkBroker : IDisposable
             return null;
         }
 
-        if (root is not JsonObject request
+        if (
+            root is not JsonObject request
             || request["kind"] is not JsonValue kind
             || !kind.TryGetValue(out string? kindName)
             || kindName != WindowRequestKind
-            || request["arguments"] is not JsonArray values)
+            || request["arguments"] is not JsonArray values
+        )
         {
             return null;
         }
@@ -223,7 +248,11 @@ internal sealed partial class PackageLinkBroker : IDisposable
         return new WindowRequest(arguments);
     }
 
-    public static async Task<bool> TryForwardAsync(string uri, string? pipeName = null, CancellationToken cancellationToken = default)
+    public static async Task<bool> TryForwardAsync(
+        string uri,
+        string? pipeName = null,
+        CancellationToken cancellationToken = default
+    )
     {
         if (!BeutlLinkRequest.TryParse(uri, out _))
             return false;
@@ -232,20 +261,29 @@ internal sealed partial class PackageLinkBroker : IDisposable
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(3));
-            using var pipe = new NamedPipeClientStream(".", pipeName ?? PipeName, PipeDirection.InOut,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            using var pipe = new NamedPipeClientStream(
+                ".",
+                pipeName ?? PipeName,
+                PipeDirection.InOut,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+            );
             await pipe.ConnectAsync(timeout.Token).ConfigureAwait(false);
             byte[] payload = s_encoding.GetBytes(uri);
             return await ExchangeAsync(pipe, payload, timeout.Token).ConfigureAwait(false) == 1;
         }
-        catch (Exception e) when (e is IOException or OperationCanceledException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception e)
+            when (e is IOException or OperationCanceledException or UnauthorizedAccessException or ArgumentException)
         {
             return false;
         }
     }
 
     // Sends one message with its length first, and reads the one-byte answer.
-    private static async Task<byte> ExchangeAsync(NamedPipeClientStream pipe, byte[] payload, CancellationToken cancellationToken)
+    private static async Task<byte> ExchangeAsync(
+        NamedPipeClientStream pipe,
+        byte[] payload,
+        CancellationToken cancellationToken
+    )
     {
         byte[] header = new byte[4];
         BinaryPrimitives.WriteInt32LittleEndian(header, payload.Length);
@@ -304,7 +342,13 @@ internal sealed partial class PackageLinkBroker : IDisposable
                     await _pipe.WriteAsync(new[] { answer }, timeout.Token).ConfigureAwait(false);
                 }
             }
-            catch (Exception e) when (e is IOException or OperationCanceledException or DecoderFallbackException or UnauthorizedAccessException)
+            catch (Exception e)
+                when (e
+                        is IOException
+                            or OperationCanceledException
+                            or DecoderFallbackException
+                            or UnauthorizedAccessException
+                )
             {
                 // A disconnected or malformed client must not stop later activations.
             }
@@ -387,8 +431,10 @@ internal enum LaunchAnswer : byte
 {
     // It will not open a window, as it is quitting or did not answer in time. The start goes on by itself.
     Refused = 0,
+
     // It opens the window, or shows the projects of the start. The start ends.
     Accepted = 1,
+
     // It cannot open a window before its own start has shown the first one. The start asks again.
     Starting = 2,
 }

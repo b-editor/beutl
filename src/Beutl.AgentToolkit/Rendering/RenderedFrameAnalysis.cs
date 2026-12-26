@@ -5,7 +5,11 @@ namespace Beutl.AgentToolkit.Rendering;
 public sealed class RenderedFrameAnalysis : IDisposable
 {
     public RenderedFrameAnalysis(
-        MediaTime time, Bitmap bitmap, IReadOnlyList<RenderedTextBounds> textBounds, IReadOnlyList<string>? warnings = null)
+        MediaTime time,
+        Bitmap bitmap,
+        IReadOnlyList<RenderedTextBounds> textBounds,
+        IReadOnlyList<string>? warnings = null
+    )
     {
         Time = time;
         Bitmap = bitmap;

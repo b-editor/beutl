@@ -7,7 +7,11 @@ namespace Beutl.AgentToolkit.NodeGraphs;
 
 public sealed record NodeGraphExample(string Name, string Description, JsonArray Operations);
 
-public sealed record NodeGraphGuideResponse(string SchemaVersion, string Guide, IReadOnlyList<NodeGraphExample> Examples);
+public sealed record NodeGraphGuideResponse(
+    string SchemaVersion,
+    string Guide,
+    IReadOnlyList<NodeGraphExample> Examples
+);
 
 // The contract of node graphs and shader passes, kept beside the code in Guide/ and embedded, with examples that the
 // tests apply, so what agents read stays what the tools do.
@@ -18,13 +22,13 @@ internal static class NodeGraphGuide
 
     private static readonly Lazy<string> s_guide = new(LoadGuide);
 
-    public static NodeGraphGuideResponse Create()
-        => new(SchemaVersion.Current, s_guide.Value, LoadExamples());
+    public static NodeGraphGuideResponse Create() => new(SchemaVersion.Current, s_guide.Value, LoadExamples());
 
     public static IReadOnlyList<NodeGraphExample> LoadExamples()
     {
         Assembly assembly = typeof(NodeGraphGuide).Assembly;
-        return assembly.GetManifestResourceNames()
+        return assembly
+            .GetManifestResourceNames()
             .Where(name => name.StartsWith(ExamplePrefix, StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)
             .Select(name =>
@@ -34,7 +38,8 @@ internal static class NodeGraphGuide
                 return new NodeGraphExample(
                     json["name"]!.GetValue<string>(),
                     json["description"]!.GetValue<string>(),
-                    json["operations"]!.AsArray());
+                    json["operations"]!.AsArray()
+                );
             })
             .ToArray();
     }
@@ -42,10 +47,19 @@ internal static class NodeGraphGuide
     private static string LoadGuide()
     {
         using Stream stream = typeof(NodeGraphGuide).Assembly.GetManifestResourceStream(GuideResource)
-                              ?? throw new InvalidOperationException($"The resource '{GuideResource}' is missing.");
+            ?? throw new InvalidOperationException($"The resource '{GuideResource}' is missing.");
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd()
-            .Replace("{NodeGraphFilterEffect}", $"`$type` {IdentityHelper.WriteDiscriminator(typeof(NodeGraphFilterEffect))}", StringComparison.Ordinal)
-            .Replace("{NodeGraphDrawable}", $"`$type` {IdentityHelper.WriteDiscriminator(typeof(NodeGraphDrawable))}", StringComparison.Ordinal);
+        return reader
+            .ReadToEnd()
+            .Replace(
+                "{NodeGraphFilterEffect}",
+                $"`$type` {IdentityHelper.WriteDiscriminator(typeof(NodeGraphFilterEffect))}",
+                StringComparison.Ordinal
+            )
+            .Replace(
+                "{NodeGraphDrawable}",
+                $"`$type` {IdentityHelper.WriteDiscriminator(typeof(NodeGraphDrawable))}",
+                StringComparison.Ordinal
+            );
     }
 }

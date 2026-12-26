@@ -3,9 +3,11 @@
 public enum RemoteTrust
 {
     Trusted,
+
     // Unknown key: the host asks its user, and the client is told to try again after approval.
     ApprovalRequired,
     Untrusted,
+
     // The desktop is running, but control from a phone is turned off.
     ControlOff,
 }
@@ -60,30 +62,48 @@ public sealed class RemoteHost : IAsyncDisposable
 
     public RemotePublicKey PublicKey => _identity.PublicKey;
 
-    public IReadOnlyList<RemoteSession> Sessions { get { lock (_gate) return [.. _sessions]; } }
+    public IReadOnlyList<RemoteSession> Sessions
+    {
+        get
+        {
+            lock (_gate)
+                return [.. _sessions];
+        }
+    }
 
     // Takes ownership of the transport. Returns the session now running on it, or null when the hello was refused;
     // a refused or failed transport is closed. Throws RemoteProtocolException when the client broke the protocol.
-    public async Task<RemoteSession?> AcceptAsync(IRemoteTransport transport, CancellationToken cancellationToken = default)
+    public async Task<RemoteSession?> AcceptAsync(
+        IRemoteTransport transport,
+        CancellationToken cancellationToken = default
+    )
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(_options.HandshakeTimeout);
         RemoteLink? link = null;
         try
         {
-            if (await RemoteFrames.ReceiveAsync(transport, timeout.Token).ConfigureAwait(false) is not RemoteHelloFrame hello)
+            if (
+                await RemoteFrames.ReceiveAsync(transport, timeout.Token).ConfigureAwait(false)
+                is not RemoteHelloFrame hello
+            )
                 throw new RemoteProtocolException("The first frame is not a hello.");
 
             RemoteRejectReason? reason = Check(hello, out RemotePublicKey? client);
             if (reason is { } refused)
             {
-                await RemoteFrames.SendAsync(transport, new RemoteRejectFrame(refused), timeout.Token).ConfigureAwait(false);
+                await RemoteFrames
+                    .SendAsync(transport, new RemoteRejectFrame(refused), timeout.Token)
+                    .ConfigureAwait(false);
                 await transport.DisposeAsync().ConfigureAwait(false);
                 return null;
             }
 
             var (welcome, cipher) = RemoteHandshake.AcceptHello(_identity, client!, hello);
-            try { await RemoteFrames.SendAsync(transport, welcome, timeout.Token).ConfigureAwait(false); }
+            try
+            {
+                await RemoteFrames.SendAsync(transport, welcome, timeout.Token).ConfigureAwait(false);
+            }
             catch
             {
                 cipher.Dispose();
@@ -132,13 +152,15 @@ public sealed class RemoteHost : IAsyncDisposable
             _revoked.Add(peer);
             sessions = _sessions.Where(session => session.Peer.Equals(peer)).ToArray();
         }
-        await Task.WhenAll(sessions.Select(session => session.CloseAsync("The device was revoked."))).ConfigureAwait(false);
+        await Task.WhenAll(sessions.Select(session => session.CloseAsync("The device was revoked.")))
+            .ConfigureAwait(false);
     }
 
     // Lets a revoked peer connect again once it is trusted again.
     public void Allow(RemotePublicKey peer)
     {
-        lock (_gate) _revoked.Remove(peer);
+        lock (_gate)
+            _revoked.Remove(peer);
     }
 
     public async ValueTask DisposeAsync()
@@ -155,11 +177,15 @@ public sealed class RemoteHost : IAsyncDisposable
     private RemoteRejectReason? Check(RemoteHelloFrame hello, out RemotePublicKey? client)
     {
         client = null;
-        if (hello.Version != RemoteProtocol.WireVersion) return RemoteRejectReason.UnsupportedVersion;
-        if (hello.To != _identity.PublicKey.Value) return RemoteRejectReason.WrongHost;
-        if (!RemotePublicKey.TryParse(hello.From, out client)
+        if (hello.Version != RemoteProtocol.WireVersion)
+            return RemoteRejectReason.UnsupportedVersion;
+        if (hello.To != _identity.PublicKey.Value)
+            return RemoteRejectReason.WrongHost;
+        if (
+            !RemotePublicKey.TryParse(hello.From, out client)
             || !RemotePublicKey.TryParse(hello.Ephemeral, out _)
-            || !RemoteHandshake.IsValidNonce(hello.Nonce))
+            || !RemoteHandshake.IsValidNonce(hello.Nonce)
+        )
             return RemoteRejectReason.Invalid;
         RemoteTrust trust = _options.Trust(client);
         if (trust == RemoteTrust.Trusted && IsRevoked(client))
@@ -173,12 +199,12 @@ public sealed class RemoteHost : IAsyncDisposable
         };
     }
 
-    private bool IsTrusted(RemotePublicKey key)
-        => _options.Trust(key) == RemoteTrust.Trusted && !IsRevoked(key);
+    private bool IsTrusted(RemotePublicKey key) => _options.Trust(key) == RemoteTrust.Trusted && !IsRevoked(key);
 
     private bool IsRevoked(RemotePublicKey key)
     {
-        lock (_gate) return _revoked.Contains(key);
+        lock (_gate)
+            return _revoked.Contains(key);
     }
 
     private RemoteSession Resolve(RemotePublicKey client, RemoteResume? resume, out bool resumed)
@@ -187,9 +213,11 @@ public sealed class RemoteHost : IAsyncDisposable
         RemoteSession session;
         lock (_gate)
         {
-            if (_disposed) throw new ObjectDisposedException(nameof(RemoteHost));
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(RemoteHost));
             // A session belongs to the key that started it; another device cannot take it over by naming its ID.
-            RemoteSession? existing = resume is null ? null
+            RemoteSession? existing = resume is null
+                ? null
                 : _sessions.Find(s => s.Id == resume.Session && s.Peer.Equals(client) && !s.IsClosed);
             if (existing is not null)
             {
@@ -198,21 +226,27 @@ public sealed class RemoteHost : IAsyncDisposable
             }
 
             resumed = false;
-            session = new RemoteSession(RemoteSession.NewId(), client, isHost: true,
-                new RemoteSessionOptions(_options.ResumeWindow, _options.MaxUnackedMessages, _options.AckDelay))
+            session = new RemoteSession(
+                RemoteSession.NewId(),
+                client,
+                isHost: true,
+                new RemoteSessionOptions(_options.ResumeWindow, _options.MaxUnackedMessages, _options.AckDelay)
+            )
             {
-                Initialize = Initialize
+                Initialize = Initialize,
             };
             session.Closed += (_, _) =>
             {
-                lock (_gate) _sessions.Remove(session);
+                lock (_gate)
+                    _sessions.Remove(session);
             };
             _sessions.Add(session);
             var own = _sessions.Where(s => s.Peer.Equals(client)).ToList();
             if (own.Count > _options.MaxSessionsPerPeer)
                 evicted = own.Take(own.Count - _options.MaxSessionsPerPeer).ToArray();
         }
-        foreach (var old in evicted) _ = old.CloseAsync("The device started newer sessions.");
+        foreach (var old in evicted)
+            _ = old.CloseAsync("The device started newer sessions.");
         return session;
     }
 
@@ -221,14 +255,19 @@ public sealed class RemoteHost : IAsyncDisposable
         int version = Math.Min(request.ProtocolVersion, _options.ProtocolVersion);
         if (version < Math.Max(request.MinProtocolVersion, _options.MinProtocolVersion))
         {
-            throw new RemoteRpcException(RemoteErrorCodes.UnsupportedProtocolVersion,
+            throw new RemoteRpcException(
+                RemoteErrorCodes.UnsupportedProtocolVersion,
                 "The client and the host have no protocol version in common.",
-                RemoteJson.ToElement(new RemoteVersionRange(_options.MinProtocolVersion, _options.ProtocolVersion)));
+                RemoteJson.ToElement(new RemoteVersionRange(_options.MinProtocolVersion, _options.ProtocolVersion))
+            );
         }
         string[] capabilities = _options.Capabilities.Where(request.Capabilities.Contains).ToArray();
         var result = new RemoteInitializeResult(version, capabilities, _options.Info);
         session.Initialized(result, request.Client);
-        try { _options.SessionInitialized?.Invoke(session); }
+        try
+        {
+            _options.SessionInitialized?.Invoke(session);
+        }
         catch (RemoteRpcException)
         {
             session.ResetInitialization();

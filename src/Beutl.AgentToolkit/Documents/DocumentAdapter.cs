@@ -23,8 +23,7 @@ public sealed class DocumentAdapter(Media.FontManager fonts)
         return document;
     }
 
-    public void Write(ICoreSerializable root, JsonObject document)
-        => Write(root, document, readFromFiles: false);
+    public void Write(ICoreSerializable root, JsonObject document) => Write(root, document, readFromFiles: false);
 
     // readFromFiles says the document was read from the scene's own files, as a reload reads it, so that an element new
     // to the open copy keeps the file it came from.
@@ -50,7 +49,8 @@ public sealed class DocumentAdapter(Media.FontManager fonts)
             json["Uri"] = uri.ToString();
         }
 
-        var clone = (CoreObject)CoreSerializer.DeserializeFromJsonObject(json, type, DeclarativeDocumentApplier.CreateOptions(uri));
+        var clone = (CoreObject)
+            CoreSerializer.DeserializeFromJsonObject(json, type, DeclarativeDocumentApplier.CreateOptions(uri));
         clone.Uri ??= uri;
         return clone;
     }
@@ -64,7 +64,7 @@ public sealed class DocumentAdapter(Media.FontManager fonts)
         {
             BaseUri = root is CoreObject coreObject ? coreObject.Uri : null,
             Mode = CoreSerializationMode.EmbedReferencedObjects,
-            KeepUnknownMembers = false
+            KeepUnknownMembers = false,
         };
     }
 }

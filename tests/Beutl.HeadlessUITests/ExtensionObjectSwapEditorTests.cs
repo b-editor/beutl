@@ -38,7 +38,9 @@ public sealed class ExtensionObjectSwapEditorTests
         Assert.That(await IsCollectedAsync(older), Is.True, "The old build must go while the editor stays open.");
 
         Type newer = DefineEffectBuild(BuildName);
-        LoadedSceneSwapResult putBack = await LoadedSceneObjectSwap.PutBackAsync(TestShell.Editor, type => type.Assembly == newer.Assembly);
+        LoadedSceneSwapResult putBack = await LoadedSceneObjectSwap.PutBackAsync(TestShell.Editor, type =>
+            type.Assembly == newer.Assembly
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -58,12 +60,19 @@ public sealed class ExtensionObjectSwapEditorTests
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("extension-object-swap-gesture");
         Type build = DefineEffectBuild(GestureBuildName);
-        await TestShell.AddElementAsync(editor, () =>
-        {
-            var shape = new RectShape();
-            ((FilterEffectGroup)shape.FilterEffect.Value!).Children.Add((FilterEffect)Activator.CreateInstance(build)!);
-            return shape;
-        }, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(
+            editor,
+            () =>
+            {
+                var shape = new RectShape();
+                ((FilterEffectGroup)shape.FilterEffect.Value!).Children.Add(
+                    (FilterEffect)Activator.CreateInstance(build)!
+                );
+                return shape;
+            },
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2)
+        );
         TypeUnloadNotifier.NotifyUnloading([build]);
 
         Task<LoadedSceneSwapResult> swap;
@@ -87,18 +96,29 @@ public sealed class ExtensionObjectSwapEditorTests
     {
         Type older = DefineEffectBuild(BuildName);
         var effect = (FilterEffect)Activator.CreateInstance(older)!;
-        await TestShell.AddElementAsync(editor, () =>
-        {
-            var shape = new RectShape();
-            ((FilterEffectGroup)shape.FilterEffect.Value!).Children.Add(effect);
-            return shape;
-        }, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(
+            editor,
+            () =>
+            {
+                var shape = new RectShape();
+                ((FilterEffectGroup)shape.FilterEffect.Value!).Children.Add(effect);
+                return shape;
+            },
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2)
+        );
         editor.GetRequiredService<IEditorSelection>().Select(effect);
         HeadlessTestHelpers.Settle();
-        Assert.That(editor.HistoryManager.UndoCount, Is.Positive, "The history must hold the effect, or the test proves less.");
+        Assert.That(
+            editor.HistoryManager.UndoCount,
+            Is.Positive,
+            "The history must hold the effect, or the test proves less."
+        );
 
         TypeUnloadNotifier.NotifyUnloading([older]);
-        LoadedSceneSwapResult takenOut = await LoadedSceneObjectSwap.TakeOutAsync(TestShell.Editor, type => type.Assembly == older.Assembly);
+        LoadedSceneSwapResult takenOut = await LoadedSceneObjectSwap.TakeOutAsync(TestShell.Editor, type =>
+            type.Assembly == older.Assembly
+        );
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
@@ -108,8 +128,10 @@ public sealed class ExtensionObjectSwapEditorTests
         return (new WeakReference(older.Assembly), effect.Id.Value);
     }
 
-    private static IEnumerable<FilterEffect> Effects(Scene scene)
-        => scene.Children.SelectMany(element => element.Objects).OfType<RectShape>()
+    private static IEnumerable<FilterEffect> Effects(Scene scene) =>
+        scene
+            .Children.SelectMany(element => element.Objects)
+            .OfType<RectShape>()
             .SelectMany(shape => ((FilterEffectGroup)shape.FilterEffect.Value!).Children);
 
     private static async Task<bool> IsCollectedAsync(WeakReference reference)
@@ -130,10 +152,15 @@ public sealed class ExtensionObjectSwapEditorTests
     private static Type DefineEffectBuild(string name)
     {
         AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
-            new AssemblyName(name), AssemblyBuilderAccess.RunAndCollect);
+            new AssemblyName(name),
+            AssemblyBuilderAccess.RunAndCollect
+        );
         ModuleBuilder module = assembly.DefineDynamicModule(name);
         TypeBuilder type = module.DefineType(
-            "Probe.Effect", TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.Sealed, typeof(ColorShift));
+            "Probe.Effect",
+            TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.Sealed,
+            typeof(ColorShift)
+        );
         ConstructorInfo baseConstructor = typeof(ColorShift).GetConstructor(Type.EmptyTypes)!;
         ILGenerator il = type.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, Type.EmptyTypes)
             .GetILGenerator();

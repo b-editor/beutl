@@ -32,11 +32,13 @@ public sealed class InTreeDeclaredTraitTests
     public void TransformRenderNode_DeclaresItsGridMappingFromTheResolvedMatrix(
         TransformOperator transformOperator,
         bool identityMatrix,
-        RenderDeviceGridMapping expectedMapping)
+        RenderDeviceGridMapping expectedMapping
+    )
     {
         using var transform = new TransformRenderNode(
             identityMatrix ? Matrix.Identity : s_subpixelShift,
-            transformOperator);
+            transformOperator
+        );
         transform.AddChild(NewRectangleNode());
 
         TargetScopeDescription description = RecordSingleScope(transform);
@@ -52,7 +54,8 @@ public sealed class InTreeDeclaredTraitTests
     [TestCase(true, RenderDeviceGridMapping.Preserved)]
     public void DrawableGroupTransform_DeclaresItsGridMappingFromTheResolvedMatrix(
         bool identityMatrix,
-        RenderDeviceGridMapping expectedMapping)
+        RenderDeviceGridMapping expectedMapping
+    )
     {
         using DrawableGroup.CustomTransformRenderNode transform = NewGroupTransformNode(identityMatrix);
         transform.AddChild(NewRectangleNode());
@@ -70,7 +73,8 @@ public sealed class InTreeDeclaredTraitTests
     [TestCase(true, false)]
     public void DrawableGroupTransform_BypassesTheTextCacheOnlyWhenItRemapsTheGrid(
         bool identityMatrix,
-        bool expectBypass)
+        bool expectBypass
+    )
     {
         using DrawableGroup.CustomTransformRenderNode transform = NewGroupTransformNode(identityMatrix);
         RenderNode text = NewTextNode();
@@ -79,7 +83,8 @@ public sealed class InTreeDeclaredTraitTests
 
         Assert.That(
             ResolveSingleCacheDecision(transform).Kind == RenderCacheResolutionKind.Bypass,
-            Is.EqualTo(expectBypass));
+            Is.EqualTo(expectBypass)
+        );
     }
 
     [Test]
@@ -87,18 +92,15 @@ public sealed class InTreeDeclaredTraitTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(
-                DeclaredSensitivity(NewTextNode()),
-                Is.EqualTo(RenderDeviceGridSensitivity.PhaseDependent));
+            Assert.That(DeclaredSensitivity(NewTextNode()), Is.EqualTo(RenderDeviceGridSensitivity.PhaseDependent));
             Assert.That(
                 DeclaredSensitivity(NewRectangleNode()),
-                Is.EqualTo(RenderDeviceGridSensitivity.PhaseDependent));
+                Is.EqualTo(RenderDeviceGridSensitivity.PhaseDependent)
+            );
             Assert.That(
-                DeclaredSensitivity(new EllipseRenderNode(
-                    new Rect(0, 0, 40, 30),
-                    Brushes.Resource.White,
-                    null)),
-                Is.EqualTo(RenderDeviceGridSensitivity.PhaseDependent));
+                DeclaredSensitivity(new EllipseRenderNode(new Rect(0, 0, 40, 30), Brushes.Resource.White, null)),
+                Is.EqualTo(RenderDeviceGridSensitivity.PhaseDependent)
+            );
         });
     }
 
@@ -111,18 +113,21 @@ public sealed class InTreeDeclaredTraitTests
         bool useText,
         TransformOperator transformOperator,
         bool identityMatrix,
-        bool expectBypass)
+        bool expectBypass
+    )
     {
         RenderNode source = useText ? NewTextNode() : NewRectangleNode();
         source.Cache.RecordStableRequests();
         using var transform = new TransformRenderNode(
             identityMatrix ? Matrix.Identity : s_subpixelShift,
-            transformOperator);
+            transformOperator
+        );
         transform.AddChild(source);
 
         Assert.That(
             ResolveSingleCacheDecision(transform).Kind == RenderCacheResolutionKind.Bypass,
-            Is.EqualTo(expectBypass));
+            Is.EqualTo(expectBypass)
+        );
     }
 
     [Test]
@@ -133,25 +138,21 @@ public sealed class InTreeDeclaredTraitTests
         using var rectClip = new RectClipRenderNode(s_domain, ClipOperation.Intersect);
         rectClip.AddChild(NewRectangleNode());
         using var geometryClip = new GeometryClipRenderNode(
-            new RectGeometry
-            {
-                Width = { Value = s_domain.Width },
-                Height = { Value = s_domain.Height },
-            }.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }),
-            ClipOperation.Intersect);
+            new RectGeometry { Width = { Value = s_domain.Width }, Height = { Value = s_domain.Height } }.ToResource(
+                new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+            ),
+            ClipOperation.Intersect
+        );
         geometryClip.AddChild(NewRectangleNode());
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                RecordSingleScope(push).DeviceGridMapping,
-                Is.EqualTo(RenderDeviceGridMapping.Preserved));
-            Assert.That(
-                RecordSingleScope(rectClip).DeviceGridMapping,
-                Is.EqualTo(RenderDeviceGridMapping.Preserved));
+            Assert.That(RecordSingleScope(push).DeviceGridMapping, Is.EqualTo(RenderDeviceGridMapping.Preserved));
+            Assert.That(RecordSingleScope(rectClip).DeviceGridMapping, Is.EqualTo(RenderDeviceGridMapping.Preserved));
             Assert.That(
                 RecordSingleScope(geometryClip).DeviceGridMapping,
-                Is.EqualTo(RenderDeviceGridMapping.Preserved));
+                Is.EqualTo(RenderDeviceGridMapping.Preserved)
+            );
         });
     }
 
@@ -169,8 +170,9 @@ public sealed class InTreeDeclaredTraitTests
         using CompiledRenderRequest compiled = new RenderRequestCompiler(
             renderCacheContext: new RenderCacheResolutionContext(
                 RenderCacheFormatIdentity.LinearPremultipliedRgba16Float,
-                new RenderCacheDeviceContextIdentity("device", "context")))
-            .Compile(request, graph);
+                new RenderCacheDeviceContextIdentity("device", "context")
+            )
+        ).Compile(request, graph);
         return compiled.CacheResolution.Decisions.Single();
     }
 
@@ -185,20 +187,21 @@ public sealed class InTreeDeclaredTraitTests
         }
     }
 
-    private static DrawableGroup.CustomTransformRenderNode NewGroupTransformNode(bool identityMatrix)
-        => new(
+    private static DrawableGroup.CustomTransformRenderNode NewGroupTransformNode(bool identityMatrix) =>
+        new(
             identityMatrix
                 ? null
-                : new TranslateTransform(s_subpixelShift.M31, s_subpixelShift.M32)
-                    .ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }),
+                : new TranslateTransform(s_subpixelShift.M31, s_subpixelShift.M32).ToResource(
+                    new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+                ),
             default,
             s_domain.Size,
             AlignmentX.Left,
             AlignmentY.Top,
-            new MemoryNode<Rect>(s_domain));
+            new MemoryNode<Rect>(s_domain)
+        );
 
-    private static RectangleRenderNode NewRectangleNode()
-        => new(new Rect(0, 0, 40, 30), Brushes.Resource.White, null);
+    private static RectangleRenderNode NewRectangleNode() => new(new Rect(0, 0, 40, 30), Brushes.Resource.White, null);
 
     private static TextRenderNode NewTextNode()
     {
@@ -213,12 +216,16 @@ public sealed class InTreeDeclaredTraitTests
 
     private static RenderRequest CreateRequest(
         bool cacheEnabled,
-        RenderRequestPurpose purpose = RenderRequestPurpose.Auxiliary)
-        => new(new RenderRequestOptions(
-            RenderIntent.Preview,
-            purpose,
-            targetDomain: s_domain,
-            outputScale: 1,
-            maxWorkingScale: 1,
-            cachePolicy: cacheEnabled ? RenderCacheOptions.Enabled : RenderCacheOptions.Disabled));
+        RenderRequestPurpose purpose = RenderRequestPurpose.Auxiliary
+    ) =>
+        new(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                purpose,
+                targetDomain: s_domain,
+                outputScale: 1,
+                maxWorkingScale: 1,
+                cachePolicy: cacheEnabled ? RenderCacheOptions.Enabled : RenderCacheOptions.Disabled
+            )
+        );
 }

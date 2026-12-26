@@ -29,13 +29,17 @@ public sealed class RendererWarningLogTests
         {
             // Without a 3D device the preview reports why the 3D scene is missing.
             InstalledGraphics previous = GraphicsContextFactory.ExchangeInstalledGraphics(
-                new InstalledGraphics(null, null, null, FailedToInitialize: true));
+                new InstalledGraphics(null, null, null, FailedToInitialize: true)
+            );
             var allocationContext = RenderTarget.ExchangeAllocationContext(static () => null);
             try
             {
                 using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
-                return Enumerable.Range(0, 5)
-                    .Select(_ => renderer.RenderWithDiagnostics(renderer.Compositor.EvaluateGraphics(MediaTime.Zero)).Warning)
+                return Enumerable
+                    .Range(0, 5)
+                    .Select(_ =>
+                        renderer.RenderWithDiagnostics(renderer.Compositor.EvaluateGraphics(MediaTime.Zero)).Warning
+                    )
                     .ToArray();
             }
             finally

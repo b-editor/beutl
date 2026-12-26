@@ -27,9 +27,12 @@ public class ModelPackageTests
             File.WriteAllText(Path.Combine(external, "material.mtl"), $"newmtl Painted\nKd 1 1 1\nmap_Kd {texture}\n");
             string modelPath = Path.Combine(external, "model.obj");
             File.WriteAllText(modelPath, "mtllib material.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl Painted\nf 1 2 3\n");
-            var source = new ModelSource(); source.ReadFrom(new Uri(modelPath));
-            var model = new Model3D(); model.Source.Value = source;
-            var scene3D = new Scene3D(); scene3D.Objects.Add(model);
+            var source = new ModelSource();
+            source.ReadFrom(new Uri(modelPath));
+            var model = new Model3D();
+            model.Source.Value = source;
+            var scene3D = new Scene3D();
+            scene3D.Objects.Add(model);
             var element = new Element { Uri = new Uri(Path.Combine(projectDirectory, "model.belm")) };
             element.Objects.Add(scene3D);
             var scene = new Scene(64, 64, "Model") { Uri = new Uri(Path.Combine(projectDirectory, "main.scene")) };
@@ -38,25 +41,35 @@ public class ModelPackageTests
             project.Items.Add(scene);
             CoreSerializer.StoreToUri(project, project.Uri);
 
-            ExportResult result = await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), Path.Combine(root, "shared.beutl"));
+            ExportResult result = await ProjectPackageService.Current.ExportAsync(
+                project,
+                TestFonts.Manager,
+                new Beutl.Media.Decoding.DecoderRegistry(new()),
+                Path.Combine(root, "shared.beutl")
+            );
 
             Assert.That(result.Success, Is.True);
             Assert.That(result.FailedResources, Is.Not.Empty);
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [TestCase(false, false)]
     [TestCase(true, false)]
     [TestCase(false, true)]
     [TestCase(true, true)]
-    public async Task Export_round_trip_preserves_external_models_and_edits(bool externalBuffer, bool absoluteReference)
-        => await AssertRoundTrip(externalBuffer, absoluteReference, internalModel: false);
+    public async Task Export_round_trip_preserves_external_models_and_edits(
+        bool externalBuffer,
+        bool absoluteReference
+    ) => await AssertRoundTrip(externalBuffer, absoluteReference, internalModel: false);
 
     [TestCase(false)]
     [TestCase(true)]
-    public async Task Export_round_trip_preserves_internal_models_with_external_buffers(bool absoluteReference)
-        => await AssertRoundTrip(externalBuffer: true, absoluteReference, internalModel: true);
+    public async Task Export_round_trip_preserves_internal_models_with_external_buffers(bool absoluteReference) =>
+        await AssertRoundTrip(externalBuffer: true, absoluteReference, internalModel: true);
 
     private static async Task AssertRoundTrip(bool externalBuffer, bool absoluteReference, bool internalModel)
     {
@@ -77,15 +90,26 @@ public class ModelPackageTests
             }
             byte[] modelBytes = File.ReadAllBytes(path);
             File.WriteAllText(Path.Combine(external, "unrelated-private.txt"), "not part of the model");
-            var source = new ModelSource(); source.ReadFrom(new Uri(path));
-            var model = new Model3D(); model.Source.Value = source;
+            var source = new ModelSource();
+            source.ReadFrom(new Uri(path));
+            var model = new Model3D();
+            model.Source.Value = source;
             Object3D child = model.Children.Single();
             child.Position.Value = new Vector3(10, 20, 30);
             ((PBRMaterial)child.Material.Value!).Albedo.Value = Beutl.Media.Colors.Red;
-            var scene3D = new Scene3D(); scene3D.Objects.Add(model);
-            var element = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = new Uri(Path.Combine(projectDirectory, "model.belm")) };
+            var scene3D = new Scene3D();
+            scene3D.Objects.Add(model);
+            var element = new Element
+            {
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(Path.Combine(projectDirectory, "model.belm")),
+            };
             element.Objects.Add(scene3D);
-            var scene = new Scene(64, 64, "Model") { Uri = new Uri(Path.Combine(projectDirectory, "main.scene")), Duration = { Value = MediaTime.FromSeconds(1) } };
+            var scene = new Scene(64, 64, "Model")
+            {
+                Uri = new Uri(Path.Combine(projectDirectory, "main.scene")),
+                Duration = { Value = MediaTime.FromSeconds(1) },
+            };
             scene.Children.Add(element);
             var project = new Project { Uri = new Uri(Path.Combine(projectDirectory, "main.bep")) };
             project.Items.Add(scene);
@@ -100,7 +124,12 @@ public class ModelPackageTests
             byte[] original = File.ReadAllBytes(element.Uri.LocalPath);
             string package = Path.Combine(root, "shared.beutl");
 
-            ExportResult result = await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), package);
+            ExportResult result = await ProjectPackageService.Current.ExportAsync(
+                project,
+                TestFonts.Manager,
+                new Beutl.Media.Decoding.DecoderRegistry(new()),
+                package
+            );
 
             Assert.That(result.Success, Is.True);
             Assert.That(result.FailedResources, Is.Empty);
@@ -112,21 +141,40 @@ public class ModelPackageTests
                 Assert.That(archive.Entries.Any(e => e.FullName.EndsWith("unrelated-private.txt")), Is.False);
             }
             Directory.Delete(external, recursive: true);
-            Project? imported = await ProjectPackageService.Current.ImportAsync(package, Path.Combine(root, "imported"));
+            Project? imported = await ProjectPackageService.Current.ImportAsync(
+                package,
+                Path.Combine(root, "imported")
+            );
             Assert.That(imported, Is.Not.Null);
-            var importedModel = imported!.Items.OfType<Scene>().Single().Children.Single().Objects.OfType<Scene3D>().Single().Objects.OfType<Model3D>().Single();
+            var importedModel = imported!
+                .Items.OfType<Scene>()
+                .Single()
+                .Children.Single()
+                .Objects.OfType<Scene3D>()
+                .Single()
+                .Objects.OfType<Model3D>()
+                .Single();
             Object3D importedChild = importedModel.Children.Single();
             string importedRoot = Path.GetDirectoryName(imported.Uri!.LocalPath)!;
             Assert.Multiple(() =>
             {
                 Assert.That(importedChild.Id.Value, Is.EqualTo(child.Id.Value));
                 Assert.That(importedChild.Position.Value, Is.EqualTo(new Vector3(10, 20, 30)));
-                Assert.That(((PBRMaterial)importedChild.Material.Value!).Albedo.Value, Is.EqualTo(Beutl.Media.Colors.Red));
+                Assert.That(
+                    ((PBRMaterial)importedChild.Material.Value!).Albedo.Value,
+                    Is.EqualTo(Beutl.Media.Colors.Red)
+                );
                 Assert.That(importedModel.Source.Value!.MeshCount, Is.EqualTo(1));
-                Assert.That(importedModel.Source.Value.Uri.LocalPath, Does.StartWith(importedRoot + Path.DirectorySeparatorChar));
+                Assert.That(
+                    importedModel.Source.Value.Uri.LocalPath,
+                    Does.StartWith(importedRoot + Path.DirectorySeparatorChar)
+                );
                 Assert.That(importedModel.Source.Value.Dependencies.All(File.Exists), Is.True);
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 }

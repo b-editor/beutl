@@ -54,7 +54,10 @@ public static partial class CoreSerializer
     /// so the back edge keeps its URI, as it does in a real save.
     /// </remarks>
     internal static JsonObject? SerializeEmbeddedReference(
-        CoreObject value, Uri serializedUri, ICoreSerializationContext parent)
+        CoreObject value,
+        Uri serializedUri,
+        ICoreSerializationContext parent
+    )
     {
         if (t_activeEmbeds?.Contains(value) == true)
         {
@@ -76,7 +79,11 @@ public static partial class CoreSerializer
     {
         var ownerJson = new JsonObject();
         var context = new JsonSerializationContext(
-            obj.GetType(), ThreadLocalSerializationContext.Current, ownerJson, options);
+            obj.GetType(),
+            ThreadLocalSerializationContext.Current,
+            ownerJson,
+            options
+        );
         using (ThreadLocalSerializationContext.Enter(context))
         {
             context.SetValue("Value", obj);
@@ -93,20 +100,24 @@ public static partial class CoreSerializer
         return SerializeToJsonObject(obj, options, capturedValues: null);
     }
 
-    private static JsonObject SerializeToJsonObject(ICoreSerializable obj, CoreSerializerOptions? options,
-        Dictionary<string, JsonSerializationContext.CapturedValue>? capturedValues)
+    private static JsonObject SerializeToJsonObject(
+        ICoreSerializable obj,
+        CoreSerializerOptions? options,
+        Dictionary<string, JsonSerializationContext.CapturedValue>? capturedValues
+    )
     {
         SerializedObjectCapture.Record(obj);
         var type = obj.GetType();
         var context = new JsonSerializationContext(type, ThreadLocalSerializationContext.Current, options: options)
         {
-            CapturedValues = capturedValues
+            CapturedValues = capturedValues,
         };
         // Registered whether this is an embedded reference or the root of an embedding pass, so a back
         // edge to the root keeps its URI instead of embedding the root a second time.
-        bool embedding = context.Mode.HasFlag(CoreSerializationMode.EmbedReferencedObjects)
-                         && obj is CoreObject { Uri: not null } fileBacked
-                         && (t_activeEmbeds ??= new(ReferenceEqualityComparer.Instance)).Add(fileBacked);
+        bool embedding =
+            context.Mode.HasFlag(CoreSerializationMode.EmbedReferencedObjects)
+            && obj is CoreObject { Uri: not null } fileBacked
+            && (t_activeEmbeds ??= new(ReferenceEqualityComparer.Instance)).Add(fileBacked);
         try
         {
             return SerializeToJsonObjectCore(obj, type, context);
@@ -116,12 +127,17 @@ public static partial class CoreSerializer
             if (embedding)
             {
                 t_activeEmbeds!.Remove((CoreObject)obj);
-                if (t_activeEmbeds.Count == 0) t_activeEmbeds = null;
+                if (t_activeEmbeds.Count == 0)
+                    t_activeEmbeds = null;
             }
         }
     }
 
-    private static JsonObject SerializeToJsonObjectCore(ICoreSerializable obj, Type type, JsonSerializationContext context)
+    private static JsonObject SerializeToJsonObjectCore(
+        ICoreSerializable obj,
+        Type type,
+        JsonSerializationContext context
+    )
     {
         using (ThreadLocalSerializationContext.Enter(context))
         {
@@ -151,7 +167,11 @@ public static partial class CoreSerializer
         return jsonNode.ToJsonString(JsonHelper.SerializerOptions);
     }
 
-    public static object DeserializeFromJsonObject(JsonObject json, Type baseType, CoreSerializerOptions? options = null)
+    public static object DeserializeFromJsonObject(
+        JsonObject json,
+        Type baseType,
+        CoreSerializerOptions? options = null
+    )
     {
         Type? actualType = ResolveActualType(json, baseType);
         if (actualType == null)
@@ -165,8 +185,8 @@ public static partial class CoreSerializer
             DeserializeInstance(obj, json, actualType, ThreadLocalSerializationContext.Current, options);
             return obj;
         }
-        catch (Exception ex) when (FallbackDeserializationHelper.TryCreateFallback(
-            baseType, actualType, json, ex) is { } fallback)
+        catch (Exception ex)
+            when (FallbackDeserializationHelper.TryCreateFallback(baseType, actualType, json, ex) is { } fallback)
         {
             return fallback;
         }
@@ -206,8 +226,9 @@ public static partial class CoreSerializer
             return false;
         }
 
-        return Attribute.GetCustomAttribute(baseType, typeof(FallbackTypeAttribute)) is not FallbackTypeAttribute attribute
-               || !baseType.IsAssignableFrom(attribute.FallbackType);
+        return Attribute.GetCustomAttribute(baseType, typeof(FallbackTypeAttribute))
+                is not FallbackTypeAttribute attribute
+            || !baseType.IsAssignableFrom(attribute.FallbackType);
     }
 
     // Creates the type a discriminator names once it is known to stand in for baseType.
@@ -216,11 +237,12 @@ public static partial class CoreSerializer
         if (!baseType.IsAssignableFrom(actualType))
         {
             throw new InvalidCastException(
-                $"Discriminator type '{actualType}' is not assignable to the expected type '{baseType}'.");
+                $"Discriminator type '{actualType}' is not assignable to the expected type '{baseType}'."
+            );
         }
 
         return Activator.CreateInstance(actualType) as ICoreSerializable
-               ?? throw new InvalidOperationException($"Could not create instance of type {actualType.FullName}.");
+            ?? throw new InvalidOperationException($"Could not create instance of type {actualType.FullName}.");
     }
 
     // Deserializes a newly created instance under a child of parent. Callers read parent themselves, so
@@ -230,7 +252,8 @@ public static partial class CoreSerializer
         JsonObject json,
         Type actualType,
         ICoreSerializationContext? parent,
-        CoreSerializerOptions? options)
+        CoreSerializerOptions? options
+    )
     {
         ReflectUri(json, obj, parent, ref options);
 
@@ -255,7 +278,12 @@ public static partial class CoreSerializer
     }
 
     // CoreObjectにUriを反映させ，CoreSerializerOptionsのBaseUriも更新する
-    internal static void ReflectUri(JsonObject json, ICoreSerializable obj, ICoreSerializationContext? parent, ref CoreSerializerOptions? options)
+    internal static void ReflectUri(
+        JsonObject json,
+        ICoreSerializable obj,
+        ICoreSerializationContext? parent,
+        ref CoreSerializerOptions? options
+    )
     {
         var baseUri = options?.BaseUri ?? parent?.BaseUri;
         if (json["Uri"] is JsonValue uriValue && uriValue.TryGetValue(out string? uriString))
@@ -285,35 +313,51 @@ public static partial class CoreSerializer
         PopulateFromJsonObject(obj, typeof(T), json, options);
     }
 
-    public static void PopulateFromJsonObject(ICoreSerializable obj, Type type, JsonObject json,
-        CoreSerializerOptions? options = null)
+    public static void PopulateFromJsonObject(
+        ICoreSerializable obj,
+        Type type,
+        JsonObject json,
+        CoreSerializerOptions? options = null
+    )
     {
         AddLegacyTypeDiscriminator(json, obj.GetType());
         PopulateFromJsonObjectCore(obj, type, json, options);
     }
 
-    private static void PopulateFromJsonObjectCore(ICoreSerializable obj, Type type, JsonObject json,
-        CoreSerializerOptions? options, bool fromStorage = false)
+    private static void PopulateFromJsonObjectCore(
+        ICoreSerializable obj,
+        Type type,
+        JsonObject json,
+        CoreSerializerOptions? options,
+        bool fromStorage = false
+    )
     {
         var parentContext = ThreadLocalSerializationContext.Current;
         ReflectUri(json, obj, parentContext, ref options);
 
         var context = new JsonSerializationContext(type, parentContext, json, options)
         {
-            IsReadingFromStorage = fromStorage
+            IsReadingFromStorage = fromStorage,
         };
-        if (options?.PreserveUnchangedValues == true && obj is not IFallback
-            && json.Any(pair => pair.Value is JsonObject or JsonArray))
+        if (
+            options?.PreserveUnchangedValues == true
+            && obj is not IFallback
+            && json.Any(pair => pair.Value is JsonObject or JsonArray)
+        )
         {
             var capturedValues = new Dictionary<string, JsonSerializationContext.CapturedValue>();
-            JsonObject current = SerializeToJsonObject(obj, new CoreSerializerOptions
-            {
-                BaseUri = context.BaseUri,
-                Mode = context.Mode & ~CoreSerializationMode.SaveReferencedObjects,
-                // Like json: JSON without the unknown members, such as an agent document, must find a value
-                // that differs only in them unchanged, or the value is replaced by one without them.
-                KeepUnknownMembers = context.KeepsUnknownMembers
-            }, capturedValues);
+            JsonObject current = SerializeToJsonObject(
+                obj,
+                new CoreSerializerOptions
+                {
+                    BaseUri = context.BaseUri,
+                    Mode = context.Mode & ~CoreSerializationMode.SaveReferencedObjects,
+                    // Like json: JSON without the unknown members, such as an agent document, must find a value
+                    // that differs only in them unchanged, or the value is replaced by one without them.
+                    KeepUnknownMembers = context.KeepsUnknownMembers,
+                },
+                capturedValues
+            );
             context.PreserveUnchangedValues(current, capturedValues);
         }
         using (ThreadLocalSerializationContext.Enter(context))
@@ -343,12 +387,12 @@ public static partial class CoreSerializer
         AddLegacyTypeDiscriminator(jsonObject, type);
 
         bool hasDiscriminator = jsonObject.ContainsKey("$type");
-        Type? actualType = hasDiscriminator
-            ? jsonObject.GetDiscriminator()
-            : ResolveActualType(jsonObject, type);
-        if (hasDiscriminator
+        Type? actualType = hasDiscriminator ? jsonObject.GetDiscriminator() : ResolveActualType(jsonObject, type);
+        if (
+            hasDiscriminator
             && actualType == null
-            && FallbackDeserializationHelper.TryCreateFallback(type, null, jsonObject) is { } unknownTypeFallback)
+            && FallbackDeserializationHelper.TryCreateFallback(type, null, jsonObject) is { } unknownTypeFallback
+        )
         {
             ((IFallback)unknownTypeFallback).Reason = FallbackReason.TypeNotFound;
             return Adopt(unknownTypeFallback);
@@ -364,12 +408,12 @@ public static partial class CoreSerializer
             // Reject before instantiating: deserializing the declared type first would run its own
             // load side effects (e.g. a Scene declared in a .belm globs and reopens element files).
             var exception = new InvalidCastException(
-                $"Discriminator type '{actualType}' is not assignable to the expected type '{type}'.");
-            if (FallbackDeserializationHelper.TryCreateFallback(
-                    type,
-                    actualType,
-                    jsonObject,
-                    exception) is { } incompatibleTypeFallback)
+                $"Discriminator type '{actualType}' is not assignable to the expected type '{type}'."
+            );
+            if (
+                FallbackDeserializationHelper.TryCreateFallback(type, actualType, jsonObject, exception) is
+                { } incompatibleTypeFallback
+            )
             {
                 return Adopt(incompatibleTypeFallback);
             }
@@ -379,16 +423,17 @@ public static partial class CoreSerializer
 
         try
         {
-            var obj = Activator.CreateInstance(actualType) as ICoreSerializable
-                      ?? throw new InvalidOperationException($"Could not create instance of type {actualType.FullName}.");
+            var obj =
+                Activator.CreateInstance(actualType) as ICoreSerializable
+                ?? throw new InvalidOperationException($"Could not create instance of type {actualType.FullName}.");
 
             RecordRead(obj, version, uri);
             PopulateFromStorage(obj, type, jsonObject, uri);
             MarkFallbackInstance(obj);
             return obj;
         }
-        catch (Exception ex) when (FallbackDeserializationHelper.TryCreateFallback(
-            type, actualType, jsonObject, ex) is { } fallback)
+        catch (Exception ex)
+            when (FallbackDeserializationHelper.TryCreateFallback(type, actualType, jsonObject, ex) is { } fallback)
         {
             return Adopt(fallback);
         }
@@ -429,15 +474,12 @@ public static partial class CoreSerializer
         ReferencedStorageCapture.Record(uri);
 
         var node = JsonNode.Parse(stream);
-        if (node is not JsonObject jsonObject) throw new JsonException();
+        if (node is not JsonObject jsonObject)
+            throw new JsonException();
         return jsonObject;
     }
 
-    private static void PopulateFromStorage(
-        ICoreSerializable obj,
-        Type type,
-        JsonObject json,
-        Uri uri)
+    private static void PopulateFromStorage(ICoreSerializable obj, Type type, JsonObject json, Uri uri)
     {
         if (obj is CoreObject coreObj)
         {

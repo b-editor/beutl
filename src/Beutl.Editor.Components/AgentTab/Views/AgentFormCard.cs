@@ -40,12 +40,27 @@ internal sealed class AgentFormCard : Border
             _form.Children.Add(editor.Root);
 
         SubmitButton = AgentCardChrome.TextButton(
-            "FormSubmitButton", Icon.Send, node.SubmitLabel ?? AgentStrings.SurfaceFormSubmit, primary: true);
+            "FormSubmitButton",
+            Icon.Send,
+            node.SubmitLabel ?? AgentStrings.SurfaceFormSubmit,
+            primary: true
+        );
         SubmitButton.Click += (_, _) => OnSubmit();
         SkipButton = AgentCardChrome.TextButton(
-            "FormSkipButton", Icon.ArrowForward, node.SkipLabel ?? AgentStrings.SurfaceFormSkip, primary: false);
+            "FormSkipButton",
+            Icon.ArrowForward,
+            node.SkipLabel ?? AgentStrings.SurfaceFormSkip,
+            primary: false
+        );
         SkipButton.Click += (_, _) => OnSkip();
-        _form.Children.Add(new WrapPanel { ItemSpacing = 6, LineSpacing = 6, Children = { SubmitButton, SkipButton } });
+        _form.Children.Add(
+            new WrapPanel
+            {
+                ItemSpacing = 6,
+                LineSpacing = 6,
+                Children = { SubmitButton, SkipButton },
+            }
+        );
 
         _summary = new Border { Name = "FormSummary", IsVisible = false };
 
@@ -60,8 +75,8 @@ internal sealed class AgentFormCard : Border
     internal bool IsCompleted => _services.Choices.FormResult is not null;
     internal Task ImagesLoaded { get; private set; } = Task.CompletedTask;
 
-    internal T Editor<T>(string id) where T : AgentFormFieldEditor
-        => _editors.OfType<T>().Single(editor => editor.Field.Id == id);
+    internal T Editor<T>(string id)
+        where T : AgentFormFieldEditor => _editors.OfType<T>().Single(editor => editor.Field.Id == id);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -74,7 +89,9 @@ internal sealed class AgentFormCard : Border
         {
             _loading = new CancellationTokenSource();
             CancellationToken ct = _loading.Token;
-            ImagesLoaded = Task.WhenAll(_editors.Select(editor => editor.LoadImagesAsync(_services.ProjectDirectory, ct)));
+            ImagesLoaded = Task.WhenAll(
+                _editors.Select(editor => editor.LoadImagesAsync(_services.ProjectDirectory, ct))
+            );
         }
     }
 
@@ -127,15 +144,22 @@ internal sealed class AgentFormCard : Border
             values[editor.Field.Id] = editor.GetValue();
         JsonElement element = JsonSerializer.SerializeToElement(values);
         string prompt = AgentFormAnswers.BuildSubmitPrompt(_services.SurfaceTitle, _node, element, _services.FrameRate);
-        await CompleteAsync(AgentUiFormResult.Submit(element), _node.SubmitLabel ?? AgentStrings.SurfaceFormSubmit, prompt);
+        await CompleteAsync(
+            AgentUiFormResult.Submit(element),
+            _node.SubmitLabel ?? AgentStrings.SurfaceFormSubmit,
+            prompt
+        );
     }
 
     private async void OnSkip()
     {
         if (_busy || IsCompleted)
             return;
-        await CompleteAsync(AgentUiFormResult.Skip(), _node.SkipLabel ?? AgentStrings.SurfaceFormSkip,
-            AgentFormAnswers.BuildSkipPrompt(_services.SurfaceTitle));
+        await CompleteAsync(
+            AgentUiFormResult.Skip(),
+            _node.SkipLabel ?? AgentStrings.SurfaceFormSkip,
+            AgentFormAnswers.BuildSkipPrompt(_services.SurfaceTitle)
+        );
     }
 
     private async Task CompleteAsync(AgentUiFormResult result, string label, string prompt)
@@ -162,20 +186,24 @@ internal sealed class AgentFormCard : Border
         var stack = new StackPanel { Spacing = 5 };
         Grid.SetIsSharedSizeScope(stack, true);
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-        header.Children.Add(new FluentIcon
-        {
-            Icon = result.Skipped ? Icon.ArrowForward : Icon.CheckmarkCircle,
-            FontSize = 13,
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        header.Children.Add(new TextBlock
-        {
-            Name = "FormSummaryState",
-            Text = result.Skipped ? AgentStrings.SurfaceFormSkipped : AgentStrings.SurfaceFormSubmitted,
-            FontSize = 12,
-            FontWeight = FontWeight.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        });
+        header.Children.Add(
+            new FluentIcon
+            {
+                Icon = result.Skipped ? Icon.ArrowForward : Icon.CheckmarkCircle,
+                FontSize = 13,
+                VerticalAlignment = VerticalAlignment.Center,
+            }
+        );
+        header.Children.Add(
+            new TextBlock
+            {
+                Name = "FormSummaryState",
+                Text = result.Skipped ? AgentStrings.SurfaceFormSkipped : AgentStrings.SurfaceFormSubmitted,
+                FontSize = 12,
+                FontWeight = FontWeight.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+            }
+        );
         stack.Children.Add(header);
 
         if (!result.Skipped && result.Values is { } values)
@@ -192,18 +220,24 @@ internal sealed class AgentFormCard : Border
         string? answer = AgentFormAnswers.Format(field, values, frameRate);
         var grid = new Grid
         {
-            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto) { SharedSizeGroup = "FormSummaryLabel" }, new ColumnDefinition(GridLength.Star) },
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Auto) { SharedSizeGroup = "FormSummaryLabel" },
+                new ColumnDefinition(GridLength.Star),
+            },
             ColumnSpacing = 8,
-            Name = "FormSummaryRow"
+            Name = "FormSummaryRow",
         };
-        grid.Children.Add(new TextBlock
-        {
-            Text = field.Label,
-            Classes = { "agent-caption" },
-            MaxWidth = 150,
-            TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Top
-        });
+        grid.Children.Add(
+            new TextBlock
+            {
+                Text = field.Label,
+                Classes = { "agent-caption" },
+                MaxWidth = 150,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Top,
+            }
+        );
 
         var value = new WrapPanel { ItemSpacing = 4, LineSpacing = 2 };
         foreach (uint color in SummaryColors(field, values))
@@ -213,7 +247,7 @@ internal sealed class AgentFormCard : Border
             Name = "FormSummaryValue",
             Text = answer ?? AgentStrings.SurfaceFormNoAnswer,
             FontSize = 12,
-            TextWrapping = TextWrapping.Wrap
+            TextWrapping = TextWrapping.Wrap,
         };
         if (answer is null)
             text.Classes.Add("agent-caption");

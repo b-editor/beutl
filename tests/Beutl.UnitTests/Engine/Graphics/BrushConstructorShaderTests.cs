@@ -21,7 +21,12 @@ public sealed class BrushConstructorShaderTests
         gradient.Opacity.Value = opacity;
         using Brush.Resource resource = gradient.ToResource(CompositionContext.Default);
         var constructor = new BrushConstructor(
-            new Rect(0, 0, 4, 1), resource, BlendMode.Src, RenderIntent.Preview, drawableBrushMaterializer: null);
+            new Rect(0, 0, 4, 1),
+            resource,
+            BlendMode.Src,
+            RenderIntent.Preview,
+            drawableBrushMaterializer: null
+        );
         using SKShader? shader = constructor.CreateShader();
         using var bitmap = new SKBitmap(new SKImageInfo(4, 2, SKColorType.Rgba8888, SKAlphaType.Premul));
         using (var canvas = new SKCanvas(bitmap))
@@ -36,8 +41,10 @@ public sealed class BrushConstructorShaderTests
         }
 
         using SKPixmap pixels = bitmap.PeekPixels();
-        Assert.That(pixels.GetPixelSpan().Slice(0, 16).ToArray(),
+        Assert.That(
+            pixels.GetPixelSpan().Slice(0, 16).ToArray(),
             Is.EqualTo(pixels.GetPixelSpan().Slice(pixels.RowBytes, 16).ToArray())
-                .Within(opacity is > 0 and < 100 ? 1 : 0));
+                .Within(opacity is > 0 and < 100 ? 1 : 0)
+        );
     }
 }

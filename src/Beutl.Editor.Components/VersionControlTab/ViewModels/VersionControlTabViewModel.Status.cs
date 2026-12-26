@@ -43,10 +43,7 @@ internal partial class VersionControlTabViewModel
         }
 
         ResetRepositoryState();
-        return InitializeAsync(
-            service,
-            revision,
-            _serviceBindingCancellation.Token);
+        return InitializeAsync(service, revision, _serviceBindingCancellation.Token);
     }
 
     private void DetachServiceEvents()
@@ -92,9 +89,7 @@ internal partial class VersionControlTabViewModel
         HasBlockingGuidance.Value = false;
         ShowRecoverableLock(_lockRecoveryService?.RecoverableLock);
         DirtySummary.Value = string.Empty;
-        StatusMessage.Value = isTracked
-            ? string.Empty
-            : Strings.VersionControl_NoRepository;
+        StatusMessage.Value = isTracked ? string.Empty : Strings.VersionControl_NoRepository;
         IsLoading.Value = false;
         HasMoreHistory.Value = isTracked;
         IsHistoryEmpty.Value = true;
@@ -111,7 +106,8 @@ internal partial class VersionControlTabViewModel
     private async Task InitializeAsync(
         IProjectVersionControlService? service,
         int revision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (service is null)
         {
@@ -177,8 +173,11 @@ internal partial class VersionControlTabViewModel
         if (!IsCurrentStatusRefresh(service, statusRefreshRevision, cancellationToken))
         {
             // A delayed older notification must not invalidate a newer sequenced read.
-            if (status.NotificationSequence <= 0 || _lastStatusSequence <= 0
-                || status.NotificationSequence < _lastStatusSequence)
+            if (
+                status.NotificationSequence <= 0
+                || _lastStatusSequence <= 0
+                || status.NotificationSequence < _lastStatusSequence
+            )
             {
                 return;
             }
@@ -192,36 +191,24 @@ internal partial class VersionControlTabViewModel
         {
             // Remote commands stay available through a conflict, so the remotes are read even when
             // the history of the blocked worktree is not.
-            await RefreshRemotesAsync(
-                service,
-                cancellationToken,
-                statusRefreshRevision);
-            if (status.HasConflicts
+            await RefreshRemotesAsync(service, cancellationToken, statusRefreshRevision);
+            if (
+                status.HasConflicts
                 || status.IsDetachedHead
-                || !IsCurrentStatusRefresh(
-                    service,
-                    statusRefreshRevision,
-                    cancellationToken))
+                || !IsCurrentStatusRefresh(service, statusRefreshRevision, cancellationToken)
+            )
             {
                 return;
             }
 
-            await RefreshHistoryAsync(
-                service,
-                status.Branch,
-                statusRefreshRevision,
-                cancellationToken);
+            await RefreshHistoryAsync(service, status.Branch, statusRefreshRevision, cancellationToken);
             if (IsCurrentStatusRefresh(service, statusRefreshRevision, cancellationToken))
             {
                 _metadataRefreshFailed = false;
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
-        catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested) { }
         catch
         {
             if (IsCurrentStatusRefresh(service, statusRefreshRevision, cancellationToken))
@@ -244,12 +231,13 @@ internal partial class VersionControlTabViewModel
     private bool IsCurrentService(
         IProjectVersionControlService service,
         int revision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return !_disposed
-               && !cancellationToken.IsCancellationRequested
-               && revision == _serviceRevision
-               && ReferenceEquals(service, _service);
+            && !cancellationToken.IsCancellationRequested
+            && revision == _serviceRevision
+            && ReferenceEquals(service, _service);
     }
 
     // Captures the service with its binding revision and token, which later IsCurrentService checks
@@ -258,15 +246,14 @@ internal partial class VersionControlTabViewModel
         [NotNullWhen(true)] out IProjectVersionControlCoordinator? coordinator,
         [NotNullWhen(true)] out IProjectVersionControlService? service,
         out int revision,
-        out CancellationToken cancellationToken)
+        out CancellationToken cancellationToken
+    )
     {
         coordinator = _versionControlCoordinator;
         service = _service;
         revision = _serviceRevision;
         cancellationToken = default;
-        if (coordinator is null
-            || service is null
-            || _disposed)
+        if (coordinator is null || service is null || _disposed)
         {
             return false;
         }
@@ -278,18 +265,18 @@ internal partial class VersionControlTabViewModel
     private bool IsCurrentStatusRefresh(
         IProjectVersionControlService service,
         int revision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return !_disposed
-               && !cancellationToken.IsCancellationRequested
-               && revision == Volatile.Read(ref _statusRefreshRevision)
-               && ReferenceEquals(service, _service);
+            && !cancellationToken.IsCancellationRequested
+            && revision == Volatile.Read(ref _statusRefreshRevision)
+            && ReferenceEquals(service, _service);
     }
 
     private void OnStatusChanged(object? sender, WorkspaceStatus status)
     {
-        if (sender is not IProjectVersionControlService eventService
-            || !ReferenceEquals(eventService, _service))
+        if (sender is not IProjectVersionControlService eventService || !ReferenceEquals(eventService, _service))
         {
             return;
         }
@@ -306,12 +293,17 @@ internal partial class VersionControlTabViewModel
                 return;
             }
 
-            bool worktreeOnly = status.NotificationSequence > 0
+            bool worktreeOnly =
+                status.NotificationSequence > 0
                 && !_metadataRefreshFailed
                 && status.ChangeKind == RepositoryChangeKind.Worktree
-                && status.HeadCommit is not null && status.HeadCommit == _lastStatusHead
-                && _historyIdentity is { } identity && identity.Branch == status.Branch
-                && !HasBlockingGuidance.Value && !status.HasConflicts && !status.IsDetachedHead;
+                && status.HeadCommit is not null
+                && status.HeadCommit == _lastStatusHead
+                && _historyIdentity is { } identity
+                && identity.Branch == status.Branch
+                && !HasBlockingGuidance.Value
+                && !status.HasConflicts
+                && !status.IsDetachedHead;
             if (worktreeOnly)
             {
                 // Do not supersede an in-flight metadata refresh with a worktree-only update.
@@ -319,22 +311,23 @@ internal partial class VersionControlTabViewModel
                 return;
             }
 
-            int statusRefreshRevision =
-                Interlocked.Increment(ref _statusRefreshRevision);
+            int statusRefreshRevision = Interlocked.Increment(ref _statusRefreshRevision);
             ApplyStatus(status);
-            Initialization = RunLatestStatusRefreshAsync(cancellationToken => RefreshAfterStatusChangedAsync(
-                eventService,
-                status.Branch,
-                refreshHistory: !status.HasConflicts && !status.IsDetachedHead,
-                statusRefreshRevision,
-                cancellationToken));
+            Initialization = RunLatestStatusRefreshAsync(cancellationToken =>
+                RefreshAfterStatusChangedAsync(
+                    eventService,
+                    status.Branch,
+                    refreshHistory: !status.HasConflicts && !status.IsDetachedHead,
+                    statusRefreshRevision,
+                    cancellationToken
+                )
+            );
         });
     }
 
     private async Task RunLatestStatusRefreshAsync(Func<CancellationToken, Task> refresh)
     {
-        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
-            _serviceBindingCancellation!.Token);
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_serviceBindingCancellation!.Token);
         CancellationTokenSource? previous = _statusRefreshCancellation;
         _statusRefreshCancellation = cancellation;
         previous?.Cancel();
@@ -361,39 +354,25 @@ internal partial class VersionControlTabViewModel
         string? branch,
         bool refreshHistory,
         int statusRefreshRevision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
-            await RefreshRemotesAsync(
-                service,
-                cancellationToken,
-                statusRefreshRevision);
-            if (!refreshHistory
-                || !IsCurrentStatusRefresh(
-                    service,
-                    statusRefreshRevision,
-                    cancellationToken))
+            await RefreshRemotesAsync(service, cancellationToken, statusRefreshRevision);
+            if (!refreshHistory || !IsCurrentStatusRefresh(service, statusRefreshRevision, cancellationToken))
             {
                 return;
             }
 
-            await RefreshHistoryIfChangedAsync(
-                service,
-                branch,
-                statusRefreshRevision,
-                cancellationToken);
+            await RefreshHistoryIfChangedAsync(service, branch, statusRefreshRevision, cancellationToken);
             if (IsCurrentStatusRefresh(service, statusRefreshRevision, cancellationToken))
             {
                 _metadataRefreshFailed = false;
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
-        catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested) { }
         catch
         {
             if (IsCurrentStatusRefresh(service, statusRefreshRevision, cancellationToken))
@@ -413,9 +392,11 @@ internal partial class VersionControlTabViewModel
 
         _postToUi(() =>
         {
-            if (!_disposed
+            if (
+                !_disposed
                 && ReferenceEquals(sender, _service)
-                && ReferenceEquals(_lockRecoveryService?.RecoverableLock, lockInfo))
+                && ReferenceEquals(_lockRecoveryService?.RecoverableLock, lockInfo)
+            )
             {
                 ShowRecoverableLock(lockInfo);
             }
@@ -429,7 +410,8 @@ internal partial class VersionControlTabViewModel
             : string.Format(
                 CultureInfo.CurrentCulture,
                 Strings.VersionControl_StaleLockManualRemovalRequiredFormat,
-                lockInfo.LockPath);
+                lockInfo.LockPath
+            );
         HasRecoverableLock.Value = lockInfo is not null;
     }
 
@@ -471,7 +453,8 @@ internal partial class VersionControlTabViewModel
             : string.Format(
                 CultureInfo.CurrentCulture,
                 Strings.VersionControl_DirtySummaryFormat,
-                status.Changes.Count);
+                status.Changes.Count
+            );
         UpdatePrimaryAction();
         UpdateWorkingChanges(status);
         UpdateCommitChanges();

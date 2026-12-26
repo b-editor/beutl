@@ -133,20 +133,22 @@ internal static class GpuResourceRelease
 
         s_logger.LogDebug(
             "GPU resource release is still queued after {Deadline}; leaving it to the render thread.",
-            s_deadline);
+            s_deadline
+        );
 
         // InvokeAsync runs the action inside a Task, so a failure lands there rather than in the
         // dispatcher's exception handler. With the caller gone nothing would observe it, and a
         // half-finished cleanup would look like a success.
         _ = queued.ContinueWith(
-            static t => s_logger.LogWarning(t.Exception, "A GPU resource release failed after its caller stopped waiting"),
+            static t =>
+                s_logger.LogWarning(t.Exception, "A GPU resource release failed after its caller stopped waiting"),
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+            TaskScheduler.Default
+        );
     }
 
-    public static void RunRequired(Dispatcher dispatcher, Action operation)
-        => RunRequired(dispatcher, () =>
+    public static void RunRequired(Dispatcher dispatcher, Action operation) => RunRequired(dispatcher, () =>
         {
             operation();
             return true;
@@ -170,16 +172,19 @@ internal static class GpuResourceRelease
         using var cancellation = new CancellationTokenSource();
         int claim = 0;
         Func<T>? pendingOperation = operation;
-        Task<T> queued = dispatcher.InvokeAsync(() =>
-        {
-            if (Interlocked.CompareExchange(ref claim, 1, 0) != 0)
+        Task<T> queued = dispatcher.InvokeAsync(
+            () =>
             {
-                return default!;
-            }
+                if (Interlocked.CompareExchange(ref claim, 1, 0) != 0)
+                {
+                    return default!;
+                }
 
-            Func<T> claimedOperation = Interlocked.Exchange(ref pendingOperation, null)!;
-            return claimedOperation();
-        }, ct: cancellation.Token);
+                Func<T> claimedOperation = Interlocked.Exchange(ref pendingOperation, null)!;
+                return claimedOperation();
+            },
+            ct: cancellation.Token
+        );
 
         while (true)
         {
@@ -216,7 +221,8 @@ internal static class GpuResourceRelease
     /// finalizer of its own. It would free the native object on the finalizer thread, in the middle of whatever the
     /// render thread does with the same context, and leave the context's resource cache with a dangling entry.
     /// </remarks>
-    public static T FreedByOwner<T>(T resource) where T : class
+    public static T FreedByOwner<T>(T resource)
+        where T : class
     {
         GC.SuppressFinalize(resource);
         return resource;

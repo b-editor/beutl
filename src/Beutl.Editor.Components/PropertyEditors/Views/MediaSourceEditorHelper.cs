@@ -16,8 +16,13 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 internal static class MediaSourceEditorHelper
 {
     // The picker offers what the editor's decoders open, else the decoders its window passes down.
-    public static void UpdateFileTypes(Control editor, StorageFileEditor fileEditor, TextBlock message, string fileTypeName,
-        Func<IDecoderInfo, IEnumerable<string>> extensions)
+    public static void UpdateFileTypes(
+        Control editor,
+        StorageFileEditor fileEditor,
+        TextBlock message,
+        string fileTypeName,
+        Func<IDecoderInfo, IEnumerable<string>> extensions
+    )
     {
         DecoderRegistry? decoders = CoreObjectPickerHelper.GetDecoders(editor, editor.DataContext);
         string[] fileExtensions = decoders?.FileExtensions.GetFilePatterns(extensions) ?? [];
@@ -26,7 +31,7 @@ internal static class MediaSourceEditorHelper
 
         fileEditor.OpenOptions = new FilePickerOpenOptions
         {
-            FileTypeFilter = [new FilePickerFileType(fileTypeName) { Patterns = fileExtensions }]
+            FileTypeFilter = [new FilePickerFileType(fileTypeName) { Patterns = fileExtensions }],
         };
     }
 
@@ -40,7 +45,8 @@ internal static class MediaSourceEditorHelper
             return;
         }
 
-        if (vm.GetService<Element>() is not { } element) return;
+        if (vm.GetService<Element>() is not { } element)
+            return;
 
         // An open timeline also animates the clip to its new length.
         TimelineTabViewModel? timeline = vm.GetService<IEditorContext>()?.FindToolTab<TimelineTabViewModel>();
@@ -50,11 +56,16 @@ internal static class MediaSourceEditorHelper
             return;
         }
 
-        if (element.FindHierarchicalParent<Scene>() is { } scene
-            && vm.GetService<IElementResizeService>() is { } resizeService)
+        if (
+            element.FindHierarchicalParent<Scene>() is { } scene
+            && vm.GetService<IElementResizeService>() is { } resizeService
+        )
         {
             resizeService.ResizeToOriginalDuration(
-                scene, element, vm.GetRequiredService<GlobalConfiguration>().EditorConfig.IsRippleEnabled.Value);
+                scene,
+                element,
+                vm.GetRequiredService<GlobalConfiguration>().EditorConfig.IsRippleEnabled.Value
+            );
         }
     }
 
@@ -62,21 +73,29 @@ internal static class MediaSourceEditorHelper
     // was one.
     private static void MatchElementsToOriginalDuration(PropertyEditorViewModel vm, IReadOnlyList<Element> elements)
     {
-        if (vm.GetService<IElementResizeService>() is not { } resizeService) return;
+        if (vm.GetService<IElementResizeService>() is not { } resizeService)
+            return;
 
         bool ripple = vm.GetRequiredService<GlobalConfiguration>().EditorConfig.IsRippleEnabled.Value;
         TimelineTabViewModel? timeline = vm.GetService<IEditorContext>()?.FindToolTab<TimelineTabViewModel>();
-        foreach (IGrouping<Scene, Element> group in elements
-                     .Select(element => (Element: element, Scene: element.FindHierarchicalParent<Scene>()))
-                     .Where(entry => entry.Scene is not null)
-                     .GroupBy(entry => entry.Scene!, entry => entry.Element))
+        foreach (
+            IGrouping<Scene, Element> group in elements
+                .Select(element => (Element: element, Scene: element.FindHierarchicalParent<Scene>()))
+                .Where(entry => entry.Scene is not null)
+                .GroupBy(entry => entry.Scene!, entry => entry.Element)
+        )
         {
             // An open timeline also animates the clips to their new lengths.
-            (ElementViewModel ViewModel, ElementViewModel.PrepareAnimationContext Context)[] animations = timeline is null
+            (ElementViewModel ViewModel, ElementViewModel.PrepareAnimationContext Context)[] animations = timeline
+                is null
                 ? []
-                : [.. group.Select(timeline.GetViewModelFor)
-                    .OfType<ElementViewModel>()
-                    .Select(viewModel => (viewModel, viewModel.PrepareAnimation()))];
+                :
+                [
+                    .. group
+                        .Select(timeline.GetViewModelFor)
+                        .OfType<ElementViewModel>()
+                        .Select(viewModel => (viewModel, viewModel.PrepareAnimation())),
+                ];
 
             if (resizeService.ResizeToOriginalDuration(group.Key, [.. group], ripple))
             {

@@ -21,8 +21,13 @@ public sealed class TutorialProjectLocationTests
             Project project = TestShell.Project.CurrentProject.Value!;
             string tutorials = Path.Combine(BeutlHomeIsolation.CurrentHome!, "tmp", "tutorials");
             Assert.That(
-                Directory.EnumerateFiles(tutorials, Path.GetFileName(project.Uri!.LocalPath), SearchOption.AllDirectories),
-                Is.Not.Empty);
+                Directory.EnumerateFiles(
+                    tutorials,
+                    Path.GetFileName(project.Uri!.LocalPath),
+                    SearchOption.AllDirectories
+                ),
+                Is.Not.Empty
+            );
         }
         finally
         {

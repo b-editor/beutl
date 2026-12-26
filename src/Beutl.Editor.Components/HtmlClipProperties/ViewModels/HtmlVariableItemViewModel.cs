@@ -11,7 +11,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 
-public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableCommands, INotifyPropertyChanged, IDisposable
+public sealed class HtmlVariableItemViewModel
+    : IServiceProvider,
+        IHtmlVariableCommands,
+        INotifyPropertyChanged,
+        IDisposable
 {
     private readonly HtmlClipPropertiesViewModel _parent;
     private readonly Action<HtmlVariableItemViewModel> _onNameChanged;
@@ -22,7 +26,8 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
         HtmlClipPropertiesViewModel parent,
         HtmlVariable variable,
         HtmlVariableDeclaration? declaration,
-        Action<HtmlVariableItemViewModel> onNameChanged)
+        Action<HtmlVariableItemViewModel> onNameChanged
+    )
     {
         _parent = parent;
         Variable = variable;
@@ -43,11 +48,10 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
 
     public string Name => Variable.Name.Value;
 
-    public string DisplayHeader => _declaration is { Label: { Length: > 0 } label }
-        ? label
-        : string.IsNullOrWhiteSpace(Variable.Name.Value)
-            ? GraphicsStrings.HtmlClip_UnnamedVariable
-            : Variable.Name.Value;
+    public string DisplayHeader =>
+        _declaration is { Label: { Length: > 0 } label } ? label
+        : string.IsNullOrWhiteSpace(Variable.Name.Value) ? GraphicsStrings.HtmlClip_UnnamedVariable
+        : Variable.Name.Value;
 
     public bool CanRename => !_disposed && _parent.CanRenameVariable(Variable);
 
@@ -57,24 +61,31 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
 
     public void Rename(string? name)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _parent.RenameVariable(Variable, name);
     }
 
     public void Delete()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _parent.DeleteVariable(Variable);
     }
 
     internal void UpdateDeclaration(HtmlVariableDeclaration? declaration)
     {
-        if (_disposed || ReferenceEquals(_declaration, declaration)) return;
+        if (_disposed || ReferenceEquals(_declaration, declaration))
+            return;
 
         // Each read of the file makes new declarations, and the default is read again when a row resets, so the editor, and the
         // focus it may have, stays while what it shows is the same.
-        bool shownAlike = _declaration is { } previous && declaration is not null
-            && previous.Id == declaration.Id && previous.Type == declaration.Type && previous.Label == declaration.Label;
+        bool shownAlike =
+            _declaration is { } previous
+            && declaration is not null
+            && previous.Id == declaration.Id
+            && previous.Type == declaration.Type
+            && previous.Label == declaration.Label;
         _declaration = declaration;
         if (!shownAlike)
         {
@@ -84,16 +95,19 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
 
     internal void AcceptVisitor()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         Editor?.Accept(new ChildVisitor(this));
     }
 
     internal void RefreshForScope()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
 
         bool shouldShow = PropertyEditorScope.Shows(
-            PropertyAdapterFactory.CreateAdapter(Variable.GetValueProperty(), Variable));
+            PropertyAdapterFactory.CreateAdapter(Variable.GetValueProperty(), Variable)
+        );
         if ((Editor is not null) != shouldShow)
         {
             RebuildEditor();
@@ -110,7 +124,8 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
 
     private void OnVariableNameChanged(object? sender, PropertyValueChangedEventArgs<string> e)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
 
         _declaration = _parent.FindMatchingDeclaration(Variable);
         RebuildEditor();
@@ -149,24 +164,24 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
     // apply each selected clip's own declared default rather than the shown clip's value.
     private object? ResolveDeclaredDefault(IProperty property)
     {
-        if (property.GetOwnerObject() is not HtmlVariable variable
-            || variable.FindHierarchicalParent<HtmlClip>() is not { } clip)
+        if (
+            property.GetOwnerObject() is not HtmlVariable variable
+            || variable.FindHierarchicalParent<HtmlClip>() is not { } clip
+        )
         {
             return null;
         }
 
         HtmlVariableDeclaration? decl = _parent.FindDeclarationForClip(clip, variable);
-        return decl is not null && HtmlClip.TryGetDefaultValue(decl, out object? defaultValue)
-            ? defaultValue
-            : null;
+        return decl is not null && HtmlClip.TryGetDefaultValue(decl, out object? defaultValue) ? defaultValue : null;
     }
 
     private string? BuildDescription()
     {
         if (_declaration is { } decl)
         {
-            return !string.IsNullOrWhiteSpace(decl.Label)
-                && !string.Equals(decl.Label, decl.Id, StringComparison.Ordinal)
+            return
+                !string.IsNullOrWhiteSpace(decl.Label) && !string.Equals(decl.Label, decl.Id, StringComparison.Ordinal)
                 ? $"{decl.Id} ({decl.Type})"
                 : decl.Type;
         }
@@ -176,7 +191,8 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         Variable.Name.ValueChanged -= OnVariableNameChanged;
         Editor?.Dispose();

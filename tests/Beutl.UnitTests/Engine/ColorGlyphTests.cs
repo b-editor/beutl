@@ -65,7 +65,9 @@ public class ColorGlyphTests
             Spacing = { Value = 12f },
             SplitByCharacters = { Value = split },
         };
-        using TextBlock.Resource resource = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using TextBlock.Resource resource = block.ToResource(
+            new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+        );
         using var node = new DrawableRenderNode(resource);
         using (var context = new GraphicsContext2D(node, new Size(400, 160)))
             resource.Render(context);
@@ -101,8 +103,12 @@ public class ColorGlyphTests
         {
             Assert.That(renderer.HitTest(first.ActualBounds.Center), Is.True);
             Assert.That(renderer.HitTest(last.ActualBounds.Center), Is.True);
-            Assert.That(renderer.HitTest(new Point(
-                (first.ActualBounds.Right + last.ActualBounds.Left) / 2, first.ActualBounds.Center.Y)), Is.False);
+            Assert.That(
+                renderer.HitTest(
+                    new Point((first.ActualBounds.Right + last.ActualBounds.Left) / 2, first.ActualBounds.Center.Y)
+                ),
+                Is.False
+            );
             Assert.That(renderer.HitTest(new Point(last.ActualBounds.Right + 2, last.ActualBounds.Center.Y)), Is.False);
             Assert.That(lastRenderer.HitTest(first.ActualBounds.Center), Is.False);
             Assert.That(lastRenderer.HitTest(last.ActualBounds.Center), Is.True);
@@ -113,7 +119,12 @@ public class ColorGlyphTests
     [Test]
     public void OutlineGlyphs_KeepTheirGeometryAndHitTesting()
     {
-        using var text = new FormattedText(TestFonts.Manager) { Text = "I", Font = new FontFamily("Roboto"), Size = 64f };
+        using var text = new FormattedText(TestFonts.Manager)
+        {
+            Text = "I",
+            Font = new FontFamily("Roboto"),
+            Size = 64f,
+        };
         using var node = new TextRenderNode(text, Brushes.Resource.White, null);
         using var renderer = new RenderNodeRenderer(node, Request());
         Assert.Multiple(() =>
@@ -212,7 +223,9 @@ public class ColorGlyphTests
         };
         gradient.GradientStops.Add(new GradientStop(Colors.Red, 0));
         gradient.GradientStops.Add(new GradientStop(Colors.Blue, 1));
-        using Brush.Resource fill = gradient.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using Brush.Resource fill = gradient.ToResource(
+            new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+        );
 
         SKColor firstStart = SampleGlyphBrush(first, fill, scale, 0.25f, vertical);
         SKColor lastStart = SampleGlyphBrush(last, fill, scale, 0.25f, vertical);
@@ -227,20 +240,31 @@ public class ColorGlyphTests
         });
     }
 
-    private static SKColor SampleGlyphBrush(FormattedText glyph, Brush.Resource fill, float scale, float offset, bool vertical)
+    private static SKColor SampleGlyphBrush(
+        FormattedText glyph,
+        Brush.Resource fill,
+        float scale,
+        float offset,
+        bool vertical
+    )
     {
         // Color emoji keep their palette, so sample the brush field itself. Monochrome bitmap glyphs
         // use this field as their ink; ImmediateCanvas.DrawText supplies Bounds at the draw density.
         var constructor = new BrushConstructor(
-            glyph.Bounds * scale, fill, BlendMode.SrcOver, RenderIntent.Preview,
-            drawableBrushMaterializer: null);
+            glyph.Bounds * scale,
+            fill,
+            BlendMode.SrcOver,
+            RenderIntent.Preview,
+            drawableBrushMaterializer: null
+        );
         using var paint = new SKPaint();
         constructor.ConfigurePaint(paint);
         Rect ink = glyph.ActualBounds * scale;
         using var surface = SKSurface.Create(new SKImageInfo(1, 1));
         surface.Canvas.Translate(
             0.5f - (ink.X + ink.Width * (vertical ? 0.5f : offset)),
-            0.5f - (ink.Y + ink.Height * (vertical ? offset : 0.5f)));
+            0.5f - (ink.Y + ink.Height * (vertical ? offset : 0.5f))
+        );
         surface.Canvas.DrawRect(ink.ToSKRect(), paint);
         using SKImage image = surface.Snapshot();
         using SKBitmap bitmap = SKBitmap.FromImage(image);
@@ -270,19 +294,21 @@ public class ColorGlyphTests
         return SKBitmap.FromImage(image);
     }
 
-    private static FormattedText CreateText(string value) => new(TestFonts.Manager)
-    {
-        Font = s_font,
-        Text = value,
-        Size = 64f,
-    };
+    private static FormattedText CreateText(string value) =>
+        new(TestFonts.Manager)
+        {
+            Font = s_font,
+            Text = value,
+            Size = 64f,
+        };
 
-    private static RenderNodeRenderRequest Request(float scale = 1f) => new()
-    {
-        Intent = RenderIntent.Preview,
-        OutputScale = scale,
-        CacheOptions = RenderCacheOptions.Disabled,
-    };
+    private static RenderNodeRenderRequest Request(float scale = 1f) =>
+        new()
+        {
+            Intent = RenderIntent.Preview,
+            OutputScale = scale,
+            CacheOptions = RenderCacheOptions.Disabled,
+        };
 
     private static int CountColorPixels(RenderNodeRasterization raster)
     {
@@ -290,7 +316,10 @@ public class ColorGlyphTests
             return 0;
 
         using Bitmap bitmap = raster.Bitmap!.Convert(
-            BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Unpremul,
+            BitmapColorSpace.Srgb
+        );
         int count = 0;
         for (int y = 0; y < bitmap.Height; y++)
         {

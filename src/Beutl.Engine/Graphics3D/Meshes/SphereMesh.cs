@@ -54,7 +54,13 @@ public sealed partial class SphereMesh : Mesh
     /// runs from the top pole down to the bottom one. Each pole has one vertex per segment, so the triangles that
     /// meet there keep their area.
     /// </remarks>
-    public static void GenerateSphere(float radius, int segments, int rings, out Vertex3D[] vertices, out uint[] indices)
+    public static void GenerateSphere(
+        float radius,
+        int segments,
+        int rings,
+        out Vertex3D[] vertices,
+        out uint[] indices
+    )
     {
         segments = Math.Max(segments, 3);
         rings = Math.Max(rings, 2);

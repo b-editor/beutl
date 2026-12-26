@@ -40,14 +40,18 @@ internal class PackageOperationHandler
 
     private readonly EditorService _editorService;
     private readonly INotificationService? _notifications;
-    internal INotificationService Notifications
-        => _notifications ?? _editorService.AppServices.GetRequiredService<INotificationService>();
+    internal INotificationService Notifications =>
+        _notifications ?? _editorService.AppServices.GetRequiredService<INotificationService>();
     private readonly ProjectService _projectService;
 
     // For the window of the services, whose projects close before packages change. The startup belongs to no window, and
     // gives the notifications of the application.
     public PackageOperationHandler(
-        BeutlApiApplication app, EditorService editorService, ProjectService projectService, INotificationService? notifications = null)
+        BeutlApiApplication app,
+        EditorService editorService,
+        ProjectService projectService,
+        INotificationService? notifications = null
+    )
     {
         _notifications = notifications;
         _app = app;
@@ -65,22 +69,36 @@ internal class PackageOperationHandler
 
     // Called before installed extensions load and projects reopen. Activation publishes the new
     // registration only after the extension has loaded, so a failure leaves the old version available.
-    internal async Task<bool> TryApplyStagedExtensionUpdateAsync(PackageIdentity installed, NuGetVersion host, Func<Task> loadPreceding)
+    internal async Task<bool> TryApplyStagedExtensionUpdateAsync(
+        PackageIdentity installed,
+        NuGetVersion host,
+        Func<Task> loadPreceding
+    )
     {
         UpdateConfig policy = _editorService.AppServices.GetRequiredService<GlobalConfiguration>().UpdateConfig;
-        if (!policy.ShouldUpdateExtensions(true)) return false;
+        if (!policy.ShouldUpdateExtensions(true))
+            return false;
         using var lifetime = _app.CreateLifetimeLinkedTokenSource(default);
         CancellationToken token = lifetime.Token;
         try
         {
-            if (PackageInstaller.FindStagedExtensionUpdate(installed, host, policy.ShouldUpdateExtensions(false)) is not { } update)
+            if (
+                PackageInstaller.FindStagedExtensionUpdate(installed, host, policy.ShouldUpdateExtensions(false))
+                is not { } update
+            )
                 return false;
             await loadPreceding();
             using var lease = await _app.Lock.LockAsync(token);
-            if (!_installedPackageRepository.ExistsPackage(installed)
-                || !_queue.AllowsUpdate(installed, update.Package.Version)) return false;
-            if (!await _packageInstaller.ResolveStagedExtensionAsync(update, token)
-                || !policy.ShouldUpdateExtensions(update.WithAppUpdate)) return false;
+            if (
+                !_installedPackageRepository.ExistsPackage(installed)
+                || !_queue.AllowsUpdate(installed, update.Package.Version)
+            )
+                return false;
+            if (
+                !await _packageInstaller.ResolveStagedExtensionAsync(update, token)
+                || !policy.ShouldUpdateExtensions(update.WithAppUpdate)
+            )
+                return false;
             try
             {
                 await ActivateInstalledPackageAsync(update.Package, token);
@@ -104,7 +122,13 @@ internal class PackageOperationHandler
             if (ex is PackageApiMismatchException mismatch)
                 AfterLoadingExtensionsTask.ShowMismatch(Notifications, ExtensionsStrings.PackageNotUpdated, mismatch);
             else
-                Notifications.ShowWarning(string.Format(ExtensionsStrings.PackageNotUpdated, PackageDisplayNames.Default.GetName(installed.Id)), ex.Message);
+                Notifications.ShowWarning(
+                    string.Format(
+                        ExtensionsStrings.PackageNotUpdated,
+                        PackageDisplayNames.Default.GetName(installed.Id)
+                    ),
+                    ex.Message
+                );
             return false;
         }
     }
@@ -112,43 +136,55 @@ internal class PackageOperationHandler
     public async Task DownloadAndLoadPackage(
         Release release,
         PackageIdentity packageId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         using var lifetime = _app.CreateLifetimeLinkedTokenSource(cancellationToken);
         cancellationToken = lifetime.Token;
-        await _packageInstaller.TrackInstallOperationWithShutdownFallbackAsync(async () =>
-        {
-            PackageInstallContext context = await _packageInstaller.PrepareForInstall(
-                release,
-                force: true,
-                cancellationToken).ConfigureAwait(false);
-            await DownloadVerifyAndActivateAsync(context, packageId, cancellationToken).ConfigureAwait(false);
-        }, () => _queue.InstallQueue(packageId)).ConfigureAwait(false);
+        await _packageInstaller
+            .TrackInstallOperationWithShutdownFallbackAsync(
+                async () =>
+                {
+                    PackageInstallContext context = await _packageInstaller
+                        .PrepareForInstall(release, force: true, cancellationToken)
+                        .ConfigureAwait(false);
+                    await DownloadVerifyAndActivateAsync(context, packageId, cancellationToken).ConfigureAwait(false);
+                },
+                () => _queue.InstallQueue(packageId)
+            )
+            .ConfigureAwait(false);
     }
 
-    public async Task DownloadAndLoadPackage(
-        PackageIdentity packageId,
-        CancellationToken cancellationToken)
+    public async Task DownloadAndLoadPackage(PackageIdentity packageId, CancellationToken cancellationToken)
     {
         using var lifetime = _app.CreateLifetimeLinkedTokenSource(cancellationToken);
         cancellationToken = lifetime.Token;
-        await _packageInstaller.TrackInstallOperationWithShutdownFallbackAsync(async () =>
-        {
-            PackageInstallContext context = _packageInstaller.PrepareForInstall(
-                packageId.Id,
-                packageId.Version.ToString(),
-                force: true,
-                cancellationToken);
-            await DownloadVerifyAndActivateAsync(context, packageId, cancellationToken).ConfigureAwait(false);
-        }, () => _queue.InstallQueue(packageId)).ConfigureAwait(false);
+        await _packageInstaller
+            .TrackInstallOperationWithShutdownFallbackAsync(
+                async () =>
+                {
+                    PackageInstallContext context = _packageInstaller.PrepareForInstall(
+                        packageId.Id,
+                        packageId.Version.ToString(),
+                        force: true,
+                        cancellationToken
+                    );
+                    await DownloadVerifyAndActivateAsync(context, packageId, cancellationToken).ConfigureAwait(false);
+                },
+                () => _queue.InstallQueue(packageId)
+            )
+            .ConfigureAwait(false);
     }
 
     private async Task DownloadVerifyAndActivateAsync(
         PackageInstallContext context,
         PackageIdentity packageId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        await _packageInstaller.DownloadPackageFile(context, cancellationToken: cancellationToken).ConfigureAwait(false);
+        await _packageInstaller
+            .DownloadPackageFile(context, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
         await _packageInstaller.VerifyPackageFile(context, cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!context.HashVerified)
             throw new InvalidDataException("The package hash could not be verified.");
@@ -188,19 +224,28 @@ internal class PackageOperationHandler
         Release release,
         PackageIdentity packageId,
         ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return InstallOrQueueCoreAsync(
-            () => DownloadAndLoadPackage(release, packageId, cancellationToken), packageId,
-            PackageDisplayNames.Default.GetName(packageId.Id), logger, cancellationToken);
+            () => DownloadAndLoadPackage(release, packageId, cancellationToken),
+            packageId,
+            PackageDisplayNames.Default.GetName(packageId.Id),
+            logger,
+            cancellationToken
+        );
     }
 
     public Task InstallOrQueueAsync(LocalPackage package, ILogger logger, CancellationToken cancellationToken)
     {
         var packageId = new PackageIdentity(package.Name, new NuGetVersion(package.Version));
         return InstallOrQueueCoreAsync(
-            () => DownloadAndLoadPackage(packageId, cancellationToken), packageId,
-            PackageDisplayNames.Default.GetName(package), logger, cancellationToken);
+            () => DownloadAndLoadPackage(packageId, cancellationToken),
+            packageId,
+            PackageDisplayNames.Default.GetName(package),
+            logger,
+            cancellationToken
+        );
     }
 
     private async Task InstallOrQueueCoreAsync(
@@ -208,7 +253,8 @@ internal class PackageOperationHandler
         PackageIdentity packageId,
         string displayName,
         ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -241,19 +287,21 @@ internal class PackageOperationHandler
         PackageIdentity packageId,
         Func<CancellationToken, Task> downloadAndLoad,
         ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // Activation replaces the old registration, so note now which versions it replaces.
         PackageIdentity[] oldVersions =
-            [.. _installedPackageRepository.GetLocalPackages(packageName).Where(version => !version.Equals(packageId))];
+        [
+            .. _installedPackageRepository.GetLocalPackages(packageName).Where(version => !version.Equals(packageId)),
+        ];
         LocalPackage[] loaded = _packageManager.FindLoadedPackage(packageName);
         string displayName = PackageDisplayNames.Default.GetName(packageName);
         try
         {
             if (!await UnloadPackages(packageName))
             {
-                throw new InvalidOperationException(
-                    $"Package '{packageName}' could not be unloaded safely.");
+                throw new InvalidOperationException($"Package '{packageName}' could not be unloaded safely.");
             }
 
             await downloadAndLoad(cancellationToken);
@@ -292,7 +340,8 @@ internal class PackageOperationHandler
         {
             // An unload that was not safe keeps the package registered until the next launch, and a copy loaded
             // beside it would share what it still holds.
-            if (_packageManager.FindLoadedPackage(old.Name).Contains(old)) continue;
+            if (_packageManager.FindLoadedPackage(old.Name).Contains(old))
+                continue;
 
             try
             {
@@ -307,12 +356,17 @@ internal class PackageOperationHandler
         }
     }
 
-    internal async Task ActivateInstalledPackageAsync(PackageIdentity packageId, CancellationToken cancellationToken,
-        bool loadExtension = true, bool allowReplacement = true)
+    internal async Task ActivateInstalledPackageAsync(
+        PackageIdentity packageId,
+        CancellationToken cancellationToken,
+        bool loadExtension = true,
+        bool allowReplacement = true
+    )
     {
         LocalPackage localPackage = PackageManager.ReadInstalledPackage(packageId)
-                                    ?? throw new InvalidOperationException(
-                                        $"Package '{packageId}' was not found under the install directory after installation.");
+            ?? throw new InvalidOperationException(
+                $"Package '{packageId}' was not found under the install directory after installation."
+            );
 
         bool isExtension = localPackage.Tags.GetPackageKind() == PackageKind.Extension;
         if (isExtension && !loadExtension)
@@ -320,48 +374,83 @@ internal class PackageOperationHandler
             await Task.Run(() => _packageManager.CheckInstalledExtensionCompatibility(localPackage), cancellationToken)
                 .ConfigureAwait(false);
         }
-        var deployment = await Task.Run(() => _packageInstaller.PrepareDataPackage(localPackage, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var deployment = await Task.Run(
+                () => _packageInstaller.PrepareDataPackage(localPackage, cancellationToken),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         try
         {
-            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync<Task>(async () =>
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                bool extensionLoaded = false;
-                try
-                {
-                    // Extension hooks and repository observers run outside the payload gate.
-                    // A failed load leaves the old payload untouched; failed publication or
-                    // persistence unloads this newly loaded extension in the catch below.
-                    if (isExtension && loadExtension
-                        && !_packageManager.FindLoadedPackage(localPackage.Name).Any(package =>
-                            !package.SideLoad && StringComparer.OrdinalIgnoreCase.Equals(package.Version, localPackage.Version)))
+            await Avalonia
+                .Threading.Dispatcher.UIThread.InvokeAsync<Task>(
+                    async () =>
                     {
-                        _packageManager.Load(localPackage);
-                        extensionLoaded = true;
-                    }
-                    Action? notify = null;
-                    deployment.Commit(
-                        () => notify = _installedPackageRepository.UpgradePackagesAndDeferNotifications(packageId, allowReplacement),
-                        allowReplacement ? null : () => _installedPackageRepository.RequireNoReplacement(packageId));
-                    notify!();
-                }
-                catch (Exception failure)
-                {
-                    if (extensionLoaded)
-                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        bool extensionLoaded = false;
                         try
                         {
-                            if (!await _packageManager.Unload(localPackage))
-                                throw new InvalidOperationException("The unregistered extension could not be unloaded.");
+                            // Extension hooks and repository observers run outside the payload gate.
+                            // A failed load leaves the old payload untouched; failed publication or
+                            // persistence unloads this newly loaded extension in the catch below.
+                            if (
+                                isExtension
+                                && loadExtension
+                                && !_packageManager
+                                    .FindLoadedPackage(localPackage.Name)
+                                    .Any(package =>
+                                        !package.SideLoad
+                                        && StringComparer.OrdinalIgnoreCase.Equals(
+                                            package.Version,
+                                            localPackage.Version
+                                        )
+                                    )
+                            )
+                            {
+                                _packageManager.Load(localPackage);
+                                extensionLoaded = true;
+                            }
+                            Action? notify = null;
+                            deployment.Commit(
+                                () =>
+                                    notify = _installedPackageRepository.UpgradePackagesAndDeferNotifications(
+                                        packageId,
+                                        allowReplacement
+                                    ),
+                                allowReplacement
+                                    ? null
+                                    : () => _installedPackageRepository.RequireNoReplacement(packageId)
+                            );
+                            notify!();
                         }
-                        catch (Exception cleanup)
+                        catch (Exception failure)
                         {
-                            throw new AggregateException("Package registration and extension cleanup failed.", failure, cleanup);
+                            if (extensionLoaded)
+                            {
+                                try
+                                {
+                                    if (!await _packageManager.Unload(localPackage))
+                                        throw new InvalidOperationException(
+                                            "The unregistered extension could not be unloaded."
+                                        );
+                                }
+                                catch (Exception cleanup)
+                                {
+                                    throw new AggregateException(
+                                        "Package registration and extension cleanup failed.",
+                                        failure,
+                                        cleanup
+                                    );
+                                }
+                            }
+                            throw;
                         }
-                    }
-                    throw;
-                }
-            }, Avalonia.Threading.DispatcherPriority.Default, cancellationToken).GetTask().Unwrap().ConfigureAwait(false);
+                    },
+                    Avalonia.Threading.DispatcherPriority.Default,
+                    cancellationToken
+                )
+                .GetTask()
+                .Unwrap()
+                .ConfigureAwait(false);
         }
         finally
         {
@@ -388,7 +477,9 @@ internal class PackageOperationHandler
     {
         if (!await UnloadPackages(packageName))
         {
-            throw new Exception("Failed to unload the package. It may still be in use. Uninstallation has been scheduled.");
+            throw new Exception(
+                "Failed to unload the package. It may still be in use. Uninstallation has been scheduled."
+            );
         }
 
         return await UninstallWithFallbackAsync(packageName);
@@ -400,7 +491,8 @@ internal class PackageOperationHandler
         ReactivePropertySlim<string?> statusText,
         string? activityName,
         ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         using Activity? activity = activityName is null ? null : Telemetry.StartActivity(activityName);
         string displayName = PackageDisplayNames.Default.GetName(packageName);
@@ -427,9 +519,7 @@ internal class PackageOperationHandler
                 PackageNotifications.ScheduledUninstallation(Notifications, displayName);
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception e)
         {
             activity?.SetStatus(ActivityStatusCode.Error);
@@ -571,7 +661,7 @@ internal class PackageOperationHandler
             PrimaryButtonText = Strings.OK,
             SecondaryButtonText = ExtensionsStrings.PackageInstaller_SaveAndClose,
             CloseButtonText = Strings.Cancel,
-            DefaultButton = FAContentDialogButton.Secondary
+            DefaultButton = FAContentDialogButton.Secondary,
         };
 
         return await HandleProjectCloseChoice(await ShowDialogAsync(dialog), expectedProject);
@@ -580,17 +670,19 @@ internal class PackageOperationHandler
     // In the window of the services, or in the extensions over it.
     internal Task<FAContentDialogResult> ShowDialogAsync(FAContentDialog dialog) => dialog.ShowForAsync(_editorService);
 
-    internal async Task<bool> HandleProjectCloseChoice(
-        FAContentDialogResult result,
-        Project expectedProject)
+    internal async Task<bool> HandleProjectCloseChoice(FAContentDialogResult result, Project expectedProject)
     {
         ArgumentNullException.ThrowIfNull(expectedProject);
         if (result is not (FAContentDialogResult.Primary or FAContentDialogResult.Secondary))
             return false;
 
         // The other projects close first, so one that cannot close leaves the active project open.
-        if (!await CloseOtherProjectsAsync(
-                expectedProject, savesActiveProject: result == FAContentDialogResult.Secondary))
+        if (
+            !await CloseOtherProjectsAsync(
+                expectedProject,
+                savesActiveProject: result == FAContentDialogResult.Secondary
+            )
+        )
         {
             return false;
         }
@@ -602,9 +694,7 @@ internal class PackageOperationHandler
             try
             {
                 fileWrite = await _editorService.BeginProjectFileWriteAsync(CancellationToken.None);
-                if (!ReferenceEquals(
-                        _projectService.CurrentProject.Value,
-                        expectedProject))
+                if (!ReferenceEquals(_projectService.CurrentProject.Value, expectedProject))
                 {
                     return false;
                 }
@@ -619,7 +709,8 @@ internal class PackageOperationHandler
                 fileWrite = null;
                 return await _projectService.TryCloseProjectAsync(
                     expectedProject,
-                    ProjectService.ProjectCloseIntent.SaveChanges);
+                    ProjectService.ProjectCloseIntent.SaveChanges
+                );
             }
             finally
             {
@@ -630,7 +721,8 @@ internal class PackageOperationHandler
 
         return await _projectService.TryCloseProjectAsync(
             expectedProject,
-            ProjectService.ProjectCloseIntent.DiscardChanges);
+            ProjectService.ProjectCloseIntent.DiscardChanges
+        );
     }
 
     private string GetCloseConfirmation()
@@ -640,11 +732,11 @@ internal class PackageOperationHandler
         return others.Length == 0
             ? ExtensionsStrings.PackageInstaller_CloseProjectConfirmation
             : $"{ExtensionsStrings.PackageInstaller_CloseProjectConfirmation}\n\n"
-              + $"{ExtensionsStrings.PackageInstaller_ProjectsOfOtherWindows}\n{string.Join('\n', others)}";
+                + $"{ExtensionsStrings.PackageInstaller_ProjectsOfOtherWindows}\n{string.Join('\n', others)}";
     }
 
-    private static string GetDisplayName(Project project)
-        => project.Uri is { IsFile: true } uri ? Path.GetFileNameWithoutExtension(uri.LocalPath) : project.Name.Value;
+    private static string GetDisplayName(Project project) =>
+        project.Uri is { IsFile: true } uri ? Path.GetFileNameWithoutExtension(uri.LocalPath) : project.Name.Value;
 
     // Closes every loaded project but the active one. The projects of the other windows are on screen there, so none
     // closes unless all can: they are checked and saved first, and so is the active one when the user wants it saved,
@@ -657,9 +749,9 @@ internal class PackageOperationHandler
         (ProjectService Projects, EditorService Editors, ProjectSession Session)[] others =
         [
             .. from services in ledger.GetServicesOfOthers(own)
-               from session in services.Projects.Sessions.Sessions
-               orderby ReferenceEquals(session, services.Projects.Sessions.ActiveSession.Value)
-               select (services.Projects, services.Editors, session),
+            from session in services.Projects.Sessions.Sessions
+            orderby ReferenceEquals(session, services.Projects.Sessions.ActiveSession.Value)
+            select (services.Projects, services.Editors, session),
         ];
         if (others.Length != 0 || ledger.IsOpeningElsewhere(own))
         {
@@ -689,9 +781,14 @@ internal class PackageOperationHandler
                     return false;
             }
 
-            if (savesActiveProject && activeProject is not null
-                && (!await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray())
-                    || !await TrySaveFilesAsync(activeProject)))
+            if (
+                savesActiveProject
+                && activeProject is not null
+                && (
+                    !await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray())
+                    || !await TrySaveFilesAsync(activeProject)
+                )
+            )
             {
                 return false;
             }
@@ -706,7 +803,11 @@ internal class PackageOperationHandler
             bool busy = false;
             bool closed = await projects.TryCloseUnattendedAsync(
                 session.Project,
-                new ProjectService.UnattendedClose(_ => true) { CanClose = target => !(busy = IsAtWork(editors, target)) });
+                new ProjectService.UnattendedClose(_ => true)
+                {
+                    CanClose = target => !(busy = IsAtWork(editors, target)),
+                }
+            );
             if (closed || projects.Sessions.Find(session.Project) is null)
                 continue;
 
@@ -723,8 +824,9 @@ internal class PackageOperationHandler
     {
         try
         {
-            using IProjectFileWriteLease fileWrite =
-                await _editorService.WorkspaceFor(project).BeginProjectFileWriteAsync(CancellationToken.None);
+            using IProjectFileWriteLease fileWrite = await _editorService
+                .WorkspaceFor(project)
+                .BeginProjectFileWriteAsync(CancellationToken.None);
             // The wait can span a version-control operation, which replaces the files and opens the project from them again.
             if (!ReferenceEquals(_projectService.CurrentProject.Value, project))
                 return false;
@@ -734,7 +836,10 @@ internal class PackageOperationHandler
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            s_logger.LogError(ex, "Failed to save the project before the other projects close for a package operation.");
+            s_logger.LogError(
+                ex,
+                "Failed to save the project before the other projects close for a package operation."
+            );
         }
 
         Notifications.ShowError(GetDisplayName(project), MessageStrings.FileSaveException);
@@ -742,21 +847,23 @@ internal class PackageOperationHandler
     }
 
     // Whether the user or an agent is at work on a project of another window, who is not asked whether it may close.
-    private static bool IsAtWork(ProjectService projects, EditorService editors, ProjectSession session)
-        => projects.CurrentTransition is not null || IsAtWork(editors, session);
+    private static bool IsAtWork(ProjectService projects, EditorService editors, ProjectSession session) =>
+        projects.CurrentTransition is not null || IsAtWork(editors, session);
 
     private static bool IsAtWork(EditorService editors, ProjectSession session)
     {
         EditorWorkspace workspace = editors.WorkspaceFor(session);
         return workspace.Activity.CountExcept(s_endsWithTheProject) != 0
-               || workspace.TabItems.Any(item =>
-                   item.Context.Value?.GetService(typeof(HistoryManager)) is HistoryManager { IsEditing: true });
+            || workspace.TabItems.Any(item =>
+                item.Context.Value?.GetService(typeof(HistoryManager)) is HistoryManager { IsEditing: true }
+            );
     }
 
-    private void ReportBusyProject(ProjectSession? session)
-        => Notifications.ShowWarning(
+    private void ReportBusyProject(ProjectSession? session) =>
+        Notifications.ShowWarning(
             session?.FilePath is { } file ? Path.GetFileNameWithoutExtension(file) : ExtensionsStrings.PackageInstaller,
-            Strings.Output_WorkspaceBusy);
+            Strings.Output_WorkspaceBusy
+        );
 
     // Closes the projects loaded in the background, saving their edits as an idle unload does, so the user is asked only
     // about the active project, activeProject. Nothing closes once activeProject is no longer the active one, and a
@@ -775,7 +882,8 @@ internal class PackageOperationHandler
                 new ProjectService.UnattendedClose(_ => true)
                 {
                     CanClose = target => !ReferenceEquals(_projectService.Sessions.ActiveSession.Value, target),
-                });
+                }
+            );
             if (!closed && _projectService.Sessions.Find(session.Project) is not null)
                 return false;
         }
@@ -787,17 +895,16 @@ internal class PackageOperationHandler
     {
         try
         {
-            IProjectVersionControlSession? versionControlSession
-                = _editorService.ProjectVersionControlSession;
+            IProjectVersionControlSession? versionControlSession = _editorService.ProjectVersionControlSession;
             if (!await _editorService.SaveProjectFilesAsync(project, CancellationToken.None))
             {
                 return false;
             }
 
-            if (!ReferenceEquals(_projectService.CurrentProject.Value, project)
-                || !ReferenceEquals(
-                    _editorService.ProjectVersionControlSession,
-                    versionControlSession))
+            if (
+                !ReferenceEquals(_projectService.CurrentProject.Value, project)
+                || !ReferenceEquals(_editorService.ProjectVersionControlSession, versionControlSession)
+            )
             {
                 return false;
             }
@@ -808,9 +915,7 @@ internal class PackageOperationHandler
             }
 
             return ReferenceEquals(_projectService.CurrentProject.Value, project)
-                   && ReferenceEquals(
-                       _editorService.ProjectVersionControlSession,
-                       versionControlSession);
+                && ReferenceEquals(_editorService.ProjectVersionControlSession, versionControlSession);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

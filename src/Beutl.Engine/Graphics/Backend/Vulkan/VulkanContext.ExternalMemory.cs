@@ -164,13 +164,27 @@ internal sealed unsafe partial class VulkanContext
             Tiling = ImageTiling.Optimal,
             Usage = ImportedImageUsage,
         };
-        var externalProperties = new ExternalImageFormatProperties { SType = StructureType.ExternalImageFormatProperties };
-        var properties = new ImageFormatProperties2 { SType = StructureType.ImageFormatProperties2, PNext = &externalProperties };
+        var externalProperties = new ExternalImageFormatProperties
+        {
+            SType = StructureType.ExternalImageFormatProperties,
+        };
+        var properties = new ImageFormatProperties2
+        {
+            SType = StructureType.ImageFormatProperties2,
+            PNext = &externalProperties,
+        };
         Result result = Vk.GetPhysicalDeviceImageFormatProperties2(PhysicalDevice, &info, &properties);
         s_logger.LogDebug(
-            "Direct3D 11 texture import: {Result}, features {Features}", result, externalProperties.ExternalMemoryProperties.ExternalMemoryFeatures);
-        bool supported = result == Result.Success
-            && (externalProperties.ExternalMemoryProperties.ExternalMemoryFeatures & ExternalMemoryFeatureFlags.ImportableBit) != 0;
+            "Direct3D 11 texture import: {Result}, features {Features}",
+            result,
+            externalProperties.ExternalMemoryProperties.ExternalMemoryFeatures
+        );
+        bool supported =
+            result == Result.Success
+            && (
+                externalProperties.ExternalMemoryProperties.ExternalMemoryFeatures
+                & ExternalMemoryFeatureFlags.ImportableBit
+            ) != 0;
         if (supported)
         {
             if (Vk.TryGetDeviceExtension(Instance, Device, out KhrExternalMemoryWin32 extension))
@@ -219,7 +233,15 @@ internal sealed unsafe partial class VulkanContext
             try
             {
                 image = CreateTextureImage(
-                    TextureFormat.BGRA8Unorm, width, height, arrayLayers: 1, ImportedImageUsage, flags: 0, &external, "imported image");
+                    TextureFormat.BGRA8Unorm,
+                    width,
+                    height,
+                    arrayLayers: 1,
+                    ImportedImageUsage,
+                    flags: 0,
+                    &external,
+                    "imported image"
+                );
             }
             catch (InvalidOperationException ex)
             {
@@ -259,7 +281,11 @@ internal sealed unsafe partial class VulkanContext
             }
 
             // A texture of another API is dedicated to its image.
-            var dedicated = new MemoryDedicatedAllocateInfo { SType = StructureType.MemoryDedicatedAllocateInfo, Image = image };
+            var dedicated = new MemoryDedicatedAllocateInfo
+            {
+                SType = StructureType.MemoryDedicatedAllocateInfo,
+                Image = image,
+            };
             var import = new ImportMemoryWin32HandleInfoKHR
             {
                 SType = StructureType.ImportMemoryWin32HandleInfoKhr,
@@ -320,8 +346,14 @@ internal sealed unsafe partial class VulkanContext
         }
 
         var properties = new MemoryWin32HandlePropertiesKHR { SType = StructureType.MemoryWin32HandlePropertiesKhr };
-        if (win32.GetMemoryWin32HandleProperties(Device, ExternalMemoryHandleTypeFlags.D3D11TextureBit, handle, &properties)
-            != Result.Success)
+        if (
+            win32.GetMemoryWin32HandleProperties(
+                Device,
+                ExternalMemoryHandleTypeFlags.D3D11TextureBit,
+                handle,
+                &properties
+            ) != Result.Success
+        )
         {
             return false;
         }
@@ -342,25 +374,36 @@ internal sealed unsafe partial class VulkanContext
     internal void PrepareImportedImageForSampling(ImportedImage imported)
     {
         _vulkanCommandPool.AcquireExternalImage(
-            imported.Image, ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal, GraphicsQueueFamilyIndex, ImageAspectFlags.ColorBit);
+            imported.Image,
+            ImageLayout.General,
+            ImageLayout.ShaderReadOnlyOptimal,
+            GraphicsQueueFamilyIndex,
+            ImageAspectFlags.ColorBit
+        );
         FlushCommands(waitForCompletion: false);
     }
 
     /// <summary>Builds what Skia is told about <paramref name="imported"/> once it is prepared: a sampled BGRA image in <see cref="ImageLayout.ShaderReadOnlyOptimal"/>.</summary>
-    internal GRVkImageInfo CreateImportedImageInfo(ImportedImage imported) => new()
-    {
-        Image = imported.Image.Handle,
-        Alloc = new GRVkAlloc { Memory = (ulong)imported.Memory.Handle, Offset = 0, Size = imported.Size },
-        ImageTiling = (uint)ImageTiling.Optimal,
-        ImageLayout = (uint)ImageLayout.ShaderReadOnlyOptimal,
-        Format = (uint)Format.B8G8R8A8Unorm,
-        ImageUsageFlags = (uint)ImportedImageUsage,
-        SampleCount = 1,
-        LevelCount = 1,
-        CurrentQueueFamily = GraphicsQueueFamilyIndex,
-        Protected = false,
-        SharingMode = (uint)SharingMode.Exclusive,
-    };
+    internal GRVkImageInfo CreateImportedImageInfo(ImportedImage imported) =>
+        new()
+        {
+            Image = imported.Image.Handle,
+            Alloc = new GRVkAlloc
+            {
+                Memory = (ulong)imported.Memory.Handle,
+                Offset = 0,
+                Size = imported.Size,
+            },
+            ImageTiling = (uint)ImageTiling.Optimal,
+            ImageLayout = (uint)ImageLayout.ShaderReadOnlyOptimal,
+            Format = (uint)Format.B8G8R8A8Unorm,
+            ImageUsageFlags = (uint)ImportedImageUsage,
+            SampleCount = 1,
+            LevelCount = 1,
+            CurrentQueueFamily = GraphicsQueueFamilyIndex,
+            Protected = false,
+            SharingMode = (uint)SharingMode.Exclusive,
+        };
 
     /// <summary>Lets go of an image that <see cref="TryOpenWin32Image"/> made, once the work that used it has finished.</summary>
     internal void ReleaseImportedImage(ImportedImage imported)

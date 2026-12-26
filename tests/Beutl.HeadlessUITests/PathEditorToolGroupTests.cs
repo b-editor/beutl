@@ -30,7 +30,11 @@ public class PathEditorToolGroupTests
     [TestCase(640, 180, true)]
     [TestCase(640, 420, false)]
     [TestCase(640, 420, true)]
-    public async Task Tool_groups_expose_names_and_preserve_mouse_and_keyboard_operations(int width, int height, bool light)
+    public async Task Tool_groups_expose_names_and_preserve_mouse_and_keyboard_operations(
+        int width,
+        int height,
+        bool light
+    )
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("path-tools");
         using var model = new PathEditorTabViewModel(editor);
@@ -40,7 +44,7 @@ public class PathEditorToolGroupTests
             Content = view,
             Width = width,
             Height = height,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -50,7 +54,8 @@ public class PathEditorToolGroupTests
             var viewport = view.FindControl<Panel>("Viewport")!;
             var inspector = view.FindControl<Border>("Inspector")!;
             Assert.That(toolbar.Bounds.Bottom, Is.LessThanOrEqualTo(viewport.Bounds.Top));
-            if (width >= 560) Assert.That(viewport.Bounds.Right, Is.LessThanOrEqualTo(inspector.Bounds.Left));
+            if (width >= 560)
+                Assert.That(viewport.Bounds.Right, Is.LessThanOrEqualTo(inspector.Bounds.Left));
             Button compactSettings = view.FindControl<Button>("CompactSettingsButton")!;
             Assert.That(compactSettings.IsVisible, Is.EqualTo(width < 560));
             if (compactSettings.IsVisible)
@@ -66,10 +71,14 @@ public class PathEditorToolGroupTests
             ToggleButton fill = view.FindControl<ToggleButton>("FillToggleButton")!;
             ShapePath path = view.FindControl<ShapePath>("path")!;
             var properties = view.FindControl<Border>("PointProperties")!;
-            Assert.That(modes.TranslatePoint(new Point(0, modes.Bounds.Height), properties)!.Value.Y,
-                Is.LessThan(separator.TranslatePoint(default, properties)!.Value.Y));
-            Assert.That(separator.TranslatePoint(new Point(0, separator.Bounds.Height), properties)!.Value.Y,
-                Is.LessThan(display.TranslatePoint(default, properties)!.Value.Y));
+            Assert.That(
+                modes.TranslatePoint(new Point(0, modes.Bounds.Height), properties)!.Value.Y,
+                Is.LessThan(separator.TranslatePoint(default, properties)!.Value.Y)
+            );
+            Assert.That(
+                separator.TranslatePoint(new Point(0, separator.Bounds.Height), properties)!.Value.Y,
+                Is.LessThan(display.TranslatePoint(default, properties)!.Value.Y)
+            );
             foreach (Button button in buttons.Cast<Button>().Concat(new Button[] { stroke, fill }))
             {
                 string? tip = ToolTip.GetTip(button) as string;
@@ -118,7 +127,10 @@ public class PathEditorToolGroupTests
                 HeadlessTestHelpers.Render();
                 Directory.CreateDirectory(directory);
                 using var image = window.CaptureRenderedFrame();
-                image?.Save(System.IO.Path.Combine(directory, $"path-tools-{width}-{light}.png"), PngBitmapEncoderOptions.Default);
+                image?.Save(
+                    System.IO.Path.Combine(directory, $"path-tools-{width}-{light}.png"),
+                    PngBitmapEncoderOptions.Default
+                );
             }
 
             void CheckMode(string mode)
@@ -135,7 +147,9 @@ public class PathEditorToolGroupTests
                 button.BringIntoView();
                 HeadlessTestHelpers.Render(3);
                 var topLevel = TopLevel.GetTopLevel(button)!;
-                Point point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), topLevel)!.Value;
+                Point point = button
+                    .TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), topLevel)!
+                    .Value;
                 topLevel.MouseMove(point);
                 topLevel.MouseDown(point, MouseButton.Left);
                 topLevel.MouseUp(point, MouseButton.Left);

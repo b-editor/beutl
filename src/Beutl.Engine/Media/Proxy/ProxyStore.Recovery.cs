@@ -1,8 +1,10 @@
 ﻿using System.Text.Json;
-
 using Microsoft.Extensions.Logging;
-
-using ProxyKey = (Beutl.Media.Proxy.ProxyFingerprint Source, Beutl.Media.Proxy.ProxyPreset Preset, Beutl.Media.Decoding.VideoDeinterlaceOptions Deinterlace);
+using ProxyKey = (
+    Beutl.Media.Proxy.ProxyFingerprint Source,
+    Beutl.Media.Proxy.ProxyPreset Preset,
+    Beutl.Media.Decoding.VideoDeinterlaceOptions Deinterlace
+);
 
 namespace Beutl.Media.Proxy;
 
@@ -31,7 +33,12 @@ public sealed partial class ProxyStore
             // (symlink resolve) over the whole store would otherwise block the preview hot path
             // (TryGet/Touch/Enumerate) behind startup reconciliation. The mutations below re-acquire
             // _lock and re-validate each key against the current entry before acting.
-            ClassifyTrackedEntries(snapshot, cancellationToken, out List<ProxyEntry> missing, out List<ProxyEntry> changed);
+            ClassifyTrackedEntries(
+                snapshot,
+                cancellationToken,
+                out List<ProxyEntry> missing,
+                out List<ProxyEntry> changed
+            );
 
             List<ProxyEntry> removedEntries = [];
             List<ProxyEntry> changedEntries = [];
@@ -40,7 +47,8 @@ public sealed partial class ProxyStore
                 changed,
                 changedKeys,
                 removedEntries,
-                changedEntries);
+                changedEntries
+            );
 
             // Scan and delete orphaned proxy files outside the store lock: this walks the whole store
             // root and stats/deletes files, which would otherwise block UI paths (TryGet/Touch/
@@ -60,7 +68,8 @@ public sealed partial class ProxyStore
             // Reconcile is best-effort; serving known-good entries is safer than failing startup.
             s_logger.LogWarning(
                 ex,
-                "Proxy store reconciliation failed; stale entries and orphan files may remain until the next reconcile.");
+                "Proxy store reconciliation failed; stale entries and orphan files may remain until the next reconcile."
+            );
         }
 
         return Task.CompletedTask;
@@ -68,10 +77,15 @@ public sealed partial class ProxyStore
 
     private void DeleteAgedGeneratedTempFiles(CancellationToken cancellationToken)
     {
-        foreach (string tmp in Directory.EnumerateFiles(StoreRootPath, "*", SearchOption.AllDirectories)
-                     .Where(path => ProxyPathUtilities.IsGeneratedProxyTempPath(StoreRootPath, path)
-                         || ProxyPathUtilities.IsGeneratedProxyBackupPath(StoreRootPath, path))
-                     .Where(IsOldEnoughToCleanGeneratedTemp))
+        foreach (
+            string tmp in Directory
+                .EnumerateFiles(StoreRootPath, "*", SearchOption.AllDirectories)
+                .Where(path =>
+                    ProxyPathUtilities.IsGeneratedProxyTempPath(StoreRootPath, path)
+                    || ProxyPathUtilities.IsGeneratedProxyBackupPath(StoreRootPath, path)
+                )
+                .Where(IsOldEnoughToCleanGeneratedTemp)
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             TryDelete(tmp);
@@ -82,7 +96,8 @@ public sealed partial class ProxyStore
         List<ProxyEntry> snapshot,
         CancellationToken cancellationToken,
         out List<ProxyEntry> missing,
-        out List<ProxyEntry> changed)
+        out List<ProxyEntry> changed
+    )
     {
         missing = [];
         changed = [];
@@ -100,16 +115,17 @@ public sealed partial class ProxyStore
                 continue;
             }
 
-            if (entry.State is ProxyState.Ready or ProxyState.Stale
-                && !ProxyEntryChecks.IsValidReadyFile(entry, path))
+            if (entry.State is ProxyState.Ready or ProxyState.Stale && !ProxyEntryChecks.IsValidReadyFile(entry, path))
             {
                 missing.Add(entry);
                 continue;
             }
 
-            if (entry.State == ProxyState.Ready
+            if (
+                entry.State == ProxyState.Ready
                 && File.Exists(entry.Source.SourcePath)
-                && ProxyFingerprint.FromFile(entry.Source.SourcePath) != entry.Source)
+                && ProxyFingerprint.FromFile(entry.Source.SourcePath) != entry.Source
+            )
             {
                 changed.Add(entry);
             }
@@ -121,7 +137,8 @@ public sealed partial class ProxyStore
         List<ProxyEntry> changed,
         HashSet<ProxyKey> changedKeys,
         List<ProxyEntry> removedEntries,
-        List<ProxyEntry> changedEntries)
+        List<ProxyEntry> changedEntries
+    )
     {
         lock (_lock)
         {
@@ -144,11 +161,7 @@ public sealed partial class ProxyStore
                 var key = GetKey(entry);
                 if (_entries.TryGetValue(key, out ProxyEntry? current) && current == entry)
                 {
-                    _entries[key] = entry with
-                    {
-                        State = ProxyState.Stale,
-                        LastUsedUtc = DateTime.UtcNow,
-                    };
+                    _entries[key] = entry with { State = ProxyState.Stale, LastUsedUtc = DateTime.UtcNow };
                     changedKeys.Add(key);
                     changedEntries.Add(entry);
                 }
@@ -166,7 +179,8 @@ public sealed partial class ProxyStore
     private void RaiseReconcileNotifications(
         List<ProxyEntry> removedEntries,
         List<ProxyEntry> changedEntries,
-        HashSet<ProxyKey> adoptedKeys)
+        HashSet<ProxyKey> adoptedKeys
+    )
     {
         foreach (ProxyEntry entry in removedEntries)
         {
@@ -235,7 +249,10 @@ public sealed partial class ProxyStore
         }
         catch (Exception ex)
         {
-            s_logger.LogWarning(ex, "Rebuilding the proxy index from sidecars failed; starting with an empty in-memory index.");
+            s_logger.LogWarning(
+                ex,
+                "Rebuilding the proxy index from sidecars failed; starting with an empty in-memory index."
+            );
         }
     }
 
@@ -245,7 +262,9 @@ public sealed partial class ProxyStore
     private List<ProxyEntry> CollectSidecarCandidates(CancellationToken cancellationToken)
     {
         List<ProxyEntry> candidates = [];
-        foreach (string metadataPath in Directory.EnumerateFiles(StoreRootPath, "meta.json", SearchOption.AllDirectories))
+        foreach (
+            string metadataPath in Directory.EnumerateFiles(StoreRootPath, "meta.json", SearchOption.AllDirectories)
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             foreach (ProxyEntry entry in ReadMetadataEntries(metadataPath))
@@ -269,8 +288,7 @@ public sealed partial class ProxyStore
         foreach (ProxyEntry entry in candidates)
         {
             var key = GetKey(entry);
-            if (!_entries.TryGetValue(key, out ProxyEntry? existing)
-                || ShouldAdoptSidecar(entry, existing))
+            if (!_entries.TryGetValue(key, out ProxyEntry? existing) || ShouldAdoptSidecar(entry, existing))
             {
                 _entries[key] = entry;
                 adoptedKeys.Add(key);
@@ -334,9 +352,7 @@ public sealed partial class ProxyStore
         {
             metadata = JsonSerializer.Deserialize<ProxySourceMetadata>(json, s_jsonOptions);
         }
-        catch
-        {
-        }
+        catch { }
 
         if (metadata is not { Entries.Count: > 0 } || metadata.Version != ProxySourceMetadata.CurrentVersion)
             yield break;
@@ -363,8 +379,9 @@ public sealed partial class ProxyStore
 
             ProxyEntry[] entries =
             [
-                .. metadata.Entries.Where(entry => GetKey(entry) != GetKey(removed)
-                    || entry.ProxyFileRelative != removed.ProxyFileRelative)
+                .. metadata.Entries.Where(entry =>
+                    GetKey(entry) != GetKey(removed) || entry.ProxyFileRelative != removed.ProxyFileRelative
+                ),
             ];
 
             if (entries.Length == 0)
@@ -376,9 +393,7 @@ public sealed partial class ProxyStore
             metadata = metadata with { Entries = [.. entries] };
             File.WriteAllText(metadataPath, JsonSerializer.Serialize(metadata, s_jsonOptions));
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private static bool ShouldAdoptSidecar(ProxyEntry sidecarEntry, ProxyEntry existingEntry)

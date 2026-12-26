@@ -107,7 +107,8 @@ public class MediaTimeTests
             Assert.That(MediaTime.FromFrames(30, new Rational(30)), Is.EqualTo(MediaTime.FromSamples(48_000, 48_000)));
             Assert.That(
                 MediaTime.FromFrames(1, new Rational(30)).ToSamples(44_100, MidpointRounding.ToZero),
-                Is.EqualTo(1_470));
+                Is.EqualTo(1_470)
+            );
         });
     }
 
@@ -116,7 +117,10 @@ public class MediaTimeTests
     [TestCase(15_360, 1, false)]
     [TestCase(15_360, 1, true)]
     public void A_frame_on_another_rate_is_within_a_flick_and_converts_back_under_every_rounding(
-        long numerator, long denominator, bool asSamples)
+        long numerator,
+        long denominator,
+        bool asSamples
+    )
     {
         var rate = new Rational(numerator, denominator);
         foreach (long frame in SampleIndices(15))
@@ -188,7 +192,8 @@ public class MediaTimeTests
             Assert.Throws<OverflowException>(() => MediaTime.FromSeconds(double.PositiveInfinity));
             Assert.Throws<OverflowException>(() => MediaTime.FromSeconds(-1e12));
 
-            MethodInfo[] conversions = typeof(MediaTime).GetMethods(BindingFlags.Public | BindingFlags.Static)
+            MethodInfo[] conversions = typeof(MediaTime)
+                .GetMethods(BindingFlags.Public | BindingFlags.Static)
                 .Where(method => method.Name is "op_Implicit" or "op_Explicit")
                 .ToArray();
             Assert.That(conversions, Is.Empty, "conversions are methods, so rounding is never silent");
@@ -205,16 +210,20 @@ public class MediaTimeTests
             {
                 Assert.Throws<ArgumentOutOfRangeException>(() => MediaTime.FromFrames(1, rate), $"{rate}");
                 Assert.Throws<ArgumentOutOfRangeException>(
-                    () => MediaTime.Zero.ToFrame(rate, MidpointRounding.ToEven), $"{rate}");
+                    () => MediaTime.Zero.ToFrame(rate, MidpointRounding.ToEven),
+                    $"{rate}"
+                );
             }
 
             Assert.That(MediaTime.FromFrames(30, new Rational(-30, -1)), Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.Throws<ArgumentOutOfRangeException>(() => MediaTime.FromSamples(1, 0));
             Assert.Throws<ArgumentOutOfRangeException>(() => MediaTime.Zero.ToSamples(-1, MidpointRounding.ToEven));
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => MediaTime.Zero.ToFrame(new Rational(30), (MidpointRounding)99));
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => MediaTime.FromFrames(1, new Rational(30)).ToFrame(new Rational(30), (MidpointRounding)99));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                MediaTime.Zero.ToFrame(new Rational(30), (MidpointRounding)99)
+            );
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                MediaTime.FromFrames(1, new Rational(30)).ToFrame(new Rational(30), (MidpointRounding)99)
+            );
         });
     }
 }

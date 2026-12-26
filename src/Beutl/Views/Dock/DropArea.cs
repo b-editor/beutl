@@ -18,24 +18,32 @@ internal sealed class DropArea : Panel
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property != OpacityProperty || Opacity == 0 || TopLevel.GetTopLevel(this) is not { } topLevel) return;
-        if (!double.IsNaN(Depth)) ReachIntoPanes();
+        if (change.Property != OpacityProperty || Opacity == 0 || TopLevel.GetTopLevel(this) is not { } topLevel)
+            return;
+        if (!double.IsNaN(Depth))
+            ReachIntoPanes();
         topLevel.UpdateLayout();
     }
 
     private void ReachIntoPanes()
     {
-        if (TemplatedParent is not Visual target
+        if (
+            TemplatedParent is not Visual target
             || AdornerLayer.GetAdornedElement(target) is not { } dock
             || dock.FindDescendantOfType<PinnedDockHostPanel>() is not { } panes
-            || panes.TranslatePoint(default, dock) is not { } at)
+            || panes.TranslatePoint(default, dock) is not { } at
+        )
         {
             return;
         }
 
-        if (HorizontalAlignment == HorizontalAlignment.Left) Width = at.X + Depth;
-        else if (HorizontalAlignment == HorizontalAlignment.Right) Width = dock.Bounds.Width - at.X - panes.Bounds.Width + Depth;
-        else if (VerticalAlignment == VerticalAlignment.Top) Height = at.Y + Depth;
-        else if (VerticalAlignment == VerticalAlignment.Bottom) Height = dock.Bounds.Height - at.Y - panes.Bounds.Height + Depth;
+        if (HorizontalAlignment == HorizontalAlignment.Left)
+            Width = at.X + Depth;
+        else if (HorizontalAlignment == HorizontalAlignment.Right)
+            Width = dock.Bounds.Width - at.X - panes.Bounds.Width + Depth;
+        else if (VerticalAlignment == VerticalAlignment.Top)
+            Height = at.Y + Depth;
+        else if (VerticalAlignment == VerticalAlignment.Bottom)
+            Height = dock.Bounds.Height - at.Y - panes.Bounds.Height + Depth;
     }
 }

@@ -10,8 +10,7 @@ internal static class AudioLatency
     {
         if (latency < 0)
         {
-            throw new InvalidOperationException(
-                $"{node.GetType().Name} returned negative {description} {latency}.");
+            throw new InvalidOperationException($"{node.GetType().Name} returned negative {description} {latency}.");
         }
     }
 
@@ -39,17 +38,21 @@ internal static class AudioLatency
         AudioNode node,
         AudioProcessContext context,
         int drainSamples,
-        int windowSamples)
+        int windowSamples
+    )
     {
-        AudioProcessContext drainContext = drainSamples == windowSamples
-            ? context
-            : new AudioProcessContext(
-                new TimeRange(
-                    context.TimeRange.Start,
-                    AudioProcessContext.GetDurationForSampleCount(drainSamples, context.SampleRate)),
-                context.SampleRate,
-                context.AnimationSampler,
-                context.OriginalTimeRange);
+        AudioProcessContext drainContext =
+            drainSamples == windowSamples
+                ? context
+                : new AudioProcessContext(
+                    new TimeRange(
+                        context.TimeRange.Start,
+                        AudioProcessContext.GetDurationForSampleCount(drainSamples, context.SampleRate)
+                    ),
+                    context.SampleRate,
+                    context.AnimationSampler,
+                    context.OriginalTimeRange
+                );
 
         using AudioBuffer drained = node.Flush(drainContext);
         var output = new AudioBuffer(drained.SampleRate, drained.ChannelCount, windowSamples);

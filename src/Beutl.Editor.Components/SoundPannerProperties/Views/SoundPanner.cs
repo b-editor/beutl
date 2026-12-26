@@ -22,11 +22,15 @@ public sealed partial class SoundPanner : AudioCanvas
 
     internal Rect PanningBounds => Inset(36, 40);
 
-    internal Point PuckCenter => ViewModel is { } vm
-        ? new Point(PanningBounds.X + (Math.Clamp(vm.Pan.Value, -100, 100) + 100) / 200 * PanningBounds.Width,
-            vm.IsHorizontalOnly.Value ? Bounds.Height / 2
-                : PanningBounds.Y + Math.Clamp(vm.SurroundPan.Value, 0, 100) / 100 * PanningBounds.Height)
-        : PanningBounds.Center;
+    internal Point PuckCenter =>
+        ViewModel is { } vm
+            ? new Point(
+                PanningBounds.X + (Math.Clamp(vm.Pan.Value, -100, 100) + 100) / 200 * PanningBounds.Width,
+                vm.IsHorizontalOnly.Value
+                    ? Bounds.Height / 2
+                    : PanningBounds.Y + Math.Clamp(vm.SurroundPan.Value, 0, 100) / 100 * PanningBounds.Height
+            )
+            : PanningBounds.Center;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -81,7 +85,8 @@ public sealed partial class SoundPanner : AudioCanvas
             return;
         }
         Point offset = e.GetPosition(this) - PuckCenter;
-        if (offset.X * offset.X + offset.Y * offset.Y > 18 * 18) return;
+        if (offset.X * offset.X + offset.Y * offset.Y > 18 * 18)
+            return;
         _dragging = vm;
         _dragTime = vm.CurrentTime.Value;
         _dragLayout = vm.Layout.Value;
@@ -94,10 +99,15 @@ public sealed partial class SoundPanner : AudioCanvas
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_dragging is not { } vm) return;
+        if (_dragging is not { } vm)
+            return;
         // Seeking or changing the layout ends this gesture; it must not start editing another key.
-        if (vm.CurrentTime.Value != _dragTime || vm.Layout.Value != _dragLayout
-            || vm.IsHorizontalOnly.Value != _dragHorizontalOnly || !vm.CanDrag.Value)
+        if (
+            vm.CurrentTime.Value != _dragTime
+            || vm.Layout.Value != _dragLayout
+            || vm.IsHorizontalOnly.Value != _dragHorizontalOnly
+            || !vm.CanDrag.Value
+        )
         {
             FinishDrag();
             e.Pointer.Capture(null);
@@ -105,15 +115,18 @@ public sealed partial class SoundPanner : AudioCanvas
         }
         Point point = e.GetPosition(this);
         Rect area = PanningBounds;
-        _changed |= vm.SetPosition((float)((point.X - area.X) / area.Width * 200 - 100),
-            (float)((point.Y - area.Y) / area.Height * 100));
+        _changed |= vm.SetPosition(
+            (float)((point.X - area.X) / area.Width * 200 - 100),
+            (float)((point.Y - area.Y) / area.Height * 100)
+        );
         e.Handled = true;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (_dragging == null) return;
+        if (_dragging == null)
+            return;
         FinishDrag();
         e.Pointer.Capture(null);
         e.Handled = true;
@@ -129,14 +142,16 @@ public sealed partial class SoundPanner : AudioCanvas
     {
         var vm = _dragging;
         _dragging = null;
-        if (_changed) vm?.Commit();
+        if (_changed)
+            vm?.Commit();
         _changed = false;
     }
 
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        if (ViewModel is not { } vm || Bounds.Width <= 0 || Bounds.Height <= 0) return;
+        if (ViewModel is not { } vm || Bounds.Width <= 0 || Bounds.Height <= 0)
+            return;
         DrawFrame(context);
         Rect area = PanningBounds;
         Pen line = LinePen;
@@ -184,8 +199,14 @@ public sealed partial class SoundPanner : AudioCanvas
     private void DrawSpeaker(DrawingContext context, string label, Point center)
     {
         context.DrawRectangle(HandleBrush, null, new RoundedRect(new Rect(center.X - 14, center.Y - 11, 28, 22), 4));
-        var text = new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            Typeface.Default, 11, Foreground);
+        var text = new FormattedText(
+            label,
+            CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            Typeface.Default,
+            11,
+            Foreground
+        );
         context.DrawText(text, new Point(center.X - text.Width / 2, center.Y - text.Height / 2));
     }
 }

@@ -30,8 +30,12 @@ public class SettingsDialogTests
         await TestReset.ResetShellAsync();
         var configuration = TestShell.Configuration;
         var telemetry = configuration.TelemetryConfig;
-        var previousTelemetry = (telemetry.Beutl_Application.Value, telemetry.Beutl_PackageManagement.Value,
-            telemetry.Beutl_Api_Client.Value, telemetry.Beutl_Logging.Value);
+        var previousTelemetry = (
+            telemetry.Beutl_Application.Value,
+            telemetry.Beutl_PackageManagement.Value,
+            telemetry.Beutl_Api_Client.Value,
+            telemetry.Beutl_Logging.Value
+        );
         string? previousGpu = configuration.GraphicsConfig.SelectedGpuName.Value;
         var viewModel = TestShell.MainViewModel.CreateSettingsDialog();
         var dialog = HeadlessAppWindow.Create(() => new SettingsDialog());
@@ -64,8 +68,11 @@ public class SettingsDialogTests
             });
             if (page is InformationPage)
             {
-                string[] headers = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
-                    .Select(row => row.Header).OfType<string>().ToArray();
+                string[] headers = page.GetVisualDescendants()
+                    .OfType<OptionsDisplayItem>()
+                    .Select(row => row.Header)
+                    .OfType<string>()
+                    .ToArray();
                 Assert.That(headers, Does.Contain(SettingsStrings.AutoDownloadUpdates));
                 Assert.That(headers, Does.Not.Contain(SettingsStrings.Telemetry));
             }
@@ -79,8 +86,11 @@ public class SettingsDialogTests
                 {
                     page.GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
                     HeadlessTestHelpers.Render(3);
-                    HeadlessCapture.SaveIfRequested(dialog, "settings-split", page is PreviewSettingsPage
-                        ? "preview-guides" : "performance-proxies");
+                    HeadlessCapture.SaveIfRequested(
+                        dialog,
+                        "settings-split",
+                        page is PreviewSettingsPage ? "preview-guides" : "performance-proxies"
+                    );
                 }
             }
         }
@@ -88,8 +98,12 @@ public class SettingsDialogTests
         {
             dialog.Close();
             viewModel.Dispose();
-            (telemetry.Beutl_Application.Value, telemetry.Beutl_PackageManagement.Value,
-                telemetry.Beutl_Api_Client.Value, telemetry.Beutl_Logging.Value) = previousTelemetry;
+            (
+                telemetry.Beutl_Application.Value,
+                telemetry.Beutl_PackageManagement.Value,
+                telemetry.Beutl_Api_Client.Value,
+                telemetry.Beutl_Logging.Value
+            ) = previousTelemetry;
             configuration.GraphicsConfig.SelectedGpuName.Value = previousGpu;
         }
     }
@@ -117,7 +131,10 @@ public class SettingsDialogTests
     [TestCase(true, false, TestName = "Account_requested_before_ShowDialog_is_rendered_on_first_open")]
     [TestCase(true, true, TestName = "Latest_request_before_ShowDialog_wins_without_an_extra_back_entry")]
     [TestCase(false, false, TestName = "Opening_without_a_request_renders_the_default_account_page")]
-    public async Task Initial_page_follows_the_requests_made_before_ShowDialog(bool requestAccount, bool requestInformation)
+    public async Task Initial_page_follows_the_requests_made_before_ShowDialog(
+        bool requestAccount,
+        bool requestInformation
+    )
     {
         await TestReset.ResetShellAsync();
         using SettingsDialogViewModel viewModel = TestShell.MainViewModel.CreateSettingsDialog();

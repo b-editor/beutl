@@ -28,7 +28,12 @@ public sealed class ShaderGraphEffectEditorTests
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
         var models = new List<PropertyEditorViewModel>();
         var panel = new StackPanel();
-        var window = new Window { Width = 320, Height = 510, Content = panel };
+        var window = new Window
+        {
+            Width = 320,
+            Height = 510,
+            Content = panel,
+        };
         try
         {
             if (lightRays)
@@ -59,7 +64,10 @@ public sealed class ShaderGraphEffectEditorTests
             }
             window.Show();
             HeadlessTestHelpers.Render(3);
-            Assert.That(panel.Children, Has.All.Matches<Control>(control => control is { Bounds.Width: > 0, Bounds.Height: > 0 }));
+            Assert.That(
+                panel.Children,
+                Has.All.Matches<Control>(control => control is { Bounds.Width: > 0, Bounds.Height: > 0 })
+            );
             if (lightRays)
             {
                 Assert.That(GraphicsStrings.LightRays, Is.EqualTo(language == "ja" ? "光線" : "Light Rays"));
@@ -67,7 +75,10 @@ public sealed class ShaderGraphEffectEditorTests
             }
             else
             {
-                Assert.That(GraphicsStrings.WaveRefraction, Is.EqualTo(language == "ja" ? "波紋屈折" : "Wave Refraction"));
+                Assert.That(
+                    GraphicsStrings.WaveRefraction,
+                    Is.EqualTo(language == "ja" ? "波紋屈折" : "Wave Refraction")
+                );
                 Assert.That(models[1].Header, Is.EqualTo(language == "ja" ? "しきい値" : "Threshold"));
             }
             PropertyEditorViewModel softness = models[lightRays ? 5 : 2];
@@ -78,19 +89,25 @@ public sealed class ShaderGraphEffectEditorTests
                 Directory.CreateDirectory(directory);
                 using var image = window.CaptureRenderedFrame();
                 Assert.That(image, Is.Not.Null);
-                image!.Save(Path.Combine(directory, $"effects{(lightRays ? "-rays" : "")}-{language}.png"), PngBitmapEncoderOptions.Default);
+                image!.Save(
+                    Path.Combine(directory, $"effects{(lightRays ? "-rays" : "")}-{language}.png"),
+                    PngBitmapEncoderOptions.Default
+                );
             }
         }
         finally
         {
             window.Close();
-            foreach (PropertyEditorViewModel model in models) model.Dispose();
+            foreach (PropertyEditorViewModel model in models)
+                model.Dispose();
             CultureInfo.CurrentUICulture = previous;
         }
 
         void Add(EngineObject effect, IProperty property)
         {
-            var (model, control) = PropertyEditorTestHost.CreateControl(PropertyAdapterFactory.CreateAdapter(property, effect));
+            var (model, control) = PropertyEditorTestHost.CreateControl(
+                PropertyAdapterFactory.CreateAdapter(property, effect)
+            );
             models.Add(model);
             panel.Children.Add(control);
         }

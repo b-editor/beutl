@@ -19,146 +19,330 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
     internal const string ToggleGroupCommandId = "timeline.toggleGroup";
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-    [
-        Command("timeline.paste", Strings.Paste, Strings.Paste_Description,
-            [new("Ctrl+V"), new("Cmd+V", OSPlatform.OSX)], timeline => timeline.Paste.ExecuteAsync(), opensToolTab: true),
-        // From their gestures, Rename and Split also run on the focused clip.
-        new ContextCommandDefinition<ElementViewModel>("timeline.rename", Strings.Rename, Strings.Rename_Description,
-            [new("F2"), new("Enter", OSPlatform.OSX)])
-        {
-            Scope = ContextCommandScope.Extension,
-            CanExecute = execution => TryGetSelectedElement(execution.EditorContext, out Scene? scene, out Element? element)
-                && !scene.IsElementLocked(element),
-            ExecuteAsync = execution => OnSelectedElement(execution, (editorContext, scene, element) =>
-                execution.Interaction is { } interaction
-                    ? RenameAsync(editorContext, scene, element, interaction)
-                    : Task.CompletedTask),
-            ExecuteOnAsync = (element, _) =>
+        [
+            Command(
+                "timeline.paste",
+                Strings.Paste,
+                Strings.Paste_Description,
+                [new("Ctrl+V"), new("Cmd+V", OSPlatform.OSX)],
+                timeline => timeline.Paste.ExecuteAsync(),
+                opensToolTab: true
+            ),
+            // From their gestures, Rename and Split also run on the focused clip.
+            new ContextCommandDefinition<ElementViewModel>(
+                "timeline.rename",
+                Strings.Rename,
+                Strings.Rename_Description,
+                [new("F2"), new("Enter", OSPlatform.OSX)]
+            )
             {
-                if (element.IsEditable.Value)
-                    element.RenameRequested();
-                return Task.CompletedTask;
-            }
-        },
-        // Delete took over Exclude's key. Ctrl+Delete stays first, where keymap.json keeps a changed Delete gesture.
-        Command("timeline.delete", Strings.Delete, Strings.Delete_Description,
-            [new("Ctrl+Delete"), new("Delete"), new("Cmd+Back", OSPlatform.OSX), new("Back", OSPlatform.OSX)],
-            timeline => timeline.SelectedElements.FirstOrDefault()?.Delete.Execute(), HasSelection),
-        Command("timeline.copy", Strings.Copy, Strings.Copy_Description,
-            [new("Ctrl+C"), new("Cmd+C", OSPlatform.OSX)],
-            timeline => timeline.SelectedElements.FirstOrDefault()?.Copy.ExecuteAsync() ?? Task.CompletedTask,
-            HasSelection),
-        Command("timeline.cut", Strings.Cut, Strings.Cut_Description,
-            [new("Ctrl+X"), new("Cmd+X", OSPlatform.OSX)],
-            timeline => timeline.SelectedElements.FirstOrDefault()?.Cut.ExecuteAsync() ?? Task.CompletedTask,
-            HasSelection),
-        new ContextCommandDefinition<ElementViewModel>("timeline.split", Strings.SplitByCurrentFrame, "",
-            [new("Ctrl+K"), new("Cmd+K", OSPlatform.OSX)])
-        {
-            Scope = ContextCommandScope.Extension,
-            CanExecute = execution => TryGetSelectedElement(execution.EditorContext, out Scene? scene, out Element? element)
-                && CanSplit(execution.EditorContext!, scene, element),
-            ExecuteAsync = execution => OnSelectedElement(execution, SplitAsync),
-            ExecuteOnAsync = (element, _) =>
+                Scope = ContextCommandScope.Extension,
+                CanExecute = execution =>
+                    TryGetSelectedElement(execution.EditorContext, out Scene? scene, out Element? element)
+                    && !scene.IsElementLocked(element),
+                ExecuteAsync = execution =>
+                    OnSelectedElement(execution, (editorContext, scene, element) =>
+                        execution.Interaction is { } interaction
+                            ? RenameAsync(editorContext, scene, element, interaction)
+                            : Task.CompletedTask
+                    ),
+                ExecuteOnAsync = (element, _) =>
+                {
+                    if (element.IsEditable.Value)
+                        element.RenameRequested();
+                    return Task.CompletedTask;
+                },
+            },
+            // Delete took over Exclude's key. Ctrl+Delete stays first, where keymap.json keeps a changed Delete gesture.
+            Command(
+                "timeline.delete",
+                Strings.Delete,
+                Strings.Delete_Description,
+                [new("Ctrl+Delete"), new("Delete"), new("Cmd+Back", OSPlatform.OSX), new("Back", OSPlatform.OSX)],
+                timeline => timeline.SelectedElements.FirstOrDefault()?.Delete.Execute(),
+                HasSelection
+            ),
+            Command(
+                "timeline.copy",
+                Strings.Copy,
+                Strings.Copy_Description,
+                [new("Ctrl+C"), new("Cmd+C", OSPlatform.OSX)],
+                timeline => timeline.SelectedElements.FirstOrDefault()?.Copy.ExecuteAsync() ?? Task.CompletedTask,
+                HasSelection
+            ),
+            Command(
+                "timeline.cut",
+                Strings.Cut,
+                Strings.Cut_Description,
+                [new("Ctrl+X"), new("Cmd+X", OSPlatform.OSX)],
+                timeline => timeline.SelectedElements.FirstOrDefault()?.Cut.ExecuteAsync() ?? Task.CompletedTask,
+                HasSelection
+            ),
+            new ContextCommandDefinition<ElementViewModel>(
+                "timeline.split",
+                Strings.SplitByCurrentFrame,
+                "",
+                [new("Ctrl+K"), new("Cmd+K", OSPlatform.OSX)]
+            )
             {
-                element.SplitByCurrentFrame.Execute();
-                return Task.CompletedTask;
-            }
-        },
-        new ContextCommandDefinition("timeline.saveAsTemplate", Strings.SaveAsTemplate, "", [])
-        {
-            Scope = ContextCommandScope.Extension,
-            // Saving a template only reads the element, so a lock does not stop it.
-            CanExecute = execution => TryGetSelectedElement(execution.EditorContext, out _, out _),
-            ExecuteAsync = execution => OnSelectedElement(execution, (editorContext, scene, element) =>
-                execution.Interaction is { } interaction
-                    ? SaveAsTemplateAsync(editorContext, scene, element, interaction)
-                    : Task.CompletedTask)
-        },
-        Command("timeline.duplicate", Strings.Duplicate, Strings.Duplicate_Description,
-            [new("Ctrl+D"), new("Cmd+D", OSPlatform.OSX)], timeline => timeline.Duplicate.Execute(), HasSelection),
-        Command("timeline.selectAll", Strings.SelectAll, "",
-            [new("Ctrl+A"), new("Cmd+A", OSPlatform.OSX)], timeline => timeline.SelectAll(), opensToolTab: true),
-        Command("timeline.deselectAll", Strings.DeselectAll, "",
-            [new("Ctrl+Shift+A"), new("Cmd+Shift+A", OSPlatform.OSX)], timeline => timeline.ClearSelected(),
-            timeline => timeline.FrameSelection.Value is not null || HasSelection(timeline)),
-        // Both Cmd+= and Cmd++ zoom in. Each reports OemPlus for its character, with Shift for + on a US or JIS layout.
-        Command("timeline.zoomIn", Strings.TimelineZoomIn, "",
-            [new("Ctrl+OemPlus"), new("Ctrl+Shift+OemPlus"), new("Cmd+OemPlus", OSPlatform.OSX), new("Cmd+Shift+OemPlus", OSPlatform.OSX)],
-            timeline => timeline.ZoomAroundPlayhead(TimelineTabViewModel.ZoomStep), opensToolTab: true),
-        Command("timeline.zoomOut", Strings.TimelineZoomOut, "",
-            [new("Ctrl+OemMinus"), new("Cmd+OemMinus", OSPlatform.OSX)],
-            timeline => timeline.ZoomAroundPlayhead(1 / TimelineTabViewModel.ZoomStep), opensToolTab: true),
-        Command("timeline.resetZoom", Strings.ResetZoom, "",
-            [new("Ctrl+D0"), new("Cmd+D0", OSPlatform.OSX)], timeline => timeline.ResetZoom(), opensToolTab: true),
-        // The graph editor's names and keys, which it takes in its own tab.
-        Shortcut("timeline.fitAll", Strings.GraphFitAll, [new("F")], timeline => timeline.FitAll.Execute(), opensToolTab: true),
-        Shortcut("timeline.fitSelection", Strings.GraphFitSelection, [new("Shift+F")],
-            timeline => timeline.FitSelection.Execute(), HasSelection),
-        Shortcut("timeline.setStartTime", Strings.SetStartTime, [new("OemOpenBrackets")],
-            timeline => timeline.SetStartTimeToCurrentTime.Execute(), opensToolTab: true),
-        Shortcut("timeline.setEndTime", Strings.SetEndTime, [new("OemCloseBrackets")],
-            timeline => timeline.SetEndTimeToCurrentTime.Execute(), opensToolTab: true),
-        // Nudge uses , and . so that it does not collide with the existing shortcuts on the arrow keys.
-        Nudge("timeline.nudgeLeftFrame", Strings.NudgeLeftFrame, [new("OemComma")],
-            -1, TimelineTabViewModel.NudgeUnit.Frame),
-        Nudge("timeline.nudgeRightFrame", Strings.NudgeRightFrame, [new("OemPeriod")],
-            +1, TimelineTabViewModel.NudgeUnit.Frame),
-        Nudge("timeline.nudgeLeftLarge", Strings.NudgeLeftLarge, [new("Shift+OemComma")],
-            -1, TimelineTabViewModel.NudgeUnit.Large),
-        Nudge("timeline.nudgeRightLarge", Strings.NudgeRightLarge, [new("Shift+OemPeriod")],
-            +1, TimelineTabViewModel.NudgeUnit.Large),
-        Nudge("timeline.nudgeLeftSecond", Strings.NudgeLeftSecond, [new("Alt+OemComma")],
-            -1, TimelineTabViewModel.NudgeUnit.Second),
-        Nudge("timeline.nudgeRightSecond", Strings.NudgeRightSecond, [new("Alt+OemPeriod")],
-            +1, TimelineTabViewModel.NudgeUnit.Second),
-        Command("timeline.group", Strings.GroupSelectedElements, "",
-            [new("Ctrl+G"), new("Cmd+G", OSPlatform.OSX)],
-            timeline => timeline.GroupSelection(), timeline => timeline.CanGroupSelection()),
-        Command("timeline.ungroup", Strings.UngroupSelectedElements, "",
-            [new("Ctrl+Shift+G"), new("Cmd+Shift+G", OSPlatform.OSX)],
-            timeline => timeline.UngroupSelection(), timeline => timeline.CanUngroupSelection()),
-        // Links elements, or takes them apart. It had the name and the keys of a group before there were groups to make.
-        Command(ToggleGroupCommandId, Strings.LinkSelectedElements, "",
-            [new("Ctrl+L"), new("Cmd+L", OSPlatform.OSX)],
-            timeline => GetGroupToggleAction(timeline)?.Command.Execute(),
-            timeline => GetGroupToggleAction(timeline) is not null),
-        ToolMode("timeline.toggleRazorMode", Strings.RazorTool, Strings.RazorTool_Description,
-            [new("C")], timeline => timeline.IsRazorMode),
-        ExitToolMode("timeline.exitRazorMode", Strings.ExitRazorTool, Strings.ExitRazorTool_Description,
-            timeline => timeline.IsRazorMode),
-        Shortcut("timeline.toggleRippleMode", Strings.RippleEdit, Strings.RippleEdit_Description, [new("B")],
-            timeline => timeline.IsRippleEnabled.Value = !timeline.IsRippleEnabled.Value, null, opensToolTab: true),
-        ToolMode("timeline.toggleSlipMode", Strings.SlipTool, Strings.SlipTool_Description,
-            [new("S")], timeline => timeline.IsSlipMode),
-        ExitToolMode("timeline.exitSlipMode", Strings.ExitSlipTool, Strings.ExitSlipTool_Description,
-            timeline => timeline.IsSlipMode),
-        ToolMode("timeline.toggleRollMode", Strings.RollTool, Strings.RollTool_Description,
-            [new("R")], timeline => timeline.IsRollMode),
-        ExitToolMode("timeline.exitRollMode", Strings.ExitRollTool, Strings.ExitRollTool_Description,
-            timeline => timeline.IsRollMode),
-        ToolMode("timeline.toggleSlideMode", Strings.SlideTool, Strings.SlideTool_Description,
-            [new("D")], timeline => timeline.IsSlideMode),
-        ExitToolMode("timeline.exitSlideMode", Strings.ExitSlideTool, Strings.ExitSlideTool_Description,
-            timeline => timeline.IsSlideMode),
-        Shortcut("timeline.closeGap", Strings.CloseGap, [new("OemSemicolon")],
-            timeline => timeline.CloseGap.Execute(), HasSelection),
-        Shortcut("timeline.closeAllGaps", Strings.CloseAllGaps, [new("Shift+Alt+OemSemicolon")],
-            timeline => timeline.CloseAllGaps.Execute(), opensToolTab: true),
-        Shortcut("timeline.goToNextGap", Strings.GoToNextGap, [new("Shift+OemSemicolon")],
-            timeline => timeline.GoToNextGap.Execute(), opensToolTab: true),
-        Shortcut("timeline.goToPreviousGap", Strings.GoToPreviousGap, [new("Alt+OemSemicolon")],
-            timeline => timeline.GoToPreviousGap.Execute(), opensToolTab: true),
-    ];
+                Scope = ContextCommandScope.Extension,
+                CanExecute = execution =>
+                    TryGetSelectedElement(execution.EditorContext, out Scene? scene, out Element? element)
+                    && CanSplit(execution.EditorContext!, scene, element),
+                ExecuteAsync = execution => OnSelectedElement(execution, SplitAsync),
+                ExecuteOnAsync = (element, _) =>
+                {
+                    element.SplitByCurrentFrame.Execute();
+                    return Task.CompletedTask;
+                },
+            },
+            new ContextCommandDefinition("timeline.saveAsTemplate", Strings.SaveAsTemplate, "", [])
+            {
+                Scope = ContextCommandScope.Extension,
+                // Saving a template only reads the element, so a lock does not stop it.
+                CanExecute = execution => TryGetSelectedElement(execution.EditorContext, out _, out _),
+                ExecuteAsync = execution =>
+                    OnSelectedElement(execution, (editorContext, scene, element) =>
+                        execution.Interaction is { } interaction
+                            ? SaveAsTemplateAsync(editorContext, scene, element, interaction)
+                            : Task.CompletedTask
+                    ),
+            },
+            Command(
+                "timeline.duplicate",
+                Strings.Duplicate,
+                Strings.Duplicate_Description,
+                [new("Ctrl+D"), new("Cmd+D", OSPlatform.OSX)],
+                timeline => timeline.Duplicate.Execute(),
+                HasSelection
+            ),
+            Command(
+                "timeline.selectAll",
+                Strings.SelectAll,
+                "",
+                [new("Ctrl+A"), new("Cmd+A", OSPlatform.OSX)],
+                timeline => timeline.SelectAll(),
+                opensToolTab: true
+            ),
+            Command(
+                "timeline.deselectAll",
+                Strings.DeselectAll,
+                "",
+                [new("Ctrl+Shift+A"), new("Cmd+Shift+A", OSPlatform.OSX)],
+                timeline => timeline.ClearSelected(),
+                timeline => timeline.FrameSelection.Value is not null || HasSelection(timeline)
+            ),
+            // Both Cmd+= and Cmd++ zoom in. Each reports OemPlus for its character, with Shift for + on a US or JIS layout.
+            Command(
+                "timeline.zoomIn",
+                Strings.TimelineZoomIn,
+                "",
+                [
+                    new("Ctrl+OemPlus"),
+                    new("Ctrl+Shift+OemPlus"),
+                    new("Cmd+OemPlus", OSPlatform.OSX),
+                    new("Cmd+Shift+OemPlus", OSPlatform.OSX),
+                ],
+                timeline => timeline.ZoomAroundPlayhead(TimelineTabViewModel.ZoomStep),
+                opensToolTab: true
+            ),
+            Command(
+                "timeline.zoomOut",
+                Strings.TimelineZoomOut,
+                "",
+                [new("Ctrl+OemMinus"), new("Cmd+OemMinus", OSPlatform.OSX)],
+                timeline => timeline.ZoomAroundPlayhead(1 / TimelineTabViewModel.ZoomStep),
+                opensToolTab: true
+            ),
+            Command(
+                "timeline.resetZoom",
+                Strings.ResetZoom,
+                "",
+                [new("Ctrl+D0"), new("Cmd+D0", OSPlatform.OSX)],
+                timeline => timeline.ResetZoom(),
+                opensToolTab: true
+            ),
+            // The graph editor's names and keys, which it takes in its own tab.
+            Shortcut(
+                "timeline.fitAll",
+                Strings.GraphFitAll,
+                [new("F")],
+                timeline => timeline.FitAll.Execute(),
+                opensToolTab: true
+            ),
+            Shortcut(
+                "timeline.fitSelection",
+                Strings.GraphFitSelection,
+                [new("Shift+F")],
+                timeline => timeline.FitSelection.Execute(),
+                HasSelection
+            ),
+            Shortcut(
+                "timeline.setStartTime",
+                Strings.SetStartTime,
+                [new("OemOpenBrackets")],
+                timeline => timeline.SetStartTimeToCurrentTime.Execute(),
+                opensToolTab: true
+            ),
+            Shortcut(
+                "timeline.setEndTime",
+                Strings.SetEndTime,
+                [new("OemCloseBrackets")],
+                timeline => timeline.SetEndTimeToCurrentTime.Execute(),
+                opensToolTab: true
+            ),
+            // Nudge uses , and . so that it does not collide with the existing shortcuts on the arrow keys.
+            Nudge(
+                "timeline.nudgeLeftFrame",
+                Strings.NudgeLeftFrame,
+                [new("OemComma")],
+                -1,
+                TimelineTabViewModel.NudgeUnit.Frame
+            ),
+            Nudge(
+                "timeline.nudgeRightFrame",
+                Strings.NudgeRightFrame,
+                [new("OemPeriod")],
+                +1,
+                TimelineTabViewModel.NudgeUnit.Frame
+            ),
+            Nudge(
+                "timeline.nudgeLeftLarge",
+                Strings.NudgeLeftLarge,
+                [new("Shift+OemComma")],
+                -1,
+                TimelineTabViewModel.NudgeUnit.Large
+            ),
+            Nudge(
+                "timeline.nudgeRightLarge",
+                Strings.NudgeRightLarge,
+                [new("Shift+OemPeriod")],
+                +1,
+                TimelineTabViewModel.NudgeUnit.Large
+            ),
+            Nudge(
+                "timeline.nudgeLeftSecond",
+                Strings.NudgeLeftSecond,
+                [new("Alt+OemComma")],
+                -1,
+                TimelineTabViewModel.NudgeUnit.Second
+            ),
+            Nudge(
+                "timeline.nudgeRightSecond",
+                Strings.NudgeRightSecond,
+                [new("Alt+OemPeriod")],
+                +1,
+                TimelineTabViewModel.NudgeUnit.Second
+            ),
+            Command(
+                "timeline.group",
+                Strings.GroupSelectedElements,
+                "",
+                [new("Ctrl+G"), new("Cmd+G", OSPlatform.OSX)],
+                timeline => timeline.GroupSelection(),
+                timeline => timeline.CanGroupSelection()
+            ),
+            Command(
+                "timeline.ungroup",
+                Strings.UngroupSelectedElements,
+                "",
+                [new("Ctrl+Shift+G"), new("Cmd+Shift+G", OSPlatform.OSX)],
+                timeline => timeline.UngroupSelection(),
+                timeline => timeline.CanUngroupSelection()
+            ),
+            // Links elements, or takes them apart. It had the name and the keys of a group before there were groups to make.
+            Command(
+                ToggleGroupCommandId,
+                Strings.LinkSelectedElements,
+                "",
+                [new("Ctrl+L"), new("Cmd+L", OSPlatform.OSX)],
+                timeline => GetGroupToggleAction(timeline)?.Command.Execute(),
+                timeline => GetGroupToggleAction(timeline) is not null
+            ),
+            ToolMode(
+                "timeline.toggleRazorMode",
+                Strings.RazorTool,
+                Strings.RazorTool_Description,
+                [new("C")],
+                timeline => timeline.IsRazorMode
+            ),
+            ExitToolMode("timeline.exitRazorMode", Strings.ExitRazorTool, Strings.ExitRazorTool_Description, timeline =>
+                timeline.IsRazorMode
+            ),
+            Shortcut(
+                "timeline.toggleRippleMode",
+                Strings.RippleEdit,
+                Strings.RippleEdit_Description,
+                [new("B")],
+                timeline => timeline.IsRippleEnabled.Value = !timeline.IsRippleEnabled.Value,
+                null,
+                opensToolTab: true
+            ),
+            ToolMode("timeline.toggleSlipMode", Strings.SlipTool, Strings.SlipTool_Description, [new("S")], timeline =>
+                timeline.IsSlipMode
+            ),
+            ExitToolMode("timeline.exitSlipMode", Strings.ExitSlipTool, Strings.ExitSlipTool_Description, timeline =>
+                timeline.IsSlipMode
+            ),
+            ToolMode("timeline.toggleRollMode", Strings.RollTool, Strings.RollTool_Description, [new("R")], timeline =>
+                timeline.IsRollMode
+            ),
+            ExitToolMode("timeline.exitRollMode", Strings.ExitRollTool, Strings.ExitRollTool_Description, timeline =>
+                timeline.IsRollMode
+            ),
+            ToolMode(
+                "timeline.toggleSlideMode",
+                Strings.SlideTool,
+                Strings.SlideTool_Description,
+                [new("D")],
+                timeline => timeline.IsSlideMode
+            ),
+            ExitToolMode("timeline.exitSlideMode", Strings.ExitSlideTool, Strings.ExitSlideTool_Description, timeline =>
+                timeline.IsSlideMode
+            ),
+            Shortcut(
+                "timeline.closeGap",
+                Strings.CloseGap,
+                [new("OemSemicolon")],
+                timeline => timeline.CloseGap.Execute(),
+                HasSelection
+            ),
+            Shortcut(
+                "timeline.closeAllGaps",
+                Strings.CloseAllGaps,
+                [new("Shift+Alt+OemSemicolon")],
+                timeline => timeline.CloseAllGaps.Execute(),
+                opensToolTab: true
+            ),
+            Shortcut(
+                "timeline.goToNextGap",
+                Strings.GoToNextGap,
+                [new("Shift+OemSemicolon")],
+                timeline => timeline.GoToNextGap.Execute(),
+                opensToolTab: true
+            ),
+            Shortcut(
+                "timeline.goToPreviousGap",
+                Strings.GoToPreviousGap,
+                [new("Alt+OemSemicolon")],
+                timeline => timeline.GoToPreviousGap.Execute(),
+                opensToolTab: true
+            ),
+        ];
 
     private static bool HasSelection(TimelineTabViewModel timeline) => timeline.SelectedElements.Count > 0;
 
     // A timeline command first commits a pending nudge, so the two do not end up in one undo step.
     private static ContextCommandDefinition<TimelineTabViewModel> Command(
-        string id, string displayName, string description, ContextCommandKeyGesture[] keyGestures,
-        Func<TimelineTabViewModel, Task> execute, Func<TimelineTabViewModel, bool>? canExecute = null,
-        bool opensToolTab = false)
-        => new(id, displayName, description, keyGestures)
+        string id,
+        string displayName,
+        string description,
+        ContextCommandKeyGesture[] keyGestures,
+        Func<TimelineTabViewModel, Task> execute,
+        Func<TimelineTabViewModel, bool>? canExecute = null,
+        bool opensToolTab = false
+    ) =>
+        new(id, displayName, description, keyGestures)
         {
             CanOpenToolTab = opensToolTab,
             CanExecuteOn = canExecute is null ? null : (timeline, _) => canExecute(timeline),
@@ -166,28 +350,54 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
             {
                 timeline.FlushPendingNudgeCommit();
                 return execute(timeline);
-            }
+            },
         };
 
     private static ContextCommandDefinition<TimelineTabViewModel> Command(
-        string id, string displayName, string description, ContextCommandKeyGesture[] keyGestures,
-        Action<TimelineTabViewModel> execute, Func<TimelineTabViewModel, bool>? canExecute = null,
-        bool opensToolTab = false)
-        => Command(id, displayName, description, keyGestures, timeline => { execute(timeline); return Task.CompletedTask; },
-            canExecute, opensToolTab);
+        string id,
+        string displayName,
+        string description,
+        ContextCommandKeyGesture[] keyGestures,
+        Action<TimelineTabViewModel> execute,
+        Func<TimelineTabViewModel, bool>? canExecute = null,
+        bool opensToolTab = false
+    ) =>
+        Command(
+            id,
+            displayName,
+            description,
+            keyGestures,
+            timeline =>
+            {
+                execute(timeline);
+                return Task.CompletedTask;
+            },
+            canExecute,
+            opensToolTab
+        );
 
     // A shortcut on a printable key, which does not fire while a text box has the key.
     private static ContextCommandDefinition<TimelineTabViewModel> Shortcut(
-        string id, string displayName, ContextCommandKeyGesture[] keyGestures,
-        Action<TimelineTabViewModel> execute, Func<TimelineTabViewModel, bool>? canExecute = null,
-        bool opensToolTab = false)
-        => Shortcut(id, displayName, "", keyGestures, execute, canExecute, opensToolTab: opensToolTab);
+        string id,
+        string displayName,
+        ContextCommandKeyGesture[] keyGestures,
+        Action<TimelineTabViewModel> execute,
+        Func<TimelineTabViewModel, bool>? canExecute = null,
+        bool opensToolTab = false
+    ) => Shortcut(id, displayName, "", keyGestures, execute, canExecute, opensToolTab: opensToolTab);
 
     private static ContextCommandDefinition<TimelineTabViewModel> Shortcut(
-        string id, string displayName, string description, ContextCommandKeyGesture[] keyGestures,
-        Action<TimelineTabViewModel> execute, Func<TimelineTabViewModel, bool>? canExecute,
-        bool flushNudge = true, string? exclusiveKeyboardGroup = null, bool opensToolTab = false)
-        => new(id, displayName, description, keyGestures)
+        string id,
+        string displayName,
+        string description,
+        ContextCommandKeyGesture[] keyGestures,
+        Action<TimelineTabViewModel> execute,
+        Func<TimelineTabViewModel, bool>? canExecute,
+        bool flushNudge = true,
+        string? exclusiveKeyboardGroup = null,
+        bool opensToolTab = false
+    ) =>
+        new(id, displayName, description, keyGestures)
         {
             CanOpenToolTab = opensToolTab,
             ExclusiveKeyboardGroup = exclusiveKeyboardGroup,
@@ -200,29 +410,60 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
                     timeline.FlushPendingNudgeCommit();
                 execute(timeline);
                 return Task.CompletedTask;
-            }
+            },
         };
 
     // Repeated nudges collect into one undo step, so a nudge does not commit the pending one.
     private static ContextCommandDefinition<TimelineTabViewModel> Nudge(
-        string id, string displayName, ContextCommandKeyGesture[] keyGestures,
-        int direction, TimelineTabViewModel.NudgeUnit unit)
-        => Shortcut(id, displayName, "", keyGestures,
-            timeline => timeline.NudgeSelectedElements(direction, unit), HasSelection, flushNudge: false);
+        string id,
+        string displayName,
+        ContextCommandKeyGesture[] keyGestures,
+        int direction,
+        TimelineTabViewModel.NudgeUnit unit
+    ) =>
+        Shortcut(
+            id,
+            displayName,
+            "",
+            keyGestures,
+            timeline => timeline.NudgeSelectedElements(direction, unit),
+            HasSelection,
+            flushNudge: false
+        );
 
     private static ContextCommandDefinition<TimelineTabViewModel> ToolMode(
-        string id, string displayName, string description, ContextCommandKeyGesture[] keyGestures,
-        Func<TimelineTabViewModel, ReactivePropertySlim<bool>> mode)
-        => Shortcut(id, displayName, description, keyGestures,
-            timeline => mode(timeline).Value = !mode(timeline).Value, null, opensToolTab: true);
+        string id,
+        string displayName,
+        string description,
+        ContextCommandKeyGesture[] keyGestures,
+        Func<TimelineTabViewModel, ReactivePropertySlim<bool>> mode
+    ) =>
+        Shortcut(
+            id,
+            displayName,
+            description,
+            keyGestures,
+            timeline => mode(timeline).Value = !mode(timeline).Value,
+            null,
+            opensToolTab: true
+        );
 
     // An exit key is taken only while its mode is on.
     private static ContextCommandDefinition<TimelineTabViewModel> ExitToolMode(
-        string id, string displayName, string description,
-        Func<TimelineTabViewModel, ReactivePropertySlim<bool>> mode)
-        => Shortcut(id, displayName, description, [new("V"), new("Escape")],
-            timeline => mode(timeline).Value = false, timeline => mode(timeline).Value,
-            exclusiveKeyboardGroup: "timeline.editModeExit");
+        string id,
+        string displayName,
+        string description,
+        Func<TimelineTabViewModel, ReactivePropertySlim<bool>> mode
+    ) =>
+        Shortcut(
+            id,
+            displayName,
+            description,
+            [new("V"), new("Escape")],
+            timeline => mode(timeline).Value = false,
+            timeline => mode(timeline).Value,
+            exclusiveKeyboardGroup: "timeline.editModeExit"
+        );
 
     internal static (ReactiveCommand Command, bool IsUngroup)? GetGroupToggleAction(TimelineTabViewModel timeline)
     {
@@ -239,8 +480,9 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
     {
         if (viewModel.Scene.TryGetMarkerTime(name, out MediaTime time))
         {
-            EditFollowing(viewModel, CommandNames.FollowMarker,
-                element => SetFollowTarget(element, name, null, element.Start.Value - time));
+            EditFollowing(viewModel, CommandNames.FollowMarker, element =>
+                SetFollowTarget(element, name, null, element.Start.Value - time)
+            );
         }
     }
 
@@ -255,21 +497,26 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
         });
     }
 
-    internal static void StopFollowing(ElementViewModel viewModel)
-        => EditFollowing(viewModel, CommandNames.StopFollowing,
-            element => SetFollowTarget(element, null, null, MediaTime.Zero));
+    internal static void StopFollowing(ElementViewModel viewModel) =>
+        EditFollowing(viewModel, CommandNames.StopFollowing, element =>
+            SetFollowTarget(element, null, null, MediaTime.Zero)
+        );
 
     private static void EditFollowing(ElementViewModel viewModel, string name, Action<Element> edit)
     {
         Element[] targets = viewModel.GetEditableFollowTargets();
-        if (targets.Length == 0) return;
+        if (targets.Length == 0)
+            return;
 
         HistoryManager history = viewModel.Timeline.EditorContext.GetRequiredService<HistoryManager>();
-        history.ExecuteInTransaction(() =>
-        {
-            foreach (Element element in targets)
-                edit(element);
-        }, name);
+        history.ExecuteInTransaction(
+            () =>
+            {
+                foreach (Element element in targets)
+                    edit(element);
+            },
+            name
+        );
     }
 
     private static void SetFollowTarget(Element element, string? marker, double? beat, MediaTime offset)
@@ -287,8 +534,10 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
     }
 
     private static Task OnSelectedElement(
-        ContextCommandExecution execution, Func<IEditorContext, Scene, Element, Task> execute)
-        => TryGetSelectedElement(execution.EditorContext, out Scene? scene, out Element? element)
+        ContextCommandExecution execution,
+        Func<IEditorContext, Scene, Element, Task> execute
+    ) =>
+        TryGetSelectedElement(execution.EditorContext, out Scene? scene, out Element? element)
             ? execute(execution.EditorContext!, scene, element)
             : Task.CompletedTask;
 
@@ -296,18 +545,25 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
     // during playback.
     public IObservable<Unit> GetCanExecuteChanged(IEditorContext editorContext)
     {
-        IObservable<Unit> selection = editorContext.GetService<IEditorSelection>()?.SelectedObject
-            .Select(_ => Unit.Default) ?? Observable.Empty<Unit>();
-        IObservable<Unit> time = editorContext.GetService<IEditorClock>()?.CurrentTime
-            .Select(_ => Unit.Default) ?? Observable.Empty<Unit>();
+        IObservable<Unit> selection = editorContext
+            .GetService<IEditorSelection>()
+            ?.SelectedObject.Select(_ => Unit.Default)
+            ?? Observable.Empty<Unit>();
+        IObservable<Unit> time = editorContext.GetService<IEditorClock>()?.CurrentTime.Select(_ => Unit.Default)
+            ?? Observable.Empty<Unit>();
         return selection.Merge(time);
     }
 
     private static async Task RenameAsync(
-        IEditorContext editorContext, Scene scene, Element element, IContextCommandInteraction interaction)
+        IEditorContext editorContext,
+        Scene scene,
+        Element element,
+        IContextCommandInteraction interaction
+    )
     {
         string? name = await interaction.ShowInputAsync(new ContextCommandInputOptions { Value = element.Name.Value });
-        if (name is null || !scene.Children.Contains(element) || scene.IsElementLocked(element)) return;
+        if (name is null || !scene.Children.Contains(element) || scene.IsElementLocked(element))
+            return;
 
         // An empty name is kept: it leaves the element unnamed.
         editorContext.GetRequiredService<IElementAttributeService>().SetName(element, name.Trim());
@@ -322,7 +578,8 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
         }
         else if (GetSplitTargets(editorContext, scene, element) is { Length: > 0 } targets)
         {
-            editorContext.GetRequiredService<IElementStructureService>()
+            editorContext
+                .GetRequiredService<IElementStructureService>()
                 .Split(scene, targets, GetSplitTime(editorContext, scene));
         }
 
@@ -344,9 +601,7 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
     {
         if (editorContext.FindToolTab<TimelineTabViewModel>()?.GetViewModelFor(element) is { } viewModel)
         {
-            return viewModel.GetGroupOrSelectedModelsOrSelf()
-                .Where(e => !scene.IsElementLocked(e))
-                .ToArray();
+            return viewModel.GetGroupOrSelectedModelsOrSelf().Where(e => !scene.IsElementLocked(e)).ToArray();
         }
 
         return [.. DuplicateHelper.FindTargets(scene, [element.Id.Value]).Where(e => !scene.IsElementLocked(e))];
@@ -362,30 +617,41 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
             return viewModel.GetGroupOrSelectedModelsOrSelf();
         }
 
-        IEnumerable<Guid> selection = editorContext.GetService<IEditorSelection>()?.SelectedElements
-            .Select(e => e.Id.Value) ?? [];
+        IEnumerable<Guid> selection = editorContext
+            .GetService<IEditorSelection>()
+            ?.SelectedElements.Select(e => e.Id.Value)
+            ?? [];
         return DuplicateHelper.FindTargets(scene, selection.Append(element.Id.Value));
     }
 
     private static async Task SaveAsTemplateAsync(
-        IEditorContext editorContext, Scene scene, Element element, IContextCommandInteraction interaction)
+        IEditorContext editorContext,
+        Scene scene,
+        Element element,
+        IContextCommandInteraction interaction
+    )
     {
         // Taken before the name is asked for, so the template holds the clips the command was run on.
         Element[] targets = GetTemplateTargets(editorContext, scene, element);
-        string? name = await interaction.ShowInputAsync(new ContextCommandInputOptions
-        {
-            Value = GetDefaultTemplateName(element, editorContext.GetRequiredService<ObjectTemplateService>()),
-            Validate = ValidateTemplateName
-        });
-        if (name is null) return;
+        string? name = await interaction.ShowInputAsync(
+            new ContextCommandInputOptions
+            {
+                Value = GetDefaultTemplateName(element, editorContext.GetRequiredService<ObjectTemplateService>()),
+                Validate = ValidateTemplateName,
+            }
+        );
+        if (name is null)
+            return;
 
         // Switching editors cancels the command, which stops rendering the preview and saving.
-        await TemplateSaving.SaveAsync(editorContext.GetRequiredService<INotificationService>(),
+        await TemplateSaving.SaveAsync(
+            editorContext.GetRequiredService<INotificationService>(),
             editorContext.GetRequiredService<ObjectTemplateService>(),
             editorContext.GetService<Media.FontManager>(),
             ElementTemplateResolver.CreateTemplateContent(scene, targets),
             name.Trim(),
-            cancellationToken: interaction.CancellationToken);
+            cancellationToken: interaction.CancellationToken
+        );
     }
 
     // The element's name, or its type's when it has none, made unique among the templates.
@@ -400,7 +666,8 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
     // The template is stored under its name, so the name has to be a valid file name.
     private static string? ValidateTemplateName(string value)
     {
-        if (CommandPaletteInput.Required(value) is { } error) return error;
+        if (CommandPaletteInput.Required(value) is { } error)
+            return error;
 
         return ObjectTemplateService.IsValidTemplateName(value.Trim()) ? null : MessageStrings.InvalidString;
     }
@@ -408,7 +675,8 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
     private static bool TryGetSelectedElement(
         IEditorContext? editorContext,
         [NotNullWhen(true)] out Scene? scene,
-        [NotNullWhen(true)] out Element? element)
+        [NotNullWhen(true)] out Element? element
+    )
     {
         scene = editorContext?.GetService<Scene>();
         element = editorContext?.GetService<IEditorSelection>()?.SelectedObject.Value as Element;

@@ -39,24 +39,30 @@ public class OpacityColorFilterCacheTests
     [Test]
     public async Task PushDirectOpacity_ConcurrentThreadsEvictingCache_DoNotFault()
     {
-        Task[] workers = Enumerable.Range(0, 4).Select(workerId => Task.Run(() =>
-        {
-            using var target = new CpuRenderTarget(new PixelSize(8, 8));
-            using var canvas = ImmediateCanvas.CreateExecutorManaged(
-                target,
-                density: 1f,
-                maxWorkingScale: float.PositiveInfinity,
-                logicalSize: new Size(8, 8),
-                intent: RenderIntent.Preview);
-            for (int i = 1; i <= 400; i++)
-            {
-                float opacity = ((workerId * 97 + i) % 350 + 1) / 351f;
-                using (canvas.PushDirectOpacity(opacity))
+        Task[] workers = Enumerable
+            .Range(0, 4)
+            .Select(workerId =>
+                Task.Run(() =>
                 {
-                    canvas.DrawRectangle(new Rect(0, 0, 8, 8), Brushes.Resource.White, null);
-                }
-            }
-        })).ToArray();
+                    using var target = new CpuRenderTarget(new PixelSize(8, 8));
+                    using var canvas = ImmediateCanvas.CreateExecutorManaged(
+                        target,
+                        density: 1f,
+                        maxWorkingScale: float.PositiveInfinity,
+                        logicalSize: new Size(8, 8),
+                        intent: RenderIntent.Preview
+                    );
+                    for (int i = 1; i <= 400; i++)
+                    {
+                        float opacity = ((workerId * 97 + i) % 350 + 1) / 351f;
+                        using (canvas.PushDirectOpacity(opacity))
+                        {
+                            canvas.DrawRectangle(new Rect(0, 0, 8, 8), Brushes.Resource.White, null);
+                        }
+                    }
+                })
+            )
+            .ToArray();
 
         await Task.WhenAll(workers);
     }

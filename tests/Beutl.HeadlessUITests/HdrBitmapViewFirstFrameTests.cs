@@ -25,14 +25,16 @@ public class HdrBitmapViewFirstFrameTests
     [AvaloniaTest]
     public void A_view_without_a_size_queues_no_frame()
     {
-        RunWithView((view, _) =>
-        {
-            using Ref<BtlBitmap> source = NewSource();
+        RunWithView(
+            (view, _) =>
+            {
+                using Ref<BtlBitmap> source = NewSource();
 
-            view.Source = source;
+                view.Source = source;
 
-            Assert.That(source.RefCount, Is.EqualTo(HeldByTheView));
-        });
+                Assert.That(source.RefCount, Is.EqualTo(HeldByTheView));
+            }
+        );
     }
 
     // Layout runs before the native view takes the size it gives, and it cannot take it any sooner: ancestors still
@@ -40,62 +42,72 @@ public class HdrBitmapViewFirstFrameTests
     [AvaloniaTest]
     public void A_new_size_is_drawn_after_layout()
     {
-        RunWithView((view, window) =>
-        {
-            using Ref<BtlBitmap> source = NewSource();
-            view.Source = source;
+        RunWithView(
+            (view, window) =>
+            {
+                using Ref<BtlBitmap> source = NewSource();
+                view.Source = source;
 
-            window.UpdateLayout();
+                window.UpdateLayout();
 
-            Assert.That(view.Bounds.Width, Is.GreaterThan(0));
-            Assert.That(source.RefCount, Is.EqualTo(HeldByTheView), "Layout queued a frame.");
+                Assert.That(view.Bounds.Width, Is.GreaterThan(0));
+                Assert.That(source.RefCount, Is.EqualTo(HeldByTheView), "Layout queued a frame.");
 
-            Dispatcher.UIThread.RunJobs(DispatcherPriority.Loaded);
+                Dispatcher.UIThread.RunJobs(DispatcherPriority.Loaded);
 
-            Assert.That(
-                view.WaitForFirstDrawnWidth(), Is.EqualTo(source.Value.Width), "The frame was not drawn after layout.");
-        });
+                Assert.That(
+                    view.WaitForFirstDrawnWidth(),
+                    Is.EqualTo(source.Value.Width),
+                    "The frame was not drawn after layout."
+                );
+            }
+        );
     }
 
     // Playback can deliver a frame after layout and before the draw queued for the new size.
     [AvaloniaTest]
     public void A_frame_arriving_before_the_queued_draw_waits_for_it()
     {
-        RunWithView((view, window) =>
-        {
-            using Ref<BtlBitmap> first = NewSource();
-            using Ref<BtlBitmap> next = NewSource(8);
-            view.Source = first;
-            window.UpdateLayout();
+        RunWithView(
+            (view, window) =>
+            {
+                using Ref<BtlBitmap> first = NewSource();
+                using Ref<BtlBitmap> next = NewSource(8);
+                view.Source = first;
+                window.UpdateLayout();
 
-            view.Source = next;
+                view.Source = next;
 
-            Assert.That(next.RefCount, Is.EqualTo(HeldByTheView), "The frame did not wait for the queued draw.");
+                Assert.That(next.RefCount, Is.EqualTo(HeldByTheView), "The frame did not wait for the queued draw.");
 
-            Dispatcher.UIThread.RunJobs(DispatcherPriority.Loaded);
+                Dispatcher.UIThread.RunJobs(DispatcherPriority.Loaded);
 
-            Assert.That(
-                view.WaitForFirstDrawnWidth(),
-                Is.EqualTo(next.Value.Width),
-                "The queued draw did not take the latest frame.");
-        });
+                Assert.That(
+                    view.WaitForFirstDrawnWidth(),
+                    Is.EqualTo(next.Value.Width),
+                    "The queued draw did not take the latest frame."
+                );
+            }
+        );
     }
 
     // A handler of SizeChanged runs inside layout, before the native view has that size.
     [AvaloniaTest]
     public void A_frame_set_from_a_size_changed_handler_waits_for_the_queued_draw()
     {
-        RunWithView((view, window) =>
-        {
-            using Ref<BtlBitmap> first = NewSource();
-            using Ref<BtlBitmap> next = NewSource(8);
-            view.SizeChanged += (_, _) => view.Source = next;
-            view.Source = first;
+        RunWithView(
+            (view, window) =>
+            {
+                using Ref<BtlBitmap> first = NewSource();
+                using Ref<BtlBitmap> next = NewSource(8);
+                view.SizeChanged += (_, _) => view.Source = next;
+                view.Source = first;
 
-            window.UpdateLayout();
+                window.UpdateLayout();
 
-            Assert.That(next.RefCount, Is.EqualTo(HeldByTheView), "The frame did not wait for the queued draw.");
-        });
+                Assert.That(next.RefCount, Is.EqualTo(HeldByTheView), "The frame did not wait for the queued draw.");
+            }
+        );
     }
 
     // A view in a shown window, with no source yet and so no size. It goes away even when an assertion fails, or its
@@ -106,7 +118,12 @@ public class HdrBitmapViewFirstFrameTests
         {
             var view = new TestView();
             IPlatformHandle control = view.Create();
-            var window = new Window { Content = view, Width = 200, Height = 100 };
+            var window = new Window
+            {
+                Content = view,
+                Width = 200,
+                Height = 100,
+            };
             try
             {
                 window.Show();
@@ -123,7 +140,8 @@ public class HdrBitmapViewFirstFrameTests
     private static Ref<BtlBitmap> NewSource(int size = 4)
     {
         return Ref<BtlBitmap>.Create(
-            new BtlBitmap(size, size, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb));
+            new BtlBitmap(size, size, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb)
+        );
     }
 
     private static void RunOnMacOS(Action test)

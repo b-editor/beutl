@@ -28,16 +28,44 @@ internal static partial class NativeTimelineTestHost
         if (OperatingSystem.IsWindows() && args is ["--native-browser-download-methods"])
             return NativeBrowserFrameTestHost.Run(args);
         if (args is ["--agent-host-instance", string directory, string name, string port])
-            return AgentHostInstanceTestWorker.Run(directory, name, int.Parse(port, System.Globalization.CultureInfo.InvariantCulture));
+            return AgentHostInstanceTestWorker.Run(
+                directory,
+                name,
+                int.Parse(port, System.Globalization.CultureInfo.InvariantCulture)
+            );
 
-        if (args is ["--native-browser-referrers" or "--native-browser-download-referrers" or "--native-browser-direct-navigation"
-                or "--native-browser-agent" or "--native-browser-agent-background" or "--native-browser-agent-download"
-                or "--native-browser-agent-screenshot" or "--native-browser-agent-requests"
-                or "--native-browser-agent-frames" or "--native-browser-agent-upload"
-                or "--native-browser-agent-form" or "--native-browser-agent-focus"]
+        if (
+            args
+                is [
+                    "--native-browser-referrers"
+                    or "--native-browser-download-referrers"
+                    or "--native-browser-direct-navigation"
+                    or "--native-browser-agent"
+                    or "--native-browser-agent-background"
+                    or "--native-browser-agent-download"
+                    or "--native-browser-agent-screenshot"
+                    or "--native-browser-agent-requests"
+                    or "--native-browser-agent-frames"
+                    or "--native-browser-agent-upload"
+                    or "--native-browser-agent-form"
+                    or "--native-browser-agent-focus",
+                ]
             || OperatingSystem.IsLinux() && args is ["--native-browser-cookie-clear" or "--native-browser-linux-focus"]
-            || OperatingSystem.IsMacOS() && args is ["--native-browser-frames" or "--native-browser-history" or "--native-browser-superseded-navigation"]
-            || OperatingSystem.IsWindows() && args is ["--native-browser-adblock-reference" or "--native-browser-history" or "--native-browser-superseded-navigation"])
+            || OperatingSystem.IsMacOS()
+                && args
+                    is [
+                        "--native-browser-frames"
+                        or "--native-browser-history"
+                        or "--native-browser-superseded-navigation",
+                    ]
+            || OperatingSystem.IsWindows()
+                && args
+                    is [
+                        "--native-browser-adblock-reference"
+                        or "--native-browser-history"
+                        or "--native-browser-superseded-navigation",
+                    ]
+        )
             return NativeBrowserFrameTestHost.Run(args);
 
         if (OperatingSystem.IsMacOS() && args is ["--native-menu-shortcuts"])
@@ -47,17 +75,22 @@ internal static partial class NativeTimelineTestHost
             return NativeContextMenuTestHost.Run(args);
 
         bool presentation = args is ["--native-presentation-fullscreen"];
-        if ((!OperatingSystem.IsMacOS() && !(OperatingSystem.IsLinux() && presentation))
-            || (!presentation && args is not ["--native-timeline-scroll"]))
+        if (
+            (!OperatingSystem.IsMacOS() && !(OperatingSystem.IsLinux() && presentation))
+            || (!presentation && args is not ["--native-timeline-scroll"])
+        )
             return 64;
 
         BeutlHomeIsolation.Begin(presentation ? "beutl-native-presentation" : "beutl-native-scroll");
         OpenALPreload.EnsureLoaded();
         try
         {
-            return AppBuilder.Configure<TestApp>()
+            return AppBuilder
+                .Configure<TestApp>()
                 .UsePlatformDetect()
-                .AfterSetup(_ => Dispatcher.UIThread.Post(presentation ? RunPresentation : Run, DispatcherPriority.Background))
+                .AfterSetup(_ =>
+                    Dispatcher.UIThread.Post(presentation ? RunPresentation : Run, DispatcherPriority.Background)
+                )
                 .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
         }
         finally
@@ -75,7 +108,10 @@ internal static partial class NativeTimelineTestHost
         int exitCode = 1;
         try
         {
-            (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("native-scroll", duration: MediaTime.FromSeconds(30));
+            (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+                "native-scroll",
+                duration: MediaTime.FromSeconds(30)
+            );
             TimelineTabViewModel model = editor.FindToolTab<TimelineTabViewModel>()!;
             view = new TimelineTabView { DataContext = model }; // Use the production detector.
             window = new Window
@@ -85,7 +121,7 @@ internal static partial class NativeTimelineTestHost
                 Height = 420,
                 Title = "Beutl native scroll regression",
                 ShowActivated = false,
-                ShowInTaskbar = false
+                ShowInTaskbar = false,
             };
             window.Show();
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
@@ -94,15 +130,19 @@ internal static partial class NativeTimelineTestHost
             int events = 0;
             bool expectedGesture = false;
             Point expectedPosition = default;
-            view.AddHandler(InputElement.PointerWheelChangedEvent, (_, e) =>
-            {
-                Assert.That(NativeScrollInput.UsesGestureAxes(e), Is.EqualTo(expectedGesture));
-                Point actualPosition = e.GetPosition(window);
-                // PointToScreen returns integer coordinates, so allow its pixel rounding.
-                Assert.That(actualPosition.X, Is.EqualTo(expectedPosition.X).Within(1));
-                Assert.That(actualPosition.Y, Is.EqualTo(expectedPosition.Y).Within(1));
-                events++;
-            }, RoutingStrategies.Tunnel);
+            view.AddHandler(
+                InputElement.PointerWheelChangedEvent,
+                (_, e) =>
+                {
+                    Assert.That(NativeScrollInput.UsesGestureAxes(e), Is.EqualTo(expectedGesture));
+                    Point actualPosition = e.GetPosition(window);
+                    // PointToScreen returns integer coordinates, so allow its pixel rounding.
+                    Assert.That(actualPosition.X, Is.EqualTo(expectedPosition.X).Within(1));
+                    Assert.That(actualPosition.Y, Is.EqualTo(expectedPosition.Y).Within(1));
+                    events++;
+                },
+                RoutingStrategies.Tunnel
+            );
 
             var samples = new[]
             {
@@ -112,7 +152,7 @@ internal static partial class NativeTimelineTestHost
                 (X: -10, Y: -5, Phase: 0L, Momentum: 1L, Gesture: true),
                 (X: -10, Y: -5, Phase: 0L, Momentum: 2L, Gesture: true),
                 (X: 0, Y: 0, Phase: 0L, Momentum: 3L, Gesture: true),
-                (X: 0, Y: -10, Phase: 0L, Momentum: 0L, Gesture: false)
+                (X: 0, Y: -10, Phase: 0L, Momentum: 0L, Gesture: false),
             };
             var actualWindowPositions = new HashSet<PixelPoint>();
             foreach (PixelPoint windowPosition in new[] { new PixelPoint(120, 120), new PixelPoint(420, 260) })
@@ -128,24 +168,44 @@ internal static partial class NativeTimelineTestHost
                         foreach (var sample in samples)
                         {
                             TestShell.Configuration.EditorConfig.SwapTimelineScrollDirection.Value = swap;
-                            model.Options.Value = model.Options.Value with { Scale = 1, Offset = new System.Numerics.Vector2(300, 200) };
+                            model.Options.Value = model.Options.Value with
+                            {
+                                Scale = 1,
+                                Offset = new System.Numerics.Vector2(300, 200),
+                            };
                             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
                             Assert.That(content.Offset, Is.EqualTo(new Vector(300, 200)));
                             expectedGesture = sample.Gesture;
                             int before = events;
-                            expectedPosition = target.TranslatePoint(new Point(100, ReferenceEquals(target, ruler) ? 4 : 80), window)!.Value;
+                            expectedPosition = target
+                                .TranslatePoint(new Point(100, ReferenceEquals(target, ruler) ? 4 : 80), window)!
+                                .Value;
                             DispatchScroll(window, expectedPosition, sample.X, sample.Y, sample.Phase, sample.Momentum);
                             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
                             int expectedEvents = sample.X == 0 && sample.Y == 0 ? 0 : 1;
-                            Assert.That(events, Is.EqualTo(before + expectedEvents), "AppKit must deliver nonzero wheel deltas exactly once.");
+                            Assert.That(
+                                events,
+                                Is.EqualTo(before + expectedEvents),
+                                "AppKit must deliver nonzero wheel deltas exactly once."
+                            );
                             bool keepAxes = sample.Gesture || swap;
-                            Assert.That(content.Offset.X, Is.EqualTo(300 - (keepAxes ? sample.X : sample.Y)).Within(0.001));
-                            Assert.That(content.Offset.Y, Is.EqualTo(200 - (keepAxes ? sample.Y : sample.X)).Within(0.001));
+                            Assert.That(
+                                content.Offset.X,
+                                Is.EqualTo(300 - (keepAxes ? sample.X : sample.Y)).Within(0.001)
+                            );
+                            Assert.That(
+                                content.Offset.Y,
+                                Is.EqualTo(200 - (keepAxes ? sample.Y : sample.X)).Within(0.001)
+                            );
                         }
                     }
                 }
             }
-            Assert.That(actualWindowPositions, Has.Count.EqualTo(2), "Exercise two distinct non-origin window locations.");
+            Assert.That(
+                actualWindowPositions,
+                Has.Count.EqualTo(2),
+                "Exercise two distinct non-origin window locations."
+            );
             Console.WriteLine($"Native timeline scroll: {events} AppKit events passed.");
             exitCode = 0;
         }
@@ -155,7 +215,8 @@ internal static partial class NativeTimelineTestHost
         }
         finally
         {
-            if (view != null) view.DataContext = null;
+            if (view != null)
+                view.DataContext = null;
             window?.Close();
             lifetime.Shutdown(exitCode);
         }
@@ -171,8 +232,11 @@ internal static partial class NativeTimelineTestHost
         {
             double screenHeight = CGDisplayBounds(CGMainDisplayID()).Height;
             PixelPoint screenPosition = window.PointToScreen(position);
-            NativePoint windowPoint = ConvertPoint(handle.NSWindow, Selector("convertPointFromScreen:"),
-                new NativePoint(screenPosition.X, screenHeight - screenPosition.Y));
+            NativePoint windowPoint = ConvertPoint(
+                handle.NSWindow,
+                Selector("convertPointFromScreen:"),
+                new NativePoint(screenPosition.X, screenHeight - screenPosition.Y)
+            );
             // A process-local CGEvent has no associated NSWindow: locationInWindow then returns
             // screen coordinates. Encode the converted window point in that field because we
             // dispatch directly to NSView.scrollWheel:, which expects window-base coordinates.
@@ -184,10 +248,20 @@ internal static partial class NativeTimelineTestHost
             CGEventSetIntegerValueField(cgEvent, 123, momentum);
             nint nativeEvent = Send(GetClass("NSEvent"), Selector("eventWithCGEvent:"), cgEvent);
             Assert.That(nativeEvent, Is.Not.EqualTo(nint.Zero));
-            Assert.That(Send(nativeEvent, Selector("window")), Is.EqualTo(nint.Zero), "This fixture dispatches a windowless event directly to NSView.");
+            Assert.That(
+                Send(nativeEvent, Selector("window")),
+                Is.EqualTo(nint.Zero),
+                "This fixture dispatches a windowless event directly to NSView."
+            );
             PostEvent(app, Selector("postEvent:atStart:"), nativeEvent, 1);
-            nint nextEvent = NextEvent(app, Selector("nextEventMatchingMask:untilDate:inMode:dequeue:"),
-                1UL << 22, Send(GetClass("NSDate"), Selector("distantPast")), CreateString("kCFRunLoopDefaultMode"), 1);
+            nint nextEvent = NextEvent(
+                app,
+                Selector("nextEventMatchingMask:untilDate:inMode:dequeue:"),
+                1UL << 22,
+                Send(GetClass("NSDate"), Selector("distantPast")),
+                CreateString("kCFRunLoopDefaultMode"),
+                1
+            );
             Assert.That(nextEvent, Is.Not.EqualTo(nint.Zero));
             Assert.That(Send(app, Selector("currentEvent")), Is.EqualTo(nextEvent));
             // NSApplication establishes currentEvent via its queue. Deliver to the real
@@ -203,25 +277,34 @@ internal static partial class NativeTimelineTestHost
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct NativePoint(double X, double Y);
+
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct NativeRect(double X, double Y, double Width, double Height);
 
-    private static nint CreateString(string value) => String(GetClass("NSString"), Selector("stringWithUTF8String:"), value);
+    private static nint CreateString(string value) =>
+        String(GetClass("NSString"), Selector("stringWithUTF8String:"), value);
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial NativePoint ConvertPoint(nint receiver, nint selector, NativePoint point);
+
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend", StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint String(nint receiver, nint selector, string value);
+
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial void PostEvent(nint receiver, nint selector, nint nativeEvent, byte atStart);
+
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial nint NextEvent(nint receiver, nint selector, ulong mask, nint date, nint mode, byte dequeue);
+
     [LibraryImport(CoreGraphics)]
     private static partial void CGEventSetLocation(nint cgEvent, NativePoint point);
+
     [LibraryImport(CoreGraphics)]
     private static partial void CGEventSetFlags(nint cgEvent, ulong flags);
+
     [LibraryImport(CoreGraphics)]
     private static partial uint CGMainDisplayID();
+
     [LibraryImport(CoreGraphics)]
     private static partial NativeRect CGDisplayBounds(uint display);
 }

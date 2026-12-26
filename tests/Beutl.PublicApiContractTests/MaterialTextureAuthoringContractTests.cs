@@ -25,13 +25,9 @@ public sealed class MaterialTextureAuthoringContractTests
     {
         protected override IPipeline3D? Pipeline => null;
 
-        public override void EnsurePipeline(RenderContext3D context)
-        {
-        }
+        public override void EnsurePipeline(RenderContext3D context) { }
 
-        public override void Bind(RenderContext3D context, Object3D.Resource obj, Matrix4x4 worldMatrix)
-        {
-        }
+        public override void Bind(RenderContext3D context, Object3D.Resource obj, Matrix4x4 worldMatrix) { }
     }
 
     [SuppressResourceClassGeneration]
@@ -64,13 +60,9 @@ public sealed class MaterialTextureAuthoringContractTests
                     yield return _texture;
             }
 
-            public override void EnsurePipeline(RenderContext3D context)
-            {
-            }
+            public override void EnsurePipeline(RenderContext3D context) { }
 
-            public override void Bind(RenderContext3D context, Object3D.Resource obj, Matrix4x4 worldMatrix)
-            {
-            }
+            public override void Bind(RenderContext3D context, Object3D.Resource obj, Matrix4x4 worldMatrix) { }
         }
     }
 }

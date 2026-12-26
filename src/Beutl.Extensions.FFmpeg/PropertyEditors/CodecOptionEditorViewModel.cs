@@ -30,7 +30,8 @@ internal abstract class CodecOptionEditorViewModel<TValue, TItem, TSettings> : I
         PropertyEditorExtension extension,
         FFmpegOptionsCache<TItem> cache,
         ILogger logger,
-        string optionsName)
+        string optionsName
+    )
     {
         Property = property;
         Extension = extension;
@@ -59,14 +60,10 @@ internal abstract class CodecOptionEditorViewModel<TValue, TItem, TSettings> : I
         if (_settings != null)
         {
             // Watch for codec changes.
-            codecProperty(_settings).GetObservable()
-                .Subscribe(_ => RequestUpdate())
-                .DisposeWith(Disposables);
+            codecProperty(_settings).GetObservable().Subscribe(_ => RequestUpdate()).DisposeWith(Disposables);
         }
 
-        Property.GetObservable()
-            .Subscribe(OnValueChanged)
-            .DisposeWith(Disposables);
+        Property.GetObservable().Subscribe(OnValueChanged).DisposeWith(Disposables);
 
         // Initialize.
         RequestUpdate();
@@ -115,9 +112,7 @@ internal abstract class CodecOptionEditorViewModel<TValue, TItem, TSettings> : I
         OptionsQueryResult<TItem> result;
         try
         {
-            result = await _cache
-                .GetOrQueryAsync(key, () => QueryAsync(query))
-                .ConfigureAwait(false);
+            result = await _cache.GetOrQueryAsync(key, () => QueryAsync(query)).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -154,13 +149,9 @@ internal abstract class CodecOptionEditorViewModel<TValue, TItem, TSettings> : I
         }
     }
 
-    public void WriteToJson(JsonObject json)
-    {
-    }
+    public void WriteToJson(JsonObject json) { }
 
-    public void ReadFromJson(JsonObject json)
-    {
-    }
+    public void ReadFromJson(JsonObject json) { }
 
     public virtual void Dispose()
     {

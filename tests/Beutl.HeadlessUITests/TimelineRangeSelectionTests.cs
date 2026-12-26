@@ -38,9 +38,12 @@ public class TimelineRangeSelectionTests
         }
 
         Point rulerPoint = session.Ruler.TranslatePoint(new Point(15, 10), session.Window)!.Value;
-        Point contentPoint = session.Timeline.TranslatePoint(
-            new Point(MediaTime.FromSeconds(1.5).TimeToPixel(1), session.Model.CalculateLayerTop(3) - 10),
-            session.Window)!.Value;
+        Point contentPoint = session
+            .Timeline.TranslatePoint(
+                new Point(MediaTime.FromSeconds(1.5).TimeToPixel(1), session.Model.CalculateLayerTop(3) - 10),
+                session.Window
+            )!
+            .Value;
 
         session.Drag(reverse ? contentPoint : rulerPoint, reverse ? rulerPoint : contentPoint, [0, 2]);
     }
@@ -87,8 +90,11 @@ public class TimelineRangeSelectionTests
     public async Task Range_crossing_left_edge_selects_overlapping_clips()
     {
         using TimelineSession session = await TimelineSession.CreateAsync();
-        session.Drag(session.ToWindow(new Point(225, session.Model.CalculateLayerTop(3) - 10)),
-            session.ToWindow(new Point(-30, 5)), [0, 2]);
+        session.Drag(
+            session.ToWindow(new Point(225, session.Model.CalculateLayerTop(3) - 10)),
+            session.ToWindow(new Point(-30, 5)),
+            [0, 2]
+        );
     }
 
     [AvaloniaTest]
@@ -96,8 +102,11 @@ public class TimelineRangeSelectionTests
     {
         using TimelineSession session = await TimelineSession.CreateAsync();
         int layerCount = session.Model.LayerHeaders.Count;
-        session.Drag(session.ToWindow(new Point(15, 5)),
-            session.ToWindow(new Point(225, session.Timeline.Bounds.Height + 40)), [0, 2, 3, 6]);
+        session.Drag(
+            session.ToWindow(new Point(15, 5)),
+            session.ToWindow(new Point(225, session.Timeline.Bounds.Height + 40)),
+            [0, 2, 3, 6]
+        );
         Assert.That(session.Model.LayerHeaders, Has.Count.EqualTo(layerCount));
     }
 
@@ -107,10 +116,14 @@ public class TimelineRangeSelectionTests
     public async Task Range_entirely_in_ruler_does_not_select_clips(double scrollY)
     {
         using TimelineSession session = await TimelineSession.CreateAsync();
-        if (scrollY > 0) session.Scroll(scrollY);
+        if (scrollY > 0)
+            session.Scroll(scrollY);
         session.Model.SelectElement(session.Model.AllElements().First());
-        session.Drag(session.Ruler.TranslatePoint(new Point(15, 5), session.Window)!.Value,
-            session.Ruler.TranslatePoint(new Point(225, 25), session.Window)!.Value, []);
+        session.Drag(
+            session.Ruler.TranslatePoint(new Point(15, 5), session.Window)!.Value,
+            session.Ruler.TranslatePoint(new Point(225, 25), session.Window)!.Value,
+            []
+        );
     }
 
     // After Effects keeps the playhead on its ruler, so a click on the clips' area only selects (#1379).
@@ -126,8 +139,12 @@ public class TimelineRangeSelectionTests
             HeadlessTestHelpers.Render();
             MediaTime before = session.Model.CurrentTime.Value;
 
-            session.Drag(session.ToWindow(new Point(15, 5)),
-                session.ToWindow(new Point(225, session.Model.CalculateLayerTop(3) - 10)), [0, 2], RawInputModifiers.None);
+            session.Drag(
+                session.ToWindow(new Point(15, 5)),
+                session.ToWindow(new Point(225, session.Model.CalculateLayerTop(3) - 10)),
+                [0, 2],
+                RawInputModifiers.None
+            );
 
             Assert.That(session.Model.CurrentTime.Value, Is.EqualTo(before));
         }
@@ -238,7 +255,9 @@ public class TimelineRangeSelectionTests
             model.SelectElement(model.AllElements().First());
             MediaTime before = session.PutBarAtOneSecond();
             Point press = session.NearBar(3, model.CalculateLayerTop(1) + 5);
-            Point to = session.ToWindow(new Point(MediaTime.FromSeconds(2).TimeToPixel(1), model.CalculateLayerTop(1) + 5));
+            Point to = session.ToWindow(
+                new Point(MediaTime.FromSeconds(2).TimeToPixel(1), model.CalculateLayerTop(1) + 5)
+            );
 
             session.Window.MouseMove(press);
             session.Window.MouseDown(press, MouseButton.Left);
@@ -406,14 +425,20 @@ public class TimelineRangeSelectionTests
             {
                 session.Window.MouseMove(Row(3), modifier | RawInputModifiers.LeftMouseButton);
                 Assert.That(selection.Select(e => e.ZIndex.Value), Is.EquivalentTo(new[] { 0, 2, 3 }));
-                Assert.That(changes.Select(e => (e.Action, e.NewItems?.Count)),
-                    Is.EqualTo(new (NotifyCollectionChangedAction, int?)[] { (NotifyCollectionChangedAction.Add, 1) }));
+                Assert.That(
+                    changes.Select(e => (e.Action, e.NewItems?.Count)),
+                    Is.EqualTo(new (NotifyCollectionChangedAction, int?)[] { (NotifyCollectionChangedAction.Add, 1) })
+                );
 
                 changes.Clear();
                 session.Window.MouseMove(Row(2), modifier | RawInputModifiers.LeftMouseButton);
                 Assert.That(selection.Select(e => e.ZIndex.Value), Is.EquivalentTo(new[] { 0, 2 }));
-                Assert.That(changes.Select(e => (e.Action, e.OldItems?.Count)),
-                    Is.EqualTo(new (NotifyCollectionChangedAction, int?)[] { (NotifyCollectionChangedAction.Remove, 1) }));
+                Assert.That(
+                    changes.Select(e => (e.Action, e.OldItems?.Count)),
+                    Is.EqualTo(
+                        new (NotifyCollectionChangedAction, int?)[] { (NotifyCollectionChangedAction.Remove, 1) }
+                    )
+                );
                 Assert.That(keptNotifications, Is.Zero);
             }
             finally
@@ -438,11 +463,9 @@ public class TimelineRangeSelectionTests
         var loopRange = new FrameSelectionRange(MediaTime.Zero, MediaTime.FromSeconds(1));
         model.FrameSelection.Value = loopRange;
         Point rulerPoint = session.Ruler.TranslatePoint(new Point(15, 10), session.Window)!.Value;
-        Point contentPoint = session.ToWindow(
-            new Point(225, model.CalculateLayerTop(3) - 10));
+        Point contentPoint = session.ToWindow(new Point(225, model.CalculateLayerTop(3) - 10));
 
-        session.Drag(rulerPoint, contentPoint, [0, 2, 6],
-            TimelineTestHost.CommandModifier | RawInputModifiers.Shift);
+        session.Drag(rulerPoint, contentPoint, [0, 2, 6], TimelineTestHost.CommandModifier | RawInputModifiers.Shift);
 
         HeadlessCapture.SaveIfRequested(session.Window, nameof(TimelineRangeSelectionTests), "shift-drag-add");
         Assert.That(model.FrameSelection.Value, Is.EqualTo(loopRange), "An additive range is not the loop range.");
@@ -481,11 +504,17 @@ public class TimelineRangeSelectionTests
 
         session.Window.MouseMove(from, modifier);
         session.Window.MouseDown(from, MouseButton.Left, modifier);
-        Assert.That(session.MouseFlag, Is.EqualTo(TimelineHelper.MouseFlags.RangeSelectionPressed),
-            "The press starts a range gesture.");
+        Assert.That(
+            session.MouseFlag,
+            Is.EqualTo(TimelineHelper.MouseFlags.RangeSelectionPressed),
+            "The press starts a range gesture."
+        );
         session.Window.MouseMove(over, modifier | RawInputModifiers.LeftMouseButton);
-        Assert.That(session.Model.SelectedElements.Select(element => element.Model.ZIndex.Value),
-            Is.EquivalentTo(new[] { 0, 2 }), "The range selects the clips it covers.");
+        Assert.That(
+            session.Model.SelectedElements.Select(element => element.Model.ZIndex.Value),
+            Is.EquivalentTo(new[] { 0, 2 }),
+            "The range selects the clips it covers."
+        );
         session.Window.MouseMove(outside, modifier | RawInputModifiers.LeftMouseButton);
         session.Window.MouseUp(outside, MouseButton.Left, modifier);
         HeadlessTestHelpers.Render();
@@ -509,8 +538,11 @@ public class TimelineRangeSelectionTests
         session.Drag(rulerPoint, contentPoint, [0, 2]);
 
         IEditorSelection selection = model.EditorContext.GetRequiredService<IEditorSelection>();
-        Element first = model.SelectedElements.OrderBy(item => item.Model.Start.Value)
-            .ThenBy(item => item.Model.ZIndex.Value).First().Model;
+        Element first = model
+            .SelectedElements.OrderBy(item => item.Model.Start.Value)
+            .ThenBy(item => item.Model.ZIndex.Value)
+            .First()
+            .Model;
         Assert.Multiple(() =>
         {
             Assert.That(selection.SelectedObject.Value, Is.SameAs(first));
@@ -542,13 +574,19 @@ public class TimelineRangeSelectionTests
             TimelineTestHost host = await TimelineTestHost.CreateAsync(
                 "timeline-selection",
                 MediaTime.FromSeconds(5),
-                [Clip(0.2, 0), Clip(0.2, 2), Clip(0.2, 3), Clip(0.2, 6), Clip(2, 0)]);
+                [Clip(0.2, 0), Clip(0.2, 2), Clip(0.2, 3), Clip(0.2, 6), Clip(2, 0)]
+            );
             host.Model.Options.Value = host.Model.Options.Value with { MaxLayerCount = 20 };
             HeadlessTestHelpers.Render();
             return new TimelineSession(host);
 
-            static ElementDescription Clip(double start, int layer) => new(MediaTime.FromSeconds(start),
-                MediaTime.FromSeconds(1.2), layer, new ElementSource.EngineObject(() => new RectShape()));
+            static ElementDescription Clip(double start, int layer) =>
+                new(
+                    MediaTime.FromSeconds(start),
+                    MediaTime.FromSeconds(1.2),
+                    layer,
+                    new ElementSource.EngineObject(() => new RectShape())
+                );
         }
 
         public Point ToWindow(Point point) => Timeline.TranslatePoint(point, Window)!.Value;
@@ -560,8 +598,8 @@ public class TimelineRangeSelectionTests
             return Model.CurrentTime.Value;
         }
 
-        public Point NearBar(double distance, double y)
-            => ToWindow(new Point(Model.SeekBarMargin.Value.Left + distance, y));
+        public Point NearBar(double distance, double y) =>
+            ToWindow(new Point(Model.SeekBarMargin.Value.Left + distance, y));
 
         public void Scroll(double y)
         {

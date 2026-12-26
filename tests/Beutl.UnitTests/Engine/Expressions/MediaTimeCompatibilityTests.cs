@@ -13,8 +13,15 @@ public sealed class MediaTimeCompatibilityTests
     [Test]
     public void A_saved_expression_that_returns_a_TimeSpan_sets_a_time()
     {
-        Assert.That(Expression.TryParse<MediaTime>("TimeSpan.FromSeconds(1.5)", out var expression, out string? error), Is.True, error);
-        Assert.That(expression!.Evaluate(TestHelper.CreateExpressionContext(MediaTime.Zero)), Is.EqualTo(MediaTime.FromSeconds(1.5)));
+        Assert.That(
+            Expression.TryParse<MediaTime>("TimeSpan.FromSeconds(1.5)", out var expression, out string? error),
+            Is.True,
+            error
+        );
+        Assert.That(
+            expression!.Evaluate(TestHelper.CreateExpressionContext(MediaTime.Zero)),
+            Is.EqualTo(MediaTime.FromSeconds(1.5))
+        );
     }
 
     [Test]
@@ -28,8 +35,14 @@ public sealed class MediaTimeCompatibilityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(globals.GetProperty<TimeSpan>(controller.Id.Value, "OffsetPosition"), Is.EqualTo(TimeSpan.FromSeconds(2.5)));
-            Assert.That(globals.GetProperty<MediaTime>(controller.Id.Value, "OffsetPosition"), Is.EqualTo(MediaTime.FromSeconds(2.5)));
+            Assert.That(
+                globals.GetProperty<TimeSpan>(controller.Id.Value, "OffsetPosition"),
+                Is.EqualTo(TimeSpan.FromSeconds(2.5))
+            );
+            Assert.That(
+                globals.GetProperty<MediaTime>(controller.Id.Value, "OffsetPosition"),
+                Is.EqualTo(MediaTime.FromSeconds(2.5))
+            );
         });
     }
 

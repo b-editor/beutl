@@ -29,16 +29,19 @@ internal partial class VersionControlCoordinator
         try
         {
             using OperationLease operation = await BeginOperationAsync(CancellationToken.None);
-            if (sender is IRepositoryLockRecoveryService recovery
+            if (
+                sender is IRepositoryLockRecoveryService recovery
                 && ReferenceEquals(CurrentService, sender)
-                && ReferenceEquals(recovery.RecoverableLock, lockInfo))
+                && ReferenceEquals(recovery.RecoverableLock, lockInfo)
+            )
             {
                 ShowStaleLockManualRemovalWarning(lockInfo);
             }
         }
         catch (Exception ex)
             when (ex is OperationCanceledException or VersionControlLifecycleUnavailableException
-                  || ex is ObjectDisposedException && _disposed)
+                || ex is ObjectDisposedException && _disposed
+            )
         {
             // A close or the disposal ended the warning.
         }
@@ -55,6 +58,8 @@ internal partial class VersionControlCoordinator
             string.Format(
                 CultureInfo.CurrentCulture,
                 Strings.VersionControl_StaleLockManualRemovalRequiredFormat,
-                lockInfo.LockPath));
+                lockInfo.LockPath
+            )
+        );
     }
 }

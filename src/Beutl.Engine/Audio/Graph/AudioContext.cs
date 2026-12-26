@@ -69,7 +69,8 @@ public sealed class AudioContext : IDisposable
 
     internal AudioNode? AddSoundDucking(DuckingNode node, AudioNode input)
     {
-        if (!_buildingSoundEffects) return null;
+        if (!_buildingSoundEffects)
+            return null;
 
         Connect(input, node);
         var output = CreateDuckingOutput(node, node.Threshold);
@@ -82,9 +83,13 @@ public sealed class AudioContext : IDisposable
         AudioNode output = effect.CreateNode(this, input);
         // Each child of a group is processed here. A time mapping in one child must leave any
         // ordinary effects after that child downstream of the relocated ducking.
-        if (_duckingPlacements is not { } placements || effect is AudioEffectGroup
-            || output is DuckingOutputNode || ReferenceEquals(input, output)
-            || !ReadsOutsideWindow(output, input, ChainSampleRate))
+        if (
+            _duckingPlacements is not { } placements
+            || effect is AudioEffectGroup
+            || output is DuckingOutputNode
+            || ReferenceEquals(input, output)
+            || !ReadsOutsideWindow(output, input, ChainSampleRate)
+        )
         {
             return output;
         }
@@ -113,8 +118,12 @@ public sealed class AudioContext : IDisposable
 
     private DuckingOutputNode CreateDuckingOutput(AudioNode input, object owner)
     {
-        var node = CreateNode(owner, static key => new DuckingOutputNode(key), static (_, _) => { },
-            static (key, existing) => ReferenceEquals(key, existing.Owner));
+        var node = CreateNode(
+            owner,
+            static key => new DuckingOutputNode(key),
+            static (_, _) => { },
+            static (key, existing) => ReferenceEquals(key, existing.Owner)
+        );
         Connect(input, node);
         return node;
     }
@@ -129,31 +138,36 @@ public sealed class AudioContext : IDisposable
         pending.Push((output, sampleRate, false));
         while (pending.TryPop(out var read))
         {
-            if (!visited.Add(read)) continue;
+            if (!visited.Add(read))
+                continue;
             if (ReferenceEquals(read.Node, input))
             {
-                if (read.Changed) return true;
+                if (read.Changed)
+                    return true;
                 continue;
             }
 
             bool changed = read.Changed || ChangesWindow(read.Node, read.Rate);
-            int inputRate = read.Node is IAudioSampleRateConversionNode converter ? converter.SourceSampleRate : read.Rate;
+            int inputRate = read.Node is IAudioSampleRateConversionNode converter
+                ? converter.SourceSampleRate
+                : read.Rate;
             foreach (AudioNode upstream in read.Node.Inputs)
                 pending.Push((upstream, inputRate, changed));
         }
         return false;
     }
 
-    private static bool ChangesWindow(AudioNode node, int sampleRate) => node switch
-    {
-        IAudioTimeMappingNode mapping => mapping.RemapsTime,
-        IAudioSampleRateConversionNode converter => converter.SourceSampleRate != sampleRate,
-        ShiftNode shift => shift.ShiftsTime,
-        ClipNode clip => clip.Start != MediaTime.Zero,
-        PitchShiftNode pitchShift => pitchShift.ReadsAhead,
-        NoiseReductionNode => true,
-        _ => false,
-    };
+    private static bool ChangesWindow(AudioNode node, int sampleRate) =>
+        node switch
+        {
+            IAudioTimeMappingNode mapping => mapping.RemapsTime,
+            IAudioSampleRateConversionNode converter => converter.SourceSampleRate != sampleRate,
+            ShiftNode shift => shift.ShiftsTime,
+            ClipNode clip => clip.Start != MediaTime.Zero,
+            PitchShiftNode pitchShift => pitchShift.ReadsAhead,
+            NoiseReductionNode => true,
+            _ => false,
+        };
 
     private sealed record DuckingPlacement(DuckingOutputNode Output, List<DuckingNode> Nodes);
 
@@ -161,14 +175,12 @@ public sealed class AudioContext : IDisposable
     {
         public object Owner { get; } = owner;
 
-        public override AudioBuffer Process(AudioProcessContext context)
-            => RecordProcessedOutput(Inputs[0].Process(context));
+        public override AudioBuffer Process(AudioProcessContext context) =>
+            RecordProcessedOutput(Inputs[0].Process(context));
     }
 
     public AudioContext(int sampleRate, int channelCount)
-        : this(sampleRate, AudioChannelLayout.GetDefault(channelCount))
-    {
-    }
+        : this(sampleRate, AudioChannelLayout.GetDefault(channelCount)) { }
 
     public AudioContext(int sampleRate, AudioChannelLayout layout)
     {
@@ -195,7 +207,8 @@ public sealed class AudioContext : IDisposable
     /// </summary>
     /// <param name="node">The node to add.</param>
     /// <returns>The added node.</returns>
-    public T AddNode<T>(T node) where T : AudioNode
+    public T AddNode<T>(T node)
+        where T : AudioNode
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(node, nameof(node));
@@ -224,7 +237,8 @@ public sealed class AudioContext : IDisposable
         TParams parameters,
         Func<TParams, TNode> factory,
         Action<TParams, TNode> updater,
-        Func<TParams, TNode, bool> comparer)
+        Func<TParams, TNode, bool> comparer
+    )
         where TNode : AudioNode
     {
         ThrowIfDisposed();
@@ -269,21 +283,39 @@ public sealed class AudioContext : IDisposable
             return AddNode(Reclaim(existing));
         }
 
-        var node = new SourceNode { Source = source.Capture(), ClipLayout = clipLayout, ChannelMap = channelMap };
+        var node = new SourceNode
+        {
+            Source = source.Capture(),
+            ClipLayout = clipLayout,
+            ChannelMap = channelMap,
+        };
         return AddNode(node);
     }
 
-    public PannerNode CreatePannerNode(IProperty<float> pan, IProperty<float> surroundPan,
-        IProperty<float> centerLevel, IProperty<float> lfeLevel, AudioChannelLayout inputLayout)
+    public PannerNode CreatePannerNode(
+        IProperty<float> pan,
+        IProperty<float> surroundPan,
+        IProperty<float> centerLevel,
+        IProperty<float> lfeLevel,
+        AudioChannelLayout inputLayout
+    )
     {
         ArgumentNullException.ThrowIfNull(pan);
         ArgumentNullException.ThrowIfNull(surroundPan);
         ArgumentNullException.ThrowIfNull(centerLevel);
         ArgumentNullException.ThrowIfNull(lfeLevel);
-        var node = CreateNode(pan,
-            p => new PannerNode { Pan = p, SurroundPan = surroundPan, CenterLevel = centerLevel, LfeLevel = lfeLevel },
+        var node = CreateNode(
+            pan,
+            p => new PannerNode
+            {
+                Pan = p,
+                SurroundPan = surroundPan,
+                CenterLevel = centerLevel,
+                LfeLevel = lfeLevel,
+            },
             static (_, _) => { },
-            static (p, existing) => ReferenceEquals(p, existing.Pan));
+            static (p, existing) => ReferenceEquals(p, existing.Pan)
+        );
         node.InputLayout = inputLayout;
         node.OutputLayout = ChannelLayout;
         return node;
@@ -305,10 +337,7 @@ public sealed class AudioContext : IDisposable
             return AddNode(Reclaim(existing));
         }
 
-        var node = new GainNode
-        {
-            Gain = gain
-        };
+        var node = new GainNode { Gain = gain };
         return AddNode(node);
     }
 
@@ -321,15 +350,15 @@ public sealed class AudioContext : IDisposable
     {
         ThrowIfDisposed();
 
-        if (_previousNodes?.OfType<ShiftNode>().FirstOrDefault(n => n.Offset is null && n.Shift == shift) is { } existing)
+        if (
+            _previousNodes?.OfType<ShiftNode>().FirstOrDefault(n => n.Offset is null && n.Shift == shift) is
+            { } existing
+        )
         {
             return AddNode(Reclaim(existing));
         }
 
-        var node = new ShiftNode
-        {
-            Shift = shift
-        };
+        var node = new ShiftNode { Shift = shift };
         return AddNode(node);
     }
 
@@ -339,8 +368,12 @@ public sealed class AudioContext : IDisposable
     {
         ThrowIfDisposed();
 
-        if (_previousNodes?.OfType<LevelTapNode>()
-                .FirstOrDefault(n => n.ZIndex == zIndex && n.TimeOffset == timeOffset) is { } existing)
+        if (
+            _previousNodes
+                ?.OfType<LevelTapNode>()
+                .FirstOrDefault(n => n.ZIndex == zIndex && n.TimeOffset == timeOffset) is
+            { } existing
+        )
         {
             return AddNode(Reclaim(existing));
         }
@@ -377,16 +410,15 @@ public sealed class AudioContext : IDisposable
         if (duration <= MediaTime.Zero)
             throw new ArgumentOutOfRangeException(nameof(duration), "Duration must be positive.");
 
-        if (_previousNodes?.OfType<ClipNode>().FirstOrDefault(n => n.Duration == duration && n.Start == start) is { } existing)
+        if (
+            _previousNodes?.OfType<ClipNode>().FirstOrDefault(n => n.Duration == duration && n.Start == start) is
+            { } existing
+        )
         {
             return AddNode(Reclaim(existing));
         }
 
-        var node = new ClipNode
-        {
-            Start = start,
-            Duration = duration
-        };
+        var node = new ClipNode { Start = start, Duration = duration };
         return AddNode(node);
     }
 
@@ -418,7 +450,10 @@ public sealed class AudioContext : IDisposable
         if (sourceSampleRate <= 0)
             throw new ArgumentOutOfRangeException(nameof(sourceSampleRate), "Source sample rate must be positive.");
 
-        if (_previousNodes?.OfType<ResampleNode>().FirstOrDefault(n => n.SourceSampleRate == sourceSampleRate) is { } existing)
+        if (
+            _previousNodes?.OfType<ResampleNode>().FirstOrDefault(n => n.SourceSampleRate == sourceSampleRate) is
+            { } existing
+        )
         {
             return AddNode(Reclaim(existing));
         }
@@ -446,11 +481,7 @@ public sealed class AudioContext : IDisposable
             return AddNode(Reclaim(existing));
         }
 
-        var node = new SpeedNode
-        {
-            Speed = speed,
-            ChannelCount = channelCount
-        };
+        var node = new SpeedNode { Speed = speed, ChannelCount = channelCount };
         return AddNode(node);
     }
 
@@ -459,7 +490,8 @@ public sealed class AudioContext : IDisposable
     /// </summary>
     /// <param name="destination">The destination node.</param>
     /// <returns>The destination node.</returns>
-    public T ConnectTo<T>(T destination) where T : AudioNode
+    public T ConnectTo<T>(T destination)
+        where T : AudioNode
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(destination, nameof(destination));
@@ -515,7 +547,8 @@ public sealed class AudioContext : IDisposable
     /// </summary>
     /// <param name="node">The node to set as current.</param>
     /// <returns>The node.</returns>
-    public T SetCurrent<T>(T node) where T : AudioNode
+    public T SetCurrent<T>(T node)
+        where T : AudioNode
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(node, nameof(node));

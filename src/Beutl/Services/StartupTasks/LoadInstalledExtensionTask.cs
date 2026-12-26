@@ -22,13 +22,13 @@ public sealed class LoadInstalledExtensionTask : StartupTask
         {
             using (Activity? activity = Telemetry.StartActivity("LoadInstalledExtensionTask"))
             {
-                ResolvePackageDependenciesTask resolveTask =
-                    startup.GetTask<ResolvePackageDependenciesTask>();
+                ResolvePackageDependenciesTask resolveTask = startup.GetTask<ResolvePackageDependenciesTask>();
                 await resolveTask.Task;
 
                 HashSet<string> failedPackageIds = new(
                     resolveTask.Failures.Select(f => f.Package.Id),
-                    StringComparer.OrdinalIgnoreCase);
+                    StringComparer.OrdinalIgnoreCase
+                );
 
                 CrashRecoveryPromptTask promptTask = startup.GetTask<CrashRecoveryPromptTask>();
                 await promptTask.Task;
@@ -55,8 +55,12 @@ public sealed class LoadInstalledExtensionTask : StartupTask
     {
         var operations = startup.CreatePackageOperations();
         NuGetVersion host = NuGetVersion.Parse(BeutlApplication.Version);
-        PackageIdentity[] installed = [.. operations.InstalledPackageRepository.GetLocalPackages()
-            .OrderBy(p => p.Id, StringComparer.OrdinalIgnoreCase)];
+        PackageIdentity[] installed =
+        [
+            .. operations
+                .InstalledPackageRepository.GetLocalPackages()
+                .OrderBy(p => p.Id, StringComparer.OrdinalIgnoreCase),
+        ];
         await PrepareExternalUpdateAsync(startup, installed, host);
 
         // A staged replacement loads in the same position as the original extension. The packages
@@ -65,7 +69,15 @@ public sealed class LoadInstalledExtensionTask : StartupTask
         var batch = new List<LocalPackage>();
         async Task LoadBatchAsync()
         {
-            await LoadPackagesAsync(batch, _manager.Prepare, primitives, prepared => _manager.Load(prepared), _logger, activity, Failures);
+            await LoadPackagesAsync(
+                batch,
+                _manager.Prepare,
+                primitives,
+                prepared => _manager.Load(prepared),
+                _logger,
+                activity,
+                Failures
+            );
             batch.Clear();
         }
 
@@ -77,11 +89,17 @@ public sealed class LoadInstalledExtensionTask : StartupTask
                 anyUpdated = true;
                 continue;
             }
-            if (PackageManager.ReadInstalledPackage(package) is not { } item) continue;
+            if (PackageManager.ReadInstalledPackage(package) is not { } item)
+                continue;
             if (failedPackageIds.Contains(item.Name))
             {
-                _logger.LogWarning("Skipping package {PackageName} due to dependency re-resolution failure.", item.Name);
-                Failures.Add((item, new InvalidOperationException($"Dependency re-resolution failed for package '{item.Name}'.")));
+                _logger.LogWarning(
+                    "Skipping package {PackageName} due to dependency re-resolution failure.",
+                    item.Name
+                );
+                Failures.Add(
+                    (item, new InvalidOperationException($"Dependency re-resolution failed for package '{item.Name}'."))
+                );
             }
             else
             {
@@ -97,15 +115,20 @@ public sealed class LoadInstalledExtensionTask : StartupTask
     private async Task PrepareExternalUpdateAsync(Startup startup, PackageIdentity[] installed, NuGetVersion host)
     {
         GlobalConfiguration settings = startup.Configuration;
-        if (!startup.IsAppUpgrade || !settings.UpdateConfig.ShouldUpdateExtensions(true)) return;
+        if (!startup.IsAppUpgrade || !settings.UpdateConfig.ShouldUpdateExtensions(true))
+            return;
         // Give fast updates a chance to load on this launch. The normal check after loading picks
         // up any missing downloads without keeping a project waiting for the store.
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(2));
         try
         {
             bool includeStandalone = settings.UpdateConfig.ShouldUpdateExtensions(false);
-            PackageIdentity[] missing = [.. installed.Where(p => PackageInstaller.FindStagedExtensionUpdate(p, host, includeStandalone) == null)];
-            if (missing.Length == 0) return;
+            PackageIdentity[] missing =
+            [
+                .. installed.Where(p => PackageInstaller.FindStagedExtensionUpdate(p, host, includeStandalone) == null),
+            ];
+            if (missing.Length == 0)
+                return;
             await startup.GetTask<AuthenticationTask>().Task.WaitAsync(deadline.Token);
             await _manager.StageExtensionUpdatesAsync(host, appUpdate: true, deadline.Token, missing);
         }
@@ -127,17 +150,28 @@ public sealed class LoadInstalledExtensionTask : StartupTask
         Action<PreparedPackage> load,
         ILogger logger,
         Activity? activity,
-        ConcurrentBag<(LocalPackage, Exception)> failures)
+        ConcurrentBag<(LocalPackage, Exception)> failures
+    )
     {
         var prepared = new ConcurrentBag<PreparedPackage>();
-        Parallel.ForEach(packages, package => TryLoadPackage(package, () =>
-        {
-            if (prepare(package) is { } result)
-                prepared.Add(result);
-        }, logger, activity, failures));
+        Parallel.ForEach(packages, package =>
+            TryLoadPackage(
+                package,
+                () =>
+                {
+                    if (prepare(package) is { } result)
+                        prepared.Add(result);
+                },
+                logger,
+                activity,
+                failures
+            )
+        );
 
         await loadAfter.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        foreach (PreparedPackage package in prepared.OrderBy(item => item.Package.Name, StringComparer.OrdinalIgnoreCase))
+        foreach (
+            PreparedPackage package in prepared.OrderBy(item => item.Package.Name, StringComparer.OrdinalIgnoreCase)
+        )
         {
             TryLoadPackage(package.Package, () => load(package), logger, activity, failures);
         }
@@ -149,7 +183,8 @@ public sealed class LoadInstalledExtensionTask : StartupTask
         Action load,
         ILogger logger,
         Activity? activity,
-        ConcurrentBag<(LocalPackage, Exception)> failures)
+        ConcurrentBag<(LocalPackage, Exception)> failures
+    )
     {
         try
         {

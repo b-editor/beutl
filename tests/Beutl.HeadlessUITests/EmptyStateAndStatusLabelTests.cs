@@ -24,10 +24,15 @@ public class EmptyStateAndStatusLabelTests
             Title = "Nothing here",
             Description = "Add something to get started.",
             Icon = new FluentIcon { Icon = Icon.Link },
-            Content = new Button { Content = "Add" }
+            Content = new Button { Content = "Add" },
         };
         var panel = new StackPanel { Children = { titleOnly, full } };
-        var window = new Window { Content = panel, Width = 400, Height = 500 };
+        var window = new Window
+        {
+            Content = panel,
+            Width = 400,
+            Height = 500,
+        };
         try
         {
             window.Show();
@@ -48,7 +53,10 @@ public class EmptyStateAndStatusLabelTests
                 Assert.That(full.GetVisualDescendants().OfType<FluentIcon>().Single().Bounds.Width, Is.GreaterThan(0));
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -58,7 +66,12 @@ public class EmptyStateAndStatusLabelTests
         var label = new StatusLabel { Text = "Running" };
         AutomationProperties.SetLiveSetting(empty, AutomationLiveSetting.Polite);
         AutomationProperties.SetLiveSetting(label, AutomationLiveSetting.Assertive);
-        var window = new Window { Content = new StackPanel { Children = { empty, label } }, Width = 400, Height = 200 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { empty, label } },
+            Width = 400,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -66,11 +79,20 @@ public class EmptyStateAndStatusLabelTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(AutomationProperties.GetLiveSetting(Part(empty, "PART_Title")), Is.EqualTo(AutomationLiveSetting.Polite));
-                Assert.That(AutomationProperties.GetLiveSetting(Part(label, "PART_Text")), Is.EqualTo(AutomationLiveSetting.Assertive));
+                Assert.That(
+                    AutomationProperties.GetLiveSetting(Part(empty, "PART_Title")),
+                    Is.EqualTo(AutomationLiveSetting.Polite)
+                );
+                Assert.That(
+                    AutomationProperties.GetLiveSetting(Part(label, "PART_Text")),
+                    Is.EqualTo(AutomationLiveSetting.Assertive)
+                );
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -78,11 +100,17 @@ public class EmptyStateAndStatusLabelTests
     {
         StatusLabel[] labels =
         [
-            .. Enum.GetValues<StatusLabelKind>().Select(kind => new StatusLabel { Kind = kind, Text = kind.ToString() })
+            .. Enum.GetValues<StatusLabelKind>()
+                .Select(kind => new StatusLabel { Kind = kind, Text = kind.ToString() }),
         ];
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         panel.Children.AddRange(labels);
-        var window = new Window { Content = panel, Width = 400, Height = 100 };
+        var window = new Window
+        {
+            Content = panel,
+            Width = 400,
+            Height = 100,
+        };
         try
         {
             window.Show();
@@ -91,10 +119,18 @@ public class EmptyStateAndStatusLabelTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(labels.Select(label => ((ISolidColorBrush)label.Foreground!).Color).Distinct().Count(), Is.EqualTo(labels.Length));
-                Assert.That(labels.Select(label => Part(label, "PART_Text")).OfType<TextBlock>().Select(text => text.Text),
-                    Is.EqualTo(Enum.GetNames<StatusLabelKind>()));
-                Assert.That(labels.Select(label => Part(label, "PART_Text")).OfType<TextBlock>().Select(text => text.FontSize), Is.All.EqualTo(10));
+                Assert.That(
+                    labels.Select(label => ((ISolidColorBrush)label.Foreground!).Color).Distinct().Count(),
+                    Is.EqualTo(labels.Length)
+                );
+                Assert.That(
+                    labels.Select(label => Part(label, "PART_Text")).OfType<TextBlock>().Select(text => text.Text),
+                    Is.EqualTo(Enum.GetNames<StatusLabelKind>())
+                );
+                Assert.That(
+                    labels.Select(label => Part(label, "PART_Text")).OfType<TextBlock>().Select(text => text.FontSize),
+                    Is.All.EqualTo(10)
+                );
             });
 
             StatusLabel changed = labels[0];
@@ -106,9 +142,12 @@ public class EmptyStateAndStatusLabelTests
             HeadlessTestHelpers.Render();
             Assert.That(changed.Foreground, Is.SameAs(neutral));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
-    private static Control Part(Control control, string name)
-        => control.GetVisualDescendants().OfType<Control>().First(child => child.Name == name);
+    private static Control Part(Control control, string name) =>
+        control.GetVisualDescendants().OfType<Control>().First(child => child.Name == name);
 }

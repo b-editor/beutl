@@ -31,7 +31,8 @@ public sealed class VulkanContextIsolationTests
                 Assert.That(
                     () => inner.Begin(innerFramebuffer, [Colors.Transparent]),
                     Throws.InvalidOperationException,
-                    "Vulkan forbids a render pass instance inside another on the same command buffer.");
+                    "Vulkan forbids a render pass instance inside another on the same command buffer."
+                );
             }
             finally
             {
@@ -41,7 +42,8 @@ public sealed class VulkanContextIsolationTests
             Assert.That(
                 () => inner.Begin(innerFramebuffer, [Colors.Transparent]),
                 Throws.Nothing,
-                "The rejected attempt must not leave the batch claimed.");
+                "The rejected attempt must not leave the batch claimed."
+            );
             inner.End();
         });
     }
@@ -56,19 +58,20 @@ public sealed class VulkanContextIsolationTests
             using IRenderPass3D pass = context.CreateRenderPass3D([TextureFormat.RGBA8Unorm], null);
             using IRenderPass3D foreignPass = foreign.CreateRenderPass3D([TextureFormat.RGBA8Unorm], null);
             using ITexture2D foreignColor = CreateColorTexture(foreign);
-            using IFramebuffer3D foreignFramebuffer =
-                foreign.CreateFramebuffer3D(foreignPass, [foreignColor], null);
+            using IFramebuffer3D foreignFramebuffer = foreign.CreateFramebuffer3D(foreignPass, [foreignColor], null);
 
             Assert.Multiple(() =>
             {
                 Assert.That(
                     () => context.CreateFramebuffer3D(pass, [foreignColor], null),
                     Throws.ArgumentException,
-                    "A texture allocated on another device cannot back this context's framebuffer.");
+                    "A texture allocated on another device cannot back this context's framebuffer."
+                );
                 Assert.That(
                     () => pass.Begin(foreignFramebuffer, [Colors.Transparent]),
                     Throws.ArgumentException,
-                    "A framebuffer from another device cannot be bound here.");
+                    "A framebuffer from another device cannot be bound here."
+                );
             });
         });
     }
@@ -83,11 +86,13 @@ public sealed class VulkanContextIsolationTests
             using IBuffer local = context.CreateBuffer(
                 16,
                 BufferUsage.TransferSource | BufferUsage.TransferDestination,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
             using IBuffer other = foreign.CreateBuffer(
                 16,
                 BufferUsage.TransferSource | BufferUsage.TransferDestination,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
 
             Assert.Multiple(() =>
             {
@@ -108,23 +113,32 @@ public sealed class VulkanContextIsolationTests
             using IDisposable? compilerLifetime = compiler as IDisposable;
             byte[] vertex = compiler.CompileToSpirv(Graphics3DTestHelpers.FullscreenVertexShader, ShaderStage.Vertex);
             byte[] fragment = compiler.CompileToSpirv(
-                Graphics3DTestHelpers.PassthroughFragmentShader, ShaderStage.Fragment);
+                Graphics3DTestHelpers.PassthroughFragmentShader,
+                ShaderStage.Fragment
+            );
 
             using IRenderPass3D pass = context.CreateRenderPass3D([TextureFormat.RGBA8Unorm], null);
             DescriptorBinding[] bindings =
-                [new(0, Beutl.Graphics.Backend.DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)];
+            [
+                new(0, Beutl.Graphics.Backend.DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
+            ];
             using IPipeline3D pipeline = context.CreatePipeline3D(
                 pass,
                 vertex,
                 fragment,
                 bindings,
                 VertexInputDescription.Empty,
-                PipelineOptions.Fullscreen);
+                PipelineOptions.Fullscreen
+            );
             using IDescriptorSet descriptors = context.CreateDescriptorSet(
                 pipeline,
-                [new Beutl.Graphics.Backend.DescriptorPoolSize(
-                    Beutl.Graphics.Backend.DescriptorType.CombinedImageSampler,
-                    1)]);
+                [
+                    new Beutl.Graphics.Backend.DescriptorPoolSize(
+                        Beutl.Graphics.Backend.DescriptorType.CombinedImageSampler,
+                        1
+                    ),
+                ]
+            );
 
             using ITexture2D ownTexture = CreateColorTexture(context);
             using ISampler ownSampler = context.CreateSampler();
@@ -133,26 +147,31 @@ public sealed class VulkanContextIsolationTests
             using IBuffer foreignBuffer = foreign.CreateBuffer(
                 256,
                 BufferUsage.UniformBuffer,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(
                     () => descriptors.UpdateTexture(0, foreignTexture, ownSampler),
                     Throws.ArgumentException,
-                    "a texture from another device has no valid image view here");
+                    "a texture from another device has no valid image view here"
+                );
                 Assert.That(
                     () => descriptors.UpdateTexture(0, ownTexture, foreignSampler),
                     Throws.ArgumentException,
-                    "a sampler from another device has no valid handle here");
+                    "a sampler from another device has no valid handle here"
+                );
                 Assert.That(
                     () => descriptors.UpdateBuffer(0, foreignBuffer),
                     Throws.ArgumentException,
-                    "a buffer from another device has no valid handle here");
+                    "a buffer from another device has no valid handle here"
+                );
                 Assert.That(
                     () => descriptors.UpdateTexture(0, ownTexture, ownSampler),
                     Throws.Nothing,
-                    "the control: this context's own resources still write");
+                    "the control: this context's own resources still write"
+                );
             }
 
             context.WaitIdle();
@@ -192,7 +211,8 @@ public sealed class VulkanContextIsolationTests
             PhysicalDeviceFeatures available = ReadAdvertisedFeatures(vulkanContext);
             TestContext.WriteLine(
                 $"advertised int64={available.ShaderInt64} float64={available.ShaderFloat64} "
-                + $"cubeArray={available.ImageCubeArray}");
+                    + $"cubeArray={available.ImageCubeArray}"
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(vulkanContext.SupportsShaderInt64, Is.EqualTo((bool)available.ShaderInt64));
@@ -201,7 +221,8 @@ public sealed class VulkanContextIsolationTests
                     vulkanContext.SupportsImageCubeArray,
                     Is.EqualTo((bool)available.ImageCubeArray),
                     "point-light shadows sample a cube array, so the device has to request the feature "
-                    + "its own views and shaders rely on");
+                        + "its own views and shaders rely on"
+                );
             });
         });
     }
@@ -214,11 +235,8 @@ public sealed class VulkanContextIsolationTests
         {
             // Through the context, which picks the usage flags the format supports. Constructing the texture
             // directly would let this fixture ask for a depth attachment backed by a colour format.
-            using var array = (VulkanTextureArray)context.CreateTextureArray(
-                Width,
-                Height,
-                4,
-                TextureFormat.RGBA8Unorm);
+            using var array = (VulkanTextureArray)
+                context.CreateTextureArray(Width, Height, 4, TextureFormat.RGBA8Unorm);
 
             using (Assert.EnterMultipleScope())
             {
@@ -227,7 +245,8 @@ public sealed class VulkanContextIsolationTests
                     Assert.That(
                         array.GetLayerLayout(layer),
                         Is.EqualTo(ImageLayout.ShaderReadOnlyOptimal),
-                        $"layer {layer}");
+                        $"layer {layer}"
+                    );
                 }
             }
         });
@@ -239,10 +258,8 @@ public sealed class VulkanContextIsolationTests
         VulkanContext context = GpuTestEnvironment.EnsureVulkanAvailable();
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
-            using var cubes = (VulkanTextureCubeArray)context.CreateTextureCubeArray(
-                Height,
-                2,
-                TextureFormat.Depth32Float);
+            using var cubes = (VulkanTextureCubeArray)
+                context.CreateTextureCubeArray(Height, 2, TextureFormat.Depth32Float);
 
             using (Assert.EnterMultipleScope())
             {
@@ -253,7 +270,8 @@ public sealed class VulkanContextIsolationTests
                         Assert.That(
                             cubes.GetLayerLayout(cube * 6 + (uint)face),
                             Is.EqualTo(ImageLayout.ShaderReadOnlyOptimal),
-                            $"cube {cube} face {face}");
+                            $"cube {cube} face {face}"
+                        );
                     }
                 }
             }
@@ -267,6 +285,6 @@ public sealed class VulkanContextIsolationTests
         return features;
     }
 
-    private static ITexture2D CreateColorTexture(IGraphicsContext context)
-        => context.CreateTexture2D(Width, Height, TextureFormat.RGBA8Unorm);
+    private static ITexture2D CreateColorTexture(IGraphicsContext context) =>
+        context.CreateTexture2D(Width, Height, TextureFormat.RGBA8Unorm);
 }

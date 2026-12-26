@@ -21,7 +21,8 @@ public sealed partial class ElementView
         double? afterStartX,
         double leftX,
         double? originalDurationWidth,
-        bool ripple)
+        bool ripple
+    )
     {
         double x = ripple || afterStartX is null ? pointerX : Math.Min(afterStartX.Value, pointerX);
 
@@ -33,13 +34,10 @@ public sealed partial class ElementView
         return x;
     }
 
-    internal static double CalculateLeftResizeX(
-        double pointerX,
-        double? beforeEndX,
-        double? rippleFloorX,
-        bool ripple)
+    internal static double CalculateLeftResizeX(double pointerX, double? beforeEndX, double? rippleFloorX, bool ripple)
     {
-        if (beforeEndX is null) return pointerX;
+        if (beforeEndX is null)
+            return pointerX;
 
         double floor = ripple && rippleFloorX is { } f ? f : beforeEndX.Value;
         return Math.Max(floor, pointerX);
@@ -52,7 +50,11 @@ public sealed partial class ElementView
         MediaTime? leftmost = null;
         foreach (Element other in scene.Children)
         {
-            if (other != element && other.ZIndex.Value == element.ZIndex.Value && other.Range.End <= element.Start.Value)
+            if (
+                other != element
+                && other.ZIndex.Value == element.ZIndex.Value
+                && other.Range.End <= element.Start.Value
+            )
             {
                 if (leftmost is not { } cur || other.Start.Value < cur)
                 {
@@ -88,7 +90,8 @@ public sealed partial class ElementView
     // and leaves the visual stuck where the drag took it.
     private static async Task AnimateToModelAsync(
         (ElementViewModel ViewModel, ElementViewModel.PrepareAnimationContext Context)[] animations,
-        Action<Exception> logFailure)
+        Action<Exception> logFailure
+    )
     {
         try
         {
@@ -112,9 +115,15 @@ public sealed partial class ElementView
             MediaTime? LeftmostUpstreamStart,
             MediaTime? OriginalDuration,
             SlippableMedia.ResizeConstraints? MediaConstraints,
-            bool ResampleRange);
+            bool ResampleRange
+        );
 
-        private enum TrimDragKind { None, Roll, Slide }
+        private enum TrimDragKind
+        {
+            None,
+            Roll,
+            Slide,
+        }
 
         private record struct TrimSegment(
             ElementViewModel ViewModel,
@@ -122,7 +131,8 @@ public sealed partial class ElementView
             double InitialWidth,
             TimeRange InitialRange,
             SlippableMedia.Target? ResampleTarget = null,
-            bool ResampleRange = false);
+            bool ResampleRange = false
+        );
 
         private record struct TrimDragContext(
             TrimDragKind Kind,
@@ -132,7 +142,8 @@ public sealed partial class ElementView
             ElementTrimPair[] RollPairs,
             ElementSlideLane[] SlideLanes,
             double InitialPointerX,
-            Func<MediaTime, MediaTime> ClampDelta);
+            Func<MediaTime, MediaTime> ClampDelta
+        );
 
         private bool _pressed;
         private AlignmentX _resizeType;
@@ -156,7 +167,8 @@ public sealed partial class ElementView
         protected override void OnAttached()
         {
             base.OnAttached();
-            if (AssociatedObject == null) return;
+            if (AssociatedObject == null)
+                return;
 
             AssociatedObject.AddHandler(PointerMovedEvent, OnPointerMoved);
             AssociatedObject.border.AddHandler(PointerPressedEvent, OnBorderPointerPressed);
@@ -214,16 +226,23 @@ public sealed partial class ElementView
 
         private void OnPointerMoved(object? sender, PointerEventArgs e)
         {
-            if (AssociatedObject is not { ViewModel: { } viewModel } view) return;
+            if (AssociatedObject is not { ViewModel: { } viewModel } view)
+                return;
 
             Point point = e.GetPosition(view);
             float scale = viewModel.Timeline.Options.Value.Scale;
             MediaTime pointerFrame = point.X.PixelToTime(scale);
 
-            if (view._timeline is null || !_pressed) return;
+            if (view._timeline is null || !_pressed)
+                return;
 
             _drag ??= DragSession.Begin(
-                viewModel.Timeline.EditorContext, view.border, CommandNames.MoveElement, ConfirmResize, CancelResize);
+                viewModel.Timeline.EditorContext,
+                view.border,
+                CommandNames.MoveElement,
+                ConfirmResize,
+                CancelResize
+            );
             if (_drag is null)
             {
                 // Another gesture holds history.
@@ -267,8 +286,8 @@ public sealed partial class ElementView
                 AlignSharedResizeEdges(scale);
                 PreviewResizeMedia(_resizeContexts, ripple, leftEdge, scale, rate);
 
-                double edge = viewModel.BorderMargin.Value.Left
-                    + (_resizeType == AlignmentX.Right ? viewModel.Width.Value : 0);
+                double edge =
+                    viewModel.BorderMargin.Value.Left + (_resizeType == AlignmentX.Right ? viewModel.Width.Value : 0);
                 bool reachedSnap = snap.DidSnap && Math.Abs(edge - point.X) < 0.01;
                 view.UpdateSnapFeedback(reachedSnap ? snap.Time : null, scale, e.Timestamp);
                 ShowResizeReadout(view, viewModel, ripple, leftEdge, scale, rate, e);
@@ -277,70 +296,127 @@ public sealed partial class ElementView
             }
         }
 
-        private void ShowResizeReadout(ElementView view, ElementViewModel viewModel, bool ripple, bool leftEdge,
-            float scale, Rational rate, PointerEventArgs e)
+        private void ShowResizeReadout(
+            ElementView view,
+            ElementViewModel viewModel,
+            bool ripple,
+            bool leftEdge,
+            float scale,
+            Rational rate,
+            PointerEventArgs e
+        )
         {
-            if (_resizeContexts.Length == 0
-                || viewModel.Timeline.EditorContext.GetService<IElementResizeService>() is not ElementResizeService resize)
+            if (
+                _resizeContexts.Length == 0
+                || viewModel.Timeline.EditorContext.GetService<IElementResizeService>()
+                    is not ElementResizeService resize
+            )
                 return;
 
             Element anchor = _resizeContexts.Any(ctx => ctx.ViewModel == viewModel)
                 ? viewModel.Model
                 : _resizeContexts[0].ViewModel.Model;
-            ElementResizeRequest[] requests = GetResizeRequests(_resizeContexts, ripple, leftEdge, scale, rate, addHeaders: false);
-            TimeRange result = resize.PreviewResize(viewModel.Scene, requests, ripple, anchor, _resizeMediaConstraints).Range;
+            ElementResizeRequest[] requests = GetResizeRequests(
+                _resizeContexts,
+                ripple,
+                leftEdge,
+                scale,
+                rate,
+                addHeaders: false
+            );
+            TimeRange result = resize
+                .PreviewResize(viewModel.Scene, requests, ripple, anchor, _resizeMediaConstraints)
+                .Range;
             MediaTime previousEdge = leftEdge ? anchor.Start.Value : anchor.Range.End;
             MediaTime resultingEdge = leftEdge ? result.Start : result.End;
-            string details = string.Format(leftEdge ? Strings.TimelineDrag_StartLength : Strings.TimelineDrag_EndLength,
-                view.FormatDragTime(resultingEdge), view.FormatDragTime(result.Duration));
+            string details = string.Format(
+                leftEdge ? Strings.TimelineDrag_StartLength : Strings.TimelineDrag_EndLength,
+                view.FormatDragTime(resultingEdge),
+                view.FormatDragTime(result.Duration)
+            );
             view.ShowDragReadout(e, resultingEdge - previousEdge, details);
         }
 
-        private static void PreviewResizeMedia(ElementResizeContext[] contexts, bool ripple, bool leftEdge, float scale, Rational rate)
+        private static void PreviewResizeMedia(
+            ElementResizeContext[] contexts,
+            bool ripple,
+            bool leftEdge,
+            float scale,
+            Rational rate
+        )
         {
             MediaTime? sharedEdge = contexts.Length > 1 ? GetSharedResizeEdge(contexts, leftEdge, scale, rate) : null;
             foreach (ElementResizeContext ctx in contexts)
             {
-                if (!ctx.ResampleRange) continue;
+                if (!ctx.ResampleRange)
+                    continue;
 
-                TimeRange range = contexts.Length == 1
-                    ? ctx.ViewModel.GetResizeRange(ripple, leftEdge, scale, rate)
-                    : GetGroupResizeRange(ctx, leftEdge, scale, rate, sharedEdge);
-                ctx.ViewModel.UpdateMediaPreview(0, new ElementViewModel.MediaPreviewMapping(MediaTime.Zero,
-                    range.Start - ctx.RecordedStartTime, range.Duration - (ctx.RecordedEndTime - ctx.RecordedStartTime)));
+                TimeRange range =
+                    contexts.Length == 1
+                        ? ctx.ViewModel.GetResizeRange(ripple, leftEdge, scale, rate)
+                        : GetGroupResizeRange(ctx, leftEdge, scale, rate, sharedEdge);
+                ctx.ViewModel.UpdateMediaPreview(
+                    0,
+                    new ElementViewModel.MediaPreviewMapping(
+                        MediaTime.Zero,
+                        range.Start - ctx.RecordedStartTime,
+                        range.Duration - (ctx.RecordedEndTime - ctx.RecordedStartTime)
+                    )
+                );
             }
         }
 
         // Mirror the release commit exactly: snap both endpoints with the same
         // function, round to the frame rate, clamp to the bounds captured at drag
         // start. Only the pointer's final, reachable target produces alignment feedback.
-        private void PreviewTrimDrag(ElementView view, MediaTime pointerFrame, float scale, bool alt, Rational rate, PointerEventArgs e)
+        private void PreviewTrimDrag(
+            ElementView view,
+            MediaTime pointerFrame,
+            float scale,
+            bool alt,
+            Rational rate,
+            PointerEventArgs e
+        )
         {
             SnapResult snap = view.SnapTime(pointerFrame, scale, alt);
             MediaTime requestedDelta = view.GetSnappedDragDelta(_trimDrag.InitialPointerX, snap.Time, scale, alt, rate);
             MediaTime previewDelta = _trimDrag.ClampDelta(requestedDelta);
             ApplyTrimDragPreview(previewDelta, scale);
-            view.UpdateSnapFeedback(snap.DidSnap && previewDelta == requestedDelta ? snap.Time : null, scale, e.Timestamp);
+            view.UpdateSnapFeedback(
+                snap.DidSnap && previewDelta == requestedDelta ? snap.Time : null,
+                scale,
+                e.Timestamp
+            );
 
             Element anchor = view.ViewModel.Model;
             string details;
             if (_trimDrag.Kind == TrimDragKind.Roll)
             {
                 ElementTrimPair pair = _trimDrag.RollPairs.First(pair => pair.Front == anchor || pair.Back == anchor);
-                details = string.Format(Strings.TimelineDrag_RollLengths,
+                details = string.Format(
+                    Strings.TimelineDrag_RollLengths,
                     view.FormatDragTime(pair.Front.Length.Value + previewDelta),
-                    view.FormatDragTime(pair.Back.Length.Value - previewDelta));
+                    view.FormatDragTime(pair.Back.Length.Value - previewDelta)
+                );
             }
             else
             {
-                details = string.Format(Strings.TimelineDrag_StartEnd,
+                details = string.Format(
+                    Strings.TimelineDrag_StartEnd,
                     view.FormatDragTime(anchor.Start.Value + previewDelta),
-                    view.FormatDragTime(anchor.Range.End + previewDelta));
+                    view.FormatDragTime(anchor.Range.End + previewDelta)
+                );
             }
             view.ShowDragReadout(e, previewDelta, details);
         }
 
-        private static void PreviewRightEdge(ElementResizeContext ctx, double pointerX, float scale, double minWidth, bool ripple)
+        private static void PreviewRightEdge(
+            ElementResizeContext ctx,
+            double pointerX,
+            float scale,
+            double minWidth,
+            bool ripple
+        )
         {
             double left = ctx.ViewModel.BorderMargin.Value.Left;
             double x = CalculateRightResizeX(
@@ -348,7 +424,8 @@ public sealed partial class ElementView
                 ctx.After?.Start.Value.TimeToPixel(scale),
                 left,
                 ctx.OriginalDuration?.TimeToPixel(scale),
-                ripple);
+                ripple
+            );
 
             double width = Math.Max(x - left, minWidth);
             if (ctx.MediaConstraints is { } constraints)
@@ -356,16 +433,18 @@ public sealed partial class ElementView
             ctx.ViewModel.Width.Value = width;
         }
 
-        private static void PreviewLeftEdge(ElementResizeContext ctx, double pointerX, float scale, double minWidth, bool ripple)
+        private static void PreviewLeftEdge(
+            ElementResizeContext ctx,
+            double pointerX,
+            float scale,
+            double minWidth,
+            bool ripple
+        )
         {
             double? rippleFloorX = ctx.LeftmostUpstreamStart is { } upstreamStart
                 ? (ctx.RecordedStartTime - upstreamStart).TimeToPixel(scale)
                 : null;
-            double x = CalculateLeftResizeX(
-                pointerX,
-                ctx.Before?.Range.End.TimeToPixel(scale),
-                rippleFloorX,
-                ripple);
+            double x = CalculateLeftResizeX(pointerX, ctx.Before?.Range.End.TimeToPixel(scale), rippleFloorX, ripple);
             if (ctx.MediaConstraints is { } constraints)
             {
                 x = constraints.ClampStart(x.PixelToTime(scale)).TimeToPixel(scale);
@@ -403,7 +482,10 @@ public sealed partial class ElementView
             foreach (TrimSegment middle in ctx.Middles)
             {
                 if (middle.ResampleRange)
-                    middle.ViewModel.UpdateMediaPreview(0, new ElementViewModel.MediaPreviewMapping(MediaTime.Zero, delta));
+                    middle.ViewModel.UpdateMediaPreview(
+                        0,
+                        new ElementViewModel.MediaPreviewMapping(MediaTime.Zero, delta)
+                    );
                 middle.ViewModel.BorderMargin.Value = new Thickness(middle.InitialLeft + deltaPixels, 0, 0, 0);
             }
 
@@ -425,7 +507,8 @@ public sealed partial class ElementView
                 return;
             }
 
-            if (AssociatedObject is not { _timeline: not null, ViewModel: { } viewModel } view) return;
+            if (AssociatedObject is not { _timeline: not null, ViewModel: { } viewModel } view)
+                return;
 
             if (viewModel.Timeline.IsRazorMode.Value)
             {
@@ -438,8 +521,8 @@ public sealed partial class ElementView
             }
 
             PointerPoint point = e.GetCurrentPoint(view.border);
-            bool leftButton = point.Properties.IsLeftButtonPressed
-                              && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Alt;
+            bool leftButton =
+                point.Properties.IsLeftButtonPressed && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Alt;
 
             // Slide is a body-drag gesture (SlideTool_Description: "Drag a clip"), so it must
             // start on the clip body where the cursor is Arrow, not only on the resize edge.
@@ -488,35 +571,51 @@ public sealed partial class ElementView
         private void BeginEdgeResize(ElementViewModel viewModel)
         {
             ElementViewModel[] participants = _resizeType is AlignmentX.Left or AlignmentX.Right
-                ? TrimGroupCollector.CollectResizeMembers(viewModel.GetLinkedOrSelectedModels(), viewModel.Model,
-                        _resizeType == AlignmentX.Left)
+                ? TrimGroupCollector
+                    .CollectResizeMembers(
+                        viewModel.GetLinkedOrSelectedModels(),
+                        viewModel.Model,
+                        _resizeType == AlignmentX.Left
+                    )
                     .Select(viewModel.Timeline.GetViewModelFor)
                     .OfType<ElementViewModel>()
                     .Where(elem => elem.IsEditable.Value)
                     .ToArray()
                 : [viewModel];
 
-            bool clampToOriginal = viewModel.Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.ClampResizeToOriginalLength.Value;
+            bool clampToOriginal = viewModel
+                .Timeline.EditorContext.GetRequiredService<GlobalConfiguration>()
+                .EditorConfig.ClampResizeToOriginalLength.Value;
             var timingPeers = participants.Select(elem => elem.Model).ToHashSet();
 
-            _resizeContexts = participants.Select(elem =>
-            {
-                var constraints = clampToOriginal ? SlippableMedia.CreateResizeConstraints(elem.Model, elem.Timeline.EditorContext.GetRequiredService<DecoderRegistry>(), timingPeers) : null;
-                MediaTime? originalDuration = _resizeType == AlignmentX.Right && constraints?.HasMonotonicDuration == true
-                    ? constraints.GetMaximumDuration()
-                    : null;
+            _resizeContexts = participants
+                .Select(elem =>
+                {
+                    var constraints = clampToOriginal
+                        ? SlippableMedia.CreateResizeConstraints(
+                            elem.Model,
+                            elem.Timeline.EditorContext.GetRequiredService<DecoderRegistry>(),
+                            timingPeers
+                        )
+                        : null;
+                    MediaTime? originalDuration =
+                        _resizeType == AlignmentX.Right && constraints?.HasMonotonicDuration == true
+                            ? constraints.GetMaximumDuration()
+                            : null;
 
-                return new ElementResizeContext(
-                    ViewModel: elem,
-                    Before: elem.Model.GetBefore(elem.Model.ZIndex.Value, elem.Model.Start.Value),
-                    After: elem.Model.GetAfter(elem.Model.ZIndex.Value, elem.Model.Range.End),
-                    RecordedStartTime: elem.Model.Start.Value,
-                    RecordedEndTime: elem.Model.Range.End,
-                    LeftmostUpstreamStart: GetLeftmostUpstreamStart(viewModel.Scene, elem.Model),
-                    OriginalDuration: originalDuration,
-                    MediaConstraints: constraints,
-                    ResampleRange: elem.RequiresResampledRangePreview(startChanges: _resizeType == AlignmentX.Left));
-            }).ToArray();
+                    return new ElementResizeContext(
+                        ViewModel: elem,
+                        Before: elem.Model.GetBefore(elem.Model.ZIndex.Value, elem.Model.Start.Value),
+                        After: elem.Model.GetAfter(elem.Model.ZIndex.Value, elem.Model.Range.End),
+                        RecordedStartTime: elem.Model.Start.Value,
+                        RecordedEndTime: elem.Model.Range.End,
+                        LeftmostUpstreamStart: GetLeftmostUpstreamStart(viewModel.Scene, elem.Model),
+                        OriginalDuration: originalDuration,
+                        MediaConstraints: constraints,
+                        ResampleRange: elem.RequiresResampledRangePreview(startChanges: _resizeType == AlignmentX.Left)
+                    );
+                })
+                .ToArray();
             _resizeMediaConstraints = clampToOriginal
                 ? _resizeContexts.ToDictionary(ctx => ctx.ViewModel.Model, ctx => ctx.MediaConstraints!)
                 : null;
@@ -524,13 +623,19 @@ public sealed partial class ElementView
 
         private void AlignSharedResizeEdges(float scale)
         {
-            var limits = _resizeContexts.Select(ctx => ctx.MediaConstraints)
-                .OfType<SlippableMedia.ResizeConstraints>().ToArray();
-            if (!limits.Any(limit => limit.HasSharedClock)) return;
+            var limits = _resizeContexts
+                .Select(ctx => ctx.MediaConstraints)
+                .OfType<SlippableMedia.ResizeConstraints>()
+                .ToArray();
+            if (!limits.Any(limit => limit.HasSharedClock))
+                return;
             bool leftEdge = _resizeType == AlignmentX.Left;
-            MediaTime delta = _resizeContexts.Select(ctx => leftEdge
-                    ? ctx.ViewModel.BorderMargin.Value.Left.PixelToTime(scale) - ctx.RecordedStartTime
-                    : ctx.ViewModel.Width.Value.PixelToTime(scale) - (ctx.RecordedEndTime - ctx.RecordedStartTime))
+            MediaTime delta = _resizeContexts
+                .Select(ctx =>
+                    leftEdge
+                        ? ctx.ViewModel.BorderMargin.Value.Left.PixelToTime(scale) - ctx.RecordedStartTime
+                        : ctx.ViewModel.Width.Value.PixelToTime(scale) - (ctx.RecordedEndTime - ctx.RecordedStartTime)
+                )
                 .MinBy(value => Math.Abs(value.Flicks));
             delta = SlippableMedia.ClampSharedResizeDelta(limits, delta, leftEdge);
             foreach (ElementResizeContext ctx in _resizeContexts)
@@ -544,24 +649,47 @@ public sealed partial class ElementView
 
         private bool TryStartRollDrag(ElementViewModel viewModel, Point position)
         {
-            if (_resizeType is not (AlignmentX.Left or AlignmentX.Right)) return false;
+            if (_resizeType is not (AlignmentX.Left or AlignmentX.Right))
+                return false;
 
             IReadOnlyList<ElementTrimPair>? pairs = TrimGroupCollector.CollectRollPairs(
-                viewModel.Scene, CollectTrimMembers(viewModel), viewModel.Model, _resizeType == AlignmentX.Left, out _);
-            if (pairs is null) return false;
+                viewModel.Scene,
+                CollectTrimMembers(viewModel),
+                viewModel.Model,
+                _resizeType == AlignmentX.Left,
+                out _
+            );
+            if (pairs is null)
+                return false;
 
-            var constraints = ElementResizeService.CreateTrimConstraints(viewModel.Scene, pairs, viewModel.Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig, viewModel.Timeline.EditorContext.GetRequiredService<DecoderRegistry>());
+            var constraints = ElementResizeService.CreateTrimConstraints(
+                viewModel.Scene,
+                pairs,
+                viewModel.Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig,
+                viewModel.Timeline.EditorContext.GetRequiredService<DecoderRegistry>()
+            );
             var fronts = new TrimSegment[pairs.Count];
             var backs = new TrimSegment[pairs.Count];
             for (int i = 0; i < pairs.Count; i++)
             {
                 ElementViewModel? frontVm = viewModel.Timeline.GetViewModelFor(pairs[i].Front);
                 ElementViewModel? backVm = viewModel.Timeline.GetViewModelFor(pairs[i].Back);
-                if (frontVm is null || backVm is null) return false;
-                fronts[i] = new TrimSegment(frontVm, frontVm.BorderMargin.Value.Left, frontVm.Width.Value, frontVm.Model.Range,
-                    ResampleRange: frontVm.RequiresResampledRangePreview(startChanges: false));
-                backs[i] = new TrimSegment(backVm, backVm.BorderMargin.Value.Left, backVm.Width.Value, backVm.Model.Range,
-                    backVm.FindResampledThumbnailTarget(constraints.BackTargets, trim: true));
+                if (frontVm is null || backVm is null)
+                    return false;
+                fronts[i] = new TrimSegment(
+                    frontVm,
+                    frontVm.BorderMargin.Value.Left,
+                    frontVm.Width.Value,
+                    frontVm.Model.Range,
+                    ResampleRange: frontVm.RequiresResampledRangePreview(startChanges: false)
+                );
+                backs[i] = new TrimSegment(
+                    backVm,
+                    backVm.BorderMargin.Value.Left,
+                    backVm.Width.Value,
+                    backVm.Model.Range,
+                    backVm.FindResampledThumbnailTarget(constraints.BackTargets, trim: true)
+                );
             }
 
             _trimDrag = new TrimDragContext(
@@ -572,19 +700,27 @@ public sealed partial class ElementView
                 RollPairs: pairs.ToArray(),
                 SlideLanes: [],
                 InitialPointerX: position.X,
-                ClampDelta: constraints.Clamp);
+                ClampDelta: constraints.Clamp
+            );
             return true;
         }
 
         private bool TryStartSlideDrag(ElementViewModel viewModel, Point position)
         {
             IReadOnlyList<ElementSlideLane>? lanes = TrimGroupCollector.CollectSlideLanes(
-                viewModel.Scene, CollectTrimMembers(viewModel));
-            if (lanes is null) return false;
+                viewModel.Scene,
+                CollectTrimMembers(viewModel)
+            );
+            if (lanes is null)
+                return false;
 
-            var constraints = ElementResizeService.CreateTrimConstraints(viewModel.Scene,
-                lanes.Select(l => new ElementTrimPair(l.Front, l.Back)).ToArray(), viewModel.Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig,
-                viewModel.Timeline.EditorContext.GetRequiredService<DecoderRegistry>(), lanes.SelectMany(l => l.Middles));
+            var constraints = ElementResizeService.CreateTrimConstraints(
+                viewModel.Scene,
+                lanes.Select(l => new ElementTrimPair(l.Front, l.Back)).ToArray(),
+                viewModel.Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig,
+                viewModel.Timeline.EditorContext.GetRequiredService<DecoderRegistry>(),
+                lanes.SelectMany(l => l.Middles)
+            );
             var fronts = new TrimSegment[lanes.Count];
             var backs = new TrimSegment[lanes.Count];
             var middles = new List<TrimSegment>();
@@ -592,18 +728,37 @@ public sealed partial class ElementView
             {
                 ElementViewModel? frontVm = viewModel.Timeline.GetViewModelFor(lanes[i].Front);
                 ElementViewModel? backVm = viewModel.Timeline.GetViewModelFor(lanes[i].Back);
-                if (frontVm is null || backVm is null) return false;
-                fronts[i] = new TrimSegment(frontVm, frontVm.BorderMargin.Value.Left, frontVm.Width.Value, frontVm.Model.Range,
-                    ResampleRange: frontVm.RequiresResampledRangePreview(startChanges: false));
-                backs[i] = new TrimSegment(backVm, backVm.BorderMargin.Value.Left, backVm.Width.Value, backVm.Model.Range,
-                    backVm.FindResampledThumbnailTarget(constraints.BackTargets, trim: true));
+                if (frontVm is null || backVm is null)
+                    return false;
+                fronts[i] = new TrimSegment(
+                    frontVm,
+                    frontVm.BorderMargin.Value.Left,
+                    frontVm.Width.Value,
+                    frontVm.Model.Range,
+                    ResampleRange: frontVm.RequiresResampledRangePreview(startChanges: false)
+                );
+                backs[i] = new TrimSegment(
+                    backVm,
+                    backVm.BorderMargin.Value.Left,
+                    backVm.Width.Value,
+                    backVm.Model.Range,
+                    backVm.FindResampledThumbnailTarget(constraints.BackTargets, trim: true)
+                );
 
                 foreach (Element middle in lanes[i].Middles)
                 {
                     ElementViewModel? middleVm = viewModel.Timeline.GetViewModelFor(middle);
-                    if (middleVm is null) return false;
-                    middles.Add(new TrimSegment(middleVm, middleVm.BorderMargin.Value.Left, middleVm.Width.Value, middleVm.Model.Range,
-                        ResampleRange: middleVm.RequiresResampledRangePreview(startChanges: true)));
+                    if (middleVm is null)
+                        return false;
+                    middles.Add(
+                        new TrimSegment(
+                            middleVm,
+                            middleVm.BorderMargin.Value.Left,
+                            middleVm.Width.Value,
+                            middleVm.Model.Range,
+                            ResampleRange: middleVm.RequiresResampledRangePreview(startChanges: true)
+                        )
+                    );
                 }
             }
 
@@ -615,13 +770,15 @@ public sealed partial class ElementView
                 RollPairs: [],
                 SlideLanes: lanes.ToArray(),
                 InitialPointerX: position.X,
-                ClampDelta: constraints.Clamp);
+                ClampDelta: constraints.Clamp
+            );
             return true;
         }
 
         private void OnBorderPointerReleased(object? sender, PointerReleasedEventArgs e)
         {
-            if (!_pressed) return;
+            if (!_pressed)
+                return;
 
             e.Handled = true;
             if (AssociatedObject is { } view)
@@ -654,8 +811,8 @@ public sealed partial class ElementView
                     return;
                 }
 
-                bool ripple = viewModel.Timeline.IsRippleEnabled.Value
-                    && _resizeType is AlignmentX.Right or AlignmentX.Left;
+                bool ripple =
+                    viewModel.Timeline.IsRippleEnabled.Value && _resizeType is AlignmentX.Right or AlignmentX.Left;
                 bool leftEdge = _resizeType == AlignmentX.Left;
 
                 if (contexts.Length == 1)
@@ -678,18 +835,24 @@ public sealed partial class ElementView
             Rational rate = viewModel.Scene.GetFrameRate();
             bool alt = _lastAlt;
             MediaTime delta = view.GetSnappedDragDelta(
-                ctx.InitialPointerX, view.SnapTime(_lastPosition.X.PixelToTime(scale), scale, alt).Time, scale, alt, rate);
+                ctx.InitialPointerX,
+                view.SnapTime(_lastPosition.X.PixelToTime(scale), scale, alt).Time,
+                scale,
+                alt,
+                rate
+            );
 
             RestoreTrimDragVisuals(ctx);
 
             bool applied = false;
             if (delta != MediaTime.Zero)
             {
-                IElementResizeService resizeService = viewModel.Timeline.EditorContext
-                    .GetRequiredService<IElementResizeService>();
-                applied = ctx.Kind == TrimDragKind.Roll
-                    ? resizeService.Roll(viewModel.Scene, ctx.RollPairs, delta)
-                    : resizeService.Slide(viewModel.Scene, ctx.SlideLanes, delta);
+                IElementResizeService resizeService =
+                    viewModel.Timeline.EditorContext.GetRequiredService<IElementResizeService>();
+                applied =
+                    ctx.Kind == TrimDragKind.Roll
+                        ? resizeService.Roll(viewModel.Scene, ctx.RollPairs, delta)
+                        : resizeService.Slide(viewModel.Scene, ctx.SlideLanes, delta);
             }
 
             EndTrimMediaPreviews(ctx, applied, scale);
@@ -704,10 +867,13 @@ public sealed partial class ElementView
 
             foreach (TrimSegment middle in ctx.Middles)
             {
-                if (!middle.ResampleRange) continue;
+                if (!middle.ResampleRange)
+                    continue;
                 MediaTime startDelta = middle.ViewModel.Model.Start.Value - middle.InitialRange.Start;
-                middle.ViewModel.EndMediaPreview(committed,
-                    appliedMapping: new ElementViewModel.MediaPreviewMapping(MediaTime.Zero, startDelta));
+                middle.ViewModel.EndMediaPreview(
+                    committed,
+                    appliedMapping: new ElementViewModel.MediaPreviewMapping(MediaTime.Zero, startDelta)
+                );
             }
 
             foreach (TrimSegment back in ctx.Backs)
@@ -727,20 +893,37 @@ public sealed partial class ElementView
             return edge.PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
         }
 
-        private static MediaTime? GetSharedResizeEdge(ElementResizeContext[] contexts, bool leftEdge, float scale, Rational rate)
-            => contexts.Any(ctx => ctx.MediaConstraints?.HasSharedClock == true)
+        private static MediaTime? GetSharedResizeEdge(
+            ElementResizeContext[] contexts,
+            bool leftEdge,
+            float scale,
+            Rational rate
+        ) =>
+            contexts.Any(ctx => ctx.MediaConstraints?.HasSharedClock == true)
                 ? RoundResizeEdge(contexts[0], leftEdge, scale, rate)
                 : null;
 
-        private static TimeRange GetGroupResizeRange(ElementResizeContext ctx, bool leftEdge, float scale, Rational rate, MediaTime? sharedEdge)
+        private static TimeRange GetGroupResizeRange(
+            ElementResizeContext ctx,
+            bool leftEdge,
+            float scale,
+            Rational rate,
+            MediaTime? sharedEdge
+        )
         {
             // Round the moving edge once so clips with sub-frame starts keep their shared edge.
             MediaTime edge = sharedEdge ?? RoundResizeEdge(ctx, leftEdge, scale, rate);
             return TrimGroupCollector.GetResizeRange(ctx.RecordedStartTime, ctx.RecordedEndTime, edge, leftEdge);
         }
 
-        private static ElementResizeRequest[] GetResizeRequests(ElementResizeContext[] contexts, bool ripple, bool leftEdge,
-            float scale, Rational rate, bool addHeaders)
+        private static ElementResizeRequest[] GetResizeRequests(
+            ElementResizeContext[] contexts,
+            bool ripple,
+            bool leftEdge,
+            float scale,
+            Rational rate,
+            bool addHeaders
+        )
         {
             if (contexts.Length == 1)
                 return [contexts[0].ViewModel.GetResizeRequest(ripple, leftEdge, scale, rate, addHeaders)];
@@ -757,7 +940,12 @@ public sealed partial class ElementView
             return requests;
         }
 
-        private static void CommitGroupResize(ElementViewModel viewModel, ElementResizeContext[] contexts, bool ripple, bool leftEdge)
+        private static void CommitGroupResize(
+            ElementViewModel viewModel,
+            ElementResizeContext[] contexts,
+            bool ripple,
+            bool leftEdge
+        )
         {
             var animations = contexts
                 .Select(x => (ViewModel: x.ViewModel, Context: x.ViewModel.PrepareAnimation()))
@@ -766,10 +954,17 @@ public sealed partial class ElementView
             float scale = viewModel.Timeline.Options.Value.Scale;
             Rational rate = viewModel.Scene.GetFrameRate();
 
-            ElementResizeRequest[] requests = GetResizeRequests(contexts, ripple, leftEdge, scale, rate, addHeaders: true);
+            ElementResizeRequest[] requests = GetResizeRequests(
+                contexts,
+                ripple,
+                leftEdge,
+                scale,
+                rate,
+                addHeaders: true
+            );
 
-            viewModel.Timeline.EditorContext
-                .GetRequiredService<IElementResizeService>()
+            viewModel
+                .Timeline.EditorContext.GetRequiredService<IElementResizeService>()
                 .Resize(viewModel.Scene, requests, ripple);
 
             foreach (ElementResizeContext ctx in contexts)
@@ -777,9 +972,9 @@ public sealed partial class ElementView
                 ctx.ViewModel.EndResizeMediaPreview(ctx.RecordedStartTime, ctx.RecordedEndTime);
             }
 
-            _ = AnimateToModelAsync(
-                animations,
-                ex => s_logger.LogWarning(ex, "Animation failed after a group resize; snapping visuals to model."));
+            _ = AnimateToModelAsync(animations, ex =>
+                s_logger.LogWarning(ex, "Animation failed after a group resize; snapping visuals to model.")
+            );
         }
 
         private static void RestoreTrimDragVisuals(TrimDragContext ctx)

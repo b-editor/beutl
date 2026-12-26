@@ -22,7 +22,9 @@ public class GenerativePaletteTests
         for (int i = 0; i < 50; i++)
         {
             var palette = CompositionTemplateCatalog.GeneratePalette($"variety-seed-{i}", 0);
-            palettes.Add($"{palette.BackgroundA}|{palette.BackgroundB}|{palette.Accent}|{palette.SecondaryAccent}|{palette.Foreground}");
+            palettes.Add(
+                $"{palette.BackgroundA}|{palette.BackgroundB}|{palette.Accent}|{palette.SecondaryAccent}|{palette.Foreground}"
+            );
         }
 
         Assert.That(palettes.Count, Is.GreaterThan(20), $"Only {palettes.Count} distinct palettes across 50 seeds.");
@@ -34,8 +36,11 @@ public class GenerativePaletteTests
     [Test]
     public void GeneratePalette_ForegroundCanBeTealTinted()
     {
-        bool anyTeal = Enumerable.Range(0, 200)
-            .Select(i => Color.Parse(CompositionTemplateCatalog.GeneratePalette($"teal-seed-{i}", 0).Foreground).ToHsv().H)
+        bool anyTeal = Enumerable
+            .Range(0, 200)
+            .Select(i =>
+                Color.Parse(CompositionTemplateCatalog.GeneratePalette($"teal-seed-{i}", 0).Foreground).ToHsv().H
+            )
             .Any(hue => hue is > 170 and < 220);
 
         Assert.That(anyTeal, Is.True);

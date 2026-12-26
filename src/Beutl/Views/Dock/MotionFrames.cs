@@ -17,7 +17,8 @@ internal sealed class MotionFrames(Visual owner, Func<TimeSpan, bool> step)
 
     public void Start()
     {
-        if (_run is not null || TopLevel.GetTopLevel(owner) is not { } topLevel) return;
+        if (_run is not null || TopLevel.GetTopLevel(owner) is not { } topLevel)
+            return;
 
         object run = _run = new object();
         TimeSpan? last = null;
@@ -25,7 +26,8 @@ internal sealed class MotionFrames(Visual owner, Func<TimeSpan, bool> step)
 
         void OnFrame(TimeSpan now)
         {
-            if (_run != run) return;
+            if (_run != run)
+                return;
 
             TimeSpan elapsed = last is { } before ? now - before : s_firstStep;
             last = now;

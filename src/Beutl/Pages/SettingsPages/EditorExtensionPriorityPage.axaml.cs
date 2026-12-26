@@ -1,10 +1,8 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Interactivity;
-
 using Beutl.Editor.Components.Helpers;
 using Beutl.ViewModels.SettingsPages;
-
 using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Pages.SettingsPages;
@@ -30,8 +28,11 @@ public sealed partial class EditorExtensionPriorityPage : UserControl
                 CloseButtonText = Strings.Cancel,
                 Content = new TextBox
                 {
-                    [!TextBox.TextProperty] = new ReflectionBinding("FileExtensionInput.Value") { Mode = BindingMode.TwoWay }
-                }
+                    [!TextBox.TextProperty] = new ReflectionBinding("FileExtensionInput.Value")
+                    {
+                        Mode = BindingMode.TwoWay,
+                    },
+                },
             };
             await dialog.ShowForViewAsync(this);
         }

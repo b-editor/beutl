@@ -57,7 +57,11 @@ public sealed class FFmpegReaderVariableFrameRateTests
     [TestCase("vfr-screen.mp4", 161)]
     public void The_frame_count_ends_where_the_stream_ends(string name, int numFrames)
     {
-        using var reader = new FFmpegReader(FixturePath(name), new MediaOptions(MediaMode.Video), new FFmpegDecodingSettings());
+        using var reader = new FFmpegReader(
+            FixturePath(name),
+            new MediaOptions(MediaMode.Video),
+            new FFmpegDecodingSettings()
+        );
 
         Assert.Multiple(() =>
         {

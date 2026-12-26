@@ -16,7 +16,12 @@ public sealed class BackgroundToolContentTests
     public void Content_that_is_not_shown_works_beyond_the_window_until_its_tab_takes_it()
     {
         var tab = new ContentControl();
-        var window = new Window { Width = 600, Height = 400, Content = tab };
+        var window = new Window
+        {
+            Width = 600,
+            Height = 400,
+            Content = tab,
+        };
         var content = new Border();
         try
         {
@@ -62,7 +67,10 @@ public sealed class BackgroundToolContentTests
                 Assert.That(OverlayLayer.GetOverlayLayer(window)!.Children, Is.Empty);
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // The editor of a scene that is not shown keeps its tabs with their content, and is shown again as it is.
@@ -74,7 +82,12 @@ public sealed class BackgroundToolContentTests
         var content = new Border();
         var tab = new ContentControl { DataContext = new object(), Content = content };
         var scene = new Border { Child = tab };
-        var window = new Window { Width = 600, Height = 400, Content = scene };
+        var window = new Window
+        {
+            Width = 600,
+            Height = 400,
+            Content = scene,
+        };
         try
         {
             window.Show();
@@ -87,7 +100,8 @@ public sealed class BackgroundToolContentTests
             Assert.That(background.IsParked, Is.True);
             Assert.That(tab.Content, Is.Null);
 
-            if (!whileActive) background.Dispose();
+            if (!whileActive)
+                background.Dispose();
             window.Content = scene;
             HeadlessTestHelpers.Render(2);
             Assert.Multiple(() =>
@@ -97,6 +111,9 @@ public sealed class BackgroundToolContentTests
                 Assert.That(content.FindAncestorOfType<ContentControl>(), Is.SameAs(tab));
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 }

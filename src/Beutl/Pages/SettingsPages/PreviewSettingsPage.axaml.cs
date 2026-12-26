@@ -20,8 +20,11 @@ public sealed partial class PreviewSettingsPage : UserControl
     {
         base.OnAttachedToVisualTree(e);
         // A headless window has no HWND.
-        if (!OperatingSystem.IsWindows() || TopLevel.GetTopLevel(this) is not WindowBase window
-            || window.TryGetPlatformHandle() is not { Handle: not 0 } handle)
+        if (
+            !OperatingSystem.IsWindows()
+            || TopLevel.GetTopLevel(this) is not WindowBase window
+            || window.TryGetPlatformHandle() is not { Handle: not 0 } handle
+        )
         {
             return;
         }
@@ -64,8 +67,11 @@ public sealed partial class PreviewSettingsPage : UserControl
     private void ShowDisplay()
     {
         // Another environment's settings say nothing of this display, which is then not read.
-        if (!OperatingSystem.IsWindows() || _display == null
-            || DataContext is not PreviewSettingsPageViewModel { ShowsReportedDisplay: true } viewModel)
+        if (
+            !OperatingSystem.IsWindows()
+            || _display == null
+            || DataContext is not PreviewSettingsPageViewModel { ShowsReportedDisplay: true } viewModel
+        )
         {
             return;
         }

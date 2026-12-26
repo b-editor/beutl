@@ -19,13 +19,19 @@ public sealed class AfterLoadingExtensionsTask : StartupTask
             await Task.WhenAll(t1.Task, t2.Task);
 
             // CheckForPackageUpdatesTask reports the API mismatches, once it knows which of them have an update.
-            ShowFailures(_startup.Notifications, [.. t1.Failures.Where(failure => failure.Item2 is not PackageApiMismatchException), .. t2.Failures]);
+            ShowFailures(
+                _startup.Notifications,
+                [.. t1.Failures.Where(failure => failure.Item2 is not PackageApiMismatchException), .. t2.Failures]
+            );
         });
     }
 
     public override Task Task { get; }
 
-    internal static void ShowFailures(INotificationService notifications, IReadOnlyList<(LocalPackage, Exception)> failures)
+    internal static void ShowFailures(
+        INotificationService notifications,
+        IReadOnlyList<(LocalPackage, Exception)> failures
+    )
     {
         foreach ((_, Exception exception) in failures)
         {
@@ -33,28 +39,48 @@ public sealed class AfterLoadingExtensionsTask : StartupTask
                 ShowMismatch(notifications, ExtensionsStrings.PackageNotLoaded, mismatch);
         }
 
-        (LocalPackage, Exception)[] others = [.. failures.Where(failure => failure.Item2 is not PackageApiMismatchException)];
+        (LocalPackage, Exception)[] others =
+        [
+            .. failures.Where(failure => failure.Item2 is not PackageApiMismatchException),
+        ];
         if (others.Length == 0)
             return;
 
         notifications.ShowError(
             MessageStrings.FailedToLoadPackage,
             string.Format(MessageStrings.FailedToLoadNPackages, others.Length),
-            actions: [new(Strings.Details, () => ShowPackageLoadingError(others))]);
+            actions: [new(Strings.Details, () => ShowPackageLoadingError(others))]
+        );
     }
 
     // A package built for another Beutl version is named, with the APIs it uses that this Beutl lacks.
     // titleFormat says what did not happen to it: the load, the install or the update.
-    internal static void ShowMismatch(INotificationService notifications, string titleFormat, PackageApiMismatchException mismatch)
+    internal static void ShowMismatch(
+        INotificationService notifications,
+        string titleFormat,
+        PackageApiMismatchException mismatch
+    )
     {
         LocalPackage package = mismatch.Package;
         string examples = string.Join(", ", mismatch.Problems.Take(3).Select(problem => problem.Api));
         notifications.ShowError(
             string.Format(titleFormat, PackageDisplayNames.Default.GetName(package)),
             package.TargetVersion is { } target
-                ? string.Format(ExtensionsStrings.PackageUsesMissingApisForVersion, target, mismatch.Problems.Count, BeutlApplication.Version, examples)
-                : string.Format(ExtensionsStrings.PackageUsesMissingApis, mismatch.Problems.Count, BeutlApplication.Version, examples),
-            actions: [new(Strings.Details, () => ShowPackageLoadingError([(package, mismatch)]))]);
+                ? string.Format(
+                    ExtensionsStrings.PackageUsesMissingApisForVersion,
+                    target,
+                    mismatch.Problems.Count,
+                    BeutlApplication.Version,
+                    examples
+                )
+                : string.Format(
+                    ExtensionsStrings.PackageUsesMissingApis,
+                    mismatch.Problems.Count,
+                    BeutlApplication.Version,
+                    examples
+                ),
+            actions: [new(Strings.Details, () => ShowPackageLoadingError([(package, mismatch)]))]
+        );
     }
 
     // ユーザー向けのテキストファイルを生成して、デフォルトのテキストエディタで表示する。
@@ -90,10 +116,6 @@ public sealed class AfterLoadingExtensionsTask : StartupTask
             await writer.FlushAsync();
         }
 
-        Process.Start(new ProcessStartInfo(file)
-        {
-            UseShellExecute = true,
-            Verb = "open"
-        });
+        Process.Start(new ProcessStartInfo(file) { UseShellExecute = true, Verb = "open" });
     }
 }

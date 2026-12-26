@@ -1,14 +1,11 @@
 ﻿using System.Collections.Concurrent;
 using System.Reactive.Linq;
-
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
-
 using Beutl.Editor.Services;
 using Beutl.Models;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
-
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.HeadlessUITests;
@@ -33,27 +30,36 @@ public class PlaybackUIThreadTests
         // Once playback stops, the paused preview renders the playhead frame on the render thread; that is not
         // playback, so only the run itself counts.
         bool running = true;
-        using IDisposable clockSubscription = clock.CurrentTime.Skip(1).Subscribe(_ =>
-        {
-            if (Volatile.Read(ref running))
-                Record(ref clockChanges, offThread, "CurrentTime");
-        });
-        using IDisposable previewSubscription = editor.Player.PreviewImage.Skip(1).Subscribe(_ =>
-        {
-            if (Volatile.Read(ref running))
-                Record(ref previewChanges, offThread, "PreviewImage");
-        });
-        using IDisposable playingSubscription = editor.Player.IsPlaying.Skip(1).Subscribe(playing =>
-        {
-            Record(ref playingChanges, offThread, "IsPlaying");
-            if (!playing)
-                Volatile.Write(ref running, false);
-        });
+        using IDisposable clockSubscription = clock
+            .CurrentTime.Skip(1)
+            .Subscribe(_ =>
+            {
+                if (Volatile.Read(ref running))
+                    Record(ref clockChanges, offThread, "CurrentTime");
+            });
+        using IDisposable previewSubscription = editor
+            .Player.PreviewImage.Skip(1)
+            .Subscribe(_ =>
+            {
+                if (Volatile.Read(ref running))
+                    Record(ref previewChanges, offThread, "PreviewImage");
+            });
+        using IDisposable playingSubscription = editor
+            .Player.IsPlaying.Skip(1)
+            .Subscribe(playing =>
+            {
+                Record(ref playingChanges, offThread, "IsPlaying");
+                if (!playing)
+                    Volatile.Write(ref running, false);
+            });
 
         // The scene is half a second long, so playback stops at its end by itself.
         editor.Player.Play();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => playingChanges >= 2 && !editor.Player.IsPlaybackActive, TimeSpan.FromSeconds(120), pump: false);
+            () => playingChanges >= 2 && !editor.Player.IsPlaybackActive,
+            TimeSpan.FromSeconds(120),
+            pump: false
+        );
 
         Assert.Multiple(() =>
         {
@@ -74,11 +80,13 @@ public class PlaybackUIThreadTests
         var times = new ConcurrentQueue<MediaTime>();
         var offThread = new ConcurrentQueue<string>();
         int clockChanges = 0;
-        using IDisposable subscription = clock.CurrentTime.Skip(1).Subscribe(time =>
-        {
-            Record(ref clockChanges, offThread, "CurrentTime");
-            times.Enqueue(time);
-        });
+        using IDisposable subscription = clock
+            .CurrentTime.Skip(1)
+            .Subscribe(time =>
+            {
+                Record(ref clockChanges, offThread, "CurrentTime");
+                times.Enqueue(time);
+            });
         editor.Player.IsLoopEnabled.Value = true;
 
         try
@@ -101,8 +109,11 @@ public class PlaybackUIThreadTests
             {
                 if (seen[i] < seen[i - 1])
                 {
-                    Assert.That(seen[i], Is.EqualTo(editor.Scene.Start.Value),
-                        $"the playhead went back from {seen[i - 1]} to {seen[i]}, not to the start of the scene");
+                    Assert.That(
+                        seen[i],
+                        Is.EqualTo(editor.Scene.Start.Value),
+                        $"the playhead went back from {seen[i - 1]} to {seen[i]}, not to the start of the scene"
+                    );
                 }
             }
         });
@@ -118,7 +129,10 @@ public class PlaybackUIThreadTests
 
         editor.Player.Play();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => clock.CurrentTime.Value >= MediaTime.FromSeconds(0.2), TimeSpan.FromSeconds(120), pump: false);
+            () => clock.CurrentTime.Value >= MediaTime.FromSeconds(0.2),
+            TimeSpan.FromSeconds(120),
+            pump: false
+        );
         await editor.Player.Pause();
         MediaTime pausedAt = clock.CurrentTime.Value;
 
@@ -141,15 +155,20 @@ public class PlaybackUIThreadTests
         EditViewModel editor = await OpenEditor(MediaTime.FromSeconds(30));
         IEditorClock clock = editor.GetRequiredService<IEditorClock>();
         int thrown = 0;
-        using IDisposable subscription = clock.CurrentTime.Skip(1).Subscribe(_ =>
-        {
-            if (Interlocked.Exchange(ref thrown, 1) == 0)
-                throw new InvalidOperationException("A playhead subscriber failed.");
-        });
+        using IDisposable subscription = clock
+            .CurrentTime.Skip(1)
+            .Subscribe(_ =>
+            {
+                if (Interlocked.Exchange(ref thrown, 1) == 0)
+                    throw new InvalidOperationException("A playhead subscriber failed.");
+            });
 
         editor.Player.Play();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => thrown == 1 && !editor.Player.IsPlaybackActive, TimeSpan.FromSeconds(120), pump: false);
+            () => thrown == 1 && !editor.Player.IsPlaybackActive,
+            TimeSpan.FromSeconds(120),
+            pump: false
+        );
 
         Assert.That(editor.Player.IsPlaying.Value, Is.False);
     }
@@ -163,18 +182,24 @@ public class PlaybackUIThreadTests
         EditViewModel editor = await OpenEditor(MediaTime.FromSeconds(0.3));
         int starts = 0;
         // The first start is Play() itself; the second is the restart at the end of the first pass.
-        using IDisposable subscription = editor.Player.IsPlaying.Skip(1).Where(playing => playing).Subscribe(_ =>
-        {
-            if (Interlocked.Increment(ref starts) == 2)
-                throw new InvalidOperationException("An IsPlaying subscriber failed.");
-        });
+        using IDisposable subscription = editor
+            .Player.IsPlaying.Skip(1)
+            .Where(playing => playing)
+            .Subscribe(_ =>
+            {
+                if (Interlocked.Increment(ref starts) == 2)
+                    throw new InvalidOperationException("An IsPlaying subscriber failed.");
+            });
         editor.Player.IsLoopEnabled.Value = true;
 
         try
         {
             editor.Player.Play();
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => starts >= 2 && !editor.Player.IsPlaybackActive, TimeSpan.FromSeconds(120), pump: false);
+                () => starts >= 2 && !editor.Player.IsPlaybackActive,
+                TimeSpan.FromSeconds(120),
+                pump: false
+            );
             Assert.That(editor.Player.IsPlaying.Value, Is.False);
 
             editor.Player.Play();
@@ -196,20 +221,25 @@ public class PlaybackUIThreadTests
         EditViewModel editor = await OpenEditor(MediaTime.FromSeconds(0.3));
         int starts = 0;
         int stops = 0;
-        using IDisposable subscription = editor.Player.IsPlaying.Skip(1).Subscribe(playing =>
-        {
-            if (playing)
-                Interlocked.Increment(ref starts);
-            else if (Interlocked.Increment(ref stops) == 1)
-                throw new InvalidOperationException("An IsPlaying subscriber failed.");
-        });
+        using IDisposable subscription = editor
+            .Player.IsPlaying.Skip(1)
+            .Subscribe(playing =>
+            {
+                if (playing)
+                    Interlocked.Increment(ref starts);
+                else if (Interlocked.Increment(ref stops) == 1)
+                    throw new InvalidOperationException("An IsPlaying subscriber failed.");
+            });
         editor.Player.IsLoopEnabled.Value = true;
 
         try
         {
             editor.Player.Play();
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => stops >= 1 && !editor.Player.IsPlaybackActive, TimeSpan.FromSeconds(120), pump: false);
+                () => stops >= 1 && !editor.Player.IsPlaybackActive,
+                TimeSpan.FromSeconds(120),
+                pump: false
+            );
 
             Assert.Multiple(() =>
             {
@@ -234,25 +264,38 @@ public class PlaybackUIThreadTests
         EditViewModel editor = await OpenEditor(MediaTime.FromSeconds(0.3));
         IEditorClock clock = editor.GetRequiredService<IEditorClock>();
         int stops = 0;
-        using IDisposable subscription = editor.Player.IsPlaying.Skip(1).Where(playing => !playing).Subscribe(_ =>
-        {
-            if (Interlocked.Increment(ref stops) == 1)
-                throw new InvalidOperationException("An IsPlaying subscriber failed.");
-        });
+        using IDisposable subscription = editor
+            .Player.IsPlaying.Skip(1)
+            .Where(playing => !playing)
+            .Subscribe(_ =>
+            {
+                if (Interlocked.Increment(ref stops) == 1)
+                    throw new InvalidOperationException("An IsPlaying subscriber failed.");
+            });
 
         editor.Player.Play();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => stops >= 1 && !editor.Player.IsPlaybackActive, TimeSpan.FromSeconds(120), pump: false);
-        Assert.That(editor.FrameCacheManager.Value.Options.DeletionStrategy, Is.EqualTo(FrameCacheDeletionStrategy.Old));
+            () => stops >= 1 && !editor.Player.IsPlaybackActive,
+            TimeSpan.FromSeconds(120),
+            pump: false
+        );
+        Assert.That(
+            editor.FrameCacheManager.Value.Options.DeletionStrategy,
+            Is.EqualTo(FrameCacheDeletionStrategy.Old)
+        );
 
         // Let the render that the stopped state queued land first, so that only the seek below can change the preview.
         RenderThreadDrain.Drain(TimeSpan.FromSeconds(120));
         int previews = 0;
-        using IDisposable previewSubscription =
-            editor.Player.PreviewImage.Skip(1).Subscribe(_ => Interlocked.Increment(ref previews));
+        using IDisposable previewSubscription = editor
+            .Player.PreviewImage.Skip(1)
+            .Subscribe(_ => Interlocked.Increment(ref previews));
         clock.Seek(MediaTime.FromSeconds(0.1));
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => Volatile.Read(ref previews) >= 1, TimeSpan.FromSeconds(120), pump: false);
+            () => Volatile.Read(ref previews) >= 1,
+            TimeSpan.FromSeconds(120),
+            pump: false
+        );
     }
 
     private static void Record(ref int count, ConcurrentQueue<string> offThread, string what)
@@ -290,7 +333,10 @@ public class PlaybackUIThreadTests
         {
             Assert.That(player.IsPlaying.Value, Is.True);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => clock.CurrentTime.Value > MediaTime.Zero, TimeSpan.FromSeconds(120), pump: false);
+                () => clock.CurrentTime.Value > MediaTime.Zero,
+                TimeSpan.FromSeconds(120),
+                pump: false
+            );
 
             bool ranOn = false;
             for (int attempt = 0; attempt < 200 && !ranOn; attempt++)
@@ -324,7 +370,10 @@ public class PlaybackUIThreadTests
         try
         {
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => clock.CurrentTime.Value > MediaTime.Zero, TimeSpan.FromSeconds(120), pump: false);
+                () => clock.CurrentTime.Value > MediaTime.Zero,
+                TimeSpan.FromSeconds(120),
+                pump: false
+            );
             Assert.That(editor.Player.GetPlaybackTime(), Is.Not.Null);
 
             editor.Player.IsPlaying.Value = false;
@@ -339,7 +388,12 @@ public class PlaybackUIThreadTests
 
     private static async Task<EditViewModel> OpenEditor(MediaTime duration)
     {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("playback-ui-thread", 320, 240, duration: duration);
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "playback-ui-thread",
+            320,
+            240,
+            duration: duration
+        );
 
         // Let the preview render queued by opening the scene finish first.
         RenderThreadDrain.Drain(TimeSpan.FromSeconds(120));

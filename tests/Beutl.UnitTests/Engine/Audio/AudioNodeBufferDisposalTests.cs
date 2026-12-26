@@ -5,7 +5,6 @@ using Beutl.Audio.Graph.Nodes;
 using Beutl.Engine;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
-
 using static Beutl.UnitTests.Engine.Audio.AudioTestProperties;
 
 namespace Beutl.UnitTests.Engine.Audio;
@@ -70,9 +69,7 @@ public class AudioNodeBufferDisposalTests
 
         protected override AudioBuffer ProcessAnimated(AudioBuffer input, AudioProcessContext context) => input;
 
-        protected override void ResetDspState()
-        {
-        }
+        protected override void ResetDspState() { }
     }
 
     [Test]
@@ -84,7 +81,11 @@ public class AudioNodeBufferDisposalTests
 
         AudioBuffer result = node.Process(CreateContext());
 
-        Assert.That(ReferenceEquals(result, inputNode.Last), Is.True, "the hook returned the input, so it must reach the caller");
+        Assert.That(
+            ReferenceEquals(result, inputNode.Last),
+            Is.True,
+            "the hook returned the input, so it must reach the caller"
+        );
         Assert.That(IsDisposed(result), Is.False, "pass-through must not dispose the buffer the caller now owns");
         result.Dispose();
     }
@@ -105,7 +106,11 @@ public class AudioNodeBufferDisposalTests
 
         using (AudioBuffer result = node.Process(CreateContext()))
         {
-            Assert.That(ReferenceEquals(result, inputNode.Last), Is.False, "gate must emit a new buffer, not the input");
+            Assert.That(
+                ReferenceEquals(result, inputNode.Last),
+                Is.False,
+                "gate must emit a new buffer, not the input"
+            );
         }
 
         Assert.That(IsDisposed(inputNode.Last), Is.True, "consumed input buffer must be disposed");
@@ -128,7 +133,11 @@ public class AudioNodeBufferDisposalTests
 
         using (AudioBuffer result = node.Process(CreateContext()))
         {
-            Assert.That(ReferenceEquals(result, inputNode.Last), Is.False, "compressor must emit a new buffer, not the input");
+            Assert.That(
+                ReferenceEquals(result, inputNode.Last),
+                Is.False,
+                "compressor must emit a new buffer, not the input"
+            );
         }
 
         Assert.That(IsDisposed(inputNode.Last), Is.True, "consumed input buffer must be disposed");

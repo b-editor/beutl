@@ -200,11 +200,15 @@ public class RelativePointTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(ParseAs<RelativePoint>("50%, 25%"), Is.EqualTo(new RelativePoint(0.5f, 0.25f, RelativeUnit.Relative)));
+            Assert.That(
+                ParseAs<RelativePoint>("50%, 25%"),
+                Is.EqualTo(new RelativePoint(0.5f, 0.25f, RelativeUnit.Relative))
+            );
             Assert.That(ParseAs<RelativePoint>("3,4"), Is.EqualTo(new RelativePoint(3, 4, RelativeUnit.Absolute)));
             Assert.Throws<FormatException>(() => ParseAs<RelativePoint>("50%, 25"));
         });
     }
 
-    private static T ParseAs<T>(string s) where T : IParsable<T> => T.Parse(s, CultureInfo.InvariantCulture);
+    private static T ParseAs<T>(string s)
+        where T : IParsable<T> => T.Parse(s, CultureInfo.InvariantCulture);
 }

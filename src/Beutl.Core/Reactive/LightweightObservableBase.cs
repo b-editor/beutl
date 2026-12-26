@@ -148,7 +148,5 @@ public abstract class LightweightObservableBase<T> : IObservable<T>
         }
     }
 
-    protected virtual void Subscribed(IObserver<T> observer, bool first)
-    {
-    }
+    protected virtual void Subscribed(IObserver<T> observer, bool first) { }
 }

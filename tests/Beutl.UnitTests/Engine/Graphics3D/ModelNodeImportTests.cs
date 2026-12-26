@@ -28,7 +28,12 @@ public sealed class ModelNodeImportTests
     public void TearDown() => Directory.Delete(_root, recursive: true);
 
     private sealed record MeshExpectation(
-        string? Name, int Material, Vector3[] Positions, Vector3[] Normals, uint[] Indices);
+        string? Name,
+        int Material,
+        Vector3[] Positions,
+        Vector3[] Normals,
+        uint[] Indices
+    );
 
     private static readonly Vector3 s_nestedNormal = new(-0.059874374f, -0.4743417f, 0.8783024f);
 
@@ -197,11 +202,20 @@ public sealed class ModelNodeImportTests
             var secondMesh = (ModelMesh)((MeshObject3D)materialChildren[1]).Mesh.Value!;
             Assert.That(firstMesh.SourceMeshIndex, Is.EqualTo(0));
             Assert.That(secondMesh.SourceMeshIndex, Is.EqualTo(1));
-            Assert.That(((PBRMaterial)materialChildren[0].Material.Value!).Albedo.Value,
-                Is.EqualTo(materialsSource.GetMaterialData(firstMesh.SourceMeshIndex >= 0
-                    ? materialsSource.GetLocalMeshData(0).MaterialIndex : 0).Albedo));
-            Assert.That(((PBRMaterial)materialChildren[1].Material.Value!).Albedo.Value,
-                Is.EqualTo(materialsSource.GetMaterialData(materialsSource.GetLocalMeshData(1).MaterialIndex).Albedo));
+            Assert.That(
+                ((PBRMaterial)materialChildren[0].Material.Value!).Albedo.Value,
+                Is.EqualTo(
+                    materialsSource
+                        .GetMaterialData(
+                            firstMesh.SourceMeshIndex >= 0 ? materialsSource.GetLocalMeshData(0).MaterialIndex : 0
+                        )
+                        .Albedo
+                )
+            );
+            Assert.That(
+                ((PBRMaterial)materialChildren[1].Material.Value!).Albedo.Value,
+                Is.EqualTo(materialsSource.GetMaterialData(materialsSource.GetLocalMeshData(1).MaterialIndex).Albedo)
+            );
             Assert.That(materialChildren[0].Material.Value, Is.Not.SameAs(materialChildren[1].Material.Value));
         });
 
@@ -279,16 +293,25 @@ public sealed class ModelNodeImportTests
         });
         if (kind == "shear")
         {
-            AssertBakedData(source, [new MeshExpectation(
-                "ShearMesh", 0,
-                [new(5, -6, -7), new(6, -6, -7), new(5.5f, -7, -7)],
-                [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
-                [2, 1, 0])]);
+            AssertBakedData(
+                source,
+                [
+                    new MeshExpectation(
+                        "ShearMesh",
+                        0,
+                        [new(5, -6, -7), new(6, -6, -7), new(5.5f, -7, -7)],
+                        [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
+                        [2, 1, 0]
+                    ),
+                ]
+            );
         }
         else
         {
-            Assert.That(baked.Vertices.Select(vertex => vertex.Position),
-                Is.EqualTo(new Vector3[] { new(1, -2, -3), new(1, -2, -3), new(1, -3, -3) }));
+            Assert.That(
+                baked.Vertices.Select(vertex => vertex.Position),
+                Is.EqualTo(new Vector3[] { new(1, -2, -3), new(1, -2, -3), new(1, -3, -3) })
+            );
         }
     }
 
@@ -311,8 +334,10 @@ public sealed class ModelNodeImportTests
         {
             Assert.That(source.HasNodeTree, Is.False);
             Assert.That(mesh.IsLocal, Is.True);
-            Assert.That(mesh.Vertices.Value.Select(vertex => vertex.Position),
-                Is.EqualTo(new Vector3[] { new(0, 0, 0), new(1, 0, 0), new(0, -1, 0) }));
+            Assert.That(
+                mesh.Vertices.Value.Select(vertex => vertex.Position),
+                Is.EqualTo(new Vector3[] { new(0, 0, 0), new(1, 0, 0), new(0, -1, 0) })
+            );
         });
     }
 
@@ -320,12 +345,16 @@ public sealed class ModelNodeImportTests
     public void A_sheared_node_without_a_mesh_below_it_does_not_flatten_the_file()
     {
         string path = Path.Combine(_root, "helper.gltf");
-        WriteGltf(path, [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
-        [
-            NodeJson("Helper", children: [1], matrix: [1, 0, 0, 0, 0.5f, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1]),
-            NodeJson("HelperTip", scale: [0, 1, 1]),
-            NodeJson("Part", mesh: 0, translation: [1, 2, 3]),
-        ], [0, 2]);
+        WriteGltf(
+            path,
+            [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+            [
+                NodeJson("Helper", children: [1], matrix: [1, 0, 0, 0, 0.5f, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1]),
+                NodeJson("HelperTip", scale: [0, 1, 1]),
+                NodeJson("Part", mesh: 0, translation: [1, 2, 3]),
+            ],
+            [0, 2]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -343,13 +372,17 @@ public sealed class ModelNodeImportTests
     public void A_named_node_without_a_transform_stays_a_group_and_an_unnamed_one_does_not()
     {
         string path = Path.Combine(_root, "joints.gltf");
-        WriteGltf(path, [MeshDef("HandMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
-        [
-            NodeJson("Arm", children: [1], translation: [1, 0, 0]),
-            NodeJson("Joint", children: [2]),
-            NodeJson(null, children: [3]),
-            NodeJson("Hand", mesh: 0, translation: [2, 0, 0]),
-        ], [0]);
+        WriteGltf(
+            path,
+            [MeshDef("HandMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+            [
+                NodeJson("Arm", children: [1], translation: [1, 0, 0]),
+                NodeJson("Joint", children: [2]),
+                NodeJson(null, children: [3]),
+                NodeJson("Hand", mesh: 0, translation: [2, 0, 0]),
+            ],
+            [0]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -369,14 +402,16 @@ public sealed class ModelNodeImportTests
     public void Baked_tangents_follow_the_texture_on_the_transformed_surface(bool sheared)
     {
         string path = Path.Combine(_root, "textured.gltf");
-        WriteGltf(path,
+        WriteGltf(
+            path,
             [MeshDef("Textured", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 1], textureCoordinates: [0, 0, 1, 0.5f, 0, 1]))],
             [
                 NodeJson("Stretched", mesh: 0, scale: [2, 3, 0.5f]),
                 NodeJson("Mirrored", mesh: 0, scale: [-2, 3, 0.5f]),
-                NodeJson("Third", mesh: 0,
-                    matrix: [1, 0, 0, 0, sheared ? 0.5f : 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-            ], [0, 1, 2]);
+                NodeJson("Third", mesh: 0, matrix: [1, 0, 0, 0, sheared ? 0.5f : 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+            ],
+            [0, 1, 2]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         Assert.That(source.HasNodeTree, Is.EqualTo(!sheared));
@@ -405,8 +440,12 @@ public sealed class ModelNodeImportTests
     public void A_named_root_without_a_transform_stays_a_group()
     {
         string path = Path.Combine(_root, "rig.gltf");
-        WriteGltf(path, [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
-            [NodeJson("Rig", children: [1]), NodeJson("Part", mesh: 0)], [0]);
+        WriteGltf(
+            path,
+            [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+            [NodeJson("Rig", children: [1]), NodeJson("Part", mesh: 0)],
+            [0]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -420,15 +459,23 @@ public sealed class ModelNodeImportTests
     public void Names_that_another_format_makes_up_are_kept_and_unnamed_meshes_have_none()
     {
         string path = Path.Combine(_root, "names.gltf");
-        WriteGltf(path,
-            [MeshDef("Panel", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0])), MeshDef(null, Primitive([0, 0, 0, 1, 0, 0, 0, 1, 1]))],
-            [NodeJson("defaultobject", mesh: 0), NodeJson("3DSMesh_1", mesh: 0), NodeJson(null, mesh: 1)], [0, 1, 2]);
+        WriteGltf(
+            path,
+            [
+                MeshDef("Panel", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0])),
+                MeshDef(null, Primitive([0, 0, 0, 1, 0, 0, 0, 1, 1])),
+            ],
+            [NodeJson("defaultobject", mesh: 0), NodeJson("3DSMesh_1", mesh: 0), NodeJson(null, mesh: 1)],
+            [0, 1, 2]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
 
-        Assert.That(model.Children.Select(child => child.Name.Value),
-            Is.EqualTo(new[] { "defaultobject", "3DSMesh_1", "" }));
+        Assert.That(
+            model.Children.Select(child => child.Name.Value),
+            Is.EqualTo(new[] { "defaultobject", "3DSMesh_1", "" })
+        );
     }
 
     [Test]
@@ -437,12 +484,23 @@ public sealed class ModelNodeImportTests
         GltfMeshDef small = MeshDef("SmallMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]));
         GltfMeshDef large = MeshDef("LargeMesh", Primitive([0, 0, 0, 5, 0, 0, 0, 5, 0]));
         string path = Path.Combine(_root, "order.gltf");
-        WriteGltf(path, [small, large],
-            [NodeJson("A", mesh: 0, translation: [10, 0, 0]), NodeJson("B", mesh: 1, translation: [20, 0, 0])], [0, 1]);
+        WriteGltf(
+            path,
+            [small, large],
+            [NodeJson("A", mesh: 0, translation: [10, 0, 0]), NodeJson("B", mesh: 1, translation: [20, 0, 0])],
+            [0, 1]
+        );
         string reordered = Path.Combine(_root, "reordered.gltf");
-        WriteGltf(reordered, [small, large],
-            [NodeJson("New", mesh: 0), NodeJson("B", mesh: 1, translation: [20, 0, 0]), NodeJson("A", mesh: 0, translation: [10, 0, 0])],
-            [0, 1, 2]);
+        WriteGltf(
+            reordered,
+            [small, large],
+            [
+                NodeJson("New", mesh: 0),
+                NodeJson("B", mesh: 1, translation: [20, 0, 0]),
+                NodeJson("A", mesh: 0, translation: [10, 0, 0]),
+            ],
+            [0, 1, 2]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -465,8 +523,8 @@ public sealed class ModelNodeImportTests
             Assert.That(Width(model.Children[2]), Is.EqualTo(1));
         });
 
-        static float Width(Object3D obj)
-            => ((ModelMesh)((MeshObject3D)obj).Mesh.Value!).Vertices.Value.Max(vertex => vertex.Position.X);
+        static float Width(Object3D obj) =>
+            ((ModelMesh)((MeshObject3D)obj).Mesh.Value!).Vertices.Value.Max(vertex => vertex.Position.X);
     }
 
     [TestCase(false)]
@@ -477,11 +535,19 @@ public sealed class ModelNodeImportTests
         GltfMeshDef second = MeshDef("SecondMesh", Primitive([0, 0, 0, 5, 0, 0, 0, 0.1f, 0.7f]));
         GltfMeshDef third = MeshDef("ThirdMesh", Primitive([0, 0, 0, 9, 0, 0, 0, 9, 0]));
         string path = Path.Combine(_root, "names.gltf");
-        WriteGltf(path, [first, second],
-            [NodeJson("A", mesh: 0), NodeJson("B", mesh: 1, translation: [20, 0, 0])], [0, 1]);
+        WriteGltf(
+            path,
+            [first, second],
+            [NodeJson("A", mesh: 0), NodeJson("B", mesh: 1, translation: [20, 0, 0])],
+            [0, 1]
+        );
         string renamed = Path.Combine(_root, "renamed.gltf");
-        WriteGltf(renamed, [first, otherShape ? third : second],
-            [NodeJson("A", mesh: 0), NodeJson("C", mesh: 1, translation: [20, 0, 0])], [0, 1]);
+        WriteGltf(
+            renamed,
+            [first, otherShape ? third : second],
+            [NodeJson("A", mesh: 0), NodeJson("C", mesh: 1, translation: [20, 0, 0])],
+            [0, 1]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -506,8 +572,12 @@ public sealed class ModelNodeImportTests
     {
         float tiny = MathF.Pow(2, -17);
         string path = Path.Combine(_root, "tiny.gltf");
-        WriteGltf(path, [MeshDef("TinyMesh", Primitive([0, 0, 0, 65536, 0, 0, 0, 1, 1]))],
-            [NodeJson("Tiny", mesh: 0, scale: [tiny, 1, 1])], [0]);
+        WriteGltf(
+            path,
+            [MeshDef("TinyMesh", Primitive([0, 0, 0, 65536, 0, 0, 0, 1, 1]))],
+            [NodeJson("Tiny", mesh: 0, scale: [tiny, 1, 1])],
+            [0]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -519,8 +589,12 @@ public sealed class ModelNodeImportTests
     public void A_surface_that_survives_a_zero_scale_gets_its_new_normal()
     {
         string path = Path.Combine(_root, "flattened.gltf");
-        WriteGltf(path, [MeshDef("FlatMesh", Primitive([0, 0, 0, 1, 1, 0, 0, 0, 1]))],
-            [NodeJson("Flat", mesh: 0, scale: [0, 1, 1])], [0]);
+        WriteGltf(
+            path,
+            [MeshDef("FlatMesh", Primitive([0, 0, 0, 1, 1, 0, 0, 0, 1]))],
+            [NodeJson("Flat", mesh: 0, scale: [0, 1, 1])],
+            [0]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
 
@@ -534,9 +608,15 @@ public sealed class ModelNodeImportTests
     public void Fbx_units_set_the_initial_scale_and_leave_a_saved_scale_alone(float centimeters)
     {
         string path = WritePivotFbx(_root);
-        File.WriteAllText(path, File.ReadAllText(path).Replace(
-            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
-            "\"UnitScaleFactor\", \"double\", \"Number\", \"\"," + centimeters.ToString(CultureInfo.InvariantCulture)));
+        File.WriteAllText(
+            path,
+            File.ReadAllText(path)
+                .Replace(
+                    "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
+                    "\"UnitScaleFactor\", \"double\", \"Number\", \"\","
+                        + centimeters.ToString(CultureInfo.InvariantCulture)
+                )
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -557,9 +637,14 @@ public sealed class ModelNodeImportTests
     public void Fbx_units_are_read_from_float_or_double_metadata(string numericType, float centimeters)
     {
         string path = WritePivotFbx(_root);
-        File.WriteAllText(path, File.ReadAllText(path).Replace(
-            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
-            $"\"UnitScaleFactor\", \"{numericType}\", \"Number\", \"\",{centimeters.ToString(CultureInfo.InvariantCulture)}"));
+        File.WriteAllText(
+            path,
+            File.ReadAllText(path)
+                .Replace(
+                    "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
+                    $"\"UnitScaleFactor\", \"{numericType}\", \"Number\", \"\",{centimeters.ToString(CultureInfo.InvariantCulture)}"
+                )
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -572,9 +657,14 @@ public sealed class ModelNodeImportTests
     public void An_explicit_scale_before_the_first_source_is_kept(float explicitScale)
     {
         string path = WritePivotFbx(_root);
-        File.WriteAllText(path, File.ReadAllText(path).Replace(
-            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
-            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",2.54"));
+        File.WriteAllText(
+            path,
+            File.ReadAllText(path)
+                .Replace(
+                    "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
+                    "\"UnitScaleFactor\", \"double\", \"Number\", \"\",2.54"
+                )
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D();
@@ -588,8 +678,10 @@ public sealed class ModelNodeImportTests
     public void Fbx_without_unit_metadata_keeps_the_default_scale()
     {
         string path = WritePivotFbx(_root);
-        File.WriteAllText(path, File.ReadAllText(path).Replace(
-            "P: \"UnitScaleFactor\", \"double\", \"Number\", \"\",1", ""));
+        File.WriteAllText(
+            path,
+            File.ReadAllText(path).Replace("P: \"UnitScaleFactor\", \"double\", \"Number\", \"\",1", "")
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -601,9 +693,14 @@ public sealed class ModelNodeImportTests
     public void Clearing_the_source_does_not_make_the_scale_automatic_again()
     {
         string path = WritePivotFbx(_root);
-        File.WriteAllText(path, File.ReadAllText(path).Replace(
-            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
-            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",2.54"));
+        File.WriteAllText(
+            path,
+            File.ReadAllText(path)
+                .Replace(
+                    "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
+                    "\"UnitScaleFactor\", \"double\", \"Number\", \"\",2.54"
+                )
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -621,9 +718,15 @@ public sealed class ModelNodeImportTests
     public void Invalid_fbx_units_keep_the_default_scale(float centimeters)
     {
         string path = WritePivotFbx(_root);
-        File.WriteAllText(path, File.ReadAllText(path).Replace(
-            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
-            "\"UnitScaleFactor\", \"double\", \"Number\", \"\"," + centimeters.ToString(CultureInfo.InvariantCulture)));
+        File.WriteAllText(
+            path,
+            File.ReadAllText(path)
+                .Replace(
+                    "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
+                    "\"UnitScaleFactor\", \"double\", \"Number\", \"\","
+                        + centimeters.ToString(CultureInfo.InvariantCulture)
+                )
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -665,11 +768,18 @@ public sealed class ModelNodeImportTests
     public void A_slightly_sheared_node_in_small_units_imports_flat()
     {
         string path = Path.Combine(_root, "small.gltf");
-        WriteGltf(path, [MeshDef("SmallMesh", Primitive([0, 0, 0, 1000, 0, 0, 0, 1000, 0]))],
-        [
-            NodeJson("Small", mesh: 0,
-                matrix: [0.001f, 0, 0, 0, 0.00005f, 0.001f, 0, 0, 0, 0, 0.001f, 0, 0, 0, 0, 1]),
-        ], [0]);
+        WriteGltf(
+            path,
+            [MeshDef("SmallMesh", Primitive([0, 0, 0, 1000, 0, 0, 0, 1000, 0]))],
+            [
+                NodeJson(
+                    "Small",
+                    mesh: 0,
+                    matrix: [0.001f, 0, 0, 0, 0.00005f, 0.001f, 0, 0, 0, 0, 0.001f, 0, 0, 0, 0, 1]
+                ),
+            ],
+            [0]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
 
@@ -683,11 +793,18 @@ public sealed class ModelNodeImportTests
     {
         const float toRadians = MathF.PI / 180;
         string path = Path.Combine(_root, "vertical.gltf");
-        WriteGltf(path, [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 1]))],
-        [
-            NodeJson("Part", mesh: 0, rotation: Quaternion.CreateFromYawPitchRoll(
-                yaw * toRadians, pitch * toRadians, roll * toRadians)),
-        ], [0]);
+        WriteGltf(
+            path,
+            [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 1]))],
+            [
+                NodeJson(
+                    "Part",
+                    mesh: 0,
+                    rotation: Quaternion.CreateFromYawPitchRoll(yaw * toRadians, pitch * toRadians, roll * toRadians)
+                ),
+            ],
+            [0]
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
@@ -712,8 +829,10 @@ public sealed class ModelNodeImportTests
         Assert.That(restored.Source.Value!.HasNodeTree, Is.True);
         Assert.That(restored.Children, Has.Count.EqualTo(model.Children.Count));
         AssertSameObject(model.Children[0], restored.Children[0]);
-        Assert.That(CoreSerializer.SerializeToJsonObject(restored.Children[0]).ToJsonString(),
-            Does.Contain("\"IsLocal\":true"));
+        Assert.That(
+            CoreSerializer.SerializeToJsonObject(restored.Children[0]).ToJsonString(),
+            Does.Contain("\"IsLocal\":true")
+        );
         AssertCreatedObjectsMatchBaked(restored, restored.Source.Value!);
     }
 
@@ -734,8 +853,7 @@ public sealed class ModelNodeImportTests
         part.Material.Value = customMaterial;
         part.Rotation.Value = new Vector3(15, 25, 35);
 
-        string newPath = WriteNestedTransformGltf(
-            _root, [0, 0, 0, 2, 0, 0, 0, 2, 1], "nested-updated.gltf");
+        string newPath = WriteNestedTransformGltf(_root, [0, 0, 0, 2, 0, 0, 0, 2, 1], "nested-updated.gltf");
         var loaded = new ModelSource();
         loaded.ReadFrom(new Uri(newPath));
         source.RelinkFrom(loaded);
@@ -768,42 +886,47 @@ public sealed class ModelNodeImportTests
         var rightVertex = Vector3.Zero;
         rightVertex[right] = rightSign;
         string path = Path.Combine(_root, "axes.fbx");
-        File.WriteAllText(path, FormattableString.Invariant($$"""
-            ; FBX 7.4.0 project file
-            FBXHeaderExtension:  {
-            	FBXHeaderVersion: 1003
-            	FBXVersion: 7400
-            }
-            GlobalSettings:  {
-            	Version: 1000
-            	Properties70:  {
-            		P: "UpAxis", "int", "Integer", "",{{up}}
-            		P: "UpAxisSign", "int", "Integer", "",{{upSign}}
-            		P: "FrontAxis", "int", "Integer", "",{{front}}
-            		P: "FrontAxisSign", "int", "Integer", "",{{frontSign}}
-            		P: "CoordAxis", "int", "Integer", "",{{right}}
-            		P: "CoordAxisSign", "int", "Integer", "",{{rightSign}}
-            	}
-            }
-            Objects:  {
-            	Geometry: 1000, "Geometry::Part", "Mesh" {
-            		Vertices: *9 {
-            			a: 0,0,0,{{rightVertex.X}},{{rightVertex.Y}},{{rightVertex.Z}},{{upVertex.X}},{{upVertex.Y}},{{upVertex.Z}}
-            		}
-            		PolygonVertexIndex: *3 {
-            			a: 0,1,-3
-            		}
-            		GeometryVersion: 124
-            	}
-            	Model: 2000, "Model::Part", "Mesh" {
-            		Version: 232
-            	}
-            }
-            Connections:  {
-            	C: "OO",2000,0
-            	C: "OO",1000,2000
-            }
-            """));
+        File.WriteAllText(
+            path,
+            FormattableString.Invariant(
+                $$"""
+                ; FBX 7.4.0 project file
+                FBXHeaderExtension:  {
+                	FBXHeaderVersion: 1003
+                	FBXVersion: 7400
+                }
+                GlobalSettings:  {
+                	Version: 1000
+                	Properties70:  {
+                		P: "UpAxis", "int", "Integer", "",{{up}}
+                		P: "UpAxisSign", "int", "Integer", "",{{upSign}}
+                		P: "FrontAxis", "int", "Integer", "",{{front}}
+                		P: "FrontAxisSign", "int", "Integer", "",{{frontSign}}
+                		P: "CoordAxis", "int", "Integer", "",{{right}}
+                		P: "CoordAxisSign", "int", "Integer", "",{{rightSign}}
+                	}
+                }
+                Objects:  {
+                	Geometry: 1000, "Geometry::Part", "Mesh" {
+                		Vertices: *9 {
+                			a: 0,0,0,{{rightVertex.X}},{{rightVertex.Y}},{{rightVertex.Z}},{{upVertex.X}},{{upVertex.Y}},{{upVertex.Z}}
+                		}
+                		PolygonVertexIndex: *3 {
+                			a: 0,1,-3
+                		}
+                		GeometryVersion: 124
+                	}
+                	Model: 2000, "Model::Part", "Mesh" {
+                		Version: 232
+                	}
+                }
+                Connections:  {
+                	C: "OO",2000,0
+                	C: "OO",1000,2000
+                }
+                """
+            )
+        );
         var source = new ModelSource();
 
         source.ReadFrom(new Uri(path));
@@ -820,7 +943,10 @@ public sealed class ModelNodeImportTests
     [TestCase("zup-3ds", false, false)]
     [TestCase("zup-dae", true, false, Description = "Never laid down, so the file itself was turned.")]
     public void Relink_keeps_only_the_turn_of_a_file_that_an_older_version_laid_down(
-        string file, bool sameShape, bool keepsTurn)
+        string file,
+        bool sameShape,
+        bool keepsTurn
+    )
     {
         var source = new ModelSource();
         source.ReadFrom(new Uri(WriteFile(file)));
@@ -831,7 +957,8 @@ public sealed class ModelNodeImportTests
                 LayDown(vertex.Position),
                 LayDown(vertex.Normal),
                 vertex.TexCoord,
-                new Vector4(LayDown(vertex.Tangent.AsVector3()), vertex.Tangent.W))),
+                new Vector4(LayDown(vertex.Tangent.AsVector3()), vertex.Tangent.W)
+            )),
         ];
         var child = new MeshObject3D();
         var mesh = new ModelMesh
@@ -841,11 +968,13 @@ public sealed class ModelNodeImportTests
             {
                 Value =
                 [
-                    .. laidDown.Select(vertex => vertex with
-                    {
-                        Position = vertex.Position + (sameShape ? Vector3.Zero : new Vector3(0, 0.5f, 0)),
-                        TexCoord = new Vector2(9, 9),
-                    }),
+                    .. laidDown.Select(vertex =>
+                        vertex with
+                        {
+                            Position = vertex.Position + (sameShape ? Vector3.Zero : new Vector3(0, 0.5f, 0)),
+                            TexCoord = new Vector2(9, 9),
+                        }
+                    ),
                 ],
             },
             Indices = { Value = data.Indices },
@@ -1047,110 +1176,170 @@ public sealed class ModelNodeImportTests
         });
     }
 
-    private string WriteFile(string file) => file switch
-    {
-        "nested" => WriteNestedTransformGltf(_root),
-        "mirror" => WriteMirrorGltf(_root),
-        "shared" => WriteSharedAndMultiPrimitiveGltf(_root),
-        "two-objects" => WriteTwoObjectObj(_root),
-        "two-materials" => WriteTwoMaterialObj(_root),
-        "zup-dae" => WriteZUpCollada(_root),
-        "zup-3ds" => WriteZUp3ds(_root),
-        _ => throw new ArgumentOutOfRangeException(nameof(file), file, null),
-    };
+    private string WriteFile(string file) =>
+        file switch
+        {
+            "nested" => WriteNestedTransformGltf(_root),
+            "mirror" => WriteMirrorGltf(_root),
+            "shared" => WriteSharedAndMultiPrimitiveGltf(_root),
+            "two-objects" => WriteTwoObjectObj(_root),
+            "two-materials" => WriteTwoMaterialObj(_root),
+            "zup-dae" => WriteZUpCollada(_root),
+            "zup-3ds" => WriteZUp3ds(_root),
+            _ => throw new ArgumentOutOfRangeException(nameof(file), file, null),
+        };
 
-    private string WriteFallbackFile(string kind) => kind switch
-    {
-        "shear" => WriteShearGltf(_root),
-        "zero-scale" => WriteZeroScaleGltf(_root),
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
-    };
+    private string WriteFallbackFile(string kind) =>
+        kind switch
+        {
+            "shear" => WriteShearGltf(_root),
+            "zero-scale" => WriteZeroScaleGltf(_root),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+        };
 
-    private static MeshExpectation[] Expectations(string file) => file switch
-    {
-        "nested" =>
-        [
-            new("TipMesh", 0,
-                [new(10, -20, -30), new(14.435194f, -23.674234f, -31.68198f), new(13, -17.171574f, -28.26795f)],
-                [s_nestedNormal, s_nestedNormal, s_nestedNormal],
-                [2, 1, 0]),
-        ],
-        "mirror" =>
-        [
-            new("OuterMesh", 0,
-                [new(1, -2, -3), new(0, -2, -3), new(1, -3, -4)],
-                [new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f)],
-                [0, 1, 2]),
-            new("ChildMesh", 0,
-                [new(-2, -6, -3), new(-2, -6.5f, -3), new(-1.5f, -6, -4)],
-                [new(-0.89442724f, 0, -0.44721362f), new(-0.89442724f, 0, -0.44721362f), new(-0.89442724f, 0, -0.44721362f)],
-                [0, 1, 2]),
-            new("InnerMesh", 0,
-                [new(-1, -6, -3), new(-1, -5.75f, -3), new(-0.75f, -6, -4)],
-                [new(-0.97014254f, 0, -0.24253564f), new(-0.97014254f, 0, -0.24253564f), new(-0.97014254f, 0, -0.24253564f)],
-                [2, 1, 0]),
-        ],
-        "shared" =>
-        [
-            new("SharedMesh", 0,
-                [new(1, 0, 0), new(2, 0, 0), new(1, -1, -1)],
-                [new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f)],
-                [2, 1, 0]),
-            new("SharedMesh", 0,
-                [new(-1, 0, 0), new(0, 0, 0), new(-1, -1, -1)],
-                [new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f)],
-                [2, 1, 0]),
-            new("Panel-0", 0,
-                [new(0, 0, 0), new(1, 0, 0), new(0, -1, 0)],
-                [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
-                [2, 1, 0]),
-            new("Panel-1", 0,
-                [new(0, 0, -1), new(1, 0, -1), new(0, -1, -1)],
-                [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
-                [2, 1, 0]),
-            new("UnnamedHolderMesh", 0,
-                [new(0, 0, 0), new(0.5f, 0, 0), new(0, -0.5f, -0.5f)],
-                [new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f)],
-                [2, 1, 0]),
-        ],
-        "two-objects" =>
-        [
-            new("Alpha", 0,
-                [new(0, 0, 0), new(1, 0, 0), new(0, -1, 0)],
-                [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
-                [2, 1, 0]),
-            new("Beta", 0,
-                [new(2, 0, 0), new(3, 0, 0), new(2, -1, 0)],
-                [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
-                [2, 1, 0]),
-        ],
-        "two-materials" =>
-        [
-            new("Multi", 1,
-                [new(0, 0, 0), new(1, 0, 0), new(0, -1, 0)],
-                [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
-                [2, 1, 0]),
-            new("Green", 2,
-                [new(2, 0, 0), new(3, 0, 0), new(2, -1, 0)],
-                [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
-                [2, 1, 0]),
-        ],
-        "zup-dae" =>
-        [
-            new("tri-mesh", 0,
-                [new(11, -33, 22), new(12, -33, 22), new(11, -33, 23)],
-                [new(0, -1, 0), new(0, -1, 0), new(0, -1, 0)],
-                [2, 1, 0]),
-        ],
-        "zup-3ds" =>
-        [
-            new("0", 0,
-                [new(0, 0, 0), new(1, 0, 0), new(0, -2, 1)],
-                [new(0, -0.44721362f, -0.8944272f), new(0, -0.44721362f, -0.8944272f), new(0, -0.44721362f, -0.8944272f)],
-                [2, 1, 0]),
-        ],
-        _ => throw new ArgumentOutOfRangeException(nameof(file), file, null),
-    };
+    private static MeshExpectation[] Expectations(string file) =>
+        file switch
+        {
+            "nested" =>
+            [
+                new(
+                    "TipMesh",
+                    0,
+                    [new(10, -20, -30), new(14.435194f, -23.674234f, -31.68198f), new(13, -17.171574f, -28.26795f)],
+                    [s_nestedNormal, s_nestedNormal, s_nestedNormal],
+                    [2, 1, 0]
+                ),
+            ],
+            "mirror" =>
+            [
+                new(
+                    "OuterMesh",
+                    0,
+                    [new(1, -2, -3), new(0, -2, -3), new(1, -3, -4)],
+                    [new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f)],
+                    [0, 1, 2]
+                ),
+                new(
+                    "ChildMesh",
+                    0,
+                    [new(-2, -6, -3), new(-2, -6.5f, -3), new(-1.5f, -6, -4)],
+                    [
+                        new(-0.89442724f, 0, -0.44721362f),
+                        new(-0.89442724f, 0, -0.44721362f),
+                        new(-0.89442724f, 0, -0.44721362f),
+                    ],
+                    [0, 1, 2]
+                ),
+                new(
+                    "InnerMesh",
+                    0,
+                    [new(-1, -6, -3), new(-1, -5.75f, -3), new(-0.75f, -6, -4)],
+                    [
+                        new(-0.97014254f, 0, -0.24253564f),
+                        new(-0.97014254f, 0, -0.24253564f),
+                        new(-0.97014254f, 0, -0.24253564f),
+                    ],
+                    [2, 1, 0]
+                ),
+            ],
+            "shared" =>
+            [
+                new(
+                    "SharedMesh",
+                    0,
+                    [new(1, 0, 0), new(2, 0, 0), new(1, -1, -1)],
+                    [new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f)],
+                    [2, 1, 0]
+                ),
+                new(
+                    "SharedMesh",
+                    0,
+                    [new(-1, 0, 0), new(0, 0, 0), new(-1, -1, -1)],
+                    [new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f)],
+                    [2, 1, 0]
+                ),
+                new(
+                    "Panel-0",
+                    0,
+                    [new(0, 0, 0), new(1, 0, 0), new(0, -1, 0)],
+                    [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
+                    [2, 1, 0]
+                ),
+                new(
+                    "Panel-1",
+                    0,
+                    [new(0, 0, -1), new(1, 0, -1), new(0, -1, -1)],
+                    [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
+                    [2, 1, 0]
+                ),
+                new(
+                    "UnnamedHolderMesh",
+                    0,
+                    [new(0, 0, 0), new(0.5f, 0, 0), new(0, -0.5f, -0.5f)],
+                    [new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f), new(0, 0.7071068f, -0.7071068f)],
+                    [2, 1, 0]
+                ),
+            ],
+            "two-objects" =>
+            [
+                new(
+                    "Alpha",
+                    0,
+                    [new(0, 0, 0), new(1, 0, 0), new(0, -1, 0)],
+                    [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
+                    [2, 1, 0]
+                ),
+                new(
+                    "Beta",
+                    0,
+                    [new(2, 0, 0), new(3, 0, 0), new(2, -1, 0)],
+                    [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
+                    [2, 1, 0]
+                ),
+            ],
+            "two-materials" =>
+            [
+                new(
+                    "Multi",
+                    1,
+                    [new(0, 0, 0), new(1, 0, 0), new(0, -1, 0)],
+                    [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
+                    [2, 1, 0]
+                ),
+                new(
+                    "Green",
+                    2,
+                    [new(2, 0, 0), new(3, 0, 0), new(2, -1, 0)],
+                    [new(0, 0, -1), new(0, 0, -1), new(0, 0, -1)],
+                    [2, 1, 0]
+                ),
+            ],
+            "zup-dae" =>
+            [
+                new(
+                    "tri-mesh",
+                    0,
+                    [new(11, -33, 22), new(12, -33, 22), new(11, -33, 23)],
+                    [new(0, -1, 0), new(0, -1, 0), new(0, -1, 0)],
+                    [2, 1, 0]
+                ),
+            ],
+            "zup-3ds" =>
+            [
+                new(
+                    "0",
+                    0,
+                    [new(0, 0, 0), new(1, 0, 0), new(0, -2, 1)],
+                    [
+                        new(0, -0.44721362f, -0.8944272f),
+                        new(0, -0.44721362f, -0.8944272f),
+                        new(0, -0.44721362f, -0.8944272f),
+                    ],
+                    [2, 1, 0]
+                ),
+            ],
+            _ => throw new ArgumentOutOfRangeException(nameof(file), file, null),
+        };
 
     private static void AssertBakedData(ModelSource source, MeshExpectation[] expected)
     {
@@ -1182,8 +1371,11 @@ public sealed class ModelNodeImportTests
         Vector3 b = mesh.Vertices[(int)mesh.Indices[1]].Position;
         Vector3 c = mesh.Vertices[(int)mesh.Indices[2]].Position;
         Vector3 normal = mesh.Vertices[(int)mesh.Indices[0]].Normal;
-        Assert.That(Vector3.Dot(Vector3.Normalize(Vector3.Cross(b - a, c - a)), normal),
-            Is.EqualTo(-1f).Within(0.0001f), mesh.Name ?? "<unnamed>");
+        Assert.That(
+            Vector3.Dot(Vector3.Normalize(Vector3.Cross(b - a, c - a)), normal),
+            Is.EqualTo(-1f).Within(0.0001f),
+            mesh.Name ?? "<unnamed>"
+        );
     }
 
     private static void AssertWindingConsistent(ReadOnlySpan<Vertex3D> vertices, ReadOnlySpan<uint> indices)
@@ -1194,8 +1386,10 @@ public sealed class ModelNodeImportTests
         Vector3 b = vertices[(int)indices[1]].Position;
         Vector3 c = vertices[(int)indices[2]].Position;
         Vector3 normal = vertices[(int)indices[0]].Normal;
-        Assert.That(Vector3.Dot(Vector3.Normalize(Vector3.Cross(b - a, c - a)), normal),
-            Is.EqualTo(-1f).Within(0.0001f));
+        Assert.That(
+            Vector3.Dot(Vector3.Normalize(Vector3.Cross(b - a, c - a)), normal),
+            Is.EqualTo(-1f).Within(0.0001f)
+        );
     }
 
     private static void AssertCreatedObjectsMatchBaked(Model3D model, ModelSource source)
@@ -1229,8 +1423,11 @@ public sealed class ModelNodeImportTests
                     Vector3 point = Vector3.Transform(vertices[v].Position, world);
                     AssertVector(point, expected.Vertices[v].Position, $"mesh {index} vertex {v} world position");
                     Vector3 normal = Vector3.TransformNormal(vertices[v].Normal, normalMatrix);
-                    AssertVector(Vector3.Normalize(normal), expected.Vertices[v].Normal,
-                        $"mesh {index} vertex {v} world normal");
+                    AssertVector(
+                        Vector3.Normalize(normal),
+                        expected.Vertices[v].Normal,
+                        $"mesh {index} vertex {v} world normal"
+                    );
                 }
                 AssertWindingConsistent(vertices, indices);
             }
@@ -1280,16 +1477,21 @@ public sealed class ModelNodeImportTests
         }
     }
 
-    private static string SerializeChildren(Model3D model)
-        => new JsonArray([.. model.Children.Select(child => CoreSerializer.SerializeToJsonObject(child))])
-            .ToJsonString();
+    private static string SerializeChildren(Model3D model) =>
+        new JsonArray([.. model.Children.Select(child => CoreSerializer.SerializeToJsonObject(child))]).ToJsonString();
 
     private static void AssertVector(
-        Vector3 actual, Vector3 expected, string? message = null, float tolerance = 1e-4f)
-        => Assert.That(Vector3.Distance(actual, expected), Is.LessThan(tolerance), message ?? $"{actual} != {expected}");
+        Vector3 actual,
+        Vector3 expected,
+        string? message = null,
+        float tolerance = 1e-4f
+    ) => Assert.That(Vector3.Distance(actual, expected), Is.LessThan(tolerance), message ?? $"{actual} != {expected}");
 
     private static string WriteNestedTransformGltf(
-        string dir, float[]? positions = null, string fileName = "nested.gltf")
+        string dir,
+        float[]? positions = null,
+        string fileName = "nested.gltf"
+    )
     {
         Quaternion parentRotation = Quaternion.CreateFromYawPitchRoll(MathF.PI / 6, MathF.PI / 4, MathF.PI / 3);
         Quaternion childRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2);
@@ -1309,8 +1511,13 @@ public sealed class ModelNodeImportTests
         var nodes = new[]
         {
             NodeJson("MirrorRoot", mesh: 0, children: [1], translation: [1, 2, 3], scale: [-1, 1, 1]),
-            NodeJson("Pivot", mesh: 1, children: [2], translation: [3, 4, 0],
-                rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2)),
+            NodeJson(
+                "Pivot",
+                mesh: 1,
+                children: [2],
+                translation: [3, 4, 0],
+                rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2)
+            ),
             NodeJson("InnerMirror", mesh: 2, translation: [0, 1, 0], scale: [-1, 1, 1]),
         };
         var meshes = new[]
@@ -1337,11 +1544,7 @@ public sealed class ModelNodeImportTests
         var meshes = new[]
         {
             MeshDef("SharedMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 1])),
-            new GltfMeshDef("Panel",
-            [
-                Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]),
-                Primitive([0, 0, 1, 1, 0, 1, 0, 1, 1]),
-            ]),
+            new GltfMeshDef("Panel", [Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]), Primitive([0, 0, 1, 1, 0, 1, 0, 1, 1])]),
             MeshDef("UnnamedHolderMesh", Primitive([0, 0, 0, 0.5f, 0, 0, 0, 0.5f, 0.5f])),
         };
         string path = Path.Combine(dir, "shared.gltf");
@@ -1352,7 +1555,9 @@ public sealed class ModelNodeImportTests
     private static string WriteTwoObjectObj(string dir)
     {
         string path = Path.Combine(dir, "two-objects.obj");
-        File.WriteAllText(path, """
+        File.WriteAllText(
+            path,
+            """
             o Alpha
             v 0 0 0
             v 1 0 0
@@ -1363,33 +1568,42 @@ public sealed class ModelNodeImportTests
             v 3 0 0
             v 2 1 0
             f 4 5 6
-            """);
+            """
+        );
         return path;
     }
 
     private static string WriteOneObjectObj(string dir)
     {
         string path = Path.Combine(dir, "one-object.obj");
-        File.WriteAllText(path, """
+        File.WriteAllText(
+            path,
+            """
             o Only
             v 0 0 0
             v 1 0 0
             v 0 1 0
             f 1 2 3
-            """);
+            """
+        );
         return path;
     }
 
     private static string WriteTwoMaterialObj(string dir)
     {
-        File.WriteAllText(Path.Combine(dir, "two.mtl"), """
+        File.WriteAllText(
+            Path.Combine(dir, "two.mtl"),
+            """
             newmtl Red
             Kd 1 0 0
             newmtl Green
             Kd 0 1 0
-            """);
+            """
+        );
         string path = Path.Combine(dir, "two-materials.obj");
-        File.WriteAllText(path, """
+        File.WriteAllText(
+            path,
+            """
             mtllib two.mtl
             o Multi
             v 0 0 0
@@ -1402,26 +1616,32 @@ public sealed class ModelNodeImportTests
             f 1 2 3
             usemtl Green
             f 4 5 6
-            """);
+            """
+        );
         return path;
     }
 
     private static string WriteUnnamedObj(string dir)
     {
         string path = Path.Combine(dir, "unnamed.obj");
-        File.WriteAllText(path, """
+        File.WriteAllText(
+            path,
+            """
             v 0 0 0
             v 1 0 0
             v 0 1 0
             f 1 2 3
-            """);
+            """
+        );
         return path;
     }
 
     private static string WriteZUpCollada(string dir)
     {
         string path = Path.Combine(dir, "zup.dae");
-        File.WriteAllText(path, """
+        File.WriteAllText(
+            path,
+            """
             <?xml version="1.0" encoding="utf-8"?>
             <COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
               <asset><up_axis>Z_UP</up_axis></asset>
@@ -1459,7 +1679,8 @@ public sealed class ModelNodeImportTests
               </library_visual_scenes>
               <scene><instance_visual_scene url="#Scene"/></scene>
             </COLLADA>
-            """);
+            """
+        );
         return path;
     }
 
@@ -1478,11 +1699,7 @@ public sealed class ModelNodeImportTests
         BitConverter.GetBytes((ushort)2).CopyTo(faces, 6);
         BitConverter.GetBytes((ushort)0).CopyTo(faces, 8);
         byte[] nameBytes = Encoding.ASCII.GetBytes("Tri\0");
-        byte[] meshData =
-        [
-            .. nameBytes,
-            .. Chunk(0x4100, [.. Chunk(0x4110, vertices), .. Chunk(0x4120, faces)])
-        ];
+        byte[] meshData = [.. nameBytes, .. Chunk(0x4100, [.. Chunk(0x4110, vertices), .. Chunk(0x4120, faces)])];
         byte[] editor = Chunk(0x3D3D, Chunk(0x4000, meshData));
         File.WriteAllBytes(path, Chunk(0x4D4D, editor));
         return path;
@@ -1500,7 +1717,9 @@ public sealed class ModelNodeImportTests
     private static string WritePivotFbx(string dir)
     {
         string path = Path.Combine(dir, "pivot.fbx");
-        File.WriteAllText(path, """
+        File.WriteAllText(
+            path,
+            """
             ; FBX 7.4.0 project file
             FBXHeaderExtension:  {
             	FBXHeaderVersion: 1003
@@ -1572,7 +1791,8 @@ public sealed class ModelNodeImportTests
             	C: "OO",1000,2000
             	C: "OO",1001,2001
             }
-            """);
+            """
+        );
         return path;
     }
 
@@ -1582,8 +1802,16 @@ public sealed class ModelNodeImportTests
         using AssimpApi assimp = AssimpApi.GetApi();
         Silk.NET.Assimp.PropertyStore* properties = assimp.CreatePropertyStore();
         assimp.SetImportPropertyInteger(properties, "PP_PTV_KEEP_HIERARCHY", 1);
-        Silk.NET.Assimp.Scene* scene = assimp.ImportFileExWithProperties(path, (uint)(PostProcessSteps.Triangulate
-            | PostProcessSteps.JoinIdenticalVertices | PostProcessSteps.PreTransformVertices), null, properties);
+        Silk.NET.Assimp.Scene* scene = assimp.ImportFileExWithProperties(
+            path,
+            (uint)(
+                PostProcessSteps.Triangulate
+                | PostProcessSteps.JoinIdenticalVertices
+                | PostProcessSteps.PreTransformVertices
+            ),
+            null,
+            properties
+        );
         try
         {
             Assert.That(scene != null, assimp.GetErrorStringS());
@@ -1607,11 +1835,7 @@ public sealed class ModelNodeImportTests
 
     private static string WriteShearGltf(string dir)
     {
-        var nodes = new[]
-        {
-            NodeJson("Sheared", mesh: 0,
-                matrix: [1, 0, 0, 0, 0.5f, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1]),
-        };
+        var nodes = new[] { NodeJson("Sheared", mesh: 0, matrix: [1, 0, 0, 0, 0.5f, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1]) };
         string path = Path.Combine(dir, "shear.gltf");
         WriteGltf(path, [MeshDef("ShearMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))], nodes, [0]);
         return path;
@@ -1619,21 +1843,20 @@ public sealed class ModelNodeImportTests
 
     private static string WriteZeroScaleGltf(string dir)
     {
-        var nodes = new[]
-        {
-            NodeJson("ZeroScale", mesh: 0, translation: [1, 2, 3], scale: [0, 1, 1]),
-        };
+        var nodes = new[] { NodeJson("ZeroScale", mesh: 0, translation: [1, 2, 3], scale: [0, 1, 1]) };
         string path = Path.Combine(dir, "zero-scale.gltf");
         WriteGltf(path, [MeshDef("ZeroMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))], nodes, [0]);
         return path;
     }
 
     private static GltfPrimitive Primitive(
-        float[] positions, float[]? normals = null, int material = -1, float[]? textureCoordinates = null)
-        => new(positions, normals, material, textureCoordinates);
+        float[] positions,
+        float[]? normals = null,
+        int material = -1,
+        float[]? textureCoordinates = null
+    ) => new(positions, normals, material, textureCoordinates);
 
-    private static GltfMeshDef MeshDef(string? name, params GltfPrimitive[] primitives)
-        => new(name, primitives);
+    private static GltfMeshDef MeshDef(string? name, params GltfPrimitive[] primitives) => new(name, primitives);
 
     private static JsonObject NodeJson(
         string? name,
@@ -1642,25 +1865,32 @@ public sealed class ModelNodeImportTests
         float[]? translation = null,
         Quaternion? rotation = null,
         float[]? scale = null,
-        float[]? matrix = null)
+        float[]? matrix = null
+    )
     {
         var node = new JsonObject();
-        if (name != null) node["name"] = name;
-        if (mesh != null) node["mesh"] = mesh.Value;
-        if (children != null) node["children"] = new JsonArray([.. children.Select(c => (JsonNode)c)]);
-        if (translation != null) node["translation"] = new JsonArray([.. translation.Select(v => (JsonNode)v)]);
+        if (name != null)
+            node["name"] = name;
+        if (mesh != null)
+            node["mesh"] = mesh.Value;
+        if (children != null)
+            node["children"] = new JsonArray([.. children.Select(c => (JsonNode)c)]);
+        if (translation != null)
+            node["translation"] = new JsonArray([.. translation.Select(v => (JsonNode)v)]);
         if (rotation != null)
         {
             Quaternion q = rotation.Value;
             node["rotation"] = new JsonArray(q.X, q.Y, q.Z, q.W);
         }
-        if (scale != null) node["scale"] = new JsonArray([.. scale.Select(v => (JsonNode)v)]);
-        if (matrix != null) node["matrix"] = new JsonArray([.. matrix.Select(v => (JsonNode)v)]);
+        if (scale != null)
+            node["scale"] = new JsonArray([.. scale.Select(v => (JsonNode)v)]);
+        if (matrix != null)
+            node["matrix"] = new JsonArray([.. matrix.Select(v => (JsonNode)v)]);
         return node;
     }
 
-    private sealed record GltfPrimitive(
-        float[] Positions, float[]? Normals, int Material, float[]? TextureCoordinates);
+    private sealed record GltfPrimitive(float[] Positions, float[]? Normals, int Material, float[]? TextureCoordinates);
+
     private sealed record GltfMeshDef(string? Name, GltfPrimitive[] Primitives);
 
     private static void WriteGltf(string path, GltfMeshDef[] meshes, JsonObject[] nodes, int[] roots)
@@ -1681,7 +1911,13 @@ public sealed class ModelNodeImportTests
                 if (primitive.Normals is { } normals)
                     attributes["NORMAL"] = AddAccessor(normals, bufferViews, accessors, buffer);
                 if (primitive.TextureCoordinates is { } textureCoordinates)
-                    attributes["TEXCOORD_0"] = AddAccessor(textureCoordinates, bufferViews, accessors, buffer, stride: 2);
+                    attributes["TEXCOORD_0"] = AddAccessor(
+                        textureCoordinates,
+                        bufferViews,
+                        accessors,
+                        buffer,
+                        stride: 2
+                    );
                 var prim = new JsonObject { ["attributes"] = attributes, ["mode"] = 4 };
                 if (primitive.Material >= 0)
                 {
@@ -1691,21 +1927,26 @@ public sealed class ModelNodeImportTests
                 primitives.Add(prim);
             }
             var gltfMesh = new JsonObject { ["primitives"] = primitives };
-            if (meshDef.Name != null) gltfMesh["name"] = meshDef.Name;
+            if (meshDef.Name != null)
+                gltfMesh["name"] = meshDef.Name;
             gltfMeshes.Add(gltfMesh);
         }
         var root = new JsonObject
         {
             ["asset"] = new JsonObject { ["version"] = "2.0" },
             ["scene"] = 0,
-            ["scenes"] = new JsonArray(new JsonObject { ["nodes"] = new JsonArray([.. roots.Select(r => (JsonNode)r)]) }),
+            ["scenes"] = new JsonArray(
+                new JsonObject { ["nodes"] = new JsonArray([.. roots.Select(r => (JsonNode)r)]) }
+            ),
             ["nodes"] = new JsonArray([.. nodes.Select(n => (JsonNode)n)]),
             ["meshes"] = gltfMeshes,
-            ["buffers"] = new JsonArray(new JsonObject
-            {
-                ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer.ToArray()),
-                ["byteLength"] = buffer.Count,
-            }),
+            ["buffers"] = new JsonArray(
+                new JsonObject
+                {
+                    ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer.ToArray()),
+                    ["byteLength"] = buffer.Count,
+                }
+            ),
             ["bufferViews"] = bufferViews,
             ["accessors"] = accessors,
         };
@@ -1713,15 +1954,17 @@ public sealed class ModelNodeImportTests
         {
             for (int i = 0; i < Math.Max(1, meshes.SelectMany(m => m.Primitives).Max(p => p.Material) + 1); i++)
             {
-                materials.Add(new JsonObject
-                {
-                    ["pbrMetallicRoughness"] = new JsonObject
+                materials.Add(
+                    new JsonObject
                     {
-                        ["baseColorFactor"] = new JsonArray(1, 1, 1, 1),
-                        ["roughnessFactor"] = 0.5,
-                        ["metallicFactor"] = 0,
-                    },
-                });
+                        ["pbrMetallicRoughness"] = new JsonObject
+                        {
+                            ["baseColorFactor"] = new JsonArray(1, 1, 1, 1),
+                            ["roughnessFactor"] = 0.5,
+                            ["metallicFactor"] = 0,
+                        },
+                    }
+                );
             }
             root["materials"] = materials;
         }
@@ -1729,7 +1972,12 @@ public sealed class ModelNodeImportTests
     }
 
     private static int AddAccessor(
-        float[] values, JsonArray bufferViews, JsonArray accessors, List<byte> buffer, int stride = 3)
+        float[] values,
+        JsonArray bufferViews,
+        JsonArray accessors,
+        List<byte> buffer,
+        int stride = 3
+    )
     {
         byte[] bytes = values.SelectMany(BitConverter.GetBytes).ToArray();
         int offset = buffer.Count;

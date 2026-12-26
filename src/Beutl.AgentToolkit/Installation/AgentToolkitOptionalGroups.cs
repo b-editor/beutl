@@ -25,10 +25,11 @@ public static class AgentToolkitOptionalGroups
     }
 
     // A name that is no group matches no asset.
-    public static IReadOnlySet<string> Parse(string? value)
-        => string.IsNullOrWhiteSpace(value)
+    public static IReadOnlySet<string> Parse(string? value) =>
+        string.IsNullOrWhiteSpace(value)
             ? None
-            : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            : value
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .ToFrozenSet(StringComparer.Ordinal);
 
     public static string Format(IReadOnlySet<string> groups)
@@ -44,7 +45,10 @@ public static class AgentToolkitOptionalGroups
         return asset.OptionalGroup is null || groups.Contains(asset.OptionalGroup);
     }
 
-    public static IEnumerable<AgentToolkitAsset> Offered(this IEnumerable<AgentToolkitAsset> assets, IReadOnlySet<string> groups)
+    public static IEnumerable<AgentToolkitAsset> Offered(
+        this IEnumerable<AgentToolkitAsset> assets,
+        IReadOnlySet<string> groups
+    )
     {
         ArgumentNullException.ThrowIfNull(assets);
         ArgumentNullException.ThrowIfNull(groups);

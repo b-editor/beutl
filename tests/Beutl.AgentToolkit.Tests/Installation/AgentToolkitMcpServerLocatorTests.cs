@@ -42,10 +42,7 @@ public sealed class AgentToolkitMcpServerLocatorTests
         Assert.Multiple(() =>
         {
             Assert.That(command!.Command, Is.EqualTo("dotnet"));
-            Assert.That(command.Arguments, Is.EqualTo(new[]
-            {
-                Path.Combine(_tempRoot, "Beutl.AgentToolkit.Mcp.dll"),
-            }));
+            Assert.That(command.Arguments, Is.EqualTo(new[] { Path.Combine(_tempRoot, "Beutl.AgentToolkit.Mcp.dll") }));
         });
     }
 
@@ -68,7 +65,8 @@ public sealed class AgentToolkitMcpServerLocatorTests
         File.WriteAllText(Path.Combine(project, "Beutl.AgentToolkit.Mcp.csproj"), "<Project />");
 
         AgentToolkitMcpServerCommand? command = AgentToolkitMcpServerLocator.ResolveDefault(
-            Path.Combine(_tempRoot, "nested", "bin"));
+            Path.Combine(_tempRoot, "nested", "bin")
+        );
 
         Assert.That(command, Is.Not.Null);
         Assert.Multiple(() =>

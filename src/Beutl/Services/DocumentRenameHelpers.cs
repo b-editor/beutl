@@ -20,9 +20,28 @@ internal static class DocumentRenameHelpers
 {
     private static readonly HashSet<string> s_windowsReservedNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        "CON", "PRN", "AUX", "NUL",
-        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        "COM1",
+        "COM2",
+        "COM3",
+        "COM4",
+        "COM5",
+        "COM6",
+        "COM7",
+        "COM8",
+        "COM9",
+        "LPT1",
+        "LPT2",
+        "LPT3",
+        "LPT4",
+        "LPT5",
+        "LPT6",
+        "LPT7",
+        "LPT8",
+        "LPT9",
     };
 
     // The scan of a folder for other projects or scenes skips links, since a move or deletion takes them along without
@@ -48,9 +67,7 @@ internal static class DocumentRenameHelpers
         if (name is "." or ".." || name.EndsWith('.'))
             return false;
 
-        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
-            || name.Contains('/')
-            || name.Contains('\\'))
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains('/') || name.Contains('\\'))
         {
             return false;
         }
@@ -70,7 +87,8 @@ internal static class DocumentRenameHelpers
         string? name,
         string currentName,
         Func<string, string> destinationFor,
-        string sourcePath)
+        string sourcePath
+    )
     {
         if (string.IsNullOrEmpty(name))
             return (null, false);
@@ -108,10 +126,8 @@ internal static class DocumentRenameHelpers
         {
             return !FilePathComparison.AreSameCanonicalPath(source, destination);
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return true;
         }
@@ -123,7 +139,8 @@ internal static class DocumentRenameHelpers
         string path,
         bool isFolder,
         string newName,
-        string extension)
+        string extension
+    )
     {
         string newFileName = $"{newName}.{extension}";
         if (isFolder)
@@ -151,7 +168,8 @@ internal static class DocumentRenameHelpers
         return isFolder
             && HasPathConflict(
                 Path.Combine(path, Path.GetFileName(file)),
-                Path.Combine(path, Path.GetFileName(newFile)));
+                Path.Combine(path, Path.GetFileName(newFile))
+            );
     }
 
     // Moves a file or directory, using a temporary sibling name for case-only renames on case-insensitive file systems.
@@ -160,8 +178,7 @@ internal static class DocumentRenameHelpers
         if (string.Equals(source, destination, StringComparison.Ordinal))
             return;
 
-        bool isCaseOnly = Path.Exists(destination)
-            && FilePathComparison.AreSameCanonicalPath(source, destination);
+        bool isCaseOnly = Path.Exists(destination) && FilePathComparison.AreSameCanonicalPath(source, destination);
         if (!isCaseOnly)
         {
             MoveCore(source, destination, isDirectory, overwrite: false);
@@ -197,8 +214,7 @@ internal static class DocumentRenameHelpers
         if (!File.Exists(source) || string.Equals(source, destination, StringComparison.Ordinal))
             return false;
 
-        bool isCaseOnly = File.Exists(destination)
-            && FilePathComparison.AreSameCanonicalPath(source, destination);
+        bool isCaseOnly = File.Exists(destination) && FilePathComparison.AreSameCanonicalPath(source, destination);
         if (isCaseOnly)
         {
             MoveEntry(source, destination, isDirectory: false);
@@ -252,8 +268,7 @@ internal static class DocumentRenameHelpers
             File.Move(source, destination, overwrite);
     }
 
-    internal static bool IsLink(string path)
-        => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+    internal static bool IsLink(string path) => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
 
     // Tells the user why a rename did not happen.
     internal static void ReportFailure(INotificationService notifications, string title, DocumentRenameOutcome outcome)
@@ -279,7 +294,8 @@ internal static class DocumentRenameHelpers
         string sourcePath,
         Func<string, string> destinationFor,
         Func<string, string> previewPathFor,
-        out TextBox nameBox)
+        out TextBox nameBox
+    )
     {
         var box = new TextBox { Text = currentName };
         nameBox = box;
@@ -288,9 +304,11 @@ internal static class DocumentRenameHelpers
         {
             IsVisible = false,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Avalonia.Application.Current?.TryGetResource("SystemFillColorCriticalBrush", null, out object? brush) == true
-                ? brush as IBrush
-                : Brushes.IndianRed,
+            Foreground =
+                Avalonia.Application.Current?.TryGetResource("SystemFillColorCriticalBrush", null, out object? brush)
+                == true
+                    ? brush as IBrush
+                    : Brushes.IndianRed,
         };
 
         var previewText = new SelectableTextBlock
@@ -308,11 +326,7 @@ internal static class DocumentRenameHelpers
                 Spacing = 8,
                 Children =
                 {
-                    new TextBlock
-                    {
-                        Text = description,
-                        TextWrapping = TextWrapping.Wrap,
-                    },
+                    new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap },
                     box,
                     errorText,
                     previewText,
@@ -368,7 +382,8 @@ internal static class DocumentRenameHelpers
         ViewConfig viewConfig,
         string oldProjectFile,
         string newProjectFile,
-        bool isFolder)
+        bool isFolder
+    )
     {
         Func<string, string?> mapPath = CreatePathMap(oldProjectFile, newProjectFile, isFolder);
         RewriteRecentList(viewConfig.RecentProjects, mapPath);
@@ -382,8 +397,8 @@ internal static class DocumentRenameHelpers
     internal static void UpdateRecentPathsForSceneRename(
         ViewConfig viewConfig,
         string oldSceneFile,
-        string newSceneFile)
-        => RewriteRecentList(viewConfig.RecentFiles, CreatePathMap(oldSceneFile, newSceneFile, isFolder: false));
+        string newSceneFile
+    ) => RewriteRecentList(viewConfig.RecentFiles, CreatePathMap(oldSceneFile, newSceneFile, isFolder: false));
 
     // Maps oldFile to newFile, and with isFolder, what is under oldFile's folder to the same place under newFile's.
     internal static Func<string, string?> CreatePathMap(string oldFile, string newFile, bool isFolder)

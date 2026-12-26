@@ -33,8 +33,10 @@ public sealed partial class Scene3DTabView : UserControl
 
     private void TreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (ViewModel is { IsSyncingSelection: false } vm
-            && e.AddedItems.OfType<Scene3DItemViewModel>().LastOrDefault() is { } row)
+        if (
+            ViewModel is { IsSyncingSelection: false } vm
+            && e.AddedItems.OfType<Scene3DItemViewModel>().LastOrDefault() is { } row
+        )
         {
             vm.UserSelectRow(row);
         }
@@ -42,8 +44,10 @@ public sealed partial class Scene3DTabView : UserControl
 
     private void SearchListSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (ViewModel is { IsSyncingSelection: false } vm
-            && e.AddedItems.OfType<Scene3DItemViewModel>().LastOrDefault() is { } row)
+        if (
+            ViewModel is { IsSyncingSelection: false } vm
+            && e.AddedItems.OfType<Scene3DItemViewModel>().LastOrDefault() is { } row
+        )
         {
             vm.UserSelectRow(row);
         }
@@ -60,22 +64,27 @@ public sealed partial class Scene3DTabView : UserControl
 
     private void SearchClick(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is not { } vm) return;
+        if (ViewModel is not { } vm)
+            return;
         vm.ToggleSearch();
         if (vm.IsSearchOpen.Value)
         {
             SearchBox.Focus();
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (ReferenceEquals(ViewModel, vm) && vm.IsSearchOpen.Value)
-                    SearchBox.Focus();
-            }, DispatcherPriority.Input);
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (ReferenceEquals(ViewModel, vm) && vm.IsSearchOpen.Value)
+                        SearchBox.Focus();
+                },
+                DispatcherPriority.Input
+            );
         }
     }
 
     private void SearchKeyDown(object? sender, KeyEventArgs e)
     {
-        if (ViewModel is not { } vm || e.Key != Key.Escape) return;
+        if (ViewModel is not { } vm || e.Key != Key.Escape)
+            return;
         vm.CloseSearch();
         e.Handled = true;
         SearchButton.Focus();
@@ -87,9 +96,11 @@ public sealed partial class Scene3DTabView : UserControl
             return;
 
         Scene3DTabViewModel? model = ViewModel;
-        if (model is null) return;
+        if (model is null)
+            return;
         Scene3DItemViewModel? row = model.SelectedItem;
-        if (row is null) return;
+        if (row is null)
+            return;
         if (e.Key == Key.F2)
         {
             if (model.CanRenameRow(row))
@@ -112,7 +123,8 @@ public sealed partial class Scene3DTabView : UserControl
 
     private static Scene3DItemViewModel? FindRow(object? source)
     {
-        if (source is StyledElement { DataContext: Scene3DItemViewModel row }) return row;
+        if (source is StyledElement { DataContext: Scene3DItemViewModel row })
+            return row;
         if (source is Visual visual)
         {
             foreach (Visual ancestor in visual.GetVisualAncestors())
@@ -143,8 +155,14 @@ public sealed partial class Scene3DTabView : UserControl
     {
         foreach (Control root in new Control[] { Tree, SearchList })
         {
-            if (root.GetVisualDescendants().OfType<Grid>()
-                .FirstOrDefault(grid => grid.Name == "RowRoot" && grid.IsEffectivelyVisible && ReferenceEquals(grid.DataContext, row)) is { } grid)
+            if (
+                root.GetVisualDescendants()
+                    .OfType<Grid>()
+                    .FirstOrDefault(grid =>
+                        grid.Name == "RowRoot" && grid.IsEffectivelyVisible && ReferenceEquals(grid.DataContext, row)
+                    ) is
+                { } grid
+            )
             {
                 return grid;
             }
@@ -162,7 +180,8 @@ public sealed partial class Scene3DTabView : UserControl
         };
         frame.Click += (_, _) =>
         {
-            if (ViewModel is { SelectedItem: { } row } vm) vm.FrameRow(row);
+            if (ViewModel is { SelectedItem: { } row } vm)
+                vm.FrameRow(row);
         };
 
         var showOnTimeline = new FAMenuFlyoutItem
@@ -172,7 +191,8 @@ public sealed partial class Scene3DTabView : UserControl
         };
         showOnTimeline.Click += (_, _) =>
         {
-            if (ViewModel is { SelectedItem: { } row } vm) vm.ShowOnTimelineRow(row);
+            if (ViewModel is { SelectedItem: { } row } vm)
+                vm.ShowOnTimelineRow(row);
         };
 
         var sceneItemsSeparator = new FAMenuFlyoutSeparator();
@@ -183,7 +203,8 @@ public sealed partial class Scene3DTabView : UserControl
         };
         useCamera.Click += (_, _) =>
         {
-            if (ViewModel is { SelectedItem: { } row } vm) vm.UseModelCamera(row, 0);
+            if (ViewModel is { SelectedItem: { } row } vm)
+                vm.UseModelCamera(row, 0);
         };
 
         var cameraMenu = new FAMenuFlyoutSubItem
@@ -198,7 +219,8 @@ public sealed partial class Scene3DTabView : UserControl
         };
         addLights.Click += (_, _) =>
         {
-            if (ViewModel is { SelectedItem: { } row } vm) vm.AddModelLights(row);
+            if (ViewModel is { SelectedItem: { } row } vm)
+                vm.AddModelLights(row);
         };
         var applyAnimation = new FAMenuFlyoutItem
         {
@@ -240,7 +262,8 @@ public sealed partial class Scene3DTabView : UserControl
         };
         delete.Click += (_, _) =>
         {
-            if (ViewModel is { SelectedItem: { } row } vm) vm.DeleteRow(row);
+            if (ViewModel is { SelectedItem: { } row } vm)
+                vm.DeleteRow(row);
         };
 
         var menu = new FAMenuFlyout();
@@ -285,7 +308,8 @@ public sealed partial class Scene3DTabView : UserControl
                         : TypeDisplayHelpers.GetLocalizedName(
                             cameras[i].OrthographicWidth.HasValue
                                 ? typeof(OrthographicCamera)
-                                : typeof(PerspectiveCamera));
+                                : typeof(PerspectiveCamera)
+                        );
                     var item = new FAMenuFlyoutItem { Text = text, IsEnabled = canUseCamera };
                     item.Click += (_, _) =>
                     {
@@ -310,9 +334,10 @@ public sealed partial class Scene3DTabView : UserControl
                 ModelSource? source = (row.Object as Model3D)?.Source.Value;
                 foreach (int animationIndex in animations)
                 {
-                    string? name = source?.AnimationNames is { } names && animationIndex < names.Count
-                        ? names[animationIndex]
-                        : null;
+                    string? name =
+                        source?.AnimationNames is { } names && animationIndex < names.Count
+                            ? names[animationIndex]
+                            : null;
                     string text = !string.IsNullOrWhiteSpace(name)
                         ? name!
                         : $"{Strings.Animation} {animationIndex + 1}";
@@ -327,8 +352,8 @@ public sealed partial class Scene3DTabView : UserControl
                 }
             }
 
-            sceneItemsSeparator.IsVisible = cameras.Count > 0 || addLights.IsVisible
-                || applyAnimation.IsVisible || applyAnimationMenu.IsVisible;
+            sceneItemsSeparator.IsVisible =
+                cameras.Count > 0 || addLights.IsVisible || applyAnimation.IsVisible || applyAnimationMenu.IsVisible;
         };
         return menu;
     }

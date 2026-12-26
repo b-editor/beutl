@@ -31,7 +31,8 @@ public interface ILiveSessionBinding
         Func<HistoryManager, bool> shouldPause,
         Func<HistoryManager, TResult> operation,
         CancellationToken cancellationToken = default,
-        TimeSpan? sessionWait = null);
+        TimeSpan? sessionWait = null
+    );
 }
 
 internal interface ILiveElementBinding
@@ -39,8 +40,11 @@ internal interface ILiveElementBinding
     IReadOnlyList<Element> GetSelectedElements();
 
     ValueTask<ElementAddResult> AddElementsAsync(
-        Scene scene, IReadOnlyList<ElementDescription> descriptions,
-        Func<Scene, Action?> captureValidation, CancellationToken cancellationToken);
+        Scene scene,
+        IReadOnlyList<ElementDescription> descriptions,
+        Func<Scene, Action?> captureValidation,
+        CancellationToken cancellationToken
+    );
 }
 
 internal interface ILiveMediaRepairBinding
@@ -50,7 +54,11 @@ internal interface ILiveMediaRepairBinding
     IReadOnlyList<MediaReference> MediaReferencesForRepair { get; }
 
     ValueTask<(MediaRepairSelection[] Applied, IReadOnlyList<MissingMedia> Remaining)> ApplyMediaRepairsAsync(
-        Scene scene, IReadOnlyList<MediaRepairSelection> selections, TimeSpan editWait, CancellationToken cancellationToken);
+        Scene scene,
+        IReadOnlyList<MediaRepairSelection> selections,
+        TimeSpan editWait,
+        CancellationToken cancellationToken
+    );
 }
 
 // An editor that tells the changes other writers make to its scene's files from its own reads of them.

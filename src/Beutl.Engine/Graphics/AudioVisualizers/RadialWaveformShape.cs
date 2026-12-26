@@ -36,7 +36,8 @@ public sealed partial class RadialWaveformShape : WaveformShape
             Brush.Resource fill = context.Fill;
 
             int barCount = mins.Length;
-            if (barCount == 0) return;
+            if (barCount == 0)
+                return;
 
             float width = (float)bounds.Width;
             float height = (float)bounds.Height;
@@ -46,7 +47,8 @@ public sealed partial class RadialWaveformShape : WaveformShape
             float innerRadius = BarGeometry.ResolveInnerRadius(InnerRadius, outerRadius);
             float maxOut = outerRadius - innerRadius;
             float maxIn = innerRadius;
-            if (maxOut <= 0f && maxIn <= 0f) return;
+            if (maxOut <= 0f && maxIn <= 0f)
+                return;
 
             float barWidth = MathF.Max(0.5f, BarWidth);
             float startAngleDeg = StartAngle;
@@ -59,7 +61,8 @@ public sealed partial class RadialWaveformShape : WaveformShape
                 float min = Math.Clamp(mins[i] * gain, -1f, 1f);
                 float outLen = MathF.Max(0f, max) * maxOut;
                 float inLen = MathF.Max(0f, -min) * maxIn;
-                if (outLen <= 0.5f && inLen <= 0.5f) continue;
+                if (outLen <= 0.5f && inLen <= 0.5f)
+                    continue;
 
                 float angleDeg = startAngleDeg + angleStep * i;
                 float angleRad = angleDeg * MathF.PI / 180f;

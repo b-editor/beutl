@@ -17,13 +17,14 @@ public class ContextCommandManagerTests
     private sealed class TestViewExtension : ViewExtension
     {
         public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-        [
-            new ContextCommandDefinition("test.exitTool", "Exit Tool", null,
             [
-                new ContextCommandKeyGesture("V"),
-                new ContextCommandKeyGesture("Escape"),
-            ]),
-        ];
+                new ContextCommandDefinition(
+                    "test.exitTool",
+                    "Exit Tool",
+                    null,
+                    [new ContextCommandKeyGesture("V"), new ContextCommandKeyGesture("Escape")]
+                ),
+            ];
     }
 
     private sealed class OtherViewExtension<T> : ViewExtension
@@ -35,31 +36,39 @@ public class ContextCommandManagerTests
 
     private static ContextCommandManager CreateManager(JsonObject json)
     {
-        return new ContextCommandManager(new ContextCommandSettingsStore(json, persist: false), new NotificationService());
+        return new ContextCommandManager(
+            new ContextCommandSettingsStore(json, persist: false),
+            new NotificationService()
+        );
     }
 
     private static KeyGesture?[] GesturesFor(ContextCommandEntry entry, OSPlatform platform)
     {
-        return entry.KeyGestures
-            .Where(g => g.Platform == platform)
-            .Select(g => g.KeyGesture)
-            .ToArray();
+        return entry.KeyGestures.Where(g => g.Platform == platform).Select(g => g.KeyGesture).ToArray();
     }
 
     [Test]
     public async Task Input_event_boundary_consumes_faulted_command_tasks()
     {
-        await Assert.DoesNotThrowAsync(() => ContextCommandManager.ExecuteSafelyAsync(
-            () => Task.FromException(new InvalidOperationException("command failed")),
-            Mock.Of<ILogger>(), new Beutl.Services.NotificationService()));
+        await Assert.DoesNotThrowAsync(() =>
+            ContextCommandManager.ExecuteSafelyAsync(
+                () => Task.FromException(new InvalidOperationException("command failed")),
+                Mock.Of<ILogger>(),
+                new Beutl.Services.NotificationService()
+            )
+        );
     }
 
     [Test]
     public async Task Input_event_boundary_consumes_canceled_command_tasks()
     {
-        await Assert.DoesNotThrowAsync(() => ContextCommandManager.ExecuteSafelyAsync(
-            () => Task.FromCanceled(new CancellationToken(canceled: true)),
-            Mock.Of<ILogger>(), new Beutl.Services.NotificationService()));
+        await Assert.DoesNotThrowAsync(() =>
+            ContextCommandManager.ExecuteSafelyAsync(
+                () => Task.FromCanceled(new CancellationToken(canceled: true)),
+                Mock.Of<ILogger>(),
+                new Beutl.Services.NotificationService()
+            )
+        );
     }
 
     [Test]
@@ -71,8 +80,10 @@ public class ContextCommandManagerTests
 
         manager.ChangeKeyGesture(entry, KeyGesture.Parse("B"), OSPlatform.Windows);
 
-        Assert.That(GesturesFor(entry, OSPlatform.Windows),
-            Is.EqualTo(new[] { KeyGesture.Parse("B"), KeyGesture.Parse("Escape") }));
+        Assert.That(
+            GesturesFor(entry, OSPlatform.Windows),
+            Is.EqualTo(new[] { KeyGesture.Parse("B"), KeyGesture.Parse("Escape") })
+        );
     }
 
     [Test]
@@ -86,10 +97,14 @@ public class ContextCommandManagerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(GesturesFor(entry, OSPlatform.Windows),
-                Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("B") }));
-            Assert.That(GesturesFor(entry, OSPlatform.OSX),
-                Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("Escape") }));
+            Assert.That(
+                GesturesFor(entry, OSPlatform.Windows),
+                Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("B") })
+            );
+            Assert.That(
+                GesturesFor(entry, OSPlatform.OSX),
+                Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("Escape") })
+            );
         });
     }
 
@@ -102,8 +117,10 @@ public class ContextCommandManagerTests
 
         manager.ChangeKeyGesture(entry, null, OSPlatform.Windows);
 
-        Assert.That(GesturesFor(entry, OSPlatform.Windows),
-            Is.EqualTo(new KeyGesture?[] { null, KeyGesture.Parse("Escape") }));
+        Assert.That(
+            GesturesFor(entry, OSPlatform.Windows),
+            Is.EqualTo(new KeyGesture?[] { null, KeyGesture.Parse("Escape") })
+        );
     }
 
     [Test]
@@ -115,8 +132,7 @@ public class ContextCommandManagerTests
 
         manager.ChangeKeyGesture(entry, KeyGesture.Parse("B"), OSPlatform.FreeBSD);
 
-        Assert.That(GesturesFor(entry, OSPlatform.FreeBSD),
-            Is.EqualTo(new[] { KeyGesture.Parse("B") }));
+        Assert.That(GesturesFor(entry, OSPlatform.FreeBSD), Is.EqualTo(new[] { KeyGesture.Parse("B") }));
     }
 
     [Test]
@@ -128,8 +144,10 @@ public class ContextCommandManagerTests
 
         manager.ChangeKeyGesture(entry, KeyGesture.Parse("F2"), OSPlatform.Windows, gestureIndex: 2);
 
-        Assert.That(GesturesFor(entry, OSPlatform.Windows),
-            Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("Escape"), KeyGesture.Parse("F2") }));
+        Assert.That(
+            GesturesFor(entry, OSPlatform.Windows),
+            Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("Escape"), KeyGesture.Parse("F2") })
+        );
     }
 
     [Test]
@@ -139,11 +157,14 @@ public class ContextCommandManagerTests
         manager.Register(new TestViewExtension());
         ContextCommandEntry entry = manager.GetDefinitions<TestViewExtension>().Single();
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => manager.ChangeKeyGesture(entry, KeyGesture.Parse("B"), OSPlatform.Windows, gestureIndex: 5));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            manager.ChangeKeyGesture(entry, KeyGesture.Parse("B"), OSPlatform.Windows, gestureIndex: 5)
+        );
         // The failed call must not have persisted or mutated anything.
-        Assert.That(GesturesFor(entry, OSPlatform.Windows),
-            Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("Escape") }));
+        Assert.That(
+            GesturesFor(entry, OSPlatform.Windows),
+            Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("Escape") })
+        );
     }
 
     [Test]
@@ -162,10 +183,14 @@ public class ContextCommandManagerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(GesturesFor(restoredEntry, OSPlatform.Windows),
-                Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("B") }));
-            Assert.That(GesturesFor(restoredEntry, OSPlatform.OSX),
-                Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("Escape") }));
+            Assert.That(
+                GesturesFor(restoredEntry, OSPlatform.Windows),
+                Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("B") })
+            );
+            Assert.That(
+                GesturesFor(restoredEntry, OSPlatform.OSX),
+                Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("Escape") })
+            );
         });
     }
 
@@ -181,8 +206,10 @@ public class ContextCommandManagerTests
         manager.Register(new OtherViewExtension<int>());
 
         Assert.That(commands.MoveNext(), Is.False, "It lists what was registered when it began.");
-        Assert.That(manager.GetDefinitions().Select(entry => entry.Definition.Id),
-            Is.EqualTo(new[] { CommandId, "test.other" }));
+        Assert.That(
+            manager.GetDefinitions().Select(entry => entry.Definition.Id),
+            Is.EqualTo(new[] { CommandId, "test.other" })
+        );
     }
 
     [Test]
@@ -192,22 +219,31 @@ public class ContextCommandManagerTests
         manager.Register(new TestViewExtension());
         ViewExtension[] others =
         [
-            new OtherViewExtension<int>(), new OtherViewExtension<long>(), new OtherViewExtension<string>(),
-            new OtherViewExtension<double>(), new OtherViewExtension<decimal>(), new OtherViewExtension<Guid>(),
+            new OtherViewExtension<int>(),
+            new OtherViewExtension<long>(),
+            new OtherViewExtension<string>(),
+            new OtherViewExtension<double>(),
+            new OtherViewExtension<decimal>(),
+            new OtherViewExtension<Guid>(),
         ];
         using var listing = new CancellationTokenSource(TimeSpan.FromSeconds(1));
         Task registering = Task.Run(() =>
         {
             while (!listing.IsCancellationRequested)
             {
-                foreach (ViewExtension other in others) manager.Register(other);
-                foreach (ViewExtension other in others) manager.Unregister(other);
+                foreach (ViewExtension other in others)
+                    manager.Register(other);
+                foreach (ViewExtension other in others)
+                    manager.Unregister(other);
             }
         });
 
         while (!listing.IsCancellationRequested)
         {
-            Assert.That(manager.GetDefinitions().ToArray(), Has.Some.Matches<ContextCommandEntry>(e => e.Definition.Id == CommandId));
+            Assert.That(
+                manager.GetDefinitions().ToArray(),
+                Has.Some.Matches<ContextCommandEntry>(e => e.Definition.Id == CommandId)
+            );
             Assert.That(manager.GetDefinitions<TestViewExtension>().ToArray(), Has.Length.EqualTo(1));
         }
 
@@ -224,40 +260,40 @@ public class ContextCommandManagerTests
         manager.Register(new TestViewExtension());
         ContextCommandEntry entry = manager.GetDefinitions<TestViewExtension>().Single();
 
-        Assert.That(GesturesFor(entry, OSPlatform.Windows),
-            Is.EqualTo(new[] { KeyGesture.Parse("F1"), KeyGesture.Parse("Escape") }));
+        Assert.That(
+            GesturesFor(entry, OSPlatform.Windows),
+            Is.EqualTo(new[] { KeyGesture.Parse("F1"), KeyGesture.Parse("Escape") })
+        );
     }
 
     [Test]
     public void Restore_ClearedSlotInArray_RestoresAsCleared()
     {
-        var json = new JsonObject
-        {
-            ["Windows"] = new JsonObject { [CommandId] = new JsonArray("F1", null) }
-        };
+        var json = new JsonObject { ["Windows"] = new JsonObject { [CommandId] = new JsonArray("F1", null) } };
         var manager = CreateManager(json);
 
         manager.Register(new TestViewExtension());
         ContextCommandEntry entry = manager.GetDefinitions<TestViewExtension>().Single();
 
-        Assert.That(GesturesFor(entry, OSPlatform.Windows),
-            Is.EqualTo(new KeyGesture?[] { KeyGesture.Parse("F1"), null }));
+        Assert.That(
+            GesturesFor(entry, OSPlatform.Windows),
+            Is.EqualTo(new KeyGesture?[] { KeyGesture.Parse("F1"), null })
+        );
     }
 
     [Test]
     public void Restore_ListLongerThanDefaults_AppendsExtraSlots()
     {
-        var json = new JsonObject
-        {
-            ["Windows"] = new JsonObject { [CommandId] = new JsonArray("V", "Escape", "F2") }
-        };
+        var json = new JsonObject { ["Windows"] = new JsonObject { [CommandId] = new JsonArray("V", "Escape", "F2") } };
         var manager = CreateManager(json);
 
         manager.Register(new TestViewExtension());
         ContextCommandEntry entry = manager.GetDefinitions<TestViewExtension>().Single();
 
-        Assert.That(GesturesFor(entry, OSPlatform.Windows),
-            Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("Escape"), KeyGesture.Parse("F2") }));
+        Assert.That(
+            GesturesFor(entry, OSPlatform.Windows),
+            Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("Escape"), KeyGesture.Parse("F2") })
+        );
     }
 
     [Test]
@@ -272,24 +308,27 @@ public class ContextCommandManagerTests
                 [LegacyDelete] = new JsonArray("Shift+Delete", null),
                 ["Removed.Extension.Command"] = "F9",
             },
-            ["OSX"] = new JsonObject
-            {
-                [LegacyUndo] = "Cmd+U",
-                ["main.undo"] = new JsonArray("Cmd+Alt+Z"),
-            },
+            ["OSX"] = new JsonObject { [LegacyUndo] = "Cmd+U", ["main.undo"] = new JsonArray("Cmd+Alt+Z") },
         };
 
         var store = new ContextCommandSettingsStore(json, persist: false);
 
         Assert.Multiple(() =>
         {
-            Assert.That(json["Windows"]!.AsObject().Select(pair => pair.Key),
-                Is.EquivalentTo(new[] { "timeline.delete", "Removed.Extension.Command" }));
-            Assert.That(store.Restore("timeline.delete").Single().Gestures,
-                Is.EqualTo(new KeyGesture?[] { KeyGesture.Parse("Shift+Delete"), null }));
+            Assert.That(
+                json["Windows"]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "timeline.delete", "Removed.Extension.Command" })
+            );
+            Assert.That(
+                store.Restore("timeline.delete").Single().Gestures,
+                Is.EqualTo(new KeyGesture?[] { KeyGesture.Parse("Shift+Delete"), null })
+            );
             Assert.That(json["OSX"]!.AsObject().Select(pair => pair.Key), Is.EquivalentTo(new[] { "main.undo" }));
-            Assert.That(store.Restore("main.undo").Single().Gestures, Is.EqualTo(new[] { KeyGesture.Parse("Cmd+Alt+Z") }),
-                "A gesture saved under the id wins.");
+            Assert.That(
+                store.Restore("main.undo").Single().Gestures,
+                Is.EqualTo(new[] { KeyGesture.Parse("Cmd+Alt+Z") }),
+                "A gesture saved under the id wins."
+            );
         });
     }
 
@@ -312,9 +351,13 @@ public class ContextCommandManagerTests
         {
             Assert.That(json["Windows"]!.AsObject().Select(pair => pair.Key), Is.EqualTo(new[] { "timeline.delete" }));
             Assert.That(json["OSX"]!.AsObject(), Is.Empty);
-            Assert.That(store.Restore("timeline.delete").Single().Gestures, Is.EqualTo(new[] { KeyGesture.Parse("Shift+Delete") }));
+            Assert.That(
+                store.Restore("timeline.delete").Single().Gestures,
+                Is.EqualTo(new[] { KeyGesture.Parse("Shift+Delete") })
+            );
         });
     }
+
     [Test]
     public void Gestures_saved_for_commands_nothing_registers_do_not_disturb_the_others()
     {
@@ -338,11 +381,14 @@ public class ContextCommandManagerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(GesturesFor(entry, OSPlatform.Windows),
-                Is.EqualTo(new[] { KeyGesture.Parse("F1"), KeyGesture.Parse("Escape") }));
-            Assert.That(manager.GetDefinitions().Select(command => command.Definition.Id),
-                Has.None.StartsWith("main.openAi"));
+            Assert.That(
+                GesturesFor(entry, OSPlatform.Windows),
+                Is.EqualTo(new[] { KeyGesture.Parse("F1"), KeyGesture.Parse("Escape") })
+            );
+            Assert.That(
+                manager.GetDefinitions().Select(command => command.Definition.Id),
+                Has.None.StartsWith("main.openAi")
+            );
         });
     }
-
 }

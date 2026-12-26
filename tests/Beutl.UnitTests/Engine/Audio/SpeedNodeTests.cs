@@ -5,7 +5,6 @@ using Beutl.Audio.Graph;
 using Beutl.Audio.Graph.Nodes;
 using Beutl.Engine;
 using Beutl.Media;
-
 using static Beutl.UnitTests.Engine.Audio.AudioTestProperties;
 
 namespace Beutl.UnitTests.Engine.Audio;
@@ -31,8 +30,8 @@ public class SpeedNodeTests
         return node;
     }
 
-    private static AudioProcessContext CreateContext()
-        => AudioTestContexts.CreateContext(MediaTime.Zero, MediaTime.FromSeconds(1), SampleRate);
+    private static AudioProcessContext CreateContext() =>
+        AudioTestContexts.CreateContext(MediaTime.Zero, MediaTime.FromSeconds(1), SampleRate);
 
     private static IProperty<float> StaticSpeed(float percent)
     {
@@ -75,8 +74,11 @@ public class SpeedNodeTests
         for (int i = 200; i < left.Count; i++)
         {
             float diff = left[i] - left[i - 1];
-            Assert.That(diff, Is.EqualTo(expectedSlope).Within(0.01f),
-                $"discontinuity at sample {i} (boundary at multiples of {sr}): diff={diff}");
+            Assert.That(
+                diff,
+                Is.EqualTo(expectedSlope).Within(0.01f),
+                $"discontinuity at sample {i} (boundary at multiples of {sr}): diff={diff}"
+            );
         }
     }
 
@@ -113,13 +115,20 @@ public class SpeedNodeTests
         var sampler = new AnimationSampler();
 
         // Warm up at the start, then seek far ahead to output [10s, 11s).
-        using (AudioBuffer _ = node.Process(
-                   new AudioProcessContext(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), sr, sampler, null)))
-        {
-        }
+        using (
+            AudioBuffer _ = node.Process(
+                new AudioProcessContext(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), sr, sampler, null)
+            )
+        ) { }
 
         using AudioBuffer seeked = node.Process(
-            new AudioProcessContext(new TimeRange(MediaTime.FromSeconds(10), MediaTime.FromSeconds(1)), sr, sampler, null));
+            new AudioProcessContext(
+                new TimeRange(MediaTime.FromSeconds(10), MediaTime.FromSeconds(1)),
+                sr,
+                sampler,
+                null
+            )
+        );
 
         Span<float> left = seeked.GetChannelData(0);
         // Output sample 10500 -> source 5250 -> value 52.5. Without re-anchoring it would continue from
@@ -141,8 +150,11 @@ public class SpeedNodeTests
         for (int i = 200; i < left.Count; i++)
         {
             float diff = left[i] - left[i - 1];
-            Assert.That(diff, Is.EqualTo(expectedSlope).Within(0.01f),
-                $"discontinuity at sample {i} (boundary at multiples of {sr}): diff={diff}");
+            Assert.That(
+                diff,
+                Is.EqualTo(expectedSlope).Within(0.01f),
+                $"discontinuity at sample {i} (boundary at multiples of {sr}): diff={diff}"
+            );
             Assert.That(left[i], Is.EqualTo(i * 0.005f).Within(0.05f), $"ramp wrong at {i}");
         }
     }
@@ -159,7 +171,8 @@ public class SpeedNodeTests
 
         Assert.That(
             RenderChunks(animated, sr, channel: 0, 0.0, 1.0, 2.0),
-            Is.EqualTo(RenderChunks(fixedSpeed, sr, channel: 0, 0.0, 1.0, 2.0)));
+            Is.EqualTo(RenderChunks(fixedSpeed, sr, channel: 0, 0.0, 1.0, 2.0))
+        );
     }
 
     // 44.1 kHz must cross the fractional-tick drift boundary; 48 kHz hits exact source boundaries.
@@ -176,7 +189,9 @@ public class SpeedNodeTests
                 new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
                 sampleRate,
                 new AnimationSampler(),
-                null));
+                null
+            )
+        );
 
         Assert.That(input.Requests.Count, Is.GreaterThan(minRequests));
 
@@ -184,8 +199,7 @@ public class SpeedNodeTests
         for (int i = 0; i < input.Requests.Count; i++)
         {
             (long start, int count) = input.Requests[i];
-            Assert.That(start, Is.EqualTo(expectedStart),
-                $"Source request {i} repeated or skipped a sample.");
+            Assert.That(start, Is.EqualTo(expectedStart), $"Source request {i} repeated or skipped a sample.");
             expectedStart += count;
         }
     }
@@ -194,18 +208,22 @@ public class SpeedNodeTests
     public void KeyFrameAnimation_ReportsBuiltInFloatBoundsThroughRangeContract()
     {
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 200f },
-            Easing = { Value = new LinearEasing() }
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = 50f },
-            Easing = { Value = new LinearEasing() }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 200f },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 50f },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
 
         KeyFrameAnimation<float> source = animation;
         Assert.That(source.TryGetOutputRange(out float minimum, out float maximum), Is.True);
@@ -220,30 +238,32 @@ public class SpeedNodeTests
         const int sampleCount = 256;
         var speed = Property.CreateAnimatable(50f);
         speed.SetAttributes("Speed", []);
-        speed.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
+        speed.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
             {
-                new KeyFrame<float>
+                KeyFrames =
                 {
-                    KeyTime = { Value = MediaTime.Zero },
-                    Value = { Value = 50f },
-                    Easing = { Value = new LinearEasing() }
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = MediaTime.Zero },
+                        Value = { Value = 50f },
+                        Easing = { Value = new LinearEasing() },
+                    },
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds((double)sampleCount / sampleRate) },
+                        Value = { Value = 50f },
+                        Easing = { Value = new LinearEasing() },
+                    },
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(1) },
+                        Value = { Value = 200f },
+                        Easing = { Value = new LinearEasing() },
+                    },
                 },
-                new KeyFrame<float>
-                {
-                    KeyTime = { Value = MediaTime.FromSeconds((double)sampleCount / sampleRate) },
-                    Value = { Value = 50f },
-                    Easing = { Value = new LinearEasing() }
-                },
-                new KeyFrame<float>
-                {
-                    KeyTime = { Value = MediaTime.FromSeconds(1) },
-                    Value = { Value = 200f },
-                    Easing = { Value = new LinearEasing() }
-                }
             }
-        });
+        );
 
         using var node = new SpeedNode { Speed = speed };
         node.AddInput(new FlushRampInputNode(sampleRate));
@@ -251,9 +271,11 @@ public class SpeedNodeTests
         var duration = MediaTime.FromSeconds((double)sampleCount / sampleRate);
 
         using AudioBuffer _ = node.Process(
-            new AudioProcessContext(new TimeRange(MediaTime.Zero, duration), sampleRate, sampler, null));
+            new AudioProcessContext(new TimeRange(MediaTime.Zero, duration), sampleRate, sampler, null)
+        );
         using AudioBuffer tail = node.Flush(
-            new AudioProcessContext(new TimeRange(duration, duration), sampleRate, sampler, null));
+            new AudioProcessContext(new TimeRange(duration, duration), sampleRate, sampler, null)
+        );
 
         Span<float> left = tail.GetChannelData(0);
         double totalSlope = 0;
@@ -263,8 +285,11 @@ public class SpeedNodeTests
             totalSlope += slope;
         }
 
-        Assert.That(totalSlope / (left.Length - 64), Is.EqualTo(0.005).Within(0.0005),
-            "Animated drain must use the terminal speed on average instead of future automation.");
+        Assert.That(
+            totalSlope / (left.Length - 64),
+            Is.EqualTo(0.005).Within(0.0005),
+            "Animated drain must use the terminal speed on average instead of future automation."
+        );
     }
 
     // Deterministic finite stereo source: a ramp for the first _length samples, silence beyond. Models
@@ -347,7 +372,8 @@ public class SpeedNodeTests
 
         var sampler = new AnimationSampler();
         using AudioBuffer buffer = node.Process(
-            new AudioProcessContext(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), sr, sampler, null));
+            new AudioProcessContext(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), sr, sampler, null)
+        );
 
         Span<float> left = buffer.GetChannelData(0);
         // All finite, no NaN/Inf leaking from the resampler flush.
@@ -383,16 +409,23 @@ public class SpeedNodeTests
         var sampler = new AnimationSampler();
 
         // Build up the streaming cursor/filter state over one contiguous half-speed chunk.
-        using (AudioBuffer _ = node.Process(
-                   new AudioProcessContext(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), sr, sampler, null)))
-        {
-        }
+        using (
+            AudioBuffer _ = node.Process(
+                new AudioProcessContext(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), sr, sampler, null)
+            )
+        ) { }
 
         // Change the static speed while playback continues onto the next contiguous chunk.
         speedProp.Value = 200f;
 
         using AudioBuffer after = node.Process(
-            new AudioProcessContext(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1)), sr, sampler, null));
+            new AudioProcessContext(
+                new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1)),
+                sr,
+                sampler,
+                null
+            )
+        );
 
         Span<float> left = after.GetChannelData(0);
         // Output sample i -> source position (1 + i/sr) * 2 s -> ramp value (sourcePos * sr) * 0.01.
@@ -401,8 +434,11 @@ public class SpeedNodeTests
         for (int i = 300; i < left.Length; i++)
         {
             float expected = (float)((1.0 + i / (double)sr) * 2.0) * sr * 0.01f;
-            Assert.That(left[i], Is.EqualTo(expected).Within(0.1f),
-                $"static-speed change did not re-anchor at sample {i} (value={left[i]}, expected={expected})");
+            Assert.That(
+                left[i],
+                Is.EqualTo(expected).Within(0.1f),
+                $"static-speed change did not re-anchor at sample {i} (value={left[i]}, expected={expected})"
+            );
         }
     }
 
@@ -420,17 +456,24 @@ public class SpeedNodeTests
         var sampler = new AnimationSampler();
 
         // Build up resampler filter state from the loud ramp source over one contiguous chunk.
-        using (AudioBuffer _ = node.Process(
-                   new AudioProcessContext(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), sr, sampler, null)))
-        {
-        }
+        using (
+            AudioBuffer _ = node.Process(
+                new AudioProcessContext(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), sr, sampler, null)
+            )
+        ) { }
 
         // Swap the source two levels up while keeping the immediate input (reused) unchanged.
         reused.ClearInputs();
         reused.AddInput(new FixedLatencyNode(0));
 
         using AudioBuffer after = node.Process(
-            new AudioProcessContext(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1)), sr, sampler, null));
+            new AudioProcessContext(
+                new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1)),
+                sr,
+                sampler,
+                null
+            )
+        );
 
         Span<float> left = after.GetChannelData(0);
         for (int i = 0; i < left.Length; i++)
@@ -449,17 +492,24 @@ public class SpeedNodeTests
         var sampler = new AnimationSampler();
 
         // Build up resampler filter state from the loud ramp source over one contiguous chunk.
-        using (AudioBuffer _ = node.Process(
-                   new AudioProcessContext(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), sr, sampler, null)))
-        {
-        }
+        using (
+            AudioBuffer _ = node.Process(
+                new AudioProcessContext(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), sr, sampler, null)
+            )
+        ) { }
 
         // Swap the upstream (as AudioContext.CreateSpeedNode does via ClearInputs) to a silent source.
         node.ClearInputs();
         node.AddInput(new FixedLatencyNode(0));
 
         using AudioBuffer after = node.Process(
-            new AudioProcessContext(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1)), sr, sampler, null));
+            new AudioProcessContext(
+                new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1)),
+                sr,
+                sampler,
+                null
+            )
+        );
 
         Span<float> left = after.GetChannelData(0);
         for (int i = 0; i < left.Length; i++)
@@ -482,8 +532,7 @@ public class SpeedNodeTests
             Span<float> data = result.GetChannelData(ch);
             for (int i = 0; i < data.Length; i++)
             {
-                Assert.That(float.IsFinite(data[i]), Is.True,
-                    $"channel {ch} sample {i} was not finite ({data[i]}).");
+                Assert.That(float.IsFinite(data[i]), Is.True, $"channel {ch} sample {i} was not finite ({data[i]}).");
             }
         }
     }
@@ -499,11 +548,7 @@ public class SpeedNodeTests
             using var node = CreateAnimatedSpeedNode();
             var context = CreateContext();
             using AudioBuffer buffer = node.Process(context);
-            return
-            [
-                buffer.GetChannelData(0).ToArray(),
-                buffer.GetChannelData(1).ToArray(),
-            ];
+            return [buffer.GetChannelData(0).ToArray(), buffer.GetChannelData(1).ToArray()];
         }
 
         float[][] first = RenderFresh();

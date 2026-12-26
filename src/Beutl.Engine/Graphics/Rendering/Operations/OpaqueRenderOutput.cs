@@ -11,7 +11,8 @@ public sealed class OpaqueRenderOutput : IDisposable
     internal OpaqueRenderOutput(
         OpaqueRenderSession owner,
         RenderCallbackCanvas canvas,
-        Action<OpaqueRenderOutput> release)
+        Action<OpaqueRenderOutput> release
+    )
     {
         _owner = owner;
         _bounds = canvas.Placement.LogicalBounds;
@@ -21,12 +22,20 @@ public sealed class OpaqueRenderOutput : IDisposable
 
     public RenderPlacement Placement
     {
-        get { ThrowIfUnavailable(); return _canvas.Placement.WithLogicalBounds(_bounds); }
+        get
+        {
+            ThrowIfUnavailable();
+            return _canvas.Placement.WithLogicalBounds(_bounds);
+        }
     }
 
     public RenderCallbackCanvas Canvas
     {
-        get { ThrowIfUnavailable(); return _canvas; }
+        get
+        {
+            ThrowIfUnavailable();
+            return _canvas;
+        }
     }
 
     public void SetOutputBounds(Rect logicalBounds)
@@ -37,7 +46,8 @@ public sealed class OpaqueRenderOutput : IDisposable
         {
             throw new ArgumentException(
                 "Output bounds may only shrink within the allocated output bounds.",
-                nameof(logicalBounds));
+                nameof(logicalBounds)
+            );
         }
 
         _bounds = logicalBounds;

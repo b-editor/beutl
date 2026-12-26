@@ -16,6 +16,7 @@ public sealed class GraphSnapshot : IDisposable
     private GraphNode.Resource[] _resources = [];
     private GraphCompositionContext[] _contexts = [];
     private ConnectionSnapshot[] _connections = [];
+
     // The statuses of _connections that evaluation found, and those last posted to the document thread.
     private EvaluatedConnectionStatus[] _statuses = [];
     private EvaluatedConnectionStatus[] _postedStatuses = [];
@@ -23,6 +24,7 @@ public sealed class GraphSnapshot : IDisposable
     private readonly Dictionary<(int, int), List<int>> _inputConnectionMap = new();
     private readonly HashSet<(int, int)> _connectedInputs = [];
     private readonly Dictionary<(int, int), OutputPicture> _outputPictures = new();
+
     // Counts changes: one made while a build runs, from another thread, is then built the next time.
     private int _changes = 1;
     private int _builtChanges;
@@ -54,7 +56,8 @@ public sealed class GraphSnapshot : IDisposable
         foreach (GraphNode node in model.Nodes)
             _ = node.NestedInputPorts;
         int changes = Volatile.Read(ref _changes);
-        if (changes == _builtChanges) return;
+        if (changes == _builtChanges)
+            return;
 
         Uninitialize();
 
@@ -83,7 +86,11 @@ public sealed class GraphSnapshot : IDisposable
 
         if (sorted.Count != nodeCount)
         {
-            Log.CreateLogger<GraphSnapshot>().LogWarning("Node graph contains a cycle; {Count} blocked nodes were skipped.", nodeCount - sorted.Count);
+            Log.CreateLogger<GraphSnapshot>()
+                .LogWarning(
+                    "Node graph contains a cycle; {Count} blocked nodes were skipped.",
+                    nodeCount - sorted.Count
+                );
         }
 
         try
@@ -105,8 +112,10 @@ public sealed class GraphSnapshot : IDisposable
         }
     }
 
-    private (Dictionary<GraphNode, int> inDegree, Dictionary<GraphNode, List<GraphNode>> adjacency) BuildAdjacencyAndInDegree(
-        ICoreList<GraphNode> nodes)
+    private (
+        Dictionary<GraphNode, int> inDegree,
+        Dictionary<GraphNode, List<GraphNode>> adjacency
+    ) BuildAdjacencyAndInDegree(ICoreList<GraphNode> nodes)
     {
         int nodeCount = nodes.Count;
         var inDegree = new Dictionary<GraphNode, int>(nodeCount);
@@ -123,18 +132,19 @@ public sealed class GraphSnapshot : IDisposable
             foreach (INodeMember item in node.EnumerateMembers())
             {
                 // Retained invalid inputs must not create dependencies that block valid nodes.
-                if (item is IInputPort input && !node.CanConnectInput(input)) continue;
+                if (item is IInputPort input && !node.CanConnectInput(input))
+                    continue;
                 if (item is IListInputPort listInputPort)
                 {
                     foreach (var connection in listInputPort.Connections)
                     {
-                        AddEdge(
-                            connection.Value?.Output.Value.Value?.FindHierarchicalParent<GraphNode>(),
-                            node);
+                        AddEdge(connection.Value?.Output.Value.Value?.FindHierarchicalParent<GraphNode>(), node);
                     }
                 }
-                else if (item is IInputPort inputNodePort
-                         && inputNodePort.Connection.Value.Value?.Output.Value.Value is { } outputNodePort)
+                else if (
+                    item is IInputPort inputNodePort
+                    && inputNodePort.Connection.Value.Value?.Output.Value.Value is { } outputNodePort
+                )
                 {
                     AddEdge(outputNodePort.FindHierarchicalParent<GraphNode>(), node);
                 }
@@ -155,7 +165,8 @@ public sealed class GraphSnapshot : IDisposable
 
     private static List<GraphNode> TopologicalSort(
         Dictionary<GraphNode, int> inDegree,
-        Dictionary<GraphNode, List<GraphNode>> adjacency)
+        Dictionary<GraphNode, List<GraphNode>> adjacency
+    )
     {
         var queue = new Queue<GraphNode>();
         var sorted = new List<GraphNode>(inDegree.Count);
@@ -232,23 +243,29 @@ public sealed class GraphSnapshot : IDisposable
 
     private List<ConnectionSnapshot> BuildConnectionSnapshots(
         IEnumerable<Connection> allConnections,
-        Dictionary<GraphNode, int> nodeToResourceIndex)
+        Dictionary<GraphNode, int> nodeToResourceIndex
+    )
     {
         var connectionList = new List<ConnectionSnapshot>();
         List<(Connection, EvaluatedConnectionStatus)>? rejected = null;
 
         foreach (Connection connection in allConnections)
         {
-            if (connection.Output.Value.Value is not { } outputSock
-                || connection.Input.Value.Value is not { } inputSock)
+            if (
+                connection.Output.Value.Value is not { } outputSock
+                || connection.Input.Value.Value is not { } inputSock
+            )
                 continue;
 
             GraphNode? outputNode = outputSock.FindHierarchicalParent<GraphNode>();
             GraphNode? inputNode = inputSock.FindHierarchicalParent<GraphNode>();
 
-            if (outputNode == null || inputNode == null
-                                   || !nodeToResourceIndex.TryGetValue(outputNode, out int outputResourceIdx)
-                                   || !nodeToResourceIndex.TryGetValue(inputNode, out int inputResourceIdx))
+            if (
+                outputNode == null
+                || inputNode == null
+                || !nodeToResourceIndex.TryGetValue(outputNode, out int outputResourceIdx)
+                || !nodeToResourceIndex.TryGetValue(inputNode, out int inputResourceIdx)
+            )
             {
                 (rejected ??= []).Add((connection, new(ConnectionStatus.Error)));
                 continue;
@@ -263,19 +280,23 @@ public sealed class GraphSnapshot : IDisposable
             var outputResource = _resources[outputResourceIdx];
             var inputResource = _resources[inputResourceIdx];
 
-            if (!outputResource.ItemIndexMap.TryGetValue((INodeMember)outputSock, out int outputItemIdx)
-                || !inputResource.ItemIndexMap.TryGetValue((INodeMember)inputSock, out int inputItemIdx))
+            if (
+                !outputResource.ItemIndexMap.TryGetValue((INodeMember)outputSock, out int outputItemIdx)
+                || !inputResource.ItemIndexMap.TryGetValue((INodeMember)inputSock, out int inputItemIdx)
+            )
                 continue;
 
             int connIdx = connectionList.Count;
-            connectionList.Add(new ConnectionSnapshot
-            {
-                OutputSlotIndex = outputResourceIdx,
-                OutputItemIndex = outputItemIdx,
-                InputSlotIndex = inputResourceIdx,
-                InputItemIndex = inputItemIdx,
-                OriginalConnection = connection
-            });
+            connectionList.Add(
+                new ConnectionSnapshot
+                {
+                    OutputSlotIndex = outputResourceIdx,
+                    OutputItemIndex = outputItemIdx,
+                    InputSlotIndex = inputResourceIdx,
+                    InputItemIndex = inputItemIdx,
+                    OriginalConnection = connection,
+                }
+            );
 
             var key = (outputResourceIdx, outputItemIdx);
             if (!_outputConnectionMap.TryGetValue(key, out var connIndices))
@@ -318,8 +339,7 @@ public sealed class GraphSnapshot : IDisposable
 
                     foreach (var connRef in listNodePort.Connections)
                     {
-                        if (connRef.Value != null
-                            && connectionToIndex.TryGetValue(connRef.Value, out int connIdx))
+                        if (connRef.Value != null && connectionToIndex.TryGetValue(connRef.Value, out int connIdx))
                         {
                             orderedIndices.Add(connIdx);
                         }
@@ -371,10 +391,12 @@ public sealed class GraphSnapshot : IDisposable
             if (node is OutputNode outputNode)
             {
                 int slotIndex = FindSlotIndex(outputNode);
-                if (slotIndex < 0) continue;
+                if (slotIndex < 0)
+                    continue;
 
                 var resource = GetResource(slotIndex);
-                if (resource == null) continue;
+                if (resource == null)
+                    continue;
 
                 if (!resource.ItemIndexMap.TryGetValue(outputNode.InputPort, out int itemIndex))
                     continue;
@@ -390,31 +412,34 @@ public sealed class GraphSnapshot : IDisposable
 
     internal int FindSlotIndex(GraphNode? node)
     {
-        if (node == null) return -1;
+        if (node == null)
+            return -1;
         for (int i = 0; i < _resources.Length; i++)
         {
-            if (_resources[i].GetOriginal() == node) return i;
+            if (_resources[i].GetOriginal() == node)
+                return i;
         }
 
         return -1;
     }
 
-    internal GraphNode.Resource? GetResource(int slotIndex)
-        => slotIndex >= 0 && slotIndex < _resources.Length ? _resources[slotIndex] : null;
+    internal GraphNode.Resource? GetResource(int slotIndex) =>
+        slotIndex >= 0 && slotIndex < _resources.Length ? _resources[slotIndex] : null;
 
-    internal GraphCompositionContext? GetContext(int slotIndex)
-        => slotIndex >= 0 && slotIndex < _contexts.Length ? _contexts[slotIndex] : null;
+    internal GraphCompositionContext? GetContext(int slotIndex) =>
+        slotIndex >= 0 && slotIndex < _contexts.Length ? _contexts[slotIndex] : null;
 
     internal IItemValue? GetItemValue(int slotIndex, int itemIndex)
     {
-        if (slotIndex < 0 || slotIndex >= _resources.Length) return null;
+        if (slotIndex < 0 || slotIndex >= _resources.Length)
+            return null;
         var resource = _resources[slotIndex];
-        if (itemIndex < 0 || itemIndex >= resource.ItemValues.Length) return null;
+        if (itemIndex < 0 || itemIndex >= resource.ItemValues.Length)
+            return null;
         return resource.ItemValues[itemIndex];
     }
 
-    internal bool HasInputConnection(int slotIndex, int itemIndex)
-        => _connectedInputs.Contains((slotIndex, itemIndex));
+    internal bool HasInputConnection(int slotIndex, int itemIndex) => _connectedInputs.Contains((slotIndex, itemIndex));
 
     internal void CollectListInputValues<T>(int slotIndex, int itemIndex, IList<T?> result)
     {
@@ -431,8 +456,10 @@ public sealed class GraphSnapshot : IDisposable
                     result.Add(typed.GetValue());
                     _statuses[connIdx] = new(ConnectionStatus.Success);
                 }
-                else if (typeof(T).IsAssignableFrom(typeof(RenderNode))
-                         && GetOutputPicture(conn.OutputSlotIndex, conn.OutputItemIndex) is { } picture)
+                else if (
+                    typeof(T).IsAssignableFrom(typeof(RenderNode))
+                    && GetOutputPicture(conn.OutputSlotIndex, conn.OutputItemIndex) is { } picture
+                )
                 {
                     result.Add((T?)(object?)picture.Value.Value);
                     _statuses[connIdx] = picture.Status;
@@ -457,8 +484,10 @@ public sealed class GraphSnapshot : IDisposable
         {
             INodeMember item = resource.Members[i];
             // 接続がある入力は上流から値が来るのでスキップ
-            if (_connectedInputs.Contains((resource.SlotIndex, i))) continue;
-            if (item.Property is null || item is IEnginePropertyBackedInputPort) continue;
+            if (_connectedInputs.Contains((resource.SlotIndex, i)))
+                continue;
+            if (item.Property is null || item is IEnginePropertyBackedInputPort)
+                continue;
 
             if (item.Property is IAnimatablePropertyAdapter { Animation: { } animation })
             {
@@ -494,8 +523,10 @@ public sealed class GraphSnapshot : IDisposable
                 ref var conn = ref _connections[ci];
                 IItemValue inputValue = _resources[conn.InputSlotIndex].ItemValues[conn.InputItemIndex];
 
-                if (TakesPictures(conn.InputSlotIndex, inputValue)
-                    && GetOutputPicture(resource.SlotIndex, itemIdx) is { } picture)
+                if (
+                    TakesPictures(conn.InputSlotIndex, inputValue)
+                    && GetOutputPicture(resource.SlotIndex, itemIdx) is { } picture
+                )
                 {
                     inputValue.PropagateFrom(picture.Value);
                     _statuses[ci] = picture.Status;
@@ -503,12 +534,14 @@ public sealed class GraphSnapshot : IDisposable
                 else
                 {
                     var propagateResult = inputValue.PropagateFrom(outputValue);
-                    _statuses[ci] = new(propagateResult switch
-                    {
-                        PropagateResult.Success => ConnectionStatus.Success,
-                        PropagateResult.Converted => ConnectionStatus.Convert,
-                        _ => ConnectionStatus.Error
-                    });
+                    _statuses[ci] = new(
+                        propagateResult switch
+                        {
+                            PropagateResult.Success => ConnectionStatus.Success,
+                            PropagateResult.Converted => ConnectionStatus.Convert,
+                            _ => ConnectionStatus.Error,
+                        }
+                    );
                 }
 
                 if (conn is { OriginalConnection.Input.Value.Value: IEnginePropertyBackedInputPort inputNodePort })
@@ -520,19 +553,21 @@ public sealed class GraphSnapshot : IDisposable
     }
 
     // A graph's output takes any object, and only ever keeps a picture.
-    private bool TakesPictures(int inputSlot, IItemValue input)
-        => input is IReadOnlyItemValue<RenderNode> || _resources[inputSlot].RequireOriginal() is OutputNode;
+    private bool TakesPictures(int inputSlot, IItemValue input) =>
+        input is IReadOnlyItemValue<RenderNode> || _resources[inputSlot].RequireOriginal() is OutputNode;
 
     // The picture form of an output, shared by all that read it, or null when its value has none.
     private OutputPicture? GetOutputPicture(int slot, int item)
     {
         object? wire = _resources[slot].ItemValues[item].GetBoxed();
-        if (wire is not (null or IPictureWire)) return null;
+        if (wire is not (null or IPictureWire))
+            return null;
 
         if (wire is not IPictureWire pictureWire)
         {
             // An output that made a picture and now carries nothing takes it away again.
-            if (!_outputPictures.TryGetValue((slot, item), out OutputPicture? previous)) return null;
+            if (!_outputPictures.TryGetValue((slot, item), out OutputPicture? previous))
+                return null;
             previous.Wire = null;
             previous.Value.Value = null;
             return previous;
@@ -543,8 +578,14 @@ public sealed class GraphSnapshot : IDisposable
 
         if (!ReferenceEquals(picture.Wire, wire))
         {
-            if (!pictureWire.UpdatePicture(
-                    ref picture.Form, _resources[slot].RequireOriginal(), _resources[slot].Members[item], _contexts[slot]))
+            if (
+                !pictureWire.UpdatePicture(
+                    ref picture.Form,
+                    _resources[slot].RequireOriginal(),
+                    _resources[slot].Members[item],
+                    _contexts[slot]
+                )
+            )
                 return null;
 
             picture.Wire = wire;
@@ -560,9 +601,10 @@ public sealed class GraphSnapshot : IDisposable
         public object? Wire;
         public readonly ItemValue<RenderNode?> Value = new();
 
-        public EvaluatedConnectionStatus Status => Form?.HasFailed == true
-            ? new(ConnectionStatus.Error, HasFailedPicture: true)
-            : new(ConnectionStatus.Convert);
+        public EvaluatedConnectionStatus Status =>
+            Form?.HasFailed == true
+                ? new(ConnectionStatus.Error, HasFailedPicture: true)
+                : new(ConnectionStatus.Convert);
     }
 
     private readonly record struct EvaluatedConnectionStatus(ConnectionStatus Status, bool HasFailedPicture = false);
@@ -574,7 +616,8 @@ public sealed class GraphSnapshot : IDisposable
         {
             EvaluatedConnectionStatus status = _statuses[i];
             // Zero is a connection that no evaluation has reached yet.
-            if (status.Status == 0 || status == _postedStatuses[i]) continue;
+            if (status.Status == 0 || status == _postedStatuses[i])
+                continue;
 
             _postedStatuses[i] = status;
             (changed ??= []).Add((_connections[i].OriginalConnection, status));

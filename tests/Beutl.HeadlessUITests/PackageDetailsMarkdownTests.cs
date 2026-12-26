@@ -67,9 +67,25 @@ public class PackageDetailsMarkdownTests
         using StoreHandler handler = CreateHandler();
         using var http = new HttpClient(handler);
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        await using var app = new BeutlApiApplication(http, provider, TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
-        var package = await app.GetResource<DiscoverService>().GetPackage("Beutl.MarkdownSample", CancellationToken.None);
-        using var viewModel = new PackageDetailsPageViewModel(package, app, new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
+        await using var app = new BeutlApiApplication(
+            http,
+            provider,
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
+        var package = await app.GetResource<DiscoverService>()
+            .GetPackage("Beutl.MarkdownSample", CancellationToken.None);
+        using var viewModel = new PackageDetailsPageViewModel(
+            package,
+            app,
+            new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            )
+        );
         await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
         var page = new PackageDetailsPage { DataContext = viewModel };
         var window = new Window
@@ -96,13 +112,34 @@ public class PackageDetailsMarkdownTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(description.GetVisualDescendants().OfType<MarkdownHeading>().Any(control => control.Classes.Contains("Heading2Block")), Is.True);
-                Assert.That(notes.GetVisualDescendants().OfType<MarkdownHeading>().Any(control => control.Classes.Contains("Heading3Block")), Is.True);
-                Assert.That(description.GetVisualDescendants().OfType<LiveMarkdown.Avalonia.CodeBlock>().Single().Language, Is.EqualTo("json"));
-                Assert.That(description.CodeBlockColorTheme, Is.EqualTo(theme == "dark" ? ThemeName.DarkPlus : ThemeName.LightPlus));
+                Assert.That(
+                    description
+                        .GetVisualDescendants()
+                        .OfType<MarkdownHeading>()
+                        .Any(control => control.Classes.Contains("Heading2Block")),
+                    Is.True
+                );
+                Assert.That(
+                    notes
+                        .GetVisualDescendants()
+                        .OfType<MarkdownHeading>()
+                        .Any(control => control.Classes.Contains("Heading3Block")),
+                    Is.True
+                );
+                Assert.That(
+                    description.GetVisualDescendants().OfType<LiveMarkdown.Avalonia.CodeBlock>().Single().Language,
+                    Is.EqualTo("json")
+                );
+                Assert.That(
+                    description.CodeBlockColorTheme,
+                    Is.EqualTo(theme == "dark" ? ThemeName.DarkPlus : ThemeName.LightPlus)
+                );
                 Assert.That(description.Bounds.Width, Is.GreaterThan(0));
-                Assert.That(description.TranslatePoint(new Point(description.Bounds.Width, 0), window)!.Value.X, Is.LessThanOrEqualTo(width),
-                    "The description must wrap inside the window instead of running past its edge.");
+                Assert.That(
+                    description.TranslatePoint(new Point(description.Bounds.Width, 0), window)!.Value.X,
+                    Is.LessThanOrEqualTo(width),
+                    "The description must wrap inside the window instead of running past its edge."
+                );
                 Assert.That(notes.Bounds.Width, Is.EqualTo(description.Bounds.Width));
             });
 
@@ -111,35 +148,71 @@ public class PackageDetailsMarkdownTests
             MarkdownTextBlock code = codeBlock.CodeTextBlock;
             Assert.That(code.GetVisualAncestors(), Does.Contain(frame), "the code is in the block's frame");
             Assert.That(code.Bounds.Height, Is.GreaterThan(0), "the code is laid out");
-            Assert.That(new Rect(frame.Bounds.Size).Contains(new Rect(code.TranslatePoint(default, frame)!.Value, code.Bounds.Size)),
-                Is.True, "the frame holds the code");
+            Assert.That(
+                new Rect(frame.Bounds.Size).Contains(
+                    new Rect(code.TranslatePoint(default, frame)!.Value, code.Bounds.Size)
+                ),
+                Is.True,
+                "the frame holds the code"
+            );
 
             // A task item shows its box beside its bullet or number.
-            static string[] Markers(MarkdownRenderer renderer) => renderer.GetVisualDescendants().OfType<MarkdownListMarker>()
-                .Select(marker => marker.GetVisualDescendants().OfType<TextBlock>().Single(glyph => glyph.Name == "PART_Marker"))
-                .Select(glyph => glyph.IsEffectivelyVisible ? glyph.Text! : "hidden")
-                .ToArray();
+            static string[] Markers(MarkdownRenderer renderer) =>
+                renderer
+                    .GetVisualDescendants()
+                    .OfType<MarkdownListMarker>()
+                    .Select(marker =>
+                        marker.GetVisualDescendants().OfType<TextBlock>().Single(glyph => glyph.Name == "PART_Marker")
+                    )
+                    .Select(glyph => glyph.IsEffectivelyVisible ? glyph.Text! : "hidden")
+                    .ToArray();
             Assert.That(Markers(description), Is.EqualTo(new[] { "●", "●", "●" }));
             Assert.That(Markers(notes), Is.EqualTo(new[] { "●", "●", "1.", "2.", "3." }));
-            Assert.That(description.TryFindResource("ControlCornerRadius", description.ActualThemeVariant, out object? radius), Is.True);
-            Assert.That(description.GetVisualDescendants().OfType<CheckBox>().Single().CornerRadius, Is.EqualTo(radius),
-                "the box keeps the round corners of the page's other controls");
+            Assert.That(
+                description.TryFindResource("ControlCornerRadius", description.ActualThemeVariant, out object? radius),
+                Is.True
+            );
+            Assert.That(
+                description.GetVisualDescendants().OfType<CheckBox>().Single().CornerRadius,
+                Is.EqualTo(radius),
+                "the box keeps the round corners of the page's other controls"
+            );
 
             if (theme == "high-contrast")
             {
-                Assert.That(description.TryFindResource("SystemColorWindowTextColor", description.ActualThemeVariant, out object? foreground), Is.True);
-                Assert.That(description.TryFindResource("SystemColorWindowColor", description.ActualThemeVariant, out object? background), Is.True);
+                Assert.That(
+                    description.TryFindResource(
+                        "SystemColorWindowTextColor",
+                        description.ActualThemeVariant,
+                        out object? foreground
+                    ),
+                    Is.True
+                );
+                Assert.That(
+                    description.TryFindResource(
+                        "SystemColorWindowColor",
+                        description.ActualThemeVariant,
+                        out object? background
+                    ),
+                    Is.True
+                );
                 var inline = description.GetLogicalDescendants().OfType<LiveMarkdown.Avalonia.CodeInline>().Single();
                 Assert.That(((Avalonia.Media.ISolidColorBrush)inline.Foreground!).Color, Is.EqualTo(foreground));
                 Assert.That(((Avalonia.Media.ISolidColorBrush)inline.Background!).Color, Is.EqualTo(background));
-                var language = description.GetVisualDescendants().OfType<TextBlock>().Single(control => control.Name == "PART_LanguageTextBlock");
+                var language = description
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Single(control => control.Name == "PART_LanguageTextBlock");
                 var header = (Border)language.Parent!.Parent!;
                 Assert.That(((Avalonia.Media.ISolidColorBrush)language.Foreground!).Color, Is.EqualTo(foreground));
                 Assert.That(((Avalonia.Media.ISolidColorBrush)header.Background!).Color, Is.EqualTo(background));
             }
 
             description.SelectAll();
-            Assert.That(description.SelectedText, Does.Contain("Sample Extension").And.Not.Contain("**Sample Extension**"));
+            Assert.That(
+                description.SelectedText,
+                Does.Contain("Sample Extension").And.Not.Contain("**Sample Extension**")
+            );
             description.ClearSelection();
 
             var previousNotes = notes.DocumentUpdate;
@@ -152,13 +225,21 @@ public class PackageDetailsMarkdownTests
             previousNotes = notes.DocumentUpdate;
             viewModel.SelectedRelease.Value = viewModel.AllReleases.Single(release => release.Version.Value == "0.9.0");
             await WaitForUpdate(notes, previousNotes);
-            Assert.That(notes.DocumentUpdate!.Document, Is.Empty, "A release with no notes must clear the previous version's text.");
+            Assert.That(
+                notes.DocumentUpdate!.Document,
+                Is.Empty,
+                "A release with no notes must clear the previous version's text."
+            );
 
             var previousDescription = description.DocumentUpdate;
             handler.Package = TestStore.CreatePackageResponse("Beutl.MarkdownSample");
             await package.RefreshAsync(CancellationToken.None);
             await WaitForUpdate(description, previousDescription);
-            Assert.That(description.DocumentUpdate!.Document, Is.Empty, "Refreshing an empty description must clear the previous text.");
+            Assert.That(
+                description.DocumentUpdate!.Document,
+                Is.Empty,
+                "Refreshing an empty description must clear the previous text."
+            );
         }
         finally
         {
@@ -172,22 +253,42 @@ public class PackageDetailsMarkdownTests
     {
         var page = new PackageDetailsPage();
         MarkdownRenderer renderer = SetDescription(page, $"```\n{new string('x', 200)}\n```");
-        var window = new Window { Content = page, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             window.Show();
             await WaitForUpdate(renderer, null);
             var codeBlock = renderer.GetVisualDescendants().OfType<LiveMarkdown.Avalonia.CodeBlock>().Single();
-            HeadlessTestHelpers.Click(codeBlock.GetVisualDescendants().OfType<ToggleButton>()
-                .Single(button => button.Name == "PART_ToggleTextWrapButton"), move: true);
+            HeadlessTestHelpers.Click(
+                codeBlock
+                    .GetVisualDescendants()
+                    .OfType<ToggleButton>()
+                    .Single(button => button.Name == "PART_ToggleTextWrapButton"),
+                move: true
+            );
             HeadlessTestHelpers.Render();
 
-            ScrollViewer scroller = codeBlock.GetVisualDescendants().OfType<ScrollViewer>()
+            ScrollViewer scroller = codeBlock
+                .GetVisualDescendants()
+                .OfType<ScrollViewer>()
                 .Single(viewer => viewer.Name == "PART_ScrollViewer");
-            Assert.That(scroller.Extent.Width, Is.GreaterThan(scroller.Viewport.Width), "the line is wider than the block");
-            double Bottom(Control control) => control.TranslatePoint(new Point(0, control.Bounds.Height), page)!.Value.Y;
-            Assert.That(Bottom(scroller) - Bottom(codeBlock.CodeTextBlock), Is.EqualTo(4).Within(0.5),
-                "the scroll bar at the foot of the block is below the code, not through it");
+            Assert.That(
+                scroller.Extent.Width,
+                Is.GreaterThan(scroller.Viewport.Width),
+                "the line is wider than the block"
+            );
+            double Bottom(Control control) =>
+                control.TranslatePoint(new Point(0, control.Bounds.Height), page)!.Value.Y;
+            Assert.That(
+                Bottom(scroller) - Bottom(codeBlock.CodeTextBlock),
+                Is.EqualTo(4).Within(0.5),
+                "the scroll bar at the foot of the block is below the code, not through it"
+            );
         }
         finally
         {
@@ -200,7 +301,9 @@ public class PackageDetailsMarkdownTests
     public async Task TableCellsStartAtTheTopOfTheirRow()
     {
         var page = new PackageDetailsPage();
-        MarkdownRenderer renderer = SetDescription(page, """
+        MarkdownRenderer renderer = SetDescription(
+            page,
+            """
             +------+---------+-------+
             | Name | Notes   | Value |
             +======+=========+=======+
@@ -208,14 +311,25 @@ public class PackageDetailsMarkdownTests
             |      |         |       |
             |      | Second. |       |
             +------+---------+-------+
-            """);
-        var window = new Window { Content = page, Width = 800, Height = 600 };
+            """
+        );
+        var window = new Window
+        {
+            Content = page,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             window.Show();
             await WaitForUpdate(renderer, null);
-            double Top(string text) => renderer.GetVisualDescendants().OfType<MarkdownTextBlock>()
-                .Single(block => block.Inlines?.Text == text).TranslatePoint(default, renderer)!.Value.Y;
+            double Top(string text) =>
+                renderer
+                    .GetVisualDescendants()
+                    .OfType<MarkdownTextBlock>()
+                    .Single(block => block.Inlines?.Text == text)
+                    .TranslatePoint(default, renderer)!
+                    .Value.Y;
 
             Assert.That(Top("Second."), Is.GreaterThan(Top("First.")), "the row is as tall as two paragraphs");
             Assert.That(new[] { Top("Fade"), Top("2 s") }, Is.All.EqualTo(Top("First.")).Within(0.5));
@@ -236,7 +350,11 @@ public class PackageDetailsMarkdownTests
     {
         var page = new PackageDetailsPage();
         var renderer = page.FindControl<MarkdownRenderer>("descriptionMarkdown")!;
-        var args = new LinkClickedEventArgs(MarkdownTextBlock.LinkClickEvent, renderer, new Uri(url, UriKind.RelativeOrAbsolute));
+        var args = new LinkClickedEventArgs(
+            MarkdownTextBlock.LinkClickEvent,
+            renderer,
+            new Uri(url, UriKind.RelativeOrAbsolute)
+        );
         renderer.RaiseEvent(args);
         Assert.That(args.Handled, Is.True);
     }
@@ -250,16 +368,38 @@ public class PackageDetailsMarkdownTests
     [TestCase("relative/preview.png")]
     public async Task PackageImagesKeepAltTextWithoutCreatingImageControls(string url)
     {
-        string markdown = $"![Inline preview]({url})\n\n![Reference preview][preview]\n\n[preview]: {url}\n\n[![Linked preview]({url})](https://example.com/docs)\n\n![Outer ![Nested preview]({url})]({url})";
+        string markdown =
+            $"![Inline preview]({url})\n\n![Reference preview][preview]\n\n[preview]: {url}\n\n[![Linked preview]({url})](https://example.com/docs)\n\n![Outer ![Nested preview]({url})]({url})";
         using StoreHandler handler = CreateHandler(markdown, markdown);
         using var http = new HttpClient(handler);
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        await using var app = new BeutlApiApplication(http, provider, TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
-        var package = await app.GetResource<DiscoverService>().GetPackage("Beutl.MarkdownSample", CancellationToken.None);
-        using var viewModel = new PackageDetailsPageViewModel(package, app, new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
+        await using var app = new BeutlApiApplication(
+            http,
+            provider,
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
+        var package = await app.GetResource<DiscoverService>()
+            .GetPackage("Beutl.MarkdownSample", CancellationToken.None);
+        using var viewModel = new PackageDetailsPageViewModel(
+            package,
+            app,
+            new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            )
+        );
         await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
         var page = new PackageDetailsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 1100, Height = 950 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 1100,
+            Height = 950,
+        };
         try
         {
             window.Show();
@@ -267,12 +407,23 @@ public class PackageDetailsMarkdownTests
             {
                 var renderer = page.FindControl<MarkdownRenderer>(name)!;
                 await WaitForUpdate(renderer, null);
-                Assert.That(renderer.DocumentUpdate!.Document.Descendants<LinkInline>().Any(link => link.IsImage), Is.False);
-                Assert.That(renderer.GetVisualDescendants().OfType<Image>(), Is.Empty,
-                    "Image nodes must be removed before the renderer can invoke its image loader.");
+                Assert.That(
+                    renderer.DocumentUpdate!.Document.Descendants<LinkInline>().Any(link => link.IsImage),
+                    Is.False
+                );
+                Assert.That(
+                    renderer.GetVisualDescendants().OfType<Image>(),
+                    Is.Empty,
+                    "Image nodes must be removed before the renderer can invoke its image loader."
+                );
                 renderer.SelectAll();
-                Assert.That(renderer.SelectedText, Does.Contain("Inline preview").And.Contain("Reference preview")
-                    .And.Contain("Linked preview").And.Contain("Nested preview"));
+                Assert.That(
+                    renderer.SelectedText,
+                    Does.Contain("Inline preview")
+                        .And.Contain("Reference preview")
+                        .And.Contain("Linked preview")
+                        .And.Contain("Nested preview")
+                );
                 renderer.ClearSelection();
             }
         }
@@ -293,9 +444,19 @@ public class PackageDetailsMarkdownTests
         var launched = new List<string>();
         var page = new PackageDetailsPage(launched.Add);
         var renderer = page.FindControl<MarkdownRenderer>("descriptionMarkdown")!;
-        renderer.UpdateProducer = (MarkdownUpdateProducer)MarkdownConverters.ToProducer.Convert(
-            $"[Documentation]({url})", typeof(MarkdownUpdateProducer), null, System.Globalization.CultureInfo.InvariantCulture)!;
-        var window = new Window { Content = page, Width = 900, Height = 600 };
+        renderer.UpdateProducer = (MarkdownUpdateProducer)
+            MarkdownConverters.ToProducer.Convert(
+                $"[Documentation]({url})",
+                typeof(MarkdownUpdateProducer),
+                null,
+                System.Globalization.CultureInfo.InvariantCulture
+            )!;
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -303,7 +464,9 @@ public class PackageDetailsMarkdownTests
             var text = renderer.GetVisualDescendants().OfType<MarkdownTextBlock>().Single();
             Assert.That(launched, Is.Empty);
             HeadlessTestHelpers.Click(text, new Point(5, text.Bounds.Height / 2), move: true);
-            await HeadlessTestHelpers.WaitUntilAsync(() => window.GetVisualDescendants().OfType<FAContentDialog>().Any());
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                window.GetVisualDescendants().OfType<FAContentDialog>().Any()
+            );
             HeadlessTestHelpers.Render();
             var dialog = window.GetVisualDescendants().OfType<FAContentDialog>().Single();
             Assert.Multiple(() =>
@@ -313,9 +476,14 @@ public class PackageDetailsMarkdownTests
                 Assert.That(launched, Is.Empty, "Clicking the link must only show a confirmation dialog.");
             });
 
-            var button = dialog.GetVisualDescendants().OfType<Button>().Single(control => control.Name == (open ? "PrimaryButton" : "CloseButton"));
+            var button = dialog
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(control => control.Name == (open ? "PrimaryButton" : "CloseButton"));
             HeadlessTestHelpers.Click(button, move: true);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !window.GetVisualDescendants().OfType<FAContentDialog>().Any());
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                !window.GetVisualDescendants().OfType<FAContentDialog>().Any()
+            );
             Assert.That(launched, Is.EqualTo(open ? new[] { url } : Array.Empty<string>()));
         }
         finally
@@ -331,8 +499,13 @@ public class PackageDetailsMarkdownTests
     private static MarkdownRenderer SetDescription(PackageDetailsPage page, string markdown)
     {
         var renderer = page.FindControl<MarkdownRenderer>("descriptionMarkdown")!;
-        renderer.UpdateProducer = (MarkdownUpdateProducer)MarkdownConverters.ToProducer.Convert(
-            markdown, typeof(MarkdownUpdateProducer), null, System.Globalization.CultureInfo.InvariantCulture)!;
+        renderer.UpdateProducer = (MarkdownUpdateProducer)
+            MarkdownConverters.ToProducer.Convert(
+                markdown,
+                typeof(MarkdownUpdateProducer),
+                null,
+                System.Globalization.CultureInfo.InvariantCulture
+            )!;
         return renderer;
     }
 
@@ -347,9 +520,11 @@ public class PackageDetailsMarkdownTests
         HeadlessTestHelpers.Render();
     }
 
-    private static StoreHandler CreateHandler(string description = Description, string releaseNotes = ReleaseNotes)
-        => new(TestStore.CreatePackageResponse("Beutl.MarkdownSample", description),
+    private static StoreHandler CreateHandler(string description = Description, string releaseNotes = ReleaseNotes) =>
+        new(
+            TestStore.CreatePackageResponse("Beutl.MarkdownSample", description),
             TestStore.CreateReleaseResponse("2.0.0", releaseNotes),
             TestStore.CreateReleaseResponse("1.0.0", "Previous release"),
-            TestStore.CreateReleaseResponse("0.9.0"));
+            TestStore.CreateReleaseResponse("0.9.0")
+        );
 }

@@ -4,15 +4,10 @@ namespace Beutl.Graphics.Rendering.Requests;
 
 internal static class TargetDependencyLowerer
 {
-    public static TargetDependencyPlan Lower(
-        ImmutableArray<RenderFragmentReference> roots,
-        Rect? rootDomain)
+    public static TargetDependencyPlan Lower(ImmutableArray<RenderFragmentReference> roots, Rect? rootDomain)
     {
         var builder = new Builder();
-        TargetScopeId rootScope = builder.CreateScope(
-            parentId: null,
-            owner: null,
-            resolvedDomain: rootDomain);
+        TargetScopeId rootScope = builder.CreateScope(parentId: null, owner: null, resolvedDomain: rootDomain);
         foreach (RenderFragmentReference root in roots)
             builder.LowerRoot(root, rootScope);
         return builder.Build();
@@ -23,8 +18,7 @@ internal static class TargetDependencyLowerer
         private readonly List<TargetDependencyStep> _steps = [];
         private readonly List<TargetScopePlan> _scopes = [];
         private readonly Dictionary<TargetScopeId, TargetTokenId> _currentTokens = [];
-        private readonly HashSet<RenderFragmentReference> _scheduledEffects =
-            new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<RenderFragmentReference> _scheduledEffects = new(ReferenceEqualityComparer.Instance);
         private int _nextScopeId;
         private int _nextTokenId;
 
@@ -32,26 +26,20 @@ internal static class TargetDependencyLowerer
             TargetScopeId? parentId,
             RenderFragmentReference? owner,
             Rect? resolvedDomain,
-            bool inheritParentToken = false)
+            bool inheritParentToken = false
+        )
         {
             var scopeId = new TargetScopeId(++_nextScopeId);
-            TargetTokenId token = inheritParentToken && parentId is { } parent
-                ? _currentTokens[parent]
-                : new TargetTokenId(++_nextTokenId);
+            TargetTokenId token =
+                inheritParentToken && parentId is { } parent
+                    ? _currentTokens[parent]
+                    : new TargetTokenId(++_nextTokenId);
             _currentTokens.Add(scopeId, token);
-            _scopes.Add(new TargetScopePlan(
-                scopeId,
-                parentId,
-                owner?.Id,
-                token,
-                resolvedDomain));
+            _scopes.Add(new TargetScopePlan(scopeId, parentId, owner?.Id, token, resolvedDomain));
             return scopeId;
         }
 
-        public void LowerRoot(
-            RenderFragmentReference reference,
-            TargetScopeId scopeId,
-            bool compositeOutput = true)
+        public void LowerRoot(RenderFragmentReference reference, TargetScopeId scopeId, bool compositeOutput = true)
         {
             switch (reference.Kind)
             {
@@ -83,14 +71,10 @@ internal static class TargetDependencyLowerer
                     LowerDependencies(reference, scopeId);
                     if (compositeOutput)
                     {
-                        AddStep(
-                            reference,
-                            scopeId,
-                            TargetDependencyKind.Composite);
+                        AddStep(reference, scopeId, TargetDependencyKind.Composite);
                     }
                     return;
-                case RenderFragmentKind.Blend
-                    when RequiresFullTargetRegion(reference):
+                case RenderFragmentKind.Blend when RequiresFullTargetRegion(reference):
                     LowerDestructiveBlend(reference, scopeId);
                     return;
                 case RenderFragmentKind.Blend:
@@ -115,7 +99,8 @@ internal static class TargetDependencyLowerer
                     return;
                 default:
                     throw new InvalidOperationException(
-                        $"Fragment kind '{reference.Kind}' has no target lowering rule.");
+                        $"Fragment kind '{reference.Kind}' has no target lowering rule."
+                    );
             }
         }
 
@@ -124,53 +109,41 @@ internal static class TargetDependencyLowerer
         private static bool RequiresFullTargetRegion(RenderFragmentReference reference)
         {
             return BlendModeRenderNode.RequiresFullTargetRegion(
-                ((BlendRenderFragmentPayload)reference.Payload!).BlendMode);
+                ((BlendRenderFragmentPayload)reference.Payload!).BlendMode
+            );
         }
 
-        private void LowerDestructiveBlend(
-            RenderFragmentReference reference,
-            TargetScopeId scopeId)
+        private void LowerDestructiveBlend(RenderFragmentReference reference, TargetScopeId scopeId)
         {
             if (!_scheduledEffects.Add(reference))
                 return;
 
             ValidateFullDomain(reference, scopeId);
             LowerDependencies(reference, scopeId);
-            AddStep(
-                reference,
-                scopeId,
-                TargetDependencyKind.Command);
+            AddStep(reference, scopeId, TargetDependencyKind.Command);
         }
 
         private void LowerFiniteLayer(
             RenderFragmentReference reference,
             TargetScopeId parentScope,
-            bool compositeOutput)
+            bool compositeOutput
+        )
         {
             if (!_scheduledEffects.Add(reference))
                 return;
 
-            Rect domain = ((LayerRenderFragmentPayload)reference.Payload!).Domain
-                ?? reference.Bounds;
-            TargetScopeId childScope = CreateScope(
-                parentScope,
-                reference,
-                domain);
+            Rect domain = ((LayerRenderFragmentPayload)reference.Payload!).Domain ?? reference.Bounds;
+            TargetScopeId childScope = CreateScope(parentScope, reference, domain);
             foreach (RenderFragmentReference input in reference.Inputs)
                 LowerRoot(input, childScope);
 
             if (compositeOutput && reference.ContributesValuesToTarget)
             {
-                AddStep(
-                    reference,
-                    parentScope,
-                    TargetDependencyKind.ScopeComposite);
+                AddStep(reference, parentScope, TargetDependencyKind.ScopeComposite);
             }
         }
 
-        private void LowerTargetLayerScope(
-            RenderFragmentReference reference,
-            TargetScopeId parentScope)
+        private void LowerTargetLayerScope(RenderFragmentReference reference, TargetScopeId parentScope)
         {
             if (!_scheduledEffects.Add(reference))
                 return;
@@ -185,16 +158,10 @@ internal static class TargetDependencyLowerer
             foreach (RenderFragmentReference input in reference.Inputs)
                 LowerRoot(input, childScope);
 
-            AddStep(
-                reference,
-                parentScope,
-                TargetDependencyKind.ScopeComposite);
+            AddStep(reference, parentScope, TargetDependencyKind.ScopeComposite);
         }
 
-        private void LowerScopeWrapper(
-            RenderFragmentReference reference,
-            TargetScopeId scopeId,
-            bool compositeOutput)
+        private void LowerScopeWrapper(RenderFragmentReference reference, TargetScopeId scopeId, bool compositeOutput)
         {
             if (!_scheduledEffects.Add(reference))
                 return;
@@ -202,10 +169,7 @@ internal static class TargetDependencyLowerer
             LowerIntoAuthoredScope(reference, scopeId, compositeOutput, reference.Inputs.AsSpan());
         }
 
-        private void LowerOpacityMask(
-            RenderFragmentReference reference,
-            TargetScopeId scopeId,
-            bool compositeOutput)
+        private void LowerOpacityMask(RenderFragmentReference reference, TargetScopeId scopeId, bool compositeOutput)
         {
             if (!_scheduledEffects.Add(reference))
                 return;
@@ -222,21 +186,19 @@ internal static class TargetDependencyLowerer
                 reference,
                 scopeId,
                 compositeOutput,
-                reference.Inputs.IsDefaultOrEmpty ? [] : reference.Inputs.AsSpan(0, 1));
+                reference.Inputs.IsDefaultOrEmpty ? [] : reference.Inputs.AsSpan(0, 1)
+            );
         }
 
         private void LowerIntoAuthoredScope(
             RenderFragmentReference reference,
             TargetScopeId scopeId,
             bool compositeOutput,
-            ReadOnlySpan<RenderFragmentReference> scopedInputs)
+            ReadOnlySpan<RenderFragmentReference> scopedInputs
+        )
         {
             Rect? authoredDomain = MapDomainIntoScope(reference, GetDomain(scopeId));
-            TargetScopeId authoredScope = CreateScope(
-                scopeId,
-                reference,
-                authoredDomain,
-                inheritParentToken: true);
+            TargetScopeId authoredScope = CreateScope(scopeId, reference, authoredDomain, inheritParentToken: true);
             bool childHasEffects = false;
             foreach (RenderFragmentReference input in scopedInputs)
             {
@@ -255,9 +217,7 @@ internal static class TargetDependencyLowerer
             _currentTokens[scopeId] = _currentTokens[authoredScope];
         }
 
-        private void ValidateCaptureDomain(
-            RenderFragmentReference reference,
-            TargetScopeId scopeId)
+        private void ValidateCaptureDomain(RenderFragmentReference reference, TargetScopeId scopeId)
         {
             Rect? targetDomain = GetDomain(scopeId);
             TargetRegion region = reference.Payload switch
@@ -271,13 +231,12 @@ internal static class TargetDependencyLowerer
             {
                 publicCapture.Description.ValidateResolvedBounds(
                     resolvedSourceRegion,
-                    targetDomain ?? resolvedSourceRegion);
+                    targetDomain ?? resolvedSourceRegion
+                );
             }
         }
 
-        private void ValidateCommandDomain(
-            RenderFragmentReference reference,
-            TargetScopeId scopeId)
+        private void ValidateCommandDomain(RenderFragmentReference reference, TargetScopeId scopeId)
         {
             TargetRegion region = reference.Payload switch
             {
@@ -288,10 +247,8 @@ internal static class TargetDependencyLowerer
             _ = ResolveRegion(region, GetDomain(scopeId), reference);
         }
 
-        private void ValidateFullDomain(
-            RenderFragmentReference reference,
-            TargetScopeId scopeId)
-            => _ = ResolveRegion(TargetRegion.Full, GetDomain(scopeId), reference);
+        private void ValidateFullDomain(RenderFragmentReference reference, TargetScopeId scopeId) =>
+            _ = ResolveRegion(TargetRegion.Full, GetDomain(scopeId), reference);
 
         private void LowerCommand(RenderFragmentReference reference, TargetScopeId scopeId)
         {
@@ -309,9 +266,7 @@ internal static class TargetDependencyLowerer
             AddStep(reference, scopeId, TargetDependencyKind.Capture);
         }
 
-        private void LowerDependencies(
-            RenderFragmentReference reference,
-            TargetScopeId scopeId)
+        private void LowerDependencies(RenderFragmentReference reference, TargetScopeId scopeId)
         {
             foreach (RenderFragmentReference input in reference.Inputs)
             {
@@ -322,22 +277,14 @@ internal static class TargetDependencyLowerer
             }
         }
 
-        private void AddStep(
-            RenderFragmentReference reference,
-            TargetScopeId scopeId,
-            TargetDependencyKind kind)
+        private void AddStep(RenderFragmentReference reference, TargetScopeId scopeId, TargetDependencyKind kind)
         {
             RenderFragmentId fragmentId = reference.Id
                 ?? throw new InvalidOperationException("A target dependency refers to an uncommitted fragment.");
             TargetTokenId input = _currentTokens[scopeId];
             var output = new TargetTokenId(++_nextTokenId);
             _currentTokens[scopeId] = output;
-            _steps.Add(new TargetDependencyStep(
-                fragmentId,
-                scopeId,
-                input,
-                output,
-                kind));
+            _steps.Add(new TargetDependencyStep(fragmentId, scopeId, input, output, kind));
         }
 
         private Rect? GetDomain(TargetScopeId scopeId)
@@ -351,9 +298,7 @@ internal static class TargetDependencyLowerer
             return _scopes[index].ResolvedDomain;
         }
 
-        private static Rect? MapDomainIntoScope(
-            RenderFragmentReference reference,
-            Rect? parentDomain)
+        private static Rect? MapDomainIntoScope(RenderFragmentReference reference, Rect? parentDomain)
         {
             if (parentDomain is not { } domain)
                 return null;
@@ -363,13 +308,11 @@ internal static class TargetDependencyLowerer
                 : domain;
         }
 
-        private static Rect ResolveRegion(
-            TargetRegion region,
-            Rect? ownerDomain,
-            RenderFragmentReference owner)
-            => region.TryResolve(ownerDomain, out Rect resolved)
+        private static Rect ResolveRegion(TargetRegion region, Rect? ownerDomain, RenderFragmentReference owner) =>
+            region.TryResolve(ownerDomain, out Rect resolved)
                 ? resolved
                 : throw new RenderTargetDomainRequiredException(
-                    $"A reachable Full target access on {owner.Kind} requires a finite owning target domain.");
+                    $"A reachable Full target access on {owner.Kind} requires a finite owning target domain."
+                );
     }
 }

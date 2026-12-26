@@ -8,9 +8,7 @@ namespace Beutl.Controls.PropertyEditors;
 public abstract class PropertyEditorValueChangedEventArgs : RoutedEventArgs
 {
     protected PropertyEditorValueChangedEventArgs(RoutedEvent routedEvent)
-        : base(routedEvent)
-    {
-    }
+        : base(routedEvent) { }
 
     public object? NewValue => GetNewValue();
 
@@ -32,7 +30,8 @@ public abstract class PropertyEditorValueChangedEventArgs : RoutedEventArgs
         if (sender is null || !ReferenceEquals(sender, Source))
             return;
 
-        string message = $"{sender.GetType().Name} raised {RoutedEvent?.Name} as {GetType()}, but its handler expects {typeof(PropertyEditorValueChangedEventArgs<TValue>)}.";
+        string message =
+            $"{sender.GetType().Name} raised {RoutedEvent?.Name} as {GetType()}, but its handler expects {typeof(PropertyEditorValueChangedEventArgs<TValue>)}.";
         Log.CreateLogger<PropertyEditorValueChangedEventArgs>().LogError("{Message}", message);
         Debug.Fail(message);
     }

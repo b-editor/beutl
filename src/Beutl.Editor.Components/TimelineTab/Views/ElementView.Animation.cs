@@ -27,9 +27,10 @@ public sealed partial class ElementView
             var showAll = new FAMenuFlyoutItem
             {
                 Text = Strings.ShowAllAnimations,
-                IsEnabled = editable && rows.Any(row => !viewModel.IsInlineShown(row.Adapter))
+                IsEnabled = editable && rows.Any(row => !viewModel.IsInlineShown(row.Adapter)),
             };
-            showAll.Click += (_, _) => (DataContext as ElementViewModel)?.ShowAllInlines(rows.Select(row => row.Adapter));
+            showAll.Click += (_, _) =>
+                (DataContext as ElementViewModel)?.ShowAllInlines(rows.Select(row => row.Adapter));
             _animationMenuItems.Add(showAll);
             _animationMenuItems.Add(new FAMenuFlyoutSeparator());
 
@@ -39,7 +40,7 @@ public sealed partial class ElementView
                 {
                     Text = row.Label,
                     IsChecked = viewModel.IsInlineShown(row.Adapter),
-                    IsEnabled = editable && !row.Adapter.IsReadOnly
+                    IsEnabled = editable && !row.Adapter.IsReadOnly,
                 };
                 item.Click += (_, _) => (DataContext as ElementViewModel)?.ToggleInline(row.Adapter);
                 _animationMenuItems.Add(item);

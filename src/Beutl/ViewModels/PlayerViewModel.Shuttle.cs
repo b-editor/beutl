@@ -9,8 +9,10 @@ public partial class PlayerViewModel
 {
     internal static string? FormatPlaybackRate(float speed, PlaybackDirection direction)
     {
-        if (direction == ViewModels.PlaybackDirection.Stopped
-            || (direction == ViewModels.PlaybackDirection.Forward && speed == 1f))
+        if (
+            direction == ViewModels.PlaybackDirection.Stopped
+            || (direction == ViewModels.PlaybackDirection.Forward && speed == 1f)
+        )
         {
             return null;
         }
@@ -57,10 +59,9 @@ public partial class PlayerViewModel
 
     private async Task ShuttleCore(bool forward, bool fineGrain)
     {
-        if (_isDisposing || _isPausing || !_isEnabled.Value || Scene == null) return;
-        var newDirection = forward
-            ? ViewModels.PlaybackDirection.Forward
-            : ViewModels.PlaybackDirection.Backward;
+        if (_isDisposing || _isPausing || !_isEnabled.Value || Scene == null)
+            return;
+        var newDirection = forward ? ViewModels.PlaybackDirection.Forward : ViewModels.PlaybackDirection.Backward;
 
         // 通常再生中(L 押下時)はネイティブの再生を加速モードに切り替えるためまず停止
         if (IsPlaying.Value && !_isShuttling)
@@ -108,7 +109,8 @@ public partial class PlayerViewModel
     private void StartShuttle()
     {
         Scene? scene = Scene;
-        if (_isDisposing || _isPausing || _isShuttling || scene == null) return;
+        if (_isDisposing || _isPausing || _isShuttling || scene == null)
+            return;
         Rational rate = GetFrameRate();
         UsageTelemetry.Current?.Record("playback.started", feature: "shuttle");
         // Clear a stop request left by a prior Pause() so the flag's "true until the next
@@ -174,8 +176,10 @@ public partial class PlayerViewModel
 
             bool forward = direction == ViewModels.PlaybackDirection.Forward;
             bool looping = IsLoopEnabled.Value;
-            if (!looping) selectedPass = null;
-            else if (firstTick) selectedPass = GetSelectedLoopRange(scene, rate);
+            if (!looping)
+                selectedPass = null;
+            else if (firstTick)
+                selectedPass = GetSelectedLoopRange(scene, rate);
             bool firstStep = firstTick;
             firstTick = false;
 
@@ -186,16 +190,20 @@ public partial class PlayerViewModel
 
             MediaTime playhead = _editorClock.CurrentTime.Value;
             MediaTime currentTime = !firstStep && playhead == lastPublished ? position : playhead;
-            MediaTime next = currentTime + MediaTime.FromSeconds(elapsed.TotalSeconds * PlaybackSpeed.Value * (forward ? 1 : -1));
+            MediaTime next =
+                currentTime + MediaTime.FromSeconds(elapsed.TotalSeconds * PlaybackSpeed.Value * (forward ? 1 : -1));
             bool insideRange = currentTime >= range.Start && currentTime < range.End;
             if (!insideRange)
             {
                 // Enter a selected range at the end the shuttle moves from, as normal playback enters at its start.
-                if (selectedPass.HasValue) next = forward ? range.Start : range.Last;
-                else if (currentTime >= range.End ? forward : !forward) return false;
+                if (selectedPass.HasValue)
+                    next = forward ? range.Start : range.Last;
+                else if (currentTime >= range.End ? forward : !forward)
+                    return false;
                 else if (next < MediaTime.Zero)
                 {
-                    if (currentTime <= MediaTime.Zero) return false;
+                    if (currentTime <= MediaTime.Zero)
+                        return false;
                     next = MediaTime.Zero;
                 }
             }
@@ -229,8 +237,11 @@ public partial class PlayerViewModel
         {
             if (selectedPass is { } selection)
             {
-                return (MediaTime.FromFrames(selection.StartFrame, rate), MediaTime.FromFrames(selection.EndFrame, rate),
-                    MediaTime.FromFrames(selection.EndFrame - 1, rate));
+                return (
+                    MediaTime.FromFrames(selection.StartFrame, rate),
+                    MediaTime.FromFrames(selection.EndFrame, rate),
+                    MediaTime.FromFrames(selection.EndFrame - 1, rate)
+                );
             }
 
             MediaTime start = scene.Start.Value;

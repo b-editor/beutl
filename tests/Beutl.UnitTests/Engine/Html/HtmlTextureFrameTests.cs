@@ -47,7 +47,9 @@ public sealed unsafe class HtmlTextureFrameTests
     {
         IntPtr surface = NewSurface(out uint id, out int rowBytes);
 
-        HtmlFrame? frame = HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, Width, Height, rowBytes));
+        HtmlFrame? frame = HtmlFrame.FromSharedTexture(
+            new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, Width, Height, rowBytes)
+        );
         Assert.That(frame, Is.Not.Null);
         using (frame)
         {
@@ -89,7 +91,9 @@ public sealed unsafe class HtmlTextureFrameTests
     public void Disposing_the_frame_gives_back_the_reference_it_took_and_does_so_once()
     {
         IntPtr surface = NewSurface(out uint id, out int rowBytes);
-        HtmlFrame frame = HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, Width, Height, rowBytes))!;
+        HtmlFrame frame = HtmlFrame.FromSharedTexture(
+            new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, Width, Height, rowBytes)
+        )!;
         Release(surface);
 
         frame.Dispose();
@@ -99,7 +103,11 @@ public sealed unsafe class HtmlTextureFrameTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(frame.IsDisposed, Is.True);
-            Assert.That(IOSurfaceInterop.IOSurfaceLookup(id), Is.EqualTo(IntPtr.Zero), "Nobody holds the surface any more, so it is gone.");
+            Assert.That(
+                IOSurfaceInterop.IOSurfaceLookup(id),
+                Is.EqualTo(IntPtr.Zero),
+                "Nobody holds the surface any more, so it is gone."
+            );
         }
     }
 
@@ -111,17 +119,24 @@ public sealed unsafe class HtmlTextureFrameTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, Width + 1, Height, rowBytes)),
+                HtmlFrame.FromSharedTexture(
+                    new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, Width + 1, Height, rowBytes)
+                ),
                 Is.Null,
-                "Another width.");
+                "Another width."
+            );
             Assert.That(
-                HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, uint.MaxValue, Width, Height, rowBytes)),
+                HtmlFrame.FromSharedTexture(
+                    new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, uint.MaxValue, Width, Height, rowBytes)
+                ),
                 Is.Null,
-                "An id no surface has.");
+                "An id no surface has."
+            );
             Assert.That(
                 HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, 0, 0, rowBytes)),
                 Is.Null,
-                "No size.");
+                "No size."
+            );
         }
 
         // Nothing that was refused keeps a reference: once the maker lets go, the surface is gone.
@@ -140,7 +155,9 @@ public sealed unsafe class HtmlTextureFrameTests
         }
 
         IntPtr surface = NewSurface(out uint id, out int rowBytes);
-        using HtmlFrame frame = HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, Width, Height, rowBytes))!;
+        using HtmlFrame frame = HtmlFrame.FromSharedTexture(
+            new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, Width, Height, rowBytes)
+        )!;
         Release(surface);
 
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -149,12 +166,25 @@ public sealed unsafe class HtmlTextureFrameTests
             using (cleanup)
             {
                 Assert.That(image, Is.Not.Null);
-                Assert.That(image!.IsTextureBacked, Is.True, "The surface is a texture of Skia's Metal device, not a copy in memory.");
+                Assert.That(
+                    image!.IsTextureBacked,
+                    Is.True,
+                    "The surface is a texture of Skia's Metal device, not a copy in memory."
+                );
                 Assert.That((image.Width, image.Height), Is.EqualTo((Width, Height)));
 
                 // Drawn into a surface of the same context and read back: the pattern of the IOSurface, through the GPU.
                 using SKSurface target = SKSurface.Create(
-                    composite.SkiaContext, budgeted: true, new SKImageInfo(Width, Height, SKColorType.Bgra8888, SKAlphaType.Premul, BitmapColorSpace.Srgb.SKColorSpace));
+                    composite.SkiaContext,
+                    budgeted: true,
+                    new SKImageInfo(
+                        Width,
+                        Height,
+                        SKColorType.Bgra8888,
+                        SKAlphaType.Premul,
+                        BitmapColorSpace.Srgb.SKColorSpace
+                    )
+                );
                 target.Canvas.Clear(SKColors.Transparent);
                 target.Canvas.DrawImage(image, 0, 0);
                 using SKImage drawn = target.Snapshot();
@@ -167,7 +197,9 @@ public sealed unsafe class HtmlTextureFrameTests
     public void The_negative_control_a_canvas_off_the_GPU_gets_the_memory_of_the_surface_and_not_a_texture()
     {
         IntPtr surface = NewSurface(out uint id, out int rowBytes);
-        using HtmlFrame frame = HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, Width, Height, rowBytes))!;
+        using HtmlFrame frame = HtmlFrame.FromSharedTexture(
+            new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, Width, Height, rowBytes)
+        )!;
         Release(surface);
 
         using SKImage? image = frame.Texture!.CreateImage(null, out IDisposable? cleanup);
@@ -189,7 +221,12 @@ public sealed unsafe class HtmlTextureFrameTests
         service.FrameBudgetBytes = 2 * frameBytes;
 
         var request = new HtmlPageRequest("/page", "index.html", Width, Height);
-        Counter<HtmlFrame>[] frames = [.. Enumerable.Range(0, 4).Select(i => service.GetFrame(request, 1, i / 30.0, 30, "{}", CancellationToken.None))];
+        Counter<HtmlFrame>[] frames =
+        [
+            .. Enumerable
+                .Range(0, 4)
+                .Select(i => service.GetFrame(request, 1, i / 30.0, 30, "{}", CancellationToken.None)),
+        ];
         HtmlFrame[] values = [.. frames.Select(f => f.Value)];
         foreach (Counter<HtmlFrame> frame in frames)
         {
@@ -217,7 +254,14 @@ public sealed unsafe class HtmlTextureFrameTests
         var provider = new FakeHtmlPageProvider { Duration = 10 };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
-        Counter<HtmlFrame> frame = service.GetFrame(new HtmlPageRequest("/page", "index.html", 8, 8), 1, 0, 30, "{}", CancellationToken.None);
+        Counter<HtmlFrame> frame = service.GetFrame(
+            new HtmlPageRequest("/page", "index.html", 8, 8),
+            1,
+            0,
+            30,
+            "{}",
+            CancellationToken.None
+        );
         using (Assert.EnterMultipleScope())
         {
             Assert.That(frame.Value.IsTexture, Is.False);
@@ -253,8 +297,16 @@ public sealed unsafe class HtmlTextureFrameTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(withSkia, Is.EqualTo(mine + 1), "Skia retains the texture, so releasing the caller's own is the caller's to do.");
-                Assert.That(IOSurfaceInterop.RetainCount(texture), Is.EqualTo(mine), "and gives its reference back with the backend texture.");
+                Assert.That(
+                    withSkia,
+                    Is.EqualTo(mine + 1),
+                    "Skia retains the texture, so releasing the caller's own is the caller's to do."
+                );
+                Assert.That(
+                    IOSurfaceInterop.RetainCount(texture),
+                    Is.EqualTo(mine),
+                    "and gives its reference back with the backend texture."
+                );
             }
         }
         finally
@@ -304,7 +356,11 @@ public sealed unsafe class HtmlTextureFrameTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(image, Is.Null, "A context that was abandoned makes no image.");
-            Assert.That(after, Is.EqualTo(before - 1), "The callback gives back the one reference that was handed over: not none, and not twice.");
+            Assert.That(
+                after,
+                Is.EqualTo(before - 1),
+                "The callback gives back the one reference that was handed over: not none, and not twice."
+            );
         }
     }
 
@@ -328,7 +384,13 @@ public sealed unsafe class HtmlTextureFrameTests
 
     private static void AssertPattern(SKImage image)
     {
-        var info = new SKImageInfo(Width, Height, SKColorType.Bgra8888, SKAlphaType.Premul, BitmapColorSpace.Srgb.SKColorSpace);
+        var info = new SKImageInfo(
+            Width,
+            Height,
+            SKColorType.Bgra8888,
+            SKAlphaType.Premul,
+            BitmapColorSpace.Srgb.SKColorSpace
+        );
         byte[] pixels = new byte[Width * Height * 4];
         fixed (byte* pointer = pixels)
         {
@@ -340,13 +402,21 @@ public sealed unsafe class HtmlTextureFrameTests
             foreach ((int x, int y) in new[] { (0, 0), (10, 5), (Width / 2 - 1, Height - 1) })
             {
                 int offset = ((y * Width) + x) * 4;
-                Assert.That(pixels.AsSpan(offset, 4).ToArray(), Is.EqualTo(new byte[] { 0, 0, 255, 255 }), $"Opaque red at ({x},{y}).");
+                Assert.That(
+                    pixels.AsSpan(offset, 4).ToArray(),
+                    Is.EqualTo(new byte[] { 0, 0, 255, 255 }),
+                    $"Opaque red at ({x},{y})."
+                );
             }
 
             foreach ((int x, int y) in new[] { (Width / 2, 0), (Width - 1, Height - 1) })
             {
                 int offset = ((y * Width) + x) * 4;
-                Assert.That(pixels.AsSpan(offset, 4).ToArray(), Is.EqualTo(new byte[] { 0, 0, 0, 0 }), $"Transparent at ({x},{y}).");
+                Assert.That(
+                    pixels.AsSpan(offset, 4).ToArray(),
+                    Is.EqualTo(new byte[] { 0, 0, 0, 0 }),
+                    $"Transparent at ({x},{y})."
+                );
             }
         }
     }
@@ -362,20 +432,20 @@ public sealed unsafe class HtmlTextureFrameTests
 
             public double? Duration => 10;
 
-            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
-                => throw new NotSupportedException("This page draws textures.");
+            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+                throw new NotSupportedException("This page draws textures.");
 
             public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
             {
                 IntPtr surface = owner.NewSurface(out uint id, out int rowBytes);
-                HtmlFrame frame = HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, Width, Height, rowBytes))!;
+                HtmlFrame frame = HtmlFrame.FromSharedTexture(
+                    new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, id, Width, Height, rowBytes)
+                )!;
                 owner.Release(surface);
                 return frame;
             }
 
-            public void Dispose()
-            {
-            }
+            public void Dispose() { }
         }
     }
 
@@ -389,7 +459,11 @@ public sealed unsafe class HtmlTextureFrameTests
         {
             rowBytes = (width * 4 + 255) / 256 * 256;
             IntPtr dictionary = CFDictionaryCreateMutable(
-                IntPtr.Zero, IntPtr.Zero, Symbol(CoreFoundation, "kCFTypeDictionaryKeyCallBacks"), Symbol(CoreFoundation, "kCFTypeDictionaryValueCallBacks"));
+                IntPtr.Zero,
+                IntPtr.Zero,
+                Symbol(CoreFoundation, "kCFTypeDictionaryKeyCallBacks"),
+                Symbol(CoreFoundation, "kCFTypeDictionaryValueCallBacks")
+            );
             try
             {
                 Set(dictionary, Constant(IOSurface, "kIOSurfaceWidth"), width);
@@ -397,7 +471,11 @@ public sealed unsafe class HtmlTextureFrameTests
                 Set(dictionary, Constant(IOSurface, "kIOSurfaceBytesPerElement"), 4);
                 Set(dictionary, Constant(IOSurface, "kIOSurfaceBytesPerRow"), rowBytes);
                 Set(dictionary, Constant(IOSurface, "kIOSurfacePixelFormat"), unchecked((int)0x42475241));
-                CFDictionarySetValue(dictionary, Constant(IOSurface, "kIOSurfaceIsGlobal"), Constant(CoreFoundation, "kCFBooleanTrue"));
+                CFDictionarySetValue(
+                    dictionary,
+                    Constant(IOSurface, "kIOSurfaceIsGlobal"),
+                    Constant(CoreFoundation, "kCFBooleanTrue")
+                );
                 IntPtr surface = IOSurfaceCreate(dictionary);
                 Assert.That(surface, Is.Not.EqualTo(IntPtr.Zero), "The test could not make a surface.");
                 return surface;
@@ -446,7 +524,8 @@ public sealed unsafe class HtmlTextureFrameTests
             CFRelease(number);
         }
 
-        private static IntPtr Symbol(string library, string name) => NativeLibrary.GetExport(NativeLibrary.Load(library), name);
+        private static IntPtr Symbol(string library, string name) =>
+            NativeLibrary.GetExport(NativeLibrary.Load(library), name);
 
         private static IntPtr Constant(string library, string name) => Marshal.ReadIntPtr(Symbol(library, name));
 
@@ -466,7 +545,12 @@ public sealed unsafe class HtmlTextureFrameTests
         private static extern void* IOSurfaceGetBaseAddress(IntPtr surface);
 
         [DllImport(CoreFoundation)]
-        private static extern IntPtr CFDictionaryCreateMutable(IntPtr allocator, IntPtr capacity, IntPtr keyCallBacks, IntPtr valueCallBacks);
+        private static extern IntPtr CFDictionaryCreateMutable(
+            IntPtr allocator,
+            IntPtr capacity,
+            IntPtr keyCallBacks,
+            IntPtr valueCallBacks
+        );
 
         [DllImport(CoreFoundation)]
         private static extern void CFDictionarySetValue(IntPtr dictionary, IntPtr key, IntPtr value);

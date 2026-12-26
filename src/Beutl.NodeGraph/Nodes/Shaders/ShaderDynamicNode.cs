@@ -9,7 +9,13 @@ namespace Beutl.NodeGraph.Nodes.Shaders;
 /// <param name="Name">The serialized identifier. A port survives a change while its name and type stay.</param>
 /// <param name="Display">The label; the name is identical across languages when it comes from a shader.</param>
 /// <param name="Default">The value a new input starts with.</param>
-internal sealed record ShaderPortSpec(string Name, Type Type, bool IsOutput, DisplayAttribute Display, object? Default = null);
+internal sealed record ShaderPortSpec(
+    string Name,
+    Type Type,
+    bool IsOutput,
+    DisplayAttribute Display,
+    object? Default = null
+);
 
 /// <summary>A node whose ports follow its settings, in the order outputs, anchor, inputs, other settings.</summary>
 public abstract partial class ShaderDynamicNode : GraphNode
@@ -18,9 +24,7 @@ public abstract partial class ShaderDynamicNode : GraphNode
     private INodeMember? _inputAnchor;
     private bool _restoring;
 
-    private protected ShaderDynamicNode()
-    {
-    }
+    private protected ShaderDynamicNode() { }
 
     /// <summary>Declares the ports present now as fixed. Dynamic inputs follow <paramref name="inputAnchor"/>.</summary>
     private protected void SealFixedPorts(INodeMember inputAnchor)
@@ -37,12 +41,14 @@ public abstract partial class ShaderDynamicNode : GraphNode
     /// <summary>Makes the dynamic ports match. An edit of the document only; history restores its own ports.</summary>
     private protected void SyncPorts(IReadOnlyList<ShaderPortSpec> desired)
     {
-        if (_restoring || HistoryReplay.IsActive) return;
+        if (_restoring || HistoryReplay.IsActive)
+            return;
 
         bool changed = false;
         foreach (INodeMember item in DynamicPorts.ToArray())
         {
-            if (desired.Any(spec => Matches(spec, item))) continue;
+            if (desired.Any(spec => Matches(spec, item)))
+                continue;
             RemovePort(item);
             changed = true;
         }
@@ -56,7 +62,8 @@ public abstract partial class ShaderDynamicNode : GraphNode
             if (current < 0)
             {
                 INodeMember port = Create(spec);
-                if (!spec.IsOutput && spec.Default != null) ((IInputPort)port).Property?.SetValue(spec.Default);
+                if (!spec.IsOutput && spec.Default != null)
+                    ((IInputPort)port).Property?.SetValue(spec.Default);
                 Items.Insert(index, port);
                 changed = true;
             }
@@ -67,14 +74,16 @@ public abstract partial class ShaderDynamicNode : GraphNode
             }
         }
 
-        if (changed) RaiseTopologyChanged();
+        if (changed)
+            RaiseTopologyChanged();
     }
 
     private int FindDynamicPort(ShaderPortSpec spec)
     {
         for (int i = 0; i < Items.Count; i++)
         {
-            if (!_fixedPorts.Contains(Items[i]) && Matches(spec, Items[i])) return i;
+            if (!_fixedPorts.Contains(Items[i]) && Matches(spec, Items[i]))
+                return i;
         }
 
         return -1;
@@ -86,18 +95,22 @@ public abstract partial class ShaderDynamicNode : GraphNode
         int fixedBefore = 0;
         foreach (INodeMember item in Items)
         {
-            if (!_fixedPorts.Contains(item)) continue;
+            if (!_fixedPorts.Contains(item))
+                continue;
             fixedBefore++;
-            if (ReferenceEquals(item, _inputAnchor)) break;
+            if (ReferenceEquals(item, _inputAnchor))
+                break;
         }
         return fixedBefore;
     }
 
-    private static bool Matches(ShaderPortSpec spec, INodeMember item)
-        => item.Name.Value == spec.Name && item.AssociatedType == spec.Type && item is IOutputPort == spec.IsOutput;
+    private static bool Matches(ShaderPortSpec spec, INodeMember item) =>
+        item.Name.Value == spec.Name && item.AssociatedType == spec.Type && item is IOutputPort == spec.IsOutput;
 
-    private INodeMember Create(ShaderPortSpec spec)
-        => spec.IsOutput ? CreateOutput(spec.Name, spec.Type, spec.Display) : CreateInput(spec.Name, spec.Type, spec.Display);
+    private INodeMember Create(ShaderPortSpec spec) =>
+        spec.IsOutput
+            ? CreateOutput(spec.Name, spec.Type, spec.Display)
+            : CreateInput(spec.Name, spec.Type, spec.Display);
 
     private void RemovePort(INodeMember item)
     {
@@ -108,8 +121,8 @@ public abstract partial class ShaderDynamicNode : GraphNode
     /// <summary>The label for a saved dynamic port, which is not written with it.</summary>
     private protected virtual DisplayAttribute DisplayOf(string portName) => ShaderPortDisplays.Get(portName);
 
-    private protected static ShaderPortSpec Spec<T>(string name, object? value = null)
-        => new(name, typeof(T), false, ShaderPortDisplays.Get(name), value);
+    private protected static ShaderPortSpec Spec<T>(string name, object? value = null) =>
+        new(name, typeof(T), false, ShaderPortDisplays.Get(name), value);
 
     /// <summary>Restores the ports the node had when saved, without compiling anything.</summary>
     public override void Deserialize(ICoreSerializationContext context)
@@ -133,10 +146,13 @@ public abstract partial class ShaderDynamicNode : GraphNode
             {
                 foreach (JsonObject json in saved.OfType<JsonObject>())
                 {
-                    if (json["Name"] is not JsonValue nameValue || !nameValue.TryGetValue(out string? name)
+                    if (
+                        json["Name"] is not JsonValue nameValue
+                        || !nameValue.TryGetValue(out string? name)
                         || _fixedPorts.Any(port => port.Name.Value == name)
                         || CoreSerializer.DeserializeFromJsonObject(json, typeof(INodeMember)) is not INodeMember port
-                        || port.AssociatedType is not { } type)
+                        || port.AssociatedType is not { } type
+                    )
                     {
                         continue;
                     }

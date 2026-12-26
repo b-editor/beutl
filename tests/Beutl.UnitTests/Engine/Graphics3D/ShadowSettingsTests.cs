@@ -72,10 +72,16 @@ public class ShadowSettingsTests
         Assert.Multiple(() =>
         {
             Assert.That(ShadowManager.ClampToDeviceLimit(4096, 2048, 2048), Is.EqualTo(2048));
-            Assert.That(ShadowManager.ClampToDeviceLimit(4096, 1024, 2048), Is.EqualTo(2048),
-                "an unreported/small limit must not clamp below the Standard size");
-            Assert.That(ShadowManager.ClampToDeviceLimit(1024, 1500, 2048), Is.EqualTo(1024),
-                "Low is below Standard by design and must stay Low");
+            Assert.That(
+                ShadowManager.ClampToDeviceLimit(4096, 1024, 2048),
+                Is.EqualTo(2048),
+                "an unreported/small limit must not clamp below the Standard size"
+            );
+            Assert.That(
+                ShadowManager.ClampToDeviceLimit(1024, 1500, 2048),
+                Is.EqualTo(1024),
+                "Low is below Standard by design and must stay Low"
+            );
             Assert.That(ShadowManager.ClampToDeviceLimit(4096, 0, 2048), Is.EqualTo(4096));
             Assert.That(ShadowManager.ClampToDeviceLimit(4096, -1, 2048), Is.EqualTo(4096));
         });
@@ -88,8 +94,8 @@ public class ShadowSettingsTests
         using var manager = new ShadowManager(device.Object, Mock.Of<IShaderCompiler>());
         manager.Initialize();
         ITextureArray? standardArray = manager.ShadowMapArray;
-        device.Setup(c => c.CreateTextureArray(
-                4096, 4096, ShadowManager.MaxShadowMaps2D, TextureFormat.Depth32Float))
+        device
+            .Setup(c => c.CreateTextureArray(4096, 4096, ShadowManager.MaxShadowMaps2D, TextureFormat.Depth32Float))
             .Throws(new InvalidOperationException("the device declined"));
 
         manager.EnsureShadowMap2DResolution(ShadowResolution.High);
@@ -104,14 +110,16 @@ public class ShadowSettingsTests
         device.Verify(
             c => c.CreateTextureArray(4096, 4096, ShadowManager.MaxShadowMaps2D, TextureFormat.Depth32Float),
             Times.Once,
-            "the same failed request must not be retried every frame");
+            "the same failed request must not be retried every frame"
+        );
 
         manager.EnsureShadowMap2DResolution(ShadowResolution.Standard);
         manager.EnsureShadowMap2DResolution(ShadowResolution.High);
         device.Verify(
             c => c.CreateTextureArray(4096, 4096, ShadowManager.MaxShadowMaps2D, TextureFormat.Depth32Float),
             Times.Exactly(2),
-            "changing the requested resolution must try High again");
+            "changing the requested resolution must try High again"
+        );
     }
 
     [Test]
@@ -122,10 +130,11 @@ public class ShadowSettingsTests
         manager.Initialize();
         ITextureArray? standardArray = manager.ShadowMapArray;
         var newArray = new Mock<ITextureArray>();
-        device.Setup(c => c.CreateTextureArray(
-                4096, 4096, ShadowManager.MaxShadowMaps2D, TextureFormat.Depth32Float))
+        device
+            .Setup(c => c.CreateTextureArray(4096, 4096, ShadowManager.MaxShadowMaps2D, TextureFormat.Depth32Float))
             .Returns(newArray.Object);
-        device.Setup(c => c.CreateTexture2D(4096, 4096, TextureFormat.Depth32Float))
+        device
+            .Setup(c => c.CreateTexture2D(4096, 4096, TextureFormat.Depth32Float))
             .Throws(new InvalidOperationException("the device declined the shadow map texture"));
 
         manager.EnsureShadowMap2DResolution(ShadowResolution.High);
@@ -145,8 +154,8 @@ public class ShadowSettingsTests
         using var manager = new ShadowManager(device.Object, Mock.Of<IShaderCompiler>());
         manager.Initialize();
         ITextureCubeArray? standardArray = manager.ShadowMapCubeArray;
-        device.Setup(c => c.CreateTextureCubeArray(
-                2048, ShadowManager.MaxShadowMapsCube, TextureFormat.Depth32Float))
+        device
+            .Setup(c => c.CreateTextureCubeArray(2048, ShadowManager.MaxShadowMapsCube, TextureFormat.Depth32Float))
             .Throws(new InvalidOperationException("the device declined"));
 
         manager.EnsureCubeResolution(ShadowResolution.High);
@@ -161,13 +170,15 @@ public class ShadowSettingsTests
         device.Verify(
             c => c.CreateTextureCubeArray(2048, ShadowManager.MaxShadowMapsCube, TextureFormat.Depth32Float),
             Times.Once,
-            "the same failed request must not be retried every frame");
+            "the same failed request must not be retried every frame"
+        );
 
         manager.EnsureCubeResolution(ShadowResolution.Standard);
         manager.EnsureCubeResolution(ShadowResolution.High);
         device.Verify(
             c => c.CreateTextureCubeArray(2048, ShadowManager.MaxShadowMapsCube, TextureFormat.Depth32Float),
             Times.Exactly(2),
-            "changing the requested resolution must try High again");
+            "changing the requested resolution must try High again"
+        );
     }
 }

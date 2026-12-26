@@ -10,18 +10,21 @@ public static class EnginePropertyExtensions
     {
         public static IExpressionProperty<T> CreateAnimatable<T>(
             T defaultValue = default(T)!,
-            IValidator<T>? validator = null)
+            IValidator<T>? validator = null
+        )
         {
             return new AnimatableProperty<T>(defaultValue, validator);
         }
 
         public static IExpressionProperty<T> CreateAnimatable<T>(
             T defaultValue,
-            params ValidationAttribute[] validationAttributes)
+            params ValidationAttribute[] validationAttributes
+        )
         {
-            var validator = validationAttributes.Length > 0
-                ? new MultipleValidator<T>(PropertyValidators.FromAttributes<T>(validationAttributes))
-                : null;
+            var validator =
+                validationAttributes.Length > 0
+                    ? new MultipleValidator<T>(PropertyValidators.FromAttributes<T>(validationAttributes))
+                    : null;
 
             return Property.CreateAnimatable(defaultValue, validator);
         }

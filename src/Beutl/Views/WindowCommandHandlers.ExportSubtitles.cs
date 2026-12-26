@@ -16,17 +16,22 @@ internal sealed partial class WindowCommandHandlers
 {
     private async Task OnExportSubtitles()
     {
-        if (TopLevel.GetTopLevel(_view) is not Window window
+        if (
+            TopLevel.GetTopLevel(_view) is not Window window
             || _commands.EnabledSceneEditor is not { Scene: { } scene } editor
-            || IsDialogOpen())
+            || IsDialogOpen()
+        )
         {
             return;
         }
 
         HashSet<Element> selection = [.. editor.GetRequiredService<IEditorSelection>().SelectedElements];
         var dialog = new ExportSubtitlesDialog(scene, selection.Count > 0);
-        bool IsActive() => !_disposables.IsDisposed && TopLevel.GetTopLevel(_view) == window
-            && _commands.EnabledSceneEditor == editor && editor.Scene == scene;
+        bool IsActive() =>
+            !_disposables.IsDisposed
+            && TopLevel.GetTopLevel(_view) == window
+            && _commands.EnabledSceneEditor == editor
+            && editor.Scene == scene;
 
         try
         {
@@ -42,7 +47,8 @@ internal sealed partial class WindowCommandHandlers
             string? skippedMessage = skipped > 0 ? string.Format(Strings.ExportSubtitles_SkippedClips, skipped) : null;
             if (document.Count == 0)
             {
-                string message = skippedMessage is null ? Strings.ExportSubtitles_NoText
+                string message = skippedMessage is null
+                    ? Strings.ExportSubtitles_NoText
                     : Strings.ExportSubtitles_NoText + Environment.NewLine + skippedMessage;
                 Notifications.ShowWarning(Strings.ExportSubtitles, message);
                 return;
@@ -50,13 +56,15 @@ internal sealed partial class WindowCommandHandlers
 
             byte[] bytes = _main.CaptionSerializer.Export(document, format.Id);
             string name = Path.GetFileNameWithoutExtension(scene.Uri?.LocalPath) ?? "subtitles";
-            using IStorageFile? file = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-            {
-                Title = Strings.ExportSubtitles,
-                SuggestedFileName = $"{name}.{format.Extension}",
-                DefaultExtension = format.Extension,
-                FileTypeChoices = [new FilePickerFileType(format.Name) { Patterns = [$"*.{format.Extension}"] }],
-            });
+            using IStorageFile? file = await window.StorageProvider.SaveFilePickerAsync(
+                new FilePickerSaveOptions
+                {
+                    Title = Strings.ExportSubtitles,
+                    SuggestedFileName = $"{name}.{format.Extension}",
+                    DefaultExtension = format.Extension,
+                    FileTypeChoices = [new FilePickerFileType(format.Name) { Patterns = [$"*.{format.Extension}"] }],
+                }
+            );
             if (file is null || !IsActive())
                 return;
 

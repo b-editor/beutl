@@ -37,9 +37,24 @@ internal sealed class DockMotionScene : IDisposable
     private const double Splitter = 5.5;
 
     private static readonly Color[] s_colors =
-        [Colors.Firebrick, Colors.SeaGreen, Colors.RoyalBlue, Colors.Goldenrod, Colors.MediumOrchid, Colors.DarkCyan, Colors.Coral, Colors.OliveDrab];
+    [
+        Colors.Firebrick,
+        Colors.SeaGreen,
+        Colors.RoyalBlue,
+        Colors.Goldenrod,
+        Colors.MediumOrchid,
+        Colors.DarkCyan,
+        Colors.Coral,
+        Colors.OliveDrab,
+    ];
 
-    private static readonly DockOperation[] s_sides = [DockOperation.Left, DockOperation.Right, DockOperation.Top, DockOperation.Bottom];
+    private static readonly DockOperation[] s_sides =
+    [
+        DockOperation.Left,
+        DockOperation.Right,
+        DockOperation.Top,
+        DockOperation.Bottom,
+    ];
 
     private readonly bool _reducedBefore = TestShell.Configuration.ViewConfig.ReduceMotion.Value;
     private readonly DockManager _manager = new(new DockService());
@@ -52,28 +67,44 @@ internal sealed class DockMotionScene : IDisposable
         Bottom = NewPane("Bottom", Alignment.Bottom, 0.4);
         Right = NewPane("Right", Alignment.Right, 0.25);
         IProportionalDock outermost = NewSplit(
-            Orientation.Horizontal, double.NaN, Left, NewSplit(Orientation.Vertical, 0.5, Center, Bottom), Right);
+            Orientation.Horizontal,
+            double.NaN,
+            Left,
+            NewSplit(Orientation.Vertical, 0.5, Center, Bottom),
+            Right
+        );
         Root = Factory.CreateRootDock();
         Root.VisibleDockables = Factory.CreateList<IDockable>(outermost);
         Root.DefaultDockable = Root.ActiveDockable = outermost;
         Factory.InitLayout(Root);
 
         Dock = new DockControl { Factory = Factory, Layout = Root };
-        Window = new Window { Width = 1000, Height = 600, RequestedThemeVariant = ThemeVariant.Dark, Content = Dock };
-        // The mark shows whether a picture of the tool has its size and its place.
-        Window.DataTemplates.Add(new FuncDataTemplate<ColoredTool>((tool, _) => new Border
+        Window = new Window
         {
-            Background = new SolidColorBrush(tool?.Color ?? default),
-            Child = new Border
-            {
-                Width = 40,
-                Height = 20,
-                Margin = new Thickness(20),
-                Background = Brushes.White,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Top,
-            },
-        }));
+            Width = 1000,
+            Height = 600,
+            RequestedThemeVariant = ThemeVariant.Dark,
+            Content = Dock,
+        };
+        // The mark shows whether a picture of the tool has its size and its place.
+        Window.DataTemplates.Add(
+            new FuncDataTemplate<ColoredTool>(
+                (tool, _) =>
+                    new Border
+                    {
+                        Background = new SolidColorBrush(tool?.Color ?? default),
+                        Child = new Border
+                        {
+                            Width = 40,
+                            Height = 20,
+                            Margin = new Thickness(20),
+                            Background = Brushes.White,
+                            HorizontalAlignment = HorizontalAlignment.Left,
+                            VerticalAlignment = VerticalAlignment.Top,
+                        },
+                    }
+            )
+        );
         TestShell.Configuration.ViewConfig.ReduceMotion.Value = reduceMotion;
         ControlConfiguration.SetConfiguration(Window, TestShell.Configuration);
         Window.Show();
@@ -106,8 +137,17 @@ internal sealed class DockMotionScene : IDisposable
     public ColoredTool[] Tools => [.. Docks.SelectMany(dock => dock.VisibleDockables!).OfType<ColoredTool>()];
 
     public ColoredTool[] HiddenTools =>
-        [.. new[] { Root.LeftPinnedDockables, Root.RightPinnedDockables, Root.TopPinnedDockables, Root.BottomPinnedDockables }
-            .SelectMany(tools => tools ?? []).OfType<ColoredTool>()];
+        [
+            .. new[]
+            {
+                Root.LeftPinnedDockables,
+                Root.RightPinnedDockables,
+                Root.TopPinnedDockables,
+                Root.BottomPinnedDockables,
+            }
+                .SelectMany(tools => tools ?? [])
+                .OfType<ColoredTool>(),
+        ];
 
     // The pictures of panes that have gone, in the coordinates of the dock.
     public PanePlace[] Closing => [.. Splits().First().Motion!.Closing.Where(place => place.Picture is not null)];
@@ -127,8 +167,8 @@ internal sealed class DockMotionScene : IDisposable
     }
 
     // As a drop on one of the target's zones does.
-    public bool Drop(ColoredTool tool, IDockable target, DockOperation operation)
-        => _manager.ValidateTool(tool, target, DragAction.Move, operation, bExecute: true);
+    public bool Drop(ColoredTool tool, IDockable target, DockOperation operation) =>
+        _manager.ValidateTool(tool, target, DragAction.Move, operation, bExecute: true);
 
     // Does one thing to the layout that a user can do, and says what.
     public string Change(Random random)
@@ -175,7 +215,8 @@ internal sealed class DockMotionScene : IDisposable
         string Move(ColoredTool moved, IDockable target, DockOperation operation)
         {
             bool done = Drop(moved, target, operation);
-            if (moved.Owner is { Id: null or "" } added) added.Id = $"With{moved.Id}";
+            if (moved.Owner is { Id: null or "" } added)
+                added.Id = $"With{moved.Id}";
             return $"dropped {moved.Id} of {from} on {target.Id} {operation} {done}";
         }
     }
@@ -183,26 +224,35 @@ internal sealed class DockMotionScene : IDisposable
     public IEnumerable<DockPanesControl> Splits() => Dock.GetVisualDescendants().OfType<DockPanesControl>();
 
     // The panes in sight and the splitters between them.
-    public DockPane[] Panes()
-        => [.. Splits().Where(split => split.IsEffectivelyVisible).SelectMany(split => split.Panes)
-            .Where(pane => pane.IsSplitter ? pane.Bounds is { Width: > 0, Height: > 0 } : pane is { TakesRoom: true, Model: IToolDock })];
+    public DockPane[] Panes() =>
+        [
+            .. Splits()
+                .Where(split => split.IsEffectivelyVisible)
+                .SelectMany(split => split.Panes)
+                .Where(pane =>
+                    pane.IsSplitter
+                        ? pane.Bounds is { Width: > 0, Height: > 0 }
+                        : pane is { TakesRoom: true, Model: IToolDock }
+                ),
+        ];
 
-    public DockPane PaneOf(IDockable dock) => Splits().SelectMany(split => split.Panes).Single(pane => ReferenceEquals(pane.Model, dock));
+    public DockPane PaneOf(IDockable dock) =>
+        Splits().SelectMany(split => split.Panes).Single(pane => ReferenceEquals(pane.Model, dock));
 
     public Rect PlaceOf(Visual visual) => new(visual.TranslatePoint(default, Dock)!.Value, visual.Bounds.Size);
 
     public Rect PlaceOf(IDockable dock) => PlaceOf(PaneOf(dock));
 
     // Where the panes are, by the names of their docks.
-    public Dictionary<string, Rect> Places()
-        => Panes().Where(pane => !pane.IsSplitter).ToDictionary(pane => pane.Model!.Id, pane => PlaceOf(pane));
+    public Dictionary<string, Rect> Places() =>
+        Panes().Where(pane => !pane.IsSplitter).ToDictionary(pane => pane.Model!.Id, pane => PlaceOf(pane));
 
-    public ToolTabStripItem TabOf(IDockable tool)
-        => Dock.GetVisualDescendants().OfType<ToolTabStripItem>().Single(tab => ReferenceEquals(tab.DataContext, tool));
+    public ToolTabStripItem TabOf(IDockable tool) =>
+        Dock.GetVisualDescendants().OfType<ToolTabStripItem>().Single(tab => ReferenceEquals(tab.DataContext, tool));
 
     // Where the compositor draws a visual that it moves.
-    public double DrawnX(Visual visual)
-        => visual.TranslatePoint(default, Dock)!.Value.X + ElementComposition.GetElementVisual(visual)!.Translation.X;
+    public double DrawnX(Visual visual) =>
+        visual.TranslatePoint(default, Dock)!.Value.X + ElementComposition.GetElementVisual(visual)!.Translation.X;
 
     public (int R, int G, int B) PixelAt(Point point)
     {
@@ -227,7 +277,10 @@ internal sealed class DockMotionScene : IDisposable
         LayOut(window);
         double scaling = window.RenderScaling;
         PixelRect rect = PixelRect.FromRect(area, scaling);
-        using var picture = new RenderTargetBitmap(PixelSize.FromSize(window.ClientSize, scaling), new Vector(96 * scaling, 96 * scaling));
+        using var picture = new RenderTargetBitmap(
+            PixelSize.FromSize(window.ClientSize, scaling),
+            new Vector(96 * scaling, 96 * scaling)
+        );
         picture.Render(window);
         byte[] pixels = new byte[rect.Width * rect.Height * 4];
         GCHandle handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
@@ -248,7 +301,12 @@ internal sealed class DockMotionScene : IDisposable
     {
         (byte[] pixels, int rowBytes, _) = HeadlessTestHelpers.CaptureFramePixels(window);
         PixelRect rect = PixelRect.FromRect(area, window.RenderScaling);
-        return [.. Enumerable.Range(rect.Y, rect.Height).SelectMany(y => pixels.AsSpan((y * rowBytes) + (rect.X * 4), rect.Width * 4).ToArray())];
+        return
+        [
+            .. Enumerable
+                .Range(rect.Y, rect.Height)
+                .SelectMany(y => pixels.AsSpan((y * rowBytes) + (rect.X * 4), rect.Width * 4).ToArray()),
+        ];
     }
 
     // What is wrong with how the panes fill the dock, if anything is: two lie on each other, or there is a gap between them
@@ -256,7 +314,8 @@ internal sealed class DockMotionScene : IDisposable
     public string? FindFault()
     {
         DockPane[] panes = Panes();
-        if (panes.All(pane => pane.IsSplitter)) return null;
+        if (panes.All(pane => pane.IsSplitter))
+            return null;
 
         Rect dock = PlaceOf(Splits().Single(split => split.Pane is null));
         Rect[] places = [.. panes.Select(pane => PlaceOf(pane))];
@@ -269,23 +328,32 @@ internal sealed class DockMotionScene : IDisposable
             }
         }
 
-        Rect gap = FindGap(dock, [.. places, .. Closing.Select(place => place.Edges.Rect.Translate((Vector)dock.Position))]);
+        Rect gap = FindGap(
+            dock,
+            [.. places, .. Closing.Select(place => place.Edges.Rect.Translate((Vector)dock.Position))]
+        );
         return gap is { Width: > Splitter, Height: > Splitter } ? $"there is a gap at {gap}" : null;
     }
 
     // What is still on its way among the tabs, in the panes and at the edges, or is not beside the one before it.
     public string? FindUnsettledTab()
     {
-        foreach (ToolTabsPanel panel in Dock.GetVisualDescendants().OfType<ToolTabsPanel>().Where(panel => panel.IsEffectivelyVisible))
+        foreach (
+            ToolTabsPanel panel in Dock.GetVisualDescendants()
+                .OfType<ToolTabsPanel>()
+                .Where(panel => panel.IsEffectivelyVisible)
+        )
         {
             bool isUpright = panel.Orientation == Avalonia.Layout.Orientation.Vertical;
             double at = 0;
             foreach (Control tab in panel.Children.Where(tab => tab.IsVisible))
             {
                 Rect place = tab.Bounds;
-                if (Math.Abs((isUpright ? place.Top : place.Left) - at) > 0.01
+                if (
+                    Math.Abs((isUpright ? place.Top : place.Left) - at) > 0.01
                     || tab.Clip is not null
-                    || ElementComposition.GetElementVisual(tab)!.Translation != default)
+                    || ElementComposition.GetElementVisual(tab)!.Translation != default
+                )
                 {
                     return $"{((IDockable)tab.DataContext!).Id} at {place}";
                 }
@@ -323,8 +391,10 @@ internal sealed class DockMotionScene : IDisposable
                     for (int bottom = top + 1; bottom < ys.Length; bottom++)
                     {
                         var rect = new Rect(new Point(xs[left], ys[top]), new Point(xs[right], ys[bottom]));
-                        if (Math.Min(rect.Width, rect.Height) > Math.Min(widest.Width, widest.Height)
-                            && !covered.Any(other => other.Intersect(rect) is { Width: > 0.01, Height: > 0.01 }))
+                        if (
+                            Math.Min(rect.Width, rect.Height) > Math.Min(widest.Width, widest.Height)
+                            && !covered.Any(other => other.Intersect(rect) is { Width: > 0.01, Height: > 0.01 })
+                        )
                         {
                             widest = rect;
                         }
@@ -335,16 +405,28 @@ internal sealed class DockMotionScene : IDisposable
 
         return widest;
 
-        double[] Edges(Func<Rect, double> start, Func<Rect, double> end)
-            => [.. covered.SelectMany(rect => new[] { start(rect), end(rect) })
-                .Append(start(area)).Append(end(area))
-                .Where(at => at >= start(area) && at <= end(area)).Distinct().Order()];
+        double[] Edges(Func<Rect, double> start, Func<Rect, double> end) =>
+            [
+                .. covered
+                    .SelectMany(rect => new[] { start(rect), end(rect) })
+                    .Append(start(area))
+                    .Append(end(area))
+                    .Where(at => at >= start(area) && at <= end(area))
+                    .Distinct()
+                    .Order(),
+            ];
     }
 
-    private static IEnumerable<IDockable> Traverse(IDockable node)
-        => node is IDock { VisibleDockables: { } children } ? children.SelectMany(Traverse).Prepend(node) : [node];
+    private static IEnumerable<IDockable> Traverse(IDockable node) =>
+        node is IDock { VisibleDockables: { } children } ? children.SelectMany(Traverse).Prepend(node) : [node];
 
-    private ColoredTool NewTool() => new() { Id = $"Tool{_tools}", Title = $"Tool {_tools}", Color = s_colors[_tools++ % s_colors.Length] };
+    private ColoredTool NewTool() =>
+        new()
+        {
+            Id = $"Tool{_tools}",
+            Title = $"Tool {_tools}",
+            Color = s_colors[_tools++ % s_colors.Length],
+        };
 
     private IToolDock NewPane(string id, Alignment alignment, double proportion)
     {
@@ -366,7 +448,8 @@ internal sealed class DockMotionScene : IDisposable
         split.VisibleDockables = Factory.CreateList<IDockable>();
         foreach (IDockable pane in panes)
         {
-            if (split.VisibleDockables.Count > 0) split.VisibleDockables.Add(Factory.CreateProportionalDockSplitter());
+            if (split.VisibleDockables.Count > 0)
+                split.VisibleDockables.Add(Factory.CreateProportionalDockSplitter());
             split.VisibleDockables.Add(pane);
         }
 
@@ -378,7 +461,8 @@ internal sealed class DockMotionScene : IDisposable
     {
         public override void CollapseDock(IDock dock)
         {
-            if (dock.Id is not ("Left" or "Center" or "Bottom" or "Right")) base.CollapseDock(dock);
+            if (dock.Id is not ("Left" or "Center" or "Bottom" or "Right"))
+                base.CollapseDock(dock);
         }
     }
 

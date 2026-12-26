@@ -61,7 +61,8 @@ public sealed partial class SettingsSyncSectionTests
         FAMenuFlyoutItem[] items = await OpenMoreMenuAsync(host);
         Assert.That(
             items.Select(item => item.Text),
-            Is.EqualTo(new[] { SettingsStrings.SettingsSync_ExportToFile, SettingsStrings.SettingsSync_ImportFromFile }));
+            Is.EqualTo(new[] { SettingsStrings.SettingsSync_ExportToFile, SettingsStrings.SettingsSync_ImportFromFile })
+        );
         await CaptureAsync(host, "file-menu-off");
 
         Click(host, items[1]);
@@ -74,13 +75,16 @@ public sealed partial class SettingsSyncSectionTests
             Button confirm = host.Named("ConfirmImportButton");
             Assert.That(
                 confirm.TranslatePoint(new Point(0, confirm.Bounds.Height), host.Window)!.Value.Y,
-                Is.LessThanOrEqualTo(host.Window.ClientSize.Height));
+                Is.LessThanOrEqualTo(host.Window.ClientSize.Height)
+            );
             Assert.That(host.Item.IsExpanded, Is.True);
             Assert.That(host.Section.FindControl<ItemsControl>("CategoryList")!.IsEffectivelyVisible, Is.False);
             Assert.That(
                 host.Sync.ImportConfirmation.Value,
-                Does.Contain(FileName).And.Contain(SettingsStrings.SettingsSync_Import_OtherEnvironment)
-                    .And.Not.Contain(SettingsStrings.SettingsSync_Import_SyncOn));
+                Does.Contain(FileName)
+                    .And.Contain(SettingsStrings.SettingsSync_Import_OtherEnvironment)
+                    .And.Not.Contain(SettingsStrings.SettingsSync_Import_SyncOn)
+            );
             Assert.That(FileLine(host).IsEffectivelyVisible, Is.False);
             // Nothing changed yet.
             Assert.That(environment.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
@@ -94,7 +98,10 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(environment.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
-            Assert.That(FileLine(host).Text, Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_Done, FileName)));
+            Assert.That(
+                FileLine(host).Text,
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_Done, FileName))
+            );
             Assert.That(FileLine(host).IsEffectivelyVisible, Is.True);
             AssertFileLineColor(host, "TextFillColorSecondaryBrush");
             Assert.That(host.Sync.IsConfirmingImport.Value, Is.False);
@@ -121,11 +128,18 @@ public sealed partial class SettingsSyncSectionTests
         UsePickers(host, open: (FileName, file));
 
         FAMenuFlyoutItem[] items = await OpenMoreMenuAsync(host);
-        Assert.That(items.Select(item => item.Text), Is.EqualTo(new[]
-        {
-            SettingsStrings.SettingsSync_TurnOff, SettingsStrings.SettingsSync_DeleteCloudData,
-            SettingsStrings.SettingsSync_ExportToFile, SettingsStrings.SettingsSync_ImportFromFile,
-        }));
+        Assert.That(
+            items.Select(item => item.Text),
+            Is.EqualTo(
+                new[]
+                {
+                    SettingsStrings.SettingsSync_TurnOff,
+                    SettingsStrings.SettingsSync_DeleteCloudData,
+                    SettingsStrings.SettingsSync_ExportToFile,
+                    SettingsStrings.SettingsSync_ImportFromFile,
+                }
+            )
+        );
         await CaptureAsync(host, "file-menu-on");
 
         Click(host, items[3]);
@@ -160,7 +174,10 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(environment.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
-            Assert.That(FileLine(host).Text, Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_Done, FileName)));
+            Assert.That(
+                FileLine(host).Text,
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_Done, FileName))
+            );
             Assert.That(host.Named("ConfirmImportButton").IsEffectivelyVisible, Is.False);
             // The details stay open: sync is on.
             Assert.That(host.Item.IsExpanded, Is.True);
@@ -202,7 +219,10 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(host.Item.IsExpanded, Is.True);
             Assert.That(host.Named("ConfirmImportButton").IsEffectivelyVisible, Is.True);
             // The other environments no longer get what the import changes, and the confirmation no longer says so.
-            Assert.That(host.Sync.ImportConfirmation.Value, Does.Not.Contain(SettingsStrings.SettingsSync_Import_SyncOn));
+            Assert.That(
+                host.Sync.ImportConfirmation.Value,
+                Does.Not.Contain(SettingsStrings.SettingsSync_Import_SyncOn)
+            );
             Assert.That(host.Section.FindControl<ItemsControl>("CategoryList")!.IsEffectivelyVisible, Is.False);
         }
 
@@ -231,7 +251,9 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                FileLine(host).Text, Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_NotSettingsFile, "notes.json")));
+                FileLine(host).Text,
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_NotSettingsFile, "notes.json"))
+            );
             Assert.That(FileLine(host).IsEffectivelyVisible, Is.True);
             AssertFileLineColor(host, "SystemFillColorCautionBrush");
             Assert.That(host.Sync.IsConfirmingImport.Value, Is.False);
@@ -261,11 +283,20 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(written["type"]!.GetValue<string>(), Is.EqualTo("beutl-settings"));
             Assert.That(written["environment"]!["id"]!.GetValue<string>(), Is.EqualTo(environment.Id));
             Assert.That(written["documents"]![Settings]!["values"]![SeekKey]!.GetValue<bool>(), Is.False);
-            Assert.That(pickers.SaveOptions!.SuggestedFileName, Does.Match(@"^beutl-settings-\d{4}-\d{2}-\d{2}\.json$"));
+            Assert.That(
+                pickers.SaveOptions!.SuggestedFileName,
+                Does.Match(@"^beutl-settings-\d{4}-\d{2}-\d{2}\.json$")
+            );
             Assert.That(pickers.SaveOptions.DefaultExtension, Is.EqualTo("json"));
             Assert.That(pickers.SaveOptions.FileTypeChoices!.Single().Patterns, Is.EqualTo(new[] { "*.json" }));
-            Assert.That(pickers.SaveOptions.FileTypeChoices!.Single().Name, Is.EqualTo(SettingsStrings.SettingsSync_FileType));
-            Assert.That(FileLine(host).Text, Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Export_Done, FileName)));
+            Assert.That(
+                pickers.SaveOptions.FileTypeChoices!.Single().Name,
+                Is.EqualTo(SettingsStrings.SettingsSync_FileType)
+            );
+            Assert.That(
+                FileLine(host).Text,
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Export_Done, FileName))
+            );
             AssertFileLineColor(host, "TextFillColorSecondaryBrush");
             Assert.That(host.Item.IsExpanded, Is.False);
         }
@@ -349,8 +380,8 @@ public sealed partial class SettingsSyncSectionTests
 
         Assert.That(environment.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
 
-        static Func<Task<Stream>> Text(string text)
-            => () => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(text)));
+        static Func<Task<Stream>> Text(string text) =>
+            () => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(text)));
     }
 
     [AvaloniaTest]
@@ -367,12 +398,17 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(section.IsConfirmingImport.Value, Is.True);
             Assert.That(section.HasDetails.Value, Is.True);
-            Assert.That(section.ImportConfirmation.Value.Split(Environment.NewLine), Is.EqualTo(new[]
-            {
-                string.Format(SettingsStrings.SettingsSync_Import_Confirm, FileName),
-                SettingsStrings.SettingsSync_Import_OtherEnvironment,
-                otherOs,
-            }));
+            Assert.That(
+                section.ImportConfirmation.Value.Split(Environment.NewLine),
+                Is.EqualTo(
+                    new[]
+                    {
+                        string.Format(SettingsStrings.SettingsSync_Import_Confirm, FileName),
+                        SettingsStrings.SettingsSync_Import_OtherEnvironment,
+                        otherOs,
+                    }
+                )
+            );
         }
 
         // Another file replaces the one that waits: its confirmation is the one shown.
@@ -381,11 +417,16 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(section.IsConfirmingImport.Value, Is.True);
-            Assert.That(section.ImportConfirmation.Value.Split(Environment.NewLine), Is.EqualTo(new[]
-            {
-                string.Format(SettingsStrings.SettingsSync_Import_Confirm, "own.json"),
-                SettingsStrings.SettingsSync_Import_SameEnvironment,
-            }));
+            Assert.That(
+                section.ImportConfirmation.Value.Split(Environment.NewLine),
+                Is.EqualTo(
+                    new[]
+                    {
+                        string.Format(SettingsStrings.SettingsSync_Import_Confirm, "own.json"),
+                        SettingsStrings.SettingsSync_Import_SameEnvironment,
+                    }
+                )
+            );
         }
 
         section.CancelImport();
@@ -416,11 +457,16 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(environment.Configuration.ViewConfig.UICulture.Value, Is.EqualTo(other));
-            Assert.That(section.FileMessage.Value?.Split(Environment.NewLine), Is.EqualTo(new[]
-            {
-                string.Format(SettingsStrings.SettingsSync_Import_Done, FileName),
-                SettingsStrings.SettingsSync_Import_LanguageChanged,
-            }));
+            Assert.That(
+                section.FileMessage.Value?.Split(Environment.NewLine),
+                Is.EqualTo(
+                    new[]
+                    {
+                        string.Format(SettingsStrings.SettingsSync_Import_Done, FileName),
+                        SettingsStrings.SettingsSync_Import_LanguageChanged,
+                    }
+                )
+            );
             Assert.That(section.IsFileMessageCaution.Value, Is.False);
         }
 
@@ -433,7 +479,9 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(environment.Configuration.ViewConfig.UICulture.Value, Is.EqualTo(running));
             Assert.That(
-                section.FileMessage.Value, Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_Done, FileName)));
+                section.FileMessage.Value,
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_Done, FileName))
+            );
         }
     }
 
@@ -446,7 +494,9 @@ public sealed partial class SettingsSyncSectionTests
         DockLayoutPresetService presets = DockLayoutPresetTests.NewService();
         presets.Save("Editing", new JsonObject { ["DockLayout"] = new JsonObject { ["$type"] = "root" } });
         SettingsSyncTestEnvironment source = Launch(
-            "PC-0", additionalDocuments: [new SettingsSyncDockLayoutsDocument(presets)]);
+            "PC-0",
+            additionalDocuments: [new SettingsSyncDockLayoutsDocument(presets)]
+        );
         source.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
         byte[] file = (await source.Service.ExportAsync()).Content;
         // The presets' file could not be read here, so the document can be neither written out nor taken.
@@ -457,7 +507,9 @@ public sealed partial class SettingsSyncSectionTests
             broken = new DockLayoutPresetService(unreadable);
         Assert.That(broken.IsRestored, Is.False);
         SettingsSyncTestEnvironment environment = Launch(
-            "PC-1", additionalDocuments: [new SettingsSyncDockLayoutsDocument(broken)]);
+            "PC-1",
+            additionalDocuments: [new SettingsSyncDockLayoutsDocument(broken)]
+        );
         SettingsSyncSectionViewModel section = Section(environment);
         string dockLayouts = SettingsSyncSectionViewModel.CategoryName(SettingsSyncDockLayoutsDocument.DocumentName);
         var written = new MemoryStream();
@@ -467,11 +519,13 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(
                 section.FileMessage.Value,
-                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Export_Partial, FileName, dockLayouts)));
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Export_Partial, FileName, dockLayouts))
+            );
             Assert.That(section.IsFileMessageCaution.Value, Is.True);
             Assert.That(
                 JsonNode.Parse(written.ToArray())!["documents"]!.AsObject().Select(pair => pair.Key),
-                Is.EqualTo(new[] { Settings, Keymap }));
+                Is.EqualTo(new[] { Settings, Keymap })
+            );
         }
 
         await section.RequestImportAsync(() => Task.FromResult<Stream>(new MemoryStream(file)), FileName);
@@ -480,7 +534,8 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(
                 section.FileMessage.Value,
-                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_Partial, FileName, dockLayouts)));
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_Partial, FileName, dockLayouts))
+            );
             Assert.That(section.IsFileMessageCaution.Value, Is.True);
             Assert.That(environment.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
         }
@@ -490,7 +545,9 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                section.FileMessage.Value, Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Export_Failed, FileName)));
+                section.FileMessage.Value,
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Export_Failed, FileName))
+            );
             Assert.That(section.IsFileMessageCaution.Value, Is.True);
             Assert.That(section.IsBusy.Value, Is.False);
         }
@@ -517,21 +574,37 @@ public sealed partial class SettingsSyncSectionTests
 
     private static void AssertFileLineColor(PageHost host, string resource)
     {
-        Assert.That(host.Window.TryFindResource(resource, host.Window.ActualThemeVariant, out object? brush), Is.True, resource);
-        Assert.That((FileLine(host).Foreground as ISolidColorBrush)?.Color, Is.EqualTo(((ISolidColorBrush)brush!).Color), resource);
+        Assert.That(
+            host.Window.TryFindResource(resource, host.Window.ActualThemeVariant, out object? brush),
+            Is.True,
+            resource
+        );
+        Assert.That(
+            (FileLine(host).Foreground as ISolidColorBrush)?.Color,
+            Is.EqualTo(((ISolidColorBrush)brush!).Color),
+            resource
+        );
         Assert.That(FileLine(host).FontSize, Is.EqualTo(12));
     }
 
     // Gives the page's window file pickers that answer at once: the file to open, or none as when the picker is
     // dismissed, and the name of the file to save to, or none.
-    private static FilePickers UsePickers(PageHost host, (string Name, byte[] Content)? open = null, string? save = null)
+    private static FilePickers UsePickers(
+        PageHost host,
+        (string Name, byte[] Content)? open = null,
+        string? save = null
+    )
     {
         var pickers = new FilePickers();
         var provider = new Mock<IStorageProvider>();
-        provider.Setup(value => value.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>()))
+        provider
+            .Setup(value => value.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>()))
             .Callback<FilePickerOpenOptions>(options => pickers.OpenOptions = options)
-            .ReturnsAsync(() => open is { } file ? [StorageFile(file.Name, file.Content, pickers)] : Array.Empty<IStorageFile>());
-        provider.Setup(value => value.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()))
+            .ReturnsAsync(() =>
+                open is { } file ? [StorageFile(file.Name, file.Content, pickers)] : Array.Empty<IStorageFile>()
+            );
+        provider
+            .Setup(value => value.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()))
             .Callback<FilePickerSaveOptions>(options => pickers.SaveOptions = options)
             .ReturnsAsync(() => save is null ? null : StorageFile(save, [], pickers));
         TestStorageProviderFactory.SetProvider(host.Window, provider.Object);
@@ -580,9 +653,7 @@ public sealed partial class SettingsSyncSectionTests
             return count;
         }
 
-        public override void Flush()
-        {
-        }
+        public override void Flush() { }
 
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
 

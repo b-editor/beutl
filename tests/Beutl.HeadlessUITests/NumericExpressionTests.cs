@@ -1,13 +1,10 @@
 ﻿using System.Globalization;
-
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-
 using Beutl.Controls.PropertyEditors;
 using Beutl.Testing.Headless;
-
 using RelativeUnit = Beutl.Graphics.RelativeUnit;
 
 namespace Beutl.HeadlessUITests;
@@ -123,7 +120,10 @@ public sealed class NumericExpressionTests
             Assert.That(NumberEditorHelper.TryParse("100 + 28", out sbyte _), Is.False);
 
             Assert.That(NumberEditorHelper.TryParse("2147483647 + 1", out int _), Is.False);
-            Assert.That(NumberEditorHelper.TryParse("1000000000000000000 + 1 / 3 * 1.499999", out long largeInt), Is.True);
+            Assert.That(
+                NumberEditorHelper.TryParse("1000000000000000000 + 1 / 3 * 1.499999", out long largeInt),
+                Is.True
+            );
             Assert.That(largeInt, Is.EqualTo(1_000_000_000_000_000_000L));
             Assert.That(NumberEditorHelper.TryParse("10 - 20", out uint _), Is.False);
             Assert.That(NumberEditorHelper.TryParse("10 - 20", out ulong _), Is.False);
@@ -225,7 +225,10 @@ public sealed class NumericExpressionTests
     [TestCase("100 % 3", 1f, RelativeUnit.Absolute)]
     [SetCulture("en-US")]
     public void RelativeUnitParser_evaluates_expressions_with_and_without_percent_units(
-        string text, float expectedValue, RelativeUnit expectedUnit)
+        string text,
+        float expectedValue,
+        RelativeUnit expectedUnit
+    )
     {
         Assert.That(RelativeUnitParser.TryParse(text, out float value, out RelativeUnit unit), Is.True);
         Assert.Multiple(() =>

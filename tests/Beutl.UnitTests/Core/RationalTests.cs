@@ -5,15 +5,18 @@ namespace Beutl.UnitTests.Core;
 public class RationalTests
 {
     [Test]
-    [TestCase(1, 2, 1, 3,
-        3, 6, 2, 6)]
-    [TestCase(1, 7, 1, 12,
-        12, 84, 7, 84)]
+    [TestCase(1, 2, 1, 3, 3, 6, 2, 6)]
+    [TestCase(1, 7, 1, 12, 12, 84, 7, 84)]
     public void Reduce(
-        long leftNum, long leftDen,
-        long rightNum, long rightDen,
-        long expLeftNum, long expLeftDen,
-        long exptRightNum, long expRightDen)
+        long leftNum,
+        long leftDen,
+        long rightNum,
+        long rightDen,
+        long expLeftNum,
+        long expLeftDen,
+        long exptRightNum,
+        long expRightDen
+    )
     {
         var left = new Rational(leftNum, leftDen);
         var right = new Rational(rightNum, rightDen);
@@ -76,7 +79,10 @@ public class RationalTests
             Assert.That(value.ToString(CultureInfo.InvariantCulture), Is.EqualTo(expected));
             Assert.That(value.TryFormat(buffer, out int written, default, CultureInfo.InvariantCulture), Is.True);
             Assert.That(new string(buffer, 0, written), Is.EqualTo(expected));
-            Assert.That(Rational.Parse(expected, CultureInfo.InvariantCulture).ToDouble(), Is.EqualTo(value.ToDouble()));
+            Assert.That(
+                Rational.Parse(expected, CultureInfo.InvariantCulture).ToDouble(),
+                Is.EqualTo(value.ToDouble())
+            );
         });
     }
 

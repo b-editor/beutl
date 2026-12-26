@@ -28,13 +28,33 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, NonParallelizable]
 public class TimelineMarkerAndBeatSnappingTests
 {
-    public enum ClipGesture { Move, TrimEnd }
+    public enum ClipGesture
+    {
+        Move,
+        TrimEnd,
+    }
 
-    public enum ClipTarget { Marker, Beat, HiddenBeat }
+    public enum ClipTarget
+    {
+        Marker,
+        Beat,
+        HiddenBeat,
+    }
 
     public enum KeyTarget
     {
-        Marker, Playhead, Beat, OtherRowKey, ElementEnd, TimeAnchor, OffFrameAnchor, Shift, OwnRowKey, Alt, ShiftAlt, SnapOff
+        Marker,
+        Playhead,
+        Beat,
+        OtherRowKey,
+        ElementEnd,
+        TimeAnchor,
+        OffFrameAnchor,
+        Shift,
+        OwnRowKey,
+        Alt,
+        ShiftAlt,
+        SnapOff,
     }
 
     [AvaloniaTest]
@@ -44,7 +64,10 @@ public class TimelineMarkerAndBeatSnappingTests
     [TestCase(ClipGesture.TrimEnd, ClipTarget.Marker)]
     [TestCase(ClipGesture.TrimEnd, ClipTarget.Beat)]
     [TestCase(ClipGesture.TrimEnd, ClipTarget.HiddenBeat)]
-    public async Task A_clip_edge_stops_on_a_marker_and_on_a_beat_while_the_grid_shows(ClipGesture gesture, ClipTarget target)
+    public async Task A_clip_edge_stops_on_a_marker_and_on_a_beat_while_the_grid_shows(
+        ClipGesture gesture,
+        ClipTarget target
+    )
     {
         EditorConfig config = TestShell.Configuration.EditorConfig;
         bool originalSnap = config.IsTimelineSnapEnabled.Value;
@@ -56,8 +79,16 @@ public class TimelineMarkerAndBeatSnappingTests
         try
         {
             (EditViewModel editor, TimelineTabViewModel timeline) = await TimelineTestHost.OpenTimelineAsync(
-                $"snap-{gesture}-{target}", [new(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), 0,
-                    new ElementSource.EngineObject(() => new RectShape()))]);
+                $"snap-{gesture}-{target}",
+                [
+                    new(
+                        MediaTime.FromSeconds(1),
+                        MediaTime.FromSeconds(1),
+                        0,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    ),
+                ]
+            );
             ElementViewModel clip = timeline.GetViewModelFor(editor.Scene.Children.Single())!;
             // 4 s is a marker, or a beat of a 120 BPM grid; the edge is dragged to 4.03 s, 4.5 px past it.
             MediaTime stop = MediaTime.FromSeconds(4);
@@ -67,22 +98,35 @@ public class TimelineMarkerAndBeatSnappingTests
             else
                 timeline.Options.Value = timeline.Options.Value with
                 {
-                    BpmGrid = new BpmGridOptions(120, 1, MediaTime.Zero, target == ClipTarget.Beat)
+                    BpmGrid = new BpmGridOptions(120, 1, MediaTime.Zero, target == ClipTarget.Beat),
                 };
 
             view = new TimelineTabView { DataContext = timeline };
-            window = new Window { Content = view, Width = 1400, Height = 420 };
+            window = new Window
+            {
+                Content = view,
+                Width = 1400,
+                Height = 420,
+            };
             window.Show();
             HeadlessTestHelpers.Render(5);
-            ElementView element = view.GetVisualDescendants().OfType<ElementView>()
+            ElementView element = view.GetVisualDescendants()
+                .OfType<ElementView>()
                 .Single(v => ReferenceEquals(v.DataContext, clip));
             Border border = element.FindControl<Border>("border")!;
             // A move grabs the body and carries the start; a trim takes the end to the pointer.
-            Point press = border.TranslatePoint(
-                new Point(gesture == ClipGesture.Move ? 40 : border.Bounds.Width - 2, border.Bounds.Height / 2), window)!.Value;
-            Point release = gesture == ClipGesture.Move
-                ? press + new Vector((reached - clip.Model.Start.Value).TimeToPixel(1), 0)
-                : element.TranslatePoint(new Point(reached.TimeToPixel(1), border.Bounds.Height / 2), window)!.Value;
+            Point press = border
+                .TranslatePoint(
+                    new Point(gesture == ClipGesture.Move ? 40 : border.Bounds.Width - 2, border.Bounds.Height / 2),
+                    window
+                )!
+                .Value;
+            Point release =
+                gesture == ClipGesture.Move
+                    ? press + new Vector((reached - clip.Model.Start.Value).TimeToPixel(1), 0)
+                    : element
+                        .TranslatePoint(new Point(reached.TimeToPixel(1), border.Bounds.Height / 2), window)!
+                        .Value;
             TimelineTestHost.WaitForHitTest(window, border, press);
 
             window.MouseMove(press);
@@ -90,8 +134,10 @@ public class TimelineMarkerAndBeatSnappingTests
             window.MouseMove(release, RawInputModifiers.LeftMouseButton);
             HeadlessTestHelpers.Render(3);
             bool snaps = target != ClipTarget.HiddenBeat;
-            Assert.That(timeline.SnapBarPosition.Value,
-                snaps ? Is.EqualTo(stop.TimeToPixel(1)).Within(0.001) : Is.Null);
+            Assert.That(
+                timeline.SnapBarPosition.Value,
+                snaps ? Is.EqualTo(stop.TimeToPixel(1)).Within(0.001) : Is.Null
+            );
             HeadlessCapture.SaveIfRequested(window, nameof(TimelineMarkerAndBeatSnappingTests), $"{gesture}-{target}");
 
             window.MouseUp(release, MouseButton.Left);
@@ -149,14 +195,19 @@ public class TimelineMarkerAndBeatSnappingTests
             case KeyTarget.Beat:
                 timeline.Options.Value = timeline.Options.Value with
                 {
-                    BpmGrid = new BpmGridOptions(120, 1, MediaTime.Zero, true)
+                    BpmGrid = new BpmGridOptions(120, 1, MediaTime.Zero, true),
                 };
                 break;
             case KeyTarget.OtherRowKey:
                 var height = new KeyFrameAnimation<float>();
-                height.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 50 } });
+                height.KeyFrames.Add(
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 50 } }
+                );
                 shape.Height.SetKeyFrameAnimation(height);
-                var heightProperty = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Height, shape);
+                var heightProperty = new AnimatablePropertyAdapter<float>(
+                    (AnimatableProperty<float>)shape.Height,
+                    shape
+                );
                 timeline.AttachInline(heightProperty, element);
                 otherRow = timeline.Inlines.Single(item => ReferenceEquals(item.Property, heightProperty));
                 break;
@@ -171,7 +222,9 @@ public class TimelineMarkerAndBeatSnappingTests
                 // and a key can only be on a frame of its own clock, the one nearest the marker.
                 shape.IsTimeAnchor.Value = true;
                 shape.TimeRange.Value = new TimeRange(
-                    MediaTime.FromSeconds(target == KeyTarget.TimeAnchor ? 0.8 : 0.81), MediaTime.FromSeconds(10));
+                    MediaTime.FromSeconds(target == KeyTarget.TimeAnchor ? 0.8 : 0.81),
+                    MediaTime.FromSeconds(10)
+                );
                 editor.Scene.Markers.Add(new SceneMarker(stop));
                 break;
             default:
@@ -181,7 +234,9 @@ public class TimelineMarkerAndBeatSnappingTests
 
         var property = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape);
         timeline.AttachInline(property, element);
-        InlineAnimationLayerViewModel inline = timeline.Inlines.Single(item => ReferenceEquals(item.Property, property));
+        InlineAnimationLayerViewModel inline = timeline.Inlines.Single(item =>
+            ReferenceEquals(item.Property, property)
+        );
         var view = new TimelineTabView { DataContext = timeline };
         graph.Window.Content = view;
         graph.Window.Width = 960;
@@ -189,26 +244,39 @@ public class TimelineMarkerAndBeatSnappingTests
         try
         {
             HeadlessTestHelpers.Render(3);
-            InlineAnimationLayer layer = view.GetVisualDescendants().OfType<InlineAnimationLayer>()
+            InlineAnimationLayer layer = view.GetVisualDescendants()
+                .OfType<InlineAnimationLayer>()
                 .Single(item => ReferenceEquals(item.DataContext, inline));
-            AvaloniaPath key = layer.GetVisualDescendants().OfType<AvaloniaPath>()
-                .Single(item => item.DataContext is InlineKeyFrameViewModel { Model: var model } && model == graph.First);
-            Point press = key.TranslatePoint(new Point(key.Bounds.Width / 2, key.Bounds.Height / 2), graph.Window)!.Value;
+            AvaloniaPath key = layer
+                .GetVisualDescendants()
+                .OfType<AvaloniaPath>()
+                .Single(item =>
+                    item.DataContext is InlineKeyFrameViewModel { Model: var model } && model == graph.First
+                );
+            Point press = key.TranslatePoint(
+                new Point(key.Bounds.Width / 2, key.Bounds.Height / 2),
+                graph.Window
+            )!.Value;
             Assert.That(graph.HitTest(press), Is.SameAs(key));
             MediaTime origin = graph.Animation.ToScene(MediaTime.Zero);
             MediaTime reached = MediaTime.FromSeconds(1.98);
-            Point release = press + new Vector((reached - graph.Animation.ToScene(graph.First.KeyTime.Value)).TimeToPixel(1), 0);
+            Point release =
+                press + new Vector((reached - graph.Animation.ToScene(graph.First.KeyTime.Value)).TimeToPixel(1), 0);
             RawInputModifiers modifiers = target switch
             {
                 KeyTarget.Shift => RawInputModifiers.Shift,
                 KeyTarget.Alt => RawInputModifiers.Alt,
                 KeyTarget.ShiftAlt => RawInputModifiers.Shift | RawInputModifiers.Alt,
-                _ => RawInputModifiers.None
+                _ => RawInputModifiers.None,
             };
 
-            bool snaps = target is not (KeyTarget.OwnRowKey or KeyTarget.Alt or KeyTarget.ShiftAlt or KeyTarget.SnapOff);
+            bool snaps =
+                target is not (KeyTarget.OwnRowKey or KeyTarget.Alt or KeyTarget.ShiftAlt or KeyTarget.SnapOff);
             Rational rate = editor.Scene.GetFrameRate();
-            MediaTime first = (snaps ? stop - origin : reached - origin).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+            MediaTime first = (snaps ? stop - origin : reached - origin).RoundToFrame(
+                rate,
+                MidpointRounding.AwayFromZero
+            );
 
             graph.Window.MouseMove(press, modifiers);
             graph.Window.MouseDown(press, MouseButton.Left, modifiers);
@@ -216,14 +284,18 @@ public class TimelineMarkerAndBeatSnappingTests
             HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>
             {
-                Assert.That(timeline.SnapBarPosition.Value,
-                    snaps ? Is.EqualTo((origin + first).TimeToPixel(1)).Within(0.001) : Is.Null);
+                Assert.That(
+                    timeline.SnapBarPosition.Value,
+                    snaps ? Is.EqualTo((origin + first).TimeToPixel(1)).Within(0.001) : Is.Null
+                );
                 Assert.That(feedback.Pulses, Has.Count.EqualTo(snaps ? 1 : 0));
                 // A snapped key already shows where the release leaves it.
                 if (snaps)
                 {
-                    Assert.That(((InlineKeyFrameViewModel)key.DataContext!).Left.Value,
-                        Is.EqualTo(first.TimeToPixel(1)).Within(0.001));
+                    Assert.That(
+                        ((InlineKeyFrameViewModel)key.DataContext!).Left.Value,
+                        Is.EqualTo(first.TimeToPixel(1)).Within(0.001)
+                    );
                 }
             });
             HeadlessCapture.SaveIfRequested(graph.Window, nameof(TimelineMarkerAndBeatSnappingTests), $"Key-{target}");
@@ -245,7 +317,8 @@ public class TimelineMarkerAndBeatSnappingTests
         {
             view.DataContext = null;
             timeline.DetachInline(inline);
-            if (otherRow != null) timeline.DetachInline(otherRow);
+            if (otherRow != null)
+                timeline.DetachInline(otherRow);
             config.IsTimelineSnapEnabled.Value = originalSnap;
         }
     }

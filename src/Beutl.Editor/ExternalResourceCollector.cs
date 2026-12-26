@@ -15,9 +15,7 @@ public sealed class ExternalResourceCollector
     private readonly HashSet<(Guid Object, string PropertyName, Uri OriginalUri)> _fileSources = [];
     private readonly HashSet<FontFamily> _fontFamilies = [];
 
-    private ExternalResourceCollector()
-    {
-    }
+    private ExternalResourceCollector() { }
 
     public IEnumerable<(Guid Object, string PropertyName, Uri OriginalUri)> FileSources => _fileSources;
 
@@ -37,8 +35,8 @@ public sealed class ExternalResourceCollector
         {
             switch (visit.Value)
             {
-                case IFileSource source when RequiresRelocation(source, projectDirectory)
-                                            && GetFileReference(visit) is { } reference:
+                case IFileSource source
+                    when RequiresRelocation(source, projectDirectory) && GetFileReference(visit) is { } reference:
                     collector._fileSources.Add((reference.Object.Id.Value, reference.PropertyName, source.Uri));
                     break;
                 case FontFamily font:
@@ -46,8 +44,10 @@ public sealed class ExternalResourceCollector
                     break;
             }
 
-            if (visit.Value is CoreObject { Uri: { } uri } obj and not MediaFingerprintFile
-                && IsExternalFile(uri, projectDirectory))
+            if (
+                visit.Value is CoreObject { Uri: { } uri } obj and not MediaFingerprintFile
+                && IsExternalFile(uri, projectDirectory)
+            )
                 collector._fileSources.Add((obj.Id.Value, "Uri", uri));
             return false;
         });
@@ -60,7 +60,8 @@ public sealed class ExternalResourceCollector
         var objects = new HashSet<CoreObject>(ReferenceEqualityComparer.Instance);
         CoreSerializer.Visit(root, visit =>
         {
-            if (visit.Value is CoreObject obj) objects.Add(obj);
+            if (visit.Value is CoreObject obj)
+                objects.Add(obj);
             return false;
         });
         return objects;
@@ -70,9 +71,11 @@ public sealed class ExternalResourceCollector
     {
         for (CoreSerializationVisit? parent = visit.Parent; parent is not null; parent = parent.Parent)
         {
-            if (parent.Value is not CoreObject owner) continue;
+            if (parent.Value is not CoreObject owner)
+                continue;
             string member = visit.Path[(parent.Path.Length + 1)..];
-            if (owner is INodeMember && member == "Setter/Value") member = nameof(INodeMember.Property);
+            if (owner is INodeMember && member == "Setter/Value")
+                member = nameof(INodeMember.Property);
             return (owner, member);
         }
 
@@ -82,10 +85,10 @@ public sealed class ExternalResourceCollector
     /// <summary>
     /// Determines whether a source or its model dependencies need to be relocated.
     /// </summary>
-    internal static bool RequiresRelocation(IFileSource source, string projectDirectory)
-        => IsExternalFile(source.Uri, projectDirectory)
-           || source is ModelSource model
-           && model.Dependencies.Any(path => IsExternalFile(UriHelper.CreateFromPath(path), projectDirectory));
+    internal static bool RequiresRelocation(IFileSource source, string projectDirectory) =>
+        IsExternalFile(source.Uri, projectDirectory)
+        || source is ModelSource model
+            && model.Dependencies.Any(path => IsExternalFile(UriHelper.CreateFromPath(path), projectDirectory));
 
     private static bool IsExternalFile(Uri uri, string projectDirectory)
     {

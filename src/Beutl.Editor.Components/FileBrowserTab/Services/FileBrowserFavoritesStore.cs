@@ -114,10 +114,12 @@ internal sealed class FileBrowserFavoritesStore
             if (paths != null)
             {
                 // Ignore null/empty entries and deduplicate hand-edited preferences.
-                foreach (string path in paths
-                             .OfType<string>()
-                             .Where(p => !string.IsNullOrEmpty(p))
-                             .Distinct(StringComparer.Ordinal))
+                foreach (
+                    string path in paths
+                        .OfType<string>()
+                        .Where(p => !string.IsNullOrEmpty(p))
+                        .Distinct(StringComparer.Ordinal)
+                )
                 {
                     _favorites.Add(path);
                 }

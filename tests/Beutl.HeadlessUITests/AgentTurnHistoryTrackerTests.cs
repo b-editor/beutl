@@ -20,8 +20,12 @@ public sealed class AgentTurnHistoryTrackerTests
         var turn = tracker.TryBegin(Guid.NewGuid(), Guid.NewGuid(), history)!;
         int value = 0;
         Record(history, () => value, next => value = next, 1);
-        turn.TrackEdit(history, () => history.ExecuteInTransaction(() => Record(history, () => value, next => value = next, 2), "Move title"));
-        turn.TrackEdit(history, () => history.ExecuteInTransaction(() => Record(history, () => value, next => value = next, 3), "Shorten fade"));
+        turn.TrackEdit(history, () =>
+            history.ExecuteInTransaction(() => Record(history, () => value, next => value = next, 2), "Move title")
+        );
+        turn.TrackEdit(history, () =>
+            history.ExecuteInTransaction(() => Record(history, () => value, next => value = next, 3), "Shorten fade")
+        );
 
         Assert.That(tracker.Finish(turn).Single().Count, Is.EqualTo(2));
         Assert.That(turn.Changes, Is.EqualTo(new[] { "Move title", "Shorten fade" }));
@@ -62,7 +66,9 @@ public sealed class AgentTurnHistoryTrackerTests
         var tracker = new AgentTurnHistoryTracker();
         var turn = tracker.TryBegin(Guid.NewGuid(), Guid.NewGuid(), history)!;
         int value = 0;
-        turn.TrackEdit(history, () => history.ExecuteInTransaction(() => Record(history, () => value, next => value = next, 1)));
+        turn.TrackEdit(history, () =>
+            history.ExecuteInTransaction(() => Record(history, () => value, next => value = next, 1))
+        );
         tracker.Finish(turn);
         Assert.That(tracker.CanRevert(history, turn.Id), Is.True);
 
@@ -94,7 +100,11 @@ public sealed class AgentTurnHistoryTrackerTests
             await Task.Yield();
             var routed = AgentTurnHistoryTracker.RequestTurn;
             Assert.That(routed, Is.SameAs(turn));
-            routed!.TrackEdit(other, () => other.ExecuteInTransaction(() => Record(other, () => value, next => value = next, 1)), Named("End card"));
+            routed!.TrackEdit(
+                other,
+                () => other.ExecuteInTransaction(() => Record(other, () => value, next => value = next, 1)),
+                Named("End card")
+            );
         });
         Assert.That(AgentTurnHistoryTracker.RequestTurn, Is.Null);
         Assert.That(tracker.Finish(turn), Is.EqualTo(new[] { (other, "End card", 1) }));
@@ -114,9 +124,27 @@ public sealed class AgentTurnHistoryTrackerTests
         var turn = tracker.TryBegin(Guid.NewGuid(), Guid.NewGuid(), opening)!;
         int first = 0;
         int second = 0;
-        turn.TrackEdit(opening, () => opening.ExecuteInTransaction(() => Record(opening, () => first, next => first = next, 1), "Move title"), Named("Opening"));
-        turn.TrackEdit(endCard, () => endCard.ExecuteInTransaction(() => Record(endCard, () => second, next => second = next, 1), "Fade out"), Named("End card"));
-        turn.TrackEdit(opening, () => opening.ExecuteInTransaction(() => Record(opening, () => first, next => first = next, 2), "Shorten fade"), Named("Opening"));
+        turn.TrackEdit(
+            opening,
+            () =>
+                opening.ExecuteInTransaction(() => Record(opening, () => first, next => first = next, 1), "Move title"),
+            Named("Opening")
+        );
+        turn.TrackEdit(
+            endCard,
+            () =>
+                endCard.ExecuteInTransaction(() => Record(endCard, () => second, next => second = next, 1), "Fade out"),
+            Named("End card")
+        );
+        turn.TrackEdit(
+            opening,
+            () =>
+                opening.ExecuteInTransaction(
+                    () => Record(opening, () => first, next => first = next, 2),
+                    "Shorten fade"
+                ),
+            Named("Opening")
+        );
         Assert.That(tracker.Finish(turn), Is.EqualTo(new[] { (opening, "Opening", 2), (endCard, "End card", 1) }));
         Assert.That(turn.Changes, Is.EqualTo(new[] { "Move title", "Fade out", "Shorten fade" }));
 
@@ -146,13 +174,19 @@ public sealed class AgentTurnHistoryTrackerTests
         GC.Collect();
 
         Assert.That(endCard.TryGetTarget(out _), Is.False);
-        Assert.That(tracker.HistoriesToRevert(turnId), Is.EqualTo(new (HistoryManager?, string)[] { (opening, "Opening"), (null, "End card") }));
+        Assert.That(
+            tracker.HistoriesToRevert(turnId),
+            Is.EqualTo(new (HistoryManager?, string)[] { (opening, "Opening"), (null, "End card") })
+        );
         changes = 0;
         Assert.That(tracker.Revert(opening, turnId), Is.EqualTo(AgentTurnRevertResult.Reverted));
         Assert.Multiple(() =>
         {
             Assert.That(changes, Is.Positive);
-            Assert.That(tracker.HistoriesToRevert(turnId), Is.EqualTo(new (HistoryManager?, string)[] { (null, "End card") }));
+            Assert.That(
+                tracker.HistoriesToRevert(turnId),
+                Is.EqualTo(new (HistoryManager?, string)[] { (null, "End card") })
+            );
         });
     }
 
@@ -167,16 +201,20 @@ public sealed class AgentTurnHistoryTrackerTests
             var tracker = new AgentTurnHistoryTracker();
             var turn = tracker.TryBegin(Guid.NewGuid(), Guid.NewGuid(), history)!;
             int value = 0;
-            void Edit(int next, string name) => history.ExecuteInTransaction(() => Record(history, () => value, set => value = set, next), name);
+            void Edit(int next, string name) =>
+                history.ExecuteInTransaction(() => Record(history, () => value, set => value = set, next), name);
 
             await tracker.RunRequestAsync(turn.ThreadId, async () =>
             {
                 // A timeline tool commits through the history mutation path, not through InvokeEdit.
-                await binding.ExecuteHistoryMutationAsync(static _ => false, _ =>
-                {
-                    Edit(1, "Split clip");
-                    return true;
-                });
+                await binding.ExecuteHistoryMutationAsync(
+                    static _ => false,
+                    _ =>
+                    {
+                        Edit(1, "Split clip");
+                        return true;
+                    }
+                );
                 binding.InvokeEdit(() => Edit(2, "Recolor"), TimeSpan.FromSeconds(5), CancellationToken.None);
                 await binding.ExecuteHistoryMutationAsync(static _ => false, manager => manager.Undo());
                 binding.InvokeEdit(() => Edit(3, "Recolor again"), TimeSpan.FromSeconds(5), CancellationToken.None);
@@ -196,7 +234,10 @@ public sealed class AgentTurnHistoryTrackerTests
     // Its own frame keeps the end card's history off the test's stack, so the collector can take it once it is closed.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Guid FinishATurnThatAlsoEditedAClosedScene(
-        AgentTurnHistoryTracker tracker, HistoryManager opening, out WeakReference<HistoryManager> closed)
+        AgentTurnHistoryTracker tracker,
+        HistoryManager opening,
+        out WeakReference<HistoryManager> closed
+    )
     {
         var endCard = new HistoryManager(new OperationSequenceGenerator());
         var turn = tracker.TryBegin(Guid.NewGuid(), Guid.NewGuid(), opening)!;
@@ -211,7 +252,11 @@ public sealed class AgentTurnHistoryTrackerTests
     private static void EditOnce(AgentTurnHistoryTracker.Turn turn, HistoryManager history, string scene)
     {
         int value = 0;
-        turn.TrackEdit(history, () => history.ExecuteInTransaction(() => Record(history, () => value, next => value = next, 1)), Named(scene));
+        turn.TrackEdit(
+            history,
+            () => history.ExecuteInTransaction(() => Record(history, () => value, next => value = next, 1)),
+            Named(scene)
+        );
     }
 
     private static Scene Named(string name) => new(640, 360, name);

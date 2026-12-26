@@ -39,13 +39,17 @@ public sealed class PBRAlphaModeTests
     [TestCase(0.5f, 127, true)]
     [TestCase(0.5f, 128, false)]
     public void A_material_whose_albedo_alpha_alone_is_below_the_cutoff_is_invisible(
-        float cutoff, byte alpha, bool expected)
+        float cutoff,
+        byte alpha,
+        bool expected
+    )
     {
-        using var material = (PBRMaterial.Resource)new PBRMaterial
-        {
-            Albedo = { Value = new Color(alpha, 255, 255, 255) },
-            AlphaCutoff = { Value = cutoff },
-        }.ToResource(CompositionContext.Default);
+        using var material = (PBRMaterial.Resource)
+            new PBRMaterial
+            {
+                Albedo = { Value = new Color(alpha, 255, 255, 255) },
+                AlphaCutoff = { Value = cutoff },
+            }.ToResource(CompositionContext.Default);
 
         Assert.That(material.IsInvisible, Is.EqualTo(expected));
     }
@@ -54,20 +58,17 @@ public sealed class PBRAlphaModeTests
     public void Cutout_needs_a_cutoff_and_an_albedo_map_and_repeats()
     {
         ImageTextureSource map = CreateMap("map.png", 2, 1, [(255, 255, 255, 0), (255, 255, 255, 255)]);
-        using var noCutoff = (PBRMaterial.Resource)new PBRMaterial
-        {
-            AlbedoMap = { Value = map },
-        }.ToResource(CompositionContext.Default);
-        using var noMap = (PBRMaterial.Resource)new PBRMaterial
-        {
-            AlphaCutoff = { Value = 0.5f },
-        }.ToResource(CompositionContext.Default);
-        using var active = (PBRMaterial.Resource)new PBRMaterial
-        {
-            Albedo = { Value = new Color(102, 255, 255, 255) },
-            AlbedoMap = { Value = map },
-            AlphaCutoff = { Value = 0.3f },
-        }.ToResource(CompositionContext.Default);
+        using var noCutoff = (PBRMaterial.Resource)
+            new PBRMaterial { AlbedoMap = { Value = map } }.ToResource(CompositionContext.Default);
+        using var noMap = (PBRMaterial.Resource)
+            new PBRMaterial { AlphaCutoff = { Value = 0.5f } }.ToResource(CompositionContext.Default);
+        using var active = (PBRMaterial.Resource)
+            new PBRMaterial
+            {
+                Albedo = { Value = new Color(102, 255, 255, 255) },
+                AlbedoMap = { Value = map },
+                AlphaCutoff = { Value = 0.3f },
+            }.ToResource(CompositionContext.Default);
 
         Assert.Multiple(() =>
         {
@@ -91,11 +92,7 @@ public sealed class PBRAlphaModeTests
             Rotation = { Value = new Vector3(90, 0, 0) },
             Material =
             {
-                Value = new PBRMaterial
-                {
-                    AlbedoMap = { Value = map },
-                    AlphaCutoff = { Value = 0.5f },
-                },
+                Value = new PBRMaterial { AlbedoMap = { Value = map }, AlphaCutoff = { Value = 0.5f } },
             },
         };
         using var resource = (Object3D.Resource)plane.ToResource(CompositionContext.Default);
@@ -124,20 +121,31 @@ public sealed class PBRAlphaModeTests
             Indices = { Value = [0u, 1, 2, 0, 2, 3] },
         };
         using var mesh = (Mesh.Resource)meshModel.ToResource(CompositionContext.Default);
-        using var material = (PBRMaterial.Resource)new PBRMaterial
-        {
-            AlbedoMap = { Value = map },
-            AlphaCutoff = { Value = 0.5f },
-            DoubleSided = { Value = true },
-        }.ToResource(CompositionContext.Default);
+        using var material = (PBRMaterial.Resource)
+            new PBRMaterial
+            {
+                AlbedoMap = { Value = map },
+                AlphaCutoff = { Value = 0.5f },
+                DoubleSided = { Value = true },
+            }.ToResource(CompositionContext.Default);
 
         // Texture coordinates run from 0 to 3, so x = 0.75 is u = 2.25 (a hole) and x = 1.25 is u = 2.75 (kept).
         bool hitHole = HitTester3D.RayIntersectsMesh(
             new Ray3D(new Vector3(0.75f, 0, -2), new Vector3(0, 0, 1)),
-            mesh, cullBackFaces: !material.IsDoubleSided, mirrored: false, material.Cutout, out _);
+            mesh,
+            cullBackFaces: !material.IsDoubleSided,
+            mirrored: false,
+            material.Cutout,
+            out _
+        );
         bool hitKept = HitTester3D.RayIntersectsMesh(
             new Ray3D(new Vector3(1.25f, 0, -2), new Vector3(0, 0, 1)),
-            mesh, cullBackFaces: !material.IsDoubleSided, mirrored: false, material.Cutout, out _);
+            mesh,
+            cullBackFaces: !material.IsDoubleSided,
+            mirrored: false,
+            material.Cutout,
+            out _
+        );
 
         Assert.Multiple(() =>
         {
@@ -191,18 +199,17 @@ public sealed class PBRAlphaModeTests
         return (Camera3D.Resource)camera.ToResource(CompositionContext.Default);
     }
 
-    private ImageTextureSource CreateMap(
-        string name, int width, int height, (byte R, byte G, byte B, byte A)[] pixels)
+    private ImageTextureSource CreateMap(string name, int width, int height, (byte R, byte G, byte B, byte A)[] pixels)
     {
         string path = Path.Combine(_directory.FullName, name);
         using (var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul)))
         {
             for (int y = 0; y < height; y++)
-                for (int x = 0; x < width; x++)
-                {
-                    var p = pixels[y * width + x];
-                    bitmap.SetPixel(x, y, new SKColor(p.R, p.G, p.B, p.A));
-                }
+            for (int x = 0; x < width; x++)
+            {
+                var p = pixels[y * width + x];
+                bitmap.SetPixel(x, y, new SKColor(p.R, p.G, p.B, p.A));
+            }
             using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
             using FileStream stream = File.Create(path);
             data.SaveTo(stream);

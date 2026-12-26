@@ -24,9 +24,7 @@ internal sealed class ExportMediaProviders : IDisposable
     private SceneComposer? _composer;
     private SampleProviderImpl? _sampleProvider;
 
-    private ExportMediaProviders()
-    {
-    }
+    private ExportMediaProviders() { }
 
     public IFrameProvider FrameProvider => (IFrameProvider?)_frameProvider ?? DisabledMediaProvider.Instance;
 
@@ -49,7 +47,8 @@ internal sealed class ExportMediaProviders : IDisposable
         AudioChannelLayout channelLayout,
         DecoderRegistry decoders,
         Action<Scene>? onFrameRendered,
-        BitmapColorSpace? sdrOutputColorSpace)
+        BitmapColorSpace? sdrOutputColorSpace
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
 
@@ -65,14 +64,20 @@ internal sealed class ExportMediaProviders : IDisposable
                     providers._renderer,
                     providers._frameProgress,
                     onFrameRendered: onFrameRendered,
-                    sdrOutputColorSpace: sdrOutputColorSpace);
+                    sdrOutputColorSpace: sdrOutputColorSpace
+                );
             }
 
             if (audioEnabled)
             {
                 providers._composer = ExportRendererFactory.CreateComposer(scene, fonts, decoders, sampleRate);
                 providers._sampleProvider = new SampleProviderImpl(
-                    scene, providers._composer, sampleRate, providers._sampleProgress, channelLayout);
+                    scene,
+                    providers._composer,
+                    sampleRate,
+                    providers._sampleProgress,
+                    channelLayout
+                );
             }
 
             return providers;
@@ -93,7 +98,8 @@ internal sealed class ExportMediaProviders : IDisposable
             () => Release(ref _frameProvider),
             () => Release(ref _renderer),
             _sampleProgress.Dispose,
-            _frameProgress.Dispose);
+            _frameProgress.Dispose
+        );
     }
 
     // Each step runs even when an earlier one throws, as nested finally blocks would, and the last exception is thrown.
@@ -138,8 +144,6 @@ internal sealed class ExportMediaProviders : IDisposable
 
         public ValueTask<AudioBuffer?> ReadNextSamples(int length) => ValueTask.FromResult<AudioBuffer?>(null);
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

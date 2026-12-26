@@ -34,12 +34,15 @@ public class OverriddenAliasInputTests
         {
             var group = new GroupNode();
             graph.Nodes.Add(group);
-            if (rejectedFirst) acceptedGraph = group.Group.Value;
-            else rejectedGraph = group.Group.Value;
+            if (rejectedFirst)
+                acceptedGraph = group.Group.Value;
+            else
+                rejectedGraph = group.Group.Value;
         }
         var acceptedNode = new FactoryNode<OverridableBrushPair>();
         var rejectedNode = layout == "same" ? acceptedNode : new FactoryNode<OverridableBrushPair>();
-        if (layout == "same") graph.Nodes.Add(acceptedNode);
+        if (layout == "same")
+            graph.Nodes.Add(acceptedNode);
         else if (rejectedFirst)
         {
             rejectedGraph.Nodes.Add(rejectedNode);
@@ -66,7 +69,8 @@ public class OverriddenAliasInputTests
         using var resource = shared.ToResource(CompositionContext.Default);
         using var history = new HistoryHarness(graph);
         var replacement = new SolidColorBrush(Colors.Blue);
-        if (expression) rejectedParent.Expression = new ConstantExpression<Brush?>(replacement);
+        if (expression)
+            rejectedParent.Expression = new ConstantExpression<Brush?>(replacement);
         else
         {
             var animation = new KeyFrameAnimation<Brush?>();
@@ -115,7 +119,6 @@ public class OverriddenAliasInputTests
         Assert.That(history.History.Undo(), Is.True);
         CheckSingleWriter();
     }
-
 }
 
 internal sealed partial class OverridableBrushPair : EngineObject

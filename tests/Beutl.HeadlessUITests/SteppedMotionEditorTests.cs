@@ -27,7 +27,9 @@ public sealed class SteppedMotionEditorTests
         {
             var effect = new SteppedMotion();
             using var history = new PropertyEditorTestHost.HistoryScope(effect);
-            var (model, control) = PropertyEditorTestHost.CreateControl(PropertyAdapterFactory.CreateAdapter(effect.FrameRate, effect));
+            var (model, control) = PropertyEditorTestHost.CreateControl(
+                PropertyAdapterFactory.CreateAdapter(effect.FrameRate, effect)
+            );
             using var propertyModel = model;
             model.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
             var editor = (NumberEditor<float>)control;

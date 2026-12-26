@@ -12,8 +12,7 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.DiagonalClipping), ResourceType = typeof(GraphicsStrings))]
 public sealed partial class DiagonalClipping : FilterEffect
 {
-    private const string ShaderSource =
-        """
+    private const string ShaderSource = """
         uniform shader src;
         uniform float2 center;
         uniform float2 normal;
@@ -57,8 +56,7 @@ public sealed partial class DiagonalClipping : FilterEffect
         }
         """;
 
-    private static readonly SkslSource s_shaderSource =
-        new(ShaderSource, ShaderDescriptionKind.WholeSource);
+    private static readonly SkslSource s_shaderSource = new(ShaderSource, ShaderDescriptionKind.WholeSource);
 
     public DiagonalClipping()
     {
@@ -71,8 +69,11 @@ public sealed partial class DiagonalClipping : FilterEffect
     [Display(Name = nameof(GraphicsStrings.Position), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> Position { get; } = Property.CreateAnimatable(0f);
 
-    [Display(Name = nameof(GraphicsStrings.Width),
-        Description = nameof(GraphicsStrings.DiagonalClipping_Width_Description), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Width),
+        Description = nameof(GraphicsStrings.DiagonalClipping_Width_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<float> Width { get; } = Property.CreateAnimatable(0f);
 
     private readonly record struct ClipParameters(Vector2 Normal, float Position, float Width)
@@ -103,28 +104,34 @@ public sealed partial class DiagonalClipping : FilterEffect
             var parameters = new ClipParameters(
                 new Vector2(-sin, cos),
                 float.IsFinite(Position) ? Position : 0f,
-                float.IsFinite(Width) ? Width : 0f);
+                float.IsFinite(Width) ? Width : 0f
+            );
 
-            context.Shader(ShaderDescription.WholeSource(
-                s_shaderSource,
-                RenderBoundsContract.Identity,
-                bindings =>
-                {
-                    bindings.Uniform("normal", parameters.Normal);
-                    bindings.Uniform("position", parameters.Position);
-                    bindings.Uniform("width", parameters.Width);
-                    bindings.Uniform("workingScale", 0, static (writer, _, execution) => writer.Set(execution.OutputPlacement.Scale.Value));
-                    bindings.Uniform("center", 0, static (writer, _, execution) =>
+            context.Shader(
+                ShaderDescription.WholeSource(
+                    s_shaderSource,
+                    RenderBoundsContract.Identity,
+                    bindings =>
                     {
-                        // Anchor to the complete logical source, including when only part of it is requested.
-                        Vector center = execution.OutputBounds.Center - execution.OutputPlacement.LogicalOrigin;
-                        writer.Set(new Vector2(center.X, center.Y) * execution.OutputPlacement.Scale.Value);
-                    });
-                },
-                SKShaderTileMode.Decal,
-                hitTest: RenderHitTestContract.Custom(
-                    parameters,
-                    static (state, hitTest, point) => state.HitTest(hitTest, point))));
+                        bindings.Uniform("normal", parameters.Normal);
+                        bindings.Uniform("position", parameters.Position);
+                        bindings.Uniform("width", parameters.Width);
+                        bindings.Uniform("workingScale", 0, static (writer, _, execution) =>
+                            writer.Set(execution.OutputPlacement.Scale.Value)
+                        );
+                        bindings.Uniform("center", 0, static (writer, _, execution) =>
+                        {
+                            // Anchor to the complete logical source, including when only part of it is requested.
+                            Vector center = execution.OutputBounds.Center - execution.OutputPlacement.LogicalOrigin;
+                            writer.Set(new Vector2(center.X, center.Y) * execution.OutputPlacement.Scale.Value);
+                        });
+                    },
+                    SKShaderTileMode.Decal,
+                    hitTest: RenderHitTestContract.Custom(parameters, static (state, hitTest, point) =>
+                        state.HitTest(hitTest, point)
+                    )
+                )
+            );
         }
     }
 }

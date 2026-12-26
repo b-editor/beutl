@@ -29,7 +29,11 @@ internal static class AgentComposerCodeHighlighter
     }
 
     // Each character's token id from typography.RegisterToken, or null when no code is highlighted.
-    public static int[]? Highlight(AgentComposerMarkdownDocument document, ThemeName theme, AgentComposerTypography typography)
+    public static int[]? Highlight(
+        AgentComposerMarkdownDocument document,
+        ThemeName theme,
+        AgentComposerTypography typography
+    )
     {
         int[]? ids = null;
         foreach (AgentComposerCodeSection section in document.CodeSections)
@@ -113,7 +117,8 @@ internal static class AgentComposerCodeHighlighter
         var style = new AgentComposerTokenStyle(
             run.IsSet(TextElement.ForegroundProperty) ? run.Foreground : null,
             run.IsSet(TextElement.FontStyleProperty) ? run.FontStyle : null,
-            run.IsSet(TextElement.FontWeightProperty) ? run.FontWeight : null);
+            run.IsSet(TextElement.FontWeightProperty) ? run.FontWeight : null
+        );
         if (style.Foreground is null && style.FontStyle is null && style.FontWeight is null)
             return;
 

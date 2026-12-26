@@ -37,8 +37,11 @@ public sealed class ComposedSceneRenderCacheTests
                 GeometryRenderNode? cacheableBackground = Descendants(root)
                     .OfType<GeometryRenderNode>()
                     .FirstOrDefault();
-                Assert.That(cacheableBackground, Is.Not.Null,
-                    "the composed fixture must include a cacheable shape subtree");
+                Assert.That(
+                    cacheableBackground,
+                    Is.Not.Null,
+                    "the composed fixture must include a cacheable shape subtree"
+                );
                 cacheableBackground!.Cache.RecordStableRequests();
 
                 using var cachedRenderer = CreateRenderer(root, useRenderCache: true);
@@ -54,16 +57,21 @@ public sealed class ComposedSceneRenderCacheTests
 
                 Assert.Multiple(() =>
                 {
-                    Assert.That(firstPixels, Has.Some.Not.Zero,
-                        "the composed fixture must produce visible pixels");
+                    Assert.That(firstPixels, Has.Some.Not.Zero, "the composed fixture must produce visible pixels");
                     Assert.That(second.Bounds, Is.EqualTo(first.Bounds));
                     Assert.That(control.Bounds, Is.EqualTo(first.Bounds));
-                    Assert.That(secondPixels, Is.EqualTo(firstPixels),
+                    Assert.That(
+                        secondPixels,
+                        Is.EqualTo(firstPixels),
                         "the cache-hit render must be byte-identical to the cache-miss render. "
-                        + DescribeDifference(firstPixels, secondPixels));
-                    Assert.That(controlPixels, Is.EqualTo(firstPixels),
+                            + DescribeDifference(firstPixels, secondPixels)
+                    );
+                    Assert.That(
+                        controlPixels,
+                        Is.EqualTo(firstPixels),
                         "cache policy must not change the composed scene output. "
-                        + DescribeDifference(firstPixels, controlPixels));
+                            + DescribeDifference(firstPixels, controlPixels)
+                    );
                 });
             }
             finally
@@ -90,7 +98,9 @@ public sealed class ComposedSceneRenderCacheTests
                 AlignmentX = { Value = AlignmentX.Left },
                 AlignmentY = { Value = AlignmentY.Top },
             };
-            using Drawable.Resource resource = text.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+            using Drawable.Resource resource = text.ToResource(
+                new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+            );
 
             AssertCacheAdmissionParity<TextRenderNode>(resource);
         });
@@ -121,7 +131,9 @@ public sealed class ComposedSceneRenderCacheTests
                 Text = { Value = "ab" },
                 Transform = { Value = new TranslateTransform(0, 0) },
             };
-            using Drawable.Resource resource = text.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+            using Drawable.Resource resource = text.ToResource(
+                new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+            );
 
             AssertProductionCacheSequence(resource, RenderCacheOptions.Enabled);
         });
@@ -136,20 +148,26 @@ public sealed class ComposedSceneRenderCacheTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             var group = new DrawableGroup();
-            group.Children.Add(new RectShape
-            {
-                Width = { Value = 160 },
-                Height = { Value = 160 },
-                Fill = { Value = Brushes.White },
-            });
-            group.Children.Add(new EllipseShape
-            {
-                Width = { Value = 90 },
-                Height = { Value = 90 },
-                Fill = { Value = Brushes.White },
-                BlendMode = { Value = blendMode },
-            });
-            using Drawable.Resource resource = group.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+            group.Children.Add(
+                new RectShape
+                {
+                    Width = { Value = 160 },
+                    Height = { Value = 160 },
+                    Fill = { Value = Brushes.White },
+                }
+            );
+            group.Children.Add(
+                new EllipseShape
+                {
+                    Width = { Value = 90 },
+                    Height = { Value = 90 },
+                    Fill = { Value = Brushes.White },
+                    BlendMode = { Value = blendMode },
+                }
+            );
+            using Drawable.Resource resource = group.ToResource(
+                new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+            );
 
             AssertProductionCacheSequence(resource, RenderCacheOptions.Enabled);
         });
@@ -162,13 +180,17 @@ public sealed class ComposedSceneRenderCacheTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             var group = new DrawableGroup();
-            group.Children.Add(new RectShape
-            {
-                Width = { Value = 160 },
-                Height = { Value = 160 },
-                Fill = { Value = Brushes.White },
-            });
-            using Drawable.Resource resource = group.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+            group.Children.Add(
+                new RectShape
+                {
+                    Width = { Value = 160 },
+                    Height = { Value = 160 },
+                    Fill = { Value = Brushes.White },
+                }
+            );
+            using Drawable.Resource resource = group.ToResource(
+                new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+            );
 
             AssertProductionCacheSequence(resource, RenderCacheOptions.Enabled);
         });
@@ -180,13 +202,17 @@ public sealed class ComposedSceneRenderCacheTests
         RenderThread.Dispatcher.Invoke(() =>
         {
             var group = new DrawableGroup();
-            group.Children.Add(new RectShape
-            {
-                Width = { Value = 160 },
-                Height = { Value = 160 },
-                Fill = { Value = Brushes.White },
-            });
-            using Drawable.Resource resource = group.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+            group.Children.Add(
+                new RectShape
+                {
+                    Width = { Value = 160 },
+                    Height = { Value = 160 },
+                    Fill = { Value = Brushes.White },
+                }
+            );
+            using Drawable.Resource resource = group.ToResource(
+                new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+            );
             using var root = new DrawableRenderNode(resource);
             using (var context = new GraphicsContext2D(root, s_frameSize.ToSize(1)))
             {
@@ -194,27 +220,35 @@ public sealed class ComposedSceneRenderCacheTests
                 context.DrawDrawable(resource);
             }
 
-            GeometryRenderNode? cacheable = Descendants(root)
-                .OfType<GeometryRenderNode>()
-                .FirstOrDefault();
+            GeometryRenderNode? cacheable = Descendants(root).OfType<GeometryRenderNode>().FirstOrDefault();
             Assert.That(cacheable, Is.Not.Null, "the plain group must contain an eligible geometry node");
             cacheable!.Cache.RecordStableRequests();
 
-            using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = s_frameBounds,
-                Purpose = RenderRequestPurpose.Frame,
-            }, new CpuRenderTargetFactory());
+            using var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = s_frameBounds,
+                    Purpose = RenderRequestPurpose.Frame,
+                },
+                new CpuRenderTargetFactory()
+            );
             using RenderNodeRasterization first = renderer.Rasterize();
             using RenderNodeRasterization second = renderer.Rasterize();
 
             Assert.Multiple(() =>
             {
-                Assert.That(cacheable.Cache.IsCached, Is.False,
-                    "RenderCacheOptions.Default must not admit a plain group into the persistent cache.");
-                Assert.That(GetPixels(second), Is.EqualTo(GetPixels(first)),
-                    "Two frames of an unchanged group must agree whether or not a cache served them.");
+                Assert.That(
+                    cacheable.Cache.IsCached,
+                    Is.False,
+                    "RenderCacheOptions.Default must not admit a plain group into the persistent cache."
+                );
+                Assert.That(
+                    GetPixels(second),
+                    Is.EqualTo(GetPixels(first)),
+                    "Two frames of an unchanged group must agree whether or not a cache served them."
+                );
             });
         });
     }
@@ -231,7 +265,9 @@ public sealed class ComposedSceneRenderCacheTests
                 Height = { Value = 73 },
                 Fill = { Value = Brushes.White },
             };
-            using Drawable.Resource resource = ellipse.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+            using Drawable.Resource resource = ellipse.ToResource(
+                new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+            );
 
             AssertProductionCacheSequence(resource, RenderCacheOptions.Default);
         });
@@ -247,7 +283,8 @@ public sealed class ComposedSceneRenderCacheTests
                 translation: 0.25f,
                 width: 120,
                 height: 120,
-                rectangularContent: true);
+                rectangularContent: true
+            );
             using Bitmap bitmap = RenderComposedFrame(resource, useRenderCache: false);
 
             Rgba leftEdge = ReadPixel(bitmap, 60, 80);
@@ -257,11 +294,13 @@ public sealed class ComposedSceneRenderCacheTests
                 Assert.That(
                     leftEdge.Alpha,
                     Is.EqualTo(0.75f).Within(0.01f),
-                    "The leading edge must retain 75% device-pixel coverage.");
+                    "The leading edge must retain 75% device-pixel coverage."
+                );
                 Assert.That(
                     topEdge.Alpha,
                     Is.EqualTo(0.75f).Within(0.01f),
-                    "The top edge must retain 75% device-pixel coverage.");
+                    "The top edge must retain 75% device-pixel coverage."
+                );
             });
         });
     }
@@ -272,10 +311,7 @@ public sealed class ComposedSceneRenderCacheTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            using Drawable.Resource resource = CreateDrawableBrushHost(
-                translation: 0.25f,
-                width: 120,
-                height: 120);
+            using Drawable.Resource resource = CreateDrawableBrushHost(translation: 0.25f, width: 120, height: 120);
 
             AssertProductionCacheSequence(resource, RenderCacheOptions.Enabled);
         });
@@ -285,7 +321,8 @@ public sealed class ComposedSceneRenderCacheTests
         float translation,
         float width = 40,
         float height = 30,
-        bool rectangularContent = false)
+        bool rectangularContent = false
+    )
     {
         Drawable content = rectangularContent
             ? new RectShape
@@ -345,32 +382,35 @@ public sealed class ComposedSceneRenderCacheTests
             Assert.That(
                 admissionPixels,
                 Is.EqualTo(controlPixels),
-                "cache admission must not change output. "
-                + DescribeDifference(controlPixels, admissionPixels));
+                "cache admission must not change output. " + DescribeDifference(controlPixels, admissionPixels)
+            );
             Assert.That(
                 hitPixels,
                 Is.EqualTo(controlPixels),
-                "cache replay must not change output. "
-                + DescribeDifference(controlPixels, hitPixels));
+                "cache replay must not change output. " + DescribeDifference(controlPixels, hitPixels)
+            );
         });
     }
 
-    private static RenderNodeRenderer CreateRenderer(
-        RenderNode root,
-        bool useRenderCache)
+    private static RenderNodeRenderer CreateRenderer(RenderNode root, bool useRenderCache)
     {
-        return new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_frameBounds,
-            CacheOptions = new Beutl.Graphics.Rendering.Cache.RenderCacheOptions(useRenderCache, Beutl.Graphics.Rendering.Cache.RenderCacheRules.Default),
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        return new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_frameBounds,
+                CacheOptions = new Beutl.Graphics.Rendering.Cache.RenderCacheOptions(
+                    useRenderCache,
+                    Beutl.Graphics.Rendering.Cache.RenderCacheRules.Default
+                ),
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
     }
 
-    private static void AssertProductionCacheSequence(
-        Drawable.Resource resource,
-        RenderCacheOptions cacheOptions)
+    private static void AssertProductionCacheSequence(Drawable.Resource resource, RenderCacheOptions cacheOptions)
     {
         using var cachedRenderer = new Renderer(s_frameSize.Width, s_frameSize.Height, RenderIntent.Preview)
         {
@@ -384,7 +424,8 @@ public sealed class ComposedSceneRenderCacheTests
             [resource],
             new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
             s_frameSize,
-            null);
+            null
+        );
         for (int frame = 0; frame < 6; frame++)
         {
             cachedRenderer.Render(frameData);
@@ -396,13 +437,14 @@ public sealed class ComposedSceneRenderCacheTests
             Assert.That(
                 HasFiniteVisibleContent(control),
                 Is.True,
-                $"cache parity control frame {frame} must contain finite visible content.");
+                $"cache parity control frame {frame} must contain finite visible content."
+            );
             Assert.That(
                 actualPixels,
                 Is.EqualTo(expected),
-                $"cache policy changed frame {frame}. {DescribeDifference(expected, actualPixels)}");
+                $"cache policy changed frame {frame}. {DescribeDifference(expected, actualPixels)}"
+            );
         }
-
     }
 
     private static bool HasFiniteVisibleContent(Bitmap bitmap)
@@ -423,15 +465,11 @@ public sealed class ComposedSceneRenderCacheTests
     {
         using var renderer = new Renderer(s_frameSize.Width, s_frameSize.Height, RenderIntent.Preview)
         {
-            CacheOptions = useRenderCache
-                ? RenderCacheOptions.Enabled
-                : RenderCacheOptions.Disabled,
+            CacheOptions = useRenderCache ? RenderCacheOptions.Enabled : RenderCacheOptions.Disabled,
         };
-        renderer.Render(new CompositionFrame(
-            [resource],
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
-            s_frameSize,
-            null));
+        renderer.Render(
+            new CompositionFrame([resource], new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), s_frameSize, null)
+        );
         return renderer.Snapshot();
     }
 
@@ -464,7 +502,8 @@ public sealed class ComposedSceneRenderCacheTests
             (float)BitConverter.UInt16BitsToHalf(pixels[offset]),
             (float)BitConverter.UInt16BitsToHalf(pixels[offset + 1]),
             (float)BitConverter.UInt16BitsToHalf(pixels[offset + 2]),
-            (float)BitConverter.UInt16BitsToHalf(pixels[offset + 3]));
+            (float)BitConverter.UInt16BitsToHalf(pixels[offset + 3])
+        );
     }
 
     private static string DescribeDifference(ReadOnlySpan<byte> expected, ReadOnlySpan<byte> actual)

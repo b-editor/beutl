@@ -38,8 +38,16 @@ public sealed class HtmlCompositionReloadTests
         File.WriteAllBytes(Path.Combine(_root, "a.mp3"), []);
         File.WriteAllBytes(Path.Combine(_root, "b.mp3"), []);
         _source = new FileSessionSource(TestFonts.Manager);
-        _session = TestWorkspace.CreateFileSession(_source, new ProjectCreateOptions(
-            Path.Combine(_root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(4)));
+        _session = TestWorkspace.CreateFileSession(
+            _source,
+            new ProjectCreateOptions(
+                Path.Combine(_root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(4)
+            )
+        );
         _manager = new AgentSessionManager();
         _manager.UseSource(_source);
     }
@@ -47,13 +55,23 @@ public sealed class HtmlCompositionReloadTests
     [TearDown]
     public void TearDown() => _source.Dispose();
 
-    private static string Clip(string id, string start, int track, string duration = "1", int z = 0, string? content = null)
-        => $"""<section id="{id}" class="clip" style="z-index:{z}" data-start="{start}" data-duration="{duration}" data-track-index="{track}">{content ?? id}</section>""";
+    private static string Clip(
+        string id,
+        string start,
+        int track,
+        string duration = "1",
+        int z = 0,
+        string? content = null
+    ) =>
+        $"""<section id="{id}" class="clip" style="z-index:{z}" data-start="{start}" data-duration="{duration}" data-track-index="{track}">{content ?? id}</section>""";
 
-    private static string[] SavedClips => [Clip("one", "0", 1, "2.5"), Clip("three", "0", 2, "2.5", content: Title), Clip("old", "3", 1)];
+    private static string[] SavedClips =>
+        [Clip("one", "0", 1, "2.5"), Clip("three", "0", 2, "2.5", content: Title), Clip("old", "3", 1)];
 
-    private void WritePage(string title, string sound, string length, params string[] clips)
-        => File.WriteAllText(_file, $$"""
+    private void WritePage(string title, string sound, string length, params string[] clips) =>
+        File.WriteAllText(
+            _file,
+            $$"""
             <!doctype html>
             <html data-composition-variables='[{"id":"title","type":"string","default":"{{title}}"}]'>
             <body>
@@ -64,13 +82,23 @@ public sealed class HtmlCompositionReloadTests
             <script>window.__hf = { duration: 4, seek: function (t) { } };</script>
             </body>
             </html>
-            """);
+            """
+        );
 
     // Changes each thing that the first edit of the Issue's table changes: the default of a text, the file of a sound, the z-index of a
     // clip, which restacks two clips, the length of the composition, the start of a clip, a clip that is added and one that is taken out.
-    private void WriteFirstEdit(params string[] more)
-        => WritePage("Hi", "b.mp3", "6",
-            [Clip("one", "1.5", 1, "2.5", z: 5), Clip("three", "0", 2, "2.5", content: Title), Clip("two", "2", 1), .. more]);
+    private void WriteFirstEdit(params string[] more) =>
+        WritePage(
+            "Hi",
+            "b.mp3",
+            "6",
+            [
+                Clip("one", "1.5", 1, "2.5", z: 5),
+                Clip("three", "0", 2, "2.5", content: Title),
+                Clip("two", "2", 1),
+                .. more,
+            ]
+        );
 
     // As an agent does: the composition is added with apply_edit, and the project is saved.
     private void PlaceAndSave()
@@ -101,7 +129,9 @@ public sealed class HtmlCompositionReloadTests
     private void ApplyEdit(JsonObject element)
     {
         ToolResult<ApplyEditResponse> result = new EditTools(_manager).ApplyEdit(
-            patch: new JsonObject { ["Elements"] = new JsonArray(element) }, schemaVersion: SchemaVersion.Current);
+            patch: new JsonObject { ["Elements"] = new JsonArray(element) },
+            schemaVersion: SchemaVersion.Current
+        );
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
     }
 
@@ -122,23 +152,32 @@ public sealed class HtmlCompositionReloadTests
 
     private string TitleOf(string name) => PageOf(name).Variables.OfType<HtmlTextVariable>().Single().Value.Value;
 
-    private static string? SoundOf(Element element)
-        => element.Objects.OfType<SourceSound>().SingleOrDefault()?.Source.Value is { } source ? Path.GetFileName(source.Uri.LocalPath) : null;
+    private static string? SoundOf(Element element) =>
+        element.Objects.OfType<SourceSound>().SingleOrDefault()?.Source.Value is { } source
+            ? Path.GetFileName(source.Uri.LocalPath)
+            : null;
 
     // Each element of the scene with what the composition gives it.
-    private string[] Described()
-        =>
+    private string[] Described() =>
         [
-            .. _session.Scene.Children
-                .Select(e => string.Join(
-                    " ",
-                    e.Id.Value,
-                    e.Name.Value,
-                    e.Start.Value,
-                    e.Length.Value,
-                    e.ZIndex.Value,
-                    SoundOf(e),
-                    string.Join(",", e.Objects.OfType<HtmlClip>().SelectMany(c => c.Variables.OfType<HtmlTextVariable>()).Select(v => v.Value.Value))))
+            .. _session
+                .Scene.Children.Select(e =>
+                    string.Join(
+                        " ",
+                        e.Id.Value,
+                        e.Name.Value,
+                        e.Start.Value,
+                        e.Length.Value,
+                        e.ZIndex.Value,
+                        SoundOf(e),
+                        string.Join(
+                            ",",
+                            e.Objects.OfType<HtmlClip>()
+                                .SelectMany(c => c.Variables.OfType<HtmlTextVariable>())
+                                .Select(v => v.Value.Value)
+                        )
+                    )
+                )
                 .Order(StringComparer.Ordinal),
         ];
 
@@ -148,9 +187,21 @@ public sealed class HtmlCompositionReloadTests
         {
             Assert.That(TitleOf("three"), Is.EqualTo("Hi"), $"the default of the text variable, {when}");
             Assert.That(SoundOf(Named("music")), Is.EqualTo("b.mp3"), $"the file of the sound, {when}");
-            Assert.That(Named("one").ZIndex.Value, Is.GreaterThan(Named("three").ZIndex.Value), $"the order of the two clips, {when}");
-            Assert.That(Named("film").Length.Value, Is.EqualTo(MediaTime.FromSeconds(6)), $"the length of the composition, {when}");
-            Assert.That(Named("one").Start.Value, Is.EqualTo(MediaTime.FromSeconds(1.5)), $"the start of the clip, {when}");
+            Assert.That(
+                Named("one").ZIndex.Value,
+                Is.GreaterThan(Named("three").ZIndex.Value),
+                $"the order of the two clips, {when}"
+            );
+            Assert.That(
+                Named("film").Length.Value,
+                Is.EqualTo(MediaTime.FromSeconds(6)),
+                $"the length of the composition, {when}"
+            );
+            Assert.That(
+                Named("one").Start.Value,
+                Is.EqualTo(MediaTime.FromSeconds(1.5)),
+                $"the start of the clip, {when}"
+            );
             Assert.That(Holds("two"), Is.True, $"the clip that was added, {when}");
             Assert.That(Holds("old"), Is.False, $"the clip that was taken out, {when}");
         }
@@ -246,9 +297,14 @@ public sealed class HtmlCompositionReloadTests
     {
         PlaceAndSave();
         // Reading the file as the project opens gives the Elements the variable, which no list of changes says.
-        File.WriteAllText(_file, File.ReadAllText(_file).Replace(
-            """[{"id":"title","type":"string","default":"Hello"}]""",
-            """[{"id":"title","type":"string","default":"Hello"},{"id":"size","type":"number","default":48}]"""));
+        File.WriteAllText(
+            _file,
+            File.ReadAllText(_file)
+                .Replace(
+                    """[{"id":"title","type":"string","default":"Hello"}]""",
+                    """[{"id":"title","type":"string","default":"Hello"},{"id":"size","type":"number","default":48}]"""
+                )
+        );
         Reopen();
         string[] Variables() => [.. PageOf("three").Variables.Select(v => v.Name.Value)];
         Assert.That(Variables(), Is.EqualTo(new[] { "title", "size" }));
@@ -264,7 +320,11 @@ public sealed class HtmlCompositionReloadTests
         PlaceAndSave();
         ApplyEdit(new JsonObject { ["Id"] = Named("one").Id.Value.ToString(), [nameof(Element.Start)] = 1 });
         string written = File.ReadAllText(_file);
-        Assert.That(written, Does.Contain("data-start=\"1\" data-duration=\"2.5\""), "Beutl wrote the move to the file");
+        Assert.That(
+            written,
+            Does.Contain("data-start=\"1\" data-duration=\"2.5\""),
+            "Beutl wrote the move to the file"
+        );
 
         Reload();
 

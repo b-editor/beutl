@@ -16,9 +16,9 @@ public sealed class LinuxAppIconIntegrationTests
 
     // The deb's beutl.desktop, with \n written out so that a checkout with CRLF cannot change it.
     private const string SystemDesktopFile =
-        "[Desktop Entry]\nName=Beutl\nComment=video editor\nExec=/usr/bin/beutl %U\n" +
-        "Icon=/usr/share/pixmaps/beutl_icon.png\nTerminal=false\nType=Application\nCategories=GNOME;Utility;\n" +
-        "MimeType=x-scheme-handler/beutl;\n";
+        "[Desktop Entry]\nName=Beutl\nComment=video editor\nExec=/usr/bin/beutl %U\n"
+        + "Icon=/usr/share/pixmaps/beutl_icon.png\nTerminal=false\nType=Application\nCategories=GNOME;Utility;\n"
+        + "MimeType=x-scheme-handler/beutl;\n";
 
     private string _temp = null!;
     private string _root = null!;
@@ -38,11 +38,11 @@ public sealed class LinuxAppIconIntegrationTests
 
     private string UserData => Path.Combine(_home, ".local", "share");
 
-    private static string FlatpakIcon(string dataHome)
-        => Path.Combine(dataHome, "icons", "hicolor", "256x256", "apps", "net.beditor.Beutl.png");
+    private static string FlatpakIcon(string dataHome) =>
+        Path.Combine(dataHome, "icons", "hicolor", "256x256", "apps", "net.beditor.Beutl.png");
 
-    private static string DebianIcon(string dataHome)
-        => Path.Combine(dataHome, "icons", "hicolor", "256x256", "apps", "beutl-light.png");
+    private static string DebianIcon(string dataHome) =>
+        Path.Combine(dataHome, "icons", "hicolor", "256x256", "apps", "beutl-light.png");
 
     private static string Override(string dataHome) => Path.Combine(dataHome, "applications", "beutl.desktop");
 
@@ -65,9 +65,21 @@ public sealed class LinuxAppIconIntegrationTests
         {
             Assert.That(integration.Launcher, Is.EqualTo(LinuxAppLauncher.Flatpak));
             Assert.That(File.ReadAllBytes(FlatpakIcon(dataHome)), Is.EqualTo(s_light));
-            Assert.That(Directory.GetLastWriteTimeUtc(theme), Is.GreaterThan(s_old), "A stale icon-theme.cache is no longer trusted.");
-            Assert.That(Directory.Exists(SandboxData), Is.False, "The sandbox's own data directory is no one's launcher.");
-            Assert.That(Directory.GetFiles(Path.GetDirectoryName(FlatpakIcon(dataHome))!), Has.Length.EqualTo(1), "No temporary file is left.");
+            Assert.That(
+                Directory.GetLastWriteTimeUtc(theme),
+                Is.GreaterThan(s_old),
+                "A stale icon-theme.cache is no longer trusted."
+            );
+            Assert.That(
+                Directory.Exists(SandboxData),
+                Is.False,
+                "The sandbox's own data directory is no one's launcher."
+            );
+            Assert.That(
+                Directory.GetFiles(Path.GetDirectoryName(FlatpakIcon(dataHome))!),
+                Has.Length.EqualTo(1),
+                "No temporary file is left."
+            );
         });
     }
 
@@ -117,11 +129,16 @@ public sealed class LinuxAppIconIntegrationTests
         string icon = DebianIcon(dataHome).Replace("\\", "\\\\");
         string expected = SystemDesktopFile.Replace(
             "Icon=/usr/share/pixmaps/beutl_icon.png\n",
-            $"Icon={icon}\nX-Beutl-AppIconOverride=true\nTryExec=/usr/bin/beutl\n");
+            $"Icon={icon}\nX-Beutl-AppIconOverride=true\nTryExec=/usr/bin/beutl\n"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(integration.Launcher, Is.EqualTo(LinuxAppLauncher.Debian));
-            Assert.That(File.ReadAllBytes(Override(dataHome)), Is.EqualTo(System.Text.Encoding.UTF8.GetBytes(expected)), "No BOM either.");
+            Assert.That(
+                File.ReadAllBytes(Override(dataHome)),
+                Is.EqualTo(System.Text.Encoding.UTF8.GetBytes(expected)),
+                "No BOM either."
+            );
             Assert.That(File.ReadAllBytes(DebianIcon(dataHome)), Is.EqualTo(s_light));
             Assert.That(File.ReadAllText(SystemFile), Is.EqualTo(SystemDesktopFile));
         });
@@ -134,14 +151,22 @@ public sealed class LinuxAppIconIntegrationTests
         integration.Apply(AppIconVariant.Light);
 
         // A package update changes Exec= and adds an action; Beutl starts again with Light.
-        File.WriteAllText(SystemFile, SystemDesktopFile.Replace("%U", "--new %U") + "\n[Desktop Action New]\nName=New\nExec=/usr/bin/beutl --new\nIcon=new\n");
+        File.WriteAllText(
+            SystemFile,
+            SystemDesktopFile.Replace("%U", "--new %U")
+                + "\n[Desktop Action New]\nName=New\nExec=/usr/bin/beutl --new\nIcon=new\n"
+        );
         integration.Apply(AppIconVariant.Light);
 
         string written = File.ReadAllText(Override(UserData));
         Assert.Multiple(() =>
         {
             Assert.That(written, Does.Contain("\nExec=/usr/bin/beutl --new %U\n"));
-            Assert.That(written, Does.EndWith("\n[Desktop Action New]\nName=New\nExec=/usr/bin/beutl --new\nIcon=new\n"), "Only [Desktop Entry]'s icon changes.");
+            Assert.That(
+                written,
+                Does.EndWith("\n[Desktop Action New]\nName=New\nExec=/usr/bin/beutl --new\nIcon=new\n"),
+                "Only [Desktop Entry]'s icon changes."
+            );
         });
     }
 
@@ -184,7 +209,10 @@ public sealed class LinuxAppIconIntegrationTests
         {
             held?.Dispose();
             if (!OperatingSystem.IsWindows())
-                File.SetUnixFileMode(applications, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                File.SetUnixFileMode(
+                    applications,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                );
         }
 
         Assume.That(File.Exists(Override(UserData)), "The override's removal was not refused.");
@@ -235,7 +263,13 @@ public sealed class LinuxAppIconIntegrationTests
     [TestCase("deb program without the deb's desktop file", LinuxAppIconIntegration.DebianProgram, false, false, null)]
     [TestCase("FLATPAK_ID outside a sandbox", "/home/user/Beutl/Beutl", false, false, "net.beditor.Beutl")]
     [TestCase("another Flatpak's sandbox", "/app/lib/beutl/Beutl", false, true, "org.example.Other")]
-    public void Other_layouts_do_nothing(string _, string processPath, bool debInstalled, bool sandbox, string? flatpakId)
+    public void Other_layouts_do_nothing(
+        string _,
+        string processPath,
+        bool debInstalled,
+        bool sandbox,
+        string? flatpakId
+    )
     {
         if (debInstalled)
             WriteSystemFile();
@@ -247,7 +281,8 @@ public sealed class LinuxAppIconIntegrationTests
             _root,
             Variables(("HOME", _home), ("FLATPAK_ID", flatpakId)),
             processPath,
-            () => throw new AssertionException("Nothing reads the light icon."));
+            () => throw new AssertionException("Nothing reads the light icon.")
+        );
 
         integration.Apply(AppIconVariant.Light);
         integration.Apply(AppIconVariant.Dark);
@@ -267,7 +302,8 @@ public sealed class LinuxAppIconIntegrationTests
             _root,
             Variables(("HOME", _home), ("FLATPAK_ID", "net.beditor.Beutl")),
             "/app/lib/beutl/Beutl",
-            () => throw new FileNotFoundException("The light icon is not in this build."));
+            () => throw new FileNotFoundException("The light icon is not in this build.")
+        );
 
         integration.Apply(AppIconVariant.Light);
 
@@ -297,9 +333,11 @@ public sealed class LinuxAppIconIntegrationTests
                 ("HOME", _home),
                 ("FLATPAK_ID", "net.beditor.Beutl"),
                 ("XDG_DATA_HOME", SandboxData),
-                ("HOST_XDG_DATA_HOME", hostXdgDataHome)),
+                ("HOST_XDG_DATA_HOME", hostXdgDataHome)
+            ),
             "/app/lib/beutl/Beutl",
-            () => s_light);
+            () => s_light
+        );
     }
 
     private LinuxAppIconIntegration Debian(string? xdgDataHome = null)
@@ -309,7 +347,8 @@ public sealed class LinuxAppIconIntegrationTests
             _root,
             Variables(("HOME", _home), ("XDG_DATA_HOME", xdgDataHome)),
             LinuxAppIconIntegration.DebianProgram,
-            () => s_light);
+            () => s_light
+        );
     }
 
     private void WriteSystemFile()
@@ -318,8 +357,8 @@ public sealed class LinuxAppIconIntegrationTests
         File.WriteAllText(SystemFile, SystemDesktopFile);
     }
 
-    private static Func<string, string?> Variables(params (string Name, string? Value)[] variables)
-        => name => variables.FirstOrDefault(variable => variable.Name == name).Value;
+    private static Func<string, string?> Variables(params (string Name, string? Value)[] variables) =>
+        name => variables.FirstOrDefault(variable => variable.Name == name).Value;
 
     // Sets every file and directory under root to an old time and gives back the times.
     private static Dictionary<string, DateTime> Backdate(string root)
@@ -328,15 +367,23 @@ public sealed class LinuxAppIconIntegrationTests
             File.SetLastWriteTimeUtc(file, s_old);
 
         // Deepest first, as setting a directory's time does not move its parent's.
-        foreach (string directory in Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories).OrderByDescending(path => path.Length))
+        foreach (
+            string directory in Directory
+                .EnumerateDirectories(root, "*", SearchOption.AllDirectories)
+                .OrderByDescending(path => path.Length)
+        )
             Directory.SetLastWriteTimeUtc(directory, s_old);
 
         Directory.SetLastWriteTimeUtc(root, s_old);
         return Times(root);
     }
 
-    private static Dictionary<string, DateTime> Times(string root)
-        => Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)
+    private static Dictionary<string, DateTime> Times(string root) =>
+        Directory
+            .EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)
             .Append(root)
-            .ToDictionary(path => path, path => Directory.Exists(path) ? Directory.GetLastWriteTimeUtc(path) : File.GetLastWriteTimeUtc(path));
+            .ToDictionary(
+                path => path,
+                path => Directory.Exists(path) ? Directory.GetLastWriteTimeUtc(path) : File.GetLastWriteTimeUtc(path)
+            );
 }

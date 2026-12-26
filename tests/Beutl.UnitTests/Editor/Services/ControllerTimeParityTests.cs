@@ -25,18 +25,23 @@ public class ControllerTimeParityTests
     {
         PropertyInfo[] properties = typeof(DrawableTimeController)
             .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .Where(property => property.PropertyType.IsGenericType
+            .Where(property =>
+                property.PropertyType.IsGenericType
                 && property.PropertyType.GetGenericTypeDefinition() == typeof(IExpressionProperty<>)
-                && property.Name != nameof(DrawableTimeController.Target))
+                && property.Name != nameof(DrawableTimeController.Target)
+            )
             .ToArray();
-        MethodInfo setExpression = typeof(ControllerTimeParityTests)
-            .GetMethod(nameof(SetExpression), BindingFlags.NonPublic | BindingFlags.Static)!;
+        MethodInfo setExpression = typeof(ControllerTimeParityTests).GetMethod(
+            nameof(SetExpression),
+            BindingFlags.NonPublic | BindingFlags.Static
+        )!;
 
         Assert.That(properties, Is.Not.Empty);
         foreach (PropertyInfo property in properties)
         {
             var controller = new DrawableTimeController();
-            setExpression.MakeGenericMethod(property.PropertyType.GenericTypeArguments[0])
+            setExpression
+                .MakeGenericMethod(property.PropertyType.GenericTypeArguments[0])
                 .Invoke(null, [property.GetValue(controller)]);
 
             Assert.That(MediaTimeMapping.HasTimeExpression(controller), Is.True, property.Name);
@@ -116,7 +121,14 @@ public class ControllerTimeParityTests
                 break;
         }
 
-        var mapping = new MediaTimeMapping(element, video, video.Speed, [new(controller, video)], sampleRate: 60, sourceDuration: Seconds(20));
+        var mapping = new MediaTimeMapping(
+            element,
+            video,
+            video.Speed,
+            [new(controller, video)],
+            sampleRate: 60,
+            sourceDuration: Seconds(20)
+        );
 
         foreach (double local in new[] { 0, 0.3, 2.25, 4.9, 5.75 })
         {
@@ -126,12 +138,16 @@ public class ControllerTimeParityTests
             var source = (SourceVideo.Resource)resource.Target!;
             MediaTime played = source.RequestedPosition + source.OffsetPosition;
 
-            Assert.That(mapping.MapControllerTime(Seconds(local)).Flicks, Is.EqualTo(played.Flicks).Within(1),
-                $"{rule} at {local}s");
+            Assert.That(
+                mapping.MapControllerTime(Seconds(local)).Flicks,
+                Is.EqualTo(played.Flicks).Within(1),
+                $"{rule} at {local}s"
+            );
             if (rule == "negative offset on a split grid")
             {
-                MediaTime mappedSource = mapping.Range(Seconds(local), Seconds(local),
-                    extrapolate: false, conservative: false).Min;
+                MediaTime mappedSource = mapping
+                    .Range(Seconds(local), Seconds(local), extrapolate: false, conservative: false)
+                    .Min;
                 Assert.That(mappedSource.Flicks, Is.EqualTo(played.Flicks).Within(1), $"{rule} source at {local}s");
             }
         }
@@ -146,8 +162,9 @@ public class ControllerTimeParityTests
                 using var resource = (DrawableTimeController.Resource)controller.ToResource(context);
                 var source = (SourceVideo.Resource)resource.Target!;
                 MediaTime played = source.RequestedPosition + source.OffsetPosition;
-                MediaTime mapped = mapping.Range(Seconds(local), Seconds(local),
-                    extrapolate: false, conservative: false).Min;
+                MediaTime mapped = mapping
+                    .Range(Seconds(local), Seconds(local), extrapolate: false, conservative: false)
+                    .Min;
                 Assert.That(mapped.Flicks, Is.EqualTo(played.Flicks).Within(1), $"{rule} source at {local}s");
             }
         }
@@ -173,8 +190,14 @@ public class ControllerTimeParityTests
         element.AddObject(outer);
         element.AddObject(inner);
         element.AddObject(video);
-        var mapping = new MediaTimeMapping(element, video, video.Speed,
-            [new(outer, inner), new(inner, video)], sampleRate: 60, sourceDuration: Seconds(20));
+        var mapping = new MediaTimeMapping(
+            element,
+            video,
+            video.Speed,
+            [new(outer, inner), new(inner, video)],
+            sampleRate: 60,
+            sourceDuration: Seconds(20)
+        );
 
         foreach (double local in new[] { 0, 0.3, 0.6, 1.5, 2.0, 4.9 })
         {
@@ -182,13 +205,14 @@ public class ControllerTimeParityTests
             using var resource = (DrawableTimeController.Resource)outer.ToResource(context);
             var source = (SourceVideo.Resource)((DrawableTimeController.Resource)resource.Target!).Target!;
             MediaTime played = source.RequestedPosition + source.OffsetPosition;
-            MediaTime mapped = mapping.Range(Seconds(local), Seconds(local),
-                extrapolate: false, conservative: false).Min;
+            MediaTime mapped = mapping
+                .Range(Seconds(local), Seconds(local), extrapolate: false, conservative: false)
+                .Min;
 
             Assert.That(mapped.Flicks, Is.EqualTo(played.Flicks).Within(1), $"nested at {local}s");
         }
     }
 
-    private static void SetExpression<T>(object property)
-        => ((IExpressionProperty<T>)property).Expression = Expression.Create<T>("0");
+    private static void SetExpression<T>(object property) =>
+        ((IExpressionProperty<T>)property).Expression = Expression.Create<T>("0");
 }

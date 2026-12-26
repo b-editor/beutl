@@ -86,7 +86,8 @@ public class PackageDirectoryDisplayNameTests
         {
             Assert.That(
                 items.Where(item => item.FullPath == first || item.FullPath == second).Select(item => item.Name.Value),
-                Is.EqualTo(new[] { _id + ".B", "Zebra Pack" }));
+                Is.EqualTo(new[] { _id + ".B", "Zebra Pack" })
+            );
         }
         finally
         {
@@ -123,14 +124,23 @@ public class PackageDirectoryDisplayNameTests
         File.WriteAllText(Path.Combine(installed, $"{id}.{version}.nupkg"), "");
         File.WriteAllText(
             Path.Combine(installed, id + ".nuspec"),
-            $"<package><metadata><id>{id}</id><version>{version}</version><title>New release</title><authors>tests</authors><description>tests</description><tags>{PackageKinds.TemplateTag}</tags></metadata></package>");
+            $"<package><metadata><id>{id}</id><version>{version}</version><title>New release</title><authors>tests</authors><description>tests</description><tags>{PackageKinds.TemplateTag}</tags></metadata></package>"
+        );
 
         string directory = Path.Combine(BeutlEnvironment.GetTemplatesDirectoryPath(), id);
         Directory.CreateDirectory(directory);
         _directories.Add(directory);
         File.WriteAllText(
             Path.Combine(directory, ".beutl-package-owner"),
-            JsonSerializer.Serialize(new { Name = id, Version = version, DeploymentId = Guid.NewGuid().ToString("N") }));
+            JsonSerializer.Serialize(
+                new
+                {
+                    Name = id,
+                    Version = version,
+                    DeploymentId = Guid.NewGuid().ToString("N"),
+                }
+            )
+        );
         if (storeName is not null)
             PackageDisplayNames.Default.Remember(id, storeName);
         return directory;

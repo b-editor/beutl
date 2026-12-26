@@ -13,32 +13,49 @@ using ModelContextProtocol.Server;
 namespace Beutl.AgentToolkit.Tools;
 
 public sealed record ElementTemplateSummary(string TemplateId, string Name, bool IsElementSet);
+
 public sealed record ListElementTemplatesResponse(IReadOnlyList<ElementTemplateSummary> Templates);
+
 public sealed record AddElementFromTemplateResponse(IReadOnlyList<string> CreatedElementIds);
 
 [McpServerToolType]
 public sealed partial class ElementTemplateTools(
-    AgentSessionManager sessions, ObjectTemplateService templates, GlobalConfiguration configuration) : ToolBase
+    AgentSessionManager sessions,
+    ObjectTemplateService templates,
+    GlobalConfiguration configuration
+) : ToolBase
 {
     [McpServerTool(Name = "list_element_templates", ReadOnly = true)]
     [Description("Lists saved element and element-set templates in the Beutl profile and returns their IDs.")]
-    public ToolResult<ListElementTemplatesResponse> ListElementTemplates()
-        => Execute(() => new ListElementTemplatesResponse(
-            ElementTemplateResolver.FindElementTemplates(templates).Select(Summarize).ToArray()));
+    public ToolResult<ListElementTemplatesResponse> ListElementTemplates() =>
+        Execute(() =>
+            new ListElementTemplatesResponse(
+                ElementTemplateResolver.FindElementTemplates(templates).Select(Summarize).ToArray()
+            )
+        );
 
     [McpServerTool(Name = "save_element_template")]
-    [Description("Saves elements from the target scene to the Beutl profile's template library and returns the saved template. A set preserves relative timing, layers, and groups among the saved elements.")]
+    [Description(
+        "Saves elements from the target scene to the Beutl profile's template library and returns the saved template. A set preserves relative timing, layers, and groups among the saved elements."
+    )]
     public ValueTask<ToolResult<ElementTemplateSummary>> SaveElementTemplate(
-        [Description("Template name. Beutl adds a numeric suffix when the name already exists.")]
-        string name,
-        [Description("Element IDs from read_document_summary. Omit only in a live editor to save its selected clips and their groups.")]
-        string[]? elementIds = null,
-        CancellationToken cancellationToken = default)
-        => ExecuteAsync(async () =>
+        [Description("Template name. Beutl adds a numeric suffix when the name already exists.")] string name,
+        [Description(
+            "Element IDs from read_document_summary. Omit only in a live editor to save its selected clips and their groups."
+        )]
+            string[]? elementIds = null,
+        CancellationToken cancellationToken = default
+    ) =>
+        ExecuteAsync(async () =>
         {
             string templateName = ReadTemplateName(name);
             IEditingSession session = sessions.RequireSession();
-            ObjectTemplateItem? saved = await SaveTemplateAsync(session, templateName, ResolveContent, cancellationToken)
+            ObjectTemplateItem? saved = await SaveTemplateAsync(
+                    session,
+                    templateName,
+                    ResolveContent,
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             return saved is not null
                 ? Summarize(saved)
@@ -46,16 +63,22 @@ public sealed partial class ElementTemplateTools(
 
             ICoreSerializable ResolveContent(Scene scene)
             {
-                IReadOnlyList<Element> elements = elementIds is null && session is LiveEditingSession liveSession
-                    ? liveSession.Elements.GetSelectedElements()
-                    : ReadElements(scene, elementIds);
+                IReadOnlyList<Element> elements =
+                    elementIds is null && session is LiveEditingSession liveSession
+                        ? liveSession.Elements.GetSelectedElements()
+                        : ReadElements(scene, elementIds);
                 if (elements.Count == 0)
-                    throw ReconcileException.Rejected("Select at least one element in the target editor or pass elementIds.", nameof(elementIds));
+                    throw ReconcileException.Rejected(
+                        "Select at least one element in the target editor or pass elementIds.",
+                        nameof(elementIds)
+                    );
 
                 if (elements.FirstOrDefault(element => element.IsRecoveryProtected) is { } protectedElement)
                 {
-                    throw ReconcileException.Rejected("Repair this recovery-protected element before saving it as a template.",
-                        protectedElement.Id.Value.ToString());
+                    throw ReconcileException.Rejected(
+                        "Repair this recovery-protected element before saving it as a template.",
+                        protectedElement.Id.Value.ToString()
+                    );
                 }
 
                 return ElementTemplateResolver.CreateTemplateContent(scene, elements);
@@ -63,22 +86,27 @@ public sealed partial class ElementTemplateTools(
         });
 
     [McpServerTool(Name = "add_element_from_template")]
-    [Description("Adds a saved element or set at the requested timeline placement using Beutl's template placement rules. Returns the new element IDs. The insertion is one undo step.")]
+    [Description(
+        "Adds a saved element or set at the requested timeline placement using Beutl's template placement rules. Returns the new element IDs. The insertion is one undo step."
+    )]
     public ValueTask<ToolResult<AddElementFromTemplateResponse>> AddElementFromTemplate(
-        [Description("Template ID from list_element_templates or save_element_template.")]
-        string templateId,
-        [Description("Placement in seconds from timeline zero, rounded to the nearest frame.")]
-        double timeSeconds,
-        [Description("Zero-based target layer. A set uses this as its lowest layer.")]
-        int layer,
-        CancellationToken cancellationToken = default)
-        => ExecuteAsync(async () =>
+        [Description("Template ID from list_element_templates or save_element_template.")] string templateId,
+        [Description("Placement in seconds from timeline zero, rounded to the nearest frame.")] double timeSeconds,
+        [Description("Zero-based target layer. A set uses this as its lowest layer.")] int layer,
+        CancellationToken cancellationToken = default
+    ) =>
+        ExecuteAsync(async () =>
         {
             Guid id = ReadId(templateId, nameof(templateId));
-            ObjectTemplateItem[] matches = ElementTemplateResolver.FindElementTemplates(templates)
-                .Where(template => template.Id == id).Take(2).ToArray();
+            ObjectTemplateItem[] matches = ElementTemplateResolver
+                .FindElementTemplates(templates)
+                .Where(template => template.Id == id)
+                .Take(2)
+                .ToArray();
             if (matches.Length == 0)
-                throw new ReconcileException(new ToolError(ErrorCode.StaleHandle, "Element template was not found.", templateId));
+                throw new ReconcileException(
+                    new ToolError(ErrorCode.StaleHandle, "Element template was not found.", templateId)
+                );
             if (matches.Length > 1)
                 throw ReconcileException.Rejected("More than one element template has this ID.", templateId);
             if (layer < 0)
@@ -92,34 +120,55 @@ public sealed partial class ElementTemplateTools(
                     Scene scene = RequireSceneRoot(live);
                     return (scene, Describe(scene));
                 });
-                ElementAddResult result = await live.Elements.AddElementsAsync(
-                    targetScene, [liveDescription], CaptureLockedTransitionValidation, cancellationToken).ConfigureAwait(false);
+                ElementAddResult result = await live
+                    .Elements.AddElementsAsync(
+                        targetScene,
+                        [liveDescription],
+                        CaptureLockedTransitionValidation,
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
                 if (result.Failure is { } failure)
                 {
-                    if (failure.Exception is ReconcileException protectedEdit) throw protectedEdit;
-                    throw ReconcileException.Rejected(failure.Message, failure is LockedElementLayerFailure ? nameof(layer) : templateId);
+                    if (failure.Exception is ReconcileException protectedEdit)
+                        throw protectedEdit;
+                    throw ReconcileException.Rejected(
+                        failure.Message,
+                        failure is LockedElementLayerFailure ? nameof(layer) : templateId
+                    );
                 }
 
                 return ToResponse(result.Elements);
             }
 
-            return session.EditOnSession(() =>
-            {
-                Scene scene = RequireSceneRoot(session);
-                ElementDescription description = Describe(scene);
-                IReadOnlyList<Element> added = [];
-                session.History.ExecuteInTransaction(() =>
+            return session.EditOnSession(
+                () =>
                 {
-                    Action? validate = CaptureLockedTransitionValidation(scene);
-                    added = AddToFileScene(scene, description);
-                    validate?.Invoke();
-                }, CommandNames.AddElement, cancellationToken: cancellationToken);
-                session.MarkDirtyIfFileSession();
-                return ToResponse(added);
-            }, cancellationToken);
+                    Scene scene = RequireSceneRoot(session);
+                    ElementDescription description = Describe(scene);
+                    IReadOnlyList<Element> added = [];
+                    session.History.ExecuteInTransaction(
+                        () =>
+                        {
+                            Action? validate = CaptureLockedTransitionValidation(scene);
+                            added = AddToFileScene(scene, description);
+                            validate?.Invoke();
+                        },
+                        CommandNames.AddElement,
+                        cancellationToken: cancellationToken
+                    );
+                    session.MarkDirtyIfFileSession();
+                    return ToResponse(added);
+                },
+                cancellationToken
+            );
 
-            ElementDescription Describe(Scene scene) => ElementTemplateResolver.CreateDescription(
-                matches[0], ReadFrameTime(scene, timeSeconds, nameof(timeSeconds)), layer);
+            ElementDescription Describe(Scene scene) =>
+                ElementTemplateResolver.CreateDescription(
+                    matches[0],
+                    ReadFrameTime(scene, timeSeconds, nameof(timeSeconds)),
+                    layer
+                );
         });
 
     private IReadOnlyList<Element> AddToFileScene(Scene scene, ElementDescription description)
@@ -131,9 +180,15 @@ public sealed partial class ElementTemplateTools(
         if (elements.Length == 0)
             throw ReconcileException.Rejected("The element-set template holds no elements.", "templateId");
 
-        if (!ElementDescriptionMaterializer.TryAddToScene(scene, elements,
-                description.Source is ElementSource.ElementSetTemplate, stackFrom: null,
-                configuration.EditorConfig.AutoAdjustSceneDuration.Value))
+        if (
+            !ElementDescriptionMaterializer.TryAddToScene(
+                scene,
+                elements,
+                description.Source is ElementSource.ElementSetTemplate,
+                stackFrom: null,
+                configuration.EditorConfig.AutoAdjustSceneDuration.Value
+            )
+        )
         {
             throw ReconcileException.Rejected("No free placement was found for the element-set template.", "layer");
         }
@@ -143,13 +198,21 @@ public sealed partial class ElementTemplateTools(
     }
 
     private async ValueTask<ObjectTemplateItem?> SaveTemplateAsync(
-        IEditingSession session, string name, Func<Scene, ICoreSerializable> resolveContent, CancellationToken cancellationToken)
+        IEditingSession session,
+        string name,
+        Func<Scene, ICoreSerializable> resolveContent,
+        CancellationToken cancellationToken
+    )
     {
         if (session is LiveEditingSession live)
         {
             ValueTask<ObjectTemplateItem?> pending = await live.ExecuteHistoryMutationAsync(
-                static _ => true, history => !history.IsEditing ? Save() : throw new UserEditingException(),
-                cancellationToken, waitForEditSession: true).ConfigureAwait(false);
+                    static _ => true,
+                    history => !history.IsEditing ? Save() : throw new UserEditingException(),
+                    cancellationToken,
+                    waitForEditSession: true
+                )
+                .ConfigureAwait(false);
             return await pending.ConfigureAwait(false);
         }
 
@@ -158,7 +221,12 @@ public sealed partial class ElementTemplateTools(
         ValueTask<ObjectTemplateItem?> Save()
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return templates.AddFromInstanceAsync(resolveContent(RequireSceneRoot(session)), name, cancellationToken, session.Fonts);
+            return templates.AddFromInstanceAsync(
+                resolveContent(RequireSceneRoot(session)),
+                name,
+                cancellationToken,
+                session.Fonts
+            );
         }
     }
 
@@ -170,12 +238,14 @@ public sealed partial class ElementTemplateTools(
             : throw ReconcileException.Rejected(Strings.TemplateInvalidName, nameof(name));
     }
 
-    private static Guid ReadId(string value, string target)
-        => Guid.TryParse(value, out Guid id) && id != Guid.Empty ? id : throw ReconcileException.Rejected(Strings.TemplateInvalidId, target);
+    private static Guid ReadId(string value, string target) =>
+        Guid.TryParse(value, out Guid id) && id != Guid.Empty
+            ? id
+            : throw ReconcileException.Rejected(Strings.TemplateInvalidId, target);
 
-    private static ElementTemplateSummary Summarize(ObjectTemplateItem template)
-        => new(template.Id.ToString(), template.Name.Value, template.BaseType == typeof(ElementSet));
+    private static ElementTemplateSummary Summarize(ObjectTemplateItem template) =>
+        new(template.Id.ToString(), template.Name.Value, template.BaseType == typeof(ElementSet));
 
-    private static AddElementFromTemplateResponse ToResponse(IEnumerable<Element> elements)
-        => new(ElementIds(elements));
+    private static AddElementFromTemplateResponse ToResponse(IEnumerable<Element> elements) =>
+        new(ElementIds(elements));
 }

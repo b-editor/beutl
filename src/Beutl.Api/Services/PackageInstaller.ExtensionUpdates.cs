@@ -23,17 +23,28 @@ public partial class PackageInstaller
 
     // Both ends of an update are part of its location. A postponed Beutl update or a manually
     // replaced extension cannot apply a download meant for another version.
-    private static string ExtensionUpdateDirectory(PackageIdentity installed)
-        => Path.Combine(Helper.AppRoot, "extensionUpdates", ValidatePackageName(installed.Id).ToLowerInvariant(), installed.Version.ToNormalizedString());
+    private static string ExtensionUpdateDirectory(PackageIdentity installed) =>
+        Path.Combine(
+            Helper.AppRoot,
+            "extensionUpdates",
+            ValidatePackageName(installed.Id).ToLowerInvariant(),
+            installed.Version.ToNormalizedString()
+        );
 
-    private static string ExtensionUpdateDirectory(PackageIdentity installed, NuGetVersion host)
-        => Path.Combine(ExtensionUpdateDirectory(installed), host.ToNormalizedString());
+    private static string ExtensionUpdateDirectory(PackageIdentity installed, NuGetVersion host) =>
+        Path.Combine(ExtensionUpdateDirectory(installed), host.ToNormalizedString());
 
     private static string StagedName(string id, NuGetVersion version) => $"{id}.{version.ToNormalizedString()}";
 
-    internal Task<ExtensionUpdateStageResult> StageExtensionUpdateAsync(PackageIdentity installed, Release release,
-        NuGetVersion host, bool appUpdate, CancellationToken token, Func<bool>? isCurrent = null)
-        => TrackAsync(async () =>
+    internal Task<ExtensionUpdateStageResult> StageExtensionUpdateAsync(
+        PackageIdentity installed,
+        Release release,
+        NuGetVersion host,
+        bool appUpdate,
+        CancellationToken token,
+        Func<bool>? isCurrent = null
+    ) =>
+        TrackAsync(async () =>
         {
             var candidate = new PackageIdentity(installed.Id, NuGetVersion.Parse(release.Version.Value));
             string hostDirectory = ExtensionUpdateDirectory(installed, host);
@@ -45,15 +56,20 @@ public partial class PackageInstaller
             bool CanStage() => (isCurrent?.Invoke() ?? true) && !File.Exists(rejected);
             using (await _apiApplication.Lock.LockAsync(token))
             {
-                if (!CanStage()) return ExtensionUpdateStageResult.Skipped;
+                if (!CanStage())
+                    return ExtensionUpdateStageResult.Skipped;
             }
-            if (Directory.Exists(ready)) return await FinishStagingAsync(ready).ConfigureAwait(false);
+            if (Directory.Exists(ready))
+                return await FinishStagingAsync(ready).ConfigureAwait(false);
             // A download waiting for a license is discarded, so it is not fetched again until the license is accepted.
-            if (IsAwaitingLicense(unaccepted)) return ExtensionUpdateStageResult.RequiresLicenseAcceptance;
+            if (IsAwaitingLicense(unaccepted))
+                return ExtensionUpdateStageResult.RequiresLicenseAcceptance;
 
             RemoveAbandonedDrafts(installed);
             // Publish the whole local feed together. Startup never selects a partially downloaded graph.
-            string draft = Directory.CreateDirectory(Path.Combine(directory, $".preparing-{Guid.NewGuid():N}")).FullName;
+            string draft = Directory
+                .CreateDirectory(Path.Combine(directory, $".preparing-{Guid.NewGuid():N}"))
+                .FullName;
             try
             {
                 string archive = Path.Combine(draft, name + ".nupkg");
@@ -61,22 +77,42 @@ public partial class PackageInstaller
 
                 var source = _sourceRepositoryProvider.CreateRepository(new PackageSource(draft));
                 var logger = new LoggerAdapter(_logger);
-                var graph = await ResolvePackageGraphAsync(candidate, Helper.GetFrameworkName(), [source, .. GetInstallSources()],
-                    null, logger, token, useCurrentHostLibraries: host == NuGetVersion.Parse(BeutlApplication.Version)).ConfigureAwait(false);
+                var graph = await ResolvePackageGraphAsync(
+                        candidate,
+                        Helper.GetFrameworkName(),
+                        [source, .. GetInstallSources()],
+                        null,
+                        logger,
+                        token,
+                        useCurrentHostLibraries: host == NuGetVersion.Parse(BeutlApplication.Version)
+                    )
+                    .ConfigureAwait(false);
                 foreach (var dep in graph.Where(dep => !candidate.Equals(dep)))
                 {
-                    SourceRepository repository = dep.Source ?? throw new InvalidDataException($"'{dep}' has no package source.");
-                    using var output = File.Create(Path.Combine(draft, $"{dep.Id}.{dep.Version.ToNormalizedString()}.nupkg"));
+                    SourceRepository repository = dep.Source
+                        ?? throw new InvalidDataException($"'{dep}' has no package source.");
+                    using var output = File.Create(
+                        Path.Combine(draft, $"{dep.Id}.{dep.Version.ToNormalizedString()}.nupkg")
+                    );
                     // The packages.config source supplies the archive path and has no FindPackageByIdResource.
-                    if (repository.FeedTypeOverride == FeedType.FileSystemPackagesConfig && dep.DownloadUri is { IsFile: true } archiveUri)
+                    if (
+                        repository.FeedTypeOverride == FeedType.FileSystemPackagesConfig
+                        && dep.DownloadUri is { IsFile: true } archiveUri
+                    )
                     {
                         using var input = File.OpenRead(archiveUri.LocalPath);
                         await input.CopyToAsync(output, token).ConfigureAwait(false);
                         continue;
                     }
-                    var resource = await repository.GetResourceAsync<FindPackageByIdResource>(token).ConfigureAwait(false)
+                    var resource = await repository
+                        .GetResourceAsync<FindPackageByIdResource>(token)
+                        .ConfigureAwait(false)
                         ?? throw new InvalidOperationException($"The source cannot download '{dep}'.");
-                    if (!await resource.CopyNupkgToStreamAsync(dep.Id, dep.Version, output, _cacheContext, logger, token).ConfigureAwait(false))
+                    if (
+                        !await resource
+                            .CopyNupkgToStreamAsync(dep.Id, dep.Version, output, _cacheContext, logger, token)
+                            .ConfigureAwait(false)
+                    )
                         throw new InvalidDataException($"Could not prepare dependency '{dep}'.");
                 }
                 return await FinishStagingAsync(draft).ConfigureAwait(false);
@@ -88,11 +124,15 @@ public partial class PackageInstaller
 
             async Task<ExtensionUpdateStageResult> FinishStagingAsync(string feed)
             {
-                PackageIdentity[] waiting = [.. FindUnacceptedLicenses(Directory.EnumerateFiles(feed, "*.nupkg"), token)];
+                PackageIdentity[] waiting =
+                [
+                    .. FindUnacceptedLicenses(Directory.EnumerateFiles(feed, "*.nupkg"), token),
+                ];
                 // A manual change during the download takes precedence over publishing its result.
                 using var lease = await _apiApplication.Lock.LockAsync(token);
                 token.ThrowIfCancellationRequested();
-                if (!CanStage()) return ExtensionUpdateStageResult.Skipped;
+                if (!CanStage())
+                    return ExtensionUpdateStageResult.Skipped;
                 if (waiting.Length > 0)
                 {
                     File.WriteAllLines(unaccepted, waiting.Select(p => $"{p.Id}/{p.Version.ToNormalizedString()}"));
@@ -117,19 +157,26 @@ public partial class PackageInstaller
     private void RemoveAbandonedDrafts(PackageIdentity installed)
     {
         string package = Path.GetDirectoryName(ExtensionUpdateDirectory(installed))!;
-        if (!Directory.Exists(package)) return;
+        if (!Directory.Exists(package))
+            return;
         DateTime abandoned = DateTime.UtcNow.AddDays(-1);
         // A folder that cannot be read must not keep the update from being prepared. The options skip hidden folders by
         // default, and on macOS and Linux the dot makes the drafts hidden.
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            AttributesToSkip = 0,
+        };
         foreach (string draft in Directory.GetDirectories(package, ".preparing-*", options))
         {
-            if (Directory.GetLastWriteTimeUtc(draft) < abandoned) DeleteIfExists(draft);
+            if (Directory.GetLastWriteTimeUtc(draft) < abandoned)
+                DeleteIfExists(draft);
         }
     }
 
-    private bool AreExtensionLicensesAccepted(IEnumerable<string> archives, CancellationToken token)
-        => !FindUnacceptedLicenses(archives, token).Any();
+    private bool AreExtensionLicensesAccepted(IEnumerable<string> archives, CancellationToken token) =>
+        !FindUnacceptedLicenses(archives, token).Any();
 
     private IEnumerable<PackageIdentity> FindUnacceptedLicenses(IEnumerable<string> archives, CancellationToken token)
     {
@@ -137,22 +184,33 @@ public partial class PackageInstaller
         {
             token.ThrowIfCancellationRequested();
             using var reader = new PackageArchiveReader(archive);
-            if (reader.NuspecReader.GetRequireLicenseAcceptance()
-                && !_apiApplication.GetResource<AcceptedLicenseManager>().Accepted.ContainsKey(reader.GetIdentity()))
+            if (
+                reader.NuspecReader.GetRequireLicenseAcceptance()
+                && !_apiApplication.GetResource<AcceptedLicenseManager>().Accepted.ContainsKey(reader.GetIdentity())
+            )
                 yield return reader.GetIdentity();
         }
     }
 
     private bool IsAwaitingLicense(string record)
     {
-        if (!File.Exists(record)) return false;
+        if (!File.Exists(record))
+            return false;
         var accepted = _apiApplication.GetResource<AcceptedLicenseManager>().Accepted;
-        return File.ReadLines(record).Any(line => line.Split('/') is [var id, var version]
-            && NuGetVersion.TryParse(version, out var parsed)
-            && !accepted.ContainsKey(new PackageIdentity(id, parsed)));
+        return File.ReadLines(record)
+            .Any(line =>
+                line.Split('/') is [var id, var version]
+                && NuGetVersion.TryParse(version, out var parsed)
+                && !accepted.ContainsKey(new PackageIdentity(id, parsed))
+            );
     }
 
-    private async Task DownloadExtensionArchiveAsync(PackageIdentity candidate, Release release, string path, CancellationToken token)
+    private async Task DownloadExtensionArchiveAsync(
+        PackageIdentity candidate,
+        Release release,
+        string path,
+        CancellationToken token
+    )
     {
         var asset = await release.GetAssetAsync(token).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(asset.Sha256))
@@ -166,11 +224,18 @@ public partial class PackageInstaller
 
         stream.Position = 0;
         using var reader = new PackageArchiveReader(stream, leaveStreamOpen: true);
-        if (!candidate.Equals(reader.GetIdentity()) || new LocalPackage(reader.NuspecReader).Tags.GetPackageKind() != PackageKind.Extension)
+        if (
+            !candidate.Equals(reader.GetIdentity())
+            || new LocalPackage(reader.NuspecReader).Tags.GetPackageKind() != PackageKind.Extension
+        )
             throw new InvalidDataException("The download is not the requested extension.");
     }
 
-    internal static StagedExtensionUpdate? FindStagedExtensionUpdate(PackageIdentity installed, NuGetVersion host, bool includeStandalone)
+    internal static StagedExtensionUpdate? FindStagedExtensionUpdate(
+        PackageIdentity installed,
+        NuGetVersion host,
+        bool includeStandalone
+    )
     {
         string directory = ExtensionUpdateDirectory(installed, host);
         string app = Path.Combine(directory, WithAppDirectory);
@@ -178,14 +243,18 @@ public partial class PackageInstaller
         StagedExtensionUpdate? latest = null;
         foreach (string channel in includeStandalone ? new[] { app, directory } : [app])
         {
-            if (!Directory.Exists(channel)) continue;
+            if (!Directory.Exists(channel))
+                continue;
             foreach (string feed in Directory.EnumerateDirectories(channel, "*.ready"))
             {
                 string name = Path.GetFileNameWithoutExtension(feed);
-                if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                    && NuGetVersion.TryParse(name[prefix.Length..], out var version) && version > installed.Version
+                if (
+                    name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    && NuGetVersion.TryParse(name[prefix.Length..], out var version)
+                    && version > installed.Version
                     && (latest == null || version > latest.Package.Version)
-                    && !File.Exists(Path.Combine(directory, name + ".rejected")))
+                    && !File.Exists(Path.Combine(directory, name + ".rejected"))
+                )
                 {
                     latest = new(new PackageIdentity(installed.Id, version), feed, channel == app);
                 }
@@ -197,9 +266,20 @@ public partial class PackageInstaller
     internal Task<bool> ResolveStagedExtensionAsync(StagedExtensionUpdate update, CancellationToken token)
     {
         var source = new PackageSource(update.Source);
-        var context = new PackageInstallContext(update.Package.Id, update.Package.Version.ToNormalizedString(), string.Empty);
-        return TrackAsync(() => ResolveDependenciesCoreAsync(context, false, null, token,
-            _sourceRepositoryProvider.CreateRepository(source)));
+        var context = new PackageInstallContext(
+            update.Package.Id,
+            update.Package.Version.ToNormalizedString(),
+            string.Empty
+        );
+        return TrackAsync(() =>
+            ResolveDependenciesCoreAsync(
+                context,
+                false,
+                null,
+                token,
+                _sourceRepositoryProvider.CreateRepository(source)
+            )
+        );
     }
 
     internal void RejectStagedExtensionUpdate(PackageIdentity installed, PackageIdentity candidate, NuGetVersion host)
@@ -209,11 +289,12 @@ public partial class PackageInstaller
         File.WriteAllText(Path.Combine(directory, name + ".rejected"), string.Empty);
         foreach (string channel in new[] { directory, Path.Combine(directory, WithAppDirectory) })
         {
-            if (!Directory.Exists(channel)) continue;
+            if (!Directory.Exists(channel))
+                continue;
             DeleteIfExists(Path.Combine(channel, name + ".ready"));
         }
     }
 
-    internal void ClearStagedExtensionUpdates(PackageIdentity installed)
-        => DeleteIfExists(ExtensionUpdateDirectory(installed));
+    internal void ClearStagedExtensionUpdates(PackageIdentity installed) =>
+        DeleteIfExists(ExtensionUpdateDirectory(installed));
 }

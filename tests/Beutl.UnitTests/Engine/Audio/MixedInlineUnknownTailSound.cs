@@ -30,8 +30,8 @@ public sealed partial class MixedInlineUnknownTailSound : Sound
 
     private sealed class UnknownTailNode : AudioNode
     {
-        public override AudioBuffer Process(AudioProcessContext context)
-            => new(context.SampleRate, 2, context.GetSampleCount());
+        public override AudioBuffer Process(AudioProcessContext context) =>
+            new(context.SampleRate, 2, context.GetSampleCount());
 
         public override AudioBuffer Flush(AudioProcessContext context)
         {

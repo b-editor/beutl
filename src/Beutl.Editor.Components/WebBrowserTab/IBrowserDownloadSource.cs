@@ -11,5 +11,9 @@ internal interface IBrowserDownloadSource : IDisposable
     // history offers no retry for one, and an offer to extensions counts an unknown method as not requestable again.
     string? RequestMethod => null;
 
-    Task<string> SaveAsync(string directory, IProgress<(long Received, long? Total)>? progress, CancellationToken cancellationToken);
+    Task<string> SaveAsync(
+        string directory,
+        IProgress<(long Received, long? Total)>? progress,
+        CancellationToken cancellationToken
+    );
 }

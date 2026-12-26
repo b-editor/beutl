@@ -33,19 +33,25 @@ public sealed class ReferencePropertyEditorViewModel<T> : PropertyEditorViewMode
         : base(property)
     {
         _reference = (IExpressionProperty<T?>)property.GetEngineProperty()!;
-        CurrentTargetName = property.GetObservable()
+        CurrentTargetName = property
+            .GetObservable()
             .CombineLatest(_reference.SubscribeExpressionChange())
             .CombineLatest(CurrentTime)
             .Select(t =>
             {
                 T? target = _reference.Evaluate(new CompositionContext(t.Second));
                 IObservable<T?> targets = Observable.ReturnThenNever(target);
-                if (target is null && _reference.Expression is IReferenceExpression reference
-                    && _reference.GetOwnerObject() is IHierarchical { HierarchicalRoot: { } root })
+                if (
+                    target is null
+                    && _reference.Expression is IReferenceExpression reference
+                    && _reference.GetOwnerObject() is IHierarchical { HierarchicalRoot: { } root }
+                )
                 {
-                    targets = Observable.FromEventPattern<IHierarchical>(
+                    targets = Observable
+                        .FromEventPattern<IHierarchical>(
                             handler => root.DescendantAttached += handler,
-                            handler => root.DescendantAttached -= handler)
+                            handler => root.DescendantAttached -= handler
+                        )
                         .Where(e => e.EventArgs is T added && added.Id.Value == reference.ObjectId)
                         .Select(_ => _reference.Evaluate(new CompositionContext(t.Second)))
                         .Where(current => current is not null)
@@ -59,27 +65,35 @@ public sealed class ReferencePropertyEditorViewModel<T> : PropertyEditorViewMode
             .Select(t =>
             {
                 T? target = t.Target;
-                if (target == null) return Observable.ReturnThenNever<string?>(MessageStrings.PropertyUnset);
+                if (target == null)
+                    return Observable.ReturnThenNever<string?>(MessageStrings.PropertyUnset);
 
                 var changes = target.Name.GetObservable();
                 if (target is IHierarchical hierarchical)
                 {
-                    changes = changes.Merge(Observable.FromEventPattern<HierarchyAttachmentEventArgs>(
-                        handler =>
-                        {
-                            hierarchical.AttachedToHierarchy += handler;
-                            hierarchical.DetachedFromHierarchy += handler;
-                        },
-                        handler =>
-                        {
-                            hierarchical.AttachedToHierarchy -= handler;
-                            hierarchical.DetachedFromHierarchy -= handler;
-                        }).Select(_ => target.Name.Value));
+                    changes = changes.Merge(
+                        Observable
+                            .FromEventPattern<HierarchyAttachmentEventArgs>(
+                                handler =>
+                                {
+                                    hierarchical.AttachedToHierarchy += handler;
+                                    hierarchical.DetachedFromHierarchy += handler;
+                                },
+                                handler =>
+                                {
+                                    hierarchical.AttachedToHierarchy -= handler;
+                                    hierarchical.DetachedFromHierarchy -= handler;
+                                }
+                            )
+                            .Select(_ => target.Name.Value)
+                    );
                 }
 
-                return changes.Select(_ => _reference.Evaluate(new CompositionContext(t.Time)) is { } current
-                    ? (string?)GetDisplayName(current)
-                    : MessageStrings.PropertyUnset);
+                return changes.Select(_ =>
+                    _reference.Evaluate(new CompositionContext(t.Time)) is { } current
+                        ? (string?)GetDisplayName(current)
+                        : MessageStrings.PropertyUnset
+                );
             })
             .Switch()
             .ToReadOnlyReactivePropertySlim()
@@ -90,8 +104,12 @@ public sealed class ReferencePropertyEditorViewModel<T> : PropertyEditorViewMode
 
     public void SetTarget(CoreObject? target)
     {
-        if (IsDisposed || !CanEditProperty.Value
-            || target is not null && (target is not T || CreatesReferenceCycle(target))) return;
+        if (
+            IsDisposed
+            || !CanEditProperty.Value
+            || target is not null && (target is not T || CreatesReferenceCycle(target))
+        )
+            return;
 
         PropertyAdapter.SetValue(null);
         _reference.Expression = target is T typed ? new ReferenceExpression<T?>(typed.Id.Value) : null;
@@ -100,7 +118,8 @@ public sealed class ReferencePropertyEditorViewModel<T> : PropertyEditorViewMode
 
     public IReadOnlyList<TargetObjectInfo> GetAvailableTargets()
     {
-        if (IsDisposed) return [];
+        if (IsDisposed)
+            return [];
         if (typeof(T) == typeof(Scene))
         {
             return this.GetService<Scene>()?.FindHierarchicalParent<Project>() is { } project
@@ -108,9 +127,13 @@ public sealed class ReferencePropertyEditorViewModel<T> : PropertyEditorViewMode
                 : [];
         }
 
-        return [.. TargetObjectSearchHelper.GetAvailableTargets<T>(this)
-            .Where(target => !CreatesReferenceCycle(target.Object))
-            .Select(target => new TargetObjectInfo(GetDisplayName(target.Object), target.Object))];
+        return
+        [
+            .. TargetObjectSearchHelper
+                .GetAvailableTargets<T>(this)
+                .Where(target => !CreatesReferenceCycle(target.Object))
+                .Select(target => new TargetObjectInfo(GetDisplayName(target.Object), target.Object)),
+        ];
     }
 
     // Whether target holds the owner, so showing it would draw the owner inside itself without end. A scene reference ends
@@ -118,7 +141,8 @@ public sealed class ReferencePropertyEditorViewModel<T> : PropertyEditorViewMode
     // not follow scene references.
     private bool CreatesReferenceCycle(CoreObject target)
     {
-        if (target is Scene) return false;
+        if (target is Scene)
+            return false;
 
         CoreObject? owner = _reference.GetOwnerObject();
         var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
@@ -127,8 +151,10 @@ public sealed class ReferencePropertyEditorViewModel<T> : PropertyEditorViewMode
         pending.Push(target);
         while (pending.TryPop(out object? current))
         {
-            if (ReferenceEquals(current, owner)) return true;
-            if (!visited.Add(current)) continue;
+            if (ReferenceEquals(current, owner))
+                return true;
+            if (!visited.Add(current))
+                continue;
 
             foreach (object child in ChildObjects.Of(current))
                 pending.Push(child);
@@ -142,7 +168,7 @@ public sealed class ReferencePropertyEditorViewModel<T> : PropertyEditorViewMode
                     IExpressionProperty<FilterEffect?> effect => effect.Evaluate(context),
                     IExpressionProperty<Transform?> transform => transform.Evaluate(context),
                     IExpressionProperty<Brush?> brush => brush.Evaluate(context),
-                    _ => null
+                    _ => null,
                 };
                 if (referenced != null)
                     pending.Push(referenced);
@@ -152,6 +178,6 @@ public sealed class ReferencePropertyEditorViewModel<T> : PropertyEditorViewMode
         return false;
     }
 
-    private static string GetDisplayName(CoreObject target)
-        => string.IsNullOrEmpty(target.Name.Value) ? CoreObjectHelper.GetDisplayName(target) : target.Name.Value;
+    private static string GetDisplayName(CoreObject target) =>
+        string.IsNullOrEmpty(target.Name.Value) ? CoreObjectHelper.GetDisplayName(target) : target.Name.Value;
 }

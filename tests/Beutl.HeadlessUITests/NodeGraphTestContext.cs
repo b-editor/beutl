@@ -13,11 +13,14 @@ internal static class NodeGraphTestContext
     public static Mock<IEditorContext> Create(INodeGraphMutationService? mutation = null, bool player = false)
     {
         var editor = TestShell.CreateEditorContextMock();
-        editor.Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration))).Returns(TestShell.Configuration);
+        editor
+            .Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration)))
+            .Returns(TestShell.Configuration);
         editor.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestShell.FontManager);
         editor.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
         editor.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(TestShell.Notifications);
-        editor.Setup(x => x.GetService(typeof(IPropertyEditorFactory)))
+        editor
+            .Setup(x => x.GetService(typeof(IPropertyEditorFactory)))
             .Returns(new Mock<IPropertyEditorFactory>().Object);
         if (mutation is not null)
             editor.Setup(x => x.GetService(typeof(INodeGraphMutationService))).Returns(mutation);

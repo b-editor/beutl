@@ -23,7 +23,10 @@ public sealed class BeutlLinkRequestTests
     public void Parses_web_link_with_an_escaped_non_ascii_ref_and_ampersand()
     {
         const string revision = "scene/春のオープニング&v1";
-        Assert.That(BeutlLinkRequest.TryParse(Link + "&ref=" + Uri.EscapeDataString(revision), out var request), Is.True);
+        Assert.That(
+            BeutlLinkRequest.TryParse(Link + "&ref=" + Uri.EscapeDataString(revision), out var request),
+            Is.True
+        );
         Assert.That(request, Is.EqualTo(new RepositoryOpenRequest(Guid.Parse(Id), revision)));
     }
 
@@ -50,8 +53,8 @@ public sealed class BeutlLinkRequestTests
     [TestCase(Link + "&ref=main%7E1")]
     [TestCase(Link + "&ref=main%FF")]
     [TestCase(Link + "&")]
-    public void Rejects_invalid_repository_links(string url)
-        => Assert.That(BeutlLinkRequest.TryParse(url, out _), Is.False);
+    public void Rejects_invalid_repository_links(string url) =>
+        Assert.That(BeutlLinkRequest.TryParse(url, out _), Is.False);
 
     [Test]
     public void Applies_revision_and_uri_length_limits()
@@ -60,9 +63,15 @@ public sealed class BeutlLinkRequestTests
         Assert.That(BeutlLinkRequest.TryParse(Link + "&ref=" + new string('a', 256), out _), Is.False);
         // A 255-character multi-byte Japanese ref percent-encodes past 2,048 chars and must still parse.
         string longJapaneseRef = new('雪', 255);
-        Assert.That(BeutlLinkRequest.TryParse(Link + "&ref=" + Uri.EscapeDataString(longJapaneseRef), out var parsed), Is.True);
+        Assert.That(
+            BeutlLinkRequest.TryParse(Link + "&ref=" + Uri.EscapeDataString(longJapaneseRef), out var parsed),
+            Is.True
+        );
         Assert.That(parsed, Is.EqualTo(new RepositoryOpenRequest(Guid.Parse(Id), longJapaneseRef)));
-        Assert.That(BeutlLinkRequest.TryParse(Link + "&ref=" + new string('a', BeutlLinkRequest.MaxUriLength), out _), Is.False);
+        Assert.That(
+            BeutlLinkRequest.TryParse(Link + "&ref=" + new string('a', BeutlLinkRequest.MaxUriLength), out _),
+            Is.False
+        );
     }
 
     [Test]

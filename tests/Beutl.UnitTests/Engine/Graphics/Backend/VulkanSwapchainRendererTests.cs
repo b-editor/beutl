@@ -40,8 +40,15 @@ public class VulkanSwapchainRendererTests
     public void AFrameGivenADestinationGoesThereWhateverTheStretch()
     {
         var destination = new Beutl.Graphics.Rect(-0.5f, 0.25f, 2f, 1.5f);
-        var renderParams = new RenderParams(1920, 1080, Stretch.Uniform, UIToneMappingOperator.None, 0f,
-            IsSourceLinear: true, Destination: destination);
+        var renderParams = new RenderParams(
+            1920,
+            1080,
+            Stretch.Uniform,
+            UIToneMappingOperator.None,
+            0f,
+            IsSourceLinear: true,
+            Destination: destination
+        );
 
         VulkanSwapchainRenderer.ComputeStretchRects(renderParams, s_view, out PresentPushConstants pc);
 
@@ -53,12 +60,26 @@ public class VulkanSwapchainRendererTests
     [Test]
     public void ACheckerboardSquareReachesTheShaderAsAFractionOfTheSwapchain()
     {
-        var placed = new RenderParams(1920, 1080, Stretch.Uniform, UIToneMappingOperator.None, 0f,
-            IsSourceLinear: true, Destination: new Beutl.Graphics.Rect(0f, 0f, 1f, 1f),
-            Checkerboard: new Beutl.Graphics.Size(0.01f, 0.02f));
+        var placed = new RenderParams(
+            1920,
+            1080,
+            Stretch.Uniform,
+            UIToneMappingOperator.None,
+            0f,
+            IsSourceLinear: true,
+            Destination: new Beutl.Graphics.Rect(0f, 0f, 1f, 1f),
+            Checkerboard: new Beutl.Graphics.Size(0.01f, 0.02f)
+        );
 
         VulkanSwapchainRenderer.ComputeStretchRects(placed, s_view, out PresentPushConstants checkerboard);
-        VulkanSwapchainRenderer.ComputeStretchRects(placed with { Checkerboard = null }, s_view, out PresentPushConstants black);
+        VulkanSwapchainRenderer.ComputeStretchRects(
+            placed with
+            {
+                Checkerboard = null,
+            },
+            s_view,
+            out PresentPushConstants black
+        );
 
         Assert.Multiple(() =>
         {
@@ -71,12 +92,34 @@ public class VulkanSwapchainRendererTests
     [Test]
     public void AFrameAskedForSharpPixelsTellsTheShaderSo()
     {
-        var placed = new RenderParams(1920, 1080, Stretch.Uniform, UIToneMappingOperator.None, 0f,
-            IsSourceLinear: true, Destination: new Beutl.Graphics.Rect(0f, 0f, 1f, 1f), SampleNearest: true);
+        var placed = new RenderParams(
+            1920,
+            1080,
+            Stretch.Uniform,
+            UIToneMappingOperator.None,
+            0f,
+            IsSourceLinear: true,
+            Destination: new Beutl.Graphics.Rect(0f, 0f, 1f, 1f),
+            SampleNearest: true
+        );
 
         VulkanSwapchainRenderer.ComputeStretchRects(placed, s_view, out PresentPushConstants fromPlaced);
-        VulkanSwapchainRenderer.ComputeStretchRects(placed with { Destination = null }, s_view, out PresentPushConstants fromStretch);
-        VulkanSwapchainRenderer.ComputeStretchRects(placed with { SampleNearest = false }, s_view, out PresentPushConstants smooth);
+        VulkanSwapchainRenderer.ComputeStretchRects(
+            placed with
+            {
+                Destination = null,
+            },
+            s_view,
+            out PresentPushConstants fromStretch
+        );
+        VulkanSwapchainRenderer.ComputeStretchRects(
+            placed with
+            {
+                SampleNearest = false,
+            },
+            s_view,
+            out PresentPushConstants smooth
+        );
 
         Assert.Multiple(() =>
         {
@@ -108,8 +151,15 @@ public class VulkanSwapchainRendererTests
 
     private static RenderParams WithDestination(Beutl.Graphics.Rect destination)
     {
-        return new RenderParams(1920, 1080, Stretch.Uniform, UIToneMappingOperator.None, 0f, IsSourceLinear: true,
-            Destination: destination);
+        return new RenderParams(
+            1920,
+            1080,
+            Stretch.Uniform,
+            UIToneMappingOperator.None,
+            0f,
+            IsSourceLinear: true,
+            Destination: destination
+        );
     }
 
     [Test]
@@ -146,7 +196,8 @@ public class VulkanSwapchainRendererTests
         IntPtr view = objc_msgSend_NSRect(
             objc_msgSend(objc_getClass("NSView"), sel_getUid("alloc")),
             sel_getUid("initWithFrame:"),
-            new NSRect(0, 0, 64, 36));
+            new NSRect(0, 0, 64, 36)
+        );
         try
         {
             using var renderer = new VulkanSwapchainRenderer();
@@ -160,8 +211,10 @@ public class VulkanSwapchainRendererTests
                 renderer.RequestRender(
                     Ref<Bitmap>.Create(
                         new Bitmap(16, 9, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb),
-                        presented.Set),
-                    new RenderParams(16, 9, Stretch.Uniform, UIToneMappingOperator.None, 0f, IsSourceLinear: true));
+                        presented.Set
+                    ),
+                    new RenderParams(16, 9, Stretch.Uniform, UIToneMappingOperator.None, 0f, IsSourceLinear: true)
+                );
                 Assert.That(presented.Wait(TimeSpan.FromSeconds(10)), Is.True, "The frame was not presented.");
 
                 renderer.Resize(64, 36);
@@ -170,7 +223,8 @@ public class VulkanSwapchainRendererTests
                 Assert.That(
                     objc_msgSend_NSSize(layer, sel_getUid("drawableSize")),
                     Is.EqualTo(new NSSize(64, 36)),
-                    $"After rebuild {i}, {elapsed.Elapsed} in.");
+                    $"After rebuild {i}, {elapsed.Elapsed} in."
+                );
             }
         }
         finally

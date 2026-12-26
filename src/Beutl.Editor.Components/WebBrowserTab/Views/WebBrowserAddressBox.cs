@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
 
 namespace Beutl.Editor.Components.WebBrowserTab.Views;
@@ -65,13 +64,16 @@ internal sealed partial class WebBrowserAddressBox : TextBox
         SelectAll();
         string? address = Text;
         // Pointer handling may move the caret after focus has been raised.
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (IsFocused && Text == address)
+        Dispatcher.UIThread.Post(
+            () =>
             {
-                SelectAll();
-            }
-        }, DispatcherPriority.Input);
+                if (IsFocused && Text == address)
+                {
+                    SelectAll();
+                }
+            },
+            DispatcherPriority.Input
+        );
     }
 
     protected override void OnLostFocus(FocusChangedEventArgs e)
@@ -113,8 +115,12 @@ internal sealed partial class WebBrowserAddressBox : TextBox
                 SearchSuggestionsChanged?.Invoke(suggestions);
             }
         }
-        catch (Exception ex) when (ex is OperationCanceledException or System.Net.Http.HttpRequestException
-                                  or System.Text.Json.JsonException)
+        catch (Exception ex)
+            when (ex
+                    is OperationCanceledException
+                        or System.Net.Http.HttpRequestException
+                        or System.Text.Json.JsonException
+            )
         {
             // Suggestions are optional: network errors must not interrupt address entry.
         }
@@ -131,8 +137,12 @@ internal sealed partial class WebBrowserAddressBox : TextBox
     {
         bool canComplete = !e.Handled && !IsReadOnly && !string.IsNullOrEmpty(e.Text);
         base.OnTextInput(e);
-        if (!canComplete || Text is not { Length: > 0 } prefix
-            || SelectionStart != SelectionEnd || CaretIndex != prefix.Length)
+        if (
+            !canComplete
+            || Text is not { Length: > 0 } prefix
+            || SelectionStart != SelectionEnd
+            || CaretIndex != prefix.Length
+        )
         {
             return;
         }
@@ -180,10 +190,16 @@ internal sealed partial class WebBrowserAddressBox : TextBox
 
             if (candidate.Length > prefix.Length && candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             {
-                int pathStart = prefix.IndexOf('/', prefix.Contains("://", StringComparison.Ordinal)
-                    ? prefix.IndexOf("://", StringComparison.Ordinal) + 3 : 0);
-                if (pathStart >= 0 && !candidate.AsSpan(pathStart, prefix.Length - pathStart)
-                        .SequenceEqual(prefix.AsSpan(pathStart)))
+                int pathStart = prefix.IndexOf(
+                    '/',
+                    prefix.Contains("://", StringComparison.Ordinal)
+                        ? prefix.IndexOf("://", StringComparison.Ordinal) + 3
+                        : 0
+                );
+                if (
+                    pathStart >= 0
+                    && !candidate.AsSpan(pathStart, prefix.Length - pathStart).SequenceEqual(prefix.AsSpan(pathStart))
+                )
                 {
                     continue;
                 }
@@ -201,9 +217,12 @@ internal sealed partial class WebBrowserAddressBox : TextBox
         try
         {
             string? display = Address;
-            if (!IsFocused && !WebSearchSuggestions.IsSearchQuery(Address)
+            if (
+                !IsFocused
+                && !WebSearchSuggestions.IsSearchQuery(Address)
                 && WebBrowserTabViewModel.TryNormalizeAddress(Address, out Uri uri)
-                && uri != WebBrowserTabViewModel.BlankPage)
+                && uri != WebBrowserTabViewModel.BlankPage
+            )
             {
                 display = uri.IsDefaultPort ? uri.Host : uri.Authority;
             }

@@ -1,6 +1,5 @@
 ﻿using Beutl.Embedding.MediaFoundation.Decoding;
 using Beutl.Media.Decoding;
-
 using Windows.Win32.Media.MediaFoundation;
 
 namespace Beutl.Extensions.MediaFoundation.Tests;
@@ -21,8 +20,10 @@ public class MFReaderTests
             new MediaOptions(MediaMode.AudioVideo),
             new MFDecodingExtension(),
             (_, _) => decoder,
-            static (_, _) => throw new NotSupportedException("audio factory must not be called without an audio stream"),
-            hasAudioStream: static _ => false);
+            static (_, _) =>
+                throw new NotSupportedException("audio factory must not be called without an audio stream"),
+            hasAudioStream: static _ => false
+        );
 
         Assert.Multiple(() =>
         {
@@ -45,13 +46,16 @@ public class MFReaderTests
         // If the file advertises an audio stream, losing audio silently is worse than
         // failing this decoder. Propagate so MFDecoderInfo.Open returns null and the
         // registry can try the next decoder, such as FFmpeg.
-        Assert.Throws<InvalidOperationException>(() => new MFReader(
-            "sample.mp4",
-            new MediaOptions(MediaMode.AudioVideo),
-            new MFDecodingExtension(),
-            (_, _) => decoder,
-            static (_, _) => throw new InvalidOperationException("audio initialization failed"),
-            hasAudioStream: static _ => true));
+        Assert.Throws<InvalidOperationException>(() =>
+            new MFReader(
+                "sample.mp4",
+                new MediaOptions(MediaMode.AudioVideo),
+                new MFDecodingExtension(),
+                (_, _) => decoder,
+                static (_, _) => throw new InvalidOperationException("audio initialization failed"),
+                hasAudioStream: static _ => true
+            )
+        );
 
         Assert.That(decoder.DisposeCount, Is.EqualTo(1));
     }
@@ -61,12 +65,15 @@ public class MFReaderTests
     {
         // With no video stream to fall back to, an audio-open failure is genuine and
         // must propagate so other decoders (e.g. FFmpeg) can retry.
-        Assert.Throws<InvalidOperationException>(() => new MFReader(
-            "sample.mp3",
-            new MediaOptions(MediaMode.Audio),
-            new MFDecodingExtension(),
-            static (_, _) => throw new NotSupportedException("video factory must not be called in audio-only mode"),
-            static (_, _) => throw new InvalidOperationException("audio initialization failed")));
+        Assert.Throws<InvalidOperationException>(() =>
+            new MFReader(
+                "sample.mp3",
+                new MediaOptions(MediaMode.Audio),
+                new MFDecodingExtension(),
+                static (_, _) => throw new NotSupportedException("video factory must not be called in audio-only mode"),
+                static (_, _) => throw new InvalidOperationException("audio initialization failed")
+            )
+        );
     }
 
     [Test]
@@ -77,12 +84,15 @@ public class MFReaderTests
             GetMediaInfoException = new InvalidOperationException("media info failed"),
         };
 
-        Assert.Throws<InvalidOperationException>(() => new MFReader(
-            "sample.mp4",
-            new MediaOptions(MediaMode.Video),
-            new MFDecodingExtension(),
-            (_, _) => decoder,
-            static (_, _) => throw new NotSupportedException()));
+        Assert.Throws<InvalidOperationException>(() =>
+            new MFReader(
+                "sample.mp4",
+                new MediaOptions(MediaMode.Video),
+                new MFDecodingExtension(),
+                (_, _) => decoder,
+                static (_, _) => throw new NotSupportedException()
+            )
+        );
 
         Assert.That(decoder.DisposeCount, Is.EqualTo(1));
     }
@@ -98,7 +108,8 @@ public class MFReaderTests
             new MediaOptions(MediaMode.Video),
             new MFDecodingExtension(),
             (_, _) => decoder,
-            static (_, _) => throw new NotSupportedException());
+            static (_, _) => throw new NotSupportedException()
+        );
 
         Assert.Multiple(() =>
         {
@@ -132,10 +143,8 @@ public class MFReaderTests
             };
         }
 
-        public int ReadFrame(int frame, nint buf)
-            => throw new NotSupportedException();
+        public int ReadFrame(int frame, nint buf) => throw new NotSupportedException();
 
-        public void Dispose()
-            => DisposeCount++;
+        public void Dispose() => DisposeCount++;
     }
 }

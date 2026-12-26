@@ -18,6 +18,7 @@ public sealed partial class FFmpegReader
     private double _videoOrigin;
     private MediaFrame? _filteredNextFrame;
     private MediaFrame? _filteredShownFrame;
+
     // Null means the lookahead must be rebuilt. False means the filter reached EOF.
     private bool? _filteredNextReady;
     private double _filteredTimeBase;
@@ -63,10 +64,10 @@ public sealed partial class FFmpegReader
         return observed;
     }
 
-    private static unsafe VideoFieldOrder GetFrameFieldOrder(AVFrame* frame)
-        => (frame->flags & ffmpeg.AV_FRAME_FLAG_INTERLACED) == 0 ? VideoFieldOrder.Progressive
-            : (frame->flags & ffmpeg.AV_FRAME_FLAG_TOP_FIELD_FIRST) != 0 ? VideoFieldOrder.TopFieldFirst
-            : VideoFieldOrder.BottomFieldFirst;
+    private static unsafe VideoFieldOrder GetFrameFieldOrder(AVFrame* frame) =>
+        (frame->flags & ffmpeg.AV_FRAME_FLAG_INTERLACED) == 0 ? VideoFieldOrder.Progressive
+        : (frame->flags & ffmpeg.AV_FRAME_FLAG_TOP_FIELD_FIRST) != 0 ? VideoFieldOrder.TopFieldFirst
+        : VideoFieldOrder.BottomFieldFirst;
 
     private static unsafe void MoveVideoFrame(MediaFrame source, MediaFrame destination)
     {
@@ -76,7 +77,8 @@ public sealed partial class FFmpegReader
 
     private void ClearVideoProbeFrames()
     {
-        if (_videoProbeFrames == null) return;
+        if (_videoProbeFrames == null)
+            return;
         while (_videoProbeFrames.TryDequeue(out var frame))
             frame.Dispose();
         _videoProbeFrames = null;
@@ -86,8 +88,11 @@ public sealed partial class FFmpegReader
     {
         if (options.Mode == DeinterlaceMode.Off)
             return DeinterlaceApplicationStatus.Off;
-        if (!IsUsableVideoFrame(ActiveVideoFrame)
-            || !double.IsFinite(_videoAvgFrameRateDouble) || _videoAvgFrameRateDouble <= 0)
+        if (
+            !IsUsableVideoFrame(ActiveVideoFrame)
+            || !double.IsFinite(_videoAvgFrameRateDouble)
+            || _videoAvgFrameRateDouble <= 0
+        )
         {
             return DeinterlaceApplicationStatus.UnsupportedByBackend;
         }
@@ -97,8 +102,10 @@ public sealed partial class FFmpegReader
         _deinterlace = options;
         long origin = _demuxer!.StartTime == ffmpeg.AV_NOPTS_VALUE ? 0 : _demuxer.StartTime;
         _videoOrigin = origin / (double)ffmpeg.AV_TIME_BASE;
-        _nominalInputDuration = Math.Max(1, ffmpeg.av_rescale_q(1,
-            ffmpeg.av_inv_q(_videoStream!.AvgFrameRate), _videoStream.TimeBase));
+        _nominalInputDuration = Math.Max(
+            1,
+            ffmpeg.av_rescale_q(1, ffmpeg.av_inv_q(_videoStream!.AvgFrameRate), _videoStream.TimeBase)
+        );
         _firstInputPts = GetInputPts(ActiveVideoFrame);
         if (_firstInputPts == ffmpeg.AV_NOPTS_VALUE)
             _firstInputPts = ffmpeg.av_rescale_q(origin, s_time_base, _videoStream.TimeBase);
@@ -114,9 +121,11 @@ public sealed partial class FFmpegReader
         return DeinterlaceApplicationStatus.Applied;
     }
 
-    private bool MatchesFilterInput(MediaFrame frame)
-        => _filterGraph != null && _filterWidth == frame.Width && _filterHeight == frame.Height
-            && _filterSrcPixFmt == (AVPixelFormat)frame.Format;
+    private bool MatchesFilterInput(MediaFrame frame) =>
+        _filterGraph != null
+        && _filterWidth == frame.Width
+        && _filterHeight == frame.Height
+        && _filterSrcPixFmt == (AVPixelFormat)frame.Format;
 
     private MediaFilterContext AddDeinterlaceFilter(MediaFilterContext input)
     {
@@ -129,24 +138,30 @@ public sealed partial class FFmpegReader
             _ => "auto",
         };
         string deint = _deinterlace.Mode == DeinterlaceMode.On ? "all" : "interlaced";
-        return input.LinkTo(0, _filterGraph!.AddFilter(new MediaFilter(method), $"mode={mode}:parity={parity}:deint={deint}"));
+        return input.LinkTo(
+            0,
+            _filterGraph!.AddFilter(new MediaFilter(method), $"mode={mode}:parity={parity}:deint={deint}")
+        );
     }
 
-    private static unsafe long GetInputPts(AVFrame* frame)
-        => frame->pts == ffmpeg.AV_NOPTS_VALUE ? frame->best_effort_timestamp : frame->pts;
+    private static unsafe long GetInputPts(AVFrame* frame) =>
+        frame->pts == ffmpeg.AV_NOPTS_VALUE ? frame->best_effort_timestamp : frame->pts;
 
     private unsafe void FeedFilter(MediaFrame input)
     {
         AVFrame* frame = input;
         long pts = GetInputPts(frame);
         frame->pts = pts == ffmpeg.AV_NOPTS_VALUE ? _nextInputPts : pts;
-        if (frame->duration <= 0) frame->duration = _nominalInputDuration;
+        if (frame->duration <= 0)
+            frame->duration = _nominalInputDuration;
         _nextInputPts = frame->pts + frame->duration;
 
         // In forced mode the stream order supplies parity for unflagged frames. Auto passes
         // the decoded scan flags straight to the filter for each frame.
-        bool useStreamParity = _deinterlace.Mode == DeinterlaceMode.On
-            && _deinterlace.FieldOrder == DeinterlaceFieldOrder.Auto && _streamFieldOrder == VideoFieldOrder.BottomFieldFirst;
+        bool useStreamParity =
+            _deinterlace.Mode == DeinterlaceMode.On
+            && _deinterlace.FieldOrder == DeinterlaceFieldOrder.Auto
+            && _streamFieldOrder == VideoFieldOrder.BottomFieldFirst;
         if (useStreamParity && (frame->flags & ffmpeg.AV_FRAME_FLAG_INTERLACED) == 0)
         {
             frame->flags |= ffmpeg.AV_FRAME_FLAG_INTERLACED;
@@ -165,10 +180,12 @@ public sealed partial class FFmpegReader
             if (_bufferSinkCtx is { } sink)
             {
                 int result = sink.GetFrame(output);
-                if (result >= 0) return true;
+                if (result >= 0)
+                    return true;
                 if (result == ffmpeg.AVERROR_EOF)
                 {
-                    if (!_filterHasInput) return false;
+                    if (!_filterHasInput)
+                        return false;
                     ResetVideoFilter();
                 }
                 else if (result != ffmpeg.AVERROR(ffmpeg.EAGAIN) || _filterInputClosed)
@@ -182,7 +199,8 @@ public sealed partial class FFmpegReader
 
             if (!_filterHasInput || (_filterGraph != null && !MatchesFilterInput(ActiveVideoFrame!)))
             {
-                if (_bufferSrcCtx == null) return false;
+                if (_bufferSrcCtx == null)
+                    return false;
 
                 // Drain at decoder EOF and before changing input geometry. A frame from the
                 // new geometry waits here until the old graph outputs its final field.
@@ -199,15 +217,19 @@ public sealed partial class FFmpegReader
 
     private double OutputFrameRate => VideoInfo.FrameRate.ToDouble();
 
-    private long GetDeinterlacedFrameNumber(long pts, double timeBase, double frameRate)
-        => (long)Math.Round((pts * timeBase - _videoOrigin) * frameRate, MidpointRounding.AwayFromZero);
+    private long GetDeinterlacedFrameNumber(long pts, double timeBase, double frameRate) =>
+        (long)Math.Round((pts * timeBase - _videoOrigin) * frameRate, MidpointRounding.AwayFromZero);
 
     private long GetDeinterlacedFrameCount(double frameRate, double duration)
     {
         // Measure the end on the output grid. Rounding the original frame count first loses
         // sub-frame offsets between the video stream and the container start at field rate.
         if (_videoStream!.StartTime != ffmpeg.AV_NOPTS_VALUE && _videoStream.Duration > 0)
-            return GetDeinterlacedFrameNumber(_videoStream.StartTime + _videoStream.Duration, _videoTimeBaseDouble, frameRate);
+            return GetDeinterlacedFrameNumber(
+                _videoStream.StartTime + _videoStream.Duration,
+                _videoTimeBaseDouble,
+                frameRate
+            );
 
         if (_videoStream.NbFrames > 0)
         {
@@ -235,8 +257,10 @@ public sealed partial class FFmpegReader
             number = Math.Max(number, _previousFilteredNumber + 1);
         _previousFilteredPts = output.Pts;
         _previousFilteredNumber = _filteredNextNumber = number;
-        _filteredNextEnd = Math.Max(number + 1,
-            GetDeinterlacedFrameNumber(output.Pts + output.Duration, _filteredTimeBase, OutputFrameRate));
+        _filteredNextEnd = Math.Max(
+            number + 1,
+            GetDeinterlacedFrameNumber(output.Pts + output.Duration, _filteredTimeBase, OutputFrameRate)
+        );
         _filteredNextReady = true;
     }
 
@@ -244,7 +268,8 @@ public sealed partial class FFmpegReader
     {
         long first = GetDeinterlacedFrameNumber(_firstInputPts, _videoTimeBaseDouble, OutputFrameRate);
         long target = Math.Max(first, frame);
-        if (VideoInfo.NumFrames > 0 && target >= VideoInfo.NumFrames) return null;
+        if (VideoInfo.NumFrames > 0 && target >= VideoInfo.NumFrames)
+            return null;
 
         if (_filteredNextFrame == null)
         {
@@ -252,16 +277,24 @@ public sealed partial class FFmpegReader
             _filteredShownFrame = new MediaFrame();
             GrabFilteredFrame();
         }
-        if (_filteredNextReady is null || target < _filteredShownNumber
-            || (_filteredNextReady == true && target - _filteredNextNumber > 0
-                && FFmpegSeekDecision.ShouldReseek(true, target - _filteredNextNumber)))
+        if (
+            _filteredNextReady is null
+            || target < _filteredShownNumber
+            || (
+                _filteredNextReady == true
+                && target - _filteredNextNumber > 0
+                && FFmpegSeekDecision.ShouldReseek(true, target - _filteredNextNumber)
+            )
+        )
         {
             SeekDeinterlacedVideo(target);
         }
 
         // Progressive frames in mixed input can cover both field ticks. Like the unfiltered
         // path, retain the most recent frame up to the timestamp of the next one.
-        while (_filteredNextReady == true && (target >= _filteredNextNumber || !IsUsableVideoFrame(_filteredShownFrame)))
+        while (
+            _filteredNextReady == true && (target >= _filteredNextNumber || !IsUsableVideoFrame(_filteredShownFrame))
+        )
         {
             (_filteredShownFrame, _filteredNextFrame) = (_filteredNextFrame, _filteredShownFrame);
             _filteredShownNumber = _filteredNextNumber;

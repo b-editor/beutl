@@ -49,10 +49,12 @@ internal sealed class RemoteProjectCatalog : IDisposable
     private readonly Dictionary<string, (int Threads, int Unread)> _threads = new(PathComparer);
     private readonly object _gate = new();
     private readonly CancellationTokenSource _lifetime = new();
+
     // Which project file holds each project-file ID, so a copy's ID does not move to the other when the order changes.
     private readonly Dictionary<string, string> _owners = new(StringComparer.Ordinal);
     private IReadOnlyList<RemoteProject>? _published;
     private bool _refreshQueued;
+
     // Counts the changes, so a list or a count read across one is not taken as current.
     private long _changes;
 
@@ -63,7 +65,8 @@ internal sealed class RemoteProjectCatalog : IDisposable
         _sources.Changed += OnSourcesChanged;
     }
 
-    private static StringComparer PathComparer => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    private static StringComparer PathComparer =>
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     // What changed since the list was last sent, coalesced over a short wait so a burst of events sends one message.
     public event Action<RemoteProjectsChanged>? Changed;
@@ -71,7 +74,8 @@ internal sealed class RemoteProjectCatalog : IDisposable
     public async Task<RemoteProjectList> ListAsync(CancellationToken cancellationToken)
     {
         long changes;
-        lock (_gate) changes = _changes;
+        lock (_gate)
+            changes = _changes;
         IReadOnlyList<RemoteProject> projects = await BuildAsync(cancellationToken).ConfigureAwait(false);
         // Only the first list sets the baseline: later changes are measured from what every phone has been told, so a
         // second phone listing in the middle of a change cannot hide it from the first.
@@ -91,7 +95,10 @@ internal sealed class RemoteProjectCatalog : IDisposable
         return new RemoteProjectList(projects);
     }
 
-    public async Task<RemoteThumbnail> GetThumbnailAsync(RemoteThumbnailParams parameters, CancellationToken cancellationToken)
+    public async Task<RemoteThumbnail> GetThumbnailAsync(
+        RemoteThumbnailParams parameters,
+        CancellationToken cancellationToken
+    )
     {
         if (parameters.MaxSize <= 0)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "maxSize must be positive.");
@@ -102,8 +109,12 @@ internal sealed class RemoteProjectCatalog : IDisposable
         if (parameters.Version == version)
             return new RemoteThumbnail(version, 0, 0);
 
-        return await Task.Run(() => EncodeThumbnail(path, version, parameters.MaxSize), cancellationToken).ConfigureAwait(false)
-            ?? throw new RemoteRpcException(RemoteErrorCodes.ThumbnailNotFound, "The project's thumbnail cannot be read.");
+        return await Task.Run(() => EncodeThumbnail(path, version, parameters.MaxSize), cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new RemoteRpcException(
+                RemoteErrorCodes.ThumbnailNotFound,
+                "The project's thumbnail cannot be read."
+            );
     }
 
     // The project file of a listed project; throws ProjectNotFound when the ID is not in the list. IDs are the list's, so
@@ -114,15 +125,20 @@ internal sealed class RemoteProjectCatalog : IDisposable
         await _build.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            IReadOnlyList<string> recent = await _sources.GetRecentProjectsAsync()
-                .WaitAsync(cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<string> recent = await _sources
+                .GetRecentProjectsAsync()
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(false);
             // Only each file's own ID is needed. Describing the project, counting its threads and stating its thumbnail is
             // the list's work, and a scrub asks for the file on every seek.
-            var assigned = await AssignIdsAsync<string>(recent,
-                (file, ct) => new ValueTask<(string, string)>(Task.Run(() => (ReadId(file), file), ct)),
-                cancellationToken).ConfigureAwait(false);
+            var assigned = await AssignIdsAsync<string>(
+                    recent,
+                    (file, ct) => new ValueTask<(string, string)>(Task.Run(() => (ReadId(file), file), ct)),
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             return assigned.FirstOrDefault(entry => entry.Id == id).File
-                   ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
+                ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
         }
         finally
         {
@@ -130,19 +146,28 @@ internal sealed class RemoteProjectCatalog : IDisposable
         }
     }
 
-    internal static Guid ParseThreadId(string threadId)
-        => Guid.TryParse(threadId, out Guid id) ? id
+    internal static Guid ParseThreadId(string threadId) =>
+        Guid.TryParse(threadId, out Guid id)
+            ? id
             : throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "threadId is not a thread ID.");
 
     // The thread of a listed project; throws ThreadNotFound when the project does not have it.
-    internal async Task<(string File, AgentThreadMetadata Thread)> FindThreadAsync(string projectId, string threadId,
-        CancellationToken cancellationToken)
+    internal async Task<(string File, AgentThreadMetadata Thread)> FindThreadAsync(
+        string projectId,
+        string threadId,
+        CancellationToken cancellationToken
+    )
     {
         Guid id = ParseThreadId(threadId);
         string file = await GetFileAsync(projectId, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<AgentThreadMetadata> threads = await _sources.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false);
-        return (file, threads.FirstOrDefault(thread => thread.Id == id)
-            ?? throw new RemoteRpcException(RemoteErrorCodes.ThreadNotFound, "The thread is not in the project."));
+        IReadOnlyList<AgentThreadMetadata> threads = await _sources
+            .ListThreadsAsync(file, cancellationToken)
+            .ConfigureAwait(false);
+        return (
+            file,
+            threads.FirstOrDefault(thread => thread.Id == id)
+                ?? throw new RemoteRpcException(RemoteErrorCodes.ThreadNotFound, "The thread is not in the project.")
+        );
     }
 
     private void OnSourcesChanged(string? projectFile)
@@ -182,7 +207,8 @@ internal sealed class RemoteProjectCatalog : IDisposable
         try
         {
             await Task.Delay(_settle, _lifetime.Token).ConfigureAwait(false);
-            lock (_gate) _refreshQueued = false;
+            lock (_gate)
+                _refreshQueued = false;
             IReadOnlyList<RemoteProject> projects = await BuildAsync(_lifetime.Token).ConfigureAwait(false);
             RemoteProjectsChanged? change;
             lock (_gate)
@@ -203,10 +229,15 @@ internal sealed class RemoteProjectCatalog : IDisposable
         }
     }
 
-    internal static RemoteProjectsChanged? Compare(IReadOnlyList<RemoteProject> before, IReadOnlyList<RemoteProject> after)
+    internal static RemoteProjectsChanged? Compare(
+        IReadOnlyList<RemoteProject> before,
+        IReadOnlyList<RemoteProject> after
+    )
     {
         var old = before.ToDictionary(project => project.Id);
-        var changed = after.Where(project => !old.TryGetValue(project.Id, out var previous) || previous != project).ToArray();
+        var changed = after
+            .Where(project => !old.TryGetValue(project.Id, out var previous) || previous != project)
+            .ToArray();
         var ids = after.Select(project => project.Id).ToHashSet();
         var removed = before.Where(project => !ids.Contains(project.Id)).Select(project => project.Id).ToArray();
         bool reordered = !before.Select(project => project.Id).SequenceEqual(after.Select(project => project.Id));
@@ -220,15 +251,21 @@ internal sealed class RemoteProjectCatalog : IDisposable
         await _build.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            IReadOnlyList<string> recent = await _sources.GetRecentProjectsAsync()
-                .WaitAsync(cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<string> recent = await _sources
+                .GetRecentProjectsAsync()
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(false);
             var (open, activity) = await GetStatesAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
-            var assigned = await AssignIdsAsync<RemoteProject>(recent,
-                async (file, ct) =>
-                {
-                    RemoteProject described = await DescribeAsync(file, open, activity, ct).ConfigureAwait(false);
-                    return (described.Id, described);
-                }, cancellationToken).ConfigureAwait(false);
+            var assigned = await AssignIdsAsync<RemoteProject>(
+                    recent,
+                    async (file, ct) =>
+                    {
+                        RemoteProject described = await DescribeAsync(file, open, activity, ct).ConfigureAwait(false);
+                        return (described.Id, described);
+                    },
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             return [.. assigned.Select(entry => entry.Entry with { Id = entry.Id })];
         }
         finally
@@ -243,7 +280,8 @@ internal sealed class RemoteProjectCatalog : IDisposable
     private async Task<IReadOnlyList<(string File, string Id, T Entry)>> AssignIdsAsync<T>(
         IReadOnlyList<string> recent,
         Func<string, CancellationToken, ValueTask<(string OwnId, T Entry)>> read,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string[] files = [.. recent.Select(Normalize).Distinct(PathComparer).Take(MaxProjects)];
         var listed = files.ToHashSet(PathComparer);
@@ -255,8 +293,11 @@ internal sealed class RemoteProjectCatalog : IDisposable
             (string ownId, T entry) = await read(file, cancellationToken).ConfigureAwait(false);
             // A copy of a project keeps its ID; the one that did not have it first is told apart by its path. An
             // owner whose file is gone (the project was moved) no longer holds the ID.
-            bool taken = _owners.TryGetValue(ownId, out string? owner) && !PathComparer.Equals(owner, file)
-                         && listed.Contains(owner) && File.Exists(owner);
+            bool taken =
+                _owners.TryGetValue(ownId, out string? owner)
+                && !PathComparer.Equals(owner, file)
+                && listed.Contains(owner)
+                && File.Exists(owner);
             string id = !taken && ids.Add(ownId) ? ownId : PathId(file);
             if (id == ownId)
                 _owners[id] = file;
@@ -270,7 +311,12 @@ internal sealed class RemoteProjectCatalog : IDisposable
     internal async Task<RemoteProject> DescribeAsync(string file, CancellationToken cancellationToken)
     {
         string path = Normalize(file);
-        if ((await BuildAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(project => PathComparer.Equals(project.Path, path)) is { } listed)
+        if (
+            (await BuildAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(project =>
+                PathComparer.Equals(project.Path, path)
+            ) is
+            { } listed
+        )
             return listed;
         var (open, activity) = await GetStatesAsync().ConfigureAwait(false);
         return await DescribeAsync(path, open, activity, cancellationToken).ConfigureAwait(false);
@@ -278,21 +324,30 @@ internal sealed class RemoteProjectCatalog : IDisposable
 
     private async Task<(HashSet<string> Open, Dictionary<string, RemoteAgentState> Activity)> GetStatesAsync()
     {
-        var open = (await _sources.GetOpenProjectsAsync().ConfigureAwait(false)).Select(Normalize).ToHashSet(PathComparer);
-        var activity = _sources.GetActiveThreads()
+        var open = (await _sources.GetOpenProjectsAsync().ConfigureAwait(false))
+            .Select(Normalize)
+            .ToHashSet(PathComparer);
+        var activity = _sources
+            .GetActiveThreads()
             .GroupBy(thread => Normalize(thread.ProjectPath), PathComparer)
             .ToDictionary(group => group.Key, group => StateOf(group), PathComparer);
         return (open, activity);
     }
 
-    private static RemoteAgentState StateOf(IEnumerable<AgentThreadActivity> threads)
-        => threads.Any(thread => thread.IsWaitingForUser) ? RemoteAgentState.NeedsApproval : RemoteAgentState.Working;
+    private static RemoteAgentState StateOf(IEnumerable<AgentThreadActivity> threads) =>
+        threads.Any(thread => thread.IsWaitingForUser) ? RemoteAgentState.NeedsApproval : RemoteAgentState.Working;
 
-    private async Task<RemoteProject> DescribeAsync(string file, HashSet<string> open,
-        Dictionary<string, RemoteAgentState> activity, CancellationToken cancellationToken)
+    private async Task<RemoteProject> DescribeAsync(
+        string file,
+        HashSet<string> open,
+        Dictionary<string, RemoteAgentState> activity,
+        CancellationToken cancellationToken
+    )
     {
         FileDetails details = await Task.Run(() => ReadFile(file), cancellationToken).ConfigureAwait(false);
-        (int threads, int unread) = details.IsMissing ? (0, 0) : await CountThreadsAsync(file, cancellationToken).ConfigureAwait(false);
+        (int threads, int unread) = details.IsMissing
+            ? (0, 0)
+            : await CountThreadsAsync(file, cancellationToken).ConfigureAwait(false);
         string thumbnail = _sources.GetThumbnailPath(file);
         string? version = details.IsMissing ? null : ThumbnailVersion(thumbnail);
         return new RemoteProject(
@@ -306,25 +361,39 @@ internal sealed class RemoteProjectCatalog : IDisposable
             open.Contains(file),
             details.IsMissing ? null : LastEdited(file, thumbnail),
             details.Scene,
-            version);
+            version
+        );
     }
 
     // A project's agent threads, pinned first, then the most recently changed, with what each one's agent does now.
-    internal async Task<RemoteThreadList> ListThreadsAsync(string file, CancellationToken cancellationToken,
-        int limit, bool boundBytes, string? after = null, bool includeArchived = true)
+    internal async Task<RemoteThreadList> ListThreadsAsync(
+        string file,
+        CancellationToken cancellationToken,
+        int limit,
+        bool boundBytes,
+        string? after = null,
+        bool includeArchived = true
+    )
     {
-        IReadOnlyList<AgentThreadMetadata> threads = await _sources.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<AgentThreadMetadata> threads = await _sources
+            .ListThreadsAsync(file, cancellationToken)
+            .ConfigureAwait(false);
         int start = 0;
         if (after is not null)
         {
             Guid id = ParseThreadId(after);
-            while (start < threads.Count && threads[start].Id != id) start++;
+            while (start < threads.Count && threads[start].Id != id)
+                start++;
             if (start == threads.Count)
-                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The thread cursor is no longer in the project.");
+                throw new RemoteRpcException(
+                    RemoteErrorCodes.InvalidParams,
+                    "The thread cursor is no longer in the project."
+                );
             start++;
         }
 
-        var active = _sources.GetActiveThreads()
+        var active = _sources
+            .GetActiveThreads()
             .GroupBy(thread => thread.ThreadId)
             .ToDictionary(group => group.Key, group => StateOf(group));
         var page = new List<RemoteThreadSummary>();
@@ -332,12 +401,23 @@ internal sealed class RemoteProjectCatalog : IDisposable
         for (int i = start; i < threads.Count; i++)
         {
             AgentThreadMetadata thread = threads[i];
-            if (!includeArchived && thread.IsArchived) continue;
-            if (page.Count == limit) return new RemoteThreadList(page, page[^1].Id);
+            if (!includeArchived && thread.IsArchived)
+                continue;
+            if (page.Count == limit)
+                return new RemoteThreadList(page, page[^1].Id);
 
-            var summary = new RemoteThreadSummary(thread.Id.ToString("D"), thread.Title, thread.ProviderId,
-                thread.IsPinned, thread.IsArchived, thread.IsUnread, active.GetValueOrDefault(thread.Id, RemoteAgentState.Idle),
-                thread.UpdatedAt, thread.Model, thread.LastActivityAt);
+            var summary = new RemoteThreadSummary(
+                thread.Id.ToString("D"),
+                thread.Title,
+                thread.ProviderId,
+                thread.IsPinned,
+                thread.IsArchived,
+                thread.IsUnread,
+                active.GetValueOrDefault(thread.Id, RemoteAgentState.Idle),
+                thread.UpdatedAt,
+                thread.Model,
+                thread.LastActivityAt
+            );
             if (!boundBytes)
             {
                 page.Add(summary);
@@ -375,7 +455,8 @@ internal sealed class RemoteProjectCatalog : IDisposable
         }
 
         long changes;
-        lock (_gate) changes = _changes;
+        lock (_gate)
+            changes = _changes;
         (int, int) result;
         try
         {
@@ -428,10 +509,13 @@ internal sealed class RemoteProjectCatalog : IDisposable
         double scale = Math.Min(1, (double)maxSize / Math.Max(source.Width, source.Height));
         int width = Math.Max(1, (int)Math.Round(source.Width * scale));
         int height = Math.Max(1, (int)Math.Round(source.Height * scale));
-        using SKBitmap? resized = width == source.Width && height == source.Height
-            ? null
-            : source.Resize(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul),
-                new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        using SKBitmap? resized =
+            width == source.Width && height == source.Height
+                ? null
+                : source.Resize(
+                    new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul),
+                    new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
+                );
         using SKImage image = SKImage.FromBitmap(resized ?? source);
 
         // The thumbnail is at most 480 x 270, which fits at any of these qualities; the loop only guards a larger file.
@@ -459,21 +543,32 @@ internal sealed class RemoteProjectCatalog : IDisposable
         DateTime viewState = File.GetLastWriteTimeUtc(ProjectViewState.GetPath(file));
         lock (_gate)
         {
-            if (_files.TryGetValue(file, out var cached)
-                && cached.ProjectStamp == (project.LastWriteTimeUtc, project.Length, viewState))
+            if (
+                _files.TryGetValue(file, out var cached)
+                && cached.ProjectStamp == (project.LastWriteTimeUtc, project.Length, viewState)
+            )
                 return cached.Id;
         }
 
         try
         {
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            if (JsonNode.Parse(stream) is JsonObject root
-                && root["Id"] is JsonValue idValue && idValue.TryGetValue(out string? text)
-                && Guid.TryParse(text, out Guid guid))
+            if (
+                JsonNode.Parse(stream) is JsonObject root
+                && root["Id"] is JsonValue idValue
+                && idValue.TryGetValue(out string? text)
+                && Guid.TryParse(text, out Guid guid)
+            )
                 return guid.ToString("D");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or FormatException
-                                       or InvalidOperationException)
+        catch (Exception ex)
+            when (ex
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or FormatException
+                        or InvalidOperationException
+            )
         {
             s_logger.LogDebug(ex, "Could not read the ID of {Project}.", file);
         }
@@ -490,9 +585,11 @@ internal sealed class RemoteProjectCatalog : IDisposable
         DateTime viewState = File.GetLastWriteTimeUtc(ProjectViewState.GetPath(file));
         lock (_gate)
         {
-            if (_files.TryGetValue(file, out var cached)
+            if (
+                _files.TryGetValue(file, out var cached)
                 && cached.ProjectStamp == (project.LastWriteTimeUtc, project.Length, viewState)
-                && cached.SceneStamp == SceneStamp(cached.SceneFile))
+                && cached.SceneStamp == SceneStamp(cached.SceneFile)
+            )
             {
                 return cached;
             }
@@ -507,7 +604,11 @@ internal sealed class RemoteProjectCatalog : IDisposable
             {
                 if (JsonNode.Parse(stream) is JsonObject root)
                 {
-                    if (root["Id"] is JsonValue idValue && idValue.TryGetValue(out string? text) && Guid.TryParse(text, out Guid guid))
+                    if (
+                        root["Id"] is JsonValue idValue
+                        && idValue.TryGetValue(out string? text)
+                        && Guid.TryParse(text, out Guid guid)
+                    )
                         id = guid.ToString("D");
                     sceneFile = SelectScene(file, root);
                     legacyRate = LegacyFrameRate(root);
@@ -516,8 +617,14 @@ internal sealed class RemoteProjectCatalog : IDisposable
             if (sceneFile is not null)
                 scene = ReadScene(sceneFile, legacyRate);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or FormatException
-                                       or InvalidOperationException)
+        catch (Exception ex)
+            when (ex
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or FormatException
+                        or InvalidOperationException
+            )
         {
             // A project that cannot be read is still listed, as on the start screen, without a scene.
             s_logger.LogDebug(ex, "Could not read the summary of {Project}.", file);
@@ -528,7 +635,8 @@ internal sealed class RemoteProjectCatalog : IDisposable
             SceneFile = sceneFile,
             SceneStamp = SceneStamp(sceneFile),
         };
-        lock (_gate) _files[file] = details;
+        lock (_gate)
+            _files[file] = details;
         return details;
     }
 
@@ -548,14 +656,18 @@ internal sealed class RemoteProjectCatalog : IDisposable
             .Select(item => item is JsonValue value && value.TryGetValue(out string? relative) ? relative : null)
             .OfType<string>()
             // Absolute references are saved as file URIs.
-            .Select(reference => Uri.TryCreate(reference, UriKind.Absolute, out Uri? uri) && uri.IsFile
-                ? uri.LocalPath
-                : Path.GetFullPath(reference, directory))
+            .Select(reference =>
+                Uri.TryCreate(reference, UriKind.Absolute, out Uri? uri) && uri.IsFile
+                    ? uri.LocalPath
+                    : Path.GetFullPath(reference, directory)
+            )
             .ToArray();
         try
         {
-            if (ProjectViewState.ReadSelectedSceneFile(file) is { } selected
-                && scenes.FirstOrDefault(scene => PathComparer.Equals(scene, selected)) is { } match)
+            if (
+                ProjectViewState.ReadSelectedSceneFile(file) is { } selected
+                && scenes.FirstOrDefault(scene => PathComparer.Equals(scene, selected)) is { } match
+            )
             {
                 return match;
             }
@@ -573,10 +685,14 @@ internal sealed class RemoteProjectCatalog : IDisposable
     // scenes inherit it, as Scene.Deserialize does.
     private static Rational? LegacyFrameRate(JsonObject root)
     {
-        string? text = root["FrameRate"] is JsonValue member && member.TryGetValue(out string? value) ? value
+        string? text =
+            root["FrameRate"] is JsonValue member && member.TryGetValue(out string? value) ? value
             : root["variables"]?["framerate"] is JsonValue variable && variable.TryGetValue(out string? legacy) ? legacy
             : null;
-        return text is not null && Rational.TryParse(text, CultureInfo.InvariantCulture, out Rational rate) && rate > Rational.Zero
+        return
+            text is not null
+            && Rational.TryParse(text, CultureInfo.InvariantCulture, out Rational rate)
+            && rate > Rational.Zero
             ? rate
             : null;
     }
@@ -591,15 +707,19 @@ internal sealed class RemoteProjectCatalog : IDisposable
 
         int width = root["Width"]?.GetValue<int>() ?? 0;
         int height = root["Height"]?.GetValue<int>() ?? 0;
-        Rational rate = root["FrameRate"] is JsonValue rateValue && rateValue.TryGetValue(out string? rateText)
-                        && Rational.TryParse(rateText, out Rational parsed) && parsed > Rational.Zero
-            ? parsed
-            // A scene without a rate of its own inherits its project's, or runs at the default, 30 frames per second.
-            : projectRate ?? new Rational(30);
+        Rational rate =
+            root["FrameRate"] is JsonValue rateValue
+            && rateValue.TryGetValue(out string? rateText)
+            && Rational.TryParse(rateText, out Rational parsed)
+            && parsed > Rational.Zero
+                ? parsed
+                // A scene without a rate of its own inherits its project's, or runs at the default, 30 frames per second.
+                : projectRate ?? new Rational(30);
         double duration = root["Duration"] switch
         {
             JsonValue value when value.TryGetValue(out long flicks) => new MediaTime(flicks).ToSeconds(),
-            JsonValue value when value.TryGetValue(out string? text) && TimeSpan.TryParse(text, out TimeSpan span) => span.TotalSeconds,
+            JsonValue value when value.TryGetValue(out string? text) && TimeSpan.TryParse(text, out TimeSpan span) =>
+                span.TotalSeconds,
             _ => 0,
         };
         return new RemoteSceneSummary(width, height, RateText(rate), duration);
@@ -613,7 +733,9 @@ internal sealed class RemoteProjectCatalog : IDisposable
     // For a project whose file cannot be read: stable for its path.
     private static string PathId(string file)
     {
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(OperatingSystem.IsWindows() ? file.ToUpperInvariant() : file));
+        byte[] hash = SHA256.HashData(
+            Encoding.UTF8.GetBytes(OperatingSystem.IsWindows() ? file.ToUpperInvariant() : file)
+        );
         return new Guid(hash.AsSpan(0, 16)).ToString("D");
     }
 
@@ -625,7 +747,11 @@ internal sealed class RemoteProjectCatalog : IDisposable
     }
 
     private sealed record FileDetails(
-        string Id, bool IsMissing, RemoteSceneSummary? Scene, (DateTime Write, long Length, DateTime ViewState) ProjectStamp)
+        string Id,
+        bool IsMissing,
+        RemoteSceneSummary? Scene,
+        (DateTime Write, long Length, DateTime ViewState) ProjectStamp
+    )
     {
         public string? SceneFile { get; init; }
 

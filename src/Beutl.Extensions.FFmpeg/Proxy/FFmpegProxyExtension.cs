@@ -16,6 +16,7 @@ public sealed class FFmpegProxyExtension : ProxyExtension
 
     private sealed class FFmpegProxyGeneratorFactory : IProxyGeneratorFactory
     {
-        public IProxyGenerator Create(IProxyStore store, DecoderRegistry decoders) => new FFmpegProxyGenerator(store, decoders);
+        public IProxyGenerator Create(IProxyStore store, DecoderRegistry decoders) =>
+            new FFmpegProxyGenerator(store, decoders);
     }
 }

@@ -23,7 +23,11 @@ public sealed class FileBrowserMoveCaseTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(File.Exists(Path.Combine(lower, "clip.txt")), Is.True, "The move was skipped as a same-folder drop.");
+            Assert.That(
+                File.Exists(Path.Combine(lower, "clip.txt")),
+                Is.True,
+                "The move was skipped as a same-folder drop."
+            );
             Assert.That(File.Exists(source), Is.False);
         });
     }
@@ -41,7 +45,11 @@ public sealed class FileBrowserMoveCaseTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Directory.Exists(Path.Combine(target, "Foo")), Is.True, "The move was refused as a move into itself.");
+            Assert.That(
+                Directory.Exists(Path.Combine(target, "Foo")),
+                Is.True,
+                "The move was refused as a move into itself."
+            );
             Assert.That(Directory.Exists(upper), Is.False);
         });
     }
@@ -63,7 +71,11 @@ public sealed class FileBrowserMoveCaseTests
         // Directory.Move relocates the link itself, so nothing moves into itself.
         Assert.Multiple(() =>
         {
-            Assert.That(new DirectoryInfo(Path.Combine(target, "link")).LinkTarget, Is.Not.Null, "The move was refused as a move into itself.");
+            Assert.That(
+                new DirectoryInfo(Path.Combine(target, "link")).LinkTarget,
+                Is.Not.Null,
+                "The move was refused as a move into itself."
+            );
             Assert.That(Path.Exists(link), Is.False);
         });
     }
@@ -96,13 +108,14 @@ public sealed class FileBrowserMoveCaseTests
         }
     }
 
-    private static string CreateScratchFolder(string name)
-        => Directory.CreateDirectory(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"{name}-{Guid.NewGuid():N}")).FullName;
+    private static string CreateScratchFolder(string name) =>
+        Directory.CreateDirectory(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"{name}-{Guid.NewGuid():N}")).FullName;
 
     private static (string Upper, string Lower) CaseVariantFolders(string root)
     {
         return (
             Directory.CreateDirectory(Path.Combine(root, "Foo")).FullName,
-            Directory.CreateDirectory(Path.Combine(root, "foo")).FullName);
+            Directory.CreateDirectory(Path.Combine(root, "foo")).FullName
+        );
     }
 }

@@ -25,7 +25,12 @@ public class Avalonia12MenuTests
         using var graph = await GraphEditorContextMenuTests.GraphScope.CreateAsync();
         var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 640, Height = 480 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 480,
+        };
         var actions = new List<PreviewZoomAction>();
         using var subscription = editor.Player.PreviewZoomRequested.Subscribe(actions.Add);
         try
@@ -42,11 +47,17 @@ public class Avalonia12MenuTests
             flyout.ShowAt(anchor);
             HeadlessTestHelpers.Render();
             HeadlessCapture.SaveIfRequested(flyout.Popup.Child!, nameof(Avalonia12MenuTests), "preview-menu");
-            FAMenuFlyoutItem fit = flyout.Items.OfType<FAMenuFlyoutItem>()
+            FAMenuFlyoutItem fit = flyout
+                .Items.OfType<FAMenuFlyoutItem>()
                 .Single(item => item.Text == Strings.PreviewZoomFit);
             Assert.That(fit.InputGesture, Is.EqualTo(new KeyGesture(Key.D0, KeyModifiers.Alt)));
-            Assert.That(flyout.Items.OfType<FAMenuFlyoutItem>()
-                .Single(item => item.Text == Strings.SaveSelectedElementAsImage).IsEnabled, Is.False);
+            Assert.That(
+                flyout
+                    .Items.OfType<FAMenuFlyoutItem>()
+                    .Single(item => item.Text == Strings.SaveSelectedElementAsImage)
+                    .IsEnabled,
+                Is.False
+            );
             HeadlessTestHelpers.Click(fit, move: true);
             Assert.That(actions, Is.EqualTo(new[] { PreviewZoomAction.Fit }));
             Assert.That(editor.Player.FrameMatrix.Value, Is.EqualTo(Beutl.Graphics.Matrix.Identity));
@@ -88,14 +99,15 @@ public class Avalonia12MenuTests
         {
             Content = new StackPanel { Children = { view, anchor } },
             Width = 640,
-            Height = 480
+            Height = 480,
         };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
 
-            Control[] controls = view.GetLogicalDescendants().OfType<Control>()
+            Control[] controls = view.GetLogicalDescendants()
+                .OfType<Control>()
                 .Concat(view.GetVisualDescendants().OfType<Control>())
                 .Prepend(view)
                 .Distinct()
@@ -114,8 +126,10 @@ public class Avalonia12MenuTests
                     menu.ShowAt(anchor);
                     HeadlessTestHelpers.Render();
                     Assert.That(menu.IsOpen, Is.True);
-                    FAMenuFlyoutItem[] items = menu.Items.OfType<FAMenuFlyoutItem>()
-                        .Where(item => item.IsVisible).ToArray();
+                    FAMenuFlyoutItem[] items = menu
+                        .Items.OfType<FAMenuFlyoutItem>()
+                        .Where(item => item.IsVisible)
+                        .ToArray();
                     Assert.That(items, Is.Not.Empty);
                     foreach (FAMenuFlyoutItem item in items)
                     {
@@ -123,8 +137,11 @@ public class Avalonia12MenuTests
                         {
                             Assert.That(item.Text, Is.Not.Null.And.Not.Empty);
                             Assert.That(item.Bounds.Height, Is.GreaterThan(0), item.Text);
-                            Assert.That(item.GetVisualDescendants().OfType<TextBlock>()
-                                .Any(text => text.Text == item.Text), Is.True, item.Text);
+                            Assert.That(
+                                item.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == item.Text),
+                                Is.True,
+                                item.Text
+                            );
                         });
                     }
                 }

@@ -27,21 +27,37 @@ public class GeneratedPropertyScanTests
 
     private static readonly Type[] s_typeArguments = [typeof(float), typeof(object), typeof(string)];
 
-    private static readonly MethodInfo s_scanPropertiesCore = typeof(CoreObject)
-        .GetMethod("ScanPropertiesCore", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    private static readonly MethodInfo s_scanPropertiesCore = typeof(CoreObject).GetMethod(
+        "ScanPropertiesCore",
+        BindingFlags.Instance | BindingFlags.NonPublic
+    )!;
 
     private static readonly Lazy<Type[]> s_concreteTypes = new(() =>
-    [
-        .. s_assemblies.SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type.IsClass && !type.IsAbstract && typeof(CoreObject).IsAssignableFrom(type))
-            .SelectMany(Close)
-            .Where(type => type.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, Type.EmptyTypes) != null),
-    ]);
+        [
+            .. s_assemblies
+                .SelectMany(assembly => assembly.GetTypes())
+                .Where(type => type.IsClass && !type.IsAbstract && typeof(CoreObject).IsAssignableFrom(type))
+                .SelectMany(Close)
+                .Where(type =>
+                    type.GetConstructor(
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                        Type.EmptyTypes
+                    ) != null
+                ),
+        ]
+    );
 
-    private static IEnumerable<TestCaseData> GeneratedTypes()
-        => s_assemblies.SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type != typeof(CoreObject) && typeof(CoreObject).IsAssignableFrom(type)
-                && type.GetMethod("ScanPropertiesCore", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly) != null)
+    private static IEnumerable<TestCaseData> GeneratedTypes() =>
+        s_assemblies
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type =>
+                type != typeof(CoreObject)
+                && typeof(CoreObject).IsAssignableFrom(type)
+                && type.GetMethod(
+                    "ScanPropertiesCore",
+                    BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly
+                ) != null
+            )
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .Select(type => new TestCaseData(type).SetArgDisplayNames(type.FullName!));
 
@@ -49,11 +65,19 @@ public class GeneratedPropertyScanTests
     public void EveryCoreObjectWithPropertiesOfTheseAssemblies_HasAGeneratedScan()
     {
         // A type without the generated scan falls back to reflection; only the nested ones are left there.
-        Type[] missing = s_assemblies.SelectMany(assembly => assembly.GetTypes())
+        Type[] missing = s_assemblies
+            .SelectMany(assembly => assembly.GetTypes())
             .Where(type => typeof(CoreObject).IsAssignableFrom(type) && type != typeof(CoreObject) && !type.IsNested)
-            .Where(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .Any(property => typeof(IProperty).IsAssignableFrom(property.PropertyType)))
-            .Where(type => type.GetMethod("ScanPropertiesCore", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly) == null)
+            .Where(type =>
+                type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                    .Any(property => typeof(IProperty).IsAssignableFrom(property.PropertyType))
+            )
+            .Where(type =>
+                type.GetMethod(
+                    "ScanPropertiesCore",
+                    BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly
+                ) == null
+            )
             .Where(type => !IsSuppressed(type))
             .ToArray();
 
@@ -64,11 +88,17 @@ public class GeneratedPropertyScanTests
     public void TheGeneratedScan_RegistersWhatReflectionWould(Type declaringType)
     {
         Type concrete = s_concreteTypes.Value.FirstOrDefault(type => DeclaringTypeIn(type, declaringType) != null)
-            ?? throw new AssertionException($"No concrete type with a parameterless constructor has {declaringType} as a base.");
+            ?? throw new AssertionException(
+                $"No concrete type with a parameterless constructor has {declaringType} as a base."
+            );
         Type closed = DeclaringTypeIn(concrete, declaringType)!;
 
-        string[] generated = Describe(Scan((CoreObject)Activator.CreateInstance(concrete, nonPublic: true)!, closed, generated: true));
-        string[] reflected = Describe(Scan((CoreObject)Activator.CreateInstance(concrete, nonPublic: true)!, closed, generated: false));
+        string[] generated = Describe(
+            Scan((CoreObject)Activator.CreateInstance(concrete, nonPublic: true)!, closed, generated: true)
+        );
+        string[] reflected = Describe(
+            Scan((CoreObject)Activator.CreateInstance(concrete, nonPublic: true)!, closed, generated: false)
+        );
 
         Assert.That(generated, Is.EqualTo(reflected));
     }
@@ -96,25 +126,33 @@ public class GeneratedPropertyScanTests
         if (type == typeof(ComponentAnimation<,>))
             return [typeof(ComponentAnimation<Beutl.Graphics.Point, float>)];
 
-        IEnumerable<Type> constrained = type.GetGenericArguments()[0].GetGenericParameterConstraints()
+        IEnumerable<Type> constrained = type.GetGenericArguments()[0]
+            .GetGenericParameterConstraints()
             .Where(constraint => constraint.IsClass)
-            .SelectMany(constraint => s_assemblies.SelectMany(assembly => assembly.GetTypes())
-                .Where(candidate => !candidate.IsAbstract && !candidate.IsGenericTypeDefinition && constraint.IsAssignableFrom(candidate)
-                    && candidate.GetConstructor(Type.EmptyTypes) != null)
-                .OrderBy(candidate => candidate.FullName, StringComparer.Ordinal)
-                .Take(1));
+            .SelectMany(constraint =>
+                s_assemblies
+                    .SelectMany(assembly => assembly.GetTypes())
+                    .Where(candidate =>
+                        !candidate.IsAbstract
+                        && !candidate.IsGenericTypeDefinition
+                        && constraint.IsAssignableFrom(candidate)
+                        && candidate.GetConstructor(Type.EmptyTypes) != null
+                    )
+                    .OrderBy(candidate => candidate.FullName, StringComparer.Ordinal)
+                    .Take(1)
+            );
 
         var closed = new List<Type>();
         foreach (Type argument in s_typeArguments.Concat(constrained))
         {
             try
             {
-                closed.Add(type.MakeGenericType(Enumerable.Repeat(argument, type.GetGenericArguments().Length).ToArray()));
+                closed.Add(
+                    type.MakeGenericType(Enumerable.Repeat(argument, type.GetGenericArguments().Length).ToArray())
+                );
                 break;
             }
-            catch (ArgumentException)
-            {
-            }
+            catch (ArgumentException) { }
         }
 
         return closed;
@@ -138,21 +176,36 @@ public class GeneratedPropertyScanTests
         if (generated)
             return [.. (IEnumerable<IProperty>)method.Invoke(owner, null)!];
 
-        var body = new DynamicMethod("ScanByReflection", typeof(IEnumerable<IProperty>), [typeof(CoreObject)], typeof(CoreObject), skipVisibility: true);
+        var body = new DynamicMethod(
+            "ScanByReflection",
+            typeof(IEnumerable<IProperty>),
+            [typeof(CoreObject)],
+            typeof(CoreObject),
+            skipVisibility: true
+        );
         ILGenerator il = body.GetILGenerator();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Call, method);
         il.Emit(OpCodes.Ret);
-        return [.. ((Func<CoreObject, IEnumerable<IProperty>>)body.CreateDelegate(typeof(Func<CoreObject, IEnumerable<IProperty>>)))(owner)];
+        return
+        [
+            .. (
+                (Func<CoreObject, IEnumerable<IProperty>>)
+                    body.CreateDelegate(typeof(Func<CoreObject, IEnumerable<IProperty>>))
+            )(owner),
+        ];
     }
 
     // The compiler's own attributes, like NullableAttribute, are on the member but not in its source.
-    private static string[] Describe(IProperty[] properties)
-        => [.. properties.Select(property =>
-            $"{property.Name} | {string.Join(", ", (property.GetAttributes() ?? [])
+    private static string[] Describe(IProperty[] properties) =>
+        [
+            .. properties.Select(property =>
+                $"{property.Name} | {string.Join(", ", (property.GetAttributes() ?? [])
                 .Where(attribute => attribute.GetType().Namespace != "System.Runtime.CompilerServices")
                 .Select(DescribeObject)
-                .Order(StringComparer.Ordinal))} | {DescribeObject(property.GetValidator())}")];
+                .Order(StringComparer.Ordinal))} | {DescribeObject(property.GetValidator())}"
+            ),
+        ];
 
     private static string DescribeObject(object? value)
     {
@@ -168,9 +221,15 @@ public class GeneratedPropertyScanTests
                 return $"[{string.Join(", ", items.Cast<object?>().Select(DescribeObject))}]";
             case Attribute or IValidator:
                 var sb = new StringBuilder(value.GetType().FullName);
-                foreach (PropertyInfo property in value.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                    .Where(property => property.GetIndexParameters().Length == 0 && property.Name != nameof(Attribute.TypeId))
-                    .OrderBy(property => property.Name, StringComparer.Ordinal))
+                foreach (
+                    PropertyInfo property in value
+                        .GetType()
+                        .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                        .Where(property =>
+                            property.GetIndexParameters().Length == 0 && property.Name != nameof(Attribute.TypeId)
+                        )
+                        .OrderBy(property => property.Name, StringComparer.Ordinal)
+                )
                 {
                     string described;
                     try

@@ -11,12 +11,13 @@ internal sealed class UiThreadScheduler : LocalScheduler
 
     public static UiThreadScheduler Instance { get; } = new();
 
-    private UiThreadScheduler()
-    {
-    }
+    private UiThreadScheduler() { }
 
-    public override IDisposable Schedule<TState>(TState state, TimeSpan dueTime,
-        Func<IScheduler, TState, IDisposable> action)
+    public override IDisposable Schedule<TState>(
+        TState state,
+        TimeSpan dueTime,
+        Func<IScheduler, TState, IDisposable> action
+    )
     {
         ArgumentNullException.ThrowIfNull(action);
         dueTime = Scheduler.Normalize(dueTime);
@@ -36,7 +37,10 @@ internal sealed class UiThreadScheduler : LocalScheduler
             }
         }
 
-        return AvaloniaScheduler.Instance.Schedule((Scheduler: this, State: state, Action: action), dueTime,
-            static (_, work) => work.Action(work.Scheduler, work.State));
+        return AvaloniaScheduler.Instance.Schedule(
+            (Scheduler: this, State: state, Action: action),
+            dueTime,
+            static (_, work) => work.Action(work.Scheduler, work.State)
+        );
     }
 }

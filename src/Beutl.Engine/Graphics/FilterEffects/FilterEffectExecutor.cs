@@ -29,12 +29,14 @@ namespace Beutl.Graphics.Effects;
 public sealed partial class FilterEffectExecutor : IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger("FilterEffectExecutor");
+
     // Replaced rather than copied field by field when the working scale or execution context changes,
     // so whatever this executor starts takes the current values. Its program acquirers are always set.
     private FilterEffectExecutionSettings _settings;
     private ProgramCache<CachedSkRuntimeEffect>? _ownedProgramCache;
     private ProgramCache<ShaderGraphPipeline>? _ownedGraphProgramCache;
     private Dictionary<EffectTarget, PendingSkiaTarget>? _pendingSkiaTargets;
+
     // Whether an item of the pending chain reads positions in the coordinates of the bounds (IFEItem_Skia.NeedsBoundsCoordinates).
     private bool _pendingChainNeedsBoundsCoordinates;
     private bool _customEffectBoundaryMaterialized;
@@ -53,7 +55,8 @@ public sealed partial class FilterEffectExecutor : IDisposable
         float outputScale = 1f,
         float workingScale = 1f,
         float maxWorkingScale = float.PositiveInfinity,
-        Rect? targetDomain = null)
+        Rect? targetDomain = null
+    )
         : this(
             targets,
             builder,
@@ -64,15 +67,15 @@ public sealed partial class FilterEffectExecutor : IDisposable
                 WorkingScale = workingScale,
                 MaxWorkingScale = maxWorkingScale,
                 TargetDomain = targetDomain,
-            })
-    {
-    }
+            }
+        ) { }
 
     /// <remarks>Without program acquirers in <paramref name="settings"/>, the executor keeps its own caches.</remarks>
     internal FilterEffectExecutor(
         EffectTargets targets,
         SKImageFilterBuilder builder,
-        FilterEffectExecutionSettings settings)
+        FilterEffectExecutionSettings settings
+    )
     {
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentNullException.ThrowIfNull(builder);
@@ -154,39 +157,50 @@ public sealed partial class FilterEffectExecutor : IDisposable
     {
         if (float.IsFinite(value) && value > 0f)
             return value;
-        s_logger.LogWarning("FilterEffectExecutor: {Param} ({Value}) is not positive-finite; falling back to 1.0.",
-            name, value);
+        s_logger.LogWarning(
+            "FilterEffectExecutor: {Param} ({Value}) is not positive-finite; falling back to 1.0.",
+            name,
+            value
+        );
         return 1f;
     }
 
     private static float LogAndFallback(float value, string name, float fallback)
     {
-        s_logger.LogWarning("FilterEffectExecutor: {Param} ({Value}) is not positive; falling back to {Fallback}.",
-            name, value, fallback);
+        s_logger.LogWarning(
+            "FilterEffectExecutor: {Param} ({Value}) is not positive; falling back to {Fallback}.",
+            name,
+            value,
+            fallback
+        );
         return fallback;
     }
 
-    private ProgramCacheLease<CachedSkRuntimeEffect> AcquireOwnedProgram(
-        EffectTarget target,
-        string source)
+    private ProgramCacheLease<CachedSkRuntimeEffect> AcquireOwnedProgram(EffectTarget target, string source)
     {
-        ProgramCache<CachedSkRuntimeEffect> cache =
-            _ownedProgramCache ??= SkRuntimeEffectProgramCache.Create();
+        ProgramCache<CachedSkRuntimeEffect> cache = _ownedProgramCache ??= SkRuntimeEffectProgramCache.Create();
         RenderTarget destination = target.RenderTarget
             ?? throw new InvalidOperationException(
-                "An effect-item shader program requires a materialized execution destination.");
-        return SkRuntimeEffectProgramCache.AcquireForDestination(
-            cache,
-            destination,
-            source);
+                "An effect-item shader program requires a materialized execution destination."
+            );
+        return SkRuntimeEffectProgramCache.AcquireForDestination(cache, destination, source);
     }
 
-    private ProgramCacheLease<ShaderGraphPipeline> AcquireOwnedShaderGraphProgram(VulkanContext context, ShaderPassDescription pass,
-        ShaderProgramIdentity identity)
+    private ProgramCacheLease<ShaderGraphPipeline> AcquireOwnedShaderGraphProgram(
+        VulkanContext context,
+        ShaderPassDescription pass,
+        ShaderProgramIdentity identity
+    )
     {
         ProgramCache<ShaderGraphPipeline> cache = _ownedGraphProgramCache ??= ShaderGraphPipeline.CreateCache();
         cache.SynchronizeContext(cache, context);
-        return ShaderGraphPipeline.Acquire(cache, new ProgramCacheContextKey(cache, context, "shader-graph", "v1"), context, pass, identity);
+        return ShaderGraphPipeline.Acquire(
+            cache,
+            new ProgramCacheContextKey(cache, context, "shader-graph", "v1"),
+            context,
+            pass,
+            identity
+        );
     }
 
     public void Dispose()
@@ -197,20 +211,20 @@ public sealed partial class FilterEffectExecutor : IDisposable
 
     private void BeginSkiaChain()
     {
-        if (_pendingSkiaTargets is not null) return;
+        if (_pendingSkiaTargets is not null)
+            return;
         _pendingSkiaTargets = new Dictionary<EffectTarget, PendingSkiaTarget>();
         foreach (EffectTarget target in CurrentTargets)
         {
             Rect physicalBounds = target.Placement.RasterBounds.Translate(
-                target.OriginalBounds.Position - target.Bounds.Position);
+                target.OriginalBounds.Position - target.Bounds.Position
+            );
             // OriginalBounds cannot serve as the anchor frame: a stage the fallback executor allocated
             // itself begins a chain with OriginalBounds == Bounds, which anchors the chain at zero.
             _pendingSkiaTargets.Add(
                 target,
-                new PendingSkiaTarget(
-                    target.Bounds,
-                    physicalBounds,
-                    new Rect(default, target.Bounds.Size)));
+                new PendingSkiaTarget(target.Bounds, physicalBounds, new Rect(default, target.Bounds.Size))
+            );
         }
     }
 
@@ -224,7 +238,8 @@ public sealed partial class FilterEffectExecutor : IDisposable
     internal void Apply(FilterEffectContext context, Rect? requiredOutput)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (CurrentTargets.Count == 0) return;
+        if (CurrentTargets.Count == 0)
+            return;
         context.PrepareStandaloneResourcesForExecution();
 
         IReadOnlyList<IFEItem> items = context.GetOrderedItems();
@@ -236,7 +251,8 @@ public sealed partial class FilterEffectExecutor : IDisposable
             if (index == context._items.Count && context._renderTimeItems.Count > 0)
             {
                 Flush(false);
-                if (CurrentTargets.Count == 0) return;
+                if (CurrentTargets.Count == 0)
+                    return;
             }
             IFEItem item = items[index];
             switch (item)
@@ -246,7 +262,8 @@ public sealed partial class FilterEffectExecutor : IDisposable
                     {
                         Flush(false);
                         MergeTargets();
-                        if (CurrentTargets.Count == 0) return;
+                        if (CurrentTargets.Count == 0)
+                            return;
                     }
 
                     AccumulateSkiaItem(skia);
@@ -254,7 +271,8 @@ public sealed partial class FilterEffectExecutor : IDisposable
                 case IFEItem_Custom custom:
                     // Flush pending filters, preserving existing rasters when the callback accepts their placement.
                     AlignedPlacement? placement = Flush(force: true, callbackOptions: custom.Options);
-                    if (CurrentTargets.Count == 0) return;
+                    if (CurrentTargets.Count == 0)
+                        return;
                     bool controlsContinuation = custom.Options.HasFlag(CustomFilterEffectOptions.ControlsContinuation);
                     bool reusesWork = custom.Options.HasFlag(CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
                     CustomEffectInputSource? source = reusesWork ? inputSource : null;
@@ -264,34 +282,42 @@ public sealed partial class FilterEffectExecutor : IDisposable
                         custom,
                         controlsContinuation ? items.Skip(index + 1).ToArray() : null,
                         placement,
-                        source);
-                    if (controlsContinuation) return;
+                        source
+                    );
+                    if (controlsContinuation)
+                        return;
                     // What any other callback leaves need not follow from the recording.
                     if (!reusesWork)
                         inputSource = null;
                     break;
                 case FEItem_ShaderGraph graph:
                     Flush(false);
-                    if (CurrentTargets.Count == 0) return;
-                    FilterEffectStageFallbackExecutor.ApplyShaderGraph(CurrentTargets, graph.Description, _settings,
+                    if (CurrentTargets.Count == 0)
+                        return;
+                    FilterEffectStageFallbackExecutor.ApplyShaderGraph(
+                        CurrentTargets,
+                        graph.Description,
+                        _settings,
                         requiredOutput is { } output
                         && EffectItemSamplingSupport.TryResolveStageOutput(items, index, output, out Rect stageOutput)
                             ? stageOutput
-                            : null);
+                            : null
+                    );
                     break;
                 case FEItem_Shader shader:
                     Flush(false);
-                    if (CurrentTargets.Count == 0) return;
+                    if (CurrentTargets.Count == 0)
+                        return;
                     FilterEffectStageFallbackExecutor.ApplyShader(CurrentTargets, shader.Description, _settings);
                     break;
                 case FEItem_Geometry geometry:
                     Flush(false);
-                    if (CurrentTargets.Count == 0) return;
+                    if (CurrentTargets.Count == 0)
+                        return;
                     FilterEffectStageFallbackExecutor.ApplyGeometry(CurrentTargets, geometry.Description, _settings);
                     break;
             }
         }
-
     }
 
     /// <summary>Adds one Skia item to the pending chain and maps every target's bounds through it.</summary>
@@ -331,15 +357,13 @@ public sealed partial class FilterEffectExecutor : IDisposable
             // gives the chain-start Bounds.Position. A translation-invariant item
             // preserves that displacement, so this is a no-op there; a matrix item
             // moves Bounds relative to the anchor frame and has to re-anchor with it.
-            pending.InputBounds = new Rect(
-                t.Bounds.Position - pending.AnchorFrame.Position,
-                pending.InputBounds.Size);
+            pending.InputBounds = new Rect(t.Bounds.Position - pending.AnchorFrame.Position, pending.InputBounds.Size);
         }
     }
 
     // Maps bounds held in a frame that offset takes into the coordinates of the bounds.
-    private static Rect TransformBoundsFrom(IFEItem item, Rect bounds, Vector offset)
-        => offset == default
+    private static Rect TransformBoundsFrom(IFEItem item, Rect bounds, Vector offset) =>
+        offset == default
             ? item.TransformBounds(bounds)
             : item.TransformBounds(bounds.Translate(offset)).Translate(-offset);
 
@@ -348,13 +372,20 @@ public sealed partial class FilterEffectExecutor : IDisposable
         IFEItem_Custom custom,
         IFEItem[]? continuation,
         AlignedPlacement? placement,
-        CustomEffectInputSource? inputSource)
+        CustomEffectInputSource? inputSource
+    )
     {
         _customEffectBoundaryMaterialized = true;
         PartBounds[]? parts = CapturePartBounds();
 
         RenderExecutionContext? execution = ExecutionContext?.CreateCallbackScope(WorkingScale, custom);
-        var customContext = new CustomFilterEffectContext(CurrentTargets, _settings with { ExecutionContext = execution });
+        var customContext = new CustomFilterEffectContext(
+            CurrentTargets,
+            _settings with
+            {
+                ExecutionContext = execution,
+            }
+        );
         // A target that lost content for want of a buffer holds less than its recording describes.
         if (_settings.RenderTargetLeaseSession?.ContentDropObserved != true)
             customContext.InputSource = inputSource;
@@ -363,8 +394,12 @@ public sealed partial class FilterEffectExecutor : IDisposable
         if (execution is { CanAccessTarget: true })
             customContext.TargetAccess = new CompositionTargetAccess(execution);
         using RenderExecutionCallbackGuard.Scope guard = ExecutionContext is null
-            ? default : RenderExecutionCallbackGuard.Enter();
-        try { custom.Accepts(customContext); }
+            ? default
+            : RenderExecutionCallbackGuard.Enter();
+        try
+        {
+            custom.Accepts(customContext);
+        }
         finally
         {
             customContext.EndCallback();
@@ -436,7 +471,8 @@ public sealed partial class FilterEffectExecutor : IDisposable
             Rect complete = part.CompleteBounds;
             target.CompleteBounds = new Rect(
                 new Point(complete.Left + end.Left - start.Left, complete.Top + end.Top - start.Top),
-                new Point(complete.Right + end.Right - start.Right, complete.Bottom + end.Bottom - start.Bottom));
+                new Point(complete.Right + end.Right - start.Right, complete.Bottom + end.Bottom - start.Bottom)
+            );
         }
     }
 
@@ -449,11 +485,14 @@ public sealed partial class FilterEffectExecutor : IDisposable
         for (int i = 0; i < CurrentTargets.Count; i++)
         {
             EffectTarget target = CurrentTargets[i];
-            if (!target.PreserveImperativeRasterPlacement
+            if (
+                !target.PreserveImperativeRasterPlacement
                 || !target.IsMaterialized
-                || target.Placement.RasterBounds != target.Placement.DeviceBounds
-                    .ToRect(target.Placement.Scale.Value)
-                    .Translate(-target.Allocation.DeviceGridOffset))
+                || target.Placement.RasterBounds
+                    != target
+                        .Placement.DeviceBounds.ToRect(target.Placement.Scale.Value)
+                        .Translate(-target.Allocation.DeviceGridOffset)
+            )
             {
                 continue;
             }
@@ -474,20 +513,19 @@ public sealed partial class FilterEffectExecutor : IDisposable
 
         using EffectTargets cloned = CurrentTargets.Clone();
         using var builder = new SKImageFilterBuilder();
-        using var executor = new FilterEffectExecutor(
-            cloned,
-            builder,
-            _settings.WithDeviceGridOffsetFrom(cloned));
+        using var executor = new FilterEffectExecutor(cloned, builder, _settings.WithDeviceGridOffsetFrom(cloned));
 
         executor.Apply(context);
         executor.Flush(false);
 
         SKImageFilter? filter = builder.GetFilter();
-        if (filter != null) return filter;
+        if (filter != null)
+            return filter;
 
         foreach (EffectTarget t in executor.CurrentTargets)
         {
-            if (t.RenderTarget == null) continue;
+            if (t.RenderTarget == null)
+                continue;
 
             SKSurface innerSurface = t.RenderTarget.Value;
             using var snapshot = SurfaceSnapshot.Take(innerSurface);
@@ -498,7 +536,8 @@ public sealed partial class FilterEffectExecutor : IDisposable
                 skImage,
                 new SKRect(0, 0, skImage.Width, skImage.Height),
                 rasterBounds.ToSKRect(),
-                SKSamplingOptions.Default);
+                SKSamplingOptions.Default
+            );
 
             filter = filter == null ? image : SKImageFilter.CreateCompose(filter, image);
         }
@@ -506,10 +545,7 @@ public sealed partial class FilterEffectExecutor : IDisposable
         return filter;
     }
 
-    private sealed class PendingSkiaTarget(
-        Rect inputBounds,
-        Rect physicalBounds,
-        Rect anchorFrame)
+    private sealed class PendingSkiaTarget(Rect inputBounds, Rect physicalBounds, Rect anchorFrame)
     {
         public Rect InputBounds { get; set; } = inputBounds;
 

@@ -20,7 +20,10 @@ public static class CommandPaletteInput
             return TimeDisplayFormatter.Format(time, frameRate, format);
 
         TimeSpan value = time.ToTimeSpan();
-        return value.ToString(value.Days > 0 ? @"d\.hh\:mm\:ss\.fff" : @"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture);
+        return value.ToString(
+            value.Days > 0 ? @"d\.hh\:mm\:ss\.fff" : @"hh\:mm\:ss\.fff",
+            CultureInfo.InvariantCulture
+        );
     }
 
     public static string? Required(string value)

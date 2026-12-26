@@ -25,15 +25,17 @@ public class HtmlRecoveryTests
     [TearDown]
     public void StopWorker() => _process?.Dispose();
 
-    private Task<HtmlPage> Open(string page, TimeSpan? frameTimeout = null)
-        => _client.OpenPageAsync(new HtmlPageOptions
-        {
-            RootDirectory = CefTestEnvironment.PageFolder(page),
-            Width = 640,
-            Height = 360,
-            ReadyTimeout = TimeSpan.FromSeconds(20),
-            FrameTimeout = frameTimeout ?? TimeSpan.FromSeconds(20),
-        });
+    private Task<HtmlPage> Open(string page, TimeSpan? frameTimeout = null) =>
+        _client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = CefTestEnvironment.PageFolder(page),
+                Width = 640,
+                Height = 360,
+                ReadyTimeout = TimeSpan.FromSeconds(20),
+                FrameTimeout = frameTimeout ?? TimeSpan.FromSeconds(20),
+            }
+        );
 
     [Test]
     public async Task Killing_the_worker_during_a_frame_fails_that_frame_and_the_next_page_works_again()
@@ -142,7 +144,8 @@ public class HtmlRecoveryTests
         Assert.That(
             runningError is ObjectDisposedException disposed && disposed.ObjectName != pageName,
             Is.False,
-            "the call that was running failed on a gate that was disposed under it: " + runningError);
+            "the call that was running failed on a gate that was disposed under it: " + runningError
+        );
         Assert.That(queuedError, Is.InstanceOf<ObjectDisposedException>().And.Property("ObjectName").EqualTo(pageName));
         // The worker is not harmed by it.
         await using HtmlPage again = await Open("seek-box");
@@ -185,7 +188,9 @@ public class HtmlRecoveryTests
         worker.Refresh();
         TimeSpan used = worker.TotalProcessorTime - before;
         double share = used.TotalSeconds / watch.Elapsed.TotalSeconds;
-        TestContext.Out.WriteLine($"The worker used {used.TotalMilliseconds:0} ms of CPU in {watch.Elapsed.TotalMilliseconds:0} ms ({share:P0} of a core).");
+        TestContext.Out.WriteLine(
+            $"The worker used {used.TotalMilliseconds:0} ms of CPU in {watch.Elapsed.TotalMilliseconds:0} ms ({share:P0} of a core)."
+        );
 
         Assert.That(share, Is.LessThan(0.35), "the worker spun while it waited");
         Assert.That(hung.IsCompleted, Is.False);
@@ -212,7 +217,8 @@ public class HtmlRecoveryTests
                 ReadyTimeout = TimeSpan.FromSeconds(6),
                 FrameTimeout = TimeSpan.FromSeconds(20),
             },
-            cancellation.Token);
+            cancellation.Token
+        );
         await Task.Delay(600);
         cancellation.Cancel();
         await Assert.CatchAsync<OperationCanceledException>(() => opening);
@@ -225,7 +231,14 @@ public class HtmlRecoveryTests
             await connection.RequestAsync<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
                 MessageType.RenderHtmlFrame,
                 MessageType.RenderHtmlFrameResult,
-                new HtmlRenderFrameRequest { PageId = pageId, Time = 0, Slot = 0 }));
+                new HtmlRenderFrameRequest
+                {
+                    PageId = pageId,
+                    Time = 0,
+                    Slot = 0,
+                }
+            )
+        );
         Assert.That(refused!.Message, Does.Contain("no page"));
     }
 

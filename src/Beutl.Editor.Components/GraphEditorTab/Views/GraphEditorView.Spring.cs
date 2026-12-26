@@ -11,18 +11,22 @@ public partial class GraphEditorView
 
     internal void ShowSpringFlyout()
     {
-        if (SpringFlyout?.IsOpen == true) return;
-        if (DataContext is not GraphEditorViewModel { CanEdit.Value: true, SelectedView.Value: { } channel } model) return;
-        var springs = channel.KeyFrames
-            .Where(x => x.IsSelected.Value)
+        if (SpringFlyout?.IsOpen == true)
+            return;
+        if (DataContext is not GraphEditorViewModel { CanEdit.Value: true, SelectedView.Value: { } channel } model)
+            return;
+        var springs = channel
+            .KeyFrames.Where(x => x.IsSelected.Value)
             .Select(x => x.Model.Easing.Value)
             .OfType<SpringEasing>()
             .Distinct()
             .ToArray();
-        if (springs.Length == 0) return;
+        if (springs.Length == 0)
+            return;
         var originals = springs.ToDictionary(
             spring => spring,
-            spring => new KeyFrameSpringValues(spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity));
+            spring => new KeyFrameSpringValues(spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity)
+        );
         var first = originals[springs[0]];
         var flyout = new KeyFrameSpringFlyout(first);
         EditSession? session = null;
@@ -33,8 +37,13 @@ public partial class GraphEditorView
         SpringFlyout = flyout;
         flyout.ValuesChanged += (_, values) =>
         {
-            if (finished) return;
-            if (DataContext != model || model.SelectedView.Value != channel) { flyout.Hide(); return; }
+            if (finished)
+                return;
+            if (DataContext != model || model.SelectedView.Value != channel)
+            {
+                flyout.Hide();
+                return;
+            }
             if (session is null)
             {
                 opening = true;
@@ -42,11 +51,18 @@ public partial class GraphEditorView
                 {
                     model.HistoryManager.FlushPendingMutations();
                     // Edits the flush ran may have closed the flyout or changed the graph under it.
-                    if (!finished && DataContext == model && model.SelectedView.Value == channel
-                        && !model.HistoryManager.IsEditing)
+                    if (
+                        !finished
+                        && DataContext == model
+                        && model.SelectedView.Value == channel
+                        && !model.HistoryManager.IsEditing
+                    )
                         session = model.HistoryManager.BeginEdit(CommandNames.EditKeyFrame);
                 }
-                finally { opening = false; }
+                finally
+                {
+                    opening = false;
+                }
                 if (finished)
                 {
                     // Nothing would end a session opened after the flyout closed.
@@ -55,31 +71,50 @@ public partial class GraphEditorView
                     return;
                 }
                 // Another gesture holds history, or the graph changed, so this one cannot preview.
-                if (session is null) { flyout.Hide(); return; }
+                if (session is null)
+                {
+                    flyout.Hide();
+                    return;
+                }
             }
             InvalidateGraphPreview(model);
             using (session.Enter())
             {
-                if (springs.Length == 1 && values == initialValues) Restore();
-                else Apply(values);
+                if (springs.Length == 1 && values == initialValues)
+                    Restore();
+                else
+                    Apply(values);
             }
             model.RefreshVerticalRange();
             UpdateSelectionAdorner();
         };
         flyout.Closed += (_, _) => Finish();
-        HideOnGraphChange(flyout, model, channel, includeEdits: false, ownMutation: () => opening).DisposeWith(subscriptions);
-        try { flyout.ShowAt(SpringButton); }
-        catch { Finish(); throw; }
+        HideOnGraphChange(flyout, model, channel, includeEdits: false, ownMutation: () => opening)
+            .DisposeWith(subscriptions);
+        try
+        {
+            flyout.ShowAt(SpringButton);
+        }
+        catch
+        {
+            Finish();
+            throw;
+        }
 
         void Apply(KeyFrameSpringValues values)
         {
-            if (!SpringEasing.IsValid(values.Mass, values.Stiffness, values.Damping, values.InitialVelocity)) return;
+            if (!SpringEasing.IsValid(values.Mass, values.Stiffness, values.Damping, values.InitialVelocity))
+                return;
             foreach (var spring in springs)
             {
-                if (flyout.HasMassEdit) spring.Mass = values.Mass;
-                if (flyout.HasStiffnessEdit) spring.Stiffness = values.Stiffness;
-                if (flyout.HasDampingEdit) spring.Damping = values.Damping;
-                if (flyout.HasInitialVelocityEdit) spring.InitialVelocity = values.InitialVelocity;
+                if (flyout.HasMassEdit)
+                    spring.Mass = values.Mass;
+                if (flyout.HasStiffnessEdit)
+                    spring.Stiffness = values.Stiffness;
+                if (flyout.HasDampingEdit)
+                    spring.Damping = values.Damping;
+                if (flyout.HasInitialVelocityEdit)
+                    spring.InitialVelocity = values.InitialVelocity;
             }
         }
 
@@ -94,12 +129,13 @@ public partial class GraphEditorView
             }
         }
 
-        static KeyFrameSpringValues Snapshot(SpringEasing spring)
-            => new(spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity);
+        static KeyFrameSpringValues Snapshot(SpringEasing spring) =>
+            new(spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity);
 
         void Finish()
         {
-            if (finished) return;
+            if (finished)
+                return;
             finished = true;
             subscriptions.Dispose();
             try
@@ -111,9 +147,15 @@ public partial class GraphEditorView
                     {
                         InvalidateGraphPreview(model);
                         bool changed = originals.Any(pair => Snapshot(pair.Key) != pair.Value);
-                        if (changed && flyout.IsConfirmed && DataContext == model && model.SelectedView.Value == channel)
+                        if (
+                            changed
+                            && flyout.IsConfirmed
+                            && DataContext == model
+                            && model.SelectedView.Value == channel
+                        )
                         {
-                            using (session.Enter()) Apply(flyout.Values);
+                            using (session.Enter())
+                                Apply(flyout.Values);
                             session.Complete();
                         }
                     }
@@ -121,12 +163,14 @@ public partial class GraphEditorView
             }
             finally
             {
-                if (SpringFlyout == flyout) SpringFlyout = null;
+                if (SpringFlyout == flyout)
+                    SpringFlyout = null;
                 if (DataContext == model)
                 {
                     model.RefreshVerticalRange();
                     UpdateSelectionAdorner();
-                    if (flyout.IsConfirmed) Focus();
+                    if (flyout.IsConfirmed)
+                        Focus();
                 }
             }
         }

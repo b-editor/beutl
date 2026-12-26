@@ -41,7 +41,8 @@ public sealed partial class BlockWaveformShape : WaveformShape
             Brush.Resource fill = context.Fill;
 
             int barCount = mins.Length;
-            if (barCount == 0) return;
+            if (barCount == 0)
+                return;
 
             int blockCount = Math.Max(1, BlockCount);
             float blockGap = MathF.Max(0f, BlockGap);
@@ -62,7 +63,8 @@ public sealed partial class BlockWaveformShape : WaveformShape
                 {
                     float magnitude = WaveformSampleMath.PeakMagnitude(mins[i], maxs[i], gain);
                     int lit = (int)MathF.Round(magnitude * blockCount);
-                    if (lit <= 0) continue;
+                    if (lit <= 0)
+                        continue;
                     float x = (float)bounds.X + i * slotWidth + offsetX;
                     for (int b = 0; b < lit; b++)
                     {
@@ -82,7 +84,8 @@ public sealed partial class BlockWaveformShape : WaveformShape
                 {
                     float magnitude = WaveformSampleMath.PeakMagnitude(mins[i], maxs[i], gain);
                     int lit = (int)MathF.Round(magnitude * blockCount);
-                    if (lit <= 0) continue;
+                    if (lit <= 0)
+                        continue;
                     float x = (float)bounds.X + i * slotWidth + offsetX;
                     for (int b = 0; b < lit; b++)
                     {

@@ -11,7 +11,8 @@ public abstract class LocalFileSourceEditorViewModel<T> : ValueEditorViewModel<T
     protected LocalFileSourceEditorViewModel(IPropertyAdapter<T?> property)
         : base(property)
     {
-        FileInfo = Value.ObserveLocalPath()
+        FileInfo = Value
+            .ObserveLocalPath()
             .DistinctUntilChanged()
             .Select(p => p != null ? new FileInfo(p) : null)
             .ToReadOnlyReactivePropertySlim()

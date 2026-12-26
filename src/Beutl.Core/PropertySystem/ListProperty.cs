@@ -77,8 +77,7 @@ public class ListProperty<T> : IListProperty<T>
         set => Items.Replace(value);
     }
 
-    public void SetValueEvenIfEqual(ICoreList<T> value)
-        => Items.Replace(value);
+    public void SetValueEvenIfEqual(ICoreList<T> value) => Items.Replace(value);
 
     public bool IsValueSet => true;
 
@@ -110,7 +109,8 @@ public class ListProperty<T> : IListProperty<T>
 
     public void SetOwnerObject(CoreObject? owner)
     {
-        if (_owner == owner) return;
+        if (_owner == owner)
+            return;
 
         if (owner is IModifiableHierarchical ownerHierarchical)
         {
@@ -136,9 +136,11 @@ public class ListProperty<T> : IListProperty<T>
     public void DeserializeValue(ICoreSerializationContext context)
     {
         string name = FormerPersistedNames.ResolveMemberKey(context, Name, _attributes);
-        if (!context.Contains(name)) return;
+        if (!context.Contains(name))
+            return;
         T[]? list = context.GetValue<T[]>(name);
-        if (list == null) return;
+        if (list == null)
+            return;
         Value.Replace(list);
     }
 
@@ -164,9 +166,7 @@ public class ListProperty<T> : IListProperty<T>
         return new MultipleValidator<CoreList<T>>([]);
     }
 
-    public void SetValidator(IValidator validator)
-    {
-    }
+    public void SetValidator(IValidator validator) { }
 
     public IValidator? GetValidator() => null;
 
@@ -291,9 +291,14 @@ public class ListProperty<T> : IListProperty<T>
     {
         private protected override void VerifyInsert(T item)
         {
-            if (item is not IHierarchical hierarchical) return;
+            if (item is not IHierarchical hierarchical)
+                return;
 
-            for (IHierarchical? owner = property._owner as IHierarchical; owner != null; owner = owner.HierarchicalParent)
+            for (
+                IHierarchical? owner = property._owner as IHierarchical;
+                owner != null;
+                owner = owner.HierarchicalParent
+            )
             {
                 if (ReferenceEquals(owner, hierarchical))
                     throw new InvalidOperationException("An object cannot be added to a list inside it.");
@@ -305,6 +310,6 @@ public class ListProperty<T> : IListProperty<T>
 internal static class ListPropertyExtensions
 {
     // The items as a span, as CoreList<T>.AsSpan gives them.
-    public static Span<T> AsSpan<T>(this IListProperty<T> property)
-        => property is ListProperty<T> list ? list.AsSpan() : property.ToArray();
+    public static Span<T> AsSpan<T>(this IListProperty<T> property) =>
+        property is ListProperty<T> list ? list.AsSpan() : property.ToArray();
 }

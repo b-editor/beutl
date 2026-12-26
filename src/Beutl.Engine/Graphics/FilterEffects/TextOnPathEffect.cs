@@ -7,8 +7,11 @@ using SkiaSharp;
 
 namespace Beutl.Graphics.Effects;
 
-[Display(Name = nameof(GraphicsStrings.TextOnPathEffect), Description = nameof(GraphicsStrings.TextOnPathEffect_LibraryDescription),
-    ResourceType = typeof(GraphicsStrings))]
+[Display(
+    Name = nameof(GraphicsStrings.TextOnPathEffect),
+    Description = nameof(GraphicsStrings.TextOnPathEffect_LibraryDescription),
+    ResourceType = typeof(GraphicsStrings)
+)]
 public sealed partial class TextOnPathEffect : FilterEffect
 {
     public TextOnPathEffect()
@@ -32,8 +35,10 @@ public sealed partial class TextOnPathEffect : FilterEffect
     [Display(Name = nameof(GraphicsStrings.PathFollowEffect_FollowRotation), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> FollowRotation { get; } = Property.CreateAnimatable(true);
 
-    private static void Apply((Geometry.Resource Path, float Offset, bool FollowRotation) settings,
-        CustomFilterEffectContext context)
+    private static void Apply(
+        (Geometry.Resource Path, float Offset, bool FollowRotation) settings,
+        CustomFilterEffectContext context
+    )
     {
         using var measure = new SKPathMeasure(settings.Path.GetCachedPath());
         float length = measure.Length;
@@ -73,14 +78,25 @@ public sealed partial class TextOnPathEffect : FilterEffect
         }
     }
 
-    private static bool TryPlace(SKPathMeasure measure, float length, bool closed, float distance,
-        TextPartPlacement placement, bool followRotation, out Matrix transform)
+    private static bool TryPlace(
+        SKPathMeasure measure,
+        float length,
+        bool closed,
+        float distance,
+        TextPartPlacement placement,
+        bool followRotation,
+        out Matrix transform
+    )
     {
         transform = Matrix.Identity;
         // Skia clamps to the endpoints. Reject out-of-range centers before measuring each glyph.
-        if (!(length > 0 && float.IsFinite(length) && float.IsFinite(distance))
-            || distance < 0 || distance > length || (closed && distance == length)
-            || !measure.GetPositionAndTangent(distance, out SKPoint position, out SKPoint tangent))
+        if (
+            !(length > 0 && float.IsFinite(length) && float.IsFinite(distance))
+            || distance < 0
+            || distance > length
+            || (closed && distance == length)
+            || !measure.GetPositionAndTangent(distance, out SKPoint position, out SKPoint tangent)
+        )
         {
             return false;
         }
@@ -88,14 +104,21 @@ public sealed partial class TextOnPathEffect : FilterEffect
         // Each line follows the same contour with its own offset along the normal.
         float x = position.X - tangent.Y * placement.LineOffset;
         float y = position.Y + tangent.X * placement.LineOffset;
-        if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(placement.Anchor.X) || !float.IsFinite(placement.Anchor.Y))
+        if (
+            !float.IsFinite(x)
+            || !float.IsFinite(y)
+            || !float.IsFinite(placement.Anchor.X)
+            || !float.IsFinite(placement.Anchor.Y)
+        )
             return false;
 
         float angle = followRotation ? MathF.Atan2(tangent.Y, tangent.X) : 0;
         if (placement.Sideways)
             angle -= MathF.PI / 2;
-        transform = Matrix.CreateTranslation(-placement.Anchor.X, -placement.Anchor.Y)
-            * Matrix.CreateRotation(angle) * Matrix.CreateTranslation(x, y);
+        transform =
+            Matrix.CreateTranslation(-placement.Anchor.X, -placement.Anchor.Y)
+            * Matrix.CreateRotation(angle)
+            * Matrix.CreateTranslation(x, y);
         return true;
     }
 

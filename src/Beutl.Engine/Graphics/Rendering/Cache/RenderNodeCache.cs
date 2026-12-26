@@ -46,8 +46,10 @@ internal sealed class RenderNodeCache(RenderNode node) : IDisposable
         CacheStorage previous = DetachStorage();
         if (previous.Identity is not null || previous.Values.Length != 0)
         {
-            RenderNodeCacheHelper._logger.LogInformation("Invalidating Cache for {Node}",
-                _node.TryGetTarget(out RenderNode? node) ? node : null);
+            RenderNodeCacheHelper._logger.LogInformation(
+                "Invalidating Cache for {Node}",
+                _node.TryGetTarget(out RenderNode? node) ? node : null
+            );
         }
 
         DisposeStorage(previous);
@@ -62,9 +64,7 @@ internal sealed class RenderNodeCache(RenderNode node) : IDisposable
         DisposeStorage(DetachStorage());
     }
 
-    internal bool TryGetCachedOutput(
-        RenderOutputCacheIdentity identity,
-        out RenderNodeCachedOutput? output)
+    internal bool TryGetCachedOutput(RenderOutputCacheIdentity identity, out RenderNodeCachedOutput? output)
     {
         ArgumentNullException.ThrowIfNull(identity);
         if (IsDisposed || _storage.Identity is null || !_storage.Identity.Equals(identity))
@@ -77,8 +77,7 @@ internal sealed class RenderNodeCache(RenderNode node) : IDisposable
         return true;
     }
 
-    internal static IReadOnlyList<Exception> PublishAtomically(
-        IReadOnlyList<RenderNodeCachePublication> publications)
+    internal static IReadOnlyList<Exception> PublishAtomically(IReadOnlyList<RenderNodeCachePublication> publications)
     {
         ArgumentNullException.ThrowIfNull(publications);
         if (publications.Count == 0)
@@ -89,13 +88,17 @@ internal sealed class RenderNodeCache(RenderNode node) : IDisposable
         for (int index = 0; index < publications.Count; index++)
         {
             RenderNodeCachePublication publication = publications[index]
-                ?? throw new ArgumentException("A cache-publication batch cannot contain null entries.", nameof(publications));
+                ?? throw new ArgumentException(
+                    "A cache-publication batch cannot contain null entries.",
+                    nameof(publications)
+                );
             RenderNodeCache cache = publication.Cache;
             ObjectDisposedException.ThrowIf(cache.IsDisposed, cache);
             if (!seen.Add(cache))
             {
                 throw new InvalidOperationException(
-                    "One atomic cache-publication batch cannot replace the same node cache twice.");
+                    "One atomic cache-publication batch cannot replace the same node cache twice."
+                );
             }
 
             RenderNodeCachedValue[] values = publication.Values.ToArray();
@@ -146,9 +149,7 @@ internal sealed class RenderNodeCache(RenderNode node) : IDisposable
         }
     }
 
-    private sealed record CacheStorage(
-        RenderOutputCacheIdentity? Identity,
-        RenderNodeCachedValue[] Values)
+    private sealed record CacheStorage(RenderOutputCacheIdentity? Identity, RenderNodeCachedValue[] Values)
     {
         public static CacheStorage Empty { get; } = new(null, []);
     }

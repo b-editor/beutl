@@ -27,7 +27,11 @@ public class ElementStructureServiceTests
         _harness = new SceneHistoryHarness("beutl_life", start: MediaTime.Zero, duration: MediaTime.FromSeconds(60));
         _scene = _harness.Scene;
         _history = _harness.History;
-        _service = new ElementStructureService(_history, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
+        _service = new ElementStructureService(
+            _history,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        );
     }
 
     [TearDown]
@@ -36,8 +40,8 @@ public class ElementStructureServiceTests
         _harness.Dispose();
     }
 
-    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0)
-        => _harness.AddElement(start, length, zIndex);
+    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0) =>
+        _harness.AddElement(start, length, zIndex);
 
     [Test]
     public void Split_LaterFailureRollsBackEarlierClipsAndWritesNoFile()
@@ -56,7 +60,10 @@ public class ElementStructureServiceTests
         int before = _history.UndoCount;
         string[] files = Directory.GetFiles(directory, "*.belm", SearchOption.AllDirectories);
         second.FailSerialization = true;
-        Assert.That(() => _service.Split(_scene, [first, second], MediaTime.FromSeconds(4)), Throws.InstanceOf<IOException>());
+        Assert.That(
+            () => _service.Split(_scene, [first, second], MediaTime.FromSeconds(4)),
+            Throws.InstanceOf<IOException>()
+        );
         Assert.Multiple(() =>
         {
             Assert.That(first.Length.Value, Is.EqualTo(MediaTime.FromSeconds(10)));
@@ -100,9 +107,11 @@ public class ElementStructureServiceTests
     public sealed class FailingSplitElement : Element
     {
         public bool FailSerialization { get; set; }
+
         public override void Serialize(Beutl.Serialization.ICoreSerializationContext context)
         {
-            if (FailSerialization) throw new IOException("Injected split serialization failure");
+            if (FailSerialization)
+                throw new IOException("Injected split serialization failure");
             base.Serialize(context);
         }
     }
@@ -110,7 +119,9 @@ public class ElementStructureServiceTests
     [Test]
     public void Constructor_NullHistoryManager_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => new ElementStructureService(null!, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())));
+        Assert.Throws<ArgumentNullException>(() =>
+            new ElementStructureService(null!, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()))
+        );
     }
 
     [Test]
@@ -145,9 +156,12 @@ public class ElementStructureServiceTests
         int before = _history.UndoCount;
         unrelated.Name.Value = "pending";
 
-        if (operation == "delete") _service.Delete(_scene, [e1]);
-        else if (operation == "group") _service.Group(_scene, [e1.Id.Value, e2.Id.Value]);
-        else _service.Ungroup(_scene, [e1.Id.Value, e2.Id.Value]);
+        if (operation == "delete")
+            _service.Delete(_scene, [e1]);
+        else if (operation == "group")
+            _service.Group(_scene, [e1.Id.Value, e2.Id.Value]);
+        else
+            _service.Ungroup(_scene, [e1.Id.Value, e2.Id.Value]);
 
         Assert.That(_history.UndoCount, Is.EqualTo(before + 2));
         _history.Undo();
@@ -163,8 +177,10 @@ public class ElementStructureServiceTests
         int before = _history.UndoCount;
         alone.Name.Value = "pending";
 
-        if (operation == "group") _service.Group(_scene, [alone.Id.Value]);
-        else _service.Ungroup(_scene, [alone.Id.Value]);
+        if (operation == "group")
+            _service.Group(_scene, [alone.Id.Value]);
+        else
+            _service.Ungroup(_scene, [alone.Id.Value]);
 
         Assert.Multiple(() =>
         {
@@ -181,11 +197,14 @@ public class ElementStructureServiceTests
         _history.Commit("Setup");
         int before = _history.UndoCount;
 
-        _history.ExecuteInTransaction(() =>
-        {
-            _service.Delete(_scene, [removed]);
-            _service.Split(_scene, [split], MediaTime.FromSeconds(7));
-        }, "Both");
+        _history.ExecuteInTransaction(
+            () =>
+            {
+                _service.Delete(_scene, [removed]);
+                _service.Split(_scene, [split], MediaTime.FromSeconds(7));
+            },
+            "Both"
+        );
 
         Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
         _history.Undo();
@@ -298,7 +317,11 @@ public class ElementStructureServiceTests
         var graph = new GraphModel();
         var drawable = new NodeGraphDrawable { Model = { Value = graph } };
         var port = NodeGraphTestHelpers.Source(graph, 0f, "Amount");
-        ((IAnimatablePropertyAdapter)port.Property!).Animation = TestAnimations.Linear(0f, 1f, MediaTime.FromSeconds(4));
+        ((IAnimatablePropertyAdapter)port.Property!).Animation = TestAnimations.Linear(
+            0f,
+            1f,
+            MediaTime.FromSeconds(4)
+        );
         element.AddObject(drawable);
         _history.Commit("Add element");
         Element[] childrenBefore = [.. _scene.Children];
@@ -307,8 +330,10 @@ public class ElementStructureServiceTests
         Element back = _scene.Children.Except(childrenBefore).Single();
         var keyFrames = (IKeyFrameAnimation)new ObjectSearcher(back, v => v is IKeyFrameAnimation).Search()!;
 
-        Assert.That(keyFrames.KeyFrames.Select(k => k.KeyTime.Value),
-            Is.EqualTo(new[] { MediaTime.FromSeconds(-2), MediaTime.FromSeconds(2) }));
+        Assert.That(
+            keyFrames.KeyFrames.Select(k => k.KeyTime.Value),
+            Is.EqualTo(new[] { MediaTime.FromSeconds(-2), MediaTime.FromSeconds(2) })
+        );
     }
 
     [Test]
@@ -331,7 +356,10 @@ public class ElementStructureServiceTests
             Assert.That(element.ExitTransition.Value, Is.Null);
             Assert.That(back.EnterTransition.Value, Is.Null);
             Assert.That(back.ExitTransition.Value, Is.TypeOf<WipeTransition>(), "the back half keeps the clip's end");
-            Assert.That((back.ExitTransition.Value as WipeTransition)?.Direction.Value, Is.EqualTo(ClipTransitionDirection.TopToBottom));
+            Assert.That(
+                (back.ExitTransition.Value as WipeTransition)?.Direction.Value,
+                Is.EqualTo(ClipTransitionDirection.TopToBottom)
+            );
         });
     }
 
@@ -353,9 +381,14 @@ public class ElementStructureServiceTests
         {
             Assert.That(element.Markers, Is.EqualTo(new[] { before }));
             // The back piece starts at the cut, so its markers count from there.
-            Assert.That(back.Markers.Select(m => (m.Name.Value, m.Time.Value)),
-                Is.EqualTo(new[] { ("at the cut", MediaTime.Zero), ("after", MediaTime.FromSeconds(1)) }));
-            Assert.That(back.Markers.Select(m => m.Id.Value), Has.None.EqualTo(atCut.Id.Value).And.None.EqualTo(after.Id.Value));
+            Assert.That(
+                back.Markers.Select(m => (m.Name.Value, m.Time.Value)),
+                Is.EqualTo(new[] { ("at the cut", MediaTime.Zero), ("after", MediaTime.FromSeconds(1)) })
+            );
+            Assert.That(
+                back.Markers.Select(m => m.Id.Value),
+                Has.None.EqualTo(atCut.Id.Value).And.None.EqualTo(after.Id.Value)
+            );
         });
 
         _history.Undo();
@@ -366,7 +399,10 @@ public class ElementStructureServiceTests
     [Test]
     public void Split_GroupsTheBackPiecesOfEachGroupRightAfterIt()
     {
-        Element[] clips = [.. Enumerable.Range(0, 5).Select(layer => AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), layer))];
+        Element[] clips =
+        [
+            .. Enumerable.Range(0, 5).Select(layer => AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), layer)),
+        ];
         // Ends before the cut, so the third group gets one back piece and no new group.
         Element shortClip = AddElement(MediaTime.Zero, MediaTime.FromSeconds(1), 5);
         ImmutableHashSet<Guid> first = [clips[0].Id.Value, clips[1].Id.Value];
@@ -391,8 +427,10 @@ public class ElementStructureServiceTests
             Assert.That(_scene.Groups[5], Is.SameAs(third));
         });
 
-        Element PieceAt(Element clip, double seconds)
-            => _scene.Children.Single(e => e.ZIndex.Value == clip.ZIndex.Value && e.Start.Value == MediaTime.FromSeconds(seconds));
+        Element PieceAt(Element clip, double seconds) =>
+            _scene.Children.Single(e =>
+                e.ZIndex.Value == clip.ZIndex.Value && e.Start.Value == MediaTime.FromSeconds(seconds)
+            );
         static Guid[] Ids(params Element[] elements) => [.. elements.Select(e => e.Id.Value)];
     }
 

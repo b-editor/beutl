@@ -48,8 +48,7 @@ public class UIFontResourceTests
     [TestCase("ja-JP", "Noto Sans JP")]
     [TestCase("zh-CN", "Noto Sans SC")]
     [TestCase("ko-KR", "Noto Sans KR")]
-    public void Helper_startup_applies_parent_language_before_resolving_fonts(
-        string cultureName, string expectedFamily)
+    public void Helper_startup_applies_parent_language_before_resolving_fonts(string cultureName, string expectedFamily)
     {
         CultureInfo previous = CultureInfo.CurrentUICulture;
         CultureInfo? previousDefault = CultureInfo.DefaultThreadCurrentUICulture;
@@ -58,13 +57,19 @@ public class UIFontResourceTests
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
             CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("en-US");
             Type helperFonts = Assembly.Load(HelperAssembly).GetType(typeof(UiFonts).FullName!)!;
-            MethodInfo applyCulture = helperFonts.GetMethod("ApplyCultureArgument", BindingFlags.Static | BindingFlags.NonPublic)!;
+            MethodInfo applyCulture = helperFonts.GetMethod(
+                "ApplyCultureArgument",
+                BindingFlags.Static | BindingFlags.NonPublic
+            )!;
             string[] args = ["--title", "Localized title", UiFonts.UiCultureArgument, cultureName, "--progress"];
             var remainingArgs = (string[])applyCulture.Invoke(null, [args])!;
-            MethodInfo createOptions = helperFonts.GetMethod(nameof(UiFonts.CreateFontManagerOptions), BindingFlags.Static | BindingFlags.NonPublic)!;
+            MethodInfo createOptions = helperFonts.GetMethod(
+                nameof(UiFonts.CreateFontManagerOptions),
+                BindingFlags.Static | BindingFlags.NonPublic
+            )!;
             var options = (FontManagerOptions)createOptions.Invoke(null, [CultureInfo.CurrentUICulture])!;
-            var resources = (ResourceDictionary)AvaloniaXamlLoader.Load(
-                new Uri($"avares://{HelperAssembly}/Styling/Fonts.axaml"))!;
+            var resources = (ResourceDictionary)
+                AvaloniaXamlLoader.Load(new Uri($"avares://{HelperAssembly}/Styling/Fonts.axaml"))!;
 
             Assert.Multiple(() =>
             {
@@ -86,17 +91,30 @@ public class UIFontResourceTests
     [AvaloniaTest]
     public void Helper_dialog_font_resources_resolve_their_linked_assets()
     {
-        var resources = (ResourceDictionary)AvaloniaXamlLoader.Load(
-            new Uri($"avares://{HelperAssembly}/Styling/Fonts.axaml"))!;
+        var resources = (ResourceDictionary)
+            AvaloniaXamlLoader.Load(new Uri($"avares://{HelperAssembly}/Styling/Fonts.axaml"))!;
         var family = (FontFamily)resources["BeutlUIFontFamily"]!;
         Assert.That(family.FamilyNames, Is.EqualTo(UiFonts.DefaultFontFamily.FamilyNames));
 
         foreach (FontFamily embedded in family.FamilyNames.Select(UiFonts.GetEmbeddedFontFamily))
         {
-            foreach (FontWeight weight in new[] { FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold })
+            foreach (
+                FontWeight weight in new[]
+                {
+                    FontWeight.Normal,
+                    FontWeight.Medium,
+                    FontWeight.SemiBold,
+                    FontWeight.Bold,
+                }
+            )
             {
-                Assert.That(FontManager.Current.TryGetGlyphTypeface(
-                    new Typeface(embedded, weight: weight), out GlyphTypeface? typeface), Is.True);
+                Assert.That(
+                    FontManager.Current.TryGetGlyphTypeface(
+                        new Typeface(embedded, weight: weight),
+                        out GlyphTypeface? typeface
+                    ),
+                    Is.True
+                );
                 Assert.That(typeface!.Weight, Is.EqualTo(weight));
             }
         }
@@ -111,9 +129,7 @@ public class UIFontResourceTests
 
         Assert.That(fontFamily, Is.Not.Null);
 
-        string[] familyNames = fontFamily!.FamilyNames
-            .Select(static name => name.ToString())
-            .ToArray();
+        string[] familyNames = fontFamily!.FamilyNames.Select(static name => name.ToString()).ToArray();
         Assert.That(familyNames, Is.EqualTo(UiFonts.DefaultFontFamily.FamilyNames));
     }
 
@@ -128,8 +144,7 @@ public class UIFontResourceTests
             Assert.Ignore("macOS uses symbolic shortcut labels and provides Lucida Grande.");
 
         var family = UiFonts.GetShortcutFontFamily(CultureInfo.GetCultureInfo(cultureName));
-        Assert.That(GetShapedFontFamilies("↩⇞⇟⇥⌃⌥⌫⎋", family),
-            Is.Not.Empty.And.All.EqualTo("Lucida Grande"));
+        Assert.That(GetShapedFontFamilies("↩⇞⇟⇥⌃⌥⌫⎋", family), Is.Not.Empty.And.All.EqualTo("Lucida Grande"));
     }
 
     [AvaloniaTest]
@@ -142,8 +157,7 @@ public class UIFontResourceTests
         if (!OperatingSystem.IsMacOS())
             Assert.Ignore("The keyboard-symbol fallback is only configured on macOS.");
 
-        Assert.That(GetShapedFontFamilies(emoji, UiFonts.DefaultFontFamily),
-            Is.Not.Empty.And.All.Contains("Emoji"));
+        Assert.That(GetShapedFontFamilies(emoji, UiFonts.DefaultFontFamily), Is.Not.Empty.And.All.Contains("Emoji"));
     }
 
     [AvaloniaTest]
@@ -157,11 +171,19 @@ public class UIFontResourceTests
 
     private static string[] GetShapedFontFamilies(string value, FontFamily family)
     {
-        var text = new TextBlock { Text = value, FontFamily = family, FontSize = 24 };
+        var text = new TextBlock
+        {
+            Text = value,
+            FontFamily = family,
+            FontSize = 24,
+        };
         text.Measure(Size.Infinity);
         text.Arrange(new Rect(text.DesiredSize));
-        return text.TextLayout.TextLines.SelectMany(line => line.TextRuns).OfType<ShapedTextRun>()
-            .Select(run => run.GlyphRun.GlyphTypeface.FamilyName).ToArray();
+        return text
+            .TextLayout.TextLines.SelectMany(line => line.TextRuns)
+            .OfType<ShapedTextRun>()
+            .Select(run => run.GlyphRun.GlyphTypeface.FamilyName)
+            .ToArray();
     }
 
     [AvaloniaTest]
@@ -172,7 +194,12 @@ public class UIFontResourceTests
         using var theme = ThemeVariantScope.Use(light ? ThemeVariant.Light : ThemeVariant.Dark);
         var anchor = new Button { Content = "Menu" };
         var label = new TextBlock { Text = "↩⇥⌃⌥", Classes = { "shortcut" } };
-        var window = new Window { Content = new StackPanel { Children = { anchor, label } }, Width = 320, Height = 220 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { anchor, label } },
+            Width = 320,
+            Height = 220,
+        };
         var flyout = new FAMenuFlyout();
         FAMenuFlyoutItem[] items =
         [
@@ -191,7 +218,8 @@ public class UIFontResourceTests
             Assert.That(label.FontFamily, Is.EqualTo(family));
             foreach (FAMenuFlyoutItem item in items)
             {
-                var hint = item.GetVisualDescendants().OfType<TextBlock>()
+                var hint = item.GetVisualDescendants()
+                    .OfType<TextBlock>()
                     .Single(text => text.Name == "KeyboardAcceleratorTextBlock");
                 Assert.That(hint.FontFamily, Is.EqualTo(family));
                 if (OperatingSystem.IsMacOS())
@@ -199,8 +227,10 @@ public class UIFontResourceTests
                     // Headless uses textual key names; probe the actual macOS Return glyph in this template.
                     hint.Text = "↩";
                     HeadlessTestHelpers.Render();
-                    Assert.That(GetShapedFontFamilies(hint.Text, hint.FontFamily),
-                        Is.Not.Empty.And.All.EqualTo("Lucida Grande"));
+                    Assert.That(
+                        GetShapedFontFamilies(hint.Text, hint.FontFamily),
+                        Is.Not.Empty.And.All.EqualTo("Lucida Grande")
+                    );
                 }
             }
         }
@@ -220,19 +250,14 @@ public class UIFontResourceTests
     public void UIFont_is_registered_with_the_rendering_engine(string familyName)
     {
         var family = new Beutl.Media.FontFamily(familyName);
-        Beutl.Media.Typeface[] typefaces =
-            [.. TestShell.FontManager.GetTypefaces(family)];
+        Beutl.Media.Typeface[] typefaces = [.. TestShell.FontManager.GetTypefaces(family)];
 
         Assert.Multiple(() =>
         {
-            Assert.That(typefaces.Select(typeface => typeface.Weight),
-                Does.Contain(Beutl.Media.FontWeight.Regular));
-            Assert.That(typefaces.Select(typeface => typeface.Weight),
-                Does.Contain(Beutl.Media.FontWeight.Medium));
-            Assert.That(typefaces.Select(typeface => typeface.Weight),
-                Does.Contain(Beutl.Media.FontWeight.SemiBold));
-            Assert.That(typefaces.Select(typeface => typeface.Weight),
-                Does.Contain(Beutl.Media.FontWeight.Bold));
+            Assert.That(typefaces.Select(typeface => typeface.Weight), Does.Contain(Beutl.Media.FontWeight.Regular));
+            Assert.That(typefaces.Select(typeface => typeface.Weight), Does.Contain(Beutl.Media.FontWeight.Medium));
+            Assert.That(typefaces.Select(typeface => typeface.Weight), Does.Contain(Beutl.Media.FontWeight.SemiBold));
+            Assert.That(typefaces.Select(typeface => typeface.Weight), Does.Contain(Beutl.Media.FontWeight.Bold));
         });
     }
 
@@ -255,9 +280,16 @@ public class UIFontResourceTests
     [TestCase("zh-CN", "Noto Sans SC", Beutl.Media.FontWeight.SemiBold)]
     [TestCase("ko-KR", "Noto Sans KR", Beutl.Media.FontWeight.SemiBold)]
     public void Text_fallback_uses_the_UI_language_order(
-        string cultureName, string expectedFamily, Beutl.Media.FontWeight weight)
+        string cultureName,
+        string expectedFamily,
+        Beutl.Media.FontWeight weight
+    )
     {
-        using (Stream font = typeof(UIFontResourceTests).Assembly.GetManifestResourceStream("ProjectFontSecondFixture.ttf")!)
+        using (
+            Stream font = typeof(UIFontResourceTests).Assembly.GetManifestResourceStream(
+                "ProjectFontSecondFixture.ttf"
+            )!
+        )
             TestShell.FontManager.AddFont(font);
         CultureInfo previous = CultureInfo.CurrentUICulture;
         try
@@ -297,7 +329,11 @@ public class UIFontResourceTests
     [AvaloniaTest]
     public void App_and_standalone_MCP_server_set_up_the_same_text_fallback()
     {
-        using (Stream font = typeof(UIFontResourceTests).Assembly.GetManifestResourceStream("ProjectFontSecondFixture.ttf")!)
+        using (
+            Stream font = typeof(UIFontResourceTests).Assembly.GetManifestResourceStream(
+                "ProjectFontSecondFixture.ttf"
+            )!
+        )
             TestShell.FontManager.AddFont(font);
         (Beutl.Media.FontFamily[] Families, Beutl.Media.FontFamily? Emoji) previous =
             TestShell.FontManager.GetFallbackFamilies();
@@ -317,7 +353,11 @@ public class UIFontResourceTests
             Beutl.AgentToolkit.AgentToolkitMcpServer.AddAgentToolkitServer(services, profile);
             using ServiceProvider provider = services.BuildServiceProvider();
             var standaloneFonts = provider.GetRequiredService<Beutl.Media.FontManager>();
-            using (Stream font = typeof(UIFontResourceTests).Assembly.GetManifestResourceStream("ProjectFontSecondFixture.ttf")!)
+            using (
+                Stream font = typeof(UIFontResourceTests).Assembly.GetManifestResourceStream(
+                    "ProjectFontSecondFixture.ttf"
+                )!
+            )
                 standaloneFonts.AddFont(font);
             (Beutl.Media.FontFamily[] Families, Beutl.Media.FontFamily? Emoji) standalone =
                 standaloneFonts.GetFallbackFamilies();
@@ -325,8 +365,10 @@ public class UIFontResourceTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(app.Families.Select(family => family.Name),
-                    Is.EqualTo(BundledFonts.GetUiFamilyNames(CultureInfo.CurrentUICulture)));
+                Assert.That(
+                    app.Families.Select(family => family.Name),
+                    Is.EqualTo(BundledFonts.GetUiFamilyNames(CultureInfo.CurrentUICulture))
+                );
                 Assert.That(app.Emoji, Is.EqualTo(new Beutl.Media.FontFamily("Noto Color Emoji")));
                 Assert.That(standaloneFonts, Is.Not.SameAs(TestShell.FontManager));
                 Assert.That(TestShell.FontManager.GetFallbackFamilies().Families, Is.Empty);

@@ -15,30 +15,51 @@ public sealed partial class DuckingEffect : AudioEffect
         ScanProperties<DuckingEffect>();
     }
 
-    [Display(Name = nameof(AudioStrings.DuckingEffect_SourceLayers), Description = nameof(AudioStrings.DuckingEffect_SourceLayers_Description), ResourceType = typeof(AudioStrings))]
+    [Display(
+        Name = nameof(AudioStrings.DuckingEffect_SourceLayers),
+        Description = nameof(AudioStrings.DuckingEffect_SourceLayers_Description),
+        ResourceType = typeof(AudioStrings)
+    )]
     [SuppressResourceClassGeneration]
-    public IListProperty<Reference<TimelineLayer>> SourceLayers { get; } = Property.CreateList<Reference<TimelineLayer>>();
+    public IListProperty<Reference<TimelineLayer>> SourceLayers { get; } =
+        Property.CreateList<Reference<TimelineLayer>>();
 
     [Range(DuckingNode.MinThresholdDb, 0)]
-    [Display(Name = nameof(AudioStrings.DuckingEffect_Threshold), Description = nameof(AudioStrings.DuckingEffect_Threshold_Description), ResourceType = typeof(AudioStrings))]
+    [Display(
+        Name = nameof(AudioStrings.DuckingEffect_Threshold),
+        Description = nameof(AudioStrings.DuckingEffect_Threshold_Description),
+        ResourceType = typeof(AudioStrings)
+    )]
     [SuppressResourceClassGeneration]
     [NumberStep(10, 1)]
     public IExpressionProperty<float> Threshold { get; } = Property.CreateAnimatable(DuckingNode.DefaultThresholdDb);
 
     [Range(0, DuckingNode.MaxReductionDb)]
-    [Display(Name = nameof(AudioStrings.DuckingEffect_Reduction), Description = nameof(AudioStrings.DuckingEffect_Reduction_Description), ResourceType = typeof(AudioStrings))]
+    [Display(
+        Name = nameof(AudioStrings.DuckingEffect_Reduction),
+        Description = nameof(AudioStrings.DuckingEffect_Reduction_Description),
+        ResourceType = typeof(AudioStrings)
+    )]
     [SuppressResourceClassGeneration]
     [NumberStep(10, 1)]
     public IExpressionProperty<float> Reduction { get; } = Property.CreateAnimatable(DuckingNode.DefaultReductionDb);
 
     [Range(0, DuckingNode.MaxAttackMs)]
-    [Display(Name = nameof(AudioStrings.DuckingEffect_Attack), Description = nameof(AudioStrings.DuckingEffect_Attack_Description), ResourceType = typeof(AudioStrings))]
+    [Display(
+        Name = nameof(AudioStrings.DuckingEffect_Attack),
+        Description = nameof(AudioStrings.DuckingEffect_Attack_Description),
+        ResourceType = typeof(AudioStrings)
+    )]
     [SuppressResourceClassGeneration]
     [NumberStep(10, 1)]
     public IExpressionProperty<float> Attack { get; } = Property.CreateAnimatable(DuckingNode.DefaultAttackMs);
 
     [Range(0, DuckingNode.MaxReleaseMs)]
-    [Display(Name = nameof(AudioStrings.DuckingEffect_Release), Description = nameof(AudioStrings.DuckingEffect_Release_Description), ResourceType = typeof(AudioStrings))]
+    [Display(
+        Name = nameof(AudioStrings.DuckingEffect_Release),
+        Description = nameof(AudioStrings.DuckingEffect_Release_Description),
+        ResourceType = typeof(AudioStrings)
+    )]
     [SuppressResourceClassGeneration]
     [NumberStep(100, 10)]
     public IExpressionProperty<float> Release { get; } = Property.CreateAnimatable(DuckingNode.DefaultReleaseMs);

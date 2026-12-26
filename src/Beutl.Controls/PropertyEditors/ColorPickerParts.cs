@@ -24,7 +24,6 @@ internal static class ColorPickerParts
 
         return color;
     }
-
 }
 
 // A press on one of a picker's parts, which are Avalonia's color controls. Those keep their pressed state when they lose
@@ -41,8 +40,18 @@ internal sealed class ColorPartPress
     {
         _begin = begin;
         _confirm = confirm;
-        picker.AddHandler(InputElement.PointerMovedEvent, OnPickerPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
-        picker.AddHandler(InputElement.PointerReleasedEvent, OnPickerPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+        picker.AddHandler(
+            InputElement.PointerMovedEvent,
+            OnPickerPointerMoved,
+            RoutingStrategies.Tunnel,
+            handledEventsToo: true
+        );
+        picker.AddHandler(
+            InputElement.PointerReleasedEvent,
+            OnPickerPointerReleased,
+            RoutingStrategies.Tunnel,
+            handledEventsToo: true
+        );
     }
 
     public bool IsPressed => _pressed is not null;
@@ -50,7 +59,12 @@ internal sealed class ColorPartPress
     public void Add(Interactive part)
     {
         // Tunnel, so the press is known before the part sets the color under the pointer.
-        part.AddHandler(InputElement.PointerPressedEvent, OnPartPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        part.AddHandler(
+            InputElement.PointerPressedEvent,
+            OnPartPressed,
+            RoutingStrategies.Tunnel,
+            handledEventsToo: true
+        );
         part.AddHandler(InputElement.PointerReleasedEvent, OnPartReleased, handledEventsToo: true);
         part.AddHandler(InputElement.PointerCaptureLostEvent, OnPartCaptureLost);
     }
@@ -72,7 +86,8 @@ internal sealed class ColorPartPress
 
     private void OnPartPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (sender is not Interactive part) return;
+        if (sender is not Interactive part)
+            return;
 
         _pressed = part;
         if (part is Visual visual)
@@ -89,7 +104,8 @@ internal sealed class ColorPartPress
 
     private void OnPartReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (sender is null || sender != _releasing) return;
+        if (sender is null || sender != _releasing)
+            return;
 
         _releasing = null;
         _confirm();
@@ -97,7 +113,8 @@ internal sealed class ColorPartPress
 
     private void OnPartCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (sender is null || sender != _pressed) return;
+        if (sender is null || sender != _pressed)
+            return;
 
         Stop();
         _confirm();
@@ -105,7 +122,11 @@ internal sealed class ColorPartPress
 
     private void OnPickerPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_stale.Count > 0 && e.Source is Visual source && _stale.Any(part => part == source || part.IsVisualAncestorOf(source)))
+        if (
+            _stale.Count > 0
+            && e.Source is Visual source
+            && _stale.Any(part => part == source || part.IsVisualAncestorOf(source))
+        )
             e.Handled = true;
     }
 }

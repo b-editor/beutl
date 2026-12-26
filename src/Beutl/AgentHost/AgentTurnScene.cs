@@ -9,7 +9,11 @@ namespace Beutl.AgentHost;
 
 // Touched holds the Ids of all that the turn's edits went to, or is null when that is not known.
 internal sealed record AgentTurnSceneCapture(
-    HistoryManager History, SceneSnapshot.SceneCapture Before, SceneSnapshot.SceneCapture After, IReadOnlySet<Guid>? Touched);
+    HistoryManager History,
+    SceneSnapshot.SceneCapture Before,
+    SceneSnapshot.SceneCapture After,
+    IReadOnlySet<Guid>? Touched
+);
 
 // A scene as it was before a turn edited it and as the turn left it, and what differs. That is told as the version control
 // feature tells the changes between two versions of a scene.
@@ -25,8 +29,11 @@ internal sealed class AgentTurnScene
         _after = new SceneSnapshot.PackedCapture(capture.After);
         // Unpacked, the values compare as those that are read from a file.
         JsonObject after = _after.Unpack().Scene;
-        FrameSize = PersistedJson.TryReadValue(after[nameof(Scene.FrameSize)], typeof(PixelSize), out object? size) && size is PixelSize frame
-            ? frame : new PixelSize(16, 9);
+        FrameSize =
+            PersistedJson.TryReadValue(after[nameof(Scene.FrameSize)], typeof(PixelSize), out object? size)
+            && size is PixelSize frame
+                ? frame
+                : new PixelSize(16, 9);
         Changes = Compare(_before.Unpack().Scene, after, capture.Touched);
     }
 
@@ -51,11 +58,20 @@ internal sealed class AgentTurnScene
         {
             ElementFile? oldElement = oldElements.GetValueOrDefault(id);
             ElementFile? newElement = newElements.GetValueOrDefault(id);
-            if (oldElement is not null && newElement is not null && PersistedJson.Equal(oldElement.Root, newElement.Root))
+            if (
+                oldElement is not null
+                && newElement is not null
+                && PersistedJson.Equal(oldElement.Root, newElement.Root)
+            )
                 continue;
             // The user, or another agent, can have edited the scene meanwhile.
-            if (touched is not null && !new[] { oldElement, newElement }.OfType<ElementFile>().SelectMany(file => ObjectsOf(file.Root))
-                    .Any(obj => touched.Contains(obj.Id)))
+            if (
+                touched is not null
+                && !new[] { oldElement, newElement }
+                    .OfType<ElementFile>()
+                    .SelectMany(file => ObjectsOf(file.Root))
+                    .Any(obj => touched.Contains(obj.Id))
+            )
                 continue;
             if (ElementChangeClassifier.Classify(oldElement, newElement) is { } changes)
                 elements.Add(changes with { Items = Shorten(changes.Items, oldElement?.Root, newElement?.Root) });
@@ -64,11 +80,19 @@ internal sealed class AgentTurnScene
         PersistedJson.TryGetId(after, out Guid sceneId);
         var none = new ProjectFileSnapshot(new Dictionary<string, byte[]?>());
         var noFiles = new Dictionary<string, ElementFile>();
-        var items = SceneChangeClassifier.Classify(before, after, "", new ElementFileLookup(none, none, noFiles, noFiles))
-            .Where(item => touched?.Contains(sceneId) != false || (item.MarkerId is { } marker && touched.Contains(marker))
-                || item.ObjectPath.Any(touched.Contains));
-        return new SceneChanges(sceneId.ToString("D"), PersistedJson.GetString(after, nameof(Scene.Name)) ?? "", [.. items],
-            [.. elements.OrderBy(element => element.Start).ThenBy(element => element.Layer)]);
+        var items = SceneChangeClassifier
+            .Classify(before, after, "", new ElementFileLookup(none, none, noFiles, noFiles))
+            .Where(item =>
+                touched?.Contains(sceneId) != false
+                || (item.MarkerId is { } marker && touched.Contains(marker))
+                || item.ObjectPath.Any(touched.Contains)
+            );
+        return new SceneChanges(
+            sceneId.ToString("D"),
+            PersistedJson.GetString(after, nameof(Scene.Name)) ?? "",
+            [.. items],
+            [.. elements.OrderBy(element => element.Start).ThenBy(element => element.Layer)]
+        );
     }
 
     private static Dictionary<Guid, ElementFile> ReadElements(JsonObject scene)
@@ -90,21 +114,33 @@ internal sealed class AgentTurnScene
         {
             JsonObject obj => obj.Select(member => member.Value),
             JsonArray array => array,
-            _ => []
+            _ => [],
         };
         var below = children.SelectMany(ObjectsOf);
         return node is JsonObject json && PersistedJson.TryGetId(json, out Guid id) ? below.Prepend((id, json)) : below;
     }
 
     // Leaves out the name of the only object of the element, and joins what the property panel shows in one row, such as X and Y.
-    private static IReadOnlyList<ProjectChange> Shorten(IReadOnlyList<ProjectChange> items, JsonObject? oldRoot, JsonObject? newRoot)
+    private static IReadOnlyList<ProjectChange> Shorten(
+        IReadOnlyList<ProjectChange> items,
+        JsonObject? oldRoot,
+        JsonObject? newRoot
+    )
     {
         if (oldRoot is null || newRoot is null)
             return items;
-        Guid? only = newRoot[nameof(Element.Objects)] is JsonArray { Count: 1 } objects && objects[0] is JsonObject obj
-            && PersistedJson.TryGetId(obj, out Guid id) ? id : null;
-        var oldObjects = ObjectsOf(oldRoot).DistinctBy(entry => entry.Id).ToDictionary(entry => entry.Id, entry => entry.Json);
-        var newObjects = ObjectsOf(newRoot).DistinctBy(entry => entry.Id).ToDictionary(entry => entry.Id, entry => entry.Json);
+        Guid? only =
+            newRoot[nameof(Element.Objects)] is JsonArray { Count: 1 } objects
+            && objects[0] is JsonObject obj
+            && PersistedJson.TryGetId(obj, out Guid id)
+                ? id
+                : null;
+        var oldObjects = ObjectsOf(oldRoot)
+            .DistinctBy(entry => entry.Id)
+            .ToDictionary(entry => entry.Id, entry => entry.Json);
+        var newObjects = ObjectsOf(newRoot)
+            .DistinctBy(entry => entry.Id)
+            .ToDictionary(entry => entry.Id, entry => entry.Json);
         var joined = new HashSet<(Guid, string?)>();
         var result = new List<ProjectChange>();
         foreach (ProjectChange item in items)
@@ -119,26 +155,47 @@ internal sealed class AgentTurnScene
             if (only is not null && change is { ObjectPath: [var first, ..], Path: { } path } && first == only)
             {
                 int end = path.IndexOf(ElementChangeClassifier.PathSeparator, StringComparison.Ordinal);
-                change = change with { Path = end < 0 ? null : path[(end + ElementChangeClassifier.PathSeparator.Length)..] };
+                change = change with
+                {
+                    Path = end < 0 ? null : path[(end + ElementChangeClassifier.PathSeparator.Length)..],
+                };
             }
             result.Add(change);
         }
         return result;
     }
 
-    private static ProjectChange? Join(ProjectChange item, Dictionary<Guid, JsonObject> oldObjects, Dictionary<Guid, JsonObject> newObjects)
+    private static ProjectChange? Join(
+        ProjectChange item,
+        Dictionary<Guid, JsonObject> oldObjects,
+        Dictionary<Guid, JsonObject> newObjects
+    )
     {
-        if (item is not { Kind: ProjectChangeKind.PropertyChanged, ObjectPath: [.., var owner], PropertyName: { } name, Path: { } path }
-            || !oldObjects.TryGetValue(owner, out var oldObject) || !newObjects.TryGetValue(owner, out var newObject)
-            || PersistedType.Of(newObject, null).Type is not { } type)
+        if (
+            item
+                is not {
+                    Kind: ProjectChangeKind.PropertyChanged,
+                    ObjectPath: [.., var owner],
+                    PropertyName: { } name,
+                    Path: { } path
+                }
+            || !oldObjects.TryGetValue(owner, out var oldObject)
+            || !newObjects.TryGetValue(owner, out var newObject)
+            || PersistedType.Of(newObject, null).Type is not { } type
+        )
             return null;
         foreach (PropertyInfo property in type.GetProperties())
         {
             if (property.GetCustomAttribute<CombinedEditorAttribute>() is not { } combined)
                 continue;
-            string[] members = combined.Third is { } third ? [property.Name, combined.Second, third] : [property.Name, combined.Second];
-            if (!members.Contains(name) || ReadTogether(oldObject, members) is not { } oldValue
-                || ReadTogether(newObject, members) is not { } newValue)
+            string[] members = combined.Third is { } third
+                ? [property.Name, combined.Second, third]
+                : [property.Name, combined.Second];
+            if (
+                !members.Contains(name)
+                || ReadTogether(oldObject, members) is not { } oldValue
+                || ReadTogether(newObject, members) is not { } newValue
+            )
                 continue;
             string title = combined.GetName() ?? PersistedMembers.DisplayName(type, property.Name);
             int parent = path.LastIndexOf(ElementChangeClassifier.PathSeparator, StringComparison.Ordinal);
@@ -148,15 +205,19 @@ internal sealed class AgentTurnScene
                 Path = parent < 0 ? title : path[..(parent + ElementChangeClassifier.PathSeparator.Length)] + title,
                 PropertyName = property.Name,
                 OldValue = ChangeValueFormatter.Text(oldValue),
-                NewValue = ChangeValueFormatter.Text(newValue)
+                NewValue = ChangeValueFormatter.Text(newValue),
             };
         }
         return null;
     }
 
     // The values as one text, or null when keyframes or an expression set one of them.
-    private static string? ReadTogether(JsonObject obj, string[] members)
-        => members.Any(member => (obj["Animations"] as JsonObject)?.ContainsKey(member) == true
-                || (obj["Expressions"] as JsonObject)?.ContainsKey(member) == true || obj[member] is not JsonValue)
-            ? null : $"({string.Join(", ", members.Select(member => ChangeValueFormatter.Format(obj[member], typeof(float)).Text))})";
+    private static string? ReadTogether(JsonObject obj, string[] members) =>
+        members.Any(member =>
+            (obj["Animations"] as JsonObject)?.ContainsKey(member) == true
+            || (obj["Expressions"] as JsonObject)?.ContainsKey(member) == true
+            || obj[member] is not JsonValue
+        )
+            ? null
+            : $"({string.Join(", ", members.Select(member => ChangeValueFormatter.Format(obj[member], typeof(float)).Text))})";
 }

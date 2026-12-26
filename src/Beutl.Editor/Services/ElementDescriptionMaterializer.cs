@@ -14,14 +14,19 @@ internal static class ElementDescriptionMaterializer
     // from that start and layer, and brings its groups. An element made around one object lasts fallbackLength when
     // the description gives no length.
     internal static (Element[] Elements, ImmutableHashSet<Guid>[] Groups) Materialize(
-        ElementDescription description, MediaTime? fallbackLength = null)
+        ElementDescription description,
+        MediaTime? fallbackLength = null
+    )
     {
         switch (description.Source)
         {
             case ElementSource.EngineObject source:
                 EngineObject value = source.Factory()
                     ?? throw new InvalidOperationException("The engine-object factory returned null.");
-                return ([CreateElementFor(description, value, description.ResolveName(value.GetType()), fallbackLength)], []);
+                return (
+                    [CreateElementFor(description, value, description.ResolveName(value.GetType()), fallbackLength)],
+                    []
+                );
             case ElementSource.ElementTemplate source:
                 Element element = source.Factory()
                     ?? throw new InvalidOperationException("The element-template factory returned null.");
@@ -33,7 +38,11 @@ internal static class ElementDescriptionMaterializer
                 Element[] elements = [.. set.Elements];
                 if (elements.Length > 0)
                 {
-                    GroupPlacement placement = ElementPlacementHelper.PlaceAt(elements, description.Start, description.Layer);
+                    GroupPlacement placement = ElementPlacementHelper.PlaceAt(
+                        elements,
+                        description.Start,
+                        description.Layer
+                    );
                     ElementPlacementHelper.MoveTogether(elements, placement.StartDelta, placement.LayerDelta);
                 }
 
@@ -47,7 +56,12 @@ internal static class ElementDescriptionMaterializer
     // A set goes to the free place nearest where it is; false, with nothing added, when there is none. stackFrom is
     // the first free layer for elements that go above the scene.
     internal static bool TryAddToScene(
-        Scene scene, IReadOnlyList<Element> elements, bool keepsArrangement, int? stackFrom, bool autoAdjustDuration)
+        Scene scene,
+        IReadOnlyList<Element> elements,
+        bool keepsArrangement,
+        int? stackFrom,
+        bool autoAdjustDuration
+    )
     {
         if (stackFrom is { } firstFreeLayer)
             ElementPlacementHelper.StackAboveScene(scene, firstFreeLayer, elements, keepsArrangement);
@@ -64,25 +78,42 @@ internal static class ElementDescriptionMaterializer
         {
             if (scene.Uri is { } uri)
                 element.Uri = ElementFileNaming.GetUri(uri, element.Id.Value);
-            scene.AddChild(element, keepsArrangement ? ElementOverlapHandling.Allow : ElementOverlapHandling.Auto, autoAdjustDuration);
+            scene.AddChild(
+                element,
+                keepsArrangement ? ElementOverlapHandling.Allow : ElementOverlapHandling.Auto,
+                autoAdjustDuration
+            );
         }
 
         return true;
     }
 
     internal static Element CreateElementFor(
-        ElementDescription description, EngineObject value, string name, MediaTime? fallbackLength = null)
-        => CreateElement(
+        ElementDescription description,
+        EngineObject value,
+        string name,
+        MediaTime? fallbackLength = null
+    ) =>
+        CreateElement(
             value,
             name,
             description.Start,
-            description.Length ?? fallbackLength
+            description.Length
+                ?? fallbackLength
                 ?? throw new InvalidOperationException("A non-template element source requires a length."),
             description.Layer,
-            description.Position);
+            description.Position
+        );
 
     // An element holding value alone, with its type's accent color, placed at position when one is given.
-    internal static Element CreateElement(EngineObject value, string name, MediaTime start, MediaTime length, int layer, Point? position)
+    internal static Element CreateElement(
+        EngineObject value,
+        string name,
+        MediaTime start,
+        MediaTime length,
+        int layer,
+        Point? position
+    )
     {
         Type type = value.GetType();
         var element = new Element

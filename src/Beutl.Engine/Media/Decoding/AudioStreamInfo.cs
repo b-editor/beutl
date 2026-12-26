@@ -7,11 +7,7 @@ namespace Beutl.Media.Decoding;
 /// <see cref="ChannelLayout"/>, which describes the buffers returned by <see cref="MediaReader.ReadAudio"/>.
 /// Do not use this value to size decode buffers.
 /// </param>
-public sealed record AudioStreamInfo(
-    string CodecName,
-    Rational Duration,
-    int SampleRate,
-    int NumChannels)
+public sealed record AudioStreamInfo(string CodecName, Rational Duration, int SampleRate, int NumChannels)
     : StreamInfo(CodecName, MediaType.Audio, Duration)
 {
     private Rational? _numSamples;

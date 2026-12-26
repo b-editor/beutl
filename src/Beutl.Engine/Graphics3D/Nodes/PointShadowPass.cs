@@ -21,7 +21,8 @@ public sealed class PointShadowPass : GraphicsNode3D
     // Shader sources - outputs linear depth for omnidirectional shadows
     // Push constants: Model (64 bytes) + LightViewProjection (64 bytes) = 128 bytes
     // UBO: LightPos + FarPlane
-    private const string PointShadowVertexShader = @"
+    private const string PointShadowVertexShader =
+        @"
 #version 450
 
 layout(location = 0) in vec3 inPosition;
@@ -42,7 +43,8 @@ void main() {
 }
 ";
 
-    private const string PointShadowFragmentShader = @"
+    private const string PointShadowFragmentShader =
+        @"
 #version 450
 
 layout(location = 0) in vec3 fragWorldPos;
@@ -62,7 +64,8 @@ void main() {
 }
 ";
 
-    private const string PointShadowCutoutVertexShader = @"
+    private const string PointShadowCutoutVertexShader =
+        @"
 #version 450
 
 layout(location = 0) in vec3 inPosition;
@@ -85,7 +88,8 @@ void main() {
 }
 ";
 
-    private const string PointShadowCutoutFragmentShader = @"
+    private const string PointShadowCutoutFragmentShader =
+        @"
 #version 450
 
 layout(location = 0) in vec3 fragWorldPos;
@@ -131,15 +135,18 @@ void main() {
     // Cube face directions and up vectors
     private static readonly (Vector3 Direction, Vector3 Up)[] s_cubeFaceDirections =
     [
-        (Vector3.UnitX, -Vector3.UnitY),   // +X (Right)
-        (-Vector3.UnitX, -Vector3.UnitY),  // -X (Left)
-        (Vector3.UnitY, Vector3.UnitZ),    // +Y (Up)
-        (-Vector3.UnitY, -Vector3.UnitZ),  // -Y (Down)
-        (Vector3.UnitZ, -Vector3.UnitY),   // +Z (Front)
-        (-Vector3.UnitZ, -Vector3.UnitY)   // -Z (Back)
+        (Vector3.UnitX, -Vector3.UnitY), // +X (Right)
+        (-Vector3.UnitX, -Vector3.UnitY), // -X (Left)
+        (Vector3.UnitY, Vector3.UnitZ), // +Y (Up)
+        (-Vector3.UnitY, -Vector3.UnitZ), // -Y (Down)
+        (Vector3.UnitZ, -Vector3.UnitY), // +Z (Front)
+        (-Vector3.UnitZ, -Vector3.UnitY), // -Z (Back)
     ];
 
-    private readonly ShadowCasterPipelines _pipelines = new(PointShadowCutoutVertexShader, PointShadowCutoutFragmentShader);
+    private readonly ShadowCasterPipelines _pipelines = new(
+        PointShadowCutoutVertexShader,
+        PointShadowCutoutFragmentShader
+    );
     private IDescriptorSet? _descriptorSet;
     private IDescriptorSet? _doubleSidedDescriptorSet;
     private IBuffer? _lightDataBuffer;
@@ -165,9 +172,7 @@ void main() {
     private static readonly TextureFormat[] s_shadowPassFormats = [TextureFormat.R8Unorm];
 
     public PointShadowPass(IGraphicsContext context, IShaderCompiler shaderCompiler)
-        : base(context, shaderCompiler)
-    {
-    }
+        : base(context, shaderCompiler) { }
 
     /// <summary>Always <see langword="null"/>: the faces are read from the shadow manager's cube array instead.</summary>
     public ITextureCube? ShadowCubeTexture => null;
@@ -205,9 +210,7 @@ void main() {
         CreateLightDataBuffer();
     }
 
-    protected override void OnResize(int width, int height)
-    {
-    }
+    protected override void OnResize(int width, int height) { }
 
     /// <summary>
     /// Resizes the shadow cube map to a custom face size.
@@ -243,7 +246,8 @@ void main() {
             _faceFramebuffers[i] = Context.CreateFramebuffer3D(
                 RenderPass,
                 [_faceDummyTextures[i]!],
-                _faceDepthTextures[i]!);
+                _faceDepthTextures[i]!
+            );
         }
     }
 
@@ -272,14 +276,11 @@ void main() {
 
         var descriptorBindings = new DescriptorBinding[]
         {
-            new(0, DescriptorType.UniformBuffer, 1, ShaderStage.Fragment)
+            new(0, DescriptorType.UniformBuffer, 1, ShaderStage.Fragment),
         };
         _pipelines.Create(Context, RenderPass, _vertexShaderSpirv, _fragmentShaderSpirv, descriptorBindings);
 
-        var poolSizes = new DescriptorPoolSize[]
-        {
-            new(DescriptorType.UniformBuffer, 1)
-        };
+        var poolSizes = new DescriptorPoolSize[] { new(DescriptorType.UniformBuffer, 1) };
         _descriptorSet = Context.CreateDescriptorSet(_pipelines.OneSided!, poolSizes);
         _doubleSidedDescriptorSet = Context.CreateDescriptorSet(_pipelines.DoubleSided!, poolSizes);
 
@@ -304,11 +305,7 @@ void main() {
         if (_lightDataBuffer == null)
             return;
 
-        var lightData = new LightDataUBO
-        {
-            LightPos = _lightPosition,
-            FarPlane = _farPlane
-        };
+        var lightData = new LightDataUBO { LightPos = _lightPosition, FarPlane = _farPlane };
         _lightDataBuffer.Upload(new ReadOnlySpan<LightDataUBO>(ref lightData));
     }
 
@@ -323,10 +320,11 @@ void main() {
         UpdateLightData();
 
         _lightProjectionMatrix = Matrix4x4.CreatePerspectiveFieldOfView(
-            MathF.PI / 2f,  // 90 degrees
-            1.0f,           // Square faces
+            MathF.PI / 2f, // 90 degrees
+            1.0f, // Square faces
             0.1f,
-            _farPlane);
+            _farPlane
+        );
 
         for (int i = 0; i < 6; i++)
         {
@@ -341,10 +339,7 @@ void main() {
     /// </summary>
     public void Execute(IReadOnlyList<Object3D.Resource> objects)
     {
-        if (RenderPass == null
-            || !_pipelines.IsCreated
-            || _descriptorSet == null
-            || _doubleSidedDescriptorSet == null)
+        if (RenderPass == null || !_pipelines.IsCreated || _descriptorSet == null || _doubleSidedDescriptorSet == null)
         {
             return;
         }
@@ -395,8 +390,7 @@ void main() {
 
         Material3D.Resource? material = obj.GetPartMaterial(part);
         bool doubleSided = material?.IsDoubleSided == true;
-        if (obj.GetPartCutout(part) is { } cutout
-            && cutout.Map.GetTexture(Context, SurfaceDensity) is { } map)
+        if (obj.GetPartCutout(part) is { } cutout && cutout.Map.GetTexture(Context, SurfaceDensity) is { } map)
         {
             var ubo = new CutoutUBO
             {
@@ -418,8 +412,15 @@ void main() {
 
     protected override void OnDispose()
     {
-        DisposeResources([_pipelines, _descriptorSet,
-            _doubleSidedDescriptorSet, _lightDataBuffer, .. _faceFramebuffers,
-            .. _faceDummyTextures, .. _faceDepthTextures, RenderPass]);
+        DisposeResources([
+            _pipelines,
+            _descriptorSet,
+            _doubleSidedDescriptorSet,
+            _lightDataBuffer,
+            .. _faceFramebuffers,
+            .. _faceDummyTextures,
+            .. _faceDepthTextures,
+            RenderPass,
+        ]);
     }
 }

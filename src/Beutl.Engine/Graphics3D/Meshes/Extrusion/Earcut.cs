@@ -97,11 +97,15 @@ internal static class Earcut
             Node? outerNode = LinkedList(data, 0, outerLen, dim, true);
             var triangles = new List<int>();
 
-            if (outerNode == null || outerNode.Next == outerNode.Prev) return triangles;
+            if (outerNode == null || outerNode.Next == outerNode.Prev)
+                return triangles;
 
-            double minX = 0, minY = 0, invSize = 0;
+            double minX = 0,
+                minY = 0,
+                invSize = 0;
 
-            if (hasHoles) outerNode = EliminateHoles(data, holeIndices, outerNode, dim);
+            if (hasHoles)
+                outerNode = EliminateHoles(data, holeIndices, outerNode, dim);
 
             // if the shape is not too simple, we'll use z-order curve hash later; calculate polygon bbox
             if (data.Length > 80 * dim)
@@ -115,10 +119,14 @@ internal static class Earcut
                 {
                     double x = data[i];
                     double y = data[i + 1];
-                    if (x < minX) minX = x;
-                    if (y < minY) minY = y;
-                    if (x > maxX) maxX = x;
-                    if (y > maxY) maxY = y;
+                    if (x < minX)
+                        minX = x;
+                    if (y < minY)
+                        minY = y;
+                    if (x > maxX)
+                        maxX = x;
+                    if (y > maxY)
+                        maxY = y;
                 }
 
                 // minX, minY and invSize are later used to transform coords into integers for z-order calculation
@@ -138,11 +146,13 @@ internal static class Earcut
 
             if (clockwise == (SignedArea(data, start, end, dim) > 0))
             {
-                for (int i = start; i < end; i += dim) last = InsertNode(i / dim, data[i], data[i + 1], last);
+                for (int i = start; i < end; i += dim)
+                    last = InsertNode(i / dim, data[i], data[i + 1], last);
             }
             else
             {
-                for (int i = end - dim; i >= start; i -= dim) last = InsertNode(i / dim, data[i], data[i + 1], last);
+                for (int i = end - dim; i >= start; i -= dim)
+                    last = InsertNode(i / dim, data[i], data[i + 1], last);
             }
 
             if (last != null && PointEquals(last, last.Next))
@@ -169,10 +179,14 @@ internal static class Earcut
             do
             {
                 again = false;
-                if (p != p.Next && (_steiners.Count == 0 || !_steiners.Contains(p)) &&
-                    (PointEquals(p, p.Next) || Area(p.Prev, p, p.Next) == 0))
+                if (
+                    p != p.Next
+                    && (_steiners.Count == 0 || !_steiners.Contains(p))
+                    && (PointEquals(p, p.Next) || Area(p.Prev, p, p.Next) == 0)
+                )
                 {
-                    if (full || p == end) end = p.Prev; // pull the stop bound back past the removal
+                    if (full || p == end)
+                        end = p.Prev; // pull the stop bound back past the removal
                     _filteredOut = true;
                     RemoveNode(p);
                     p = p.Prev; // re-check the predecessor
@@ -194,7 +208,8 @@ internal static class Earcut
             bool hashed = IsTruthy(invSize);
 
             // interlink polygon nodes in z-order
-            if (hashed) IndexCurve(ear, minX, minY, invSize);
+            if (hashed)
+                IndexCurve(ear, minX, minY, invSize);
 
             Node stop = ear;
             bool cured = false;
@@ -253,8 +268,15 @@ internal static class Earcut
         private static bool IsEar(Node ear)
         {
             // reflex check (Area(a, b, c) >= 0) is hoisted into the EarcutLinked caller
-            Node a = ear.Prev, b = ear, c = ear.Next;
-            double ax = a.X, bx = b.X, cx = c.X, ay = a.Y, by = b.Y, cy = c.Y;
+            Node a = ear.Prev,
+                b = ear,
+                c = ear.Next;
+            double ax = a.X,
+                bx = b.X,
+                cx = c.X,
+                ay = a.Y,
+                by = b.Y,
+                cy = c.Y;
             // triangle bbox
             double x0 = Math.Min(ax, Math.Min(bx, cx));
             double y0 = Math.Min(ay, Math.Min(by, cy));
@@ -265,8 +287,16 @@ internal static class Earcut
             Node p = c.Next;
             while (p != a)
             {
-                if (p.X >= x0 && p.X <= x1 && p.Y >= y0 && p.Y <= y1 && !(ax == p.X && ay == p.Y) &&
-                    PointInTriangle(ax, ay, bx, by, cx, cy, p.X, p.Y) && Area(p.Prev, p, p.Next) >= 0) return false;
+                if (
+                    p.X >= x0
+                    && p.X <= x1
+                    && p.Y >= y0
+                    && p.Y <= y1
+                    && !(ax == p.X && ay == p.Y)
+                    && PointInTriangle(ax, ay, bx, by, cx, cy, p.X, p.Y)
+                    && Area(p.Prev, p, p.Next) >= 0
+                )
+                    return false;
                 p = p.Next;
             }
 
@@ -276,8 +306,15 @@ internal static class Earcut
         private static bool IsEarHashed(Node ear, double minX, double minY, double invSize)
         {
             // reflex check is hoisted into the EarcutLinked caller (see IsEar)
-            Node a = ear.Prev, b = ear, c = ear.Next;
-            double ax = a.X, bx = b.X, cx = c.X, ay = a.Y, by = b.Y, cy = c.Y;
+            Node a = ear.Prev,
+                b = ear,
+                c = ear.Next;
+            double ax = a.X,
+                bx = b.X,
+                cx = c.X,
+                ay = a.Y,
+                by = b.Y,
+                cy = c.Y;
             // triangle bbox
             double x0 = Math.Min(ax, Math.Min(bx, cx));
             double y0 = Math.Min(ay, Math.Min(by, cy));
@@ -291,8 +328,17 @@ internal static class Earcut
             while (p != null && p.Z >= minZ)
             {
                 // look for points inside the triangle in decreasing z-order
-                if (p.X >= x0 && p.X <= x1 && p.Y >= y0 && p.Y <= y1 && p != c && !(ax == p.X && ay == p.Y) &&
-                    PointInTriangle(ax, ay, bx, by, cx, cy, p.X, p.Y) && Area(p.Prev, p, p.Next) >= 0) return false;
+                if (
+                    p.X >= x0
+                    && p.X <= x1
+                    && p.Y >= y0
+                    && p.Y <= y1
+                    && p != c
+                    && !(ax == p.X && ay == p.Y)
+                    && PointInTriangle(ax, ay, bx, by, cx, cy, p.X, p.Y)
+                    && Area(p.Prev, p, p.Next) >= 0
+                )
+                    return false;
                 p = p.PrevZ;
             }
 
@@ -300,8 +346,17 @@ internal static class Earcut
             while (n != null && n.Z <= maxZ)
             {
                 // look for points in increasing z-order
-                if (n.X >= x0 && n.X <= x1 && n.Y >= y0 && n.Y <= y1 && n != c && !(ax == n.X && ay == n.Y) &&
-                    PointInTriangle(ax, ay, bx, by, cx, cy, n.X, n.Y) && Area(n.Prev, n, n.Next) >= 0) return false;
+                if (
+                    n.X >= x0
+                    && n.X <= x1
+                    && n.Y >= y0
+                    && n.Y <= y1
+                    && n != c
+                    && !(ax == n.X && ay == n.Y)
+                    && PointInTriangle(ax, ay, bx, by, cx, cy, n.X, n.Y)
+                    && Area(n.Prev, n, n.Next) >= 0
+                )
+                    return false;
                 n = n.NextZ;
             }
 
@@ -380,16 +435,19 @@ internal static class Earcut
                 int start = holeIndices[i] * dim;
                 int end = i < len - 1 ? holeIndices[i + 1] * dim : data.Length;
                 Node list = LinkedList(data, start, end, dim, false)!;
-                if (list == list.Next) _steiners.Add(list);
+                if (list == list.Next)
+                    _steiners.Add(list);
                 queue.Add((GetLeftmost(list), i));
             }
 
             // List.Sort is unstable; ties keep the input order, as upstream's stable sort does
-            queue.Sort(static (a, b) =>
-            {
-                int result = CompareXYSlope(a.Node, b.Node);
-                return result != 0 ? result : a.Order.CompareTo(b.Order);
-            });
+            queue.Sort(
+                static (a, b) =>
+                {
+                    int result = CompareXYSlope(a.Node, b.Node);
+                    return result != 0 ? result : a.Order.CompareTo(b.Order);
+                }
+            );
 
             // block-bbox index for FindHoleBridge, grown append-only as holes merge (see notes
             // above BuildBlockIndex). Seed it with the outer ring, then append each merged hole.
@@ -415,10 +473,12 @@ internal static class Earcut
             // when the left-most point of 2 holes meet at a vertex, sort the holes counterclockwise so that when we find
             // the bridge to the outer shell is always the point that they meet at.
             int result = a.X.CompareTo(b.X);
-            if (result != 0) return result;
+            if (result != 0)
+                return result;
 
             result = a.Y.CompareTo(b.Y);
-            if (result != 0) return result;
+            if (result != 0)
+                return result;
 
             // double.CompareTo puts a NaN slope first where JavaScript would read it as a tie,
             // which keeps the comparison a total order
@@ -465,7 +525,8 @@ internal static class Earcut
             // upper bound: every input node indexed once, +2 bridge nodes per hole, plus a partial
             // trailing block per appended segment (outer ring + one per hole)
             int maxBlocks = (maxNodes + 2 * numHoles + K - 1) / K + numHoles + 2;
-            if (_blockBBox.Length < maxBlocks * 4) _blockBBox = new double[maxBlocks * 4];
+            if (_blockBBox.Length < maxBlocks * 4)
+                _blockBBox = new double[maxBlocks * 4];
             if (_blockHead.Length < maxBlocks)
             {
                 _blockHead = new Node[maxBlocks];
@@ -492,16 +553,23 @@ internal static class Earcut
                 }
 
                 _blockHead[b] = p;
-                double minX = p.X, minY = p.Y, maxX = p.X, maxY = p.Y;
+                double minX = p.X,
+                    minY = p.Y,
+                    maxX = p.X,
+                    maxY = p.Y;
                 int k = 0;
                 do
                 {
                     Node c = p.Next; // edge p->c; bbox must bound both endpoints
                     p.Z = b; // reuse Z as the owning block during EliminateHoles (see GrowBlock)
-                    if (c.X < minX) minX = c.X;
-                    if (c.X > maxX) maxX = c.X;
-                    if (c.Y < minY) minY = c.Y;
-                    if (c.Y > maxY) maxY = c.Y;
+                    if (c.X < minX)
+                        minX = c.X;
+                    if (c.X > maxX)
+                        maxX = c.X;
+                    if (c.Y < minY)
+                        minY = c.Y;
+                    if (c.Y > maxY)
+                        maxY = c.Y;
                     p = c;
                 } while (++k < K && p != stop);
 
@@ -520,16 +588,21 @@ internal static class Earcut
         private void GrowBlock(Node head, Node tail)
         {
             int g = head.Z * 4;
-            if (tail.X < _blockBBox[g]) _blockBBox[g] = tail.X;
-            if (tail.Y < _blockBBox[g + 1]) _blockBBox[g + 1] = tail.Y;
-            if (tail.X > _blockBBox[g + 2]) _blockBBox[g + 2] = tail.X;
-            if (tail.Y > _blockBBox[g + 3]) _blockBBox[g + 3] = tail.Y;
+            if (tail.X < _blockBBox[g])
+                _blockBBox[g] = tail.X;
+            if (tail.Y < _blockBBox[g + 1])
+                _blockBBox[g + 1] = tail.Y;
+            if (tail.X > _blockBBox[g + 2])
+                _blockBBox[g + 2] = tail.X;
+            if (tail.Y > _blockBBox[g + 3])
+                _blockBBox[g + 3] = tail.Y;
         }
 
         private Node LiveBlockStop(int b)
         {
             Node stop = _blockStop[b];
-            while (stop.Prev.Next != stop) stop = stop.Next;
+            while (stop.Prev.Next != stop)
+                stop = stop.Next;
             _blockStop[b] = stop;
             return stop;
         }
@@ -541,7 +614,8 @@ internal static class Earcut
         private Node LiveBlockHead(int b)
         {
             Node head = _blockHead[b];
-            while (head.Prev.Next != head) head = head.Next;
+            while (head.Prev.Next != head)
+                head = head.Next;
             _blockHead[b] = head;
             return head;
         }
@@ -558,13 +632,15 @@ internal static class Earcut
             // find a segment intersected by a ray from the hole's leftmost point to the left;
             // segment's endpoint with lesser x will be potential connection point
             // unless they intersect at a vertex, then choose the vertex
-            if (PointEquals(hole, p)) return p;
+            if (PointEquals(hole, p))
+                return p;
 
             // scan blocks; skip any whose bbox can't hold a crossing that beats qx and lies left
             // of hx (the prune Morton order can't express — explicit per-axis [minY,maxY]/[minX,maxX])
             for (int b = 0, g = 0; b < _numBlocks; b++, g += 4)
             {
-                if (hy < _blockBBox[g + 1] || hy > _blockBBox[g + 3] || _blockBBox[g] > hx || _blockBBox[g + 2] <= qx) continue;
+                if (hy < _blockBBox[g + 1] || hy > _blockBBox[g + 3] || _blockBBox[g] > hx || _blockBBox[g + 2] <= qx)
+                    continue;
 
                 // ensure the walk's exclusive bound is live so we don't overrun into other blocks
                 Node stop = LiveBlockStop(b);
@@ -575,7 +651,8 @@ internal static class Earcut
                     if (p.Prev.Next == p)
                     {
                         // skip nodes removed by FilterPoints (stale in the index)
-                        if (PointEquals(hole, p.Next)) return p.Next;
+                        if (PointEquals(hole, p.Next))
+                            return p.Next;
                         else if (hy <= p.Y && hy >= p.Next.Y && p.Next.Y != p.Y)
                         {
                             double x = p.X + (hy - p.Y) * (p.Next.X - p.X) / (p.Next.Y - p.Y);
@@ -583,7 +660,8 @@ internal static class Earcut
                             {
                                 qx = x;
                                 m = p.X < p.Next.X ? p : p.Next;
-                                if (x == hx) return m; // hole touches outer segment; pick leftmost endpoint
+                                if (x == hx)
+                                    return m; // hole touches outer segment; pick leftmost endpoint
                             }
                         }
                     }
@@ -592,7 +670,8 @@ internal static class Earcut
                 } while (p != stop);
             }
 
-            if (m == null) return null;
+            if (m == null)
+                return null;
 
             // look for points inside the triangle of hole point, segment intersection and endpoint;
             // if there are no points found, we have a valid connection;
@@ -607,22 +686,39 @@ internal static class Earcut
             // scan the same blocks; skip any whose bbox can't overlap the triangle's [mx,hx]×[tminY,tmaxY] box
             for (int b = 0, g = 0; b < _numBlocks; b++, g += 4)
             {
-                if (_blockBBox[g + 2] < mx || _blockBBox[g] > hx || _blockBBox[g + 3] < tminY || _blockBBox[g + 1] > tmaxY) continue;
+                if (
+                    _blockBBox[g + 2] < mx
+                    || _blockBBox[g] > hx
+                    || _blockBBox[g + 3] < tminY
+                    || _blockBBox[g + 1] > tmaxY
+                )
+                    continue;
 
                 Node stop = LiveBlockStop(b);
 
                 p = LiveBlockHead(b);
                 do
                 {
-                    if (p.Prev.Next == p && hx >= p.X && p.X >= mx && hx != p.X && // skip dead nodes
-                        PointInTriangle(hy < my ? hx : qx, hy, mx, my, hy < my ? qx : hx, hy, p.X, p.Y))
+                    if (
+                        p.Prev.Next == p
+                        && hx >= p.X
+                        && p.X >= mx
+                        && hx != p.X
+                        && // skip dead nodes
+                        PointInTriangle(hy < my ? hx : qx, hy, mx, my, hy < my ? qx : hx, hy, p.X, p.Y)
+                    )
                     {
                         double tan = Math.Abs(hy - p.Y) / (hx - p.X); // tangential
 
                         // if hole point sits on p's horizontal edge (T-junction touch): the bridge runs
                         // along that edge — LocallyInside rejects it as collinear, but it's valid
-                        if ((LocallyInside(p, hole) || (p.Y == hy && p.Next.Y == hy && p.Next.X > hx)) &&
-                            (tan < tanMin || (tan == tanMin && (p.X > m.X || (p.X == m.X && SectorContainsSector(m, p))))))
+                        if (
+                            (LocallyInside(p, hole) || (p.Y == hy && p.Next.Y == hy && p.Next.X > hx))
+                            && (
+                                tan < tanMin
+                                || (tan == tanMin && (p.X > m.X || (p.X == m.X && SectorContainsSector(m, p))))
+                            )
+                        )
                         {
                             m = p;
                             tanMin = tan;
@@ -651,7 +747,8 @@ internal static class Earcut
             {
                 // always (re)compute: Z may still hold a block index left over from EliminateHoles
                 p.Z = ZOrder(p.X, p.Y, minX, minY, invSize);
-                if (n == _sortArr.Length) Array.Resize(ref _sortArr, Math.Max(64, n * 2));
+                if (n == _sortArr.Length)
+                    Array.Resize(ref _sortArr, Math.Max(64, n * 2));
                 _sortArr[n++] = p;
                 p = p.Next;
             } while (p != start);
@@ -663,7 +760,8 @@ internal static class Earcut
             {
                 Node node = _sortArr[i];
                 node.PrevZ = prev;
-                if (prev != null) prev.NextZ = node;
+                if (prev != null)
+                    prev.NextZ = node;
                 prev = node;
             }
 
@@ -704,7 +802,8 @@ internal static class Earcut
                 _sortBuf = new Node[n];
             }
 
-            for (int i = 0; i < n; i++) _zArr[i] = (uint)_sortArr[i].Z;
+            for (int i = 0; i < n; i++)
+                _zArr[i] = (uint)_sortArr[i].Z;
 
             // even pass count lands the sorted result back in _sortArr
             RadixPass(n, _sortArr, _zArr, _sortBuf, _zBuf, 0);
@@ -718,7 +817,8 @@ internal static class Earcut
         private void RadixPass(int n, Node[] src, uint[] srcZ, Node[] dst, uint[] dstZ, int shift)
         {
             Array.Clear(_counts);
-            for (int i = 0; i < n; i++) _counts[(srcZ[i] >> shift) & 0xff]++;
+            for (int i = 0; i < n; i++)
+                _counts[(srcZ[i] >> shift) & 0xff]++;
             // turn per-bucket counts into start offsets (prefix sum)
             int sum = 0;
             for (int b = 0; b < 256; b++)
@@ -764,7 +864,8 @@ internal static class Earcut
                 leftmost = start;
             do
             {
-                if (p.X < leftmost.X || (p.X == leftmost.X && p.Y < leftmost.Y)) leftmost = p;
+                if (p.X < leftmost.X || (p.X == leftmost.X && p.Y < leftmost.Y))
+                    leftmost = p;
                 p = p.Next;
             } while (p != start);
 
@@ -772,20 +873,37 @@ internal static class Earcut
         }
 
         // check if a point lies within a convex triangle
-        private static bool PointInTriangle(double ax, double ay, double bx, double by, double cx, double cy, double px, double py)
+        private static bool PointInTriangle(
+            double ax,
+            double ay,
+            double bx,
+            double by,
+            double cx,
+            double cy,
+            double px,
+            double py
+        )
         {
-            return (cx - px) * (ay - py) >= (ax - px) * (cy - py) &&
-                   (ax - px) * (by - py) >= (bx - px) * (ay - py) &&
-                   (bx - px) * (cy - py) >= (cx - px) * (by - py);
+            return (cx - px) * (ay - py) >= (ax - px) * (cy - py)
+                && (ax - px) * (by - py) >= (bx - px) * (ay - py)
+                && (bx - px) * (cy - py) >= (cx - px) * (by - py);
         }
 
         // check if a diagonal between two polygon nodes is valid (lies in polygon interior)
         private static bool IsValidDiagonal(Node a, Node b)
         {
             bool zeroLength = PointEquals(a, b) && Area(a.Prev, a, a.Next) > 0 && Area(b.Prev, b, b.Next) > 0; // degenerate case
-            return a.Next.I != b.I && (zeroLength || LocallyInside(a, b) && LocallyInside(b, a) && // locally visible
-                (Area(a.Prev, a, b.Prev) != 0 || Area(a, b.Prev, b) != 0)) && // no opposite-facing sectors
-                !IntersectsPolygon(a, b) && (zeroLength || MiddleInside(a, b)); // doesn't intersect other edges, diagonal inside polygon
+            return a.Next.I != b.I
+                && (
+                    zeroLength
+                    || LocallyInside(a, b)
+                        && LocallyInside(b, a)
+                        && // locally visible
+                        (Area(a.Prev, a, b.Prev) != 0 || Area(a, b.Prev, b) != 0)
+                )
+                && // no opposite-facing sectors
+                !IntersectsPolygon(a, b)
+                && (zeroLength || MiddleInside(a, b)); // doesn't intersect other edges, diagonal inside polygon
         }
 
         // signed area of a triangle
@@ -808,14 +926,20 @@ internal static class Earcut
             double o3 = Area(p2, q2, p1);
             double o4 = Area(p2, q2, q1);
 
-            if (((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) && ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0))) return true;
+            if (((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) && ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0)))
+                return true;
 
-            if (!includeBoundary) return false;
+            if (!includeBoundary)
+                return false;
 
-            if (o1 == 0 && OnSegment(p1, p2, q1)) return true; // p1, q1 and p2 are collinear and p2 lies on p1q1
-            if (o2 == 0 && OnSegment(p1, q2, q1)) return true; // p1, q1 and q2 are collinear and q2 lies on p1q1
-            if (o3 == 0 && OnSegment(p2, p1, q2)) return true; // p2, q2 and p1 are collinear and p1 lies on p2q2
-            if (o4 == 0 && OnSegment(p2, q1, q2)) return true; // p2, q2 and q1 are collinear and q1 lies on p2q2
+            if (o1 == 0 && OnSegment(p1, p2, q1))
+                return true; // p1, q1 and p2 are collinear and p2 lies on p1q1
+            if (o2 == 0 && OnSegment(p1, q2, q1))
+                return true; // p1, q1 and q2 are collinear and q2 lies on p1q1
+            if (o3 == 0 && OnSegment(p2, p1, q2))
+                return true; // p2, q2 and p1 are collinear and p1 lies on p2q2
+            if (o4 == 0 && OnSegment(p2, q1, q2))
+                return true; // p2, q2 and q1 are collinear and q1 lies on p2q2
 
             return false;
         }
@@ -823,7 +947,10 @@ internal static class Earcut
         // for collinear points p, q, r, check if point q lies on segment pr
         private static bool OnSegment(Node p, Node q, Node r)
         {
-            return q.X <= Math.Max(p.X, r.X) && q.X >= Math.Min(p.X, r.X) && q.Y <= Math.Max(p.Y, r.Y) && q.Y >= Math.Min(p.Y, r.Y);
+            return q.X <= Math.Max(p.X, r.X)
+                && q.X >= Math.Min(p.X, r.X)
+                && q.Y <= Math.Max(p.Y, r.Y)
+                && q.Y >= Math.Min(p.Y, r.Y);
         }
 
         // check if a polygon diagonal intersects any polygon segments
@@ -840,15 +967,19 @@ internal static class Earcut
             do
             {
                 Node n = p.Next;
-                if ((p.X > maxX && n.X > maxX) || (p.X < minX && n.X < minX) ||
-                    (p.Y > maxY && n.Y > maxY) || (p.Y < minY && n.Y < minY))
+                if (
+                    (p.X > maxX && n.X > maxX)
+                    || (p.X < minX && n.X < minX)
+                    || (p.Y > maxY && n.Y > maxY)
+                    || (p.Y < minY && n.Y < minY)
+                )
                 {
                     p = n;
                     continue;
                 }
 
-                if (p.I != a.I && n.I != a.I && p.I != b.I && n.I != b.I &&
-                    Intersects(p, n, a, b)) return true;
+                if (p.I != a.I && n.I != a.I && p.I != b.I && n.I != b.I && Intersects(p, n, a, b))
+                    return true;
                 p = n;
             } while (p != a);
 
@@ -931,11 +1062,14 @@ internal static class Earcut
             p.Next.Prev = p.Prev;
             p.Prev.Next = p.Next;
 
-            if (p.PrevZ != null) p.PrevZ.NextZ = p.NextZ;
-            if (p.NextZ != null) p.NextZ.PrevZ = p.PrevZ;
+            if (p.PrevZ != null)
+                p.PrevZ.NextZ = p.NextZ;
+            if (p.NextZ != null)
+                p.NextZ.PrevZ = p.PrevZ;
 
             // keep the hole-bridge index's block bboxes covering the healed prev->next edge
-            if (_indexActive) GrowBlock(p.Prev, p.Next);
+            if (_indexActive)
+                GrowBlock(p.Prev, p.Next);
         }
 
         private static Node CreateNode(int i, double x, double y)
@@ -958,7 +1092,12 @@ internal static class Earcut
     /// <param name="holeIndices">The hole indices passed to <see cref="Triangulate"/>.</param>
     /// <param name="dim">The number of coordinates per vertex in <paramref name="data"/>.</param>
     /// <param name="triangles">The output of <see cref="Triangulate"/>.</param>
-    public static double Deviation(ReadOnlySpan<double> data, ReadOnlySpan<int> holeIndices, int dim, IReadOnlyList<int> triangles)
+    public static double Deviation(
+        ReadOnlySpan<double> data,
+        ReadOnlySpan<int> holeIndices,
+        int dim,
+        IReadOnlyList<int> triangles
+    )
     {
         bool hasHoles = holeIndices.Length > 0;
         int outerLen = hasHoles ? holeIndices[0] * dim : data.Length;
@@ -981,8 +1120,8 @@ internal static class Earcut
             int b = triangles[i + 1] * dim;
             int c = triangles[i + 2] * dim;
             trianglesArea += Math.Abs(
-                (data[a] - data[c]) * (data[b + 1] - data[a + 1]) -
-                (data[a] - data[b]) * (data[c + 1] - data[a + 1]));
+                (data[a] - data[c]) * (data[b + 1] - data[a + 1]) - (data[a] - data[b]) * (data[c + 1] - data[a + 1])
+            );
         }
 
         // with no triangles, a polygon area within shoelace roundoff of zero (which scales with the
@@ -990,7 +1129,8 @@ internal static class Earcut
         if (trianglesArea == 0)
         {
             double max = 0;
-            for (int i = 0; i < data.Length; i += dim) max = Math.Max(max, Math.Max(Math.Abs(data[i]), Math.Abs(data[i + 1])));
+            for (int i = 0; i < data.Length; i += dim)
+                max = Math.Max(max, Math.Max(Math.Abs(data[i]), Math.Abs(data[i + 1])));
             return Math.Abs(polygonArea) <= data.Length * max * max * NumberEpsilon ? 0 : 1;
         }
 

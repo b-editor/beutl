@@ -27,7 +27,11 @@ public sealed class TimelineSelectionBarTests
     // "a" from 1 to 3 seconds on row 1, "b" from 2 to 5 on row 2 and "c" from 4 to 6 on row 3.
     private static async Task<TimelineTestHost> CreateAsync(double width = 1100)
     {
-        TimelineTestHost host = await TimelineTestHost.CreateAsync("selection-bar", MediaTime.FromSeconds(20), width: width);
+        TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-bar",
+            MediaTime.FromSeconds(20),
+            width: width
+        );
         Add(host, "a", 1, 1, 3);
         Add(host, "b", 2, 2, 5);
         Add(host, "c", 3, 4, 6);
@@ -38,26 +42,36 @@ public sealed class TimelineSelectionBarTests
 
     private static void Add(TimelineTestHost host, string name, int row, double start, double end)
     {
-        Element element = ElementDescriptionMaterializer.CreateElement(new RectShape(), name,
-            MediaTime.FromSeconds(start), MediaTime.FromSeconds(end - start), row, position: null);
+        Element element = ElementDescriptionMaterializer.CreateElement(
+            new RectShape(),
+            name,
+            MediaTime.FromSeconds(start),
+            MediaTime.FromSeconds(end - start),
+            row,
+            position: null
+        );
         element.Uri = ElementFileNaming.GetUri(host.Scene.Uri!, element.Id.Value);
         host.Scene.Children.Add(element);
     }
 
-    private static HistoryManager History(TimelineTestHost host) => host.Model.EditorContext.GetRequiredService<HistoryManager>();
+    private static HistoryManager History(TimelineTestHost host) =>
+        host.Model.EditorContext.GetRequiredService<HistoryManager>();
 
-    private static Element Find(TimelineTestHost host, string name) => host.Scene.Children.Single(element => element.Name.Value == name);
+    private static Element Find(TimelineTestHost host, string name) =>
+        host.Scene.Children.Single(element => element.Name.Value == name);
 
     private static void Select(TimelineTestHost host, params string[] names)
     {
         host.Model.ClearSelected();
-        foreach (string name in names) host.Model.SelectElement(host.Model.GetViewModelFor(Find(host, name))!);
+        foreach (string name in names)
+            host.Model.SelectElement(host.Model.GetViewModelFor(Find(host, name))!);
     }
 
-    private static T Part<T>(TimelineTestHost host, string name) where T : Control
-        => host.View.FindControl<TimelineSelectionBar>("selectionBar")!.FindControl<T>(name)!;
+    private static T Part<T>(TimelineTestHost host, string name)
+        where T : Control => host.View.FindControl<TimelineSelectionBar>("selectionBar")!.FindControl<T>(name)!;
 
-    private static bool IsShown(TimelineTestHost host) => Part<Border>(host, "card") is { IsVisible: true, IsHitTestVisible: true };
+    private static bool IsShown(TimelineTestHost host) =>
+        Part<Border>(host, "card") is { IsVisible: true, IsHitTestVisible: true };
 
     // Until the bar has come or gone.
     private static async Task RestAsync()
@@ -69,8 +83,12 @@ public sealed class TimelineSelectionBarTests
         }
     }
 
-    private static string Places(TimelineTestHost host) => string.Join(" ", host.Scene.Children.OrderBy(element => element.Name.Value)
-        .Select(element => $"{element.Name.Value}:{element.Start.Value.ToSeconds():0.##}"));
+    private static string Places(TimelineTestHost host) =>
+        string.Join(
+            " ",
+            host.Scene.Children.OrderBy(element => element.Name.Value)
+                .Select(element => $"{element.Name.Value}:{element.Start.Value.ToSeconds():0.##}")
+        );
 
     [AvaloniaTest]
     public async Task The_bar_is_there_while_several_elements_are_selected()
@@ -104,7 +122,10 @@ public sealed class TimelineSelectionBarTests
         Element group = host.Scene.GroupElements.Single().Element;
         Assert.Multiple(() =>
         {
-            Assert.That(host.Scene.GroupElements.Single().GetMembers(host.Scene), Is.EquivalentTo(new[] { Find(host, "a"), Find(host, "b") }));
+            Assert.That(
+                host.Scene.GroupElements.Single().GetMembers(host.Scene),
+                Is.EquivalentTo(new[] { Find(host, "a"), Find(host, "b") })
+            );
             Assert.That(host.Model.SelectedElements.Single().Model, Is.SameAs(group));
             Assert.That(IsShown(host), Is.False);
         });
@@ -156,7 +177,9 @@ public sealed class TimelineSelectionBarTests
         using TimelineTestHost host = await CreateAsync();
         Select(host, "a", "b");
         await RestAsync();
-        ElementView view = host.View.GetVisualDescendants().OfType<ElementView>()
+        ElementView view = host
+            .View.GetVisualDescendants()
+            .OfType<ElementView>()
             .Single(view => (view.DataContext as ElementViewModel)?.Model.Name.Value == "a");
         AvaPoint from = HeadlessTestHelpers.Center(view.border, host.Window);
         host.Window.MouseMove(from);
@@ -195,8 +218,8 @@ public sealed class TimelineSelectionBarTests
             Assert.That(IsShown(host), Is.True, end.Name);
         }
 
-        void Drag(RoutedEvent<DragEventArgs> kind)
-            => panel.RaiseEvent(new DragEventArgs(kind, data, panel, new AvaPoint(300, 60), KeyModifiers.None));
+        void Drag(RoutedEvent<DragEventArgs> kind) =>
+            panel.RaiseEvent(new DragEventArgs(kind, data, panel, new AvaPoint(300, 60), KeyModifiers.None));
     }
 
     [AvaloniaTest]
@@ -204,7 +227,11 @@ public sealed class TimelineSelectionBarTests
     {
         using TimelineTestHost host = await CreateAsync();
         foreach (string name in new[] { "a", "b" })
-            Find(host, name).SuppressedStorageSource = new SuppressedStorageSource([], Find(host, name).Uri!, HasNonFallbackIncidents: true);
+            Find(host, name).SuppressedStorageSource = new SuppressedStorageSource(
+                [],
+                Find(host, name).Uri!,
+                HasNonFallbackIncidents: true
+            );
         Select(host, "a", "b");
         await RestAsync();
         Assert.Multiple(() =>
@@ -230,7 +257,10 @@ public sealed class TimelineSelectionBarTests
         Find(host, "a").IsLocked.Value = true;
         Find(host, "b").IsLocked.Value = true;
         await RestAsync();
-        Assert.That(new[] { "groupButton", "alignButton", "deleteButton" }.Select(name => Part<Button>(host, name).IsEnabled), Is.All.False);
+        Assert.That(
+            new[] { "groupButton", "alignButton", "deleteButton" }.Select(name => Part<Button>(host, name).IsEnabled),
+            Is.All.False
+        );
 
         host.Window.Width = 275 + wide - 20;
         await RestAsync();
@@ -238,7 +268,10 @@ public sealed class TimelineSelectionBarTests
         Assert.Multiple(() =>
         {
             Assert.That(card.Bounds.Width, Is.LessThan(wide - 40));
-            Assert.That(card.Bounds.Width, Is.LessThanOrEqualTo(host.View.FindControl<TimelineSelectionBar>("selectionBar")!.Bounds.Width));
+            Assert.That(
+                card.Bounds.Width,
+                Is.LessThanOrEqualTo(host.View.FindControl<TimelineSelectionBar>("selectionBar")!.Bounds.Width)
+            );
             Assert.That(card.GetVisualDescendants().OfType<TextBlock>().Select(text => text.IsVisible), Is.All.False);
         });
 

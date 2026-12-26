@@ -18,9 +18,11 @@ namespace Beutl.PreviewStreaming;
 internal sealed partial class MobilePreviewServer
 {
     private readonly Channel<bool> _updates = Channel.CreateBounded<bool>(
-        new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+        new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true }
+    );
     private readonly Stopwatch _mediaClock = Stopwatch.StartNew();
     private PendingFrame? _latest;
+
     // Counts published frames, so coding a paused frame again can be told apart from coding a new one.
     private long _published;
     private bool _hdrUnavailable;
@@ -37,31 +39,39 @@ internal sealed partial class MobilePreviewServer
     private bool UsesRelayedSettings()
     {
         var now = _mediaClock.Elapsed;
-        return _peers.Any(peer => peer.Value.Relayed
-            || (_congestion.TryGetValue(peer.Key, out var backoff) && backoff.IsCongested(now)));
+        return _peers.Any(peer =>
+            peer.Value.Relayed || (_congestion.TryGetValue(peer.Key, out var backoff) && backoff.IsCongested(now))
+        );
     }
 
     // Called with _gate held. The best quality that any viewer asks for goes to all of them, so a viewer that asks for
     // less never lowers what another viewer gets. The reduced one is the relayed stream on any path.
     private StreamSettings CurrentSettings()
     {
-        var quality = _peers.Keys.Select(id => _qualities.GetValueOrDefault(id, RemotePreviewQuality.Full))
-            .DefaultIfEmpty(RemotePreviewQuality.Full).Min();
-        return new(quality == RemotePreviewQuality.Reduced || UsesRelayedSettings(), quality == RemotePreviewQuality.Background);
+        var quality = _peers
+            .Keys.Select(id => _qualities.GetValueOrDefault(id, RemotePreviewQuality.Full))
+            .DefaultIfEmpty(RemotePreviewQuality.Full)
+            .Min();
+        return new(
+            quality == RemotePreviewQuality.Reduced || UsesRelayedSettings(),
+            quality == RemotePreviewQuality.Background
+        );
     }
 
     // Called with _gate held; null removes the viewer.
     private void SetViewer(string id, Viewer? viewer)
     {
         var before = CurrentSettings();
-        if (viewer is { } value) _peers[id] = value;
+        if (viewer is { } value)
+            _peers[id] = value;
         else
         {
             _peers.Remove(id);
             _congestion.Remove(id);
         }
         // A paused frame is sent again at the better settings once the last viewer that held the stream back has gone.
-        if (before != CurrentSettings()) _updates.Writer.TryWrite(true);
+        if (before != CurrentSettings())
+            _updates.Writer.TryWrite(true);
     }
 
     // The quality a viewer asks for. It may be set before the viewer's first offer, and holds until the viewer leaves.
@@ -70,29 +80,48 @@ internal sealed partial class MobilePreviewServer
     {
         lock (_gate)
         {
-            if (_stop.IsCancellationRequested) return;
+            if (_stop.IsCancellationRequested)
+                return;
             var before = CurrentSettings();
             _qualities[id] = quality;
-            if (before != CurrentSettings()) RequestKeyFrame();
+            if (before != CurrentSettings())
+                RequestKeyFrame();
         }
     }
 
     // The settings the shared encoders use now, for tests.
     internal StreamSettings Settings
     {
-        get { lock (_gate) return CurrentSettings(); }
+        get
+        {
+            lock (_gate)
+                return CurrentSettings();
+        }
     }
 
-    internal void Publish(Ref<Bitmap>? image, UIToneMappingOperator toneMapping, float exposure, bool playing, double time = 0, long playbackId = 0)
+    internal void Publish(
+        Ref<Bitmap>? image,
+        UIToneMappingOperator toneMapping,
+        float exposure,
+        bool playing,
+        double time = 0,
+        long playbackId = 0
+    )
     {
         lock (_gate)
         {
-            if (_stop.IsCancellationRequested || _relayClients.Length == 0) return;
-            if (image?.TryClone() is not { } reference) return;
+            if (_stop.IsCancellationRequested || _relayClients.Length == 0)
+                return;
+            if (image?.TryClone() is not { } reference)
+                return;
             // Republishing a frame (for a new viewer or tone mapping) must not rewind audio.
-            double clock = _latest is { } previous && previous.Time == time
-                && previous.PlaybackId == playbackId && previous.Playing == playing
-                ? previous.Clock : _mediaClock.Elapsed.TotalSeconds;
+            double clock =
+                _latest is { } previous
+                && previous.Time == time
+                && previous.PlaybackId == playbackId
+                && previous.Playing == playing
+                    ? previous.Clock
+                    : _mediaClock.Elapsed.TotalSeconds;
             _latest?.Dispose();
             _latest = new(reference, toneMapping, exposure, playing, time, playbackId, clock);
             _published++;
@@ -111,7 +140,8 @@ internal sealed partial class MobilePreviewServer
             while (await _updates.Reader.WaitToReadAsync(_stop.Token))
             {
                 var remaining = TimeSpan.FromSeconds(1d / settings.FrameRate) - cadence.Elapsed;
-                if (remaining > TimeSpan.Zero) await Task.Delay(remaining, _stop.Token);
+                if (remaining > TimeSpan.Zero)
+                    await Task.Delay(remaining, _stop.Token);
                 PendingFrame? frame;
                 long published;
                 bool[] profiles;
@@ -120,10 +150,15 @@ internal sealed partial class MobilePreviewServer
                     _updates.Reader.TryRead(out _);
                     frame = _latest?.Snapshot();
                     published = _published;
-                    profiles = _peers.Values.Select(viewer => viewer.Hdr).Distinct().Where(hdr => !hdr || !_hdrUnavailable).ToArray();
+                    profiles = _peers
+                        .Values.Select(viewer => viewer.Hdr)
+                        .Distinct()
+                        .Where(hdr => !hdr || !_hdrUnavailable)
+                        .ToArray();
                     settings = CurrentSettings();
                 }
-                if (frame is null) continue;
+                if (frame is null)
+                    continue;
                 // Pace from the start of each frame, so the time spent converting and encoding it does not lower the rate.
                 cadence.Restart();
                 using (frame)
@@ -137,9 +172,12 @@ internal sealed partial class MobilePreviewServer
                     {
                         try
                         {
-                            bool reset = !encoders.TryGetValue(hdr, out var entry) || entry.Encoder.Relayed != settings.Relayed
+                            bool reset =
+                                !encoders.TryGetValue(hdr, out var entry)
+                                || entry.Encoder.Relayed != settings.Relayed
                                 || entry.Encoder.Background != settings.Background
-                                || entry.Converter.Width != width || entry.Converter.Height != height;
+                                || entry.Converter.Width != width
+                                || entry.Converter.Height != height;
                             if (reset)
                             {
                                 entry.Encoder?.Dispose();
@@ -147,8 +185,16 @@ internal sealed partial class MobilePreviewServer
                                 var converter = new FrameConverter(width, height, hdr);
                                 try
                                 {
-                                    entry = (converter, new PreviewEncoder(width, height, hdr, relayed: settings.Relayed,
-                                        background: settings.Background));
+                                    entry = (
+                                        converter,
+                                        new PreviewEncoder(
+                                            width,
+                                            height,
+                                            hdr,
+                                            relayed: settings.Relayed,
+                                            background: settings.Background
+                                        )
+                                    );
                                 }
                                 catch
                                 {
@@ -157,8 +203,14 @@ internal sealed partial class MobilePreviewServer
                                 }
                                 encoders[hdr] = entry;
                             }
-                            byte[] pixels = entry.Converter.Convert(frame.Image.Value, frame.ToneMapping, frame.Exposure);
-                            byte[] data = await entry.Encoder.EncodeAsync(pixels, keyFrame || reset, _stop.Token).ConfigureAwait(false);
+                            byte[] pixels = entry.Converter.Convert(
+                                frame.Image.Value,
+                                frame.ToneMapping,
+                                frame.Exposure
+                            );
+                            byte[] data = await entry
+                                .Encoder.EncodeAsync(pixels, keyFrame || reset, _stop.Token)
+                                .ConfigureAwait(false);
                             keyFrameCoded |= IsKeyFrame(data, hdr);
                             if (data.Length != 0 && _transport is { } transport)
                                 transport.SendMedia(data, timestamp, video: true, hdr);
@@ -166,7 +218,8 @@ internal sealed partial class MobilePreviewServer
                         catch (Exception ex) when (hdr && !_stop.IsCancellationRequested)
                         {
                             // A build without 10-bit VP9 can still provide the normal SDR preview.
-                            Log.CreateLogger<MobilePreviewServer>().LogWarning(ex, "HDR preview encoding is unavailable.");
+                            Log.CreateLogger<MobilePreviewServer>()
+                                .LogWarning(ex, "HDR preview encoding is unavailable.");
                             if (encoders.Remove(hdr, out var failed))
                             {
                                 failed.Encoder.Dispose();
@@ -188,7 +241,8 @@ internal sealed partial class MobilePreviewServer
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            lock (_gate) _videoEncoderNeedsRestart = true;
+            lock (_gate)
+                _videoEncoderNeedsRestart = true;
             Log.CreateLogger<MobilePreviewServer>().LogError(ex, "Could not encode mobile preview.");
             OnEncodingFailed();
         }
@@ -204,7 +258,10 @@ internal sealed partial class MobilePreviewServer
 
     internal static (int Width, int Height) FrameSize(Bitmap bitmap, bool relayed, bool background = false)
     {
-        float scale = Math.Min(1f, (float)PreviewEncodingFormat.MaxDimension(relayed, background) / Math.Max(bitmap.Width, bitmap.Height));
+        float scale = Math.Min(
+            1f,
+            (float)PreviewEncodingFormat.MaxDimension(relayed, background) / Math.Max(bitmap.Width, bitmap.Height)
+        );
         return (Math.Max(2, (int)(bitmap.Width * scale) / 2 * 2), Math.Max(2, (int)(bitmap.Height * scale) / 2 * 2));
     }
 
@@ -223,10 +280,19 @@ internal sealed partial class MobilePreviewServer
         {
             Width = width;
             Height = height;
-            _pixels = GC.AllocateArray<byte>(PreviewEncodingFormat.BufferBytes(width, height, hdr, audio: false), pinned: true);
+            _pixels = GC.AllocateArray<byte>(
+                PreviewEncodingFormat.BufferBytes(width, height, hdr, audio: false),
+                pinned: true
+            );
             if (hdr)
             {
-                _resized = new Bitmap(width, height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+                _resized = new Bitmap(
+                    width,
+                    height,
+                    BitmapColorType.RgbaF16,
+                    BitmapAlphaType.Premul,
+                    BitmapColorSpace.LinearSrgb
+                );
             }
             else
             {
@@ -264,34 +330,47 @@ internal sealed partial class MobilePreviewServer
                     canvas.Clear(SKColors.Black);
                     canvas.DrawImage(image, SKRect.Create(Width, Height), new SKSamplingOptions(SKFilterMode.Linear));
                 }
-                var pq = BitmapColorSpaceMapping.BuildTargetColorSpace(BitmapColorTransfer.Pq, BitmapColorPrimaries.Rec2020);
+                var pq = BitmapColorSpaceMapping.BuildTargetColorSpace(
+                    BitmapColorTransfer.Pq,
+                    BitmapColorPrimaries.Rec2020
+                );
                 using var converted = resized.Convert(BitmapColorType.Rgba16161616, BitmapAlphaType.Unpremul, pq);
                 converted.GetPixelSpan().CopyTo(_pixels);
                 return _pixels;
             }
             // A frame already at the encoded size needs no resampling, which would only soften it.
-            var interpolation = bitmap.Width == Width && bitmap.Height == Height
-                ? BitmapInterpolationMode.None : BitmapInterpolationMode.HighQuality;
+            var interpolation =
+                bitmap.Width == Width && bitmap.Height == Height
+                    ? BitmapInterpolationMode.None
+                    : BitmapInterpolationMode.HighQuality;
             Parallel.ForEach(_bands, surface =>
             {
                 surface.Canvas.Clear(SKColors.Black);
-                PreviewFrameRenderer.Draw(surface.Canvas, image, SKRect.Create(bitmap.Width, bitmap.Height),
-                    SKRect.Create(Width, Height), interpolation, toneMapping, exposure);
+                PreviewFrameRenderer.Draw(
+                    surface.Canvas,
+                    image,
+                    SKRect.Create(bitmap.Width, bitmap.Height),
+                    SKRect.Create(Width, Height),
+                    interpolation,
+                    toneMapping,
+                    exposure
+                );
             });
             return _pixels;
         }
 
         public void Dispose()
         {
-            foreach (var band in _bands) band.Dispose();
+            foreach (var band in _bands)
+                band.Dispose();
             _resized?.Dispose();
         }
     }
 
     // VP8 clears the frame tag's lowest bit on a key frame (RFC 6386). In VP9 profile 2's first byte,
     // a key frame sets neither show_existing_frame nor frame_type, as the packetizer also reads.
-    internal static bool IsKeyFrame(ReadOnlySpan<byte> data, bool hdr)
-        => data.Length != 0 && (data[0] & (hdr ? 0x0c : 0x01)) == 0;
+    internal static bool IsKeyFrame(ReadOnlySpan<byte> data, bool hdr) =>
+        data.Length != 0 && (data[0] & (hdr ? 0x0c : 0x01)) == 0;
 
     // libvpx adds detail to an unchanged picture with every frame it codes, while a key frame starts again
     // from one frame's budget. So a paused frame is coded until it has been coded Count times since its last
@@ -311,10 +390,13 @@ internal sealed partial class MobilePreviewServer
         // Called after a frame is coded; returns whether to code the same paused frame again.
         internal bool Coded(long frame, bool playing, bool keyFrame)
         {
-            if (playing || frame != _frame) _sinceKeyFrame = _coded = 0;
+            if (playing || frame != _frame)
+                _sinceKeyFrame = _coded = 0;
             _frame = frame;
-            if (playing) return _refining = false;
-            if (keyFrame && !_refining) _coded = 0;
+            if (playing)
+                return _refining = false;
+            if (keyFrame && !_refining)
+                _coded = 0;
             _coded++;
             _sinceKeyFrame = keyFrame ? 1 : _sinceKeyFrame + 1;
             return _refining = _sinceKeyFrame < Count && _coded < Count * 3;
@@ -330,10 +412,18 @@ internal sealed partial class MobilePreviewServer
         internal int VideoBitRate(bool hdr) => PreviewEncodingFormat.VideoBitRate(hdr, Relayed, Background);
     }
 
-    internal sealed record PendingFrame(Ref<Bitmap> Image, UIToneMappingOperator ToneMapping, float Exposure,
-        bool Playing, double Time, long PlaybackId, double Clock) : IDisposable
+    internal sealed record PendingFrame(
+        Ref<Bitmap> Image,
+        UIToneMappingOperator ToneMapping,
+        float Exposure,
+        bool Playing,
+        double Time,
+        long PlaybackId,
+        double Clock
+    ) : IDisposable
     {
         internal PendingFrame Snapshot() => this with { Image = Image.Clone() };
+
         public void Dispose() => Image.Dispose();
     }
 }

@@ -42,8 +42,9 @@ public sealed partial class CompositionTemplateCatalog
                     Name = { Value = "Seeded gradient field" },
                     Width = { Value = context.Metadata.Width },
                     Height = { Value = context.Metadata.Height },
-                    Fill = { Value = CreateLinearGradient(palette.BackgroundA, palette.BackgroundB) }
-                })
+                    Fill = { Value = CreateLinearGradient(palette.BackgroundA, palette.BackgroundB) },
+                }
+            ),
         ];
 
         for (int i = 0; i < Math.Clamp((int)MathF.Round(3 * density), 2, 6); i++)
@@ -61,17 +62,19 @@ public sealed partial class CompositionTemplateCatalog
                     Name = { Value = $"Seeded ribbon {i + 1}" },
                     Width = { Value = 1060 + context.Random.Range(-120, 180) },
                     Height = { Value = 58 + context.Random.Range(0, 34) },
-                    Fill = { Value = CreateLinearGradient(i % 2 == 0 ? palette.Accent : palette.SecondaryAccent, i % 2 == 0 ? palette.SecondaryAccent : palette.Accent) },
+                    Fill =
+                    {
+                        Value = CreateLinearGradient(
+                            i % 2 == 0 ? palette.Accent : palette.SecondaryAccent,
+                            i % 2 == 0 ? palette.SecondaryAccent : palette.Accent
+                        ),
+                    },
                     Transform =
                     {
                         Value = new TransformGroup
                         {
-                            Children =
-                            {
-                                new TranslateTransform(startX, y),
-                                new RotationTransform(rotation)
-                            }
-                        }
+                            Children = { new TranslateTransform(startX, y), new RotationTransform(rotation) },
+                        },
                     },
                     FilterEffect =
                     {
@@ -81,17 +84,29 @@ public sealed partial class CompositionTemplateCatalog
                             {
                                 CreateBlur(2.5f * intensity),
                                 CreateBrightness(106 + (8 * intensity)),
-                                CreateDropShadow(0, 0, 14 * intensity, "#9936f0ff")
-                            }
-                        }
-                    }
-                });
+                                CreateDropShadow(0, 0, 14 * intensity, "#9936f0ff"),
+                            },
+                        },
+                    },
+                }
+            );
 
             elements.Add(WithFirstObjectAnimations(ribbon, ribbonObject =>
-            {
-                AddFloatAnimation(ribbonObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.7 + (i * 0.12), 100, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, 80, typeof(SineEaseInOut)));
-                AddFloatAnimation(GetTransformChildJson(ribbonObject, typeof(TranslateTransform)), nameof(TranslateTransform.X), (0, startX, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, endX, typeof(SineEaseInOut)));
-            }));
+                {
+                    AddFloatAnimation(
+                        ribbonObject,
+                        nameof(Drawable.Opacity),
+                        (0, 0, typeof(CubicEaseOut)),
+                        (0.7 + (i * 0.12), 100, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, 80, typeof(SineEaseInOut))
+                    );
+                    AddFloatAnimation(
+                        GetTransformChildJson(ribbonObject, typeof(TranslateTransform)),
+                        nameof(TranslateTransform.X),
+                        (0, startX, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, endX, typeof(SineEaseInOut))
+                    );
+                }));
         }
 
         Element titleElement = CreateElement(
@@ -111,29 +126,57 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            new TranslateTransform(context.Random.Range(-80, 80), -20 + context.Random.Range(-28, 26))
-                        }
-                    }
+                            new TranslateTransform(context.Random.Range(-80, 80), -20 + context.Random.Range(-28, 26)),
+                        },
+                    },
                 },
                 FilterEffect =
                 {
-                    Value = new FilterEffectGroup
-                    {
-                        Children =
-                        {
-                            CreateDropShadow(10, 16, 12, "#99000000")
-                        }
-                    }
-                }
-            });
+                    Value = new FilterEffectGroup { Children = { CreateDropShadow(10, 16, 12, "#99000000") } },
+                },
+            }
+        );
         elements.Add(WithFirstObjectAnimations(titleElement, titleObject =>
-        {
-            AddFloatAnimation(titleObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.9, 100, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds - 0.6, 100, typeof(SineEaseInOut)), (context.Metadata.DurationSeconds, 0, typeof(SineEaseInOut)));
-            AddFloatAnimation(titleObject, nameof(TextBlock.Spacing), (0, 22, typeof(CubicEaseOut)), (1.4, 8, typeof(SineEaseInOut)), (context.Metadata.DurationSeconds, 14, typeof(SineEaseInOut)));
-        }));
+            {
+                AddFloatAnimation(
+                    titleObject,
+                    nameof(Drawable.Opacity),
+                    (0, 0, typeof(CubicEaseOut)),
+                    (0.9, 100, typeof(CubicEaseOut)),
+                    (context.Metadata.DurationSeconds - 0.6, 100, typeof(SineEaseInOut)),
+                    (context.Metadata.DurationSeconds, 0, typeof(SineEaseInOut))
+                );
+                AddFloatAnimation(
+                    titleObject,
+                    nameof(TextBlock.Spacing),
+                    (0, 22, typeof(CubicEaseOut)),
+                    (1.4, 8, typeof(SineEaseInOut)),
+                    (context.Metadata.DurationSeconds, 14, typeof(SineEaseInOut))
+                );
+            }));
 
-        elements.Add(CreateTextElement("Kinetic ribbon subtitle", "Seeded subtitle", subtitle, 31, 32, 5, 0, 82, palette.Foreground, fullLength));
-        AddNoiseDots(elements, context, palette, fullLength, zStart: 16, count: Math.Clamp((int)MathF.Round(12 * density), 6, 24));
+        elements.Add(
+            CreateTextElement(
+                "Kinetic ribbon subtitle",
+                "Seeded subtitle",
+                subtitle,
+                31,
+                32,
+                5,
+                0,
+                82,
+                palette.Foreground,
+                fullLength
+            )
+        );
+        AddNoiseDots(
+            elements,
+            context,
+            palette,
+            fullLength,
+            zStart: 16,
+            count: Math.Clamp((int)MathF.Round(12 * density), 6, 24)
+        );
 
         return CreateRender(context, elements);
     }
@@ -158,8 +201,9 @@ public sealed partial class CompositionTemplateCatalog
                     Name = { Value = "Instrument gradient field" },
                     Width = { Value = context.Metadata.Width },
                     Height = { Value = context.Metadata.Height },
-                    Fill = { Value = CreateLinearGradient(palette.BackgroundA, palette.BackgroundB) }
-                })
+                    Fill = { Value = CreateLinearGradient(palette.BackgroundA, palette.BackgroundB) },
+                }
+            ),
         ];
 
         OrbitalLayout layout = ResolveOrbitalLayout(context.Random.NextInt(3));
@@ -170,8 +214,34 @@ public sealed partial class CompositionTemplateCatalog
         AddOrbitalSignalNodes(elements, context, palette, layout, centerX, centerY, intensity, density, fullLength);
 
         float titleX = Math.Clamp(layout.TitleBaseX + context.Random.Range(-20, 80), -560, 560);
-        elements.Add(CreateTextElement("Orbital title", "Technical title", title, 30, 88, 10, titleX, layout.TitleBaseY, palette.Foreground, fullLength));
-        elements.Add(CreateTextElement("Orbital subtitle", "Technical subtitle", subtitle, 31, 32, 5, titleX, layout.TitleBaseY + 92, palette.Foreground, fullLength));
+        elements.Add(
+            CreateTextElement(
+                "Orbital title",
+                "Technical title",
+                title,
+                30,
+                88,
+                10,
+                titleX,
+                layout.TitleBaseY,
+                palette.Foreground,
+                fullLength
+            )
+        );
+        elements.Add(
+            CreateTextElement(
+                "Orbital subtitle",
+                "Technical subtitle",
+                subtitle,
+                31,
+                32,
+                5,
+                titleX,
+                layout.TitleBaseY + 92,
+                palette.Foreground,
+                fullLength
+            )
+        );
 
         return CreateRender(context, elements);
     }
@@ -182,18 +252,18 @@ public sealed partial class CompositionTemplateCatalog
         {
             1 => 250,
             2 => -20,
-            _ => -250
+            _ => -250,
         };
         float centerBaseY = layoutVariant switch
         {
             2 => -120,
-            _ => 0
+            _ => 0,
         };
         float titleBaseX = layoutVariant switch
         {
             1 => -520,
             2 => -420,
-            _ => 420
+            _ => 420,
         };
         float titleBaseY = layoutVariant == 2 ? 300 : -72;
         int ringCount = layoutVariant == 2 ? 4 : 3;
@@ -203,13 +273,13 @@ public sealed partial class CompositionTemplateCatalog
         {
             1 => 760,
             2 => 1120,
-            _ => 820
+            _ => 820,
         };
         float sweepStartRotation = layoutVariant switch
         {
             1 => 150,
             2 => -70,
-            _ => -20
+            _ => -20,
         };
         float sweepEndRotation = sweepStartRotation + (layoutVariant == 1 ? -260 : 260);
         int nodeBaseCount = layoutVariant == 2 ? 5 : 4;
@@ -228,7 +298,8 @@ public sealed partial class CompositionTemplateCatalog
             sweepEndRotation,
             nodeBaseCount,
             nodeSpreadX,
-            nodeSpreadY);
+            nodeSpreadY
+        );
     }
 
     private static void AddOrbitalRings(
@@ -239,7 +310,8 @@ public sealed partial class CompositionTemplateCatalog
         float centerX,
         float centerY,
         float intensity,
-        TimeSpan fullLength)
+        TimeSpan fullLength
+    )
     {
         for (int i = 0; i < layout.RingCount; i++)
         {
@@ -262,9 +334,9 @@ public sealed partial class CompositionTemplateCatalog
                             Children =
                             {
                                 new TranslateTransform(centerX, centerY),
-                                new RotationTransform(context.Random.Range(-20, 20))
-                            }
-                        }
+                                new RotationTransform(context.Random.Range(-20, 20)),
+                            },
+                        },
                     },
                     FilterEffect =
                     {
@@ -273,17 +345,29 @@ public sealed partial class CompositionTemplateCatalog
                             Children =
                             {
                                 CreateBlur(0.5f + (i * 0.5f)),
-                                CreateDropShadow(0, 0, (12 + (i * 5)) * intensity, "#aa43e7ff")
-                            }
-                        }
-                    }
-                });
+                                CreateDropShadow(0, 0, (12 + (i * 5)) * intensity, "#aa43e7ff"),
+                            },
+                        },
+                    },
+                }
+            );
 
             elements.Add(WithFirstObjectAnimations(ring, ringObject =>
-            {
-                AddFloatAnimation(ringObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.5 + (i * 0.18), 92 - (i * 12), typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, 45 + (i * 8), typeof(SineEaseInOut)));
-                AddFloatAnimation(GetTransformChildJson(ringObject, typeof(RotationTransform)), nameof(RotationTransform.Rotation), (0, i * 16, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, (i % 2 == 0 ? 360 : -260), typeof(SineEaseInOut)));
-            }));
+                {
+                    AddFloatAnimation(
+                        ringObject,
+                        nameof(Drawable.Opacity),
+                        (0, 0, typeof(CubicEaseOut)),
+                        (0.5 + (i * 0.18), 92 - (i * 12), typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, 45 + (i * 8), typeof(SineEaseInOut))
+                    );
+                    AddFloatAnimation(
+                        GetTransformChildJson(ringObject, typeof(RotationTransform)),
+                        nameof(RotationTransform.Rotation),
+                        (0, i * 16, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, (i % 2 == 0 ? 360 : -260), typeof(SineEaseInOut))
+                    );
+                }));
         }
     }
 
@@ -294,7 +378,8 @@ public sealed partial class CompositionTemplateCatalog
         float centerX,
         float centerY,
         float intensity,
-        TimeSpan fullLength)
+        TimeSpan fullLength
+    )
     {
         Element sweep = CreateElement(
             "Orbital radar sweep",
@@ -313,25 +398,28 @@ public sealed partial class CompositionTemplateCatalog
                         Children =
                         {
                             new TranslateTransform(centerX, centerY),
-                            new RotationTransform(layout.SweepStartRotation)
-                        }
-                    }
+                            new RotationTransform(layout.SweepStartRotation),
+                        },
+                    },
                 },
-                FilterEffect =
-                {
-                    Value = new FilterEffectGroup
-                    {
-                        Children =
-                        {
-                            CreateBlur(2.2f * intensity)
-                        }
-                    }
-                }
-            });
+                FilterEffect = { Value = new FilterEffectGroup { Children = { CreateBlur(2.2f * intensity) } } },
+            }
+        );
         return WithFirstObjectAnimations(sweep, sweepObject =>
         {
-            AddFloatAnimation(sweepObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.8, 78, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, 0, typeof(SineEaseInOut)));
-            AddFloatAnimation(GetTransformChildJson(sweepObject, typeof(RotationTransform)), nameof(RotationTransform.Rotation), (0, layout.SweepStartRotation, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, layout.SweepEndRotation, typeof(SineEaseInOut)));
+            AddFloatAnimation(
+                sweepObject,
+                nameof(Drawable.Opacity),
+                (0, 0, typeof(CubicEaseOut)),
+                (0.8, 78, typeof(CubicEaseOut)),
+                (context.Metadata.DurationSeconds, 0, typeof(SineEaseInOut))
+            );
+            AddFloatAnimation(
+                GetTransformChildJson(sweepObject, typeof(RotationTransform)),
+                nameof(RotationTransform.Rotation),
+                (0, layout.SweepStartRotation, typeof(CubicEaseOut)),
+                (context.Metadata.DurationSeconds, layout.SweepEndRotation, typeof(SineEaseInOut))
+            );
         });
     }
 
@@ -344,7 +432,8 @@ public sealed partial class CompositionTemplateCatalog
         float centerY,
         float intensity,
         float density,
-        TimeSpan fullLength)
+        TimeSpan fullLength
+    )
     {
         int nodeCount = Math.Clamp((int)MathF.Round(layout.NodeBaseCount * density), 2, 9);
         for (int i = 0; i < nodeCount; i++)
@@ -361,36 +450,41 @@ public sealed partial class CompositionTemplateCatalog
                     Width = { Value = 48 + context.Random.Range(0, 38) },
                     Height = { Value = 48 + context.Random.Range(0, 38) },
                     Fill = { Value = CreateLinearGradient(palette.SecondaryAccent, palette.Accent) },
-                    Transform =
-                    {
-                        Value = new TransformGroup
-                        {
-                            Children =
-                            {
-                                new TranslateTransform(x, y)
-                            }
-                        }
-                    },
+                    Transform = { Value = new TransformGroup { Children = { new TranslateTransform(x, y) } } },
                     FilterEffect =
                     {
                         Value = new FilterEffectGroup
                         {
-                            Children =
-                            {
-                                CreateDropShadow(0, 0, 20 * intensity, "#cc36f0ff"),
-                                CreateBrightness(116)
-                            }
-                        }
-                    }
-                });
+                            Children = { CreateDropShadow(0, 0, 20 * intensity, "#cc36f0ff"), CreateBrightness(116) },
+                        },
+                    },
+                }
+            );
 
             elements.Add(WithFirstObjectAnimations(node, nodeObject =>
-            {
-                AddFloatAnimation(nodeObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.6 + (i * 0.2), 100, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds - 0.3, 100, typeof(SineEaseInOut)), (context.Metadata.DurationSeconds, 0, typeof(SineEaseInOut)));
-                JsonObject translate = GetTransformChildJson(nodeObject, typeof(TranslateTransform));
-                AddFloatAnimation(translate, nameof(TranslateTransform.X), (0, x, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, x + context.Random.Range(-120, 120), typeof(SineEaseInOut)));
-                AddFloatAnimation(translate, nameof(TranslateTransform.Y), (0, y, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, y + context.Random.Range(-120, 120), typeof(SineEaseInOut)));
-            }));
+                {
+                    AddFloatAnimation(
+                        nodeObject,
+                        nameof(Drawable.Opacity),
+                        (0, 0, typeof(CubicEaseOut)),
+                        (0.6 + (i * 0.2), 100, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds - 0.3, 100, typeof(SineEaseInOut)),
+                        (context.Metadata.DurationSeconds, 0, typeof(SineEaseInOut))
+                    );
+                    JsonObject translate = GetTransformChildJson(nodeObject, typeof(TranslateTransform));
+                    AddFloatAnimation(
+                        translate,
+                        nameof(TranslateTransform.X),
+                        (0, x, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, x + context.Random.Range(-120, 120), typeof(SineEaseInOut))
+                    );
+                    AddFloatAnimation(
+                        translate,
+                        nameof(TranslateTransform.Y),
+                        (0, y, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, y + context.Random.Range(-120, 120), typeof(SineEaseInOut))
+                    );
+                }));
         }
     }
 
@@ -421,11 +515,12 @@ public sealed partial class CompositionTemplateCatalog
                             Children =
                             {
                                 CreateSaturate(110 + (8 * intensity)),
-                                CreateHueRotate(context.Random.Range(-8, 8))
-                            }
-                        }
-                    }
-                })
+                                CreateHueRotate(context.Random.Range(-8, 8)),
+                            },
+                        },
+                    },
+                }
+            ),
         ];
 
         float panelX = -410 + context.Random.Range(-90, 110);
@@ -440,36 +535,62 @@ public sealed partial class CompositionTemplateCatalog
                 Height = { Value = 580 + context.Random.Range(-60, 80) },
                 CornerRadius = { Value = new CornerRadius(48 + context.Random.Range(-12, 14)) },
                 Fill = { Value = CreateLinearGradient("#eeffffff", palette.SecondaryAccent) },
-                Transform =
-                {
-                    Value = new TransformGroup
-                    {
-                        Children =
-                        {
-                            new TranslateTransform(panelX - 220, 0)
-                        }
-                    }
-                },
+                Transform = { Value = new TransformGroup { Children = { new TranslateTransform(panelX - 220, 0) } } },
                 FilterEffect =
                 {
                     Value = new FilterEffectGroup
                     {
-                        Children =
-                        {
-                            CreateBlur(0.8f),
-                            CreateDropShadow(24, 34, 18 * intensity, "#99000000")
-                        }
-                    }
-                }
-            });
+                        Children = { CreateBlur(0.8f), CreateDropShadow(24, 34, 18 * intensity, "#99000000") },
+                    },
+                },
+            }
+        );
         elements.Add(WithFirstObjectAnimations(panel, panelObject =>
-        {
-            AddFloatAnimation(panelObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.7, 100, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, 100, typeof(SineEaseInOut)));
-            AddFloatAnimation(GetTransformChildJson(panelObject, typeof(TranslateTransform)), nameof(TranslateTransform.X), (0, panelX - 260, typeof(CubicEaseOut)), (1.1, panelX, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, panelX + 38, typeof(SineEaseInOut)));
-        }));
+            {
+                AddFloatAnimation(
+                    panelObject,
+                    nameof(Drawable.Opacity),
+                    (0, 0, typeof(CubicEaseOut)),
+                    (0.7, 100, typeof(CubicEaseOut)),
+                    (context.Metadata.DurationSeconds, 100, typeof(SineEaseInOut))
+                );
+                AddFloatAnimation(
+                    GetTransformChildJson(panelObject, typeof(TranslateTransform)),
+                    nameof(TranslateTransform.X),
+                    (0, panelX - 260, typeof(CubicEaseOut)),
+                    (1.1, panelX, typeof(CubicEaseOut)),
+                    (context.Metadata.DurationSeconds, panelX + 38, typeof(SineEaseInOut))
+                );
+            }));
 
-        elements.Add(CreateTextElement("Split screen headline", "Stacked headline", title, 16, 92 + context.Random.Range(-12, 10), 4, panelX, -72, "#ff081225", fullLength));
-        elements.Add(CreateTextElement("Split screen caption", "Panel caption", subtitle, 17, 28, 3, panelX, 48, "#ff10223c", fullLength));
+        elements.Add(
+            CreateTextElement(
+                "Split screen headline",
+                "Stacked headline",
+                title,
+                16,
+                92 + context.Random.Range(-12, 10),
+                4,
+                panelX,
+                -72,
+                "#ff081225",
+                fullLength
+            )
+        );
+        elements.Add(
+            CreateTextElement(
+                "Split screen caption",
+                "Panel caption",
+                subtitle,
+                17,
+                28,
+                3,
+                panelX,
+                48,
+                "#ff10223c",
+                fullLength
+            )
+        );
 
         for (int i = 0; i < 4; i++)
         {
@@ -482,40 +603,65 @@ public sealed partial class CompositionTemplateCatalog
                 new RectShape
                 {
                     Name = { Value = $"Seeded editorial block {i + 1}" },
-                    Width = { Value = i % 2 == 0 ? 610 + context.Random.Range(-60, 90) : 82 + context.Random.Range(-12, 24) },
-                    Height = { Value = i % 2 == 0 ? 86 + context.Random.Range(-10, 24) : 420 + context.Random.Range(-60, 90) },
-                    Fill = { Value = CreateLinearGradient(i % 2 == 0 ? palette.Accent : palette.SecondaryAccent, i % 2 == 0 ? palette.SecondaryAccent : palette.Accent) },
-                    Transform =
+                    Width =
                     {
-                        Value = new TransformGroup
-                        {
-                            Children =
-                            {
-                                new TranslateTransform(x + 260, y)
-                            }
-                        }
+                        Value = i % 2 == 0 ? 610 + context.Random.Range(-60, 90) : 82 + context.Random.Range(-12, 24),
                     },
+                    Height =
+                    {
+                        Value = i % 2 == 0 ? 86 + context.Random.Range(-10, 24) : 420 + context.Random.Range(-60, 90),
+                    },
+                    Fill =
+                    {
+                        Value = CreateLinearGradient(
+                            i % 2 == 0 ? palette.Accent : palette.SecondaryAccent,
+                            i % 2 == 0 ? palette.SecondaryAccent : palette.Accent
+                        ),
+                    },
+                    Transform = { Value = new TransformGroup { Children = { new TranslateTransform(x + 260, y) } } },
                     FilterEffect =
                     {
                         Value = new FilterEffectGroup
                         {
-                            Children =
-                            {
-                                CreateBrightness(112),
-                                CreateDropShadow(18, 20, 14 * intensity, "#88000000")
-                            }
-                        }
-                    }
-                });
+                            Children = { CreateBrightness(112), CreateDropShadow(18, 20, 14 * intensity, "#88000000") },
+                        },
+                    },
+                }
+            );
 
             elements.Add(WithFirstObjectAnimations(block, blockObject =>
-            {
-                AddFloatAnimation(blockObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.8 + (i * 0.16), 96, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, 78, typeof(SineEaseInOut)));
-                AddFloatAnimation(GetTransformChildJson(blockObject, typeof(TranslateTransform)), nameof(TranslateTransform.X), (0, x + 320, typeof(CubicEaseOut)), (1.2 + (i * 0.18), x, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, x - 80, typeof(SineEaseInOut)));
-            }));
+                {
+                    AddFloatAnimation(
+                        blockObject,
+                        nameof(Drawable.Opacity),
+                        (0, 0, typeof(CubicEaseOut)),
+                        (0.8 + (i * 0.16), 96, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, 78, typeof(SineEaseInOut))
+                    );
+                    AddFloatAnimation(
+                        GetTransformChildJson(blockObject, typeof(TranslateTransform)),
+                        nameof(TranslateTransform.X),
+                        (0, x + 320, typeof(CubicEaseOut)),
+                        (1.2 + (i * 0.18), x, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, x - 80, typeof(SineEaseInOut))
+                    );
+                }));
         }
 
-        elements.Add(CreateTextElement("Split screen variant label", "Variant label", $"Variant {(int)(StableHash(context.Seed) % 97):00}", 30, 50, 10, 520, 96, palette.Foreground, fullLength));
+        elements.Add(
+            CreateTextElement(
+                "Split screen variant label",
+                "Variant label",
+                $"Variant {(int)(StableHash(context.Seed) % 97):00}",
+                30,
+                50,
+                10,
+                520,
+                96,
+                palette.Foreground,
+                fullLength
+            )
+        );
 
         return CreateRender(context, elements);
     }
@@ -545,14 +691,11 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Value = new FilterEffectGroup
                         {
-                            Children =
-                            {
-                                CreateSaturate(118 + (8 * intensity)),
-                                CreateBrightness(104)
-                            }
-                        }
-                    }
-                })
+                            Children = { CreateSaturate(118 + (8 * intensity)), CreateBrightness(104) },
+                        },
+                    },
+                }
+            ),
         ];
 
         int blobCount = Math.Clamp((int)MathF.Round(5 * density), 4, 9);
@@ -572,7 +715,13 @@ public sealed partial class CompositionTemplateCatalog
                     Name = { Value = $"Seeded liquid blob {i + 1}" },
                     Width = { Value = size },
                     Height = { Value = size * context.Random.Range(0.62f, 1.18f) },
-                    Fill = { Value = CreateRadialGradient(i % 2 == 0 ? palette.Accent : palette.SecondaryAccent, "#00111111") },
+                    Fill =
+                    {
+                        Value = CreateRadialGradient(
+                            i % 2 == 0 ? palette.Accent : palette.SecondaryAccent,
+                            "#00111111"
+                        ),
+                    },
                     Transform =
                     {
                         Value = new TransformGroup
@@ -580,9 +729,9 @@ public sealed partial class CompositionTemplateCatalog
                             Children =
                             {
                                 new TranslateTransform(x, y),
-                                new RotationTransform(context.Random.Range(-24, 24))
-                            }
-                        }
+                                new RotationTransform(context.Random.Range(-24, 24)),
+                            },
+                        },
                     },
                     FilterEffect =
                     {
@@ -591,25 +740,80 @@ public sealed partial class CompositionTemplateCatalog
                             Children =
                             {
                                 CreateBlur((6 + (i * 1.2f)) * intensity),
-                                CreateDropShadow(0, 0, 28 * intensity, i % 2 == 0 ? "#7734e6ff" : "#77ff7a59")
-                            }
-                        }
-                    }
-                });
+                                CreateDropShadow(0, 0, 28 * intensity, i % 2 == 0 ? "#7734e6ff" : "#77ff7a59"),
+                            },
+                        },
+                    },
+                }
+            );
 
             elements.Add(WithFirstObjectAnimations(blob, blobObject =>
-            {
-                AddFloatAnimation(blobObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.5 + (i * 0.1), 84, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, 54, typeof(SineEaseInOut)));
-                JsonObject translate = GetTransformChildJson(blobObject, typeof(TranslateTransform));
-                AddFloatAnimation(translate, nameof(TranslateTransform.X), (0, x, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, endX, typeof(SineEaseInOut)));
-                AddFloatAnimation(translate, nameof(TranslateTransform.Y), (0, y, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, endY, typeof(SineEaseInOut)));
-                AddFloatAnimation(GetTransformChildJson(blobObject, typeof(RotationTransform)), nameof(RotationTransform.Rotation), (0, context.Random.Range(-18, 18), typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, context.Random.Range(90, 220), typeof(SineEaseInOut)));
-            }));
+                {
+                    AddFloatAnimation(
+                        blobObject,
+                        nameof(Drawable.Opacity),
+                        (0, 0, typeof(CubicEaseOut)),
+                        (0.5 + (i * 0.1), 84, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, 54, typeof(SineEaseInOut))
+                    );
+                    JsonObject translate = GetTransformChildJson(blobObject, typeof(TranslateTransform));
+                    AddFloatAnimation(
+                        translate,
+                        nameof(TranslateTransform.X),
+                        (0, x, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, endX, typeof(SineEaseInOut))
+                    );
+                    AddFloatAnimation(
+                        translate,
+                        nameof(TranslateTransform.Y),
+                        (0, y, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, endY, typeof(SineEaseInOut))
+                    );
+                    AddFloatAnimation(
+                        GetTransformChildJson(blobObject, typeof(RotationTransform)),
+                        nameof(RotationTransform.Rotation),
+                        (0, context.Random.Range(-18, 18), typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, context.Random.Range(90, 220), typeof(SineEaseInOut))
+                    );
+                }));
         }
 
-        elements.Add(CreateTextElement("Liquid title", "Floating title", title, 30, 84, 7, -620 + context.Random.Range(-60, 90), 245 + context.Random.Range(-40, 30), palette.Foreground, fullLength));
-        elements.Add(CreateTextElement("Liquid subtitle", "Floating subtitle", subtitle, 31, 30, 4, -618 + context.Random.Range(-60, 90), 338, palette.Foreground, fullLength));
-        AddNoiseDots(elements, context, palette, fullLength, zStart: 18, count: Math.Clamp((int)MathF.Round(10 * density), 6, 20));
+        elements.Add(
+            CreateTextElement(
+                "Liquid title",
+                "Floating title",
+                title,
+                30,
+                84,
+                7,
+                -620 + context.Random.Range(-60, 90),
+                245 + context.Random.Range(-40, 30),
+                palette.Foreground,
+                fullLength
+            )
+        );
+        elements.Add(
+            CreateTextElement(
+                "Liquid subtitle",
+                "Floating subtitle",
+                subtitle,
+                31,
+                30,
+                4,
+                -618 + context.Random.Range(-60, 90),
+                338,
+                palette.Foreground,
+                fullLength
+            )
+        );
+        AddNoiseDots(
+            elements,
+            context,
+            palette,
+            fullLength,
+            zStart: 18,
+            count: Math.Clamp((int)MathF.Round(10 * density), 6, 20)
+        );
 
         return CreateRender(context, elements);
     }
@@ -639,14 +843,11 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Value = new FilterEffectGroup
                         {
-                            Children =
-                            {
-                                CreateHighContrast(8 + (6 * intensity)),
-                                CreateSaturate(122)
-                            }
-                        }
-                    }
-                })
+                            Children = { CreateHighContrast(8 + (6 * intensity)), CreateSaturate(122) },
+                        },
+                    },
+                }
+            ),
         ];
 
         for (int i = 0; i < 7; i++)
@@ -662,17 +863,9 @@ public sealed partial class CompositionTemplateCatalog
                     Width = { Value = 1380 },
                     Height = { Value = 2 },
                     Fill = { Value = new SolidColorBrush(Color.Parse(i % 2 == 0 ? "#33ffffff" : "#2243e7ff")) },
-                    Transform =
-                    {
-                        Value = new TransformGroup
-                        {
-                            Children =
-                            {
-                                new TranslateTransform(120, y)
-                            }
-                        }
-                    }
-                });
+                    Transform = { Value = new TransformGroup { Children = { new TranslateTransform(120, y) } } },
+                }
+            );
             elements.Add(rule);
         }
 
@@ -692,42 +885,100 @@ public sealed partial class CompositionTemplateCatalog
                     Width = { Value = 46 + context.Random.Range(-8, 16) },
                     Height = { Value = 20 },
                     CornerRadius = { Value = new CornerRadius(18) },
-                    Fill = { Value = CreateLinearGradient(i % 3 == 0 ? palette.Accent : palette.SecondaryAccent, i % 3 == 0 ? palette.SecondaryAccent : palette.Accent) },
+                    Fill =
+                    {
+                        Value = CreateLinearGradient(
+                            i % 3 == 0 ? palette.Accent : palette.SecondaryAccent,
+                            i % 3 == 0 ? palette.SecondaryAccent : palette.Accent
+                        ),
+                    },
                     Transform =
                     {
-                        Value = new TransformGroup
-                        {
-                            Children =
-                            {
-                                new TranslateTransform(x, y + (targetHeight / 2))
-                            }
-                        }
+                        Value = new TransformGroup { Children = { new TranslateTransform(x, y + (targetHeight / 2)) } },
                     },
                     FilterEffect =
                     {
                         Value = new FilterEffectGroup
                         {
-                            Children =
-                            {
-                                CreateDropShadow(0, 10, 16 * intensity, "#77000000"),
-                                CreateBrightness(110)
-                            }
-                        }
-                    }
-                });
+                            Children = { CreateDropShadow(0, 10, 16 * intensity, "#77000000"), CreateBrightness(110) },
+                        },
+                    },
+                }
+            );
 
             elements.Add(WithFirstObjectAnimations(bar, barObject =>
-            {
-                AddFloatAnimation(barObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.35 + (i * 0.05), 100, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, 82, typeof(SineEaseInOut)));
-                AddFloatAnimation(barObject, nameof(RectShape.Height), (0, 20, typeof(CubicEaseOut)), (0.65 + (i * 0.04), targetHeight, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, targetHeight + context.Random.Range(-80, 80), typeof(SineEaseInOut)));
-                JsonObject translate = GetTransformChildJson(barObject, typeof(TranslateTransform));
-                AddFloatAnimation(translate, nameof(TranslateTransform.Y), (0, y + (targetHeight / 2), typeof(CubicEaseOut)), (0.65 + (i * 0.04), y, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, y + context.Random.Range(-30, 30), typeof(SineEaseInOut)));
-            }));
+                {
+                    AddFloatAnimation(
+                        barObject,
+                        nameof(Drawable.Opacity),
+                        (0, 0, typeof(CubicEaseOut)),
+                        (0.35 + (i * 0.05), 100, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, 82, typeof(SineEaseInOut))
+                    );
+                    AddFloatAnimation(
+                        barObject,
+                        nameof(RectShape.Height),
+                        (0, 20, typeof(CubicEaseOut)),
+                        (0.65 + (i * 0.04), targetHeight, typeof(CubicEaseOut)),
+                        (
+                            context.Metadata.DurationSeconds,
+                            targetHeight + context.Random.Range(-80, 80),
+                            typeof(SineEaseInOut)
+                        )
+                    );
+                    JsonObject translate = GetTransformChildJson(barObject, typeof(TranslateTransform));
+                    AddFloatAnimation(
+                        translate,
+                        nameof(TranslateTransform.Y),
+                        (0, y + (targetHeight / 2), typeof(CubicEaseOut)),
+                        (0.65 + (i * 0.04), y, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, y + context.Random.Range(-30, 30), typeof(SineEaseInOut))
+                    );
+                }));
         }
 
-        elements.Add(CreateTextElement("Dashboard title", "Metric title", title, 30, 76, 6, -710, -360, palette.Foreground, fullLength));
-        elements.Add(CreateTextElement("Dashboard subtitle", "Metric subtitle", subtitle, 31, 28, 4, -708, -270, palette.Foreground, fullLength));
-        elements.Add(CreateTextElement("Dashboard value label", "Metric value", $"{(int)(StableHash(context.Seed) % 9000) + 1000}", 32, 96, 2, 520, -335, palette.Accent, fullLength));
+        elements.Add(
+            CreateTextElement(
+                "Dashboard title",
+                "Metric title",
+                title,
+                30,
+                76,
+                6,
+                -710,
+                -360,
+                palette.Foreground,
+                fullLength
+            )
+        );
+        elements.Add(
+            CreateTextElement(
+                "Dashboard subtitle",
+                "Metric subtitle",
+                subtitle,
+                31,
+                28,
+                4,
+                -708,
+                -270,
+                palette.Foreground,
+                fullLength
+            )
+        );
+        elements.Add(
+            CreateTextElement(
+                "Dashboard value label",
+                "Metric value",
+                $"{(int)(StableHash(context.Seed) % 9000) + 1000}",
+                32,
+                96,
+                2,
+                520,
+                -335,
+                palette.Accent,
+                fullLength
+            )
+        );
 
         return CreateRender(context, elements);
     }
@@ -757,14 +1008,11 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Value = new FilterEffectGroup
                         {
-                            Children =
-                            {
-                                CreateHighContrast(12),
-                                CreateColorShift((int)(4 * intensity))
-                            }
-                        }
-                    }
-                })
+                            Children = { CreateHighContrast(12), CreateColorShift((int)(4 * intensity)) },
+                        },
+                    },
+                }
+            ),
         ];
 
         int sliceCount = Math.Clamp((int)MathF.Round(8 * density), 6, 14);
@@ -784,7 +1032,13 @@ public sealed partial class CompositionTemplateCatalog
                     Name = { Value = $"Seeded glitch slice {i + 1}" },
                     Width = { Value = width },
                     Height = { Value = height },
-                    Fill = { Value = CreateLinearGradient(i % 2 == 0 ? palette.Accent : "#eeffffff", i % 2 == 0 ? palette.SecondaryAccent : palette.Accent) },
+                    Fill =
+                    {
+                        Value = CreateLinearGradient(
+                            i % 2 == 0 ? palette.Accent : "#eeffffff",
+                            i % 2 == 0 ? palette.SecondaryAccent : palette.Accent
+                        ),
+                    },
                     Transform =
                     {
                         Value = new TransformGroup
@@ -792,9 +1046,9 @@ public sealed partial class CompositionTemplateCatalog
                             Children =
                             {
                                 new TranslateTransform(x, y),
-                                new RotationTransform(context.Random.Range(-7, 7))
-                            }
-                        }
+                                new RotationTransform(context.Random.Range(-7, 7)),
+                            },
+                        },
                     },
                     FilterEffect =
                     {
@@ -804,17 +1058,30 @@ public sealed partial class CompositionTemplateCatalog
                             {
                                 CreateMosaic(5 + (i % 4 * 3)),
                                 CreateColorShift((int)(3 + (i % 5) * intensity)),
-                                CreateDropShadow(16, 16, 8 * intensity, "#88000000")
-                            }
-                        }
-                    }
-                });
+                                CreateDropShadow(16, 16, 8 * intensity, "#88000000"),
+                            },
+                        },
+                    },
+                }
+            );
 
             elements.Add(WithFirstObjectAnimations(slice, sliceObject =>
-            {
-                AddFloatAnimation(sliceObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.2 + (i * 0.06), 88, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, 52 + (i % 4 * 8), typeof(SineEaseInOut)));
-                AddFloatAnimation(GetTransformChildJson(sliceObject, typeof(TranslateTransform)), nameof(TranslateTransform.X), (0, x + context.Random.Range(-420, 420), typeof(CubicEaseOut)), (0.55 + (i * 0.05), x, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, endX, typeof(SineEaseInOut)));
-            }));
+                {
+                    AddFloatAnimation(
+                        sliceObject,
+                        nameof(Drawable.Opacity),
+                        (0, 0, typeof(CubicEaseOut)),
+                        (0.2 + (i * 0.06), 88, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, 52 + (i % 4 * 8), typeof(SineEaseInOut))
+                    );
+                    AddFloatAnimation(
+                        GetTransformChildJson(sliceObject, typeof(TranslateTransform)),
+                        nameof(TranslateTransform.X),
+                        (0, x + context.Random.Range(-420, 420), typeof(CubicEaseOut)),
+                        (0.55 + (i * 0.05), x, typeof(CubicEaseOut)),
+                        (context.Metadata.DurationSeconds, endX, typeof(SineEaseInOut))
+                    );
+                }));
         }
 
         Element titleElement = CreateElement(
@@ -834,9 +1101,12 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            new TranslateTransform(-610 + context.Random.Range(-80, 120), 118 + context.Random.Range(-40, 60))
-                        }
-                    }
+                            new TranslateTransform(
+                                -610 + context.Random.Range(-80, 120),
+                                118 + context.Random.Range(-40, 60)
+                            ),
+                        },
+                    },
                 },
                 FilterEffect =
                 {
@@ -845,17 +1115,44 @@ public sealed partial class CompositionTemplateCatalog
                         Children =
                         {
                             CreateColorShift((int)(8 * intensity)),
-                            CreateDropShadow(12, 18, 10, "#aa000000")
-                        }
-                    }
-                }
-            });
+                            CreateDropShadow(12, 18, 10, "#aa000000"),
+                        },
+                    },
+                },
+            }
+        );
         elements.Add(WithFirstObjectAnimations(titleElement, titleObject =>
-        {
-            AddFloatAnimation(titleObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.45, 100, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds - 0.25, 100, typeof(SineEaseInOut)), (context.Metadata.DurationSeconds, 0, typeof(SineEaseInOut)));
-            AddFloatAnimation(titleObject, nameof(TextBlock.Spacing), (0, 18, typeof(CubicEaseOut)), (0.9, 2, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, 8, typeof(SineEaseInOut)));
-        }));
-        elements.Add(CreateTextElement("Glitch subtitle", "Hard cut subtitle", subtitle, 31, 30, 6, -600, 238, palette.Foreground, fullLength));
+            {
+                AddFloatAnimation(
+                    titleObject,
+                    nameof(Drawable.Opacity),
+                    (0, 0, typeof(CubicEaseOut)),
+                    (0.45, 100, typeof(CubicEaseOut)),
+                    (context.Metadata.DurationSeconds - 0.25, 100, typeof(SineEaseInOut)),
+                    (context.Metadata.DurationSeconds, 0, typeof(SineEaseInOut))
+                );
+                AddFloatAnimation(
+                    titleObject,
+                    nameof(TextBlock.Spacing),
+                    (0, 18, typeof(CubicEaseOut)),
+                    (0.9, 2, typeof(CubicEaseOut)),
+                    (context.Metadata.DurationSeconds, 8, typeof(SineEaseInOut))
+                );
+            }));
+        elements.Add(
+            CreateTextElement(
+                "Glitch subtitle",
+                "Hard cut subtitle",
+                subtitle,
+                31,
+                30,
+                6,
+                -600,
+                238,
+                palette.Foreground,
+                fullLength
+            )
+        );
 
         return CreateRender(context, elements);
     }
@@ -885,8 +1182,9 @@ public sealed partial class CompositionTemplateCatalog
                     Name = { Value = "Launch gradient backdrop" },
                     Width = { Value = context.Metadata.Width },
                     Height = { Value = context.Metadata.Height },
-                    Fill = { Value = CreateLinearGradient(palette.BackgroundA, palette.BackgroundB) }
-                })
+                    Fill = { Value = CreateLinearGradient(palette.BackgroundA, palette.BackgroundB) },
+                }
+            ),
         ];
 
         var scene3D = new Scene3D
@@ -900,8 +1198,8 @@ public sealed partial class CompositionTemplateCatalog
                     Position = { Value = new Vector3(camStartX, camStartY, -980f) },
                     Target = { Value = new Vector3(0, 0, -20f) },
                     Up = { Value = -Vector3.UnitY },
-                    FieldOfView = { Value = 58f }
-                }
+                    FieldOfView = { Value = 58f },
+                },
             },
             FilterEffect =
             {
@@ -913,34 +1211,41 @@ public sealed partial class CompositionTemplateCatalog
                         {
                             Radius = { Value = 14f * intensity },
                             Threshold = { Value = 0.65f },
-                            Intensity = { Value = 0.45f * intensity }
-                        }
-                    }
-                }
-            }
+                            Intensity = { Value = 0.45f * intensity },
+                        },
+                    },
+                },
+            },
         };
         Element stageElement = CreateElement("3D camera stage", 10, fullLength, scene3D);
         ((PortalObject)stageElement.Objects[0]).Count.Value = 5;
         elements.Add(WithObjectAnimations(stageElement, typeof(Scene3D), scene3DJson =>
-        {
-            JsonObject cameraJson = (JsonObject)scene3DJson[nameof(Scene3D.Camera)]!;
-            AddVector3Animation(
-                cameraJson,
-                nameof(Camera3D.Position),
-                (0, new Vector3(camStartX, camStartY, -980f), typeof(CubicEaseOut)),
-                (duration * 0.55, new Vector3(camStartX * 0.15f, (camStartY + camEndY) * 0.5f, -840f), typeof(SineEaseInOut)),
-                (duration, new Vector3(camEndX, camEndY, -740f), typeof(SineEaseInOut)));
-            AddVector3Animation(
-                cameraJson,
-                nameof(Camera3D.Target),
-                (0, new Vector3(0, 10f, -40f), typeof(CubicEaseOut)),
-                (duration, new Vector3(0, -16f, 40f), typeof(SineEaseInOut)));
-            AddFloatAnimation(
-                cameraJson,
-                nameof(PerspectiveCamera.FieldOfView),
-                (0, 58f, typeof(CubicEaseOut)),
-                (duration, 48f, typeof(SineEaseInOut)));
-        }));
+            {
+                JsonObject cameraJson = (JsonObject)scene3DJson[nameof(Scene3D.Camera)]!;
+                AddVector3Animation(
+                    cameraJson,
+                    nameof(Camera3D.Position),
+                    (0, new Vector3(camStartX, camStartY, -980f), typeof(CubicEaseOut)),
+                    (
+                        duration * 0.55,
+                        new Vector3(camStartX * 0.15f, (camStartY + camEndY) * 0.5f, -840f),
+                        typeof(SineEaseInOut)
+                    ),
+                    (duration, new Vector3(camEndX, camEndY, -740f), typeof(SineEaseInOut))
+                );
+                AddVector3Animation(
+                    cameraJson,
+                    nameof(Camera3D.Target),
+                    (0, new Vector3(0, 10f, -40f), typeof(CubicEaseOut)),
+                    (duration, new Vector3(0, -16f, 40f), typeof(SineEaseInOut))
+                );
+                AddFloatAnimation(
+                    cameraJson,
+                    nameof(PerspectiveCamera.FieldOfView),
+                    (0, 58f, typeof(CubicEaseOut)),
+                    (duration, 48f, typeof(SineEaseInOut))
+                );
+            }));
 
         var subjectGroup = new Group3D
         {
@@ -961,9 +1266,9 @@ public sealed partial class CompositionTemplateCatalog
                         {
                             Albedo = { Value = Color.Parse(palette.Accent) },
                             Metallic = { Value = 0.35f },
-                            Roughness = { Value = 0.30f }
-                        }
-                    }
+                            Roughness = { Value = 0.30f },
+                        },
+                    },
                 },
                 new Cube3D
                 {
@@ -979,21 +1284,22 @@ public sealed partial class CompositionTemplateCatalog
                         {
                             Albedo = { Value = Color.Parse(palette.SecondaryAccent) },
                             Metallic = { Value = 0.45f },
-                            Roughness = { Value = 0.25f }
-                        }
-                    }
-                }
-            }
+                            Roughness = { Value = 0.25f },
+                        },
+                    },
+                },
+            },
         };
         Element subjectElement = CreateElement("3D hero subject", 11, fullLength, subjectGroup);
         elements.Add(WithFirstObjectAnimations(subjectElement, groupJson =>
-        {
-            AddVector3Animation(
-                groupJson,
-                nameof(Object3D.Rotation),
-                (0, new Vector3(6f, -18f, 0f), typeof(CubicEaseOut)),
-                (duration, new Vector3(18f, 34f, 4f), typeof(SineEaseInOut)));
-        }));
+            {
+                AddVector3Animation(
+                    groupJson,
+                    nameof(Object3D.Rotation),
+                    (0, new Vector3(6f, -18f, 0f), typeof(CubicEaseOut)),
+                    (duration, new Vector3(18f, 34f, 4f), typeof(SineEaseInOut))
+                );
+            }));
 
         var heroTitle = new TextBlock
         {
@@ -1004,19 +1310,13 @@ public sealed partial class CompositionTemplateCatalog
             Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
             FilterEffect =
             {
-                Value = new FilterEffectGroup
-                {
-                    Children =
-                    {
-                        CreateDropShadow(0, 14, 16, "#aa000000")
-                    }
-                }
-            }
+                Value = new FilterEffectGroup { Children = { CreateDropShadow(0, 14, 16, "#aa000000") } },
+            },
         };
         var heroTitleCard = new DrawableObject3D
         {
             Name = { Value = "Foreground title 3D card" },
-            Position = { Value = new Vector3(0, -210f, -150f) }
+            Position = { Value = new Vector3(0, -210f, -150f) },
         };
         Element titleCardElement = CreateElement("3D title card", 12, fullLength, heroTitle);
         titleCardElement.AddObject(heroTitleCard);
@@ -1024,17 +1324,19 @@ public sealed partial class CompositionTemplateCatalog
         ((PortalObject)titleCardElement.Objects[1]).Clear.Value = false;
         double titleRevealEnd = Math.Min(0.75, duration * 0.25);
         double titleFadeStart = Math.Max(titleRevealEnd + ((duration - titleRevealEnd) * 0.5), duration - 0.5);
-        if (titleFadeStart >= duration) titleFadeStart = duration * 0.80;
+        if (titleFadeStart >= duration)
+            titleFadeStart = duration * 0.80;
         elements.Add(WithFirstObjectAnimations(titleCardElement, titleJson =>
-        {
-            AddFloatAnimation(
-                titleJson,
-                nameof(Drawable.Opacity),
-                (0, 0, typeof(CubicEaseOut)),
-                (titleRevealEnd, 100, typeof(CubicEaseOut)),
-                (titleFadeStart, 100, typeof(SineEaseInOut)),
-                (duration, 0, typeof(CubicEaseIn)));
-        }));
+            {
+                AddFloatAnimation(
+                    titleJson,
+                    nameof(Drawable.Opacity),
+                    (0, 0, typeof(CubicEaseOut)),
+                    (titleRevealEnd, 100, typeof(CubicEaseOut)),
+                    (titleFadeStart, 100, typeof(SineEaseInOut)),
+                    (duration, 0, typeof(CubicEaseIn))
+                );
+            }));
 
         var heroSubtitle = new TextBlock
         {
@@ -1042,12 +1344,12 @@ public sealed partial class CompositionTemplateCatalog
             Text = { Value = subtitle },
             Size = { Value = 36 },
             Spacing = { Value = 4 },
-            Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) }
+            Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
         };
         var subtitleCard = new DrawableObject3D
         {
             Name = { Value = "Midground subtitle 3D card" },
-            Position = { Value = new Vector3(0, 235f, -65f) }
+            Position = { Value = new Vector3(0, 235f, -65f) },
         };
         Element subtitleCardElement = CreateElement("3D subtitle card", 13, fullLength, heroSubtitle);
         subtitleCardElement.AddObject(subtitleCard);
@@ -1056,42 +1358,50 @@ public sealed partial class CompositionTemplateCatalog
         double subHold = Math.Min(0.18, duration * 0.12);
         double subRevealEnd = Math.Min(0.95, Math.Max(subHold + ((duration - subHold) * 0.22), duration * 0.30));
         double subFadeStart = Math.Max(subRevealEnd + ((duration - subRevealEnd) * 0.5), duration - 0.4);
-        if (subFadeStart >= duration) subFadeStart = subRevealEnd + ((duration - subRevealEnd) * 0.65);
+        if (subFadeStart >= duration)
+            subFadeStart = subRevealEnd + ((duration - subRevealEnd) * 0.65);
         elements.Add(WithFirstObjectAnimations(subtitleCardElement, subtitleJson =>
-        {
-            AddFloatAnimation(
-                subtitleJson,
-                nameof(Drawable.Opacity),
-                (0, 0, typeof(CubicEaseOut)),
-                (subHold, 0, typeof(CubicEaseOut)),
-                (subRevealEnd, 92, typeof(CubicEaseOut)),
-                (subFadeStart, 92, typeof(SineEaseInOut)),
-                (duration, 0, typeof(CubicEaseIn)));
-        }));
-
-        elements.Add(CreateElement(
-            "3D key light",
-            14,
-            fullLength,
-            new DirectionalLight3D
             {
-                Name = { Value = "Stage key light" },
-                Direction = { Value = new Vector3(0.45f, 0.9f, 0.85f) },
-                Intensity = { Value = 1.6f * intensity },
-                CastsShadow = { Value = true }
+                AddFloatAnimation(
+                    subtitleJson,
+                    nameof(Drawable.Opacity),
+                    (0, 0, typeof(CubicEaseOut)),
+                    (subHold, 0, typeof(CubicEaseOut)),
+                    (subRevealEnd, 92, typeof(CubicEaseOut)),
+                    (subFadeStart, 92, typeof(SineEaseInOut)),
+                    (duration, 0, typeof(CubicEaseIn))
+                );
             }));
 
-        elements.Add(CreateElement(
-            "3D rim light",
-            15,
-            fullLength,
-            new PointLight3D
-            {
-                Name = { Value = "Stage rim light" },
-                Position = { Value = new Vector3(-260f, -180f, -120f) },
-                Color = { Value = Color.Parse(palette.Accent) },
-                Intensity = { Value = 2.2f * intensity }
-            }));
+        elements.Add(
+            CreateElement(
+                "3D key light",
+                14,
+                fullLength,
+                new DirectionalLight3D
+                {
+                    Name = { Value = "Stage key light" },
+                    Direction = { Value = new Vector3(0.45f, 0.9f, 0.85f) },
+                    Intensity = { Value = 1.6f * intensity },
+                    CastsShadow = { Value = true },
+                }
+            )
+        );
+
+        elements.Add(
+            CreateElement(
+                "3D rim light",
+                15,
+                fullLength,
+                new PointLight3D
+                {
+                    Name = { Value = "Stage rim light" },
+                    Position = { Value = new Vector3(-260f, -180f, -120f) },
+                    Color = { Value = Color.Parse(palette.Accent) },
+                    Intensity = { Value = 2.2f * intensity },
+                }
+            )
+        );
 
         return CreateRender(context, elements, includeDimensions: true);
     }
@@ -1128,12 +1438,13 @@ public sealed partial class CompositionTemplateCatalog
                                 {
                                     Amount = { Value = 14f * intensity },
                                     Size = { Value = 1.4f },
-                                    Softness = { Value = 45f }
-                                }
-                            }
-                        }
-                    }
-                })
+                                    Softness = { Value = 45f },
+                                },
+                            },
+                        },
+                    },
+                }
+            ),
         ];
 
         float sx = context.Metadata.Width / 1920f;
@@ -1144,7 +1455,7 @@ public sealed partial class CompositionTemplateCatalog
             $"M 0 {F(120 * sy)} C {F(280 * sx)} 0, {F(560 * sx)} {F(220 * sy)}, {F(920 * sx)} {F(80 * sy)} S {F(1340 * sx)} {F(10 * sy)}, {F(1560 * sx)} {F(130 * sy)}",
             $"M 0 0 L {F(1600 * sx)} 0 L {F(1600 * sx)} {F(840 * sy)} L 0 {F(840 * sy)} Z",
             $"M 0 {F(80 * sy)} Q {F(340 * sx)} 0, {F(680 * sx)} {F(80 * sy)} T {F(1360 * sx)} {F(80 * sy)}",
-            $"M 0 {F(160 * sy)} C {F(260 * sx)} {F(20 * sy)}, {F(560 * sx)} {F(20 * sy)}, {F(820 * sx)} {F(160 * sy)}"
+            $"M 0 {F(160 * sy)} C {F(260 * sx)} {F(20 * sy)}, {F(560 * sx)} {F(20 * sy)}, {F(820 * sx)} {F(160 * sy)}",
         ];
         float[] strokeOffsetsY = [-310f * sy, 0f, 300f * sy, -240f * sy];
         int strokeCount = Math.Clamp((int)MathF.Round(3 * density), 2, strokePaths.Length);
@@ -1173,31 +1484,35 @@ public sealed partial class CompositionTemplateCatalog
                         {
                             Children =
                             {
-                                new TranslateTransform(i == 1 ? 0f : context.Random.Range(-40, 40) * sx, offsetY)
-                            }
-                        }
-                    }
-                });
+                                new TranslateTransform(i == 1 ? 0f : context.Random.Range(-40, 40) * sx, offsetY),
+                            },
+                        },
+                    },
+                }
+            );
 
             double staggerStep = Math.Min(0.14, (duration * 0.18) / Math.Max(1, strokeCount));
             double drawStart = i * staggerStep;
             double drawEnd = Math.Min(drawStart + 1.35, drawStart + ((duration - drawStart) * 0.55));
             double exitStart = Math.Max(drawEnd + ((duration - drawEnd) * 0.35), duration - 1.1);
-            if (exitStart >= duration) exitStart = drawEnd + ((duration - drawEnd) * 0.5);
+            if (exitStart >= duration)
+                exitStart = drawEnd + ((duration - drawEnd) * 0.5);
             elements.Add(WithFirstObjectAnimations(strokeElement, shapeJson =>
-            {
-                JsonObject penJson = (JsonObject)shapeJson[nameof(Shape.Pen)]!;
-                AddFloatAnimation(
-                    penJson,
-                    nameof(Pen.TrimEnd),
-                    (drawStart, 0f, typeof(CubicEaseOut)),
-                    (drawEnd, 100f, typeof(CubicEaseOut)));
-                AddFloatAnimation(
-                    penJson,
-                    nameof(Pen.TrimStart),
-                    (exitStart, 0f, typeof(CubicEaseIn)),
-                    (duration, 100f, typeof(CubicEaseIn)));
-            }));
+                {
+                    JsonObject penJson = (JsonObject)shapeJson[nameof(Shape.Pen)]!;
+                    AddFloatAnimation(
+                        penJson,
+                        nameof(Pen.TrimEnd),
+                        (drawStart, 0f, typeof(CubicEaseOut)),
+                        (drawEnd, 100f, typeof(CubicEaseOut))
+                    );
+                    AddFloatAnimation(
+                        penJson,
+                        nameof(Pen.TrimStart),
+                        (exitStart, 0f, typeof(CubicEaseIn)),
+                        (duration, 100f, typeof(CubicEaseIn))
+                    );
+                }));
         }
 
         float scale = MathF.Min(sx, sy);
@@ -1213,28 +1528,21 @@ public sealed partial class CompositionTemplateCatalog
                 Data = { Value = PathGeometry.Parse($"M 0 0 L {F(620 * sx)} 0") },
                 Fill = { Value = null },
                 Pen = { Value = underlinePen },
-                Transform =
-                {
-                    Value = new TransformGroup
-                    {
-                        Children =
-                        {
-                            new TranslateTransform(0, 56f * sy)
-                        }
-                    }
-                }
-            });
+                Transform = { Value = new TransformGroup { Children = { new TranslateTransform(0, 56f * sy) } } },
+            }
+        );
         double ruleStart = Math.Min(0.28, duration * 0.14);
         double ruleEnd = Math.Min(1.15, Math.Max(ruleStart + ((duration - ruleStart) * 0.30), duration * 0.40));
         elements.Add(WithFirstObjectAnimations(underlineElement, ruleJson =>
-        {
-            JsonObject penJson = (JsonObject)ruleJson[nameof(Shape.Pen)]!;
-            AddFloatAnimation(
-                penJson,
-                nameof(Pen.TrimEnd),
-                (ruleStart, 0f, typeof(CubicEaseOut)),
-                (ruleEnd, 100f, typeof(ExponentialEaseOut)));
-        }));
+            {
+                JsonObject penJson = (JsonObject)ruleJson[nameof(Shape.Pen)]!;
+                AddFloatAnimation(
+                    penJson,
+                    nameof(Pen.TrimEnd),
+                    (ruleStart, 0f, typeof(CubicEaseOut)),
+                    (ruleEnd, 100f, typeof(ExponentialEaseOut))
+                );
+            }));
 
         Element titleElement = CreateElement(
             "Editorial stroke title",
@@ -1247,52 +1555,45 @@ public sealed partial class CompositionTemplateCatalog
                 Size = { Value = 104f * scale },
                 Spacing = { Value = 6f * scale },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
-                Transform =
-                {
-                    Value = new TransformGroup
-                    {
-                        Children =
-                        {
-                            new TranslateTransform(0, -18f * sy)
-                        }
-                    }
-                },
+                Transform = { Value = new TransformGroup { Children = { new TranslateTransform(0, -18f * sy) } } },
                 FilterEffect =
                 {
                     Value = new FilterEffectGroup
                     {
-                        Children =
-                        {
-                            CreateDropShadow(0, 10f * scale, 12f * scale, "#88000000")
-                        }
-                    }
-                }
-            });
+                        Children = { CreateDropShadow(0, 10f * scale, 12f * scale, "#88000000") },
+                    },
+                },
+            }
+        );
         double edTitleReveal = Math.Min(0.55, duration * 0.25);
         double edTitleFadeStart = Math.Max(edTitleReveal + ((duration - edTitleReveal) * 0.5), duration - 0.5);
-        if (edTitleFadeStart >= duration) edTitleFadeStart = duration * 0.80;
+        if (edTitleFadeStart >= duration)
+            edTitleFadeStart = duration * 0.80;
         double edTitleSpacingEnd = Math.Min(0.95, duration * 0.45);
         double edTitleMoveEnd = Math.Min(0.70, duration * 0.35);
         elements.Add(WithFirstObjectAnimations(titleElement, titleJson =>
-        {
-            AddFloatAnimation(
-                titleJson,
-                nameof(Drawable.Opacity),
-                (0, 0, typeof(CubicEaseOut)),
-                (edTitleReveal, 100, typeof(CubicEaseOut)),
-                (edTitleFadeStart, 100, typeof(SineEaseInOut)),
-                (duration, 0, typeof(CubicEaseIn)));
-            AddFloatAnimation(
-                titleJson,
-                nameof(TextBlock.Spacing),
-                (0, 18f * scale, typeof(CubicEaseOut)),
-                (edTitleSpacingEnd, 6f * scale, typeof(CubicEaseOut)));
-            AddFloatAnimation(
-                GetTransformChildJson(titleJson, typeof(TranslateTransform)),
-                nameof(TranslateTransform.Y),
-                (0, 26f * sy, typeof(CubicEaseOut)),
-                (edTitleMoveEnd, -18f * sy, typeof(ExponentialEaseOut)));
-        }));
+            {
+                AddFloatAnimation(
+                    titleJson,
+                    nameof(Drawable.Opacity),
+                    (0, 0, typeof(CubicEaseOut)),
+                    (edTitleReveal, 100, typeof(CubicEaseOut)),
+                    (edTitleFadeStart, 100, typeof(SineEaseInOut)),
+                    (duration, 0, typeof(CubicEaseIn))
+                );
+                AddFloatAnimation(
+                    titleJson,
+                    nameof(TextBlock.Spacing),
+                    (0, 18f * scale, typeof(CubicEaseOut)),
+                    (edTitleSpacingEnd, 6f * scale, typeof(CubicEaseOut))
+                );
+                AddFloatAnimation(
+                    GetTransformChildJson(titleJson, typeof(TranslateTransform)),
+                    nameof(TranslateTransform.Y),
+                    (0, 26f * sy, typeof(CubicEaseOut)),
+                    (edTitleMoveEnd, -18f * sy, typeof(ExponentialEaseOut))
+                );
+            }));
 
         Element subtitleElement = CreateElement(
             "Editorial stroke subtitle",
@@ -1305,38 +1606,33 @@ public sealed partial class CompositionTemplateCatalog
                 Size = { Value = 34f * scale },
                 Spacing = { Value = 4f * scale },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
-                Transform =
-                {
-                    Value = new TransformGroup
-                    {
-                        Children =
-                        {
-                            new TranslateTransform(0, 106f * sy)
-                        }
-                    }
-                }
-            });
+                Transform = { Value = new TransformGroup { Children = { new TranslateTransform(0, 106f * sy) } } },
+            }
+        );
         double edSubHold = Math.Min(0.12, duration * 0.10);
         double edSubReveal = Math.Min(0.72, Math.Max(edSubHold + ((duration - edSubHold) * 0.25), duration * 0.32));
         double edSubFadeStart = Math.Max(edSubReveal + ((duration - edSubReveal) * 0.5), duration - 0.4);
-        if (edSubFadeStart >= duration) edSubFadeStart = edSubReveal + ((duration - edSubReveal) * 0.65);
+        if (edSubFadeStart >= duration)
+            edSubFadeStart = edSubReveal + ((duration - edSubReveal) * 0.65);
         double edSubMoveEnd = Math.Min(0.75, Math.Max(edSubHold + ((duration - edSubHold) * 0.30), duration * 0.36));
         elements.Add(WithFirstObjectAnimations(subtitleElement, subtitleJson =>
-        {
-            AddFloatAnimation(
-                subtitleJson,
-                nameof(Drawable.Opacity),
-                (0, 0, typeof(CubicEaseOut)),
-                (edSubHold, 0, typeof(CubicEaseOut)),
-                (edSubReveal, 92, typeof(CubicEaseOut)),
-                (edSubFadeStart, 92, typeof(SineEaseInOut)),
-                (duration, 0, typeof(CubicEaseIn)));
-            AddFloatAnimation(
-                GetTransformChildJson(subtitleJson, typeof(TranslateTransform)),
-                nameof(TranslateTransform.Y),
-                (edSubHold, 134f * sy, typeof(CubicEaseOut)),
-                (edSubMoveEnd, 106f * sy, typeof(CubicEaseOut)));
-        }));
+            {
+                AddFloatAnimation(
+                    subtitleJson,
+                    nameof(Drawable.Opacity),
+                    (0, 0, typeof(CubicEaseOut)),
+                    (edSubHold, 0, typeof(CubicEaseOut)),
+                    (edSubReveal, 92, typeof(CubicEaseOut)),
+                    (edSubFadeStart, 92, typeof(SineEaseInOut)),
+                    (duration, 0, typeof(CubicEaseIn))
+                );
+                AddFloatAnimation(
+                    GetTransformChildJson(subtitleJson, typeof(TranslateTransform)),
+                    nameof(TranslateTransform.Y),
+                    (edSubHold, 134f * sy, typeof(CubicEaseOut)),
+                    (edSubMoveEnd, 106f * sy, typeof(CubicEaseOut))
+                );
+            }));
 
         return CreateRender(context, elements, includeDimensions: true);
     }
@@ -1369,8 +1665,9 @@ public sealed partial class CompositionTemplateCatalog
                     Name = { Value = "Vertical gradient backdrop" },
                     Width = { Value = context.Metadata.Width },
                     Height = { Value = context.Metadata.Height },
-                    Fill = { Value = CreateLinearGradient(palette.BackgroundA, palette.BackgroundB) }
-                })
+                    Fill = { Value = CreateLinearGradient(palette.BackgroundA, palette.BackgroundB) },
+                }
+            ),
         ];
 
         Element hookBand = CreateTimedElement(
@@ -1391,29 +1688,28 @@ public sealed partial class CompositionTemplateCatalog
                         Children =
                         {
                             new TranslateTransform(0, -180f * sy),
-                            new ScaleTransform { Scale = { Value = 100f } }
-                        }
-                    }
+                            new ScaleTransform { Scale = { Value = 100f } },
+                        },
+                    },
                 },
                 FilterEffect =
                 {
                     Value = new FilterEffectGroup
                     {
-                        Children =
-                        {
-                            CreateDropShadow(0, 18f * scale, 22f * scale, "#aa000000")
-                        }
-                    }
-                }
-            });
+                        Children = { CreateDropShadow(0, 18f * scale, 22f * scale, "#aa000000") },
+                    },
+                },
+            }
+        );
         elements.Add(WithFirstObjectAnimations(hookBand, bandJson =>
-        {
-            AddFloatAnimation(
-                GetTransformChildJson(bandJson, typeof(ScaleTransform)),
-                nameof(ScaleTransform.Scale),
-                (0, 108f, typeof(CubicEaseOut)),
-                (Math.Min(0.32, hookEnd * 0.5), 100f, typeof(BackEaseOut)));
-        }));
+            {
+                AddFloatAnimation(
+                    GetTransformChildJson(bandJson, typeof(ScaleTransform)),
+                    nameof(ScaleTransform.Scale),
+                    (0, 108f, typeof(CubicEaseOut)),
+                    (Math.Min(0.32, hookEnd * 0.5), 100f, typeof(BackEaseOut))
+                );
+            }));
 
         Element hookTitle = CreateTimedElement(
             "Opening hook headline",
@@ -1434,29 +1730,28 @@ public sealed partial class CompositionTemplateCatalog
                         Children =
                         {
                             new TranslateTransform(0, -180f * sy),
-                            new ScaleTransform { Scale = { Value = 100f } }
-                        }
-                    }
+                            new ScaleTransform { Scale = { Value = 100f } },
+                        },
+                    },
                 },
                 FilterEffect =
                 {
                     Value = new FilterEffectGroup
                     {
-                        Children =
-                        {
-                            CreateDropShadow(0, 10f * scale, 14f * scale, "#cc000000")
-                        }
-                    }
-                }
-            });
+                        Children = { CreateDropShadow(0, 10f * scale, 14f * scale, "#cc000000") },
+                    },
+                },
+            }
+        );
         elements.Add(WithFirstObjectAnimations(hookTitle, hookJson =>
-        {
-            AddFloatAnimation(
-                GetTransformChildJson(hookJson, typeof(ScaleTransform)),
-                nameof(ScaleTransform.Scale),
-                (0, 112f, typeof(CubicEaseOut)),
-                (Math.Min(0.28, hookEnd * 0.45), 100f, typeof(CubicEaseOut)));
-        }));
+            {
+                AddFloatAnimation(
+                    GetTransformChildJson(hookJson, typeof(ScaleTransform)),
+                    nameof(ScaleTransform.Scale),
+                    (0, 112f, typeof(CubicEaseOut)),
+                    (Math.Min(0.28, hookEnd * 0.45), 100f, typeof(CubicEaseOut))
+                );
+            }));
 
         Element beat1Text = CreateTimedElement(
             "Beat 1 tension turn",
@@ -1470,40 +1765,31 @@ public sealed partial class CompositionTemplateCatalog
                 Size = { Value = 64f * scale },
                 Spacing = { Value = 2f * scale },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
-                Transform =
-                {
-                    Value = new TransformGroup
-                    {
-                        Children =
-                        {
-                            new TranslateTransform(0, -120f * sy)
-                        }
-                    }
-                },
+                Transform = { Value = new TransformGroup { Children = { new TranslateTransform(0, -120f * sy) } } },
                 FilterEffect =
                 {
                     Value = new FilterEffectGroup
                     {
-                        Children =
-                        {
-                            CreateDropShadow(0, 8f * scale, 12f * scale, "#bb000000")
-                        }
-                    }
-                }
-            });
+                        Children = { CreateDropShadow(0, 8f * scale, 12f * scale, "#bb000000") },
+                    },
+                },
+            }
+        );
         elements.Add(WithFirstObjectAnimations(beat1Text, beatJson =>
-        {
-            AddFloatAnimation(
-                GetTransformChildJson(beatJson, typeof(TranslateTransform)),
-                nameof(TranslateTransform.Y),
-                (0, -84f * sy, typeof(CubicEaseOut)),
-                (Math.Min(0.32, beat1Length * 0.5), -120f * sy, typeof(CubicEaseOut)));
-            AddFloatAnimation(
-                beatJson,
-                nameof(Drawable.Opacity),
-                (0, 0f, typeof(CubicEaseOut)),
-                (Math.Min(0.22, beat1Length * 0.35), 100f, typeof(CubicEaseOut)));
-        }));
+            {
+                AddFloatAnimation(
+                    GetTransformChildJson(beatJson, typeof(TranslateTransform)),
+                    nameof(TranslateTransform.Y),
+                    (0, -84f * sy, typeof(CubicEaseOut)),
+                    (Math.Min(0.32, beat1Length * 0.5), -120f * sy, typeof(CubicEaseOut))
+                );
+                AddFloatAnimation(
+                    beatJson,
+                    nameof(Drawable.Opacity),
+                    (0, 0f, typeof(CubicEaseOut)),
+                    (Math.Min(0.22, beat1Length * 0.35), 100f, typeof(CubicEaseOut))
+                );
+            }));
 
         Element beat2Text = CreateTimedElement(
             "Beat 2 payoff",
@@ -1517,40 +1803,31 @@ public sealed partial class CompositionTemplateCatalog
                 Size = { Value = 64f * scale },
                 Spacing = { Value = 2f * scale },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
-                Transform =
-                {
-                    Value = new TransformGroup
-                    {
-                        Children =
-                        {
-                            new TranslateTransform(0, -120f * sy)
-                        }
-                    }
-                },
+                Transform = { Value = new TransformGroup { Children = { new TranslateTransform(0, -120f * sy) } } },
                 FilterEffect =
                 {
                     Value = new FilterEffectGroup
                     {
-                        Children =
-                        {
-                            CreateDropShadow(0, 8f * scale, 12f * scale, "#bb000000")
-                        }
-                    }
-                }
-            });
+                        Children = { CreateDropShadow(0, 8f * scale, 12f * scale, "#bb000000") },
+                    },
+                },
+            }
+        );
         elements.Add(WithFirstObjectAnimations(beat2Text, beatJson =>
-        {
-            AddFloatAnimation(
-                GetTransformChildJson(beatJson, typeof(TranslateTransform)),
-                nameof(TranslateTransform.Y),
-                (0, -84f * sy, typeof(CubicEaseOut)),
-                (Math.Min(0.32, beat2Length * 0.5), -120f * sy, typeof(CubicEaseOut)));
-            AddFloatAnimation(
-                beatJson,
-                nameof(Drawable.Opacity),
-                (0, 0f, typeof(CubicEaseOut)),
-                (Math.Min(0.22, beat2Length * 0.35), 100f, typeof(CubicEaseOut)));
-        }));
+            {
+                AddFloatAnimation(
+                    GetTransformChildJson(beatJson, typeof(TranslateTransform)),
+                    nameof(TranslateTransform.Y),
+                    (0, -84f * sy, typeof(CubicEaseOut)),
+                    (Math.Min(0.32, beat2Length * 0.5), -120f * sy, typeof(CubicEaseOut))
+                );
+                AddFloatAnimation(
+                    beatJson,
+                    nameof(Drawable.Opacity),
+                    (0, 0f, typeof(CubicEaseOut)),
+                    (Math.Min(0.22, beat2Length * 0.35), 100f, typeof(CubicEaseOut))
+                );
+            }));
 
         string hookEndLabel = hookEnd.ToString("0.#", CultureInfo.InvariantCulture);
         float captionY = MathF.Round(context.Metadata.Height * 0.23f);
@@ -1558,58 +1835,79 @@ public sealed partial class CompositionTemplateCatalog
         [
             ("Caption cue 1", $"Watch the opening {hookEndLabel}s", 0.0, hookEnd),
             ("Caption cue 2", subtitle, hookEnd, beat1End),
-            ("Caption cue 3", "Every beat earns the next", beat1End, duration)
+            ("Caption cue 3", "Every beat earns the next", beat1End, duration),
         ];
         for (int i = 0; i < captionCues.Length; i++)
         {
             var cue = captionCues[i];
-            elements.Add(CreateTimedElement(
-                cue.Name,
-                30 + i,
-                TimeSpan.FromSeconds(cue.Start),
-                TimeSpan.FromSeconds(cue.End - cue.Start),
-                new TextBlock
-                {
-                    Name = { Value = $"Mobile safe caption {i + 1}" },
-                    Text = { Value = cue.Caption },
-                    Size = { Value = 52f * scale },
-                    Spacing = { Value = 1f * scale },
-                    Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
-                    Transform =
+            elements.Add(
+                CreateTimedElement(
+                    cue.Name,
+                    30 + i,
+                    TimeSpan.FromSeconds(cue.Start),
+                    TimeSpan.FromSeconds(cue.End - cue.Start),
+                    new TextBlock
                     {
-                        Value = new TransformGroup
+                        Name = { Value = $"Mobile safe caption {i + 1}" },
+                        Text = { Value = cue.Caption },
+                        Size = { Value = 52f * scale },
+                        Spacing = { Value = 1f * scale },
+                        Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
+                        Transform =
                         {
-                            Children =
-                            {
-                                new TranslateTransform(0, captionY)
-                            }
-                        }
-                    },
-                    FilterEffect =
-                    {
-                        Value = new FilterEffectGroup
+                            Value = new TransformGroup { Children = { new TranslateTransform(0, captionY) } },
+                        },
+                        FilterEffect =
                         {
-                            Children =
+                            Value = new FilterEffectGroup
                             {
-                                CreateDropShadow(0, 6f * scale, 10f * scale, "#dd000000")
-                            }
-                        }
+                                Children = { CreateDropShadow(0, 6f * scale, 10f * scale, "#dd000000") },
+                            },
+                        },
                     }
-                }));
+                )
+            );
         }
 
         SceneMarker[] markers =
         [
-            new(MediaTime.Zero, $"Hook (0-{hookEndLabel}s)", Color.Parse(palette.Accent), "Open mid-action with an immediate visual question."),
-            new(MediaTime.FromSeconds(hookEnd), "But — complication", Color.Parse(palette.SecondaryAccent), "Shift tension or introduce the twist."),
-            new(MediaTime.FromSeconds(beat1End), "Therefore — resolution", Color.Parse(palette.Accent), "Deliver the concrete insight or visual payoff."),
-            new(MediaTime.FromSeconds(payoffStart), "Payoff / loop", Color.Parse(palette.SecondaryAccent), "Land cleanly or loop back into the opening frame.")
+            new(
+                MediaTime.Zero,
+                $"Hook (0-{hookEndLabel}s)",
+                Color.Parse(palette.Accent),
+                "Open mid-action with an immediate visual question."
+            ),
+            new(
+                MediaTime.FromSeconds(hookEnd),
+                "But — complication",
+                Color.Parse(palette.SecondaryAccent),
+                "Shift tension or introduce the twist."
+            ),
+            new(
+                MediaTime.FromSeconds(beat1End),
+                "Therefore — resolution",
+                Color.Parse(palette.Accent),
+                "Deliver the concrete insight or visual payoff."
+            ),
+            new(
+                MediaTime.FromSeconds(payoffStart),
+                "Payoff / loop",
+                Color.Parse(palette.SecondaryAccent),
+                "Land cleanly or loop back into the opening frame."
+            ),
         ];
 
         return CreateRender(context, elements, markers: markers, includeDimensions: true);
     }
 
-    private static void AddNoiseDots(List<Element> elements, CompositionContext context, Palette palette, TimeSpan length, int zStart, int count)
+    private static void AddNoiseDots(
+        List<Element> elements,
+        CompositionContext context,
+        Palette palette,
+        TimeSpan length,
+        int zStart,
+        int count
+    )
     {
         for (int i = 0; i < count; i++)
         {
@@ -1625,34 +1923,31 @@ public sealed partial class CompositionTemplateCatalog
                     Name = { Value = $"Deterministic noise dot {i + 1}" },
                     Width = { Value = size },
                     Height = { Value = size },
-                    Fill = { Value = new SolidColorBrush(Color.Parse(i % 2 == 0 ? palette.Accent : palette.SecondaryAccent)) },
-                    Transform =
+                    Fill =
                     {
-                        Value = new TransformGroup
-                        {
-                            Children =
-                            {
-                                new TranslateTransform(x, y)
-                            }
-                        }
+                        Value = new SolidColorBrush(Color.Parse(i % 2 == 0 ? palette.Accent : palette.SecondaryAccent)),
                     },
+                    Transform = { Value = new TransformGroup { Children = { new TranslateTransform(x, y) } } },
                     FilterEffect =
                     {
                         Value = new FilterEffectGroup
                         {
-                            Children =
-                            {
-                                CreateBlur(1.4f),
-                                CreateDropShadow(0, 0, 10, "#8836f0ff")
-                            }
-                        }
-                    }
-                });
+                            Children = { CreateBlur(1.4f), CreateDropShadow(0, 0, 10, "#8836f0ff") },
+                        },
+                    },
+                }
+            );
 
             elements.Add(WithFirstObjectAnimations(dot, dotObject =>
-            {
-                AddFloatAnimation(dotObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.8 + (i * 0.05), 78, typeof(CubicEaseOut)), (length.TotalSeconds, 0, typeof(SineEaseInOut)));
-            }));
+                {
+                    AddFloatAnimation(
+                        dotObject,
+                        nameof(Drawable.Opacity),
+                        (0, 0, typeof(CubicEaseOut)),
+                        (0.8 + (i * 0.05), 78, typeof(CubicEaseOut)),
+                        (length.TotalSeconds, 0, typeof(SineEaseInOut))
+                    );
+                }));
         }
     }
 
@@ -1660,14 +1955,13 @@ public sealed partial class CompositionTemplateCatalog
         CompositionContext context,
         IReadOnlyList<Element> elements,
         IReadOnlyList<SceneMarker>? markers = null,
-        bool includeDimensions = false)
+        bool includeDimensions = false
+    )
     {
         var patch = new JsonObject
         {
             ["Duration"] = context.Metadata.Duration,
-            ["Elements"] = new JsonArray(elements
-                .Select(SerializeWithoutIds)
-                .ToArray<JsonNode?>())
+            ["Elements"] = new JsonArray(elements.Select(SerializeWithoutIds).ToArray<JsonNode?>()),
         };
         if (includeDimensions || context.InputProps.ContainsKey("width") || context.InputProps.ContainsKey("height"))
         {
@@ -1676,9 +1970,7 @@ public sealed partial class CompositionTemplateCatalog
         }
         if (markers is { Count: > 0 })
         {
-            patch["Markers"] = new JsonArray(markers
-                .Select(SerializeWithoutIds)
-                .ToArray<JsonNode?>());
+            patch["Markers"] = new JsonArray(markers.Select(SerializeWithoutIds).ToArray<JsonNode?>());
         }
 
         return new CompositionRender(
@@ -1689,17 +1981,24 @@ public sealed partial class CompositionTemplateCatalog
             context.Metadata,
             context.Sequences.ToArray(),
             context.Transitions.ToArray(),
-            patch);
+            patch
+        );
     }
 
-    private static Element CreateTimedElement(string name, int zIndex, TimeSpan start, TimeSpan length, EngineObject obj)
+    private static Element CreateTimedElement(
+        string name,
+        int zIndex,
+        TimeSpan start,
+        TimeSpan length,
+        EngineObject obj
+    )
     {
         var element = new Element
         {
             Name = { Value = name },
             Start = { Value = MediaTime.FromTimeSpan(start) },
             Length = { Value = MediaTime.FromTimeSpan(length) },
-            ZIndex = { Value = zIndex }
+            ZIndex = { Value = zIndex },
         };
         element.AddObject(obj);
         return element;
@@ -1715,7 +2014,8 @@ public sealed partial class CompositionTemplateCatalog
         float x,
         float y,
         string color,
-        TimeSpan length)
+        TimeSpan length
+    )
     {
         Element element = CreateElement(
             elementName,
@@ -1728,31 +2028,24 @@ public sealed partial class CompositionTemplateCatalog
                 Size = { Value = size },
                 Spacing = { Value = spacing },
                 Fill = { Value = new SolidColorBrush(Color.Parse(color)) },
-                Transform =
-                {
-                    Value = new TransformGroup
-                    {
-                        Children =
-                        {
-                            new TranslateTransform(x, y)
-                        }
-                    }
-                },
+                Transform = { Value = new TransformGroup { Children = { new TranslateTransform(x, y) } } },
                 FilterEffect =
                 {
-                    Value = new FilterEffectGroup
-                    {
-                        Children =
-                        {
-                            CreateDropShadow(8, 10, 10, "#88000000")
-                        }
-                    }
-                }
-            });
+                    Value = new FilterEffectGroup { Children = { CreateDropShadow(8, 10, 10, "#88000000") } },
+                },
+            }
+        );
 
         return WithFirstObjectAnimations(element, textObject =>
         {
-            AddFloatAnimation(textObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.9, 100, typeof(CubicEaseOut)), (length.TotalSeconds - 0.3, 100, typeof(SineEaseInOut)), (length.TotalSeconds, 0, typeof(SineEaseInOut)));
+            AddFloatAnimation(
+                textObject,
+                nameof(Drawable.Opacity),
+                (0, 0, typeof(CubicEaseOut)),
+                (0.9, 100, typeof(CubicEaseOut)),
+                (length.TotalSeconds - 0.3, 100, typeof(SineEaseInOut)),
+                (length.TotalSeconds, 0, typeof(SineEaseInOut))
+            );
         });
     }
 
@@ -1766,8 +2059,8 @@ public sealed partial class CompositionTemplateCatalog
             GradientStops =
             {
                 new GradientStop(Color.Parse(innerColor), 0),
-                new GradientStop(Color.Parse(outerColor), 1)
-            }
+                new GradientStop(Color.Parse(outerColor), 1),
+            },
         };
     }
 
@@ -1809,5 +2102,6 @@ public sealed partial class CompositionTemplateCatalog
         float SweepEndRotation,
         int NodeBaseCount,
         float NodeSpreadX,
-        float NodeSpreadY);
+        float NodeSpreadY
+    );
 }

@@ -5,12 +5,15 @@ public class ExpressionContext : EvaluationContext
     private readonly HashSet<IProperty> _evaluationStack;
 
     public ExpressionContext(MediaTime time, IProperty currentProperty, PropertyLookup propertyLookup)
-        : this(time, currentProperty, propertyLookup, [])
-    {
-    }
+        : this(time, currentProperty, propertyLookup, []) { }
 
-    private ExpressionContext(MediaTime time, IProperty currentProperty, PropertyLookup propertyLookup,
-        HashSet<IProperty> evaluationStack) : base(time)
+    private ExpressionContext(
+        MediaTime time,
+        IProperty currentProperty,
+        PropertyLookup propertyLookup,
+        HashSet<IProperty> evaluationStack
+    )
+        : base(time)
     {
         CurrentProperty = currentProperty;
         PropertyLookup = propertyLookup;
@@ -25,7 +28,7 @@ public class ExpressionContext : EvaluationContext
     {
         return new ExpressionContext(time, CurrentProperty, PropertyLookup, _evaluationStack)
         {
-            PreviewTimeRange = PreviewTimeRange
+            PreviewTimeRange = PreviewTimeRange,
         };
     }
 

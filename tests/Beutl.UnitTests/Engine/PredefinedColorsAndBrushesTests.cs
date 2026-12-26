@@ -35,6 +35,9 @@ public class PredefinedColorsAndBrushesTests
         Assert.That(Brushes.Black.Color.Evaluate(Composition.CompositionContext.Default), Is.EqualTo(Colors.Black));
         Assert.That(Brushes.White.Color.Evaluate(Composition.CompositionContext.Default), Is.EqualTo(Colors.White));
         Assert.That(Brushes.Red.Color.Evaluate(Composition.CompositionContext.Default), Is.EqualTo(Colors.Red));
-        Assert.That(Brushes.Transparent.Color.Evaluate(Composition.CompositionContext.Default), Is.EqualTo(Colors.Transparent));
+        Assert.That(
+            Brushes.Transparent.Color.Evaluate(Composition.CompositionContext.Default),
+            Is.EqualTo(Colors.Transparent)
+        );
     }
 }

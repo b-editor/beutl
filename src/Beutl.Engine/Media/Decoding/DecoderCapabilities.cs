@@ -16,14 +16,17 @@ public static class DecoderCapabilitiesExtensions
 {
     public static bool Supports(this DecoderCapabilities capabilities, VideoDeinterlaceOptions options)
     {
-        if (options.Mode == DeinterlaceMode.Off) return true;
+        if (options.Mode == DeinterlaceMode.Off)
+            return true;
 
-        var required = options.Mode == DeinterlaceMode.Auto
-            ? DecoderCapabilities.DeinterlaceAuto
-            : DecoderCapabilities.DeinterlaceExplicit;
-        required |= options.Method == DeinterlaceMethod.Yadif
-            ? DecoderCapabilities.DeinterlaceYadif
-            : DecoderCapabilities.DeinterlaceBwdif;
+        var required =
+            options.Mode == DeinterlaceMode.Auto
+                ? DecoderCapabilities.DeinterlaceAuto
+                : DecoderCapabilities.DeinterlaceExplicit;
+        required |=
+            options.Method == DeinterlaceMethod.Yadif
+                ? DecoderCapabilities.DeinterlaceYadif
+                : DecoderCapabilities.DeinterlaceBwdif;
         if (options.FieldOrder != DeinterlaceFieldOrder.Auto)
             required |= DecoderCapabilities.DeinterlaceFieldOrderOverride;
         if (options.FrameRateMode == DeinterlaceFrameRateMode.Field)

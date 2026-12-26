@@ -5,4 +5,5 @@ namespace Beutl.Graphics.Effects;
 
 internal delegate ProgramCacheLease<CachedSkRuntimeEffect> SkRuntimeEffectProgramAcquirer(
     EffectTarget target,
-    string source);
+    string source
+);

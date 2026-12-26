@@ -8,7 +8,9 @@ namespace Beutl.UnitTests.Api;
 [TestFixture]
 public sealed class PackageApiCheckCacheTests
 {
-    private static readonly MetadataReference s_coreLibrary = MetadataReference.CreateFromFile(typeof(object).Assembly.Location);
+    private static readonly MetadataReference s_coreLibrary = MetadataReference.CreateFromFile(
+        typeof(object).Assembly.Location
+    );
 
     private string _root = null!;
     private string _store = null!;
@@ -42,7 +44,11 @@ public sealed class PackageApiCheckCacheTests
     {
         const string Source = "public class Uses { public HostLib.Widget? Widget; }";
         string host = Compile("host", "HostLib", "namespace HostLib; public class Widget { }");
-        string rebuiltHost = Compile("rebuilt-host", "HostLib", "namespace HostLib; public class Widget { public int Size; }");
+        string rebuiltHost = Compile(
+            "rebuilt-host",
+            "HostLib",
+            "namespace HostLib; public class Widget { public int Size; }"
+        );
         string unreferenced = Compile("other", "OtherLib", "namespace OtherLib; public class Thing { }");
         string plugin = Compile("plugin", "Plugin", Source, host);
         string rebuiltPlugin = Compile("rebuilt-plugin", "Plugin", Source + " public class Added { }", host);
@@ -50,11 +56,20 @@ public sealed class PackageApiCheckCacheTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(PackageApiCheckCache.CreateKey("1.0.0", [plugin], Host(host, unreferenced), "2.0.0"), Is.EqualTo(key));
+            Assert.That(
+                PackageApiCheckCache.CreateKey("1.0.0", [plugin], Host(host, unreferenced), "2.0.0"),
+                Is.EqualTo(key)
+            );
             Assert.That(PackageApiCheckCache.CreateKey("1.0.1", [plugin], Host(host), "2.0.0"), Is.Not.EqualTo(key));
             Assert.That(PackageApiCheckCache.CreateKey("1.0.0", [plugin], Host(host), "2.0.1"), Is.Not.EqualTo(key));
-            Assert.That(PackageApiCheckCache.CreateKey("1.0.0", [rebuiltPlugin], Host(host), "2.0.0"), Is.Not.EqualTo(key));
-            Assert.That(PackageApiCheckCache.CreateKey("1.0.0", [plugin], Host(rebuiltHost), "2.0.0"), Is.Not.EqualTo(key));
+            Assert.That(
+                PackageApiCheckCache.CreateKey("1.0.0", [rebuiltPlugin], Host(host), "2.0.0"),
+                Is.Not.EqualTo(key)
+            );
+            Assert.That(
+                PackageApiCheckCache.CreateKey("1.0.0", [plugin], Host(rebuiltHost), "2.0.0"),
+                Is.Not.EqualTo(key)
+            );
         }
     }
 
@@ -102,11 +117,16 @@ public sealed class PackageApiCheckCacheTests
     private string Compile(string directory, string name, string source, params string[] references)
     {
         string path = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, directory)).FullName, $"{name}.dll");
-        EmitResult result = CSharpCompilation.Create(
+        EmitResult result = CSharpCompilation
+            .Create(
                 name,
                 [CSharpSyntaxTree.ParseText(source)],
                 [s_coreLibrary, .. references.Select(reference => MetadataReference.CreateFromFile(reference))],
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable))
+                new CSharpCompilationOptions(
+                    OutputKind.DynamicallyLinkedLibrary,
+                    nullableContextOptions: NullableContextOptions.Enable
+                )
+            )
             .Emit(path);
         Assert.That(result.Success, Is.True, () => string.Join(Environment.NewLine, result.Diagnostics));
         return path;

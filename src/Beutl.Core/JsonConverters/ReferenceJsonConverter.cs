@@ -7,8 +7,7 @@ public class ReferenceJsonConverter : JsonConverter<IReference>
 {
     public override bool CanConvert(Type typeToConvert)
     {
-        if (typeToConvert.IsGenericType
-            && typeToConvert.GetGenericTypeDefinition() == typeof(Reference<>))
+        if (typeToConvert.IsGenericType && typeToConvert.GetGenericTypeDefinition() == typeof(Reference<>))
         {
             Type objectType = typeToConvert.GetGenericArguments()[0];
             return typeof(CoreObject).IsAssignableFrom(objectType);

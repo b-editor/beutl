@@ -40,9 +40,7 @@ public sealed class AgentHostExtensionPublishTests
         {
             Directory.Delete(_directory, recursive: true);
         }
-        catch (IOException)
-        {
-        }
+        catch (IOException) { }
     }
 
     [AvaloniaTest]
@@ -66,20 +64,29 @@ public sealed class AgentHostExtensionPublishTests
         try
         {
             // Nothing in the window is answered: the call finishes on its own.
-            CallToolResult result = await client.CallToolAsync("publish_extension",
-                new Dictionary<string, object?> { ["path"] = path }).AsTask().WaitAsync(s_timeout);
+            CallToolResult result = await client
+                .CallToolAsync("publish_extension", new Dictionary<string, object?> { ["path"] = path })
+                .AsTask()
+                .WaitAsync(s_timeout);
 
             JsonObject published = Success(result);
             Assert.Multiple(() =>
             {
                 Assert.That(published["status"]!.GetValue<string>(), Is.EqualTo("published"));
                 Assert.That(published["version"]!.GetValue<string>(), Is.EqualTo("1.2.0"));
-                Assert.That(published["dashboardUrl"]!.GetValue<string>(), Does.EndWith($"/dashboard/developer/projects/{PackageId}"));
+                Assert.That(
+                    published["dashboardUrl"]!.GetValue<string>(),
+                    Does.EndWith($"/dashboard/developer/projects/{PackageId}")
+                );
                 // The user's own project gets the release and nothing else.
                 Assert.That(published["projectCreated"]!.GetValue<bool>(), Is.False);
                 Assert.That(published["listed"]!.GetValue<bool>(), Is.True);
-                Assert.That(published["project"]!["releases"]!.AsArray().Select(release => release!["version"]!.GetValue<string>()),
-                    Is.EqualTo(new[] { "1.2.0" }));
+                Assert.That(
+                    published["project"]!["releases"]!
+                        .AsArray()
+                        .Select(release => release!["version"]!.GetValue<string>()),
+                    Is.EqualTo(new[] { "1.2.0" })
+                );
                 Assert.That(store.Changes.Select(change => change.ToString()), Is.EqualTo(new[] { Upload }));
                 Assert.That(store.Changes[0].Body, Is.EqualTo(packed));
                 Assert.That(store.Changes[0].ContentType, Is.EqualTo("application/octet-stream"));
@@ -106,9 +113,14 @@ public sealed class AgentHostExtensionPublishTests
         Assert.Multiple(() =>
         {
             Assert.That(result.Error, Is.Null, result.Error?.Message);
-            Assert.That(store.Changes.Select(change => change.ToString()),
-                Is.EqualTo(new[] { "POST /api/v3/developer/packages", Upload }));
-            Assert.That(store.Changes[0].Json.ToJsonString(), Is.EqualTo($$"""{"name":"{{PackageId}}","audience":"USER"}"""));
+            Assert.That(
+                store.Changes.Select(change => change.ToString()),
+                Is.EqualTo(new[] { "POST /api/v3/developer/packages", Upload })
+            );
+            Assert.That(
+                store.Changes[0].Json.ToJsonString(),
+                Is.EqualTo($$"""{"name":"{{PackageId}}","audience":"USER"}""")
+            );
 
             AgentHostExtensionTools.PublishResponse published = result.Value!;
             Assert.That(published.ProjectCreated, Is.True);
@@ -116,15 +128,24 @@ public sealed class AgentHostExtensionPublishTests
             Assert.That(published.Listed, Is.False);
             Assert.That(published.Project.Public, Is.False);
             Assert.That(published.Project.Kind, Is.EqualTo("store"));
-            Assert.That(published.Project.Missing,
-                Is.EqualTo(new[] { "displayName", "shortDescription", "description", "icon", "screenshots" }));
+            Assert.That(
+                published.Project.Missing,
+                Is.EqualTo(new[] { "displayName", "shortDescription", "description", "icon", "screenshots" })
+            );
             Assert.That(published.Project.Releases.Single().Version, Is.EqualTo("1.2.0"));
 
             Notification notice = notifications.Single();
             Assert.That(notice.Title, Is.EqualTo(ExtensionsStrings.Publish_Title));
-            Assert.That(notice.Message, Is.EqualTo(string.Join(Environment.NewLine,
-                string.Format(ExtensionsStrings.StoreProject_Created, PackageId),
-                string.Format(ExtensionsStrings.Publish_Published, PackageId, "1.2.0"))));
+            Assert.That(
+                notice.Message,
+                Is.EqualTo(
+                    string.Join(
+                        Environment.NewLine,
+                        string.Format(ExtensionsStrings.StoreProject_Created, PackageId),
+                        string.Format(ExtensionsStrings.Publish_Published, PackageId, "1.2.0")
+                    )
+                )
+            );
         });
     }
 
@@ -156,8 +177,14 @@ public sealed class AgentHostExtensionPublishTests
         var extensions = new AgentHostExtensionTools(editor, TestShell.Project);
         var projects = new AgentHostStoreTools(editor);
         Assert.That((await extensions.PublishExtension(WritePackage("1.2.0")).WaitAsync(s_timeout)).Error, Is.Null);
-        Assert.That((await projects.UpdateStoreProject(PackageId, displayName: "Probe effects", @public: true)
-            .WaitAsync(s_timeout)).Error, Is.Null);
+        Assert.That(
+            (
+                await projects
+                    .UpdateStoreProject(PackageId, displayName: "Probe effects", @public: true)
+                    .WaitAsync(s_timeout)
+            ).Error,
+            Is.Null
+        );
 
         var handler = new NotificationServiceHandler();
         var panel = new StackPanel { Spacing = 8, Margin = new Thickness(16) };
@@ -199,18 +226,24 @@ public sealed class AgentHostExtensionPublishTests
         var store = new FakeDeveloperStore
         {
             // The Store's own rule refuses the ID, which this package does not break.
-            Intercept = problem == "invalid-id"
-                ? request => request.Method == HttpMethod.Post && request.Path == "/api/v3/developer/packages"
-                    ? FakeDeveloperStore.Error(HttpStatusCode.BadRequest, "invalidPackageName")
-                    : null
-                : null,
+            Intercept =
+                problem == "invalid-id"
+                    ? request =>
+                        request.Method == HttpMethod.Post && request.Path == "/api/v3/developer/packages"
+                            ? FakeDeveloperStore.Error(HttpStatusCode.BadRequest, "invalidPackageName")
+                            : null
+                    : null,
         };
-        if (problem == "taken") store.Reserved.Add(PackageId);
-        else if (problem is not "invalid-id") store.Add(PackageId, project =>
-        {
-            if (problem == "other-owner") project.Owner = "someone-else";
-            if (problem == "version") project.Releases.Add(new FakeDeveloperStore.Release { Version = "1.2.0" });
-        });
+        if (problem == "taken")
+            store.Reserved.Add(PackageId);
+        else if (problem is not "invalid-id")
+            store.Add(PackageId, project =>
+            {
+                if (problem == "other-owner")
+                    project.Owner = "someone-else";
+                if (problem == "version")
+                    project.Releases.Add(new FakeDeveloperStore.Release { Version = "1.2.0" });
+            });
         string path = problem switch
         {
             "corrupt" => WriteFile("broken.nupkg", Encoding.UTF8.GetBytes("not a zip")),
@@ -220,17 +253,21 @@ public sealed class AgentHostExtensionPublishTests
             _ => WritePackage("1.2.0"),
         };
         await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
-        if (problem == "signed-out") AccountTestSupport.SetAuthenticatedUser(app, null);
+        if (problem == "signed-out")
+            AccountTestSupport.SetAuthenticatedUser(app, null);
         // The Store refuses the refresh token, which ends the sign-in.
-        if (problem == "expired") SignInExpired(app);
+        if (problem == "expired")
+            SignInExpired(app);
         var tools = new AgentHostExtensionTools(editor, TestShell.Project);
 
         var result = await tools.PublishExtension(path).WaitAsync(s_timeout);
 
         Assert.Multiple(() =>
         {
-            if (code is null) Assert.That(result.Error?.Target, Is.EqualTo("path"));
-            else Assert.That(result.Error?.Code, Is.EqualTo(code), result.Error?.Message);
+            if (code is null)
+                Assert.That(result.Error?.Target, Is.EqualTo("path"));
+            else
+                Assert.That(result.Error?.Code, Is.EqualTo(code), result.Error?.Message);
             if (problem is "taken" or "invalid-id")
             {
                 Assert.That(result.Error?.Target, Is.EqualTo("path"));
@@ -274,9 +311,10 @@ public sealed class AgentHostExtensionPublishTests
         await TestReset.ResetShellAsync();
         var store = new FakeDeveloperStore
         {
-            Intercept = request => request.ToString() == Upload
-                ? FakeDeveloperStore.Error(HttpStatusCode.RequestEntityTooLarge, "storageQuotaExceeded")
-                : null,
+            Intercept = request =>
+                request.ToString() == Upload
+                    ? FakeDeveloperStore.Error(HttpStatusCode.RequestEntityTooLarge, "storageQuotaExceeded")
+                    : null,
         };
         using var notifications = new NotificationCapture(TestShell.Notifications);
         await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
@@ -289,31 +327,46 @@ public sealed class AgentHostExtensionPublishTests
             Assert.That(result.Error?.Code, Is.EqualTo("storage_quota_exceeded"));
             Assert.That(result.Error?.Hint, Does.Contain("project").And.Contain("created"));
             Assert.That(store.Find(PackageId), Is.Not.Null);
-            Assert.That(notifications.Single().Message, Is.EqualTo(string.Format(ExtensionsStrings.StoreProject_Created, PackageId)));
+            Assert.That(
+                notifications.Single().Message,
+                Is.EqualTo(string.Format(ExtensionsStrings.StoreProject_Created, PackageId))
+            );
         });
     }
 
     // Signs in a user whose token has expired, so that the next request refreshes it first.
     private static void SignInExpired(BeutlApiApplication app)
     {
-        var profile = new Profile(new ProfileResponse
-        {
-            Id = FakeDeveloperStore.User,
-            Name = FakeDeveloperStore.User,
-            DisplayName = FakeDeveloperStore.User,
-            Bio = null,
-            IconId = null,
-            IconUrl = null,
-        }, app);
-        var user = new AuthenticatedUser(profile, new AuthResponse
-        {
-            Token = "token-test-user",
-            RefreshToken = "refresh-test-user",
-            Expiration = DateTime.UtcNow.AddHours(-1),
-        }, app, DateTime.UtcNow);
-        var state = (global::Reactive.Bindings.ReactivePropertySlim<AuthenticatedUser?>)typeof(BeutlApiApplication)
-            .GetField("_authenticatedUser", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-            .GetValue(app)!;
+        var profile = new Profile(
+            new ProfileResponse
+            {
+                Id = FakeDeveloperStore.User,
+                Name = FakeDeveloperStore.User,
+                DisplayName = FakeDeveloperStore.User,
+                Bio = null,
+                IconId = null,
+                IconUrl = null,
+            },
+            app
+        );
+        var user = new AuthenticatedUser(
+            profile,
+            new AuthResponse
+            {
+                Token = "token-test-user",
+                RefreshToken = "refresh-test-user",
+                Expiration = DateTime.UtcNow.AddHours(-1),
+            },
+            app,
+            DateTime.UtcNow
+        );
+        var state = (global::Reactive.Bindings.ReactivePropertySlim<AuthenticatedUser?>)
+            typeof(BeutlApiApplication)
+                .GetField(
+                    "_authenticatedUser",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance
+                )!
+                .GetValue(app)!;
         state.Value = user;
     }
 
@@ -334,12 +387,21 @@ public sealed class AgentHostExtensionPublishTests
         {
             if (secondManifest is not null)
             {
-                using var other = new StreamWriter(archive.CreateEntry($"{secondManifest}.NUSPEC").Open(), new UTF8Encoding(false));
-                other.Write($"""<package><metadata><id>{secondManifest}</id><version>{version}</version></metadata></package>""");
+                using var other = new StreamWriter(
+                    archive.CreateEntry($"{secondManifest}.NUSPEC").Open(),
+                    new UTF8Encoding(false)
+                );
+                other.Write(
+                    $"""<package><metadata><id>{secondManifest}</id><version>{version}</version></metadata></package>"""
+                );
             }
 
-            using var writer = new StreamWriter(archive.CreateEntry($"{PackageId}.nuspec").Open(), new UTF8Encoding(false));
-            writer.Write($"""
+            using var writer = new StreamWriter(
+                archive.CreateEntry($"{PackageId}.nuspec").Open(),
+                new UTF8Encoding(false)
+            );
+            writer.Write(
+                $"""
                 <?xml version="1.0" encoding="utf-8"?>
                 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
                   <metadata>
@@ -353,7 +415,8 @@ public sealed class AgentHostExtensionPublishTests
                     <dependencies><group targetFramework="net11.0"><dependency id="Beutl.Extensibility" version="1.0.0" /></group></dependencies>
                   </metadata>
                 </package>
-                """);
+                """
+            );
         }
         return stream.ToArray();
     }

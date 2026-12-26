@@ -1,11 +1,9 @@
 ﻿using System.Reactive.Linq;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
-
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -19,9 +17,7 @@ using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
-
 using Microsoft.Extensions.DependencyInjection;
-
 using AvaPoint = Avalonia.Point;
 using BtlPoint = Beutl.Graphics.Point;
 using Vector = Avalonia.Vector;
@@ -43,7 +39,10 @@ public class PreviewEditLockTests
     }
 
     [AvaloniaTest]
-    public async Task A_transform_drag_leaves_a_read_only_clip_as_it_is([Values] ReadOnlyKind kind, [Values] bool handle)
+    public async Task A_transform_drag_leaves_a_read_only_clip_as_it_is(
+        [Values] ReadOnlyKind kind,
+        [Values] bool handle
+    )
     {
         TestGpu.RequireAnyDevice();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-lock-transform");
@@ -89,7 +88,10 @@ public class PreviewEditLockTests
     public async Task A_mesh_warp_drag_leaves_a_read_only_clip_as_it_is([Values] ReadOnlyKind kind)
     {
         TestGpu.RequireAnyDevice();
-        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-lock-mesh-warp", frameRate: 24);
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "preview-lock-mesh-warp",
+            frameRate: 24
+        );
         var effect = new MeshWarp { Rows = { Value = 2 }, Columns = { Value = 2 } };
         var shape = new RectShape { Width = { Value = 320 }, Height = { Value = 240 } };
         ((FilterEffectGroup)shape.FilterEffect.Value!).Children.Add(effect);
@@ -105,7 +107,11 @@ public class PreviewEditLockTests
             TransformHandlesOverlay overlay = view.transformHandlesOverlay;
             BtlPoint center = overlay.UserMatrix.Transform(new BtlPoint(160, 120));
             AvaPoint from = overlay.Viewport!.ToPreview(new AvaPoint(center.X, center.Y));
-            Assert.That(overlay.HitTestEditingHandle(from)?.Handle.Id, Is.EqualTo("4"), "The press lands on the middle point.");
+            Assert.That(
+                overlay.HitTestEditingHandle(from)?.Handle.Id,
+                Is.EqualTo("4"),
+                "The press lands on the middle point."
+            );
 
             Drag(view, window, from, from + new Vector(40, -30), MouseButton.Left);
 
@@ -181,8 +187,9 @@ public class PreviewEditLockTests
         (PlayerView view, Window window) = await OpenPreview(editor, camera: true);
         try
         {
-            AvaPoint point = view.image.TranslatePoint(
-                new AvaPoint(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2), window)!.Value;
+            AvaPoint point = view
+                .image.TranslatePoint(new AvaPoint(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2), window)!
+                .Value;
             window.MouseDown(point, MouseButton.Right);
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.RightMouseButton);
             window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.RightMouseButton);
@@ -226,11 +233,15 @@ public class PreviewEditLockTests
                 element.IsLocked.Value = true;
                 break;
             case ReadOnlyKind.LockedLayer:
-                editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = element.ZIndex.Value }, IsLocked = { Value = true } });
+                editor.Scene.Layers.Add(
+                    new TimelineLayer { ZIndex = { Value = element.ZIndex.Value }, IsLocked = { Value = true } }
+                );
                 break;
             default:
                 element.SuppressedStorageSource = new SuppressedStorageSource(
-                    [], element.Uri ?? new Uri(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.belm")));
+                    [],
+                    element.Uri ?? new Uri(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.belm"))
+                );
                 break;
         }
 
@@ -238,17 +249,27 @@ public class PreviewEditLockTests
         Assert.That(ElementEditability.IsEditable(element), Is.False);
     }
 
-    private static (NotificationType, string, string) Expected(ReadOnlyKind kind) => kind == ReadOnlyKind.RecoveryProtected
-        ? (NotificationType.Warning, MessageStrings.RecoveryProtectedElementsTitle, MessageStrings.RecoveryProtectedElementToolTip)
-        : (NotificationType.Warning, Strings.Lock, Strings.LayerIsLocked);
+    private static (NotificationType, string, string) Expected(ReadOnlyKind kind) =>
+        kind == ReadOnlyKind.RecoveryProtected
+            ? (
+                NotificationType.Warning,
+                MessageStrings.RecoveryProtectedElementsTitle,
+                MessageStrings.RecoveryProtectedElementToolTip
+            )
+            : (NotificationType.Warning, Strings.Lock, Strings.LayerIsLocked);
 
-    private static (NotificationType, string, string)[] Shown(NotificationCapture notifications)
-        => [.. notifications.All.Select(notification => (notification.Type, notification.Title, notification.Message))];
+    private static (NotificationType, string, string)[] Shown(NotificationCapture notifications) =>
+        [.. notifications.All.Select(notification => (notification.Type, notification.Title, notification.Message))];
 
     private static async Task<(PlayerView View, Window Window)> OpenPreview(EditViewModel editor, bool camera)
     {
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 900, Height = 640 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 640,
+        };
         window.Show();
         HeadlessTestHelpers.Render();
         editor.Player.IsMoveMode.Value = !camera;
@@ -274,7 +295,8 @@ public class PreviewEditLockTests
 
     private static void Drag(PlayerView view, Window window, AvaPoint from, AvaPoint to, MouseButton button)
     {
-        RawInputModifiers held = button == MouseButton.Right ? RawInputModifiers.RightMouseButton : RawInputModifiers.LeftMouseButton;
+        RawInputModifiers held =
+            button == MouseButton.Right ? RawInputModifiers.RightMouseButton : RawInputModifiers.LeftMouseButton;
         AvaPoint start = view.image.TranslatePoint(from, window)!.Value;
         AvaPoint end = view.image.TranslatePoint(to, window)!.Value;
         window.MouseDown(start, button);

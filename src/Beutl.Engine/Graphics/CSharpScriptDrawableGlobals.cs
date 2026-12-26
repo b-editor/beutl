@@ -10,8 +10,12 @@ public sealed class CSharpScriptDrawableGlobals : CSharpScriptGlobals
 {
     private readonly IReadOnlyList<ScriptParameter.Resource> _parameters;
 
-    internal CSharpScriptDrawableGlobals(ScriptTimeline timeline, Size size, CSharpScriptCanvas canvas,
-        IReadOnlyList<ScriptParameter.Resource> parameters)
+    internal CSharpScriptDrawableGlobals(
+        ScriptTimeline timeline,
+        Size size,
+        CSharpScriptCanvas canvas,
+        IReadOnlyList<ScriptParameter.Resource> parameters
+    )
         : base(timeline.Progress, timeline.Duration, timeline.Time)
     {
         Width = size.Width;
@@ -40,11 +44,13 @@ public sealed class CSharpScriptDrawableGlobals : CSharpScriptGlobals
 
     public ImageSource.Resource? GetImage(string name) => Find<ImageScriptParameter.Resource>(name, "image").Value;
 
-    private T Find<T>(string name, string kind) where T : ScriptParameter.Resource
+    private T Find<T>(string name, string kind)
+        where T : ScriptParameter.Resource
     {
         foreach (ScriptParameter.Resource parameter in _parameters)
         {
-            if (parameter is T typed && typed.Name == name) return typed;
+            if (parameter is T typed && typed.Name == name)
+                return typed;
         }
 
         throw new InvalidOperationException($"No {kind} script parameter named '{name}' was found.");

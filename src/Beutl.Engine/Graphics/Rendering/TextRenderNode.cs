@@ -19,8 +19,7 @@ public sealed class TextRenderNode(FormattedText text, Brush.Resource? fill, Pen
 
     public FormattedText Text { get; private set; } = text;
 
-    public bool Update(FormattedText text, Brush.Resource? fill, Pen.Resource? pen)
-        => Update(text, fill, pen, null);
+    public bool Update(FormattedText text, Brush.Resource? fill, Pen.Resource? pen) => Update(text, fill, pen, null);
 
     internal bool Update(FormattedText text, Brush.Resource? fill, Pen.Resource? pen, TextPartTag? textPart)
     {
@@ -59,19 +58,16 @@ public sealed class TextRenderNode(FormattedText text, Brush.Resource? fill, Pen
             (float)(bounds.Left - rasterBounds.Left),
             (float)(bounds.Top - rasterBounds.Top),
             (float)(rasterBounds.Right - bounds.Right),
-            (float)(rasterBounds.Bottom - bounds.Bottom));
+            (float)(rasterBounds.Bottom - bounds.Bottom)
+        );
 
         Brush.Resource? fill = Fill?.Resource;
         Pen.Resource? pen = Pen?.Resource;
         Brush.Resource? textBrush = text.Brush;
         Pen.Resource? textPen = text.Pen;
         RenderResource<FormattedText> textResource = context.Borrow(text);
-        RenderResource<Brush.Resource>? textBrushResource = textBrush is null
-            ? null
-            : context.Borrow(textBrush);
-        RenderResource<Pen.Resource>? textPenResource = textPen is null
-            ? null
-            : context.Borrow(textPen);
+        RenderResource<Brush.Resource>? textBrushResource = textBrush is null ? null : context.Borrow(textBrush);
+        RenderResource<Pen.Resource>? textPenResource = textPen is null ? null : context.Borrow(textPen);
         bool hasFill = fill is not null;
         RenderResource[] resources = (textBrushResource, textPenResource) switch
         {
@@ -81,23 +77,24 @@ public sealed class TextRenderNode(FormattedText text, Brush.Resource? fill, Pen
             ({ } brushResource, { } penResource) => [textResource, brushResource, penResource],
         };
 
-        context.Publish(context.PaintedSource(
-            state: text,
-            draw: static (canvas, fill, pen, state) =>
-                canvas.DrawText(state, fill, pen),
-            fill: fill,
-            pen: pen,
-            outputBounds: bounds,
-            hitTest: RenderHitTestContract.FromResource(
-                textResource,
-                hasFill,
-                static (text, hasFill, _, point) => HitTest(text, hasFill, point)),
-            scale: RenderScaleContract.Vector,
-            directReplayAtExactIntegerReduction: false,
-            deviceGridSensitivity: RenderDeviceGridSensitivity.PhaseDependent,
-            resources: resources,
-            rasterOutset: rasterOutset,
-            textPart: _textPart));
+        context.Publish(
+            context.PaintedSource(
+                state: text,
+                draw: static (canvas, fill, pen, state) => canvas.DrawText(state, fill, pen),
+                fill: fill,
+                pen: pen,
+                outputBounds: bounds,
+                hitTest: RenderHitTestContract.FromResource(textResource, hasFill, static (text, hasFill, _, point) =>
+                    HitTest(text, hasFill, point)
+                ),
+                scale: RenderScaleContract.Vector,
+                directReplayAtExactIntegerReduction: false,
+                deviceGridSensitivity: RenderDeviceGridSensitivity.PhaseDependent,
+                resources: resources,
+                rasterOutset: rasterOutset,
+                textPart: _textPart
+            )
+        );
     }
 
     private static bool HitTest(FormattedText text, bool hasFill, Point point)
@@ -111,5 +108,4 @@ public sealed class TextRenderNode(FormattedText text, Brush.Resource? fill, Pen
         SKPath? stroke = text.GetStrokePath();
         return stroke?.Contains(point.X, point.Y) == true;
     }
-
 }

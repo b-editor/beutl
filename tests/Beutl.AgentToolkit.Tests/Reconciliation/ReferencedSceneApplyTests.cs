@@ -13,8 +13,12 @@ namespace Beutl.AgentToolkit.Tests.Reconciliation;
 [TestFixture]
 public sealed class ReferencedSceneApplyTests
 {
-    private static (AgentToolkitTestSession Session, Scene Parent, Scene Child, SceneDrawable Drawable)
-        CreateNestedSceneSession()
+    private static (
+        AgentToolkitTestSession Session,
+        Scene Parent,
+        Scene Child,
+        SceneDrawable Drawable
+    ) CreateNestedSceneSession()
     {
         string dir = TestWorkspace.CreateDirectory();
         var parent = new Scene(1920, 1080, "parent") { Uri = new Uri(Path.Combine(dir, "parent.scene")) };
@@ -45,86 +49,97 @@ public sealed class ReferencedSceneApplyTests
         return (JsonObject)objects[0]!;
     }
 
-    private static Guid? ExpressionObjectId(SceneDrawable drawable)
-        => (drawable.ReferencedScene.Expression as IReferenceExpression)?.ObjectId;
+    private static Guid? ExpressionObjectId(SceneDrawable drawable) =>
+        (drawable.ReferencedScene.Expression as IReferenceExpression)?.ObjectId;
 
-    private static Action<Scene, Scene, JsonObject> SetExpression(Func<Scene, Scene, JsonObject> reference)
-        => (parent, child, drawableNode) => drawableNode["Expressions"] = new JsonObject
-        {
-            ["ReferencedScene"] = reference(parent, child),
-        };
+    private static Action<Scene, Scene, JsonObject> SetExpression(Func<Scene, Scene, JsonObject> reference) =>
+        (parent, child, drawableNode) =>
+            drawableNode["Expressions"] = new JsonObject { ["ReferencedScene"] = reference(parent, child) };
 
     private static readonly TestCaseData[] s_rejectedReferences =
     [
         new TestCaseData(
-                (Action<Scene, Scene, JsonObject>)((_, child, drawableNode) => drawableNode["ReferencedScene"] = new JsonObject
-                {
-                    ["$type"] = "[Beutl.ProjectSystem]:Scene",
-                    ["Id"] = child.Id.Value.ToString(),
-                }),
-                "Expressions")
-            .SetName("Apply_DirectInlineSceneValue_IsRejectedWithExpressionsGuidance"),
+            (Action<Scene, Scene, JsonObject>)(
+                (_, child, drawableNode) =>
+                    drawableNode["ReferencedScene"] = new JsonObject
+                    {
+                        ["$type"] = "[Beutl.ProjectSystem]:Scene",
+                        ["Id"] = child.Id.Value.ToString(),
+                    }
+            ),
+            "Expressions"
+        ).SetName("Apply_DirectInlineSceneValue_IsRejectedWithExpressionsGuidance"),
         new TestCaseData(
-                (Action<Scene, Scene, JsonObject>)((_, child, drawableNode) => drawableNode["ReferencedScene"] = child.Id.Value.ToString()),
-                "Expressions")
-            .SetName("Apply_DirectGuidStringValue_IsRejectedWithExpressionsGuidance"),
+            (Action<Scene, Scene, JsonObject>)(
+                (_, child, drawableNode) => drawableNode["ReferencedScene"] = child.Id.Value.ToString()
+            ),
+            "Expressions"
+        ).SetName("Apply_DirectGuidStringValue_IsRejectedWithExpressionsGuidance"),
         new TestCaseData(
-                SetExpression((_, _) => new JsonObject { ["ObjectId"] = JsonValue.Create(Guid.NewGuid()) }),
-                "exists in the project")
-            .SetName("Apply_ExpressionReferenceWithUnknownObjectId_IsRejectedWithoutMutation"),
+            SetExpression((_, _) => new JsonObject { ["ObjectId"] = JsonValue.Create(Guid.NewGuid()) }),
+            "exists in the project"
+        ).SetName("Apply_ExpressionReferenceWithUnknownObjectId_IsRejectedWithoutMutation"),
         new TestCaseData(
-                SetExpression((_, _) => new JsonObject { ["ObjectId"] = JsonValue.Create(Guid.Empty) }),
-                "all-zero")
-            .SetName("Apply_ExpressionReferenceWithAllZeroObjectId_IsRejectedWithoutMutation"),
+            SetExpression((_, _) => new JsonObject { ["ObjectId"] = JsonValue.Create(Guid.Empty) }),
+            "all-zero"
+        ).SetName("Apply_ExpressionReferenceWithAllZeroObjectId_IsRejectedWithoutMutation"),
         // A present expression node without a valid ObjectId (here a misspelled key) parses to
         // no expression, silently clearing the reference; apply must reject it instead.
         new TestCaseData(
-                SetExpression((_, _) => new JsonObject { ["ObjectID"] = Guid.NewGuid().ToString() }),
-                "ObjectId")
-            .SetName("Apply_ExpressionReferenceMissingObjectId_IsRejected"),
+            SetExpression((_, _) => new JsonObject { ["ObjectID"] = Guid.NewGuid().ToString() }),
+            "ObjectId"
+        ).SetName("Apply_ExpressionReferenceMissingObjectId_IsRejected"),
         // The engine's expression parser only builds a ReferenceExpression from a scalar Guid
         // ObjectId; an object form would deserialize to no expression, so apply must reject it
         // rather than silently drop the reference.
         new TestCaseData(
-                SetExpression((_, child) => new JsonObject
-                {
-                    ["ObjectId"] = new JsonObject { ["Id"] = child.Id.Value.ToString() },
-                }),
-                "Guid string")
-            .SetName("Apply_ExpressionReferenceWithObjectFormObjectId_IsRejected"),
+            SetExpression(
+                (_, child) => new JsonObject { ["ObjectId"] = new JsonObject { ["Id"] = child.Id.Value.ToString() } }
+            ),
+            "Guid string"
+        ).SetName("Apply_ExpressionReferenceWithObjectFormObjectId_IsRejected"),
         // ObjectId points at the timeline Element (not a Scene); with no PropertyPath the
         // expression evaluates to null, so apply must reject rather than compose empty.
         new TestCaseData(
-                SetExpression((parent, _) => new JsonObject { ["ObjectId"] = JsonValue.Create(parent.Children.Single().Id.Value) }),
-                "exists in the project")
-            .SetName("Apply_ExpressionReferenceWithWrongType_IsRejectedWithoutMutation"),
+            SetExpression(
+                (parent, _) => new JsonObject { ["ObjectId"] = JsonValue.Create(parent.Children.Single().Id.Value) }
+            ),
+            "exists in the project"
+        ).SetName("Apply_ExpressionReferenceWithWrongType_IsRejectedWithoutMutation"),
         // An empty PropertyPath evaluates as a direct-object reference, so a non-Scene target
         // (the timeline Element) must fail the referenced-type check instead of bypassing it.
         new TestCaseData(
-                SetExpression((parent, _) => new JsonObject
-                {
-                    ["ObjectId"] = JsonValue.Create(parent.Children.Single().Id.Value),
-                    ["PropertyPath"] = "",
-                }),
-                "exists in the project")
-            .SetName("Apply_ExpressionReferenceWithEmptyPropertyPathAndWrongType_IsRejectedWithoutMutation"),
+            SetExpression(
+                (parent, _) =>
+                    new JsonObject
+                    {
+                        ["ObjectId"] = JsonValue.Create(parent.Children.Single().Id.Value),
+                        ["PropertyPath"] = "",
+                    }
+            ),
+            "exists in the project"
+        ).SetName("Apply_ExpressionReferenceWithEmptyPropertyPathAndWrongType_IsRejectedWithoutMutation"),
         // A scene reference names its target directly by Id. The PropertyPath form cannot be
         // attached to a project-detached render snapshot, so it is rejected even when the path
         // resolves to a Scene-typed property (here child.ReferencedScene) at runtime.
         new TestCaseData(
-                SetExpression((_, child) => new JsonObject
-                {
-                    ["ObjectId"] = JsonValue.Create(child.Id.Value),
-                    ["PropertyPath"] = "ReferencedScene",
-                }),
-                "PropertyPath")
-            .SetName("Apply_ExpressionReferenceWithPropertyPath_IsRejectedAsUnsupported"),
+            SetExpression(
+                (_, child) =>
+                    new JsonObject
+                    {
+                        ["ObjectId"] = JsonValue.Create(child.Id.Value),
+                        ["PropertyPath"] = "ReferencedScene",
+                    }
+            ),
+            "PropertyPath"
+        ).SetName("Apply_ExpressionReferenceWithPropertyPath_IsRejectedAsUnsupported"),
     ];
 
     [TestCaseSource(nameof(s_rejectedReferences))]
     public void Apply_InvalidSceneReference_IsRejectedWithoutMutation(
         Action<Scene, Scene, JsonObject> writeReference,
-        string expectedMessage)
+        string expectedMessage
+    )
     {
         (AgentToolkitTestSession session, Scene parent, Scene child, SceneDrawable drawable) =
             CreateNestedSceneSession();
@@ -183,21 +198,28 @@ public sealed class ReferencedSceneApplyTests
         {
             var reconciler = new Reconciler(TestFonts.Manager);
             JsonObject desired = session.Documents.Read(parent);
-            ((JsonArray)desired["Elements"]!).Add(new JsonObject
-            {
-                ["$type"] = "[Beutl.ProjectSystem]:Element",
-                ["Name"] = "Nested scene element",
-                ["Start"] = TimeSpan.FromSeconds(0).ToString("c"),
-                ["Length"] = TimeSpan.FromSeconds(2).ToString("c"),
-                ["Objects"] = new JsonArray(new JsonObject
+            ((JsonArray)desired["Elements"]!).Add(
+                new JsonObject
                 {
-                    ["$type"] = "[Beutl.ProjectSystem]:SceneDrawable",
-                    ["Expressions"] = new JsonObject
-                    {
-                        ["ReferencedScene"] = new JsonObject { ["ObjectId"] = JsonValue.Create(Guid.NewGuid()) },
-                    },
-                }),
-            });
+                    ["$type"] = "[Beutl.ProjectSystem]:Element",
+                    ["Name"] = "Nested scene element",
+                    ["Start"] = TimeSpan.FromSeconds(0).ToString("c"),
+                    ["Length"] = TimeSpan.FromSeconds(2).ToString("c"),
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = "[Beutl.ProjectSystem]:SceneDrawable",
+                            ["Expressions"] = new JsonObject
+                            {
+                                ["ReferencedScene"] = new JsonObject
+                                {
+                                    ["ObjectId"] = JsonValue.Create(Guid.NewGuid()),
+                                },
+                            },
+                        }
+                    ),
+                }
+            );
 
             ReconcileException? ex = Assert.Throws<ReconcileException>(() => reconciler.Apply(session, desired));
 
@@ -217,28 +239,34 @@ public sealed class ReferencedSceneApplyTests
         {
             var reconciler = new Reconciler(TestFonts.Manager);
             JsonObject desired = session.Documents.Read(parent);
-            ((JsonArray)desired["Elements"]!).Add(new JsonObject
-            {
-                ["$type"] = "[Beutl.ProjectSystem]:Element",
-                ["Name"] = "Nested scene element",
-                ["Start"] = TimeSpan.FromSeconds(0).ToString("c"),
-                ["Length"] = TimeSpan.FromSeconds(2).ToString("c"),
-                ["Objects"] = new JsonArray(new JsonObject
+            ((JsonArray)desired["Elements"]!).Add(
+                new JsonObject
                 {
-                    ["$type"] = "[Beutl.ProjectSystem]:SceneDrawable",
-                    ["Expressions"] = new JsonObject
-                    {
-                        ["ReferencedScene"] = new JsonObject { ["ObjectId"] = JsonValue.Create(child.Id.Value) },
-                    },
-                }),
-            });
+                    ["$type"] = "[Beutl.ProjectSystem]:Element",
+                    ["Name"] = "Nested scene element",
+                    ["Start"] = TimeSpan.FromSeconds(0).ToString("c"),
+                    ["Length"] = TimeSpan.FromSeconds(2).ToString("c"),
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = "[Beutl.ProjectSystem]:SceneDrawable",
+                            ["Expressions"] = new JsonObject
+                            {
+                                ["ReferencedScene"] = new JsonObject
+                                {
+                                    ["ObjectId"] = JsonValue.Create(child.Id.Value),
+                                },
+                            },
+                        }
+                    ),
+                }
+            );
 
             reconciler.Apply(session, desired);
 
-            SceneDrawable inserted = parent.Children
-                .Single(e => e.Name.Value == "Nested scene element")
-                .Objects
-                .OfType<SceneDrawable>()
+            SceneDrawable inserted = parent
+                .Children.Single(e => e.Name.Value == "Nested scene element")
+                .Objects.OfType<SceneDrawable>()
                 .Single();
             Assert.That(ExpressionObjectId(inserted), Is.EqualTo(child.Id.Value));
         }

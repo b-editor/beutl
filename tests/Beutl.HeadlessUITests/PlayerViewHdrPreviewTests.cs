@@ -32,8 +32,13 @@ public sealed class PlayerViewHdrPreviewTests
     [SetUp]
     public void SetUp()
     {
-        _saved = (Config.UseHdrPreview.Value, Config.IsPreviewGuideEnabled.Value, Config.PreviewGuideKinds.Value,
-            Config.PreviewGuideColor.Value, Config.PreviewGuideOpacity.Value);
+        _saved = (
+            Config.UseHdrPreview.Value,
+            Config.IsPreviewGuideEnabled.Value,
+            Config.PreviewGuideKinds.Value,
+            Config.PreviewGuideColor.Value,
+            Config.PreviewGuideOpacity.Value
+        );
     }
 
     [TearDown]
@@ -46,12 +51,21 @@ public sealed class PlayerViewHdrPreviewTests
         Config.PreviewGuideOpacity.Value = _saved.Opacity;
     }
 
-    private static async Task<(EditViewModel Editor, PlayerView View, Window Window)> Open(bool hdr, double width, double height)
+    private static async Task<(EditViewModel Editor, PlayerView View, Window Window)> Open(
+        bool hdr,
+        double width,
+        double height
+    )
     {
         Config.UseHdrPreview.Value = hdr;
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("hdr-preview", 1920, 1080);
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = width, Height = height };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = height,
+        };
         window.Show();
         HeadlessTestHelpers.Render();
         await RenderPreview(editor);
@@ -62,9 +76,7 @@ public sealed class PlayerViewHdrPreviewTests
     private static async Task RenderPreview(EditViewModel editor)
     {
         var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subscription = editor.Player.AfterRendered
-            .Take(1)
-            .Subscribe(_ => rendered.TrySetResult());
+        using IDisposable subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
         editor.Player.QueuePreviewRender();
         await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         HeadlessTestHelpers.Render();
@@ -121,7 +133,11 @@ public sealed class PlayerViewHdrPreviewTests
                 Assert.That(native.FrameRect!.Value.Width, Is.EqualTo(fit.Width * 4).Within(0.01));
                 Assert.That(native.FrameRect!.Value.X, Is.EqualTo(fit.X * 4 - 500).Within(0.01));
                 Assert.That(native.FrameRect, Is.EqualTo(SlotIn(view, native)));
-                Assert.That(native.FrameRegion, Is.EqualTo(new Rect(viewBounds.Size)), "the zoomed frame fills the view");
+                Assert.That(
+                    native.FrameRegion,
+                    Is.EqualTo(new Rect(viewBounds.Size)),
+                    "the zoomed frame fills the view"
+                );
             });
         }
         finally
@@ -183,8 +199,11 @@ public sealed class PlayerViewHdrPreviewTests
             HdrBitmapView native = view.hdrView!;
             PlayerSeekBar seekBar = view.GetVisualDescendants().OfType<PlayerSeekBar>().Single();
             Rect barInView = new Rect(seekBar.Bounds.Size).TransformToAABB(seekBar.TransformToVisual(native)!.Value);
-            Assert.That(barInView.Intersects(native.FrameRegion), Is.True,
-                $"the seek bar ({barInView}) reaches over the frame ({native.FrameRegion})");
+            Assert.That(
+                barInView.Intersects(native.FrameRegion),
+                Is.True,
+                $"the seek bar ({barInView}) reaches over the frame ({native.FrameRegion})"
+            );
 
             int invalidations = 0;
             native.Overlay!.Invalidated += (_, _) => invalidations++;
@@ -229,8 +248,14 @@ public sealed class PlayerViewHdrPreviewTests
 
             using SKPicture picture = native.Overlay!.Record(native.Bounds.Size, native.FrameRegion, 1);
             Point origin = native.TranslatePoint(default, window)!.Value;
-            using var copy = new SKBitmap(new SKImageInfo(
-                (int)native.Bounds.Width, (int)native.Bounds.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+            using var copy = new SKBitmap(
+                new SKImageInfo(
+                    (int)native.Bounds.Width,
+                    (int)native.Bounds.Height,
+                    SKColorType.Bgra8888,
+                    SKAlphaType.Premul
+                )
+            );
             using (var canvas = new SKCanvas(copy))
             {
                 canvas.Clear(SKColors.Transparent);
@@ -258,7 +283,15 @@ public sealed class PlayerViewHdrPreviewTests
     {
         TestGpu.RequireAnyDevice();
         (_, PlayerView view, Window window) = await Open(hdr: true, 900, 520);
-        var dialog = new FAContentDialog { Content = new Border { Background = Brushes.Fuchsia, Width = 200, Height = 80 } };
+        var dialog = new FAContentDialog
+        {
+            Content = new Border
+            {
+                Background = Brushes.Fuchsia,
+                Width = 200,
+                Height = 80,
+            },
+        };
         Task? closed = null;
         try
         {
@@ -270,8 +303,14 @@ public sealed class PlayerViewHdrPreviewTests
             using WriteableBitmap shown = window.CaptureRenderedFrame()!;
             using SKPicture picture = native.Overlay!.Record(native.Bounds.Size, native.FrameRegion, 1);
             Point origin = native.TranslatePoint(default, window)!.Value;
-            using var copy = new SKBitmap(new SKImageInfo(
-                (int)native.Bounds.Width, (int)native.Bounds.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+            using var copy = new SKBitmap(
+                new SKImageInfo(
+                    (int)native.Bounds.Width,
+                    (int)native.Bounds.Height,
+                    SKColorType.Bgra8888,
+                    SKAlphaType.Premul
+                )
+            );
             using (var canvas = new SKCanvas(copy))
             {
                 canvas.Clear(SKColors.Transparent);
@@ -297,7 +336,11 @@ public sealed class PlayerViewHdrPreviewTests
     // Compares the SDR window's pixels with the copy over black (its premultiplied colors), inside the frame less its
     // edge pixels, which the frame's own edge shares.
     private static (int Compared, int Lit, int WorstDifference) Compare(
-        WriteableBitmap sdr, SKBitmap copy, Rect frame, Point origin)
+        WriteableBitmap sdr,
+        SKBitmap copy,
+        Rect frame,
+        Point origin
+    )
     {
         using ILockedFramebuffer buffer = sdr.Lock();
         bool bgra = buffer.Format == PixelFormat.Bgra8888;
@@ -305,17 +348,24 @@ public sealed class PlayerViewHdrPreviewTests
         Marshal.Copy(buffer.Address, pixels, 0, pixels.Length);
         ReadOnlySpan<byte> copied = copy.GetPixelSpan();
 
-        int compared = 0, lit = 0, worst = 0;
+        int compared = 0,
+            lit = 0,
+            worst = 0;
         for (int y = (int)Math.Ceiling(frame.Y) + 1; y < (int)Math.Floor(frame.Bottom) - 1; y++)
         {
             for (int x = (int)Math.Ceiling(frame.X) + 1; x < (int)Math.Floor(frame.Right) - 1; x++)
             {
                 int s = y * buffer.RowBytes + x * 4;
-                int r = pixels[s + (bgra ? 2 : 0)], g = pixels[s + 1], b = pixels[s + (bgra ? 0 : 2)];
+                int r = pixels[s + (bgra ? 2 : 0)],
+                    g = pixels[s + 1],
+                    b = pixels[s + (bgra ? 0 : 2)];
 
-                int cx = x - (int)origin.X, cy = y - (int)origin.Y;
+                int cx = x - (int)origin.X,
+                    cy = y - (int)origin.Y;
                 int c = cy * copy.RowBytes + cx * 4;
-                int cb = copied[c], cg = copied[c + 1], cr = copied[c + 2];
+                int cb = copied[c],
+                    cg = copied[c + 1],
+                    cr = copied[c + 2];
 
                 worst = Math.Max(worst, Math.Max(Math.Abs(r - cr), Math.Max(Math.Abs(g - cg), Math.Abs(b - cb))));
                 compared++;

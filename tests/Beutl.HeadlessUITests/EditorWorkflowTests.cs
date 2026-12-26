@@ -20,12 +20,17 @@ public class EditorWorkflowTests
     private static async Task<Element> AddRectangle(EditViewModel editor, MediaTime start, int layer)
     {
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await adder.AddAsync([new ElementDescription(
-            Start: start,
-            Length: MediaTime.FromSeconds(2),
-            Layer: layer,
-            Source: new ElementSource.EngineObject(() => new RectShape()))],
-            CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: start,
+                    Length: MediaTime.FromSeconds(2),
+                    Layer: layer,
+                    Source: new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
         return editor.Scene.Children[^1];
     }
@@ -75,8 +80,10 @@ public class EditorWorkflowTests
         {
             Assert.That(writtenByTheAdd, Is.False);
             Assert.That(File.Exists(element.Uri!.LocalPath), Is.True);
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(editor.Scene.Uri!).Children.Select(child => child.Id.Value),
-                Is.EqualTo(new[] { element.Id.Value }));
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Scene>(editor.Scene.Uri!).Children.Select(child => child.Id.Value),
+                Is.EqualTo(new[] { element.Id.Value })
+            );
         });
     }
 
@@ -114,7 +121,8 @@ public class EditorWorkflowTests
             Uri temporary = element.Uri!;
             bool inTemporaryStorage = FilePathComparison.IsSameOrDescendant(
                 UnsavedSceneStorage.GetDirectory(editor.Scene.Id.Value),
-                temporary.LocalPath);
+                temporary.LocalPath
+            );
             bool writtenByTheAdd = File.Exists(temporary.LocalPath);
 
             editor.Scene.Uri = savedUri;
@@ -124,11 +132,15 @@ public class EditorWorkflowTests
             {
                 Assert.That(inTemporaryStorage, Is.True);
                 Assert.That(writtenByTheAdd, Is.False);
-                Assert.That(Path.GetDirectoryName(element.Uri!.LocalPath),
-                    Is.EqualTo(Path.GetDirectoryName(savedUri.LocalPath)));
+                Assert.That(
+                    Path.GetDirectoryName(element.Uri!.LocalPath),
+                    Is.EqualTo(Path.GetDirectoryName(savedUri.LocalPath))
+                );
                 Assert.That(File.Exists(element.Uri!.LocalPath), Is.True);
-                Assert.That(CoreSerializer.RestoreFromUri<Scene>(savedUri).Children.Select(child => child.Id.Value),
-                    Is.EqualTo(new[] { element.Id.Value }));
+                Assert.That(
+                    CoreSerializer.RestoreFromUri<Scene>(savedUri).Children.Select(child => child.Id.Value),
+                    Is.EqualTo(new[] { element.Id.Value })
+                );
             });
         }
         finally
@@ -143,14 +155,17 @@ public class EditorWorkflowTests
     {
         bool previous = EditViewModel.IsAutoSaveSuppressedForTesting;
         EditViewModel.IsAutoSaveSuppressedForTesting = true;
-        return System.Reactive.Disposables.Disposable.Create(() => EditViewModel.IsAutoSaveSuppressedForTesting = previous);
+        return System.Reactive.Disposables.Disposable.Create(() =>
+            EditViewModel.IsAutoSaveSuppressedForTesting = previous
+        );
     }
 
     [AvaloniaTest]
     [UnsupportedOSPlatform("windows")]
     public async Task Save_succeeds_for_a_source_beneath_a_traverse_only_ancestor()
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("Unix directory permissions are required.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Unix directory permissions are required.");
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("save-traverse-only");
         string locked = Path.Combine(TestShell.NewWorkspace("save-traverse-only-media"), "locked");
@@ -174,17 +189,22 @@ public class EditorWorkflowTests
             var source = new ImageSource();
             source.ReadFrom(new Uri(imagePath));
             var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-            await adder.AddAsync([new ElementDescription(
-                Start: MediaTime.Zero,
-                Length: MediaTime.FromSeconds(2),
-                Layer: 0,
-                Source: new ElementSource.EngineObject(() =>
-                {
-                    var drawable = new SourceImage();
-                    drawable.Source.Value = source;
-                    return drawable;
-                }))],
-                CancellationToken.None);
+            await adder.AddAsync(
+                [
+                    new ElementDescription(
+                        Start: MediaTime.Zero,
+                        Length: MediaTime.FromSeconds(2),
+                        Layer: 0,
+                        Source: new ElementSource.EngineObject(() =>
+                        {
+                            var drawable = new SourceImage();
+                            drawable.Source.Value = source;
+                            return drawable;
+                        })
+                    ),
+                ],
+                CancellationToken.None
+            );
             HeadlessTestHelpers.Settle();
             Element element = editor.Scene.Children[^1];
 
@@ -266,7 +286,9 @@ public class EditorWorkflowTests
     public async Task Undo_redo_through_editor_history_capability(bool useMenu)
     {
         await TestReset.ResetShellAsync();
-        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(useMenu ? "editor-history-menu" : "editor-history");
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(
+            useMenu ? "editor-history-menu" : "editor-history"
+        );
         await AddRectangle(editor, MediaTime.Zero, layer: 0);
         Assert.That(editor.Scene.Children, Has.Count.EqualTo(1));
 

@@ -26,6 +26,7 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 public sealed partial class PropertyEditorMenu
 {
     private readonly BehaviorSubject<string?> _markerTip = new(null);
+
     // What RefreshMarkerItems put after addMarkerItem, which the next opening replaces.
     private readonly List<object> _markerItems = [];
     private IDisposable? _markerSubscription;
@@ -33,13 +34,14 @@ public sealed partial class PropertyEditorMenu
 
     // The element whose markers the menu shows. None where the editor edits no element, or edits the copy that stands for
     // several, whose markers are not any one element's.
-    private static Element? MarkedElement(PropertyEditorViewModel model)
-        => model is { IsDisposed: false, EditsSeveralElements: false } ? model.GetService<Element>() : null;
+    private static Element? MarkedElement(PropertyEditorViewModel model) =>
+        model is { IsDisposed: false, EditsSeveralElements: false } ? model.GetService<Element>() : null;
 
     // The properties the row edits. A marker on any of them shows on it, and one added from it goes on the first.
     private static IProperty[] MarkedProperties(PropertyEditorViewModel model)
     {
-        if (model.PropertyAdapter.GetEngineProperty() is { } property) return [property];
+        if (model.PropertyAdapter.GetEngineProperty() is { } property)
+            return [property];
         return [.. model.EditedProperties.Select(adapter => adapter.GetEngineProperty()).OfType<IProperty>()];
     }
 
@@ -48,8 +50,11 @@ public sealed partial class PropertyEditorMenu
         _markerSubscription?.Dispose();
         _markerSubscription = null;
         PropertyEditorViewModel? model = dataContextModel is not null ? RowEditor(dataContextModel) : null;
-        if (model is null || MarkedElement(model) is not { } element
-            || MarkedProperties(model) is not { Length: > 0 } properties)
+        if (
+            model is null
+            || MarkedElement(model) is not { } element
+            || MarkedProperties(model) is not { Length: > 0 } properties
+        )
         {
             ShowMarkers([]);
             return;
@@ -74,18 +79,23 @@ public sealed partial class PropertyEditorMenu
         {
             if (watched is not null)
             {
-                foreach (ElementMarker gone in watched.Keys.Where(marker => !element.Markers.Contains(marker)).ToArray())
+                foreach (
+                    ElementMarker gone in watched.Keys.Where(marker => !element.Markers.Contains(marker)).ToArray()
+                )
                 {
-                    if (watched.Remove(gone, out IDisposable? subscription)) subscription.Dispose();
+                    if (watched.Remove(gone, out IDisposable? subscription))
+                        subscription.Dispose();
                 }
             }
 
-            if (element.Markers.Count == 0) return;
+            if (element.Markers.Count == 0)
+                return;
 
             watched ??= new Dictionary<ElementMarker, IDisposable>(ReferenceEqualityComparer.Instance);
             foreach (ElementMarker marker in element.Markers)
             {
-                if (watched.ContainsKey(marker)) continue;
+                if (watched.ContainsKey(marker))
+                    continue;
 
                 // What decides whether the marker is on the property, and what the badge and the tip show of it.
                 watched[marker] = new CompositeDisposable(
@@ -93,7 +103,8 @@ public sealed partial class PropertyEditorMenu
                     marker.PropertyName.GetObservable().Skip(1).Subscribe(_ => Refresh()),
                     marker.Name.GetObservable().Skip(1).Subscribe(_ => Refresh()),
                     marker.Note.GetObservable().Skip(1).Subscribe(_ => Refresh()),
-                    marker.Color.GetObservable().Skip(1).Subscribe(_ => Refresh()));
+                    marker.Color.GetObservable().Skip(1).Subscribe(_ => Refresh())
+                );
             }
         }
 
@@ -118,7 +129,8 @@ public sealed partial class PropertyEditorMenu
             markers.CollectionChanged -= OnMarkersChanged;
             if (watched is not null)
             {
-                foreach (IDisposable subscription in watched.Values) subscription.Dispose();
+                foreach (IDisposable subscription in watched.Values)
+                    subscription.Dispose();
                 watched.Clear();
             }
         });
@@ -129,14 +141,16 @@ public sealed partial class PropertyEditorMenu
     {
         _markers = markers;
         markerBadge.IsVisible = markers.Length > 0;
-        markerBadge.Fill = markers.Length > 0 ? new ImmutableSolidColorBrush(markers[0].Color.Value.ToAvaColor()) : null;
+        markerBadge.Fill =
+            markers.Length > 0 ? new ImmutableSolidColorBrush(markers[0].Color.Value.ToAvaColor()) : null;
         _markerTip.OnNext(DescribeMarkers(markers));
     }
 
     // A heading, then a line for each marker: its name, and its note when it has one.
     private static string? DescribeMarkers(ElementMarker[] markers)
     {
-        if (markers.Length == 0) return null;
+        if (markers.Length == 0)
+            return null;
 
         var text = new StringBuilder(Strings.Markers);
         foreach (ElementMarker marker in markers)
@@ -149,16 +163,19 @@ public sealed partial class PropertyEditorMenu
         return text.ToString();
     }
 
-    private static string MarkerLabel(Marker marker)
-        => string.IsNullOrWhiteSpace(marker.Name.Value) ? UndisplayableDataStrings.Marker : marker.Name.Value;
+    private static string MarkerLabel(Marker marker) =>
+        string.IsNullOrWhiteSpace(marker.Name.Value) ? UndisplayableDataStrings.Marker : marker.Name.Value;
 
     // The state lines of the button's tip, then the markers'.
-    private static string? JoinTips(string? state, string? markers)
-        => state is null ? markers : markers is null ? state : $"{state}\n{markers}";
+    private static string? JoinTips(string? state, string? markers) =>
+        state is null ? markers
+        : markers is null ? state
+        : $"{state}\n{markers}";
 
     private void RefreshMarkerItems(FAMenuFlyout menu)
     {
-        if (markerSeparator is null || addMarkerItem is null) return;
+        if (markerSeparator is null || addMarkerItem is null)
+            return;
 
         foreach (object item in _markerItems)
         {
@@ -171,7 +188,8 @@ public sealed partial class PropertyEditorMenu
         bool available = element is not null && MarkedProperties(model!).Length > 0;
         markerSeparator.IsVisible = available;
         addMarkerItem.IsVisible = available;
-        if (!available) return;
+        if (!available)
+            return;
 
         bool editable = model!.CanEditProperty.Value;
         addMarkerItem.IsEnabled = editable;
@@ -195,13 +213,16 @@ public sealed partial class PropertyEditorMenu
 
     private void AddMarker_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not PropertyEditorViewModel dataModel) return;
+        if (DataContext is not PropertyEditorViewModel dataModel)
+            return;
         PropertyEditorViewModel model = RowEditor(dataModel);
-        if (model is not { CanEditProperty.Value: true }
+        if (
+            model is not { CanEditProperty.Value: true }
             || MarkedElement(model) is not { } element
             || MarkedProperties(model) is not [var property, ..]
             || model.GetService<HistoryManager>() is not { } history
-            || model.GetService<IEditorClock>() is not { } clock)
+            || model.GetService<IEditorClock>() is not { } clock
+        )
         {
             return;
         }
@@ -213,18 +234,30 @@ public sealed partial class PropertyEditorMenu
 
     private void ShowMarkerEditor(PropertyEditorViewModel model, Element element, ElementMarker marker)
     {
-        if (model.IsDisposed || DataContext is not PropertyEditorViewModel dataModel
+        if (
+            model.IsDisposed
+            || DataContext is not PropertyEditorViewModel dataModel
             || !ReferenceEquals(RowEditor(dataModel), model)
-            || !this.IsAttachedToVisualTree() || !element.Markers.Contains(marker)
-            || model.GetService<HistoryManager>() is not { } history)
+            || !this.IsAttachedToVisualTree()
+            || !element.Markers.Contains(marker)
+            || model.GetService<HistoryManager>() is not { } history
+        )
         {
             return;
         }
 
-        MarkerEditing.ShowEditFlyout(marker, this, new Rect(Bounds.Size), history, () =>
-        {
-            element.Markers.Remove(marker);
-            history.Commit(CommandNames.RemoveMarker);
-        }, AgentReviewSession.SenderOf(model.GetService<IEditorContext>(), marker), placementMode: PlacementMode.BottomEdgeAlignedRight);
+        MarkerEditing.ShowEditFlyout(
+            marker,
+            this,
+            new Rect(Bounds.Size),
+            history,
+            () =>
+            {
+                element.Markers.Remove(marker);
+                history.Commit(CommandNames.RemoveMarker);
+            },
+            AgentReviewSession.SenderOf(model.GetService<IEditorContext>(), marker),
+            placementMode: PlacementMode.BottomEdgeAlignedRight
+        );
     }
 }

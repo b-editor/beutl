@@ -1,9 +1,7 @@
 ﻿using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-
 using Avalonia.Platform;
-
 using static Beutl.Controls.ObjCRuntime;
 using static Beutl.Editor.Components.WebBrowserTab.MacOSBlock;
 
@@ -24,10 +22,13 @@ internal static partial class MacOSPageCapture
     private static unsafe Task<nint> SnapshotAsync(IAppleWKWebViewPlatformHandle handle)
     {
         nint webView = handle.GetWKWebViewRetained();
-        if (webView == 0) return Task.FromException<nint>(new InvalidOperationException("WKWebView is not ready."));
+        if (webView == 0)
+            return Task.FromException<nint>(new InvalidOperationException("WKWebView is not ready."));
         var completion = new TaskCompletionSource<nint>(TaskCreationOptions.RunContinuationsAsynchronously);
-        nint block = CreateBlock((nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnSnapshot,
-            GCHandle.ToIntPtr(GCHandle.Alloc(completion)));
+        nint block = CreateBlock(
+            (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnSnapshot,
+            GCHandle.ToIntPtr(GCHandle.Alloc(completion))
+        );
         try
         {
             // Without a configuration, the picture is of the visible part, after pending changes are drawn.
@@ -58,10 +59,17 @@ internal static partial class MacOSPageCapture
                 return;
             }
 
-            completion.TrySetException(new InvalidOperationException(
-                (error == 0 ? null : ToManagedString(Send(error, Selector("localizedDescription")))) ?? "WKWebView took none."));
+            completion.TrySetException(
+                new InvalidOperationException(
+                    (error == 0 ? null : ToManagedString(Send(error, Selector("localizedDescription"))))
+                        ?? "WKWebView took none."
+                )
+            );
         }
-        catch (Exception ex) { completion.TrySetException(ex); }
+        catch (Exception ex)
+        {
+            completion.TrySetException(ex);
+        }
     }
 
     private static byte[] EncodePng(nint image)
@@ -72,20 +80,30 @@ internal static partial class MacOSPageCapture
         {
             bitmap = Send(Send(GetClass("NSBitmapImageRep"), Selector("alloc")), Selector("initWithCGImage:"), image);
             const nint png = 4; // NSBitmapImageFileTypePNG
-            nint data = Send(bitmap, Selector("representationUsingType:properties:"), png, Send(GetClass("NSDictionary"), Selector("dictionary")));
-            if (data == 0) throw new InvalidOperationException("It could not be encoded.");
+            nint data = Send(
+                bitmap,
+                Selector("representationUsingType:properties:"),
+                png,
+                Send(GetClass("NSDictionary"), Selector("dictionary"))
+            );
+            if (data == 0)
+                throw new InvalidOperationException("It could not be encoded.");
             byte[] bytes = new byte[checked((int)Send(data, Selector("length")))];
             Marshal.Copy(Send(data, Selector("bytes")), bytes, 0, bytes.Length);
             return bytes;
         }
         finally
         {
-            if (bitmap != 0) SendVoid(bitmap, Selector("release"));
+            if (bitmap != 0)
+                SendVoid(bitmap, Selector("release"));
             SendVoid(image, Selector("release"));
             AutoreleasePoolPop(pool);
         }
     }
 
-    [LibraryImport(LibObjC, EntryPoint = "objc_autoreleasePoolPush")] private static partial nint AutoreleasePoolPush();
-    [LibraryImport(LibObjC, EntryPoint = "objc_autoreleasePoolPop")] private static partial void AutoreleasePoolPop(nint pool);
+    [LibraryImport(LibObjC, EntryPoint = "objc_autoreleasePoolPush")]
+    private static partial nint AutoreleasePoolPush();
+
+    [LibraryImport(LibObjC, EntryPoint = "objc_autoreleasePoolPop")]
+    private static partial void AutoreleasePoolPop(nint pool);
 }

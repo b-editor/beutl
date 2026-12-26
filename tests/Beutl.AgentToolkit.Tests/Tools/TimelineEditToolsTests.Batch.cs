@@ -28,8 +28,9 @@ public sealed partial class TimelineEditToolsTests
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
         var all = ToolResultReader.Read<FindGapsResponse>(await server.Client.CallToolAsync("find_gaps"));
-        var selected = ToolResultReader.Read<FindGapsResponse>(await server.Client.CallToolAsync("find_gaps",
-            new Dictionary<string, object?> { ["layers"] = new[] { 1 } }));
+        var selected = ToolResultReader.Read<FindGapsResponse>(
+            await server.Client.CallToolAsync("find_gaps", new Dictionary<string, object?> { ["layers"] = new[] { 1 } })
+        );
 
         Assert.Multiple(() =>
         {
@@ -129,7 +130,12 @@ public sealed partial class TimelineEditToolsTests
     [TestCase("delete_silence", true, 2, 2.4, 5.4)]
     [TestCase("ripple_delete", true, 2, 1.6, 3.8)]
     public async Task Silence_split_decodes_a_WAV_reports_original_ranges_and_undoes_the_batch(
-        string mode, bool useLayers, int newClipCount, double firstTail, double secondTail)
+        string mode,
+        bool useLayers,
+        int newClipCount,
+        double firstTail,
+        double secondTail
+    )
     {
         Scene scene = TestWorkspace.CreateScene();
         scene.FrameRate.Value = new(30);
@@ -143,21 +149,32 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "split_on_silence",
+        var result = await CallAsync(
+            server.Client,
+            "split_on_silence",
             useLayers ? ("layers", new[] { 0 }) : ("elementIds", new[] { Id(first), Id(second), Id(first) }),
-            ("mode", mode), ("thresholdDb", -35), ("minimumMilliseconds", 250), ("paddingMilliseconds", 100));
+            ("mode", mode),
+            ("thresholdDb", -35),
+            ("minimumMilliseconds", 250),
+            ("paddingMilliseconds", 100)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Element[] created = scene.Children.Except([first, second, otherLayer]).ToArray();
-        TimelineSilenceRange[] removed = mode == "split_only" ? [] : [new(Id(first), 1.6, 2.4), new(Id(second), 4.6, 5.4)];
+        TimelineSilenceRange[] removed =
+            mode == "split_only" ? [] : [new(Id(first), 1.6, 2.4), new(Id(second), 4.6, 5.4)];
         Assert.Multiple(() =>
         {
             Assert.That(result.Value!.Changed, Is.True);
             Assert.That(result.Value.CreatedElementIds, Has.Count.EqualTo(newClipCount));
             Assert.That(result.Value.CreatedElementIds, Is.EquivalentTo(created.Select(Id)));
             Assert.That(result.Value.RemovedRanges, Is.EqualTo(removed));
-            Assert.That(created.Where(element => element.Length.Value == MediaTime.FromSeconds(0.6))
-                .Select(element => element.Start.Value), Is.EquivalentTo(new[] { MediaTime.FromSeconds(firstTail), MediaTime.FromSeconds(secondTail) }));
+            Assert.That(
+                created
+                    .Where(element => element.Length.Value == MediaTime.FromSeconds(0.6))
+                    .Select(element => element.Start.Value),
+                Is.EquivalentTo(new[] { MediaTime.FromSeconds(firstTail), MediaTime.FromSeconds(secondTail) })
+            );
             Assert.That(first.Length.Value, Is.EqualTo(MediaTime.FromSeconds(0.6)));
             Assert.That(second.Length.Value, Is.EqualTo(MediaTime.FromSeconds(0.6)));
             Assert.That(otherLayer.Length.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
@@ -189,18 +206,28 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "split_on_silence",
-            ("elementIds", new[] { Id(first), Id(second) }), ("mode", "ripple_delete"));
+        var result = await CallAsync(
+            server.Client,
+            "split_on_silence",
+            ("elementIds", new[] { Id(first), Id(second) }),
+            ("mode", "ripple_delete")
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Element tail = scene.Children.MaxBy(element => element.Start.Value)!;
         var tailSound = (SourceSound)tail.Objects.Single();
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value!.RemovedRanges, Is.EqualTo(new TimelineSilenceRange[] { new(Id(first), 1.6, 2.4), new(Id(second), 4.6, 5.4) }));
+            Assert.That(
+                result.Value!.RemovedRanges,
+                Is.EqualTo(new TimelineSilenceRange[] { new(Id(first), 1.6, 2.4), new(Id(second), 4.6, 5.4) })
+            );
             Assert.That(tail.Start.Value, Is.EqualTo(MediaTime.FromSeconds(3.8)));
-            Assert.That(tailSound.OffsetPosition.Value.ToSeconds(), Is.EqualTo(1.4).Within(0.001),
-                "The tail must start at the source sample evaluated before ripple moved the clip onto the 50% speed segment.");
+            Assert.That(
+                tailSound.OffsetPosition.Value.ToSeconds(),
+                Is.EqualTo(1.4).Within(0.001),
+                "The tail must start at the source sample evaluated before ripple moved the clip onto the 50% speed segment."
+            );
         });
         await UndoOnlyEditAsync(server.Client);
         Assert.That(scene.Children, Is.EquivalentTo(new[] { first, second }));
@@ -211,12 +238,14 @@ public sealed partial class TimelineEditToolsTests
             var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
             foreach ((double time, float value) in steps)
             {
-                animation.KeyFrames.Add(new KeyFrame<float>
-                {
-                    KeyTime = { Value = MediaTime.FromSeconds(time) },
-                    Value = { Value = value },
-                    Easing = { Value = new HoldEasing() }
-                });
+                animation.KeyFrames.Add(
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(time) },
+                        Value = { Value = value },
+                        Easing = { Value = new HoldEasing() },
+                    }
+                );
             }
             return animation;
         }
@@ -250,7 +279,10 @@ public sealed partial class TimelineEditToolsTests
     [TestCase(true, false, 4)]
     [TestCase(true, true, 9)]
     public async Task Silence_ripple_closes_overlapping_windows_once_across_interleaved_layers(
-        bool linked, bool locked, double followerStart)
+        bool linked,
+        bool locked,
+        double followerStart
+    )
     {
         Scene scene = TestWorkspace.CreateScene();
         var source = WriteWavWithSilence(scene, seconds: 6, silenceStart: 0, silenceEnd: 6);
@@ -268,19 +300,29 @@ public sealed partial class TimelineEditToolsTests
             Element companion = AddElement(scene, 2, 6, layer: 2);
             scene.Groups.Add(ImmutableHashSet.Create(wide.Id.Value, companion.Id.Value));
             linkedFollower = AddElement(scene, 10, 1, layer: 2);
-            if (locked) AddElement(scene, 8.5, 0.5, layer: 2).IsLocked.Value = true;
+            if (locked)
+                AddElement(scene, 8.5, 0.5, layer: 2).IsLocked.Value = true;
         }
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "split_on_silence",
-            ("elementIds", new[] { Id(wide), Id(nested), Id(other) }), ("mode", "ripple_delete"), ("paddingMilliseconds", 0));
+        var result = await CallAsync(
+            server.Client,
+            "split_on_silence",
+            ("elementIds", new[] { Id(wide), Id(nested), Id(other) }),
+            ("mode", "ripple_delete"),
+            ("paddingMilliseconds", 0)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value!.RemovedRanges,
-                Is.EquivalentTo(new TimelineSilenceRange[] { new(Id(wide), 2, 8), new(Id(nested), 5, 6), new(Id(other), 3, 4) }));
+            Assert.That(
+                result.Value!.RemovedRanges,
+                Is.EquivalentTo(
+                    new TimelineSilenceRange[] { new(Id(wide), 2, 8), new(Id(nested), 5, 6), new(Id(other), 3, 4) }
+                )
+            );
             Assert.That(follower.Start.Value, Is.EqualTo(MediaTime.FromSeconds(followerStart)));
             Assert.That(otherFollower.Start.Value, Is.EqualTo(MediaTime.FromSeconds(9)));
             if (linkedFollower != null)
@@ -299,9 +341,16 @@ public sealed partial class TimelineEditToolsTests
         sound.AddObject(new SourceSound { Source = { Value = WriteWavWithSilence(scene) } });
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
-        using IDisposable pendingEdit = session.History.BeforeMutation.Subscribe(_ => sound.Start.Value = MediaTime.FromSeconds(3));
+        using IDisposable pendingEdit = session.History.BeforeMutation.Subscribe(_ =>
+            sound.Start.Value = MediaTime.FromSeconds(3)
+        );
 
-        var result = await CallAsync(server.Client, "split_on_silence", ("elementIds", new[] { Id(sound) }), ("mode", "delete_silence"));
+        var result = await CallAsync(
+            server.Client,
+            "split_on_silence",
+            ("elementIds", new[] { Id(sound) }),
+            ("mode", "delete_silence")
+        );
 
         Assert.Multiple(() =>
         {
@@ -313,7 +362,12 @@ public sealed partial class TimelineEditToolsTests
         });
     }
 
-    private static SoundSource WriteWavWithSilence(Scene scene, int seconds = 2, double silenceStart = 0.5, double silenceEnd = 1.5)
+    private static SoundSource WriteWavWithSilence(
+        Scene scene,
+        int seconds = 2,
+        double silenceStart = 0.5,
+        double silenceEnd = 1.5
+    )
     {
         const int sampleRate = 48000;
         string path = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "silence.wav");

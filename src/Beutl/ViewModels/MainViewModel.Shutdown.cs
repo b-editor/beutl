@@ -14,9 +14,7 @@ public partial class MainViewModel
         {
             BeginDisposeOrThrow();
         }
-        catch (ProjectCloseAbortedException)
-        {
-        }
+        catch (ProjectCloseAbortedException) { }
     }
 
     private void BeginDisposeOrThrow()
@@ -43,8 +41,7 @@ public partial class MainViewModel
             WaitOnUiThread(sharedClose);
             if (!sharedClose.GetAwaiter().GetResult())
             {
-                throw new ProjectCloseAbortedException(
-                    "The in-flight project close was refused.");
+                throw new ProjectCloseAbortedException("The in-flight project close was refused.");
             }
 
             return;
@@ -105,7 +102,9 @@ public partial class MainViewModel
         {
             ProjectSessionRegistry sessions = _projectService.Sessions;
             ProjectSession[] loaded =
-                [.. sessions.Sessions.OrderBy(session => ReferenceEquals(session, sessions.ActiveSession.Value))];
+            [
+                .. sessions.Sessions.OrderBy(session => ReferenceEquals(session, sessions.ActiveSession.Value)),
+            ];
             foreach (ProjectSession session in loaded)
             {
                 if (!await EditorHost.TrySaveForExitAsync(session))
@@ -143,8 +142,10 @@ public partial class MainViewModel
             // The window closing path and an exit share one close
             // attempt so that overlapping requests neither save twice nor prompt twice.
             // A vetoed or failed attempt must not answer the next request.
-            if (_closeForShutdownTask is { IsCompleted: true } finished
-                && !(finished.IsCompletedSuccessfully && finished.Result))
+            if (
+                _closeForShutdownTask is { IsCompleted: true } finished
+                && !(finished.IsCompletedSuccessfully && finished.Result)
+            )
             {
                 _closeForShutdownTask = null;
             }
@@ -162,7 +163,9 @@ public partial class MainViewModel
     // before it was refused by another one.
     private async Task<bool> JoinExitAsync(Task exit)
     {
-        await exit.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        await exit.ConfigureAwait(
+            ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext
+        );
         lock (_disposeGate)
         {
             return _disposeTask is not null;
@@ -190,10 +193,12 @@ public partial class MainViewModel
             }
             else
             {
-                await _projectService.CloseAllProjectsAsync(async () =>
+                await _projectService.CloseAllProjectsAsync(
+                    async () =>
                         await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray())
                         && _app.TryStartInstaller(this),
-                    closeProjectsOpenedWhileWaiting: true);
+                    closeProjectsOpenedWhileWaiting: true
+                );
             }
 
             closed = true;
@@ -422,7 +427,8 @@ public partial class MainViewModel
 
     internal bool WasExitDeclined => _app.WasExitDeclined;
 
-    internal Task<bool> TryDisposeForUpdateAsync(Func<bool> startInstaller) => _app.TryExitForUpdateAsync(startInstaller);
+    internal Task<bool> TryDisposeForUpdateAsync(Func<bool> startInstaller) =>
+        _app.TryExitForUpdateAsync(startInstaller);
 
     internal void SetUpdateOnQuit(Action? startInstaller) => _app.SetUpdateOnQuit(startInstaller);
 
@@ -432,6 +438,9 @@ public partial class MainViewModel
 
     internal static bool GetIsOSShutdown(ShutdownRequestedEventArgs e) => AppRuntime.GetIsOSShutdown(e);
 
-    internal static ProcessStartInfo? CreateHandoffStartInfo(PackageChangesQueue queue, bool restart, string sessionId)
-        => AppRuntime.CreateHandoffStartInfo(queue, restart, sessionId);
+    internal static ProcessStartInfo? CreateHandoffStartInfo(
+        PackageChangesQueue queue,
+        bool restart,
+        string sessionId
+    ) => AppRuntime.CreateHandoffStartInfo(queue, restart, sessionId);
 }

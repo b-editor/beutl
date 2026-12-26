@@ -37,7 +37,8 @@ internal static class MeshDrawHelper
         Object3D.Resource obj,
         int part,
         Matrix4x4 worldMatrix,
-        Material3D.Resource? defaultMaterial)
+        Material3D.Resource? defaultMaterial
+    )
     {
         var meshResource = Prepare(context.GraphicsContext, obj.GetPartMesh(part));
         if (meshResource == null)

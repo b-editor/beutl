@@ -40,8 +40,13 @@ public class EncodingCancellationTests
     [TearDown]
     public void TearDown()
     {
-        try { Directory.Delete(_workDir, recursive: true); }
-        catch { /* best-effort cleanup */ }
+        try
+        {
+            Directory.Delete(_workDir, recursive: true);
+        }
+        catch
+        { /* best-effort cleanup */
+        }
     }
 
     private static void RequireFFmpegWithMp4Encoders()
@@ -53,10 +58,12 @@ public class EncodingCancellationTests
         // loads the libs but lacks those encoders would fail during stream setup instead of
         // exercising cancellation. Require the same codecs GuessFormat(".mp4") selects.
         OutputFormat outFormat = OutputFormat.GuessFormat(null, "probe.mp4", null);
-        bool hasEncoders = (outFormat.VideoCodec == AVCodecID.AV_CODEC_ID_NONE
-                            || MediaCodec.FindEncoder(outFormat.VideoCodec) != null)
-                           && (outFormat.AudioCodec == AVCodecID.AV_CODEC_ID_NONE
-                               || MediaCodec.FindEncoder(outFormat.AudioCodec) != null);
+        bool hasEncoders =
+            (outFormat.VideoCodec == AVCodecID.AV_CODEC_ID_NONE || MediaCodec.FindEncoder(outFormat.VideoCodec) != null)
+            && (
+                outFormat.AudioCodec == AVCodecID.AV_CODEC_ID_NONE
+                || MediaCodec.FindEncoder(outFormat.AudioCodec) != null
+            );
         if (!hasEncoders)
             Assert.Ignore("FFmpeg native libraries are not available.");
     }
@@ -78,18 +85,29 @@ public class EncodingCancellationTests
         const int frameRateDen = 1;
 
         var controller = FFmpegTestHelpers.CreateController(
-            outputPath, new PixelSize(width, height), new Rational(frameRateNum, frameRateDen), sampleRate, channels: 2);
+            outputPath,
+            new PixelSize(width, height),
+            new Rational(frameRateNum, frameRateDen),
+            sampleRate,
+            channels: 2
+        );
 
         using var cts = new CancellationTokenSource();
         // Cancel mid-clip (after one frame) so the controller exits its loop on cancellation and
         // reaches the ThrowIfCancellationRequested() guard rather than completing the encode.
         var frameProvider = new CancelAfterFirstFrameProvider(
-            cts, frameCount, new Rational(frameRateNum, frameRateDen), width, height);
+            cts,
+            frameCount,
+            new Rational(frameRateNum, frameRateDen),
+            width,
+            height
+        );
         var sampleProvider = new SineSampleProvider(sampleRate, sampleRate);
 
         Assert.That(
             async () => await controller.Encode(frameProvider, sampleProvider, cts.Token),
-            Throws.InstanceOf<OperationCanceledException>());
+            Throws.InstanceOf<OperationCanceledException>()
+        );
     }
 
     [Test]
@@ -99,7 +117,12 @@ public class EncodingCancellationTests
 
         string outputPath = Path.Combine(_workDir, "single-frame.mp4");
         var controller = FFmpegTestHelpers.CreateController(
-            outputPath, new PixelSize(32, 24), new Rational(1, 1), sampleRate: 44100, channels: 2);
+            outputPath,
+            new PixelSize(32, 24),
+            new Rational(1, 1),
+            sampleRate: 44100,
+            channels: 2
+        );
         using var frames = new GradientFrameProvider(1, new Rational(1, 1), 32, 24);
         using var samples = new SineSampleProvider(44100, 44100);
 
@@ -121,7 +144,12 @@ public class EncodingCancellationTests
         byte[] previous = Enumerable.Repeat((byte)0x5a, 1024 * 1024).ToArray();
         File.WriteAllBytes(outputPath, previous);
         var controller = FFmpegTestHelpers.CreateController(
-            outputPath, new PixelSize(64, 64), new Rational(30, 1), sampleRate: 44100, channels: 2);
+            outputPath,
+            new PixelSize(64, 64),
+            new Rational(30, 1),
+            sampleRate: 44100,
+            channels: 2
+        );
         using var frames = new GradientFrameProvider(3, new Rational(30, 1), 64, 64);
         using var samples = new SineSampleProvider(4410, 44100);
 
@@ -140,7 +168,12 @@ public class EncodingCancellationTests
 
         string outputPath = Path.Combine(_workDir, $"channels-{channels}.mp4");
         var controller = FFmpegTestHelpers.CreateController(
-            outputPath, new PixelSize(64, 64), new Rational(30, 1), sampleRate: 44100, channels);
+            outputPath,
+            new PixelSize(64, 64),
+            new Rational(30, 1),
+            sampleRate: 44100,
+            channels
+        );
         using var frames = new GradientFrameProvider(3, new Rational(30, 1), 64, 64);
         // A quieter right side tells the channels apart, so a swapped or dropped one changes the levels.
         using var samples = new SineSampleProvider(4410, 44100, rightGain: 0.25f);
@@ -159,7 +192,10 @@ public class EncodingCancellationTests
         else
         {
             Assert.That(levels[AVChannel.AV_CHAN_FRONT_RIGHT], Is.GreaterThan(0.01));
-            Assert.That(levels[AVChannel.AV_CHAN_FRONT_LEFT] / levels[AVChannel.AV_CHAN_FRONT_RIGHT], Is.InRange(3.0, 5.0));
+            Assert.That(
+                levels[AVChannel.AV_CHAN_FRONT_LEFT] / levels[AVChannel.AV_CHAN_FRONT_RIGHT],
+                Is.InRange(3.0, 5.0)
+            );
         }
     }
 
@@ -177,10 +213,22 @@ public class EncodingCancellationTests
         const int rate = 48000;
         var layout = AudioChannelLayout.GetDefault(channels);
         var codec = MediaCodec.FindEncoder(extension == "m4a" ? "aac" : "pcm_f32le");
-        if (codec == null || (extension == "m4a" && codec.GetChLayouts().Any()
-            && !codec.GetChLayouts().Any(l => l.nb_channels == channels)))
+        if (
+            codec == null
+            || (
+                extension == "m4a"
+                && codec.GetChLayouts().Any()
+                && !codec.GetChLayouts().Any(l => l.nb_channels == channels)
+            )
+        )
             Assert.Ignore($"This FFmpeg build cannot encode {channels} channels as {extension}.");
-        var controller = FFmpegTestHelpers.CreateController(path, new PixelSize(32, 32), new Rational(30), rate, channels);
+        var controller = FFmpegTestHelpers.CreateController(
+            path,
+            new PixelSize(32, 32),
+            new Rational(30),
+            rate,
+            channels
+        );
         controller.AudioSettings.Codec.Value = new CodecRecord(extension == "m4a" ? "aac" : "pcm_f32le", "test");
         controller.AudioSettings.Format.Value = FFmpegAudioEncoderSettings.AudioFormat.Default;
         controller.AudioSettings.Bitrate.Value = channels * 96000;
@@ -200,9 +248,16 @@ public class EncodingCancellationTests
             var middle = decoded[ch].AsSpan(rate / 2, rate);
             for (int tone = 0; tone < channels; tone++)
             {
-                double level = SpeakerToneSampleProvider.ToneLevel(middle, SpeakerToneSampleProvider.Frequency(tone), rate);
-                Assert.That(level, tone == ch ? Is.InRange(0.18, 0.30) : Is.LessThan(0.025),
-                    $"Speaker {ch}, tone {tone}, {extension}: {level}");
+                double level = SpeakerToneSampleProvider.ToneLevel(
+                    middle,
+                    SpeakerToneSampleProvider.Frequency(tone),
+                    rate
+                );
+                Assert.That(
+                    level,
+                    tone == ch ? Is.InRange(0.18, 0.30) : Is.LessThan(0.025),
+                    $"Speaker {ch}, tone {tone}, {extension}: {level}"
+                );
             }
         }
     }
@@ -233,8 +288,10 @@ public class EncodingCancellationTests
             AudioSharedMemoryName2 = "audio-1",
         };
 
-        Assert.That(Beutl.FFmpegWorker.Handlers.EncodingHandler.GetSharedMemoryNames(request, 7),
-            Is.EqualTo(("video-0", "video-1", "audio-0", "audio-1")));
+        Assert.That(
+            Beutl.FFmpegWorker.Handlers.EncodingHandler.GetSharedMemoryNames(request, 7),
+            Is.EqualTo(("video-0", "video-1", "audio-0", "audio-1"))
+        );
     }
 
     // An older host sends no names; the worker then names all four buffers itself, and also when only some are sent.
@@ -249,9 +306,17 @@ public class EncodingCancellationTests
         };
         string id = $"{Environment.ProcessId}-7";
 
-        Assert.That(Beutl.FFmpegWorker.Handlers.EncodingHandler.GetSharedMemoryNames(request, 7), Is.EqualTo((
-            $"beutl-ffmpeg-encode-video-{id}-0", $"beutl-ffmpeg-encode-video-{id}-1",
-            $"beutl-ffmpeg-encode-audio-{id}-0", $"beutl-ffmpeg-encode-audio-{id}-1")));
+        Assert.That(
+            Beutl.FFmpegWorker.Handlers.EncodingHandler.GetSharedMemoryNames(request, 7),
+            Is.EqualTo(
+                (
+                    $"beutl-ffmpeg-encode-video-{id}-0",
+                    $"beutl-ffmpeg-encode-video-{id}-1",
+                    $"beutl-ffmpeg-encode-audio-{id}-0",
+                    $"beutl-ffmpeg-encode-audio-{id}-1"
+                )
+            )
+        );
     }
 
     [TestCase(6, 0x60fu)]
@@ -260,20 +325,29 @@ public class EncodingCancellationTests
     {
         FFmpegTestHelpers.RequireFFmpeg();
         var requested = AudioChannelLayout.GetDefault(channels);
-        AVChannelLayout Native(uint mask) => new()
-        {
-            order = AVChannelOrder.AV_CHANNEL_ORDER_NATIVE,
-            nb_channels = channels,
-            u = new AVChannelLayout_u { mask = mask },
-        };
+        AVChannelLayout Native(uint mask) =>
+            new()
+            {
+                order = AVChannelOrder.AV_CHANNEL_ORDER_NATIVE,
+                nb_channels = channels,
+                u = new AVChannelLayout_u { mask = mask },
+            };
         var other = Native(otherMask);
         var exact = Native((uint)requested.Speakers);
-        Assert.That(FFmpegEncodingController.SelectChannelLayout([other, exact], requested).u.mask,
-            Is.EqualTo(exact.u.mask));
-        Assert.That(FFmpegEncodingController.SelectChannelLayout([other], requested).u.mask,
-            Is.EqualTo(other.u.mask), "Fall back to a supported layout with the requested count.");
-        Assert.That(FFmpegEncodingController.SelectChannelLayout([], requested).u.mask,
-            Is.EqualTo(exact.u.mask), "Unrestricted codecs retain Beutl's native speaker order.");
+        Assert.That(
+            FFmpegEncodingController.SelectChannelLayout([other, exact], requested).u.mask,
+            Is.EqualTo(exact.u.mask)
+        );
+        Assert.That(
+            FFmpegEncodingController.SelectChannelLayout([other], requested).u.mask,
+            Is.EqualTo(other.u.mask),
+            "Fall back to a supported layout with the requested count."
+        );
+        Assert.That(
+            FFmpegEncodingController.SelectChannelLayout([], requested).u.mask,
+            Is.EqualTo(exact.u.mask),
+            "Unrestricted codecs retain Beutl's native speaker order."
+        );
     }
 
     [TestCase(3, 0x7u)]
@@ -286,8 +360,10 @@ public class EncodingCancellationTests
         Assert.Multiple(() =>
         {
             Assert.That(actual.nb_channels, Is.EqualTo(channels));
-            Assert.That(actual.order, Is.EqualTo(mask == 0
-                ? AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC : AVChannelOrder.AV_CHANNEL_ORDER_NATIVE));
+            Assert.That(
+                actual.order,
+                Is.EqualTo(mask == 0 ? AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC : AVChannelOrder.AV_CHANNEL_ORDER_NATIVE)
+            );
             Assert.That(actual.u.mask, Is.EqualTo((ulong)mask));
         });
     }
@@ -317,9 +393,16 @@ public class EncodingCancellationTests
                 var middle = decoded[speaker].AsSpan(rate / 2, rate);
                 for (int tone = 0; tone < 8; tone++)
                 {
-                    double level = SpeakerToneSampleProvider.ToneLevel(middle, SpeakerToneSampleProvider.Frequency(tone), rate);
-                    Assert.That(level, tone == toneOfSpeaker[speaker] ? Is.InRange(0.18, 0.30) : Is.LessThan(0.025),
-                        $"CoreAudio speaker {speaker}, tone {tone}: {level}");
+                    double level = SpeakerToneSampleProvider.ToneLevel(
+                        middle,
+                        SpeakerToneSampleProvider.Frequency(tone),
+                        rate
+                    );
+                    Assert.That(
+                        level,
+                        tone == toneOfSpeaker[speaker] ? Is.InRange(0.18, 0.30) : Is.LessThan(0.025),
+                        $"CoreAudio speaker {speaker}, tone {tone}: {level}"
+                    );
                 }
             }
         });
@@ -350,8 +433,9 @@ public class EncodingCancellationTests
         using var frames = new GradientFrameProvider(0, new Rational(30), 32, 32);
         using var samples = new SpeakerToneSampleProvider(48000, 48000, AudioChannelLayout.GetDefault(8));
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await controller.Encode(frames, samples, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await controller.Encode(frames, samples, CancellationToken.None)
+        );
         Assert.That(exception!.Message, Does.StartWith("7.1 AAC cannot be written to adts"));
     }
 
@@ -423,7 +507,12 @@ public class EncodingCancellationTests
         var channels = Enumerable.Range(0, layout.nb_channels).Select(_ => new List<float>()).ToArray();
         using var decoder = MediaDecoder.CreateDecoder(stream.CodecparRef);
         using var frame = new MediaFrame();
-        using var converter = SampleConverter.Create(layout, stream.CodecparRef.sample_rate, AVSampleFormat.AV_SAMPLE_FMT_FLT, 10000);
+        using var converter = SampleConverter.Create(
+            layout,
+            stream.CodecparRef.sample_rate,
+            AVSampleFormat.AV_SAMPLE_FMT_FLT,
+            10000
+        );
         foreach (var packet in demuxer.ReadPackets())
             if (packet.StreamIndex == stream.Index)
                 Append(decoder.DecodePacket(packet, frame));
@@ -437,8 +526,8 @@ public class EncodingCancellationTests
                 using var packed = converter.ConvertFrame(f, out _, out _);
                 var data = new ReadOnlySpan<float>((void*)packed.Data[0], packed.NbSamples * channels.Length);
                 for (int i = 0; i < packed.NbSamples; i++)
-                    for (int ch = 0; ch < channels.Length; ch++)
-                        channels[ch].Add(data[i * channels.Length + ch]);
+                for (int ch = 0; ch < channels.Length; ch++)
+                    channels[ch].Add(data[i * channels.Length + ch]);
             }
         }
     }
@@ -453,8 +542,13 @@ public class EncodingCancellationTests
 
         string outputPath = Path.Combine(_workDir, fileName);
         OutputFormat outFormat = OutputFormat.GuessFormat(null, outputPath, null);
-        if (MediaCodec.FindEncoder(outFormat.AudioCodec) == null
-            || (outFormat.VideoCodec != AVCodecID.AV_CODEC_ID_NONE && MediaCodec.FindEncoder(outFormat.VideoCodec) == null))
+        if (
+            MediaCodec.FindEncoder(outFormat.AudioCodec) == null
+            || (
+                outFormat.VideoCodec != AVCodecID.AV_CODEC_ID_NONE
+                && MediaCodec.FindEncoder(outFormat.VideoCodec) == null
+            )
+        )
         {
             Assert.Ignore($"This FFmpeg build has no default encoders for {Path.GetExtension(fileName)}.");
         }
@@ -463,7 +557,12 @@ public class EncodingCancellationTests
         const int sampleRate = 48000;
         const int sampleCount = 4800;
         var controller = FFmpegTestHelpers.CreateController(
-            outputPath, new PixelSize(64, 64), new Rational(30, 1), sampleRate, channels: 2);
+            outputPath,
+            new PixelSize(64, 64),
+            new Rational(30, 1),
+            sampleRate,
+            channels: 2
+        );
         controller.AudioSettings.Format.Value = FFmpegAudioEncoderSettings.AudioFormat.Default;
         using var frames = new GradientFrameProvider(3, new Rational(30, 1), 64, 64);
         using var samples = new SineSampleProvider(sampleCount, sampleRate);
@@ -512,7 +611,9 @@ public class EncodingCancellationTests
         var levels = new Dictionary<AVChannel, double>();
         for (int ch = 0; ch < sumsOfSquares.Length; ch++)
         {
-            levels[ffmpeg.av_channel_layout_channel_from_index(&layout, (uint)ch)] = Math.Sqrt(sumsOfSquares[ch] / sampleCount);
+            levels[ffmpeg.av_channel_layout_channel_from_index(&layout, (uint)ch)] = Math.Sqrt(
+                sumsOfSquares[ch] / sampleCount
+            );
         }
 
         return levels;

@@ -33,11 +33,13 @@ public class ProxySourceEnumeratorTests
         var drawable = new SourceVideo();
         drawable.Source.Value = CreateVideoSource("current.mov");
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = CreateVideoSource("animated.mov") },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = CreateVideoSource("animated.mov") },
+            }
+        );
         drawable.Source.SetKeyFrameAnimation(animation);
         Element element = ElementWith(drawable);
 
@@ -170,17 +172,22 @@ public class ProxySourceEnumeratorTests
 
         IEnumerable<string> preflight = ProxySourceEnumerator
             .EnumerateFileSources(element, skipDisabledElements: true)
-            .OfType<VideoSource>().Select(FileName);
+            .OfType<VideoSource>()
+            .Select(FileName);
         IEnumerable<string> full = ProxySourceEnumerator
             .EnumerateFileSources(element)
-            .OfType<VideoSource>().Select(FileName);
+            .OfType<VideoSource>()
+            .Select(FileName);
 
         Assert.Multiple(() =>
         {
             Assert.That(preflight, Does.Contain("enabled-child.mov"));
             Assert.That(preflight, Does.Not.Contain("disabled-child.mov"));
-            Assert.That(full, Does.Contain("disabled-child.mov"),
-                "without the skip flag a disabled child still contributes a source");
+            Assert.That(
+                full,
+                Does.Contain("disabled-child.mov"),
+                "without the skip flag a disabled child still contributes a source"
+            );
         });
     }
 
@@ -198,13 +205,16 @@ public class ProxySourceEnumeratorTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                ProxySourceEnumerator.EnumerateFileSources(element, skipDisabledElements: true)
-                    .OfType<VideoSource>().Select(FileName),
-                Does.Not.Contain("disabled-target.mov"));
+                ProxySourceEnumerator
+                    .EnumerateFileSources(element, skipDisabledElements: true)
+                    .OfType<VideoSource>()
+                    .Select(FileName),
+                Does.Not.Contain("disabled-target.mov")
+            );
             Assert.That(
-                ProxySourceEnumerator.EnumerateFileSources(element)
-                    .OfType<VideoSource>().Select(FileName),
-                Does.Contain("disabled-target.mov"));
+                ProxySourceEnumerator.EnumerateFileSources(element).OfType<VideoSource>().Select(FileName),
+                Does.Contain("disabled-target.mov")
+            );
         });
     }
 
@@ -224,14 +234,17 @@ public class ProxySourceEnumeratorTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                ProxySourceEnumerator.EnumerateFileSources(element, skipDisabledElements: true)
-                    .OfType<VideoSource>().Select(FileName),
-                Does.Not.Contain("disabled-fx.mov"));
+                ProxySourceEnumerator
+                    .EnumerateFileSources(element, skipDisabledElements: true)
+                    .OfType<VideoSource>()
+                    .Select(FileName),
+                Does.Not.Contain("disabled-fx.mov")
+            );
             Assert.That(
-                ProxySourceEnumerator.EnumerateFileSources(element)
-                    .OfType<VideoSource>().Select(FileName),
+                ProxySourceEnumerator.EnumerateFileSources(element).OfType<VideoSource>().Select(FileName),
                 Does.Contain("disabled-fx.mov"),
-                "without the skip flag a disabled filter-effect source still contributes");
+                "without the skip flag a disabled filter-effect source still contributes"
+            );
         });
     }
 
@@ -280,7 +293,8 @@ public class ProxySourceEnumeratorTests
 
     private static void SetPropertyValueSilently<T>(IProperty<T> property, T value)
     {
-        property.GetType()
+        property
+            .GetType()
             .GetField("_currentValue", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(property, value);
     }
@@ -327,11 +341,13 @@ public class ProxySourceEnumeratorTests
         var node = new VideoSourceNode();
         node.Source.Property!.SetValue(CreateVideoSource("full-walk-base.mov"));
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(0.5) },
-            Value = { Value = CreateVideoSource("windowed-anim.mov") },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(0.5) },
+                Value = { Value = CreateVideoSource("windowed-anim.mov") },
+            }
+        );
         ((IAnimatablePropertyAdapter<VideoSource?>)node.Source.Property!).Animation = animation;
 
         var graphEffect = new NodeGraphFilterEffect();
@@ -369,11 +385,13 @@ public class ProxySourceEnumeratorTests
         var node = new VideoSourceNode();
         node.Source.Property!.SetValue(CreateVideoSource("group-full-walk-base.mov"));
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(0.5) },
-            Value = { Value = CreateVideoSource("group-windowed-anim.mov") },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(0.5) },
+                Value = { Value = CreateVideoSource("group-windowed-anim.mov") },
+            }
+        );
         ((IAnimatablePropertyAdapter<VideoSource?>)node.Source.Property!).Animation = animation;
 
         var graphEffect = new NodeGraphFilterEffect();
@@ -440,9 +458,7 @@ public class ProxySourceEnumeratorTests
         owner.Children.Add(element);
         sceneDrawable.ReferencedScene.Expression = SceneReferenceTestHelper.Create(owner, referenced);
 
-        Assert.That(
-            FileNames(element),
-            Is.EquivalentTo(new[] { "direct.mov", "graph.mov", "nested.mov" }));
+        Assert.That(FileNames(element), Is.EquivalentTo(new[] { "direct.mov", "graph.mov", "nested.mov" }));
     }
 
     // One walk must yield the video, audio, image and node-graph video sources, deduped.
@@ -471,7 +487,8 @@ public class ProxySourceEnumeratorTests
 
         Assert.That(
             collected.Select(Path.GetFileName),
-            Is.SupersetOf(new[] { "video.mov", "audio.mp3", "image.png", "graph.mov" }));
+            Is.SupersetOf(new[] { "video.mov", "audio.mp3", "image.png", "graph.mov" })
+        );
     }
 
     // The referenced scene stays outside the hierarchy; each reference contributes its render facet.
@@ -496,7 +513,8 @@ public class ProxySourceEnumeratorTests
 
         Assert.That(
             collected.Select(Path.GetFileName),
-            Is.SupersetOf(new[] { "nested-image.png", "nested-audio.mp3" }));
+            Is.SupersetOf(new[] { "nested-image.png", "nested-audio.mp3" })
+        );
     }
 
     // A SceneSound (a Sound, not a Drawable) referencing a scene must also have its nested media
@@ -601,7 +619,7 @@ public class ProxySourceEnumeratorTests
         var layer = new LayerInputNode
         {
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(10)) }
+            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(10)) },
         };
         var drawable = new NodeGraphDrawable();
         GraphModel graph = drawable.Model.Value!;
@@ -609,8 +627,20 @@ public class ProxySourceEnumeratorTests
         Assert.That(layer.AddNodePort(node.Source, out _), Is.True);
         var output = layer.Items.OfType<LayerInputNode.ILayerInputPort>().Single();
         var animation = new KeyFrameAnimation<VideoSource?> { UseGlobalClock = { Value = globalClock } };
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = CreateVideoSource("local-clock.mov") } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(6) }, Value = { Value = CreateVideoSource("global-clock.mov") } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = CreateVideoSource("local-clock.mov") },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(6) },
+                Value = { Value = CreateVideoSource("global-clock.mov") },
+            }
+        );
         ((IAnimatablePropertyAdapter<VideoSource?>)output.Property!).Animation = animation;
         Element element = ElementWith(drawable);
         element.Length.Value = MediaTime.FromSeconds(10);
@@ -619,15 +649,20 @@ public class ProxySourceEnumeratorTests
         var window = new TimeRange(MediaTime.FromSeconds(6), MediaTime.Zero);
         string expected = globalClock ? "global-clock.mov" : "local-clock.mov";
 
-        var files = ProxySourceEnumerator.EnumerateFileSources(element, localRange: window, sceneWindow: window)
-            .Select(source => Path.GetFileName(source.Uri.LocalPath)).ToArray();
+        var files = ProxySourceEnumerator
+            .EnumerateFileSources(element, localRange: window, sceneWindow: window)
+            .Select(source => Path.GetFileName(source.Uri.LocalPath))
+            .ToArray();
         var missing = Missing(scene, window.Start);
 
         Assert.Multiple(() =>
         {
             Assert.That(files, Is.EqualTo(new[] { expected }));
             Assert.That(missing.Select(Path.GetFileName), Is.EqualTo(new[] { expected }));
-            Assert.That(FileNames(element), Is.EquivalentTo(new[] { "layer-base.mov", "local-clock.mov", "global-clock.mov" }));
+            Assert.That(
+                FileNames(element),
+                Is.EquivalentTo(new[] { "layer-base.mov", "local-clock.mov", "global-clock.mov" })
+            );
         });
     }
 
@@ -691,10 +726,12 @@ public class ProxySourceEnumeratorTests
         Assert.That(layer.AddNodePort(port, out var connection), Is.True);
         brush.Source.Value = CreateImageSource("base-local.png");
         var animation = new KeyFrameAnimation<Brush?>();
-        animation.KeyFrames.Add(new KeyFrame<Brush?>
-        {
-            Value = { Value = new ImageBrush { Source = { Value = CreateImageSource("animated-local.png") } } }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<Brush?>
+            {
+                Value = { Value = new ImageBrush { Source = { Value = CreateImageSource("animated-local.png") } } },
+            }
+        );
         ((IAnimatablePropertyAdapter<Brush?>)node.Fill.Property).Animation = animation;
         Assert.That(node.CanConnectInput(port), Is.False);
         Assert.That(port.Connection.Value.Value, Is.SameAs(connection));
@@ -707,8 +744,11 @@ public class ProxySourceEnumeratorTests
 
         Assert.That(files, Is.EquivalentTo(new[] { "base-local.png", "animated-local.png" }));
         Assert.That(missing.Select(Path.GetFileName), Is.EqualTo(new[] { "animated-local.png" }));
-        Assert.That(ProxySourceEnumerator.EnumerateFileSources(scene).Select(Path.GetFileName),
-            Does.Contain("unused-layer.png"), "Stored output values must remain available to the asset scan.");
+        Assert.That(
+            ProxySourceEnumerator.EnumerateFileSources(scene).Select(Path.GetFileName),
+            Does.Contain("unused-layer.png"),
+            "Stored output values must remain available to the asset scan."
+        );
     }
 
     [TestCase(false, false, false)]
@@ -751,7 +791,9 @@ public class ProxySourceEnumeratorTests
         Assert.That(layer.AddNodePort(port, out var connection), Is.True);
         Assert.That(connection, Is.Not.Null);
         // The dynamic output keeps the copied value after its destination's base value changes.
-        port.Property!.SetValue(video ? CreateVideoSource("stale-destination.mov") : CreateImageSource("stale-destination.png"));
+        port.Property!.SetValue(
+            video ? CreateVideoSource("stale-destination.mov") : CreateImageSource("stale-destination.png")
+        );
         Element element = ElementWith(drawable);
         Scene scene = CreateScene("layer-output.scene");
         scene.Children.Add(element);
@@ -919,7 +961,11 @@ public class ProxySourceEnumeratorTests
         {
             Assert.That(files, Is.EquivalentTo(expected));
             Assert.That(missing.Select(Path.GetFileName), Is.EquivalentTo(expected));
-            Assert.That(brush.Source.Expression, Is.SameAs(expressionBeforeWalk), "Discovery must not mutate the graph.");
+            Assert.That(
+                brush.Source.Expression,
+                Is.SameAs(expressionBeforeWalk),
+                "Discovery must not mutate the graph."
+            );
         });
     }
 
@@ -1054,8 +1100,11 @@ public class ProxySourceEnumeratorTests
         {
             Assert.That(files, Is.EqualTo(new[] { "inner-upstream.png" }));
             Assert.That(missing.Select(Path.GetFileName), Is.EqualTo(new[] { "inner-upstream.png" }));
-            Assert.That(ProxySourceEnumerator.EnumerateFileSources(scene).Select(Path.GetFileName),
-                Does.Contain("stale-outer-alias.png"), "The broad asset scan must retain stored media for later disconnection.");
+            Assert.That(
+                ProxySourceEnumerator.EnumerateFileSources(scene).Select(Path.GetFileName),
+                Does.Contain("stale-outer-alias.png"),
+                "The broad asset scan must retain stored media for later disconnection."
+            );
         });
     }
 
@@ -1120,8 +1169,10 @@ public class ProxySourceEnumeratorTests
         Element element = ElementWith(drawable);
         string[] expected = [connected ? "replacement.png" : "list-image.png", "list-video.mov"];
 
-        var files = ProxySourceEnumerator.EnumerateFileSources(element, skipDisabledElements: true)
-            .Select(source => Path.GetFileName(source.Uri.LocalPath)).ToArray();
+        var files = ProxySourceEnumerator
+            .EnumerateFileSources(element, skipDisabledElements: true)
+            .Select(source => Path.GetFileName(source.Uri.LocalPath))
+            .ToArray();
         Assert.That(files, Is.EquivalentTo(expected));
         Assert.That(FileNames(element), Is.EqualTo(new[] { "list-video.mov" }));
 
@@ -1175,20 +1226,20 @@ public class ProxySourceEnumeratorTests
         var drawable = new SourceVideo();
         drawable.Source.Value = CreateVideoSource("current.mov");
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = CreateVideoSource("animated.mov") },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = CreateVideoSource("animated.mov") },
+            }
+        );
         drawable.Source.SetKeyFrameAnimation(animation);
         Scene scene = CreateScene("animated.scene");
         scene.Children.Add(ElementWith(drawable));
 
         IReadOnlySet<string> collected = ProxySourceEnumerator.EnumerateFileSources(scene);
 
-        Assert.That(
-            collected.Select(Path.GetFileName),
-            Is.SupersetOf(new[] { "current.mov", "animated.mov" }));
+        Assert.That(collected.Select(Path.GetFileName), Is.SupersetOf(new[] { "current.mov", "animated.mov" }));
     }
 
     [Test]
@@ -1210,7 +1261,10 @@ public class ProxySourceEnumeratorTests
         Assert.Multiple(() =>
         {
             Assert.That(FileNames(element), Is.EqualTo(new[] { "input-video.mov" }));
-            Assert.That(ProxySourceEnumerator.EnumerateFileSources(scene).Select(Path.GetFileName), Does.Contain("input-video.mov"));
+            Assert.That(
+                ProxySourceEnumerator.EnumerateFileSources(scene).Select(Path.GetFileName),
+                Does.Contain("input-video.mov")
+            );
         });
     }
 
@@ -1220,8 +1274,20 @@ public class ProxySourceEnumeratorTests
         Scene scene = CreateScene("input-keyframes.scene");
         var holder = new SourceVideo();
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(5) }, Value = { Value = CreateVideoSource("at-5.mov") } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(6) }, Value = { Value = CreateVideoSource("at-6.mov") } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(5) },
+                Value = { Value = CreateVideoSource("at-5.mov") },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(6) },
+                Value = { Value = CreateVideoSource("at-6.mov") },
+            }
+        );
         holder.Source.SetKeyFrameAnimation(animation);
         var input = new SceneInput { Name = { Value = "Video" } };
         input.PropertyNames.Add(nameof(SourceVideo.Source));
@@ -1237,26 +1303,38 @@ public class ProxySourceEnumeratorTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Missing(scene, MediaTime.FromSeconds(5)).Select(Path.GetFileName), Is.EqualTo(new[] { "at-5.mov" }));
-            Assert.That(Missing(scene, MediaTime.FromSeconds(7)).Select(Path.GetFileName), Is.EqualTo(new[] { "at-6.mov" }));
-            Assert.That(Files(element, new TimeRange(MediaTime.FromSeconds(2), MediaTime.Zero)), Is.EqualTo(new[] { "at-6.mov" }));
+            Assert.That(
+                Missing(scene, MediaTime.FromSeconds(5)).Select(Path.GetFileName),
+                Is.EqualTo(new[] { "at-5.mov" })
+            );
+            Assert.That(
+                Missing(scene, MediaTime.FromSeconds(7)).Select(Path.GetFileName),
+                Is.EqualTo(new[] { "at-6.mov" })
+            );
+            Assert.That(
+                Files(element, new TimeRange(MediaTime.FromSeconds(2), MediaTime.Zero)),
+                Is.EqualTo(new[] { "at-6.mov" })
+            );
         });
     }
 
-    private static IEnumerable<string> FileNames(Element element)
-        => ProxySourceEnumerator.EnumerateVideoSources(element).Select(FileName);
+    private static IEnumerable<string> FileNames(Element element) =>
+        ProxySourceEnumerator.EnumerateVideoSources(element).Select(FileName);
 
     private static string FileName(VideoSource source) => Path.GetFileName(source.Uri.LocalPath);
 
-    private static string[] Files(Element element, TimeRange? window = null)
-        => ProxySourceEnumerator.EnumerateFileSources(element, localRange: window)
-            .Select(source => Path.GetFileName(source.Uri.LocalPath)).Distinct().ToArray();
+    private static string[] Files(Element element, TimeRange? window = null) =>
+        ProxySourceEnumerator
+            .EnumerateFileSources(element, localRange: window)
+            .Select(source => Path.GetFileName(source.Uri.LocalPath))
+            .Distinct()
+            .ToArray();
 
-    private static IReadOnlyList<string> Missing(Scene scene, MediaTime time)
-        => ExportSourceValidator.GetMissingPaths(ExportSourceValidator.CollectRenderableSources(scene, time));
+    private static IReadOnlyList<string> Missing(Scene scene, MediaTime time) =>
+        ExportSourceValidator.GetMissingPaths(ExportSourceValidator.CollectRenderableSources(scene, time));
 
-    private static INestedInputPort NestedPort(GraphNode node, IProperty property)
-        => node.NestedInputPorts.Single(p => ReferenceEquals(p.Property!.GetEngineProperty(), property));
+    private static INestedInputPort NestedPort(GraphNode node, IProperty property) =>
+        node.NestedInputPorts.Single(p => ReferenceEquals(p.Property!.GetEngineProperty(), property));
 
     private static VideoSource CreateVideoSource(string fileName)
     {

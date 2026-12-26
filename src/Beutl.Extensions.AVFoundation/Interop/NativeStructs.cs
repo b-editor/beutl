@@ -13,9 +13,9 @@ internal struct BeutlVideoInfo
     public int FrameRateNum;
     public int FrameRateDen;
     public long NominalFrameCount;
-    public int IsHdr;                 // 0 = SDR, 1 = HDR
-    public int TransferFunction;      // Beutl.Media.BitmapColorTransfer
-    public int ColorPrimaries;        // Beutl.Media.BitmapColorPrimaries
+    public int IsHdr; // 0 = SDR, 1 = HDR
+    public int TransferFunction; // Beutl.Media.BitmapColorTransfer
+    public int ColorPrimaries; // Beutl.Media.BitmapColorPrimaries
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
@@ -26,7 +26,7 @@ internal struct BeutlAudioInfo
     public long DurationNum;
     public long DurationDen;
     public int OutputChannelCount;
-    public uint SpeakerMask;         // WAVEFORMATEXTENSIBLE bits; 0 means discrete channels.
+    public uint SpeakerMask; // WAVEFORMATEXTENSIBLE bits; 0 means discrete channels.
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
@@ -45,17 +45,17 @@ internal struct BeutlVideoEncoderConfig
     public int Height;
     public int SourceWidth;
     public int SourceHeight;
-    public int Codec;                 // 0=Default, 1=H264, 2=JPEG, 3=HEVC
-    public int Bitrate;               // -1 = unspecified
-    public int KeyframeInterval;      // -1 = unspecified
-    public int ProfileLevelH264;      // 0=Default
+    public int Codec; // 0=Default, 1=H264, 2=JPEG, 3=HEVC
+    public int Bitrate; // -1 = unspecified
+    public int KeyframeInterval; // -1 = unspecified
+    public int ProfileLevelH264; // 0=Default
     public int FrameRateNum;
     public int FrameRateDen;
-    public float JpegQuality;         // < 0 = unspecified
-    public int IsHdr;                 // 0 = SDR, 1 = HDR
-    public int ColorTransfer;         // Beutl.Media.BitmapColorTransfer
-    public int ColorPrimaries;        // Beutl.Media.BitmapColorPrimaries
-    public int YCbCrMatrix;           // BeutlYCbCrMatrix
+    public float JpegQuality; // < 0 = unspecified
+    public int IsHdr; // 0 = SDR, 1 = HDR
+    public int ColorTransfer; // Beutl.Media.BitmapColorTransfer
+    public int ColorPrimaries; // Beutl.Media.BitmapColorPrimaries
+    public int YCbCrMatrix; // BeutlYCbCrMatrix
 }
 
 internal enum BeutlYCbCrMatrix
@@ -73,11 +73,11 @@ internal struct BeutlAudioEncoderConfig
     public int SampleRate;
     public int ChannelCount;
     public int FormatFourCC;
-    public int Bitrate;                    // -1 = unspecified
-    public int Quality;                    // -1 = Default
+    public int Bitrate; // -1 = unspecified
+    public int Quality; // -1 = Default
     public int LinearPcmBitDepth;
-    public int LinearPcmFlags;             // bit0=Float, bit1=BigEndian, bit2=NonInterleaved
+    public int LinearPcmFlags; // bit0=Float, bit1=BigEndian, bit2=NonInterleaved
     public int InputChannelCount;
     public uint InputSpeakerMask;
-    public uint OutputSpeakerMask;         // The default layout of ChannelCount speakers, used when it differs from the input's.
+    public uint OutputSpeakerMask; // The default layout of ChannelCount speakers, used when it differs from the input's.
 }

@@ -24,7 +24,7 @@ public sealed class GeometryShapePlacementTests
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "element.belm"))
+            Uri = new Uri(Path.Combine(dir, "element.belm")),
         };
 
         var figure = new PathFigure();
@@ -36,7 +36,7 @@ public sealed class GeometryShapePlacementTests
         {
             Name = { Value = "placement probe" },
             Data = { Value = new PathGeometry { Figures = { figure } } },
-            Fill = { Value = new SolidColorBrush(Colors.White) }
+            Fill = { Value = new SolidColorBrush(Colors.White) },
         };
         element.AddObject(shape);
         scene.Children.Add(element);
@@ -47,7 +47,9 @@ public sealed class GeometryShapePlacementTests
             MediaTime.FromSeconds(1),
             Path.Combine(dir, "placement.png"),
             renderScale: 1,
-            CancellationToken.None, fonts: TestFonts.Manager);
+            CancellationToken.None,
+            fonts: TestFonts.Manager
+        );
 
         var visibility = response.VisibilityAnalysis!;
         double centerX = (visibility.Left + visibility.Right + 1) / 2.0;

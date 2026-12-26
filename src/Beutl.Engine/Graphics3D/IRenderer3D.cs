@@ -18,8 +18,8 @@ public interface IRenderer3D : IDisposable
 {
     /// <summary>Creates a renderer whose lifetime is owned by the caller.</summary>
     /// <remarks>Call this method on the graphics context's owning thread.</remarks>
-    static IRenderer3D Create(Beutl.Graphics.Backend.IGraphicsContext context, float surfaceDensity = 1)
-        => Create(context, surfaceDensity, 1);
+    static IRenderer3D Create(Beutl.Graphics.Backend.IGraphicsContext context, float surfaceDensity = 1) =>
+        Create(context, surfaceDensity, 1);
 
     /// <summary>Creates a caller-owned renderer with the requested sample count.</summary>
     /// <param name="context">The graphics context to render with.</param>
@@ -29,7 +29,8 @@ public interface IRenderer3D : IDisposable
     static IRenderer3D Create(IGraphicsContext context, float surfaceDensity, int sampleCount)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (!float.IsFinite(surfaceDensity) || surfaceDensity <= 0) throw new ArgumentOutOfRangeException(nameof(surfaceDensity));
+        if (!float.IsFinite(surfaceDensity) || surfaceDensity <= 0)
+            throw new ArgumentOutOfRangeException(nameof(surfaceDensity));
         return new Renderer3D(context, sampleCount) { SurfaceDensity = surfaceDensity };
     }
 
@@ -88,7 +89,8 @@ public interface IRenderer3D : IDisposable
         Color ambientColor,
         float ambientIntensity,
         Object3D.Resource? gizmoTarget = null,
-        GizmoMode gizmoMode = GizmoMode.None);
+        GizmoMode gizmoMode = GizmoMode.None
+    );
 
     /// <summary>Renders the 3D scene with an optional skybox over the background color.</summary>
     /// <remarks>
@@ -105,9 +107,19 @@ public interface IRenderer3D : IDisposable
         float ambientIntensity,
         Object3D.Resource? gizmoTarget,
         GizmoMode gizmoMode,
-        Skybox3D.Resource? skybox)
-        => Render(compositionContext, camera, objects, lights, backgroundColor, ambientColor,
-            ambientIntensity, gizmoTarget, gizmoMode);
+        Skybox3D.Resource? skybox
+    ) =>
+        Render(
+            compositionContext,
+            camera,
+            objects,
+            lights,
+            backgroundColor,
+            ambientColor,
+            ambientIntensity,
+            gizmoTarget,
+            gizmoMode
+        );
 
     /// <summary>
     /// Creates a SkiaSharp surface from the rendered output.
@@ -152,6 +164,6 @@ public interface IRenderer3D : IDisposable
         System.Numerics.Vector3 gizmoPosition,
         System.Numerics.Quaternion gizmoOrientation,
         GizmoMode gizmoMode,
-        GizmoSpace gizmoSpace)
-        => GizmoAxis.None;
+        GizmoSpace gizmoSpace
+    ) => GizmoAxis.None;
 }

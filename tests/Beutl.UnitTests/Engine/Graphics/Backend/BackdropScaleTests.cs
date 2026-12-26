@@ -11,14 +11,20 @@ public class BackdropScaleTests
 {
     private static (double cx, double cy, int n) WhiteCentroid(Bitmap bmp)
     {
-        double cx = 0, cy = 0;
+        double cx = 0,
+            cy = 0;
         int n = 0;
         for (int y = 0; y < bmp.Height; y++)
         {
             for (int x = 0; x < bmp.Width; x++)
             {
                 var p = bmp.SKBitmap.GetPixel(x, y);
-                if (p.Red > 150 && p.Green > 150 && p.Blue > 150) { n++; cx += x; cy += y; }
+                if (p.Red > 150 && p.Green > 150 && p.Blue > 150)
+                {
+                    n++;
+                    cx += x;
+                    cy += y;
+                }
             }
         }
 
@@ -73,11 +79,14 @@ public class BackdropScaleTests
             const int dev = 200; // ceil(100 logical x w)
 
             using var snapshot = new SnapshotBackdropRenderNode();
-            using var renderer = new RenderNodeRenderer(snapshot, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                snapshot,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                }
+            );
 
             // 1. Capture on a flush-style canvas (SurfaceDensity = w).
             using RenderTarget captureTarget = RenderTarget.Create(dev, dev)!;
@@ -102,7 +111,6 @@ public class BackdropScaleTests
             Assert.That(n, Is.GreaterThan(2000), "backdrop content missing/clipped — captured density was wrong");
             Assert.That(cx, Is.EqualTo(100.0).Within(5.0), $"backdrop double-scaled horizontally (cx={cx})");
             Assert.That(cy, Is.EqualTo(100.0).Within(5.0), $"backdrop double-scaled vertically (cy={cy})");
-
         });
     }
 
@@ -114,11 +122,14 @@ public class BackdropScaleTests
         {
             GpuResourceReclaimQueue.FlushAndDrain();
             using var snapshot = new SnapshotBackdropRenderNode();
-            using var renderer = new RenderNodeRenderer(snapshot, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                snapshot,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                }
+            );
 
             using RenderTarget captureTarget = RenderTarget.Create(64, 64)!;
             var captureFlushes = new List<ImmediateCanvasFlushKind>();
@@ -146,7 +157,8 @@ public class BackdropScaleTests
                 Assert.That(
                     captureFlushes,
                     Has.None.EqualTo(ImmediateCanvasFlushKind.PrepareForSampling),
-                    "GPU backdrop capture should keep its fallback GPU-resident without synchronous CPU readback.");
+                    "GPU backdrop capture should keep its fallback GPU-resident without synchronous CPU readback."
+                );
                 Assert.That(n, Is.GreaterThan(800));
                 Assert.That(cx, Is.EqualTo(32.0).Within(2.0));
                 Assert.That(cy, Is.EqualTo(32.0).Within(2.0));
@@ -159,11 +171,14 @@ public class BackdropScaleTests
     {
         VulkanTestEnvironment.EnsureAvailable();
         using var snapshot = new SnapshotBackdropRenderNode();
-        using var renderer = new RenderNodeRenderer(snapshot, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            snapshot,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {

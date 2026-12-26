@@ -13,7 +13,12 @@ namespace Beutl.Editor.Components.ElementPropertyTab.Views;
 internal sealed partial class GroupContentSection : UserControl
 {
     // What is in a group of the group starts below the name of that one.
-    public static readonly IValueConverter Indent = new FuncValueConverter<int, Thickness>(depth => new Thickness(depth * 16, 0, 0, 0));
+    public static readonly IValueConverter Indent = new FuncValueConverter<int, Thickness>(depth => new Thickness(
+        depth * 16,
+        0,
+        0,
+        0
+    ));
 
     public GroupContentSection()
     {
@@ -24,10 +29,16 @@ internal sealed partial class GroupContentSection : UserControl
 
     private async void AddClick(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is not { } viewModel) return;
+        if (ViewModel is not { } viewModel)
+            return;
 
-        object? picked = await PickerGuard.RunAsync(this, addButton, () => LibraryItemPickerHelper.ShowAsync(
-            this, viewModel.CreatePicker(CoreObjectPickerHelper.GetRenderServices(this, viewModel)), KnownLibraryItemFormats.EngineObject));
+        object? picked = await PickerGuard.RunAsync(this, addButton, () =>
+            LibraryItemPickerHelper.ShowAsync(
+                this,
+                viewModel.CreatePicker(CoreObjectPickerHelper.GetRenderServices(this, viewModel)),
+                KnownLibraryItemFormats.EngineObject
+            )
+        );
         switch (picked)
         {
             case Type type:
@@ -41,7 +52,8 @@ internal sealed partial class GroupContentSection : UserControl
 
     private void MemberClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: GroupMemberViewModel member }) ViewModel?.Select(member.Element);
+        if (sender is Control { DataContext: GroupMemberViewModel member })
+            ViewModel?.Select(member.Element);
     }
 
     // The eye is in the row, whose click selects.

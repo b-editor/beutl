@@ -29,15 +29,20 @@ public sealed partial class TimelineTabViewModel
 
     private void EnforceSingleToolMode(ReactivePropertySlim<bool> activeMode)
     {
-        if (_updatingToolMode) return;
+        if (_updatingToolMode)
+            return;
 
         _updatingToolMode = true;
         try
         {
-            if (!ReferenceEquals(activeMode, IsRazorMode)) IsRazorMode.Value = false;
-            if (!ReferenceEquals(activeMode, IsSlipMode)) IsSlipMode.Value = false;
-            if (!ReferenceEquals(activeMode, IsRollMode)) IsRollMode.Value = false;
-            if (!ReferenceEquals(activeMode, IsSlideMode)) IsSlideMode.Value = false;
+            if (!ReferenceEquals(activeMode, IsRazorMode))
+                IsRazorMode.Value = false;
+            if (!ReferenceEquals(activeMode, IsSlipMode))
+                IsSlipMode.Value = false;
+            if (!ReferenceEquals(activeMode, IsRollMode))
+                IsRollMode.Value = false;
+            if (!ReferenceEquals(activeMode, IsSlideMode))
+                IsSlideMode.Value = false;
         }
         finally
         {
@@ -77,18 +82,26 @@ public sealed partial class TimelineTabViewModel
     // NumericUpDown, and MaskedTextBox, so inspect the Source visual ancestor chain.
     internal static bool IsTextInputSource(object? source)
     {
-        if (source is not Visual visual) return false;
+        if (source is not Visual visual)
+            return false;
         return visual.FindAncestorOfType<TextBox>(includeSelf: true) is not null;
     }
 
-    internal enum NudgeUnit { Frame, Large, Second }
+    internal enum NudgeUnit
+    {
+        Frame,
+        Large,
+        Second,
+    }
 
     internal void NudgeSelectedElements(int direction, NudgeUnit unit)
     {
-        if (SelectedElements.FirstOrDefault() is not { } first) return;
+        if (SelectedElements.FirstOrDefault() is not { } first)
+            return;
 
         Element[] targets = first.EditableTargets();
-        if (targets.Length == 0) return;
+        if (targets.Length == 0)
+            return;
 
         Rational rate = Scene.GetFrameRate();
         int frames = unit switch
@@ -99,13 +112,13 @@ public sealed partial class TimelineTabViewModel
             _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "Unhandled NudgeUnit."),
         };
 
-        EditorContext.GetRequiredService<IElementNudgeService>()
-            .Nudge(Scene, targets, frames);
+        EditorContext.GetRequiredService<IElementNudgeService>().Nudge(Scene, targets, frames);
     }
 
     internal void FlushPendingNudgeCommit()
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
         try
         {
             EditorContext.GetRequiredService<IElementNudgeService>().Flush();
@@ -118,12 +131,12 @@ public sealed partial class TimelineTabViewModel
 
     public void RazorSplitAt(MediaTime time)
     {
-        Element[] models = Scene.Children
-            .Where(e => e.Range.Contains(time) && !Scene.IsElementLocked(e))
-            .ToArray();
-        if (models.Length == 0) return;
+        Element[] models = Scene.Children.Where(e => e.Range.Contains(time) && !Scene.IsElementLocked(e)).ToArray();
+        if (models.Length == 0)
+            return;
 
-        EditorContext.GetRequiredService<IElementStructureService>()
+        EditorContext
+            .GetRequiredService<IElementStructureService>()
             .Split(Scene, models, time.RoundToFrame(Scene.GetFrameRate(), MidpointRounding.AwayFromZero));
     }
 }

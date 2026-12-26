@@ -29,8 +29,12 @@ public static class TimeDisplayFormatter
         TimecodeCounting counting = TimecodeCounting.For(frameRate);
         return format switch
         {
-            TimeDisplayFormat.Timecode => FormatTimecode(time.ToFrame(frameRate, MidpointRounding.AwayFromZero), counting),
-            TimeDisplayFormat.Frames => time.ToFrame(frameRate, MidpointRounding.AwayFromZero).ToString(CultureInfo.InvariantCulture),
+            TimeDisplayFormat.Timecode => FormatTimecode(
+                time.ToFrame(frameRate, MidpointRounding.AwayFromZero),
+                counting
+            ),
+            TimeDisplayFormat.Frames => time.ToFrame(frameRate, MidpointRounding.AwayFromZero)
+                .ToString(CultureInfo.InvariantCulture),
             _ => time.ToTimeSpan().ToString(@"hh\:mm\:ss\.ff", CultureInfo.InvariantCulture),
         };
     }
@@ -46,7 +50,8 @@ public static class TimeDisplayFormatter
         ulong seconds = number / counting.Base;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{(frame < 0 ? "-" : "")}{seconds / 3600:00}:{seconds / 60 % 60:00}:{seconds % 60:00}{(counting.Dropped > 0 ? ';' : ':')}{frames.ToString(counting.FramesFormat, CultureInfo.InvariantCulture)}");
+            $"{(frame < 0 ? "-" : "")}{seconds / 3600:00}:{seconds / 60 % 60:00}:{seconds % 60:00}{(counting.Dropped > 0 ? ';' : ':')}{frames.ToString(counting.FramesFormat, CultureInfo.InvariantCulture)}"
+        );
     }
 }
 
@@ -69,7 +74,8 @@ internal readonly record struct TimecodeCounting(ulong Base, int Dropped)
             throw new ArgumentOutOfRangeException(nameof(frameRate), frameRate, "The frame rate must be positive.");
 
         // 29.97 fps (30000/1001) skips 2 numbers a minute and 59.94 fps (60000/1001) skips 4.
-        int dropped = numerator * 1001 == denominator * 30000 ? 2
+        int dropped =
+            numerator * 1001 == denominator * 30000 ? 2
             : numerator * 1001 == denominator * 60000 ? 4
             : 0;
         return new TimecodeCounting((ulong)((numerator + denominator - 1) / denominator), dropped);
@@ -107,7 +113,14 @@ internal readonly record struct TimecodeCounting(ulong Base, int Dropped)
 
     // The frame that a timecode names. A field past its range makes it invalid, and a frame past the range of a long out
     // of range. In drop-frame a number that is skipped names the frame after it, the first of its minute.
-    public bool TryGetFrame(ulong hours, ulong minutes, ulong seconds, ulong frames, out long frame, out GotoTimecodeError error)
+    public bool TryGetFrame(
+        ulong hours,
+        ulong minutes,
+        ulong seconds,
+        ulong frames,
+        out long frame,
+        out GotoTimecodeError error
+    )
     {
         frame = 0;
         if (minutes >= 60 || seconds >= 60 || frames >= Base)

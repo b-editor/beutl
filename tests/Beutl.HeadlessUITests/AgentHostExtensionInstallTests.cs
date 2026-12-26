@@ -42,8 +42,10 @@ public sealed class AgentHostExtensionInstallTests
         _changes = new AppRootFileBackup("packageChanges.json");
         File.Delete(_changes.Path);
         Directory.CreateDirectory(Helper.LocalSourcePath);
-        File.WriteAllText(_config.Path,
-            """<configuration><packageSources><clear /><add key="Beutl Local Packages" value="packageSource" /></packageSources></configuration>""");
+        File.WriteAllText(
+            _config.Path,
+            """<configuration><packageSources><clear /><add key="Beutl Local Packages" value="packageSource" /></packageSources></configuration>"""
+        );
     }
 
     [TearDown]
@@ -81,14 +83,21 @@ public sealed class AgentHostExtensionInstallTests
         Assert.That((await client.ListToolsAsync()).Select(tool => tool.Name), Does.Contain("install_extension"));
         if (source == "store")
         {
-            JsonObject search = Success(await client.CallToolAsync("search_extensions",
-                new Dictionary<string, object?> { ["query"] = "test" }));
+            JsonObject search = Success(
+                await client.CallToolAsync("search_extensions", new Dictionary<string, object?> { ["query"] = "test" })
+            );
             Assert.That(search["extensions"]![0]!["packageId"]!.GetValue<string>(), Is.EqualTo(package.Id));
             Assert.That(store.SearchType, Is.EqualTo("extension"));
-            JsonObject featured = Success(await client.CallToolAsync("list_store_extensions",
-                new Dictionary<string, object?> { ["offset"] = 3, ["limit"] = 7 }));
-            Assert.That(featured["extensions"]![0]!["packageId"]!.GetValue<string>(),
-                Is.EqualTo(store.FeaturedPackageName));
+            JsonObject featured = Success(
+                await client.CallToolAsync(
+                    "list_store_extensions",
+                    new Dictionary<string, object?> { ["offset"] = 3, ["limit"] = 7 }
+                )
+            );
+            Assert.That(
+                featured["extensions"]![0]!["packageId"]!.GetValue<string>(),
+                Is.EqualTo(store.FeaturedPackageName)
+            );
             Assert.That(store.FeaturedType, Is.EqualTo("extension"));
             Assert.That(store.FeaturedStart, Is.EqualTo("3"));
             Assert.That(store.FeaturedCount, Is.EqualTo("7"));
@@ -100,9 +109,9 @@ public sealed class AgentHostExtensionInstallTests
             {
                 "store" => package.Id,
                 "path" => WriteArchive(archive),
-                _ => DownloadUrl
+                _ => DownloadUrl,
             },
-            ["instanceId"] = host.InstanceId
+            ["instanceId"] = host.InstanceId,
         };
         JsonObject installed = Success(await client.CallToolAsync("install_extension", arguments));
         Assert.That(installed["status"]!.GetValue<string>(), Is.EqualTo("installed"));
@@ -110,7 +119,10 @@ public sealed class AgentHostExtensionInstallTests
         Assert.That(registry.Read().Single().ToolsVersion, Is.EqualTo(1));
         Assert.That((await client.ListToolsAsync()).Select(tool => tool.Name), Does.Contain(ListedName(package)));
         CallToolResult result = await client.CallToolAsync(ListedName(package));
-        Assert.That(result.Content.OfType<TextContentBlock>().Single().Text, Is.EqualTo("from the installed extension"));
+        Assert.That(
+            result.Content.OfType<TextContentBlock>().Single().Text,
+            Is.EqualTo("from the installed extension")
+        );
 
         JsonObject listed = FindExtension(Success(await client.CallToolAsync("list_installed_extensions")), package.Id);
         Assert.That(listed["loadedVersion"]!.GetValue<string>(), Is.EqualTo(package.Version.ToString()));
@@ -118,19 +130,35 @@ public sealed class AgentHostExtensionInstallTests
         JsonObject retried = Success(await client.CallToolAsync("install_extension", arguments));
         Assert.That(retried["status"]!.GetValue<string>(), Is.EqualTo("already_installed"));
         Assert.That(app.GetResource<PackageManager>().FindLoadedPackage(package.Id), Has.Length.EqualTo(1));
-        Assert.That(store.Downloads, Is.EqualTo(source == "path" ? 0 : source == "url" ? 2 : 1));
+        Assert.That(
+            store.Downloads,
+            Is.EqualTo(
+                source == "path" ? 0
+                : source == "url" ? 2
+                : 1
+            )
+        );
         if (source == "path")
         {
             var replacement = new PackageIdentity(package.Id, NuGetVersion.Parse("2.0.0"));
-            AssertError(await client.CallToolAsync("install_extension", new Dictionary<string, object?>
-            {
-                ["path"] = WriteArchive(TestPackages.CreateExtensionNupkg(replacement))
-            }), "extension_version_conflict");
+            AssertError(
+                await client.CallToolAsync(
+                    "install_extension",
+                    new Dictionary<string, object?>
+                    {
+                        ["path"] = WriteArchive(TestPackages.CreateExtensionNupkg(replacement)),
+                    }
+                ),
+                "extension_version_conflict"
+            );
             string otherArchive = Helper.GetNupkgFilePath(package.Id, package.Version.ToString());
-            AssertError(await client.CallToolAsync("install_extension", new Dictionary<string, object?>
-            {
-                ["path"] = otherArchive
-            }), "extension_archive_conflict");
+            AssertError(
+                await client.CallToolAsync(
+                    "install_extension",
+                    new Dictionary<string, object?> { ["path"] = otherArchive }
+                ),
+                "extension_archive_conflict"
+            );
         }
 
         app.GetResource<PackageChangesQueue>().UninstallQueue(package);
@@ -152,12 +180,12 @@ public sealed class AgentHostExtensionInstallTests
         {
             "corrupt" => "not an archive"u8.ToArray(),
             "api" => TestPackages.CreateIncompatibleNupkg(package, _cleanup),
-            _ => TestPackages.CreateExtensionNupkg(package, requireLicenseAcceptance: problem == "license")
+            _ => TestPackages.CreateExtensionNupkg(package, requireLicenseAcceptance: problem == "license"),
         };
         using var store = new PackageStore(package, archive)
         {
             CorrectHash = problem != "hash",
-            PurchaseRequired = problem == "unowned"
+            PurchaseRequired = problem == "unowned",
         };
         await using var app = CreateApplication(store, out EditorService editor);
         await using var host = CreateHost(editor, _directory, "extension-install-token");
@@ -171,7 +199,8 @@ public sealed class AgentHostExtensionInstallTests
         Assert.That(new InstalledPackageRepository().ExistsPackage(package), Is.False);
         Assert.That(app.GetResource<PackageManager>().FindLoadedPackage(package.Id), Is.Empty);
         Assert.That(new PackageChangesQueue().GetInstalls(), Does.Not.Contain(package));
-        if (problem == "unowned") Assert.That(store.Downloads, Is.Zero);
+        if (problem == "unowned")
+            Assert.That(store.Downloads, Is.Zero);
     }
 
     [AvaloniaTest]
@@ -188,10 +217,14 @@ public sealed class AgentHostExtensionInstallTests
             await using var host = CreateHost(editor, _directory, "extension-install-token");
             await host.StartAsync();
             await using McpClient client = await ConnectAsync(host);
-            JsonObject response = Success(await client.CallToolAsync("install_extension",
-                new Dictionary<string, object?> { ["path"] = path }));
+            JsonObject response = Success(
+                await client.CallToolAsync("install_extension", new Dictionary<string, object?> { ["path"] = path })
+            );
             Assert.That(response["status"]!.GetValue<string>(), Is.EqualTo("restart_required"));
-            Assert.That((await client.ListToolsAsync()).Select(tool => tool.Name), Does.Not.Contain(ListedName(package)));
+            Assert.That(
+                (await client.ListToolsAsync()).Select(tool => tool.Name),
+                Does.Not.Contain(ListedName(package))
+            );
             var status = FindExtension(Success(await client.CallToolAsync("list_installed_extensions")), package.Id);
             Assert.That(status["installedVersion"]!.GetValue<string>(), Is.EqualTo(package.Version.ToString()));
             Assert.That(status["restartRequired"]!.GetValue<bool>(), Is.True);
@@ -204,7 +237,10 @@ public sealed class AgentHostExtensionInstallTests
         await using var reopenedHost = CreateHost(reopenedEditor, _directory, "extension-install-token");
         await reopenedHost.StartAsync();
         await using McpClient reopenedClient = await ConnectAsync(reopenedHost);
-        Assert.That((await reopenedClient.ListToolsAsync()).Select(tool => tool.Name), Does.Contain(ListedName(package)));
+        Assert.That(
+            (await reopenedClient.ListToolsAsync()).Select(tool => tool.Name),
+            Does.Contain(ListedName(package))
+        );
         await UnloadAsync(reopened, package);
     }
 
@@ -220,7 +256,7 @@ public sealed class AgentHostExtensionInstallTests
             {
                 started.TrySetResult();
                 await Task.Delay(Timeout.InfiniteTimeSpan, token);
-            }
+            },
         };
         await using var app = CreateApplication(store, out EditorService editor);
         var tools = new AgentHostExtensionTools(editor, TestShell.Project);
@@ -262,10 +298,14 @@ public sealed class AgentHostExtensionInstallTests
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var results = await Task.WhenAll(
             firstTools.InstallExtension(path: firstPath, cancellationToken: deadline.Token),
-            secondTools.InstallExtension(path: secondPath, cancellationToken: deadline.Token));
+            secondTools.InstallExtension(path: secondPath, cancellationToken: deadline.Token)
+        );
 
-        Assert.That(results.Select(result => result.Value?.Status), Is.EqualTo(new[] { "installed", "installed" }),
-            () => JsonSerializer.Serialize(results));
+        Assert.That(
+            results.Select(result => result.Value?.Status),
+            Is.EqualTo(new[] { "installed", "installed" }),
+            () => JsonSerializer.Serialize(results)
+        );
         cleaner.Clean(cleanup, new Progress<double>());
         Assert.That(new InstalledPackageRepository().GetLocalPackages(), Does.Contain(first).And.Contain(second));
         Assert.That(Directory.Exists(cached), Is.True);
@@ -296,8 +336,10 @@ public sealed class AgentHostExtensionInstallTests
         string[] ids = [.. response.Value!.Extensions.Select(item => item.PackageId)];
         Assert.That(ids, Does.Contain(extension.Id));
         Assert.That(ids, Does.Not.Contain(data.Id));
-        Assert.That(response.Value.Extensions.Single(item => item.PackageId == extension.Id).PendingInstallVersion,
-            Is.EqualTo(extension.Version.ToString()));
+        Assert.That(
+            response.Value.Extensions.Single(item => item.PackageId == extension.Id).PendingInstallVersion,
+            Is.EqualTo(extension.Version.ToString())
+        );
     }
 
     [AvaloniaTest]
@@ -337,10 +379,13 @@ public sealed class AgentHostExtensionInstallTests
         await host.StartAsync();
         await using McpClient client = await ConnectAsync(host);
 
-        AssertError(await client.CallToolAsync("install_extension", new Dictionary<string, object?>
-        {
-            ["path"] = WriteArchive(TestPackages.CreateExtensionNupkg(package))
-        }), "extension_version_conflict");
+        AssertError(
+            await client.CallToolAsync(
+                "install_extension",
+                new Dictionary<string, object?> { ["path"] = WriteArchive(TestPackages.CreateExtensionNupkg(package)) }
+            ),
+            "extension_version_conflict"
+        );
         Assert.That(new InstalledPackageRepository().ExistsPackage(package), Is.False);
     }
 
@@ -380,8 +425,12 @@ public sealed class AgentHostExtensionInstallTests
         var installer = app.GetResource<PackageInstaller>();
         string directory = Helper.ResolveInstalledDirectory(package);
         PackageUninstallContext context = installer.PrepareForUninstall(directory);
-        var held = new FileStream(Path.Combine(Helper.AppRoot, ".package-file-changes.lock"),
-            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var held = new FileStream(
+            Path.Combine(Helper.AppRoot, ".package-file-changes.lock"),
+            FileMode.OpenOrCreate,
+            FileAccess.ReadWrite,
+            FileShare.None
+        );
         try
         {
             Task release = Task.Run(async () =>
@@ -409,15 +458,17 @@ public sealed class AgentHostExtensionInstallTests
         PackageIdentity package = NewPackage();
         using var store = new PackageStore(package, TestPackages.CreateExtensionNupkg(package))
         {
-            RedirectToInsecureUrl = true
+            RedirectToInsecureUrl = true,
         };
         await using var app = CreateApplication(store, out EditorService editor);
         await using var host = CreateHost(editor, _directory, "extension-install-token");
         await host.StartAsync();
         await using McpClient client = await ConnectAsync(host);
 
-        AssertError(await client.CallToolAsync("install_extension",
-            new Dictionary<string, object?> { ["url"] = DownloadUrl }), "extension_install_failed");
+        AssertError(
+            await client.CallToolAsync("install_extension", new Dictionary<string, object?> { ["url"] = DownloadUrl }),
+            "extension_install_failed"
+        );
         Assert.That(new InstalledPackageRepository().ExistsPackage(package), Is.False);
         Assert.That(Directory.Exists(Helper.PackagePathResolver.GetInstallPath(package)), Is.False);
         Assert.That(store.Downloads, Is.EqualTo(1));
@@ -440,15 +491,24 @@ public sealed class AgentHostExtensionInstallTests
             "refused" => new RefusedConnection(),
             "unresolved" => new PackageStore(NewPackage(), [])
             {
-                Intercept = _ => throw new HttpRequestException("No such host is known.",
-                    new SocketException((int)SocketError.HostNotFound))
+                Intercept = _ =>
+                    throw new HttpRequestException(
+                        "No such host is known.",
+                        new SocketException((int)SocketError.HostNotFound)
+                    ),
             },
             "timeout" => new PackageStore(NewPackage(), [])
             {
-                Intercept = _ => throw new TaskCanceledException(
-                    "The request was canceled due to the configured HttpClient.Timeout.", new TimeoutException())
+                Intercept = _ =>
+                    throw new TaskCanceledException(
+                        "The request was canceled due to the configured HttpClient.Timeout.",
+                        new TimeoutException()
+                    ),
             },
-            _ => new PackageStore(NewPackage(), []) { Intercept = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) },
+            _ => new PackageStore(NewPackage(), [])
+            {
+                Intercept = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
+            },
         };
         await using var app = CreateApplication(store, out EditorService editor);
         var tools = new AgentHostExtensionTools(editor, TestShell.Project);
@@ -471,7 +531,11 @@ public sealed class AgentHostExtensionInstallTests
     [TestCase("packageId", false, "store_request_failed")]
     [TestCase("packageId", true, "store_request_failed")]
     [TestCase("url", true, "extension_install_failed")]
-    public async Task Failed_download_is_a_store_failure_only_for_a_package_id(string source, bool downloadOnly, string code)
+    public async Task Failed_download_is_a_store_failure_only_for_a_package_id(
+        string source,
+        bool downloadOnly,
+        string code
+    )
     {
         await TestReset.ResetShellAsync();
         PackageIdentity package = NewPackage();
@@ -481,16 +545,20 @@ public sealed class AgentHostExtensionInstallTests
             Intercept = uri =>
             {
                 if (!downloadOnly || uri.AbsoluteUri == DownloadUrl)
-                    throw new HttpRequestException("The network is unreachable.", new SocketException((int)SocketError.NetworkUnreachable));
+                    throw new HttpRequestException(
+                        "The network is unreachable.",
+                        new SocketException((int)SocketError.NetworkUnreachable)
+                    );
                 return null;
-            }
+            },
         };
         await using var app = CreateApplication(store, out EditorService editor);
         var tools = new AgentHostExtensionTools(editor, TestShell.Project);
 
-        var result = source == "packageId"
-            ? await tools.InstallExtension(packageId: package.Id)
-            : await tools.InstallExtension(url: DownloadUrl);
+        var result =
+            source == "packageId"
+                ? await tools.InstallExtension(packageId: package.Id)
+                : await tools.InstallExtension(url: DownloadUrl);
 
         Assert.Multiple(() =>
         {
@@ -513,7 +581,8 @@ public sealed class AgentHostExtensionInstallTests
         PackageIdentity package = NewPackage();
         using var store = new PackageStore(package, TestPackages.CreateExtensionNupkg(package))
         {
-            Intercept = uri => uri.AbsoluteUri == DownloadUrl ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) : null
+            Intercept = uri =>
+                uri.AbsoluteUri == DownloadUrl ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) : null,
         };
         await using var app = CreateApplication(store, out EditorService editor);
         var tools = new AgentHostExtensionTools(editor, TestShell.Project);
@@ -540,7 +609,9 @@ public sealed class AgentHostExtensionInstallTests
         // The MCP server hands the request's token to the error mapper this way.
         using IDisposable request = ToolCallCancellationContext.Begin(cancel.Token);
 
-        Task<ToolResult<AgentHostExtensionTools.SearchResponse>> call = tools.SearchExtensions("test", cancellationToken: cancel.Token).AsTask();
+        Task<ToolResult<AgentHostExtensionTools.SearchResponse>> call = tools
+            .SearchExtensions("test", cancellationToken: cancel.Token)
+            .AsTask();
         await started.Task.WaitAsync(s_timeout);
         await cancel.CancelAsync();
         var result = await call.WaitAsync(s_timeout);
@@ -555,7 +626,7 @@ public sealed class AgentHostExtensionInstallTests
         // Refit wraps whatever the request pipeline throws in an ApiRequestException, so a bug in it arrives that way too.
         using var store = new PackageStore(NewPackage(), [])
         {
-            Intercept = _ => throw new InvalidOperationException("The request pipeline is broken.")
+            Intercept = _ => throw new InvalidOperationException("The request pipeline is broken."),
         };
         await using var app = CreateApplication(store, out EditorService editor);
         var tools = new AgentHostExtensionTools(editor, TestShell.Project);
@@ -565,8 +636,11 @@ public sealed class AgentHostExtensionInstallTests
         Assert.That(result.Error?.Code, Is.EqualTo("internal_error"), result.Error?.Message);
     }
 
-    private static JsonObject FindExtension(JsonObject response, string packageId)
-        => response["extensions"]!.AsArray().OfType<JsonObject>().Single(item => item["packageId"]!.GetValue<string>() == packageId);
+    private static JsonObject FindExtension(JsonObject response, string packageId) =>
+        response["extensions"]!
+            .AsArray()
+            .OfType<JsonObject>()
+            .Single(item => item["packageId"]!.GetValue<string>() == packageId);
 
     private static async Task UnloadAsync(BeutlApiApplication app, PackageIdentity package)
     {
@@ -580,9 +654,17 @@ public sealed class AgentHostExtensionInstallTests
     private static BeutlApiApplication CreateApplication(HttpMessageHandler store, out EditorService editor)
     {
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var app = new BeutlApiApplication(new HttpClient(store, disposeHandler: false), provider,
-            TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, disposeHandler: false));
-        editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions) { ApiApplication = app };
+        var app = new BeutlApiApplication(
+            new HttpClient(store, disposeHandler: false),
+            provider,
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig,
+            () => new HttpClient(store, disposeHandler: false)
+        );
+        editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions)
+        {
+            ApiApplication = app,
+        };
         return app;
     }
 
@@ -603,7 +685,10 @@ public sealed class AgentHostExtensionInstallTests
     private byte[] CreateToolPackage(PackageIdentity package)
     {
         string runtime = Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "System.Runtime.dll");
-        string assembly = TestPackages.Compile(_directory, "InstalledMcpExtension", $$"""
+        string assembly = TestPackages.Compile(
+            _directory,
+            "InstalledMcpExtension",
+            $$"""
             using System.Collections.Generic;
             using System.Threading;
             using System.Threading.Tasks;
@@ -618,13 +703,18 @@ public sealed class AgentHostExtensionInstallTests
                 public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
                     => new(McpToolResult.Text("from the installed extension"));
             }
-            """, typeof(McpToolExtension).Assembly.Location, typeof(JsonElement).Assembly.Location, runtime);
+            """,
+            typeof(McpToolExtension).Assembly.Location,
+            typeof(JsonElement).Assembly.Location,
+            runtime
+        );
         return TestPackages.CreateExtensionNupkg(package, assembly);
     }
 
     private sealed class PackageStore(PackageIdentity package, byte[] archive) : HttpMessageHandler
     {
         public Func<CancellationToken, Task>? BeforeDownload { get; init; }
+
         // Answers a request in the Store's place. It throws what the network would, or returns null to leave the request to the Store.
         public Func<Uri, HttpResponseMessage?>? Intercept { get; init; }
         public bool CorrectHash { get; init; } = true;
@@ -638,7 +728,10 @@ public sealed class AgentHostExtensionInstallTests
         public string? FeaturedStart { get; private set; }
         public string? FeaturedCount { get; private set; }
 
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             Uri uri = request.RequestUri!;
             if (Intercept?.Invoke(uri) is { } intercepted)
@@ -653,7 +746,8 @@ public sealed class AgentHostExtensionInstallTests
             if (uri.AbsoluteUri == DownloadUrl)
             {
                 Downloads++;
-                if (BeforeDownload is not null) await BeforeDownload(cancellationToken);
+                if (BeforeDownload is not null)
+                    await BeforeDownload(cancellationToken);
                 if (RedirectToInsecureUrl)
                 {
                     var redirect = new HttpResponseMessage(HttpStatusCode.Redirect);
@@ -688,19 +782,27 @@ public sealed class AgentHostExtensionInstallTests
             }
             else if (path == "/api/v3/files/archive")
             {
-                content = JsonContent.Create(new
-                {
-                    id = "archive",
-                    name = "test.nupkg",
-                    contentType = "application/octet-stream",
-                    downloadUrl = DownloadUrl,
-                    size = archive.Length,
-                    sha256 = CorrectHash ? Convert.ToHexString(SHA256.HashData(archive)) : new string('0', 64)
-                });
+                content = JsonContent.Create(
+                    new
+                    {
+                        id = "archive",
+                        name = "test.nupkg",
+                        contentType = "application/octet-stream",
+                        downloadUrl = DownloadUrl,
+                        size = archive.Length,
+                        sha256 = CorrectHash ? Convert.ToHexString(SHA256.HashData(archive)) : new string('0', 64),
+                    }
+                );
             }
             else if (path.EndsWith("/releases", StringComparison.Ordinal))
             {
-                content = JsonContent.Create(new[] { TestStore.CreateReleaseResponse("2.0.0", fileId: "future", targetVersion: "[999.0.0,)"), release });
+                content = JsonContent.Create(
+                    new[]
+                    {
+                        TestStore.CreateReleaseResponse("2.0.0", fileId: "future", targetVersion: "[999.0.0,)"),
+                        release,
+                    }
+                );
             }
             else if (path.EndsWith($"/releases/{release.Version}", StringComparison.Ordinal))
             {
@@ -708,7 +810,9 @@ public sealed class AgentHostExtensionInstallTests
             }
             else if (path == $"/api/v3/packages/{package.Id}")
             {
-                content = JsonContent.Create(TestStore.CreatePackageResponse(package.Id, paid: PurchaseRequired, owned: !PurchaseRequired));
+                content = JsonContent.Create(
+                    TestStore.CreatePackageResponse(package.Id, paid: PurchaseRequired, owned: !PurchaseRequired)
+                );
             }
             else
             {
@@ -721,7 +825,10 @@ public sealed class AgentHostExtensionInstallTests
     // Never answers: a request ends only when its caller gives up.
     private sealed class SilentStore(TaskCompletionSource started) : HttpMessageHandler
     {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             started.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
@@ -736,13 +843,19 @@ public sealed class AgentHostExtensionInstallTests
         private readonly int _port = FindClosedPort();
 
         public RefusedConnection()
-            : base(new SocketsHttpHandler())
-        {
-        }
+            : base(new SocketsHttpHandler()) { }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
-            request.RequestUri = new UriBuilder(request.RequestUri!) { Scheme = Uri.UriSchemeHttp, Host = "127.0.0.1", Port = _port }.Uri;
+            request.RequestUri = new UriBuilder(request.RequestUri!)
+            {
+                Scheme = Uri.UriSchemeHttp,
+                Host = "127.0.0.1",
+                Port = _port,
+            }.Uri;
             return base.SendAsync(request, cancellationToken);
         }
 

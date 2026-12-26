@@ -13,7 +13,7 @@ public enum StandardEditAction
     Copy,
     Paste,
     SelectAll,
-    Delete
+    Delete,
 }
 
 // An entry of the main menu. MainView shows the entries as a Menu, and MacWindow and the floating tool windows as a

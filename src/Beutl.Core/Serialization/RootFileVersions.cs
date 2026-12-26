@@ -200,7 +200,8 @@ internal static class RootFileVersions
         string Path,
         DateTime LastWriteTimeUtc,
         long Length,
-        string MinAppVersion);
+        string MinAppVersion
+    );
 
     private sealed class Entry
     {

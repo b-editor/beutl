@@ -20,39 +20,43 @@ public sealed class GeometrySessionTests
             RenderBoundsContract.Identity,
             RenderHitTestContract.AnyInput,
             requiresReadback: true,
-            resources: [GeometrySessionSlots.Object.Bind(firstObject), GeometrySessionSlots.Text.Bind(firstString)]);
+            resources: [GeometrySessionSlots.Object.Bind(firstObject), GeometrySessionSlots.Text.Bind(firstString)]
+        );
         GeometryDescription equal = CreateDescription(
             RenderBoundsContract.Identity,
             RenderHitTestContract.AnyInput,
             requiresReadback: true,
-            resources: [GeometrySessionSlots.Object.Bind(secondObject), GeometrySessionSlots.Text.Bind(secondString)]);
+            resources: [GeometrySessionSlots.Object.Bind(secondObject), GeometrySessionSlots.Text.Bind(secondString)]
+        );
         GeometryDescription differentBounds = CreateDescription(
             RenderBoundsContract.FullInput,
             RenderHitTestContract.AnyInput,
             requiresReadback: true,
-            resources: [GeometrySessionSlots.Object.Bind(secondObject), GeometrySessionSlots.Text.Bind(secondString)]);
+            resources: [GeometrySessionSlots.Object.Bind(secondObject), GeometrySessionSlots.Text.Bind(secondString)]
+        );
         GeometryDescription differentHitTest = CreateDescription(
             RenderBoundsContract.Identity,
             RenderHitTestContract.None,
             requiresReadback: true,
-            resources: [GeometrySessionSlots.Object.Bind(secondObject), GeometrySessionSlots.Text.Bind(secondString)]);
+            resources: [GeometrySessionSlots.Object.Bind(secondObject), GeometrySessionSlots.Text.Bind(secondString)]
+        );
         GeometryDescription differentReadback = CreateDescription(
             RenderBoundsContract.Identity,
             RenderHitTestContract.AnyInput,
             requiresReadback: false,
-            resources: [GeometrySessionSlots.Object.Bind(secondObject), GeometrySessionSlots.Text.Bind(secondString)]);
+            resources: [GeometrySessionSlots.Object.Bind(secondObject), GeometrySessionSlots.Text.Bind(secondString)]
+        );
         GeometryDescription differentResourceOrder = CreateDescription(
             RenderBoundsContract.Identity,
             RenderHitTestContract.AnyInput,
             requiresReadback: true,
-            resources: [GeometrySessionSlots.Text.Bind(secondString), GeometrySessionSlots.Object.Bind(secondObject)]);
+            resources: [GeometrySessionSlots.Text.Bind(secondString), GeometrySessionSlots.Object.Bind(secondObject)]
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(first.StructuralIdentity, Is.EqualTo(equal.StructuralIdentity));
-            Assert.That(
-                first.StructuralIdentity.GetHashCode(),
-                Is.EqualTo(equal.StructuralIdentity.GetHashCode()));
+            Assert.That(first.StructuralIdentity.GetHashCode(), Is.EqualTo(equal.StructuralIdentity.GetHashCode()));
             Assert.That(first.StructuralIdentity, Is.Not.EqualTo(differentBounds.StructuralIdentity));
             Assert.That(first.StructuralIdentity, Is.Not.EqualTo(differentHitTest.StructuralIdentity));
             Assert.That(first.StructuralIdentity, Is.Not.EqualTo(differentReadback.StructuralIdentity));
@@ -63,14 +67,16 @@ public sealed class GeometrySessionTests
             RenderBoundsContract bounds,
             RenderHitTestContract hitTest,
             bool requiresReadback,
-            IReadOnlyList<RenderResourceBinding> resources)
+            IReadOnlyList<RenderResourceBinding> resources
+        )
         {
             return GeometryDescription.CreateRequestLocal(
                 static _ => { },
                 bounds,
                 hitTest,
                 requiresReadback: requiresReadback,
-                resources: resources);
+                resources: resources
+            );
         }
     }
 }

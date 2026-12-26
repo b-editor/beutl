@@ -23,6 +23,7 @@ internal sealed class ShaderErrorReports(NodeMonitor<string?> monitor)
 {
     private string? _own;
     private string? _picture;
+
     // Two pictures can be made from one node, and the last to speak is shown.
     private object? _pictureSource;
 
@@ -42,7 +43,8 @@ internal sealed class ShaderErrorReports(NodeMonitor<string?> monitor)
     // A picture that is gone takes back what it said, unless another has spoken since.
     public void WithdrawPicture(object source)
     {
-        if (!ReferenceEquals(_pictureSource, source)) return;
+        if (!ReferenceEquals(_pictureSource, source))
+            return;
         _picture = null;
         _pictureSource = null;
         Show();
@@ -51,7 +53,8 @@ internal sealed class ShaderErrorReports(NodeMonitor<string?> monitor)
     private void Show()
     {
         string? shown = _own ?? _picture;
-        if (monitor.Value != shown) monitor.Value = shown;
+        if (monitor.Value != shown)
+            monitor.Value = shown;
     }
 }
 
@@ -61,6 +64,7 @@ internal sealed class ShaderErrorReports(NodeMonitor<string?> monitor)
 internal sealed class ShaderGraphPicture : IWirePicture
 {
     private readonly ShaderGraphEffect _effect = new();
+
     // A render reports what it ran into on its own thread, which can be after the picture is gone.
     private readonly object _reportGate = new();
     private ShaderGraphEffect.Resource? _effectResource;
@@ -74,7 +78,12 @@ internal sealed class ShaderGraphPicture : IWirePicture
 
     public bool HasFailed => _recordingFailure != null || _executionError != null;
 
-    public void Update(ShaderGraphValue<ShaderImage> image, GraphNode owner, INodeMember output, GraphCompositionContext context)
+    public void Update(
+        ShaderGraphValue<ShaderImage> image,
+        GraphNode owner,
+        INodeMember output,
+        GraphCompositionContext context
+    )
     {
         IShaderPictureOwner? explainer = FindExplainer(owner, output, image, context);
         ShaderGraphDescription? description = null;
@@ -86,7 +95,8 @@ internal sealed class ShaderGraphPicture : IWirePicture
         {
             description = ShaderGraphRecordingContext.Build(image, out source, out externals);
             recorded = IsRecorded(description);
-            if (!recorded) ShaderGraphPreflight.Validate(description);
+            if (!recorded)
+                ShaderGraphPreflight.Validate(description);
         }
         catch (Exception ex)
         {
@@ -97,7 +107,8 @@ internal sealed class ShaderGraphPicture : IWirePicture
         }
 
         // What a render refused stands until a graph runs, which takes the renderer to find out.
-        if (description == null) _executionError = null;
+        if (description == null)
+            _executionError = null;
         Report(explainer);
 
         // The same graph again keeps what the renderer has cached for it.
@@ -114,8 +125,8 @@ internal sealed class ShaderGraphPicture : IWirePicture
         _renderNode.SetGraph(_effect.Description.Value, source, externals);
     }
 
-    private bool IsRecorded(ShaderGraphDescription description)
-        => _effect.Description.Value?.OutputIdentity.Equals(description.OutputIdentity) == true;
+    private bool IsRecorded(ShaderGraphDescription description) =>
+        _effect.Description.Value?.OutputIdentity.Equals(description.OutputIdentity) == true;
 
     private void OnExecuted(Exception? failure)
     {
@@ -128,12 +139,13 @@ internal sealed class ShaderGraphPicture : IWirePicture
     {
         lock (_reportGate)
         {
-            if (_disposed) return;
-            if (!ReferenceEquals(_explainer, explainer)) _explainer?.WithdrawPictureFailure(this);
+            if (_disposed)
+                return;
+            if (!ReferenceEquals(_explainer, explainer))
+                _explainer?.WithdrawPictureFailure(this);
             _explainer = explainer;
-            string? message = _recordingFailure is ShaderPassFailureException
-                ? null
-                : _recordingFailure?.Message ?? _executionError;
+            string? message =
+                _recordingFailure is ShaderPassFailureException ? null : _recordingFailure?.Message ?? _executionError;
             explainer?.ReportPictureFailure(this, message);
         }
     }
@@ -142,7 +154,11 @@ internal sealed class ShaderGraphPicture : IWirePicture
     // group leads to the node inside, and any other node back along the input that holds the same value, which for a
     // group's input is one of the group's own.
     private static IShaderPictureOwner? FindExplainer(
-        GraphNode node, INodeMember output, object wire, GraphCompositionContext context)
+        GraphNode node,
+        INodeMember output,
+        object wire,
+        GraphCompositionContext context
+    )
     {
         GraphSnapshot snapshot = context.Snapshot;
         GraphCompositionContext? outer = context.Outer;
@@ -169,21 +185,28 @@ internal sealed class ShaderGraphPicture : IWirePicture
                 next = FindHandedOn(node, wire, snapshot);
             }
 
-            if (next is not { } step) return null;
+            if (next is not { } step)
+                return null;
             (node, output) = step;
         }
 
         return (IShaderPictureOwner)node;
     }
 
-    private static (GraphNode Node, INodeMember Output)? FindHandedOn(GraphNode node, object wire, GraphSnapshot snapshot)
+    private static (GraphNode Node, INodeMember Output)? FindHandedOn(
+        GraphNode node,
+        object wire,
+        GraphSnapshot snapshot
+    )
     {
         int slot = snapshot.FindSlotIndex(node);
         for (int i = 0; slot >= 0 && i < node.Items.Count; i++)
         {
-            if (node.Items[i] is IInputPort port
+            if (
+                node.Items[i] is IInputPort port
                 && ReferenceEquals(snapshot.GetItemValue(slot, i)?.GetBoxed(), wire)
-                && FindSource(port) is { } source)
+                && FindSource(port) is { } source
+            )
             {
                 return source;
             }
@@ -192,10 +215,10 @@ internal sealed class ShaderGraphPicture : IWirePicture
         return null;
     }
 
-    private static (GraphNode Node, INodeMember Output)? FindSource(IInputPort port)
-        => port.Connection.Value.Value is { } connection
-           && connection.Output.Value.Value is INodeMember source
-           && source.FindHierarchicalParent<GraphNode>() is { } node
+    private static (GraphNode Node, INodeMember Output)? FindSource(IInputPort port) =>
+        port.Connection.Value.Value is { } connection
+        && connection.Output.Value.Value is INodeMember source
+        && source.FindHierarchicalParent<GraphNode>() is { } node
             ? (node, source)
             : null;
 
@@ -243,19 +266,22 @@ internal sealed class ShaderGraphRenderNode(FilterEffect.Resource effect) : Filt
             {
                 PictureInput input => input.Refresh(),
                 ReferencesChildRenderNode reference => reference.Update(reference.Child),
-                _ => false
+                _ => false,
             };
         }
 
-        if (changed) MarkChanged();
+        if (changed)
+            MarkChanged();
     }
 
     private static bool SamePictures(IReadOnlyList<RenderNode> current, IReadOnlyList<RenderNode> next)
     {
-        if (current.Count != next.Count) return false;
+        if (current.Count != next.Count)
+            return false;
         for (int i = 0; i < current.Count; i++)
         {
-            if (!ReferenceEquals(current[i], next[i])) return false;
+            if (!ReferenceEquals(current[i], next[i]))
+                return false;
         }
 
         return true;
@@ -266,13 +292,16 @@ internal sealed class ShaderGraphRenderNode(FilterEffect.Resource effect) : Filt
     {
         RenderNode[] children = [.. Children];
         RemoveRange(0, children.Length);
-        foreach (RenderNode child in children) child.Dispose();
+        foreach (RenderNode child in children)
+            child.Dispose();
 
         _source = source;
         // The recording that made the list has finished with it.
         _externals = externals;
         if (source != null)
-            AddChild(externals.Count == 0 ? new ReferencesChildRenderNode(source) : new PictureInput(source, single: false));
+            AddChild(
+                externals.Count == 0 ? new ReferencesChildRenderNode(source) : new PictureInput(source, single: false)
+            );
         foreach (RenderNode external in externals)
             AddChild(new PictureInput(external, single: true));
     }
@@ -280,7 +309,8 @@ internal sealed class ShaderGraphRenderNode(FilterEffect.Resource effect) : Filt
     public override void Process(RenderNodeContext context)
     {
         // A failure leaves no description and publishes nothing, so that a mistake does not pass for a working result.
-        if (_description is not { } description) return;
+        if (_description is not { } description)
+            return;
 
         Rect? frame = context.TargetDomain;
         bool generates = _source == null && frame.HasValue;
@@ -323,16 +353,19 @@ internal sealed class ShaderGraphRenderNode(FilterEffect.Resource effect) : Filt
 
         public bool Refresh()
         {
-            if (_picture.Update(_picture.Child)) MarkChanged();
+            if (_picture.Update(_picture.Child))
+                MarkChanged();
             return HasChanges;
         }
 
         public override void Process(RenderNodeContext context)
         {
             IReadOnlyList<RenderFragmentHandle> inputs = context.Inputs;
-            Rect domain = context.TryCalculateFiniteIsolationDomain(out Rect isolation) && isolation is { Width: > 0, Height: > 0 }
-                ? isolation
-                : context.TargetDomain ?? new Rect(0, 0, 1, 1);
+            Rect domain =
+                context.TryCalculateFiniteIsolationDomain(out Rect isolation)
+                && isolation is { Width: > 0, Height: > 0 }
+                    ? isolation
+                    : context.TargetDomain ?? new Rect(0, 0, 1, 1);
             if (!_single)
             {
                 foreach (RenderFragmentHandle input in inputs)
@@ -348,9 +381,16 @@ internal sealed class ShaderGraphRenderNode(FilterEffect.Resource effect) : Filt
             }
         }
 
-        public static RenderFragmentHandle Empty(RenderNodeContext context, Rect bounds)
-            => context.PaintedSource(0, static (_, _, _, _) => { }, null, null, bounds,
-                RenderHitTestContract.OutputBounds, RenderScaleContract.Vector);
+        public static RenderFragmentHandle Empty(RenderNodeContext context, Rect bounds) =>
+            context.PaintedSource(
+                0,
+                static (_, _, _, _) => { },
+                null,
+                null,
+                bounds,
+                RenderHitTestContract.OutputBounds,
+                RenderScaleContract.Vector
+            );
     }
 }
 
@@ -363,7 +403,8 @@ internal sealed partial class ShaderGraphEffect : FilterEffect
     }
 
     [NotAutoSerialized]
-    public IProperty<ShaderGraphDescription?> Description { get; } = new ValueOnlyProperty<ShaderGraphDescription?>(null);
+    public IProperty<ShaderGraphDescription?> Description { get; } =
+        new ValueOnlyProperty<ShaderGraphDescription?>(null);
 
     public new partial class Resource
     {

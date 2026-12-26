@@ -59,7 +59,8 @@ public partial class EditViewModel : IContextCommandStateNotifier
     {
         Rational rate = Player.GetFrameRate();
         MediaTime time = _editorClock.CurrentTime.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        if (time < MediaTime.Zero) time = MediaTime.Zero;
+        if (time < MediaTime.Zero)
+            time = MediaTime.Zero;
         return (rate, time, MarkerEditing.DefaultName(Scene.Markers.Count));
     }
 
@@ -68,8 +69,9 @@ public partial class EditViewModel : IContextCommandStateNotifier
         (Rational rate, MediaTime time, string defaultName) = GetMarkerPlacement();
 
         // A marker pinned to a point on the frame is a note on the picture, which this key neither adds nor removes.
-        SceneMarker? existing = Scene.Markers
-            .FirstOrDefault(m => !m.IsPinned && m.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero) == time);
+        SceneMarker? existing = Scene.Markers.FirstOrDefault(m =>
+            !m.IsPinned && m.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero) == time
+        );
         if (existing != null)
         {
             Scene.Markers.Remove(existing);
@@ -90,21 +92,23 @@ public partial class EditViewModel : IContextCommandStateNotifier
         MediaTime? target = null;
         Rational rate = Player.GetFrameRate();
         // A marker or scene bound within a tick of a frame, as one written by hand can be, counts as that frame.
-        foreach (MediaTime marker in Scene.Markers.Select(m => m.Time.Value).Union([MediaTime.Zero, Scene.Start.Value, Scene.Duration.Value + Scene.Start.Value])
-                     .Select(time => MediaTimeJsonConverter.SnapToFrame(time, rate)))
+        foreach (
+            MediaTime marker in Scene
+                .Markers.Select(m => m.Time.Value)
+                .Union([MediaTime.Zero, Scene.Start.Value, Scene.Duration.Value + Scene.Start.Value])
+                .Select(time => MediaTimeJsonConverter.SnapToFrame(time, rate))
+        )
         {
             if (forward)
             {
-                if (marker > current
-                    && (target == null || marker < target.Value))
+                if (marker > current && (target == null || marker < target.Value))
                 {
                     target = marker;
                 }
             }
             else
             {
-                if (marker < current
-                    && (target == null || marker > target.Value))
+                if (marker < current && (target == null || marker > target.Value))
                 {
                     target = marker;
                 }
@@ -122,25 +126,22 @@ public partial class EditViewModel : IContextCommandStateNotifier
         MediaTime current = _editorClock.CurrentTime.Value;
 
         CoreObject? sel = _editorSelection.SelectedObject.Value;
-        Element? scope = sel as Element
-            ?? (sel as IHierarchical)?.FindHierarchicalParent<Element>();
+        Element? scope = sel as Element ?? (sel as IHierarchical)?.FindHierarchicalParent<Element>();
         if (sel != null && scope == null)
         {
             _logger.LogDebug(
                 "Key frame seek: selection ({Type}) could not be resolved to an Element; falling back to scene-wide search.",
-                sel.GetType().Name);
+                sel.GetType().Name
+            );
         }
-        IReadOnlyList<Element> roots = scope != null
-            ? new[] { scope }
-            : Scene.Children.ToArray();
+        IReadOnlyList<Element> roots = scope != null ? new[] { scope } : Scene.Children.ToArray();
 
         MediaTime? target = KeyFrameNavigationHelper.FindAdjacentKeyFrame(roots, current, forward);
 
         if (target == null)
         {
-            this.GetRequiredService<INotificationService>().ShowInformation(
-                forward ? Strings.NextKeyFrame : Strings.PreviousKeyFrame,
-                Strings.NoKeyFrameToSeek);
+            this.GetRequiredService<INotificationService>()
+                .ShowInformation(forward ? Strings.NextKeyFrame : Strings.PreviousKeyFrame, Strings.NoKeyFrameToSeek);
             return;
         }
 

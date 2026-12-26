@@ -7,11 +7,11 @@ namespace Beutl.Editor.Components.AgentTab;
 
 internal static class AgentComposerLauncher
 {
-    public static bool IsAvailable(IEditorContext? editor)
-        => editor is { IsEnabled.Value: true } && editor.GetService<IAgentWorkspaceHost>() is not null;
+    public static bool IsAvailable(IEditorContext? editor) =>
+        editor is { IsEnabled.Value: true } && editor.GetService<IAgentWorkspaceHost>() is not null;
 
-    public static Task SendElementsAsync(IEditorContext editor, IReadOnlyList<Element> elements)
-        => SendAsync(editor, elements.Select(CreateElementMention).ToArray());
+    public static Task SendElementsAsync(IEditorContext editor, IReadOnlyList<Element> elements) =>
+        SendAsync(editor, elements.Select(CreateElementMention).ToArray());
 
     public static Task SendObjectAsync(IEditorContext editor, CoreObject obj, Element? owner = null)
     {
@@ -19,10 +19,19 @@ internal static class AgentComposerLauncher
         Scene? scene = owner?.FindHierarchicalParent<Scene>() ?? editor.Object as Scene;
         Type type = obj.GetType();
         string name = obj.Name.Value;
-        return SendAsync(editor, [new(AgentContextMentionKind.Object,
-            string.IsNullOrWhiteSpace(name) ? TypeDisplayHelpers.GetLocalizedName(type) : name,
-            obj.Id.Value.ToString("D"), SceneId: scene?.Id.Value.ToString("D"),
-            ElementId: owner?.Id.Value.ToString("D"), TypeName: type.FullName ?? type.Name)]);
+        return SendAsync(
+            editor,
+            [
+                new(
+                    AgentContextMentionKind.Object,
+                    string.IsNullOrWhiteSpace(name) ? TypeDisplayHelpers.GetLocalizedName(type) : name,
+                    obj.Id.Value.ToString("D"),
+                    SceneId: scene?.Id.Value.ToString("D"),
+                    ElementId: owner?.Id.Value.ToString("D"),
+                    TypeName: type.FullName ?? type.Name
+                ),
+            ]
+        );
     }
 
     public static Task SendFrameAsync(IEditorContext editor) => SendAsync(editor, captureFrame: true);
@@ -33,7 +42,9 @@ internal static class AgentComposerLauncher
     {
         string? name = element.Name.Value;
         if (string.IsNullOrWhiteSpace(name))
-            name = element.Objects.FirstOrDefault() is { } first ? TypeDisplayHelpers.GetLocalizedName(first.GetType()) : AgentStrings.MentionElement;
+            name = element.Objects.FirstOrDefault() is { } first
+                ? TypeDisplayHelpers.GetLocalizedName(first.GetType())
+                : AgentStrings.MentionElement;
         return new(element.Id.Value.ToString("D"), name);
     }
 
@@ -43,24 +54,35 @@ internal static class AgentComposerLauncher
         var range = element.Range;
         double start = range.Start.ToSeconds();
         double end = range.End.ToSeconds();
-        return new(AgentContextMentionKind.Element, string.IsNullOrWhiteSpace(name) ? AgentStrings.MentionElement : name,
-            element.Id.Value.ToString("D"), element.Uri is { IsFile: true } uri ? uri.LocalPath : null,
+        return new(
+            AgentContextMentionKind.Element,
+            string.IsNullOrWhiteSpace(name) ? AgentStrings.MentionElement : name,
+            element.Id.Value.ToString("D"),
+            element.Uri is { IsFile: true } uri ? uri.LocalPath : null,
             FormattableString.Invariant($"{start:R}–{end:R} s · Layer {element.ZIndex.Value}"),
-            SceneId: element.FindHierarchicalParent<Scene>()?.Id.Value.ToString("D"), StartSeconds: start, EndSeconds: end);
+            SceneId: element.FindHierarchicalParent<Scene>()?.Id.Value.ToString("D"),
+            StartSeconds: start,
+            EndSeconds: end
+        );
     }
 
-    private static Task SendAsync(IEditorContext editor, IReadOnlyList<AgentContextMention>? mentions = null,
-        bool captureFrame = false, string? filePath = null)
+    private static Task SendAsync(
+        IEditorContext editor,
+        IReadOnlyList<AgentContextMention>? mentions = null,
+        bool captureFrame = false,
+        string? filePath = null
+    )
     {
         if (!IsAvailable(editor))
             return Task.CompletedTask;
 
-        return OpenTab(editor, FindTab(editor))?.PopulateComposerAsync(mentions, captureFrame, filePath) ?? Task.CompletedTask;
+        return OpenTab(editor, FindTab(editor))?.PopulateComposerAsync(mentions, captureFrame, filePath)
+            ?? Task.CompletedTask;
     }
 
     // The Agent tab that takes what the rest of the editor sends.
-    internal static AgentTabViewModel? FindTab(IEditorContext editor)
-        => editor.FindToolTab<AgentTabViewModel>(tab => tab.IsSelected.Value) ?? editor.FindToolTab<AgentTabViewModel>();
+    internal static AgentTabViewModel? FindTab(IEditorContext editor) =>
+        editor.FindToolTab<AgentTabViewModel>(tab => tab.IsSelected.Value) ?? editor.FindToolTab<AgentTabViewModel>();
 
     // Brings the tab, or a new one, into sight.
     private static AgentTabViewModel? OpenTab(IEditorContext editor, AgentTabViewModel? tab)
@@ -74,7 +96,8 @@ internal static class AgentComposerLauncher
         }
         if (!editor.OpenToolTab(tab))
         {
-            if (created) tab.Dispose();
+            if (created)
+                tab.Dispose();
             return null;
         }
 
@@ -87,7 +110,9 @@ internal static class AgentComposerLauncher
     {
         if (!IsAvailable(editor))
             return Task.CompletedTask;
-        AgentTabViewModel? tab = FindTab(editor) is { HasNotes: true } marking ? marking : OpenTab(editor, FindTab(editor));
+        AgentTabViewModel? tab = FindTab(editor) is { HasNotes: true } marking
+            ? marking
+            : OpenTab(editor, FindTab(editor));
         return tab?.AddNoteAsync(note) ?? Task.CompletedTask;
     }
 }

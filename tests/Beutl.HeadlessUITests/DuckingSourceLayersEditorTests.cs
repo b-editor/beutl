@@ -40,13 +40,18 @@ public sealed class DuckingSourceLayersEditorTests
         scene.Children.Add(new Element { ZIndex = { Value = 3 } });
 
         using var history = new PropertyEditorTestHost.HistoryScope(scene);
-        var (context, control) = PropertyEditorTestHost.CreateControl(PropertyAdapterFactory.CreateAdapter(sound.Effect, sound));
+        var (context, control) = PropertyEditorTestHost.CreateControl(
+            PropertyAdapterFactory.CreateAdapter(sound.Effect, sound)
+        );
         using var vm = (AudioEffectEditorViewModel)context;
-        vm.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(ExtensionProvider), TestShell.Extensions),
-            (typeof(HistoryManager), history.History),
-            (typeof(Scene), scene),
-            (typeof(Element), clip)));
+        vm.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(ExtensionProvider), TestShell.Extensions),
+                (typeof(HistoryManager), history.History),
+                (typeof(Scene), scene),
+                (typeof(Element), clip)
+            )
+        );
         vm.IsExpanded.Value = true;
         PropertyEditorGrid.SetIsAlignmentScope(control, true);
         var window = new Window
@@ -71,14 +76,26 @@ public sealed class DuckingSourceLayersEditorTests
             var checklist = control.GetVisualDescendants().OfType<DuckingSourceLayersEditor>().Single();
             var emptyMessage = checklist.FindControl<TextBlock>("emptyMessage")!;
             Assert.That(emptyMessage.IsVisible, Is.False);
-            Assert.That(choices.Select(AutomationProperties.GetName),
-                Is.EqualTo(new[] { narration.Name.Value, interview.Name.Value, string.Format(AudioStrings.DuckingEffect_LayerNumber, 3), "Ambience" }));
+            Assert.That(
+                choices.Select(AutomationProperties.GetName),
+                Is.EqualTo(
+                    new[]
+                    {
+                        narration.Name.Value,
+                        interview.Name.Value,
+                        string.Format(AudioStrings.DuckingEffect_LayerNumber, 3),
+                        "Ambience",
+                    }
+                )
+            );
             Assert.That(choices.Select(AutomationProperties.GetName), Does.Not.Contain(musicLayer.Name.Value));
 
             Click(choices[0]);
             Click(choices[1]);
-            Assert.That(effect.SourceLayers.Select(source => source.Id),
-                Is.EqualTo(new[] { narration.Id.Value, interview.Id.Value }));
+            Assert.That(
+                effect.SourceLayers.Select(source => source.Id),
+                Is.EqualTo(new[] { narration.Id.Value, interview.Id.Value })
+            );
             Assert.That(choices.Take(2).Select(choice => choice.IsChecked), Is.All.True);
 
             HeadlessCapture.SaveIfRequested(window, nameof(DuckingSourceLayersEditorTests), "ducking-dark");
@@ -141,9 +158,13 @@ public sealed class DuckingSourceLayersEditorTests
             return layer;
         }
 
-        CheckBox[] Choices() => [.. control.GetVisualDescendants()
-            .OfType<DuckingSourceLayersEditor>()
-            .SelectMany(editor => editor.GetVisualDescendants().OfType<CheckBox>())];
+        CheckBox[] Choices() =>
+            [
+                .. control
+                    .GetVisualDescendants()
+                    .OfType<DuckingSourceLayersEditor>()
+                    .SelectMany(editor => editor.GetVisualDescendants().OfType<CheckBox>()),
+            ];
 
         static void Click(CheckBox choice)
         {

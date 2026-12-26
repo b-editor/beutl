@@ -36,9 +36,11 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     private SKTextBlob? _textBlob;
     private SKPath? _fillPath;
     private SKPath? _strokePath;
+
     // How _strokePath has yet to be cut, or null when it is the stroke as it is drawn.
     private StrokeAlignment? _pendingCut;
     private List<Geometry.Resource> _pathList = [];
+
     // The glyphs whose outlines ToGeometries puts in _pathList, and whether it has to since the last measure.
     private GlyphOutline[] _glyphOutlines = [];
     private bool _geometriesStale;
@@ -73,7 +75,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     // unmanaged field is ever added, add ~FormattedText() here.
     public void Dispose()
     {
-        if (IsDisposed) return;
+        if (IsDisposed)
+            return;
 
         _scaledCache.Dispose();
         ClearNonOutlineGlyphs();
@@ -293,7 +296,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
             Hinting = SKFontHinting.None,
             // Baseline snapping quantizes vertical placement to whole device pixels, which makes an
             // animated transform advance the text in 1 px jumps.
-            BaselineSnap = false
+            BaselineSnap = false,
         };
 
         return font;
@@ -419,10 +422,18 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         rightToLeft = false;
         if (_shapedGlyph is { } glyph)
         {
-            return [new ShapedRun(glyph.Typeface, new TextShaper.Result(
-                [glyph.Id], [0],
-                [new SKPoint(glyph.Position.X * density, glyph.Position.Y * density)],
-                new SKPoint(glyph.Width * density, 0)))];
+            return
+            [
+                new ShapedRun(
+                    glyph.Typeface,
+                    new TextShaper.Result(
+                        [glyph.Id],
+                        [0],
+                        [new SKPoint(glyph.Position.X * density, glyph.Position.Y * density)],
+                        new SKPoint(glyph.Width * density, 0)
+                    )
+                ),
+            ];
         }
 
         using var buffer = new HarfBuzzSharp.Buffer();
@@ -444,7 +455,13 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         {
             using SKFont runFont = CreateSKFont(runs[0].Typeface, density);
             using var shaper = new TextShaper(runs[0].Typeface);
-            return [new ShapedRun(runs[0].Typeface, shaper.ShapeWithAdvance(buffer, runFont, letterSpacing, capturePenPositions))];
+            return
+            [
+                new ShapedRun(
+                    runs[0].Typeface,
+                    shaper.ShapeWithAdvance(buffer, runFont, letterSpacing, capturePenPositions)
+                ),
+            ];
         }
 
         var shapedRuns = new List<ShapedRun>(runs.Count);
@@ -467,7 +484,12 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 runBuffer.Direction = buffer.Direction;
                 runBuffer.Language = buffer.Language;
                 runBuffer.GuessSegmentProperties();
-                shapedRuns.Add(new ShapedRun(run.Typeface, shaper.ShapeWithAdvance(runBuffer, runFont, letterSpacing, capturePenPositions)));
+                shapedRuns.Add(
+                    new ShapedRun(
+                        run.Typeface,
+                        shaper.ShapeWithAdvance(runBuffer, runFont, letterSpacing, capturePenPositions)
+                    )
+                );
             }
         }
         finally
@@ -495,14 +517,19 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         FontMetrics Metrics,
         Rect Bounds,
         Rect ActualBounds,
-        Rect RasterBounds);
+        Rect RasterBounds
+    );
 
     private void Measure()
     {
         MeasuredText measured = MeasureCore(1f, updatePathList: true);
 
-        (_metrics, _bounds, _actualBounds, _rasterBounds) =
-            (measured.Metrics, measured.Bounds, measured.ActualBounds, measured.RasterBounds);
+        (_metrics, _bounds, _actualBounds, _rasterBounds) = (
+            measured.Metrics,
+            measured.Bounds,
+            measured.ActualBounds,
+            measured.RasterBounds
+        );
 
         (_textBlob, _fillPath, _strokePath).DisposeAll();
         (_textBlob, _fillPath, _strokePath) = (measured.TextBlob, measured.FillPath, measured.StrokePath);
@@ -519,8 +546,10 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
 
         List<ShapedRun> shapedRuns = Shape(font, density, updatePathList, out bool rightToLeft);
         int glyphCount = shapedRuns.Sum(run => run.Result.Codepoints.Length);
-        int[]? graphemes = Orientation != TextRunOrientation.Horizontal && Spacing != 0 && _shapedGlyph is null
-            ? StringInfo.ParseCombiningCharacters(Text.ToString()) : null;
+        int[]? graphemes =
+            Orientation != TextRunOrientation.Horizontal && Spacing != 0 && _shapedGlyph is null
+                ? StringInfo.ParseCombiningCharacters(Text.ToString())
+                : null;
 
         using var builder = new SKTextBlobBuilder();
         using var fillBuilder = new SKPathBuilder();
@@ -603,8 +632,10 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                             _nonOutlineBounds.Add(inkBounds);
                             if (_shapedGlyph is null)
                             {
-                                _nonOutlineGlyphs.Add(glyphIndex,
-                                    (new ShapedGlyph(shapedRun.Typeface, glyphs[i], point, glyphWidth[0]), null));
+                                _nonOutlineGlyphs.Add(
+                                    glyphIndex,
+                                    (new ShapedGlyph(shapedRun.Typeface, glyphs[i], point, glyphWidth[0]), null)
+                                );
                             }
                         }
                     }
@@ -614,8 +645,12 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 {
                     SKPoint start = result.PenPositions?[i] ?? default;
                     SKPoint end = result.PenPositions?[i + 1] ?? result.Advance;
-                    _glyphParts[glyphIndex] = new GlyphPart((int)result.Clusters[i], hasInk,
-                        penOffset + (upright ? start.Y : start.X), penOffset + (upright ? end.Y : end.X));
+                    _glyphParts[glyphIndex] = new GlyphPart(
+                        (int)result.Clusters[i],
+                        hasInk,
+                        penOffset + (upright ? start.Y : start.X),
+                        penOffset + (upright ? end.Y : end.X)
+                    );
                     _glyphOutlines[glyphIndex] = new GlyphOutline(shapedRun.Typeface, glyphs[i], point);
                 }
 
@@ -630,8 +665,15 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 }
             }
 
-            rasterBounds = rasterBounds.Union(MeasureGlyphMaskBounds(runFont, glyphs, positions,
-                outlines is null ? default : outlines.AsSpan(glyphOffset, glyphs.Length), ref outlinesInsideMasks));
+            rasterBounds = rasterBounds.Union(
+                MeasureGlyphMaskBounds(
+                    runFont,
+                    glyphs,
+                    positions,
+                    outlines is null ? default : outlines.AsSpan(glyphOffset, glyphs.Length),
+                    ref outlinesInsideMasks
+                )
+            );
             FontMetrics runMetrics = runFont.Metrics.ToFontMetrics();
             metrics = metrics with
             {
@@ -672,7 +714,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         Rect fillBounds = actualBounds.Union(nonOutlineBounds);
         // A split glyph is already positioned, just like the neighboring geometries. Its brush must
         // follow that ink rectangle; complete runs use layout bounds along their writing axis.
-        var bounds = _shapedGlyph is not null ? fillBounds
+        var bounds =
+            _shapedGlyph is not null ? fillBounds
             : Orientation == TextRunOrientation.Upright ? new Rect(-Size * density / 2, 0, Size * density, width)
             : new Rect(0, 0, width, fillBounds.Height);
         SKTextBlob? textBlob = builder.Build();
@@ -688,7 +731,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                     // inside one reaches as far as the letters do.
                     strokePath = PenHelper.CreateUncutStrokePath(fillPath, Pen, actualBounds, density);
                     pendingCut = Pen.StrokeAlignment;
-                    strokeBounds = pendingCut == StrokeAlignment.Outside ? strokePath.TightBounds : fillPath.TightBounds;
+                    strokeBounds =
+                        pendingCut == StrokeAlignment.Outside ? strokePath.TightBounds : fillPath.TightBounds;
                 }
                 else
                 {
@@ -703,12 +747,21 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
 
         actualBounds = actualBounds.Union(nonOutlineBounds);
         // An omitted fill path lies inside the masks, where uniting it with them would only rebuild their rectangle.
-        rasterBounds = rasterBounds.IsEmpty ? actualBounds
+        rasterBounds =
+            rasterBounds.IsEmpty ? actualBounds
             : fillOmitted ? (hasOutline || !nonOutlineBounds.IsEmpty ? rasterBounds.Union(rasterBounds) : rasterBounds)
             : rasterBounds.Union(actualBounds);
 
         return new MeasuredText(
-            textBlob, fillPath, strokePath, pendingCut, metrics, bounds, actualBounds, rasterBounds);
+            textBlob,
+            fillPath,
+            strokePath,
+            pendingCut,
+            metrics,
+            bounds,
+            actualBounds,
+            rasterBounds
+        );
     }
 
     // Whether the bounds of the stroke follow from what is there before it is cut. A dashed or trimmed band can reach
@@ -746,8 +799,13 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
 
     // outlines holds each glyph's outline, if it has one, when the fill path is to be left out; a glyph whose outline does
     // not lie inside its mask clears outlinesInsideMasks.
-    private static Rect MeasureGlyphMaskBounds(SKFont font, ReadOnlySpan<ushort> glyphs, ReadOnlySpan<SKPoint> positions,
-        ReadOnlySpan<(SKPath Path, SKPoint Point)> outlines, ref bool outlinesInsideMasks)
+    private static Rect MeasureGlyphMaskBounds(
+        SKFont font,
+        ReadOnlySpan<ushort> glyphs,
+        ReadOnlySpan<SKPoint> positions,
+        ReadOnlySpan<(SKPath Path, SKPoint Point)> outlines,
+        ref bool outlinesInsideMasks
+    )
     {
         if (glyphs.Length == 0)
             return default;
@@ -763,7 +821,11 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
             for (int i = 0; i < glyphs.Length; i++)
             {
                 SKRect glyph = glyphBounds[i];
-                if (!outlines.IsEmpty && outlines[i].Path is { IsEmpty: false } outline && !LiesInside(outline.Bounds, glyph))
+                if (
+                    !outlines.IsEmpty
+                    && outlines[i].Path is { IsEmpty: false } outline
+                    && !LiesInside(outline.Bounds, glyph)
+                )
                     outlinesInsideMasks = false;
 
                 if (glyph.IsEmpty)
@@ -790,9 +852,12 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     {
         const float Margin = 0.5f;
         return !mask.IsEmpty
-            && outline.Width >= 0.25f && outline.Height >= 0.25f
-            && outline.Left >= mask.Left - Margin && outline.Top >= mask.Top - Margin
-            && outline.Right <= mask.Right + Margin && outline.Bottom <= mask.Bottom + Margin;
+            && outline.Width >= 0.25f
+            && outline.Height >= 0.25f
+            && outline.Left >= mask.Left - Margin
+            && outline.Top >= mask.Top - Margin
+            && outline.Right <= mask.Right + Margin
+            && outline.Bottom <= mask.Bottom + Margin;
     }
 
     // A glyph strike is measured at subpixel phase zero but drawn at the phase its position falls in,
@@ -842,7 +907,9 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 rasterBounds.X / density,
                 rasterBounds.Y / density,
                 rasterBounds.Width / density,
-                rasterBounds.Height / density));
+                rasterBounds.Height / density
+            )
+        );
     }
 
     private static float NormalizeDensity(float density)
@@ -863,17 +930,17 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     public bool Equals(FormattedText? other)
     {
         return ReferenceEquals(Fonts, other?.Fonts)
-               && Weight == other?.Weight
-               && Style == other?.Style
-               && Font.Equals(other?.Font)
-               && Size == other?.Size
-               && Orientation == other?.Orientation
-               && Spacing == other?.Spacing
-               && Text.Equals(other?.Text)
-               && BeginOnNewLine == other?.BeginOnNewLine
-               && _shapedGlyph == other?._shapedGlyph
-               && EqualityComparer<Brush.Resource>.Default.Equals(Brush, other?.Brush)
-               && EqualityComparer<Pen.Resource>.Default.Equals(Pen, other?.Pen);
+            && Weight == other?.Weight
+            && Style == other?.Style
+            && Font.Equals(other?.Font)
+            && Size == other?.Size
+            && Orientation == other?.Orientation
+            && Spacing == other?.Spacing
+            && Text.Equals(other?.Text)
+            && BeginOnNewLine == other?.BeginOnNewLine
+            && _shapedGlyph == other?._shapedGlyph
+            && EqualityComparer<Brush.Resource>.Default.Equals(Brush, other?.Brush)
+            && EqualityComparer<Pen.Resource>.Default.Equals(Pen, other?.Pen);
     }
 
     public override int GetHashCode()

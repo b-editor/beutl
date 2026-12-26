@@ -35,13 +35,13 @@ internal static class EffectItemSamplingSupport
         int streamInputCount,
         Rect output,
         out Rect input,
-        EffectItemStream? stream = null)
+        EffectItemStream? stream = null
+    )
         where TItems : IReadOnlyList<IFEItem>
     {
         input = default;
         return items.Count > 0
-               && TryMapBackward(
-                   items, 0, output, RequiresCoverage(streamInputCount, items), stream, out input);
+            && TryMapBackward(items, 0, output, RequiresCoverage(streamInputCount, items), stream, out input);
     }
 
     /// <summary>
@@ -79,8 +79,12 @@ internal static class EffectItemSamplingSupport
     /// it, as with a tiled crop, whose output follows all of its input; the item then has to produce all of its
     /// output.
     /// </returns>
-    public static bool TryResolveStageOutput(IReadOnlyList<IFEItem> items, int index, Rect output, out Rect stageOutput)
-        => TryMapBackward(items, index + 1, output, requireCoverage: true, stream: null, out stageOutput);
+    public static bool TryResolveStageOutput(
+        IReadOnlyList<IFEItem> items,
+        int index,
+        Rect output,
+        out Rect stageOutput
+    ) => TryMapBackward(items, index + 1, output, requireCoverage: true, stream: null, out stageOutput);
 
     // Generic so that an ImmutableArray is read without boxing it.
     private static bool TryMapBackward<TItems>(
@@ -89,7 +93,8 @@ internal static class EffectItemSamplingSupport
         Rect output,
         bool requireCoverage,
         EffectItemStream? stream,
-        out Rect input)
+        out Rect input
+    )
         where TItems : IReadOnlyList<IFEItem>
     {
         input = default;
@@ -103,9 +108,11 @@ internal static class EffectItemSamplingSupport
             switch (items[index])
             {
                 case IFEItem_Skia skia:
-                    if (!skia.TryTransformSamplingBounds(region, out sampled)
+                    if (
+                        !skia.TryTransformSamplingBounds(region, out sampled)
                         || !RenderRectValidation.IsFiniteNonNegative(sampled)
-                        || (requireCoverage && !skia.TransformBounds(sampled).Contains(region)))
+                        || (requireCoverage && !skia.TransformBounds(sampled).Contains(region))
+                    )
                     {
                         return false;
                     }
@@ -114,8 +121,10 @@ internal static class EffectItemSamplingSupport
                 // What a custom effect declares it reads already covers what it is asked for, wherever it moves its
                 // targets.
                 case IFEItem_Custom custom when stream is not null:
-                    if (!custom.TryTransformSamplingBounds(region, out sampled)
-                        || !RenderRectValidation.IsFiniteNonNegative(sampled))
+                    if (
+                        !custom.TryTransformSamplingBounds(region, out sampled)
+                        || !RenderRectValidation.IsFiniteNonNegative(sampled)
+                    )
                     {
                         return false;
                     }
@@ -124,9 +133,8 @@ internal static class EffectItemSamplingSupport
                 // A graph whose passes find their source's pixels through frames reads only around what it is asked for,
                 // about an origin it resolves in the bounds of all of the stream. Those are known only before any item has
                 // moved the stream's values apart.
-                case FEItem_ShaderGraph graph when stream is { } frame
-                                                   && index == 0
-                                                   && graph.Description.AcceptsPartialSource:
+                case FEItem_ShaderGraph graph
+                    when stream is { } frame && index == 0 && graph.Description.AcceptsPartialSource:
                     sampled = graph.Description.MapSourceRegion(region, frame.Bounds, frame.Density);
                     if (sampled.IsEmpty || !RenderRectValidation.IsFiniteNonNegative(sampled))
                         return false;

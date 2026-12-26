@@ -24,8 +24,8 @@ public sealed class RenderTargetPoolRejectionTests
         // to create; the factory answers it with another instance over the surface the pool already holds.
         Assert.That(
             () => session.Acquire(new PixelSize(8, 8)),
-            Throws.InstanceOf<InvalidOperationException>()
-                .With.Message.Contains("already in use"));
+            Throws.InstanceOf<InvalidOperationException>().With.Message.Contains("already in use")
+        );
 
         Assert.Multiple(() =>
         {
@@ -33,7 +33,8 @@ public sealed class RenderTargetPoolRejectionTests
             Assert.That(
                 () => owned.Value.Canvas.Clear(SKColors.Transparent),
                 Throws.Nothing,
-                "The refused instance must not have freed the surface the pool still owns.");
+                "The refused instance must not have freed the surface the pool still owns."
+            );
         });
 
         first.Dispose();
@@ -50,17 +51,19 @@ public sealed class RenderTargetPoolRejectionTests
 
         Assert.That(
             () => session.Acquire(new PixelSize(8, 8)),
-            Throws.InstanceOf<InvalidOperationException>()
-                .With.Message.Contains("already in use"));
+            Throws.InstanceOf<InvalidOperationException>().With.Message.Contains("already in use")
+        );
 
         // Nothing references the refused instance any more, so a surviving finalizer registration is the only
         // thing that can still reach its surface release.
         CollectAndFinalize();
 
         Assert.That(
-            factory.RefusedDisposals, Is.Empty,
+            factory.RefusedDisposals,
+            Is.Empty,
             "A refused wrapper over a live surface must stop being finalizable: its Dispose(false) releases "
-            + "the surface the pool's leased slot is still drawing to.");
+                + "the surface the pool's leased slot is still drawing to."
+        );
 
         first.Dispose();
     }
@@ -77,16 +80,18 @@ public sealed class RenderTargetPoolRejectionTests
 
         Assert.That(
             () => session.Acquire(new PixelSize(8, 8)),
-            Throws.InstanceOf<InvalidOperationException>()
-                .With.Message.Contains("already in use"));
+            Throws.InstanceOf<InvalidOperationException>().With.Message.Contains("already in use")
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(owned.IsDisposed, Is.False);
             Assert.That(
-                owned.SharesSurfaceOwnership, Is.False,
+                owned.SharesSurfaceOwnership,
+                Is.False,
                 "A refused reference-counted copy has to drop its count. Nothing else ever drops it, so the "
-                + "surface would outlive every owner instead.");
+                    + "surface would outlive every owner instead."
+            );
         });
 
         first.Dispose();
@@ -101,14 +106,16 @@ public sealed class RenderTargetPoolRejectionTests
         }
     }
 
-    private static SKSurface CreateSurface(PixelSize size)
-        => SKSurface.Create(new SKImageInfo(
-               size.Width,
-               size.Height,
-               SKColorType.RgbaF16,
-               SKAlphaType.Premul,
-               SKColorSpace.CreateSrgbLinear()))
-           ?? throw new InvalidOperationException("Could not create a CPU render target.");
+    private static SKSurface CreateSurface(PixelSize size) =>
+        SKSurface.Create(
+            new SKImageInfo(
+                size.Width,
+                size.Height,
+                SKColorType.RgbaF16,
+                SKAlphaType.Premul,
+                SKColorSpace.CreateSrgbLinear()
+            )
+        ) ?? throw new InvalidOperationException("Could not create a CPU render target.");
 
     private sealed class SurfaceSharingFactory : IRenderTargetFactory
     {
@@ -124,7 +131,8 @@ public sealed class RenderTargetPoolRejectionTests
                 _first = new SharedSurfaceRenderTarget(
                     CreateSurface(allocation.DeviceSize),
                     allocation.DeviceSize,
-                    ownsSurface: true);
+                    ownsSurface: true
+                );
                 return _first;
             }
 
@@ -134,7 +142,8 @@ public sealed class RenderTargetPoolRejectionTests
                 _first.BackingSurface,
                 allocation.DeviceSize,
                 ownsSurface: false,
-                RefusedDisposals);
+                RefusedDisposals
+            );
         }
     }
 
@@ -149,7 +158,8 @@ public sealed class RenderTargetPoolRejectionTests
                 _first = new SharedSurfaceRenderTarget(
                     CreateSurface(allocation.DeviceSize),
                     allocation.DeviceSize,
-                    ownsSurface: true);
+                    ownsSurface: true
+                );
                 return _first;
             }
 
@@ -162,8 +172,8 @@ public sealed class RenderTargetPoolRejectionTests
         SKSurface surface,
         PixelSize size,
         bool ownsSurface,
-        ConcurrentQueue<bool>? disposals = null)
-        : RenderTarget(surface, size.Width, size.Height)
+        ConcurrentQueue<bool>? disposals = null
+    ) : RenderTarget(surface, size.Width, size.Height)
     {
         public SKSurface BackingSurface { get; } = surface;
 

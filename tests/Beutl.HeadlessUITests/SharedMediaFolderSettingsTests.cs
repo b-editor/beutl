@@ -38,7 +38,12 @@ public sealed class SharedMediaFolderSettingsTests
             configuration.EditorConfig.SharedMediaFolders["archive"] = missing;
             using var viewModel = new EditorSettingsPageViewModel(configuration);
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
@@ -46,26 +51,44 @@ public sealed class SharedMediaFolderSettingsTests
 
                 Assert.Multiple(() =>
                 {
-                    Assert.That(viewModel.SharedMediaFolderRows.Select(row => row.Name), Is.EqualTo(new[] { "footage", "archive" }));
+                    Assert.That(
+                        viewModel.SharedMediaFolderRows.Select(row => row.Name),
+                        Is.EqualTo(new[] { "footage", "archive" })
+                    );
                     Assert.That(viewModel.SharedMediaFolderRows[0].IsMissing, Is.False);
                     Assert.That(viewModel.SharedMediaFolderRows[1].IsMissing, Is.True);
                 });
-                OptionsDisplayItem[] rows = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+                OptionsDisplayItem[] rows = page.GetVisualDescendants()
+                    .OfType<OptionsDisplayItem>()
                     .Where(row => row.DataContext is SharedMediaFolderRowViewModel)
                     .ToArray();
                 Assert.That(rows, Has.Length.EqualTo(2));
-                OptionsDisplayItem footageRow = rows.Single(row => ((SharedMediaFolderRowViewModel)row.DataContext!).Name == "footage");
-                OptionsDisplayItem archiveRow = rows.Single(row => ((SharedMediaFolderRowViewModel)row.DataContext!).Name == "archive");
+                OptionsDisplayItem footageRow = rows.Single(row =>
+                    ((SharedMediaFolderRowViewModel)row.DataContext!).Name == "footage"
+                );
+                OptionsDisplayItem archiveRow = rows.Single(row =>
+                    ((SharedMediaFolderRowViewModel)row.DataContext!).Name == "archive"
+                );
                 Assert.Multiple(() =>
                 {
                     Assert.That(footageRow.Description, Is.EqualTo(existing));
                     Assert.That(archiveRow.Description, Is.EqualTo(missing));
-                    Assert.That(archiveRow.GetVisualDescendants().OfType<TextBlock>()
-                        .Single(text => text.Text == SettingsStrings.SharedMediaFolder_NotOnThisComputer)
-                        .IsEffectivelyVisible, Is.True);
-                    Assert.That(footageRow.GetVisualDescendants().OfType<TextBlock>()
-                        .Single(text => text.Text == SettingsStrings.SharedMediaFolder_NotOnThisComputer)
-                        .IsEffectivelyVisible, Is.False);
+                    Assert.That(
+                        archiveRow
+                            .GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Single(text => text.Text == SettingsStrings.SharedMediaFolder_NotOnThisComputer)
+                            .IsEffectivelyVisible,
+                        Is.True
+                    );
+                    Assert.That(
+                        footageRow
+                            .GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Single(text => text.Text == SettingsStrings.SharedMediaFolder_NotOnThisComputer)
+                            .IsEffectivelyVisible,
+                        Is.False
+                    );
                 });
 
                 string external = Directory.CreateDirectory(Path.Combine(work, "external")).FullName;
@@ -73,20 +96,33 @@ public sealed class SharedMediaFolderSettingsTests
                 HeadlessTestHelpers.Render(3);
                 Assert.Multiple(() =>
                 {
-                    Assert.That(viewModel.SharedMediaFolderRows.Select(row => row.Name),
-                        Is.EqualTo(new[] { "footage", "archive", "external" }));
+                    Assert.That(
+                        viewModel.SharedMediaFolderRows.Select(row => row.Name),
+                        Is.EqualTo(new[] { "footage", "archive", "external" })
+                    );
                     Assert.That(viewModel.SharedMediaFolderRows[2].IsMissing, Is.False);
-                    Assert.That(page.GetVisualDescendants().OfType<OptionsDisplayItem>()
-                        .Count(row => row.DataContext is SharedMediaFolderRowViewModel), Is.EqualTo(3));
+                    Assert.That(
+                        page.GetVisualDescendants()
+                            .OfType<OptionsDisplayItem>()
+                            .Count(row => row.DataContext is SharedMediaFolderRowViewModel),
+                        Is.EqualTo(3)
+                    );
                 });
 
                 configuration.EditorConfig.SharedMediaFolders.Remove("archive");
                 HeadlessTestHelpers.Render(3);
                 Assert.Multiple(() =>
                 {
-                    Assert.That(viewModel.SharedMediaFolderRows.Select(row => row.Name), Is.EqualTo(new[] { "footage", "external" }));
-                    Assert.That(page.GetVisualDescendants().OfType<OptionsDisplayItem>()
-                        .Count(row => row.DataContext is SharedMediaFolderRowViewModel), Is.EqualTo(2));
+                    Assert.That(
+                        viewModel.SharedMediaFolderRows.Select(row => row.Name),
+                        Is.EqualTo(new[] { "footage", "external" })
+                    );
+                    Assert.That(
+                        page.GetVisualDescendants()
+                            .OfType<OptionsDisplayItem>()
+                            .Count(row => row.DataContext is SharedMediaFolderRowViewModel),
+                        Is.EqualTo(2)
+                    );
                 });
             }
             finally
@@ -114,13 +150,19 @@ public sealed class SharedMediaFolderSettingsTests
             configuration.EditorConfig.SharedMediaFolders["archive"] = missingArchive;
             using var viewModel = new EditorSettingsPageViewModel(configuration);
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             string picked = footageA;
             int picks = 0;
             var folder = new Mock<IStorageFolder>();
             folder.Setup(item => item.Path).Returns(() => new Uri(picked));
             var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
-            storage.Setup(provider => provider.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>()))
+            storage
+                .Setup(provider => provider.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>()))
                 .ReturnsAsync(() =>
                 {
                     picks++;
@@ -132,32 +174,43 @@ public sealed class SharedMediaFolderSettingsTests
                 window.Show();
                 HeadlessTestHelpers.Render(3);
 
-                Button addFolder = page.GetVisualDescendants().OfType<Button>()
+                Button addFolder = page.GetVisualDescendants()
+                    .OfType<Button>()
                     .Single(button => button.Name == "AddSharedMediaFolderButton");
                 addFolder.BringIntoView();
                 HeadlessTestHelpers.Render(3);
                 addFolder.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                await HeadlessTestHelpers.WaitUntilAsync(
-                    () => configuration.EditorConfig.SharedMediaFolders.ContainsKey("footage"));
-                Assert.That(configuration.EditorConfig.SharedMediaFolders["footage"],
-                    Is.EqualTo(Path.TrimEndingDirectorySeparator(footageA)));
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                    configuration.EditorConfig.SharedMediaFolders.ContainsKey("footage")
+                );
+                Assert.That(
+                    configuration.EditorConfig.SharedMediaFolders["footage"],
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(footageA))
+                );
 
                 picked = footageB;
                 addFolder.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                await HeadlessTestHelpers.WaitUntilAsync(
-                    () => configuration.EditorConfig.SharedMediaFolders.ContainsKey("footage 2"));
-                Assert.That(configuration.EditorConfig.SharedMediaFolders["footage 2"],
-                    Is.EqualTo(Path.TrimEndingDirectorySeparator(footageB)));
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                    configuration.EditorConfig.SharedMediaFolders.ContainsKey("footage 2")
+                );
+                Assert.That(
+                    configuration.EditorConfig.SharedMediaFolders["footage 2"],
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(footageB))
+                );
 
                 picked = footageA;
                 addFolder.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await HeadlessTestHelpers.WaitUntilAsync(() => picks == 3);
                 Assert.Multiple(() =>
                 {
-                    Assert.That(configuration.EditorConfig.SharedMediaFolders.Keys,
-                        Is.EquivalentTo(new[] { "archive", "footage", "footage 2" }));
-                    Assert.That(configuration.EditorConfig.SharedMediaFolders["footage"],
-                        Is.EqualTo(Path.TrimEndingDirectorySeparator(footageA)));
+                    Assert.That(
+                        configuration.EditorConfig.SharedMediaFolders.Keys,
+                        Is.EquivalentTo(new[] { "archive", "footage", "footage 2" })
+                    );
+                    Assert.That(
+                        configuration.EditorConfig.SharedMediaFolders["footage"],
+                        Is.EqualTo(Path.TrimEndingDirectorySeparator(footageA))
+                    );
                 });
 
                 picked = movedArchive;
@@ -168,15 +221,20 @@ public sealed class SharedMediaFolderSettingsTests
                 var menu = (FAMenuFlyout)more.Flyout!;
                 menu.ShowAt(more);
                 HeadlessTestHelpers.Render(3);
-                FAMenuFlyoutItem change = menu.Items.OfType<FAMenuFlyoutItem>()
+                FAMenuFlyoutItem change = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => item.Text == SettingsStrings.SharedMediaFolder_ChangeLocation);
                 change.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
                     configuration.EditorConfig.SharedMediaFolders.TryGetValue("archive", out string? location)
-                    && location == Path.TrimEndingDirectorySeparator(movedArchive));
+                    && location == Path.TrimEndingDirectorySeparator(movedArchive)
+                );
                 menu.Hide();
                 HeadlessTestHelpers.Render(3);
-                Assert.That(Row(page, "archive").Description, Is.EqualTo(Path.TrimEndingDirectorySeparator(movedArchive)));
+                Assert.That(
+                    Row(page, "archive").Description,
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(movedArchive))
+                );
                 Assert.That(viewModel.SharedMediaFolderRows.Single(row => row.Name == "archive").IsMissing, Is.False);
 
                 archiveRow = Row(page, "archive");
@@ -184,18 +242,27 @@ public sealed class SharedMediaFolderSettingsTests
                 menu = (FAMenuFlyout)more.Flyout!;
                 menu.ShowAt(more);
                 HeadlessTestHelpers.Render(3);
-                FAMenuFlyoutItem remove = menu.Items.OfType<FAMenuFlyoutItem>()
+                FAMenuFlyoutItem remove = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => item.Text == SettingsStrings.SharedMediaFolder_Remove);
                 remove.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
-                await HeadlessTestHelpers.WaitUntilAsync(
-                    () => !configuration.EditorConfig.SharedMediaFolders.ContainsKey("archive"));
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                    !configuration.EditorConfig.SharedMediaFolders.ContainsKey("archive")
+                );
                 menu.Hide();
                 HeadlessTestHelpers.Render(3);
-                Assert.That(viewModel.SharedMediaFolderRows.Select(row => row.Name),
-                    Is.EquivalentTo(new[] { "footage", "footage 2" }));
+                Assert.That(
+                    viewModel.SharedMediaFolderRows.Select(row => row.Name),
+                    Is.EquivalentTo(new[] { "footage", "footage 2" })
+                );
 
-                storage.Verify(provider => provider.OpenFolderPickerAsync(
-                    It.Is<FolderPickerOpenOptions>(options => !options.AllowMultiple)), Times.Exactly(4));
+                storage.Verify(
+                    provider =>
+                        provider.OpenFolderPickerAsync(
+                            It.Is<FolderPickerOpenOptions>(options => !options.AllowMultiple)
+                        ),
+                    Times.Exactly(4)
+                );
             }
             finally
             {
@@ -225,9 +292,19 @@ public sealed class SharedMediaFolderSettingsTests
             using var service = new SharedMediaFolderService(configuration.EditorConfig, CreateLocator(gitPath));
             await service.RefreshRemotesAsync(CancellationToken.None);
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications: null);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications: null
+            );
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 700 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 700,
+            };
             try
             {
                 window.Show();
@@ -241,9 +318,13 @@ public sealed class SharedMediaFolderSettingsTests
                     Assert.That(row.HasRemote, Is.True);
                     Assert.That(row.RepositoryText, Is.EqualTo(repositoryText));
                     Assert.That(row.CanPublish, Is.False);
-                    Assert.That(page.GetVisualDescendants().OfType<TextBlock>()
-                        .Single(text => text.Text == repositoryText)
-                        .IsEffectivelyVisible, Is.True);
+                    Assert.That(
+                        page.GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Single(text => text.Text == repositoryText)
+                            .IsEffectivelyVisible,
+                        Is.True
+                    );
                 });
             }
             finally
@@ -277,9 +358,19 @@ public sealed class SharedMediaFolderSettingsTests
             using var service = new SharedMediaFolderService(configuration.EditorConfig, CreateLocator(gitPath));
             await service.RefreshRemotesAsync(CancellationToken.None);
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api: null, requestIdentity: null, notifications: null);
+                configuration,
+                service,
+                api: null,
+                requestIdentity: null,
+                notifications: null
+            );
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
@@ -287,16 +378,22 @@ public sealed class SharedMediaFolderSettingsTests
 
                 Assert.Multiple(() =>
                 {
-                    Assert.That(viewModel.SharedMediaFolderRows.Single(row => row.Name == "footage").CanPublish, Is.True);
-                    Assert.That(viewModel.SharedMediaFolderRows.Single(row => row.Name == "synced").CanPublish, Is.False);
-                    Assert.That(viewModel.SharedMediaFolderRows.Single(row => row.Name == "archive").CanPublish, Is.False);
+                    Assert.That(
+                        viewModel.SharedMediaFolderRows.Single(row => row.Name == "footage").CanPublish,
+                        Is.True
+                    );
+                    Assert.That(
+                        viewModel.SharedMediaFolderRows.Single(row => row.Name == "synced").CanPublish,
+                        Is.False
+                    );
+                    Assert.That(
+                        viewModel.SharedMediaFolderRows.Single(row => row.Name == "archive").CanPublish,
+                        Is.False
+                    );
                 });
-                foreach ((string name, bool expected) in new[]
-                {
-                    ("footage", true),
-                    ("synced", false),
-                    ("archive", false),
-                })
+                foreach (
+                    (string name, bool expected) in new[] { ("footage", true), ("synced", false), ("archive", false) }
+                )
                 {
                     OptionsDisplayItem row = Row(page, name);
                     Button more = MoreButton(row);
@@ -304,14 +401,20 @@ public sealed class SharedMediaFolderSettingsTests
                     menu.ShowAt(more);
                     HeadlessTestHelpers.Render(3);
                     var items = menu.Items.OfType<FAMenuFlyoutItem>().ToArray();
-                    FAMenuFlyoutItem changeLocation = items.Single(
-                        item => item.Text == SettingsStrings.SharedMediaFolder_ChangeLocation);
-                    FAMenuFlyoutItem publish = items.Single(
-                        item => item.Text == SettingsStrings.SharedMediaFolder_Publish);
+                    FAMenuFlyoutItem changeLocation = items.Single(item =>
+                        item.Text == SettingsStrings.SharedMediaFolder_ChangeLocation
+                    );
+                    FAMenuFlyoutItem publish = items.Single(item =>
+                        item.Text == SettingsStrings.SharedMediaFolder_Publish
+                    );
                     Assert.Multiple(() =>
                     {
                         Assert.That(publish.IsVisible, Is.EqualTo(expected), name);
-                        Assert.That(Array.IndexOf(items, publish), Is.EqualTo(Array.IndexOf(items, changeLocation) + 1), name);
+                        Assert.That(
+                            Array.IndexOf(items, publish),
+                            Is.EqualTo(Array.IndexOf(items, changeLocation) + 1),
+                            name
+                        );
                     });
                     menu.Hide();
                     HeadlessTestHelpers.Render(3);
@@ -338,7 +441,9 @@ public sealed class SharedMediaFolderSettingsTests
         {
             await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
             string origin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
-                gitPath, Path.Combine(work, "origin.git"));
+                gitPath,
+                Path.Combine(work, "origin.git")
+            );
             string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
             await File.WriteAllTextAsync(Path.Combine(footage, "clip.png"), "clip\n");
             var configuration = new GlobalConfiguration();
@@ -353,13 +458,22 @@ public sealed class SharedMediaFolderSettingsTests
                 await media.SetRemoteAsync(GitRemoteUrl.Parse(origin), ct);
             };
             using var notifications = new NotificationCapture();
-            Func<CancellationToken, Task<GitIdentity?>> requestIdentity =
-                _ => Task.FromResult<GitIdentity?>(
-                    new GitIdentity("Shared Media Test", "shared-media@example.invalid"));
+            Func<CancellationToken, Task<GitIdentity?>> requestIdentity = _ =>
+                Task.FromResult<GitIdentity?>(new GitIdentity("Shared Media Test", "shared-media@example.invalid"));
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity, notifications);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity,
+                notifications
+            );
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 700 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 700,
+            };
             try
             {
                 window.Show();
@@ -369,13 +483,13 @@ public sealed class SharedMediaFolderSettingsTests
                 var menu = (FAMenuFlyout)more.Flyout!;
                 menu.ShowAt(more);
                 HeadlessTestHelpers.Render(3);
-                FAMenuFlyoutItem publish = menu.Items.OfType<FAMenuFlyoutItem>()
+                FAMenuFlyoutItem publish = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => item.Text == SettingsStrings.SharedMediaFolder_Publish);
                 publish.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 HeadlessTestHelpers.Render(3);
                 await HeadlessTestHelpers.WaitUntilAsync(() => Volatile.Read(ref connectCalls) == 1);
-                string publishingText = string.Format(
-                    SettingsStrings.SharedMediaFolder_Publishing, "footage");
+                string publishingText = string.Format(SettingsStrings.SharedMediaFolder_Publishing, "footage");
                 Assert.Multiple(() =>
                 {
                     Assert.That(notifications.All, Has.Count.EqualTo(1));
@@ -385,7 +499,8 @@ public sealed class SharedMediaFolderSettingsTests
 
                 menu.ShowAt(more);
                 HeadlessTestHelpers.Render(3);
-                publish = menu.Items.OfType<FAMenuFlyoutItem>()
+                publish = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => item.Text == SettingsStrings.SharedMediaFolder_Publish);
                 publish.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 HeadlessTestHelpers.Render(3);
@@ -396,12 +511,12 @@ public sealed class SharedMediaFolderSettingsTests
                 });
 
                 gate.SetResult();
-                string publishedText = string.Format(
-                    SettingsStrings.SharedMediaFolder_Published, "footage", origin);
+                string publishedText = string.Format(SettingsStrings.SharedMediaFolder_Published, "footage", origin);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => notifications.All.Any(item => item.Message == publishedText),
                     timeout: TimeSpan.FromSeconds(30),
-                    message: "The published notice was not shown.");
+                    message: "The published notice was not shown."
+                );
                 Notification published = notifications.All.Single(item => item.Message == publishedText);
                 Assert.Multiple(() =>
                 {
@@ -438,9 +553,19 @@ public sealed class SharedMediaFolderSettingsTests
             using var service = new SharedMediaFolderService(configuration.EditorConfig, CreateLocator(gitPath));
             using var notifications = new NotificationCapture();
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications
+            );
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 700 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 700,
+            };
             try
             {
                 window.Show();
@@ -450,13 +575,15 @@ public sealed class SharedMediaFolderSettingsTests
                 var menu = (FAMenuFlyout)more.Flyout!;
                 menu.ShowAt(more);
                 HeadlessTestHelpers.Render(3);
-                FAMenuFlyoutItem publish = menu.Items.OfType<FAMenuFlyoutItem>()
+                FAMenuFlyoutItem publish = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => item.Text == SettingsStrings.SharedMediaFolder_Publish);
                 publish.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 string expected = string.Format(SettingsStrings.SharedMediaFolder_PublishSignIn, "footage");
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => notifications.All.Any(item => item.Message == expected),
-                    message: "The sign-in notice was not shown.");
+                    message: "The sign-in notice was not shown."
+                );
                 Notification notice = notifications.All.Single(item => item.Message == expected);
                 Assert.Multiple(() =>
                 {
@@ -493,9 +620,19 @@ public sealed class SharedMediaFolderSettingsTests
             using var service = new SharedMediaFolderService(configuration.EditorConfig, CreateLocator(gitPath));
             using var notifications = new NotificationCapture();
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications
+            );
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 700 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 700,
+            };
             try
             {
                 window.Show();
@@ -505,14 +642,15 @@ public sealed class SharedMediaFolderSettingsTests
                 var menu = (FAMenuFlyout)more.Flyout!;
                 menu.ShowAt(more);
                 HeadlessTestHelpers.Render(3);
-                FAMenuFlyoutItem publish = menu.Items.OfType<FAMenuFlyoutItem>()
+                FAMenuFlyoutItem publish = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => item.Text == SettingsStrings.SharedMediaFolder_Publish);
                 publish.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
-                string expected = string.Format(
-                    SettingsStrings.SharedMediaFolder_PublishInsideRepository, "footage");
+                string expected = string.Format(SettingsStrings.SharedMediaFolder_PublishInsideRepository, "footage");
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => notifications.All.Any(item => item.Message == expected),
-                    message: "The inside-repository warning was not shown.");
+                    message: "The inside-repository warning was not shown."
+                );
                 Notification notice = notifications.All.Single(item => item.Message == expected);
                 Assert.Multiple(() =>
                 {
@@ -548,13 +686,22 @@ public sealed class SharedMediaFolderSettingsTests
             configuration.EditorConfig.SharedMediaFolders[name] = footage;
             using var service = new SharedMediaFolderService(configuration.EditorConfig, CreateLocator(gitPath));
             using var notifications = new NotificationCapture();
-            Func<CancellationToken, Task<GitIdentity?>> requestIdentity =
-                _ => Task.FromResult<GitIdentity?>(
-                    new GitIdentity("Shared Media Test", "shared-media@example.invalid"));
+            Func<CancellationToken, Task<GitIdentity?>> requestIdentity = _ =>
+                Task.FromResult<GitIdentity?>(new GitIdentity("Shared Media Test", "shared-media@example.invalid"));
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity, notifications);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity,
+                notifications
+            );
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 700 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 700,
+            };
             try
             {
                 window.Show();
@@ -564,17 +711,20 @@ public sealed class SharedMediaFolderSettingsTests
                 var menu = (FAMenuFlyout)more.Flyout!;
                 menu.ShowAt(more);
                 HeadlessTestHelpers.Render(3);
-                FAMenuFlyoutItem publish = menu.Items.OfType<FAMenuFlyoutItem>()
+                FAMenuFlyoutItem publish = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => item.Text == SettingsStrings.SharedMediaFolder_Publish);
                 publish.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 string expected = string.Format(
                     SettingsStrings.SharedMediaFolder_PublishFailed,
                     name,
-                    Strings.HostedGit_InvalidRepositoryName);
+                    Strings.HostedGit_InvalidRepositoryName
+                );
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => notifications.All.Any(item => item.Message == expected),
                     timeout: TimeSpan.FromSeconds(30),
-                    message: "The publish failure notice was not shown.");
+                    message: "The publish failure notice was not shown."
+                );
                 Notification notice = notifications.All.Single(item => item.Message == expected);
                 Assert.Multiple(() =>
                 {
@@ -612,19 +762,30 @@ public sealed class SharedMediaFolderSettingsTests
             await service.RefreshRemotesAsync(CancellationToken.None);
             using var notifications = new NotificationCapture();
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications
+            );
 
             await viewModel.PublishSharedMediaFolderAsync(viewModel.SharedMediaFolderRows.Single());
 
-            string publishingText = string.Format(
-                SettingsStrings.SharedMediaFolder_Publishing, "footage");
+            string publishingText = string.Format(SettingsStrings.SharedMediaFolder_Publishing, "footage");
             string alreadyHasRemoteText = string.Format(
-                SettingsStrings.SharedMediaFolder_PublishAlreadyHasRemote, "footage", remote);
+                SettingsStrings.SharedMediaFolder_PublishAlreadyHasRemote,
+                "footage",
+                remote
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(notifications.All, Has.Count.EqualTo(2));
-                Assert.That(notifications.All.Any(item =>
-                    item.Message == publishingText && item.Type == NotificationType.Information), Is.True);
+                Assert.That(
+                    notifications.All.Any(item =>
+                        item.Message == publishingText && item.Type == NotificationType.Information
+                    ),
+                    Is.True
+                );
                 Notification notice = notifications.All.Single(item => item.Message == alreadyHasRemoteText);
                 Assert.That(notice.Title, Is.EqualTo(Strings.SharedMediaFolder));
                 Assert.That(notice.Type, Is.EqualTo(NotificationType.Warning));
@@ -648,12 +809,19 @@ public sealed class SharedMediaFolderSettingsTests
             string hostedId = Guid.NewGuid().ToString("D");
             string hostedRemote = $"https://beutl.example/api/v3/git/{hostedId}.git";
             string pushOrigin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
-                gitPath, Path.Combine(work, "push-origin.git"));
+                gitPath,
+                Path.Combine(work, "push-origin.git")
+            );
             string footage = Path.Combine(work, "footage");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, footage, hostedRemote);
             await GitTestSupport.RunGitAsync(gitPath, footage, "remote", "set-url", "--push", "origin", pushOrigin);
             string initialHead = await SharedMediaRepositoryServiceTests.CommitAsync(
-                gitPath, footage, "clip.png", "clip\n", "initial");
+                gitPath,
+                footage,
+                "clip.png",
+                "clip\n",
+                "initial"
+            );
             var configuration = new GlobalConfiguration();
             configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
             using var service = new SharedMediaFolderService(configuration.EditorConfig, CreateLocator(gitPath));
@@ -661,9 +829,19 @@ public sealed class SharedMediaFolderSettingsTests
             await service.RefreshRemotesAsync(CancellationToken.None);
             using var notifications = new NotificationCapture();
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications
+            );
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 700 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 700,
+            };
             try
             {
                 window.Show();
@@ -678,11 +856,16 @@ public sealed class SharedMediaFolderSettingsTests
                     Assert.That(row.CanPublish, Is.True);
                     Assert.That(row.CanStartPublish, Is.False);
                     Assert.That(row.CanFinishPublishing, Is.True);
-                    Assert.That(row.RepositoryText,
-                        Is.EqualTo(SettingsStrings.SharedMediaFolder_NotPublished));
-                    Assert.That(rowView.GetVisualDescendants().OfType<TextBlock>()
-                        .Any(text => text.Text == SettingsStrings.SharedMediaFolder_NotPublished
-                                     && text.IsEffectivelyVisible), Is.True);
+                    Assert.That(row.RepositoryText, Is.EqualTo(SettingsStrings.SharedMediaFolder_NotPublished));
+                    Assert.That(
+                        rowView
+                            .GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Any(text =>
+                                text.Text == SettingsStrings.SharedMediaFolder_NotPublished && text.IsEffectivelyVisible
+                            ),
+                        Is.True
+                    );
                 });
 
                 Button more = MoreButton(rowView);
@@ -690,10 +873,10 @@ public sealed class SharedMediaFolderSettingsTests
                 menu.ShowAt(more);
                 HeadlessTestHelpers.Render(3);
                 FAMenuFlyoutItem[] items = menu.Items.OfType<FAMenuFlyoutItem>().ToArray();
-                FAMenuFlyoutItem publish = items.Single(
-                    item => item.Text == SettingsStrings.SharedMediaFolder_Publish);
-                FAMenuFlyoutItem finish = items.Single(
-                    item => item.Text == SettingsStrings.SharedMediaFolder_FinishPublishing);
+                FAMenuFlyoutItem publish = items.Single(item => item.Text == SettingsStrings.SharedMediaFolder_Publish);
+                FAMenuFlyoutItem finish = items.Single(item =>
+                    item.Text == SettingsStrings.SharedMediaFolder_FinishPublishing
+                );
                 Assert.Multiple(() =>
                 {
                     Assert.That(publish.IsVisible, Is.False);
@@ -704,34 +887,46 @@ public sealed class SharedMediaFolderSettingsTests
                 menu.Hide();
                 HeadlessTestHelpers.Render(3);
                 string publishedText = string.Format(
-                    SettingsStrings.SharedMediaFolder_Published, "footage", hostedRemote);
+                    SettingsStrings.SharedMediaFolder_Published,
+                    "footage",
+                    hostedRemote
+                );
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => notifications.All.Any(item => item.Message == publishedText)
+                    () =>
+                        notifications.All.Any(item => item.Message == publishedText)
                         && viewModel.SharedMediaFolderRows.SingleOrDefault() is { NeedsPublish: false },
                     timeout: TimeSpan.FromSeconds(30),
-                    message: "Finishing the upload did not publish the shared media folder.");
+                    message: "Finishing the upload did not publish the shared media folder."
+                );
 
-                string localHead = (await GitTestSupport.RunGitAsync(
-                    gitPath, footage, "rev-parse", "HEAD")).Trim();
-                string remoteHead = (await GitTestSupport.RunGitAsync(
-                    gitPath, pushOrigin, "rev-parse", "main")).Trim();
+                string localHead = (await GitTestSupport.RunGitAsync(gitPath, footage, "rev-parse", "HEAD")).Trim();
+                string remoteHead = (await GitTestSupport.RunGitAsync(gitPath, pushOrigin, "rev-parse", "main")).Trim();
                 SharedMediaFolderRowViewModel published = viewModel.SharedMediaFolderRows.Single();
-                string publishingText = string.Format(
-                    SettingsStrings.SharedMediaFolder_Publishing, "footage");
+                string publishingText = string.Format(SettingsStrings.SharedMediaFolder_Publishing, "footage");
                 Assert.Multiple(() =>
                 {
-                    Assert.That(published.RepositoryText,
-                        Is.EqualTo(SettingsStrings.SharedMediaFolder_SyncedWithHostedGit));
+                    Assert.That(
+                        published.RepositoryText,
+                        Is.EqualTo(SettingsStrings.SharedMediaFolder_SyncedWithHostedGit)
+                    );
                     Assert.That(published.NeedsPublish, Is.False);
                     Assert.That(published.CanPublish, Is.False);
                     Assert.That(published.CanFinishPublishing, Is.False);
                     Assert.That(service.Current.UnpublishedHostedFolders, Is.Empty);
                     Assert.That(localHead, Is.EqualTo(initialHead));
                     Assert.That(remoteHead, Is.EqualTo(initialHead));
-                    Assert.That(notifications.All.Any(item =>
-                        item.Message == publishingText && item.Type == NotificationType.Information), Is.True);
-                    Assert.That(notifications.All.Any(item =>
-                        item.Message == publishedText && item.Type == NotificationType.Success), Is.True);
+                    Assert.That(
+                        notifications.All.Any(item =>
+                            item.Message == publishingText && item.Type == NotificationType.Information
+                        ),
+                        Is.True
+                    );
+                    Assert.That(
+                        notifications.All.Any(item =>
+                            item.Message == publishedText && item.Type == NotificationType.Success
+                        ),
+                        Is.True
+                    );
                 });
 
                 OptionsDisplayItem publishedRow = Row(page, "footage");
@@ -742,10 +937,16 @@ public sealed class SharedMediaFolderSettingsTests
                 FAMenuFlyoutItem[] publishedItems = publishedMenu.Items.OfType<FAMenuFlyoutItem>().ToArray();
                 Assert.Multiple(() =>
                 {
-                    Assert.That(publishedItems.Single(
-                        item => item.Text == SettingsStrings.SharedMediaFolder_Publish).IsVisible, Is.False);
-                    Assert.That(publishedItems.Single(
-                        item => item.Text == SettingsStrings.SharedMediaFolder_FinishPublishing).IsVisible, Is.False);
+                    Assert.That(
+                        publishedItems.Single(item => item.Text == SettingsStrings.SharedMediaFolder_Publish).IsVisible,
+                        Is.False
+                    );
+                    Assert.That(
+                        publishedItems
+                            .Single(item => item.Text == SettingsStrings.SharedMediaFolder_FinishPublishing)
+                            .IsVisible,
+                        Is.False
+                    );
                 });
                 publishedMenu.Hide();
             }
@@ -786,18 +987,25 @@ public sealed class SharedMediaFolderSettingsTests
                     "set-url",
                     "--push",
                     "origin",
-                    Path.Combine(work, "missing.git"));
+                    Path.Combine(work, "missing.git")
+                );
             };
             using var notifications = new NotificationCapture();
             using var viewModel = new EditorSettingsPageViewModel(
                 configuration,
                 service,
                 api.Application,
-                requestIdentity: _ => Task.FromResult<GitIdentity?>(
-                    new GitIdentity("Shared Media Test", "shared-media@example.invalid")),
-                notifications);
+                requestIdentity: _ =>
+                    Task.FromResult<GitIdentity?>(new GitIdentity("Shared Media Test", "shared-media@example.invalid")),
+                notifications
+            );
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 700 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 700,
+            };
             try
             {
                 window.Show();
@@ -814,10 +1022,12 @@ public sealed class SharedMediaFolderSettingsTests
                 HeadlessTestHelpers.Render(3);
 
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => notifications.All.Any(item => item.Type == NotificationType.Error)
+                    () =>
+                        notifications.All.Any(item => item.Type == NotificationType.Error)
                         && viewModel.SharedMediaFolderRows.SingleOrDefault() is { NeedsPublish: true },
                     timeout: TimeSpan.FromSeconds(30),
-                    message: "A failed first push did not refresh the folder to the unfinished state.");
+                    message: "A failed first push did not refresh the folder to the unfinished state."
+                );
 
                 SharedMediaFolderRowViewModel row = viewModel.SharedMediaFolderRows.Single();
                 OptionsDisplayItem refreshedRow = Row(page, "footage");
@@ -835,13 +1045,20 @@ public sealed class SharedMediaFolderSettingsTests
                     Assert.That(row.CanFinishPublishing, Is.True);
                     Assert.That(row.RepositoryText, Is.EqualTo(SettingsStrings.SharedMediaFolder_NotPublished));
                     Assert.That(service.Current.UnpublishedHostedFolders.Contains("footage"), Is.True);
-                    Assert.That(items.Single(
-                        item => item.Text == SettingsStrings.SharedMediaFolder_Publish).IsVisible, Is.False);
-                    Assert.That(items.Single(
-                        item => item.Text == SettingsStrings.SharedMediaFolder_FinishPublishing).IsVisible, Is.True);
-                    Assert.That(notifications.All.Any(item =>
-                        item.Type == NotificationType.Error
-                        && item.Title == Strings.SharedMediaFolder), Is.True);
+                    Assert.That(
+                        items.Single(item => item.Text == SettingsStrings.SharedMediaFolder_Publish).IsVisible,
+                        Is.False
+                    );
+                    Assert.That(
+                        items.Single(item => item.Text == SettingsStrings.SharedMediaFolder_FinishPublishing).IsVisible,
+                        Is.True
+                    );
+                    Assert.That(
+                        notifications.All.Any(item =>
+                            item.Type == NotificationType.Error && item.Title == Strings.SharedMediaFolder
+                        ),
+                        Is.True
+                    );
                 });
                 refreshedMenu.Hide();
             }
@@ -876,24 +1093,34 @@ public sealed class SharedMediaFolderSettingsTests
             string gone = Path.Combine(work, "gone");
             string goneId = Guid.NewGuid().ToString("D");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(
-                gitPath, gone, $"https://beutl.example/api/v3/git/{goneId}.git");
+                gitPath,
+                gone,
+                $"https://beutl.example/api/v3/git/{goneId}.git"
+            );
             var configuration = new GlobalConfiguration();
             configuration.EditorConfig.SharedMediaFolders["clips"] = clips;
             configuration.EditorConfig.SharedMediaFolders["gone"] = gone;
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, CreateLocator(gitPath), defaultRoot);
+                configuration.EditorConfig,
+                CreateLocator(gitPath),
+                defaultRoot
+            );
             await service.RefreshRemotesAsync(CancellationToken.None);
             // Deleted after its remote was learned: the remote outlives the folder until the next refresh.
             Directory.Delete(gone, recursive: true);
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications: null);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications: null
+            );
             int listCalls = 0;
             viewModel.ListHostedMediaFoldersForTesting = (_, user) =>
             {
                 listCalls++;
                 Assert.That(user, Is.SameAs(api.Application.AuthenticatedUser.Value));
-                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
-                [
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([
                     Repository(Guid.NewGuid().ToString("D"), "footage"),
                     Repository(linkedId, "linked"),
                     Repository(Guid.NewGuid().ToString("D"), "stock"),
@@ -906,18 +1133,27 @@ public sealed class SharedMediaFolderSettingsTests
                 ]);
             };
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => listCalls == 1
+                    () =>
+                        listCalls == 1
                         && viewModel.HostedListState.Value is HostedListState.Idle
                         && viewModel.HostedMediaFolderRows.Count == 4,
-                    message: "The hosted media folders were not listed.");
+                    message: "The hosted media folders were not listed."
+                );
                 HeadlessTestHelpers.Render(3);
 
-                SharedMediaFolderRowViewModel goneRow = viewModel.SharedMediaFolderRows.Single(row => row.Name == "gone");
+                SharedMediaFolderRowViewModel goneRow = viewModel.SharedMediaFolderRows.Single(row =>
+                    row.Name == "gone"
+                );
                 Assert.Multiple(() =>
                 {
                     Assert.That(service.Current.GetRemote("clips"), Is.EqualTo(linkedRemote));
@@ -926,8 +1162,10 @@ public sealed class SharedMediaFolderSettingsTests
                     Assert.That(listCalls, Is.EqualTo(1));
                     Assert.That(goneRow.CanDownload, Is.True);
                     Assert.That(goneRow.Repository!.Id, Is.EqualTo(goneId));
-                    Assert.That(viewModel.HostedMediaFolderRows.Select(row => row.Name),
-                        Is.EqualTo(new[] { "alpha", "empty", "footage", "Zebra" }));
+                    Assert.That(
+                        viewModel.HostedMediaFolderRows.Select(row => row.Name),
+                        Is.EqualTo(new[] { "alpha", "empty", "footage", "Zebra" })
+                    );
                 });
             }
             finally
@@ -948,7 +1186,12 @@ public sealed class SharedMediaFolderSettingsTests
         var configuration = new GlobalConfiguration();
         using var service = new SharedMediaFolderService(configuration.EditorConfig);
         using var viewModel = new EditorSettingsPageViewModel(
-            configuration, service, api.Application, requestIdentity: null, notifications: null);
+            configuration,
+            service,
+            api.Application,
+            requestIdentity: null,
+            notifications: null
+        );
         int listCalls = 0;
         viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
         {
@@ -956,7 +1199,12 @@ public sealed class SharedMediaFolderSettingsTests
             return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([]);
         };
         var page = new EditorSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = 900 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 900,
+        };
         try
         {
             window.Show();
@@ -975,8 +1223,15 @@ public sealed class SharedMediaFolderSettingsTests
 
             HostedMediaFolderListResult result = await viewModel.LoadHostedMediaFoldersAsync(CancellationToken.None);
             using var withoutApi = new EditorSettingsPageViewModel(
-                configuration, service, api: null, requestIdentity: null, notifications: null);
-            HostedMediaFolderListResult noApiResult = await withoutApi.LoadHostedMediaFoldersAsync(CancellationToken.None);
+                configuration,
+                service,
+                api: null,
+                requestIdentity: null,
+                notifications: null
+            );
+            HostedMediaFolderListResult noApiResult = await withoutApi.LoadHostedMediaFoldersAsync(
+                CancellationToken.None
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(result, Is.TypeOf<HostedMediaFolderListResult.SignedOut>());
@@ -1002,35 +1257,50 @@ public sealed class SharedMediaFolderSettingsTests
             var configuration = new GlobalConfiguration();
             configuration.EditorConfig.SharedMediaFolders["clips"] = clips;
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, installation: null, defaultRoot);
+                configuration.EditorConfig,
+                installation: null,
+                defaultRoot
+            );
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications: null);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications: null
+            );
             int listCalls = 0;
             viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
             {
                 listCalls++;
-                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
-                [
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([
                     Repository(Guid.NewGuid().ToString("D"), "Zebra"),
                     Repository(Guid.NewGuid().ToString("D"), "alpha"),
                     Repository(Guid.NewGuid().ToString("D"), "beta"),
                 ]);
             };
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => listCalls == 1
+                    () =>
+                        listCalls == 1
                         && viewModel.HostedListState.Value is HostedListState.Idle
                         && viewModel.HostedMediaFolderRows.Count == 3,
-                    message: "The hosted media folders were not listed.");
+                    message: "The hosted media folders were not listed."
+                );
                 HeadlessTestHelpers.Render(3);
 
                 OptionsDisplayItem[] items = page.GetVisualDescendants().OfType<OptionsDisplayItem>().ToArray();
                 OptionsDisplayItem registeredRow = items.Single(row =>
-                    row.DataContext is SharedMediaFolderRowViewModel item && item.Name == "clips");
+                    row.DataContext is SharedMediaFolderRowViewModel item && item.Name == "clips"
+                );
                 OptionsDisplayItem[] hostedRows = items
                     .Where(row => row.DataContext is HostedMediaFolderRowViewModel)
                     .ToArray();
@@ -1040,14 +1310,17 @@ public sealed class SharedMediaFolderSettingsTests
                 int[] hostedIndices = hostedRows.Select(row => Array.IndexOf(items, row)).ToArray();
                 Assert.Multiple(() =>
                 {
-                    Assert.That(viewModel.SharedMediaFolderRows.Select(row => row.Name),
-                        Is.EqualTo(new[] { "clips" }));
-                    Assert.That(viewModel.HostedMediaFolderRows.Select(row => row.Name),
-                        Is.EqualTo(new[] { "alpha", "beta", "Zebra" }));
+                    Assert.That(viewModel.SharedMediaFolderRows.Select(row => row.Name), Is.EqualTo(new[] { "clips" }));
+                    Assert.That(
+                        viewModel.HostedMediaFolderRows.Select(row => row.Name),
+                        Is.EqualTo(new[] { "alpha", "beta", "Zebra" })
+                    );
                     Assert.That(hostedIndices.Min(), Is.GreaterThan(registeredIndex));
                     Assert.That(hostedIndices.Max(), Is.LessThan(addIndex));
-                    Assert.That(hostedRows.Select(row => ((HostedMediaFolderRowViewModel)row.DataContext!).Name),
-                        Is.EqualTo(new[] { "alpha", "beta", "Zebra" }));
+                    Assert.That(
+                        hostedRows.Select(row => ((HostedMediaFolderRowViewModel)row.DataContext!).Name),
+                        Is.EqualTo(new[] { "alpha", "beta", "Zebra" })
+                    );
                 });
             }
             finally
@@ -1065,21 +1338,34 @@ public sealed class SharedMediaFolderSettingsTests
     public async Task Signed_out_shows_no_hosted_rows_and_signing_in_and_out_follows_the_account()
     {
         await using FakeBeutlApi api = FakeBeutlApi.CreateSignedOut();
-        string defaultRoot = Path.Combine(Path.GetTempPath(), "beutl-shared-settings-signin-" + Guid.NewGuid().ToString("N"));
+        string defaultRoot = Path.Combine(
+            Path.GetTempPath(),
+            "beutl-shared-settings-signin-" + Guid.NewGuid().ToString("N")
+        );
         var configuration = new GlobalConfiguration();
-        using var service = new SharedMediaFolderService(
-            configuration.EditorConfig, installation: null, defaultRoot);
+        using var service = new SharedMediaFolderService(configuration.EditorConfig, installation: null, defaultRoot);
         using var viewModel = new EditorSettingsPageViewModel(
-            configuration, service, api.Application, requestIdentity: null, notifications: null);
+            configuration,
+            service,
+            api.Application,
+            requestIdentity: null,
+            notifications: null
+        );
         int listCalls = 0;
         viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
         {
             listCalls++;
-            return Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
-                [Repository(Guid.NewGuid().ToString("D"), "footage")]);
+            return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([
+                Repository(Guid.NewGuid().ToString("D"), "footage"),
+            ]);
         };
         var page = new EditorSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = 900 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 900,
+        };
         try
         {
             window.Show();
@@ -1095,16 +1381,19 @@ public sealed class SharedMediaFolderSettingsTests
 
             AccountTestSupport.SetAuthenticatedUser(api.Application, "owner");
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => listCalls == 1
+                () =>
+                    listCalls == 1
                     && viewModel.HostedMediaFolderRows.Count == 1
                     && viewModel.HostedListState.Value is HostedListState.Idle,
-                message: "The hosted rows did not appear after signing in.");
+                message: "The hosted rows did not appear after signing in."
+            );
             Assert.That(viewModel.HostedMediaFolderRows.Select(row => row.Name), Is.EqualTo(new[] { "footage" }));
 
             AccountTestSupport.SetAuthenticatedUser(api.Application, null);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => viewModel.HostedMediaFolderRows.Count == 0,
-                message: "The hosted rows did not clear after signing out.");
+                message: "The hosted rows did not clear after signing out."
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(viewModel.HostedMediaFolderRows, Is.Empty);
@@ -1132,42 +1421,63 @@ public sealed class SharedMediaFolderSettingsTests
             configuration.EditorConfig.SharedMediaFolders["footage"] = missingFootage;
             configuration.EditorConfig.SharedMediaFolders["archive"] = archive;
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, installation: null, defaultRoot);
+                configuration.EditorConfig,
+                installation: null,
+                defaultRoot
+            );
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications: null);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications: null
+            );
             GitRepositorySummary footageRepository = Repository(Guid.NewGuid().ToString("D"), "footage");
             int listCalls = 0;
             viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
             {
                 listCalls++;
-                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
-                [
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([
                     Repository(Guid.NewGuid().ToString("D"), "other"),
                     footageRepository,
                     Repository(Guid.NewGuid().ToString("D"), "archive"),
                 ]);
             };
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => listCalls == 1
+                    () =>
+                        listCalls == 1
                         && viewModel.HostedListState.Value is HostedListState.Idle
                         && viewModel.HostedMediaFolderRows.Count == 1,
-                    message: "The hosted media folders were not listed.");
+                    message: "The hosted media folders were not listed."
+                );
                 HeadlessTestHelpers.Render(3);
 
-                SharedMediaFolderRowViewModel footage = viewModel.SharedMediaFolderRows.Single(row => row.Name == "footage");
-                SharedMediaFolderRowViewModel archiveRow = viewModel.SharedMediaFolderRows.Single(row => row.Name == "archive");
+                SharedMediaFolderRowViewModel footage = viewModel.SharedMediaFolderRows.Single(row =>
+                    row.Name == "footage"
+                );
+                SharedMediaFolderRowViewModel archiveRow = viewModel.SharedMediaFolderRows.Single(row =>
+                    row.Name == "archive"
+                );
                 OptionsDisplayItem footageRow = Row(page, "footage");
-                TextBlock stateLabel = footageRow.GetVisualDescendants().OfType<TextBlock>()
+                TextBlock stateLabel = footageRow
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
                     .Single(text => text.Text == SettingsStrings.SharedMediaFolder_NotOnThisComputer);
                 DropDownButton downloadButton = DownloadButton(footageRow);
                 FAMenuFlyout menu = OpenDownloadMenu(page, footageRow);
                 string firstDestination = FirstDownloadDestination(viewModel, footage);
-                FAMenuFlyoutItem firstDestinationItem = menu.Items.OfType<FAMenuFlyoutItem>()
+                FAMenuFlyoutItem firstDestinationItem = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => Equals(item.Tag, firstDestination));
                 Assert.Multiple(() =>
                 {
@@ -1177,16 +1487,27 @@ public sealed class SharedMediaFolderSettingsTests
                     Assert.That(footage.ShowStateLabel, Is.False);
                     Assert.That(archiveRow.CanDownload, Is.False);
                     Assert.That(viewModel.HostedMediaFolderRows.Select(row => row.Name), Is.EqualTo(new[] { "other" }));
-                    Assert.That(footageRow.GetVisualDescendants().OfType<TextBlock>()
-                        .Any(text => text.Text == SettingsStrings.SharedMediaFolder_MissingCanDownload
-                                     && text.IsEffectivelyVisible), Is.True);
+                    Assert.That(
+                        footageRow
+                            .GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Any(text =>
+                                text.Text == SettingsStrings.SharedMediaFolder_MissingCanDownload
+                                && text.IsEffectivelyVisible
+                            ),
+                        Is.True
+                    );
                     Assert.That(stateLabel.IsEffectivelyVisible, Is.False);
                     Assert.That(downloadButton.IsEffectivelyVisible, Is.True);
                     Assert.That(Equals(downloadButton.Content, SettingsStrings.SharedMediaFolder_Download), Is.True);
-                    Assert.That(AutomationProperties.GetName(downloadButton),
-                        Is.EqualTo(string.Format(SettingsStrings.SharedMediaFolder_DownloadNamed, "footage")));
-                    Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().First().Text,
-                        Is.EqualTo(Strings.SharedMediaFolder_DownloadTo));
+                    Assert.That(
+                        AutomationProperties.GetName(downloadButton),
+                        Is.EqualTo(string.Format(SettingsStrings.SharedMediaFolder_DownloadNamed, "footage"))
+                    );
+                    Assert.That(
+                        menu.Items.OfType<FAMenuFlyoutItem>().First().Text,
+                        Is.EqualTo(Strings.SharedMediaFolder_DownloadTo)
+                    );
                     Assert.That(firstDestination, Is.EqualTo(Path.TrimEndingDirectorySeparator(missingFootage)));
                     Assert.That(firstDestinationItem, Is.Not.Null);
                 });
@@ -1216,39 +1537,55 @@ public sealed class SharedMediaFolderSettingsTests
             var configuration = new GlobalConfiguration();
             configuration.EditorConfig.SharedMediaFolders["clips"] = clips;
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, installation: null, defaultRoot);
+                configuration.EditorConfig,
+                installation: null,
+                defaultRoot
+            );
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications: null);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications: null
+            );
             int listCalls = 0;
             viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
             {
                 listCalls++;
-                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
-                    [Repository(Guid.NewGuid().ToString("D"), "footage")]);
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([
+                    Repository(Guid.NewGuid().ToString("D"), "footage"),
+                ]);
             };
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => listCalls == 1
+                    () =>
+                        listCalls == 1
                         && viewModel.HostedListState.Value is HostedListState.Idle
                         && viewModel.HostedMediaFolderRows.Count == 1,
-                    message: "The hosted media folders were not listed.");
+                    message: "The hosted media folders were not listed."
+                );
                 HeadlessTestHelpers.Render(3);
                 OptionsDisplayItem row = HostedRow(page, "footage");
                 FAMenuFlyout menu = OpenDownloadMenu(page, row);
                 IReadOnlyList<string> destinations = viewModel.GetDownloadDestinations(
-                    viewModel.HostedMediaFolderRows.Single());
+                    viewModel.HostedMediaFolderRows.Single()
+                );
                 object[] items = menu.Items.Cast<object>().ToArray();
                 Assert.Multiple(() =>
                 {
-                    Assert.That(destinations, Is.EqualTo(new[]
-                    {
-                        Path.Combine(defaultRoot, "footage"),
-                        Path.Combine(work, "a", "footage"),
-                    }));
+                    Assert.That(
+                        destinations,
+                        Is.EqualTo(new[] { Path.Combine(defaultRoot, "footage"), Path.Combine(work, "a", "footage") })
+                    );
                     Assert.That(items, Has.Length.EqualTo(destinations.Count + 3));
                     Assert.That(items[0], Is.TypeOf<FAMenuFlyoutItem>());
                     var header = (FAMenuFlyoutItem)items[0];
@@ -1262,7 +1599,10 @@ public sealed class SharedMediaFolderSettingsTests
                         Assert.That(destinationItem.Tag, Is.EqualTo(destinations[i]));
                         Assert.That(ToolTip.GetTip(destinationItem), Is.EqualTo(destinations[i]));
                         Assert.That(destinationItem.IconSource, Is.InstanceOf<FluentIconSource>());
-                        Assert.That(((FluentIconSource)destinationItem.IconSource!).Icon, Is.EqualTo(FluentIcon.Folder));
+                        Assert.That(
+                            ((FluentIconSource)destinationItem.IconSource!).Icon,
+                            Is.EqualTo(FluentIcon.Folder)
+                        );
                     }
 
                     Assert.That(items[destinations.Count + 1], Is.TypeOf<FAMenuFlyoutSeparator>());
@@ -1293,10 +1633,18 @@ public sealed class SharedMediaFolderSettingsTests
             string defaultRoot = Path.Combine(work, "media");
             var configuration = new GlobalConfiguration();
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, installation: null, defaultRoot);
+                configuration.EditorConfig,
+                installation: null,
+                defaultRoot
+            );
             using var notifications = new NotificationCapture();
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications
+            );
             GitRepositorySummary footage = Repository(Guid.NewGuid().ToString("D"), "footage");
             int listCalls = 0;
             viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
@@ -1322,26 +1670,35 @@ public sealed class SharedMediaFolderSettingsTests
                 return new SharedMediaCloneResult.Cloned(destination);
             };
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => listCalls == 1
+                    () =>
+                        listCalls == 1
                         && viewModel.HostedListState.Value is HostedListState.Idle
                         && viewModel.HostedMediaFolderRows.Count == 1,
-                    message: "The hosted media folders were not listed.");
+                    message: "The hosted media folders were not listed."
+                );
                 HeadlessTestHelpers.Render(3);
                 OptionsDisplayItem row = HostedRow(page, "footage");
                 FAMenuFlyout menu = OpenDownloadMenu(page, row);
                 string destination = Path.Combine(defaultRoot, "footage");
-                FAMenuFlyoutItem destinationItem = menu.Items.OfType<FAMenuFlyoutItem>()
+                FAMenuFlyoutItem destinationItem = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => Equals(item.Tag, destination));
                 destinationItem.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.SingleOrDefault()?.IsDownloading == true,
-                    message: "The hosted row did not show the download.");
+                    message: "The hosted row did not show the download."
+                );
                 HeadlessTestHelpers.Render(3);
                 HostedMediaFolderRowViewModel downloading = viewModel.HostedMediaFolderRows.Single();
                 Assert.Multiple(() =>
@@ -1352,8 +1709,10 @@ public sealed class SharedMediaFolderSettingsTests
                     Assert.That(clonedDestination, Is.EqualTo(destination));
                     Assert.That(downloading.IsDownloading, Is.True);
                     Assert.That(downloading.DownloadDestination, Is.EqualTo(destination));
-                    Assert.That(downloading.ProgressText,
-                        Is.EqualTo(SettingsStrings.SharedMediaFolder_DownloadPreparing));
+                    Assert.That(
+                        downloading.ProgressText,
+                        Is.EqualTo(SettingsStrings.SharedMediaFolder_DownloadPreparing)
+                    );
                     Assert.That(downloading.Percentage, Is.Null);
                     Assert.That(notifications.All, Is.Empty);
                 });
@@ -1362,15 +1721,19 @@ public sealed class SharedMediaFolderSettingsTests
                 string clonedText = string.Format(SettingsStrings.SharedMediaFolder_Cloned, "footage", destination);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => notifications.All.Any(notification => notification.Message == clonedText),
-                    message: "The cloned notice was not shown.");
+                    message: "The cloned notice was not shown."
+                );
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => viewModel.SharedMediaFolderRows.Any(item => item.Name == "footage" && item.Location == destination)
+                    () =>
+                        viewModel.SharedMediaFolderRows.Any(item =>
+                            item.Name == "footage" && item.Location == destination
+                        )
                         && viewModel.HostedMediaFolderRows.Count == 0
                         && service.FindDownload("footage") is null,
-                    message: "The downloaded folder did not become a registered row.");
+                    message: "The downloaded folder did not become a registered row."
+                );
                 HeadlessTestHelpers.Render(3);
-                Notification notice = notifications.All.Single(
-                    notification => notification.Message == clonedText);
+                Notification notice = notifications.All.Single(notification => notification.Message == clonedText);
                 Assert.Multiple(() =>
                 {
                     Assert.That(notice.Title, Is.EqualTo(Strings.SharedMediaFolder));
@@ -1404,16 +1767,25 @@ public sealed class SharedMediaFolderSettingsTests
             string defaultRoot = Path.Combine(work, "media");
             var configuration = new GlobalConfiguration();
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, installation: null, defaultRoot);
+                configuration.EditorConfig,
+                installation: null,
+                defaultRoot
+            );
             using var notifications = new NotificationCapture();
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications
+            );
             int listCalls = 0;
             viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
             {
                 listCalls++;
-                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
-                    [Repository(Guid.NewGuid().ToString("D"), "footage")]);
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([
+                    Repository(Guid.NewGuid().ToString("D"), "footage"),
+                ]);
             };
             const string reason = "offline";
             int cloneCalls = 0;
@@ -1424,15 +1796,22 @@ public sealed class SharedMediaFolderSettingsTests
                 return Task.FromException<SharedMediaCloneResult>(new InvalidOperationException("disk full"));
             };
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => listCalls == 1
+                    () =>
+                        listCalls == 1
                         && viewModel.HostedListState.Value is HostedListState.Idle
                         && viewModel.HostedMediaFolderRows.Count == 1,
-                    message: "The hosted media folders were not listed.");
+                    message: "The hosted media folders were not listed."
+                );
                 string destination = Path.Combine(defaultRoot, "footage");
 
                 await viewModel.DownloadAsync(viewModel.HostedMediaFolderRows.Single(), destination);
@@ -1440,16 +1819,19 @@ public sealed class SharedMediaFolderSettingsTests
                 string rowFailure = string.Format(SettingsStrings.SharedMediaFolder_DownloadFailedOnRow, reason);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.SingleOrDefault()?.FailureText == rowFailure,
-                    message: "The failure did not show on the hosted row.");
+                    message: "The failure did not show on the hosted row."
+                );
                 HeadlessTestHelpers.Render(3);
                 OptionsDisplayItem rowView = HostedRow(page, "footage");
                 HostedMediaFolderRowViewModel row = viewModel.HostedMediaFolderRows.Single();
-                TextBlock failureLine = rowView.GetVisualDescendants().OfType<TextBlock>()
+                TextBlock failureLine = rowView
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
                     .Single(text => text.Text == rowFailure);
-                string failedText = string.Format(
-                    SettingsStrings.SharedMediaFolder_CloneFailed, "footage", reason);
-                Notification failureNotice = notifications.All.Single(
-                    notification => notification.Message == failedText);
+                string failedText = string.Format(SettingsStrings.SharedMediaFolder_CloneFailed, "footage", reason);
+                Notification failureNotice = notifications.All.Single(notification =>
+                    notification.Message == failedText
+                );
                 Assert.Multiple(() =>
                 {
                     Assert.That(row.FailureText, Is.EqualTo(rowFailure));
@@ -1465,21 +1847,31 @@ public sealed class SharedMediaFolderSettingsTests
 
                 await viewModel.DownloadAsync(viewModel.HostedMediaFolderRows.Single(), destination);
                 string exceptionRowFailure = string.Format(
-                    SettingsStrings.SharedMediaFolder_DownloadFailedOnRow, "disk full");
+                    SettingsStrings.SharedMediaFolder_DownloadFailedOnRow,
+                    "disk full"
+                );
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.SingleOrDefault()?.FailureText == exceptionRowFailure,
-                    message: "The exception failure did not show on the hosted row.");
+                    message: "The exception failure did not show on the hosted row."
+                );
                 string exceptionText = string.Format(
-                    SettingsStrings.SharedMediaFolder_CloneFailed, "footage", "disk full");
-                Notification exceptionNotice = notifications.All.Single(
-                    notification => notification.Message == exceptionText);
+                    SettingsStrings.SharedMediaFolder_CloneFailed,
+                    "footage",
+                    "disk full"
+                );
+                Notification exceptionNotice = notifications.All.Single(notification =>
+                    notification.Message == exceptionText
+                );
                 Assert.Multiple(() =>
                 {
                     Assert.That(exceptionNotice.Title, Is.EqualTo(Strings.SharedMediaFolder));
                     Assert.That(exceptionNotice.Type, Is.EqualTo(NotificationType.Error));
                     Assert.That(notifications.All, Has.Count.EqualTo(2));
                     Assert.That(configuration.EditorConfig.SharedMediaFolders.ContainsKey("footage"), Is.False);
-                    Assert.That(viewModel.HostedMediaFolderRows.Select(item => item.Name), Is.EqualTo(new[] { "footage" }));
+                    Assert.That(
+                        viewModel.HostedMediaFolderRows.Select(item => item.Name),
+                        Is.EqualTo(new[] { "footage" })
+                    );
                 });
             }
             finally
@@ -1503,16 +1895,25 @@ public sealed class SharedMediaFolderSettingsTests
             string defaultRoot = Path.Combine(work, "media");
             var configuration = new GlobalConfiguration();
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, installation: null, defaultRoot);
+                configuration.EditorConfig,
+                installation: null,
+                defaultRoot
+            );
             using var notifications = new NotificationCapture();
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications
+            );
             int listCalls = 0;
             viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
             {
                 listCalls++;
-                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
-                    [Repository(Guid.NewGuid().ToString("D"), "footage")]);
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([
+                    Repository(Guid.NewGuid().ToString("D"), "footage"),
+                ]);
             };
             var canceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var releaseAfterCancel = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1532,39 +1933,52 @@ public sealed class SharedMediaFolderSettingsTests
                 return new SharedMediaCloneResult.Cloned(defaultRoot);
             };
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => listCalls == 1
+                    () =>
+                        listCalls == 1
                         && viewModel.HostedListState.Value is HostedListState.Idle
                         && viewModel.HostedMediaFolderRows.Count == 1,
-                    message: "The hosted media folders were not listed.");
+                    message: "The hosted media folders were not listed."
+                );
                 HeadlessTestHelpers.Render(3);
                 string destination = Path.Combine(defaultRoot, "footage");
                 Task download = viewModel.DownloadAsync(viewModel.HostedMediaFolderRows.Single(), destination);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.SingleOrDefault()?.IsDownloading == true,
-                    message: "The hosted row did not show the download.");
+                    message: "The hosted row did not show the download."
+                );
                 HeadlessTestHelpers.Render(3);
                 OptionsDisplayItem rowView = HostedRow(page, "footage");
-                Button cancelButton = rowView.GetVisualDescendants().OfType<Button>()
+                Button cancelButton = rowView
+                    .GetVisualDescendants()
+                    .OfType<Button>()
                     .Single(button => Equals(button.Content, Strings.Cancel));
                 Assert.That(cancelButton.IsEffectivelyVisible, Is.True);
                 cancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await canceled.Task.WaitAsync(TimeSpan.FromSeconds(10));
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.SingleOrDefault()?.IsCanceling == true,
-                    message: "The hosted row did not show that the download is canceling.");
+                    message: "The hosted row did not show that the download is canceling."
+                );
                 HeadlessTestHelpers.Render(2);
                 HostedMediaFolderRowViewModel canceling = viewModel.HostedMediaFolderRows.Single();
                 Assert.Multiple(() =>
                 {
                     Assert.That(canceling.IsDownloading, Is.True);
                     Assert.That(canceling.IsCanceling, Is.True);
-                    Assert.That(canceling.ProgressText,
-                        Is.EqualTo(SettingsStrings.SharedMediaFolder_DownloadCanceling));
+                    Assert.That(
+                        canceling.ProgressText,
+                        Is.EqualTo(SettingsStrings.SharedMediaFolder_DownloadCanceling)
+                    );
                     Assert.That(canceling.CanCancel, Is.False);
                     Assert.That(cancelButton.IsEnabled, Is.False);
                     Assert.That(service.FindDownload("footage"), Is.Not.Null);
@@ -1573,9 +1987,11 @@ public sealed class SharedMediaFolderSettingsTests
                 releaseAfterCancel.SetResult();
                 await download.WaitAsync(TimeSpan.FromSeconds(10));
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => viewModel.HostedMediaFolderRows.SingleOrDefault()?.IsDownloading == false
+                    () =>
+                        viewModel.HostedMediaFolderRows.SingleOrDefault()?.IsDownloading == false
                         && service.FindDownload("footage") is null,
-                    message: "The canceled download did not finish.");
+                    message: "The canceled download did not finish."
+                );
                 Assert.Multiple(() =>
                 {
                     Assert.That(notifications.All, Is.Empty);
@@ -1604,9 +2020,17 @@ public sealed class SharedMediaFolderSettingsTests
             string defaultRoot = Path.Combine(work, "media");
             var configuration = new GlobalConfiguration();
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, installation: null, defaultRoot);
+                configuration.EditorConfig,
+                installation: null,
+                defaultRoot
+            );
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications: null);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications: null
+            );
             int listCalls = 0;
             // Takes some time, but well under the 0.5 s after which the loading row may show.
             viewModel.ListHostedMediaFoldersForTesting = async (cancellationToken, _) =>
@@ -1616,20 +2040,28 @@ public sealed class SharedMediaFolderSettingsTests
                 return [Repository(Guid.NewGuid().ToString("D"), "footage")];
             };
             bool loadingRowShown = false;
-            using IDisposable watch = viewModel.IsHostedListLoadingRowVisible
-                .Subscribe(visible => loadingRowShown |= visible);
+            using IDisposable watch = viewModel.IsHostedListLoadingRowVisible.Subscribe(visible =>
+                loadingRowShown |= visible
+            );
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
                 HeadlessTestHelpers.Render(3);
-                await HeadlessTestHelpers.WaitUntilAsync(
-                    () => listCalls == 1 && viewModel.HostedMediaFolderRows.Count == 1);
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                    listCalls == 1 && viewModel.HostedMediaFolderRows.Count == 1
+                );
                 // Past the moment a delayed loading row would have shown.
                 await Task.Delay(TimeSpan.FromMilliseconds(600));
                 HeadlessTestHelpers.Render(3);
-                OptionsDisplayItem loadingRow = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+                OptionsDisplayItem loadingRow = page.GetVisualDescendants()
+                    .OfType<OptionsDisplayItem>()
                     .Single(row => row.Name == "HostedListLoadingRow");
                 Assert.Multiple(() =>
                 {
@@ -1660,9 +2092,17 @@ public sealed class SharedMediaFolderSettingsTests
             string defaultRoot = Path.Combine(work, "media");
             var configuration = new GlobalConfiguration();
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, installation: null, defaultRoot);
+                configuration.EditorConfig,
+                installation: null,
+                defaultRoot
+            );
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications: null);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications: null
+            );
             int listCalls = 0;
             // The list stays on its way until the loading row has been checked, however slowly the test runs.
             var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1670,13 +2110,15 @@ public sealed class SharedMediaFolderSettingsTests
             {
                 Interlocked.Increment(ref listCalls);
                 await answer.Task;
-                return new GitRepositorySummary[]
-                {
-                    Repository(Guid.NewGuid().ToString("D"), "footage"),
-                };
+                return new GitRepositorySummary[] { Repository(Guid.NewGuid().ToString("D"), "footage") };
             };
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
@@ -1690,16 +2132,25 @@ public sealed class SharedMediaFolderSettingsTests
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.IsHostedListLoadingRowVisible.Value,
                     TimeSpan.FromSeconds(3),
-                    "The loading row did not appear after 500 ms.");
+                    "The loading row did not appear after 500 ms."
+                );
                 HeadlessTestHelpers.Render(2);
-                OptionsDisplayItem loadingRow = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+                OptionsDisplayItem loadingRow = page.GetVisualDescendants()
+                    .OfType<OptionsDisplayItem>()
                     .Single(row => row.Name == "HostedListLoadingRow");
                 Assert.Multiple(() =>
                 {
                     Assert.That(loadingRow.IsEffectivelyVisible, Is.True);
-                    Assert.That(loadingRow.GetVisualDescendants().OfType<TextBlock>()
-                        .Any(text => text.Text == SettingsStrings.SharedMediaFolder_CheckingHostedGit
-                                     && text.IsEffectivelyVisible), Is.True);
+                    Assert.That(
+                        loadingRow
+                            .GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Any(text =>
+                                text.Text == SettingsStrings.SharedMediaFolder_CheckingHostedGit
+                                && text.IsEffectivelyVisible
+                            ),
+                        Is.True
+                    );
                     ProgressRing? ring = loadingRow.GetVisualDescendants().OfType<ProgressRing>().SingleOrDefault();
                     Assert.That(ring, Is.Not.Null);
                     Assert.That(ring!.Width, Is.EqualTo(20));
@@ -1708,11 +2159,13 @@ public sealed class SharedMediaFolderSettingsTests
 
                 answer.SetResult();
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => Volatile.Read(ref listCalls) == 1
+                    () =>
+                        Volatile.Read(ref listCalls) == 1
                         && viewModel.HostedListState.Value is HostedListState.Idle
                         && viewModel.HostedMediaFolderRows.Any(row => row.Name == "footage"),
                     TimeSpan.FromSeconds(5),
-                    "The hosted rows did not appear after the slow load.");
+                    "The hosted rows did not appear after the slow load."
+                );
                 HeadlessTestHelpers.Render(2);
                 Assert.Multiple(() =>
                 {
@@ -1741,45 +2194,64 @@ public sealed class SharedMediaFolderSettingsTests
             string defaultRoot = Path.Combine(work, "media");
             var configuration = new GlobalConfiguration();
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, installation: null, defaultRoot);
+                configuration.EditorConfig,
+                installation: null,
+                defaultRoot
+            );
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications: null);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications: null
+            );
             int listCalls = 0;
             viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
             {
                 if (Interlocked.Increment(ref listCalls) == 1)
                     throw new InvalidOperationException("boom");
-                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
-                    [Repository(Guid.NewGuid().ToString("D"), "footage")]);
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([
+                    Repository(Guid.NewGuid().ToString("D"), "footage"),
+                ]);
             };
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => Volatile.Read(ref listCalls) == 1 && viewModel.IsHostedListFailed.Value,
-                    message: "The listing failure did not show.");
+                    message: "The listing failure did not show."
+                );
                 HeadlessTestHelpers.Render(3);
-                OptionsDisplayItem failedRow = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+                OptionsDisplayItem failedRow = page.GetVisualDescendants()
+                    .OfType<OptionsDisplayItem>()
                     .Single(row => row.Name == "HostedListFailedRow");
                 Assert.Multiple(() =>
                 {
                     Assert.That(failedRow.IsEffectivelyVisible, Is.True);
                     Assert.That(failedRow.Header, Is.EqualTo(SettingsStrings.SharedMediaFolder_HostedListFailed));
                     Assert.That(failedRow.Description, Is.EqualTo(Strings.HostedGit_RequestFailed));
-                    Assert.That(viewModel.HostedListFailureMessage.Value,
-                        Is.EqualTo(Strings.HostedGit_RequestFailed));
+                    Assert.That(viewModel.HostedListFailureMessage.Value, Is.EqualTo(Strings.HostedGit_RequestFailed));
                     Assert.That(viewModel.HostedMediaFolderRows, Is.Empty);
                 });
-                Button retry = failedRow.GetVisualDescendants().OfType<Button>()
+                Button retry = failedRow
+                    .GetVisualDescendants()
+                    .OfType<Button>()
                     .Single(button => button.Name == "RetryHostedMediaFoldersButton");
                 retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => Volatile.Read(ref listCalls) == 2
+                    () =>
+                        Volatile.Read(ref listCalls) == 2
                         && viewModel.HostedListState.Value is HostedListState.Idle
                         && viewModel.HostedMediaFolderRows.Any(row => row.Name == "footage"),
-                    message: "Retry did not list the hosted folders again.");
+                    message: "Retry did not list the hosted folders again."
+                );
                 HeadlessTestHelpers.Render(3);
                 Assert.Multiple(() =>
                 {
@@ -1809,16 +2281,25 @@ public sealed class SharedMediaFolderSettingsTests
             string defaultRoot = Directory.CreateDirectory(Path.Combine(work, "media")).FullName;
             var configuration = new GlobalConfiguration();
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, installation: null, defaultRoot);
+                configuration.EditorConfig,
+                installation: null,
+                defaultRoot
+            );
             using var notifications = new NotificationCapture();
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications
+            );
             int listCalls = 0;
             viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
             {
                 listCalls++;
-                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
-                    [Repository(Guid.NewGuid().ToString("D"), "footage")]);
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([
+                    Repository(Guid.NewGuid().ToString("D"), "footage"),
+                ]);
             };
             var cloned = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             viewModel.CloneHostedMediaFolderForTesting = (_, _, destination, _, _) =>
@@ -1832,46 +2313,69 @@ public sealed class SharedMediaFolderSettingsTests
             var pickedFolder = new Mock<IStorageFolder>();
             pickedFolder.Setup(item => item.Path).Returns(new Uri(chosen));
             var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
-            storage.Setup(provider => provider.TryGetFolderFromPathAsync(It.IsAny<Uri>()))
+            storage
+                .Setup(provider => provider.TryGetFolderFromPathAsync(It.IsAny<Uri>()))
                 .ReturnsAsync(startFolder.Object);
-            storage.Setup(provider => provider.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>()))
+            storage
+                .Setup(provider => provider.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>()))
                 .ReturnsAsync(() => new[] { pickedFolder.Object });
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             TestStorageProviderFactory.SetProvider(window, storage.Object);
             try
             {
                 window.Show();
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => listCalls == 1
+                    () =>
+                        listCalls == 1
                         && viewModel.HostedListState.Value is HostedListState.Idle
                         && viewModel.HostedMediaFolderRows.Count == 1,
-                    message: "The hosted media folders were not listed.");
+                    message: "The hosted media folders were not listed."
+                );
                 HeadlessTestHelpers.Render(3);
                 OptionsDisplayItem row = HostedRow(page, "footage");
                 FAMenuFlyout menu = OpenDownloadMenu(page, row);
-                FAMenuFlyoutItem elsewhere = menu.Items.OfType<FAMenuFlyoutItem>()
+                FAMenuFlyoutItem elsewhere = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => item.Text == Strings.SharedMediaFolder_DownloadElsewhere);
                 elsewhere.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 string destination = await cloned.Task.WaitAsync(TimeSpan.FromSeconds(10));
                 string expectedDestination = Path.Combine(Path.TrimEndingDirectorySeparator(chosen), "footage");
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => configuration.EditorConfig.SharedMediaFolders.TryGetValue("footage", out string? location)
+                    () =>
+                        configuration.EditorConfig.SharedMediaFolders.TryGetValue("footage", out string? location)
                         && location == expectedDestination,
-                    message: "The folder chosen elsewhere was not downloaded.");
+                    message: "The folder chosen elsewhere was not downloaded."
+                );
                 string pickerTitle = string.Format(Strings.SharedMediaFolder_ChooseDownloadParent, "footage");
                 Assert.Multiple(() =>
                 {
                     Assert.That(destination, Is.EqualTo(expectedDestination));
-                    Assert.That(notifications.All.Any(item => item.Message == string.Format(
-                        SettingsStrings.SharedMediaFolder_Cloned, "footage", expectedDestination)), Is.True);
+                    Assert.That(
+                        notifications.All.Any(item =>
+                            item.Message
+                            == string.Format(SettingsStrings.SharedMediaFolder_Cloned, "footage", expectedDestination)
+                        ),
+                        Is.True
+                    );
                 });
                 storage.Verify(provider => provider.TryGetFolderFromPathAsync(It.IsAny<Uri>()), Times.Once);
-                storage.Verify(provider => provider.OpenFolderPickerAsync(
-                    It.Is<FolderPickerOpenOptions>(options =>
-                        options.Title == pickerTitle
-                        && ReferenceEquals(options.SuggestedStartLocation, startFolder.Object)
-                        && !options.AllowMultiple)), Times.Once);
+                storage.Verify(
+                    provider =>
+                        provider.OpenFolderPickerAsync(
+                            It.Is<FolderPickerOpenOptions>(options =>
+                                options.Title == pickerTitle
+                                && ReferenceEquals(options.SuggestedStartLocation, startFolder.Object)
+                                && !options.AllowMultiple
+                            )
+                        ),
+                    Times.Once
+                );
                 menu.Hide();
             }
             finally
@@ -1899,37 +2403,65 @@ public sealed class SharedMediaFolderSettingsTests
             string hostedFolder = Path.Combine(work, "clips");
             string githubFolder = Path.Combine(work, "footage");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, hostedFolder, hostedRemote);
-            await SharedMediaRepositoryServiceTests.CommitAsync(
-                gitPath, hostedFolder, "clip.png", "clip\n", "initial");
+            await SharedMediaRepositoryServiceTests.CommitAsync(gitPath, hostedFolder, "clip.png", "clip\n", "initial");
             await SharedMediaRepositoryServiceTests.SetUpstreamAsync(gitPath, hostedFolder);
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, githubFolder, githubRemote);
             var configuration = new GlobalConfiguration();
             configuration.EditorConfig.SharedMediaFolders["clips"] = hostedFolder;
             configuration.EditorConfig.SharedMediaFolders["footage"] = githubFolder;
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, CreateLocator(gitPath), Path.Combine(work, "media"));
+                configuration.EditorConfig,
+                CreateLocator(gitPath),
+                Path.Combine(work, "media")
+            );
             await service.RefreshRemotesAsync(CancellationToken.None);
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api: null, requestIdentity: null, notifications: null);
+                configuration,
+                service,
+                api: null,
+                requestIdentity: null,
+                notifications: null
+            );
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
                 HeadlessTestHelpers.Render(3);
-                SharedMediaFolderRowViewModel clips = viewModel.SharedMediaFolderRows.Single(row => row.Name == "clips");
-                SharedMediaFolderRowViewModel footage = viewModel.SharedMediaFolderRows.Single(row => row.Name == "footage");
+                SharedMediaFolderRowViewModel clips = viewModel.SharedMediaFolderRows.Single(row =>
+                    row.Name == "clips"
+                );
+                SharedMediaFolderRowViewModel footage = viewModel.SharedMediaFolderRows.Single(row =>
+                    row.Name == "footage"
+                );
                 string repositoryText = string.Format(SettingsStrings.SharedMediaFolder_Repository, githubRemote);
                 Assert.Multiple(() =>
                 {
-                    Assert.That(clips.RepositoryText,
-                        Is.EqualTo(SettingsStrings.SharedMediaFolder_SyncedWithHostedGit));
+                    Assert.That(
+                        clips.RepositoryText,
+                        Is.EqualTo(SettingsStrings.SharedMediaFolder_SyncedWithHostedGit)
+                    );
                     Assert.That(footage.RepositoryText, Is.EqualTo(repositoryText));
-                    Assert.That(page.GetVisualDescendants().OfType<TextBlock>()
-                        .Any(text => text.Text == SettingsStrings.SharedMediaFolder_SyncedWithHostedGit
-                                     && text.IsEffectivelyVisible), Is.True);
-                    Assert.That(page.GetVisualDescendants().OfType<TextBlock>()
-                        .Any(text => text.Text == repositoryText && text.IsEffectivelyVisible), Is.True);
+                    Assert.That(
+                        page.GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Any(text =>
+                                text.Text == SettingsStrings.SharedMediaFolder_SyncedWithHostedGit
+                                && text.IsEffectivelyVisible
+                            ),
+                        Is.True
+                    );
+                    Assert.That(
+                        page.GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Any(text => text.Text == repositoryText && text.IsEffectivelyVisible),
+                        Is.True
+                    );
                 });
             }
             finally
@@ -1953,11 +2485,24 @@ public sealed class SharedMediaFolderSettingsTests
             string defaultRoot = Path.Combine(work, "media");
             var configuration = new GlobalConfiguration();
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, installation: null, defaultRoot);
+                configuration.EditorConfig,
+                installation: null,
+                defaultRoot
+            );
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications: null);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications: null
+            );
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             // Started elsewhere for a folder Settings does not list, as Missing Media does for another remote.
             string destination = Path.Combine(work, "elsewhere", "clips");
             var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1973,35 +2518,49 @@ public sealed class SharedMediaFolderSettingsTests
                     await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
                     return new SharedMediaCloneResult.Cloned(destination);
                 },
-                CancellationToken.None);
+                CancellationToken.None
+            );
             try
             {
                 window.Show();
                 await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.SingleOrDefault() is { Name: "clips", IsDownloading: true },
-                    message: "The running download got no row.");
+                    message: "The running download got no row."
+                );
                 HostedMediaFolderRowViewModel row = viewModel.HostedMediaFolderRows.Single();
                 OptionsDisplayItem rowView = HostedRow(page, "clips");
-                Button cancelButton = rowView.GetVisualDescendants().OfType<Button>()
+                Button cancelButton = rowView
+                    .GetVisualDescendants()
+                    .OfType<Button>()
                     .Single(button => Equals(button.Content, Strings.Cancel));
                 Assert.Multiple(() =>
                 {
                     Assert.That(row.CanDownload, Is.False);
                     Assert.That(row.CanStartDownload, Is.False);
-                    Assert.That(row.Description,
-                        Is.EqualTo(string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)));
+                    Assert.That(
+                        row.Description,
+                        Is.EqualTo(string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination))
+                    );
                     Assert.That(cancelButton.IsEffectivelyVisible, Is.True);
-                    Assert.That(rowView.GetVisualDescendants().OfType<DropDownButton>()
-                        .Any(button => button.IsEffectivelyVisible), Is.False);
+                    Assert.That(
+                        rowView
+                            .GetVisualDescendants()
+                            .OfType<DropDownButton>()
+                            .Any(button => button.IsEffectivelyVisible),
+                        Is.False
+                    );
                 });
 
                 cancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Assert.That(await download.WaitAsync(TimeSpan.FromSeconds(10)),
-                    Is.TypeOf<SharedMediaCloneResult.Canceled>());
+                Assert.That(
+                    await download.WaitAsync(TimeSpan.FromSeconds(10)),
+                    Is.TypeOf<SharedMediaCloneResult.Canceled>()
+                );
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.Count == 0,
-                    message: "The row of the canceled download stayed.");
+                    message: "The row of the canceled download stayed."
+                );
             }
             finally
             {
@@ -2026,20 +2585,35 @@ public sealed class SharedMediaFolderSettingsTests
             var configuration = new GlobalConfiguration();
             configuration.EditorConfig.SharedMediaFolders["footage"] = missing;
             using var service = new SharedMediaFolderService(
-                configuration.EditorConfig, installation: null, defaultRoot);
+                configuration.EditorConfig,
+                installation: null,
+                defaultRoot
+            );
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration, service, api.Application, requestIdentity: null, notifications: null);
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: null,
+                notifications: null
+            );
             viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
-                Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
-                    [Repository(Guid.NewGuid().ToString("D"), "footage")]);
+                Task.FromResult<IReadOnlyList<GitRepositorySummary>>([
+                    Repository(Guid.NewGuid().ToString("D"), "footage"),
+                ]);
             var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 900 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 900,
+                Height = 900,
+            };
             try
             {
                 window.Show();
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.SharedMediaFolderRows.SingleOrDefault()?.CanDownload == true,
-                    message: "The missing folder did not offer the download.");
+                    message: "The missing folder did not offer the download."
+                );
                 string remote = viewModel.SharedMediaFolderRows.Single().Repository!.Url;
                 string destination = Path.Combine(work, "elsewhere", "footage");
                 var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2054,15 +2628,19 @@ public sealed class SharedMediaFolderSettingsTests
                         await release.Task.WaitAsync(cancellationToken);
                         return new SharedMediaCloneResult.Failed("The server went away.");
                     },
-                    CancellationToken.None);
+                    CancellationToken.None
+                );
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.SharedMediaFolderRows.SingleOrDefault() is { IsDownloading: true, Percentage: 30 },
-                    message: "The missing folder's row did not show the download.");
+                    message: "The missing folder's row did not show the download."
+                );
                 SharedMediaFolderRowViewModel downloading = viewModel.SharedMediaFolderRows.Single();
                 Assert.Multiple(() =>
                 {
-                    Assert.That(downloading.Description,
-                        Is.EqualTo(string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)));
+                    Assert.That(
+                        downloading.Description,
+                        Is.EqualTo(string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination))
+                    );
                     Assert.That(downloading.DescriptionLine, Is.EqualTo("Receiving objects"));
                     Assert.That(downloading.ShowStateLabel, Is.False);
                     Assert.That(downloading.CanStartDownload, Is.False);
@@ -2070,18 +2648,29 @@ public sealed class SharedMediaFolderSettingsTests
                 });
 
                 release.SetResult();
-                Assert.That(await download.WaitAsync(TimeSpan.FromSeconds(10)),
-                    Is.TypeOf<SharedMediaCloneResult.Failed>());
+                Assert.That(
+                    await download.WaitAsync(TimeSpan.FromSeconds(10)),
+                    Is.TypeOf<SharedMediaCloneResult.Failed>()
+                );
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => viewModel.SharedMediaFolderRows.SingleOrDefault() is { IsDownloading: false, HasFailure: true },
-                    message: "The failure did not reach the missing folder's row.");
+                    () =>
+                        viewModel.SharedMediaFolderRows.SingleOrDefault() is { IsDownloading: false, HasFailure: true },
+                    message: "The failure did not reach the missing folder's row."
+                );
                 SharedMediaFolderRowViewModel failed = viewModel.SharedMediaFolderRows.Single();
                 Assert.Multiple(() =>
                 {
                     Assert.That(failed.Description, Is.EqualTo(missing));
                     Assert.That(failed.DescriptionLine, Is.InstanceOf<TextBlock>());
-                    Assert.That(((TextBlock)failed.DescriptionLine!).Text, Is.EqualTo(
-                        string.Format(SettingsStrings.SharedMediaFolder_DownloadFailedOnRow, "The server went away.")));
+                    Assert.That(
+                        ((TextBlock)failed.DescriptionLine!).Text,
+                        Is.EqualTo(
+                            string.Format(
+                                SettingsStrings.SharedMediaFolder_DownloadFailedOnRow,
+                                "The server went away."
+                            )
+                        )
+                    );
                     Assert.That(failed.CanStartDownload, Is.True);
                 });
             }
@@ -2100,15 +2689,23 @@ public sealed class SharedMediaFolderSettingsTests
     public async Task Signing_out_while_the_list_is_on_its_way_keeps_its_folders_away()
     {
         await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
-        string defaultRoot = Path.Combine(Path.GetTempPath(), "beutl-shared-settings-signout-" + Guid.NewGuid().ToString("N"));
+        string defaultRoot = Path.Combine(
+            Path.GetTempPath(),
+            "beutl-shared-settings-signout-" + Guid.NewGuid().ToString("N")
+        );
         var configuration = new GlobalConfiguration();
-        using var service = new SharedMediaFolderService(
-            configuration.EditorConfig, installation: null, defaultRoot);
+        using var service = new SharedMediaFolderService(configuration.EditorConfig, installation: null, defaultRoot);
         using var viewModel = new EditorSettingsPageViewModel(
-            configuration, service, api.Application, requestIdentity: null, notifications: null);
+            configuration,
+            service,
+            api.Application,
+            requestIdentity: null,
+            notifications: null
+        );
         // A server answer already on its way does not stop when the request is canceled.
         var answer = new TaskCompletionSource<IReadOnlyList<GitRepositorySummary>>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         int listCalls = 0;
         viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
         {
@@ -2116,18 +2713,25 @@ public sealed class SharedMediaFolderSettingsTests
             return answer.Task;
         };
         var page = new EditorSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = 900 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 900,
+        };
         try
         {
             window.Show();
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => listCalls == 1 && viewModel.HostedListState.Value is HostedListState.Loading,
-                message: "The hosted list was not requested.");
+                message: "The hosted list was not requested."
+            );
 
             AccountTestSupport.SetAuthenticatedUser(api.Application, null);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => viewModel.HostedListState.Value is HostedListState.Idle,
-                message: "Signing out did not end the loading state.");
+                message: "Signing out did not end the loading state."
+            );
             answer.SetResult([Repository(Guid.NewGuid().ToString("D"), "footage")]);
             await Task.Delay(TimeSpan.FromMilliseconds(200));
             HeadlessTestHelpers.Settle();
@@ -2149,8 +2753,7 @@ public sealed class SharedMediaFolderSettingsTests
     private static GitRepositorySummary Repository(string id, string name, string kind = GitRepositoryKinds.Media)
     {
         var timestamp = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
-        return new GitRepositorySummary(
-            id, name, $"https://beutl.example/api/v3/git/{id}.git", timestamp, timestamp)
+        return new GitRepositorySummary(id, name, $"https://beutl.example/api/v3/git/{id}.git", timestamp, timestamp)
         {
             Kind = kind,
         };
@@ -2159,7 +2762,8 @@ public sealed class SharedMediaFolderSettingsTests
     private static OptionsDisplayItem HostedRow(EditorSettingsPage page, string name)
     {
         HeadlessTestHelpers.Render(3);
-        return page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+        return page.GetVisualDescendants()
+            .OfType<OptionsDisplayItem>()
             .Single(row => row.DataContext is HostedMediaFolderRowViewModel item && item.Name == name);
     }
 
@@ -2167,7 +2771,8 @@ public sealed class SharedMediaFolderSettingsTests
     {
         row.BringIntoView();
         HeadlessTestHelpers.Render();
-        return row.ActionButton!.GetVisualDescendants().OfType<DropDownButton>()
+        return row.ActionButton!.GetVisualDescendants()
+            .OfType<DropDownButton>()
             .Single(button => button.Flyout is FAMenuFlyout);
     }
 
@@ -2180,16 +2785,19 @@ public sealed class SharedMediaFolderSettingsTests
         return menu;
     }
 
-    private static string FirstDownloadDestination(EditorSettingsPageViewModel viewModel, SharedMediaRowViewModel row)
-        => viewModel.GetDownloadDestinations(row)[0];
+    private static string FirstDownloadDestination(
+        EditorSettingsPageViewModel viewModel,
+        SharedMediaRowViewModel row
+    ) => viewModel.GetDownloadDestinations(row)[0];
 
-    private static GitInstallationLocator CreateLocator(string gitPath)
-        => new(new VersionControlConfig { GitExecutablePath = { Value = gitPath } });
+    private static GitInstallationLocator CreateLocator(string gitPath) =>
+        new(new VersionControlConfig { GitExecutablePath = { Value = gitPath } });
 
     private static OptionsDisplayItem Row(EditorSettingsPage page, string name)
     {
         HeadlessTestHelpers.Render(3);
-        return page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+        return page.GetVisualDescendants()
+            .OfType<OptionsDisplayItem>()
             .Single(row => row.DataContext is SharedMediaFolderRowViewModel item && item.Name == name);
     }
 
@@ -2197,7 +2805,8 @@ public sealed class SharedMediaFolderSettingsTests
     {
         row.BringIntoView();
         HeadlessTestHelpers.Render();
-        return row.ActionButton!.GetVisualDescendants().OfType<Button>()
+        return row.ActionButton!.GetVisualDescendants()
+            .OfType<Button>()
             .Single(button => button.Flyout is FAMenuFlyout && button is not DropDownButton);
     }
 }

@@ -40,75 +40,90 @@ public sealed class HtmlHostFrameBenchmark
         TestGpu.RequireAnyDevice();
         using var memoryProcess = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
         using var textureProcess = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
-        var memory = new Arm("memory", new CefHtmlPageProvider(client: new HtmlWorkerClient(memoryProcess)) { UseSharedTextures = false });
-        var texture = new Arm("texture", new CefHtmlPageProvider(client: new HtmlWorkerClient(textureProcess)) { UseSharedTextures = true });
+        var memory = new Arm(
+            "memory",
+            new CefHtmlPageProvider(client: new HtmlWorkerClient(memoryProcess)) { UseSharedTextures = false }
+        );
+        var texture = new Arm(
+            "texture",
+            new CefHtmlPageProvider(client: new HtmlWorkerClient(textureProcess)) { UseSharedTextures = true }
+        );
         Arm[] arms = [memory, texture];
         var report = new StringBuilder();
 
-        RenderThread.Dispatcher.InvokeAsync(() =>
-        {
-            foreach (Arm arm in arms)
-            {
-                arm.Start(width, height);
-            }
-
-            double fps = memory.Fps;
-            double Time(int i) => 1 + (i / fps);
-
-            // Both ways warm up: the page loads, the first frames are slow, Skia compiles what it draws with.
-            for (int i = 0; i < 12; i++)
+        RenderThread
+            .Dispatcher.InvokeAsync(() =>
             {
                 foreach (Arm arm in arms)
                 {
-                    arm.Cold(Time(100 + i));
-                    arm.Fetch(Time(200 + i));
+                    arm.Start(width, height);
                 }
-            }
 
-            for (int i = 0; i < Frames; i++)
-            {
-                foreach (Arm arm in i % 2 == 0 ? arms : [.. arms.Reverse()])
+                double fps = memory.Fps;
+                double Time(int i) => 1 + (i / fps);
+
+                // Both ways warm up: the page loads, the first frames are slow, Skia compiles what it draws with.
+                for (int i = 0; i < 12; i++)
                 {
-                    arm.Fetched.Add(arm.Fetch(Time(300 + i)));
+                    foreach (Arm arm in arms)
+                    {
+                        arm.Cold(Time(100 + i));
+                        arm.Fetch(Time(200 + i));
+                    }
                 }
-            }
 
-            // The renderer on frames it has not seen: the page is asked, and the frame is drawn.
-            for (int i = 0; i < Frames; i++)
-            {
-                foreach (Arm arm in i % 2 == 0 ? arms : [.. arms.Reverse()])
+                for (int i = 0; i < Frames; i++)
                 {
-                    arm.ColdTimes.Add(arm.Cold(Time(i)));
+                    foreach (Arm arm in i % 2 == 0 ? arms : [.. arms.Reverse()])
+                    {
+                        arm.Fetched.Add(arm.Fetch(Time(300 + i)));
+                    }
                 }
-            }
 
-            // The last few frames again, in turn, which the frame service still keeps (it holds a few seconds' worth at 1080p, a
-            // handful at 4K; going through all of them in order would push each out before it came round): only the drawing is left.
-            for (int i = 0; i < Frames; i++)
-            {
-                foreach (Arm arm in i % 2 == 0 ? arms : [.. arms.Reverse()])
+                // The renderer on frames it has not seen: the page is asked, and the frame is drawn.
+                for (int i = 0; i < Frames; i++)
                 {
-                    arm.WarmTimes.Add(arm.Cold(Time(Frames - 1 - (i % 3))));
+                    foreach (Arm arm in i % 2 == 0 ? arms : [.. arms.Reverse()])
+                    {
+                        arm.ColdTimes.Add(arm.Cold(Time(i)));
+                    }
                 }
-            }
 
-            foreach (Arm arm in arms)
-            {
-                arm.Stop();
-            }
-        }).GetAwaiter().GetResult();
+                // The last few frames again, in turn, which the frame service still keeps (it holds a few seconds' worth at 1080p, a
+                // handful at 4K; going through all of them in order would push each out before it came round): only the drawing is left.
+                for (int i = 0; i < Frames; i++)
+                {
+                    foreach (Arm arm in i % 2 == 0 ? arms : [.. arms.Reverse()])
+                    {
+                        arm.WarmTimes.Add(arm.Cold(Time(Frames - 1 - (i % 3))));
+                    }
+                }
+
+                foreach (Arm arm in arms)
+                {
+                    arm.Stop();
+                }
+            })
+            .GetAwaiter()
+            .GetResult();
 
         bool hasTextures = texture.Counting.Textures > 0;
         foreach (Arm arm in arms)
         {
-            report.AppendLine(string.Create(
-                CultureInfo.InvariantCulture,
-                $"| {width}x{height} | {arm.Name} ({arm.Counting.Textures} of {arm.Counting.Frames} frames are textures) | {Cell(arm.Fetched)} | {Cell(arm.ColdTimes)} | {Cell(arm.WarmTimes)} |"));
+            report.AppendLine(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"| {width}x{height} | {arm.Name} ({arm.Counting.Textures} of {arm.Counting.Frames} frames are textures) | {Cell(arm.Fetched)} | {Cell(arm.ColdTimes)} | {Cell(arm.WarmTimes)} |"
+                )
+            );
         }
 
-        report.AppendLine(string.Create(
-            CultureInfo.InvariantCulture,
-            $"| {width}x{height} | texture minus memory{(hasTextures ? "" : " (no textures on this system)")} | {Cell(Difference(texture.Fetched, memory.Fetched))} | {Cell(Difference(texture.ColdTimes, memory.ColdTimes))} | {Cell(Difference(texture.WarmTimes, memory.WarmTimes))} |"));
+        report.AppendLine(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"| {width}x{height} | texture minus memory{(hasTextures ? "" : " (no textures on this system)")} | {Cell(Difference(texture.Fetched, memory.Fetched))} | {Cell(Difference(texture.ColdTimes, memory.ColdTimes))} | {Cell(Difference(texture.WarmTimes, memory.WarmTimes))} |"
+            )
+        );
 
         TestContext.Out.WriteLine(report.ToString());
         if (Environment.GetEnvironmentVariable("BEUTL_HTML_BENCH_OUT") is { Length: > 0 } output)
@@ -131,7 +146,10 @@ public sealed class HtmlHostFrameBenchmark
             string? savedParallel = Environment.GetEnvironmentVariable("BEUTL_HTML_PARALLEL");
             string? savedLanes = Environment.GetEnvironmentVariable("BEUTL_HTML_LANES");
             Environment.SetEnvironmentVariable("BEUTL_HTML_PARALLEL", prefetch ? null : "0");
-            Environment.SetEnvironmentVariable("BEUTL_HTML_LANES", prefetch ? lanes.ToString(CultureInfo.InvariantCulture) : null);
+            Environment.SetEnvironmentVariable(
+                "BEUTL_HTML_LANES",
+                prefetch ? lanes.ToString(CultureInfo.InvariantCulture) : null
+            );
             try
             {
                 using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
@@ -144,8 +162,15 @@ public sealed class HtmlHostFrameBenchmark
                     Duration = { Value = MediaTime.FromFrames(exportFrames, rate) },
                 };
                 project.Items.Add(scene);
-                var clip = new HtmlClip { Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder("perf-scene")) } };
-                var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromFrames(exportFrames, rate) } };
+                var clip = new HtmlClip
+                {
+                    Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder("perf-scene")) },
+                };
+                var element = new Element
+                {
+                    Start = { Value = MediaTime.Zero },
+                    Length = { Value = MediaTime.FromFrames(exportFrames, rate) },
+                };
                 element.AddObject(clip);
                 scene.Children.Add(element);
 
@@ -164,7 +189,8 @@ public sealed class HtmlHostFrameBenchmark
                     AudioChannelLayout.Stereo,
                     decoders,
                     onFrameRendered: null,
-                    sdrOutputColorSpace: null);
+                    sdrOutputColorSpace: null
+                );
 
                 // Warm up frame 0 (worker startup + first tab open) before timing steady-state export.
                 using (Bitmap? first = await providers.FrameProvider.ReadNextFrame())
@@ -196,10 +222,18 @@ public sealed class HtmlHostFrameBenchmark
         (double total3, double ms3, double fps3) = await RunExportAsync(lanes: 3, prefetch: true);
         (double total4, double ms4, double fps4) = await RunExportAsync(lanes: 4, prefetch: true);
 
-        TestContext.Out.WriteLine($"| {width}x{height} | 1 lane (no lookahead) | {total1:0.0} ms | {ms1:0.00} ms/frame | {fps1:0.0} fps |");
-        TestContext.Out.WriteLine($"| {width}x{height} | 2 lanes (lookahead)   | {total2:0.0} ms | {ms2:0.00} ms/frame | {fps2:0.0} fps | ({fps2 / fps1:0.00}x) |");
-        TestContext.Out.WriteLine($"| {width}x{height} | 3 lanes (lookahead)   | {total3:0.0} ms | {ms3:0.00} ms/frame | {fps3:0.0} fps | ({fps3 / fps1:0.00}x) |");
-        TestContext.Out.WriteLine($"| {width}x{height} | 4 lanes (lookahead)   | {total4:0.0} ms | {ms4:0.00} ms/frame | {fps4:0.0} fps | ({fps4 / fps1:0.00}x) |");
+        TestContext.Out.WriteLine(
+            $"| {width}x{height} | 1 lane (no lookahead) | {total1:0.0} ms | {ms1:0.00} ms/frame | {fps1:0.0} fps |"
+        );
+        TestContext.Out.WriteLine(
+            $"| {width}x{height} | 2 lanes (lookahead)   | {total2:0.0} ms | {ms2:0.00} ms/frame | {fps2:0.0} fps | ({fps2 / fps1:0.00}x) |"
+        );
+        TestContext.Out.WriteLine(
+            $"| {width}x{height} | 3 lanes (lookahead)   | {total3:0.0} ms | {ms3:0.00} ms/frame | {fps3:0.0} fps | ({fps3 / fps1:0.00}x) |"
+        );
+        TestContext.Out.WriteLine(
+            $"| {width}x{height} | 4 lanes (lookahead)   | {total4:0.0} ms | {ms4:0.00} ms/frame | {fps4:0.0} fps | ({fps4 / fps1:0.00}x) |"
+        );
     }
 
     private static List<double> Difference(List<double> a, List<double> b) => [.. a.Zip(b, (x, y) => x - y)];
@@ -209,7 +243,8 @@ public sealed class HtmlHostFrameBenchmark
         double[] sorted = [.. values.Order()];
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{values.Average():0.00} (median {sorted[sorted.Length / 2]:0.00}, p95 {sorted[(int)(sorted.Length * 0.95)]:0.00})");
+            $"{values.Average():0.00} (median {sorted[sorted.Length / 2]:0.00}, p95 {sorted[(int)(sorted.Length * 0.95)]:0.00})"
+        );
     }
 
     /// <summary>One way of getting the frames: a provider with its own worker, a page of its own, and a renderer of a scene that shows the page.</summary>
@@ -237,14 +272,26 @@ public sealed class HtmlHostFrameBenchmark
             _ = new BeutlApplication { Projects = { project } };
             var scene = new Scene(width, height, "HTML");
             project.Items.Add(scene);
-            var clip = new HtmlClip { Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder("perf-scene")) } };
-            var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(10) } };
+            var clip = new HtmlClip
+            {
+                Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder("perf-scene")) },
+            };
+            var element = new Element
+            {
+                Start = { Value = MediaTime.Zero },
+                Length = { Value = MediaTime.FromSeconds(10) },
+            };
             element.AddObject(clip);
             scene.Children.Add(element);
             var fonts = new FontConfig();
             fonts.FontDirectories.Clear();
             var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = Counting };
-            _renderer = new SceneRenderer(scene, new SceneRenderServices(new FontManager(fonts), decoders), RenderIntent.Preview, 1f);
+            _renderer = new SceneRenderer(
+                scene,
+                new SceneRenderServices(new FontManager(fonts), decoders),
+                RenderIntent.Preview,
+                1f
+            );
             Fps = scene.GetFrameRate().ToDouble();
 
             // The page alone: what it takes to have a frame in the engine, as the frame service asks for it. (The frames of the scene's
@@ -287,8 +334,8 @@ public sealed class HtmlHostFrameBenchmark
 
         public int Textures => Volatile.Read(ref _textures);
 
-        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
-            => new Page(this, inner.Open(request, cancellationToken));
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) =>
+            new Page(this, inner.Open(request, cancellationToken));
 
         private sealed class Page(CountingProvider owner, IHtmlPage page) : IHtmlPage
         {
@@ -296,8 +343,8 @@ public sealed class HtmlHostFrameBenchmark
 
             public double? Duration => page.Duration;
 
-            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
-                => page.Render(seconds, variablesJson, cancellationToken);
+            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+                page.Render(seconds, variablesJson, cancellationToken);
 
             public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
             {

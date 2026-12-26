@@ -21,21 +21,31 @@ public interface IProjectSessionGateway
 {
     ValueTask<ProjectSessionResult> OpenProjectAsync(string fullPath, CancellationToken cancellationToken = default);
 
-    ValueTask<ProjectSessionResult> CreateProjectAsync(ProjectCreateOptions options, CancellationToken cancellationToken = default);
+    ValueTask<ProjectSessionResult> CreateProjectAsync(
+        ProjectCreateOptions options,
+        CancellationToken cancellationToken = default
+    );
 
     // activeSession is the session SessionTools already validated for this request; the gateway must
     // operate on it rather than re-reading the current session, so a concurrent open/create swap
     // cannot retarget add_scene to a different project.
-    ValueTask<ProjectSceneResult> AddSceneAsync(IEditingSession activeSession, SceneCreateOptions options, CancellationToken cancellationToken = default);
+    ValueTask<ProjectSceneResult> AddSceneAsync(
+        IEditingSession activeSession,
+        SceneCreateOptions options,
+        CancellationToken cancellationToken = default
+    );
 }
 
 internal readonly record struct SceneRemoval(SceneRemovalResult Result, string? RetainedSceneFile)
 {
     // add_scene reserves a URI before the first save creates a file.
-    public static SceneRemoval FromResult(SceneRemovalResult result, Uri? uri)
-        => new(result, result == SceneRemovalResult.Removed && uri is { IsFile: true } && File.Exists(uri.LocalPath)
-            ? uri.LocalPath
-            : null);
+    public static SceneRemoval FromResult(SceneRemovalResult result, Uri? uri) =>
+        new(
+            result,
+            result == SceneRemovalResult.Removed && uri is { IsFile: true } && File.Exists(uri.LocalPath)
+                ? uri.LocalPath
+                : null
+        );
 }
 
 internal interface IProjectSceneRemovalGateway
@@ -47,15 +57,26 @@ internal interface ILiveProjectVersionControlGateway
 {
     IProjectVersionControlService? GetVersionControl(IEditingSession activeSession);
 
-    ValueTask<CommitResult> CommitAsync(IEditingSession activeSession, string message, CancellationToken cancellationToken);
+    ValueTask<CommitResult> CommitAsync(
+        IEditingSession activeSession,
+        string message,
+        CancellationToken cancellationToken
+    );
 }
 
 internal interface ILiveProjectAssetGateway
 {
-    ValueTask<ProjectAssetService.Inspection> InspectProjectAssetsAsync(Guid? sceneId, CancellationToken cancellationToken);
+    ValueTask<ProjectAssetService.Inspection> InspectProjectAssetsAsync(
+        Guid? sceneId,
+        CancellationToken cancellationToken
+    );
 
-    ValueTask<ProjectAssetItem[]> OrganizeProjectAssetsAsync(Guid? sceneId, ProjectAssetAction action,
-        Func<ProjectAssetPreview, ProjectAssetItem[]> select, CancellationToken cancellationToken);
+    ValueTask<ProjectAssetItem[]> OrganizeProjectAssetsAsync(
+        Guid? sceneId,
+        ProjectAssetAction action,
+        Func<ProjectAssetPreview, ProjectAssetItem[]> select,
+        CancellationToken cancellationToken
+    );
 }
 
 // Finds the running Beutl window that has a project loaded, shown or kept in the background.
@@ -68,9 +89,13 @@ public interface ILoadedProjectLocator
 public sealed class FileProjectSessionGateway(
     FileSessionSource fileSessions,
     AgentSessionManager sessions,
-    ILoadedProjectLocator? liveProjects = null) : IProjectSessionGateway, IProjectSceneRemovalGateway
+    ILoadedProjectLocator? liveProjects = null
+) : IProjectSessionGateway, IProjectSceneRemovalGateway
 {
-    public async ValueTask<ProjectSessionResult> OpenProjectAsync(string fullPath, CancellationToken cancellationToken = default)
+    public async ValueTask<ProjectSessionResult> OpenProjectAsync(
+        string fullPath,
+        CancellationToken cancellationToken = default
+    )
     {
         // The session saves back to this path, so bind it to the file a symlink names.
         string resolved = FilePathComparison.ResolveCanonicalPath(fullPath);
@@ -82,10 +107,16 @@ public sealed class FileProjectSessionGateway(
 
     // A running Beutl that has the project loaded keeps its own copy in memory, and saves that copy later. The agent may
     // still work on the files; this tells it how to have that editor read them again.
-    private async ValueTask<IReadOnlyList<string>> WarnIfLoadedLiveAsync(string fullPath, CancellationToken cancellationToken)
+    private async ValueTask<IReadOnlyList<string>> WarnIfLoadedLiveAsync(
+        string fullPath,
+        CancellationToken cancellationToken
+    )
     {
-        if (liveProjects is null
-            || await liveProjects.FindInstanceAsync(fullPath, cancellationToken).ConfigureAwait(false) is not { } instance)
+        if (
+            liveProjects is null
+            || await liveProjects.FindInstanceAsync(fullPath, cancellationToken).ConfigureAwait(false)
+                is not { } instance
+        )
         {
             return [];
         }
@@ -93,15 +124,21 @@ public sealed class FileProjectSessionGateway(
         return
         [
             $"The running Beutl instance '{instance}' has this project loaded and keeps its own copy in memory, which it saves later. "
-            + $"After saving here, call reload_from_disk with instanceId '{instance}' and each changed scene's sceneId so that "
-            + $"editor reads the files again; or pass instanceId '{instance}' to edit the project live there."
+                + $"After saving here, call reload_from_disk with instanceId '{instance}' and each changed scene's sceneId so that "
+                + $"editor reads the files again; or pass instanceId '{instance}' to edit the project live there.",
         ];
     }
 
-    public async ValueTask<ProjectSessionResult> CreateProjectAsync(ProjectCreateOptions options, CancellationToken cancellationToken = default)
+    public async ValueTask<ProjectSessionResult> CreateProjectAsync(
+        ProjectCreateOptions options,
+        CancellationToken cancellationToken = default
+    )
     {
-        IReadOnlyList<string> warnings =
-            await WarnIfLoadedLiveAsync(Path.GetFullPath(options.ProjectPath), cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> warnings = await WarnIfLoadedLiveAsync(
+                Path.GetFullPath(options.ProjectPath),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         FileEditingSession session = fileSessions.CreateProjectSession(options);
         try
         {
@@ -120,7 +157,11 @@ public sealed class FileProjectSessionGateway(
         return new ProjectSessionResult(session, session.Project) { Warnings = warnings };
     }
 
-    public ValueTask<ProjectSceneResult> AddSceneAsync(IEditingSession activeSession, SceneCreateOptions options, CancellationToken cancellationToken = default)
+    public ValueTask<ProjectSceneResult> AddSceneAsync(
+        IEditingSession activeSession,
+        SceneCreateOptions options,
+        CancellationToken cancellationToken = default
+    )
     {
         if (activeSession is not FileEditingSession session)
         {
@@ -142,24 +183,36 @@ public sealed class FileProjectSessionGateway(
         return ValueTask.FromResult(new ProjectSceneResult(scene, session.Project, session));
     }
 
-    ValueTask<SceneRemoval> IProjectSceneRemovalGateway.RemoveSceneAsync(Guid sceneId, CancellationToken cancellationToken)
+    ValueTask<SceneRemoval> IProjectSceneRemovalGateway.RemoveSceneAsync(
+        Guid sceneId,
+        CancellationToken cancellationToken
+    )
     {
         if (sessions.CurrentSession is not FileEditingSession session)
             throw new SessionUnavailableException();
 
-        return ValueTask.FromResult(session.EditOnSession(() =>
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            Scene scene = ProjectOperations.FindScene(session.Project, sceneId);
-            SceneRemovalResult result = ProjectPersistence.RemoveScene(
-                session.Project, scene, session.HasUnsavedChanges(scene), persist: false);
-            if (result == SceneRemovalResult.Removed)
-            {
-                session.MarkProjectDirty();
-                if (ReferenceEquals(session.Scene, scene))
-                    session.SetActiveScene(session.Project.Items.OfType<Scene>().First());
-            }
-            return SceneRemoval.FromResult(result, scene.Uri);
-        }, cancellationToken));
+        return ValueTask.FromResult(
+            session.EditOnSession(
+                () =>
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    Scene scene = ProjectOperations.FindScene(session.Project, sceneId);
+                    SceneRemovalResult result = ProjectPersistence.RemoveScene(
+                        session.Project,
+                        scene,
+                        session.HasUnsavedChanges(scene),
+                        persist: false
+                    );
+                    if (result == SceneRemovalResult.Removed)
+                    {
+                        session.MarkProjectDirty();
+                        if (ReferenceEquals(session.Scene, scene))
+                            session.SetActiveScene(session.Project.Items.OfType<Scene>().First());
+                    }
+                    return SceneRemoval.FromResult(result, scene.Uri);
+                },
+                cancellationToken
+            )
+        );
     }
 }

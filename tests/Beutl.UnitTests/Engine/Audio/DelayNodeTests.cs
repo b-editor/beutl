@@ -17,11 +17,7 @@ public class DelayNodeTests
         using var node = CreateNode(new RampInputNode(SampleRate), makeProperty);
 
         using AudioBuffer buffer = node.Process(ContextAt(0));
-        return
-        [
-            buffer.GetChannelData(0).ToArray(),
-            buffer.GetChannelData(1).ToArray(),
-        ];
+        return [buffer.GetChannelData(0).ToArray(), buffer.GetChannelData(1).ToArray()];
     }
 
     private static IProperty<float> Animatable(float value)
@@ -76,16 +72,26 @@ public class DelayNodeTests
 
         using var continuing = CreateNode(new BufferReplayNode(input));
         continuing.Process(ContextAt(0)).Dispose();
-        using AudioBuffer afterRounding = continuing.Process(new AudioProcessContext(
-            new TimeRange(MediaTime.FromSeconds(1) + MediaTime.FromTimeSpan(TimeSpan.FromTicks(tickOffset)), MediaTime.FromSeconds(1)),
-            SampleRate, new AnimationSampler(), null));
+        using AudioBuffer afterRounding = continuing.Process(
+            new AudioProcessContext(
+                new TimeRange(
+                    MediaTime.FromSeconds(1) + MediaTime.FromTimeSpan(TimeSpan.FromTicks(tickOffset)),
+                    MediaTime.FromSeconds(1)
+                ),
+                SampleRate,
+                new AnimationSampler(),
+                null
+            )
+        );
 
         using var fresh = CreateNode(new BufferReplayNode(input));
         using AudioBuffer freshRun = fresh.Process(ContextAt(1));
 
-        Assert.That(afterRounding.GetChannelData(0).ToArray(),
+        Assert.That(
+            afterRounding.GetChannelData(0).ToArray(),
             Is.Not.EqualTo(freshRun.GetChannelData(0).ToArray()).AsCollection,
-            "A one-tick boundary rounding must not reset the delay lines.");
+            "A one-tick boundary rounding must not reset the delay lines."
+        );
     }
 
     // A seek in either direction is a discontinuity: the delay lines must not carry audio from the
@@ -103,10 +109,14 @@ public class DelayNodeTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(afterSeek.GetChannelData(0).ToArray(),
-                Is.EqualTo(freshRun.GetChannelData(0).ToArray()).AsCollection);
-            Assert.That(afterSeek.GetChannelData(1).ToArray(),
-                Is.EqualTo(freshRun.GetChannelData(1).ToArray()).AsCollection);
+            Assert.That(
+                afterSeek.GetChannelData(0).ToArray(),
+                Is.EqualTo(freshRun.GetChannelData(0).ToArray()).AsCollection
+            );
+            Assert.That(
+                afterSeek.GetChannelData(1).ToArray(),
+                Is.EqualTo(freshRun.GetChannelData(1).ToArray()).AsCollection
+            );
         });
     }
 
@@ -123,10 +133,14 @@ public class DelayNodeTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(afterSeek.GetChannelData(0).ToArray(),
-                Is.EqualTo(freshRun.GetChannelData(0).ToArray()).AsCollection);
-            Assert.That(afterSeek.GetChannelData(1).ToArray(),
-                Is.EqualTo(freshRun.GetChannelData(1).ToArray()).AsCollection);
+            Assert.That(
+                afterSeek.GetChannelData(0).ToArray(),
+                Is.EqualTo(freshRun.GetChannelData(0).ToArray()).AsCollection
+            );
+            Assert.That(
+                afterSeek.GetChannelData(1).ToArray(),
+                Is.EqualTo(freshRun.GetChannelData(1).ToArray()).AsCollection
+            );
         });
     }
 
@@ -169,7 +183,10 @@ public class DelayNodeTests
         using AudioBuffer stereo = node.Process(ContextAt(0));
 
         float[] right = stereo.GetChannelData(1).ToArray();
-        Assert.That(Array.Exists(right, v => v != 0f), Is.True,
-            "The second channel must be processed after a channel-count increase on a reused node.");
+        Assert.That(
+            Array.Exists(right, v => v != 0f),
+            Is.True,
+            "The second channel must be processed after a channel-count increase on a reused node."
+        );
     }
 }

@@ -51,7 +51,8 @@ public sealed partial class PBRMaterial : Material3D
     /// Red channel: unused, Green channel: roughness, Blue channel: metallic.
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.PBRMaterial_MetallicRoughnessMap), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<TextureSource?> MetallicRoughnessMap { get; } = Property.CreateExpression<TextureSource?>(null);
+    public IExpressionProperty<TextureSource?> MetallicRoughnessMap { get; } =
+        Property.CreateExpression<TextureSource?>(null);
 
     /// <summary>
     /// Gets the ambient occlusion factor.
@@ -130,16 +131,17 @@ public sealed partial class PBRMaterial : Material3D
         // Test seam: only the draw-binding reuse tests read this.
         internal MaterialDrawBindingPool? DrawBindings => _pipelineStates[CurrentVariant].DrawBindings;
 
-        private int CurrentVariant
-            => (IsDoubleSided ? DoubleSidedVariantBit : 0) | (AlphaCutoff > 0f ? CutoutVariantBit : 0);
+        private int CurrentVariant =>
+            (IsDoubleSided ? DoubleSidedVariantBit : 0) | (AlphaCutoff > 0f ? CutoutVariantBit : 0);
 
         protected internal override bool IsDoubleSided => DoubleSided;
 
         protected internal override bool IsInvisible => AlphaCutoff > 0f && Albedo.A / 255f < AlphaCutoff;
 
-        internal override AlphaCutout? Cutout => AlphaCutoff > 0f && AlbedoMap is { } map
-            ? new AlphaCutout(map, Albedo.A / 255f, AlphaCutoff, Repeats: true)
-            : null;
+        internal override AlphaCutout? Cutout =>
+            AlphaCutoff > 0f && AlbedoMap is { } map
+                ? new AlphaCutout(map, Albedo.A / 255f, AlphaCutoff, Repeats: true)
+                : null;
 
         protected internal override IEnumerable<TextureSource.Resource> EnumerateTextureSources()
         {
@@ -190,7 +192,8 @@ public sealed partial class PBRMaterial : Material3D
                     // BGRA (255,128,128) is RGB (128,128,255): the flat tangent-space normal pointing up.
                     [255, 128, 128, 255],
                     [0, 0, 0, 255],
-                ]);
+                ]
+            );
 
             IsPipelineInitialized = true;
         }
@@ -213,19 +216,35 @@ public sealed partial class PBRMaterial : Material3D
             ITexture2D? albedoTex = cutout
                 ? MaterialGpuResources.ResolveColorMap(context, AlbedoMap, out albedoFromPart)
                 : MaterialGpuResources.ResolveOpaqueColorMap(context, AlbedoMap, out albedoFromPart, out straight);
-            ITexture2D? normalTex = NormalMap?.GetTexture(graphicsContext, context.SurfaceDensity, TextureContentKind.Data);
-            ITexture2D? metallicRoughnessTex = MetallicRoughnessMap?.GetTexture(graphicsContext, context.SurfaceDensity, TextureContentKind.Data);
+            ITexture2D? normalTex = NormalMap?.GetTexture(
+                graphicsContext,
+                context.SurfaceDensity,
+                TextureContentKind.Data
+            );
+            ITexture2D? metallicRoughnessTex = MetallicRoughnessMap?.GetTexture(
+                graphicsContext,
+                context.SurfaceDensity,
+                TextureContentKind.Data
+            );
             ITexture2D? emissiveTex = EmissiveMap?.GetTexture(graphicsContext, context.SurfaceDensity);
             ITexture2D? aoTex = AOMap?.GetTexture(graphicsContext, context.SurfaceDensity, TextureContentKind.Data);
 
-            if (albedoTex != null) textureFlags |= 1;
-            if (normalTex != null) textureFlags |= 2;
-            if (metallicRoughnessTex != null) textureFlags |= 4;
-            if (emissiveTex != null) textureFlags |= 8;
-            if (aoTex != null) textureFlags |= 16;
-            if (albedoFromPart) textureFlags |= 64;
-            if (context.ReadsPartColorMapWhereCovered) textureFlags |= 128;
-            if (straight) textureFlags |= 256;
+            if (albedoTex != null)
+                textureFlags |= 1;
+            if (normalTex != null)
+                textureFlags |= 2;
+            if (metallicRoughnessTex != null)
+                textureFlags |= 4;
+            if (emissiveTex != null)
+                textureFlags |= 8;
+            if (aoTex != null)
+                textureFlags |= 16;
+            if (albedoFromPart)
+                textureFlags |= 64;
+            if (context.ReadsPartColorMapWhereCovered)
+                textureFlags |= 128;
+            if (straight)
+                textureFlags |= 256;
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = state.DrawBindings.Acquire();
@@ -277,10 +296,12 @@ public sealed partial class PBRMaterial : Material3D
             public float Roughness;
             public float AmbientOcclusion;
             public float NormalMapStrength;
+
             // bit flags: 1=albedo, 2=normal, 4=metallicRoughness, 8=emissive, 16=ao, 32=no shadows,
             // 64=the albedo map is the part's, whose alpha is coverage, 128=and is always read where the part covers
             // the pixel
             public int TextureFlags;
+
             // x: the alpha a pixel needs to be kept, y: the samples per pixel of the render pass.
             public Vector4 Cutout;
         }

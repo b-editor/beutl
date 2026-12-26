@@ -3,7 +3,6 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
-
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;

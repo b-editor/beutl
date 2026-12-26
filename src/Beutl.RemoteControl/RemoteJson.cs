@@ -26,9 +26,10 @@ public static class RemoteJson
 
     public static JsonElement ToElement<T>(T value) => JsonSerializer.SerializeToElement(value, Options);
 
-    public static T? FromElement<T>(JsonElement? value)
-        => value is { } element ? element.Deserialize<T>(Options) : default;
+    public static T? FromElement<T>(JsonElement? value) =>
+        value is { } element ? element.Deserialize<T>(Options) : default;
 
     // The element's size in UTF-8 as it is written, without copying it.
-    public static int Utf8Length(JsonElement element) => System.Runtime.InteropServices.JsonMarshal.GetRawUtf8Value(element).Length;
+    public static int Utf8Length(JsonElement element) =>
+        System.Runtime.InteropServices.JsonMarshal.GetRawUtf8Value(element).Length;
 }

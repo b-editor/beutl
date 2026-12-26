@@ -24,8 +24,9 @@ public class SoundSamplingHelperTests
     [Test]
     public void DownsampleMinMax_ZeroBars_DoesNothing()
     {
-        Assert.DoesNotThrow(() => SoundSamplingHelper.DownsampleMinMax(
-            new float[] { 1f, 2f, 3f }, Span<float>.Empty, Span<float>.Empty));
+        Assert.DoesNotThrow(() =>
+            SoundSamplingHelper.DownsampleMinMax(new float[] { 1f, 2f, 3f }, Span<float>.Empty, Span<float>.Empty)
+        );
     }
 
     [Test]

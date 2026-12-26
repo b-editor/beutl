@@ -21,7 +21,8 @@ internal static class PickerGuard
 
     public static async Task<T?> RunAsync<T>(Control owner, Control? button, Func<Task<T?>> pick)
     {
-        if (!TryBegin(owner, button)) return default;
+        if (!TryBegin(owner, button))
+            return default;
 
         try
         {
@@ -59,7 +60,8 @@ internal static class PickerGuard
 
     private static bool TryBegin(Control owner, Control? button)
     {
-        if (s_open.TryAdd(owner, new Entry(button))) return true;
+        if (s_open.TryAdd(owner, new Entry(button)))
+            return true;
 
         if (button != null && s_open.TryGetValue(owner, out Entry? open) && open.Button == button)
         {

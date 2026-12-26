@@ -6,14 +6,12 @@ namespace Beutl.Audio.Graph.Nodes;
 public sealed partial class MixerNode : AudioNode
 {
     private float[] _gains = Array.Empty<float>();
-    private readonly Dictionary<AudioNode, MediaTime> _branchEndTimes =
-        new(ReferenceEqualityComparer.Instance);
-    private readonly HashSet<AudioNode> _processedBranches =
-        new(ReferenceEqualityComparer.Instance);
-    private readonly HashSet<AudioNode> _unknownDrainAttempts =
-        new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<AudioNode, BranchTailBudget> _branchTailBudgets =
-        new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<AudioNode, MediaTime> _branchEndTimes = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<AudioNode> _processedBranches = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<AudioNode> _unknownDrainAttempts = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<AudioNode, BranchTailBudget> _branchTailBudgets = new(
+        ReferenceEqualityComparer.Instance
+    );
     private MediaTime? _lastTimeRangeEnd;
 
     private sealed class BranchTailBudget
@@ -115,10 +113,12 @@ public sealed partial class MixerNode : AudioNode
 
         int latency = input.GetDrainLatencySamples(sampleRate);
         AudioLatency.ThrowIfNegative(input, latency, "drain latency");
-        if (latency != int.MaxValue
+        if (
+            latency != int.MaxValue
             && _branchEndTimes.TryGetValue(input, out MediaTime end)
             && _lastTimeRangeEnd is { } processedEnd
-            && GetTailEnd(end, latency, sampleRate) <= processedEnd)
+            && GetTailEnd(end, latency, sampleRate) <= processedEnd
+        )
         {
             return 0;
         }
@@ -132,8 +132,10 @@ public sealed partial class MixerNode : AudioNode
             throw new InvalidOperationException("Mixer requires at least one input.");
 
         int targetLatency = GetCompensationTarget(context.SampleRate);
-        if (targetLatency != _delayTargetLatency
-            || (_lastDelayRangeEnd is { } delayEnd && !context.ContinuesFrom(delayEnd)))
+        if (
+            targetLatency != _delayTargetLatency
+            || (_lastDelayRangeEnd is { } delayEnd && !context.ContinuesFrom(delayEnd))
+        )
         {
             _branchDelays?.Clear();
         }
@@ -141,7 +143,8 @@ public sealed partial class MixerNode : AudioNode
 
         scoped Span<BranchAlignment> alignment = default;
         if (targetLatency > 0)
-            alignment = Inputs.Count <= 64 ? stackalloc BranchAlignment[Inputs.Count] : new BranchAlignment[Inputs.Count];
+            alignment =
+                Inputs.Count <= 64 ? stackalloc BranchAlignment[Inputs.Count] : new BranchAlignment[Inputs.Count];
 
         var buffers = new AudioBuffer?[Inputs.Count];
         try
@@ -154,7 +157,9 @@ public sealed partial class MixerNode : AudioNode
                 if (!alignment.IsEmpty)
                 {
                     alignment[i] = new BranchAlignment(
-                        fixedLatency is { } latency ? targetLatency - latency : 0, trailingSilence);
+                        fixedLatency is { } latency ? targetLatency - latency : 0,
+                        trailingSilence
+                    );
                 }
             }
 
@@ -172,34 +177,47 @@ public sealed partial class MixerNode : AudioNode
                 }
 
                 if (buffer.SampleRate != firstBuffer.SampleRate)
-                    throw new InvalidOperationException($"All inputs must have the same sample rate. Expected {firstBuffer.SampleRate}, but input {i} has {buffer.SampleRate}.");
+                    throw new InvalidOperationException(
+                        $"All inputs must have the same sample rate. Expected {firstBuffer.SampleRate}, but input {i} has {buffer.SampleRate}."
+                    );
                 if (buffer.ChannelCount != firstBuffer.ChannelCount)
-                    throw new InvalidOperationException($"All inputs must have the same channel count. Expected {firstBuffer.ChannelCount}, but input {i} has {buffer.ChannelCount}.");
+                    throw new InvalidOperationException(
+                        $"All inputs must have the same channel count. Expected {firstBuffer.ChannelCount}, but input {i} has {buffer.ChannelCount}."
+                    );
                 if (buffer.SampleCount != firstBuffer.SampleCount)
-                    throw new InvalidOperationException($"All inputs must have the same sample count. Expected {firstBuffer.SampleCount}, but input {i} has {buffer.SampleCount}.");
+                    throw new InvalidOperationException(
+                        $"All inputs must have the same sample count. Expected {firstBuffer.SampleCount}, but input {i} has {buffer.SampleCount}."
+                    );
             }
 
             if (firstBuffer == null && _branchDelays is not { Count: > 0 })
                 return CreateSilentFlush(context);
 
-            var output = firstBuffer == null
-                ? CreateSilentFlush(context)
-                : new AudioBuffer(firstBuffer.SampleRate, firstBuffer.ChannelCount, firstBuffer.SampleCount);
+            var output =
+                firstBuffer == null
+                    ? CreateSilentFlush(context)
+                    : new AudioBuffer(firstBuffer.SampleRate, firstBuffer.ChannelCount, firstBuffer.SampleCount);
             try
             {
                 for (int i = 0; i < buffers.Length; i++)
                 {
                     var inBuffer = buffers[i];
-                    AudioDelayLine? delay = alignment.IsEmpty ? null : GetBranchDelay(
-                        Inputs[i], alignment[i].DelaySamples, output, inBuffer != null);
+                    AudioDelayLine? delay = alignment.IsEmpty
+                        ? null
+                        : GetBranchDelay(Inputs[i], alignment[i].DelaySamples, output, inBuffer != null);
                     if (inBuffer == null && delay is not { PendingSamples: > 0 })
                         continue;
 
                     float gain = i < _gains.Length ? _gains[i] : 1.0f;
                     if (delay != null)
                     {
-                        delay.MixInto(inBuffer, inBuffer?.SampleCount ?? 0, output, gain,
-                            inBuffer == null ? output.SampleCount : alignment[i].TrailingSilence);
+                        delay.MixInto(
+                            inBuffer,
+                            inBuffer?.SampleCount ?? 0,
+                            output,
+                            gain,
+                            inBuffer == null ? output.SampleCount : alignment[i].TrailingSilence
+                        );
                         continue;
                     }
 
@@ -240,8 +258,13 @@ public sealed partial class MixerNode : AudioNode
         }
     }
 
-    private AudioBuffer? ReadBranch(AudioNode branch, AudioProcessContext context, bool drain, int? fixedLatency,
-        out int trailingSilence)
+    private AudioBuffer? ReadBranch(
+        AudioNode branch,
+        AudioProcessContext context,
+        bool drain,
+        int? fixedLatency,
+        out int trailingSilence
+    )
     {
         trailingSilence = 0;
         bool hasEnd = _branchEndTimes.TryGetValue(branch, out MediaTime branchEndTime);
@@ -253,8 +276,14 @@ public sealed partial class MixerNode : AudioNode
                 return null;
 
             int latency = branch.GetDrainLatencySamples(context.SampleRate);
-            AudioBuffer? tail = FlushBranch(branch, context, latency, branchEnded ? branchEndTime : null,
-                fixedLatency.HasValue, out trailingSilence);
+            AudioBuffer? tail = FlushBranch(
+                branch,
+                context,
+                latency,
+                branchEnded ? branchEndTime : null,
+                fixedLatency.HasValue,
+                out trailingSilence
+            );
             if (latency == int.MaxValue && context.GetSampleCount() > 0)
                 _unknownDrainAttempts.Add(branch);
 
@@ -272,7 +301,13 @@ public sealed partial class MixerNode : AudioNode
             {
                 _processedBranches.Add(branch);
                 if (hasEnd && context.TimeRange.End >= branchEndTime)
-                    trailingSilence = RecordProcessedTailBudget(branch, branchEndTime, context.TimeRange.End, context.SampleRate, fixedLatency);
+                    trailingSilence = RecordProcessedTailBudget(
+                        branch,
+                        branchEndTime,
+                        context.TimeRange.End,
+                        context.SampleRate,
+                        fixedLatency
+                    );
                 else if (fixedLatency.HasValue)
                     _branchTailBudgets.Remove(branch);
             }
@@ -288,8 +323,10 @@ public sealed partial class MixerNode : AudioNode
 
     private bool IsBranchDead(AudioNode branch, AudioProcessContext context)
     {
-        if (_branchTailBudgets.TryGetValue(branch, out BranchTailBudget? budget)
-            && budget.SampleRate == context.SampleRate)
+        if (
+            _branchTailBudgets.TryGetValue(branch, out BranchTailBudget? budget)
+            && budget.SampleRate == context.SampleRate
+        )
         {
             return budget.RemainingSamples <= 0;
         }
@@ -310,8 +347,14 @@ public sealed partial class MixerNode : AudioNode
         return GetTailEnd(branchEndTime, branchLatency, context.SampleRate) <= deadAfter;
     }
 
-    private AudioBuffer? FlushBranch(AudioNode branch, AudioProcessContext context, int branchLatency,
-        MediaTime? branchEnd, bool trackFixedTail, out int trailingSilence)
+    private AudioBuffer? FlushBranch(
+        AudioNode branch,
+        AudioProcessContext context,
+        int branchLatency,
+        MediaTime? branchEnd,
+        bool trackFixedTail,
+        out int trailingSilence
+    )
     {
         trailingSilence = 0;
         if (branchLatency == int.MaxValue || (branchEnd == null && !trackFixedTail))
@@ -319,8 +362,10 @@ public sealed partial class MixerNode : AudioNode
 
         int sampleCount = context.GetSampleCount();
         int remainingSamples;
-        if (_branchTailBudgets.TryGetValue(branch, out BranchTailBudget? budget)
-            && budget.SampleRate == context.SampleRate)
+        if (
+            _branchTailBudgets.TryGetValue(branch, out BranchTailBudget? budget)
+            && budget.SampleRate == context.SampleRate
+        )
         {
             remainingSamples = budget.RemainingSamples;
         }
@@ -330,17 +375,19 @@ public sealed partial class MixerNode : AudioNode
             if (branchEnd is { } end)
             {
                 MediaTime remaining = GetTailEnd(end, branchLatency, context.SampleRate) - context.TimeRange.Start;
-                remainingSamples = remaining <= MediaTime.Zero
-                    ? 0
-                    : Math.Min(branchLatency,
-                        AudioProcessContext.GetSampleCount(new TimeRange(context.TimeRange.Start, remaining), context.SampleRate));
+                remainingSamples =
+                    remaining <= MediaTime.Zero
+                        ? 0
+                        : Math.Min(
+                            branchLatency,
+                            AudioProcessContext.GetSampleCount(
+                                new TimeRange(context.TimeRange.Start, remaining),
+                                context.SampleRate
+                            )
+                        );
             }
 
-            budget = new BranchTailBudget
-            {
-                RemainingSamples = remainingSamples,
-                SampleRate = context.SampleRate,
-            };
+            budget = new BranchTailBudget { RemainingSamples = remainingSamples, SampleRate = context.SampleRate };
             _branchTailBudgets[branch] = budget;
         }
 
@@ -376,7 +423,8 @@ public sealed partial class MixerNode : AudioNode
         MediaTime branchEndTime,
         MediaTime processedEnd,
         int sampleRate,
-        int? fixedLatency)
+        int? fixedLatency
+    )
     {
         int branchLatency = branch.GetDrainLatencySamples(sampleRate);
         AudioLatency.ThrowIfNegative(branch, branchLatency, "drain latency");
@@ -390,9 +438,10 @@ public sealed partial class MixerNode : AudioNode
             fixedLatency = branch.GetFixedLatencySamples(sampleRate);
 
         MediaTime remaining = GetTailEnd(branchEndTime, fixedLatency ?? branchLatency, sampleRate) - processedEnd;
-        int remainingSamples = remaining <= MediaTime.Zero
-            ? 0
-            : (int)Math.Min(branchLatency, remaining.ToSamples(sampleRate, MidpointRounding.ToPositiveInfinity));
+        int remainingSamples =
+            remaining <= MediaTime.Zero
+                ? 0
+                : (int)Math.Min(branchLatency, remaining.ToSamples(sampleRate, MidpointRounding.ToPositiveInfinity));
         _branchTailBudgets[branch] = new BranchTailBudget
         {
             RemainingSamples = remainingSamples,
@@ -458,7 +507,10 @@ public sealed partial class MixerNode : AudioNode
                 return;
         }
 
-        throw new ArgumentException("The input must be connected before configuring its branch end time.", nameof(input));
+        throw new ArgumentException(
+            "The input must be connected before configuring its branch end time.",
+            nameof(input)
+        );
     }
 
     private static void AppendDefaultIfConfigured<T>(ref T[] values, int index, T defaultValue)

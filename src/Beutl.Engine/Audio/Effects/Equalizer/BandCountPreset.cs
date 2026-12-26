@@ -8,5 +8,5 @@ public enum BandCountPreset
 
     Bands15 = 15,
 
-    Bands31 = 31
+    Bands31 = 31,
 }

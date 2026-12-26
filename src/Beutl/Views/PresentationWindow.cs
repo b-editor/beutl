@@ -55,8 +55,11 @@ internal sealed class PresentationWindow : Window
             WindowStartupLocation = WindowStartupLocation.Manual;
             Width = Math.Min(Width, screen.WorkingArea.Width / screen.Scaling);
             Height = Math.Min(Height, screen.WorkingArea.Height / screen.Scaling);
-            Position = screen.WorkingArea.CenterRect(new PixelRect(
-                default, PixelSize.FromSize(new Size(Width, Height), screen.Scaling))).Position;
+            Position = screen
+                .WorkingArea.CenterRect(
+                    new PixelRect(default, PixelSize.FromSize(new Size(Width, Height), screen.Scaling))
+                )
+                .Position;
         }
         // A native owner makes this a fullscreen-auxiliary window on macOS. Keep the output
         // independent so it can enter fullscreen, and link only its lifetime to the editor.
@@ -73,7 +76,8 @@ internal sealed class PresentationWindow : Window
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
-        var selected = _player.EditViewModel.EditorService.IsSelectedEditor(_player.EditViewModel)
+        var selected = _player
+            .EditViewModel.EditorService.IsSelectedEditor(_player.EditViewModel)
             .ToReadOnlyReactivePropertySlim();
         if (!selected.Value)
         {
@@ -120,8 +124,9 @@ internal sealed class PresentationWindow : Window
     private void UpdateSurfaceSize()
     {
         if (_started && !_closed)
-            _player.SetPresentationFrameSize(new BtlSize(
-                (float)(ClientSize.Width * RenderScaling), (float)(ClientSize.Height * RenderScaling)));
+            _player.SetPresentationFrameSize(
+                new BtlSize((float)(ClientSize.Width * RenderScaling), (float)(ClientSize.Height * RenderScaling))
+            );
     }
 
     private void OnScreensChanged(object? sender, EventArgs e)
@@ -137,8 +142,8 @@ internal sealed class PresentationWindow : Window
         UpdateSurfaceSize();
     }
 
-    internal void ToggleFullScreen()
-        => WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
+    internal void ToggleFullScreen() =>
+        WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
@@ -172,8 +177,10 @@ internal sealed class PresentationWindow : Window
                 // Pause may yield while the user switches tabs or closes this window.
                 if (!_closed)
                 {
-                    if (e.Key == Key.Left) _player.Previous.Execute();
-                    else _player.Next.Execute();
+                    if (e.Key == Key.Left)
+                        _player.Previous.Execute();
+                    else
+                        _player.Next.Execute();
                 }
             }
         }

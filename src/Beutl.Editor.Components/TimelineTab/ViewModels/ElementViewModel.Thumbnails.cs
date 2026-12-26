@@ -41,19 +41,24 @@ public sealed partial class ElementViewModel
     private (CancellationToken Token, HashSet<int> Indices)? _loadingMediaSlots;
 
     internal readonly record struct MediaPreviewMapping(
-        MediaTime SourceOffsetDelta, MediaTime StartDelta = default, MediaTime DurationDelta = default);
+        MediaTime SourceOffsetDelta,
+        MediaTime StartDelta = default,
+        MediaTime DurationDelta = default
+    );
 
-    private bool CanGenerateThumbnails => !_isDisposed && _timelineViewAttached
-        && !IsThumbnailsDisabled.Value && GetEffectiveThumbnailWidth() >= MinimumThumbnailWidth;
+    private bool CanGenerateThumbnails =>
+        !_isDisposed
+        && _timelineViewAttached
+        && !IsThumbnailsDisabled.Value
+        && GetEffectiveThumbnailWidth() >= MinimumThumbnailWidth;
 
-    private double GetEffectiveThumbnailWidth()
-        => _holdPreviewUntilThumbnailsRefresh
-            ? Model.Length.Value.TimeToPixel(Timeline.Options.Value.Scale)
-            : Width.Value;
+    private double GetEffectiveThumbnailWidth() =>
+        _holdPreviewUntilThumbnailsRefresh ? Model.Length.Value.TimeToPixel(Timeline.Options.Value.Scale) : Width.Value;
 
     internal void BeginMediaPreview()
     {
-        if (_isDisposed || _isEditPreviewActive) return;
+        if (_isDisposed || _isEditPreviewActive)
+            return;
 
         _isEditPreviewActive = true;
         _previewInitialOffsetX = ThumbnailContentOffsetX.Value;
@@ -74,7 +79,8 @@ public sealed partial class ElementViewModel
 
         if ((VideoThumbnailCount.Value > 0 || WaveformChunkCount.Value > 0) && contentWidth > 0)
         {
-            _previewLayoutDuration = (_currentThumbnailsProvider as EngineObject)?.TimeRange.Value.Duration ?? Model.Length.Value;
+            _previewLayoutDuration = (_currentThumbnailsProvider as EngineObject)?.TimeRange.Value.Duration
+                ?? Model.Length.Value;
             ThumbnailContentWidth.Value = contentWidth;
             ThumbnailContentOffsetX.Value = 0;
             IsThumbnailPreviewActive.Value = true;
@@ -84,7 +90,8 @@ public sealed partial class ElementViewModel
 
     internal void UpdateMediaPreview(double contentOffsetX, MediaPreviewMapping? mapping = null)
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
 
         BeginMediaPreview();
         if (!double.IsNaN(ThumbnailContentWidth.Value))
@@ -92,7 +99,8 @@ public sealed partial class ElementViewModel
             ThumbnailContentOffsetX.Value = _previewInitialOffsetX + (mapping.HasValue ? 0 : contentOffsetX);
         }
 
-        if (!IsThumbnailPreviewActive.Value || _previewMapping == mapping) return;
+        if (!IsThumbnailPreviewActive.Value || _previewMapping == mapping)
+            return;
 
         _previewMapping = mapping;
         QueueMediaPreviewForViewport();
@@ -104,7 +112,7 @@ public sealed partial class ElementViewModel
         {
             Beutl.Graphics.SourceVideo => GetVisibleThumbnailRange?.Invoke(),
             Beutl.Audio.SourceSound => GetVisibleWaveformRange?.Invoke(),
-            _ => null
+            _ => null,
         };
         if (range is { } visible)
             QueueMediaPreview(visible.Start, visible.End);
@@ -112,14 +120,15 @@ public sealed partial class ElementViewModel
 
     private void QueueMediaPreview(int start, int end)
     {
-        if (_isDisposed || !IsThumbnailPreviewActive.Value || end < start) return;
+        if (_isDisposed || !IsThumbnailPreviewActive.Value || end < start)
+            return;
 
         _previewRange = (start, end);
         if (_previewTimer == null)
         {
             var timer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher.UIThread)
             {
-                Interval = TimeSpan.FromMilliseconds(30)
+                Interval = TimeSpan.FromMilliseconds(30),
             };
             MediaPreviewMapping? waitingMapping = null;
             timer.Tick += (_, _) =>
@@ -154,14 +163,23 @@ public sealed partial class ElementViewModel
         MediaTime startDelta = Model.Start.Value - initialStart;
         bool changed = startDelta != MediaTime.Zero || Model.Range.End != initialEnd;
         MediaPreviewMapping? mapping = _previewMapping is { } preview
-            ? preview with { StartDelta = startDelta, DurationDelta = Model.Length.Value - (initialEnd - initialStart) }
+            ? preview with
+            {
+                StartDelta = startDelta,
+                DurationDelta = Model.Length.Value - (initialEnd - initialStart),
+            }
             : null;
         EndMediaPreview(changed, appliedMapping: mapping);
     }
 
-    internal void EndMediaPreview(bool committed, double? finalContentOffsetX = null, MediaPreviewMapping? appliedMapping = null)
+    internal void EndMediaPreview(
+        bool committed,
+        double? finalContentOffsetX = null,
+        MediaPreviewMapping? appliedMapping = null
+    )
     {
-        if (_isDisposed || !_isEditPreviewActive) return;
+        if (_isDisposed || !_isEditPreviewActive)
+            return;
 
         bool resampled = _previewMapping.HasValue || appliedMapping.HasValue;
         _isEditPreviewActive = false;
@@ -207,7 +225,8 @@ public sealed partial class ElementViewModel
     private void ResetMediaPreviewVisuals()
     {
         _holdPreviewUntilThumbnailsRefresh = false;
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
 
         ClearDisplayedPreview();
         IsThumbnailPreviewActive.Value = false;
@@ -230,8 +249,10 @@ public sealed partial class ElementViewModel
         OnAnimationMarksViewAttached(attached);
     }
 
-    private bool ShowThumbnailsByDefault
-        => Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.ShowTimelineThumbnailsByDefault.Value;
+    private bool ShowThumbnailsByDefault =>
+        Timeline
+            .EditorContext.GetRequiredService<GlobalConfiguration>()
+            .EditorConfig.ShowTimelineThumbnailsByDefault.Value;
 
     // A clip's own choice is kept only where it differs from the default: in ThumbnailsDisabledElements
     // while thumbnails are shown by default, and in ThumbnailsEnabledElements while they are not.
@@ -267,7 +288,8 @@ public sealed partial class ElementViewModel
     {
         if (member)
         {
-            if (!list.Contains(id)) list.Add(id);
+            if (!list.Contains(id))
+                list.Add(id);
         }
         else
         {
@@ -279,7 +301,8 @@ public sealed partial class ElementViewModel
     {
         IsThumbnailsDisabled.Value = ComputeIsThumbnailsDisabled();
 
-        IsThumbnailsDisabled.Skip(1)
+        IsThumbnailsDisabled
+            .Skip(1)
             .Subscribe(isDisabled =>
             {
                 if (!_refreshingThumbnailsDisabled)
@@ -304,19 +327,23 @@ public sealed partial class ElementViewModel
             .AddTo(_disposables);
 
         // Stop pending work as soon as the clip becomes narrow; only regeneration is debounced.
-        Width.Select(width => width < MinimumThumbnailWidth)
+        Width
+            .Select(width => width < MinimumThumbnailWidth)
             .DistinctUntilChanged()
             .Where(narrow => narrow && _timelineViewAttached && !_isEditPreviewActive)
             .ObserveOnUIDispatcher()
             .Subscribe(_ =>
             {
-                if (!_isEditPreviewActive && GetEffectiveThumbnailWidth() < MinimumThumbnailWidth) UpdateThumbnailsAsync();
+                if (!_isEditPreviewActive && GetEffectiveThumbnailWidth() < MinimumThumbnailWidth)
+                    UpdateThumbnailsAsync();
             })
             .AddTo(_disposables);
 
-        Observable.Merge(
+        Observable
+            .Merge(
                 Timeline.Scale.Skip(1).Select(_ => Unit.Default),
-                Timeline.LayerRowHeight.Skip(1).Select(_ => Unit.Default))
+                Timeline.LayerRowHeight.Skip(1).Select(_ => Unit.Default)
+            )
             .Do(_ =>
             {
                 // Keep the pending layout change across the end of the pointer gesture.
@@ -337,16 +364,20 @@ public sealed partial class ElementViewModel
         // Changing clip width or row height changes the video slot count, so cached slot indices no longer match.
         // Advance _thumbnailLayoutVersion so queued old-count ranges and in-flight old-geometry loads cannot
         // cancel the rebuild or clear the stale state before the new layout publishes its count.
-        Observable.Merge(
+        Observable
+            .Merge(
                 Width.Select(_ => true),
-                Timeline.LayerRowHeight.Skip(1)
+                Timeline
+                    .LayerRowHeight.Skip(1)
                     .Where(_ => ThumbnailsKind.Value == Engine.ThumbnailsKind.Video)
                     .Select(_ => true),
-                _thumbnailsInvalidatedSubject.AsObservable().Select(_ => false))
+                _thumbnailsInvalidatedSubject.AsObservable().Select(_ => false)
+            )
             .Where(_ => _timelineViewAttached && !_isEditPreviewActive)
             .Do(resetVisibleRange =>
             {
-                if (resetVisibleRange) Interlocked.Increment(ref _thumbnailLayoutVersion);
+                if (resetVisibleRange)
+                    Interlocked.Increment(ref _thumbnailLayoutVersion);
             })
             .Throttle(TimeSpan.FromMilliseconds(500))
             .ObserveOnUIDispatcher()
@@ -369,8 +400,8 @@ public sealed partial class ElementViewModel
         UpdateThumbnailsAsync();
     }
 
-    internal static bool ShouldRefreshThumbnailsForDefaultPresetChange(PreviewSourceMode previewSourceMode)
-        => previewSourceMode == PreviewSourceMode.PreferProxy;
+    internal static bool ShouldRefreshThumbnailsForDefaultPresetChange(PreviewSourceMode previewSourceMode) =>
+        previewSourceMode == PreviewSourceMode.PreferProxy;
 
     private void CancelThumbnailsLoading() => CancelAndClear(ref _thumbnailsCts);
 
@@ -395,7 +426,8 @@ public sealed partial class ElementViewModel
 
     private async void UpdateThumbnailsAsync()
     {
-        if (_isDisposed || !_timelineViewAttached) return;
+        if (_isDisposed || !_timelineViewAttached)
+            return;
         if (_isEditPreviewActive)
         {
             _thumbnailRefreshPending = true;
@@ -445,9 +477,7 @@ public sealed partial class ElementViewModel
                     break;
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to update thumbnails.");
@@ -511,22 +541,29 @@ public sealed partial class ElementViewModel
         return null;
     }
 
-    internal bool RequiresResampledRangePreview(bool startChanges)
-        => FindThumbnailsProvider() switch
+    internal bool RequiresResampledRangePreview(bool startChanges) =>
+        FindThumbnailsProvider() switch
         {
             Beutl.Graphics.SourceVideo video => video.RequiresResampledRangePreview(startChanges),
             Beutl.Audio.SourceSound sound => sound.RequiresResampledRangePreview(startChanges),
-            _ => false
+            _ => false,
         };
 
-    internal SlippableMedia.Target? FindResampledThumbnailTarget(IReadOnlyList<SlippableMedia.Target> targets, bool trim)
+    internal SlippableMedia.Target? FindResampledThumbnailTarget(
+        IReadOnlyList<SlippableMedia.Target> targets,
+        bool trim
+    )
     {
         var provider = FindThumbnailsProvider();
         bool resample = provider switch
         {
-            Beutl.Graphics.SourceVideo video => trim ? video.RequiresResampledTrimPreview : video.RequiresResampledSlipPreview,
-            Beutl.Audio.SourceSound sound => trim ? sound.RequiresResampledTrimPreview : sound.RequiresResampledSlipPreview,
-            _ => false
+            Beutl.Graphics.SourceVideo video => trim
+                ? video.RequiresResampledTrimPreview
+                : video.RequiresResampledSlipPreview,
+            Beutl.Audio.SourceSound sound => trim
+                ? sound.RequiresResampledTrimPreview
+                : sound.RequiresResampledSlipPreview,
+            _ => false,
         };
         return resample && provider is ITimeMappedSource source
             ? targets.FirstOrDefault(t => ReferenceEquals(t.Offset, source.OffsetPosition))
@@ -536,10 +573,14 @@ public sealed partial class ElementViewModel
     // Slot geometry uses the row height, while the decoder uses a bucketed render height.
     private int ThumbnailHeight => Math.Max(1, (int)Math.Round(Timeline.LayerRowHeight.Value));
 
-    private bool PreferProxyForThumbnails => Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.PreviewSourceMode.Value == PreviewSourceMode.PreferProxy;
+    private bool PreferProxyForThumbnails =>
+        Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.PreviewSourceMode.Value
+        == PreviewSourceMode.PreferProxy;
 
-    private ProxyPreset PreferredProxyPresetForThumbnails => ProxyPresetDefinitions.FromConfigValue(
-        Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().ProxyStoreConfig.DefaultPreset.Value);
+    private ProxyPreset PreferredProxyPresetForThumbnails =>
+        ProxyPresetDefinitions.FromConfigValue(
+            Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().ProxyStoreConfig.DefaultPreset.Value
+        );
 
     private void OnProxyStoreChangedForThumbnails(ProxyStoreChangedEventArgs e)
     {
@@ -587,7 +628,7 @@ public sealed partial class ElementViewModel
         {
             Beutl.Graphics.SourceVideo => (VideoThumbnailCount.Value, GetMissingThumbnailIndices),
             Beutl.Audio.SourceSound => (WaveformChunkCount.Value, GetMissingWaveformIndices),
-            _ => (0, null)
+            _ => (0, null),
         };
         if (count <= 0)
             return;
@@ -595,10 +636,14 @@ public sealed partial class ElementViewModel
         MediaPreviewMapping? mapping = _previewMapping;
         MediaPreviewMapping parameters = mapping.GetValueOrDefault();
         // A new drag can interrupt a refresh. Keep the old slot spacing and sample the current model inside it.
-        TimeRange layout = new(_previewInitialOffsetX.PixelToTime(Timeline.Options.Value.Scale), _previewLayoutDuration);
-        IReadOnlyList<int>? indices = _holdPreviewUntilThumbnailsRefresh || mapping.HasValue
-            ? CreateRangeIndices(_holdPreviewUntilThumbnailsRefresh ? start : Math.Max(0, start), end)
-            : getMissing?.Invoke(start, end);
+        TimeRange layout = new(
+            _previewInitialOffsetX.PixelToTime(Timeline.Options.Value.Scale),
+            _previewLayoutDuration
+        );
+        IReadOnlyList<int>? indices =
+            _holdPreviewUntilThumbnailsRefresh || mapping.HasValue
+                ? CreateRangeIndices(_holdPreviewUntilThumbnailsRefresh ? start : Math.Max(0, start), end)
+                : getMissing?.Invoke(start, end);
         if (indices is not { Count: > 0 })
             return;
 
@@ -614,19 +659,44 @@ public sealed partial class ElementViewModel
                 int height = ThumbnailHeight;
                 var stream = video.GetPreviewThumbnailLeasesAsync(
                     Timeline.EditorContext.GetRequiredService<FontManager>(),
-                    count, height, indices, _thumbnailCacheService, ct, PreferProxyForThumbnails,
-                    PreferredProxyPresetForThumbnails, decoders, parameters.SourceOffsetDelta, layout,
-                    parameters.StartDelta, parameters.DurationDelta);
-                await PublishBatchesAsync(stream, 4, ct, batch =>
-                {
-                    if (PrepareToPublish())
-                        PublishVideoBatch(batch);
-                }, static item => item.Thumbnail?.Dispose());
+                    count,
+                    height,
+                    indices,
+                    _thumbnailCacheService,
+                    ct,
+                    PreferProxyForThumbnails,
+                    PreferredProxyPresetForThumbnails,
+                    decoders,
+                    parameters.SourceOffsetDelta,
+                    layout,
+                    parameters.StartDelta,
+                    parameters.DurationDelta
+                );
+                await PublishBatchesAsync(
+                    stream,
+                    4,
+                    ct,
+                    batch =>
+                    {
+                        if (PrepareToPublish())
+                            PublishVideoBatch(batch);
+                    },
+                    static item => item.Thumbnail?.Dispose()
+                );
             }
             else if (provider is Beutl.Audio.SourceSound sound)
             {
-                var stream = sound.GetPreviewWaveformChunksAsync(count, MaxWaveformSamplesPerChunk, indices,
-                    ct, decoders, parameters.SourceOffsetDelta, layout, parameters.StartDelta, parameters.DurationDelta);
+                var stream = sound.GetPreviewWaveformChunksAsync(
+                    count,
+                    MaxWaveformSamplesPerChunk,
+                    indices,
+                    ct,
+                    decoders,
+                    parameters.SourceOffsetDelta,
+                    layout,
+                    parameters.StartDelta,
+                    parameters.DurationDelta
+                );
                 await PublishBatchesAsync(stream, 32, ct, batch =>
                 {
                     if (PrepareToPublish())
@@ -634,9 +704,7 @@ public sealed partial class ElementViewModel
                 });
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to update media preview.");
@@ -648,7 +716,8 @@ public sealed partial class ElementViewModel
 
         bool PrepareToPublish()
         {
-            if (ct.IsCancellationRequested) return false;
+            if (ct.IsCancellationRequested)
+                return false;
 
             if (_displayedPreviewMapping != mapping)
             {
@@ -690,8 +759,11 @@ public sealed partial class ElementViewModel
         var (count, getMissing) = provider.ThumbnailsKind switch
         {
             Engine.ThumbnailsKind.Video => (VideoThumbnailCount.Value, GetMissingThumbnailIndices),
-            Engine.ThumbnailsKind.Audio when provider is Beutl.Audio.SourceSound => (WaveformChunkCount.Value, GetMissingWaveformIndices),
-            _ => (0, null)
+            Engine.ThumbnailsKind.Audio when provider is Beutl.Audio.SourceSound => (
+                WaveformChunkCount.Value,
+                GetMissingWaveformIndices
+            ),
+            _ => (0, null),
         };
         start = Math.Max(start, 0);
         end = Math.Min(end, count - 1);
@@ -702,9 +774,11 @@ public sealed partial class ElementViewModel
         if (missing is not { Count: > 0 })
             return;
 
-        if (_loadingMediaSlots is { } pending
+        if (
+            _loadingMediaSlots is { } pending
             && (pending.Token == _thumbnailsCts?.Token || pending.Token == _scrollThumbnailsCts?.Token)
-            && missing.All(pending.Indices.Contains))
+            && missing.All(pending.Indices.Contains)
+        )
             return;
 
         CancelThumbnailsLoading();
@@ -716,13 +790,17 @@ public sealed partial class ElementViewModel
         try
         {
             if (provider.ThumbnailsKind == Engine.ThumbnailsKind.Video)
-                await StreamVideoThumbnailsAsync(provider, (int)GetEffectiveThumbnailWidth(), layoutVersion, ct, missing);
+                await StreamVideoThumbnailsAsync(
+                    provider,
+                    (int)GetEffectiveThumbnailWidth(),
+                    layoutVersion,
+                    ct,
+                    missing
+                );
             else
                 await StreamWaveformAsync(provider, count, layoutVersion, ct, missing);
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to update visible thumbnails.");
@@ -746,17 +824,24 @@ public sealed partial class ElementViewModel
         finally
         {
             ForgetLoadingSlots(ct);
-            if (!ct.IsCancellationRequested
+            if (
+                !ct.IsCancellationRequested
                 && Volatile.Read(ref _thumbnailCountVersion) != layoutVersion
-                && Volatile.Read(ref _thumbnailLayoutVersion) == layoutVersion)
+                && Volatile.Read(ref _thumbnailLayoutVersion) == layoutVersion
+            )
             {
                 Volatile.Write(ref _failedThumbnailLayoutVersion, layoutVersion);
             }
         }
     }
 
-    private async Task StreamVideoThumbnailsAsync(IThumbnailsProvider provider, int width, int layoutVersion,
-        CancellationToken ct, IReadOnlyList<int>? missing = null)
+    private async Task StreamVideoThumbnailsAsync(
+        IThumbnailsProvider provider,
+        int width,
+        int layoutVersion,
+        CancellationToken ct,
+        IReadOnlyList<int>? missing = null
+    )
     {
         ct.ThrowIfCancellationRequested();
         var fonts = Timeline.EditorContext.GetRequiredService<FontManager>();
@@ -768,25 +853,41 @@ public sealed partial class ElementViewModel
         if (provider is not Beutl.Graphics.SourceVideo && missing == null)
         {
             bool currentLayout = _thumbnailCountVersion == _thumbnailLayoutVersion;
-            legacyRange = currentLayout && _lastVisibleStart >= 0 && _lastVisibleEnd >= _lastVisibleStart
-                ? (_lastVisibleStart, _lastVisibleEnd)
-                : (0, -1);
+            legacyRange =
+                currentLayout && _lastVisibleStart >= 0 && _lastVisibleEnd >= _lastVisibleStart
+                    ? (_lastVisibleStart, _lastVisibleEnd)
+                    : (0, -1);
         }
 
         var stream = provider is Beutl.Graphics.SourceVideo video
-            ? video.GetVisibleThumbnailLeasesAsync(fonts, width, height, _thumbnailCacheService, ct,
-                PreferProxyForThumbnails, PreferredProxyPresetForThumbnails, decoders, SelectIndicesAsync)
+            ? video.GetVisibleThumbnailLeasesAsync(
+                fonts,
+                width,
+                height,
+                _thumbnailCacheService,
+                ct,
+                PreferProxyForThumbnails,
+                PreferredProxyPresetForThumbnails,
+                decoders,
+                SelectIndicesAsync
+            )
             : GetLegacyVideoThumbnailsAsync(provider, fonts, decoders, width, height, missing, legacyRange, ct);
 
-        await PublishBatchesAsync(stream, 4, ct, batch =>
-        {
-            if (!CanPublish(layoutVersion, ct))
-                return;
+        await PublishBatchesAsync(
+            stream,
+            4,
+            ct,
+            batch =>
+            {
+                if (!CanPublish(layoutVersion, ct))
+                    return;
 
-            ApplyLayout(batch[0].Count);
-            PublishVideoBatch(batch);
-            MarkLoadedSlots(ct, batch, static item => item.Index);
-        }, static item => item.Thumbnail?.Dispose());
+                ApplyLayout(batch[0].Count);
+                PublishVideoBatch(batch);
+                MarkLoadedSlots(ct, batch, static item => item.Index);
+            },
+            static item => item.Thumbnail?.Dispose()
+        );
 
         if (CanPublish(layoutVersion, ct))
             ApplyLayout(newCount);
@@ -829,13 +930,30 @@ public sealed partial class ElementViewModel
     }
 
     private async IAsyncEnumerable<(int Index, int Count, Ref<Bitmap>? Thumbnail)> GetLegacyVideoThumbnailsAsync(
-        IThumbnailsProvider provider, FontManager fonts, DecoderRegistry? decoders, int width, int height,
-        IReadOnlyList<int>? indices, (int Start, int End)? initialRange, [EnumeratorCancellation] CancellationToken ct)
+        IThumbnailsProvider provider,
+        FontManager fonts,
+        DecoderRegistry? decoders,
+        int width,
+        int height,
+        IReadOnlyList<int>? indices,
+        (int Start, int End)? initialRange,
+        [EnumeratorCancellation] CancellationToken ct
+    )
     {
         foreach (var (start, end) in GetRanges())
         {
-            await foreach (var (index, count, thumbnail) in provider.GetThumbnailStripAsync(
-                               fonts, decoders!, width, height, _thumbnailCacheService, ct, start, end))
+            await foreach (
+                var (index, count, thumbnail) in provider.GetThumbnailStripAsync(
+                    fonts,
+                    decoders!,
+                    width,
+                    height,
+                    _thumbnailCacheService,
+                    ct,
+                    start,
+                    end
+                )
+            )
                 yield return (index, count, Ref<Bitmap>.Create(thumbnail));
         }
 
@@ -887,12 +1005,25 @@ public sealed partial class ElementViewModel
         }
     }
 
-    private async Task StreamWaveformAsync(IThumbnailsProvider provider, int count,
-        int layoutVersion, CancellationToken ct, IReadOnlyList<int>? missing, bool replace = false)
+    private async Task StreamWaveformAsync(
+        IThumbnailsProvider provider,
+        int count,
+        int layoutVersion,
+        CancellationToken ct,
+        IReadOnlyList<int>? missing,
+        bool replace = false
+    )
     {
         var decoders = ExtensionGuard.FindService<DecoderRegistry>(Timeline.EditorContext);
         var stream = provider is Beutl.Audio.SourceSound sound
-            ? sound.GetWaveformChunksAsync(count, MaxWaveformSamplesPerChunk, _thumbnailCacheService, missing, ct, decoders)
+            ? sound.GetWaveformChunksAsync(
+                count,
+                MaxWaveformSamplesPerChunk,
+                _thumbnailCacheService,
+                missing,
+                ct,
+                decoders
+            )
             : provider.GetWaveformChunksAsync(decoders!, count, MaxWaveformSamplesPerChunk, _thumbnailCacheService, ct);
         try
         {
@@ -923,8 +1054,10 @@ public sealed partial class ElementViewModel
         }
     }
 
-    private bool CanPublish(int layoutVersion, CancellationToken ct)
-        => !ct.IsCancellationRequested && !_isEditPreviewActive && layoutVersion == Volatile.Read(ref _thumbnailLayoutVersion);
+    private bool CanPublish(int layoutVersion, CancellationToken ct) =>
+        !ct.IsCancellationRequested
+        && !_isEditPreviewActive
+        && layoutVersion == Volatile.Read(ref _thumbnailLayoutVersion);
 
     private void ForgetLoadingSlots(CancellationToken ct)
     {
@@ -962,8 +1095,13 @@ public sealed partial class ElementViewModel
         ThumbnailBatchReady?.Invoke(images);
     }
 
-    private static async Task PublishBatchesAsync<T>(IAsyncEnumerable<T> source, int size, CancellationToken ct,
-        Action<IReadOnlyList<T>> publish, Action<T>? release = null)
+    private static async Task PublishBatchesAsync<T>(
+        IAsyncEnumerable<T> source,
+        int size,
+        CancellationToken ct,
+        Action<IReadOnlyList<T>> publish,
+        Action<T>? release = null
+    )
     {
         var batch = new List<T>(size);
         long lastPublished = Stopwatch.GetTimestamp();

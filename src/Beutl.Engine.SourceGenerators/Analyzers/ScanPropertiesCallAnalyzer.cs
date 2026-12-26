@@ -26,24 +26,32 @@ public sealed class ScanPropertiesCallAnalyzer : DiagnosticAnalyzer
 
         context.RegisterCompilationStartAction(start =>
         {
-            if (start.Compilation.GetTypeByMetadataName(CoreObjectMetadataName) is not { } coreObject
-                || start.Compilation.GetTypeByMetadataName(PropertyMetadataName) is not { } property)
+            if (
+                start.Compilation.GetTypeByMetadataName(CoreObjectMetadataName) is not { } coreObject
+                || start.Compilation.GetTypeByMetadataName(PropertyMetadataName) is not { } property
+            )
             {
                 return;
             }
 
             start.RegisterSymbolStartAction(
                 symbolStart => AnalyzeType(symbolStart, coreObject, property),
-                SymbolKind.NamedType);
+                SymbolKind.NamedType
+            );
         });
     }
 
     private static void AnalyzeType(
-        SymbolStartAnalysisContext context, INamedTypeSymbol coreObject, INamedTypeSymbol property)
+        SymbolStartAnalysisContext context,
+        INamedTypeSymbol coreObject,
+        INamedTypeSymbol property
+    )
     {
-        if (context.Symbol is not INamedTypeSymbol { TypeKind: TypeKind.Class, IsStatic: false } type
+        if (
+            context.Symbol is not INamedTypeSymbol { TypeKind: TypeKind.Class, IsStatic: false } type
             || !InheritsFrom(type, coreObject)
-            || !DeclaresProperty(type, property))
+            || !DeclaresProperty(type, property)
+        )
         {
             return;
         }
@@ -60,7 +68,8 @@ public sealed class ScanPropertiesCallAnalyzer : DiagnosticAnalyzer
                     if (ScansOrChains(((IInvocationOperation)invocation.Operation).TargetMethod, type, coreObject))
                         scanning.TryAdd(constructor, true);
                 },
-                OperationKind.Invocation);
+                OperationKind.Invocation
+            );
         });
 
         context.RegisterSymbolEndAction(end =>
@@ -74,10 +83,9 @@ public sealed class ScanPropertiesCallAnalyzer : DiagnosticAnalyzer
                 Location? location = constructor.IsImplicitlyDeclared
                     ? type.Locations.FirstOrDefault()
                     : constructor.Locations.FirstOrDefault();
-                end.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.MissingScanProperties,
-                    location,
-                    type.Name));
+                end.ReportDiagnostic(
+                    Diagnostic.Create(DiagnosticDescriptors.MissingScanProperties, location, type.Name)
+                );
             }
         });
     }
@@ -98,12 +106,19 @@ public sealed class ScanPropertiesCallAnalyzer : DiagnosticAnalyzer
     {
         foreach (ISymbol member in type.GetMembers())
         {
-            if (member is IPropertySymbol
-                {
-                    IsStatic: false, IsIndexer: false, DeclaredAccessibility: Accessibility.Public
-                } candidate
-                && (SymbolEqualityComparer.Default.Equals(candidate.Type, property)
-                    || candidate.Type.AllInterfaces.Contains(property, SymbolEqualityComparer.Default)))
+            if (
+                member
+                    is IPropertySymbol
+                    {
+                        IsStatic: false,
+                        IsIndexer: false,
+                        DeclaredAccessibility: Accessibility.Public
+                    } candidate
+                && (
+                    SymbolEqualityComparer.Default.Equals(candidate.Type, property)
+                    || candidate.Type.AllInterfaces.Contains(property, SymbolEqualityComparer.Default)
+                )
+            )
             {
                 return true;
             }

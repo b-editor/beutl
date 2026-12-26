@@ -87,7 +87,10 @@ public class ReferencePropertyTests
             Assert.That(edits, Is.EqualTo(3));
             Assert.That(first.HierarchicalParent, Is.SameAs(element));
             Assert.That(second.HierarchicalParent, Is.SameAs(element));
-            Assert.That(((IHierarchical)presenter).HierarchicalChildren, Does.Not.Contain(first).And.Not.Contain(second));
+            Assert.That(
+                ((IHierarchical)presenter).HierarchicalChildren,
+                Does.Not.Contain(first).And.Not.Contain(second)
+            );
         }
     }
 
@@ -100,16 +103,22 @@ public class ReferencePropertyTests
         presenter.Target.Value = first;
         var operations = new List<ChangeOperation>();
         using var observer = new EnginePropertyOperationObserver<Drawable?>(
-            System.Reactive.Observer.Create<ChangeOperation>(operations.Add), presenter, presenter.Target,
-            new OperationSequenceGenerator(), nameof(DrawablePresenter.Target));
+            System.Reactive.Observer.Create<ChangeOperation>(operations.Add),
+            presenter,
+            presenter.Target,
+            new OperationSequenceGenerator(),
+            nameof(DrawablePresenter.Target)
+        );
 
         first.Width.Value = 42;
         presenter.Target.Value = second;
         second.Width.Value = 64;
         presenter.Target.Value = null;
 
-        Assert.That(operations.OfType<IPropertyPathProvider>().Select(operation => operation.PropertyPath),
-            Is.EqualTo(new[] { "Target", "Target" }));
+        Assert.That(
+            operations.OfType<IPropertyPathProvider>().Select(operation => operation.PropertyPath),
+            Is.EqualTo(new[] { "Target", "Target" })
+        );
     }
 
     [TestCase(typeof(SceneDrawable))]
@@ -186,8 +195,11 @@ public class ReferencePropertyTests
         Guid copiedTargetId = copy.Objects[1].Id.Value;
 
         Assert.That(copiedTargetId, Is.Not.EqualTo(target.Id.Value));
-        Assert.That(expression
-            ? ((IReferenceExpression)copiedPresenter.Target.Expression!).ObjectId
-            : copiedPresenter.Target.Value!.Id.Value, Is.EqualTo(copiedTargetId));
+        Assert.That(
+            expression
+                ? ((IReferenceExpression)copiedPresenter.Target.Expression!).ObjectId
+                : copiedPresenter.Target.Value!.Id.Value,
+            Is.EqualTo(copiedTargetId)
+        );
     }
 }

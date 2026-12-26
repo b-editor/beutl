@@ -15,9 +15,7 @@ public sealed class SampleExtension : Extension
     {
         var library = context.Services.GetRequiredService<LibraryService>();
         library.Register<SampleObject>(KnownLibraryItemFormats.EngineObject, "Sample Operator");
-        library.AddMultiple("Sample Drawables", item =>
-            item.BindDrawable<SampleDrawable>()
-        );
+        library.AddMultiple("Sample Drawables", item => item.BindDrawable<SampleDrawable>());
         library.Register<ChoicesProviderTest>(KnownLibraryItemFormats.FilterEffect, "ChoicesProviderTest");
     }
 }

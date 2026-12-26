@@ -28,7 +28,8 @@ public class LegacyNodeTreeTests
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
     }
 
     [Test]
@@ -43,16 +44,23 @@ public class LegacyNodeTreeTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(File.ReadAllBytes(elementPath), Is.EqualTo(original),
-                "A save must not rewrite the element without its node tree.");
+            Assert.That(
+                File.ReadAllBytes(elementPath),
+                Is.EqualTo(original),
+                "A save must not rewrite the element without its node tree."
+            );
             Assert.That(element.SuppressedStorageSource, Is.Not.Null);
             Assert.That(element.Objects, Has.Count.EqualTo(1));
             Assert.That(ElementMigration.IsUnmigratedNodeTree(element.Objects[0]), Is.True);
             Assert.That(((IFallback)element.Objects[0]).Reason, Is.EqualTo(FallbackReason.TypeNotFound));
             Assert.That(
-                JsonNode.DeepEquals(((IFallback)element.Objects[0]).Json!["Nodes"], LegacyElement()["NodeTree"]!["Nodes"]),
+                JsonNode.DeepEquals(
+                    ((IFallback)element.Objects[0]).Json!["Nodes"],
+                    LegacyElement()["NodeTree"]!["Nodes"]
+                ),
                 Is.True,
-                "The object that stands in for the tree holds its nodes.");
+                "The object that stands in for the tree holds its nodes."
+            );
         });
     }
 
@@ -60,11 +68,15 @@ public class LegacyNodeTreeTests
     public void The_operators_of_an_element_drawn_by_its_node_tree_follow_the_tree()
     {
         JsonObject json = LegacyElement();
-        json["Operation"]!["Children"]!.AsArray().Add(new JsonObject
-        {
-            ["$type"] = "[Beutl.Operators].Source:RectOperator",
-            ["Value"] = new JsonObject { ["Width"] = 100, ["Height"] = 100 },
-        });
+        json["Operation"]!["Children"]!
+            .AsArray()
+            .Add(
+                new JsonObject
+                {
+                    ["$type"] = "[Beutl.Operators].Source:RectOperator",
+                    ["Value"] = new JsonObject { ["Width"] = 100, ["Height"] = 100 },
+                }
+            );
         (string projectPath, _) = WriteLegacyProject(json);
 
         Project project = CoreSerializer.RestoreFromUri<Project>(new Uri(projectPath));
@@ -85,7 +97,8 @@ public class LegacyNodeTreeTests
     {
         JsonObject json = LegacyElement();
         json["UseNode"] = useNode;
-        if (!hasNodes) json["NodeTree"]!["Nodes"] = new JsonArray();
+        if (!hasNodes)
+            json["NodeTree"]!["Nodes"] = new JsonArray();
         (string projectPath, string elementPath) = WriteLegacyProject(json);
 
         Project project = CoreSerializer.RestoreFromUri<Project>(new Uri(projectPath));
@@ -162,7 +175,9 @@ public class LegacyNodeTreeTests
         Directory.CreateDirectory(sceneDirectory);
         string projectPath = Path.Combine(_root, "Legacy.bep");
         string elementPath = Path.Combine(sceneDirectory, "dg5k1o0w.belm");
-        File.WriteAllText(projectPath, """
+        File.WriteAllText(
+            projectPath,
+            """
             {
               "Id": "3f0d6c52-8a0e-4c1e-9b5e-6a51d7c0f2b4",
               "Name": "",
@@ -176,8 +191,11 @@ public class LegacyNodeTreeTests
                 "samplerate": "44100"
               }
             }
-            """);
-        File.WriteAllText(Path.Combine(sceneDirectory, "Scene1.scene"), """
+            """
+        );
+        File.WriteAllText(
+            Path.Combine(sceneDirectory, "Scene1.scene"),
+            """
             {
               "Id": "a7f3e1c9-2b4d-4f6a-8c0e-1d3b5f7a9c2e",
               "Name": "Scene1",
@@ -190,121 +208,127 @@ public class LegacyNodeTreeTests
                 "Include": "dg5k1o0w.belm"
               }
             }
-            """);
+            """
+        );
         File.WriteAllText(elementPath, element.ToJsonString(JsonHelper.SerializerOptions));
         return (projectPath, elementPath);
     }
 
     // An element whose UseNode toggle is on and whose node tree draws a rectangle: RectGeometryNode
     // into GeometryShapeNode into LayerOutputNode. Its operator list is empty, as 1.x always wrote it.
-    private static JsonObject LegacyElement() => JsonNode.Parse($$"""
-        {
-          "Id": "2b0c6f8e-7c1d-4b5e-9a39-0d1c55b0a7e1",
-          "Name": "{{ElementName}}",
-          "Start": "00:00:00",
-          "Length": "00:00:05",
-          "ZIndex": 0,
-          "AccentColor": "#ff2196f3",
-          "IsEnabled": true,
-          "UseNode": true,
-          "Operation": {
-            "Id": "5f0e3b8a-1d2c-4e6f-8a9b-0c1d2e3f4a5b",
-            "Name": "",
-            "Children": []
-          },
-          "NodeTree": {
-            "Id": "9d8c7b6a-5e4f-4a3b-9c2d-1e0f9a8b7c6d",
-            "Name": "",
-            "Nodes": [
-              {
-                "Id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
-                "Name": "",
-                "Position": "120,80",
-                "Items": [
-                  {
-                    "Id": "c1a2b3c4-d5e6-4f70-8192-a3b4c5d6e7f8",
-                    "Name": "Geometry",
-                    "LocalId": 0,
-                    "connection-inputs": [
-                      "d2b3c4d5-e6f7-4081-9a2b-b4c5d6e7f809"
+    private static JsonObject LegacyElement() =>
+        JsonNode
+            .Parse(
+                $$"""
+                {
+                  "Id": "2b0c6f8e-7c1d-4b5e-9a39-0d1c55b0a7e1",
+                  "Name": "{{ElementName}}",
+                  "Start": "00:00:00",
+                  "Length": "00:00:05",
+                  "ZIndex": 0,
+                  "AccentColor": "#ff2196f3",
+                  "IsEnabled": true,
+                  "UseNode": true,
+                  "Operation": {
+                    "Id": "5f0e3b8a-1d2c-4e6f-8a9b-0c1d2e3f4a5b",
+                    "Name": "",
+                    "Children": []
+                  },
+                  "NodeTree": {
+                    "Id": "9d8c7b6a-5e4f-4a3b-9c2d-1e0f9a8b7c6d",
+                    "Name": "",
+                    "Nodes": [
+                      {
+                        "Id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                        "Name": "",
+                        "Position": "120,80",
+                        "Items": [
+                          {
+                            "Id": "c1a2b3c4-d5e6-4f70-8192-a3b4c5d6e7f8",
+                            "Name": "Geometry",
+                            "LocalId": 0,
+                            "connection-inputs": [
+                              "d2b3c4d5-e6f7-4081-9a2b-b4c5d6e7f809"
+                            ],
+                            "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:OutputSocket<[Beutl.Engine]Beutl.Media:RectGeometry>"
+                          },
+                          {
+                            "Id": "e3c4d5e6-f708-4192-ab3c-c5d6e7f8091a",
+                            "Name": "Width",
+                            "LocalId": 1,
+                            "Property": "Width",
+                            "Target": "[Beutl.Engine]Beutl.Media:RectGeometry",
+                            "Setter": 640,
+                            "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:DefaultInputSocket<[System.Private.CoreLib]System:Single>"
+                          },
+                          {
+                            "Id": "f4d5e6f7-0819-42a3-bc4d-d6e7f8091a2b",
+                            "Name": "Height",
+                            "LocalId": 2,
+                            "Property": "Height",
+                            "Target": "[Beutl.Engine]Beutl.Media:RectGeometry",
+                            "Setter": 360,
+                            "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:DefaultInputSocket<[System.Private.CoreLib]System:Single>"
+                          }
+                        ],
+                        "$type": "[Beutl.ProjectSystem]Beutl.NodeTree.Nodes.Geometry:RectGeometryNode"
+                      },
+                      {
+                        "Id": "1b2c3d4e-5f60-4718-9a0b-1c2d3e4f5a6b",
+                        "Name": "",
+                        "Position": "360,80",
+                        "Items": [
+                          {
+                            "Id": "05e6f708-192a-43b4-8d5e-e7f8091a2b3c",
+                            "Name": "GeometryShape",
+                            "LocalId": 0,
+                            "connection-inputs": [
+                              "16f70819-2a3b-44c5-9e6f-f8091a2b3c4d"
+                            ],
+                            "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:OutputSocket<[Beutl.Engine]Beutl.Graphics.Shapes:GeometryShape>"
+                          },
+                          {
+                            "Id": "d2b3c4d5-e6f7-4081-9a2b-b4c5d6e7f809",
+                            "Name": "Data",
+                            "LocalId": 1,
+                            "connection-output": "c1a2b3c4-d5e6-4f70-8192-a3b4c5d6e7f8",
+                            "Property": "Data",
+                            "Target": "[Beutl.Engine]Beutl.Graphics.Shapes:GeometryShape",
+                            "Setter": null,
+                            "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:DefaultInputSocket<[Beutl.Engine]Beutl.Media:Geometry>"
+                          }
+                        ],
+                        "$type": "[Beutl.ProjectSystem]Beutl.NodeTree.Nodes:GeometryShapeNode"
+                      },
+                      {
+                        "Id": "2c3d4e5f-6071-4829-8b1c-2d3e4f5a6b7c",
+                        "Name": "",
+                        "Position": "600,80",
+                        "Items": [
+                          {
+                            "Id": "16f70819-2a3b-44c5-9e6f-f8091a2b3c4d",
+                            "Name": "Drawable",
+                            "LocalId": 0,
+                            "connection-output": "05e6f708-192a-43b4-8d5e-e7f8091a2b3c",
+                            "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:InputSocket<[Beutl.Engine]Beutl.Graphics:Drawable>"
+                          },
+                          {
+                            "Id": "2708192a-3b4c-45d6-af70-091a2b3c4d5e",
+                            "Name": "BlendMode",
+                            "LocalId": 1,
+                            "Property": "BlendMode",
+                            "Target": "[Beutl.Engine]Beutl.Graphics:Drawable",
+                            "Setter": "SrcOver",
+                            "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:DefaultInputSocket<[Beutl.Engine]Beutl.Graphics:BlendMode>"
+                          }
+                        ],
+                        "$type": "[Beutl.ProjectSystem]Beutl.NodeTree.Nodes:LayerOutputNode"
+                      }
                     ],
-                    "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:OutputSocket<[Beutl.Engine]Beutl.Media:RectGeometry>"
-                  },
-                  {
-                    "Id": "e3c4d5e6-f708-4192-ab3c-c5d6e7f8091a",
-                    "Name": "Width",
-                    "LocalId": 1,
-                    "Property": "Width",
-                    "Target": "[Beutl.Engine]Beutl.Media:RectGeometry",
-                    "Setter": 640,
-                    "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:DefaultInputSocket<[System.Private.CoreLib]System:Single>"
-                  },
-                  {
-                    "Id": "f4d5e6f7-0819-42a3-bc4d-d6e7f8091a2b",
-                    "Name": "Height",
-                    "LocalId": 2,
-                    "Property": "Height",
-                    "Target": "[Beutl.Engine]Beutl.Media:RectGeometry",
-                    "Setter": 360,
-                    "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:DefaultInputSocket<[System.Private.CoreLib]System:Single>"
+                    "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:ElementNodeTreeModel"
                   }
-                ],
-                "$type": "[Beutl.ProjectSystem]Beutl.NodeTree.Nodes.Geometry:RectGeometryNode"
-              },
-              {
-                "Id": "1b2c3d4e-5f60-4718-9a0b-1c2d3e4f5a6b",
-                "Name": "",
-                "Position": "360,80",
-                "Items": [
-                  {
-                    "Id": "05e6f708-192a-43b4-8d5e-e7f8091a2b3c",
-                    "Name": "GeometryShape",
-                    "LocalId": 0,
-                    "connection-inputs": [
-                      "16f70819-2a3b-44c5-9e6f-f8091a2b3c4d"
-                    ],
-                    "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:OutputSocket<[Beutl.Engine]Beutl.Graphics.Shapes:GeometryShape>"
-                  },
-                  {
-                    "Id": "d2b3c4d5-e6f7-4081-9a2b-b4c5d6e7f809",
-                    "Name": "Data",
-                    "LocalId": 1,
-                    "connection-output": "c1a2b3c4-d5e6-4f70-8192-a3b4c5d6e7f8",
-                    "Property": "Data",
-                    "Target": "[Beutl.Engine]Beutl.Graphics.Shapes:GeometryShape",
-                    "Setter": null,
-                    "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:DefaultInputSocket<[Beutl.Engine]Beutl.Media:Geometry>"
-                  }
-                ],
-                "$type": "[Beutl.ProjectSystem]Beutl.NodeTree.Nodes:GeometryShapeNode"
-              },
-              {
-                "Id": "2c3d4e5f-6071-4829-8b1c-2d3e4f5a6b7c",
-                "Name": "",
-                "Position": "600,80",
-                "Items": [
-                  {
-                    "Id": "16f70819-2a3b-44c5-9e6f-f8091a2b3c4d",
-                    "Name": "Drawable",
-                    "LocalId": 0,
-                    "connection-output": "05e6f708-192a-43b4-8d5e-e7f8091a2b3c",
-                    "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:InputSocket<[Beutl.Engine]Beutl.Graphics:Drawable>"
-                  },
-                  {
-                    "Id": "2708192a-3b4c-45d6-af70-091a2b3c4d5e",
-                    "Name": "BlendMode",
-                    "LocalId": 1,
-                    "Property": "BlendMode",
-                    "Target": "[Beutl.Engine]Beutl.Graphics:Drawable",
-                    "Setter": "SrcOver",
-                    "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:DefaultInputSocket<[Beutl.Engine]Beutl.Graphics:BlendMode>"
-                  }
-                ],
-                "$type": "[Beutl.ProjectSystem]Beutl.NodeTree.Nodes:LayerOutputNode"
-              }
-            ],
-            "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:ElementNodeTreeModel"
-          }
-        }
-        """)!.AsObject();
+                }
+                """
+            )!
+            .AsObject();
 }

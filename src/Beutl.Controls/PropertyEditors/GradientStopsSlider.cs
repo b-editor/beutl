@@ -51,7 +51,12 @@ public partial class GradientStopsSlider : TemplatedControl
     public event EventHandler<(int OldIndex, int NewIndex, GradientStop Object)>? Changed;
 
     // ドラッグ操作完了
-    public event EventHandler<(int OldIndex, int NewIndex, GradientStop Object, ImmutableGradientStop OldObject)>? Confirmed;
+    public event EventHandler<(
+        int OldIndex,
+        int NewIndex,
+        GradientStop Object,
+        ImmutableGradientStop OldObject
+    )>? Confirmed;
 
     public event EventHandler<(int Index, GradientStop Object)>? Deleted;
 
@@ -79,19 +84,20 @@ public partial class GradientStopsSlider : TemplatedControl
             _itemsControl.ContainerPrepared += OnItemsControlContainerPrepared;
             _itemsControl.ContainerClearing += OnItemsControlContainerClearing;
             _disposables.Add(Disposable.Create(_itemsControl, c =>
-            {
-                c.ContainerPrepared -= OnItemsControlContainerPrepared;
-                c.ContainerClearing -= OnItemsControlContainerClearing;
-            }));
+                {
+                    c.ContainerPrepared -= OnItemsControlContainerPrepared;
+                    c.ContainerClearing -= OnItemsControlContainerClearing;
+                }));
         }
 
         if (_itemsControl != null)
         {
-            _itemsControl.AddDisposableHandler(SizeChangedEvent, OnItemsControlSizeChanged)
+            _itemsControl.AddDisposableHandler(SizeChangedEvent, OnItemsControlSizeChanged).DisposeWith(_disposables);
+            _itemsControl
+                .AddDisposableHandler(PointerPressedEvent, OnItemsControlPointerPressed)
                 .DisposeWith(_disposables);
-            _itemsControl.AddDisposableHandler(PointerPressedEvent, OnItemsControlPointerPressed)
-                .DisposeWith(_disposables);
-            _itemsControl.AddDisposableHandler(PointerReleasedEvent, OnItemsControlPointerReleased, handledEventsToo: true)
+            _itemsControl
+                .AddDisposableHandler(PointerReleasedEvent, OnItemsControlPointerReleased, handledEventsToo: true)
                 .DisposeWith(_disposables);
         }
 
@@ -101,7 +107,7 @@ public partial class GradientStopsSlider : TemplatedControl
             {
                 StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
                 EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
-                GradientStops = BackgroundStops ?? _backgroundStops
+                GradientStops = BackgroundStops ?? _backgroundStops,
             };
         }
     }
@@ -141,31 +147,30 @@ public partial class GradientStopsSlider : TemplatedControl
     private CompositeDisposable SubscribeStops(GradientStops stops)
     {
         var d = new CompositeDisposable();
-        stops.ForEachItem(
-            _backgroundStops.Insert,
-            (i, o) =>
-            {
-                _backgroundStops.RemoveAt(i);
-                KeepSelectionIn(stops, i);
-            },
-            () =>
-            {
-                _backgroundStops.Clear();
-                KeepSelectionIn(stops, 0);
-            })
+        stops
+            .ForEachItem(
+                _backgroundStops.Insert,
+                (i, o) =>
+                {
+                    _backgroundStops.RemoveAt(i);
+                    KeepSelectionIn(stops, i);
+                },
+                () =>
+                {
+                    _backgroundStops.Clear();
+                    KeepSelectionIn(stops, 0);
+                }
+            )
             .DisposeWith(d);
 
         _unorderedStops.AddRange(stops);
 
-        stops.ObserveAddChangedItems<GradientStop>()
-            .Subscribe(_unorderedStops.AddRange)
-            .DisposeWith(d);
+        stops.ObserveAddChangedItems<GradientStop>().Subscribe(_unorderedStops.AddRange).DisposeWith(d);
 
-        stops.ObserveRemoveChangedItems<GradientStop>()
-            .Subscribe(_unorderedStops.RemoveAll)
-            .DisposeWith(d);
+        stops.ObserveRemoveChangedItems<GradientStop>().Subscribe(_unorderedStops.RemoveAll).DisposeWith(d);
 
-        stops.ObserveReplaceChangedItems<GradientStop>()
+        stops
+            .ObserveReplaceChangedItems<GradientStop>()
             .Subscribe(p =>
             {
                 _unorderedStops.RemoveAll(p.OldItem);
@@ -173,9 +178,7 @@ public partial class GradientStopsSlider : TemplatedControl
             })
             .DisposeWith(d);
 
-        stops.ObserveResetChanged<GradientStop>()
-            .Subscribe(_ => _unorderedStops.Clear())
-            .DisposeWith(d);
+        stops.ObserveResetChanged<GradientStop>().Subscribe(_ => _unorderedStops.Clear()).DisposeWith(d);
 
         return d;
     }
@@ -274,8 +277,7 @@ public partial class GradientStopsSlider : TemplatedControl
     private void UpdateThumb(Thumb thumb, GradientStop item, ContentPresenter? presenter = null)
     {
         presenter ??= thumb.Parent as ContentPresenter;
-        if (_itemsControl != null
-            && presenter != null)
+        if (_itemsControl != null && presenter != null)
         {
             double relativeLeft = DragWidth * Math.Clamp(item.Offset, 0, 1);
             Canvas.SetLeft(presenter, relativeLeft);
@@ -328,12 +330,19 @@ public partial class GradientStopsSlider : TemplatedControl
 
     private void ThumbDragDelta(object? sender, VectorEventArgs e)
     {
-        if (_dragStopped) return;
-        if (sender is not Thumb { Parent: ContentPresenter presenter, DataContext: GradientStop stop } || _itemsControl == null) return;
-        if (Stops == null) return;
+        if (_dragStopped)
+            return;
+        if (
+            sender is not Thumb { Parent: ContentPresenter presenter, DataContext: GradientStop stop }
+            || _itemsControl == null
+        )
+            return;
+        if (Stops == null)
+            return;
 
         double old = Canvas.GetLeft(presenter);
-        if (!double.IsFinite(old)) old = 0;
+        if (!double.IsFinite(old))
+            old = 0;
 
         double x = Math.Clamp(old + e.Vector.X, 0, DragWidth);
         Canvas.SetLeft(presenter, x);
@@ -341,7 +350,8 @@ public partial class GradientStopsSlider : TemplatedControl
         stop.Offset = x / DragWidth;
 
         int oldIndex = Stops.IndexOf(stop);
-        if (oldIndex < 0) return;
+        if (oldIndex < 0)
+            return;
 
         int newIndex = oldIndex;
         if (oldIndex > 0 && Stops[oldIndex - 1].Offset > stop.Offset)
@@ -359,13 +369,13 @@ public partial class GradientStopsSlider : TemplatedControl
     private void ThumbDragCompleted(object? sender, VectorEventArgs e)
     {
         _dragging = false;
-        if (_dragStopped) return;
-        if (sender is Thumb { DataContext: GradientStop stop }
-            && Stops != null
-            && _itemsControl != null)
+        if (_dragStopped)
+            return;
+        if (sender is Thumb { DataContext: GradientStop stop } && Stops != null && _itemsControl != null)
         {
             int index = Stops.IndexOf(stop);
-            if (index < 0 || _oldIndex < 0 || _oldIndex >= Stops.Count) return;
+            if (index < 0 || _oldIndex < 0 || _oldIndex >= Stops.Count)
+                return;
 
             Confirmed?.Invoke(this, (_oldIndex, index, stop, new(_oldOffset, stop.Color)));
         }
@@ -373,11 +383,11 @@ public partial class GradientStopsSlider : TemplatedControl
 
     private void OnItemsControlPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton == MouseButton.Right
-            && _itemsControl != null
-            && Stops != null)
+        if (e.InitialPressMouseButton == MouseButton.Right && _itemsControl != null && Stops != null)
         {
-            GradientStop? hovered = Stops.FirstOrDefault(i => _itemsControl.ContainerFromItem(i)?.IsPointerOver == true);
+            GradientStop? hovered = Stops.FirstOrDefault(i =>
+                _itemsControl.ContainerFromItem(i)?.IsPointerOver == true
+            );
 
             if (_menuFlyout == null || _deleteMenuItem == null)
             {
@@ -385,10 +395,7 @@ public partial class GradientStopsSlider : TemplatedControl
                 _deleteMenuItem = new FAMenuFlyoutItem
                 {
                     Text = Strings.Delete,
-                    IconSource = new FluentIconSource
-                    {
-                        Icon = Icon.Delete
-                    }
+                    IconSource = new FluentIconSource { Icon = Icon.Delete },
                 };
                 _deleteMenuItem.Click += (s, e) =>
                 {
@@ -419,8 +426,7 @@ public partial class GradientStopsSlider : TemplatedControl
     private void OnItemsControlPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         PointerPoint point = e.GetCurrentPoint(_itemsControl);
-        if (point.Properties.IsLeftButtonPressed
-            && _itemsControl != null && Stops != null)
+        if (point.Properties.IsLeftButtonPressed && _itemsControl != null && Stops != null)
         {
             double width = DragWidth;
             double x = point.Position.X;

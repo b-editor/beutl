@@ -28,7 +28,8 @@ public sealed record ElementPasteOutcome(
     bool Pasted,
     TimeRange ScrollTo,
     int ScrollToZIndex,
-    ElementAddFailure? AddFailure)
+    ElementAddFailure? AddFailure
+)
 {
     public static readonly ElementPasteOutcome Empty = new(false, default, 0, null);
 }

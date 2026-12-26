@@ -4,6 +4,7 @@ internal sealed class RenderRequestResourceRegistry : IDisposable
 {
     private static readonly object s_ownedTombstone = new();
     private static readonly object s_borrowedTombstone = new();
+
     // A render request commonly registers several hundred resources (about 449 per frame in the preview scene
     // measured for #5466). Sizing the table for one allocation avoids rehashing while the registry is alive.
     private readonly WeakKeyTable<object, object> _tombstones = new(1024);
@@ -24,10 +25,7 @@ internal sealed class RenderRequestResourceRegistry : IDisposable
             throw new InvalidOperationException(message);
         }
 
-        RenderResource<T> resource = CreateResource(
-            value,
-            RenderResourceOwnershipMode.Owned,
-            scope);
+        RenderResource<T> resource = CreateResource(value, RenderResourceOwnershipMode.Owned, scope);
         _tombstones.Add(value, s_ownedTombstone);
         return resource;
     }
@@ -38,17 +36,14 @@ internal sealed class RenderRequestResourceRegistry : IDisposable
         ArgumentNullException.ThrowIfNull(value);
         ThrowIfDisposed();
 
-        if (_tombstones.TryGetValue(value, out object? tombstone)
-            && ReferenceEquals(tombstone, s_ownedTombstone))
+        if (_tombstones.TryGetValue(value, out object? tombstone) && ReferenceEquals(tombstone, s_ownedTombstone))
         {
             throw new InvalidOperationException(
-                "The raw resource was already transferred to this request family and cannot be borrowed.");
+                "The raw resource was already transferred to this request family and cannot be borrowed."
+            );
         }
 
-        RenderResource<T> resource = CreateResource(
-            value,
-            RenderResourceOwnershipMode.Borrowed,
-            scope);
+        RenderResource<T> resource = CreateResource(value, RenderResourceOwnershipMode.Borrowed, scope);
         MarkBorrowed(value);
         return resource;
     }
@@ -63,9 +58,10 @@ internal sealed class RenderRequestResourceRegistry : IDisposable
 
         resource.RegistrationState = RenderResourceRegistrationState.Committed;
         resource.RecordingScope = null;
-        resource.OwnershipState = resource.Mode == RenderResourceOwnershipMode.Owned
-            ? RenderResourceOwnershipState.RequestOwned
-            : RenderResourceOwnershipState.RequestBorrowed;
+        resource.OwnershipState =
+            resource.Mode == RenderResourceOwnershipMode.Owned
+                ? RenderResourceOwnershipState.RequestOwned
+                : RenderResourceOwnershipState.RequestBorrowed;
     }
 
     public void Rollback(RenderResource resource)
@@ -173,7 +169,8 @@ internal sealed class RenderRequestResourceRegistry : IDisposable
     private RenderResource<T> CreateResource<T>(
         T rawValue,
         RenderResourceOwnershipMode mode,
-        IRenderResourceRecordingScope? scope)
+        IRenderResourceRecordingScope? scope
+    )
         where T : class
     {
         var resource = new RenderResource<T>(this, rawValue, mode)
@@ -202,9 +199,13 @@ internal sealed class RenderRequestResourceRegistry : IDisposable
     private void EnsureReadable(RenderResource resource)
     {
         EnsureRegistered(resource);
-        if (resource.RegistrationState == RenderResourceRegistrationState.Committed
-            || (resource.RegistrationState == RenderResourceRegistrationState.Pending
-                && resource.RecordingScope?.IsRecording == true))
+        if (
+            resource.RegistrationState == RenderResourceRegistrationState.Committed
+            || (
+                resource.RegistrationState == RenderResourceRegistrationState.Pending
+                && resource.RecordingScope?.IsRecording == true
+            )
+        )
         {
             return;
         }
@@ -216,8 +217,7 @@ internal sealed class RenderRequestResourceRegistry : IDisposable
     {
         if (resource.OwnershipState == RenderResourceOwnershipState.LeasedToCallback)
         {
-            throw new InvalidOperationException(
-                "A leased render resource cannot be released from its callback.");
+            throw new InvalidOperationException("A leased render resource cannot be released from its callback.");
         }
 
         RemoveResource(resource);
@@ -254,6 +254,5 @@ internal sealed class RenderRequestResourceRegistry : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
     }
 
-    private void MarkBorrowed(object value)
-        => _ = _tombstones.TryAdd(value, s_borrowedTombstone);
+    private void MarkBorrowed(object value) => _ = _tombstones.TryAdd(value, s_borrowedTombstone);
 }

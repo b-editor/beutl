@@ -43,9 +43,7 @@ public sealed partial class NodeGraphDrawable : Drawable, INodeGraphHost
 
         protected override Size MeasureCore(Size availableSize) => availableSize;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
 
         protected override void RenderCore(GraphicsContext2D context)
         {
@@ -54,10 +52,7 @@ public sealed partial class NodeGraphDrawable : Drawable, INodeGraphHost
 
             foreach (var output in OutputRenderNode)
             {
-                context.DrawNode(
-                    output,
-                    n => new ReferencesChildRenderNode(n),
-                    (refNode, n) => refNode.Update(n));
+                context.DrawNode(output, n => new ReferencesChildRenderNode(n), (refNode, n) => refNode.Update(n));
             }
         }
 
@@ -105,7 +100,8 @@ public sealed partial class NodeGraphDrawable : Drawable, INodeGraphHost
         {
             _model?.TopologyChanged -= OnModelTopologyChanged;
             _model = null;
-            if (disposing) _snapshot.Dispose();
+            if (disposing)
+                _snapshot.Dispose();
             base.Dispose(disposing);
         }
     }

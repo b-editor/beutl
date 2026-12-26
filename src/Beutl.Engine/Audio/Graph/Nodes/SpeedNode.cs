@@ -7,11 +7,16 @@ public sealed partial class SpeedNode : SpeedMappedNode
     public SpeedNode()
         : base(new AudioSpeedMapping())
     {
-        _processing = new(this, Mapping, (sampleRate, channelCount) => new SpeedProcessor(sampleRate, channelCount, this), roundSampleClock: false);
+        _processing = new(
+            this,
+            Mapping,
+            (sampleRate, channelCount) => new SpeedProcessor(sampleRate, channelCount, this),
+            roundSampleClock: false
+        );
     }
 
-    private protected override AudioBuffer ProcessMapped(AudioProcessContext context, bool draining)
-        => _processing.Process(context, ChannelCount, draining);
+    private protected override AudioBuffer ProcessMapped(AudioProcessContext context, bool draining) =>
+        _processing.Process(context, ChannelCount, draining);
 
     private protected override void ReleaseProcessing() => _processing.Release();
 }

@@ -2,8 +2,10 @@
 
 namespace Beutl.Editor.Operations;
 
-public sealed class InsertCollectionRangeOperation<T> : CollectionChangeOperation<T>, ICollectionChangeOperation,
-    ICollectionChangeKindSource
+public sealed class InsertCollectionRangeOperation<T>
+    : CollectionChangeOperation<T>,
+        ICollectionChangeOperation,
+        ICollectionChangeKindSource
 {
     public required T[] Items { get; set; }
 

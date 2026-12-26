@@ -63,8 +63,9 @@ public sealed class SettingsSyncEnvironmentTests
     {
         string id = Load("PC-1", _home.Path).Id;
         string otherMachine = Load("PC-2", _home.Path).Id;
-        string otherOs = SettingsSyncEnvironmentIdentity.LoadOrCreate(
-            _store, SettingsSyncEnvironmentIdentity.Create("PC-2", "LINUX", _home.Path)).Id;
+        string otherOs = SettingsSyncEnvironmentIdentity
+            .LoadOrCreate(_store, SettingsSyncEnvironmentIdentity.Create("PC-2", "LINUX", _home.Path))
+            .Id;
 
         Assert.Multiple(() =>
         {
@@ -189,7 +190,12 @@ public sealed class SettingsSyncEnvironmentTests
     [Test]
     public void The_file_holds_the_hash_and_never_the_machine_id()
     {
-        SettingsSyncEnvironmentIdentity identity = SettingsSyncEnvironmentIdentity.Create("PC-1", "WINDOWS", _home.Path, MachineA);
+        SettingsSyncEnvironmentIdentity identity = SettingsSyncEnvironmentIdentity.Create(
+            "PC-1",
+            "WINDOWS",
+            _home.Path,
+            MachineA
+        );
         SettingsSyncEnvironmentIdentity.LoadOrCreate(_store, identity);
 
         string file = File.ReadAllText(EnvironmentFile);
@@ -209,7 +215,14 @@ public sealed class SettingsSyncEnvironmentTests
     public async Task Renaming_the_environment_keeps_the_machine_id_in_its_file()
     {
         string id;
-        using (var process = new SettingsSyncTestProcess(new FakeSettingsSyncServer(), _home.Path, "PC-1", machineId: MachineA))
+        using (
+            var process = new SettingsSyncTestProcess(
+                new FakeSettingsSyncServer(),
+                _home.Path,
+                "PC-1",
+                machineId: MachineA
+            )
+        )
         {
             id = process.EnvironmentId;
             process.SignIn("user-1");
@@ -233,33 +246,49 @@ public sealed class SettingsSyncEnvironmentTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(SettingsSyncEnvironmentIdentity.ForThisMachine(_home.Path, () => MachineA).MachineIdHash,
-                Is.EqualTo(SettingsSyncMachineId.Hash(MachineA)));
+            Assert.That(
+                SettingsSyncEnvironmentIdentity.ForThisMachine(_home.Path, () => MachineA).MachineIdHash,
+                Is.EqualTo(SettingsSyncMachineId.Hash(MachineA))
+            );
             Assert.That(SettingsSyncEnvironmentIdentity.ForThisMachine(_home.Path, () => null).MachineIdHash, Is.Null);
             // Left alone, it reads this machine's.
-            Assert.That(SettingsSyncEnvironmentIdentity.ForThisMachine(_home.Path).MachineIdHash,
-                Is.EqualTo(SettingsSyncMachineId.Hash(SettingsSyncMachineId.Read())));
+            Assert.That(
+                SettingsSyncEnvironmentIdentity.ForThisMachine(_home.Path).MachineIdHash,
+                Is.EqualTo(SettingsSyncMachineId.Hash(SettingsSyncMachineId.Read()))
+            );
         });
     }
 
-    private SettingsSyncEnvironmentFile Load(string machineName, string homePath, string? machineId = null)
-        => SettingsSyncEnvironmentIdentity.LoadOrCreate(
-            _store, SettingsSyncEnvironmentIdentity.Create(machineName, "WINDOWS", homePath, machineId));
+    private SettingsSyncEnvironmentFile Load(string machineName, string homePath, string? machineId = null) =>
+        SettingsSyncEnvironmentIdentity.LoadOrCreate(
+            _store,
+            SettingsSyncEnvironmentIdentity.Create(machineName, "WINDOWS", homePath, machineId)
+        );
 
     private SettingsSyncEnvironmentFile ReadFile() => _store.Locked(() => _store.ReadEnvironment())!;
 
     private List<SettingsSyncOutboxEntry> Outbox() => _store.Locked(_store.ReadOutbox).Entries;
 
-    private void RecordAnEdit()
-        => _store.Locked(() => _store.WriteOutbox(new SettingsSyncOutboxFile
-        {
-            AccountId = "user-1",
-            Entries =
-            [
-                new SettingsSyncOutboxEntry("settings", "Editor.FrameCacheMaxSize", SettingsSyncSlot.Environment,
-                    JsonValue.Create(512), Removed: false, Sequence: 1),
-            ],
-        }));
+    private void RecordAnEdit() =>
+        _store.Locked(() =>
+            _store.WriteOutbox(
+                new SettingsSyncOutboxFile
+                {
+                    AccountId = "user-1",
+                    Entries =
+                    [
+                        new SettingsSyncOutboxEntry(
+                            "settings",
+                            "Editor.FrameCacheMaxSize",
+                            SettingsSyncSlot.Environment,
+                            JsonValue.Create(512),
+                            Removed: false,
+                            Sequence: 1
+                        ),
+                    ],
+                }
+            )
+        );
 
     // The file as those builds wrote it, for this home on a Windows machine.
     private void WriteFileWithoutMachineId(string id, string machineName)

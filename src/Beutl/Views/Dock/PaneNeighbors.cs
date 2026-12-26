@@ -26,9 +26,11 @@ internal sealed class PaneNeighbors(List<DockPanesControl> splits, Dictionary<ID
         // A split that was put around a pane stands where that pane was.
         foreach (DockPanesControl split in splits.OrderByDescending(split => split.Depth))
         {
-            if (split.Model is { } model
+            if (
+                split.Model is { } model
                 && Find(model) is null
-                && split.Panes.Select(pane => Find(pane.Model)).FirstOrDefault(node => node is not null) is { } inner)
+                && split.Panes.Select(pane => Find(pane.Model)).FirstOrDefault(node => node is not null) is { } inner
+            )
             {
                 new Node(model).PutAround(inner);
             }
@@ -42,7 +44,8 @@ internal sealed class PaneNeighbors(List<DockPanesControl> splits, Dictionary<ID
         _dock.Hold(splits.Find(split => split.Pane is null)?.Model is { } outermost ? [StandIn(outermost, null)] : []);
         foreach (DockPanesControl split in splits.OrderBy(split => split.Depth))
         {
-            if (Find(split.Model) is { } node) node.Hold(ItemsOf(split, node));
+            if (Find(split.Model) is { } node)
+                node.Hold(ItemsOf(split, node));
         }
     }
 
@@ -70,7 +73,8 @@ internal sealed class PaneNeighbors(List<DockPanesControl> splits, Dictionary<ID
                     edge = PaneEdges.On(after, isAfter: false, split.IsSideways);
             }
 
-            if (edge is { } found) return inner == pane ? found : found.Across(goal, inner.Goal, split.IsSideways);
+            if (edge is { } found)
+                return inner == pane ? found : found.Across(goal, inner.Goal, split.IsSideways);
         }
 
         return null;
@@ -86,7 +90,8 @@ internal sealed class PaneNeighbors(List<DockPanesControl> splits, Dictionary<ID
             int index = split.Items.IndexOf(item);
             Rect? before = split.Items.Take(index).Reverse().Select(GoalOf).FirstOrDefault(goal => goal is not null);
             Rect? after = split.Items.Skip(index + 1).Select(GoalOf).FirstOrDefault(goal => goal is not null);
-            if ((before ?? after) is not { } beside) continue;
+            if ((before ?? after) is not { } beside)
+                continue;
 
             Rect across = beside;
             if (item != closing)
@@ -97,7 +102,8 @@ internal sealed class PaneNeighbors(List<DockPanesControl> splits, Dictionary<ID
                     beside.X + (share.X * beside.Width),
                     beside.Y + (share.Y * beside.Height),
                     share.Width * beside.Width,
-                    share.Height * beside.Height);
+                    share.Height * beside.Height
+                );
             }
 
             return split.IsSideways
@@ -112,14 +118,20 @@ internal sealed class PaneNeighbors(List<DockPanesControl> splits, Dictionary<ID
     // before it.
     private List<Node> ItemsOf(DockPanesControl split, Node last)
     {
-        List<Node> items = [.. split.Panes
-            .Where(pane => pane.TakesRoom || places.ContainsKey(pane.Model!) || (Find(pane.Model) is { } node && HasGone(node)))
-            .Select(pane => StandIn(pane.Model!, split.Model))
-            .Distinct()];
+        List<Node> items =
+        [
+            .. split
+                .Panes.Where(pane =>
+                    pane.TakesRoom || places.ContainsKey(pane.Model!) || (Find(pane.Model) is { } node && HasGone(node))
+                )
+                .Select(pane => StandIn(pane.Model!, split.Model))
+                .Distinct(),
+        ];
         for (int i = last.Items.Count - 1; i >= 0; i--)
         {
             Node item = last.Items[i];
-            if (items.Contains(item) || !HasGone(item)) continue;
+            if (items.Contains(item) || !HasGone(item))
+                continue;
 
             int next = last.Items.FindIndex(i + 1, items.Contains);
             items.Insert(next < 0 ? items.Count : items.IndexOf(last.Items[next]), item);
@@ -132,7 +144,8 @@ internal sealed class PaneNeighbors(List<DockPanesControl> splits, Dictionary<ID
     // still closes in that.
     private Node StandIn(IDockable model, IDockable? split)
     {
-        if (Find(model) is not { } node) return new Node(model);
+        if (Find(model) is not { } node)
+            return new Node(model);
 
         Node top = node;
         while (top.Outer is { } outer && !IsThere(outer))
@@ -141,15 +154,20 @@ internal sealed class PaneNeighbors(List<DockPanesControl> splits, Dictionary<ID
     }
 
     // Whether the dock still has the split, the same way round.
-    private bool IsThere(Node split)
-        => split == _dock || (!split.IsFormer && splits.Exists(other => other.Model == split.Model && other.IsSideways == split.IsSideways));
+    private bool IsThere(Node split) =>
+        split == _dock
+        || (
+            !split.IsFormer
+            && splits.Exists(other => other.Model == split.Model && other.IsSideways == split.IsSideways)
+        );
 
-    private Node? Find(IDockable? model) => AllIn(_dock).FirstOrDefault(node => node != _dock && node.Model == model && !node.IsFormer);
+    private Node? Find(IDockable? model) =>
+        AllIn(_dock).FirstOrDefault(node => node != _dock && node.Model == model && !node.IsFormer);
 
     private static IEnumerable<Node> AllIn(Node node) => node.Items.SelectMany(AllIn).Prepend(node);
 
-    private IEnumerable<PanePlace> PlacesIn(Node node)
-        => AllIn(node).Select(inner => places.GetValueOrDefault(inner.Model!)).OfType<PanePlace>();
+    private IEnumerable<PanePlace> PlacesIn(Node node) =>
+        AllIn(node).Select(inner => places.GetValueOrDefault(inner.Model!)).OfType<PanePlace>();
 
     // Whether something in the node has gone and not been closed yet.
     private bool HasGone(Node node) => PlacesIn(node).Any(place => place.Pane is null);
@@ -172,9 +190,15 @@ internal sealed class PaneNeighbors(List<DockPanesControl> splits, Dictionary<ID
         return all;
     }
 
-    private static Rect ShareOf(Rect place, Rect all) => all is { Width: > 0, Height: > 0 }
-        ? new Rect((place.X - all.X) / all.Width, (place.Y - all.Y) / all.Height, place.Width / all.Width, place.Height / all.Height)
-        : new Rect(0, 0, 1, 1);
+    private static Rect ShareOf(Rect place, Rect all) =>
+        all is { Width: > 0, Height: > 0 }
+            ? new Rect(
+                (place.X - all.X) / all.Width,
+                (place.Y - all.Y) / all.Height,
+                place.Width / all.Width,
+                place.Height / all.Height
+            )
+            : new Rect(0, 0, 1, 1);
 
     // A pane, a splitter or a split, known by its model.
     private sealed class Node(IDockable? model)

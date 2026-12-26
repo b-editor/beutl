@@ -56,7 +56,9 @@ internal sealed class MediaFieldPreview
         {
             if (e.Property == StyledElement.DataContextProperty)
             {
-                _difference.Disposable = (field.DataContext as PropertyEditorViewModel)?.ValueDifference.Subscribe(_ => Update());
+                _difference.Disposable = (field.DataContext as PropertyEditorViewModel)?.ValueDifference.Subscribe(_ =>
+                    Update()
+                );
                 Update();
             }
             else if (e.Property == StorageFileEditor.ValueProperty || e.Property == PropertyEditor.EditorStyleProperty)
@@ -71,19 +73,24 @@ internal sealed class MediaFieldPreview
     private void Update()
     {
         // Several elements with different files have no picture in common, and the plain field says so.
-        (string Path, object? Context)? shown = _field is { EditorStyle: PropertyEditorStyle.Field, Value.FullName: { } path }
-                                                && _field.IsAttachedToVisualTree()
-                                                && _field.DataContext is not PropertyEditorViewModel { ValueDifference.Value: not null }
-            ? (path, _field.DataContext)
-            : null;
-        if (_shown == shown) return;
+        (string Path, object? Context)? shown =
+            _field is { EditorStyle: PropertyEditorStyle.Field, Value.FullName: { } path }
+            && _field.IsAttachedToVisualTree()
+            && _field.DataContext is not PropertyEditorViewModel { ValueDifference.Value: not null }
+                ? (path, _field.DataContext)
+                : null;
+        if (_shown == shown)
+            return;
 
         _shown = shown;
         _loading?.Dispose();
         _loading = null;
         _field.Details = null;
-        if (shown is not { } file || file.Context is not PropertyEditorViewModel { IsDisposed: false } viewModel
-            || viewModel.GetService<FileThumbnailService>() is not { } files)
+        if (
+            shown is not { } file
+            || file.Context is not PropertyEditorViewModel { IsDisposed: false } viewModel
+            || viewModel.GetService<FileThumbnailService>() is not { } files
+        )
         {
             ShowPlainField();
             return;
@@ -93,14 +100,17 @@ internal sealed class MediaFieldPreview
         var loading = new CompositeDisposable(cancellation);
         _loading = loading;
         // What nothing could read before can have a decoder now, as when one is still being installed.
-        loading.Add(Observable.FromEventPattern(h => files.Decoders.DecodersChanged += h, h => files.Decoders.DecodersChanged -= h)
-            .ObserveOnUIDispatcher()
-            .Where(_ => _field.Preview is null || _field.Details is null)
-            .Subscribe(_ =>
-            {
-                _shown = null;
-                Update();
-            }));
+        loading.Add(
+            Observable
+                .FromEventPattern(h => files.Decoders.DecodersChanged += h, h => files.Decoders.DecodersChanged -= h)
+                .ObserveOnUIDispatcher()
+                .Where(_ => _field.Preview is null || _field.Details is null)
+                .Subscribe(_ =>
+                {
+                    _shown = null;
+                    Update();
+                })
+        );
 
         // The property says what the file is, as an extension such as ".ts" can also be that of something else.
         var source = viewModel.PropertyAdapter.GetEngineProperty()?.GetOwnerObject() as IThumbnailsProvider;
@@ -144,19 +154,30 @@ internal sealed class MediaFieldPreview
     // An empty place says nothing, except of a file that is gone, which the text beside it tells.
     private void ShowNothing(string path)
     {
-        if (File.Exists(path)) ShowPlainField();
+        if (File.Exists(path))
+            ShowPlainField();
     }
 
     private async Task ShowThumbnailAsync(
-        Image image, string path, MediaFileKind kind, FileThumbnailService files, CancellationToken cancellationToken)
+        Image image,
+        string path,
+        MediaFileKind kind,
+        FileThumbnailService files,
+        CancellationToken cancellationToken
+    )
     {
         image.Source = await files.GetThumbnailAsync(path, PictureSize, cancellationToken, kind);
-        if (image.Source is null && !cancellationToken.IsCancellationRequested) ShowNothing(path);
+        if (image.Source is null && !cancellationToken.IsCancellationRequested)
+            ShowNothing(path);
     }
 
     // Draws the sound as it is heard, in the color of its element, and again after an edit that changes it.
     private void ShowWaveform(
-        IThumbnailsProvider sound, PropertyEditorViewModel viewModel, DecoderRegistry decoders, CompositeDisposable loading)
+        IThumbnailsProvider sound,
+        PropertyEditorViewModel viewModel,
+        DecoderRegistry decoders,
+        CompositeDisposable loading
+    )
     {
         var waveform = new WaveformControl { ChunkCount = WaveformBars };
         var background = new Border { Child = waveform };
@@ -164,50 +185,72 @@ internal sealed class MediaFieldPreview
         _field.Preview = background;
         if (viewModel.GetService<Element>() is { } element)
         {
-            loading.Add(element.AccentColor.GetObservable().Subscribe(accent =>
-            {
-                Color color = accent.ToAvaColor();
-                // A light color would hardly show on a light panel.
-                if (_field.ActualThemeVariant == ThemeVariant.Light)
-                    color = Color.FromRgb((byte)(color.R * 0.6), (byte)(color.G * 0.6), (byte)(color.B * 0.6));
-                waveform.WaveformBrush = new ImmutableSolidColorBrush(color);
-                background.Background = new ImmutableSolidColorBrush(color, 0.16);
-            }));
+            loading.Add(
+                element
+                    .AccentColor.GetObservable()
+                    .Subscribe(accent =>
+                    {
+                        Color color = accent.ToAvaColor();
+                        // A light color would hardly show on a light panel.
+                        if (_field.ActualThemeVariant == ThemeVariant.Light)
+                            color = Color.FromRgb((byte)(color.R * 0.6), (byte)(color.G * 0.6), (byte)(color.B * 0.6));
+                        waveform.WaveformBrush = new ImmutableSolidColorBrush(color);
+                        background.Background = new ImmutableSolidColorBrush(color, 0.16);
+                    })
+            );
         }
 
         var drawing = new SerialDisposable();
         loading.Add(drawing);
         bool isDrawn = false;
-        loading.Add(Observable.FromEventPattern(h => sound.ThumbnailsInvalidated += h, h => sound.ThumbnailsInvalidated -= h)
-            .Throttle(TimeSpan.FromMilliseconds(200))
-            .ObserveOnUIDispatcher()
-            .Select(_ => Unit.Default)
-            .StartWith(Unit.Default)
-            .Subscribe(async void (_) =>
-            {
-                var cancellation = new CancellationDisposable();
-                drawing.Disposable = cancellation;
-                isDrawn |= await DrawAsync(waveform, sound, decoders, isWhole: isDrawn, cancellation.Token);
-            }));
+        loading.Add(
+            Observable
+                .FromEventPattern(h => sound.ThumbnailsInvalidated += h, h => sound.ThumbnailsInvalidated -= h)
+                .Throttle(TimeSpan.FromMilliseconds(200))
+                .ObserveOnUIDispatcher()
+                .Select(_ => Unit.Default)
+                .StartWith(Unit.Default)
+                .Subscribe(
+                    async void (_) =>
+                    {
+                        var cancellation = new CancellationDisposable();
+                        drawing.Disposable = cancellation;
+                        isDrawn |= await DrawAsync(waveform, sound, decoders, isWhole: isDrawn, cancellation.Token);
+                    }
+                )
+        );
     }
 
     // Says whether the sound was drawn, which it is not when it changes again before that. isWhole keeps the old bars until all of
     // the new ones are there, as some of both beside each other would show a change that is none.
     private static async Task<bool> DrawAsync(
-        WaveformControl waveform, IThumbnailsProvider sound, DecoderRegistry decoders, bool isWhole, CancellationToken cancellationToken)
+        WaveformControl waveform,
+        IThumbnailsProvider sound,
+        DecoderRegistry decoders,
+        bool isWhole,
+        CancellationToken cancellationToken
+    )
     {
         try
         {
             var chunks = new List<WaveformChunk>(WaveformBars);
-            await foreach (WaveformChunk chunk in sound.GetWaveformChunksAsync(
-                               decoders, WaveformBars, SamplesPerBar, ThumbnailCacheService.Instance, cancellationToken))
+            await foreach (
+                WaveformChunk chunk in sound.GetWaveformChunksAsync(
+                    decoders,
+                    WaveformBars,
+                    SamplesPerBar,
+                    ThumbnailCacheService.Instance,
+                    cancellationToken
+                )
+            )
             {
                 chunks.Add(chunk);
                 if (!isWhole && chunks.Count % WaveformBatch == 0 && !cancellationToken.IsCancellationRequested)
                     waveform.SetChunkBatch(chunks[^WaveformBatch..]);
             }
 
-            if (cancellationToken.IsCancellationRequested) return false;
+            if (cancellationToken.IsCancellationRequested)
+                return false;
 
             waveform.SetChunks(chunks);
             return true;
@@ -225,8 +268,14 @@ internal sealed class MediaFieldPreview
     }
 
     private async Task LoadAsync(
-        string path, MediaFileKind kind, Task picture, PropertyEditorViewModel viewModel, FileThumbnailService files,
-        CompositeDisposable loading, CancellationToken cancellationToken)
+        string path,
+        MediaFileKind kind,
+        Task picture,
+        PropertyEditorViewModel viewModel,
+        FileThumbnailService files,
+        CompositeDisposable loading,
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -235,7 +284,8 @@ internal sealed class MediaFieldPreview
                 : Task.Run(() => ReadPictureInfo(path), cancellationToken);
             await picture;
             MediaFileInfo? known = await info;
-            if (cancellationToken.IsCancellationRequested) return;
+            if (cancellationToken.IsCancellationRequested)
+                return;
 
             // Without a decoder, or in a video that has no sound, one is drawn as silence.
             if (kind == MediaFileKind.Audio && known?.NumChannels is null)
@@ -268,7 +318,9 @@ internal sealed class MediaFieldPreview
             size = codec is null ? null : new PixelSize(codec.Info.Width, codec.Info.Height);
         }
 
-        return size is { } known ? new MediaFileInfo(known.Width, known.Height, null, null, null, null, null, null, 0) : null;
+        return size is { } known
+            ? new MediaFileInfo(known.Width, known.Height, null, null, null, null, null, null, 0)
+            : null;
     }
 
     private static IObservable<string?> ObserveDetails(MediaFileInfo info, PropertyEditorViewModel viewModel)
@@ -277,15 +329,18 @@ internal sealed class MediaFieldPreview
             return Observable.Return(info is { Width: { } width, Height: { } height } ? $"{width} × {height}" : null);
 
         MediaTime length = MediaTime.FromTimeSpan(duration);
-        if (viewModel.EditsSeveralElements
+        if (
+            viewModel.EditsSeveralElements
             || viewModel.GetService<Element>() is not { } element
             || viewModel.PropertyAdapter.GetEngineProperty()?.GetOwnerObject() is not EngineObject owner
-            || owner is not ITimeMappedSource source)
+            || owner is not ITimeMappedSource source
+        )
         {
             return Observable.Return<string?>(ElementKind.FormatLength(length, ShortSeconds));
         }
 
-        return Observable.FromEventPattern(h => element.Edited += h, h => element.Edited -= h)
+        return Observable
+            .FromEventPattern(h => element.Edited += h, h => element.Edited -= h)
             .Select(_ => Unit.Default)
             .StartWith(Unit.Default)
             .CombineLatest(element.Length.GetObservable(), (_, _) => Describe(length, element, source))
@@ -296,10 +351,13 @@ internal sealed class MediaFieldPreview
     internal static string Describe(MediaTime fileLength, Element element, ITimeMappedSource source)
     {
         string whole = ElementKind.FormatLength(fileLength, ShortSeconds);
-        if (source.HasDynamicMapping || source.Speed is { } speed && (speed.HasExpression || AnimationSampler.IsAnimated(speed))
+        if (
+            source.HasDynamicMapping
+            || source.Speed is { } speed && (speed.HasExpression || AnimationSampler.IsAnimated(speed))
             || source is SourceVideo { IsLoop: var isLoop } && AnimationSampler.IsAnimated(isLoop)
             || source is Sound { Effect.Value: { IsEnabled.Value: true, ChangesSpeed: true } }
-            || element.Objects.Any(item => item is DrawableTimeController { IsEnabled.Value: true }))
+            || element.Objects.Any(item => item is DrawableTimeController { IsEnabled.Value: true })
+        )
         {
             return whole;
         }
@@ -309,7 +367,10 @@ internal sealed class MediaFieldPreview
         double end = start + element.Length.Value.ToSeconds() * (source.Speed?.Value ?? 100) / 100;
         double used = Math.Min(end, fileLength.ToSeconds()) - Math.Max(start, 0);
         return string.Format(
-            CultureInfo.CurrentCulture, Strings.PropertyPanel_UsedLength, whole,
-            ElementKind.FormatLength(MediaTime.FromSeconds(Math.Max(used, 0)), ShortSeconds));
+            CultureInfo.CurrentCulture,
+            Strings.PropertyPanel_UsedLength,
+            whole,
+            ElementKind.FormatLength(MediaTime.FromSeconds(Math.Max(used, 0)), ShortSeconds)
+        );
     }
 }

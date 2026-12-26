@@ -11,8 +11,7 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.Vignette), ResourceType = typeof(GraphicsStrings))]
 public sealed partial class Vignette : FilterEffect
 {
-    private const string ShaderSource =
-        """
+    private const string ShaderSource = """
         uniform shader src;
         uniform float2 center;
         uniform float2 inverseRadii;
@@ -59,16 +58,18 @@ public sealed partial class Vignette : FilterEffect
         }
         """;
 
-    private static readonly SkslSource s_shaderSource =
-        new(ShaderSource, ShaderDescriptionKind.WholeSource);
+    private static readonly SkslSource s_shaderSource = new(ShaderSource, ShaderDescriptionKind.WholeSource);
 
     public Vignette()
     {
         ScanProperties<Vignette>();
     }
 
-    [Display(Name = nameof(GraphicsStrings.Amount),
-        Description = nameof(GraphicsStrings.Vignette_Amount_Description), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Amount),
+        Description = nameof(GraphicsStrings.Vignette_Amount_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(-100, 100)]
     public IExpressionProperty<float> Amount { get; } = Property.CreateAnimatable(50f);
 
@@ -123,45 +124,58 @@ public sealed partial class Vignette : FilterEffect
             float exponent = 2f + 6f * MathF.Max(-roundness, 0f);
             float circularity = MathF.Max(roundness, 0f);
 
-            context.Shader(ShaderDescription.WholeSource(
-                s_shaderSource,
-                RenderBoundsContract.Identity,
-                bindings =>
-                {
-                    bindings.Uniform("amount", amount);
-                    bindings.Uniform("falloff", falloff);
-                    bindings.Uniform("midpointPosition", midpointPosition);
-                    bindings.Uniform("exponent", exponent);
-                    bindings.Uniform("center", Center, static (writer, center, execution) =>
+            context.Shader(
+                ShaderDescription.WholeSource(
+                    s_shaderSource,
+                    RenderBoundsContract.Identity,
+                    bindings =>
                     {
-                        // Anchor to the complete logical source even when the output only requests part of it.
-                        Rect bounds = execution.OutputBounds;
-                        Vector2 position = RasterShaderMapping.ToStagePixels(
-                            execution, bounds.Position + center.ToPixels(bounds.Size));
-                        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y))
-                            position = RasterShaderMapping.ToStagePixels(execution, bounds.Center);
-                        writer.Set(position);
-                    });
-                    bindings.Uniform("inverseRadii", (Circularity: circularity, Exponent: exponent), static (writer, shape, execution) =>
-                    {
-                        // Positive roundness brings the two axes together. Negative roundness keeps the aspect
-                        // ratio and raises the superellipse exponent. The centered corner is at distance one.
-                        Rect bounds = execution.OutputBounds;
-                        var halfSize = Vector2.Max(new Vector2(bounds.Width, bounds.Height) * 0.5f, new Vector2(1e-6f));
-                        var circle = new Vector2(MathF.Max(halfSize.X, halfSize.Y));
-                        Vector2 axes = Vector2.Lerp(halfSize, circle, shape.Circularity);
-                        Vector2 corner = halfSize / axes;
-                        float cornerDistance = shape.Exponent == 2f
-                            ? corner.Length()
-                            : MathF.Pow(2f, 1f / shape.Exponent);
-                        writer.Set(new Vector2(1f) / (axes * (cornerDistance * execution.OutputPlacement.Scale.Value)));
-                    });
-                },
-                SKShaderTileMode.Decal,
-                hitTest: RenderHitTestContract.AnyInput));
+                        bindings.Uniform("amount", amount);
+                        bindings.Uniform("falloff", falloff);
+                        bindings.Uniform("midpointPosition", midpointPosition);
+                        bindings.Uniform("exponent", exponent);
+                        bindings.Uniform("center", Center, static (writer, center, execution) =>
+                        {
+                            // Anchor to the complete logical source even when the output only requests part of it.
+                            Rect bounds = execution.OutputBounds;
+                            Vector2 position = RasterShaderMapping.ToStagePixels(
+                                execution,
+                                bounds.Position + center.ToPixels(bounds.Size)
+                            );
+                            if (!float.IsFinite(position.X) || !float.IsFinite(position.Y))
+                                position = RasterShaderMapping.ToStagePixels(execution, bounds.Center);
+                            writer.Set(position);
+                        });
+                        bindings.Uniform(
+                            "inverseRadii",
+                            (Circularity: circularity, Exponent: exponent),
+                            static (writer, shape, execution) =>
+                            {
+                                // Positive roundness brings the two axes together. Negative roundness keeps the aspect
+                                // ratio and raises the superellipse exponent. The centered corner is at distance one.
+                                Rect bounds = execution.OutputBounds;
+                                var halfSize = Vector2.Max(
+                                    new Vector2(bounds.Width, bounds.Height) * 0.5f,
+                                    new Vector2(1e-6f)
+                                );
+                                var circle = new Vector2(MathF.Max(halfSize.X, halfSize.Y));
+                                Vector2 axes = Vector2.Lerp(halfSize, circle, shape.Circularity);
+                                Vector2 corner = halfSize / axes;
+                                float cornerDistance =
+                                    shape.Exponent == 2f ? corner.Length() : MathF.Pow(2f, 1f / shape.Exponent);
+                                writer.Set(
+                                    new Vector2(1f) / (axes * (cornerDistance * execution.OutputPlacement.Scale.Value))
+                                );
+                            }
+                        );
+                    },
+                    SKShaderTileMode.Decal,
+                    hitTest: RenderHitTestContract.AnyInput
+                )
+            );
         }
 
-        private static float ClampFinite(float value, float min, float max, float fallback)
-            => float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
+        private static float ClampFinite(float value, float min, float max, float fallback) =>
+            float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
     }
 }

@@ -39,7 +39,12 @@ public sealed class MFEncoderSettingsTests
     [TestCase(".mp4", MFVideoCodec.Auto, MFAudioCodec.Auto, true, false)]
     [TestCase(".wav", MFVideoCodec.Auto, MFAudioCodec.Auto, false, false)]
     public async Task ExportPreflight_OnlyRequiresEnabledStreamSources(
-        string extension, MFVideoCodec video, MFAudioCodec audio, bool? missingVideo, bool succeeds)
+        string extension,
+        MFVideoCodec video,
+        MFAudioCodec audio,
+        bool? missingVideo,
+        bool succeeds
+    )
     {
         await TestReset.ResetShellAsync();
         TestGpu.RequireAnyDevice();
@@ -49,21 +54,29 @@ public sealed class MFEncoderSettingsTests
         var audioProbe = new ExportPassProbe { Target = { Value = CompositionTarget.Audio } };
         await TestShell.AddElementAsync(editor, () => videoProbe, MediaTime.Zero, editor.Scene.Duration.Value);
         await TestShell.AddElementAsync(editor, () => audioProbe, MediaTime.Zero, editor.Scene.Duration.Value);
-        string missingPath = Path.Combine(TestShell.ProjectRoot(editor), missingVideo == true ? "missing.mov" : "missing.wav");
+        string missingPath = Path.Combine(
+            TestShell.ProjectRoot(editor),
+            missingVideo == true ? "missing.mov" : "missing.wav"
+        );
         if (missingVideo.HasValue)
         {
-            await TestShell.AddElementAsync(editor, () =>
-            {
-                if (missingVideo == true)
+            await TestShell.AddElementAsync(
+                editor,
+                () =>
                 {
-                    var source = new VideoSource();
-                    source.ReadFrom(new Uri(missingPath));
-                    return new Beutl.Graphics.SourceVideo { Source = { Value = source } };
-                }
-                var sound = new SoundSource();
-                sound.ReadFrom(new Uri(missingPath));
-                return new SourceSound { Source = { Value = sound } };
-            }, MediaTime.Zero, editor.Scene.Duration.Value);
+                    if (missingVideo == true)
+                    {
+                        var source = new VideoSource();
+                        source.ReadFrom(new Uri(missingPath));
+                        return new Beutl.Graphics.SourceVideo { Source = { Value = source } };
+                    }
+                    var sound = new SoundSource();
+                    sound.ReadFrom(new Uri(missingPath));
+                    return new SourceSound { Source = { Value = sound } };
+                },
+                MediaTime.Zero,
+                editor.Scene.Duration.Value
+            );
         }
 
         using var output = new OutputViewModel(editor);
@@ -83,7 +96,8 @@ public sealed class MFEncoderSettingsTests
         }
         bool hadIntermediateProgress = false;
         using var progress = output.ProgressValue.Subscribe(value =>
-            hadIntermediateProgress |= value > 0 && value < output.ProgressMax.Value);
+            hadIntermediateProgress |= value > 0 && value < output.ProgressMax.Value
+        );
 
         if (succeeds)
         {
@@ -95,14 +109,21 @@ public sealed class MFEncoderSettingsTests
                 Assert.That(videoProbe.EvaluationCount > 0, Is.EqualTo(controller.IsVideoEnabled));
                 Assert.That(audioProbe.EvaluationCount > 0, Is.EqualTo(controller.IsAudioEnabled));
                 Assert.That(hadIntermediateProgress, Is.True, "Progress must advance before completion.");
-                Assert.That(output.ProgressMax.Value, Is.EqualTo(editor.Scene.Duration.Value.ToSeconds()
-                    * ((controller.IsVideoEnabled ? 1 : 0) + (controller.IsAudioEnabled ? 1 : 0))));
+                Assert.That(
+                    output.ProgressMax.Value,
+                    Is.EqualTo(
+                        editor.Scene.Duration.Value.ToSeconds()
+                            * ((controller.IsVideoEnabled ? 1 : 0) + (controller.IsAudioEnabled ? 1 : 0))
+                    )
+                );
             });
         }
         else
         {
-            await Assert.ThatAsync(() => output.RunAsync(CancellationToken.None),
-                Throws.InstanceOf<InvalidOperationException>().With.Message.Contains(missingPath));
+            await Assert.ThatAsync(
+                () => output.RunAsync(CancellationToken.None),
+                Throws.InstanceOf<InvalidOperationException>().With.Message.Contains(missingPath)
+            );
             Assert.That(File.Exists(output.DestinationFile.Value), Is.False);
         }
     }
@@ -125,7 +146,10 @@ public sealed class MFEncoderSettingsTests
         }
 
         AssertState(true);
-        await Assert.ThatAsync(() => output.RunAsync(CancellationToken.None), Throws.TypeOf<InvalidOperationException>());
+        await Assert.ThatAsync(
+            () => output.RunAsync(CancellationToken.None),
+            Throws.TypeOf<InvalidOperationException>()
+        );
         var settings = ((MFEncodingController)output.Controller.Value!).VideoSettings;
         settings.Codec.Value = MFVideoCodec.None;
         AssertState(false);
@@ -178,10 +202,12 @@ public sealed class MFEncoderSettingsTests
                 Children =
                 {
                     new TextBlock { Text = Extensions.MediaFoundation.Properties.Strings.EncodingName, FontSize = 18 },
-                    new TextBlock { Text = Beutl.Language.Strings.Video }, video,
-                    new TextBlock { Text = Beutl.Language.Strings.Audio }, audio,
-                }
-            }
+                    new TextBlock { Text = Beutl.Language.Strings.Video },
+                    video,
+                    new TextBlock { Text = Beutl.Language.Strings.Audio },
+                    audio,
+                },
+            },
         };
         try
         {
@@ -191,8 +217,10 @@ public sealed class MFEncoderSettingsTests
             Assert.That(audioModel.Properties.Count, Is.EqualTo(5));
             var hardware = video.GetVisualDescendants().OfType<BooleanEditor>().Single();
             Assert.That(hardware.Value, Is.True);
-            Assert.That(hardware.Header, Is.EqualTo(language == "ja"
-                ? "ハードウェアアクセラレーションを使用" : "Use hardware acceleration"));
+            Assert.That(
+                hardware.Header,
+                Is.EqualTo(language == "ja" ? "ハードウェアアクセラレーションを使用" : "Use hardware acceleration")
+            );
             HeadlessTestHelpers.Click(hardware.GetVisualDescendants().OfType<ToggleButton>().Single());
             Assert.That(settings.UseHardwareAcceleration.Value, Is.False);
 
@@ -200,12 +228,16 @@ public sealed class MFEncoderSettingsTests
             Assert.That(videoCodec.Items!.Select(item => item.Value), Does.Contain(MFVideoCodec.HEVC));
             videoCodec.GetVisualDescendants().OfType<ComboBox>().Single().SelectedIndex = (int)MFVideoCodec.HEVC;
             Assert.That(settings.Codec.Value, Is.EqualTo(MFVideoCodec.HEVC));
-            var audioCodec = audio.GetVisualDescendants().OfType<EnumEditor>()
+            var audioCodec = audio
+                .GetVisualDescendants()
+                .OfType<EnumEditor>()
                 .Single(editor => editor.Items![0].Value is MFAudioCodec);
             Assert.That(audioCodec.Items!.Select(item => item.Value), Does.Contain(MFAudioCodec.ALAC));
             audioCodec.GetVisualDescendants().OfType<ComboBox>().Single().SelectedIndex = (int)MFAudioCodec.ALAC;
             Assert.That(audioSettings.Codec.Value, Is.EqualTo(MFAudioCodec.ALAC));
-            var bitDepth = audio.GetVisualDescendants().OfType<EnumEditor>()
+            var bitDepth = audio
+                .GetVisualDescendants()
+                .OfType<EnumEditor>()
                 .Single(editor => editor.Items![0].Value is MFAudioBitDepth);
             bitDepth.GetVisualDescendants().OfType<ComboBox>().Single().SelectedIndex = 2;
             Assert.That(audioSettings.BitDepth.Value, Is.EqualTo(MFAudioBitDepth.Bit24));
@@ -240,6 +272,7 @@ internal sealed partial class ExportPassProbe : EngineObject, IFlowOperator
 
     public IProperty<CompositionTarget> Target { get; } = Property.CreateValue(CompositionTarget.Graphics);
     public int EvaluationCount => s_evaluations.GetValueOrDefault(Id.Value);
+
     public override CompositionTarget GetCompositionTarget() => Target.Value;
 
     public partial class Resource

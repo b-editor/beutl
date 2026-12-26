@@ -22,7 +22,8 @@ internal static class EffectTargetAllocation
         PixelRect deviceBounds,
         Vector deviceGridOffset,
         bool preserveImperativeRasterPlacement = false,
-        bool clearContents = true)
+        bool clearContents = true
+    )
     {
         if (leaseSession is not null)
         {
@@ -38,7 +39,8 @@ internal static class EffectTargetAllocation
                     EffectiveScale.At(density),
                     deviceBounds,
                     deviceGridOffset,
-                    preserveImperativeRasterPlacement);
+                    preserveImperativeRasterPlacement
+                );
             }
             catch
             {
@@ -56,7 +58,8 @@ internal static class EffectTargetAllocation
                 EffectiveScale.At(density),
                 deviceBounds,
                 deviceGridOffset,
-                preserveImperativeRasterPlacement);
+                preserveImperativeRasterPlacement
+            );
     }
 
     /// <summary>

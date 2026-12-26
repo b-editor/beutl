@@ -26,8 +26,10 @@ internal readonly ref struct WholeTextSelection
 
     public WholeTextSelection(TextBox? box)
     {
-        if (box is { IsKeyboardFocusWithin: true, Text.Length: > 0 }
-            && Math.Abs(box.SelectionEnd - box.SelectionStart) == box.Text.Length)
+        if (
+            box is { IsKeyboardFocusWithin: true, Text.Length: > 0 }
+            && Math.Abs(box.SelectionEnd - box.SelectionStart) == box.Text.Length
+        )
         {
             _box = box;
         }

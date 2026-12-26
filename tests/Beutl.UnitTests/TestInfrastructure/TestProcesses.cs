@@ -9,7 +9,8 @@ internal static class TestProcesses
     public static async Task<(int ExitCode, string Output, string Error)> RunAsync(
         ProcessStartInfo start,
         TimeSpan timeout,
-        string? input = null)
+        string? input = null
+    )
     {
         start.RedirectStandardInput = input is not null;
         start.RedirectStandardOutput = true;
@@ -22,8 +23,14 @@ internal static class TestProcesses
         {
             try
             {
-                try { await process.StandardInput.WriteAsync(input); }
-                finally { process.StandardInput.Close(); }
+                try
+                {
+                    await process.StandardInput.WriteAsync(input);
+                }
+                finally
+                {
+                    process.StandardInput.Close();
+                }
             }
             catch (IOException)
             {
@@ -39,12 +46,15 @@ internal static class TestProcesses
         catch (TimeoutException error)
         {
             // Kill does not wait, so reap the tree before reporting what it printed.
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
             await process.WaitForExitAsync();
             throw new TimeoutException(
                 $"{start.FileName} {string.Join(' ', start.ArgumentList)} did not exit within {timeout}.\n"
-                + await stdout + await stderr,
-                error);
+                    + await stdout
+                    + await stderr,
+                error
+            );
         }
 
         return (process.ExitCode, await stdout, await stderr);

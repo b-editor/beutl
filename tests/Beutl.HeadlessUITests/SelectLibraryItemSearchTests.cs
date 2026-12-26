@@ -103,7 +103,8 @@ public sealed class SelectLibraryItemSearchTests
     {
         var viewModel = CreateViewModel(
             Task.FromResult(new[] { CreateItem(typeof(RectShape), "Preferred catalog") }),
-            Task.FromResult(new[] { CreateItem(typeof(EllipseShape), "All catalog") }));
+            Task.FromResult(new[] { CreateItem(typeof(EllipseShape), "All catalog") })
+        );
         using var showAll = viewModel.ShowAll;
         using var searchText = viewModel.SearchText;
         await viewModel.SearchTask;
@@ -126,11 +127,13 @@ public sealed class SelectLibraryItemSearchTests
     [AvaloniaTest]
     public async Task A_search_of_two_words_lists_only_what_has_both()
     {
-        Task<PinnableLibraryItem[]> catalog = Task.FromResult(new[]
-        {
-            CreateItem(typeof(RectShape), "Shape"),
-            CreateItem(typeof(EllipseShape), "Ellipse", "A rounded shape"),
-        });
+        Task<PinnableLibraryItem[]> catalog = Task.FromResult(
+            new[]
+            {
+                CreateItem(typeof(RectShape), "Shape"),
+                CreateItem(typeof(EllipseShape), "Ellipse", "A rounded shape"),
+            }
+        );
         var picker = CreateViewModel(catalog, catalog);
         using var showAll = picker.ShowAll;
         using var searchText = picker.SearchText;
@@ -150,11 +153,13 @@ public sealed class SelectLibraryItemSearchTests
         try
         {
             Preferences.Default.Set(key, "[]");
-            Task<PinnableLibraryItem[]> catalog = Task.FromResult(new[]
-            {
-                CreateItem(typeof(RectShape), "Shape"),
-                CreateItem(typeof(EllipseShape), "Ellipse", "A rounded shape"),
-            });
+            Task<PinnableLibraryItem[]> catalog = Task.FromResult(
+                new[]
+                {
+                    CreateItem(typeof(RectShape), "Shape"),
+                    CreateItem(typeof(EllipseShape), "Ellipse", "A rounded shape"),
+                }
+            );
             var first = CreateViewModel(catalog, catalog);
             using var firstShowAll = first.ShowAll;
             using var firstSearchText = first.SearchText;
@@ -200,17 +205,17 @@ public sealed class SelectLibraryItemSearchTests
         try
         {
             Preferences.Default.Set(key, JsonSerializer.Serialize(new[] { rect, notLoaded }));
-            Task<PinnableLibraryItem[]> catalog = Task.FromResult(new[]
-            {
-                CreateItem(typeof(RectShape), "Rectangle"),
-                CreateItem(typeof(EllipseShape), "Ellipse"),
-            });
+            Task<PinnableLibraryItem[]> catalog = Task.FromResult(
+                new[] { CreateItem(typeof(RectShape), "Rectangle"), CreateItem(typeof(EllipseShape), "Ellipse") }
+            );
             var picker = CreateViewModel(catalog, catalog);
             using var showAll = picker.ShowAll;
             using var searchText = picker.SearchText;
             await picker.SearchTask;
-            Assert.That(picker.Items.Select(item => (item.DisplayName, item.IsPinned)),
-                Is.EqualTo(new[] { ("Rectangle", true), ("Ellipse", false) }));
+            Assert.That(
+                picker.Items.Select(item => (item.DisplayName, item.IsPinned)),
+                Is.EqualTo(new[] { ("Rectangle", true), ("Ellipse", false) })
+            );
 
             picker.Pin(picker.Items.Single(item => item.DisplayName == "Ellipse"));
             Assert.That(SavedPins(), Is.EqualTo(new[] { rect, notLoaded, ellipse }));
@@ -237,7 +242,12 @@ public sealed class SelectLibraryItemSearchTests
     [AvaloniaTest]
     public async Task Show_all_lists_only_types_the_editor_can_create()
     {
-        var viewModel = new SelectLibraryItemDialogViewModel(TestShell.FontManager, TestShell.Library, "Beutl.HeadlessUITests.PickerProbe", typeof(ILibraryPickerProbe));
+        var viewModel = new SelectLibraryItemDialogViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            "Beutl.HeadlessUITests.PickerProbe",
+            typeof(ILibraryPickerProbe)
+        );
         using var showAll = viewModel.ShowAll;
         using var searchText = viewModel.SearchText;
 
@@ -245,7 +255,8 @@ public sealed class SelectLibraryItemSearchTests
 
         Assert.That(
             items.Select(i => i.UserData).OfType<SingleTypeLibraryItem>().Select(i => i.ImplementationType),
-            Is.EquivalentTo(new[] { typeof(ConstructibleLibraryPickerProbe), typeof(ValueLibraryPickerProbe) }));
+            Is.EquivalentTo(new[] { typeof(ConstructibleLibraryPickerProbe), typeof(ValueLibraryPickerProbe) })
+        );
     }
 
     // A native popup placed at the pointer keeps the size it opened with, so the search box must not grow the picker.
@@ -253,8 +264,18 @@ public sealed class SelectLibraryItemSearchTests
     public async Task Showing_the_search_box_keeps_the_picker_height()
     {
         var host = new Button { Content = "Pick" };
-        var window = new Window { Content = host, Width = 320, Height = 480 };
-        var viewModel = new SelectLibraryItemDialogViewModel(TestShell.FontManager, TestShell.Library, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
+        var window = new Window
+        {
+            Content = host,
+            Width = 320,
+            Height = 480,
+        };
+        var viewModel = new SelectLibraryItemDialogViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            KnownLibraryItemFormats.FilterEffect,
+            typeof(FilterEffect)
+        );
         using var showAll = viewModel.ShowAll;
         using var searchText = viewModel.SearchText;
         var flyout = new LibraryItemPickerFlyout(viewModel);
@@ -285,14 +306,28 @@ public sealed class SelectLibraryItemSearchTests
     public async Task Enter_in_the_search_box_picks_the_result_selected_with_Down()
     {
         var host = new Button { Content = "Pick" };
-        var window = new Window { Content = host, Width = 320, Height = 480 };
-        var viewModel = new SelectLibraryItemDialogViewModel(TestShell.FontManager, TestShell.Library, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
+        var window = new Window
+        {
+            Content = host,
+            Width = 320,
+            Height = 480,
+        };
+        var viewModel = new SelectLibraryItemDialogViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            KnownLibraryItemFormats.FilterEffect,
+            typeof(FilterEffect)
+        );
         using var showAll = viewModel.ShowAll;
         using var searchText = viewModel.SearchText;
         try
         {
             window.Show();
-            Task<object?> picked = LibraryItemPickerHelper.ShowAsync(host, viewModel, KnownLibraryItemFormats.FilterEffect);
+            Task<object?> picked = LibraryItemPickerHelper.ShowAsync(
+                host,
+                viewModel,
+                KnownLibraryItemFormats.FilterEffect
+            );
             await viewModel.SearchTask;
             HeadlessTestHelpers.Render(3);
             var presenter = window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
@@ -305,8 +340,11 @@ public sealed class SelectLibraryItemSearchTests
             HeadlessTestHelpers.Render();
             window.KeyTextInput(word);
             // The ranking decides which result comes first, so wait only until the list is filtered by the word.
-            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.SearchText.Value == word
-                && viewModel.Items.Count < unfiltered && viewModel.Items.Any(i => i.DisplayName == word));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                viewModel.SearchText.Value == word
+                && viewModel.Items.Count < unfiltered
+                && viewModel.Items.Any(i => i.DisplayName == word)
+            );
             await viewModel.SearchTask;
             HeadlessTestHelpers.Render(2);
             HeadlessCapture.SaveIfRequested(presenter, nameof(SelectLibraryItemSearchTests), "search-results");
@@ -341,14 +379,28 @@ public sealed class SelectLibraryItemSearchTests
     public async Task Down_and_Enter_right_after_typing_pick_from_the_results_for_the_typed_text()
     {
         var host = new Button { Content = "Pick" };
-        var window = new Window { Content = host, Width = 320, Height = 480 };
-        var viewModel = new SelectLibraryItemDialogViewModel(TestShell.FontManager, TestShell.Library, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
+        var window = new Window
+        {
+            Content = host,
+            Width = 320,
+            Height = 480,
+        };
+        var viewModel = new SelectLibraryItemDialogViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            KnownLibraryItemFormats.FilterEffect,
+            typeof(FilterEffect)
+        );
         using var showAll = viewModel.ShowAll;
         using var searchText = viewModel.SearchText;
         try
         {
             window.Show();
-            Task<object?> picked = LibraryItemPickerHelper.ShowAsync(host, viewModel, KnownLibraryItemFormats.FilterEffect);
+            Task<object?> picked = LibraryItemPickerHelper.ShowAsync(
+                host,
+                viewModel,
+                KnownLibraryItemFormats.FilterEffect
+            );
             await viewModel.SearchTask;
             HeadlessTestHelpers.Render(3);
             PinnableLibraryItem firstOfAll = viewModel.Items[0];
@@ -366,7 +418,10 @@ public sealed class SelectLibraryItemSearchTests
             Assert.Multiple(() =>
             {
                 Assert.That(viewModel.Items[0], Is.Not.SameAs(firstOfAll));
-                Assert.That(result, Is.EqualTo(((SingleTypeLibraryItem)viewModel.Items[0].UserData).ImplementationType));
+                Assert.That(
+                    result,
+                    Is.EqualTo(((SingleTypeLibraryItem)viewModel.Items[0].UserData).ImplementationType)
+                );
                 Assert.That(viewModel.Items.Any(item => item.DisplayName == word), Is.True);
             });
         }
@@ -380,14 +435,28 @@ public sealed class SelectLibraryItemSearchTests
     public async Task Enter_right_after_typing_does_not_pick_what_the_old_list_had_selected()
     {
         var host = new Button { Content = "Pick" };
-        var window = new Window { Content = host, Width = 320, Height = 480 };
-        var viewModel = new SelectLibraryItemDialogViewModel(TestShell.FontManager, TestShell.Library, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
+        var window = new Window
+        {
+            Content = host,
+            Width = 320,
+            Height = 480,
+        };
+        var viewModel = new SelectLibraryItemDialogViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            KnownLibraryItemFormats.FilterEffect,
+            typeof(FilterEffect)
+        );
         using var showAll = viewModel.ShowAll;
         using var searchText = viewModel.SearchText;
         try
         {
             window.Show();
-            Task<object?> picked = LibraryItemPickerHelper.ShowAsync(host, viewModel, KnownLibraryItemFormats.FilterEffect);
+            Task<object?> picked = LibraryItemPickerHelper.ShowAsync(
+                host,
+                viewModel,
+                KnownLibraryItemFormats.FilterEffect
+            );
             await viewModel.SearchTask;
             HeadlessTestHelpers.Render(3);
             string word = viewModel.Items[^1].DisplayName;
@@ -413,14 +482,28 @@ public sealed class SelectLibraryItemSearchTests
     public async Task The_pause_ending_after_Down_keeps_the_selection()
     {
         var host = new Button { Content = "Pick" };
-        var window = new Window { Content = host, Width = 320, Height = 480 };
-        var viewModel = new SelectLibraryItemDialogViewModel(TestShell.FontManager, TestShell.Library, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
+        var window = new Window
+        {
+            Content = host,
+            Width = 320,
+            Height = 480,
+        };
+        var viewModel = new SelectLibraryItemDialogViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            KnownLibraryItemFormats.FilterEffect,
+            typeof(FilterEffect)
+        );
         using var showAll = viewModel.ShowAll;
         using var searchText = viewModel.SearchText;
         try
         {
             window.Show();
-            Task<object?> picked = LibraryItemPickerHelper.ShowAsync(host, viewModel, KnownLibraryItemFormats.FilterEffect);
+            Task<object?> picked = LibraryItemPickerHelper.ShowAsync(
+                host,
+                viewModel,
+                KnownLibraryItemFormats.FilterEffect
+            );
             await viewModel.SearchTask;
             HeadlessTestHelpers.Render(3);
             string word = viewModel.Items[^1].DisplayName;
@@ -437,8 +520,10 @@ public sealed class SelectLibraryItemSearchTests
 
             Assert.That(viewModel.SelectedItem.Value, Is.SameAs(selected));
             Press(window, Key.Enter, PhysicalKey.Enter, "\r");
-            Assert.That(await picked.WaitAsync(TimeSpan.FromSeconds(5)),
-                Is.EqualTo(((SingleTypeLibraryItem)selected!.UserData).ImplementationType));
+            Assert.That(
+                await picked.WaitAsync(TimeSpan.FromSeconds(5)),
+                Is.EqualTo(((SingleTypeLibraryItem)selected!.UserData).ImplementationType)
+            );
         }
         finally
         {
@@ -450,7 +535,11 @@ public sealed class SelectLibraryItemSearchTests
     [AvaloniaTest]
     public async Task Going_back_to_the_earlier_text_after_ShowAll_searched_for_another_finds_it_again()
     {
-        PinnableLibraryItem[] items = [CreateItem(typeof(RectShape), "Rectangle"), CreateItem(typeof(EllipseShape), "Ellipse")];
+        PinnableLibraryItem[] items =
+        [
+            CreateItem(typeof(RectShape), "Rectangle"),
+            CreateItem(typeof(EllipseShape), "Ellipse"),
+        ];
         var viewModel = CreateViewModel(Task.FromResult(items), Task.FromResult(items));
         using var showAll = viewModel.ShowAll;
         using var searchText = viewModel.SearchText;
@@ -500,14 +589,23 @@ public sealed class SelectLibraryItemSearchTests
     }
 
     private static SelectLibraryItemDialogViewModel CreateViewModel(
-        Task<PinnableLibraryItem[]> preferred, Task<PinnableLibraryItem[]> all)
+        Task<PinnableLibraryItem[]> preferred,
+        Task<PinnableLibraryItem[]> all
+    )
     {
         Assert.That(TestShell.Library.GetTypesFromFormat(KnownLibraryItemFormats.Drawable), Is.Not.Empty);
-        return new SelectLibraryItemDialogViewModel(TestShell.FontManager, TestShell.Library, KnownLibraryItemFormats.Drawable, typeof(Drawable), preferred, all);
+        return new SelectLibraryItemDialogViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            KnownLibraryItemFormats.Drawable,
+            typeof(Drawable),
+            preferred,
+            all
+        );
     }
 
-    private static TaskCompletionSource<PinnableLibraryItem[]> CreateCompletion()
-        => new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static TaskCompletionSource<PinnableLibraryItem[]> CreateCompletion() =>
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private static PinnableLibraryItem CreateItem(Type type, string displayName, string? description = null)
     {
@@ -516,19 +614,13 @@ public sealed class SelectLibraryItemSearchTests
     }
 }
 
-public interface ILibraryPickerProbe
-{
-}
+public interface ILibraryPickerProbe { }
 
-public sealed class ConstructibleLibraryPickerProbe : ILibraryPickerProbe
-{
-}
+public sealed class ConstructibleLibraryPickerProbe : ILibraryPickerProbe { }
 
 public sealed class NonConstructibleLibraryPickerProbe(int value) : ILibraryPickerProbe
 {
     public int Value { get; } = value;
 }
 
-public struct ValueLibraryPickerProbe : ILibraryPickerProbe
-{
-}
+public struct ValueLibraryPickerProbe : ILibraryPickerProbe { }

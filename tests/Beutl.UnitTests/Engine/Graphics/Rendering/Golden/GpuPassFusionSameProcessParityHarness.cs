@@ -18,16 +18,15 @@ internal static class GpuPassFusionSameProcessParityHarness
     /// <param name="aaEdgeRegion">The antialiased crop the edge-band bounds apply to, when the workload has one.</param>
     public static GpuPassFusionParityResult AssertParity(
         Func<FusionMode, Bitmap> render,
-        PixelRect? aaEdgeRegion = null)
+        PixelRect? aaEdgeRegion = null
+    )
     {
         ArgumentNullException.ThrowIfNull(render);
 
         using Bitmap disabled = render(FusionMode.Disabled);
         using Bitmap enabled = render(FusionMode.Enabled);
 
-        string? nonFinite = ImageMetrics.FirstNonFinite(
-            ("fusion-disabled", disabled),
-            ("fusion-enabled", enabled));
+        string? nonFinite = ImageMetrics.FirstNonFinite(("fusion-disabled", disabled), ("fusion-enabled", enabled));
         Assert.That(nonFinite, Is.Null, "Same-process parity inputs must contain only finite RGBA16F values.");
 
         GpuPassFusionParityMetrics fullImage = Measure(disabled, enabled);
@@ -39,8 +38,10 @@ internal static class GpuPassFusionSameProcessParityHarness
             using Bitmap enabledCrop = Crop(enabled, region);
             GpuPassFusionParityMetrics cropMetrics = Measure(disabledCrop, enabledCrop);
             double edgeMeanError = ImageMetrics.EdgeBandMeanAbsoluteError(disabledCrop, enabledCrop);
-            RgbaMaximumError edgeMaximum =
-                ImageMetrics.EdgeBandMaximumAbsoluteErrorPerChannel(disabledCrop, enabledCrop);
+            RgbaMaximumError edgeMaximum = ImageMetrics.EdgeBandMaximumAbsoluteErrorPerChannel(
+                disabledCrop,
+                enabledCrop
+            );
             aaEdge = new GpuPassFusionAaParityMetrics(cropMetrics, edgeMeanError, edgeMaximum);
         }
 
@@ -55,23 +56,28 @@ internal static class GpuPassFusionSameProcessParityHarness
                 Assert.That(
                     edge.EdgeBandMeanError,
                     Is.LessThanOrEqualTo(MaximumAaEdgeMeanError),
-                    "AA edge-band mean error exceeded the fixed normal-CI bound.");
+                    "AA edge-band mean error exceeded the fixed normal-CI bound."
+                );
                 Assert.That(
                     edge.MaximumError.Red,
                     Is.LessThanOrEqualTo(MaximumAaEdgeChannelError),
-                    "AA edge red-channel maximum error exceeded the fixed normal-CI bound.");
+                    "AA edge red-channel maximum error exceeded the fixed normal-CI bound."
+                );
                 Assert.That(
                     edge.MaximumError.Green,
                     Is.LessThanOrEqualTo(MaximumAaEdgeChannelError),
-                    "AA edge green-channel maximum error exceeded the fixed normal-CI bound.");
+                    "AA edge green-channel maximum error exceeded the fixed normal-CI bound."
+                );
                 Assert.That(
                     edge.MaximumError.Blue,
                     Is.LessThanOrEqualTo(MaximumAaEdgeChannelError),
-                    "AA edge blue-channel maximum error exceeded the fixed normal-CI bound.");
+                    "AA edge blue-channel maximum error exceeded the fixed normal-CI bound."
+                );
                 Assert.That(
                     edge.MaximumError.Alpha,
                     Is.LessThanOrEqualTo(MaximumAaEdgeChannelError),
-                    "AA edge alpha-channel maximum error exceeded the fixed normal-CI bound.");
+                    "AA edge alpha-channel maximum error exceeded the fixed normal-CI bound."
+                );
             }
         }
 
@@ -84,7 +90,8 @@ internal static class GpuPassFusionSameProcessParityHarness
             ImageMetrics.Ssim(disabled, enabled),
             ImageMetrics.WindowedSsim(disabled, enabled, 16),
             ImageMetrics.MeanAbsoluteError(disabled, enabled),
-            ImageMetrics.AlphaMeanAbsoluteError(disabled, enabled));
+            ImageMetrics.AlphaMeanAbsoluteError(disabled, enabled)
+        );
     }
 
     private static void AssertMetrics(GpuPassFusionParityMetrics metrics, string region)
@@ -93,15 +100,14 @@ internal static class GpuPassFusionSameProcessParityHarness
         Assert.That(
             metrics.WindowedSsim,
             Is.GreaterThanOrEqualTo(MinimumWindowedSsim),
-            $"{region} minimum-window SSIM was too low.");
+            $"{region} minimum-window SSIM was too low."
+        );
         Assert.That(
             metrics.LinearRgbMae,
             Is.LessThanOrEqualTo(MaximumLinearRgbMae),
-            $"{region} linear RGB MAE was too high.");
-        Assert.That(
-            metrics.AlphaMae,
-            Is.LessThanOrEqualTo(MaximumAlphaMae),
-            $"{region} alpha MAE was too high.");
+            $"{region} linear RGB MAE was too high."
+        );
+        Assert.That(metrics.AlphaMae, Is.LessThanOrEqualTo(MaximumAlphaMae), $"{region} alpha MAE was too high.");
     }
 
     private static Bitmap Crop(Bitmap source, PixelRect region)
@@ -111,7 +117,8 @@ internal static class GpuPassFusionSameProcessParityHarness
             region.Height,
             BitmapColorType.RgbaF16,
             BitmapAlphaType.Premul,
-            BitmapColorSpace.LinearSrgb);
+            BitmapColorSpace.LinearSrgb
+        );
         for (int y = 0; y < region.Height; y++)
         {
             ReadOnlySpan<ushort> sourceRow = source.GetRow<ushort>(region.Y + y);
@@ -124,17 +131,20 @@ internal static class GpuPassFusionSameProcessParityHarness
 
     private static void ValidateCrop(PixelRect region, int width, int height)
     {
-        if (region.X < 0
+        if (
+            region.X < 0
             || region.Y < 0
             || region.Width <= 0
             || region.Height <= 0
             || region.Right > width
-            || region.Bottom > height)
+            || region.Bottom > height
+        )
         {
             throw new ArgumentOutOfRangeException(
                 nameof(region),
                 region,
-                $"AA edge region must be a non-empty subset of the {width}x{height} output.");
+                $"AA edge region must be a non-empty subset of the {width}x{height} output."
+            );
         }
     }
 }
@@ -143,13 +153,16 @@ internal readonly record struct GpuPassFusionParityMetrics(
     double Ssim,
     double WindowedSsim,
     double LinearRgbMae,
-    double AlphaMae);
+    double AlphaMae
+);
 
 internal readonly record struct GpuPassFusionAaParityMetrics(
     GpuPassFusionParityMetrics Crop,
     double EdgeBandMeanError,
-    RgbaMaximumError MaximumError);
+    RgbaMaximumError MaximumError
+);
 
 internal readonly record struct GpuPassFusionParityResult(
     GpuPassFusionParityMetrics FullImage,
-    GpuPassFusionAaParityMetrics? AaEdge);
+    GpuPassFusionAaParityMetrics? AaEdge
+);

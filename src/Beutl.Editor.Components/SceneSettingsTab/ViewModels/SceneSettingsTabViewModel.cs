@@ -26,40 +26,34 @@ public sealed class SceneSettingsTabViewModel : IToolContext, IPropertyLinkSelec
         _optionsProvider = editorContext.GetService<ITimelineOptionsProvider>()!;
         _linkSelection = editorContext.GetService<IPropertyLinkSelection>();
         IObservable<Media.PixelSize> frameSize = _scene.FrameSize.GetObservable();
-        Width = frameSize.Select(v => v.Width)
-            .ToReactiveProperty()
-            .DisposeWith(_disposable);
-        Height = frameSize.Select(v => v.Height)
-            .ToReactiveProperty()
-            .DisposeWith(_disposable);
-        StartInput = _scene.Start.GetObservable()
+        Width = frameSize.Select(v => v.Width).ToReactiveProperty().DisposeWith(_disposable);
+        Height = frameSize.Select(v => v.Height).ToReactiveProperty().DisposeWith(_disposable);
+        StartInput = _scene
+            .Start.GetObservable()
             .Select(TimeText.Format)
             .ToReactiveProperty()
             .DisposeWith(_disposable)!;
-        DurationInput = _scene.Duration.GetObservable()
+        DurationInput = _scene
+            .Duration.GetObservable()
             .Select(TimeText.Format)
             .ToReactiveProperty()
             .DisposeWith(_disposable)!;
-        LayerCount = _optionsProvider.Options.Select(x => x.MaxLayerCount)
+        LayerCount = _optionsProvider
+            .Options.Select(x => x.MaxLayerCount)
             .ToReactiveProperty()
             .DisposeWith(_disposable);
 
-        FrameRateInput = _scene.FrameRate.GetObservable()
+        FrameRateInput = _scene
+            .FrameRate.GetObservable()
             .Select(FrameRateText.Format)
             .ToReactiveProperty()
             .DisposeWith(_disposable)!;
 
-        SampleRate = _scene.SampleRate.GetObservable()
-            .ToReactiveProperty()
-            .DisposeWith(_disposable);
+        SampleRate = _scene.SampleRate.GetObservable().ToReactiveProperty().DisposeWith(_disposable);
 
-        ChannelLayout = _scene.ChannelLayout.GetObservable()
-            .ToReactiveProperty()
-            .DisposeWith(_disposable);
+        ChannelLayout = _scene.ChannelLayout.GetObservable().ToReactiveProperty().DisposeWith(_disposable);
 
-        MasterVolume = _scene.MasterVolume.GetObservable()
-            .ToReactiveProperty()
-            .DisposeWith(_disposable);
+        MasterVolume = _scene.MasterVolume.GetObservable().ToReactiveProperty().DisposeWith(_disposable);
 
         Width.SetValidateNotifyError(ValidateSize);
         Height.SetValidateNotifyError(ValidateSize);
@@ -71,67 +65,82 @@ public sealed class SceneSettingsTabViewModel : IToolContext, IPropertyLinkSelec
         StartInput.SetValidateNotifyError(StartValidator);
         DurationInput.SetValidateNotifyError(DurationValidator);
 
-        CanApply = Width.CombineLatest(Height, StartInput, DurationInput, LayerCount, MasterVolume)
+        CanApply = Width
+            .CombineLatest(Height, StartInput, DurationInput, LayerCount, MasterVolume)
             .CombineLatest(FrameRateInput, SampleRate)
-            .Select(_ => TryReadSceneSettings(out var _, out var _, out var _, out var _) && LayerCount.Value > 0 && MasterVolume.Value >= 0)
+            .Select(_ =>
+                TryReadSceneSettings(out var _, out var _, out var _, out var _)
+                && LayerCount.Value > 0
+                && MasterVolume.Value >= 0
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposable);
 
-        Apply = new AsyncReactiveCommand(CanApply)
-            .WithSubscribe(ApplyAsync)
-            .DisposeWith(_disposable);
+        Apply = new AsyncReactiveCommand(CanApply).WithSubscribe(ApplyAsync).DisposeWith(_disposable);
 
-        Revert = new ReactiveCommand()
-            .WithSubscribe(RevertInputs)
-            .DisposeWith(_disposable);
+        Revert = new ReactiveCommand().WithSubscribe(RevertInputs).DisposeWith(_disposable);
 
         Inputs = new SceneInputListViewModel(editorContext, _scene);
     }
 
     private async Task ApplyAsync()
     {
-        if (TryReadSceneSettings(out Media.PixelSize frameSize, out MediaTime start, out MediaTime duration, out Rational frameRate))
+        if (
+            TryReadSceneSettings(
+                out Media.PixelSize frameSize,
+                out MediaTime start,
+                out MediaTime duration,
+                out Rational frameRate
+            )
+        )
         {
             // Pause playback before rebuilding the renderer to avoid UI freeze. Pause also returns a pause
             // still draining the last frame, which IsPlaying no longer shows.
-            if ((frameSize != _scene.FrameSize.Value
+            if (
+                (
+                    frameSize != _scene.FrameSize.Value
                     || start != _scene.Start.Value
                     || duration != _scene.Duration.Value
                     || frameRate != _scene.FrameRate.Value
                     || SampleRate.Value != _scene.SampleRate.Value
-                    || ChannelLayout.Value != _scene.ChannelLayout.Value)
-                && _editorContext.GetService<IPreviewPlayer>() is { } player)
+                    || ChannelLayout.Value != _scene.ChannelLayout.Value
+                ) && _editorContext.GetService<IPreviewPlayer>() is { } player
+            )
             {
                 await player.Pause();
 
-                if (!TryReadSceneSettings(out frameSize, out start, out duration, out frameRate) || MasterVolume.Value < 0)
+                if (
+                    !TryReadSceneSettings(out frameSize, out start, out duration, out frameRate)
+                    || MasterVolume.Value < 0
+                )
                 {
                     // Pausing yielded to the UI thread, so the user may have invalidated an
                     // input meanwhile. Warn instead of returning silently.
-                    _editorContext.GetRequiredService<INotificationService>().ShowWarning(
-                        Strings.SceneSettings,
-                        MessageStrings.SceneSettings_ApplyCanceledInputsInvalid);
+                    _editorContext
+                        .GetRequiredService<INotificationService>()
+                        .ShowWarning(Strings.SceneSettings, MessageStrings.SceneSettings_ApplyCanceledInputsInvalid);
                     return;
                 }
             }
 
-            _editorContext.GetRequiredService<ISceneSettingsService>().Apply(
-                _scene,
-                new SceneSettings(
-                    frameSize,
-                    start,
-                    duration,
-                    frameRate,
-                    SampleRate.Value,
-                    ChannelLayout.Value,
-                    MasterVolume.Value));
+            _editorContext
+                .GetRequiredService<ISceneSettingsService>()
+                .Apply(
+                    _scene,
+                    new SceneSettings(
+                        frameSize,
+                        start,
+                        duration,
+                        frameRate,
+                        SampleRate.Value,
+                        ChannelLayout.Value,
+                        MasterVolume.Value
+                    )
+                );
             // A typed start that rounds to the stored one leaves Scene.Start unchanged, and the box would keep it.
             StartInput.Value = TimeText.Format(_scene.Start.Value);
 
-            _optionsProvider.Options.Value = _optionsProvider.Options.Value with
-            {
-                MaxLayerCount = LayerCount.Value
-            };
+            _optionsProvider.Options.Value = _optionsProvider.Options.Value with { MaxLayerCount = LayerCount.Value };
         }
     }
 
@@ -228,7 +237,11 @@ public sealed class SceneSettingsTabViewModel : IToolContext, IPropertyLinkSelec
     }
 
     private bool TryReadSceneSettings(
-        out Media.PixelSize frameSize, out MediaTime start, out MediaTime duration, out Rational frameRate)
+        out Media.PixelSize frameSize,
+        out MediaTime start,
+        out MediaTime duration,
+        out Rational frameRate
+    )
     {
         frameSize = new Media.PixelSize(Width.Value, Height.Value);
         Rational? parsedRate = FrameRateText.Parse(FrameRateInput.Value);
@@ -239,8 +252,10 @@ public sealed class SceneSettingsTabViewModel : IToolContext, IPropertyLinkSelec
         bool hasDuration = TimeText.TryParse(DurationInput.Value, _scene.Duration.Value, effectiveRate, out duration);
         return Width.Value > 0
             && Height.Value > 0
-            && hasStart && start >= MediaTime.Zero
-            && hasDuration && duration > MediaTime.Zero
+            && hasStart
+            && start >= MediaTime.Zero
+            && hasDuration
+            && duration > MediaTime.Zero
             && hasValidRate
             && SampleRate.Value > 0;
     }
@@ -254,13 +269,9 @@ public sealed class SceneSettingsTabViewModel : IToolContext, IPropertyLinkSelec
         _optionsProvider = null!;
     }
 
-    public void WriteToJson(JsonObject json)
-    {
-    }
+    public void WriteToJson(JsonObject json) { }
 
-    public void ReadFromJson(JsonObject json)
-    {
-    }
+    public void ReadFromJson(JsonObject json) { }
 
     public object? GetService(Type serviceType)
     {

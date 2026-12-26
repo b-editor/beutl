@@ -60,11 +60,7 @@ public interface IElementResizeService
     bool Slide(Scene scene, IReadOnlyList<ElementSlideLane> lanes, MediaTime delta);
 }
 
-public readonly record struct ElementResizeRequest(
-    Element Element,
-    MediaTime NewStart,
-    MediaTime NewLength,
-    int ZIndex)
+public readonly record struct ElementResizeRequest(Element Element, MediaTime NewStart, MediaTime NewLength, int ZIndex)
 {
     // Commands requesting an original source length must retain media limits
     // even when ordinary edge resizing is allowed to extend beyond the source.

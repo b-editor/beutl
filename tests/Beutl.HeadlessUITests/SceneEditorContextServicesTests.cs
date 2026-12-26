@@ -60,7 +60,10 @@ public class SceneEditorContextServicesTests
         RuntimeComponentManager components = TestShell.Components;
         var extensionProvider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         var editorService = new EditorService(
-            extensionProvider, TestShell.CreateEditorServices().Add(() => components), TestShell.Sessions);
+            extensionProvider,
+            TestShell.CreateEditorServices().Add(() => components),
+            TestShell.Sessions
+        );
         IEditorContextServices services = new EditorContextServices(editorService, extensionProvider);
 
         Assert.That(services.TryGetService(out RuntimeComponentManager? resolved), Is.True);
@@ -74,11 +77,15 @@ public class SceneEditorContextServicesTests
         Directory.CreateDirectory(workspace);
         var scene = new Scene(640, 480, "trycreatecontext")
         {
-            Uri = new Uri(Path.Combine(workspace, "trycreatecontext.scene"))
+            Uri = new Uri(Path.Combine(workspace, "trycreatecontext.scene")),
         };
 
         var extensionProvider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editorService = new EditorService(extensionProvider, TestShell.MainViewModel.AppServices, TestShell.Sessions);
+        var editorService = new EditorService(
+            extensionProvider,
+            TestShell.MainViewModel.AppServices,
+            TestShell.Sessions
+        );
         IEditorContextServices services = new FakeEditorContextServices(editorService, extensionProvider);
 
         bool created = SceneEditorExtension.Instance.TryCreateContext(scene, services, out IEditorContext? context);
@@ -88,7 +95,8 @@ public class SceneEditorContextServicesTests
             Assert.That(
                 created,
                 Is.True,
-                "TryCreateContext must accept any IEditorContextServices, not only the host's concrete type.");
+                "TryCreateContext must accept any IEditorContextServices, not only the host's concrete type."
+            );
             Assert.That(context, Is.Not.Null);
             Assert.That(context, Is.InstanceOf<EditViewModel>());
         }

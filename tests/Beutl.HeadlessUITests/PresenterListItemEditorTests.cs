@@ -30,7 +30,12 @@ public sealed class PresenterListItemEditorTests
         group.Children.Add(new DrawablePresenter());
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<Drawable>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -55,18 +60,31 @@ public sealed class PresenterListItemEditorTests
         group.Children.Add(new FilterEffectPresenter());
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<FilterEffect>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
             await Task.Delay(350);
             HeadlessTestHelpers.Render(3);
 
-            ReferenceEditor presenterEditor = window.GetVisualDescendants().OfType<FilterEffectListItemEditor>().Single()
-                .GetVisualDescendants().OfType<ReferenceEditor>().Single();
+            ReferenceEditor presenterEditor = window
+                .GetVisualDescendants()
+                .OfType<FilterEffectListItemEditor>()
+                .Single()
+                .GetVisualDescendants()
+                .OfType<ReferenceEditor>()
+                .Single();
             presenterEditor.RaiseEvent(new RoutedEventArgs(ReferenceEditor.SelectTargetRequestedEvent));
             HeadlessTestHelpers.Render();
-            Assert.That(window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Count(), Is.EqualTo(1));
+            Assert.That(
+                window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Count(),
+                Is.EqualTo(1)
+            );
 
             presenterEditor.RaiseEvent(new RoutedEventArgs(ReferenceEditor.SelectTargetRequestedEvent));
             HeadlessTestHelpers.Render();
@@ -74,7 +92,10 @@ public sealed class PresenterListItemEditorTests
 
             presenterEditor.RaiseEvent(new RoutedEventArgs(ReferenceEditor.SelectTargetRequestedEvent));
             HeadlessTestHelpers.Render();
-            Assert.That(window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Count(), Is.EqualTo(1));
+            Assert.That(
+                window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Count(),
+                Is.EqualTo(1)
+            );
         }
         finally
         {
@@ -85,10 +106,13 @@ public sealed class PresenterListItemEditorTests
     private static ListEditorViewModel<T> CreateList<T>(IPropertyAdapter<ICoreList<T>> adapter, HistoryScope history)
     {
         var list = new ListEditorViewModel<T>(adapter);
-        list.Accept(new ServiceVisitor(
-            (typeof(HistoryManager), history.History),
-            (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-            (typeof(ExtensionProvider), TestShell.Extensions)));
+        list.Accept(
+            new ServiceVisitor(
+                (typeof(HistoryManager), history.History),
+                (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+                (typeof(ExtensionProvider), TestShell.Extensions)
+            )
+        );
         list.IsExpanded.Value = true;
         return list;
     }

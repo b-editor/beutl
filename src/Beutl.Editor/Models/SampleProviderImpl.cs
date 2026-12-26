@@ -30,16 +30,22 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
     private bool _disposed;
 
     public SampleProviderImpl(Scene scene, SceneComposer composer, long sampleRate, Subject<MediaTime> progress)
-        : this(scene, composer, sampleRate, progress, AudioChannelLayout.Stereo)
-    {
-    }
+        : this(scene, composer, sampleRate, progress, AudioChannelLayout.Stereo) { }
 
-    public SampleProviderImpl(Scene scene, SceneComposer composer, long sampleRate, Subject<MediaTime> progress,
-        AudioChannelLayout outputLayout)
+    public SampleProviderImpl(
+        Scene scene,
+        SceneComposer composer,
+        long sampleRate,
+        Subject<MediaTime> progress,
+        AudioChannelLayout outputLayout
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(outputLayout.ChannelCount, nameof(outputLayout));
         ChannelLayout = outputLayout;
-        _matrix = composer.ChannelLayout == outputLayout ? null : AudioChannelMatrix.Create(composer.ChannelLayout, outputLayout);
+        _matrix =
+            composer.ChannelLayout == outputLayout
+                ? null
+                : AudioChannelMatrix.Create(composer.ChannelLayout, outputLayout);
         _composer = composer;
         _sampleRate = sampleRate;
         _progress = progress;
@@ -56,7 +62,8 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
                 FullMode = BoundedChannelFullMode.Wait,
                 SingleReader = true,
                 SingleWriter = true,
-            });
+            }
+        );
 
         _producerTask = Task.Run(ComposeSamplesAsync, _cts.Token);
     }
@@ -81,7 +88,7 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
         int available = (int)Math.Min(length, _sampleCount - offset);
         try
         {
-            for (int written = 0; written < available;)
+            for (int written = 0; written < available; )
             {
                 if (_chunk == null || _chunkPosition == _chunk.SampleCount)
                 {
@@ -94,7 +101,9 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
                 int copyLength = Math.Min(available - written, _chunk.SampleCount - _chunkPosition);
                 for (int channel = 0; channel < ChannelLayout.ChannelCount; channel++)
                 {
-                    _chunk.GetChannelData(channel).Slice(_chunkPosition, copyLength)
+                    _chunk
+                        .GetChannelData(channel)
+                        .Slice(_chunkPosition, copyLength)
                         .CopyTo(audio.GetChannelData(channel)[written..]);
                 }
 
@@ -142,9 +151,7 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
                 }
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "An error occurred while composing samples.");
@@ -174,8 +181,8 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
     {
         AudioBuffer buffer = _composer.ComposePlayback(
             new TimeRange(_range.Start + MediaTime.FromSamples(offset, (int)_sampleRate), MediaTime.FromSeconds(1)),
-            _range.End)
-                     ?? throw new InvalidOperationException("composer.Composeがnullを返しました。");
+            _range.End
+        ) ?? throw new InvalidOperationException("composer.Composeがnullを返しました。");
         if (_matrix != null)
         {
             using var input = buffer;
@@ -195,7 +202,8 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _cts.Cancel();
 
@@ -205,9 +213,7 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
             {
                 _producerTask.Wait();
             }
-            catch
-            {
-            }
+            catch { }
         }
 
         while (_channel.Reader.TryRead(out AudioBuffer? chunk))

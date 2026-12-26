@@ -23,7 +23,12 @@ public sealed class ReduceMotionTests
         public Scene(Control content)
         {
             Configuration.ViewConfig.ReduceMotion.Value = true;
-            Window = new Window { Content = content, Width = 200, Height = 200 };
+            Window = new Window
+            {
+                Content = content,
+                Width = 200,
+                Height = 200,
+            };
             ControlConfiguration.SetConfiguration(Window, Configuration);
             Window.Show();
             HeadlessTestHelpers.Render(2);
@@ -118,7 +123,16 @@ public sealed class ReduceMotionTests
     public void A_reveal_host_takes_its_height_at_once_and_moves_again_once_the_setting_is_off()
     {
         var host = new RevealHost { Child = new Border { Height = 40 } };
-        using var scene = new Scene(new StackPanel { Children = { host, new Border { Height = 20 } } });
+        using var scene = new Scene(
+            new StackPanel
+            {
+                Children =
+                {
+                    host,
+                    new Border { Height = 20 },
+                },
+            }
+        );
 
         host.IsOpen = true;
         scene.Clock.NextFrame();
@@ -174,7 +188,12 @@ public sealed class ReduceMotionTests
     [AvaloniaTest]
     public void What_settles_in_the_timeline_is_there_by_the_next_frames()
     {
-        var clip = new Border { Width = 10, Height = 10, HorizontalAlignment = HorizontalAlignment.Left };
+        var clip = new Border
+        {
+            Width = 10,
+            Height = 10,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
         using var scene = new Scene(clip);
 
         Task settled = TimelineSettleAnimation
@@ -197,7 +216,12 @@ public sealed class ReduceMotionTests
         ImplicitMotion.SetAnimatesOffset(moving, true);
         var configuration = new GlobalConfiguration();
         configuration.ViewConfig.ReduceMotion.Value = true;
-        var window = new Window { Content = new StackPanel { Children = { spacer, moving } }, Width = 200, Height = 200 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { spacer, moving } },
+            Width = 200,
+            Height = 200,
+        };
         ControlConfiguration.SetConfiguration(window, configuration);
         try
         {
@@ -240,7 +264,12 @@ public sealed class ReduceMotionTests
         config.ReduceMotion.Value = false;
         using var viewModel = new ViewSettingsPageViewModel(TestShell.Configuration.ViewConfig);
         var page = new ViewSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 700,
+        };
         try
         {
             window.Show();

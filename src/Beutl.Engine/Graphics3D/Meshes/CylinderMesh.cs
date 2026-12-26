@@ -58,7 +58,13 @@ public sealed partial class CylinderMesh : Mesh
     /// The cylinder stands on the Y axis, centered on the origin. Left open, it also gets an inside wall.
     /// </remarks>
     public static void GenerateCylinder(
-        float radius, float height, int segments, bool capped, out Vertex3D[] vertices, out uint[] indices)
+        float radius,
+        float height,
+        int segments,
+        bool capped,
+        out Vertex3D[] vertices,
+        out uint[] indices
+    )
     {
         segments = Math.Max(segments, 3);
         float halfHeight = height * 0.5f;
@@ -72,7 +78,8 @@ public sealed partial class CylinderMesh : Mesh
                 new ProfileRow(radius, halfHeight, NormalRadial: 1, NormalY: 0, V: 0),
                 new ProfileRow(radius, -halfHeight, NormalRadial: 1, NormalY: 0, V: 1),
             ],
-            segments);
+            segments
+        );
 
         if (capped)
         {

@@ -28,5 +28,5 @@ public enum BlendOp
     /// <summary>
     /// Result = max(Source, Destination).
     /// </summary>
-    Max = 4
+    Max = 4,
 }

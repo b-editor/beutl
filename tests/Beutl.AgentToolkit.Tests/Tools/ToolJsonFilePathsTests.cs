@@ -36,13 +36,13 @@ public sealed class ToolJsonFilePathsTests
         var scene = new Scene(640, 360, "日本語シーン")
         {
             Duration = { Value = MediaTime.FromSeconds(3) },
-            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+            Uri = new Uri(Path.Combine(dir, "Scene.scene")),
         };
         var element = new Element
         {
             Name = { Value = "タイトル" },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "title.belm"))
+            Uri = new Uri(Path.Combine(dir, "title.belm")),
         };
         element.AddObject(new TextBlock { Text = { Value = "こんにちは" } });
         scene.Children.Add(element);
@@ -93,16 +93,18 @@ public sealed class ToolJsonFilePathsTests
         {
             Name = { Value = "target" },
             Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(dir, "target.belm"))
+            Uri = new Uri(Path.Combine(dir, "target.belm")),
         };
         element.AddObject(new TextBlock { Text = { Value = "Scoped" } });
         scene.Children.Add(element);
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "sibling" },
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(dir, "sibling.belm"))
-        });
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "sibling" },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(Path.Combine(dir, "sibling.belm")),
+            }
+        );
 
         using var session = new AgentToolkitTestSession(scene);
         AgentSessionManager manager = session.CreateManager();
@@ -113,7 +115,8 @@ public sealed class ToolJsonFilePathsTests
 
         ToolResult<ReadDocumentResponse> blocked = query.ReadDocument(
             rootId: element.Id.Value.ToString(),
-            outputPath: outputPath);
+            outputPath: outputPath
+        );
         Assert.Multiple(() =>
         {
             Assert.That(blocked.IsSuccess, Is.False);
@@ -124,7 +127,8 @@ public sealed class ToolJsonFilePathsTests
         ToolResult<ReadDocumentResponse> overwritten = query.ReadDocument(
             rootId: element.Id.Value.ToString(),
             outputPath: outputPath,
-            confirmOverwrite: true);
+            confirmOverwrite: true
+        );
         Assert.That(overwritten.IsSuccess, Is.True, overwritten.Error?.Message);
         JsonObject parsed = JsonNode.Parse(File.ReadAllText(outputPath, Encoding.UTF8))!.AsObject();
         Assert.Multiple(() =>
@@ -144,7 +148,8 @@ public sealed class ToolJsonFilePathsTests
 
         ToolResult<ReadDocumentResponse> result = query.ReadDocument(
             rootId: Guid.NewGuid().ToString(),
-            outputPath: outputPath);
+            outputPath: outputPath
+        );
 
         Assert.Multiple(() =>
         {
@@ -181,7 +186,7 @@ public sealed class ToolJsonFilePathsTests
         var scene = new Scene(640, 360, "Scene")
         {
             Duration = { Value = MediaTime.FromSeconds(5) },
-            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+            Uri = new Uri(Path.Combine(dir, "Scene.scene")),
         };
         using var session = new AgentToolkitTestSession(scene);
         EditTools edits = session.CreateEditTools();
@@ -202,8 +207,9 @@ public sealed class ToolJsonFilePathsTests
                         new JsonObject
                         {
                             ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
-                            ["Text"] = "Hello 1"
-                        })
+                            ["Text"] = "Hello 1",
+                        }
+                    ),
                 },
                 new JsonObject
                 {
@@ -216,15 +222,18 @@ public sealed class ToolJsonFilePathsTests
                         new JsonObject
                         {
                             ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
-                            ["Text"] = "Hello 2"
-                        })
-                })
+                            ["Text"] = "Hello 2",
+                        }
+                    ),
+                }
+            ),
         };
         File.WriteAllText(patchPath, patch.ToJsonString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
         ToolResult<ApplyEditResponse> result = edits.ApplyEdit(
             patchPath: patchPath,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
@@ -248,13 +257,13 @@ public sealed class ToolJsonFilePathsTests
         var scene = new Scene(640, 360, "Original")
         {
             Duration = { Value = MediaTime.FromSeconds(5) },
-            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+            Uri = new Uri(Path.Combine(dir, "Scene.scene")),
         };
         var element = new Element
         {
             Name = { Value = "Before" },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "el.belm"))
+            Uri = new Uri(Path.Combine(dir, "el.belm")),
         };
         scene.Children.Add(element);
 
@@ -285,14 +294,14 @@ public sealed class ToolJsonFilePathsTests
         var scene = new Scene(640, 360, "Scene")
         {
             Duration = { Value = MediaTime.FromSeconds(5) },
-            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+            Uri = new Uri(Path.Combine(dir, "Scene.scene")),
         };
         var locked = new Element
         {
             Name = { Value = "Locked" },
             IsLocked = { Value = true },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "locked.belm"))
+            Uri = new Uri(Path.Combine(dir, "locked.belm")),
         };
         scene.Children.Add(locked);
 
@@ -307,14 +316,16 @@ public sealed class ToolJsonFilePathsTests
                 {
                     ["Id"] = locked.Id.Value.ToString(),
                     ["IsLocked"] = false,
-                    ["Name"] = "Tampered"
-                })
+                    ["Name"] = "Tampered",
+                }
+            ),
         };
         File.WriteAllText(patchPath, patch.ToJsonString(), Encoding.UTF8);
 
         ToolResult<ApplyEditResponse> result = edits.ApplyEdit(
             patchPath: patchPath,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -347,29 +358,34 @@ public sealed class ToolJsonFilePathsTests
         ToolResult<ApplyEditResponse> bothInlineAndPath = edits.ApplyEdit(
             patch: new JsonObject(),
             patchPath: arrayPath,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         ToolResult<ApplyEditResponse> bothPaths = edits.ApplyEdit(
             desiredPath: arrayPath,
             patchPath: arrayPath,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         ToolResult<ApplyEditResponse> relative = edits.ApplyEdit(
             patchPath: "patch.json",
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         ToolResult<ApplyEditResponse> missing = edits.ApplyEdit(
             patchPath: missingPath,
-            schemaVersion: SchemaVersion.Current);
-        ToolResult<ApplyEditResponse> directory = edits.ApplyEdit(
-            patchPath: dir,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
+        ToolResult<ApplyEditResponse> directory = edits.ApplyEdit(patchPath: dir, schemaVersion: SchemaVersion.Current);
         ToolResult<ApplyEditResponse> wrongRoot = edits.ApplyEdit(
             patchPath: arrayPath,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         ToolResult<ApplyEditResponse> malformed = edits.ApplyEdit(
             desiredPath: malformedPath,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         ToolResult<ApplyEditResponse> invalidUtf8 = edits.ApplyEdit(
             patchPath: invalidUtf8Path,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -395,21 +411,20 @@ public sealed class ToolJsonFilePathsTests
 
         NodeGraphOperation[] ops = NodeGraphTestScene.OnePass(
             NodeGraphTestScene.TintCode,
-            new JsonObject
-            {
-                ["In.params.tint"] = "1,0.5,0.25,1",
-                ["In.params.amount"] = 0.5
-            });
+            new JsonObject { ["In.params.tint"] = "1,0.5,0.25,1", ["In.params.amount"] = 0.5 }
+        );
         string opsPath = Path.Combine(dir, "ops.json");
         File.WriteAllText(
             opsPath,
             JsonSerializer.Serialize(ops, JsonSerializerOptions.Web),
-            new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: true)
+        );
 
         ToolResult<EditNodeGraphResponse> preview = scene.Tools.EditNodeGraph(
             scene.GraphId,
             validateOnly: true,
-            operationsPath: opsPath);
+            operationsPath: opsPath
+        );
         Assert.Multiple(() =>
         {
             Assert.That(preview.IsSuccess, Is.True, preview.Error?.Message);
@@ -418,9 +433,7 @@ public sealed class ToolJsonFilePathsTests
             Assert.That(scene.Graph.Nodes, Is.Empty);
         });
 
-        ToolResult<EditNodeGraphResponse> applied = scene.Tools.EditNodeGraph(
-            scene.GraphId,
-            operationsPath: opsPath);
+        ToolResult<EditNodeGraphResponse> applied = scene.Tools.EditNodeGraph(scene.GraphId, operationsPath: opsPath);
         Assert.That(applied.IsSuccess, Is.True, applied.Error?.Message);
         Assert.Multiple(() =>
         {
@@ -451,20 +464,46 @@ public sealed class ToolJsonFilePathsTests
         File.WriteAllText(nullItemPath, "[null]", Encoding.UTF8);
 
         string badFieldTypePath = Path.Combine(dir, "bad-type.json");
-        File.WriteAllText(badFieldTypePath, "[{\"op\":\"add\",\"type\":\"TimeNode\",\"position\":\"nope\"}]", Encoding.UTF8);
+        File.WriteAllText(
+            badFieldTypePath,
+            "[{\"op\":\"add\",\"type\":\"TimeNode\",\"position\":\"nope\"}]",
+            Encoding.UTF8
+        );
 
         string unknownFieldPath = Path.Combine(dir, "unknown-field.json");
         File.WriteAllText(unknownFieldPath, "[{\"op\":\"add\",\"ref\":\"t\",\"typ\":\"TimeNode\"}]", Encoding.UTF8);
 
         ToolResult<EditNodeGraphResponse> empty = scene.Tools.EditNodeGraph(scene.GraphId, operationsPath: emptyPath);
         ToolResult<EditNodeGraphResponse> neither = scene.Tools.EditNodeGraph(scene.GraphId);
-        ToolResult<EditNodeGraphResponse> both = scene.Tools.EditNodeGraph(scene.GraphId, operations: [], operationsPath: emptyPath);
-        ToolResult<EditNodeGraphResponse> relative = scene.Tools.EditNodeGraph(scene.GraphId, operationsPath: "ops.json");
-        ToolResult<EditNodeGraphResponse> missing = scene.Tools.EditNodeGraph(scene.GraphId, operationsPath: Path.Combine(dir, "missing.json"));
-        ToolResult<EditNodeGraphResponse> objectRoot = scene.Tools.EditNodeGraph(scene.GraphId, operationsPath: objectRootPath);
-        ToolResult<EditNodeGraphResponse> nullItem = scene.Tools.EditNodeGraph(scene.GraphId, operationsPath: nullItemPath);
-        ToolResult<EditNodeGraphResponse> badFieldType = scene.Tools.EditNodeGraph(scene.GraphId, operationsPath: badFieldTypePath);
-        ToolResult<EditNodeGraphResponse> unknownField = scene.Tools.EditNodeGraph(scene.GraphId, operationsPath: unknownFieldPath);
+        ToolResult<EditNodeGraphResponse> both = scene.Tools.EditNodeGraph(
+            scene.GraphId,
+            operations: [],
+            operationsPath: emptyPath
+        );
+        ToolResult<EditNodeGraphResponse> relative = scene.Tools.EditNodeGraph(
+            scene.GraphId,
+            operationsPath: "ops.json"
+        );
+        ToolResult<EditNodeGraphResponse> missing = scene.Tools.EditNodeGraph(
+            scene.GraphId,
+            operationsPath: Path.Combine(dir, "missing.json")
+        );
+        ToolResult<EditNodeGraphResponse> objectRoot = scene.Tools.EditNodeGraph(
+            scene.GraphId,
+            operationsPath: objectRootPath
+        );
+        ToolResult<EditNodeGraphResponse> nullItem = scene.Tools.EditNodeGraph(
+            scene.GraphId,
+            operationsPath: nullItemPath
+        );
+        ToolResult<EditNodeGraphResponse> badFieldType = scene.Tools.EditNodeGraph(
+            scene.GraphId,
+            operationsPath: badFieldTypePath
+        );
+        ToolResult<EditNodeGraphResponse> unknownField = scene.Tools.EditNodeGraph(
+            scene.GraphId,
+            operationsPath: unknownFieldPath
+        );
 
         Assert.Multiple(() =>
         {
@@ -491,8 +530,9 @@ public sealed class ToolJsonFilePathsTests
         string path = Path.Combine(dir, "oversized.json");
         File.WriteAllText(path, "{\"data\":\"" + new string('a', 256) + "\"}", Encoding.UTF8);
 
-        ToolError error = Assert.Throws<ReconcileException>(() =>
-            ToolJsonFiles.ReadObject(path, "patchPath", maxBytes: 64))!.Error;
+        ToolError error = Assert
+            .Throws<ReconcileException>(() => ToolJsonFiles.ReadObject(path, "patchPath", maxBytes: 64))!
+            .Error;
 
         Assert.Multiple(() =>
         {
@@ -506,7 +546,9 @@ public sealed class ToolJsonFilePathsTests
     public async Task Mcp_round_trip_supports_read_document_output_path_apply_edit_paths_and_edit_node_graph_operations_path()
     {
         string workspace = TestWorkspace.CreateDirectory();
-        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
 
         IList<McpClientTool> tools = await client.ListToolsAsync();
@@ -516,7 +558,9 @@ public sealed class ToolJsonFilePathsTests
             Assert.That(applyProps.TryGetProperty("desiredPath", out _), Is.True);
             Assert.That(applyProps.TryGetProperty("patchPath", out _), Is.True);
 
-            JsonElement graphProps = tools.Single(t => t.Name == "edit_node_graph").JsonSchema.GetProperty("properties");
+            JsonElement graphProps = tools
+                .Single(t => t.Name == "edit_node_graph")
+                .JsonSchema.GetProperty("properties");
             Assert.That(graphProps.TryGetProperty("operationsPath", out _), Is.True);
 
             JsonElement readProps = tools.Single(t => t.Name == "read_document").JsonSchema.GetProperty("properties");
@@ -524,23 +568,24 @@ public sealed class ToolJsonFilePathsTests
             Assert.That(readProps.TryGetProperty("confirmOverwrite", out _), Is.True);
         });
 
-        CallToolResult created = await client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = Path.Combine(workspace, "file-paths.bep"),
-            ["width"] = 320,
-            ["height"] = 180,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:03"
-        });
+        CallToolResult created = await client.CallToolAsync(
+            "create_project",
+            new Dictionary<string, object?>
+            {
+                ["path"] = Path.Combine(workspace, "file-paths.bep"),
+                ["width"] = 320,
+                ["height"] = 180,
+                ["frameRate"] = 30,
+                ["duration"] = "00:00:03",
+            }
+        );
         ToolResult<JsonObject> createResult = ToolResultReader.Read<JsonObject>(created);
         Assert.That(createResult.IsSuccess, Is.True, createResult.Error?.Message);
 
         string readPath = Path.Combine(workspace, "scene-read.json");
         ToolResult<ReadDocumentResponse> read = ToolResultReader.Read<ReadDocumentResponse>(
-            await client.CallToolAsync("read_document", new Dictionary<string, object?>
-            {
-                ["outputPath"] = readPath
-            }));
+            await client.CallToolAsync("read_document", new Dictionary<string, object?> { ["outputPath"] = readPath })
+        );
         Assert.That(read.IsSuccess, Is.True, read.Error?.Message);
         Assert.That(read.Value!.Document, Is.Null);
         Assert.That(File.Exists(read.Value.OutputPath!), Is.True);
@@ -564,19 +609,21 @@ public sealed class ToolJsonFilePathsTests
                             ["Height"] = 100,
                             ["FilterEffect"] = new JsonObject
                             {
-                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(NodeGraphFilterEffect))
-                            }
-                        })
-                })
+                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(NodeGraphFilterEffect)),
+                            },
+                        }
+                    ),
+                }
+            ),
         };
         File.WriteAllText(patchPath, addGraphPatch.ToJsonString(), Encoding.UTF8);
 
         ToolResult<ApplyEditResponse> applied = ToolResultReader.Read<ApplyEditResponse>(
-            await client.CallToolAsync("apply_edit", new Dictionary<string, object?>
-            {
-                ["patchPath"] = patchPath,
-                ["schemaVersion"] = SchemaVersion.Current
-            }));
+            await client.CallToolAsync(
+                "apply_edit",
+                new Dictionary<string, object?> { ["patchPath"] = patchPath, ["schemaVersion"] = SchemaVersion.Current }
+            )
+        );
         Assert.That(applied.IsSuccess, Is.True, applied.Error?.Message);
         string graphId = applied.Value!.CreatedIds.Single(id => id.Type?.Contains("NodeGraphFilterEffect") == true).Id;
 
@@ -586,17 +633,24 @@ public sealed class ToolJsonFilePathsTests
             JsonSerializer.Serialize(
                 new[]
                 {
-                    new NodeGraphOperation { Op = "add", Ref = "time", Type = "TimeNode" }
+                    new NodeGraphOperation
+                    {
+                        Op = "add",
+                        Ref = "time",
+                        Type = "TimeNode",
+                    },
                 },
-                JsonSerializerOptions.Web),
-            Encoding.UTF8);
+                JsonSerializerOptions.Web
+            ),
+            Encoding.UTF8
+        );
 
         ToolResult<EditNodeGraphResponse> editedGraph = ToolResultReader.Read<EditNodeGraphResponse>(
-            await client.CallToolAsync("edit_node_graph", new Dictionary<string, object?>
-            {
-                ["graphId"] = graphId,
-                ["operationsPath"] = opsPath
-            }));
+            await client.CallToolAsync(
+                "edit_node_graph",
+                new Dictionary<string, object?> { ["graphId"] = graphId, ["operationsPath"] = opsPath }
+            )
+        );
 
         Assert.That(editedGraph.IsSuccess, Is.True, editedGraph.Error?.Message);
         Assert.Multiple(() =>

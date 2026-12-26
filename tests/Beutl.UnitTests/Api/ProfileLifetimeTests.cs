@@ -19,7 +19,12 @@ public sealed class ProfileLifetimeTests
         var releaseRequest = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var handler = new BlockingHandler(requestStarted, releaseRequest);
         using var httpClient = new HttpClient(handler);
-        var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var profile = new Profile(ApiTestAuthentication.CreateProfileResponse(), app);
 
         Task refresh = profile.RefreshAsync(CancellationToken.None);
@@ -28,7 +33,8 @@ public sealed class ProfileLifetimeTests
         await app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await refresh.WaitAsync(TimeSpan.FromSeconds(5)));
+            await refresh.WaitAsync(TimeSpan.FromSeconds(5))
+        );
     }
 
     [Test]
@@ -38,7 +44,12 @@ public sealed class ProfileLifetimeTests
         var releaseRequest = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var handler = new BlockingHandler(requestStarted, releaseRequest);
         using var httpClient = new HttpClient(handler);
-        var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var profile = new Profile(ApiTestAuthentication.CreateProfileResponse(), app);
 
         Task getPackages = profile.GetPackagesAsync(CancellationToken.None);
@@ -47,7 +58,8 @@ public sealed class ProfileLifetimeTests
         await app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await getPackages.WaitAsync(TimeSpan.FromSeconds(5)));
+            await getPackages.WaitAsync(TimeSpan.FromSeconds(5))
+        );
     }
 
     [Test]
@@ -55,27 +67,36 @@ public sealed class ProfileLifetimeTests
     {
         var requestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseRequest = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var handler = new DelegateHttpHandler(async (request, cancellationToken) =>
-        {
-            requestStarted.TrySetResult();
-            await releaseRequest.Task;
-            // Return a valid, different profile even though the token was cancelled; the method must
-            // recheck the lifetime token before publishing the refreshed state.
-            return new HttpResponseMessage(HttpStatusCode.OK)
+        using var handler = new DelegateHttpHandler(
+            async (request, cancellationToken) =>
             {
-                Content = JsonContent.Create(new ProfileResponse
+                requestStarted.TrySetResult();
+                await releaseRequest.Task;
+                // Return a valid, different profile even though the token was cancelled; the method must
+                // recheck the lifetime token before publishing the refreshed state.
+                return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Id = "test-user",
-                    Name = "test",
-                    DisplayName = "Refreshed",
-                    Bio = null,
-                    IconId = null,
-                    IconUrl = null,
-                })
-            };
-        });
+                    Content = JsonContent.Create(
+                        new ProfileResponse
+                        {
+                            Id = "test-user",
+                            Name = "test",
+                            DisplayName = "Refreshed",
+                            Bio = null,
+                            IconId = null,
+                            IconUrl = null,
+                        }
+                    ),
+                };
+            }
+        );
         using var httpClient = new HttpClient(handler);
-        var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var profile = new Profile(ApiTestAuthentication.CreateProfileResponse(), app);
 
         Task refresh = profile.RefreshAsync(CancellationToken.None);
@@ -84,7 +105,8 @@ public sealed class ProfileLifetimeTests
         releaseRequest.TrySetResult();
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await refresh.WaitAsync(TimeSpan.FromSeconds(5)));
+            await refresh.WaitAsync(TimeSpan.FromSeconds(5))
+        );
         Assert.That(profile.DisplayName.Value, Is.EqualTo("Test User"));
     }
 
@@ -93,19 +115,25 @@ public sealed class ProfileLifetimeTests
     {
         var requestCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         BeutlApiApplication? appRef = null;
-        using var handler = new DelegateHttpHandler((request, cancellationToken) =>
-        {
-            requestCompleted.TrySetResult();
-            // Dispose the application while the empty response is being processed, so the
-            // lifetime token is cancelled before GetPackagesAsync returns its final array.
-            appRef?.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        using var handler = new DelegateHttpHandler(
+            (request, cancellationToken) =>
             {
-                Content = new StringContent("[]")
-            });
-        });
+                requestCompleted.TrySetResult();
+                // Dispose the application while the empty response is being processed, so the
+                // lifetime token is cancelled before GetPackagesAsync returns its final array.
+                appRef?.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                return Task.FromResult(
+                    new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]") }
+                );
+            }
+        );
         using var httpClient = new HttpClient(handler);
-        var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         appRef = app;
         var profile = new Profile(ApiTestAuthentication.CreateProfileResponse(), app);
 
@@ -113,35 +141,38 @@ public sealed class ProfileLifetimeTests
         await requestCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await getPackages.WaitAsync(TimeSpan.FromSeconds(5)));
+            await getPackages.WaitAsync(TimeSpan.FromSeconds(5))
+        );
     }
 
     [Test]
     public async Task RefreshAsync_PreCanceledToken_Throws()
     {
         using var httpClient = new HttpClient();
-        var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         AuthenticatedUser user = ApiTestAuthentication.CreateUser(app);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await user.RefreshAsync(cancellation.Token));
+        await Assert.CatchAsync<OperationCanceledException>(async () => await user.RefreshAsync(cancellation.Token));
     }
 
-    private sealed class BlockingHandler(
-        TaskCompletionSource requestStarted,
-        TaskCompletionSource releaseRequest) : HttpMessageHandler
+    private sealed class BlockingHandler(TaskCompletionSource requestStarted, TaskCompletionSource releaseRequest)
+        : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             requestStarted.TrySetResult();
             await releaseRequest.Task.WaitAsync(cancellationToken);
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("{}")
-            };
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") };
         }
     }
 }

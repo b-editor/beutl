@@ -39,8 +39,10 @@ public sealed class FFmpegEncodingControllerProxyTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(request.ContainerOptions, Is.EquivalentTo(
-                new Dictionary<string, string> { ["movflags"] = "+frag_keyframe" }));
+            Assert.That(
+                request.ContainerOptions,
+                Is.EquivalentTo(new Dictionary<string, string> { ["movflags"] = "+frag_keyframe" })
+            );
             Assert.That(request.RejectUnknownOptions, Is.True);
             Assert.That(request.PixelFormatName, Is.EqualTo("yuv420p"));
         });
@@ -74,7 +76,8 @@ public sealed class FFmpegEncodingControllerProxyTests
         {
             Assert.That(
                 restored.ContainerOptions.Value.Select(option => (option.Name.Value, option.Value.Value)),
-                Is.EqualTo(new[] { ("movflags", "+faststart") }));
+                Is.EqualTo(new[] { ("movflags", "+faststart") })
+            );
             Assert.That(new FFmpegVideoEncoderSettings().ContainerOptions.Value, Is.Empty);
         });
     }
@@ -86,8 +89,11 @@ public sealed class FFmpegEncodingControllerProxyTests
         public long SampleRate => 44100;
         public long FrameCount => 1;
         public Rational FrameRate => new(30);
+
         public ValueTask<AudioBuffer?> ReadNextSamples(int length) => ValueTask.FromResult<AudioBuffer?>(null);
+
         public ValueTask<Bitmap?> ReadNextFrame() => ValueTask.FromResult<Bitmap?>(null);
+
         public void Dispose() { }
     }
 }

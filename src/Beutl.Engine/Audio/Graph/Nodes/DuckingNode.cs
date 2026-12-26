@@ -28,10 +28,14 @@ internal sealed class DuckingNode : AudioNode
     // The composer sets this only while processing this layer's outputs for a block.
     internal SidechainBlock? Sidechain { get; set; }
 
-    internal sealed record SidechainBlock(MediaTime Start, int SampleRate, IReadOnlyDictionary<Guid, AudioBuffer> Layers);
+    internal sealed record SidechainBlock(
+        MediaTime Start,
+        int SampleRate,
+        IReadOnlyDictionary<Guid, AudioBuffer> Layers
+    );
 
-    public override AudioBuffer Process(AudioProcessContext context)
-        => RecordProcessedOutput(ProcessTail(Inputs[0].Process(context), context, draining: false));
+    public override AudioBuffer Process(AudioProcessContext context) =>
+        RecordProcessedOutput(ProcessTail(Inputs[0].Process(context), context, draining: false));
 
     protected override AudioBuffer ProcessTail(AudioBuffer input, AudioProcessContext context, bool draining)
     {
@@ -103,7 +107,8 @@ internal sealed class DuckingNode : AudioNode
                 }
 
                 float gain = (float)(1 - _amount * settings.Reduction);
-                if (gain == 1f) continue;
+                if (gain == 1f)
+                    continue;
 
                 for (int channel = 0; channel < buffer.ChannelCount; channel++)
                 {
@@ -116,12 +121,20 @@ internal sealed class DuckingNode : AudioNode
     private void ReadPeaks(Span<float> peaks, MediaTime start, int sampleRate)
     {
         peaks.Clear();
-        if (Sidechain is not { } block) return;
+        if (Sidechain is not { } block)
+            return;
 
         foreach (Guid sourceId in SourceLayerIds)
         {
             if (block.Layers.TryGetValue(sourceId, out AudioBuffer? source))
-                AudioMath.MaxPeaksByTime(source.GetChannelData(0), block.Start, block.SampleRate, peaks, start, sampleRate);
+                AudioMath.MaxPeaksByTime(
+                    source.GetChannelData(0),
+                    block.Start,
+                    block.SampleRate,
+                    peaks,
+                    start,
+                    sampleRate
+                );
         }
     }
 
@@ -148,24 +161,28 @@ internal sealed class DuckingNode : AudioNode
             if (_reductionDb != reduction)
             {
                 _reductionDb = reduction;
-                Reduction = 1d - AudioMath.ConvertDbToLinear(-Sanitize(reduction, DefaultReductionDb, 0, MaxReductionDb));
+                Reduction =
+                    1d - AudioMath.ConvertDbToLinear(-Sanitize(reduction, DefaultReductionDb, 0, MaxReductionDb));
             }
             if (_attackMs != attack)
             {
                 _attackMs = attack;
-                double attackSamples = Math.Ceiling(Sanitize(attack, DefaultAttackMs, 0, MaxAttackMs) * (sampleRate / 1000d));
+                double attackSamples = Math.Ceiling(
+                    Sanitize(attack, DefaultAttackMs, 0, MaxAttackMs) * (sampleRate / 1000d)
+                );
                 AttackStep = 1d / Math.Max(1, attackSamples);
             }
             if (_releaseMs != release)
             {
                 _releaseMs = release;
-                long releaseSamples = (long)Math.Ceiling(Sanitize(release, DefaultReleaseMs, 0, MaxReleaseMs) * (sampleRate / 1000d));
+                long releaseSamples = (long)
+                    Math.Ceiling(Sanitize(release, DefaultReleaseMs, 0, MaxReleaseMs) * (sampleRate / 1000d));
                 HoldSamples = Math.Min(sampleRate / 200, releaseSamples / 4);
                 ReleaseStep = 1d / Math.Max(1, releaseSamples - HoldSamples);
             }
         }
 
-        private static float Sanitize(float value, float fallback, float min, float max)
-            => float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
+        private static float Sanitize(float value, float fallback, float min, float max) =>
+            float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
     }
 }

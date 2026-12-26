@@ -12,30 +12,46 @@ namespace Beutl.Graphics.Effects;
 /// effects. Following effects run once on the average in the drawable's parent coordinate system.
 /// The drawable's blend mode composites that result onto its destination once.
 /// </summary>
-[Display(Name = nameof(GraphicsStrings.MotionBlur), Description = nameof(GraphicsStrings.MotionBlur_Description),
-    ResourceType = typeof(GraphicsStrings))]
+[Display(
+    Name = nameof(GraphicsStrings.MotionBlur),
+    Description = nameof(GraphicsStrings.MotionBlur_Description),
+    ResourceType = typeof(GraphicsStrings)
+)]
 public sealed partial class MotionBlur : FilterEffect
 {
     public MotionBlur() => ScanProperties<MotionBlur>();
 
     internal override bool EvaluatesInput => true;
 
-    [Display(Name = nameof(GraphicsStrings.MotionBlur_ShutterAngle), Description = nameof(GraphicsStrings.MotionBlur_ShutterAngle_Description),
-        ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.MotionBlur_ShutterAngle),
+        Description = nameof(GraphicsStrings.MotionBlur_ShutterAngle_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(0, 3600)]
     public IExpressionProperty<float> ShutterAngle { get; } = Property.CreateAnimatable(180f);
 
-    [Display(Name = nameof(GraphicsStrings.MotionBlur_ShutterPosition), Description = nameof(GraphicsStrings.MotionBlur_ShutterPosition_Description),
-        ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<ShutterPosition> ShutterPosition { get; } = Property.CreateExpression(Effects.ShutterPosition.Center);
+    [Display(
+        Name = nameof(GraphicsStrings.MotionBlur_ShutterPosition),
+        Description = nameof(GraphicsStrings.MotionBlur_ShutterPosition_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
+    public IExpressionProperty<ShutterPosition> ShutterPosition { get; } =
+        Property.CreateExpression(Effects.ShutterPosition.Center);
 
-    [Display(Name = nameof(GraphicsStrings.MotionBlur_Samples), Description = nameof(GraphicsStrings.MotionBlur_Samples_Description),
-        ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.MotionBlur_Samples),
+        Description = nameof(GraphicsStrings.MotionBlur_Samples_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(1, 64)]
     public IExpressionProperty<int> Samples { get; } = Property.CreateExpression(8);
 
-    [Display(Name = nameof(GraphicsStrings.MotionBlur_SourceMix), Description = nameof(GraphicsStrings.MotionBlur_SourceMix_Description),
-        ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.MotionBlur_SourceMix),
+        Description = nameof(GraphicsStrings.MotionBlur_SourceMix_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(0, 100)]
     public IExpressionProperty<float> SourceMix { get; } = Property.CreateAnimatable(0f);
 
@@ -50,9 +66,7 @@ public sealed partial class MotionBlur : FilterEffect
 
         // Time sampling is recorded by RenderInput, before the drawable's current-time transform.
         // A context containing only pixels has no animation to evaluate.
-        protected override void ApplyTo(FilterEffectContext context)
-        {
-        }
+        protected override void ApplyTo(FilterEffectContext context) { }
 
         partial void PostReconcile(MotionBlur obj, CompositionContext context) => ClearSamples();
 
@@ -61,11 +75,13 @@ public sealed partial class MotionBlur : FilterEffect
             double angle = float.IsFinite(ShutterAngle) ? Math.Clamp(ShutterAngle, 0, 3600) : 0;
             _sourceWeight = float.IsFinite(SourceMix) ? Math.Clamp(SourceMix, 0, 100) / 100 : 0;
             int count = angle == 0 || _sourceWeight == 1 ? 1 : Math.Clamp(Samples, 1, 64);
-            if (count == 1) return false;
+            if (count == 1)
+                return false;
 
             CompositionContext context = input.EvaluationContext;
             double rate = context.FrameRate.ToDouble();
-            if (!double.IsFinite(rate) || rate <= 0) rate = CompositionConditions.DefaultFrameRate.ToDouble();
+            if (!double.IsFinite(rate) || rate <= 0)
+                rate = CompositionConditions.DefaultFrameRate.ToDouble();
             double exposure = angle / 360 / rate;
             double reference = ShutterPosition switch
             {
@@ -80,7 +96,8 @@ public sealed partial class MotionBlur : FilterEffect
                 samples[i] = input.Evaluate(time);
             }
             TimeSamples = samples;
-            if (_sourceWeight > 0) _sourceSample = input.Evaluate(context.Time);
+            if (_sourceWeight > 0)
+                _sourceSample = input.Evaluate(context.Time);
             return true;
         }
 

@@ -48,10 +48,16 @@ public sealed class SettingsSyncDockLayoutsTests
         JsonObject cloud = CloudPresets();
         Assert.Multiple(() =>
         {
-            Assert.That(cloud.Select(pair => pair.Key), Is.EquivalentTo(new[] { "preset/EDITING", "preset/COLOR GRADING" }));
+            Assert.That(
+                cloud.Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "preset/EDITING", "preset/COLOR GRADING" })
+            );
             Assert.That(cloud["preset/EDITING"]!["Name"]!.GetValue<string>(), Is.EqualTo("Editing"));
             Assert.That(JsonNode.DeepEquals(cloud["preset/EDITING"]!["Layout"], Layout("editing")), Is.True);
-            Assert.That(_server.Read(Account, DockLayouts)!.Select(pair => pair.Key), Is.EquivalentTo(new[] { "schema", "presets" }));
+            Assert.That(
+                _server.Read(Account, DockLayouts)!.Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "schema", "presets" })
+            );
             Assert.That(process.Outbox, Is.Empty);
         });
     }
@@ -74,22 +80,37 @@ public sealed class SettingsSyncDockLayoutsTests
         first.Layouts.Remove(first.Layouts.Find("Grading")!);
         Assert.That(
             first.Outbox.Select(entry => (entry.Key, entry.Removed)),
-            Is.EquivalentTo(new[]
-            {
-                ("preset/AUDIO", false), ("preset/EDITING", true), ("preset/ROUGH CUT", false), ("preset/GRADING", true),
-            }));
+            Is.EquivalentTo(
+                new[]
+                {
+                    ("preset/AUDIO", false),
+                    ("preset/EDITING", true),
+                    ("preset/ROUGH CUT", false),
+                    ("preset/GRADING", true),
+                }
+            )
+        );
         await first.SyncAsync();
         await second.SyncAsync();
 
         Assert.Multiple(() =>
         {
-            Assert.That(CloudPresets().Select(pair => pair.Key), Is.EquivalentTo(new[] { "preset/AUDIO", "preset/ROUGH CUT" }));
+            Assert.That(
+                CloudPresets().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "preset/AUDIO", "preset/ROUGH CUT" })
+            );
             Assert.That(second.Names, Is.EquivalentTo(new[] { "Rough cut", "Audio" }));
-            Assert.That(JsonNode.DeepEquals(second.Layouts.Find("rough cut")!.Layout, Layout("editing-2")), Is.True,
-                "A save under an existing name replaces that preset's layout.");
+            Assert.That(
+                JsonNode.DeepEquals(second.Layouts.Find("rough cut")!.Layout, Layout("editing-2")),
+                Is.True,
+                "A save under an existing name replaces that preset's layout."
+            );
             Assert.That(JsonNode.DeepEquals(second.Layouts.Find("Audio")!.Layout, Layout("audio")), Is.True);
             // Saved: a process starting now reads them from the file.
-            Assert.That(second.Reopen().Items.Select(item => item.Name.Value), Is.EquivalentTo(new[] { "Rough cut", "Audio" }));
+            Assert.That(
+                second.Reopen().Items.Select(item => item.Name.Value),
+                Is.EquivalentTo(new[] { "Rough cut", "Audio" })
+            );
             Assert.That(first.Outbox, Is.Empty);
             Assert.That(second.Outbox, Is.Empty);
         });
@@ -106,7 +127,10 @@ public sealed class SettingsSyncDockLayoutsTests
         await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
 
         first.Layouts.Rename(first.Layouts.Items[0], "EDITING");
-        Assert.That(first.Outbox.Select(entry => (entry.Key, entry.Removed)), Is.EqualTo(new[] { ("preset/EDITING", false) }));
+        Assert.That(
+            first.Outbox.Select(entry => (entry.Key, entry.Removed)),
+            Is.EqualTo(new[] { ("preset/EDITING", false) })
+        );
         await first.SyncAsync();
         await second.SyncAsync();
 
@@ -142,9 +166,16 @@ public sealed class SettingsSyncDockLayoutsTests
         Assert.Multiple(() =>
         {
             Assert.That(second.Names, Is.EqualTo(new[] { "Editing", "Grading" }));
-            Assert.That(second.Layouts.Items[0], Is.SameAs(untouched), "A preset that did not change stays the same object.");
+            Assert.That(
+                second.Layouts.Items[0],
+                Is.SameAs(untouched),
+                "A preset that did not change stays the same object."
+            );
             Assert.That(changes, Is.EqualTo(1));
-            Assert.That(second.Reopen().Items.Select(item => item.Name.Value), Is.EqualTo(new[] { "Editing", "Grading" }));
+            Assert.That(
+                second.Reopen().Items.Select(item => item.Name.Value),
+                Is.EqualTo(new[] { "Editing", "Grading" })
+            );
             Assert.That(recorded, Is.Empty);
             Assert.That(second.Outbox, Is.Empty);
             Assert.That(Puts(), Is.EqualTo(puts));
@@ -184,7 +215,10 @@ public sealed class SettingsSyncDockLayoutsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(CloudPresets().Select(pair => pair.Key), Is.EquivalentTo(new[] { "preset/EDITING", "preset/GRADING" }));
+            Assert.That(
+                CloudPresets().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "preset/EDITING", "preset/GRADING" })
+            );
             Assert.That(process.Names, Is.EqualTo(new[] { "Editing", "Grading" }));
             Assert.That(process.Outbox, Is.Empty);
         });
@@ -213,7 +247,10 @@ public sealed class SettingsSyncDockLayoutsTests
             Assert.Multiple(() =>
             {
                 Assert.That(process.Names, Is.EquivalentTo(new[] { "Editing", "Audio" }));
-                Assert.That(JsonNode.DeepEquals(process.Layouts.Find("Editing")!.Layout, Layout("editing-wide")), Is.True);
+                Assert.That(
+                    JsonNode.DeepEquals(process.Layouts.Find("Editing")!.Layout, Layout("editing-wide")),
+                    Is.True
+                );
                 Assert.That(process.Outbox, Is.Empty);
             });
         }
@@ -223,7 +260,9 @@ public sealed class SettingsSyncDockLayoutsTests
     [TestCase(true)]
     public async Task Turning_sync_on_unions_the_presets_and_the_choice_settles_a_name_both_have(bool replaceCloud)
     {
-        SettingsSyncEnableChoice choice = replaceCloud ? SettingsSyncEnableChoice.ReplaceCloud : SettingsSyncEnableChoice.UseCloud;
+        SettingsSyncEnableChoice choice = replaceCloud
+            ? SettingsSyncEnableChoice.ReplaceCloud
+            : SettingsSyncEnableChoice.UseCloud;
         LayoutProcess first = Launch(NewHome(), "PC-1");
         first.Layouts.Save("Editing", Layout("first"));
         first.Layouts.Save("Grading", Layout("grading"));
@@ -248,8 +287,10 @@ public sealed class SettingsSyncDockLayoutsTests
             });
         }
 
-        Assert.That(CloudPresets().Select(pair => pair.Key),
-            Is.EquivalentTo(new[] { "preset/EDITING", "preset/GRADING", "preset/AUDIO" }));
+        Assert.That(
+            CloudPresets().Select(pair => pair.Key),
+            Is.EquivalentTo(new[] { "preset/EDITING", "preset/GRADING", "preset/AUDIO" })
+        );
     }
 
     // The store puts an edit back when its file cannot be written, and such an edit must not reach the others.
@@ -289,9 +330,22 @@ public sealed class SettingsSyncDockLayoutsTests
                 ["$type"] = "root",
                 ["proportion"] = 0.25,
                 ["tools"] = new JsonArray(
-                    new JsonObject { ["$type"] = "tool", ["extension"] = new JsonObject { ["$type"] = "[Not.Installed]Not.Installed:SomeTabExtension" } }),
+                    new JsonObject
+                    {
+                        ["$type"] = "tool",
+                        ["extension"] = new JsonObject { ["$type"] = "[Not.Installed]Not.Installed:SomeTabExtension" },
+                    }
+                ),
                 ["windows"] = new JsonArray(
-                    new JsonObject { ["x"] = -1920, ["y"] = 140.5, ["width"] = 640, ["height"] = 480, ["topmost"] = true }),
+                    new JsonObject
+                    {
+                        ["x"] = -1920,
+                        ["y"] = 140.5,
+                        ["width"] = 640,
+                        ["height"] = 480,
+                        ["topmost"] = true,
+                    }
+                ),
             },
         };
         LayoutProcess first = Launch(NewHome(), "PC-1");
@@ -369,10 +423,12 @@ public sealed class SettingsSyncDockLayoutsTests
         {
             Assert.That(process.Names, Is.EqualTo(new[] { "Editing", "Grading", "Audio" }));
             Assert.That(JsonNode.DeepEquals(process.Layouts.Find("Editing")!.Layout, Layout("editing")), Is.True);
-            Assert.That(CloudPresets().Select(pair => pair.Key), Is.EquivalentTo(new[]
-            {
-                "preset/EDITING", "preset/GRADING", "preset/AUDIO", "preset/WIDE", "folder/work",
-            }));
+            Assert.That(
+                CloudPresets().Select(pair => pair.Key),
+                Is.EquivalentTo(
+                    new[] { "preset/EDITING", "preset/GRADING", "preset/AUDIO", "preset/WIDE", "folder/work" }
+                )
+            );
             Assert.That(CloudPresets()["preset/EDITING"]!.AsObject().ContainsKey("Layout"), Is.False);
             Assert.That(process.Outbox, Is.Empty);
         });
@@ -395,7 +451,9 @@ public sealed class SettingsSyncDockLayoutsTests
         }
 
         Assert.That(process.Layouts.IsRestored, Is.False);
-        Assert.ThrowsAsync<SettingsSyncException>(() => process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud));
+        Assert.ThrowsAsync<SettingsSyncException>(() =>
+            process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud)
+        );
 
         Assert.Multiple(() =>
         {
@@ -416,7 +474,12 @@ public sealed class SettingsSyncDockLayoutsTests
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
         first.Dispose();
         _server.Update(Account, DockLayouts, content =>
-            content["presets"]!["preset/GRADING"] = new JsonObject { ["Name"] = "Grading", ["Layout"] = Layout("grading") });
+            content["presets"]!["preset/GRADING"] = new JsonObject
+            {
+                ["Name"] = "Grading",
+                ["Layout"] = Layout("grading"),
+            }
+        );
 
         LayoutProcess unread;
         using (new FileStream(first.LayoutsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
@@ -435,12 +498,18 @@ public sealed class SettingsSyncDockLayoutsTests
             Assert.That(changes, Is.Zero);
             Assert.That(unread.Names, Is.Empty);
             Assert.That(unread.Reopen().Items.Select(item => item.Name.Value), Is.EqualTo(new[] { "Editing" }));
-            Assert.That(CloudPresets().Select(pair => pair.Key), Is.EquivalentTo(new[] { "preset/EDITING", "preset/GRADING" }));
+            Assert.That(
+                CloudPresets().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "preset/EDITING", "preset/GRADING" })
+            );
         });
     }
 
-    private static JsonObject Layout(string id)
-        => new() { ["DockLayout"] = new JsonObject { ["$type"] = "root", ["id"] = id } };
+    private static JsonObject Layout(string id) =>
+        new()
+        {
+            ["DockLayout"] = new JsonObject { ["$type"] = "root", ["id"] = id },
+        };
 
     private string NewHome()
     {
@@ -469,10 +538,12 @@ public sealed class SettingsSyncDockLayoutsTests
         {
             LayoutsPath = Path.Combine(home, "dock-layout-presets.json");
             Layouts = new DockLayoutPresetService(LayoutsPath);
-            Process = new SettingsSyncTestProcess(server, home, machineName, additionalDocuments:
-            [
-                new SettingsSyncDockLayoutsDocument(Layouts),
-            ]);
+            Process = new SettingsSyncTestProcess(
+                server,
+                home,
+                machineName,
+                additionalDocuments: [new SettingsSyncDockLayoutsDocument(Layouts)]
+            );
         }
 
         public SettingsSyncTestProcess Process { get; }

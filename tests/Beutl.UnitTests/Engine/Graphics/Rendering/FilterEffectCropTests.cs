@@ -155,11 +155,13 @@ public sealed class FilterEffectCropTests
             Assert.That(
                 actual.Bitmap.GetPixelSpan().SequenceEqual(expected.GetPixelSpan()),
                 Is.True,
-                "Direct replay must be byte-identical to drawing the source under the same Skia crop filter.");
+                "Direct replay must be byte-identical to drawing the source under the same Skia crop filter."
+            );
             Assert.That(
                 renderer.LastExecutionStatistics.IntermediateTargetAcquisitions,
                 Is.Zero,
-                "A crop is a pure Skia filter, so it replays into the destination without an intermediate target.");
+                "A crop is a pure Skia filter, so it replays into the destination without an intermediate target."
+            );
         });
     }
 
@@ -183,8 +185,11 @@ public sealed class FilterEffectCropTests
         {
             for (int x = 0; x + period < bitmap.Width; x++)
             {
-                if (!pixels.Slice(((y * bitmap.Width) + x) * 4, 4)
-                        .SequenceEqual(pixels.Slice(((y * bitmap.Width) + x + period) * 4, 4)))
+                if (
+                    !pixels
+                        .Slice(((y * bitmap.Width) + x) * 4, 4)
+                        .SequenceEqual(pixels.Slice(((y * bitmap.Width) + x + period) * 4, 4))
+                )
                 {
                     mismatches++;
                 }
@@ -201,10 +206,11 @@ public sealed class FilterEffectCropTests
         var crop = new Rect(100, 100, 100, 100);
         var observed = new List<Rect>();
         using FilterEffectRenderNode filter = CreateCropFilter(crop, GradientSpreadMethod.Decal);
-        filter.AddChild(ScaleRecordingTestHelper.Source(
-            EffectiveScale.At(1),
-            sourceBounds,
-            session => observed.Add(session.OutputPlacement.LogicalBounds)));
+        filter.AddChild(
+            ScaleRecordingTestHelper.Source(EffectiveScale.At(1), sourceBounds, session =>
+                observed.Add(session.OutputPlacement.LogicalBounds)
+            )
+        );
         using RenderNodeRenderer renderer = CreateRenderer(filter, requestedRegion: new Rect(150, 150, 200, 200));
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
@@ -219,10 +225,11 @@ public sealed class FilterEffectCropTests
         var crop = new Rect(100, 100, 100, 100);
         var observed = new List<Rect>();
         using FilterEffectRenderNode filter = CreateCropFilter(crop, GradientSpreadMethod.Repeat);
-        filter.AddChild(ScaleRecordingTestHelper.Source(
-            EffectiveScale.At(1),
-            sourceBounds,
-            session => observed.Add(session.OutputPlacement.LogicalBounds)));
+        filter.AddChild(
+            ScaleRecordingTestHelper.Source(EffectiveScale.At(1), sourceBounds, session =>
+                observed.Add(session.OutputPlacement.LogicalBounds)
+            )
+        );
         using RenderNodeRenderer renderer = CreateRenderer(filter, requestedRegion: new Rect(0, 0, 50, 50));
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
@@ -243,7 +250,8 @@ public sealed class FilterEffectCropTests
         var one = RasterizeCrop(CreateCropFilter(s_crop, spreadMethod), new PiecesNode(s_pieces));
         var several = RasterizeCrop(
             CreateCropFilter(s_crop, spreadMethod),
-            [.. s_pieces.Select(static piece => new PiecesNode([piece]))]);
+            [.. s_pieces.Select(static piece => new PiecesNode([piece]))]
+        );
 
         AssertDrawsTheSame(one, several);
     }
@@ -257,14 +265,19 @@ public sealed class FilterEffectCropTests
     {
         using Brush.Resource gradient = CreateGradient();
         (Rect bounds, byte[][] rows) = RasterizeCrop(
-            CreateCropFilter(s_crop, spreadMethod, lumaFirst: true), new RectangleRenderNode(s_sourceBounds, gradient, null));
+            CreateCropFilter(s_crop, spreadMethod, lumaFirst: true),
+            new RectangleRenderNode(s_sourceBounds, gradient, null)
+        );
 
         int empty = 0;
         for (int y = 0; y < rows.Length; y++)
         {
             for (int x = 0; x < rows[y].Length / 4; x++)
             {
-                if (s_sourceBounds.Contains(new Point(bounds.X + x + 0.5f, bounds.Y + y + 0.5f)) && rows[y][(x * 4) + 3] == 0)
+                if (
+                    s_sourceBounds.Contains(new Point(bounds.X + x + 0.5f, bounds.Y + y + 0.5f))
+                    && rows[y][(x * 4) + 3] == 0
+                )
                     empty++;
             }
         }
@@ -279,11 +292,17 @@ public sealed class FilterEffectCropTests
     public void Crop_after_a_custom_effect_cuts_where_it_cuts_alone(GradientSpreadMethod spreadMethod)
     {
         var offset = new Vector(200, 100);
-        Rect source = s_sourceBounds.Translate(offset), crop = s_crop.Translate(offset);
+        Rect source = s_sourceBounds.Translate(offset),
+            crop = s_crop.Translate(offset);
         using Brush.Resource gradient = CreateGradient();
-        var alone = RasterizeCrop(CreateCropFilter(crop, spreadMethod), new RectangleRenderNode(source, gradient, null));
+        var alone = RasterizeCrop(
+            CreateCropFilter(crop, spreadMethod),
+            new RectangleRenderNode(source, gradient, null)
+        );
         var after = RasterizeCrop(
-            CreateCropFilter(crop, spreadMethod, customFirst: true), new RectangleRenderNode(source, gradient, null));
+            CreateCropFilter(crop, spreadMethod, customFirst: true),
+            new RectangleRenderNode(source, gradient, null)
+        );
 
         AssertDrawsTheSame(alone, after);
     }
@@ -319,18 +338,31 @@ public sealed class FilterEffectCropTests
             using RenderNodeRenderer renderer = CreateRenderer(node);
             using RenderNodeRasterization rasterization = renderer.Rasterize();
             Bitmap bitmap = rasterization.Bitmap ?? throw new AssertionException("The crop rendered no bitmap.");
-            using Bitmap bytes = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
-            return (rasterization.Bounds, [.. Enumerable.Range(0, bytes.Height).Select(y => bytes.GetRow(y).ToArray())]);
+            using Bitmap bytes = bitmap.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Premul,
+                BitmapColorSpace.LinearSrgb
+            );
+            return (
+                rasterization.Bounds,
+                [.. Enumerable.Range(0, bytes.Height).Select(y => bytes.GetRow(y).ToArray())]
+            );
         }
     }
 
     // Asserts that actual draws what expected draws, within rounding, over both of their bounds, with a pixel outside either
     // counting as transparent; only inside within when it is given. A result that lost part of the crop fails too.
     private static void AssertDrawsTheSame(
-        (Rect Bounds, byte[][] Rows) expected, (Rect Bounds, byte[][] Rows) actual, Rect? within = null)
+        (Rect Bounds, byte[][] Rows) expected,
+        (Rect Bounds, byte[][] Rows) actual,
+        Rect? within = null
+    )
     {
         Rect both = expected.Bounds.Union(actual.Bounds);
-        int largest = 0, largestX = 0, largestY = 0, kept = 0;
+        int largest = 0,
+            largestX = 0,
+            largestY = 0,
+            kept = 0;
         for (int y = (int)MathF.Floor(both.Y); y < (int)MathF.Ceiling(both.Bottom); y++)
         {
             for (int x = (int)MathF.Floor(both.X); x < (int)MathF.Ceiling(both.Right); x++)
@@ -353,37 +385,48 @@ public sealed class FilterEffectCropTests
         Assert.Multiple(() =>
         {
             Assert.That(kept, Is.Positive, "the crop must keep something");
-            Assert.That(largest, Is.LessThanOrEqualTo(2),
-                $"the result differs by {largest} at ({largestX}, {largestY}); bounds {actual.Bounds}, expected {expected.Bounds}");
+            Assert.That(
+                largest,
+                Is.LessThanOrEqualTo(2),
+                $"the result differs by {largest} at ({largestX}, {largestY}); bounds {actual.Bounds}, expected {expected.Bounds}"
+            );
         });
     }
 
     // A channel's byte at a position, and 0 outside the raster.
     private static int ByteAt((Rect Bounds, byte[][] Rows) image, int x, int y, int channel)
     {
-        int column = x - (int)MathF.Round(image.Bounds.X), row = y - (int)MathF.Round(image.Bounds.Y);
+        int column = x - (int)MathF.Round(image.Bounds.X),
+            row = y - (int)MathF.Round(image.Bounds.Y);
         return row >= 0 && row < image.Rows.Length && column >= 0 && column < image.Rows[row].Length / 4
             ? image.Rows[row][(column * 4) + channel]
             : 0;
     }
 
     private static FilterEffectRenderNode CreateCropFilter(
-        Rect crop, GradientSpreadMethod spreadMethod, Size blur = default, bool customFirst = false, bool lumaFirst = false)
-        => new(new CropEffect(crop, spreadMethod, blur, customFirst, lumaFirst).ToResource(CompositionContext.Default));
+        Rect crop,
+        GradientSpreadMethod spreadMethod,
+        Size blur = default,
+        bool customFirst = false,
+        bool lumaFirst = false
+    ) => new(new CropEffect(crop, spreadMethod, blur, customFirst, lumaFirst).ToResource(CompositionContext.Default));
 
-    private static EllipseRenderNode CreateSource()
-        => new(s_sourceBounds, Brushes.Resource.White, null);
+    private static EllipseRenderNode CreateSource() => new(s_sourceBounds, Brushes.Resource.White, null);
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node, Rect? requestedRegion = null)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = 1,
-            MaxWorkingScale = 4,
-            RequestedRegion = requestedRegion,
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode node, Rect? requestedRegion = null) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = 1,
+                MaxWorkingScale = 4,
+                RequestedRegion = requestedRegion,
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     private static Bitmap RenderNestedSkiaReference(Rect outputBounds, GradientSpreadMethod spreadMethod)
     {
@@ -394,7 +437,8 @@ public sealed class FilterEffectCropTests
             RenderIntent.Preview,
             density: 1,
             maxWorkingScale: 4,
-            logicalSize: deviceBounds.ToRect(1).Size);
+            logicalSize: deviceBounds.ToRect(1).Size
+        );
         canvas.Clear();
 
         using SKImageFilter crop = SKImageFilter.CreateCrop(s_crop.ToSKRect(), spreadMethod.ToSKShaderTileMode());
@@ -414,31 +458,45 @@ public sealed class FilterEffectCropTests
     // Draws its pieces, each a solid colour on whole pixels, as one value made at a density of 1.
     private sealed class PiecesNode(ImmutableArray<(Rect Rect, Color Color)> pieces) : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-                pieces,
-                static (session, pieces) =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(session.OutputPlacement.LogicalBounds);
-                    output.Canvas.Use(canvas =>
-                    {
-                        foreach ((Rect rect, Color color) in pieces)
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.Create(
+                        pieces,
+                        static (session, pieces) =>
                         {
-                            using (canvas.PushClip(rect))
-                                canvas.Clear(color);
-                        }
-                    });
-                    session.Publish(output);
-                },
-                OpaqueRenderBoundsContract.Source(pieces.Aggregate(Rect.Empty, static (bounds, piece) => bounds.Union(piece.Rect))),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Custom(static _ => 1f))));
+                            using OpaqueRenderOutput output = session.CreateOutput(
+                                session.OutputPlacement.LogicalBounds
+                            );
+                            output.Canvas.Use(canvas =>
+                            {
+                                foreach ((Rect rect, Color color) in pieces)
+                                {
+                                    using (canvas.PushClip(rect))
+                                        canvas.Clear(color);
+                                }
+                            });
+                            session.Publish(output);
+                        },
+                        OpaqueRenderBoundsContract.Source(
+                            pieces.Aggregate(Rect.Empty, static (bounds, piece) => bounds.Union(piece.Rect))
+                        ),
+                        RenderHitTestContract.OutputBounds,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.Custom(static _ => 1f)
+                    )
+                )
+            );
     }
 
     [SuppressResourceClassGeneration]
     private sealed partial class CropEffect(
-        Rect crop, GradientSpreadMethod spreadMethod, Size blur, bool customFirst, bool lumaFirst) : FilterEffect
+        Rect crop,
+        GradientSpreadMethod spreadMethod,
+        Size blur,
+        bool customFirst,
+        bool lumaFirst
+    ) : FilterEffect
     {
         private void ApplyEffect(FilterEffectContext context)
         {
@@ -461,12 +519,10 @@ public sealed class FilterEffectCropTests
 
         public new sealed class Resource : FilterEffect.Resource
         {
-            public Resource()
-            {
-            }
+            public Resource() { }
 
-            protected override void ApplyTo(FilterEffectContext context)
-                => ((CropEffect)RequireOriginal()).ApplyEffect(context);
+            protected override void ApplyTo(FilterEffectContext context) =>
+                ((CropEffect)RequireOriginal()).ApplyEffect(context);
         }
     }
 }

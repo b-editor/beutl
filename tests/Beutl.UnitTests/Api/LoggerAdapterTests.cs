@@ -17,6 +17,7 @@ public class LoggerAdapterTests
 
         Assert.That(
             logs.Entries.Select(entry => entry.Level),
-            Is.EqualTo(new[] { Microsoft.Extensions.Logging.LogLevel.Information }));
+            Is.EqualTo(new[] { Microsoft.Extensions.Logging.LogLevel.Information })
+        );
     }
 }

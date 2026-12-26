@@ -11,13 +11,15 @@ internal static class FileManagerLauncher
 
     internal static string MenuHeader => GetMenuHeader(ContextCommandManager.CurrentPlatform);
 
-    internal static ProcessStartInfo CreateStartInfo(string path, bool isDirectory)
-        => CreateStartInfo(path, isDirectory, ContextCommandManager.CurrentPlatform);
+    internal static ProcessStartInfo CreateStartInfo(string path, bool isDirectory) =>
+        CreateStartInfo(path, isDirectory, ContextCommandManager.CurrentPlatform);
 
     internal static string GetMenuHeader(OSPlatform platform)
     {
-        if (platform == OSPlatform.OSX) return Strings.OpenInFinder;
-        if (platform == OSPlatform.Windows) return Strings.OpenInExplorer;
+        if (platform == OSPlatform.OSX)
+            return Strings.OpenInFinder;
+        if (platform == OSPlatform.Windows)
+            return Strings.OpenInExplorer;
         return Strings.OpenInFileManager;
     }
 
@@ -37,7 +39,7 @@ internal static class FileManagerLauncher
             string windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             var startInfo = new ProcessStartInfo(Path.Combine(windowsDirectory, "explorer.exe"))
             {
-                UseShellExecute = false
+                UseShellExecute = false,
             };
             if (isDirectory)
                 startInfo.ArgumentList.Add(path);
@@ -70,8 +72,13 @@ internal static class FileManagerLauncher
         return process.ExitCode == 0;
     }
 
-    internal static async Task RevealAsync(INotificationService notifications,
-        string path, bool isDirectory, Func<ProcessStartInfo, Task<bool>> launch, ILogger logger)
+    internal static async Task RevealAsync(
+        INotificationService notifications,
+        string path,
+        bool isDirectory,
+        Func<ProcessStartInfo, Task<bool>> launch,
+        ILogger logger
+    )
     {
         try
         {

@@ -35,7 +35,10 @@ public class VideoSourceRenderNodeTest
         using SKPath fillPath = fillBuilder.Detach();
         using var stroke = PenHelper.CreateStrokePath(fillPath, penResource, new Rect(0, 0, 100, 100));
         using var node = new VideoSourceRenderNode(_resource!, frame: 0, null, penResource);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest { Intent = RenderIntent.Preview });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview }
+        );
         foreach (int x in new[] { -5, 5, 15, 35, 50, 85, 95, 105 })
             Assert.That(renderer.HitTest(new Point(x, 50)), Is.EqualTo(stroke.Contains(x, 50)), $"x={x}");
     }
@@ -61,17 +64,26 @@ public class VideoSourceRenderNodeTest
     public void Measure_ReportsConcreteNativeDensity_NotUnbounded()
     {
         using var node = new VideoSourceRenderNode(_resource!, frame: 0, Brushes.Resource.White, null);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
         RenderNodeMeasurement measurement = renderer.Measure();
 
         Assert.That(measurement.HasFragments, Is.True);
-        Assert.That(measurement.EffectiveScale.IsUnbounded, Is.False,
-            "a video source must report a concrete density, not the vector Unbounded sentinel");
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(1f),
-            "a video frame drawn at its native 1:1 size has supply density 1");
+        Assert.That(
+            measurement.EffectiveScale.IsUnbounded,
+            Is.False,
+            "a video source must report a concrete density, not the vector Unbounded sentinel"
+        );
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(1f),
+            "a video frame drawn at its native 1:1 size has supply density 1"
+        );
     }
 }

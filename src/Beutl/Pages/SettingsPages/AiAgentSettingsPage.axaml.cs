@@ -31,10 +31,12 @@ public sealed partial class AiAgentSettingsPage : UserControl
 
     private async void ChooseProviderExecutable_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: AgentProviderRow { ExecutablePath: { } executablePath } }
+        if (
+            sender is Control { DataContext: AgentProviderRow { ExecutablePath: { } executablePath } }
             && DataContext is AiAgentSettingsPageViewModel vm
             && await PickExecutableAsync() is { } path
-            && DataContext == vm)
+            && DataContext == vm
+        )
         {
             executablePath.Value = path;
         }
@@ -51,11 +53,13 @@ public sealed partial class AiAgentSettingsPage : UserControl
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanOpen: true } storage)
             return null;
 
-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = SettingsStrings.AiAgents_RuntimeSelectExecutable,
-            AllowMultiple = false,
-        });
+        var files = await storage.OpenFilePickerAsync(
+            new FilePickerOpenOptions
+            {
+                Title = SettingsStrings.AiAgents_RuntimeSelectExecutable,
+                AllowMultiple = false,
+            }
+        );
         using var ownership = SharedFilePickerOptions.OwnStorageFiles(files);
         return files.FirstOrDefault()?.TryGetLocalPath();
     }
@@ -93,8 +97,10 @@ public sealed partial class AiAgentSettingsPage : UserControl
     // Copies the button's Tag, the text it stands in.
     private async void Copy_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string { Length: > 0 } text } button
-            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        if (
+            sender is Button { Tag: string { Length: > 0 } text } button
+            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard
+        )
         {
             await clipboard.SetTextAsync(text);
             // The button answers in place, so a copy that worked needs no other message.
@@ -110,11 +116,14 @@ public sealed partial class AiAgentSettingsPage : UserControl
 
     private async void OnDefaultModelPickerOpened(object? sender, EventArgs e)
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (DefaultModel.Flyout?.IsOpen == true)
-                DefaultModelPicker.FocusSearch();
-        }, DispatcherPriority.Input);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (DefaultModel.Flyout?.IsOpen == true)
+                    DefaultModelPicker.FocusSearch();
+            },
+            DispatcherPriority.Input
+        );
         if (DataContext is AiAgentSettingsPageViewModel vm)
             await vm.RuntimeSettings.DefaultModel.OpenAsync();
     }
@@ -139,9 +148,11 @@ public sealed partial class AiAgentSettingsPage : UserControl
 
     private async void RelocateExternalAgent_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: ExternalAgentRow row }
+        if (
+            sender is Control { DataContext: ExternalAgentRow row }
             && await PickFolderAsync(SettingsStrings.AiAgents_SelectProjectFolder) is { } folder
-            && DataContext is AiAgentSettingsPageViewModel vm)
+            && DataContext is AiAgentSettingsPageViewModel vm
+        )
         {
             await vm.RelocateAsync(row, folder);
         }
@@ -158,19 +169,24 @@ public sealed partial class AiAgentSettingsPage : UserControl
         if (sender is Control { DataContext: ExternalAgentRow row } && row.FindPlace() is { } place)
         {
             await FileManagerLauncher.RevealAsync(
-                Beutl.Controls.ControlNotifications.GetOrDefault(this), place.Path, place.IsDirectory,
-                FileManagerLauncher.LaunchAsync, s_logger);
+                Beutl.Controls.ControlNotifications.GetOrDefault(this),
+                place.Path,
+                place.IsDirectory,
+                FileManagerLauncher.LaunchAsync,
+                s_logger
+            );
         }
     }
 
-    private async Task<AgentToolkitDestinations?> ConfirmUninstallAsync(string agent, AgentToolkitDestinations destinations)
+    private async Task<AgentToolkitDestinations?> ConfirmUninstallAsync(
+        string agent,
+        AgentToolkitDestinations destinations
+    )
     {
         var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(new TextBlock
-        {
-            Text = SettingsStrings.AiAgents_ConfirmUninstall,
-            TextWrapping = TextWrapping.Wrap,
-        });
+        panel.Children.Add(
+            new TextBlock { Text = SettingsStrings.AiAgents_ConfirmUninstall, TextWrapping = TextWrapping.Wrap }
+        );
         var dialog = new FAContentDialog
         {
             Title = $"{ExtensionsStrings.Uninstall}: {agent}",
@@ -187,7 +203,11 @@ public sealed partial class AiAgentSettingsPage : UserControl
             var check = new CheckBox
             {
                 IsChecked = true,
-                Content = new TextBlock { Text = title + Environment.NewLine + HomePathDisplay.Shorten(path), TextWrapping = TextWrapping.Wrap },
+                Content = new TextBlock
+                {
+                    Text = title + Environment.NewLine + HomePathDisplay.Shorten(path),
+                    TextWrapping = TextWrapping.Wrap,
+                },
             };
             check.IsCheckedChanged += (_, _) => dialog.IsPrimaryButtonEnabled = choices.Any(c => c.IsChecked == true);
             choices.Add(check);
@@ -200,13 +220,16 @@ public sealed partial class AiAgentSettingsPage : UserControl
         CheckBox? mcp = AddChoice(SettingsStrings.AiAgents_Mcp, destinations.Mcp);
         if (destinations.Shared.Count > 0)
         {
-            panel.Children.Add(new TextBlock
-            {
-                Text = string.Format(
-                    SettingsStrings.AiAgents_ExternalUninstallShared,
-                    string.Join(Environment.NewLine, destinations.Shared.Select(HomePathDisplay.Shorten))),
-                TextWrapping = TextWrapping.Wrap,
-            });
+            panel.Children.Add(
+                new TextBlock
+                {
+                    Text = string.Format(
+                        SettingsStrings.AiAgents_ExternalUninstallShared,
+                        string.Join(Environment.NewLine, destinations.Shared.Select(HomePathDisplay.Shorten))
+                    ),
+                    TextWrapping = TextWrapping.Wrap,
+                }
+            );
         }
 
         if (await dialog.ShowForViewAsync(this) != FAContentDialogResult.Primary)
@@ -222,8 +245,10 @@ public sealed partial class AiAgentSettingsPage : UserControl
 
     private async void BrowseProjectRoot_Click(object? sender, RoutedEventArgs e)
     {
-        if (await PickFolderAsync(SettingsStrings.AiAgents_SelectProjectFolder) is { } folder
-            && DataContext is AiAgentSettingsPageViewModel vm)
+        if (
+            await PickFolderAsync(SettingsStrings.AiAgents_SelectProjectFolder) is { } folder
+            && DataContext is AiAgentSettingsPageViewModel vm
+        )
         {
             vm.ProjectRoot.Value = folder;
         }
@@ -238,11 +263,8 @@ public sealed partial class AiAgentSettingsPage : UserControl
         }
 
         IReadOnlyList<IStorageFolder> folders = await topLevel.StorageProvider.OpenFolderPickerAsync(
-            new FolderPickerOpenOptions
-            {
-                Title = title,
-                AllowMultiple = false,
-            });
+            new FolderPickerOpenOptions { Title = title, AllowMultiple = false }
+        );
 
         return folders.Count > 0 && folders[0].Path.LocalPath is { Length: > 0 } path ? path : null;
     }

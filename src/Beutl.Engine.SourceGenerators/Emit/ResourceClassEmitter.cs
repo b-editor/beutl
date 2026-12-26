@@ -1,7 +1,5 @@
 ﻿using System.Text;
-
 using Beutl.Engine.SourceGenerators.Models;
-
 using Microsoft.CodeAnalysis;
 
 namespace Beutl.Engine.SourceGenerators.Emit;
@@ -10,7 +8,8 @@ public static class ResourceClassEmitter
 {
     public static void Emit(StringBuilder sb, string indent, string currentTypeDisplay, ClassInfo info)
     {
-        if (info.SuppressedResourceGeneration) return;
+        if (info.SuppressedResourceGeneration)
+            return;
 
         string renderContextType = "global::Beutl.Composition.CompositionContext";
         string engineObjectType = "global::Beutl.Engine.EngineObject";
@@ -52,7 +51,8 @@ public static class ResourceClassEmitter
     {
         foreach (ValuePropertyInfo property in info.ValueProperties)
         {
-            if (property.ExcludeFromResource) continue;
+            if (property.ExcludeFromResource)
+                continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
             string valueTypeDisplay = property.ValueType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
@@ -62,20 +62,20 @@ public static class ResourceClassEmitter
 
         foreach (ObjectPropertyInfo property in info.ObjectProperties)
         {
-            if (property.ExcludeFromResource) continue;
+            if (property.ExcludeFromResource)
+                continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
             string resourceType = EmitHelpers.GetResourceTypeName(property.ValueType);
-            string fieldType = resourceType.EndsWith("?", StringComparison.Ordinal)
-                ? resourceType
-                : resourceType + "?";
+            string fieldType = resourceType.EndsWith("?", StringComparison.Ordinal) ? resourceType : resourceType + "?";
             sb.Append(innerIndent).AppendLine($"private {fieldType} {fieldName};");
             sb.AppendLine();
         }
 
         foreach (ListPropertyInfo property in info.ListProperties)
         {
-            if (property.ExcludeFromResource) continue;
+            if (property.ExcludeFromResource)
+                continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
             string resourceType = EmitHelpers.GetResourceTypeName(property.ElementType);
@@ -88,7 +88,8 @@ public static class ResourceClassEmitter
         {
             string fieldName = EmitHelpers.ToFieldName(port.Name) + "_ItemValue";
             string valueTypeDisplay = port.ValueType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
-            sb.Append(innerIndent).AppendLine($"private global::Beutl.NodeGraph.Composition.ItemValue<{valueTypeDisplay}>? {fieldName};");
+            sb.Append(innerIndent)
+                .AppendLine($"private global::Beutl.NodeGraph.Composition.ItemValue<{valueTypeDisplay}>? {fieldName};");
             sb.AppendLine();
         }
     }
@@ -97,7 +98,8 @@ public static class ResourceClassEmitter
     {
         foreach (ValuePropertyInfo property in info.ValueProperties)
         {
-            if (property.ExcludeFromResource) continue;
+            if (property.ExcludeFromResource)
+                continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
             string valueTypeDisplay = property.ValueType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
@@ -106,7 +108,8 @@ public static class ResourceClassEmitter
 
         foreach (ObjectPropertyInfo property in info.ObjectProperties)
         {
-            if (property.ExcludeFromResource) continue;
+            if (property.ExcludeFromResource)
+                continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
             string resourceType = EmitHelpers.GetResourceTypeName(property.ValueType);
@@ -133,12 +136,18 @@ public static class ResourceClassEmitter
 
         foreach (ListPropertyInfo property in info.ListProperties)
         {
-            if (property.ExcludeFromResource) continue;
+            if (property.ExcludeFromResource)
+                continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
             string resourceType = EmitHelpers.GetResourceTypeName(property.ElementType);
             AppendFieldBackedProperty(
-                sb, innerIndent, $"global::System.Collections.Generic.List<{resourceType}>", property.Name, fieldName);
+                sb,
+                innerIndent,
+                $"global::System.Collections.Generic.List<{resourceType}>",
+                property.Name,
+                fieldName
+            );
         }
 
         foreach (NodePortPropertyInfo port in info.NodePortProperties)
@@ -155,7 +164,12 @@ public static class ResourceClassEmitter
     }
 
     private static void AppendFieldBackedProperty(
-        StringBuilder sb, string innerIndent, string type, string name, string field)
+        StringBuilder sb,
+        string innerIndent,
+        string type,
+        string name,
+        string field
+    )
     {
         sb.Append(innerIndent).AppendLine($"public {type} {name}");
         sb.Append(innerIndent).AppendLine("{");
@@ -194,23 +208,38 @@ public static class ResourceClassEmitter
                 string fieldName = EmitHelpers.ToFieldName(port.Name) + "_ItemValue";
                 string valueTypeDisplay = port.ValueType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
                 string idxVar = $"__idx{i}";
-                sb.Append(innerIndent).AppendLine($"    if (ItemIndexMap.TryGetValue(node.{port.Name}, out int {idxVar}))");
-                sb.Append(innerIndent).AppendLine($"        {fieldName} = (global::Beutl.NodeGraph.Composition.ItemValue<{valueTypeDisplay}>)ItemValues[{idxVar}];");
+                sb.Append(innerIndent)
+                    .AppendLine($"    if (ItemIndexMap.TryGetValue(node.{port.Name}, out int {idxVar}))");
+                sb.Append(innerIndent)
+                    .AppendLine(
+                        $"        {fieldName} = (global::Beutl.NodeGraph.Composition.ItemValue<{valueTypeDisplay}>)ItemValues[{idxVar}];"
+                    );
             }
 
             sb.Append(innerIndent).AppendLine("}");
         }
     }
 
-    private static void EmitReconcileMethod(StringBuilder sb, string innerIndent, string currentTypeDisplay, string renderContextType, string engineObjectType, ClassInfo info)
+    private static void EmitReconcileMethod(
+        StringBuilder sb,
+        string innerIndent,
+        string currentTypeDisplay,
+        string renderContextType,
+        string engineObjectType,
+        ClassInfo info
+    )
     {
-        bool hasAdditionalMembers = info.ValueProperties.Length > 0
-            || info.ObjectProperties.Length > 0
-            || info.ListProperties.Length > 0;
+        bool hasAdditionalMembers =
+            info.ValueProperties.Length > 0 || info.ObjectProperties.Length > 0 || info.ListProperties.Length > 0;
 
-        sb.Append(innerIndent).AppendLine($"partial void PreReconcile({currentTypeDisplay} obj, {renderContextType} context);");
-        sb.Append(innerIndent).AppendLine($"partial void PostReconcile({currentTypeDisplay} obj, {renderContextType} context);");
-        sb.Append(innerIndent).AppendLine($"public override void Reconcile({engineObjectType} obj, {renderContextType} context, ref bool versionBumped)");
+        sb.Append(innerIndent)
+            .AppendLine($"partial void PreReconcile({currentTypeDisplay} obj, {renderContextType} context);");
+        sb.Append(innerIndent)
+            .AppendLine($"partial void PostReconcile({currentTypeDisplay} obj, {renderContextType} context);");
+        sb.Append(innerIndent)
+            .AppendLine(
+                $"public override void Reconcile({engineObjectType} obj, {renderContextType} context, ref bool versionBumped)"
+            );
         sb.Append(innerIndent).AppendLine("{");
 
         sb.Append(innerIndent).AppendLine($"    this.PreReconcile(({currentTypeDisplay})obj, context);");
@@ -226,7 +255,8 @@ public static class ResourceClassEmitter
             {
                 foreach (ValuePropertyInfo property in info.ValueProperties)
                 {
-                    if (property.ExcludeFromResource) continue;
+                    if (property.ExcludeFromResource)
+                        continue;
 
                     AppendReconcileCall(sb, innerIndent, "ReconcileValue", currentTypeDisplay, property.Name);
                 }
@@ -246,7 +276,9 @@ public static class ResourceClassEmitter
                     innerIndent,
                     "ReconcileChildren",
                     currentTypeDisplay,
-                    info.ListProperties.Where(property => !property.ExcludeFromResource).Select(property => property.Name));
+                    info.ListProperties.Where(property => !property.ExcludeFromResource)
+                        .Select(property => property.Name)
+                );
 
                 wroteSection = true;
             }
@@ -263,7 +295,9 @@ public static class ResourceClassEmitter
                     innerIndent,
                     "ReconcileChild",
                     currentTypeDisplay,
-                    info.ObjectProperties.Where(property => !property.ExcludeFromResource).Select(property => property.Name));
+                    info.ObjectProperties.Where(property => !property.ExcludeFromResource)
+                        .Select(property => property.Name)
+                );
             }
         }
 
@@ -282,12 +316,18 @@ public static class ResourceClassEmitter
     private static bool IsDrawable(INamedTypeSymbol type)
     {
         for (INamedTypeSymbol? current = type; current != null; current = current.BaseType)
-            if (current.ToDisplayString() == "Beutl.Graphics.Drawable") return true;
+            if (current.ToDisplayString() == "Beutl.Graphics.Drawable")
+                return true;
         return false;
     }
 
     private static void AppendSeparatedReconciles(
-        StringBuilder sb, string innerIndent, string method, string currentTypeDisplay, IEnumerable<string> propertyNames)
+        StringBuilder sb,
+        string innerIndent,
+        string method,
+        string currentTypeDisplay,
+        IEnumerable<string> propertyNames
+    )
     {
         bool first = true;
         foreach (string propertyName in propertyNames)
@@ -303,10 +343,18 @@ public static class ResourceClassEmitter
     }
 
     private static void AppendReconcileCall(
-        StringBuilder sb, string innerIndent, string method, string currentTypeDisplay, string propertyName)
+        StringBuilder sb,
+        string innerIndent,
+        string method,
+        string currentTypeDisplay,
+        string propertyName
+    )
     {
         string fieldName = EmitHelpers.ToFieldName(propertyName);
-        sb.Append(innerIndent).AppendLine($"    global::Beutl.Engine.ResourceReconciler.{method}(this, context, (({currentTypeDisplay})obj).{propertyName}, ref {fieldName}, ref versionBumped);");
+        sb.Append(innerIndent)
+            .AppendLine(
+                $"    global::Beutl.Engine.ResourceReconciler.{method}(this, context, (({currentTypeDisplay})obj).{propertyName}, ref {fieldName}, ref versionBumped);"
+            );
     }
 
     private static void EmitDisposeMethod(StringBuilder sb, string innerIndent, ClassInfo info)
@@ -320,7 +368,8 @@ public static class ResourceClassEmitter
         sb.Append(innerIndent).AppendLine("    {");
         foreach (ObjectPropertyInfo property in info.ObjectProperties)
         {
-            if (property.ExcludeFromResource) continue;
+            if (property.ExcludeFromResource)
+                continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
             sb.Append(innerIndent).AppendLine($"        {fieldName}?.Dispose();");
@@ -328,7 +377,8 @@ public static class ResourceClassEmitter
 
         foreach (ListPropertyInfo property in info.ListProperties)
         {
-            if (property.ExcludeFromResource) continue;
+            if (property.ExcludeFromResource)
+                continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
             sb.Append(innerIndent).AppendLine($"        foreach (var item in {fieldName})");

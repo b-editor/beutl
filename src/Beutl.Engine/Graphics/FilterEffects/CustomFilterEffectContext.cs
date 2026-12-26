@@ -12,6 +12,7 @@ namespace Beutl.Graphics.Effects;
 public class CustomFilterEffectContext
 {
     private static readonly ILogger s_logger = Log.CreateLogger("CustomFilterEffectContext");
+
     // The device grid offset is always set.
     private readonly FilterEffectExecutionSettings _settings;
 
@@ -22,7 +23,9 @@ public class CustomFilterEffectContext
     }
 
     private bool _callbackEnded;
+
     internal void EndCallback() => _callbackEnded = true;
+
     internal void ThrowIfCallbackEnded() => ObjectDisposedException.ThrowIf(_callbackEnded, this);
 
     // Handed to ContinuationEffect and TargetEffect callbacks as arguments.
@@ -101,7 +104,8 @@ public class CustomFilterEffectContext
             new PixelSize(backing.Width, backing.Height),
             target.PreserveImperativeRasterPlacement,
             target.KeepDeviceFootprintOnFlush,
-            target.HoldsNoPixel);
+            target.HoldsNoPixel
+        );
     }
 
     /// <summary>The individual input an enclosing continuation is executing, or null outside one.</summary>
@@ -151,8 +155,9 @@ public class CustomFilterEffectContext
         Rect bounds,
         Brush.Resource? brush,
         BlendMode blendMode,
-        float scale)
-        => new(
+        float scale
+    ) =>
+        new(
             bounds,
             brush,
             blendMode,
@@ -160,7 +165,8 @@ public class CustomFilterEffectContext
             MaxWorkingScale,
             Intent,
             _settings.DrawableBrushMaterializer,
-            RenderTargetLeaseSession);
+            RenderTargetLeaseSession
+        );
 
     /// <summary>Visits every target in place.</summary>
     /// <remarks>
@@ -206,7 +212,8 @@ public class CustomFilterEffectContext
                 if (clone.Owner is null)
                     clone.Dispose();
                 throw new InvalidOperationException(
-                    "The callback must return a list of its own, not the context's Targets.");
+                    "The callback must return a list of its own, not the context's Targets."
+                );
             }
 
             int inserted = newTargets.Count;
@@ -270,23 +277,19 @@ public class CustomFilterEffectContext
         float top = WholePixels(content.Top - bounds.Top, w);
         float right = WholePixels(bounds.Right - content.Right, w);
         float bottom = WholePixels(bounds.Bottom - content.Bottom, w);
-        return new Rect(
-            content.X - left,
-            content.Y - top,
-            content.Width + left + right,
-            content.Height + top + bottom);
+        return new Rect(content.X - left, content.Y - top, content.Width + left + right, content.Height + top + bottom);
     }
 
     // The fewest whole device pixels that cover a logical distance, allowing for its rounding.
-    private static float WholePixels(float distance, float w)
-        => distance <= 0 ? 0 : MathF.Max(0, MathF.Ceiling(distance * w - 1e-3f)) / w;
+    private static float WholePixels(float distance, float w) =>
+        distance <= 0 ? 0 : MathF.Max(0, MathF.Ceiling(distance * w - 1e-3f)) / w;
 
     /// <summary>
     /// The density <see cref="CreateTarget"/> will allocate for <paramref name="bounds"/>,
     /// after applying the effect-item per-buffer dimension clamp.
     /// </summary>
-    public float ResolveTargetDensity(Rect bounds)
-        => Budget.ClampWorkingScale(new Rect(default, bounds.Size), WorkingScale);
+    public float ResolveTargetDensity(Rect bounds) =>
+        Budget.ClampWorkingScale(new Rect(default, bounds.Size), WorkingScale);
 
     /// <summary>
     /// Creates a target for the requested logical bounds at the resolved working density.
@@ -299,8 +302,7 @@ public class CustomFilterEffectContext
     /// <exception cref="InvalidOperationException">
     /// The allocation failed during a <see cref="RenderIntent.Delivery"/> render.
     /// </exception>
-    public EffectTarget CreateTarget(Rect bounds)
-        => CreateTargetCore(bounds);
+    public EffectTarget CreateTarget(Rect bounds) => CreateTargetCore(bounds);
 
     internal EffectTarget CreateTarget(Rect bounds, EffectTarget source, float? deviceAlignedScale = null)
     {
@@ -310,8 +312,7 @@ public class CustomFilterEffectContext
     }
 
     // Native shader passes initialize their own attachment and can reuse render-owned pooled targets.
-    internal EffectTarget CreateNativeTarget(Rect bounds)
-        => CreateTargetCore(bounds, native: true);
+    internal EffectTarget CreateNativeTarget(Rect bounds) => CreateTargetCore(bounds, native: true);
 
     private EffectTarget CreateTargetCore(Rect bounds, bool native = false, float? deviceAlignedScale = null)
     {
@@ -328,7 +329,11 @@ public class CustomFilterEffectContext
         {
             s_logger.LogWarning(
                 "CreateTarget clamped the working scale {From} -> {To} to keep the buffer within the {Limit} px GPU axis limit (bounds {Bounds}). Use the returned target's Scale for output device math, not context.WorkingScale.",
-                w, fit, budget.MaxDimension, bounds);
+                w,
+                fit,
+                budget.MaxDimension,
+                bounds
+            );
             w = fit;
         }
 
@@ -339,7 +344,8 @@ public class CustomFilterEffectContext
         PixelPoint covering = DeviceBufferBounds(onDevice, w).Position;
         var deviceOrigin = new PixelPoint(
             StartPastRounding(covering.X, onDevice.X, w),
-            StartPastRounding(covering.Y, onDevice.Y, w));
+            StartPastRounding(covering.Y, onDevice.Y, w)
+        );
         (int width, int height) = DeviceBufferSize(bounds, w);
         // Bounds under a pixel wide round up at every density; only a zero extent holds no whole pixel, as when an
         // animated size passes through zero. No backend can attach that, and a refused allocation would fail the
@@ -347,7 +353,8 @@ public class CustomFilterEffectContext
         bool holdsNoPixel = bounds.Width >= 0 && bounds.Height >= 0 && (width == 0 || height == 0);
         var deviceBounds = new PixelRect(
             deviceOrigin,
-            holdsNoPixel ? new PixelSize(Math.Max(width, 1), Math.Max(height, 1)) : new PixelSize(width, height));
+            holdsNoPixel ? new PixelSize(Math.Max(width, 1), Math.Max(height, 1)) : new PixelSize(width, height)
+        );
         EffectTarget target = AllocateTarget(bounds, w, deviceBounds, native);
         target.HoldsNoPixel = holdsNoPixel;
         return target;
@@ -383,14 +390,16 @@ public class CustomFilterEffectContext
             Intent,
             RenderTargetLeaseSession,
             $"Custom-effect replacement target allocation failed ({source.Placement.DeviceBounds.Width}x{source.Placement.DeviceBounds.Height} px, "
-            + $"target density {source.Placement.Scale.Value}, bounds {source.Bounds}); "
-            + "the delivery render fails instead of shipping an unprocessed frame.");
+                + $"target density {source.Placement.Scale.Value}, bounds {source.Bounds}); "
+                + "the delivery render fails instead of shipping an unprocessed frame."
+        );
         s_logger.LogWarning(
             "Custom-effect replacement target allocation failed ({Width}x{Height} px, target density {TargetDensity}, bounds {Bounds}); returning an empty target so the preview can keep the source pixels.",
             source.Placement.DeviceBounds.Width,
             source.Placement.DeviceBounds.Height,
             source.Placement.Scale.Value,
-            source.Bounds);
+            source.Bounds
+        );
         return new EffectTarget();
     }
 
@@ -421,7 +430,8 @@ public class CustomFilterEffectContext
             source.Placement.DeviceBounds.Width,
             source.Placement.DeviceBounds.Height,
             source.Placement.Scale.Value,
-            source.Bounds);
+            source.Bounds
+        );
         RenderTargetLeaseSession.MarkContentDropped();
         return new EffectTarget();
     }
@@ -458,14 +468,16 @@ public class CustomFilterEffectContext
     internal NativeFilterTextureLease? TryAcquireNativeScratchTexture(
         IGraphicsContext graphicsContext,
         int width,
-        int height)
+        int height
+    )
     {
         ArgumentNullException.ThrowIfNull(graphicsContext);
         NativeFilterTextureLease lease;
         if (RenderTargetLeaseSession is null)
         {
             lease = NativeFilterTextureLease.Own(
-                graphicsContext.CreateTexture2D(width, height, TextureFormat.RGBA16Float));
+                graphicsContext.CreateTexture2D(width, height, TextureFormat.RGBA16Float)
+            );
         }
         else
         {
@@ -478,14 +490,17 @@ public class CustomFilterEffectContext
             }
 
             ITexture2D? texture = renderTargetLease.Target.Texture;
-            if (texture is null
+            if (
+                texture is null
                 || texture.Width != width
                 || texture.Height != height
-                || texture.Format != TextureFormat.RGBA16Float)
+                || texture.Format != TextureFormat.RGBA16Float
+            )
             {
                 renderTargetLease.Dispose();
                 throw new InvalidOperationException(
-                    "A native filter scratch lease requires an exact-size RGBA16F GPU texture.");
+                    "A native filter scratch lease requires an exact-size RGBA16F GPU texture."
+                );
             }
 
             lease = NativeFilterTextureLease.Lease(texture, renderTargetLease);
@@ -496,7 +511,8 @@ public class CustomFilterEffectContext
             if (lease.Texture is not ITransparentClearableTexture clearableTexture)
             {
                 throw new InvalidOperationException(
-                    "A native filter scratch texture must support an ordered transparent clear.");
+                    "A native filter scratch texture must support an ordered transparent clear."
+                );
             }
 
             clearableTexture.ClearToTransparent();
@@ -517,20 +533,21 @@ public class CustomFilterEffectContext
     /// The returned effect target owns a shallow copy; the caller retains ownership of
     /// <paramref name="renderTarget"/>.
     /// </remarks>
-    public EffectTarget CreateReplacement(
-        EffectTarget source,
-        RenderTarget renderTarget)
+    public EffectTarget CreateReplacement(EffectTarget source, RenderTarget renderTarget)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(renderTarget);
         RequireMaterialized(source, nameof(source));
-        if (renderTarget.Width != source.Placement.DeviceBounds.Width
-            || renderTarget.Height != source.Placement.DeviceBounds.Height)
+        if (
+            renderTarget.Width != source.Placement.DeviceBounds.Width
+            || renderTarget.Height != source.Placement.DeviceBounds.Height
+        )
         {
             throw new ArgumentException(
                 $"The replacement render target must match the source device footprint "
-                + $"{source.Placement.DeviceBounds.Width}x{source.Placement.DeviceBounds.Height}.",
-                nameof(renderTarget));
+                    + $"{source.Placement.DeviceBounds.Width}x{source.Placement.DeviceBounds.Height}.",
+                nameof(renderTarget)
+            );
         }
 
         return source.CreateReplacement(renderTarget);
@@ -541,10 +558,7 @@ public class CustomFilterEffectContext
     /// target's current physical raster placement.
     /// </summary>
     /// <remarks>The caller owns and must dispose the returned shader.</remarks>
-    public SKShader CreateMappedInputShader(
-        EffectTarget source,
-        EffectTarget destination,
-        SKShader sourceShader)
+    public SKShader CreateMappedInputShader(EffectTarget source, EffectTarget destination, SKShader sourceShader)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
@@ -557,7 +571,9 @@ public class CustomFilterEffectContext
                 destination.Placement.Scale.Value,
                 source.Placement.Scale.Value,
                 destination.Placement.RasterBounds,
-                source.Placement.RasterBounds));
+                source.Placement.RasterBounds
+            )
+        );
     }
 
     /// <summary>
@@ -582,7 +598,8 @@ public class CustomFilterEffectContext
         TState state,
         Action<TState, SKShader> use,
         SKShaderTileMode x = SKShaderTileMode.Decal,
-        SKShaderTileMode y = SKShaderTileMode.Decal)
+        SKShaderTileMode y = SKShaderTileMode.Decal
+    )
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
@@ -597,7 +614,8 @@ public class CustomFilterEffectContext
         RenderTarget destinationTarget = RequireMaterialized(destination, nameof(destination));
 
         sourceTarget.PrepareForSampling(
-            RenderTargetSamplingIntent.SameContextTextureSampling(destinationTarget.RawValue.Context));
+            RenderTargetSamplingIntent.SameContextTextureSampling(destinationTarget.RawValue.Context)
+        );
         using SurfaceSnapshot.Lease? sourceSnapshot = SurfaceSnapshot.TryTake(sourceTarget.Value);
         if (sourceSnapshot is null)
             return ReportSamplingFailure(source.Placement.DeviceBounds, s_logger);
@@ -616,7 +634,8 @@ public class CustomFilterEffectContext
         {
             throw new ArgumentException(
                 $"The {parameterName} must have a materialized target and concrete scale.",
-                parameterName);
+                parameterName
+            );
         }
 
         return renderTarget;
@@ -630,7 +649,8 @@ public class CustomFilterEffectContext
         {
             throw new InvalidOperationException(
                 $"The source surface could not be snapshotted for sampling ({footprint.Width}x{footprint.Height} px); "
-                + "the delivery render fails instead of shipping an unfiltered frame.");
+                    + "the delivery render fails instead of shipping an unfiltered frame."
+            );
         }
     }
 
@@ -648,7 +668,8 @@ public class CustomFilterEffectContext
         float density,
         PixelRect deviceBounds,
         bool native = false,
-        bool coverEdgePixels = false)
+        bool coverEdgePixels = false
+    )
     {
         Vector effectItemGridOffset = coverEdgePixels
             ? DeviceGridOffset
@@ -660,7 +681,8 @@ public class CustomFilterEffectContext
             deviceBounds,
             effectItemGridOffset,
             preserveImperativeRasterPlacement: !coverEdgePixels,
-            clearContents: !native);
+            clearContents: !native
+        );
         if (allocated != null)
         {
             allocated.KeepDeviceFootprintOnFlush = coverEdgePixels;
@@ -670,13 +692,18 @@ public class CustomFilterEffectContext
         {
             s_logger.LogWarning(
                 "Custom-effect target allocation failed ({Width}x{Height} px, w {WorkingScale}, bounds {Bounds}); preview returns an empty target, delivery render fails fast.",
-                deviceBounds.Width, deviceBounds.Height, density, bounds);
+                deviceBounds.Width,
+                deviceBounds.Height,
+                density,
+                bounds
+            );
 
             EffectTargetAllocation.FailDeliveryOrDrop(
                 Intent,
                 RenderTargetLeaseSession,
                 $"Custom-effect target allocation failed ({deviceBounds.Width}x{deviceBounds.Height} px, "
-                + $"w {density}, bounds {bounds}); the delivery render fails instead of shipping an incomplete frame.");
+                    + $"w {density}, bounds {bounds}); the delivery render fails instead of shipping an incomplete frame."
+            );
             return new EffectTarget();
         }
     }
@@ -691,8 +718,9 @@ public class CustomFilterEffectContext
         if (target.RenderTarget == null)
         {
             throw new InvalidOperationException(
-                "Cannot Open an empty EffectTarget — its buffer allocation failed (see the preceding " +
-                "CreateTarget warning for the size/cause). The effect fails visibly rather than rendering partially.");
+                "Cannot Open an empty EffectTarget — its buffer allocation failed (see the preceding "
+                    + "CreateTarget warning for the size/cause). The effect fails visibly rather than rendering partially."
+            );
         }
 
         // Prefer the target's concrete Scale (may be clamped below WorkingScale by CreateTarget).
@@ -711,14 +739,15 @@ public class CustomFilterEffectContext
     /// </remarks>
     /// <param name="targets">The targets the nested pipeline reads and replaces.</param>
     /// <param name="builder">The Skia filter builder the nested pipeline accumulates into.</param>
-    public FilterEffectExecutor CreateExecutor(EffectTargets targets, SKImageFilterBuilder builder)
-        => CreateExecutor(targets, builder, Instance);
+    public FilterEffectExecutor CreateExecutor(EffectTargets targets, SKImageFilterBuilder builder) =>
+        CreateExecutor(targets, builder, Instance);
 
     // A continuation executes for the individual input it was handed, which need not be this context's.
     internal FilterEffectExecutor CreateExecutor(
         EffectTargets targets,
         SKImageFilterBuilder builder,
-        FilterEffectInstance? instance)
+        FilterEffectInstance? instance
+    )
     {
         ThrowIfCallbackEnded();
         ArgumentNullException.ThrowIfNull(targets);

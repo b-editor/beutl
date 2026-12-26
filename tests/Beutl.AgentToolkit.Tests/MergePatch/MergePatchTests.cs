@@ -12,7 +12,8 @@ public sealed class MergePatchTests
     {
         JsonNode result = MergePatchApplier.Apply(
             JsonNode.Parse("""{"a":1,"b":{"c":2,"d":3}}""")!,
-            JsonNode.Parse("""{"a":null,"b":{"c":4}}""")!)!;
+            JsonNode.Parse("""{"a":null,"b":{"c":4}}""")!
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -25,77 +26,77 @@ public sealed class MergePatchTests
     private static readonly TestCaseData[] s_nestedDirectiveCases =
     [
         new TestCaseData(
-                $$"""{"Elements":[{"Id":"{{Guid.NewGuid()}}"}]}""",
-                $$"""
+            $$"""{"Elements":[{"Id":"{{Guid.NewGuid()}}"}]}""",
+            $$"""
+            {
+              "Elements": [
                 {
-                  "Elements": [
-                    {
-                      "Name": "new",
-                      "Objects": [
-                        { "Id": "{{Guid.NewGuid()}}", "$delete": true }
-                      ]
-                    }
+                  "Name": "new",
+                  "Objects": [
+                    { "Id": "{{Guid.NewGuid()}}", "$delete": true }
                   ]
                 }
-                """,
-                "$delete")
-            .SetName("Nested_directives_inside_a_newly_inserted_member_are_rejected"),
+              ]
+            }
+            """,
+            "$delete"
+        ).SetName("Nested_directives_inside_a_newly_inserted_member_are_rejected"),
         new TestCaseData(
-                """{"Elements":[]}""",
-                $$"""
+            """{"Elements":[]}""",
+            $$"""
+            {
+              "Elements": [
+                { "$replace": true },
                 {
-                  "Elements": [
+                  "Name": "a",
+                  "Objects": [
+                    { "Id": "{{Guid.NewGuid()}}", "$delete": true }
+                  ]
+                }
+              ]
+            }
+            """,
+            "$delete"
+        ).SetName("Nested_directives_inside_replacement_members_are_rejected"),
+        new TestCaseData(
+            """{"FilterEffect":{"$type":"Blur"}}""",
+            $$"""
+            {
+              "FilterEffect": {
+                "$type": "FilterEffectGroup",
+                "Children": [
+                  { "Id": "{{Guid.NewGuid()}}", "$delete": true }
+                ]
+              }
+            }
+            """,
+            "$delete"
+        ).SetName("Nested_directives_inside_a_typed_object_replacement_are_rejected"),
+        new TestCaseData(
+            $$"""{"Elements":[{"Id":"{{Guid.NewGuid()}}"}]}""",
+            """
+            {
+              "Elements": [
+                {
+                  "Name": "new",
+                  "Objects": [
                     { "$replace": true },
-                    {
-                      "Name": "a",
-                      "Objects": [
-                        { "Id": "{{Guid.NewGuid()}}", "$delete": true }
-                      ]
-                    }
+                    { "Name": "child" }
                   ]
                 }
-                """,
-                "$delete")
-            .SetName("Nested_directives_inside_replacement_members_are_rejected"),
-        new TestCaseData(
-                """{"FilterEffect":{"$type":"Blur"}}""",
-                $$"""
-                {
-                  "FilterEffect": {
-                    "$type": "FilterEffectGroup",
-                    "Children": [
-                      { "Id": "{{Guid.NewGuid()}}", "$delete": true }
-                    ]
-                  }
-                }
-                """,
-                "$delete")
-            .SetName("Nested_directives_inside_a_typed_object_replacement_are_rejected"),
-        new TestCaseData(
-                $$"""{"Elements":[{"Id":"{{Guid.NewGuid()}}"}]}""",
-                """
-                {
-                  "Elements": [
-                    {
-                      "Name": "new",
-                      "Objects": [
-                        { "$replace": true },
-                        { "Name": "child" }
-                      ]
-                    }
-                  ]
-                }
-                """,
-                "$replace")
-            .SetName("Nested_replace_directive_inside_a_newly_inserted_member_is_rejected"),
+              ]
+            }
+            """,
+            "$replace"
+        ).SetName("Nested_replace_directive_inside_a_newly_inserted_member_is_rejected"),
     ];
 
     [TestCaseSource(nameof(s_nestedDirectiveCases))]
     public void Nested_directives_are_rejected(string current, string patch, string directive)
     {
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
-            JsonNode.Parse(current)!,
-            JsonNode.Parse(patch)!))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            MergePatchApplier.Apply(JsonNode.Parse(current)!, JsonNode.Parse(patch)!)
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -109,9 +110,12 @@ public sealed class MergePatchTests
     {
         Guid existingId = Guid.NewGuid();
 
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
-            JsonNode.Parse($$"""{"Elements":[{"Id":"{{existingId}}"}]}""")!,
-            JsonNode.Parse("""{"Elements":[{"Id":"not-a-guid","Name":"typo"}]}""")!))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            MergePatchApplier.Apply(
+                JsonNode.Parse($$"""{"Elements":[{"Id":"{{existingId}}"}]}""")!,
+                JsonNode.Parse("""{"Elements":[{"Id":"not-a-guid","Name":"typo"}]}""")!
+            )
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -124,9 +128,12 @@ public sealed class MergePatchTests
     [Test]
     public void Malformed_id_is_reported_with_its_non_ASCII_text_unescaped()
     {
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
-            JsonNode.Parse($$"""{"Elements":[{"Id":"{{Guid.NewGuid()}}"}]}""")!,
-            JsonNode.Parse("""{"Elements":[{"Id":"字幕　😀","Name":"typo"}]}""")!))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            MergePatchApplier.Apply(
+                JsonNode.Parse($$"""{"Elements":[{"Id":"{{Guid.NewGuid()}}"}]}""")!,
+                JsonNode.Parse("""{"Elements":[{"Id":"字幕　😀","Name":"typo"}]}""")!
+            )
+        )!;
 
         Assert.That(ex.Error.Target, Is.EqualTo("\"字幕　😀\""));
     }
@@ -136,7 +143,8 @@ public sealed class MergePatchTests
     {
         Guid id = Guid.NewGuid();
         JsonNode result = MergePatchApplier.Apply(
-            JsonNode.Parse($$"""
+            JsonNode.Parse(
+                $$"""
                 {
                   "Objects": [
                     {
@@ -152,8 +160,10 @@ public sealed class MergePatchTests
                     }
                   ]
                 }
-                """)!,
-            JsonNode.Parse($$"""
+                """
+            )!,
+            JsonNode.Parse(
+                $$"""
                 {
                   "Objects": [
                     {
@@ -162,7 +172,9 @@ public sealed class MergePatchTests
                     }
                   ]
                 }
-                """)!)!;
+                """
+            )!
+        )!;
 
         JsonObject shape = (JsonObject)((JsonArray)result["Objects"]!)[0]!;
 
@@ -174,7 +186,10 @@ public sealed class MergePatchTests
     {
         JsonNode result = MergePatchApplier.Apply(
             JsonNode.Parse("""{"Fill":{"$type":"SolidColorBrush","Id":"existing-brush","Color":"White"}}""")!,
-            JsonNode.Parse("""{"Fill":{"$type":"LinearGradientBrush","GradientStops":[{"$type":"GradientStop","Offset":0,"Color":"Blue"}]}}""")!)!;
+            JsonNode.Parse(
+                """{"Fill":{"$type":"LinearGradientBrush","GradientStops":[{"$type":"GradientStop","Offset":0,"Color":"Blue"}]}}"""
+            )!
+        )!;
 
         JsonObject fill = (JsonObject)result["Fill"]!;
 
@@ -194,7 +209,8 @@ public sealed class MergePatchTests
         Guid second = Guid.NewGuid();
         JsonNode result = MergePatchApplier.Apply(
             JsonNode.Parse($$"""{"items":[{"Id":"{{first}}","Name":"A"},{"Id":"{{second}}","Name":"B"}]}""")!,
-            JsonNode.Parse($$"""{"items":[{"Id":"{{second}}","Name":"B2"}]}""")!)!;
+            JsonNode.Parse($$"""{"items":[{"Id":"{{second}}","Name":"B2"}]}""")!
+        )!;
 
         JsonArray items = (JsonArray)result["items"]!;
 
@@ -214,13 +230,14 @@ public sealed class MergePatchTests
 
         JsonNode deleted = MergePatchApplier.Apply(
             target,
-            JsonNode.Parse($$"""{"items":[{"Id":"{{unknown}}","$delete":true}]}""")!)!;
+            JsonNode.Parse($$"""{"items":[{"Id":"{{unknown}}","$delete":true}]}""")!
+        )!;
 
         Assert.That((JsonArray)deleted["items"]!, Is.Empty);
 
-        var ex = Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
-            target,
-            JsonNode.Parse($$"""{"items":[{"Id":"{{unknown}}","Name":"missing"}]}""")!));
+        var ex = Assert.Throws<ReconcileException>(() =>
+            MergePatchApplier.Apply(target, JsonNode.Parse($$"""{"items":[{"Id":"{{unknown}}","Name":"missing"}]}""")!)
+        );
         Assert.Multiple(() =>
         {
             Assert.That(ex!.Error.Code, Is.EqualTo(ErrorCode.StaleHandle));
@@ -236,7 +253,8 @@ public sealed class MergePatchTests
         Guid existing = Guid.NewGuid();
         JsonNode inserted = MergePatchApplier.Apply(
             JsonNode.Parse($$"""{"items":[{"$type":"A","Id":"{{existing}}"}]}""")!,
-            JsonNode.Parse("""{"items":[{"$type":"A","Name":"new"}]}""")!)!;
+            JsonNode.Parse("""{"items":[{"$type":"A","Name":"new"}]}""")!
+        )!;
 
         JsonArray items = (JsonArray)inserted["items"]!;
         Assert.Multiple(() =>
@@ -245,9 +263,12 @@ public sealed class MergePatchTests
             Assert.That(items[1]!["Id"]!.GetValue<string>(), Is.Not.Empty);
         });
 
-        var ex = Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
-            JsonNode.Parse($$"""{"items":[{"$type":"A","Id":"{{existing}}"}]}""")!,
-            JsonNode.Parse($$"""{"items":[{"$type":"B","Id":"{{existing}}"}]}""")!));
+        var ex = Assert.Throws<ReconcileException>(() =>
+            MergePatchApplier.Apply(
+                JsonNode.Parse($$"""{"items":[{"$type":"A","Id":"{{existing}}"}]}""")!,
+                JsonNode.Parse($$"""{"items":[{"$type":"B","Id":"{{existing}}"}]}""")!
+            )
+        );
         Assert.That(ex!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
     }
 
@@ -261,20 +282,31 @@ public sealed class MergePatchTests
 
         JsonNode moved = MergePatchApplier.Apply(
             target,
-            JsonNode.Parse($$"""{"items":[{"Id":"{{c}}","$before":"{{a}}"}]}""")!)!;
+            JsonNode.Parse($$"""{"items":[{"Id":"{{c}}","$before":"{{a}}"}]}""")!
+        )!;
         JsonArray items = (JsonArray)moved["items"]!;
         Assert.That(items[0]!["Id"]!.GetValue<string>(), Is.EqualTo(c.ToString()));
 
         Assert.Multiple(() =>
         {
-            Assert.That(Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
-                target,
-                JsonNode.Parse($$"""{"items":[{"Id":"{{b}}","$index":0,"$after":"{{a}}"}]}""")!))!.Error.Code,
-                Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(
+                Assert
+                    .Throws<ReconcileException>(() =>
+                        MergePatchApplier.Apply(
+                            target,
+                            JsonNode.Parse($$"""{"items":[{"Id":"{{b}}","$index":0,"$after":"{{a}}"}]}""")!
+                        )
+                    )!
+                    .Error.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
 
-            ReconcileException staleSibling = Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
-                target,
-                JsonNode.Parse($$"""{"items":[{"Id":"{{b}}","$after":"{{Guid.NewGuid()}}"}]}""")!))!;
+            ReconcileException staleSibling = Assert.Throws<ReconcileException>(() =>
+                MergePatchApplier.Apply(
+                    target,
+                    JsonNode.Parse($$"""{"items":[{"Id":"{{b}}","$after":"{{Guid.NewGuid()}}"}]}""")!
+                )
+            )!;
             Assert.That(staleSibling.Error.Code, Is.EqualTo(ErrorCode.StaleHandle));
             Assert.That(staleSibling.Error.Hint, Does.Contain("Omit Id to create"));
             Assert.That(staleSibling.Error.Hint, Does.Contain("keep the parent Element Id"));
@@ -286,7 +318,8 @@ public sealed class MergePatchTests
     {
         JsonNode result = MergePatchApplier.Apply(
             JsonNode.Parse("""{"values":[1,2,3]}""")!,
-            JsonNode.Parse("""{"values":[4]}""")!)!;
+            JsonNode.Parse("""{"values":[4]}""")!
+        )!;
 
         JsonArray values = (JsonArray)result["values"]!;
         Assert.Multiple(() =>
@@ -303,8 +336,11 @@ public sealed class MergePatchTests
         Guid b = Guid.NewGuid();
         Guid c = Guid.NewGuid();
         JsonNode result = MergePatchApplier.Apply(
-            JsonNode.Parse($$"""{"Children":[{"Id":"{{a}}","$type":"Blur"},{"Id":"{{b}}","$type":"Blur"},{"Id":"{{c}}","$type":"Blur"}]}""")!,
-            JsonNode.Parse("""{"Children":[{"$replace":true},{"$type":"DropShadow"}]}""")!)!;
+            JsonNode.Parse(
+                $$"""{"Children":[{"Id":"{{a}}","$type":"Blur"},{"Id":"{{b}}","$type":"Blur"},{"Id":"{{c}}","$type":"Blur"}]}"""
+            )!,
+            JsonNode.Parse("""{"Children":[{"$replace":true},{"$type":"DropShadow"}]}""")!
+        )!;
 
         JsonArray children = (JsonArray)result["Children"]!;
         Assert.Multiple(() =>
@@ -321,7 +357,8 @@ public sealed class MergePatchTests
         Guid a = Guid.NewGuid();
         JsonNode result = MergePatchApplier.Apply(
             JsonNode.Parse($$"""{"Children":[{"Id":"{{a}}","$type":"Blur"}]}""")!,
-            JsonNode.Parse("""{"Children":[{"$replace":true}]}""")!)!;
+            JsonNode.Parse("""{"Children":[{"$replace":true}]}""")!
+        )!;
 
         Assert.That((JsonArray)result["Children"]!, Is.Empty);
     }
@@ -333,20 +370,41 @@ public sealed class MergePatchTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
-                target,
-                JsonNode.Parse("""{"Children":[{"$type":"Blur"},{"$replace":true}]}""")!))!.Error.Code,
-                Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(
+                Assert
+                    .Throws<ReconcileException>(() =>
+                        MergePatchApplier.Apply(
+                            target,
+                            JsonNode.Parse("""{"Children":[{"$type":"Blur"},{"$replace":true}]}""")!
+                        )
+                    )!
+                    .Error.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
 
-            Assert.That(Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
-                target,
-                JsonNode.Parse("""{"Children":[{"$replace":true},{"$type":"Blur","$delete":true}]}""")!))!.Error.Code,
-                Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(
+                Assert
+                    .Throws<ReconcileException>(() =>
+                        MergePatchApplier.Apply(
+                            target,
+                            JsonNode.Parse("""{"Children":[{"$replace":true},{"$type":"Blur","$delete":true}]}""")!
+                        )
+                    )!
+                    .Error.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
 
-            Assert.That(Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
-                target,
-                JsonNode.Parse("""{"Children":[{"$replace":true,"$type":"Blur"}]}""")!))!.Error.Code,
-                Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(
+                Assert
+                    .Throws<ReconcileException>(() =>
+                        MergePatchApplier.Apply(
+                            target,
+                            JsonNode.Parse("""{"Children":[{"$replace":true,"$type":"Blur"}]}""")!
+                        )
+                    )!
+                    .Error.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
         });
     }
 
@@ -356,9 +414,9 @@ public sealed class MergePatchTests
         Guid id = Guid.NewGuid();
         JsonNode target = JsonNode.Parse($$"""{"Children":[{"Id":"{{id}}","$type":"Blur"}]}""")!;
 
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
-            target,
-            JsonNode.Parse($$"""{"Children":[{"Id":"{{id}}","$delete":"true"}]}""")!))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            MergePatchApplier.Apply(target, JsonNode.Parse($$"""{"Children":[{"Id":"{{id}}","$delete":"true"}]}""")!)
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -372,9 +430,9 @@ public sealed class MergePatchTests
     {
         JsonNode target = JsonNode.Parse("""{"Children":[]}""")!;
 
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
-            target,
-            JsonNode.Parse("""{"Children":[{"$type":"Blur","$index":"first"}]}""")!))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            MergePatchApplier.Apply(target, JsonNode.Parse("""{"Children":[{"$type":"Blur","$index":"first"}]}""")!)
+        )!;
 
         Assert.Multiple(() =>
         {

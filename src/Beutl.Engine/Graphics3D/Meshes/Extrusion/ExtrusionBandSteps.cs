@@ -88,7 +88,13 @@ internal sealed class ExtrusionBandSteps
     /// <param name="TowardFace">The sine of that angle, which is also the share of the bevel's depth the vertex
     /// has risen toward the face.</param>
     public readonly record struct Vertex(
-        Vector2 Position, double NormalX, double NormalY, double Run, double Outward, double TowardFace);
+        Vector2 Position,
+        double NormalX,
+        double NormalY,
+        double Run,
+        double Outward,
+        double TowardFace
+    );
 
     private sealed class Builder
     {
@@ -138,9 +144,16 @@ internal sealed class ExtrusionBandSteps
                 // From the share of the size the point still lacks, not from the cosine: a size far beyond the
                 // shape leaves that share too small to tell the cosine from one.
                 double share = height / size;
-                Vertices.Add(new Vertex(
-                    _points[point], vertex.NormalX, vertex.NormalY, vertex.Run,
-                    1 - share, Math.Sqrt(share * (2 - share))));
+                Vertices.Add(
+                    new Vertex(
+                        _points[point],
+                        vertex.NormalX,
+                        vertex.NormalY,
+                        vertex.Run,
+                        1 - share,
+                        Math.Sqrt(share * (2 - share))
+                    )
+                );
             }
         }
 
@@ -154,9 +167,9 @@ internal sealed class ExtrusionBandSteps
 
         private static double GetHeight(ExtrusionBevel bevel, int point)
         {
-            return point >= bevel.BandCorners.RingPoints
-                ? Math.Clamp(bevel.BandHeights![point], 0, bevel.Size)
-                : bevel.BandCorners.PointsAreInner[point] ? bevel.Size : 0;
+            return point >= bevel.BandCorners.RingPoints ? Math.Clamp(bevel.BandHeights![point], 0, bevel.Size)
+                : bevel.BandCorners.PointsAreInner[point] ? bevel.Size
+                : 0;
         }
 
         private static bool IsOnTheOutline(ExtrusionBevel bevel, int point)
@@ -177,8 +190,13 @@ internal sealed class ExtrusionBandSteps
                     continue;
 
                 (double X, double Y)? rise = ExtrusionBandRoof.Rise(
-                    _points[a], _points[b], _points[c],
-                    GetHeight(bevel, a), GetHeight(bevel, b), GetHeight(bevel, c));
+                    _points[a],
+                    _points[b],
+                    _points[c],
+                    GetHeight(bevel, a),
+                    GetHeight(bevel, b),
+                    GetHeight(bevel, c)
+                );
                 if (rise is not { } up)
                     continue;
 
@@ -187,8 +205,10 @@ internal sealed class ExtrusionBandSteps
                 for (int i = t; i < t + 3; i++)
                 {
                     ExtrusionBandCorners.Vertex vertex = _source[BandCorners[i]];
-                    if (!IsOnTheOutline(bevel, vertex.Point)
-                        || (vertex.NormalX * x) + (vertex.NormalY * y) > PointsItsWay)
+                    if (
+                        !IsOnTheOutline(bevel, vertex.Point)
+                        || (vertex.NormalX * x) + (vertex.NormalY * y) > PointsItsWay
+                    )
                     {
                         continue;
                     }
@@ -204,7 +224,9 @@ internal sealed class ExtrusionBandSteps
         public void Cut(int a, int b, int c)
         {
             // From the lowest corner to the highest. An exchange of two turns the triangle over.
-            int low = a, middle = b, high = c;
+            int low = a,
+                middle = b,
+                high = c;
             bool turned = false;
             if (_heights[low] > _heights[middle])
             {
@@ -228,7 +250,8 @@ internal sealed class ExtrusionBandSteps
             // the third corner.
             Span<int> direct = stackalloc int[Count + 1];
             Span<int> around = stackalloc int[(2 * Count) + 1];
-            int directCount = 0, aroundCount = 0;
+            int directCount = 0,
+                aroundCount = 0;
             direct[directCount++] = low;
             AppendCuts(low, high, direct, ref directCount);
             if (directCount == 1)
@@ -249,10 +272,13 @@ internal sealed class ExtrusionBandSteps
 
             // Upward along both ways at once, a triangle for each step on either, always taking the lower step
             // first. Every vertex lies on the outside of the triangle that is cut, so no piece folds over.
-            int i = 0, j = 0;
+            int i = 0,
+                j = 0;
             while (i < directCount - 1 || j < aroundCount - 1)
             {
-                int from = direct[i], across = around[j], next;
+                int from = direct[i],
+                    across = around[j],
+                    next;
                 if (i < directCount - 1 && (j == aroundCount - 1 || _heights[direct[i + 1]] <= _heights[around[j + 1]]))
                     next = direct[++i];
                 else
@@ -260,8 +286,14 @@ internal sealed class ExtrusionBandSteps
 
                 // The two ways start and end at one vertex. Where the triangle has no area, as one along a crease
                 // with its third corner on the edge across, their vertices also meet at one point between.
-                if (from == across || next == from || next == across
-                    || IsOnePoint(from, across) || IsOnePoint(next, from) || IsOnePoint(next, across))
+                if (
+                    from == across
+                    || next == from
+                    || next == across
+                    || IsOnePoint(from, across)
+                    || IsOnePoint(next, from)
+                    || IsOnePoint(next, across)
+                )
                 {
                     continue;
                 }
@@ -281,7 +313,8 @@ internal sealed class ExtrusionBandSteps
         // upward.
         private void AppendCuts(int low, int high, Span<int> way, ref int count)
         {
-            double from = _heights[low], to = _heights[high];
+            double from = _heights[low],
+                to = _heights[high];
             int first = 0;
             while (first < _levels.Length && _levels[first] <= from + _nearAnEnd)
                 first++;
@@ -298,22 +331,27 @@ internal sealed class ExtrusionBandSteps
             if (!exists)
             {
                 start = Vertices.Count;
-                ExtrusionBandCorners.Vertex lower = _source[low], higher = _source[high];
-                Vector2 p = _points[lower.Point], q = _points[higher.Point];
+                ExtrusionBandCorners.Vertex lower = _source[low],
+                    higher = _source[high];
+                Vector2 p = _points[lower.Point],
+                    q = _points[higher.Point];
                 for (int k = first; k < end; k++)
                 {
                     // Always from the lower point, so the two sides of a crease, which have vertices of their own
                     // at the same two points, put their vertices at the same floats.
                     double t = (_levels[k] - from) / (to - from);
                     var position = new Vector2(
-                        (float)(p.X + (((double)q.X - p.X) * t)), (float)(p.Y + (((double)q.Y - p.Y) * t)));
+                        (float)(p.X + (((double)q.X - p.X) * t)),
+                        (float)(p.Y + (((double)q.Y - p.Y) * t))
+                    );
                     double x = lower.NormalX + ((higher.NormalX - lower.NormalX) * t);
                     double y = lower.NormalY + ((higher.NormalY - lower.NormalY) * t);
                     double length = Math.Sqrt((x * x) + (y * y));
                     // Normals that point apart have no direction between them.
                     (x, y) = length > 1e-9 ? (x / length, y / length) : (0, 0);
-                    Vertices.Add(new Vertex(
-                        position, x, y, lower.Run + ((higher.Run - lower.Run) * t), _cosines[k], _sines[k]));
+                    Vertices.Add(
+                        new Vertex(position, x, y, lower.Run + ((higher.Run - lower.Run) * t), _cosines[k], _sines[k])
+                    );
                     _heights.Add(_levels[k]);
                 }
             }

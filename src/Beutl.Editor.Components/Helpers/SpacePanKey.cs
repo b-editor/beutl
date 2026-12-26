@@ -10,6 +10,7 @@ internal sealed class SpacePanKey
 {
     private readonly Control _owner;
     private Key? _pressedKey;
+
     // What the held key was pressed with, until a pointer press makes the hold a gesture rather than a tap.
     private KeyModifiers? _tap;
 
@@ -23,7 +24,8 @@ internal sealed class SpacePanKey
 
     public bool HandleRepeat(KeyEventArgs e)
     {
-        if (_pressedKey != e.Key) return false;
+        if (_pressedKey != e.Key)
+            return false;
         e.Handled = true;
         return true;
     }
@@ -31,17 +33,21 @@ internal sealed class SpacePanKey
     // canTap is false during a pointer gesture. A held key repeats its press, which changes nothing.
     public void Press(KeyEventArgs e, bool canTap)
     {
-        if (IsPressed) return;
+        if (IsPressed)
+            return;
         _pressedKey = e.Key;
-        if (canTap) _tap = e.KeyModifiers;
+        if (canTap)
+            _tap = e.KeyModifiers;
     }
 
     public bool Release(KeyEventArgs e)
     {
-        if (_pressedKey != e.Key) return false;
+        if (_pressedKey != e.Key)
+            return false;
         KeyModifiers? tap = _tap;
         Reset();
-        if (tap is { } modifiers) ReplayTap(e, modifiers);
+        if (tap is { } modifiers)
+            ReplayTap(e, modifiers);
         return true;
     }
 
@@ -55,17 +61,20 @@ internal sealed class SpacePanKey
     // handlers on the way pair them, like the key monitor's on the window.
     private void ReplayTap(KeyEventArgs released, KeyModifiers modifiers)
     {
-        if (_owner.Parent is not Interactive parent) return;
+        if (_owner.Parent is not Interactive parent)
+            return;
         foreach (RoutedEvent<KeyEventArgs> routedEvent in new[] { InputElement.KeyDownEvent, InputElement.KeyUpEvent })
         {
-            parent.RaiseEvent(new KeyEventArgs
-            {
-                RoutedEvent = routedEvent,
-                Key = released.Key,
-                KeyModifiers = modifiers,
-                PhysicalKey = released.PhysicalKey,
-                KeySymbol = released.KeySymbol
-            });
+            parent.RaiseEvent(
+                new KeyEventArgs
+                {
+                    RoutedEvent = routedEvent,
+                    Key = released.Key,
+                    KeyModifiers = modifiers,
+                    PhysicalKey = released.PhysicalKey,
+                    KeySymbol = released.KeySymbol,
+                }
+            );
         }
     }
 }

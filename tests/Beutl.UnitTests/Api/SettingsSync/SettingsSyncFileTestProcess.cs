@@ -24,8 +24,13 @@ internal sealed class SettingsSyncFileTestProcess : IDisposable
     private int _nextPackageId = 1;
 
     public SettingsSyncFileTestProcess(
-        FakeSettingsSyncServer server, string home, string machineName, OSPlatform? platform = null,
-        IReadOnlyList<Extension>? loaded = null, IReadOnlyList<SettingsSyncDocument>? moreDocuments = null)
+        FakeSettingsSyncServer server,
+        string home,
+        string machineName,
+        OSPlatform? platform = null,
+        IReadOnlyList<Extension>? loaded = null,
+        IReadOnlyList<SettingsSyncDocument>? moreDocuments = null
+    )
     {
         Directory.CreateDirectory(home);
         Preferences = new DefaultPreferences(Path.Combine(home, "preferences.json"));
@@ -36,23 +41,33 @@ internal sealed class SettingsSyncFileTestProcess : IDisposable
         Packages = new PackageManager(
             new InstalledPackageRepository(),
             Extensions,
-            new ContextCommandManager(new ContextCommandSettingsStore(Path.Combine(home, "extension-keymap.json")), new NotificationService()),
+            new ContextCommandManager(
+                new ContextCommandSettingsStore(Path.Combine(home, "extension-keymap.json")),
+                new NotificationService()
+            ),
             apiApplication: null!,
             services: new ServiceCollection().BuildServiceProvider(),
             updateConfig: new UpdateConfig(),
-            settingsStore: new ExtensionSettingsStore(Path.Combine(home, "extensionsSettings.json")));
+            settingsStore: new ExtensionSettingsStore(Path.Combine(home, "extensionsSettings.json"))
+        );
         foreach (Extension extension in loaded ?? [])
             Packages.LoadBuiltInExtensions(_nextPackageId++, [extension], null);
 
-        Process = new SettingsSyncTestProcess(server, home, machineName, platform, additionalDocuments:
-        [
-            new SettingsSyncColorPalettesDocument(Palettes),
-            new SettingsSyncPickerPinsDocument(Preferences),
-            new SettingsSyncBrowserDocument(Profile),
-            new SettingsSyncDockLayoutsDocument(Layouts),
-            new SettingsSyncExtensionSettingsDocument(Packages),
-            .. moreDocuments ?? [],
-        ]);
+        Process = new SettingsSyncTestProcess(
+            server,
+            home,
+            machineName,
+            platform,
+            additionalDocuments:
+            [
+                new SettingsSyncColorPalettesDocument(Palettes),
+                new SettingsSyncPickerPinsDocument(Preferences),
+                new SettingsSyncBrowserDocument(Profile),
+                new SettingsSyncDockLayoutsDocument(Layouts),
+                new SettingsSyncExtensionSettingsDocument(Packages),
+                .. moreDocuments ?? [],
+            ]
+        );
     }
 
     public SettingsSyncTestProcess Process { get; }
@@ -108,8 +123,8 @@ internal sealed class SettingsSyncFileTestProcess : IDisposable
         return await Service.ImportAsync(await Service.ReadImportAsync(stream));
     }
 
-    public Task<SettingsSyncFileImportResult> ImportAsync(JsonObject file)
-        => ImportAsync(Encoding.UTF8.GetBytes(file.ToJsonString()));
+    public Task<SettingsSyncFileImportResult> ImportAsync(JsonObject file) =>
+        ImportAsync(Encoding.UTF8.GetBytes(file.ToJsonString()));
 
     public void Dispose() => Process.Dispose();
 }
@@ -133,16 +148,20 @@ internal sealed class SettingsSyncFileTestWorld : IDisposable
 
     // A process that never signed in: sync was never turned on in its home.
     public SettingsSyncFileTestProcess Launch(
-        string home, string machineName, OSPlatform? platform = null, IReadOnlyList<Extension>? loaded = null,
-        IReadOnlyList<SettingsSyncDocument>? moreDocuments = null)
+        string home,
+        string machineName,
+        OSPlatform? platform = null,
+        IReadOnlyList<Extension>? loaded = null,
+        IReadOnlyList<SettingsSyncDocument>? moreDocuments = null
+    )
     {
         var process = new SettingsSyncFileTestProcess(Server, home, machineName, platform, loaded, moreDocuments);
         _processes.Add(process);
         return process;
     }
 
-    public SettingsSyncFileTestProcess Launch(string machineName, params Extension[] loaded)
-        => Launch(NewHome(), machineName, loaded: loaded);
+    public SettingsSyncFileTestProcess Launch(string machineName, params Extension[] loaded) =>
+        Launch(NewHome(), machineName, loaded: loaded);
 
     // Signed in, with the cycle the sign-in starts finished. Sync is as the home left it: off on a new home.
     public async Task<SettingsSyncFileTestProcess> LaunchSignedInAsync(string machineName, params Extension[] loaded)
@@ -155,7 +174,10 @@ internal sealed class SettingsSyncFileTestWorld : IDisposable
 
     // A new home with sync turned on for every document.
     public async Task<SettingsSyncFileTestProcess> LaunchSyncedAsync(
-        string machineName, SettingsSyncEnableChoice choice, params Extension[] loaded)
+        string machineName,
+        SettingsSyncEnableChoice choice,
+        params Extension[] loaded
+    )
     {
         SettingsSyncFileTestProcess process = await LaunchSignedInAsync(machineName, loaded);
         await process.Service.EnableAsync(choice);
@@ -168,8 +190,8 @@ internal sealed class SettingsSyncFileTestWorld : IDisposable
     public JsonNode? CloudDefault(string document, string key) => Cloud(document)["values"]?[key]?["default"];
 
     // An environment's own value of a key there, or null when it has none.
-    public JsonNode? CloudOwn(string document, string key, string environmentId)
-        => Cloud(document)["values"]?[key]?["environments"]?[environmentId];
+    public JsonNode? CloudOwn(string document, string key, string environmentId) =>
+        Cloud(document)["values"]?[key]?["environments"]?[environmentId];
 
     public void Dispose()
     {

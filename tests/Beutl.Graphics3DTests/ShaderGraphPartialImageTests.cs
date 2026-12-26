@@ -16,23 +16,30 @@ public sealed class ShaderGraphPartialImageTests
     private static readonly Rect s_picture = new(900, 500, 120, 80);
     private static readonly Rect s_frame = new(0, 0, 1920, 1080);
 
-    private static ShaderGraphDescription Grid(int count) => ShaderGraphEffectTests.Record(new RepeatEffect
-    {
-        Columns = { Value = count },
-        Rows = { Value = count },
-        Spacing = { Value = new Size(80, 120) },
-    });
+    private static ShaderGraphDescription Grid(int count) =>
+        ShaderGraphEffectTests.Record(
+            new RepeatEffect
+            {
+                Columns = { Value = count },
+                Rows = { Value = count },
+                Spacing = { Value = new Size(80, 120) },
+            }
+        );
 
-    private static ShaderImageFrame FrameOf(Rect bounds, float scale = 1)
-        => ShaderImageFrame.FromPixels(bounds, PixelRect.FromRect(bounds, scale), scale, default);
+    private static ShaderImageFrame FrameOf(Rect bounds, float scale = 1) =>
+        ShaderImageFrame.FromPixels(bounds, PixelRect.FromRect(bounds, scale), scale, default);
 
     [Test]
     public void TheSameRegionAllocatesTheSameImagesHoweverWideTheOutputIs()
     {
         OnDevice(_ =>
         {
-            long[] peaks = [.. new[] { 30, 60, 82, 100 }
-                .Select(count => ExecuteIntoTarget(Grid(count), s_picture, region: s_frame).Statistics.PeakResourceBytes)];
+            long[] peaks =
+            [
+                .. new[] { 30, 60, 82, 100 }.Select(count =>
+                    ExecuteIntoTarget(Grid(count), s_picture, region: s_frame).Statistics.PeakResourceBytes
+                ),
+            ];
 
             Assert.That(peaks, Is.All.EqualTo(peaks[0]));
             Assert.That(peaks[0], Is.LessThan(2048L * 1280 * 8 * 2));
@@ -49,9 +56,17 @@ public sealed class ShaderGraphPartialImageTests
         Assert.Multiple(() =>
         {
             Assert.That(graph.ClampWorkingScale(s_picture, 1, default, required: s_frame), Is.EqualTo(1));
-            Assert.That(graph.ClampWorkingScale(s_picture, 1, default, required: Rect.Empty), Is.EqualTo(1), "A plan that does not know it yet.");
+            Assert.That(
+                graph.ClampWorkingScale(s_picture, 1, default, required: Rect.Empty),
+                Is.EqualTo(1),
+                "A plan that does not know it yet."
+            );
             Assert.That(graph.ClampWorkingScale(s_picture, 1, default), Is.LessThan(1), "The whole output.");
-            Assert.That(graph.ClampWorkingScale(s_picture, 1, default, required: graph.TransformBounds(s_picture)), Is.LessThan(1), "All of it, requested.");
+            Assert.That(
+                graph.ClampWorkingScale(s_picture, 1, default, required: graph.TransformBounds(s_picture)),
+                Is.LessThan(1),
+                "All of it, requested."
+            );
         });
     }
 
@@ -68,8 +83,10 @@ public sealed class ShaderGraphPartialImageTests
         Assert.Multiple(() =>
         {
             Assert.That(density, Is.InRange(0.4f, 0.8f));
-            Assert.That(ShaderGraphExecutor.EstimateImageBytes(output.DescriptionFor(regions.Frames[output.Id].PixelSize)),
-                Is.LessThanOrEqualTo(ShaderGraphExecutor.MaximumTransientBytes));
+            Assert.That(
+                ShaderGraphExecutor.EstimateImageBytes(output.DescriptionFor(regions.Frames[output.Id].PixelSize)),
+                Is.LessThanOrEqualTo(ShaderGraphExecutor.MaximumTransientBytes)
+            );
         });
     }
 
@@ -85,24 +102,74 @@ public sealed class ShaderGraphPartialImageTests
         });
         Rect bounds = new(0, 0, 20000, 100);
 
-        Assert.That(graph.ClampWorkingScale(bounds, 1, default, required: bounds), Is.EqualTo(16384f / 20000).Within(0.001));
+        Assert.That(
+            graph.ClampWorkingScale(bounds, 1, default, required: bounds),
+            Is.EqualTo(16384f / 20000).Within(0.001)
+        );
     }
 
     private static IEnumerable<TestCaseData> Effects()
     {
         foreach (float scale in new[] { 0.5f, 1f, 2f })
         {
-            yield return new TestCaseData(new Bloom { Radius = { Value = 6 }, Threshold = { Value = 0.25f } }, scale).SetName($"Bloom({scale})");
-            yield return new TestCaseData(new Bloom { Radius = { Value = 40 }, Threshold = { Value = 0.25f }, PreserveAlpha = { Value = true } }, scale).SetName($"DownsampledBloom({scale})");
-            yield return new TestCaseData(new Sharpen { Amount = { Value = 100 }, Radius = { Value = 3 } }, scale).SetName($"Sharpen({scale})");
-            yield return new TestCaseData(new EdgeDetection { Thickness = { Value = 5 }, Threshold = { Value = 1 }, Original = { Value = EdgeDetectionOriginal.Behind } }, scale).SetName($"EdgeDetection({scale})");
-            yield return new TestCaseData(new WaveRefraction { Amount = { Value = 4 }, Wavelength = { Value = 16 } }, scale).SetName($"WaveRefraction({scale})");
-            yield return new TestCaseData(new Bokeh { Radius = { Value = 8 }, Highlight = { Value = 50 } }, scale).SetName($"Bokeh({scale})");
-            yield return new TestCaseData(new Bokeh { Radius = { Value = 40 } }, scale).SetName($"DownsampledBokeh({scale})");
-            yield return new TestCaseData(new RepeatEffect { Columns = { Value = 3 }, Rows = { Value = 2 }, Spacing = { Value = new Size(7, 5) }, Offset = { Value = new Point(3.5f, 1.25f) } }, scale).SetName($"Repeat({scale})");
-            yield return new TestCaseData(new RadialBlur { Amount = { Value = 30 } }, scale).SetName($"ZoomBlur({scale})");
-            yield return new TestCaseData(new RadialBlur { Mode = { Value = RadialBlurMode.Spin }, Amount = { Value = 30 } }, scale).SetName($"SpinBlur({scale})");
-            yield return new TestCaseData(new LightRays { Length = { Value = 100 }, Threshold = { Value = 0.25f } }, scale).SetName($"LightRays({scale})");
+            yield return new TestCaseData(
+                new Bloom { Radius = { Value = 6 }, Threshold = { Value = 0.25f } },
+                scale
+            ).SetName($"Bloom({scale})");
+            yield return new TestCaseData(
+                new Bloom
+                {
+                    Radius = { Value = 40 },
+                    Threshold = { Value = 0.25f },
+                    PreserveAlpha = { Value = true },
+                },
+                scale
+            ).SetName($"DownsampledBloom({scale})");
+            yield return new TestCaseData(
+                new Sharpen { Amount = { Value = 100 }, Radius = { Value = 3 } },
+                scale
+            ).SetName($"Sharpen({scale})");
+            yield return new TestCaseData(
+                new EdgeDetection
+                {
+                    Thickness = { Value = 5 },
+                    Threshold = { Value = 1 },
+                    Original = { Value = EdgeDetectionOriginal.Behind },
+                },
+                scale
+            ).SetName($"EdgeDetection({scale})");
+            yield return new TestCaseData(
+                new WaveRefraction { Amount = { Value = 4 }, Wavelength = { Value = 16 } },
+                scale
+            ).SetName($"WaveRefraction({scale})");
+            yield return new TestCaseData(
+                new Bokeh { Radius = { Value = 8 }, Highlight = { Value = 50 } },
+                scale
+            ).SetName($"Bokeh({scale})");
+            yield return new TestCaseData(new Bokeh { Radius = { Value = 40 } }, scale).SetName(
+                $"DownsampledBokeh({scale})"
+            );
+            yield return new TestCaseData(
+                new RepeatEffect
+                {
+                    Columns = { Value = 3 },
+                    Rows = { Value = 2 },
+                    Spacing = { Value = new Size(7, 5) },
+                    Offset = { Value = new Point(3.5f, 1.25f) },
+                },
+                scale
+            ).SetName($"Repeat({scale})");
+            yield return new TestCaseData(new RadialBlur { Amount = { Value = 30 } }, scale).SetName(
+                $"ZoomBlur({scale})"
+            );
+            yield return new TestCaseData(
+                new RadialBlur { Mode = { Value = RadialBlurMode.Spin }, Amount = { Value = 30 } },
+                scale
+            ).SetName($"SpinBlur({scale})");
+            yield return new TestCaseData(
+                new LightRays { Length = { Value = 100 }, Threshold = { Value = 0.25f } },
+                scale
+            ).SetName($"LightRays({scale})");
         }
     }
 
@@ -111,7 +178,9 @@ public sealed class ShaderGraphPartialImageTests
     private static IEnumerable<TestCaseData> RadialEffects()
     {
         yield return new TestCaseData(new RadialBlur { Amount = { Value = 10 } }).SetName("{m}(ZoomBlur)");
-        yield return new TestCaseData(new RadialBlur { Mode = { Value = RadialBlurMode.Spin }, Amount = { Value = 10 } }).SetName("{m}(SpinBlur)");
+        yield return new TestCaseData(
+            new RadialBlur { Mode = { Value = RadialBlurMode.Spin }, Amount = { Value = 10 } }
+        ).SetName("{m}(SpinBlur)");
         yield return new TestCaseData(new LightRays()).SetName("{m}(LightRays)");
     }
 
@@ -126,7 +195,11 @@ public sealed class ShaderGraphPartialImageTests
         Assert.Multiple(() =>
         {
             Assert.That(graph.ClampWorkingScale(picture, 1, default, required: frame), Is.EqualTo(1));
-            Assert.That(graph.ClampWorkingScale(picture, 1, default, required: Rect.Empty), Is.EqualTo(1), "A plan that does not know it yet.");
+            Assert.That(
+                graph.ClampWorkingScale(picture, 1, default, required: Rect.Empty),
+                Is.EqualTo(1),
+                "A plan that does not know it yet."
+            );
             Assert.That(graph.ClampWorkingScale(picture, 1, default), Is.LessThan(1), "The whole output.");
         });
     }
@@ -142,20 +215,21 @@ public sealed class ShaderGraphPartialImageTests
         else
             Assert.That(() => Build(binding), Throws.Nothing);
 
-        static ShaderGraphDescription Build(int binding) => ShaderGraphBuilder.Build(binding, static (builder, declared) =>
-        {
-            ShaderImage output = builder.Image2D("output", builder.Source);
-            builder.Fullscreen("footprint", s_fromMetadata, pass =>
+        static ShaderGraphDescription Build(int binding) =>
+            ShaderGraphBuilder.Build(binding, static (builder, declared) =>
             {
-                pass.SampledImage(0, builder.Source);
-                pass.ImageParameters(1, builder.Source);
-                pass.ImageParameters(2, output);
-                pass.InputRegionAbout(declared, RelativePoint.Center, [Matrix.Identity]);
-                pass.PartialImages();
-                pass.ColorAttachment(0, output);
+                ShaderImage output = builder.Image2D("output", builder.Source);
+                builder.Fullscreen("footprint", s_fromMetadata, pass =>
+                {
+                    pass.SampledImage(0, builder.Source);
+                    pass.ImageParameters(1, builder.Source);
+                    pass.ImageParameters(2, output);
+                    pass.InputRegionAbout(declared, RelativePoint.Center, [Matrix.Identity]);
+                    pass.PartialImages();
+                    pass.ColorAttachment(0, output);
+                });
+                return builder.Output(output);
             });
-            return builder.Output(output);
-        });
     }
 
     [TestCaseSource(nameof(Effects))]
@@ -174,12 +248,16 @@ public sealed class ShaderGraphPartialImageTests
             PixelRect output = PixelRect.FromRect(bounds, scale);
             PixelRect selected = PixelRect.FromRect(region, scale);
             for (int y = selected.Y; y < selected.Bottom; y++)
-                for (int x = selected.X; x < selected.Right; x++)
-                    for (int channel = 0; channel < 4; channel++)
-                    {
-                        int index = ((y - output.Y) * output.Width + x - output.X) * 4 + channel;
-                        Assert.That(part.Pixels[index], Is.EqualTo(whole.Pixels[index]).Within(0.002), $"({x}, {y}), {channel}");
-                    }
+            for (int x = selected.X; x < selected.Right; x++)
+            for (int channel = 0; channel < 4; channel++)
+            {
+                int index = ((y - output.Y) * output.Width + x - output.X) * 4 + channel;
+                Assert.That(
+                    part.Pixels[index],
+                    Is.EqualTo(whole.Pixels[index]).Within(0.002),
+                    $"({x}, {y}), {channel}"
+                );
+            }
             Assert.That(part.Statistics.PeakResourceBytes, Is.LessThan(PeakOfAlmostWhole(graph, source, scale)));
         });
     }
@@ -193,24 +271,29 @@ public sealed class ShaderGraphPartialImageTests
         return Execute(graph, source, scale, almostWhole).Statistics.PeakResourceBytes;
     }
 
-    private static readonly ShaderProgram s_positions = ShaderProgram.Fullscreen(new ShaderSource("""
-        #version 450
-        layout(binding = 0, std140) uniform Frame { vec4 logical; vec4 raster; vec4 size; } frame;
-        layout(location = 0) out vec4 first;
-        layout(location = 1) out vec4 second;
-        void main() {
-            vec2 position = frame.raster.xy + gl_FragCoord.xy / frame.size.z - frame.logical.xy;
-            first = vec4(1);
-            second = vec4(position / frame.logical.zw, 0, 1);
-        }
-        """));
+    private static readonly ShaderProgram s_positions = ShaderProgram.Fullscreen(
+        new ShaderSource(
+            """
+            #version 450
+            layout(binding = 0, std140) uniform Frame { vec4 logical; vec4 raster; vec4 size; } frame;
+            layout(location = 0) out vec4 first;
+            layout(location = 1) out vec4 second;
+            void main() {
+                vec2 position = frame.raster.xy + gl_FragCoord.xy / frame.size.z - frame.logical.xy;
+                first = vec4(1);
+                second = vec4(position / frame.logical.zw, 0, 1);
+            }
+            """
+        )
+    );
 
     [Test]
     public void TheAttachmentsOfAPassKeepOneFrame()
     {
         OnDevice(_ =>
         {
-            ShaderImage? first = null, second = null;
+            ShaderImage? first = null,
+                second = null;
             ShaderGraphDescription graph = ShaderGraphBuilder.Build(0, (builder, _) =>
             {
                 first = builder.Image2D("first", builder.Source, TextureFormat.R16Float);
@@ -245,28 +328,36 @@ public sealed class ShaderGraphPartialImageTests
         });
     }
 
-    private static readonly ShaderProgram s_fromMetadata = ShaderProgram.Fullscreen(new ShaderSource("""
-        #version 450
-        layout(binding = 0) uniform sampler2D image;
-        layout(binding = 1, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
-        layout(binding = 2, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
-        layout(location = 0) out vec4 color;
-        void main() {
-            vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
-            color = texture(image, (position - src.raster.xy) / src.raster.zw);
-        }
-        """));
+    private static readonly ShaderProgram s_fromMetadata = ShaderProgram.Fullscreen(
+        new ShaderSource(
+            """
+            #version 450
+            layout(binding = 0) uniform sampler2D image;
+            layout(binding = 1, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
+            layout(binding = 2, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
+            layout(location = 0) out vec4 color;
+            void main() {
+                vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
+                color = texture(image, (position - src.raster.xy) / src.raster.zw);
+            }
+            """
+        )
+    );
 
-    private static readonly ShaderProgram s_fromUv = ShaderProgram.Fullscreen(new ShaderSource("""
-        #version 450
-        layout(location = 0) in vec2 uv;
-        layout(binding = 0) uniform sampler2D image;
-        layout(location = 0) out vec4 color;
-        void main() { color = texture(image, uv); }
-        """));
+    private static readonly ShaderProgram s_fromUv = ShaderProgram.Fullscreen(
+        new ShaderSource(
+            """
+            #version 450
+            layout(location = 0) in vec2 uv;
+            layout(binding = 0) uniform sampler2D image;
+            layout(location = 0) out vec4 color;
+            void main() { color = texture(image, uv); }
+            """
+        )
+    );
 
-    private static void Declared(ShaderGraphBuilder builder, ShaderImage source, ShaderImage output)
-        => builder.Fullscreen(output.Name, s_fromMetadata, pass =>
+    private static void Declared(ShaderGraphBuilder builder, ShaderImage source, ShaderImage output) =>
+        builder.Fullscreen(output.Name, s_fromMetadata, pass =>
         {
             pass.SampledImage(0, source);
             pass.ImageParameters(1, source);
@@ -276,8 +367,8 @@ public sealed class ShaderGraphPartialImageTests
             pass.ColorAttachment(0, output);
         });
 
-    private static void Undeclared(ShaderGraphBuilder builder, ShaderImage source, ShaderImage output)
-        => builder.Fullscreen(output.Name, s_fromUv, pass =>
+    private static void Undeclared(ShaderGraphBuilder builder, ShaderImage source, ShaderImage output) =>
+        builder.Fullscreen(output.Name, s_fromUv, pass =>
         {
             pass.SampledImage(0, source);
             pass.InputRegion(0, ShaderInputRegion.Identity);
@@ -289,7 +380,9 @@ public sealed class ShaderGraphPartialImageTests
     {
         OnDevice(_ =>
         {
-            ShaderImage? written = null, read = null, last = null;
+            ShaderImage? written = null,
+                read = null,
+                last = null;
             ShaderGraphDescription graph = ShaderGraphBuilder.Build(0, (builder, _) =>
             {
                 read = builder.Image2D("read-by-a-pass-that-uses-uvs", builder.Source);
@@ -387,23 +480,44 @@ public sealed class ShaderGraphPartialImageTests
             PixelRect held = PixelRect.FromRect(regions.SourceRegion, 1);
             var data = new Half[held.Width * held.Height * 4];
             for (int y = 0; y < held.Height; y++)
-                for (int x = 0; x < held.Width; x++)
-                {
-                    int offset = (y * held.Width + x) * 4;
-                    data[offset] = (Half)((held.X + x + 0.5f) / 640);
-                    data[offset + 1] = (Half)((held.Y + y + 0.5f) / 320);
-                    data[offset + 3] = (Half)1;
-                }
+            for (int x = 0; x < held.Width; x++)
+            {
+                int offset = (y * held.Width + x) * 4;
+                data[offset] = (Half)((held.X + x + 0.5f) / 640);
+                data[offset + 1] = (Half)((held.Y + y + 0.5f) / 320);
+                data[offset + 3] = (Half)1;
+            }
             var context = GpuTestEnvironment.ResolveVulkan(GraphicsContextFactory.SharedContext!);
             using ITexture2D source = context.CreateTexture2D(held.Width, held.Height, TextureFormat.RGBA16Float);
             source.Upload(MemoryMarshal.AsBytes(data.AsSpan()));
             using ITexture2D output = context.CreateTexture2D(20, 20, TextureFormat.RGBA16Float);
             using ProgramCache<ShaderGraphPipeline> programs = ShaderGraphPipeline.CreateCache();
 
-            ShaderGraphExecutor.Execute(graph, source, new(bounds, held.ToRect(1), held.Size, 1), output, 1, default,
-                (device, pass, identity) => ShaderGraphPipeline.Acquire(programs, new(context, context, "test", "test"), device, pass, identity), region);
+            ShaderGraphExecutor.Execute(
+                graph,
+                source,
+                new(bounds, held.ToRect(1), held.Size, 1),
+                output,
+                1,
+                default,
+                (device, pass, identity) =>
+                    ShaderGraphPipeline.Acquire(
+                        programs,
+                        new(context, context, "test", "test"),
+                        device,
+                        pass,
+                        identity
+                    ),
+                region
+            );
 
-            float[] pixels = [.. MemoryMarshal.Cast<byte, Half>(output.DownloadPixels()).ToArray().Select(static value => (float)value)];
+            float[] pixels =
+            [
+                .. MemoryMarshal
+                    .Cast<byte, Half>(output.DownloadPixels())
+                    .ToArray()
+                    .Select(static value => (float)value),
+            ];
             Assert.Multiple(() =>
             {
                 Assert.That(pixels[0], Is.EqualTo(100.5f / 640).Within(0.002));
@@ -419,12 +533,25 @@ public sealed class ShaderGraphPartialImageTests
     {
         OnDevice(_ =>
         {
-            ShaderGraphDescription graph = ShaderGraphEffectTests.Record(new Sharpen { Amount = { Value = 100 }, Radius = { Value = 3 } });
+            ShaderGraphDescription graph = ShaderGraphEffectTests.Record(
+                new Sharpen { Amount = { Value = 100 }, Radius = { Value = 3 } }
+            );
             Rect source = new(0, 0, 960, 540);
             using var images = new ShaderGraphImagePool();
 
-            int[] allocations = [.. Enumerable.Range(0, 8).Select(step => ExecuteIntoTarget(graph, source,
-                region: new(100.5f + step * 7.25f, 80.25f + step * 3.5f, 300, 150), images: images).Statistics.ImageAllocations)];
+            int[] allocations =
+            [
+                .. Enumerable
+                    .Range(0, 8)
+                    .Select(step =>
+                        ExecuteIntoTarget(
+                            graph,
+                            source,
+                            region: new(100.5f + step * 7.25f, 80.25f + step * 3.5f, 300, 150),
+                            images: images
+                        ).Statistics.ImageAllocations
+                    ),
+            ];
 
             Assert.That(allocations[0], Is.GreaterThan(0));
             Assert.That(allocations.Skip(1), Is.All.Zero);
@@ -447,7 +574,10 @@ public sealed class ShaderGraphPartialImageTests
             var part = Execute(graph, source, region: new(100, 50, 20, 20));
 
             Assert.That(part.Statistics.PeakResourceBytes, Is.EqualTo(PeakOfAlmostWhole(graph, source)));
-            Assert.That(graph.ClampWorkingScale(source, 1, default, required: Rect.Empty), Is.EqualTo(graph.ClampWorkingScale(source, 1, default)));
+            Assert.That(
+                graph.ClampWorkingScale(source, 1, default, required: Rect.Empty),
+                Is.EqualTo(graph.ClampWorkingScale(source, 1, default))
+            );
         });
     }
 }

@@ -1,5 +1,4 @@
 ﻿using Beutl.Media;
-
 using SkiaSharp;
 
 namespace Beutl.Graphics.Rendering.Requests;
@@ -29,27 +28,27 @@ internal sealed partial class RenderTargetPool
         }
     }
 
-    private SKSurface ValidateFactoryTarget(
-        RenderTarget target,
-        PixelSize size,
-        RenderTargetLeaseSession request)
+    private SKSurface ValidateFactoryTarget(RenderTarget target, PixelSize size, RenderTargetLeaseSession request)
     {
         if (ReferenceEquals(target, request.ExternalTarget))
         {
             throw new InvalidOperationException(
-                "The render-target factory returned the borrowed destination as an owned allocation.");
+                "The render-target factory returned the borrowed destination as an owned allocation."
+            );
         }
         if (_knownTargets.Contains(target))
         {
             throw new InvalidOperationException(
-                "The render-target factory returned a target instance already owned by this pool.");
+                "The render-target factory returned a target instance already owned by this pool."
+            );
         }
 
         SKSurface surface = ValidateNewSurface(target, size);
         if (ReferenceEquals(surface, request.ExternalSurface) || _knownSurfaces.Contains(surface))
         {
             throw new InvalidOperationException(
-                "The render-target factory returned a backing surface that is already in use.");
+                "The render-target factory returned a backing surface that is already in use."
+            );
         }
 
         ValidateContext(surface, request);
@@ -58,9 +57,7 @@ internal sealed partial class RenderTargetPool
 
     private void ValidateReusableSlot(TargetSlot slot, RenderTargetLeaseSession request)
     {
-        if (!_ownedSlots.Contains(slot)
-            || slot.ActiveLease is not null
-            || slot.Target.IsDisposed)
+        if (!_ownedSlots.Contains(slot) || slot.ActiveLease is not null || slot.Target.IsDisposed)
         {
             throw new InvalidOperationException("The pooled render target is no longer reusable.");
         }
@@ -83,16 +80,17 @@ internal sealed partial class RenderTargetPool
         using SKImage? image = surface.Snapshot();
         using SKColorSpace expectedColorSpace = SKColorSpace.CreateSrgbLinear();
         using SKColorSpace? actualColorSpace = image?.ColorSpace;
-        if (image is null
+        if (
+            image is null
             || image.Width != size.Width
             || image.Height != size.Height
             || image.ColorType != SKColorType.RgbaF16
             || image.AlphaType != SKAlphaType.Premul
             || actualColorSpace is null
-            || !SKColorSpace.Equal(actualColorSpace, expectedColorSpace))
+            || !SKColorSpace.Equal(actualColorSpace, expectedColorSpace)
+        )
         {
-            throw new InvalidOperationException(
-                "Pooled render targets must be linear-premultiplied RGBA16F surfaces.");
+            throw new InvalidOperationException("Pooled render targets must be linear-premultiplied RGBA16F surfaces.");
         }
 
         return surface;
@@ -103,19 +101,21 @@ internal sealed partial class RenderTargetPool
         if (target.IsDisposed || target.Width != size.Width || target.Height != size.Height)
         {
             throw new InvalidOperationException(
-                "The render-target factory returned a disposed target or a target whose exact device size is wrong.");
+                "The render-target factory returned a disposed target or a target whose exact device size is wrong."
+            );
         }
 
         target.VerifyAccess();
         SKSurface surface = target.RawValue;
         SKRectI deviceClip = surface.Canvas.DeviceClipBounds;
-        if (deviceClip.Left != 0
+        if (
+            deviceClip.Left != 0
             || deviceClip.Top != 0
             || deviceClip.Width != size.Width
-            || deviceClip.Height != size.Height)
+            || deviceClip.Height != size.Height
+        )
         {
-            throw new InvalidOperationException(
-                "The render-target surface has an incompatible device viewport.");
+            throw new InvalidOperationException("The render-target surface has an incompatible device viewport.");
         }
 
         return surface;
@@ -128,7 +128,8 @@ internal sealed partial class RenderTargetPool
         if (request.ExpectedContextHandle is { } expected && actual != expected)
         {
             throw new InvalidOperationException(
-                "The render-target factory returned a target from an incompatible graphics context.");
+                "The render-target factory returned a target from an incompatible graphics context."
+            );
         }
 
         if (!_hasContext)
@@ -137,11 +138,11 @@ internal sealed partial class RenderTargetPool
             _contextHandle = actual;
             _hasContext = true;
         }
-        else if (!ReferenceEquals(_contextIdentity, request.ContextIdentity)
-                 || _contextHandle != actual)
+        else if (!ReferenceEquals(_contextIdentity, request.ContextIdentity) || _contextHandle != actual)
         {
             throw new InvalidOperationException(
-                "The render-target factory returned targets from incompatible graphics contexts.");
+                "The render-target factory returned targets from incompatible graphics contexts."
+            );
         }
 
         _graphicsContext = actualContext;
@@ -161,7 +162,8 @@ internal sealed partial class RenderTargetPool
         if (lease.State != RenderTargetLeaseState.Leased)
         {
             throw new InvalidOperationException(
-                $"The render-target lease has already been discharged as {lease.State}.");
+                $"The render-target lease has already been discharged as {lease.State}."
+            );
         }
 
         VerifySlotHolds(lease);
@@ -181,8 +183,8 @@ internal sealed partial class RenderTargetPool
             throw new InvalidOperationException("The render-target lease is stale.");
     }
 
-    private bool IsCurrentContext(RenderTargetLeaseSession request)
-        => _hasContext
-           && ReferenceEquals(_contextIdentity, request.ContextIdentity)
-           && _contextGeneration == request.ContextGeneration;
+    private bool IsCurrentContext(RenderTargetLeaseSession request) =>
+        _hasContext
+        && ReferenceEquals(_contextIdentity, request.ContextIdentity)
+        && _contextGeneration == request.ContextGeneration;
 }

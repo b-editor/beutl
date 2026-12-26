@@ -30,16 +30,36 @@ public class NativeContextMenuEntryTests
 
     private sealed class Command(Action action) : ICommand
     {
-        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public event EventHandler? CanExecuteChanged
+        {
+            add { }
+            remove { }
+        }
+
         public bool CanExecute(object? parameter) => true;
+
         public void Execute(object? parameter) => action();
     }
 
     // Opens the flyout at a control in a window and gives what the native menu would read.
-    private static void WithOpenFlyout(PopupFlyoutBase flyout, Action<IReadOnlyList<ContextMenuEntry>?> check, Control? target = null)
+    private static void WithOpenFlyout(
+        PopupFlyoutBase flyout,
+        Action<IReadOnlyList<ContextMenuEntry>?> check,
+        Control? target = null
+    )
     {
-        target ??= new Border { Width = 200, Height = 100, DataContext = new Model() };
-        var window = new Window { Content = target, Width = 400, Height = 300 };
+        target ??= new Border
+        {
+            Width = 200,
+            Height = 100,
+            DataContext = new Model(),
+        };
+        var window = new Window
+        {
+            Content = target,
+            Width = 400,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -66,29 +86,54 @@ public class NativeContextMenuEntryTests
             {
                 new FAMenuFlyoutItem { Text = "Plain", InputGesture = new KeyGesture(Key.C, KeyModifiers.Meta) },
                 new FAToggleMenuFlyoutItem { Text = "Toggle", IsChecked = true },
-                new FARadioMenuFlyoutItem { Text = "Radio", GroupName = nameof(An_open_flyout_gives_every_kind_of_item), IsChecked = true },
+                new FARadioMenuFlyoutItem
+                {
+                    Text = "Radio",
+                    GroupName = nameof(An_open_flyout_gives_every_kind_of_item),
+                    IsChecked = true,
+                },
                 new FAMenuFlyoutItem { Text = "Disabled", IsEnabled = false },
                 new FAMenuFlyoutItem { Text = "Hidden", IsVisible = false },
                 new FAMenuFlyoutSeparator(),
                 new FAMenuFlyoutSubItem
                 {
                     Text = "Sub",
-                    Items = { new FAMenuFlyoutItem { Text = "Child" }, new FAMenuFlyoutSubItem { Text = "Nested" } }
-                }
-            }
+                    Items =
+                    {
+                        new FAMenuFlyoutItem { Text = "Child" },
+                        new FAMenuFlyoutSubItem { Text = "Nested" },
+                    },
+                },
+            },
         };
 
         WithOpenFlyout(flyout, entries =>
         {
             using var assertions = Assert.EnterMultipleScope();
-            Assert.That(entries!.Select(e => e.Title), Is.EqualTo(new[] { "Plain", "Toggle", "Radio", "Disabled", "Hidden", "", "Sub" }));
-            Assert.That(entries!.Select(e => e.Kind), Is.EqualTo(new[]
-            {
-                ContextMenuEntryKind.Item, ContextMenuEntryKind.Item, ContextMenuEntryKind.Item, ContextMenuEntryKind.Item,
-                ContextMenuEntryKind.Item, ContextMenuEntryKind.Separator, ContextMenuEntryKind.SubMenu
-            }));
+            Assert.That(
+                entries!.Select(e => e.Title),
+                Is.EqualTo(new[] { "Plain", "Toggle", "Radio", "Disabled", "Hidden", "", "Sub" })
+            );
+            Assert.That(
+                entries!.Select(e => e.Kind),
+                Is.EqualTo(
+                    new[]
+                    {
+                        ContextMenuEntryKind.Item,
+                        ContextMenuEntryKind.Item,
+                        ContextMenuEntryKind.Item,
+                        ContextMenuEntryKind.Item,
+                        ContextMenuEntryKind.Item,
+                        ContextMenuEntryKind.Separator,
+                        ContextMenuEntryKind.SubMenu,
+                    }
+                )
+            );
             Assert.That(entries![0].Gesture, Is.EqualTo(new KeyGesture(Key.C, KeyModifiers.Meta)));
-            Assert.That(entries!.Select(e => e.IsChecked), Is.EqualTo(new[] { false, true, true, false, false, false, false }));
+            Assert.That(
+                entries!.Select(e => e.IsChecked),
+                Is.EqualTo(new[] { false, true, true, false, false, false, false })
+            );
             Assert.That(entries![3].IsEnabled, Is.False);
             Assert.That(entries![4].IsVisible, Is.False);
             Assert.That(entries![6].Children.Select(e => e.Title), Is.EqualTo(new[] { "Child", "Nested" }));
@@ -171,10 +216,10 @@ public class NativeContextMenuEntryTests
                     Header = "Check",
                     ToggleType = MenuItemToggleType.CheckBox,
                     IsChecked = true,
-                    InputGesture = new KeyGesture(Key.S, KeyModifiers.Meta)
+                    InputGesture = new KeyGesture(Key.S, KeyModifiers.Meta),
                 },
-                new MenuItem { Header = "Plain", IsChecked = true }
-            }
+                new MenuItem { Header = "Plain", IsChecked = true },
+            },
         };
 
         WithOpenFlyout(flyout, entries =>
@@ -197,19 +242,26 @@ public class NativeContextMenuEntryTests
                 new MenuItem
                 {
                     Header = "Sub",
-                    Items = { new MenuItem { Header = "Child" }, new Separator(), new MenuItem { Header = "-" } }
-                }
-            }
+                    Items =
+                    {
+                        new MenuItem { Header = "Child" },
+                        new Separator(),
+                        new MenuItem { Header = "-" },
+                    },
+                },
+            },
         };
 
         WithOpenFlyout(flyout, entries =>
         {
             using var assertions = Assert.EnterMultipleScope();
             Assert.That(entries![0].Kind, Is.EqualTo(ContextMenuEntryKind.SubMenu));
-            Assert.That(entries![0].Children.Select(e => e.Kind), Is.EqualTo(new[]
-            {
-                ContextMenuEntryKind.Item, ContextMenuEntryKind.Separator, ContextMenuEntryKind.Separator
-            }));
+            Assert.That(
+                entries![0].Children.Select(e => e.Kind),
+                Is.EqualTo(
+                    new[] { ContextMenuEntryKind.Item, ContextMenuEntryKind.Separator, ContextMenuEntryKind.Separator }
+                )
+            );
             Assert.That(entries![0].Children[0].Title, Is.EqualTo("Child"));
         });
     }
@@ -218,10 +270,19 @@ public class NativeContextMenuEntryTests
     [AvaloniaTest]
     public void A_sub_menu_of_data_or_of_a_header_that_is_not_text_keeps_the_avalonia_menu()
     {
-        var ofData = new MenuFlyout { Items = { new MenuItem { Header = "Sub", Items = { "Data" } } } };
+        var ofData = new MenuFlyout
+        {
+            Items =
+            {
+                new MenuItem { Header = "Sub", Items = { "Data" } },
+            },
+        };
         var ofControl = new MenuFlyout
         {
-            Items = { new MenuItem { Header = "Sub", Items = { new MenuItem { Header = new StackPanel() } } } }
+            Items =
+            {
+                new MenuItem { Header = "Sub", Items = { new MenuItem { Header = new StackPanel() } } },
+            },
         };
 
         WithOpenFlyout(ofData, entries => Assert.That(entries, Is.Null));
@@ -246,8 +307,8 @@ public class NativeContextMenuEntryTests
             {
                 new FAMenuFlyoutItem { Text = "Item", IconSource = icon },
                 new FAMenuFlyoutSubItem { Text = "Sub", IconSource = icon },
-                new FAMenuFlyoutSeparator()
-            }
+                new FAMenuFlyoutSeparator(),
+            },
         };
 
         WithOpenFlyout(flyout, entries =>
@@ -264,14 +325,15 @@ public class NativeContextMenuEntryTests
     public void An_item_without_text_has_an_empty_title()
     {
         WithOpenFlyout(new FAMenuFlyout { Items = { new FAMenuFlyoutItem(), new FAMenuFlyoutSubItem() } }, entries =>
-            Assert.That(entries!.Select(e => e.Title), Is.EqualTo(new[] { "", "" })));
+            Assert.That(entries!.Select(e => e.Title), Is.EqualTo(new[] { "", "" }))
+        );
         WithOpenFlyout(new MenuFlyout { Items = { new MenuItem() } }, entries =>
-            Assert.That(entries![0].Title, Is.Empty));
+            Assert.That(entries![0].Title, Is.Empty)
+        );
 
-        IReadOnlyList<ContextMenuEntry> commands = ContextMenuEntry.TryRead(new FACommandBarFlyout
-        {
-            SecondaryCommands = { new FACommandBarButton(), new FACommandBarToggleButton() }
-        })!;
+        IReadOnlyList<ContextMenuEntry> commands = ContextMenuEntry.TryRead(
+            new FACommandBarFlyout { SecondaryCommands = { new FACommandBarButton(), new FACommandBarToggleButton() } }
+        )!;
         Assert.That(commands.Select(e => e.Title), Is.EqualTo(new[] { "", "" }));
     }
 
@@ -283,23 +345,41 @@ public class NativeContextMenuEntryTests
         {
             PrimaryCommands =
             {
-                new FACommandBarToggleButton { Label = "Toggle", IconSource = icon, IsChecked = true },
-                new FACommandBarSeparator()
+                new FACommandBarToggleButton
+                {
+                    Label = "Toggle",
+                    IconSource = icon,
+                    IsChecked = true,
+                },
+                new FACommandBarSeparator(),
             },
             SecondaryCommands =
             {
-                new FACommandBarButton { Label = "Button", IconSource = icon, HotKey = new KeyGesture(Key.S, KeyModifiers.Alt) }
-            }
+                new FACommandBarButton
+                {
+                    Label = "Button",
+                    IconSource = icon,
+                    HotKey = new KeyGesture(Key.S, KeyModifiers.Alt),
+                },
+            },
         };
 
         IReadOnlyList<ContextMenuEntry> entries = ContextMenuEntry.TryRead(flyout)!;
 
         using var assertions = Assert.EnterMultipleScope();
         Assert.That(entries.Select(e => e.Title), Is.EqualTo(new[] { "Toggle", "", "", "Button" }));
-        Assert.That(entries.Select(e => e.Kind), Is.EqualTo(new[]
-        {
-            ContextMenuEntryKind.Item, ContextMenuEntryKind.Separator, ContextMenuEntryKind.Separator, ContextMenuEntryKind.Item
-        }));
+        Assert.That(
+            entries.Select(e => e.Kind),
+            Is.EqualTo(
+                new[]
+                {
+                    ContextMenuEntryKind.Item,
+                    ContextMenuEntryKind.Separator,
+                    ContextMenuEntryKind.Separator,
+                    ContextMenuEntryKind.Item,
+                }
+            )
+        );
         Assert.That(entries.Select(e => e.IsChecked), Is.EqualTo(new[] { true, false, false, false }));
         Assert.That(entries[0].Icon, Is.SameAs(icon));
         Assert.That(entries[3].Icon, Is.SameAs(icon));
@@ -317,8 +397,14 @@ public class NativeContextMenuEntryTests
     [AvaloniaTest]
     public void A_command_with_a_flyout_of_its_own_keeps_the_avalonia_menu()
     {
-        var primary = new FACommandBarFlyout { PrimaryCommands = { new FACommandBarButton { Flyout = new FAMenuFlyout() } } };
-        var secondary = new FACommandBarFlyout { SecondaryCommands = { new FACommandBarButton { Flyout = new FAMenuFlyout() } } };
+        var primary = new FACommandBarFlyout
+        {
+            PrimaryCommands = { new FACommandBarButton { Flyout = new FAMenuFlyout() } },
+        };
+        var secondary = new FACommandBarFlyout
+        {
+            SecondaryCommands = { new FACommandBarButton { Flyout = new FAMenuFlyout() } },
+        };
 
         using var assertions = Assert.EnterMultipleScope();
         Assert.That(ContextMenuEntry.TryRead(primary), Is.Null);
@@ -329,7 +415,9 @@ public class NativeContextMenuEntryTests
     public void Invoking_a_toggle_in_a_command_bar_toggles_it()
     {
         var toggle = new FACommandBarToggleButton { Label = "Toggle" };
-        IReadOnlyList<ContextMenuEntry> entries = ContextMenuEntry.TryRead(new FACommandBarFlyout { SecondaryCommands = { toggle } })!;
+        IReadOnlyList<ContextMenuEntry> entries = ContextMenuEntry.TryRead(
+            new FACommandBarFlyout { SecondaryCommands = { toggle } }
+        )!;
 
         entries[0].Invoke();
 
@@ -352,7 +440,7 @@ public class NativeContextMenuEntryTests
             FAToggleMenuFlyoutItem.IsCheckedProperty,
             FARadioMenuFlyoutItem.IsCheckedProperty,
             MenuItem.IsCheckedProperty,
-            FACommandBarToggleButton.IsCheckedProperty
+            FACommandBarToggleButton.IsCheckedProperty,
         ];
 
         using var assertions = Assert.EnterMultipleScope();
@@ -365,7 +453,13 @@ public class NativeContextMenuEntryTests
     {
         var child = new FAMenuFlyoutItem();
         child.Bind(FAMenuFlyoutItem.TextProperty, new Binding(nameof(Model.Name)));
-        var flyout = new FAMenuFlyout { Items = { new FAMenuFlyoutSubItem { Text = "Sub", Items = { child } } } };
+        var flyout = new FAMenuFlyout
+        {
+            Items =
+            {
+                new FAMenuFlyoutSubItem { Text = "Sub", Items = { child } },
+            },
+        };
 
         WithOpenFlyout(flyout, entries => Assert.That(entries![0].Children[0].Title, Is.EqualTo(new Model().Name)));
     }
@@ -375,7 +469,12 @@ public class NativeContextMenuEntryTests
     public void The_text_box_menu_gives_the_commands_for_the_selection_with_the_mac_shortcuts()
     {
         var textBox = new TextBox { Text = "Selected", Width = 200 };
-        var window = new Window { Content = textBox, Width = 400, Height = 300 };
+        var window = new Window
+        {
+            Content = textBox,
+            Width = 400,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -411,36 +510,63 @@ public class NativeContextMenuEntryTests
     public void A_binding_to_a_logical_ancestor_of_the_target_resolves()
     {
         var item = new FAMenuFlyoutItem();
-        item.Bind(FAMenuFlyoutItem.TextProperty, new Binding(nameof(Control.Tag))
-        {
-            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(Border), Tree = TreeType.Logical }
-        });
+        item.Bind(
+            FAMenuFlyoutItem.TextProperty,
+            new Binding(nameof(Control.Tag))
+            {
+                RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor)
+                {
+                    AncestorType = typeof(Border),
+                    Tree = TreeType.Logical,
+                },
+            }
+        );
         var child = new FAMenuFlyoutItem();
-        child.Bind(FAMenuFlyoutItem.TextProperty, new Binding(nameof(Control.Tag))
+        child.Bind(
+            FAMenuFlyoutItem.TextProperty,
+            new Binding(nameof(Control.Tag))
+            {
+                RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor)
+                {
+                    AncestorType = typeof(Border),
+                    Tree = TreeType.Logical,
+                },
+            }
+        );
+        var flyout = new FAMenuFlyout
         {
-            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(Border), Tree = TreeType.Logical }
-        });
-        var flyout = new FAMenuFlyout { Items = { item, new FAMenuFlyoutSubItem { Text = "Sub", Items = { child } } } };
+            Items =
+            {
+                item,
+                new FAMenuFlyoutSubItem { Text = "Sub", Items = { child } },
+            },
+        };
 
-        WithOpenFlyout(flyout, entries =>
-        {
-            using var assertions = Assert.EnterMultipleScope();
-            Assert.That(entries![0].Title, Is.EqualTo("Ancestor"));
-            Assert.That(entries![1].Children[0].Title, Is.EqualTo("Ancestor"));
-        }, new Border { Width = 200, Height = 100, Tag = "Ancestor" });
+        WithOpenFlyout(
+            flyout,
+            entries =>
+            {
+                using var assertions = Assert.EnterMultipleScope();
+                Assert.That(entries![0].Title, Is.EqualTo("Ancestor"));
+                Assert.That(entries![1].Children[0].Title, Is.EqualTo("Ancestor"));
+            },
+            new Border
+            {
+                Width = 200,
+                Height = 100,
+                Tag = "Ancestor",
+            }
+        );
     }
 
     // A sub menu built with a template, whose containers only its presenter can make.
     [AvaloniaTest]
     public void A_sub_menu_with_an_items_source_gives_its_containers()
     {
-        var subItem = new FAMenuFlyoutSubItem
-        {
-            Text = "Sub",
-            ItemsSource = new[] { "One", "Two" }
-        };
+        var subItem = new FAMenuFlyoutSubItem { Text = "Sub", ItemsSource = new[] { "One", "Two" } };
         WithOpenFlyout(new FAMenuFlyout { Items = { subItem } }, entries =>
-            Assert.That(entries![0].Children.Select(e => e.Title), Is.EqualTo(new[] { "One", "Two" })));
+            Assert.That(entries![0].Children.Select(e => e.Title), Is.EqualTo(new[] { "One", "Two" }))
+        );
     }
 
     [AvaloniaTest]
@@ -465,7 +591,12 @@ public class NativeContextMenuEntryTests
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("native-context-menus");
         await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(2));
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1400, Height = 900 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1400,
+            Height = 900,
+        };
         var seen = new HashSet<object>();
         var read = new List<string>();
         var failed = new List<string>();
@@ -531,7 +662,8 @@ public class NativeContextMenuEntryTests
             }
         }
 
-        int[] rows = Enumerable.Range(0, 28)
+        int[] rows = Enumerable
+            .Range(0, 28)
             .Where(y => Enumerable.Range(0, 28).Any(x => pixels[((y * 28) + x) * 4 + 3] > 64))
             .ToArray();
         return rows.Length == 0 ? 0 : rows[^1] - rows[0] + 1;
@@ -582,7 +714,13 @@ public class NativeContextMenuEntryTests
     public void A_menu_goes_where_the_placement_puts_a_popup(PlacementMode placement, double x, double y)
     {
         Point location = ContextMenuLayout.GetLocation(
-            placement, PopupAnchor.None, PopupGravity.None, new Rect(100, 10, 100, 40), new Size(120, 40), default);
+            placement,
+            PopupAnchor.None,
+            PopupGravity.None,
+            new Rect(100, 10, 100, 40),
+            new Size(120, 40),
+            default
+        );
 
         Assert.That(location, Is.EqualTo(new Point(x, y)));
     }
@@ -591,8 +729,13 @@ public class NativeContextMenuEntryTests
     public void Offsets_and_gravity_apply_to_a_menu()
     {
         Point location = ContextMenuLayout.GetLocation(
-            PlacementMode.AnchorAndGravity, PopupAnchor.BottomRight, PopupGravity.TopLeft,
-            new Rect(0, 0, 100, 40), new Size(30, 20), new Point(1, 2));
+            PlacementMode.AnchorAndGravity,
+            PopupAnchor.BottomRight,
+            PopupGravity.TopLeft,
+            new Rect(0, 0, 100, 40),
+            new Size(30, 20),
+            new Point(1, 2)
+        );
 
         Assert.That(location, Is.EqualTo(new Point(71, 22)));
     }
@@ -661,7 +804,13 @@ public class NativeContextMenuEntryTests
     {
         using var assertions = Assert.EnterMultipleScope();
         Assert.That(ContextMenuLayout.GetModifierMask(KeyModifiers.None), Is.Zero);
-        Assert.That(ContextMenuLayout.GetModifierMask(KeyModifiers.Meta | KeyModifiers.Shift), Is.EqualTo((1UL << 20) | (1UL << 17)));
-        Assert.That(ContextMenuLayout.GetModifierMask(KeyModifiers.Control | KeyModifiers.Alt), Is.EqualTo((1UL << 18) | (1UL << 19)));
+        Assert.That(
+            ContextMenuLayout.GetModifierMask(KeyModifiers.Meta | KeyModifiers.Shift),
+            Is.EqualTo((1UL << 20) | (1UL << 17))
+        );
+        Assert.That(
+            ContextMenuLayout.GetModifierMask(KeyModifiers.Control | KeyModifiers.Alt),
+            Is.EqualTo((1UL << 18) | (1UL << 19))
+        );
     }
 }

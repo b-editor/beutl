@@ -30,8 +30,14 @@ public class ReferenceResolver(IHierarchical anchor, Guid id)
             var tcs = new TaskCompletionSource<ICoreObject>();
             void OnDescendantAttached(object? sender, IHierarchical e)
             {
-                if (e is ICoreObject coreObject && coreObject.Id.Value == id
-                    && (project is null || ReferenceEquals(e.FindHierarchicalParent<Project>(includeSelf: true), project)))
+                if (
+                    e is ICoreObject coreObject
+                    && coreObject.Id.Value == id
+                    && (
+                        project is null
+                        || ReferenceEquals(e.FindHierarchicalParent<Project>(includeSelf: true), project)
+                    )
+                )
                 {
                     root.DescendantAttached -= OnDescendantAttached;
                     tcs.SetResult(coreObject);

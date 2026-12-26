@@ -14,7 +14,8 @@ internal sealed class InPlaceBrowser : IHtmlPageProvider
     private const int Height = 20;
 
     /// <summary>Services that ask this browser; a page that says no size is as large as a scene of 1920 by 1080.</summary>
-    public static HtmlCompositionServices Services { get; } = new(Pages: new InPlaceBrowser(), FallbackPageSize: (1920, 1080));
+    public static HtmlCompositionServices Services { get; } =
+        new(Pages: new InPlaceBrowser(), FallbackPageSize: (1920, 1080));
 
     public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) => new Page(request);
 
@@ -24,21 +25,38 @@ internal sealed class InPlaceBrowser : IHtmlPageProvider
 
         public double? Duration => null;
 
-        public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
 
         public IReadOnlyList<HtmlClipMeasure>? MeasureClips(
-            double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken cancellationToken)
+            double seconds,
+            string? variablesJson,
+            IReadOnlyList<string> clipIds,
+            CancellationToken cancellationToken
+        )
         {
-            double x = (request.Width - Width) / 2d, y = (request.Height - Height) / 2d;
+            double x = (request.Width - Width) / 2d,
+                y = (request.Height - Height) / 2d;
             return
             [
                 .. clipIds.Select(id => new HtmlClipMeasure(
-                    id, true, "img", true, [x, y, Width, Height], [1, 0, 0, 1, x, y], [0, 0, Width, Height], "fill", "50% 50%", 1, Width, Height, [])),
+                    id,
+                    true,
+                    "img",
+                    true,
+                    [x, y, Width, Height],
+                    [1, 0, 0, 1, x, y],
+                    [0, 0, Width, Height],
+                    "fill",
+                    "50% 50%",
+                    1,
+                    Width,
+                    Height,
+                    []
+                )),
             ];
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

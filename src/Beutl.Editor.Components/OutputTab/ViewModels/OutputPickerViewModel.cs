@@ -28,9 +28,7 @@ public sealed class OutputPickerViewModel : IDisposable
     private object? _rememberedProfile;
     private object? _rememberedPreset;
 
-    public OutputPickerViewModel(
-        ICoreList<OutputProfileItem> profileSource,
-        ICoreList<OutputPresetItem> presetSource)
+    public OutputPickerViewModel(ICoreList<OutputProfileItem> profileSource, ICoreList<OutputPresetItem> presetSource)
     {
         _profileSource = profileSource;
         _presetSource = presetSource;
@@ -59,11 +57,13 @@ public sealed class OutputPickerViewModel : IDisposable
 
         _selectedProfileSubscription = SelectedProfile.Subscribe(item =>
         {
-            if (item?.UserData is { } data) _rememberedProfile = data;
+            if (item?.UserData is { } data)
+                _rememberedProfile = data;
         });
         _selectedPresetSubscription = SelectedPreset.Subscribe(item =>
         {
-            if (item?.UserData is { } data) _rememberedPreset = data;
+            if (item?.UserData is { } data)
+                _rememberedPreset = data;
         });
 
         RebuildProfiles();
@@ -84,7 +84,8 @@ public sealed class OutputPickerViewModel : IDisposable
 
     public void SetInitialSelection(OutputProfileItem? currentProfile)
     {
-        if (currentProfile == null) return;
+        if (currentProfile == null)
+            return;
         _rememberedProfile = currentProfile;
         SelectedProfile.Value = ProfileItems.FirstOrDefault(i => ReferenceEquals(i.UserData, currentProfile));
     }
@@ -130,30 +131,28 @@ public sealed class OutputPickerViewModel : IDisposable
 
     private void OnPresetSourceChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildPresets();
 
-    private void RebuildProfiles()
-        => Rebuild(
+    private void RebuildProfiles() =>
+        Rebuild(
             ProfileItems,
             SelectedProfile,
             ref _rememberedProfile,
-            _profileSource
-                .Select(p => new PinnableLibraryItem(
-                    p.Context.Name.Value,
-                    _pinnedProfiles.Contains(p.Context.Name.Value),
-                    p)
-                {
-                    IsChecked = p.IsChecked
-                }));
+            _profileSource.Select(p => new PinnableLibraryItem(
+                p.Context.Name.Value,
+                _pinnedProfiles.Contains(p.Context.Name.Value),
+                p
+            )
+            {
+                IsChecked = p.IsChecked,
+            })
+        );
 
-    private void RebuildPresets()
-        => Rebuild(
+    private void RebuildPresets() =>
+        Rebuild(
             PresetItems,
             SelectedPreset,
             ref _rememberedPreset,
-            _presetSource
-                .Select(p => new PinnableLibraryItem(
-                    p.Name.Value,
-                    _pinnedPresets.Contains(p.Name.Value),
-                    p)));
+            _presetSource.Select(p => new PinnableLibraryItem(p.Name.Value, _pinnedPresets.Contains(p.Name.Value), p))
+        );
 
     // Refills target, filtered and sorted, keeping the selection on the item it held. The items
     // are only enumerated after the selection has been read and target cleared.
@@ -161,10 +160,12 @@ public sealed class OutputPickerViewModel : IDisposable
         ReactiveCollection<PinnableLibraryItem> target,
         ReactiveProperty<PinnableLibraryItem?> selection,
         ref object? remembered,
-        IEnumerable<PinnableLibraryItem> items)
+        IEnumerable<PinnableLibraryItem> items
+    )
     {
         var selected = selection.Value?.UserData ?? remembered;
-        if (selected != null) remembered = selected;
+        if (selected != null)
+            remembered = selected;
         target.ClearOnScheduler();
 
         items = ApplyFilterAndSort(items);

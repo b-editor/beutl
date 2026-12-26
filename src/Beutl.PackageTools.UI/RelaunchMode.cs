@@ -10,8 +10,7 @@ internal static class RelaunchMode
     public const string Flag = "--relaunch";
     public const string WaitPidOption = "--wait-pid";
 
-    public static bool TryRun(string[] args)
-        => TryRun(args, WaitForProcessExit, StartBeutl);
+    public static bool TryRun(string[] args) => TryRun(args, WaitForProcessExit, StartBeutl);
 
     internal static bool TryRun(string[] args, Action<int> waitForExit, Action startBeutl)
     {
@@ -29,10 +28,12 @@ internal static class RelaunchMode
     internal static int? ParseWaitPid(string[] args)
     {
         int idx = Array.IndexOf(args, WaitPidOption);
-        if (idx >= 0
+        if (
+            idx >= 0
             && idx + 1 < args.Length
             && int.TryParse(args[idx + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int pid)
-            && pid > 0)
+            && pid > 0
+        )
         {
             return pid;
         }
@@ -51,9 +52,7 @@ internal static class RelaunchMode
         {
             // Already exited.
         }
-        catch (InvalidOperationException)
-        {
-        }
+        catch (InvalidOperationException) { }
     }
 
     private static void StartBeutl()

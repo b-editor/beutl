@@ -9,7 +9,8 @@ public sealed class McpToolCall
         string name,
         JsonElement arguments,
         IEditorContext? editorContext,
-        IEditorContextServices services)
+        IEditorContextServices services
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(services);

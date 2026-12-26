@@ -25,11 +25,12 @@ internal static class ProjectViewState
     private const string SceneWindowsKey = "scene-windows";
     private const string ProjectListExpandedKey = "project-list-expanded";
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(ProjectViewState));
+
     // Each save reads the state and writes it back with one value changed; closing handlers save from several threads.
     private static readonly Lock s_writeLock = new();
 
-    internal static string GetPath(string projectFile)
-        => EditorConstants.GetProjectSidecarPath(projectFile, EditorConstants.ViewStateFolder, ".config");
+    internal static string GetPath(string projectFile) =>
+        EditorConstants.GetProjectSidecarPath(projectFile, EditorConstants.ViewStateFolder, ".config");
 
     internal static void SaveSelectedScene(Project project, ProjectItem scene)
     {
@@ -115,15 +116,20 @@ internal static class ProjectViewState
 
     private static SavedSceneWindow? FromJson(string projectFile, JsonObject entry)
     {
-        if (!entry.TryGetPropertyValueAsJsonValue("scene", out string? relativePath) || string.IsNullOrWhiteSpace(relativePath))
+        if (
+            !entry.TryGetPropertyValueAsJsonValue("scene", out string? relativePath)
+            || string.IsNullOrWhiteSpace(relativePath)
+        )
             return null;
 
         string sceneFile = ToFullPath(projectFile, relativePath);
         // Without the whole of its bounds the window opens beside the main window, as one opened by the user does.
-        if (!entry.TryGetPropertyValueAsJsonValue("x", out int x)
+        if (
+            !entry.TryGetPropertyValueAsJsonValue("x", out int x)
             || !entry.TryGetPropertyValueAsJsonValue("y", out int y)
             || !entry.TryGetPropertyValueAsJsonValue("width", out int width)
-            || !entry.TryGetPropertyValueAsJsonValue("height", out int height))
+            || !entry.TryGetPropertyValueAsJsonValue("height", out int height)
+        )
         {
             return new SavedSceneWindow(sceneFile, null);
         }
@@ -139,11 +145,11 @@ internal static class ProjectViewState
     }
 
     // Relative to the project, so the project still finds the scene after its folder moves.
-    private static string ToRelativePath(string projectFile, string sceneFile)
-        => Path.GetRelativePath(Path.GetDirectoryName(projectFile)!, sceneFile).Replace(Path.DirectorySeparatorChar, '/');
+    private static string ToRelativePath(string projectFile, string sceneFile) =>
+        Path.GetRelativePath(Path.GetDirectoryName(projectFile)!, sceneFile).Replace(Path.DirectorySeparatorChar, '/');
 
-    private static string ToFullPath(string projectFile, string relativePath)
-        => Path.GetFullPath(relativePath, Path.GetDirectoryName(projectFile)!);
+    private static string ToFullPath(string projectFile, string relativePath) =>
+        Path.GetFullPath(relativePath, Path.GetDirectoryName(projectFile)!);
 
     // Records whether the sidebar is open with the project, for the next time the project becomes active.
     internal static void SaveProjectListExpanded(string projectFile, bool expanded)
@@ -164,8 +170,9 @@ internal static class ProjectViewState
     {
         try
         {
-            return Read(projectFile) is { } state
-                   && state.TryGetPropertyValueAsJsonValue(ProjectListExpandedKey, out bool expanded)
+            return
+                Read(projectFile) is { } state
+                && state.TryGetPropertyValueAsJsonValue(ProjectListExpandedKey, out bool expanded)
                 ? expanded
                 : null;
         }
@@ -224,9 +231,11 @@ internal static class ProjectViewState
     // Throws when the state cannot be read.
     internal static string? ReadSelectedSceneFile(string projectFile)
     {
-        if (Read(projectFile) is not { } state
+        if (
+            Read(projectFile) is not { } state
             || !state.TryGetPropertyValueAsJsonValue(SelectedSceneKey, out string? relativePath)
-            || string.IsNullOrWhiteSpace(relativePath))
+            || string.IsNullOrWhiteSpace(relativePath)
+        )
         {
             return null;
         }
@@ -248,8 +257,10 @@ internal static class ProjectViewState
 
             FilePathComparison.ResolutionContext paths = FilePathComparison.CreateResolutionContext();
             string selected = paths.ResolveCanonicalPath(sceneFile);
-            return project.Items.FirstOrDefault(item => item.Uri is { IsFile: true } uri
-                && string.Equals(paths.ResolveCanonicalPath(uri.LocalPath), selected, StringComparison.Ordinal));
+            return project.Items.FirstOrDefault(item =>
+                item.Uri is { IsFile: true } uri
+                && string.Equals(paths.ResolveCanonicalPath(uri.LocalPath), selected, StringComparison.Ordinal)
+            );
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -274,9 +285,9 @@ internal static class ProjectViewState
                 if (Read(projectFile) is not { } state)
                     return;
 
-                bool IsRenamed(string? storedRelative)
-                    => !string.IsNullOrWhiteSpace(storedRelative)
-                       && string.Equals(Path.GetFullPath(storedRelative, projectDir), oldFull, PathBoundary.Comparison);
+                bool IsRenamed(string? storedRelative) =>
+                    !string.IsNullOrWhiteSpace(storedRelative)
+                    && string.Equals(Path.GetFullPath(storedRelative, projectDir), oldFull, PathBoundary.Comparison);
 
                 bool changed = false;
                 if (state.TryGetPropertyValueAsJsonValue(SelectedSceneKey, out string? selected) && IsRenamed(selected))
@@ -306,7 +317,11 @@ internal static class ProjectViewState
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            s_logger.LogWarning(ex, "Failed to update the path of a renamed scene in the view state of {Project}.", projectFile);
+            s_logger.LogWarning(
+                ex,
+                "Failed to update the path of a renamed scene in the view state of {Project}.",
+                projectFile
+            );
         }
     }
 }

@@ -18,7 +18,5 @@ internal interface IProjectVersionControlSession
     /// it, and disposing one that was taken over is a no-op. With <see langword="null"/> the snapshot
     /// competes for the workspace and is skipped when another operation holds it.
     /// </param>
-    Task NotifySavedAsync(
-        IProjectFileWriteLease? completedWrite = null,
-        CancellationToken cancellationToken = default);
+    Task NotifySavedAsync(IProjectFileWriteLease? completedWrite = null, CancellationToken cancellationToken = default);
 }

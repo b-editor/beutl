@@ -15,9 +15,9 @@ public static class SharedFilePickerOptions
                 {
                     Patterns = MediaFileMatcher.ImagePatterns,
                     AppleUniformTypeIdentifiers = ["public.image"],
-                    MimeTypes = ["image/*"]
-                }
-            ]
+                    MimeTypes = ["image/*"],
+                },
+            ],
         };
     }
 
@@ -30,17 +30,11 @@ public static class SharedFilePickerOptions
             [
                 new FilePickerFileType("PNG, JPEG, WebP")
                 {
-                    Patterns =
-                    [
-                        "*.png",
-                        "*.jpg",
-                        "*.jpeg",
-                        "*.webp"
-                    ],
+                    Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp"],
                     AppleUniformTypeIdentifiers = ["public.png", "public.jpeg", "org.webmproject.webp"],
-                    MimeTypes = ["image/png", "image/jpeg", "image/webp"]
-                }
-            ]
+                    MimeTypes = ["image/png", "image/jpeg", "image/webp"],
+                },
+            ],
         };
     }
 
@@ -68,9 +62,7 @@ public static class SharedFilePickerOptions
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Trace.TraceWarning(
-                        "Failed to release a storage-picker file: {0}",
-                        ex.Message);
+                    System.Diagnostics.Trace.TraceWarning("Failed to release a storage-picker file: {0}", ex.Message);
                 }
             }
         }

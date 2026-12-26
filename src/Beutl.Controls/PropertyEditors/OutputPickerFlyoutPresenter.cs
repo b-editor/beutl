@@ -66,24 +66,27 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
         _profilesTabButton = e.NameScope.Find<ToggleButton>("ProfilesTabButton");
         _presetsTabButton = e.NameScope.Find<ToggleButton>("PresetsTabButton");
 
-        if (_profileListBox != null) _profileListBox.Focusable = true;
-        if (_presetListBox != null) _presetListBox.Focusable = true;
+        if (_profileListBox != null)
+            _profileListBox.Focusable = true;
+        if (_presetListBox != null)
+            _presetListBox.Focusable = true;
 
-        _profilesTabButton?.AddDisposableHandler(Button.ClickEvent, OnProfilesTabClick)
+        _profilesTabButton
+            ?.AddDisposableHandler(Button.ClickEvent, OnProfilesTabClick)
             .DisposeWith(_keyboardDisposables);
-        _presetsTabButton?.AddDisposableHandler(Button.ClickEvent, OnPresetsTabClick)
-            .DisposeWith(_keyboardDisposables);
+        _presetsTabButton?.AddDisposableHandler(Button.ClickEvent, OnPresetsTabClick).DisposeWith(_keyboardDisposables);
 
         this.AddDisposableHandler(KeyDownEvent, OnPresenterKeyDown, RoutingStrategies.Tunnel)
             .DisposeWith(_keyboardDisposables);
 
-        _searchTextBox?.AddDisposableHandler(KeyDownEvent, OnSearchBoxKeyDown)
+        _searchTextBox?.AddDisposableHandler(KeyDownEvent, OnSearchBoxKeyDown).DisposeWith(_keyboardDisposables);
+
+        _profileListBox
+            ?.AddDisposableHandler(KeyDownEvent, OnListBoxKeyDown, RoutingStrategies.Tunnel)
             .DisposeWith(_keyboardDisposables);
 
-        _profileListBox?.AddDisposableHandler(KeyDownEvent, OnListBoxKeyDown, RoutingStrategies.Tunnel)
-            .DisposeWith(_keyboardDisposables);
-
-        _presetListBox?.AddDisposableHandler(KeyDownEvent, OnListBoxKeyDown, RoutingStrategies.Tunnel)
+        _presetListBox
+            ?.AddDisposableHandler(KeyDownEvent, OnListBoxKeyDown, RoutingStrategies.Tunnel)
             .DisposeWith(_keyboardDisposables);
 
         SyncTabButtons();
@@ -109,12 +112,15 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
 
     private void OnListBoxKeyDown(object? sender, KeyEventArgs e)
     {
-        if (sender is not ListBox listBox) return;
+        if (sender is not ListBox listBox)
+            return;
 
         // Space checks the selected row when it can be checked, as a click on its check box does: the selection
         // stays and the picker stays open.
-        if (e is { Key: Key.Space, KeyModifiers: KeyModifiers.None }
-            && listBox.SelectedItem is PinnableLibraryItem { IsChecked: { } check })
+        if (
+            e is { Key: Key.Space, KeyModifiers: KeyModifiers.None }
+            && listBox.SelectedItem is PinnableLibraryItem { IsChecked: { } check }
+        )
         {
             check.Value = !check.Value;
             e.Handled = true;

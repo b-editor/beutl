@@ -30,8 +30,7 @@ public sealed class ProxyGenerationE2ETests
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Quarter);
 
-        await Assert.ThrowsAsync<ProxyGenerationSkippedException>(
-            async () => await generator.GenerateAsync(job));
+        await Assert.ThrowsAsync<ProxyGenerationSkippedException>(async () => await generator.GenerateAsync(job));
         Assert.That(store.Enumerate(), Is.Empty);
     }
 
@@ -48,8 +47,7 @@ public sealed class ProxyGenerationE2ETests
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Quarter);
 
-        await Assert.ThrowsAsync<ProxyGenerationSkippedException>(
-            async () => await generator.GenerateAsync(job));
+        await Assert.ThrowsAsync<ProxyGenerationSkippedException>(async () => await generator.GenerateAsync(job));
         Assert.That(decoder.Requested, Is.EqualTo(new[] { MediaMode.Video, MediaMode.Audio }));
     }
 
@@ -65,8 +63,7 @@ public sealed class ProxyGenerationE2ETests
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Quarter);
 
-        await Assert.ThrowsAsync<ProxyGenerationSkippedException>(
-            async () => await generator.GenerateAsync(job));
+        await Assert.ThrowsAsync<ProxyGenerationSkippedException>(async () => await generator.GenerateAsync(job));
         Assert.That(store.Enumerate(), Is.Empty);
     }
 
@@ -149,12 +146,16 @@ public sealed class ProxyGenerationE2ETests
 
         ProxySourceMetadata? metadata = JsonSerializer.Deserialize<ProxySourceMetadata>(
             File.ReadAllText(Path.Combine(root, "hash", "meta.json")),
-            s_jsonOptions);
+            s_jsonOptions
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(metadata, Is.Not.Null);
-            Assert.That(metadata!.Entries.Select(static entry => entry.Preset), Is.EquivalentTo(new[] { ProxyPreset.Half, ProxyPreset.Quarter }));
+            Assert.That(
+                metadata!.Entries.Select(static entry => entry.Preset),
+                Is.EquivalentTo(new[] { ProxyPreset.Half, ProxyPreset.Quarter })
+            );
         });
     }
 
@@ -166,11 +167,17 @@ public sealed class ProxyGenerationE2ETests
         var generator = new FFmpegProxyGenerator(store, decoders: _decoders);
         (string finalPath, ProxyEntry entry) = SeedFinalizedArtifact(root);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(async () => await generator.FinalizeAsync(finalPath, entry));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await generator.FinalizeAsync(finalPath, entry)
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(File.Exists(finalPath), Is.True, "a finalized, valid proxy artifact must never be deleted on a Register failure");
+            Assert.That(
+                File.Exists(finalPath),
+                Is.True,
+                "a finalized, valid proxy artifact must never be deleted on a Register failure"
+            );
             Assert.That(File.Exists(Path.Combine(Path.GetDirectoryName(finalPath)!, "meta.json")), Is.True);
             Assert.That(store.RegisterAttempts, Is.EqualTo(3), "Register must be retried before giving up");
         });
@@ -233,7 +240,16 @@ public sealed class ProxyGenerationE2ETests
         cts.Cancel();
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await generator.PublishAsync(tempPath, finalPath, job, "hash/quarter.mp4", new PixelSize(64, 48), new PixelSize(32, 24), cts.Token));
+            await generator.PublishAsync(
+                tempPath,
+                finalPath,
+                job,
+                "hash/quarter.mp4",
+                new PixelSize(64, 48),
+                new PixelSize(32, 24),
+                cts.Token
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -273,7 +289,8 @@ public sealed class ProxyGenerationE2ETests
                 File.Move(src, dest, overwrite: true);
                 return true;
             },
-            static _ => throw new IOException("sidecar locked"));
+            static _ => throw new IOException("sidecar locked")
+        );
 
         Assert.Multiple(() =>
         {
@@ -314,12 +331,22 @@ public sealed class ProxyGenerationE2ETests
                 {
                     File.Move(src, dest, overwrite: true);
                     return true;
-                }));
+                }
+            )
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(File.Exists(finalPath), Is.False, "a job canceled during registration must not leave a published proxy file");
-            Assert.That(File.Exists(Path.Combine(Path.GetDirectoryName(finalPath)!, "meta.json")), Is.False, "the sidecar must not let Reconcile adopt a canceled proxy later");
+            Assert.That(
+                File.Exists(finalPath),
+                Is.False,
+                "a job canceled during registration must not leave a published proxy file"
+            );
+            Assert.That(
+                File.Exists(Path.Combine(Path.GetDirectoryName(finalPath)!, "meta.json")),
+                Is.False,
+                "the sidecar must not let Reconcile adopt a canceled proxy later"
+            );
             Assert.That(store.RegisterAttempts, Is.EqualTo(1));
             Assert.That(store.LastRegistered, Is.Null);
         });
@@ -360,18 +387,29 @@ public sealed class ProxyGenerationE2ETests
                 {
                     File.Move(src, dest, overwrite: true);
                     return true;
-                }));
+                }
+            )
+        );
 
         ProxySourceMetadata? metadata = JsonSerializer.Deserialize<ProxySourceMetadata>(
             File.ReadAllText(Path.Combine(Path.GetDirectoryName(finalPath)!, "meta.json")),
-            s_jsonOptions);
+            s_jsonOptions
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(File.ReadAllBytes(oldPath), Is.EqualTo(oldBytes), "a canceled regeneration must keep the previous ready proxy file");
+            Assert.That(
+                File.ReadAllBytes(oldPath),
+                Is.EqualTo(oldBytes),
+                "a canceled regeneration must keep the previous ready proxy file"
+            );
             Assert.That(File.Exists(finalPath), Is.False, "a canceled generation must remove only its new file");
             Assert.That(metadata, Is.Not.Null);
-            Assert.That(metadata!.Entries.Single(), Is.EqualTo(oldEntry), "the sidecar must keep the previous ready entry");
+            Assert.That(
+                metadata!.Entries.Single(),
+                Is.EqualTo(oldEntry),
+                "the sidecar must keep the previous ready entry"
+            );
             Assert.That(store.RegisterAttempts, Is.EqualTo(1));
             Assert.That(store.LastRegistered, Is.Null);
         });
@@ -379,7 +417,9 @@ public sealed class ProxyGenerationE2ETests
 
     [Test]
     public async Task PublishAsync_CanceledAfterRegisterMutation_KeepsStoreAndFilesConsistent(
-        [Values] bool hasPrevious, [Values] bool rollbackFails)
+        [Values] bool hasPrevious,
+        [Values] bool rollbackFails
+    )
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new CountingStore(root, failuresBeforeSuccess: 1)
@@ -413,21 +453,36 @@ public sealed class ProxyGenerationE2ETests
                 cts.Cancel();
         };
         var job = new ProxyJob(fingerprint, ProxyPreset.Quarter);
-        await Assert.CatchAsync<OperationCanceledException>(() => generator.PublishAsync(tempPath, finalPath, job,
-            relative, new PixelSize(64, 48), new PixelSize(32, 24), cts.Token));
+        await Assert.CatchAsync<OperationCanceledException>(() =>
+            generator.PublishAsync(
+                tempPath,
+                finalPath,
+                job,
+                relative,
+                new PixelSize(64, 48),
+                new PixelSize(32, 24),
+                cts.Token
+            )
+        );
 
         ProxyEntry? current = store.TryGet(fingerprint, ProxyPreset.Quarter);
         Assert.Multiple(() =>
         {
             Assert.That(current?.ProxyFileRelative, Is.EqualTo(rollbackFails ? relative : previous?.ProxyFileRelative));
-            Assert.That(File.Exists(finalPath), Is.EqualTo(rollbackFails),
-                "a failed rollback must keep a file the store still references");
+            Assert.That(
+                File.Exists(finalPath),
+                Is.EqualTo(rollbackFails),
+                "a failed rollback must keep a file the store still references"
+            );
             Assert.That(store.RegisterAttempts, Is.EqualTo(hasPrevious ? 2 : 1));
         });
         string metadataPath = Path.Combine(root, "hash", "meta.json");
         if (hasPrevious || rollbackFails)
         {
-            ProxySourceMetadata metadata = JsonSerializer.Deserialize<ProxySourceMetadata>(File.ReadAllText(metadataPath), s_jsonOptions)!;
+            ProxySourceMetadata metadata = JsonSerializer.Deserialize<ProxySourceMetadata>(
+                File.ReadAllText(metadataPath),
+                s_jsonOptions
+            )!;
             Assert.That(metadata.Entries.Single(), Is.EqualTo(current));
         }
         else
@@ -490,7 +545,8 @@ public sealed class ProxyGenerationE2ETests
             new PixelSize(32, 24),
             DateTime.UtcNow,
             DateTime.UtcNow,
-            null);
+            null
+        );
     }
 
     // An audio-only file: the test audio reader when audio is requested, no reader otherwise.

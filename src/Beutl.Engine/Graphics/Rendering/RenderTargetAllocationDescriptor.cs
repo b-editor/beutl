@@ -9,7 +9,8 @@ public readonly record struct RenderTargetAllocationDescriptor
     internal RenderTargetAllocationDescriptor(
         PixelSize deviceSize,
         GRRecordingContext? graphicsContext,
-        nint? graphicsContextHandle)
+        nint? graphicsContextHandle
+    )
     {
         DeviceSize = deviceSize;
         GraphicsContext = graphicsContext;
@@ -20,8 +21,7 @@ public readonly record struct RenderTargetAllocationDescriptor
     public PixelSize DeviceSize { get; }
 
     /// <summary>Gets the required pixel format.</summary>
-    public RenderTargetPixelFormat PixelFormat =>
-        RenderTargetPixelFormat.LinearPremultipliedRgba16Float;
+    public RenderTargetPixelFormat PixelFormat => RenderTargetPixelFormat.LinearPremultipliedRgba16Float;
 
     /// <summary>
     /// Gets the borrowed Skia context for a context-bound GPU request, or <see langword="null"/> for a

@@ -19,14 +19,13 @@ internal sealed class SpirvShaderLowering
 {
     private readonly SpirvPushConstantBinding[] _pushConstants;
 
-    public SpirvShaderLowering(
-        string fragmentShaderSource,
-        IReadOnlyList<SpirvPushConstantBinding> pushConstants)
+    public SpirvShaderLowering(string fragmentShaderSource, IReadOnlyList<SpirvPushConstantBinding> pushConstants)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fragmentShaderSource);
         ArgumentNullException.ThrowIfNull(pushConstants);
 
-        string normalizedSource = fragmentShaderSource.Replace("\r\n", "\n", StringComparison.Ordinal)
+        string normalizedSource = fragmentShaderSource
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
             .Replace('\r', '\n');
         SpirvPushConstantBinding[] copy = pushConstants.ToArray();
         var names = new HashSet<string>(StringComparer.Ordinal);
@@ -34,20 +33,22 @@ internal sealed class SpirvShaderLowering
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(binding.Name);
             if (!names.Add(binding.Name))
-                throw new ArgumentException($"Duplicate SPIR-V push-constant binding '{binding.Name}'.", nameof(pushConstants));
+                throw new ArgumentException(
+                    $"Duplicate SPIR-V push-constant binding '{binding.Name}'.",
+                    nameof(pushConstants)
+                );
             ArgumentOutOfRangeException.ThrowIfNegative(binding.Offset);
             if (binding.Offset < SpirvPushConstants.UserByteOffset || (binding.Offset & 3) != 0)
             {
                 throw new ArgumentException(
                     $"SPIR-V push-constant binding '{binding.Name}' must start at a four-byte-aligned offset at or after {SpirvPushConstants.UserByteOffset}.",
-                    nameof(pushConstants));
+                    nameof(pushConstants)
+                );
             }
         }
 
         _pushConstants = copy;
-        StructuralIdentity = new SpirvShaderLoweringStructuralIdentity(
-            normalizedSource,
-            copy);
+        StructuralIdentity = new SpirvShaderLoweringStructuralIdentity(normalizedSource, copy);
         ProgramIdentity = ShaderProgramIdentity.CreateSpirv(normalizedSource);
     }
 
@@ -61,25 +62,29 @@ internal sealed class SpirvShaderLowering
         ShaderDescriptionKind kind,
         SkslSource skslSource,
         IReadOnlyList<ShaderUniformBinding> uniforms,
-        IReadOnlyList<ShaderResourceBinding> resources)
+        IReadOnlyList<ShaderResourceBinding> resources
+    )
     {
         if (kind != ShaderDescriptionKind.CurrentPixel)
         {
             throw new ArgumentException(
                 "The SPIR-V lowering currently supports only CurrentPixel descriptions.",
-                nameof(kind));
+                nameof(kind)
+            );
         }
         if (resources.Count != 0)
         {
             throw new ArgumentException(
                 "The SPIR-V CurrentPixel lowering currently supports only its implicit source texture.",
-                nameof(resources));
+                nameof(resources)
+            );
         }
         if (_pushConstants.Length != uniforms.Count)
         {
             throw new ArgumentException(
                 "Every CurrentPixel uniform must have exactly one SPIR-V push-constant mapping.",
-                nameof(uniforms));
+                nameof(uniforms)
+            );
         }
 
         var occupiedRanges = new List<(int Start, int End, string Name)>();
@@ -89,7 +94,8 @@ internal sealed class SpirvShaderLowering
             {
                 throw new ArgumentException(
                     $"SPIR-V push constant '{mapping.Name}' has no matching shader uniform binding.",
-                    nameof(uniforms));
+                    nameof(uniforms)
+                );
             }
             SkslUniformDeclaration declaration = skslSource.Uniforms[binding.Name];
             (int alignment, int byteSize) = GetLayout(mapping.Name, declaration);
@@ -97,7 +103,8 @@ internal sealed class SpirvShaderLowering
             {
                 throw new ArgumentException(
                     $"SPIR-V push constant '{mapping.Name}' at offset {mapping.Offset} does not meet its {alignment}-byte alignment.",
-                    nameof(uniforms));
+                    nameof(uniforms)
+                );
             }
 
             int end = checked(mapping.Offset + byteSize);
@@ -105,13 +112,15 @@ internal sealed class SpirvShaderLowering
             {
                 throw new ArgumentException(
                     $"SPIR-V push constant '{mapping.Name}' exceeds the {SpirvPushConstants.ByteSize}-byte Vulkan minimum.",
-                    nameof(uniforms));
+                    nameof(uniforms)
+                );
             }
             if (occupiedRanges.Any(range => mapping.Offset < range.End && end > range.Start))
             {
                 throw new ArgumentException(
                     $"SPIR-V push constant '{mapping.Name}' overlaps another mapping.",
-                    nameof(uniforms));
+                    nameof(uniforms)
+                );
             }
             occupiedRanges.Add((mapping.Offset, end, mapping.Name));
         }
@@ -120,7 +129,8 @@ internal sealed class SpirvShaderLowering
     internal SpirvPushConstants Bind(
         ShaderDescription description,
         ShaderExecutionContext? context,
-        PixelPoint sourceTexelOffset)
+        PixelPoint sourceTexelOffset
+    )
     {
         var result = new SpirvPushConstants();
         Span<byte> bytes = result;
@@ -138,7 +148,8 @@ internal sealed class SpirvShaderLowering
                 {
                     BinaryPrimitives.WriteInt32LittleEndian(
                         bytes.Slice(mapping.Offset + (index * sizeof(int)), sizeof(int)),
-                        integers[index]);
+                        integers[index]
+                    );
                 }
             }
             else
@@ -148,7 +159,8 @@ internal sealed class SpirvShaderLowering
                 {
                     BinaryPrimitives.WriteInt32LittleEndian(
                         bytes.Slice(mapping.Offset + (index * sizeof(float)), sizeof(float)),
-                        BitConverter.SingleToInt32Bits(floats[index]));
+                        BitConverter.SingleToInt32Bits(floats[index])
+                    );
                 }
             }
         }
@@ -168,7 +180,8 @@ internal sealed class SpirvShaderLowering
     private static bool TryFindUniform(
         IReadOnlyList<ShaderUniformBinding> uniforms,
         string name,
-        out ShaderUniformBinding binding)
+        out ShaderUniformBinding binding
+    )
     {
         for (int index = 0; index < uniforms.Count; index++)
         {
@@ -183,15 +196,14 @@ internal sealed class SpirvShaderLowering
         return false;
     }
 
-    private static (int Alignment, int ByteSize) GetLayout(
-        string name,
-        SkslUniformDeclaration declaration)
+    private static (int Alignment, int ByteSize) GetLayout(string name, SkslUniformDeclaration declaration)
     {
         if (declaration.ArrayExtent is not null)
         {
             throw new ArgumentException(
                 $"SPIR-V push constant '{name}' cannot use an array in the current native subset.",
-                nameof(declaration));
+                nameof(declaration)
+            );
         }
 
         return declaration.Type switch
@@ -202,23 +214,19 @@ internal sealed class SpirvShaderLowering
             "float4" or "half4" or "int4" => (16, 16),
             _ => throw new ArgumentException(
                 $"SPIR-V push constant '{name}' uses unsupported type '{declaration.Type}'.",
-                nameof(declaration)),
+                nameof(declaration)
+            ),
         };
     }
 }
 
-internal sealed class SpirvShaderLoweringStructuralIdentity(
-    string source,
-    SpirvPushConstantBinding[] pushConstants)
+internal sealed class SpirvShaderLoweringStructuralIdentity(string source, SpirvPushConstantBinding[] pushConstants)
     : IEquatable<SpirvShaderLoweringStructuralIdentity>
 {
-    public bool Equals(SpirvShaderLoweringStructuralIdentity? other)
-        => other is not null
-           && source == other.Source
-           && pushConstants.AsSpan().SequenceEqual(other.PushConstants);
+    public bool Equals(SpirvShaderLoweringStructuralIdentity? other) =>
+        other is not null && source == other.Source && pushConstants.AsSpan().SequenceEqual(other.PushConstants);
 
-    public override bool Equals(object? obj)
-        => obj is SpirvShaderLoweringStructuralIdentity other && Equals(other);
+    public override bool Equals(object? obj) => obj is SpirvShaderLoweringStructuralIdentity other && Equals(other);
 
     public override int GetHashCode()
     {

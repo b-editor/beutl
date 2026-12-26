@@ -23,7 +23,12 @@ internal sealed class AgentOptionGalleryCard : Border
 
     private readonly AgentUiOptionGalleryNode _node;
     private readonly AgentUiSurfaceServices _services;
-    private readonly AgentUiColumnsPanel _grid = new() { MinColumnWidth = 220, MaxColumns = 2, Spacing = AgentCardChrome.GridGutter };
+    private readonly AgentUiColumnsPanel _grid = new()
+    {
+        MinColumnWidth = 220,
+        MaxColumns = 2,
+        Spacing = AgentCardChrome.GridGutter,
+    };
     private readonly Tile[] _tiles;
     private CancellationTokenSource? _loading;
     private bool _applying;
@@ -67,12 +72,18 @@ internal sealed class AgentOptionGalleryCard : Border
     private async Task LoadPreviewsAsync(CancellationToken ct)
     {
         string[] images = _node.Options.Select(option => option.Image).ToArray();
-        await AgentUiImageSource.LoadAsync(images, _services.ProjectDirectory, PreviewDecodeWidth, PreviewDecodeHeight, ct,
+        await AgentUiImageSource.LoadAsync(
+            images,
+            _services.ProjectDirectory,
+            PreviewDecodeWidth,
+            PreviewDecodeHeight,
+            ct,
             loaded =>
             {
                 for (int i = 0; i < loaded.Length; i++)
                     _tiles[i].SetPreview(loaded[i].Path, loaded[i].Bitmap, failed: loaded[i].Bitmap is null);
-            });
+            }
+        );
     }
 
     private void UpdateChoice()
@@ -118,7 +129,12 @@ internal sealed class AgentOptionGalleryCard : Border
         private readonly Border _chosenBadge;
         private readonly Border _previewBox;
         private readonly Border? _badge;
-        private readonly FluentIcon _applyIcon = new() { Icon = Icon.Send, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        private readonly FluentIcon _applyIcon = new()
+        {
+            Icon = Icon.Send,
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         private readonly TextBlock _applyText = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         private Bitmap? _bitmap;
 
@@ -134,9 +150,12 @@ internal sealed class AgentOptionGalleryCard : Border
                 BorderThickness = new Thickness(2),
                 BorderBrush = Brushes.Transparent,
                 ClipToBounds = true,
-                Child = new Panel { Children = { _image, _placeholder } }
+                Child = new Panel { Children = { _image, _placeholder } },
             };
-            _previewBox.Bind(Border.BackgroundProperty, _previewBox.GetResourceObservable("ControlAltFillColorTertiaryBrush"));
+            _previewBox.Bind(
+                Border.BackgroundProperty,
+                _previewBox.GetResourceObservable("ControlAltFillColorTertiaryBrush")
+            );
 
             PreviewButton = new Button
             {
@@ -144,27 +163,38 @@ internal sealed class AgentOptionGalleryCard : Border
                 Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Content = new AgentUiAspectDecorator { MaxHeight = 200, Child = _previewBox }
+                Content = new AgentUiAspectDecorator { MaxHeight = 200, Child = _previewBox },
             };
             AgentCardChrome.UseQuietActionTheme(PreviewButton);
             AutomationProperties.SetName(PreviewButton, option.Title);
             ToolTip.SetTip(PreviewButton, option.Title);
 
             var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
-            header.Children.Add(new TextBlock
-            {
-                Text = option.Title,
-                FontSize = 12.5,
-                FontWeight = FontWeight.SemiBold,
-                TextWrapping = TextWrapping.Wrap,
-                VerticalAlignment = VerticalAlignment.Center
-            });
+            header.Children.Add(
+                new TextBlock
+                {
+                    Text = option.Title,
+                    FontSize = 12.5,
+                    FontWeight = FontWeight.SemiBold,
+                    TextWrapping = TextWrapping.Wrap,
+                    VerticalAlignment = VerticalAlignment.Center,
+                }
+            );
 
-            _chosenBadge = CreateBadge(AgentStrings.SurfaceOptionChosen, Icon.CheckmarkCircle, "AccentFillColorDefaultBrush",
-                "TextOnAccentFillColorPrimaryBrush");
+            _chosenBadge = CreateBadge(
+                AgentStrings.SurfaceOptionChosen,
+                Icon.CheckmarkCircle,
+                "AccentFillColorDefaultBrush",
+                "TextOnAccentFillColorPrimaryBrush"
+            );
             _chosenBadge.Name = "OptionChosenBadge";
             _chosenBadge.IsVisible = false;
-            var badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Top };
+            var badges = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 4,
+                VerticalAlignment = VerticalAlignment.Top,
+            };
             if (!string.IsNullOrWhiteSpace(option.Badge))
             {
                 _badge = CreateBadge(option.Badge, null, "SubtleFillColorSecondaryBrush", null);
@@ -192,8 +222,8 @@ internal sealed class AgentOptionGalleryCard : Border
                 {
                     Orientation = Orientation.Horizontal,
                     Spacing = 5,
-                    Children = { _applyIcon, _applyText }
-                }
+                    Children = { _applyIcon, _applyText },
+                },
             };
             content.Children.Add(ApplyButton);
 
@@ -227,12 +257,18 @@ internal sealed class AgentOptionGalleryCard : Border
             Root.Opacity = chosen == false ? 0.72 : 1;
             _chosenBadge.IsVisible = chosen == true;
             if (chosen == true)
-                _previewBox.Bind(Border.BorderBrushProperty, _previewBox.GetResourceObservable("AccentFillColorDefaultBrush"));
+                _previewBox.Bind(
+                    Border.BorderBrushProperty,
+                    _previewBox.GetResourceObservable("AccentFillColorDefaultBrush")
+                );
             else
                 _previewBox.BorderBrush = Brushes.Transparent;
 
             _applyText.Text = chosen == true ? AgentStrings.SurfaceOptionApplied : AgentStrings.SurfaceOptionApply;
-            _applyIcon.Icon = chosen == true ? Icon.Checkmark : Option.Action is AgentUiNavigateAction ? Icon.ArrowForward : Icon.Send;
+            _applyIcon.Icon =
+                chosen == true ? Icon.Checkmark
+                : Option.Action is AgentUiNavigateAction ? Icon.ArrowForward
+                : Icon.Send;
             ApplyButton.Classes.Set("accent", chosen != true);
             ApplyButton.IsEnabled = chosen != true && !applying;
             AutomationProperties.SetName(ApplyButton, _applyText.Text);
@@ -242,23 +278,32 @@ internal sealed class AgentOptionGalleryCard : Border
         {
             var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 };
             if (icon is { } value)
-                panel.Children.Add(new FluentIcon { Icon = value, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
+                panel.Children.Add(
+                    new FluentIcon
+                    {
+                        Icon = value,
+                        FontSize = 11,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    }
+                );
             // A badge may be up to 64 characters; keep it to a short pill so it never pushes the title off a narrow tile.
-            panel.Children.Add(new TextBlock
-            {
-                Text = text,
-                FontSize = 11,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 96
-            });
+            panel.Children.Add(
+                new TextBlock
+                {
+                    Text = text,
+                    FontSize = 11,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxWidth = 96,
+                }
+            );
 
             var badge = new Border
             {
                 Padding = new Thickness(6, 1, 6, 2),
                 CornerRadius = new CornerRadius(4),
                 VerticalAlignment = VerticalAlignment.Top,
-                Child = panel
+                Child = panel,
             };
             badge.Bind(Border.BackgroundProperty, badge.GetResourceObservable(backgroundKey));
             if (foregroundKey is not null)

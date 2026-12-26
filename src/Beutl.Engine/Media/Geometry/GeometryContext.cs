@@ -1,5 +1,4 @@
 ﻿using Beutl.Graphics;
-
 using SkiaSharp;
 
 namespace Beutl.Media;
@@ -7,6 +6,7 @@ namespace Beutl.Media;
 public sealed class GeometryContext : IGeometryContext, IDisposable
 {
     private SKPathBuilder _builder = new();
+
     // Holds the geometry, with the builder left empty, once it has been detached to be read or transformed.
     private SKPath? _path;
 
@@ -82,7 +82,8 @@ public sealed class GeometryContext : IGeometryContext, IDisposable
             xAxisRotate: angle,
             largeArc: isLargeArc ? SKPathArcSize.Large : SKPathArcSize.Small,
             sweep: sweepClockwise ? SKPathDirection.Clockwise : SKPathDirection.CounterClockwise,
-            xy: point.ToSKPoint());
+            xy: point.ToSKPoint()
+        );
     }
 
     public void Clear()

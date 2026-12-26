@@ -57,12 +57,18 @@ public sealed class HtmlClipResourceTests
         Directory.Delete(_folder, recursive: true);
     }
 
-    private HtmlClip.Resource Reconcile(double sceneSeconds, int framesPerSecond = 30, DecoderRegistry? decoders = null)
-        => _clip.ToResource(new CompositionContext(MediaTime.FromSeconds(sceneSeconds))
-        {
-            Decoders = decoders ?? _decoders,
-            FrameRate = new Rational(framesPerSecond),
-        });
+    private HtmlClip.Resource Reconcile(
+        double sceneSeconds,
+        int framesPerSecond = 30,
+        DecoderRegistry? decoders = null
+    ) =>
+        _clip.ToResource(
+            new CompositionContext(MediaTime.FromSeconds(sceneSeconds))
+            {
+                Decoders = decoders ?? _decoders,
+                FrameRate = new Rational(framesPerSecond),
+            }
+        );
 
     private JsonElement VariablesAt(double sceneSeconds)
     {
@@ -111,9 +117,17 @@ public sealed class HtmlClipResourceTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(thirty.PageSeconds, Is.EqualTo(1 / 30.0).Within(1e-9), "0.02 s is closer to frame 1 than to frame 0.");
+            Assert.That(
+                thirty.PageSeconds,
+                Is.EqualTo(1 / 30.0).Within(1e-9),
+                "0.02 s is closer to frame 1 than to frame 0."
+            );
             Assert.That(sixty.PageSeconds, Is.EqualTo(1 / 60.0).Within(1e-9));
-            Assert.That(none.PageSeconds, Is.EqualTo(1 / 30.0).Within(1e-9), "Without a frame rate the clip counts 30 frames a second.");
+            Assert.That(
+                none.PageSeconds,
+                Is.EqualTo(1 / 30.0).Within(1e-9),
+                "Without a frame rate the clip counts 30 frames a second."
+            );
         }
     }
 
@@ -123,9 +137,25 @@ public sealed class HtmlClipResourceTests
         using HtmlClip.Resource first = Reconcile(ElementStart);
         int version = first.Version;
         bool bumped = false;
-        first.Reconcile(_clip, new CompositionContext(MediaTime.FromSeconds(ElementStart + 0.001)) { Decoders = _decoders, FrameRate = new Rational(30) }, ref bumped);
+        first.Reconcile(
+            _clip,
+            new CompositionContext(MediaTime.FromSeconds(ElementStart + 0.001))
+            {
+                Decoders = _decoders,
+                FrameRate = new Rational(30),
+            },
+            ref bumped
+        );
         int sameFrame = first.Version;
-        first.Reconcile(_clip, new CompositionContext(MediaTime.FromSeconds(ElementStart + 0.5)) { Decoders = _decoders, FrameRate = new Rational(30) }, ref bumped);
+        first.Reconcile(
+            _clip,
+            new CompositionContext(MediaTime.FromSeconds(ElementStart + 0.5))
+            {
+                Decoders = _decoders,
+                FrameRate = new Rational(30),
+            },
+            ref bumped
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -137,10 +167,16 @@ public sealed class HtmlClipResourceTests
     [Test]
     public void Each_kind_of_variable_is_written_as_the_page_reads_it()
     {
-        _clip.Variables.Add(new HtmlTextVariable { Name = { Value = "title" }, Value = { Value = "Say \"hi\" <b>&</b>" } });
+        _clip.Variables.Add(
+            new HtmlTextVariable { Name = { Value = "title" }, Value = { Value = "Say \"hi\" <b>&</b>" } }
+        );
         _clip.Variables.Add(new HtmlNumberVariable { Name = { Value = "size" }, Value = { Value = 12.5f } });
-        _clip.Variables.Add(new HtmlColorVariable { Name = { Value = "accent" }, Value = { Value = Color.FromRgb(255, 128, 0) } });
-        _clip.Variables.Add(new HtmlColorVariable { Name = { Value = "ghost" }, Value = { Value = Color.FromArgb(128, 17, 34, 51) } });
+        _clip.Variables.Add(
+            new HtmlColorVariable { Name = { Value = "accent" }, Value = { Value = Color.FromRgb(255, 128, 0) } }
+        );
+        _clip.Variables.Add(
+            new HtmlColorVariable { Name = { Value = "ghost" }, Value = { Value = Color.FromArgb(128, 17, 34, 51) } }
+        );
         _clip.Variables.Add(new HtmlBooleanVariable { Name = { Value = "on" }, Value = { Value = true } });
 
         JsonElement variables = VariablesAt(ElementStart);
@@ -185,7 +221,9 @@ public sealed class HtmlClipResourceTests
     public void A_number_that_is_not_finite_is_written_as_zero()
     {
         _clip.Variables.Add(new HtmlNumberVariable { Name = { Value = "n" }, Value = { Value = float.NaN } });
-        _clip.Variables.Add(new HtmlNumberVariable { Name = { Value = "i" }, Value = { Value = float.PositiveInfinity } });
+        _clip.Variables.Add(
+            new HtmlNumberVariable { Name = { Value = "i" }, Value = { Value = float.PositiveInfinity } }
+        );
 
         JsonElement variables = VariablesAt(ElementStart);
 
@@ -203,9 +241,23 @@ public sealed class HtmlClipResourceTests
         _clip.Variables.Add(number);
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(
-            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0f }, Easing = { Value = new LinearEasing() } }, out _);
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 0f },
+                Easing = { Value = new LinearEasing() },
+            },
+            out _
+        );
         animation.KeyFrames.Add(
-            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100f }, Easing = { Value = new LinearEasing() } }, out _);
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 100f },
+                Easing = { Value = new LinearEasing() },
+            },
+            out _
+        );
         number.Value.SetKeyFrameAnimation(animation);
 
         float start = VariablesAt(ElementStart).GetProperty("speed").GetSingle();
@@ -249,8 +301,7 @@ public sealed class HtmlClipResourceTests
     [Test]
     public void Declared_variables_are_added_with_their_defaults_and_in_their_types()
     {
-        var declarations = HtmlVariableDeclaration.Parse(
-        [
+        var declarations = HtmlVariableDeclaration.Parse([
             """
             [{"id":"title","type":"string","default":"Hello"},{"id":"count","type":"number","default":3},
              {"id":"accent","type":"color","default":"#ff8800"},{"id":"show","type":"boolean","default":true},
@@ -263,7 +314,10 @@ public sealed class HtmlClipResourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(changed, Is.True);
-            Assert.That(_clip.Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "title", "count", "accent", "show", "mode", "plain" }));
+            Assert.That(
+                _clip.Variables.Select(v => v.Name.Value),
+                Is.EqualTo(new[] { "title", "count", "accent", "show", "mode", "plain" })
+            );
             Assert.That(_clip.Variables[0], Is.TypeOf<HtmlTextVariable>());
             Assert.That(((HtmlTextVariable)_clip.Variables[0]).Value.Value, Is.EqualTo("Hello"));
             Assert.That(((HtmlNumberVariable)_clip.Variables[1]).Value.Value, Is.EqualTo(3f));
@@ -278,8 +332,7 @@ public sealed class HtmlClipResourceTests
     [Test]
     public void A_color_default_is_read_as_a_page_writes_it_with_the_alpha_last()
     {
-        var declarations = HtmlVariableDeclaration.Parse(
-        [
+        var declarations = HtmlVariableDeclaration.Parse([
             """
             [{"id":"a","type":"color","default":"#ff000080"},{"id":"b","type":"color","default":"#f008"},
              {"id":"c","type":"color","default":"#0f0"},{"id":"d","type":"color","default":"#FF8800"},
@@ -292,11 +345,19 @@ public sealed class HtmlClipResourceTests
         Color At(int index) => ((HtmlColorVariable)_clip.Variables[index]).Value.Value;
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(At(0), Is.EqualTo(Color.FromArgb(0x80, 255, 0, 0)), "#rrggbbaa is half-transparent red, not #aarrggbb");
+            Assert.That(
+                At(0),
+                Is.EqualTo(Color.FromArgb(0x80, 255, 0, 0)),
+                "#rrggbbaa is half-transparent red, not #aarrggbb"
+            );
             Assert.That(At(1), Is.EqualTo(Color.FromArgb(0x88, 255, 0, 0)), "#rgba");
             Assert.That(At(2), Is.EqualTo(Color.FromRgb(0, 255, 0)));
             Assert.That(At(3), Is.EqualTo(Color.FromRgb(255, 136, 0)));
-            Assert.That(At(4), Is.EqualTo(Colors.White), "A default that is no color leaves the variable at its own default.");
+            Assert.That(
+                At(4),
+                Is.EqualTo(Colors.White),
+                "A default that is no color leaves the variable at its own default."
+            );
             Assert.That(HtmlColorVariable.ToCssHex(At(0)), Is.EqualTo("#ff000080"), "The page is told what it wrote.");
         }
     }
@@ -304,7 +365,9 @@ public sealed class HtmlClipResourceTests
     [Test]
     public void Syncing_keeps_the_values_that_are_set_and_changes_nothing_when_nothing_is_missing()
     {
-        var declarations = HtmlVariableDeclaration.Parse(["""[{"id":"title","type":"string","default":"Hello"},{"id":"count","type":"number","default":3}]"""]);
+        var declarations = HtmlVariableDeclaration.Parse([
+            """[{"id":"title","type":"string","default":"Hello"},{"id":"count","type":"number","default":3}]""",
+        ]);
         _clip.SyncVariables(declarations);
         ((HtmlTextVariable)_clip.Variables[0]).Value.Value = "Mine";
 
@@ -345,8 +408,10 @@ public sealed class HtmlClipResourceTests
         provider.Duration = 3.25;
 
         bool beforeDrawing = _clip.TryGetOriginalDuration(out _, _decoders);
-        HtmlFrameService.For(provider)
-            .GetFrame(new HtmlPageRequest(_folder, "index.html", 8, 8), 1, 0, 30, "{}", CancellationToken.None).Release();
+        HtmlFrameService
+            .For(provider)
+            .GetFrame(new HtmlPageRequest(_folder, "index.html", 8, 8), 1, 0, 30, "{}", CancellationToken.None)
+            .Release();
         bool afterDrawing = _clip.TryGetOriginalDuration(out MediaTime length, _decoders);
 
         using (Assert.EnterMultipleScope())
@@ -376,7 +441,10 @@ public sealed class HtmlClipResourceTests
             Assert.That(loaded.Source.Value!.Uri, Is.EqualTo(_clip.Source.Value!.Uri));
             Assert.That(loaded.Width.Value, Is.EqualTo(320f));
             Assert.That(loaded.Height.Value, Is.EqualTo(180f));
-            Assert.That(loaded.Variables.Select(v => v.GetType()), Is.EqualTo(new[] { typeof(HtmlTextVariable), typeof(HtmlNumberVariable) }));
+            Assert.That(
+                loaded.Variables.Select(v => v.GetType()),
+                Is.EqualTo(new[] { typeof(HtmlTextVariable), typeof(HtmlNumberVariable) })
+            );
             Assert.That(((HtmlNumberVariable)loaded.Variables[1]).Value.Value, Is.EqualTo(2.5f));
             Assert.That(loaded.Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "title", "size" }));
         }

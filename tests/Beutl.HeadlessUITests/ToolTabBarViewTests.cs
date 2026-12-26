@@ -38,7 +38,10 @@ public class ToolTabBarViewTests
         string root = Path.GetDirectoryName(Path.GetDirectoryName(project.Uri!.LocalPath))!;
 
         using var files = new FileBrowserTabViewModel(editor);
-        using var layouts = new DockLayoutViewModel(editor, new DockLayoutPresetService(Path.Combine(root, "layouts.json")));
+        using var layouts = new DockLayoutViewModel(
+            editor,
+            new DockLayoutPresetService(Path.Combine(root, "layouts.json"))
+        );
         using var proxies = new ProxiesTabViewModel(editor);
         using var missing = new MissingMediaViewModel(editor);
         var fileView = new FileBrowserTabView { DataContext = files };
@@ -49,7 +52,7 @@ public class ToolTabBarViewTests
         {
             Width = width,
             Height = 500,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         // Keep timer-driven tooltip overlays from intercepting the toolbar clicks.
         ToolTip.SetServiceEnabled(window, false);
@@ -92,14 +95,22 @@ public class ToolTabBarViewTests
             CheckBar(proxyView, "proxies-long-summary");
             Assert.That(proxies.ClipSummary.Value, Is.EqualTo(longSummary));
             Click(proxyView.FindControl<Button>("RefreshButton")!);
-            Assert.That(proxies.ClipSummary.Value, Is.Not.EqualTo(longSummary),
-                "refresh must still reach the view model through the shared bar");
+            Assert.That(
+                proxies.ClipSummary.Value,
+                Is.Not.EqualTo(longSummary),
+                "refresh must still reach the view model through the shared bar"
+            );
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         void Click(Button button)
         {
-            Point center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+            Point center = button
+                .TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!
+                .Value;
             window.MouseDown(center, MouseButton.Left);
             window.MouseUp(center, MouseButton.Left);
             HeadlessTestHelpers.Settle();
@@ -126,8 +137,11 @@ public class ToolTabBarViewTests
                     Assert.That(position.Y + button.Bounds.Height, Is.LessThanOrEqualTo(bar.Bounds.Height), name);
                 });
             }
-            Assert.That(bar.Bounds.Width - rightmostButtonEdge, Is.EqualTo(bar.Padding.Right),
-                $"{name}: actions should align to the shared right padding");
+            Assert.That(
+                bar.Bounds.Width - rightmostButtonEdge,
+                Is.EqualTo(bar.Padding.Right),
+                $"{name}: actions should align to the shared right padding"
+            );
         }
     }
 }

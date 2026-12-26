@@ -36,7 +36,7 @@ public class FlowInputDiagnosticsTests
         {
             Scene3D => new Cube3D(),
             SoundGroup => new SourceSound(),
-            _ => new RectShape()
+            _ => new RectShape(),
         };
         Element input = AddClip(scene, source, layer: 2, start: 1, duration: 1);
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { op }));
@@ -45,12 +45,14 @@ public class FlowInputDiagnosticsTests
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.Empty);
 
         scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 0 }, IsSolo = { Value = true } });
-        scene.Layers.Add(new TimelineLayer
-        {
-            ZIndex = { Value = 1 },
-            IsVideoMuted = { Value = true },
-            IsAudioMuted = { Value = true }
-        });
+        scene.Layers.Add(
+            new TimelineLayer
+            {
+                ZIndex = { Value = 1 },
+                IsVideoMuted = { Value = true },
+                IsAudioMuted = { Value = true },
+            }
+        );
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.Empty);
 
         input.Start.Value = MediaTime.FromSeconds(4);
@@ -113,14 +115,22 @@ public class FlowInputDiagnosticsTests
         secondPortal.Clear.Value = true;
         receiver.Objects.Insert(0, firstPortal);
         AddClip(scene, new RectShape(), layer: 1, start: 0, duration: 2);
-        AddClip(scene, new PortalObject { Count = { Expression = new StringExpression<int>("1") } },
-            layer: 2, start: 0, duration: 2);
+        AddClip(
+            scene,
+            new PortalObject { Count = { Expression = new StringExpression<int>("1") } },
+            layer: 2,
+            start: 0,
+            duration: 2
+        );
 
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { group }));
 
         using var compositor = new SceneCompositor(scene, SceneRenderServices.Empty);
         secondPortal.Count.Value = 2;
-        Assert.That(compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<DrawableGroup.Resource>().Single().Children, Is.Empty);
+        Assert.That(
+            compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<DrawableGroup.Resource>().Single().Children,
+            Is.Empty
+        );
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { group }));
 
         AddClip(scene, new Cube3D(), layer: 3, start: 0, duration: 2);
@@ -131,7 +141,10 @@ public class FlowInputDiagnosticsTests
         matte.MatteMode.Value = MatteMode.Alpha;
         matte.MatteSourceKind.Value = MatteSourceKind.Layer;
         matte.MatteSourceZIndex.Value = 4;
-        Assert.That(compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<DrawableGroup.Resource>().Single().Children, Is.Empty);
+        Assert.That(
+            compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<DrawableGroup.Resource>().Single().Children,
+            Is.Empty
+        );
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { group }));
 
         firstPortal.IsEnabled.Value = false;
@@ -168,7 +181,10 @@ public class FlowInputDiagnosticsTests
 
         source.IsVisibleInOutput.Value = false;
         using var compositor = new SceneCompositor(scene, SceneRenderServices.Empty);
-        Assert.That(compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<DrawableGroup.Resource>().Single().Children, Is.Empty);
+        Assert.That(
+            compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<DrawableGroup.Resource>().Single().Children,
+            Is.Empty
+        );
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { group }));
 
         source.IsVisibleInOutput.Value = true;
@@ -178,7 +194,10 @@ public class FlowInputDiagnosticsTests
         source.Objects[0].IsEnabled.Value = true;
         portal.Count.Expression = new StringExpression<int>("0");
         receiver.Objects.Insert(1, new PortalObject { Count = { Value = 1 }, Clear = { Value = true } });
-        Assert.That(compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<DrawableGroup.Resource>().Single().Children, Has.Count.EqualTo(1));
+        Assert.That(
+            compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<DrawableGroup.Resource>().Single().Children,
+            Has.Count.EqualTo(1)
+        );
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.Empty);
     }
 
@@ -195,7 +214,10 @@ public class FlowInputDiagnosticsTests
         AddClip(scene, new Cube3D(), layer: 2, start: 0, duration: 2);
 
         using var compositor = new SceneCompositor(scene, SceneRenderServices.Empty);
-        Assert.That(compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<Scene3D.Resource>().Single().Objects, Is.Empty);
+        Assert.That(
+            compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<Scene3D.Resource>().Single().Objects,
+            Is.Empty
+        );
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { scene3D }));
 
         clear.Clear.Value = false;
@@ -245,7 +267,10 @@ public class FlowInputDiagnosticsTests
         matte.MatteSourceKind.Value = MatteSourceKind.Layer;
         matte.MatteSourceZIndex.Value = 2;
         using var compositor = new SceneCompositor(scene, SceneRenderServices.Empty);
-        Assert.That(compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<DrawableGroup.Resource>().Single().Children, Has.Count.EqualTo(1));
+        Assert.That(
+            compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<DrawableGroup.Resource>().Single().Children,
+            Has.Count.EqualTo(1)
+        );
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.Empty);
     }
 
@@ -288,11 +313,17 @@ public class FlowInputDiagnosticsTests
         incoming.EnterTransition.Value = new FadeTransition();
         incoming.ExitTransition.Value = new FadeTransition();
         using var compositor = new SceneCompositor(scene, SceneRenderServices.Empty);
-        Assert.That(compositor.EvaluateGraphics(MediaTime.FromSeconds(7)).Objects.OfType<Scene3D.Resource>().Single().Objects, Is.Empty);
+        Assert.That(
+            compositor.EvaluateGraphics(MediaTime.FromSeconds(7)).Objects.OfType<Scene3D.Resource>().Single().Objects,
+            Is.Empty
+        );
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { scene3D }));
 
         receiver.Start.Value = MediaTime.Zero;
-        Assert.That(compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<Scene3D.Resource>().Single().Objects, Has.Count.EqualTo(1));
+        Assert.That(
+            compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<Scene3D.Resource>().Single().Objects,
+            Has.Count.EqualTo(1)
+        );
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.Empty);
     }
 
@@ -306,7 +337,10 @@ public class FlowInputDiagnosticsTests
         Element input = AddClip(scene, new Cube3D(), layer: 1, start: 0, duration: 2);
         input.EnterTransition.Value = new FadeTransition();
         using var compositor = new SceneCompositor(scene, SceneRenderServices.Empty);
-        Assert.That(compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<Scene3D.Resource>().Single().Objects, Is.Empty);
+        Assert.That(
+            compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<Scene3D.Resource>().Single().Objects,
+            Is.Empty
+        );
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { scene3D }));
 
         receiver.Start.Value = MediaTime.FromSeconds(0.5);
@@ -321,8 +355,10 @@ public class FlowInputDiagnosticsTests
         var scene3D = new Scene3D();
         Element receiver = AddClip(scene, scene3D, layer: 0, start: 0, duration: held ? 1.02 : 0.25);
         ((PortalObject)receiver.Objects[0]).Count.Value = 1;
-        if (held) receiver.ExitTransition.Value = new FadeTransition();
-        else receiver.EnterTransition.Value = new FadeTransition();
+        if (held)
+            receiver.ExitTransition.Value = new FadeTransition();
+        else
+            receiver.EnterTransition.Value = new FadeTransition();
 
         // Only the held edge of the exit side reaches this source, between two rendered frames.
         Element input = AddClip(scene, new Cube3D(), layer: 1, start: held ? 0.98 : 0, duration: held ? 0.01 : 2);
@@ -361,7 +397,11 @@ public class FlowInputDiagnosticsTests
 
         // The incoming side's second Portal cannot retake the cube consumed by its first Portal.
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { scene3D }));
-        Assert.That(probe.TargetQueries, Is.InRange(1, 128), "Equivalent reads of stacked transitions should reuse the deepest input evaluation.");
+        Assert.That(
+            probe.TargetQueries,
+            Is.InRange(1, 128),
+            "Equivalent reads of stacked transitions should reuse the deepest input evaluation."
+        );
     }
 
     [Test]
@@ -370,25 +410,33 @@ public class FlowInputDiagnosticsTests
         var scene = new Scene();
         var extension = new ExtensionFlowOperator
         {
-            MissingInputMessage = "{0} needs a visual input from the extension."
+            MissingInputMessage = "{0} needs a visual input from the extension.",
         };
         Element receiver = AddClip(scene, extension, layer: 0, start: 0, duration: 4);
         var portal = (PortalObject)receiver.Objects[0];
         portal.Count.Value = 1;
 
         Assert.That(receiver.Objects, Has.Member(portal), "an extension flow operator still gets a paired Portal");
-        Assert.That(((IFlowInputOperator)extension).MissingInputMessage,
-            Is.EqualTo("{0} needs a visual input from the extension."));
+        Assert.That(
+            ((IFlowInputOperator)extension).MissingInputMessage,
+            Is.EqualTo("{0} needs a visual input from the extension.")
+        );
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { extension }));
 
         AddClip(scene, new Cube3D(), layer: 1, start: 0, duration: 4);
-        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { extension }),
-            "an incompatible input must not clear the warning");
+        Assert.That(
+            FlowInputDiagnostics.FindMissingInputs(scene, receiver),
+            Is.EqualTo(new[] { extension }),
+            "an incompatible input must not clear the warning"
+        );
 
         portal.Count.Value = 2;
         Element input = AddClip(scene, new RectShape(), layer: 2, start: 1, duration: 1);
-        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.Empty,
-            "a compatible input during any part of the clip clears the warning");
+        Assert.That(
+            FlowInputDiagnostics.FindMissingInputs(scene, receiver),
+            Is.Empty,
+            "a compatible input during any part of the clip clears the warning"
+        );
 
         input.Start.Value = MediaTime.FromSeconds(4);
         Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { extension }));
@@ -418,14 +466,17 @@ public class FlowInputDiagnosticsTests
         var extension = new ExtensionFlowOperator
         {
             RequiredInput = FlowInputKind.Drawable,
-            ConsumedInputs = FlowInputKind.Drawable | FlowInputKind.Object3D
+            ConsumedInputs = FlowInputKind.Drawable | FlowInputKind.Object3D,
         };
         var scene3D = new Scene3D();
         receiver.AddObject(extension);
         receiver.AddObject(scene3D);
 
-        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { scene3D }),
-            "the extension operator consumes both the cube and the rectangle, leaving only its own Drawable output");
+        Assert.That(
+            FlowInputDiagnostics.FindMissingInputs(scene, receiver),
+            Is.EqualTo(new[] { scene3D }),
+            "the extension operator consumes both the cube and the rectangle, leaving only its own Drawable output"
+        );
     }
 
     [Test]
@@ -442,24 +493,32 @@ public class FlowInputDiagnosticsTests
     [Test]
     public void UnknownTargetExtensionOperatorClearsWithCompatibleInput()
     {
-        foreach ((FlowInputKind kind, EngineObject source) in new[]
-                 {
-                     (FlowInputKind.Drawable, (EngineObject)new RectShape()),
-                     (FlowInputKind.Sound, new SourceSound())
-                 })
+        foreach (
+            (FlowInputKind kind, EngineObject source) in new[]
+            {
+                (FlowInputKind.Drawable, (EngineObject)new RectShape()),
+                (FlowInputKind.Sound, new SourceSound()),
+            }
+        )
         {
             var scene = new Scene();
             var extension = new UnknownTargetExtensionFlowOperator { RequiredInput = kind };
             Element receiver = AddClip(scene, extension, layer: 0, start: 0, duration: 4);
             ((PortalObject)receiver.Objects[0]).Count.Value = 1;
 
-            Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver),
-                Is.EqualTo(new[] { extension }), $"{kind} operator starts missing input");
+            Assert.That(
+                FlowInputDiagnostics.FindMissingInputs(scene, receiver),
+                Is.EqualTo(new[] { extension }),
+                $"{kind} operator starts missing input"
+            );
 
             AddClip(scene, source, layer: 1, start: 0, duration: 4);
 
-            Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.Empty,
-                $"{kind} operator clears with a compatible input");
+            Assert.That(
+                FlowInputDiagnostics.FindMissingInputs(scene, receiver),
+                Is.Empty,
+                $"{kind} operator clears with a compatible input"
+            );
         }
     }
 
@@ -499,7 +558,7 @@ public class FlowInputDiagnosticsTests
         {
             ZIndex = { Value = layer },
             Start = { Value = MediaTime.FromSeconds(start) },
-            Length = { Value = MediaTime.FromSeconds(duration) }
+            Length = { Value = MediaTime.FromSeconds(duration) },
         };
         element.AddObject(obj);
         scene.Children.Add(element);
@@ -521,9 +580,7 @@ internal sealed partial class ExtensionFlowOperator : Drawable, IFlowInputOperat
     {
         protected override Size MeasureCore(Size availableSize) => Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }
 
@@ -533,8 +590,6 @@ internal sealed partial class LegacyFlowOperator : Drawable, IFlowOperator
     {
         protected override Size MeasureCore(Size availableSize) => Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }

@@ -19,11 +19,14 @@ public sealed class ElementViewModelProxyStateTests
 {
     private static readonly string s_path = Path.Combine(Path.GetTempPath(), "proxy-badge-clip.mov");
 
-    private static ProxyFingerprint Fingerprint(long size = 1000)
-        => new(s_path, size, DateTime.UtcNow);
+    private static ProxyFingerprint Fingerprint(long size = 1000) => new(s_path, size, DateTime.UtcNow);
 
-    private static ProxyEntry Entry(ProxyFingerprint source, ProxyState state, ProxyPreset preset = ProxyPreset.Quarter)
-        => new(
+    private static ProxyEntry Entry(
+        ProxyFingerprint source,
+        ProxyState state,
+        ProxyPreset preset = ProxyPreset.Quarter
+    ) =>
+        new(
             source,
             preset,
             state,
@@ -33,7 +36,8 @@ public sealed class ElementViewModelProxyStateTests
             new PixelSize(480, 270),
             DateTime.UtcNow,
             DateTime.UtcNow,
-            state == ProxyState.Failed ? "boom" : null);
+            state == ProxyState.Failed ? "boom" : null
+        );
 
     [Test]
     public void ResolveProxyState_NoEntryNoJob_IsNone()
@@ -60,7 +64,10 @@ public sealed class ElementViewModelProxyStateTests
         ProxyFingerprint outdated = Fingerprint(size: 2000);
         var store = new FakeProxyStore(Entry(outdated, ProxyState.Ready));
 
-        Assert.That(ElementViewModel.AggregateProxyState(store, null, [(current, default)]), Is.EqualTo(ProxyState.Stale));
+        Assert.That(
+            ElementViewModel.AggregateProxyState(store, null, [(current, default)]),
+            Is.EqualTo(ProxyState.Stale)
+        );
     }
 
     [Test]
@@ -78,7 +85,8 @@ public sealed class ElementViewModelProxyStateTests
         ProxyFingerprint fp = Fingerprint();
         var store = new FakeProxyStore(
             Entry(fp, ProxyState.Failed, ProxyPreset.Half),
-            Entry(fp, ProxyState.Ready, ProxyPreset.Quarter));
+            Entry(fp, ProxyState.Ready, ProxyPreset.Quarter)
+        );
 
         Assert.That(ElementViewModel.AggregateProxyState(store, null, [(fp, default)]), Is.EqualTo(ProxyState.Ready));
     }
@@ -93,9 +101,13 @@ public sealed class ElementViewModelProxyStateTests
         ProxyFingerprint outdated = Fingerprint(size: 2000);
         var store = new FakeProxyStore(
             Entry(outdated, ProxyState.Ready, ProxyPreset.Half),
-            Entry(current, ProxyState.Failed, ProxyPreset.Quarter));
+            Entry(current, ProxyState.Failed, ProxyPreset.Quarter)
+        );
 
-        Assert.That(ElementViewModel.AggregateProxyState(store, null, [(current, default)]), Is.EqualTo(ProxyState.Failed));
+        Assert.That(
+            ElementViewModel.AggregateProxyState(store, null, [(current, default)]),
+            Is.EqualTo(ProxyState.Failed)
+        );
     }
 
     [Test]
@@ -105,9 +117,13 @@ public sealed class ElementViewModelProxyStateTests
         ProxyFingerprint outdated = Fingerprint(size: 2000);
         var store = new FakeProxyStore(
             Entry(outdated, ProxyState.Ready, ProxyPreset.Half),
-            Entry(current, ProxyState.Ready, ProxyPreset.Quarter));
+            Entry(current, ProxyState.Ready, ProxyPreset.Quarter)
+        );
 
-        Assert.That(ElementViewModel.AggregateProxyState(store, null, [(current, default)]), Is.EqualTo(ProxyState.Ready));
+        Assert.That(
+            ElementViewModel.AggregateProxyState(store, null, [(current, default)]),
+            Is.EqualTo(ProxyState.Ready)
+        );
     }
 
     [Test]
@@ -117,7 +133,10 @@ public sealed class ElementViewModelProxyStateTests
         ProxyFingerprint outdated = Fingerprint(size: 2000);
         var store = new FakeProxyStore(Entry(outdated, ProxyState.Failed));
 
-        Assert.That(ElementViewModel.AggregateProxyState(store, null, [(current, default)]), Is.EqualTo(ProxyState.Stale));
+        Assert.That(
+            ElementViewModel.AggregateProxyState(store, null, [(current, default)]),
+            Is.EqualTo(ProxyState.Stale)
+        );
     }
 
     // For an offline source whose newest same-path entry failed, ResolveSourceFingerprint returns that
@@ -134,8 +153,11 @@ public sealed class ElementViewModelProxyStateTests
         Assert.Multiple(() =>
         {
             Assert.That(resolved, Is.EqualTo(failedSource), "the newest offline entry's exact fingerprint is returned");
-            Assert.That(ElementViewModel.AggregateProxyState(store, null, [(resolved!.Value, default)]), Is.EqualTo(ProxyState.Failed),
-                "so the badge reads the real failed state instead of a forced Stale");
+            Assert.That(
+                ElementViewModel.AggregateProxyState(store, null, [(resolved!.Value, default)]),
+                Is.EqualTo(ProxyState.Failed),
+                "so the badge reads the real failed state instead of a forced Stale"
+            );
         });
     }
 
@@ -146,20 +168,30 @@ public sealed class ElementViewModelProxyStateTests
         var store = new FakeProxyStore();
         var queue = new FakeProxyJobQueue(new ProxyJob(fp, ProxyPreset.Quarter));
 
-        Assert.That(ElementViewModel.AggregateProxyState(store, queue, [(fp, default)]), Is.EqualTo(ProxyState.Generating));
+        Assert.That(
+            ElementViewModel.AggregateProxyState(store, queue, [(fp, default)]),
+            Is.EqualTo(ProxyState.Generating)
+        );
     }
 
     [Test]
     public void IndicatorMatchesTheSettingsOfEachClipUsingTheSameFile()
     {
         ProxyFingerprint fp = Fingerprint();
-        var active = new VideoDeinterlaceOptions(DeinterlaceMode.On, DeinterlaceFieldOrder.Auto,
-            DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field);
+        var active = new VideoDeinterlaceOptions(
+            DeinterlaceMode.On,
+            DeinterlaceFieldOrder.Auto,
+            DeinterlaceMethod.Bwdif,
+            DeinterlaceFrameRateMode.Field
+        );
         var store = new FakeProxyStore(Entry(fp, ProxyState.Ready));
         var queue = new FakeProxyJobQueue(new ProxyJob(fp, ProxyPreset.Quarter, deinterlace: active));
 
         Assert.That(ElementViewModel.AggregateProxyState(store, queue, [(fp, default)]), Is.EqualTo(ProxyState.Ready));
-        Assert.That(ElementViewModel.AggregateProxyState(store, queue, [(fp, active)]), Is.EqualTo(ProxyState.Generating));
+        Assert.That(
+            ElementViewModel.AggregateProxyState(store, queue, [(fp, active)]),
+            Is.EqualTo(ProxyState.Generating)
+        );
         Assert.That(ElementViewModel.AggregateProxyState(store, null, [(fp, active)]), Is.EqualTo(ProxyState.None));
     }
 
@@ -185,8 +217,7 @@ public sealed class ElementViewModelProxyStateTests
 
         ElementViewModel.ResolveCachedFingerprints(uris, false, ref cachedKey, ref cached, stat);
         current = after;
-        var resolved =
-            ElementViewModel.ResolveCachedFingerprints(uris, false, ref cachedKey, ref cached, stat);
+        var resolved = ElementViewModel.ResolveCachedFingerprints(uris, false, ref cachedKey, ref cached, stat);
 
         Assert.Multiple(() =>
         {
@@ -209,8 +240,7 @@ public sealed class ElementViewModelProxyStateTests
 
         ElementViewModel.ResolveCachedFingerprints(uris, false, ref cachedKey, ref cached, stat);
         current = after;
-        var resolved =
-            ElementViewModel.ResolveCachedFingerprints(uris, true, ref cachedKey, ref cached, stat);
+        var resolved = ElementViewModel.ResolveCachedFingerprints(uris, true, ref cachedKey, ref cached, stat);
 
         Assert.That(resolved, Is.EqualTo(new[] { (after, default(VideoDeinterlaceOptions)) }));
     }
@@ -221,17 +251,30 @@ public sealed class ElementViewModelProxyStateTests
         string otherPath = Path.Combine(Path.GetTempPath(), "proxy-badge-clip-2.mov");
         ProxyFingerprint first = Fingerprint(size: 1000);
         ProxyFingerprint second = new(otherPath, 500, DateTime.UtcNow);
-        Func<Uri, ProxyFingerprint?> stat = u =>
-            u.LocalPath == s_path ? first : second;
+        Func<Uri, ProxyFingerprint?> stat = u => u.LocalPath == s_path ? first : second;
 
         IReadOnlyList<(Uri, VideoDeinterlaceOptions)>? cachedKey = null;
         IReadOnlyList<(ProxyFingerprint Fingerprint, VideoDeinterlaceOptions)> cached = [];
 
-        ElementViewModel.ResolveCachedFingerprints([(new Uri(s_path), default)], false, ref cachedKey, ref cached, stat);
+        ElementViewModel.ResolveCachedFingerprints(
+            [(new Uri(s_path), default)],
+            false,
+            ref cachedKey,
+            ref cached,
+            stat
+        );
         var resolved = ElementViewModel.ResolveCachedFingerprints(
-            [(new Uri(s_path), default), (new Uri(otherPath), default)], false, ref cachedKey, ref cached, stat);
+            [(new Uri(s_path), default), (new Uri(otherPath), default)],
+            false,
+            ref cachedKey,
+            ref cached,
+            stat
+        );
 
-        Assert.That(resolved, Is.EqualTo(new[] { (first, default(VideoDeinterlaceOptions)), (second, default(VideoDeinterlaceOptions)) }));
+        Assert.That(
+            resolved,
+            Is.EqualTo(new[] { (first, default(VideoDeinterlaceOptions)), (second, default(VideoDeinterlaceOptions)) })
+        );
     }
 
     [Test]
@@ -253,15 +296,23 @@ public sealed class ElementViewModelProxyStateTests
         ElementViewModel.ResolveCachedFingerprints(uris, false, ref cachedKey, ref cached, stat);
         current = after;
 
-        ProxyFingerprint stale =
-            ElementViewModel.ResolveCachedFingerprints(uris, false, ref cachedKey, ref cached, stat)[0].Fingerprint;
-        ProxyFingerprint fresh =
-            ElementViewModel.ResolveCachedFingerprints(uris, true, ref cachedKey, ref cached, stat)[0].Fingerprint;
+        ProxyFingerprint stale = ElementViewModel
+            .ResolveCachedFingerprints(uris, false, ref cachedKey, ref cached, stat)[0]
+            .Fingerprint;
+        ProxyFingerprint fresh = ElementViewModel
+            .ResolveCachedFingerprints(uris, true, ref cachedKey, ref cached, stat)[0]
+            .Fingerprint;
 
         Assert.Multiple(() =>
         {
-            Assert.That(ElementViewModel.AggregateProxyState(store, null, [(stale, default)]), Is.EqualTo(ProxyState.Stale));
-            Assert.That(ElementViewModel.AggregateProxyState(store, null, [(fresh, default)]), Is.EqualTo(ProxyState.Ready));
+            Assert.That(
+                ElementViewModel.AggregateProxyState(store, null, [(stale, default)]),
+                Is.EqualTo(ProxyState.Stale)
+            );
+            Assert.That(
+                ElementViewModel.AggregateProxyState(store, null, [(fresh, default)]),
+                Is.EqualTo(ProxyState.Ready)
+            );
         });
     }
 
@@ -274,7 +325,10 @@ public sealed class ElementViewModelProxyStateTests
         ProxyFingerprint b = new(Path.Combine(Path.GetTempPath(), "clip-b.mov"), 2000, DateTime.UtcNow);
         var store = new FakeProxyStore(Entry(a, ProxyState.Ready), Entry(b, ProxyState.Ready));
 
-        Assert.That(ElementViewModel.AggregateProxyState(store, null, [(a, default), (b, default)]), Is.EqualTo(ProxyState.Ready));
+        Assert.That(
+            ElementViewModel.AggregateProxyState(store, null, [(a, default), (b, default)]),
+            Is.EqualTo(ProxyState.Ready)
+        );
     }
 
     [Test]
@@ -284,7 +338,10 @@ public sealed class ElementViewModelProxyStateTests
         ProxyFingerprint b = new(Path.Combine(Path.GetTempPath(), "clip-b.mov"), 2000, DateTime.UtcNow);
         var store = new FakeProxyStore(Entry(a, ProxyState.Ready));
 
-        Assert.That(ElementViewModel.AggregateProxyState(store, null, [(a, default), (b, default)]), Is.EqualTo(ProxyState.Partial));
+        Assert.That(
+            ElementViewModel.AggregateProxyState(store, null, [(a, default), (b, default)]),
+            Is.EqualTo(ProxyState.Partial)
+        );
     }
 
     [Test]
@@ -295,7 +352,10 @@ public sealed class ElementViewModelProxyStateTests
         var store = new FakeProxyStore(Entry(a, ProxyState.Ready));
         var queue = new FakeProxyJobQueue(new ProxyJob(b, ProxyPreset.Quarter));
 
-        Assert.That(ElementViewModel.AggregateProxyState(store, queue, [(a, default), (b, default)]), Is.EqualTo(ProxyState.Generating));
+        Assert.That(
+            ElementViewModel.AggregateProxyState(store, queue, [(a, default), (b, default)]),
+            Is.EqualTo(ProxyState.Generating)
+        );
     }
 
     [Test]
@@ -314,8 +374,8 @@ public sealed class ElementViewModelProxyStateTests
     [TestCase(ProxyJobChangeKind.Canceled, ExpectedResult = true)]
     [TestCase(ProxyJobChangeKind.Skipped, ExpectedResult = true)]
     [TestCase(ProxyJobChangeKind.Progressed, ExpectedResult = false)]
-    public bool AffectsProxyIndicator_ProgressedIsSkippedOthersTrigger(ProxyJobChangeKind kind)
-        => ElementViewModel.AffectsProxyIndicator(kind);
+    public bool AffectsProxyIndicator_ProgressedIsSkippedOthersTrigger(ProxyJobChangeKind kind) =>
+        ElementViewModel.AffectsProxyIndicator(kind);
 
     // The badge and filmstrip refresh skip Touched, an LRU bump on reader-open that changes no state, so
     // clips do not re-walk the store on every reader-open; the other kinds change what a source resolves to.
@@ -325,14 +385,14 @@ public sealed class ElementViewModelProxyStateTests
     [TestCase(ProxyStoreChangeKind.Deleted, ExpectedResult = true)]
     [TestCase(ProxyStoreChangeKind.Reset, ExpectedResult = true)]
     [TestCase(ProxyStoreChangeKind.Touched, ExpectedResult = false)]
-    public bool AffectsProxyBadge_TouchedExcludedOthersIncluded(ProxyStoreChangeKind kind)
-        => ElementViewModel.AffectsProxyBadge(kind);
+    public bool AffectsProxyBadge_TouchedExcludedOthersIncluded(ProxyStoreChangeKind kind) =>
+        ElementViewModel.AffectsProxyBadge(kind);
 
     [Test]
     [TestCase(PreviewSourceMode.PreferProxy, ExpectedResult = true)]
     [TestCase(PreviewSourceMode.ForceOriginal, ExpectedResult = false)]
-    public bool ShouldRefreshThumbnailsForDefaultPresetChange_OnlyWhenProxyDecodeCanChange(PreviewSourceMode mode)
-        => ElementViewModel.ShouldRefreshThumbnailsForDefaultPresetChange(mode);
+    public bool ShouldRefreshThumbnailsForDefaultPresetChange_OnlyWhenProxyDecodeCanChange(PreviewSourceMode mode) =>
+        ElementViewModel.ShouldRefreshThumbnailsForDefaultPresetChange(mode);
 
     // A source reachable only through a nested drawable still raises Element.Edited when its URI changes,
     // which is what busts the badge's fingerprint cache.
@@ -375,9 +435,11 @@ public sealed class ElementViewModelProxyStateTests
         {
             Assert.That(edited, Is.True);
             Assert.That(
-                ProxySourceEnumerator.EnumerateVideoSources(element)
+                ProxySourceEnumerator
+                    .EnumerateVideoSources(element)
                     .Select(source => ElementViewModel.ResolveSourceFingerprint(null, source.Uri!)?.AbsolutePath),
-                Does.Contain(newKey));
+                Does.Contain(newKey)
+            );
         });
     }
 
@@ -395,7 +457,10 @@ public sealed class ElementViewModelProxyStateTests
         Assert.Multiple(() =>
         {
             Assert.That(resolved, Is.EqualTo(fp));
-            Assert.That(ElementViewModel.AggregateProxyState(store, null, [(resolved!.Value, default)]), Is.EqualTo(ProxyState.Ready));
+            Assert.That(
+                ElementViewModel.AggregateProxyState(store, null, [(resolved!.Value, default)]),
+                Is.EqualTo(ProxyState.Ready)
+            );
         });
     }
 
@@ -417,7 +482,8 @@ public sealed class ElementViewModelProxyStateTests
             Assert.That(
                 resolved!.Value.AbsolutePath,
                 Is.EqualTo(ProxyFingerprint.ResolveComparableKey(missing)),
-                "tracking must key on the path a later Registered event will match");
+                "tracking must key on the path a later Registered event will match"
+            );
         });
     }
 
@@ -433,7 +499,10 @@ public sealed class ElementViewModelProxyStateTests
         {
             Assert.That(resolved, Is.Not.Null);
             Assert.That(resolved!.Value.AbsolutePath, Is.EqualTo(ProxyFingerprint.ResolveComparableKey(missing)));
-            Assert.That(ElementViewModel.AggregateProxyState(store, null, [(resolved.Value, default)]), Is.EqualTo(ProxyState.None));
+            Assert.That(
+                ElementViewModel.AggregateProxyState(store, null, [(resolved.Value, default)]),
+                Is.EqualTo(ProxyState.None)
+            );
         });
     }
 
@@ -441,21 +510,39 @@ public sealed class ElementViewModelProxyStateTests
     {
         public string StoreRootPath => Path.GetTempPath();
 
-        public ProxyEntry? TryGet(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default)
-            => entries.FirstOrDefault(e => e.Source == source && e.Preset == preset && e.Deinterlace == deinterlace.Normalize());
+        public ProxyEntry? TryGet(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            VideoDeinterlaceOptions deinterlace = default
+        ) =>
+            entries.FirstOrDefault(e =>
+                e.Source == source && e.Preset == preset && e.Deinterlace == deinterlace.Normalize()
+            );
 
         public IReadOnlyList<ProxyEntry> Enumerate() => entries;
 
         public void Register(ProxyEntry entry) => throw new NotSupportedException();
 
-        public bool TryTransition(ProxyFingerprint source, ProxyPreset preset, ProxyState newState, string? failureReason = null, VideoDeinterlaceOptions deinterlace = default)
-            => throw new NotSupportedException();
+        public bool TryTransition(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            ProxyState newState,
+            string? failureReason = null,
+            VideoDeinterlaceOptions deinterlace = default
+        ) => throw new NotSupportedException();
 
-        public bool Delete(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default) => throw new NotSupportedException();
+        public bool Delete(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            VideoDeinterlaceOptions deinterlace = default
+        ) => throw new NotSupportedException();
 
-        public void Touch(ProxyFingerprint source, ProxyPreset preset, DateTime nowUtc, VideoDeinterlaceOptions deinterlace = default)
-        {
-        }
+        public void Touch(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            DateTime nowUtc,
+            VideoDeinterlaceOptions deinterlace = default
+        ) { }
 
         public long GetTotalBytes() => 0;
 
@@ -476,18 +563,19 @@ public sealed class ElementViewModelProxyStateTests
     {
         public int MaxConcurrency => 1;
 
-        public ValueTask<ProxyJob> EnqueueAsync(ProxyFingerprint source, ProxyPreset preset, int priority = 0, CancellationToken cancellationToken = default, VideoDeinterlaceOptions deinterlace = default)
-            => throw new NotSupportedException();
+        public ValueTask<ProxyJob> EnqueueAsync(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            int priority = 0,
+            CancellationToken cancellationToken = default,
+            VideoDeinterlaceOptions deinterlace = default
+        ) => throw new NotSupportedException();
 
         public IReadOnlyList<ProxyJob> Pending() => pending;
 
-        public void Cancel(Guid jobId)
-        {
-        }
+        public void Cancel(Guid jobId) { }
 
-        public void CancelAll()
-        {
-        }
+        public void CancelAll() { }
 
         public event EventHandler<ProxyJobChangedEventArgs>? JobChanged
         {

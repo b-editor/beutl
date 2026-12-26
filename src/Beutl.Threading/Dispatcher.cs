@@ -9,6 +9,7 @@ public class Dispatcher
 
     private readonly QueueSynchronizationContext _synchronizationContext;
     private readonly TimeProvider _timeProvider;
+
     // For tests
     internal bool _catchExceptions;
 
@@ -62,9 +63,7 @@ public class Dispatcher
 
             _synchronizationContext.Start();
         }
-        catch when (_catchExceptions)
-        {
-        }
+        catch when (_catchExceptions) { }
         finally
         {
             s_current = oldDispatcher;
@@ -108,7 +107,11 @@ public class Dispatcher
         return dispatcher;
     }
 
-    public void Invoke(Action operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
+    public void Invoke(
+        Action operation,
+        DispatchPriority priority = DispatchPriority.Medium,
+        CancellationToken ct = default
+    )
     {
         if (CheckAccess())
         {
@@ -121,7 +124,11 @@ public class Dispatcher
         }
     }
 
-    public T Invoke<T>(Func<T> operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
+    public T Invoke<T>(
+        Func<T> operation,
+        DispatchPriority priority = DispatchPriority.Medium,
+        CancellationToken ct = default
+    )
     {
         if (CheckAccess())
         {
@@ -137,16 +144,31 @@ public class Dispatcher
     }
 
     // For a UI caller: a job that has not started by the deadline is dropped, one that has keeps running.
-    public void Invoke(Action operation, TimeSpan timeout, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
+    public void Invoke(
+        Action operation,
+        TimeSpan timeout,
+        DispatchPriority priority = DispatchPriority.Medium,
+        CancellationToken ct = default
+    )
     {
-        Invoke(() =>
-        {
-            operation();
-            return true;
-        }, timeout, priority, ct);
+        Invoke(
+            () =>
+            {
+                operation();
+                return true;
+            },
+            timeout,
+            priority,
+            ct
+        );
     }
 
-    public T Invoke<T>(Func<T> operation, TimeSpan timeout, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
+    public T Invoke<T>(
+        Func<T> operation,
+        TimeSpan timeout,
+        DispatchPriority priority = DispatchPriority.Medium,
+        CancellationToken ct = default
+    )
     {
         if (CheckAccess())
         {
@@ -165,42 +187,76 @@ public class Dispatcher
         return task.Result;
     }
 
-    public Task InvokeAsync(Action operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
+    public Task InvokeAsync(
+        Action operation,
+        DispatchPriority priority = DispatchPriority.Medium,
+        CancellationToken ct = default
+    )
     {
         return _synchronizationContext.Send(priority, operation, ct);
     }
 
-    public async Task InvokeAsync(Func<Task> operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
+    public async Task InvokeAsync(
+        Func<Task> operation,
+        DispatchPriority priority = DispatchPriority.Medium,
+        CancellationToken ct = default
+    )
     {
         await await InvokeAsync<Task>(operation, priority, ct);
     }
 
-    public Task<T> InvokeAsync<T>(Func<T> operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
+    public Task<T> InvokeAsync<T>(
+        Func<T> operation,
+        DispatchPriority priority = DispatchPriority.Medium,
+        CancellationToken ct = default
+    )
     {
         return _synchronizationContext.Send(priority, operation, ct);
     }
 
-    public async Task<T> InvokeAsync<T>(Func<Task<T>> operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
+    public async Task<T> InvokeAsync<T>(
+        Func<Task<T>> operation,
+        DispatchPriority priority = DispatchPriority.Medium,
+        CancellationToken ct = default
+    )
     {
         return await await InvokeAsync<Task<T>>(operation, priority, ct);
     }
 
-    public void Dispatch(Action operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
+    public void Dispatch(
+        Action operation,
+        DispatchPriority priority = DispatchPriority.Medium,
+        CancellationToken ct = default
+    )
     {
         _synchronizationContext.Post(priority, operation, ct);
     }
 
-    public void Dispatch(Func<Task> operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
+    public void Dispatch(
+        Func<Task> operation,
+        DispatchPriority priority = DispatchPriority.Medium,
+        CancellationToken ct = default
+    )
     {
         _synchronizationContext.Post(priority, () => operation(), ct);
     }
 
-    public void Schedule(TimeSpan delay, Action operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
+    public void Schedule(
+        TimeSpan delay,
+        Action operation,
+        DispatchPriority priority = DispatchPriority.Medium,
+        CancellationToken ct = default
+    )
     {
         _synchronizationContext.PostDelayed(_timeProvider.GetUtcNow() + delay, priority, operation, ct);
     }
 
-    public void Schedule(TimeSpan delay, Func<Task> operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
+    public void Schedule(
+        TimeSpan delay,
+        Func<Task> operation,
+        DispatchPriority priority = DispatchPriority.Medium,
+        CancellationToken ct = default
+    )
     {
         _synchronizationContext.PostDelayed(_timeProvider.GetUtcNow() + delay, priority, () => operation(), ct);
     }

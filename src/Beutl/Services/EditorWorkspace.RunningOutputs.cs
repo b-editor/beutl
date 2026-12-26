@@ -6,8 +6,8 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
 {
     IDisposable IOutputRunHost.TrackRunningOutput(OutputProfileItem item) => TrackRunningOutput(item);
 
-    IRunningOutput? IOutputRunHost.FindRunningOutputWriting(string destination)
-        => FindRunningOutputWriting(destination);
+    IRunningOutput? IOutputRunHost.FindRunningOutputWriting(string destination) =>
+        FindRunningOutputWriting(destination);
 
     // The output among those of either kind in every window that writes destination, or null. A profile and an
     // export an agent runs both name their file, so one keeps the other off it.
@@ -17,8 +17,10 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
         {
             foreach (IRunningOutput output in editor.RunningOutputs.Value)
             {
-                if (output.DestinationFile is { } outputDestination
-                    && AreSameDestination(destination, outputDestination))
+                if (
+                    output.DestinationFile is { } outputDestination
+                    && AreSameDestination(destination, outputDestination)
+                )
                 {
                     return output;
                 }
@@ -32,8 +34,7 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
     {
         try
         {
-            return FilePathComparison.AreSameCanonicalPath(left, right)
-                   || AreSameUnpublishedDestination(left, right);
+            return FilePathComparison.AreSameCanonicalPath(left, right) || AreSameUnpublishedDestination(left, right);
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
@@ -62,8 +63,10 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
 
         string leftName = Path.GetFileName(leftPath);
         string rightName = Path.GetFileName(rightPath);
-        if (string.Equals(leftName, rightName, StringComparison.Ordinal)
-            || !string.Equals(leftName, rightName, StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(leftName, rightName, StringComparison.Ordinal)
+            || !string.Equals(leftName, rightName, StringComparison.OrdinalIgnoreCase)
+        )
         {
             return false;
         }
@@ -71,9 +74,9 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
         string? leftDirectory = Path.GetDirectoryName(leftPath);
         string? rightDirectory = Path.GetDirectoryName(rightPath);
         return leftDirectory is not null
-               && rightDirectory is not null
-               && FilePathComparison.AreSameCanonicalPath(leftDirectory, rightDirectory)
-               && NamesIgnoreCase(leftDirectory);
+            && rightDirectory is not null
+            && FilePathComparison.AreSameCanonicalPath(leftDirectory, rightDirectory)
+            && NamesIgnoreCase(leftDirectory);
     }
 
     // Asks the volume whether it resolves a name in another case, without creating anything. An entry already in
@@ -86,7 +89,7 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
 
         string alternate = ToggleNameCase(directory);
         return !string.Equals(alternate, directory, StringComparison.Ordinal)
-               && FilePathComparison.AreSameCanonicalPath(directory, alternate);
+            && FilePathComparison.AreSameCanonicalPath(directory, alternate);
     }
 
     private static string? FirstEntryWithALetter(string directory)
@@ -97,8 +100,10 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
             {
                 // A link can resolve its alternate spelling to a different entry's target, which says nothing
                 // about the directory's own case rule.
-                if (!string.Equals(ToggleNameCase(entry), entry, StringComparison.Ordinal)
-                    && (File.GetAttributes(entry) & FileAttributes.ReparsePoint) == 0)
+                if (
+                    !string.Equals(ToggleNameCase(entry), entry, StringComparison.Ordinal)
+                    && (File.GetAttributes(entry) & FileAttributes.ReparsePoint) == 0
+                )
                 {
                     return entry;
                 }

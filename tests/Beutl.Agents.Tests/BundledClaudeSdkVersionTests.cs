@@ -10,29 +10,43 @@ public sealed class BundledClaudeSdkVersionTests
     public void TheMinimumClaudeCodeVersionMatchesTheBundledAgentSdk()
     {
         string sdk = ReadBundledSdkVersion();
-        Assert.That(sdk, Does.Match(@"^0\.3\.\d+$"),
-            "The Agent SDK's version line changed. Work out again which Claude Code release it is released with.");
+        Assert.That(
+            sdk,
+            Does.Match(@"^0\.3\.\d+$"),
+            "The Agent SDK's version line changed. Work out again which Claude Code release it is released with."
+        );
         Version expected = new(2, 1, int.Parse(sdk[4..]));
 
-        Version? minimum = new AgentProviderProbeResult(AgentProviderDescriptor.ClaudeCode, null, null, null).MinimumVersion;
+        Version? minimum = new AgentProviderProbeResult(
+            AgentProviderDescriptor.ClaudeCode,
+            null,
+            null,
+            null
+        ).MinimumVersion;
 
-        Assert.That(minimum, Is.EqualTo(expected),
+        Assert.That(
+            minimum,
+            Is.EqualTo(expected),
             $"package.json bundles @anthropic-ai/claude-agent-sdk {sdk}. Set s_minimumClaudeCodeVersion in "
-            + "AgentProviders.cs, and the version in docs/development/external-agents.md, to the Claude Code release the "
-            + "SDK declares as claudeCodeVersion.");
+                + "AgentProviders.cs, and the version in docs/development/external-agents.md, to the Claude Code release the "
+                + "SDK declares as claudeCodeVersion."
+        );
     }
 
     private static string ReadBundledSdkVersion()
     {
-        for (DirectoryInfo? directory = new(TestContext.CurrentContext.TestDirectory);
-             directory is not null;
-             directory = directory.Parent)
+        for (
+            DirectoryInfo? directory = new(TestContext.CurrentContext.TestDirectory);
+            directory is not null;
+            directory = directory.Parent
+        )
         {
             string file = Path.Combine(directory.FullName, "src", "Beutl.Agents.NodeBridge", "package.json");
             if (File.Exists(file))
             {
-                return JsonNode.Parse(File.ReadAllText(file))!["dependencies"]!["@anthropic-ai/claude-agent-sdk"]!
-                    .GetValue<string>();
+                return JsonNode.Parse(File.ReadAllText(file))!["dependencies"]![
+                    "@anthropic-ai/claude-agent-sdk"
+                ]!.GetValue<string>();
             }
         }
 

@@ -63,10 +63,8 @@ public abstract class ConfigurationBase : CoreObject
 
     // Asks for this key alone: taking the whole JSON object would count every key as read, so the section would not
     // keep the settings a newer build added, and saving it would drop them.
-    private static bool IsJsonNull(ICoreSerializationContext context, string name)
-        => context is IJsonSerializationContext json
-           && json.Contains(name)
-           && json.GetNode(name) is null;
+    private static bool IsJsonNull(ICoreSerializationContext context, string name) =>
+        context is IJsonSerializationContext json && json.Contains(name) && json.GetNode(name) is null;
 
     private bool AcceptsNull(Type valueType, string name)
     {
@@ -76,8 +74,8 @@ public abstract class ConfigurationBase : CoreObject
         // The annotation of the value type in IProperty<T>; one without a CLR property, or without annotations, takes null.
         PropertyInfo? clrProperty = GetType().GetProperty(name);
         return clrProperty is null
-               || new NullabilityInfoContext().Create(clrProperty).GenericTypeArguments
-                   is not [{ ReadState: NullabilityState.NotNull }];
+            || new NullabilityInfoContext().Create(clrProperty).GenericTypeArguments
+                is not [{ ReadState: NullabilityState.NotNull }];
     }
 
     // Reads a value a section stores itself, with the same tolerance. False when it cannot be read,
@@ -101,7 +99,12 @@ public abstract class ConfigurationBase : CoreObject
     {
         (_deserializeFailures ??= []).Add((name, exception));
         // Settings read before logging is set up are reported through GlobalConfiguration.RestoreFailures.
-        Logger.LogWarning(exception, "Could not read {Setting} of {Section}, so it keeps its default.", name, GetType().Name);
+        Logger.LogWarning(
+            exception,
+            "Could not read {Setting} of {Section}, so it keeps its default.",
+            name,
+            GetType().Name
+        );
     }
 
     internal List<(string Property, Exception Exception)> TakeDeserializeFailures()

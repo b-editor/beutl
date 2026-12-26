@@ -21,9 +21,7 @@ internal partial class VersionControlCoordinator
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                ex,
-                "A cancellation callback failed while disposing version control.");
+            _logger.LogError(ex, "A cancellation callback failed while disposing version control.");
         }
 
         if (preparedNewProject?.Service is { } preparedService)

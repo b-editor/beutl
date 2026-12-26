@@ -22,7 +22,8 @@ internal sealed class ReferencedStorageCapture : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         if (!ReferenceEquals(t_current, this))
             throw new InvalidOperationException("Referenced storage captures must be disposed in stack order.");
         t_current = _parent;

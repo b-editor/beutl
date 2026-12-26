@@ -32,7 +32,10 @@ internal sealed partial class MacOSDockTileIntegration : IAppIconPlatformIntegra
 
     public void Apply(AppIconVariant icon)
     {
-        nint domain = 0, key = 0, value = 0, name = 0;
+        nint domain = 0,
+            key = 0,
+            value = 0,
+            name = 0;
         try
         {
             domain = CreateString(Domain);
@@ -84,7 +87,12 @@ internal sealed partial class MacOSDockTileIntegration : IAppIconPlatformIntegra
 
     [LibraryImport(CoreFoundation)]
     private static partial void CFNotificationCenterPostNotification(
-        nint center, nint name, nint obj, nint userInfo, [MarshalAs(UnmanagedType.U1)] bool deliverImmediately);
+        nint center,
+        nint name,
+        nint obj,
+        nint userInfo,
+        [MarshalAs(UnmanagedType.U1)] bool deliverImmediately
+    );
 
     [LibraryImport(CoreFoundation)]
     private static partial void CFRelease(nint cf);

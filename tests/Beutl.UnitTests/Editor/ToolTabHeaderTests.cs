@@ -81,9 +81,7 @@ public class ToolTabHeaderTests
     [Test]
     public void ColorScopes_MapsEveryDefinedScopeTypeToItsOwnLabel()
     {
-        string[] labels = Enum.GetValues<ColorScopeType>()
-            .Select(ColorScopesTabViewModel.LocalizeScopeType)
-            .ToArray();
+        string[] labels = Enum.GetValues<ColorScopeType>().Select(ColorScopesTabViewModel.LocalizeScopeType).ToArray();
 
         Assert.Multiple(() =>
         {

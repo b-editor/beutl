@@ -1,5 +1,4 @@
 ﻿using Beutl.NodeGraph;
-
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.NodeGraphTab.ViewModels;
@@ -8,16 +7,21 @@ public class NodeMemberViewModel : IDisposable
 {
     private bool _disposedValue;
 
-    public NodeMemberViewModel(INodeMember? nodeMember, IPropertyEditorContext? propertyEditorContext, GraphNodeViewModel nodeViewModel)
+    public NodeMemberViewModel(
+        INodeMember? nodeMember,
+        IPropertyEditorContext? propertyEditorContext,
+        GraphNodeViewModel nodeViewModel
+    )
     {
         if (nodeMember is NodeMember nodeMemberObj)
         {
-            Name = nodeMemberObj.Display.GetObservable().Skip(1)
-                .Select(_ => nodeMemberObj.Display.Value?.GetName()
-                    ?? nodeMemberObj.Name.Value
-                    ?? string.Empty)
+            Name = nodeMemberObj
+                .Display.GetObservable()
+                .Skip(1)
+                .Select(_ => nodeMemberObj.Display.Value?.GetName() ?? nodeMemberObj.Name.Value ?? string.Empty)
                 .ToReadOnlyReactiveProperty(
-                    nodeMemberObj.Display.Value?.GetName() ?? nodeMemberObj.Name.Value ?? string.Empty)!;
+                    nodeMemberObj.Display.Value?.GetName() ?? nodeMemberObj.Name.Value ?? string.Empty
+                )!;
         }
         else
         {

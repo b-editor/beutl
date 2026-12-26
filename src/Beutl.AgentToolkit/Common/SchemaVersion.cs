@@ -42,16 +42,15 @@ public static class SchemaVersion
         string text = ReadableJsonEncoder.Write(node);
         throw new SchemaVersionMismatchException(
             text,
-            $"The agent toolkit schema version must be the string \"{Current}\", not {text}.");
+            $"The agent toolkit schema version must be the string \"{Current}\", not {text}."
+        );
     }
 }
 
 public sealed class SchemaVersionMismatchException : Exception
 {
     public SchemaVersionMismatchException(string? version)
-        : this(version, $"Unsupported agent toolkit schema version '{version ?? "<missing>"}'.")
-    {
-    }
+        : this(version, $"Unsupported agent toolkit schema version '{version ?? "<missing>"}'.") { }
 
     internal SchemaVersionMismatchException(string? version, string message)
         : base(message)

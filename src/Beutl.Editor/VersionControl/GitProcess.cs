@@ -28,7 +28,8 @@ internal static partial class GitProcess
         Func<StreamReader, CancellationToken, Task<string>> readStandardError,
         TimeSpan? timeout,
         CancellationToken cancellationToken,
-        TimeSpan? stopGracePeriod = null)
+        TimeSpan? stopGracePeriod = null
+    )
     {
         using var process = new Process { StartInfo = startInfo };
         process.Start();
@@ -37,10 +38,7 @@ internal static partial class GitProcess
             using var stopPipes = new CancellationTokenSource();
             Task<TOutput> output = readStandardOutput(process.StandardOutput, stopPipes.Token);
             Task<string> error = readStandardError(process.StandardError, stopPipes.Token);
-            Task input = WriteStandardInputAsync(
-                process.StandardInput.BaseStream,
-                standardInput,
-                stopPipes.Token);
+            Task input = WriteStandardInputAsync(process.StandardInput.BaseStream, standardInput, stopPipes.Token);
             Task pipes = Task.WhenAll(input, output, error);
             Task exit = process.WaitForExitAsync(CancellationToken.None);
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -78,10 +76,7 @@ internal static partial class GitProcess
                 stopPipes.Cancel();
             }
 
-            return (
-                process.ExitCode,
-                await output.ConfigureAwait(false),
-                await error.ConfigureAwait(false));
+            return (process.ExitCode, await output.ConfigureAwait(false), await error.ConfigureAwait(false));
         }
         finally
         {
@@ -92,7 +87,8 @@ internal static partial class GitProcess
     // Reads text to the end of the pipe, or until reading is stopped, and returns what it read.
     public static async Task<(string Text, bool Complete)> ReadTextAsync(
         TextReader reader,
-        CancellationToken stopReading)
+        CancellationToken stopReading
+    )
     {
         var text = new StringBuilder();
         var buffer = new char[4096];
@@ -122,12 +118,8 @@ internal static partial class GitProcess
             killProcessTree ??= static target => target.Kill(entireProcessTree: true);
             killProcessTree(process);
         }
-        catch (Exception ex) when (ex is InvalidOperationException
-                                   or Win32Exception
-                                   or NotSupportedException
-                                   or AggregateException)
-        {
-        }
+        catch (Exception ex)
+            when (ex is InvalidOperationException or Win32Exception or NotSupportedException or AggregateException) { }
     }
 
     // Sends SIGTERM to a command that is still running and reports whether it was sent. Like
@@ -143,11 +135,14 @@ internal static partial class GitProcess
         {
             return !process.HasExited && SendSignal(process.Id, SigTerm) == 0;
         }
-        catch (Exception ex) when (ex is InvalidOperationException
-                                   or Win32Exception
-                                   or NotSupportedException
-                                   or DllNotFoundException
-                                   or EntryPointNotFoundException)
+        catch (Exception ex)
+            when (ex
+                    is InvalidOperationException
+                        or Win32Exception
+                        or NotSupportedException
+                        or DllNotFoundException
+                        or EntryPointNotFoundException
+            )
         {
             return false;
         }
@@ -156,10 +151,7 @@ internal static partial class GitProcess
     [LibraryImport("libc", EntryPoint = "kill")]
     private static partial int SendSignal(int processId, int signal);
 
-    private static async Task WriteStandardInputAsync(
-        Stream stream,
-        byte[]? input,
-        CancellationToken cancellationToken)
+    private static async Task WriteStandardInputAsync(Stream stream, byte[]? input, CancellationToken cancellationToken)
     {
         // A command that exits, or closes its input, before reading all of it breaks the pipe. Both
         // the write and the close report that; the exit code and stderr say what happened.
@@ -171,18 +163,14 @@ internal static partial class GitProcess
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
         }
-        catch (IOException)
-        {
-        }
+        catch (IOException) { }
         finally
         {
             try
             {
                 stream.Dispose();
             }
-            catch (IOException)
-            {
-            }
+            catch (IOException) { }
         }
     }
 
@@ -212,9 +200,7 @@ internal static partial class GitProcess
         {
             await task.ConfigureAwait(false);
         }
-        catch (Exception)
-        {
-        }
+        catch (Exception) { }
     }
 
     // Process leaves streams it has handed out open.
@@ -231,8 +217,6 @@ internal static partial class GitProcess
         {
             getStream().Dispose();
         }
-        catch (Exception)
-        {
-        }
+        catch (Exception) { }
     }
 }

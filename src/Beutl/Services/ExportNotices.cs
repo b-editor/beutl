@@ -17,7 +17,8 @@ internal static class ExportNotices
                 Strings.Completed,
                 string.Format(MessageStrings.ExportCompleted_File, fileName),
                 expiration: TimeSpan.FromSeconds(5),
-                actions: [new(Strings.OpenFolder, () => OpenContainingFolder(path))]);
+                actions: [new(Strings.OpenFolder, () => OpenContainingFolder(path))]
+            );
         }
         catch (Exception ex)
         {
@@ -30,7 +31,8 @@ internal static class ExportNotices
         try
         {
             string? folder = Path.GetDirectoryName(filePath);
-            if (string.IsNullOrEmpty(folder)) return;
+            if (string.IsNullOrEmpty(folder))
+                return;
 
             if (OperatingSystem.IsWindows())
             {

@@ -15,20 +15,16 @@ public sealed class AnimationSampler
     internal MediaTime PreviewDurationDelta { get; init; }
 
     // Whether property changes over time, through keyframes or an expression, so that a node samples it.
-    internal static bool IsAnimated(IProperty property)
-        => property is IExpressionProperty { HasExpression: true } || property.GetKeyFrameAnimation() is not null;
+    internal static bool IsAnimated(IProperty property) =>
+        property is IExpressionProperty { HasExpression: true } || property.GetKeyFrameAnimation() is not null;
 
-    internal static bool RequiresPreviewResampling(IProperty property, bool? keyFrameGlobalClock)
-        => property is IExpressionProperty { HasExpression: true }
-            || keyFrameGlobalClock is { } clock
-                && property.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation
-                && animation.UseGlobalClock.Value == clock;
+    internal static bool RequiresPreviewResampling(IProperty property, bool? keyFrameGlobalClock) =>
+        property is IExpressionProperty { HasExpression: true }
+        || keyFrameGlobalClock is { } clock
+            && property.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation
+            && animation.UseGlobalClock.Value == clock;
 
-    public void SampleBuffer<T>(
-        IProperty<T> property,
-        TimeRange range,
-        int sampleRate,
-        Span<T> output)
+    public void SampleBuffer<T>(IProperty<T> property, TimeRange range, int sampleRate, Span<T> output)
         where T : struct
     {
         ArgumentNullException.ThrowIfNull(property);
@@ -52,7 +48,8 @@ public sealed class AnimationSampler
             for (int i = 0; i < output.Length; i++)
             {
                 output[i] = keyFrameAnimation.EvaluateAt(
-                    ownerStart + range.Start + MediaTime.FromSeconds(i / (double)sampleRate));
+                    ownerStart + range.Start + MediaTime.FromSeconds(i / (double)sampleRate)
+                );
             }
         }
         else
@@ -73,13 +70,12 @@ public sealed class AnimationSampler
         return value;
     }
 
-    internal static MediaTime GetOwnerStart(IProperty property)
-        => (property.GetOwnerObject() as EngineObject)?.TimeRange.Value.Start ?? MediaTime.Zero;
+    internal static MediaTime GetOwnerStart(IProperty property) =>
+        (property.GetOwnerObject() as EngineObject)?.TimeRange.Value.Start ?? MediaTime.Zero;
 
     internal MediaTime GetAbsoluteOwnerStart(IProperty property) => GetOwnerStart(property) + PreviewStartDelta;
 
-    private void SampleExpression<T>(
-        IExpressionProperty<T> property, MediaTime start, int sampleRate, Span<T> output)
+    private void SampleExpression<T>(IExpressionProperty<T> property, MediaTime start, int sampleRate, Span<T> output)
         where T : struct
     {
         double flicksPerSample = (double)MediaTime.FlicksPerSecond / sampleRate;
@@ -105,8 +101,10 @@ public sealed class AnimationSampler
         where T : struct
     {
         (CoreObject Owner, MediaTime Start, MediaTime Duration)? preview = null;
-        if ((PreviewStartDelta != MediaTime.Zero || PreviewDurationDelta != MediaTime.Zero)
-            && property.GetOwnerObject() is EngineObject owner)
+        if (
+            (PreviewStartDelta != MediaTime.Zero || PreviewDurationDelta != MediaTime.Zero)
+            && property.GetOwnerObject() is EngineObject owner
+        )
         {
             preview = (owner, owner.Start + PreviewStartDelta, owner.Duration + PreviewDurationDelta);
         }

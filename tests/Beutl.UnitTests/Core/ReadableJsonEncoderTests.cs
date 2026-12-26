@@ -14,8 +14,10 @@ public class ReadableJsonEncoderTests
         const string Text = "字幕「こんにちは」　全角空白😀𠮷é";
 
         Assert.That(JsonSerializer.Serialize(Text, s_options), Is.EqualTo($"\"{Text}\""));
-        Assert.That(JsonSerializer.Serialize(new Dictionary<string, string> { [Text] = Text }, s_options),
-            Is.EqualTo($"{{\"{Text}\":\"{Text}\"}}"));
+        Assert.That(
+            JsonSerializer.Serialize(new Dictionary<string, string> { [Text] = Text }, s_options),
+            Is.EqualTo($"{{\"{Text}\":\"{Text}\"}}")
+        );
     }
 
     [Test]
@@ -23,9 +25,14 @@ public class ReadableJsonEncoderTests
     {
         string json = JsonSerializer.Serialize("a\"b\\c\nd\te\u0001f\u007Fg\u2028h<i>&'", s_options);
 
-        Assert.That(json, Is.EqualTo("""
-            "a\"b\\c\nd\te\u0001f\u007Fg\u2028h<i>&'"
-            """));
+        Assert.That(
+            json,
+            Is.EqualTo(
+                """
+                "a\"b\\c\nd\te\u0001f\u007Fg\u2028h<i>&'"
+                """
+            )
+        );
     }
 
     [Test]
@@ -49,7 +56,10 @@ public class ReadableJsonEncoderTests
         using JsonDocument document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 200 });
 
         Assert.That(ReadableJsonEncoder.Write(document.RootElement), Is.EqualTo(json));
-        Assert.That(ReadableJsonEncoder.Write(System.Text.Json.Nodes.JsonValue.Create("字幕　😀")!), Is.EqualTo("\"字幕　😀\""));
+        Assert.That(
+            ReadableJsonEncoder.Write(System.Text.Json.Nodes.JsonValue.Create("字幕　😀")!),
+            Is.EqualTo("\"字幕　😀\"")
+        );
     }
 
     // A lone surrogate is not text; the JSON still has to parse.

@@ -19,15 +19,15 @@ public class FileBrowserMultipleTabsTests
 {
     private static BeutlToolDockable[] FileBrowsers(EditViewModel editor)
     {
-        return editor.DockHost.Factory.EnumerateTools()
+        return editor
+            .DockHost.Factory.EnumerateTools()
             .Where(t => t.ToolContext.Extension is FileBrowserTabExtension)
             .ToArray();
     }
 
     private static string NewDirectory(EditViewModel editor, string name)
     {
-        string path = Path.Combine(
-            Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, name);
+        string path = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, name);
         Directory.CreateDirectory(path);
         return path;
     }
@@ -87,11 +87,7 @@ public class FileBrowserMultipleTabsTests
         using var browser = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object);
         string rootPath = browser.RootPath.Value;
 
-        browser.ReadFromJson(new JsonObject
-        {
-            ["RootPath"] = 1,
-            ["ViewMode"] = (int)FileBrowserViewMode.Tree,
-        });
+        browser.ReadFromJson(new JsonObject { ["RootPath"] = 1, ["ViewMode"] = (int)FileBrowserViewMode.Tree });
 
         Assert.Multiple(() =>
         {
@@ -125,7 +121,8 @@ public class FileBrowserMultipleTabsTests
             restored.ReadFromJson(json);
             HeadlessTestHelpers.Settle();
 
-            string[] paths = restored.Factory.EnumerateTools()
+            string[] paths = restored
+                .Factory.EnumerateTools()
                 .Select(t => t.ToolContext)
                 .OfType<FileBrowserTabViewModel>()
                 .Select(vm => vm.RootPath.Value)
@@ -146,8 +143,7 @@ public class FileBrowserMultipleTabsTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("filebrowser-legacy-id");
 
         string folder = NewDirectory(editor, "resources");
-        FileBrowserTabViewModel browser =
-            (FileBrowserTabViewModel)FileBrowsers(editor).Single().ToolContext;
+        FileBrowserTabViewModel browser = (FileBrowserTabViewModel)FileBrowsers(editor).Single().ToolContext;
         browser.RootPath.Value = folder;
         HeadlessTestHelpers.Settle();
 
@@ -162,7 +158,8 @@ public class FileBrowserMultipleTabsTests
             restored.ReadFromJson(json);
             HeadlessTestHelpers.Settle();
 
-            BeutlToolDockable[] browsers = restored.Factory.EnumerateTools()
+            BeutlToolDockable[] browsers = restored
+                .Factory.EnumerateTools()
                 .Where(t => t.ToolContext.Extension is FileBrowserTabExtension)
                 .ToArray();
 
@@ -170,9 +167,7 @@ public class FileBrowserMultipleTabsTests
             {
                 Assert.That(browsers, Has.Length.EqualTo(1));
                 Assert.That(browsers[0].Id, Is.EqualTo(legacyId));
-                Assert.That(
-                    ((FileBrowserTabViewModel)browsers[0].ToolContext).RootPath.Value,
-                    Is.EqualTo(folder));
+                Assert.That(((FileBrowserTabViewModel)browsers[0].ToolContext).RootPath.Value, Is.EqualTo(folder));
                 Assert.That(browsers[0].Title, Is.EqualTo("resources"));
             });
         }
@@ -192,8 +187,9 @@ public class FileBrowserMultipleTabsTests
 
         NewToolTabDockable newTab = editor.DockHost.Factory.OpenNewToolTab(left);
         newTab.Refresh();
-        NewToolTabItem? item = newTab.AvailableItems
-            .SingleOrDefault(i => ReferenceEquals(i.Extension, FileBrowserTabExtension.Instance));
+        NewToolTabItem? item = newTab.AvailableItems.SingleOrDefault(i =>
+            ReferenceEquals(i.Extension, FileBrowserTabExtension.Instance)
+        );
 
         Assert.That(item, Is.Not.Null);
         Assert.That(item!.IsEnabled, Is.True);
@@ -230,10 +226,12 @@ public class FileBrowserMultipleTabsTests
         switch (node)
         {
             case JsonObject obj:
-                if (obj["$type"]?.GetValue<string>() == "tool"
+                if (
+                    obj["$type"]?.GetValue<string>() == "tool"
                     && obj["extension"] is JsonObject ext
                     && ext["$type"]?.GetValue<string>() is { } discriminator
-                    && discriminator.Contains(nameof(FileBrowserTabExtension), StringComparison.Ordinal))
+                    && discriminator.Contains(nameof(FileBrowserTabExtension), StringComparison.Ordinal)
+                )
                 {
                     obj["id"] = id;
                 }

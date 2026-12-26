@@ -39,9 +39,7 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
                 return;
 
             // A symbol action sees all declarations of a partial node together.
-            start.RegisterSymbolAction(
-                symbol => AnalyzeNamedType(symbol, renderNodeType),
-                SymbolKind.NamedType);
+            start.RegisterSymbolAction(symbol => AnalyzeNamedType(symbol, renderNodeType), SymbolKind.NamedType);
         });
     }
 
@@ -59,7 +57,11 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
 
         var analysis = new TypeAnalysis(context.Compilation, type, renderNodeType, context.CancellationToken);
         ImmutableHashSet<ISymbol> processClosure = analysis.CollectCallClosure(process);
-        for (INamedTypeSymbol? current = type; current is not null && !SymbolEqualityComparer.Default.Equals(current, renderNodeType); current = current.BaseType)
+        for (
+            INamedTypeSymbol? current = type;
+            current is not null && !SymbolEqualityComparer.Default.Equals(current, renderNodeType);
+            current = current.BaseType
+        )
         {
             if (current.GetMembers("ChildNodes").OfType<IPropertySymbol>().FirstOrDefault()?.GetMethod is { } getter)
             {
@@ -82,18 +84,27 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
         TypeAnalysis analysis,
         INamedTypeSymbol type,
         ImmutableHashSet<ISymbol> readState,
-        List<ReportedByBase> reportedByBases)
+        List<ReportedByBase> reportedByBases
+    )
     {
         foreach (IMethodSymbol callback in analysis.ConstructorSubscriptions(type))
         {
-            if (analysis.MarksChanged(callback)) continue;
+            if (analysis.MarksChanged(callback))
+                continue;
             foreach (StateAssignment assignment in analysis.FindStateAssignments(callback, readState))
             {
                 if (IsReportedByABaseType(reportedByBases, callback, assignment.State))
                     continue;
-                context.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.UnmarkedRenderNodeMutation, assignment.Location,
-                    type.Name, "constructor subscription", assignment.State.Name, CallMarkChanged));
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        DiagnosticDescriptors.UnmarkedRenderNodeMutation,
+                        assignment.Location,
+                        type.Name,
+                        "constructor subscription",
+                        assignment.State.Name,
+                        CallMarkChanged
+                    )
+                );
             }
         }
     }
@@ -110,17 +121,25 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
         INamedTypeSymbol renderNodeType,
         ImmutableHashSet<ISymbol> processClosure,
         ImmutableHashSet<ISymbol> readState,
-        List<ReportedByBase> reportedByBases)
+        List<ReportedByBase> reportedByBases
+    )
     {
         HashSet<ISymbol> overridden = CollectOverriddenMethods(type, renderNodeType);
-        ImmutableHashSet<ISymbol> reachedUnmarked =
-            CollectReachedFromUnmarkedEntryPoints(analysis, type, renderNodeType, processClosure, overridden);
+        ImmutableHashSet<ISymbol> reachedUnmarked = CollectReachedFromUnmarkedEntryPoints(
+            analysis,
+            type,
+            renderNodeType,
+            processClosure,
+            overridden
+        );
 
         foreach (IMethodSymbol method in EnumerateChainMethods(type, renderNodeType))
         {
-            if (!RunsBetweenRecordings(method, renderNodeType, processClosure, overridden)
+            if (
+                !RunsBetweenRecordings(method, renderNodeType, processClosure, overridden)
                 || !reachedUnmarked.Contains(method.OriginalDefinition)
-                || analysis.MarksChanged(method))
+                || analysis.MarksChanged(method)
+            )
             {
                 continue;
             }
@@ -130,26 +149,28 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
                 if (IsReportedByABaseType(reportedByBases, method, assignment.State))
                     continue;
 
-                context.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.UnmarkedRenderNodeMutation,
-                    assignment.Location,
-                    type.Name,
-                    DescribeMember(method),
-                    assignment.State.Name,
-                    CallMarkChanged));
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        DiagnosticDescriptors.UnmarkedRenderNodeMutation,
+                        assignment.Location,
+                        type.Name,
+                        DescribeMember(method),
+                        assignment.State.Name,
+                        CallMarkChanged
+                    )
+                );
             }
         }
     }
 
     /// <summary>What a base type's own analysis of this rule reports: the state it reads, and the members it reads.</summary>
-    private readonly record struct ReportedByBase(
-        ImmutableHashSet<ISymbol> State,
-        ImmutableHashSet<ISymbol> Members);
+    private readonly record struct ReportedByBase(ImmutableHashSet<ISymbol> State, ImmutableHashSet<ISymbol> Members);
 
     private static List<ReportedByBase> CollectReportsByBaseTypes(
         TypeAnalysis analysis,
         INamedTypeSymbol type,
-        INamedTypeSymbol renderNodeType)
+        INamedTypeSymbol renderNodeType
+    )
     {
         var reported = new List<ReportedByBase>();
 
@@ -164,11 +185,15 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
                 declaring,
                 renderNodeType,
                 analysis.CollectCallClosure(process),
-                CollectOverriddenMethods(declaring, renderNodeType));
+                CollectOverriddenMethods(declaring, renderNodeType)
+            );
 
-            members = members.Union(analysis.ConstructorSubscriptions(declaring)
-                .Where(callback => !analysis.MarksChanged(callback))
-                .Select(callback => (ISymbol)callback.OriginalDefinition));
+            members = members.Union(
+                analysis
+                    .ConstructorSubscriptions(declaring)
+                    .Where(callback => !analysis.MarksChanged(callback))
+                    .Select(callback => (ISymbol)callback.OriginalDefinition)
+            );
             if (!members.IsEmpty)
                 reported.Add(new ReportedByBase(state, members));
         }
@@ -176,14 +201,14 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
         return reported;
     }
 
-    private static bool IsReportedByABaseType(
-        List<ReportedByBase> reportedByBases,
-        IMethodSymbol method,
-        ISymbol state)
+    private static bool IsReportedByABaseType(List<ReportedByBase> reportedByBases, IMethodSymbol method, ISymbol state)
     {
         foreach (ReportedByBase reported in reportedByBases)
         {
-            if (reported.State.Contains(state.OriginalDefinition) && reported.Members.Contains(method.OriginalDefinition))
+            if (
+                reported.State.Contains(state.OriginalDefinition)
+                && reported.Members.Contains(method.OriginalDefinition)
+            )
                 return true;
         }
 
@@ -199,15 +224,18 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
         INamedTypeSymbol type,
         INamedTypeSymbol renderNodeType,
         ImmutableHashSet<ISymbol> processClosure,
-        HashSet<ISymbol> overridden)
+        HashSet<ISymbol> overridden
+    )
     {
         var reached = ImmutableHashSet.CreateBuilder<ISymbol>(SymbolEqualityComparer.Default);
 
         foreach (IMethodSymbol method in EnumerateChainMethods(type, renderNodeType))
         {
-            if (RunsBetweenRecordings(method, renderNodeType, processClosure, overridden)
+            if (
+                RunsBetweenRecordings(method, renderNodeType, processClosure, overridden)
                 && IsReachableFromOutsideTheChain(method)
-                && !analysis.MarksChanged(method))
+                && !analysis.MarksChanged(method)
+            )
             {
                 reached.UnionWith(analysis.CollectCallClosure(method));
             }
@@ -222,9 +250,7 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
     /// a call like that is what puts it in the caller's own call closure, so nothing is lost by leaving the
     /// declaration itself out.
     /// </remarks>
-    private static HashSet<ISymbol> CollectOverriddenMethods(
-        INamedTypeSymbol type,
-        INamedTypeSymbol renderNodeType)
+    private static HashSet<ISymbol> CollectOverriddenMethods(INamedTypeSymbol type, INamedTypeSymbol renderNodeType)
     {
         var overridden = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         foreach (IMethodSymbol method in EnumerateChainMethods(type, renderNodeType))
@@ -244,7 +270,8 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
     /// </remarks>
     private static IEnumerable<IMethodSymbol> EnumerateChainMethods(
         INamedTypeSymbol type,
-        INamedTypeSymbol renderNodeType)
+        INamedTypeSymbol renderNodeType
+    )
     {
         foreach (INamedTypeSymbol declaring in EnumerateTypeChain(type, renderNodeType))
         {
@@ -259,12 +286,15 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
     /// <summary><paramref name="first"/> and the base types after it, most derived first, stopping at <c>RenderNode</c>.</summary>
     private static IEnumerable<INamedTypeSymbol> EnumerateTypeChain(
         INamedTypeSymbol? first,
-        INamedTypeSymbol renderNodeType)
+        INamedTypeSymbol renderNodeType
+    )
     {
-        for (INamedTypeSymbol? declaring = first;
-             declaring is not null
-             && !SymbolEqualityComparer.Default.Equals(declaring.OriginalDefinition, renderNodeType);
-             declaring = declaring.BaseType)
+        for (
+            INamedTypeSymbol? declaring = first;
+            declaring is not null
+                && !SymbolEqualityComparer.Default.Equals(declaring.OriginalDefinition, renderNodeType);
+            declaring = declaring.BaseType
+        )
         {
             yield return declaring;
         }
@@ -275,34 +305,33 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
         IMethodSymbol method,
         INamedTypeSymbol renderNodeType,
         ImmutableHashSet<ISymbol> processClosure,
-        HashSet<ISymbol> overridden)
+        HashSet<ISymbol> overridden
+    )
         // Constructors precede recording, and teardown follows the last recording.
-        => method.MethodKind is not (MethodKind.Constructor
-               or MethodKind.StaticConstructor
-               or MethodKind.Destructor)
-           && !method.IsStatic
-           && !IsDisposalOverride(method, renderNodeType)
-           && !processClosure.Contains(method.OriginalDefinition)
-           && !overridden.Contains(method.OriginalDefinition);
+        =>
+        method.MethodKind is not (MethodKind.Constructor or MethodKind.StaticConstructor or MethodKind.Destructor)
+        && !method.IsStatic
+        && !IsDisposalOverride(method, renderNodeType)
+        && !processClosure.Contains(method.OriginalDefinition)
+        && !overridden.Contains(method.OriginalDefinition);
 
-    private static bool IsReachableFromOutsideTheChain(IMethodSymbol method)
-        => method.ExplicitInterfaceImplementations.Length > 0
-           || method.DeclaredAccessibility is Accessibility.Public
-               or Accessibility.Internal
-               or Accessibility.ProtectedOrInternal;
+    private static bool IsReachableFromOutsideTheChain(IMethodSymbol method) =>
+        method.ExplicitInterfaceImplementations.Length > 0
+        || method.DeclaredAccessibility
+            is Accessibility.Public
+                or Accessibility.Internal
+                or Accessibility.ProtectedOrInternal;
 
     private const string CallMarkChanged = "Call MarkChanged() where the value changes";
 
-    private static bool IsDisposalOverride(IMethodSymbol method, INamedTypeSymbol renderNodeType)
-        => method.Name == DisposeCallbackName && OverridesRenderNodeMember(method, renderNodeType);
+    private static bool IsDisposalOverride(IMethodSymbol method, INamedTypeSymbol renderNodeType) =>
+        method.Name == DisposeCallbackName && OverridesRenderNodeMember(method, renderNodeType);
 
     private static bool OverridesRenderNodeMember(IMethodSymbol method, INamedTypeSymbol renderNodeType)
     {
         for (IMethodSymbol? current = method; current is not null; current = current.OverriddenMethod)
         {
-            if (SymbolEqualityComparer.Default.Equals(
-                    current.ContainingType?.OriginalDefinition,
-                    renderNodeType))
+            if (SymbolEqualityComparer.Default.Equals(current.ContainingType?.OriginalDefinition, renderNodeType))
             {
                 return true;
             }
@@ -311,14 +340,15 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    private static string DescribeMember(IMethodSymbol method) => method.MethodKind switch
-    {
-        MethodKind.PropertySet or MethodKind.PropertyGet when method.AssociatedSymbol is { } associated
-            => associated.Name,
-        MethodKind.EventAdd or MethodKind.EventRemove when method.AssociatedSymbol is { } associated
-            => associated.Name,
-        _ => method.Name,
-    };
+    private static string DescribeMember(IMethodSymbol method) =>
+        method.MethodKind switch
+        {
+            MethodKind.PropertySet or MethodKind.PropertyGet when method.AssociatedSymbol is { } associated =>
+                associated.Name,
+            MethodKind.EventAdd or MethodKind.EventRemove when method.AssociatedSymbol is { } associated =>
+                associated.Name,
+            _ => method.Name,
+        };
 
     private static bool InheritsFrom(INamedTypeSymbol type, INamedTypeSymbol baseType)
     {
@@ -337,9 +367,11 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
         {
             foreach (ISymbol member in current.GetMembers(ProcessMethodName))
             {
-                if (member is IMethodSymbol { IsStatic: false } method
+                if (
+                    member is IMethodSymbol { IsStatic: false } method
                     && method.DeclaringSyntaxReferences.Length > 0
-                    && OverridesRenderNodeMember(method, renderNodeType))
+                    && OverridesRenderNodeMember(method, renderNodeType)
+                )
                 {
                     return method;
                 }
@@ -361,7 +393,8 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer : DiagnosticAnalyzer
                 return new StateReference(
                     model.GetSymbolInfo(name).Symbol,
                     MemberAccessSyntax.GetAccessExpression(name),
-                    IsOnThisInstance(name));
+                    IsOnThisInstance(name)
+                );
 
             // field names the backing store of the property being declared, and no receiver can be written
             // for it, so it is always this instance's.

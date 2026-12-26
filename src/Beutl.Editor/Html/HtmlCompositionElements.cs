@@ -56,14 +56,21 @@ internal static class HtmlCompositionElements
     }
 
     /// <summary>The local file of the page that a tie names, or null.</summary>
-    public static string? GetPath(HtmlClip clip)
-        => clip.Source.Value is { HasUri: true } source && source.Uri.IsFile ? Normalize(source.Uri.LocalPath) : null;
+    public static string? GetPath(HtmlClip clip) =>
+        clip.Source.Value is { HasUri: true } source && source.Uri.IsFile ? Normalize(source.Uri.LocalPath) : null;
 
     public static string Normalize(string path) => Path.GetFullPath(path);
 
-    public static bool SamePath(string? a, string? b)
-        => a is not null && b is not null
-           && string.Equals(Normalize(a), Normalize(b), OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    public static bool SamePath(string? a, string? b) =>
+        a is not null
+        && b is not null
+        && string.Equals(
+            Normalize(a),
+            Normalize(b),
+            OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal
+        );
 
     /// <summary>The elements of <paramref name="scene"/> that belong to the composition in the file <paramref name="path"/>.</summary>
     public static List<TiedElement> Find(Scene scene, string path)
@@ -136,7 +143,9 @@ internal static class HtmlCompositionElements
         };
 
         EngineObject content = CreateContent(plan, item, folder, out bool needsTie);
-        element.AccentColor.Value = ElementAccentColorGenerator.GenerateColor(content.GetType().FullName ?? content.GetType().Name);
+        element.AccentColor.Value = ElementAccentColorGenerator.GenerateColor(
+            content.GetType().FullName ?? content.GetType().Name
+        );
         element.AddObject(content);
         if (needsTie)
         {
@@ -153,7 +162,12 @@ internal static class HtmlCompositionElements
         return element;
     }
 
-    private static EngineObject CreateContent(HtmlCompositionPlan plan, HtmlPlannedElement item, string folder, out bool needsTie)
+    private static EngineObject CreateContent(
+        HtmlCompositionPlan plan,
+        HtmlPlannedElement item,
+        string folder,
+        out bool needsTie
+    )
     {
         needsTie = false;
         HtmlClipInfo? clip = item.Clip;
@@ -210,11 +224,7 @@ internal static class HtmlCompositionElements
 
         // The page draws the page and the clips of it, an image that has no layout among them; a media clip whose file is not local stays
         // in the page, which cannot load it.
-        var page = new HtmlClip
-        {
-            Source = { Value = HtmlSource.Open(plan.Path) },
-            ClipId = { Value = item.ClipId },
-        };
+        var page = new HtmlClip { Source = { Value = HtmlSource.Open(plan.Path) }, ClipId = { Value = item.ClipId } };
         if (plan.Composition.Width is { } width)
         {
             page.Width.Value = width;
@@ -238,15 +248,16 @@ internal static class HtmlCompositionElements
 internal sealed record HtmlCompositionImport(
     HtmlCompositionPlan Plan,
     IReadOnlyList<Element> Elements,
-    IReadOnlyList<ImmutableHashSet<Guid>> Groups);
+    IReadOnlyList<ImmutableHashSet<Guid>> Groups
+);
 
 internal static class HtmlCompositionImporter
 {
     /// <summary>Reads the file and makes the elements it asks for.</summary>
     /// <param name="path">The HTML file of the composition.</param>
     /// <param name="mediaLength">Gives the length in seconds of a media file by its path; null when it cannot tell.</param>
-    public static HtmlCompositionImport Prepare(string path, Func<string, double?>? mediaLength = null)
-        => Prepare(path, new HtmlCompositionServices(mediaLength));
+    public static HtmlCompositionImport Prepare(string path, Func<string, double?>? mediaLength = null) =>
+        Prepare(path, new HtmlCompositionServices(mediaLength));
 
     /// <summary>
     /// Reads the file and makes the elements it asks for, with the images and the videos laid out as the page lays them out when the
@@ -255,7 +266,11 @@ internal static class HtmlCompositionImporter
     /// <param name="path">The HTML file of the composition.</param>
     /// <param name="services">What the editor can tell about the files and the browser.</param>
     /// <param name="cancellationToken">Cancels the wait for the browser.</param>
-    public static HtmlCompositionImport Prepare(string path, HtmlCompositionServices services, CancellationToken cancellationToken = default)
+    public static HtmlCompositionImport Prepare(
+        string path,
+        HtmlCompositionServices services,
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(services);
         string full = HtmlCompositionElements.Normalize(path);
@@ -291,7 +306,12 @@ internal static class HtmlCompositionImporter
     /// </summary>
     /// <param name="assignUri">Gives an element the file it is saved to.</param>
     /// <param name="autoAdjustDuration">Whether the scene grows to hold the composition.</param>
-    public static void Add(Scene scene, HtmlCompositionImport import, Func<Element, Uri> assignUri, bool autoAdjustDuration)
+    public static void Add(
+        Scene scene,
+        HtmlCompositionImport import,
+        Func<Element, Uri> assignUri,
+        bool autoAdjustDuration
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(import);
@@ -301,7 +321,12 @@ internal static class HtmlCompositionImporter
             element.Uri = assignUri(element);
         }
 
-        ElementPlacementHelper.StackAboveScene(scene, scene.GetFirstFreeLayer(), import.Elements, keepsArrangement: false);
+        ElementPlacementHelper.StackAboveScene(
+            scene,
+            scene.GetFirstFreeLayer(),
+            import.Elements,
+            keepsArrangement: false
+        );
         foreach (Element element in import.Elements)
         {
             scene.AddChild(element, ElementOverlapHandling.Allow, autoAdjustDuration);

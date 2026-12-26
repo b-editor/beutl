@@ -7,6 +7,6 @@ internal interface IToolActivityHost
     IDisposable BeginToolActivity();
 
     // Null for an editor with no project to keep loaded, as in tests.
-    static IDisposable? Begin(IEditorContext editor)
-        => (editor.GetService(typeof(IToolActivityHost)) as IToolActivityHost)?.BeginToolActivity();
+    static IDisposable? Begin(IEditorContext editor) =>
+        (editor.GetService(typeof(IToolActivityHost)) as IToolActivityHost)?.BeginToolActivity();
 }

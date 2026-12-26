@@ -16,9 +16,7 @@ public partial class ImmediateCanvas
         using var node = new DrawableRenderNode(drawable);
         using var context = new GraphicsContext2D(node, LogicalSize, _currentDensity);
         drawable.Render(context);
-        using var renderer = new RenderNodeRenderer(
-            node,
-            CreateNestedRenderRequest());
+        using var renderer = new RenderNodeRenderer(node, CreateNestedRenderRequest());
         renderer.Render(this);
     }
 
@@ -26,15 +24,13 @@ public partial class ImmediateCanvas
     {
         VerifyAccess();
         VerifyNestedExecutionOperation();
-        using var renderer = new RenderNodeRenderer(
-            node,
-            CreateNestedRenderRequest());
+        using var renderer = new RenderNodeRenderer(node, CreateNestedRenderRequest());
         renderer.Render(this);
     }
 
     /// <summary>The request a nested render is drawn with: this canvas's intent, density and working-scale ceiling.</summary>
-    private RenderNodeRenderRequest CreateNestedRenderRequest()
-        => new()
+    private RenderNodeRenderRequest CreateNestedRenderRequest() =>
+        new()
         {
             Intent = Intent,
             OutputScale = _currentDensity,
@@ -57,23 +53,33 @@ public partial class ImmediateCanvas
         return new TmpBackdrop(_renderTarget.Snapshot(), SurfaceDensity);
     }
 
-    public void DrawBitmap(Bitmap bmp, Brush.Resource? fill, Pen.Resource? pen)
-        => DrawBitmapCore(bmp, fill, pen);
+    public void DrawBitmap(Bitmap bmp, Brush.Resource? fill, Pen.Resource? pen) => DrawBitmapCore(bmp, fill, pen);
 
     // Draw a bitmap into a logical destination rect.
-    public void DrawBitmapScaled(Bitmap bmp, Rect dest, Brush.Resource? fill)
-        => DrawBitmapCore(bmp, fill, pen: null, dest);
+    public void DrawBitmapScaled(Bitmap bmp, Rect dest, Brush.Resource? fill) =>
+        DrawBitmapCore(bmp, fill, pen: null, dest);
 
     // Draws a frame of an HTML page into a logical destination rect, resampled as a bitmap is. A frame that is a texture of the GPU is
     // sampled where it is; it takes the place of the bitmap, so what the draw borrows is the bitmap of a frame in memory and the
     // frame itself for a texture.
     // A frame that goes back to the pixels it was made from is drawn with the sampling it is given, which keeps it exact where the two grids
     // are the same: the cubic one that bitmaps are drawn with softens an edge a little even then.
-    internal void DrawHtmlFrameScaled(HtmlFrame frame, Rect dest, Brush.Resource? fill, SKSamplingOptions? sampling = null)
+    internal void DrawHtmlFrameScaled(
+        HtmlFrame frame,
+        Rect dest,
+        Brush.Resource? fill,
+        SKSamplingOptions? sampling = null
+    )
     {
         if (frame.Bitmap is { } bitmap)
         {
-            DrawBitmapCore(bitmap, fill, pen: null, dest, samplingOverride: sampling ?? GetHtmlFrameSampling(bitmap.Width, bitmap.Height, dest));
+            DrawBitmapCore(
+                bitmap,
+                fill,
+                pen: null,
+                dest,
+                samplingOverride: sampling ?? GetHtmlFrameSampling(bitmap.Width, bitmap.Height, dest)
+            );
             return;
         }
 
@@ -92,7 +98,13 @@ public partial class ImmediateCanvas
                 return;
 
             var src = SKRect.Create(texture.Width, texture.Height);
-            Canvas.DrawImage(image, src, dest.ToSKRect(), sampling ?? GetHtmlFrameSampling(texture.Width, texture.Height, dest), SharedFillPaint);
+            Canvas.DrawImage(
+                image,
+                src,
+                dest.ToSKRect(),
+                sampling ?? GetHtmlFrameSampling(texture.Width, texture.Height, dest),
+                SharedFillPaint
+            );
         }
         finally
         {
@@ -102,13 +114,13 @@ public partial class ImmediateCanvas
 
     // Mitchell blurs even at pixel centers. At unit device scale, linear sampling copies those
     // pixels exactly and interpolates continuously as a pan moves between whole pixel offsets.
-    private SKSamplingOptions BitmapSampling(Size size, int width, int height)
-        => IsAxisAlignedAffine(_currentTransform)
-           && size.Width * MathF.Abs(_currentTransform.M11) == width
-           && size.Height * MathF.Abs(_currentTransform.M22) == height
-           // A source can be rasterized at 1:1 into a working surface that will be reduced
-           // on replay. Preserve the first, antialiasing pass unless this is the output grid.
-           && (RenderTargetLeaseSession?.OutputDensity is not { } outputDensity || outputDensity == SurfaceDensity)
+    private SKSamplingOptions BitmapSampling(Size size, int width, int height) =>
+        IsAxisAlignedAffine(_currentTransform)
+        && size.Width * MathF.Abs(_currentTransform.M11) == width
+        && size.Height * MathF.Abs(_currentTransform.M22) == height
+        // A source can be rasterized at 1:1 into a working surface that will be reduced
+        // on replay. Preserve the first, antialiasing pass unless this is the output grid.
+        && (RenderTargetLeaseSession?.OutputDensity is not { } outputDensity || outputDensity == SurfaceDensity)
             ? s_compositeSampling
             : s_bitmapSampling;
 
@@ -117,9 +129,11 @@ public partial class ImmediateCanvas
     private SKSamplingOptions GetHtmlFrameSampling(int pixelWidth, int pixelHeight, Rect dest)
     {
         Matrix transform = _currentTransform;
-        if (IsAxisAlignedAffine(transform)
+        if (
+            IsAxisAlignedAffine(transform)
             && MathF.Abs((MathF.Abs(transform.M11) * dest.Width) - pixelWidth) <= 0.01f
-            && MathF.Abs((MathF.Abs(transform.M22) * dest.Height) - pixelHeight) <= 0.01f)
+            && MathF.Abs((MathF.Abs(transform.M22) * dest.Height) - pixelHeight) <= 0.01f
+        )
         {
             float tx = (dest.X * transform.M11) + transform.M31;
             float ty = (dest.Y * transform.M22) + transform.M32;
@@ -132,9 +146,15 @@ public partial class ImmediateCanvas
     }
 
     // cachedImage, when given, is the bitmap's own image and is borrowed, not disposed.
-    private void DrawBitmapCore(Bitmap bmp, Brush.Resource? fill, Pen.Resource? pen,
-        Rect? destination = null, BitmapColorSpace? colorSpaceOverride = null, SKImage? cachedImage = null,
-        SKSamplingOptions? samplingOverride = null)
+    private void DrawBitmapCore(
+        Bitmap bmp,
+        Brush.Resource? fill,
+        Pen.Resource? pen,
+        Rect? destination = null,
+        BitmapColorSpace? colorSpaceOverride = null,
+        SKImage? cachedImage = null,
+        SKSamplingOptions? samplingOverride = null
+    )
     {
         ObjectDisposedException.ThrowIf(bmp.IsDisposed, bmp);
 
@@ -156,7 +176,13 @@ public partial class ImmediateCanvas
         if (destination is { } dest)
         {
             var src = SKRect.Create(bmp.Width, bmp.Height);
-            Canvas.DrawImage(img, src, dest.ToSKRect(), samplingOverride ?? BitmapSampling(size, bmp.Width, bmp.Height), SharedFillPaint);
+            Canvas.DrawImage(
+                img,
+                src,
+                dest.ToSKRect(),
+                samplingOverride ?? BitmapSampling(size, bmp.Width, bmp.Height),
+                SharedFillPaint
+            );
             return;
         }
 
@@ -214,24 +240,35 @@ public partial class ImmediateCanvas
         Canvas.RestoreToCount(count);
     }
 
-    public void DrawVideoSource(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen)
-        => DrawVideoSource(source, frame, fill, pen, VideoTransferInterpretation.Auto);
+    public void DrawVideoSource(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen) =>
+        DrawVideoSource(source, frame, fill, pen, VideoTransferInterpretation.Auto);
 
-    public void DrawVideoSource(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen,
-        VideoTransferInterpretation interpretation)
+    public void DrawVideoSource(
+        VideoSource.Resource source,
+        int frame,
+        Brush.Resource? fill,
+        Pen.Resource? pen,
+        VideoTransferInterpretation interpretation
+    )
     {
         VerifySourceOperation(source);
         if (source.Read(frame, out var bitmapRef))
         {
             using (bitmapRef)
             {
-                using Bitmap? recovered = RecoverVideoCodeValues(source, bitmapRef.Value, interpretation, out var colorSpaceOverride);
+                using Bitmap? recovered = RecoverVideoCodeValues(
+                    source,
+                    bitmapRef.Value,
+                    interpretation,
+                    out var colorSpaceOverride
+                );
                 Bitmap bitmap = recovered ?? bitmapRef.Value;
                 Rect? destination = source.ProxyResolution is null ? null : new Rect(source.LogicalFrameSize.ToSize(1));
 
                 // The retagged image borrows the pixels until the draw returns. Both the decoded frame's lease
                 // and any converted buffer outlive the image, including inside a render execution callback.
-                void DrawFrame() => DrawBitmapCore(bitmap, fill, destination is null ? pen : null, destination, colorSpaceOverride);
+                void DrawFrame() =>
+                    DrawBitmapCore(bitmap, fill, destination is null ? pen : null, destination, colorSpaceOverride);
 
                 if (_executionToken is null)
                     DrawFrame();
@@ -241,8 +278,12 @@ public partial class ImmediateCanvas
         }
     }
 
-    internal static Bitmap? RecoverVideoCodeValues(VideoSource.Resource source, Bitmap bitmap,
-        VideoTransferInterpretation interpretation, out BitmapColorSpace? colorSpaceOverride)
+    internal static Bitmap? RecoverVideoCodeValues(
+        VideoSource.Resource source,
+        Bitmap bitmap,
+        VideoTransferInterpretation interpretation,
+        out BitmapColorSpace? colorSpaceOverride
+    )
     {
         colorSpaceOverride = null;
         BitmapColorSpaceTransferFn? transfer = interpretation switch
@@ -339,8 +380,11 @@ public partial class ImmediateCanvas
     // stays in floating point; layout(color) converts it from sRGB into the target's space. Skia folds a color shader back into
     // the paint's color, so that would not do. The CPU backend keeps paint colors in floats.
     private static readonly Lazy<SKRuntimeEffect> s_textColorEffect = new(() =>
-        SKRuntimeEffect.CreateShader("layout(color) uniform half4 color; half4 main(float2 p) { return color; }", out string? errors)
-        ?? throw new InvalidOperationException($"Failed to compile the text color shader: {errors}"));
+        SKRuntimeEffect.CreateShader(
+            "layout(color) uniform half4 color; half4 main(float2 p) { return color; }",
+            out string? errors
+        ) ?? throw new InvalidOperationException($"Failed to compile the text color shader: {errors}")
+    );
 
     // Making the shader took most of a colored text draw, so text in one color shares one. Each thread keeps its
     // own, so they need no lock and no lease.
@@ -349,7 +393,8 @@ public partial class ImmediateCanvas
 
     private void KeepTextColorExact(SKPaint paint)
     {
-        if (Canvas.Context != null) KeepTextColorExactOnGpu(paint);
+        if (Canvas.Context != null)
+            KeepTextColorExactOnGpu(paint);
     }
 
     // Also for text recorded into a picture: the recording canvas has no context, but a GPU canvas may replay it.
@@ -357,8 +402,10 @@ public partial class ImmediateCanvas
     {
         // Only a solid color leaves the paint without a shader. Black and white channels stay exact in 8 bits at any alpha.
         SKColor color = paint.Color;
-        if (paint.Shader != null
-            || (IsBlackOrWhite(color.Red) && IsBlackOrWhite(color.Green) && IsBlackOrWhite(color.Blue)))
+        if (
+            paint.Shader != null
+            || (IsBlackOrWhite(color.Red) && IsBlackOrWhite(color.Green) && IsBlackOrWhite(color.Blue))
+        )
         {
             return;
         }
@@ -482,9 +529,7 @@ public partial class ImmediateCanvas
         }
 
         Matrix logicalTransform = _currentTransform.Append(inverseBase);
-        return Matrix.CreateScale(1f / density, 1f / density)
-            .Append(logicalTransform)
-            .Append(_currentBaseTransform);
+        return Matrix.CreateScale(1f / density, 1f / density).Append(logicalTransform).Append(_currentBaseTransform);
     }
 
     internal void DrawSKPath(SKPath skPath, Pen.Resource? pen)
@@ -540,9 +585,11 @@ public partial class ImmediateCanvas
         // Skia's path antialiasing may publish one-axis coverage at a fractional rectangle corner.
         // A Porter-Duff mask needs the geometric area product, because the same coverage is later
         // applied to every pixel in the isolated target-layer domain.
-        if ((_directBlendMode != BlendMode.DstOut && !_productRectangleCoverage)
+        if (
+            (_directBlendMode != BlendMode.DstOut && !_productRectangleCoverage)
             || geometry.GetOriginal() is not RectGeometry
-            || !IsAxisAlignedAffine(_currentTransform))
+            || !IsAxisAlignedAffine(_currentTransform)
+        )
         {
             return false;
         }
@@ -556,11 +603,7 @@ public partial class ImmediateCanvas
         SKColor previousColor = paint.Color;
         SKShader? previousShader = paint.Shader;
         using SKShader? ownedSourceShader = previousShader is null
-            ? SKShader.CreateColor(new SKColor(
-                previousColor.Red,
-                previousColor.Green,
-                previousColor.Blue,
-                255))
+            ? SKShader.CreateColor(new SKColor(previousColor.Red, previousColor.Green, previousColor.Blue, 255))
             : null;
         SKShader sourceShader = previousShader ?? ownedSourceShader!;
         using var uniforms = new SKRuntimeEffectUniforms(s_rectCoverageEffect.Value);
@@ -593,8 +636,7 @@ public partial class ImmediateCanvas
 
     private static SKRuntimeEffect CreateRectCoverageEffect()
     {
-        const string source =
-            """
+        const string source = """
             uniform shader src;
             uniform float left;
             uniform float top;
@@ -613,7 +655,6 @@ public partial class ImmediateCanvas
             }
             """;
         return SKRuntimeEffect.CreateShader(source, out string? errorText)
-               ?? throw new InvalidOperationException(
-                   $"Failed to compile the rectangle coverage shader: {errorText}");
+            ?? throw new InvalidOperationException($"Failed to compile the rectangle coverage shader: {errorText}");
     }
 }

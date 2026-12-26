@@ -45,21 +45,32 @@ public class ExtrusionBevelRoundTests
             int between = 0;
             foreach (Vertex3D vertex in faces.Vertices)
             {
-                double u = 1 - (ExtrusionBevelRoofTests.IdealHeight(outline, vertex.Position.X, vertex.Position.Y, size) / size);
+                double u =
+                    1
+                    - (ExtrusionBevelRoofTests.IdealHeight(outline, vertex.Position.X, vertex.Position.Y, size) / size);
                 double v = Rise(vertex.Position.Z);
-                Assert.That((u * u) + (v * v), Is.EqualTo(1).Within(CurveTolerance), $"The vertex at {vertex.Position}");
+                Assert.That(
+                    (u * u) + (v * v),
+                    Is.EqualTo(1).Within(CurveTolerance),
+                    $"The vertex at {vertex.Position}"
+                );
                 if (v is > 0.1 and < 0.9)
                     between++;
             }
 
             Assert.That(between, Is.Positive, "The bevel has vertices between the outline and the face.");
             Assert.That(
-                faces.Vertices.Where(v => v.Position.Z > 0).Select(v => v.Position with { Z = -v.Position.Z }).Distinct(),
+                faces
+                    .Vertices.Where(v => v.Position.Z > 0)
+                    .Select(v => v.Position with { Z = -v.Position.Z })
+                    .Distinct(),
                 Is.EquivalentTo(faces.Vertices.Where(v => v.Position.Z < 0).Select(v => v.Position).Distinct()),
-                "The back is the mirror of the front.");
+                "The back is the mirror of the front."
+            );
 
             int sent = 0;
-            float stepX = bounds.Width / 61, stepY = bounds.Height / 61;
+            float stepX = bounds.Width / 61,
+                stepY = bounds.Height / 61;
             for (float y = bounds.Top + (stepY * 0.31f); y < bounds.Bottom; y += stepY)
             {
                 for (float x = bounds.Left + (stepX * 0.43f); x < bounds.Right; x += stepX)
@@ -71,7 +82,11 @@ public class ExtrusionBevelRoundTests
                     Assert.That(z, Is.Not.Null, $"A ray at ({x}, {y}) must hit the front.");
                     double u = 1 - (ExtrusionBevelRoofTests.IdealHeight(outline, x, y, size) / size);
                     double v = Rise(z ?? 0);
-                    Assert.That(Math.Sqrt((u * u) + (v * v)), Is.InRange(s_chord - CurveTolerance, 1 + CurveTolerance), $"A ray at ({x}, {y})");
+                    Assert.That(
+                        Math.Sqrt((u * u) + (v * v)),
+                        Is.InRange(s_chord - CurveTolerance, 1 + CurveTolerance),
+                        $"A ray at ({x}, {y})"
+                    );
                     sent++;
                 }
             }
@@ -96,8 +111,10 @@ public class ExtrusionBevelRoundTests
                 Vector3 middle = (a.Position + b.Position + c.Position) / 3;
                 (float Distance, Vector2 Normal, Func<Vector3, float> Of)[] sides =
                 [
-                    (middle.X, new(-1, 0), p => p.X), (100 - middle.X, new(1, 0), p => 100 - p.X),
-                    (middle.Y, new(0, -1), p => p.Y), (60 - middle.Y, new(0, 1), p => 60 - p.Y),
+                    (middle.X, new(-1, 0), p => p.X),
+                    (100 - middle.X, new(1, 0), p => 100 - p.X),
+                    (middle.Y, new(0, -1), p => p.Y),
+                    (60 - middle.Y, new(0, 1), p => 60 - p.Y),
                 ];
                 (_, Vector2 outward, Func<Vector3, float> distance) = sides.MinBy(side => side.Distance);
                 foreach (Vertex3D vertex in new[] { a, b, c })
@@ -105,8 +122,13 @@ public class ExtrusionBevelRoundTests
                     double u = 1 - (Math.Min(distance(vertex.Position), size) / size);
                     double v = Math.Sqrt(1 - (u * u));
                     Vector3 expected = Vector3.Normalize(
-                        new Vector3(outward * (float)(Depth * u), (float)(middle.Z < 0 ? -size * v : size * v)));
-                    Assert.That(Vector3.Distance(vertex.Normal, expected), Is.LessThan(1e-3f), $"The normal at {vertex.Position}");
+                        new Vector3(outward * (float)(Depth * u), (float)(middle.Z < 0 ? -size * v : size * v))
+                    );
+                    Assert.That(
+                        Vector3.Distance(vertex.Normal, expected),
+                        Is.LessThan(1e-3f),
+                        $"The normal at {vertex.Position}"
+                    );
                     rises.Add(Math.Round(v, 3));
                 }
             }
@@ -119,7 +141,8 @@ public class ExtrusionBevelRoundTests
     [Test]
     public void OnACircle_TheNormalsTurnWithTheEllipse_AndWithTheOutline()
     {
-        const float size = 10, radius = 40;
+        const float size = 10,
+            radius = 40;
         using SKPath path = Circle(50, 60, radius);
         (_, _, ExtrusionMeshPart faces, _) = Build(path, size);
 
@@ -130,16 +153,32 @@ public class ExtrusionBevelRoundTests
                 var fromCenter = new Vector2(vertex.Position.X - 50, vertex.Position.Y - 60);
                 if (Rise(vertex.Position.Z) >= 1)
                 {
-                    Assert.That(vertex.Normal, Is.EqualTo(new Vector3(0, 0, vertex.Position.Z < 0 ? -1 : 1)), $"On the face at {vertex.Position}");
+                    Assert.That(
+                        vertex.Normal,
+                        Is.EqualTo(new Vector3(0, 0, vertex.Position.Z < 0 ? -1 : 1)),
+                        $"On the face at {vertex.Position}"
+                    );
                     continue;
                 }
 
                 double v = Rise(vertex.Position.Z);
                 double u = Math.Sqrt(1 - (v * v));
-                Assert.That(1 - ((radius - fromCenter.Length()) / size), Is.EqualTo(u).Within(0.02), $"How far inside the circle {vertex.Position} lies");
-                Vector3 expected = Vector3.Normalize(new Vector3(
-                    Vector2.Normalize(fromCenter) * (float)(Depth * u), (float)(vertex.Position.Z < 0 ? -size * v : size * v)));
-                Assert.That(Vector3.Dot(vertex.Normal, expected), Is.GreaterThan(0.995f), $"The normal at {vertex.Position}");
+                Assert.That(
+                    1 - ((radius - fromCenter.Length()) / size),
+                    Is.EqualTo(u).Within(0.02),
+                    $"How far inside the circle {vertex.Position} lies"
+                );
+                Vector3 expected = Vector3.Normalize(
+                    new Vector3(
+                        Vector2.Normalize(fromCenter) * (float)(Depth * u),
+                        (float)(vertex.Position.Z < 0 ? -size * v : size * v)
+                    )
+                );
+                Assert.That(
+                    Vector3.Dot(vertex.Normal, expected),
+                    Is.GreaterThan(0.995f),
+                    $"The normal at {vertex.Position}"
+                );
             }
         }
     }
@@ -153,7 +192,12 @@ public class ExtrusionBevelRoundTests
         using SKPath path = ExtrusionMeshBuilderTests.TextPath("秋", FontWeight.Bold);
         ExtrusionOutline outline = ExtrusionOutline.Create(path)!;
         ExtrusionBevel bevel = ExtrusionBevel.Create(outline, 3)!;
-        ExtrusionMeshPart round = ExtrusionMeshBuilder.BuildFaces(outline, bevel, 0.2f, profile: ExtrusionBevelProfile.Round);
+        ExtrusionMeshPart round = ExtrusionMeshBuilder.BuildFaces(
+            outline,
+            bevel,
+            0.2f,
+            profile: ExtrusionBevelProfile.Round
+        );
 
         int level = 0;
         using (Assert.EnterMultipleScope())
@@ -162,12 +206,19 @@ public class ExtrusionBevelRoundTests
             for (int i = 0; i < round.Indices.Length; i += 3)
             {
                 Vertex3D[] corners = [.. round.Indices.Skip(i).Take(3).Select(index => round.Vertices[index])];
-                if (corners.Any(c => c.Position.Z != corners[0].Position.Z) || Math.Abs(corners[0].Position.Z) == ExtrusionMeshBuilder.BackZ)
+                if (
+                    corners.Any(c => c.Position.Z != corners[0].Position.Z)
+                    || Math.Abs(corners[0].Position.Z) == ExtrusionMeshBuilder.BackZ
+                )
                     continue;
 
                 level++;
                 foreach (Vertex3D corner in corners)
-                    Assert.That(corner.Normal, Is.EqualTo(new Vector3(0, 0, MathF.Sign(corner.Position.Z))), $"The normal at {corner.Position}");
+                    Assert.That(
+                        corner.Normal,
+                        Is.EqualTo(new Vector3(0, 0, MathF.Sign(corner.Position.Z))),
+                        $"The normal at {corner.Position}"
+                    );
             }
         }
 
@@ -178,7 +229,9 @@ public class ExtrusionBevelRoundTests
     // and its flat face, maps its texture by X and Y, and no triangle turns over.
     [TestCaseSource(typeof(ExtrusionMeshBuilderTests), nameof(ExtrusionMeshBuilderTests.BevelCases))]
     public void ARoundedSolid_IsClosed_KeepsTheChamfersPoints_AndWindsInward(
-        ExtrusionMeshBuilderTests.BevelCase bevelCase, bool forPaint)
+        ExtrusionMeshBuilderTests.BevelCase bevelCase,
+        bool forPaint
+    )
     {
         using SKPath path = bevelCase.Create();
         ExtrusionOutline outline = ExtrusionOutline.Create(path)!;
@@ -187,7 +240,12 @@ public class ExtrusionBevelRoundTests
         Rect mapped = paintBounds ?? outline.Bounds;
         ExtrusionMeshPart chamfer = ExtrusionMeshBuilder.BuildFaces(outline, bevel, bevelCase.Depth, paintBounds);
         ExtrusionMeshPart round = ExtrusionMeshBuilder.BuildFaces(
-            outline, bevel, bevelCase.Depth, paintBounds, ExtrusionBevelProfile.Round);
+            outline,
+            bevel,
+            bevelCase.Depth,
+            paintBounds,
+            ExtrusionBevelProfile.Round
+        );
         ExtrusionMeshPart walls = ExtrusionMeshBuilder.BuildWalls(outline, bevelCase.Depth);
         int flat = (bevel.Inner?.Points.Length ?? 0) * 2;
 
@@ -198,16 +256,28 @@ public class ExtrusionBevelRoundTests
             foreach ((Vertex3D a, Vertex3D b, Vertex3D c) in ExtrusionMeshBuilderTests.Triangles(round))
             {
                 // A front triangle winds toward +Z, a back one toward -Z, however they slope.
-                double turn = (((double)b.Position.X - a.Position.X) * ((double)c.Position.Y - a.Position.Y))
+                double turn =
+                    (((double)b.Position.X - a.Position.X) * ((double)c.Position.Y - a.Position.Y))
                     - (((double)b.Position.Y - a.Position.Y) * ((double)c.Position.X - a.Position.X));
-                Assert.That(a.Position.Z + b.Position.Z + c.Position.Z < 0 ? turn : -turn, Is.GreaterThan(-1e-4), $"The triangle at {a.Position}");
+                Assert.That(
+                    a.Position.Z + b.Position.Z + c.Position.Z < 0 ? turn : -turn,
+                    Is.GreaterThan(-1e-4),
+                    $"The triangle at {a.Position}"
+                );
             }
 
-            Assert.That(round.Vertices.Take(flat), Is.EqualTo(chamfer.Vertices.Take(flat)), "The flat faces are the chamfer's.");
+            Assert.That(
+                round.Vertices.Take(flat),
+                Is.EqualTo(chamfer.Vertices.Take(flat)),
+                "The flat faces are the chamfer's."
+            );
             Assert.That(round.Vertices, Has.Length.GreaterThan(chamfer.Vertices.Length));
 
             HashSet<Vector2> chamferPoints = [.. chamfer.Vertices.Select(v => new Vector2(v.Position.X, v.Position.Y))];
-            Assert.That(round.Vertices.Select(v => new Vector2(v.Position.X, v.Position.Y)), Is.SupersetOf(chamferPoints));
+            Assert.That(
+                round.Vertices.Select(v => new Vector2(v.Position.X, v.Position.Y)),
+                Is.SupersetOf(chamferPoints)
+            );
 
             for (int i = 0; i < round.Vertices.Length; i++)
             {
@@ -218,12 +288,27 @@ public class ExtrusionBevelRoundTests
                 var tangent = new Vector3(vertex.Tangent.X, vertex.Tangent.Y, vertex.Tangent.Z);
                 Assert.That(vertex.Normal.Length(), Is.EqualTo(1).Within(1e-4f), $"The normal at {vertex.Position}");
                 Assert.That(tangent.Length(), Is.EqualTo(1).Within(1e-4f), $"The tangent at {vertex.Position}");
-                Assert.That(Vector3.Dot(tangent, vertex.Normal), Is.Zero.Within(1e-4f), $"The tangent against the normal at {vertex.Position}");
-                Assert.That(front ? vertex.Position.Z : -vertex.Position.Z,
-                    Is.InRange(ExtrusionMeshBuilder.FrontZ, ExtrusionMeshBuilder.FrontZ + bevelCase.Depth), $"The bevel at {vertex.Position}");
+                Assert.That(
+                    Vector3.Dot(tangent, vertex.Normal),
+                    Is.Zero.Within(1e-4f),
+                    $"The tangent against the normal at {vertex.Position}"
+                );
+                Assert.That(
+                    front ? vertex.Position.Z : -vertex.Position.Z,
+                    Is.InRange(ExtrusionMeshBuilder.FrontZ, ExtrusionMeshBuilder.FrontZ + bevelCase.Depth),
+                    $"The bevel at {vertex.Position}"
+                );
                 float u = (vertex.Position.X - mapped.Left) / mapped.Width;
-                Assert.That(vertex.TexCoord.X, Is.EqualTo(front || forPaint ? u : 1 - u).Within(1e-4f), $"U at {vertex.Position}");
-                Assert.That(vertex.TexCoord.Y, Is.EqualTo((vertex.Position.Y - mapped.Top) / mapped.Height).Within(1e-4f), $"V at {vertex.Position}");
+                Assert.That(
+                    vertex.TexCoord.X,
+                    Is.EqualTo(front || forPaint ? u : 1 - u).Within(1e-4f),
+                    $"U at {vertex.Position}"
+                );
+                Assert.That(
+                    vertex.TexCoord.Y,
+                    Is.EqualTo((vertex.Position.Y - mapped.Top) / mapped.Height).Within(1e-4f),
+                    $"V at {vertex.Position}"
+                );
             }
         }
     }
@@ -242,23 +327,39 @@ public class ExtrusionBevelRoundTests
             foreach (Vertex3D vertex in faces.Vertices)
             {
                 Assert.That(vertex.Normal.Length(), Is.EqualTo(1).Within(1e-4f), $"The normal at {vertex.Position}");
-                Assert.That(new Vector3(vertex.Tangent.X, vertex.Tangent.Y, vertex.Tangent.Z).Length(), Is.EqualTo(1).Within(1e-4f), $"The tangent at {vertex.Position}");
-                Assert.That(Rise(vertex.Position.Z), Is.Zero.Within(1e-6), $"{vertex.Position} lies at the outline's depth.");
+                Assert.That(
+                    new Vector3(vertex.Tangent.X, vertex.Tangent.Y, vertex.Tangent.Z).Length(),
+                    Is.EqualTo(1).Within(1e-4f),
+                    $"The tangent at {vertex.Position}"
+                );
+                Assert.That(
+                    Rise(vertex.Position.Z),
+                    Is.Zero.Within(1e-6),
+                    $"{vertex.Position} lies at the outline's depth."
+                );
             }
         }
     }
 
     // The share of the bevel's depth a point of either face has risen from the outline.
-    private static double Rise(float z) => 1 - ((Math.Abs((double)ExtrusionMeshBuilder.FrontZ) - Math.Abs((double)z)) / Depth);
+    private static double Rise(float z) =>
+        1 - ((Math.Abs((double)ExtrusionMeshBuilder.FrontZ) - Math.Abs((double)z)) / Depth);
 
-    private static (ExtrusionOutline Outline, ExtrusionBevel Bevel, ExtrusionMeshPart Faces, ExtrusionMeshPart Walls) Build(
-        SKPath path, float size)
+    private static (
+        ExtrusionOutline Outline,
+        ExtrusionBevel Bevel,
+        ExtrusionMeshPart Faces,
+        ExtrusionMeshPart Walls
+    ) Build(SKPath path, float size)
     {
         ExtrusionOutline outline = ExtrusionOutline.Create(path)!;
         ExtrusionBevel? bevel = ExtrusionBevel.Create(outline, size);
         Assert.That(bevel, Is.Not.Null, "The bevel's outlines must be built, or the solid has no bevel to test.");
-        return (outline, bevel!,
+        return (
+            outline,
+            bevel!,
             ExtrusionMeshBuilder.BuildFaces(outline, bevel, Depth, profile: ExtrusionBevelProfile.Round),
-            ExtrusionMeshBuilder.BuildWalls(outline, Depth));
+            ExtrusionMeshBuilder.BuildWalls(outline, Depth)
+        );
     }
 }

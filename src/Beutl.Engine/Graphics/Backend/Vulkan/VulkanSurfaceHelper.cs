@@ -74,7 +74,7 @@ internal static unsafe class VulkanSurfaceHelper
         {
             SType = StructureType.Win32SurfaceCreateInfoKhr,
             Hinstance = hinstance,
-            Hwnd = hwnd
+            Hwnd = hwnd,
         };
 
         SurfaceKHR surface;
@@ -98,7 +98,7 @@ internal static unsafe class VulkanSurfaceHelper
         var createInfo = new MetalSurfaceCreateInfoEXT
         {
             SType = StructureType.MetalSurfaceCreateInfoExt,
-            PLayer = (nint*)metalLayer
+            PLayer = (nint*)metalLayer,
         };
 
         SurfaceKHR surface;
@@ -123,7 +123,7 @@ internal static unsafe class VulkanSurfaceHelper
         {
             SType = StructureType.XlibSurfaceCreateInfoKhr,
             Dpy = (nint*)display,
-            Window = (nint)xWindow
+            Window = (nint)xWindow,
         };
 
         SurfaceKHR surface;
@@ -187,7 +187,11 @@ internal static unsafe class VulkanSurfaceHelper
 
     private static IntPtr CoreFoundationString(string value)
     {
-        return CFStringCreateWithCString(IntPtr.Zero, value, 0x08000100 /* kCFStringEncodingUTF8 */);
+        return CFStringCreateWithCString(
+            IntPtr.Zero,
+            value,
+            0x08000100 /* kCFStringEncodingUTF8 */
+        );
     }
 
     [DllImport("/usr/lib/libobjc.dylib")]

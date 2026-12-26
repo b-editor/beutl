@@ -15,7 +15,8 @@ public sealed record SearchablePickerEntry<TSearchKey>(
     string DisplayName,
     string? PinName,
     TSearchKey SearchKey,
-    string? Description = null)
+    string? Description = null
+)
 {
     public IAnimatedThumbnailSource? Thumbnail { get; init; }
 }
@@ -43,6 +44,7 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
     private readonly string? _pinnedItemsKey;
     private readonly List<string> _pinnedNames;
     private SearchablePickerEntry<TSearchKey>[] _entries = [];
+
     // The value last highlighted. A search that matches nothing clears the selection but keeps this,
     // so clearing the search highlights it again.
     private object? _highlighted;
@@ -50,14 +52,20 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
 
     // searchDelay waits for typing to pause before the list is rebuilt; zero applies every change at once.
     protected SearchablePickerViewModel(
-        IEnumerable<SearchablePickerEntry<TSearchKey>> entries, string pinnedItemsKey, TimeSpan searchDelay)
+        IEnumerable<SearchablePickerEntry<TSearchKey>> entries,
+        string pinnedItemsKey,
+        TimeSpan searchDelay
+    )
         : this(pinnedItemsKey, searchDelay)
     {
         SetEntries(entries);
     }
 
     protected SearchablePickerViewModel(
-        string? pinnedItemsKey, TimeSpan searchDelay, Func<string, string?>? normalizePinName = null)
+        string? pinnedItemsKey,
+        TimeSpan searchDelay,
+        Func<string, string?>? normalizePinName = null
+    )
     {
         _pinnedItemsKey = pinnedItemsKey;
         string json = pinnedItemsKey != null ? Preferences.Default.Get(pinnedItemsKey, "[]") : "[]";
@@ -78,9 +86,7 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
         if (searchDelay > TimeSpan.Zero)
         {
             // SearchBoxが並列で変更された場合、最後の一つを処理する
-            searches = searches
-                .Throttle(searchDelay)
-                .ObserveOnUIDispatcher();
+            searches = searches.Throttle(searchDelay).ObserveOnUIDispatcher();
         }
 
         searches.Subscribe(_ => FlushSearch());
@@ -147,7 +153,8 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
 
     private void SetPinned(PinnableLibraryItem item, bool pinned)
     {
-        if (FindEntry(item)?.PinName is not { } pinName) return;
+        if (FindEntry(item)?.PinName is not { } pinName)
+            return;
 
         SavePin(pinName, pinned);
         UpdateItems();
@@ -164,10 +171,7 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
         PinnableLibraryItem[] items;
         if (search == null)
         {
-            items = _entries
-                .Select(CreateItem)
-                .OrderByDescending(t => t.IsPinned)
-                .ToArray();
+            items = _entries.Select(CreateItem).OrderByDescending(t => t.IsPinned).ToArray();
         }
         else
         {
@@ -184,17 +188,20 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
         var collection = (ResettableCollection)Items;
         if (!ManageSelection)
         {
-            if (collection.Count > 0) collection.Clear();
-            if (items.Length > 0) collection.Reset(items);
+            if (collection.Count > 0)
+                collection.Clear();
+            if (items.Length > 0)
+                collection.Reset(items);
             return;
         }
 
         object? highlighted = _highlighted;
         collection.Reset(items);
 
-        SelectedItem.Value = highlightBestMatch && search != null
-            ? items.FirstOrDefault()
-            : items.FirstOrDefault(i => Equals(i.UserData, highlighted));
+        SelectedItem.Value =
+            highlightBestMatch && search != null
+                ? items.FirstOrDefault()
+                : items.FirstOrDefault(i => Equals(i.UserData, highlighted));
     }
 
     private PinnableLibraryItem CreateItem(SearchablePickerEntry<TSearchKey> entry)

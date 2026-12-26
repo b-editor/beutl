@@ -23,8 +23,14 @@ public class DocumentRoundTripTests
     {
         var text = new TextBlock { Text = { Value = "Title" } };
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } }, out _);
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 } }, out _);
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } },
+            out _
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 } },
+            out _
+        );
         text.Opacity.SetKeyFrameAnimation(animation);
         var adapter = new DocumentAdapter(TestFonts.Manager);
 
@@ -66,9 +72,20 @@ public class DocumentRoundTripTests
         JsonObject shown = document["Elements"]!.AsArray()[0]!.AsObject();
         Assert.Multiple(() =>
         {
-            Assert.That((string?)shown["Start"], Is.EqualTo(TimeSpan.FromTicks(element.Start.Value.ToTicks(MidpointRounding.ToNegativeInfinity)).ToString("c")));
-            Assert.That(element.Range, Is.EqualTo(new TimeRange(MediaTime.FromFrames(37, rate), MediaTime.FromFrames(41, rate))));
-            Assert.That(File.ReadAllText(element.Uri!.LocalPath), Does.Contain($"\"Start\": {element.Start.Value.Flicks}"));
+            Assert.That(
+                (string?)shown["Start"],
+                Is.EqualTo(
+                    TimeSpan.FromTicks(element.Start.Value.ToTicks(MidpointRounding.ToNegativeInfinity)).ToString("c")
+                )
+            );
+            Assert.That(
+                element.Range,
+                Is.EqualTo(new TimeRange(MediaTime.FromFrames(37, rate), MediaTime.FromFrames(41, rate)))
+            );
+            Assert.That(
+                File.ReadAllText(element.Uri!.LocalPath),
+                Does.Contain($"\"Start\": {element.Start.Value.Flicks}")
+            );
         });
     }
 
@@ -77,7 +94,13 @@ public class DocumentRoundTripTests
     {
         string dir = TestWorkspace.CreateDirectory();
         var scene = new Scene(1920, 1080, "Scene") { Uri = new Uri(Path.Combine(dir, "Scene.scene")) };
-        scene.Children.Add(new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = new Uri(Path.Combine(dir, "first.belm")) });
+        scene.Children.Add(
+            new Element
+            {
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(Path.Combine(dir, "first.belm")),
+            }
+        );
         var adapter = new DocumentAdapter(TestFonts.Manager);
 
         JsonObject document = adapter.Read(scene);
@@ -117,8 +140,8 @@ public class DocumentRoundTripTests
         {
             [nameof(ContextValidatedEngineObject.Amount)] = new JsonObject
             {
-                [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(0, 125))
-            }
+                [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(0, 125)),
+            },
         };
 
         adapter.Write(target, document);
@@ -185,12 +208,17 @@ public class DocumentRoundTripTests
     [Test]
     public void Write_of_its_own_document_keeps_the_values_an_engine_object_manages()
     {
-        Type[] types = [.. new[] { typeof(EngineObject).Assembly, typeof(GraphNode).Assembly }
-            .SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type is { IsAbstract: false, ContainsGenericParameters: false }
-                && type.IsAssignableTo(typeof(EngineObject))
-                && !type.IsAssignableTo(typeof(IFallback))
-                && type.GetConstructor(Type.EmptyTypes) != null)];
+        Type[] types =
+        [
+            .. new[] { typeof(EngineObject).Assembly, typeof(GraphNode).Assembly }
+                .SelectMany(assembly => assembly.GetTypes())
+                .Where(type =>
+                    type is { IsAbstract: false, ContainsGenericParameters: false }
+                    && type.IsAssignableTo(typeof(EngineObject))
+                    && !type.IsAssignableTo(typeof(IFallback))
+                    && type.GetConstructor(Type.EmptyTypes) != null
+                ),
+        ];
         var adapter = new DocumentAdapter(TestFonts.Manager);
         var lost = new List<string>();
 
@@ -201,7 +229,9 @@ public class DocumentRoundTripTests
 
             adapter.Write(obj, adapter.Read(obj));
 
-            lost.AddRange(held.Where(property => property.Value is null).Select(property => $"{type.Name}.{property.Name}"));
+            lost.AddRange(
+                held.Where(property => property.Value is null).Select(property => $"{type.Name}.{property.Name}")
+            );
         }
 
         Assert.That(lost, Is.Empty);

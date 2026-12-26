@@ -22,7 +22,7 @@ public partial class CubeSourceEditor : UserControl
 
         FileEditor.OpenOptions = new FilePickerOpenOptions
         {
-            FileTypeFilter = [new FilePickerFileType("LUT File") { Patterns = ["*.cube"] }]
+            FileTypeFilter = [new FilePickerFileType("LUT File") { Patterns = ["*.cube"] }],
         };
         FileEditor.ValueConfirmed += FileEditorOnValueConfirmed;
     }
@@ -54,8 +54,7 @@ public partial class CubeSourceEditor : UserControl
 
     private async void LibraryButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not CubeSourceEditorViewModel { IsDisposed: false } viewModel
-            || !viewModel.CanEdit.Value)
+        if (DataContext is not CubeSourceEditorViewModel { IsDisposed: false } viewModel || !viewModel.CanEdit.Value)
         {
             return;
         }
@@ -67,7 +66,8 @@ public partial class CubeSourceEditor : UserControl
         var picker = new LutLibraryPickerViewModel(
             viewModel.GetLibraryStore(),
             _thumbnails,
-            FolderPickerOverride ?? (() => LutLibraryFolderPicker.PickAsync(this)));
+            FolderPickerOverride ?? (() => LutLibraryFolderPicker.PickAsync(this))
+        );
         _picker = picker;
         _ = picker.LoadAsync();
 
@@ -75,10 +75,9 @@ public partial class CubeSourceEditor : UserControl
         IsPickerOpen = true;
         try
         {
-            item = await PickerGuard.RunAsync<PinnableLibraryItem>(
-                this,
-                sender as Control,
-                () => LibraryItemPickerHelper.ShowItemAsync(this, picker));
+            item = await PickerGuard.RunAsync<PinnableLibraryItem>(this, sender as Control, () =>
+                LibraryItemPickerHelper.ShowItemAsync(this, picker)
+            );
         }
         finally
         {
@@ -95,8 +94,7 @@ public partial class CubeSourceEditor : UserControl
     // The file picker and the library both write the same kind of source, so a pick is one undo step either way.
     private void SetCubeSource(string path)
     {
-        if (DataContext is not CubeSourceEditorViewModel { IsDisposed: false } viewModel
-            || !viewModel.CanEdit.Value)
+        if (DataContext is not CubeSourceEditorViewModel { IsDisposed: false } viewModel || !viewModel.CanEdit.Value)
         {
             return;
         }

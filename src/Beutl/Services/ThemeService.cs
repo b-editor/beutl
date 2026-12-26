@@ -59,12 +59,9 @@ internal sealed class ThemeService : IDisposable
         // which flashes another theme (#2134). Its later load registers the same instance: no re-apply.
         DarkBorderThemeExtension.Instance.Load(_extensionContext);
 
-        _themeSubscription = _viewConfig.Theme.GetObservable()
-            .Subscribe(_ => ScheduleApply());
-        _useCustomAccentSubscription = _viewConfig.UseCustomAccentColor.GetObservable()
-            .Subscribe(_ => ScheduleApply());
-        _customAccentColorSubscription = _viewConfig.CustomAccentColor.GetObservable()
-            .Subscribe(_ => ScheduleApply());
+        _themeSubscription = _viewConfig.Theme.GetObservable().Subscribe(_ => ScheduleApply());
+        _useCustomAccentSubscription = _viewConfig.UseCustomAccentColor.GetObservable().Subscribe(_ => ScheduleApply());
+        _customAccentColorSubscription = _viewConfig.CustomAccentColor.GetObservable().Subscribe(_ => ScheduleApply());
         ThemeRegistry.Changed += OnThemeRegistryChanged;
 
         // The OS accent is the one accent Beutl does not resolve, so no config or registry trigger
@@ -80,32 +77,35 @@ internal sealed class ThemeService : IDisposable
         ScheduleApply();
     }
 
-    private void OnPlatformColorValuesChanged(object? sender, PlatformColorValues e) =>
-        NotifyOsAccentChanged();
+    private void OnPlatformColorValuesChanged(object? sender, PlatformColorValues e) => NotifyOsAccentChanged();
 
     // Posted rather than run inline: FluentAvalonia handles the same event, and only once this
     // dispatch completes is its refresh guaranteed done regardless of subscription order.
-    internal void NotifyOsAccentChanged() => Dispatcher.UIThread.Post(() =>
-    {
-        // Only while Beutl resolves no accent of its own — a custom or theme accent overrides the OS
-        // one, so its movement changes nothing the owner can see. The context carries null for the
-        // same reason: the value lives in SystemAccentColor, which the owner reads itself.
-        if (_disposed || _notifiedAccent is not null || _appliedDescriptor is not { } applied)
-        {
-            return;
-        }
+    internal void NotifyOsAccentChanged() =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                // Only while Beutl resolves no accent of its own — a custom or theme accent overrides the OS
+                // one, so its movement changes nothing the owner can see. The context carries null for the
+                // same reason: the value lives in SystemAccentColor, which the owner reads itself.
+                if (_disposed || _notifiedAccent is not null || _appliedDescriptor is not { } applied)
+                {
+                    return;
+                }
 
-        ThemeNotifier.NotifyAccentChanged(applied, _appliedExtension, null);
-    }, DispatcherPriority.Send);
+                ThemeNotifier.NotifyAccentChanged(applied, _appliedExtension, null);
+            },
+            DispatcherPriority.Send
+        );
 
     private static ThemeDescriptor[] GetBuiltinThemes() =>
-    [
-        new(BuiltinThemeIds.Light, SettingsStrings.Light, ThemeVariant.Light),
-        // "Classic" distinguishes this from DarkBorderThemeExtension, which also shows as "Dark".
-        new(BuiltinThemeIds.Dark, SettingsStrings.DarkClassic, ThemeVariant.Dark),
-        new(BuiltinThemeIds.HighContrast, SettingsStrings.HighContrast, FluentAvaloniaTheme.HighContrastTheme),
-        new(BuiltinThemeIds.System, SettingsStrings.FollowSystem, ThemeVariant.Default, IsSystemFollowing: true),
-    ];
+        [
+            new(BuiltinThemeIds.Light, SettingsStrings.Light, ThemeVariant.Light),
+            // "Classic" distinguishes this from DarkBorderThemeExtension, which also shows as "Dark".
+            new(BuiltinThemeIds.Dark, SettingsStrings.DarkClassic, ThemeVariant.Dark),
+            new(BuiltinThemeIds.HighContrast, SettingsStrings.HighContrast, FluentAvaloniaTheme.HighContrastTheme),
+            new(BuiltinThemeIds.System, SettingsStrings.FollowSystem, ThemeVariant.Default, IsSystemFollowing: true),
+        ];
 
     // The selected theme may have just been registered or removed (ResolveOrDefault falls back to Dark).
     private void OnThemeRegistryChanged(object? sender, EventArgs e) => ScheduleApply();
@@ -163,14 +163,15 @@ internal sealed class ThemeService : IDisposable
 
         // Keep the current theme only while it is still registered: at first apply there is none, and a
         // failed candidate may have replaced its id, which would leave an evicted theme active.
-        if (_appliedDescriptor != null
-            && ReferenceEquals(ThemeRegistry.Resolve(_appliedDescriptor.Id), _appliedDescriptor))
+        if (
+            _appliedDescriptor != null
+            && ReferenceEquals(ThemeRegistry.Resolve(_appliedDescriptor.Id), _appliedDescriptor)
+        )
         {
             return;
         }
 
-        if (ThemeRegistry.Resolve(BuiltinThemeIds.Dark) is { } fallback
-            && !ReferenceEquals(fallback, descriptor))
+        if (ThemeRegistry.Resolve(BuiltinThemeIds.Dark) is { } fallback && !ReferenceEquals(fallback, descriptor))
         {
             ApplyCore(fallback);
         }
@@ -180,9 +181,11 @@ internal sealed class ThemeService : IDisposable
     private Color? ApplyAccent()
     {
         Color? accent = AccentResolution.Normalize(
-            _viewConfig.UseCustomAccentColor.Value && Color.TryParse(_viewConfig.CustomAccentColor.Value, out Color custom)
+            _viewConfig.UseCustomAccentColor.Value
+            && Color.TryParse(_viewConfig.CustomAccentColor.Value, out Color custom)
                 ? custom
-                : _appliedDescriptor?.AccentColor);
+                : _appliedDescriptor?.AccentColor
+        );
 
         if (_theme.CustomAccentColor != accent)
         {
@@ -281,8 +284,9 @@ internal sealed class ThemeService : IDisposable
         // Otherwise a non-dictionary root would look like a theme without resources and drop the previous
         // overrides; throwing keeps the current theme and tells the extension author the offending type.
         throw new InvalidOperationException(
-            $"Theme '{descriptor.Id}' resource '{uri}' must be a ResourceDictionary (or another " +
-            $"{nameof(IResourceProvider)}), but loaded as '{loaded?.GetType().FullName ?? "null"}'.");
+            $"Theme '{descriptor.Id}' resource '{uri}' must be a ResourceDictionary (or another "
+                + $"{nameof(IResourceProvider)}), but loaded as '{loaded?.GetType().FullName ?? "null"}'."
+        );
     }
 
     private void SwapResources(IResourceProvider? next)

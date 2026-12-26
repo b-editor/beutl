@@ -16,13 +16,15 @@ public class AVFSettingsGoldenTests
     {
         var json = new JsonObject
         {
-            ["Video"] = CoreSerializer.SerializeToJsonObject(new AVFVideoEncoderSettings { JPEGQuality = { Value = 0.5f } }),
-            ["Audio"] = CoreSerializer.SerializeToJsonObject(new AVFAudioEncoderSettings
-            {
-                LinearPcmFloat = { Value = true },
-                SampleRate = { Value = 48000 },
-            }),
-            ["Decoding"] = CoreSerializer.SerializeToJsonObject(new AVFDecodingSettings { MaxVideoBufferSize = { Value = 8 } }),
+            ["Video"] = CoreSerializer.SerializeToJsonObject(
+                new AVFVideoEncoderSettings { JPEGQuality = { Value = 0.5f } }
+            ),
+            ["Audio"] = CoreSerializer.SerializeToJsonObject(
+                new AVFAudioEncoderSettings { LinearPcmFloat = { Value = true }, SampleRate = { Value = 48000 } }
+            ),
+            ["Decoding"] = CoreSerializer.SerializeToJsonObject(
+                new AVFDecodingSettings { MaxVideoBufferSize = { Value = 8 } }
+            ),
         };
 
         AssertGolden(json, "avf-settings");
@@ -43,9 +45,16 @@ public class AVFSettingsGoldenTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(CoreSerializer.SerializeToJsonObject(settings).ToJsonString(), Is.EqualTo(expected.ToJsonString()));
-            Assert.That(WithoutId(CoreSerializer.SerializeToJsonObject(fromEmpty)),
-                Is.EqualTo(WithoutId(CoreSerializer.SerializeToJsonObject((ICoreSerializable)Activator.CreateInstance(type)!))));
+            Assert.That(
+                CoreSerializer.SerializeToJsonObject(settings).ToJsonString(),
+                Is.EqualTo(expected.ToJsonString())
+            );
+            Assert.That(
+                WithoutId(CoreSerializer.SerializeToJsonObject(fromEmpty)),
+                Is.EqualTo(
+                    WithoutId(CoreSerializer.SerializeToJsonObject((ICoreSerializable)Activator.CreateInstance(type)!))
+                )
+            );
         });
     }
 
@@ -75,22 +84,25 @@ public class AVFSettingsGoldenTests
         return json.ToJsonString();
     }
 
-    private static JsonObject ReadGolden(string name, [CallerFilePath] string source = "")
-        => (JsonObject)JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "Golden", $"{name}.json")))!;
+    private static JsonObject ReadGolden(string name, [CallerFilePath] string source = "") =>
+        (JsonObject)
+            JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "Golden", $"{name}.json")))!;
 
     private static void AssertGolden(JsonObject json, string name, [CallerFilePath] string source = "")
     {
         // Ids are random, so each is numbered in order of first appearance. BEUTL_UPDATE_GOLDEN_JSON=1 rewrites the file.
         var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        string actual = Regex.Replace(
-            json.ToJsonString(JsonHelper.SerializerOptions),
-            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
-            match =>
-            {
-                if (!ids.TryGetValue(match.Value, out string? id))
-                    ids[match.Value] = id = $"00000000-0000-0000-0000-{ids.Count + 1:D12}";
-                return id;
-            }) + "\n";
+        string actual =
+            Regex.Replace(
+                json.ToJsonString(JsonHelper.SerializerOptions),
+                "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+                match =>
+                {
+                    if (!ids.TryGetValue(match.Value, out string? id))
+                        ids[match.Value] = id = $"00000000-0000-0000-0000-{ids.Count + 1:D12}";
+                    return id;
+                }
+            ) + "\n";
         string path = Path.Combine(Path.GetDirectoryName(source)!, "Golden", $"{name}.json");
         if (Environment.GetEnvironmentVariable("BEUTL_UPDATE_GOLDEN_JSON") == "1")
         {

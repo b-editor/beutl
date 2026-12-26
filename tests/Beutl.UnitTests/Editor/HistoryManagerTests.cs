@@ -13,11 +13,13 @@ public class HistoryManagerTests
         var first = new Beutl.ProjectSystem.Element();
         var second = new Beutl.ProjectSystem.Element();
         var third = new Beutl.ProjectSystem.Element();
-        void Add(CoreObject target, string before, string after)
-            => transaction.AddOperation(new UpdatePropertyValueOperation<string>(target, "Name", after, before)
-            {
-                SequenceNumber = _sequenceGenerator.GetNext(),
-            });
+        void Add(CoreObject target, string before, string after) =>
+            transaction.AddOperation(
+                new UpdatePropertyValueOperation<string>(target, "Name", after, before)
+                {
+                    SequenceNumber = _sequenceGenerator.GetNext(),
+                }
+            );
 
         Add(first, "a", "b");
         Add(second, "a", "b");
@@ -40,31 +42,51 @@ public class HistoryManagerTests
     public void PartialHistoryFailure_RetryDoesNotRepeatSuccessfulOperations(bool redo)
     {
         using var manager = new HistoryManager(_sequenceGenerator);
-        void RecordAtomic(Action apply, Action revert) => manager.Record(new AtomicOperation(apply, revert)
-        {
-            SequenceNumber = _sequenceGenerator.GetNext(),
-        });
+        void RecordAtomic(Action apply, Action revert) =>
+            manager.Record(new AtomicOperation(apply, revert) { SequenceNumber = _sequenceGenerator.GetNext() });
         int value = 2;
         bool fail = true;
         void FailsOnce()
         {
-            if (!fail) return;
+            if (!fail)
+                return;
             fail = false;
             throw new InvalidOperationException("retryable failure before mutation");
         }
         if (redo)
         {
             RecordAtomic(() => value++, () => value--);
-            RecordAtomic(() => { FailsOnce(); value++; }, () => value--);
+            RecordAtomic(
+                () =>
+                {
+                    FailsOnce();
+                    value++;
+                },
+                () => value--
+            );
         }
         else
         {
-            RecordAtomic(() => value++, () => { FailsOnce(); value--; });
+            RecordAtomic(
+                () => value++,
+                () =>
+                {
+                    FailsOnce();
+                    value--;
+                }
+            );
             RecordAtomic(() => value++, () => value--);
         }
         manager.Commit("non-idempotent operations");
-        if (redo) Assert.That(manager.Undo(), Is.True);
-        Assert.Throws<InvalidOperationException>(() => { if (redo) manager.Redo(); else manager.Undo(); });
+        if (redo)
+            Assert.That(manager.Undo(), Is.True);
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            if (redo)
+                manager.Redo();
+            else
+                manager.Undo();
+        });
         Assert.That(value, Is.EqualTo(1));
         Assert.That(redo ? manager.Redo() : manager.Undo(), Is.True);
         Assert.That(value, Is.EqualTo(redo ? 2 : 0));
@@ -84,8 +106,19 @@ public class HistoryManagerTests
         HistoryTransaction earlier = manager.PeekUndo()!;
         var failure = new IOException("partial mutation");
         manager.Record(
-            () => { _root.Value++; if (redo) throw failure; },
-            () => { _root.Value--; if (!redo) throw failure; });
+            () =>
+            {
+                _root.Value++;
+                if (redo)
+                    throw failure;
+            },
+            () =>
+            {
+                _root.Value--;
+                if (!redo)
+                    throw failure;
+            }
+        );
         _root.Value = 2;
         manager.Commit("unsafe operation");
         HistoryTransaction unsafeTransaction = manager.PeekUndo()!;
@@ -108,9 +141,12 @@ public class HistoryManagerTests
         using var subscription = manager.StateChanged.Subscribe(states.Add);
         var exception = Assert.Throws<HistoryReplayException>(() =>
         {
-            if (jump) manager.JumpTo(redo ? 3 : 0);
-            else if (redo) manager.Redo();
-            else manager.Undo();
+            if (jump)
+                manager.JumpTo(redo ? 3 : 0);
+            else if (redo)
+                manager.Redo();
+            else
+                manager.Undo();
         });
         int survivingValue = redo ? 2 : 1;
         int boundary = redo ? 1 : 2;
@@ -178,7 +214,14 @@ public class HistoryManagerTests
         HistoryEntry[] entries = manager.GetEntriesSnapshot();
         HistoryTransaction undo = manager.PeekUndo()!;
         HistoryTransaction redo = manager.PeekRedo()!;
-        manager.Record(() => _root.Value++, () => { _root.Value--; throw new IOException("partial rollback"); });
+        manager.Record(
+            () => _root.Value++,
+            () =>
+            {
+                _root.Value--;
+                throw new IOException("partial rollback");
+            }
+        );
         _root.Value++;
 
         var states = new List<HistoryState>();
@@ -187,10 +230,18 @@ public class HistoryManagerTests
         {
             switch (action)
             {
-                case "Rollback": manager.Rollback(); break;
-                case "Undo": manager.Undo(); break;
-                case "Redo": manager.Redo(); break;
-                case "JumpTo": manager.JumpTo(0); break;
+                case "Rollback":
+                    manager.Rollback();
+                    break;
+                case "Undo":
+                    manager.Undo();
+                    break;
+                case "Redo":
+                    manager.Redo();
+                    break;
+                case "JumpTo":
+                    manager.JumpTo(0);
+                    break;
             }
         });
         using (Assert.EnterMultipleScope())
@@ -271,10 +322,12 @@ public class HistoryManagerTests
     public void AtomicUndoFailureKeepsHistory()
     {
         using var manager = new HistoryManager(_sequenceGenerator);
-        manager.Record(new AtomicOperation(() => { }, () => throw new InvalidOperationException("probe"))
-        {
-            SequenceNumber = _sequenceGenerator.GetNext(),
-        });
+        manager.Record(
+            new AtomicOperation(() => { }, () => throw new InvalidOperationException("probe"))
+            {
+                SequenceNumber = _sequenceGenerator.GetNext(),
+            }
+        );
         manager.Commit("probe");
         Assert.Throws<InvalidOperationException>(() => manager.Undo());
         Assert.That(manager.UndoCount, Is.EqualTo(1), "Failed undo must retain the transaction");
@@ -284,10 +337,12 @@ public class HistoryManagerTests
     public void AtomicRedoFailureKeepsHistory()
     {
         using var manager = new HistoryManager(_sequenceGenerator);
-        manager.Record(new AtomicOperation(() => throw new InvalidOperationException("probe"), () => { })
-        {
-            SequenceNumber = _sequenceGenerator.GetNext(),
-        });
+        manager.Record(
+            new AtomicOperation(() => throw new InvalidOperationException("probe"), () => { })
+            {
+                SequenceNumber = _sequenceGenerator.GetNext(),
+            }
+        );
         manager.Commit("probe");
         manager.Undo();
         Assert.Throws<InvalidOperationException>(() => manager.Redo());
@@ -299,10 +354,12 @@ public class HistoryManagerTests
     {
         using var manager = new HistoryManager(_sequenceGenerator);
         int value = 2;
-        manager.Record(new AtomicOperation(() => { }, () => throw new InvalidOperationException("failure"))
-        {
-            SequenceNumber = _sequenceGenerator.GetNext(),
-        });
+        manager.Record(
+            new AtomicOperation(() => { }, () => throw new InvalidOperationException("failure"))
+            {
+                SequenceNumber = _sequenceGenerator.GetNext(),
+            }
+        );
         manager.Record(() => value = 2, () => value = 1);
         manager.Commit("partial");
         HistoryState? observed = null;
@@ -409,10 +466,7 @@ public class HistoryManagerTests
         using var manager = new HistoryManager(_sequenceGenerator);
         _root.Value = 0;
 
-        var operation = CustomOperation.Create(
-            () => _root.Value = 100,
-            () => _root.Value = 0,
-            _sequenceGenerator);
+        var operation = CustomOperation.Create(() => _root.Value = 100, () => _root.Value = 0, _sequenceGenerator);
 
         manager.Record(operation);
         operation.Apply();
@@ -442,8 +496,11 @@ public class HistoryManagerTests
                     throw new InvalidOperationException("Injected revert failure");
                 }
                 _root.Value = 0;
-            })
-        { SequenceNumber = _sequenceGenerator.GetNext() };
+            }
+        )
+        {
+            SequenceNumber = _sequenceGenerator.GetNext(),
+        };
         operation.Apply();
         manager.Record(operation);
 
@@ -500,10 +557,7 @@ public class HistoryManagerTests
         using var manager = new HistoryManager(_sequenceGenerator);
         _root.Value = 0;
 
-        var operation = CustomOperation.Create(
-            () => _root.Value = 100,
-            () => _root.Value = 0,
-            _sequenceGenerator);
+        var operation = CustomOperation.Create(() => _root.Value = 100, () => _root.Value = 0, _sequenceGenerator);
 
         operation.Apply();
         manager.Record(operation);
@@ -536,10 +590,7 @@ public class HistoryManagerTests
         using var manager = new HistoryManager(_sequenceGenerator);
         _root.Value = 0;
 
-        var operation = CustomOperation.Create(
-            () => _root.Value = 100,
-            () => _root.Value = 0,
-            _sequenceGenerator);
+        var operation = CustomOperation.Create(() => _root.Value = 100, () => _root.Value = 0, _sequenceGenerator);
 
         operation.Apply();
         manager.Record(operation);
@@ -641,15 +692,19 @@ public class HistoryManagerTests
         using var manager = new HistoryManager(_sequenceGenerator);
         _root.Value = 0;
 
-        manager.ExecuteInTransaction(() =>
-        {
-            var operation = CustomOperation.Create(
-                () => _root.Value = 100,
-                () => _root.Value = 0,
-                _sequenceGenerator);
-            operation.Apply();
-            manager.Record(operation);
-        }, "Transaction");
+        manager.ExecuteInTransaction(
+            () =>
+            {
+                var operation = CustomOperation.Create(
+                    () => _root.Value = 100,
+                    () => _root.Value = 0,
+                    _sequenceGenerator
+                );
+                operation.Apply();
+                manager.Record(operation);
+            },
+            "Transaction"
+        );
 
         Assert.Multiple(() =>
         {
@@ -666,16 +721,20 @@ public class HistoryManagerTests
 
         Assert.Throws<InvalidOperationException>(() =>
         {
-            manager.ExecuteInTransaction(() =>
-            {
-                var operation = CustomOperation.Create(
-                    () => _root.Value = 100,
-                    () => _root.Value = 0,
-                    _sequenceGenerator);
-                operation.Apply();
-                manager.Record(operation);
-                throw new InvalidOperationException("Test exception");
-            }, "Transaction");
+            manager.ExecuteInTransaction(
+                () =>
+                {
+                    var operation = CustomOperation.Create(
+                        () => _root.Value = 100,
+                        () => _root.Value = 0,
+                        _sequenceGenerator
+                    );
+                    operation.Apply();
+                    manager.Record(operation);
+                    throw new InvalidOperationException("Test exception");
+                },
+                "Transaction"
+            );
         });
 
         Assert.Multiple(() =>
@@ -691,12 +750,7 @@ public class HistoryManagerTests
         using var manager = new HistoryManager(_sequenceGenerator);
         CreateValueOperation(manager, targetValue: 1, previousValue: 0);
 
-        manager.ExecuteInTransaction(
-            () => CreateValueOperation(
-                manager,
-                targetValue: 2,
-                previousValue: 1),
-            "Isolated");
+        manager.ExecuteInTransaction(() => CreateValueOperation(manager, targetValue: 2, previousValue: 1), "Isolated");
 
         using (Assert.EnterMultipleScope())
         {
@@ -718,14 +772,16 @@ public class HistoryManagerTests
         using var manager = new HistoryManager(_sequenceGenerator);
         CreateValueOperation(manager, targetValue: 1, previousValue: 0);
 
-        Assert.Throws<InvalidOperationException>(() => manager.ExecuteInTransaction(() =>
-        {
-            CreateValueOperation(
-                manager,
-                targetValue: 2,
-                previousValue: 1);
-            throw new InvalidOperationException("isolated mutation failed");
-        }, "Isolated"));
+        Assert.Throws<InvalidOperationException>(() =>
+            manager.ExecuteInTransaction(
+                () =>
+                {
+                    CreateValueOperation(manager, targetValue: 2, previousValue: 1);
+                    throw new InvalidOperationException("isolated mutation failed");
+                },
+                "Isolated"
+            )
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -745,13 +801,18 @@ public class HistoryManagerTests
         using var releaseIsolated = new ManualResetEventSlim();
         using var concurrentStarted = new ManualResetEventSlim();
         using var concurrentReturned = new ManualResetEventSlim();
-        Task isolated = Task.Run(() => manager.ExecuteInTransaction(() =>
-        {
-            manager.Record(CreateTestOperation());
-            isolatedEntered.Set();
-            if (!releaseIsolated.Wait(TimeSpan.FromSeconds(5)))
-                throw new TimeoutException("The isolated transaction was not released.");
-        }, "Isolated"));
+        Task isolated = Task.Run(() =>
+            manager.ExecuteInTransaction(
+                () =>
+                {
+                    manager.Record(CreateTestOperation());
+                    isolatedEntered.Set();
+                    if (!releaseIsolated.Wait(TimeSpan.FromSeconds(5)))
+                        throw new TimeoutException("The isolated transaction was not released.");
+                },
+                "Isolated"
+            )
+        );
 
         Assert.That(isolatedEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
         Task concurrent = Task.Run(() =>
@@ -786,17 +847,19 @@ public class HistoryManagerTests
     {
         using var manager = new HistoryManager(_sequenceGenerator);
 
-        Assert.Throws<InvalidOperationException>(() => manager.ExecuteInTransaction(() =>
-        {
-            CreateValueOperation(
-                manager,
-                targetValue: 1,
-                previousValue: 0);
-            if (commit)
-                manager.Commit("Nested");
-            else
-                manager.Rollback();
-        }, "Isolated"));
+        Assert.Throws<InvalidOperationException>(() =>
+            manager.ExecuteInTransaction(
+                () =>
+                {
+                    CreateValueOperation(manager, targetValue: 1, previousValue: 0);
+                    if (commit)
+                        manager.Commit("Nested");
+                    else
+                        manager.Rollback();
+                },
+                "Isolated"
+            )
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -811,17 +874,17 @@ public class HistoryManagerTests
     {
         using var manager = new HistoryManager(_sequenceGenerator);
         using IDisposable subscription = manager.StateChanged.Subscribe(_ =>
-            throw new InvalidOperationException("observer failed"));
+            throw new InvalidOperationException("observer failed")
+        );
         HistoryState? laterState = null;
-        using IDisposable laterSubscription = manager.StateChanged.Subscribe(state =>
-            laterState = state);
+        using IDisposable laterSubscription = manager.StateChanged.Subscribe(state => laterState = state);
 
-        Assert.DoesNotThrow(() => manager.ExecuteInTransaction(
-            () => CreateValueOperation(
-                manager,
-                targetValue: 1,
-                previousValue: 0),
-            "Isolated"));
+        Assert.DoesNotThrow(() =>
+            manager.ExecuteInTransaction(
+                () => CreateValueOperation(manager, targetValue: 1, previousValue: 0),
+                "Isolated"
+            )
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -839,21 +902,27 @@ public class HistoryManagerTests
         var operation = CustomOperation.Create(
             () => _root.Value = 1,
             () => throw new InvalidOperationException("revert failed"),
-            _sequenceGenerator);
+            _sequenceGenerator
+        );
 
         AggregateException? exception = Assert.Throws<AggregateException>(() =>
-            manager.ExecuteInTransaction(() =>
-            {
-                operation.Apply();
-                manager.Record(operation);
-                throw new InvalidOperationException("mutation failed");
-            }, "Isolated"));
+            manager.ExecuteInTransaction(
+                () =>
+                {
+                    operation.Apply();
+                    manager.Record(operation);
+                    throw new InvalidOperationException("mutation failed");
+                },
+                "Isolated"
+            )
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 exception!.InnerExceptions.Select(item => item.Message),
-                Is.EqualTo(new[] { "mutation failed", "revert failed" }));
+                Is.EqualTo(new[] { "mutation failed", "revert failed" })
+            );
             Assert.That(manager.UndoCount, Is.Zero);
             Assert.That(manager.HasPendingOperations, Is.False);
         });
@@ -866,7 +935,9 @@ public class HistoryManagerTests
     [TestCase(ChangeOperationFailureState.Unknown)]
     [TestCase(ChangeOperationFailureState.Unchanged)]
     [TestCase(ChangeOperationFailureState.Completed)]
-    public void ExecuteInTransaction_FailedRollbackRestrictsReplayUnlessCompleted(ChangeOperationFailureState failureState)
+    public void ExecuteInTransaction_FailedRollbackRestrictsReplayUnlessCompleted(
+        ChangeOperationFailureState failureState
+    )
     {
         using var manager = new HistoryManager(_sequenceGenerator);
         CreateValueOperation(manager, 1, 0);
@@ -883,22 +954,31 @@ public class HistoryManagerTests
         var rollbackFailure = new IOException("rollback failed");
         int otherValue = 0;
 
-        var exception = Assert.Throws<AggregateException>(() => manager.ExecuteInTransaction(() =>
-        {
-            otherValue = 1;
-            manager.Record(() => otherValue = 1, () => otherValue = 0);
-            _root.Value = 5;
-            manager.Record(new FailingRollbackOperation(() =>
+        var exception = Assert.Throws<AggregateException>(() =>
+            manager.ExecuteInTransaction(() =>
             {
-                if (failureState == ChangeOperationFailureState.Unknown)
-                    _root.Value = 4;
-                else if (failureState == ChangeOperationFailureState.Completed)
-                    _root.Value = 1;
-                throw rollbackFailure;
-            }, failureState)
-            { SequenceNumber = _sequenceGenerator.GetNext() });
-            throw actionFailure;
-        }));
+                otherValue = 1;
+                manager.Record(() => otherValue = 1, () => otherValue = 0);
+                _root.Value = 5;
+                manager.Record(
+                    new FailingRollbackOperation(
+                        () =>
+                        {
+                            if (failureState == ChangeOperationFailureState.Unknown)
+                                _root.Value = 4;
+                            else if (failureState == ChangeOperationFailureState.Completed)
+                                _root.Value = 1;
+                            throw rollbackFailure;
+                        },
+                        failureState
+                    )
+                    {
+                        SequenceNumber = _sequenceGenerator.GetNext(),
+                    }
+                );
+                throw actionFailure;
+            })
+        );
 
         bool completed = failureState == ChangeOperationFailureState.Completed;
         using (Assert.EnterMultipleScope())
@@ -939,7 +1019,8 @@ public class HistoryManagerTests
         Assert.That(_root.Value, Is.EqualTo(10));
     }
 
-    private sealed class FailingRollbackOperation(Action revert, ChangeOperationFailureState failureState) : ChangeOperation
+    private sealed class FailingRollbackOperation(Action revert, ChangeOperationFailureState failureState)
+        : ChangeOperation
     {
         public override ChangeOperationFailureState FailureState => failureState;
 
@@ -967,18 +1048,18 @@ public class HistoryManagerTests
         NotifyCollectionChangedEventHandler handler = (_, _) =>
             throw new InvalidOperationException("entry observer failed");
         entries.CollectionChanged += handler;
-        IDisposable throwingSubscription = manager.SubscribeEntries((_, _) =>
-            throw new InvalidOperationException("managed entry observer failed")).Subscription;
-        IDisposable laterSubscription = manager.SubscribeEntries((_, _) =>
-            laterSubscriberNotifications++).Subscription;
+        IDisposable throwingSubscription = manager
+            .SubscribeEntries((_, _) => throw new InvalidOperationException("managed entry observer failed"))
+            .Subscription;
+        IDisposable laterSubscription = manager.SubscribeEntries((_, _) => laterSubscriberNotifications++).Subscription;
         try
         {
-            Assert.DoesNotThrow(() => manager.ExecuteInTransaction(
-                () => CreateValueOperation(
-                    manager,
-                    targetValue: 1,
-                    previousValue: 0),
-                "Isolated"));
+            Assert.DoesNotThrow(() =>
+                manager.ExecuteInTransaction(
+                    () => CreateValueOperation(manager, targetValue: 1, previousValue: 0),
+                    "Isolated"
+                )
+            );
         }
         finally
         {
@@ -1002,15 +1083,17 @@ public class HistoryManagerTests
     {
         using var manager = new HistoryManager(_sequenceGenerator);
         var mirroredEntries = manager.GetEntriesSnapshot().ToList();
-        using IDisposable managedSubscription = manager.SubscribeEntries((_, args) =>
-        {
-            if (args.Action == NotifyCollectionChangedAction.Add && args.NewItems is not null)
-            {
-                mirroredEntries.Insert(
-                    args.NewStartingIndex,
-                    (HistoryEntry)args.NewItems[0]!);
-            }
-        }).Subscription;
+        using IDisposable managedSubscription = manager
+            .SubscribeEntries(
+                (_, args) =>
+                {
+                    if (args.Action == NotifyCollectionChangedAction.Add && args.NewItems is not null)
+                    {
+                        mirroredEntries.Insert(args.NewStartingIndex, (HistoryEntry)args.NewItems[0]!);
+                    }
+                }
+            )
+            .Subscription;
         int reentrantAttempts = 0;
         INotifyCollectionChanged entries = manager.Entries;
         NotifyCollectionChangedEventHandler directHandler = (_, args) =>
@@ -1039,7 +1122,8 @@ public class HistoryManagerTests
             Assert.That(manager.Entries, Has.Count.EqualTo(2));
             Assert.That(
                 mirroredEntries.Select(entry => entry.TransactionId),
-                Is.EqualTo(manager.Entries.Select(entry => entry.TransactionId)));
+                Is.EqualTo(manager.Entries.Select(entry => entry.TransactionId))
+            );
         }
     }
 
@@ -1055,15 +1139,15 @@ public class HistoryManagerTests
             if (args.Action != NotifyCollectionChangedAction.Add || lateSubscription is not null)
                 return;
 
-            var subscriptionResult = manager.SubscribeEntries((_, change) =>
-            {
-                if (change.Action == NotifyCollectionChangedAction.Add && change.NewItems is not null)
+            var subscriptionResult = manager.SubscribeEntries(
+                (_, change) =>
                 {
-                    lateMirror!.Insert(
-                        change.NewStartingIndex,
-                        (HistoryEntry)change.NewItems[0]!);
+                    if (change.Action == NotifyCollectionChangedAction.Add && change.NewItems is not null)
+                    {
+                        lateMirror!.Insert(change.NewStartingIndex, (HistoryEntry)change.NewItems[0]!);
+                    }
                 }
-            });
+            );
             lateSubscription = subscriptionResult.Subscription;
             lateMirror = subscriptionResult.InitialSnapshot.ToList();
         };
@@ -1082,7 +1166,8 @@ public class HistoryManagerTests
         Assert.That(lateMirror, Is.Not.Null);
         Assert.That(
             lateMirror!.Select(entry => entry.TransactionId),
-            Is.EqualTo(manager.Entries.Select(entry => entry.TransactionId)));
+            Is.EqualTo(manager.Entries.Select(entry => entry.TransactionId))
+        );
     }
 
     [Test]
@@ -1103,12 +1188,12 @@ public class HistoryManagerTests
         entries.CollectionChanged += handler;
         try
         {
-            Assert.DoesNotThrow(() => manager.ExecuteInTransaction(
-                () => CreateValueOperation(
-                    manager,
-                    targetValue: 2,
-                    previousValue: 1),
-                "Isolated"));
+            Assert.DoesNotThrow(() =>
+                manager.ExecuteInTransaction(
+                    () => CreateValueOperation(manager, targetValue: 2, previousValue: 1),
+                    "Isolated"
+                )
+            );
         }
         finally
         {
@@ -1128,7 +1213,8 @@ public class HistoryManagerTests
     [TestCase(false)]
     [TestCase(true)]
     public void ExecuteInTransaction_CommitsRecordsProducedByPendingEntryPublicationWithTheCallback(
-        bool useAtomicSubscription)
+        bool useAtomicSubscription
+    )
     {
         using var manager = new HistoryManager(_sequenceGenerator);
         CreateValueOperation(manager, targetValue: 1, previousValue: 0);
@@ -1139,10 +1225,7 @@ public class HistoryManagerTests
             if (args.Action == NotifyCollectionChangedAction.Add && !injected)
             {
                 injected = true;
-                CreateValueOperation(
-                    manager,
-                    targetValue: 2,
-                    previousValue: 1);
+                CreateValueOperation(manager, targetValue: 2, previousValue: 1);
             }
         };
         IDisposable? subscription = null;
@@ -1152,10 +1235,10 @@ public class HistoryManagerTests
             entries.CollectionChanged += handler;
         try
         {
-            manager.ExecuteInTransaction(() => CreateValueOperation(
-                manager,
-                targetValue: 3,
-                previousValue: 2), "Callback");
+            manager.ExecuteInTransaction(
+                () => CreateValueOperation(manager, targetValue: 3, previousValue: 2),
+                "Callback"
+            );
         }
         finally
         {
@@ -1215,29 +1298,32 @@ public class HistoryManagerTests
         int secondValue = 0;
 
         AggregateException? exception = Assert.Throws<AggregateException>(() =>
-            manager.ExecuteInTransaction(() =>
-            {
-                var first = CustomOperation.Create(
-                    () => firstValue = 1,
-                    () => firstValue = 0,
-                    _sequenceGenerator);
-                first.Apply();
-                manager.Record(first);
+            manager.ExecuteInTransaction(
+                () =>
+                {
+                    var first = CustomOperation.Create(() => firstValue = 1, () => firstValue = 0, _sequenceGenerator);
+                    first.Apply();
+                    manager.Record(first);
 
-                var second = CustomOperation.Create(
-                    () => secondValue = 1,
-                    () => throw new InvalidOperationException("second revert failed"),
-                    _sequenceGenerator);
-                second.Apply();
-                manager.Record(second);
-                throw new InvalidOperationException("mutation failed");
-            }, "Isolated"));
+                    var second = CustomOperation.Create(
+                        () => secondValue = 1,
+                        () => throw new InvalidOperationException("second revert failed"),
+                        _sequenceGenerator
+                    );
+                    second.Apply();
+                    manager.Record(second);
+                    throw new InvalidOperationException("mutation failed");
+                },
+                "Isolated"
+            )
+        );
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
                 exception!.InnerExceptions.Select(item => item.Message),
-                Is.EqualTo(new[] { "mutation failed", "second revert failed" }));
+                Is.EqualTo(new[] { "mutation failed", "second revert failed" })
+            );
             Assert.That(firstValue, Is.Zero);
             Assert.That(secondValue, Is.EqualTo(1));
             Assert.That(manager.UndoCount, Is.Zero);
@@ -1253,8 +1339,16 @@ public class HistoryManagerTests
         bool doExecuted = false;
 
         manager.Record(
-            () => { doExecuted = true; _root.Value = 100; },
-            () => { _root.Value = 0; });
+            () =>
+            {
+                doExecuted = true;
+                _root.Value = 100;
+            },
+            () =>
+            {
+                _root.Value = 0;
+            }
+        );
         manager.Commit("Test");
 
         Assert.Multiple(() =>
@@ -1268,7 +1362,13 @@ public class HistoryManagerTests
     [TestCase("Undo", false, true, 0, 1)]
     [TestCase("Redo", true, false, 1, 0)]
     [TestCase("Clear", false, false, 0, 0)]
-    public void StateChanged_ShouldBeNotified(string operation, bool canUndo, bool canRedo, int undoCount, int redoCount)
+    public void StateChanged_ShouldBeNotified(
+        string operation,
+        bool canUndo,
+        bool canRedo,
+        int undoCount,
+        int redoCount
+    )
     {
         using var manager = new HistoryManager(_sequenceGenerator);
         if (operation != "Commit")
@@ -1344,12 +1444,10 @@ public class HistoryManagerTests
         Assert.Throws<ObjectDisposedException>(() => manager.Undo());
         Assert.Throws<ObjectDisposedException>(() => manager.Redo());
         Assert.Throws<ObjectDisposedException>(() => manager.Clear());
-        Assert.Throws<ObjectDisposedException>(() =>
-            manager.ExecuteInTransaction(static () => { }, "Test"));
+        Assert.Throws<ObjectDisposedException>(() => manager.ExecuteInTransaction(static () => { }, "Test"));
         Assert.Throws<ObjectDisposedException>(() => manager.JumpTo(0));
         Assert.Throws<ObjectDisposedException>(() => manager.GetEntriesSnapshot());
-        Assert.Throws<ObjectDisposedException>(() =>
-            manager.SubscribeEntries((_, _) => { }));
+        Assert.Throws<ObjectDisposedException>(() => manager.SubscribeEntries((_, _) => { }));
         Assert.Throws<ObjectDisposedException>(() => manager.WouldJumpToMove(0));
         Assert.Throws<ObjectDisposedException>(() => _ = manager.HasPendingOperations);
         Assert.Throws<ObjectDisposedException>(() => manager.FlushPendingMutations());
@@ -1368,7 +1466,8 @@ public class HistoryManagerTests
             var operation = CustomOperation.Create(
                 () => _root.Value = value,
                 () => _root.Value = prevValue,
-                _sequenceGenerator);
+                _sequenceGenerator
+            );
             operation.Apply();
             manager.Record(operation);
             manager.Commit($"Step {i}");
@@ -1395,10 +1494,7 @@ public class HistoryManagerTests
 
     private CustomOperation CreateTestOperation()
     {
-        return CustomOperation.Create(
-            () => { },
-            () => { },
-            _sequenceGenerator);
+        return CustomOperation.Create(() => { }, () => { }, _sequenceGenerator);
     }
 
     private CustomOperation CreateValueOperation(HistoryManager manager, int targetValue, int previousValue)
@@ -1406,7 +1502,8 @@ public class HistoryManagerTests
         var op = CustomOperation.Create(
             () => _root.Value = targetValue,
             () => _root.Value = previousValue,
-            _sequenceGenerator);
+            _sequenceGenerator
+        );
         op.Apply();
         manager.Record(op);
         return op;
@@ -1591,10 +1688,7 @@ public class HistoryManagerTests
         CreateValueOperation(manager, 100, 0);
         manager.Commit("Committed");
 
-        var pending = CustomOperation.Create(
-            () => _root.Value = 999,
-            () => _root.Value = 100,
-            _sequenceGenerator);
+        var pending = CustomOperation.Create(() => _root.Value = 999, () => _root.Value = 100, _sequenceGenerator);
         pending.Apply();
         manager.Record(pending);
 
@@ -1705,8 +1799,11 @@ public class HistoryManagerTests
                 }
                 throw new InvalidOperationException("Boom");
             },
-            () => _root.Value = 200)
-        { SequenceNumber = _sequenceGenerator.GetNext() };
+            () => _root.Value = 200
+        )
+        {
+            SequenceNumber = _sequenceGenerator.GetNext(),
+        };
         faulty.Apply();
         manager.Record(faulty);
         manager.Commit("Faulty");
@@ -1740,10 +1837,10 @@ public class HistoryManagerTests
 
         // _undoStack (bottom -> top): Faulty, Step2, Step3
         // JumpTo(0) reverts Step3 (ok) -> Step2 (ok) -> Faulty (throws).
-        var faulty = new AtomicOperation(
-            () => _root.Value = 100,
-            () => throw new InvalidOperationException("Boom"))
-        { SequenceNumber = _sequenceGenerator.GetNext() };
+        var faulty = new AtomicOperation(() => _root.Value = 100, () => throw new InvalidOperationException("Boom"))
+        {
+            SequenceNumber = _sequenceGenerator.GetNext(),
+        };
         faulty.Apply();
         manager.Record(faulty);
         manager.Commit("Faulty");
@@ -1782,7 +1879,8 @@ public class HistoryManagerTests
         var pending = CustomOperation.Create(
             () => _root.Value = 999,
             () => throw new InvalidOperationException("PendingRevertFailed"),
-            _sequenceGenerator);
+            _sequenceGenerator
+        );
         pending.Apply();
         manager.Record(pending);
 
@@ -1921,8 +2019,7 @@ public class HistoryManagerTests
     {
         using var manager = new HistoryManager(_sequenceGenerator);
 
-        Assert.Throws<ArgumentNullException>(() =>
-            manager.SubscribeEntries(null!));
+        Assert.Throws<ArgumentNullException>(() => manager.SubscribeEntries(null!));
     }
 
     [Test]
@@ -2094,7 +2191,8 @@ public class HistoryManagerTests
         manager.Commit("Step");
 
         using var subscription = manager.BeforeMutation.Subscribe(_ =>
-            throw new InvalidOperationException("subscriber blew up"));
+            throw new InvalidOperationException("subscriber blew up")
+        );
 
         Assert.DoesNotThrow(() => manager.Undo());
         Assert.That(manager.CanUndo, Is.False);
@@ -2135,9 +2233,7 @@ public class HistoryManagerTests
         var manager = new HistoryManager(_sequenceGenerator);
 
         bool completed = false;
-        using var subscription = manager.BeforeMutation.Subscribe(
-            _ => { },
-            () => completed = true);
+        using var subscription = manager.BeforeMutation.Subscribe(_ => { }, () => completed = true);
 
         manager.Dispose();
 
@@ -2149,10 +2245,10 @@ public class HistoryManagerTests
     {
         using var manager = new HistoryManager(_sequenceGenerator);
         using IDisposable throwingSubscription = manager.BeforeMutation.Subscribe(_ =>
-            throw new InvalidOperationException("observer failed"));
+            throw new InvalidOperationException("observer failed")
+        );
         int laterNotifications = 0;
-        using IDisposable laterSubscription = manager.BeforeMutation.Subscribe(_ =>
-            laterNotifications++);
+        using IDisposable laterSubscription = manager.BeforeMutation.Subscribe(_ => laterNotifications++);
 
         Assert.DoesNotThrow(() => manager.FlushPendingMutations());
 
@@ -2214,17 +2310,21 @@ public class HistoryManagerTests
         Assert.That(manager.DescribeNewPendingOperations(), Is.Null);
 
         manager.Record(CreateTestOperation());
-        manager.Record(new RemoveCollectionRangeOperation<string>
-        {
-            SequenceNumber = _sequenceGenerator.GetNext(),
-            Object = _root,
-            PropertyPath = "Children.Items",
-            Index = 0,
-            Items = ["A"],
-        });
+        manager.Record(
+            new RemoveCollectionRangeOperation<string>
+            {
+                SequenceNumber = _sequenceGenerator.GetNext(),
+                Object = _root,
+                PropertyPath = "Children.Items",
+                Index = 0,
+                Items = ["A"],
+            }
+        );
 
-        Assert.That(manager.DescribeNewPendingOperations(),
-            Is.EqualTo("CustomOperation, RemoveCollectionRangeOperation Children.Items"));
+        Assert.That(
+            manager.DescribeNewPendingOperations(),
+            Is.EqualTo("CustomOperation, RemoveCollectionRangeOperation Children.Items")
+        );
         Assert.That(manager.DescribeNewPendingOperations(), Is.Null);
 
         manager.Record(CreateTestOperation());
@@ -2253,9 +2353,7 @@ public class HistoryManagerTests
 
         public void OnCompleted() => CompletionCount++;
 
-        public void OnError(Exception error)
-        {
-        }
+        public void OnError(Exception error) { }
 
         public void OnNext(HistoryState value) => NotificationCount++;
 
@@ -2297,7 +2395,9 @@ public class HistoryManagerTests
         using var manager = new HistoryManager(_sequenceGenerator);
         manager.Record(CreateTestOperation());
         manager.Commit();
-        using IDisposable subscription = manager.BeforeReplay.Subscribe(_ => throw new InvalidOperationException("subscriber blew up"));
+        using IDisposable subscription = manager.BeforeReplay.Subscribe(_ =>
+            throw new InvalidOperationException("subscriber blew up")
+        );
 
         Assert.DoesNotThrow(() => manager.Undo());
         Assert.That(manager.CanUndo, Is.False);

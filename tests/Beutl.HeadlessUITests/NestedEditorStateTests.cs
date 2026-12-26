@@ -19,7 +19,9 @@ public class NestedEditorStateTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"nested-state-{Guid.NewGuid():N}");
         var blur = new Blur();
-        Element shape = NewElement(new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { blur } } } });
+        Element shape = NewElement(
+            new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { blur } } } }
+        );
         Element other = NewElement(new EllipseShape());
         editor.Scene.Children.Add(shape);
         editor.Scene.Children.Add(other);
@@ -48,11 +50,12 @@ public class NestedEditorStateTests
         return element;
     }
 
-    private static FilterEffectEditorViewModel GroupEditor(ElementPropertyTabViewModel model)
-        => PropertyEditorTestHost.Flatten(model.Items.Single().Properties, includeGroups: false)
+    private static FilterEffectEditorViewModel GroupEditor(ElementPropertyTabViewModel model) =>
+        PropertyEditorTestHost
+            .Flatten(model.Items.Single().Properties, includeGroups: false)
             .OfType<FilterEffectEditorViewModel>()
             .Single();
 
-    private static FilterEffectEditorViewModel BlurEditor(ElementPropertyTabViewModel model)
-        => (FilterEffectEditorViewModel)GroupEditor(model).Group.Value!.Items.Single().Context!;
+    private static FilterEffectEditorViewModel BlurEditor(ElementPropertyTabViewModel model) =>
+        (FilterEffectEditorViewModel)GroupEditor(model).Group.Value!.Items.Single().Context!;
 }

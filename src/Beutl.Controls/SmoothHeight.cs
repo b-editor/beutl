@@ -35,7 +35,9 @@ public sealed partial class SmoothHeight : HeightMotionHost
     protected override Size MeasureOverride(Size availableSize)
     {
         Size natural = MeasureChild(availableSize);
-        bool moves = _width == availableSize.Width && Motion.CanMove
+        bool moves =
+            _width == availableSize.Width
+            && Motion.CanMove
             && (Grows || natural.Height <= Motion.Value)
             && (Motion.Value > 0 || !TakesFirstAtOnce);
         _width = availableSize.Width;

@@ -11,8 +11,7 @@ public sealed class ToolTabAddButton : Button
     {
         base.OnClick();
 
-        if (DataContext is IToolDock target
-            && target.Factory is BeutlDockFactory factory)
+        if (DataContext is IToolDock target && target.Factory is BeutlDockFactory factory)
         {
             factory.OpenNewToolTab(target);
         }

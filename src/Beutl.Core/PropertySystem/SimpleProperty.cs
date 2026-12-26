@@ -7,7 +7,9 @@ using ValidationContext = Beutl.Validation.ValidationContext;
 namespace Beutl;
 
 public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
-    : IExpressionProperty<T>, IExpressionChainHost, IChildObjectSource
+    : IExpressionProperty<T>,
+        IExpressionChainHost,
+        IChildObjectSource
 {
     private IValidator<T>? _validator = validator;
     private T _currentValue = defaultValue;
@@ -37,10 +39,7 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
     {
         DocumentWriteCheck.Verify(_owner, _name);
         var validatedValue = ValidateAndCoerce(value);
-        bool hasReplacement = ValueReplacement.RequiresReplacement(
-            _currentValue,
-            validatedValue,
-            replaceEquivalent);
+        bool hasReplacement = ValueReplacement.RequiresReplacement(_currentValue, validatedValue, replaceEquivalent);
         if (hasReplacement)
         {
             var oldValue = _currentValue;
@@ -61,8 +60,7 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
         }
     }
 
-    public void SetValueEvenIfEqual(T value)
-        => SetCurrentValue(value, replaceEquivalent: true);
+    public void SetValueEvenIfEqual(T value) => SetCurrentValue(value, replaceEquivalent: true);
 
     public IExpression<T>? Expression
     {
@@ -72,7 +70,8 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
             if (ExpressionChain.FindKeyFrames(value) != null)
             {
                 throw new InvalidOperationException(
-                    $"Property '{Name}' does not support animations. Use Property.CreateAnimatable<T>() to create animatable properties.");
+                    $"Property '{Name}' does not support animations. Use Property.CreateAnimatable<T>() to create animatable properties."
+                );
             }
 
             if (Expression != value)
@@ -86,12 +85,13 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
 
     void IExpressionChainHost.SetExpressionChain(IExpression? chain) => Expression = (IExpression<T>?)chain;
 
-    IEnumerable<object?> IChildObjectSource.GetChildObjects()
-        => !IsReference && ChildObjects.MayHoldObjects(typeof(T)) ? [_currentValue] : [];
+    IEnumerable<object?> IChildObjectSource.GetChildObjects() =>
+        !IsReference && ChildObjects.MayHoldObjects(typeof(T)) ? [_currentValue] : [];
 
     void IExpressionChainHost.SetKeyFrames(IExpression? keyFrames)
     {
-        if (keyFrames != null) Expression = (IExpression<T>)keyFrames;
+        if (keyFrames != null)
+            Expression = (IExpression<T>)keyFrames;
     }
 
     public bool IsValueSet { get; private set; }
@@ -118,9 +118,18 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
 
     public T Evaluate(EvaluationContext context)
     {
-        if (Volatile.Read(ref _expressionState) is { } expressionState
-            && expressionState.TryEvaluate(this, context, _owner, _name, ref _propertyLookup,
-                static (property, result) => property.ValidateAndCoerce(result), out T value))
+        if (
+            Volatile.Read(ref _expressionState) is { } expressionState
+            && expressionState.TryEvaluate(
+                this,
+                context,
+                _owner,
+                _name,
+                ref _propertyLookup,
+                static (property, result) => property.ValidateAndCoerce(result),
+                out T value
+            )
+        )
         {
             return value;
         }
@@ -152,7 +161,8 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
 
     public void SetOwnerObject(CoreObject? owner)
     {
-        if (_owner == owner) return;
+        if (_owner == owner)
+            return;
         _propertyLookup = null;
 
         if (!IsReference && owner is IModifiableHierarchical ownerHierarchical)
@@ -173,7 +183,6 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
     {
         return _owner;
     }
-
 
     private T ValidateAndCoerce(T value)
     {
@@ -211,8 +220,10 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
 
     public void DeserializeValue(ICoreSerializationContext context)
     {
-        if (context is JsonSerializationContext jsonContext
-            && jsonContext.TryGetPreservedValue(Name, typeof(T), out _, allowCollections: true))
+        if (
+            context is JsonSerializationContext jsonContext
+            && jsonContext.TryGetPreservedValue(Name, typeof(T), out _, allowCollections: true)
+        )
         {
             return;
         }
@@ -222,8 +233,7 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
         {
             if (optional.Value is IReference { IsNull: false } reference)
             {
-                context.Resolve(reference.Id,
-                    resolved => Value = (T)reference.Resolved((CoreObject)resolved));
+                context.Resolve(reference.Id, resolved => Value = (T)reference.Resolved((CoreObject)resolved));
             }
 
             Value = optional.Value;
@@ -237,7 +247,8 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
 
     public void DeserializeExpression(JsonNode expressionNode)
     {
-        if (_owner is not IExpressionJsonCodec codec) return;
+        if (_owner is not IExpressionJsonCodec codec)
+            return;
 
         Expression = codec.Read<T>(expressionNode);
     }

@@ -1,18 +1,33 @@
 ﻿using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-
 using Beutl.Media;
 
 namespace Beutl.Graphics;
 
 [StructLayout(LayoutKind.Sequential)]
 public readonly struct ColorMatrix(
-    float m11, float m12, float m13, float m14, float m15,
-    float m21, float m22, float m23, float m24, float m25,
-    float m31, float m32, float m33, float m34, float m35,
-    float m41, float m42, float m43, float m44, float m45)
-    : IEquatable<ColorMatrix>
+    float m11,
+    float m12,
+    float m13,
+    float m14,
+    float m15,
+    float m21,
+    float m22,
+    float m23,
+    float m24,
+    float m25,
+    float m31,
+    float m32,
+    float m33,
+    float m34,
+    float m35,
+    float m41,
+    float m42,
+    float m43,
+    float m44,
+    float m45
+) : IEquatable<ColorMatrix>
 {
     // csharpier-ignore
     public static ColorMatrix Identity { get; } =
@@ -70,10 +85,27 @@ public readonly struct ColorMatrix(
             throw new ArgumentException("'span'の長さは20以上である必要がある");
 
         return new ColorMatrix(
-            span[0], span[1], span[2], span[3], span[4],
-            span[5], span[6], span[7], span[8], span[9],
-            span[10], span[11], span[12], span[13], span[14],
-            span[15], span[16], span[17], span[18], span[19]);
+            span[0],
+            span[1],
+            span[2],
+            span[3],
+            span[4],
+            span[5],
+            span[6],
+            span[7],
+            span[8],
+            span[9],
+            span[10],
+            span[11],
+            span[12],
+            span[13],
+            span[14],
+            span[15],
+            span[16],
+            span[17],
+            span[18],
+            span[19]
+        );
     }
 
     public static ColorMatrix CreateSaturate(float s)
@@ -118,29 +150,7 @@ public readonly struct ColorMatrix(
 
     public float[] ToArray()
     {
-        return
-        [
-            M11,
-            M12,
-            M13,
-            M14,
-            M15,
-            M21,
-            M22,
-            M23,
-            M24,
-            M25,
-            M31,
-            M32,
-            M33,
-            M34,
-            M35,
-            M41,
-            M42,
-            M43,
-            M44,
-            M45,
-        ];
+        return [M11, M12, M13, M14, M15, M21, M22, M23, M24, M25, M31, M32, M33, M34, M35, M41, M42, M43, M44, M45];
     }
 
     internal void ToArrayForSkia(float[] array)
@@ -192,7 +202,8 @@ public readonly struct ColorMatrix(
             (byte)MathF.Round(newA * 255),
             (byte)MathF.Round(newR * 255),
             (byte)MathF.Round(newG * 255),
-            (byte)MathF.Round(newB * 255));
+            (byte)MathF.Round(newB * 255)
+        );
     }
 
     public static ColorMatrix operator *(in ColorMatrix left, in ColorMatrix right)
@@ -260,11 +271,30 @@ public readonly struct ColorMatrix(
     {
         CultureInfo ci = CultureInfo.CurrentCulture;
 
-        return string.Format(ci, "{{ {{M00:{0} M01:{1} M02:{2} M03:{3} M04:{4}}} {{M10:{5} M11:{6} M12:{7} M13:{8} M14:{9}}} {{M20:{10} M21:{11} M22:{12} M23:{13} M24:{14}}} {{M30:{15} M31:{16} M32:{17} M33:{18} M34:{19}}} }}",
-                             M11.ToString(ci), M12.ToString(ci), M13.ToString(ci), M14.ToString(ci), M15.ToString(ci),
-                             M21.ToString(ci), M22.ToString(ci), M23.ToString(ci), M24.ToString(ci), M25.ToString(ci),
-                             M31.ToString(ci), M32.ToString(ci), M33.ToString(ci), M34.ToString(ci), M35.ToString(ci),
-                             M41.ToString(ci), M42.ToString(ci), M43.ToString(ci), M44.ToString(ci), M45.ToString(ci));
+        return string.Format(
+            ci,
+            "{{ {{M00:{0} M01:{1} M02:{2} M03:{3} M04:{4}}} {{M10:{5} M11:{6} M12:{7} M13:{8} M14:{9}}} {{M20:{10} M21:{11} M22:{12} M23:{13} M24:{14}}} {{M30:{15} M31:{16} M32:{17} M33:{18} M34:{19}}} }}",
+            M11.ToString(ci),
+            M12.ToString(ci),
+            M13.ToString(ci),
+            M14.ToString(ci),
+            M15.ToString(ci),
+            M21.ToString(ci),
+            M22.ToString(ci),
+            M23.ToString(ci),
+            M24.ToString(ci),
+            M25.ToString(ci),
+            M31.ToString(ci),
+            M32.ToString(ci),
+            M33.ToString(ci),
+            M34.ToString(ci),
+            M35.ToString(ci),
+            M41.ToString(ci),
+            M42.ToString(ci),
+            M43.ToString(ci),
+            M44.ToString(ci),
+            M45.ToString(ci)
+        );
     }
 
     internal static void CreateSaturateMatrix(float s, Span<float> span)
@@ -284,7 +314,6 @@ public readonly struct ColorMatrix(
         span[15] = span[16] = span[17] = 0;
         span[18] = 1;
         span[19] = 0;
-
     }
 
     internal static void CreateHueRotateMatrix(float hue, Span<float> span)

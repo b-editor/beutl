@@ -35,15 +35,22 @@ public sealed class PlayerFooterPanel : Panel
             ? new Size(Math.Max(SidesWidth, CenterSize.Width), SidesHeight + CenterSize.Height)
             : new Size(
                 Math.Max(Math.Max(LeadingSize.Width, TrailingSize.Width), CenterSize.Width),
-                LeadingSize.Height + TrailingSize.Height + CenterSize.Height);
+                LeadingSize.Height + TrailingSize.Height + CenterSize.Height
+            );
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
         bool singleRow = SingleRowWidth <= finalSize.Width;
         bool sidesShareRow = SidesWidth <= finalSize.Width;
-        double leadingHeight = singleRow ? finalSize.Height : sidesShareRow ? SidesHeight : LeadingSize.Height;
-        double trailingHeight = singleRow ? finalSize.Height : sidesShareRow ? SidesHeight : TrailingSize.Height;
+        double leadingHeight =
+            singleRow ? finalSize.Height
+            : sidesShareRow ? SidesHeight
+            : LeadingSize.Height;
+        double trailingHeight =
+            singleRow ? finalSize.Height
+            : sidesShareRow ? SidesHeight
+            : TrailingSize.Height;
         double trailingY = sidesShareRow ? 0 : leadingHeight;
         double centerX = (finalSize.Width - CenterSize.Width) / 2;
 
@@ -51,13 +58,17 @@ public sealed class PlayerFooterPanel : Panel
             Children[0].Arrange(new Rect(0, 0, LeadingSize.Width, leadingHeight));
         if (Children.Count > 1)
         {
-            Children[1].Arrange(singleRow
-                ? new Rect(centerX, 0, CenterSize.Width, finalSize.Height)
-                : new Rect(centerX, trailingY + trailingHeight, CenterSize.Width, CenterSize.Height));
+            Children[1]
+                .Arrange(
+                    singleRow
+                        ? new Rect(centerX, 0, CenterSize.Width, finalSize.Height)
+                        : new Rect(centerX, trailingY + trailingHeight, CenterSize.Width, CenterSize.Height)
+                );
         }
 
         if (Children.Count > 2)
-            Children[2].Arrange(new Rect(finalSize.Width - TrailingSize.Width, trailingY, TrailingSize.Width, trailingHeight));
+            Children[2]
+                .Arrange(new Rect(finalSize.Width - TrailingSize.Width, trailingY, TrailingSize.Width, trailingHeight));
 
         return finalSize;
     }

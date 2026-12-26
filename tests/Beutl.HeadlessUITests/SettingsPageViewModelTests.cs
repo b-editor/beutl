@@ -41,7 +41,11 @@ public sealed class SettingsPageViewModelTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(viewModel.ProxyStoreMaxTotalGiB.Value, Is.EqualTo(500d), "TextBox must re-sync to the clamped value.");
+                Assert.That(
+                    viewModel.ProxyStoreMaxTotalGiB.Value,
+                    Is.EqualTo(500d),
+                    "TextBox must re-sync to the clamped value."
+                );
                 Assert.That(config.MaxTotalBytes.Value, Is.EqualTo(ProxyStoreConfig.MaxTotalBytesLimit));
             });
         }
@@ -73,8 +77,11 @@ public sealed class SettingsPageViewModelTests
         autoScroll.SelectedIndex = (int)TimelineAutoScrollMode.AlwaysFollow;
         Assert.That(config.TimelineAutoScrollMode.Value, Is.EqualTo(TimelineAutoScrollMode.AlwaysFollow));
         autoScroll.SelectedIndex = -1;
-        Assert.That(config.TimelineAutoScrollMode.Value, Is.EqualTo(TimelineAutoScrollMode.AlwaysFollow),
-            "No selection writes nothing.");
+        Assert.That(
+            config.TimelineAutoScrollMode.Value,
+            Is.EqualTo(TimelineAutoScrollMode.AlwaysFollow),
+            "No selection writes nothing."
+        );
 
         var layerSize = Input<ComboBox>(page, SettingsStrings.TimelineLayerSize);
         TimelineLayerSize[] sizes = [TimelineLayerSize.Small, TimelineLayerSize.Medium, TimelineLayerSize.Large];
@@ -98,24 +105,33 @@ public sealed class SettingsPageViewModelTests
         IProperty<string?> setting = configuration.EditorConfig.DefaultProjectDirectory;
         using var viewModel = new EditorSettingsPageViewModel(configuration);
         var page = new EditorSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 700,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         var folder = new Mock<IStorageFolder>();
         folder.SetupGet(x => x.Path).Returns(new Uri(projects));
         IReadOnlyList<IStorageFolder> picked = [];
         int picks = 0;
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
-        storage.Setup(x => x.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>())).ReturnsAsync(() =>
-        {
-            picks++;
-            return picked;
-        });
+        storage
+            .Setup(x => x.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>()))
+            .ReturnsAsync(() =>
+            {
+                picks++;
+                return picked;
+            });
         storage.Setup(x => x.TryGetFolderFromPathAsync(It.IsAny<Uri>())).ReturnsAsync(folder.Object);
         TestStorageProviderFactory.SetProvider(window, storage.Object);
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            OptionsDisplayItem row = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+            OptionsDisplayItem row = page.GetVisualDescendants()
+                .OfType<OptionsDisplayItem>()
                 .Single(x => Equals(x.Header, SettingsStrings.DefaultProjectDirectory));
             var box = (TextBox)row.ActionButton!;
             var browse = (Button)box.InnerRightContent!;
@@ -145,9 +161,14 @@ public sealed class SettingsPageViewModelTests
             HeadlessCapture.SaveIfRequested(window, nameof(SettingsPageViewModelTests), "default-location-chosen");
 
             await BrowseAsync();
-            storage.Verify(x => x.OpenFolderPickerAsync(
-                    It.Is<FolderPickerOpenOptions>(options => options.SuggestedStartLocation == folder.Object)),
-                Times.Once, "The picker starts in the folder chosen before.");
+            storage.Verify(
+                x =>
+                    x.OpenFolderPickerAsync(
+                        It.Is<FolderPickerOpenOptions>(options => options.SuggestedStartLocation == folder.Object)
+                    ),
+                Times.Once,
+                "The picker starts in the folder chosen before."
+            );
 
             box.Text = $" {missing} ";
             Assert.That(setting.Value, Is.EqualTo(missing));
@@ -188,7 +209,13 @@ public sealed class SettingsPageViewModelTests
         EditorConfig config = configuration.EditorConfig;
         using var viewModel = new EditorSettingsPageViewModel(configuration);
         var page = new EditorSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 700,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -197,7 +224,8 @@ public sealed class SettingsPageViewModelTests
             timeout.BringIntoView();
             HeadlessTestHelpers.Render(3);
             HeadlessCapture.SaveIfRequested(window, nameof(SettingsPageViewModelTests), "idle-unload");
-            OptionsDisplayItem timeoutRow = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+            OptionsDisplayItem timeoutRow = page.GetVisualDescendants()
+                .OfType<OptionsDisplayItem>()
                 .Single(row => Equals(row.Header, SettingsStrings.IdleUnloadTimeoutMinutes));
 
             Assert.Multiple(() =>
@@ -233,26 +261,38 @@ public sealed class SettingsPageViewModelTests
         config.ToneMappingMode.Value = UIToneMappingOperator.Auto;
         using var viewModel = new PreviewSettingsPageViewModel(config);
         var page = new PreviewSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 700,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            OptionsDisplayItem row = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+            OptionsDisplayItem row = page.GetVisualDescendants()
+                .OfType<OptionsDisplayItem>()
                 .Single(x => Equals(x.Header, SettingsStrings.ToneMappingMode));
             row.BringIntoView();
             HeadlessTestHelpers.Render(3);
             var comboBox = (ComboBox)row.ActionButton!;
 
-            Assert.That(comboBox.Items.Cast<ComboBoxItem>().Select(x => x.Content), Is.EqualTo(new object[]
-            {
-                SettingsStrings.ToneMappingMode_Auto,
-                SettingsStrings.ToneMappingMode_None,
-                SettingsStrings.ToneMappingMode_Reinhard,
-                SettingsStrings.ToneMappingMode_ACES,
-                SettingsStrings.ToneMappingMode_Hable,
-                SettingsStrings.ToneMappingMode_FitToDisplay
-            }));
+            Assert.That(
+                comboBox.Items.Cast<ComboBoxItem>().Select(x => x.Content),
+                Is.EqualTo(
+                    new object[]
+                    {
+                        SettingsStrings.ToneMappingMode_Auto,
+                        SettingsStrings.ToneMappingMode_None,
+                        SettingsStrings.ToneMappingMode_Reinhard,
+                        SettingsStrings.ToneMappingMode_ACES,
+                        SettingsStrings.ToneMappingMode_Hable,
+                        SettingsStrings.ToneMappingMode_FitToDisplay,
+                    }
+                )
+            );
             Assert.That(comboBox.SelectedIndex, Is.Zero);
 
             config.ToneMappingMode.Value = UIToneMappingOperator.None;
@@ -261,8 +301,12 @@ public sealed class SettingsPageViewModelTests
 
             UIToneMappingOperator[] listed =
             [
-                UIToneMappingOperator.Auto, UIToneMappingOperator.None, UIToneMappingOperator.Reinhard,
-                UIToneMappingOperator.ACES, UIToneMappingOperator.Hable, UIToneMappingOperator.FitToDisplay
+                UIToneMappingOperator.Auto,
+                UIToneMappingOperator.None,
+                UIToneMappingOperator.Reinhard,
+                UIToneMappingOperator.ACES,
+                UIToneMappingOperator.Hable,
+                UIToneMappingOperator.FitToDisplay,
             ];
             for (int index = listed.Length - 1; index >= 0; index--)
             {
@@ -271,7 +315,11 @@ public sealed class SettingsPageViewModelTests
             }
 
             comboBox.SelectedIndex = -1;
-            Assert.That(config.ToneMappingMode.Value, Is.EqualTo(UIToneMappingOperator.Auto), "No selection writes nothing.");
+            Assert.That(
+                config.ToneMappingMode.Value,
+                Is.EqualTo(UIToneMappingOperator.Auto),
+                "No selection writes nothing."
+            );
             comboBox.SelectedIndex = 0;
             Assert.That(config.ToneMappingMode.Value, Is.EqualTo(UIToneMappingOperator.Auto));
             HeadlessTestHelpers.Render(3);
@@ -302,7 +350,9 @@ public sealed class SettingsPageViewModelTests
         source.SelectedIndex = (int)PreviewSourceMode.ForceOriginal;
         Assert.That(config.PreviewSourceMode.Value, Is.EqualTo(PreviewSourceMode.ForceOriginal));
 
-        Slider exposure = Input<StackPanel>(page, SettingsStrings.ToneMappingExposure).Children.OfType<Slider>().Single();
+        Slider exposure = Input<StackPanel>(page, SettingsStrings.ToneMappingExposure)
+            .Children.OfType<Slider>()
+            .Single();
         Assert.That(exposure.Value, Is.EqualTo(config.ToneMappingExposure.Value));
         exposure.Value = 1.5;
         Assert.That(config.ToneMappingExposure.Value, Is.EqualTo(1.5f));
@@ -420,9 +470,13 @@ public sealed class SettingsPageViewModelTests
         });
     }
 
-    private static T Input<T>(Control page, string title) where T : Control
-        => (T)page.GetVisualDescendants().OfType<OptionsDisplayItem>()
-            .Single(row => Equals(row.Header, title)).ActionButton!;
+    private static T Input<T>(Control page, string title)
+        where T : Control =>
+        (T)
+            page.GetVisualDescendants()
+                .OfType<OptionsDisplayItem>()
+                .Single(row => Equals(row.Header, title))
+                .ActionButton!;
 
     private static void CheckToggle(Control page, string title, IProperty<bool> setting)
     {

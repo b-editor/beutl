@@ -9,7 +9,8 @@ namespace Beutl.Services;
 internal sealed class RemoteMaterials(
     RemoteProjectCatalog catalog,
     IRemoteReceivedFiles received,
-    Func<RemoteSession, string> accountOf)
+    Func<RemoteSession, string> accountOf
+)
 {
     private static readonly object s_importGate = new();
     private readonly Dictionary<string, RemoteMaterial> _imported = new(StringComparer.Ordinal);
@@ -17,12 +18,18 @@ internal sealed class RemoteMaterials(
     public void Register(RemoteMethods methods)
     {
         const string capability = RemoteMaterialMethods.Capability;
-        methods.Add<RemoteImportMaterialParams, RemoteMaterial>(capability, RemoteMaterialMethods.Import,
-            (session, parameters, cancellationToken) => ImportAsync(session, parameters, cancellationToken));
+        methods.Add<RemoteImportMaterialParams, RemoteMaterial>(
+            capability,
+            RemoteMaterialMethods.Import,
+            (session, parameters, cancellationToken) => ImportAsync(session, parameters, cancellationToken)
+        );
     }
 
-    private async Task<RemoteMaterial> ImportAsync(RemoteSession session, RemoteImportMaterialParams parameters,
-        CancellationToken cancellationToken)
+    private async Task<RemoteMaterial> ImportAsync(
+        RemoteSession session,
+        RemoteImportMaterialParams parameters,
+        CancellationToken cancellationToken
+    )
     {
         string accountId = accountOf(session);
         string projectFile = await catalog.GetFileAsync(parameters.ProjectId, cancellationToken).ConfigureAwait(false);
@@ -39,38 +46,48 @@ internal sealed class RemoteMaterials(
             }
         }
         if (!received.TryGetReceived(parameters.FileId, accountId, out RemoteFileReceived file))
-            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                "The uploaded file is not available any more. Send it again.");
+            throw new RemoteRpcException(
+                RemoteErrorCodes.InvalidParams,
+                "The uploaded file is not available any more. Send it again."
+            );
         if (!File.Exists(file.Path))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The uploaded file is missing.");
         string name = SafeFileName(string.IsNullOrWhiteSpace(parameters.Name) ? file.Name : parameters.Name);
-        return await Task.Run(() =>
-        {
-            lock (s_importGate)
-            {
-                if (_imported.TryGetValue(key, out RemoteMaterial? existing) && File.Exists(existing.Path))
+        return await Task.Run(
+                () =>
                 {
-                    EnsureCachedMaterial(projectDirectory, directory, existing.Path);
-                    return existing;
-                }
-                EnsureSafeDirectory(projectDirectory, directory);
-                Directory.CreateDirectory(directory);
-                cancellationToken.ThrowIfCancellationRequested();
-                string chosen = UniqueDestination(directory, name);
-                EnsureSafeDirectory(projectDirectory, chosen);
-                File.Copy(file.Path, chosen, overwrite: false);
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    File.Delete(chosen);
-                    cancellationToken.ThrowIfCancellationRequested();
-                }
-                string finalName = Path.GetFileName(chosen);
-                var material = new RemoteMaterial(finalName, Path.GetFileNameWithoutExtension(finalName),
-                    file.MediaType, chosen, MediaFileMatcher.IsImage(finalName));
-                _imported[key] = material;
-                return material;
-            }
-        }, cancellationToken)
+                    lock (s_importGate)
+                    {
+                        if (_imported.TryGetValue(key, out RemoteMaterial? existing) && File.Exists(existing.Path))
+                        {
+                            EnsureCachedMaterial(projectDirectory, directory, existing.Path);
+                            return existing;
+                        }
+                        EnsureSafeDirectory(projectDirectory, directory);
+                        Directory.CreateDirectory(directory);
+                        cancellationToken.ThrowIfCancellationRequested();
+                        string chosen = UniqueDestination(directory, name);
+                        EnsureSafeDirectory(projectDirectory, chosen);
+                        File.Copy(file.Path, chosen, overwrite: false);
+                        if (cancellationToken.IsCancellationRequested)
+                        {
+                            File.Delete(chosen);
+                            cancellationToken.ThrowIfCancellationRequested();
+                        }
+                        string finalName = Path.GetFileName(chosen);
+                        var material = new RemoteMaterial(
+                            finalName,
+                            Path.GetFileNameWithoutExtension(finalName),
+                            file.MediaType,
+                            chosen,
+                            MediaFileMatcher.IsImage(finalName)
+                        );
+                        _imported[key] = material;
+                        return material;
+                    }
+                },
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
@@ -79,18 +96,27 @@ internal sealed class RemoteMaterials(
         string root = Path.GetFullPath(projectDirectory);
         string full = Path.GetFullPath(path);
         string relative = Path.GetRelativePath(root, full);
-        if (Path.IsPathRooted(relative) || relative == ".."
-            || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                "The project's materials folder is outside the project.");
+        if (
+            Path.IsPathRooted(relative)
+            || relative == ".."
+            || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+        )
+            throw new RemoteRpcException(
+                RemoteErrorCodes.InvalidParams,
+                "The project's materials folder is outside the project."
+            );
         string current = root;
         foreach (string component in relative.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
         {
             current = Path.Combine(current, component);
-            if (ProjectAssetPaths.GetAttributes(current) is { } attributes
-                && attributes.HasFlag(FileAttributes.ReparsePoint))
-                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                    "The project's materials folder cannot pass through a link.");
+            if (
+                ProjectAssetPaths.GetAttributes(current) is { } attributes
+                && attributes.HasFlag(FileAttributes.ReparsePoint)
+            )
+                throw new RemoteRpcException(
+                    RemoteErrorCodes.InvalidParams,
+                    "The project's materials folder cannot pass through a link."
+                );
         }
     }
 
@@ -99,18 +125,26 @@ internal sealed class RemoteMaterials(
         EnsureSafeDirectory(projectDirectory, directory);
         EnsureSafeDirectory(projectDirectory, path);
         string relative = Path.GetRelativePath(directory, Path.GetFullPath(path));
-        if (Path.IsPathRooted(relative) || relative == ".."
-            || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                "The cached material is outside the project's materials folder.");
+        if (
+            Path.IsPathRooted(relative)
+            || relative == ".."
+            || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+        )
+            throw new RemoteRpcException(
+                RemoteErrorCodes.InvalidParams,
+                "The cached material is outside the project's materials folder."
+            );
     }
 
     private static string SafeFileName(string name)
     {
         string fileName = Path.GetFileName(name);
         char[] invalid = Path.GetInvalidFileNameChars();
-        string sanitized = new string(fileName.Where(character =>
-            !char.IsControl(character) && !invalid.Contains(character)).ToArray()).Trim().TrimEnd('.');
+        string sanitized = new string(
+            fileName.Where(character => !char.IsControl(character) && !invalid.Contains(character)).ToArray()
+        )
+            .Trim()
+            .TrimEnd('.');
         if (sanitized.Length == 0)
             return "material";
         string extension = Path.GetExtension(sanitized);

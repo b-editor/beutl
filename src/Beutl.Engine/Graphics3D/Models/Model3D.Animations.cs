@@ -20,9 +20,9 @@ public sealed partial class Model3D
         ImmutableArray<ModelNodePlan> plans = CreateNodePlans(source, root);
         return [.. Enumerable.Range(0, names.Count).Where(index => plans.Any(plan => Moves(plan, index)))];
 
-        static bool Moves(ModelNodePlan plan, int index)
-            => (!plan.Node.Animations.IsEmpty && plan.Node.Animations[index] != null)
-                || plan.Children.Any(child => Moves(child, index));
+        static bool Moves(ModelNodePlan plan, int index) =>
+            (!plan.Node.Animations.IsEmpty && plan.Node.Animations[index] != null)
+            || plan.Children.Any(child => Moves(child, index));
     }
 
     internal bool CanApplyAnimation() => FindAnimationTargets().Count > 0;
@@ -39,7 +39,8 @@ public sealed partial class Model3D
         void Apply(
             IExpressionProperty<Vector3> property,
             ImmutableArray<ModelNodeAnimation?> animations,
-            Func<ModelNodeAnimation, ImmutableArray<ModelAnimationKey>> getKeys)
+            Func<ModelNodeAnimation, ImmutableArray<ModelAnimationKey>> getKeys
+        )
         {
             ImmutableArray<ModelAnimationKey> keys = animations[index] is { } chosen ? getKeys(chosen) : [];
             if (!keys.IsEmpty)
@@ -47,17 +48,21 @@ public sealed partial class Model3D
                 var animation = new KeyFrameAnimation<Vector3>();
                 foreach (ModelAnimationKey key in keys)
                 {
-                    animation.KeyFrames.Add(new KeyFrame<Vector3>
-                    {
-                        KeyTime = { Value = MediaTime.FromSeconds(key.Time) },
-                        Value = { Value = key.Value },
-                    });
+                    animation.KeyFrames.Add(
+                        new KeyFrame<Vector3>
+                        {
+                            KeyTime = { Value = MediaTime.FromSeconds(key.Time) },
+                            Value = { Value = key.Value },
+                        }
+                    );
                 }
 
                 property.SetKeyFrameAnimation(animation);
             }
-            else if (property.GetKeyFrameAnimation() is { } current
-                && animations.Any(animation => animation != null && IsMadeFrom(current, getKeys(animation))))
+            else if (
+                property.GetKeyFrameAnimation() is { } current
+                && animations.Any(animation => animation != null && IsMadeFrom(current, getKeys(animation)))
+            )
             {
                 property.SetKeyFrameAnimation<Vector3>(null);
             }
@@ -65,10 +70,11 @@ public sealed partial class Model3D
     }
 
     // Key frames that the user made or changed do not match any animation of the file.
-    private static bool IsMadeFrom(KeyFrameAnimation<Vector3> animation, ImmutableArray<ModelAnimationKey> keys)
-        => !animation.UseGlobalClock.Value
-            && animation.KeyFrames.OfType<KeyFrame<Vector3>>().All(keyFrame => keyFrame.Easing.Value is LinearEasing)
-            && animation.KeyFrames.OfType<KeyFrame<Vector3>>()
+    private static bool IsMadeFrom(KeyFrameAnimation<Vector3> animation, ImmutableArray<ModelAnimationKey> keys) =>
+        !animation.UseGlobalClock.Value
+        && animation.KeyFrames.OfType<KeyFrame<Vector3>>().All(keyFrame => keyFrame.Easing.Value is LinearEasing)
+        && animation
+            .KeyFrames.OfType<KeyFrame<Vector3>>()
             .Select(keyFrame => (keyFrame.KeyTime.Value, keyFrame.Value.Value))
             .SequenceEqual(keys.Select(key => (MediaTime.FromSeconds(key.Time), key.Value)));
 
@@ -119,7 +125,8 @@ public sealed partial class Model3D
                 {
                     foreach (var (node, target) in path.Zip(objects))
                     {
-                        if (IsAnimated(node)) targets[node] = target;
+                        if (IsAnimated(node))
+                            targets[node] = target;
                     }
                 }
             }

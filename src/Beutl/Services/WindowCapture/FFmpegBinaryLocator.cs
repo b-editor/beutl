@@ -1,13 +1,11 @@
 ﻿using System.Diagnostics;
-
 using Beutl.Extensions.FFmpeg;
 
 namespace Beutl.Services.WindowCapture;
 
 internal static class FFmpegBinaryLocator
 {
-    private static string ExecutableFileName =>
-        OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
+    private static string ExecutableFileName => OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
 
     public static string? Find()
     {
@@ -42,7 +40,8 @@ internal static class FFmpegBinaryLocator
                 "runtimes",
                 FFmpegNativeRid.GetWindowsRid(),
                 "native",
-                "ffmpeg.exe");
+                "ffmpeg.exe"
+            );
         }
     }
 
@@ -51,16 +50,19 @@ internal static class FFmpegBinaryLocator
         Process? process = null;
         try
         {
-            process = Process.Start(new ProcessStartInfo
-            {
-                FileName = path,
-                Arguments = "-version",
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            });
-            if (process is null) return false;
+            process = Process.Start(
+                new ProcessStartInfo
+                {
+                    FileName = path,
+                    Arguments = "-version",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                }
+            );
+            if (process is null)
+                return false;
 
             // Drain stdout/stderr so the child does not block on a full pipe when
             // ffmpeg -version produces a long configuration banner.
@@ -73,8 +75,13 @@ internal static class FFmpegBinaryLocator
             {
                 // Disposing the Process object does not terminate the underlying process,
                 // so explicitly kill it to avoid leaving a stray ffmpeg around.
-                try { process.Kill(entireProcessTree: true); }
-                catch { /* best effort */ }
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch
+                { /* best effort */
+                }
                 return false;
             }
 

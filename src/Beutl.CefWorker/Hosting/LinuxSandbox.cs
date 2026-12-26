@@ -28,7 +28,13 @@ internal static class LinuxSandbox
     internal readonly record struct Probe(bool Usable, string? Reason);
 
     /// <summary>Decides whether the sandbox runs, from what the helper says and from what asked for it to be off.</summary>
-    internal static SandboxDecision Decide(string helperPath, Func<string, Probe> probe, bool turnedOff, bool disabledByHost, bool root)
+    internal static SandboxDecision Decide(
+        string helperPath,
+        Func<string, Probe> probe,
+        bool turnedOff,
+        bool disabledByHost,
+        bool root
+    )
     {
         if (turnedOff)
         {
@@ -43,14 +49,18 @@ internal static class LinuxSandbox
         if (root)
         {
             // Chromium exits at start-up when the root user asks for its sandbox, so the worker must not.
-            return new SandboxDecision(false, "Chromium does not run its sandbox for the root user; page processes run without it.");
+            return new SandboxDecision(
+                false,
+                "Chromium does not run its sandbox for the root user; page processes run without it."
+            );
         }
 
         if (!File.Exists(helperPath))
         {
             return new SandboxDecision(
                 false,
-                $"{HelperName}, which starts Chromium's zygote, is not next to the worker, so page processes run without the sandbox.");
+                $"{HelperName}, which starts Chromium's zygote, is not next to the worker, so page processes run without the sandbox."
+            );
         }
 
         Probe result = probe(helperPath);
@@ -59,7 +69,8 @@ internal static class LinuxSandbox
             string reason = string.IsNullOrWhiteSpace(result.Reason) ? "" : $" ({result.Reason.Trim()})";
             return new SandboxDecision(
                 false,
-                $"Chromium's sandbox needs user namespaces, which this system does not give a program without privileges{reason}; page processes run without it.");
+                $"Chromium's sandbox needs user namespaces, which this system does not give a program without privileges{reason}; page processes run without it."
+            );
         }
 
         return new SandboxDecision(true, null);
@@ -78,7 +89,8 @@ internal static class LinuxSandbox
 
         try
         {
-            using Process process = Process.Start(info) ?? throw new InvalidOperationException("The helper did not start.");
+            using Process process = Process.Start(info)
+                ?? throw new InvalidOperationException("The helper did not start.");
             Task<string> error = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(s_probeTimeout))
             {

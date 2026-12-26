@@ -49,7 +49,8 @@ public partial class BeutlApiApplication
         AuthenticatedUser user,
         long authenticationAttempt,
         bool persist,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         lock (_authenticationGate)
@@ -64,11 +65,13 @@ public partial class BeutlApiApplication
         }
     }
 
-    private void SetAuthorization(AuthResponse response)
-        => _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(response.AuthorizationScheme, response.Token);
+    private void SetAuthorization(AuthResponse response) =>
+        _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            response.AuthorizationScheme,
+            response.Token
+        );
 
-    private void ClearAuthorization()
-        => _httpClient.DefaultRequestHeaders.Authorization = null;
+    private void ClearAuthorization() => _httpClient.DefaultRequestHeaders.Authorization = null;
 
     // Callers hold _authenticationGate.
     private void ClearAuthenticatedUser_NoLock()
@@ -88,14 +91,16 @@ public partial class BeutlApiApplication
     internal async Task<AuthenticatedApiResult<T>> SendAuthenticatedAsync<T>(
         Func<string, CancellationToken, Task<T>> send,
         CancellationToken cancellationToken,
-        AuthenticatedUser? expectedUser = null)
+        AuthenticatedUser? expectedUser = null
+    )
     {
         ArgumentNullException.ThrowIfNull(send);
         cancellationToken.ThrowIfCancellationRequested();
 
         using AuthenticatedSessionContext context = await CreateAuthenticatedSessionAsync(
                 expectedUser,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         using IDisposable proofScope = NativeProofHandler.EnterAuthenticationScope(context.Authentication);
         try
@@ -104,10 +109,11 @@ public partial class BeutlApiApplication
             EnsureAuthenticationSessionCurrent(context, cancellationToken);
             return new AuthenticatedApiResult<T>(value, context.User);
         }
-        catch (OperationCanceledException) when (
-            context.AuthenticationToken.IsCancellationRequested
-            && !context.ApplicationToken.IsCancellationRequested
-            && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
+            when (context.AuthenticationToken.IsCancellationRequested
+                && !context.ApplicationToken.IsCancellationRequested
+                && !cancellationToken.IsCancellationRequested
+            )
         {
             throw new AuthenticationRequiredException();
         }
@@ -115,7 +121,8 @@ public partial class BeutlApiApplication
 
     private async ValueTask<AuthenticatedSessionContext> CreateAuthenticatedSessionAsync(
         AuthenticatedUser? expectedUser,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         using CancellationTokenSource lifetimeCts = CreateLifetimeLinkedTokenSource(cancellationToken);
         CancellationToken token = lifetimeCts.Token;
@@ -135,8 +142,7 @@ public partial class BeutlApiApplication
             ObjectDisposedException.ThrowIf(_disposed, this);
             lock (_authenticationGate)
             {
-                if (!ReferenceEquals(_authenticatedUser.Value, user)
-                    || _authenticationSessionCts is null)
+                if (!ReferenceEquals(_authenticatedUser.Value, user) || _authenticationSessionCts is null)
                 {
                     throw new AuthenticationRequiredException();
                 }
@@ -147,21 +153,24 @@ public partial class BeutlApiApplication
                 var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
                     cancellationToken,
                     applicationToken,
-                    authenticationToken);
+                    authenticationToken
+                );
                 return new AuthenticatedSessionContext(
                     user,
                     generation,
                     user.GetAuthenticationState().Response,
                     authenticationToken,
                     applicationToken,
-                    linkedCancellation);
+                    linkedCancellation
+                );
             }
         }
     }
 
     private void EnsureAuthenticationSessionCurrent(
         AuthenticatedSessionContext context,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         context.ApplicationToken.ThrowIfCancellationRequested();
@@ -172,10 +181,7 @@ public partial class BeutlApiApplication
         }
     }
 
-    internal void CommitForAuthenticatedUser(
-        AuthenticatedUser user,
-        Action commit,
-        CancellationToken cancellationToken)
+    internal void CommitForAuthenticatedUser(AuthenticatedUser user, Action commit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(commit);
@@ -183,8 +189,7 @@ public partial class BeutlApiApplication
         lock (_authenticationGate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (!ReferenceEquals(_authenticatedUser.Value, user)
-                || _authenticationSessionCts is null)
+            if (!ReferenceEquals(_authenticatedUser.Value, user) || _authenticationSessionCts is null)
             {
                 throw new AuthenticationRequiredException();
             }
@@ -213,7 +218,8 @@ public partial class BeutlApiApplication
     internal async ValueTask RefreshAuthenticatedUserAsync(
         AuthenticatedUser user,
         bool force,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(user);
         cancellationToken.ThrowIfCancellationRequested();
@@ -225,17 +231,13 @@ public partial class BeutlApiApplication
         lock (_authenticationGate)
         {
             authenticationGeneration = _authenticationGeneration;
-            if (_disposed
-                || !ReferenceEquals(_authenticatedUser.Value, user)
-                || _authenticationSessionCts is null)
+            if (_disposed || !ReferenceEquals(_authenticatedUser.Value, user) || _authenticationSessionCts is null)
             {
                 throw new AuthenticationRequiredException();
             }
 
             sessionToken = _authenticationSessionCts.Token;
-            linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
-                applicationToken,
-                sessionToken);
+            linkedCts = CancellationTokenSource.CreateLinkedTokenSource(applicationToken, sessionToken);
         }
 
         using (linkedCts)
@@ -256,10 +258,11 @@ public partial class BeutlApiApplication
                 await RefreshUnderGateAsync(user, force, authenticationGeneration, sessionToken, token)
                     .ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (
-                sessionToken.IsCancellationRequested
-                && !applicationToken.IsCancellationRequested
-                && !cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException)
+                when (sessionToken.IsCancellationRequested
+                    && !applicationToken.IsCancellationRequested
+                    && !cancellationToken.IsCancellationRequested
+                )
             {
                 throw new AuthenticationRequiredException();
             }
@@ -279,7 +282,8 @@ public partial class BeutlApiApplication
         AuthenticatedUser user,
         AuthResponse response,
         DateTime writeTime,
-        CancellationToken token)
+        CancellationToken token
+    )
     {
         string fileName = UserFilePath;
         if (File.Exists(fileName))
@@ -308,8 +312,7 @@ public partial class BeutlApiApplication
                 else if (fileUser is not null)
                 {
                     SignOutIfCurrent(user);
-                    throw new InvalidOperationException(
-                        "The user may have been changed in another process.");
+                    throw new InvalidOperationException("The user may have been changed in another process.");
                 }
             }
         }
@@ -324,11 +327,10 @@ public partial class BeutlApiApplication
         bool force,
         long authenticationGeneration,
         CancellationToken sessionToken,
-        CancellationToken token)
+        CancellationToken token
+    )
     {
-        using Activity? activity = ActivitySource.StartActivity(
-            "AuthenticatedUser.Refresh",
-            ActivityKind.Client);
+        using Activity? activity = ActivitySource.StartActivity("AuthenticatedUser.Refresh", ActivityKind.Client);
         (AuthResponse response, DateTime writeTime) = user.GetAuthenticationState();
         (response, writeTime) = await ReconcileWithUserFileAsync(user, response, writeTime, token)
             .ConfigureAwait(false);
@@ -344,7 +346,8 @@ public partial class BeutlApiApplication
         // The server accepts a refresh token once, and ends the sign-in on every device when one is sent again. Every
         // Beutl process of this home holds the same saved token, so one of them sends it while the others wait here and
         // then read the token it saved.
-        using FileStream userFileLock = await PackageFileLock.AcquireAsync(UserFilePath + ".lock", token)
+        using FileStream userFileLock = await PackageFileLock
+            .AcquireAsync(UserFilePath + ".lock", token)
             .ConfigureAwait(false);
         (response, writeTime) = await ReconcileWithUserFileAsync(user, response, writeTime, token)
             .ConfigureAwait(false);
@@ -385,12 +388,9 @@ public partial class BeutlApiApplication
         return response.DpopPrivateKey is not null
             ? NativeOAuthClient.RefreshAsync(_httpClient, response, token)
             : Account.Refresh(
-                new RefreshTokenRequest
-                {
-                    RefreshToken = response.RefreshToken,
-                    Token = response.Token,
-                },
-                token);
+                new RefreshTokenRequest { RefreshToken = response.RefreshToken, Token = response.Token },
+                token
+            );
     }
 
     private static async ValueTask<bool> IsInvalidRefreshTokenAsync(ApiException exception)
@@ -422,7 +422,8 @@ public partial class BeutlApiApplication
         long authenticationGeneration,
         AuthResponse response,
         DateTime writeTime,
-        CancellationToken token)
+        CancellationToken token
+    )
     {
         lock (_authenticationGate)
         {

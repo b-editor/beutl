@@ -9,7 +9,14 @@
 /// <param name="TrackIndex">The lane the clip asks for with <c>data-track-index</c>.</param>
 /// <param name="SubOrder">Puts a clip that belongs to another right after it: the sound of a video, after the picture.</param>
 internal readonly record struct HtmlClipLayerInput(
-    string Key, double Start, double End, int? ZIndex, int Order, int? TrackIndex, int SubOrder = 0);
+    string Key,
+    double Start,
+    double End,
+    int? ZIndex,
+    int Order,
+    int? TrackIndex,
+    int SubOrder = 0
+);
 
 /// <summary>What a reading of its file has done to a clip that has an element in the scene.</summary>
 internal enum HtmlClipReading
@@ -32,14 +39,24 @@ internal enum HtmlClipReading
 /// <param name="Layer">The layer that its element is on, counted from the page's.</param>
 /// <param name="IsSound">Whether it is a sound, which needs a layer of its own but is neither above nor below a picture.</param>
 /// <param name="Reading">What this reading of the file has done to it.</param>
-internal readonly record struct HtmlPlacedClip(HtmlClipLayerInput Clip, int Layer, bool IsSound, HtmlClipReading Reading);
+internal readonly record struct HtmlPlacedClip(
+    HtmlClipLayerInput Clip,
+    int Layer,
+    bool IsSound,
+    HtmlClipReading Reading
+);
 
 /// <summary>A clip as the layering sees it when what a person has done on the timeline is written to the file.</summary>
 /// <param name="Clip">The clip as the file has it, with the time that it is to play at.</param>
 /// <param name="Layer">The layer that its element is on; null when it has no element.</param>
 /// <param name="IsMoved">Whether the person has put it on that layer since the file was written.</param>
 /// <param name="Before">Where it played before, from its start to its end in seconds; null when that is the same.</param>
-internal readonly record struct HtmlStackedClip(HtmlClipLayerInput Clip, int? Layer, bool IsMoved, (double Start, double End)? Before = null);
+internal readonly record struct HtmlStackedClip(
+    HtmlClipLayerInput Clip,
+    int? Layer,
+    bool IsMoved,
+    (double Start, double End)? Before = null
+);
 
 /// <summary>
 /// Gives the clips of a composition the layers of a timeline so that its picture is the page's: a clip that paints above another
@@ -63,7 +80,8 @@ internal static class HtmlClipLayers
 
     /// <summary>Puts the clip that is painted under another before it.</summary>
     public static readonly Comparer<HtmlClipLayerInput> PaintOrder = Comparer<HtmlClipLayerInput>.Create(
-        (a, b) => (a.ZIndex ?? 0, a.Order, a.SubOrder).CompareTo((b.ZIndex ?? 0, b.Order, b.SubOrder)));
+        (a, b) => (a.ZIndex ?? 0, a.Order, a.SubOrder).CompareTo((b.ZIndex ?? 0, b.Order, b.SubOrder))
+    );
 
     public static IReadOnlyDictionary<string, int> Assign(IEnumerable<HtmlClipLayerInput> clips) => Assign(clips, []);
 
@@ -90,7 +108,9 @@ internal static class HtmlClipLayers
             if (!held.TryGetValue(clip.Key, out int chosen))
             {
                 // A lane is a row the timeline draws; one above what a timeline shows is the last, and the layers in between are not walked.
-                int preferred = clip.TrackIndex is { } track ? Math.Max(BaseLayer + 1, Math.Min(track, MaxLane) + 1) : BaseLayer + 1;
+                int preferred = clip.TrackIndex is { } track
+                    ? Math.Max(BaseLayer + 1, Math.Min(track, MaxLane) + 1)
+                    : BaseLayer + 1;
                 int ceiling = staying
                     .Where(other => PaintOrder.Compare(other, clip) > 0 && Overlaps(clip, other))
                     .Select(other => held[other.Key] - 1)
@@ -131,7 +151,10 @@ internal static class HtmlClipLayers
         Dictionary<string, int> layers = clips.ToDictionary(c => c.Clip.Key, c => c.Layer, StringComparer.Ordinal);
         Dictionary<string, int> assigned = Assign(
             clips.Select(c => c.Clip),
-            clips.Where(c => c.Reading == HtmlClipReading.Held).ToDictionary(c => c.Clip.Key, c => c.Layer, StringComparer.Ordinal));
+            clips
+                .Where(c => c.Reading == HtmlClipReading.Held)
+                .ToDictionary(c => c.Clip.Key, c => c.Layer, StringComparer.Ordinal)
+        );
         var queue = new Queue<HtmlPlacedClip>();
 
         void Move(HtmlPlacedClip clip)
@@ -222,11 +245,13 @@ internal static class HtmlClipLayers
         }
 
         // Whether the page is to paint the first clip over the second.
-        bool IsOver(int clip, int other)
-            => Overlaps(all[clip].Clip, all[other].Clip)
-                && (all[clip].IsMoved || all[other].IsMoved || !PlayedTogether(clip, other)
+        bool IsOver(int clip, int other) =>
+            Overlaps(all[clip].Clip, all[other].Clip)
+            && (
+                all[clip].IsMoved || all[other].IsMoved || !PlayedTogether(clip, other)
                     ? all[clip].Layer > all[other].Layer
-                    : PaintOrder.Compare(all[clip].Clip, all[other].Clip) > 0);
+                    : PaintOrder.Compare(all[clip].Clip, all[other].Clip) > 0
+            );
 
         var found = new Dictionary<string, int>(StringComparer.Ordinal);
         int[] zIndexes = [.. all.Select(clip => clip.Clip.ZIndex ?? 0)];
@@ -272,6 +297,6 @@ internal static class HtmlClipLayers
     public static bool Overlaps(HtmlClipLayerInput a, HtmlClipLayerInput b) => Overlaps(a.Start, a.End, b.Start, b.End);
 
     /// <summary>As the other overload, for two times in seconds.</summary>
-    public static bool Overlaps(double startA, double endA, double startB, double endB)
-        => Math.Min(endA, endB) - Math.Max(startA, startB) > 0.001;
+    public static bool Overlaps(double startA, double endA, double startB, double endB) =>
+        Math.Min(endA, endB) - Math.Max(startA, startB) > 0.001;
 }

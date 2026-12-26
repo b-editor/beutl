@@ -29,8 +29,14 @@ public sealed class RadialBlurBackendTests
             using var brush = (Brush.Resource)new SolidColorBrush(Colors.Red).ToResource(CompositionContext.Default);
             using var root = new FilterEffectRenderNode(effect.ToResource(CompositionContext.Default));
             root.AddChild(new RectangleRenderNode(new Rect(4, 4, 16, 8), brush, null));
-            using var renderer = new RenderNodeRenderer(root,
-                new RenderNodeRenderRequest { Intent = RenderIntent.Delivery, CacheOptions = RenderCacheOptions.Disabled });
+            using var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Delivery,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             ushort[] expected = Render();
             Assert.That(expected, Has.Some.Not.Zero);
             long misses = renderer.ProgramCacheStatistics.Misses;
@@ -68,8 +74,14 @@ public sealed class RadialBlurBackendTests
             using var brush = (Brush.Resource)new SolidColorBrush(Colors.Red).ToResource(CompositionContext.Default);
             using var root = new FilterEffectRenderNode(effect.ToResource(CompositionContext.Default));
             root.AddChild(new RectangleRenderNode(new Rect(4, 4, 16, 8), brush, null));
-            using var renderer = new RenderNodeRenderer(root,
-                new RenderNodeRenderRequest { Intent = RenderIntent.Delivery, CacheOptions = RenderCacheOptions.Disabled });
+            using var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Delivery,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             Render();
             int retained = renderer.ProgramCacheStatistics.RetainedPrograms;
 
@@ -80,16 +92,22 @@ public sealed class RadialBlurBackendTests
                     Render();
                 // Back on the live context, the renderer lets go of everything it held on the replacement.
                 Render();
-                Assert.That(renderer.ProgramCacheStatistics.RetainedPrograms, Is.GreaterThan(retained),
-                    "the replacement must leave programs in the shared caches, or their release is unobservable");
+                Assert.That(
+                    renderer.ProgramCacheStatistics.RetainedPrograms,
+                    Is.GreaterThan(retained),
+                    "the replacement must leave programs in the shared caches, or their release is unobservable"
+                );
             }
             finally
             {
                 replacement.Dispose();
             }
 
-            Assert.That(renderer.ProgramCacheStatistics.RetainedPrograms, Is.EqualTo(retained),
-                "programs built on a disposed context's device must not outlive it in the shared caches");
+            Assert.That(
+                renderer.ProgramCacheStatistics.RetainedPrograms,
+                Is.EqualTo(retained),
+                "programs built on a disposed context's device must not outlive it in the shared caches"
+            );
 
             void Render()
             {
@@ -106,8 +124,11 @@ public sealed class RadialBlurBackendTests
         using var brush = (Brush.Resource)new SolidColorBrush(Colors.Red).ToResource(CompositionContext.Default);
         using var root = new FilterEffectRenderNode(new RadialBlur().ToResource(CompositionContext.Default));
         root.AddChild(new RectangleRenderNode(bounds, brush, null));
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest { Intent = intent },
-            new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest { Intent = intent },
+            new CpuRenderTargetFactory()
+        );
 
         Assert.Throws<NotSupportedException>(() => renderer.Rasterize().Dispose());
     }
@@ -125,8 +146,13 @@ public sealed class RadialBlurBackendTests
         using var context = new FilterEffectContext(bounds);
         context.ApplyTransactional(resource);
         using var builder = new SKImageFilterBuilder();
-        using var executor = new FilterEffectExecutor(targets, builder, intent,
-            RenderRequestPurpose.Auxiliary, drawableBrushMaterializer: null);
+        using var executor = new FilterEffectExecutor(
+            targets,
+            builder,
+            intent,
+            RenderRequestPurpose.Auxiliary,
+            drawableBrushMaterializer: null
+        );
 
         Assert.Throws<NotSupportedException>(() => executor.Apply(context));
     }
@@ -161,7 +187,8 @@ public sealed class RadialBlurBackendTests
                     MaxWorkingScale = 1,
                     DeviceGridOffset = default(Vector),
                     RenderTargetLeaseSession = session,
-                });
+                }
+            );
             var effect = new RadialBlur { Mode = { Value = mode } };
             using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
             using var context = new FilterEffectContext(bounds);
@@ -170,8 +197,10 @@ public sealed class RadialBlurBackendTests
             if (intent == RenderIntent.Preview)
                 Assert.DoesNotThrow(() => executor.Apply(context));
             else
-                Assert.That(() => executor.Apply(context), Throws.TypeOf<RenderTargetAllocationException>()
-                    .With.Message.Contains("could not allocate"));
+                Assert.That(
+                    () => executor.Apply(context),
+                    Throws.TypeOf<RenderTargetAllocationException>().With.Message.Contains("could not allocate")
+                );
 
             Assert.Multiple(() =>
             {
@@ -191,18 +220,29 @@ public sealed class RadialBlurBackendTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            using var before = new TestShaderNode(ShaderDescription.CurrentPixel(
-                "half4 apply(half4 color) { return color * 0.5; }"));
-            using var radial = new FilterEffectRenderNode(new RadialBlur { Mode = { Value = mode } }
-                .ToResource(CompositionContext.Default));
-            using var after = new TestShaderNode(ShaderDescription.CurrentPixel(
-                "half4 apply(half4 color) { return half4(color.g, color.b, color.r, color.a); }"));
+            using var before = new TestShaderNode(
+                ShaderDescription.CurrentPixel("half4 apply(half4 color) { return color * 0.5; }")
+            );
+            using var radial = new FilterEffectRenderNode(
+                new RadialBlur { Mode = { Value = mode } }.ToResource(CompositionContext.Default)
+            );
+            using var after = new TestShaderNode(
+                ShaderDescription.CurrentPixel(
+                    "half4 apply(half4 color) { return half4(color.g, color.b, color.r, color.a); }"
+                )
+            );
             using var brush = (Brush.Resource)new SolidColorBrush(Colors.Red).ToResource(CompositionContext.Default);
             before.AddChild(new RectangleRenderNode(new Rect(16, 16, 16, 16), brush, null));
             radial.AddChild(before);
             after.AddChild(radial);
-            using var renderer = new RenderNodeRenderer(after,
-                new RenderNodeRenderRequest { Intent = RenderIntent.Delivery, CacheOptions = RenderCacheOptions.Disabled });
+            using var renderer = new RenderNodeRenderer(
+                after,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Delivery,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             using RenderNodeRasterization output = renderer.Rasterize();
             Half[] pixels = output.Bitmap!.GetPixelSpan<Half>().ToArray();
             Assert.That(pixels.Max(value => (float)value), Is.EqualTo(0.5f).Within(0.001f));
@@ -223,7 +263,12 @@ public sealed class RadialBlurBackendTests
     [TestCase(RadialBlurMode.Spin, 2f, false, 32)]
     [TestCase(RadialBlurMode.Zoom, 1f, true, 128)]
     [TestCase(RadialBlurMode.Spin, 1f, true, 128)]
-    public void DefaultRenderer_UsesGlslWithFractionalBoundsAndTransparency(RadialBlurMode mode, float scale, bool crop, int samples)
+    public void DefaultRenderer_UsesGlslWithFractionalBoundsAndTransparency(
+        RadialBlurMode mode,
+        float scale,
+        bool crop,
+        int samples
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -267,16 +312,21 @@ public sealed class RadialBlurBackendTests
             {
                 using var fullRenderer = new RenderNodeRenderer(root, request with { RequestedRegion = null });
                 using RenderNodeRasterization full = fullRenderer.Rasterize();
-                PixelPoint offset = PixelRect.FromRect(output.Bounds, scale).Position
-                                    - PixelRect.FromRect(full.Bounds, scale).Position;
+                PixelPoint offset =
+                    PixelRect.FromRect(output.Bounds, scale).Position - PixelRect.FromRect(full.Bounds, scale).Position;
                 // Interior pixels only (the crop edge antialiases); compositing can round them one half-float step apart.
                 for (int y = 1; y < output.Bitmap.Height - 1; y++)
                 {
-                    ReadOnlySpan<ushort> actual = output.Bitmap.GetRow<ushort>(y).Slice(4, (output.Bitmap.Width - 2) * 4);
+                    ReadOnlySpan<ushort> actual = output
+                        .Bitmap.GetRow<ushort>(y)
+                        .Slice(4, (output.Bitmap.Width - 2) * 4);
                     ReadOnlySpan<ushort> expected = full.Bitmap!.GetRow<ushort>(y + offset.Y)
                         .Slice((offset.X + 1) * 4, actual.Length);
-                    Assert.That(actual.ToArray(), Is.EqualTo(expected.ToArray()).Within(1),
-                        "Cropping must preserve the blur center and sampling positions.");
+                    Assert.That(
+                        actual.ToArray(),
+                        Is.EqualTo(expected.ToArray()).Within(1),
+                        "Cropping must preserve the blur center and sampling positions."
+                    );
                 }
             }
         });
@@ -294,8 +344,12 @@ public sealed class RadialBlurBackendTests
         var whole = new Rect(0, 0, 6100, 120);
         (ushort[] part, List<PixelSize> partSizes) = Render(mode, frame);
         (ushort[] all, List<PixelSize> wholeSizes) = Render(mode, whole);
-        ushort[] framed = [.. Enumerable.Range(0, (int)frame.Height)
-            .SelectMany(y => all.Skip(y * (int)whole.Width * 4).Take((int)frame.Width * 4))];
+        ushort[] framed =
+        [
+            .. Enumerable
+                .Range(0, (int)frame.Height)
+                .SelectMany(y => all.Skip(y * (int)whole.Width * 4).Take((int)frame.Width * 4)),
+        ];
         // The part's samples are counted from a raster at another origin, so nearest sampling can round a texel
         // boundary the other way: one half-float step near zero on CI's SwiftShader.
         (float largest, int at) = LargestDifference(part, framed);
@@ -304,16 +358,24 @@ public sealed class RadialBlurBackendTests
         {
             Assert.That(part, Has.Some.Not.Zero);
             Assert.That(part, Has.Length.EqualTo(framed.Length));
-            Assert.That(largest, Is.LessThanOrEqualTo(0.002f),
-                $"largest difference at ({at / 4 % (int)frame.Width}, {at / 4 / (int)frame.Width})");
-            Assert.That(wholeSizes.Max(static size => size.Width), Is.GreaterThan(1000),
-                "the far value has to be drawn whole when the frame reaches it");
-            Assert.That(partSizes.Select(static size => Math.Max(size.Width, size.Height)),
-                Is.All.LessThanOrEqualTo(512));
+            Assert.That(
+                largest,
+                Is.LessThanOrEqualTo(0.002f),
+                $"largest difference at ({at / 4 % (int)frame.Width}, {at / 4 / (int)frame.Width})"
+            );
+            Assert.That(
+                wholeSizes.Max(static size => size.Width),
+                Is.GreaterThan(1000),
+                "the far value has to be drawn whole when the frame reaches it"
+            );
+            Assert.That(
+                partSizes.Select(static size => Math.Max(size.Width, size.Height)),
+                Is.All.LessThanOrEqualTo(512)
+            );
         });
 
-        static (ushort[] Pixels, List<PixelSize> Sizes) Render(RadialBlurMode mode, Rect domain)
-            => VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        static (ushort[] Pixels, List<PixelSize> Sizes) Render(RadialBlurMode mode, Rect domain) =>
+            VulkanTestEnvironment.InvokeOnRenderThread(() =>
             {
                 var sizes = new List<PixelSize>();
                 var effect = new RadialBlur { Mode = { Value = mode }, Amount = { Value = 30 } };
@@ -322,15 +384,19 @@ public sealed class RadialBlurBackendTests
                 root.AddChild(new RectangleRenderNode(new Rect(20, 20, 60, 40), red, null));
                 root.AddChild(new RectangleRenderNode(new Rect(130, 50, 40, 30), red, null));
                 root.AddChild(new RectangleRenderNode(new Rect(4000, 30, 2000, 50), red, null));
-                using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-                {
-                    Intent = RenderIntent.Delivery,
-                    Purpose = RenderRequestPurpose.Frame,
-                    TargetDomain = domain,
-                    OutputScale = 1,
-                    MaxWorkingScale = 1,
-                    CacheOptions = RenderCacheOptions.Disabled,
-                }, new RecordingTargetFactory(sizes));
+                using var renderer = new RenderNodeRenderer(
+                    root,
+                    new RenderNodeRenderRequest
+                    {
+                        Intent = RenderIntent.Delivery,
+                        Purpose = RenderRequestPurpose.Frame,
+                        TargetDomain = domain,
+                        OutputScale = 1,
+                        MaxWorkingScale = 1,
+                        CacheOptions = RenderCacheOptions.Disabled,
+                    },
+                    new RecordingTargetFactory(sizes)
+                );
                 using RenderTarget destination = RenderTarget.Create((int)domain.Width, (int)domain.Height)!;
                 using (var canvas = new ImmediateCanvas(destination, RenderIntent.Delivery, logicalSize: domain.Size))
                     renderer.Render(canvas);
@@ -346,7 +412,8 @@ public sealed class RadialBlurBackendTests
         for (int i = 0; i < Math.Min(a.Length, b.Length); i++)
         {
             float difference = MathF.Abs(
-                (float)BitConverter.UInt16BitsToHalf(a[i]) - (float)BitConverter.UInt16BitsToHalf(b[i]));
+                (float)BitConverter.UInt16BitsToHalf(a[i]) - (float)BitConverter.UInt16BitsToHalf(b[i])
+            );
             if (difference > largest)
             {
                 largest = difference;

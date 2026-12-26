@@ -28,8 +28,10 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
     private readonly FileThumbnailService _thumbnails;
     private readonly FavoritesManager _favoritesManager;
     private readonly MediaFileSearcher _mediaSearcher;
+
     // Canceled when the tab closes, which stops a copy or move before its next entry.
     private readonly CancellationTokenSource _transferCancellation = new();
+
     // Counts the refreshes that may have found a new package name, so that the header is read again.
     private readonly ReactivePropertySlim<int> _packageNameRefreshes = new();
     private string? _projectDirectory;
@@ -49,12 +51,13 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
     internal Func<ProcessStartInfo, Task<bool>> LaunchFileManagerAsync { get; set; } = FileManagerLauncher.LaunchAsync;
 
     public FileBrowserTabViewModel(IEditorContext editorContext)
-        : this(editorContext, editorContext.GetService<FileBrowserStorageProviderRegistry>())
-    {
-    }
+        : this(editorContext, editorContext.GetService<FileBrowserStorageProviderRegistry>()) { }
 
-    internal FileBrowserTabViewModel(IEditorContext editorContext, FileBrowserStorageProviderRegistry? storageProviders,
-        DirectoryWatcherService? directoryWatcher = null)
+    internal FileBrowserTabViewModel(
+        IEditorContext editorContext,
+        FileBrowserStorageProviderRegistry? storageProviders,
+        DirectoryWatcherService? directoryWatcher = null
+    )
     {
         _editorContext = editorContext;
         ConfirmAsync = dialog => dialog.ShowForEditorAsync(editorContext);
@@ -72,16 +75,20 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
 
         _directoryWatcher.Changed += OnWatchedDirectoryChanged;
         _directoryWatcher.EntriesChanged += RefreshChangedEntries;
-        IsLoadingMediaFiles.Subscribe(loading =>
-        {
-            if (!loading)
-                RemoveDisposedSelections();
-        }).AddTo(_disposables);
+        IsLoadingMediaFiles
+            .Subscribe(loading =>
+            {
+                if (!loading)
+                    RemoveDisposedSelections();
+            })
+            .AddTo(_disposables);
 
         _projectDirectory = EditorContextDirectories.GetProjectOrSceneDirectory(_editorContext);
 
-        Header = RootPath.CombineLatest(ActiveStorageProvider, _packageNameRefreshes,
-                (path, provider, _) => provider?.DisplayName ?? CreateHeader(path))
+        Header = RootPath
+            .CombineLatest(ActiveStorageProvider, _packageNameRefreshes, (path, provider, _) =>
+                provider?.DisplayName ?? CreateHeader(path)
+            )
             .ToReadOnlyReactivePropertySlim(CreateHeader(RootPath.Value))
             .AddTo(_disposables)!;
 
@@ -146,11 +153,17 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         int request = ++_watchRequest;
         // Flat views only display immediate children. Recursing from ~/ needlessly registers
         // every descendant with inotify, including caches and repositories that are not shown.
-        await _directoryWatcher.WatchAsync(path,
-            includeSubdirectories: IsHomeView.Value || ViewMode.Value == FileBrowserViewMode.Tree);
+        await _directoryWatcher.WatchAsync(
+            path,
+            includeSubdirectories: IsHomeView.Value || ViewMode.Value == FileBrowserViewMode.Tree
+        );
 
-        if (_disposed || request != _watchRequest || string.IsNullOrEmpty(path)
-            || path != (IsHomeView.Value ? _projectDirectory : RootPath.Value))
+        if (
+            _disposed
+            || request != _watchRequest
+            || string.IsNullOrEmpty(path)
+            || path != (IsHomeView.Value ? _projectDirectory : RootPath.Value)
+        )
             return;
 
         // Catch up with startup changes while retaining items that still exist and their selection.
@@ -173,7 +186,12 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         try
         {
             bool tree = ViewMode.Value == FileBrowserViewMode.Tree;
-            FileSystemEnumerator.RefreshCollection(_thumbnails, tree ? TreeRootItems : Items, root, includeChildren: tree);
+            FileSystemEnumerator.RefreshCollection(
+                _thumbnails,
+                tree ? TreeRootItems : Items,
+                root,
+                includeChildren: tree
+            );
         }
         catch (DirectoryNotFoundException)
         {
@@ -263,7 +281,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
                     Refresh();
                 }
             },
-            DispatcherPriority.Background);
+            DispatcherPriority.Background
+        );
     }
 
     // The store's name for a package arrives after the tab is drawn, and no file changes when it does.
@@ -280,12 +299,14 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
                 if (!_disposed)
                     ReconcileCurrentView();
             },
-            DispatcherPriority.Background);
+            DispatcherPriority.Background
+        );
     }
 
     private void RefreshChangedEntries(IReadOnlyCollection<string> paths)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
 
         // A deleted directory can no longer be distinguished from a temporary file by its
         // attributes. Refresh home results if a previously displayed favorite/media path is affected.
@@ -302,7 +323,10 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
     {
         bool home = IsHomeView.Value;
         string? root = home ? _projectDirectory : RootPath.Value;
-        var items = home ? ProjectDirectoryItems : ViewMode.Value == FileBrowserViewMode.Tree ? TreeRootItems : Items;
+        var items =
+            home ? ProjectDirectoryItems
+            : ViewMode.Value == FileBrowserViewMode.Tree ? TreeRootItems
+            : Items;
         if (!string.IsNullOrEmpty(root) && !Directory.Exists(root))
         {
             ReconcileCurrentView();
@@ -313,12 +337,22 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         {
             // A recursive deletion reports children too. Remove vanished parent entries before
             // inspecting their children so one missing directory cannot abort the batch.
-            foreach (string directory in directories.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)))
-                         .Distinct(StringComparer.Ordinal).OrderBy(directory => directory.Length))
+            foreach (
+                string directory in directories
+                    .Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)))
+                    .Distinct(StringComparer.Ordinal)
+                    .OrderBy(directory => directory.Length)
+            )
             {
-                if (!string.IsNullOrEmpty(root)
-                    && string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)), directory, StringComparison.Ordinal)
-                    && FileSystemEnumerator.HasEntriesChanged(items, root))
+                if (
+                    !string.IsNullOrEmpty(root)
+                    && string.Equals(
+                        Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)),
+                        directory,
+                        StringComparison.Ordinal
+                    )
+                    && FileSystemEnumerator.HasEntriesChanged(items, root)
+                )
                 {
                     ReconcileCurrentView();
                     return;
@@ -348,10 +382,14 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
     private bool ShouldReconcileHomeView(IReadOnlyCollection<string> paths)
     {
         return paths.Any(path =>
-            FavoriteItems.Any(item => string.Equals(item.FullPath, path, StringComparison.Ordinal)
-                && !(item.IsDirectory ? Directory.Exists(path) : File.Exists(path)))
-            || MediaFileItems.Any(item => item.FullPath.StartsWith(
-                path + Path.DirectorySeparatorChar, StringComparison.Ordinal)));
+            FavoriteItems.Any(item =>
+                string.Equals(item.FullPath, path, StringComparison.Ordinal)
+                && !(item.IsDirectory ? Directory.Exists(path) : File.Exists(path))
+            )
+            || MediaFileItems.Any(item =>
+                item.FullPath.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            )
+        );
     }
 
     private void RemoveDisposedSelections()
@@ -423,8 +461,9 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         foreach (string segment in segments)
         {
             accumulated = Path.Combine(accumulated, segment);
-            BreadcrumbItems.Add(new BreadcrumbPathItem(
-                PackageInstaller.FindDataPackageDisplayName(accumulated) ?? segment, accumulated));
+            BreadcrumbItems.Add(
+                new BreadcrumbPathItem(PackageInstaller.FindDataPackageDisplayName(accumulated) ?? segment, accumulated)
+            );
         }
     }
 
@@ -530,14 +569,19 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
 
     public void ReadFromJson(JsonObject json)
     {
-        if (json.TryGetPropertyValueAsJsonValue("RootPath", out string? rootPath)
-            && !string.IsNullOrEmpty(rootPath) && Directory.Exists(rootPath))
+        if (
+            json.TryGetPropertyValueAsJsonValue("RootPath", out string? rootPath)
+            && !string.IsNullOrEmpty(rootPath)
+            && Directory.Exists(rootPath)
+        )
         {
             RootPath.Value = rootPath;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("ViewMode", out int viewModeInt)
-            && Enum.IsDefined(typeof(FileBrowserViewMode), viewModeInt))
+        if (
+            json.TryGetPropertyValueAsJsonValue("ViewMode", out int viewModeInt)
+            && Enum.IsDefined(typeof(FileBrowserViewMode), viewModeInt)
+        )
         {
             ViewMode.Value = (FileBrowserViewMode)viewModeInt;
         }
@@ -570,7 +614,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _transferCancellation.Cancel();
         CloseProjectAssets();

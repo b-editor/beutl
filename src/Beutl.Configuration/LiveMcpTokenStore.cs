@@ -32,8 +32,8 @@ public static class LiveMcpTokenStore
         }
 
         string token = ReadLegacyToken(Path.Combine(directory, "settings.json"))
-                       ?? (!string.IsNullOrWhiteSpace(legacyToken) ? legacyToken : null)
-                       ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+            ?? (!string.IsNullOrWhiteSpace(legacyToken) ? legacyToken : null)
+            ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         return PublishToken(path, token);
     }
 
@@ -46,7 +46,7 @@ public static class LiveMcpTokenStore
             {
                 Mode = FileMode.CreateNew,
                 Access = FileAccess.Write,
-                Share = FileShare.None
+                Share = FileShare.None,
             };
             if (!OperatingSystem.IsWindows())
                 options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
@@ -58,7 +58,10 @@ public static class LiveMcpTokenStore
                 stream.Flush(flushToDisk: true);
             }
             string publishedToken = token;
-            try { PublishFile(temporary, path); }
+            try
+            {
+                PublishFile(temporary, path);
+            }
             catch (IOException)
             {
                 if (ReadToken(path) is { } winner)
@@ -71,7 +74,10 @@ public static class LiveMcpTokenStore
         }
         finally
         {
-            try { File.Delete(temporary); }
+            try
+            {
+                File.Delete(temporary);
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
@@ -85,17 +91,31 @@ public static class LiveMcpTokenStore
             using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             document = JsonNode.Parse(stream);
         }
-        catch (FileNotFoundException) { return null; }
-        catch (DirectoryNotFoundException) { return null; }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
+        }
         catch (JsonException ex)
         {
-            throw new InvalidDataException("The live MCP token store is invalid; refusing to replace the saved token.", ex);
+            throw new InvalidDataException(
+                "The live MCP token store is invalid; refusing to replace the saved token.",
+                ex
+            );
         }
 
-        if (document is JsonObject obj && obj["schemaVersion"] is JsonValue version
-            && version.TryGetValue<int>(out int schemaVersion) && schemaVersion == 1
-            && obj["token"] is JsonValue value && value.TryGetValue<string>(out string? token)
-            && !string.IsNullOrWhiteSpace(token))
+        if (
+            document is JsonObject obj
+            && obj["schemaVersion"] is JsonValue version
+            && version.TryGetValue<int>(out int schemaVersion)
+            && schemaVersion == 1
+            && obj["token"] is JsonValue value
+            && value.TryGetValue<string>(out string? token)
+            && !string.IsNullOrWhiteSpace(token)
+        )
             return token;
 
         throw new InvalidDataException("The live MCP token store is invalid; refusing to replace the saved token.");
@@ -111,8 +131,14 @@ public static class LiveMcpTokenStore
             using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             document = JsonNode.Parse(stream);
         }
-        catch (FileNotFoundException) { return null; }
-        catch (DirectoryNotFoundException) { return null; }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
+        }
         catch (JsonException ex)
         {
             throw new InvalidDataException("Cannot migrate the live MCP token from invalid settings.", ex);
@@ -120,9 +146,12 @@ public static class LiveMcpTokenStore
 
         if (document is not JsonObject obj)
             throw new InvalidDataException("Cannot migrate the live MCP token from invalid settings.");
-        if (obj["AiAgent"] is JsonObject section
-            && section["LiveMcpToken"] is JsonValue value && value.TryGetValue<string>(out string? token)
-            && !string.IsNullOrWhiteSpace(token))
+        if (
+            obj["AiAgent"] is JsonObject section
+            && section["LiveMcpToken"] is JsonValue value
+            && value.TryGetValue<string>(out string? token)
+            && !string.IsNullOrWhiteSpace(token)
+        )
             return token;
         return null;
     }
@@ -133,7 +162,7 @@ public static class LiveMcpTokenStore
         {
             Mode = FileMode.OpenOrCreate,
             Access = FileAccess.ReadWrite,
-            Share = FileShare.None
+            Share = FileShare.None,
         };
         if (!OperatingSystem.IsWindows())
             options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
@@ -148,7 +177,10 @@ public static class LiveMcpTokenStore
                 FileStream stream = new(path, options);
                 // FileShare locking on Unix is best-effort in .NET. Require the actual lock;
                 // an unsupported filesystem must not silently allow two token creators.
-                if (!OperatingSystem.IsWindows() && Flock(stream.SafeFileHandle, UnixLockExclusive | UnixLockNonBlocking) != 0)
+                if (
+                    !OperatingSystem.IsWindows()
+                    && Flock(stream.SafeFileHandle, UnixLockExclusive | UnixLockNonBlocking) != 0
+                )
                 {
                     int error = Marshal.GetLastPInvokeError();
                     stream.Dispose();
@@ -174,8 +206,10 @@ public static class LiveMcpTokenStore
         // No REPLACE_EXISTING: another publisher's credential must never be overwritten.
         const uint WriteThrough = 0x8;
         if (!MoveFileEx(temporary, destination, WriteThrough))
-            throw new IOException("Cannot publish the live MCP token store.",
-                new Win32Exception(Marshal.GetLastPInvokeError()));
+            throw new IOException(
+                "Cannot publish the live MCP token store.",
+                new Win32Exception(Marshal.GetLastPInvokeError())
+            );
     }
 
     private static void EnsureDirectorySynced(string directory)
@@ -184,13 +218,20 @@ public static class LiveMcpTokenStore
             return;
         int descriptor = UnixOpen(directory, 0);
         if (descriptor < 0)
-            throw new IOException($"Cannot open the live MCP token directory for sync (error {Marshal.GetLastPInvokeError()}).");
+            throw new IOException(
+                $"Cannot open the live MCP token directory for sync (error {Marshal.GetLastPInvokeError()})."
+            );
         try
         {
             if (UnixFsync(descriptor) != 0)
-                throw new IOException($"Cannot sync the live MCP token directory (error {Marshal.GetLastPInvokeError()}).");
+                throw new IOException(
+                    $"Cannot sync the live MCP token directory (error {Marshal.GetLastPInvokeError()})."
+                );
         }
-        finally { UnixClose(descriptor); }
+        finally
+        {
+            UnixClose(descriptor);
+        }
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

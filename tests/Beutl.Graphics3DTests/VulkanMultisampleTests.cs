@@ -28,14 +28,18 @@ public sealed class VulkanMultisampleTests
             using IDisposable? compilerLifetime = compiler as IDisposable;
             return (
                 RenderResolvedTriangle(context, compiler, colorFormat, 1),
-                RenderResolvedTriangle(context, compiler, colorFormat, SampleCount));
+                RenderResolvedTriangle(context, compiler, colorFormat, SampleCount)
+            );
         });
 
         float[] singleEdge = GetEdgeAlphas(singleSample);
         float[] multisampledEdge = GetEdgeAlphas(multisampled);
         Assert.That(singleEdge.Distinct(), Is.EquivalentTo(new[] { 0f, 1f }));
-        Assert.That(multisampledEdge.Where(alpha => alpha is > 0f and < 1f).Distinct().Count(),
-            Is.GreaterThan(2), "The diagonal must contain at least three distinct partial alpha values.");
+        Assert.That(
+            multisampledEdge.Where(alpha => alpha is > 0f and < 1f).Distinct().Count(),
+            Is.GreaterThan(2),
+            "The diagonal must contain at least three distinct partial alpha values."
+        );
 
         foreach (byte[] image in new[] { singleSample, multisampled })
         {
@@ -59,16 +63,26 @@ public sealed class VulkanMultisampleTests
 
             // A buffer copy splits the LOAD pass, so the resumed instance must also load all samples.
             // The second triangle is transparent and behind the first, so every earlier sample must survive.
-            using IBuffer source = context.CreateBuffer(4, BufferUsage.TransferSource,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
-            using IBuffer destination = context.CreateBuffer(4, BufferUsage.TransferDestination,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+            using IBuffer source = context.CreateBuffer(
+                4,
+                BufferUsage.TransferSource,
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
+            using IBuffer destination = context.CreateBuffer(
+                4,
+                BufferUsage.TransferDestination,
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
             source.Upload<byte>([1, 2, 3, 4]);
-            DrawTriangle(context, compiler, color, depth, SampleCount, AttachmentLoadOp.Load, 0.75f,
-                () => context.CopyBuffer(source, destination, 4));
+            DrawTriangle(context, compiler, color, depth, SampleCount, AttachmentLoadOp.Load, 0.75f, () =>
+                context.CopyBuffer(source, destination, 4)
+            );
 
-            return (before, ResolveColor(context, compiler, color),
-                Resolve(context, compiler, depth, ResolveDepthShader, depthOnly: true));
+            return (
+                before,
+                ResolveColor(context, compiler, color),
+                Resolve(context, compiler, depth, ResolveDepthShader, depthOnly: true)
+            );
         });
 
         Assert.That(afterLoad, Is.EqualTo(beforeLoad), "Both LOAD instances must preserve the covered samples.");
@@ -103,13 +117,20 @@ public sealed class VulkanMultisampleTests
                 int supported = context.GetSupportedSampleCount(requested, formats);
                 Assert.That(BitOperations.IsPow2(supported), Is.True, $"request {requested}");
                 Assert.That(supported, Is.LessThanOrEqualTo(requested));
-                int[] perFormat = formats.Select(format => context.GetSupportedSampleCount(supported, [format])).ToArray();
+                int[] perFormat = formats
+                    .Select(format => context.GetSupportedSampleCount(supported, [format]))
+                    .ToArray();
                 Assert.That(perFormat, Is.All.EqualTo(supported), "Every format must support the returned count.");
             }
 
             using ITexture2D texture = context.CreateTexture2D(Size, Size, ColorFormat, SampleCount);
-            using IRenderPass3D pass = context.CreateRenderPass3D([ColorFormat], DepthFormat,
-                AttachmentLoadOp.Clear, AttachmentLoadOp.Clear, SampleCount);
+            using IRenderPass3D pass = context.CreateRenderPass3D(
+                [ColorFormat],
+                DepthFormat,
+                AttachmentLoadOp.Clear,
+                AttachmentLoadOp.Clear,
+                SampleCount
+            );
             Assert.That(texture.SampleCount, Is.EqualTo(SampleCount));
             Assert.That(pass.SampleCount, Is.EqualTo(SampleCount));
         });
@@ -122,10 +143,25 @@ public sealed class VulkanMultisampleTests
         IGraphicsContext context = GpuTestEnvironment.EnsureAvailable();
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
-            using IRenderPass3D pass = context.CreateRenderPass3D([ColorFormat], DepthFormat,
-                AttachmentLoadOp.Clear, AttachmentLoadOp.Clear, SampleCount);
-            using ITexture2D color = context.CreateTexture2D(Size, Size, ColorFormat, mismatchedDepth ? SampleCount : 1);
-            using ITexture2D depth = context.CreateTexture2D(Size, Size, DepthFormat, mismatchedDepth ? 1 : SampleCount);
+            using IRenderPass3D pass = context.CreateRenderPass3D(
+                [ColorFormat],
+                DepthFormat,
+                AttachmentLoadOp.Clear,
+                AttachmentLoadOp.Clear,
+                SampleCount
+            );
+            using ITexture2D color = context.CreateTexture2D(
+                Size,
+                Size,
+                ColorFormat,
+                mismatchedDepth ? SampleCount : 1
+            );
+            using ITexture2D depth = context.CreateTexture2D(
+                Size,
+                Size,
+                DepthFormat,
+                mismatchedDepth ? 1 : SampleCount
+            );
             var error = Assert.Throws<ArgumentException>(() =>
             {
                 using IFramebuffer3D framebuffer = context.CreateFramebuffer3D(pass, [color], depth);
@@ -149,13 +185,16 @@ public sealed class VulkanMultisampleTests
             IShaderCompiler compiler = context.CreateShaderCompiler();
             using IDisposable? compilerLifetime = compiler as IDisposable;
             using IRenderPass3D pass = context.CreateRenderPass3D([ColorFormat], null);
-            using IPipeline3D pipeline = context.CreatePipeline3D(pass,
+            using IPipeline3D pipeline = context.CreatePipeline3D(
+                pass,
                 compiler.CompileToSpirv(FullscreenVertexShader, ShaderStage.Vertex),
                 compiler.CompileToSpirv(TriangleFragmentShader, ShaderStage.Fragment),
                 [new DescriptorBinding(0, DescriptorType.StorageImage, 1, ShaderStage.Fragment)],
-                VertexInputDescription.Empty, PipelineOptions.Fullscreen);
-            using var descriptors = (VulkanDescriptorSet)context.CreateDescriptorSet(pipeline,
-                [new DescriptorPoolSize(DescriptorType.StorageImage, 1)]);
+                VertexInputDescription.Empty,
+                PipelineOptions.Fullscreen
+            );
+            using var descriptors = (VulkanDescriptorSet)
+                context.CreateDescriptorSet(pipeline, [new DescriptorPoolSize(DescriptorType.StorageImage, 1)]);
 
             context.WaitIdle();
             var events = new List<VulkanCommandPoolEvent>();
@@ -181,11 +220,15 @@ public sealed class VulkanMultisampleTests
         });
     }
 
-    private static void AssertRefused(Action operation)
-        => Assert.That(() => operation(), Throws.TypeOf<NotSupportedException>().With.Message.Contains("multisampled"));
+    private static void AssertRefused(Action operation) =>
+        Assert.That(() => operation(), Throws.TypeOf<NotSupportedException>().With.Message.Contains("multisampled"));
 
     private static byte[] RenderResolvedTriangle(
-        IGraphicsContext context, IShaderCompiler compiler, TextureFormat format, int sampleCount)
+        IGraphicsContext context,
+        IShaderCompiler compiler,
+        TextureFormat format,
+        int sampleCount
+    )
     {
         using ITexture2D color = context.CreateTexture2D(Size, Size, format, sampleCount);
         using ITexture2D depth = context.CreateTexture2D(Size, Size, DepthFormat, sampleCount);
@@ -194,19 +237,36 @@ public sealed class VulkanMultisampleTests
     }
 
     private static void DrawTriangle(
-        IGraphicsContext context, IShaderCompiler compiler, ITexture2D color, ITexture2D depth, int sampleCount,
-        AttachmentLoadOp loadOp = AttachmentLoadOp.Clear, float drawDepth = TriangleDepth, Action? transfer = null)
+        IGraphicsContext context,
+        IShaderCompiler compiler,
+        ITexture2D color,
+        ITexture2D depth,
+        int sampleCount,
+        AttachmentLoadOp loadOp = AttachmentLoadOp.Clear,
+        float drawDepth = TriangleDepth,
+        Action? transfer = null
+    )
     {
-        using IRenderPass3D pass = context.CreateRenderPass3D([color.Format], depth.Format, loadOp, loadOp, sampleCount);
+        using IRenderPass3D pass = context.CreateRenderPass3D(
+            [color.Format],
+            depth.Format,
+            loadOp,
+            loadOp,
+            sampleCount
+        );
         using IFramebuffer3D framebuffer = context.CreateFramebuffer3D(pass, [color], depth);
         PipelineOptions options = PipelineOptions.Fullscreen;
         options.DepthTestEnabled = true;
         options.DepthWriteEnabled = true;
         options.DepthCompare = CompareFunction.Less;
-        using IPipeline3D pipeline = context.CreatePipeline3D(pass,
+        using IPipeline3D pipeline = context.CreatePipeline3D(
+            pass,
             compiler.CompileToSpirv(TriangleVertexShader, ShaderStage.Vertex),
             compiler.CompileToSpirv(TriangleFragmentShader, ShaderStage.Fragment),
-            [], VertexInputDescription.Empty, options);
+            [],
+            VertexInputDescription.Empty,
+            options
+        );
 
         pass.Begin(framebuffer, [Colors.Transparent]);
         pass.BindPipeline(pipeline);
@@ -216,16 +276,33 @@ public sealed class VulkanMultisampleTests
         pass.End();
     }
 
-    private static byte[] ResolveColor(IGraphicsContext context, IShaderCompiler compiler, ITexture2D source)
-        => Resolve(context, compiler, source,
-            source.SampleCount == 1 ? SingleSampleColorShader : ResolveColorShader, depthOnly: false);
+    private static byte[] ResolveColor(IGraphicsContext context, IShaderCompiler compiler, ITexture2D source) =>
+        Resolve(
+            context,
+            compiler,
+            source,
+            source.SampleCount == 1 ? SingleSampleColorShader : ResolveColorShader,
+            depthOnly: false
+        );
 
     private static byte[] Resolve(
-        IGraphicsContext context, IShaderCompiler compiler, ITexture2D source, string fragmentShader, bool depthOnly)
+        IGraphicsContext context,
+        IShaderCompiler compiler,
+        ITexture2D source,
+        string fragmentShader,
+        bool depthOnly
+    )
     {
         using ITexture2D output = context.CreateTexture2D(Size, Size, depthOnly ? DepthFormat : ColorFormat, 1);
-        using IRenderPass3D pass = context.CreateRenderPass3D(depthOnly ? [] : [ColorFormat], depthOnly ? DepthFormat : null);
-        using IFramebuffer3D framebuffer = context.CreateFramebuffer3D(pass, depthOnly ? [] : [output], depthOnly ? output : null);
+        using IRenderPass3D pass = context.CreateRenderPass3D(
+            depthOnly ? [] : [ColorFormat],
+            depthOnly ? DepthFormat : null
+        );
+        using IFramebuffer3D framebuffer = context.CreateFramebuffer3D(
+            pass,
+            depthOnly ? [] : [output],
+            depthOnly ? output : null
+        );
         PipelineOptions options = PipelineOptions.Fullscreen;
         if (depthOnly)
         {
@@ -234,14 +311,19 @@ public sealed class VulkanMultisampleTests
             options.DepthCompare = CompareFunction.Always;
         }
 
-        using IPipeline3D pipeline = context.CreatePipeline3D(pass,
+        using IPipeline3D pipeline = context.CreatePipeline3D(
+            pass,
             compiler.CompileToSpirv(FullscreenVertexShader, ShaderStage.Vertex),
             compiler.CompileToSpirv(fragmentShader, ShaderStage.Fragment),
             [new DescriptorBinding(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)],
-            VertexInputDescription.Empty, options);
+            VertexInputDescription.Empty,
+            options
+        );
         using ISampler sampler = context.CreateSampler(SamplerFilter.Nearest, SamplerFilter.Nearest);
-        using IDescriptorSet descriptors = context.CreateDescriptorSet(pipeline,
-            [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]);
+        using IDescriptorSet descriptors = context.CreateDescriptorSet(
+            pipeline,
+            [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]
+        );
         source.PrepareForSampling();
         descriptors.UpdateTexture(0, source, sampler);
 

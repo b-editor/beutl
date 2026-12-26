@@ -10,14 +10,18 @@ namespace Beutl.Agents;
 public sealed record AgentTurnCallbacks(
     Action<AgentTimelineEvent> Timeline,
     Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>> Permission,
-    Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>> Question)
+    Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>> Question
+)
 {
     // Told when another party, such as a phone, answered a permission request first (RespondToPermission), just before
     // the token given to Permission is cancelled, so the prompt can show that answer. Called on the answering thread.
     public Action<AgentPermissionRequest, AgentPermissionDecision>? PermissionAnsweredElsewhere { get; init; }
 
     // Told when another party answered a question first (AnswerQuestion), as PermissionAnsweredElsewhere.
-    public Action<AgentUserQuestionRequest, IReadOnlyDictionary<string, string[]>>? QuestionAnsweredElsewhere { get; init; }
+    public Action<
+        AgentUserQuestionRequest,
+        IReadOnlyDictionary<string, string[]>
+    >? QuestionAnsweredElsewhere { get; init; }
 }
 
 public sealed partial class AgentRuntimeManager : IAsyncDisposable
@@ -31,7 +35,9 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<Guid, Session> _sessions = new();
     private readonly CancellationTokenSource _lifetime = new();
-    private readonly Channel<TimelineWork> _timeline = Channel.CreateUnbounded<TimelineWork>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<TimelineWork> _timeline = Channel.CreateUnbounded<TimelineWork>(
+        new UnboundedChannelOptions { SingleReader = true }
+    );
     private readonly Task _timelineReader;
     private readonly object _gate = new();
     private Task? _disposal;
@@ -40,7 +46,11 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     private TaskCompletionSource? _trimsDrained;
 
     public AgentRuntimeManager(
-        IAgentRuntimeBridge? bridge = null, AgentThreadStore? store = null, AgentBinaryLocator? locator = null, ILogger? logger = null)
+        IAgentRuntimeBridge? bridge = null,
+        AgentThreadStore? store = null,
+        AgentBinaryLocator? locator = null,
+        ILogger? logger = null
+    )
     {
         _bridge = bridge ?? new WorkerAgentRuntimeBridge(logger: logger);
         _store = store ?? new AgentThreadStore();
@@ -71,27 +81,34 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     public RuntimeComponentStatus NodeStatus => _bridge.NodeStatus;
 
     // Completes when the installation, if there has to be one, has ended. Fails with an AgentNodeException.
-    public Task PrepareAsync(bool isAskedFor, CancellationToken cancellationToken = default)
-        => _bridge.PrepareAsync(isAskedFor, cancellationToken);
+    public Task PrepareAsync(bool isAskedFor, CancellationToken cancellationToken = default) =>
+        _bridge.PrepareAsync(isAskedFor, cancellationToken);
 
     // What goes on in the background of a thread, or null when nothing does.
-    public AgentBackgroundWorkChanged? GetBackgroundWork(Guid threadId)
-        => _sessions.TryGetValue(threadId, out var session) && session.BackgroundWork is { HasWork: true } work ? work : null;
+    public AgentBackgroundWorkChanged? GetBackgroundWork(Guid threadId) =>
+        _sessions.TryGetValue(threadId, out var session) && session.BackgroundWork is { HasWork: true } work
+            ? work
+            : null;
 
     // Whether agents that can are to tell what the user may write next (GetPredictedMessage). It takes a little of the user's plan
     // after each turn. A session begins or stops doing so with its next turn.
     public bool PredictsNextMessages { get; set; }
 
     // What the agent expects the user to write next, since the thread's last turn has ended. Null when it has not told.
-    public string? GetPredictedMessage(Guid threadId)
-        => _sessions.TryGetValue(threadId, out var session) ? session.PredictedMessage : null;
+    public string? GetPredictedMessage(Guid threadId) =>
+        _sessions.TryGetValue(threadId, out var session) ? session.PredictedMessage : null;
 
-    public Task<AgentProviderProbeResult> ProbeProviderAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
-        => _locator.ProbeAsync(provider, cancellationToken);
+    public Task<AgentProviderProbeResult> ProbeProviderAsync(
+        AgentProviderDescriptor provider,
+        CancellationToken cancellationToken = default
+    ) => _locator.ProbeAsync(provider, cancellationToken);
 
     public void RefreshSearchPath() => _locator.RefreshSearchPath();
 
-    public async Task<bool?> CheckProviderAuthenticationAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
+    public async Task<bool?> CheckProviderAuthenticationAsync(
+        AgentProviderDescriptor provider,
+        CancellationToken cancellationToken = default
+    )
     {
         var probe = await ProbeProviderAsync(provider, cancellationToken).ConfigureAwait(false);
         return await _locator.CheckAuthenticationAsync(probe, cancellationToken).ConfigureAwait(false);
@@ -99,17 +116,40 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
 
     // The provider's models as it last reported them, or the built-in ones before that. Its CLI is not started.
     public async Task<IReadOnlyList<AgentModelDescriptor>> GetKnownModelsAsync(
-        AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
-        => await _models.LoadAsync(provider, cancellationToken).ConfigureAwait(false) is { Count: > 0 } models
-            ? models : AgentModelCatalog.GetFallback(provider);
+        AgentProviderDescriptor provider,
+        CancellationToken cancellationToken = default
+    ) =>
+        await _models.LoadAsync(provider, cancellationToken).ConfigureAwait(false) is { Count: > 0 } models
+            ? models
+            : AgentModelCatalog.GetFallback(provider);
 
     // The models that the provider's CLI lists now, which are stored. Null when the CLI is missing or did not answer.
     public async Task<IReadOnlyList<AgentModelDescriptor>?> ListModelsAsync(
-        string projectPath, AgentProviderDescriptor provider, Guid? threadId = null, CancellationToken cancellationToken = default)
+        string projectPath,
+        AgentProviderDescriptor provider,
+        Guid? threadId = null,
+        CancellationToken cancellationToken = default
+    )
     {
-        var models = await DiscoverAsync(provider, (executable, environment, ct) => _bridge.ListModelsAsync(new AgentModelListRequest(
-                provider.Id, provider.Kind, executable, GetWorkingDirectory(projectPath), provider.Arguments, environment, threadId), ct),
-            "Could not discover models for agent provider {ProviderId}.", cancellationToken).ConfigureAwait(false);
+        var models = await DiscoverAsync(
+                provider,
+                (executable, environment, ct) =>
+                    _bridge.ListModelsAsync(
+                        new AgentModelListRequest(
+                            provider.Id,
+                            provider.Kind,
+                            executable,
+                            GetWorkingDirectory(projectPath),
+                            provider.Arguments,
+                            environment,
+                            threadId
+                        ),
+                        ct
+                    ),
+                "Could not discover models for agent provider {ProviderId}.",
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         if (models is null)
             return null;
 
@@ -119,15 +159,38 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     }
 
     public async Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
-        string projectPath, AgentProviderDescriptor provider, Guid? threadId = null, CancellationToken cancellationToken = default)
-        => await DiscoverAsync(provider, (executable, environment, ct) => _bridge.ListComposerSuggestionsAsync(new AgentComposerSuggestionRequest(
-                provider.Kind, executable, GetWorkingDirectory(projectPath), provider.Arguments, environment, threadId), ct),
-            "Could not discover commands and skills for agent provider {ProviderId}.", cancellationToken).ConfigureAwait(false) ?? [];
+        string projectPath,
+        AgentProviderDescriptor provider,
+        Guid? threadId = null,
+        CancellationToken cancellationToken = default
+    ) =>
+        await DiscoverAsync(
+                provider,
+                (executable, environment, ct) =>
+                    _bridge.ListComposerSuggestionsAsync(
+                        new AgentComposerSuggestionRequest(
+                            provider.Kind,
+                            executable,
+                            GetWorkingDirectory(projectPath),
+                            provider.Arguments,
+                            environment,
+                            threadId
+                        ),
+                        ct
+                    ),
+                "Could not discover commands and skills for agent provider {ProviderId}.",
+                cancellationToken
+            )
+            .ConfigureAwait(false)
+        ?? [];
 
     // Asks the provider's CLI without starting a turn. Null when the CLI is missing or did not answer.
-    private async Task<IReadOnlyList<T>?> DiscoverAsync<T>(AgentProviderDescriptor provider,
+    private async Task<IReadOnlyList<T>?> DiscoverAsync<T>(
+        AgentProviderDescriptor provider,
         Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Task<IReadOnlyList<T>>> query,
-        string failure, CancellationToken cancellationToken)
+        string failure,
+        CancellationToken cancellationToken
+    )
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         try
@@ -154,7 +217,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     {
         var environment = new Dictionary<string, string>(
             probe.Provider.Environment ?? new Dictionary<string, string>(),
-            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal
+        );
         if (probe.SearchPath is { } path)
             environment.TryAdd("PATH", path);
         return environment;
@@ -169,13 +233,21 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         }
     }
 
-    internal static bool IsSamePath(string path, string other)
-        => string.Equals(path, other, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    internal static bool IsSamePath(string path, string other) =>
+        string.Equals(
+            path,
+            other,
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal
+        );
 
     private async Task<T> RunWithSessionGateAsync<T>(
-        string projectPath, Guid threadId, bool failIfBusy,
+        string projectPath,
+        Guid threadId,
+        bool failIfBusy,
         Func<Session, CancellationTokenSource, Task<T>> action,
-        CancellationToken cancellationToken, bool cancelActive = false)
+        CancellationToken cancellationToken,
+        bool cancelActive = false
+    )
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
@@ -244,14 +316,28 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     }
 
     private Task<T> RunWithSessionGateAsync<T>(
-        string projectPath, Guid threadId, bool failIfBusy,
+        string projectPath,
+        Guid threadId,
+        bool failIfBusy,
         Func<Session, CancellationToken, Task<T>> action,
-        CancellationToken cancellationToken, bool cancelActive = false)
-        => RunWithSessionGateAsync(projectPath, threadId, failIfBusy,
-            (session, linked) => action(session, linked.Token), cancellationToken, cancelActive);
+        CancellationToken cancellationToken,
+        bool cancelActive = false
+    ) =>
+        RunWithSessionGateAsync(
+            projectPath,
+            threadId,
+            failIfBusy,
+            (session, linked) => action(session, linked.Token),
+            cancellationToken,
+            cancelActive
+        );
 
     private async Task<AgentThreadMetadata> GetThreadForProviderAsync(
-        string projectPath, Guid threadId, AgentProviderDescriptor provider, CancellationToken cancellationToken)
+        string projectPath,
+        Guid threadId,
+        AgentProviderDescriptor provider,
+        CancellationToken cancellationToken
+    )
     {
         var thread = await _store.GetAsync(projectPath, threadId, cancellationToken).ConfigureAwait(false)
             ?? throw new KeyNotFoundException($"Agent thread {threadId} does not exist.");
@@ -324,7 +410,9 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         {
             if (_activeTrims == 0)
                 return Task.CompletedTask;
-            return (_trimsDrained ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+            return (
+                _trimsDrained ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+            ).Task;
         }
     }
 
@@ -333,24 +421,36 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public readonly object Sync = new();
         public volatile string ProjectPath = projectPath;
         public SemaphoreSlim Gate { get; } = new(1);
-        public ConcurrentDictionary<(string? Server, string Tool, string? Description), AgentPermissionDecision> RememberedDecisions { get; } = new();
+        public ConcurrentDictionary<
+            (string? Server, string Tool, string? Description),
+            AgentPermissionDecision
+        > RememberedDecisions { get; } = new();
         public volatile ActiveTurn? Active;
         public volatile bool ProviderOpen;
+
         // The provider that the session was last opened with.
         public volatile string? ProviderId;
         public volatile AgentBackgroundWorkChanged? BackgroundWork;
+
         // What the project's instructions were as it was last opened (AgentProjectInstructions.GetVersion).
         public volatile string? InstructionsVersion;
+
         // Whether it was last opened to tell what the user may write next, and what it told.
         public volatile bool PredictsNextMessage;
         public volatile string? PredictedMessage;
         public long LastUsed;
+
         // The completion source of the automatic idle close that holds Gate now; null when no close does.
         public TaskCompletionSource? ClosingIdle;
     }
 
-    private sealed class ActiveTurn(Guid id, AgentPermissionMode mode,
-        CancellationTokenSource cancellation, AgentTurnCallbacks callbacks, string? model)
+    private sealed class ActiveTurn(
+        Guid id,
+        AgentPermissionMode mode,
+        CancellationTokenSource cancellation,
+        AgentTurnCallbacks callbacks,
+        string? model
+    )
     {
         public Guid Id { get; } = id;
         public AgentPermissionMode Mode { get; } = mode;
@@ -360,6 +460,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public long StartTimestamp { get; } = Stopwatch.GetTimestamp();
+
         // Permission requests and questions that wait for the user's answer now.
         public int WaitingForUser;
         public long? InputTokens { get; set; }
@@ -367,6 +468,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public long? CachedInputTokens { get; set; }
         public AgentContextUsage? ContextUsage { get; set; }
         public ConcurrentDictionary<string, byte> PresentedPermissions { get; } = new(StringComparer.Ordinal);
+
         // Permission requests and questions waiting for an answer, by request ID.
         public ConcurrentDictionary<string, PendingAnswer> PendingAnswers { get; } = new(StringComparer.Ordinal);
         public ConcurrentQueue<AgentTurnRequest> AcceptedSteers { get; } = new();
@@ -381,11 +483,17 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public Exception? PersistenceError { get; set; }
 
         // A failure saying the provider lost the session before the turn did anything, so the turn can start again in a new one.
-        public bool CanRecoverMissingSession(string? error)
-            => SuppressMissingSessionFailure && !HasAssistantActivity && AgentDiagnosticClassifier.IsMissingProviderSession(error);
+        public bool CanRecoverMissingSession(string? error) =>
+            SuppressMissingSessionFailure
+            && !HasAssistantActivity
+            && AgentDiagnosticClassifier.IsMissingProviderSession(error);
     }
 
     // Entry is an event to store and publish; Action runs in its place, in order with the events.
-    private sealed record TimelineWork(AgentTimelineEvent? Entry, TaskCompletionSource? Completion, long ReceivedTimestamp = 0,
-        Func<Task>? Action = null);
+    private sealed record TimelineWork(
+        AgentTimelineEvent? Entry,
+        TaskCompletionSource? Completion,
+        long ReceivedTimestamp = 0,
+        Func<Task>? Action = null
+    );
 }

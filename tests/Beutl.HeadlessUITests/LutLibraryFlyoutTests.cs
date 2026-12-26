@@ -60,7 +60,12 @@ public sealed class LutLibraryFlyoutTests
 
         var editor = (CubeSourceEditor)control;
         ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
-        var window = new Window { Content = editor, Width = 760, Height = 520 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -78,7 +83,8 @@ public sealed class LutLibraryFlyoutTests
             window.KeyTextInput("chosen");
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => picker.SearchText.Value == "chosen" && picker.Items.Count == 1,
-                message: "The LUT picker did not search the files.");
+                message: "The LUT picker did not search the files."
+            );
             HeadlessTestHelpers.Render(2);
 
             window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
@@ -89,9 +95,9 @@ public sealed class LutLibraryFlyoutTests
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => effect.Source.Value is { } source
-                    && source.Uri == UriHelper.CreateFromPath(chosenPath),
-                message: "The picker did not apply the chosen LUT.");
+                () => effect.Source.Value is { } source && source.Uri == UriHelper.CreateFromPath(chosenPath),
+                message: "The picker did not apply the chosen LUT."
+            );
 
             CubeSource source = effect.Source.Value!;
             Assert.Multiple(() =>
@@ -124,7 +130,12 @@ public sealed class LutLibraryFlyoutTests
         using var viewModel = vm;
         var editor = (CubeSourceEditor)control;
         ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
-        var window = new Window { Content = editor, Width = 760, Height = 520 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -141,11 +152,14 @@ public sealed class LutLibraryFlyoutTests
             window.KeyTextInput("chosen");
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => picker.Items.Count == 1 && picker.SelectedItem.Value != null,
-                message: "The LUT picker did not select its search match.");
+                message: "The LUT picker did not select its search match."
+            );
             HeadlessTestHelpers.Render(2);
 
             PinnableLibraryItem match = picker.Items[0];
-            ListBoxItem container = presenter.GetVisualDescendants().OfType<ListBoxItem>()
+            ListBoxItem container = presenter
+                .GetVisualDescendants()
+                .OfType<ListBoxItem>()
                 .Single(item => item.IsEffectivelyVisible && ReferenceEquals(item.DataContext, match));
             Assert.Multiple(() =>
             {
@@ -175,7 +189,12 @@ public sealed class LutLibraryFlyoutTests
         using var viewModel = vm;
         var editor = (CubeSourceEditor)control;
         ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
-        var window = new Window { Content = editor, Width = 760, Height = 520 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -187,37 +206,44 @@ public sealed class LutLibraryFlyoutTests
             PinnableLibraryItem favorite = first.Items.Single(item => item.DisplayName == "favorite");
             LibraryItemPickerFlyoutPresenter presenter = FindPresenter(window);
 
-            ListBoxItem container = presenter.GetVisualDescendants().OfType<ListBoxItem>()
+            ListBoxItem container = presenter
+                .GetVisualDescendants()
+                .OfType<ListBoxItem>()
                 .Single(item => ReferenceEquals(item.DataContext, favorite));
             HeadlessTestHelpers.Click(container, move: true);
-            ToggleButton pin = container.GetVisualDescendants().OfType<ToggleButton>()
+            ToggleButton pin = container
+                .GetVisualDescendants()
+                .OfType<ToggleButton>()
                 .Single(toggle => toggle.Name == "ToggleButton");
             HeadlessTestHelpers.Click(pin, move: true);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => first.Items.Any(item => item.IsPinned),
-                message: "Clicking the pin did not pin the LUT.");
+                message: "Clicking the pin did not pin the LUT."
+            );
 
             using (JsonDocument json = JsonDocument.Parse(File.ReadAllText(Path.Combine(library, "library.json"))))
             {
-                string[] favorites = json.RootElement.GetProperty("favorites")
+                string[] favorites = json
+                    .RootElement.GetProperty("favorites")
                     .EnumerateArray()
                     .Select(element => element.GetString()!)
                     .ToArray();
                 Assert.That(favorites, Does.Contain(pinnedPath));
             }
 
-            HeadlessTestHelpers.Click(presenter.GetVisualDescendants().OfType<Button>()
-                .Single(button => button.Name == "DismissButton"));
-            await HeadlessTestHelpers.WaitUntilAsync(
-                () => !editor.IsPickerOpen,
-                message: "The picker did not close.");
+            HeadlessTestHelpers.Click(
+                presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "DismissButton")
+            );
+            await HeadlessTestHelpers.WaitUntilAsync(() => !editor.IsPickerOpen, message: "The picker did not close.");
 
             HeadlessTestHelpers.Click(LibraryButton(editor));
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => editor.PickerViewModel is { Items.Count: 2 } picker
+                () =>
+                    editor.PickerViewModel is { Items.Count: 2 } picker
                     && !ReferenceEquals(picker, first)
                     && picker.Items.Any(item => item.IsPinned),
-                message: "The reopened picker did not show the pinned LUT.");
+                message: "The reopened picker did not show the pinned LUT."
+            );
         }
         finally
         {
@@ -229,7 +255,12 @@ public sealed class LutLibraryFlyoutTests
     public async Task The_effect_picker_keeps_show_all_and_has_no_add_folder_button()
     {
         var host = new Button();
-        var window = new Window { Content = host, Width = 760, Height = 520 };
+        var window = new Window
+        {
+            Content = host,
+            Width = 760,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -237,7 +268,8 @@ public sealed class LutLibraryFlyoutTests
                 TestShell.FontManager,
                 TestShell.Library,
                 KnownLibraryItemFormats.FilterEffect,
-                typeof(FilterEffect));
+                typeof(FilterEffect)
+            );
             _ = LibraryItemPickerHelper.ShowAsync(host, picker, KnownLibraryItemFormats.FilterEffect);
             await picker.SearchTask;
             HeadlessTestHelpers.Render(3);
@@ -267,7 +299,12 @@ public sealed class LutLibraryFlyoutTests
         var editor = (CubeSourceEditor)control;
         ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
         editor.FolderPickerOverride = () => Task.FromResult<string?>(extra);
-        var window = new Window { Content = editor, Width = 760, Height = 520 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -275,17 +312,21 @@ public sealed class LutLibraryFlyoutTests
             HeadlessTestHelpers.Click(LibraryButton(editor));
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => editor.PickerViewModel is { Items.Count: 1 },
-                message: "The LUT picker did not list the library folder.");
+                message: "The LUT picker did not list the library folder."
+            );
             LutLibraryPickerViewModel picker = editor.PickerViewModel!;
             LibraryItemPickerFlyoutPresenter presenter = FindPresenter(window);
-            ToggleButton addFolder = presenter.GetVisualDescendants().OfType<ToggleButton>()
+            ToggleButton addFolder = presenter
+                .GetVisualDescendants()
+                .OfType<ToggleButton>()
                 .Single(button => button.Name == "AddFolderButton");
             Assert.That(addFolder.IsEffectivelyVisible, Is.True);
 
             HeadlessTestHelpers.Click(addFolder);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => picker.Items.Count == 2 && picker.Items.Any(item => item.DisplayName == "extra"),
-                message: "The picker did not list the added folder's LUTs.");
+                message: "The picker did not list the added folder's LUTs."
+            );
 
             LutLibraryStore store = ((CubeSourceEditorViewModel)vm).GetLibraryStore();
             using JsonDocument json = JsonDocument.Parse(File.ReadAllText(Path.Combine(library, "library.json")));
@@ -293,8 +334,11 @@ public sealed class LutLibraryFlyoutTests
             {
                 Assert.That(store.ExtraFolders, Does.Contain(extra));
                 Assert.That(
-                    json.RootElement.GetProperty("extraFolders").EnumerateArray().Select(element => element.GetString()),
-                    Does.Contain(extra));
+                    json.RootElement.GetProperty("extraFolders")
+                        .EnumerateArray()
+                        .Select(element => element.GetString()),
+                    Does.Contain(extra)
+                );
             });
         }
         finally
@@ -316,7 +360,12 @@ public sealed class LutLibraryFlyoutTests
         vm.Accept(ServiceVisitor.For(history.History, element));
 
         var editor = (CubeSourceEditor)control;
-        var window = new Window { Content = editor, Width = 760, Height = 160 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 160,
+        };
         try
         {
             window.Show();
@@ -346,28 +395,36 @@ public sealed class LutLibraryFlyoutTests
         ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
         Assert.That(((CubeSourceEditorViewModel)vm).GetLibraryStore().AddFolder(extra), Is.True);
 
-        var window = new Window { Content = editor, Width = 760, Height = 160 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 160,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
 
             PropertyEditorMenu menu = editor.GetVisualDescendants().OfType<PropertyEditorMenu>().Single();
-            Button button = menu.GetVisualDescendants().OfType<Button>()
+            Button button = menu.GetVisualDescendants()
+                .OfType<Button>()
                 .First(candidate => candidate.ContextFlyout is FAMenuFlyout);
             HeadlessTestHelpers.Click(button);
             HeadlessTestHelpers.Render(2);
 
             var flyout = (FAMenuFlyout)button.ContextFlyout!;
-            FAMenuFlyoutSubItem folders = flyout.Items.OfType<FAMenuFlyoutSubItem>()
+            FAMenuFlyoutSubItem folders = flyout
+                .Items.OfType<FAMenuFlyoutSubItem>()
                 .Single(item => Equals(item.Text, Strings.LutLibraryFolders));
             Assert.Multiple(() =>
             {
                 Assert.That(folders.IsVisible, Is.True);
-                Assert.That(folders.Items.OfType<FAMenuFlyoutSubItem>().Select(item => item.Text),
-                    Does.Contain(extra));
-                Assert.That(folders.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
-                    Does.Contain(Strings.LutLibraryAddFolder));
+                Assert.That(folders.Items.OfType<FAMenuFlyoutSubItem>().Select(item => item.Text), Does.Contain(extra));
+                Assert.That(
+                    folders.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
+                    Does.Contain(Strings.LutLibraryAddFolder)
+                );
             });
         }
         finally
@@ -408,7 +465,12 @@ public sealed class LutLibraryFlyoutTests
 
         var editor = (CubeSourceEditor)control;
         ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
-        var window = new Window { Content = editor, Width = 760, Height = 520 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 520,
+        };
         try
         {
             (WriteableBitmap identityStill, WriteableBitmap invertedStill) = await OpenTilesAsync(window, editor);
@@ -442,15 +504,23 @@ public sealed class LutLibraryFlyoutTests
         using var viewModel = vm;
         var editor = (CubeSourceEditor)control;
         ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
-        var window = new Window { Content = editor, Width = 760, Height = 520 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 520,
+        };
         try
         {
             (WriteableBitmap identityStill, WriteableBitmap invertedStill) = await OpenTilesAsync(window, editor);
             PixelPoint center = CenterOf(identityStill);
             (int R, int G, int B) sample = HeadlessTestHelpers.ReadPixel(identityStill, center);
             (int R, int G, int B) invertedColor = HeadlessTestHelpers.ReadPixel(invertedStill, center);
-            AssertColor(invertedColor, (255 - sample.R, 255 - sample.G, 255 - sample.B),
-                "The inverting tile does not invert the sample.");
+            AssertColor(
+                invertedColor,
+                (255 - sample.R, 255 - sample.G, 255 - sample.B),
+                "The inverting tile does not invert the sample."
+            );
         }
         finally
         {
@@ -460,7 +530,9 @@ public sealed class LutLibraryFlyoutTests
 
     // Opens the picker in tile view and waits for the stills of identity.cube and inverted.cube.
     private static async Task<(WriteableBitmap Identity, WriteableBitmap Inverted)> OpenTilesAsync(
-        Window window, CubeSourceEditor editor)
+        Window window,
+        CubeSourceEditor editor
+    )
     {
         window.Show();
         HeadlessTestHelpers.Render(3);
@@ -478,12 +550,13 @@ public sealed class LutLibraryFlyoutTests
                 return identity.Thumbnail?.Still != null && inverted.Thumbnail?.Still != null;
             },
             TimeSpan.FromSeconds(60),
-            "The LUT tiles did not draw.");
+            "The LUT tiles did not draw."
+        );
         return ((WriteableBitmap)identity.Thumbnail!.Still!, (WriteableBitmap)inverted.Thumbnail!.Still!);
     }
 
-    private static PixelPoint CenterOf(WriteableBitmap bitmap)
-        => new(bitmap.PixelSize.Width / 2, bitmap.PixelSize.Height / 2);
+    private static PixelPoint CenterOf(WriteableBitmap bitmap) =>
+        new(bitmap.PixelSize.Width / 2, bitmap.PixelSize.Height / 2);
 
     // The LUT runs on 8-bit sRGB values through linear half floats, so a few levels of rounding are allowed.
     private static void AssertColor((int R, int G, int B) actual, (int R, int G, int B) expected, string message)
@@ -494,7 +567,8 @@ public sealed class LutLibraryFlyoutTests
                 && Math.Abs(actual.G - expected.G) <= tolerance
                 && Math.Abs(actual.B - expected.B) <= tolerance,
             Is.True,
-            $"{message} Expected {expected}, got {actual}.");
+            $"{message} Expected {expected}, got {actual}."
+        );
     }
 
     [AvaloniaTest]
@@ -509,18 +583,17 @@ public sealed class LutLibraryFlyoutTests
         File.WriteAllText(Path.Combine(library, "broken.cube"), "this is not a lut");
         File.WriteAllText(
             Path.Combine(library, "library.json"),
-            JsonSerializer.Serialize(new
-            {
-                extraFolders = Array.Empty<string>(),
-                favorites = new[] { favorite }
-            }));
+            JsonSerializer.Serialize(new { extraFolders = Array.Empty<string>(), favorites = new[] { favorite } })
+        );
 
         string? root = FindRepositoryRoot();
         Assert.That(root, Is.Not.Null, "The repository root was not found.");
         string output = Path.Combine(root!, "artifacts", "pr-images");
         Directory.CreateDirectory(output);
 
-        WriteCube(Path.Combine(library, "warm.cube"), lut: (r, g, b) => (0.15 + (0.85 * r), 0.05 + (0.9 * g), 0.75 * b));
+        WriteCube(Path.Combine(library, "warm.cube"), lut: (r, g, b) =>
+            (0.15 + (0.85 * r), 0.05 + (0.9 * g), 0.75 * b)
+        );
 
         // A gradient shows how each LUT moves every hue, which a flat color would not.
         var effect = new LutEffect();
@@ -550,8 +623,18 @@ public sealed class LutLibraryFlyoutTests
         ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
 
         bool previousOverlays = TestAppBuilder.HeadlessOptions.OverlayPopups;
-        var window = new Window { Content = editor, Width = 760, Height = 520 };
-        var effectWindow = new Window { Content = new Button { Content = "Pick" }, Width = 760, Height = 520 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 520,
+        };
+        var effectWindow = new Window
+        {
+            Content = new Button { Content = "Pick" },
+            Width = 760,
+            Height = 520,
+        };
         try
         {
             TestAppBuilder.HeadlessOptions.OverlayPopups = false;
@@ -567,9 +650,13 @@ public sealed class LutLibraryFlyoutTests
             presenter.ShowTiles = true;
             HeadlessTestHelpers.Render(3);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => presenter.GetVisualDescendants().OfType<AnimatedThumbnail>()
-                    .Count(thumbnail => thumbnail.Source?.Still != null) >= 3,
-                message: "The LUT thumbnails were not ready for the capture.");
+                () =>
+                    presenter
+                        .GetVisualDescendants()
+                        .OfType<AnimatedThumbnail>()
+                        .Count(thumbnail => thumbnail.Source?.Still != null) >= 3,
+                message: "The LUT thumbnails were not ready for the capture."
+            );
             Capture(presenter, "lut-library-tiles.png");
 
             picker.ShowTiles.Value = false;
@@ -586,7 +673,8 @@ public sealed class LutLibraryFlyoutTests
                 TestShell.Library,
                 KnownLibraryItemFormats.FilterEffect,
                 typeof(FilterEffect),
-                LibraryThumbnailCapture.ForObject(vm));
+                LibraryThumbnailCapture.ForObject(vm)
+            );
             _ = LibraryItemPickerHelper.ShowAsync(host, effectPicker, KnownLibraryItemFormats.FilterEffect);
             await effectPicker.SearchTask;
             effectPicker.ShowTiles.Value = true;
@@ -596,18 +684,25 @@ public sealed class LutLibraryFlyoutTests
             presenter.CanShowTiles = true;
             presenter.ShowTiles = true;
             HeadlessTestHelpers.Render(3);
-            ListBox tiles = presenter.GetVisualDescendants().OfType<ListBox>()
+            ListBox tiles = presenter
+                .GetVisualDescendants()
+                .OfType<ListBox>()
                 .Single(list => list.Name == "PART_TileListBox");
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => tiles.IsEffectivelyVisible && tiles.ItemCount > 0,
-                message: "The effect picker did not show its tiles.");
+                message: "The effect picker did not show its tiles."
+            );
             if (TestGpu.IsAvailable)
             {
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => presenter.GetVisualDescendants().OfType<AnimatedThumbnail>()
-                        .Count(thumbnail => thumbnail.Source?.Still != null) >= 4,
+                    () =>
+                        presenter
+                            .GetVisualDescendants()
+                            .OfType<AnimatedThumbnail>()
+                            .Count(thumbnail => thumbnail.Source?.Still != null) >= 4,
                     TimeSpan.FromSeconds(120),
-                    "The effect thumbnails were not ready for the capture.");
+                    "The effect thumbnails were not ready for the capture."
+                );
             }
 
             Capture(presenter, "effect-picker-tiles.png");
@@ -628,14 +723,18 @@ public sealed class LutLibraryFlyoutTests
         }
     }
 
-    private static Button LibraryButton(CubeSourceEditor editor)
-        => editor.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "LibraryButton");
+    private static Button LibraryButton(CubeSourceEditor editor) =>
+        editor.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "LibraryButton");
 
     private static void AssertToolbar(LibraryItemPickerFlyoutPresenter presenter, bool showAll, bool addFolder)
     {
-        ToggleButton showAllButton = presenter.GetVisualDescendants().OfType<ToggleButton>()
+        ToggleButton showAllButton = presenter
+            .GetVisualDescendants()
+            .OfType<ToggleButton>()
             .Single(button => button.Name == "ShowAllButton");
-        ToggleButton addFolderButton = presenter.GetVisualDescendants().OfType<ToggleButton>()
+        ToggleButton addFolderButton = presenter
+            .GetVisualDescendants()
+            .OfType<ToggleButton>()
             .Single(button => button.Name == "AddFolderButton");
         Assert.Multiple(() =>
         {
@@ -646,7 +745,8 @@ public sealed class LutLibraryFlyoutTests
 
     private static LibraryItemPickerFlyoutPresenter FindPresenter(Window window)
     {
-        LibraryItemPickerFlyoutPresenter? presenter = window.GetVisualDescendants()
+        LibraryItemPickerFlyoutPresenter? presenter = window
+            .GetVisualDescendants()
             .OfType<LibraryItemPickerFlyoutPresenter>()
             .LastOrDefault();
         if (presenter != null)
@@ -662,7 +762,10 @@ public sealed class LutLibraryFlyoutTests
     }
 
     private static void WriteCube(
-        string path, bool invert = false, Func<double, double, double, (double R, double G, double B)>? lut = null)
+        string path,
+        bool invert = false,
+        Func<double, double, double, (double R, double G, double B)>? lut = null
+    )
     {
         var lines = new List<string> { "LUT_3D_SIZE 2" };
         for (int b = 0; b < 2; b++)

@@ -38,8 +38,7 @@ internal sealed class DenseFragmentMap<T> : IReadOnlyDictionary<RenderFragmentId
         }
     }
 
-    public bool ContainsKey(RenderFragmentId key)
-        => TryGetEntryIndex(key, out int index) && _entries[index].HasValue;
+    public bool ContainsKey(RenderFragmentId key) => TryGetEntryIndex(key, out int index) && _entries[index].HasValue;
 
     public bool TryGetValue(RenderFragmentId key, [MaybeNullWhen(false)] out T value)
     {
@@ -98,7 +97,10 @@ internal sealed class DenseFragmentMap<T> : IReadOnlyDictionary<RenderFragmentId
         for (int i = 0; i < _entries.Length; i++)
         {
             if (_entries[i].HasValue)
-                yield return new KeyValuePair<RenderFragmentId, T>(new RenderFragmentId(_requestId, i + 1L), _entries[i].Value);
+                yield return new KeyValuePair<RenderFragmentId, T>(
+                    new RenderFragmentId(_requestId, i + 1L),
+                    _entries[i].Value
+                );
         }
     }
 

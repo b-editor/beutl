@@ -35,7 +35,8 @@ public sealed partial class RenderNodeContext
             reference.HasOpaqueExternalWork,
             [reference],
             payload: null,
-            RenderFragmentHitTest.Inputs);
+            RenderFragmentHitTest.Inputs
+        );
     }
 
     /// <summary>Records a deferred premultiplied-opacity scope around one fragment stream.</summary>
@@ -59,10 +60,9 @@ public sealed partial class RenderNodeContext
             reference.HasTargetEffects,
             reference.HasOpaqueExternalWork,
             [reference],
-            new OpacityRenderFragmentPayload(
-                opacity,
-                OpacityRenderNode.CreateFusionDescription(opacity)),
-            RenderFragmentHitTest.Inputs);
+            new OpacityRenderFragmentPayload(opacity, OpacityRenderNode.CreateFusionDescription(opacity)),
+            RenderFragmentHitTest.Inputs
+        );
     }
 
     /// <summary>Records a blend-mode boundary around one input.</summary>
@@ -90,7 +90,8 @@ public sealed partial class RenderNodeContext
             reference.HasOpaqueExternalWork,
             [reference],
             new BlendRenderFragmentPayload(blendMode),
-            RenderFragmentHitTest.Inputs);
+            RenderFragmentHitTest.Inputs
+        );
     }
 
     /// <summary>Records an opacity-mask fragment and its declarative brush dependencies.</summary>
@@ -105,16 +106,14 @@ public sealed partial class RenderNodeContext
         RenderFragmentHandle input,
         RenderResource<Brush.Resource> mask,
         Rect brushBounds,
-        bool invert = false)
+        bool invert = false
+    )
     {
         ArgumentNullException.ThrowIfNull(mask);
         RenderRectValidation.ThrowIfInvalidInput(brushBounds, nameof(brushBounds));
         NodeRecordingTransaction transaction = GetTransaction();
         RenderFragmentReference reference = transaction.GetReference(input);
-        ValidateDeclaredResource(
-            mask,
-            transaction.Request.Options.Owner.ResourceRegistry,
-            nameof(mask));
+        ValidateDeclaredResource(mask, transaction.Request.Options.Owner.ResourceRegistry, nameof(mask));
         return transaction.CreateFragment(
             RenderFragmentKind.OpacityMask,
             reference.Bounds,
@@ -125,11 +124,9 @@ public sealed partial class RenderNodeContext
             reference.HasTargetEffects,
             reference.HasOpaqueExternalWork,
             [reference],
-            new OpacityMaskRenderFragmentPayload(
-                mask,
-                brushBounds,
-                invert),
-            RenderFragmentHitTest.Inputs);
+            new OpacityMaskRenderFragmentPayload(mask, brushBounds, invert),
+            RenderFragmentHitTest.Inputs
+        );
     }
 
     /// <summary>Records a deferred shader transformation over one value-eligible fragment.</summary>
@@ -142,15 +139,14 @@ public sealed partial class RenderNodeContext
     /// family.
     /// </param>
     /// <returns>A new transaction-scoped shader fragment. The result is not published automatically.</returns>
-    public RenderFragmentHandle Shader(
-        RenderFragmentHandle input,
-        ShaderDescription description)
-        => Shader(input, description, workingScalePolicy: null);
+    public RenderFragmentHandle Shader(RenderFragmentHandle input, ShaderDescription description) =>
+        Shader(input, description, workingScalePolicy: null);
 
     internal RenderFragmentHandle Shader(
         RenderFragmentHandle input,
         ShaderDescription description,
-        FilterEffectWorkingScalePolicy? workingScalePolicy)
+        FilterEffectWorkingScalePolicy? workingScalePolicy
+    )
     {
         ArgumentNullException.ThrowIfNull(description);
         NodeRecordingTransaction transaction = GetTransaction();
@@ -158,13 +154,15 @@ public sealed partial class RenderNodeContext
         EnsureValueInput(reference, nameof(input));
         ValidateDescriptionResources(
             description.Resources.SelectToArray(static binding => binding.Resource),
-            nameof(description));
+            nameof(description)
+        );
 
         Rect bounds = description.Bounds.TransformBounds(reference.Bounds);
         bool materializes = description.Kind == ShaderDescriptionKind.WholeSource;
-        EffectiveScale scale = workingScalePolicy is null && !materializes
-            ? reference.EffectiveScale
-            : ResolveMaterializingScale(reference, bounds, workingScalePolicy);
+        EffectiveScale scale =
+            workingScalePolicy is null && !materializes
+                ? reference.EffectiveScale
+                : ResolveMaterializingScale(reference, bounds, workingScalePolicy);
 
         return transaction.CreateFragment(
             RenderFragmentKind.Shader,
@@ -176,10 +174,9 @@ public sealed partial class RenderNodeContext
             reference.HasTargetEffects,
             reference.HasOpaqueExternalWork,
             [reference],
-            new ShaderRenderFragmentPayload(
-                description,
-                workingScalePolicy),
-            description.CreateFragmentHitTest());
+            new ShaderRenderFragmentPayload(description, workingScalePolicy),
+            description.CreateFragmentHitTest()
+        );
     }
 
     /// <summary>Records a deferred geometry callback over one value-eligible fragment.</summary>
@@ -192,15 +189,14 @@ public sealed partial class RenderNodeContext
     /// family.
     /// </param>
     /// <returns>A new transaction-scoped geometry fragment. The result is not published automatically.</returns>
-    public RenderFragmentHandle Geometry(
-        RenderFragmentHandle input,
-        GeometryDescription description)
-        => Geometry(input, description, workingScalePolicy: null);
+    public RenderFragmentHandle Geometry(RenderFragmentHandle input, GeometryDescription description) =>
+        Geometry(input, description, workingScalePolicy: null);
 
     internal RenderFragmentHandle Geometry(
         RenderFragmentHandle input,
         GeometryDescription description,
-        FilterEffectWorkingScalePolicy? workingScalePolicy)
+        FilterEffectWorkingScalePolicy? workingScalePolicy
+    )
     {
         ArgumentNullException.ThrowIfNull(description);
         NodeRecordingTransaction transaction = GetTransaction();
@@ -213,7 +209,8 @@ public sealed partial class RenderNodeContext
 
         RenderValueCardinality cardinality = RenderValueCardinality.Range(
             minimum: 0,
-            maximum: reference.ValueCardinality.Maximum);
+            maximum: reference.ValueCardinality.Maximum
+        );
         return transaction.CreateFragment(
             RenderFragmentKind.Geometry,
             bounds,
@@ -224,10 +221,9 @@ public sealed partial class RenderNodeContext
             reference.HasTargetEffects,
             reference.HasOpaqueExternalWork,
             [reference],
-            new GeometryRenderFragmentPayload(
-                description,
-                workingScalePolicy),
-            RenderFragmentHitTest.FromContract(description.HitTest, description.Resources));
+            new GeometryRenderFragmentPayload(description, workingScalePolicy),
+            RenderFragmentHitTest.FromContract(description.HitTest, description.Resources)
+        );
     }
 
     // A working-scale policy decides the scale; without one the fragment materializes at the working scale its
@@ -235,21 +231,19 @@ public sealed partial class RenderNodeContext
     private EffectiveScale ResolveMaterializingScale(
         RenderFragmentReference reference,
         Rect bounds,
-        FilterEffectWorkingScalePolicy? workingScalePolicy)
+        FilterEffectWorkingScalePolicy? workingScalePolicy
+    )
     {
         if (workingScalePolicy is { } policy)
         {
-            return policy.Resolve(
-                [reference],
-                bounds,
-                OutputScale,
-                MaxWorkingScale);
+            return policy.Resolve([reference], bounds, OutputScale, MaxWorkingScale);
         }
 
         float workingScale = RenderScaleUtilities.ResolveWorkingScale(
             [reference.EffectiveScale],
             OutputScale,
-            MaxWorkingScale);
+            MaxWorkingScale
+        );
         workingScale = BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(bounds, workingScale);
         return EffectiveScale.At(workingScale);
     }

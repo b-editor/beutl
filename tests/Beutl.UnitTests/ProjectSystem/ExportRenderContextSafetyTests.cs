@@ -51,22 +51,28 @@ public sealed class ExportRenderContextSafetyTests
 
         // A dummy that passes the Ready checks of Register (exists, size matches); its content is never used.
         string dummyProxyRelative = $"proxy/{Guid.NewGuid():N}.mp4";
-        string dummyProxyPath = Path.Combine(scope.RootPath, dummyProxyRelative.Replace('/', Path.DirectorySeparatorChar));
+        string dummyProxyPath = Path.Combine(
+            scope.RootPath,
+            dummyProxyRelative.Replace('/', Path.DirectorySeparatorChar)
+        );
         Directory.CreateDirectory(Path.GetDirectoryName(dummyProxyPath)!);
         File.WriteAllBytes(dummyProxyPath, [1, 2, 3, 4]);
         long dummyProxySize = new FileInfo(dummyProxyPath).Length;
 
-        scope.Store.Register(new ProxyEntry(
-            new ProxyFingerprint(missingOriginalPath, 4, DateTime.UtcNow),
-            ProxyPreset.Quarter,
-            ProxyState.Ready,
-            dummyProxyRelative,
-            dummyProxySize,
-            new PixelSize(100, 80),
-            new PixelSize(50, 40),
-            DateTime.UtcNow,
-            DateTime.UtcNow,
-            null));
+        scope.Store.Register(
+            new ProxyEntry(
+                new ProxyFingerprint(missingOriginalPath, 4, DateTime.UtcNow),
+                ProxyPreset.Quarter,
+                ProxyState.Ready,
+                dummyProxyRelative,
+                dummyProxySize,
+                new PixelSize(100, 80),
+                new PixelSize(50, 40),
+                DateTime.UtcNow,
+                DateTime.UtcNow,
+                null
+            )
+        );
 
         using var compositor = CreateExportCompositor(scope, missingOriginalPath);
 
@@ -75,9 +81,21 @@ public sealed class ExportRenderContextSafetyTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(resource.Source, Is.Not.Null, "A VideoSource.Resource should still be produced even when the original is missing.");
-            Assert.That(resource.Source!.ProxyResolution, Is.Null, "Export must not silently use a proxy when the original is missing.");
-            Assert.That(resource.Source.MediaReader, Is.Null, "The export reader must not have opened a proxy as a substitute.");
+            Assert.That(
+                resource.Source,
+                Is.Not.Null,
+                "A VideoSource.Resource should still be produced even when the original is missing."
+            );
+            Assert.That(
+                resource.Source!.ProxyResolution,
+                Is.Null,
+                "Export must not silently use a proxy when the original is missing."
+            );
+            Assert.That(
+                resource.Source.MediaReader,
+                Is.Null,
+                "The export reader must not have opened a proxy as a substitute."
+            );
         });
     }
 
@@ -96,10 +114,7 @@ public sealed class ExportRenderContextSafetyTests
             Uri = new Uri(Path.Combine(scope.RootPath, $"{Guid.NewGuid():N}.layer")),
         };
         element.AddObject(drawable);
-        var scene = new Scene(100, 80, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(scope.RootPath, "test.scene")),
-        };
+        var scene = new Scene(100, 80, string.Empty) { Uri = new Uri(Path.Combine(scope.RootPath, "test.scene")) };
         scene.Children.Add(element);
         return new SceneCompositor(scene, new SceneRenderServices(TestFonts.Manager, _decoders))
         {

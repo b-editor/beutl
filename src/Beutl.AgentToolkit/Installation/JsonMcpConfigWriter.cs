@@ -23,7 +23,8 @@ internal static class JsonMcpConfigWriter
         string path,
         AgentToolkitInstallOptions options,
         CancellationToken cancellationToken,
-        Func<Stream, string, CancellationToken, Task>? writeContents = null)
+        Func<Stream, string, CancellationToken, Task>? writeContents = null
+    )
     {
         // Replace the resolved target, preserving an existing config symlink.
         string target = FilePathComparison.ResolveCanonicalPath(Path.GetFullPath(path));
@@ -51,7 +52,8 @@ internal static class JsonMcpConfigWriter
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        await McpConfigFile.ReplaceAsync(target, json + Environment.NewLine, writeContents, cancellationToken)
+        await McpConfigFile
+            .ReplaceAsync(target, json + Environment.NewLine, writeContents, cancellationToken)
             .ConfigureAwait(false);
         return null;
     }
@@ -69,8 +71,8 @@ internal static class JsonMcpConfigWriter
 
         return HasComments(text) ? null : root.ToJsonString(s_jsonOptions) + Environment.NewLine;
 
-        bool ContainsServer(JsonObject obj) => obj.Any(pair =>
-            names.Contains(pair.Key) || (pair.Value is JsonObject child && ContainsServer(child)));
+        bool ContainsServer(JsonObject obj) =>
+            obj.Any(pair => names.Contains(pair.Key) || (pair.Value is JsonObject child && ContainsServer(child)));
     }
 
     private static JsonObject Parse(string text, string path)
@@ -86,10 +88,10 @@ internal static class JsonMcpConfigWriter
             {
                 AllowTrailingCommas = true,
                 CommentHandling = JsonCommentHandling.Skip,
-            });
+            }
+        );
 
-        return node as JsonObject
-               ?? throw new InvalidDataException($"MCP config must be a JSON object: {path}");
+        return node as JsonObject ?? throw new InvalidDataException($"MCP config must be a JSON object: {path}");
     }
 
     private static bool HasComments(string text)
@@ -99,11 +101,10 @@ internal static class JsonMcpConfigWriter
             return false;
         }
 
-        var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text), new JsonReaderOptions
-        {
-            AllowTrailingCommas = true,
-            CommentHandling = JsonCommentHandling.Allow,
-        });
+        var reader = new Utf8JsonReader(
+            Encoding.UTF8.GetBytes(text),
+            new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Allow }
+        );
         while (reader.Read())
         {
             if (reader.TokenType == JsonTokenType.Comment)
@@ -173,8 +174,9 @@ internal static class JsonMcpConfigWriter
             }
             else
             {
-                current = current[segment] as JsonObject
-                          ?? throw new InvalidDataException($"MCP config property must be an object: {segment}");
+                current =
+                    current[segment] as JsonObject
+                    ?? throw new InvalidDataException($"MCP config property must be an object: {segment}");
             }
         }
 

@@ -20,13 +20,16 @@ public sealed class SharedMediaFolders
         SharedMediaFolders Folders,
         string? ProjectFolder,
         bool Writes,
-        SharedMediaFolderUsage? Usage);
+        SharedMediaFolderUsage? Usage
+    );
 
     private static readonly AsyncLocal<ScopeState?> s_current = new();
-    private static readonly IReadOnlyDictionary<string, string> s_emptyRemotes =
-        new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(StringComparer.Ordinal));
-    private static readonly IReadOnlySet<string> s_emptyUnpublishedHostedFolders =
-        Array.Empty<string>().ToFrozenSet(StringComparer.Ordinal);
+    private static readonly IReadOnlyDictionary<string, string> s_emptyRemotes = new ReadOnlyDictionary<string, string>(
+        new Dictionary<string, string>(StringComparer.Ordinal)
+    );
+    private static readonly IReadOnlySet<string> s_emptyUnpublishedHostedFolders = Array
+        .Empty<string>()
+        .ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
     /// Initializes shared media folders with the named locations of this computer and its default root.
@@ -37,15 +40,14 @@ public sealed class SharedMediaFolders
     /// A name is not valid, a path is not fully qualified, or a name is repeated.
     /// </exception>
     public SharedMediaFolders(IEnumerable<KeyValuePair<string, string>> locations, string defaultRoot)
-        : this(locations, defaultRoot, remotes: null, unpublishedHostedFolders: null)
-    {
-    }
+        : this(locations, defaultRoot, remotes: null, unpublishedHostedFolders: null) { }
 
     private SharedMediaFolders(
         IEnumerable<KeyValuePair<string, string>> locations,
         string defaultRoot,
         IReadOnlyDictionary<string, string>? remotes,
-        IReadOnlySet<string>? unpublishedHostedFolders)
+        IReadOnlySet<string>? unpublishedHostedFolders
+    )
     {
         ArgumentNullException.ThrowIfNull(locations);
         if (!IsFullyQualified(defaultRoot))
@@ -64,7 +66,10 @@ public sealed class SharedMediaFolders
 
             if (!IsFullyQualified(location))
             {
-                throw new ArgumentException($"The folder path must be fully qualified: '{location}'.", nameof(locations));
+                throw new ArgumentException(
+                    $"The folder path must be fully qualified: '{location}'.",
+                    nameof(locations)
+                );
             }
 
             if (!normalized.TryAdd(name, Normalize(location)))
@@ -76,8 +81,7 @@ public sealed class SharedMediaFolders
         Locations = new ReadOnlyDictionary<string, string>(normalized);
         Remotes = remotes is null
             ? s_emptyRemotes
-            : new ReadOnlyDictionary<string, string>(
-                new Dictionary<string, string>(remotes, StringComparer.Ordinal));
+            : new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(remotes, StringComparer.Ordinal));
         UnpublishedHostedFolders = unpublishedHostedFolders is null
             ? s_emptyUnpublishedHostedFolders
             : unpublishedHostedFolders.ToFrozenSet(StringComparer.Ordinal);
@@ -127,32 +131,34 @@ public sealed class SharedMediaFolders
     internal static SharedMediaFolderUsage? CurrentUsage => s_current.Value?.Usage;
 
     // The folders that write the shared form: those of an open scope that writes.
-    internal static SharedMediaFolders? CurrentForWriting => s_current.Value is { Writes: true } state ? state.Folders : null;
+    internal static SharedMediaFolders? CurrentForWriting =>
+        s_current.Value is { Writes: true } state ? state.Folders : null;
 
     /// <summary>
     /// Makes <paramref name="folders"/> the folders references use on this flow until the returned scope is disposed.
     /// </summary>
     public static Scope Use(SharedMediaFolders folders) => Use(folders, projectFolder: null);
 
-    internal static Scope Use(SharedMediaFolders folders, string? projectFolder)
-        => Push(folders, projectFolder, writes: true, usage: null);
+    internal static Scope Use(SharedMediaFolders folders, string? projectFolder) =>
+        Push(folders, projectFolder, writes: true, usage: null);
 
-    internal static Scope Use(SharedMediaFolders folders, string? projectFolder, SharedMediaFolderUsage usage)
-        => Push(folders, projectFolder, writes: true, usage);
+    internal static Scope Use(SharedMediaFolders folders, string? projectFolder, SharedMediaFolderUsage usage) =>
+        Push(folders, projectFolder, writes: true, usage);
 
     // Resolves references with folders on this flow, while what is written inside keeps file paths: an agent reads
     // documents with paths and may send back a reference it copied from a saved file.
-    internal static Scope UseForReading(SharedMediaFolders folders)
-        => Push(folders, projectFolder: null, writes: false, usage: null);
+    internal static Scope UseForReading(SharedMediaFolders folders) =>
+        Push(folders, projectFolder: null, writes: false, usage: null);
 
-    internal static Scope UseForReading(SharedMediaFolders folders, SharedMediaFolderUsage usage)
-        => Push(folders, projectFolder: null, writes: false, usage);
+    internal static Scope UseForReading(SharedMediaFolders folders, SharedMediaFolderUsage usage) =>
+        Push(folders, projectFolder: null, writes: false, usage);
 
     private static Scope Push(
         SharedMediaFolders folders,
         string? projectFolder,
         bool writes,
-        SharedMediaFolderUsage? usage)
+        SharedMediaFolderUsage? usage
+    )
     {
         ArgumentNullException.ThrowIfNull(folders);
         ScopeState? previous = s_current.Value;
@@ -191,8 +197,8 @@ public sealed class SharedMediaFolders
     /// Returns whether <paramref name="value"/> is written as a shared media reference, ignoring the case
     /// of the scheme.
     /// </summary>
-    public static bool IsReference(string? value)
-        => value is not null && value.StartsWith(Scheme + ":", StringComparison.OrdinalIgnoreCase);
+    public static bool IsReference(string? value) =>
+        value is not null && value.StartsWith(Scheme + ":", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Gets the folder this computer keeps <paramref name="name"/> in: its named location, or a folder of that
@@ -213,19 +219,20 @@ public sealed class SharedMediaFolders
     /// Gets the remote URL, without credentials, of the folder this computer keeps under <paramref name="name"/> when
     /// that folder is a Git repository with an origin.
     /// </summary>
-    public string? GetRemote(string name)
-        => IsValidName(name) && Remotes.TryGetValue(name, out string? remote) ? remote : null;
+    public string? GetRemote(string name) =>
+        IsValidName(name) && Remotes.TryGetValue(name, out string? remote) ? remote : null;
 
     /// <summary>
     /// Returns a copy of these folders with the same locations and default root and with
     /// <paramref name="remotes"/> as the remotes of the folders this computer keeps.
     /// </summary>
-    public SharedMediaFolders WithRemotes(IEnumerable<KeyValuePair<string, string>> remotes)
-        => WithRemotes(remotes, []);
+    public SharedMediaFolders WithRemotes(IEnumerable<KeyValuePair<string, string>> remotes) =>
+        WithRemotes(remotes, []);
 
     internal SharedMediaFolders WithRemotes(
         IEnumerable<KeyValuePair<string, string>> remotes,
-        IEnumerable<string> unpublishedHostedFolders)
+        IEnumerable<string> unpublishedHostedFolders
+    )
     {
         ArgumentNullException.ThrowIfNull(remotes);
         ArgumentNullException.ThrowIfNull(unpublishedHostedFolders);
@@ -256,7 +263,8 @@ public sealed class SharedMediaFolders
     public bool TryGetFolder(
         string filePath,
         [NotNullWhen(true)] out string? name,
-        [NotNullWhen(true)] out string? location)
+        [NotNullWhen(true)] out string? location
+    )
     {
         name = null;
         location = null;
@@ -291,10 +299,14 @@ public sealed class SharedMediaFolders
                 string folderLocation = Path.Combine(DefaultRoot, folderName);
                 // A name this computer keeps somewhere else is that folder's: a reference by the name would open
                 // the file of the same path there.
-                if (IsValidName(folderName)
-                    && (!Locations.TryGetValue(folderName, out string? mapped)
-                        || Path.GetRelativePath(mapped, folderLocation) == ".")
-                    && (bestLocation is null || folderLocation.Length > bestLocation.Length))
+                if (
+                    IsValidName(folderName)
+                    && (
+                        !Locations.TryGetValue(folderName, out string? mapped)
+                        || Path.GetRelativePath(mapped, folderLocation) == "."
+                    )
+                    && (bestLocation is null || folderLocation.Length > bestLocation.Length)
+                )
                 {
                     // On a tie a named location holds the file under its own name.
                     bestName = folderName;
@@ -317,18 +329,21 @@ public sealed class SharedMediaFolders
     /// Converts an absolute <see langword="file"/> URI inside a shared media folder into a shared media
     /// reference.
     /// </summary>
-    public bool TryCreateReference(Uri fileUri, [NotNullWhen(true)] out Uri? reference)
-        => TryCreateReference(fileUri, out reference, out _);
+    public bool TryCreateReference(Uri fileUri, [NotNullWhen(true)] out Uri? reference) =>
+        TryCreateReference(fileUri, out reference, out _);
 
     internal bool TryCreateReference(
         Uri fileUri,
         [NotNullWhen(true)] out Uri? reference,
-        [NotNullWhen(true)] out string? name)
+        [NotNullWhen(true)] out string? name
+    )
     {
         reference = null;
         name = null;
-        if (fileUri is not { IsAbsoluteUri: true, IsFile: true }
-            || !TryGetFolder(fileUri.LocalPath, out string? folderName, out string? location))
+        if (
+            fileUri is not { IsAbsoluteUri: true, IsFile: true }
+            || !TryGetFolder(fileUri.LocalPath, out string? folderName, out string? location)
+        )
         {
             return false;
         }
@@ -336,7 +351,8 @@ public sealed class SharedMediaFolders
         string relative = Path.GetRelativePath(location, fileUri.LocalPath);
         string[] segments = relative.Split(
             [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-            StringSplitOptions.RemoveEmptyEntries);
+            StringSplitOptions.RemoveEmptyEntries
+        );
         if (segments.Length == 0)
         {
             return false;
@@ -356,13 +372,14 @@ public sealed class SharedMediaFolders
     /// <summary>
     /// Resolves a shared media reference to the <see langword="file"/> URI on this computer.
     /// </summary>
-    public bool TryResolve(string reference, [NotNullWhen(true)] out Uri? fileUri)
-        => TryResolve(reference, out fileUri, out _);
+    public bool TryResolve(string reference, [NotNullWhen(true)] out Uri? fileUri) =>
+        TryResolve(reference, out fileUri, out _);
 
     internal bool TryResolve(
         string reference,
         [NotNullWhen(true)] out Uri? fileUri,
-        [NotNullWhen(true)] out string? name)
+        [NotNullWhen(true)] out string? name
+    )
     {
         fileUri = null;
         name = null;
@@ -394,8 +411,12 @@ public sealed class SharedMediaFolders
         {
             string segment = Uri.UnescapeDataString(parts[i]);
             // A rooted segment, such as a drive on Windows, would make Path.Combine leave the folder.
-            if (segment is "" or "." or ".." || segment.Contains('/') || segment.Contains('\\')
-                || Path.IsPathRooted(segment))
+            if (
+                segment is "" or "." or ".."
+                || segment.Contains('/')
+                || segment.Contains('\\')
+                || Path.IsPathRooted(segment)
+            )
             {
                 return false;
             }
@@ -439,25 +460,25 @@ public sealed class SharedMediaFolders
     internal static bool IsBelow(string directory, string path)
     {
         string relative = Path.GetRelativePath(directory, path);
-        return relative != "." && relative != ".." && !Path.IsPathRooted(relative)
+        return relative != "."
+            && relative != ".."
+            && !Path.IsPathRooted(relative)
             && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
 
     private static SharedMediaFolders CreateDefault()
     {
         string basePath = new[]
-            {
-                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                Path.GetTempPath(),
-            }
-            .First(path => !string.IsNullOrEmpty(path));
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            Path.GetTempPath(),
+        }.First(path => !string.IsNullOrEmpty(path));
         return new SharedMediaFolders([], Path.Combine(basePath, "Beutl Media"));
     }
 
-    private static bool IsFullyQualified(string? path)
-        => !string.IsNullOrEmpty(path) && Path.IsPathFullyQualified(path);
+    private static bool IsFullyQualified(string? path) =>
+        !string.IsNullOrEmpty(path) && Path.IsPathFullyQualified(path);
 
-    private static string Normalize(string path)
-        => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+    private static string Normalize(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 }

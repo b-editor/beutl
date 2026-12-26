@@ -10,6 +10,6 @@ public sealed class TakeWhileConverter : IMultiValueConverter
 {
     public static readonly TakeWhileConverter Instance = new();
 
-    public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
-        => values is [var value, true] ? value : BindingOperations.DoNothing;
+    public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture) =>
+        values is [var value, true] ? value : BindingOperations.DoNothing;
 }

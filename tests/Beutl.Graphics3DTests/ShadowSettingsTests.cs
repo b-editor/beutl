@@ -81,10 +81,16 @@ public class ShadowSettingsTests
                 TestContext.Out.WriteLine($"{kind}: low={low}, standard={standard}, high={high}");
                 Assert.Multiple(() =>
                 {
-                    Assert.That(high, Is.InRange(standard - 2, standard + 2),
-                        $"{kind}: High must keep the Standard penumbra width.");
-                    Assert.That(low, Is.InRange(standard - 2, standard + 2),
-                        $"{kind}: Low must keep the Standard penumbra width.");
+                    Assert.That(
+                        high,
+                        Is.InRange(standard - 2, standard + 2),
+                        $"{kind}: High must keep the Standard penumbra width."
+                    );
+                    Assert.That(
+                        low,
+                        Is.InRange(standard - 2, standard + 2),
+                        $"{kind}: Low must keep the Standard penumbra width."
+                    );
                 });
             }
         });
@@ -105,7 +111,8 @@ public class ShadowSettingsTests
                     height: 160,
                     frameWidth: 180f,
                     frameCenterX: -20f,
-                    casterRotation: new Vector3(0f, 35f, 0f));
+                    casterRotation: new Vector3(0f, 35f, 0f)
+                );
                 Light3D light = CreateLight("directional", 0f, shadowMapSize: 8000f);
                 byte[] shadowed = harness.Render(light, castShadows: true, resolution);
                 byte[] lit = harness.Render(CreateLight("directional", 0f, shadowMapSize: 8000f), castShadows: false);
@@ -117,8 +124,11 @@ public class ShadowSettingsTests
                 }
                 else
                 {
-                    Assert.That(deviation, Is.LessThan(lowDeviation),
-                        "High must trace the diagonal edge with smaller steps than Low.");
+                    Assert.That(
+                        deviation,
+                        Is.LessThan(lowDeviation),
+                        "High must trace the diagonal edge with smaller steps than Low."
+                    );
                 }
             }
         });
@@ -130,13 +140,15 @@ public class ShadowSettingsTests
         IGraphicsContext context = GpuTestEnvironment.EnsureAvailable();
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
-            foreach ((string kind, Vector3? direction) in new (string, Vector3?)[]
-            {
-                ("directional", new Vector3(0f, 1f, 0f)),
-                ("directional-slanted", Vector3.Normalize(new Vector3(0.6f, 1f, 0.3f))),
-                ("spot", null),
-                ("point", null),
-            })
+            foreach (
+                (string kind, Vector3? direction) in new (string, Vector3?)[]
+                {
+                    ("directional", new Vector3(0f, 1f, 0f)),
+                    ("directional-slanted", Vector3.Normalize(new Vector3(0.6f, 1f, 0.3f))),
+                    ("spot", null),
+                    ("point", null),
+                }
+            )
             {
                 using var harness = new ShadowSceneHarness(context, includeCaster: false);
                 Light3D shadowModel = CreateLight(kind, 20f);
@@ -163,13 +175,24 @@ public class ShadowSettingsTests
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
             using var harness = new ShadowSceneHarness(context);
-            byte[] standardFirst = harness.Render(CreateLight("directional", 10f), castShadows: true, ShadowResolution.Standard);
+            byte[] standardFirst = harness.Render(
+                CreateLight("directional", 10f),
+                castShadows: true,
+                ShadowResolution.Standard
+            );
             _ = harness.Render(CreateLight("directional", 10f), castShadows: true, ShadowResolution.High);
             _ = harness.Render(CreateLight("directional", 10f), castShadows: true, ShadowResolution.Low);
-            byte[] standardLast = harness.Render(CreateLight("directional", 10f), castShadows: true, ShadowResolution.Standard);
+            byte[] standardLast = harness.Render(
+                CreateLight("directional", 10f),
+                castShadows: true,
+                ShadowResolution.Standard
+            );
             long differingPixels = CountDifferingPixels(standardFirst, standardLast);
-            Assert.That(differingPixels, Is.Zero,
-                "Returning to Standard must render byte-identically to the first Standard frame.");
+            Assert.That(
+                differingPixels,
+                Is.Zero,
+                "Returning to Standard must render byte-identically to the first Standard frame."
+            );
         });
     }
 
@@ -210,8 +233,11 @@ public class ShadowSettingsTests
                 });
 
                 renderer.EnsureShadowResolution(ShadowResolution.Standard, []);
-                Assert.That(renderer.ShadowCubeFaceSize, Is.EqualTo(1024),
-                    "Maps that no light needs any more must not keep their large size.");
+                Assert.That(
+                    renderer.ShadowCubeFaceSize,
+                    Is.EqualTo(1024),
+                    "Maps that no light needs any more must not keep their large size."
+                );
             }
         });
     }
@@ -232,32 +258,45 @@ public class ShadowSettingsTests
             using Scene3D.Resource resource = scene.ToResource(CompositionContext.Default);
             using var node = new Scene3DRenderNode(resource);
             Render();
-            Assert.That((resource.Renderer!.ShadowMap2DSize, resource.Renderer.ShadowCubeFaceSize), Is.EqualTo((4096, 1024)));
+            Assert.That(
+                (resource.Renderer!.ShadowMap2DSize, resource.Renderer.ShadowCubeFaceSize),
+                Is.EqualTo((4096, 1024))
+            );
 
             scene.Lights.Add(new PointLight3D { CastsShadow = { Value = true } });
             Render();
-            Assert.That((resource.Renderer.ShadowMap2DSize, resource.Renderer.ShadowCubeFaceSize), Is.EqualTo((4096, 2048)));
+            Assert.That(
+                (resource.Renderer.ShadowMap2DSize, resource.Renderer.ShadowCubeFaceSize),
+                Is.EqualTo((4096, 2048))
+            );
 
             void Render()
             {
                 bool changed = false;
                 resource.Reconcile(scene, CompositionContext.Default, ref changed);
                 node.Update(resource);
-                using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-                {
-                    Intent = RenderIntent.Preview,
-                    TargetDomain = new Rect(0, 0, 64, 64),
-                    OutputScale = 1,
-                    MaxWorkingScale = 1,
-                    CacheOptions = RenderCacheOptions.Disabled,
-                });
+                using var renderer = new RenderNodeRenderer(
+                    node,
+                    new RenderNodeRenderRequest
+                    {
+                        Intent = RenderIntent.Preview,
+                        TargetDomain = new Rect(0, 0, 64, 64),
+                        OutputScale = 1,
+                        MaxWorkingScale = 1,
+                        CacheOptions = RenderCacheOptions.Disabled,
+                    }
+                );
                 using RenderNodeRasterization raster = renderer.Rasterize();
             }
         });
     }
 
-    private static int MeasurePenumbra(ShadowSceneHarness harness, string kind, float softness,
-        ShadowResolution resolution = ShadowResolution.Standard)
+    private static int MeasurePenumbra(
+        ShadowSceneHarness harness,
+        string kind,
+        float softness,
+        ShadowResolution resolution = ShadowResolution.Standard
+    )
     {
         byte[] shadowed = harness.Render(CreateLight(kind, softness), castShadows: true, resolution);
         byte[] lit = harness.Render(CreateLight(kind, softness), castShadows: false, resolution);
@@ -326,8 +365,8 @@ public class ShadowSettingsTests
             if (litLuma <= 1e-4f)
                 continue;
 
-            float shadowLuma = (float)shadowedValues[index] + (float)shadowedValues[index + 1]
-                + (float)shadowedValues[index + 2];
+            float shadowLuma =
+                (float)shadowedValues[index] + (float)shadowedValues[index + 1] + (float)shadowedValues[index + 2];
             float ratio = shadowLuma / litLuma;
             if (ratio > 0.1f && ratio < 0.9f)
                 count++;
@@ -355,8 +394,8 @@ public class ShadowSettingsTests
                 if (litLuma <= 1e-4f)
                     continue;
 
-                float shadowLuma = (float)shadowedValues[index] + (float)shadowedValues[index + 1]
-                    + (float)shadowedValues[index + 2];
+                float shadowLuma =
+                    (float)shadowedValues[index] + (float)shadowedValues[index + 1] + (float)shadowedValues[index + 2];
                 double darkness = 1.0 - shadowLuma / litLuma;
                 if (darkness > 0.5)
                 {
@@ -376,7 +415,8 @@ public class ShadowSettingsTests
         Assert.That(points, Has.Count.GreaterThanOrEqualTo(8), "The picture shows no shadow edge to measure.");
 
         // Fit x = a * y + b.
-        double meanY = 0, meanX = 0;
+        double meanY = 0,
+            meanX = 0;
         foreach ((double y, double x) in points)
         {
             meanY += y;
@@ -384,7 +424,8 @@ public class ShadowSettingsTests
         }
         meanY /= points.Count;
         meanX /= points.Count;
-        double covariance = 0, varianceY = 0;
+        double covariance = 0,
+            varianceY = 0;
         foreach ((double y, double x) in points)
         {
             covariance += (y - meanY) * (x - meanX);
@@ -444,7 +485,8 @@ public class ShadowSettingsTests
             float frameWidth = FrameWidth,
             float frameCenterX = FrameCenterX,
             bool includeCaster = true,
-            Vector3? casterRotation = null)
+            Vector3? casterRotation = null
+        )
         {
             _width = width;
             _height = height;
@@ -501,14 +543,7 @@ public class ShadowSettingsTests
             light.CastsShadow.Value = castShadows;
             using var lightResource = (Light3D.Resource)light.ToResource(_composition);
             _renderer.EnsureShadowResolution(resolution, [lightResource]);
-            _renderer.Render(
-                _composition,
-                _camera,
-                _objects,
-                [lightResource],
-                Colors.Black,
-                Colors.White,
-                0f);
+            _renderer.Render(_composition, _camera, _objects, [lightResource], Colors.Black, Colors.White, 0f);
             return _renderer.DownloadPixels();
         }
 

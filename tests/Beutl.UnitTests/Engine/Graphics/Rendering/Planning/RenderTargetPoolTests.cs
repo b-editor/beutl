@@ -1,6 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
-
 using Beutl.Graphics;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics.Effects;
@@ -8,9 +7,7 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Requests;
 using Beutl.Media;
 using Beutl.UnitTests.Engine.Graphics.Backend;
-
 using Moq;
-
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine.Graphics.Rendering.Planning;
@@ -27,7 +24,8 @@ public sealed class RenderTargetPoolTests
                 var target = new TrackingRenderTarget(size.Width, size.Height);
                 target.Value.Canvas.Clear(SKColors.Magenta);
                 return target;
-            });
+            }
+        );
         using var pool = new RenderTargetPool(factory);
 
         using (RenderTargetLeaseSession request = pool.BeginSession(RenderIntent.Delivery))
@@ -162,7 +160,8 @@ public sealed class RenderTargetPoolTests
                 lease,
                 new Rect(0, 0, 4, 4),
                 EffectiveScale.At(1),
-                new PixelRect(0, 0, 4, 4));
+                new PixelRect(0, 0, 4, 4)
+            );
             EffectTarget clone = target.Clone();
 
             target.Dispose();
@@ -239,11 +238,8 @@ public sealed class RenderTargetPoolTests
         var factory = new TrackingTargetFactory();
         using var pool = new RenderTargetPool(
             factory,
-            new RenderTargetPoolOptions
-            {
-                MaximumRetainedBytes = 80,
-                MaximumIdleRequests = int.MaxValue,
-            });
+            new RenderTargetPoolOptions { MaximumRetainedBytes = 80, MaximumIdleRequests = int.MaxValue }
+        );
         RenderTargetLease firstLease;
         RenderTargetLease secondLease;
         RenderTargetLease thirdLease;
@@ -276,11 +272,8 @@ public sealed class RenderTargetPoolTests
         var factory = new TrackingTargetFactory();
         using var pool = new RenderTargetPool(
             factory,
-            new RenderTargetPoolOptions
-            {
-                MaximumRetainedBytes = long.MaxValue,
-                MaximumIdleRequests = 1,
-            });
+            new RenderTargetPoolOptions { MaximumRetainedBytes = long.MaxValue, MaximumIdleRequests = 1 }
+        );
         RenderTargetLease oldLease;
         TrackingRenderTarget oldTarget;
         using (RenderTargetLeaseSession request = pool.BeginSession(RenderIntent.Delivery))
@@ -309,8 +302,7 @@ public sealed class RenderTargetPoolTests
     {
         var factory = new BudgetedTargetFactory(budgetBytes: 640);
         using var pool = new RenderTargetPool(factory);
-        using (RenderTargetLeaseSession warmup = pool.BeginSession(
-                   RenderIntent.Preview))
+        using (RenderTargetLeaseSession warmup = pool.BeginSession(RenderIntent.Preview))
         {
             warmup.Acquire(new PixelSize(4, 4)).Dispose();
             warmup.Acquire(new PixelSize(2, 2)).Dispose();
@@ -318,8 +310,7 @@ public sealed class RenderTargetPoolTests
 
         Assert.That(pool.Statistics.RetainedBytes, Is.EqualTo(160));
 
-        using RenderTargetLeaseSession frame = pool.BeginSession(
-            RenderIntent.Preview);
+        using RenderTargetLeaseSession frame = pool.BeginSession(RenderIntent.Preview);
         RenderTargetLease pressured = frame.Acquire(new PixelSize(8, 8));
         RenderTargetLease rest = frame.Acquire(new PixelSize(4, 4));
 
@@ -338,21 +329,20 @@ public sealed class RenderTargetPoolTests
     {
         using var pool = new RenderTargetPool(new SizeRejectingTargetFactory(rejectedWidth: 9));
 
-        using (RenderTargetLeaseSession preview = pool.BeginSession(
-                   RenderIntent.Preview))
+        using (RenderTargetLeaseSession preview = pool.BeginSession(RenderIntent.Preview))
         {
             Assert.That(preview.TryAcquire(new PixelSize(9, 9)), Is.Null);
             using RenderTargetLease rest = preview.Acquire(new PixelSize(4, 4));
             Assert.That(rest.Target.Width, Is.EqualTo(4));
         }
 
-        using RenderTargetLeaseSession delivery = pool.BeginSession(
-            RenderIntent.Delivery);
+        using RenderTargetLeaseSession delivery = pool.BeginSession(RenderIntent.Delivery);
         Assert.Multiple(() =>
         {
             Assert.That(
                 () => delivery.TryAcquire(new PixelSize(9, 9)),
-                Throws.TypeOf<RenderTargetAllocationException>().With.Message.Contains("could not allocate 9x9 pixels"));
+                Throws.TypeOf<RenderTargetAllocationException>().With.Message.Contains("could not allocate 9x9 pixels")
+            );
             Assert.DoesNotThrow(() => delivery.Acquire(new PixelSize(4, 4)).Dispose());
         });
     }
@@ -363,8 +353,7 @@ public sealed class RenderTargetPoolTests
         var factory = new TrackingTargetFactory();
         using var pool = new RenderTargetPool(factory);
         TrackingRenderTarget idleTarget;
-        using (RenderTargetLeaseSession session = pool.BeginSession(
-                   RenderIntent.Preview))
+        using (RenderTargetLeaseSession session = pool.BeginSession(RenderIntent.Preview))
         {
             RenderTargetLease lease = session.Acquire(new PixelSize(4, 4));
             idleTarget = (TrackingRenderTarget)lease.Target;
@@ -384,8 +373,7 @@ public sealed class RenderTargetPoolTests
             Assert.That(pool.Statistics.OwnedTargets, Is.Zero);
         });
 
-        using RenderTargetLeaseSession active = pool.BeginSession(
-            RenderIntent.Preview);
+        using RenderTargetLeaseSession active = pool.BeginSession(RenderIntent.Preview);
         using RenderTargetLease leased = active.Acquire(new PixelSize(2, 2));
         var leasedTarget = (TrackingRenderTarget)leased.Target;
 
@@ -420,7 +408,8 @@ public sealed class RenderTargetPoolTests
             Assert.DoesNotThrow(first.Dispose);
             Assert.That(
                 () => _ = first.Target,
-                Throws.InvalidOperationException.With.Message.Contains("already been discharged"));
+                Throws.InvalidOperationException.With.Message.Contains("already been discharged")
+            );
         });
 
         second.Dispose();
@@ -438,13 +427,16 @@ public sealed class RenderTargetPoolTests
         lease.Slot.ActiveLease = null;
         try
         {
-            Assert.That(() =>
-            {
-                if (disposeSession)
-                    session.Dispose();
-                else
-                    lease.Dispose();
-            }, Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("The render-target lease is stale."));
+            Assert.That(
+                () =>
+                {
+                    if (disposeSession)
+                        session.Dispose();
+                    else
+                        lease.Dispose();
+                },
+                Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("The render-target lease is stale.")
+            );
             Assert.That(remaining.IsReleased, Is.False);
         }
         finally
@@ -457,8 +449,7 @@ public sealed class RenderTargetPoolTests
     public void CleanupFailureCheckpoint_ReturnsOnlyLaterFailuresInOrder()
     {
         using var pool = new RenderTargetPool(factory: null);
-        using RenderTargetLeaseSession session = pool.BeginSession(
-            RenderIntent.Preview);
+        using RenderTargetLeaseSession session = pool.BeginSession(RenderIntent.Preview);
         var first = new InvalidOperationException("first");
         var second = new InvalidOperationException("second");
         var third = new InvalidOperationException("third");
@@ -468,9 +459,7 @@ public sealed class RenderTargetPoolTests
         session.RecordCleanupFailure(second);
         session.RecordCleanupFailure(third);
 
-        Assert.That(
-            session.GetCleanupFailuresSince(checkpoint),
-            Is.EqualTo(new[] { second, third }));
+        Assert.That(session.GetCleanupFailuresSince(checkpoint), Is.EqualTo(new[] { second, third }));
     }
 
     [Test]
@@ -524,7 +513,8 @@ public sealed class RenderTargetPoolTests
                 density: 1f,
                 maxWorkingScale: float.PositiveInfinity,
                 logicalSize: new Size(4, 4),
-                intent: RenderIntent.Preview);
+                intent: RenderIntent.Preview
+            );
             var observedFlushes = new List<ImmediateCanvasFlushKind>();
 
             using (ImmediateCanvas.ObserveFlushes(observedFlushes.Add))
@@ -534,8 +524,11 @@ public sealed class RenderTargetPoolTests
                 using RenderTargetLease reused = request.Acquire(new PixelSize(4, 4));
                 Assert.That(reused.Target, Is.SameAs(releasedTarget));
                 reused.Target.Value.Canvas.Clear(SKColors.Blue);
-                Assert.That(observedFlushes, Is.Empty,
-                    "Recording the draw and reusing its source slot must not add an executor-managed flush.");
+                Assert.That(
+                    observedFlushes,
+                    Is.Empty,
+                    "Recording the draw and reusing its source slot must not add an executor-managed flush."
+                );
 
                 using Bitmap snapshot = destination.Target.Snapshot();
                 ReadOnlySpan<ushort> pixels = snapshot.GetPixelSpan<ushort>();
@@ -565,9 +558,12 @@ public sealed class RenderTargetPoolTests
             request.Acquire(new PixelSize(3, 3)).Dispose();
 
         Assert.That(factory.Allocations, Has.Count.EqualTo(2));
-        Assert.That(factory.Allocations, Has.All.Matches<RenderTargetAllocationDescriptor>(allocation =>
-            allocation.GraphicsContext is null
-            && allocation.GraphicsContextHandle == 0));
+        Assert.That(
+            factory.Allocations,
+            Has.All.Matches<RenderTargetAllocationDescriptor>(allocation =>
+                allocation.GraphicsContext is null && allocation.GraphicsContextHandle == 0
+            )
+        );
     }
 
     [Test]
@@ -594,8 +590,10 @@ public sealed class RenderTargetPoolTests
             Assert.Multiple(() =>
             {
                 Assert.That(factory.Observations, Has.Count.EqualTo(2));
-                Assert.That(factory.Observations, Has.All.Matches<AllocationObservation>(observation =>
-                    observation.ContextMatchedExpectation));
+                Assert.That(
+                    factory.Observations,
+                    Has.All.Matches<AllocationObservation>(observation => observation.ContextMatchedExpectation)
+                );
                 Assert.That(factory.Observations[0].HasGraphicsContext, Is.False);
                 Assert.That(factory.Observations[0].GraphicsContextHandle, Is.Null);
                 Assert.That(factory.Observations[0].GraphicsBackend, Is.Null);
@@ -609,25 +607,27 @@ public sealed class RenderTargetPoolTests
     [Test]
     public void FactoryTarget_MustMatchSizeAndRgba16fContract()
     {
-        var wrongSizeFactory = new TrackingTargetFactory(
-            (_, _) => new TrackingRenderTarget(2, 2));
+        var wrongSizeFactory = new TrackingTargetFactory((_, _) => new TrackingRenderTarget(2, 2));
         using (var pool = new RenderTargetPool(wrongSizeFactory))
         using (RenderTargetLeaseSession request = pool.BeginSession(RenderIntent.Delivery))
         {
             Assert.That(
                 () => request.Acquire(new PixelSize(3, 3)),
-                Throws.InvalidOperationException.With.Message.Contains("exact device size"));
+                Throws.InvalidOperationException.With.Message.Contains("exact device size")
+            );
             Assert.That(wrongSizeFactory.Created.Single().IsDisposed, Is.True);
         }
 
         var wrongFormatFactory = new TrackingTargetFactory(
-            (size, _) => new TrackingRenderTarget(size.Width, size.Height, SKColorType.Rgba8888));
+            (size, _) => new TrackingRenderTarget(size.Width, size.Height, SKColorType.Rgba8888)
+        );
         using (var pool = new RenderTargetPool(wrongFormatFactory))
         using (RenderTargetLeaseSession request = pool.BeginSession(RenderIntent.Delivery))
         {
             Assert.That(
                 () => request.Acquire(new PixelSize(3, 3)),
-                Throws.InvalidOperationException.With.Message.Contains("RGBA16F"));
+                Throws.InvalidOperationException.With.Message.Contains("RGBA16F")
+            );
             Assert.That(wrongFormatFactory.Created.Single().IsDisposed, Is.True);
         }
     }
@@ -644,7 +644,8 @@ public sealed class RenderTargetPoolTests
         {
             Assert.That(
                 () => request.Acquire(new PixelSize(4, 4)),
-                Throws.InvalidOperationException.With.Message.Contains("borrowed destination"));
+                Throws.InvalidOperationException.With.Message.Contains("borrowed destination")
+            );
             Assert.That(external.IsDisposed, Is.False);
             Assert.That(external.DisposeCalls, Is.Zero);
         });
@@ -655,7 +656,8 @@ public sealed class RenderTargetPoolTests
     {
         TrackingRenderTarget? shared = null;
         var factory = new TrackingTargetFactory(
-            (size, _) => shared ??= new TrackingRenderTarget(size.Width, size.Height));
+            (size, _) => shared ??= new TrackingRenderTarget(size.Width, size.Height)
+        );
         using var pool = new RenderTargetPool(factory);
         using RenderTargetLeaseSession request = pool.BeginSession(RenderIntent.Delivery);
         RenderTargetLease first = request.Acquire(new PixelSize(4, 4));
@@ -664,7 +666,8 @@ public sealed class RenderTargetPoolTests
         {
             Assert.That(
                 () => request.Acquire(new PixelSize(5, 4)),
-                Throws.InvalidOperationException.With.Message.Contains("already owned"));
+                Throws.InvalidOperationException.With.Message.Contains("already owned")
+            );
             Assert.That(first.Target.IsDisposed, Is.False);
             Assert.That(first.State, Is.EqualTo(RenderTargetLeaseState.Leased));
         });
@@ -686,7 +689,8 @@ public sealed class RenderTargetPoolTests
                 Assert.That(pool.Statistics.LeasedTargets, Is.Zero);
                 Assert.That(
                     () => lease.TransferToAcceptedCache(),
-                    Throws.InvalidOperationException.With.Message.Contains("already been discharged"));
+                    Throws.InvalidOperationException.With.Message.Contains("already been discharged")
+                );
             });
         }
 
@@ -699,10 +703,13 @@ public sealed class RenderTargetPoolTests
     public void PoolDisposal_ContinuesAfterEveryTargetFailure()
     {
         var factory = new TrackingTargetFactory(
-            (size, index) => new TrackingRenderTarget(
-                size.Width,
-                size.Height,
-                disposeFailure: new InvalidOperationException($"dispose-{index}")));
+            (size, index) =>
+                new TrackingRenderTarget(
+                    size.Width,
+                    size.Height,
+                    disposeFailure: new InvalidOperationException($"dispose-{index}")
+                )
+        );
         var pool = new RenderTargetPool(factory);
         using (RenderTargetLeaseSession request = pool.BeginSession(RenderIntent.Delivery))
         {
@@ -715,9 +722,12 @@ public sealed class RenderTargetPoolTests
         {
             Assert.That(
                 failure!.InnerExceptions.Select(static exception => exception.Message),
-                Is.EquivalentTo(new[] { "dispose-0", "dispose-1" }));
-            Assert.That(factory.Created.Cast<TrackingRenderTarget>().Select(static target => target.DisposeCalls),
-                Is.All.EqualTo(1));
+                Is.EquivalentTo(new[] { "dispose-0", "dispose-1" })
+            );
+            Assert.That(
+                factory.Created.Cast<TrackingRenderTarget>().Select(static target => target.DisposeCalls),
+                Is.All.EqualTo(1)
+            );
         });
 
         Assert.DoesNotThrow(() => pool.Dispose());
@@ -742,7 +752,8 @@ public sealed class RenderTargetPoolTests
         Assert.That(
             pool.Statistics.AvailableTargets,
             Is.EqualTo(1),
-            "the fixture must retain a slot, or the eviction it asserts is unobservable");
+            "the fixture must retain a slot, or the eviction it asserts is unobservable"
+        );
 
         using RenderTargetLeaseSession replaced = pool.BeginImplicitSession(RenderIntent.Delivery, replacement);
         using RenderTargetLease reallocated = replaced.Acquire(new PixelSize(4, 4));
@@ -780,8 +791,7 @@ public sealed class RenderTargetPoolTests
         });
     }
 
-    private sealed class TrackingTargetFactory(
-        Func<PixelSize, int, RenderTarget>? create = null) : IRenderTargetFactory
+    private sealed class TrackingTargetFactory(Func<PixelSize, int, RenderTarget>? create = null) : IRenderTargetFactory
     {
         public List<RenderTarget> Created { get; } = [];
 
@@ -799,8 +809,9 @@ public sealed class RenderTargetPoolTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (WeakReference Session, WeakReference Lease, WeakReference Destination)
-        CreateReleasedWeakReferences(RenderTargetPool pool)
+    private static (WeakReference Session, WeakReference Lease, WeakReference Destination) CreateReleasedWeakReferences(
+        RenderTargetPool pool
+    )
     {
         var destination = new TrackingRenderTarget(8, 8);
         RenderTargetLeaseSession session = pool.BeginSession(RenderIntent.Preview, destination);
@@ -812,8 +823,8 @@ public sealed class RenderTargetPoolTests
 
     private sealed class SizeRejectingTargetFactory(int rejectedWidth) : IRenderTargetFactory
     {
-        public RenderTarget? Create(RenderTargetAllocationDescriptor allocation)
-            => allocation.DeviceSize.Width == rejectedWidth
+        public RenderTarget? Create(RenderTargetAllocationDescriptor allocation) =>
+            allocation.DeviceSize.Width == rejectedWidth
                 ? null
                 : new TrackingRenderTarget(allocation.DeviceSize.Width, allocation.DeviceSize.Height);
     }
@@ -850,11 +861,14 @@ public sealed class RenderTargetPoolTests
 
         public RenderTarget? Create(RenderTargetAllocationDescriptor allocation)
         {
-            Observations.Add(new AllocationObservation(
-                allocation.GraphicsContext is not null,
-                allocation.GraphicsContextHandle,
-                allocation.GraphicsBackend,
-                ReferenceEquals(allocation.GraphicsContext, ExpectedContext)));
+            Observations.Add(
+                new AllocationObservation(
+                    allocation.GraphicsContext is not null,
+                    allocation.GraphicsContextHandle,
+                    allocation.GraphicsBackend,
+                    ReferenceEquals(allocation.GraphicsContext, ExpectedContext)
+                )
+            );
             PixelSize size = allocation.DeviceSize;
             if (allocation.GraphicsContext is null)
                 return RenderTarget.Create(size.Width, size.Height);
@@ -867,7 +881,9 @@ public sealed class RenderTargetPoolTests
                     size.Height,
                     SKColorType.RgbaF16,
                     SKAlphaType.Premul,
-                    SKColorSpace.CreateSrgbLinear()));
+                    SKColorSpace.CreateSrgbLinear()
+                )
+            );
             return surface is null ? null : new TrackingRenderTarget(surface, size.Width, size.Height);
         }
     }
@@ -876,31 +892,29 @@ public sealed class RenderTargetPoolTests
         bool HasGraphicsContext,
         nint? GraphicsContextHandle,
         GRBackend? GraphicsBackend,
-        bool ContextMatchedExpectation);
+        bool ContextMatchedExpectation
+    );
 
     private sealed class TrackingRenderTarget : RenderTarget
     {
         private readonly Exception? _disposeFailure;
 
         public TrackingRenderTarget(SKSurface surface, int width, int height)
-            : base(surface, width, height)
-        {
-        }
+            : base(surface, width, height) { }
 
         public TrackingRenderTarget(
             int width,
             int height,
             SKColorType colorType = SKColorType.RgbaF16,
-            Exception? disposeFailure = null)
+            Exception? disposeFailure = null
+        )
             : base(
-                SKSurface.Create(new SKImageInfo(
-                    width,
-                    height,
-                    colorType,
-                    SKAlphaType.Premul,
-                    SKColorSpace.CreateSrgbLinear())),
+                SKSurface.Create(
+                    new SKImageInfo(width, height, colorType, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear())
+                ),
                 width,
-                height)
+                height
+            )
         {
             _disposeFailure = disposeFailure;
         }
@@ -923,9 +937,7 @@ public sealed class RenderTargetPoolTests
         using Bitmap snapshot = target.Snapshot();
         for (int y = 0; y < snapshot.Height; y++)
         {
-            var row = new ReadOnlySpan<Half>(
-                (byte*)snapshot.Data + (long)y * snapshot.RowBytes,
-                snapshot.Width * 4);
+            var row = new ReadOnlySpan<Half>((byte*)snapshot.Data + (long)y * snapshot.RowBytes, snapshot.Width * 4);
             Assert.That(row.ToArray(), Is.All.EqualTo((Half)0));
         }
     }

@@ -22,32 +22,34 @@ internal interface IPropertyEditorScope
 
 internal static class PropertyEditorScope
 {
-    public static IPropertyEditorScope? Of(object? obj) => (obj as IHierarchical)?.HierarchicalRoot as IPropertyEditorScope;
+    public static IPropertyEditorScope? Of(object? obj) =>
+        (obj as IHierarchical)?.HierarchicalRoot as IPropertyEditorScope;
 
     // Whether an editor of adapter is shown: always, unless its property belongs to a scope that hides it.
-    public static bool Shows(IPropertyAdapter adapter)
-        => adapter.GetEngineProperty() is not { } property
-           || property.GetOwnerObject() is not { } owner
-           || Of(owner)?.Shows(owner, property) != false;
+    public static bool Shows(IPropertyAdapter adapter) =>
+        adapter.GetEngineProperty() is not { } property
+        || property.GetOwnerObject() is not { } owner
+        || Of(owner)?.Shows(owner, property) != false;
 
     // Leaves out of adapters those whose editors are not shown.
     public static void RemoveHidden(IList<IPropertyAdapter> adapters)
     {
         for (int i = adapters.Count - 1; i >= 0; i--)
         {
-            if (!Shows(adapters[i])) adapters.RemoveAt(i);
+            if (!Shows(adapters[i]))
+                adapters.RemoveAt(i);
         }
     }
 
     // Whether a list shows obj, as what its scope shows changes.
-    public static IObservable<bool> ObserveShows(object? obj)
-        => obj is CoreObject coreObject && Of(coreObject) is { } scope
+    public static IObservable<bool> ObserveShows(object? obj) =>
+        obj is CoreObject coreObject && Of(coreObject) is { } scope
             ? scope.Changed.StartWith(Unit.Default).Select(_ => scope.Shows(coreObject)).DistinctUntilChanged()
             : Observable.ReturnThenNever(true);
 
     // The name of what obj stands for: the names of the types of the objects, when they are not all of one.
-    public static string? DescribeTypes(CoreObject obj)
-        => Of(obj)?.TypesOf(obj) is { Count: > 1 } types
+    public static string? DescribeTypes(CoreObject obj) =>
+        Of(obj)?.TypesOf(obj) is { Count: > 1 } types
             ? string.Join(" / ", types.Select(TypeDisplayHelpers.GetLocalizedName))
             : null;
 }

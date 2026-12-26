@@ -14,9 +14,11 @@ public sealed partial class EditView : UserControl
         DockControl.PropertyChanged += (_, e) =>
         {
             // Another layout is in place at once and fades in there.
-            if (e.Property == DockControl.LayoutProperty
+            if (
+                e.Property == DockControl.LayoutProperty
                 && e is { OldValue: not null, NewValue: not null }
-                && UiMotion.CanFade(DockControl))
+                && UiMotion.CanFade(DockControl)
+            )
             {
                 UiMotion.FadeIn(DockControl, UiMotion.Fast);
             }

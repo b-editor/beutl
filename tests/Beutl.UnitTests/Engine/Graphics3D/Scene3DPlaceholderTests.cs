@@ -73,10 +73,16 @@ public sealed class Scene3DPlaceholderTests
         Assert.Multiple(() =>
         {
             Assert.That(bitmap.Width, Is.EqualTo(64));
-            Assert.That(factory.Allocations, Has.Some.EqualTo(new PixelSize(2048, 2048)),
-                "the placeholder output is allocated at the density that fits 2048 pixels");
-            Assert.That(factory.Allocations.All(size => Math.Max(size.Width, size.Height) <= 2048), Is.True,
-                "no placeholder output may exceed 2048 device pixels on either side");
+            Assert.That(
+                factory.Allocations,
+                Has.Some.EqualTo(new PixelSize(2048, 2048)),
+                "the placeholder output is allocated at the density that fits 2048 pixels"
+            );
+            Assert.That(
+                factory.Allocations.All(size => Math.Max(size.Width, size.Height) <= 2048),
+                Is.True,
+                "no placeholder output may exceed 2048 device pixels on either side"
+            );
             Assert.That(bitmap.SKBitmap.GetPixel(32, 32).Alpha, Is.GreaterThan(0));
         });
     }
@@ -101,7 +107,8 @@ public sealed class Scene3DPlaceholderTests
             s_frameBounds,
             supports3D,
             supports3D ? Budget(100) : null,
-            purpose: RenderRequestPurpose.Auxiliary);
+            purpose: RenderRequestPurpose.Auxiliary
+        );
 
         Assert.That(CountNonTransparentPixels(bitmap.SKBitmap), Is.Zero);
     }
@@ -112,7 +119,11 @@ public sealed class Scene3DPlaceholderTests
         using Scene3D.Resource scene = CreateScene(s_sceneBounds);
         using var node = new Scene3DRenderNode(scene);
         InvalidOperationException? failure = RenderDeliveryFailing(
-            node, supports3D: false, budget: null, out Bitmap bitmap);
+            node,
+            supports3D: false,
+            budget: null,
+            out Bitmap bitmap
+        );
         using (bitmap)
         {
             Assert.Multiple(() =>
@@ -131,22 +142,29 @@ public sealed class Scene3DPlaceholderTests
         device.SetupGet(static context => context.Supports3DRendering).Returns(true);
         device.SetupGet(static context => context.MaxAttachmentDimension).Returns(128);
         InstalledGraphics previous = GraphicsContextFactory.ExchangeInstalledGraphics(
-            new InstalledGraphics(device.Object, null, null, FailedToInitialize: false));
+            new InstalledGraphics(device.Object, null, null, FailedToInitialize: false)
+        );
         try
         {
             using Scene3D.Resource scene = CreateScene(s_sceneBounds);
             using var node = new Scene3DRenderNode(scene);
             InvalidOperationException? failure = RenderDeliveryFailing(
-                node, supports3D: true, budget: Budget(128), out Bitmap bitmap);
+                node,
+                supports3D: true,
+                budget: Budget(128),
+                out Bitmap bitmap
+            );
             using (bitmap)
             {
-                string expected = string.Format(
-                    MessageStrings.Scene3DExtentLimitExceeded, 160, 120, 128);
+                string expected = string.Format(MessageStrings.Scene3DExtentLimitExceeded, 160, 120, 128);
                 Assert.Multiple(() =>
                 {
                     Assert.That(failure, Is.Not.Null);
-                    Assert.That(failure!.Message, Is.EqualTo(expected),
-                        "delivery still reaches the execution extent check instead of drawing a placeholder");
+                    Assert.That(
+                        failure!.Message,
+                        Is.EqualTo(expected),
+                        "delivery still reaches the execution extent check instead of drawing a placeholder"
+                    );
                     Assert.That(CountNonTransparentPixels(bitmap.SKBitmap), Is.Zero);
                 });
             }
@@ -169,11 +187,17 @@ public sealed class Scene3DPlaceholderTests
         SKColor halfInside = half.SKBitmap.GetPixel(90, 70);
         Assert.Multiple(() =>
         {
-            Assert.That(full.SKBitmap.GetPixel(10, 10).Alpha, Is.Zero,
-                "the placeholder must not stay at the original position");
+            Assert.That(
+                full.SKBitmap.GetPixel(10, 10).Alpha,
+                Is.Zero,
+                "the placeholder must not stay at the original position"
+            );
             Assert.That(fullInside.Alpha, Is.GreaterThan(0), "inside the translated placeholder");
-            Assert.That(halfInside.Alpha, Is.InRange(fullInside.Alpha / 2 - 2, fullInside.Alpha / 2 + 2),
-                "50% opacity halves the placeholder's alpha");
+            Assert.That(
+                halfInside.Alpha,
+                Is.InRange(fullInside.Alpha / 2 - 2, fullInside.Alpha / 2 + 2),
+                "50% opacity halves the placeholder's alpha"
+            );
             Assert.That(half.SKBitmap.GetPixel(160, 130).Alpha, Is.Zero, "outside the translated placeholder");
         });
     }
@@ -187,7 +211,8 @@ public sealed class Scene3DPlaceholderTests
         RenderNodeRenderRequest request = CreatePlaceholderRequest(
             s_frameBounds,
             supports3D: overTheDeviceLimit,
-            overTheDeviceLimit ? Budget(100) : null);
+            overTheDeviceLimit ? Budget(100) : null
+        );
         using var renderer = new RenderNodeRenderer(node, request);
 
         RenderNodeMeasurement measurement = renderer.Measure();
@@ -227,7 +252,11 @@ public sealed class Scene3DPlaceholderTests
     {
         using Scene3D.Resource scene = CreateScene(s_sceneBounds);
         using var node = new Scene3DRenderNode(scene);
-        RenderNodeRenderRequest request = CreatePlaceholderRequest(s_frameBounds, supports3D: true, budget: Budget(100)) with
+        RenderNodeRenderRequest request = CreatePlaceholderRequest(
+            s_frameBounds,
+            supports3D: true,
+            budget: Budget(100)
+        ) with
         {
             Intent = RenderIntent.Delivery,
         };
@@ -248,8 +277,9 @@ public sealed class Scene3DPlaceholderTests
     private static RenderNodeRenderRequest CreatePlaceholderRequest(
         Rect targetDomain,
         bool supports3D,
-        Device3DExtentBudget? budget)
-        => new()
+        Device3DExtentBudget? budget
+    ) =>
+        new()
         {
             Intent = RenderIntent.Preview,
             Purpose = RenderRequestPurpose.Frame,
@@ -266,7 +296,8 @@ public sealed class Scene3DPlaceholderTests
         Device3DExtentBudget? budget = null,
         RenderIntent intent = RenderIntent.Preview,
         RenderRequestPurpose purpose = RenderRequestPurpose.Frame,
-        IRenderTargetFactory? targetFactory = null)
+        IRenderTargetFactory? targetFactory = null
+    )
     {
         RenderNodeRenderRequest request = CreatePlaceholderRequest(targetDomain, supports3D, budget) with
         {
@@ -290,7 +321,8 @@ public sealed class Scene3DPlaceholderTests
         Scene3DRenderNode node,
         bool supports3D,
         Device3DExtentBudget? budget,
-        out Bitmap bitmap)
+        out Bitmap bitmap
+    )
     {
         RenderNodeRenderRequest request = CreatePlaceholderRequest(s_frameBounds, supports3D, budget) with
         {
@@ -301,8 +333,9 @@ public sealed class Scene3DPlaceholderTests
         InvalidOperationException? failure;
         using (var canvas = new ImmediateCanvas(target, RenderIntent.Delivery, 1f, 1f, s_frameBounds.Size))
         {
-            failure = Assert.Throws<InvalidOperationException>(
-                () => renderer.RenderWithDiagnostics(canvas, null, default));
+            failure = Assert.Throws<InvalidOperationException>(() =>
+                renderer.RenderWithDiagnostics(canvas, null, default)
+            );
         }
 
         using Bitmap snapshot = target.Snapshot();

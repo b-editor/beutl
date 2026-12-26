@@ -26,7 +26,9 @@ public class EditViewStateRestoreTests
     [TestCase("{}", typeof(InvalidOperationException))]
     [TestCase("{}", typeof(OperationCanceledException))]
     public async Task A_layout_that_cannot_be_restored_opens_the_scene_and_is_replaced_on_close(
-        string content, Type? failure)
+        string content,
+        Type? failure
+    )
     {
         string stateFile = await OpenAndClose(content, failure);
 
@@ -50,9 +52,16 @@ public class EditViewStateRestoreTests
         string workspace = TestShell.NewWorkspace("view-state-" + Guid.NewGuid().ToString("N"));
         var scene = new Scene(320, 180, "view-state") { Uri = new Uri(Path.Combine(workspace, "main.scene")) };
         string stateFile = Path.Combine(EditorConstants.GetViewStateDirectory(scene.Uri), "main.config");
-        File.WriteAllText(stateFile, """{"current-time":"00:00:01.0333333","bpm-grid":{"offset":"00:00:01.0333333"}}""");
+        File.WriteAllText(
+            stateFile,
+            """{"current-time":"00:00:01.0333333","bpm-grid":{"offset":"00:00:01.0333333"}}"""
+        );
         var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions));
+        var editor = new EditViewModel(
+            scene,
+            extensions,
+            new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions)
+        );
         try
         {
             MediaTime frame = MediaTime.FromFrames(31, new Rational(30));
@@ -79,9 +88,16 @@ public class EditViewStateRestoreTests
         string workspace = TestShell.NewWorkspace("view-state-bpm-" + Guid.NewGuid().ToString("N"));
         var scene = new Scene(320, 180, "view-state") { Uri = new Uri(Path.Combine(workspace, "main.scene")) };
         string stateFile = Path.Combine(EditorConstants.GetViewStateDirectory(scene.Uri), "main.config");
-        File.WriteAllText(stateFile, """{"bpm-grid":{"bpm":140,"subdivisions":2,"offset":"00:00:00.5000000","is-enabled":true}}""");
+        File.WriteAllText(
+            stateFile,
+            """{"bpm-grid":{"bpm":140,"subdivisions":2,"offset":"00:00:00.5000000","is-enabled":true}}"""
+        );
         var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions));
+        var editor = new EditViewModel(
+            scene,
+            extensions,
+            new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions)
+        );
         try
         {
             var options = (ITimelineOptionsProvider)editor.GetService(typeof(ITimelineOptionsProvider))!;
@@ -92,7 +108,10 @@ public class EditViewStateRestoreTests
                 Assert.That(scene.Bpm.Value, Is.EqualTo(140));
                 Assert.That(scene.BeatSubdivisions.Value, Is.EqualTo(2));
                 Assert.That(scene.BeatOffset.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)));
-                Assert.That(options.Options.Value.BpmGrid, Is.EqualTo(new BpmGridOptions(140, 2, MediaTime.FromSeconds(0.5), true)));
+                Assert.That(
+                    options.Options.Value.BpmGrid,
+                    Is.EqualTo(new BpmGridOptions(140, 2, MediaTime.FromSeconds(0.5), true))
+                );
                 Assert.That(editor.HistoryManager.UndoCount, Is.Zero);
             });
         }
@@ -108,17 +127,26 @@ public class EditViewStateRestoreTests
         string workspace = TestShell.NewWorkspace("view-state-bpm-saved-" + Guid.NewGuid().ToString("N"));
         var saved = new Scene(320, 180, "view-state");
         saved.Bpm.Value = 90;
-        var scene = (Scene)Beutl.Serialization.CoreSerializer.DeserializeFromJsonObject(
-            Beutl.Serialization.CoreSerializer.SerializeToJsonObject(saved, new Beutl.Serialization.CoreSerializerOptions
-            {
-                Mode = Beutl.Serialization.CoreSerializationMode.EmbedReferencedObjects
-            }),
-            typeof(Scene));
+        var scene = (Scene)
+            Beutl.Serialization.CoreSerializer.DeserializeFromJsonObject(
+                Beutl.Serialization.CoreSerializer.SerializeToJsonObject(
+                    saved,
+                    new Beutl.Serialization.CoreSerializerOptions
+                    {
+                        Mode = Beutl.Serialization.CoreSerializationMode.EmbedReferencedObjects,
+                    }
+                ),
+                typeof(Scene)
+            );
         scene.Uri = new Uri(Path.Combine(workspace, "main.scene"));
         string stateFile = Path.Combine(EditorConstants.GetViewStateDirectory(scene.Uri), "main.config");
         File.WriteAllText(stateFile, """{"bpm-grid":{"bpm":140,"is-enabled":true}}""");
         var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions));
+        var editor = new EditViewModel(
+            scene,
+            extensions,
+            new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions)
+        );
         try
         {
             var options = (ITimelineOptionsProvider)editor.GetService(typeof(ITimelineOptionsProvider))!;
@@ -149,9 +177,16 @@ public class EditViewStateRestoreTests
         var scene = new Scene(320, 180, "view-state") { Uri = new Uri(Path.Combine(workspace, "main.scene")) };
         string stateFile = Path.Combine(EditorConstants.GetViewStateDirectory(scene.Uri), "main.config");
         if (migrates)
-            File.WriteAllText(stateFile, """{"bpm-grid":{"bpm":140,"subdivisions":2,"offset":"00:00:00.5000000","is-enabled":true}}""");
+            File.WriteAllText(
+                stateFile,
+                """{"bpm-grid":{"bpm":140,"subdivisions":2,"offset":"00:00:00.5000000","is-enabled":true}}"""
+            );
         var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions));
+        var editor = new EditViewModel(
+            scene,
+            extensions,
+            new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions)
+        );
         try
         {
             HeadlessTestHelpers.Settle();
@@ -175,17 +210,29 @@ public class EditViewStateRestoreTests
     public async Task A_view_state_written_since_scenes_hold_the_grid_is_not_read_back_in()
     {
         string workspace = TestShell.NewWorkspace("view-state-bpm-copy-" + Guid.NewGuid().ToString("N"));
-        var scene = (Scene)Beutl.Serialization.CoreSerializer.DeserializeFromJsonObject(
-            Beutl.Serialization.CoreSerializer.SerializeToJsonObject(new Scene(320, 180, "view-state"), new Beutl.Serialization.CoreSerializerOptions
-            {
-                Mode = Beutl.Serialization.CoreSerializationMode.EmbedReferencedObjects
-            }),
-            typeof(Scene));
+        var scene = (Scene)
+            Beutl.Serialization.CoreSerializer.DeserializeFromJsonObject(
+                Beutl.Serialization.CoreSerializer.SerializeToJsonObject(
+                    new Scene(320, 180, "view-state"),
+                    new Beutl.Serialization.CoreSerializerOptions
+                    {
+                        Mode = Beutl.Serialization.CoreSerializationMode.EmbedReferencedObjects,
+                    }
+                ),
+                typeof(Scene)
+            );
         scene.Uri = new Uri(Path.Combine(workspace, "main.scene"));
         string stateFile = Path.Combine(EditorConstants.GetViewStateDirectory(scene.Uri), "main.config");
-        File.WriteAllText(stateFile, """{"bpm-grid":{"bpm":140,"subdivisions":2,"offset":"00:00:00.5000000","is-enabled":true,"in-scene":true}}""");
+        File.WriteAllText(
+            stateFile,
+            """{"bpm-grid":{"bpm":140,"subdivisions":2,"offset":"00:00:00.5000000","is-enabled":true,"in-scene":true}}"""
+        );
         var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions));
+        var editor = new EditViewModel(
+            scene,
+            extensions,
+            new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions)
+        );
         try
         {
             var options = (ITimelineOptionsProvider)editor.GetService(typeof(ITimelineOptionsProvider))!;
@@ -196,7 +243,10 @@ public class EditViewStateRestoreTests
                 Assert.That(scene.Bpm.Value, Is.EqualTo(120));
                 Assert.That(scene.BeatSubdivisions.Value, Is.EqualTo(4));
                 Assert.That(scene.BeatOffset.Value, Is.EqualTo(MediaTime.Zero));
-                Assert.That(options.Options.Value.BpmGrid, Is.EqualTo(new BpmGridOptions(120, 4, MediaTime.Zero, true)));
+                Assert.That(
+                    options.Options.Value.BpmGrid,
+                    Is.EqualTo(new BpmGridOptions(120, 4, MediaTime.Zero, true))
+                );
             });
         }
         finally
@@ -292,7 +342,12 @@ public class EditViewStateRestoreTests
         editor = await TestShell.ReopenAsync(project.Uri!.LocalPath);
         timeline = editor.FindToolTab<TimelineTabViewModel>()!;
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -301,7 +356,10 @@ public class EditViewStateRestoreTests
             Assert.Multiple(() =>
             {
                 Assert.That(timeline.Options.Value.Offset, Is.EqualTo(saved));
-                Assert.That(view.FindControl<ScrollViewer>("ContentScroll")!.Offset, Is.EqualTo(new Avalonia.Vector(saved.X, saved.Y)));
+                Assert.That(
+                    view.FindControl<ScrollViewer>("ContentScroll")!.Offset,
+                    Is.EqualTo(new Avalonia.Vector(saved.X, saved.Y))
+                );
             });
         }
         finally
@@ -324,7 +382,11 @@ public class EditViewStateRestoreTests
 
         EditViewModel editor;
         using (lockWhileOpening ? new FileStream(stateFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None) : null)
-            editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions));
+            editor = new EditViewModel(
+                scene,
+                extensions,
+                new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions)
+            );
         await editor.DisposeAsync();
         return stateFile;
     }
@@ -339,10 +401,12 @@ public class EditViewStateRestoreTests
 
         public override bool OpenByDefault => true;
 
-        public override bool TryCreateContent(
-            IEditorContext editorContext, [NotNullWhen(true)] out Control? control) => throw failure;
+        public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control) =>
+            throw failure;
 
         public override bool TryCreateContext(
-            IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context) => throw failure;
+            IEditorContext editorContext,
+            [NotNullWhen(true)] out IToolContext? context
+        ) => throw failure;
     }
 }

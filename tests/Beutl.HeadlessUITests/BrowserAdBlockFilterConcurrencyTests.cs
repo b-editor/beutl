@@ -27,13 +27,17 @@ public class BrowserAdBlockFilterConcurrencyTests
         var started = Completion<bool>();
         var release = Completion<bool>();
         int downloads = 0;
-        using var client = new HttpClient(new Handler(async (_, ct) =>
-        {
-            Interlocked.Increment(ref downloads);
-            started.TrySetResult(true);
-            await release.Task.WaitAsync(ct);
-            return Response("fresh");
-        }));
+        using var client = new HttpClient(
+            new Handler(
+                async (_, ct) =>
+                {
+                    Interlocked.Increment(ref downloads);
+                    started.TrySetResult(true);
+                    await release.Task.WaitAsync(ct);
+                    return Response("fresh");
+                }
+            )
+        );
         var first = new BrowserAdBlockFilterStore(path, client);
         var second = new BrowserAdBlockFilterStore(path, client);
         var firstReady = Refreshed(first);
@@ -52,12 +56,20 @@ public class BrowserAdBlockFilterConcurrencyTests
             await second.UpdateAsync([OriginalUrl], CancellationToken.None).WaitAsync(Timeout);
             Assert.That(downloads, Is.EqualTo(2), "a manual update still downloads fresh rules");
         }
-        finally { release.TrySetResult(true); DeleteRoot(root); }
+        finally
+        {
+            release.TrySetResult(true);
+            DeleteRoot(root);
+        }
 
         Task Refreshed(BrowserAdBlockFilterStore store)
         {
             var ready = Completion<bool>();
-            store.Changed += () => { if (store.UpdatedAt > stale) ready.TrySetResult(true); };
+            store.Changed += () =>
+            {
+                if (store.UpdatedAt > stale)
+                    ready.TrySetResult(true);
+            };
             return ready.Task;
         }
     }
@@ -85,7 +97,10 @@ public class BrowserAdBlockFilterConcurrencyTests
             await store.UpdateAsync([OriginalUrl], CancellationToken.None).WaitAsync(Timeout);
             Assert.That(handler.Requests, Is.EqualTo(1));
         }
-        finally { DeleteRoot(root); }
+        finally
+        {
+            DeleteRoot(root);
+        }
     }
 
     [TestCase(false)]
@@ -97,19 +112,30 @@ public class BrowserAdBlockFilterConcurrencyTests
         using var release = new ManualResetEventSlim();
         var response = Completion<HttpResponseMessage>();
         int requests = 0;
-        using var client = new HttpClient(new Handler((request, _) =>
-        {
-            if (Interlocked.Increment(ref requests) == 1)
-            {
-                entered.Set();
-                if (!release.Wait(Timeout)) throw new TimeoutException("The first GetAsync call was not released.");
-                return response.Task;
-            }
-            return Task.FromResult(Response(request.RequestUri!.AbsoluteUri == SelectedUrl ? "selected" : "original"));
-        }));
+        using var client = new HttpClient(
+            new Handler(
+                (request, _) =>
+                {
+                    if (Interlocked.Increment(ref requests) == 1)
+                    {
+                        entered.Set();
+                        if (!release.Wait(Timeout))
+                            throw new TimeoutException("The first GetAsync call was not released.");
+                        return response.Task;
+                    }
+                    return Task.FromResult(
+                        Response(request.RequestUri!.AbsoluteUri == SelectedUrl ? "selected" : "original")
+                    );
+                }
+            )
+        );
         var store = new BrowserAdBlockFilterStore(Path.Combine(root, "filters.json"), client);
-        Task<BrowserAdBlockRules>? first = null, second = null;
-        Task caller = Task.Run(() => { first = store.GetAsync([OriginalUrl]); });
+        Task<BrowserAdBlockRules>? first = null,
+            second = null;
+        Task caller = Task.Run(() =>
+        {
+            first = store.GetAsync([OriginalUrl]);
+        });
         try
         {
             Assert.That(entered.Wait(Timeout), Is.True);
@@ -117,18 +143,25 @@ public class BrowserAdBlockFilterConcurrencyTests
             second = store.GetAsync([source]);
             release.Set();
             await caller.WaitAsync(Timeout);
-            Assert.That(store.GetAsync([source]), Is.SameAs(second), "A late first call must not replace the second call's task.");
-            if (sameSources) Assert.That(first, Is.SameAs(second));
+            Assert.That(
+                store.GetAsync([source]),
+                Is.SameAs(second),
+                "A late first call must not replace the second call's task."
+            );
+            if (sameSources)
+                Assert.That(first, Is.SameAs(second));
             response.SetResult(Response("original"));
             BrowserAdBlockRules current = await second.WaitAsync(Timeout);
-            if (!sameSources) await Assert.CatchAsync<OperationCanceledException>(async () => await first!.WaitAsync(Timeout));
+            if (!sameSources)
+                await Assert.CatchAsync<OperationCanceledException>(async () => await first!.WaitAsync(Timeout));
             Assert.That(store.Current, Is.SameAs(current));
             Assert.That(requests, Is.EqualTo(sameSources ? 1 : 2));
         }
         finally
         {
             release.Set();
-            if (!response.Task.IsCompleted) response.SetResult(Response("original"));
+            if (!response.Task.IsCompleted)
+                response.SetResult(Response("original"));
             await caller.WaitAsync(Timeout);
             await DrainAsync(first, second);
             DeleteRoot(root);
@@ -145,11 +178,15 @@ public class BrowserAdBlockFilterConcurrencyTests
         string path = Path.Combine(root, "filters.json");
         string responseVersion = "original";
         var requests = new ConcurrentQueue<string>();
-        using var client = new HttpClient(new Handler((request, _) =>
-        {
-            requests.Enqueue(request.RequestUri!.AbsoluteUri);
-            return Task.FromResult(Response(responseVersion));
-        }));
+        using var client = new HttpClient(
+            new Handler(
+                (request, _) =>
+                {
+                    requests.Enqueue(request.RequestUri!.AbsoluteUri);
+                    return Task.FromResult(Response(responseVersion));
+                }
+            )
+        );
         await new BrowserAdBlockFilterStore(path, client).UpdateAsync([OriginalUrl], CancellationToken.None);
         var entered = Completion<bool>();
         var release = Completion<bool>();
@@ -159,7 +196,8 @@ public class BrowserAdBlockFilterConcurrencyTests
             {
                 entered.TrySetResult(true);
                 await release.Task;
-                if (failParsing) throw new InvalidDataException("Invalid old cache.");
+                if (failParsing)
+                    throw new InvalidDataException("Invalid old cache.");
             }
             return BrowserAdBlockRules.Parse(text);
         });
@@ -187,7 +225,12 @@ public class BrowserAdBlockFilterConcurrencyTests
             Assert.That(await File.ReadAllTextAsync(path), Is.EqualTo(saved));
             Assert.That(await store.GetAsync([selectedUrl]), Is.SameAs(latest));
         }
-        finally { release.TrySetResult(true); await DrainAsync(old); DeleteRoot(root); }
+        finally
+        {
+            release.TrySetResult(true);
+            await DrainAsync(old);
+            DeleteRoot(root);
+        }
     }
 
     [Test]
@@ -200,17 +243,22 @@ public class BrowserAdBlockFilterConcurrencyTests
         var originalResponse = Completion<HttpResponseMessage>();
         var selectedResponse = Completion<HttpResponseMessage>();
         bool seed = true;
-        using var client = new HttpClient(new Handler((request, _) =>
-        {
-            if (seed) return Task.FromResult(Response("seed"));
-            if (request.RequestUri!.AbsoluteUri == OriginalUrl)
-            {
-                originalEntered.TrySetResult(true);
-                return originalResponse.Task;
-            }
-            selectedEntered.TrySetResult(true);
-            return selectedResponse.Task;
-        }));
+        using var client = new HttpClient(
+            new Handler(
+                (request, _) =>
+                {
+                    if (seed)
+                        return Task.FromResult(Response("seed"));
+                    if (request.RequestUri!.AbsoluteUri == OriginalUrl)
+                    {
+                        originalEntered.TrySetResult(true);
+                        return originalResponse.Task;
+                    }
+                    selectedEntered.TrySetResult(true);
+                    return selectedResponse.Task;
+                }
+            )
+        );
         var store = new BrowserAdBlockFilterStore(path, client);
         BrowserAdBlockRules cached = await store.UpdateAsync([OriginalUrl], CancellationToken.None);
         string saved = await File.ReadAllTextAsync(path);
@@ -240,8 +288,10 @@ public class BrowserAdBlockFilterConcurrencyTests
         }
         finally
         {
-            if (!originalResponse.Task.IsCompleted) originalResponse.SetResult(Response("original"));
-            if (!selectedResponse.Task.IsCompleted) selectedResponse.SetResult(Response("selected"));
+            if (!originalResponse.Task.IsCompleted)
+                originalResponse.SetResult(Response("original"));
+            if (!selectedResponse.Task.IsCompleted)
+                selectedResponse.SetResult(Response("selected"));
             await DrainAsync(old, latest);
             DeleteRoot(root);
         }
@@ -252,8 +302,12 @@ public class BrowserAdBlockFilterConcurrencyTests
     {
         string root = NewRoot();
         string path = Path.Combine(root, "filters.json");
-        using var client = new HttpClient(new Handler((request, _) => Task.FromResult(
-            Response(request.RequestUri!.AbsoluteUri == OriginalUrl ? "original" : "selected"))));
+        using var client = new HttpClient(
+            new Handler(
+                (request, _) =>
+                    Task.FromResult(Response(request.RequestUri!.AbsoluteUri == OriginalUrl ? "original" : "selected"))
+            )
+        );
         await new BrowserAdBlockFilterStore(path, client).UpdateAsync([OriginalUrl], CancellationToken.None);
         var entered = Completion<bool>();
         var release = Completion<bool>();
@@ -273,8 +327,9 @@ public class BrowserAdBlockFilterConcurrencyTests
         var errors = new List<string>();
         var webView = new NativeWebView();
         var destination = new Uri("https://publisher.test/page");
-        using var session = new BrowserAdBlockSession(webView, profile, destination, errors.Add,
-            (_, rules) => Task.FromResult<IBrowserAdBlockBackend>(new Backend(() => ready.TrySetResult(rules))));
+        using var session = new BrowserAdBlockSession(webView, profile, destination, errors.Add, (_, rules) =>
+            Task.FromResult<IBrowserAdBlockBackend>(new Backend(() => ready.TrySetResult(rules)))
+        );
         Task<BrowserAdBlockRules> old = store.GetAsync([OriginalUrl]);
         try
         {
@@ -290,7 +345,12 @@ public class BrowserAdBlockFilterConcurrencyTests
             Assert.That(errors, Is.Empty);
             Assert.That(webView.Source, Is.EqualTo(destination));
         }
-        finally { release.TrySetResult(true); await DrainAsync(old); DeleteRoot(root); }
+        finally
+        {
+            release.TrySetResult(true);
+            await DrainAsync(old);
+            DeleteRoot(root);
+        }
     }
 
     [AvaloniaTest]
@@ -300,8 +360,12 @@ public class BrowserAdBlockFilterConcurrencyTests
     {
         string root = NewRoot();
         string path = Path.Combine(root, "filters.json");
-        using var client = new HttpClient(new Handler((request, _) => Task.FromResult(
-            Response(request.RequestUri!.AbsoluteUri == OriginalUrl ? "original" : "selected"))));
+        using var client = new HttpClient(
+            new Handler(
+                (request, _) =>
+                    Task.FromResult(Response(request.RequestUri!.AbsoluteUri == OriginalUrl ? "original" : "selected"))
+            )
+        );
         await new BrowserAdBlockFilterStore(path, client).UpdateAsync([OriginalUrl], CancellationToken.None);
         var entered = Completion<bool>();
         var release = Completion<bool>();
@@ -311,7 +375,8 @@ public class BrowserAdBlockFilterConcurrencyTests
             {
                 entered.TrySetResult(true);
                 await release.Task;
-                if (oldLoadFails) throw new InvalidDataException("Invalid old cache.");
+                if (oldLoadFails)
+                    throw new InvalidDataException("Invalid old cache.");
             }
             return BrowserAdBlockRules.Parse(text);
         });
@@ -322,15 +387,19 @@ public class BrowserAdBlockFilterConcurrencyTests
         var errors = new List<string>();
         var webView = new NativeWebView();
         var destination = new Uri("https://publisher.test/page");
-        using var session = new BrowserAdBlockSession(webView, profile, destination, errors.Add,
-            (_, rules) => Task.FromResult<IBrowserAdBlockBackend>(new Backend(() => ready.TrySetResult(rules))));
+        using var session = new BrowserAdBlockSession(webView, profile, destination, errors.Add, (_, rules) =>
+            Task.FromResult<IBrowserAdBlockBackend>(new Backend(() => ready.TrySetResult(rules)))
+        );
         Task<BrowserAdBlockRules> old = store.GetAsync([OriginalUrl]);
         try
         {
             session.Attach(new PlatformHandle((nint)1, "test"));
             await entered.Task.WaitAsync(Timeout);
             // Unlike the settings page, settings sync replaces the lists without requesting them itself.
-            Assert.That(profile.ReplaceSettings(BrowserSearchEngine.Google, false, false, true, [SelectedUrl]), Is.True);
+            Assert.That(
+                profile.ReplaceSettings(BrowserSearchEngine.Google, false, false, true, [SelectedUrl]),
+                Is.True
+            );
             release.SetResult(true);
             // The first rules applied, before the page opens, are those of the selected lists.
             BrowserAdBlockRules applied = await ready.Task.WaitAsync(Timeout);
@@ -338,15 +407,24 @@ public class BrowserAdBlockFilterConcurrencyTests
             Assert.That(errors, Is.Empty);
             Assert.That(webView.Source, Is.EqualTo(destination));
         }
-        finally { release.TrySetResult(true); await DrainAsync(old); DeleteRoot(root); }
+        finally
+        {
+            release.TrySetResult(true);
+            await DrainAsync(old);
+            DeleteRoot(root);
+        }
     }
 
     [AvaloniaTest]
     public async Task SessionDiscardsABackendPreparedForSupersededSources()
     {
         string root = NewRoot();
-        using var client = new HttpClient(new Handler((request, _) => Task.FromResult(
-            Response(request.RequestUri!.AbsoluteUri == OriginalUrl ? "original" : "selected"))));
+        using var client = new HttpClient(
+            new Handler(
+                (request, _) =>
+                    Task.FromResult(Response(request.RequestUri!.AbsoluteUri == OriginalUrl ? "original" : "selected"))
+            )
+        );
         var store = new BrowserAdBlockFilterStore(Path.Combine(root, "filters.json"), client);
         BrowserAdBlockRules original = await store.UpdateAsync([OriginalUrl], CancellationToken.None);
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"), adBlockFilters: store);
@@ -386,7 +464,11 @@ public class BrowserAdBlockFilterConcurrencyTests
                 Assert.That(webView.Source, Is.EqualTo(destination));
             });
         }
-        finally { pending.TrySetResult(oldBackend); DeleteRoot(root); }
+        finally
+        {
+            pending.TrySetResult(oldBackend);
+            DeleteRoot(root);
+        }
     }
 
     [AvaloniaTest]
@@ -399,16 +481,21 @@ public class BrowserAdBlockFilterConcurrencyTests
         var entered = Completion<bool>();
         var release = Completion<bool>();
         bool seed = true;
-        using var client = new HttpClient(new Handler(async (request, _) =>
-        {
-            if (!seed && !loadCache && request.RequestUri!.AbsoluteUri == OriginalUrl)
-            {
-                entered.TrySetResult(true);
-                await release.Task;
-            }
-            return Response(request.RequestUri!.AbsoluteUri == OriginalUrl ? "original" : "selected");
-        }));
-        if (loadCache) await new BrowserAdBlockFilterStore(path, client).UpdateAsync([OriginalUrl], CancellationToken.None);
+        using var client = new HttpClient(
+            new Handler(
+                async (request, _) =>
+                {
+                    if (!seed && !loadCache && request.RequestUri!.AbsoluteUri == OriginalUrl)
+                    {
+                        entered.TrySetResult(true);
+                        await release.Task;
+                    }
+                    return Response(request.RequestUri!.AbsoluteUri == OriginalUrl ? "original" : "selected");
+                }
+            )
+        );
+        if (loadCache)
+            await new BrowserAdBlockFilterStore(path, client).UpdateAsync([OriginalUrl], CancellationToken.None);
         seed = false;
         var store = new BrowserAdBlockFilterStore(path, client, async (text, _) =>
         {
@@ -437,7 +524,12 @@ public class BrowserAdBlockFilterConcurrencyTests
             Assert.That(vm.FilterFeedback.Value, Is.Null);
             Assert.That(vm.IsUpdatingFilters.Value, Is.False);
         }
-        finally { release.TrySetResult(true); await DrainAsync(old, latest); DeleteRoot(root); }
+        finally
+        {
+            release.TrySetResult(true);
+            await DrainAsync(old, latest);
+            DeleteRoot(root);
+        }
     }
 
     [AvaloniaTest]
@@ -445,17 +537,24 @@ public class BrowserAdBlockFilterConcurrencyTests
     {
         string root = NewRoot();
         string path = Path.Combine(root, "filters.json");
-        await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl],
+        await BrowserAdBlockTestRules.SeedCacheAsync(
+            path,
+            [OriginalUrl],
             "[Adblock Plus 2.0]\n||original-ad.test^",
-            DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1));
+            DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1)
+        );
         var entered = Completion<bool>();
         var release = Completion<bool>();
-        using var client = new HttpClient(new Handler(async (request, _) =>
-        {
-            entered.TrySetResult(true);
-            await release.Task;
-            return Response("refreshed");
-        }));
+        using var client = new HttpClient(
+            new Handler(
+                async (request, _) =>
+                {
+                    entered.TrySetResult(true);
+                    await release.Task;
+                    return Response("refreshed");
+                }
+            )
+        );
         var store = new BrowserAdBlockFilterStore(path, client);
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"), adBlockFilters: store);
         profile.UpdateAdBlockListUrls([OriginalUrl]);
@@ -466,12 +565,20 @@ public class BrowserAdBlockFilterConcurrencyTests
         var webView = new NativeWebView();
         var destination = new Uri("https://publisher.test/page");
         BrowserAdBlockRules? cached = null;
-        using var session = new BrowserAdBlockSession(webView, profile, destination, errors.Add,
-            (_, rules) => Task.FromResult<IBrowserAdBlockBackend>(new Backend(() =>
-            {
-                if (cached == null) { cached = rules; cachedReady.TrySetResult(rules); }
-                else refreshedReady.TrySetResult(rules);
-            })));
+        using var session = new BrowserAdBlockSession(webView, profile, destination, errors.Add, (_, rules) =>
+            Task.FromResult<IBrowserAdBlockBackend>(
+                new Backend(() =>
+                {
+                    if (cached == null)
+                    {
+                        cached = rules;
+                        cachedReady.TrySetResult(rules);
+                    }
+                    else
+                        refreshedReady.TrySetResult(rules);
+                })
+            )
+        );
         try
         {
             session.Attach(new PlatformHandle((nint)1, "test"));
@@ -487,7 +594,11 @@ public class BrowserAdBlockFilterConcurrencyTests
             Assert.That(errors, Is.Empty);
             Assert.That(webView.Source, Is.EqualTo(destination));
         }
-        finally { release.TrySetResult(true); DeleteRoot(root); }
+        finally
+        {
+            release.TrySetResult(true);
+            DeleteRoot(root);
+        }
     }
 
     [Test]
@@ -495,24 +606,31 @@ public class BrowserAdBlockFilterConcurrencyTests
     {
         string root = NewRoot();
         string path = Path.Combine(root, "filters.json");
-        await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl],
+        await BrowserAdBlockTestRules.SeedCacheAsync(
+            path,
+            [OriginalUrl],
             "[Adblock Plus 2.0]\n||original-ad.test^",
-            DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1));
+            DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1)
+        );
         var entered = Completion<bool>();
         var release = Completion<bool>();
         var requests = new ConcurrentQueue<string>();
-        using var client = new HttpClient(new Handler(async (request, _) =>
-        {
-            string url = request.RequestUri!.AbsoluteUri;
-            requests.Enqueue(url);
-            if (url == OriginalUrl)
-            {
-                entered.TrySetResult(true);
-                await release.Task;
-                return Response("original");
-            }
-            return Response("selected");
-        }));
+        using var client = new HttpClient(
+            new Handler(
+                async (request, _) =>
+                {
+                    string url = request.RequestUri!.AbsoluteUri;
+                    requests.Enqueue(url);
+                    if (url == OriginalUrl)
+                    {
+                        entered.TrySetResult(true);
+                        await release.Task;
+                        return Response("original");
+                    }
+                    return Response("selected");
+                }
+            )
+        );
         var store = new BrowserAdBlockFilterStore(path, client);
         var published = new ConcurrentQueue<BrowserAdBlockRules?>();
         store.Changed += () => published.Enqueue(store.Current);
@@ -535,7 +653,12 @@ public class BrowserAdBlockFilterConcurrencyTests
             Assert.That(cache.RootElement.GetProperty("Text").GetString(), Does.Contain("selected-ad.test"));
             Assert.That(await store.GetAsync([SelectedUrl]), Is.SameAs(selected));
         }
-        finally { release.TrySetResult(true); await DrainAsync(cached); DeleteRoot(root); }
+        finally
+        {
+            release.TrySetResult(true);
+            await DrainAsync(cached);
+            DeleteRoot(root);
+        }
     }
 
     [Test]
@@ -543,28 +666,38 @@ public class BrowserAdBlockFilterConcurrencyTests
     {
         string root = NewRoot();
         string path = Path.Combine(root, "filters.json");
-        DateTimeOffset updatedAt = DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1);
-        await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl], "[Adblock Plus 2.0]\n||original-ad.test^", updatedAt);
+        DateTimeOffset updatedAt =
+            DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1);
+        await BrowserAdBlockTestRules.SeedCacheAsync(
+            path,
+            [OriginalUrl],
+            "[Adblock Plus 2.0]\n||original-ad.test^",
+            updatedAt
+        );
         var enteredFirst = Completion<bool>();
         var releaseFirst = Completion<bool>();
         var enteredRetry = Completion<bool>();
         var releaseRetry = Completion<bool>();
         int requests = 0;
-        using var client = new HttpClient(new Handler(async (request, _) =>
-        {
-            int attempt = Interlocked.Increment(ref requests);
-            if (attempt == 1)
-            {
-                enteredFirst.TrySetResult(true);
-                await releaseFirst.Task;
-            }
-            else if (attempt == 2)
-            {
-                enteredRetry.TrySetResult(true);
-                await releaseRetry.Task;
-            }
-            throw new HttpRequestException("Subscription unavailable.");
-        }));
+        using var client = new HttpClient(
+            new Handler(
+                async (request, _) =>
+                {
+                    int attempt = Interlocked.Increment(ref requests);
+                    if (attempt == 1)
+                    {
+                        enteredFirst.TrySetResult(true);
+                        await releaseFirst.Task;
+                    }
+                    else if (attempt == 2)
+                    {
+                        enteredRetry.TrySetResult(true);
+                        await releaseRetry.Task;
+                    }
+                    throw new HttpRequestException("Subscription unavailable.");
+                }
+            )
+        );
         var store = new BrowserAdBlockFilterStore(path, client);
         try
         {
@@ -579,7 +712,10 @@ public class BrowserAdBlockFilterConcurrencyTests
             while (Volatile.Read(ref requests) < 2 && !deadline.IsCancellationRequested)
             {
                 _ = store.GetAsync([OriginalUrl]);
-                try { await Task.Delay(10, deadline.Token); }
+                try
+                {
+                    await Task.Delay(10, deadline.Token);
+                }
                 catch (OperationCanceledException) { }
             }
             Assert.That(await enteredRetry.Task.WaitAsync(Timeout), Is.True);
@@ -590,7 +726,11 @@ public class BrowserAdBlockFilterConcurrencyTests
             Assert.That(await retryLoad.WaitAsync(Timeout), Is.SameAs(cached));
             Assert.Multiple(() =>
             {
-                Assert.That(store.IsSuperseded(retryLoad), Is.False, "A failed retry must not supersede the loads it serves.");
+                Assert.That(
+                    store.IsSuperseded(retryLoad),
+                    Is.False,
+                    "A failed retry must not supersede the loads it serves."
+                );
                 Assert.That(store.Current, Is.SameAs(cached));
                 Assert.That(store.UpdatedAt, Is.EqualTo(updatedAt));
                 Assert.That(requests, Is.EqualTo(2));
@@ -609,17 +749,27 @@ public class BrowserAdBlockFilterConcurrencyTests
     {
         string root = NewRoot();
         string path = Path.Combine(root, "filters.json");
-        DateTimeOffset updatedAt = DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1);
-        await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl], "[Adblock Plus 2.0]\n||original-ad.test^", updatedAt);
+        DateTimeOffset updatedAt =
+            DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1);
+        await BrowserAdBlockTestRules.SeedCacheAsync(
+            path,
+            [OriginalUrl],
+            "[Adblock Plus 2.0]\n||original-ad.test^",
+            updatedAt
+        );
         string saved = await File.ReadAllTextAsync(path);
         var first = Completion<bool>();
         var second = Completion<bool>();
         int requests = 0;
-        using var client = new HttpClient(new Handler((request, _) =>
-        {
-            (Interlocked.Increment(ref requests) == 1 ? first : second).TrySetResult(true);
-            throw new HttpRequestException("Subscription unavailable.");
-        }));
+        using var client = new HttpClient(
+            new Handler(
+                (request, _) =>
+                {
+                    (Interlocked.Increment(ref requests) == 1 ? first : second).TrySetResult(true);
+                    throw new HttpRequestException("Subscription unavailable.");
+                }
+            )
+        );
         var store = new BrowserAdBlockFilterStore(path, client);
         try
         {
@@ -638,7 +788,10 @@ public class BrowserAdBlockFilterConcurrencyTests
             while (!second.Task.IsCompleted && !deadline.IsCancellationRequested)
             {
                 Assert.That(await store.GetAsync([OriginalUrl]).WaitAsync(Timeout), Is.SameAs(cached));
-                try { await Task.Delay(10, deadline.Token); }
+                try
+                {
+                    await Task.Delay(10, deadline.Token);
+                }
                 catch (OperationCanceledException) { }
             }
             Assert.That(second.Task.IsCompleted, Is.True, "A later load must retry the failed refresh.");
@@ -650,7 +803,10 @@ public class BrowserAdBlockFilterConcurrencyTests
             });
             Assert.That(await File.ReadAllTextAsync(path), Is.EqualTo(saved));
         }
-        finally { DeleteRoot(root); }
+        finally
+        {
+            DeleteRoot(root);
+        }
     }
 
     [Test]
@@ -658,24 +814,31 @@ public class BrowserAdBlockFilterConcurrencyTests
     {
         string root = NewRoot();
         string path = Path.Combine(root, "filters.json");
-        await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl],
+        await BrowserAdBlockTestRules.SeedCacheAsync(
+            path,
+            [OriginalUrl],
             "[Adblock Plus 2.0]\n||original-ad.test^",
-            DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1));
+            DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1)
+        );
         var entered = Completion<bool>();
         var requests = new ConcurrentQueue<string>();
-        using var client = new HttpClient(new Handler(async (request, cancellationToken) =>
-        {
-            string url = request.RequestUri!.AbsoluteUri;
-            requests.Enqueue(url);
-            if (url == OriginalUrl)
-            {
-                entered.TrySetResult(true);
-                // Outlives the test timeout unless supersession cancels the refresh's token.
-                await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
-                return Response("original");
-            }
-            return Response("selected");
-        }));
+        using var client = new HttpClient(
+            new Handler(
+                async (request, cancellationToken) =>
+                {
+                    string url = request.RequestUri!.AbsoluteUri;
+                    requests.Enqueue(url);
+                    if (url == OriginalUrl)
+                    {
+                        entered.TrySetResult(true);
+                        // Outlives the test timeout unless supersession cancels the refresh's token.
+                        await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+                        return Response("original");
+                    }
+                    return Response("selected");
+                }
+            )
+        );
         var store = new BrowserAdBlockFilterStore(path, client);
         var published = new ConcurrentQueue<BrowserAdBlockRules?>();
         store.Changed += () => published.Enqueue(store.Current);
@@ -684,7 +847,9 @@ public class BrowserAdBlockFilterConcurrencyTests
         {
             BrowserAdBlockRules served = await cached.WaitAsync(Timeout);
             Assert.That(await entered.Task.WaitAsync(Timeout), Is.True);
-            BrowserAdBlockRules selected = await store.UpdateAsync([SelectedUrl], CancellationToken.None).WaitAsync(Timeout);
+            BrowserAdBlockRules selected = await store
+                .UpdateAsync([SelectedUrl], CancellationToken.None)
+                .WaitAsync(Timeout);
             Assert.Multiple(() =>
             {
                 Assert.That(store.Current, Is.SameAs(selected));
@@ -692,36 +857,61 @@ public class BrowserAdBlockFilterConcurrencyTests
                 Assert.That(requests, Is.EqualTo(new[] { OriginalUrl, SelectedUrl }));
             });
         }
-        finally { await DrainAsync(cached); DeleteRoot(root); }
+        finally
+        {
+            await DrainAsync(cached);
+            DeleteRoot(root);
+        }
     }
 
     private static string NewRoot() => Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-    private static void DeleteRoot(string root) { if (Directory.Exists(root)) Directory.Delete(root, true); }
-    private static TaskCompletionSource<T> Completion<T>() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private static HttpResponseMessage Response(string version) => new(HttpStatusCode.OK)
+
+    private static void DeleteRoot(string root)
     {
-        Content = new StringContent($"[Adblock Plus 2.0]\n||{version}-ad.test^")
-    };
+        if (Directory.Exists(root))
+            Directory.Delete(root, true);
+    }
+
+    private static TaskCompletionSource<T> Completion<T>() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private static HttpResponseMessage Response(string version) =>
+        new(HttpStatusCode.OK) { Content = new StringContent($"[Adblock Plus 2.0]\n||{version}-ad.test^") };
 
     private static async Task DrainAsync(params Task?[] tasks)
     {
         foreach (Task? task in tasks)
         {
-            if (task == null) continue;
-            try { await task.WaitAsync(Timeout); }
+            if (task == null)
+                continue;
+            try
+            {
+                await task.WaitAsync(Timeout);
+            }
             catch (OperationCanceledException) { }
         }
     }
 
-    private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
+    private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send)
+        : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => send(request, cancellationToken);
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        ) => send(request, cancellationToken);
     }
 
     private sealed class Backend(Action enable) : IBrowserAdBlockBackend
     {
-        internal bool Enabled, Disposed;
-        public Task EnableAsync() { Enabled = true; enable(); return Task.CompletedTask; }
+        internal bool Enabled,
+            Disposed;
+
+        public Task EnableAsync()
+        {
+            Enabled = true;
+            enable();
+            return Task.CompletedTask;
+        }
+
         public void Dispose() => Disposed = true;
     }
 }

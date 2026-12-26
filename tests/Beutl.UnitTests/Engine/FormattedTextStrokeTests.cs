@@ -16,7 +16,13 @@ public class FormattedTextStrokeTests
 {
     private const float FontSize = 72;
 
-    public enum Style { Plain, Dash, Trim, Offset }
+    public enum Style
+    {
+        Plain,
+        Dash,
+        Trim,
+        Offset,
+    }
 
     [OneTimeSetUp]
     public void RegisterFonts() => _ = TypefaceProvider.Typeface();
@@ -41,8 +47,13 @@ public class FormattedTextStrokeTests
         return (Pen.Resource)pen.ToResource(CompositionContext.Default);
     }
 
-    private static FormattedText CreateText(string text, float size, Pen.Resource? pen, FontWeight weight = FontWeight.Regular)
-        => new(TestFonts.Manager)
+    private static FormattedText CreateText(
+        string text,
+        float size,
+        Pen.Resource? pen,
+        FontWeight weight = FontWeight.Regular
+    ) =>
+        new(TestFonts.Manager)
         {
             Text = text,
             Font = new FontFamily("Noto Sans JP"),
@@ -53,14 +64,22 @@ public class FormattedTextStrokeTests
 
     [Test]
     public void TheStroke_IsTheOneThePenDraws(
-        [Values] StrokeAlignment alignment, [Values] Style style, [Values(1f, 2f)] float density)
+        [Values] StrokeAlignment alignment,
+        [Values] Style style,
+        [Values(1f, 2f)] float density
+    )
     {
         using Pen.Resource pen = CreatePen(alignment, style);
         using FormattedText text = CreateText("永遠B8", FontSize, pen);
         // The letters as they are at that density.
         using FormattedText letters = CreateText("永遠B8", FontSize * density, null);
         SKPath fill = letters.GetFillPath();
-        using SKPath expected = PenHelper.CreateStrokePathCutByClipper(fill, pen, fill.TightBounds.ToGraphicsRect(), density);
+        using SKPath expected = PenHelper.CreateStrokePathCutByClipper(
+            fill,
+            pen,
+            fill.TightBounds.ToGraphicsRect(),
+            density
+        );
 
         SKPath stroke = text.GetStrokePath(density)!;
 
@@ -78,7 +97,12 @@ public class FormattedTextStrokeTests
     [TestCase("龍vぬ夏秋道", 100f, false, 7.3f, StrokeAlignment.Outside)]
     [TestCase("東り遠りaaxW4g&R", 160f, true, 11.1f, StrokeAlignment.Inside)]
     public void TheStrokeDrawn_IsTheBandWithinOrOutsideTheLetters(
-        string chars, float size, bool bold, float thickness, StrokeAlignment alignment)
+        string chars,
+        float size,
+        bool bold,
+        float thickness,
+        StrokeAlignment alignment
+    )
     {
         var pen = new Pen
         {
@@ -93,7 +117,8 @@ public class FormattedTextStrokeTests
         const float Margin = 8;
         int width = (int)MathF.Ceiling(actual.Width + (Margin * 2));
         int height = (int)MathF.Ceiling(actual.Height + (Margin * 2));
-        float dx = Margin - actual.X, dy = Margin - actual.Y;
+        float dx = Margin - actual.X,
+            dy = Margin - actual.Y;
 
         // The band less, or within, the letters by erasing, which needs no path operation.
         using var expected = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
@@ -108,7 +133,10 @@ public class FormattedTextStrokeTests
             // Erasing what lies outside the letters, or within them: DstIn would leave what the letters do not reach.
             using var erased = new SKPath(fill);
             if (alignment == StrokeAlignment.Inside)
-                erased.FillType = fill.FillType == SKPathFillType.EvenOdd ? SKPathFillType.InverseEvenOdd : SKPathFillType.InverseWinding;
+                erased.FillType =
+                    fill.FillType == SKPathFillType.EvenOdd
+                        ? SKPathFillType.InverseEvenOdd
+                        : SKPathFillType.InverseWinding;
             paint.BlendMode = SKBlendMode.DstOut;
             canvas.DrawPath(erased, paint);
             canvas.Restore();
@@ -126,7 +154,11 @@ public class FormattedTextStrokeTests
             }
 
             using Bitmap snapshot = target.Snapshot();
-            using Bitmap drawn = snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            using Bitmap drawn = snapshot.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Premul,
+                BitmapColorSpace.Srgb
+            );
             // An edge differs by less than half its coverage; an area missing or painted, by all of it. Skia's operation
             // left 358 to 1,124 such pixels on these.
             int wrong = 0;

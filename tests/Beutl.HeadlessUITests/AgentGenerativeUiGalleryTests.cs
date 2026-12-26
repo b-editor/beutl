@@ -39,7 +39,12 @@ public sealed class AgentGenerativeUiGalleryTests
     [AvaloniaTest]
     public async Task Every_card_kind_fits_the_dock_at_each_width_in_both_themes()
     {
-        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("Gallery", 640, 360, duration: MediaTime.FromSeconds(10));
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync(
+            "Gallery",
+            640,
+            360,
+            duration: MediaTime.FromSeconds(10)
+        );
         await using var workspace = new AgentEditorTestWorkspace("agent-gallery");
         string images = Directory.CreateDirectory(Path.Combine(TestShell.ProjectRoot(editor), "renders")).FullName;
         Fixture fixture = AddFixture(scene);
@@ -54,24 +59,53 @@ public sealed class AgentGenerativeUiGalleryTests
             var now = DateTimeOffset.UtcNow;
             foreach ((string kind, string envelope) in cards)
             {
-                workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, kind, "mcp__beutl__present_ui", "beutl"));
-                workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, kind, AgentToolStatus.Completed,
-                    [new AgentToolOutput("text", envelope)]));
+                workspace.Bridge.Emit(
+                    new AgentToolCallStarted(
+                        request.ThreadId,
+                        request.TurnId,
+                        now,
+                        kind,
+                        "mcp__beutl__present_ui",
+                        "beutl"
+                    )
+                );
+                workspace.Bridge.Emit(
+                    new AgentToolCallCompleted(
+                        request.ThreadId,
+                        request.TurnId,
+                        now,
+                        kind,
+                        AgentToolStatus.Completed,
+                        [new AgentToolOutput("text", envelope)]
+                    )
+                );
             }
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Here are the cards."));
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Here are the cards.")
+            );
             return Task.CompletedTask;
         };
         model.Prompt = "Show every card.";
         await model.SendAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(
-            () => !model.IsRunning && model.DisplayTimeline.OfType<AgentSurfaceItem>().Count() == cards.Length);
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            !model.IsRunning && model.DisplayTimeline.OfType<AgentSurfaceItem>().Count() == cards.Length
+        );
         // Only the card from a newer Beutl is the placeholder; every other card passed validation.
-        Assert.That(model.DisplayTimeline.OfType<AgentSurfaceItem>()
-                .Where(item => item.Surface.SurfaceId == AgentToolSurfaces.UnavailableSurfaceId).Select(item => item.ToolCallId),
-            Is.EqualTo(new[] { "unavailable" }));
+        Assert.That(
+            model
+                .DisplayTimeline.OfType<AgentSurfaceItem>()
+                .Where(item => item.Surface.SurfaceId == AgentToolSurfaces.UnavailableSurfaceId)
+                .Select(item => item.ToolCallId),
+            Is.EqualTo(new[] { "unavailable" })
+        );
 
         // Monitors draw the editor's frames and audio, which need its view.
-        var editorWindow = new Window { Width = 1280, Height = 800, Content = new EditView { DataContext = editor } };
+        var editorWindow = new Window
+        {
+            Width = 1280,
+            Height = 800,
+            Content = new EditView { DataContext = editor },
+        };
         editorWindow.Show();
         var problems = new List<string>();
         try
@@ -118,18 +152,27 @@ public sealed class AgentGenerativeUiGalleryTests
     [AvaloniaTest]
     public void Choice_actions_stay_outlined_and_palette_buttons_use_the_transparent_theme()
     {
-        var surface = new AgentUiSurface("choices", "Title setup", new AgentUiFormNode(
-        [
-            new AgentUiChoiceField("looks", "Looks", [new("warm", "Warm"), new("cool", "Cool")]),
-            new AgentUiPaletteField("palette", "Palette", ["#112233"], 3)
-        ]));
+        var surface = new AgentUiSurface(
+            "choices",
+            "Title setup",
+            new AgentUiFormNode([
+                new AgentUiChoiceField("looks", "Looks", [new("warm", "Warm"), new("cool", "Cool")]),
+                new AgentUiPaletteField("palette", "Palette", ["#112233"], 3),
+            ])
+        );
 
         foreach (ThemeVariant theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
         {
             string captureTheme = theme == ThemeVariant.Light ? "light" : "dark";
             using var dockTheme = AgentTabViewTests.UseDockTheme(theme);
             var view = new AgentSurfaceView { Surface = surface };
-            var window = new Window { Width = 350, Height = 600, RequestedThemeVariant = theme, Content = view };
+            var window = new Window
+            {
+                Width = 350,
+                Height = 600,
+                RequestedThemeVariant = theme,
+                Content = view,
+            };
             try
             {
                 window.Show();
@@ -138,11 +181,19 @@ public sealed class AgentGenerativeUiGalleryTests
                 var choice = form.Editor<AgentFormChoiceEditor>("looks").OptionButtons[0];
                 var palette = form.Editor<AgentFormPaletteEditor>("palette");
                 var swatch = palette.SwatchButtons[0];
-                var remove = form.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PaletteRemove");
-                var choicePresenter = choice.GetVisualDescendants().OfType<ContentPresenter>()
+                var remove = form.GetVisualDescendants()
+                    .OfType<Button>()
+                    .Single(button => button.Name == "PaletteRemove");
+                var choicePresenter = choice
+                    .GetVisualDescendants()
+                    .OfType<ContentPresenter>()
                     .Single(control => ReferenceEquals(control.TemplatedParent, choice));
-                var choiceRing = choice.GetVisualDescendants().OfType<Border>()
-                    .Single(control => control.Name == "KeyboardFocusRing" && ReferenceEquals(control.TemplatedParent, choice));
+                var choiceRing = choice
+                    .GetVisualDescendants()
+                    .OfType<Border>()
+                    .Single(control =>
+                        control.Name == "KeyboardFocusRing" && ReferenceEquals(control.TemplatedParent, choice)
+                    );
                 Assert.That(choicePresenter.BorderThickness, Is.EqualTo(new Thickness(1)));
                 Assert.That(choicePresenter.BorderBrush is Avalonia.Media.ISolidColorBrush { Color.A: > 0 }, Is.True);
                 Assert.That(choiceRing.IsVisible, Is.False);
@@ -155,7 +206,11 @@ public sealed class AgentGenerativeUiGalleryTests
                 Assert.That(palette.AddButton.Theme, Is.SameAs(actionTheme));
 
                 foreach (Button button in new[] { choice, swatch, remove, palette.AddButton })
-                    Assert.That(BoundsIn(button, view).Right, Is.LessThanOrEqualTo(view.Bounds.Width + 0.5), button.Name);
+                    Assert.That(
+                        BoundsIn(button, view).Right,
+                        Is.LessThanOrEqualTo(view.Bounds.Width + 0.5),
+                        button.Name
+                    );
 
                 HeadlessCapture.SaveIfRequested(view, "pr-5567", $"{captureTheme}-01-resting");
 
@@ -164,7 +219,9 @@ public sealed class AgentGenerativeUiGalleryTests
                 HeadlessTestHelpers.Render(2);
                 Assert.That(choicePresenter.Background, Is.Not.EqualTo(unselected));
                 var selected = choicePresenter.Background;
-                var point = choice.TranslatePoint(new Point(choice.Bounds.Width / 2, choice.Bounds.Height / 2), window)!.Value;
+                var point = choice
+                    .TranslatePoint(new Point(choice.Bounds.Width / 2, choice.Bounds.Height / 2), window)!
+                    .Value;
                 window.MouseMove(point, RawInputModifiers.None);
                 HeadlessTestHelpers.Render(2);
                 Assert.That(choice.IsPointerOver, Is.True);
@@ -180,8 +237,10 @@ public sealed class AgentGenerativeUiGalleryTests
                 HeadlessTestHelpers.Render(2);
                 Assert.That(choicePresenter.Background, Is.Not.EqualTo(selected));
 
-                window.MouseMove(remove.TranslatePoint(new Point(remove.Bounds.Width / 2, remove.Bounds.Height / 2), window)!.Value,
-                    RawInputModifiers.None);
+                window.MouseMove(
+                    remove.TranslatePoint(new Point(remove.Bounds.Width / 2, remove.Bounds.Height / 2), window)!.Value,
+                    RawInputModifiers.None
+                );
                 HeadlessTestHelpers.Render(2);
                 Assert.That(remove.IsPointerOver, Is.True);
 
@@ -203,7 +262,13 @@ public sealed class AgentGenerativeUiGalleryTests
         }
     }
 
-    private sealed record Fixture(Element Title, RectShape Plate, Element LowerThird, RectShape Bar, KeyFrameAnimation<float> Slide);
+    private sealed record Fixture(
+        Element Title,
+        RectShape Plate,
+        Element LowerThird,
+        RectShape Bar,
+        KeyFrameAnimation<float> Slide
+    );
 
     private static Fixture AddFixture(Scene scene)
     {
@@ -213,7 +278,7 @@ public sealed class AgentGenerativeUiGalleryTests
             Name = { Value = "Opening title" },
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(4) },
-            Uri = new Uri(Path.Combine(folder, $"{Guid.NewGuid():N}.belm"))
+            Uri = new Uri(Path.Combine(folder, $"{Guid.NewGuid():N}.belm")),
         };
         var plate = new RectShape
         {
@@ -221,7 +286,7 @@ public sealed class AgentGenerativeUiGalleryTests
             Width = { Value = 410 },
             Height = { Value = 198 },
             Fill = { Value = new SolidColorBrush(Color.Parse("#536DF2")) },
-            FilterEffect = { Value = new ColorGrading() }
+            FilterEffect = { Value = new ColorGrading() },
         };
         title.AddObject(plate);
         scene.Children.Add(title);
@@ -232,23 +297,25 @@ public sealed class AgentGenerativeUiGalleryTests
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(4) },
             ZIndex = { Value = 1 },
-            Uri = new Uri(Path.Combine(folder, $"{Guid.NewGuid():N}.belm"))
+            Uri = new Uri(Path.Combine(folder, $"{Guid.NewGuid():N}.belm")),
         };
         var bar = new RectShape
         {
             Name = { Value = "Name bar" },
             Width = { Value = 320 },
             Height = { Value = 48 },
-            Fill = { Value = new SolidColorBrush(Color.Parse("#E0864B")) }
+            Fill = { Value = new SolidColorBrush(Color.Parse("#E0864B")) },
         };
         var slide = new KeyFrameAnimation<float>();
         slide.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 40 } });
-        slide.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = 320 },
-            Easing = { Value = new CircularEaseInOut() }
-        });
+        slide.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 320 },
+                Easing = { Value = new CircularEaseInOut() },
+            }
+        );
         bar.Width.SetKeyFrameAnimation(slide);
         lowerThird.AddObject(bar);
         scene.Children.Add(lowerThird);
@@ -262,99 +329,224 @@ public sealed class AgentGenerativeUiGalleryTests
         string sceneId = scene.Id.Value.ToString("D");
         AgentUiSurface[] surfaces =
         [
-            new("text", "Edit summary", new AgentUiStackNode(
-            [
-                new AgentUiTextNode("Opening sequence", AgentUiTextTone.Heading),
-                new AgentUiTextNode("Faded the title in over half a second and moved the lower third so it no longer covers the speaker's face."),
-                new AgentUiTextNode("Both changes are one undo step each.", AgentUiTextTone.Secondary),
-                new AgentUiTextNode("Checked against the 16:9 safe area.", AgentUiTextTone.Caption)
-            ]), Subtitle: "Scene 1 · 2 clips", Badge: "Applied"),
-            new("metrics", "Loudness check", new AgentUiMetricListNode(
-            [
-                new AgentUiMetricItem("Integrated", "-14.2 LUFS", "Target -14 LUFS"),
-                new AgentUiMetricItem("True peak", "-1.1 dBTP"),
-                new AgentUiMetricItem("Loudness range", "6.3 LU", "Comfortable for speech"),
-                new AgentUiMetricItem("Clipped samples", "0"),
-                new AgentUiMetricItem("Duration", "00:01:32.10")
-            ]), Subtitle: "Master bus"),
-            new("callout", "Export check", new AgentUiStackNode(
-            [
-                new AgentUiCalloutNode("Every clip is inside the scene's duration.", AgentUiSeverity.Success, "Timeline"),
-                new AgentUiCalloutNode("Two subtitle cues overlap between 00:00:12 and 00:00:13.", AgentUiSeverity.Warning, "Subtitles"),
-                new AgentUiCalloutNode("The music file is missing; relink it before exporting.", AgentUiSeverity.Error, "Media"),
-                new AgentUiCalloutNode("Rendering at 1080p takes about two minutes.", AgentUiSeverity.Info)
-            ])),
-            new("actionList", "Suggested fixes", new AgentUiActionListNode(
-            [
-                new AgentUiActionListItem("Fade in the title", "0.5 s at 00:00:00", "Suggested",
-                    new AgentUiNavigateAction("Jump", "beutl://time/0")),
-                new AgentUiActionListItem("Duck the music under the interview so the dialogue stays clear", "-8 dB while anyone speaks", "Audio",
-                    new AgentUiPromptAction("Apply", "Duck the music under the dialogue.")),
-                new AgentUiActionListItem("Copy the grade settings", Action: new AgentUiCopyAction("Copy", "exposure=0.4")),
-                new AgentUiActionListItem("Review the end card", "No action needed yet")
-            ]), Actions:
-            [
-                new AgentUiNavigateAction("Go to 3s", "beutl://time/3", Primary: true),
-                new AgentUiPromptAction("Polish shadows", "Warm up the shadows slightly."),
-                new AgentUiCopyAction("Copy summary", "Suggested fixes")
-            ]),
-            new("propertyEditor", "Fine-tune the titles", new AgentUiPropertyEditorNode(
-            [
-                new AgentUiPropertyTarget(plate, "Width", fixture.Title.Id.Value.ToString("D"), Label: "Title width"),
-                new AgentUiPropertyTarget(plate, "Height", SceneId: sceneId),
-                new AgentUiPropertyTarget(bar, "Height", Label: "Bar height"),
-                new AgentUiPropertyTarget(bar, "NoSuchProperty", Label: "Glow"),
-                new AgentUiPropertyTarget(Guid.NewGuid().ToString("D"), "Opacity", Label: "Removed glow")
-            ]), Subtitle: "Drag to adjust"),
-            new("optionGallery", "Title card looks", new AgentUiOptionGalleryNode(
-            [
-                new AgentUiOption("warm", "Warm", AgentOptionCompareCardTests.WritePng(images, "warm.png", SKColor.Parse("#d0773a")),
-                    "Orange glow, soft shadow", "A", new AgentUiPromptAction("Use warm", "Apply the warm title look.")),
-                new AgentUiOption("cool", "Cool", AgentOptionCompareCardTests.WritePng(images, "cool.png", SKColor.Parse("#3a73d0")),
-                    "Blue tint", Action: new AgentUiNavigateAction("Show", "beutl://time/2")),
-                new AgentUiOption("mono", "Mono", AgentOptionCompareCardTests.WritePng(images, "mono.png", SKColor.Parse("#8a8a8a")),
-                    "Black and white"),
-                new AgentUiOption("missing", "Missing", Path.Combine(images, "gone.png"), "The render was deleted")
-            ])),
-            new("compare", "Color grade", new AgentUiCompareNode(
-                new AgentUiCompareImage(AgentOptionCompareCardTests.WritePng(images, "before.png", SKColor.Parse("#c0392b")), "Original"),
-                new AgentUiCompareImage(AgentOptionCompareCardTests.WritePng(images, "after.png", SKColor.Parse("#2e86de"))))),
-            new("compareSideBySide", "Color grade, side by side", new AgentUiCompareNode(
-                new AgentUiCompareImage(Path.Combine(images, "before.png"), "Original"),
-                new AgentUiCompareImage(Path.Combine(images, "after.png"), "Warmer"),
-                AgentUiCompareMode.SideBySide)),
-            new("easing", "Lower third motion", new AgentUiStackNode(
-            [
-                new AgentUiEasingNode("CircularEaseInOut",
-                    Target: new AgentUiEasingTarget(bar, "Width", KeyFrameIndex: 1), Label: "Slide in"),
-                new AgentUiEasingNode(Spline: [0.22, 1, 0.36, 1], Label: "Snappy ease-out"),
-                new AgentUiEasingNode("BounceEaseOut",
-                    Target: new AgentUiEasingTarget(Guid.NewGuid().ToString("D"), "Opacity", KeyFrameIndex: 0), Label: "Removed bounce")
-            ])),
-            new("form", "Title setup", new AgentUiFormNode(
-            [
-                new AgentUiChoiceField("looks", "Looks",
+            new(
+                "text",
+                "Edit summary",
+                new AgentUiStackNode([
+                    new AgentUiTextNode("Opening sequence", AgentUiTextTone.Heading),
+                    new AgentUiTextNode(
+                        "Faded the title in over half a second and moved the lower third so it no longer covers the speaker's face."
+                    ),
+                    new AgentUiTextNode("Both changes are one undo step each.", AgentUiTextTone.Secondary),
+                    new AgentUiTextNode("Checked against the 16:9 safe area.", AgentUiTextTone.Caption),
+                ]),
+                Subtitle: "Scene 1 · 2 clips",
+                Badge: "Applied"
+            ),
+            new(
+                "metrics",
+                "Loudness check",
+                new AgentUiMetricListNode([
+                    new AgentUiMetricItem("Integrated", "-14.2 LUFS", "Target -14 LUFS"),
+                    new AgentUiMetricItem("True peak", "-1.1 dBTP"),
+                    new AgentUiMetricItem("Loudness range", "6.3 LU", "Comfortable for speech"),
+                    new AgentUiMetricItem("Clipped samples", "0"),
+                    new AgentUiMetricItem("Duration", "00:01:32.10"),
+                ]),
+                Subtitle: "Master bus"
+            ),
+            new(
+                "callout",
+                "Export check",
+                new AgentUiStackNode([
+                    new AgentUiCalloutNode(
+                        "Every clip is inside the scene's duration.",
+                        AgentUiSeverity.Success,
+                        "Timeline"
+                    ),
+                    new AgentUiCalloutNode(
+                        "Two subtitle cues overlap between 00:00:12 and 00:00:13.",
+                        AgentUiSeverity.Warning,
+                        "Subtitles"
+                    ),
+                    new AgentUiCalloutNode(
+                        "The music file is missing; relink it before exporting.",
+                        AgentUiSeverity.Error,
+                        "Media"
+                    ),
+                    new AgentUiCalloutNode("Rendering at 1080p takes about two minutes.", AgentUiSeverity.Info),
+                ])
+            ),
+            new(
+                "actionList",
+                "Suggested fixes",
+                new AgentUiActionListNode([
+                    new AgentUiActionListItem(
+                        "Fade in the title",
+                        "0.5 s at 00:00:00",
+                        "Suggested",
+                        new AgentUiNavigateAction("Jump", "beutl://time/0")
+                    ),
+                    new AgentUiActionListItem(
+                        "Duck the music under the interview so the dialogue stays clear",
+                        "-8 dB while anyone speaks",
+                        "Audio",
+                        new AgentUiPromptAction("Apply", "Duck the music under the dialogue.")
+                    ),
+                    new AgentUiActionListItem(
+                        "Copy the grade settings",
+                        Action: new AgentUiCopyAction("Copy", "exposure=0.4")
+                    ),
+                    new AgentUiActionListItem("Review the end card", "No action needed yet"),
+                ]),
+                Actions:
                 [
-                    new AgentUiChoiceOption("warm", "Warm", "Orange glow",
-                        Image: AgentOptionCompareCardTests.WritePng(images, "choice-warm.png", SKColor.Parse("#d0773a"))),
-                    new AgentUiChoiceOption("cool", "Cool", Color: "#3A73D0"),
-                    new AgentUiChoiceOption("wide", "Widescreen", Aspect: "16:9")
-                ], Multiple: true, Help: "Pick any that fit.", Required: true),
-                new AgentUiNumberField("threshold", "Silence threshold", -60, 0, 5, "dB", -40),
-                new AgentUiColorField("accent", "Accent color", Required: true),
-                new AgentUiPaletteField("palette", "Palette", ["#112233", "#D0773A"], 4),
-                new AgentUiDurationField("hold", "Hold", 2.5, 0.5, 10),
-                new AgentUiFontField("font", "Title font", [AgentFormCardTests.InstalledFontFamily(), "Beutl Gallery Missing Font"]),
-                new AgentUiToggleField("captions", "Burn in captions", Help: "Draws the subtitles into the video."),
-                new AgentUiTextField("note", "Note", Placeholder: "Anything else?", MaxLength: 40)
-            ])),
-            new("tool-scopes", "Check the levels",
-                new AgentUiToolNode(AgentUiEmbeddableTools.ColorScopes, Config("""{"scopeType":"waveform"}"""))),
-            new("tool-audio", "Loudness",
-                new AgentUiToolNode(AgentUiEmbeddableTools.AudioVisualizer, Config("""{"mode":"meter"}"""))),
-            new("tool-grading", "Warm up the title",
-                new AgentUiToolNode(AgentUiEmbeddableTools.ColorGrading, Config("""{"wheelMode":"liftGammaGainOffset"}"""),
-                    new AgentUiToolTarget(fixture.Title.Id.Value.ToString("D"), SceneId: sceneId)))
+                    new AgentUiNavigateAction("Go to 3s", "beutl://time/3", Primary: true),
+                    new AgentUiPromptAction("Polish shadows", "Warm up the shadows slightly."),
+                    new AgentUiCopyAction("Copy summary", "Suggested fixes"),
+                ]
+            ),
+            new(
+                "propertyEditor",
+                "Fine-tune the titles",
+                new AgentUiPropertyEditorNode([
+                    new AgentUiPropertyTarget(
+                        plate,
+                        "Width",
+                        fixture.Title.Id.Value.ToString("D"),
+                        Label: "Title width"
+                    ),
+                    new AgentUiPropertyTarget(plate, "Height", SceneId: sceneId),
+                    new AgentUiPropertyTarget(bar, "Height", Label: "Bar height"),
+                    new AgentUiPropertyTarget(bar, "NoSuchProperty", Label: "Glow"),
+                    new AgentUiPropertyTarget(Guid.NewGuid().ToString("D"), "Opacity", Label: "Removed glow"),
+                ]),
+                Subtitle: "Drag to adjust"
+            ),
+            new(
+                "optionGallery",
+                "Title card looks",
+                new AgentUiOptionGalleryNode([
+                    new AgentUiOption(
+                        "warm",
+                        "Warm",
+                        AgentOptionCompareCardTests.WritePng(images, "warm.png", SKColor.Parse("#d0773a")),
+                        "Orange glow, soft shadow",
+                        "A",
+                        new AgentUiPromptAction("Use warm", "Apply the warm title look.")
+                    ),
+                    new AgentUiOption(
+                        "cool",
+                        "Cool",
+                        AgentOptionCompareCardTests.WritePng(images, "cool.png", SKColor.Parse("#3a73d0")),
+                        "Blue tint",
+                        Action: new AgentUiNavigateAction("Show", "beutl://time/2")
+                    ),
+                    new AgentUiOption(
+                        "mono",
+                        "Mono",
+                        AgentOptionCompareCardTests.WritePng(images, "mono.png", SKColor.Parse("#8a8a8a")),
+                        "Black and white"
+                    ),
+                    new AgentUiOption("missing", "Missing", Path.Combine(images, "gone.png"), "The render was deleted"),
+                ])
+            ),
+            new(
+                "compare",
+                "Color grade",
+                new AgentUiCompareNode(
+                    new AgentUiCompareImage(
+                        AgentOptionCompareCardTests.WritePng(images, "before.png", SKColor.Parse("#c0392b")),
+                        "Original"
+                    ),
+                    new AgentUiCompareImage(
+                        AgentOptionCompareCardTests.WritePng(images, "after.png", SKColor.Parse("#2e86de"))
+                    )
+                )
+            ),
+            new(
+                "compareSideBySide",
+                "Color grade, side by side",
+                new AgentUiCompareNode(
+                    new AgentUiCompareImage(Path.Combine(images, "before.png"), "Original"),
+                    new AgentUiCompareImage(Path.Combine(images, "after.png"), "Warmer"),
+                    AgentUiCompareMode.SideBySide
+                )
+            ),
+            new(
+                "easing",
+                "Lower third motion",
+                new AgentUiStackNode([
+                    new AgentUiEasingNode(
+                        "CircularEaseInOut",
+                        Target: new AgentUiEasingTarget(bar, "Width", KeyFrameIndex: 1),
+                        Label: "Slide in"
+                    ),
+                    new AgentUiEasingNode(Spline: [0.22, 1, 0.36, 1], Label: "Snappy ease-out"),
+                    new AgentUiEasingNode(
+                        "BounceEaseOut",
+                        Target: new AgentUiEasingTarget(Guid.NewGuid().ToString("D"), "Opacity", KeyFrameIndex: 0),
+                        Label: "Removed bounce"
+                    ),
+                ])
+            ),
+            new(
+                "form",
+                "Title setup",
+                new AgentUiFormNode([
+                    new AgentUiChoiceField(
+                        "looks",
+                        "Looks",
+                        [
+                            new AgentUiChoiceOption(
+                                "warm",
+                                "Warm",
+                                "Orange glow",
+                                Image: AgentOptionCompareCardTests.WritePng(
+                                    images,
+                                    "choice-warm.png",
+                                    SKColor.Parse("#d0773a")
+                                )
+                            ),
+                            new AgentUiChoiceOption("cool", "Cool", Color: "#3A73D0"),
+                            new AgentUiChoiceOption("wide", "Widescreen", Aspect: "16:9"),
+                        ],
+                        Multiple: true,
+                        Help: "Pick any that fit.",
+                        Required: true
+                    ),
+                    new AgentUiNumberField("threshold", "Silence threshold", -60, 0, 5, "dB", -40),
+                    new AgentUiColorField("accent", "Accent color", Required: true),
+                    new AgentUiPaletteField("palette", "Palette", ["#112233", "#D0773A"], 4),
+                    new AgentUiDurationField("hold", "Hold", 2.5, 0.5, 10),
+                    new AgentUiFontField(
+                        "font",
+                        "Title font",
+                        [AgentFormCardTests.InstalledFontFamily(), "Beutl Gallery Missing Font"]
+                    ),
+                    new AgentUiToggleField("captions", "Burn in captions", Help: "Draws the subtitles into the video."),
+                    new AgentUiTextField("note", "Note", Placeholder: "Anything else?", MaxLength: 40),
+                ])
+            ),
+            new(
+                "tool-scopes",
+                "Check the levels",
+                new AgentUiToolNode(AgentUiEmbeddableTools.ColorScopes, Config("""{"scopeType":"waveform"}"""))
+            ),
+            new(
+                "tool-audio",
+                "Loudness",
+                new AgentUiToolNode(AgentUiEmbeddableTools.AudioVisualizer, Config("""{"mode":"meter"}"""))
+            ),
+            new(
+                "tool-grading",
+                "Warm up the title",
+                new AgentUiToolNode(
+                    AgentUiEmbeddableTools.ColorGrading,
+                    Config("""{"wheelMode":"liftGammaGainOffset"}"""),
+                    new AgentUiToolTarget(fixture.Title.Id.Value.ToString("D"), SceneId: sceneId)
+                )
+            ),
         ];
 
         // A card from a newer Beutl shows the placeholder.
@@ -369,19 +561,30 @@ public sealed class AgentGenerativeUiGalleryTests
                     ["surfaceId"] = "unavailable",
                     ["title"] = "Future card",
                     ["body"] = new JsonObject { ["kind"] = "hologram" },
-                    ["version"] = 99
-                }
-            }
+                    ["version"] = 99,
+                },
+            },
         }.ToJsonString();
 
         return
         [
-            .. surfaces.Select(surface => (surface.SurfaceId, JsonSerializer.Serialize(new
-            {
-                isSuccess = true,
-                value = new { uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion, surface = AgentUiSurfaceCodec.ToJsonElement(surface) }
-            }))),
-            ("unavailable", unavailable)
+            .. surfaces.Select(surface =>
+                (
+                    surface.SurfaceId,
+                    JsonSerializer.Serialize(
+                        new
+                        {
+                            isSuccess = true,
+                            value = new
+                            {
+                                uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion,
+                                surface = AgentUiSurfaceCodec.ToJsonElement(surface),
+                            },
+                        }
+                    )
+                )
+            ),
+            ("unavailable", unavailable),
         ];
     }
 
@@ -394,12 +597,15 @@ public sealed class AgentGenerativeUiGalleryTests
     private static async Task<AgentSurfaceView[]> WaitForSurfacesAsync(AgentTabView view, int count)
     {
         AgentSurfaceView[] found = [];
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render(1);
-            found = view.GetVisualDescendants().OfType<AgentSurfaceView>().ToArray();
-            return found.Length == count;
-        }, message: $"The Agent tab did not show {count} cards.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render(1);
+                found = view.GetVisualDescendants().OfType<AgentSurfaceView>().ToArray();
+                return found.Length == count;
+            },
+            message: $"The Agent tab did not show {count} cards."
+        );
         return found;
     }
 
@@ -428,19 +634,36 @@ public sealed class AgentGenerativeUiGalleryTests
         foreach (AgentFormCard form in surface.GetVisualDescendants().OfType<AgentFormCard>())
             await form.ImagesLoaded;
 
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render(1);
-            return kind switch
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
             {
-                "propertyEditor" => surface.GetVisualDescendants().OfType<AgentPropertyEditorCard>().Single().LiveEditors.Count == 3,
-                "easing" => surface.GetVisualDescendants().OfType<AgentEasingCard>().Count(card => card.Live is not null) == 1,
-                "tool-scopes" or "tool-audio" => surface.GetVisualDescendants().OfType<AgentEmbeddedToolCard>().Single().IsLive,
-                "tool-grading" => surface.GetVisualDescendants().OfType<AgentEmbeddedToolCard>().Single()
-                    .Classes.Contains("agent-tool-target-live"),
-                _ => true
-            };
-        }, message: $"The {kind} card did not get ready.");
+                HeadlessTestHelpers.Render(1);
+                return kind switch
+                {
+                    "propertyEditor" => surface
+                        .GetVisualDescendants()
+                        .OfType<AgentPropertyEditorCard>()
+                        .Single()
+                        .LiveEditors.Count == 3,
+                    "easing" => surface
+                        .GetVisualDescendants()
+                        .OfType<AgentEasingCard>()
+                        .Count(card => card.Live is not null) == 1,
+                    "tool-scopes" or "tool-audio" => surface
+                        .GetVisualDescendants()
+                        .OfType<AgentEmbeddedToolCard>()
+                        .Single()
+                        .IsLive,
+                    "tool-grading" => surface
+                        .GetVisualDescendants()
+                        .OfType<AgentEmbeddedToolCard>()
+                        .Single()
+                        .Classes.Contains("agent-tool-target-live"),
+                    _ => true,
+                };
+            },
+            message: $"The {kind} card did not get ready."
+        );
         HeadlessTestHelpers.Render(2);
     }
 
@@ -451,7 +674,8 @@ public sealed class AgentGenerativeUiGalleryTests
     {
         Border card = surface.GetVisualDescendants().OfType<Border>().First(border => border.Name == "SurfaceCard");
         double width = card.Bounds.Width;
-        Control[] controls = card.GetVisualDescendants().OfType<Control>()
+        Control[] controls = card.GetVisualDescendants()
+            .OfType<Control>()
             .Where(control => control.IsEffectivelyVisible && !IsInsideScroller(control, card))
             .ToArray();
 
@@ -477,9 +701,14 @@ public sealed class AgentGenerativeUiGalleryTests
 
         // The surface is the only card: nothing the cards build inside it frames text like a card of its own. Controls'
         // templates and the embedded tabs' own views keep their parts.
-        foreach (Border border in controls.OfType<Border>().Where(border => border.TemplatedParent is null && !IsInsideView(border, card)))
+        foreach (
+            Border border in controls
+                .OfType<Border>()
+                .Where(border => border.TemplatedParent is null && !IsInsideView(border, card))
+        )
         {
-            bool stroked = border.BorderThickness != default
+            bool stroked =
+                border.BorderThickness != default
                 && border.BorderBrush is not null and not Avalonia.Media.ISolidColorBrush { Color.A: 0 };
             if (stroked && TextsIn(border).Any())
                 yield return $"{Describe(border)} frames \"{TextsIn(border).First().Text}\" like a card inside the card";
@@ -490,15 +719,27 @@ public sealed class AgentGenerativeUiGalleryTests
         // embedded tool's view spans the content.
         double contentLeft = card.Padding.Left + card.BorderThickness.Left;
         double contentRight = width - card.Padding.Right - card.BorderThickness.Right;
-        Control body = card.GetVisualDescendants().OfType<ContentControl>().First(control => control.Name == "BodyHost");
-        double bodyLeft = controls.Where(control => IsLeaf(control) && control.GetVisualAncestors().Contains(body))
-            .Select(control => BoundsIn(control, card).X).DefaultIfEmpty(contentLeft).Min();
+        Control body = card.GetVisualDescendants()
+            .OfType<ContentControl>()
+            .First(control => control.Name == "BodyHost");
+        double bodyLeft = controls
+            .Where(control => IsLeaf(control) && control.GetVisualAncestors().Contains(body))
+            .Select(control => BoundsIn(control, card).X)
+            .DefaultIfEmpty(contentLeft)
+            .Min();
         if (bodyLeft > contentLeft + 1)
             yield return $"the content starts {bodyLeft - contentLeft:0.#} px inside the card's padding";
-        foreach (PropertyEditor editor in controls.OfType<PropertyEditor>()
-            .Where(editor => !editor.GetVisualAncestors().OfType<PropertyEditor>().Any()))
+        foreach (
+            PropertyEditor editor in controls
+                .OfType<PropertyEditor>()
+                .Where(editor => !editor.GetVisualAncestors().OfType<PropertyEditor>().Any())
+        )
         {
-            Control[] parts = editor.GetVisualDescendants().OfType<Control>().Where(part => part.IsEffectivelyVisible && IsLeaf(part)).ToArray();
+            Control[] parts = editor
+                .GetVisualDescendants()
+                .OfType<Control>()
+                .Where(part => part.IsEffectivelyVisible && IsLeaf(part))
+                .ToArray();
             if (parts.Length == 0)
                 continue;
             double left = parts.Min(part => BoundsIn(part, card).X);
@@ -506,9 +747,16 @@ public sealed class AgentGenerativeUiGalleryTests
             if (Math.Abs(left - contentLeft) > 3 || Math.Abs(contentRight - right) > 3)
                 yield return $"{Describe(editor)} spans {left - contentLeft:0.#} px in from the left and {contentRight - right:0.#} px in from the right";
         }
-        Control[] toolViews = controls.Where(control => control is UserControl
-            && control.GetVisualParent()?.GetVisualParent() is StackPanel { Parent: AgentEmbeddedToolCard }).ToArray();
-        if (toolViews.Length == 0 && controls.OfType<AgentEmbeddedToolCard>().Any(tool => tool.IsLive || tool.Target is not null))
+        Control[] toolViews = controls
+            .Where(control =>
+                control is UserControl
+                && control.GetVisualParent()?.GetVisualParent() is StackPanel { Parent: AgentEmbeddedToolCard }
+            )
+            .ToArray();
+        if (
+            toolViews.Length == 0
+            && controls.OfType<AgentEmbeddedToolCard>().Any(tool => tool.IsLive || tool.Target is not null)
+        )
             yield return "the embedded tool's view was not found to measure";
         foreach (Control view in toolViews)
         {
@@ -520,12 +768,23 @@ public sealed class AgentGenerativeUiGalleryTests
         // Explanations are tooltips: a card shows a short state, never the sentence behind it.
         string[] explanations =
         [
-            AgentStrings.SurfacePropertyUnavailable, AgentStrings.SurfaceEasingNotLive, AgentStrings.SurfaceImageUnavailable,
-            AgentStrings.SurfaceToolUnavailable, AgentStrings.SurfaceToolTargetUnavailable, AgentStrings.SurfaceToolNoSelection,
-            AgentStrings.SurfaceToolResume, AgentStrings.SurfaceFormFontNotInstalled
+            AgentStrings.SurfacePropertyUnavailable,
+            AgentStrings.SurfaceEasingNotLive,
+            AgentStrings.SurfaceImageUnavailable,
+            AgentStrings.SurfaceToolUnavailable,
+            AgentStrings.SurfaceToolTargetUnavailable,
+            AgentStrings.SurfaceToolNoSelection,
+            AgentStrings.SurfaceToolResume,
+            AgentStrings.SurfaceFormFontNotInstalled,
         ];
-        foreach (TextBlock text in controls.OfType<TextBlock>().Where(text => text.Text is { Length: > 0 } shown
-            && explanations.Any(explanation => shown.Contains(explanation, StringComparison.Ordinal))))
+        foreach (
+            TextBlock text in controls
+                .OfType<TextBlock>()
+                .Where(text =>
+                    text.Text is { Length: > 0 } shown
+                    && explanations.Any(explanation => shown.Contains(explanation, StringComparison.Ordinal))
+                )
+        )
         {
             yield return $"the card spells out \"{text.Text}\" instead of keeping it in a tooltip";
         }
@@ -546,8 +805,13 @@ public sealed class AgentGenerativeUiGalleryTests
 
         foreach (ComboBox combo in controls.OfType<ComboBox>())
         {
-            if (combo.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == "DropDownGlyph")
-                is not { IsEffectivelyVisible: true } glyph)
+            if (
+                combo
+                    .GetVisualDescendants()
+                    .OfType<Control>()
+                    .FirstOrDefault(control => control.Name == "DropDownGlyph")
+                is not { IsEffectivelyVisible: true } glyph
+            )
             {
                 continue;
             }
@@ -560,17 +824,31 @@ public sealed class AgentGenerativeUiGalleryTests
         }
     }
 
-    private static IEnumerable<TextBlock> TextsIn(Control host)
-        => host.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && text.Text is { Length: > 0 });
+    private static IEnumerable<TextBlock> TextsIn(Control host) =>
+        host.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Where(text => text.IsEffectivelyVisible && text.Text is { Length: > 0 });
 
     // What draws something a reader sees, as opposed to the panels and borders that only place it.
-    private static bool IsLeaf(Control control)
-        => control is TextBlock or Image or TextBox or ComboBox or Slider or ToggleSwitch or EasingCurveEditor or Button
-            or Avalonia.Controls.Shapes.Shape or Border { Background: not null and not Avalonia.Media.ISolidColorBrush { Color.A: 0 } }
-            || control.GetType().Name == "FluentIcon";
+    private static bool IsLeaf(Control control) =>
+        control
+            is TextBlock
+                or Image
+                or TextBox
+                or ComboBox
+                or Slider
+                or ToggleSwitch
+                or EasingCurveEditor
+                or Button
+                or Avalonia.Controls.Shapes.Shape
+                or Border { Background: not null and not Avalonia.Media.ISolidColorBrush { Color.A: 0 } }
+        || control.GetType().Name == "FluentIcon";
 
-    private static bool IsInsideView(Control control, Control root)
-        => control.GetVisualAncestors().TakeWhile(ancestor => !ReferenceEquals(ancestor, root)).Any(ancestor => ancestor is UserControl);
+    private static bool IsInsideView(Control control, Control root) =>
+        control
+            .GetVisualAncestors()
+            .TakeWhile(ancestor => !ReferenceEquals(ancestor, root))
+            .Any(ancestor => ancestor is UserControl);
 
     private static bool IsInsideScroller(Control control, Control root)
     {
@@ -584,8 +862,8 @@ public sealed class AgentGenerativeUiGalleryTests
         return false;
     }
 
-    private static Rect BoundsIn(Control control, Visual root)
-        => new(control.TranslatePoint(default, root) ?? default, control.Bounds.Size);
+    private static Rect BoundsIn(Control control, Visual root) =>
+        new(control.TranslatePoint(default, root) ?? default, control.Bounds.Size);
 
     private static string Describe(Control control)
     {

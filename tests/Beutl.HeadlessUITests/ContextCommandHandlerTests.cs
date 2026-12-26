@@ -17,13 +17,21 @@ public sealed class ContextCommandHandlerTests
     {
         var counter = new Counter();
         var extension = new CounterExtension();
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false), new NotificationService());
+        var manager = new ContextCommandManager(
+            new ContextCommandSettingsStore(new JsonObject(), persist: false),
+            new NotificationService()
+        );
         manager.Register(extension);
         var element = new Border { DataContext = counter };
         manager.Attach(element, extension);
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         var palette = new CommandPaletteService(
-            manager, new CommandPaletteTestHost.FixedHandlerProvider(counter), () => null, new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), provider);
+            manager,
+            new CommandPaletteTestHost.FixedHandlerProvider(counter),
+            () => null,
+            new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            provider
+        );
 
         var key = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F5 };
         element.RaiseEvent(key);
@@ -42,7 +50,10 @@ public sealed class ContextCommandHandlerTests
     {
         var counter = new Counter { CanCount = false };
         var extension = new CounterExtension();
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false), new NotificationService());
+        var manager = new ContextCommandManager(
+            new ContextCommandSettingsStore(new JsonObject(), persist: false),
+            new NotificationService()
+        );
         manager.Register(extension);
         var element = new Border { DataContext = counter };
         manager.Attach(element, extension);
@@ -64,16 +75,16 @@ public sealed class ContextCommandHandlerTests
     private sealed class CounterExtension : ViewExtension
     {
         public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-        [
-            new ContextCommandDefinition<Counter>("test.count", "Count", null, [new ContextCommandKeyGesture("F5")])
-            {
-                CanExecuteOn = (counter, _) => counter.CanCount,
-                ExecuteOnAsync = (counter, _) =>
+            [
+                new ContextCommandDefinition<Counter>("test.count", "Count", null, [new ContextCommandKeyGesture("F5")])
                 {
-                    counter.Count++;
-                    return Task.CompletedTask;
-                }
-            },
-        ];
+                    CanExecuteOn = (counter, _) => counter.CanCount,
+                    ExecuteOnAsync = (counter, _) =>
+                    {
+                        counter.Count++;
+                        return Task.CompletedTask;
+                    },
+                },
+            ];
     }
 }

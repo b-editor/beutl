@@ -14,7 +14,10 @@ public sealed class SilenceSplitTabExtension : AnalysisTabExtension
     public override string DisplayName => Strings.AutoSplitBySilence;
 
     protected override Control CreateView() => new SilenceSplitTabView();
-    protected override IToolContext CreateContext(IEditorContext editorContext) => new SilenceSplitTabViewModel(editorContext);
-    protected override bool HasRequiredServices(IEditorContext editorContext)
-        => editorContext.GetService(typeof(IPreviewPlayer)) is IPreviewPlayer;
+
+    protected override IToolContext CreateContext(IEditorContext editorContext) =>
+        new SilenceSplitTabViewModel(editorContext);
+
+    protected override bool HasRequiredServices(IEditorContext editorContext) =>
+        editorContext.GetService(typeof(IPreviewPlayer)) is IPreviewPlayer;
 }

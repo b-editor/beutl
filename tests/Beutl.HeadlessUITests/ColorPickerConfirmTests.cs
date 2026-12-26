@@ -35,7 +35,10 @@ public sealed class ColorPickerConfirmTests
     [TestCase(SimpleColorPickerInputType.Rgb, "PART_InnerFirstTextBox", "200")]
     [TestCase(SimpleColorPickerInputType.Hex, "OpacityBox", "25%")]
     public void A_typed_color_and_the_slider_press_after_it_are_confirmed_from_their_own_starts(
-        SimpleColorPickerInputType inputType, string name, string text)
+        SimpleColorPickerInputType inputType,
+        string name,
+        string text
+    )
     {
         using var scope = new PickerScope(inputType);
         TextBox box = scope.Box(name);
@@ -170,7 +173,9 @@ public sealed class ColorPickerConfirmTests
     {
         using var scope = new PickerScope();
         ColorSlider slider = scope.Part<ColorSlider>("ThirdComponentSlider");
-        Point point = slider.TranslatePoint(new Point(slider.Bounds.Width * 0.2, slider.Bounds.Height / 2), scope.Window)!.Value;
+        Point point = slider
+            .TranslatePoint(new Point(slider.Bounds.Width * 0.2, slider.Bounds.Height / 2), scope.Window)!
+            .Value;
         scope.Window.MouseMove(point);
         scope.Window.MouseDown(point, MouseButton.Left);
         HeadlessTestHelpers.Render();
@@ -206,10 +211,16 @@ public sealed class ColorPickerConfirmTests
         var shape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.Red) } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
         var editor = new BrushEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -217,7 +228,10 @@ public sealed class ColorPickerConfirmTests
             editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(3);
             SimpleColorPicker picker = window.GetVisualDescendants().OfType<SimpleColorPicker>().Single();
-            ColorSlider alpha = picker.GetVisualDescendants().OfType<ColorSlider>().Single(s => s.Name == "SpectrumAlphaSlider");
+            ColorSlider alpha = picker
+                .GetVisualDescendants()
+                .OfType<ColorSlider>()
+                .Single(s => s.Name == "SpectrumAlphaSlider");
             Assert.That(alpha.Focus(), Is.True);
 
             window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
@@ -243,7 +257,12 @@ public sealed class ColorPickerConfirmTests
         {
             Picker = new SimpleColorPicker { Color = s_initial, InputType = inputType };
             Picker.ColorConfirmed += (_, e) => Confirmed.Add(((Color)e.OldValue, (Color)e.NewValue));
-            Window = new Window { Content = Picker, Width = 280, Height = 700 };
+            Window = new Window
+            {
+                Content = Picker,
+                Width = 280,
+                Height = 700,
+            };
             Window.Show();
             HeadlessTestHelpers.Render(3);
         }
@@ -257,8 +276,7 @@ public sealed class ColorPickerConfirmTests
         public List<(Color Old, Color New)> Confirmed { get; } = [];
 
         public T Part<T>(string name)
-            where T : Control
-            => Picker.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+            where T : Control => Picker.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
 
         public TextBox Box(string name) => Part<TextBox>(name);
 

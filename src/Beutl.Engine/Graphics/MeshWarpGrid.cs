@@ -1,6 +1,5 @@
 ﻿using System.Collections.Immutable;
 using System.Text.Json.Serialization;
-
 using Beutl.Converters;
 using Beutl.Graphics.Effects;
 
@@ -89,7 +88,11 @@ public sealed class MeshWarpGrid : IEquatable<MeshWarpGrid>
         return true;
     }
 
-    public MeshWarpGrid Resample(int newRows, int newColumns, MeshWarpInterpolation interpolation = MeshWarpInterpolation.Linear)
+    public MeshWarpGrid Resample(
+        int newRows,
+        int newColumns,
+        MeshWarpInterpolation interpolation = MeshWarpInterpolation.Linear
+    )
     {
         newRows = Math.Clamp(newRows, MinCells, MaxCells);
         newColumns = Math.Clamp(newColumns, MinCells, MaxCells);
@@ -126,12 +129,14 @@ public sealed class MeshWarpGrid : IEquatable<MeshWarpGrid>
         {
             // Interpolate displacements so a clamped edge keeps its rest slope, even when nearby points move.
             // Interpolating the absolute coordinates with repeated endpoints would bend an undeformed edge.
-            return rest + CatmullRom(
-                SmoothRow(Math.Max(row - 1, 0), column, tx),
-                SmoothRow(row, column, tx),
-                SmoothRow(row + 1, column, tx),
-                SmoothRow(Math.Min(row + 2, Rows), column, tx),
-                ty);
+            return rest
+                + CatmullRom(
+                    SmoothRow(Math.Max(row - 1, 0), column, tx),
+                    SmoothRow(row, column, tx),
+                    SmoothRow(row + 1, column, tx),
+                    SmoothRow(Math.Min(row + 2, Rows), column, tx),
+                    ty
+                );
         }
 
         int top = row * (Columns + 1) + column;
@@ -139,16 +144,23 @@ public sealed class MeshWarpGrid : IEquatable<MeshWarpGrid>
         return Lerp(Lerp(Points[top], Points[top + 1], tx), Lerp(Points[bottom], Points[bottom + 1], tx), ty);
     }
 
-    private Point SmoothRow(int row, int column, float t)
-        => CatmullRom(Displacement(row, Math.Max(column - 1, 0)), Displacement(row, column),
-            Displacement(row, column + 1), Displacement(row, Math.Min(column + 2, Columns)), t);
+    private Point SmoothRow(int row, int column, float t) =>
+        CatmullRom(
+            Displacement(row, Math.Max(column - 1, 0)),
+            Displacement(row, column),
+            Displacement(row, column + 1),
+            Displacement(row, Math.Min(column + 2, Columns)),
+            t
+        );
 
     private Point Displacement(int row, int column) => Points[row * (Columns + 1) + column] - GetRestPoint(row, column);
 
     private static Point CatmullRom(Point p0, Point p1, Point p2, Point p3, float t)
     {
-        if (t == 0) return p1;
-        if (t == 1) return p2;
+        if (t == 0)
+            return p1;
+        if (t == 1)
+            return p2;
 
         Point startSlope = (p2 - p0) * 0.5f;
         Point endSlope = (p3 - p1) * 0.5f;
@@ -158,15 +170,19 @@ public sealed class MeshWarpGrid : IEquatable<MeshWarpGrid>
         return p1 + ((cubic * t + quadratic) * t + startSlope) * t;
     }
 
-    internal static Point Lerp(Point from, Point to, float t)
-        => t == 0 ? from : t == 1 ? to : from + (to - from) * t;
+    internal static Point Lerp(Point from, Point to, float t) =>
+        t == 0 ? from
+        : t == 1 ? to
+        : from + (to - from) * t;
 
     internal static bool IsFinite(Point point) => float.IsFinite(point.X) && float.IsFinite(point.Y);
 
-    public bool Equals(MeshWarpGrid? other)
-        => ReferenceEquals(this, other)
-           || other is not null && Rows == other.Rows && Columns == other.Columns
-                                && Points.AsSpan().SequenceEqual(other.Points.AsSpan());
+    public bool Equals(MeshWarpGrid? other) =>
+        ReferenceEquals(this, other)
+        || other is not null
+            && Rows == other.Rows
+            && Columns == other.Columns
+            && Points.AsSpan().SequenceEqual(other.Points.AsSpan());
 
     public override bool Equals(object? obj) => Equals(obj as MeshWarpGrid);
 

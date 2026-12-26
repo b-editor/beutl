@@ -49,8 +49,12 @@ public sealed class EasingEditorTests
         Assert.Multiple(() =>
         {
             Assert.That(editor.Value, Is.SameAs(holder.Curve.Value));
-            Assert.That(editor.Items!.Select(item => item.Type),
-                Does.Contain(typeof(LinearEasing)).And.Contain(typeof(SplineEasing)).And.Contain(typeof(BounceEaseInOut)));
+            Assert.That(
+                editor.Items!.Select(item => item.Type),
+                Does.Contain(typeof(LinearEasing))
+                    .And.Contain(typeof(SplineEasing))
+                    .And.Contain(typeof(BounceEaseInOut))
+            );
         });
     }
 
@@ -62,7 +66,10 @@ public sealed class EasingEditorTests
         using var _ = vm;
 
         Assert.That(vm, Is.TypeOf<EasingEditorViewModel<SplineEasing>>());
-        Assert.That(((EasingEditor)control).Items!.Select(item => item.Type), Is.EqualTo(new[] { typeof(SplineEasing) }));
+        Assert.That(
+            ((EasingEditor)control).Items!.Select(item => item.Type),
+            Is.EqualTo(new[] { typeof(SplineEasing) })
+        );
     }
 
     [Test]
@@ -70,10 +77,20 @@ public sealed class EasingEditorTests
     {
         EasingItem[] items = EasingItems.CreateEditorItems(
             typeof(Easing),
-            [typeof(DisplayedEasing), typeof(AbstractEasing), typeof(ParameterizedEasing), typeof(ThrowingEasing), typeof(LinearEasing)],
-            _ => null);
+            [
+                typeof(DisplayedEasing),
+                typeof(AbstractEasing),
+                typeof(ParameterizedEasing),
+                typeof(ThrowingEasing),
+                typeof(LinearEasing),
+            ],
+            _ => null
+        );
         EasingItem[] splines = EasingItems.CreateEditorItems(
-            typeof(SplineEasing), [typeof(DisplayedEasing), typeof(DerivedSpline)], _ => null);
+            typeof(SplineEasing),
+            [typeof(DisplayedEasing), typeof(DerivedSpline)],
+            _ => null
+        );
 
         Assert.Multiple(() =>
         {
@@ -81,11 +98,16 @@ public sealed class EasingEditorTests
             Assert.That(items[^1].DisplayName, Is.EqualTo("Custom wave"));
             Assert.That(items[^1].Description, Is.EqualTo("A registered test easing"));
             Assert.That(items.Count(item => item.Type == typeof(LinearEasing)), Is.EqualTo(1));
-            Assert.That(items.Select(item => item.Type),
+            Assert.That(
+                items.Select(item => item.Type),
                 Has.None.EqualTo(typeof(AbstractEasing))
                     .And.None.EqualTo(typeof(ParameterizedEasing))
-                    .And.None.EqualTo(typeof(ThrowingEasing)));
-            Assert.That(splines.Select(item => item.Type), Is.EqualTo(new[] { typeof(SplineEasing), typeof(DerivedSpline) }));
+                    .And.None.EqualTo(typeof(ThrowingEasing))
+            );
+            Assert.That(
+                splines.Select(item => item.Type),
+                Is.EqualTo(new[] { typeof(SplineEasing), typeof(DerivedSpline) })
+            );
         });
     }
 
@@ -101,14 +123,16 @@ public sealed class EasingEditorTests
             "First spline preset",
             null,
             firstId,
-            () => new SplineEasing(0.2f, 0f, 0.4f, 1f));
+            () => new SplineEasing(0.2f, 0f, 0.4f, 1f)
+        );
         var second = new SingleTypeLibraryItem(
             KnownLibraryItemFormats.Easing,
             typeof(SplineEasing),
             "Second spline preset",
             null,
             secondId,
-            () => new SplineEasing(0.8f, 0f, 0.9f, 1f));
+            () => new SplineEasing(0.8f, 0f, 0.9f, 1f)
+        );
         using var registration = library.RegisterItems([first, second]);
 
         EasingItem[] items = EasingItems.CreateEditorItems(typeof(Easing), library);
@@ -117,9 +141,14 @@ public sealed class EasingEditorTests
         {
             Assert.That(items.Count(item => item.DisplayName == "First spline preset"), Is.EqualTo(1));
             Assert.That(items.Count(item => item.DisplayName == "Second spline preset"), Is.EqualTo(1));
-            Assert.That(items.Count(item => item.Type == typeof(SplineEasing)
-                                             && item.DisplayName is not ("First spline preset" or "Second spline preset")),
-                Is.EqualTo(1), "The built-in SplineEasing type choice stays once beside the configured presets.");
+            Assert.That(
+                items.Count(item =>
+                    item.Type == typeof(SplineEasing)
+                    && item.DisplayName is not ("First spline preset" or "Second spline preset")
+                ),
+                Is.EqualTo(1),
+                "The built-in SplineEasing type choice stays once beside the configured presets."
+            );
         }
     }
 
@@ -127,9 +156,15 @@ public sealed class EasingEditorTests
     public void Library_registered_names_take_precedence_over_display_attributes()
     {
         var registration = new SingleTypeLibraryItem(
-            KnownLibraryItemFormats.Easing, typeof(DisplayedEasing), "Library wave", "Registered description");
-        EasingItem item = EasingItems.CreateEditorItems(
-                typeof(Easing), [typeof(DisplayedEasing)], type => type == typeof(DisplayedEasing) ? registration : null)
+            KnownLibraryItemFormats.Easing,
+            typeof(DisplayedEasing),
+            "Library wave",
+            "Registered description"
+        );
+        EasingItem item = EasingItems
+            .CreateEditorItems(typeof(Easing), [typeof(DisplayedEasing)], type =>
+                type == typeof(DisplayedEasing) ? registration : null
+            )
             .Single(item => item.Type == typeof(DisplayedEasing));
 
         Assert.Multiple(() =>
@@ -143,11 +178,13 @@ public sealed class EasingEditorTests
     public void A_multiple_format_easing_registration_keeps_its_name_and_description()
     {
         using var library = new LibraryService();
-        var item = new MultipleTypeLibraryItem("Shared easing", "Registered for several formats")
-            .Bind<DisplayedEasing>(KnownLibraryItemFormats.Easing);
+        var item = new MultipleTypeLibraryItem("Shared easing", "Registered for several formats").Bind<DisplayedEasing>(
+            KnownLibraryItemFormats.Easing
+        );
         using var registration = library.RegisterItems([item]);
 
-        EasingItem registered = EasingItems.CreateEditorItems(typeof(Easing), library)
+        EasingItem registered = EasingItems
+            .CreateEditorItems(typeof(Easing), library)
             .Single(easing => easing.Type == typeof(DisplayedEasing));
 
         Assert.Multiple(() =>
@@ -166,14 +203,16 @@ public sealed class EasingEditorTests
             "First configured spline",
             null,
             "Beutl.Tests.Switch.First",
-            () => new SplineEasing(0.1f, 0f, 0.2f, 1f));
+            () => new SplineEasing(0.1f, 0f, 0.2f, 1f)
+        );
         var secondRegistration = new SingleTypeLibraryItem(
             KnownLibraryItemFormats.Easing,
             typeof(SplineEasing),
             "Second configured spline",
             null,
             "Beutl.Tests.Switch.Second",
-            () => new SplineEasing(0.8f, 0f, 0.9f, 1f));
+            () => new SplineEasing(0.8f, 0f, 0.9f, 1f)
+        );
         using var registration = TestShell.Library.RegisterItems([firstRegistration, secondRegistration]);
         var holder = new EasingHolder();
         holder.Curve.Value = new SplineEasing(0.5f, 0.1f, 0.7f, 0.9f);
@@ -230,13 +269,22 @@ public sealed class EasingEditorTests
 
             comboBox.IsDropDownOpen = true;
             HeadlessTestHelpers.Render(3);
-            string[] rendered = [.. comboBox.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? "")];
+            string[] rendered =
+            [
+                .. comboBox.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? ""),
+            ];
             Assert.Multiple(() =>
             {
-                Assert.That(rendered, Does.Contain(GraphicsStrings.CircularEaseInOut),
-                    "The ComboBox renders the readable display name.");
-                Assert.That(rendered, Does.Not.Contain(nameof(CircularEaseInOut)),
-                    "The ComboBox does not fall back to the class name.");
+                Assert.That(
+                    rendered,
+                    Does.Contain(GraphicsStrings.CircularEaseInOut),
+                    "The ComboBox renders the readable display name."
+                );
+                Assert.That(
+                    rendered,
+                    Does.Not.Contain(nameof(CircularEaseInOut)),
+                    "The ComboBox does not fall back to the class name."
+                );
             });
             HeadlessCapture.SaveIfRequested(window, nameof(EasingEditorTests), "localized-preset-names");
         }
@@ -268,8 +316,11 @@ public sealed class EasingEditorTests
             Assert.Multiple(() =>
             {
                 Assert.That(holder.Curve.Value, Is.TypeOf<BackEaseOut>());
-                Assert.That(holder.Curve.Value, Is.Not.SameAs(back.Preview),
-                    "The item preview must not be shared with the property.");
+                Assert.That(
+                    holder.Curve.Value,
+                    Is.Not.SameAs(back.Preview),
+                    "The item preview must not be shared with the property."
+                );
                 Assert.That(scope.History.UndoCount, Is.EqualTo(1));
             });
 
@@ -367,15 +418,21 @@ public sealed class EasingEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(2);
-            Panel panel = editor.GetVisualDescendants().OfType<Panel>()
+            Panel panel = editor
+                .GetVisualDescendants()
+                .OfType<Panel>()
                 .Single(candidate => candidate.Name == "PART_SpringPanel");
             Assert.That(panel.IsVisible, Is.False, "A spline has no spring parameters to show.");
 
             holder.Curve.Value = new SpringEasing(1f, 100f, 10f, 0f);
             HeadlessTestHelpers.Settle();
-            NumberEditor<float> massEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+            NumberEditor<float> massEditor = editor
+                .GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
                 .Single(candidate => candidate.Name == "PART_SpringMassEditor");
-            NumberEditor<float> stiffnessEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+            NumberEditor<float> stiffnessEditor = editor
+                .GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
                 .Single(candidate => candidate.Name == "PART_SpringStiffnessEditor");
             Assert.Multiple(() =>
             {
@@ -403,11 +460,17 @@ public sealed class EasingEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(2);
-            Panel panel = editor.GetVisualDescendants().OfType<Panel>()
+            Panel panel = editor
+                .GetVisualDescendants()
+                .OfType<Panel>()
                 .Single(candidate => candidate.Name == "PART_SpringPanel");
-            NumberEditor<float> massEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+            NumberEditor<float> massEditor = editor
+                .GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
                 .Single(candidate => candidate.Name == "PART_SpringMassEditor");
-            NumberEditor<float> stiffnessEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+            NumberEditor<float> stiffnessEditor = editor
+                .GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
                 .Single(candidate => candidate.Name == "PART_SpringStiffnessEditor");
             Assert.Multiple(() =>
             {
@@ -419,7 +482,9 @@ public sealed class EasingEditorTests
 
             // An out-of-range edit (a mass of 0) is not written and leaves no history.
             massEditor.Value = 0f;
-            massEditor.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(0f, 1f, PropertyEditor.ValueChangedEvent));
+            massEditor.RaiseEvent(
+                new PropertyEditorValueChangedEventArgs<float>(0f, 1f, PropertyEditor.ValueChangedEvent)
+            );
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -428,19 +493,28 @@ public sealed class EasingEditorTests
                 Assert.That(scope.History.UndoCount, Is.Zero);
             });
 
-            massEditor.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(2f, 1f, PropertyEditor.ValueChangedEvent));
+            massEditor.RaiseEvent(
+                new PropertyEditorValueChangedEventArgs<float>(2f, 1f, PropertyEditor.ValueChangedEvent)
+            );
             var preview = (SpringEasing)holder.Curve.Value!;
             Assert.Multiple(() =>
             {
                 Assert.That(preview, Is.Not.SameAs(original));
                 Assert.That(preview.Mass, Is.EqualTo(2f));
                 Assert.That(original.Mass, Is.EqualTo(1f), "The displayed spring must not be mutated.");
-                Assert.That(editor.GetVisualDescendants().OfType<EasingCurveEditor>().Single().Easing, Is.SameAs(preview));
+                Assert.That(
+                    editor.GetVisualDescendants().OfType<EasingCurveEditor>().Single().Easing,
+                    Is.SameAs(preview)
+                );
             });
 
-            stiffnessEditor.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(250f, 100f, PropertyEditor.ValueChangedEvent));
+            stiffnessEditor.RaiseEvent(
+                new PropertyEditorValueChangedEventArgs<float>(250f, 100f, PropertyEditor.ValueChangedEvent)
+            );
             var edited = (SpringEasing)holder.Curve.Value!;
-            massEditor.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(2f, 1f, PropertyEditor.ValueConfirmedEvent));
+            massEditor.RaiseEvent(
+                new PropertyEditorValueChangedEventArgs<float>(2f, 1f, PropertyEditor.ValueConfirmedEvent)
+            );
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -474,9 +548,13 @@ public sealed class EasingEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(2);
-            NumberEditor<float> massEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+            NumberEditor<float> massEditor = editor
+                .GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
                 .Single(candidate => candidate.Name == "PART_SpringMassEditor");
-            NumberEditor<float> stiffnessEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+            NumberEditor<float> stiffnessEditor = editor
+                .GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
                 .Single(candidate => candidate.Name == "PART_SpringStiffnessEditor");
             TextBox massBox = massEditor.GetVisualDescendants().OfType<TextBox>().Single();
             TextBox stiffnessBox = stiffnessEditor.GetVisualDescendants().OfType<TextBox>().Single();
@@ -527,9 +605,13 @@ public sealed class EasingEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(2);
-            NumberEditor<float> stiffnessEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+            NumberEditor<float> stiffnessEditor = editor
+                .GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
                 .Single(candidate => candidate.Name == "PART_SpringStiffnessEditor");
-            TextBlock header = stiffnessEditor.GetVisualDescendants().OfType<TextBlock>()
+            TextBlock header = stiffnessEditor
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
                 .Single(candidate => candidate.Name == "PART_HeaderTextBlock");
             Point start = HeadlessTestHelpers.Center(header, window);
             TimelineTestHost.WaitForHitTest(window, header, start);
@@ -578,9 +660,13 @@ public sealed class EasingEditorTests
             window.Show();
             HeadlessTestHelpers.Render(2);
             ComboBox comboBox = editor.GetVisualDescendants().OfType<ComboBox>().Single();
-            NumberEditor<float> massEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+            NumberEditor<float> massEditor = editor
+                .GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
                 .Single(candidate => candidate.Name == "PART_SpringMassEditor");
-            NumberEditor<float> stiffnessEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+            NumberEditor<float> stiffnessEditor = editor
+                .GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
                 .Single(candidate => candidate.Name == "PART_SpringStiffnessEditor");
             TextBox massBox = massEditor.GetVisualDescendants().OfType<TextBox>().Single();
             TextBox stiffnessBox = stiffnessEditor.GetVisualDescendants().OfType<TextBox>().Single();
@@ -645,14 +731,20 @@ public sealed class EasingEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(2);
-            var panel = editor.GetVisualDescendants().OfType<StackPanel>()
+            var panel = editor
+                .GetVisualDescendants()
+                .OfType<StackPanel>()
                 .Single(candidate => candidate.Name == "PART_SpringPanel");
-            NumberEditor<float>[] springEditors = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+            NumberEditor<float>[] springEditors = editor
+                .GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
                 .Where(candidate => candidate.Name?.StartsWith("PART_Spring", StringComparison.Ordinal) == true)
                 .ToArray();
             EasingCurveEditor curve = editor.GetVisualDescendants().OfType<EasingCurveEditor>().Single();
             NumberEditor<float> massEditor = springEditors.Single(x => x.Name == "PART_SpringMassEditor");
-            TextBlock massHeader = massEditor.GetVisualDescendants().OfType<TextBlock>()
+            TextBlock massHeader = massEditor
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
                 .Single(text => text.Text == GraphicsStrings.SpringEasing_Mass);
 
             Assert.Multiple(() =>
@@ -660,17 +752,24 @@ public sealed class EasingEditorTests
                 Assert.That(panel.Margin, Is.EqualTo(new Thickness(-4, 0, -4, 0)));
                 Assert.That(panel.Spacing, Is.Zero);
                 Assert.That(springEditors, Has.Length.EqualTo(4));
-                Assert.That(springEditors.Select(x => x.Margin),
+                Assert.That(
+                    springEditors.Select(x => x.Margin),
                     Is.All.EqualTo(new Thickness(4, 0, 4, 0)),
-                    "Each spring row keeps the standard PropertyEditor margin the panel cancels.");
+                    "Each spring row keeps the standard PropertyEditor margin the panel cancels."
+                );
                 double Left(Control control) => control.TranslatePoint(default, window)!.Value.X;
-                Assert.That(Left(massHeader), Is.EqualTo(Left(curve)).Within(0.5),
-                    "The first spring header starts where the curve starts.");
+                Assert.That(
+                    Left(massHeader),
+                    Is.EqualTo(Left(curve)).Within(0.5),
+                    "The first spring header starts where the curve starts."
+                );
                 for (int i = 1; i < springEditors.Length; i++)
                 {
-                    Assert.That(springEditors[i].Bounds.Y - springEditors[i - 1].Bounds.Y,
+                    Assert.That(
+                        springEditors[i].Bounds.Y - springEditors[i - 1].Bounds.Y,
                         Is.EqualTo(springEditors[i - 1].Bounds.Height).Within(0.5),
-                        "Rows stack back to back, as property editors do.");
+                        "Rows stack back to back, as property editors do."
+                    );
                 }
             });
             HeadlessCapture.SaveIfRequested(window, nameof(EasingEditorTests), "spring-parameters");
@@ -737,7 +836,12 @@ public sealed class EasingEditorTests
             curve.Easing = e.NewValue;
         };
         curve.Edited += (_, e) => commits.Add(e);
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -783,7 +887,12 @@ public sealed class EasingEditorTests
             commits.Add(e);
             curve.Easing = e.NewValue;
         };
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -802,7 +911,11 @@ public sealed class EasingEditorTests
             {
                 Assert.That(commits, Has.Count.EqualTo(1));
                 Assert.That(commits[0].OldValue, Is.SameAs(spline));
-                Assert.That(commits[0].NewValue, Is.SameAs(spline), "An unchanged drag reports the original as the result.");
+                Assert.That(
+                    commits[0].NewValue,
+                    Is.SameAs(spline),
+                    "An unchanged drag reports the original as the result."
+                );
                 Assert.That(curve.Easing, Is.SameAs(spline));
             });
         }
@@ -885,7 +998,11 @@ public sealed class EasingEditorTests
             Assert.Multiple(() =>
             {
                 Assert.That(holder.Spline.Value, Is.SameAs(nudged), "The other edit must survive.");
-                Assert.That(scope.History.HasPendingOperations, Is.True, "The drag must not commit the other edit early.");
+                Assert.That(
+                    scope.History.HasPendingOperations,
+                    Is.True,
+                    "The drag must not commit the other edit early."
+                );
                 Assert.That(scope.History.UndoCount, Is.Zero);
                 Assert.That(holder.Curve.Value, Is.SameAs(original));
                 Assert.That(editor.Value, Is.SameAs(original));
@@ -948,7 +1065,12 @@ public sealed class EasingEditorTests
             curve.Easing = e.NewValue;
         };
         curve.Edited += (_, _) => commits++;
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -959,10 +1081,30 @@ public sealed class EasingEditorTests
 
             var touch = new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, isPrimary: false);
             Point elsewhere = ToWindow(window, curve, 0.8, 0.8);
-            curve.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, curve, touch, window, elsewhere,
-                0, new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other), KeyModifiers.None));
-            curve.RaiseEvent(new PointerReleasedEventArgs(curve, touch, window, elsewhere,
-                0, new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other), KeyModifiers.None, MouseButton.None));
+            curve.RaiseEvent(
+                new PointerEventArgs(
+                    InputElement.PointerMovedEvent,
+                    curve,
+                    touch,
+                    window,
+                    elsewhere,
+                    0,
+                    new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other),
+                    KeyModifiers.None
+                )
+            );
+            curve.RaiseEvent(
+                new PointerReleasedEventArgs(
+                    curve,
+                    touch,
+                    window,
+                    elsewhere,
+                    0,
+                    new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other),
+                    KeyModifiers.None,
+                    MouseButton.None
+                )
+            );
             // A real touch is implicitly captured, so its release also raises a capture loss.
             curve.RaiseEvent(new PointerCaptureLostEventArgs(curve, touch));
             Assert.Multiple(() =>
@@ -990,11 +1132,18 @@ public sealed class EasingEditorTests
     {
         var curve = new EasingCurveEditor
         {
-            Easing = nanFirst ? new SplineEasing(0.25f, float.NaN, 0.75f, 1f) : new SplineEasing(0.25f, 0.1f, 0.75f, float.NaN)
+            Easing = nanFirst
+                ? new SplineEasing(0.25f, float.NaN, 0.75f, 1f)
+                : new SplineEasing(0.25f, 0.1f, 0.75f, float.NaN),
         };
         int edits = 0;
         curve.Editing += (_, _) => edits++;
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -1023,7 +1172,12 @@ public sealed class EasingEditorTests
         var commits = new List<EasingCurveEditedEventArgs>();
         curve.Editing += (_, e) => curve.Easing = e.NewValue;
         curve.Edited += (_, e) => commits.Add(e);
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -1092,7 +1246,12 @@ public sealed class EasingEditorTests
         var spline = new SplineEasing(0.25f, 0.1f, 0.75f, 0.9f);
         var curve = new EasingCurveEditor { Easing = spline };
         var after = new Button { Content = "after" };
-        var window = new Window { Content = new StackPanel { Children = { curve, after } }, Width = 300, Height = 300 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { curve, after } },
+            Width = 300,
+            Height = 300,
+        };
         var edits = new List<SplineEasing>();
         curve.Edited += (_, e) => edits.Add((SplineEasing)e.NewValue!);
         curve.Editing += (_, e) => curve.Easing = e.NewValue;
@@ -1183,9 +1342,14 @@ public sealed class EasingEditorTests
             GridBrush = Brushes.Black,
             CurveBrush = Brushes.Black,
             HandleBrush = Brushes.White,
-            FocusAdorner = null
+            FocusAdorner = null,
         };
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -1213,11 +1377,11 @@ public sealed class EasingEditorTests
         return
         [
             .. from y in Enumerable.Range(0, height)
-               from x in Enumerable.Range(0, width)
-               where Math.Min(Math.Min(x, width - 1 - x), Math.Min(y, height - 1 - y)) < 3
-               let point = new PixelPoint(x, y)
-               where HeadlessTestHelpers.ReadPixel(frame, point) != (0, 0, 0)
-               select point
+            from x in Enumerable.Range(0, width)
+            where Math.Min(Math.Min(x, width - 1 - x), Math.Min(y, height - 1 - y)) < 3
+            let point = new PixelPoint(x, y)
+            where HeadlessTestHelpers.ReadPixel(frame, point) != (0, 0, 0)
+            select point,
         ];
     }
 
@@ -1226,7 +1390,12 @@ public sealed class EasingEditorTests
     {
         var curve = new EasingCurveEditor { Easing = new SplineEasing(0.05f, 0.95f, 0.75f, 0.9f) };
         curve.Editing += (_, e) => curve.Easing = e.NewValue;
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -1266,7 +1435,12 @@ public sealed class EasingEditorTests
     public void Assistive_technology_hears_the_values_of_the_control_points()
     {
         var curve = new EasingCurveEditor { Easing = new SplineEasing(0.25f, 0.1f, 0.75f, 0.9f) };
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -1290,7 +1464,12 @@ public sealed class EasingEditorTests
     {
         var curve = new EasingCurveEditor { Easing = new SplineEasing(0.25f, 0.1f, 0.75f, 0.9f) };
         curve.Editing += (_, e) => curve.Easing = e.NewValue;
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -1326,7 +1505,12 @@ public sealed class EasingEditorTests
     {
         var spline = new SplineEasing(0.25f, 0.1f, 0.75f, 0.9f);
         var curve = new EasingCurveEditor { Easing = spline };
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -1360,7 +1544,12 @@ public sealed class EasingEditorTests
         }
     }
 
-    private static void Press(Window window, Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None)
+    private static void Press(
+        Window window,
+        Key key,
+        PhysicalKey physical,
+        RawInputModifiers modifiers = RawInputModifiers.None
+    )
     {
         window.KeyPress(key, modifiers, physical, null);
         window.KeyRelease(key, modifiers, physical, null);
@@ -1374,9 +1563,14 @@ public sealed class EasingEditorTests
         {
             Easing = new SplineEasing(0.25f, 0.1f, 0.25f, 1f),
             HandleBrush = new SolidColorBrush(Color.FromRgb(255, 0, 255)),
-            IsReadOnly = true
+            IsReadOnly = true,
         };
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -1402,7 +1596,12 @@ public sealed class EasingEditorTests
         int events = 0;
         curve.Editing += (_, _) => events++;
         curve.Edited += (_, _) => events++;
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -1433,7 +1632,12 @@ public sealed class EasingEditorTests
         curve.Editing += (_, e) => curve.Easing = e.NewValue;
         curve.Edited += (_, e) => commits.Add(e);
         curve.PointerCaptureLost += (_, _) => captureLost++;
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -1449,7 +1653,11 @@ public sealed class EasingEditorTests
             Assert.Multiple(() =>
             {
                 Assert.That(curve.IsDragging, Is.False);
-                Assert.That(captureLost, Is.EqualTo(1), "Ending the drag must release the pointer before the button is.");
+                Assert.That(
+                    captureLost,
+                    Is.EqualTo(1),
+                    "Ending the drag must release the pointer before the button is."
+                );
                 Assert.That(commits, Has.Count.EqualTo(1));
                 Assert.That(commits[0].OldValue, Is.SameAs(spline));
             });
@@ -1469,12 +1677,17 @@ public sealed class EasingEditorTests
         var curve = new EasingCurveEditor
         {
             Easing = new DerivedSpline(),
-            HandleBrush = new SolidColorBrush(Color.FromRgb(255, 0, 255))
+            HandleBrush = new SolidColorBrush(Color.FromRgb(255, 0, 255)),
         };
         int events = 0;
         curve.Editing += (_, _) => events++;
         curve.Edited += (_, _) => events++;
-        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = curve,
+            Width = 300,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -1547,7 +1760,12 @@ public sealed class EasingEditorTests
             _history = new HistoryScope(holder);
             _vm.Accept(ServiceVisitor.For(_history.History));
             Editor = (EasingEditor)control;
-            Window = new Window { Content = Editor, Width = 480, Height = height };
+            Window = new Window
+            {
+                Content = Editor,
+                Width = 480,
+                Height = height,
+            };
         }
 
         public EasingEditor Editor { get; }
@@ -1574,13 +1792,14 @@ public sealed class EasingEditorTests
 
         // ScanProperties builds the validator from the property's attributes.
         [NoOvershoot]
-        public IExpressionProperty<Easing> Bounded { get; } = Property.CreateExpression<Easing>(new SplineEasing(0.25f, 0.1f, 0.25f, 1f));
+        public IExpressionProperty<Easing> Bounded { get; } =
+            Property.CreateExpression<Easing>(new SplineEasing(0.25f, 0.1f, 0.25f, 1f));
     }
 
     public sealed class NoOvershootAttribute : ValidationAttribute
     {
-        public override bool IsValid(object? value)
-            => value is not (SplineEasing { Y1: > 1 } or SplineEasing { Y2: > 1 } or ElasticEaseOut);
+        public override bool IsValid(object? value) =>
+            value is not (SplineEasing { Y1: > 1 } or SplineEasing { Y2: > 1 } or ElasticEaseOut);
     }
 
     [Display(Name = "Custom wave", Description = "A registered test easing")]

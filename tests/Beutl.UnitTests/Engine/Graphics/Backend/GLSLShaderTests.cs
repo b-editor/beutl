@@ -82,7 +82,10 @@ public class GLSLShaderTests
         """;
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct DummyPush { public float Dummy; }
+    private struct DummyPush
+    {
+        public float Dummy;
+    }
 
     [TestCase(1)]
     [TestCase(3)]
@@ -98,7 +101,9 @@ public class GLSLShaderTests
             using var pool = new RenderTargetPool(new DecliningRenderTargetFactory());
             using RenderTargetLeaseSession session = pool.BeginSession(RenderIntent.Preview, red);
             var context = new CustomFilterEffectContext(
-                targets, new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary) { RenderTargetLeaseSession = session });
+                targets,
+                new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary) { RenderTargetLeaseSession = session }
+            );
             using var shader = GLSLShader.Create(ConstantBlueFragment, inputCount);
             const int iterations = 128;
             for (int i = 0; i < iterations; i++)
@@ -118,8 +123,11 @@ public class GLSLShaderTests
             }
             Array.Sort(extraBytes);
             // One-off and tier-up allocations touch a few passes; an allocation in every pass moves the median.
-            Assert.That(extraBytes[extraBytes.Length / 2], Is.LessThan(3 * IntPtr.Size),
-                "input storage and constant binding must not allocate in a warmed render loop");
+            Assert.That(
+                extraBytes[extraBytes.Length / 2],
+                Is.LessThan(3 * IntPtr.Size),
+                "input storage and constant binding must not allocate in a warmed render loop"
+            );
             Assert.That(pool.Statistics.LeasedTargets, Is.Zero);
         });
     }
@@ -176,20 +184,23 @@ public class GLSLShaderTests
         {
             var effect = new CSharpScriptEffect
             {
-                Script = { Value = """"
-                    const string fragment = """
-                        #version 450
-                        layout(location=0) out vec4 color;
-                        layout(push_constant) uniform PC { float value; } pc;
-                        void main() { color = vec4(0, pc.value, 1, 1); }
-                        """;
-                    Context.CustomEffect(Time, (float time, CustomFilterEffectContext execution) =>
-                    {
-                        using var shader = CreateGlslShader(fragment);
-                        execution.ForEach((int index, EffectTarget input) =>
-                            shader.Render(execution, new[] { input }, input.Bounds, time));
-                    }, (float time, Rect bounds) => bounds);
-                    """" },
+                Script =
+                {
+                    Value = """"
+                        const string fragment = """
+                            #version 450
+                            layout(location=0) out vec4 color;
+                            layout(push_constant) uniform PC { float value; } pc;
+                            void main() { color = vec4(0, pc.value, 1, 1); }
+                            """;
+                        Context.CustomEffect(Time, (float time, CustomFilterEffectContext execution) =>
+                        {
+                            using var shader = CreateGlslShader(fragment);
+                            execution.ForEach((int index, EffectTarget input) =>
+                                shader.Render(execution, new[] { input }, input.Bounds, time));
+                        }, (float time, Rect bounds) => bounds);
+                        """",
+                },
             };
             using var resource = (CSharpScriptEffect.Resource)effect.ToResource(CompositionContext.Default);
             using RenderTarget source = CreateSolidTarget(4, 4, Colors.Red);
@@ -202,8 +213,12 @@ public class GLSLShaderTests
                 using var targets = new EffectTargets { new EffectTarget(source, new Rect(0, 0, 4, 4)) };
                 using var builder = new SKImageFilterBuilder();
                 using var executor = new FilterEffectExecutor(
-                    targets, builder, RenderIntent.Delivery, RenderRequestPurpose.Auxiliary,
-                    drawableBrushMaterializer: null);
+                    targets,
+                    builder,
+                    RenderIntent.Delivery,
+                    RenderRequestPurpose.Auxiliary,
+                    drawableBrushMaterializer: null
+                );
                 executor.Apply(context);
                 executor.Flush(false);
                 RgbaF16 pixel = ReadNativePixels(targets[0].RenderTarget!)[0];
@@ -240,9 +255,17 @@ public class GLSLShaderTests
             using RenderTarget red = CreateSolidTarget(4, 4, Colors.Red);
             using var input = new EffectTarget(red, new Rect(0, 0, 4, 4));
             using var targets = new EffectTargets();
-            using EffectTarget output = second.Render(CreateCustomContext(targets), [input], input.Bounds, new DummyPush());
-            Assert.That((float)ReadNativePixels(output.RenderTarget!)[0].B, Is.EqualTo(1).Within(0.01),
-                "a checked-out shader must survive cache disposal until its own wrapper is disposed");
+            using EffectTarget output = second.Render(
+                CreateCustomContext(targets),
+                [input],
+                input.Bounds,
+                new DummyPush()
+            );
+            Assert.That(
+                (float)ReadNativePixels(output.RenderTarget!)[0].B,
+                Is.EqualTo(1).Within(0.01),
+                "a checked-out shader must survive cache disposal until its own wrapper is disposed"
+            );
         });
     }
 
@@ -326,7 +349,9 @@ public class GLSLShaderTests
             using var input = new EffectTarget(red, new Rect(0, 0, 4, 4));
             using var targets = new EffectTargets();
             var context = new CustomFilterEffectContext(
-                targets, new(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary) { WorkingScale = density });
+                targets,
+                new(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary) { WorkingScale = density }
+            );
             using var shader = GLSLShader.Create(ConstantBlueFragment);
             var bounds = new Rect(-2, -2, 8, 8);
             using EffectTarget output = shader.Render(context, [input], bounds, destination =>
@@ -361,8 +386,11 @@ public class GLSLShaderTests
 
             Assert.Throws<ArgumentException>(() => shader.Render(context, [], input.Bounds, new DummyPush()));
             Assert.That(pool.Statistics.Creates, Is.Zero);
-            Assert.Throws<InvalidOperationException>(() => shader.Render<DummyPush>(
-                context, [input], new Rect(-1, -1, 6, 6), _ => throw new InvalidOperationException("constant failure")));
+            Assert.Throws<InvalidOperationException>(() =>
+                shader.Render<DummyPush>(context, [input], new Rect(-1, -1, 6, 6), _ =>
+                    throw new InvalidOperationException("constant failure")
+                )
+            );
             Assert.That(pool.Statistics.LeasedTargets, Is.Zero);
             using EffectTarget recovered = shader.Render(context, [input], input.Bounds, new DummyPush());
             Assert.That((float)ReadNativePixels(recovered.RenderTarget!)[0].B, Is.EqualTo(1).Within(0.01));
@@ -382,7 +410,9 @@ public class GLSLShaderTests
             using var pool = new RenderTargetPool(new FailAtTargetFactory(0));
             using RenderTargetLeaseSession session = pool.BeginSession(intent, red);
             var context = new CustomFilterEffectContext(
-                targets, new(intent, RenderRequestPurpose.Auxiliary) { RenderTargetLeaseSession = session });
+                targets,
+                new(intent, RenderRequestPurpose.Auxiliary) { RenderTargetLeaseSession = session }
+            );
             using var shader = GLSLShader.Create(ConstantBlueFragment);
 
             if (intent == RenderIntent.Preview)
@@ -394,7 +424,8 @@ public class GLSLShaderTests
             else
             {
                 Assert.Throws<RenderTargetAllocationException>(() =>
-                    shader.Render(context, [input], new Rect(-1, -1, 6, 6), new DummyPush()));
+                    shader.Render(context, [input], new Rect(-1, -1, 6, 6), new DummyPush())
+                );
             }
             Assert.That(pool.Statistics.LeasedTargets, Is.Zero);
             Assert.That((float)ReadNativePixels(input.RenderTarget!)[0].R, Is.EqualTo(1).Within(0.01));
@@ -474,8 +505,7 @@ public class GLSLShaderTests
             using var targets = new EffectTargets();
             var ctx = CreateCustomContext(targets);
 
-            Assert.Throws<ObjectDisposedException>(() =>
-                shader.Apply<DummyPush>(ctx, new DummyPush()));
+            Assert.Throws<ObjectDisposedException>(() => shader.Apply<DummyPush>(ctx, new DummyPush()));
         });
     }
 
@@ -502,21 +532,18 @@ public class GLSLShaderTests
                 {
                     Assert.That(
                         () => shader.Apply(context, new DummyPush()),
-                        Throws.InvalidOperationException.With.Message.Contains("Render"));
-                    Assert.That(
-                        () => shader.Apply<DummyPush>(context, _ =>
-                        {
-                            callbacks++;
-                            return new DummyPush();
-                        }),
-                        Throws.InvalidOperationException.With.Message.Contains("Render"));
-                    Assert.That(
-                        () => shader.ApplyMultiPass<DummyPush>(context, 3, (_, _) =>
-                        {
-                            callbacks++;
-                            return new DummyPush();
-                        }),
-                        Throws.InvalidOperationException.With.Message.Contains("Render"));
+                        Throws.InvalidOperationException.With.Message.Contains("Render")
+                    );
+                    Assert.That(() => shader.Apply<DummyPush>(context, _ =>
+                            {
+                                callbacks++;
+                                return new DummyPush();
+                            }), Throws.InvalidOperationException.With.Message.Contains("Render"));
+                    Assert.That(() => shader.ApplyMultiPass<DummyPush>(context, 3, (_, _) =>
+                            {
+                                callbacks++;
+                                return new DummyPush();
+                            }), Throws.InvalidOperationException.With.Message.Contains("Render"));
                     Assert.That(callbacks, Is.Zero);
                     Assert.That(allocations, Is.Empty);
                     Assert.That(targets[0], Is.SameAs(original));
@@ -588,19 +615,23 @@ public class GLSLShaderTests
                     Assert.That(
                         events.Count(static item => item == VulkanCommandPoolEvent.Submission),
                         Is.EqualTo(3),
-                        "Each native effect must submit its output, while multi-pass work stays in one batch.");
+                        "Each native effect must submit its output, while multi-pass work stays in one batch."
+                    );
                     Assert.That(
                         events.Count(static item => item == VulkanCommandPoolEvent.FenceWait),
                         Is.EqualTo(1),
-                        "Only the CPU readback boundary may wait for the native effect chain.");
+                        "Only the CPU readback boundary may wait for the native effect chain."
+                    );
                     Assert.That(
                         allocations,
                         Does.Contain(TextureFormat.RGBA16Float),
-                        "The allocation observer must see the filter destinations.");
+                        "The allocation observer must see the filter destinations."
+                    );
                     Assert.That(
                         allocations,
                         Has.None.EqualTo(TextureFormat.Depth32Float),
-                        "Fullscreen filter passes must not allocate unused depth textures.");
+                        "Fullscreen filter passes must not allocate unused depth textures."
+                    );
 
                     RgbaF16 pixel = result.GetPixelSpan<RgbaF16>()[0];
                     Assert.That((float)pixel.R, Is.EqualTo(0).Within(0.01f));
@@ -614,8 +645,7 @@ public class GLSLShaderTests
 
     [TestCase(0)]
     [TestCase(1)]
-    public void ApplyMultiPass_DeclinedPreviewScratchKeepsTheSourceAndReleasesEarlierLeases(
-        int declineAt)
+    public void ApplyMultiPass_DeclinedPreviewScratchKeepsTheSourceAndReleasesEarlierLeases(int declineAt)
     {
         IGraphicsContext graphicsContext = VulkanTestEnvironment.EnsureAvailable();
 
@@ -626,22 +656,18 @@ public class GLSLShaderTests
             var factory = new FailAtTargetFactory(declineAt);
             using var pool = new RenderTargetPool(factory);
             using RenderTargetLeaseSession session = pool.BeginSession(RenderIntent.Preview, source);
-            using var targets = new EffectTargets
-            {
-                new EffectTarget(source, new Rect(0, 0, 4, 4)),
-            };
+            using var targets = new EffectTargets { new EffectTarget(source, new Rect(0, 0, 4, 4)) };
             EffectTarget original = targets[0];
             var context = new CustomFilterEffectContext(
                 targets,
-                new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary)
-                {
-                    RenderTargetLeaseSession = session,
-                });
+                new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary) { RenderTargetLeaseSession = session }
+            );
             using var shader = GLSLShader.Create(ConstantBlueFragment);
 
             Assert.That(
                 () => shader.ApplyMultiPass<DummyPush>(context, 3, static (_, _) => new DummyPush()),
-                Throws.Nothing);
+                Throws.Nothing
+            );
 
             Assert.Multiple(() =>
             {
@@ -683,11 +709,13 @@ public class GLSLShaderTests
                 Assert.That(
                     firstAllocations.Count(static format => format == TextureFormat.RGBA16Float),
                     Is.EqualTo(4),
-                    "The first chain must allocate its two destinations, two ping-pong buffers, and final destination with one intra-chain reuse.");
+                    "The first chain must allocate its two destinations, two ping-pong buffers, and final destination with one intra-chain reuse."
+                );
                 Assert.That(
                     secondAllocations,
                     Has.None.EqualTo(TextureFormat.RGBA16Float),
-                    "An identical warmed chain must use only retained pool slots.");
+                    "An identical warmed chain must use only retained pool slots."
+                );
                 Assert.That(registry.Statistics.Creates, Is.EqualTo(4));
                 Assert.That(registry.Statistics.Reuses, Is.GreaterThanOrEqualTo(4));
             });
@@ -707,13 +735,8 @@ public class GLSLShaderTests
             using var warmupShader = GLSLShader.Create(ConstantBlueFragment);
             using var discardingShader = GLSLShader.Create(DiscardLeftHalfFragment);
 
-            using (RenderTargetLeaseSession warmup = registry.BeginSession(
-                       RenderIntent.Delivery,
-                       source))
-            using (var warmupTargets = new EffectTargets
-                   {
-                       new EffectTarget(source, new Rect(0, 0, 4, 4)),
-                   })
+            using (RenderTargetLeaseSession warmup = registry.BeginSession(RenderIntent.Delivery, source))
+            using (var warmupTargets = new EffectTargets { new EffectTarget(source, new Rect(0, 0, 4, 4)) })
             {
                 var warmupContext = CreateCustomContext(warmupTargets, warmup);
                 warmupShader.Apply<DummyPush>(warmupContext, new DummyPush());
@@ -723,13 +746,8 @@ public class GLSLShaderTests
             GpuResourceReclaimQueue.FlushAndDrain();
 
             var reuseAllocations = new List<TextureFormat>();
-            using RenderTargetLeaseSession reuse = registry.BeginSession(
-                RenderIntent.Delivery,
-                source);
-            using var targets = new EffectTargets
-            {
-                new EffectTarget(source, new Rect(0, 0, 4, 4)),
-            };
+            using RenderTargetLeaseSession reuse = registry.BeginSession(RenderIntent.Delivery, source);
+            using var targets = new EffectTargets { new EffectTarget(source, new Rect(0, 0, 4, 4)) };
             var context = CreateCustomContext(targets, reuse);
             using (VulkanContext.ObserveTextureAllocations(reuseAllocations.Add))
                 discardingShader.Apply<DummyPush>(context, new DummyPush());
@@ -760,15 +778,11 @@ public class GLSLShaderTests
     private static List<TextureFormat> RunPooledEffectChain(
         RenderTarget source,
         RenderTargetPool registry,
-        GLSLShader shader)
+        GLSLShader shader
+    )
     {
-        using RenderTargetLeaseSession session = registry.BeginSession(
-            RenderIntent.Delivery,
-            source);
-        using var targets = new EffectTargets
-        {
-            new EffectTarget(source, new Rect(0, 0, 4, 4)),
-        };
+        using RenderTargetLeaseSession session = registry.BeginSession(RenderIntent.Delivery, source);
+        using var targets = new EffectTargets { new EffectTarget(source, new Rect(0, 0, 4, 4)) };
         var context = CreateCustomContext(targets, session);
         var allocations = new List<TextureFormat>();
         using (VulkanContext.ObserveTextureAllocations(allocations.Add))
@@ -819,11 +833,10 @@ public class GLSLShaderTests
 
     private static CustomFilterEffectContext CreateCustomContext(
         EffectTargets targets,
-        RenderTargetLeaseSession? session = null)
-        => new CustomFilterEffectContext(
+        RenderTargetLeaseSession? session = null
+    ) =>
+        new CustomFilterEffectContext(
             targets,
-            new(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary)
-            {
-                RenderTargetLeaseSession = session,
-            });
+            new(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary) { RenderTargetLeaseSession = session }
+        );
 }

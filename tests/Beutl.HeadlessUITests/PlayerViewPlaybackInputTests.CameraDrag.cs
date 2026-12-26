@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
-
 using Beutl.Editor.Services;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Transformation;
@@ -12,9 +11,7 @@ using Beutl.Graphics3D.Primitives;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
-
 using Microsoft.Extensions.DependencyInjection;
-
 using Vector3 = System.Numerics.Vector3;
 
 namespace Beutl.HeadlessUITests;
@@ -30,7 +27,12 @@ public partial class PlayerViewPlaybackInputTests
         var cube = (Cube3D)scene.Objects.Single();
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         var renderStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var followUpFrame = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var releaseRender = new ManualResetEventSlim();
@@ -73,30 +75,43 @@ public partial class PlayerViewPlaybackInputTests
             Assert.That(firstTarget, Is.Not.EqualTo(originalTarget));
 
             // This job runs after the in-flight render and ahead of any render for the following moves.
-            var firstFrame = RenderThread.Dispatcher.InvokeAsync(() => (Volatile.Read(ref framesPresented), PreviewPixels()));
+            var firstFrame = RenderThread.Dispatcher.InvokeAsync(() =>
+                (Volatile.Read(ref framesPresented), PreviewPixels())
+            );
             window.MouseMove(point + new Vector(30, 6), RawInputModifiers.RightMouseButton);
             window.MouseMove(point + new Vector(46, 12), RawInputModifiers.RightMouseButton);
             Assert.That(camera.Target.Value, Is.Not.EqualTo(firstTarget));
 
             releaseRender.Set();
             var (firstCount, firstPixels) = await firstFrame.WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.That(firstCount, Is.EqualTo(1),
-                "An edit arriving mid-render must not discard the frame being drawn.");
+            Assert.That(
+                firstCount,
+                Is.EqualTo(1),
+                "An edit arriving mid-render must not discard the frame being drawn."
+            );
             byte[] followUpPixels = await followUpFrame.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            byte[] expectedPixels = await RenderThread.Dispatcher.InvokeAsync(() =>
-            {
-                SceneRenderer renderer = editor.Renderer.Value;
-                renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.Zero));
-                using var frame = renderer.Snapshot();
-                return frame.GetPixelSpan().ToArray();
-            }).WaitAsync(TimeSpan.FromSeconds(5));
+            byte[] expectedPixels = await RenderThread
+                .Dispatcher.InvokeAsync(() =>
+                {
+                    SceneRenderer renderer = editor.Renderer.Value;
+                    renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.Zero));
+                    using var frame = renderer.Snapshot();
+                    return frame.GetPixelSpan().ToArray();
+                })
+                .WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Multiple(() =>
             {
-                Assert.That(expectedPixels.AsSpan().SequenceEqual(firstPixels), Is.False,
-                    "The fixture must show different images for the first and final camera poses.");
-                Assert.That(followUpPixels.AsSpan().SequenceEqual(expectedPixels), Is.True,
-                    "The follow-up preview must match the final camera pose while the button is held.");
+                Assert.That(
+                    expectedPixels.AsSpan().SequenceEqual(firstPixels),
+                    Is.False,
+                    "The fixture must show different images for the first and final camera poses."
+                );
+                Assert.That(
+                    followUpPixels.AsSpan().SequenceEqual(expectedPixels),
+                    Is.True,
+                    "The follow-up preview must match the final camera pose while the button is held."
+                );
             });
             HeadlessTestHelpers.Render();
             Capture(window, "3d-camera-drag");
@@ -116,7 +131,11 @@ public partial class PlayerViewPlaybackInputTests
     [TestCase(50f, 0f, 2f, 0f)]
     [TestCase(100f, 90f, 0f, -1f)]
     public async Task A_3D_drag_keeps_the_object_under_the_pointer_in_a_scaled_or_turned_scene(
-        float scale, float rotation, float expectedX, float expectedY)
+        float scale,
+        float rotation,
+        float expectedX,
+        float expectedY
+    )
     {
         EditViewModel editor = await OpenEditor();
         Scene3D scene = await Add3DScene(editor);
@@ -127,7 +146,12 @@ public partial class PlayerViewPlaybackInputTests
         scene.Transform.Value = transform;
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         Point point = default;
         try
         {
@@ -162,7 +186,8 @@ public partial class PlayerViewPlaybackInputTests
 
         public float Evaluate(ExpressionContext context)
         {
-            if (RenderThread.Dispatcher.CheckAccess()) onRender();
+            if (RenderThread.Dispatcher.CheckAccess())
+                onRender();
             return value;
         }
 

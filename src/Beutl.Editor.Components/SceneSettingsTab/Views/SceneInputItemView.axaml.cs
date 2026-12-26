@@ -15,10 +15,7 @@ internal sealed partial class SceneInputItemView : UserControl
     public SceneInputItemView()
     {
         InitializeComponent();
-        Interaction.SetBehaviors(this,
-        [
-            new DragBehavior { DragControl = dragBorder },
-        ]);
+        Interaction.SetBehaviors(this, [new DragBehavior { DragControl = dragBorder }]);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -44,8 +41,10 @@ internal sealed partial class SceneInputItemView : UserControl
     private void RebuildEditor()
     {
         editorHost.Children.Clear();
-        if (_viewModel?.Editor is { } editor
-            && PropertyEditorHost.TryCreateControl(editor, PropertyEditorSurface.Panel, out Control? control))
+        if (
+            _viewModel?.Editor is { } editor
+            && PropertyEditorHost.TryCreateControl(editor, PropertyEditorSurface.Panel, out Control? control)
+        )
         {
             control.DataContext = editor;
             editorHost.Children.Add(control);
@@ -61,15 +60,15 @@ internal sealed partial class SceneInputItemView : UserControl
 
     private void FallbackRename_Click(object? sender, RoutedEventArgs e)
     {
-        if (_viewModel is not { } viewModel) return;
+        if (_viewModel is not { } viewModel)
+            return;
 
         var flyout = new RenameFlyout { Text = viewModel.Name };
         flyout.Confirmed += (_, text) => viewModel.Rename(text);
         flyout.ShowAt(fallbackMenuButton);
     }
 
-    private void FallbackDelete_Click(object? sender, RoutedEventArgs e)
-        => _viewModel?.Delete();
+    private void FallbackDelete_Click(object? sender, RoutedEventArgs e) => _viewModel?.Delete();
 
     private sealed class DragBehavior : GenericDragBehavior
     {

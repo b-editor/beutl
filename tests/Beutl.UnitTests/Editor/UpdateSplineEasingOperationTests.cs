@@ -18,21 +18,23 @@ public class UpdateSplineEasingOperationTests
         SplineEasing easing,
         string propertyPath,
         float newValue,
-        float oldValue)
+        float oldValue
+    )
     {
         return new UpdateSplineEasingOperation(easing, propertyPath, newValue, oldValue)
         {
-            SequenceNumber = _sequenceGenerator.GetNext()
+            SequenceNumber = _sequenceGenerator.GetNext(),
         };
     }
 
-    private static float GetControlPoint(SplineEasing easing, string name) => name switch
-    {
-        "X1" => easing.X1,
-        "Y1" => easing.Y1,
-        "X2" => easing.X2,
-        _ => easing.Y2,
-    };
+    private static float GetControlPoint(SplineEasing easing, string name) =>
+        name switch
+        {
+            "X1" => easing.X1,
+            "Y1" => easing.Y1,
+            "X2" => easing.X2,
+            _ => easing.Y2,
+        };
 
     #region Constructor Tests
 
@@ -85,7 +87,11 @@ public class UpdateSplineEasingOperationTests
     [TestCase("KeyFrame.Animation.Easing.X2", "X2", 0.5f, 0.75f)]
     [TestCase("Animation.KeyFrame.Easing.Y2", "Y2", 1.0f, 0.9f)]
     public void ApplyAndRevert_WithNestedPropertyPath_ShouldUseTheLastSegment(
-        string propertyPath, string propertyName, float newValue, float oldValue)
+        string propertyPath,
+        string propertyName,
+        float newValue,
+        float oldValue
+    )
     {
         var easing = new SplineEasing(0.25f, 0.1f, 0.75f, 0.9f);
         var op = CreateOp(easing, propertyPath, newValue, oldValue);
@@ -337,13 +343,9 @@ public class UpdateSplineEasingOperationTests
 
     private class TestChangeOperation : ChangeOperation
     {
-        public override void Apply()
-        {
-        }
+        public override void Apply() { }
 
-        public override void Revert()
-        {
-        }
+        public override void Revert() { }
     }
 
     #endregion

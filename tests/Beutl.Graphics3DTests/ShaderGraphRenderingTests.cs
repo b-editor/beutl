@@ -26,8 +26,9 @@ public sealed class ShaderGraphRenderingTests
         GpuTestEnvironment.EnsureAvailable();
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
-            ShaderGraphDescription identity = ShaderGraphBuilder.Build(0,
-                static (builder, _) => builder.Output(builder.Source));
+            ShaderGraphDescription identity = ShaderGraphBuilder.Build(0, static (builder, _) =>
+                builder.Output(builder.Source)
+            );
             float[] pixels = Render(identity, s_bounds, scale);
             Assert.That(pixels.Where((_, index) => index % 4 == 3), Has.All.EqualTo(1f));
         });
@@ -70,25 +71,33 @@ public sealed class ShaderGraphRenderingTests
                 ShaderImage processedBright = builder.Image2D("processed-bright", builder.Source);
                 ShaderImage processedMask = builder.Image2D("processed-mask", builder.Source, TextureFormat.R16Float);
                 ShaderImage result = builder.Image2D("result", builder.Source);
-                var extract = ShaderProgram.Fullscreen(new ShaderSource("""
-                    #version 450
-                    layout(location = 0) out vec4 bright;
-                    layout(location = 1) out float mask;
-                    void main() { bright = vec4(0.5, 0.25, 0.125, 1); mask = 0.5; }
-                    """));
+                var extract = ShaderProgram.Fullscreen(
+                    new ShaderSource(
+                        """
+                        #version 450
+                        layout(location = 0) out vec4 bright;
+                        layout(location = 1) out float mask;
+                        void main() { bright = vec4(0.5, 0.25, 0.125, 1); mask = 0.5; }
+                        """
+                    )
+                );
                 builder.Fullscreen("extract", extract, pass =>
                 {
                     pass.ColorAttachment(0, bright);
                     pass.ColorAttachment(1, mask);
                 });
-                var process = ShaderProgram.Fullscreen(new ShaderSource("""
-                    #version 450
-                    layout(location = 0) in vec2 uv;
-                    layout(location = 0) out vec4 color;
-                    layout(binding = 0) uniform sampler2D image;
-                    layout(push_constant) uniform Values { float factor; } parameters;
-                    void main() { color = texture(image, uv) * parameters.factor; }
-                    """));
+                var process = ShaderProgram.Fullscreen(
+                    new ShaderSource(
+                        """
+                        #version 450
+                        layout(location = 0) in vec2 uv;
+                        layout(location = 0) out vec4 color;
+                        layout(binding = 0) uniform sampler2D image;
+                        layout(push_constant) uniform Values { float factor; } parameters;
+                        void main() { color = texture(image, uv) * parameters.factor; }
+                        """
+                    )
+                );
                 builder.Fullscreen("process-bright", process, pass =>
                 {
                     pass.SampledImage(0, bright);
@@ -101,14 +110,18 @@ public sealed class ShaderGraphRenderingTests
                     pass.PushConstants(0.5f);
                     pass.ColorAttachment(0, processedMask);
                 });
-                var composite = ShaderProgram.Fullscreen(new ShaderSource("""
-                    #version 450
-                    layout(location = 0) in vec2 uv;
-                    layout(location = 0) out vec4 color;
-                    layout(binding = 0) uniform sampler2D bright;
-                    layout(binding = 1) uniform sampler2D mask;
-                    void main() { color = texture(bright, uv) * texture(mask, uv).r; }
-                    """));
+                var composite = ShaderProgram.Fullscreen(
+                    new ShaderSource(
+                        """
+                        #version 450
+                        layout(location = 0) in vec2 uv;
+                        layout(location = 0) out vec4 color;
+                        layout(binding = 0) uniform sampler2D bright;
+                        layout(binding = 1) uniform sampler2D mask;
+                        void main() { color = texture(bright, uv) * texture(mask, uv).r; }
+                        """
+                    )
+                );
                 builder.Fullscreen("composite", composite, pass =>
                 {
                     pass.SampledImage(0, processedBright);
@@ -133,17 +146,21 @@ public sealed class ShaderGraphRenderingTests
             ShaderGraphDescription graph = ShaderGraphBuilder.Build(0, static (builder, _) =>
             {
                 ShaderImage result = builder.Image2D("expanded", builder.Source, padding: 2);
-                var program = ShaderProgram.Fullscreen(new ShaderSource("""
-                    #version 450
-                    layout(binding = 0) uniform sampler2D image;
-                    layout(binding = 1, std140) uniform SourceInfo { vec4 logical; vec4 raster; vec4 size; } src;
-                    layout(binding = 2, std140) uniform OutputInfo { vec4 logical; vec4 raster; vec4 size; } dst;
-                    layout(location = 0) out vec4 color;
-                    void main() {
-                        vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
-                        color = texture(image, (position - src.raster.xy) / src.raster.zw);
-                    }
-                    """));
+                var program = ShaderProgram.Fullscreen(
+                    new ShaderSource(
+                        """
+                        #version 450
+                        layout(binding = 0) uniform sampler2D image;
+                        layout(binding = 1, std140) uniform SourceInfo { vec4 logical; vec4 raster; vec4 size; } src;
+                        layout(binding = 2, std140) uniform OutputInfo { vec4 logical; vec4 raster; vec4 size; } dst;
+                        layout(location = 0) out vec4 color;
+                        void main() {
+                            vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
+                            color = texture(image, (position - src.raster.xy) / src.raster.zw);
+                        }
+                        """
+                    )
+                );
                 builder.Fullscreen("expand", program, pass =>
                 {
                     pass.SampledImage(0, builder.Source, SamplerState.LinearTransparent);
@@ -160,12 +177,12 @@ public sealed class ShaderGraphRenderingTests
             int width = PixelRect.FromRect(bounds, scale).Width;
             PixelRect selected = PixelRect.FromRect(region.Translate(-bounds.Position), scale);
             for (int y = selected.Y; y < selected.Bottom; y++)
-                for (int x = selected.X; x < selected.Right; x++)
-                    for (int channel = 0; channel < 4; channel++)
-                    {
-                        int index = (y * width + x) * 4 + channel;
-                        Assert.That(partial[index], Is.EqualTo(full[index]).Within(0.002));
-                    }
+            for (int x = selected.X; x < selected.Right; x++)
+            for (int channel = 0; channel < 4; channel++)
+            {
+                int index = (y * width + x) * 4 + channel;
+                Assert.That(partial[index], Is.EqualTo(full[index]).Within(0.002));
+            }
             Assert.That(full, Has.Some.GreaterThan(0.5f));
             Assert.That(full[3], Is.Zero, "The padding must sample a transparent border.");
         });
@@ -185,8 +202,11 @@ public sealed class ShaderGraphRenderingTests
                     pass.ColorAttachment(0, output);
                     pass.PushConstants(Vector4.One);
                 });
-                builder.Fullscreen("broken-pass", ShaderProgram.Fullscreen(new ShaderSource("#version 450\ninvalid")),
-                    pass => pass.ColorAttachment(0, output));
+                builder.Fullscreen(
+                    "broken-pass",
+                    ShaderProgram.Fullscreen(new ShaderSource("#version 450\ninvalid")),
+                    pass => pass.ColorAttachment(0, output)
+                );
                 return builder.Output(output);
             });
             Assert.That(() => Render(invalid, s_bounds), Throws.Exception.With.Message.Contains("broken-pass"));
@@ -205,15 +225,19 @@ public sealed class ShaderGraphRenderingTests
             ShaderGraphDescription graph = ShaderGraphBuilder.Build(0, static (builder, _) =>
             {
                 ShaderImage output = builder.Image2D("half-size", builder.Source, padding: 1, resolutionScale: 0.5f);
-                var program = ShaderProgram.Fullscreen(new ShaderSource("""
-                    #version 450
-                    layout(binding = 0, std140) uniform Info { vec4 logical; vec4 raster; vec4 size; } info;
-                    layout(location = 0) out vec4 color;
-                    void main() {
-                        vec2 position = info.raster.xy + gl_FragCoord.xy / info.size.z;
-                        color = vec4(position / 32, 0, 1);
-                    }
-                    """));
+                var program = ShaderProgram.Fullscreen(
+                    new ShaderSource(
+                        """
+                        #version 450
+                        layout(binding = 0, std140) uniform Info { vec4 logical; vec4 raster; vec4 size; } info;
+                        layout(location = 0) out vec4 color;
+                        void main() {
+                            vec2 position = info.raster.xy + gl_FragCoord.xy / info.size.z;
+                            color = vec4(position / 32, 0, 1);
+                        }
+                        """
+                    )
+                );
                 builder.Fullscreen("coordinates", program, pass =>
                 {
                     pass.ImageParameters(0, output);
@@ -228,12 +252,12 @@ public sealed class ShaderGraphRenderingTests
             // Exclude the outer low-resolution texel, where clamp-to-edge correctly holds its center value.
             int margin = (int)(2 * scale);
             for (int y = margin; y < pixels.Height - margin; y++)
-                for (int x = margin; x < pixels.Width - margin; x++)
-                {
-                    int offset = (y * pixels.Width + x) * 4;
-                    Assert.That(actual[offset], Is.EqualTo((bounds.X + (x + 0.5f) / scale) / 32).Within(0.002));
-                    Assert.That(actual[offset + 1], Is.EqualTo((bounds.Y + (y + 0.5f) / scale) / 32).Within(0.002));
-                }
+            for (int x = margin; x < pixels.Width - margin; x++)
+            {
+                int offset = (y * pixels.Width + x) * 4;
+                Assert.That(actual[offset], Is.EqualTo((bounds.X + (x + 0.5f) / scale) / 32).Within(0.002));
+                Assert.That(actual[offset + 1], Is.EqualTo((bounds.Y + (y + 0.5f) / scale) / 32).Within(0.002));
+            }
         });
     }
 
@@ -247,7 +271,9 @@ public sealed class ShaderGraphRenderingTests
             ShaderGraphDescription graph = ShaderGraphBuilder.Build(0, static (builder, _) =>
             {
                 ShaderImage output = builder.Image2D("returned", s_bounds);
-                var program = ShaderProgram.Fullscreen(new ShaderSource(Graphics3DTestHelpers.PassthroughFragmentShader));
+                var program = ShaderProgram.Fullscreen(
+                    new ShaderSource(Graphics3DTestHelpers.PassthroughFragmentShader)
+                );
                 builder.Fullscreen("return-source", program, pass =>
                 {
                     pass.SampledImage(0, builder.Source);
@@ -255,8 +281,8 @@ public sealed class ShaderGraphRenderingTests
                 });
                 return builder.Output(output);
             });
-            static void MoveOutsideDomain(FilterEffectContext context)
-                => context.CustomEffect(new Graphics.Vector(100, 100), static (offset, execution) =>
+            static void MoveOutsideDomain(FilterEffectContext context) =>
+                context.CustomEffect(new Graphics.Vector(100, 100), static (offset, execution) =>
                 {
                     foreach (EffectTarget target in execution.Targets)
                         target.Bounds = target.Bounds.Translate(offset);
@@ -264,11 +290,23 @@ public sealed class ShaderGraphRenderingTests
 
             using ProgramCache<ShaderGraphPipeline> cache = ShaderGraphPipeline.CreateCache();
             using var pool = new RenderTargetPool(factory: null);
-            float[] first = Render(graph, s_bounds, cache: cache, sharedPool: pool,
-                beforeGraph: MoveOutsideDomain, nestedGraph: nested);
+            float[] first = Render(
+                graph,
+                s_bounds,
+                cache: cache,
+                sharedPool: pool,
+                beforeGraph: MoveOutsideDomain,
+                nestedGraph: nested
+            );
             long creations = cache.Statistics.Creations;
-            float[] second = Render(graph, s_bounds, cache: cache, sharedPool: pool,
-                beforeGraph: MoveOutsideDomain, nestedGraph: nested);
+            float[] second = Render(
+                graph,
+                s_bounds,
+                cache: cache,
+                sharedPool: pool,
+                beforeGraph: MoveOutsideDomain,
+                nestedGraph: nested
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(first.Where((_, index) => index % 4 == 3), Has.All.EqualTo(1f));
@@ -282,42 +320,53 @@ public sealed class ShaderGraphRenderingTests
         });
     }
 
-    private static ShaderGraphDescription ComputeGraph(float value)
-        => ShaderGraphBuilder.Build(value, static (builder, amount) =>
+    private static ShaderGraphDescription ComputeGraph(float value) =>
+        ShaderGraphBuilder.Build(value, static (builder, amount) =>
         {
             ShaderBuffer data = builder.Buffer<Vector4>("data", 1);
             ShaderImage output = builder.Image2D("output", builder.Source);
-            var generate = ShaderProgram.Compute(new ShaderSource("""
-                #version 450
-                layout(local_size_x = 8) in;
-                layout(binding = 0, std430) buffer Data { vec4 values[]; } data;
-                layout(push_constant) uniform Values { float amount; } parameters;
-                void main() {
-                    if (gl_GlobalInvocationID.x >= 1) return;
-                    data.values[0] = vec4(parameters.amount, 0.5, 0.125, 1);
-                }
-                """));
+            var generate = ShaderProgram.Compute(
+                new ShaderSource(
+                    """
+                    #version 450
+                    layout(local_size_x = 8) in;
+                    layout(binding = 0, std430) buffer Data { vec4 values[]; } data;
+                    layout(push_constant) uniform Values { float amount; } parameters;
+                    void main() {
+                        if (gl_GlobalInvocationID.x >= 1) return;
+                        data.values[0] = vec4(parameters.amount, 0.5, 0.125, 1);
+                    }
+                    """
+                )
+            );
             builder.Compute("generate", generate, pass =>
             {
                 pass.StorageBuffer(0, data, ResourceAccess.Write);
                 pass.PushConstants(amount);
                 pass.DispatchThreads(1);
             });
-            var draw = ShaderProgram.Graphics(new ShaderSource("""
-                #version 450
-                layout(binding = 0, std430) readonly buffer Data { vec4 values[]; } data;
-                layout(location = 0) out vec4 color;
-                void main() {
-                    vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
-                    gl_Position = vec4(p * 2 - 1, 0, 1);
-                    color = data.values[gl_InstanceIndex];
-                }
-                """), new ShaderSource("""
-                #version 450
-                layout(location = 0) in vec4 color;
-                layout(location = 0) out vec4 result;
-                void main() { result = color; }
-                """));
+            var draw = ShaderProgram.Graphics(
+                new ShaderSource(
+                    """
+                    #version 450
+                    layout(binding = 0, std430) readonly buffer Data { vec4 values[]; } data;
+                    layout(location = 0) out vec4 color;
+                    void main() {
+                        vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
+                        gl_Position = vec4(p * 2 - 1, 0, 1);
+                        color = data.values[gl_InstanceIndex];
+                    }
+                    """
+                ),
+                new ShaderSource(
+                    """
+                    #version 450
+                    layout(location = 0) in vec4 color;
+                    layout(location = 0) out vec4 result;
+                    void main() { result = color; }
+                    """
+                )
+            );
             builder.Render("draw", draw, pass =>
             {
                 pass.StorageBuffer(0, data, ResourceAccess.Read);
@@ -327,21 +376,37 @@ public sealed class ShaderGraphRenderingTests
             return builder.Output(output);
         });
 
-    internal static float[] Render(ShaderGraphDescription graph, Rect targetBounds, float scale = 1,
-        Rect? requestedRegion = null, ProgramCache<ShaderGraphPipeline>? cache = null,
-        RenderTargetPool? sharedPool = null, Action<FilterEffectContext>? beforeGraph = null, bool nestedGraph = false,
-        ShaderGraphImagePool? images = null)
+    internal static float[] Render(
+        ShaderGraphDescription graph,
+        Rect targetBounds,
+        float scale = 1,
+        Rect? requestedRegion = null,
+        ProgramCache<ShaderGraphPipeline>? cache = null,
+        RenderTargetPool? sharedPool = null,
+        Action<FilterEffectContext>? beforeGraph = null,
+        bool nestedGraph = false,
+        ShaderGraphImagePool? images = null
+    )
     {
         var effect = new GraphEffect(graph, beforeGraph, nestedGraph);
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
-        using var brush = (Brush.Resource)new SolidColorBrush(Color.FromArgb(255, 128, 64, 32)).ToResource(CompositionContext.Default);
+        using var brush = (Brush.Resource)
+            new SolidColorBrush(Color.FromArgb(255, 128, 64, 32)).ToResource(CompositionContext.Default);
         using var source = new RectangleRenderNode(s_bounds, brush, null);
         using var root = new FilterEffectRenderNode(resource);
         root.AddChild(source);
-        using CompiledRenderRequest compiled = Graphics3DTestHelpers.Compile(root, new RenderRequestOptions(
-            RenderIntent.Preview, RenderRequestPurpose.Frame, targetDomain: targetBounds,
-            requestedRegion: requestedRegion, outputScale: scale, maxWorkingScale: scale,
-            cachePolicy: RenderCacheOptions.Disabled));
+        using CompiledRenderRequest compiled = Graphics3DTestHelpers.Compile(
+            root,
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                targetDomain: targetBounds,
+                requestedRegion: requestedRegion,
+                outputScale: scale,
+                maxWorkingScale: scale,
+                cachePolicy: RenderCacheOptions.Disabled
+            )
+        );
         if (beforeGraph is null && !nestedGraph)
         {
             Assert.That(compiled.Graph.Fragments.Any(f => f.Kind == RenderFragmentKind.ShaderGraph), Is.True);
@@ -349,13 +414,28 @@ public sealed class ShaderGraphRenderingTests
         }
         using RenderTargetPool? ownedPool = sharedPool is null ? new RenderTargetPool(factory: null) : null;
         RenderTargetPool pool = sharedPool ?? ownedPool!;
-        var result = Graphics3DTestHelpers.ExecuteIntoPool(pool, compiled, targetBounds, requestedRegion ?? targetBounds,
-            scale, scale, translateToTarget: true,
-            createExecutor: targets => new RenderRequestExecutor(targets, graphProgramCache: cache, shaderGraphImages: images));
+        var result = Graphics3DTestHelpers.ExecuteIntoPool(
+            pool,
+            compiled,
+            targetBounds,
+            requestedRegion ?? targetBounds,
+            scale,
+            scale,
+            translateToTarget: true,
+            createExecutor: targets => new RenderRequestExecutor(
+                targets,
+                graphProgramCache: cache,
+                shaderGraphImages: images
+            )
+        );
         return result.Pixels.Select(v => (float)BitConverter.UInt16BitsToHalf(v)).ToArray();
     }
 
-    private sealed class GraphEffect(ShaderGraphDescription graph, Action<FilterEffectContext>? beforeGraph, bool nested) : FilterEffect
+    private sealed class GraphEffect(
+        ShaderGraphDescription graph,
+        Action<FilterEffectContext>? beforeGraph,
+        bool nested
+    ) : FilterEffect
     {
         private void ApplyEffect(FilterEffectContext context)
         {
@@ -385,8 +465,8 @@ public sealed class ShaderGraphRenderingTests
 
         public new sealed class Resource : FilterEffect.Resource
         {
-            protected override void ApplyTo(FilterEffectContext context)
-                => ((GraphEffect)RequireOriginal()).ApplyEffect(context);
+            protected override void ApplyTo(FilterEffectContext context) =>
+                ((GraphEffect)RequireOriginal()).ApplyEffect(context);
         }
     }
 }

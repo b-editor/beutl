@@ -2,7 +2,6 @@
 using Beutl.Audio.Graph;
 using Beutl.Audio.Graph.Nodes;
 using Beutl.Engine;
-
 using static Beutl.UnitTests.Engine.Audio.AudioTestContexts;
 
 namespace Beutl.UnitTests.Engine.Audio;
@@ -45,14 +44,17 @@ public class AudioNodeTests
         using var flushed = gain.Flush(Exact(ExactDuration(sampleCount, sampleRate), sampleCount, sampleRate));
 
         Assert.That(processed.ChannelCount, Is.EqualTo(1));
-        Assert.That(flushed.ChannelCount, Is.EqualTo(1),
-            "A transforming node must retain the layout it emitted when its input is no longer connected.");
+        Assert.That(
+            flushed.ChannelCount,
+            Is.EqualTo(1),
+            "A transforming node must retain the layout it emitted when its input is no longer connected."
+        );
     }
 
     private sealed class ValueNode : AudioNode
     {
-        public override AudioBuffer Process(AudioProcessContext context)
-            => new(context.SampleRate, 2, context.GetSampleCount());
+        public override AudioBuffer Process(AudioProcessContext context) =>
+            new(context.SampleRate, 2, context.GetSampleCount());
     }
 
     private sealed class MonoValueNode : AudioNode

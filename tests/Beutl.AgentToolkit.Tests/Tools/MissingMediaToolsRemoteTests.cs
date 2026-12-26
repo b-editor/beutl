@@ -27,16 +27,13 @@ public sealed class MissingMediaToolsRemoteTests
         const string Remote = "https://example.com/media.git";
         string projectDirectory = Directory.CreateDirectory(Path.Combine(work, "project")).FullName;
         string projectPath = Path.Combine(projectDirectory, "Remote.bep");
-        Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(
-            projectPath,
-            640,
-            480,
-            new Rational(30),
-            TimeSpan.FromSeconds(3)));
+        Project project = ProjectOperations.CreateProject(
+            new ProjectCreateOptions(projectPath, 640, 480, new Rational(30), TimeSpan.FromSeconds(3))
+        );
         project.SharedMediaFolders = new SharedMediaFolders(
-                [new KeyValuePair<string, string>("footage", footage)],
-                Path.Combine(work, "default"))
-            .WithRemotes([new KeyValuePair<string, string>("footage", Remote)]);
+            [new KeyValuePair<string, string>("footage", footage)],
+            Path.Combine(work, "default")
+        ).WithRemotes([new KeyValuePair<string, string>("footage", Remote)]);
         Scene scene = project.Items.OfType<Scene>().Single();
         var element = new Element
         {
@@ -52,10 +49,9 @@ public sealed class MissingMediaToolsRemoteTests
         await CallAsync<OpenProjectResponse>(
             server.Client,
             "open_project",
-            new Dictionary<string, object?> { ["path"] = projectPath });
-        ScanMissingMediaResponse scan = await CallAsync<ScanMissingMediaResponse>(
-            server.Client,
-            "scan_missing_media");
+            new Dictionary<string, object?> { ["path"] = projectPath }
+        );
+        ScanMissingMediaResponse scan = await CallAsync<ScanMissingMediaResponse>(server.Client, "scan_missing_media");
 
         MissingFolderItem folder = scan.Folders.Single();
         Assert.Multiple(() =>
@@ -63,9 +59,7 @@ public sealed class MissingMediaToolsRemoteTests
             Assert.That(folder.Name, Is.EqualTo("footage"));
             Assert.That(folder.ExpectedLocation, Is.EqualTo(footage));
             Assert.That(folder.Remote, Is.EqualTo(Remote));
-            Assert.That(
-                folder.MissingPaths,
-                Is.EquivalentTo(new[] { Path.Combine(footage, "logo.png") }));
+            Assert.That(folder.MissingPaths, Is.EquivalentTo(new[] { Path.Combine(footage, "logo.png") }));
         });
     }
 
@@ -82,7 +76,8 @@ public sealed class MissingMediaToolsRemoteTests
     private static async Task<T> CallAsync<T>(
         McpClient client,
         string name,
-        Dictionary<string, object?>? arguments = null)
+        Dictionary<string, object?>? arguments = null
+    )
     {
         ToolResult<T> result = ToolResultReader.Read<T>(await client.CallToolAsync(name, arguments));
         Assert.That(result.IsSuccess, Is.True, result.Error?.ToString());

@@ -38,10 +38,16 @@ public class TextBlockSubpixelPlacementTests
         string measured = string.Join(", ", centroids.Select(c => c.ToString("F3")));
         Assert.Multiple(() =>
         {
-            Assert.That(maxStep, Is.LessThan(0.5f),
-                $"a {SampleStep} px offset moved the text by {maxStep:F3} px. Centroids: {measured}");
-            Assert.That(centroids.Distinct().Count(), Is.GreaterThanOrEqualTo(4),
-                $"distinct positions over a {SampleStep * (SampleCount - 1):F1} px sweep. Centroids: {measured}");
+            Assert.That(
+                maxStep,
+                Is.LessThan(0.5f),
+                $"a {SampleStep} px offset moved the text by {maxStep:F3} px. Centroids: {measured}"
+            );
+            Assert.That(
+                centroids.Distinct().Count(),
+                Is.GreaterThanOrEqualTo(4),
+                $"distinct positions over a {SampleStep * (SampleCount - 1):F1} px sweep. Centroids: {measured}"
+            );
         });
     }
 
@@ -61,7 +67,8 @@ public class TextBlockSubpixelPlacementTests
         group.Children.Add(transform);
         textBlock.Transform.Value = group;
 
-        using Drawable.Resource resource = (Drawable.Resource)textBlock.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using Drawable.Resource resource = (Drawable.Resource)
+            textBlock.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
         using var node = new DrawableRenderNode(resource);
         using (var context = new GraphicsContext2D(node, new Size(CanvasWidth, CanvasHeight)))
         {
@@ -75,17 +82,23 @@ public class TextBlockSubpixelPlacementTests
         using (var canvas = new ImmediateCanvas(renderTarget, RenderIntent.Preview))
         {
             canvas.Clear();
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                }
+            );
             renderer.Render(canvas);
         }
 
         using Bitmap snapshot = renderTarget.Snapshot();
-        using Bitmap bitmap = snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul,
-            BitmapColorSpace.Srgb);
+        using Bitmap bitmap = snapshot.Convert(
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Unpremul,
+            BitmapColorSpace.Srgb
+        );
 
         double totalAlpha = 0;
         double weightedY = 0;

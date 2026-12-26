@@ -14,9 +14,7 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 public class PresenterListItemEditor : UserControl, IListItemEditor
 {
     public static readonly DirectProperty<PresenterListItemEditor, Control?> ReorderHandleProperty =
-        AvaloniaProperty.RegisterDirect<PresenterListItemEditor, Control?>(
-            nameof(ReorderHandle),
-            o => o.ReorderHandle);
+        AvaloniaProperty.RegisterDirect<PresenterListItemEditor, Control?>(nameof(ReorderHandle), o => o.ReorderHandle);
 
     public event EventHandler? DeleteRequested;
 
@@ -45,7 +43,8 @@ public class PresenterListItemEditor : UserControl, IListItemEditor
             .CombineLatest(
                 presenterEditor.GetObservable(PropertyEditor.ReorderHandleProperty),
                 handle,
-                (isPresenter, presenterHandle, ownHandle) => isPresenter ? presenterHandle : ownHandle)
+                (isPresenter, presenterHandle, ownHandle) => isPresenter ? presenterHandle : ownHandle
+            )
             .Subscribe(current => ReorderHandle = current);
     }
 
@@ -56,7 +55,8 @@ public class PresenterListItemEditor : UserControl, IListItemEditor
 
     protected async void SelectTarget_Requested(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not IPresenterEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not IPresenterEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         await TargetSelectionHelper.PickTargetAsync(this, sender as Control, viewModel);
     }

@@ -14,23 +14,29 @@ public sealed class SampleMcpToolExtension : McpToolExtension
 
     // get_started lists this line beside the tool names. Agents see the tool as
     // Beutl.Extensions.SamplePackage.count_elements: Beutl adds the package ID as the prefix.
-    public override string? Capabilities => "Counts the elements on a layer of the scene that is open in the Beutl editor.";
+    public override string? Capabilities =>
+        "Counts the elements on a layer of the scene that is open in the Beutl editor.";
 
     public override IReadOnlyList<McpToolDefinition> Tools { get; } =
     [
         new McpToolDefinition(
             "count_elements",
             "Counts the elements on one layer of the scene open in the Beutl editor.",
-            JsonDocument.Parse("""
-                {
-                  "type": "object",
-                  "properties": { "layer": { "type": "integer", "description": "Zero-based layer index." } },
-                  "required": ["layer"]
-                }
-                """).RootElement)
+            JsonDocument
+                .Parse(
+                    """
+                    {
+                      "type": "object",
+                      "properties": { "layer": { "type": "integer", "description": "Zero-based layer index." } },
+                      "required": ["layer"]
+                    }
+                    """
+                )
+                .RootElement
+        )
         {
-            ReadOnlyHint = true
-        }
+            ReadOnlyHint = true,
+        },
     ];
 
     public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)

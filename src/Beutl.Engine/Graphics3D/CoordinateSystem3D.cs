@@ -23,7 +23,8 @@ internal static class CoordinateSystem3D
             FromYUp(vertex.Position),
             FromYUp(vertex.Normal),
             vertex.TexCoord,
-            new Vector4(tangent, vertex.Tangent.W));
+            new Vector4(tangent, vertex.Tangent.W)
+        );
     }
 
     public static void ConvertFromYUp(Span<Vertex3D> vertices)

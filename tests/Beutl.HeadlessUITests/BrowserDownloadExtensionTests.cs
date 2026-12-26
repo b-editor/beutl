@@ -37,7 +37,8 @@ public sealed class BrowserDownloadExtensionTests
         var page = new Uri("https://www.youtube.com/watch?v=example&t=3");
         using var browser = Browser.Open(temporary.Path, page);
         var currentVideo = new Uri("https://www.youtube.com/watch?v=second&t=7");
-        browser.View.PageScriptRunner = _ => Task.FromResult<string?>(JsonSerializer.Serialize(currentVideo.AbsoluteUri));
+        browser.View.PageScriptRunner = _ =>
+            Task.FromResult<string?>(JsonSerializer.Serialize(currentVideo.AbsoluteUri));
         var finished = new TaskCompletionSource<bool>();
         var requests = new List<(IEditorContext, Uri, string?)>();
         browser.Extension.DownloadPage = (editor, address, title, _) =>
@@ -53,7 +54,9 @@ public sealed class BrowserDownloadExtensionTests
         };
 
         var menu = (FAMenuFlyout)browser.View.FindControl<Button>("BrowserMenuButton")!.Flyout!;
-        var download = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Beutl.Language.Strings.WebDownloadMediaMenu);
+        var download = menu
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Single(item => item.Text == Beutl.Language.Strings.WebDownloadMediaMenu);
         download.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         download.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         Assert.That(requests, Is.EqualTo(new[] { ((IEditorContext)browser.Context, currentVideo, (string?)null) }));
@@ -73,7 +76,9 @@ public sealed class BrowserDownloadExtensionTests
     {
         var previous = new Uri("https://player.example/watch?v=first");
         var displayed = new Uri("https://player.example/watch?v=second");
-        var context = new BrowserEditorContext(extensions: hasProvider ? new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()) : null);
+        var context = new BrowserEditorContext(
+            extensions: hasProvider ? new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()) : null
+        );
         using var vm = new WebBrowserTabViewModel(context, previous);
         using var view = CreateView(vm);
         view.PageScriptRunner = _ => Task.FromResult<string?>(isHtml ? displayed.AbsoluteUri : "");
@@ -95,8 +100,11 @@ public sealed class BrowserDownloadExtensionTests
         using var temporary = new TemporaryDirectory();
         using var browser = Browser.Open(temporary.Path, s_speechPage);
 
-        browser.View.OnNativeDownloadRequested(new Uri("https://speech.example/files/speech.mp3"), "speech.mp3",
-            new ResponseSource("speech.mp3", method));
+        browser.View.OnNativeDownloadRequested(
+            new Uri("https://speech.example/files/speech.mp3"),
+            "speech.mp3",
+            new ResponseSource("speech.mp3", method)
+        );
         Dispatcher.UIThread.RunJobs();
 
         BrowserDownloadOffer offer = browser.Extension.Offers.Single();
@@ -127,12 +135,19 @@ public sealed class BrowserDownloadExtensionTests
     [AvaloniaTest]
     // The browser reads the expression's value back from an envelope of its own. WebView2 returns that envelope as a
     // JSON string and WebKit as it is; either way the extension gets the page's string untouched.
-    [TestCase("{\"text\":\"こんにちは\"}", true, TestName = "A JSON string from the page, quoted as WebView2 returns it")]
+    [TestCase(
+        "{\"text\":\"こんにちは\"}",
+        true,
+        TestName = "A JSON string from the page, quoted as WebView2 returns it"
+    )]
     [TestCase("{\"text\":\"こんにちは\"}", false, TestName = "A JSON string from the page, as WebKit returns it")]
     [TestCase("\"hello\"", false, TestName = "A string that starts and ends with quotation marks")]
     [TestCase("null", true, TestName = "The string null")]
     [TestCase(null, false, TestName = "An expression whose value is not a string")]
-    public async Task AClaimedFileSkipsTheOptionsAndReachesTheExtensionWithWhatThePageShowed(string? pageData, bool quotedByWebView2)
+    public async Task AClaimedFileSkipsTheOptionsAndReachesTheExtensionWithWhatThePageShowed(
+        string? pageData,
+        bool quotedByWebView2
+    )
     {
         string envelope = JsonSerializer.Serialize(new { value = pageData });
         string scriptResult = quotedByWebView2 ? JsonSerializer.Serialize(envelope) : envelope;
@@ -158,14 +173,19 @@ public sealed class BrowserDownloadExtensionTests
         });
 
         browser.Confirm();
-        Assert.That(browser.View.FindControl<ContentControl>("DownloadOptionsContent")!.Content,
-            Is.Not.InstanceOf<BrowserDownloadOptionsView>());
+        Assert.That(
+            browser.View.FindControl<ContentControl>("DownloadOptionsContent")!.Content,
+            Is.Not.InstanceOf<BrowserDownloadOptionsView>()
+        );
         await imported.WaitAsync(TimeSpan.FromSeconds(5));
 
         BrowserDownloadImportContext import = browser.Extension.Imports.Single();
         Assert.Multiple(() =>
         {
-            Assert.That(Path.GetDirectoryName(import.FileName), Is.EqualTo(Path.Combine(temporary.Path, "resources", "downloads")));
+            Assert.That(
+                Path.GetDirectoryName(import.FileName),
+                Is.EqualTo(Path.Combine(temporary.Path, "resources", "downloads"))
+            );
             Assert.That(File.Exists(import.FileName), Is.True);
             Assert.That(import.PageData, Is.EqualTo(pageData));
             Assert.That(import.EditorContext, Is.SameAs(browser.Context));
@@ -196,8 +216,10 @@ public sealed class BrowserDownloadExtensionTests
         Assert.Multiple(() =>
         {
             Assert.That(browser.Extension.Imports, Has.Count.EqualTo(1));
-            Assert.That(((ElementSource.File)browser.Context.Imported.Single().Source).FileName,
-                Is.EqualTo(browser.Extension.Imports[0].FileName));
+            Assert.That(
+                ((ElementSource.File)browser.Context.Imported.Single().Source).FileName,
+                Is.EqualTo(browser.Extension.Imports[0].FileName)
+            );
         });
     }
 
@@ -222,8 +244,10 @@ public sealed class BrowserDownloadExtensionTests
         {
             Assert.That(browser.Extension.Offers.Single().Page, Is.EqualTo(new Uri("https://other.example/")));
             Assert.That(scripts, Is.Empty);
-            Assert.That(browser.View.FindControl<ContentControl>("DownloadOptionsContent")!.Content,
-                Is.InstanceOf<BrowserDownloadOptionsView>());
+            Assert.That(
+                browser.View.FindControl<ContentControl>("DownloadOptionsContent")!.Content,
+                Is.InstanceOf<BrowserDownloadOptionsView>()
+            );
             Assert.That(browser.Extension.Imports, Is.Empty);
         });
     }
@@ -242,7 +266,10 @@ public sealed class BrowserDownloadExtensionTests
         try
         {
             window.Show();
-            view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = s_speechPage, IsSuccess = true });
+            view.OnNavigationCompleted(
+                null,
+                new WebViewNavigationCompletedEventArgs { Request = s_speechPage, IsSuccess = true }
+            );
             view.OnGeneratedDownloadRequested(null, "speech.mp3", new GeneratedSource("speech.mp3"));
             Dispatcher.UIThread.RunJobs();
 
@@ -253,7 +280,10 @@ public sealed class BrowserDownloadExtensionTests
                 Assert.That(view.FindControl<TextBlock>("DownloadProgressText")!.Text, Is.EqualTo("speech.mp3"));
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -267,15 +297,25 @@ public sealed class BrowserDownloadExtensionTests
         browser.View.OnGeneratedDownloadRequested(null, "speech.mp3", new GeneratedSource("speech.mp3"));
         Dispatcher.UIThread.RunJobs();
         browser.Confirm();
-        await WaitUntilAsync(() => browser.Extension.Imports.Count == 1 && !browser.View.FindControl<Button>("DownloadCancelButton")!.IsVisible);
+        await WaitUntilAsync(() =>
+            browser.Extension.Imports.Count == 1 && !browser.View.FindControl<Button>("DownloadCancelButton")!.IsVisible
+        );
 
         BrowserDownloadImportContext import = browser.Extension.Imports.Single();
         Assert.Multiple(() =>
         {
             Assert.That(import.PageData, Is.Null);
             Assert.That(File.Exists(import.FileName), Is.True);
-            Assert.That(browser.View.FindControl<TextBlock>("DownloadStatusText")!.Text, Is.EqualTo(string.Format(
-                Beutl.Language.Strings.WebDownloadImportFailed, Path.GetFileName(import.FileName), "No character for this voice.")));
+            Assert.That(
+                browser.View.FindControl<TextBlock>("DownloadStatusText")!.Text,
+                Is.EqualTo(
+                    string.Format(
+                        Beutl.Language.Strings.WebDownloadImportFailed,
+                        Path.GetFileName(import.FileName),
+                        "No character for this voice."
+                    )
+                )
+            );
             Assert.That(browser.Context.Imported, Is.Empty);
         });
     }
@@ -304,8 +344,10 @@ public sealed class BrowserDownloadExtensionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(browser.View.FindControl<TextBlock>("DownloadStatusText")!.Text,
-                Is.EqualTo(Beutl.Language.Strings.WebDownloadCanceled));
+            Assert.That(
+                browser.View.FindControl<TextBlock>("DownloadStatusText")!.Text,
+                Is.EqualTo(Beutl.Language.Strings.WebDownloadCanceled)
+            );
             Assert.That(File.Exists(browser.Extension.Imports.Single().FileName), Is.True);
             Assert.That(browser.Context.Imported, Is.Empty);
         });
@@ -321,24 +363,33 @@ public sealed class BrowserDownloadExtensionTests
         // The browser runs scripts of its own when a page loads; only the extension's matter here.
         browser.View.PageScriptRunner = script =>
         {
-            if (script.Contains(SpeechSiteExtension.Script, StringComparison.Ordinal)) scripts.Add(script);
+            if (script.Contains(SpeechSiteExtension.Script, StringComparison.Ordinal))
+                scripts.Add(script);
             return Task.FromResult<string?>(null);
         };
 
         // WebView2 can hand over a frame's file of the next page before that page is the committed one.
         browser.View.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = next });
-        browser.View.OnWindowsNativeDownloadRequested(new Uri("https://other.example/files/song.mp3"), "song.mp3",
-            new ResponseSource("song.mp3"));
+        browser.View.OnWindowsNativeDownloadRequested(
+            new Uri("https://other.example/files/song.mp3"),
+            "song.mp3",
+            new ResponseSource("song.mp3")
+        );
         Assert.That(browser.Extension.Offers, Is.Empty);
-        browser.View.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = true });
+        browser.View.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = true }
+        );
         Dispatcher.UIThread.RunJobs();
 
         Assert.Multiple(() =>
         {
             Assert.That(browser.Extension.Offers.Single().Page, Is.EqualTo(next));
             Assert.That(scripts, Is.Empty);
-            Assert.That(browser.View.FindControl<TextBlock>("DownloadProgressText")!.Text,
-                Is.EqualTo("https://other.example/files/song.mp3"));
+            Assert.That(
+                browser.View.FindControl<TextBlock>("DownloadProgressText")!.Text,
+                Is.EqualTo("https://other.example/files/song.mp3")
+            );
         });
     }
 
@@ -353,7 +404,8 @@ public sealed class BrowserDownloadExtensionTests
         browser.View.PageScriptRunner = script =>
         {
             // The browser runs scripts of its own when a page loads; only the extension's matter here.
-            if (!script.Contains(SpeechSiteExtension.Script, StringComparison.Ordinal)) return Task.FromResult<string?>(null);
+            if (!script.Contains(SpeechSiteExtension.Script, StringComparison.Ordinal))
+                return Task.FromResult<string?>(null);
             readsAfterCommit.Add(committed);
             return Task.FromResult<string?>(JsonSerializer.Serialize(new { value = "line" }));
         };
@@ -362,9 +414,15 @@ public sealed class BrowserDownloadExtensionTests
         browser.View.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = s_speechPage });
         browser.View.OnWindowsNativeDownloadRequested(file, "line.mp3", new ResponseSource("line.mp3"));
         committed = true;
-        browser.View.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = s_speechPage, IsSuccess = true });
+        browser.View.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = s_speechPage, IsSuccess = true }
+        );
         Dispatcher.UIThread.RunJobs();
-        Assert.That(browser.View.FindControl<TextBlock>("DownloadProgressText")!.Text, Is.EqualTo(SpeechSiteExtension.Description));
+        Assert.That(
+            browser.View.FindControl<TextBlock>("DownloadProgressText")!.Text,
+            Is.EqualTo(SpeechSiteExtension.Description)
+        );
         browser.Confirm();
         await imported.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -391,14 +449,18 @@ public sealed class BrowserDownloadExtensionTests
         // The browser runs scripts of its own when a page loads; only the extension's matter here.
         browser.View.PageScriptRunner = script =>
         {
-            if (script.Contains(SpeechSiteExtension.Script, StringComparison.Ordinal)) scripts.Add(script);
+            if (script.Contains(SpeechSiteExtension.Script, StringComparison.Ordinal))
+                scripts.Add(script);
             return Task.FromResult<string?>(null);
         };
 
         browser.View.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = next });
         browser.View.OnWindowsNativeDownloadRequested(file, "song.mp3", new ResponseSource("song.mp3"));
         // The next page never loads, so the speech page stays on display while its frame's file is offered.
-        browser.View.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = false });
+        browser.View.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = false }
+        );
         Dispatcher.UIThread.RunJobs();
 
         Assert.Multiple(() =>
@@ -407,7 +469,10 @@ public sealed class BrowserDownloadExtensionTests
             Assert.That(browser.Extension.Offers, Is.Empty);
             Assert.That(scripts, Is.Empty);
             Assert.That(browser.View.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.True);
-            Assert.That(browser.View.FindControl<TextBlock>("DownloadProgressText")!.Text, Is.EqualTo(file.AbsoluteUri));
+            Assert.That(
+                browser.View.FindControl<TextBlock>("DownloadProgressText")!.Text,
+                Is.EqualTo(file.AbsoluteUri)
+            );
         });
     }
 
@@ -419,9 +484,10 @@ public sealed class BrowserDownloadExtensionTests
         using var browser = Browser.Open(temporary.Path, s_speechPage, includesSubframes: false);
         int reads = 0;
         // The browser runs scripts of its own when a page loads; only the extension's matter here.
-        browser.View.PageScriptRunner = script => script.Contains(SpeechSiteExtension.Script, StringComparison.Ordinal)
-            ? Task.FromResult<string?>(JsonSerializer.Serialize(new { value = $"read {++reads}" }))
-            : Task.FromResult<string?>(null);
+        browser.View.PageScriptRunner = script =>
+            script.Contains(SpeechSiteExtension.Script, StringComparison.Ordinal)
+                ? Task.FromResult<string?>(JsonSerializer.Serialize(new { value = $"read {++reads}" }))
+                : Task.FromResult<string?>(null);
         var importing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         browser.Extension.Import = async (_, _) =>
@@ -437,7 +503,10 @@ public sealed class BrowserDownloadExtensionTests
         // The page reloads while the first file is still being imported, and a frame of it offers another file.
         browser.View.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = s_speechPage });
         browser.View.OnWindowsNativeDownloadRequested(frameFile, "frame.mp3", new ResponseSource("frame.mp3"));
-        browser.View.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = s_speechPage, IsSuccess = true });
+        browser.View.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = s_speechPage, IsSuccess = true }
+        );
         Dispatcher.UIThread.RunJobs();
         // Its prompt waits for the first import, but the page was read as soon as it had loaded.
         Assert.That(reads, Is.EqualTo(2));
@@ -450,7 +519,10 @@ public sealed class BrowserDownloadExtensionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(browser.Extension.Imports.Select(import => import.PageData), Is.EqualTo(new[] { "read 1", "read 2" }));
+            Assert.That(
+                browser.Extension.Imports.Select(import => import.PageData),
+                Is.EqualTo(new[] { "read 1", "read 2" })
+            );
             Assert.That(browser.Extension.Imports[1].Offer.Source, Is.EqualTo(frameFile));
             Assert.That(browser.Extension.Imports[1].Offer.Page, Is.EqualTo(s_speechPage));
             Assert.That(reads, Is.EqualTo(2));
@@ -468,10 +540,16 @@ public sealed class BrowserDownloadExtensionTests
             Assert.That(BrowserDownloadHandling.ReadPageScriptResult("not an envelope"), Is.Null);
             Assert.That(BrowserDownloadHandling.ReadPageScriptResult("\"text\""), Is.Null);
             // A trailing semicolon still makes an expression of the extension's script.
-            Assert.That(BrowserDownloadHandling.WrapPageScript("JSON.stringify({ a: 1 }); "), Does.EndWith("((\nJSON.stringify({ a: 1 })\n))"));
+            Assert.That(
+                BrowserDownloadHandling.WrapPageScript("JSON.stringify({ a: 1 }); "),
+                Does.EndWith("((\nJSON.stringify({ a: 1 })\n))")
+            );
             // The expression is an argument, not inside the function that names the envelope's value, so it can read
             // a page global of the same name.
-            Assert.That(BrowserDownloadHandling.WrapPageScript("value"), Does.StartWith("((value) => ").And.EndWith("))((\nvalue\n))"));
+            Assert.That(
+                BrowserDownloadHandling.WrapPageScript("value"),
+                Does.StartWith("((value) => ").And.EndWith("))((\nvalue\n))")
+            );
             // A comma expression stays one argument, whose value is its last operand.
             Assert.That(BrowserDownloadHandling.WrapPageScript("'old', 'new'"), Does.EndWith("))((\n'old', 'new'\n))"));
         });
@@ -483,7 +561,8 @@ public sealed class BrowserDownloadExtensionTests
         using var temporary = new TemporaryDirectory();
         using var browser = Browser.Open(temporary.Path, s_speechPage);
         int reads = 0;
-        browser.View.PageScriptRunner = _ => Task.FromResult<string?>(JsonSerializer.Serialize(new { value = $"line {++reads}" }));
+        browser.View.PageScriptRunner = _ =>
+            Task.FromResult<string?>(JsonSerializer.Serialize(new { value = $"line {++reads}" }));
 
         browser.View.OnGeneratedDownloadRequested(null, "first.mp3", new GeneratedSource("first.mp3"));
         Dispatcher.UIThread.RunJobs();
@@ -502,24 +581,37 @@ public sealed class BrowserDownloadExtensionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(browser.Extension.Imports.Select(import => import.Offer.SuggestedName), Is.EqualTo(new[] { "first.mp3", "second.mp3" }));
-            Assert.That(browser.Extension.Imports.Select(import => import.PageData), Is.EqualTo(new[] { "line 1", "line 2" }));
+            Assert.That(
+                browser.Extension.Imports.Select(import => import.Offer.SuggestedName),
+                Is.EqualTo(new[] { "first.mp3", "second.mp3" })
+            );
+            Assert.That(
+                browser.Extension.Imports.Select(import => import.PageData),
+                Is.EqualTo(new[] { "line 1", "line 2" })
+            );
             Assert.That(reads, Is.EqualTo(2));
         });
     }
 
     // A view that reports only main-frame navigation starts models WebView2 on Windows.
-    private static WebBrowserTabView CreateView(WebBrowserTabViewModel vm, bool? includesSubframes = null)
-        => new(uri => new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: includesSubframes)
-        { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+    private static WebBrowserTabView CreateView(WebBrowserTabViewModel vm, bool? includesSubframes = null) =>
+        new(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: includesSubframes
+        )
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
         while (!condition())
         {
-            if (DateTime.UtcNow > deadline) Assert.Fail("The browser did not settle in time.");
+            if (DateTime.UtcNow > deadline)
+                Assert.Fail("The browser did not settle in time.");
             Dispatcher.UIThread.RunJobs();
             await Task.Delay(10);
         }
@@ -538,12 +630,19 @@ public sealed class BrowserDownloadExtensionTests
             var provider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
             provider.AddExtensions(-47001, [Extension]);
             Context = new BrowserEditorContext(scene, extensions: provider);
-            ViewModel = new WebBrowserTabViewModel(Context, page, new BrowserProfile(Path.Combine(root, "profile.json")));
+            ViewModel = new WebBrowserTabViewModel(
+                Context,
+                page,
+                new BrowserProfile(Path.Combine(root, "profile.json"))
+            );
             View = CreateView(ViewModel, includesSubframes);
             View.PageScriptRunner = _ => Task.FromResult<string?>(null);
             _window = new Window { Content = View };
             _window.Show();
-            View.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = page, IsSuccess = true });
+            View.OnNavigationCompleted(
+                null,
+                new WebViewNavigationCompletedEventArgs { Request = page, IsSuccess = true }
+            );
         }
 
         public SpeechSiteExtension Extension { get; } = new();
@@ -554,7 +653,8 @@ public sealed class BrowserDownloadExtensionTests
 
         public WebBrowserTabView View { get; }
 
-        public static Browser Open(string root, Uri page, bool? includesSubframes = null) => new(root, page, includesSubframes);
+        public static Browser Open(string root, Uri page, bool? includesSubframes = null) =>
+            new(root, page, includesSubframes);
 
         public Task ImportCompletion()
         {
@@ -595,9 +695,12 @@ public sealed class BrowserDownloadExtensionTests
 
         public Func<IEditorContext, Uri, string?, CancellationToken, ValueTask<bool>>? DownloadPage { get; set; }
 
-        public override ValueTask<bool> TryDownloadPageAsync(IEditorContext editorContext, Uri page,
-            string? pageTitle, CancellationToken cancellationToken)
-            => DownloadPage?.Invoke(editorContext, page, pageTitle, cancellationToken) ?? ValueTask.FromResult(false);
+        public override ValueTask<bool> TryDownloadPageAsync(
+            IEditorContext editorContext,
+            Uri page,
+            string? pageTitle,
+            CancellationToken cancellationToken
+        ) => DownloadPage?.Invoke(editorContext, page, pageTitle, cancellationToken) ?? ValueTask.FromResult(false);
 
         public Func<BrowserDownloadImportContext, CancellationToken, ValueTask<bool>> Import { get; set; } =
             (_, _) => ValueTask.FromResult(true);
@@ -605,10 +708,15 @@ public sealed class BrowserDownloadExtensionTests
         public override BrowserDownloadClaim? Claim(BrowserDownloadOffer offer)
         {
             Offers.Add(offer);
-            return offer.Page.Host == s_speechPage.Host ? new BrowserDownloadClaim { PageScript = Script, Description = Description } : null;
+            return offer.Page.Host == s_speechPage.Host
+                ? new BrowserDownloadClaim { PageScript = Script, Description = Description }
+                : null;
         }
 
-        public override ValueTask<bool> ImportAsync(BrowserDownloadImportContext context, CancellationToken cancellationToken)
+        public override ValueTask<bool> ImportAsync(
+            BrowserDownloadImportContext context,
+            CancellationToken cancellationToken
+        )
         {
             Imports.Add(context);
             return Import(context, cancellationToken);
@@ -620,39 +728,55 @@ public sealed class BrowserDownloadExtensionTests
     {
         public string? RequestMethod => method;
 
-        public async Task<string> SaveAsync(string directory, IProgress<(long Received, long? Total)>? progress, CancellationToken cancellationToken)
+        public async Task<string> SaveAsync(
+            string directory,
+            IProgress<(long Received, long? Total)>? progress,
+            CancellationToken cancellationToken
+        )
         {
             await using var input = new MemoryStream([0x49, 0x44, 0x33]);
-            return await BrowserMediaDownload.SaveAsync(input, directory, name, progress, cancellationToken, input.Length);
+            return await BrowserMediaDownload.SaveAsync(
+                input,
+                directory,
+                name,
+                progress,
+                cancellationToken,
+                input.Length
+            );
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 
     private sealed class GeneratedSource(string name) : IBrowserDownloadSource
     {
         public bool IsGenerated => true;
 
-        public Task<string> SaveAsync(string directory, IProgress<(long Received, long? Total)>? progress, CancellationToken cancellationToken)
+        public Task<string> SaveAsync(
+            string directory,
+            IProgress<(long Received, long? Total)>? progress,
+            CancellationToken cancellationToken
+        )
         {
             string staged = Path.Combine(directory, ".staging", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Path.GetDirectoryName(staged)!);
             File.WriteAllBytes(staged, [0x49, 0x44, 0x33]);
-            return Task.FromResult(BrowserMediaDownload.PublishGeneratedFile(staged, directory, name, cancellationToken));
+            return Task.FromResult(
+                BrowserMediaDownload.PublishGeneratedFile(staged, directory, name, cancellationToken)
+            );
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 
     private sealed class AudioDecoder : IDecoderInfo
     {
         public string Name => "Browser download extension tests";
+
         public IEnumerable<string> VideoExtensions() => [];
+
         public IEnumerable<string> AudioExtensions() => [".mp3"];
+
         public MediaReader? Open(string file, MediaOptions options) => null;
     }
 }

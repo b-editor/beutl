@@ -120,7 +120,10 @@ public class NewProjectTemplateTests
             Assert.That(vm.CanEditFormat.Value, Is.False);
             Assert.That(vm.SelectedLayout.Value?.Layout, Is.Not.Null);
             Assert.That(vm.SelectedLayout.Value?.Name, Is.EqualTo(Strings.DockLayout_Template));
-            Assert.That(Describe(vm.SelectedLayout.Value!.Sketch!), Is.EqualTo("H(0.25:Agent,0.5:V(0.6:Preview,0.4:Timeline),0.25:Tools)"));
+            Assert.That(
+                Describe(vm.SelectedLayout.Value!.Sketch!),
+                Is.EqualTo("H(0.25:Agent,0.5:V(0.6:Preview,0.4:Timeline),0.25:Tools)")
+            );
             Assert.That(vm.ShowsUserTemplatesHint.Value, Is.False);
         });
 
@@ -174,7 +177,10 @@ public class NewProjectTemplateTests
         {
             Assert.That(vm.VisibleUserTemplates, Is.Empty);
             Assert.That(vm.SelectedTemplate.Value?.Id, Is.EqualTo(ProjectTemplateItem.DefaultId));
-            Assert.That(vm.TemplateDeletedMessage.Value, Is.EqualTo(string.Format(Strings.ProjectTemplates_Deleted, "Explainer")));
+            Assert.That(
+                vm.TemplateDeletedMessage.Value,
+                Is.EqualTo(string.Format(Strings.ProjectTemplates_Deleted, "Explainer"))
+            );
             Assert.That(vm.ShowsUserSection.Value, Is.True);
             Assert.That(vm.ShowsUserTemplatesHint.Value, Is.False);
             Assert.That(File.Exists(package), Is.True, "The file stays while the deletion can be undone.");
@@ -223,7 +229,10 @@ public class NewProjectTemplateTests
         {
             Assert.That(File.Exists(Path.Combine(library, "First.beutl")), Is.False);
             Assert.That(File.Exists(Path.Combine(library, "Second.beutl")), Is.True);
-            Assert.That(vm.TemplateDeletedMessage.Value, Is.EqualTo(string.Format(Strings.ProjectTemplates_Deleted, "Second")));
+            Assert.That(
+                vm.TemplateDeletedMessage.Value,
+                Is.EqualTo(string.Format(Strings.ProjectTemplates_Deleted, "Second"))
+            );
         });
 
         // Only the last deletion comes back.
@@ -305,7 +314,10 @@ public class NewProjectTemplateTests
                 Assert.That(ToolsIn(editor, DockAnchor.Left), Is.EqualTo(new[] { typeof(AgentTabExtension) }));
                 Assert.That(ToolsIn(editor, DockAnchor.Bottom), Is.EqualTo(new[] { typeof(TimelineTabExtension) }));
                 Assert.That(ToolsIn(editor, DockAnchor.Right), Is.Empty);
-                Assert.That(TestShell.Configuration.ViewConfig.LastProjectTemplate.Value, Is.EqualTo(ProjectTemplateItem.DefaultId));
+                Assert.That(
+                    TestShell.Configuration.ViewConfig.LastProjectTemplate.Value,
+                    Is.EqualTo(ProjectTemplateItem.DefaultId)
+                );
             });
         }
         finally
@@ -318,7 +330,10 @@ public class NewProjectTemplateTests
     [TestCase(BuiltInDockLayout.Landscape, 1920, 1080)]
     [TestCase(BuiltInDockLayout.Portrait, 1080, 1920)]
     public async Task A_project_made_in_the_layout_for_its_size_opens_with_the_project_list_closed(
-        BuiltInDockLayout layout, int width, int height)
+        BuiltInDockLayout layout,
+        int width,
+        int height
+    )
     {
         await TestReset.ResetShellAsync();
         try
@@ -355,8 +370,11 @@ public class NewProjectTemplateTests
         {
             Assert.That(open.ShowsProjectList, Is.True);
             Assert.That(Describe(open.Sketch!), Is.EqualTo($"H(0.16:ProjectList,0.84:{docks})"));
-            Assert.That(open.CreateSceneViewState().ContainsKey(DockLayoutProjectList.Key), Is.False,
-                "The project keeps the project list, not the scene.");
+            Assert.That(
+                open.CreateSceneViewState().ContainsKey(DockLayoutProjectList.Key),
+                Is.False,
+                "The project keeps the project list, not the scene."
+            );
             Assert.That(closed.ShowsProjectList, Is.False);
             Assert.That(Describe(closed.Sketch!), Is.EqualTo(docks));
             Assert.That(unsaid.ShowsProjectList, Is.Null);
@@ -382,7 +400,11 @@ public class NewProjectTemplateTests
             string library = NewLibraryFolder();
             await ExportTemplateAsync(Path.Combine(library, "Sample.beutl"));
             string location = NewLocation();
-            CreateNewProjectViewModel vm = CreateViewModel(TestShell.Project, location, new ProjectTemplateLibrary(library));
+            CreateNewProjectViewModel vm = CreateViewModel(
+                TestShell.Project,
+                location,
+                new ProjectTemplateLibrary(library)
+            );
             await vm.TemplatesLoading;
             vm.SelectTemplate(vm.VisibleUserTemplates.Single());
             vm.Name.Value = "from-template";
@@ -394,8 +416,14 @@ public class NewProjectTemplateTests
             Project project = TestShell.Project.CurrentProject.Value!;
             Assert.Multiple(() =>
             {
-                Assert.That(project.Uri!.LocalPath, Is.EqualTo(Path.Combine(location, "from-template", "from-template.bep")));
-                Assert.That(project.Items.OfType<Scene>().Single().FrameSize.Value, Is.EqualTo(new Beutl.Media.PixelSize(800, 600)));
+                Assert.That(
+                    project.Uri!.LocalPath,
+                    Is.EqualTo(Path.Combine(location, "from-template", "from-template.bep"))
+                );
+                Assert.That(
+                    project.Items.OfType<Scene>().Single().FrameSize.Value,
+                    Is.EqualTo(new Beutl.Media.PixelSize(800, 600))
+                );
             });
         }
         finally
@@ -423,7 +451,8 @@ public class NewProjectTemplateTests
                 {
                     during = TestShell.Project.CurrentTransition;
                     return Task.CompletedTask;
-                });
+                }
+            );
 
             Assert.Multiple(() =>
             {
@@ -448,7 +477,11 @@ public class NewProjectTemplateTests
             string package = Path.Combine(library, "Sample.beutl");
             await ExportTemplateAsync(package);
             SetSceneViewState(package, AgentLayoutViewState);
-            CreateNewProjectViewModel vm = CreateViewModel(TestShell.Project, NewLocation(), new ProjectTemplateLibrary(library));
+            CreateNewProjectViewModel vm = CreateViewModel(
+                TestShell.Project,
+                NewLocation(),
+                new ProjectTemplateLibrary(library)
+            );
             await vm.TemplatesLoading;
             vm.SelectTemplate(vm.VisibleUserTemplates.Single());
             HeadlessTestHelpers.Settle();
@@ -467,7 +500,8 @@ public class NewProjectTemplateTests
             var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
             Assert.That(
                 Describe(DockLayoutSketch.FromLayout(editor.DockHost.CaptureLayout())!),
-                Is.EqualTo(Describe(DockLayoutSketch.For(BuiltInDockLayout.Landscape, agentShare: 0))));
+                Is.EqualTo(Describe(DockLayoutSketch.For(BuiltInDockLayout.Landscape, agentShare: 0)))
+            );
         }
         finally
         {
@@ -518,7 +552,10 @@ public class NewProjectTemplateTests
     [TestCase(BuiltInDockLayout.Agent, 960)]
     [TestCase(BuiltInDockLayout.Agent, 1470)]
     [TestCase(BuiltInDockLayout.Agent, 1920)]
-    public async Task A_built_in_layout_sketch_matches_the_layout_the_editor_makes(BuiltInDockLayout layout, double windowWidth)
+    public async Task A_built_in_layout_sketch_matches_the_layout_the_editor_makes(
+        BuiltInDockLayout layout,
+        double windowWidth
+    )
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1);
         windows.WindowOf(windows[0]).Width = windowWidth;
@@ -602,7 +639,9 @@ public class NewProjectTemplateTests
     {
         DockLayoutPresetItem[] saved =
         [
-            .. Enumerable.Range(1, 9).Select(i => new DockLayoutPresetItem($"Saved {i}", (JsonObject)JsonNode.Parse(ArrangedLayout())!)),
+            .. Enumerable
+                .Range(1, 9)
+                .Select(i => new DockLayoutPresetItem($"Saved {i}", (JsonObject)JsonNode.Parse(ArrangedLayout())!)),
         ];
         var window = new Window { Width = 1000, Height = 760 };
         window.Show();
@@ -613,7 +652,11 @@ public class NewProjectTemplateTests
             await SettleDialogAsync();
             Border box = Part<Border>(dialog, "BackgroundElement");
             ScrollViewer settings = Part<ScrollViewer>(dialog, "SettingsScroller");
-            Assert.That(Bounds(settings, box).Bottom, Is.LessThanOrEqualTo(box.Bounds.Height), "The settings stay in the dialog.");
+            Assert.That(
+                Bounds(settings, box).Bottom,
+                Is.LessThanOrEqualTo(box.Bounds.Height),
+                "The settings stay in the dialog."
+            );
             await AssertTheLastLayoutComesIntoViewAsync(dialog);
 
             if (Environment.GetEnvironmentVariable("BEUTL_NEW_PROJECT_CAPTURE") is { Length: > 0 } directory)
@@ -639,7 +682,9 @@ public class NewProjectTemplateTests
         {
             await SettleDialogAsync();
 
-            string?[] units = dialog.GetVisualDescendants().OfType<ComboBox>()
+            string?[] units = dialog
+                .GetVisualDescendants()
+                .OfType<ComboBox>()
                 .Where(c => c.IsEditable)
                 .Select(c => c.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "PART_EditableTextBox"))
                 .Select(t => (t.InnerRightContent as TextBlock)?.Text)
@@ -655,8 +700,14 @@ public class NewProjectTemplateTests
             {
                 Assert.That(units, Is.EqualTo(new[] { "fps", "Hz" }));
                 Assert.That(sizeBoxes.Select(t => t.Text), Is.EqualTo(new[] { "1920", "1080" }));
-                Assert.That(sizeBoxes.Select(t => t.HorizontalContentAlignment), Is.All.EqualTo(Avalonia.Layout.HorizontalAlignment.Left));
-                Assert.That(sizeBoxes.Select(t => AutomationProperties.GetName(t)), Is.EqualTo(new[] { Strings.Width, Strings.Height }));
+                Assert.That(
+                    sizeBoxes.Select(t => t.HorizontalContentAlignment),
+                    Is.All.EqualTo(Avalonia.Layout.HorizontalAlignment.Left)
+                );
+                Assert.That(
+                    sizeBoxes.Select(t => AutomationProperties.GetName(t)),
+                    Is.EqualTo(new[] { Strings.Width, Strings.Height })
+                );
                 Assert.That(vm.ChannelLayout.Value, Is.EqualTo(SpeakerLayout.Surround51));
                 // The size box lines up with the fields below it, though its label takes two lines.
                 Assert.That(sizeBounds.Left, Is.EqualTo(channelsBounds.Left).Within(0.5));
@@ -713,14 +764,18 @@ public class NewProjectTemplateTests
             Assert.That(bar.IsVisible, Is.False);
 
             // Delete from the card's menu: two clicks.
-            Button more = Part<ListBox>(dialog, "UserTemplates").GetVisualDescendants().OfType<Button>()
+            Button more = Part<ListBox>(dialog, "UserTemplates")
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => button.Classes.Contains("more"));
             more.Flyout!.ShowAt(more);
             await SettleDialogAsync();
             if (directory is not null)
                 await CaptureAsync(window, directory, "new-project-template-menu");
 
-            MenuItem delete = window.GetVisualDescendants().OfType<MenuItem>()
+            MenuItem delete = window
+                .GetVisualDescendants()
+                .OfType<MenuItem>()
                 .Single(item => Equals(item.Header, Strings.Delete));
             delete.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             more.Flyout.Hide();
@@ -755,24 +810,32 @@ public class NewProjectTemplateTests
         Assert.That(File.Exists(package), Is.False, "Closing the dialog makes the deletion final.");
     }
 
-    private static ProjectTemplateItem BuiltIn(CreateNewProjectViewModel vm, string key)
-        => vm.BuiltInTemplates.Single(t => t.Id == "builtin:" + key);
+    private static ProjectTemplateItem BuiltIn(CreateNewProjectViewModel vm, string key) =>
+        vm.BuiltInTemplates.Single(t => t.Id == "builtin:" + key);
 
     private static CreateNewProjectViewModel CreateViewModel(
         ProjectService? projectService = null,
         string? location = null,
         ProjectTemplateLibrary? templateLibrary = null,
         IEnumerable<DockLayoutPresetItem>? savedLayouts = null,
-        double windowWidth = 0)
+        double windowWidth = 0
+    )
     {
         return new CreateNewProjectViewModel(
-            projectService ?? new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions),
+            projectService
+                ?? new ProjectService(
+                    TestShell.Configuration.ViewConfig,
+                    TestShell.FontManager,
+                    TestShell.Notifications,
+                    TestShell.Sessions
+                ),
             new NoGit(),
             TestShell.Configuration,
             location ?? NewLocation(),
             templateLibrary,
             savedLayouts: savedLayouts ?? [],
-            windowWidth: windowWidth);
+            windowWidth: windowWidth
+        );
     }
 
     private static string NewLocation()
@@ -796,8 +859,16 @@ public class NewProjectTemplateTests
     private static void WriteTemplatePackage(string path, string? sceneViewState = null)
     {
         using ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Create);
-        Write(zip, "Explainer.bep", """{"items": ["Explainer/Explainer.scene"], "$type": "[Beutl.Core]Beutl:Project"}""");
-        Write(zip, "Explainer/Explainer.scene", """{"Width": 1280, "Height": 720, "FrameRate": "24", "SampleRate": 48000, "ChannelLayout": 2}""");
+        Write(
+            zip,
+            "Explainer.bep",
+            """{"items": ["Explainer/Explainer.scene"], "$type": "[Beutl.Core]Beutl:Project"}"""
+        );
+        Write(
+            zip,
+            "Explainer/Explainer.scene",
+            """{"Width": 1280, "Height": 720, "FrameRate": "24", "SampleRate": 48000, "ChannelLayout": 2}"""
+        );
         if (sceneViewState is not null)
             Write(zip, "Explainer/.beutl/view-state/Explainer.config", sceneViewState);
 
@@ -808,7 +879,11 @@ public class NewProjectTemplateTests
             {
                 StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
                 EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(Color.Parse("#1E3A8A"), 0), new GradientStop(Color.Parse("#DB2777"), 1) },
+                GradientStops =
+                {
+                    new GradientStop(Color.Parse("#1E3A8A"), 0),
+                    new GradientStop(Color.Parse("#DB2777"), 1),
+                },
             };
             context.DrawRectangle(gradient, null, new Rect(0, 0, 320, 180));
         }
@@ -827,7 +902,11 @@ public class NewProjectTemplateTests
         Rect third = Bounds(FrameOf(layouts.ContainerFromIndex(2)!), settings);
         Assert.Multiple(() =>
         {
-            Assert.That(settings.Extent.Height, Is.GreaterThan(settings.Viewport.Height), "The settings go past the room left.");
+            Assert.That(
+                settings.Extent.Height,
+                Is.GreaterThan(settings.Viewport.Height),
+                "The settings go past the room left."
+            );
             Assert.That(first.Left, Is.GreaterThanOrEqualTo(0));
             Assert.That(third.Right, Is.LessThanOrEqualTo(settings.Bounds.Width));
         });
@@ -835,29 +914,37 @@ public class NewProjectTemplateTests
         settings.ScrollToEnd();
         await SettleDialogAsync();
         Control last = layouts.ContainerFromIndex(layouts.ItemCount - 1)!;
-        Assert.That(Bounds(last, settings).Bottom, Is.LessThanOrEqualTo(settings.Viewport.Height + 0.5), "The last layout comes into view.");
+        Assert.That(
+            Bounds(last, settings).Bottom,
+            Is.LessThanOrEqualTo(settings.Viewport.Height + 0.5),
+            "The last layout comes into view."
+        );
 
         layouts.SelectedIndex = layouts.ItemCount - 1;
-        Assert.That(((CreateNewProjectViewModel)dialog.DataContext!).SelectedLayout.Value, Is.SameAs(layouts.SelectedItem));
+        Assert.That(
+            ((CreateNewProjectViewModel)dialog.DataContext!).SelectedLayout.Value,
+            Is.SameAs(layouts.SelectedItem)
+        );
     }
 
-    private static Border FrameOf(Control card)
-        => card.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("frame-ring"));
+    private static Border FrameOf(Control card) =>
+        card.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("frame-ring"));
 
-    private static Color? ThemeColor(string key, ThemeVariant variant)
-        => Application.Current!.TryGetResource(key, variant, out object? value) ? value as Color? : null;
+    private static Color? ThemeColor(string key, ThemeVariant variant) =>
+        Application.Current!.TryGetResource(key, variant, out object? value) ? value as Color? : null;
 
-    private static LinearGradientBrush BrightBackdrop() => new()
-    {
-        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-        EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-        GradientStops =
+    private static LinearGradientBrush BrightBackdrop() =>
+        new()
         {
-            new GradientStop(Color.Parse("#2563EB"), 0),
-            new GradientStop(Color.Parse("#DB2777"), 0.5),
-            new GradientStop(Color.Parse("#F59E0B"), 1),
-        },
-    };
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(Color.Parse("#2563EB"), 0),
+                new GradientStop(Color.Parse("#DB2777"), 0.5),
+                new GradientStop(Color.Parse("#F59E0B"), 1),
+            },
+        };
 
     // The window in the dark theme, which Beutl starts in, and in the light one.
     private static async Task CaptureAsync(Window window, string directory, string name)
@@ -886,9 +973,12 @@ public class NewProjectTemplateTests
     private static void SetSceneViewState(string packagePath, string viewState)
     {
         using ZipArchive zip = ZipFile.Open(packagePath, ZipArchiveMode.Update);
-        ZipArchiveEntry scene = zip.Entries.Single(e => e.Name.EndsWith($".{EditorConstants.SceneFileExtension}", StringComparison.Ordinal));
+        ZipArchiveEntry scene = zip.Entries.Single(e =>
+            e.Name.EndsWith($".{EditorConstants.SceneFileExtension}", StringComparison.Ordinal)
+        );
         string directory = scene.FullName[..(scene.FullName.LastIndexOf('/') + 1)];
-        string name = $"{directory}{EditorConstants.BeutlFolder}/{EditorConstants.ViewStateFolder}/{Path.GetFileNameWithoutExtension(scene.Name)}.config";
+        string name =
+            $"{directory}{EditorConstants.BeutlFolder}/{EditorConstants.ViewStateFolder}/{Path.GetFileNameWithoutExtension(scene.Name)}.config";
         zip.GetEntry(name)?.Delete();
         Write(zip, name, viewState);
     }
@@ -896,8 +986,13 @@ public class NewProjectTemplateTests
     // A scene view state with an arrangement of the user's: the agent, the preview over the timeline, and a tool.
     private static string ArrangedLayout()
     {
-        static JsonObject Dock(double proportion, JsonObject tool)
-            => new() { ["$type"] = "tool_dock", ["proportion"] = proportion, ["tools"] = new JsonArray(tool) };
+        static JsonObject Dock(double proportion, JsonObject tool) =>
+            new()
+            {
+                ["$type"] = "tool_dock",
+                ["proportion"] = proportion,
+                ["tools"] = new JsonArray(tool),
+            };
 
         static JsonObject Tool(Type? extension)
         {
@@ -920,24 +1015,28 @@ public class NewProjectTemplateTests
             ["children"] = new JsonArray(
                 Dock(0.6, new JsonObject { ["$type"] = "player" }),
                 new JsonObject { ["$type"] = "splitter" },
-                Dock(0.4, Tool(typeof(TimelineTabExtension)))),
+                Dock(0.4, Tool(typeof(TimelineTabExtension)))
+            ),
         };
         return new JsonObject
         {
             ["DockLayout"] = new JsonObject
             {
                 ["$type"] = "root",
-                ["children"] = new JsonArray(new JsonObject
-                {
-                    ["$type"] = "proportional",
-                    ["orientation"] = "horizontal",
-                    ["children"] = new JsonArray(
-                        Dock(0.25, Tool(typeof(AgentTabExtension))),
-                        new JsonObject { ["$type"] = "splitter" },
-                        center,
-                        new JsonObject { ["$type"] = "splitter" },
-                        Dock(0.25, Tool(null))),
-                }),
+                ["children"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["$type"] = "proportional",
+                        ["orientation"] = "horizontal",
+                        ["children"] = new JsonArray(
+                            Dock(0.25, Tool(typeof(AgentTabExtension))),
+                            new JsonObject { ["$type"] = "splitter" },
+                            center,
+                            new JsonObject { ["$type"] = "splitter" },
+                            Dock(0.25, Tool(null))
+                        ),
+                    }
+                ),
             },
         }.ToJsonString();
     }
@@ -948,30 +1047,40 @@ public class NewProjectTemplateTests
         string source = NewLocation();
         Project project = (await TestShell.Project.CreateProject(800, 600, new Rational(30), 44100, "Sample", source))!;
         ExportResult result = await ProjectPackageService.Current.ExportAsync(
-            project, TestShell.FontManager, TestShell.Decoders, packagePath);
+            project,
+            TestShell.FontManager,
+            TestShell.Decoders,
+            packagePath
+        );
         Assert.That(result.Success, Is.True);
         await TestReset.ResetShellAsync();
     }
 
     private static Type[] ToolsIn(EditViewModel editor, DockAnchor anchor)
     {
-        return editor.DockHost.Factory.GetAnchoredDock(anchor)?.VisibleDockables?
-                   .OfType<BeutlToolDockable>()
-                   .Select(tool => tool.ToolContext.Extension.GetType())
-                   .ToArray()
-               ?? [];
+        return editor
+            .DockHost.Factory.GetAnchoredDock(anchor)
+            ?.VisibleDockables?.OfType<BeutlToolDockable>()
+            .Select(tool => tool.ToolContext.Extension.GetType())
+            .ToArray()
+            ?? [];
     }
 
     // The tree of a sketch, with the shares rounded so the factory's and the sketch's agree.
-    private static string Describe(DockSketchNode node) => node switch
-    {
-        DockSketchPane pane => pane.Kind.ToString(),
-        DockSketchSplit split => (split.IsHorizontal ? "H(" : "V(")
-                                 + string.Join(",", split.Children.Select(child =>
-                                     $"{Math.Round(child.Proportion / split.Children.Sum(c => c.Proportion), 2)}:{Describe(child)}"))
-                                 + ")",
-        _ => "?",
-    };
+    private static string Describe(DockSketchNode node) =>
+        node switch
+        {
+            DockSketchPane pane => pane.Kind.ToString(),
+            DockSketchSplit split => (split.IsHorizontal ? "H(" : "V(")
+                + string.Join(
+                    ",",
+                    split.Children.Select(child =>
+                        $"{Math.Round(child.Proportion / split.Children.Sum(c => c.Proportion), 2)}:{Describe(child)}"
+                    )
+                )
+                + ")",
+            _ => "?",
+        };
 
     private static async Task SettleDialogAsync()
     {
@@ -980,21 +1089,21 @@ public class NewProjectTemplateTests
         HeadlessTestHelpers.Render(4);
     }
 
-    private static T Part<T>(Control control, string name) where T : Control
-        => control.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    private static T Part<T>(Control control, string name)
+        where T : Control => control.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
-    private static Rect Bounds(Control control, Visual relativeTo)
-        => new(control.TranslatePoint(default, relativeTo)!.Value, control.Bounds.Size);
+    private static Rect Bounds(Control control, Visual relativeTo) =>
+        new(control.TranslatePoint(default, relativeTo)!.Value, control.Bounds.Size);
 
     private sealed class NoGit : IProjectVersionControlInitializer
     {
-        public Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken)
-            => Task.FromResult(GitAvailability.NotInstalled);
+        public Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(GitAvailability.NotInstalled);
 
-        public Task<bool> InitializeCurrentProjectAsync(Project expectedProject, CancellationToken cancellationToken)
-            => Task.FromResult(false);
+        public Task<bool> InitializeCurrentProjectAsync(Project expectedProject, CancellationToken cancellationToken) =>
+            Task.FromResult(false);
 
-        public INewProjectVersionControlSetup BeginNewProject()
-            => throw new InvalidOperationException("Git is not available.");
+        public INewProjectVersionControlSetup BeginNewProject() =>
+            throw new InvalidOperationException("Git is not available.");
     }
 }

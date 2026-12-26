@@ -29,7 +29,8 @@ public sealed class AppUpdateControllerTests
     private string _fileName = null!;
 
     // onUIThread, when given, records for each notification whether it was shown from the UI thread.
-    private sealed class RecordingHandler(List<Notification> shown, List<bool>? onUIThread = null) : INotificationServiceHandler
+    private sealed class RecordingHandler(List<Notification> shown, List<bool>? onUIThread = null)
+        : INotificationServiceHandler
     {
         public void Show(Notification notification)
         {
@@ -50,58 +51,92 @@ public sealed class AppUpdateControllerTests
     public void TearDown()
     {
         string file = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", _fileName);
-        if (File.Exists(file)) File.Delete(file);
+        if (File.Exists(file))
+            File.Delete(file);
     }
 
-    private AppUpdateResponse Update(string? url = null, bool mustLatest = false, bool hasDownload = true) => new()
-    {
-        LatestVersion = "2.0.0",
-        Url = url,
-        DownloadUrl = hasDownload ? "https://downloads.example.test/" + _fileName : null,
-        IsLatest = false,
-        MustLatest = mustLatest,
-    };
+    private AppUpdateResponse Update(string? url = null, bool mustLatest = false, bool hasDownload = true) =>
+        new()
+        {
+            LatestVersion = "2.0.0",
+            Url = url,
+            DownloadUrl = hasDownload ? "https://downloads.example.test/" + _fileName : null,
+            IsLatest = false,
+            MustLatest = mustLatest,
+        };
 
     // The installer type needs no unpacking, so it is ready as soon as it has downloaded.
     private static UpdateDialogViewModel ViewModel(
-        AppUpdateResponse update, HttpMessageHandler handler, string type = "installer", Func<bool>? claimUpdateFolders = null,
-        Func<string, CancellationToken, Task<int>>? prepareExtensions = null, FlatpakUpdater? flatpak = null, TimeProvider? timeProvider = null)
-        => new(update, TestShell.Configuration.UpdateConfig, flatpak != null, flatpak, httpClient: new HttpClient(handler), loadMetadata: () => Task.FromResult<AssetMetadataJson?>(new AssetMetadataJson
-        {
-            Id = "test",
-            OS = "test",
-            Arch = "test",
-            Version = "2.0.0",
-            Standalone = "false",
-            Type = type,
-        }), claimUpdateFolders: claimUpdateFolders, prepareExtensions: prepareExtensions, timeProvider: timeProvider);
+        AppUpdateResponse update,
+        HttpMessageHandler handler,
+        string type = "installer",
+        Func<bool>? claimUpdateFolders = null,
+        Func<string, CancellationToken, Task<int>>? prepareExtensions = null,
+        FlatpakUpdater? flatpak = null,
+        TimeProvider? timeProvider = null
+    ) =>
+        new(
+            update,
+            TestShell.Configuration.UpdateConfig,
+            flatpak != null,
+            flatpak,
+            httpClient: new HttpClient(handler),
+            loadMetadata: () =>
+                Task.FromResult<AssetMetadataJson?>(
+                    new AssetMetadataJson
+                    {
+                        Id = "test",
+                        OS = "test",
+                        Arch = "test",
+                        Version = "2.0.0",
+                        Standalone = "false",
+                        Type = type,
+                    }
+                ),
+            claimUpdateFolders: claimUpdateFolders,
+            prepareExtensions: prepareExtensions,
+            timeProvider: timeProvider
+        );
 
     [AvaloniaTest]
     [TestCase(false, false)]
     [TestCase(true, false)]
     [TestCase(false, true)]
     [TestCase(true, true)]
-    public async Task Stalled_extension_preparation_leaves_the_app_update_installable_unless_canceled(bool flatpak, bool cancelUpdate)
+    public async Task Stalled_extension_preparation_leaves_the_app_update_installable_unless_canceled(
+        bool flatpak,
+        bool cancelUpdate
+    )
     {
-        if (flatpak && OperatingSystem.IsWindows()) Assert.Ignore("Flatpak uses Unix paths.");
+        if (flatpak && OperatingSystem.IsWindows())
+            Assert.Ignore("Flatpak uses Unix paths.");
         var clock = new FakeTimeProvider();
         var reading = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
         var finishRead = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var setting = TestShell.Configuration.UpdateConfig.ExtensionUpdates;
         var previous = setting.Value;
-        var updater = flatpak ? new FlatpakUpdater($"""
-            [Instance]
-            arch=x86_64
-            branch=master
-            app-path=/app/files
-            instance-path={BeutlEnvironment.GetHomeDirectoryPath()}
-            """) : null;
-        var vm = ViewModel(Update(), new Handler(HttpStatusCode.OK), flatpak: updater, timeProvider: clock,
+        var updater = flatpak
+            ? new FlatpakUpdater(
+                $"""
+                [Instance]
+                arch=x86_64
+                branch=master
+                app-path=/app/files
+                instance-path={BeutlEnvironment.GetHomeDirectoryPath()}
+                """
+            )
+            : null;
+        var vm = ViewModel(
+            Update(),
+            new Handler(HttpStatusCode.OK),
+            flatpak: updater,
+            timeProvider: clock,
             prepareExtensions: (_, token) =>
             {
                 reading.SetResult(token);
                 return finishRead.Task;
-            });
+            }
+        );
         try
         {
             setting.Value = ExtensionUpdateMode.WithAppUpdate;
@@ -110,8 +145,10 @@ public sealed class AppUpdateControllerTests
             clock.Advance(TimeSpan.FromSeconds(29));
             Assert.That(transfer.IsCancellationRequested, Is.False);
             Assert.That(vm.Phase.Value, Is.EqualTo(AppUpdatePhase.Preparing));
-            if (cancelUpdate) vm.Cancel();
-            else clock.Advance(TimeSpan.FromSeconds(1));
+            if (cancelUpdate)
+                vm.Cancel();
+            else
+                clock.Advance(TimeSpan.FromSeconds(1));
 
             if (cancelUpdate)
             {
@@ -120,7 +157,10 @@ public sealed class AppUpdateControllerTests
             }
             else
             {
-                await HeadlessTestHelpers.WaitUntilAsync(() => vm.Phase.Value == AppUpdatePhase.Ready, TimeSpan.FromSeconds(2));
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => vm.Phase.Value == AppUpdatePhase.Ready,
+                    TimeSpan.FromSeconds(2)
+                );
                 Assert.That(vm.IsPrimaryButtonEnabled.Value, Is.True);
             }
             Assert.That(transfer.IsCancellationRequested, Is.True);
@@ -131,7 +171,8 @@ public sealed class AppUpdateControllerTests
         {
             vm.Cancel();
             finishRead.TrySetResult(1);
-            if (vm.UpdateTask != null) await vm.UpdateTask;
+            if (vm.UpdateTask != null)
+                await vm.UpdateTask;
             setting.Value = previous;
         }
     }
@@ -140,7 +181,11 @@ public sealed class AppUpdateControllerTests
     [TestCase(ExtensionUpdateMode.NotifyOnly, 3, false)]
     [TestCase(ExtensionUpdateMode.WithAppUpdate, 3, true)]
     [TestCase(ExtensionUpdateMode.Always, 0, false)]
-    public async Task Ready_update_includes_only_prepared_extensions(ExtensionUpdateMode mode, int count, bool showCount)
+    public async Task Ready_update_includes_only_prepared_extensions(
+        ExtensionUpdateMode mode,
+        int count,
+        bool showCount
+    )
     {
         var setting = TestShell.Configuration.UpdateConfig.ExtensionUpdates;
         ExtensionUpdateMode previous = setting.Value;
@@ -149,12 +194,14 @@ public sealed class AppUpdateControllerTests
             setting.Value = mode;
             string? requestedHost = null;
             UpdateDialogViewModel? vm = null;
-            var controller = new AppUpdateController(update =>
-                vm = ViewModel(update, new Handler(HttpStatusCode.OK), prepareExtensions: (version, _) =>
-                {
-                    requestedHost = version;
-                    return Task.FromResult(count);
-                }), _notifications);
+            var controller = new AppUpdateController(
+                update => vm = ViewModel(update, new Handler(HttpStatusCode.OK), prepareExtensions: (version, _) =>
+                    {
+                        requestedHost = version;
+                        return Task.FromResult(count);
+                    }),
+                _notifications
+            );
             controller.StartInBackground(Update(mustLatest: true));
             await vm!.UpdateTask!;
             HeadlessTestHelpers.Settle();
@@ -162,8 +209,10 @@ public sealed class AppUpdateControllerTests
             Assert.That(requestedHost, Is.EqualTo(mode == ExtensionUpdateMode.NotifyOnly ? null : "2.0.0"));
             Assert.That(vm.IncludedExtensions, Is.EqualTo(summary));
             string message = "Beutl 2.0.0" + Environment.NewLine + MessageStrings.UpgradeRequired;
-            Assert.That(_shown.Single(n => n.Title == MessageStrings.UpdateReady_Title).Message,
-                Is.EqualTo(showCount ? message + Environment.NewLine + summary : message));
+            Assert.That(
+                _shown.Single(n => n.Title == MessageStrings.UpdateReady_Title).Message,
+                Is.EqualTo(showCount ? message + Environment.NewLine + summary : message)
+            );
 
             if (showCount)
             {
@@ -174,11 +223,23 @@ public sealed class AppUpdateControllerTests
                 try
                 {
                     HeadlessTestHelpers.Render(3);
-                    Assert.That(dialog.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == summary), Is.True);
+                    Assert.That(
+                        dialog
+                            .GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Any(t => t.IsEffectivelyVisible && t.Text == summary),
+                        Is.True
+                    );
                     HeadlessCapture.SaveIfRequested(window, "extension-updates", "ready");
                     setting.Value = ExtensionUpdateMode.NotifyOnly;
                     HeadlessTestHelpers.Render();
-                    Assert.That(dialog.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == summary), Is.False);
+                    Assert.That(
+                        dialog
+                            .GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Any(t => t.IsEffectivelyVisible && t.Text == summary),
+                        Is.False
+                    );
                 }
                 finally
                 {
@@ -200,12 +261,23 @@ public sealed class AppUpdateControllerTests
     public async Task WithAutoDownloadOffTheUserCanDownloadAndThenChooseWhenToInstall(bool mustLatest)
     {
         UpdateDialogViewModel? vm = null;
-        var controller = new AppUpdateController(update => vm = ViewModel(update, new Handler(HttpStatusCode.OK)), _notifications);
+        var controller = new AppUpdateController(
+            update => vm = ViewModel(update, new Handler(HttpStatusCode.OK)),
+            _notifications
+        );
 
-        await CheckForUpdatesTask.HandleUpdateCheckAsync(null, Update(mustLatest: mustLatest), controller, _notifications);
+        await CheckForUpdatesTask.HandleUpdateCheckAsync(
+            null,
+            Update(mustLatest: mustLatest),
+            controller,
+            _notifications
+        );
         Assert.That(vm, Is.Null);
         Notification available = _shown.Single();
-        Assert.That(available.Title, Is.EqualTo(mustLatest ? MessageStrings.UpgradeRequired : MessageStrings.NewVersionAvailable));
+        Assert.That(
+            available.Title,
+            Is.EqualTo(mustLatest ? MessageStrings.UpgradeRequired : MessageStrings.NewVersionAvailable)
+        );
         available.Actions!.Single(action => action.Text == MessageStrings.UpdateAction_Download).Callback();
         await vm!.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
         HeadlessTestHelpers.Settle();
@@ -214,10 +286,17 @@ public sealed class AppUpdateControllerTests
         Assert.Multiple(() =>
         {
             Assert.That(ready.Title, Is.EqualTo(MessageStrings.UpdateReady_Title));
-            Assert.That(ready.Actions!.Select(action => action.Text), Is.EqualTo(new[]
-            {
-                MessageStrings.UpdateAction_RestartAndUpdate, MessageStrings.UpdateAction_UpdateOnQuit, MessageStrings.ReleaseNotes,
-            }));
+            Assert.That(
+                ready.Actions!.Select(action => action.Text),
+                Is.EqualTo(
+                    new[]
+                    {
+                        MessageStrings.UpdateAction_RestartAndUpdate,
+                        MessageStrings.UpdateAction_UpdateOnQuit,
+                        MessageStrings.ReleaseNotes,
+                    }
+                )
+            );
         });
     }
 
@@ -233,15 +312,18 @@ public sealed class AppUpdateControllerTests
         var view = new MainView { DataContext = TestShell.MainViewModel };
         _notifications = new NotificationService(new NotificationServiceHandler(() => view));
         var controller = new AppUpdateController(
-            update => vm = ViewModel(update, new Handler(release.Task, HttpStatusCode.OK)), _notifications,
-            downloadsAutomatically: () => true);
+            update => vm = ViewModel(update, new Handler(release.Task, HttpStatusCode.OK)),
+            _notifications,
+            downloadsAutomatically: () => true
+        );
 
         var window = new Window { Width = 1000, Height = 600 };
         try
         {
             window.Show();
             window.Content = view;
-            await CheckForUpdatesTask.HandleUpdateCheckAsync(null, Update(mustLatest: mustLatest), controller, _notifications)
+            await CheckForUpdatesTask
+                .HandleUpdateCheckAsync(null, Update(mustLatest: mustLatest), controller, _notifications)
                 .WaitAsync(TimeSpan.FromSeconds(5));
 
             async Task<Notification> VisibleNotice(string title)
@@ -255,14 +337,23 @@ public sealed class AppUpdateControllerTests
             }
 
             Notification downloading = await VisibleNotice(MessageStrings.UpdateDownloading_Title);
-            HeadlessCapture.SaveIfRequested(view, nameof(AppUpdateControllerTests), $"downloading-required-{mustLatest}");
-            string message = mustLatest ? $"Beutl 2.0.0{Environment.NewLine}{MessageStrings.UpgradeRequired}" : "Beutl 2.0.0";
+            HeadlessCapture.SaveIfRequested(
+                view,
+                nameof(AppUpdateControllerTests),
+                $"downloading-required-{mustLatest}"
+            );
+            string message = mustLatest
+                ? $"Beutl 2.0.0{Environment.NewLine}{MessageStrings.UpgradeRequired}"
+                : "Beutl 2.0.0";
             Assert.Multiple(() =>
             {
                 Assert.That(downloading.Message, Is.EqualTo(message));
                 Assert.That(downloading.Type, Is.EqualTo(NotificationType.Information));
                 Assert.That(downloading.Expiration, Is.Null);
-                Assert.That(downloading.Actions!.Select(action => action.Text), Is.EqualTo(new[] { MessageStrings.ReleaseNotes }));
+                Assert.That(
+                    downloading.Actions!.Select(action => action.Text),
+                    Is.EqualTo(new[] { MessageStrings.ReleaseNotes })
+                );
                 Assert.That(downloading.CancellationToken.IsCancellationRequested, Is.False);
             });
 
@@ -278,7 +369,8 @@ public sealed class AppUpdateControllerTests
         {
             vm?.Cancel();
             release.TrySetResult();
-            if (vm?.UpdateTask is { } task) await task;
+            if (vm?.UpdateTask is { } task)
+                await task;
             view.DataContext = null;
             window.Close();
         }
@@ -290,11 +382,25 @@ public sealed class AppUpdateControllerTests
     public async Task AReleaseWithoutADownloadOffersItsReleasePage(bool legacy)
     {
         var controller = new AppUpdateController(
-            _ => throw new AssertionException("There is no file to download."), _notifications, downloadsAutomatically: () => true);
+            _ => throw new AssertionException("There is no file to download."),
+            _notifications,
+            downloadsAutomatically: () => true
+        );
         AppUpdateResponse update = Update("https://example.test/releases/2.0.0", hasDownload: false);
-        var v1 = new CheckForUpdatesResponse { LatestVersion = update.LatestVersion, Url = update.Url!, IsLatest = false, MustLatest = false };
+        var v1 = new CheckForUpdatesResponse
+        {
+            LatestVersion = update.LatestVersion,
+            Url = update.Url!,
+            IsLatest = false,
+            MustLatest = false,
+        };
 
-        await CheckForUpdatesTask.HandleUpdateCheckAsync(legacy ? v1 : null, legacy ? null : update, controller, _notifications);
+        await CheckForUpdatesTask.HandleUpdateCheckAsync(
+            legacy ? v1 : null,
+            legacy ? null : update,
+            controller,
+            _notifications
+        );
         Notification notice = _shown.Single();
         Assert.That(notice.Title, Is.EqualTo(MessageStrings.NewVersionAvailable));
         Assert.That(notice.Actions!.Select(action => action.Text), Is.EqualTo(new[] { MessageStrings.ReleaseNotes }));
@@ -306,7 +412,10 @@ public sealed class AppUpdateControllerTests
     public async Task TheReadyNotificationOffersTheReleaseNotesAndStays()
     {
         UpdateDialogViewModel? vm = null;
-        var controller = new AppUpdateController(update => vm = ViewModel(update, new Handler(HttpStatusCode.OK)), _notifications);
+        var controller = new AppUpdateController(
+            update => vm = ViewModel(update, new Handler(HttpStatusCode.OK)),
+            _notifications
+        );
 
         controller.StartInBackground(Update("https://example.test/releases/2.0.0"));
         await vm!.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
@@ -315,10 +424,17 @@ public sealed class AppUpdateControllerTests
         NotificationAction[] actions = [.. _shown[^1].Actions!];
         Assert.Multiple(() =>
         {
-            Assert.That(actions.Select(action => action.Text), Is.EqualTo(new[]
-            {
-                MessageStrings.UpdateAction_RestartAndUpdate, MessageStrings.UpdateAction_UpdateOnQuit, MessageStrings.ReleaseNotes,
-            }));
+            Assert.That(
+                actions.Select(action => action.Text),
+                Is.EqualTo(
+                    new[]
+                    {
+                        MessageStrings.UpdateAction_RestartAndUpdate,
+                        MessageStrings.UpdateAction_UpdateOnQuit,
+                        MessageStrings.ReleaseNotes,
+                    }
+                )
+            );
             Assert.That(actions[^1].DismissOnInvoke, Is.False);
         });
     }
@@ -331,13 +447,19 @@ public sealed class AppUpdateControllerTests
         var onUIThread = new List<bool>();
         _notifications = new NotificationService(new RecordingHandler(_shown, onUIThread));
         UpdateDialogViewModel? vm = null;
-        var controller = new AppUpdateController(update => vm = ViewModel(update, new Handler(HttpStatusCode.OK)), _notifications);
+        var controller = new AppUpdateController(
+            update => vm = ViewModel(update, new Handler(HttpStatusCode.OK)),
+            _notifications
+        );
 
         controller.StartInBackground(Update());
         await vm!.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
         HeadlessTestHelpers.Settle();
 
-        Assert.That(_shown.Select(n => n.Title), Is.EqualTo(new[] { MessageStrings.UpdateDownloading_Title, MessageStrings.UpdateReady_Title }));
+        Assert.That(
+            _shown.Select(n => n.Title),
+            Is.EqualTo(new[] { MessageStrings.UpdateDownloading_Title, MessageStrings.UpdateReady_Title })
+        );
         Assert.That(onUIThread, Is.EqualTo(new[] { true, true }));
     }
 
@@ -345,7 +467,10 @@ public sealed class AppUpdateControllerTests
     public async Task TheStatusCarriesTheDownloadProgressOnlyWhileItRuns()
     {
         UpdateDialogViewModel? vm = null;
-        var controller = new AppUpdateController(update => vm = ViewModel(update, new Handler(HttpStatusCode.OK)), _notifications);
+        var controller = new AppUpdateController(
+            update => vm = ViewModel(update, new Handler(HttpStatusCode.OK)),
+            _notifications
+        );
         var progress = new List<double?>();
         using IDisposable subscription = controller.Status.Subscribe(status => progress.Add(status.Progress));
 
@@ -360,8 +485,10 @@ public sealed class AppUpdateControllerTests
     public async Task AFailedUpdateNotifiesAndItsRetryReachesReady()
     {
         UpdateDialogViewModel? vm = null;
-        var controller = new AppUpdateController(update =>
-            vm = ViewModel(update, new Handler(HttpStatusCode.InternalServerError, HttpStatusCode.OK)), _notifications);
+        var controller = new AppUpdateController(
+            update => vm = ViewModel(update, new Handler(HttpStatusCode.InternalServerError, HttpStatusCode.OK)),
+            _notifications
+        );
 
         controller.StartInBackground(Update());
         await vm!.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
@@ -383,12 +510,15 @@ public sealed class AppUpdateControllerTests
     public async Task ACanceledUpdateWithdrawsWhatOffersItAndCanStartAgain()
     {
         var created = new List<UpdateDialogViewModel>();
-        var controller = new AppUpdateController(update =>
-        {
-            var vm = ViewModel(update, new Handler(HttpStatusCode.OK));
-            created.Add(vm);
-            return vm;
-        }, _notifications);
+        var controller = new AppUpdateController(
+            update =>
+            {
+                var vm = ViewModel(update, new Handler(HttpStatusCode.OK));
+                created.Add(vm);
+                return vm;
+            },
+            _notifications
+        );
         AppUpdateStatus? status = null;
         using IDisposable subscription = controller.Status.Subscribe(value => status = value);
 
@@ -453,7 +583,8 @@ public sealed class AppUpdateControllerTests
         await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.That(vm.Phase.Value, Is.EqualTo(AppUpdatePhase.Ready));
         // Scheduling needs the window's shell and the platform's installer, which the headless host has neither of.
-        typeof(UpdateDialogViewModel).GetField("_installOnQuit", BindingFlags.NonPublic | BindingFlags.Instance)!
+        typeof(UpdateDialogViewModel)
+            .GetField("_installOnQuit", BindingFlags.NonPublic | BindingFlags.Instance)!
             .SetValue(vm, true);
         var dialog = new UpdateDialog { DataContext = vm };
         var window = new Window { Width = 800, Height = 500 };
@@ -483,8 +614,13 @@ public sealed class AppUpdateControllerTests
     public async Task AMetadataFailureOffersRetry()
     {
         using var client = new HttpClient(new Handler(HttpStatusCode.OK));
-        var vm = new UpdateDialogViewModel(Update(), TestShell.Configuration.UpdateConfig, false, httpClient: client,
-            loadMetadata: () => throw new IOException("metadata is unreadable"));
+        var vm = new UpdateDialogViewModel(
+            Update(),
+            TestShell.Configuration.UpdateConfig,
+            false,
+            httpClient: client,
+            loadMetadata: () => throw new IOException("metadata is unreadable")
+        );
 
         vm.Start();
         await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
@@ -503,8 +639,13 @@ public sealed class AppUpdateControllerTests
     {
         var handler = new Handler(HttpStatusCode.OK);
         using var client = new HttpClient(handler);
-        var vm = new UpdateDialogViewModel(Update(), TestShell.Configuration.UpdateConfig, false, httpClient: client,
-            loadMetadata: () => Task.FromResult<AssetMetadataJson?>(null));
+        var vm = new UpdateDialogViewModel(
+            Update(),
+            TestShell.Configuration.UpdateConfig,
+            false,
+            httpClient: client,
+            loadMetadata: () => Task.FromResult<AssetMetadataJson?>(null)
+        );
 
         vm.Start();
         await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
@@ -527,8 +668,10 @@ public sealed class AppUpdateControllerTests
         bool claimed = false;
         var handler = new Handler(HttpStatusCode.NotFound);
         UpdateDialogViewModel? vm = null;
-        var controller = new AppUpdateController(update =>
-            vm = ViewModel(update, handler, type: "app", claimUpdateFolders: () => claimed), _notifications);
+        var controller = new AppUpdateController(
+            update => vm = ViewModel(update, handler, type: "app", claimUpdateFolders: () => claimed),
+            _notifications
+        );
 
         controller.StartInBackground(Update());
         await vm!.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
@@ -575,21 +718,27 @@ public sealed class AppUpdateControllerTests
     {
         string text = UpdateDialogViewModel.FormatDownloadProgress(512, 1024);
 
-        Assert.That(text, Is.EqualTo(
-            $"{MessageStrings.Downloading} 50% ({StringFormats.ToHumanReadableSize(512)} / {StringFormats.ToHumanReadableSize(1024)})"));
+        Assert.That(
+            text,
+            Is.EqualTo(
+                $"{MessageStrings.Downloading} 50% ({StringFormats.ToHumanReadableSize(512)} / {StringFormats.ToHumanReadableSize(1024)})"
+            )
+        );
     }
 
     private sealed class Handler(Task release, params HttpStatusCode[] codes) : HttpMessageHandler
     {
         private int _next;
 
-        public Handler(params HttpStatusCode[] codes) : this(Task.CompletedTask, codes)
-        {
-        }
+        public Handler(params HttpStatusCode[] codes)
+            : this(Task.CompletedTask, codes) { }
 
         public int Requests => _next;
 
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken token
+        )
         {
             await release.WaitAsync(token);
             HttpStatusCode code = codes[Math.Min(_next++, codes.Length - 1)];

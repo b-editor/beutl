@@ -45,7 +45,9 @@ public sealed class SettingsSyncLanguageNotifierTests
         first.Configuration.ViewConfig.UICulture.Value = running;
         await first.Service.SyncNowAsync();
         await second.Service.SyncNowAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() => Equals(second.Configuration.ViewConfig.UICulture.Value, running));
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            Equals(second.Configuration.ViewConfig.UICulture.Value, running)
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(notifications.All, Has.Count.EqualTo(1));
     }

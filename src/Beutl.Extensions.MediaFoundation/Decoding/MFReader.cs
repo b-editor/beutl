@@ -1,28 +1,25 @@
 ﻿using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.Versioning;
-
 using Beutl.Audio;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Pixel;
 using Beutl.Media.Source;
-
 using Microsoft.Extensions.Logging;
-
 using NAudio.Wave;
 using SkiaSharp;
 using Vortice.MediaFoundation;
-
 using static NAudio.Wave.MediaFoundationReader;
-
 using AudioBuffer = Beutl.Audio.AudioBuffer;
 
 #if MF_BUILD_IN
 namespace Beutl.Embedding.MediaFoundation.Decoding;
+
 #else
 namespace Beutl.Extensions.MediaFoundation.Decoding;
+
 #endif
 
 // Media Foundation and NAudio.Wasapi exist only on Windows.
@@ -42,9 +39,7 @@ public class MFReader : MediaReader
     private readonly ISampleProvider? _provider;
 
     public MFReader(string file, MediaOptions options, MFDecodingExtension extension)
-        : this(file, options, extension, CreateVideoDecoder, CreateAudioReader)
-    {
-    }
+        : this(file, options, extension, CreateVideoDecoder, CreateAudioReader) { }
 
     internal MFReader(
         string file,
@@ -52,7 +47,8 @@ public class MFReader : MediaReader
         MFDecodingExtension extension,
         Func<string, MFDecodingExtension, IMediaFoundationVideoDecoder> createVideoDecoder,
         Func<string, MediaFoundationReaderSettings, MediaFoundationReader> createAudioReader,
-        Func<string, bool>? hasAudioStream = null)
+        Func<string, bool>? hasAudioStream = null
+    )
     {
         ArgumentNullException.ThrowIfNull(createVideoDecoder);
         ArgumentNullException.ThrowIfNull(createAudioReader);
@@ -71,13 +67,17 @@ public class MFReader : MediaReader
                         info.VideoFormatName ?? "Unknown",
                         info.TotalFrameCount,
                         info.DisplaySize,
-                        new Rational(info.Fps.Numerator, info.Fps.Denominator))
+                        new Rational(info.Fps.Numerator, info.Fps.Denominator)
+                    )
                     {
                         ColorTags = info.Color,
                         DetectedFieldOrder = info.DetectedFieldOrder,
                         DeinterlaceStatus = options.Deinterlace.GetFallbackStatus(info.DetectedFieldOrder),
                     };
-                    _colorSpace = BitmapColorSpaceMapping.BuildTargetColorSpace(info.Color.Transfer, info.Color.Primaries);
+                    _colorSpace = BitmapColorSpaceMapping.BuildTargetColorSpace(
+                        info.Color.Transfer,
+                        info.Color.Primaries
+                    );
                     HasVideo = true;
                 }
                 catch (NoVideoStreamException) when (options.StreamsToLoad.HasFlag(MediaMode.Audio))
@@ -100,10 +100,10 @@ public class MFReader : MediaReader
                 }
                 else
                 {
-                    _audioReader = createAudioReader(_file, new MediaFoundationReaderSettings
-                    {
-                        RequestFloatOutput = true
-                    });
+                    _audioReader = createAudioReader(
+                        _file,
+                        new MediaFoundationReaderSettings { RequestFloatOutput = true }
+                    );
                     _waveFormat = _audioReader.WaveFormat;
                     _provider = _audioReader.ToSampleProvider();
 
@@ -111,9 +111,10 @@ public class MFReader : MediaReader
                         CodecName: _waveFormat.Encoding.ToString(),
                         Duration: new Rational(_audioReader.Length, _waveFormat.AverageBytesPerSecond),
                         SampleRate: _waveFormat.SampleRate,
-                        NumChannels: _waveFormat.Channels)
+                        NumChannels: _waveFormat.Channels
+                    )
                     {
-                        ChannelLayout = ReadChannelLayout(_file, _waveFormat)
+                        ChannelLayout = ReadChannelLayout(_file, _waveFormat),
                     };
                     HasAudio = true;
                 }
@@ -129,11 +130,11 @@ public class MFReader : MediaReader
         }
     }
 
-    private static IMediaFoundationVideoDecoder CreateVideoDecoder(string file, MFDecodingExtension extension)
-        => new MFDecoder(file, extension);
+    private static IMediaFoundationVideoDecoder CreateVideoDecoder(string file, MFDecodingExtension extension) =>
+        new MFDecoder(file, extension);
 
-    private static MediaFoundationReader CreateAudioReader(string file, MediaFoundationReaderSettings settings)
-        => new(file, settings);
+    private static MediaFoundationReader CreateAudioReader(string file, MediaFoundationReaderSettings settings) =>
+        new(file, settings);
 
     private static AudioChannelLayout ReadChannelLayout(string file, WaveFormat format)
     {
@@ -244,12 +245,23 @@ public class MFReader : MediaReader
         // Convert the stored rows before stretching their opaque BGRA pixels to the display size.
         using var stored = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque);
         ConvertToBgra(stored.GetPixels(), stored.RowBytes);
-        using var destination = new SKPixmap(stored.Info.WithSize(display.Width, display.Height), display.Data, display.RowBytes);
+        using var destination = new SKPixmap(
+            stored.Info.WithSize(display.Width, display.Height),
+            display.Data,
+            display.RowBytes
+        );
         return stored.ScalePixels(destination, new SKSamplingOptions(SKFilterMode.Linear));
 
         void ConvertToBgra(nint pixels, int rowBytes) =>
-            YuvConversion.Yuy2ToBgra(yuy2, (byte*)pixels, rowBytes, width, height,
-                info.Color.Matrix == VideoColorMatrix.Bt709, info.Color.Range == VideoColorRange.Full);
+            YuvConversion.Yuy2ToBgra(
+                yuy2,
+                (byte*)pixels,
+                rowBytes,
+                width,
+                height,
+                info.Color.Matrix == VideoColorMatrix.Bt709,
+                info.Color.Range == VideoColorRange.Full
+            );
     }
 
     public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)

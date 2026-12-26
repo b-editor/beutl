@@ -30,14 +30,20 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
         int height,
         TextureFormat format,
         ImageUsageFlags usage,
-        int sampleCount = 1)
-        : this(context, width, height, format, usage, null, sampleCount)
-    {
-    }
+        int sampleCount = 1
+    )
+        : this(context, width, height, format, usage, null, sampleCount) { }
 
     // A graph subresource owns only its view; its parent owns the shared image and memory.
-    protected VulkanTexture2D(VulkanContext context, int width, int height, TextureFormat format,
-        Silk.NET.Vulkan.Image image, ImageView view, ImageUsageFlags usage)
+    protected VulkanTexture2D(
+        VulkanContext context,
+        int width,
+        int height,
+        TextureFormat format,
+        Silk.NET.Vulkan.Image image,
+        ImageView view,
+        ImageUsageFlags usage
+    )
     {
         _context = context;
         _width = width;
@@ -55,7 +61,8 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
         TextureFormat format,
         ImageUsageFlags usage,
         void* pNext,
-        int sampleCount = 1)
+        int sampleCount = 1
+    )
     {
         _context = context;
         _width = width;
@@ -67,8 +74,17 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
         var vk = context.Vk;
         var device = context.Device;
 
-        _image = context.CreateTextureImage(format, width, height, arrayLayers: 1, usage, flags: 0, pNext, "image",
-            samples: (SampleCountFlags)SampleCount);
+        _image = context.CreateTextureImage(
+            format,
+            width,
+            height,
+            arrayLayers: 1,
+            usage,
+            flags: 0,
+            pNext,
+            "image",
+            samples: (SampleCountFlags)SampleCount
+        );
 
         _memory = context.AllocateAndBindImageMemory(_image, "image", out ulong allocationSize);
         _allocationSize = allocationSize;
@@ -77,8 +93,15 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
         if (result == Result.Success && SampleCount > 1 && format.HasStencil())
         {
             // A sampled depth/stencil view must select just one aspect.
-            result = context.TryCreateImageView(_image, format, ImageViewType.Type2D, 0, 1, out _sampledDepthView,
-                aspectMask: ImageAspectFlags.DepthBit);
+            result = context.TryCreateImageView(
+                _image,
+                format,
+                ImageViewType.Type2D,
+                0,
+                1,
+                out _sampledDepthView,
+                aspectMask: ImageAspectFlags.DepthBit
+            );
             if (result != Result.Success)
                 vk.DestroyImageView(device, _imageView, null);
         }
@@ -130,7 +153,8 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
             ImageAspectFlags.ColorBit,
             destinationArrayLayer: 0,
             (uint)_width,
-            (uint)_height);
+            (uint)_height
+        );
 
         TransitionTo(ImageLayout.ShaderReadOnlyOptimal);
         _hasTransparentContents = false;
@@ -153,7 +177,8 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
             _context,
             bufferSize,
             BufferUsage.TransferDestination,
-            MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+            MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+        );
 
         _context.RecordCommands(cmd =>
         {
@@ -167,19 +192,29 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
                     AspectMask = VulkanContext.GetCopyAspectMask(_format),
                     MipLevel = 0,
                     BaseArrayLayer = 0,
-                    LayerCount = 1
+                    LayerCount = 1,
                 },
                 ImageOffset = new Offset3D(0, 0, 0),
-                ImageExtent = new Extent3D((uint)_width, (uint)_height, 1)
+                ImageExtent = new Extent3D((uint)_width, (uint)_height, 1),
             };
 
             // ReSharper disable once AccessToDisposedClosure
             _context.Vk.CmdCopyImageToBuffer(
-                cmd, _image, ImageLayout.TransferSrcOptimal, stagingBuffer.Handle, 1, &region);
+                cmd,
+                _image,
+                ImageLayout.TransferSrcOptimal,
+                stagingBuffer.Handle,
+                1,
+                &region
+            );
         });
 
         // Restore the sampled layout in the same batch, then wait before mapping the staging buffer.
-        TransitionTo(_format.IsDepthFormat() && previousLayout != ImageLayout.Undefined ? previousLayout : ImageLayout.ShaderReadOnlyOptimal);
+        TransitionTo(
+            _format.IsDepthFormat() && previousLayout != ImageLayout.Undefined
+                ? previousLayout
+                : ImageLayout.ShaderReadOnlyOptimal
+        );
         _context.FlushCommands(waitForCompletion: true);
 
         var srcPtr = stagingBuffer.Map();
@@ -193,8 +228,10 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
     /// The default usage of renderer-owned color textures, including those shared with Skia.
     /// </summary>
     internal const ImageUsageFlags ColorTextureUsage =
-        ImageUsageFlags.ColorAttachmentBit | ImageUsageFlags.SampledBit |
-        ImageUsageFlags.TransferSrcBit | ImageUsageFlags.TransferDstBit;
+        ImageUsageFlags.ColorAttachmentBit
+        | ImageUsageFlags.SampledBit
+        | ImageUsageFlags.TransferSrcBit
+        | ImageUsageFlags.TransferDstBit;
 
     /// <summary>
     /// The layout established before handing backend writes to Skia for drawing.
@@ -209,20 +246,26 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
     /// allocation clear must replace Undefined before the first Skia access, otherwise Skia is allowed
     /// to discard that clear. The retained backend texture also observes transitions made by Skia.
     /// </remarks>
-    internal GRVkImageInfo CreateSkiaImageInfo() => new()
-    {
-        Image = _image.Handle,
-        Alloc = new GRVkAlloc { Memory = (ulong)_memory.Handle, Offset = 0, Size = _allocationSize },
-        ImageTiling = (uint)ImageTiling.Optimal,
-        ImageLayout = (uint)_currentLayout,
-        Format = (uint)_format.ToVulkanFormat(),
-        ImageUsageFlags = (uint)Usage,
-        SampleCount = 1,
-        LevelCount = 1,
-        CurrentQueueFamily = _context.GraphicsQueueFamilyIndex,
-        Protected = false,
-        SharingMode = (uint)SharingMode.Exclusive
-    };
+    internal GRVkImageInfo CreateSkiaImageInfo() =>
+        new()
+        {
+            Image = _image.Handle,
+            Alloc = new GRVkAlloc
+            {
+                Memory = (ulong)_memory.Handle,
+                Offset = 0,
+                Size = _allocationSize,
+            },
+            ImageTiling = (uint)ImageTiling.Optimal,
+            ImageLayout = (uint)_currentLayout,
+            Format = (uint)_format.ToVulkanFormat(),
+            ImageUsageFlags = (uint)Usage,
+            SampleCount = 1,
+            LevelCount = 1,
+            CurrentQueueFamily = _context.GraphicsQueueFamilyIndex,
+            Protected = false,
+            SharingMode = (uint)SharingMode.Exclusive,
+        };
 
     public virtual SKSurface CreateSkiaSurface()
     {
@@ -236,8 +279,14 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
         _skiaBackendTexture ??= new GRBackendTexture(_width, _height, CreateSkiaImageInfo());
 
         var grContext = _context.SkiaContext;
-        var surface = SKSurface.Create(grContext, _skiaBackendTexture, GRSurfaceOrigin.TopLeft, 1,
-            _format.ToSkiaColorType(), SKColorSpace.CreateSrgbLinear());
+        var surface = SKSurface.Create(
+            grContext,
+            _skiaBackendTexture,
+            GRSurfaceOrigin.TopLeft,
+            1,
+            _format.ToSkiaColorType(),
+            SKColorSpace.CreateSrgbLinear()
+        );
 
         if (surface == null)
         {
@@ -279,8 +328,7 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
             return;
         }
 
-        bool requiresSubmission = _currentLayout != SkiaInteropLayout
-            || RequiresVulkanToSkiaHandoff;
+        bool requiresSubmission = _currentLayout != SkiaInteropLayout || RequiresVulkanToSkiaHandoff;
         TransitionTo(SkiaInteropLayout);
         if (requiresSubmission)
         {
@@ -333,7 +381,8 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
         if (_format.IsDepthFormat())
         {
             throw new InvalidOperationException(
-                "A depth texture cannot be initialized with a transparent color clear.");
+                "A depth texture cannot be initialized with a transparent color clear."
+            );
         }
         if (_hasTransparentContents)
             return;
@@ -356,7 +405,8 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
                 ImageLayout.TransferDstOptimal,
                 &transparent,
                 1,
-                &range);
+                &range
+            );
         });
         _accessDomain = TextureAccessDomain.Vulkan;
         _hasTransparentContents = true;
@@ -397,7 +447,8 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
 
     public virtual void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         _skiaBackendTexture?.Dispose();
@@ -410,7 +461,10 @@ internal unsafe class VulkanTexture2D : ITexture2D, ITransparentClearableTexture
         _context.DeferRelease(() =>
         {
             // Only the shared context's canvases and reclaim queue wait for Skia's queued work before a texture goes.
-            if (_context.SkiaContextOrNull is { } skia && !ReferenceEquals(GraphicsContextFactory.SharedContext, _context))
+            if (
+                _context.SkiaContextOrNull is { } skia
+                && !ReferenceEquals(GraphicsContextFactory.SharedContext, _context)
+            )
             {
                 skia.Flush(true, true);
                 ImmediateCanvas.RecordFlush(ImmediateCanvasFlushKind.TextureRelease);

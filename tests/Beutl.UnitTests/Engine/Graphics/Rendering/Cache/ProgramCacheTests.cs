@@ -22,9 +22,13 @@ public sealed class ProgramCacheTests
         var context = new ProgramCacheContextKey(graphics, graphics, "test", graphics);
         var description = ShaderDescription.CurrentPixel(
             new SkslSource("half4 apply(half4 color) { return color; }", ShaderDescriptionKind.CurrentPixel),
-            new SpirvShaderLowering("#version 450\ninvalid shader", []), null);
-        void Acquire() => Beutl.UnitTests.Engine.Graphics.Backend.VulkanTestEnvironment.InvokeOnRenderThread(
-            () => SpirvShaderProgramCache.Acquire(cache, description, graphics, context).Dispose());
+            new SpirvShaderLowering("#version 450\ninvalid shader", []),
+            null
+        );
+        void Acquire() =>
+            Beutl.UnitTests.Engine.Graphics.Backend.VulkanTestEnvironment.InvokeOnRenderThread(() =>
+                SpirvShaderProgramCache.Acquire(cache, description, graphics, context).Dispose()
+            );
 
         Assert.Throws<InvalidOperationException>(Acquire);
         // Past the one-second cooldown the cache used to keep, the failed program is still not compiled again.
@@ -51,8 +55,7 @@ public sealed class ProgramCacheTests
     public void GetOrCreate_MergedProgramFactory_ReceivesColdProgramOnly()
     {
         using var cache = CreateCache(maxRetainedBytes: 64);
-        ShaderDescription description = ShaderDescription.CurrentPixel(
-            "half4 apply(half4 color) { return color; }");
+        ShaderDescription description = ShaderDescription.CurrentPixel("half4 apply(half4 color) { return color; }");
         SkslMergedProgram first = SkslSnippetMerger.Merge([description]);
         SkslMergedProgram equivalent = SkslSnippetMerger.Merge([description]);
         ProgramCacheContextKey context = Context("device-a", "context-a");
@@ -94,21 +97,27 @@ public sealed class ProgramCacheTests
         int nextId = 0;
 
         FakeProgram firstProgram;
-        using (ProgramCacheLease<FakeProgram> first = cache.GetOrCreate(
-                   firstIdentity,
-                   context,
-                   () => new FakeProgram(++nextId, 16),
-                   static factory => factory()))
+        using (
+            ProgramCacheLease<FakeProgram> first = cache.GetOrCreate(
+                firstIdentity,
+                context,
+                () => new FakeProgram(++nextId, 16),
+                static factory => factory()
+            )
+        )
         {
             firstProgram = first.Program;
             Assert.That(first.IsCacheHit, Is.False);
         }
 
-        using (ProgramCacheLease<FakeProgram> warmed = cache.GetOrCreate(
-                   equivalentIdentity,
-                   context,
-                   () => new FakeProgram(++nextId, 16),
-                   static factory => factory()))
+        using (
+            ProgramCacheLease<FakeProgram> warmed = cache.GetOrCreate(
+                equivalentIdentity,
+                context,
+                () => new FakeProgram(++nextId, 16),
+                static factory => factory()
+            )
+        )
         {
             Assert.Multiple(() =>
             {
@@ -136,9 +145,7 @@ public sealed class ProgramCacheTests
         using var cache = CreateCache(maxRetainedBytes: 64);
         ShaderProgramIdentity identity = Identity(SourceA);
         ProgramCacheContextKey context = Context("device-a", "context-a");
-        using (cache.GetOrCreate(identity, context, () => new FakeProgram(1, 16), static factory => factory()))
-        {
-        }
+        using (cache.GetOrCreate(identity, context, () => new FakeProgram(1, 16), static factory => factory())) { }
 
         for (int index = 0; index < 100; index++)
         {
@@ -146,7 +153,8 @@ public sealed class ProgramCacheTests
                 identity,
                 context,
                 "A warmed hit must not invoke its factory.",
-                static message => throw new AssertionException(message));
+                static message => throw new AssertionException(message)
+            );
         }
 
         long before = GC.GetAllocatedBytesForCurrentThread();
@@ -156,7 +164,8 @@ public sealed class ProgramCacheTests
                 identity,
                 context,
                 "A warmed hit must not invoke its factory.",
-                static message => throw new AssertionException(message));
+                static message => throw new AssertionException(message)
+            );
         }
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         long perLookup = allocated / iterations;
@@ -165,7 +174,8 @@ public sealed class ProgramCacheTests
         Assert.That(
             perLookup,
             Is.LessThanOrEqualTo(64),
-            "a warmed hit should allocate its lease, not empty cleanup collections");
+            "a warmed hit should allocate its lease, not empty cleanup collections"
+        );
     }
 
     [Test]
@@ -175,12 +185,11 @@ public sealed class ProgramCacheTests
         const int count = 512;
         using var cache = CreateCache(maxRetainedBytes: count);
         ProgramCacheContextKey context = Context("device-a", "context-a");
-        ShaderProgramIdentity[] identities = Enumerable.Range(0, count)
+        ShaderProgramIdentity[] identities = Enumerable
+            .Range(0, count)
             .Select(index => Identity(SourceA + index))
             .ToArray();
-        FakeProgram[] programs = Enumerable.Range(0, count)
-            .Select(index => new FakeProgram(index, 1))
-            .ToArray();
+        FakeProgram[] programs = Enumerable.Range(0, count).Select(index => new FakeProgram(index, 1)).ToArray();
 
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int index = 0; index < count; index++)
@@ -189,7 +198,8 @@ public sealed class ProgramCacheTests
                 identities[index],
                 context,
                 programs[index],
-                static program => program);
+                static program => program
+            );
         }
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         long perEntry = allocated / count;
@@ -198,32 +208,34 @@ public sealed class ProgramCacheTests
         Assert.That(
             perEntry,
             Is.LessThanOrEqualTo(304),
-            "the cache should rely on Dictionary collision handling instead of allocating a list per hash");
+            "the cache should rely on Dictionary collision handling instead of allocating a list per hash"
+        );
     }
 
     [Test]
     public void GetOrCreate_SameSourceForDifferentBackends_DoesNotCollide()
     {
-        const string spirvSource =
-            "#version 450\nlayout(location=0) out vec4 color; void main() { color = vec4(1); }";
-        var lowering = new SpirvShaderLowering(
-            spirvSource,
-            []);
+        const string spirvSource = "#version 450\nlayout(location=0) out vec4 color; void main() { color = vec4(1); }";
+        var lowering = new SpirvShaderLowering(spirvSource, []);
         ShaderProgramIdentity skslIdentity = ShaderProgramIdentity.CreateSksl(
             spirvSource,
             [],
-            SkslBackendBudgetResolver.SpirvVulkan);
+            SkslBackendBudgetResolver.SpirvVulkan
+        );
         ShaderProgramIdentity spirvIdentity = lowering.ProgramIdentity;
         using var cache = CreateCache(maxRetainedBytes: 64);
         ProgramCacheContextKey context = Context("device-a", "context-a");
         int nextId = 0;
 
         FakeProgram skslProgram;
-        using (ProgramCacheLease<FakeProgram> sksl = cache.GetOrCreate(
-                   skslIdentity,
-                   context,
-                   () => new FakeProgram(++nextId, 8),
-                   static factory => factory()))
+        using (
+            ProgramCacheLease<FakeProgram> sksl = cache.GetOrCreate(
+                skslIdentity,
+                context,
+                () => new FakeProgram(++nextId, 8),
+                static factory => factory()
+            )
+        )
         {
             skslProgram = sksl.Program;
         }
@@ -232,7 +244,8 @@ public sealed class ProgramCacheTests
             spirvIdentity,
             context,
             () => new FakeProgram(++nextId, 8),
-            static factory => factory());
+            static factory => factory()
+        );
 
         Assert.Multiple(() =>
         {
@@ -247,10 +260,7 @@ public sealed class ProgramCacheTests
     [Test]
     public void ShaderIdentity_DifferentBackendBudgetsAreNotEqual()
     {
-        ShaderProgramIdentity unlimited = ShaderProgramIdentity.CreateSksl(
-            SourceA,
-            [],
-            SkslBackendBudget.Unlimited);
+        ShaderProgramIdentity unlimited = ShaderProgramIdentity.CreateSksl(SourceA, [], SkslBackendBudget.Unlimited);
         ShaderProgramIdentity limited = ShaderProgramIdentity.CreateSksl(
             SourceA,
             [],
@@ -260,7 +270,9 @@ public sealed class ProgramCacheTests
                 maxUniformVectors: 1,
                 maxSamplers: 1,
                 maxSourceBytes: 1,
-                maxProgramTokens: 1));
+                maxProgramTokens: 1
+            )
+        );
 
         Assert.That(limited, Is.Not.EqualTo(unlimited));
     }
@@ -275,47 +287,56 @@ public sealed class ProgramCacheTests
         ShaderProgramIdentity sourceB = Identity(collisionSourceB);
         ShaderProgramIdentity differentSignature = Identity(
             collisionSourceA,
-            [new SkslMergedBindingLayout(
-                0,
-                0,
-                SkslBindingKind.Uniform,
-                "__beutl_s0_gain")]);
+            [new SkslMergedBindingLayout(0, 0, SkslBindingKind.Uniform, "__beutl_s0_gain")]
+        );
         ProgramCacheContextKey context = Context("device-a", "context-a");
         int nextId = 0;
 
         FakeProgram first;
-        using (ProgramCacheLease<FakeProgram> lease = cache.GetOrCreate(
-                   sourceA,
-                   context,
-                   () => new FakeProgram(++nextId, 8),
-                   static factory => factory()))
+        using (
+            ProgramCacheLease<FakeProgram> lease = cache.GetOrCreate(
+                sourceA,
+                context,
+                () => new FakeProgram(++nextId, 8),
+                static factory => factory()
+            )
+        )
         {
             first = lease.Program;
         }
 
-        using (ProgramCacheLease<FakeProgram> lease = cache.GetOrCreate(
-                   sourceB,
-                   context,
-                   () => new FakeProgram(++nextId, 8),
-                   static factory => factory()))
+        using (
+            ProgramCacheLease<FakeProgram> lease = cache.GetOrCreate(
+                sourceB,
+                context,
+                () => new FakeProgram(++nextId, 8),
+                static factory => factory()
+            )
+        )
         {
             Assert.That(lease.Program, Is.Not.SameAs(first));
         }
 
-        using (ProgramCacheLease<FakeProgram> lease = cache.GetOrCreate(
-                   differentSignature,
-                   context,
-                   () => new FakeProgram(++nextId, 8),
-                   static factory => factory()))
+        using (
+            ProgramCacheLease<FakeProgram> lease = cache.GetOrCreate(
+                differentSignature,
+                context,
+                () => new FakeProgram(++nextId, 8),
+                static factory => factory()
+            )
+        )
         {
             Assert.That(lease.Program, Is.Not.SameAs(first));
         }
 
-        using (ProgramCacheLease<FakeProgram> lease = cache.GetOrCreate(
-                   Identity(collisionSourceA),
-                   context,
-                   () => new FakeProgram(++nextId, 8),
-                   static factory => factory()))
+        using (
+            ProgramCacheLease<FakeProgram> lease = cache.GetOrCreate(
+                Identity(collisionSourceA),
+                context,
+                () => new FakeProgram(++nextId, 8),
+                static factory => factory()
+            )
+        )
         {
             Assert.That(lease.Program, Is.SameAs(first));
         }
@@ -343,12 +364,14 @@ public sealed class ProgramCacheTests
             identity,
             context,
             () => new FakeProgram(++creations, 16),
-            static factory => factory());
+            static factory => factory()
+        );
         ProgramCacheLease<FakeProgram> inner = cache.GetOrCreate(
             identity,
             context,
             () => new FakeProgram(++creations, 16),
-            static factory => factory());
+            static factory => factory()
+        );
         FakeProgram program = outer.Program;
 
         Assert.Multiple(() =>
@@ -378,11 +401,14 @@ public sealed class ProgramCacheTests
         ShaderProgramIdentity identity = Identity(SourceA);
         ProgramCacheContextKey firstContext = Context("device-a", "context-a");
         FakeProgram program;
-        using (ProgramCacheLease<FakeProgram> lease = cache.GetOrCreate(
-                   identity,
-                   firstContext,
-                   () => new FakeProgram(1, 16),
-                   static factory => factory()))
+        using (
+            ProgramCacheLease<FakeProgram> lease = cache.GetOrCreate(
+                identity,
+                firstContext,
+                () => new FakeProgram(1, 16),
+                static factory => factory()
+            )
+        )
         {
             program = lease.Program;
         }
@@ -417,7 +443,8 @@ public sealed class ProgramCacheTests
                 identity,
                 context,
                 () => new FakeProgram(++nextId, 8),
-                static factory => factory());
+                static factory => factory()
+            );
             Assert.That(lease.IsCacheHit, Is.False);
         }
 
@@ -425,7 +452,8 @@ public sealed class ProgramCacheTests
             identity,
             Context("device-a", "context-a", capability: "skia-v1", options: "default"),
             () => new FakeProgram(++nextId, 8),
-            static factory => factory());
+            static factory => factory()
+        );
         Assert.Multiple(() =>
         {
             Assert.That(warmed.IsCacheHit, Is.True);
@@ -462,7 +490,8 @@ public sealed class ProgramCacheTests
             b,
             context,
             () => new FakeProgram(++nextId, 10),
-            static factory => factory());
+            static factory => factory()
+        );
         Assert.Multiple(() =>
         {
             Assert.That(recreatedB.IsCacheHit, Is.False);
@@ -475,7 +504,8 @@ public sealed class ProgramCacheTests
                 identity,
                 context,
                 () => new FakeProgram(++nextId, 10),
-                static factory => factory());
+                static factory => factory()
+            );
             return lease.Program;
         }
     }
@@ -489,12 +519,14 @@ public sealed class ProgramCacheTests
             Identity(SourceA),
             context,
             () => new FakeProgram(1, 16),
-            static factory => factory());
+            static factory => factory()
+        );
         ProgramCacheLease<FakeProgram> second = cache.GetOrCreate(
             Identity(SourceB),
             context,
             () => new FakeProgram(2, 16),
-            static factory => factory());
+            static factory => factory()
+        );
         FakeProgram firstProgram = first.Program;
         FakeProgram secondProgram = second.Program;
 
@@ -519,9 +551,7 @@ public sealed class ProgramCacheTests
         ProgramCacheContextKey context = Context("device-a", "context-a");
         var evicted = new FakeProgram(1, 8, failure);
         var retained = new FakeProgram(2, 8);
-        using (cache.GetOrCreate(Identity(SourceA), context, () => evicted, static factory => factory()))
-        {
-        }
+        using (cache.GetOrCreate(Identity(SourceA), context, () => evicted, static factory => factory())) { }
 
         Assert.DoesNotThrow(() =>
         {
@@ -529,7 +559,8 @@ public sealed class ProgramCacheTests
                 Identity(SourceB),
                 context,
                 () => retained,
-                static factory => factory());
+                static factory => factory()
+            );
         });
 
         Assert.DoesNotThrow(cache.Dispose);
@@ -551,7 +582,9 @@ public sealed class ProgramCacheTests
 
         for (int i = 0; i < 2; i++)
         {
-            using ProgramCacheLease<FakeProgram> lease = cache.GetOrCreate(identity, context, Create, static factory => factory());
+            using ProgramCacheLease<FakeProgram> lease = cache.GetOrCreate(identity, context, Create, static factory =>
+                factory()
+            );
             Assert.That(lease.IsCacheHit, Is.False);
         }
 
@@ -606,7 +639,8 @@ public sealed class ProgramCacheTests
             identity,
             b1,
             () => new FakeProgram(++nextId, 8),
-            static factory => factory());
+            static factory => factory()
+        );
         Assert.That(warmB.Program, Is.SameAs(programB1));
 
         FakeProgram AcquireAndReturn(ProgramCacheContextKey context)
@@ -615,7 +649,8 @@ public sealed class ProgramCacheTests
                 identity,
                 context,
                 () => new FakeProgram(++nextId, 8),
-                static factory => factory());
+                static factory => factory()
+            );
             return lease.Program;
         }
     }
@@ -631,23 +666,30 @@ public sealed class ProgramCacheTests
             identity,
             context,
             () => new FakeProgram(++nextId, 16),
-            static factory => factory());
+            static factory => factory()
+        );
         FakeProgram invalidated = outer.Program;
 
         Assert.That(cache.EvictContext("device-a", "context-a"), Is.EqualTo(1));
         Assert.Multiple(() =>
         {
-            Assert.That(invalidated.DisposeCount, Is.Zero,
-                "context eviction cannot dispose an immutable program while its lease is still executing");
+            Assert.That(
+                invalidated.DisposeCount,
+                Is.Zero,
+                "context eviction cannot dispose an immutable program while its lease is still executing"
+            );
             Assert.That(cache.Statistics.RetainedPrograms, Is.Zero);
         });
 
         FakeProgram replacementProgram;
-        using (ProgramCacheLease<FakeProgram> replacement = cache.GetOrCreate(
-                   identity,
-                   context,
-                   () => new FakeProgram(++nextId, 16),
-                   static factory => factory()))
+        using (
+            ProgramCacheLease<FakeProgram> replacement = cache.GetOrCreate(
+                identity,
+                context,
+                () => new FakeProgram(++nextId, 16),
+                static factory => factory()
+            )
+        )
         {
             replacementProgram = replacement.Program;
             Assert.Multiple(() =>
@@ -668,7 +710,8 @@ public sealed class ProgramCacheTests
             identity,
             context,
             () => new FakeProgram(++nextId, 16),
-            static factory => factory());
+            static factory => factory()
+        );
         Assert.That(warmed.Program, Is.SameAs(replacementProgram));
     }
 
@@ -676,9 +719,7 @@ public sealed class ProgramCacheTests
     public void RetainedSizeFailure_DisposesTheCreatedProgramAndPreservesTheFailure()
     {
         var failure = new InvalidOperationException("retained-size");
-        using var cache = new ProgramCache<FakeProgram>(
-            _ => throw failure,
-            maxRetainedBytes: 64);
+        using var cache = new ProgramCache<FakeProgram>(_ => throw failure, maxRetainedBytes: 64);
         var program = new FakeProgram(1, 16);
 
         InvalidOperationException? actual = Assert.Throws<InvalidOperationException>(() =>
@@ -686,7 +727,9 @@ public sealed class ProgramCacheTests
                 Identity(SourceA),
                 Context("device-a", "context-a"),
                 () => program,
-                static factory => factory()));
+                static factory => factory()
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -707,7 +750,8 @@ public sealed class ProgramCacheTests
             identity,
             context,
             () => new FakeProgram(1, 16),
-            static factory => factory());
+            static factory => factory()
+        );
         FakeProgram program = lease.Program;
 
         cache.Dispose();
@@ -715,11 +759,9 @@ public sealed class ProgramCacheTests
         {
             Assert.That(program.DisposeCount, Is.Zero);
             Assert.That(cache.Statistics.RetainedPrograms, Is.Zero);
-            Assert.Throws<ObjectDisposedException>(() => cache.GetOrCreate(
-                identity,
-                context,
-                () => new FakeProgram(2, 16),
-                static factory => factory()));
+            Assert.Throws<ObjectDisposedException>(() =>
+                cache.GetOrCreate(identity, context, () => new FakeProgram(2, 16), static factory => factory())
+            );
         });
 
         lease.Dispose();
@@ -727,34 +769,22 @@ public sealed class ProgramCacheTests
         Assert.That(program.DisposeCount, Is.EqualTo(1));
     }
 
-    private static ProgramCache<FakeProgram> CreateCache(long maxRetainedBytes)
-        => new(
-            static program => program.RetainedBytes,
-            maxRetainedBytes);
+    private static ProgramCache<FakeProgram> CreateCache(long maxRetainedBytes) =>
+        new(static program => program.RetainedBytes, maxRetainedBytes);
 
     private static ProgramCacheContextKey Context(
         object device,
         object context,
         object? capability = null,
-        object? options = null)
-        => new(
-            device,
-            context,
-            capability ?? "skia-default",
-            options ?? "default");
+        object? options = null
+    ) => new(device, context, capability ?? "skia-default", options ?? "default");
 
     private static ShaderProgramIdentity Identity(
         string source,
-        ImmutableArray<SkslMergedBindingLayout> bindings = default)
-        => ShaderProgramIdentity.CreateSksl(
-            source,
-            bindings.IsDefault ? [] : bindings,
-            SkslBackendBudget.Unlimited);
+        ImmutableArray<SkslMergedBindingLayout> bindings = default
+    ) => ShaderProgramIdentity.CreateSksl(source, bindings.IsDefault ? [] : bindings, SkslBackendBudget.Unlimited);
 
-    private sealed class FakeProgram(
-        int id,
-        long retainedBytes,
-        Exception? disposeFailure = null) : IDisposable
+    private sealed class FakeProgram(int id, long retainedBytes, Exception? disposeFailure = null) : IDisposable
     {
         public int Id { get; } = id;
 

@@ -13,7 +13,12 @@ namespace Beutl.Editor.Components.NodeGraphTab.Views;
 
 public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
 {
-    private enum DragDirection { None, Vertical, Horizontal }
+    private enum DragDirection
+    {
+        None,
+        Vertical,
+        Horizontal,
+    }
 
     private const double DragThreshold = 5;
 
@@ -56,7 +61,8 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (AssociatedObject == null) return;
+        if (AssociatedObject == null)
+            return;
 
         if (e.ClickCount == 2)
         {
@@ -92,7 +98,8 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
 
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (!_enableDrag || AssociatedObject == null || _stackPanel == null) return;
+        if (!_enableDrag || AssociatedObject == null || _stackPanel == null)
+            return;
 
         Point position = e.GetPosition(_stackPanel);
         double deltaX = position.X - _start.X;
@@ -109,8 +116,13 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
             // Past the threshold the DragSession opens; null means another gesture holds history.
             if (AssociatedObject.DataContext is NodePortViewModel viewModel)
             {
-                _drag = DragSession.Begin(viewModel.GraphNodeViewModel.EditorContext, AssociatedObject,
-                    CommandNames.MoveConnection, ConfirmDrag, CancelDrag);
+                _drag = DragSession.Begin(
+                    viewModel.GraphNodeViewModel.EditorContext,
+                    AssociatedObject,
+                    CommandNames.MoveConnection,
+                    ConfirmDrag,
+                    CancelDrag
+                );
             }
 
             if (_drag is null)
@@ -121,9 +133,7 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
             }
 
             _dragStarted = true;
-            _direction = Math.Abs(deltaY) > Math.Abs(deltaX)
-                ? DragDirection.Vertical
-                : DragDirection.Horizontal;
+            _direction = Math.Abs(deltaY) > Math.Abs(deltaX) ? DragDirection.Vertical : DragDirection.Horizontal;
         }
 
         if (_canvas != null)
@@ -143,7 +153,8 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!_enableDrag) return;
+        if (!_enableDrag)
+            return;
 
         if (_canvas != null)
             _lastCanvasPoint = e.GetPosition(_canvas);
@@ -191,7 +202,8 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
 
     private void MoveVertical(double delta)
     {
-        if (_stackPanel == null || AssociatedObject?.RenderTransform == null) return;
+        if (_stackPanel == null || AssociatedObject?.RenderTransform == null)
+            return;
 
         SetTranslateTransform(AssociatedObject, 0, delta);
 
@@ -204,9 +216,11 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
         int connectedCount = _stackPanel.Children.Count - 1; // exclude placeholder
         for (int i = 0; i < connectedCount; i++)
         {
-            if (_stackPanel.Children[i] is not NodePortPoint target
+            if (
+                _stackPanel.Children[i] is not NodePortPoint target
                 || ReferenceEquals(target, AssociatedObject)
-                || target.RenderTransform == null)
+                || target.RenderTransform == null
+            )
             {
                 continue;
             }
@@ -249,7 +263,8 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
 
     private void MoveHorizontal(PointerEventArgs e)
     {
-        if (_canvas == null || AssociatedObject == null) return;
+        if (_canvas == null || AssociatedObject == null)
+            return;
 
         bool input = AssociatedObject.DataContext is InputPortViewModel;
         if (_tempLine == null)
@@ -281,14 +296,14 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
     }
 
     // The wire's free end follows the pointer, and snaps to the point of a port the slot can move to.
-    private Point FindWireEnd(Point canvasPoint)
-        => _canvas != null
-            && AssociatedObject is { Tag: ConnectionViewModel connVM, DataContext: NodePortViewModel portVM }
-            && NodePortPoint.FindDropTarget(_canvas, canvasPoint) is { DataContext: NodePortViewModel targetVM } target
-            && portVM.CanRewireListSlot(connVM, targetVM)
-            && target.TranslatePoint(new(5, 5), _canvas) is { } center
-                ? center
-                : canvasPoint;
+    private Point FindWireEnd(Point canvasPoint) =>
+        _canvas != null
+        && AssociatedObject is { Tag: ConnectionViewModel connVM, DataContext: NodePortViewModel portVM }
+        && NodePortPoint.FindDropTarget(_canvas, canvasPoint) is { DataContext: NodePortViewModel targetVM } target
+        && portVM.CanRewireListSlot(connVM, targetVM)
+        && target.TranslatePoint(new(5, 5), _canvas) is { } center
+            ? center
+            : canvasPoint;
 
     private void ReleaseHorizontal(Point canvasPoint)
     {
@@ -298,10 +313,12 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
             _tempLine = null;
         }
 
-        if (_canvas != null
+        if (
+            _canvas != null
             && AssociatedObject is { Tag: ConnectionViewModel connVM, DataContext: NodePortViewModel portVM }
             && NodePortPoint.FindDropTarget(_canvas, canvasPoint)?.DataContext is NodePortViewModel targetVM
-            && targetVM != portVM)
+            && targetVM != portVM
+        )
         {
             portVM.RewireListSlot(connVM, targetVM);
         }
@@ -309,7 +326,8 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
 
     private void AddTransforms()
     {
-        if (_stackPanel == null) return;
+        if (_stackPanel == null)
+            return;
         int connectedCount = _stackPanel.Children.Count - 1;
         for (int i = 0; i < connectedCount; i++)
         {
@@ -322,7 +340,8 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
 
     private void RemoveTransforms()
     {
-        if (_stackPanel == null) return;
+        if (_stackPanel == null)
+            return;
         int connectedCount = _stackPanel.Children.Count - 1;
         for (int i = 0; i < connectedCount; i++)
         {

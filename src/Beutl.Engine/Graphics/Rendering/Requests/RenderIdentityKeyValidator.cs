@@ -20,27 +20,29 @@ internal static class RenderIdentityKeyValidator
 
         // A node holds no device resource or session, and the recorded-answer cross-check catches an answer of
         // its that moves, so it is exempt here; a node that is also a mutable collection is still rejected below.
-        bool retainsLifetimeOrCapability = key is (IDisposable and not RenderNode)
-            or RenderResource
-            or RenderNodeContext
-            or RenderRequest
-            or RenderRequestOptions
-            or RecordedRenderGraph
-            or RecordedRenderGraphBuilder
-            or IRenderResourceSlot
-            or RenderFragmentHandle
-            or RenderExecutionInput
-            or RenderCallbackCanvas
-            or OpaqueRenderSession
-            or OpaqueRenderOutput
-            or GeometrySession
-            or ShaderExecutionContext
-            or ShaderUniformWriter
-            or ShaderResourceWriter
-            or TargetScopeSession
-            or TargetCommandSession
-            or RawTargetScopeSession
-            or RawTargetCommandSession;
+        bool retainsLifetimeOrCapability =
+            key
+            is (IDisposable and not RenderNode)
+                or RenderResource
+                or RenderNodeContext
+                or RenderRequest
+                or RenderRequestOptions
+                or RecordedRenderGraph
+                or RecordedRenderGraphBuilder
+                or IRenderResourceSlot
+                or RenderFragmentHandle
+                or RenderExecutionInput
+                or RenderCallbackCanvas
+                or OpaqueRenderSession
+                or OpaqueRenderOutput
+                or GeometrySession
+                or ShaderExecutionContext
+                or ShaderUniformWriter
+                or ShaderResourceWriter
+                or TargetScopeSession
+                or TargetCommandSession
+                or RawTargetScopeSession
+                or RawTargetCommandSession;
 
         // A non-generic collection interface marks the payload as mutable without asking the type anything.
         // The immutable collections implement it too, so they are rejected as well.

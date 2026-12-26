@@ -19,9 +19,7 @@ public sealed class ShaderBindingBuilder
     private List<ShaderResourceBinding>? _resources;
     private bool _closed;
 
-    internal ShaderBindingBuilder()
-    {
-    }
+    internal ShaderBindingBuilder() { }
 
     /// <summary>Declares a direct uniform whose canonical value is written without an execution callback.</summary>
     /// <typeparam name="T">An unmanaged type in the supported canonical scalar, vector, or matrix allowlist.</typeparam>
@@ -41,10 +39,7 @@ public sealed class ShaderBindingBuilder
     {
         BeginBinding(name);
         ShaderUniformValue canonical = ShaderUniformValue.Create(value);
-        CompleteBinding(new ShaderUniformBinding(
-            name,
-            typeof(T),
-            canonical));
+        CompleteBinding(new ShaderUniformBinding(name, typeof(T), canonical));
     }
 
     /// <summary>Declares a direct floating-point uniform from a sequence copied during description creation.</summary>
@@ -63,10 +58,7 @@ public sealed class ShaderBindingBuilder
         if (values.IsEmpty)
             throw new ArgumentException("A direct uniform span cannot be empty.", nameof(values));
         float[] copy = values.ToArray();
-        CompleteBinding(new ShaderUniformBinding(
-            name,
-            typeof(float[]),
-            new ShaderUniformValue(copy, null, false)));
+        CompleteBinding(new ShaderUniformBinding(name, typeof(float[]), new ShaderUniformValue(copy, null, false)));
     }
 
     /// <summary>Declares a uniform whose value is produced by an execution-time binder.</summary>
@@ -91,20 +83,21 @@ public sealed class ShaderBindingBuilder
     /// <exception cref="InvalidOperationException">
     /// The <see cref="ShaderDescription"/> that owns this builder was already created.
     /// </exception>
-    public void Uniform<T>(
-        string name,
-        T value,
-        Action<ShaderUniformWriter, T, ShaderExecutionContext> bind)
+    public void Uniform<T>(string name, T value, Action<ShaderUniformWriter, T, ShaderExecutionContext> bind)
         where T : unmanaged
     {
         BeginBinding(name);
         ArgumentNullException.ThrowIfNull(bind);
-        CompleteBinding(new ShaderUniformBinding(
-            name,
-            new CustomUniformStructuralKey(
-                typeof(T),
-                RenderDescriptionValidation.StructuralIdentityOfExecution(bind)),
-            (writer, context) => bind(writer, value, context)));
+        CompleteBinding(
+            new ShaderUniformBinding(
+                name,
+                new CustomUniformStructuralKey(
+                    typeof(T),
+                    RenderDescriptionValidation.StructuralIdentityOfExecution(bind)
+                ),
+                (writer, context) => bind(writer, value, context)
+            )
+        );
     }
 
     /// <summary>Declares a child-shader resource produced by an execution-time binder.</summary>
@@ -134,19 +127,23 @@ public sealed class ShaderBindingBuilder
         string name,
         RenderResource<T> resource,
         ShaderResourceCoordinateSpace coordinateSpace,
-        Action<ShaderResourceWriter, T, ShaderExecutionContext> bind)
+        Action<ShaderResourceWriter, T, ShaderExecutionContext> bind
+    )
         where T : class
     {
         BeginBinding(name);
         ArgumentNullException.ThrowIfNull(resource);
         ArgumentNullException.ThrowIfNull(bind);
         ThrowIfCoordinateSpaceUndefined(coordinateSpace);
-        CompleteBinding(new ShaderResourceBinding(
-            name,
-            resource,
-            coordinateSpace,
-            RenderDescriptionValidation.StructuralIdentityOfExecution(bind),
-            (writer, value, context) => bind(writer, (T)value, context)));
+        CompleteBinding(
+            new ShaderResourceBinding(
+                name,
+                resource,
+                coordinateSpace,
+                RenderDescriptionValidation.StructuralIdentityOfExecution(bind),
+                (writer, value, context) => bind(writer, (T)value, context)
+            )
+        );
     }
 
     /// <summary>Declares a child-shader resource whose binder also receives an author value.</summary>
@@ -181,37 +178,45 @@ public sealed class ShaderBindingBuilder
         RenderResource<T> resource,
         ShaderResourceCoordinateSpace coordinateSpace,
         TValue value,
-        Action<ShaderResourceWriter, T, TValue, ShaderExecutionContext> bind)
+        Action<ShaderResourceWriter, T, TValue, ShaderExecutionContext> bind
+    )
         where T : class
     {
         BeginBinding(name);
         ArgumentNullException.ThrowIfNull(resource);
         ArgumentNullException.ThrowIfNull(bind);
         ThrowIfCoordinateSpaceUndefined(coordinateSpace);
-        CompleteBinding(new ShaderResourceBinding(
-            name,
-            resource,
-            coordinateSpace,
-            RenderDescriptionValidation.StructuralIdentityOfExecution(bind),
-            (writer, raw, context) => bind(writer, (T)raw, value, context)));
+        CompleteBinding(
+            new ShaderResourceBinding(
+                name,
+                resource,
+                coordinateSpace,
+                RenderDescriptionValidation.StructuralIdentityOfExecution(bind),
+                (writer, raw, context) => bind(writer, (T)raw, value, context)
+            )
+        );
     }
 
     private static void ThrowIfCoordinateSpaceUndefined(ShaderResourceCoordinateSpace coordinateSpace)
     {
         if (!Enum.IsDefined(coordinateSpace))
-            throw new ArgumentOutOfRangeException(nameof(coordinateSpace), coordinateSpace, "The coordinate space is invalid.");
+            throw new ArgumentOutOfRangeException(
+                nameof(coordinateSpace),
+                coordinateSpace,
+                "The coordinate space is invalid."
+            );
     }
 
     /// <remarks>
     /// The list itself, handed to the description that closed this builder. Nothing can append to it afterwards,
     /// so the description keeps it rather than copying it.
     /// </remarks>
-    internal IReadOnlyList<ShaderUniformBinding> Uniforms
-        => _uniforms is { } uniforms ? uniforms : Array.Empty<ShaderUniformBinding>();
+    internal IReadOnlyList<ShaderUniformBinding> Uniforms =>
+        _uniforms is { } uniforms ? uniforms : Array.Empty<ShaderUniformBinding>();
 
     /// <inheritdoc cref="Uniforms"/>
-    internal IReadOnlyList<ShaderResourceBinding> Resources
-        => _resources is { } resources ? resources : Array.Empty<ShaderResourceBinding>();
+    internal IReadOnlyList<ShaderResourceBinding> Resources =>
+        _resources is { } resources ? resources : Array.Empty<ShaderResourceBinding>();
 
     /// <summary>Closes the builder so that the description taking its lists can rely on them never growing.</summary>
     internal void Close() => _closed = true;
@@ -232,8 +237,9 @@ public sealed class ShaderBindingBuilder
         {
             throw new InvalidOperationException(
                 $"Cannot declare shader binding '{name}': the ShaderDescription that owns this builder has already "
-                + "been created. A binding callback must declare every binding before it returns and must not "
-                + "retain the builder.");
+                    + "been created. A binding callback must declare every binding before it returns and must not "
+                    + "retain the builder."
+            );
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -277,7 +283,6 @@ public sealed class ShaderBindingBuilder
         }
         return true;
     }
-
 }
 
 internal sealed record CustomUniformStructuralKey(Type Type, object Binder);

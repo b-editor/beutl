@@ -52,16 +52,20 @@ internal static class SceneDiskChanges
             return false;
         }
 
-        return paths.Select(path => Path.GetFullPath(path)).Where(path => IsFileOf(scene, record, path))
+        return paths
+            .Select(path => Path.GetFullPath(path))
+            .Where(path => IsFileOf(scene, record, path))
             .Any(path => record.ChangedTo(path, FileStamp.Of(path)));
     }
 
     // The scene's own file and its element files: those the copy read, whatever their extension, and new .belm files.
-    private static bool IsFileOf(Scene scene, Record record, string fullPath)
-        => scene.Uri is { IsFile: true } uri
-           && (fullPath == Path.GetFullPath(uri.LocalPath)
-               || record.Holds(fullPath)
-               || fullPath.EndsWith(".belm", StringComparison.OrdinalIgnoreCase));
+    private static bool IsFileOf(Scene scene, Record record, string fullPath) =>
+        scene.Uri is { IsFile: true } uri
+        && (
+            fullPath == Path.GetFullPath(uri.LocalPath)
+            || record.Holds(fullPath)
+            || fullPath.EndsWith(".belm", StringComparison.OrdinalIgnoreCase)
+        );
 
     private sealed class Record(long sequence, Dictionary<string, FileStamp> files)
     {
@@ -85,15 +89,21 @@ internal static class SceneDiskChanges
             try
             {
                 string sceneFile = Path.GetFullPath(uri.LocalPath);
-                var files = new Dictionary<string, FileStamp>(StringComparer.Ordinal) { [sceneFile] = FileStamp.Of(sceneFile) };
+                var files = new Dictionary<string, FileStamp>(StringComparer.Ordinal)
+                {
+                    [sceneFile] = FileStamp.Of(sceneFile),
+                };
                 foreach (string path in scene.FindElementFiles())
                     files[path] = FileStamp.Of(path);
 
                 // The files of the copy's own elements, which a read can bring in through patterns the copy's own miss.
                 foreach (Element element in scene.Children.ToArray())
                 {
-                    if (element.Uri is { IsFile: true } elementUri && Path.GetFullPath(elementUri.LocalPath) is var path
-                        && !files.ContainsKey(path))
+                    if (
+                        element.Uri is { IsFile: true } elementUri
+                        && Path.GetFullPath(elementUri.LocalPath) is var path
+                        && !files.ContainsKey(path)
+                    )
                     {
                         files[path] = FileStamp.Of(path);
                     }
@@ -106,7 +116,11 @@ internal static class SceneDiskChanges
                     DateTime listed = DateTime.UtcNow;
                     foreach ((string path, FileStamp stamp) in files.ToArray())
                     {
-                        if (stamp.LastWriteUtc >= since && stamp.LastWriteUtc <= listed && OwnFileWrites.Last(path)?.Stamp != stamp)
+                        if (
+                            stamp.LastWriteUtc >= since
+                            && stamp.LastWriteUtc <= listed
+                            && OwnFileWrites.Last(path)?.Stamp != stamp
+                        )
                             files[path] = s_unconfirmed;
                     }
                 }
@@ -122,15 +136,17 @@ internal static class SceneDiskChanges
         }
 
         // The file at path as the listing found it, or as it is now where the listing did not reach.
-        internal FileStamp StampOf(string path) => _files.TryGetValue(path, out FileStamp stamp) ? stamp : FileStamp.Of(path);
+        internal FileStamp StampOf(string path) =>
+            _files.TryGetValue(path, out FileStamp stamp) ? stamp : FileStamp.Of(path);
 
         // Whether the file at path, now as stamp says, differs from the later of what this copy read and what this process
         // last wrote of it.
         internal bool ChangedTo(string path, FileStamp stamp)
         {
-            FileStamp expected = OwnFileWrites.Last(path) is { } written && written.Sequence > _sequence
-                ? written.Stamp
-                : _files.GetValueOrDefault(path);
+            FileStamp expected =
+                OwnFileWrites.Last(path) is { } written && written.Sequence > _sequence
+                    ? written.Stamp
+                    : _files.GetValueOrDefault(path);
             return stamp != expected;
         }
     }

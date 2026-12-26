@@ -11,7 +11,8 @@ internal sealed partial class RegionAnalyzer
         IReadOnlyList<RenderFragmentReference> roots,
         Rect? rootDomain,
         int maxFragmentIndex,
-        List<(RenderFragmentId FragmentId, TargetScopePlan Scope)>? captureScopes)
+        List<(RenderFragmentId FragmentId, TargetScopePlan Scope)>? captureScopes
+    )
     {
         var result = new Rect?[maxFragmentIndex];
         var hasDomain = new bool[maxFragmentIndex];
@@ -35,7 +36,8 @@ internal sealed partial class RegionAnalyzer
             Rect? domain,
             Rect?[] result,
             bool[] hasDomain,
-            ref HashSet<VisitedDomain>? multiDomainVisited)
+            ref HashSet<VisitedDomain>? multiDomainVisited
+        )
         {
             int idx = GetIndex(reference);
             if (hasDomain[idx])
@@ -44,14 +46,18 @@ internal sealed partial class RegionAnalyzer
                 if (existing == domain)
                     return;
 
-                bool isReusableCapture = reference.Kind is RenderFragmentKind.TargetCapture
-                    or RenderFragmentKind.BuiltInBackdropCapture;
-                if ((reference.BoundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain
-                     || (reference.HasTargetEffects && !reference.CanBeUsedAsValueInput))
-                    && !isReusableCapture)
+                bool isReusableCapture =
+                    reference.Kind is RenderFragmentKind.TargetCapture or RenderFragmentKind.BuiltInBackdropCapture;
+                if (
+                    (
+                        reference.BoundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain
+                        || (reference.HasTargetEffects && !reference.CanBeUsedAsValueInput)
+                    ) && !isReusableCapture
+                )
                 {
                     throw new InvalidOperationException(
-                        "A target-effect fragment cannot be lowered into two different owning target domains.");
+                        "A target-effect fragment cannot be lowered into two different owning target domains."
+                    );
                 }
 
                 multiDomainVisited ??= new HashSet<VisitedDomain>(VisitedDomainComparer.Instance);
@@ -66,13 +72,12 @@ internal sealed partial class RegionAnalyzer
 
             Rect? inputDomain = reference.Payload switch
             {
-                TargetScopeRenderFragmentPayload scope when domain is { } finite
-                    => scope.Description.Bounds.GetRequiredInputBounds(finite),
-                RawTargetScopeRenderFragmentPayload scope when domain is { } finite
-                    => scope.Description.Bounds.GetRequiredInputBounds(finite),
+                TargetScopeRenderFragmentPayload scope when domain is { } finite =>
+                    scope.Description.Bounds.GetRequiredInputBounds(finite),
+                RawTargetScopeRenderFragmentPayload scope when domain is { } finite =>
+                    scope.Description.Bounds.GetRequiredInputBounds(finite),
                 LayerRenderFragmentPayload layer => layer.Domain ?? domain,
-                TargetLayerScopeRenderFragmentPayload layer
-                    => ResolveTargetRegion(layer.Region, domain),
+                TargetLayerScopeRenderFragmentPayload layer => ResolveTargetRegion(layer.Region, domain),
                 _ => domain,
             };
             ImmutableArray<RenderFragmentReference> inputs = reference.Inputs;
@@ -90,11 +95,11 @@ internal sealed partial class RegionAnalyzer
     {
         public static readonly VisitedDomainComparer Instance = new();
 
-        public bool Equals(VisitedDomain x, VisitedDomain y)
-            => ReferenceEquals(x.Reference, y.Reference) && Nullable.Equals(x.Domain, y.Domain);
+        public bool Equals(VisitedDomain x, VisitedDomain y) =>
+            ReferenceEquals(x.Reference, y.Reference) && Nullable.Equals(x.Domain, y.Domain);
 
-        public int GetHashCode(VisitedDomain obj)
-            => HashCode.Combine(RuntimeHelpers.GetHashCode(obj.Reference), obj.Domain);
+        public int GetHashCode(VisitedDomain obj) =>
+            HashCode.Combine(RuntimeHelpers.GetHashCode(obj.Reference), obj.Domain);
     }
 
     /// <summary>Resolves, for each capture step in order, the scope whose domain the capture reads.</summary>
@@ -108,7 +113,8 @@ internal sealed partial class RegionAnalyzer
         TargetDependencyPlan targetDependencies,
         RenderFragmentReference?[] references,
         ImmutableArray<TargetScopePlan> scopes,
-        out ImmutableHashSet<RenderFragmentId> backingTargetBackdropCaptures)
+        out ImmutableHashSet<RenderFragmentId> backingTargetBackdropCaptures
+    )
     {
         List<(RenderFragmentId FragmentId, TargetScopePlan Scope)>? result = null;
         ImmutableHashSet<RenderFragmentId>.Builder? backing = null;
@@ -120,7 +126,10 @@ internal sealed partial class RegionAnalyzer
                 continue;
 
             TargetScopePlan captureScope = GetScope(scopes, capture.ScopeId);
-            if (references[checked((int)capture.FragmentId.Value - 1)]!.Kind == RenderFragmentKind.BuiltInBackdropCapture)
+            if (
+                references[checked((int)capture.FragmentId.Value - 1)]!.Kind
+                == RenderFragmentKind.BuiltInBackdropCapture
+            )
             {
                 TargetScopePlan current = captureScope;
                 while (current.ParentId is { } parentId)
@@ -128,14 +137,15 @@ internal sealed partial class RegionAnalyzer
                     RenderFragmentReference? owner = current.OwnerFragmentId is { } ownerId
                         ? references[checked((int)ownerId.Value - 1)]
                         : null;
-                    if (owner?.Payload is LayerRenderFragmentPayload
-                        or TargetLayerScopeRenderFragmentPayload)
+                    if (owner?.Payload is LayerRenderFragmentPayload or TargetLayerScopeRenderFragmentPayload)
                     {
                         break;
                     }
 
-                    if (owner?.Payload is TargetScopeRenderFragmentPayload scope
-                        && scope.Description.BuiltInBackdropCapturesBackingTarget)
+                    if (
+                        owner?.Payload is TargetScopeRenderFragmentPayload scope
+                        && scope.Description.BuiltInBackdropCapturesBackingTarget
+                    )
                     {
                         captureScope = GetScope(scopes, parentId);
                     }
@@ -163,7 +173,8 @@ internal sealed partial class RegionAnalyzer
         Rect?[] targetDomains,
         RenderRequestOptions options,
         out Rect[] queryBounds,
-        out bool hasSymbolicMutation)
+        out bool hasSymbolicMutation
+    )
     {
         var entries = new DenseFragmentMap<ResolvedFragmentMetadata>.Entry[maxFragmentIndex];
         Rect[]? declaredFootprints = null;
@@ -181,7 +192,8 @@ internal sealed partial class RegionAnalyzer
             Rect resolvedBounds = ResolveForwardBounds(reference, targetDomains[idx]);
             RenderRectValidation.ThrowIfInvalidResult(
                 resolvedBounds,
-                "A resolved fragment contains invalid forward bounds.");
+                "A resolved fragment contains invalid forward bounds."
+            );
             if (!reference.HasSymbolicBoundsDependency)
             {
                 if (resolvedBounds != reference.RecordedBounds)
@@ -190,7 +202,8 @@ internal sealed partial class RegionAnalyzer
                     // enforces the public contract that bounds delegates are deterministic over an immutable snapshot;
                     // a tolerance would hide mutable captures rather than accommodate numeric drift from identical inputs.
                     throw new InvalidOperationException(
-                        "A forward bounds mapping changed between recording and graph-wide metadata resolution.");
+                        "A forward bounds mapping changed between recording and graph-wide metadata resolution."
+                    );
                 }
             }
             else
@@ -202,8 +215,13 @@ internal sealed partial class RegionAnalyzer
             EffectiveScale resolvedScale;
             if (reference.HasSymbolicBoundsDependency)
             {
-                resolvedScale = ResolveForwardScale(reference, resolvedBounds, options.OutputScale,
-                    options.MaxWorkingScale, static input => input.EffectiveScale);
+                resolvedScale = ResolveForwardScale(
+                    reference,
+                    resolvedBounds,
+                    options.OutputScale,
+                    options.MaxWorkingScale,
+                    static input => input.EffectiveScale
+                );
                 // The density contract is held to its recorded answer the same way, and for the same reason.
                 SymbolicMetadataCrossCheck.VerifyForwardScale(reference, options);
             }
@@ -215,8 +233,10 @@ internal sealed partial class RegionAnalyzer
                 ? ResolveForwardHitTest(reference)
                 : null;
             reference.ApplyResolvedMetadata(resolvedBounds, resolvedScale, resolvedHitTest);
-            if (reference.HasSymbolicBoundsDependency
-                && (resolvedBounds != previousBounds || resolvedScale != previousScale))
+            if (
+                reference.HasSymbolicBoundsDependency
+                && (resolvedBounds != previousBounds || resolvedScale != previousScale)
+            )
             {
                 hasSymbolicMutation = true;
             }
@@ -226,33 +246,31 @@ internal sealed partial class RegionAnalyzer
                 maxFragmentIndex,
                 queryBounds,
                 ref declaredFootprints,
-                ref declaredFootprintComputed);
+                ref declaredFootprintComputed
+            );
             queryBounds[idx] = fragmentQueryBounds;
 
             entries[idx] = new DenseFragmentMap<ResolvedFragmentMetadata>.Entry
             {
                 HasValue = true,
-                Value = new ResolvedFragmentMetadata(
-                    resolvedBounds,
-                    fragmentQueryBounds,
-                    resolvedScale),
+                Value = new ResolvedFragmentMetadata(resolvedBounds, fragmentQueryBounds, resolvedScale),
             };
         }
 
         return new DenseFragmentMap<ResolvedFragmentMetadata>(requestId, entries, topologicalOrder.Length);
     }
 
-    private static Rect ResolveForwardBounds(
-        RenderFragmentReference reference,
-        Rect? targetDomain)
+    private static Rect ResolveForwardBounds(RenderFragmentReference reference, Rect? targetDomain)
     {
         if (reference.BoundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain)
         {
             return targetDomain
-                ?? throw new RenderTargetDomainRequiredException(reference.Kind == RenderFragmentKind.FilterEffectSegment
-                    ? "A CustomEffect without transformBounds requires a finite owning target domain from a "
-                      + "destination, finite Layer, or explicit TargetDomain."
-                    : "A symbolic full-target capture requires a finite owning target domain.");
+                ?? throw new RenderTargetDomainRequiredException(
+                    reference.Kind == RenderFragmentKind.FilterEffectSegment
+                        ? "A CustomEffect without transformBounds requires a finite owning target domain from a "
+                            + "destination, finite Layer, or explicit TargetDomain."
+                        : "A symbolic full-target capture requires a finite owning target domain."
+                );
         }
 
         // Only these arms build a projection array, since this runs per fragment in metadata resolution.
@@ -262,51 +280,49 @@ internal sealed partial class RegionAnalyzer
             case RenderFragmentKind.OpaqueMap:
             case RenderFragmentKind.OpaqueCombine:
             case RenderFragmentKind.OpaqueExpand:
-                return ((OpaqueRenderFragmentPayload)reference.Payload!).Description.Bounds
-                    .TransformBounds(reference.Inputs.SelectToArray(static input => input.Bounds));
+                return ((OpaqueRenderFragmentPayload)reference.Payload!).Description.Bounds.TransformBounds(
+                    reference.Inputs.SelectToArray(static input => input.Bounds)
+                );
             case RenderFragmentKind.FilterEffectSegment:
                 return ResolveEffectItemBounds(reference);
         }
 
         return reference.Kind switch
         {
-            RenderFragmentKind.ContributeValues when reference.Inputs.Length == 0
-                => reference.RecordedBounds,
+            RenderFragmentKind.ContributeValues when reference.Inputs.Length == 0 => reference.RecordedBounds,
             RenderFragmentKind.ContributeValues
-                or RenderFragmentKind.Opacity
-                or RenderFragmentKind.Blend
-                or RenderFragmentKind.OpacityMask
-                => reference.Inputs[0].Bounds,
-            RenderFragmentKind.Shader
-                => ((ShaderRenderFragmentPayload)reference.Payload!).Description.Bounds
-                    .TransformBounds(reference.Inputs[0].Bounds),
-            RenderFragmentKind.ShaderGraph
-                => ((ShaderGraphRenderFragmentPayload)reference.Payload!).Description
-                    .TransformBounds(reference.Inputs[0].Bounds),
-            RenderFragmentKind.Geometry
-                => ((GeometryRenderFragmentPayload)reference.Payload!).Description.Bounds
-                    .TransformBounds(reference.Inputs[0].Bounds),
-            RenderFragmentKind.Layer
-                => ResolveLayerBounds(
-                    reference,
-                    ((LayerRenderFragmentPayload)reference.Payload!).Domain
+            or RenderFragmentKind.Opacity
+            or RenderFragmentKind.Blend
+            or RenderFragmentKind.OpacityMask => reference.Inputs[0].Bounds,
+            RenderFragmentKind.Shader => (
+                (ShaderRenderFragmentPayload)reference.Payload!
+            ).Description.Bounds.TransformBounds(reference.Inputs[0].Bounds),
+            RenderFragmentKind.ShaderGraph => (
+                (ShaderGraphRenderFragmentPayload)reference.Payload!
+            ).Description.TransformBounds(reference.Inputs[0].Bounds),
+            RenderFragmentKind.Geometry => (
+                (GeometryRenderFragmentPayload)reference.Payload!
+            ).Description.Bounds.TransformBounds(reference.Inputs[0].Bounds),
+            RenderFragmentKind.Layer => ResolveLayerBounds(
+                reference,
+                ((LayerRenderFragmentPayload)reference.Payload!).Domain
                     ?? throw new InvalidOperationException(
-                        "An owning-domain Layer must resolve before finite bounds mapping.")),
+                        "An owning-domain Layer must resolve before finite bounds mapping."
+                    )
+            ),
             RenderFragmentKind.TargetLayerScope => UnionInputBounds(reference),
-            RenderFragmentKind.TargetScope
-                => ((TargetScopeRenderFragmentPayload)reference.Payload!).Description.Bounds
-                    .TransformBounds(reference.Inputs[0].Bounds),
-            RenderFragmentKind.RawTargetScope
-                => ((RawTargetScopeRenderFragmentPayload)reference.Payload!).Description.Bounds
-                    .TransformBounds(reference.Inputs[0].Bounds),
+            RenderFragmentKind.TargetScope => (
+                (TargetScopeRenderFragmentPayload)reference.Payload!
+            ).Description.Bounds.TransformBounds(reference.Inputs[0].Bounds),
+            RenderFragmentKind.RawTargetScope => (
+                (RawTargetScopeRenderFragmentPayload)reference.Payload!
+            ).Description.Bounds.TransformBounds(reference.Inputs[0].Bounds),
             RenderFragmentKind.MaterializedInput
-                or RenderFragmentKind.TargetCapture
-                or RenderFragmentKind.BuiltInBackdropCapture
-                or RenderFragmentKind.TargetCommand
-                or RenderFragmentKind.RawTargetCommand
-                => reference.RecordedBounds,
-            _ => throw new InvalidOperationException(
-                $"Fragment kind '{reference.Kind}' has no forward bounds rule."),
+            or RenderFragmentKind.TargetCapture
+            or RenderFragmentKind.BuiltInBackdropCapture
+            or RenderFragmentKind.TargetCommand
+            or RenderFragmentKind.RawTargetCommand => reference.RecordedBounds,
+            _ => throw new InvalidOperationException($"Fragment kind '{reference.Kind}' has no forward bounds rule."),
         };
     }
 
@@ -329,7 +345,8 @@ internal sealed partial class RegionAnalyzer
         Rect resolvedBounds,
         float outputScale,
         float maxWorkingScale,
-        Func<RenderFragmentReference, EffectiveScale> resolveSupply)
+        Func<RenderFragmentReference, EffectiveScale> resolveSupply
+    )
     {
         // Only the arms reading more than the first input build a projection array.
         switch (reference.Kind)
@@ -340,68 +357,81 @@ internal sealed partial class RegionAnalyzer
             case RenderFragmentKind.OpacityMask:
                 return resolveSupply(reference.Inputs[0]);
             case RenderFragmentKind.Shader:
+            {
+                var payload = (ShaderRenderFragmentPayload)reference.Payload!;
+                bool materializes = payload.Description.Kind == ShaderDescriptionKind.WholeSource;
+                if (payload.WorkingScalePolicy is { } policy)
                 {
-                    var payload = (ShaderRenderFragmentPayload)reference.Payload!;
-                    bool materializes = payload.Description.Kind == ShaderDescriptionKind.WholeSource;
-                    if (payload.WorkingScalePolicy is { } policy)
-                    {
-                        return policy.Resolve(
-                            reference.Inputs.SelectToArray(resolveSupply),
-                            reference.Inputs.SelectToArray(static input => input.Bounds),
-                            resolvedBounds,
-                            outputScale,
-                            maxWorkingScale);
-                    }
-
-                    if (!materializes)
-                        return resolveSupply(reference.Inputs[0]);
-
-                    return ResolveMaterializedScale(reference.Inputs.SelectToArray(resolveSupply), resolvedBounds,
-                        outputScale, maxWorkingScale);
+                    return policy.Resolve(
+                        reference.Inputs.SelectToArray(resolveSupply),
+                        reference.Inputs.SelectToArray(static input => input.Bounds),
+                        resolvedBounds,
+                        outputScale,
+                        maxWorkingScale
+                    );
                 }
+
+                if (!materializes)
+                    return resolveSupply(reference.Inputs[0]);
+
+                return ResolveMaterializedScale(
+                    reference.Inputs.SelectToArray(resolveSupply),
+                    resolvedBounds,
+                    outputScale,
+                    maxWorkingScale
+                );
+            }
             case RenderFragmentKind.ShaderGraph:
-                {
-                    var payload = (ShaderGraphRenderFragmentPayload)reference.Payload!;
-                    return ShaderGraphRenderFragmentPayload.ResolvePlannedScale(payload.Description, payload.WorkingScalePolicy,
-                        reference.Inputs, outputScale, maxWorkingScale, resolveSupply);
-                }
+            {
+                var payload = (ShaderGraphRenderFragmentPayload)reference.Payload!;
+                return ShaderGraphRenderFragmentPayload.ResolvePlannedScale(
+                    payload.Description,
+                    payload.WorkingScalePolicy,
+                    reference.Inputs,
+                    outputScale,
+                    maxWorkingScale,
+                    resolveSupply
+                );
+            }
             case RenderFragmentKind.Geometry:
-                {
-                    var payload = (GeometryRenderFragmentPayload)reference.Payload!;
-                    return payload.WorkingScalePolicy is { } policy
-                        ? policy.Resolve(
-                            reference.Inputs.SelectToArray(resolveSupply),
-                            reference.Inputs.SelectToArray(static input => input.Bounds),
-                            resolvedBounds,
-                            outputScale,
-                            maxWorkingScale)
-                        : ResolveMaterializedScale(reference.Inputs.SelectToArray(resolveSupply), resolvedBounds,
-                            outputScale, maxWorkingScale);
-                }
+            {
+                var payload = (GeometryRenderFragmentPayload)reference.Payload!;
+                return payload.WorkingScalePolicy is { } policy
+                    ? policy.Resolve(
+                        reference.Inputs.SelectToArray(resolveSupply),
+                        reference.Inputs.SelectToArray(static input => input.Bounds),
+                        resolvedBounds,
+                        outputScale,
+                        maxWorkingScale
+                    )
+                    : ResolveMaterializedScale(
+                        reference.Inputs.SelectToArray(resolveSupply),
+                        resolvedBounds,
+                        outputScale,
+                        maxWorkingScale
+                    );
+            }
             case RenderFragmentKind.FilterEffectSegment:
-                {
-                    var payload = (FilterEffectSegmentRenderFragmentPayload)reference.Payload!;
-                    Rect[] inputBounds = reference.Inputs
-                        .SelectToArray(payload.StreamInputCount, static input => input.Bounds);
-                    EffectiveScale[] streamScales = reference.Inputs
-                        .SelectToArray(payload.StreamInputCount, resolveSupply);
-                    Rect[] bufferBounds = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
-                        inputBounds,
-                        payload.BoundsItems,
-                        resolvedBounds);
-                    return payload.WorkingScalePolicy is { } policy
-                        ? policy.Resolve(
-                            streamScales,
-                            inputBounds,
-                            bufferBounds,
-                            outputScale,
-                            maxWorkingScale)
-                        : FilterEffectWorkingScalePolicy.ResolveMaterialized(
-                            streamScales,
-                            bufferBounds,
-                            outputScale,
-                            maxWorkingScale);
-                }
+            {
+                var payload = (FilterEffectSegmentRenderFragmentPayload)reference.Payload!;
+                Rect[] inputBounds = reference.Inputs.SelectToArray(payload.StreamInputCount, static input =>
+                    input.Bounds
+                );
+                EffectiveScale[] streamScales = reference.Inputs.SelectToArray(payload.StreamInputCount, resolveSupply);
+                Rect[] bufferBounds = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
+                    inputBounds,
+                    payload.BoundsItems,
+                    resolvedBounds
+                );
+                return payload.WorkingScalePolicy is { } policy
+                    ? policy.Resolve(streamScales, inputBounds, bufferBounds, outputScale, maxWorkingScale)
+                    : FilterEffectWorkingScalePolicy.ResolveMaterialized(
+                        streamScales,
+                        bufferBounds,
+                        outputScale,
+                        maxWorkingScale
+                    );
+            }
             case RenderFragmentKind.OpaqueSource:
             case RenderFragmentKind.OpaqueMap:
             case RenderFragmentKind.OpaqueCombine:
@@ -410,30 +440,31 @@ internal sealed partial class RegionAnalyzer
                     reference.Inputs.SelectToArray(resolveSupply),
                     resolvedBounds,
                     outputScale,
-                    maxWorkingScale);
+                    maxWorkingScale
+                );
             case RenderFragmentKind.TargetCapture:
-                {
-                    TargetCaptureScaleContract scale =
-                        ((TargetCaptureRenderFragmentPayload)reference.Payload!).Description.Scale;
-                    return scale.PreservesTargetSupply
-                        ? EffectiveScale.Unbounded
-                        : scale.ResolveDeclared(
-                            resolvedBounds,
-                            outputScale,
-                            maxWorkingScale);
-                }
+            {
+                TargetCaptureScaleContract scale = ((TargetCaptureRenderFragmentPayload)reference.Payload!)
+                    .Description
+                    .Scale;
+                return scale.PreservesTargetSupply
+                    ? EffectiveScale.Unbounded
+                    : scale.ResolveDeclared(resolvedBounds, outputScale, maxWorkingScale);
+            }
             case RenderFragmentKind.TargetScope:
                 return ((TargetScopeRenderFragmentPayload)reference.Payload!).Description.Scale.Resolve(
                     reference.Inputs.SelectToArray(resolveSupply),
                     resolvedBounds,
                     outputScale,
-                    maxWorkingScale);
+                    maxWorkingScale
+                );
             case RenderFragmentKind.RawTargetScope:
                 return ((RawTargetScopeRenderFragmentPayload)reference.Payload!).Description.Scale.Resolve(
                     reference.Inputs.SelectToArray(resolveSupply),
                     resolvedBounds,
                     outputScale,
-                    maxWorkingScale);
+                    maxWorkingScale
+                );
             case RenderFragmentKind.MaterializedInput:
             case RenderFragmentKind.BuiltInBackdropCapture:
             case RenderFragmentKind.Layer:
@@ -442,8 +473,7 @@ internal sealed partial class RegionAnalyzer
             case RenderFragmentKind.RawTargetCommand:
                 return reference.RecordedEffectiveScale;
             default:
-                throw new InvalidOperationException(
-                    $"Fragment kind '{reference.Kind}' has no forward scale rule.");
+                throw new InvalidOperationException($"Fragment kind '{reference.Kind}' has no forward scale rule.");
         }
     }
 
@@ -459,87 +489,91 @@ internal sealed partial class RegionAnalyzer
     {
         return reference.Kind switch
         {
-            RenderFragmentKind.Layer when reference.Payload is LayerRenderFragmentPayload { HitTest: { } hitTest }
-                => RenderFragmentHitTest.FromContract(hitTest, null),
+            RenderFragmentKind.Layer when reference.Payload is LayerRenderFragmentPayload { HitTest: { } hitTest } =>
+                RenderFragmentHitTest.FromContract(hitTest, null),
             RenderFragmentKind.ContributeValues
-                or RenderFragmentKind.Opacity
-                or RenderFragmentKind.Blend
-                or RenderFragmentKind.OpacityMask
-                or RenderFragmentKind.Layer
-                or RenderFragmentKind.TargetLayerScope
-                => RenderFragmentHitTest.Inputs,
-            RenderFragmentKind.Shader
-                => ((ShaderRenderFragmentPayload)reference.Payload!).Description.CreateFragmentHitTest(),
-            RenderFragmentKind.Geometry
-                => FromDescription(((GeometryRenderFragmentPayload)reference.Payload!).Description),
+            or RenderFragmentKind.Opacity
+            or RenderFragmentKind.Blend
+            or RenderFragmentKind.OpacityMask
+            or RenderFragmentKind.Layer
+            or RenderFragmentKind.TargetLayerScope => RenderFragmentHitTest.Inputs,
+            RenderFragmentKind.Shader => (
+                (ShaderRenderFragmentPayload)reference.Payload!
+            ).Description.CreateFragmentHitTest(),
+            RenderFragmentKind.Geometry => FromDescription(
+                ((GeometryRenderFragmentPayload)reference.Payload!).Description
+            ),
             RenderFragmentKind.OpaqueSource
-                or RenderFragmentKind.OpaqueMap
-                or RenderFragmentKind.OpaqueCombine
-                or RenderFragmentKind.OpaqueExpand
-                => FromDescription(((OpaqueRenderFragmentPayload)reference.Payload!).Description),
+            or RenderFragmentKind.OpaqueMap
+            or RenderFragmentKind.OpaqueCombine
+            or RenderFragmentKind.OpaqueExpand => FromDescription(
+                ((OpaqueRenderFragmentPayload)reference.Payload!).Description
+            ),
             RenderFragmentKind.FilterEffectSegment or RenderFragmentKind.ShaderGraph => RenderFragmentHitTest.Bounds,
-            RenderFragmentKind.MaterializedInput
-                => RenderFragmentHitTest.FromContract(
-                    ((MaterializedInputRenderFragmentPayload)reference.Payload!).Description.HitTest,
-                    ((MaterializedInputRenderFragmentPayload)reference.Payload!).Description.Resources),
-            RenderFragmentKind.TargetCapture
-                => RenderFragmentHitTest.FromContract(
-                    ((TargetCaptureRenderFragmentPayload)reference.Payload!).Description.HitTest,
-                    ((TargetCaptureRenderFragmentPayload)reference.Payload!).Description.Resources),
-            RenderFragmentKind.BuiltInBackdropCapture
-                => RenderFragmentHitTest.FromContract(
-                    ((BuiltInBackdropCaptureRenderFragmentPayload)reference.Payload!).Description.HitTest,
-                    ((BuiltInBackdropCaptureRenderFragmentPayload)reference.Payload!).Description.Resources),
-            RenderFragmentKind.TargetScope
-                => FromDescription(((TargetScopeRenderFragmentPayload)reference.Payload!).Description),
-            RenderFragmentKind.RawTargetScope
-                => FromDescription(((RawTargetScopeRenderFragmentPayload)reference.Payload!).Description),
-            RenderFragmentKind.RawTargetCommand
-                => FromDescription(((RawTargetCommandRenderFragmentPayload)reference.Payload!).Description),
-            RenderFragmentKind.TargetCommand
-                => FromDescription(((TargetCommandRenderFragmentPayload)reference.Payload!).Description),
+            RenderFragmentKind.MaterializedInput => RenderFragmentHitTest.FromContract(
+                ((MaterializedInputRenderFragmentPayload)reference.Payload!).Description.HitTest,
+                ((MaterializedInputRenderFragmentPayload)reference.Payload!).Description.Resources
+            ),
+            RenderFragmentKind.TargetCapture => RenderFragmentHitTest.FromContract(
+                ((TargetCaptureRenderFragmentPayload)reference.Payload!).Description.HitTest,
+                ((TargetCaptureRenderFragmentPayload)reference.Payload!).Description.Resources
+            ),
+            RenderFragmentKind.BuiltInBackdropCapture => RenderFragmentHitTest.FromContract(
+                ((BuiltInBackdropCaptureRenderFragmentPayload)reference.Payload!).Description.HitTest,
+                ((BuiltInBackdropCaptureRenderFragmentPayload)reference.Payload!).Description.Resources
+            ),
+            RenderFragmentKind.TargetScope => FromDescription(
+                ((TargetScopeRenderFragmentPayload)reference.Payload!).Description
+            ),
+            RenderFragmentKind.RawTargetScope => FromDescription(
+                ((RawTargetScopeRenderFragmentPayload)reference.Payload!).Description
+            ),
+            RenderFragmentKind.RawTargetCommand => FromDescription(
+                ((RawTargetCommandRenderFragmentPayload)reference.Payload!).Description
+            ),
+            RenderFragmentKind.TargetCommand => FromDescription(
+                ((TargetCommandRenderFragmentPayload)reference.Payload!).Description
+            ),
             _ => throw new InvalidOperationException(
-                $"Fragment kind '{reference.Kind}' has no symbolic hit-test lowering rule."),
+                $"Fragment kind '{reference.Kind}' has no symbolic hit-test lowering rule."
+            ),
         };
     }
 
-    private static RenderFragmentHitTest FromDescription(GeometryDescription description)
-        => RenderFragmentHitTest.FromContract(description.HitTest, description.Resources);
+    private static RenderFragmentHitTest FromDescription(GeometryDescription description) =>
+        RenderFragmentHitTest.FromContract(description.HitTest, description.Resources);
 
-    private static RenderFragmentHitTest FromDescription(OpaqueRenderDescription description)
-        => RenderFragmentHitTest.FromContract(description.HitTest, description.Resources);
+    private static RenderFragmentHitTest FromDescription(OpaqueRenderDescription description) =>
+        RenderFragmentHitTest.FromContract(description.HitTest, description.Resources);
 
-    private static RenderFragmentHitTest FromDescription(TargetScopeDescription description)
-        => RenderFragmentHitTest.FromContract(description.HitTest, description.Resources);
+    private static RenderFragmentHitTest FromDescription(TargetScopeDescription description) =>
+        RenderFragmentHitTest.FromContract(description.HitTest, description.Resources);
 
-    private static RenderFragmentHitTest FromDescription(RawTargetScopeDescription description)
-        => RenderFragmentHitTest.FromContract(description.HitTest, description.Resources);
+    private static RenderFragmentHitTest FromDescription(RawTargetScopeDescription description) =>
+        RenderFragmentHitTest.FromContract(description.HitTest, description.Resources);
 
-    private static RenderFragmentHitTest FromDescription(RawTargetCommandDescription description)
-        => RenderFragmentHitTest.FromContract(description.HitTest, description.Resources);
+    private static RenderFragmentHitTest FromDescription(RawTargetCommandDescription description) =>
+        RenderFragmentHitTest.FromContract(description.HitTest, description.Resources);
 
-    private static RenderFragmentHitTest FromDescription(TargetCommandDescription description)
-        => RenderFragmentHitTest.FromContract(description.HitTest, description.Resources);
+    private static RenderFragmentHitTest FromDescription(TargetCommandDescription description) =>
+        RenderFragmentHitTest.FromContract(description.HitTest, description.Resources);
 
     private static EffectiveScale ResolveMaterializedScale(
         EffectiveScale[] inputScales,
         Rect resolvedBounds,
         float outputScale,
-        float maxWorkingScale)
+        float maxWorkingScale
+    )
     {
-        float workingScale = RenderScaleUtilities.ResolveWorkingScale(
-            inputScales,
-            outputScale,
-            maxWorkingScale);
+        float workingScale = RenderScaleUtilities.ResolveWorkingScale(inputScales, outputScale, maxWorkingScale);
         workingScale = BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(
             resolvedBounds,
-            workingScale);
+            workingScale
+        );
         return EffectiveScale.At(workingScale);
     }
 
-    private static Rect ResolveLayerBounds(
-        RenderFragmentReference reference,
-        Rect domain)
+    private static Rect ResolveLayerBounds(RenderFragmentReference reference, Rect domain)
     {
         Rect bounds = default;
         foreach (RenderFragmentReference input in reference.Inputs)

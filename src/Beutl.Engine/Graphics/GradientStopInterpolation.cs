@@ -11,7 +11,11 @@ internal static class GradientStopInterpolation
     private const int StepsPerSegment = 32;
 
     public static (SKColor[] Colors, float[] Offsets) Expand(
-        SKColor[] colors, float[] offsets, GradientInterpolationSpace space, bool premultiplied)
+        SKColor[] colors,
+        float[] offsets,
+        GradientInterpolationSpace space,
+        bool premultiplied
+    )
     {
         return space == GradientInterpolationSpace.LinearSrgb && !premultiplied
             ? (colors, offsets)
@@ -20,7 +24,11 @@ internal static class GradientStopInterpolation
 
     // For a surface that mixes in sRGB, such as the editor's, where linear sRGB needs the stops as well.
     public static (SKColor[] Colors, float[] Offsets) ExpandForSrgbSurface(
-        SKColor[] colors, float[] offsets, GradientInterpolationSpace space, bool premultiplied)
+        SKColor[] colors,
+        float[] offsets,
+        GradientInterpolationSpace space,
+        bool premultiplied
+    )
     {
         if (colors.Length < 2)
             return (colors, offsets);
@@ -78,11 +86,11 @@ internal static class GradientStopInterpolation
 
     private static byte ToByte(float value) => (byte)Math.Clamp(MathF.Round(value * 255f), 0f, 255f);
 
-    private static Vector3 ToLinear(Vector3 srgb)
-        => new(Color.SrgbToLinear(srgb.X), Color.SrgbToLinear(srgb.Y), Color.SrgbToLinear(srgb.Z));
+    private static Vector3 ToLinear(Vector3 srgb) =>
+        new(Color.SrgbToLinear(srgb.X), Color.SrgbToLinear(srgb.Y), Color.SrgbToLinear(srgb.Z));
 
-    private static Vector3 ToSrgb(Vector3 linear)
-        => new(Color.LinearToSrgb(linear.X), Color.LinearToSrgb(linear.Y), Color.LinearToSrgb(linear.Z));
+    private static Vector3 ToSrgb(Vector3 linear) =>
+        new(Color.LinearToSrgb(linear.X), Color.LinearToSrgb(linear.Y), Color.LinearToSrgb(linear.Z));
 
     // https://bottosson.github.io/posts/oklab/
     private static Vector3 LinearToOklab(Vector3 c)
@@ -93,7 +101,8 @@ internal static class GradientStopInterpolation
         return new Vector3(
             0.2104542553f * l + 0.7936177850f * m - 0.0040720468f * s,
             1.9779984951f * l - 2.4285922050f * m + 0.4505937099f * s,
-            0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s);
+            0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s
+        );
     }
 
     private static Vector3 OklabToLinear(Vector3 c)
@@ -107,6 +116,7 @@ internal static class GradientStopInterpolation
         return new Vector3(
             +4.0767416621f * l - 3.3077115913f * m + 0.2309699292f * s,
             -1.2684380046f * l + 2.6097574011f * m - 0.3413193965f * s,
-            -0.0041960863f * l - 0.7034186147f * m + 1.7076147010f * s);
+            -0.0041960863f * l - 0.7034186147f * m + 1.7076147010f * s
+        );
     }
 }

@@ -32,14 +32,17 @@ public sealed class Scene3DMultisampleTests
             CompositionContext context = CompositionContext.Default;
             using Scene3D.Resource resource = scene.ToResource(context);
             using var node = new Scene3DRenderNode(resource);
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, Size, Size),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, Size, Size),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
 
             Assert.That(scene.AntiAliasing.Value, Is.EqualTo(AntiAliasingMode.Msaa4x));
             Frame multisampled = Capture(renderer, resource);
@@ -67,7 +70,11 @@ public sealed class Scene3DMultisampleTests
         }
 
         Assert.That(offAlphas, Is.EquivalentTo(new[] { 0f, 1f }));
-        Assert.That(partialAlphas, Has.Count.GreaterThan(2), "4x must produce at least three distinct partial alpha values.");
+        Assert.That(
+            partialAlphas,
+            Has.Count.GreaterThan(2),
+            "4x must produce at least three distinct partial alpha values."
+        );
         Assert.That(multisampled.Samples, Is.EqualTo(4));
         Assert.That(singleSample.Samples, Is.EqualTo(1));
 
@@ -83,9 +90,12 @@ public sealed class Scene3DMultisampleTests
                 if (!HasCoverageChange(off, x, y))
                 {
                     if (!multisampled.Color.AsSpan(pixel * 8, 8).SequenceEqual(singleSample.Color.AsSpan(pixel * 8, 8)))
-                        Assert.Fail($"Color changed away from the silhouette at ({x}, {y}). Off: "
-                            + string.Join(", ", off.Slice(pixel * 4, 4).ToArray()) + ". MSAA: "
-                            + string.Join(", ", msaa.Slice(pixel * 4, 4).ToArray()));
+                        Assert.Fail(
+                            $"Color changed away from the silhouette at ({x}, {y}). Off: "
+                                + string.Join(", ", off.Slice(pixel * 4, 4).ToArray())
+                                + ". MSAA: "
+                                + string.Join(", ", msaa.Slice(pixel * 4, 4).ToArray())
+                        );
                     if (multisampled.Depth[pixel] != singleSample.Depth[pixel])
                         Assert.Fail($"Depth changed away from the silhouette at ({x}, {y}).");
                 }
@@ -116,14 +126,17 @@ public sealed class Scene3DMultisampleTests
             CompositionContext context = CompositionContext.Default;
             using Scene3D.Resource resource = scene.ToResource(context);
             using var node = new Scene3DRenderNode(resource);
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, Size, Size),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, Size, Size),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
 
             Frame plain = Capture(renderer, resource);
 
@@ -147,11 +160,18 @@ public sealed class Scene3DMultisampleTests
         });
 
         Assert.That(withGizmo.Color, Is.Not.EqualTo(withoutGizmo.Color), "Gizmo should actually be rendered.");
-        Assert.That(withGizmo.Depth, Is.EqualTo(withoutGizmo.Depth), "Depth must match the scene depth rather than gizmo handles.");
+        Assert.That(
+            withGizmo.Depth,
+            Is.EqualTo(withoutGizmo.Depth),
+            "Depth must match the scene depth rather than gizmo handles."
+        );
 
         int center = (Size / 2) * Size + (Size / 2);
-        Assert.That(movedWithoutGizmo.Depth[center], Is.GreaterThan(withoutGizmo.Depth[center]),
-            "Moving the cube farther away without a gizmo must update the reported depth.");
+        Assert.That(
+            movedWithoutGizmo.Depth[center],
+            Is.GreaterThan(withoutGizmo.Depth[center]),
+            "Moving the cube farther away without a gizmo must update the reported depth."
+        );
     }
 
     [TestCase(AntiAliasingMode.Off)]
@@ -167,14 +187,17 @@ public sealed class Scene3DMultisampleTests
             CompositionContext context = CompositionContext.Default;
             using Scene3D.Resource resource = scene.ToResource(context);
             using var node = new Scene3DRenderNode(resource);
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, Size, Size),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, Size, Size),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
 
             Frame plain = Capture(renderer, resource);
 
@@ -186,9 +209,16 @@ public sealed class Scene3DMultisampleTests
             return (plain, markers);
         });
 
-        Assert.That(withMarkers.Color, Is.Not.EqualTo(withoutMarkers.Color), "Light markers should actually be rendered.");
-        Assert.That(withMarkers.Depth, Is.EqualTo(withoutMarkers.Depth),
-            "Depth must match the scene depth rather than the light markers.");
+        Assert.That(
+            withMarkers.Color,
+            Is.Not.EqualTo(withoutMarkers.Color),
+            "Light markers should actually be rendered."
+        );
+        Assert.That(
+            withMarkers.Depth,
+            Is.EqualTo(withoutMarkers.Depth),
+            "Depth must match the scene depth rather than the light markers."
+        );
     }
 
     [Test]
@@ -200,12 +230,19 @@ public sealed class Scene3DMultisampleTests
             IShaderCompiler compiler = context.CreateShaderCompiler();
             using IDisposable? compilerLifetime = compiler as IDisposable;
             CompositionContext composition = CompositionContext.Default;
-            using var camera = (PerspectiveCamera.Resource)new PerspectiveCamera
-            {
-                Position = { Value = new Vector3(0, 0, 5) },
-                Up = { Value = Vector3.Transform(Vector3.UnitY, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 6)) },
-                FieldOfView = { Value = 45 },
-            }.ToResource(composition);
+            using var camera = (PerspectiveCamera.Resource)
+                new PerspectiveCamera
+                {
+                    Position = { Value = new Vector3(0, 0, 5) },
+                    Up =
+                    {
+                        Value = Vector3.Transform(
+                            Vector3.UnitY,
+                            Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 6)
+                        ),
+                    },
+                    FieldOfView = { Value = 45 },
+                }.ToResource(composition);
             using var red = (Cube3D.Resource)CreateCube(-1, Colors.Red).ToResource(composition);
             using var blue = (Cube3D.Resource)CreateCube(1, Colors.Blue).ToResource(composition);
 
@@ -250,21 +287,25 @@ public sealed class Scene3DMultisampleTests
             }
         }
 
-        Assert.That(coverages, Is.EquivalentTo(new[] { 0.25f, 0.5f, 0.75f }),
-            "The G-buffer must contain mixed-albedo samples with equal positions and normals at the seam.");
+        Assert.That(
+            coverages,
+            Is.EquivalentTo(new[] { 0.25f, 0.5f, 0.75f }),
+            "The G-buffer must contain mixed-albedo samples with equal positions and normals at the seam."
+        );
         Assert.That(offColors, Is.EquivalentTo(new[] { new Vector4(0.5f, 0, 0, 1), new Vector4(0, 0, 0.5f, 1) }));
         Assert.That(msaaColors, Has.Count.GreaterThan(2), "4x must blend the two face colors at the coplanar seam.");
         Assert.That(msaaColors, Is.EquivalentTo(coverages.Select(f => new Vector4(f * 0.5f, 0, (1f - f) * 0.5f, 1))));
     }
 
-    private static Cube3D CreateCube(float x, Color albedo) => new()
-    {
-        Position = { Value = new Vector3(x, 0, 0) },
-        Width = { Value = 2 },
-        Height = { Value = 2 },
-        Depth = { Value = 2 },
-        Material = { Value = new PBRMaterial { Albedo = { Value = albedo } } },
-    };
+    private static Cube3D CreateCube(float x, Color albedo) =>
+        new()
+        {
+            Position = { Value = new Vector3(x, 0, 0) },
+            Width = { Value = 2 },
+            Height = { Value = 2 },
+            Depth = { Value = 2 },
+            Material = { Value = new PBRMaterial { Albedo = { Value = albedo } } },
+        };
 
     private static Vector4 ReadColor(byte[] image, int pixel)
     {
@@ -272,20 +313,32 @@ public sealed class Scene3DMultisampleTests
         return new Vector4((float)rgba[0], (float)rgba[1], (float)rgba[2], (float)rgba[3]);
     }
 
-    private static byte[] ReadCoplanarCoverage(IGraphicsContext context, IShaderCompiler compiler, GeometryPass geometry)
+    private static byte[] ReadCoplanarCoverage(
+        IGraphicsContext context,
+        IShaderCompiler compiler,
+        GeometryPass geometry
+    )
     {
         using ITexture2D target = context.CreateTexture2D(Size, Size, TextureFormat.RGBA16Float);
         using IRenderPass3D pass = context.CreateRenderPass3D([target.Format], null);
         using IFramebuffer3D framebuffer = context.CreateFramebuffer3D(pass, [target], null);
-        using IPipeline3D pipeline = context.CreatePipeline3D(pass,
+        using IPipeline3D pipeline = context.CreatePipeline3D(
+            pass,
             compiler.CompileToSpirv(Graphics3DTestHelpers.FullscreenVertexShader, ShaderStage.Vertex),
             compiler.CompileToSpirv(CoplanarCoverageShader, ShaderStage.Fragment),
-            [new(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
+            [
+                new(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
                 new(1, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
-                new(2, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)],
-            VertexInputDescription.Empty, PipelineOptions.Fullscreen);
+                new(2, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
+            ],
+            VertexInputDescription.Empty,
+            PipelineOptions.Fullscreen
+        );
         using ISampler sampler = context.CreateSampler(SamplerFilter.Nearest, SamplerFilter.Nearest);
-        using IDescriptorSet descriptors = context.CreateDescriptorSet(pipeline, [new(DescriptorType.CombinedImageSampler, 3)]);
+        using IDescriptorSet descriptors = context.CreateDescriptorSet(
+            pipeline,
+            [new(DescriptorType.CombinedImageSampler, 3)]
+        );
         descriptors.UpdateTexture(0, geometry.PositionTexture!, sampler);
         descriptors.UpdateTexture(1, geometry.NormalMetallicTexture!, sampler);
         descriptors.UpdateTexture(2, geometry.AlbedoRoughnessTexture!, sampler);
@@ -330,8 +383,10 @@ public sealed class Scene3DMultisampleTests
         IGraphicsContext context = GpuTestEnvironment.EnsureAvailable();
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
-            int supported = context.GetSupportedSampleCount(8,
-                [.. GeometryPass.GBufferFormats, TextureFormat.RGBA16Float, TextureFormat.Depth32Float]);
+            int supported = context.GetSupportedSampleCount(
+                8,
+                [.. GeometryPass.GBufferFormats, TextureFormat.RGBA16Float, TextureFormat.Depth32Float]
+            );
             using IRenderer3D renderer = IRenderer3D.Create(context, surfaceDensity: 1, sampleCount: 8);
             renderer.Initialize(32, 24);
             Assert.That(renderer.SampleCount, Is.EqualTo(supported));
@@ -355,17 +410,19 @@ public sealed class Scene3DMultisampleTests
                     Target = { Value = Vector3.Zero },
                     Up = { Value = Vector3.UnitY },
                     FieldOfView = { Value = 45 },
-                }
-            }
+                },
+            },
         };
-        scene.Objects.Add(new Cube3D
-        {
-            Width = { Value = 2 },
-            Height = { Value = 2 },
-            Depth = { Value = 2 },
-            Rotation = { Value = new Vector3(0, 0, 30) },
-            Material = { Value = new PBRMaterial { Albedo = { Value = new Color(255, 110, 173, 223) } } },
-        });
+        scene.Objects.Add(
+            new Cube3D
+            {
+                Width = { Value = 2 },
+                Height = { Value = 2 },
+                Depth = { Value = 2 },
+                Rotation = { Value = new Vector3(0, 0, 30) },
+                Material = { Value = new PBRMaterial { Albedo = { Value = new Color(255, 110, 173, 223) } } },
+            }
+        );
         return scene;
     }
 

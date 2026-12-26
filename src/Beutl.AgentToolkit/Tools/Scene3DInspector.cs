@@ -26,21 +26,14 @@ public sealed record Vector3Value(double X, double Y, double Z);
 
 public sealed record QuaternionValue(double X, double Y, double Z, double W);
 
-public sealed record BoundingBox3DValue(
-    Vector3Value Min,
-    Vector3Value Max,
-    Vector3Value Center,
-    Vector3Value Size);
+public sealed record BoundingBox3DValue(Vector3Value Min, Vector3Value Max, Vector3Value Center, Vector3Value Size);
 
 public sealed record Object3DBoundsMeasurement(
     string Scene3DId,
     string Scene3DName,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? ElementId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? ElementName,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? ElementZIndex,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ElementId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ElementName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ElementZIndex,
     string ObjectId,
     string ObjectName,
     string Type,
@@ -51,20 +44,15 @@ public sealed record Object3DBoundsMeasurement(
     Vector3Value Scale,
     Vector3Value WorldPosition,
     QuaternionValue WorldOrientation,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    Vector3Value? WorldScale,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    BoundingBox3DValue? LocalBounds3D,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    BoundingBox3DValue? WorldBounds3D,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    ObjectBoundsRect? ProjectedViewportBounds,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    ObjectBoundsRect? ProjectedSceneBounds,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Vector3Value? WorldScale,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoundingBox3DValue? LocalBounds3D,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoundingBox3DValue? WorldBounds3D,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ObjectBoundsRect? ProjectedViewportBounds,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ObjectBoundsRect? ProjectedSceneBounds,
     string FrustumVisibility,
     string BoundsAccuracy,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? Note = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null
+);
 
 public sealed record Camera3DSummary(
     string Id,
@@ -76,13 +64,12 @@ public sealed record Camera3DSummary(
     Vector3Value Up,
     double NearPlane,
     double FarPlane,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    double? FieldOfView,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    double? Width,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? FieldOfView,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Width,
     Vector3Value ForwardDirection,
     double DistanceToTarget,
-    IReadOnlyList<string> AnimatedProperties);
+    IReadOnlyList<string> AnimatedProperties
+);
 
 public sealed record Skybox3DSummary(
     string Id,
@@ -94,7 +81,8 @@ public sealed record Skybox3DSummary(
     string Tint,
     Vector3Value Rotation,
     bool HasContent,
-    IReadOnlyList<string> AnimatedProperties);
+    IReadOnlyList<string> AnimatedProperties
+);
 
 public sealed record Light3DSummary(
     string Id,
@@ -102,24 +90,18 @@ public sealed record Light3DSummary(
     string Type,
     bool IsEnabled,
     string SourceKind,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? SourceElementId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? SourceElementZIndex,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceElementId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SourceElementZIndex,
     string Color,
     double Intensity,
     bool CastsShadow,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    Vector3Value? Position,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    Vector3Value? Direction,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    double? Range,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    double? InnerConeAngle,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    double? OuterConeAngle,
-    IReadOnlyList<string> AnimatedProperties);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Vector3Value? Position,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Vector3Value? Direction,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Range,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? InnerConeAngle,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? OuterConeAngle,
+    IReadOnlyList<string> AnimatedProperties
+);
 
 public sealed record Material3DSummary(
     string Id,
@@ -127,24 +109,17 @@ public sealed record Material3DSummary(
     string Type,
     bool IsEnabled,
     bool IsTransparent,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? BaseColor,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    double? Metallic,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    double? Roughness,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    double? AlphaCutoff,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    bool? DoubleSided,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    double? Opacity,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    double? IndexOfRefraction,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    double? Thickness,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BaseColor,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Metallic,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Roughness,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? AlphaCutoff,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? DoubleSided,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Opacity,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? IndexOfRefraction,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Thickness,
     IReadOnlyList<string> TextureMaps,
-    IReadOnlyList<string> AnimatedProperties);
+    IReadOnlyList<string> AnimatedProperties
+);
 
 public sealed record Object3DNodeSummary(
     string Id,
@@ -152,38 +127,29 @@ public sealed record Object3DNodeSummary(
     string Type,
     bool IsEnabled,
     string SourceKind,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? SourceElementId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? SourceElementZIndex,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceElementId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SourceElementZIndex,
     Vector3Value Position,
     Vector3Value Rotation,
     Vector3Value Scale,
     Vector3Value WorldPosition,
     QuaternionValue WorldOrientation,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    Vector3Value? WorldScale,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Vector3Value? WorldScale,
     bool CastShadows,
     bool ReceiveShadows,
     int PartCount,
     int VertexCount,
     int TriangleCount,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? ModelSourcePath,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? ModelMeshIndex,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    double? ExtrusionDepth,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? ChildDrawableCount,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    Material3DSummary? Material,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    Material3DSummary? SideMaterial,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    Object3DBoundsMeasurement? Bounds,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ModelSourcePath,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ModelMeshIndex,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ExtrusionDepth,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ChildDrawableCount,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Material3DSummary? Material,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Material3DSummary? SideMaterial,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Object3DBoundsMeasurement? Bounds,
     IReadOnlyList<string> AnimatedProperties,
-    IReadOnlyList<Object3DNodeSummary> Children);
+    IReadOnlyList<Object3DNodeSummary> Children
+);
 
 public sealed record Orphaned3DItemSummary(
     string Id,
@@ -192,7 +158,8 @@ public sealed record Orphaned3DItemSummary(
     string Kind,
     string ElementId,
     string ElementName,
-    int ElementZIndex);
+    int ElementZIndex
+);
 
 public sealed record Scene3DStructureSummary(
     string Scene3DId,
@@ -212,23 +179,19 @@ public sealed record Scene3DStructureSummary(
     double AmbientIntensity,
     double AmbientOcclusion,
     double AmbientOcclusionRadius,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? PortalCount,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    bool? PortalClear,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? InputLayerSpan,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PortalCount,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? PortalClear,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? InputLayerSpan,
     int FlowObjectCount,
     int NestedObjectCount,
     int FlowLightCount,
     int NestedLightCount,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    Camera3DSummary? Camera,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    Skybox3DSummary? Skybox,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Camera3DSummary? Camera,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Skybox3DSummary? Skybox,
     IReadOnlyList<Light3DSummary> Lights,
     IReadOnlyList<Object3DNodeSummary> Objects,
-    IReadOnlyList<string> Diagnostics);
+    IReadOnlyList<string> Diagnostics
+);
 
 internal static class Scene3DInspector
 {
@@ -247,7 +210,8 @@ internal static class Scene3DInspector
         Rect CanvasBounds,
         AlignmentX AlignmentX,
         AlignmentY AlignmentY,
-        Matrix UserTransform);
+        Matrix UserTransform
+    );
 
     private readonly record struct EvaluatedScene3D(Scene3D.Resource Resource, Matrix EnclosingTransform);
 
@@ -256,7 +220,8 @@ internal static class Scene3DInspector
         IReadOnlyList<Scene3DStructureSummary> Scenes,
         IReadOnlyList<Object3DBoundsMeasurement> AllObjectBounds,
         IReadOnlyList<Orphaned3DItemSummary> OrphanedItems,
-        IReadOnlyDictionary<Scene3D, Scene3DPlacement> Placements);
+        IReadOnlyDictionary<Scene3D, Scene3DPlacement> Placements
+    );
 
     public static IReadOnlyList<Scene3DEntry> FindAllScene3Ds(Scene scene)
     {
@@ -280,7 +245,8 @@ internal static class Scene3DInspector
         MediaTime relativeTime,
         Scene3D? selectedScene3D = null,
         bool includeBounds = true,
-        bool includeMaterials = true)
+        bool includeMaterials = true
+    )
     {
         MediaTime absoluteTime = relativeTime + scene.Start.Value;
         IReadOnlyList<Scene3DEntry> entries = FindAllScene3Ds(scene);
@@ -293,15 +259,20 @@ internal static class Scene3DInspector
         var consumed3DOriginals = new HashSet<EngineObject>(ReferenceEqualityComparer.Instance);
         Size canvasSize = new(scene.FrameSize.Value.Width, scene.FrameSize.Value.Height);
 
-        using var compositor = new SceneCompositor(
-            scene,
-            new SceneRenderServices(fonts, decoders, null, null))
+        using var compositor = new SceneCompositor(scene, new SceneRenderServices(fonts, decoders, null, null))
         {
-            DisableResourceShare = true
+            DisableResourceShare = true,
         };
         CompositionFrame frame = compositor.EvaluateGraphics(absoluteTime);
         var boundsCache = new Dictionary<Drawable.Resource, Rect>(ReferenceEqualityComparer.Instance);
-        CollectEvaluatedScene3Ds(frame.Objects, canvasSize, Matrix.Identity, computeTransforms: includeBounds, boundsCache, evaluatedByModel);
+        CollectEvaluatedScene3Ds(
+            frame.Objects,
+            canvasSize,
+            Matrix.Identity,
+            computeTransforms: includeBounds,
+            boundsCache,
+            evaluatedByModel
+        );
 
         var summaries = new List<Scene3DStructureSummary>(entries.Count);
         var allBounds = new List<Object3DBoundsMeasurement>();
@@ -327,16 +298,17 @@ internal static class Scene3DInspector
                         Fonts = fonts,
                         Decoders = decoders,
                         TargetDomain = new Rect(default, canvasSize),
-                        DisableResourceShare = true
+                        DisableResourceShare = true,
                     };
                     detached = entry.Scene3D.ToResource(fallbackContext);
                     resource = detached;
                     enclosingTransform = Matrix.Identity;
                 }
 
-                Rect placementBounds = includeBounds && resource.IsEnabled
-                    ? ComputeScene3DCanvasBounds(resource, canvasSize, enclosingTransform)
-                    : Rect.Empty;
+                Rect placementBounds =
+                    includeBounds && resource.IsEnabled
+                        ? ComputeScene3DCanvasBounds(resource, canvasSize, enclosingTransform)
+                        : Rect.Empty;
                 Matrix userTransform = resource.Transform is { IsEnabled: true } evaluatedTransform
                     ? evaluatedTransform.Matrix
                     : Matrix.Identity;
@@ -347,7 +319,8 @@ internal static class Scene3DInspector
                     placementBounds,
                     resource.AlignmentX,
                     resource.AlignmentY,
-                    userTransform);
+                    userTransform
+                );
 
                 Scene3DStructureSummary summary = BuildSceneSummary(
                     entry,
@@ -360,7 +333,8 @@ internal static class Scene3DInspector
                     includeBounds,
                     includeMaterials,
                     consumed3DOriginals,
-                    allBounds);
+                    allBounds
+                );
                 summaries.Add(summary);
             }
             finally
@@ -381,21 +355,27 @@ internal static class Scene3DInspector
         FontManager fonts,
         DecoderRegistry? decoders,
         MediaTime relativeTime,
-        Object3D targetObject)
+        Object3D targetObject
+    )
     {
         MediaTime absoluteTime = relativeTime + scene.Start.Value;
         Size canvasSize = new(scene.FrameSize.Value.Width, scene.FrameSize.Value.Height);
         var evaluatedByModel = new Dictionary<Scene3D, EvaluatedScene3D>(ReferenceEqualityComparer.Instance);
         var boundsCache = new Dictionary<Drawable.Resource, Rect>(ReferenceEqualityComparer.Instance);
 
-        using var compositor = new SceneCompositor(
-            scene,
-            new SceneRenderServices(fonts, decoders, null, null))
+        using var compositor = new SceneCompositor(scene, new SceneRenderServices(fonts, decoders, null, null))
         {
-            DisableResourceShare = true
+            DisableResourceShare = true,
         };
         CompositionFrame frame = compositor.EvaluateGraphics(absoluteTime);
-        CollectEvaluatedScene3Ds(frame.Objects, canvasSize, Matrix.Identity, computeTransforms: false, boundsCache, evaluatedByModel);
+        CollectEvaluatedScene3Ds(
+            frame.Objects,
+            canvasSize,
+            Matrix.Identity,
+            computeTransforms: false,
+            boundsCache,
+            evaluatedByModel
+        );
 
         foreach (EvaluatedScene3D evaluated in evaluatedByModel.Values)
         {
@@ -431,7 +411,11 @@ internal static class Scene3DInspector
         return false;
     }
 
-    public static Rect ComputeScene3DCanvasBounds(Scene3D.Resource resource, Size canvasSize, Matrix? enclosingTransform = null)
+    public static Rect ComputeScene3DCanvasBounds(
+        Scene3D.Resource resource,
+        Size canvasSize,
+        Matrix? enclosingTransform = null
+    )
     {
         float width = float.IsFinite(resource.RenderWidth) && resource.RenderWidth > 0 ? resource.RenderWidth : 0f;
         float height = float.IsFinite(resource.RenderHeight) && resource.RenderHeight > 0 ? resource.RenderHeight : 0f;
@@ -453,7 +437,8 @@ internal static class Scene3DInspector
         Element ownerElement,
         IHierarchical node,
         HashSet<IHierarchical> visited,
-        List<Scene3DEntry> results)
+        List<Scene3DEntry> results
+    )
     {
         if (!visited.Add(node))
         {
@@ -478,9 +463,12 @@ internal static class Scene3DInspector
             Scene3D.Resource => true,
             DrawableGroup.Resource group => group.IsEnabled && group.Children.Any(ContainsScene3D),
             DrawableDecorator.Resource decorator => decorator.IsEnabled && decorator.Children.Any(ContainsScene3D),
-            DrawableTimeController.Resource controller => controller.IsEnabled && controller.Target is not null && ContainsScene3D(controller.Target),
-            ClipTransitionPresenter.Resource transition => transition.IsEnabled && (transition.From.Any(ContainsScene3D) || transition.To.Any(ContainsScene3D)),
-            _ => false
+            DrawableTimeController.Resource controller => controller.IsEnabled
+                && controller.Target is not null
+                && ContainsScene3D(controller.Target),
+            ClipTransitionPresenter.Resource transition => transition.IsEnabled
+                && (transition.From.Any(ContainsScene3D) || transition.To.Any(ContainsScene3D)),
+            _ => false,
         };
     }
 
@@ -490,7 +478,8 @@ internal static class Scene3DInspector
         Matrix enclosingTransform,
         bool computeTransforms,
         Dictionary<Drawable.Resource, Rect> boundsCache,
-        Dictionary<Scene3D, EvaluatedScene3D> evaluatedByModel)
+        Dictionary<Scene3D, EvaluatedScene3D> evaluatedByModel
+    )
     {
         foreach (EngineObject.Resource resource in resources)
         {
@@ -503,88 +492,130 @@ internal static class Scene3DInspector
                     }
                     break;
                 case DrawableGroup.Resource groupResource:
+                {
+                    if (!groupResource.IsEnabled || !groupResource.Children.Any(ContainsScene3D))
                     {
-                        if (!groupResource.IsEnabled || !groupResource.Children.Any(ContainsScene3D))
-                        {
-                            break;
-                        }
+                        break;
+                    }
 
-                        Matrix containerMatrix = computeTransforms && groupResource.Transform is { IsEnabled: true }
-                            ? ComputeContainerTransform(groupResource, MeasureDrawableResourcesUnion(groupResource.Children, canvasSize, boundsCache))
+                    Matrix containerMatrix =
+                        computeTransforms && groupResource.Transform is { IsEnabled: true }
+                            ? ComputeContainerTransform(
+                                groupResource,
+                                MeasureDrawableResourcesUnion(groupResource.Children, canvasSize, boundsCache)
+                            )
                             : Matrix.Identity;
-                        CollectEvaluatedScene3Ds(groupResource.Children, canvasSize, containerMatrix * enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
-                        break;
-                    }
+                    CollectEvaluatedScene3Ds(
+                        groupResource.Children,
+                        canvasSize,
+                        containerMatrix * enclosingTransform,
+                        computeTransforms,
+                        boundsCache,
+                        evaluatedByModel
+                    );
+                    break;
+                }
                 case DrawableDecorator.Resource decoratorResource:
+                {
+                    if (!decoratorResource.IsEnabled)
                     {
-                        if (!decoratorResource.IsEnabled)
-                        {
-                            break;
-                        }
-
-                        bool needsTransform = computeTransforms && decoratorResource.Transform is { IsEnabled: true };
-                        foreach (Drawable.Resource child in decoratorResource.Children)
-                        {
-                            if (!ContainsScene3D(child))
-                            {
-                                continue;
-                            }
-
-                            Matrix containerMatrix = needsTransform
-                                ? ComputeContainerTransform(decoratorResource, MeasureDrawableResourceBounds(child, canvasSize, boundsCache))
-                                : Matrix.Identity;
-                            CollectEvaluatedScene3Ds([child], canvasSize, containerMatrix * enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
-                        }
                         break;
                     }
-                case DrawableTimeController.Resource controllerResource when controllerResource.IsEnabled && controllerResource.Target is not null:
-                    CollectEvaluatedScene3Ds([controllerResource.Target], canvasSize, enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
+
+                    bool needsTransform = computeTransforms && decoratorResource.Transform is { IsEnabled: true };
+                    foreach (Drawable.Resource child in decoratorResource.Children)
+                    {
+                        if (!ContainsScene3D(child))
+                        {
+                            continue;
+                        }
+
+                        Matrix containerMatrix = needsTransform
+                            ? ComputeContainerTransform(
+                                decoratorResource,
+                                MeasureDrawableResourceBounds(child, canvasSize, boundsCache)
+                            )
+                            : Matrix.Identity;
+                        CollectEvaluatedScene3Ds(
+                            [child],
+                            canvasSize,
+                            containerMatrix * enclosingTransform,
+                            computeTransforms,
+                            boundsCache,
+                            evaluatedByModel
+                        );
+                    }
+                    break;
+                }
+                case DrawableTimeController.Resource controllerResource
+                    when controllerResource.IsEnabled && controllerResource.Target is not null:
+                    CollectEvaluatedScene3Ds(
+                        [controllerResource.Target],
+                        canvasSize,
+                        enclosingTransform,
+                        computeTransforms,
+                        boundsCache,
+                        evaluatedByModel
+                    );
                     break;
                 case ClipTransitionPresenter.Resource transitionResource when transitionResource.IsEnabled:
-                    {
-                        (Matrix fromTransform, Matrix toTransform) = computeTransforms
-                            ? ComputeTransitionSideTransforms(transitionResource, canvasSize)
-                            : (Matrix.Identity, Matrix.Identity);
-                        CollectEvaluatedScene3Ds(transitionResource.From, canvasSize, fromTransform * enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
-                        CollectEvaluatedScene3Ds(transitionResource.To, canvasSize, toTransform * enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
-                        break;
-                    }
+                {
+                    (Matrix fromTransform, Matrix toTransform) = computeTransforms
+                        ? ComputeTransitionSideTransforms(transitionResource, canvasSize)
+                        : (Matrix.Identity, Matrix.Identity);
+                    CollectEvaluatedScene3Ds(
+                        transitionResource.From,
+                        canvasSize,
+                        fromTransform * enclosingTransform,
+                        computeTransforms,
+                        boundsCache,
+                        evaluatedByModel
+                    );
+                    CollectEvaluatedScene3Ds(
+                        transitionResource.To,
+                        canvasSize,
+                        toTransform * enclosingTransform,
+                        computeTransforms,
+                        boundsCache,
+                        evaluatedByModel
+                    );
+                    break;
+                }
             }
         }
     }
 
     private static (Matrix FromTransform, Matrix ToTransform) ComputeTransitionSideTransforms(
         ClipTransitionPresenter.Resource presenter,
-        Size canvasSize)
+        Size canvasSize
+    )
     {
         float progress = presenter.Progress;
         switch (presenter.TransitionResource)
         {
             case PushTransition.Resource push:
-                {
-                    Beutl.Graphics.Vector travel = GetTransitionTravel(push.Direction, canvasSize);
-                    return (
-                        Matrix.CreateTranslation(travel * progress),
-                        Matrix.CreateTranslation(travel * (progress - 1f)));
-                }
+            {
+                Beutl.Graphics.Vector travel = GetTransitionTravel(push.Direction, canvasSize);
+                return (
+                    Matrix.CreateTranslation(travel * progress),
+                    Matrix.CreateTranslation(travel * (progress - 1f))
+                );
+            }
             case SlideTransition.Resource slide:
-                {
-                    Beutl.Graphics.Vector travel = GetTransitionTravel(slide.Direction, canvasSize);
-                    return (
-                        Matrix.Identity,
-                        Matrix.CreateTranslation(travel * (progress - 1f)));
-                }
+            {
+                Beutl.Graphics.Vector travel = GetTransitionTravel(slide.Direction, canvasSize);
+                return (Matrix.Identity, Matrix.CreateTranslation(travel * (progress - 1f)));
+            }
             case ZoomTransition.Resource zoom:
-                {
-                    float targetScale = zoom.Direction == ZoomTransitionDirection.Out
+            {
+                float targetScale =
+                    zoom.Direction == ZoomTransitionDirection.Out
                         ? 1f / ClipTransitionContext.ZoomScale
                         : ClipTransitionContext.ZoomScale;
-                    float fromScale = 1f + ((targetScale - 1f) * progress);
-                    float toScale = targetScale - ((targetScale - 1f) * progress);
-                    return (
-                        ScaleAboutCanvasCenter(fromScale, canvasSize),
-                        ScaleAboutCanvasCenter(toScale, canvasSize));
-                }
+                float fromScale = 1f + ((targetScale - 1f) * progress);
+                float toScale = targetScale - ((targetScale - 1f) * progress);
+                return (ScaleAboutCanvasCenter(fromScale, canvasSize), ScaleAboutCanvasCenter(toScale, canvasSize));
+            }
             default:
                 return (Matrix.Identity, Matrix.Identity);
         }
@@ -620,7 +651,8 @@ internal static class Scene3DInspector
     private static Rect MeasureDrawableResourcesUnion(
         IEnumerable<Drawable.Resource> children,
         Size canvasSize,
-        Dictionary<Drawable.Resource, Rect> boundsCache)
+        Dictionary<Drawable.Resource, Rect> boundsCache
+    )
     {
         Rect union = Rect.Empty;
         foreach (Drawable.Resource child in children)
@@ -643,7 +675,8 @@ internal static class Scene3DInspector
     private static Rect MeasureDrawableResourceBounds(
         Drawable.Resource resource,
         Size canvasSize,
-        Dictionary<Drawable.Resource, Rect> boundsCache)
+        Dictionary<Drawable.Resource, Rect> boundsCache
+    )
     {
         if (!resource.IsEnabled)
         {
@@ -662,36 +695,41 @@ internal static class Scene3DInspector
                 measured = ComputeScene3DCanvasBounds(scene3DResource, canvasSize);
                 break;
             case DrawableGroup.Resource groupResource:
-                {
-                    Rect content = MeasureDrawableResourcesUnion(groupResource.Children, canvasSize, boundsCache);
-                    measured = content.IsEmpty ? Rect.Empty : TransformRect(content, ComputeContainerTransform(groupResource, content));
-                    break;
-                }
+            {
+                Rect content = MeasureDrawableResourcesUnion(groupResource.Children, canvasSize, boundsCache);
+                measured = content.IsEmpty
+                    ? Rect.Empty
+                    : TransformRect(content, ComputeContainerTransform(groupResource, content));
+                break;
+            }
             case DrawableDecorator.Resource decoratorResource:
+            {
+                Rect union = Rect.Empty;
+                foreach (Drawable.Resource child in decoratorResource.Children)
                 {
-                    Rect union = Rect.Empty;
-                    foreach (Drawable.Resource child in decoratorResource.Children)
+                    Rect childBounds = MeasureDrawableResourceBounds(child, canvasSize, boundsCache);
+                    if (!childBounds.IsEmpty)
                     {
-                        Rect childBounds = MeasureDrawableResourceBounds(child, canvasSize, boundsCache);
-                        if (!childBounds.IsEmpty)
-                        {
-                            Rect transformed = TransformRect(childBounds, ComputeContainerTransform(decoratorResource, childBounds));
-                            union = union.IsEmpty ? transformed : union.Union(transformed);
-                        }
+                        Rect transformed = TransformRect(
+                            childBounds,
+                            ComputeContainerTransform(decoratorResource, childBounds)
+                        );
+                        union = union.IsEmpty ? transformed : union.Union(transformed);
                     }
-
-                    measured = union;
-                    break;
                 }
+
+                measured = union;
+                break;
+            }
             case DrawableTimeController.Resource controllerResource when controllerResource.Target is not null:
                 measured = MeasureDrawableResourceBounds(controllerResource.Target, canvasSize, boundsCache);
                 break;
             default:
-                {
-                    RenderNodeMeasurement measurement = QueryTools.MeasureRenderNode(resource, canvasSize);
-                    measured = measurement.HasFragments ? measurement.QueryBounds : Rect.Empty;
-                    break;
-                }
+            {
+                RenderNodeMeasurement measurement = QueryTools.MeasureRenderNode(resource, canvasSize);
+                measured = measurement.HasFragments ? measurement.QueryBounds : Rect.Empty;
+                break;
+            }
         }
 
         boundsCache[resource] = measured;
@@ -709,13 +747,16 @@ internal static class Scene3DInspector
         bool includeBounds,
         bool includeMaterials,
         HashSet<EngineObject> consumed3DOriginals,
-        List<Object3DBoundsMeasurement> allBounds)
+        List<Object3DBoundsMeasurement> allBounds
+    )
     {
         Scene3D scene3D = entry.Scene3D;
         Element element = entry.Element;
 
-        float renderWidth = float.IsFinite(resource.RenderWidth) && resource.RenderWidth > 0 ? resource.RenderWidth : 0f;
-        float renderHeight = float.IsFinite(resource.RenderHeight) && resource.RenderHeight > 0 ? resource.RenderHeight : 0f;
+        float renderWidth =
+            float.IsFinite(resource.RenderWidth) && resource.RenderWidth > 0 ? resource.RenderWidth : 0f;
+        float renderHeight =
+            float.IsFinite(resource.RenderHeight) && resource.RenderHeight > 0 ? resource.RenderHeight : 0f;
         var renderSize = new Size(renderWidth, renderHeight);
 
         foreach (Object3D.Resource obj in EnumerateEnabledObjects(resource.Objects))
@@ -734,9 +775,10 @@ internal static class Scene3DInspector
             bool clear = portalCtx.Get(precedingPortal.Clear);
             portalCount = count;
             portalClear = clear;
-            inputLayerSpan = count > 0
-                ? $"{element.ZIndex.Value + 1}..{element.ZIndex.Value + count}"
-                : "none (same-element flow only)";
+            inputLayerSpan =
+                count > 0
+                    ? $"{element.ZIndex.Value + 1}..{element.ZIndex.Value + count}"
+                    : "none (same-element flow only)";
         }
 
         Matrix4x4? viewProjection = null;
@@ -746,9 +788,8 @@ internal static class Scene3DInspector
             viewProjection = activeCamera.GetViewMatrix() * activeCamera.GetProjectionMatrix(aspectRatio);
         }
 
-        Matrix ownSceneTransform = renderWidth > 0 && renderHeight > 0
-            ? resource.GetTransformMatrix(canvasSize, renderSize)
-            : Matrix.Identity;
+        Matrix ownSceneTransform =
+            renderWidth > 0 && renderHeight > 0 ? resource.GetTransformMatrix(canvasSize, renderSize) : Matrix.Identity;
         Matrix sceneTransform = ownSceneTransform * enclosingTransform;
 
         var nestedObjects = new HashSet<Object3D>(scene3D.Objects, ReferenceEqualityComparer.Instance);
@@ -818,20 +859,19 @@ internal static class Scene3DInspector
                 includeBounds,
                 includeMaterials,
                 diagnostics,
-                allBounds);
+                allBounds
+            );
             objects.Add(node);
         }
 
-        Camera3DSummary? cameraSummary = resource.Camera is not null
-            ? CreateCameraSummary(resource.Camera)
-            : null;
-        Skybox3DSummary? skyboxSummary = resource.Skybox is not null
-            ? CreateSkyboxSummary(resource.Skybox)
-            : null;
+        Camera3DSummary? cameraSummary = resource.Camera is not null ? CreateCameraSummary(resource.Camera) : null;
+        Skybox3DSummary? skyboxSummary = resource.Skybox is not null ? CreateSkyboxSummary(resource.Skybox) : null;
 
         if (!isActiveAtTime)
         {
-            diagnostics.Add($"Scene3D is not active at the evaluated time (Element range: {element.Start.Value.ToTimeSpan():c} + {element.Length.Value.ToTimeSpan():c}). Flow inputs from sibling Elements are only collected when active.");
+            diagnostics.Add(
+                $"Scene3D is not active at the evaluated time (Element range: {element.Start.Value.ToTimeSpan():c} + {element.Length.Value.ToTimeSpan():c}). Flow inputs from sibling Elements are only collected when active."
+            );
         }
 
         if (resource.Camera is null || !resource.Camera.IsEnabled)
@@ -839,14 +879,21 @@ internal static class Scene3DInspector
             diagnostics.Add("Scene3D has no enabled Camera; nothing will render.");
         }
 
-        if (resource.Objects.Count == 0 && (resource.Skybox is null || !resource.Skybox.IsEnabled || !resource.Skybox.HasContent))
+        if (
+            resource.Objects.Count == 0
+            && (resource.Skybox is null || !resource.Skybox.IsEnabled || !resource.Skybox.HasContent)
+        )
         {
-            diagnostics.Add("Scene3D has no 3D objects and no visible skybox at this time. Check PortalObject.Count and source Element ZIndex/timing.");
+            diagnostics.Add(
+                "Scene3D has no 3D objects and no visible skybox at this time. Check PortalObject.Count and source Element ZIndex/timing."
+            );
         }
 
         if (lights.All(light => !light.IsEnabled) && HasLitMaterial(resource.Objects))
         {
-            diagnostics.Add("Scene3D has no enabled lights; PBRMaterial and BasicMaterial surfaces will only receive ambient lighting.");
+            diagnostics.Add(
+                "Scene3D has no enabled lights; PBRMaterial and BasicMaterial surfaces will only receive ambient lighting."
+            );
         }
 
         return new Scene3DStructureSummary(
@@ -878,7 +925,8 @@ internal static class Scene3DInspector
             skyboxSummary,
             lights,
             objects,
-            diagnostics);
+            diagnostics
+        );
     }
 
     private static (Object3DNodeSummary Node, BoundsAccumulator SubtreeBounds) BuildObjectNode(
@@ -896,7 +944,8 @@ internal static class Scene3DInspector
         bool includeBounds,
         bool includeMaterials,
         List<string> diagnostics,
-        List<Object3DBoundsMeasurement> allBounds)
+        List<Object3DBoundsMeasurement> allBounds
+    )
     {
         Object3D? original = objResource.GetOriginal();
         bool effectiveEnabled = parentEnabled && objResource.IsEnabled;
@@ -906,7 +955,8 @@ internal static class Scene3DInspector
         Quaternion localOrientation = Quaternion.CreateFromYawPitchRoll(
             MathUtilities.Deg2Rad(objResource.Rotation.Y),
             MathUtilities.Deg2Rad(objResource.Rotation.X),
-            MathUtilities.Deg2Rad(objResource.Rotation.Z));
+            MathUtilities.Deg2Rad(objResource.Rotation.Z)
+        );
         Quaternion worldOrientation = Quaternion.Normalize(Quaternion.Concatenate(localOrientation, parentOrientation));
         Vector3 worldPosition = Vector3.Transform(objResource.Position + objResource.ContentOffset, parentMatrix);
         Matrix4x4 objectTransformMatrix =
@@ -963,7 +1013,8 @@ internal static class Scene3DInspector
                 includeBounds,
                 includeMaterials,
                 diagnostics,
-                allBounds);
+                allBounds
+            );
             childNodes.Add(childNode);
             if (childResource.IsEnabled)
             {
@@ -985,7 +1036,9 @@ internal static class Scene3DInspector
                 }
                 else if (childNodes.Count == 0)
                 {
-                    diagnostics.Add($"Model3D '{DescribeObject(original)}' has 0 mesh children (source may be missing or empty: '{modelSourcePath}').");
+                    diagnostics.Add(
+                        $"Model3D '{DescribeObject(original)}' has 0 mesh children (source may be missing or empty: '{modelSourcePath}')."
+                    );
                 }
                 break;
             case MeshObject3D meshObj when meshObj.Mesh.Value is ModelMesh { SourceMeshIndex: >= 0 } modelMesh:
@@ -1025,7 +1078,9 @@ internal static class Scene3DInspector
 
         string objectId = original?.Id.Value.ToString() ?? string.Empty;
         string objectName = original?.Name.Value ?? string.Empty;
-        string objectType = original?.GetType().FullName ?? objResource.GetType().DeclaringType?.FullName ?? objResource.GetType().Name;
+        string objectType = original?.GetType().FullName
+            ?? objResource.GetType().DeclaringType?.FullName
+            ?? objResource.GetType().Name;
 
         Object3DBoundsMeasurement boundsMeasurement = accumulator.ToMeasurement(
             scene3D,
@@ -1045,7 +1100,8 @@ internal static class Scene3DInspector
             viewProjection.HasValue,
             renderWidth,
             renderHeight,
-            sceneTransform);
+            sceneTransform
+        );
         allBounds.Add(boundsMeasurement);
 
         var nodeSummary = new Object3DNodeSummary(
@@ -1075,7 +1131,8 @@ internal static class Scene3DInspector
             sideMaterialSummary,
             includeBounds ? boundsMeasurement : null,
             GetAnimatedPropertyNames(original),
-            childNodes);
+            childNodes
+        );
 
         return (nodeSummary, accumulator);
     }
@@ -1104,7 +1161,8 @@ internal static class Scene3DInspector
             width,
             ToVector3Value(forward),
             distance,
-            GetAnimatedPropertyNames(original));
+            GetAnimatedPropertyNames(original)
+        );
     }
 
     private static Skybox3DSummary CreateSkyboxSummary(Skybox3D.Resource skybox)
@@ -1120,14 +1178,16 @@ internal static class Scene3DInspector
             skybox.Tint.ToString(),
             ToVector3Value(skybox.Rotation),
             skybox.HasContent,
-            GetAnimatedPropertyNames(original));
+            GetAnimatedPropertyNames(original)
+        );
     }
 
     private static Light3DSummary CreateLightSummary(
         Light3D.Resource light,
         Light3D? original,
         string sourceKind,
-        Element? sourceElement)
+        Element? sourceElement
+    )
     {
         Vector3Value? position = null;
         Vector3Value? direction = null;
@@ -1169,7 +1229,8 @@ internal static class Scene3DInspector
             range,
             innerCone,
             outerCone,
-            GetAnimatedPropertyNames(original));
+            GetAnimatedPropertyNames(original)
+        );
     }
 
     private static Material3DSummary CreateMaterialSummary(Material3D.Resource material)
@@ -1193,20 +1254,27 @@ internal static class Scene3DInspector
                 roughness = pbr.Roughness;
                 alphaCutoff = pbr.AlphaCutoff;
                 doubleSided = pbr.DoubleSided;
-                if (pbr.AlbedoMap is not null) maps.Add(nameof(PBRMaterial.AlbedoMap));
-                if (pbr.NormalMap is not null) maps.Add(nameof(PBRMaterial.NormalMap));
-                if (pbr.MetallicRoughnessMap is not null) maps.Add(nameof(PBRMaterial.MetallicRoughnessMap));
-                if (pbr.EmissiveMap is not null) maps.Add(nameof(PBRMaterial.EmissiveMap));
-                if (pbr.AOMap is not null) maps.Add(nameof(PBRMaterial.AOMap));
+                if (pbr.AlbedoMap is not null)
+                    maps.Add(nameof(PBRMaterial.AlbedoMap));
+                if (pbr.NormalMap is not null)
+                    maps.Add(nameof(PBRMaterial.NormalMap));
+                if (pbr.MetallicRoughnessMap is not null)
+                    maps.Add(nameof(PBRMaterial.MetallicRoughnessMap));
+                if (pbr.EmissiveMap is not null)
+                    maps.Add(nameof(PBRMaterial.EmissiveMap));
+                if (pbr.AOMap is not null)
+                    maps.Add(nameof(PBRMaterial.AOMap));
                 break;
             case BasicMaterial.Resource basic:
                 baseColor = basic.DiffuseColor.ToString();
-                if (basic.DiffuseMap is not null) maps.Add(nameof(BasicMaterial.DiffuseMap));
+                if (basic.DiffuseMap is not null)
+                    maps.Add(nameof(BasicMaterial.DiffuseMap));
                 break;
             case UnlitMaterial.Resource unlit:
                 baseColor = unlit.Color.ToString();
                 opacity = unlit.Opacity;
-                if (unlit.ColorMap is not null) maps.Add(nameof(UnlitMaterial.ColorMap));
+                if (unlit.ColorMap is not null)
+                    maps.Add(nameof(UnlitMaterial.ColorMap));
                 break;
             case TransparentMaterial.Resource transparent:
                 baseColor = transparent.Color.ToString();
@@ -1215,7 +1283,8 @@ internal static class Scene3DInspector
                 ior = transparent.IndexOfRefraction;
                 thickness = transparent.Thickness;
                 roughness = transparent.Roughness;
-                if (transparent.ColorMap is not null) maps.Add(nameof(TransparentMaterial.ColorMap));
+                if (transparent.ColorMap is not null)
+                    maps.Add(nameof(TransparentMaterial.ColorMap));
                 break;
         }
 
@@ -1234,13 +1303,15 @@ internal static class Scene3DInspector
             ior,
             thickness,
             maps,
-            GetAnimatedPropertyNames(original));
+            GetAnimatedPropertyNames(original)
+        );
     }
 
     private static IReadOnlyList<Orphaned3DItemSummary> FindOrphaned3DItems(
         Scene scene,
         MediaTime absoluteTime,
-        HashSet<EngineObject> consumed3DOriginals)
+        HashSet<EngineObject> consumed3DOriginals
+    )
     {
         var orphaned = new List<Orphaned3DItemSummary>();
         foreach (Element element in scene.Children.OrderBy(item => item.ZIndex.Value))
@@ -1259,14 +1330,17 @@ internal static class Scene3DInspector
 
                 if (obj is Object3D or Light3D && !consumed3DOriginals.Contains(obj))
                 {
-                    orphaned.Add(new Orphaned3DItemSummary(
-                        obj.Id.Value.ToString(),
-                        obj.Name.Value,
-                        obj.GetType().Name,
-                        obj is Object3D ? "Object3D" : "Light3D",
-                        element.Id.Value.ToString(),
-                        element.Name.Value,
-                        element.ZIndex.Value));
+                    orphaned.Add(
+                        new Orphaned3DItemSummary(
+                            obj.Id.Value.ToString(),
+                            obj.Name.Value,
+                            obj.GetType().Name,
+                            obj is Object3D ? "Object3D" : "Light3D",
+                            element.Id.Value.ToString(),
+                            element.Name.Value,
+                            element.ZIndex.Value
+                        )
+                    );
                 }
             }
         }
@@ -1310,14 +1384,14 @@ internal static class Scene3DInspector
         return null;
     }
 
-    private static Element? FindOwningElement(EngineObject? obj)
-        => obj?.FindHierarchicalParent<Element>();
+    private static Element? FindOwningElement(EngineObject? obj) => obj?.FindHierarchicalParent<Element>();
 
     private static string ResolveTopLevelSourceKind<T>(
         T? original,
         HashSet<T> nestedSet,
         Element scene3DElement,
-        Element? sourceElement)
+        Element? sourceElement
+    )
         where T : EngineObject
     {
         if (original is not null && nestedSet.Contains(original))
@@ -1366,14 +1440,14 @@ internal static class Scene3DInspector
             return [];
         }
 
-        return obj.Properties
-            .Where(property => !obj.IsBaseField(property) && property.GetPropertyAnimation() is not null)
+        return obj
+            .Properties.Where(property => !obj.IsBaseField(property) && property.GetPropertyAnimation() is not null)
             .Select(property => property.Name)
             .ToArray();
     }
 
-    private static string DescribeObject(EngineObject obj)
-        => string.IsNullOrWhiteSpace(obj.Name.Value) ? obj.Id.Value.ToString() : $"{obj.Name.Value} ({obj.Id.Value})";
+    private static string DescribeObject(EngineObject obj) =>
+        string.IsNullOrWhiteSpace(obj.Name.Value) ? obj.Id.Value.ToString() : $"{obj.Name.Value} ({obj.Id.Value})";
 
     private static Vector3Value ToVector3Value(Vector3 v) => new(v.X, v.Y, v.Z);
 
@@ -1387,7 +1461,8 @@ internal static class Scene3DInspector
             ToVector3Value(min),
             ToVector3Value(max),
             ToVector3Value(center),
-            ToVector3Value(size));
+            ToVector3Value(size)
+        );
     }
 
     private static Rect TransformRect(Rect rect, Matrix matrix)
@@ -1434,7 +1509,8 @@ internal static class Scene3DInspector
             Matrix4x4 worldMatrix,
             Matrix4x4? viewProjection,
             float renderWidth,
-            float renderHeight)
+            float renderHeight
+        )
         {
             BoundingBox localBox = mesh.GetBoundingBox();
             ExpandLocal(localBox.Min);
@@ -1549,7 +1625,8 @@ internal static class Scene3DInspector
             bool hasCamera,
             float renderWidth,
             float renderHeight,
-            Matrix sceneTransform)
+            Matrix sceneTransform
+        )
         {
             BoundingBox3DValue? localBounds = _hasLocal ? ToBoundingBoxValue(_localMin, _localMax) : null;
             BoundingBox3DValue? worldBounds = _hasWorld ? ToBoundingBoxValue(_worldMin, _worldMax) : null;
@@ -1577,7 +1654,8 @@ internal static class Scene3DInspector
                         _projLeft,
                         _projTop,
                         MathF.Max(0f, _projRight - _projLeft),
-                        MathF.Max(0f, _projBottom - _projTop));
+                        MathF.Max(0f, _projBottom - _projTop)
+                    );
                     projectedViewport = QueryTools.ToBoundsRect(vpRect);
                     projectedScene = QueryTools.ToBoundsRect(TransformRect(vpRect, sceneTransform));
                 }
@@ -1596,9 +1674,10 @@ internal static class Scene3DInspector
                 }
             }
 
-            string accuracy = !_hasWorld
-                ? "none"
-                : _usedCornerFallback ? "bounding-box-corners" : "mesh-vertices";
+            string accuracy =
+                !_hasWorld ? "none"
+                : _usedCornerFallback ? "bounding-box-corners"
+                : "mesh-vertices";
 
             string? note = visibility switch
             {
@@ -1606,7 +1685,7 @@ internal static class Scene3DInspector
                 "outside-frustum" => "Geometry projects outside the camera frustum or beyond the far plane.",
                 "partially-clipped" => "Geometry partially intersects the camera frustum boundaries.",
                 "no-camera" => "Scene3D has no enabled camera, so 2D screen projection could not be computed.",
-                _ => null
+                _ => null,
             };
             if (hiddenByDisabledAncestor)
             {
@@ -1637,7 +1716,8 @@ internal static class Scene3DInspector
                 projectedScene,
                 visibility,
                 accuracy,
-                note);
+                note
+            );
         }
 
         private void ProjectMeshGeometry(
@@ -1646,7 +1726,8 @@ internal static class Scene3DInspector
             Matrix4x4 worldMatrix,
             Matrix4x4 viewProjection,
             float renderWidth,
-            float renderHeight)
+            float renderHeight
+        )
         {
             Matrix4x4 mvp = worldMatrix * viewProjection;
             var clipPositions = new Vector4[vertices.Length];
@@ -1677,9 +1758,11 @@ internal static class Scene3DInspector
                     int i0 = (int)indices[i];
                     int i1 = (int)indices[i + 1];
                     int i2 = (int)indices[i + 2];
-                    if ((uint)i0 >= (uint)clipPositions.Length
+                    if (
+                        (uint)i0 >= (uint)clipPositions.Length
                         || (uint)i1 >= (uint)clipPositions.Length
-                        || (uint)i2 >= (uint)clipPositions.Length)
+                        || (uint)i2 >= (uint)clipPositions.Length
+                    )
                     {
                         continue;
                     }
@@ -1710,7 +1793,8 @@ internal static class Scene3DInspector
             ReadOnlySpan<Vector3> worldCorners,
             Matrix4x4 viewProjection,
             float renderWidth,
-            float renderHeight)
+            float renderHeight
+        )
         {
             Span<Vector4> clipCorners = stackalloc Vector4[8];
             var meshProj = new MeshProjectionState();
@@ -1731,9 +1815,18 @@ internal static class Scene3DInspector
 
             ReadOnlySpan<(int A, int B)> edges =
             [
-                (0, 1), (1, 3), (3, 2), (2, 0),
-                (4, 5), (5, 7), (7, 6), (6, 4),
-                (0, 4), (1, 5), (2, 6), (3, 7)
+                (0, 1),
+                (1, 3),
+                (3, 2),
+                (2, 0),
+                (4, 5),
+                (5, 7),
+                (7, 6),
+                (6, 4),
+                (0, 4),
+                (1, 5),
+                (2, 6),
+                (3, 7),
             ];
             foreach ((int a, int b) in edges)
             {
@@ -1748,7 +1841,8 @@ internal static class Scene3DInspector
             Vector4 b,
             float renderWidth,
             float renderHeight,
-            ref MeshProjectionState meshProj)
+            ref MeshProjectionState meshProj
+        )
         {
             bool aIn = a.Z >= 0f && a.W > NearClipEpsilon;
             bool bIn = b.Z >= 0f && b.W > NearClipEpsilon;
@@ -1775,7 +1869,8 @@ internal static class Scene3DInspector
             Vector4 clip,
             float renderWidth,
             float renderHeight,
-            ref MeshProjectionState meshProj)
+            ref MeshProjectionState meshProj
+        )
         {
             float ndcX = clip.X / clip.W;
             float ndcY = clip.Y / clip.W;
@@ -1817,20 +1912,27 @@ internal static class Scene3DInspector
         {
             return meshProj.HasProjected
                 && meshProj.AnyWithinFar
-                && meshProj.Right >= 0f && meshProj.Left <= renderWidth
-                && meshProj.Bottom >= 0f && meshProj.Top <= renderHeight;
+                && meshProj.Right >= 0f
+                && meshProj.Left <= renderWidth
+                && meshProj.Bottom >= 0f
+                && meshProj.Top <= renderHeight;
         }
 
-        private static bool AnyTriangleIntersectsFrustum(ReadOnlySpan<Vector4> clipPositions, ReadOnlySpan<uint> indices)
+        private static bool AnyTriangleIntersectsFrustum(
+            ReadOnlySpan<Vector4> clipPositions,
+            ReadOnlySpan<uint> indices
+        )
         {
             for (int i = 0; i + 2 < indices.Length; i += 3)
             {
                 int i0 = (int)indices[i];
                 int i1 = (int)indices[i + 1];
                 int i2 = (int)indices[i + 2];
-                if ((uint)i0 >= (uint)clipPositions.Length
+                if (
+                    (uint)i0 >= (uint)clipPositions.Length
                     || (uint)i1 >= (uint)clipPositions.Length
-                    || (uint)i2 >= (uint)clipPositions.Length)
+                    || (uint)i2 >= (uint)clipPositions.Length
+                )
                 {
                     continue;
                 }
@@ -1869,17 +1971,23 @@ internal static class Scene3DInspector
             int count = 3;
 
             count = ClipPolygonAgainstPlane(bufA[..count], bufB, plane: 0);
-            if (count == 0) return false;
+            if (count == 0)
+                return false;
             count = ClipPolygonAgainstPlane(bufB[..count], bufA, plane: 1);
-            if (count == 0) return false;
+            if (count == 0)
+                return false;
             count = ClipPolygonAgainstPlane(bufA[..count], bufB, plane: 2);
-            if (count == 0) return false;
+            if (count == 0)
+                return false;
             count = ClipPolygonAgainstPlane(bufB[..count], bufA, plane: 3);
-            if (count == 0) return false;
+            if (count == 0)
+                return false;
             count = ClipPolygonAgainstPlane(bufA[..count], bufB, plane: 4);
-            if (count == 0) return false;
+            if (count == 0)
+                return false;
             count = ClipPolygonAgainstPlane(bufB[..count], bufA, plane: 5);
-            if (count == 0) return false;
+            if (count == 0)
+                return false;
 
             for (int i = 0; i < count; i++)
             {
@@ -1895,13 +2003,20 @@ internal static class Scene3DInspector
         private static int ComputeClipOutcode(Vector4 v)
         {
             int code = 0;
-            if (v.X + v.W < 0f) code |= 1 << 0;
-            if (v.W - v.X < 0f) code |= 1 << 1;
-            if (v.Y + v.W < 0f) code |= 1 << 2;
-            if (v.W - v.Y < 0f) code |= 1 << 3;
-            if (v.Z < 0f) code |= 1 << 4;
-            if (v.W - v.Z < 0f) code |= 1 << 5;
-            if (v.W <= NearClipEpsilon) code |= 1 << 6;
+            if (v.X + v.W < 0f)
+                code |= 1 << 0;
+            if (v.W - v.X < 0f)
+                code |= 1 << 1;
+            if (v.Y + v.W < 0f)
+                code |= 1 << 2;
+            if (v.W - v.Y < 0f)
+                code |= 1 << 3;
+            if (v.Z < 0f)
+                code |= 1 << 4;
+            if (v.W - v.Z < 0f)
+                code |= 1 << 5;
+            if (v.W <= NearClipEpsilon)
+                code |= 1 << 6;
             return code;
         }
 
@@ -1950,7 +2065,7 @@ internal static class Scene3DInspector
                 2 => v.Y + v.W,
                 3 => v.W - v.Y,
                 4 => v.Z,
-                _ => v.W - v.Z
+                _ => v.W - v.Z,
             };
         }
 

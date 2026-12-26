@@ -21,15 +21,19 @@ public partial class DisplacementMapTransformEditor : UserControl
 
     private void TransformTypeClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender is not FAMenuFlyoutItem { Tag: string type }) return;
-        if (DataContext is not DisplacementMapTransformEditorViewModel { IsDisposed: false } viewModel) return;
+        if (sender is not FAMenuFlyoutItem { Tag: string type })
+            return;
+        if (DataContext is not DisplacementMapTransformEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
-        viewModel.ChangeType(type switch
-        {
-            "Translate" => DispMapTransformType.Translate,
-            "Rotation" => DispMapTransformType.Rotation,
-            "Scale" => DispMapTransformType.Scale,
-            _ => DispMapTransformType.Null
-        });
+        viewModel.ChangeType(
+            type switch
+            {
+                "Translate" => DispMapTransformType.Translate,
+                "Rotation" => DispMapTransformType.Rotation,
+                "Scale" => DispMapTransformType.Scale,
+                _ => DispMapTransformType.Null,
+            }
+        );
     }
 }

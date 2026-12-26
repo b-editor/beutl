@@ -29,11 +29,21 @@ internal sealed partial class TransformHandlesOverlay : Control
     private static readonly IPen s_boxStroke = new ImmutablePen(s_accentFill, 1.0);
 
     private static readonly HandleKind[] s_cornerKinds =
-        [HandleKind.TopLeft, HandleKind.TopRight, HandleKind.BottomRight, HandleKind.BottomLeft];
+    [
+        HandleKind.TopLeft,
+        HandleKind.TopRight,
+        HandleKind.BottomRight,
+        HandleKind.BottomLeft,
+    ];
 
     // The edge from corner i to corner i + 1.
     private static readonly HandleKind[] s_edgeKinds =
-        [HandleKind.Top, HandleKind.Right, HandleKind.Bottom, HandleKind.Left];
+    [
+        HandleKind.Top,
+        HandleKind.Right,
+        HandleKind.Bottom,
+        HandleKind.Left,
+    ];
 
     private static readonly Cursor s_cursorCorner1 = new(StandardCursorType.TopLeftCorner);
     private static readonly Cursor s_cursorCorner2 = new(StandardCursorType.TopRightCorner);
@@ -99,14 +109,17 @@ internal sealed partial class TransformHandlesOverlay : Control
         BtlRect localBounds,
         BtlMatrix userMatrix,
         BtlPoint pivotLocal,
-        PlayerViewportTransform viewport)
+        PlayerViewportTransform viewport
+    )
     {
-        if (ReferenceEquals(_drawable, drawable)
+        if (
+            ReferenceEquals(_drawable, drawable)
             && ReferenceEquals(_element, element)
             && _localBounds == localBounds
             && _userMatrix == userMatrix
             && ReferenceEquals(_viewport, viewport)
-            && PivotLocal == pivotLocal)
+            && PivotLocal == pivotLocal
+        )
         {
             return;
         }
@@ -137,7 +150,8 @@ internal sealed partial class TransformHandlesOverlay : Control
 
     private void RecomputeImageGeometry()
     {
-        if (!HasShape) return;
+        if (!HasShape)
+            return;
 
         _imageCorners[0] = LocalToImage(_localBounds.Left, _localBounds.Top);
         _imageCorners[1] = LocalToImage(_localBounds.Right, _localBounds.Top);
@@ -162,7 +176,8 @@ internal sealed partial class TransformHandlesOverlay : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        if (!HasShape) return;
+        if (!HasShape)
+            return;
         if (!ShowsTransformHandles)
         {
             RenderEditingHandles(context);
@@ -180,12 +195,16 @@ internal sealed partial class TransformHandlesOverlay : Control
         }
         context.DrawGeometry(null, s_boxStroke, geom);
 
-        context.DrawEllipse(s_accentFill, null,
+        context.DrawEllipse(
+            s_accentFill,
+            null,
             new AvaRect(
                 _pivotImage.X - CenterMarkerRadius,
                 _pivotImage.Y - CenterMarkerRadius,
                 CenterMarkerRadius * 2,
-                CenterMarkerRadius * 2));
+                CenterMarkerRadius * 2
+            )
+        );
 
         for (int i = 0; i < 4; i++)
         {
@@ -224,7 +243,8 @@ internal sealed partial class TransformHandlesOverlay : Control
 
     public HandleKind HitTest(AvaPoint imagePoint)
     {
-        if (!HasShape || !ShowsTransformHandles) return HandleKind.None;
+        if (!HasShape || !ShowsTransformHandles)
+            return HandleKind.None;
 
         double tol = HandleSize / 2 + 2;
         double centerTol = CenterMarkerRadius + 2;
@@ -245,7 +265,8 @@ internal sealed partial class TransformHandlesOverlay : Control
             }
         }
 
-        if (nearest != HandleKind.None) return nearest;
+        if (nearest != HandleKind.None)
+            return nearest;
 
         for (int i = 0; i < 4; i++)
         {
@@ -257,7 +278,8 @@ internal sealed partial class TransformHandlesOverlay : Control
             }
         }
 
-        if (nearest != HandleKind.None) return nearest;
+        if (nearest != HandleKind.None)
+            return nearest;
 
         if (!IsPointInsidePolygon(imagePoint))
         {
@@ -278,7 +300,8 @@ internal sealed partial class TransformHandlesOverlay : Control
     {
         AvaVector edge = b - a;
         double len = edge.Length;
-        if (len < 1e-6) return double.PositiveInfinity;
+        if (len < 1e-6)
+            return double.PositiveInfinity;
         AvaVector u = edge / len;
         AvaPoint mid = new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
         AvaVector d = p - mid;
@@ -296,8 +319,7 @@ internal sealed partial class TransformHandlesOverlay : Control
         {
             AvaPoint pi = _imageCorners[i];
             AvaPoint pj = _imageCorners[j];
-            if (((pi.Y > p.Y) != (pj.Y > p.Y)) &&
-                (p.X < (pj.X - pi.X) * (p.Y - pi.Y) / (pj.Y - pi.Y + 1e-12) + pi.X))
+            if (((pi.Y > p.Y) != (pj.Y > p.Y)) && (p.X < (pj.X - pi.X) * (p.Y - pi.Y) / (pj.Y - pi.Y + 1e-12) + pi.X))
             {
                 inside = !inside;
             }
@@ -315,8 +337,7 @@ internal sealed partial class TransformHandlesOverlay : Control
             HandleKind.Left or HandleKind.Right => s_cursorWE,
             HandleKind.Rotate => s_cursorRotate,
             HandleKind.Center => s_cursorMove,
-            _ => Cursor.Default
+            _ => Cursor.Default,
         };
     }
 }
-

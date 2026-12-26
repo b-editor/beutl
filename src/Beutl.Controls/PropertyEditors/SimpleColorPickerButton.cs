@@ -20,9 +20,10 @@ public partial class SimpleColorPickerButton : TemplatedControl
     private SimpleColorPickerFlyout? _flyout;
     private IBrush _previewBrush = new SolidColorBrush(Colors.White);
 
-    public static readonly StyledProperty<Color> ColorProperty =
-        AvaloniaProperty.Register<SimpleColorPickerButton, Color>(
-            nameof(Color), Colors.White, defaultBindingMode: BindingMode.TwoWay);
+    public static readonly StyledProperty<Color> ColorProperty = AvaloniaProperty.Register<
+        SimpleColorPickerButton,
+        Color
+    >(nameof(Color), Colors.White, defaultBindingMode: BindingMode.TwoWay);
 
     public Color Color
     {

@@ -16,15 +16,14 @@ public sealed partial class FileBrowserTabViewModel
     {
         try
         {
-            Process.Start(new ProcessStartInfo(path)
-            {
-                UseShellExecute = true
-            });
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to open file {Path}", path);
-            _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.Open, MessageStrings.OperationFailed);
+            _editorContext
+                .GetRequiredService<INotificationService>()
+                .ShowError(Strings.Open, MessageStrings.OperationFailed);
         }
     }
 
@@ -33,15 +32,22 @@ public sealed partial class FileBrowserTabViewModel
         string path = item.FullPath;
         if (item.IsDirectory ? !Directory.Exists(path) : !File.Exists(path))
         {
-            _editorContext.GetRequiredService<INotificationService>().ShowError(FileManagerLauncher.MenuHeader, MessageStrings.FileDoesNotExist);
+            _editorContext
+                .GetRequiredService<INotificationService>()
+                .ShowError(FileManagerLauncher.MenuHeader, MessageStrings.FileDoesNotExist);
             return;
         }
 
-        await FileManagerLauncher.RevealAsync(_editorContext.GetRequiredService<INotificationService>(), path, item.IsDirectory, LaunchFileManagerAsync, _logger);
+        await FileManagerLauncher.RevealAsync(
+            _editorContext.GetRequiredService<INotificationService>(),
+            path,
+            item.IsDirectory,
+            LaunchFileManagerAsync,
+            _logger
+        );
     }
 
-    public bool IsSharedMediaFolderAvailable
-        => _editorContext.GetService<ISharedMediaFolderHost>() is not null;
+    public bool IsSharedMediaFolderAvailable => _editorContext.GetService<ISharedMediaFolderHost>() is not null;
 
     public string? GetSharedMediaFolderName(FileSystemItemViewModel item)
     {
@@ -51,7 +57,13 @@ public sealed partial class FileBrowserTabViewModel
         string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(item.FullPath));
         foreach ((string name, string location) in host.Current.Locations)
         {
-            if (string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(location)), path, PathBoundary.Comparison))
+            if (
+                string.Equals(
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(location)),
+                    path,
+                    PathBoundary.Comparison
+                )
+            )
                 return name;
         }
 
@@ -66,10 +78,13 @@ public sealed partial class FileBrowserTabViewModel
             return false;
 
         string name = host.Add(item.FullPath);
-        _editorContext.GetRequiredService<INotificationService>().Show(
-            Strings.SharedMediaFolder,
-            string.Format(Strings.SharedMediaFolderAdded, name),
-            NotificationType.Information);
+        _editorContext
+            .GetRequiredService<INotificationService>()
+            .Show(
+                Strings.SharedMediaFolder,
+                string.Format(Strings.SharedMediaFolderAdded, name),
+                NotificationType.Information
+            );
         return true;
     }
 
@@ -82,34 +97,43 @@ public sealed partial class FileBrowserTabViewModel
 
     private bool CanMutateAll(IReadOnlyCollection<(string Path, bool IsDirectory)> entries)
     {
-        if (_disposed) return false;
+        if (_disposed)
+            return false;
         try
         {
             bool inUse = _editorContext.GetService<IEditorFileUsage>() is { } usage
                 ? usage.IsAnyFileInUse(entries)
-                : _editorContext.Object.Uri is { IsFile: true } own && entries.Any(entry => entry.IsDirectory
-                    ? FilePathComparison.IsSameOrDescendant(entry.Path, own.LocalPath)
-                    : FilePathComparison.AreSameCanonicalPath(entry.Path, own.LocalPath));
-            if (!inUse) return true;
+                : _editorContext.Object.Uri is { IsFile: true } own
+                    && entries.Any(entry =>
+                        entry.IsDirectory
+                            ? FilePathComparison.IsSameOrDescendant(entry.Path, own.LocalPath)
+                            : FilePathComparison.AreSameCanonicalPath(entry.Path, own.LocalPath)
+                    );
+            if (!inUse)
+                return true;
             _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.File, MessageStrings.FileInUse);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not verify whether {Paths} are in use.", entries.Select(entry => entry.Path));
-            _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.File, MessageStrings.OperationFailed);
+            _editorContext
+                .GetRequiredService<INotificationService>()
+                .ShowError(Strings.File, MessageStrings.OperationFailed);
         }
         return false;
     }
 
     public async Task DeleteItemAsync(FileSystemItemViewModel item)
     {
-        if (!CanMutateItem(item)) return;
+        if (!CanMutateItem(item))
+            return;
         var dialog = CreateDeleteConfirmation(string.Format(MessageStrings.ConfirmDeleteFile, item.Name.Value));
 
         FAContentDialogResult result = await ConfirmAsync(dialog);
         if (result == FAContentDialogResult.Primary)
         {
-            if (!CanMutateItem(item)) return;
+            if (!CanMutateItem(item))
+                return;
             if (!TryBeginProjectFileWrite(Strings.Delete, out IProjectFileWriteLease? fileWrite))
                 return;
 
@@ -127,7 +151,8 @@ public sealed partial class FileBrowserTabViewModel
 
     public async Task DeleteItemsAsync(IReadOnlyList<FileSystemItemViewModel> items)
     {
-        if (!CanMutateAll(items)) return;
+        if (!CanMutateAll(items))
+            return;
         if (items.Count == 0)
             return;
 
@@ -142,7 +167,8 @@ public sealed partial class FileBrowserTabViewModel
         FAContentDialogResult result = await ConfirmAsync(dialog);
         if (result == FAContentDialogResult.Primary)
         {
-            if (!CanMutateAll(items)) return;
+            if (!CanMutateAll(items))
+                return;
             if (!TryBeginProjectFileWrite(Strings.Delete, out IProjectFileWriteLease? fileWrite))
                 return;
 
@@ -169,7 +195,7 @@ public sealed partial class FileBrowserTabViewModel
             Content = content,
             PrimaryButtonText = Strings.Yes,
             CloseButtonText = Strings.No,
-            DefaultButton = FAContentDialogButton.Close
+            DefaultButton = FAContentDialogButton.Close,
         };
     }
 
@@ -188,7 +214,9 @@ public sealed partial class FileBrowserTabViewModel
     private void ReportDeleteFailure(Exception ex, FileSystemItemViewModel item)
     {
         _logger.LogError(ex, "Failed to delete {Path}", item.FullPath);
-        _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.Delete, MessageStrings.OperationFailed);
+        _editorContext
+            .GetRequiredService<INotificationService>()
+            .ShowError(Strings.Delete, MessageStrings.OperationFailed);
     }
 
     public void CreateNewFolder()
@@ -217,13 +245,16 @@ public sealed partial class FileBrowserTabViewModel
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to create folder at {Path}", newFolderPath);
-                _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.NewFolder, MessageStrings.OperationFailed);
+                _editorContext
+                    .GetRequiredService<INotificationService>()
+                    .ShowError(Strings.NewFolder, MessageStrings.OperationFailed);
             }
     }
 
     public async Task RenameItemAsync(FileSystemItemViewModel item, string newName)
     {
-        if (!CanMutateItem(item)) return;
+        if (!CanMutateItem(item))
+            return;
         if (string.IsNullOrWhiteSpace(newName) || newName == item.FileName)
             return;
 
@@ -235,7 +266,7 @@ public sealed partial class FileBrowserTabViewModel
             {
                 Title = Strings.Error,
                 Content = string.Format(MessageStrings.RenameConflict, item.Name.Value, newName),
-                CloseButtonText = Strings.Close
+                CloseButtonText = Strings.Close,
             };
             await dialog.ShowForEditorAsync(_editorContext);
             return;
@@ -259,14 +290,17 @@ public sealed partial class FileBrowserTabViewModel
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to rename {OldPath} to {NewPath}", item.FullPath, newPath);
-                _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.Rename, MessageStrings.OperationFailed);
+                _editorContext
+                    .GetRequiredService<INotificationService>()
+                    .ShowError(Strings.Rename, MessageStrings.OperationFailed);
             }
     }
 
     /// <summary>
     /// Copies a file. A test replaces it to hold a copy until the test releases it.
     /// </summary>
-    internal Action<string, string> CopyFile { get; set; } = static (source, destination) => File.Copy(source, destination);
+    internal Action<string, string> CopyFile { get; set; } =
+        static (source, destination) => File.Copy(source, destination);
 
     /// <summary>
     /// How long a copy or move runs before a notification offers to cancel it.
@@ -274,7 +308,10 @@ public sealed partial class FileBrowserTabViewModel
     internal TimeSpan TransferNotificationDelay { get; set; } = TimeSpan.FromSeconds(1);
 
     public Task TransferFilesToDirectoryAsync(
-        IEnumerable<(string LocalPath, bool IsDirectory)> files, string targetDir, bool move)
+        IEnumerable<(string LocalPath, bool IsDirectory)> files,
+        string targetDir,
+        bool move
+    )
     {
         string? allowedRoot = IsHomeView.Value ? _projectDirectory : RootPath.Value;
         return TransferFilesAsync(move, files, targetDir, allowedRoot, () => targetDir);
@@ -286,7 +323,8 @@ public sealed partial class FileBrowserTabViewModel
         string targetDir,
         string? allowedRoot,
         IReadOnlySet<string> merging,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         int failures = 0;
         foreach (var (localPath, isDir) in files)
@@ -313,10 +351,21 @@ public sealed partial class FileBrowserTabViewModel
                         if (string.IsNullOrEmpty(allowedRoot))
                             throw new IOException("The file browser has no root directory.");
 
-                        int skippedLinks = FileCopyService.CopyDirectoryRecursive(localPath, destPath, allowedRoot, CopyFile, cancellationToken);
+                        int skippedLinks = FileCopyService.CopyDirectoryRecursive(
+                            localPath,
+                            destPath,
+                            allowedRoot,
+                            CopyFile,
+                            cancellationToken
+                        );
                         if (skippedLinks > 0)
                         {
-                            _logger.LogWarning("Skipped {Count} folder links copying {Source} to {Dest}", skippedLinks, localPath, destPath);
+                            _logger.LogWarning(
+                                "Skipped {Count} folder links copying {Source} to {Dest}",
+                                skippedLinks,
+                                localPath,
+                                destPath
+                            );
                             failures += skippedLinks;
                         }
                     }
@@ -343,7 +392,12 @@ public sealed partial class FileBrowserTabViewModel
 
         string projectDirectory = _projectDirectory;
         return TransferFilesAsync(
-            move, files, Path.Combine(projectDirectory, ResourcesDirectoryName), projectDirectory, () => EnsureResourcesDirectory(projectDirectory));
+            move,
+            files,
+            Path.Combine(projectDirectory, ResourcesDirectoryName),
+            projectDirectory,
+            () => EnsureResourcesDirectory(projectDirectory)
+        );
     }
 
     // Runs on the thread pool. A failure is logged and counted, so the caller reports it on the UI thread.
@@ -351,7 +405,8 @@ public sealed partial class FileBrowserTabViewModel
         IReadOnlyList<(string LocalPath, bool IsDirectory)> files,
         string targetDir,
         List<string> notMoved,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string normalizedTargetDir = Path.GetFullPath(targetDir);
         // バッチ全体で1つのコンテキストを使い、正規化で読むディレクトリ一覧を使い回す
@@ -374,18 +429,28 @@ public sealed partial class FileBrowserTabViewModel
 
                 // 同じ親ディレクトリ内での自己ドロップはスキップ（大文字小文字の区別はファイルシステムに従う）
                 string? sourceParent = Path.GetDirectoryName(normalizedSource);
-                if (sourceParent != null
-                    && string.Equals(paths.ResolveCanonicalPath(sourceParent), canonicalTargetDir, StringComparison.Ordinal))
+                if (
+                    sourceParent != null
+                    && string.Equals(
+                        paths.ResolveCanonicalPath(sourceParent),
+                        canonicalTargetDir,
+                        StringComparison.Ordinal
+                    )
+                )
                 {
                     continue;
                 }
 
                 // ディレクトリを自身または子孫に移動することはできない。
                 // Directory.Move はリンクそのものを移動するので、リンクはリンク先の中にも移動できる
-                if (isDir
+                if (
+                    isDir
                     && new DirectoryInfo(normalizedSource).LinkTarget == null
                     && FilePathComparison.IsSameOrDescendantCanonicalPath(
-                        paths.ResolveCanonicalPath(normalizedSource), canonicalTargetDir))
+                        paths.ResolveCanonicalPath(normalizedSource),
+                        canonicalTargetDir
+                    )
+                )
                 {
                     _logger.LogError("Cannot move {Source} into itself or a descendant directory.", normalizedSource);
                     failures++;
@@ -435,7 +500,8 @@ public sealed partial class FileBrowserTabViewModel
         IEnumerable<(string LocalPath, bool IsDirectory)> files,
         string plannedTargetDir,
         string? allowedRoot,
-        Func<string> getTargetDirectory)
+        Func<string> getTargetDirectory
+    )
     {
         string operation = move ? Strings.Move : Strings.Copy;
         string runningMessage = move ? Strings.FileBrowser_MovingFiles : Strings.FileBrowser_CopyingFiles;
@@ -480,7 +546,8 @@ public sealed partial class FileBrowserTabViewModel
                     targetDir = getTargetDirectory();
                     return transfer(entries, targetDir, cancellation.Token);
                 },
-                CancellationToken.None);
+                CancellationToken.None
+            );
             try
             {
                 failures = await WaitShowingCancellationAsync(work, operation, runningMessage, cancellation);
@@ -496,10 +563,14 @@ public sealed partial class FileBrowserTabViewModel
             ReloadTransferredItems(entries, targetDir);
 
         foreach (string name in notMoved)
-            _editorContext.GetRequiredService<INotificationService>().ShowWarning(operation, string.Format(Strings.FileBrowser_FolderNotMoved, name));
+            _editorContext
+                .GetRequiredService<INotificationService>()
+                .ShowWarning(operation, string.Format(Strings.FileBrowser_FolderNotMoved, name));
 
         if (failures > 0)
-            _editorContext.GetRequiredService<INotificationService>().ShowError(operation, MessageStrings.OperationFailed);
+            _editorContext
+                .GetRequiredService<INotificationService>()
+                .ShowError(operation, MessageStrings.OperationFailed);
     }
 
     // Merge copies only the files the folder is missing; Skip leaves it; Cancel copies nothing.
@@ -512,7 +583,7 @@ public sealed partial class FileBrowserTabViewModel
             PrimaryButtonText = Strings.FileBrowser_MergeFolder,
             SecondaryButtonText = Strings.FileBrowser_SkipFolder,
             CloseButtonText = Strings.Cancel,
-            DefaultButton = FAContentDialogButton.Primary
+            DefaultButton = FAContentDialogButton.Primary,
         };
     }
 
@@ -520,7 +591,8 @@ public sealed partial class FileBrowserTabViewModel
         Task<int> work,
         string operation,
         string runningMessage,
-        CancellationTokenSource cancellation)
+        CancellationTokenSource cancellation
+    )
     {
         using (var delayCancellation = new CancellationTokenSource())
         {
@@ -533,22 +605,28 @@ public sealed partial class FileBrowserTabViewModel
         }
 
         using var dismissal = new CancellationTokenSource();
-        _editorContext.GetRequiredService<INotificationService>().Show(new Notification(
-            operation,
-            runningMessage,
-            Expiration: Timeout.InfiniteTimeSpan,
-            // A file being copied finishes before Cancel takes effect, so the notification stays
-            // until the transfer has stopped.
-            Actions:
-            [
-                new NotificationAction(
-                    Strings.Cancel,
-                    () => CancelTransfer(cancellation),
-                    DismissOnInvoke: false),
-            ])
-        {
-            CancellationToken = dismissal.Token,
-        });
+        _editorContext
+            .GetRequiredService<INotificationService>()
+            .Show(
+                new Notification(
+                    operation,
+                    runningMessage,
+                    Expiration: Timeout.InfiniteTimeSpan,
+                    // A file being copied finishes before Cancel takes effect, so the notification stays
+                    // until the transfer has stopped.
+                    Actions:
+                    [
+                        new NotificationAction(
+                            Strings.Cancel,
+                            () => CancelTransfer(cancellation),
+                            DismissOnInvoke: false
+                        ),
+                    ]
+                )
+                {
+                    CancellationToken = dismissal.Token,
+                }
+            );
         try
         {
             return await work;
@@ -562,16 +640,15 @@ public sealed partial class FileBrowserTabViewModel
     // The listing can show a file the transfer was still writing, with the size and details of the
     // part written so far. The watcher keeps that item when only a project, scene or element file
     // changed, so the transferred items read theirs again; the rest of the listing stays as it is.
-    private void ReloadTransferredItems(
-        IEnumerable<(string LocalPath, bool IsDirectory)> entries,
-        string targetDir)
+    private void ReloadTransferredItems(IEnumerable<(string LocalPath, bool IsDirectory)> entries, string targetDir)
     {
         string[] destinations = entries
             .Select(entry => Path.GetFullPath(Path.Combine(targetDir, Path.GetFileName(entry.LocalPath))))
             .ToArray();
-        IEnumerable<FileSystemItemViewModel> items = IsHomeView.Value
-            ? ProjectDirectoryItems.Concat(FavoriteItems)
-            : ViewMode.Value == FileBrowserViewMode.Tree ? TreeRootItems : Items;
+        IEnumerable<FileSystemItemViewModel> items =
+            IsHomeView.Value ? ProjectDirectoryItems.Concat(FavoriteItems)
+            : ViewMode.Value == FileBrowserViewMode.Tree ? TreeRootItems
+            : Items;
         foreach (FileSystemItemViewModel item in items)
             item.ReloadDetailsAtOrBelow(destinations);
     }
@@ -583,9 +660,7 @@ public sealed partial class FileBrowserTabViewModel
         {
             cancellation.Cancel();
         }
-        catch (ObjectDisposedException)
-        {
-        }
+        catch (ObjectDisposedException) { }
     }
 
     private const string ResourcesDirectoryName = "resources";
@@ -606,9 +681,7 @@ public sealed partial class FileBrowserTabViewModel
     /// The admission comes from the host that owns the editor context, not from the context itself: an
     /// out-of-tree editor context cannot serve it, and a context no host owns is refused, not admitted.
     /// </remarks>
-    private bool TryBeginProjectFileWrite(
-        string operation,
-        [NotNullWhen(true)] out IProjectFileWriteLease? fileWrite)
+    private bool TryBeginProjectFileWrite(string operation, [NotNullWhen(true)] out IProjectFileWriteLease? fileWrite)
     {
         fileWrite = null;
         if (_disposed)
@@ -619,8 +692,11 @@ public sealed partial class FileBrowserTabViewModel
         {
             _logger.LogError(
                 "No host owns this editor context, so no write admission governs it; refusing {Operation}.",
-                operation);
-            _editorContext.GetRequiredService<INotificationService>().ShowError(operation, MessageStrings.OperationFailed);
+                operation
+            );
+            _editorContext
+                .GetRequiredService<INotificationService>()
+                .ShowError(operation, MessageStrings.OperationFailed);
             return false;
         }
 
@@ -628,7 +704,9 @@ public sealed partial class FileBrowserTabViewModel
         if (fileWrite is not null)
             return true;
 
-        _editorContext.GetRequiredService<INotificationService>().ShowWarning(operation, Strings.FileBrowser_WorkspaceBusy);
+        _editorContext
+            .GetRequiredService<INotificationService>()
+            .ShowWarning(operation, Strings.FileBrowser_WorkspaceBusy);
         return false;
     }
 }

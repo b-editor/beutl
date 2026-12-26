@@ -58,14 +58,16 @@ public sealed partial class CloudStorageView : UserControl
         ResetStorageDrag();
         CloseStorageInteractions();
         CancelPrefetchIntent();
-        if (_attached) SubscribeToListing();
+        if (_attached)
+            SubscribeToListing();
     }
 
     private void SubscribeToListing()
     {
         _subscriptions.Dispose();
         _subscriptions = [];
-        if (DataContext is not CloudStorageViewModel vm) return;
+        if (DataContext is not CloudStorageViewModel vm)
+            return;
         vm.Items.CollectionChanged += OnItemsChanged;
         Disposable.Create(() => vm.Items.CollectionChanged -= OnItemsChanged).DisposeWith(_subscriptions);
         vm.IsLoading.Subscribe(_ => QueueLoadMore()).DisposeWith(_subscriptions);
@@ -80,7 +82,8 @@ public sealed partial class CloudStorageView : UserControl
         {
             CancelPrefetchIntent();
             CloseStorageInteractions();
-            if (DataContext is CloudStorageViewModel vm) vm.DetailsItem.Value = null;
+            if (DataContext is CloudStorageViewModel vm)
+                vm.DetailsItem.Value = null;
             StorageItems.SelectedItem = null;
             _scroll?.ScrollToHome();
         }
@@ -89,34 +92,49 @@ public sealed partial class CloudStorageView : UserControl
 
     private void SetScrollViewer(ScrollViewer? scroll)
     {
-        if (_scroll != null) _scroll.ScrollChanged -= OnScrollChanged;
+        if (_scroll != null)
+            _scroll.ScrollChanged -= OnScrollChanged;
         _scroll = scroll;
-        if (_scroll != null) _scroll.ScrollChanged += OnScrollChanged;
+        if (_scroll != null)
+            _scroll.ScrollChanged += OnScrollChanged;
     }
 
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e) => QueueLoadMore();
 
     private void QueueLoadMore()
     {
-        if (!_attached || _checkQueued) return;
+        if (!_attached || _checkQueued)
+            return;
         _checkQueued = true;
-        Dispatcher.UIThread.Post(async () =>
-        {
-            _checkQueued = false;
-            if (!_attached || !IsEffectivelyVisible || DataContext is not CloudStorageViewModel vm) return;
-            // Appending and changing display modes invalidate the extent. Measure first so a
-            // stale extent cannot cause every remaining page to be fetched in a tight loop.
-            StorageItems.UpdateLayout();
-            if (_scroll is not { Viewport.Height: > 0 } scroll
-                || vm.IsLoading.Value || vm.IsLoadingMore.Value || vm.LoadMoreError.Value != null
-                || vm.Error.Value != null || vm.IsBusy.Value || !vm.HasMore.Value) return;
-            double remaining = scroll.Extent.Height - scroll.Viewport.Height - scroll.Offset.Y;
-            // Keep roughly one viewport ready ahead of the user. Stop once that buffer is filled;
-            // opening the view must not eagerly download the entire listing.
-            if (remaining > Math.Max(1, scroll.Viewport.Height)) return;
-            await vm.LoadMoreAsync();
-            QueueLoadMore();
-        }, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(
+            async () =>
+            {
+                _checkQueued = false;
+                if (!_attached || !IsEffectivelyVisible || DataContext is not CloudStorageViewModel vm)
+                    return;
+                // Appending and changing display modes invalidate the extent. Measure first so a
+                // stale extent cannot cause every remaining page to be fetched in a tight loop.
+                StorageItems.UpdateLayout();
+                if (
+                    _scroll is not { Viewport.Height: > 0 } scroll
+                    || vm.IsLoading.Value
+                    || vm.IsLoadingMore.Value
+                    || vm.LoadMoreError.Value != null
+                    || vm.Error.Value != null
+                    || vm.IsBusy.Value
+                    || !vm.HasMore.Value
+                )
+                    return;
+                double remaining = scroll.Extent.Height - scroll.Viewport.Height - scroll.Offset.Y;
+                // Keep roughly one viewport ready ahead of the user. Stop once that buffer is filled;
+                // opening the view must not eagerly download the entire listing.
+                if (remaining > Math.Max(1, scroll.Viewport.Height))
+                    return;
+                await vm.LoadMoreAsync();
+                QueueLoadMore();
+            },
+            DispatcherPriority.Background
+        );
     }
 
     private async void OnAccountSettingsClick(object? sender, RoutedEventArgs e)
@@ -135,7 +153,8 @@ public sealed partial class CloudStorageView : UserControl
     private async void QueueFolderPrefetch(CloudStorageItem? item)
     {
         CancelPrefetchIntent();
-        if (!_attached || item is not { IsFolder: true } || DataContext is not CloudStorageViewModel vm) return;
+        if (!_attached || item is not { IsFolder: true } || DataContext is not CloudStorageViewModel vm)
+            return;
         var intent = new CancellationTokenSource();
         _prefetchIntent = intent;
         try
@@ -167,8 +186,10 @@ public sealed partial class CloudStorageView : UserControl
 
     private async void OnItemDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (e.Source is Visual source
-            && source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is CloudStorageItem item)
+        if (
+            e.Source is Visual source
+            && source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is CloudStorageItem item
+        )
         {
             e.Handled = true;
             await ActivateStorageItemAsync(item);
@@ -176,10 +197,9 @@ public sealed partial class CloudStorageView : UserControl
     }
 
     private Task ActivateStorageItemAsync(CloudStorageItem item) =>
-        item.Can("open") && DataContext is CloudStorageViewModel vm
-            && vm.CaptureActionContext([item]) is { } context
-                ? ExecuteStorageActionAsync("open", context)
-                : Task.CompletedTask;
+        item.Can("open") && DataContext is CloudStorageViewModel vm && vm.CaptureActionContext([item]) is { } context
+            ? ExecuteStorageActionAsync("open", context)
+            : Task.CompletedTask;
 
     private async void OnItemsKeyDown(object? sender, KeyEventArgs e)
     {

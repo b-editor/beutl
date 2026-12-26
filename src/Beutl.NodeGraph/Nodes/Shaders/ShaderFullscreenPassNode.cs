@@ -34,16 +34,18 @@ public partial class ShaderFullscreenPassNode : ShaderGraphicsPassNode
 
     private protected override string PassLabel => string.IsNullOrWhiteSpace(Name.Value) ? "Fullscreen" : Name.Value;
 
-    private protected override IReadOnlyList<(ShaderStage Stage, string Code)> GetStages()
-        => [(ShaderStage.Fragment, Code.Value)];
+    private protected override IReadOnlyList<(ShaderStage Stage, string Code)> GetStages() =>
+        [(ShaderStage.Fragment, Code.Value)];
 
-    private protected override ShaderProgram CreateProgram(IReadOnlyList<(ShaderStage Stage, string Code)> stages)
-        => ShaderProgram.Fullscreen(new ShaderSource(stages[0].Code));
+    private protected override ShaderProgram CreateProgram(IReadOnlyList<(ShaderStage Stage, string Code)> stages) =>
+        ShaderProgram.Fullscreen(new ShaderSource(stages[0].Code));
 
-    private protected override void RecordPass(ShaderGraphBuilder builder, string name, ShaderProgram program, Action<ShaderPassBuilder> record)
-        => builder.Fullscreen(name, program, record);
+    private protected override void RecordPass(
+        ShaderGraphBuilder builder,
+        string name,
+        ShaderProgram program,
+        Action<ShaderPassBuilder> record
+    ) => builder.Fullscreen(name, program, record);
 
-    private protected override void RecordDefaultWork(ShaderPassBuilder pass, ShaderImage workImage)
-    {
-    }
+    private protected override void RecordDefaultWork(ShaderPassBuilder pass, ShaderImage workImage) { }
 }

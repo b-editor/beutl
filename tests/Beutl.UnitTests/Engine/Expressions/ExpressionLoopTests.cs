@@ -27,8 +27,11 @@ public class ExpressionLoopTests
     {
         string script = $"{function}(LoopMode.{mode})";
         var scalar = MakeProperty(0.0, script, MakeAnimation((1, 4.0), (2, 8.0), (3, 24.0)));
-        var vector = MakeProperty(Vector2.Zero, script, MakeAnimation(
-            (1, new Vector2(4, -8)), (2, new Vector2(8, -16)), (3, new Vector2(24, -48))));
+        var vector = MakeProperty(
+            Vector2.Zero,
+            script,
+            MakeAnimation((1, new Vector2(4, -8)), (2, new Vector2(8, -16)), (3, new Vector2(24, -48)))
+        );
 
         double scalarValue = Evaluate(scalar, Seconds(time));
         Vector2 vectorValue = Evaluate(vector, Seconds(time));
@@ -53,7 +56,11 @@ public class ExpressionLoopTests
     [TestCase("LoopIn", 0.5, 99, 16)]
     public void KeyframeCountLimitsTheRange(string function, double time, int keyframes, double expected)
     {
-        var property = MakeProperty(0.0, $"{function}(keyframes: {keyframes})", MakeAnimation((1, 4.0), (2, 8.0), (3, 24.0)));
+        var property = MakeProperty(
+            0.0,
+            $"{function}(keyframes: {keyframes})",
+            MakeAnimation((1, 4.0), (2, 8.0), (3, 24.0))
+        );
 
         Assert.That(Evaluate(property, Seconds(time)), Is.EqualTo(expected));
     }
@@ -64,8 +71,10 @@ public class ExpressionLoopTests
     {
         var expression = Expression.Create<double>($"{function}(keyframes: -1)");
 
-        Assert.That(() => expression.Evaluate(TestHelper.CreateExpressionContext(MediaTime.Zero)),
-            Throws.TypeOf<ExpressionException>().With.Message.Contains("non-negative"));
+        Assert.That(
+            () => expression.Evaluate(TestHelper.CreateExpressionContext(MediaTime.Zero)),
+            Throws.TypeOf<ExpressionException>().With.Message.Contains("non-negative")
+        );
     }
 
     [TestCase(-1, 11)]
@@ -74,8 +83,8 @@ public class ExpressionLoopTests
     [TestCase(2, 17)]
     public void LoopsReturnValueWithoutTwoDistinctKeyframeTimes(int keyCount, double expected)
     {
-        KeyFrameAnimation<double>? animation = keyCount < 0 ? null : MakeAnimation(
-            Enumerable.Repeat((1.0, 17.0), keyCount).ToArray());
+        KeyFrameAnimation<double>? animation =
+            keyCount < 0 ? null : MakeAnimation(Enumerable.Repeat((1.0, 17.0), keyCount).ToArray());
         var property = MakeProperty(11.0, "LoopOut()", animation);
 
         Assert.That(Evaluate(property, Seconds(2)), Is.EqualTo(expected));
@@ -116,7 +125,13 @@ public class ExpressionLoopTests
     [TestCase("LoopIn", 5, 0, 30, 60)]
     [TestCase("LoopIn", 5, 2, 20, 40)]
     [TestCase("LoopIn", 5, 3, 30, 60)]
-    public void SeparatedAnimationUsesUnionOfDistinctSceneTimes(string function, double time, int keyframes, float x, float y)
+    public void SeparatedAnimationUsesUnionOfDistinctSceneTimes(
+        string function,
+        double time,
+        int keyframes,
+        float x,
+        float y
+    )
     {
         var property = MakeProperty(Vector2.Zero, $"{function}(keyframes: {keyframes})", owner: MakeOwner());
         IComponentAnimation separated = ComponentAnimations.Separate(property);
@@ -138,7 +153,11 @@ public class ExpressionLoopTests
         var transform = new TranslateTransform();
         transform.X.SetKeyFrameAnimation(MakeAnimation((1, 10f), (3, 30f)));
         transform.Y.SetKeyFrameAnimation(MakeAnimation((3, 40f), (5, 80f)));
-        Assert.That(ComponentExpression<Point, float>.TryParse(script, out var expressions, out var error), Is.True, error);
+        Assert.That(
+            ComponentExpression<Point, float>.TryParse(script, out var expressions, out var error),
+            Is.True,
+            error
+        );
         transform.X.Expression = expressions![0];
         transform.Y.Expression = expressions[1];
 
@@ -247,8 +266,11 @@ public class ExpressionLoopTests
     [Test]
     public void ContinueKeepsTheVelocityOfIntegerComponents()
     {
-        var property = MakeProperty(default(PixelPoint), "LoopOut(LoopMode.Continue)",
-            TestAnimations.Linear(new PixelPoint(0, 10), new PixelPoint(100, 10), Seconds(1)));
+        var property = MakeProperty(
+            default(PixelPoint),
+            "LoopOut(LoopMode.Continue)",
+            TestAnimations.Linear(new PixelPoint(0, 10), new PixelPoint(100, 10), Seconds(1))
+        );
 
         Assert.That(Evaluate(property, Seconds(3)), Is.EqualTo(new PixelPoint(300, 10)));
     }
@@ -256,8 +278,11 @@ public class ExpressionLoopTests
     [Test]
     public void ContinueKeepsTheVelocityOfSeparatedIntegerComponents()
     {
-        var property = MakeProperty(default(PixelPoint), "LoopOut(LoopMode.Continue)",
-            TestAnimations.Linear(new PixelPoint(0, 10), new PixelPoint(100, 10), Seconds(1)));
+        var property = MakeProperty(
+            default(PixelPoint),
+            "LoopOut(LoopMode.Continue)",
+            TestAnimations.Linear(new PixelPoint(0, 10), new PixelPoint(100, 10), Seconds(1))
+        );
         ComponentAnimations.Separate(property);
 
         Assert.That(Evaluate(property, Seconds(3)), Is.EqualTo(new PixelPoint(300, 10)));
@@ -268,8 +293,11 @@ public class ExpressionLoopTests
     {
         var property = MakeProperty(0.0, "LoopOut(LoopMode.Continue)", MakeAnimation((0, 0.0), (1, 10.0), (1, 50.0)));
         Color from = Color.FromArgb(0, 10, 20, 30);
-        var color = MakeProperty(from, "LoopOut(LoopMode.Continue)", MakeAnimation(
-            (0, from), (1, Color.FromArgb(200, 10, 20, 30)), (1, Color.FromArgb(10, 10, 20, 30))));
+        var color = MakeProperty(
+            from,
+            "LoopOut(LoopMode.Continue)",
+            MakeAnimation((0, from), (1, Color.FromArgb(200, 10, 20, 30)), (1, Color.FromArgb(10, 10, 20, 30)))
+        );
 
         Assert.That(Evaluate(property, Seconds(2)), Is.EqualTo(50));
         Assert.That(Evaluate(color, Seconds(2)).A, Is.EqualTo(10));
@@ -295,7 +323,11 @@ public class ExpressionLoopTests
     public void OffsetPreservesLargeIntegerDeltas()
     {
         const long start = 9_007_199_254_740_992;
-        var property = MakeProperty(0L, "LoopOut(LoopMode.Offset)", TestAnimations.Linear(start, start + 1, Seconds(1)));
+        var property = MakeProperty(
+            0L,
+            "LoopOut(LoopMode.Offset)",
+            TestAnimations.Linear(start, start + 1, Seconds(1))
+        );
 
         Assert.That(Evaluate(property, Seconds(2)), Is.EqualTo(start + 2));
     }
@@ -324,8 +356,11 @@ public class ExpressionLoopTests
     public void ContinueKeepsLargeIntegerComponentsExact([Values] bool separated)
     {
         const int start = 1 << 25;
-        var property = MakeProperty(default(PixelPoint), "LoopOut(LoopMode.Continue)", MakeAnimation(
-            (0, new PixelPoint(start, 0)), (1, new PixelPoint(start + 3, 0))));
+        var property = MakeProperty(
+            default(PixelPoint),
+            "LoopOut(LoopMode.Continue)",
+            MakeAnimation((0, new PixelPoint(start, 0)), (1, new PixelPoint(start + 3, 0)))
+        );
         if (separated)
             ComponentAnimations.Separate(property);
 
@@ -336,11 +371,15 @@ public class ExpressionLoopTests
     [TestCase("LoopIn(LoopMode.Offset)", -0.5)]
     public void OffsetDoesNotEvaluateComponentsOutsideTheRange(string script, double time)
     {
-        var property = MakeProperty(default(Point), script,
-            TestAnimations.Linear(new Point(0, 0), new Point(10, 0), Seconds(1)));
+        var property = MakeProperty(
+            default(Point),
+            script,
+            TestAnimations.Linear(new Point(0, 0), new Point(10, 0), Seconds(1))
+        );
         var components = (IComponentAnimation)ComponentAnimations.Separate(property);
-        ((IExpressionProperty<float>)components.Components[1]).Expression =
-            Expression.Create<float>("Time > 1 || Time < 0 ? 100f : 0f");
+        ((IExpressionProperty<float>)components.Components[1]).Expression = Expression.Create<float>(
+            "Time > 1 || Time < 0 ? 100f : 0f"
+        );
 
         Assert.That(Evaluate(property, Seconds(time)).Y, Is.Zero);
     }
@@ -367,8 +406,10 @@ public class ExpressionLoopTests
     [Test]
     public void ScaledOffsetKeepsDecimalDigits()
     {
-        Assert.That(NumericOffset.AddScaled(10000000000000000.1m, 10000000000000000.1m, 10000000000000000.2m, 2),
-            Is.EqualTo(10000000000000000.3m));
+        Assert.That(
+            NumericOffset.AddScaled(10000000000000000.1m, 10000000000000000.1m, 10000000000000000.2m, 2),
+            Is.EqualTo(10000000000000000.3m)
+        );
     }
 
     [Test]
@@ -376,8 +417,22 @@ public class ExpressionLoopTests
     {
         const long start = 9_007_199_254_740_992;
         var animation = new KeyFrameAnimation<long>();
-        animation.KeyFrames.Add(new KeyFrame<long> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = start }, Easing = { Value = new LinearEasing() } });
-        animation.KeyFrames.Add(new KeyFrame<long> { KeyTime = { Value = new MediaTime(4) }, Value = { Value = start + 3 }, Easing = { Value = new LinearEasing() } });
+        animation.KeyFrames.Add(
+            new KeyFrame<long>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = start },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<long>
+            {
+                KeyTime = { Value = new MediaTime(4) },
+                Value = { Value = start + 3 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         var property = MakeProperty(0L, "LoopOut(LoopMode.Continue)", animation);
 
         Assert.That(Evaluate(property, new MediaTime(7)), Is.EqualTo(start + 5));
@@ -386,7 +441,11 @@ public class ExpressionLoopTests
     [Test]
     public void ContinueSaturatesBoundedValues()
     {
-        var number = MakeProperty((byte)0, "LoopOut(LoopMode.Continue)", TestAnimations.Linear((byte)0, (byte)200, Seconds(1)));
+        var number = MakeProperty(
+            (byte)0,
+            "LoopOut(LoopMode.Continue)",
+            TestAnimations.Linear((byte)0, (byte)200, Seconds(1))
+        );
         Color from = Color.FromArgb(0, 10, 20, 30);
         Color to = Color.FromArgb(128, 10, 20, 30);
         var color = MakeProperty(from, "LoopOut(LoopMode.Continue)", TestAnimations.Linear(from, to, Seconds(1)));
@@ -402,7 +461,6 @@ public class ExpressionLoopTests
 
         Assert.That(Evaluate(property, Seconds(2)), Is.EqualTo(decimal.MaxValue));
     }
-
 
     [Test]
     public void ContinueKeepsASteepContinuousSplineMoving()
@@ -475,10 +533,9 @@ public class ExpressionLoopTests
         var owner = MakeOwner();
         var property = MakeProperty(0.0, script, MakeAnimation((1, 4.0), (2, 8.0), (3, 24.0)), owner);
 
-        double value = property.Evaluate(new EvaluationContext(Seconds(time))
-        {
-            PreviewTimeRange = (owner, Seconds(4), Seconds(11)),
-        });
+        double value = property.Evaluate(
+            new EvaluationContext(Seconds(time)) { PreviewTimeRange = (owner, Seconds(4), Seconds(11)) }
+        );
 
         Assert.That(value, Is.EqualTo(expected).Within(0.001));
     }
@@ -487,39 +544,49 @@ public class ExpressionLoopTests
     public void LoopsOfSeparatedComponentsCountFromThePreviewedStart()
     {
         var owner = MakeOwner();
-        var property = MakeProperty(Vector2.Zero, "LoopOut(LoopMode.Continue)", MakeAnimation(
-            (1, new Vector2(4, -8)), (2, new Vector2(8, -16)), (3, new Vector2(24, -48))), owner);
+        var property = MakeProperty(
+            Vector2.Zero,
+            "LoopOut(LoopMode.Continue)",
+            MakeAnimation((1, new Vector2(4, -8)), (2, new Vector2(8, -16)), (3, new Vector2(24, -48))),
+            owner
+        );
         ComponentAnimations.Separate(property);
 
-        Vector2 value = property.Evaluate(new EvaluationContext(Seconds(8))
-        {
-            PreviewTimeRange = (owner, Seconds(4), Seconds(11)),
-        });
+        Vector2 value = property.Evaluate(
+            new EvaluationContext(Seconds(8)) { PreviewTimeRange = (owner, Seconds(4), Seconds(11)) }
+        );
 
         Assert.That(value, Is.EqualTo(new Vector2(40, -80)));
     }
 
     private static MediaTime Seconds(double seconds) => MediaTime.FromSeconds(seconds);
 
-    private static EngineObject MakeOwner()
-        => new AnimationSamplerTestRoot { TimeRange = { Value = new TimeRange(Seconds(5), Seconds(10)) } };
+    private static EngineObject MakeOwner() =>
+        new AnimationSamplerTestRoot { TimeRange = { Value = new TimeRange(Seconds(5), Seconds(10)) } };
 
     private static KeyFrameAnimation<T> MakeAnimation<T>(params (double Time, T Value)[] keys)
     {
         var animation = new KeyFrameAnimation<T>();
         foreach (var (time, value) in keys)
         {
-            animation.KeyFrames.Add(new KeyFrame<T>
-            {
-                KeyTime = { Value = Seconds(time) },
-                Value = { Value = value },
-                Easing = { Value = new LinearEasing() }
-            });
+            animation.KeyFrames.Add(
+                new KeyFrame<T>
+                {
+                    KeyTime = { Value = Seconds(time) },
+                    Value = { Value = value },
+                    Easing = { Value = new LinearEasing() },
+                }
+            );
         }
         return animation;
     }
 
-    private static AnimatableProperty<T> MakeProperty<T>(T value, string script, KeyFrameAnimation<T>? animation = null, EngineObject? owner = null)
+    private static AnimatableProperty<T> MakeProperty<T>(
+        T value,
+        string script,
+        KeyFrameAnimation<T>? animation = null,
+        EngineObject? owner = null
+    )
     {
         var property = new AnimatableProperty<T>(value);
         property.SetAttributes("Value", []);

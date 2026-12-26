@@ -121,11 +121,25 @@ public class SkiaSharpExtensionsTests
         Assert.That(op.ToSKClipOperation(), Is.EqualTo(expected));
     }
 
-    [TestCase(BitmapInterpolationMode.LowQuality, false, TestName = "BitmapInterpolationMode_ToSKSamplingOptions_LowQualityIsLinearNoMip")]
-    [TestCase(BitmapInterpolationMode.HighQuality, true, TestName = "BitmapInterpolationMode_ToSKSamplingOptions_HighQualityIsCubic")]
-    [TestCase(BitmapInterpolationMode.Default, true, TestName = "BitmapInterpolationMode_ToSKSamplingOptions_DefaultIsCubic")]
+    [TestCase(
+        BitmapInterpolationMode.LowQuality,
+        false,
+        TestName = "BitmapInterpolationMode_ToSKSamplingOptions_LowQualityIsLinearNoMip"
+    )]
+    [TestCase(
+        BitmapInterpolationMode.HighQuality,
+        true,
+        TestName = "BitmapInterpolationMode_ToSKSamplingOptions_HighQualityIsCubic"
+    )]
+    [TestCase(
+        BitmapInterpolationMode.Default,
+        true,
+        TestName = "BitmapInterpolationMode_ToSKSamplingOptions_DefaultIsCubic"
+    )]
     public void BitmapInterpolationMode_ToSKSamplingOptions_IsCubicUnlessLowQuality(
-        BitmapInterpolationMode mode, bool expectedCubic)
+        BitmapInterpolationMode mode,
+        bool expectedCubic
+    )
     {
         SKSamplingOptions opts = mode.ToSKSamplingOptions();
         Assert.That(opts.UseCubic, Is.EqualTo(expectedCubic));
@@ -134,8 +148,7 @@ public class SkiaSharpExtensionsTests
     [Test]
     public void BitmapInterpolationMode_ToSKSamplingOptions_InvalidThrows()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ((BitmapInterpolationMode)999).ToSKSamplingOptions());
+        Assert.Throws<ArgumentOutOfRangeException>(() => ((BitmapInterpolationMode)999).ToSKSamplingOptions());
     }
 
     [Test]
@@ -150,8 +163,7 @@ public class SkiaSharpExtensionsTests
     [Test]
     public void SKFontStyleSlant_ToFontStyle_InvalidThrows()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ((SKFontStyleSlant)999).ToFontStyle());
+        Assert.Throws<ArgumentOutOfRangeException>(() => ((SKFontStyleSlant)999).ToFontStyle());
     }
 
     // Note: SKFontMetrics の各フィールドは読み取り専用かつコンストラクタで全て指定する手段がないため、

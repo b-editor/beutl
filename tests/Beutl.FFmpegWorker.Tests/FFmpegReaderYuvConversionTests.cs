@@ -25,7 +25,8 @@ public sealed class FFmpegReaderYuvConversionTests
     [TearDown]
     public void TearDown()
     {
-        if (_directory != null) Directory.Delete(_directory, recursive: true);
+        if (_directory != null)
+            Directory.Delete(_directory, recursive: true);
     }
 
     // The gray steps of a screen recording in #4287, from black to white. With neutral chroma R, G and B all take
@@ -59,7 +60,11 @@ public sealed class FFmpegReaderYuvConversionTests
                 {
                     Span<byte> pixel = bitmap.GetRow(patch / 2).Slice(((i * patch) + (patch / 2)) * 4, 4);
                     int expected = (int)Math.Round((lumas[i] - 16) * 255.0 / 219);
-                    Assert.That(new int[] { pixel[0], pixel[1], pixel[2] }, Is.All.EqualTo(expected).Within(tolerance), decoded[i]);
+                    Assert.That(
+                        new int[] { pixel[0], pixel[1], pixel[2] },
+                        Is.All.EqualTo(expected).Within(tolerance),
+                        decoded[i]
+                    );
                 }
             });
         }

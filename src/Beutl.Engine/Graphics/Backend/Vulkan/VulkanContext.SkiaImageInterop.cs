@@ -45,9 +45,9 @@ internal sealed unsafe partial class VulkanContext
     }
 
     private T GetDeviceDelegate<T>(string name)
-        where T : Delegate
-        => TryGetDeviceDelegate<T>(name)
-           ?? throw new InvalidOperationException($"Vulkan device function '{name}' is unavailable.");
+        where T : Delegate =>
+        TryGetDeviceDelegate<T>(name)
+        ?? throw new InvalidOperationException($"Vulkan device function '{name}' is unavailable.");
 
     private T? TryGetDeviceDelegate<T>(string name)
         where T : Delegate
@@ -60,7 +60,8 @@ internal sealed unsafe partial class VulkanContext
         Device device,
         ImageCreateInfo* createInfo,
         AllocationCallbacks* allocator,
-        Image* image)
+        Image* image
+    )
     {
         ImageCreateInfo initializedInfo = PrepareSkiaImageCreateInfo(*createInfo);
 
@@ -73,21 +74,14 @@ internal sealed unsafe partial class VulkanContext
         return result;
     }
 
-    private unsafe void DestroySkiaImage(
-        Device device,
-        Image image,
-        AllocationCallbacks* allocator)
+    private unsafe void DestroySkiaImage(Device device, Image image, AllocationCallbacks* allocator)
     {
         lock (_skiaImagesLock)
             _skiaImages.Remove(image.Handle);
         _destroyImage(device, image, allocator);
     }
 
-    private unsafe Result BindSkiaImageMemory(
-        Device device,
-        Image image,
-        DeviceMemory memory,
-        ulong memoryOffset)
+    private unsafe Result BindSkiaImageMemory(Device device, Image image, DeviceMemory memory, ulong memoryOffset)
     {
         Result result = _bindImageMemory(device, image, memory, memoryOffset);
         ImageCreateInfo createInfo;
@@ -111,11 +105,8 @@ internal sealed unsafe partial class VulkanContext
         return result;
     }
 
-    private unsafe Result BindSkiaImageMemory2(
-        Device device,
-        uint bindInfoCount,
-        BindImageMemoryInfo* bindInfos)
-        => BindSkiaImageMemoryBatch(_bindImageMemory2!, device, bindInfoCount, bindInfos);
+    private unsafe Result BindSkiaImageMemory2(Device device, uint bindInfoCount, BindImageMemoryInfo* bindInfos) =>
+        BindSkiaImageMemoryBatch(_bindImageMemory2!, device, bindInfoCount, bindInfos);
 
     // vkBindImageMemory2 binds the whole batch or none of it, so initialization follows a successful call
     // and covers every image in the batch that the single-bind path would have cleared.
@@ -123,7 +114,8 @@ internal sealed unsafe partial class VulkanContext
         VkBindImageMemory2Delegate bind,
         Device device,
         uint bindInfoCount,
-        BindImageMemoryInfo* bindInfos)
+        BindImageMemoryInfo* bindInfos
+    )
     {
         Result result = bind(device, bindInfoCount, bindInfos);
         if (result != Result.Success || bindInfos is null)
@@ -162,12 +154,12 @@ internal sealed unsafe partial class VulkanContext
         return createInfo;
     }
 
-    internal static bool RequiresTransparentInitialization(ImageCreateInfo createInfo)
-        => createInfo.InitialLayout == ImageLayout.Undefined
-           && (createInfo.Usage & ImageUsageFlags.ColorAttachmentBit) != 0;
+    internal static bool RequiresTransparentInitialization(ImageCreateInfo createInfo) =>
+        createInfo.InitialLayout == ImageLayout.Undefined
+        && (createInfo.Usage & ImageUsageFlags.ColorAttachmentBit) != 0;
 
-    internal static ImageSubresourceRange CreateInitializationRange(ImageCreateInfo createInfo)
-        => new()
+    internal static ImageSubresourceRange CreateInitializationRange(ImageCreateInfo createInfo) =>
+        new()
         {
             AspectMask = ImageAspectFlags.ColorBit,
             BaseMipLevel = 0,
@@ -205,18 +197,16 @@ internal sealed unsafe partial class VulkanContext
                 PipelineStageFlags.TopOfPipeBit,
                 PipelineStageFlags.TransferBit,
                 0,
-                0, null,
-                0, null,
-                1, &barrier);
+                0,
+                null,
+                0,
+                null,
+                1,
+                &barrier
+            );
 
             var transparent = new ClearColorValue(0, 0, 0, 0);
-            Vk.CmdClearColorImage(
-                commandBuffer,
-                image,
-                ImageLayout.TransferDstOptimal,
-                &transparent,
-                1,
-                &range);
+            Vk.CmdClearColorImage(commandBuffer, image, ImageLayout.TransferDstOptimal, &transparent, 1, &range);
         });
     }
 
@@ -225,24 +215,24 @@ internal sealed unsafe partial class VulkanContext
         Device device,
         ImageCreateInfo* createInfo,
         AllocationCallbacks* allocator,
-        Image* image);
+        Image* image
+    );
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-    private unsafe delegate void VkDestroyImageDelegate(
-        Device device,
-        Image image,
-        AllocationCallbacks* allocator);
+    private unsafe delegate void VkDestroyImageDelegate(Device device, Image image, AllocationCallbacks* allocator);
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     private unsafe delegate Result VkBindImageMemoryDelegate(
         Device device,
         Image image,
         DeviceMemory memory,
-        ulong memoryOffset);
+        ulong memoryOffset
+    );
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     private unsafe delegate Result VkBindImageMemory2Delegate(
         Device device,
         uint bindInfoCount,
-        BindImageMemoryInfo* bindInfos);
+        BindImageMemoryInfo* bindInfos
+    );
 }

@@ -34,7 +34,8 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
     /// <remarks>A loop, since a method group over the instance hint reader builds a delegate per recording.</remarks>
     private static RenderFragmentMetadata[] RecordedMetadataHints(
         RenderNodeContext context,
-        IReadOnlyList<RenderFragmentHandle> inputs)
+        IReadOnlyList<RenderFragmentHandle> inputs
+    )
     {
         var hints = new RenderFragmentMetadata[inputs.Count];
         for (int index = 0; index < hints.Length; index++)
@@ -58,13 +59,12 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
         {
             throw new InvalidOperationException(
                 "FilterEffectRenderNode cannot process a detached filter-effect resource. "
-                + "Use an attached resource or override Process() in a custom render node that supports detached resources.");
+                    + "Use an attached resource or override Process() in a custom render node that supports detached resources."
+            );
         }
 
         bool hasConcreteInputMetadata = context.TryCalculateInputBounds(out Rect inputBounds);
-        Rect recordedInputBounds = hasConcreteInputMetadata
-            ? inputBounds
-            : context.CalculateRecordedInputBoundsHint();
+        Rect recordedInputBounds = hasConcreteInputMetadata ? inputBounds : context.CalculateRecordedInputBoundsHint();
         IReadOnlyList<RenderFragmentHandle> effectInputs = context.Inputs;
         bool requiresInputIsolation = AnyInputRequiresIsolation(effectInputs);
 
@@ -92,10 +92,7 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
                 hasConcreteInputMetadata = false;
             }
 
-            authorInputMetadata =
-            [
-                new RenderFragmentMetadata(recordedInputBounds, EffectiveScale.Unbounded),
-            ];
+            authorInputMetadata = [new RenderFragmentMetadata(recordedInputBounds, EffectiveScale.Unbounded)];
         }
         else
         {
@@ -105,9 +102,10 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
         float maxWorkingScale = context.MaxWorkingScale;
 
         FilterEffectWorkingScalePolicy? workingScalePolicy = null;
-        FilterEffectWorkingScalePolicy GetOrCreateWorkingScalePolicy()
-            => workingScalePolicy ??= new FilterEffectWorkingScalePolicy(
-                GetWorkingScaleContract() ?? RenderScaleContract.MaterializeAtWorkingScale);
+        FilterEffectWorkingScalePolicy GetOrCreateWorkingScalePolicy() =>
+            workingScalePolicy ??= new FilterEffectWorkingScalePolicy(
+                GetWorkingScaleContract() ?? RenderScaleContract.MaterializeAtWorkingScale
+            );
 
         bool hasResolvedWorkingScale = hasConcreteInputMetadata && authorInputMetadata.Length == 1;
         FilterEffectContext recordingContext;
@@ -116,13 +114,16 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
             recordingContext = new FilterEffectContext(
                 inputBounds,
                 context.OutputScale,
-                () => ResolveWorkingScale(
-                    authorInputMetadata,
-                    authorInputMetadata.SelectToArray(static item => item.Bounds),
-                    outputScale,
-                    maxWorkingScale,
-                    GetOrCreateWorkingScalePolicy()),
-                context);
+                () =>
+                    ResolveWorkingScale(
+                        authorInputMetadata,
+                        authorInputMetadata.SelectToArray(static item => item.Bounds),
+                        outputScale,
+                        maxWorkingScale,
+                        GetOrCreateWorkingScalePolicy()
+                    ),
+                context
+            );
         }
         else
         {
@@ -131,7 +132,8 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
                 context.OutputScale,
                 workingScale: default,
                 renderContext: context,
-                hasResolvedWorkingScale: false);
+                hasResolvedWorkingScale: false
+            );
         }
         try
         {
@@ -146,11 +148,13 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
             }
 
             FilterEffectWorkingScalePolicy resolvedWorkingScalePolicy = GetOrCreateWorkingScalePolicy();
-            if (!requiresInputIsolation
+            if (
+                !requiresInputIsolation
                 && effectInputs.Count > 1
                 && HasDistinctDepthMetadata(context, effectInputs)
                 && !items.OfType<IFEItem_Custom>().Any()
-                && !items.OfType<FEItem_ShaderGraph>().Any(static g => g.Description.UsesGroupOrigin))
+                && !items.OfType<FEItem_ShaderGraph>().Any(static g => g.Description.UsesGroupOrigin)
+            )
             {
                 RenderInputStamp? perInputStamp = AnyReusesWorkForUnchangedInput(items)
                     ? RenderInputStamp.CaptureInputs(this)
@@ -159,18 +163,20 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
                 for (int i = 0; i < effectInputs.Count; i++)
                 {
                     RenderFragmentHandle singleInput = effectInputs[i];
-                    SceneDepthMetadata? singleDepth = context.TryGetDepthMetadata(singleInput, out SceneDepthMetadata meta)
+                    SceneDepthMetadata? singleDepth = context.TryGetDepthMetadata(
+                        singleInput,
+                        out SceneDepthMetadata meta
+                    )
                         ? meta
                         : null;
-                    Rect singleBounds = i < authorInputMetadata.Length
-                        ? authorInputMetadata[i].Bounds
-                        : Rect.Invalid;
+                    Rect singleBounds = i < authorInputMetadata.Length ? authorInputMetadata[i].Bounds : Rect.Invalid;
                     using var singleContext = new FilterEffectContext(
                         singleBounds,
                         context.OutputScale,
                         workingScale: default,
                         renderContext: context,
-                        hasResolvedWorkingScale: false);
+                        hasResolvedWorkingScale: false
+                    );
                     singleContext.OverrideDepthMetadata(singleDepth);
                     singleContext.ApplyTransactional(effectResource);
                     IReadOnlyList<IFEItem> singleItems = singleContext.GetOrderedItems();
@@ -188,7 +194,8 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
                             outputScale,
                             maxWorkingScale,
                             perInputStamp,
-                            perInputStamp?.WithNode(this));
+                            perInputStamp?.WithNode(this)
+                        );
                         published.AddRange(singleOutputs);
                     }
 
@@ -222,7 +229,8 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
                 outputScale,
                 maxWorkingScale,
                 inputStamp,
-                inputStamp?.WithNode(this));
+                inputStamp?.WithNode(this)
+            );
             context.PublishRange(current);
             recordingContext.TransferResources();
         }
@@ -232,9 +240,7 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
         }
     }
 
-    private static bool HasDistinctDepthMetadata(
-        RenderNodeContext context,
-        IReadOnlyList<RenderFragmentHandle> inputs)
+    private static bool HasDistinctDepthMetadata(RenderNodeContext context, IReadOnlyList<RenderFragmentHandle> inputs)
     {
         SceneDepthMetadata? first = null;
         bool seenFirst = false;
@@ -261,8 +267,10 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
     {
         for (int index = 0; index < items.Count; index++)
         {
-            if (items[index] is IFEItem_Custom custom
-                && custom.Options.HasFlag(CustomFilterEffectOptions.ReusesWorkForUnchangedInput))
+            if (
+                items[index] is IFEItem_Custom custom
+                && custom.Options.HasFlag(CustomFilterEffectOptions.ReusesWorkForUnchangedInput)
+            )
             {
                 return true;
             }
@@ -292,25 +300,40 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
         float outputScale,
         float maxWorkingScale,
         RenderInputStamp? inputStamp,
-        RenderInputStamp? nodeStamp)
+        RenderInputStamp? nodeStamp
+    )
     {
         // An effect accessing the composition target is ordered target work. Keep its suffix together,
         // including continuation-owned branches, so none of it runs outside the declared access boundary.
-        if (items.OfType<IFEItem_Custom>().Any(static item =>
-                item.Options.HasFlag(CustomFilterEffectOptions.AccessesTarget)))
+        if (
+            items
+                .OfType<IFEItem_Custom>()
+                .Any(static item => item.Options.HasFlag(CustomFilterEffectOptions.AccessesTarget))
+        )
         {
             context.DisableRenderCache();
             Rect bounds = CalculateRecordedBoundsHint(context, effectInputs);
             var program = FilterEffectContext.CreateEffectItemSegment(bounds, outputScale, outputScale, items);
             RenderResource<FilterEffectContext> resource = context.Own(program);
-            return [context.TargetCommand(effectInputs, TargetCommandDescription.Create(
-                (Slot: s_targetEffectSlot, Policy: resolvedWorkingScalePolicy),
-                static (session, state) => session.UseResource(state.Slot,
-                    program => session.ExecuteFilterEffects(program, state.Policy)),
-                TargetRegion.Full,
-                bounds.IsInvalid ? Rect.Empty : bounds,
-                bounds.IsInvalid || bounds.IsEmpty ? RenderHitTestContract.None : RenderHitTestContract.OutputBounds,
-                resources: [s_targetEffectSlot.Bind(resource)]))];
+            return
+            [
+                context.TargetCommand(
+                    effectInputs,
+                    TargetCommandDescription.Create(
+                        (Slot: s_targetEffectSlot, Policy: resolvedWorkingScalePolicy),
+                        static (session, state) =>
+                            session.UseResource(state.Slot, program =>
+                                session.ExecuteFilterEffects(program, state.Policy)
+                            ),
+                        TargetRegion.Full,
+                        bounds.IsInvalid ? Rect.Empty : bounds,
+                        bounds.IsInvalid || bounds.IsEmpty
+                            ? RenderHitTestContract.None
+                            : RenderHitTestContract.OutputBounds,
+                        resources: [s_targetEffectSlot.Bind(resource)]
+                    )
+                ),
+            ];
         }
 
         IReadOnlyList<RenderFragmentHandle> current = effectInputs;
@@ -344,9 +367,10 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
             Rect segmentInputBounds = CalculateRecordedBoundsHint(context, current);
             RenderFragmentMetadata[] segmentInputMetadata = RecordedMetadataHints(context, current);
             Rect[] segmentBufferBounds = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
-                    segmentInputMetadata.SelectToArray(static item => item.Bounds),
-                    effectItems,
-                    effectItemBounds.IsInvalid ? segmentInputBounds : effectItemBounds);
+                segmentInputMetadata.SelectToArray(static item => item.Bounds),
+                effectItems,
+                effectItemBounds.IsInvalid ? segmentInputBounds : effectItemBounds
+            );
             FilterEffectContext? segment = FilterEffectContext.CreateEffectItemSegment(
                 segmentInputBounds,
                 context.OutputScale,
@@ -355,11 +379,13 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
                     segmentBufferBounds,
                     outputScale,
                     maxWorkingScale,
-                    pendingWorkingScalePolicy),
+                    pendingWorkingScalePolicy
+                ),
                 effectItems,
                 // Past the node's own earlier items, what a segment receives also depends on their settings.
                 ReferenceEquals(current, effectInputs) ? inputStamp : null,
-                nodeStamp);
+                nodeStamp
+            );
             try
             {
                 Rect segmentOutputBounds = segment.Bounds;
@@ -376,7 +402,8 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
                         segmentOutputBounds,
                         requiresOwningTargetDomain,
                         effectItems,
-                        pendingWorkingScalePolicy),
+                        pendingWorkingScalePolicy
+                    ),
                 ];
                 pendingWorkingScalePolicy = null;
             }
@@ -397,10 +424,12 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
             {
                 // Group-relative origins need every value-producing child in the same segment.
                 // The segment preserves the input stream instead of freezing a per-child center.
-                case FEItem_ShaderGraph graph when !opaqueTail && (current.Count <= 1 || !graph.Description.UsesGroupOrigin):
+                case FEItem_ShaderGraph graph
+                    when !opaqueTail && (current.Count <= 1 || !graph.Description.UsesGroupOrigin):
                     FlushEffectItems();
-                    current = current.Select(input => context.ShaderGraph(
-                        input, graph.Description, pendingWorkingScalePolicy)).ToArray();
+                    current = current
+                        .Select(input => context.ShaderGraph(input, graph.Description, pendingWorkingScalePolicy))
+                        .ToArray();
                     pendingWorkingScalePolicy = null;
                     break;
                 case FEItem_Shader shader when !opaqueTail:
@@ -411,7 +440,8 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
                         shaderOutputs[index] = context.Shader(
                             current[index],
                             shader.Description,
-                            pendingWorkingScalePolicy);
+                            pendingWorkingScalePolicy
+                        );
                     }
 
                     current = shaderOutputs;
@@ -425,7 +455,8 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
                         geometryOutputs[index] = context.Geometry(
                             current[index],
                             geometry.Description,
-                            pendingWorkingScalePolicy);
+                            pendingWorkingScalePolicy
+                        );
                     }
 
                     current = geometryOutputs;
@@ -443,7 +474,8 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
 
     private static Rect CalculateRecordedBoundsHint(
         RenderNodeContext context,
-        IReadOnlyList<RenderFragmentHandle> inputs)
+        IReadOnlyList<RenderFragmentHandle> inputs
+    )
     {
         Rect result = default;
         foreach (RenderFragmentHandle input in inputs)
@@ -456,23 +488,29 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
         IReadOnlyList<Rect> bufferBounds,
         float outputScale,
         float maxWorkingScale,
-        FilterEffectWorkingScalePolicy? workingScalePolicy = null)
+        FilterEffectWorkingScalePolicy? workingScalePolicy = null
+    )
     {
         if (workingScalePolicy is { } policy)
         {
-            return policy.Resolve(
-                metadata.SelectToArray(static item => item.EffectiveScale),
-                metadata.SelectToArray(static item => item.Bounds),
-                bufferBounds,
-                outputScale,
-                maxWorkingScale).Value;
+            return policy
+                .Resolve(
+                    metadata.SelectToArray(static item => item.EffectiveScale),
+                    metadata.SelectToArray(static item => item.Bounds),
+                    bufferBounds,
+                    outputScale,
+                    maxWorkingScale
+                )
+                .Value;
         }
 
-        return FilterEffectWorkingScalePolicy.ResolveMaterialized(
-            metadata.SelectToArray(static item => item.EffectiveScale),
-            bufferBounds,
-            outputScale,
-            maxWorkingScale).Value;
+        return FilterEffectWorkingScalePolicy
+            .ResolveMaterialized(
+                metadata.SelectToArray(static item => item.EffectiveScale),
+                bufferBounds,
+                outputScale,
+                maxWorkingScale
+            )
+            .Value;
     }
-
 }

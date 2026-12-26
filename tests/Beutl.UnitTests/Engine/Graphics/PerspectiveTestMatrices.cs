@@ -9,12 +9,7 @@ internal static class PerspectiveTestMatrices
     public static Matrix ComposeCenteredRotation(float width, float height, float rotationY, float depth)
     {
         float radians = MathF.PI * rotationY / 180f;
-        var rotation = new Matrix(
-            MathF.Cos(radians), 0, MathF.Sin(radians) / depth,
-            0, 1, 0,
-            0, 0, 1);
-        return Matrix.CreateTranslation(-width / 2, -height / 2)
-               * rotation
-               * Matrix.CreateTranslation(128, 72);
+        var rotation = new Matrix(MathF.Cos(radians), 0, MathF.Sin(radians) / depth, 0, 1, 0, 0, 0, 1);
+        return Matrix.CreateTranslation(-width / 2, -height / 2) * rotation * Matrix.CreateTranslation(128, 72);
     }
 }

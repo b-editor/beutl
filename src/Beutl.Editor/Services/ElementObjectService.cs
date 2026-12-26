@@ -24,7 +24,8 @@ internal sealed class ElementObjectService : IElementObjectService
         ArgumentNullException.ThrowIfNull(element);
         ArgumentNullException.ThrowIfNull(obj);
 
-        if (!ElementEditability.IsEditable(element)) return;
+        if (!ElementEditability.IsEditable(element))
+            return;
         CanonicalTransformLayout.SeedEmptyGroup(obj);
         element.AddObject(obj);
         _historyManager.Commit(CommandNames.AddObject);
@@ -35,7 +36,8 @@ internal sealed class ElementObjectService : IElementObjectService
         ArgumentNullException.ThrowIfNull(element);
         ArgumentNullException.ThrowIfNull(obj);
 
-        if (!ElementEditability.IsEditable(element)) return;
+        if (!ElementEditability.IsEditable(element))
+            return;
         int clamped = Math.Clamp(index, 0, element.Objects.Count);
         CanonicalTransformLayout.SeedEmptyGroup(obj);
         element.InsertObject(clamped, obj);
@@ -47,8 +49,10 @@ internal sealed class ElementObjectService : IElementObjectService
         ArgumentNullException.ThrowIfNull(element);
         ArgumentNullException.ThrowIfNull(obj);
         // Removing what could not be loaded repairs a recovery-protected element, so it stays allowed.
-        if (!ElementEditability.CanRepair(element, obj)) return false;
-        if (!element.Objects.Contains(obj)) return false;
+        if (!ElementEditability.CanRepair(element, obj))
+            return false;
+        if (!element.Objects.Contains(obj))
+            return false;
 
         element.RemoveObject(obj);
         ElementRecoveryService.TryCompleteRepair(element, _historyManager);
@@ -60,10 +64,14 @@ internal sealed class ElementObjectService : IElementObjectService
     public bool Move(Element element, int oldIndex, int newIndex)
     {
         ArgumentNullException.ThrowIfNull(element);
-        if (!ElementEditability.IsEditable(element)) return false;
-        if (oldIndex == newIndex) return false;
-        if (oldIndex < 0 || oldIndex >= element.Objects.Count) return false;
-        if (newIndex < 0 || newIndex >= element.Objects.Count) return false;
+        if (!ElementEditability.IsEditable(element))
+            return false;
+        if (oldIndex == newIndex)
+            return false;
+        if (oldIndex < 0 || oldIndex >= element.Objects.Count)
+            return false;
+        if (newIndex < 0 || newIndex >= element.Objects.Count)
+            return false;
 
         element.Objects.Move(oldIndex, newIndex);
         _historyManager.Commit(CommandNames.MoveObject);
@@ -78,7 +86,8 @@ internal sealed class ElementObjectService : IElementObjectService
         // Replacing what could not be loaded repairs a recovery-protected element, so it stays allowed.
         if (!ElementEditability.CanRepair(element, inRange ? element.Objects[index] : null))
             return ObjectPasteOutcome.NotEditable;
-        if (!inRange) return ObjectPasteOutcome.InvalidJson;
+        if (!inRange)
+            return ObjectPasteOutcome.InvalidJson;
 
         if (ClipboardJson.TryParse(json) is not JsonObject newJson)
         {
@@ -118,9 +127,12 @@ internal sealed class ElementObjectService : IElementObjectService
     {
         ArgumentNullException.ThrowIfNull(obj);
         // A fallback that saves the JSON it was read from as it is would lose the change on save.
-        if (obj is IFallback fallback && !fallback.SavesItsMembers()) return false;
-        if (!ElementEditability.IsEditable(obj.FindHierarchicalParent<Element>())) return false;
-        if (obj.IsEnabled.Value == isEnabled) return false;
+        if (obj is IFallback fallback && !fallback.SavesItsMembers())
+            return false;
+        if (!ElementEditability.IsEditable(obj.FindHierarchicalParent<Element>()))
+            return false;
+        if (obj.IsEnabled.Value == isEnabled)
+            return false;
 
         obj.IsEnabled.Value = isEnabled;
         _historyManager.Commit(CommandNames.ChangeObjectEnabled);

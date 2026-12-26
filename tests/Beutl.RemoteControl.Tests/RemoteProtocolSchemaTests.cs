@@ -21,12 +21,16 @@ public sealed class RemoteProtocolSchemaTests
         }
 
         string expected = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
-        Assert.That(actual, Is.EqualTo(expected), $"""
+        Assert.That(
+            actual,
+            Is.EqualTo(expected),
+            $"""
             The remote control message types changed, so {path} is out of date. The mobile apps generate their types
             from it. Regenerate it and commit it with the change:
 
               {UpdateVariable}=1 dotnet test tests/Beutl.RemoteControl.Tests --filter "FullyQualifiedName~RemoteProtocolSchemaTests"
-            """);
+            """
+        );
     }
 
     [Test]
@@ -34,15 +38,37 @@ public sealed class RemoteProtocolSchemaTests
     {
         var definitions = JsonNode.Parse(RemoteProtocolSchema.Generate())!["$defs"]!.AsObject();
 
-        Assert.That(definitions.Select(pair => pair.Key), Is.SupersetOf(new[]
-        {
-            "RemoteFrame", "RemoteHelloFrame", "RemoteWelcomeFrame", "RemoteRejectFrame", "RemoteSealedFrame",
-            "RemoteSessionMessage", "RemoteOpenMessage", "RemoteOpenedMessage", "RemoteDataMessage", "RemoteAckMessage",
-            "RemoteCloseMessage", "RemoteInitializeParams", "RemoteInitializeResult", "RemotePeerInfo", "RemoteRejectReason",
-        }));
-        Assert.That(definitions["RemoteHelloFrame"]!["properties"]!["type"]!["const"]!.GetValue<string>(), Is.EqualTo("hello"));
-        Assert.That(definitions["RemoteOpenMessage"]!["properties"]!["resume"]!["$ref"]!.GetValue<string>(),
-            Is.EqualTo("#/$defs/RemoteResume"));
+        Assert.That(
+            definitions.Select(pair => pair.Key),
+            Is.SupersetOf(
+                new[]
+                {
+                    "RemoteFrame",
+                    "RemoteHelloFrame",
+                    "RemoteWelcomeFrame",
+                    "RemoteRejectFrame",
+                    "RemoteSealedFrame",
+                    "RemoteSessionMessage",
+                    "RemoteOpenMessage",
+                    "RemoteOpenedMessage",
+                    "RemoteDataMessage",
+                    "RemoteAckMessage",
+                    "RemoteCloseMessage",
+                    "RemoteInitializeParams",
+                    "RemoteInitializeResult",
+                    "RemotePeerInfo",
+                    "RemoteRejectReason",
+                }
+            )
+        );
+        Assert.That(
+            definitions["RemoteHelloFrame"]!["properties"]!["type"]!["const"]!.GetValue<string>(),
+            Is.EqualTo("hello")
+        );
+        Assert.That(
+            definitions["RemoteOpenMessage"]!["properties"]!["resume"]!["$ref"]!.GetValue<string>(),
+            Is.EqualTo("#/$defs/RemoteResume")
+        );
     }
 
     // The code generators of the mobile apps follow no others.
@@ -55,13 +81,17 @@ public sealed class RemoteProtocolSchemaTests
         Assert.That(references, Is.Not.Empty);
         Assert.That(references.Where(reference => !definitions.Contains(reference)), Is.Empty);
 
-        static IEnumerable<string> ReferencesIn(JsonNode? node) => node switch
-        {
-            JsonObject schema => schema.SelectMany(member => member is { Key: "$ref", Value: JsonValue reference }
-                ? [reference.GetValue<string>()] : ReferencesIn(member.Value)),
-            JsonArray items => items.SelectMany(ReferencesIn),
-            _ => []
-        };
+        static IEnumerable<string> ReferencesIn(JsonNode? node) =>
+            node switch
+            {
+                JsonObject schema => schema.SelectMany(member =>
+                    member is { Key: "$ref", Value: JsonValue reference }
+                        ? [reference.GetValue<string>()]
+                        : ReferencesIn(member.Value)
+                ),
+                JsonArray items => items.SelectMany(ReferencesIn),
+                _ => [],
+            };
     }
 
     [Test]
@@ -73,7 +103,9 @@ public sealed class RemoteProtocolSchemaTests
         var required = definitions["AgentErrorNotice"]!["required"]!.AsArray().Select(node => node!.GetValue<string>());
         Assert.That(required, Does.Not.Contain("turnId"));
         Assert.That(required, Does.Contain("threadId"));
-        var surface = definitions["AgentUiSurfaceStateChanged"]!["required"]!.AsArray().Select(node => node!.GetValue<string>());
+        var surface = definitions["AgentUiSurfaceStateChanged"]!["required"]!
+            .AsArray()
+            .Select(node => node!.GetValue<string>());
         Assert.That(surface, Does.Not.Contain("selectedOptionId"));
     }
 
@@ -86,11 +118,19 @@ public sealed class RemoteProtocolSchemaTests
         var kind = definitions["AgentErrorNotice"]!["properties"]!["diagnosticKind"]!.AsObject();
         Assert.Multiple(() =>
         {
-            Assert.That(kind["enum"]!.AsArray().Select(node => node?.GetValue<string>()), Does.Contain("authRequired").And.Contain(null));
-            Assert.That(kind["type"]!.AsArray().Select(node => node!.GetValue<string>()), Is.EqualTo(new[] { "string", "null" }));
+            Assert.That(
+                kind["enum"]!.AsArray().Select(node => node?.GetValue<string>()),
+                Does.Contain("authRequired").And.Contain(null)
+            );
+            Assert.That(
+                kind["type"]!.AsArray().Select(node => node!.GetValue<string>()),
+                Is.EqualTo(new[] { "string", "null" })
+            );
             Assert.That(kind.ContainsKey("default"), Is.True);
-            Assert.That(definitions["AgentErrorNotice"]!["required"]!.AsArray().Select(node => node!.GetValue<string>()),
-                Does.Not.Contain("diagnosticKind"));
+            Assert.That(
+                definitions["AgentErrorNotice"]!["required"]!.AsArray().Select(node => node!.GetValue<string>()),
+                Does.Not.Contain("diagnosticKind")
+            );
         });
     }
 
@@ -101,7 +141,10 @@ public sealed class RemoteProtocolSchemaTests
 
         // threads/create's permissionMode is nullable, as is any optional named value.
         var mode = definitions["RemoteThreadCreateParams"]!["properties"]!["permissionMode"]!.AsObject();
-        Assert.That(mode["anyOf"]?.ToJsonString(), Is.EqualTo("""[{"$ref":"#/$defs/RemotePermissionMode"},{"type":"null"}]"""));
+        Assert.That(
+            mode["anyOf"]?.ToJsonString(),
+            Is.EqualTo("""[{"$ref":"#/$defs/RemotePermissionMode"},{"type":"null"}]""")
+        );
     }
 
     [Test]
@@ -117,14 +160,20 @@ public sealed class RemoteProtocolSchemaTests
             Assert.That(required, Does.Contain("rewoundTurnId"));
             Assert.That(required, Does.Not.Contain("throughTurnId"));
             Assert.That(properties.ContainsKey("throughTurnId"), Is.True);
-            Assert.That(properties["throughTurnId"]!["type"]!.AsArray().Select(node => node!.GetValue<string>()),
-                Is.EqualTo(new[] { "string", "null" }));
+            Assert.That(
+                properties["throughTurnId"]!["type"]!.AsArray().Select(node => node!.GetValue<string>()),
+                Is.EqualTo(new[] { "string", "null" })
+            );
         });
     }
 
     private static string FindRepositoryRoot()
     {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        for (
+            var directory = new DirectoryInfo(AppContext.BaseDirectory);
+            directory is not null;
+            directory = directory.Parent
+        )
         {
             if (File.Exists(Path.Combine(directory.FullName, "Beutl.slnx")))
                 return directory.FullName;

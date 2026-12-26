@@ -41,15 +41,19 @@ public class LockedClipPropertyTests
         (EditViewModel editor, Element element, RectShape shape) = await OpenClip();
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 200 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 200 } }
+        );
         shape.Width.SetKeyFrameAnimation(animation);
         var layer = new TimelineLayer { ZIndex = { Value = element.ZIndex.Value } };
         editor.Scene.Layers.Add(layer);
-        if (!lockAfterSelection) SetLock(true);
+        if (!lockAfterSelection)
+            SetLock(true);
         Select(editor, element);
         using var tab = new ElementPropertyTabViewModel(editor);
         tab.Element.Value = element;
-        if (lockAfterSelection) SetLock(true);
+        if (lockAfterSelection)
+            SetLock(true);
         HeadlessTestHelpers.Settle();
 
         var property = WidthEditor(tab, shape);
@@ -86,7 +90,7 @@ public class LockedClipPropertyTests
         {
             Width = 640,
             Height = 480,
-            Content = new StackPanel { Children = { menu, objectView } }
+            Content = new StackPanel { Children = { menu, objectView } },
         };
         try
         {
@@ -121,8 +125,10 @@ public class LockedClipPropertyTests
 
             // Keyframe navigation remains available while the clip is read-only.
             property.KeyFrameIndex.Value = 1;
-            Assert.That(((IEditorClock)editor.GetService(typeof(IEditorClock))!).CurrentTime.Value,
-                Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(
+                ((IEditorClock)editor.GetService(typeof(IEditorClock))!).CurrentTime.Value,
+                Is.EqualTo(MediaTime.FromSeconds(1))
+            );
             SetLock(false);
             HeadlessTestHelpers.Settle();
             Assert.That(property.CanEdit.Value, Is.True);
@@ -136,12 +142,17 @@ public class LockedClipPropertyTests
             Assert.That(shape.IsEnabled.Value, Is.False);
             Assert.That(editor.HistoryManager.UndoCount, Is.GreaterThan(before));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         void SetLock(bool value)
         {
-            if (lockLayer) layer.IsLocked.Value = value;
-            else element.IsLocked.Value = value;
+            if (lockLayer)
+                layer.IsLocked.Value = value;
+            else
+                element.IsLocked.Value = value;
         }
     }
 
@@ -175,8 +186,17 @@ public class LockedClipPropertyTests
         Assert.That(property.CanEdit.Value, Is.False);
 
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await adder.AddAsync([new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(2), 2,
-            new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(2),
+                    2,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         Element second = editor.Scene.Children.Last();
         tab.Element.Value = second;
         Assert.That(property.IsDisposed, Is.True);
@@ -203,7 +223,12 @@ public class LockedClipPropertyTests
         Assert.That(property.SetExpression("1 + 2", out string? error), Is.True, error);
         var expression = shape.Width.Expression;
         var menu = new PropertyEditorMenu { DataContext = property };
-        var window = new Window { Content = menu, Width = 320, Height = 240 };
+        var window = new Window
+        {
+            Content = menu,
+            Width = 320,
+            Height = 240,
+        };
         try
         {
             window.Show();
@@ -235,7 +260,10 @@ public class LockedClipPropertyTests
             Assert.That(shape.Width.Expression, Is.Null);
             Assert.That(property.CanEdit.Value, Is.True);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -252,12 +280,17 @@ public class LockedClipPropertyTests
         Select(editor, element);
         using var tab = new ElementPropertyTabViewModel(editor);
         tab.Element.Value = element;
-        var transform = PropertyEditorTestHost.Flatten(tab.Items[0].Properties, includeGroups: false).OfType<TransformEditorViewModel>().Single();
+        var transform = PropertyEditorTestHost
+            .Flatten(tab.Items[0].Properties, includeGroups: false)
+            .OfType<TransformEditorViewModel>()
+            .Single();
         transform.IsExpanded.Value = true;
         var child = (TransformEditorViewModel)transform.Group.Value!.Items[0].Context!;
         child.IsExpanded.Value = true;
         var x = PropertyEditorTestHost.FindNumberEditor(child.Properties.Value!.Properties, translation.X);
-        var fill = PropertyEditorTestHost.Flatten(tab.Items[0].Properties, includeGroups: false).OfType<BrushEditorViewModel>()
+        var fill = PropertyEditorTestHost
+            .Flatten(tab.Items[0].Properties, includeGroups: false)
+            .OfType<BrushEditorViewModel>()
             .Single(p => ReferenceEquals(p.PropertyAdapter.GetEngineProperty(), shape.Fill));
         editor.HistoryManager.Commit("test setup");
         element.IsLocked.Value = true;
@@ -318,8 +351,10 @@ public class LockedClipPropertyTests
         Select(editor, element);
         using var tab = new ElementPropertyTabViewModel(editor);
         tab.Element.Value = element;
-        var graph = PropertyEditorTestHost.Flatten(tab.Items.Single(item => item.Model == drawable).Properties, includeGroups: false)
-            .OfType<GraphModelEditorViewModel>().Single();
+        var graph = PropertyEditorTestHost
+            .Flatten(tab.Items.Single(item => item.Model == drawable).Properties, includeGroups: false)
+            .OfType<GraphModelEditorViewModel>()
+            .Single();
         GraphModelNodeMemberViewModel member = graph.NodeMembers.Single();
         member.UpdateName("unlocked rename");
         Assert.That(node.Name.Value, Is.EqualTo("unlocked rename"));
@@ -328,8 +363,10 @@ public class LockedClipPropertyTests
         Action<string?> confirmRename = member.UpdateName;
         var layer = new TimelineLayer { ZIndex = { Value = element.ZIndex.Value } };
         editor.Scene.Layers.Add(layer);
-        if (lockLayer) layer.IsLocked.Value = true;
-        else element.IsLocked.Value = true;
+        if (lockLayer)
+            layer.IsLocked.Value = true;
+        else
+            element.IsLocked.Value = true;
         int before = editor.HistoryManager.UndoCount;
         confirmRename("locked rename");
         Assert.That(node.Name.Value, Is.EqualTo("unlocked rename"));
@@ -357,8 +394,10 @@ public class LockedClipPropertyTests
         Select(editor, element);
         using var tab = new ElementPropertyTabViewModel(editor);
         tab.Element.Value = element;
-        var parent = PropertyEditorTestHost.Flatten(tab.Items.Single(item => item.Model == sound).Properties, includeGroups: false)
-            .OfType<AudioEffectEditorViewModel>().Single();
+        var parent = PropertyEditorTestHost
+            .Flatten(tab.Items.Single(item => item.Model == sound).Properties, includeGroups: false)
+            .OfType<AudioEffectEditorViewModel>()
+            .Single();
         parent.IsExpanded.Value = true;
         var child = (AudioEffectEditorViewModel)parent.Group.Value!.Items[0].Context!;
         var view = new AudioEffectListItemEditor { DataContext = child };
@@ -380,7 +419,10 @@ public class LockedClipPropertyTests
         Select(editor, element);
         using var tab = new ElementPropertyTabViewModel(editor);
         tab.Element.Value = element;
-        var parent = PropertyEditorTestHost.Flatten(tab.Items[0].Properties, includeGroups: false).OfType<FilterEffectEditorViewModel>().Single();
+        var parent = PropertyEditorTestHost
+            .Flatten(tab.Items[0].Properties, includeGroups: false)
+            .OfType<FilterEffectEditorViewModel>()
+            .Single();
         parent.IsExpanded.Value = true;
         var child = (FilterEffectEditorViewModel)parent.Group.Value!.Items[0].Context!;
         Assert.That(child.IsPresenter.Value, Is.EqualTo(presenter));
@@ -388,21 +430,35 @@ public class LockedClipPropertyTests
         AssertEffectToggleLock(editor, element, effect, view, lockLayer);
     }
 
-    private static void AssertEffectToggleLock(EditViewModel editor, Element element, EngineObject effect, Control view, bool lockLayer)
+    private static void AssertEffectToggleLock(
+        EditViewModel editor,
+        Element element,
+        EngineObject effect,
+        Control view,
+        bool lockLayer
+    )
     {
         var layer = new TimelineLayer { ZIndex = { Value = element.ZIndex.Value } };
         editor.Scene.Layers.Add(layer);
         editor.HistoryManager.Commit("test setup");
-        var window = new Window { Content = view, Width = 640, Height = 480 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 480,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            ToggleButton toggle = view.GetVisualDescendants().OfType<ToggleButton>()
+            ToggleButton toggle = view.GetVisualDescendants()
+                .OfType<ToggleButton>()
                 .Single(button => button.Classes.Contains("size-24x24") && button.IsEffectivelyVisible);
             Assert.That(toggle.IsEffectivelyEnabled, Is.True);
-            if (lockLayer) layer.IsLocked.Value = true;
-            else element.IsLocked.Value = true;
+            if (lockLayer)
+                layer.IsLocked.Value = true;
+            else
+                element.IsLocked.Value = true;
             HeadlessTestHelpers.Settle();
             int before = editor.HistoryManager.UndoCount;
             Assert.That(toggle.IsEffectivelyEnabled, Is.False);
@@ -418,7 +474,10 @@ public class LockedClipPropertyTests
             Assert.That(effect.IsEnabled.Value, Is.False);
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static async Task<(EditViewModel Editor, Element Element, RectShape Shape)> OpenClip()
@@ -437,9 +496,9 @@ public class LockedClipPropertyTests
         HeadlessTestHelpers.Settle();
     }
 
-    private static NumberEditorViewModel<float> WidthEditor(ElementPropertyTabViewModel tab, RectShape shape)
-        => PropertyEditorTestHost.FindNumberEditor(tab.Items[0].Properties, shape.Width);
+    private static NumberEditorViewModel<float> WidthEditor(ElementPropertyTabViewModel tab, RectShape shape) =>
+        PropertyEditorTestHost.FindNumberEditor(tab.Items[0].Properties, shape.Width);
 
-    private static FAMenuFlyoutItem MenuItem(Button button, string name)
-        => ((FAMenuFlyout)button.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == name);
+    private static FAMenuFlyoutItem MenuItem(Button button, string name) =>
+        ((FAMenuFlyout)button.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == name);
 }

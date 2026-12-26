@@ -13,7 +13,8 @@ public sealed class HtmlSourceEditorViewModel(IPropertyAdapter<HtmlSource?> prop
     /// </summary>
     public void SetPage(HtmlSource source, IReadOnlyList<HtmlVariableDeclaration> declarations)
     {
-        if (!IsElementEditable) return;
+        if (!IsElementEditable)
+            return;
 
         if (PropertyAdapter.GetEngineProperty()?.GetOwnerObject() is HtmlClip clip)
         {

@@ -12,8 +12,9 @@ namespace Beutl.Services;
 
 public sealed class CommandPaletteService
 {
-    private static readonly Lazy<Dictionary<(Type ExtensionType, string CommandId), PaletteSearchText>> s_englishCommands =
-        new(() => ReadEnglish(BuildEnglishCommandLookup));
+    private static readonly Lazy<
+        Dictionary<(Type ExtensionType, string CommandId), PaletteSearchText>
+    > s_englishCommands = new(() => ReadEnglish(BuildEnglishCommandLookup));
 
     private readonly ContextCommandManager _commandManager;
     private readonly ICommandPaletteHandlerProvider _handlerProvider;
@@ -30,10 +31,16 @@ public sealed class CommandPaletteService
         ICommandPaletteHandlerProvider handlerProvider,
         Func<MenuBarViewModel?> menuBarAccessor,
         EditorService editorService,
-        ExtensionProvider extensionProvider)
-        : this(commandManager, handlerProvider, menuBarAccessor, editorService, extensionProvider, editorService.SelectedTabItem)
-    {
-    }
+        ExtensionProvider extensionProvider
+    )
+        : this(
+            commandManager,
+            handlerProvider,
+            menuBarAccessor,
+            editorService,
+            extensionProvider,
+            editorService.SelectedTabItem
+        ) { }
 
     // shownTab is the tab of the window that has the palette.
     public CommandPaletteService(
@@ -42,7 +49,8 @@ public sealed class CommandPaletteService
         Func<MenuBarViewModel?> menuBarAccessor,
         EditorService editorService,
         ExtensionProvider extensionProvider,
-        IReadOnlyReactiveProperty<EditorTabItem?> shownTab)
+        IReadOnlyReactiveProperty<EditorTabItem?> shownTab
+    )
     {
         _commandManager = commandManager;
         _handlerProvider = handlerProvider;
@@ -75,9 +83,11 @@ public sealed class CommandPaletteService
             }
 
             // 編集中のタブと一致しないエディタ拡張のコマンドは表示しない。
-            if (entry.Definition.Scope == ContextCommandScope.Context
+            if (
+                entry.Definition.Scope == ContextCommandScope.Context
                 && typeof(EditorExtension).IsAssignableFrom(entry.ExtensionType)
-                && entry.ExtensionType != activeEditorExtensionType)
+                && entry.ExtensionType != activeEditorExtensionType
+            )
             {
                 continue;
             }
@@ -86,7 +96,9 @@ public sealed class CommandPaletteService
                 ? entry.Definition.Id
                 : entry.Definition.DisplayName!;
             string category = ResolveCategoryName(entry.ExtensionType);
-            PaletteSearchText englishSearchText = s_englishCommands.Value.GetValueOrDefault((entry.ExtensionType, commandId));
+            PaletteSearchText englishSearchText = s_englishCommands.Value.GetValueOrDefault(
+                (entry.ExtensionType, commandId)
+            );
             KeyGesture? gesture = entry.Definition.RunsFromKeys
                 ? ContextCommandManager.CurrentGestures(entry).FirstOrDefault()
                 : null;
@@ -94,8 +106,7 @@ public sealed class CommandPaletteService
             if (entry.Definition.Scope == ContextCommandScope.Extension)
             {
                 ExtensionDescriptor? descriptor = FindDescriptor(extensionDescriptors, entry.ExtensionType);
-                if (descriptor is null
-                    || !_extensionProvider.TryAcquire<ViewExtension>(descriptor.Id, out var lease))
+                if (descriptor is null || !_extensionProvider.TryAcquire<ViewExtension>(descriptor.Id, out var lease))
                 {
                     continue;
                 }
@@ -105,7 +116,8 @@ public sealed class CommandPaletteService
                 {
                     if (!entry.Definition.HasHandler)
                         continue;
-                    hasStateNotifier = lease.Extension is IContextCommandStateNotifier
+                    hasStateNotifier =
+                        lease.Extension is IContextCommandStateNotifier
                         || (activeContext is not null && lease.Extension is IContextCommandEditorStateNotifier);
                 }
 
@@ -118,18 +130,22 @@ public sealed class CommandPaletteService
                 }
                 IEditorContext? editorContext = activeContext;
                 ContextCommandDefinition extensionDefinition = entry.Definition;
-                result.Add(new PaletteCommand(
-                    Id: entry.Definition.Id,
-                    DisplayName: displayName,
-                    Description: entry.Definition.Description,
-                    CategoryName: category,
-                    KeyGesture: gesture,
-                    CanExecute: () => CanExecuteExtension(id, extensionDefinition, editorContext),
-                    ExecuteAsync: interaction => ExecuteExtensionAsync(id, extensionDefinition, editorContext, interaction))
-                {
-                    EnglishSearchText = englishSearchText,
-                    StateChanged = extensionStateChanged
-                });
+                result.Add(
+                    new PaletteCommand(
+                        Id: entry.Definition.Id,
+                        DisplayName: displayName,
+                        Description: entry.Definition.Description,
+                        CategoryName: category,
+                        KeyGesture: gesture,
+                        CanExecute: () => CanExecuteExtension(id, extensionDefinition, editorContext),
+                        ExecuteAsync: interaction =>
+                            ExecuteExtensionAsync(id, extensionDefinition, editorContext, interaction)
+                    )
+                    {
+                        EnglishSearchText = englishSearchText,
+                        StateChanged = extensionStateChanged,
+                    }
+                );
                 continue;
             }
 
@@ -149,21 +165,29 @@ public sealed class CommandPaletteService
             object? context = _handlerProvider.Resolve(entry.ExtensionType);
             if (context is null)
             {
-                if (isToolCommand && definition.CanOpenToolTab && activeEditor is not null
-                    && FindDescriptor(extensionDescriptors, entry.ExtensionType) is { } descriptor)
+                if (
+                    isToolCommand
+                    && definition.CanOpenToolTab
+                    && activeEditor is not null
+                    && FindDescriptor(extensionDescriptors, entry.ExtensionType) is { } descriptor
+                )
                 {
                     ExtensionId id = descriptor.Id;
-                    result.Add(new PaletteCommand(
-                        Id: commandId,
-                        DisplayName: displayName,
-                        Description: definition.Description,
-                        CategoryName: string.Format(Strings.CommandPalette_OpensToolTab, category),
-                        KeyGesture: gesture,
-                        CanExecute: () => IsActiveEditor(activeEditor),
-                        ExecuteAsync: interaction => ExecuteClosedToolAsync(id, definition, activeEditor, interaction))
-                    {
-                        EnglishSearchText = englishSearchText
-                    });
+                    result.Add(
+                        new PaletteCommand(
+                            Id: commandId,
+                            DisplayName: displayName,
+                            Description: definition.Description,
+                            CategoryName: string.Format(Strings.CommandPalette_OpensToolTab, category),
+                            KeyGesture: gesture,
+                            CanExecute: () => IsActiveEditor(activeEditor),
+                            ExecuteAsync: interaction =>
+                                ExecuteClosedToolAsync(id, definition, activeEditor, interaction)
+                        )
+                        {
+                            EnglishSearchText = englishSearchText,
+                        }
+                    );
                 }
 
                 continue;
@@ -172,19 +196,29 @@ public sealed class CommandPaletteService
             Extension? owner = FindExtension(entry.ExtensionType);
             IObservable<Unit>? stateChanged = (context as IContextCommandStateNotifier)?.CanExecuteChanged;
 
-            result.Add(new PaletteCommand(
-                Id: entry.Definition.Id,
-                DisplayName: displayName,
-                Description: entry.Definition.Description,
-                CategoryName: category,
-                KeyGesture: gesture,
-                CanExecute: () => Guard(owner, () => definition.CanRun(context, CreateExecution(commandId, activeContext, null))),
-                ExecuteAsync: interaction => Guard(owner, () =>
-                    RunIfEnabledAsync(definition, context, CreateExecution(commandId, activeContext, interaction))))
-            {
-                EnglishSearchText = englishSearchText,
-                StateChanged = stateChanged
-            });
+            result.Add(
+                new PaletteCommand(
+                    Id: entry.Definition.Id,
+                    DisplayName: displayName,
+                    Description: entry.Definition.Description,
+                    CategoryName: category,
+                    KeyGesture: gesture,
+                    CanExecute: () =>
+                        Guard(owner, () => definition.CanRun(context, CreateExecution(commandId, activeContext, null))),
+                    ExecuteAsync: interaction =>
+                        Guard(owner, () =>
+                            RunIfEnabledAsync(
+                                definition,
+                                context,
+                                CreateExecution(commandId, activeContext, interaction)
+                            )
+                        )
+                )
+                {
+                    EnglishSearchText = englishSearchText,
+                    StateChanged = stateChanged,
+                }
+            );
         }
 
         AppendMenuCommands(result);
@@ -198,13 +232,17 @@ public sealed class CommandPaletteService
         var texts = new Dictionary<(Type, string), PaletteSearchText>();
         foreach (Extension extension in LoadPrimitiveExtensionTask.PrimitiveExtensions)
         {
-            IEnumerable<ContextCommandDefinition> definitions =
-                extension is IContextCommandSource source ? source.ContextCommands : [];
+            IEnumerable<ContextCommandDefinition> definitions = extension is IContextCommandSource source
+                ? source.ContextCommands
+                : [];
 
             foreach (ContextCommandDefinition definition in definitions)
             {
                 texts[(extension.GetType(), definition.Id)] = new PaletteSearchText(
-                    definition.DisplayName, definition.Description, extension.DisplayName);
+                    definition.DisplayName,
+                    definition.Description,
+                    extension.DisplayName
+                );
             }
         }
 
@@ -226,17 +264,24 @@ public sealed class CommandPaletteService
         }
     }
 
-    private static ExtensionDescriptor? FindDescriptor(IReadOnlyList<ExtensionDescriptor> descriptors, Type extensionType)
+    private static ExtensionDescriptor? FindDescriptor(
+        IReadOnlyList<ExtensionDescriptor> descriptors,
+        Type extensionType
+    )
     {
         string typeName = extensionType.AssemblyQualifiedName ?? extensionType.FullName ?? extensionType.Name;
         return descriptors.FirstOrDefault(descriptor => descriptor.TypeName == typeName);
     }
 
-    private bool IsActiveEditor(EditViewModel editor)
-        => !editor.IsDisposingOrDisposed && ReferenceEquals(_shownTab.Value?.Context.Value, editor);
+    private bool IsActiveEditor(EditViewModel editor) =>
+        !editor.IsDisposingOrDisposed && ReferenceEquals(_shownTab.Value?.Context.Value, editor);
 
     private async Task ExecuteClosedToolAsync(
-        ExtensionId id, ContextCommandDefinition definition, EditViewModel editor, IContextCommandInteraction? interaction)
+        ExtensionId id,
+        ContextCommandDefinition definition,
+        EditViewModel editor,
+        IContextCommandInteraction? interaction
+    )
     {
         if (!IsActiveEditor(editor) || !_extensionProvider.TryAcquire<ToolTabExtension>(id, out var lease))
             return;
@@ -268,8 +313,11 @@ public sealed class CommandPaletteService
     }
 
     // The palette's snapshot can lag behind state changes, so check again before running the handler.
-    private static Task RunIfEnabledAsync(ContextCommandDefinition definition, object? context, ContextCommandExecution execution)
-        => definition.CanRun(context, execution) ? definition.RunAsync(context, execution) : Task.CompletedTask;
+    private static Task RunIfEnabledAsync(
+        ContextCommandDefinition definition,
+        object? context,
+        ContextCommandExecution execution
+    ) => definition.CanRun(context, execution) ? definition.RunAsync(context, execution) : Task.CompletedTask;
 
     private IObservable<Unit> ObserveExtensionState(ExtensionId id, IEditorContext? editorContext)
     {
@@ -303,14 +351,17 @@ public sealed class CommandPaletteService
     }
 
     private ContextCommandExecution CreateExecution(
-        string commandId, IEditorContext? editorContext, IContextCommandInteraction? interaction)
+        string commandId,
+        IEditorContext? editorContext,
+        IContextCommandInteraction? interaction
+    )
     {
         return new ContextCommandExecution(commandId)
         {
             EditorContext = editorContext,
             Services = _contextServices,
             Interaction = interaction,
-            CancellationToken = interaction?.CancellationToken ?? default
+            CancellationToken = interaction?.CancellationToken ?? default,
         };
     }
 
@@ -321,13 +372,18 @@ public sealed class CommandPaletteService
 
         using (lease)
         {
-            return ExtensionGuard.Call(lease.Extension, Notifications, () => definition.CanRun(null, CreateExecution(definition.Id, editorContext, null)));
+            return ExtensionGuard.Call(lease.Extension, Notifications, () =>
+                definition.CanRun(null, CreateExecution(definition.Id, editorContext, null))
+            );
         }
     }
 
     private async Task ExecuteExtensionAsync(
-        ExtensionId id, ContextCommandDefinition definition, IEditorContext? editorContext,
-        IContextCommandInteraction? interaction)
+        ExtensionId id,
+        ContextCommandDefinition definition,
+        IEditorContext? editorContext,
+        IContextCommandInteraction? interaction
+    )
     {
         if (!_extensionProvider.TryAcquire<ViewExtension>(id, out var lease))
             return;
@@ -336,20 +392,22 @@ public sealed class CommandPaletteService
         using (lease)
         {
             var execution = CreateExecution(definition.Id, editorContext, interaction);
-            await ExtensionGuard.CallAsync(lease.Extension, Notifications, () => RunIfEnabledAsync(definition, null, execution));
+            await ExtensionGuard.CallAsync(lease.Extension, Notifications, () =>
+                RunIfEnabledAsync(definition, null, execution)
+            );
         }
     }
 
     // A lambda here would hoist the entry into the snapshot's closure and keep a collectible extension type alive.
-    private Extension? FindExtension(Type type)
-        => _extensionProvider.AllExtensions.FirstOrDefault(extension => extension.GetType() == type);
+    private Extension? FindExtension(Type type) =>
+        _extensionProvider.AllExtensions.FirstOrDefault(extension => extension.GetType() == type);
 
     // A handler that no registered extension owns is the host's own, and runs unguarded.
-    private bool Guard(Extension? owner, Func<bool> canExecute)
-        => owner is null ? canExecute() : ExtensionGuard.Call(owner, Notifications, canExecute);
+    private bool Guard(Extension? owner, Func<bool> canExecute) =>
+        owner is null ? canExecute() : ExtensionGuard.Call(owner, Notifications, canExecute);
 
-    private Task Guard(Extension? owner, Func<Task> execute)
-        => owner is null ? execute() : ExtensionGuard.CallAsync(owner, Notifications, execute);
+    private Task Guard(Extension? owner, Func<Task> execute) =>
+        owner is null ? execute() : ExtensionGuard.CallAsync(owner, Notifications, execute);
 
     private string ResolveCategoryName(Type extensionType)
     {
@@ -360,8 +418,7 @@ public sealed class CommandPaletteService
         }
 
         string name = extensionType.Name;
-        Extension? matched = _extensionProvider.AllExtensions
-            .FirstOrDefault(i => i.GetType() == extensionType);
+        Extension? matched = _extensionProvider.AllExtensions.FirstOrDefault(i => i.GetType() == extensionType);
         if (matched != null && !string.IsNullOrEmpty(matched.DisplayName))
         {
             name = matched.DisplayName;
@@ -383,25 +440,31 @@ public sealed class CommandPaletteService
         Dictionary<string, PaletteSearchText> englishCommands = ReadEnglish(() =>
         {
             string englishCategory = Strings.CommandPalette_MenuCategory;
-            return menuBar.EnumeratePaletteCommands().ToDictionary(
-                command => command.Id,
-                command => new PaletteSearchText(command.DisplayName, null, englishCategory));
+            return menuBar
+                .EnumeratePaletteCommands()
+                .ToDictionary(
+                    command => command.Id,
+                    command => new PaletteSearchText(command.DisplayName, null, englishCategory)
+                );
         });
 
         foreach (MenuBarViewModel.PaletteMenuCommand menuCommand in menuBar.EnumeratePaletteCommands())
         {
             System.Windows.Input.ICommand command = menuCommand.Command;
-            commands.Add(new PaletteCommand(
-                Id: menuCommand.Id,
-                DisplayName: menuCommand.DisplayName,
-                Description: null,
-                CategoryName: category,
-                KeyGesture: null,
-                CanExecute: () => command.CanExecute(null),
-                ExecuteAsync: _ => MenuBarViewModel.ExecuteCommandAsync(command))
-            {
-                EnglishSearchText = englishCommands.GetValueOrDefault(menuCommand.Id)
-            });
+            commands.Add(
+                new PaletteCommand(
+                    Id: menuCommand.Id,
+                    DisplayName: menuCommand.DisplayName,
+                    Description: null,
+                    CategoryName: category,
+                    KeyGesture: null,
+                    CanExecute: () => command.CanExecute(null),
+                    ExecuteAsync: _ => MenuBarViewModel.ExecuteCommandAsync(command)
+                )
+                {
+                    EnglishSearchText = englishCommands.GetValueOrDefault(menuCommand.Id),
+                }
+            );
         }
     }
 }

@@ -21,81 +21,97 @@ public sealed class VulkanDescriptorBindingValidationTests
     [Test]
     public void AWriteToAnUndeclaredBinding_IsRejected()
     {
-        RunWithDescriptorSet((_, set, texture, sampler, _) =>
-        {
-            ArgumentException? error = Assert.Throws<ArgumentException>(
-                () => set.UpdateTexture(UndeclaredBinding, texture, sampler),
-                "the pipeline layout declares no binding 3, so the write names a slot that does not exist");
-            TestContext.WriteLine(error!.Message);
-            Assert.That(error.Message, Does.Contain("3"), "the message must name the binding");
-        });
+        RunWithDescriptorSet(
+            (_, set, texture, sampler, _) =>
+            {
+                ArgumentException? error = Assert.Throws<ArgumentException>(
+                    () => set.UpdateTexture(UndeclaredBinding, texture, sampler),
+                    "the pipeline layout declares no binding 3, so the write names a slot that does not exist"
+                );
+                TestContext.WriteLine(error!.Message);
+                Assert.That(error.Message, Does.Contain("3"), "the message must name the binding");
+            }
+        );
     }
 
     [Test]
     public void AWriteWhoseTypeDisagreesWithTheDeclaration_IsRejected()
     {
-        RunWithDescriptorSet((_, set, texture, sampler, buffer) =>
-        {
-            ArgumentException? asBuffer = Assert.Throws<ArgumentException>(
-                () => set.UpdateBuffer(SamplerBinding, buffer),
-                "binding 0 is a combined image sampler, so a uniform buffer cannot be written into it");
-            ArgumentException? asTexture = Assert.Throws<ArgumentException>(
-                () => set.UpdateTexture(UniformBinding, texture, sampler),
-                "binding 1 is a uniform buffer, so a combined image sampler cannot be written into it");
-
-            TestContext.WriteLine(asBuffer!.Message);
-            TestContext.WriteLine(asTexture!.Message);
-            using (Assert.EnterMultipleScope())
+        RunWithDescriptorSet(
+            (_, set, texture, sampler, buffer) =>
             {
-                Assert.That(asBuffer.Message, Does.Contain("CombinedImageSampler"));
-                Assert.That(asBuffer.Message, Does.Contain("UniformBuffer"));
-                Assert.That(asTexture.Message, Does.Contain("UniformBuffer"));
-                Assert.That(asTexture.Message, Does.Contain("CombinedImageSampler"));
+                ArgumentException? asBuffer = Assert.Throws<ArgumentException>(
+                    () => set.UpdateBuffer(SamplerBinding, buffer),
+                    "binding 0 is a combined image sampler, so a uniform buffer cannot be written into it"
+                );
+                ArgumentException? asTexture = Assert.Throws<ArgumentException>(
+                    () => set.UpdateTexture(UniformBinding, texture, sampler),
+                    "binding 1 is a uniform buffer, so a combined image sampler cannot be written into it"
+                );
+
+                TestContext.WriteLine(asBuffer!.Message);
+                TestContext.WriteLine(asTexture!.Message);
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(asBuffer.Message, Does.Contain("CombinedImageSampler"));
+                    Assert.That(asBuffer.Message, Does.Contain("UniformBuffer"));
+                    Assert.That(asTexture.Message, Does.Contain("UniformBuffer"));
+                    Assert.That(asTexture.Message, Does.Contain("CombinedImageSampler"));
+                }
             }
-        });
+        );
     }
 
     [Test]
     public void AWriteBeyondTheDeclaredArray_IsRejected()
     {
-        RunWithDescriptorSet((_, set, texture, sampler, _) =>
-        {
-            ArgumentException? pastEnd = Assert.Throws<ArgumentException>(
-                () => set.UpdateTexture(EmptyArrayBinding, texture, sampler),
-                "binding 2 declares zero descriptors, so array element 0 is already past its end");
-            ArgumentOutOfRangeException? negative = Assert.Throws<ArgumentOutOfRangeException>(
-                () => set.UpdateTexture(-1, texture, sampler),
-                "a negative binding must not be reinterpreted as a very large unsigned one");
+        RunWithDescriptorSet(
+            (_, set, texture, sampler, _) =>
+            {
+                ArgumentException? pastEnd = Assert.Throws<ArgumentException>(
+                    () => set.UpdateTexture(EmptyArrayBinding, texture, sampler),
+                    "binding 2 declares zero descriptors, so array element 0 is already past its end"
+                );
+                ArgumentOutOfRangeException? negative = Assert.Throws<ArgumentOutOfRangeException>(
+                    () => set.UpdateTexture(-1, texture, sampler),
+                    "a negative binding must not be reinterpreted as a very large unsigned one"
+                );
 
-            TestContext.WriteLine(pastEnd!.Message);
-            TestContext.WriteLine(negative!.Message);
-            Assert.That(pastEnd.Message, Does.Contain("2"), "the message must name the binding");
-        });
+                TestContext.WriteLine(pastEnd!.Message);
+                TestContext.WriteLine(negative!.Message);
+                Assert.That(pastEnd.Message, Does.Contain("2"), "the message must name the binding");
+            }
+        );
     }
 
     [Test]
     public void AWriteThatMatchesTheDeclaration_Succeeds()
     {
-        RunWithDescriptorSet((context, set, texture, sampler, buffer) =>
-        {
-            using (Assert.EnterMultipleScope())
+        RunWithDescriptorSet(
+            (context, set, texture, sampler, buffer) =>
             {
-                Assert.That(
-                    () => set.UpdateTexture(SamplerBinding, texture, sampler),
-                    Throws.Nothing,
-                    "binding 0 is declared as a combined image sampler and is written as one");
-                Assert.That(
-                    () => set.UpdateBuffer(UniformBinding, buffer),
-                    Throws.Nothing,
-                    "binding 1 is declared as a uniform buffer and is written as one");
-            }
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(
+                        () => set.UpdateTexture(SamplerBinding, texture, sampler),
+                        Throws.Nothing,
+                        "binding 0 is declared as a combined image sampler and is written as one"
+                    );
+                    Assert.That(
+                        () => set.UpdateBuffer(UniformBinding, buffer),
+                        Throws.Nothing,
+                        "binding 1 is declared as a uniform buffer and is written as one"
+                    );
+                }
 
-            context.WaitIdle();
-        });
+                context.WaitIdle();
+            }
+        );
     }
 
     private static void RunWithDescriptorSet(
-        Action<IGraphicsContext, IDescriptorSet, ITexture2D, ISampler, IBuffer> body)
+        Action<IGraphicsContext, IDescriptorSet, ITexture2D, ISampler, IBuffer> body
+    )
     {
         IGraphicsContext context = GpuTestEnvironment.EnsureAvailable();
         GpuTestEnvironment.InvokeOnRenderThread(() =>
@@ -118,20 +134,23 @@ public sealed class VulkanDescriptorBindingValidationTests
                 fragment,
                 bindings,
                 VertexInputDescription.Empty,
-                PipelineOptions.Fullscreen);
+                PipelineOptions.Fullscreen
+            );
             using IDescriptorSet descriptors = context.CreateDescriptorSet(
                 pipeline,
                 [
                     new DescriptorPoolSize(BeutlDescriptorType.CombinedImageSampler, 1),
                     new DescriptorPoolSize(BeutlDescriptorType.UniformBuffer, 1),
-                ]);
+                ]
+            );
 
             using ITexture2D texture = context.CreateTexture2D(Width, Height, TextureFormat.RGBA8Unorm);
             using ISampler sampler = context.CreateSampler();
             using IBuffer buffer = context.CreateBuffer(
                 256,
                 BufferUsage.UniformBuffer,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
 
             body(context, descriptors, texture, sampler, buffer);
         });

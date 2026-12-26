@@ -34,7 +34,8 @@ public class VectorscopeControl : ScopeControlBase
         BtlBitmap sourceBitmap,
         int targetWidth,
         int targetHeight,
-        WriteableBitmap? existingBitmap)
+        WriteableBitmap? existingBitmap
+    )
     {
         int size = Math.Min(targetWidth, targetHeight);
 
@@ -142,8 +143,13 @@ public class VectorscopeControl : ScopeControlBase
         DrawVectorscopeAxes(context, axisMargin, offsetX, offsetY, squareSize);
     }
 
-    private void DrawVectorscopeAxes(DrawingContext context, double axisMargin, double offsetX,
-        double offsetY, double squareSize)
+    private void DrawVectorscopeAxes(
+        DrawingContext context,
+        double axisMargin,
+        double offsetX,
+        double offsetY,
+        double squareSize
+    )
     {
         var labelBrush = LabelBrush ?? Brushes.Gray;
 
@@ -153,7 +159,8 @@ public class VectorscopeControl : ScopeControlBase
             FlowDirection.LeftToRight,
             DefaultTypeface,
             10,
-            labelBrush);
+            labelBrush
+        );
         context.DrawText(cbLabel, new Point(offsetX + squareSize / 2 - cbLabel.Width / 2, offsetY + squareSize + 4));
 
         var crLabel = new FormattedText(
@@ -162,9 +169,12 @@ public class VectorscopeControl : ScopeControlBase
             FlowDirection.LeftToRight,
             DefaultTypeface,
             10,
-            labelBrush);
-        context.DrawText(crLabel,
-            new Point(axisMargin - crLabel.Width - 4, offsetY + squareSize / 2 - crLabel.Height / 2));
+            labelBrush
+        );
+        context.DrawText(
+            crLabel,
+            new Point(axisMargin - crLabel.Width - 4, offsetY + squareSize / 2 - crLabel.Height / 2)
+        );
     }
 
     private void DrawVectorscopeGridOnContext(DrawingContext context, double offsetX, double offsetY, double size)
@@ -190,7 +200,7 @@ public class VectorscopeControl : ScopeControlBase
             (240, 110, s_blueTargetPen),
             (166, 16, s_cyanTargetPen),
             (202, 222, s_magentaTargetPen),
-            (16, 146, s_yellowTargetPen)
+            (16, 146, s_yellowTargetPen),
         };
 
         double boxSize = 8;

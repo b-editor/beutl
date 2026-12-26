@@ -14,8 +14,10 @@ public class SimplePropertyTests
         IExpressionProperty<Guid?> typed = Property.CreateExpression<Guid?>();
         typed.Value = Guid.NewGuid();
         IProperty property = typed;
-        if (replace) property.SetValueEvenIfEqual(null);
-        else property.Value = null;
+        if (replace)
+            property.SetValueEvenIfEqual(null);
+        else
+            property.Value = null;
         Assert.That(typed.Value, Is.Null);
     }
 
@@ -49,7 +51,9 @@ public class SimplePropertyTests
     {
         var property = Make(0);
 
-        Assert.Throws<InvalidOperationException>(() => property.SetKeyFrameAnimation(new Beutl.Animation.KeyFrameAnimation<int>()));
+        Assert.Throws<InvalidOperationException>(() =>
+            property.SetKeyFrameAnimation(new Beutl.Animation.KeyFrameAnimation<int>())
+        );
     }
 
     [Test]

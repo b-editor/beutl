@@ -6,7 +6,9 @@ namespace Beutl.ViewModels.SettingsPages;
 // Writes the user's own folder as "~" where a path is shown, as a shell does. Windows has no such name for it.
 internal static class HomePathDisplay
 {
-    public static readonly IValueConverter Converter = new FuncValueConverter<string?, string?>(text => text is null ? null : Shorten(text));
+    public static readonly IValueConverter Converter = new FuncValueConverter<string?, string?>(text =>
+        text is null ? null : Shorten(text)
+    );
 
     public static string Shorten(string text)
     {

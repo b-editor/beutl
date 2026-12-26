@@ -10,6 +10,6 @@ internal static class CaptionPresentationDefaults
 
     internal static DefaultTextCaptionElementFactory ElementFactory { get; } = new(FontFamily);
 
-    internal static CaptionTemplate CreateDefaultText(string name)
-        => CaptionTemplateDefaults.CreateDefaultText(name, ElementFactory);
+    internal static CaptionTemplate CreateDefaultText(string name) =>
+        CaptionTemplateDefaults.CreateDefaultText(name, ElementFactory);
 }

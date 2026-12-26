@@ -24,7 +24,8 @@ public class StringFormatsTests
         double bytes = 5d * 1024 * 1024 * 1024;
         Assert.That(
             StringFormats.ToHumanReadableSize(bytes, formatProvider: CultureInfo.InvariantCulture),
-            Is.EqualTo("5.00 GB"));
+            Is.EqualTo("5.00 GB")
+        );
     }
 
     [Test]

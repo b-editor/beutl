@@ -57,9 +57,9 @@ public class SaveFrameScaleTests
     public void FitsBufferLimit_AgainstEngineLimit(int w, int h, float scale, bool expected)
     {
         Assert.That(
-            SaveFrameScale.FitsBufferLimit(
-                new PixelSize(w, h), scale, BufferDimensionBudget.EngineCeiling),
-            Is.EqualTo(expected));
+            SaveFrameScale.FitsBufferLimit(new PixelSize(w, h), scale, BufferDimensionBudget.EngineCeiling),
+            Is.EqualTo(expected)
+        );
     }
 
     // Read through the same scope the dialog passes. BufferBudgetScope.Allocation answers the engine ceiling

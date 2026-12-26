@@ -23,23 +23,23 @@ internal sealed class ElementDuplicateService : IElementDuplicateService
 
     // Scene children must be editable. Deserialized clipboard sources keep their own layer indices,
     // which must not pick up the destination scene's locks.
-    internal static bool IsEligibleSource(Scene scene, Element element)
-        => !scene.Children.Contains(element) || !scene.IsElementLocked(element);
+    internal static bool IsEligibleSource(Scene scene, Element element) =>
+        !scene.Children.Contains(element) || !scene.IsElementLocked(element);
 
     public DuplicateOutcome DuplicateAtClickedPosition(
         Scene scene,
         IReadOnlyList<Element> sources,
         MediaTime clickedFrame,
         int clickedLayer,
-        IReadOnlyCollection<ImmutableHashSet<Guid>>? sourceGroups)
+        IReadOnlyCollection<ImmutableHashSet<Guid>>? sourceGroups
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(sources);
 
-        Element[] sourceArray = sources
-            .Where(e => IsEligibleSource(scene, e))
-            .ToArray();
-        if (sourceArray.Length == 0) return DuplicateOutcome.Failed;
+        Element[] sourceArray = sources.Where(e => IsEligibleSource(scene, e)).ToArray();
+        if (sourceArray.Length == 0)
+            return DuplicateOutcome.Failed;
 
         Element[] regenerated;
         GroupPlacement placement;
@@ -49,8 +49,10 @@ internal sealed class ElementDuplicateService : IElementDuplicateService
             // keep it inside the guarded region (like DuplicateAtPosition).
             ObjectRegenerator.Regenerate(sourceArray, out regenerated);
 
-            if (ElementPlacementHelper.FindFreePlacement(scene, regenerated, clickedFrame, clickedLayer)
-                is not { } found)
+            if (
+                ElementPlacementHelper.FindFreePlacement(scene, regenerated, clickedFrame, clickedLayer)
+                is not { } found
+            )
             {
                 return DuplicateOutcome.Failed;
             }
@@ -59,15 +61,28 @@ internal sealed class ElementDuplicateService : IElementDuplicateService
 
             // The search only returns unlocked destinations; keep the guard at the
             // insertion boundary so placement never depends on that invariant alone.
-            if (ElementPlacementHelper.AnyDestinationRowLocked(
-                    placement.ZIndex, placement.RowOffsets, ElementPlacementHelper.GetLockedRows(scene)))
+            if (
+                ElementPlacementHelper.AnyDestinationRowLocked(
+                    placement.ZIndex,
+                    placement.RowOffsets,
+                    ElementPlacementHelper.GetLockedRows(scene)
+                )
+            )
             {
                 return DuplicateOutcome.Failed;
             }
 
             // The anchor is free for the whole set, so the duplicates go in as they are.
             DuplicateHelper.PlaceDuplicates(
-                scene, regenerated, sourceArray, placement.Start, placement.ZIndex, ElementOverlapHandling.Allow, sourceGroups, _configuration.AutoAdjustSceneDuration.Value);
+                scene,
+                regenerated,
+                sourceArray,
+                placement.Start,
+                placement.ZIndex,
+                ElementOverlapHandling.Allow,
+                sourceGroups,
+                _configuration.AutoAdjustSceneDuration.Value
+            );
         }
         catch (Exception ex)
         {
@@ -83,18 +98,27 @@ internal sealed class ElementDuplicateService : IElementDuplicateService
         Scene scene,
         IReadOnlyList<Element> sources,
         MediaTime anchorStart,
-        int anchorZIndex)
+        int anchorZIndex
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(sources);
-        if (sources.Count == 0) return false;
+        if (sources.Count == 0)
+            return false;
 
         var sourceArray = sources.ToArray();
 
         try
         {
             ObjectRegenerator.Regenerate(sourceArray, out Element[] regenerated);
-            DuplicateHelper.PlaceDuplicates(scene, regenerated, sourceArray, anchorStart, Math.Max(anchorZIndex, 0), _configuration.AutoAdjustSceneDuration.Value);
+            DuplicateHelper.PlaceDuplicates(
+                scene,
+                regenerated,
+                sourceArray,
+                anchorStart,
+                Math.Max(anchorZIndex, 0),
+                _configuration.AutoAdjustSceneDuration.Value
+            );
         }
         catch (Exception ex)
         {

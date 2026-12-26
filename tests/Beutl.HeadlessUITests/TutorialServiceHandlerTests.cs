@@ -23,7 +23,10 @@ public sealed class TutorialServiceHandlerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(before.Select(tutorial => tutorial.Id), Is.EqualTo(new[] { "first" }));
-            Assert.That(service.GetAvailableTutorials().Select(tutorial => tutorial.Id), Is.EqualTo(new[] { "second" }));
+            Assert.That(
+                service.GetAvailableTutorials().Select(tutorial => tutorial.Id),
+                Is.EqualTo(new[] { "second" })
+            );
         }
     }
 
@@ -64,9 +67,18 @@ public sealed class TutorialServiceHandlerTests
         service.Register(Tutorial("dialog-tutorial"));
         var dialog = new TutorialListDialog(service);
 
-        Assert.That(dialog.FindControl<ItemsControl>("TutorialList")!.ItemsSource,
-            Is.EqualTo(service.GetAvailableTutorials()));
+        Assert.That(
+            dialog.FindControl<ItemsControl>("TutorialList")!.ItemsSource,
+            Is.EqualTo(service.GetAvailableTutorials())
+        );
     }
 
-    private static TutorialDefinition Tutorial(string id) => new() { Id = id, Title = id, Description = id, Steps = [] };
+    private static TutorialDefinition Tutorial(string id) =>
+        new()
+        {
+            Id = id,
+            Title = id,
+            Description = id,
+            Steps = [],
+        };
 }

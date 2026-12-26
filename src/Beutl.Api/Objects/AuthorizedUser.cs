@@ -3,11 +3,7 @@ using Nito.AsyncEx;
 
 namespace Beutl.Api.Objects;
 
-public class AuthenticatedUser(
-    Profile profile,
-    AuthResponse response,
-    BeutlApiApplication clients,
-    DateTime writeTime)
+public class AuthenticatedUser(Profile profile, AuthResponse response, BeutlApiApplication clients, DateTime writeTime)
 {
     private readonly object _stateGate = new();
     private AuthResponse _response = response;
@@ -32,10 +28,8 @@ public class AuthenticatedUser(
     // Set when this session ends because another process signed out.
     internal bool SignedOutElsewhere { get; set; }
 
-    public ValueTask RefreshAsync(
-        CancellationToken cancellationToken,
-        bool force = false)
-        => clients.RefreshAuthenticatedUserAsync(this, force, cancellationToken);
+    public ValueTask RefreshAsync(CancellationToken cancellationToken, bool force = false) =>
+        clients.RefreshAuthenticatedUserAsync(this, force, cancellationToken);
 
     internal (AuthResponse Response, DateTime WriteTime) GetAuthenticationState()
     {

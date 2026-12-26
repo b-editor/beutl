@@ -13,13 +13,16 @@ namespace Beutl.Controls;
 [PseudoClasses(":preserveaspect", ":indeterminate")]
 public partial class ProgressRing : RangeBase
 {
-    public static readonly StyledProperty<double> ValueAngleProperty =
-        AvaloniaProperty.Register<ProgressRing, double>(nameof(ValueAngle), 0);
+    public static readonly StyledProperty<double> ValueAngleProperty = AvaloniaProperty.Register<ProgressRing, double>(
+        nameof(ValueAngle),
+        0
+    );
 
     static ProgressRing()
     {
         // Redraws the arc for the new value instead of writing the value back, which could replace a binding.
-        Action<ProgressRing, AvaloniaPropertyChangedEventArgs> updateValueAngle = (sender, _) => sender.UpdateValueAngle();
+        Action<ProgressRing, AvaloniaPropertyChangedEventArgs> updateValueAngle = (sender, _) =>
+            sender.UpdateValueAngle();
         MinimumProperty.Changed.AddClassHandler<ProgressRing>(updateValueAngle);
         MaximumProperty.Changed.AddClassHandler<ProgressRing>(updateValueAngle);
         ValueProperty.Changed.AddClassHandler<ProgressRing>(updateValueAngle);
@@ -53,7 +56,8 @@ public partial class ProgressRing : RangeBase
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change is not AvaloniaPropertyChangedEventArgs<bool> e) return;
+        if (change is not AvaloniaPropertyChangedEventArgs<bool> e)
+            return;
 
         if (e.Property == IsIndeterminateProperty)
         {
@@ -65,9 +69,7 @@ public partial class ProgressRing : RangeBase
         }
     }
 
-    private void UpdatePseudoClasses(
-        bool? isIndeterminate,
-        bool? preserveAspect)
+    private void UpdatePseudoClasses(bool? isIndeterminate, bool? preserveAspect)
     {
         if (isIndeterminate.HasValue)
         {

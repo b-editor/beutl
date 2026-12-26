@@ -8,6 +8,7 @@ internal sealed class ElementPatternSet : IReadOnlyCollection<string>
 {
     private readonly LinkedList<string> _patterns = new();
     private readonly Dictionary<string, LinkedListNode<string>> _nodes = new(StringComparer.Ordinal);
+
     // Two spellings of one element file have the same file name, ignoring case.
     private readonly Dictionary<string, List<string>> _byFileName = new(StringComparer.OrdinalIgnoreCase);
 
@@ -15,7 +16,8 @@ internal sealed class ElementPatternSet : IReadOnlyCollection<string>
 
     public bool Add(string pattern)
     {
-        if (_nodes.ContainsKey(pattern)) return false;
+        if (_nodes.ContainsKey(pattern))
+            return false;
 
         _nodes.Add(pattern, _patterns.AddLast(pattern));
         string fileName = Path.GetFileName(pattern);
@@ -27,20 +29,23 @@ internal sealed class ElementPatternSet : IReadOnlyCollection<string>
 
     public bool Remove(string pattern)
     {
-        if (!_nodes.Remove(pattern, out LinkedListNode<string>? node)) return false;
+        if (!_nodes.Remove(pattern, out LinkedListNode<string>? node))
+            return false;
 
         _patterns.Remove(node);
         string fileName = Path.GetFileName(pattern);
         List<string> patterns = _byFileName[fileName];
         patterns.Remove(pattern);
-        if (patterns.Count == 0) _byFileName.Remove(fileName);
+        if (patterns.Count == 0)
+            _byFileName.Remove(fileName);
         return true;
     }
 
     // Looks only at the patterns with this file name, ignoring case.
     public void RemoveAll(string fileName, Predicate<string> match)
     {
-        if (!_byFileName.TryGetValue(fileName, out List<string>? patterns)) return;
+        if (!_byFileName.TryGetValue(fileName, out List<string>? patterns))
+            return;
 
         foreach (string pattern in patterns.FindAll(match))
         {
@@ -50,10 +55,11 @@ internal sealed class ElementPatternSet : IReadOnlyCollection<string>
 
     public void RemoveAll(Predicate<string> match)
     {
-        for (LinkedListNode<string>? node = _patterns.First; node != null;)
+        for (LinkedListNode<string>? node = _patterns.First; node != null; )
         {
             LinkedListNode<string>? next = node.Next;
-            if (match(node.Value)) Remove(node.Value);
+            if (match(node.Value))
+                Remove(node.Value);
             node = next;
         }
     }

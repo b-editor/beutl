@@ -4,8 +4,9 @@ namespace Beutl.Graphics.Rendering;
 
 public sealed class OpaqueRenderDescription
 {
-    private static readonly ReadOnlyCollection<RenderInputReadback> s_noInputReadbacks =
-        Array.AsReadOnly(Array.Empty<RenderInputReadback>());
+    private static readonly ReadOnlyCollection<RenderInputReadback> s_noInputReadbacks = Array.AsReadOnly(
+        Array.Empty<RenderInputReadback>()
+    );
 
     private readonly RenderExecutionChannel<OpaqueRenderSession> _execution;
 
@@ -26,7 +27,8 @@ public sealed class OpaqueRenderDescription
         bool supportsDirectOpacity = false,
         bool hasDirectReplayMaterializationContract = false,
         bool directReplayAtExactIntegerReduction = false,
-        SceneDepthMetadata? depthMetadata = null)
+        SceneDepthMetadata? depthMetadata = null
+    )
     {
         _execution = execution;
         Bounds = bounds;
@@ -92,27 +94,26 @@ public sealed class OpaqueRenderDescription
         Bounds.ThrowIfIncompatible(topology, parameterName);
         Scale.ThrowIfIncompatible(topology, parameterName);
 
-        if (!InputDemand.IsUnchanged
-            && topology is not (OpaqueRenderTopology.Combine or OpaqueRenderTopology.Expand))
+        if (!InputDemand.IsUnchanged && topology is not (OpaqueRenderTopology.Combine or OpaqueRenderTopology.Expand))
         {
             throw new ArgumentException(
                 "Only a combine or an expand declares a per-input demand mapping; a one-input map declares it "
-                + "through its scale contract and a source has no input.",
-                parameterName);
+                    + "through its scale contract and a source has no input.",
+                parameterName
+            );
         }
 
-        if (DirectReplay is not null
-            && topology is not (OpaqueRenderTopology.Source or OpaqueRenderTopology.Combine))
+        if (DirectReplay is not null && topology is not (OpaqueRenderTopology.Source or OpaqueRenderTopology.Combine))
         {
             throw new ArgumentException(
                 "An engine direct-replay description can only be recorded as an opaque source or combine.",
-                parameterName);
+                parameterName
+            );
         }
 
         bool cardinalityValid = topology switch
         {
-            OpaqueRenderTopology.Map =>
-                ValueCardinality.Equals(RenderValueCardinality.Single)
+            OpaqueRenderTopology.Map => ValueCardinality.Equals(RenderValueCardinality.Single)
                 || ValueCardinality.Equals(RenderValueCardinality.ZeroOrOne),
             OpaqueRenderTopology.Combine => ValueCardinality.Maximum is <= 1,
             OpaqueRenderTopology.Source => ValueCardinality.Maximum is <= 1,
@@ -123,14 +124,16 @@ public sealed class OpaqueRenderDescription
         {
             throw new ArgumentException(
                 $"The declared value cardinality is incompatible with {topology} topology.",
-                parameterName);
+                parameterName
+            );
         }
 
         if (topology == OpaqueRenderTopology.Source && HitTest.Kind == RenderHitTestContractKind.AnyInput)
         {
             throw new ArgumentException(
                 "An opaque source has no logical inputs and cannot use AnyInput hit testing.",
-                parameterName);
+                parameterName
+            );
         }
     }
 
@@ -156,14 +159,11 @@ public sealed class OpaqueRenderDescription
         RenderDeviceGridSensitivity deviceGridSensitivity = RenderDeviceGridSensitivity.PhaseDependent,
         IEnumerable<RenderInputReadback>? inputReadbacks = null,
         IReadOnlyList<RenderResourceBinding>? resources = null,
-        RenderInputDemandContract inputDemand = default)
-        where TState : notnull
-        => CreateCore(
-            RenderDescriptionValidation.CreateStateChannel(
-                state,
-                execute,
-                nameof(state),
-                nameof(execute)),
+        RenderInputDemandContract inputDemand = default
+    )
+        where TState : notnull =>
+        CreateCore(
+            RenderDescriptionValidation.CreateStateChannel(state, execute, nameof(state), nameof(execute)),
             bounds,
             hitTest,
             valueCardinality,
@@ -172,7 +172,8 @@ public sealed class OpaqueRenderDescription
             RenderDescriptionValidation.StructuralIdentityOfExecution(execute),
             inputReadbacks,
             resources,
-            inputDemand);
+            inputDemand
+        );
 
     /// <summary>
     /// Creates an opaque description whose output can never satisfy a later request's cache lookup.
@@ -191,8 +192,9 @@ public sealed class OpaqueRenderDescription
         RenderScaleContract scale,
         RenderDeviceGridSensitivity deviceGridSensitivity = RenderDeviceGridSensitivity.PhaseDependent,
         IEnumerable<RenderInputReadback>? inputReadbacks = null,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
-        => CreateCore(
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    ) =>
+        CreateCore(
             RenderDescriptionValidation.CreateRequestLocalChannel(execute, nameof(execute)),
             bounds,
             hitTest,
@@ -201,7 +203,8 @@ public sealed class OpaqueRenderDescription
             deviceGridSensitivity,
             execute,
             inputReadbacks,
-            resources);
+            resources
+        );
 
     internal static OpaqueRenderDescription CreateCore(
         RenderExecutionChannel<OpaqueRenderSession> execution,
@@ -213,7 +216,8 @@ public sealed class OpaqueRenderDescription
         object definitionFingerprint,
         IEnumerable<RenderInputReadback>? inputReadbacks,
         IReadOnlyList<RenderResourceBinding>? resources,
-        RenderInputDemandContract inputDemand = default)
+        RenderInputDemandContract inputDemand = default
+    )
     {
         ArgumentNullException.ThrowIfNull(bounds);
         hitTest.ThrowIfUninitialized(nameof(hitTest));
@@ -236,7 +240,8 @@ public sealed class OpaqueRenderDescription
             RenderDescriptionValidation.CopyResourceBindings(resources, nameof(resources)),
             RenderBackendBoundary.None,
             directReplay: null,
-            supportsDirectDstOut: false);
+            supportsDirectDstOut: false
+        );
     }
 
     /// <summary>
@@ -261,7 +266,8 @@ public sealed class OpaqueRenderDescription
         bool directReplayAtExactIntegerReduction = false,
         bool supportsDirectDstOut = true,
         bool supportsDirectOpacity = false,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    )
         where TState : notnull
     {
         ArgumentNullException.ThrowIfNull(execute);
@@ -270,20 +276,15 @@ public sealed class OpaqueRenderDescription
         object definitionFingerprint = new EngineOpaqueDefinition(
             RenderBackendBoundary.None,
             RenderDescriptionValidation.StructuralIdentityOfExecution(execute),
-            directReplay is null
-                ? null
-                : RenderDescriptionValidation.StructuralIdentityOfExecution(directReplay),
-            directReplayAtExactIntegerReduction);
+            directReplay is null ? null : RenderDescriptionValidation.StructuralIdentityOfExecution(directReplay),
+            directReplayAtExactIntegerReduction
+        );
         Action<EngineDirectRenderSession>? boundDirectReplay = directReplay is null
             ? null
             : new EngineDirectSourceBinding<TState>(state, directReplay).Replay;
 
         return new OpaqueRenderDescription(
-            RenderDescriptionValidation.CreateStateChannel(
-                state,
-                execute,
-                nameof(state),
-                nameof(execute)),
+            RenderDescriptionValidation.CreateStateChannel(state, execute, nameof(state), nameof(execute)),
             bounds,
             hitTest,
             RenderValueCardinality.Single,
@@ -297,10 +298,9 @@ public sealed class OpaqueRenderDescription
             boundDirectReplay,
             supportsDirectDstOut && directReplay is not null,
             supportsDirectOpacity: supportsDirectOpacity && directReplay is not null,
-            hasDirectReplayMaterializationContract:
-                directReplay is not null && scale.DeclaresNoSupplyDensity,
-            directReplayAtExactIntegerReduction:
-                directReplay is not null && directReplayAtExactIntegerReduction);
+            hasDirectReplayMaterializationContract: directReplay is not null && scale.DeclaresNoSupplyDensity,
+            directReplayAtExactIntegerReduction: directReplay is not null && directReplayAtExactIntegerReduction
+        );
     }
 
     internal static OpaqueRenderDescription CreateBackendBoundary<TState>(
@@ -313,7 +313,8 @@ public sealed class OpaqueRenderDescription
         RenderScaleContract scale,
         RenderDeviceGridSensitivity deviceGridSensitivity,
         IReadOnlyList<RenderResource>? resources = null,
-        SceneDepthMetadata? depthMetadata = null)
+        SceneDepthMetadata? depthMetadata = null
+    )
         where TState : notnull
     {
         if (backendBoundary == RenderBackendBoundary.None || !Enum.IsDefined(backendBoundary))
@@ -328,14 +329,11 @@ public sealed class OpaqueRenderDescription
             backendBoundary,
             RenderDescriptionValidation.StructuralIdentityOfExecution(execute),
             DirectReplay: null,
-            DirectReplayAtExactIntegerReduction: false);
+            DirectReplayAtExactIntegerReduction: false
+        );
 
         return new OpaqueRenderDescription(
-            RenderDescriptionValidation.CreateStateChannel(
-                state,
-                execute,
-                nameof(state),
-                nameof(execute)),
+            RenderDescriptionValidation.CreateStateChannel(state, execute, nameof(state), nameof(execute)),
             bounds,
             hitTest,
             valueCardinality,
@@ -348,13 +346,15 @@ public sealed class OpaqueRenderDescription
             backendBoundary,
             directReplay: null,
             supportsDirectDstOut: false,
-            depthMetadata: depthMetadata);
+            depthMetadata: depthMetadata
+        );
     }
 
     /// <summary>Binds an engine source's direct-replay callback to one recording's state.</summary>
     private sealed class EngineDirectSourceBinding<TState>(
         TState state,
-        Action<EngineDirectRenderSession, TState> directReplay)
+        Action<EngineDirectRenderSession, TState> directReplay
+    )
     {
         public void Replay(EngineDirectRenderSession session) => directReplay(session, state);
     }
@@ -365,27 +365,24 @@ public sealed class OpaqueRenderDescription
             throw new ArgumentOutOfRangeException(nameof(deviceGridSensitivity));
     }
 
-    private static IReadOnlyList<RenderResourceBinding> BindInternalResources(
-        IReadOnlyList<RenderResource>? resources)
+    private static IReadOnlyList<RenderResourceBinding> BindInternalResources(IReadOnlyList<RenderResource>? resources)
     {
         IReadOnlyList<RenderResource> declared = resources ?? Array.Empty<RenderResource>();
-        return declared
-            .Select(static resource => RenderResourceBinding.CreateEngineBinding(resource))
-            .ToArray();
+        return declared.Select(static resource => RenderResourceBinding.CreateEngineBinding(resource)).ToArray();
     }
 
-    internal IReadOnlyList<RenderInputReadback> ResolveInputReadbacks(
-        int inputCount,
-        string parameterName)
-        => RenderDescriptionValidation.ResolveInputReadbacks(
+    internal IReadOnlyList<RenderInputReadback> ResolveInputReadbacks(int inputCount, string parameterName) =>
+        RenderDescriptionValidation.ResolveInputReadbacks(
             InputReadbacks,
             inputCount,
             parameterName,
-            "The opaque-render input readback count must match the authored input count.");
+            "The opaque-render input readback count must match the authored input count."
+        );
 }
 
 internal sealed record EngineOpaqueDefinition(
     RenderBackendBoundary BackendBoundary,
     object Execute,
     object? DirectReplay,
-    bool DirectReplayAtExactIntegerReduction);
+    bool DirectReplayAtExactIntegerReduction
+);

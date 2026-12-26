@@ -32,16 +32,24 @@ public sealed class AgentTabPhase4Tests
         await using var workspace = new AgentTabTestWorkspace();
         using var model = workspace.CreateWorkspace(workspace.Editor);
         workspace.Bridge.SuggestionCatalog = _ =>
-            [new("compact", "Provider variant", AgentComposerSuggestionKind.Command), new("clear", "Provider variant", AgentComposerSuggestionKind.Command)];
+            [
+                new("compact", "Provider variant", AgentComposerSuggestionKind.Command),
+                new("clear", "Provider variant", AgentComposerSuggestionKind.Command),
+            ];
         workspace.Bridge.Script = (request, _) =>
         {
             var (thread, turn, text, _) = request;
             var now = DateTimeOffset.UtcNow;
-            workspace.Bridge.Emit(new AgentSessionStateChanged(thread, turn, now, AgentSessionState.Open, "meter-session"));
-            var usage = text.Contains("次の", StringComparison.Ordinal) ? new AgentContextUsage(96_000, 100_000, 90_000, 6_000, 40_000)
+            workspace.Bridge.Emit(
+                new AgentSessionStateChanged(thread, turn, now, AgentSessionState.Open, "meter-session")
+            );
+            var usage = text.Contains("次の", StringComparison.Ordinal)
+                ? new AgentContextUsage(96_000, 100_000, 90_000, 6_000, 40_000)
                 : new AgentContextUsage(84_000, 100_000, 80_000, 4_000, 32_000);
             workspace.Bridge.Emit(new AgentContextUsageUpdated(thread, turn, now, usage));
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now, "冒頭のカットを確認しました。"));
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(thread, turn, now, "冒頭のカットを確認しました。")
+            );
             return Task.CompletedTask;
         };
         var compacting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -50,7 +58,14 @@ public sealed class AgentTabPhase4Tests
         {
             compacting.TrySetResult();
             await finishCompaction.Task.WaitAsync(ct);
-            workspace.Bridge.Emit(new AgentContextUsageUpdated(thread, turn, DateTimeOffset.UtcNow, new(12_000, 100_000, 10_000, 2_000, 5_000)));
+            workspace.Bridge.Emit(
+                new AgentContextUsageUpdated(
+                    thread,
+                    turn,
+                    DateTimeOffset.UtcNow,
+                    new(12_000, 100_000, 10_000, 2_000, 5_000)
+                )
+            );
             return new(AgentCompactionStatus.Completed);
         };
 
@@ -71,38 +86,61 @@ public sealed class AgentTabPhase4Tests
             Assert.That(ring.Classes, Does.Contain("warning"));
             model.DiscoverComposerSuggestions('/');
             var suggestions = model.GetComposerSuggestions(new AgentComposerToken(0, 1, '/', ""));
-            Assert.That(suggestions.Select(row => row.Token).Where(token => token is "/clear" or "/compact"),
-                Is.EqualTo(new[] { "/clear", "/compact" }));
+            Assert.That(
+                suggestions.Select(row => row.Token).Where(token => token is "/clear" or "/compact"),
+                Is.EqualTo(new[] { "/clear", "/compact" })
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanSend || !model.IsRunning);
 
             model.Prompt = "/compact";
             Click(Find<Button>(view, "SendButton"));
             await compacting.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")?.Text == AgentStrings.CompactingContext);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")?.Text == AgentStrings.CompactingContext
+            );
             finishCompaction.SetResult();
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == .12);
             // Its text is made in work posted to the UI thread, in the language of whoever runs that, so the icon tells it here.
-            Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Single().Icon, Is.EqualTo(Icon.ArrowMinimize));
+            Assert.That(
+                model.Timeline.OfType<AgentTimelineDividerItem>().Single().Icon,
+                Is.EqualTo(Icon.ArrowMinimize)
+            );
 
             ClickMenu(bar, AgentStrings.ClearContext);
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == 0
-                && model.Timeline.OfType<AgentTimelineDividerItem>().Last().Text == AgentStrings.ContextCleared);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.CanManageContext
+                && ring.Progress == 0
+                && model.Timeline.OfType<AgentTimelineDividerItem>().Last().Text == AgentStrings.ContextCleared
+            );
             var stored = new AgentThreadStore(workspace.Root);
-            Assert.That((await stored.GetAsync(workspace.ProjectPath, model.SelectedThread!.Id))!.ExternalSessionId, Is.Null);
+            Assert.That(
+                (await stored.GetAsync(workspace.ProjectPath, model.SelectedThread!.Id))!.ExternalSessionId,
+                Is.Null
+            );
 
             model.Prompt = "次のカットを確認して";
             await model.SendAsync();
             Assert.That(ring.Classes, Does.Contain("critical"));
-            window.MouseMove(meter.TranslatePoint(new Point(meter.Bounds.Width / 2, meter.Bounds.Height / 2), window)!.Value);
+            window.MouseMove(
+                meter.TranslatePoint(new Point(meter.Bounds.Width / 2, meter.Bounds.Height / 2), window)!.Value
+            );
             ToolTip.SetIsOpen(meter, true);
             var tooltip = (StackPanel)ToolTip.GetTip(meter)!;
-            await HeadlessTestHelpers.WaitUntilAsync(() => tooltip.Children.OfType<TextBlock>().All(text => !string.IsNullOrEmpty(text.Text)));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                tooltip.Children.OfType<TextBlock>().All(text => !string.IsNullOrEmpty(text.Text))
+            );
             var text = tooltip.Children.OfType<TextBlock>().Select(label => label.Text).ToArray();
             Assert.That(text[0], Does.Contain("96,000").And.Contain("100,000").And.Contain("96"));
-            Assert.That(text.Skip(1), Is.EqualTo(new[] { model.ContextMeterInput, model.ContextMeterOutput, model.ContextMeterCache }));
+            Assert.That(
+                text.Skip(1),
+                Is.EqualTo(new[] { model.ContextMeterInput, model.ContextMeterOutput, model.ContextMeterCache })
+            );
             Assert.That(Find<Button>(composer, "ModelButton").Bounds.Width, Is.GreaterThan(40));
             Assert.That(Find<Button>(composer, "SceneContextChip").Bounds.Width, Is.GreaterThan(40));
-            Assert.That(Find<AgentPermissionModePicker>(composer, "PermissionPicker").Bounds.Width, Is.EqualTo(permissionWidth));
+            Assert.That(
+                Find<AgentPermissionModePicker>(composer, "PermissionPicker").Bounds.Width,
+                Is.EqualTo(permissionWidth)
+            );
             Capture(view, "phase4-context-meter");
             ToolTip.SetIsOpen(meter, false);
 
@@ -112,11 +150,18 @@ public sealed class AgentTabPhase4Tests
             var timeline = new AgentThreadTimeline();
             timeline.Restore(await stored.ReadTimelineAsync(workspace.ProjectPath, model.SelectedThread!.Id));
             Assert.That(timeline.ContextUsage, Is.EqualTo(new AgentContextUsage(0, 100_000, 0, 0, 0)));
-            Assert.That(timeline.Items.OfType<AgentTimelineDividerItem>().Count(item => item.Text == AgentStrings.ContextCleared), Is.EqualTo(2));
+            Assert.That(
+                timeline
+                    .Items.OfType<AgentTimelineDividerItem>()
+                    .Count(item => item.Text == AgentStrings.ContextCleared),
+                Is.EqualTo(2)
+            );
             timeline.Clear();
             ClickMenu(bar, AgentStrings.CompactContext);
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext
-                && model.Timeline.OfType<AgentTimelineDividerItem>().Last().Icon == Icon.ArrowMinimize);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.CanManageContext
+                && model.Timeline.OfType<AgentTimelineDividerItem>().Last().Icon == Icon.ArrowMinimize
+            );
         }
         finally
         {
@@ -130,16 +175,30 @@ public sealed class AgentTabPhase4Tests
     {
         using var ui = new JapaneseDock();
         var codex = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
-        var claude = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath!, DisplayName = "Claude" };
-        await using var workspace = new AgentTabTestWorkspace { ProviderDescriptors = [codex, claude], DefaultProviderId = codex.Id };
+        var claude = AgentProviderDescriptor.ClaudeCode with
+        {
+            Command = Environment.ProcessPath!,
+            DisplayName = "Claude",
+        };
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            ProviderDescriptors = [codex, claude],
+            DefaultProviderId = codex.Id,
+        };
         using var first = workspace.CreateWorkspace(workspace.Editor);
         using var other = workspace.CreateWorkspace(workspace.Editor);
         AgentTurnRequest? last = null;
         workspace.Bridge.Script = (request, _) =>
         {
             last = request;
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
-                "冒頭のタイトルをセーフエリアに収めました。"));
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(
+                    request.ThreadId,
+                    request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    "冒頭のタイトルをセーフエリアに収めました。"
+                )
+            );
             return Task.CompletedTask;
         };
         await first.InitializeAsync();
@@ -157,29 +216,43 @@ public sealed class AgentTabPhase4Tests
             Click(modelButton);
             var flyout = (Flyout)modelButton.Flyout!;
             var picker = (AgentModelPickerView)flyout.Content!;
-            var option = picker.GetVisualDescendants().OfType<ToggleButton>()
-                .Single(button => button.DataContext is AgentModelProviderRow row && row.Provider.Descriptor.Id == claude.Id);
+            var option = picker
+                .GetVisualDescendants()
+                .OfType<ToggleButton>()
+                .Single(button =>
+                    button.DataContext is AgentModelProviderRow row && row.Provider.Descriptor.Id == claude.Id
+                );
             Click(option);
             var rows = Find<ListBox>(picker, "ModelRows");
             await HeadlessTestHelpers.WaitUntilAsync(() => Row(rows, "sonnet") is not null);
             Click(Row(rows, "sonnet")!);
-            await HeadlessTestHelpers.WaitUntilAsync(() => first.CanManage && other.ProviderKind == AgentProviderKind.ClaudeCode);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                first.CanManage && other.ProviderKind == AgentProviderKind.ClaudeCode
+            );
             flyout.Hide();
             Assert.That(first.SelectedThread!.Model, Is.EqualTo("sonnet"));
             Assert.That(other.SelectedThread!.Model, Is.EqualTo("sonnet"));
             var expected = string.Format(AgentStrings.ProviderChangeNotice, codex.DisplayName, claude.DisplayName);
             Assert.That(first.Timeline.OfType<AgentTimelineDividerItem>().Single().Text, Is.EqualTo(expected));
             Assert.That(other.Timeline.OfType<AgentTimelineDividerItem>().Single().Text, Is.EqualTo(expected));
-            Assert.That(modelButton.GetVisualDescendants().OfType<AgentProviderIcon>().Single().Brand, Is.EqualTo(AgentProviderBrand.ClaudeCode));
+            Assert.That(
+                modelButton.GetVisualDescendants().OfType<AgentProviderIcon>().Single().Brand,
+                Is.EqualTo(AgentProviderBrand.ClaudeCode)
+            );
             Capture(view, "phase4-provider-switch");
 
             first.Prompt = "そのまま調整を続けて";
             await first.SendAsync();
-            Assert.That(last!.PreviousMessages!.Select(message => message.Role), Is.EqualTo(new[] { "user", "assistant" }));
+            Assert.That(
+                last!.PreviousMessages!.Select(message => message.Role),
+                Is.EqualTo(new[] { "user", "assistant" })
+            );
             var bar = view.GetVisualDescendants().OfType<AgentThreadBar>().Single();
             workspace.Bridge.Answer = _ => Task.FromResult("冒頭タイトルの調整");
             ClickMenu(bar, AgentStrings.RegenerateThreadTitle);
-            await HeadlessTestHelpers.WaitUntilAsync(() => first.CanRegenerateTitle && first.ThreadTitle == "冒頭タイトルの調整");
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                first.CanRegenerateTitle && first.ThreadTitle == "冒頭タイトルの調整"
+            );
             Assert.That(other.ThreadTitle, Is.EqualTo(first.ThreadTitle));
             ClickMenu(bar, AgentStrings.ForkThread);
             await HeadlessTestHelpers.WaitUntilAsync(() => first.CanManage && first.SelectedThread?.Id != source.Id);
@@ -228,7 +301,9 @@ public sealed class AgentTabPhase4Tests
             Press(window, PhysicalKey.ArrowDown);
             var highlighted = (AgentModelRow)rows.SelectedItem!;
             Press(window, PhysicalKey.Enter);
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManage && model.SelectedThread!.Model == highlighted.Model.Id);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.CanManage && model.SelectedThread!.Model == highlighted.Model.Id
+            );
             Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Count(), Is.EqualTo(1));
         }
         finally
@@ -255,30 +330,43 @@ public sealed class AgentTabPhase4Tests
             Click(modelButton);
             var efforts = Find<ListBox>(picker, "EffortRows");
             await HeadlessTestHelpers.WaitUntilAsync(() => efforts.ItemCount > 3);
-            Click(efforts.GetVisualDescendants().OfType<ListBoxItem>()
-                .Single(item => item.DataContext is AgentEffortRow { Value: "high" }));
+            Click(
+                efforts
+                    .GetVisualDescendants()
+                    .OfType<ListBoxItem>()
+                    .Single(item => item.DataContext is AgentEffortRow { Value: "high" })
+            );
             // Saving the effort can refresh the rows before the selected container is ready for keyboard input.
             ListBoxItem? selectedRow = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                if (!model.CanManage || model.SelectedThread!.ReasoningEffort != "high"
-                    || efforts.SelectedItem is not AgentEffortRow { Value: "high" } effort
-                    || efforts.SelectedIndex < 0
-                    || efforts.ContainerFromIndex(efforts.SelectedIndex) is not ListBoxItem { IsArrangeValid: true } row
-                    || !ReferenceEquals(row.DataContext, effort))
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
                 {
-                    return false;
-                }
+                    if (
+                        !model.CanManage
+                        || model.SelectedThread!.ReasoningEffort != "high"
+                        || efforts.SelectedItem is not AgentEffortRow { Value: "high" } effort
+                        || efforts.SelectedIndex < 0
+                        || efforts.ContainerFromIndex(efforts.SelectedIndex)
+                            is not ListBoxItem { IsArrangeValid: true } row
+                        || !ReferenceEquals(row.DataContext, effort)
+                    )
+                    {
+                        return false;
+                    }
 
-                selectedRow = row;
-                return true;
-            }, message: "The saved high-effort row was not selected and laid out.");
+                    selectedRow = row;
+                    return true;
+                },
+                message: "The saved high-effort row was not selected and laid out."
+            );
             Assert.That(selectedRow!.Focus(), Is.True);
             Press(window, PhysicalKey.ArrowDown);
             Assert.That(((AgentEffortRow)efforts.SelectedItem!).Value, Is.EqualTo("xhigh"));
             Assert.That(model.SelectedThread!.ReasoningEffort, Is.EqualTo("high"));
             Press(window, PhysicalKey.Enter);
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManage && model.SelectedThread!.ReasoningEffort == "xhigh");
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.CanManage && model.SelectedThread!.ReasoningEffort == "xhigh"
+            );
             Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Count(), Is.EqualTo(2));
         }
         finally
@@ -308,8 +396,14 @@ public sealed class AgentTabPhase4Tests
         {
             started.TrySetResult(request);
             await end.Task.WaitAsync(ct);
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId,
-                DateTimeOffset.UtcNow, "冒頭のカットの露出を少し上げました。"));
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(
+                    request.ThreadId,
+                    request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    "冒頭のカットの露出を少し上げました。"
+                )
+            );
         };
         try
         {
@@ -332,9 +426,13 @@ public sealed class AgentTabPhase4Tests
             Assert.That(model.FilteredThreads.Select(row => row.Thread.Id), Does.Not.Contain(archived.Id));
 
             var switcher = Find<Button>(bar, "ThreadSwitcherButton");
-            var switcherPresenter = switcher.GetVisualDescendants().OfType<ContentPresenter>()
+            var switcherPresenter = switcher
+                .GetVisualDescendants()
+                .OfType<ContentPresenter>()
                 .Single(presenter => presenter.Name == "PART_ContentPresenter");
-            window.MouseMove(switcher.TranslatePoint(new Point(switcher.Bounds.Width / 2, switcher.Bounds.Height / 2), window)!.Value);
+            window.MouseMove(
+                switcher.TranslatePoint(new Point(switcher.Bounds.Width / 2, switcher.Bounds.Height / 2), window)!.Value
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => switcher.IsPointerOver);
             Assert.That(switcher.Opacity, Is.EqualTo(0.8));
             Assert.That(switcherPresenter.Background, Is.EqualTo(Brushes.Transparent));
@@ -345,25 +443,40 @@ public sealed class AgentTabPhase4Tests
             var archivedToggle = bar.FindControl<CheckBox>("ShowArchivedThreads")!;
             Click(archivedToggle);
             search.Text = "冒頭";
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.FilteredThreads.Count == 3
-                && model.FilteredThreads.Any(row => row.MatchSnippet?.Contains("露出", StringComparison.Ordinal) == true)
-                && Visible<Control>(window, "ThreadUnreadDot") is not null);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.FilteredThreads.Count == 3
+                && model.FilteredThreads.Any(row =>
+                    row.MatchSnippet?.Contains("露出", StringComparison.Ordinal) == true
+                )
+                && Visible<Control>(window, "ThreadUnreadDot") is not null
+            );
             Assert.That(model.FilteredThreads[0].Thread.Id, Is.EqualTo(pinned.Id));
             Assert.That(model.FilteredThreads.Any(row => row.Thread is { IsArchived: true }), Is.True);
             Capture(view, "phase4-thread-organization");
 
             var matches = bar.FindControl<ItemsControl>("ThreadMatches")!;
-            var rowActions = matches.GetVisualDescendants().OfType<Button>().Single(button => button is
-            { Flyout: MenuFlyout, DataContext: AgentThreadRow row } && row.Thread.Id == archived.Id);
+            var rowActions = matches
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button =>
+                    button is { Flyout: MenuFlyout, DataContext: AgentThreadRow row } && row.Thread.Id == archived.Id
+                );
             Click(rowActions);
             var rowMenu = (MenuFlyout)rowActions.Flyout!;
             Click(rowMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, AgentStrings.UnarchiveThread)));
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManage && !model.Threads.Single(thread => thread.Id == archived.Id).IsArchived);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.CanManage && !model.Threads.Single(thread => thread.Id == archived.Id).IsArchived
+            );
             if (!((Flyout)switcher.Flyout!).IsOpen)
                 Click(switcher);
-            var target = matches.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetName(button) == background.Title);
+            var target = matches
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => AutomationProperties.GetName(button) == background.Title);
             Click(target);
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManage && model.SelectedThread?.Id == background.Id);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.CanManage && model.SelectedThread?.Id == background.Id
+            );
             var latest = (await store.GetAsync(workspace.ProjectPath, background.Id))!;
             Assert.That(latest.LastReadAt, Is.Not.Null);
             Assert.That(latest.IsUnread, Is.False);
@@ -389,20 +502,55 @@ public sealed class AgentTabPhase4Tests
         {
             var (thread, turn, _, _) = request;
             var now = DateTimeOffset.UtcNow;
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now, "まず冒頭のシーンとタイトルの位置を確認します。"));
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "cmd", "Codex command",
-                Input: System.Text.Json.JsonSerializer.SerializeToElement("git status --short")));
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "cmd", AgentToolStatus.Failed,
-                [new AgentToolOutput("text", "作業フォルダーに Git の履歴がありません。")]));
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(thread, turn, now, "まず冒頭のシーンとタイトルの位置を確認します。")
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(
+                    thread,
+                    turn,
+                    now,
+                    "cmd",
+                    "Codex command",
+                    Input: System.Text.Json.JsonSerializer.SerializeToElement("git status --short")
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    thread,
+                    turn,
+                    now,
+                    "cmd",
+                    AgentToolStatus.Failed,
+                    [new AgentToolOutput("text", "作業フォルダーに Git の履歴がありません。")]
+                )
+            );
             workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "mcp", "inspect_element", "beutl"));
             workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "mcp", AgentToolStatus.Completed));
             workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "image", "render_still", "beutl"));
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "image", AgentToolStatus.Completed, [new AgentToolOutput("image", Data: frame)]));
-            workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, now, "タイトルを安全領域の内側へ移動すると読みやすくなります。"));
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    thread,
+                    turn,
+                    now,
+                    "image",
+                    AgentToolStatus.Completed,
+                    [new AgentToolOutput("image", Data: frame)]
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentReasoningDelta(thread, turn, now, "タイトルを安全領域の内側へ移動すると読みやすくなります。")
+            );
             ready.SetResult();
             await finish.Task.WaitAsync(ct);
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, DateTimeOffset.UtcNow,
-                "冒頭のタイトルを安全領域に収め、フェードを 12 フレームにそろえました。"));
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(
+                    thread,
+                    turn,
+                    DateTimeOffset.UtcNow,
+                    "冒頭のタイトルを安全領域に収め、フェードを 12 フレームにそろえました。"
+                )
+            );
             workspace.Bridge.Emit(new AgentTurnUsageUpdated(thread, turn, DateTimeOffset.UtcNow, 1100, 200, 730));
         };
         var view = new AgentTabView { DataContext = model };
@@ -412,13 +560,20 @@ public sealed class AgentTabPhase4Tests
             model.Prompt = "冒頭のシーンを点検して、タイトルの位置とフェードを整えて";
             Task running = model.SendAsync();
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "ThinkingTitle")?.ShimmerMaskBrush is not null
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                Visible<AgentShimmerTextBlock>(view, "ThinkingTitle")?.ShimmerMaskBrush is not null
                 && Visible<ToggleButton>(view, "ToolGroupToggle") is not null
-                && Visible<Button>(view, "ToolImageThumbnail") is not null);
+                && Visible<Button>(view, "ToolImageThumbnail") is not null
+            );
             var header = Find<TextBlock>(view, "TurnWorkTime");
             var section = model.DisplayTimeline.OfType<AgentTurnWorkItem>().Single();
             // The thought that goes on says so itself, and the status leaves the timeline meanwhile. It fades out for a moment.
-            Assert.That(model.DisplayTimeline, Is.EqualTo(new AgentTimelineItemViewModel[] { model.Timeline.OfType<AgentUserItem>().Single(), section }));
+            Assert.That(
+                model.DisplayTimeline,
+                Is.EqualTo(
+                    new AgentTimelineItemViewModel[] { model.Timeline.OfType<AgentUserItem>().Single(), section }
+                )
+            );
             FrameClock.SkipMotion(window);
             Assert.That(Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus"), Is.Null);
             var live = Visible<AgentShimmerTextBlock>(view, "ThinkingTitle")!;
@@ -426,17 +581,28 @@ public sealed class AgentTabPhase4Tests
             double previous = gradient.StartPoint.Point.X;
             await HeadlessTestHelpers.WaitUntilAsync(() => gradient.StartPoint.Point.X != previous);
             Assert.That(live.HorizontalAlignment, Is.EqualTo(HorizontalAlignment.Left));
-            Assert.That(live.TranslatePoint(default, view)!.Value.Y, Is.GreaterThan(header.TranslatePoint(default, view)!.Value.Y));
+            Assert.That(
+                live.TranslatePoint(default, view)!.Value.Y,
+                Is.GreaterThan(header.TranslatePoint(default, view)!.Value.Y)
+            );
             Assert.That(Visible<StackPanel>(view, "AssistantFooter"), Is.Null);
 
             var tools = section.Entries.OfType<AgentToolGroupItem>().Single();
             Assert.That(tools.Tools.Select(tool => tool.ToolCallId), Is.EqualTo(new[] { "cmd", "mcp" }));
             Assert.That(tools.HasFailure, Is.True);
             Assert.That(Visible<TextBlock>(view, "ToolGroupFailure"), Is.Not.Null);
-            Assert.That(view.GetVisualDescendants().OfType<FAProgressRing>().Where(control => control.IsEffectivelyVisible), Is.Empty);
+            Assert.That(
+                view.GetVisualDescendants().OfType<FAProgressRing>().Where(control => control.IsEffectivelyVisible),
+                Is.Empty
+            );
             Click(Visible<ToggleButton>(view, "ToolGroupToggle")!);
-            var command = view.GetVisualDescendants().OfType<ToggleButton>().Single(control => control.Name == "ToolToggle"
-                && control.IsEffectivelyVisible && control.DataContext is AgentToolItem { ToolCallId: "cmd" });
+            var command = view.GetVisualDescendants()
+                .OfType<ToggleButton>()
+                .Single(control =>
+                    control.Name == "ToolToggle"
+                    && control.IsEffectivelyVisible
+                    && control.DataContext is AgentToolItem { ToolCallId: "cmd" }
+                );
             Click(command);
             Assert.That(command.IsChecked, Is.True);
             AssertDisclosureTransparent(command);
@@ -446,12 +612,17 @@ public sealed class AgentTabPhase4Tests
             window.MouseMove(new Point(4, 4));
             HeadlessTestHelpers.Render(4);
             Assert.That(((ISolidColorBrush)commandName.Foreground!).Color, Is.Not.EqualTo(highlighted));
-            await HeadlessTestHelpers.WaitUntilAsync(() => header.Text != string.Format(AgentStrings.TurnWorkingFor, AgentTurnTime.Format(0)));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                header.Text != string.Format(AgentStrings.TurnWorkingFor, AgentTurnTime.Format(0))
+            );
             Capture(view, "phase4-turn-layout");
 
             finish.TrySetResult();
             await running.WaitAsync(TimeSpan.FromSeconds(10));
-            await HeadlessTestHelpers.WaitUntilAsync(() => Visible<StackPanel>(view, "AssistantFooter")?.DataContext is AgentAssistantItem { IsFinalTurnResponse: true });
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                Visible<StackPanel>(view, "AssistantFooter")?.DataContext
+                    is AgentAssistantItem { IsFinalTurnResponse: true }
+            );
             FrameClock.SkipMotion(window);
             var summary = (AgentAssistantItem)model.DisplayTimeline.Last();
             Assert.That(summary.IsFinalTurnResponse, Is.True);
@@ -468,7 +639,10 @@ public sealed class AgentTabPhase4Tests
             Capture(view, "phase4-work-collapsed");
 
             var workToggle = Find<ToggleButton>(view, "TurnStatsToggle");
-            var workChevron = workToggle.GetVisualDescendants().OfType<FluentIcons.Avalonia.Fluent.FluentIcon>().Single();
+            var workChevron = workToggle
+                .GetVisualDescendants()
+                .OfType<FluentIcons.Avalonia.Fluent.FluentIcon>()
+                .Single();
             var idleWorkColor = ((ISolidColorBrush)header.Foreground!).Color;
             var idleChevronColor = ((ISolidColorBrush)workChevron.Foreground!).Color;
             window.MouseMove(HeadlessTestHelpers.Center(workToggle, window));
@@ -488,10 +662,15 @@ public sealed class AgentTabPhase4Tests
             Capture(view, "phase4-work-expanded");
 
             var restored = new AgentThreadTimeline();
-            restored.Restore(await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, model.SelectedThread!.Id));
+            restored.Restore(
+                await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, model.SelectedThread!.Id)
+            );
             Assert.That(restored.Items[0], Is.TypeOf<AgentUserItem>());
             Assert.That(restored.Items[1], Is.TypeOf<AgentTurnStatsItem>());
-            Assert.That(restored.Items.OfType<AgentAssistantItem>().Select(item => item.IsFinalTurnResponse), Is.EqualTo(new[] { false, true }));
+            Assert.That(
+                restored.Items.OfType<AgentAssistantItem>().Select(item => item.IsFinalTurnResponse),
+                Is.EqualTo(new[] { false, true })
+            );
             restored.Clear();
         }
         finally
@@ -515,17 +694,28 @@ public sealed class AgentTabPhase4Tests
         HeadlessTestHelpers.Settle();
     }
 
-    private static T Find<T>(Control root, string name) where T : Control
-        => root.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
+    private static T Find<T>(Control root, string name)
+        where T : Control => root.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
 
     private static AgentTabTestWorkspace CodexWorkspace(string? model = null)
     {
         var codex = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
-        var workspace = new AgentTabTestWorkspace { ProviderDescriptors = [codex], DefaultProviderId = codex.Id, DefaultModel = model };
+        var workspace = new AgentTabTestWorkspace
+        {
+            ProviderDescriptors = [codex],
+            DefaultProviderId = codex.Id,
+            DefaultModel = model,
+        };
         workspace.Bridge.Script = (request, _) =>
         {
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
-                "冒頭のタイトルをセーフエリアに収めました。"));
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(
+                    request.ThreadId,
+                    request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    "冒頭のタイトルをセーフエリアに収めました。"
+                )
+            );
             return Task.CompletedTask;
         };
         return workspace;
@@ -540,8 +730,10 @@ public sealed class AgentTabPhase4Tests
         return model;
     }
 
-    private static ListBoxItem? Row(ListBox rows, string modelId) => rows.GetVisualDescendants().OfType<ListBoxItem>()
-        .FirstOrDefault(item => item.DataContext is AgentModelRow row && row.Model.Id == modelId);
+    private static ListBoxItem? Row(ListBox rows, string modelId) =>
+        rows.GetVisualDescendants()
+            .OfType<ListBoxItem>()
+            .FirstOrDefault(item => item.DataContext is AgentModelRow row && row.Model.Id == modelId);
 
     private static void Press(Window window, PhysicalKey key)
     {
@@ -561,7 +753,7 @@ public sealed class AgentTabPhase4Tests
             HighlightBrush = new SolidColorBrush(Colors.White),
             IsLive = true,
             HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
         };
         var host = new Border
         {
@@ -569,14 +761,14 @@ public sealed class AgentTabPhase4Tests
             Height = 40,
             Background = Brushes.Black,
             Padding = new Thickness(8, 0),
-            Child = shimmer
+            Child = shimmer,
         };
         var window = new Window
         {
             Width = 360,
             Height = 40,
             Content = host,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         try
         {
@@ -629,8 +821,11 @@ public sealed class AgentTabPhase4Tests
         }
     }
 
-    private static T? Visible<T>(Control root, string name) where T : Control
-        => root.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name && control.IsEffectivelyVisible);
+    private static T? Visible<T>(Control root, string name)
+        where T : Control =>
+        root.GetVisualDescendants()
+            .OfType<T>()
+            .FirstOrDefault(control => control.Name == name && control.IsEffectivelyVisible);
 
     // Waits for what moves to arrive first: a click lands where things are drawn.
     private static void Click(Control control)

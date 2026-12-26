@@ -30,10 +30,14 @@ public sealed class DisposedRendererAllocationTests
                     else
                         pass.Resize(size, size);
                 },
-                Throws.InstanceOf<ObjectDisposedException>());
+                Throws.InstanceOf<ObjectDisposedException>()
+            );
             AssertNeverAllocated(context);
-            Assert.That((pass.Width, pass.Height), Is.EqualTo((16, 16)),
-                "a disposed pass must not commit an extent for resources that it cannot release again");
+            Assert.That(
+                (pass.Width, pass.Height),
+                Is.EqualTo((16, 16)),
+                "a disposed pass must not commit an extent for resources that it cannot release again"
+            );
         }
     }
 
@@ -58,10 +62,14 @@ public sealed class DisposedRendererAllocationTests
                     else
                         renderer.Resize(size, size);
                 },
-                Throws.InstanceOf<ObjectDisposedException>());
+                Throws.InstanceOf<ObjectDisposedException>()
+            );
             AssertNeverAllocated(context);
-            Assert.That((renderer.Width, renderer.Height), Is.EqualTo((16, 16)),
-                "a disposed renderer must not commit an extent for resources that it cannot release again");
+            Assert.That(
+                (renderer.Width, renderer.Height),
+                Is.EqualTo((16, 16)),
+                "a disposed renderer must not commit an extent for resources that it cannot release again"
+            );
         }
     }
 
@@ -70,9 +78,8 @@ public sealed class DisposedRendererAllocationTests
         context.Verify(
             c => c.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<TextureFormat>()),
             Times.Never,
-            "new textures would be stranded because Dispose has already completed");
-        context.Verify(
-            c => c.CreateTextureCube(It.IsAny<int>(), It.IsAny<TextureFormat>()),
-            Times.Never);
+            "new textures would be stranded because Dispose has already completed"
+        );
+        context.Verify(c => c.CreateTextureCube(It.IsAny<int>(), It.IsAny<TextureFormat>()), Times.Never);
     }
 }

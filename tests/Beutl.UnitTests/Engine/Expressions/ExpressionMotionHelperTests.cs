@@ -42,7 +42,11 @@ public class ExpressionMotionHelperTests
         for (int i = 1; i < 10; i++)
         {
             double t = i / 10.0;
-            Assert.That(easing.Ease((float)t), Is.EqualTo(globals.Spring(t, 1, 60, 4, 0)).Within(gap + 1e-6), $"t = {t}");
+            Assert.That(
+                easing.Ease((float)t),
+                Is.EqualTo(globals.Spring(t, 1, 60, 4, 0)).Within(gap + 1e-6),
+                $"t = {t}"
+            );
         }
     }
 
@@ -69,11 +73,17 @@ public class ExpressionMotionHelperTests
     [TestCase(1, 0, 10, 0)]
     [TestCase(1, 100, -1, 0)]
     [TestCase(1, 100, 10, double.NaN)]
-    public void Spring_RejectsParametersOutOfRange(double mass, double stiffness, double damping, double initialVelocity)
+    public void Spring_RejectsParametersOutOfRange(
+        double mass,
+        double stiffness,
+        double damping,
+        double initialVelocity
+    )
     {
         Assert.That(
             () => Globals().Spring(0.5, mass, stiffness, damping, initialVelocity),
-            Throws.TypeOf<ExpressionException>());
+            Throws.TypeOf<ExpressionException>()
+        );
     }
 
     [Test]
@@ -97,7 +107,8 @@ public class ExpressionMotionHelperTests
     {
         Assert.That(
             () => Globals().Ease("Bouncy", 0.5),
-            Throws.TypeOf<ExpressionException>().With.Message.Contains("Bouncy"));
+            Throws.TypeOf<ExpressionException>().With.Message.Contains("Bouncy")
+        );
     }
 
     [Test]
@@ -194,7 +205,7 @@ public class ExpressionMotionHelperTests
         var element = new Element
         {
             Start = { Value = MediaTime.FromSeconds(1) },
-            Length = { Value = MediaTime.FromSeconds(5) }
+            Length = { Value = MediaTime.FromSeconds(5) },
         };
         element.Objects.Add(shape);
         scene.Children.Add(element);

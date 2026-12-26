@@ -124,8 +124,16 @@ public class CounterTests
     {
         var order = new List<string>();
         var fake = new Fake();
-        fake.OnDispose = () => { lock (order) order.Add("dispose"); };
-        var counter = new Counter<Fake>(fake, () => { lock (order) order.Add("onRelease"); });
+        fake.OnDispose = () =>
+        {
+            lock (order)
+                order.Add("dispose");
+        };
+        var counter = new Counter<Fake>(fake, () =>
+        {
+            lock (order)
+                order.Add("onRelease");
+        });
 
         counter.Release();
 
@@ -141,14 +149,20 @@ public class CounterTests
         var fake = new Fake();
         var counter = new Counter<Fake>(fake, null);
 
-        await Task.WhenAll(Enumerable.Range(0, Threads).Select(_ => Task.Run(() =>
-        {
-            for (int i = 0; i < Iterations; i++)
-            {
-                counter.AddRef();
-                counter.Release();
-            }
-        })));
+        await Task.WhenAll(
+            Enumerable
+                .Range(0, Threads)
+                .Select(_ =>
+                    Task.Run(() =>
+                    {
+                        for (int i = 0; i < Iterations; i++)
+                        {
+                            counter.AddRef();
+                            counter.Release();
+                        }
+                    })
+                )
+        );
 
         Assert.That(counter.RefCount, Is.EqualTo(1));
         Assert.That(fake.DisposeCount, Is.EqualTo(0));
@@ -238,7 +252,10 @@ public class CounterTests
         // The first trial must exercise Value while another thread releases
         // the initial reference, even on runners where the releaser wins all
         // of the subsequent scheduling races.
-        Assert.That(totalTryAddRefSuccesses, Is.GreaterThan(0),
-            "TryAddRef did not acquire the live initial reference.");
+        Assert.That(
+            totalTryAddRefSuccesses,
+            Is.GreaterThan(0),
+            "TryAddRef did not acquire the live initial reference."
+        );
     }
 }

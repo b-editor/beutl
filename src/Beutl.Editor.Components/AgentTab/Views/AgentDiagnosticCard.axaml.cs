@@ -16,8 +16,15 @@ internal sealed partial class AgentDiagnosticCard : UserControl
 
     private async void OnCopyCommand(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not AgentDiagnosticItem { Issue.Command: { } command } diagnostic
-            || !await AgentClipboardHelper.TryCopyTextAsync(this, command, s_logger, "Could not copy an agent diagnostic command."))
+        if (
+            DataContext is not AgentDiagnosticItem { Issue.Command: { } command } diagnostic
+            || !await AgentClipboardHelper.TryCopyTextAsync(
+                this,
+                command,
+                s_logger,
+                "Could not copy an agent diagnostic command."
+            )
+        )
             return;
 
         diagnostic.CopyIcon = Icon.Checkmark;
@@ -27,8 +34,10 @@ internal sealed partial class AgentDiagnosticCard : UserControl
 
     private async void OnOpenSettings(object? sender, RoutedEventArgs e)
     {
-        if (this.FindAncestorOfType<AgentTabView>()?.DataContext is AgentTabViewModel viewModel
-            && TopLevel.GetTopLevel(this) is Window owner)
+        if (
+            this.FindAncestorOfType<AgentTabView>()?.DataContext is AgentTabViewModel viewModel
+            && TopLevel.GetTopLevel(this) is Window owner
+        )
             await viewModel.OpenAiAgentSettingsAsync(owner);
     }
 }

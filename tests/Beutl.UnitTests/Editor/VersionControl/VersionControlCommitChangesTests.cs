@@ -33,13 +33,20 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
 
         await fixture.SelectAsync(versions.Second);
 
-        VersionChangeElementRowViewModel clip = viewModel.CommitChanges.Rows.OfType<VersionChangeElementRowViewModel>().Single();
+        VersionChangeElementRowViewModel clip = viewModel
+            .CommitChanges.Rows.OfType<VersionChangeElementRowViewModel>()
+            .Single();
         VersionChangeItemRowViewModel color = FindItem(viewModel, ProjectChangeKind.PropertyChanged);
-        VersionChangeFileRowViewModel notes = viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Single();
+        VersionChangeFileRowViewModel notes = viewModel
+            .CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>()
+            .Single();
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.CommitChangesMode.Value, Is.EqualTo(VersionCommitChangesMode.InThisVersion));
-            Assert.That(viewModel.CommitChanges.Content?.Revision, Is.EqualTo(new ProjectRevision.ParentOf(versions.Second)));
+            Assert.That(
+                viewModel.CommitChanges.Content?.Revision,
+                Is.EqualTo(new ProjectRevision.ParentOf(versions.Second))
+            );
             Assert.That(clip.Name, Is.EqualTo("Clip"));
             Assert.That(clip.Element.Status, Is.EqualTo(ElementChangeStatus.Modified));
             Assert.That(clip.Children, Is.EqualTo(new[] { color }));
@@ -47,8 +54,12 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
             Assert.That(color.NewText, Is.EqualTo("#FF0000"));
             Assert.That(notes.Path, Is.EqualTo(NotesPath));
             Assert.That(notes.StatusText, Is.EqualTo("M"));
-            Assert.That(viewModel.CommitChanges.Summary.Value, Is.EqualTo(
-                $"{Format(Strings.VersionChange_ElementsFormat, 1)} · {Format(Strings.VersionChange_FilesFormat, 1)}"));
+            Assert.That(
+                viewModel.CommitChanges.Summary.Value,
+                Is.EqualTo(
+                    $"{Format(Strings.VersionChange_ElementsFormat, 1)} · {Format(Strings.VersionChange_FilesFormat, 1)}"
+                )
+            );
             Assert.That(viewModel.IsHeadCommitNoteVisible.Value, Is.False);
         });
 
@@ -56,7 +67,10 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         Assert.That(notes.IsText, Is.True);
         notes.IsDiffExpanded.Value = true;
         await notes.DiffLoad;
-        Assert.That(notes.DiffLines.Select(line => line.Text), Does.Contain("-first notes").And.Contain("+second notes"));
+        Assert.That(
+            notes.DiffLines.Select(line => line.Text),
+            Does.Contain("-first notes").And.Contain("+second notes")
+        );
     }
 
     [Test]
@@ -68,14 +82,21 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
 
         await fixture.SelectAsync(versions.First);
 
-        VersionChangeElementRowViewModel[] elements = [.. viewModel.CommitChanges.Rows.OfType<VersionChangeElementRowViewModel>()];
+        VersionChangeElementRowViewModel[] elements =
+        [
+            .. viewModel.CommitChanges.Rows.OfType<VersionChangeElementRowViewModel>(),
+        ];
         Assert.Multiple(() =>
         {
             Assert.That(elements.Select(element => element.Name), Is.EqualTo(new[] { "Clip", "Other" }));
             Assert.That(elements.All(element => element.IsAdded), Is.True);
             Assert.That(elements.All(element => element.BadgeText == Strings.VersionChange_Added), Is.True);
-            Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Select(file => (file.Path, file.StatusText)),
-                Is.EqualTo(new[] { (NotesPath, "A") }));
+            Assert.That(
+                viewModel
+                    .CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>()
+                    .Select(file => (file.Path, file.StatusText)),
+                Is.EqualTo(new[] { (NotesPath, "A") })
+            );
         });
     }
 
@@ -93,23 +114,37 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
 
         // From the first version: the second version's color and the move on disk.
         await fixture.SelectAsync(versions.First);
-        VersionChangeFileRowViewModel notes = viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Single();
+        VersionChangeFileRowViewModel notes = viewModel
+            .CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>()
+            .Single();
         Assert.That(notes.IsText, Is.True);
         notes.IsDiffExpanded.Value = true;
         await notes.DiffLoad;
         Assert.Multiple(() =>
         {
-            Assert.That(viewModel.CommitChanges.Content?.Revision, Is.EqualTo(new ProjectRevision.Commit(versions.First)));
-            Assert.That(ItemKinds(viewModel), Is.EquivalentTo(new[] { ProjectChangeKind.PropertyChanged, ProjectChangeKind.Moved }));
+            Assert.That(
+                viewModel.CommitChanges.Content?.Revision,
+                Is.EqualTo(new ProjectRevision.Commit(versions.First))
+            );
+            Assert.That(
+                ItemKinds(viewModel),
+                Is.EquivalentTo(new[] { ProjectChangeKind.PropertyChanged, ProjectChangeKind.Moved })
+            );
             Assert.That(viewModel.IsHeadCommitNoteVisible.Value, Is.False);
-            Assert.That(notes.DiffLines.Select(line => line.Text), Does.Contain("-first notes").And.Contain("+third notes"));
+            Assert.That(
+                notes.DiffLines.Select(line => line.Text),
+                Does.Contain("-first notes").And.Contain("+third notes")
+            );
         });
 
         // From the checked-out version, the same as the changes since the last version, which the note says.
         await fixture.SelectAsync(versions.Second);
         Assert.Multiple(() =>
         {
-            Assert.That(viewModel.CommitChanges.Content?.Revision, Is.EqualTo(new ProjectRevision.Commit(versions.Second)));
+            Assert.That(
+                viewModel.CommitChanges.Content?.Revision,
+                Is.EqualTo(new ProjectRevision.Commit(versions.Second))
+            );
             Assert.That(ItemKinds(viewModel), Is.EqualTo(new[] { ProjectChangeKind.Moved }));
             Assert.That(viewModel.IsHeadCommitNoteVisible.Value, Is.True);
         });
@@ -119,7 +154,10 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         Write(ClipPath, ToBytes(versions.Clip), DateTime.UtcNow.AddMinutes(1));
         await fixture.Service.RaiseWorktreeStatusAsync();
         await viewModel.CommitChangesComputation;
-        Assert.That(ItemKinds(viewModel), Is.EquivalentTo(new[] { ProjectChangeKind.Moved, ProjectChangeKind.Trimmed }));
+        Assert.That(
+            ItemKinds(viewModel),
+            Is.EquivalentTo(new[] { ProjectChangeKind.Moved, ProjectChangeKind.Trimmed })
+        );
 
         // Behind another tab it waits for the tab to come back.
         viewModel.IsSelected.Value = false;
@@ -130,7 +168,10 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.CommitChangesComputation, Is.SameAs(shown));
-            Assert.That(ItemKinds(viewModel), Is.EquivalentTo(new[] { ProjectChangeKind.Moved, ProjectChangeKind.Trimmed }));
+            Assert.That(
+                ItemKinds(viewModel),
+                Is.EquivalentTo(new[] { ProjectChangeKind.Moved, ProjectChangeKind.Trimmed })
+            );
         });
 
         viewModel.IsSelected.Value = true;
@@ -154,7 +195,10 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         viewModel.OpenWorkingChangesDetail();
         await viewModel.WorkingChangesComputation;
 
-        VersionChangeFileRowViewModel[] rows = [.. viewModel.WorkingChanges.Rows.OfType<VersionChangeFileRowViewModel>()];
+        VersionChangeFileRowViewModel[] rows =
+        [
+            .. viewModel.WorkingChanges.Rows.OfType<VersionChangeFileRowViewModel>(),
+        ];
         VersionChangeFileRowViewModel captions = rows.Single(row => row.Path == "captions.srt");
         Assert.Multiple(() =>
         {
@@ -184,11 +228,17 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         TwoVersions versions = await CommitTwoVersionsAsync();
         const string MediaPath = "asset-with-custom-extension.example";
         const string ImagePath = "image.png";
-        await CommitAsync("add LFS pointer and binary image",
+        await CommitAsync(
+            "add LFS pointer and binary image",
             (".gitattributes", "*.example filter=lfs diff=lfs merge=lfs -text\n"u8.ToArray()),
-            (MediaPath, Encoding.UTF8.GetBytes(
-                $"version https://git-lfs.github.com/spec/v1\noid sha256:{new string('a', 64)}\nsize 104857600\n")),
-            (ImagePath, new byte[] { 137, 80, 78, 71, 0, 1 }));
+            (
+                MediaPath,
+                Encoding.UTF8.GetBytes(
+                    $"version https://git-lfs.github.com/spec/v1\noid sha256:{new string('a', 64)}\nsize 104857600\n"
+                )
+            ),
+            (ImagePath, new byte[] { 137, 80, 78, 71, 0, 1 })
+        );
         string mediaVersion = await GetHeadCommitAsync();
         await RunGitAsync("rm", "--", ".gitattributes");
         await RunGitAsync("commit", "-m", "remove the attribute");
@@ -196,7 +246,10 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
 
         await fixture.SelectAsync(mediaVersion);
 
-        VersionChangeFileRowViewModel[] rows = [.. fixture.ViewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>()];
+        VersionChangeFileRowViewModel[] rows =
+        [
+            .. fixture.ViewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>(),
+        ];
         Assert.Multiple(() =>
         {
             Assert.That(rows.Single(row => row.Path == MediaPath).IsText, Is.False);
@@ -218,7 +271,10 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         Assert.Multiple(() =>
         {
             Assert.That(fixture.Service.ChangesBetweenCalls, Is.EqualTo(2));
-            Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeElementRowViewModel>().Single().Name, Is.EqualTo("Clip"));
+            Assert.That(
+                viewModel.CommitChanges.Rows.OfType<VersionChangeElementRowViewModel>().Single().Name,
+                Is.EqualTo("Clip")
+            );
         });
 
         viewModel.CommitChangesMode.Value = VersionCommitChangesMode.FromNow;
@@ -229,7 +285,10 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.CommitChangesMode.Value, Is.EqualTo(VersionCommitChangesMode.FromNow));
-            Assert.That(viewModel.CommitChanges.Content?.Revision, Is.EqualTo(new ProjectRevision.Commit(versions.First)));
+            Assert.That(
+                viewModel.CommitChanges.Content?.Revision,
+                Is.EqualTo(new ProjectRevision.Commit(versions.First))
+            );
             Assert.That(ItemKinds(viewModel), Is.EqualTo(new[] { ProjectChangeKind.PropertyChanged }));
         });
     }
@@ -259,9 +318,14 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
 
         Assert.Multiple(() =>
         {
-            Assert.That(viewModel.CommitChanges.Content?.Revision, Is.EqualTo(new ProjectRevision.ParentOf(versions.Second)));
-            Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeElementRowViewModel>().Select(element => element.Name),
-                Is.EqualTo(new[] { "Clip" }));
+            Assert.That(
+                viewModel.CommitChanges.Content?.Revision,
+                Is.EqualTo(new ProjectRevision.ParentOf(versions.Second))
+            );
+            Assert.That(
+                viewModel.CommitChanges.Rows.OfType<VersionChangeElementRowViewModel>().Select(element => element.Name),
+                Is.EqualTo(new[] { "Clip" })
+            );
             Assert.That(viewModel.CommitChanges.IsComputing.Value, Is.False);
         });
     }
@@ -274,12 +338,16 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         await using Fixture fixture = await CreateFixtureAsync(versions.Clip);
         VersionControlTabViewModel viewModel = fixture.ViewModel;
         await fixture.SelectAsync(versions.Second);
-        VersionChangeElementRowViewModel other = viewModel.CommitChanges.Rows.OfType<VersionChangeElementRowViewModel>()
+        VersionChangeElementRowViewModel other = viewModel
+            .CommitChanges.Rows.OfType<VersionChangeElementRowViewModel>()
             .Single(element => element.Name == "Other");
 
         viewModel.CommitChanges.Locate(other.Children.Single());
-        viewModel.CommitChanges.Locate(viewModel.CommitChanges.Rows.OfType<VersionChangeElementRowViewModel>()
-            .Single(element => element.Name == "Clip"));
+        viewModel.CommitChanges.Locate(
+            viewModel
+                .CommitChanges.Rows.OfType<VersionChangeElementRowViewModel>()
+                .Single(element => element.Name == "Clip")
+        );
 
         (SceneLocation missing, SceneLocateOptions missingOptions) = fixture.Locator.Calls[0];
         (SceneLocation live, _) = fixture.Locator.Calls[1];
@@ -296,14 +364,16 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         });
     }
 
-    private static VersionChangeItemRowViewModel FindItem(VersionControlTabViewModel viewModel, ProjectChangeKind kind)
-        => viewModel.CommitChanges.Rows.OfType<VersionChangeItemRowViewModel>().Single(row => row.Change.Kind == kind);
+    private static VersionChangeItemRowViewModel FindItem(
+        VersionControlTabViewModel viewModel,
+        ProjectChangeKind kind
+    ) => viewModel.CommitChanges.Rows.OfType<VersionChangeItemRowViewModel>().Single(row => row.Change.Kind == kind);
 
-    private static ProjectChangeKind[] ItemKinds(VersionControlTabViewModel viewModel)
-        => [.. viewModel.CommitChanges.Rows.OfType<VersionChangeItemRowViewModel>().Select(row => row.Change.Kind)];
+    private static ProjectChangeKind[] ItemKinds(VersionControlTabViewModel viewModel) =>
+        [.. viewModel.CommitChanges.Rows.OfType<VersionChangeItemRowViewModel>().Select(row => row.Change.Kind)];
 
-    private static string Format(string format, int count)
-        => string.Format(System.Globalization.CultureInfo.CurrentCulture, format, count);
+    private static string Format(string format, int count) =>
+        string.Format(System.Globalization.CultureInfo.CurrentCulture, format, count);
 
     // The first version holds "Clip", a white rectangle at 2 s for 4 s on layer 1, "Other", a white rectangle at 6 s
     // for 2 s on layer 2, and notes. The second makes Clip red and rewrites the notes, and with changeOther makes Other
@@ -320,11 +390,20 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         };
         var otherShape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.White) } };
         other.AddObject(otherShape);
-        await CommitAsync("first", (ClipPath, ToBytes(clip)), (OtherPath, ToBytes(other)), (NotesPath, Encoding.UTF8.GetBytes("first notes\n")));
+        await CommitAsync(
+            "first",
+            (ClipPath, ToBytes(clip)),
+            (OtherPath, ToBytes(other)),
+            (NotesPath, Encoding.UTF8.GetBytes("first notes\n"))
+        );
         string first = await GetHeadCommitAsync();
 
         ((SolidColorBrush)clipShape.Fill.Value!).Color.Value = Colors.Red;
-        List<(string, byte[])> files = [(ClipPath, ToBytes(clip)), (NotesPath, Encoding.UTF8.GetBytes("second notes\n"))];
+        List<(string, byte[])> files =
+        [
+            (ClipPath, ToBytes(clip)),
+            (NotesPath, Encoding.UTF8.GetBytes("second notes\n")),
+        ];
         if (changeOther)
         {
             ((SolidColorBrush)otherShape.Fill.Value!).Color.Value = Colors.Blue;
@@ -357,8 +436,7 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         }
     }
 
-    private async Task<string> GetHeadCommitAsync()
-        => (await RunGitAsync("rev-parse", "HEAD")).Stdout.Trim();
+    private async Task<string> GetHeadCommitAsync() => (await RunGitAsync("rev-parse", "HEAD")).Stdout.Trim();
 
     // The scene's file sits beside the element files, so their changes group under it.
     private async Task<Fixture> CreateFixtureAsync(params Element[] liveElements)
@@ -374,16 +452,23 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         }
 
         var service = new NotifyingGitService(
-            new GitCliVersionControlService(CreateInstalledLocator(), Repository, watcher: null, _ => CreateRunner()));
+            new GitCliVersionControlService(CreateInstalledLocator(), Repository, watcher: null, _ => CreateRunner())
+        );
         var locator = new RecordingSceneLocator();
         var context = new Mock<IEditorContext>();
-        context.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService)))
+        context
+            .Setup(x => x.GetService(typeof(Beutl.Services.INotificationService)))
             .Returns(new Beutl.Services.NotificationService());
         context.Setup(x => x.GetService(typeof(ISceneLocator))).Returns(locator);
         context.Setup(x => x.GetService(typeof(Scene))).Returns(scene);
         var source = new ReactivePropertySlim<IProjectVersionControlService?>(service);
         var viewModel = new VersionControlTabViewModel(
-            Mock.Of<ToolTabExtension>(), context.Object, source, versionControlCoordinator: null, action => action());
+            Mock.Of<ToolTabExtension>(),
+            context.Object,
+            source,
+            versionControlCoordinator: null,
+            action => action()
+        );
         await viewModel.Initialization;
         return new Fixture(service, source, viewModel, locator, scene);
     }
@@ -395,7 +480,8 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         ReactivePropertySlim<IProjectVersionControlService?> source,
         VersionControlTabViewModel viewModel,
         RecordingSceneLocator locator,
-        Scene scene) : IAsyncDisposable
+        Scene scene
+    ) : IAsyncDisposable
     {
         public NotifyingGitService Service { get; } = service;
 
@@ -405,8 +491,8 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
 
         public Scene Scene { get; } = scene;
 
-        public VersionControlCommitViewModel Find(string sha)
-            => ViewModel.Commits.Single(commit => commit.Commit.Sha == sha);
+        public VersionControlCommitViewModel Find(string sha) =>
+            ViewModel.Commits.Single(commit => commit.Commit.Sha == sha);
 
         public async Task SelectAsync(string sha)
         {
@@ -426,7 +512,9 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
 
     // The real service, with status notifications the test raises and a listing of a version's changes it can hold.
     private sealed class NotifyingGitService(GitCliVersionControlService inner)
-        : IProjectVersionControlService, IProjectRevisionReader, IDisposable
+        : IProjectVersionControlService,
+            IProjectRevisionReader,
+            IDisposable
     {
         private long _sequence;
 
@@ -442,44 +530,56 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         public async Task RaiseWorktreeStatusAsync()
         {
             WorkspaceStatus status = await inner.GetStatusAsync(CancellationToken.None);
-            StatusChanged?.Invoke(this, status with
-            {
-                NotificationSequence = ++_sequence,
-                ChangeKind = RepositoryChangeKind.Worktree,
-            });
+            StatusChanged?.Invoke(
+                this,
+                status with
+                {
+                    NotificationSequence = ++_sequence,
+                    ChangeKind = RepositoryChangeKind.Worktree,
+                }
+            );
         }
 
-        public Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken)
-            => inner.GetAvailabilityAsync(cancellationToken);
+        public Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken) =>
+            inner.GetAvailabilityAsync(cancellationToken);
 
-        public Task<WorkspaceStatus> GetStatusAsync(CancellationToken cancellationToken)
-            => inner.GetStatusAsync(cancellationToken);
+        public Task<WorkspaceStatus> GetStatusAsync(CancellationToken cancellationToken) =>
+            inner.GetStatusAsync(cancellationToken);
 
-        public Task<IReadOnlyList<CommitInfo>> GetHistoryAsync(int skip, int take, CancellationToken cancellationToken)
-            => inner.GetHistoryAsync(skip, take, cancellationToken);
+        public Task<IReadOnlyList<CommitInfo>> GetHistoryAsync(
+            int skip,
+            int take,
+            CancellationToken cancellationToken
+        ) => inner.GetHistoryAsync(skip, take, cancellationToken);
 
-        public Task<IReadOnlyList<FileChange>> GetCommitFilesAsync(string sha, CancellationToken cancellationToken)
-            => inner.GetCommitFilesAsync(sha, cancellationToken);
+        public Task<IReadOnlyList<FileChange>> GetCommitFilesAsync(string sha, CancellationToken cancellationToken) =>
+            inner.GetCommitFilesAsync(sha, cancellationToken);
 
-        public Task<string> GetDiffAsync(string sha, string? path, CancellationToken cancellationToken)
-            => inner.GetDiffAsync(sha, path, cancellationToken);
+        public Task<string> GetDiffAsync(string sha, string? path, CancellationToken cancellationToken) =>
+            inner.GetDiffAsync(sha, path, cancellationToken);
 
-        public Task<IReadOnlyList<BranchInfo>> GetBranchesAsync(CancellationToken cancellationToken)
-            => inner.GetBranchesAsync(cancellationToken);
+        public Task<IReadOnlyList<BranchInfo>> GetBranchesAsync(CancellationToken cancellationToken) =>
+            inner.GetBranchesAsync(cancellationToken);
 
-        public Task<IReadOnlyList<RemoteInfo>> GetRemotesAsync(CancellationToken cancellationToken)
-            => inner.GetRemotesAsync(cancellationToken);
+        public Task<IReadOnlyList<RemoteInfo>> GetRemotesAsync(CancellationToken cancellationToken) =>
+            inner.GetRemotesAsync(cancellationToken);
 
         public Task<IReadOnlyDictionary<string, byte[]?>> ReadFilesAsync(
-            ProjectRevision revision, IReadOnlyCollection<string> paths, CancellationToken cancellationToken)
-            => inner.ReadFilesAsync(revision, paths, cancellationToken);
+            ProjectRevision revision,
+            IReadOnlyCollection<string> paths,
+            CancellationToken cancellationToken
+        ) => inner.ReadFilesAsync(revision, paths, cancellationToken);
 
         public Task<IReadOnlyList<FileChange>> GetChangesAgainstWorkingTreeAsync(
-            ProjectRevision revision, CancellationToken cancellationToken)
-            => inner.GetChangesAgainstWorkingTreeAsync(revision, cancellationToken);
+            ProjectRevision revision,
+            CancellationToken cancellationToken
+        ) => inner.GetChangesAgainstWorkingTreeAsync(revision, cancellationToken);
 
         public async Task<IReadOnlyList<FileChange>> GetChangesBetweenAsync(
-            ProjectRevision from, ProjectRevision to, CancellationToken cancellationToken)
+            ProjectRevision from,
+            ProjectRevision to,
+            CancellationToken cancellationToken
+        )
         {
             ChangesBetweenCalls++;
             if (HoldNextChangesBetween is { } hold)
@@ -492,8 +592,10 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         }
 
         public Task<string> GetDiffAgainstWorkingTreeAsync(
-            ProjectRevision revision, string path, CancellationToken cancellationToken)
-            => inner.GetDiffAgainstWorkingTreeAsync(revision, path, cancellationToken);
+            ProjectRevision revision,
+            string path,
+            CancellationToken cancellationToken
+        ) => inner.GetDiffAgainstWorkingTreeAsync(revision, path, cancellationToken);
 
         public void Dispose() => inner.Dispose();
     }

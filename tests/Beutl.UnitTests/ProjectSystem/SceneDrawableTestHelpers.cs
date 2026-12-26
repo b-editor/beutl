@@ -28,7 +28,7 @@ internal static class SceneDrawableTestHelpers
             Length = { Value = MediaTime.FromSeconds(1) },
             IsEnabled = { Value = true },
             ZIndex = { Value = zIndex },
-            Uri = new Uri(Path.Combine(basePath, $"{Guid.NewGuid():N}.layer"))
+            Uri = new Uri(Path.Combine(basePath, $"{Guid.NewGuid():N}.layer")),
         };
         element.AddObject(obj);
         scene.Children.Add(element);
@@ -36,11 +36,14 @@ internal static class SceneDrawableTestHelpers
     }
 
     // A preview renderer without caching over the frame of the nested scene that root recorded.
-    public static RenderNodeRenderer CreateRenderer(RenderNode root, Scene inner)
-        => new(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, inner.FrameSize.Value.Width, inner.FrameSize.Value.Height),
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+    public static RenderNodeRenderer CreateRenderer(RenderNode root, Scene inner) =>
+        new(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, inner.FrameSize.Value.Width, inner.FrameSize.Value.Height),
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
 }

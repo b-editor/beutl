@@ -12,37 +12,55 @@ public static class ExtrusionTestShapes
     private static readonly Shape[] s_shapes =
     [
         new("Square", 100, false, () => Polygon(SKPathFillType.Winding, Square(0, 0, 10, 10))),
-        new("ConcaveL", 64, false, () => Polygon(SKPathFillType.Winding,
-            [(0, 0), (10, 0), (10, 4), (4, 4), (4, 10), (0, 10)])),
-        new("ConcaveC", 90, false, () => Polygon(SKPathFillType.Winding,
-            [(0, 0), (12, 0), (12, 3), (3, 3), (3, 9), (12, 9), (12, 12), (0, 12)])),
-        new("SquareWithHole", 800, false, () => Polygon(SKPathFillType.EvenOdd,
-            Square(0, 0, 30, 30), Square(10, 10, 20, 20))),
-        new("SquareWithReversedHoleUnderWinding", 800, false, () => Polygon(SKPathFillType.Winding,
-            Square(0, 0, 30, 30), Square(10, 10, 20, 20, clockwise: false))),
-        new("TwoHoles", 620, false, () => Polygon(SKPathFillType.EvenOdd,
-            Square(0, 0, 30, 30), Square(5, 5, 12, 25), Square(18, 5, 25, 25))),
-        new("IslandInsideHole", 600, false, () => Polygon(SKPathFillType.EvenOdd,
-            Square(0, 0, 30, 30), Square(5, 5, 25, 25), Square(10, 10, 20, 20))),
-        new("HoleTouchingOuterAtVertex", 92, true, () => Polygon(SKPathFillType.EvenOdd,
-            Square(0, 0, 10, 10), [(5, 0), (7, 4), (3, 4)])),
-        new("HoleTouchingEverySide", 50, true, () => Polygon(SKPathFillType.EvenOdd,
-            Square(0, 0, 10, 10), [(5, 0), (10, 5), (5, 10), (0, 5)])),
-        new("HolesTouchingAtCorner", 738, true, () => Polygon(SKPathFillType.EvenOdd,
-            Square(0, 0, 30, 30), Square(6, 6, 15, 15), Square(15, 15, 24, 24))),
-        new("SquaresTouchingAtCorner", 200, true, () => Polygon(SKPathFillType.Winding,
-            Square(0, 0, 10, 10), Square(10, 10, 20, 20))),
-        new("CollinearAndDuplicatePoints", 100, false, () => Polygon(SKPathFillType.Winding,
-            [(0, 0), (5, 0), (5, 0), (10, 0), (10, 5), (10, 10), (0, 10), (0, 10), (0, 5)])),
-        new("OverlappingRectanglesUnderWinding", 700, false, () => Polygon(SKPathFillType.Winding,
-            Square(0, 0, 20, 20), Square(10, 10, 30, 30))),
-        new("OverlappingRectanglesUnderEvenOdd", 600, true, () => Polygon(SKPathFillType.EvenOdd,
-            Square(0, 0, 20, 20), Square(10, 10, 30, 30))),
-        new("SelfIntersectingBowTie", 50, true, () => Polygon(SKPathFillType.Winding,
-            [(0, 0), (10, 10), (10, 0), (0, 10)])),
+        new("ConcaveL", 64, false, () =>
+            Polygon(SKPathFillType.Winding, [(0, 0), (10, 0), (10, 4), (4, 4), (4, 10), (0, 10)])
+        ),
+        new("ConcaveC", 90, false, () =>
+            Polygon(SKPathFillType.Winding, [(0, 0), (12, 0), (12, 3), (3, 3), (3, 9), (12, 9), (12, 12), (0, 12)])
+        ),
+        new("SquareWithHole", 800, false, () =>
+            Polygon(SKPathFillType.EvenOdd, Square(0, 0, 30, 30), Square(10, 10, 20, 20))
+        ),
+        new("SquareWithReversedHoleUnderWinding", 800, false, () =>
+            Polygon(SKPathFillType.Winding, Square(0, 0, 30, 30), Square(10, 10, 20, 20, clockwise: false))
+        ),
+        new("TwoHoles", 620, false, () =>
+            Polygon(SKPathFillType.EvenOdd, Square(0, 0, 30, 30), Square(5, 5, 12, 25), Square(18, 5, 25, 25))
+        ),
+        new("IslandInsideHole", 600, false, () =>
+            Polygon(SKPathFillType.EvenOdd, Square(0, 0, 30, 30), Square(5, 5, 25, 25), Square(10, 10, 20, 20))
+        ),
+        new("HoleTouchingOuterAtVertex", 92, true, () =>
+            Polygon(SKPathFillType.EvenOdd, Square(0, 0, 10, 10), [(5, 0), (7, 4), (3, 4)])
+        ),
+        new("HoleTouchingEverySide", 50, true, () =>
+            Polygon(SKPathFillType.EvenOdd, Square(0, 0, 10, 10), [(5, 0), (10, 5), (5, 10), (0, 5)])
+        ),
+        new("HolesTouchingAtCorner", 738, true, () =>
+            Polygon(SKPathFillType.EvenOdd, Square(0, 0, 30, 30), Square(6, 6, 15, 15), Square(15, 15, 24, 24))
+        ),
+        new("SquaresTouchingAtCorner", 200, true, () =>
+            Polygon(SKPathFillType.Winding, Square(0, 0, 10, 10), Square(10, 10, 20, 20))
+        ),
+        new("CollinearAndDuplicatePoints", 100, false, () =>
+            Polygon(
+                SKPathFillType.Winding,
+                [(0, 0), (5, 0), (5, 0), (10, 0), (10, 5), (10, 10), (0, 10), (0, 10), (0, 5)]
+            )
+        ),
+        new("OverlappingRectanglesUnderWinding", 700, false, () =>
+            Polygon(SKPathFillType.Winding, Square(0, 0, 20, 20), Square(10, 10, 30, 30))
+        ),
+        new("OverlappingRectanglesUnderEvenOdd", 600, true, () =>
+            Polygon(SKPathFillType.EvenOdd, Square(0, 0, 20, 20), Square(10, 10, 30, 30))
+        ),
+        new("SelfIntersectingBowTie", 50, true, () =>
+            Polygon(SKPathFillType.Winding, [(0, 0), (10, 10), (10, 0), (0, 10)])
+        ),
     ];
 
-    public static IEnumerable<TestCaseData> All => s_shapes.Select(shape => new TestCaseData(shape).SetArgDisplayNames(shape.Name));
+    public static IEnumerable<TestCaseData> All =>
+        s_shapes.Select(shape => new TestCaseData(shape).SetArgDisplayNames(shape.Name));
 
     public static Shape Get(string name) => s_shapes.Single(shape => shape.Name == name);
 
@@ -73,8 +91,10 @@ public static class ExtrusionTestShapes
     /// </summary>
     public static SKPath BlockWithThinArm()
     {
-        return Polygon(SKPathFillType.Winding,
-            [(0, 0), (40, 0), (40, 18), (80, 18), (80, 22), (40, 22), (40, 40), (0, 40)]);
+        return Polygon(
+            SKPathFillType.Winding,
+            [(0, 0), (40, 0), (40, 18), (80, 18), (80, 22), (40, 22), (40, 40), (0, 40)]
+        );
     }
 
     /// <summary>
@@ -92,8 +112,10 @@ public static class ExtrusionTestShapes
     /// </summary>
     public static SKPath Plus()
     {
-        return Polygon(SKPathFillType.Winding,
-            [(4, 0), (8, 0), (8, 4), (12, 4), (12, 8), (8, 8), (8, 12), (4, 12), (4, 8), (0, 8), (0, 4), (4, 4)]);
+        return Polygon(
+            SKPathFillType.Winding,
+            [(4, 0), (8, 0), (8, 4), (12, 4), (12, 8), (8, 8), (8, 12), (4, 12), (4, 8), (0, 8), (0, 4), (4, 4)]
+        );
     }
 
     /// <summary>

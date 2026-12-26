@@ -23,7 +23,12 @@ internal sealed class AgentExport : IRunningOutput, IObservedExport
     private readonly IDisposable _tracking;
 
     internal AgentExport(
-        EditorWorkspace workspace, Scene scene, string outputPath, INotificationService notifications, Guid? agentThreadId = null)
+        EditorWorkspace workspace,
+        Scene scene,
+        string outputPath,
+        INotificationService notifications,
+        Guid? agentThreadId = null
+    )
     {
         _outputPath = outputPath;
         _notifications = notifications;
@@ -78,9 +83,8 @@ internal sealed class AgentExport : IRunningOutput, IObservedExport
     // As for an export of the user's own. A turn can end before its export does, and then no agent says that it is done.
     public void Complete() => Notify(() => ExportNotices.ShowCompleted(_notifications, _outputPath));
 
-    public void Fail(Exception exception)
-        => Notify(() => _notifications.ShowError(
-            MessageStrings.OutputException, $"{Name}: {exception.Message}"));
+    public void Fail(Exception exception) =>
+        Notify(() => _notifications.ShowError(MessageStrings.OutputException, $"{Name}: {exception.Message}"));
 
     public void Dispose() => _tracking.Dispose();
 

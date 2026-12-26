@@ -15,7 +15,8 @@ namespace Beutl.Services;
 
 internal sealed class SharedMediaFoldersChangedEventArgs(
     Beutl.Serialization.SharedMediaFolders previous,
-    Beutl.Serialization.SharedMediaFolders current) : EventArgs
+    Beutl.Serialization.SharedMediaFolders current
+) : EventArgs
 {
     public Beutl.Serialization.SharedMediaFolders Previous { get; } = previous;
 
@@ -49,19 +50,17 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
     private volatile bool _disposed;
 
     public SharedMediaFolderService(EditorConfig editorConfig)
-        : this(editorConfig, installation: null, defaultRoot: null)
-    {
-    }
+        : this(editorConfig, installation: null, defaultRoot: null) { }
 
     public SharedMediaFolderService(EditorConfig editorConfig, GitInstallationLocator installation)
         : this(editorConfig, installation ?? throw new ArgumentNullException(nameof(installation)), defaultRoot: null)
-    {
-    }
+    { }
 
     internal SharedMediaFolderService(
         EditorConfig editorConfig,
         GitInstallationLocator? installation,
-        string? defaultRoot)
+        string? defaultRoot
+    )
     {
         ArgumentNullException.ThrowIfNull(editorConfig);
         _editorConfig = editorConfig;
@@ -85,23 +84,33 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
     public event EventHandler? DownloadsChanged;
 
     // Test seam: replaces creating the hosted repository and connecting its remote.
-    internal Func<string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>?
-        ConnectHostedRemoteForTesting
-    { get; set; }
+    internal Func<
+        string,
+        BeutlApiApplication,
+        AuthenticatedUser,
+        SharedMediaRepository,
+        CancellationToken,
+        Task
+    >? ConnectHostedRemoteForTesting { get; set; }
 
     // Test seam: replaces validating and reconnecting an existing hosted repository when a publish is retried.
-    internal Func<string, string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>?
-        ReconnectHostedRemoteForTesting
-    { get; set; }
+    internal Func<
+        string,
+        string,
+        BeutlApiApplication,
+        AuthenticatedUser,
+        SharedMediaRepository,
+        CancellationToken,
+        Task
+    >? ReconnectHostedRemoteForTesting { get; set; }
 
     // Test seam: replaces the Git runner of the cloner, so tests can hold a download or observe the clone command.
     internal Func<string, IGitCliRunner>? CloneRunnerForTesting { get; set; }
 
-    public string Add(string folderPath)
-        => SharedMediaFolderNaming.Add(_editorConfig.SharedMediaFolders, folderPath);
+    public string Add(string folderPath) => SharedMediaFolderNaming.Add(_editorConfig.SharedMediaFolders, folderPath);
 
-    public void SetLocation(string name, string folderPath)
-        => SharedMediaFolderNaming.SetLocation(_editorConfig.SharedMediaFolders, name, folderPath);
+    public void SetLocation(string name, string folderPath) =>
+        SharedMediaFolderNaming.SetLocation(_editorConfig.SharedMediaFolders, name, folderPath);
 
     public void Remove(string name)
     {
@@ -136,16 +145,20 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
     }
 
     public Task<SharedMediaCloneResult> CloneAsync(
-        string name, string remote, BeutlApiApplication? api, CancellationToken cancellationToken)
-        => CloneAsync(name, remote, Current.GetLocation(name), api, cancellationToken);
+        string name,
+        string remote,
+        BeutlApiApplication? api,
+        CancellationToken cancellationToken
+    ) => CloneAsync(name, remote, Current.GetLocation(name), api, cancellationToken);
 
     public async Task<SharedMediaCloneResult> CloneAsync(
         string name,
         string remote,
         string destination,
         BeutlApiApplication? api,
-        CancellationToken cancellationToken)
-        => await CloneInternalAsync(name, remote, destination, api, cloneOverride: null, cancellationToken)
+        CancellationToken cancellationToken
+    ) =>
+        await CloneInternalAsync(name, remote, destination, api, cloneOverride: null, cancellationToken)
             .ConfigureAwait(false);
 
     // Test seam: replaces the clone itself while keeping the download tracking, registration and arrival.
@@ -154,19 +167,34 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         string remote,
         string destination,
         BeutlApiApplication? api,
-        Func<string, string, string, IProgress<string>, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>
-            cloneOverride,
-        CancellationToken cancellationToken)
-        => CloneInternalAsync(name, remote, destination, api, cloneOverride, cancellationToken);
+        Func<
+            string,
+            string,
+            string,
+            IProgress<string>,
+            BeutlApiApplication?,
+            CancellationToken,
+            Task<SharedMediaCloneResult>
+        > cloneOverride,
+        CancellationToken cancellationToken
+    ) => CloneInternalAsync(name, remote, destination, api, cloneOverride, cancellationToken);
 
     private async Task<SharedMediaCloneResult> CloneInternalAsync(
         string name,
         string remote,
         string destination,
         BeutlApiApplication? api,
-        Func<string, string, string, IProgress<string>, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
-            cloneOverride,
-        CancellationToken cancellationToken)
+        Func<
+            string,
+            string,
+            string,
+            IProgress<string>,
+            BeutlApiApplication?,
+            CancellationToken,
+            Task<SharedMediaCloneResult>
+        >? cloneOverride,
+        CancellationToken cancellationToken
+    )
     {
         destination = SharedMediaFolderNaming.Normalize(destination);
         ActiveDownload active;
@@ -177,7 +205,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             {
                 active = new ActiveDownload(
                     new SharedMediaDownload(name, destination),
-                    new TaskCompletionSource<SharedMediaCloneResult>(TaskCreationOptions.RunContinuationsAsynchronously));
+                    new TaskCompletionSource<SharedMediaCloneResult>(TaskCreationOptions.RunContinuationsAsynchronously)
+                );
                 _downloads.Add(name, active);
                 _downloadFailures.Remove(name);
                 started = true;
@@ -229,16 +258,22 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
     }
 
     public async Task<string> ResolvePickedDestinationAsync(
-        string name, string remote, string pickedFolder, CancellationToken cancellationToken)
+        string name,
+        string remote,
+        string pickedFolder,
+        CancellationToken cancellationToken
+    )
     {
         string picked = SharedMediaFolderNaming.Normalize(pickedFolder);
         // A folder Git cannot examine is not this repository; the download then reports why it cannot proceed.
         if (await IsSameRepositoryTopAsync(picked, remote, cancellationToken).ConfigureAwait(false))
             return picked;
 
-        if (Directory.Exists(picked)
+        if (
+            Directory.Exists(picked)
             && !IsDestinationOccupied(picked)
-            && string.Equals(Path.GetFileName(picked), name, PathBoundary.Comparison))
+            && string.Equals(Path.GetFileName(picked), name, PathBoundary.Comparison)
+        )
         {
             return picked;
         }
@@ -251,9 +286,17 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         string remote,
         string destination,
         BeutlApiApplication? api,
-        Func<string, string, string, IProgress<string>, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
-            cloneOverride,
-        ActiveDownload active)
+        Func<
+            string,
+            string,
+            string,
+            IProgress<string>,
+            BeutlApiApplication?,
+            CancellationToken,
+            Task<SharedMediaCloneResult>
+        >? cloneOverride,
+        ActiveDownload active
+    )
     {
         SharedMediaDownload download = active.Download;
         CancellationToken token = download.Token;
@@ -270,7 +313,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         catch (Exception ex)
         {
             string reason = ex is GitOperationException { Stderr.Length: 0 }
-                ? Strings.HostedGit_CloneFailed : ex.Message;
+                ? Strings.HostedGit_CloneFailed
+                : ex.Message;
             SetDownloadFailure(name, reason);
             result = new SharedMediaCloneResult.Failed(reason);
         }
@@ -278,8 +322,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         {
             lock (_downloadsLock)
             {
-                if (_downloads.TryGetValue(name, out ActiveDownload? current)
-                    && ReferenceEquals(current, active))
+                if (_downloads.TryGetValue(name, out ActiveDownload? current) && ReferenceEquals(current, active))
                 {
                     _downloads.Remove(name);
                 }
@@ -297,9 +340,17 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         string destination,
         BeutlApiApplication? api,
         SharedMediaDownload download,
-        Func<string, string, string, IProgress<string>, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
-            cloneOverride,
-        CancellationToken token)
+        Func<
+            string,
+            string,
+            string,
+            IProgress<string>,
+            BeutlApiApplication?,
+            CancellationToken,
+            Task<SharedMediaCloneResult>
+        >? cloneOverride,
+        CancellationToken token
+    )
     {
         if (await IsSameRepositoryTopAsync(destination, remote, token).ConfigureAwait(false))
         {
@@ -321,7 +372,13 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             {
                 var overrideProgress = new DownloadProgress(download);
                 SharedMediaCloneResult overrideResult = await cloneOverride(
-                        name, remote, destination, overrideProgress, api, token)
+                        name,
+                        remote,
+                        destination,
+                        overrideProgress,
+                        api,
+                        token
+                    )
                     .ConfigureAwait(false);
                 switch (overrideResult)
                 {
@@ -349,7 +406,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             catch (Exception ex)
             {
                 string reason = ex is GitOperationException { Stderr.Length: 0 }
-                    ? Strings.HostedGit_CloneFailed : ex.Message;
+                    ? Strings.HostedGit_CloneFailed
+                    : ex.Message;
                 SetDownloadFailure(name, reason);
                 return new SharedMediaCloneResult.Failed(reason);
             }
@@ -374,17 +432,23 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                     return new SharedMediaCloneResult.SignInRequired();
 
                 HostedGitRepositoryService service = api.GetResource<HostedGitRepositoryService>();
-                GitRepositorySummary repository = await service.GetAsync(id, token, owner)
+                GitRepositorySummary repository = await service.GetAsync(id, token, owner).ConfigureAwait(false);
+                await HostedGitRepositoryConnection
+                    .ConfigureAsync(
+                        service,
+                        owner,
+                        repository,
+                        (hostedRemote, ct) =>
+                            cloner.CloneAsync(hostedRemote, destination, revision: null, progress, ct),
+                        token
+                    )
                     .ConfigureAwait(false);
-                await HostedGitRepositoryConnection.ConfigureAsync(service, owner, repository,
-                    (hostedRemote, ct) => cloner.CloneAsync(
-                        hostedRemote, destination, revision: null, progress, ct),
-                    token).ConfigureAwait(false);
             }
             else
             {
-                await cloner.CloneAsync(remote, destination, progress: progress,
-                    cancellationToken: token).ConfigureAwait(false);
+                await cloner
+                    .CloneAsync(remote, destination, progress: progress, cancellationToken: token)
+                    .ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -394,7 +458,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         catch (Exception ex)
         {
             string reason = ex is GitOperationException { Stderr.Length: 0 }
-                ? Strings.HostedGit_CloneFailed : ex.Message;
+                ? Strings.HostedGit_CloneFailed
+                : ex.Message;
             SetDownloadFailure(name, reason);
             return new SharedMediaCloneResult.Failed(reason);
         }
@@ -405,14 +470,17 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
     }
 
     private async Task<bool> IsSameRepositoryTopAsync(
-        string destination, string remote, CancellationToken cancellationToken)
+        string destination,
+        string remote,
+        CancellationToken cancellationToken
+    )
     {
         if (_installation is null)
             return false;
         try
         {
-            using SharedMediaRepository? repository = await SharedMediaRepository.OpenAsync(
-                    _installation, destination, cancellationToken)
+            using SharedMediaRepository? repository = await SharedMediaRepository
+                .OpenAsync(_installation, destination, cancellationToken)
                 .ConfigureAwait(false);
             if (repository is not { IsRepositoryTop: true })
                 return false;
@@ -442,7 +510,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             return string.Equals(
                 GitRemoteUrl.Parse(origin).Url,
                 GitRemoteUrl.Parse(remote).Url,
-                StringComparison.Ordinal);
+                StringComparison.Ordinal
+            );
         }
         catch (ArgumentException)
         {
@@ -473,7 +542,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         {
             await Dispatcher.UIThread.InvokeAsync(
                 () => SharedMediaFolderNaming.SetLocation(_editorConfig.SharedMediaFolders, name, destination),
-                DispatcherPriority.Normal);
+                DispatcherPriority.Normal
+            );
         }
 
         await RefreshRemotesAsync(CancellationToken.None).ConfigureAwait(false);
@@ -496,7 +566,10 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         }
     }
 
-    private sealed class ActiveDownload(SharedMediaDownload download, TaskCompletionSource<SharedMediaCloneResult> completion)
+    private sealed class ActiveDownload(
+        SharedMediaDownload download,
+        TaskCompletionSource<SharedMediaCloneResult> completion
+    )
     {
         public SharedMediaDownload Download { get; } = download;
 
@@ -513,7 +586,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         BeutlApiApplication? api,
         Func<CancellationToken, Task<GitIdentity?>>? requestIdentity,
         IProgress<string>? progress,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         SharedMediaRepository? media = null;
         try
@@ -544,16 +618,25 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                 string? existingRemote = rawRemote is null ? null : SharedMediaRepository.WithoutCredentials(rawRemote);
                 if (!string.IsNullOrEmpty(existingRemote))
                 {
-                    if (!HostedGitRemoteUrl.TryGetRepositoryId(existingRemote, out _)
-                        || await media.HasConfiguredUpstreamAsync(ct).ConfigureAwait(false))
+                    if (
+                        !HostedGitRemoteUrl.TryGetRepositoryId(existingRemote, out _)
+                        || await media.HasConfiguredUpstreamAsync(ct).ConfigureAwait(false)
+                    )
                     {
                         return new SharedMediaPublishResult.AlreadyHasRemote(existingRemote);
                     }
 
                     // The first push to this hosted repository did not finish, so the origin it kept is pushed
                     // again rather than creating another repository or reporting AlreadyHasRemote.
-                    Func<string, string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>
-                        reconnect = ReconnectHostedRemoteForTesting ?? ReconnectHostedRemoteAsync;
+                    Func<
+                        string,
+                        string,
+                        BeutlApiApplication,
+                        AuthenticatedUser,
+                        SharedMediaRepository,
+                        CancellationToken,
+                        Task
+                    > reconnect = ReconnectHostedRemoteForTesting ?? ReconnectHostedRemoteAsync;
                     await reconnect(existingRemote, rawRemote ?? existingRemote, api, owner, media, ct)
                         .ConfigureAwait(false);
                     alreadyLinkedToHostedRemote = true;
@@ -563,11 +646,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             {
                 try
                 {
-                    media = await SharedMediaRepository.InitializeAsync(
-                            _installation,
-                            location,
-                            identity: null,
-                            ct)
+                    media = await SharedMediaRepository
+                        .InitializeAsync(_installation, location, identity: null, ct)
                         .ConfigureAwait(false);
                 }
                 catch (GitIdentityRequiredException ex)
@@ -578,15 +658,22 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                     if (identity is null)
                         return new SharedMediaPublishResult.Failed(ex.Message);
 
-                    media = await SharedMediaRepository.InitializeAsync(_installation, location, identity, ct)
+                    media = await SharedMediaRepository
+                        .InitializeAsync(_installation, location, identity, ct)
                         .ConfigureAwait(false);
                 }
             }
 
             if (!alreadyLinkedToHostedRemote)
             {
-                Func<string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>
-                    connect = ConnectHostedRemoteForTesting ?? ConnectHostedRemoteAsync;
+                Func<
+                    string,
+                    BeutlApiApplication,
+                    AuthenticatedUser,
+                    SharedMediaRepository,
+                    CancellationToken,
+                    Task
+                > connect = ConnectHostedRemoteForTesting ?? ConnectHostedRemoteAsync;
                 await connect(name, api, owner, media, ct).ConfigureAwait(false);
             }
 
@@ -608,8 +695,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                     // Keep the original push failure if refreshing the folder state also fails.
                 }
 
-                return new SharedMediaPublishResult.Failed(
-                    VersionControlTabViewModel.GetRemoteResultMessage(push));
+                return new SharedMediaPublishResult.Failed(VersionControlTabViewModel.GetRemoteResultMessage(push));
             }
 
             await RefreshRemotesAsync(ct).ConfigureAwait(false);
@@ -617,8 +703,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             {
                 // The push transferred the files, but the upstream could not be recorded, so the folder is not
                 // publishable yet. Report a recoverable failure so Settings keeps Finish publishing visible.
-                return new SharedMediaPublishResult.Failed(
-                    SettingsStrings.SharedMediaFolder_PublishUpstreamMissing);
+                return new SharedMediaPublishResult.Failed(SettingsStrings.SharedMediaFolder_PublishUpstreamMissing);
             }
 
             string? remote = Current.GetRemote(name);
@@ -642,8 +727,10 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
 
     // The identity prompt is a flyout, which has to be made on the UI thread, while this runs on Git's continuations.
     private static Task<GitIdentity?> RequestIdentityOnUiThreadAsync(
-        Func<CancellationToken, Task<GitIdentity?>> requestIdentity, CancellationToken cancellationToken)
-        => Dispatcher.UIThread.CheckAccess()
+        Func<CancellationToken, Task<GitIdentity?>> requestIdentity,
+        CancellationToken cancellationToken
+    ) =>
+        Dispatcher.UIThread.CheckAccess()
             ? requestIdentity(cancellationToken)
             : Dispatcher.UIThread.InvokeAsync(() => requestIdentity(cancellationToken), DispatcherPriority.Normal);
 
@@ -652,7 +739,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         BeutlApiApplication api,
         AuthenticatedUser owner,
         SharedMediaRepository media,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         HostedGitRepositoryService service = api.GetResource<HostedGitRepositoryService>();
         (string Owner, string Name) key = (owner.Profile.Id, name.Trim());
@@ -668,18 +756,21 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
 
         // A folder that holds a Beutl project stays a project on Beutl Hosted Git, so the project lists keep showing it,
         // as they do for such a folder that was uploaded before repositories had a kind.
-        string kind = GitRepositoryCloner.FindProjectFiles(Current.GetLocation(name), cancellationToken).Count == 0
-            ? GitRepositoryKinds.Media
-            : GitRepositoryKinds.Project;
-        GitRepositorySummary repository = await service.CreateAsync(
-                name, kind, creationId, owner, cancellationToken)
+        string kind =
+            GitRepositoryCloner.FindProjectFiles(Current.GetLocation(name), cancellationToken).Count == 0
+                ? GitRepositoryKinds.Media
+                : GitRepositoryKinds.Project;
+        GitRepositorySummary repository = await service
+            .CreateAsync(name, kind, creationId, owner, cancellationToken)
             .ConfigureAwait(false);
-        await HostedGitRepositoryConnection.ConfigureAsync(
+        await HostedGitRepositoryConnection
+            .ConfigureAsync(
                 service,
                 owner,
                 repository,
                 (remote, token) => media.SetRemoteAsync(remote, token),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         lock (_creationIdsLock)
         {
@@ -697,7 +788,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         BeutlApiApplication api,
         AuthenticatedUser owner,
         SharedMediaRepository media,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id))
             throw new InvalidOperationException(Strings.HostedGit_InvalidRepositoryUrl);
@@ -707,12 +799,14 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         if (!HostedGitRemoteUrl.TryParseAdvertised(remote, repository, out _))
             throw new InvalidOperationException(Strings.HostedGit_PushDestinationMismatch);
 
-        await HostedGitRepositoryConnection.ConfigureAsync(
+        await HostedGitRepositoryConnection
+            .ConfigureAsync(
                 service,
                 owner,
                 repository,
                 (hostedRemote, token) => media.SetRemoteAsync(hostedRemote, rawOrigin, token),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
@@ -745,7 +839,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
     {
         lock (_refreshLock)
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _disposed = true;
             CancellationTokenSource? cancellation = _refreshCancellation;
             _refreshCancellation = null;
@@ -757,7 +852,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
 
     private void OnFoldersChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         Beutl.Serialization.SharedMediaFolders previous = _current;
         Beutl.Serialization.SharedMediaFolders current = CreateFolders();
         _current = current;
@@ -768,14 +864,15 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         }
     }
 
-    private SharedMediaFolders CreateFolders()
-        => _defaultRoot is null
+    private SharedMediaFolders CreateFolders() =>
+        _defaultRoot is null
             ? _editorConfig.CreateSharedMediaFolders()
             : new SharedMediaFolders(_editorConfig.SharedMediaFolders, _defaultRoot);
 
     private async Task RefreshRemotesCoreAsync(
         CancellationTokenSource cancellation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         CancellationToken token = cancellation.Token;
         try
@@ -846,10 +943,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                using SharedMediaRepository? repository = await SharedMediaRepository.OpenAsync(
-                        _installation!,
-                        location,
-                        cancellationToken)
+                using SharedMediaRepository? repository = await SharedMediaRepository
+                    .OpenAsync(_installation!, location, cancellationToken)
                     .ConfigureAwait(false);
                 if (repository is null || !repository.IsRepositoryTop)
                 {
@@ -864,7 +959,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                     {
                         try
                         {
-                            unpublished = !await repository.HasConfiguredUpstreamAsync(cancellationToken)
+                            unpublished = !await repository
+                                .HasConfiguredUpstreamAsync(cancellationToken)
                                 .ConfigureAwait(false);
                         }
                         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -905,8 +1001,10 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                 return;
             }
 
-            if (!RemotesDiffer(folders.Remotes, found)
-                && folders.UnpublishedHostedFolders.SetEquals(unpublishedHostedFolders))
+            if (
+                !RemotesDiffer(folders.Remotes, found)
+                && folders.UnpublishedHostedFolders.SetEquals(unpublishedHostedFolders)
+            )
             {
                 return;
             }
@@ -924,7 +1022,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
 
     private static bool RemotesDiffer(
         IReadOnlyDictionary<string, string> previous,
-        IReadOnlyDictionary<string, string> current)
+        IReadOnlyDictionary<string, string> current
+    )
     {
         if (previous.Count != current.Count)
         {
@@ -933,8 +1032,10 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
 
         foreach (KeyValuePair<string, string> pair in previous)
         {
-            if (!current.TryGetValue(pair.Key, out string? remote)
-                || !string.Equals(pair.Value, remote, StringComparison.Ordinal))
+            if (
+                !current.TryGetValue(pair.Key, out string? remote)
+                || !string.Equals(pair.Value, remote, StringComparison.Ordinal)
+            )
             {
                 return true;
             }

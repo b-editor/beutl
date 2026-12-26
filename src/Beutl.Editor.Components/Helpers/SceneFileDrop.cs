@@ -17,8 +17,8 @@ internal static class SceneFileDrop
 {
     private static readonly ILogger s_logger = Log.CreateLogger(nameof(SceneFileDrop));
 
-    public static string[] GetLocalPaths(IEnumerable<IStorageItem>? items)
-        => items?.OfType<IStorageFile>().Select(file => file.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
+    public static string[] GetLocalPaths(IEnumerable<IStorageItem>? items) =>
+        items?.OfType<IStorageFile>().Select(file => file.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
 
     public static async Task AddAsync(
         IEditorContext editor,
@@ -31,12 +31,14 @@ internal static class SceneFileDrop
         TimelineTabViewModel? timeline,
         Point? position = null,
         StorageDragData? storage = null,
-        Func<ElementDescription, ElementDescription>? place = null)
+        Func<ElementDescription, ElementDescription>? place = null
+    )
     {
         var notifications = editor.GetRequiredService<INotificationService>();
         try
         {
-            using var fileWrite = storage is null ? null
+            using var fileWrite = storage is null
+                ? null
                 : HostProjectFileWriteAdmission.Resolve(editor)?.TryBeginProjectFileWrite();
             if (storage is not null && fileWrite is null)
             {
@@ -47,9 +49,16 @@ internal static class SceneFileDrop
             using var import = storage is null ? null : await storage.ImportToSceneAsync(scene);
             var importer = editor.GetRequiredService<SceneFileImporter>();
             SceneFileImportResult? result = await importer.AddAsync(
-                scene, import?.Paths ?? files, start, layer, position,
-                templates => captionChooser.ChooseAsync(target, templates), place);
-            if (result is null) return;
+                scene,
+                import?.Paths ?? files,
+                start,
+                layer,
+                position,
+                templates => captionChooser.ChooseAsync(target, templates),
+                place
+            );
+            if (result is null)
+                return;
 
             if (!result.AddResult.IsSuccess)
             {
@@ -93,7 +102,8 @@ internal static class SceneFileDrop
     internal static void ReportFailure(
         INotificationService notifications,
         ElementAddFailure? failure,
-        ILogger? logger = null)
+        ILogger? logger = null
+    )
     {
         switch (failure)
         {
@@ -111,10 +121,7 @@ internal static class SceneFileDrop
                 notifications.ShowWarning(Strings.AddElement, Strings.Unsupported);
                 break;
             default:
-                (logger ?? s_logger).LogError(
-                    failure?.Exception,
-                    "Failed to add elements: {FailureId}",
-                    failure?.Id);
+                (logger ?? s_logger).LogError(failure?.Exception, "Failed to add elements: {FailureId}", failure?.Id);
                 notifications.ShowError(Strings.AddElement, MessageStrings.UnexpectedError);
                 break;
         }

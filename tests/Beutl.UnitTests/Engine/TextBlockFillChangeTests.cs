@@ -16,6 +16,7 @@ public class TextBlockFillChangeTests
 {
     private const int Width = 400;
     private const int Height = 300;
+
     // The red run has a color of its own, which it keeps while the fill changes.
     private const string Text = "吾輩は<#ff0000>猫</#>である\nAg 縦と横";
 
@@ -69,8 +70,11 @@ public class TextBlockFillChangeTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(laidOutAgain, Is.Not.SameAs(elements));
-            Assert.That(laidOutAgain.Where(element => element.Text != "猫").Select(element => element.Brush),
-                Is.All.SameAs(resource.Fill), "The runs without a color of their own paint with the new fill.");
+            Assert.That(
+                laidOutAgain.Where(element => element.Text != "猫").Select(element => element.Brush),
+                Is.All.SameAs(resource.Fill),
+                "The runs without a color of their own paint with the new fill."
+            );
         }
     }
 
@@ -114,8 +118,11 @@ public class TextBlockFillChangeTests
                 return Render(renderer, fresh);
             });
 
-            Assert.That(second.GetPixelSpan<ushort>().SequenceEqual(first.GetPixelSpan<ushort>()), Is.False,
-                "The fill did not change what was drawn.");
+            Assert.That(
+                second.GetPixelSpan<ushort>().SequenceEqual(first.GetPixelSpan<ushort>()),
+                Is.False,
+                "The fill did not change what was drawn."
+            );
             GoldenImageHarness.AssertByteIdentical(expected, second, "second frame", requireVisibleContent: true);
         }
     }
@@ -130,8 +137,14 @@ public class TextBlockFillChangeTests
 
     private static Bitmap Render(Renderer renderer, TextBlock.Resource resource)
     {
-        renderer.Render(new CompositionFrame([resource], new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
-            new PixelSize(Width, Height), null));
+        renderer.Render(
+            new CompositionFrame(
+                [resource],
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
+                new PixelSize(Width, Height),
+                null
+            )
+        );
         return renderer.Snapshot();
     }
 

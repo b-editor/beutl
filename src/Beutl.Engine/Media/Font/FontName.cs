@@ -20,7 +20,7 @@ internal enum PlatformIDs : ushort
     Macintosh = 1,
     ISO = 2,
     Windows = 3,
-    Custom = 4 // Custom  None
+    Custom = 4, // Custom  None
 }
 
 internal enum KnownNameIds : ushort
@@ -31,7 +31,12 @@ internal enum KnownNameIds : ushort
 }
 
 // A family name record as the name table spells it for one platform and language.
-internal readonly record struct FamilyNameRecord(KnownNameIds NameId, PlatformIDs Platform, ushort LanguageId, string Value);
+internal readonly record struct FamilyNameRecord(
+    KnownNameIds NameId,
+    PlatformIDs Platform,
+    ushort LanguageId,
+    string Value
+);
 
 internal record FontName
 {
@@ -40,21 +45,29 @@ internal record FontName
     // A font manager groups faces under one of these names: the typographic family, the WWS family
     // or the legacy family, which may carry a weight such as "Inter Thin".
     private static readonly KnownNameIds[] s_familyNameIds =
-        [KnownNameIds.TypographicFamilyName, KnownNameIds.WwsFamilyName, KnownNameIds.FontFamilyName];
+    [
+        KnownNameIds.TypographicFamilyName,
+        KnownNameIds.WwsFamilyName,
+        KnownNameIds.FontFamilyName,
+    ];
 
     // The family name records in every language the table carries, Unicode and Windows platforms only.
     public IReadOnlyList<FamilyNameRecord> FamilyNames { get; init; } = [];
 
     // sfnt tables store big-endian integers; BinaryReader reads little-endian on every platform.
-    internal static ushort ReadUInt16(BinaryReader reader)
-        => BinaryPrimitives.ReverseEndianness(reader.ReadUInt16());
+    internal static ushort ReadUInt16(BinaryReader reader) => BinaryPrimitives.ReverseEndianness(reader.ReadUInt16());
 
     static System.Text.Encoding AsEncoding(PlatformIDs platform, EncodingIDs id)
     {
         if (platform == PlatformIDs.Windows && (ushort)id is >= 3 and <= 5)
         {
             // The PRC, Big5 and Wansung Windows encodings store names in code pages 936, 950 and 949.
-            int codePage = (ushort)id switch { 3 => 936, 4 => 950, _ => 949 };
+            int codePage = (ushort)id switch
+            {
+                3 => 936,
+                4 => 950,
+                _ => 949,
+            };
             return System.Text.CodePagesEncodingProvider.Instance.GetEncoding(codePage) ?? System.Text.Encoding.UTF8;
         }
 
@@ -78,8 +91,11 @@ internal record FontName
     {
         foreach (KnownNameIds nameId in s_familyNameIds)
         {
-            if (FamilyNames.Any(r => r.NameId == nameId
-                && string.Equals(r.Value, familyName, StringComparison.OrdinalIgnoreCase)))
+            if (
+                FamilyNames.Any(r =>
+                    r.NameId == nameId && string.Equals(r.Value, familyName, StringComparison.OrdinalIgnoreCase)
+                )
+            )
             {
                 return [.. FamilyNames.Where(r => r.NameId == nameId)];
             }
@@ -96,9 +112,12 @@ internal record FontName
         string? usEnglish = null;
         foreach (FamilyNameRecord record in spellings)
         {
-            if (record.Platform != PlatformIDs.Windows) continue;
-            if (record.LanguageId == culture.LCID) return record.Value;
-            if (record.LanguageId == UsEnglishLanguageId) usEnglish ??= record.Value;
+            if (record.Platform != PlatformIDs.Windows)
+                continue;
+            if (record.LanguageId == culture.LCID)
+                return record.Value;
+            if (record.LanguageId == UsEnglishLanguageId)
+                usEnglish ??= record.Value;
         }
 
         return usEnglish;
@@ -139,10 +158,12 @@ internal record FontName
             FamilyNames =
             [
                 .. entry
-                    .Where(item => item.Platform is PlatformIDs.Unicode or PlatformIDs.Windows
+                    .Where(item =>
+                        item.Platform is PlatformIDs.Unicode or PlatformIDs.Windows
                         && s_familyNameIds.Contains(item.Name)
-                        && item.Value.Length > 0)
-                    .Select(item => new FamilyNameRecord(item.Name, item.Platform, item.Language, item.Value))
+                        && item.Value.Length > 0
+                    )
+                    .Select(item => new FamilyNameRecord(item.Name, item.Platform, item.Language, item.Value)),
             ],
         };
     }

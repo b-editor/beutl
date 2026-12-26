@@ -21,24 +21,36 @@ public sealed class ListItemEditorConfirmTests
     public void A_boolean_item_writes_a_confirmed_edit_once()
     {
         Assert.That(
-            WritesForOneConfirmation(false, new PropertyEditorValueChangedEventArgs<bool>(true, false, PropertyEditor.ValueConfirmedEvent)),
-            Is.EqualTo(1));
+            WritesForOneConfirmation(
+                false,
+                new PropertyEditorValueChangedEventArgs<bool>(true, false, PropertyEditor.ValueConfirmedEvent)
+            ),
+            Is.EqualTo(1)
+        );
     }
 
     [AvaloniaTest]
     public void A_string_item_writes_a_confirmed_edit_once()
     {
         Assert.That(
-            WritesForOneConfirmation<string?>("old", new PropertyEditorValueChangedEventArgs<string?>("new", "old", PropertyEditor.ValueConfirmedEvent)),
-            Is.EqualTo(1));
+            WritesForOneConfirmation<string?>(
+                "old",
+                new PropertyEditorValueChangedEventArgs<string?>("new", "old", PropertyEditor.ValueConfirmedEvent)
+            ),
+            Is.EqualTo(1)
+        );
     }
 
     [AvaloniaTest]
     public void A_number_item_writes_a_confirmed_edit_once()
     {
         Assert.That(
-            WritesForOneConfirmation(1f, new PropertyEditorValueChangedEventArgs<float>(2f, 1f, PropertyEditor.ValueConfirmedEvent)),
-            Is.EqualTo(1));
+            WritesForOneConfirmation(
+                1f,
+                new PropertyEditorValueChangedEventArgs<float>(2f, 1f, PropertyEditor.ValueConfirmedEvent)
+            ),
+            Is.EqualTo(1)
+        );
     }
 
     [AvaloniaTest]
@@ -47,8 +59,14 @@ public sealed class ListItemEditorConfirmTests
         Assert.That(
             WritesForOneConfirmation(
                 Colors.White,
-                new PropertyEditorValueChangedEventArgs<AColor>(Avalonia.Media.Colors.Red, Avalonia.Media.Colors.White, PropertyEditor.ValueConfirmedEvent)),
-            Is.EqualTo(1));
+                new PropertyEditorValueChangedEventArgs<AColor>(
+                    Avalonia.Media.Colors.Red,
+                    Avalonia.Media.Colors.White,
+                    PropertyEditor.ValueConfirmedEvent
+                )
+            ),
+            Is.EqualTo(1)
+        );
     }
 
     private static int WritesForOneConfirmation<T>(T initial, RoutedEventArgs confirmation)

@@ -11,17 +11,18 @@ namespace Beutl.Services;
 // project's repository with its own watcher while another project is active, and one more waiting to claim the next
 // project that becomes active or is loaded in the background. The window's menus and title bar act on the coordinator
 // of the active project.
-internal sealed class VersionControlCoordinators :
-    IProjectVersionControlCoordinator,
-    IProjectVersionControlSession,
-    IProjectVersionControlInitializer,
-    IAsyncDisposable,
-    IDisposable
+internal sealed class VersionControlCoordinators
+    : IProjectVersionControlCoordinator,
+        IProjectVersionControlSession,
+        IProjectVersionControlInitializer,
+        IAsyncDisposable,
+        IDisposable
 {
     private readonly ILogger _logger = Log.CreateLogger<VersionControlCoordinators>();
     private readonly EditorService _editorService;
     private readonly Func<VersionControlCoordinator> _create;
     private readonly List<VersionControlCoordinator> _tracking = [];
+
     // Coordinators preparing a project being created, which claim only that project once it opens.
     private readonly List<VersionControlCoordinator> _creating = [];
     private readonly List<Task> _retirements = [];
@@ -32,9 +33,7 @@ internal sealed class VersionControlCoordinators :
     private bool _disposed;
 
     public VersionControlCoordinators(ProjectService projectService, EditorService editorService)
-        : this(editorService, () => new VersionControlCoordinator(projectService, editorService))
-    {
-    }
+        : this(editorService, () => new VersionControlCoordinator(projectService, editorService)) { }
 
     // create makes a coordinator for the editor service, which claims the active project if no other one has.
     internal VersionControlCoordinators(EditorService editorService, Func<VersionControlCoordinator> create)
@@ -48,9 +47,13 @@ internal sealed class VersionControlCoordinators :
             OnClaimed(_standby, EventArgs.Empty);
 
         Active = _active;
-        IsGitAvailable = _active.Select(coordinator => coordinator.IsGitAvailable).Switch()
+        IsGitAvailable = _active
+            .Select(coordinator => coordinator.IsGitAvailable)
+            .Switch()
             .ToReadOnlyReactivePropertySlim(_standby.IsGitAvailable.Value);
-        IsTracked = _active.Select(coordinator => coordinator.IsTracked).Switch()
+        IsTracked = _active
+            .Select(coordinator => coordinator.IsTracked)
+            .Switch()
             .ToReadOnlyReactivePropertySlim(_standby.IsTracked.Value);
         _activeWorkspaceSubscription = editorService.ActiveWorkspace.Subscribe(_ => UpdateActive());
     }
@@ -60,9 +63,9 @@ internal sealed class VersionControlCoordinators :
 
     // The same, read from the active workspace at the moment, so it agrees with the editor service's published
     // version control even while a subscriber of the active workspace is being notified.
-    internal VersionControlCoordinator Current
-        => _editorService.ActiveWorkspace.Value.VersionControl is VersionControlCoordinator active
-           && _tracking.Contains(active)
+    internal VersionControlCoordinator Current =>
+        _editorService.ActiveWorkspace.Value.VersionControl is VersionControlCoordinator active
+        && _tracking.Contains(active)
             ? active
             : _standby;
 
@@ -95,7 +98,10 @@ internal sealed class VersionControlCoordinators :
 
     // A save is snapshotted by the version control of the project it wrote: the one whose files its write reserved,
     // which need not be the active one by the time the save finishes.
-    public Task NotifySavedAsync(IProjectFileWriteLease? completedWrite = null, CancellationToken cancellationToken = default)
+    public Task NotifySavedAsync(
+        IProjectFileWriteLease? completedWrite = null,
+        CancellationToken cancellationToken = default
+    )
     {
         if (completedWrite is not null && EditorWorkspace.OwnerOf(completedWrite) is { } workspace)
         {
@@ -107,50 +113,52 @@ internal sealed class VersionControlCoordinators :
         return Current.NotifySavedAsync(completedWrite, cancellationToken);
     }
 
-    public Task<CommitResult> CommitManualAsync(string message, CancellationToken cancellationToken)
-        => Current.CommitManualAsync(message, cancellationToken);
+    public Task<CommitResult> CommitManualAsync(string message, CancellationToken cancellationToken) =>
+        Current.CommitManualAsync(message, cancellationToken);
 
-    public Task<bool> RestoreAsync(string sha, CancellationToken cancellationToken)
-        => Current.RestoreAsync(sha, cancellationToken);
+    public Task<bool> RestoreAsync(string sha, CancellationToken cancellationToken) =>
+        Current.RestoreAsync(sha, cancellationToken);
 
-    public Task<bool> RestoreToNewBranchAsync(string sha, string branchName, CancellationToken cancellationToken)
-        => Current.RestoreToNewBranchAsync(sha, branchName, cancellationToken);
+    public Task<bool> RestoreToNewBranchAsync(string sha, string branchName, CancellationToken cancellationToken) =>
+        Current.RestoreToNewBranchAsync(sha, branchName, cancellationToken);
 
-    public Task<bool> CreateBranchAsync(string branchName, CancellationToken cancellationToken)
-        => Current.CreateBranchAsync(branchName, cancellationToken);
+    public Task<bool> CreateBranchAsync(string branchName, CancellationToken cancellationToken) =>
+        Current.CreateBranchAsync(branchName, cancellationToken);
 
-    public Task<bool> SwitchBranchAsync(string branchName, CancellationToken cancellationToken)
-        => Current.SwitchBranchAsync(branchName, cancellationToken);
+    public Task<bool> SwitchBranchAsync(string branchName, CancellationToken cancellationToken) =>
+        Current.SwitchBranchAsync(branchName, cancellationToken);
 
-    public Task SetRemoteAsync(GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken)
-        => Current.SetRemoteAsync(remote, expectedOrigin, cancellationToken);
+    public Task SetRemoteAsync(GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken) =>
+        Current.SetRemoteAsync(remote, expectedOrigin, cancellationToken);
 
-    public Task<RemoteOpResult> PruneLocalLfsAsync(CancellationToken cancellationToken)
-        => Current.PruneLocalLfsAsync(cancellationToken);
+    public Task<RemoteOpResult> PruneLocalLfsAsync(CancellationToken cancellationToken) =>
+        Current.PruneLocalLfsAsync(cancellationToken);
 
-    public Task<RemoteOpResult> PushAsync(IProgress<string>? progress, CancellationToken cancellationToken)
-        => Current.PushAsync(progress, cancellationToken);
+    public Task<RemoteOpResult> PushAsync(IProgress<string>? progress, CancellationToken cancellationToken) =>
+        Current.PushAsync(progress, cancellationToken);
 
-    public Task<RemoteOpResult> PullAsync(IProgress<string>? progress, CancellationToken cancellationToken)
-        => Current.PullAsync(progress, cancellationToken);
+    public Task<RemoteOpResult> PullAsync(IProgress<string>? progress, CancellationToken cancellationToken) =>
+        Current.PullAsync(progress, cancellationToken);
 
     public Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
         string sha,
         bool fetch,
-        CancellationToken cancellationToken)
-        => Current.PreviewCombineHistoryAsync(sha, fetch, cancellationToken);
+        CancellationToken cancellationToken
+    ) => Current.PreviewCombineHistoryAsync(sha, fetch, cancellationToken);
 
     public Task<RemoteOpResult> CombineHistoryAsync(
         string sha,
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
-        => Current.CombineHistoryAsync(sha, progress, cancellationToken);
+        CancellationToken cancellationToken
+    ) => Current.CombineHistoryAsync(sha, progress, cancellationToken);
 
-    public Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken = default)
-        => Current.GetAvailabilityAsync(cancellationToken);
+    public Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken = default) =>
+        Current.GetAvailabilityAsync(cancellationToken);
 
-    public Task<bool> InitializeCurrentProjectAsync(Project expectedProject, CancellationToken cancellationToken = default)
-        => Current.InitializeCurrentProjectAsync(expectedProject, cancellationToken);
+    public Task<bool> InitializeCurrentProjectAsync(
+        Project expectedProject,
+        CancellationToken cancellationToken = default
+    ) => Current.InitializeCurrentProjectAsync(expectedProject, cancellationToken);
 
     // The coordinator waiting for a project prepares the new one and is kept for it, so a project activated before the
     // created one opens is claimed by another coordinator rather than taking the prepared repository away.
@@ -168,10 +176,12 @@ internal sealed class VersionControlCoordinators :
     // A creation ended; its coordinator stays only if the created project opened and it claimed it.
     private void OnNewProjectSetupEnded(object? sender, EventArgs e)
     {
-        if (_disposed
+        if (
+            _disposed
             || sender is not VersionControlCoordinator coordinator
             || !_creating.Remove(coordinator)
-            || coordinator.TrackedWorkspace is not null)
+            || coordinator.TrackedWorkspace is not null
+        )
         {
             return;
         }
@@ -222,7 +232,8 @@ internal sealed class VersionControlCoordinators :
         _retirements.Add(retirement);
         _ = retirement.ContinueWith(
             completed => Dispatcher.UIThread.Post(() => _retirements.Remove(completed)),
-            TaskScheduler.Default);
+            TaskScheduler.Default
+        );
     }
 
     private async Task RetireAsync(VersionControlCoordinator coordinator)
@@ -245,8 +256,8 @@ internal sealed class VersionControlCoordinators :
         coordinator.NewProjectSetupEnded -= OnNewProjectSetupEnded;
     }
 
-    private void OnPushSucceeded(object? sender, VersionControlCoordinator.PushSucceededEventArgs e)
-        => PushSucceeded?.Invoke(sender, e);
+    private void OnPushSucceeded(object? sender, VersionControlCoordinator.PushSucceededEventArgs e) =>
+        PushSucceeded?.Invoke(sender, e);
 
     private void UpdateActive()
     {

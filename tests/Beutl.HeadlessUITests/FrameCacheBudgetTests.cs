@@ -23,16 +23,22 @@ public sealed class FrameCacheBudgetTests
             FrameSize,
             new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA),
             Observable.Return(long.MaxValue),
-            budget)
+            budget
+        )
         {
-            IsEnabled = true
+            IsEnabled = true,
         };
     }
 
     private static Bitmap CreateFrame()
     {
-        var info = new SKImageInfo(Side, Side, SKColorType.RgbaF16, SKAlphaType.Premul,
-            SKColorSpace.CreateSrgbLinear());
+        var info = new SKImageInfo(
+            Side,
+            Side,
+            SKColorType.RgbaF16,
+            SKAlphaType.Premul,
+            SKColorSpace.CreateSrgbLinear()
+        );
         var skBitmap = new SKBitmap(info);
         using (var canvas = new SKCanvas(skBitmap))
         {
@@ -57,8 +63,7 @@ public sealed class FrameCacheBudgetTests
         return true;
     }
 
-    private static int CachedFrames(FrameCacheManager manager)
-        => manager.CalculateBlocks().Sum(block => block.Length);
+    private static int CachedFrames(FrameCacheManager manager) => manager.CalculateBlocks().Sum(block => block.Length);
 
     [Test]
     public void One_limit_is_shared_by_every_manager()
@@ -249,19 +254,26 @@ public sealed class FrameCacheBudgetTests
             };
         }
 
-        Task[] tasks = [.. Enumerable.Range(0, 24).Select(index => Task.Run(() =>
-        {
-            FrameCacheManager manager = managers[index % managers.Length];
-            int baseFrame = index * 100;
-            for (int step = 0; step < 50; step++)
-            {
-                Add(manager, baseFrame + step);
-                if (step % 7 == 0 && manager.TryGet(baseFrame + step, out Ref<Bitmap>? cached))
-                    cached.Dispose();
-                if (step % 11 == 0)
-                    manager.DeleteAndUpdateBlocks([(baseFrame + step, baseFrame + step + 1)]);
-            }
-        }))];
+        Task[] tasks =
+        [
+            .. Enumerable
+                .Range(0, 24)
+                .Select(index =>
+                    Task.Run(() =>
+                    {
+                        FrameCacheManager manager = managers[index % managers.Length];
+                        int baseFrame = index * 100;
+                        for (int step = 0; step < 50; step++)
+                        {
+                            Add(manager, baseFrame + step);
+                            if (step % 7 == 0 && manager.TryGet(baseFrame + step, out Ref<Bitmap>? cached))
+                                cached.Dispose();
+                            if (step % 11 == 0)
+                                manager.DeleteAndUpdateBlocks([(baseFrame + step, baseFrame + step + 1)]);
+                        }
+                    })
+                ),
+        ];
 
         await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(30));
 

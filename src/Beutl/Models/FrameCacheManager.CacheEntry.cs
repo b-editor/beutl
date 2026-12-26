@@ -1,10 +1,8 @@
 ﻿using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
-
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Media.Source;
-
 using SkiaSharp;
 
 namespace Beutl.Models;
@@ -148,24 +146,37 @@ public partial class FrameCacheManager
             {
                 // Alpha type is part of the stored representation: the branch below draws into a
                 // Premul surface, so unpremultiplied input that skipped it would be read as premultiplied.
-                if (newSize.Width < size.Width ||
-                    newSize.Height < size.Height ||
-                    bitmap.ColorType != BitmapColorType.Bgra8888 ||
-                    bitmap.AlphaType != BitmapAlphaType.Premul ||
-                    bitmap.ColorSpace != BitmapColorSpace.Srgb)
+                if (
+                    newSize.Width < size.Width
+                    || newSize.Height < size.Height
+                    || bitmap.ColorType != BitmapColorType.Bgra8888
+                    || bitmap.AlphaType != BitmapAlphaType.Premul
+                    || bitmap.ColorSpace != BitmapColorSpace.Srgb
+                )
                 {
                     var newWidth = Math.Min(size.Width, newSize.Width);
                     var newHeight = Math.Min(size.Height, newSize.Height);
-                    var resized = new SKBitmap(new SKImageInfo(
-                        newWidth, newHeight, SKColorType.Bgra8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb()));
+                    var resized = new SKBitmap(
+                        new SKImageInfo(
+                            newWidth,
+                            newHeight,
+                            SKColorType.Bgra8888,
+                            SKAlphaType.Premul,
+                            SKColorSpace.CreateSrgb()
+                        )
+                    );
                     // SKBitmap.Resize cannot dither (it takes no SKPaint) and only DrawImage takes
                     // SKSamplingOptions, so the linear downscale has to go through an SKImage.
                     using (var canvas = new SKCanvas(resized))
                     using (var paint = new SKPaint { BlendMode = SKBlendMode.Src, IsDither = true })
                     using (var image = current.CreateImageWithoutCopy())
                     {
-                        canvas.DrawImage(image, new SKRect(0, 0, newWidth, newHeight),
-                            new SKSamplingOptions(SKFilterMode.Linear), paint);
+                        canvas.DrawImage(
+                            image,
+                            new SKRect(0, 0, newWidth, newHeight),
+                            new SKSamplingOptions(SKFilterMode.Linear),
+                            paint
+                        );
                     }
 
                     var resizedBitmap = Bitmap.FromFixedLayout(resized);
@@ -219,7 +230,8 @@ public partial class FrameCacheManager
             }
             finally
             {
-                if (ownsCurrentBitmap) current.Dispose();
+                if (ownsCurrentBitmap)
+                    current.Dispose();
             }
         }
 

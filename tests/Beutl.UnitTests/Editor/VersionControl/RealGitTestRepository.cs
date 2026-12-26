@@ -8,14 +8,16 @@ public abstract class RealGitTestRepository
 {
     private readonly List<string> _additionalTemporaryDirectories = [];
 
-    protected static readonly IReadOnlyDictionary<string, string?> IsolatedGitEnvironment
-        = new Dictionary<string, string?>
-        {
-            ["GIT_CONFIG_GLOBAL"] = "/dev/null",
-            ["GIT_CONFIG_NOSYSTEM"] = "1",
-            ["GIT_AUTHOR_DATE"] = "2026-01-02T03:04:05Z",
-            ["GIT_COMMITTER_DATE"] = "2026-01-02T03:04:05Z",
-        };
+    protected static readonly IReadOnlyDictionary<string, string?> IsolatedGitEnvironment = new Dictionary<
+        string,
+        string?
+    >
+    {
+        ["GIT_CONFIG_GLOBAL"] = "/dev/null",
+        ["GIT_CONFIG_NOSYSTEM"] = "1",
+        ["GIT_AUTHOR_DATE"] = "2026-01-02T03:04:05Z",
+        ["GIT_COMMITTER_DATE"] = "2026-01-02T03:04:05Z",
+    };
 
     protected string Root { get; private set; } = null!;
 
@@ -37,7 +39,9 @@ public abstract class RealGitTestRepository
         // Fixture preparation does not exercise our Git runner. Write the fixed local settings
         // together instead of starting five extra Git processes for every test. Keep init's
         // platform-specific core settings and a fresh repository for each scenario.
-        await File.AppendAllTextAsync(Path.Combine(Root, ".git", "config"), """
+        await File.AppendAllTextAsync(
+            Path.Combine(Root, ".git", "config"),
+            """
 
             [user]
                 name = Beutl Test
@@ -49,7 +53,8 @@ public abstract class RealGitTestRepository
             [maintenance]
                 auto = false
 
-            """);
+            """
+        );
     }
 
     [TearDown]
@@ -71,21 +76,19 @@ public abstract class RealGitTestRepository
         _additionalTemporaryDirectories.Clear();
     }
 
-    private protected GitCliRunner CreateRunner(TimeSpan? timeout = null)
-        => new(GitPath, timeout ?? TimeSpan.FromSeconds(10), IsolatedGitEnvironment);
+    private protected GitCliRunner CreateRunner(TimeSpan? timeout = null) =>
+        new(GitPath, timeout ?? TimeSpan.FromSeconds(10), IsolatedGitEnvironment);
 
     protected string CreateTemporaryDirectory()
     {
-        string directory = Path.Combine(
-            Path.GetTempPath(),
-            $"beutl-git-extra-{Guid.NewGuid():N}");
+        string directory = Path.Combine(Path.GetTempPath(), $"beutl-git-extra-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         _additionalTemporaryDirectories.Add(directory);
         return directory;
     }
 
-    private protected Task<GitCommandResult> RunGitAsync(params string[] arguments)
-        => Runner.RunAsync(Repository, arguments, GitCommandOptions.Local, CancellationToken.None);
+    private protected Task<GitCommandResult> RunGitAsync(params string[] arguments) =>
+        Runner.RunAsync(Repository, arguments, GitCommandOptions.Local, CancellationToken.None);
 
     protected async Task CommitFileAsync(string relativePath, string contents, string message)
     {
@@ -98,12 +101,14 @@ public abstract class RealGitTestRepository
 
     private protected GitInstallationLocator CreateInstalledLocator(
         bool lfsInstalled = false,
-        Beutl.Configuration.VersionControlConfig? config = null)
+        Beutl.Configuration.VersionControlConfig? config = null
+    )
     {
         return new GitInstallationLocator(
             config ?? new Beutl.Configuration.VersionControlConfig(),
             new InstalledGitProbe(GitPath, lfsInstalled),
-            GitHostPlatform.Linux);
+            GitHostPlatform.Linux
+        );
     }
 
     // Commands can carry `-c` overrides (LFS path filters, hooks, the upload agent) before the
@@ -176,24 +181,26 @@ public abstract class RealGitTestRepository
     {
         public Task<IReadOnlyList<string>> FindOnPathAsync(
             string executableName,
-            CancellationToken cancellationToken)
-            => Task.FromResult<IReadOnlyList<string>>([gitPath]);
+            CancellationToken cancellationToken
+        ) => Task.FromResult<IReadOnlyList<string>>([gitPath]);
 
-        public Task<bool> HasMacCommandLineToolsAsync(CancellationToken cancellationToken)
-            => Task.FromResult(false);
+        public Task<bool> HasMacCommandLineToolsAsync(CancellationToken cancellationToken) => Task.FromResult(false);
 
         public Task<GitProbeResult> RunAsync(
             string executablePath,
             IReadOnlyList<string> arguments,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             string joined = string.Join(' ', arguments);
-            return Task.FromResult(joined switch
-            {
-                "--version" => new GitProbeResult(0, "git version 2.50.0", ""),
-                "lfs version" when lfsInstalled => new GitProbeResult(0, "git-lfs/3.7.0", ""),
-                _ => new GitProbeResult(1, "", "git-lfs unavailable"),
-            });
+            return Task.FromResult(
+                joined switch
+                {
+                    "--version" => new GitProbeResult(0, "git version 2.50.0", ""),
+                    "lfs version" when lfsInstalled => new GitProbeResult(0, "git-lfs/3.7.0", ""),
+                    _ => new GitProbeResult(1, "", "git-lfs unavailable"),
+                }
+            );
         }
 
         public bool FileExists(string path) => false;

@@ -30,7 +30,8 @@ public sealed partial class EditorService
     public bool IsAnyFileInUse(IReadOnlyCollection<(string Path, bool IsDirectory)> files)
     {
         Dispatcher.UIThread.VerifyAccess();
-        if (files.Count == 0) return false;
+        if (files.Count == 0)
+            return false;
 
         FilePathComparison.ResolutionContext paths = FilePathComparison.CreateResolutionContext();
         var exactFiles = new HashSet<string>(StringComparer.Ordinal);
@@ -44,34 +45,44 @@ public sealed partial class EditorService
                 exactFiles.Add(canonicalPath);
         }
 
-        IEnumerable<CoreObject> roots = EditorsOfEveryWindow.SelectMany(editors => editors.AllTabItems)
+        IEnumerable<CoreObject> roots = EditorsOfEveryWindow
+            .SelectMany(editors => editors.AllTabItems)
             .Select(item => item.Context.Value?.Object)
             .OfType<CoreObject>();
-        foreach (Project project in _sessions.Sessions.Select(session => session.Project)
-                     .Concat(_sessions.Ledger.GetProjectsOfOthers(_sessions)))
+        foreach (
+            Project project in _sessions
+                .Sessions.Select(session => session.Project)
+                .Concat(_sessions.Ledger.GetProjectsOfOthers(_sessions))
+        )
         {
             roots = roots.Concat(project.Items).Prepend(project);
         }
 
         var filesFree = new HashSet<string>(StringComparer.Ordinal);
         // An open scene is also a project item.
-        return roots.Distinct<CoreObject>(ReferenceEqualityComparer.Instance)
-            .Any(root => CoreSerializer.Visit(root, visit => FileSourceFiles.EnumerateReferencedPaths(visit.Value).Any(Matches)));
+        return roots
+            .Distinct<CoreObject>(ReferenceEqualityComparer.Instance)
+            .Any(root =>
+                CoreSerializer.Visit(root, visit => FileSourceFiles.EnumerateReferencedPaths(visit.Value).Any(Matches))
+            );
 
         bool Matches(string file)
         {
-            if (!filesFree.Add(file)) return false;
+            if (!filesFree.Add(file))
+                return false;
 
             string canonicalFile = paths.ResolveCanonicalPath(file);
             return exactFiles.Contains(canonicalFile)
-                   || folders.Exists(folder => FilePathComparison.IsSameOrDescendantCanonicalPath(folder, canonicalFile));
+                || folders.Exists(folder => FilePathComparison.IsSameOrDescendantCanonicalPath(folder, canonicalFile));
         }
     }
 
     internal Beutl.Editor.Components.WebBrowserTab.IBrowserSettingsHost? BrowserSettingsHost { get; set; }
     internal Beutl.Editor.Components.FileBrowserTab.FileBrowserStorageProviderRegistry? StorageProviders { get; set; }
+
     // Whether the project list of the window is open, which a dock layout keeps with it; the shell sets it.
     internal IReactiveProperty<bool>? IsProjectListExpanded { get; set; }
+
     // Told of every editor whose player has started, on the UI thread; the shell sets it.
     internal Action<EditViewModel>? PlaybackStarted { get; set; }
 
@@ -81,10 +92,12 @@ public sealed partial class EditorService
     // The asset host of the active project.
     internal ProjectAssetCoordinator? ProjectAssets => ActiveWorkspace.Value.ProjectAssets;
     internal Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost? AgentWorkspaceHost { get; set; }
+
     // The live MCP endpoint of the window.
     internal Beutl.AgentHost.AgentHostEndpoint? AgentHost { get; set; }
     internal Beutl.Api.BeutlApiApplication? ApiApplication { get; set; }
     internal Task<bool> ExtensionStartupRestrictedMode { get; set; } = Task.FromResult(false);
+
     // The main window that shows the editors. Null before it is made, once it has closed or is about to while other windows
     // stay, and for a test without one.
     internal Avalonia.Controls.Window? Window
@@ -126,22 +139,25 @@ public sealed partial class EditorService
     internal IServiceProvider AppServices { get; }
 
     internal EditorService(
-        ExtensionProvider extensionProvider, IServiceProvider appServices, ProjectSessionRegistry sessions)
+        ExtensionProvider extensionProvider,
+        IServiceProvider appServices,
+        ProjectSessionRegistry sessions
+    )
         : this(
             extensionProvider,
             // The project file alone: the editors that hold edits save their scenes.
             static (project, uri) => CoreSerializer.StoreToUri(project, uri, CoreSerializationMode.Write),
             appServices,
-            sessions)
-    {
-    }
+            sessions
+        ) { }
 
     // sessions are the loaded projects whose editors this service holds: those of its window.
     internal EditorService(
         ExtensionProvider extensionProvider,
         Action<Project, Uri> serializeProject,
         IServiceProvider appServices,
-        ProjectSessionRegistry sessions)
+        ProjectSessionRegistry sessions
+    )
     {
         ArgumentNullException.ThrowIfNull(extensionProvider);
         ArgumentNullException.ThrowIfNull(serializeProject);
@@ -181,7 +197,10 @@ public sealed partial class EditorService
 
         foreach (EditorWorkspace workspace in Workspaces)
         {
-            if (workspace.InactiveTabs is { } tabs && tabs.Items.Any(item => ReferenceEquals(item.Context.Value, context)))
+            if (
+                workspace.InactiveTabs is { } tabs
+                && tabs.Items.Any(item => ReferenceEquals(item.Context.Value, context))
+            )
                 return workspace;
         }
 
@@ -196,65 +215,61 @@ public sealed partial class EditorService
 
     // Whether editor is on the screen: in the main window, as its selected tab, or in a window of its own. Follows the tabs and
     // their contexts, starting with the current answer on subscribe.
-    internal IObservable<bool> IsSelectedEditor(IEditorContext editor)
-        => SelectedTabItem
-            .CombineLatest(_detachedOnScreen, static (selected, detached) => selected is null ? detached : detached.Add(selected))
-            .Select(tabs => tabs.IsEmpty
-                ? Observable.Return(false)
-                : tabs.Select(tab => tab.Context.Select(context => ReferenceEquals(context, editor)))
-                    .CombineLatest(static shown => shown.Any(static value => value)))
+    internal IObservable<bool> IsSelectedEditor(IEditorContext editor) =>
+        SelectedTabItem
+            .CombineLatest(_detachedOnScreen, static (selected, detached) =>
+                selected is null ? detached : detached.Add(selected)
+            )
+            .Select(tabs =>
+                tabs.IsEmpty
+                    ? Observable.Return(false)
+                    : tabs.Select(tab => tab.Context.Select(context => ReferenceEquals(context, editor)))
+                        .CombineLatest(static shown => shown.Any(static value => value))
+            )
             .Switch()
             .DistinctUntilChanged();
 
     // What the version control tracking the active project shows of it.
-    internal IReadOnlyReactiveProperty<IProjectVersionControlService?>
-        ProjectVersionControlService
-    { get; }
+    internal IReadOnlyReactiveProperty<IProjectVersionControlService?> ProjectVersionControlService { get; }
 
     // The version control tracking the active project.
-    internal IProjectVersionControlCoordinator? ProjectVersionControlCoordinator => ActiveWorkspace.Value.VersionControl;
+    internal IProjectVersionControlCoordinator? ProjectVersionControlCoordinator =>
+        ActiveWorkspace.Value.VersionControl;
 
     // The fonts a scene editor forks: the fork of its project's session while the project is loaded, else the host's.
     internal Func<Project?, Beutl.Media.FontManager>? ProjectFonts { get; set; }
 
-    internal IProjectVersionControlSession? ProjectVersionControlSession
-        => ProjectVersionControlCoordinator as IProjectVersionControlSession;
+    internal IProjectVersionControlSession? ProjectVersionControlSession =>
+        ProjectVersionControlCoordinator as IProjectVersionControlSession;
 
-    internal static ValueTask<bool> SaveEditorInReservedWorkspaceAsync(ISavableEditorContext editor)
-        => editor is EditViewModel sceneEditor ? sceneEditor.SaveInReservedWorkspaceAsync() : editor.SaveAsync();
+    internal static ValueTask<bool> SaveEditorInReservedWorkspaceAsync(ISavableEditorContext editor) =>
+        editor is EditViewModel sceneEditor ? sceneEditor.SaveInReservedWorkspaceAsync() : editor.SaveAsync();
 
     // Lifecycle callers reserve the workspace before saving the project and its editors.
-    internal async Task<bool> SaveProjectFilesAsync(
-        Project project,
-        CancellationToken cancellationToken)
+    internal async Task<bool> SaveProjectFilesAsync(Project project, CancellationToken cancellationToken)
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            return await Dispatcher.UIThread.InvokeAsync(
-                () => SaveProjectFilesCoreAsync(project, cancellationToken));
+            return await Dispatcher.UIThread.InvokeAsync(() => SaveProjectFilesCoreAsync(project, cancellationToken));
         }
 
         return await SaveProjectFilesCoreAsync(project, cancellationToken);
     }
 
-    private async Task<bool> SaveProjectFilesCoreAsync(
-        Project project,
-        CancellationToken cancellationToken)
+    private async Task<bool> SaveProjectFilesCoreAsync(Project project, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(project);
         cancellationToken.ThrowIfCancellationRequested();
         Uri projectUri = project.Uri
-                         ?? throw new InvalidOperationException(
-                             "The project must have a file URI before it can be saved.");
-        if (project.FileGuard?.Check() == false) return false;
+            ?? throw new InvalidOperationException("The project must have a file URI before it can be saved.");
+        if (project.FileGuard?.Check() == false)
+            return false;
 
         // The project need not be the active one: its editors are those of its own workspace.
         EditorWorkspace workspace = WorkspaceFor(project);
         EditorTabItem[] tabItems = workspace.TabItems;
         using IDisposable suspension = workspace.SuspendEditors();
-        await Task.Run(
-            () => _serializeProject(project, projectUri),
-            cancellationToken);
+        await Task.Run(() => _serializeProject(project, projectUri), cancellationToken);
 
         foreach (EditorTabItem item in tabItems)
         {
@@ -285,7 +300,11 @@ public sealed partial class EditorService
     }
 
     internal async ValueTask<SceneRemovalResult> RemoveSceneFromProjectAsync(
-        ProjectService projects, Project project, Scene scene, CancellationToken cancellationToken)
+        ProjectService projects,
+        Project project,
+        Scene scene,
+        CancellationToken cancellationToken
+    )
     {
         Dispatcher.UIThread.VerifyAccess();
         using var write = await WorkspaceFor(project).BeginProjectFileWriteAsync(cancellationToken);
@@ -294,9 +313,11 @@ public sealed partial class EditorService
         if (projects.IsTransitionAffecting(project) || projects.Sessions.Find(project) is null)
             return SceneRemovalResult.SceneNotFound;
 
-        bool dirty = WorkspaceFor(project).TabItems.FirstOrDefault(item => ReferenceEquals(item.Context.Value?.Object, scene)) is { } tab
-                     && tab.Context.Value is EditViewModel editor
-                     && (editor.IsDisposingOrDisposed || editor.HasUnsavedSceneChanges);
+        bool dirty =
+            WorkspaceFor(project).TabItems.FirstOrDefault(item => ReferenceEquals(item.Context.Value?.Object, scene))
+                is { } tab
+            && tab.Context.Value is EditViewModel editor
+            && (editor.IsDisposingOrDisposed || editor.HasUnsavedSceneChanges);
         return ProjectPersistence.RemoveScene(project, scene, dirty, persist: true);
     }
 
@@ -311,11 +332,15 @@ public sealed partial class EditorService
     internal async Task<bool> ShowTabItemAsync(CoreObject obj)
     {
         Dispatcher.UIThread.VerifyAccess();
-        if (FindBackgroundSession(obj) is { } session
-            && (ActivateLoadedProject is not { } activate
+        if (
+            FindBackgroundSession(obj) is { } session
+            && (
+                ActivateLoadedProject is not { } activate
                 || !await activate(session.Project)
                 || !ReferenceEquals(_sessions.ActiveSession.Value, session)
-                || !ReferenceEquals((obj as IHierarchical)?.FindHierarchicalParent<Project>(), session.Project)))
+                || !ReferenceEquals((obj as IHierarchical)?.FindHierarchicalParent<Project>(), session.Project)
+            )
+        )
         {
             return false;
         }
@@ -325,31 +350,37 @@ public sealed partial class EditorService
     }
 
     // The loaded session that holds obj while the editor shows another one.
-    private ProjectSession? FindBackgroundSession(CoreObject obj)
-        => (obj as IHierarchical)?.FindHierarchicalParent<Project>() is { } project
-           && _sessions.Find(project) is { } session
-           && !ReferenceEquals(_sessions.ActiveSession.Value, session)
+    private ProjectSession? FindBackgroundSession(CoreObject obj) =>
+        (obj as IHierarchical)?.FindHierarchicalParent<Project>() is { } project
+        && _sessions.Find(project) is { } session
+        && !ReferenceEquals(_sessions.ActiveSession.Value, session)
             ? session
             : null;
 
-    private bool IsOfAnotherWindow(CoreObject obj)
-        => (obj as IHierarchical)?.FindHierarchicalParent<Project>() is { } project
-           && _sessions.Find(project) is null
-           && _sessions.Ledger.GetProjectsOfOthers(_sessions).Contains(project);
+    private bool IsOfAnotherWindow(CoreObject obj) =>
+        (obj as IHierarchical)?.FindHierarchicalParent<Project>() is { } project
+        && _sessions.Find(project) is null
+        && _sessions.Ledger.GetProjectsOfOthers(_sessions).Contains(project);
 
     private void ActivateTabItem(CoreObject obj, bool inheritDockLayout)
     {
         // Its project keeps its tabs aside; a second editor among another project's tabs would edit it beside them.
         if (FindBackgroundSession(obj) is not null)
         {
-            _logger.LogInformation("Did not open a tab for {File}, whose project is in the background.", obj.Uri?.LocalPath);
+            _logger.LogInformation(
+                "Did not open a tab for {File}, whose project is in the background.",
+                obj.Uri?.LocalPath
+            );
             return;
         }
 
         // So would one in another window.
         if (IsOfAnotherWindow(obj))
         {
-            _logger.LogInformation("Did not open a tab for {File}, whose project another window has.", obj.Uri?.LocalPath);
+            _logger.LogInformation(
+                "Did not open a tab for {File}, whose project another window has.",
+                obj.Uri?.LocalPath
+            );
             return;
         }
 
@@ -380,9 +411,11 @@ public sealed partial class EditorService
     internal EditorTabItem? GetOrCreateBackgroundTabItem(CoreObject obj, bool inheritDockLayout = false)
     {
         Dispatcher.UIThread.VerifyAccess();
-        if ((obj as IHierarchical)?.FindHierarchicalParent<Project>() is { } project
+        if (
+            (obj as IHierarchical)?.FindHierarchicalParent<Project>() is { } project
             && _sessions.Find(project) is { } session
-            && !ReferenceEquals(session, _sessions.ActiveSession.Value))
+            && !ReferenceEquals(session, _sessions.ActiveSession.Value)
+        )
         {
             return GetOrCreateTabItemAside(obj, project);
         }
@@ -401,8 +434,15 @@ public sealed partial class EditorService
         EditorExtension? ext = _extensionProvider.MatchEditorExtension(obj.Uri!.LocalPath);
         return ext is null
             ? null
-            : ExtensionGuard.Call(ext, AppServices.GetService<INotificationService>(),
-                () => ext.TryCreateContext(obj, new EditorContextServices(this, _extensionProvider), out IEditorContext? created) ? created : null);
+            : ExtensionGuard.Call(ext, AppServices.GetService<INotificationService>(), () =>
+                ext.TryCreateContext(
+                    obj,
+                    new EditorContextServices(this, _extensionProvider),
+                    out IEditorContext? created
+                )
+                    ? created
+                    : null
+            );
     }
 
     private EditorTabItem? CreateTabItem(CoreObject obj, bool isSelected, bool inheritDockLayout)
@@ -410,9 +450,12 @@ public sealed partial class EditorService
         if (CreateContext(obj) is not { } context)
             return null;
 
-        if (inheritDockLayout && context is EditViewModel editor
+        if (
+            inheritDockLayout
+            && context is EditViewModel editor
             && SelectedTabItem.Value?.Context.Value is EditViewModel { IsDisposingOrDisposed: false } currentEditor
-            && BeutlDockFactory.IsPortraitScene(currentEditor.Scene) == BeutlDockFactory.IsPortraitScene(editor.Scene))
+            && BeutlDockFactory.IsPortraitScene(currentEditor.Scene) == BeutlDockFactory.IsPortraitScene(editor.Scene)
+        )
         {
             editor.DockHost.InheritLayout(currentEditor.DockHost);
         }

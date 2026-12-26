@@ -44,7 +44,8 @@ public sealed class TitleBarStatusViewModel : IDisposable
         Action? openAppUpdate = null,
         IObservable<int>? runningAgentCount = null,
         RuntimeComponentManager? components = null,
-        Func<SettingsDialogViewModel>? createSettings = null)
+        Func<SettingsDialogViewModel>? createSettings = null
+    )
     {
         _openAppUpdate = openAppUpdate;
         _createSettings = createSettings;
@@ -64,24 +65,28 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .DisposeWith(_disposables);
 
         _runningOutputs.DisposeWith(_disposables);
-        editorService.RunningOutputs
-            .ObserveOnUIDispatcher()
+        editorService
+            .RunningOutputs.ObserveOnUIDispatcher()
             .Subscribe(outputs => _runningOutputs.Show(outputs))
             .DisposeWith(_disposables);
 
-        RunningOutputCount = editorService.RunningOutputs
-            .Select(outputs => outputs.Length)
+        RunningOutputCount = editorService
+            .RunningOutputs.Select(outputs => outputs.Length)
             .ObserveOnUIDispatcher()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
         // The mean of those that tell how far they are. The rows subscribe to the same progress, which takes one
         // subscription at a time, so this one is made on the UI thread too.
-        OutputProgress = editorService.RunningOutputs
-            .ObserveOnUIDispatcher()
-            .Select(outputs => outputs.IsEmpty
-                ? Observable.Return<double?>(null)
-                : outputs.Select(output => output.Progress).CombineLatest(all => all.Average(progress => progress.Ratio)))
+        OutputProgress = editorService
+            .RunningOutputs.ObserveOnUIDispatcher()
+            .Select(outputs =>
+                outputs.IsEmpty
+                    ? Observable.Return<double?>(null)
+                    : outputs
+                        .Select(output => output.Progress)
+                        .CombineLatest(all => all.Average(progress => progress.Ratio))
+            )
             .Switch()
             .ObserveOnUIDispatcher()
             .ToReadOnlyReactivePropertySlim()
@@ -92,8 +97,9 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim(AppUpdateStatus.Idle)
             .DisposeWith(_disposables);
 
-        ReadOnlyReactivePropertySlim<Installation[]> installations =
-            (components is null ? Observable.Never<Installation[]>() : ObserveInstallations(components))
+        ReadOnlyReactivePropertySlim<Installation[]> installations = (
+            components is null ? Observable.Never<Installation[]>() : ObserveInstallations(components)
+        )
             .ToReadOnlyReactivePropertySlim([])
             .DisposeWith(_disposables);
         installations.Subscribe(ShowInstallations).DisposeWith(_disposables);
@@ -151,9 +157,11 @@ public sealed class TitleBarStatusViewModel : IDisposable
 
         // A profile refresh renames the user in place and then publishes a new response.
         AccountText = authenticatedUser
-            .Select(user => user is null
-                ? Observable.Return(StatusStrings.NotSignedIn)
-                : user.Profile.Response.Select(_ => user.Profile.Name))
+            .Select(user =>
+                user is null
+                    ? Observable.Return(StatusStrings.NotSignedIn)
+                    : user.Profile.Response.Select(_ => user.Profile.Name)
+            )
             .Switch()
             .ObserveOnUIDispatcher()
             .ToReadOnlyReactivePropertySlim(StatusStrings.NotSignedIn)
@@ -248,10 +256,12 @@ public sealed class TitleBarStatusViewModel : IDisposable
         _openAppUpdate?.Invoke();
     }
 
-    public Task OpenComponentsAsync(Window owner)
-        => _createSettings is null
+    public Task OpenComponentsAsync(Window owner) =>
+        _createSettings is null
             ? Task.CompletedTask
-            : SettingsDialog.ShowAsync(owner, _createSettings, static settings => settings.GoToComponentsSettingsPage());
+            : SettingsDialog.ShowAsync(owner, _createSettings, static settings =>
+                settings.GoToComponentsSettingsPage()
+            );
 
     public void Dispose()
     {
@@ -261,20 +271,27 @@ public sealed class TitleBarStatusViewModel : IDisposable
         ShowInstallations([]);
     }
 
-    private static IObservable<Installation[]> ObserveInstallations(RuntimeComponentManager components)
-        => Observable.FromEvent<RuntimeComponentInstaller>(
+    private static IObservable<Installation[]> ObserveInstallations(RuntimeComponentManager components) =>
+        Observable
+            .FromEvent<RuntimeComponentInstaller>(
                 handler => components.StatusChanged += handler,
-                handler => components.StatusChanged -= handler)
+                handler => components.StatusChanged -= handler
+            )
             .Select(_ => System.Reactive.Unit.Default)
-            .Merge(Observable.FromEvent(
-                handler => components.InstallersChanged += handler,
-                handler => components.InstallersChanged -= handler))
+            .Merge(
+                Observable.FromEvent(
+                    handler => components.InstallersChanged += handler,
+                    handler => components.InstallersChanged -= handler
+                )
+            )
             .Merge(Observable.Return(System.Reactive.Unit.Default))
             .ObserveOnUIDispatcher()
-            .Select(_ => components.Installers
-                .Select(installer => new Installation(installer, installer.Status))
-                .Where(installation => installation.Status.IsBusy || installation.Status.Failure is not null)
-                .ToArray());
+            .Select(_ =>
+                components
+                    .Installers.Select(installer => new Installation(installer, installer.Status))
+                    .Where(installation => installation.Status.IsBusy || installation.Status.Failure is not null)
+                    .ToArray()
+            );
 
     // A row stays the same for as long as its installation is shown, so that its button can be clicked while the text beside it changes.
     private void ShowInstallations(Installation[] installations)
@@ -329,7 +346,11 @@ public sealed class TitleBarStatusViewModel : IDisposable
         try
         {
             long used = await Task.Run(() => budget.CalculateByteCount());
-            FrameCacheText.Value = string.Format(StatusStrings.FrameCacheUsage, StringFormats.ToHumanReadableSize(used), limit);
+            FrameCacheText.Value = string.Format(
+                StatusStrings.FrameCacheUsage,
+                StringFormats.ToHumanReadableSize(used),
+                limit
+            );
         }
         catch (Exception ex)
         {
@@ -349,21 +370,24 @@ public sealed class TitleBarStatusViewModel : IDisposable
             return;
 
         _graphicsRequested = true;
-        RenderThread.Dispatcher.Dispatch(() =>
-        {
-            GraphicsStatus? status;
-            try
+        RenderThread.Dispatcher.Dispatch(
+            () =>
             {
-                status = ReadGraphicsStatus();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Failed to read the graphics status.");
-                status = null;
-            }
+                GraphicsStatus? status;
+                try
+                {
+                    status = ReadGraphicsStatus();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to read the graphics status.");
+                    status = null;
+                }
 
-            Dispatcher.UIThread.Post(() => ApplyGraphicsStatus(status));
-        }, Beutl.Threading.DispatchPriority.Low);
+                Dispatcher.UIThread.Post(() => ApplyGraphicsStatus(status));
+            },
+            Beutl.Threading.DispatchPriority.Low
+        );
     }
 
     private static GraphicsStatus? ReadGraphicsStatus()
@@ -372,16 +396,20 @@ public sealed class TitleBarStatusViewModel : IDisposable
             return null;
 
         GraphicsDeviceInfo? device = GraphicsContextFactory.GetSelectedDevice();
-        string api = context.Backend == GraphicsBackend.Vulkan
-            ? $"Vulkan {device?.ApiVersion}"
-            : $"{context.Backend} / Vulkan {device?.ApiVersion}";
+        string api =
+            context.Backend == GraphicsBackend.Vulkan
+                ? $"Vulkan {device?.ApiVersion}"
+                : $"{context.Backend} / Vulkan {device?.ApiVersion}";
 
         return new GraphicsStatus(
             device is null ? null : $"{device.Name} ({device.DeviceType})",
             api.TrimEnd(),
-            device is { TotalMemoryMB: > 0 } ? StringFormats.ToHumanReadableSize(device.TotalMemoryMB * 1024d * 1024d) : null,
+            device is { TotalMemoryMB: > 0 }
+                ? StringFormats.ToHumanReadableSize(device.TotalMemoryMB * 1024d * 1024d)
+                : null,
             context.Supports3DRendering,
-            context.MaxAttachmentDimension > 0 ? $"{context.MaxAttachmentDimension} px" : null);
+            context.MaxAttachmentDimension > 0 ? $"{context.MaxAttachmentDimension} px" : null
+        );
     }
 
     private void ApplyGraphicsStatus(GraphicsStatus? status)
@@ -396,15 +424,19 @@ public sealed class TitleBarStatusViewModel : IDisposable
         IsRendering3DUnavailable.Value = !supports3D;
     }
 
-    private ReadOnlyReactivePropertySlim<string> RunningCountText(IObservable<int> counts)
-        => counts
+    private ReadOnlyReactivePropertySlim<string> RunningCountText(IObservable<int> counts) =>
+        counts
             .Select(count => count > 0 ? string.Format(StatusStrings.RunningCount, count) : StatusStrings.None)
             .ToReadOnlyReactivePropertySlim(StatusStrings.None)
             .DisposeWith(_disposables);
 
     private static string BuildToolTip(
-        bool runningStartupTasks, int runningAgents, int runningOutputs, AppUpdateStatus update,
-        Installation[] installations)
+        bool runningStartupTasks,
+        int runningAgents,
+        int runningOutputs,
+        AppUpdateStatus update,
+        Installation[] installations
+    )
     {
         List<string> lines = [StatusStrings.Title];
         if (runningStartupTasks)
@@ -416,14 +448,20 @@ public sealed class TitleBarStatusViewModel : IDisposable
         if (update.IsActive)
             lines.Add($"{Strings.Update}: {update.Text}");
         foreach (Installation installation in installations)
-            lines.Add($"{installation.Installer.Component.DisplayName}: {RuntimeInstallationViewModel.Describe(installation.Status)}");
+            lines.Add(
+                $"{installation.Installer.Component.DisplayName}: {RuntimeInstallationViewModel.Describe(installation.Status)}"
+            );
 
         return string.Join(Environment.NewLine, lines);
     }
 
     private static TitleBarActivities ListActivities(
-        bool runningStartupTasks, int runningAgents, int runningOutputs, AppUpdateStatus update,
-        Installation[] installations)
+        bool runningStartupTasks,
+        int runningAgents,
+        int runningOutputs,
+        AppUpdateStatus update,
+        Installation[] installations
+    )
     {
         var activities = TitleBarActivities.None;
         if (runningStartupTasks)
@@ -447,5 +485,6 @@ public sealed class TitleBarStatusViewModel : IDisposable
         string Api,
         string? VideoMemory,
         bool Supports3DRendering,
-        string? MaxRenderBufferSize);
+        string? MaxRenderBufferSize
+    );
 }

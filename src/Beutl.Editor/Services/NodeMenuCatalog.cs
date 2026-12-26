@@ -10,8 +10,12 @@ internal static class NodeMenuCatalog
     public static IList<BaseRegistryItem> GetItems(LibraryService? library)
     {
         IList<BaseRegistryItem> items = GetRegistered();
-        if (items.OfType<GroupableRegistryItem>().FirstOrDefault(group => group.Id == NodesRegistrar.FilterEffectGroupId)
-            is { } effects)
+        if (
+            items
+                .OfType<GroupableRegistryItem>()
+                .FirstOrDefault(group => group.Id == NodesRegistrar.FilterEffectGroupId) is
+            { } effects
+        )
         {
             GroupFilterEffects(effects, library);
         }
@@ -21,17 +25,19 @@ internal static class NodeMenuCatalog
 
     private static void GroupFilterEffects(GroupableRegistryItem effects, LibraryService? library)
     {
-        Dictionary<LibraryItem, LibraryEffectCategory?> categories = library == null
-            ? []
-            : LibraryEffectCategories.Collect(library.Items, KnownLibraryItemFormats.FilterEffect);
-        GroupableRegistryItem[] sections = categories.Values.OfType<LibraryEffectCategory>()
+        Dictionary<LibraryItem, LibraryEffectCategory?> categories =
+            library == null ? [] : LibraryEffectCategories.Collect(library.Items, KnownLibraryItemFormats.FilterEffect);
+        GroupableRegistryItem[] sections = categories
+            .Values.OfType<LibraryEffectCategory>()
             .DistinctBy(category => category.Key)
             .Select(category => new GroupableRegistryItem(category.Title, effects.AccentColor) { Id = category.Id })
             .ToArray();
-        var sectionsByKey = sections.ToDictionary(section => LibraryCategoryKey.Create(section.Id, section.DisplayName));
+        var sectionsByKey = sections.ToDictionary(section =>
+            LibraryCategoryKey.Create(section.Id, section.DisplayName)
+        );
         var other = new GroupableRegistryItem(NodeGraphStrings.OtherEffects, effects.AccentColor)
         {
-            Id = NodesRegistrar.FilterEffectGroupId + ".Other"
+            Id = NodesRegistrar.FilterEffectGroupId + ".Other",
         };
 
         // The registry returns a detached tree. Move the effect wrappers out of their old positions in it.

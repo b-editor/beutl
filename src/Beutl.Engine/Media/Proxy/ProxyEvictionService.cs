@@ -45,7 +45,8 @@ public sealed class ProxyEvictionService : IProxyStoreCapInfo
         long minFreeDiskBytes = 0,
         Func<IReadOnlySet<string>>? openProjectSourceProvider = null,
         Func<string, long?>? availableFreeSpaceProvider = null,
-        Func<ProxyFingerprint, ProxyPreset, VideoDeinterlaceOptions, bool>? isGenerationActive = null)
+        Func<ProxyFingerprint, ProxyPreset, VideoDeinterlaceOptions, bool>? isGenerationActive = null
+    )
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentOutOfRangeException.ThrowIfNegative(maxTotalBytes);
@@ -119,13 +120,13 @@ public sealed class ProxyEvictionService : IProxyStoreCapInfo
         List<Candidate> candidates = CollectCandidates(protectedSources);
 
         // Non-protected LRU candidates first; open-project proxies only as a last resort.
-        candidates.Sort(static (a, b) =>
-        {
-            int byProtection = a.IsProtected.CompareTo(b.IsProtected);
-            return byProtection != 0
-                ? byProtection
-                : a.Entry.LastUsedUtc.CompareTo(b.Entry.LastUsedUtc);
-        });
+        candidates.Sort(
+            static (a, b) =>
+            {
+                int byProtection = a.IsProtected.CompareTo(b.IsProtected);
+                return byProtection != 0 ? byProtection : a.Entry.LastUsedUtc.CompareTo(b.Entry.LastUsedUtc);
+            }
+        );
 
         // Disk headroom can only be freed by actually-present files; restoring it is worthwhile only
         // if eviction can reach it, otherwise pursue the cap goal alone rather than delete for nothing.
@@ -172,10 +173,17 @@ public sealed class ProxyEvictionService : IProxyStoreCapInfo
     private List<Candidate> CollectCandidates(IReadOnlySet<string> protectedSources)
     {
         List<Candidate> candidates = [];
-        foreach (ProxyEntry entry in _store.Enumerate()
-                     .Where(static e => ProxyEntryChecks.CountsTowardStoreSize(e.State)))
+        foreach (
+            ProxyEntry entry in _store.Enumerate().Where(static e => ProxyEntryChecks.CountsTowardStoreSize(e.State))
+        )
         {
-            if (!ProxyPathUtilities.TryResolveRelativePath(_store.StoreRootPath, entry.ProxyFileRelative, out string absolutePath))
+            if (
+                !ProxyPathUtilities.TryResolveRelativePath(
+                    _store.StoreRootPath,
+                    entry.ProxyFileRelative,
+                    out string absolutePath
+                )
+            )
                 continue;
 
             if (_resolver?.IsPinned(absolutePath) == true)
@@ -204,18 +212,31 @@ public sealed class ProxyEvictionService : IProxyStoreCapInfo
     {
         // Re-check the pin immediately before deleting: a ProxyMediaReader may have pinned this
         // proxy after candidate collection, and the collection-time snapshot would miss it.
-        if (_resolver != null
-            && ProxyPathUtilities.TryResolveRelativePath(_store.StoreRootPath, candidate.Entry.ProxyFileRelative, out string pinnedPath)
-            && _resolver.IsPinned(pinnedPath))
+        if (
+            _resolver != null
+            && ProxyPathUtilities.TryResolveRelativePath(
+                _store.StoreRootPath,
+                candidate.Entry.ProxyFileRelative,
+                out string pinnedPath
+            )
+            && _resolver.IsPinned(pinnedPath)
+        )
             return false;
 
         // Re-check right before deleting: a regenerate queued or finished during the sweep must keep its proxy.
         // Compare only identity fields, because ProxyStore.Touch replaces the entry to bump LastUsedUtc.
-        ProxyEntry? current = _store.TryGet(candidate.Entry.Source, candidate.Entry.Preset, candidate.Entry.Deinterlace);
-        if (current is null
+        ProxyEntry? current = _store.TryGet(
+            candidate.Entry.Source,
+            candidate.Entry.Preset,
+            candidate.Entry.Deinterlace
+        );
+        if (
+            current is null
             || current.ProxyFileRelative != candidate.Entry.ProxyFileRelative
             || current.GeneratedAtUtc != candidate.Entry.GeneratedAtUtc
-            || _isGenerationActive?.Invoke(candidate.Entry.Source, candidate.Entry.Preset, candidate.Entry.Deinterlace) == true)
+            || _isGenerationActive?.Invoke(candidate.Entry.Source, candidate.Entry.Preset, candidate.Entry.Deinterlace)
+                == true
+        )
             return false;
 
         return true;
@@ -223,8 +244,11 @@ public sealed class ProxyEvictionService : IProxyStoreCapInfo
 
     private bool IsProxyFileGone(Candidate candidate)
     {
-        return ProxyPathUtilities.TryResolveRelativePath(_store.StoreRootPath, candidate.Entry.ProxyFileRelative, out string deletedPath)
-            && !File.Exists(deletedPath);
+        return ProxyPathUtilities.TryResolveRelativePath(
+                _store.StoreRootPath,
+                candidate.Entry.ProxyFileRelative,
+                out string deletedPath
+            ) && !File.Exists(deletedPath);
     }
 
     private IReadOnlySet<string> ResolveProtectedSources()

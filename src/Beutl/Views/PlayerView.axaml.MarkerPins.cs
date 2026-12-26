@@ -47,13 +47,18 @@ public partial class PlayerView
 
     private void OnAddMarkerHereClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not PlayerViewModel { Scene: { } scene } viewModel || _menuFramePoint is not { } point) return;
+        if (DataContext is not PlayerViewModel { Scene: { } scene } viewModel || _menuFramePoint is not { } point)
+            return;
 
         Rational rate = viewModel.GetFrameRate();
         MediaTime time = viewModel.CurrentFrame.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        if (time < MediaTime.Zero) time = MediaTime.Zero;
+        if (time < MediaTime.Zero)
+            time = MediaTime.Zero;
 
-        var marker = new SceneMarker(time, MarkerEditing.DefaultName(scene.Markers.Count)) { Position = { Value = point } };
+        var marker = new SceneMarker(time, MarkerEditing.DefaultName(scene.Markers.Count))
+        {
+            Position = { Value = point },
+        };
         HistoryManager history = viewModel.EditViewModel.GetRequiredService<HistoryManager>();
         scene.Markers.Add(marker);
         history.Commit(CommandNames.AddMarker);
@@ -64,21 +69,34 @@ public partial class PlayerView
     // Opens the marker's editor above its pin, which leaves the point it marks in view.
     private void ShowPinEditor(PlayerViewModel viewModel, SceneMarker marker)
     {
-        if (!ReferenceEquals(DataContext, viewModel) || viewModel.Scene is not { } scene || !scene.Markers.Contains(marker)
-            || markerOverlay.GetHeadBounds(marker) is not { } head)
+        if (
+            !ReferenceEquals(DataContext, viewModel)
+            || viewModel.Scene is not { } scene
+            || !scene.Markers.Contains(marker)
+            || markerOverlay.GetHeadBounds(marker) is not { } head
+        )
         {
             return;
         }
 
         HistoryManager history = viewModel.EditViewModel.GetRequiredService<HistoryManager>();
-        MarkerEditing.ShowEditFlyout(marker, markerOverlay, head, history, () =>
-        {
-            scene.Markers.Remove(marker);
-            history.Commit(CommandNames.RemoveMarker);
-        }, AgentReviewSession.SenderOf(viewModel.EditViewModel, marker), placementMode: PlacementMode.TopEdgeAlignedLeft);
+        MarkerEditing.ShowEditFlyout(
+            marker,
+            markerOverlay,
+            head,
+            history,
+            () =>
+            {
+                scene.Markers.Remove(marker);
+                history.Commit(CommandNames.RemoveMarker);
+            },
+            AgentReviewSession.SenderOf(viewModel.EditViewModel, marker),
+            placementMode: PlacementMode.TopEdgeAlignedLeft
+        );
     }
 
-    private sealed class MouseControlMarkerPin(PlayerView view, PlayerViewModel model, SceneMarker marker) : IEditingInteraction
+    private sealed class MouseControlMarkerPin(PlayerView view, PlayerViewModel model, SceneMarker marker)
+        : IEditingInteraction
     {
         private IPointer? _pointer;
         private AvaPoint _pressInView;
@@ -88,8 +106,11 @@ public partial class PlayerView
 
         public void OnPressed(PointerPressedEventArgs e)
         {
-            if (model.IsPlaybackActive || marker.Position.Value is not { } position
-                || view.markerOverlay.ToFrame(e.GetPosition(view.markerOverlay)) is not { } onFrame)
+            if (
+                model.IsPlaybackActive
+                || marker.Position.Value is not { } position
+                || view.markerOverlay.ToFrame(e.GetPosition(view.markerOverlay)) is not { } onFrame
+            )
             {
                 return;
             }
@@ -104,7 +125,8 @@ public partial class PlayerView
 
         public void OnMoved(PointerEventArgs e)
         {
-            if (_pointer is null) return;
+            if (_pointer is null)
+                return;
             if (model.IsPlaybackActive)
             {
                 EndInteraction();
@@ -113,14 +135,17 @@ public partial class PlayerView
 
             e.Handled = true;
             AvaPoint inView = e.GetPosition(view);
-            if (_drag is null
+            if (
+                _drag is null
                 && Math.Abs(inView.X - _pressInView.X) < PinDragThreshold
-                && Math.Abs(inView.Y - _pressInView.Y) < PinDragThreshold)
+                && Math.Abs(inView.Y - _pressInView.Y) < PinDragThreshold
+            )
             {
                 return;
             }
 
-            if (view.markerOverlay.ToFrame(e.GetPosition(view.markerOverlay)) is not { } onFrame) return;
+            if (view.markerOverlay.ToFrame(e.GetPosition(view.markerOverlay)) is not { } onFrame)
+                return;
 
             _drag ??= DragSession.Begin(model.EditViewModel, view.framePanel, CommandNames.MoveMarker, Reset, Reset);
             if (_drag is null)
@@ -132,9 +157,12 @@ public partial class PlayerView
 
             using (_drag.Enter())
             {
-                marker.Position.Value = KeepOnFrame(new BtlPoint(
-                    _startPosition.X + (float)(onFrame.X - _pressOnFrame.X),
-                    _startPosition.Y + (float)(onFrame.Y - _pressOnFrame.Y)));
+                marker.Position.Value = KeepOnFrame(
+                    new BtlPoint(
+                        _startPosition.X + (float)(onFrame.X - _pressOnFrame.X),
+                        _startPosition.Y + (float)(onFrame.Y - _pressOnFrame.Y)
+                    )
+                );
             }
         }
 
@@ -165,8 +193,10 @@ public partial class PlayerView
         // Release, capture loss and playback start keep the pin where it reached; Escape and Undo put it back.
         public void EndInteraction()
         {
-            if (_drag is { } drag) drag.Confirm();
-            else Reset();
+            if (_drag is { } drag)
+                drag.Confirm();
+            else
+                Reset();
         }
 
         private void Reset()

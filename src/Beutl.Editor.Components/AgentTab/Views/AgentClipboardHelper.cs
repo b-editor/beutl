@@ -11,13 +11,22 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 
 internal static class AgentClipboardHelper
 {
-    public static Task<bool> TryCopyTextAsync(Visual source, string? text, ILogger logger, string failureMessage)
-        => TryCopyTextAsync(TopLevel.GetTopLevel(source), text, logger, failureMessage);
+    public static Task<bool> TryCopyTextAsync(Visual source, string? text, ILogger logger, string failureMessage) =>
+        TryCopyTextAsync(TopLevel.GetTopLevel(source), text, logger, failureMessage);
 
-    public static Task<bool> TryCopyTextAsync(TopLevel? topLevel, string? text, ILogger logger, string failureMessage)
-        => TryCopyAsync(topLevel, clipboard => clipboard.SetTextAsync(text), logger, failureMessage);
+    public static Task<bool> TryCopyTextAsync(
+        TopLevel? topLevel,
+        string? text,
+        ILogger logger,
+        string failureMessage
+    ) => TryCopyAsync(topLevel, clipboard => clipboard.SetTextAsync(text), logger, failureMessage);
 
-    public static async Task<bool> TryCopyAsync(TopLevel? topLevel, Func<IClipboard, Task> copy, ILogger logger, string failureMessage)
+    public static async Task<bool> TryCopyAsync(
+        TopLevel? topLevel,
+        Func<IClipboard, Task> copy,
+        ILogger logger,
+        string failureMessage
+    )
     {
         if (topLevel?.Clipboard is not { } clipboard)
             return false;
@@ -43,8 +52,11 @@ internal static class AgentClipboardHelper
         s_copiedTokens.AddOrUpdate(icon, token);
         icon.Icon = Icon.Checkmark;
         await Task.Delay(delay ?? TimeSpan.FromSeconds(1));
-        if (s_copiedTokens.TryGetValue(icon, out object? current) && ReferenceEquals(current, token)
-            && icon.Icon == Icon.Checkmark)
+        if (
+            s_copiedTokens.TryGetValue(icon, out object? current)
+            && ReferenceEquals(current, token)
+            && icon.Icon == Icon.Checkmark
+        )
         {
             icon.Icon = Icon.Copy;
         }

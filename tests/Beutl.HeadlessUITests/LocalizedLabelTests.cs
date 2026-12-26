@@ -40,12 +40,19 @@ public sealed class LocalizedLabelTests
     public void Loop_button_has_a_translated_tooltip()
     {
         var player = new Player();
-        var window = new Window { Content = player, Width = 640, Height = 360 };
+        var window = new Window
+        {
+            Content = player,
+            Width = 640,
+            Height = 360,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            ToggleButton loop = player.GetVisualDescendants().OfType<ToggleButton>()
+            ToggleButton loop = player
+                .GetVisualDescendants()
+                .OfType<ToggleButton>()
                 .Single(button => button.Name == "PART_LoopButton");
             Assert.That(ToolTip.GetTip(loop), Is.EqualTo(Strings.ToggleLoop));
         }

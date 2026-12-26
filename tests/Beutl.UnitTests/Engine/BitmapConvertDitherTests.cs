@@ -1,5 +1,4 @@
 ﻿using Beutl.Media;
-
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine;
@@ -18,14 +17,24 @@ public class BitmapConvertDitherTests
     /// <summary>Builds a black-to-white ramp in the render target's format (linear RgbaF16).</summary>
     private static Bitmap CreateLinearRamp()
     {
-        var info = new SKImageInfo(Width, Height, SKColorType.RgbaF16, SKAlphaType.Premul,
-            SKColorSpace.CreateSrgbLinear());
+        var info = new SKImageInfo(
+            Width,
+            Height,
+            SKColorType.RgbaF16,
+            SKAlphaType.Premul,
+            SKColorSpace.CreateSrgbLinear()
+        );
         var skBitmap = new SKBitmap(info);
         using (var canvas = new SKCanvas(skBitmap))
-        using (var shader = SKShader.CreateLinearGradient(
-                   new SKPoint(0, 0), new SKPoint(Width, 0),
-                   [new SKColor(0, 0, 0, 255), new SKColor(255, 255, 255, 255)],
-                   [0f, 1f], SKShaderTileMode.Clamp))
+        using (
+            var shader = SKShader.CreateLinearGradient(
+                new SKPoint(0, 0),
+                new SKPoint(Width, 0),
+                [new SKColor(0, 0, 0, 255), new SKColor(255, 255, 255, 255)],
+                [0f, 1f],
+                SKShaderTileMode.Clamp
+            )
+        )
         using (var paint = new SKPaint { Shader = shader, IsAntialias = false })
         {
             canvas.Clear(SKColors.Transparent);
@@ -57,8 +66,13 @@ public class BitmapConvertDitherTests
     /// <summary>Converts to 8-bit sRGB with dithering off, i.e. what <see cref="Bitmap.Convert"/> used to do.</summary>
     private static Bitmap ConvertWithoutDither(Bitmap source)
     {
-        var destInfo = new SKImageInfo(source.Width, source.Height, SKColorType.Bgra8888,
-            SKAlphaType.Premul, SKColorSpace.CreateSrgb());
+        var destInfo = new SKImageInfo(
+            source.Width,
+            source.Height,
+            SKColorType.Bgra8888,
+            SKAlphaType.Premul,
+            SKColorSpace.CreateSrgb()
+        );
         var destBitmap = new SKBitmap(destInfo);
         using (var canvas = new SKCanvas(destBitmap))
         using (var paint = new SKPaint { BlendMode = SKBlendMode.Src, IsDither = false })
@@ -73,8 +87,7 @@ public class BitmapConvertDitherTests
     public void Convert_LinearF16ToSrgb8_NarrowsBandsVersusUndithered()
     {
         using Bitmap ramp = CreateLinearRamp();
-        using Bitmap dithered = ramp.Convert(
-            BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        using Bitmap dithered = ramp.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
         using Bitmap undithered = ConvertWithoutDither(ramp);
 
         Assert.That(WidestFlatBand(dithered), Is.LessThan(WidestFlatBand(undithered)));
@@ -84,8 +97,7 @@ public class BitmapConvertDitherTests
     public void Convert_LinearF16ToSrgb8_RowsDifferFromDitherPattern()
     {
         using Bitmap ramp = CreateLinearRamp();
-        using Bitmap converted = ramp.Convert(
-            BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        using Bitmap converted = ramp.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
 
         // The source is constant down each column, so any row-to-row difference is the dither.
         ReadOnlySpan<byte> row0 = converted.GetRow(0);
@@ -107,8 +119,7 @@ public class BitmapConvertDitherTests
     [TestCase(37, 99, 235)]
     public void Convert_SolidFill_StaysWithinOneLevelOfTheSourceColor(byte r, byte g, byte b)
     {
-        var info = new SKImageInfo(64, 64, SKColorType.RgbaF16, SKAlphaType.Premul,
-            SKColorSpace.CreateSrgbLinear());
+        var info = new SKImageInfo(64, 64, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear());
         var skBitmap = new SKBitmap(info);
         using (var canvas = new SKCanvas(skBitmap))
         using (var paint = new SKPaint { Color = new SKColor(r, g, b, 255), IsAntialias = false })
@@ -118,8 +129,7 @@ public class BitmapConvertDitherTests
         }
 
         using var solid = new Bitmap(skBitmap);
-        using Bitmap converted = solid.Convert(
-            BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        using Bitmap converted = solid.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
 
         // Dithering a flat fill alternates between the two levels bracketing the F16-rounded value,
         // so it must never stray further than one level from the requested color.
@@ -137,8 +147,7 @@ public class BitmapConvertDitherTests
     {
         // ContourTracer converts to Alpha8 and thresholds it at `alpha > 0`, so a dither that nudged
         // a near-zero alpha across that boundary would silently reshape traced geometry.
-        var info = new SKImageInfo(256, 128, SKColorType.RgbaF16, SKAlphaType.Premul,
-            SKColorSpace.CreateSrgbLinear());
+        var info = new SKImageInfo(256, 128, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear());
         var skBitmap = new SKBitmap(info);
         using (var canvas = new SKCanvas(skBitmap))
         using (var shape = new SKPaint { Color = SKColors.White, IsAntialias = true })
@@ -164,8 +173,11 @@ public class BitmapConvertDitherTests
         ReadOnlySpan<byte> expectedPixels = expected.GetPixelSpan();
         for (int i = 0; i < expectedPixels.Length; i++)
         {
-            Assert.That(actualPixels[i] > 0, Is.EqualTo(expectedPixels[i] > 0),
-                $"foreground mask flipped at pixel {i}");
+            Assert.That(
+                actualPixels[i] > 0,
+                Is.EqualTo(expectedPixels[i] > 0),
+                $"foreground mask flipped at pixel {i}"
+            );
         }
     }
 
@@ -175,16 +187,22 @@ public class BitmapConvertDitherTests
     public void Convert_WithoutPrecisionLoss_IsUnaffectedByDither(BitmapColorType colorType, bool linear)
     {
         using Bitmap ramp = CreateLinearRamp();
-        using Bitmap converted = ramp.Convert(colorType, BitmapAlphaType.Premul,
-            linear ? BitmapColorSpace.LinearSrgb : BitmapColorSpace.Srgb);
+        using Bitmap converted = ramp.Convert(
+            colorType,
+            BitmapAlphaType.Premul,
+            linear ? BitmapColorSpace.LinearSrgb : BitmapColorSpace.Srgb
+        );
 
         // Skia only perturbs pixels the destination cannot represent, so a conversion that keeps or
         // gains precision must stay smooth rather than pick up dither noise.
         ReadOnlySpan<byte> row0 = converted.GetRow(0);
         for (int y = 1; y < converted.Height; y++)
         {
-            Assert.That(converted.GetRow(y).SequenceEqual(row0), Is.True,
-                $"row {y} differs from row 0, so dither leaked into a lossless conversion");
+            Assert.That(
+                converted.GetRow(y).SequenceEqual(row0),
+                Is.True,
+                $"row {y} differs from row 0, so dither leaked into a lossless conversion"
+            );
         }
     }
 }

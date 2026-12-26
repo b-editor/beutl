@@ -45,15 +45,26 @@ public class ExtensionsStoreCaptureTests
     {
         ThemeCaptureTests.UseCaptureTheme(
             theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light,
-            theme == "dark" ? BeutlDarkBorderTheme.AccentColor : null);
+            theme == "dark" ? BeutlDarkBorderTheme.AccentColor : null
+        );
         await TestReset.ResetShellAsync();
         MainViewModel main = TestShell.MainViewModel;
 
         var store = new FakeStore();
         using var httpClient = new HttpClient(new FakeStoreHandler(store));
-        await using var clients = new BeutlApiApplication(httpClient, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var clients = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         using var viewModel = new ExtensionsPageViewModel(clients, main.EditorService, main.ProjectService);
-        var window = new ExtensionsPage { DataContext = viewModel, Width = width, Height = height };
+        var window = new ExtensionsPage
+        {
+            DataContext = viewModel,
+            Width = width,
+            Height = height,
+        };
         string suffix = $"{theme}-{width}x{height}";
 
         try
@@ -61,16 +72,18 @@ public class ExtensionsStoreCaptureTests
             window.Show();
             FAFrame frame = window.FindControl<FAFrame>("frame")!;
 
-            await SettleAsync(window, () => !viewModel.Discover.IsBusy.Value
-                && viewModel.Discover.Items.OfType<Package>().Any());
+            await SettleAsync(window, () =>
+                !viewModel.Discover.IsBusy.Value && viewModel.Discover.Items.OfType<Package>().Any()
+            );
             ThemeCaptureTests.Capture(window, $"store-home-{suffix}.png");
 
             Package featured = viewModel.Discover.Items.OfType<Package>().First();
             frame.Navigate(typeof(PackageDetailsPage), featured);
-            await SettleAsync(window, () => frame.Content is PackageDetailsPage
-            {
-                DataContext: PackageDetailsPageViewModel { IsBusy.Value: false }
-            } page && IsMarkdownReady(page));
+            await SettleAsync(window, () =>
+                frame.Content
+                    is PackageDetailsPage { DataContext: PackageDetailsPageViewModel { IsBusy.Value: false } } page
+                && IsMarkdownReady(page)
+            );
             ThemeCaptureTests.Capture(window, $"store-details-{suffix}.png");
             ((PackageDetailsPage)frame.Content!).GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
             await SettleAsync(window, () => true);
@@ -81,7 +94,11 @@ public class ExtensionsStoreCaptureTests
             queue.UninstallQueue(new PackageIdentity(featured.Name, NuGetVersion.Parse("1.0.0")));
             try
             {
-                ((PackageDetailsPage)frame.Content!).GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToHome();
+                ((PackageDetailsPage)frame.Content!)
+                    .GetVisualDescendants()
+                    .OfType<ScrollViewer>()
+                    .First()
+                    .ScrollToHome();
                 await SettleAsync(window, () => true);
                 ThemeCaptureTests.Capture(window, $"store-details-restart-{suffix}.png");
             }
@@ -91,17 +108,16 @@ public class ExtensionsStoreCaptureTests
             }
 
             frame.Navigate(typeof(SearchPage), "text");
-            await SettleAsync(window, () => frame.Content is SearchPage
-            {
-                DataContext: SearchPageViewModel { IsBusy.Value: false } search
-            } && search.Packages.OfType<Package>().Any());
+            await SettleAsync(window, () =>
+                frame.Content is SearchPage { DataContext: SearchPageViewModel { IsBusy.Value: false } search }
+                && search.Packages.OfType<Package>().Any()
+            );
             ThemeCaptureTests.Capture(window, $"store-search-{suffix}.png");
 
             frame.Navigate(typeof(UserProfilePage), featured.Owner);
-            await SettleAsync(window, () => frame.Content is UserProfilePage
-            {
-                DataContext: UserProfilePageViewModel { IsBusy.Value: false }
-            });
+            await SettleAsync(window, () =>
+                frame.Content is UserProfilePage { DataContext: UserProfilePageViewModel { IsBusy.Value: false } }
+            );
             ThemeCaptureTests.Capture(window, $"store-profile-{suffix}.png");
 
             LibraryPageViewModel library = viewModel.Library;
@@ -112,8 +128,13 @@ public class ExtensionsStoreCaptureTests
             ThemeCaptureTests.Capture(window, $"store-library-{suffix}.png");
 
             // The menu of the row whose change waits for a restart, where Cancel went.
-            Button overflow = window.GetVisualDescendants().OfType<Button>().First(button =>
-                button.ContextFlyout is FAMenuFlyout && button.DataContext is StubLibraryRow { CanCancel.Value: true });
+            Button overflow = window
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .First(button =>
+                    button.ContextFlyout is FAMenuFlyout
+                    && button.DataContext is StubLibraryRow { CanCancel.Value: true }
+                );
             overflow.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await SettleAsync(window, () => true);
             ThemeCaptureTests.Capture(window, $"store-library-menu-{suffix}.png");
@@ -131,9 +152,13 @@ public class ExtensionsStoreCaptureTests
     {
         await HeadlessTestHelpers.WaitUntilAsync(ready, TimeSpan.FromSeconds(20));
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => window.GetVisualDescendants().OfType<AdvancedImage>()
-                .All(image => image.Source is null || !image.IsLoading),
-            TimeSpan.FromSeconds(20));
+            () =>
+                window
+                    .GetVisualDescendants()
+                    .OfType<AdvancedImage>()
+                    .All(image => image.Source is null || !image.IsLoading),
+            TimeSpan.FromSeconds(20)
+        );
         for (int i = 0; i < 30; i++)
         {
             await Task.Delay(30);
@@ -143,7 +168,8 @@ public class ExtensionsStoreCaptureTests
 
     private static bool IsMarkdownReady(PackageDetailsPage page)
     {
-        return page.GetVisualDescendants().OfType<MarkdownRenderer>()
+        return page.GetVisualDescendants()
+            .OfType<MarkdownRenderer>()
             .All(renderer => renderer.DocumentUpdate is not null);
     }
 
@@ -169,6 +195,7 @@ public class ExtensionsStoreCaptureTests
         Installed,
         UpdateAvailable,
         Busy,
+
         // A change is scheduled for the next launch.
         RestartRequired,
     }
@@ -183,42 +210,45 @@ public class ExtensionsStoreCaptureTests
         string? Logo,
         string[] Screenshots,
         int? Price,
-        string? Currency)
+        string? Currency
+    )
     {
-        public SimplePackageResponse ToSimple() => new()
-        {
-            Id = Name,
-            Owner = Owner,
-            Name = Name,
-            DisplayName = DisplayName,
-            ShortDescription = ShortDescription,
-            Tags = Tags,
-            LogoId = Logo is null ? null : Name,
-            LogoUrl = Logo,
-            Currency = Currency,
-            Price = Price,
-            Paid = Price is > 0,
-            Owned = false,
-        };
+        public SimplePackageResponse ToSimple() =>
+            new()
+            {
+                Id = Name,
+                Owner = Owner,
+                Name = Name,
+                DisplayName = DisplayName,
+                ShortDescription = ShortDescription,
+                Tags = Tags,
+                LogoId = Logo is null ? null : Name,
+                LogoUrl = Logo,
+                Currency = Currency,
+                Price = Price,
+                Paid = Price is > 0,
+                Owned = false,
+            };
 
-        public PackageResponse ToResponse() => new()
-        {
-            Id = Name,
-            Owner = Owner,
-            Name = Name,
-            DisplayName = DisplayName,
-            Description = Description,
-            ShortDescription = ShortDescription,
-            WebSite = $"https://example.com/{Name.ToLowerInvariant()}",
-            Tags = Tags,
-            LogoId = Logo is null ? null : Name,
-            LogoUrl = Logo,
-            Screenshots = Screenshots,
-            Currency = Currency,
-            Price = Price,
-            Paid = Price is > 0,
-            Owned = false,
-        };
+        public PackageResponse ToResponse() =>
+            new()
+            {
+                Id = Name,
+                Owner = Owner,
+                Name = Name,
+                DisplayName = DisplayName,
+                Description = Description,
+                ShortDescription = ShortDescription,
+                WebSite = $"https://example.com/{Name.ToLowerInvariant()}",
+                Tags = Tags,
+                LogoId = Logo is null ? null : Name,
+                LogoUrl = Logo,
+                Screenshots = Screenshots,
+                Currency = Currency,
+                Price = Price,
+                Paid = Price is > 0,
+                Owned = false,
+            };
     }
 
     // The packages, publishers and generated artwork the fake store serves.
@@ -247,7 +277,15 @@ public class ExtensionsStoreCaptureTests
                 DisplayName = "Beutl Team",
                 Bio = "Beutl の公式パッケージを公開しています。",
                 IconId = "team",
-                IconUrl = CreateImage(directory, "avatar-team", 160, 160, new SKColor(0x3B, 0x82, 0xF6), new SKColor(0x8B, 0x5C, 0xF6), Shape.Circle),
+                IconUrl = CreateImage(
+                    directory,
+                    "avatar-team",
+                    160,
+                    160,
+                    new SKColor(0x3B, 0x82, 0xF6),
+                    new SKColor(0x8B, 0x5C, 0xF6),
+                    Shape.Circle
+                ),
             };
             Studio = new ProfileResponse
             {
@@ -256,48 +294,202 @@ public class ExtensionsStoreCaptureTests
                 DisplayName = "Sample Studio",
                 Bio = "モーショングラフィックス向けの素材とエフェクトを制作しています。",
                 IconId = "studio",
-                IconUrl = CreateImage(directory, "avatar-studio", 160, 160, new SKColor(0xF9, 0x73, 0x16), new SKColor(0xEF, 0x44, 0x44), Shape.Circle),
+                IconUrl = CreateImage(
+                    directory,
+                    "avatar-studio",
+                    160,
+                    160,
+                    new SKColor(0xF9, 0x73, 0x16),
+                    new SKColor(0xEF, 0x44, 0x44),
+                    Shape.Circle
+                ),
             };
 
             string[] screenshots =
             [
-                CreateImage(directory, "shot-1", 640, 360, new SKColor(0x1E, 0x29, 0x3B), new SKColor(0x3B, 0x82, 0xF6), Shape.Wide),
-                CreateImage(directory, "shot-2", 640, 360, new SKColor(0x31, 0x2E, 0x81), new SKColor(0xEC, 0x48, 0x99), Shape.Wide),
-                CreateImage(directory, "shot-3", 640, 360, new SKColor(0x06, 0x4E, 0x3B), new SKColor(0x14, 0xB8, 0xA6), Shape.Wide),
+                CreateImage(
+                    directory,
+                    "shot-1",
+                    640,
+                    360,
+                    new SKColor(0x1E, 0x29, 0x3B),
+                    new SKColor(0x3B, 0x82, 0xF6),
+                    Shape.Wide
+                ),
+                CreateImage(
+                    directory,
+                    "shot-2",
+                    640,
+                    360,
+                    new SKColor(0x31, 0x2E, 0x81),
+                    new SKColor(0xEC, 0x48, 0x99),
+                    Shape.Wide
+                ),
+                CreateImage(
+                    directory,
+                    "shot-3",
+                    640,
+                    360,
+                    new SKColor(0x06, 0x4E, 0x3B),
+                    new SKColor(0x14, 0xB8, 0xA6),
+                    Shape.Wide
+                ),
             ];
 
             Packages =
             [
-                new("Beutl.Particles", "Particle Emitter", "雨・雪・火花などのパーティクルを簡単に追加できます。", Description,
-                    ["particles", "effects"], Team,
-                    CreateImage(directory, "logo-particles", 256, 256, new SKColor(0x3B, 0x82, 0xF6), new SKColor(0x8B, 0x5C, 0xF6), Shape.Circle),
-                    screenshots, null, null),
-                new("Beutl.TextAnimator", "Text Animator", "文字単位のアニメーションでタイトルを演出します。", Description,
-                    ["text", "animation"], Studio,
-                    CreateImage(directory, "logo-text", 256, 256, new SKColor(0xF9, 0x73, 0x16), new SKColor(0xEF, 0x44, 0x44), Shape.Square),
-                    screenshots, 500, "JPY"),
-                new("Beutl.CinematicLuts", "Cinematic LUTs", "映画風のカラーグレーディング用 LUT を 24 種類収録。", Description,
-                    [PackageKinds.MaterialTag, "color", "lut"], Studio,
-                    CreateImage(directory, "logo-luts", 256, 256, new SKColor(0x14, 0xB8, 0xA6), new SKColor(0x22, 0xC5, 0x5E), Shape.Diamond),
-                    [], null, null),
-                new("Beutl.LowerThirds", "Lower Thirds", "テロップや名前表示のテンプレート集です。", Description,
-                    [PackageKinds.TemplateTag, "text"], Team,
-                    CreateImage(directory, "logo-thirds", 256, 256, new SKColor(0xEC, 0x48, 0x99), new SKColor(0x8B, 0x5C, 0xF6), Shape.Square),
-                    screenshots, null, null),
-                new("Beutl.SoundKit", "Sound Effects Kit", "効果音 120 種類（WAV）。", Description,
-                    [PackageKinds.MaterialTag, "audio"], Studio,
-                    CreateImage(directory, "logo-sound", 256, 256, new SKColor(0xEA, 0xB3, 0x08), new SKColor(0xF9, 0x73, 0x16), Shape.Circle),
-                    [], 300, "JPY"),
-                new("Beutl.GlitchFx", "Glitch FX", "デジタルノイズや RGB ずれのエフェクト。", Description,
-                    ["effects"], Studio,
-                    CreateImage(directory, "logo-glitch", 256, 256, new SKColor(0x22, 0xC5, 0x5E), new SKColor(0x06, 0xB6, 0xD4), Shape.Diamond),
-                    screenshots, null, null),
-                new("Beutl.Transitions", "Smooth Transitions", "シーン切り替え用のトランジションを 30 種類収録。", Description,
-                    ["transitions"], Team,
-                    CreateImage(directory, "logo-transitions", 256, 256, new SKColor(0x63, 0x66, 0xF1), new SKColor(0x3B, 0x82, 0xF6), Shape.Square),
-                    [], null, null),
-                new("Beutl.ChartMaker", "Chart Maker", "棒グラフや円グラフをアニメーション付きで作成します。", Description,
-                    ["charts"], Studio, null, [], null, null),
+                new(
+                    "Beutl.Particles",
+                    "Particle Emitter",
+                    "雨・雪・火花などのパーティクルを簡単に追加できます。",
+                    Description,
+                    ["particles", "effects"],
+                    Team,
+                    CreateImage(
+                        directory,
+                        "logo-particles",
+                        256,
+                        256,
+                        new SKColor(0x3B, 0x82, 0xF6),
+                        new SKColor(0x8B, 0x5C, 0xF6),
+                        Shape.Circle
+                    ),
+                    screenshots,
+                    null,
+                    null
+                ),
+                new(
+                    "Beutl.TextAnimator",
+                    "Text Animator",
+                    "文字単位のアニメーションでタイトルを演出します。",
+                    Description,
+                    ["text", "animation"],
+                    Studio,
+                    CreateImage(
+                        directory,
+                        "logo-text",
+                        256,
+                        256,
+                        new SKColor(0xF9, 0x73, 0x16),
+                        new SKColor(0xEF, 0x44, 0x44),
+                        Shape.Square
+                    ),
+                    screenshots,
+                    500,
+                    "JPY"
+                ),
+                new(
+                    "Beutl.CinematicLuts",
+                    "Cinematic LUTs",
+                    "映画風のカラーグレーディング用 LUT を 24 種類収録。",
+                    Description,
+                    [PackageKinds.MaterialTag, "color", "lut"],
+                    Studio,
+                    CreateImage(
+                        directory,
+                        "logo-luts",
+                        256,
+                        256,
+                        new SKColor(0x14, 0xB8, 0xA6),
+                        new SKColor(0x22, 0xC5, 0x5E),
+                        Shape.Diamond
+                    ),
+                    [],
+                    null,
+                    null
+                ),
+                new(
+                    "Beutl.LowerThirds",
+                    "Lower Thirds",
+                    "テロップや名前表示のテンプレート集です。",
+                    Description,
+                    [PackageKinds.TemplateTag, "text"],
+                    Team,
+                    CreateImage(
+                        directory,
+                        "logo-thirds",
+                        256,
+                        256,
+                        new SKColor(0xEC, 0x48, 0x99),
+                        new SKColor(0x8B, 0x5C, 0xF6),
+                        Shape.Square
+                    ),
+                    screenshots,
+                    null,
+                    null
+                ),
+                new(
+                    "Beutl.SoundKit",
+                    "Sound Effects Kit",
+                    "効果音 120 種類（WAV）。",
+                    Description,
+                    [PackageKinds.MaterialTag, "audio"],
+                    Studio,
+                    CreateImage(
+                        directory,
+                        "logo-sound",
+                        256,
+                        256,
+                        new SKColor(0xEA, 0xB3, 0x08),
+                        new SKColor(0xF9, 0x73, 0x16),
+                        Shape.Circle
+                    ),
+                    [],
+                    300,
+                    "JPY"
+                ),
+                new(
+                    "Beutl.GlitchFx",
+                    "Glitch FX",
+                    "デジタルノイズや RGB ずれのエフェクト。",
+                    Description,
+                    ["effects"],
+                    Studio,
+                    CreateImage(
+                        directory,
+                        "logo-glitch",
+                        256,
+                        256,
+                        new SKColor(0x22, 0xC5, 0x5E),
+                        new SKColor(0x06, 0xB6, 0xD4),
+                        Shape.Diamond
+                    ),
+                    screenshots,
+                    null,
+                    null
+                ),
+                new(
+                    "Beutl.Transitions",
+                    "Smooth Transitions",
+                    "シーン切り替え用のトランジションを 30 種類収録。",
+                    Description,
+                    ["transitions"],
+                    Team,
+                    CreateImage(
+                        directory,
+                        "logo-transitions",
+                        256,
+                        256,
+                        new SKColor(0x63, 0x66, 0xF1),
+                        new SKColor(0x3B, 0x82, 0xF6),
+                        Shape.Square
+                    ),
+                    [],
+                    null,
+                    null
+                ),
+                new(
+                    "Beutl.ChartMaker",
+                    "Chart Maker",
+                    "棒グラフや円グラフをアニメーション付きで作成します。",
+                    Description,
+                    ["charts"],
+                    Studio,
+                    null,
+                    [],
+                    null,
+                    null
+                ),
             ];
         }
 
@@ -322,7 +514,8 @@ public class ExtensionsStoreCaptureTests
                 Id = "1.2.0",
                 Version = "1.2.0",
                 Title = "1.2.0",
-                Description = "### 変更点\n\n- 描画のパフォーマンスを改善しました。\n- 一部の環境で表示が崩れる問題を修正しました。",
+                Description =
+                    "### 変更点\n\n- 描画のパフォーマンスを改善しました。\n- 一部の環境で表示が崩れる問題を修正しました。",
                 TargetVersion = null,
                 FileId = null,
                 FileUrl = null,
@@ -339,13 +532,21 @@ public class ExtensionsStoreCaptureTests
             },
         ];
 
-        public ProfileResponse? FindOwner(string name)
-            => new[] { Team, Studio }.FirstOrDefault(owner => owner.Name == name);
+        public ProfileResponse? FindOwner(string name) =>
+            new[] { Team, Studio }.FirstOrDefault(owner => owner.Name == name);
 
-        public StorePackage? FindPackage(string name)
-            => Packages.FirstOrDefault(package => package.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        public StorePackage? FindPackage(string name) =>
+            Packages.FirstOrDefault(package => package.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
-        private static string CreateImage(string directory, string name, int width, int height, SKColor from, SKColor to, Shape shape)
+        private static string CreateImage(
+            string directory,
+            string name,
+            int width,
+            int height,
+            SKColor from,
+            SKColor to,
+            Shape shape
+        )
         {
             string path = Path.Combine(directory, name + ".png");
             using var bitmap = new SKBitmap(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
@@ -355,7 +556,12 @@ public class ExtensionsStoreCaptureTests
                 {
                     IsAntialias = true,
                     Shader = SKShader.CreateLinearGradient(
-                        new SKPoint(0, 0), new SKPoint(width, height), [from, to], null, SKShaderTileMode.Clamp),
+                        new SKPoint(0, 0),
+                        new SKPoint(width, height),
+                        [from, to],
+                        null,
+                        SKShaderTileMode.Clamp
+                    ),
                 };
                 canvas.DrawRect(0, 0, width, height, fill);
 
@@ -404,11 +610,15 @@ public class ExtensionsStoreCaptureTests
     {
         private static readonly JsonSerializerOptions s_options = new(JsonSerializerDefaults.Web);
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             Uri uri = request.RequestUri!;
             string[] segments = uri.AbsolutePath.Trim('/').Split('/').Select(Uri.UnescapeDataString).ToArray();
-            Dictionary<string, string> query = uri.Query.TrimStart('?')
+            Dictionary<string, string> query = uri
+                .Query.TrimStart('?')
                 .Split('&', StringSplitOptions.RemoveEmptyEntries)
                 .Select(pair => pair.Split('=', 2))
                 .ToDictionary(pair => pair[0], pair => pair.Length > 1 ? Uri.UnescapeDataString(pair[1]) : "");
@@ -426,11 +636,16 @@ public class ExtensionsStoreCaptureTests
                         .ToArray()
                     : Array.Empty<SimplePackageResponse>(),
                 ["api", "v3", "users", var name, "packages"] => firstPage
-                    ? store.Packages.Where(package => package.Owner.Name == name).Select(package => package.ToSimple()).ToArray()
+                    ? store
+                        .Packages.Where(package => package.Owner.Name == name)
+                        .Select(package => package.ToSimple())
+                        .ToArray()
                     : Array.Empty<SimplePackageResponse>(),
                 ["api", "v3", "users", var name] => store.FindOwner(name),
                 ["api", "v3", "packages", _, "releases"] => firstPage ? store.Releases : Array.Empty<ReleaseResponse>(),
-                ["api", "v3", "packages", _, "releases", var version] => store.Releases.FirstOrDefault(release => release.Version == version),
+                ["api", "v3", "packages", _, "releases", var version] => store.Releases.FirstOrDefault(release =>
+                    release.Version == version
+                ),
                 ["api", "v3", "packages", var name] => store.FindPackage(name)?.ToResponse(),
                 ["api", "v3", "account", "library"] => Array.Empty<AcquirePackageResponse>(),
                 _ => null,
@@ -438,19 +653,30 @@ public class ExtensionsStoreCaptureTests
 
             if (response is null)
             {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)
-                {
-                    Content = new StringContent("{}", Encoding.UTF8, "application/json"),
-                });
+                return Task.FromResult(
+                    new HttpResponseMessage(HttpStatusCode.NotFound)
+                    {
+                        Content = new StringContent("{}", Encoding.UTF8, "application/json"),
+                    }
+                );
             }
 
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(JsonSerializer.Serialize(response, response.GetType(), s_options), Encoding.UTF8, "application/json"),
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        JsonSerializer.Serialize(response, response.GetType(), s_options),
+                        Encoding.UTF8,
+                        "application/json"
+                    ),
+                }
+            );
         }
 
-        private static IEnumerable<StorePackage> Filter(IEnumerable<StorePackage> packages, Dictionary<string, string> query)
+        private static IEnumerable<StorePackage> Filter(
+            IEnumerable<StorePackage> packages,
+            Dictionary<string, string> query
+        )
         {
             return query.GetValueOrDefault("type", "all") switch
             {
@@ -478,9 +704,15 @@ public class ExtensionsStoreCaptureTests
             Publisher = package.Owner.Name;
             DisplayName = Observable.Return<string?>(package.DisplayName).ToReadOnlyReactivePropertySlim();
             LogoUrl = Observable.Return(package.Logo).ToReadOnlyReactivePropertySlim();
-            IsInstallButtonVisible = Observable.Return(state == LibraryRowState.NotInstalled).ToReadOnlyReactivePropertySlim();
-            IsUninstallButtonVisible = Observable.Return(state == LibraryRowState.Installed).ToReadOnlyReactivePropertySlim();
-            IsUpdateButtonVisible = Observable.Return(state == LibraryRowState.UpdateAvailable).ToReadOnlyReactivePropertySlim();
+            IsInstallButtonVisible = Observable
+                .Return(state == LibraryRowState.NotInstalled)
+                .ToReadOnlyReactivePropertySlim();
+            IsUninstallButtonVisible = Observable
+                .Return(state == LibraryRowState.Installed)
+                .ToReadOnlyReactivePropertySlim();
+            IsUpdateButtonVisible = Observable
+                .Return(state == LibraryRowState.UpdateAvailable)
+                .ToReadOnlyReactivePropertySlim();
             CanCancel = Observable.Return(state == LibraryRowState.RestartRequired).ToReadOnlyReactivePropertySlim();
             IsBusy.Value = state == LibraryRowState.Busy;
             StatusText.Value = state == LibraryRowState.Busy ? ExtensionsStrings.Installing : null;
@@ -520,8 +752,6 @@ public class ExtensionsStoreCaptureTests
 
         public ReactivePropertySlim<string?> StatusText { get; } = new();
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

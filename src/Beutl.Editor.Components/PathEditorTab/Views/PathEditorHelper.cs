@@ -32,16 +32,14 @@ public static class PathEditorHelper
     // The dedicated path tab and the preview overlay share the thumb canvas below.
     internal static void RemoveAllThumbs(Panel canvas)
     {
-        canvas.Children.RemoveAll(canvas.Children
-            .Where(c => c is Thumb)
-            .Do(t => t.DataContext = null));
+        canvas.Children.RemoveAll(canvas.Children.Where(c => c is Thumb).Do(t => t.DataContext = null));
     }
 
     internal static void RemoveSegmentThumbs(Panel canvas, PathSegment segment)
     {
-        canvas.Children.RemoveAll(canvas.Children
-            .Where(c => c is Thumb t && t.DataContext == segment)
-            .Do(t => t.DataContext = null));
+        canvas.Children.RemoveAll(
+            canvas.Children.Where(c => c is Thumb t && t.DataContext == segment).Do(t => t.DataContext = null)
+        );
     }
 
     internal static void ReplaceSegmentThumbs(
@@ -49,28 +47,26 @@ public static class PathEditorHelper
         PathFigure? figure,
         ref IDisposable? subscription,
         Action<int, PathSegment> attached,
-        Action<int, PathSegment> detached)
+        Action<int, PathSegment> detached
+    )
     {
         RemoveAllThumbs(canvas);
 
         subscription?.Dispose();
-        subscription = figure?.Segments.ForEachItem(
-            attached,
-            detached,
-            () => RemoveAllThumbs(canvas));
+        subscription = figure?.Segments.ForEachItem(attached, detached, () => RemoveAllThumbs(canvas));
     }
 
     internal static Thumb CreateEditorThumb(EventHandler<RoutedEventArgs> onDelete)
     {
         var thumb = new Thumb()
         {
-            [!Avalonia.StyledElement.ThemeProperty] = new DynamicResourceExtension("PathEditorControlPointThumbTheme")
+            [!Avalonia.StyledElement.ThemeProperty] = new DynamicResourceExtension("PathEditorControlPointThumbTheme"),
         };
         var flyout = new FAMenuFlyout();
         var delete = new FAMenuFlyoutItem
         {
             Text = Strings.Delete,
-            IconSource = new FluentIconSource { Icon = Icon.Delete }
+            IconSource = new FluentIconSource { Icon = Icon.Delete },
         };
         delete.Click += onDelete;
         flyout.ItemsSource = new[] { delete };
@@ -84,8 +80,10 @@ public static class PathEditorHelper
 
     internal static void DeleteSegment(object? sender, IPathEditorContext? context)
     {
-        if (sender is FAMenuFlyoutItem { DataContext: PathSegment op }
-            && context?.FigureContext.Value is IPathFigureEditorContext figureContext)
+        if (
+            sender is FAMenuFlyoutItem { DataContext: PathSegment op }
+            && context?.FigureContext.Value is IPathFigureEditorContext figureContext
+        )
         {
             int index = figureContext.GetSegmentIndex(op);
             if (index >= 0)
@@ -94,17 +92,25 @@ public static class PathEditorHelper
     }
 
     internal static void AddSegmentAt(
-        IPathEditorContext context, object? tag, Avalonia.Point click, double scale, Avalonia.Matrix matrix)
+        IPathEditorContext context,
+        object? tag,
+        Avalonia.Point click,
+        double scale,
+        Avalonia.Matrix matrix
+    )
     {
-        if (context.PathFigure.Value is { } figure
-            && context.FigureContext.Value is IPathFigureEditorContext figureContext)
+        if (
+            context.PathFigure.Value is { } figure
+            && context.FigureContext.Value is IPathFigureEditorContext figureContext
+        )
         {
             var clock = context.EditorContext.GetRequiredService<IEditorClock>();
             int index = figure.Segments.Count;
             BtlPoint lastPoint = default;
             if (index > 0)
             {
-                lastPoint = PathEditingOperations.EndPoint(figure, index - 1)
+                lastPoint = PathEditingOperations
+                    .EndPoint(figure, index - 1)
                     .Evaluate(new CompositionContext(clock.CurrentTime.Value));
             }
 
@@ -148,12 +154,14 @@ public static class PathEditorHelper
     internal static Thumb? FindThumb(Panel canvas, PathSegment segment, IExpressionProperty<BtlPoint> property)
     {
         return canvas.Children.FirstOrDefault(v =>
-            ReferenceEquals(v.DataContext, segment) && Equals(v.Tag, property.Name)) as Thumb;
+                ReferenceEquals(v.DataContext, segment) && Equals(v.Tag, property.Name)
+            ) as Thumb;
     }
 
     internal static Thumb[] GetSelectedAnchors(Panel canvas)
     {
-        return canvas.Children.OfType<Thumb>()
+        return canvas
+            .Children.OfType<Thumb>()
             .Where(c => !c.Classes.Contains("control") && PathPointDragBehavior.GetIsSelected(c))
             .ToArray();
     }
@@ -164,7 +172,10 @@ public static class PathEditorHelper
         {
             ConicSegment conicSegment => [conicSegment.ControlPoint],
             CubicBezierSegment cubicBezierSegment =>
-                [cubicBezierSegment.ControlPoint1, cubicBezierSegment.ControlPoint2],
+            [
+                cubicBezierSegment.ControlPoint1,
+                cubicBezierSegment.ControlPoint2,
+            ],
             QuadraticBezierSegment quadraticBezierSegment => [quadraticBezierSegment.ControlPoint],
             _ => [],
         };
@@ -230,22 +241,19 @@ public static class PathEditorHelper
                 EndPoint = { Value = point },
                 ControlPoint =
                 {
-                    Value = new(float.Lerp(point.X, lastPoint.X, 0.5f),
-                        float.Lerp(point.Y, lastPoint.Y, 0.5f))
-                }
+                    Value = new(float.Lerp(point.X, lastPoint.X, 0.5f), float.Lerp(point.Y, lastPoint.Y, 0.5f)),
+                },
             },
             "Cubic" => new CubicBezierSegment()
             {
                 EndPoint = { Value = point },
                 ControlPoint1 =
                 {
-                    Value = new(float.Lerp(point.X, lastPoint.X, 0.66f),
-                        float.Lerp(point.Y, lastPoint.Y, 0.66f))
+                    Value = new(float.Lerp(point.X, lastPoint.X, 0.66f), float.Lerp(point.Y, lastPoint.Y, 0.66f)),
                 },
                 ControlPoint2 =
                 {
-                    Value = new(float.Lerp(point.X, lastPoint.X, 0.33f),
-                        float.Lerp(point.Y, lastPoint.Y, 0.33f))
+                    Value = new(float.Lerp(point.X, lastPoint.X, 0.33f), float.Lerp(point.Y, lastPoint.Y, 0.33f)),
                 },
             },
             "Line" => new LineSegment() { Point = { Value = point } },
@@ -254,9 +262,8 @@ public static class PathEditorHelper
                 EndPoint = { Value = point },
                 ControlPoint =
                 {
-                    Value = new(float.Lerp(point.X, lastPoint.X, 0.5f),
-                        float.Lerp(point.Y, lastPoint.Y, 0.5f))
-                }
+                    Value = new(float.Lerp(point.X, lastPoint.X, 0.5f), float.Lerp(point.Y, lastPoint.Y, 0.5f)),
+                },
             },
             _ => null,
         };
@@ -267,67 +274,67 @@ public static class PathEditorHelper
         switch (obj)
         {
             case ArcSegment:
-                {
-                    Thumb t = create();
-                    t.DataContext = obj;
+            {
+                Thumb t = create();
+                t.DataContext = obj;
 
-                    return [t];
-                }
+                return [t];
+            }
 
             case ConicSegment:
-                {
-                    Thumb c1 = create();
-                    c1.Tag = "ControlPoint";
-                    c1.Classes.Add("control");
-                    c1.DataContext = obj;
+            {
+                Thumb c1 = create();
+                c1.Tag = "ControlPoint";
+                c1.Classes.Add("control");
+                c1.DataContext = obj;
 
-                    Thumb e = create();
-                    e.Tag = "EndPoint";
-                    e.DataContext = obj;
+                Thumb e = create();
+                e.Tag = "EndPoint";
+                e.DataContext = obj;
 
-                    return [e, c1];
-                }
+                return [e, c1];
+            }
 
             case CubicBezierSegment:
-                {
-                    Thumb c1 = create();
-                    c1.Classes.Add("control");
-                    c1.Tag = "ControlPoint1";
-                    c1.DataContext = obj;
+            {
+                Thumb c1 = create();
+                c1.Classes.Add("control");
+                c1.Tag = "ControlPoint1";
+                c1.DataContext = obj;
 
-                    Thumb c2 = create();
-                    c2.Classes.Add("control");
-                    c2.Tag = "ControlPoint2";
-                    c2.DataContext = obj;
+                Thumb c2 = create();
+                c2.Classes.Add("control");
+                c2.Tag = "ControlPoint2";
+                c2.DataContext = obj;
 
-                    Thumb e = create();
-                    e.Tag = "EndPoint";
-                    e.DataContext = obj;
+                Thumb e = create();
+                e.Tag = "EndPoint";
+                e.DataContext = obj;
 
-                    return [e, c2, c1];
-                }
+                return [e, c2, c1];
+            }
 
             case LineSegment:
-                {
-                    Thumb t = create();
-                    t.DataContext = obj;
+            {
+                Thumb t = create();
+                t.DataContext = obj;
 
-                    return [t];
-                }
+                return [t];
+            }
 
             case QuadraticBezierSegment:
-                {
-                    Thumb c1 = create();
-                    c1.Tag = "ControlPoint";
-                    c1.Classes.Add("control");
-                    c1.DataContext = obj;
+            {
+                Thumb c1 = create();
+                c1.Tag = "ControlPoint";
+                c1.Classes.Add("control");
+                c1.DataContext = obj;
 
-                    Thumb e = create();
-                    e.Tag = "EndPoint";
-                    e.DataContext = obj;
+                Thumb e = create();
+                e.Tag = "EndPoint";
+                e.DataContext = obj;
 
-                    return [e, c1];
-                }
+                return [e, c1];
+            }
 
             default:
                 return [];

@@ -34,16 +34,20 @@ internal sealed partial class VersionControlHistoryView : UserControl
         Grid.SetColumn(CombineButtons, wide ? 1 : 0);
         Grid.SetRow(CombineButtons, wide ? 0 : 1);
         CombineButtons.MinWidth = wide ? (128 * 2) + CombineButtons.ColumnSpacing : 0;
-        CombineButtons.VerticalAlignment = wide ? Avalonia.Layout.VerticalAlignment.Center : Avalonia.Layout.VerticalAlignment.Stretch;
+        CombineButtons.VerticalAlignment = wide
+            ? Avalonia.Layout.VerticalAlignment.Center
+            : Avalonia.Layout.VerticalAlignment.Stretch;
     }
 
     private async void OnCommitSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (!IsEffectivelyVisible
+        if (
+            !IsEffectivelyVisible
             || DataContext is not VersionControlTabViewModel viewModel
             || sender is not ListBox listBox
             // Pushed out by the details, the history is still in view for a moment.
-            || (DrillDownOnSelection && viewModel.ShowingDetail.Value))
+            || (DrillDownOnSelection && viewModel.ShowingDetail.Value)
+        )
         {
             return;
         }
@@ -65,29 +69,34 @@ internal sealed partial class VersionControlHistoryView : UserControl
             {
                 await viewModel.RunCommandAsync(
                     () => viewModel.OpenCommitDetailAsync(commit),
-                    nameof(viewModel.OpenCommitDetailAsync));
+                    nameof(viewModel.OpenCommitDetailAsync)
+                );
             }
             else
             {
                 await viewModel.RunCommandAsync(
                     () => viewModel.SelectCommitAsync(commit),
-                    nameof(viewModel.SelectCommitAsync));
+                    nameof(viewModel.SelectCommitAsync)
+                );
             }
         }
         else if (!DrillDownOnSelection)
         {
             await viewModel.RunCommandAsync(
                 () => viewModel.SelectCommitAsync(null),
-                nameof(viewModel.SelectCommitAsync));
+                nameof(viewModel.SelectCommitAsync)
+            );
         }
     }
 
     private void OnWorkingChangesSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (DrillDownOnSelection
+        if (
+            DrillDownOnSelection
             && IsEffectivelyVisible
             && DataContext is VersionControlTabViewModel { ShowingDetail.Value: false } viewModel
-            && sender is ListBox { SelectedItem: VersionControlWorkingChangesRowViewModel })
+            && sender is ListBox { SelectedItem: VersionControlWorkingChangesRowViewModel }
+        )
         {
             viewModel.OpenWorkingChangesDetail();
         }
@@ -96,9 +105,11 @@ internal sealed partial class VersionControlHistoryView : UserControl
     // Back in the history, the row is still selected; tapping it opens its list again.
     private void OnWorkingChangesTapped(object? sender, TappedEventArgs e)
     {
-        if (DrillDownOnSelection
+        if (
+            DrillDownOnSelection
             && IsEffectivelyVisible
-            && DataContext is VersionControlTabViewModel { ShowingDetail.Value: false } viewModel)
+            && DataContext is VersionControlTabViewModel { ShowingDetail.Value: false } viewModel
+        )
         {
             viewModel.ShowWorkingChangesDetail();
         }
@@ -106,7 +117,8 @@ internal sealed partial class VersionControlHistoryView : UserControl
 
     private void OnCommitListTapped(object? sender, TappedEventArgs e)
     {
-        if (!DrillDownOnSelection
+        if (
+            !DrillDownOnSelection
             || !IsEffectivelyVisible
             || DataContext is not VersionControlTabViewModel viewModel
             || viewModel.ShowingDetail.Value
@@ -114,7 +126,8 @@ internal sealed partial class VersionControlHistoryView : UserControl
             || e.Source is not Visual source
             || source.FindAncestorOfType<ListBoxItem>(includeSelf: true)
                 is not { DataContext: VersionControlCommitViewModel commit }
-            || !ReferenceEquals(viewModel.SelectedCommit.Value, commit))
+            || !ReferenceEquals(viewModel.SelectedCommit.Value, commit)
+        )
         {
             return;
         }

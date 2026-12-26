@@ -5,7 +5,7 @@ internal enum PropertyPathSlot
 {
     Value,
     Animation,
-    Expression
+    Expression,
 }
 
 // The one parser of the dotted paths that history operations, their observers and the trackers of edits read.
@@ -20,16 +20,18 @@ public class PropertyPathHelper
     internal static (string Name, PropertyPathSlot Slot) Parse(string path)
     {
         int last = path.LastIndexOf('.');
-        if (last < 0) return (path, PropertyPathSlot.Value);
+        if (last < 0)
+            return (path, PropertyPathSlot.Value);
 
         string name = path[(last + 1)..];
         PropertyPathSlot slot = name switch
         {
             nameof(PropertyPathSlot.Animation) => PropertyPathSlot.Animation,
             nameof(PropertyPathSlot.Expression) => PropertyPathSlot.Expression,
-            _ => PropertyPathSlot.Value
+            _ => PropertyPathSlot.Value,
         };
-        if (slot == PropertyPathSlot.Value) return (name, slot);
+        if (slot == PropertyPathSlot.Value)
+            return (name, slot);
 
         int previous = last > 0 ? path.LastIndexOf('.', last - 1) : -1;
         return (path[(previous + 1)..last], slot);
@@ -45,9 +47,11 @@ public class PropertyPathHelper
     {
         if (parent.Length > 0)
         {
-            if (path.Length <= parent.Length + 1
+            if (
+                path.Length <= parent.Length + 1
                 || path[parent.Length] != '.'
-                || !path.StartsWith(parent, StringComparison.Ordinal))
+                || !path.StartsWith(parent, StringComparison.Ordinal)
+            )
             {
                 return null;
             }

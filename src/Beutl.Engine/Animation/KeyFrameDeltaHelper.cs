@@ -10,27 +10,22 @@ internal static class KeyFrameDeltaHelper
     /// Returns false when both surrounding keyframes are null (= no keyframe animation, the caller should
     /// fall back to writing Value directly).
     /// </summary>
-    public static bool ApplyDelta<T>(
-        KeyFrame<T>? previous,
-        KeyFrame<T>? next,
-        T startPrev,
-        T startNext,
-        T delta)
+    public static bool ApplyDelta<T>(KeyFrame<T>? previous, KeyFrame<T>? next, T startPrev, T startNext, T delta)
         where T : notnull, System.Numerics.IAdditionOperators<T, T, T>
     {
-        if (previous == null && next == null) return false;
-        if (previous != null) previous.Value.Value = startPrev + delta;
-        if (next != null) next.Value.Value = startNext + delta;
+        if (previous == null && next == null)
+            return false;
+        if (previous != null)
+            previous.Value.Value = startPrev + delta;
+        if (next != null)
+            next.Value.Value = startNext + delta;
         return true;
     }
 
     /// <summary>
     /// Snapshots and returns the surrounding keyframes' Values. The null side is filled with <paramref name="fallback"/>.
     /// </summary>
-    public static (T prev, T next) CaptureStartValues<T>(
-        KeyFrame<T>? previous,
-        KeyFrame<T>? next,
-        T fallback)
+    public static (T prev, T next) CaptureStartValues<T>(KeyFrame<T>? previous, KeyFrame<T>? next, T fallback)
         where T : notnull
     {
         // KeyFrame<T>.Value is T? for nullability; current callers pin T to struct types so `!` is safe.

@@ -47,18 +47,25 @@ public partial class PathEditorView : PathEditorViewBase
         // stop it again. The nearest focusable ancestor holds the focus until the overlay is back.
         if (change.Property == IsVisibleProperty && !change.GetNewValue<bool>() && IsKeyboardFocusWithin)
         {
-            _focusHolder = this.GetVisualAncestors().OfType<InputElement>().FirstOrDefault(element => element.Focusable);
+            _focusHolder = this.GetVisualAncestors()
+                .OfType<InputElement>()
+                .FirstOrDefault(element => element.Focusable);
             _focusHolder?.Focus();
         }
 
         base.OnPropertyChanged(change);
         if (change.Property == IsVisibleProperty && change.GetNewValue<bool>())
         {
-            if (_focusHolder?.IsFocused == true) Focus();
+            if (_focusHolder?.IsFocused == true)
+                Focus();
             _focusHolder = null;
         }
 
-        if (change.Property == SceneWidthProperty || change.Property == BoundsProperty || change.Property == ViewportScaleProperty)
+        if (
+            change.Property == SceneWidthProperty
+            || change.Property == BoundsProperty
+            || change.Property == ViewportScaleProperty
+        )
         {
             if (ViewportScale is { } scale)
             {

@@ -37,11 +37,16 @@ public sealed class AgentExportBarTests
             HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>
             {
-                Assert.That(Texts(view), Is.EqualTo(new[]
-                {
-                    string.Format(AgentStrings.ExportingFile, "teaser.mp4"),
-                    $"{0.43:P0} · {string.Format(Strings.Output_TimeLeft, "0:31")}"
-                }));
+                Assert.That(
+                    Texts(view),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            string.Format(AgentStrings.ExportingFile, "teaser.mp4"),
+                            $"{0.43:P0} · {string.Format(Strings.Output_TimeLeft, "0:31")}",
+                        }
+                    )
+                );
                 Assert.That(Bar(view).GetVisualDescendants().OfType<ProgressBar>().Single().Value, Is.EqualTo(0.43));
             });
 
@@ -83,7 +88,7 @@ public sealed class AgentExportBarTests
             // Of an agent outside Beutl, and of an output profile.
             new TestRunningOutput("outside.mp4"),
             new TestRunningOutput("Default") { IsByAgent = false },
-            third
+            third,
         ];
         HeadlessTestHelpers.Settle();
 
@@ -94,15 +99,25 @@ public sealed class AgentExportBarTests
 
     // Returns once the turn has ended, which its export outlives.
     private static async Task<TestRunningOutput> SendAndExportAsync(
-        AgentTabTestWorkspace workspace, AgentTabViewModel viewModel, string fileName)
+        AgentTabTestWorkspace workspace,
+        AgentTabViewModel viewModel,
+        string fileName
+    )
     {
         TestRunningOutput? export = null;
         workspace.Bridge.Script = (turn, _) =>
         {
             export = new TestRunningOutput(fileName, turn.ThreadId);
             workspace.RunningOutputs.Value = workspace.RunningOutputs.Value.Add(export);
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(
-                turn.ThreadId, turn.TurnId, DateTimeOffset.UtcNow, $"Exporting {fileName} in the background.", "message"));
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(
+                    turn.ThreadId,
+                    turn.TurnId,
+                    DateTimeOffset.UtcNow,
+                    $"Exporting {fileName} in the background.",
+                    "message"
+                )
+            );
             return Task.CompletedTask;
         };
         viewModel.Prompt = $"Export this scene as {fileName}";
@@ -111,9 +126,15 @@ public sealed class AgentExportBarTests
         return export!;
     }
 
-    private static RevealHost Bar(AgentTabView view)
-        => view.GetVisualDescendants().OfType<AgentExportBar>().Single().FindAncestorOfType<RevealHost>()!;
+    private static RevealHost Bar(AgentTabView view) =>
+        view.GetVisualDescendants().OfType<AgentExportBar>().Single().FindAncestorOfType<RevealHost>()!;
 
-    private static string?[] Texts(AgentTabView view)
-        => [.. Bar(view).GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text)];
+    private static string?[] Texts(AgentTabView view) =>
+        [
+            .. Bar(view)
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Where(text => text.IsEffectivelyVisible)
+                .Select(text => text.Text),
+        ];
 }

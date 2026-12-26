@@ -25,15 +25,22 @@ public sealed class Primitive3DRenderTests
     // Each primitive at its defaults, with a point on it whose surface faces the camera.
     private static IEnumerable<TestCaseData> Primitives()
     {
-        yield return new TestCaseData((Func<Object3D>)(() => new Cylinder3D()), new Vector3(0, 0, -100))
-            .SetArgDisplayNames(nameof(Cylinder3D));
-        yield return new TestCaseData((Func<Object3D>)(() => new Cone3D()), new Vector3(0, 0, -50))
-            .SetArgDisplayNames(nameof(Cone3D));
+        yield return new TestCaseData(
+            (Func<Object3D>)(() => new Cylinder3D()),
+            new Vector3(0, 0, -100)
+        ).SetArgDisplayNames(nameof(Cylinder3D));
+        yield return new TestCaseData((Func<Object3D>)(() => new Cone3D()), new Vector3(0, 0, -50)).SetArgDisplayNames(
+            nameof(Cone3D)
+        );
         // The top of the ring, on the front of the tube.
-        yield return new TestCaseData((Func<Object3D>)(() => new Torus3D()), new Vector3(0, -80, -20))
-            .SetArgDisplayNames(nameof(Torus3D));
-        yield return new TestCaseData((Func<Object3D>)(() => new Capsule3D()), new Vector3(0, 0, -50))
-            .SetArgDisplayNames(nameof(Capsule3D));
+        yield return new TestCaseData(
+            (Func<Object3D>)(() => new Torus3D()),
+            new Vector3(0, -80, -20)
+        ).SetArgDisplayNames(nameof(Torus3D));
+        yield return new TestCaseData(
+            (Func<Object3D>)(() => new Capsule3D()),
+            new Vector3(0, 0, -50)
+        ).SetArgDisplayNames(nameof(Capsule3D));
     }
 
     [TestCaseSource(nameof(Primitives))]
@@ -91,7 +98,10 @@ public sealed class Primitive3DRenderTests
     {
         Matrix4x4 viewProjection = ViewProjection();
         using var resource = (Object3D.Resource)obj.ToResource(CompositionContext.Default);
-        float left = float.MaxValue, top = float.MaxValue, right = float.MinValue, bottom = float.MinValue;
+        float left = float.MaxValue,
+            top = float.MaxValue,
+            right = float.MinValue,
+            bottom = float.MinValue;
         foreach (Vertex3D vertex in resource.GetMesh()!.GetVertices())
         {
             Vector2 point = Project(viewProjection, vertex.Position);
@@ -112,7 +122,10 @@ public sealed class Primitive3DRenderTests
 
     private static (int Left, int Top, int Right, int Bottom) OpaqueBounds(float[] pixels)
     {
-        int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
+        int left = int.MaxValue,
+            top = int.MaxValue,
+            right = int.MinValue,
+            bottom = int.MinValue;
         for (int i = 0; i < pixels.Length / 4; i++)
         {
             if (pixels[(i * 4) + 3] < 0.5f)
@@ -137,12 +150,12 @@ public sealed class Primitive3DRenderTests
             var scene = new Scene(1920, 1080, "primitives")
             {
                 Duration = { Value = MediaTime.FromSeconds(1) },
-                Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+                Uri = new Uri(Path.Combine(dir, "Scene.scene")),
             };
             var element = new Element
             {
                 Length = { Value = MediaTime.FromSeconds(1) },
-                Uri = new Uri(Path.Combine(dir, "element.belm"))
+                Uri = new Uri(Path.Combine(dir, "element.belm")),
             };
             foreach (EngineObject obj in objects)
             {
@@ -151,7 +164,12 @@ public sealed class Primitive3DRenderTests
 
             scene.Children.Add(element);
             using Bitmap bitmap = await new StillRenderer(new DecoderRegistry(new())).RenderBitmapAsync(
-                scene, MediaTime.Zero, RenderScale, CancellationToken.None, TestFonts.Manager);
+                scene,
+                MediaTime.Zero,
+                RenderScale,
+                CancellationToken.None,
+                TestFonts.Manager
+            );
             Assert.That(bitmap.Width, Is.EqualTo(Width));
             Assert.That(bitmap.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));
             return bitmap.GetPixelSpan<Half>().ToArray().Select(static v => (float)v).ToArray();

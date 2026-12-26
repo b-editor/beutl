@@ -11,11 +11,11 @@ namespace Beutl.Editor.Components.VersionControlTab.ViewModels;
 // Writes times as the user's time display setting does, at the frame rate of the scene a change belongs to.
 internal sealed class VersionChangeRowFormatter(TimeDisplayFormat format, Func<string, Rational> frameRateOf)
 {
-    public string FormatTime(string scenePath, MediaTime time)
-        => TimeDisplayFormatter.Format(time, frameRateOf(scenePath), format);
+    public string FormatTime(string scenePath, MediaTime time) =>
+        TimeDisplayFormatter.Format(time, frameRateOf(scenePath), format);
 
-    public string FormatValue(string scenePath, ProjectChangeValue value)
-        => value.Time is { } time ? FormatTime(scenePath, time) : value.Text;
+    public string FormatValue(string scenePath, ProjectChangeValue value) =>
+        value.Time is { } time ? FormatTime(scenePath, time) : value.Text;
 }
 
 // Turns a change set into the rows of the list: per scene the scene's own items, then its elements with their changes,
@@ -28,7 +28,8 @@ internal static class VersionChangeRowBuilder
         Func<string, bool> isExpanded,
         Func<string, bool> isDiffExpanded,
         Action<VersionChangeElementRowViewModel> expandedChanged,
-        Action<VersionChangeFileRowViewModel> diffExpandedChanged)
+        Action<VersionChangeFileRowViewModel> diffExpandedChanged
+    )
     {
         var rows = new List<VersionChangeRowViewModel>();
         if (content.IsFileListOnly)
@@ -46,8 +47,12 @@ internal static class VersionChangeRowBuilder
 
             if (scene.SceneItems.Count > 0)
             {
-                rows.Add(new VersionChangeSectionRowViewModel(
-                    $"section:{scene.ScenePath}:scene", Strings.VersionChange_SceneSection));
+                rows.Add(
+                    new VersionChangeSectionRowViewModel(
+                        $"section:{scene.ScenePath}:scene",
+                        Strings.VersionChange_SceneSection
+                    )
+                );
                 for (int i = 0; i < scene.SceneItems.Count; i++)
                 {
                     rows.Add(CreateItem(scene, null, scene.SceneItems[i], i, formatter));
@@ -56,9 +61,12 @@ internal static class VersionChangeRowBuilder
 
             if (scene.Elements.Count > 0)
             {
-                rows.Add(new VersionChangeSectionRowViewModel(
-                    $"section:{scene.ScenePath}:elements",
-                    Format(Strings.VersionChange_ElementsFormat, scene.Elements.Count)));
+                rows.Add(
+                    new VersionChangeSectionRowViewModel(
+                        $"section:{scene.ScenePath}:elements",
+                        Format(Strings.VersionChange_ElementsFormat, scene.Elements.Count)
+                    )
+                );
                 foreach (ElementChanges element in scene.Elements)
                 {
                     rows.Add(CreateElement(scene, element, formatter, isExpanded, expandedChanged));
@@ -69,19 +77,32 @@ internal static class VersionChangeRowBuilder
         IReadOnlyList<OtherFileChange> files = content.Changes.OtherFiles;
         if (files.Count > 0)
         {
-            rows.Add(new VersionChangeSectionRowViewModel(
-                "section:files", Format(Strings.VersionChange_OtherFilesFormat, files.Count)));
+            rows.Add(
+                new VersionChangeSectionRowViewModel(
+                    "section:files",
+                    Format(Strings.VersionChange_OtherFilesFormat, files.Count)
+                )
+            );
             foreach (OtherFileChange file in files)
             {
-                rows.Add(new VersionChangeFileRowViewModel(
-                    file, isDiffExpanded(VersionChangeFileRowViewModel.FileKey(file.Path)), diffExpandedChanged));
+                rows.Add(
+                    new VersionChangeFileRowViewModel(
+                        file,
+                        isDiffExpanded(VersionChangeFileRowViewModel.FileKey(file.Path)),
+                        diffExpandedChanged
+                    )
+                );
             }
         }
 
         if (content.OmittedFileCount > 0)
         {
-            rows.Add(new VersionChangeNoteRowViewModel(
-                "note:omitted", Format(Strings.VersionChange_MoreFilesFormat, content.OmittedFileCount)));
+            rows.Add(
+                new VersionChangeNoteRowViewModel(
+                    "note:omitted",
+                    Format(Strings.VersionChange_MoreFilesFormat, content.OmittedFileCount)
+                )
+            );
         }
 
         return rows;
@@ -103,8 +124,12 @@ internal static class VersionChangeRowBuilder
                 {
                     scenes += item.Count;
                 }
-                else if (item.Kind is ProjectChangeKind.MarkerAdded or ProjectChangeKind.MarkerRemoved
-                    or ProjectChangeKind.MarkerChanged)
+                else if (
+                    item.Kind
+                    is ProjectChangeKind.MarkerAdded
+                        or ProjectChangeKind.MarkerRemoved
+                        or ProjectChangeKind.MarkerChanged
+                )
                 {
                     markers += item.Count;
                 }
@@ -116,10 +141,14 @@ internal static class VersionChangeRowBuilder
         }
 
         var parts = new List<string>(5);
-        if (scenes > 0) parts.Add(Format(Strings.VersionChange_ScenesFormat, scenes));
-        if (elements > 0) parts.Add(Format(Strings.VersionChange_ElementsFormat, elements));
-        if (markers > 0) parts.Add(Format(Strings.VersionChange_MarkersFormat, markers));
-        if (sceneSettings > 0) parts.Add(Format(Strings.VersionChange_SceneSettingsFormat, sceneSettings));
+        if (scenes > 0)
+            parts.Add(Format(Strings.VersionChange_ScenesFormat, scenes));
+        if (elements > 0)
+            parts.Add(Format(Strings.VersionChange_ElementsFormat, elements));
+        if (markers > 0)
+            parts.Add(Format(Strings.VersionChange_MarkersFormat, markers));
+        if (sceneSettings > 0)
+            parts.Add(Format(Strings.VersionChange_SceneSettingsFormat, sceneSettings));
         if (content.Changes.OtherFiles.Count > 0)
         {
             parts.Add(Format(Strings.VersionChange_FilesFormat, content.Changes.OtherFiles.Count));
@@ -133,7 +162,8 @@ internal static class VersionChangeRowBuilder
         ElementChanges element,
         VersionChangeRowFormatter formatter,
         Func<string, bool> isExpanded,
-        Action<VersionChangeElementRowViewModel> expandedChanged)
+        Action<VersionChangeElementRowViewModel> expandedChanged
+    )
     {
         var children = new List<VersionChangeItemRowViewModel>(element.Items.Count);
         for (int i = 0; i < element.Items.Count; i++)
@@ -153,14 +183,16 @@ internal static class VersionChangeRowBuilder
             Strings.VersionChange_ElementSpanFormat,
             element.Layer,
             formatter.FormatTime(scene.ScenePath, element.Start),
-            formatter.FormatTime(scene.ScenePath, element.Start + element.Length));
+            formatter.FormatTime(scene.ScenePath, element.Start + element.Length)
+        );
         return new VersionChangeElementRowViewModel(
             scene.ScenePath,
             element,
             detail,
             children,
             isExpanded(VersionChangeElementRowViewModel.ElementKey(scene.ScenePath, element.ElementId)),
-            expandedChanged);
+            expandedChanged
+        );
     }
 
     private static VersionChangeItemRowViewModel CreateItem(
@@ -168,7 +200,8 @@ internal static class VersionChangeRowBuilder
         ElementChanges? element,
         ProjectChange item,
         int index,
-        VersionChangeRowFormatter formatter)
+        VersionChangeRowFormatter formatter
+    )
     {
         string owner = element is null
             ? $"scene:{scene.ScenePath}"
@@ -183,17 +216,25 @@ internal static class VersionChangeRowBuilder
             CreateValue(scene, item.OldValue, formatter),
             CreateValue(scene, item.NewValue, formatter),
             // The element's timing is edited on the timeline, not in Element Property.
-            canRevealProperties: live && item.PropertyName is not null
-                                 && item.Kind is not (ProjectChangeKind.Moved or ProjectChangeKind.Trimmed),
+            canRevealProperties: live
+                && item.PropertyName is not null
+                && item.Kind is not (ProjectChangeKind.Moved or ProjectChangeKind.Trimmed),
             // A removed key frame has nothing left to show in the Graph Editor.
-            canOpenGraphEditor: live && item.KeyFrameId is not null
-                                && item.Kind is ProjectChangeKind.KeyFrameAdded or ProjectChangeKind.KeyFrameMoved
-                                    or ProjectChangeKind.KeyFrameValueChanged
-                                    or ProjectChangeKind.KeyFrameEasingChanged);
+            canOpenGraphEditor: live
+                && item.KeyFrameId is not null
+                && item.Kind
+                    is ProjectChangeKind.KeyFrameAdded
+                        or ProjectChangeKind.KeyFrameMoved
+                        or ProjectChangeKind.KeyFrameValueChanged
+                        or ProjectChangeKind.KeyFrameEasingChanged
+        );
     }
 
     private static (string Text, IBrush? Swatch)? CreateValue(
-        SceneChanges scene, ProjectChangeValue? value, VersionChangeRowFormatter formatter)
+        SceneChanges scene,
+        ProjectChangeValue? value,
+        VersionChangeRowFormatter formatter
+    )
     {
         if (value is null)
         {
@@ -204,11 +245,12 @@ internal static class VersionChangeRowBuilder
         return (formatter.FormatValue(scene.ScenePath, value), swatch);
     }
 
-    private static Icon GetIcon(ProjectChange item)
-        => item.Kind switch
+    private static Icon GetIcon(ProjectChange item) =>
+        item.Kind switch
         {
             ProjectChangeKind.ElementAdded or ProjectChangeKind.ObjectAdded or ProjectChangeKind.SceneAdded => Icon.Add,
-            ProjectChangeKind.ElementRemoved or ProjectChangeKind.ObjectRemoved or ProjectChangeKind.SceneRemoved => Icon.Delete,
+            ProjectChangeKind.ElementRemoved or ProjectChangeKind.ObjectRemoved or ProjectChangeKind.SceneRemoved =>
+                Icon.Delete,
             ProjectChangeKind.Moved when item.PropertyName == nameof(Element.ZIndex) => Icon.ArrowSort,
             ProjectChangeKind.Moved => Icon.ArrowMove,
             ProjectChangeKind.Trimmed => Icon.ArrowAutofitWidth,
@@ -216,11 +258,16 @@ internal static class VersionChangeRowBuilder
             ProjectChangeKind.ObjectReplaced => Icon.ArrowSwap,
             ProjectChangeKind.PropertyChanged => Icon.Edit,
             ProjectChangeKind.AnimationAdded or ProjectChangeKind.AnimationRemoved => Icon.DataTrending,
-            ProjectChangeKind.KeyFrameAdded or ProjectChangeKind.KeyFrameRemoved or ProjectChangeKind.KeyFrameMoved
-                or ProjectChangeKind.KeyFrameValueChanged or ProjectChangeKind.KeyFrameEasingChanged => Icon.Diamond,
-            ProjectChangeKind.ExpressionSet or ProjectChangeKind.ExpressionChanged
-                or ProjectChangeKind.ExpressionRemoved => Icon.MathFormula,
-            ProjectChangeKind.MarkerAdded or ProjectChangeKind.MarkerRemoved or ProjectChangeKind.MarkerChanged => Icon.Flag,
+            ProjectChangeKind.KeyFrameAdded
+            or ProjectChangeKind.KeyFrameRemoved
+            or ProjectChangeKind.KeyFrameMoved
+            or ProjectChangeKind.KeyFrameValueChanged
+            or ProjectChangeKind.KeyFrameEasingChanged => Icon.Diamond,
+            ProjectChangeKind.ExpressionSet
+            or ProjectChangeKind.ExpressionChanged
+            or ProjectChangeKind.ExpressionRemoved => Icon.MathFormula,
+            ProjectChangeKind.MarkerAdded or ProjectChangeKind.MarkerRemoved or ProjectChangeKind.MarkerChanged =>
+                Icon.Flag,
             ProjectChangeKind.LayerSettingChanged => Icon.Layer,
             ProjectChangeKind.GroupChanged => Icon.Group,
             ProjectChangeKind.ElementSettingChanged or ProjectChangeKind.SceneSettingChanged => Icon.Settings,
@@ -229,6 +276,5 @@ internal static class VersionChangeRowBuilder
             _ => Icon.Info,
         };
 
-    private static string Format(string format, int count)
-        => string.Format(CultureInfo.CurrentCulture, format, count);
+    private static string Format(string format, int count) => string.Format(CultureInfo.CurrentCulture, format, count);
 }

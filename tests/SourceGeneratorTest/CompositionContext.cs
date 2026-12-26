@@ -1,5 +1,3 @@
 namespace Beutl.Composition;
 
-public class CompositionContext
-{
-}
+public class CompositionContext { }

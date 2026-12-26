@@ -91,21 +91,24 @@ public partial class ShaderNodeRenderingTests
     public void OptionalStagesDrawLikeTheBuilder(bool geometry, bool tessellation)
     {
         VulkanTestEnvironment.EnsureAvailable();
-        ShaderCapabilities capabilities = VulkanTestEnvironment.InvokeOnRenderThread(
-            () => ShaderCapabilities.Query(GraphicsContextFactory.SharedContext!));
+        ShaderCapabilities capabilities = VulkanTestEnvironment.InvokeOnRenderThread(() =>
+            ShaderCapabilities.Query(GraphicsContextFactory.SharedContext!)
+        );
         if (geometry && !capabilities.GeometryShaders || tessellation && !capabilities.TessellationShaders)
             Assert.Ignore("This device does not run these stages.");
 
         GraphModel graph = WithOutput(graph =>
         {
-            var pass = graph.Add(new ShaderExtendedRenderPassNode
-            {
-                Vertex = { Value = StageVertexCode },
-                Fragment = { Value = StageFragmentCode },
-                Geometry = { Value = geometry ? StageGeometryCode : "" },
-                TessellationControl = { Value = tessellation ? StageControlCode : "" },
-                TessellationEvaluation = { Value = tessellation ? StageEvaluationCode : "" }
-            });
+            var pass = graph.Add(
+                new ShaderExtendedRenderPassNode
+                {
+                    Vertex = { Value = StageVertexCode },
+                    Fragment = { Value = StageFragmentCode },
+                    Geometry = { Value = geometry ? StageGeometryCode : "" },
+                    TessellationControl = { Value = tessellation ? StageControlCode : "" },
+                    TessellationEvaluation = { Value = tessellation ? StageEvaluationCode : "" },
+                }
+            );
             Assert.That(pass.Error.Value, Is.Null);
             if (tessellation)
             {
@@ -118,20 +121,28 @@ public partial class ShaderNodeRenderingTests
         });
 
         AssertMatches(graph, ShaderGraphBuilder.Build((geometry, tessellation), static (builder, stages) =>
-        {
-            ShaderImage output = builder.Image2D("output", builder.Source);
-            output.RasterSource = builder.Source;
-            builder.Render("stages", ShaderProgram.Graphics(new ShaderSource(StageVertexCode), new ShaderSource(StageFragmentCode),
-                stages.geometry ? new ShaderSource(StageGeometryCode) : null,
-                stages.tessellation ? new ShaderSource(StageControlCode) : null,
-                stages.tessellation ? new ShaderSource(StageEvaluationCode) : null), pass =>
             {
-                pass.ColorAttachment(0, output);
-                if (stages.tessellation) pass.PatchControlPoints(3);
-                pass.Draw(3);
-            });
-            return builder.Output(output);
-        }));
+                ShaderImage output = builder.Image2D("output", builder.Source);
+                output.RasterSource = builder.Source;
+                builder.Render(
+                    "stages",
+                    ShaderProgram.Graphics(
+                        new ShaderSource(StageVertexCode),
+                        new ShaderSource(StageFragmentCode),
+                        stages.geometry ? new ShaderSource(StageGeometryCode) : null,
+                        stages.tessellation ? new ShaderSource(StageControlCode) : null,
+                        stages.tessellation ? new ShaderSource(StageEvaluationCode) : null
+                    ),
+                    pass =>
+                    {
+                        pass.ColorAttachment(0, output);
+                        if (stages.tessellation)
+                            pass.PatchControlPoints(3);
+                        pass.Draw(3);
+                    }
+                );
+                return builder.Output(output);
+            }));
     }
 
     [Test]
@@ -160,17 +171,24 @@ public partial class ShaderNodeRenderingTests
 
         ShaderGraphDescription reference = ShaderGraphBuilder.Build(value, static (builder, value) =>
         {
-            ShaderImage image = builder.Image("image", new ImageDescription(ImageKind.Image2D, 8, 8, TextureFormat.RGBA16Float) { MipLevels = 3 });
+            ShaderImage image = builder.Image(
+                "image",
+                new ImageDescription(ImageKind.Image2D, 8, 8, TextureFormat.RGBA16Float) { MipLevels = 3 }
+            );
             builder.Clear("clear", image, ImageClearValue.Float(value));
             builder.GenerateMipmaps("mipmaps", image);
             ShaderImage view = builder.View("view", image, ImageKind.Image2D, baseMip: 2);
             ShaderImage output = builder.Image2D("output", builder.Source);
             output.RasterSource = builder.Source;
-            builder.Fullscreen("pass", ShaderProgram.Fullscreen(new ShaderSource(ShaderFullscreenPassNode.DefaultCode)), pass =>
-            {
-                pass.SampledImage(0, view);
-                pass.ColorAttachment(0, output);
-            });
+            builder.Fullscreen(
+                "pass",
+                ShaderProgram.Fullscreen(new ShaderSource(ShaderFullscreenPassNode.DefaultCode)),
+                pass =>
+                {
+                    pass.SampledImage(0, view);
+                    pass.ColorAttachment(0, output);
+                }
+            );
             return builder.Output(output);
         });
 
@@ -178,7 +196,10 @@ public partial class ShaderNodeRenderingTests
         // The middle of the frame: a texture this small meets its transparent border near the edges.
         ushort[] pixels = ShaderNodeTestHelpers.Render(reference, 1);
         int middle = (12 * 32 + 16) * 4;
-        Assert.That(Enumerable.Range(middle, 4).Select(i => Channel(pixels, i)), Is.EqualTo(new[] { 0.25f, 0.5f, 0.75f, 1f }).Within(1e-3f));
+        Assert.That(
+            Enumerable.Range(middle, 4).Select(i => Channel(pixels, i)),
+            Is.EqualTo(new[] { 0.25f, 0.5f, 0.75f, 1f }).Within(1e-3f)
+        );
     }
 
     [Test]
@@ -202,20 +223,36 @@ public partial class ShaderNodeRenderingTests
         });
 
         AssertMatches(graph, ShaderGraphBuilder.Build(0, static (builder, _) =>
-        {
-            ShaderImage first = builder.Image2D("first", builder.Source);
-            first.RasterSource = builder.Source;
-            builder.Fullscreen("pass", ShaderProgram.Fullscreen(new ShaderSource(ShaderFullscreenPassNode.DefaultCode)), pass =>
             {
-                pass.SampledImage(0, builder.Source);
-                pass.ColorAttachment(0, first);
-            });
-            ShaderImage destination = builder.Image2D("destination", builder.Source);
-            destination.RasterSource = builder.Source;
-            builder.Copy("copy", first, destination);
-            ShaderImage encoded = builder.ConvertColor("encode", destination, ColorEncoding.LinearPremultiplied, ColorEncoding.SrgbStraight);
-            return builder.Output(builder.ConvertColor("decode", encoded, ColorEncoding.SrgbStraight, ColorEncoding.LinearPremultiplied));
-        }));
+                ShaderImage first = builder.Image2D("first", builder.Source);
+                first.RasterSource = builder.Source;
+                builder.Fullscreen(
+                    "pass",
+                    ShaderProgram.Fullscreen(new ShaderSource(ShaderFullscreenPassNode.DefaultCode)),
+                    pass =>
+                    {
+                        pass.SampledImage(0, builder.Source);
+                        pass.ColorAttachment(0, first);
+                    }
+                );
+                ShaderImage destination = builder.Image2D("destination", builder.Source);
+                destination.RasterSource = builder.Source;
+                builder.Copy("copy", first, destination);
+                ShaderImage encoded = builder.ConvertColor(
+                    "encode",
+                    destination,
+                    ColorEncoding.LinearPremultiplied,
+                    ColorEncoding.SrgbStraight
+                );
+                return builder.Output(
+                    builder.ConvertColor(
+                        "decode",
+                        encoded,
+                        ColorEncoding.SrgbStraight,
+                        ColorEncoding.LinearPremultiplied
+                    )
+                );
+            }));
     }
 
     private const string TriangleVertexCode = """
@@ -238,9 +275,15 @@ public partial class ShaderNodeRenderingTests
     {
         VulkanTestEnvironment.EnsureAvailable();
         TextureFormat format = VulkanTestEnvironment.InvokeOnRenderThread(() =>
-            ShaderCapabilities.Query(GraphicsContextFactory.SharedContext!).SupportsImage(
-                new ImageDescription(ImageKind.Image2D, 4, 4, TextureFormat.Depth24Stencil8), ImageUsage.DepthStencilAttachment)
-                ? TextureFormat.Depth24Stencil8 : TextureFormat.Depth32FloatStencil8);
+            ShaderCapabilities
+                .Query(GraphicsContextFactory.SharedContext!)
+                .SupportsImage(
+                    new ImageDescription(ImageKind.Image2D, 4, 4, TextureFormat.Depth24Stencil8),
+                    ImageUsage.DepthStencilAttachment
+                )
+                ? TextureFormat.Depth24Stencil8
+                : TextureFormat.Depth32FloatStencil8
+        );
 
         GraphModel graph = WithOutput(graph =>
         {
@@ -259,11 +302,13 @@ public partial class ShaderNodeRenderingTests
             var rasterizer = graph.Add(new ShaderRasterizerNode());
             rasterizer.Cull.Property!.SetValue(CullMode.Back);
             rasterizer.Front.Property!.SetValue(front);
-            var mask = graph.Add(new ShaderRenderPassNode
-            {
-                Vertex = { Value = TriangleVertexCode },
-                Fragment = { Value = "#version 450\nvoid main() {}\n" }
-            });
+            var mask = graph.Add(
+                new ShaderRenderPassNode
+                {
+                    Vertex = { Value = TriangleVertexCode },
+                    Fragment = { Value = "#version 450\nvoid main() {}\n" },
+                }
+            );
             Assert.That(mask.Error.Value, Is.Null);
             graph.Connect(mask.Settings, writeMask.Output);
             graph.Connect(mask.Settings, rasterizer.Output);
@@ -288,22 +333,39 @@ public partial class ShaderNodeRenderingTests
         {
             ShaderImage color = builder.Image2D("color", builder.Source);
             color.RasterSource = builder.Source;
-            builder.Fullscreen("background", ShaderProgram.Fullscreen(new ShaderSource(ShaderFullscreenPassNode.DefaultCode)), pass =>
-            {
-                pass.SampledImage(0, builder.Source);
-                pass.ColorAttachment(0, color);
-            });
+            builder.Fullscreen(
+                "background",
+                ShaderProgram.Fullscreen(new ShaderSource(ShaderFullscreenPassNode.DefaultCode)),
+                pass =>
+                {
+                    pass.SampledImage(0, builder.Source);
+                    pass.ColorAttachment(0, color);
+                }
+            );
             ShaderImage depth = builder.Image2D("depth", builder.Source, state.format);
             depth.RasterSource = builder.Source;
             builder.ClearDepth("depth.clear", depth);
-            var replace = new StencilFaceState(CompareFunction.Always, StencilOperation.Keep, StencilOperation.Keep, StencilOperation.Replace, Reference: 5);
-            builder.Render("mask", ShaderProgram.Graphics(new ShaderSource(TriangleVertexCode), new ShaderSource("#version 450\nvoid main() {}\n")), pass =>
-            {
-                pass.DepthAttachment(depth, clearStencil: 2);
-                pass.DepthStencil(new(false, false, StencilEnabled: true, Front: replace, Back: replace));
-                pass.Cull(CullMode.Back, state.front);
-                pass.Draw(3);
-            });
+            var replace = new StencilFaceState(
+                CompareFunction.Always,
+                StencilOperation.Keep,
+                StencilOperation.Keep,
+                StencilOperation.Replace,
+                Reference: 5
+            );
+            builder.Render(
+                "mask",
+                ShaderProgram.Graphics(
+                    new ShaderSource(TriangleVertexCode),
+                    new ShaderSource("#version 450\nvoid main() {}\n")
+                ),
+                pass =>
+                {
+                    pass.DepthAttachment(depth, clearStencil: 2);
+                    pass.DepthStencil(new(false, false, StencilEnabled: true, Front: replace, Back: replace));
+                    pass.Cull(CullMode.Back, state.front);
+                    pass.Draw(3);
+                }
+            );
             var equal = replace with { Compare = CompareFunction.Equal, Pass = StencilOperation.Keep, WriteMask = 0 };
             builder.Fullscreen("paint", ShaderProgram.Fullscreen(new ShaderSource(PaintCode)), pass =>
             {
@@ -335,11 +397,12 @@ public partial class ShaderNodeRenderingTests
             var from = graph.Add(new ShaderImageParametersNode());
             var to = graph.Add(new ShaderImageParametersNode());
             graph.Connect(to.Image, target.Output);
-            var pass = graph.Add(new ShaderFullscreenPassNode
-            {
-                Code =
+            var pass = graph.Add(
+                new ShaderFullscreenPassNode
                 {
-                    Value = """
+                    Code =
+                    {
+                        Value = """
                         #version 450
                         layout(location=0) in vec2 uv;
                         layout(location=0) out vec4 color;
@@ -350,9 +413,10 @@ public partial class ShaderNodeRenderingTests
                             vec2 position=to.raster.xy+uv*to.raster.zw;
                             color=texture(source,(position-from_.raster.xy)/from_.raster.zw);
                         }
-                        """
+                        """,
+                    },
                 }
-            });
+            );
             graph.Connect(pass.In("from_"), from.Output);
             graph.Connect(pass.In("to"), to.Output);
             graph.Connect(pass.Targets, target.Output);
@@ -425,7 +489,10 @@ public partial class ShaderNodeRenderingTests
 
         ushort[] pixels = ShaderNodeTestHelpers.Render(ShaderNodeTestHelpers.Record(graph), 1);
 
-        Assert.That(Enumerable.Range(0, 4).Select(i => Channel(pixels, i)), Is.EqualTo(new[] { 0.25f, 0.375f, 0.5f, 1f }).Within(1e-3f));
+        Assert.That(
+            Enumerable.Range(0, 4).Select(i => Channel(pixels, i)),
+            Is.EqualTo(new[] { 0.25f, 0.375f, 0.5f, 1f }).Within(1e-3f)
+        );
     }
 
     [Test]
@@ -438,18 +505,20 @@ public partial class ShaderNodeRenderingTests
             tint.Color.Property!.SetValue(Color.FromArgb(128, 255, 128, 0));
             var offset = graph.Add(new ShaderVectorNode());
             offset.Y.Property!.SetValue(0.75f);
-            var pass = graph.Add(new ShaderFullscreenPassNode
-            {
-                Code =
+            var pass = graph.Add(
+                new ShaderFullscreenPassNode
                 {
-                    Value = """
+                    Code =
+                    {
+                        Value = """
                         #version 450
                         layout(location=0) out vec4 color;
                         layout(set=0,binding=0) uniform Parameters { vec4 tint; vec2 offset; } parameters;
                         void main() { color=vec4(parameters.tint.g,parameters.tint.a,parameters.offset.y,1); }
-                        """
+                        """,
+                    },
                 }
-            });
+            );
             graph.Connect(pass.In("parameters.tint"), tint.Output);
             graph.Connect(pass.In("parameters.offset"), offset.Vector2);
             return pass.Out("color");
@@ -469,11 +538,12 @@ public partial class ShaderNodeRenderingTests
         GraphModel graph = WithOutput(graph =>
         {
             var once = graph.Add(new ShaderDispatchNode { Mode = { Value = ShaderDispatchMode.Workgroups } });
-            var compute = graph.Add(new ShaderComputePassNode
-            {
-                Code =
+            var compute = graph.Add(
+                new ShaderComputePassNode
                 {
-                    Value = """
+                    Code =
+                    {
+                        Value = """
                         #version 450
                         layout(local_size_x=1) in;
                         layout(set=0,binding=0,std430) buffer Histogram { uint bins[4]; } histogram;
@@ -482,24 +552,27 @@ public partial class ShaderNodeRenderingTests
                             atomicAdd(histogram.bins[1],3u);
                             imageStore(picture,ivec2(0),imageLoad(picture,ivec2(0))+vec4(0.25,0,0,1));
                         }
-                        """
+                        """,
+                    },
                 }
-            });
+            );
             Assert.That(compute.Error.Value, Is.Null);
             graph.Connect(compute.Settings, once.Output);
-            var show = graph.Add(new ShaderFullscreenPassNode
-            {
-                Code =
+            var show = graph.Add(
+                new ShaderFullscreenPassNode
                 {
-                    Value = """
+                    Code =
+                    {
+                        Value = """
                         #version 450
                         layout(location=0) out vec4 color;
                         layout(set=0,binding=0,std430) readonly buffer Histogram { uint bins[4]; } histogram;
                         layout(set=0,binding=1) uniform sampler2D picture;
                         void main() { color=vec4(float(histogram.bins[1])/4.0,texelFetch(picture,ivec2(0),0).r,0,1); }
-                        """
+                        """,
+                    },
                 }
-            });
+            );
             Assert.That(show.Error.Value, Is.Null);
             graph.Connect(show.In("histogram"), compute.Out("histogram"));
             graph.Connect(show.In("picture"), compute.Out("picture"));
@@ -527,8 +600,12 @@ public partial class ShaderNodeRenderingTests
     public void WhatOnlyARenderCanRefuseStaysOnTheNodeThatMadeThePicture(string refused)
     {
         VulkanTestEnvironment.EnsureAvailable();
-        if (refused == "geometry" && VulkanTestEnvironment.InvokeOnRenderThread(
-                () => ShaderCapabilities.Query(GraphicsContextFactory.SharedContext!).GeometryShaders))
+        if (
+            refused == "geometry"
+            && VulkanTestEnvironment.InvokeOnRenderThread(() =>
+                ShaderCapabilities.Query(GraphicsContextFactory.SharedContext!).GeometryShaders
+            )
+        )
             Assert.Ignore("This device runs geometry stages.");
 
         using var files = new SceneHistoryHarness("shader-refused", duration: MediaTime.FromSeconds(1));
@@ -540,12 +617,16 @@ public partial class ShaderNodeRenderingTests
         var output = graph.Add(new OutputNode());
         Connection result = graph.Connect(output.InputPort, pass.Out("color"));
         Populate(files, effect);
-        files.AddElement(MediaTime.Zero, files.Scene.Duration.Value).AddObject(new RectShape
-        {
-            Width = { Value = 2 },
-            Height = { Value = 2 },
-            Fill = { Value = new SolidColorBrush(Colors.White) }
-        });
+        files
+            .AddElement(MediaTime.Zero, files.Scene.Duration.Value)
+            .AddObject(
+                new RectShape
+                {
+                    Width = { Value = 2 },
+                    Height = { Value = 2 },
+                    Fill = { Value = new SolidColorBrush(Colors.White) },
+                }
+            );
         using var renderer = new SceneRenderer(files.Scene, TestFonts.RenderServices, RenderIntent.Preview, 1);
         ushort[] working = RenderScene(renderer, MediaTime.Zero, 1);
 
@@ -582,12 +663,14 @@ public partial class ShaderNodeRenderingTests
                 error = copy.Error;
                 break;
             default:
-                var stages = graph.Add(new ShaderExtendedRenderPassNode
-                {
-                    Vertex = { Value = StageVertexCode },
-                    Fragment = { Value = StageFragmentCode },
-                    Geometry = { Value = StageGeometryCode }
-                });
+                var stages = graph.Add(
+                    new ShaderExtendedRenderPassNode
+                    {
+                        Vertex = { Value = StageVertexCode },
+                        Fragment = { Value = StageFragmentCode },
+                        Geometry = { Value = StageGeometryCode },
+                    }
+                );
                 restore = null!;
                 Replace(stages.Out("color"));
                 error = stages.Error;
@@ -641,7 +724,11 @@ public partial class ShaderNodeRenderingTests
         const int Row = 20;
         float Alpha(int x) => Channel(pixels, (Row * FrameWidth + x) * 4 + 3);
         int[] covered = [.. Enumerable.Range(0, FrameWidth).Where(x => Alpha(x) > 0.5f)];
-        Assert.That(covered, Has.Length.EqualTo(18), "A copy moved by 6 leaves 18 of the picture's 24 columns under both.");
+        Assert.That(
+            covered,
+            Has.Length.EqualTo(18),
+            "A copy moved by 6 leaves 18 of the picture's 24 columns under both."
+        );
     }
 
     [Test]
@@ -658,20 +745,22 @@ public partial class ShaderNodeRenderingTests
         var shape = graph.Add(new GeometryShapeNode());
         shape.Fill.Property!.SetValue(new SolidColorBrush(Colors.White));
         graph.Connect(shape.Geometry, geometry.OutputPort);
-        var pass = graph.Add(new ShaderFullscreenPassNode
-        {
-            Code =
+        var pass = graph.Add(
+            new ShaderFullscreenPassNode
             {
-                Value = """
+                Code =
+                {
+                    Value = """
                     #version 450
                     layout(location=0) in vec2 uv;
                     layout(location=0) out vec4 color;
                     layout(set=0,binding=0) uniform sampler2D small;
                     layout(set=0,binding=1) uniform sampler2D given;
                     void main() { color=texture(given,uv)+texture(small,uv)*0.0; }
-                    """
+                    """,
+                },
             }
-        });
+        );
         graph.Connect(pass.In("small"), shape.Output);
         graph.Connect(pass.In("given"), input.Output);
         var output = graph.Add(new OutputNode());
@@ -704,19 +793,21 @@ public partial class ShaderNodeRenderingTests
         GraphGroup body = replay.Group.Value;
         ShaderLoopInfoNode info = body.Nodes.OfType<ShaderLoopInfoNode>().Single();
         Assert.That(body.Output.Value!.AddNodePort(info.Time, out _), Is.True);
-        var inner = body.Add(new ShaderFullscreenPassNode
-        {
-            Code =
+        var inner = body.Add(
+            new ShaderFullscreenPassNode
             {
-                Value = """
+                Code =
+                {
+                    Value = """
                     #version 450
                     layout(location=0) out vec4 color;
                     layout(set=0,binding=0) uniform sampler2D source;
                     layout(set=0,binding=1) uniform Parameters { float amount; } parameters;
                     void main() { color=vec4(parameters.amount,0,0,1); }
-                    """
+                    """,
+                },
             }
-        });
+        );
         body.Connect(inner.In("source"), (IOutputPort)body.Input.Value!.Items[0]);
         body.Connect(inner.In("parameters.amount"), (IOutputPort)body.Input.Value.Items[1]);
         body.Connect((IInputPort)body.Output.Value.Items[0], inner.Out("color"));
@@ -751,12 +842,12 @@ public partial class ShaderNodeRenderingTests
 
         (int Difference, int X, int Y) largest = default;
         for (int y = 0; y < wide.Length; y++)
-            for (int x = 0; x < wide[y].Length; x++)
-            {
-                int difference = Math.Abs(wide[y][x] - small[y][x]);
-                if (difference > largest.Difference)
-                    largest = (difference, x / 4, y);
-            }
+        for (int x = 0; x < wide[y].Length; x++)
+        {
+            int difference = Math.Abs(wide[y][x] - small[y][x]);
+            if (difference > largest.Difference)
+                largest = (difference, x / 4, y);
+        }
         Assert.That(largest.Difference, Is.LessThanOrEqualTo(2), $"at ({largest.X}, {largest.Y})");
 
         // A red and blue picture 120 x 80 repeated every 200 units, then a pass over it, in a 1920 x 1080 frame. Linear
@@ -775,12 +866,14 @@ public partial class ShaderNodeRenderingTests
             graph.Connect(output.InputPort, pass.Out("color"));
 
             var effects = new FilterEffectGroup();
-            effects.Children.Add(new RepeatEffect
-            {
-                Columns = { Value = count },
-                Rows = { Value = count },
-                Spacing = { Value = new Size(80, 120) },
-            });
+            effects.Children.Add(
+                new RepeatEffect
+                {
+                    Columns = { Value = count },
+                    Rows = { Value = count },
+                    Spacing = { Value = new Size(80, 120) },
+                }
+            );
             effects.Children.Add(effect);
             var gradient = new LinearGradientBrush
             {
@@ -798,8 +891,18 @@ public partial class ShaderNodeRenderingTests
             return VulkanTestEnvironment.InvokeOnRenderThread(() =>
             {
                 using var resource = (Drawable.Resource)picture.ToResource(CompositionContext.Default);
-                using Bitmap rendered = GoldenImageHarness.RenderAtScale(resource, new PixelSize(1920, 1080), 1, null, Colors.Transparent);
-                using Bitmap bytes = rendered.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+                using Bitmap rendered = GoldenImageHarness.RenderAtScale(
+                    resource,
+                    new PixelSize(1920, 1080),
+                    1,
+                    null,
+                    Colors.Transparent
+                );
+                using Bitmap bytes = rendered.Convert(
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Premul,
+                    BitmapColorSpace.LinearSrgb
+                );
                 return Enumerable.Range(0, bytes.Height).Select(y => bytes.GetRow(y).ToArray()).ToArray();
             });
         }

@@ -18,15 +18,30 @@ public sealed class BrowserDownloadExtensionAuthoringContractTests
 
         BrowserDownloadClaim? claim = extension.Claim(offer);
         bool imported = await extension.ImportAsync(
-            new BrowserDownloadImportContext(editor, "/project/resources/downloads/speech.mp3", offer, """{"text":"hello"}"""),
-            CancellationToken.None);
+            new BrowserDownloadImportContext(
+                editor,
+                "/project/resources/downloads/speech.mp3",
+                offer,
+                """{"text":"hello"}"""
+            ),
+            CancellationToken.None
+        );
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(claim?.PageScript, Is.EqualTo(PluginSpeechExtension.Script));
             Assert.That(claim?.Description, Is.EqualTo("Add as speech"));
-            Assert.That(extension.Claim(new BrowserDownloadOffer(new Uri("https://other.example/a.mp3"),
-                new Uri("https://other.example/"), null, isGenerated: false)), Is.Null);
+            Assert.That(
+                extension.Claim(
+                    new BrowserDownloadOffer(
+                        new Uri("https://other.example/a.mp3"),
+                        new Uri("https://other.example/"),
+                        null,
+                        isGenerated: false
+                    )
+                ),
+                Is.Null
+            );
             Assert.That(imported, Is.True);
             Assert.That(extension.Imported, Is.EqualTo(("/project/resources/downloads/speech.mp3", "hello")));
         }
@@ -37,10 +52,19 @@ public sealed class BrowserDownloadExtensionAuthoringContractTests
     {
         var source = new Uri("https://speech.example/files/speech.mp3");
         var offer = new BrowserDownloadOffer(source, s_page, "speech.mp3", isGenerated: false);
-        var generated = new BrowserDownloadOffer(s_page, s_page, "speech.mp3", isGenerated: true) { RequestMethod = "GET" };
-        var post = new BrowserDownloadOffer(source, s_page, "speech.mp3", isGenerated: false) { RequestMethod = "POST" };
+        var generated = new BrowserDownloadOffer(s_page, s_page, "speech.mp3", isGenerated: true)
+        {
+            RequestMethod = "GET",
+        };
+        var post = new BrowserDownloadOffer(source, s_page, "speech.mp3", isGenerated: false)
+        {
+            RequestMethod = "POST",
+        };
         var get = new BrowserDownloadOffer(source, s_page, "speech.mp3", isGenerated: false) { RequestMethod = "GET" };
-        var lowercaseGet = new BrowserDownloadOffer(source, s_page, "speech.mp3", isGenerated: false) { RequestMethod = "get" };
+        var lowercaseGet = new BrowserDownloadOffer(source, s_page, "speech.mp3", isGenerated: false)
+        {
+            RequestMethod = "get",
+        };
 
         using (Assert.EnterMultipleScope())
         {
@@ -77,9 +101,15 @@ public sealed class BrowserDownloadExtensionAuthoringContractTests
         {
             Assert.Throws<ArgumentNullException>(() => _ = new BrowserDownloadOffer(null!, s_page, null, false));
             Assert.Throws<ArgumentNullException>(() => _ = new BrowserDownloadOffer(s_page, null!, null, false));
-            Assert.Throws<ArgumentNullException>(() => _ = new BrowserDownloadImportContext(null!, "/a.mp3", offer, null));
-            Assert.Throws<ArgumentException>(() => _ = new BrowserDownloadImportContext(new Editor(), " ", offer, null));
-            Assert.Throws<ArgumentNullException>(() => _ = new BrowserDownloadImportContext(new Editor(), "/a.mp3", null!, null));
+            Assert.Throws<ArgumentNullException>(() =>
+                _ = new BrowserDownloadImportContext(null!, "/a.mp3", offer, null)
+            );
+            Assert.Throws<ArgumentException>(() =>
+                _ = new BrowserDownloadImportContext(new Editor(), " ", offer, null)
+            );
+            Assert.Throws<ArgumentNullException>(() =>
+                _ = new BrowserDownloadImportContext(new Editor(), "/a.mp3", null!, null)
+            );
         }
     }
 
@@ -89,10 +119,15 @@ public sealed class BrowserDownloadExtensionAuthoringContractTests
 
         public (string FileName, string? Text) Imported { get; private set; }
 
-        public override BrowserDownloadClaim? Claim(BrowserDownloadOffer offer)
-            => offer.Page.Host == s_page.Host ? new BrowserDownloadClaim { PageScript = Script, Description = "Add as speech" } : null;
+        public override BrowserDownloadClaim? Claim(BrowserDownloadOffer offer) =>
+            offer.Page.Host == s_page.Host
+                ? new BrowserDownloadClaim { PageScript = Script, Description = "Add as speech" }
+                : null;
 
-        public override ValueTask<bool> ImportAsync(BrowserDownloadImportContext context, CancellationToken cancellationToken)
+        public override ValueTask<bool> ImportAsync(
+            BrowserDownloadImportContext context,
+            CancellationToken cancellationToken
+        )
         {
             string? text = context.PageData is { } data
                 ? System.Text.Json.JsonDocument.Parse(data).RootElement.GetProperty("text").GetString()
@@ -110,15 +145,15 @@ public sealed class BrowserDownloadExtensionAuthoringContractTests
 
         public IReactiveProperty<bool> IsEnabled { get; } = new ReactivePropertySlim<bool>(true);
 
-        public T? FindToolTab<T>(Func<T, bool> condition) where T : IToolContext => default;
+        public T? FindToolTab<T>(Func<T, bool> condition)
+            where T : IToolContext => default;
 
-        public T? FindToolTab<T>() where T : IToolContext => default;
+        public T? FindToolTab<T>()
+            where T : IToolContext => default;
 
         public bool OpenToolTab(IToolContext item) => false;
 
-        public void CloseToolTab(IToolContext item)
-        {
-        }
+        public void CloseToolTab(IToolContext item) { }
 
         public object? GetService(Type serviceType) => null;
 

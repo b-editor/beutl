@@ -13,7 +13,8 @@ internal interface IGitInstallationProbe
     Task<GitProbeResult> RunAsync(
         string executablePath,
         IReadOnlyList<string> arguments,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     bool FileExists(string path);
 
@@ -37,15 +38,16 @@ internal sealed class ProcessGitInstallationProbe : IGitInstallationProbe
         _timeout = timeout;
     }
 
-    public Task<IReadOnlyList<string>> FindOnPathAsync(
-        string executableName,
-        CancellationToken cancellationToken)
+    public Task<IReadOnlyList<string>> FindOnPathAsync(string executableName, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(FindOnPath(
-            executableName,
-            Environment.GetEnvironmentVariable("PATH"),
-            Environment.GetEnvironmentVariable("PATHEXT")));
+        return Task.FromResult(
+            FindOnPath(
+                executableName,
+                Environment.GetEnvironmentVariable("PATH"),
+                Environment.GetEnvironmentVariable("PATHEXT")
+            )
+        );
     }
 
     // Searched in-process rather than through which/where: a minimal Linux image can carry git
@@ -54,20 +56,23 @@ internal sealed class ProcessGitInstallationProbe : IGitInstallationProbe
     internal static IReadOnlyList<string> FindOnPath(
         string executableName,
         string? pathValue,
-        string? pathExtensionsValue)
-        => FindOnPath(
+        string? pathExtensionsValue
+    ) =>
+        FindOnPath(
             executableName,
             pathValue,
             pathExtensionsValue,
             OperatingSystem.IsWindows() ? GitHostPlatform.Windows : GitHostPlatform.Linux,
-            Environment.CurrentDirectory);
+            Environment.CurrentDirectory
+        );
 
     internal static IReadOnlyList<string> FindOnPath(
         string executableName,
         string? pathValue,
         string? pathExtensionsValue,
         GitHostPlatform platform,
-        string currentDirectory)
+        string currentDirectory
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(executableName);
         ArgumentException.ThrowIfNullOrWhiteSpace(currentDirectory);
@@ -77,22 +82,22 @@ internal sealed class ProcessGitInstallationProbe : IGitInstallationProbe
         }
 
         char pathSeparator = platform == GitHostPlatform.Windows ? ';' : ':';
-        StringComparer candidateComparer = platform == GitHostPlatform.Windows
-            ? StringComparer.OrdinalIgnoreCase
-            : StringComparer.Ordinal;
-        string[] extensions = platform == GitHostPlatform.Windows
-            ? [
-                string.Empty,
-                .. (pathExtensionsValue ?? string.Empty)
-                    .Split(pathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Distinct(candidateComparer)
-            ]
-            : [string.Empty];
-        string[] directories = platform == GitHostPlatform.Windows
-            ? pathValue.Split(
-                pathSeparator,
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            : pathValue.Split(pathSeparator);
+        StringComparer candidateComparer =
+            platform == GitHostPlatform.Windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        string[] extensions =
+            platform == GitHostPlatform.Windows
+                ?
+                [
+                    string.Empty,
+                    .. (pathExtensionsValue ?? string.Empty)
+                        .Split(pathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Distinct(candidateComparer),
+                ]
+                : [string.Empty];
+        string[] directories =
+            platform == GitHostPlatform.Windows
+                ? pathValue.Split(pathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                : pathValue.Split(pathSeparator);
         string resolvedCurrentDirectory = Path.GetFullPath(currentDirectory);
         var candidates = new List<string>();
         foreach (string pathEntry in directories)
@@ -103,15 +108,12 @@ internal sealed class ProcessGitInstallationProbe : IGitInstallationProbe
                 // POSIX specifies an empty PATH component as the current directory. Every relative
                 // component has the same captured-CWD dependency, so resolve both forms now before
                 // a later process-wide working-directory change can redirect the executable.
-                directory = pathEntry.Length == 0
-                    ? resolvedCurrentDirectory
-                    : Path.IsPathFullyQualified(pathEntry)
-                        ? pathEntry
-                        : Path.GetFullPath(pathEntry, resolvedCurrentDirectory);
+                directory =
+                    pathEntry.Length == 0 ? resolvedCurrentDirectory
+                    : Path.IsPathFullyQualified(pathEntry) ? pathEntry
+                    : Path.GetFullPath(pathEntry, resolvedCurrentDirectory);
             }
-            catch (Exception ex) when (ex is ArgumentException
-                                       or IOException
-                                       or NotSupportedException)
+            catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
             {
                 continue;
             }
@@ -146,17 +148,16 @@ internal sealed class ProcessGitInstallationProbe : IGitInstallationProbe
             return false;
         }
 
-        GitProbeResult result = await RunAsync(
-            "/usr/bin/xcode-select",
-            ["-p"],
-            cancellationToken).ConfigureAwait(false);
+        GitProbeResult result = await RunAsync("/usr/bin/xcode-select", ["-p"], cancellationToken)
+            .ConfigureAwait(false);
         return result.ExitCode == 0 && !string.IsNullOrWhiteSpace(result.Stdout);
     }
 
     public async Task<GitProbeResult> RunAsync(
         string executablePath,
         IReadOnlyList<string> arguments,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var startInfo = new ProcessStartInfo(executablePath)
         {
@@ -174,13 +175,9 @@ internal sealed class ProcessGitInstallationProbe : IGitInstallationProbe
 
         try
         {
-            (int exitCode, string stdout, string stderr) = await GitProcess.RunAsync(
-                startInfo,
-                standardInput: null,
-                ReadTextAsync,
-                ReadTextAsync,
-                _timeout,
-                cancellationToken).ConfigureAwait(false);
+            (int exitCode, string stdout, string stderr) = await GitProcess
+                .RunAsync(startInfo, standardInput: null, ReadTextAsync, ReadTextAsync, _timeout, cancellationToken)
+                .ConfigureAwait(false);
             return new GitProbeResult(exitCode, stdout, stderr);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or TimeoutException)
@@ -190,8 +187,8 @@ internal sealed class ProcessGitInstallationProbe : IGitInstallationProbe
     }
 
     // A probe reports whatever the command wrote before reading stopped.
-    private static async Task<string> ReadTextAsync(StreamReader reader, CancellationToken stopReading)
-        => (await GitProcess.ReadTextAsync(reader, stopReading).ConfigureAwait(false)).Text;
+    private static async Task<string> ReadTextAsync(StreamReader reader, CancellationToken stopReading) =>
+        (await GitProcess.ReadTextAsync(reader, stopReading).ConfigureAwait(false)).Text;
 
     public bool FileExists(string path) => File.Exists(path);
 

@@ -19,7 +19,8 @@ public class EarcutTests
     {
         Assert.That(
             Earcut.Triangulate([10, 0, 0, 0, 50, 0, 60, 60, 0, 70, 10, 0], default, 3),
-            Is.EqualTo(new[] { 1, 0, 3, 1, 3, 2 }));
+            Is.EqualTo(new[] { 1, 0, 3, 1, 3, 2 })
+        );
     }
 
     [Test]
@@ -53,10 +54,14 @@ public class EarcutTests
     {
         const int N = 30;
         var outer = new List<double[]>();
-        for (int x = 0; x <= N; x++) outer.Add([x, 0]);
-        for (int y = 1; y <= N; y++) outer.Add([N, y]);
-        for (int x = N - 1; x >= 0; x--) outer.Add([x, N]);
-        for (int y = N - 1; y >= 1; y--) outer.Add([0, y]);
+        for (int x = 0; x <= N; x++)
+            outer.Add([x, 0]);
+        for (int y = 1; y <= N; y++)
+            outer.Add([N, y]);
+        for (int x = N - 1; x >= 0; x--)
+            outer.Add([x, N]);
+        for (int y = N - 1; y >= 1; y--)
+            outer.Add([0, y]);
         List<double[]>[] rings = [outer, Rect(5, 5, 2, 4), Rect(2, 23, 1, 1)];
 
         (double[] data, int[] holes) = Flatten(Rotate(rings, rotation));
@@ -64,8 +69,13 @@ public class EarcutTests
 
         Assert.That(Earcut.Deviation(data, holes, 2, triangles), Is.LessThan(1e-9), "A hole was dropped.");
 
-        static List<double[]> Rect(double x0, double y0, double w, double h)
-            => [[x0, y0], [x0, y0 + h], [x0 + w, y0 + h], [x0 + w, y0]];
+        static List<double[]> Rect(double x0, double y0, double w, double h) =>
+            [
+                [x0, y0],
+                [x0, y0 + h],
+                [x0 + w, y0 + h],
+                [x0 + w, y0],
+            ];
     }
 
     // Triangle counts are compared without rotation only, as upstream does.
@@ -126,8 +136,11 @@ public class EarcutTests
                     Assert.That(triangles.Count / 3, Is.EqualTo(expectedTriangles), "Triangles");
                 if (expectedTriangles > 0)
                 {
-                    Assert.That(deviation, Is.LessThanOrEqualTo(rotation == 0 ? expectedDeviation : expectedRotatedDeviation),
-                        $"Deviation at rotation {rotation}");
+                    Assert.That(
+                        deviation,
+                        Is.LessThanOrEqualTo(rotation == 0 ? expectedDeviation : expectedRotatedDeviation),
+                        $"Deviation at rotation {rotation}"
+                    );
                 }
             }
         }
@@ -135,14 +148,16 @@ public class EarcutTests
 
     private static List<List<double[]>> ReadFixture(string name)
     {
-        using Stream? stream = typeof(EarcutTests).Assembly
-            .GetManifestResourceStream($"Beutl.UnitTests.Assets.Earcut.{name}.json");
+        using Stream? stream = typeof(EarcutTests).Assembly.GetManifestResourceStream(
+            $"Beutl.UnitTests.Assets.Earcut.{name}.json"
+        );
         Assert.That(stream, Is.Not.Null, name);
         using JsonDocument document = JsonDocument.Parse(stream!);
-        return document.RootElement.EnumerateArray()
-            .Select(ring => ring.EnumerateArray()
-                .Select(point => new[] { point[0].GetDouble(), point[1].GetDouble() })
-                .ToList())
+        return document
+            .RootElement.EnumerateArray()
+            .Select(ring =>
+                ring.EnumerateArray().Select(point => new[] { point[0].GetDouble(), point[1].GetDouble() }).ToList()
+            )
             .ToList();
     }
 

@@ -12,12 +12,14 @@ public class NodeMonitorViewModel : NodeMemberViewModel
     private readonly CompositeDisposable _disposables = [];
 
     public NodeMonitorViewModel(
-        INodeMonitor model, IPropertyEditorContext? propertyEditorContext, GraphNodeViewModel nodeViewModel)
+        INodeMonitor model,
+        IPropertyEditorContext? propertyEditorContext,
+        GraphNodeViewModel nodeViewModel
+    )
         : base(model, propertyEditorContext, nodeViewModel)
     {
-        Observable.FromEventPattern(
-                h => model.ContentChanged += h,
-                h => model.ContentChanged -= h)
+        Observable
+            .FromEventPattern(h => model.ContentChanged += h, h => model.ContentChanged -= h)
             .ObserveOnUIDispatcher()
             .Subscribe(_ => UpdateDisplay())
             .DisposeWith(_disposables);
@@ -25,7 +27,8 @@ public class NodeMonitorViewModel : NodeMemberViewModel
         // 再生中でなく展開中のときだけモニターを動かす。
         var previewPlayer = nodeViewModel.EditorContext.GetRequiredService<IPreviewPlayer>();
 
-        previewPlayer.IsPlaying.CombineLatest(nodeViewModel.IsExpanded)
+        previewPlayer
+            .IsPlaying.CombineLatest(nodeViewModel.IsExpanded)
             .Select(t => t is { First: false, Second: true })
             .DistinctUntilChanged()
             .Do(enabled => model.IsEnabled.Value = enabled)
@@ -66,7 +69,8 @@ public class NodeMonitorViewModel : NodeMemberViewModel
             return;
         }
 
-        if (source.TryClone() is not { } clone) return;
+        if (source.TryClone() is not { } clone)
+            return;
 
         var old = DisplayBitmap;
         DisplayBitmap = clone;

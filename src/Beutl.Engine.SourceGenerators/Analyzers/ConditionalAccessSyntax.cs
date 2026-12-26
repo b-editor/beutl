@@ -15,8 +15,7 @@ internal static class ConditionalAccessSyntax
     {
         for (SyntaxNode? current = binding; current is not null; current = current.Parent)
         {
-            if (current.Parent is ConditionalAccessExpressionSyntax conditional
-                && conditional.WhenNotNull == current)
+            if (current.Parent is ConditionalAccessExpressionSyntax conditional && conditional.WhenNotNull == current)
             {
                 return conditional.Expression;
             }

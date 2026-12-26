@@ -11,8 +11,7 @@ namespace Beutl.Editor.Components.CutDetectionTab.Views;
 public sealed class CutPreviewControl : Control
 {
     private static readonly Color s_cutColor = Color.Parse("#F5962D");
-    private static readonly ImmutableSolidColorBrush s_highlightBrush =
-        new(Color.FromArgb(90, 245, 150, 45));
+    private static readonly ImmutableSolidColorBrush s_highlightBrush = new(Color.FromArgb(90, 245, 150, 45));
     private static readonly ImmutableSolidColorBrush s_cutBrush = new(s_cutColor);
     private IReadOnlyList<CutFrameScore> _frames = [];
     private IReadOnlyList<MediaTime> _cuts = [];
@@ -20,8 +19,10 @@ public sealed class CutPreviewControl : Control
     private TimeRange _previewRange;
     private double _threshold = 0.3;
 
-    public static readonly StyledProperty<IBrush?> ScoreBrushProperty =
-        AvaloniaProperty.Register<CutPreviewControl, IBrush?>(nameof(ScoreBrush), Brushes.White);
+    public static readonly StyledProperty<IBrush?> ScoreBrushProperty = AvaloniaProperty.Register<
+        CutPreviewControl,
+        IBrush?
+    >(nameof(ScoreBrush), Brushes.White);
 
     static CutPreviewControl()
     {
@@ -38,8 +39,13 @@ public sealed class CutPreviewControl : Control
     internal IReadOnlyList<MediaTime> Cuts => _cuts;
     internal double Threshold => _threshold;
 
-    internal void SetData(IReadOnlyList<CutFrameScore> frames, TimeRange clipRange, TimeRange previewRange,
-        IReadOnlyList<MediaTime> cuts, double threshold)
+    internal void SetData(
+        IReadOnlyList<CutFrameScore> frames,
+        TimeRange clipRange,
+        TimeRange previewRange,
+        IReadOnlyList<MediaTime> cuts,
+        double threshold
+    )
     {
         _frames = frames;
         _clipRange = clipRange;
@@ -54,7 +60,8 @@ public sealed class CutPreviewControl : Control
         base.Render(context);
         double width = Bounds.Width;
         double height = Bounds.Height;
-        if (width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0)
+            return;
 
         double duration = Math.Max(0.0001, _previewRange.Duration.ToSeconds());
         double start = _clipRange.Start.ToSeconds() + _previewRange.Start.ToSeconds();
@@ -62,7 +69,8 @@ public sealed class CutPreviewControl : Control
         foreach (CutFrameScore frame in _frames)
         {
             double relative = (frame.Time.ToSeconds() - start) / duration;
-            if (relative is >= 0 and <= 1) visible++;
+            if (relative is >= 0 and <= 1)
+                visible++;
         }
 
         if (ScoreBrush is { } scoreBrush && visible > 0)
@@ -74,7 +82,8 @@ public sealed class CutPreviewControl : Control
             foreach (CutFrameScore frame in _frames)
             {
                 double relative = (frame.Time.ToSeconds() - start) / duration;
-                if (relative is < 0 or > 1) continue;
+                if (relative is < 0 or > 1)
+                    continue;
                 // The same mapping as the cut lines, so a cut sits on its own score bar.
                 int column = (int)Math.Clamp(relative * columns, 0, columns - 1);
                 scores[column] = Math.Max(scores[column], frame.Score);
@@ -88,7 +97,8 @@ public sealed class CutPreviewControl : Control
                 for (int i = 0; i < columns; i++)
                 {
                     double score = Math.Clamp(scores[i], 0, 1);
-                    if (score <= 0.001) continue;
+                    if (score <= 0.001)
+                        continue;
                     double top = height - Math.Max(1, score * height);
                     double left = i * barWidth;
                     figures.BeginFigure(new Point(left, top), isFilled: true);
@@ -103,17 +113,22 @@ public sealed class CutPreviewControl : Control
         }
 
         double thresholdY = height - Math.Clamp(_threshold, 0, 1) * height;
-        IBrush thresholdBrush = this.TryFindResource("TextFillColorSecondaryBrush", ActualThemeVariant, out object? value)
+        IBrush thresholdBrush =
+            this.TryFindResource("TextFillColorSecondaryBrush", ActualThemeVariant, out object? value)
             && value is ISolidColorBrush secondary
                 ? new ImmutableSolidColorBrush(secondary.Color, 0.5)
                 : new ImmutableSolidColorBrush(Colors.Gray, 0.5);
-        context.DrawLine(new Pen(thresholdBrush, 1) { DashStyle = DashStyle.Dash },
-            new Point(0, thresholdY), new Point(width, thresholdY));
+        context.DrawLine(
+            new Pen(thresholdBrush, 1) { DashStyle = DashStyle.Dash },
+            new Point(0, thresholdY),
+            new Point(width, thresholdY)
+        );
 
         foreach (MediaTime cut in _cuts)
         {
             double relative = (cut.ToSeconds() - start) / duration;
-            if (relative is < 0 or > 1) continue;
+            if (relative is < 0 or > 1)
+                continue;
             double x = relative * width;
             // The silence tab's region highlight, narrowed to a band around the cut.
             context.FillRectangle(s_highlightBrush, new Rect(x - 6, 0, 12, height));

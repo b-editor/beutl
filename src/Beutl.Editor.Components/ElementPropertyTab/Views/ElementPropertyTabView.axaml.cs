@@ -37,9 +37,9 @@ public sealed partial class ElementPropertyTabView : UserControl
         _revealSubscription?.Dispose();
         // Selecting a new element rebuilds the items and expanding one relays out its editors, so
         // look for the containers once that layout pass has run.
-        _revealSubscription = (DataContext as ElementPropertyTabViewModel)?.RevealRequested
-            .Subscribe(request => Dispatcher.UIThread.Post(
-                () => Reveal(request.Item, request.Property), DispatcherPriority.Background));
+        _revealSubscription = (DataContext as ElementPropertyTabViewModel)?.RevealRequested.Subscribe(request =>
+            Dispatcher.UIThread.Post(() => Reveal(request.Item, request.Property), DispatcherPriority.Background)
+        );
     }
 
     private ElementPropertyTabViewModel? ViewModel => DataContext as ElementPropertyTabViewModel;
@@ -47,7 +47,9 @@ public sealed partial class ElementPropertyTabView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        ungroupGesture.Text = GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), "timeline.ungroup")?.ToString("p", null);
+        ungroupGesture.Text = GetCommandGestureExtension
+            .GetKeyGesture(typeof(TimelineTabExtension), "timeline.ungroup")
+            ?.ToString("p", null);
     }
 
     private void UngroupClick(object? sender, RoutedEventArgs e) => ViewModel?.GroupContent.Value?.Ungroup();
@@ -56,7 +58,8 @@ public sealed partial class ElementPropertyTabView : UserControl
 
     private void BackClick(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is not { } viewModel) return;
+        if (ViewModel is not { } viewModel)
+            return;
 
         viewModel.ShowsAllProperties.Value = false;
         viewModel.SearchInput.Value = "";
@@ -76,10 +79,17 @@ public sealed partial class ElementPropertyTabView : UserControl
         Control target = container;
         if (property is not null)
         {
-            Control? row = container.GetVisualDescendants().OfType<EngineObjectPropertyView>().FirstOrDefault()
+            Control? row = container
+                .GetVisualDescendants()
+                .OfType<EngineObjectPropertyView>()
+                .FirstOrDefault()
                 ?.propertiesList.ContainerFromItem(property);
-            row ??= container.GetVisualDescendants().OfType<PropertyEditorGroup>()
-                .FirstOrDefault(group => group.DataContext is PropertyEditorGroupContext context && context.Properties.Contains(property))
+            row ??= container
+                .GetVisualDescendants()
+                .OfType<PropertyEditorGroup>()
+                .FirstOrDefault(group =>
+                    group.DataContext is PropertyEditorGroupContext context && context.Properties.Contains(property)
+                )
                 ?.Reveal(property);
             if (row is not null)
             {
@@ -104,14 +114,22 @@ public sealed partial class ElementPropertyTabView : UserControl
         Control target = container;
         if (property is not null)
         {
-            if (container.GetVisualDescendants().OfType<Control>()
-                    .FirstOrDefault(control => ReferenceEquals(control.DataContext, property)) is { } field)
+            if (
+                container
+                    .GetVisualDescendants()
+                    .OfType<Control>()
+                    .FirstOrDefault(control => ReferenceEquals(control.DataContext, property)) is
+                { } field
+            )
             {
                 target = field;
             }
             else if (retry)
             {
-                Dispatcher.UIThread.Post(() => RevealField(item, property, retry: false), DispatcherPriority.Background);
+                Dispatcher.UIThread.Post(
+                    () => RevealField(item, property, retry: false),
+                    DispatcherPriority.Background
+                );
                 return;
             }
         }
@@ -124,10 +142,12 @@ public sealed partial class ElementPropertyTabView : UserControl
     // group it goes as an element of its own, but for what works on the content of the group.
     private async void Drop(object? sender, DragEventArgs e)
     {
-        if (e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject) is { } typeName
+        if (
+            e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject) is { } typeName
             && TypeFormat.ToType(typeName) is { } item
             && DataContext is ElementPropertyTabViewModel { CanEdit.Value: true } vm
-            && vm.DisplayedElement.Value is Element element)
+            && vm.DisplayedElement.Value is Element element
+        )
         {
             string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
             e.Handled = true;
@@ -138,15 +158,20 @@ public sealed partial class ElementPropertyTabView : UserControl
             }
 
             vm.GetRequiredService<IElementObjectService>()
-                .Add(element, (EngineObject)LibraryItemFactory.CreateInstance(
-                    vm.GetService<LibraryService>(), libraryItemId, item));
+                .Add(
+                    element,
+                    (EngineObject)
+                        LibraryItemFactory.CreateInstance(vm.GetService<LibraryService>(), libraryItemId, item)
+                );
         }
     }
 
     private void DragOver(object? sender, DragEventArgs e)
     {
-        if (DataContext is ElementPropertyTabViewModel { CanEdit.Value: true }
-            && e.DataTransfer.Contains(BeutlDataFormats.EngineObject))
+        if (
+            DataContext is ElementPropertyTabViewModel { CanEdit.Value: true }
+            && e.DataTransfer.Contains(BeutlDataFormats.EngineObject)
+        )
         {
             e.DragEffects = DragDropEffects.Copy | DragDropEffects.Link;
         }

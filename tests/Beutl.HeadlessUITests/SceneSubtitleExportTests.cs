@@ -36,50 +36,75 @@ public sealed class SceneSubtitleExportTests
             Text =
             {
                 Value = "Source fallback",
-                Expression = new StringExpression<string?>("""Time >= 0.5 && Time < 1 ? "Linked text" : "Wrong time" """),
+                Expression = new StringExpression<string?>(
+                    """Time >= 0.5 && Time < 1 ? "Linked text" : "Wrong time" """
+                ),
             },
         };
-        Element linked = Clip(scene, 1200, 1800, 1, new TextBlock
-        {
-            Text = { Value = "Linked fallback", Expression = new ReferenceExpression<string?>(source.Id.Value, nameof(TextBlock.Text)) },
-        });
-        Element expression = Clip(scene, 2000, 3000, 1, new TextBlock
-        {
-            Text =
+        Element linked = Clip(
+            scene,
+            1200,
+            1800,
+            1,
+            new TextBlock
             {
-                Value = "Expression fallback",
-                Expression = new StringExpression<string?>("""Time == 0 && Start == 2 ? "Expression text" : "Wrong time" """),
-            },
-        });
+                Text =
+                {
+                    Value = "Linked fallback",
+                    Expression = new ReferenceExpression<string?>(source.Id.Value, nameof(TextBlock.Text)),
+                },
+            }
+        );
+        Element expression = Clip(
+            scene,
+            2000,
+            3000,
+            1,
+            new TextBlock
+            {
+                Text =
+                {
+                    Value = "Expression fallback",
+                    Expression = new StringExpression<string?>(
+                        """Time == 0 && Start == 2 ? "Expression text" : "Wrong time" """
+                    ),
+                },
+            }
+        );
         scene.Children.AddRange([Clip(scene, 500, 3000, 0, source), linked, expression]);
 
-        (CaptionDocument document, int skipped) = SceneCaptionExporter.BuildDocument([expression, linked], CaptionFormats.Srt);
+        (CaptionDocument document, int skipped) = SceneCaptionExporter.BuildDocument(
+            [expression, linked],
+            CaptionFormats.Srt
+        );
 
         Assert.That(skipped, Is.Zero);
-        Assert.That(document.Cues, Is.EqualTo(new[]
-        {
-            Cue(1200, 1800, "Linked text"),
-            Cue(2000, 3000, "Expression text"),
-        }));
+        Assert.That(
+            document.Cues,
+            Is.EqualTo(new[] { Cue(1200, 1800, "Linked text"), Cue(2000, 3000, "Expression text") })
+        );
     }
 
     [Test]
     public void Srt_export_keeps_literal_tags_and_strips_scene_formatting()
     {
         var scene = new Scene(640, 480, "Literal text export");
-        Element element = Clip(scene, 0, 1000, 0, new TextBlock
-        {
-            Text = { Value = "<b>Styled</b> <noparse><b>Literal & text</b></noparse> 2 < 3" },
-        });
+        Element element = Clip(
+            scene,
+            0,
+            1000,
+            0,
+            new TextBlock { Text = { Value = "<b>Styled</b> <noparse><b>Literal & text</b></noparse> 2 < 3" } }
+        );
         var codec = new SrtCaptionCodec();
 
         (CaptionDocument document, _) = SceneCaptionExporter.BuildDocument([element], CaptionFormats.Srt);
         CaptionImportResult result = codec.Decode(codec.Encode(document));
 
-        Assert.That(result.Document?.Cues, Is.EqualTo(new[]
-        {
-            Cue(0, 1000, "Styled <\u2060b>Literal & text<\u2060/b> 2 < 3"),
-        }));
+        Assert.That(
+            result.Document?.Cues,
+            Is.EqualTo(new[] { Cue(0, 1000, "Styled <\u2060b>Literal & text<\u2060/b> 2 < 3") })
+        );
     }
 
     [Test]
@@ -87,14 +112,20 @@ public sealed class SceneSubtitleExportTests
     {
         var scene = new Scene(640, 480, "Blank text export");
         Element blank = Clip(scene, 0, 1000, 0, new TextBlock { Text = { Value = " \t\r\n " } });
-        Element text = Clip(scene, 1000, 2000, 0, new DrawableGroup
-        {
-            Children =
+        Element text = Clip(
+            scene,
+            1000,
+            2000,
+            0,
+            new DrawableGroup
             {
-                new TextBlock { Text = { Value = "Keep this cue" } },
-                new TextBlock { Text = { Value = "<b> \t</b>" } },
-            },
-        });
+                Children =
+                {
+                    new TextBlock { Text = { Value = "Keep this cue" } },
+                    new TextBlock { Text = { Value = "<b> \t</b>" } },
+                },
+            }
+        );
 
         (CaptionDocument document, int skipped) = SceneCaptionExporter.BuildDocument([blank, text], CaptionFormats.Srt);
 
@@ -107,26 +138,38 @@ public sealed class SceneSubtitleExportTests
     public void Srt_export_leaves_out_text_that_is_turned_off()
     {
         var scene = new Scene(640, 480, "Turned off text export");
-        Element own = Clip(scene, 0, 1000, 0, new DrawableGroup
-        {
-            Children =
+        Element own = Clip(
+            scene,
+            0,
+            1000,
+            0,
+            new DrawableGroup
             {
-                new TextBlock { Text = { Value = "Shown" } },
-                new TextBlock { Text = { Value = "Off" }, IsEnabled = { Value = false } },
-            },
-        });
-        Element card = Clip(scene, 1000, 2000, 0, new Scene3D
-        {
-            Objects =
-            {
-                new DrawableObject3D { Children = { new TextBlock { Text = { Value = "On a card" } } } },
-                new DrawableObject3D
+                Children =
                 {
-                    IsEnabled = { Value = false },
-                    Children = { new TextBlock { Text = { Value = "On a card that is off" } } },
+                    new TextBlock { Text = { Value = "Shown" } },
+                    new TextBlock { Text = { Value = "Off" }, IsEnabled = { Value = false } },
                 },
-            },
-        });
+            }
+        );
+        Element card = Clip(
+            scene,
+            1000,
+            2000,
+            0,
+            new Scene3D
+            {
+                Objects =
+                {
+                    new DrawableObject3D { Children = { new TextBlock { Text = { Value = "On a card" } } } },
+                    new DrawableObject3D
+                    {
+                        IsEnabled = { Value = false },
+                        Children = { new TextBlock { Text = { Value = "On a card that is off" } } },
+                    },
+                },
+            }
+        );
 
         (CaptionDocument document, _) = SceneCaptionExporter.BuildDocument([own, card], CaptionFormats.Srt);
 
@@ -138,33 +181,52 @@ public sealed class SceneSubtitleExportTests
     [TestCase("ASS", "ass", 1850, 2460)]
     [TestCase("WebVTT", "vtt", 1855, 2452)]
     public async Task Selected_clips_round_trip_through_the_file_menu(
-        string formatName, string extension, int laterStart, int laterEnd)
+        string formatName,
+        string extension,
+        int laterStart,
+        int laterEnd
+    )
     {
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("export-selection");
         Element later = Clip(scene, 1855, 2452, 1, new TextBlock { Text = { Value = "Second — 日本語" } });
-        Element earlier = Clip(scene, 210, 890, 0, new TextBlock { Text = { Value = "<b>First</b>\r\n<noparse><note></noparse>" } });
-        scene.Children.AddRange([later, Clip(scene, 920, 1320, 0, new TextBlock { Text = { Value = "Unselected" } }), earlier]);
+        Element earlier = Clip(
+            scene,
+            210,
+            890,
+            0,
+            new TextBlock { Text = { Value = "<b>First</b>\r\n<noparse><note></noparse>" } }
+        );
+        scene.Children.AddRange([
+            later,
+            Clip(scene, 920, 1320, 0, new TextBlock { Text = { Value = "Unselected" } }),
+            earlier,
+        ]);
         editor.GetRequiredService<IEditorSelection>().SelectedElements.AddRange([later, earlier]);
 
         string path = Path.Combine(TestShell.ProjectRoot(editor), $"selected.{extension}");
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
         FilePickerSaveOptions? options = null;
-        storage.Setup(provider => provider.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()))
+        storage
+            .Setup(provider => provider.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()))
             .Callback<FilePickerSaveOptions>(value => options = value)
             .ReturnsAsync(PickedFile(path));
         Window window = OpenHost(storage.Object);
         try
         {
-            await RunExportAsync(window, dialog =>
-            {
-                Assert.That(dialog.FindControl<RadioButton>("SelectionSource")!.IsChecked, Is.True);
-                Assert.That(dialog.IsPrimaryButtonEnabled, Is.True);
-                var picker = dialog.FindControl<ComboBox>("FormatPicker")!;
-                Assert.That(picker.SelectedItem!.ToString(), Is.EqualTo("SRT"));
-                picker.SelectedItem = picker.Items.Single(item => item!.ToString() == formatName);
-                if (extension == "srt")
-                    HeadlessCapture.SaveIfRequested(dialog, nameof(SceneSubtitleExportTests), "export-dialog");
-            }, captureMenu: extension == "srt");
+            await RunExportAsync(
+                window,
+                dialog =>
+                {
+                    Assert.That(dialog.FindControl<RadioButton>("SelectionSource")!.IsChecked, Is.True);
+                    Assert.That(dialog.IsPrimaryButtonEnabled, Is.True);
+                    var picker = dialog.FindControl<ComboBox>("FormatPicker")!;
+                    Assert.That(picker.SelectedItem!.ToString(), Is.EqualTo("SRT"));
+                    picker.SelectedItem = picker.Items.Single(item => item!.ToString() == formatName);
+                    if (extension == "srt")
+                        HeadlessCapture.SaveIfRequested(dialog, nameof(SceneSubtitleExportTests), "export-dialog");
+                },
+                captureMenu: extension == "srt"
+            );
 
             Assert.That(options, Is.Not.Null);
             using (Assert.EnterMultipleScope())
@@ -175,11 +237,10 @@ public sealed class SceneSubtitleExportTests
             }
             CaptionFormatId format = extension == "vtt" ? CaptionFormats.WebVtt : new CaptionFormatId(extension);
             string earlierText = format == CaptionFormats.Srt ? "First\n<\u2060note>" : "First\n<note>";
-            Assert.That(ReadExport(path, format), Is.EqualTo(new[]
-            {
-                Cue(210, 890, earlierText),
-                Cue(laterStart, laterEnd, "Second — 日本語"),
-            }));
+            Assert.That(
+                ReadExport(path, format),
+                Is.EqualTo(new[] { Cue(210, 890, earlierText), Cue(laterStart, laterEnd, "Second — 日本語") })
+            );
         }
         finally
         {
@@ -209,7 +270,8 @@ public sealed class SceneSubtitleExportTests
 
         string path = Path.Combine(TestShell.ProjectRoot(editor), "layers.srt");
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
-        storage.Setup(provider => provider.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()))
+        storage
+            .Setup(provider => provider.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()))
             .ReturnsAsync(PickedFile(path));
         Window window = OpenHost(storage.Object);
         using var notifications = new NotificationCapture(TestShell.Notifications);
@@ -227,11 +289,10 @@ public sealed class SceneSubtitleExportTests
                 HeadlessCapture.SaveIfRequested(dialog, nameof(SceneSubtitleExportTests), "export-dialog-layers");
             });
 
-            Assert.That(ReadExport(path, CaptionFormats.Srt), Is.EqualTo(new[]
-            {
-                Cue(1120, 1750, "Template cue"),
-                Cue(2300, 2880, "Another layer"),
-            }));
+            Assert.That(
+                ReadExport(path, CaptionFormats.Srt),
+                Is.EqualTo(new[] { Cue(1120, 1750, "Template cue"), Cue(2300, 2880, "Another layer") })
+            );
             Notification notification = notifications.Single();
             Assert.That(notification.Type, Is.EqualTo(NotificationType.Warning));
             Assert.That(notification.Message, Is.EqualTo(string.Format(Strings.ExportSubtitles_SkippedClips, 1)));
@@ -252,8 +313,11 @@ public sealed class SceneSubtitleExportTests
         {
             MenuItem file = FileMenu(window);
             MenuItem inWindow = ExportItem(file);
-            NativeMenuItem native = NativeMenu.GetMenu(macWindow)!.Items.OfType<NativeMenuItem>()
-                .Single(item => item.Header == Strings.File).Menu!.Items.OfType<NativeMenuItem>()
+            NativeMenuItem native = NativeMenu
+                .GetMenu(macWindow)!
+                .Items.OfType<NativeMenuItem>()
+                .Single(item => item.Header == Strings.File)
+                .Menu!.Items.OfType<NativeMenuItem>()
                 .Single(item => item.Header == Strings.ExportSubtitlesMenu);
 
             file.Open();
@@ -303,8 +367,8 @@ public sealed class SceneSubtitleExportTests
         return element;
     }
 
-    private static CaptionCue Cue(int start, int end, string text)
-        => new(TimeSpan.FromMilliseconds(start), TimeSpan.FromMilliseconds(end), text);
+    private static CaptionCue Cue(int start, int end, string text) =>
+        new(TimeSpan.FromMilliseconds(start), TimeSpan.FromMilliseconds(end), text);
 
     private static IReadOnlyList<CaptionCue> ReadExport(string path, CaptionFormatId format)
     {
@@ -349,10 +413,14 @@ public sealed class SceneSubtitleExportTests
         return menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, Strings.File));
     }
 
-    private static MenuItem ExportItem(MenuItem fileMenu)
-        => fileMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, Strings.ExportSubtitlesMenu));
+    private static MenuItem ExportItem(MenuItem fileMenu) =>
+        fileMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, Strings.ExportSubtitlesMenu));
 
-    private static async Task RunExportAsync(Window window, Action<ExportSubtitlesDialog> configure, bool captureMenu = false)
+    private static async Task RunExportAsync(
+        Window window,
+        Action<ExportSubtitlesDialog> configure,
+        bool captureMenu = false
+    )
     {
         MenuItem file = FileMenu(window);
         file.Open();
@@ -371,7 +439,10 @@ public sealed class SceneSubtitleExportTests
             await HeadlessTestHelpers.WaitUntilAsync(() => !dialog.IsAnimating(Visual.OpacityProperty));
             HeadlessTestHelpers.Render();
             configure(dialog);
-            Button save = dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton");
+            Button save = dialog
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Name == "PrimaryButton");
             HeadlessTestHelpers.Click(save);
             await HeadlessTestHelpers.WaitUntilAsync(() => command.CanExecute(null));
         }

@@ -88,7 +88,8 @@ public sealed partial class RevealHost : HeightMotionHost
         Size size = IsSideways ? natural.WithWidth(taken) : natural.WithHeight(taken);
         _turned = false;
         // Opened and closed again before it was laid out.
-        if (!IsOpen && !IsMoving) UpdateChild();
+        if (!IsOpen && !IsMoving)
+            UpdateChild();
         return size;
     }
 

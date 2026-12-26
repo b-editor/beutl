@@ -19,21 +19,38 @@ public class PackageInstallerCrashRecoveryTests
     public async Task RecoveryWaitsForAnotherProcessHoldingThePublicationLock()
     {
         string home = CreateHome();
-        using var held = new FileStream(Path.Combine(home, ".data-install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using var held = new FileStream(
+            Path.Combine(home, ".data-install.lock"),
+            FileMode.OpenOrCreate,
+            FileAccess.ReadWrite,
+            FileShare.None
+        );
         Task worker = RunWorker(home, "recover");
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             string waiting = Path.Combine(home, "waiting-for-lock.txt");
-            while (!File.Exists(waiting) && !worker.IsCompleted) await Task.Delay(25, timeout.Token);
-            if (worker.IsCompleted) await worker;
-            Assert.That(File.Exists(waiting), Is.True, "The child must reach lock contention before the parent releases the lock.");
+            while (!File.Exists(waiting) && !worker.IsCompleted)
+                await Task.Delay(25, timeout.Token);
+            if (worker.IsCompleted)
+                await worker;
+            Assert.That(
+                File.Exists(waiting),
+                Is.True,
+                "The child must reach lock contention before the parent releases the lock."
+            );
         }
         finally
         {
             held.Dispose();
-            try { await worker; }
-            finally { Directory.Delete(home, true); }
+            try
+            {
+                await worker;
+            }
+            finally
+            {
+                Directory.Delete(home, true);
+            }
         }
     }
 
@@ -58,7 +75,10 @@ public class PackageInstallerCrashRecoveryTests
             await RunWorker(home, "recover");
             AssertPayloads(home, committed ? "new" : "old");
         }
-        finally { Directory.Delete(home, true); }
+        finally
+        {
+            Directory.Delete(home, true);
+        }
     }
 
     [TestCase("unpublish-templates")]
@@ -78,7 +98,10 @@ public class PackageInstallerCrashRecoveryTests
             AssertRegistration(home, "1.0.0");
             Assert.That(Directory.GetDirectories(home, ".data-install-*"), Is.Empty);
         }
-        finally { Directory.Delete(home, true); }
+        finally
+        {
+            Directory.Delete(home, true);
+        }
     }
 
     [TestCase("publish-materials")]
@@ -98,7 +121,10 @@ public class PackageInstallerCrashRecoveryTests
             Assert.That(File.ReadAllText(Path.Combine(unowned, "keep.txt")), Is.EqualTo("user"));
             Assert.That(Directory.GetDirectories(home, ".data-install-*"), Is.Empty);
         }
-        finally { Directory.Delete(home, true); }
+        finally
+        {
+            Directory.Delete(home, true);
+        }
     }
 
     [TestCase("backup-materials", false)]
@@ -111,10 +137,16 @@ public class PackageInstallerCrashRecoveryTests
             await RunWorker(home, "remove-materials", step);
             await RunWorker(home, "recover");
             Assert.That(Directory.Exists(Path.Combine(home, "materials", PackageName)), Is.EqualTo(!committed));
-            Assert.That(File.ReadAllText(Path.Combine(home, "templates", PackageName, "item.txt")), Is.EqualTo(committed ? "new" : "old"));
+            Assert.That(
+                File.ReadAllText(Path.Combine(home, "templates", PackageName, "item.txt")),
+                Is.EqualTo(committed ? "new" : "old")
+            );
             AssertRegistration(home, committed ? "2.0.0" : "1.0.0");
         }
-        finally { Directory.Delete(home, true); }
+        finally
+        {
+            Directory.Delete(home, true);
+        }
     }
 
     [TestCase("legacy")]
@@ -129,8 +161,10 @@ public class PackageInstallerCrashRecoveryTests
             await RunWorker(home, "update", "publish-materials");
             string staging = Directory.GetDirectories(home, ".data-install-*").Single();
             string journal = Path.Combine(staging, "install.json");
-            if (scenario == "legacy") File.Delete(journal);
-            else if (scenario == "invalid-json") File.WriteAllText(journal, "{");
+            if (scenario == "legacy")
+                File.Delete(journal);
+            else if (scenario == "invalid-json")
+                File.WriteAllText(journal, "{");
             else if (scenario == "wrong-destination")
             {
                 JsonNode data = JsonNode.Parse(File.ReadAllText(journal))!;
@@ -146,11 +180,16 @@ public class PackageInstallerCrashRecoveryTests
             }
             await RunWorker(home, "recover");
             Assert.That(File.ReadAllText(Path.Combine(staging, "backup-materials", "item.txt")), Is.EqualTo("old"));
-            Assert.That(File.ReadAllText(Path.Combine(home, "materials", PackageName, "item.txt")),
-                Is.EqualTo(scenario == "unowned-destination" ? "user" : "new"));
+            Assert.That(
+                File.ReadAllText(Path.Combine(home, "materials", PackageName, "item.txt")),
+                Is.EqualTo(scenario == "unowned-destination" ? "user" : "new")
+            );
             Assert.That(File.ReadAllText(Path.Combine(home, "templates", PackageName, "item.txt")), Is.EqualTo("old"));
         }
-        finally { Directory.Delete(home, true); }
+        finally
+        {
+            Directory.Delete(home, true);
+        }
     }
 
     // The test assembly's executable entry point runs only this method, without starting
@@ -174,8 +213,10 @@ public class PackageInstallerCrashRecoveryTests
             throw new InvalidOperationException("The package worker did not initialize in its isolated test home.");
         void AfterStep(string step)
         {
-            if (step == "waiting-for-lock") File.WriteAllText(Path.Combine(home!, "waiting-for-lock.txt"), "waiting");
-            if (step != stop) return;
+            if (step == "waiting-for-lock")
+                File.WriteAllText(Path.Combine(home!, "waiting-for-lock.txt"), "waiting");
+            if (step != stop)
+                return;
             File.WriteAllText(Path.Combine(home!, "stopped-at.txt"), step);
             Process.GetCurrentProcess().Kill();
             Thread.Sleep(Timeout.Infinite);
@@ -194,13 +235,20 @@ public class PackageInstallerCrashRecoveryTests
         {
             LocalPackage old = CreatePackage(home!, "1.0.0", "old");
             installer.InstallDataPackage(old);
-            repository.UpgradePackagesAndDeferNotifications(new PackageIdentity(PackageName, NuGetVersion.Parse("1.0.0")))();
+            repository.UpgradePackagesAndDeferNotifications(
+                new PackageIdentity(PackageName, NuGetVersion.Parse("1.0.0"))
+            )();
         }
         LocalPackage current = CreatePackage(home!, "2.0.0", "new");
-        if (action == "remove-materials") current.Tags = [PackageKinds.TemplateTag];
+        if (action == "remove-materials")
+            current.Tags = [PackageKinds.TemplateTag];
         installer.AfterDataInstallStep = AfterStep;
         using var deployment = installer.PrepareDataPackage(current, CancellationToken.None);
-        deployment.Commit(() => repository.UpgradePackagesAndDeferNotifications(new PackageIdentity(PackageName, NuGetVersion.Parse("2.0.0")))());
+        deployment.Commit(() =>
+            repository.UpgradePackagesAndDeferNotifications(
+                new PackageIdentity(PackageName, NuGetVersion.Parse("2.0.0"))
+            )()
+        );
         throw new InvalidOperationException("The worker did not reach the requested termination point.");
     }
 
@@ -218,7 +266,7 @@ public class PackageInstallerCrashRecoveryTests
             Name = PackageName,
             Version = version,
             InstalledPath = installed,
-            Tags = [PackageKinds.MaterialTag, PackageKinds.TemplateTag]
+            Tags = [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
         };
     }
 
@@ -235,12 +283,18 @@ public class PackageInstallerCrashRecoveryTests
     private static void AssertPayloads(string home, string expected)
     {
         foreach (string kind in new[] { "materials", "templates" })
-            Assert.That(File.ReadAllText(Path.Combine(home, kind, PackageName, "item.txt")), Is.EqualTo(expected), kind);
+            Assert.That(
+                File.ReadAllText(Path.Combine(home, kind, PackageName, "item.txt")),
+                Is.EqualTo(expected),
+                kind
+            );
     }
 
     private static void AssertRegistration(string home, string expected)
     {
-        JsonArray registrations = JsonNode.Parse(File.ReadAllText(Path.Combine(home, "installedPackages.json")))!.AsArray();
+        JsonArray registrations = JsonNode
+            .Parse(File.ReadAllText(Path.Combine(home, "installedPackages.json")))!
+            .AsArray();
         Assert.That(registrations.Single()!["Version"]!.GetValue<string>(), Is.EqualTo(expected));
     }
 
@@ -259,12 +313,15 @@ public class PackageInstallerCrashRecoveryTests
                 start.Environment["TMPDIR"] = home;
                 start.Environment["TMP"] = home;
                 start.Environment["TEMP"] = home;
-                if (step is null) start.Environment.Remove(WorkerStepVariable);
-                else start.Environment[WorkerStepVariable] = step;
+                if (step is null)
+                    start.Environment.Remove(WorkerStepVariable);
+                else
+                    start.Environment[WorkerStepVariable] = step;
             },
             expectSuccess: step is null,
             TimeSpan.FromSeconds(60),
-            TestWorkerProgram.PackageInstallWorkerArgument);
+            TestWorkerProgram.PackageInstallWorkerArgument
+        );
         if (step is not null)
         {
             Assert.That(File.Exists(checkpoint), Is.True, output);

@@ -32,7 +32,12 @@ public class ProgressRingTests
     [AvaloniaTest]
     public void A_bound_angle_keeps_following_its_source_and_redraws_the_arc()
     {
-        var ring = new ProgressRing { IsIndeterminate = false, Maximum = 200, Value = 50 };
+        var ring = new ProgressRing
+        {
+            IsIndeterminate = false,
+            Maximum = 200,
+            Value = 50,
+        };
         using var endAngle = new BehaviorSubject<double>(360);
         using IDisposable binding = ring.Bind(ProgressRing.EndAngleProperty, endAngle);
 

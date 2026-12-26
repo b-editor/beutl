@@ -2,7 +2,6 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-
 using Beutl.Editor.Components.ColorScopesTab.ViewModels;
 
 namespace Beutl.Editor.Components.ColorScopesTab.Views;

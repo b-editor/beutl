@@ -36,8 +36,17 @@ public class ElementPropertyHeaderTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"element-headers-{Guid.NewGuid():N}");
         Scene scene = editor.Scene;
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await adder.AddAsync([new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(2), 0,
-            new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         Element element = scene.Children.First();
         var firstObject = element.Objects[0];
         var secondObject = new EllipseShape();
@@ -45,7 +54,8 @@ public class ElementPropertyHeaderTests
         ((IEditorSelection)editor.GetService(typeof(IEditorSelection))!).Select(element);
         using var model = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         model.Element.Value = element;
-        foreach (EngineObjectPropertyViewModel item in model.Items) item.IsExpanded.Value = false;
+        foreach (EngineObjectPropertyViewModel item in model.Items)
+            item.IsExpanded.Value = false;
         var view = new ElementPropertyTabView { DataContext = model };
         var referenceBar = new ToolTabBar { Content = new TextBlock { Text = Strings.ElementProperty } };
         var window = new Window
@@ -53,7 +63,7 @@ public class ElementPropertyHeaderTests
             Content = referenceBar,
             SizeToContent = SizeToContent.Height,
             Width = width,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -68,11 +78,16 @@ public class ElementPropertyHeaderTests
             window.Content = view;
             HeadlessTestHelpers.Render();
 
-            EngineObjectPropertyView[] entries = view.GetVisualDescendants().OfType<EngineObjectPropertyView>().ToArray();
+            EngineObjectPropertyView[] entries = view.GetVisualDescendants()
+                .OfType<EngineObjectPropertyView>()
+                .ToArray();
             Assert.That(entries, Has.Length.EqualTo(2));
             var first = entries[0];
             Expander expander = first.GetLogicalDescendants().OfType<Expander>().First();
-            ToggleButton header = expander.GetVisualDescendants().OfType<ToggleButton>().First(b => b.Name == "ExpanderHeader");
+            ToggleButton header = expander
+                .GetVisualDescendants()
+                .OfType<ToggleButton>()
+                .First(b => b.Name == "ExpanderHeader");
             TextBlock title = first.FindControl<TextBlock>("headerText")!;
             ToggleButton visibility = first.FindControl<ToggleButton>("VisibilityButton")!;
             Border headerBorder = header.GetVisualChildren().OfType<Border>().Single();
@@ -84,17 +99,25 @@ public class ElementPropertyHeaderTests
             Assert.That(lastHeader.BorderThickness, Is.EqualTo(referenceThickness));
             Assert.That(last.BorderThickness, Is.EqualTo(default(Thickness)));
             model.Items[1].IsExpanded.Value = false;
-            Border chevron = header.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ExpandCollapseChevronBorder");
+            Border chevron = header
+                .GetVisualDescendants()
+                .OfType<Border>()
+                .First(b => b.Name == "ExpandCollapseChevronBorder");
             Assert.That(header.Bounds.Height, Is.EqualTo(referenceHeight));
-            Assert.That(header.Bounds.Width - chevron.TranslatePoint(default, header)!.Value.X - chevron.Bounds.Width,
-                Is.EqualTo(referenceRightInset));
+            Assert.That(
+                header.Bounds.Width - chevron.TranslatePoint(default, header)!.Value.X - chevron.Bounds.Width,
+                Is.EqualTo(referenceRightInset)
+            );
             Assert.That(((Avalonia.Media.ISolidColorBrush)headerBorder.Background!).Color.A, Is.Zero);
 
             Click(title);
             Assert.That(model.Items[0].IsExpanded.Value, Is.True);
             HeadlessTestHelpers.Render();
             Assert.That(header.Bounds.Height, Is.EqualTo(referenceHeight));
-            Assert.That(((Avalonia.Media.ISolidColorBrush)headerBorder.BorderBrush!).Color, Is.EqualTo(referenceStroke));
+            Assert.That(
+                ((Avalonia.Media.ISolidColorBrush)headerBorder.BorderBrush!).Color,
+                Is.EqualTo(referenceStroke)
+            );
             Assert.That(expander.BorderBrush, Is.EqualTo(headerBorder.BorderBrush));
             Assert.That(expander.BorderThickness, Is.EqualTo(referenceThickness));
             Click(title);
@@ -112,8 +135,11 @@ public class ElementPropertyHeaderTests
             Assert.Multiple(() =>
             {
                 Assert.That(firstObject.IsEnabled.Value, Is.False);
-                Assert.That(model.Items[0].IsExpanded.Value, Is.False,
-                    "the visibility button must not toggle expansion");
+                Assert.That(
+                    model.Items[0].IsExpanded.Value,
+                    Is.False,
+                    "the visibility button must not toggle expansion"
+                );
             });
             Click(visibility);
             Assert.That(firstObject.IsEnabled.Value, Is.True);
@@ -130,8 +156,10 @@ public class ElementPropertyHeaderTests
             FAMenuFlyout menu = (FAMenuFlyout)first.FindControl<Grid>("headerPanel")!.ContextFlyout!;
             Click(title, MouseButton.Right);
             Assert.That(menu.IsOpen, Is.True);
-            Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
-                Does.Contain(Strings.Remove).And.Contain(Strings.SaveAsTemplateMenu));
+            Assert.That(
+                menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
+                Does.Contain(Strings.Remove).And.Contain(Strings.SaveAsTemplateMenu)
+            );
             menu.Hide();
             HeadlessTestHelpers.Settle();
 
@@ -148,7 +176,10 @@ public class ElementPropertyHeaderTests
             Assert.That(model.Items.All(item => !item.IsExpanded.Value), Is.True);
             Assert.That(model.Items.Select(item => item.IsLastShown.Value), Is.EqualTo(new[] { false, true }));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         void Click(Control control, MouseButton button = MouseButton.Left)
         {

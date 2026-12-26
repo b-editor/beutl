@@ -31,19 +31,23 @@ public class ElementMoveServiceTests
         _harness.Dispose();
     }
 
-    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0)
-        => _harness.AddElement(start, length, zIndex);
+    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0) =>
+        _harness.AddElement(start, length, zIndex);
 
     [Test]
     public void Constructor_NullHistoryManager_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => new ElementMoveService(null!, new Beutl.Configuration.EditorConfig(), _duplicateService));
+        Assert.Throws<ArgumentNullException>(() =>
+            new ElementMoveService(null!, new Beutl.Configuration.EditorConfig(), _duplicateService)
+        );
     }
 
     [Test]
     public void Constructor_NullDuplicateService_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => new ElementMoveService(_history, new Beutl.Configuration.EditorConfig(), null!));
+        Assert.Throws<ArgumentNullException>(() =>
+            new ElementMoveService(_history, new Beutl.Configuration.EditorConfig(), null!)
+        );
     }
 
     [Test]
@@ -136,7 +140,9 @@ public class ElementMoveServiceTests
         {
             Assert.Throws<ArgumentNullException>(() => _service.Move(null!, [placeholder], MediaTime.Zero, 0));
             Assert.Throws<ArgumentNullException>(() => _service.Move(_scene, null!, MediaTime.Zero, 0));
-            Assert.Throws<ArgumentNullException>(() => _service.DuplicateOrMove(null!, [placeholder], MediaTime.Zero, 0));
+            Assert.Throws<ArgumentNullException>(() =>
+                _service.DuplicateOrMove(null!, [placeholder], MediaTime.Zero, 0)
+            );
             Assert.Throws<ArgumentNullException>(() => _service.DuplicateOrMove(_scene, null!, MediaTime.Zero, 0));
         });
     }

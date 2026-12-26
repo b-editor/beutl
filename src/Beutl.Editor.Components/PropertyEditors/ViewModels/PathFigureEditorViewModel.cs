@@ -20,10 +20,12 @@ public sealed class PathFigureEditorViewModel : ValueEditorViewModel<PathFigure>
     {
         _pathEditor.DisposeWith(Disposables);
 
-        IsExpanded.SkipWhile(v => !v)
+        IsExpanded
+            .SkipWhile(v => !v)
             .Take(1)
             .Subscribe(_ =>
-                Value.Subscribe(v =>
+                Value
+                    .Subscribe(v =>
                     {
                         Properties.Value?.Dispose();
                         Properties.Value = null;
@@ -35,15 +37,18 @@ public sealed class PathFigureEditorViewModel : ValueEditorViewModel<PathFigure>
                             var prop = new EnginePropertyAdapter<ICoreList<PathSegment>>(group.Segments, group);
                             Group.Value = new ListEditorViewModel<PathSegment>(prop) { IsExpanded = { Value = true } };
 
-                            Properties.Value = new PropertiesEditorViewModel(group, GetExtensionProvider(),
-                                p => ReferenceEquals(p, group.StartPoint)
-                                     || ReferenceEquals(p, group.IsClosed),
-                                PropertiesEditorViewModel.SurfaceOf(this));
+                            Properties.Value = new PropertiesEditorViewModel(
+                                group,
+                                GetExtensionProvider(),
+                                p => ReferenceEquals(p, group.StartPoint) || ReferenceEquals(p, group.IsClosed),
+                                PropertiesEditorViewModel.SurfaceOf(this)
+                            );
                         }
 
                         AcceptChild();
                     })
-                    .DisposeWith(Disposables))
+                    .DisposeWith(Disposables)
+            )
             .DisposeWith(Disposables);
 
         EditingPath = _pathEditor
@@ -54,17 +59,20 @@ public sealed class PathFigureEditorViewModel : ValueEditorViewModel<PathFigure>
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        Value.Select(figure => Observable.Create<Avalonia.Media.Geometry?>(observer =>
-            {
-                if (figure == null)
+        Value
+            .Select(figure =>
+                Observable.Create<Avalonia.Media.Geometry?>(observer =>
                 {
-                    observer.OnNext(null);
-                    return Disposable.Empty;
-                }
+                    if (figure == null)
+                    {
+                        observer.OnNext(null);
+                        return Disposable.Empty;
+                    }
 
-                var (geometry, subscription) = figure.ToAvaGeometrySync(CurrentTime);
-                return new CompositeDisposable(subscription, geometry.Subscribe(observer));
-            }))
+                    var (geometry, subscription) = figure.ToAvaGeometrySync(CurrentTime);
+                    return new CompositeDisposable(subscription, geometry.Subscribe(observer));
+                })
+            )
             .Switch()
             .Subscribe(geometry => PreviewPath.Value = geometry)
             .DisposeWith(Disposables);
@@ -99,9 +107,9 @@ public sealed class PathFigureEditorViewModel : ValueEditorViewModel<PathFigure>
 
     public void AddItem(Type type)
     {
-        if (!IsElementEditable) return;
-        if (Value.Value is { } group
-            && Activator.CreateInstance(type) is PathSegment instance)
+        if (!IsElementEditable)
+            return;
+        if (Value.Value is { } group && Activator.CreateInstance(type) is PathSegment instance)
         {
             group.Segments.Add(instance);
             Commit();
@@ -163,5 +171,4 @@ public sealed class PathFigureEditorViewModel : ValueEditorViewModel<PathFigure>
         Properties.Value?.Dispose();
         Group.Value?.Dispose();
     }
-
 }

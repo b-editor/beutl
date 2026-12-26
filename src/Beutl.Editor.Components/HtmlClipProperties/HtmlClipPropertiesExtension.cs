@@ -19,24 +19,31 @@ public sealed class HtmlClipPropertiesExtension : PropertyEditorExtension
                 if (properties.FirstOrDefault()?.GetEngineProperty()?.GetOwnerObject() is not HtmlClip clip)
                     return [];
 
-                IPropertyAdapter[] matched = [.. properties.Where(p =>
-                {
-                    IProperty? ep = p.GetEngineProperty();
-                    return ep is not null
-                        && ReferenceEquals(ep.GetOwnerObject(), clip)
-                        && (ReferenceEquals(ep, clip.Source)
-                            || ReferenceEquals(ep, clip.Width)
-                            || ReferenceEquals(ep, clip.Height)
-                            || ReferenceEquals(ep, clip.Variables)
-                            || ReferenceEquals(ep, clip.ClipId));
-                })];
+                IPropertyAdapter[] matched =
+                [
+                    .. properties.Where(p =>
+                    {
+                        IProperty? ep = p.GetEngineProperty();
+                        return ep is not null
+                            && ReferenceEquals(ep.GetOwnerObject(), clip)
+                            && (
+                                ReferenceEquals(ep, clip.Source)
+                                || ReferenceEquals(ep, clip.Width)
+                                || ReferenceEquals(ep, clip.Height)
+                                || ReferenceEquals(ep, clip.Variables)
+                                || ReferenceEquals(ep, clip.ClipId)
+                            );
+                    }),
+                ];
 
-                return matched.Any(p => ReferenceEquals(p.GetEngineProperty(), clip.Source))
+                return
+                    matched.Any(p => ReferenceEquals(p.GetEngineProperty(), clip.Source))
                     && matched.Any(p => ReferenceEquals(p.GetEngineProperty(), clip.Variables))
                     ? matched
                     : [];
             },
             properties => new HtmlClipPropertiesViewModel(properties),
-            context => new HtmlClipPropertiesEditor(PropertiesEditorViewModel.SurfaceOf(context)));
+            context => new HtmlClipPropertiesEditor(PropertiesEditorViewModel.SurfaceOf(context))
+        );
     }
 }

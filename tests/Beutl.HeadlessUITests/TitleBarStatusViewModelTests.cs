@@ -23,15 +23,32 @@ public sealed class TitleBarStatusViewModelTests
     public async Task The_download_keeps_its_progress_while_another_task_runs_beside_it()
     {
         var startup = new ReactivePropertySlim<bool>(true);
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell
+                .CreateEditorServices()
+                .Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration),
+            TestShell.Sessions
+        );
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
+            new ProjectService(
+                new Beutl.Configuration.ViewConfig(),
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            editorService,
+            AgentHostEndpoint.DefaultPort,
+            "test-token"
+        );
         using var status = new TitleBarStatusViewModel(
             startup,
             editorService,
             endpoint,
             Observable.Return<AuthenticatedUser?>(null),
-            Observable.Return(new AppUpdateStatus("Downloading", IsBusy: true, Progress: 0.5)));
+            Observable.Return(new AppUpdateStatus("Downloading", IsBusy: true, Progress: 0.5))
+        );
         Dispatcher.UIThread.RunJobs();
         Assert.Multiple(() =>
         {
@@ -52,9 +69,25 @@ public sealed class TitleBarStatusViewModelTests
     public async Task Busy_and_the_update_row_follow_the_app_update()
     {
         var update = new ReactivePropertySlim<AppUpdateStatus>(AppUpdateStatus.Idle);
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell
+                .CreateEditorServices()
+                .Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration),
+            TestShell.Sessions
+        );
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
+            new ProjectService(
+                new Beutl.Configuration.ViewConfig(),
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            editorService,
+            AgentHostEndpoint.DefaultPort,
+            "test-token"
+        );
         bool opened = false;
         using var status = new TitleBarStatusViewModel(
             Observable.Return(false),
@@ -62,7 +95,8 @@ public sealed class TitleBarStatusViewModelTests
             endpoint,
             Observable.Return<AuthenticatedUser?>(null),
             update,
-            () => opened = true);
+            () => opened = true
+        );
         Dispatcher.UIThread.RunJobs();
         Assert.That(status.AppUpdate.Value.IsActive, Is.False);
 
@@ -98,14 +132,31 @@ public sealed class TitleBarStatusViewModelTests
     public async Task Busy_follows_startup_tasks_and_running_outputs()
     {
         var startup = new ReactivePropertySlim<bool>();
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell
+                .CreateEditorServices()
+                .Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration),
+            TestShell.Sessions
+        );
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
+            new ProjectService(
+                new Beutl.Configuration.ViewConfig(),
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            editorService,
+            AgentHostEndpoint.DefaultPort,
+            "test-token"
+        );
         using var status = new TitleBarStatusViewModel(
             startup,
             editorService,
             endpoint,
-            Observable.Return<AuthenticatedUser?>(null));
+            Observable.Return<AuthenticatedUser?>(null)
+        );
         Dispatcher.UIThread.RunJobs();
         Assert.Multiple(() =>
         {
@@ -133,7 +184,10 @@ public sealed class TitleBarStatusViewModelTests
                 Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.Output));
                 Assert.That(status.StartupText.Value, Is.EqualTo(StatusStrings.Done));
                 Assert.That(status.OutputsText.Value, Is.EqualTo(string.Format(StatusStrings.RunningCount, 1)));
-                Assert.That(status.RunningOutputs.Select(row => row.Title), Is.EqualTo(new[] { "intro.scene - Default" }));
+                Assert.That(
+                    status.RunningOutputs.Select(row => row.Title),
+                    Is.EqualTo(new[] { "intro.scene - Default" })
+                );
                 // An output of an extension need not tell how far it is.
                 Assert.That(status.RunningOutputs.Single().IsIndeterminate.Value, Is.True);
                 Assert.That(status.OutputProgress.Value, Is.Null);
@@ -147,20 +201,36 @@ public sealed class TitleBarStatusViewModelTests
             Assert.That(status.HasRunningOutputs.Value, Is.False);
             Assert.That(status.RunningOutputs, Is.Empty);
         });
-
     }
 
     [AvaloniaTest]
     public async Task The_dots_stand_for_the_mean_of_the_exports_that_tell_how_far_they_are()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell
+                .CreateEditorServices()
+                .Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration),
+            TestShell.Sessions
+        );
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
+            new ProjectService(
+                new Beutl.Configuration.ViewConfig(),
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            editorService,
+            AgentHostEndpoint.DefaultPort,
+            "test-token"
+        );
         using var status = new TitleBarStatusViewModel(
             Observable.Return(false),
             editorService,
             endpoint,
-            Observable.Return<AuthenticatedUser?>(null));
+            Observable.Return<AuthenticatedUser?>(null)
+        );
         var first = new TestRunningOutput("first.mp4");
         var second = new TestRunningOutput("second.mp4");
         EditorWorkspace workspace = editorService.ActiveWorkspace.Value;
@@ -192,15 +262,32 @@ public sealed class TitleBarStatusViewModelTests
     public async Task Busy_uses_the_agent_indicator_while_agents_are_running()
     {
         var runningAgents = new ReactivePropertySlim<int>(0);
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell
+                .CreateEditorServices()
+                .Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration),
+            TestShell.Sessions
+        );
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
+            new ProjectService(
+                new Beutl.Configuration.ViewConfig(),
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            editorService,
+            AgentHostEndpoint.DefaultPort,
+            "test-token"
+        );
         using var status = new TitleBarStatusViewModel(
             Observable.Return(false),
             editorService,
             endpoint,
             Observable.Return<AuthenticatedUser?>(null),
-            runningAgentCount: runningAgents);
+            runningAgentCount: runningAgents
+        );
         Dispatcher.UIThread.RunJobs();
         Assert.Multiple(() =>
         {
@@ -231,14 +318,31 @@ public sealed class TitleBarStatusViewModelTests
     [AvaloniaTest]
     public async Task Opening_the_popup_samples_resources_and_services()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell
+                .CreateEditorServices()
+                .Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration),
+            TestShell.Sessions
+        );
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
+            new ProjectService(
+                new Beutl.Configuration.ViewConfig(),
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            editorService,
+            AgentHostEndpoint.DefaultPort,
+            "test-token"
+        );
         using var status = new TitleBarStatusViewModel(
             Observable.Return(false),
             editorService,
             endpoint,
-            Observable.Return<AuthenticatedUser?>(null));
+            Observable.Return<AuthenticatedUser?>(null)
+        );
 
         status.OnPopupOpened();
         try
@@ -254,7 +358,8 @@ public sealed class TitleBarStatusViewModelTests
             // The frame cache is counted off the UI thread.
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => status.FrameCacheText.Value != StatusStrings.Loading,
-                TimeSpan.FromSeconds(1));
+                TimeSpan.FromSeconds(1)
+            );
         }
         finally
         {
@@ -267,6 +372,10 @@ public sealed class TitleBarStatusViewModelTests
         var context = new Mock<IOutputContext>();
         context.SetupGet(c => c.Name).Returns(new ReactivePropertySlim<string>("Default"));
         context.SetupGet(c => c.Object).Returns(new Project { Uri = new Uri("file:///work/intro.scene") });
-        return new OutputProfileItem(context.Object, TestShell.CreateEditorContextMock().Object, editorService.ActiveWorkspace.Value);
+        return new OutputProfileItem(
+            context.Object,
+            TestShell.CreateEditorContextMock().Object,
+            editorService.ActiveWorkspace.Value
+        );
     }
 }

@@ -38,30 +38,48 @@ public sealed partial class Bokeh : FilterEffect
     public IExpressionProperty<float> Rotation { get; } = Property.CreateAnimatable(0f);
 
     /// <summary>How much brighter the bright parts get before they spread, in percent.</summary>
-    [Display(Name = nameof(GraphicsStrings.Bokeh_Highlight), Description = nameof(GraphicsStrings.Bokeh_Highlight_Description),
-        ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Bokeh_Highlight),
+        Description = nameof(GraphicsStrings.Bokeh_Highlight_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(0, float.MaxValue)]
     public IExpressionProperty<float> Highlight { get; } = Property.CreateAnimatable(0f);
 
-    [Display(Name = nameof(GraphicsStrings.Bokeh_Quality), Description = nameof(GraphicsStrings.Bokeh_Quality_Description),
-        ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Bokeh_Quality),
+        Description = nameof(GraphicsStrings.Bokeh_Quality_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<BokehQuality> Quality { get; } = Property.CreateExpression(BokehQuality.Medium);
 
-    [Display(Name = nameof(GraphicsStrings.Bokeh_DepthMode), ResourceType = typeof(GraphicsStrings),
-        GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField))]
+    [Display(
+        Name = nameof(GraphicsStrings.Bokeh_DepthMode),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField)
+    )]
     public IExpressionProperty<BokehDepthMode> DepthMode { get; } = Property.CreateExpression(BokehDepthMode.Off);
 
-    [Display(Name = nameof(GraphicsStrings.Bokeh_FocusMode), ResourceType = typeof(GraphicsStrings),
-        GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField))]
+    [Display(
+        Name = nameof(GraphicsStrings.Bokeh_FocusMode),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField)
+    )]
     public IExpressionProperty<BokehFocusMode> FocusMode { get; } = Property.CreateExpression(BokehFocusMode.Camera);
 
-    [Display(Name = nameof(GraphicsStrings.PerspectiveCamera_FocusDistance), ResourceType = typeof(GraphicsStrings),
-        GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField))]
+    [Display(
+        Name = nameof(GraphicsStrings.PerspectiveCamera_FocusDistance),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField)
+    )]
     [Range(0.001f, float.MaxValue), NumberStep(10, 1)]
     public IExpressionProperty<float> FocusDistance { get; } = Property.CreateAnimatable(Camera3D.DefaultDistance);
 
-    [Display(Name = nameof(GraphicsStrings.PerspectiveCamera_FocusRange), ResourceType = typeof(GraphicsStrings),
-        GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField))]
+    [Display(
+        Name = nameof(GraphicsStrings.PerspectiveCamera_FocusRange),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField)
+    )]
     [Range(0f, float.MaxValue), NumberStep(10, 1)]
     public IExpressionProperty<float> FocusRange { get; } = Property.CreateAnimatable(0f);
 
@@ -77,7 +95,8 @@ public sealed partial class Bokeh : FilterEffect
         {
             float distance = ring / (float)rings;
             // About six more on each ring keeps them about as far apart along a ring as across the rings.
-            int perSide = shape == BokehShape.Polygon ? Math.Max(1, (int)MathF.Round(6f * ring / clampedSides)) : 6 * ring;
+            int perSide =
+                shape == BokehShape.Polygon ? Math.Max(1, (int)MathF.Round(6f * ring / clampedSides)) : 6 * ring;
             int sides = shape == BokehShape.Polygon ? clampedSides : 1;
             int count = sides * perSide;
             float weight = (ring == rings ? ring : 2 * ring) / (float)count;
@@ -89,9 +108,10 @@ public sealed partial class Bokeh : FilterEffect
                 for (int i = 0; i < perSide; i++)
                 {
                     float along = i / (float)perSide;
-                    Vector2 position = shape == BokehShape.Polygon
-                        ? Vector2.Lerp(from, to, along)
-                        : new Vector2(MathF.Cos(corner + along * MathF.Tau), MathF.Sin(corner + along * MathF.Tau));
+                    Vector2 position =
+                        shape == BokehShape.Polygon
+                            ? Vector2.Lerp(from, to, along)
+                            : new Vector2(MathF.Cos(corner + along * MathF.Tau), MathF.Sin(corner + along * MathF.Tau));
                     position *= distance;
                     samples.Add(new Vector4(position, weight, 0));
                 }
@@ -102,9 +122,22 @@ public sealed partial class Bokeh : FilterEffect
     }
 
     private readonly record struct EffectData(
-        float Radius, BokehShape Shape, int Sides, float Rotation, float Highlight, BokehQuality Quality, float Density)
+        float Radius,
+        BokehShape Shape,
+        int Sides,
+        float Rotation,
+        float Highlight,
+        BokehQuality Quality,
+        float Density
+    )
     {
-        public int Rings => Quality switch { BokehQuality.Low => 3, BokehQuality.High => 8, _ => 5 };
+        public int Rings =>
+            Quality switch
+            {
+                BokehQuality.Low => 3,
+                BokehQuality.High => 8,
+                _ => 5,
+            };
 
         public Vector4[] CreateSamples(int rings) => Bokeh.CreateSamples(Shape, Sides, Rotation, rings);
     }
@@ -120,23 +153,33 @@ public sealed partial class Bokeh : FilterEffect
             float density = context.TryGetWorkingScale(out float workingScale) ? workingScale : 1;
             if (DepthMode == BokehDepthMode.SceneDepth && context.TryGetDepthMetadata(out SceneDepthMetadata depthMeta))
             {
-                float focusDist = FocusMode == BokehFocusMode.Camera
-                    ? depthMeta.FocusDistance
-                    : (float.IsFinite(FocusDistance) && FocusDistance > 0f ? FocusDistance : depthMeta.FocusDistance);
+                float focusDist =
+                    FocusMode == BokehFocusMode.Camera
+                        ? depthMeta.FocusDistance
+                        : (
+                            float.IsFinite(FocusDistance) && FocusDistance > 0f
+                                ? FocusDistance
+                                : depthMeta.FocusDistance
+                        );
                 float focusRange = float.IsFinite(FocusRange) && FocusRange > 0f ? FocusRange : 0f;
-                context.ShaderGraph(DepthOfFieldGraph.Build(new DepthOfFieldParameters(
-                    Radius,
-                    focusDist,
-                    focusRange,
-                    depthMeta.IsOrthographic,
-                    Shape,
-                    Sides,
-                    Rotation,
-                    Highlight / 100f,
-                    Quality,
-                    density,
-                    ClampToBounds: false,
-                    PreserveDepth: true)));
+                context.ShaderGraph(
+                    DepthOfFieldGraph.Build(
+                        new DepthOfFieldParameters(
+                            Radius,
+                            focusDist,
+                            focusRange,
+                            depthMeta.IsOrthographic,
+                            Shape,
+                            Sides,
+                            Rotation,
+                            Highlight / 100f,
+                            Quality,
+                            density,
+                            ClampToBounds: false,
+                            PreserveDepth: true
+                        )
+                    )
+                );
                 return;
             }
 
@@ -149,8 +192,14 @@ public sealed partial class Bokeh : FilterEffect
                 if (values.Highlight > 0)
                 {
                     ShaderImage highlights = graph.Image2D("highlights", graph.Source);
-                    LightEffectPasses.ImagePass(graph, "highlights", s_highlights, graph.Source, highlights,
-                        configure: pass => pass.PushConstants(values.Highlight));
+                    LightEffectPasses.ImagePass(
+                        graph,
+                        "highlights",
+                        s_highlights,
+                        graph.Source,
+                        highlights,
+                        configure: pass => pass.PushConstants(values.Highlight)
+                    );
                     current = highlights;
                 }
 
@@ -158,7 +207,12 @@ public sealed partial class Bokeh : FilterEffect
                 for (int level = 1; values.Radius * values.Density * current.ResolutionScale > 32; level++)
                 {
                     // The filter reaches two source texels past what it reduces; cut off there, a small picture loses light.
-                    current = LightEffectPasses.Downsample(graph, $"downsample-{level}", current, padding: 2 / current.ResolutionScale);
+                    current = LightEffectPasses.Downsample(
+                        graph,
+                        $"downsample-{level}",
+                        current,
+                        padding: 2 / current.ResolutionScale
+                    );
                 }
 
                 // The first round draws the shape, as points as far apart as its rings. Two thirds of that distance fills
@@ -168,7 +222,11 @@ public sealed partial class Bokeh : FilterEffect
                 float ringDistance = values.Radius / values.Rings;
                 current = Round("shape", shapeSamples, values.Radius, ringDistance + values.Radius);
                 int round = 1;
-                for (float fill = ringDistance * FillRatio; fill * values.Density * current.ResolutionScale >= 1; fill *= FillRatio / FillRings)
+                for (
+                    float fill = ringDistance * FillRatio;
+                    fill * values.Density * current.ResolutionScale >= 1;
+                    fill *= FillRatio / FillRings
+                )
                     current = Round($"fill-{round++}", fillSamples, fill, 0);
 
                 if (current.ResolutionScale == 1)
@@ -180,7 +238,12 @@ public sealed partial class Bokeh : FilterEffect
 
                 ShaderImage Round(string name, ShaderBuffer samples, float radius, float padding)
                 {
-                    ShaderImage destination = graph.Image2D(name, current, padding: padding, resolutionScale: current.ResolutionScale);
+                    ShaderImage destination = graph.Image2D(
+                        name,
+                        current,
+                        padding: padding,
+                        resolutionScale: current.ResolutionScale
+                    );
                     LightEffectPasses.ImagePass(graph, name, s_round, current, destination, radius, pass =>
                     {
                         pass.StorageBuffer(3, samples, ResourceAccess.Read);
@@ -192,53 +255,65 @@ public sealed partial class Bokeh : FilterEffect
         }
     }
 
-    private static readonly ShaderProgram s_highlights = ShaderProgram.Fullscreen(new ShaderSource($$"""
-        #version 450
-        layout(binding = 0) uniform sampler2D image;
-        layout(binding = 1, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
-        layout(binding = 2, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
-        layout(push_constant) uniform Values { float amount; } pc;
-        layout(location = 0) out vec4 color;
-        {{GlslSnippets.Luminance}}
-        void main() {
-            vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
-            color = texture(image, (position - src.raster.xy) / src.raster.zw);
-            float luminance = straightLuminance(color);
-            color.rgb *= 1 + pc.amount * smoothstep(0.5, 1.0, luminance);
-        }
-        """));
-
-    private static readonly ShaderProgram s_round = ShaderProgram.Fullscreen(new ShaderSource("""
-        #version 450
-        layout(binding = 0) uniform sampler2D image;
-        layout(binding = 1, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
-        layout(binding = 2, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
-        layout(std430, binding = 3) readonly buffer Samples { vec4 values[]; } samples;
-        layout(push_constant) uniform Values { float radius; } pc;
-        layout(location = 0) out vec4 color;
-        void main() {
-            vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
-            color = vec4(0);
-            float total = 0;
-            for (int i = 0; i < samples.values.length(); i++) {
-                vec4 s = samples.values[i];
-                // A point shows at the sample's offset from it, so a pixel reads the point the opposite way.
-                color += texture(image, (position - s.xy * pc.radius - src.raster.xy) / src.raster.zw) * s.z;
-                total += s.z;
+    private static readonly ShaderProgram s_highlights = ShaderProgram.Fullscreen(
+        new ShaderSource(
+            $$"""
+            #version 450
+            layout(binding = 0) uniform sampler2D image;
+            layout(binding = 1, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
+            layout(binding = 2, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
+            layout(push_constant) uniform Values { float amount; } pc;
+            layout(location = 0) out vec4 color;
+            {{GlslSnippets.Luminance}}
+            void main() {
+                vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
+                color = texture(image, (position - src.raster.xy) / src.raster.zw);
+                float luminance = straightLuminance(color);
+                color.rgb *= 1 + pc.amount * smoothstep(0.5, 1.0, luminance);
             }
-            color /= total;
-        }
-        """));
+            """
+        )
+    );
 
-    private static readonly ShaderProgram s_output = ShaderProgram.Fullscreen(new ShaderSource("""
-        #version 450
-        layout(binding = 0) uniform sampler2D image;
-        layout(binding = 1, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
-        layout(binding = 2, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
-        layout(location = 0) out vec4 color;
-        void main() {
-            vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
-            color = texture(image, (position - src.raster.xy) / src.raster.zw);
-        }
-        """));
+    private static readonly ShaderProgram s_round = ShaderProgram.Fullscreen(
+        new ShaderSource(
+            """
+            #version 450
+            layout(binding = 0) uniform sampler2D image;
+            layout(binding = 1, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
+            layout(binding = 2, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
+            layout(std430, binding = 3) readonly buffer Samples { vec4 values[]; } samples;
+            layout(push_constant) uniform Values { float radius; } pc;
+            layout(location = 0) out vec4 color;
+            void main() {
+                vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
+                color = vec4(0);
+                float total = 0;
+                for (int i = 0; i < samples.values.length(); i++) {
+                    vec4 s = samples.values[i];
+                    // A point shows at the sample's offset from it, so a pixel reads the point the opposite way.
+                    color += texture(image, (position - s.xy * pc.radius - src.raster.xy) / src.raster.zw) * s.z;
+                    total += s.z;
+                }
+                color /= total;
+            }
+            """
+        )
+    );
+
+    private static readonly ShaderProgram s_output = ShaderProgram.Fullscreen(
+        new ShaderSource(
+            """
+            #version 450
+            layout(binding = 0) uniform sampler2D image;
+            layout(binding = 1, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
+            layout(binding = 2, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
+            layout(location = 0) out vec4 color;
+            void main() {
+                vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
+                color = texture(image, (position - src.raster.xy) / src.raster.zw);
+            }
+            """
+        )
+    );
 }

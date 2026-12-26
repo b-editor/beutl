@@ -18,67 +18,76 @@ internal sealed partial class SettingsSyncService
     // values go up as its own and no other environment's own values change. Throws a SettingsSyncException when the
     // server cannot be reached or refuses, and leaves sync as it was.
     public async Task EnableAsync(
-        SettingsSyncEnableChoice choice, IReadOnlyCollection<string>? documents = null,
-        CancellationToken cancellationToken = default)
+        SettingsSyncEnableChoice choice,
+        IReadOnlyCollection<string>? documents = null,
+        CancellationToken cancellationToken = default
+    )
     {
         SettingsSyncAccount account = RequireAccount();
         SettingsSyncDocument[] selected = SelectDocuments(documents);
-        await RunExclusiveAsync(async token =>
-        {
-            SettingsSyncStateFile before = _store.Locked(_store.ReadState);
-            bool fresh = !before.Enabled || before.StopReason is not null || before.AccountId != account.Id;
-            SetSyncing(true);
-            try
-            {
-                await SyncEnvironmentsAsync(account, enabling: true, token).ConfigureAwait(false);
-                var context = new SettingsSyncMergeContext(_environment.Id, choice);
-                foreach (SettingsSyncDocument document in selected)
-                    await SyncDocumentAsync(account, document, context, token).ConfigureAwait(false);
-            }
-            finally
-            {
-                SetSyncing(false);
-            }
-
-            _store.Locked(() =>
-            {
-                SettingsSyncStateFile state = _store.ReadState();
-                SettingsSyncOutboxFile outbox = _store.ReadOutbox();
-                if (fresh)
+        await RunExclusiveAsync(
+                async token =>
                 {
-                    // Turning sync on from off starts over: nothing recorded before belongs to this account's sync.
-                    foreach (string name in state.Documents.Keys.ToArray())
+                    SettingsSyncStateFile before = _store.Locked(_store.ReadState);
+                    bool fresh = !before.Enabled || before.StopReason is not null || before.AccountId != account.Id;
+                    SetSyncing(true);
+                    try
                     {
-                        if (name != SettingsSyncEnvironmentsDocument.DocumentName && Array.TrueForAll(selected, d => d.Name != name))
-                            state.Documents.Remove(name);
+                        await SyncEnvironmentsAsync(account, enabling: true, token).ConfigureAwait(false);
+                        var context = new SettingsSyncMergeContext(_environment.Id, choice);
+                        foreach (SettingsSyncDocument document in selected)
+                            await SyncDocumentAsync(account, document, context, token).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        SetSyncing(false);
                     }
 
-                    outbox.AccountId = account.Id;
-                    outbox.Entries.Clear();
-                }
-                else
-                {
-                    outbox.Entries.RemoveAll(entry => Array.Exists(selected, d => d.Name == entry.Document));
-                }
+                    _store.Locked(() =>
+                    {
+                        SettingsSyncStateFile state = _store.ReadState();
+                        SettingsSyncOutboxFile outbox = _store.ReadOutbox();
+                        if (fresh)
+                        {
+                            // Turning sync on from off starts over: nothing recorded before belongs to this account's sync.
+                            foreach (string name in state.Documents.Keys.ToArray())
+                            {
+                                if (
+                                    name != SettingsSyncEnvironmentsDocument.DocumentName
+                                    && Array.TrueForAll(selected, d => d.Name != name)
+                                )
+                                    state.Documents.Remove(name);
+                            }
 
-                state.Enabled = true;
-                state.AccountId = account.Id;
-                state.EnvironmentId = _environment.Id;
-                state.StopReason = null;
-                state.LastError = null;
-                state.LastErrorDocument = null;
-                state.LastSyncAt = _time.GetUtcNow();
-                foreach (SettingsSyncDocument document in selected)
-                {
-                    SettingsSyncDocumentState documentState = DocumentState(state, document.Name);
-                    documentState.Enabled = true;
-                    documentState.StopReason = null;
-                }
+                            outbox.AccountId = account.Id;
+                            outbox.Entries.Clear();
+                        }
+                        else
+                        {
+                            outbox.Entries.RemoveAll(entry => Array.Exists(selected, d => d.Name == entry.Document));
+                        }
 
-                _store.WriteState(state);
-                _store.WriteOutbox(outbox);
-            });
-        }, cancellationToken).ConfigureAwait(false);
+                        state.Enabled = true;
+                        state.AccountId = account.Id;
+                        state.EnvironmentId = _environment.Id;
+                        state.StopReason = null;
+                        state.LastError = null;
+                        state.LastErrorDocument = null;
+                        state.LastSyncAt = _time.GetUtcNow();
+                        foreach (SettingsSyncDocument document in selected)
+                        {
+                            SettingsSyncDocumentState documentState = DocumentState(state, document.Name);
+                            documentState.Enabled = true;
+                            documentState.StopReason = null;
+                        }
+
+                        _store.WriteState(state);
+                        _store.WriteOutbox(outbox);
+                    });
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         PublishStatus();
         // Turning sync on is when a new environment first sees what the others have installed.
         await SuggestPackagesAsync(account, _lifetime.Token).ConfigureAwait(false);
@@ -86,35 +95,42 @@ internal sealed partial class SettingsSyncService
 
     // Turns sync off, or off for the documents. Nothing in the cloud or here is deleted; a document turned on again goes
     // through the turn-on choice.
-    public async Task DisableAsync(IReadOnlyCollection<string>? documents = null, CancellationToken cancellationToken = default)
+    public async Task DisableAsync(
+        IReadOnlyCollection<string>? documents = null,
+        CancellationToken cancellationToken = default
+    )
     {
         SettingsSyncDocument[]? selected = documents is null ? null : SelectDocuments(documents);
-        await RunExclusiveAsync(_ =>
-        {
-            _store.Locked(() =>
-            {
-                SettingsSyncOutboxFile outbox = _store.ReadOutbox();
-                if (selected is null)
+        await RunExclusiveAsync(
+                _ =>
                 {
-                    TurnOff(outbox);
-                    return;
-                }
+                    _store.Locked(() =>
+                    {
+                        SettingsSyncOutboxFile outbox = _store.ReadOutbox();
+                        if (selected is null)
+                        {
+                            TurnOff(outbox);
+                            return;
+                        }
 
-                SettingsSyncStateFile state = _store.ReadState();
-                foreach (SettingsSyncDocument document in selected)
-                {
-                    SettingsSyncDocumentState documentState = DocumentState(state, document.Name);
-                    documentState.Enabled = false;
-                    documentState.StopReason = null;
-                    outbox.Entries.RemoveAll(entry => entry.Document == document.Name);
-                    ForgetAppliedRevisions(document.Name);
-                }
+                        SettingsSyncStateFile state = _store.ReadState();
+                        foreach (SettingsSyncDocument document in selected)
+                        {
+                            SettingsSyncDocumentState documentState = DocumentState(state, document.Name);
+                            documentState.Enabled = false;
+                            documentState.StopReason = null;
+                            outbox.Entries.RemoveAll(entry => entry.Document == document.Name);
+                            ForgetAppliedRevisions(document.Name);
+                        }
 
-                _store.WriteState(state);
-                _store.WriteOutbox(outbox);
-            });
-            return Task.CompletedTask;
-        }, cancellationToken).ConfigureAwait(false);
+                        _store.WriteState(state);
+                        _store.WriteOutbox(outbox);
+                    });
+                    return Task.CompletedTask;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         PublishStatus();
     }
 
@@ -123,19 +139,24 @@ internal sealed partial class SettingsSyncService
     public async Task DeleteCloudDataAsync(CancellationToken cancellationToken = default)
     {
         SettingsSyncAccount account = RequireAccount();
-        await RunExclusiveAsync(async token =>
-        {
-            await account.Server.DeleteAllAsync(token).ConfigureAwait(false);
-            _store.Locked(() => TurnOff(_store.ReadOutbox()));
-        }, cancellationToken).ConfigureAwait(false);
+        await RunExclusiveAsync(
+                async token =>
+                {
+                    await account.Server.DeleteAllAsync(token).ConfigureAwait(false);
+                    _store.Locked(() => TurnOff(_store.ReadOutbox()));
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         PublishStatus();
     }
 
     // The environments as this home last synced them.
-    public IReadOnlyList<SettingsSyncEnvironmentInfo> GetEnvironments()
-        => SettingsSyncEnvironmentsDocument.Read(
+    public IReadOnlyList<SettingsSyncEnvironmentInfo> GetEnvironments() =>
+        SettingsSyncEnvironmentsDocument.Read(
             _store.Locked(() => _store.ReadDocument(SettingsSyncEnvironmentsDocument.DocumentName))?.Content,
-            _environment.Id);
+            _environment.Id
+        );
 
     // The rename box of the Account settings page stops at the same length (SettingsSyncSection.axaml).
     public const int MaxEnvironmentNameLength = 80;
@@ -155,7 +176,9 @@ internal sealed partial class SettingsSyncService
         if (!IsValidEnvironmentName(trimmed))
         {
             throw new ArgumentException(
-                $"An environment name has 1 to {MaxEnvironmentNameLength} characters and no control characters.", nameof(name));
+                $"An environment name has 1 to {MaxEnvironmentNameLength} characters and no control characters.",
+                nameof(name)
+            );
         }
 
         SettingsSyncEnvironmentFile renamed = EnvironmentSnapshot();
@@ -172,20 +195,37 @@ internal sealed partial class SettingsSyncService
     public async Task RemoveEnvironmentAsync(string environmentId, CancellationToken cancellationToken = default)
     {
         if (environmentId == _environment.Id)
-            throw new ArgumentException("An environment cannot remove itself; turn sync off instead.", nameof(environmentId));
+            throw new ArgumentException(
+                "An environment cannot remove itself; turn sync off instead.",
+                nameof(environmentId)
+            );
 
         SettingsSyncAccount account = RequireAccount();
-        await RunExclusiveAsync(async token =>
-        {
-            await UpdateRemoteAsync(account, SettingsSyncEnvironmentsDocument.DocumentName,
-                content => SettingsSyncEnvironmentsDocument.Remove(content, environmentId), token).ConfigureAwait(false);
-            // Every document that keeps the environments' own values: the settings, and those of the extensions (#5194).
-            foreach (SettingsSyncScopedDocument document in _documents.OfType<SettingsSyncScopedDocument>())
-            {
-                await UpdateRemoteAsync(account, document.Name,
-                    content => SettingsSyncScopedDocument.RemoveEnvironment(content, environmentId), token).ConfigureAwait(false);
-            }
-        }, cancellationToken).ConfigureAwait(false);
+        await RunExclusiveAsync(
+                async token =>
+                {
+                    await UpdateRemoteAsync(
+                            account,
+                            SettingsSyncEnvironmentsDocument.DocumentName,
+                            content => SettingsSyncEnvironmentsDocument.Remove(content, environmentId),
+                            token
+                        )
+                        .ConfigureAwait(false);
+                    // Every document that keeps the environments' own values: the settings, and those of the extensions (#5194).
+                    foreach (SettingsSyncScopedDocument document in _documents.OfType<SettingsSyncScopedDocument>())
+                    {
+                        await UpdateRemoteAsync(
+                                account,
+                                document.Name,
+                                content => SettingsSyncScopedDocument.RemoveEnvironment(content, environmentId),
+                                token
+                            )
+                            .ConfigureAwait(false);
+                    }
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         PublishStatus();
     }
 
@@ -201,8 +241,10 @@ internal sealed partial class SettingsSyncService
         {
             SettingsSyncStateFile state = _store.ReadState();
             SettingsSyncOutboxFile outbox = _store.ReadOutbox();
-            return (_store.ReadDocument(SettingsSyncSettingsDocument.DocumentName),
-                PendingOf(outbox, state.AccountId, SettingsSyncSettingsDocument.DocumentName).ToArray());
+            return (
+                _store.ReadDocument(SettingsSyncSettingsDocument.DocumentName),
+                PendingOf(outbox, state.AccountId, SettingsSyncSettingsDocument.DocumentName).ToArray()
+            );
         });
 
         return SettingsSyncSettingsDocument.ReadKeys(cached?.Content, pending, keys, _environment.Id);
@@ -212,9 +254,12 @@ internal sealed partial class SettingsSyncService
     public async Task SplitForThisEnvironmentAsync(string key, CancellationToken cancellationToken = default)
     {
         RequireSharedKey(key);
-        JsonNode? value = await OnUiThreadAsync(() => _settings.TryGetLocalValue(key, out JsonNode? current)
-            ? current
-            : throw new ArgumentException($"{key} is not a synced setting.", nameof(key))).ConfigureAwait(false);
+        JsonNode? value = await OnUiThreadAsync(() =>
+                _settings.TryGetLocalValue(key, out JsonNode? current)
+                    ? current
+                    : throw new ArgumentException($"{key} is not a synced setting.", nameof(key))
+            )
+            .ConfigureAwait(false);
         RecordSettingsWrite(new SettingsSyncWrite(key, SettingsSyncSlot.Environment, value));
         await SyncNowAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -232,7 +277,11 @@ internal sealed partial class SettingsSyncService
     }
 
     // Sets a Shared key's default and removes every environment's own value, so that every environment uses the value.
-    public async Task SetEveryEnvironmentAsync(string key, JsonNode? value, CancellationToken cancellationToken = default)
+    public async Task SetEveryEnvironmentAsync(
+        string key,
+        JsonNode? value,
+        CancellationToken cancellationToken = default
+    )
     {
         RequireSharedKey(key);
         RecordSettingsWrite(new SettingsSyncWrite(key, SettingsSyncSlot.Every, value));
@@ -240,8 +289,8 @@ internal sealed partial class SettingsSyncService
         await SyncNowAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private Task ApplyLocallyAsync(string key, JsonNode? value)
-        => _runOnUiThread(() =>
+    private Task ApplyLocallyAsync(string key, JsonNode? value) =>
+        _runOnUiThread(() =>
         {
             SettingsSyncApplyResult result = _settings.ApplyValues(new Dictionary<string, JsonNode?> { [key] = value });
             if (result.AppliedKeys.Contains(SettingsSyncSettingsDocument.UICultureKey))
@@ -262,8 +311,8 @@ internal sealed partial class SettingsSyncService
             throw new ArgumentException($"{key} is not a Shared setting.", nameof(key));
     }
 
-    private SettingsSyncAccount RequireAccount()
-        => Volatile.Read(ref _account) ?? throw new SettingsSyncException(SettingsSyncErrorKind.SignedOut);
+    private SettingsSyncAccount RequireAccount() =>
+        Volatile.Read(ref _account) ?? throw new SettingsSyncException(SettingsSyncErrorKind.SignedOut);
 
     // The documents by name, in the order a cycle syncs them.
     private SettingsSyncDocument[] SelectDocuments(IReadOnlyCollection<string>? names)
@@ -298,13 +347,26 @@ internal sealed partial class SettingsSyncService
 
     // Changes a document in the cloud, retrying on a conflict, when it exists and the change changes it.
     private async Task UpdateRemoteAsync(
-        SettingsSyncAccount account, string name, Func<JsonObject, bool> change, CancellationToken cancellationToken)
+        SettingsSyncAccount account,
+        string name,
+        Func<JsonObject, bool> change,
+        CancellationToken cancellationToken
+    )
     {
-        if (await ReadModifyWriteAsync(account, name, remote =>
-            {
-                var copy = (JsonObject?)remote?.Content.DeepClone();
-                return ValueTask.FromResult(copy is not null && change(copy) ? copy : null);
-            }, cancellationToken).ConfigureAwait(false) is not var (content, revision))
+        if (
+            await ReadModifyWriteAsync(
+                    account,
+                    name,
+                    remote =>
+                    {
+                        var copy = (JsonObject?)remote?.Content.DeepClone();
+                        return ValueTask.FromResult(copy is not null && change(copy) ? copy : null);
+                    },
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
+            is not var (content, revision)
+        )
         {
             return;
         }

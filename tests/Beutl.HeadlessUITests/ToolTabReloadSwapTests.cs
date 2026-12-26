@@ -26,7 +26,12 @@ public sealed class ToolTabReloadSwapTests
     public async Task A_tool_tab_reopens_in_place_with_its_state()
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("tool-tab-reload");
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1200,
+            Height = 700,
+        };
         var extension = new SwapProbeExtension();
         TestShell.Extensions.AddExtensions(PackageId, [extension]);
         try
@@ -36,23 +41,36 @@ public sealed class ToolTabReloadSwapTests
             IToolDock dock = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right)!;
             (WeakReference oldContext, string id, int index) = OpenProbe(editor, dock, extension);
             BeutlToolDockable[] others =
-                [.. editor.DockHost.Factory.EnumerateTools().Where(tool => tool.ToolContext is not SwapProbeContext)];
+            [
+                .. editor.DockHost.Factory.EnumerateTools().Where(tool => tool.ToolContext is not SwapProbeContext),
+            ];
             HeadlessTestHelpers.Render(3);
 
-            HeldToolTabs held = LoadedToolTabSwap.TakeOut(
-                TestShell.Editor, type => type == typeof(SwapProbeExtension));
+            HeldToolTabs held = LoadedToolTabSwap.TakeOut(TestShell.Editor, type => type == typeof(SwapProbeExtension));
             HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>
             {
-                Assert.That(dock.VisibleDockables![index], Is.TypeOf<NewToolTabDockable>(), "An empty tab holds the place.");
-                Assert.That(editor.DockHost.Factory.EnumerateTools().Any(tool => tool.ToolContext is SwapProbeContext), Is.False);
+                Assert.That(
+                    dock.VisibleDockables![index],
+                    Is.TypeOf<NewToolTabDockable>(),
+                    "An empty tab holds the place."
+                );
+                Assert.That(
+                    editor.DockHost.Factory.EnumerateTools().Any(tool => tool.ToolContext is SwapProbeContext),
+                    Is.False
+                );
             });
-            Assert.That(await IsCollectedAsync(oldContext), Is.True, "The old tool must go while the editor stays shown.");
+            Assert.That(
+                await IsCollectedAsync(oldContext),
+                Is.True,
+                "The old tool must go while the editor stays shown."
+            );
 
             IReadOnlyList<HeldToolTab> missing = LoadedToolTabSwap.PutBack(held);
             HeadlessTestHelpers.Render(3);
 
-            BeutlToolDockable reopened = editor.DockHost.Factory.EnumerateTools()
+            BeutlToolDockable reopened = editor
+                .DockHost.Factory.EnumerateTools()
                 .Single(tool => tool.ToolContext is SwapProbeContext);
             Assert.Multiple(() =>
             {
@@ -62,8 +80,11 @@ public sealed class ToolTabReloadSwapTests
                 Assert.That(dock.VisibleDockables!.IndexOf(reopened), Is.EqualTo(index));
                 Assert.That(reopened.Id, Is.EqualTo(id));
                 Assert.That(dock.VisibleDockables!.OfType<NewToolTabDockable>(), Is.Empty);
-                Assert.That(editor.DockHost.Factory.EnumerateTools().Where(tool => tool.ToolContext is not SwapProbeContext),
-                    Is.EqualTo(others), "The other tools keep their instances.");
+                Assert.That(
+                    editor.DockHost.Factory.EnumerateTools().Where(tool => tool.ToolContext is not SwapProbeContext),
+                    Is.EqualTo(others),
+                    "The other tools keep their instances."
+                );
             });
         }
         finally
@@ -94,7 +115,10 @@ public sealed class ToolTabReloadSwapTests
             Assert.Multiple(() =>
             {
                 Assert.That(missing.Select(tab => tab.Name), Is.EqualTo(new[] { nameof(SwapProbeExtension) }));
-                Assert.That(BeutlDockFactory.Traverse(editor.DockHost.Layout.Value).OfType<NewToolTabDockable>(), Is.Empty);
+                Assert.That(
+                    BeutlDockFactory.Traverse(editor.DockHost.Layout.Value).OfType<NewToolTabDockable>(),
+                    Is.Empty
+                );
             });
         }
         finally
@@ -117,15 +141,21 @@ public sealed class ToolTabReloadSwapTests
             var context = new SwapProbeContext(extension) { Counter = 7, ThrowsOnDispose = true };
             Assert.That(editor.DockHost.OpenToolTab(context, dock), Is.True);
 
-            HeldToolTabs held = LoadedToolTabSwap.TakeOut(
-                TestShell.Editor, type => type == typeof(SwapProbeExtension));
+            HeldToolTabs held = LoadedToolTabSwap.TakeOut(TestShell.Editor, type => type == typeof(SwapProbeExtension));
             IReadOnlyList<HeldToolTab> missing = LoadedToolTabSwap.PutBack(held);
 
             Assert.Multiple(() =>
             {
                 Assert.That(missing, Is.Empty);
-                Assert.That(editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
-                    .OfType<SwapProbeContext>().Single().Counter, Is.EqualTo(7));
+                Assert.That(
+                    editor
+                        .DockHost.Factory.EnumerateTools()
+                        .Select(tool => tool.ToolContext)
+                        .OfType<SwapProbeContext>()
+                        .Single()
+                        .Counter,
+                    Is.EqualTo(7)
+                );
             });
         }
         finally
@@ -137,7 +167,10 @@ public sealed class ToolTabReloadSwapTests
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (WeakReference Context, string Id, int Index) OpenProbe(
-        EditViewModel editor, IToolDock dock, SwapProbeExtension extension)
+        EditViewModel editor,
+        IToolDock dock,
+        SwapProbeExtension extension
+    )
     {
         var context = new SwapProbeContext(extension) { Counter = 7 };
         Assert.That(editor.DockHost.OpenToolTab(context, dock), Is.True);
@@ -173,7 +206,8 @@ public sealed class ToolTabReloadSwapTests
         public void Dispose()
         {
             IsSelected.Dispose();
-            if (ThrowsOnDispose) throw new InvalidOperationException("The extension failed.");
+            if (ThrowsOnDispose)
+                throw new InvalidOperationException("The extension failed.");
         }
 
         public object? GetService(Type serviceType) => null;
@@ -193,7 +227,10 @@ public sealed class ToolTabReloadSwapTests
             return true;
         }
 
-        public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
+        public override bool TryCreateContext(
+            IEditorContext editorContext,
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             context = new SwapProbeContext(this);
             return true;

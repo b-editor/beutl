@@ -41,7 +41,8 @@ public sealed partial class SwapPanel : Panel
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property != SubjectProperty) return;
+        if (change.Property != SubjectProperty)
+            return;
 
         _swapped = true;
         InvalidateMeasure();
@@ -89,7 +90,8 @@ public sealed partial class SwapPanel : Panel
 
         if (fades && CrossFades)
         {
-            if (!current.IsVisible) current.Opacity = 0;
+            if (!current.IsVisible)
+                current.Opacity = 0;
             current.IsVisible = true;
             Fade(current, 1);
             // Another may have started to leave since, which goes on by itself.
@@ -108,7 +110,10 @@ public sealed partial class SwapPanel : Panel
         }
 
         foreach (Control child in Children)
-            child.ZIndex = child == current ? 2 : child == last ? 1 : 0;
+            child.ZIndex =
+                child == current ? 2
+                : child == last ? 1
+                : 0;
         // It may be on its way out of sight still.
         if (!current.IsVisible)
             current.Opacity = 0;
@@ -136,7 +141,8 @@ public sealed partial class SwapPanel : Panel
     {
         foreach (Control child in Children)
         {
-            if (child != _current) Hide(child);
+            if (child != _current)
+                Hide(child);
         }
     }
 

@@ -16,10 +16,10 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         ExpressionSyntax access,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
+        Action<SyntaxNode, string, ISymbol, string> report
+    )
     {
-        if (FollowReceiverCreation(context, model, body, reference, depth, walked, report)
-            is not { } made)
+        if (FollowReceiverCreation(context, model, body, reference, depth, walked, report) is not { } made)
         {
             return;
         }
@@ -39,15 +39,17 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         SyntaxNode reference,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
-        => FollowHeldCreation(
+        Action<SyntaxNode, string, ISymbol, string> report
+    ) =>
+        FollowHeldCreation(
             context,
             GetReceiverCreation(context, model, reference),
             body,
             reference,
             depth,
             walked,
-            report);
+            report
+        );
 
     /// <summary>The type <paramref name="value"/> was made as, or null where its making cannot be read.</summary>
     private static INamedTypeSymbol? FollowValueCreation(
@@ -58,15 +60,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         SyntaxNode reference,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
-        => FollowHeldCreation(
-            context,
-            GetCreationHeldBy(context, model, value),
-            body,
-            reference,
-            depth,
-            walked,
-            report);
+        Action<SyntaxNode, string, ISymbol, string> report
+    ) => FollowHeldCreation(context, GetCreationHeldBy(context, model, value), body, reference, depth, walked, report);
 
     /// <summary>The type <paramref name="held"/> was made as, following the constructor that made it.</summary>
     private static INamedTypeSymbol? FollowHeldCreation(
@@ -76,14 +71,17 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         SyntaxNode reference,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
+        Action<SyntaxNode, string, ISymbol, string> report
+    )
     {
         if (held is not { } made)
             return null;
 
-        if (RunsWith(body, made.Creation)
+        if (
+            RunsWith(body, made.Creation)
             && made.Model.GetSymbolInfo(made.Creation, context.CancellationToken).Symbol
-                is IMethodSymbol { MethodKind: MethodKind.Constructor } constructor)
+                is IMethodSymbol { MethodKind: MethodKind.Constructor } constructor
+        )
         {
             FollowConstructor(context, constructor, reference, depth, walked, report);
         }
@@ -135,32 +133,33 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         return false;
     }
 
-    private static bool RunsWith(SyntaxNode body, ExpressionSyntax expression)
-        => expression.SyntaxTree == body.SyntaxTree && body.Span.Contains(expression.Span);
+    private static bool RunsWith(SyntaxNode body, ExpressionSyntax expression) =>
+        expression.SyntaxTree == body.SyntaxTree && body.Span.Contains(expression.Span);
 
-    private static (ExpressionSyntax Creation, SemanticModel Model, INamedTypeSymbol Made)?
-        GetReceiverCreation(
-            SyntaxNodeAnalysisContext context,
-            SemanticModel model,
-            SyntaxNode reference)
-        => GetReceiver(reference) is { } receiver ? GetCreationHeldBy(context, model, receiver) : null;
+    private static (ExpressionSyntax Creation, SemanticModel Model, INamedTypeSymbol Made)? GetReceiverCreation(
+        SyntaxNodeAnalysisContext context,
+        SemanticModel model,
+        SyntaxNode reference
+    ) => GetReceiver(reference) is { } receiver ? GetCreationHeldBy(context, model, receiver) : null;
 
     /// <summary>The creation the instance <paramref name="receiver"/> holds was made by.</summary>
-    private static (ExpressionSyntax Creation, SemanticModel Model, INamedTypeSymbol Made)?
-        GetCreationHeldBy(
-            SyntaxNodeAnalysisContext context,
-            SemanticModel model,
-            ExpressionSyntax receiver)
+    private static (ExpressionSyntax Creation, SemanticModel Model, INamedTypeSymbol Made)? GetCreationHeldBy(
+        SyntaxNodeAnalysisContext context,
+        SemanticModel model,
+        ExpressionSyntax receiver
+    )
     {
         ExpressionSyntax expression = StripParentheses(receiver);
-        (ExpressionSyntax Creation, SemanticModel Model)? made =
-            expression is BaseObjectCreationExpressionSyntax written
-                ? (written, model)
-                : GetHeldCreation(context, model, expression);
+        (ExpressionSyntax Creation, SemanticModel Model)? made = expression
+            is BaseObjectCreationExpressionSyntax written
+            ? (written, model)
+            : GetHeldCreation(context, model, expression);
 
-        if (made is not { } creation
+        if (
+            made is not { } creation
             || creation.Model.GetTypeInfo(creation.Creation, context.CancellationToken).Type
-                is not INamedTypeSymbol created)
+                is not INamedTypeSymbol created
+        )
         {
             return null;
         }
@@ -200,7 +199,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
     private static (ExpressionSyntax Creation, SemanticModel Model)? GetHeldCreation(
         SyntaxNodeAnalysisContext context,
         SemanticModel model,
-        ExpressionSyntax expression)
+        ExpressionSyntax expression
+    )
     {
         if (expression is not (IdentifierNameSyntax or MemberAccessExpressionSyntax))
             return null;
@@ -208,14 +208,18 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         ISymbol? symbol = model.GetSymbolInfo(expression, context.CancellationToken).Symbol;
         ExpressionSyntax? initializer = symbol switch
         {
-            IFieldSymbol field when HoldsOneCreation(context, model, expression, field)
-                => GetFieldInitializer(context, field),
+            IFieldSymbol field when HoldsOneCreation(context, model, expression, field) => GetFieldInitializer(
+                context,
+                field
+            ),
 
             ILocalSymbol local => GetUnreassignedLocalInitializer(context, local),
 
             IPropertySymbol { SetMethod: null } property
-                when ReachesMemberOnItsOwn(context, model, expression, property)
-                => GetAliasedFieldInitializer(context, property),
+                when ReachesMemberOnItsOwn(context, model, expression, property) => GetAliasedFieldInitializer(
+                context,
+                property
+            ),
 
             // A parameter, a settable field, a property that computes, a method group: each is a receiver
             // whose making this rule was not shown, and the walk stops at every one of them.
@@ -234,19 +238,23 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         SyntaxNodeAnalysisContext context,
         SemanticModel model,
         ExpressionSyntax reference,
-        IFieldSymbol field)
-        => field.IsReadOnly
-           && ReachesMemberOnItsOwn(context, model, reference, field)
-           && !IsWrittenInAConstructor(context, field);
+        IFieldSymbol field
+    ) =>
+        field.IsReadOnly
+        && ReachesMemberOnItsOwn(context, model, reference, field)
+        && !IsWrittenInAConstructor(context, field);
 
     private static ExpressionSyntax? GetAliasedFieldInitializer(
         SyntaxNodeAnalysisContext context,
-        IPropertySymbol property)
+        IPropertySymbol property
+    )
     {
         foreach (SyntaxReference declaration in property.DeclaringSyntaxReferences)
         {
-            if (declaration.GetSyntax(context.CancellationToken) is not PropertyDeclarationSyntax syntax
-                || GetInvariantCandidate(syntax) is not { } candidate)
+            if (
+                declaration.GetSyntax(context.CancellationToken) is not PropertyDeclarationSyntax syntax
+                || GetInvariantCandidate(syntax) is not { } candidate
+            )
             {
                 continue;
             }
@@ -256,8 +264,10 @@ public sealed partial class MetadataCallbackPurityAnalyzer
                 continue;
 
             SemanticModel getterModel = GetSemanticModel(context, named.SyntaxTree);
-            if (getterModel.GetSymbolInfo(named, context.CancellationToken).Symbol is IFieldSymbol field
-                && HoldsOneCreation(context, getterModel, named, field))
+            if (
+                getterModel.GetSymbolInfo(named, context.CancellationToken).Symbol is IFieldSymbol field
+                && HoldsOneCreation(context, getterModel, named, field)
+            )
             {
                 return GetFieldInitializer(context, field);
             }
@@ -270,7 +280,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         SyntaxNodeAnalysisContext context,
         SemanticModel model,
         ExpressionSyntax reference,
-        ISymbol member)
+        ISymbol member
+    )
     {
         if (reference is not MemberAccessExpressionSyntax access)
             return true;
@@ -290,8 +301,10 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         {
             foreach (SyntaxReference declaration in constructor.OriginalDefinition.DeclaringSyntaxReferences)
             {
-                if (declaration.GetSyntax(context.CancellationToken) is ConstructorDeclarationSyntax syntax
-                    && IsWrittenWithin(context, syntax, field))
+                if (
+                    declaration.GetSyntax(context.CancellationToken) is ConstructorDeclarationSyntax syntax
+                    && IsWrittenWithin(context, syntax, field)
+                )
                 {
                     return true;
                 }
@@ -303,12 +316,15 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
     private static ExpressionSyntax? GetUnreassignedLocalInitializer(
         SyntaxNodeAnalysisContext context,
-        ILocalSymbol local)
+        ILocalSymbol local
+    )
     {
         foreach (SyntaxReference declaration in local.DeclaringSyntaxReferences)
         {
-            if (declaration.GetSyntax(context.CancellationToken)
-                is not VariableDeclaratorSyntax { Initializer.Value: { } value } declarator)
+            if (
+                declaration.GetSyntax(context.CancellationToken)
+                is not VariableDeclaratorSyntax { Initializer.Value: { } value } declarator
+            )
             {
                 continue;
             }
@@ -378,35 +394,38 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         }
     }
 
-    private static ExpressionSyntax? GetReceiver(SyntaxNode reference) => reference switch
-    {
-        SimpleNameSyntax name when name.Parent is MemberAccessExpressionSyntax access && access.Name == name
-            => access.Expression,
-        SimpleNameSyntax name when name.Parent is MemberBindingExpressionSyntax binding && binding.Name == name
-            => ConditionalAccessSyntax.FindReceiver(binding),
-        // An object initializer writes its member with no receiver beside it, because the receiver is the
-        // object the initializer belongs to. A member of a nested initializer has no such spelling: the
-        // object it writes into is whatever the outer member handed back, which is not a making.
-        SimpleNameSyntax name when name.Parent is AssignmentExpressionSyntax
+    private static ExpressionSyntax? GetReceiver(SyntaxNode reference) =>
+        reference switch
         {
-            Parent: InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax made },
-        } member && member.Left == name
-            => made,
-        // A property pattern names its member with no receiver beside it either, because the receiver is
-        // whatever the pattern is matched against, which the is or the switch spells beside it.
-        SimpleNameSyntax name when name.Parent is BaseExpressionColonSyntax
-        {
-            Parent: SubpatternSyntax subpattern,
-        }
-            => GetMatchedExpression(subpattern),
-        ImplicitElementAccessSyntax element when element.Parent is AssignmentExpressionSyntax
-        {
-            Parent: InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax made },
-        } assignment && assignment.Left == element
-            => made,
-        ElementAccessExpressionSyntax element => element.Expression,
-        _ => null,
-    };
+            SimpleNameSyntax name when name.Parent is MemberAccessExpressionSyntax access && access.Name == name =>
+                access.Expression,
+            SimpleNameSyntax name when name.Parent is MemberBindingExpressionSyntax binding && binding.Name == name =>
+                ConditionalAccessSyntax.FindReceiver(binding),
+            // An object initializer writes its member with no receiver beside it, because the receiver is the
+            // object the initializer belongs to. A member of a nested initializer has no such spelling: the
+            // object it writes into is whatever the outer member handed back, which is not a making.
+            SimpleNameSyntax name
+                when name.Parent
+                    is AssignmentExpressionSyntax
+                    {
+                        Parent: InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax made },
+                    } member
+                    && member.Left == name => made,
+            // A property pattern names its member with no receiver beside it either, because the receiver is
+            // whatever the pattern is matched against, which the is or the switch spells beside it.
+            SimpleNameSyntax name
+                when name.Parent is BaseExpressionColonSyntax { Parent: SubpatternSyntax subpattern } =>
+                GetMatchedExpression(subpattern),
+            ImplicitElementAccessSyntax element
+                when element.Parent
+                    is AssignmentExpressionSyntax
+                    {
+                        Parent: InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax made },
+                    } assignment
+                    && assignment.Left == element => made,
+            ElementAccessExpressionSyntax element => element.Expression,
+            _ => null,
+        };
 
     /// <summary>The expression the pattern <paramref name="pattern"/> belongs to is matched against.</summary>
     /// <remarks>
@@ -418,8 +437,14 @@ public sealed partial class MetadataCallbackPurityAnalyzer
     {
         SyntaxNode? matched = pattern.Parent;
 
-        while (matched is PropertyPatternClauseSyntax or RecursivePatternSyntax
-               or ParenthesizedPatternSyntax or BinaryPatternSyntax or UnaryPatternSyntax)
+        while (
+            matched
+                is PropertyPatternClauseSyntax
+                    or RecursivePatternSyntax
+                    or ParenthesizedPatternSyntax
+                    or BinaryPatternSyntax
+                    or UnaryPatternSyntax
+        )
         {
             matched = matched.Parent;
         }
@@ -428,8 +453,7 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         {
             IsPatternExpressionSyntax match => match.Expression,
             SwitchExpressionArmSyntax { Parent: SwitchExpressionSyntax chosen } => chosen.GoverningExpression,
-            CasePatternSwitchLabelSyntax { Parent.Parent: SwitchStatementSyntax statement }
-                => statement.Expression,
+            CasePatternSwitchLabelSyntax { Parent.Parent: SwitchStatementSyntax statement } => statement.Expression,
             _ => null,
         };
     }
@@ -442,22 +466,22 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         return expression;
     }
 
-    private static bool RunsGetter(ExpressionSyntax access)
-        => access.Parent is not AssignmentExpressionSyntax assignment
-            || assignment.Left != access
-            || !assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
-            || WritesThroughTheMember(assignment);
+    private static bool RunsGetter(ExpressionSyntax access) =>
+        access.Parent is not AssignmentExpressionSyntax assignment
+        || assignment.Left != access
+        || !assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
+        || WritesThroughTheMember(assignment);
 
-    private static bool RunsSetter(ExpressionSyntax access) => access.Parent switch
-    {
-        AssignmentExpressionSyntax assignment
-            => assignment.Left == access && !WritesThroughTheMember(assignment),
-        PrefixUnaryExpressionSyntax prefix => prefix.IsKind(SyntaxKind.PreIncrementExpression)
-            || prefix.IsKind(SyntaxKind.PreDecrementExpression),
-        PostfixUnaryExpressionSyntax postfix => postfix.IsKind(SyntaxKind.PostIncrementExpression)
-            || postfix.IsKind(SyntaxKind.PostDecrementExpression),
-        _ => false,
-    };
+    private static bool RunsSetter(ExpressionSyntax access) =>
+        access.Parent switch
+        {
+            AssignmentExpressionSyntax assignment => assignment.Left == access && !WritesThroughTheMember(assignment),
+            PrefixUnaryExpressionSyntax prefix => prefix.IsKind(SyntaxKind.PreIncrementExpression)
+                || prefix.IsKind(SyntaxKind.PreDecrementExpression),
+            PostfixUnaryExpressionSyntax postfix => postfix.IsKind(SyntaxKind.PostIncrementExpression)
+                || postfix.IsKind(SyntaxKind.PostDecrementExpression),
+            _ => false,
+        };
 
     /// <summary>
     /// Whether an assignment writes into what its left side hands back rather than replacing it.
@@ -467,6 +491,6 @@ public sealed partial class MetadataCallbackPurityAnalyzer
     /// nothing: it reads <c>B</c> and writes into the object that read returns. It is the one assignment
     /// whose left side runs the getter, and the only place an initializer body appears on the right.
     /// </remarks>
-    private static bool WritesThroughTheMember(AssignmentExpressionSyntax assignment)
-        => assignment.Right is InitializerExpressionSyntax;
+    private static bool WritesThroughTheMember(AssignmentExpressionSyntax assignment) =>
+        assignment.Right is InitializerExpressionSyntax;
 }

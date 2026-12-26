@@ -19,7 +19,12 @@ public class UiFontsTests
 {
     private const string MixedText = "English · Español: áéíóú ñ · 日本語 · 简体中文 华 · 한국어 한글 · ɖ · ×…";
     private static readonly FontWeight[] s_weights =
-        [FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold];
+    [
+        FontWeight.Normal,
+        FontWeight.Medium,
+        FontWeight.SemiBold,
+        FontWeight.Bold,
+    ];
 
     [TestCase("en-US", "Noto Sans")]
     [TestCase("es", "Noto Sans")]
@@ -31,7 +36,9 @@ public class UiFontsTests
     [TestCase("de-DE", "Noto Sans")]
     [TestCase("", "Noto Sans")]
     public void Noto_sans_is_first_and_selected_language_is_the_first_cjk_fallback(
-        string cultureName, string primaryFamily)
+        string cultureName,
+        string primaryFamily
+    )
     {
         var culture = CultureInfo.GetCultureInfo(cultureName);
         FontFamily family = UiFonts.GetFontFamily(culture);
@@ -64,8 +71,10 @@ public class UiFontsTests
         Assert.Multiple(() =>
         {
             Assert.That(shortcut.FamilyNames, Is.EqualTo(expected));
-            Assert.That(UiFonts.CreateFontManagerOptions(culture).FontFallbacks!
-                .Select(fallback => fallback.FontFamily.Name), Is.EqualTo(family.FamilyNames));
+            Assert.That(
+                UiFonts.CreateFontManagerOptions(culture).FontFallbacks!.Select(fallback => fallback.FontFamily.Name),
+                Is.EqualTo(family.FamilyNames)
+            );
         });
     }
 
@@ -76,7 +85,9 @@ public class UiFontsTests
     [TestCase("zh-CN", "Noto Sans SC")]
     [TestCase("ko-KR", "Noto Sans KR")]
     public void Embedded_fonts_resolve_at_each_weight_and_cover_other_languages(
-        string cultureName, string primaryFamily)
+        string cultureName,
+        string primaryFamily
+    )
     {
         var culture = CultureInfo.GetCultureInfo(cultureName);
         FontManager manager = FontManager.Current;
@@ -100,11 +111,27 @@ public class UiFontsTests
             });
 
             // Each of these characters is absent from the other three bundled families.
-            foreach ((char character, string expected) in new[]
-                     { ('ɖ', "Noto Sans"), ('华', "Noto Sans SC"), ('한', "Noto Sans KR") })
+            foreach (
+                (char character, string expected) in new[]
+                {
+                    ('ɖ', "Noto Sans"),
+                    ('华', "Noto Sans SC"),
+                    ('한', "Noto Sans KR"),
+                }
+            )
             {
-                Assert.That(manager.TryMatchCharacter(character, FontStyle.Normal, weight, FontStretch.Normal,
-                    new FontFamily("Monospace"), culture, out Typeface fallback), Is.True);
+                Assert.That(
+                    manager.TryMatchCharacter(
+                        character,
+                        FontStyle.Normal,
+                        weight,
+                        FontStretch.Normal,
+                        new FontFamily("Monospace"),
+                        culture,
+                        out Typeface fallback
+                    ),
+                    Is.True
+                );
                 Assert.That(fallback.FontFamily.Name, Is.EqualTo(expected));
                 Assert.That(manager.TryGetGlyphTypeface(fallback, out GlyphTypeface? glyphTypeface), Is.True);
                 Assert.That(glyphTypeface!.Weight, Is.EqualTo(weight));
@@ -151,8 +178,10 @@ public class UiFontsTests
             Assert.Multiple(() =>
             {
                 Assert.That(GetGlyphAdvances("×…", uiTypeface), Is.EqualTo(GetGlyphAdvances("×…", latinTypeface)));
-                Assert.That(GetGlyphAdvances("English áéíóú", uiTypeface),
-                    Is.EqualTo(GetGlyphAdvances("English áéíóú", latinTypeface)));
+                Assert.That(
+                    GetGlyphAdvances("English áéíóú", uiTypeface),
+                    Is.EqualTo(GetGlyphAdvances("English áéíóú", latinTypeface))
+                );
                 Assert.That(uiLayout.Height, Is.EqualTo(latinLayout.Height));
             });
         }
@@ -170,32 +199,38 @@ public class UiFontsTests
         try
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
-            var fontResources = (ResourceDictionary)AvaloniaXamlLoader.Load(
-                new Uri("avares://Beutl.Controls/Styling/Fonts.axaml"))!;
+            var fontResources = (ResourceDictionary)
+                AvaloniaXamlLoader.Load(new Uri("avares://Beutl.Controls/Styling/Fonts.axaml"))!;
             var family = (FontFamily)fontResources["BeutlUIFontFamily"]!;
             var panel = new StackPanel { Margin = new Thickness(24), Spacing = 12 };
-            panel.Children.Add(new TextBlock
-            {
-                Text = CultureInfo.CurrentUICulture.NativeName,
-                FontFamily = family,
-                FontSize = 24,
-                FontWeight = FontWeight.SemiBold,
-            });
-            panel.Children.Add(new TextBlock
-            {
-                Text = "設定…    2×",
-                FontFamily = family,
-                FontSize = 32,
-                Margin = new Thickness(0, 4, 0, 8),
-            });
-            TextBlock[] samples = s_weights.Select(weight => new TextBlock
-            {
-                Text = MixedText,
-                FontFamily = family,
-                FontSize = 18,
-                FontWeight = weight,
-                TextWrapping = TextWrapping.Wrap,
-            }).ToArray();
+            panel.Children.Add(
+                new TextBlock
+                {
+                    Text = CultureInfo.CurrentUICulture.NativeName,
+                    FontFamily = family,
+                    FontSize = 24,
+                    FontWeight = FontWeight.SemiBold,
+                }
+            );
+            panel.Children.Add(
+                new TextBlock
+                {
+                    Text = "設定…    2×",
+                    FontFamily = family,
+                    FontSize = 32,
+                    Margin = new Thickness(0, 4, 0, 8),
+                }
+            );
+            TextBlock[] samples = s_weights
+                .Select(weight => new TextBlock
+                {
+                    Text = MixedText,
+                    FontFamily = family,
+                    FontSize = 18,
+                    FontWeight = weight,
+                    TextWrapping = TextWrapping.Wrap,
+                })
+                .ToArray();
             foreach (TextBlock sample in samples)
                 panel.Children.Add(sample);
             var window = new Window
@@ -211,13 +246,20 @@ public class UiFontsTests
             Assert.That(family, Is.EqualTo(UiFonts.GetFontFamily(CultureInfo.CurrentUICulture)));
             foreach (TextBlock sample in samples)
             {
-                ShapedTextRun[] runs = sample.TextLayout!.TextLines
-                    .SelectMany(line => line.TextRuns).OfType<ShapedTextRun>().ToArray();
+                ShapedTextRun[] runs = sample
+                    .TextLayout!.TextLines.SelectMany(line => line.TextRuns)
+                    .OfType<ShapedTextRun>()
+                    .ToArray();
                 Assert.That(runs, Is.Not.Empty);
-                Assert.That(runs.SelectMany(run => run.GlyphRun.GlyphInfos)
-                    .All(glyph => glyph.GlyphIndex != 0), Is.True, "Mixed-language text must not render .notdef.");
-                Assert.That(runs.Select(run => GetFamilyName(run.GlyphRun.GlyphTypeface)).Distinct(),
-                    Is.SubsetOf(family.FamilyNames));
+                Assert.That(
+                    runs.SelectMany(run => run.GlyphRun.GlyphInfos).All(glyph => glyph.GlyphIndex != 0),
+                    Is.True,
+                    "Mixed-language text must not render .notdef."
+                );
+                Assert.That(
+                    runs.Select(run => GetFamilyName(run.GlyphRun.GlyphTypeface)).Distinct(),
+                    Is.SubsetOf(family.FamilyNames)
+                );
             }
 
             if (Environment.GetEnvironmentVariable("BEUTL_UI_FONTS_CAPTURE_DIR") is { Length: > 0 } directory)
@@ -239,8 +281,11 @@ public class UiFontsTests
         string[] all = ["Noto Sans", "Noto Sans JP", "Noto Sans SC", "Noto Sans KR"];
         return primaryFamily == "Noto Sans"
             ? all
-            : [.. all.Where(name => name == "Noto Sans" || name == primaryFamily),
-                .. all.Where(name => name != "Noto Sans" && name != primaryFamily)];
+            :
+            [
+                .. all.Where(name => name == "Noto Sans" || name == primaryFamily),
+                .. all.Where(name => name != "Noto Sans" && name != primaryFamily),
+            ];
     }
 
     private static long MeasureInk(string text, Typeface typeface)
@@ -261,8 +306,12 @@ public class UiFontsTests
     private static double[] GetGlyphAdvances(string value, Typeface typeface)
     {
         using var layout = new TextLayout(value, typeface, 24, Brushes.Black);
-        return layout.TextLines.SelectMany(line => line.TextRuns).OfType<ShapedTextRun>()
-            .SelectMany(run => run.GlyphRun.GlyphInfos).Select(info => info.GlyphAdvance).ToArray();
+        return layout
+            .TextLines.SelectMany(line => line.TextRuns)
+            .OfType<ShapedTextRun>()
+            .SelectMany(run => run.GlyphRun.GlyphInfos)
+            .Select(info => info.GlyphAdvance)
+            .ToArray();
     }
 
     private static string GetFamilyName(GlyphTypeface typeface) =>

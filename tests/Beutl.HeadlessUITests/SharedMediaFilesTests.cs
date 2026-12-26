@@ -27,7 +27,8 @@ public sealed class SharedMediaFilesTests
                 Items = { scene },
                 SharedMediaFolders = new SharedMediaFolders(
                     [new KeyValuePair<string, string>("footage", footage)],
-                    Path.Combine(work, "Beutl Media")),
+                    Path.Combine(work, "Beutl Media")
+                ),
             };
 
             IReadOnlyList<SharedMediaFileGroup> groups = SharedMediaFiles.Collect(project);
@@ -38,7 +39,8 @@ public sealed class SharedMediaFilesTests
                 Assert.That(groups[0].Name, Is.EqualTo("footage"));
                 Assert.That(
                     groups[0].Files.Select(Path.GetFileName),
-                    Is.EquivalentTo(new[] { "model.obj", "material.mtl", "texture.png" }));
+                    Is.EquivalentTo(new[] { "model.obj", "material.mtl", "texture.png" })
+                );
             });
         }
         finally

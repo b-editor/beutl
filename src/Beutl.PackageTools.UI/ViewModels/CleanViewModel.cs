@@ -1,11 +1,8 @@
 ﻿using System.Reactive.Linq;
-
 using Beutl.Logging;
 using Beutl.PackageTools.UI.Models;
 using Beutl.Utilities;
-
 using NuGet.Packaging.Core;
-
 using Reactive.Bindings;
 
 namespace Beutl.PackageTools.UI.ViewModels;
@@ -26,7 +23,8 @@ public class CleanViewModel
         PackageCleanContext context = _installer.PrepareForClean(null);
         RegistryUnavailable = context.RegistryUnavailable;
 
-        Items = context.UnnecessaryPackages.Select(v => new CleanPackage(v, new(true)))
+        Items = context
+            .UnnecessaryPackages.Select(v => new CleanPackage(v, new(true)))
             .Do(v => v.Condition.Skip(1).Subscribe(c => ConditionChanged(v.Package, c)))
             .ToArray();
 
@@ -36,10 +34,12 @@ public class CleanViewModel
         }
 
         SizeToBeReleased.Value = context.SizeToBeReleased;
-        SizeToBeReleasedString = SizeToBeReleased.Select(v => StringFormats.ToHumanReadableSize(v))
+        SizeToBeReleasedString = SizeToBeReleased
+            .Select(v => StringFormats.ToHumanReadableSize(v))
             .ToReadOnlyReactiveProperty()!;
 
-        Finished = Succeeded.CombineLatest(Failed, Canceled)
+        Finished = Succeeded
+            .CombineLatest(Failed, Canceled)
             .Select(t => t.First || t.Second || t.Third)
             .ToReadOnlyReactiveProperty();
     }
@@ -76,7 +76,7 @@ public class CleanViewModel
     private string FindDisplayName(string directory)
     {
         return Items.FirstOrDefault(v => Helper.ResolveInstalledDirectory(v.Package) == directory)?.DisplayName
-               ?? Path.GetFileName(directory);
+            ?? Path.GetFileName(directory);
     }
 
     public CleanPackage[] Items { get; }
@@ -114,7 +114,10 @@ public class CleanViewModel
 
             _logger.LogInformation("Starting to delete unnecessary packages.");
 
-            PackageCleanContext context = _installer.PrepareForClean(Items.Where(v => !v.Condition.Value).Select(v => v.Package), token);
+            PackageCleanContext context = _installer.PrepareForClean(
+                Items.Where(v => !v.Condition.Value).Select(v => v.Package),
+                token
+            );
 
             Message.Value = Strings.Deleting_unnecessary_packages;
             _installer.Clean(context, Progress, token);
@@ -126,7 +129,10 @@ public class CleanViewModel
                     {Strings.These_packages_were_not_deleted_successfully}
                     {string.Join('\n', context.FailedPackages.Select(i => $"- {FindDisplayName(i)}"))}
                     """;
-                _logger.LogWarning("Some packages were not deleted successfully: {FailedPackages}", context.FailedPackages);
+                _logger.LogWarning(
+                    "Some packages were not deleted successfully: {FailedPackages}",
+                    context.FailedPackages
+                );
                 Failed.Value = true;
             }
             else
@@ -134,7 +140,6 @@ public class CleanViewModel
                 _logger.LogInformation("Successfully deleted all unnecessary packages.");
                 Succeeded.Value = true;
             }
-
         }
         catch (OperationCanceledException)
         {

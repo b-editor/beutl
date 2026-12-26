@@ -7,7 +7,11 @@ public sealed class SKImageFilterBuilder : IDisposable
     private SKImageFilter? _filter;
     private SKColorFilter? _colorFilter;
 
-    public void AppendSkiaFilter<T>(T data, FilterEffectExecutor executor, Func<T, SKImageFilter?, FilterEffectExecutor, SKImageFilter?> factory)
+    public void AppendSkiaFilter<T>(
+        T data,
+        FilterEffectExecutor executor,
+        Func<T, SKImageFilter?, FilterEffectExecutor, SKImageFilter?> factory
+    )
     {
         SKImageFilter? inner = GetFilter();
         ReplaceFilter(inner, factory(data, inner, executor));
@@ -32,7 +36,11 @@ public sealed class SKImageFilterBuilder : IDisposable
         }
     }
 
-    public void AppendSKColorFilter<T>(T data, FilterEffectExecutor executor, Func<T, FilterEffectExecutor, SKColorFilter?> factory)
+    public void AppendSKColorFilter<T>(
+        T data,
+        FilterEffectExecutor executor,
+        Func<T, FilterEffectExecutor, SKColorFilter?> factory
+    )
     {
         SKColorFilter? inner = _colorFilter;
         SKColorFilter? outer = factory(data, executor);

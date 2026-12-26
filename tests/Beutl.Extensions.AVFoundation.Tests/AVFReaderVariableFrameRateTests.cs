@@ -19,13 +19,15 @@ public class AVFReaderVariableFrameRateTests
         ["vfr-30-60-30.mp4"] = (300, 5100, n =>
             n < 105 ? n * 20
             : n < 195 ? 2100 + (n - 105) * 10
-            : 3000 + (n - 195) * 20),
+            : 3000 + (n - 195) * 20
+        ),
         ["vfr-screen.mp4"] = (181, 4800, n =>
             n < 1 ? 0
             : n < 41 ? 600 + (n - 1) * 10
             : n < 71 ? 1900 + (n - 41) * 20
             : n < 131 ? 3700 + (n - 71) * 5
-            : 4300 + (n - 131) * 10),
+            : 4300 + (n - 131) * 10
+        ),
     };
 
     public static IEnumerable<TestCaseData> ReadOrders()
@@ -42,7 +44,11 @@ public class AVFReaderVariableFrameRateTests
     [TestCaseSource(nameof(ReadOrders))]
     public void ReadVideo_VariableFrameRate_ShowsTheFrameOnScreen(string name, string order)
     {
-        using var reader = new AVFReader(FixturePath(name), new MediaOptions(MediaMode.Video), new AVFDecodingExtension());
+        using var reader = new AVFReader(
+            FixturePath(name),
+            new MediaOptions(MediaMode.Video),
+            new AVFDecodingExtension()
+        );
         int[] expected = FramesOnScreen(s_fixtures[name], reader.VideoInfo.FrameRate.ToDouble());
         var random = new Random(1234);
         IEnumerable<int> frames = Enumerable.Range(0, expected.Length);

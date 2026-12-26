@@ -58,7 +58,8 @@ public class BrowserMediaDownloadTests
         using var client = new HttpClient(new PartialContentHandler());
         var downloader = new BrowserMediaDownload(client);
         await Assert.ThrowsAsync<IOException>(async () =>
-            await downloader.DownloadAsync(new Uri("https://files.example/Morning.mp3"), directory, null, null, default));
+            await downloader.DownloadAsync(new Uri("https://files.example/Morning.mp3"), directory, null, null, default)
+        );
         Assert.That(Directory.Exists(directory), Is.False);
     }
 
@@ -67,10 +68,15 @@ public class BrowserMediaDownloadTests
     {
         string zone = BrowserDownloadProvenance.FormatZoneIdentifier(
             new Uri("https://files.example/a b.zip?x=1#part"),
-            new Uri("https://page.example/list#top"));
+            new Uri("https://page.example/list#top")
+        );
 
-        Assert.That(zone, Is.EqualTo(
-            "[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://page.example/list\r\nHostUrl=https://files.example/a%20b.zip?x=1\r\n"));
+        Assert.That(
+            zone,
+            Is.EqualTo(
+                "[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://page.example/list\r\nHostUrl=https://files.example/a%20b.zip?x=1\r\n"
+            )
+        );
     }
 
     [Test]
@@ -81,9 +87,18 @@ public class BrowserMediaDownloadTests
         Assert.Multiple(() =>
         {
             Assert.That(BrowserDownloadProvenance.FormatZoneIdentifier(null, null), Is.EqualTo(Expected));
-            Assert.That(BrowserDownloadProvenance.FormatZoneIdentifier(new Uri("blob:https://page.example/1"), null), Is.EqualTo(Expected));
-            Assert.That(BrowserDownloadProvenance.FormatZoneIdentifier(new Uri("https://user:secret@files.example/a.zip"), null), Is.EqualTo(Expected),
-                "A sign-in is not written down.");
+            Assert.That(
+                BrowserDownloadProvenance.FormatZoneIdentifier(new Uri("blob:https://page.example/1"), null),
+                Is.EqualTo(Expected)
+            );
+            Assert.That(
+                BrowserDownloadProvenance.FormatZoneIdentifier(
+                    new Uri("https://user:secret@files.example/a.zip"),
+                    null
+                ),
+                Is.EqualTo(Expected),
+                "A sign-in is not written down."
+            );
         });
     }
 
@@ -98,8 +113,10 @@ public class BrowserMediaDownloadTests
     [Test]
     public void TheQuarantineValueNamesTheTimeAndTheProgram()
     {
-        Assert.That(BrowserDownloadProvenance.FormatQuarantine(DateTimeOffset.FromUnixTimeSeconds(0x6ae9b771)),
-            Is.EqualTo("0081;6ae9b771;Beutl;"));
+        Assert.That(
+            BrowserDownloadProvenance.FormatQuarantine(DateTimeOffset.FromUnixTimeSeconds(0x6ae9b771)),
+            Is.EqualTo("0081;6ae9b771;Beutl;")
+        );
     }
 
     [Test]
@@ -110,8 +127,14 @@ public class BrowserMediaDownloadTests
         using var client = new HttpClient(new MediaHandler());
         var downloader = new BrowserMediaDownload(client);
 
-        string saved = await downloader.DownloadAsync(new Uri("https://files.example/Morning.mp4"), temporary.Path, null, null,
-            CancellationToken.None, referrer: new Uri("https://page.example/list"));
+        string saved = await downloader.DownloadAsync(
+            new Uri("https://files.example/Morning.mp4"),
+            temporary.Path,
+            null,
+            null,
+            CancellationToken.None,
+            referrer: new Uri("https://page.example/list")
+        );
 
         string mark = ReadMark(saved);
         if (OperatingSystem.IsWindows())
@@ -139,8 +162,15 @@ public class BrowserMediaDownloadTests
         string staged = Path.Combine(temporary.Path, "response");
         await File.WriteAllBytesAsync(staged, [1, 2, 3, 4]);
 
-        string saved = await BrowserMediaDownload.PublishNativeFileAsync(staged, temporary.Path, "Morning.bin", generated, null,
-            CancellationToken.None, new Uri("https://files.example/Morning.bin"));
+        string saved = await BrowserMediaDownload.PublishNativeFileAsync(
+            staged,
+            temporary.Path,
+            "Morning.bin",
+            generated,
+            null,
+            CancellationToken.None,
+            new Uri("https://files.example/Morning.bin")
+        );
 
         Assert.That(ReadMark(saved), Is.Not.Empty);
     }
@@ -165,7 +195,9 @@ public class BrowserMediaDownloadTests
     {
         using var temporary = new TemporaryDirectory();
 
-        Assert.DoesNotThrow(() => BrowserDownloadProvenance.Mark(Path.Combine(temporary.Path, "missing", "Morning.bin"), null));
+        Assert.DoesNotThrow(() =>
+            BrowserDownloadProvenance.Mark(Path.Combine(temporary.Path, "missing", "Morning.bin"), null)
+        );
     }
 
     private static void AssumeTheOperatingSystemHasAMark() =>
@@ -188,10 +220,9 @@ public class BrowserMediaDownloadTests
         if (OperatingSystem.IsWindows())
             return File.ReadAllText(path + ":Zone.Identifier");
 
-        using var process = Process.Start(new ProcessStartInfo("xattr", ["-p", "com.apple.quarantine", path])
-        {
-            RedirectStandardOutput = true,
-        })!;
+        using var process = Process.Start(
+            new ProcessStartInfo("xattr", ["-p", "com.apple.quarantine", path]) { RedirectStandardOutput = true }
+        )!;
         string value = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         return value;
@@ -209,7 +240,13 @@ public class BrowserMediaDownloadTests
         Directory.CreateDirectory(Path.Combine(directory, "Morning.mp3"));
         await File.WriteAllBytesAsync(Path.Combine(directory, "Morning (1).mp3"), [9]);
 
-        string saved = await BrowserMediaDownload.ValidateAndPublishAsync(staged, directory, "Morning.mp3", null, default);
+        string saved = await BrowserMediaDownload.ValidateAndPublishAsync(
+            staged,
+            directory,
+            "Morning.mp3",
+            null,
+            default
+        );
         Assert.That(Path.GetFileName(saved), Is.EqualTo("Morning (2).mp3"));
         Assert.That(File.ReadAllBytes(saved), Is.EqualTo(new byte[] { 1, 2, 3, 4 }));
         Assert.That(File.ReadAllBytes(Path.Combine(directory, "Morning (1).mp3")), Is.EqualTo(new byte[] { 9 }));
@@ -229,16 +266,23 @@ public class BrowserMediaDownloadTests
         File.WriteAllText(staged, payload);
         if (payload.Length == 0)
             await Assert.ThrowsAsync<IOException>(async () =>
-                await BrowserMediaDownload.ValidateAndPublishAsync(staged, directory, "Morning.mp3", null, default));
+                await BrowserMediaDownload.ValidateAndPublishAsync(staged, directory, "Morning.mp3", null, default)
+            );
         else
             await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-                await BrowserMediaDownload.ValidateAndPublishAsync(staged, directory, "Morning.mp3", "utf-8", default));
+                await BrowserMediaDownload.ValidateAndPublishAsync(staged, directory, "Morning.mp3", "utf-8", default)
+            );
         Assert.That(File.Exists(staged), Is.True);
         Assert.That(File.Exists(Path.Combine(directory, "Morning.mp3")), Is.False);
     }
 
     [TestCase("https://cdn.example.net/8e072?signature=short-lived", "Morning_2.mp3", "audio/mpeg", "Morning_2.mp3")]
-    [TestCase("https://files.example/download?filepath=bgm%2Ftrack.mp3&filename=Morning.mp3", "Morning.mp3", "audio/mpeg", "Morning.mp3")]
+    [TestCase(
+        "https://files.example/download?filepath=bgm%2Ftrack.mp3&filename=Morning.mp3",
+        "Morning.mp3",
+        "audio/mpeg",
+        "Morning.mp3"
+    )]
     [TestCase("https://files.example/download", "Morning.mp3", "application/octet-stream", "Morning.mp3")]
     [TestCase("https://files.example/download", "Morning.mp3", "text/html", null)]
     [TestCase("https://files.example/download", "installer.exe", "application/octet-stream", "installer.exe")]
@@ -247,7 +291,12 @@ public class BrowserMediaDownloadTests
     [TestCase("https://files.example/download", "page.html", "text/html", null)]
     [TestCase("https://user:password@files.example/download", "Morning.mp3", "audio/mpeg", null)]
     [TestCase("file:///tmp/Morning.mp3", "Morning.mp3", "audio/mpeg", null)]
-    public void NativeResponseFileNamesRequireHttpFilesThatAreNotPages(string address, string name, string mediaType, string? expected)
+    public void NativeResponseFileNamesRequireHttpFilesThatAreNotPages(
+        string address,
+        string name,
+        string mediaType,
+        string? expected
+    )
     {
         Assert.That(BrowserMediaDownload.GetResponseFileName(new Uri(address), name, mediaType), Is.EqualTo(expected));
     }
@@ -260,7 +309,12 @@ public class BrowserMediaDownloadTests
     [TestCase("application/zip", false, null, true)]
     [TestCase(null, false, null, true)]
     [TestCase("video/mp4", true, null, true)]
-    public void MainFrameResponsesBecomeDownloadsUnlessWebKitShowsThem(string? mediaType, bool canShow, string? disposition, bool expected)
+    public void MainFrameResponsesBecomeDownloadsUnlessWebKitShowsThem(
+        string? mediaType,
+        bool canShow,
+        string? disposition,
+        bool expected
+    )
     {
         Assert.That(BrowserMediaDownload.IsDownloadResponse(mediaType, canShow, disposition), Is.EqualTo(expected));
     }
@@ -279,7 +333,10 @@ public class BrowserMediaDownloadTests
     [TestCase("image/png", "download.png")]
     public void FilesWithoutAnyNameAreCalledDownload(string mediaType, string expected)
     {
-        Assert.That(BrowserMediaDownload.CreateFileName(null, new Uri("https://example.com/"), mediaType), Is.EqualTo(expected));
+        Assert.That(
+            BrowserMediaDownload.CreateFileName(null, new Uri("https://example.com/"), mediaType),
+            Is.EqualTo(expected)
+        );
     }
 
     [TestCase("blob:https://github.com/6c1f9e0e-4d7a-4f1b-9d0e-2f1a3b4c5d6e", true)]
@@ -328,8 +385,11 @@ public class BrowserMediaDownloadTests
         Directory.CreateDirectory(stagingDirectory);
         string staged = Path.Combine(stagingDirectory, "response");
         File.WriteAllText(staged, payload);
-        Assert.That(async () => await BrowserMediaDownload.ValidateAndPublishAsync(staged, directory, "README.md", null, default),
-            Throws.Exception);
+        Assert.That(
+            async () =>
+                await BrowserMediaDownload.ValidateAndPublishAsync(staged, directory, "README.md", null, default),
+            Throws.Exception
+        );
 
         string saved = BrowserMediaDownload.PublishGeneratedFile(staged, directory, "README.md", default);
         Assert.That(saved, Is.EqualTo(Path.Combine(directory, "README.md")));
@@ -343,8 +403,13 @@ public class BrowserMediaDownloadTests
         using var temporary = new TemporaryDirectory();
         string directory = temporary.Path;
         using var client = new HttpClient(new MediaHandler("application/zip", "Sound pack.zip"));
-        string file = await new BrowserMediaDownload(client).DownloadAsync(new Uri("https://example.com/download?id=7"),
-            directory, null, null, default);
+        string file = await new BrowserMediaDownload(client).DownloadAsync(
+            new Uri("https://example.com/download?id=7"),
+            directory,
+            null,
+            null,
+            default
+        );
         Assert.That(Path.GetFileName(file), Is.EqualTo("Sound pack.zip"));
         Assert.That(File.ReadAllBytes(file), Has.Length.EqualTo(200000));
     }
@@ -356,8 +421,20 @@ public class BrowserMediaDownloadTests
         string directory = temporary.Path;
         using var client = new HttpClient(new MediaHandler());
         var downloader = new BrowserMediaDownload(client);
-        string first = await downloader.DownloadAsync(new Uri("https://example.com/clip.mp4"), directory, null, null, default);
-        string second = await downloader.DownloadAsync(new Uri("https://example.com/clip.mp4"), directory, null, null, default);
+        string first = await downloader.DownloadAsync(
+            new Uri("https://example.com/clip.mp4"),
+            directory,
+            null,
+            null,
+            default
+        );
+        string second = await downloader.DownloadAsync(
+            new Uri("https://example.com/clip.mp4"),
+            directory,
+            null,
+            null,
+            default
+        );
         Assert.Multiple(() =>
         {
             Assert.That(first, Is.Not.EqualTo(second));
@@ -378,7 +455,12 @@ public class BrowserMediaDownloadTests
         string existingFile = Path.Combine(directory, "clip (1).mp4");
         await File.WriteAllTextAsync(existingFile, "existing media");
         string downloaded = await new BrowserMediaDownload(client).DownloadAsync(
-            new Uri("https://example.com/clip.mp4"), directory, null, null, default);
+            new Uri("https://example.com/clip.mp4"),
+            directory,
+            null,
+            null,
+            default
+        );
         Assert.That(Path.GetFileName(downloaded), Is.EqualTo("clip (2).mp4"));
         Assert.That(File.ReadAllBytes(downloaded), Has.Length.EqualTo(200000));
         Assert.That(Directory.Exists(existingDirectory), Is.True);
@@ -394,15 +476,25 @@ public class BrowserMediaDownloadTests
         using var client = new HttpClient(new MediaHandler());
         using var cancellation = new CancellationTokenSource();
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await new BrowserMediaDownload(client).DownloadAsync(new Uri("https://example.com/clip.mp4"), directory,
-                null, new CancelProgress(cancellation), cancellation.Token));
+            await new BrowserMediaDownload(client).DownloadAsync(
+                new Uri("https://example.com/clip.mp4"),
+                directory,
+                null,
+                new CancelProgress(cancellation),
+                cancellation.Token
+            )
+        );
         Assert.That(Directory.GetFiles(directory), Is.Empty);
     }
 
     [TestCase("https://example.com/sound.opus", "audio/opus", "sound.opus")]
     [TestCase("https://example.com/download", "audio/opus", "download.opus")]
     [TestCase("https://example.com/sound.opus", "audio/ogg", "sound.opus")]
-    public async Task OpusDownloadsAcceptTheirContentTypeAndPreserveTheExtension(string address, string mediaType, string expectedName)
+    public async Task OpusDownloadsAcceptTheirContentTypeAndPreserveTheExtension(
+        string address,
+        string mediaType,
+        string expectedName
+    )
     {
         using var temporary = new TemporaryDirectory();
         string directory = temporary.Path;
@@ -421,7 +513,10 @@ public class BrowserMediaDownloadTests
     [TestCase("image", "image/png", "image.png")]
     public void FileName_IsConfinedToDestinationAndUsesMediaExtension(string name, string type, string expected)
     {
-        Assert.That(BrowserMediaDownload.CreateFileName(name, new Uri("https://example.com/download"), type), Is.EqualTo(expected));
+        Assert.That(
+            BrowserMediaDownload.CreateFileName(name, new Uri("https://example.com/download"), type),
+            Is.EqualTo(expected)
+        );
     }
 
     [TestCase("CON.mp4", "_CON.mp4")]
@@ -446,7 +541,10 @@ public class BrowserMediaDownloadTests
     [TestCase("CONINPUT.mp4", "CONINPUT.mp4")]
     public void DownloadNamesAvoidWindowsDevicesWithoutChangingOrdinaryNames(string name, string expected)
     {
-        Assert.That(BrowserMediaDownload.CreateFileName(name, new Uri("https://example.com/media"), "video/mp4"), Is.EqualTo(expected));
+        Assert.That(
+            BrowserMediaDownload.CreateFileName(name, new Uri("https://example.com/media"), "video/mp4"),
+            Is.EqualTo(expected)
+        );
     }
 
     [TestCase("japanese")]
@@ -460,9 +558,13 @@ public class BrowserMediaDownloadTests
             "japanese" => new string('界', 100),
             "emoji" => "a" + string.Concat(Enumerable.Repeat("😀", 100)),
             "combining" => string.Concat(Enumerable.Repeat("e\u0301", 150)),
-            _ => new string('a', 300)
+            _ => new string('a', 300),
         };
-        string name = BrowserMediaDownload.CreateFileName(stem + ".mp4", new Uri("https://example.com/media"), "video/mp4");
+        string name = BrowserMediaDownload.CreateFileName(
+            stem + ".mp4",
+            new Uri("https://example.com/media"),
+            "video/mp4"
+        );
         Assert.That(new UTF8Encoding(false, true).GetByteCount(name), Is.LessThanOrEqualTo(240));
         Assert.That(Path.GetExtension(name), Is.EqualTo(".mp4"));
         Assert.That(stem.StartsWith(Path.GetFileNameWithoutExtension(name), StringComparison.Ordinal), Is.True);
@@ -492,8 +594,11 @@ public class BrowserMediaDownloadTests
     [Test]
     public void TruncationCannotCreateAReservedWindowsName()
     {
-        string name = BrowserMediaDownload.CreateFileName("CON" + new string(' ', 500) + "tail.mp4",
-            new Uri("https://example.com/media"), "video/mp4");
+        string name = BrowserMediaDownload.CreateFileName(
+            "CON" + new string(' ', 500) + "tail.mp4",
+            new Uri("https://example.com/media"),
+            "video/mp4"
+        );
         Assert.That(name, Is.EqualTo("_CON.mp4"));
     }
 
@@ -519,8 +624,9 @@ public class BrowserMediaDownloadTests
     [TestCase("application/xhtml+xml")]
     public void HtmlResponse_IsNotSavedAsMedia(string mediaType)
     {
-        var error = Assert.Throws<InvalidOperationException>(() => BrowserMediaDownload.CreateFileName("clip.mp4",
-            new Uri("https://example.com/clip.mp4"), mediaType));
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            BrowserMediaDownload.CreateFileName("clip.mp4", new Uri("https://example.com/clip.mp4"), mediaType)
+        );
         Assert.That(error!.Message, Is.EqualTo(Beutl.Language.Strings.WebDownloadHtmlResponse));
     }
 
@@ -529,8 +635,14 @@ public class BrowserMediaDownloadTests
     [TestCase("\"\"")]
     public void EmptyDownloadNamesFallBackToTheMediaUrl(string suggestedName)
     {
-        Assert.That(BrowserMediaDownload.CreateFileName(suggestedName,
-            new Uri("https://example.com/clip.mp4?download=1"), "application/octet-stream"), Is.EqualTo("clip.mp4"));
+        Assert.That(
+            BrowserMediaDownload.CreateFileName(
+                suggestedName,
+                new Uri("https://example.com/clip.mp4?download=1"),
+                "application/octet-stream"
+            ),
+            Is.EqualTo("clip.mp4")
+        );
     }
 
     [Test]
@@ -539,8 +651,13 @@ public class BrowserMediaDownloadTests
         using var temporary = new TemporaryDirectory();
         string directory = temporary.Path;
         using var client = new HttpClient(new MediaHandler("application/octet-stream", "\"\""));
-        string file = await new BrowserMediaDownload(client).DownloadAsync(new Uri("https://example.com/download"),
-            directory, "clip.mp4", null, default);
+        string file = await new BrowserMediaDownload(client).DownloadAsync(
+            new Uri("https://example.com/download"),
+            directory,
+            "clip.mp4",
+            null,
+            default
+        );
         Assert.That(Path.GetFileName(file), Is.EqualTo("clip.mp4"));
         Assert.That(File.ReadAllBytes(file), Has.Length.EqualTo(200000));
     }
@@ -554,9 +671,14 @@ public class BrowserMediaDownloadTests
         var scene = new Scene { Uri = new Uri(Path.Combine(directory, "scene.scene")) };
         project.Items.Add(scene);
         var adder = new Mock<IElementAdder>();
-        adder.Setup(x => x.AddAsync(It.IsAny<IReadOnlyList<ElementDescription>>(), It.IsAny<CancellationToken>()))
-            .Returns((IReadOnlyList<ElementDescription> descriptions, CancellationToken _) =>
-                ValueTask.FromResult(ElementAddResult.Succeeded([new ElementAddItemResult(descriptions[0], new Element(), [])])));
+        adder
+            .Setup(x => x.AddAsync(It.IsAny<IReadOnlyList<ElementDescription>>(), It.IsAny<CancellationToken>()))
+            .Returns(
+                (IReadOnlyList<ElementDescription> descriptions, CancellationToken _) =>
+                    ValueTask.FromResult(
+                        ElementAddResult.Succeeded([new ElementAddItemResult(descriptions[0], new Element(), [])])
+                    )
+            );
         var clock = new Mock<IEditorClock>();
         using var time = new ReactivePropertySlim<MediaTime>(MediaTime.FromSeconds(12));
         clock.SetupGet(x => x.CurrentTime).Returns(time);
@@ -568,10 +690,20 @@ public class BrowserMediaDownloadTests
         Assert.That(vm.ProjectDownloadDirectory, Is.EqualTo(Path.Combine(directory, "resources", "downloads")));
         using var cancellation = new CancellationTokenSource();
         await vm.AddDownloadedMediaAsync("clip.mp4", cancellation.Token);
-        adder.Verify(x => x.AddAsync(It.Is<IReadOnlyList<ElementDescription>>(items => items.Count == 1
-            && ((ElementSource.File)items[0].Source).FileName == "clip.mp4"
-            && items[0].Start == MediaTime.FromSeconds(12) && items[0].Layer == 0 && items[0].Length == MediaTime.FromSeconds(5)),
-            cancellation.Token), Times.Once);
+        adder.Verify(
+            x =>
+                x.AddAsync(
+                    It.Is<IReadOnlyList<ElementDescription>>(items =>
+                        items.Count == 1
+                        && ((ElementSource.File)items[0].Source).FileName == "clip.mp4"
+                        && items[0].Start == MediaTime.FromSeconds(12)
+                        && items[0].Layer == 0
+                        && items[0].Length == MediaTime.FromSeconds(5)
+                    ),
+                    cancellation.Token
+                ),
+            Times.Once
+        );
     }
 
     [Test]
@@ -579,10 +711,13 @@ public class BrowserMediaDownloadTests
     {
         var completion = new TaskCompletionSource<ElementAddResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var adder = new Mock<IElementAdder>();
-        adder.Setup(x => x.AddAsync(It.IsAny<IReadOnlyList<ElementDescription>>(), It.IsAny<CancellationToken>()))
+        adder
+            .Setup(x => x.AddAsync(It.IsAny<IReadOnlyList<ElementDescription>>(), It.IsAny<CancellationToken>()))
             .Returns(() => new ValueTask<ElementAddResult>(completion.Task));
         var context = Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock();
-        context.SetupGet(x => x.Object).Returns(new Scene { Uri = new Uri(Path.Combine(Path.GetTempPath(), "browser-import.scene")) });
+        context
+            .SetupGet(x => x.Object)
+            .Returns(new Scene { Uri = new Uri(Path.Combine(Path.GetTempPath(), "browser-import.scene")) });
         context.Setup(x => x.GetService(typeof(IElementAdder))).Returns(adder.Object);
         using var vm = new WebBrowserTabViewModel(context.Object);
 
@@ -597,15 +732,24 @@ public class BrowserMediaDownloadTests
     public async Task ANativeTransferIsSavedOnceAndItsStagingFolderGoes()
     {
         using var temporary = new TemporaryDirectory();
-        bool saving = false, released = false;
+        bool saving = false,
+            released = false;
         string? staged = null;
 
-        Task<string> Save() => BrowserMediaDownload.SaveStagedAsync(ref saving, temporary.Path, path =>
-        {
-            staged = path;
-            File.WriteAllText(path, "body");
-            return Task.FromResult("published");
-        }, cancel: () => { }, release: () => released = true, CancellationToken.None);
+        Task<string> Save() =>
+            BrowserMediaDownload.SaveStagedAsync(
+                ref saving,
+                temporary.Path,
+                path =>
+                {
+                    staged = path;
+                    File.WriteAllText(path, "body");
+                    return Task.FromResult("published");
+                },
+                cancel: () => { },
+                release: () => released = true,
+                CancellationToken.None
+            );
 
         Assert.That(await Save(), Is.EqualTo("published"));
         Assert.Multiple(() =>
@@ -627,14 +771,26 @@ public class BrowserMediaDownloadTests
         FileStream? open = null;
         try
         {
-            string published = await BrowserMediaDownload.SaveStagedAsync(ref saving, temporary.Path, path =>
-            {
-                held = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(path)!, "held")).FullName;
-                open = new FileStream(Path.Combine(held, "file"), FileMode.Create, FileAccess.Write, FileShare.None);
-                if (!OperatingSystem.IsWindows())
-                    File.SetUnixFileMode(held, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-                return Task.FromResult("published");
-            }, cancel: () => { }, release: () => { }, CancellationToken.None);
+            string published = await BrowserMediaDownload.SaveStagedAsync(
+                ref saving,
+                temporary.Path,
+                path =>
+                {
+                    held = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(path)!, "held")).FullName;
+                    open = new FileStream(
+                        Path.Combine(held, "file"),
+                        FileMode.Create,
+                        FileAccess.Write,
+                        FileShare.None
+                    );
+                    if (!OperatingSystem.IsWindows())
+                        File.SetUnixFileMode(held, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+                    return Task.FromResult("published");
+                },
+                cancel: () => { },
+                release: () => { },
+                CancellationToken.None
+            );
 
             Assert.That(published, Is.EqualTo("published"));
             Assert.That(Directory.Exists(held), Is.True);
@@ -649,28 +805,38 @@ public class BrowserMediaDownloadTests
 
     private sealed class PartialContentHandler : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             Assert.That(request.Headers.Range, Is.Null);
             var content = new ByteArrayContent([1, 2, 3]);
             content.Headers.ContentType = new MediaTypeHeaderValue("audio/mpeg");
             content.Headers.ContentRange = new ContentRangeHeaderValue(0, 2, 1000);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.PartialContent)
-            {
-                RequestMessage = request,
-                Content = content
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.PartialContent) { RequestMessage = request, Content = content }
+            );
         }
     }
 
     private sealed class MediaHandler(string mediaType = "video/mp4", string? fileName = null) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             var content = new ByteArrayContent(new byte[200000]);
             content.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
-            if (fileName != null) content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileName = fileName };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request });
+            if (fileName != null)
+                content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
+                {
+                    FileName = fileName,
+                };
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request }
+            );
         }
     }
 }

@@ -31,8 +31,10 @@ public class SceneTests
         {
             Assert.That(element.Objects.Value, Is.SameAs(objects));
             Assert.That(element.Objects, Is.EqualTo(new EngineObject[] { shape }));
-            Assert.That(json["Objects"]!.AsArray().Select(item => Guid.Parse(item!["Id"]!.GetValue<string>())),
-                Is.EqualTo(new[] { shape.Id.Value }));
+            Assert.That(
+                json["Objects"]!.AsArray().Select(item => Guid.Parse(item!["Id"]!.GetValue<string>())),
+                Is.EqualTo(new[] { shape.Id.Value })
+            );
             Assert.That(scene.Layers.Value, Is.SameAs(layers));
             Assert.That(scene.Layers, Is.EqualTo(new[] { layer }));
         }
@@ -42,15 +44,20 @@ public class SceneTests
     [TestCase(true)]
     public void SceneReload_RejectsElementsOutsideTheSceneDirectory(bool symlink)
     {
-        if (symlink && OperatingSystem.IsWindows()) Assert.Ignore("Requires symbolic link privileges.");
+        if (symlink && OperatingSystem.IsWindows())
+            Assert.Ignore("Requires symbolic link privileges.");
         string directory = Path.Combine(_tempDirectory, "scene");
         Directory.CreateDirectory(directory);
         string outside = Path.Combine(_tempDirectory, "private.belm");
         CoreSerializer.StoreToUri(new Element { Name = { Value = "outside" } }, new Uri(outside));
         byte[] original = File.ReadAllBytes(outside);
         var scene = new Scene { Uri = new Uri(Path.Combine(directory, "main.scene")) };
-        JsonObject json = CoreSerializer.SerializeToJsonObject(scene, new CoreSerializerOptions { BaseUri = scene.Uri });
-        if (symlink) File.CreateSymbolicLink(Path.Combine(directory, "linked.belm"), outside);
+        JsonObject json = CoreSerializer.SerializeToJsonObject(
+            scene,
+            new CoreSerializerOptions { BaseUri = scene.Uri }
+        );
+        if (symlink)
+            File.CreateSymbolicLink(Path.Combine(directory, "linked.belm"), outside);
         json["Elements"] = new JsonObject { ["Include"] = symlink ? "linked.belm" : "../private.belm" };
         json.JsonSave(scene.Uri.LocalPath);
         Assert.Throws<System.Text.Json.JsonException>(() => CoreSerializer.RestoreFromUri<Scene>(scene.Uri));
@@ -107,7 +114,10 @@ public class SceneTests
         CoreSerializer.StoreToUri(outerElement, outerElement.Uri);
         CoreSerializer.StoreToUri(outer, outer.Uri);
         var inner = new Scene { Uri = new Uri(Path.Combine(_tempDirectory, "inner", innerFile)) };
-        var innerElement = new Element { Uri = new Uri(Path.Combine(_tempDirectory, "inner", "elements", "inner.belm")) };
+        var innerElement = new Element
+        {
+            Uri = new Uri(Path.Combine(_tempDirectory, "inner", "elements", "inner.belm")),
+        };
         inner.Children.Add(innerElement);
         CoreSerializer.StoreToUri(innerElement, innerElement.Uri);
         CoreSerializer.StoreToUri(inner, inner.Uri);
@@ -117,8 +127,14 @@ public class SceneTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(restoredOuter.Children.Select(child => child.Id.Value), Is.EqualTo(new[] { outerElement.Id.Value }));
-            Assert.That(restoredInner.Children.Select(child => child.Id.Value), Is.EqualTo(new[] { innerElement.Id.Value }));
+            Assert.That(
+                restoredOuter.Children.Select(child => child.Id.Value),
+                Is.EqualTo(new[] { outerElement.Id.Value })
+            );
+            Assert.That(
+                restoredInner.Children.Select(child => child.Id.Value),
+                Is.EqualTo(new[] { innerElement.Id.Value })
+            );
         });
     }
 
@@ -260,11 +276,11 @@ public class SceneTests
         return (scene, retained, excluded);
     }
 
-    private static string? ReadExclude(Scene scene)
-        => JsonNode.Parse(File.ReadAllText(scene.Uri!.LocalPath))!["Elements"]!["Exclude"]?.GetValue<string>();
+    private static string? ReadExclude(Scene scene) =>
+        JsonNode.Parse(File.ReadAllText(scene.Uri!.LocalPath))!["Elements"]!["Exclude"]?.GetValue<string>();
 
-    private static string[] ReadPatterns(Scene scene, string name)
-        => JsonNode.Parse(File.ReadAllText(scene.Uri!.LocalPath))!["Elements"]![name] switch
+    private static string[] ReadPatterns(Scene scene, string name) =>
+        JsonNode.Parse(File.ReadAllText(scene.Uri!.LocalPath))!["Elements"]![name] switch
         {
             JsonArray array => [.. array.Select(node => node!.GetValue<string>())],
             { } value => [value.GetValue<string>()],
@@ -276,8 +292,12 @@ public class SceneTests
     public void Storing_scene_keeps_exclusions_in_removal_order()
     {
         var scene = new Scene { Uri = new Uri(Path.Combine(_tempDirectory, "project.scene")) };
-        Element[] elements = [.. Enumerable.Range(0, 3)
-            .Select(i => new Element { Uri = new Uri(Path.Combine(_tempDirectory, "elements", $"{i}.belm")) })];
+        Element[] elements =
+        [
+            .. Enumerable
+                .Range(0, 3)
+                .Select(i => new Element { Uri = new Uri(Path.Combine(_tempDirectory, "elements", $"{i}.belm")) }),
+        ];
         scene.Children.AddRange(elements);
         CoreSerializer.StoreToUri(scene, scene.Uri);
 
@@ -292,8 +312,10 @@ public class SceneTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(ReadPatterns(scene, "Exclude"),
-                Is.EqualTo(new[] { "elements/0.belm", "elements/2.belm", "elements/1.belm" }));
+            Assert.That(
+                ReadPatterns(scene, "Exclude"),
+                Is.EqualTo(new[] { "elements/0.belm", "elements/2.belm", "elements/1.belm" })
+            );
             Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri).Children, Is.Empty);
         });
     }
@@ -396,14 +418,30 @@ public class SceneTests
     [TestCase("A/./B", new[] { "top.belm", "a/one.belm", "a/d/four.belm", "x/a/b/five.belm" })]
     [TestCase("a/b/c", new[] { "top.belm", "a/one.belm", "a/b/two.belm", "a/d/four.belm", "x/a/b/five.belm" })]
     [TestCase("x/a", new[] { "top.belm", "a/one.belm", "a/b/two.belm", "a/b/c/three.belm", "a/d/four.belm" })]
-    [TestCase("b", new[] { "top.belm", "a/one.belm", "a/b/two.belm", "a/b/c/three.belm", "a/d/four.belm", "x/a/b/five.belm" })]
+    [TestCase(
+        "b",
+        new[] { "top.belm", "a/one.belm", "a/b/two.belm", "a/b/c/three.belm", "a/d/four.belm", "x/a/b/five.belm" }
+    )]
     [TestCase("a//c", new[] { "top.belm", "a/one.belm", "a/b/two.belm", "a/d/four.belm", "x/a/b/five.belm" })]
-    [TestCase("../a", new[] { "top.belm", "a/one.belm", "a/b/two.belm", "a/b/c/three.belm", "a/d/four.belm", "x/a/b/five.belm" })]
+    [TestCase(
+        "../a",
+        new[] { "top.belm", "a/one.belm", "a/b/two.belm", "a/b/c/three.belm", "a/d/four.belm", "x/a/b/five.belm" }
+    )]
     public void SceneReload_ExcludesTheDirectoryALiteralPatternNames(string pattern, string[] expected)
     {
         var scene = new Scene { Uri = new Uri(Path.Combine(_tempDirectory, "project.scene")) };
         CoreSerializer.StoreToUri(scene, scene.Uri);
-        foreach (string file in new[] { "top.belm", "a/one.belm", "a/b/two.belm", "a/b/c/three.belm", "a/d/four.belm", "x/a/b/five.belm" })
+        foreach (
+            string file in new[]
+            {
+                "top.belm",
+                "a/one.belm",
+                "a/b/two.belm",
+                "a/b/c/three.belm",
+                "a/d/four.belm",
+                "x/a/b/five.belm",
+            }
+        )
         {
             CoreSerializer.StoreToUri(new Element(), new Uri(Path.Combine(_tempDirectory, file)));
         }
@@ -415,8 +453,11 @@ public class SceneTests
         Scene restored = CoreSerializer.RestoreFromUri<Scene>(scene.Uri);
 
         Assert.That(
-            restored.Children.Select(child => Path.GetRelativePath(_tempDirectory, child.Uri!.LocalPath).Replace('\\', '/')),
-            Is.EquivalentTo(expected));
+            restored.Children.Select(child =>
+                Path.GetRelativePath(_tempDirectory, child.Uri!.LocalPath).Replace('\\', '/')
+            ),
+            Is.EquivalentTo(expected)
+        );
     }
 
     [Test]
@@ -428,29 +469,26 @@ public class SceneTests
         CoreSerializer.StoreToUri(new Element(), new Uri(includedPath));
         CoreSerializer.StoreToUri(new Element(), new Uri(excludedPath));
 
-        var source = new Scene
-        {
-            Uri = new Uri(scenePath),
-        };
+        var source = new Scene { Uri = new Uri(scenePath) };
         JsonObject json = CoreSerializer.SerializeToJsonObject(
             source,
-            new CoreSerializerOptions { BaseUri = source.Uri });
-        json["Elements"] = new JsonObject
-        {
-            ["Include"] = "**\\*.belm",
-            ["Exclude"] = "elements\\excluded.belm",
-        };
+            new CoreSerializerOptions { BaseUri = source.Uri }
+        );
+        json["Elements"] = new JsonObject { ["Include"] = "**\\*.belm", ["Exclude"] = "elements\\excluded.belm" };
         json.JsonSave(scenePath);
 
         Scene restored = CoreSerializer.RestoreFromUri<Scene>(new Uri(scenePath));
         JsonObject roundTrip = CoreSerializer.SerializeToJsonObject(
             restored,
-            new CoreSerializerOptions { BaseUri = restored.Uri });
+            new CoreSerializerOptions { BaseUri = restored.Uri }
+        );
         JsonObject elements = roundTrip["Elements"]!.AsObject();
         Assert.Multiple(() =>
         {
-            Assert.That(restored.Children.Select(x => Path.GetFileName(x.Uri!.LocalPath)),
-                Is.EquivalentTo(new[] { "included.belm" }));
+            Assert.That(
+                restored.Children.Select(x => Path.GetFileName(x.Uri!.LocalPath)),
+                Is.EquivalentTo(new[] { "included.belm" })
+            );
             Assert.That((string?)elements["Include"], Is.EqualTo("**/*.belm"));
             Assert.That((string?)elements["Exclude"], Is.EqualTo("elements/excluded.belm"));
         });

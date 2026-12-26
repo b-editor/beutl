@@ -32,8 +32,13 @@ internal sealed class Biquad
 
     public void Process(ReadOnlySpan<float> input, Span<float> output)
     {
-        double b0 = B0, b1 = B1, b2 = B2, a1 = A1, a2 = A2;
-        double z1 = _z1, z2 = _z2;
+        double b0 = B0,
+            b1 = B1,
+            b2 = B2,
+            a1 = A1,
+            a2 = A2;
+        double z1 = _z1,
+            z2 = _z2;
         for (int i = 0; i < input.Length; i++)
         {
             double x = input[i];
@@ -48,8 +53,13 @@ internal sealed class Biquad
 
     public void Process(ReadOnlySpan<double> input, Span<double> output)
     {
-        double b0 = B0, b1 = B1, b2 = B2, a1 = A1, a2 = A2;
-        double z1 = _z1, z2 = _z2;
+        double b0 = B0,
+            b1 = B1,
+            b2 = B2,
+            a1 = A1,
+            a2 = A2;
+        double z1 = _z1,
+            z2 = _z2;
         for (int i = 0; i < input.Length; i++)
         {
             double x = input[i];

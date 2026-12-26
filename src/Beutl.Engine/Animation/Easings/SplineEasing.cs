@@ -79,11 +79,21 @@ public class SplineEasing : Easing
     {
         switch (name)
         {
-            case nameof(X1): value = X1; return true;
-            case nameof(Y1): value = Y1; return true;
-            case nameof(X2): value = X2; return true;
-            case nameof(Y2): value = Y2; return true;
-            default: value = default; return false;
+            case nameof(X1):
+                value = X1;
+                return true;
+            case nameof(Y1):
+                value = Y1;
+                return true;
+            case nameof(X2):
+                value = X2;
+                return true;
+            case nameof(Y2):
+                value = Y2;
+                return true;
+            default:
+                value = default;
+                return false;
         }
     }
 
@@ -91,11 +101,20 @@ public class SplineEasing : Easing
     {
         switch (name)
         {
-            case nameof(X1): X1 = value; return true;
-            case nameof(Y1): Y1 = value; return true;
-            case nameof(X2): X2 = value; return true;
-            case nameof(Y2): Y2 = value; return true;
-            default: return false;
+            case nameof(X1):
+                X1 = value;
+                return true;
+            case nameof(Y1):
+                Y1 = value;
+                return true;
+            case nameof(X2):
+                X2 = value;
+                return true;
+            case nameof(Y2):
+                Y2 = value;
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -104,9 +123,12 @@ public class SplineEasing : Easing
     // arguments, so snapshots never downgrade or alias them.
     public override Easing Copy()
     {
-        if (GetType() == typeof(SplineEasing)) return new SplineEasing(X1, Y1, X2, Y2);
-        if (GetType().GetConstructor(Type.EmptyTypes) is not null
-            && Activator.CreateInstance(GetType()) is SplineEasing copy)
+        if (GetType() == typeof(SplineEasing))
+            return new SplineEasing(X1, Y1, X2, Y2);
+        if (
+            GetType().GetConstructor(Type.EmptyTypes) is not null
+            && Activator.CreateInstance(GetType()) is SplineEasing copy
+        )
         {
             copy.X1 = X1;
             copy.Y1 = Y1;
@@ -118,11 +140,13 @@ public class SplineEasing : Easing
         return this;
     }
 
-    public override bool ValuesEqual(Easing? other)
-        => other is SplineEasing spline
-           && other.GetType() == GetType()
-           && X1.Equals(spline.X1) && Y1.Equals(spline.Y1)
-           && X2.Equals(spline.X2) && Y2.Equals(spline.Y2);
+    public override bool ValuesEqual(Easing? other) =>
+        other is SplineEasing spline
+        && other.GetType() == GetType()
+        && X1.Equals(spline.X1)
+        && Y1.Equals(spline.Y1)
+        && X2.Equals(spline.X2)
+        && Y2.Equals(spline.Y2);
 
     internal override bool TrySerializeParameters(JsonObject target)
     {
@@ -135,12 +159,16 @@ public class SplineEasing : Easing
 
     internal override bool TryReadParameters(JsonObject source)
     {
-        if (!TryReadPoint(source, nameof(X1), 0, out float x1)
+        if (
+            !TryReadPoint(source, nameof(X1), 0, out float x1)
             || !TryReadPoint(source, nameof(Y1), 0, out float y1)
             || !TryReadPoint(source, nameof(X2), 1, out float x2)
             || !TryReadPoint(source, nameof(Y2), 1, out float y2)
-            || !float.IsFinite(y1) || !float.IsFinite(y2)
-            || x1 is < 0 or > 1 || x2 is < 0 or > 1)
+            || !float.IsFinite(y1)
+            || !float.IsFinite(y2)
+            || x1 is < 0 or > 1
+            || x2 is < 0 or > 1
+        )
         {
             return false;
         }
@@ -155,7 +183,8 @@ public class SplineEasing : Easing
     private static bool TryReadPoint(JsonObject source, string name, float fallback, out float result)
     {
         result = fallback;
-        if (!source.TryGetPropertyValue(name, out JsonNode? node)) return true;
+        if (!source.TryGetPropertyValue(name, out JsonNode? node))
+            return true;
         return node is JsonValue number && number.TryGetValue(out result);
     }
 
@@ -165,7 +194,8 @@ public class SplineEasing : Easing
         // coefficients, in which case Ease may produce a non-finite value despite a finite hull.
         float by = 3f * Y1;
         float cy = 3f * Y2;
-        if (X1 < 0f
+        if (
+            X1 < 0f
             || X1 > 1f
             || X2 < 0f
             || X2 > 1f
@@ -174,7 +204,8 @@ public class SplineEasing : Easing
             || !float.IsFinite(Y1)
             || !float.IsFinite(Y2)
             || !float.IsFinite(by)
-            || !float.IsFinite(cy))
+            || !float.IsFinite(cy)
+        )
         {
             minimum = default;
             maximum = default;

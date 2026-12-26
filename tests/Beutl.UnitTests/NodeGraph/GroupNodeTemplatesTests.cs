@@ -43,8 +43,11 @@ public sealed class GroupNodeTemplatesTests
         {
             Assert.That(store.List().Select(t => t.Name), Is.EqualTo(new[] { "Card pipeline" }));
             Assert.That(copiedRect.Object.Value.Width.Value, Is.EqualTo(120));
-            Assert.That(copiedShape.Geometry.Connection.Value.Value?.Output.Value.Value, Is.SameAs(copiedRect.OutputPort),
-                "The connection inside the group points at the copy, not the original.");
+            Assert.That(
+                copiedShape.Geometry.Connection.Value.Value?.Output.Value.Value,
+                Is.SameAs(copiedRect.OutputPort),
+                "The connection inside the group points at the copy, not the original."
+            );
             Assert.That(copiedShape.Id.Value, Is.Not.EqualTo(shape.Id.Value));
             Assert.That(copy.Id.Value, Is.Not.EqualTo(group.Id.Value));
         });
@@ -69,18 +72,23 @@ public sealed class GroupNodeTemplatesTests
         {
             Assert.That(a.Id.Value, Is.Not.EqualTo(b.Id.Value));
             Assert.That(a.Geometry.Id.Value, Is.Not.EqualTo(b.Geometry.Id.Value));
-            Assert.That(b.Geometry.Connection.Value.Value?.Output.Value.Value,
-                Is.SameAs(second.Group.Value.Nodes.OfType<RectGeometryNode>().Single().OutputPort));
-            Assert.That(Ids(first).Intersect(Ids(second)), Is.Empty,
-                "No object anywhere in the two copies shares an identifier.");
+            Assert.That(
+                b.Geometry.Connection.Value.Value?.Output.Value.Value,
+                Is.SameAs(second.Group.Value.Nodes.OfType<RectGeometryNode>().Single().OutputPort)
+            );
+            Assert.That(
+                Ids(first).Intersect(Ids(second)),
+                Is.Empty,
+                "No object anywhere in the two copies shares an identifier."
+            );
         });
     }
 
     private static HashSet<string> Ids(GroupNode group)
     {
         string json = CoreSerializer.SerializeToJsonObject(group).ToJsonString();
-        return System.Text.RegularExpressions.Regex
-            .Matches(json, "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+        return System
+            .Text.RegularExpressions.Regex.Matches(json, "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
             .Select(match => match.Value)
             .Where(id => id != Guid.Empty.ToString())
             .ToHashSet();
@@ -103,10 +111,14 @@ public sealed class GroupNodeTemplatesTests
             saved = store.Save(group, "Video offset")!;
         string text = File.ReadAllText(saved.FilePath);
         Assert.That(text, Does.Contain("[Beutl.Core]Beutl:MediaTime"));
-        File.WriteAllText(saved.FilePath, text.Replace("[Beutl.Core]Beutl:MediaTime", "[System.Private.CoreLib]System:TimeSpan"));
+        File.WriteAllText(
+            saved.FilePath,
+            text.Replace("[Beutl.Core]Beutl:MediaTime", "[System.Private.CoreLib]System:TimeSpan")
+        );
 
         GroupNode loaded = store.Load(saved)!;
-        var loadedVideo = (SourceVideo)loaded.Group.Value.Nodes.OfType<FactoryNode<DrawableBrush>>().Single().Object.Value.Drawable.Value!;
+        var loadedVideo = (SourceVideo)
+            loaded.Group.Value.Nodes.OfType<FactoryNode<DrawableBrush>>().Single().Object.Value.Drawable.Value!;
 
         Assert.Multiple(() =>
         {

@@ -22,70 +22,81 @@ public sealed class GpuPassFusionFeature003RegressionTests
             [EffectiveScale.Unbounded, EffectiveScale.Unbounded],
             outputScale: 0.5f,
             maxWorkingScale: float.PositiveInfinity,
-            expected: 0.5f);
+            expected: 0.5f
+        );
         yield return DensityCase(
             "sub-output proxy is floored for delivery",
             [EffectiveScale.At(0.5f)],
             outputScale: 1,
             maxWorkingScale: float.PositiveInfinity,
-            expected: 1);
+            expected: 1
+        );
         yield return DensityCase(
             "matching proxy stays cheap in preview",
             [EffectiveScale.At(0.5f)],
             outputScale: 0.5f,
             maxWorkingScale: 1,
-            expected: 0.5f);
+            expected: 0.5f
+        );
         yield return DensityCase(
             "dense bitmap supply is not capped by output",
             [EffectiveScale.At(4), EffectiveScale.Unbounded],
             outputScale: 1,
             maxWorkingScale: float.PositiveInfinity,
-            expected: 4);
+            expected: 4
+        );
         yield return DensityCase(
             "densest concrete input wins",
             [EffectiveScale.At(0.5f), EffectiveScale.At(2), EffectiveScale.Unbounded],
             outputScale: 1,
             maxWorkingScale: float.PositiveInfinity,
-            expected: 2);
+            expected: 2
+        );
         yield return DensityCase(
             "preview maximum working scale caps dense supply",
             [EffectiveScale.At(8), EffectiveScale.At(1)],
             outputScale: 1,
             maxWorkingScale: 2,
-            expected: 2);
+            expected: 2
+        );
         yield return DensityCase(
             "supersample output is a floor",
             [EffectiveScale.At(0.5f), EffectiveScale.Unbounded],
             outputScale: 2,
             maxWorkingScale: float.PositiveInfinity,
-            expected: 2);
+            expected: 2
+        );
         // Unbounded (vector) inputs are excluded from the supply max.
         yield return DensityCase(
             "unbounded input does not raise supply",
             [EffectiveScale.Unbounded],
             outputScale: 2,
             maxWorkingScale: float.PositiveInfinity,
-            expected: 2);
+            expected: 2
+        );
         // The Unbounded sentinel is skipped; the concrete supply (10) drives the result.
         yield return DensityCase(
             "concrete supply above output ignores unbounded and tracks supply",
             [EffectiveScale.Unbounded, EffectiveScale.At(10)],
             outputScale: 2,
             maxWorkingScale: float.PositiveInfinity,
-            expected: 10);
+            expected: 10
+        );
         // A finite ceiling caps a concrete supply that exceeds it.
         yield return DensityCase(
             "concrete supply exceeding a finite ceiling is capped",
             [EffectiveScale.At(8)],
             outputScale: 2,
             maxWorkingScale: 5,
-            expected: 5);
+            expected: 5
+        );
         yield return DensityCase(
             "concrete supply under an infinite ceiling tracks supply",
             [EffectiveScale.At(8)],
             outputScale: 2,
             maxWorkingScale: float.PositiveInfinity,
-            expected: 8);
+            expected: 8
+        );
     }
 
     [TestCaseSource(nameof(DensityCases))]
@@ -93,12 +104,10 @@ public sealed class GpuPassFusionFeature003RegressionTests
         EffectiveScale[] inputs,
         float outputScale,
         float maxWorkingScale,
-        float expected)
+        float expected
+    )
     {
-        float resolved = RenderScaleUtilities.ResolveWorkingScale(
-            inputs,
-            outputScale,
-            maxWorkingScale);
+        float resolved = RenderScaleUtilities.ResolveWorkingScale(inputs, outputScale, maxWorkingScale);
 
         Assert.That(resolved, Is.EqualTo(expected).Within(1e-6));
     }
@@ -108,27 +117,33 @@ public sealed class GpuPassFusionFeature003RegressionTests
     {
         EffectiveScale anisotropic = TransformRenderNode.RescaleDensity(
             EffectiveScale.At(2),
-            Matrix.CreateScale(0.5f, 0.25f));
+            Matrix.CreateScale(0.5f, 0.25f)
+        );
         EffectiveScale rotation = TransformRenderNode.RescaleDensity(
             EffectiveScale.At(2),
-            Matrix.CreateRotation(MathF.PI / 3));
-        (int width, int height) scaleOne = CustomFilterEffectContext.DeviceBufferSize(
-            new Rect(0, 0, 100.7f, 50.2f),
-            1);
-        (int width, int height) dense = CustomFilterEffectContext.DeviceBufferSize(
-            new Rect(0, 0, 100.3f, 50.1f),
-            2);
+            Matrix.CreateRotation(MathF.PI / 3)
+        );
+        (int width, int height) scaleOne = CustomFilterEffectContext.DeviceBufferSize(new Rect(0, 0, 100.7f, 50.2f), 1);
+        (int width, int height) dense = CustomFilterEffectContext.DeviceBufferSize(new Rect(0, 0, 100.3f, 50.1f), 2);
 
         Assert.Multiple(() =>
         {
-            Assert.That(anisotropic, Is.EqualTo(EffectiveScale.At(8)),
-                "the most detailed transformed axis defines available density");
-            Assert.That(rotation, Is.EqualTo(EffectiveScale.At(2)),
-                "a pure rotation must not invent or discard density");
-            Assert.That(scaleOne, Is.EqualTo((101, 51)),
-                "the scale-one effectItem allocation includes fractional edge pixels");
-            Assert.That(dense, Is.EqualTo((201, 101)),
-                "non-unit device allocation uses ceil after scaling");
+            Assert.That(
+                anisotropic,
+                Is.EqualTo(EffectiveScale.At(8)),
+                "the most detailed transformed axis defines available density"
+            );
+            Assert.That(
+                rotation,
+                Is.EqualTo(EffectiveScale.At(2)),
+                "a pure rotation must not invent or discard density"
+            );
+            Assert.That(
+                scaleOne,
+                Is.EqualTo((101, 51)),
+                "the scale-one effectItem allocation includes fractional edge pixels"
+            );
+            Assert.That(dense, Is.EqualTo((201, 101)), "non-unit device allocation uses ceil after scaling");
         });
     }
 
@@ -144,20 +159,27 @@ public sealed class GpuPassFusionFeature003RegressionTests
         Assert.Multiple(() =>
         {
             Assert.That(clamped, Is.LessThan(4));
-            Assert.That(Math.Ceiling(bounds.Width * clamped),
-                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
-            Assert.That(atOne, Is.Not.EqualTo(atTwo),
-                "a density change must invalidate a materialized output cache entry");
-            Assert.That(atTwo, Is.EqualTo(atTwoAgain),
-                "equal resolved density and runtime components must be cache-stable");
+            Assert.That(
+                Math.Ceiling(bounds.Width * clamped),
+                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+            );
+            Assert.That(
+                atOne,
+                Is.Not.EqualTo(atTwo),
+                "a density change must invalidate a materialized output cache entry"
+            );
+            Assert.That(
+                atTwo,
+                Is.EqualTo(atTwoAgain),
+                "equal resolved density and runtime components must be cache-stable"
+            );
         });
     }
 
     [TestCase(RepresentativeContent.Vector)]
     [TestCase(RepresentativeContent.Bitmap)]
     [TestCase(RepresentativeContent.Text)]
-    public void Feature003ScaleOneGoldenAnchor_IsByteStableAndNonVacuous(
-        RepresentativeContent content)
+    public void Feature003ScaleOneGoldenAnchor_IsByteStableAndNonVacuous(RepresentativeContent content)
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -169,9 +191,13 @@ public sealed class GpuPassFusionFeature003RegressionTests
             Assert.That(
                 ImageMetrics.FirstNonFinite(("scale-one golden", first)),
                 Is.Null,
-                "the scale-one golden must contain only finite RGBA16F values");
-            Assert.That(SumAbsoluteRgb(first), Is.GreaterThan(1),
-                "a byte-stable opaque-black result is not a useful golden anchor");
+                "the scale-one golden must contain only finite RGBA16F values"
+            );
+            Assert.That(
+                SumAbsoluteRgb(first),
+                Is.GreaterThan(1),
+                "a byte-stable opaque-black result is not a useful golden anchor"
+            );
         });
     }
 
@@ -179,7 +205,8 @@ public sealed class GpuPassFusionFeature003RegressionTests
     [TestCase(RepresentativeContent.Bitmap)]
     [TestCase(RepresentativeContent.Text)]
     public void Feature003HalfPreviewAndDoubleSupersample_PreserveLogicalContentAndDeviceSizes(
-        RepresentativeContent content)
+        RepresentativeContent content
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -196,7 +223,8 @@ public sealed class GpuPassFusionFeature003RegressionTests
             double doubleMae = ImageMetrics.MeanAbsoluteError(full, doubleDelivered);
             TestContext.WriteLine(
                 $"{content}: half SSIM={halfSsim:F4} MAE={halfMae:F4}; "
-                + $"double SSIM={doubleSsim:F4} MAE={doubleMae:F4}");
+                    + $"double SSIM={doubleSsim:F4} MAE={doubleMae:F4}"
+            );
             GoldenLimits limits = GoldenLimits.For(content);
 
             Assert.Multiple(() =>
@@ -205,11 +233,17 @@ public sealed class GpuPassFusionFeature003RegressionTests
                 Assert.That(half.Height, Is.EqualTo(64));
                 Assert.That(supersampled.Width, Is.EqualTo(384));
                 Assert.That(supersampled.Height, Is.EqualTo(256));
-                Assert.That(halfSsim, Is.GreaterThanOrEqualTo(limits.HalfSsim),
-                    "reduced preview lost the representative logical structure");
+                Assert.That(
+                    halfSsim,
+                    Is.GreaterThanOrEqualTo(limits.HalfSsim),
+                    "reduced preview lost the representative logical structure"
+                );
                 Assert.That(halfMae, Is.LessThanOrEqualTo(limits.HalfMae));
-                Assert.That(doubleSsim, Is.GreaterThanOrEqualTo(limits.DoubleSsim),
-                    "supersampled output diverged from the scale-one logical anchor");
+                Assert.That(
+                    doubleSsim,
+                    Is.GreaterThanOrEqualTo(limits.DoubleSsim),
+                    "supersampled output diverged from the scale-one logical anchor"
+                );
                 Assert.That(doubleMae, Is.LessThanOrEqualTo(limits.DoubleMae));
             });
         });
@@ -228,11 +262,15 @@ public sealed class GpuPassFusionFeature003RegressionTests
             drawableBrushMaterializer: null,
             outputScale: 1,
             workingScale: 1,
-            maxWorkingScale: 2);
+            maxWorkingScale: 2
+        );
 
         Assert.That(() => executor.Flush(), Throws.Nothing);
-        Assert.That(executor.CurrentTargets, Is.Empty,
-            "preview drops the effect output when the flush allocation fails");
+        Assert.That(
+            executor.CurrentTargets,
+            Is.Empty,
+            "preview drops the effect output when the flush allocation fails"
+        );
     }
 
     [Test]
@@ -248,7 +286,8 @@ public sealed class GpuPassFusionFeature003RegressionTests
             drawableBrushMaterializer: null,
             outputScale: 1,
             workingScale: 1,
-            maxWorkingScale: float.PositiveInfinity);
+            maxWorkingScale: float.PositiveInfinity
+        );
 
         InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(() => executor.Flush());
         Assert.That(exception!.Message, Does.StartWith("Effect flush buffer allocation failed"));
@@ -259,8 +298,8 @@ public sealed class GpuPassFusionFeature003RegressionTests
         EffectiveScale[] inputs,
         float outputScale,
         float maxWorkingScale,
-        float expected)
-        => new TestCaseData(inputs, outputScale, maxWorkingScale, expected).SetName(name);
+        float expected
+    ) => new TestCaseData(inputs, outputScale, maxWorkingScale, expected).SetName(name);
 
     private static Bitmap RenderRepresentative(RepresentativeContent content, float scale)
     {
@@ -291,8 +330,10 @@ public sealed class GpuPassFusionFeature003RegressionTests
     {
         var sourceSize = new PixelSize(96, 64);
         using RenderTarget source = RenderTarget.Create(sourceSize.Width, sourceSize.Height)
-                                    ?? throw new InvalidOperationException("Could not allocate bitmap source.");
-        using (var sourceCanvas = new ImmediateCanvas(source, RenderIntent.Preview, 1, logicalSize: sourceSize.ToSize(1)))
+            ?? throw new InvalidOperationException("Could not allocate bitmap source.");
+        using (
+            var sourceCanvas = new ImmediateCanvas(source, RenderIntent.Preview, 1, logicalSize: sourceSize.ToSize(1))
+        )
         {
             sourceCanvas.Clear(Colors.CornflowerBlue);
             sourceCanvas.DrawRectangle(new Rect(12, 10, 72, 44), Brushes.Resource.OrangeRed, null);
@@ -301,23 +342,29 @@ public sealed class GpuPassFusionFeature003RegressionTests
         int width = (int)MathF.Ceiling(s_frame.Width * scale);
         int height = (int)MathF.Ceiling(s_frame.Height * scale);
         using RenderTarget destination = RenderTarget.Create(width, height)
-                                         ?? throw new InvalidOperationException("Could not allocate bitmap destination.");
-        using (var destinationCanvas = new ImmediateCanvas(
-                   destination,
-                   RenderIntent.Preview,
-                   scale,
-                   logicalSize: s_frame.ToSize(1)))
+            ?? throw new InvalidOperationException("Could not allocate bitmap destination.");
+        using (
+            var destinationCanvas = new ImmediateCanvas(
+                destination,
+                RenderIntent.Preview,
+                scale,
+                logicalSize: s_frame.ToSize(1)
+            )
+        )
         {
             destinationCanvas.Clear(Colors.Black);
             using var node = new MaterializedBitmapNode(source);
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Delivery,
-                TargetDomain = new Rect(default, s_frame.ToSize(1)),
-                OutputScale = scale,
-                MaxWorkingScale = float.PositiveInfinity,
-                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Delivery,
+                    TargetDomain = new Rect(default, s_frame.ToSize(1)),
+                    OutputScale = scale,
+                    MaxWorkingScale = float.PositiveInfinity,
+                    CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                }
+            );
             renderer.Render(destinationCanvas);
         }
 
@@ -342,13 +389,7 @@ public sealed class GpuPassFusionFeature003RegressionTests
     private static EffectTargets CreateNonAllocatableTargets()
     {
         using RenderTarget source = RenderTarget.CreateNull(1, 1);
-        return new EffectTargets
-        {
-            new EffectTarget(
-                source,
-                new Rect(10, 8, -1, 92),
-                EffectiveScale.At(1)),
-        };
+        return new EffectTargets { new EffectTarget(source, new Rect(10, 8, -1, 92), EffectiveScale.At(1)) };
     }
 
     private static double SumAbsoluteRgb(Bitmap bitmap)
@@ -365,7 +406,8 @@ public sealed class GpuPassFusionFeature003RegressionTests
             {
                 throw new AssertionException(
                     $"Scale-one golden transparent pixel {offset / 4} contains non-zero premultiplied RGB: "
-                    + $"({red}, {green}, {blue}).");
+                        + $"({red}, {green}, {blue})."
+                );
             }
 
             result += Math.Abs(red) + Math.Abs(green) + Math.Abs(blue);
@@ -381,21 +423,22 @@ public sealed class GpuPassFusionFeature003RegressionTests
         public override void Process(RenderNodeContext context)
         {
             RenderResource<RenderTarget> target = context.Borrow(source);
-            context.Publish(context.MaterializedInput(MaterializedInputDescription.FromRenderTarget(
-                target,
-                new RenderPlacement(s_bounds, EffectiveScale.At(1)),
-                RenderHitTestContract.OutputBounds)));
+            context.Publish(
+                context.MaterializedInput(
+                    MaterializedInputDescription.FromRenderTarget(
+                        target,
+                        new RenderPlacement(s_bounds, EffectiveScale.At(1)),
+                        RenderHitTestContract.OutputBounds
+                    )
+                )
+            );
         }
     }
 
-    private readonly record struct GoldenLimits(
-        double HalfSsim,
-        double HalfMae,
-        double DoubleSsim,
-        double DoubleMae)
+    private readonly record struct GoldenLimits(double HalfSsim, double HalfMae, double DoubleSsim, double DoubleMae)
     {
-        public static GoldenLimits For(RepresentativeContent content)
-            => content == RepresentativeContent.Text
+        public static GoldenLimits For(RepresentativeContent content) =>
+            content == RepresentativeContent.Text
                 // Full-hinted glyph rasterization is intentionally resolution-sensitive.
                 ? new GoldenLimits(0.75, 0.04, 0.92, 0.025)
                 : new GoldenLimits(0.95, 0.035, 0.98, 0.02);

@@ -36,7 +36,10 @@ public sealed class AudioBuffer : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (channel < 0 || channel >= ChannelCount)
-            throw new ArgumentOutOfRangeException(nameof(channel), $"Channel must be between 0 and {ChannelCount - 1}.");
+            throw new ArgumentOutOfRangeException(
+                nameof(channel),
+                $"Channel must be between 0 and {ChannelCount - 1}."
+            );
 
         var start = channel * SampleCount;
         return _memory.Span.Slice(start, SampleCount);
@@ -47,7 +50,10 @@ public sealed class AudioBuffer : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (channel < 0 || channel >= ChannelCount)
-            throw new ArgumentOutOfRangeException(nameof(channel), $"Channel must be between 0 and {ChannelCount - 1}.");
+            throw new ArgumentOutOfRangeException(
+                nameof(channel),
+                $"Channel must be between 0 and {ChannelCount - 1}."
+            );
 
         var start = channel * SampleCount;
         return _memory.Slice(start, SampleCount);

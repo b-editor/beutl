@@ -1,10 +1,8 @@
 ﻿using System.Reactive.Disposables;
-
 using Beutl.Graphics.Rendering;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Models;
-
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.Dialogs;
@@ -31,20 +29,22 @@ public sealed class SaveFrameDialogViewModel : IDisposable
             .Select(scale =>
             {
                 BufferDimensionBudget budget = BufferDimensionBudget.Resolve(BufferBudgetScope.Prediction);
-                if (SaveFrameScale.FitsBufferLimit(baseSize, scale, budget)) return null;
+                if (SaveFrameScale.FitsBufferLimit(baseSize, scale, budget))
+                    return null;
 
                 (long width, long height) = SaveFrameScale.GetRenderSize(baseSize, scale);
                 return string.Format(
                     MessageStrings.SaveImageExceedsMaxRenderSize,
-                    scale, width, height, budget.MaxDimension);
+                    scale,
+                    width,
+                    height,
+                    budget.MaxDimension
+                );
             })
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        CanSave = Warning
-            .Select(w => w == null)
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposables);
+        CanSave = Warning.Select(w => w == null).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
     }
 
     /// <summary>The selectable output-resolution multipliers.</summary>

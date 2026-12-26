@@ -34,9 +34,10 @@ public partial class PlayerViewPlaybackInputTests
         EditViewModel editor = await OpenEditor();
         Scene3D scene = await Add3DScene(editor);
         var cube = (Cube3D)scene.Objects.Single();
-        Light3D light = kind == "Point"
-            ? new PointLight3D { Position = { Value = new Vector3(-180, 120, 0) } }
-            : new DirectionalLight3D();
+        Light3D light =
+            kind == "Point"
+                ? new PointLight3D { Position = { Value = new Vector3(-180, 120, 0) } }
+                : new DirectionalLight3D();
         scene.Lights.Add(light);
         editor.HistoryManager.Commit();
         editor.HistoryManager.Clear();
@@ -133,9 +134,10 @@ public partial class PlayerViewPlaybackInputTests
     {
         EditViewModel editor = await OpenEditor();
         Scene3D scene = await Add3DScene(editor);
-        Light3D light = kind == "Point"
-            ? new PointLight3D { Position = { Value = new Vector3(-180, 120, 0) } }
-            : new DirectionalLight3D();
+        Light3D light =
+            kind == "Point"
+                ? new PointLight3D { Position = { Value = new Vector3(-180, 120, 0) } }
+                : new DirectionalLight3D();
         scene.Lights.Add(light);
         editor.HistoryManager.Commit();
         editor.HistoryManager.Clear();
@@ -163,7 +165,8 @@ public partial class PlayerViewPlaybackInputTests
             window.Close();
         }
 
-        Vector3 Value() => light is PointLight3D point ? point.Position.Value : ((DirectionalLight3D)light).Direction.Value;
+        Vector3 Value() =>
+            light is PointLight3D point ? point.Position.Value : ((DirectionalLight3D)light).Direction.Value;
 
         async Task<Vector3> Drag(int steps)
         {
@@ -223,8 +226,7 @@ public partial class PlayerViewPlaybackInputTests
     [TestCase(GizmoMode.Translate, true, false)]
     [TestCase(GizmoMode.Scale, true, false)]
     [TestCase(GizmoMode.Rotate, false, true)]
-    public async Task SpotLight_EditsPositionOrDirectionDependingOnMode(
-        GizmoMode mode, bool moves, bool turns)
+    public async Task SpotLight_EditsPositionOrDirectionDependingOnMode(GizmoMode mode, bool moves, bool turns)
     {
         EditViewModel editor = await OpenEditor();
         Scene3D scene = await Add3DScene(editor);
@@ -267,8 +269,10 @@ public partial class PlayerViewPlaybackInputTests
                     Assert.That(light.Direction.Value.Length(), Is.EqualTo(length).Within(1e-3f));
                 }
 
-                Assert.That(scene.GizmoMode.Value,
-                    Is.EqualTo(mode == GizmoMode.Rotate ? GizmoMode.Rotate : GizmoMode.Translate));
+                Assert.That(
+                    scene.GizmoMode.Value,
+                    Is.EqualTo(mode == GizmoMode.Rotate ? GizmoMode.Rotate : GizmoMode.Translate)
+                );
             });
         }
         finally
@@ -379,14 +383,20 @@ public partial class PlayerViewPlaybackInputTests
         EditViewModel editor = await OpenEditor();
         Scene3D scene = await Add3DScene(editor);
         var light = new DirectionalLight3D();
-        light.Direction.SetKeyFrameAnimation(new KeyFrameAnimation<Vector3>
-        {
-            KeyFrames =
+        light.Direction.SetKeyFrameAnimation(
+            new KeyFrameAnimation<Vector3>
             {
-                new KeyFrame<Vector3> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = Vector3.UnitY } },
-                new KeyFrame<Vector3> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = -Vector3.UnitY } },
-            },
-        });
+                KeyFrames =
+                {
+                    new KeyFrame<Vector3> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = Vector3.UnitY } },
+                    new KeyFrame<Vector3>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(2) },
+                        Value = { Value = -Vector3.UnitY },
+                    },
+                },
+            }
+        );
         scene.Lights.Add(light);
         IEditorClock clock = editor.GetRequiredService<IEditorClock>();
         clock.Seek(MediaTime.FromSeconds(1));
@@ -431,15 +441,16 @@ public partial class PlayerViewPlaybackInputTests
         portal.Count.Value = 1;
         var light = new PointLight3D { Position = { Value = new Vector3(-180, 120, 0) } };
         ElementAddResult added = await TestShell.AddElementAsync(
-            editor, () => light, MediaTime.Zero, MediaTime.FromSeconds(4), layer: 1);
+            editor,
+            () => light,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(4),
+            layer: 1
+        );
         Assert.That(added.Elements, Has.Count.EqualTo(1));
         if (locked)
         {
-            editor.Scene.Layers.Add(new TimelineLayer
-            {
-                ZIndex = { Value = 1 },
-                IsLocked = { Value = true },
-            });
+            editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsLocked = { Value = true } });
         }
 
         editor.HistoryManager.Commit();
@@ -579,12 +590,14 @@ public partial class PlayerViewPlaybackInputTests
         var (view, window) = await OpenCameraPreviewAsync(editor);
         try
         {
-            foreach (RawInputModifiers modifier in new[]
-                     {
-                         RawInputModifiers.Shift,
-                         RawInputModifiers.Control,
-                         RawInputModifiers.Meta,
-                     })
+            foreach (
+                RawInputModifiers modifier in new[]
+                {
+                    RawInputModifiers.Shift,
+                    RawInputModifiers.Control,
+                    RawInputModifiers.Meta,
+                }
+            )
             {
                 editor.Player.Set3DSelection(scene, [cube], primary: cube);
                 await PreparePreview(view, window);
@@ -710,8 +723,10 @@ public partial class PlayerViewPlaybackInputTests
         EditViewModel editor = await OpenEditor();
         Scene3D scene = await Add3DScene(editor);
         IEditorClock clock = editor.GetRequiredService<IEditorClock>();
-        using (var camera = (Camera3D.Resource)scene.Camera.Value!.ToResource(
-                   new CompositionContext(clock.CurrentTime.Value)))
+        using (
+            var camera = (Camera3D.Resource)
+                scene.Camera.Value!.ToResource(new CompositionContext(clock.CurrentTime.Value))
+        )
         {
             float renderWidth = scene.RenderWidth.Value;
             float renderHeight = scene.RenderHeight.Value;
@@ -724,7 +739,11 @@ public partial class PlayerViewPlaybackInputTests
             var (view, window) = await OpenCameraPreviewAsync(editor);
             try
             {
-                editor.Player.Set3DSelection(scene, [(Cube3D)scene.Objects.Single()], primary: (Cube3D)scene.Objects.Single());
+                editor.Player.Set3DSelection(
+                    scene,
+                    [(Cube3D)scene.Objects.Single()],
+                    primary: (Cube3D)scene.Objects.Single()
+                );
                 await PreparePreview(view, window);
                 Point point = ProjectLightMarker(editor, scene, light, view, window);
                 window.MouseDown(point, MouseButton.Left);
@@ -775,11 +794,18 @@ public partial class PlayerViewPlaybackInputTests
     }
 
     private static async Task<(PlayerView View, Window Window)> OpenCameraPreviewAsync(
-        EditViewModel editor, Element? selectedElement = null)
+        EditViewModel editor,
+        Element? selectedElement = null
+    )
     {
         editor.GetRequiredService<IEditorSelection>().Select(selectedElement ?? editor.Scene.Children.First());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         await PreparePreview(view, window);
         editor.Player.SelectPreviewTool(PreviewTool.Camera3D);
         await PreparePreview(view, window);
@@ -787,7 +813,12 @@ public partial class PlayerViewPlaybackInputTests
     }
 
     private static Point ProjectLightMarker(
-        EditViewModel editor, Scene3D scene, Light3D light, PlayerView view, Window window)
+        EditViewModel editor,
+        Scene3D scene,
+        Light3D light,
+        PlayerView view,
+        Window window
+    )
     {
         IEditorClock clock = editor.GetRequiredService<IEditorClock>();
         var context = new CompositionContext(clock.CurrentTime.Value);
@@ -813,9 +844,7 @@ public partial class PlayerViewPlaybackInputTests
         Vector4 clip = Vector4.Transform(new Vector4(position, 1f), viewProjection);
         float x = ((clip.X / clip.W) + 1f) * 0.5f * renderWidth;
         float y = (1f - (clip.Y / clip.W)) * 0.5f * renderHeight;
-        Point imagePoint = new(
-            x * view.image.Bounds.Width / renderWidth,
-            y * view.image.Bounds.Height / renderHeight);
+        Point imagePoint = new(x * view.image.Bounds.Width / renderWidth, y * view.image.Bounds.Height / renderHeight);
         return view.image.TranslatePoint(imagePoint, window)!.Value;
     }
 }

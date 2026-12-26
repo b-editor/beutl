@@ -44,7 +44,8 @@ public class ShapeTests
             (172, 172, Paint.White),
             (72, 125, Paint.None),
             (125, 178, Paint.None),
-            (5, 5, Paint.None));
+            (5, 5, Paint.None)
+        );
     }
 
     [Test]
@@ -94,7 +95,8 @@ public class ShapeTests
             (78, 125, Paint.White),
             (80, 80, Paint.None),
             (170, 170, Paint.None),
-            (5, 5, Paint.None));
+            (5, 5, Paint.None)
+        );
     }
 
     [Test]
@@ -118,7 +120,8 @@ public class ShapeTests
             (77, 125, Paint.White),
             (78, 78, Paint.None),
             (171, 171, Paint.None),
-            (5, 5, Paint.None));
+            (5, 5, Paint.None)
+        );
     }
 
     // Along the middle row the 10 px stroke straddles, fills or surrounds the left edge at x = 75.
@@ -152,7 +155,8 @@ public class ShapeTests
             (77, 125, at77),
             (82, 125, at82),
             (125, 125, Paint.Gray),
-            (5, 5, Paint.None));
+            (5, 5, Paint.None)
+        );
     }
 
     // Drawn below the fill, the part of the stroke inside the left edge at x = 75 is covered by the fill.
@@ -177,12 +181,7 @@ public class ShapeTests
 
         using Bitmap bitmap = Render(shape);
 
-        AssertPaint(
-            bitmap,
-            (67, 125, Paint.None),
-            (72, 125, at72),
-            (77, 125, at77),
-            (125, 125, Paint.Gray));
+        AssertPaint(bitmap, (67, 125, Paint.None), (72, 125, at72), (77, 125, at77), (125, 125, Paint.Gray));
     }
 
     // A thick stroke reaches over the neighbouring glyph or run; the colour tag starts a second run in the same gray.
@@ -248,7 +247,8 @@ public class ShapeTests
             (125, StarSpikeY, Paint.White),
             (125, StarTipY, Paint.None),
             (125, StarNotchY, Paint.None),
-            (5, 5, Paint.None));
+            (5, 5, Paint.None)
+        );
     }
 
     // 24 px below the top tip the spike's edges are 7 px away, past a centred stroke but within an inside one.
@@ -264,7 +264,8 @@ public class ShapeTests
         PathFillType fillType,
         Paint atCenter,
         Paint inSpike,
-        Paint aboveTip)
+        Paint aboveTip
+    )
     {
         var pen = new Pen();
         pen.Brush.Value = Brushes.White;
@@ -285,7 +286,8 @@ public class ShapeTests
             (125, StarSpikeY, inSpike),
             (125, StarTipY, aboveTip),
             (125, StarNotchY, Paint.None),
-            (5, 5, Paint.None));
+            (5, 5, Paint.None)
+        );
     }
 
     // A pentagram of radius 90 about (100, 100). Centring its bounds moves (100, 100) to (125, 133.6) in the
@@ -310,7 +312,8 @@ public class ShapeTests
         {
             float angle = i * 4 * MathF.PI / 5;
             figure.Segments.Add(
-                new LineSegment(center + new Point(radius * MathF.Sin(angle), -radius * MathF.Cos(angle))));
+                new LineSegment(center + new Point(radius * MathF.Sin(angle), -radius * MathF.Cos(angle)))
+            );
         }
 
         figure.IsClosed.Value = true;
@@ -330,8 +333,8 @@ public class ShapeTests
         shape.Transform.Value = new TranslateTransform(-resource.Data!.Bounds.Position);
     }
 
-    private static Bitmap Render(Drawable drawable)
-        => RenderThread.Dispatcher.Invoke(() =>
+    private static Bitmap Render(Drawable drawable) =>
+        RenderThread.Dispatcher.Invoke(() =>
         {
             using Renderer renderer = RendererTestSupport.CreateCpuRenderer(FrameSize, FrameSize);
             renderer.Render(RendererTestSupport.CreateFrame(new PixelSize(FrameSize, FrameSize), drawable));

@@ -8,10 +8,8 @@ namespace Beutl.Extensions.FFmpeg.Proxy;
 
 public sealed partial class FFmpegProxyGenerator
 {
-    private sealed class ReaderFrameProvider(
-        MediaReader reader,
-        long frameCount,
-        IProgress<ProxyJobProgress>? progress) : IFrameProvider
+    private sealed class ReaderFrameProvider(MediaReader reader, long frameCount, IProgress<ProxyJobProgress>? progress)
+        : IFrameProvider
     {
         private long _nextFrame;
 
@@ -36,16 +34,12 @@ public sealed partial class FFmpegProxyGenerator
                     OriginalIccColorSpace = bitmapRef.Value.ColorSpace;
 
                 _nextFrame++;
-                progress?.Report(new ProxyJobProgress(
-                    Math.Clamp((frame + 1) / (double)FrameCount, 0, 1),
-                    null));
+                progress?.Report(new ProxyJobProgress(Math.Clamp((frame + 1) / (double)FrameCount, 0, 1), null));
 
                 return ValueTask.FromResult<Bitmap?>(bitmapRef.Value.Clone());
             }
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

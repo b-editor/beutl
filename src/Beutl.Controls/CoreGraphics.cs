@@ -41,12 +41,10 @@ internal static partial class CoreGraphics
     }
 
     [LibraryImport(CGLib)]
-    public static partial int CGAssociateMouseAndMouseCursorPosition(
-        [MarshalAs(UnmanagedType.I1)] bool connected);
+    public static partial int CGAssociateMouseAndMouseCursorPosition([MarshalAs(UnmanagedType.I1)] bool connected);
 
     [LibraryImport(CGLib)]
-    public static partial void CGGetLastMouseDelta(
-        out int deltaX, out int deltaY);
+    public static partial void CGGetLastMouseDelta(out int deltaX, out int deltaY);
 
     [LibraryImport(CGLib)]
     public static partial uint CGMainDisplayID();

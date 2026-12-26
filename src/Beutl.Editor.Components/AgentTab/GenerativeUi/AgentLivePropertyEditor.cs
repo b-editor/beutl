@@ -32,8 +32,10 @@ internal sealed class AgentLivePropertyEditor : IDisposable
 
     public static AgentLivePropertyEditor? TryCreate(IEditorContext editor, AgentLiveObject live, string propertyName)
     {
-        if (FindProperty(live.Object, propertyName) is not { } property
-            || editor.GetService<ExtensionProvider>() is not { } extensions)
+        if (
+            FindProperty(live.Object, propertyName) is not { } property
+            || editor.GetService<ExtensionProvider>() is not { } extensions
+        )
         {
             return null;
         }
@@ -77,7 +79,7 @@ internal sealed class AgentLivePropertyEditor : IDisposable
     // Edits resolve their history, clock and scene through the editor, and their element as the Object Property tab does.
     private sealed class Services(IEditorContext editor, Element? element) : IServiceProvider
     {
-        public object? GetService(Type serviceType)
-            => serviceType == typeof(Element) ? element : editor.GetService(serviceType);
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Element) ? element : editor.GetService(serviceType);
     }
 }

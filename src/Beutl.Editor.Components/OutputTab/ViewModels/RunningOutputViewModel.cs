@@ -13,8 +13,8 @@ internal sealed class RunningOutputViewModel : IDisposable
     internal RunningOutputViewModel(IRunningOutput output)
     {
         Output = output;
-        ReadOnlyReactivePropertySlim<OutputProgress> progress = output.Progress
-            .ObserveOnUIDispatcher()
+        ReadOnlyReactivePropertySlim<OutputProgress> progress = output
+            .Progress.ObserveOnUIDispatcher()
             .ToReadOnlyReactivePropertySlim(output.Progress.Value)
             .DisposeWith(_disposables);
 
@@ -45,9 +45,11 @@ internal sealed class RunningOutputViewModel : IDisposable
             .DisposeWith(_disposables);
 
         FileTitle = progress
-            .Select(current => current.Stage == OutputStage.Waiting
-                ? output.Name
-                : string.Format(CultureInfo.CurrentCulture, AgentStrings.ExportingFile, output.Name))
+            .Select(current =>
+                current.Stage == OutputStage.Waiting
+                    ? output.Name
+                    : string.Format(CultureInfo.CurrentCulture, AgentStrings.ExportingFile, output.Name)
+            )
             .ToReadOnlyReactivePropertySlim("")
             .DisposeWith(_disposables);
     }
@@ -100,8 +102,8 @@ internal sealed class RunningOutputViewModel : IDisposable
     }
 
     // Rounded down, so that 100% is left to an export that is done.
-    private static string FormatRatio(double ratio)
-        => (Math.Floor(Math.Clamp(ratio, 0, 1) * 100) / 100).ToString("P0", CultureInfo.CurrentCulture);
+    private static string FormatRatio(double ratio) =>
+        (Math.Floor(Math.Clamp(ratio, 0, 1) * 100) / 100).ToString("P0", CultureInfo.CurrentCulture);
 
     // Rounded up, as an export that runs still takes a moment.
     private static string FormatTime(TimeSpan time)

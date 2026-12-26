@@ -74,29 +74,35 @@ public class FFmpegReaderProxyStreamMatchTests
         Assert.That(FFmpegReaderProxy.HasSameStreams(CreateResponse(), reopened), Is.True);
     }
 
-    private static OpenFileResponse CreateResponse() => new()
-    {
-        ReaderId = 1,
-        HasVideo = true,
-        HasAudio = true,
-        VideoSharedMemoryName = "video",
-        AudioSharedMemoryName = "audio",
-        VideoCodecName = "h264",
-        VideoNumFrames = 300,
-        VideoWidth = 1920,
-        VideoHeight = 1080,
-        FrameRateNum = 30,
-        FrameRateDen = 1,
-        DurationNum = 10,
-        DurationDen = 1,
-        VideoColorTags = new VideoColorTags(BitmapColorTransfer.Bt709, BitmapColorPrimaries.Bt709, VideoColorMatrix.Bt709, VideoColorRange.Limited),
-        DetectedFieldOrder = VideoFieldOrder.TopFieldFirst,
-        DeinterlaceStatus = DeinterlaceApplicationStatus.Applied,
-        AudioCodecName = "aac",
-        AudioSampleRate = 48000,
-        AudioNumChannels = 2,
-        AudioSpeakerMask = (uint)AudioChannelLayout.Stereo.Speakers,
-        AudioDurationNum = 10,
-        AudioDurationDen = 1,
-    };
+    private static OpenFileResponse CreateResponse() =>
+        new()
+        {
+            ReaderId = 1,
+            HasVideo = true,
+            HasAudio = true,
+            VideoSharedMemoryName = "video",
+            AudioSharedMemoryName = "audio",
+            VideoCodecName = "h264",
+            VideoNumFrames = 300,
+            VideoWidth = 1920,
+            VideoHeight = 1080,
+            FrameRateNum = 30,
+            FrameRateDen = 1,
+            DurationNum = 10,
+            DurationDen = 1,
+            VideoColorTags = new VideoColorTags(
+                BitmapColorTransfer.Bt709,
+                BitmapColorPrimaries.Bt709,
+                VideoColorMatrix.Bt709,
+                VideoColorRange.Limited
+            ),
+            DetectedFieldOrder = VideoFieldOrder.TopFieldFirst,
+            DeinterlaceStatus = DeinterlaceApplicationStatus.Applied,
+            AudioCodecName = "aac",
+            AudioSampleRate = 48000,
+            AudioNumChannels = 2,
+            AudioSpeakerMask = (uint)AudioChannelLayout.Stereo.Speakers,
+            AudioDurationNum = 10,
+            AudioDurationDen = 1,
+        };
 }

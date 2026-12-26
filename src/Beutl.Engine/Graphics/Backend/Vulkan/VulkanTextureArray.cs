@@ -11,7 +11,8 @@ internal sealed class VulkanTextureArray : VulkanLayeredTexture, ITextureArray
         int height,
         uint arraySize,
         TextureFormat format,
-        ImageUsageFlags usage)
+        ImageUsageFlags usage
+    )
         : base(
             context,
             width,
@@ -22,9 +23,8 @@ internal sealed class VulkanTextureArray : VulkanLayeredTexture, ITextureArray
             flags: 0,
             ImageViewType.Type2DArray,
             "texture array image",
-            static layer => $"texture array layer image view {layer}")
-    {
-    }
+            static layer => $"texture array layer image view {layer}"
+        ) { }
 
     public int Width => LayerWidth;
 

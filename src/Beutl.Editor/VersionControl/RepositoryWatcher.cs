@@ -37,9 +37,7 @@ internal sealed class RepositoryWatcher : IDisposable
     private bool _disposed;
 
     internal RepositoryWatcher(RepositoryInfo repository, TimeProvider? timeProvider = null)
-        : this(repository, timeProvider ?? TimeProvider.System, startWatching: true)
-    {
-    }
+        : this(repository, timeProvider ?? TimeProvider.System, startWatching: true) { }
 
     internal RepositoryWatcher(
         RepositoryInfo repository,
@@ -48,7 +46,8 @@ internal sealed class RepositoryWatcher : IDisposable
         Func<string, FileSystemWatcher>? watcherFactory = null,
         Action<FileSystemWatcher>? watcherEnabler = null,
         Func<string, string[]>? listDirectory = null,
-        Action<string>? onProbe = null)
+        Action<string>? onProbe = null
+    )
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -64,7 +63,8 @@ internal sealed class RepositoryWatcher : IDisposable
             static state => ((RepositoryWatcher)state!).QueueChanged(),
             this,
             Timeout.InfiniteTimeSpan,
-            Timeout.InfiniteTimeSpan);
+            Timeout.InfiniteTimeSpan
+        );
 
         if (startWatching)
         {
@@ -86,15 +86,15 @@ internal sealed class RepositoryWatcher : IDisposable
     {
         FilePathComparison.ResolutionContext context = FilePathComparison.CreateResolutionContext();
         string? canonicalRoot = TryResolveCanonicalRoot(context, projectRoot);
-        return canonicalRoot is null
-            || ShouldExcludeFromCanonicalRoot(canonicalRoot, context, path, projectRoot);
+        return canonicalRoot is null || ShouldExcludeFromCanonicalRoot(canonicalRoot, context, path, projectRoot);
     }
 
     private static bool ShouldExcludeFromCanonicalRoot(
         string canonicalRoot,
         FilePathComparison.ResolutionContext context,
         string path,
-        string? suppliedRoot = null)
+        string? suppliedRoot = null
+    )
     {
         if (!TryGetCanonicalRelativePath(canonicalRoot, context, path, suppliedRoot, out string? relativePath))
         {
@@ -107,7 +107,8 @@ internal sealed class RepositoryWatcher : IDisposable
     private static bool IsExcludedRelativePath(
         string relativePath,
         string canonicalRoot,
-        FilePathComparison.ResolutionContext context)
+        FilePathComparison.ResolutionContext context
+    )
     {
         if (ProjectPathRules.IsTemporaryFile(relativePath))
         {
@@ -115,12 +116,17 @@ internal sealed class RepositoryWatcher : IDisposable
         }
 
         string parent = canonicalRoot;
-        foreach (string segment in relativePath.Split(
-                     [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-                     StringSplitOptions.RemoveEmptyEntries))
+        foreach (
+            string segment in relativePath.Split(
+                [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                StringSplitOptions.RemoveEmptyEntries
+            )
+        )
         {
-            if (AreSameChildPath(context, parent, segment, ".git")
-                || AreSameChildPath(context, parent, segment, EditorConstants.BeutlFolder))
+            if (
+                AreSameChildPath(context, parent, segment, ".git")
+                || AreSameChildPath(context, parent, segment, EditorConstants.BeutlFolder)
+            )
             {
                 return true;
             }
@@ -141,54 +147,48 @@ internal sealed class RepositoryWatcher : IDisposable
         relativePath = NormalizeDirectorySeparators(relativePath);
 
         string fileName = Path.GetFileName(relativePath);
-        if (fileName.EndsWith(".lock", StringComparison.OrdinalIgnoreCase)
-            || fileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+        if (
+            fileName.EndsWith(".lock", StringComparison.OrdinalIgnoreCase)
+            || fileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return false;
         }
 
-        return relativePath is "index"
-                   or "HEAD"
-                   or "packed-refs"
-                   or "config"
-                   or "config.worktree"
-                   or "info/exclude"
-                   // Repository-local attributes outrank every .gitattributes file, so a change to
-                   // text, eol or filter here can make project paths modified on its own.
-                   or "info/attributes"
-                   or "reftable"
-                   or "refs"
-               || relativePath.StartsWith("reftable/", StringComparison.Ordinal)
-               || relativePath.StartsWith("refs/", StringComparison.Ordinal);
+        return relativePath
+                is "index"
+                    or "HEAD"
+                    or "packed-refs"
+                    or "config"
+                    or "config.worktree"
+                    or "info/exclude"
+                    // Repository-local attributes outrank every .gitattributes file, so a change to
+                    // text, eol or filter here can make project paths modified on its own.
+                    or "info/attributes"
+                    or "reftable"
+                    or "refs"
+            || relativePath.StartsWith("reftable/", StringComparison.Ordinal)
+            || relativePath.StartsWith("refs/", StringComparison.Ordinal);
     }
 
-    private static string NormalizeDirectorySeparators(string path)
-        => OperatingSystem.IsWindows() ? path.Replace('\\', '/') : path;
+    private static string NormalizeDirectorySeparators(string path) =>
+        OperatingSystem.IsWindows() ? path.Replace('\\', '/') : path;
 
     private static bool AreSameChildPath(
         FilePathComparison.ResolutionContext context,
         string parent,
         string leftName,
-        string rightName)
+        string rightName
+    )
     {
-        return FilePathComparison.TryAreSameChildPath(
-                   context,
-                   parent,
-                   leftName,
-                   rightName,
-                   out bool areSame)
-               && areSame;
+        return FilePathComparison.TryAreSameChildPath(context, parent, leftName, rightName, out bool areSame)
+            && areSame;
     }
 
-    private static bool IsPathResolutionFailure(Exception ex)
-        => ex is IOException
-            or UnauthorizedAccessException
-            or NotSupportedException
-            or ArgumentException;
+    private static bool IsPathResolutionFailure(Exception ex) =>
+        ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException;
 
-    private static string? TryResolveCanonicalRoot(
-        FilePathComparison.ResolutionContext context,
-        string root)
+    private static string? TryResolveCanonicalRoot(FilePathComparison.ResolutionContext context, string root)
     {
         try
         {
@@ -207,14 +207,16 @@ internal sealed class RepositoryWatcher : IDisposable
     {
         try
         {
-            var startupContext = new FilePathComparison.ResolutionContext(path =>
-            {
-                string[] entries = _listDirectory(path);
-                _ancestorEntries[Path.TrimEndingDirectorySeparator(path)] = entries;
-                return entries;
-            }, useNativeEntryNames: true);
-            string canonicalRoot = Path.TrimEndingDirectorySeparator(
-                startupContext.ResolveCanonicalPath(_projectRoot));
+            var startupContext = new FilePathComparison.ResolutionContext(
+                path =>
+                {
+                    string[] entries = _listDirectory(path);
+                    _ancestorEntries[Path.TrimEndingDirectorySeparator(path)] = entries;
+                    return entries;
+                },
+                useNativeEntryNames: true
+            );
+            string canonicalRoot = Path.TrimEndingDirectorySeparator(startupContext.ResolveCanonicalPath(_projectRoot));
             _ancestorEntries.Remove(canonicalRoot);
             return canonicalRoot;
         }
@@ -226,14 +228,15 @@ internal sealed class RepositoryWatcher : IDisposable
 
     // macOS queries one entry at a time instead of listing the folder; the other platforms read
     // verified ancestors from the startup snapshot and list only directories inside the project.
-    private FilePathComparison.ResolutionContext CreateEventContext()
-        => new(path => _ancestorEntries.TryGetValue(
-                Path.TrimEndingDirectorySeparator(path),
-                out string[]? entries)
-                ? entries
-                : _listDirectory(path),
+    private FilePathComparison.ResolutionContext CreateEventContext() =>
+        new(
+            path =>
+                _ancestorEntries.TryGetValue(Path.TrimEndingDirectorySeparator(path), out string[]? entries)
+                    ? entries
+                    : _listDirectory(path),
             useNativeEntryNames: true,
-            onProbe: _onProbe);
+            onProbe: _onProbe
+        );
 
     // Starts resolution at the already canonical root, so a file event pays neither ancestor
     // listings nor ancestor probes. Other spellings fall back to a full resolution.
@@ -242,12 +245,18 @@ internal sealed class RepositoryWatcher : IDisposable
         FilePathComparison.ResolutionContext context,
         string path,
         string? suppliedRoot,
-        out string relativePath)
+        out string relativePath
+    )
     {
         try
         {
-            if (!context.TryResolveBelowCanonicalRoot(
-                    canonicalRoot, RebaseBelowRoot(canonicalRoot, suppliedRoot, path), out string identity))
+            if (
+                !context.TryResolveBelowCanonicalRoot(
+                    canonicalRoot,
+                    RebaseBelowRoot(canonicalRoot, suppliedRoot, path),
+                    out string identity
+                )
+            )
             {
                 relativePath = string.Empty;
                 return false;
@@ -259,7 +268,8 @@ internal sealed class RepositoryWatcher : IDisposable
                 return true;
             }
 
-            string prefix = canonicalRoot.EndsWith(Path.DirectorySeparatorChar)
+            string prefix =
+                canonicalRoot.EndsWith(Path.DirectorySeparatorChar)
                 || canonicalRoot.EndsWith(Path.AltDirectorySeparatorChar)
                     ? canonicalRoot
                     : canonicalRoot + Path.DirectorySeparatorChar;
@@ -285,25 +295,20 @@ internal sealed class RepositoryWatcher : IDisposable
     // full resolution instead.
     private static string RebaseBelowRoot(string canonicalRoot, string? suppliedRoot, string path)
     {
-        if (suppliedRoot is null) return path;
-        string prefix = Path.TrimEndingDirectorySeparator(suppliedRoot)
-                        + Path.DirectorySeparatorChar;
+        if (suppliedRoot is null)
+            return path;
+        string prefix = Path.TrimEndingDirectorySeparator(suppliedRoot) + Path.DirectorySeparatorChar;
         return path.StartsWith(prefix, StringComparison.Ordinal)
             ? canonicalRoot + Path.DirectorySeparatorChar + path[prefix.Length..]
             : path;
     }
 
-    private static bool TryGetCanonicalRelativePath(
-        string root,
-        string path,
-        out string relativePath)
+    private static bool TryGetCanonicalRelativePath(string root, string path, out string relativePath)
     {
         try
         {
-            string canonicalRoot = Path.TrimEndingDirectorySeparator(
-                FilePathComparison.ResolveCanonicalPath(root));
-            string canonicalPath = Path.TrimEndingDirectorySeparator(
-                FilePathComparison.ResolveCanonicalPath(path));
+            string canonicalRoot = Path.TrimEndingDirectorySeparator(FilePathComparison.ResolveCanonicalPath(root));
+            string canonicalPath = Path.TrimEndingDirectorySeparator(FilePathComparison.ResolveCanonicalPath(path));
             if (!FilePathComparison.IsSameOrDescendant(canonicalRoot, canonicalPath))
             {
                 relativePath = string.Empty;
@@ -316,7 +321,8 @@ internal sealed class RepositoryWatcher : IDisposable
                 return true;
             }
 
-            string prefix = canonicalRoot.EndsWith(Path.DirectorySeparatorChar)
+            string prefix =
+                canonicalRoot.EndsWith(Path.DirectorySeparatorChar)
                 || canonicalRoot.EndsWith(Path.AltDirectorySeparatorChar)
                     ? canonicalRoot
                     : canonicalRoot + Path.DirectorySeparatorChar;
@@ -336,8 +342,7 @@ internal sealed class RepositoryWatcher : IDisposable
         }
     }
 
-    internal static (string GitDirectory, string CommonDirectory)? ResolveGitMetadataDirectories(
-        string repoRoot)
+    internal static (string GitDirectory, string CommonDirectory)? ResolveGitMetadataDirectories(string repoRoot)
     {
         string normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repoRoot));
         string? gitDirectory = TryReadGitDirectory(normalizedRoot);
@@ -359,9 +364,7 @@ internal sealed class RepositoryWatcher : IDisposable
         }
 
         commonDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(commonDirectory));
-        return Directory.Exists(commonDirectory)
-            ? (gitDirectory, commonDirectory)
-            : null;
+        return Directory.Exists(commonDirectory) ? (gitDirectory, commonDirectory) : null;
     }
 
     // The .git directory, or the directory a .git file points at; null when there is neither or the file is unusable.
@@ -414,8 +417,8 @@ internal sealed class RepositoryWatcher : IDisposable
         {
             try
             {
-                string commonDirectoryValue = File.ReadLines(commonDirectoryFile)
-                    .FirstOrDefault()?.Trim() ?? string.Empty;
+                string commonDirectoryValue = File.ReadLines(commonDirectoryFile).FirstOrDefault()?.Trim()
+                    ?? string.Empty;
                 if (!string.IsNullOrEmpty(commonDirectoryValue))
                 {
                     commonDirectory = Path.IsPathFullyQualified(commonDirectoryValue)
@@ -440,16 +443,18 @@ internal sealed class RepositoryWatcher : IDisposable
         }
 
         string name = Path.GetFileName(path);
-        ScheduleChanged(name.Equals(".gitattributes", StringComparison.OrdinalIgnoreCase)
-                        || name.Equals(".gitignore", StringComparison.OrdinalIgnoreCase)
-                        || Directory.Exists(path)
-            ? RepositoryChangeKind.All : kind);
+        ScheduleChanged(
+            name.Equals(".gitattributes", StringComparison.OrdinalIgnoreCase)
+            || name.Equals(".gitignore", StringComparison.OrdinalIgnoreCase)
+            || Directory.Exists(path)
+                ? RepositoryChangeKind.All
+                : kind
+        );
     }
 
     internal void NotifyPathRenamed(string oldPath, string newPath)
     {
-        if (ShouldExcludeWatchedPath(oldPath)
-            && ShouldExcludeWatchedPath(newPath))
+        if (ShouldExcludeWatchedPath(oldPath) && ShouldExcludeWatchedPath(newPath))
         {
             return;
         }
@@ -498,32 +503,25 @@ internal sealed class RepositoryWatcher : IDisposable
             throw new DirectoryNotFoundException($"Project directory not found: {_projectRoot}");
         }
 
-        AddWatcher(
-            _projectRoot,
-            watcher =>
-            {
-                watcher.IncludeSubdirectories = true;
-                watcher.NotifyFilter = NotifyFilters.FileName
-                                       | NotifyFilters.DirectoryName
-                                       | NotifyFilters.LastWrite
-                                       | NotifyFilters.Size;
-                watcher.Changed += OnFileSystemChanged;
-                watcher.Created += OnFileSystemChanged;
-                watcher.Deleted += OnFileSystemChanged;
-                watcher.Renamed += OnFileSystemChanged;
-                watcher.Error += OnWatcherError;
-            });
+        AddWatcher(_projectRoot, watcher =>
+        {
+            watcher.IncludeSubdirectories = true;
+            watcher.NotifyFilter =
+                NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size;
+            watcher.Changed += OnFileSystemChanged;
+            watcher.Created += OnFileSystemChanged;
+            watcher.Deleted += OnFileSystemChanged;
+            watcher.Renamed += OnFileSystemChanged;
+            watcher.Error += OnWatcherError;
+        });
 
         AddAncestorRuleWatchers();
 
-        (string GitDirectory, string CommonDirectory)? metadataDirectories
-            = ResolveGitMetadataDirectories(_repoRoot);
+        (string GitDirectory, string CommonDirectory)? metadataDirectories = ResolveGitMetadataDirectories(_repoRoot);
         if (metadataDirectories is { } directories)
         {
             AddGitMetadataWatchers(directories.GitDirectory);
-            if (!FilePathComparison.AreSameCanonicalPath(
-                    directories.GitDirectory,
-                    directories.CommonDirectory))
+            if (!FilePathComparison.AreSameCanonicalPath(directories.GitDirectory, directories.CommonDirectory))
             {
                 AddGitMetadataWatchers(directories.CommonDirectory);
             }
@@ -539,9 +537,12 @@ internal sealed class RepositoryWatcher : IDisposable
         }
 
         string directory = _repoRoot;
-        foreach (string segment in relativeProject.Split(
-                     [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-                     StringSplitOptions.RemoveEmptyEntries))
+        foreach (
+            string segment in relativeProject.Split(
+                [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                StringSplitOptions.RemoveEmptyEntries
+            )
+        )
         {
             AddAncestorRuleWatcher(directory);
             directory = Path.Combine(directory, segment);
@@ -550,25 +551,21 @@ internal sealed class RepositoryWatcher : IDisposable
 
     private void AddAncestorRuleWatcher(string directory)
     {
-        AddWatcher(
-            directory,
-            watcher =>
+        AddWatcher(directory, watcher =>
+        {
+            watcher.IncludeSubdirectories = false;
+            watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size;
+            foreach (string fileName in AncestorRuleFileNames)
             {
-                watcher.IncludeSubdirectories = false;
-                watcher.NotifyFilter = NotifyFilters.FileName
-                                       | NotifyFilters.LastWrite
-                                       | NotifyFilters.Size;
-                foreach (string fileName in AncestorRuleFileNames)
-                {
-                    watcher.Filters.Add(fileName);
-                }
+                watcher.Filters.Add(fileName);
+            }
 
-                watcher.Changed += OnAncestorRuleChanged;
-                watcher.Created += OnAncestorRuleChanged;
-                watcher.Deleted += OnAncestorRuleChanged;
-                watcher.Renamed += OnAncestorRuleChanged;
-                watcher.Error += OnWatcherError;
-            });
+            watcher.Changed += OnAncestorRuleChanged;
+            watcher.Created += OnAncestorRuleChanged;
+            watcher.Deleted += OnAncestorRuleChanged;
+            watcher.Renamed += OnAncestorRuleChanged;
+            watcher.Error += OnWatcherError;
+        });
     }
 
     private void AddGitMetadataWatchers(string metadataRoot)
@@ -576,11 +573,7 @@ internal sealed class RepositoryWatcher : IDisposable
         AddGitMetadataWatcher(metadataRoot, metadataRoot, includeSubdirectories: false);
         foreach ((string name, bool includeSubdirectories) in s_metadataSubdirectories)
         {
-            RefreshGitMetadataSubdirectoryWatcher(
-                metadataRoot,
-                name,
-                includeSubdirectories,
-                replaceExisting: false);
+            RefreshGitMetadataSubdirectoryWatcher(metadataRoot, name, includeSubdirectories, replaceExisting: false);
         }
     }
 
@@ -588,17 +581,16 @@ internal sealed class RepositoryWatcher : IDisposable
         string watchedDirectory,
         string metadataRoot,
         bool includeSubdirectories,
-        bool rejectDuplicate = false)
+        bool rejectDuplicate = false
+    )
     {
         AddWatcher(
             watchedDirectory,
             watcher =>
             {
                 watcher.IncludeSubdirectories = includeSubdirectories;
-                watcher.NotifyFilter = NotifyFilters.FileName
-                                       | NotifyFilters.DirectoryName
-                                       | NotifyFilters.LastWrite
-                                       | NotifyFilters.Size;
+                watcher.NotifyFilter =
+                    NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size;
                 FileSystemEventHandler changed = (_, e) => OnGitMetadataChanged(metadataRoot, e);
                 RenamedEventHandler renamed = (_, e) => OnGitMetadataChanged(metadataRoot, e);
                 watcher.Changed += changed;
@@ -608,20 +600,23 @@ internal sealed class RepositoryWatcher : IDisposable
                 watcher.Error += OnWatcherError;
             },
             rejectDuplicate
-                ? watchers => watchers.Any(watcher =>
-                    watcher.IncludeSubdirectories == includeSubdirectories
-                    && PathsEqual(watcher.Path, watchedDirectory))
-                : null);
+                ? watchers =>
+                    watchers.Any(watcher =>
+                        watcher.IncludeSubdirectories == includeSubdirectories
+                        && PathsEqual(watcher.Path, watchedDirectory)
+                    )
+                : null
+        );
     }
 
     private void AddWatcher(
         string directory,
         Action<FileSystemWatcher> configure,
-        Func<IReadOnlyList<FileSystemWatcher>, bool>? conflicts = null)
+        Func<IReadOnlyList<FileSystemWatcher>, bool>? conflicts = null
+    )
     {
         FileSystemWatcher watcher = _watcherFactory(directory)
-                                    ?? throw new InvalidOperationException(
-                                        "The watcher factory returned null.");
+            ?? throw new InvalidOperationException("The watcher factory returned null.");
         try
         {
             configure(watcher);
@@ -652,7 +647,8 @@ internal sealed class RepositoryWatcher : IDisposable
         string metadataRoot,
         string directoryName,
         bool includeSubdirectories,
-        bool replaceExisting)
+        bool replaceExisting
+    )
     {
         string directory = Path.Combine(metadataRoot, directoryName);
         List<FileSystemWatcher> replacedWatchers = [];
@@ -666,8 +662,7 @@ internal sealed class RepositoryWatcher : IDisposable
             for (int i = _watchers.Count - 1; i >= 0; i--)
             {
                 FileSystemWatcher watcher = _watchers[i];
-                if (watcher.IncludeSubdirectories == includeSubdirectories
-                    && PathsEqual(watcher.Path, directory))
+                if (watcher.IncludeSubdirectories == includeSubdirectories && PathsEqual(watcher.Path, directory))
                 {
                     if (!replaceExisting)
                     {
@@ -695,26 +690,20 @@ internal sealed class RepositoryWatcher : IDisposable
             bool shouldAttach;
             lock (_sync)
             {
-                shouldAttach = !_disposed
+                shouldAttach =
+                    !_disposed
                     && !_watchers.Any(watcher =>
-                        watcher.IncludeSubdirectories == includeSubdirectories
-                        && PathsEqual(watcher.Path, directory))
+                        watcher.IncludeSubdirectories == includeSubdirectories && PathsEqual(watcher.Path, directory)
+                    )
                     && Directory.Exists(directory);
             }
 
             if (shouldAttach)
             {
-                AddGitMetadataWatcher(
-                    directory,
-                    metadataRoot,
-                    includeSubdirectories,
-                    rejectDuplicate: true);
+                AddGitMetadataWatcher(directory, metadataRoot, includeSubdirectories, rejectDuplicate: true);
             }
         }
-        catch (Exception ex)
-            when (ex is IOException
-                  or UnauthorizedAccessException
-                  or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             // The metadata directory can disappear again between the root event and watcher setup.
         }
@@ -728,8 +717,10 @@ internal sealed class RepositoryWatcher : IDisposable
         }
         else
         {
-            NotifyPathChanged(e.FullPath, e.ChangeType == WatcherChangeTypes.Changed
-                ? RepositoryChangeKind.Worktree : RepositoryChangeKind.All);
+            NotifyPathChanged(
+                e.FullPath,
+                e.ChangeType == WatcherChangeTypes.Changed ? RepositoryChangeKind.Worktree : RepositoryChangeKind.All
+            );
         }
     }
 
@@ -750,10 +741,7 @@ internal sealed class RepositoryWatcher : IDisposable
             OnGitMetadataChangedCore(metadataRoot, e);
         }
         catch (Exception ex)
-            when (ex is IOException
-                  or UnauthorizedAccessException
-                  or NotSupportedException
-                  or ArgumentException)
+            when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
             // Metadata paths can be replaced between event delivery and canonical comparison.
             // Uncertainty still means Git state may have changed, so refresh conservatively.
@@ -767,21 +755,17 @@ internal sealed class RepositoryWatcher : IDisposable
         foreach ((string name, bool includeSubdirectories) in s_metadataSubdirectories)
         {
             string directory = Path.Combine(metadataRoot, name);
-            if (PathsEqual(e.FullPath, directory)
-                || e is RenamedEventArgs rename
-                && PathsEqual(rename.OldFullPath, directory))
+            if (
+                PathsEqual(e.FullPath, directory)
+                || e is RenamedEventArgs rename && PathsEqual(rename.OldFullPath, directory)
+            )
             {
-                RefreshGitMetadataSubdirectoryWatcher(
-                    metadataRoot,
-                    name,
-                    includeSubdirectories,
-                    replaceExisting: true);
+                RefreshGitMetadataSubdirectoryWatcher(metadataRoot, name, includeSubdirectories, replaceExisting: true);
                 metadataSubdirectoryChanged = true;
             }
         }
 
-        bool include = metadataSubdirectoryChanged
-                       || ShouldIncludeGitMetadataPath(metadataRoot, e.FullPath);
+        bool include = metadataSubdirectoryChanged || ShouldIncludeGitMetadataPath(metadataRoot, e.FullPath);
         if (e is RenamedEventArgs renamed)
         {
             include |= ShouldIncludeGitMetadataPath(metadataRoot, renamed.OldFullPath);
@@ -810,15 +794,12 @@ internal sealed class RepositoryWatcher : IDisposable
             long now = _timeProvider.GetTimestamp();
             _pendingKind |= kind;
             _debounceWindowStartedTimestamp ??= now;
-            TimeSpan elapsed = _timeProvider.GetElapsedTime(
-                _debounceWindowStartedTimestamp.Value,
-                now);
+            TimeSpan elapsed = _timeProvider.GetElapsedTime(_debounceWindowStartedTimestamp.Value, now);
             TimeSpan maximumRemaining = MaximumDebounceDelay - elapsed;
-            TimeSpan dueTime = maximumRemaining <= TimeSpan.Zero
-                ? TimeSpan.Zero
-                : TimeSpan.FromTicks(Math.Min(
-                    DebounceInterval.Ticks,
-                    maximumRemaining.Ticks));
+            TimeSpan dueTime =
+                maximumRemaining <= TimeSpan.Zero
+                    ? TimeSpan.Zero
+                    : TimeSpan.FromTicks(Math.Min(DebounceInterval.Ticks, maximumRemaining.Ticks));
             _debounceTimer.Change(dueTime, Timeout.InfiniteTimeSpan);
         }
     }
@@ -841,7 +822,8 @@ internal sealed class RepositoryWatcher : IDisposable
         ThreadPool.UnsafeQueueUserWorkItem(
             static state => state.Watcher.RaiseChanged(state.Kind),
             (Watcher: this, Kind: kind),
-            preferLocal: false);
+            preferLocal: false
+        );
     }
 
     private void RaiseChanged(RepositoryChangeKind kind)

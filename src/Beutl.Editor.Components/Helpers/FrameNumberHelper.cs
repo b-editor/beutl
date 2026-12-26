@@ -15,8 +15,8 @@ public static class FrameNumberHelper
     }
 
     // Styles.axaml defines both keys as x:Double, and no theme redefines them.
-    private static double ResolveDouble(string key, double fallback)
-        => Application.Current?.FindResource(key) is double value ? value : fallback;
+    private static double ResolveDouble(string key, double fallback) =>
+        Application.Current?.FindResource(key) is double value ? value : fallback;
 
     public static double TimeToPixel(this MediaTime time, float scale)
     {

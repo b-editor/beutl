@@ -89,16 +89,24 @@ public class GraphEditorInteractionTests
         Vector offset = scroll.Offset;
         MediaTime currentTime = graph.Model.CurrentTime.Value;
         int undo = graph.Model.HistoryManager.UndoCount;
-        Point first = graph.Position(graph.First), second = graph.Position(graph.Second);
-        graph.Drag(new Point(first.X - 15, Math.Min(first.Y, second.Y) - 15),
-            new Point(second.X + 15, Math.Max(first.Y, second.Y) + 15), GraphScope.CommandModifier);
+        Point first = graph.Position(graph.First),
+            second = graph.Position(graph.Second);
+        graph.Drag(
+            new Point(first.X - 15, Math.Min(first.Y, second.Y) - 15),
+            new Point(second.X + 15, Math.Max(first.Y, second.Y) + 15),
+            GraphScope.CommandModifier
+        );
         Assert.That(Selected(graph), Is.EquivalentTo(new[] { graph.First, graph.Second }));
 
         // Start inside the existing transform box, away from its handles.
         graph.Drag(second + new Vector(-12, 12), second + new Vector(12, -12), GraphScope.CommandModifier);
         Assert.That(Selected(graph), Is.EqualTo(new[] { graph.Second }));
         // Press above the lower key, inside the plot rather than its horizontal scrollbar.
-        graph.Drag(first + new Vector(12, -12), first + new Vector(-12, 12), GraphScope.CommandModifier | RawInputModifiers.Shift);
+        graph.Drag(
+            first + new Vector(12, -12),
+            first + new Vector(-12, 12),
+            GraphScope.CommandModifier | RawInputModifiers.Shift
+        );
         Assert.Multiple(() =>
         {
             Assert.That(Selected(graph), Is.EquivalentTo(new[] { graph.First, graph.Second }));
@@ -115,7 +123,11 @@ public class GraphEditorInteractionTests
     [TestCase(true, 0, 1f)]
     [TestCase(false, 75, 1.5f)]
     [TestCase(true, 75, 1.5f)]
-    public async Task Plain_background_drag_seeks_without_scrolling_or_editing_keys(bool speedGraph, double offsetX, float scale)
+    public async Task Plain_background_drag_seeks_without_scrolling_or_editing_keys(
+        bool speedGraph,
+        double offsetX,
+        float scale
+    )
     {
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         graph.Second.Easing.Value = new SplineEasing(0.25f, 0, 0.75f, 0.75f);
@@ -130,17 +142,25 @@ public class GraphEditorInteractionTests
         var panel = graph.View.FindControl<Panel>("graphPanel")!;
         Vector offset = scroll.Offset;
         int undo = graph.Model.HistoryManager.UndoCount;
-        MediaTime sceneStart = graph.Model.Scene.Start.Value, duration = graph.Model.Scene.Duration.Value;
+        MediaTime sceneStart = graph.Model.Scene.Start.Value,
+            duration = graph.Model.Scene.Duration.Value;
         var channel = graph.Model.SelectedView.Value!;
         Point first = graph.View.GetKeyPoint(channel.KeyFrames.Single(x => x.Model == graph.First));
         Point second = graph.View.GetKeyPoint(channel.KeyFrames.Single(x => x.Model == graph.Second));
-        Point start = panel.TranslatePoint(new Point(MediaTime.FromSeconds(1).TimeToPixel(scale),
-            (first.Y + 2 * second.Y) / 3), graph.Window)!.Value;
+        Point start = panel
+            .TranslatePoint(
+                new Point(MediaTime.FromSeconds(1).TimeToPixel(scale), (first.Y + 2 * second.Y) / 3),
+                graph.Window
+            )!
+            .Value;
         Point end = start + new Vector(-MediaTime.FromSeconds(0.2).TimeToPixel(scale), -20);
         graph.HitTest(start);
         graph.Window.MouseDown(start, MouseButton.Left);
-        Assert.That(graph.Model.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(1)),
-            "Pressing the plot seeks to global time, including scroll and zoom, without subtracting the element start.");
+        Assert.That(
+            graph.Model.CurrentTime.Value,
+            Is.EqualTo(MediaTime.FromSeconds(1)),
+            "Pressing the plot seeks to global time, including scroll and zoom, without subtracting the element start."
+        );
         graph.Window.MouseMove(end, RawInputModifiers.LeftMouseButton);
         Assert.That(graph.Model.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(0.8)));
         graph.Window.MouseUp(end, MouseButton.Left);
@@ -154,7 +174,11 @@ public class GraphEditorInteractionTests
             Assert.That(graph.Second.KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(1.5)));
             Assert.That(graph.First.Value.Value, Is.EqualTo(100));
             Assert.That(graph.Second.Value.Value, Is.EqualTo(500));
-            Assert.That(graph.Model.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(0.8)), "Hovering after release must not continue seeking.");
+            Assert.That(
+                graph.Model.CurrentTime.Value,
+                Is.EqualTo(MediaTime.FromSeconds(0.8)),
+                "Hovering after release must not continue seeking."
+            );
             Assert.That(graph.Model.Scene.Start.Value, Is.EqualTo(sceneStart));
             Assert.That(graph.Model.Scene.Duration.Value, Is.EqualTo(duration));
             Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo));
@@ -220,11 +244,13 @@ public class GraphEditorInteractionTests
         Assert.That(graph.Second.KeyTime.Value.ToSeconds(), Is.EqualTo(1.5));
         Assert.That(graph.Animation.KeyFrames.Select(key => key.KeyTime.Value).Distinct().Count(), Is.EqualTo(2));
         Assert.That(Selected(graph), Is.EqualTo(new[] { graph.First }));
-        if (cancel) graph.PressKey(Key.Escape);
+        if (cancel)
+            graph.PressKey(Key.Escape);
         graph.Window.MouseUp(start + new Vector(150, 0), MouseButton.Left);
         HeadlessTestHelpers.Render();
         Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo + (cancel ? 0 : 1)));
-        if (!cancel) graph.Model.HistoryManager.Undo();
+        if (!cancel)
+            graph.Model.HistoryManager.Undo();
         Assert.That(graph.First.KeyTime.Value.ToSeconds(), Is.EqualTo(0.5));
         Assert.That(graph.Second.KeyTime.Value.ToSeconds(), Is.EqualTo(1.5));
         if (!cancel)
@@ -247,16 +273,28 @@ public class GraphEditorInteractionTests
         var easing = (SplineEasing)graph.Second.Easing.Value;
         var before = (easing.X1, easing.Y1, easing.X2, easing.Y2);
         int undo = graph.Model.HistoryManager.UndoCount;
-        graph.Model.HistoryManager.ExecuteInTransaction(() => snapshot.Apply(
-            entry => (collapse ? 1 + entry.Time.ToSeconds() * 0.001 : entry.Time.ToSeconds() + 1, entry.Number + 10),
-            collapse ? 0.001 : 1, 1, transformHandles: collapse));
-        Assert.That(graph.Animation.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds()), Is.EqualTo(new[] { 0.5, 1.5, 2.5 }));
+        graph.Model.HistoryManager.ExecuteInTransaction(() =>
+            snapshot.Apply(
+                entry =>
+                    (collapse ? 1 + entry.Time.ToSeconds() * 0.001 : entry.Time.ToSeconds() + 1, entry.Number + 10),
+                collapse ? 0.001 : 1,
+                1,
+                transformHandles: collapse
+            )
+        );
+        Assert.That(
+            graph.Animation.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds()),
+            Is.EqualTo(new[] { 0.5, 1.5, 2.5 })
+        );
         Assert.That(graph.First.Value.Value, Is.EqualTo(100));
         Assert.That(graph.Second.Value.Value, Is.EqualTo(500));
         Assert.That((easing.X1, easing.Y1, easing.X2, easing.Y2), Is.EqualTo(before));
         Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo));
         snapshot.Apply(entry => (entry.Time.ToSeconds() + 0.6, entry.Number));
-        Assert.That(graph.Animation.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds()), Is.EqualTo(new[] { 1.1, 2.1, 2.5 }));
+        Assert.That(
+            graph.Animation.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds()),
+            Is.EqualTo(new[] { 1.1, 2.1, 2.5 })
+        );
     }
 
     [AvaloniaTest]
@@ -284,7 +322,12 @@ public class GraphEditorInteractionTests
     [AvaloniaTest]
     [TestCase(40, 8, 0.7666667, 100)]
     [TestCase(8, -40, 0.5, 180)]
-    public async Task Shift_drag_constrains_the_selected_key_instead_of_moving_all(int dx, int dy, double seconds, double value)
+    public async Task Shift_drag_constrains_the_selected_key_instead_of_moving_all(
+        int dx,
+        int dy,
+        double seconds,
+        double value
+    )
     {
         using var graph = await GraphScope.CreateAsync(separateHandles: true, selectAll: false);
         Point start = graph.Position(graph.First);
@@ -303,7 +346,7 @@ public class GraphEditorInteractionTests
         {
             KeyTime = { Value = MediaTime.FromSeconds(2.5) },
             Value = { Value = 200 },
-            Easing = { Value = new SplineEasing(0.25f, 0.25f, 0.75f, 0.75f) }
+            Easing = { Value = new SplineEasing(0.25f, 0.25f, 0.75f, 0.75f) },
         };
         graph.Animation.KeyFrames.Add(third);
         graph.Model.HistoryManager.Commit();
@@ -336,13 +379,15 @@ public class GraphEditorInteractionTests
     [TestCase(true, true)]
     public async Task Ruler_wheel_scrolls_only_the_hovered_axis(bool horizontal, bool shift)
     {
-        using var graph = await GraphScope.CreateAsync(selectAll: false,
-            scrollDetector: _ => throw new AssertionException("Ruler scrolling must not depend on the scroll device."));
+        using var graph = await GraphScope.CreateAsync(selectAll: false, scrollDetector: _ =>
+            throw new AssertionException("Ruler scrolling must not depend on the scroll device.")
+        );
         graph.Model.Options.Value = graph.Model.Options.Value with { Scale = 2 };
         graph.Model.ScaleY.Value = 2;
         HeadlessTestHelpers.Render(3);
         var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
-        Control ruler = horizontal ? graph.View.FindControl<Border>("RulerBar")!
+        Control ruler = horizontal
+            ? graph.View.FindControl<Border>("RulerBar")!
             : graph.View.FindControl<GraphEditorScale>("verticalScale")!;
         Point pointer = ruler.TranslatePoint(horizontal ? new Point(180, 16) : new Point(20, 160), graph.Window)!.Value;
         graph.HitTest(pointer);
@@ -354,7 +399,10 @@ public class GraphEditorInteractionTests
             HeadlessTestHelpers.Render();
             graph.Window.MouseWheel(pointer, delta, shift ? RawInputModifiers.Shift : RawInputModifiers.None);
             HeadlessTestHelpers.Render();
-            double amount = horizontal && delta.X != 0 ? delta.X : delta.Y != 0 ? delta.Y : delta.X;
+            double amount =
+                horizontal && delta.X != 0 ? delta.X
+                : delta.Y != 0 ? delta.Y
+                : delta.X;
             Assert.That(scroll.Offset.X, Is.EqualTo(horizontal ? 75 - amount * 50 : 75).Within(0.01));
             Assert.That(scroll.Offset.Y, Is.EqualTo(horizontal ? 80 : 80 - amount * 50).Within(0.01));
             Assert.That(graph.Model.Options.Value.Scale, Is.EqualTo(2));
@@ -370,7 +418,11 @@ public class GraphEditorInteractionTests
     [TestCase(true, KeyModifiers.Control, false)]
     [TestCase(true, KeyModifiers.Meta, false)]
     [TestCase(true, KeyModifiers.Meta, true)]
-    public async Task Ruler_zoom_uses_the_hovered_axis_and_keeps_the_pointer_anchor(bool horizontal, KeyModifiers command, bool autoHeight)
+    public async Task Ruler_zoom_uses_the_hovered_axis_and_keeps_the_pointer_anchor(
+        bool horizontal,
+        KeyModifiers command,
+        bool autoHeight
+    )
     {
         using var graph = await GraphScope.CreateAsync(light: command == KeyModifiers.Control, selectAll: false);
         using var commandModifier = CommandModifierScope.Use(command);
@@ -381,7 +433,8 @@ public class GraphEditorInteractionTests
         graph.Model.ScrollOffset.Value = new Vector(75, autoHeight ? graph.Model.ScrollOffset.Value.Y : 80);
         HeadlessTestHelpers.Render();
         var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
-        Control ruler = horizontal ? graph.View.FindControl<Border>("RulerBar")!
+        Control ruler = horizontal
+            ? graph.View.FindControl<Border>("RulerBar")!
             : graph.View.FindControl<GraphEditorScale>("verticalScale")!;
         Point local = horizontal ? new Point(180, 16) : new Point(20, 160);
         Point pointer = ruler.TranslatePoint(local, graph.Window)!.Value;
@@ -389,31 +442,46 @@ public class GraphEditorInteractionTests
         graph.HitTest(pointer);
         int undo = graph.Model.HistoryManager.UndoCount;
         MediaTime playhead = graph.Model.CurrentTime.Value;
-        foreach (RawInputModifiers modifier in new[] { RawInputModifiers.Alt, GraphScope.CommandModifier, GraphScope.CommandModifier | RawInputModifiers.Alt })
-            foreach (Vector delta in new[] { new Vector(0, 1), new Vector(-1, 0) })
+        foreach (
+            RawInputModifiers modifier in new[]
             {
-                float scaleX = graph.Model.Options.Value.Scale;
-                double scaleY = graph.Model.ScaleY.Value;
-                Vector offset = scroll.Offset;
-                double time = (offset.X + plotPointer.X) / scaleX;
-                double value = (graph.Model.Baseline.Value - offset.Y - plotPointer.Y) / scaleY;
-                graph.Window.MouseWheel(pointer, delta, modifier);
-                HeadlessTestHelpers.Render();
-                double factor = Math.Pow(1.2, delta.Y != 0 ? delta.Y : delta.X);
-                Assert.That(graph.Model.Options.Value.Scale, Is.EqualTo(horizontal ? scaleX * factor : scaleX).Within(0.001));
-                Assert.That(graph.Model.ScaleY.Value, Is.EqualTo(horizontal ? scaleY : scaleY * factor).Within(0.001));
-                if (horizontal)
-                {
-                    Assert.That((scroll.Offset.X + plotPointer.X) / graph.Model.Options.Value.Scale, Is.EqualTo(time).Within(0.01));
-                    Assert.That(scroll.Offset.Y, Is.EqualTo(offset.Y).Within(0.01));
-                }
-                else
-                {
-                    Assert.That((graph.Model.Baseline.Value - scroll.Offset.Y - plotPointer.Y) / graph.Model.ScaleY.Value,
-                        Is.EqualTo(value).Within(0.01));
-                    Assert.That(scroll.Offset.X, Is.EqualTo(offset.X).Within(0.01));
-                }
+                RawInputModifiers.Alt,
+                GraphScope.CommandModifier,
+                GraphScope.CommandModifier | RawInputModifiers.Alt,
             }
+        )
+        foreach (Vector delta in new[] { new Vector(0, 1), new Vector(-1, 0) })
+        {
+            float scaleX = graph.Model.Options.Value.Scale;
+            double scaleY = graph.Model.ScaleY.Value;
+            Vector offset = scroll.Offset;
+            double time = (offset.X + plotPointer.X) / scaleX;
+            double value = (graph.Model.Baseline.Value - offset.Y - plotPointer.Y) / scaleY;
+            graph.Window.MouseWheel(pointer, delta, modifier);
+            HeadlessTestHelpers.Render();
+            double factor = Math.Pow(1.2, delta.Y != 0 ? delta.Y : delta.X);
+            Assert.That(
+                graph.Model.Options.Value.Scale,
+                Is.EqualTo(horizontal ? scaleX * factor : scaleX).Within(0.001)
+            );
+            Assert.That(graph.Model.ScaleY.Value, Is.EqualTo(horizontal ? scaleY : scaleY * factor).Within(0.001));
+            if (horizontal)
+            {
+                Assert.That(
+                    (scroll.Offset.X + plotPointer.X) / graph.Model.Options.Value.Scale,
+                    Is.EqualTo(time).Within(0.01)
+                );
+                Assert.That(scroll.Offset.Y, Is.EqualTo(offset.Y).Within(0.01));
+            }
+            else
+            {
+                Assert.That(
+                    (graph.Model.Baseline.Value - scroll.Offset.Y - plotPointer.Y) / graph.Model.ScaleY.Value,
+                    Is.EqualTo(value).Within(0.01)
+                );
+                Assert.That(scroll.Offset.X, Is.EqualTo(offset.X).Within(0.01));
+            }
+        }
         Assert.That(graph.Model.CurrentTime.Value, Is.EqualTo(playhead));
         Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo));
     }
@@ -430,7 +498,8 @@ public class GraphEditorInteractionTests
         graph.Model.ScrollOffset.Value = new Vector(75, 80);
         HeadlessTestHelpers.Render();
         var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
-        Control ruler = horizontal ? graph.View.FindControl<Border>("RulerBar")!
+        Control ruler = horizontal
+            ? graph.View.FindControl<Border>("RulerBar")!
             : graph.View.FindControl<GraphEditorScale>("verticalScale")!;
         Point local = horizontal ? new Point(180, 16) : new Point(20, 160);
         Point pointer = ruler.TranslatePoint(local, graph.Window)!.Value;
@@ -447,17 +516,25 @@ public class GraphEditorInteractionTests
 
             double factor = 1 + delta;
             Assert.That(args.Handled, Is.True);
-            Assert.That(graph.Model.Options.Value.Scale, Is.EqualTo(horizontal ? scaleX * factor : scaleX).Within(0.001));
+            Assert.That(
+                graph.Model.Options.Value.Scale,
+                Is.EqualTo(horizontal ? scaleX * factor : scaleX).Within(0.001)
+            );
             Assert.That(graph.Model.ScaleY.Value, Is.EqualTo(horizontal ? scaleY : scaleY * factor).Within(0.001));
             if (horizontal)
             {
-                Assert.That((scroll.Offset.X + plotPointer.X) / graph.Model.Options.Value.Scale, Is.EqualTo(time).Within(0.01));
+                Assert.That(
+                    (scroll.Offset.X + plotPointer.X) / graph.Model.Options.Value.Scale,
+                    Is.EqualTo(time).Within(0.01)
+                );
                 Assert.That(scroll.Offset.Y, Is.EqualTo(offset.Y).Within(0.01));
             }
             else
             {
-                Assert.That((graph.Model.Baseline.Value - scroll.Offset.Y - plotPointer.Y) / graph.Model.ScaleY.Value,
-                    Is.EqualTo(value).Within(0.01));
+                Assert.That(
+                    (graph.Model.Baseline.Value - scroll.Offset.Y - plotPointer.Y) / graph.Model.ScaleY.Value,
+                    Is.EqualTo(value).Within(0.01)
+                );
                 Assert.That(scroll.Offset.X, Is.EqualTo(offset.X).Within(0.01));
             }
         }
@@ -504,28 +581,54 @@ public class GraphEditorInteractionTests
             graph.HitTest(pointer);
             foreach (RawInputModifiers modifiers in new[] { RawInputModifiers.None, RawInputModifiers.Shift })
             {
-                foreach (var delta in new[] { new Vector(0, -1), new Vector(-1, 0), new Vector(-0.4, -0.7), new Vector(0.25, 0.5) })
+                foreach (
+                    var delta in new[]
+                    {
+                        new Vector(0, -1),
+                        new Vector(-1, 0),
+                        new Vector(-0.4, -0.7),
+                        new Vector(0.25, 0.5),
+                    }
+                )
                 {
                     graph.Model.ScrollOffset.Value = new Vector(75, 80);
                     HeadlessTestHelpers.Render();
                     if (touchpad && !swapped && modifiers == RawInputModifiers.None)
-                        HeadlessCapture.SaveIfRequested(graph.View, nameof(GraphEditorInteractionTests), $"scroll-{delta.X}-{delta.Y}-before");
+                        HeadlessCapture.SaveIfRequested(
+                            graph.View,
+                            nameof(GraphEditorInteractionTests),
+                            $"scroll-{delta.X}-{delta.Y}-before"
+                        );
                     graph.Window.MouseWheel(pointer, delta, modifiers);
                     HeadlessTestHelpers.Render();
                     if (touchpad && !swapped && modifiers == RawInputModifiers.None)
-                        HeadlessCapture.SaveIfRequested(graph.View, nameof(GraphEditorInteractionTests), $"scroll-{delta.X}-{delta.Y}-after");
-                    bool preserveAxes = touchpad || (swapped ^ (OperatingSystem.IsWindows() && modifiers == RawInputModifiers.Shift));
+                        HeadlessCapture.SaveIfRequested(
+                            graph.View,
+                            nameof(GraphEditorInteractionTests),
+                            $"scroll-{delta.X}-{delta.Y}-after"
+                        );
+                    bool preserveAxes =
+                        touchpad || (swapped ^ (OperatingSystem.IsWindows() && modifiers == RawInputModifiers.Shift));
                     Assert.Multiple(() =>
                     {
-                        Assert.That(scroll.Offset.X, Is.EqualTo(75 - (preserveAxes ? delta.X : delta.Y) * 50).Within(0.01));
-                        Assert.That(scroll.Offset.Y, Is.EqualTo(80 - (preserveAxes ? delta.Y : delta.X) * 50).Within(0.01));
+                        Assert.That(
+                            scroll.Offset.X,
+                            Is.EqualTo(75 - (preserveAxes ? delta.X : delta.Y) * 50).Within(0.01)
+                        );
+                        Assert.That(
+                            scroll.Offset.Y,
+                            Is.EqualTo(80 - (preserveAxes ? delta.Y : delta.X) * 50).Within(0.01)
+                        );
                         Assert.That(graph.Model.Options.Value.Scale, Is.EqualTo(2));
                         Assert.That(graph.Model.ScaleY.Value, Is.EqualTo(2));
                     });
                 }
             }
         }
-        finally { config.SwapTimelineScrollDirection.Value = previous; }
+        finally
+        {
+            config.SwapTimelineScrollDirection.Value = previous;
+        }
     }
 
     [AvaloniaTest]
@@ -551,11 +654,21 @@ public class GraphEditorInteractionTests
             {
                 graph.Model.ScrollOffset.Value = new Vector(75, 80);
                 HeadlessTestHelpers.Render();
-                source.RaiseEvent(new PointerWheelEventArgs(
-                    source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None, new Vector(-0.4, -0.7))
-                {
-                    IsInertial = isInertial
-                });
+                source.RaiseEvent(
+                    new PointerWheelEventArgs(
+                        source,
+                        devicePointer,
+                        graph.Window,
+                        pointer,
+                        timestamp++,
+                        PointerPointProperties.None,
+                        KeyModifiers.None,
+                        new Vector(-0.4, -0.7)
+                    )
+                    {
+                        IsInertial = isInertial,
+                    }
+                );
                 HeadlessTestHelpers.Render();
                 Assert.Multiple(() =>
                 {
@@ -565,33 +678,93 @@ public class GraphEditorInteractionTests
             }
 
             // Active gesture
-            source.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
-                source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+            source.RaiseEvent(
+                new PointerTouchPadWheelGestureStartedEventArgs(
+                    source,
+                    devicePointer,
+                    graph.Window,
+                    pointer,
+                    timestamp++,
+                    PointerPointProperties.None,
+                    KeyModifiers.None,
+                    isInertial: false
+                )
+            );
             ScrollAndAssert(expectedGesture: true);
-            source.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
-                source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None));
+            source.RaiseEvent(
+                new PointerTouchPadWheelGestureEndedEventArgs(
+                    source,
+                    devicePointer,
+                    graph.Window,
+                    pointer,
+                    timestamp++,
+                    PointerPointProperties.None,
+                    KeyModifiers.None
+                )
+            );
 
             // Momentum (inertial) gesture
-            source.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
-                source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None, isInertial: true));
+            source.RaiseEvent(
+                new PointerTouchPadWheelGestureStartedEventArgs(
+                    source,
+                    devicePointer,
+                    graph.Window,
+                    pointer,
+                    timestamp++,
+                    PointerPointProperties.None,
+                    KeyModifiers.None,
+                    isInertial: true
+                )
+            );
             ScrollAndAssert(expectedGesture: true, isInertial: true);
-            source.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
-                source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None)
-            {
-                IsInertial = true
-            });
+            source.RaiseEvent(
+                new PointerTouchPadWheelGestureEndedEventArgs(
+                    source,
+                    devicePointer,
+                    graph.Window,
+                    pointer,
+                    timestamp++,
+                    PointerPointProperties.None,
+                    KeyModifiers.None
+                )
+                {
+                    IsInertial = true,
+                }
+            );
 
             // Regular mouse wheel (no gesture active)
             ScrollAndAssert(expectedGesture: false);
 
             // Next active gesture
-            source.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
-                source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+            source.RaiseEvent(
+                new PointerTouchPadWheelGestureStartedEventArgs(
+                    source,
+                    devicePointer,
+                    graph.Window,
+                    pointer,
+                    timestamp++,
+                    PointerPointProperties.None,
+                    KeyModifiers.None,
+                    isInertial: false
+                )
+            );
             ScrollAndAssert(expectedGesture: true);
-            source.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
-                source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None));
+            source.RaiseEvent(
+                new PointerTouchPadWheelGestureEndedEventArgs(
+                    source,
+                    devicePointer,
+                    graph.Window,
+                    pointer,
+                    timestamp++,
+                    PointerPointProperties.None,
+                    KeyModifiers.None
+                )
+            );
         }
-        finally { config.SwapTimelineScrollDirection.Value = previous; }
+        finally
+        {
+            config.SwapTimelineScrollDirection.Value = previous;
+        }
     }
 
     [AvaloniaTest]
@@ -599,11 +772,14 @@ public class GraphEditorInteractionTests
     {
         int registrations = 0;
         int removals = 0;
-        var view = new GraphEditorView(_ => false, _ =>
-        {
-            registrations++;
-            return System.Reactive.Disposables.Disposable.Create(() => removals++);
-        });
+        var view = new GraphEditorView(
+            _ => false,
+            _ =>
+            {
+                registrations++;
+                return System.Reactive.Disposables.Disposable.Create(() => removals++);
+            }
+        );
         var first = new Window { Content = view };
         var second = new Window();
         try
@@ -633,8 +809,9 @@ public class GraphEditorInteractionTests
     [TestCase(KeyModifiers.Meta, true)]
     public async Task Plot_command_wheel_zooms_time_and_shift_zooms_value(KeyModifiers command, bool shift)
     {
-        using var graph = await GraphScope.CreateAsync(selectAll: false,
-            scrollDetector: _ => throw new AssertionException("Zoom must not depend on the scroll device."));
+        using var graph = await GraphScope.CreateAsync(selectAll: false, scrollDetector: _ =>
+            throw new AssertionException("Zoom must not depend on the scroll device.")
+        );
         using var commandModifier = CommandModifierScope.Use(command);
         var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
         graph.Model.ScaleY.Value = 2;
@@ -645,12 +822,19 @@ public class GraphEditorInteractionTests
         graph.HitTest(pointer);
         double time = (scroll.Offset.X + 180) / graph.Model.Options.Value.Scale;
         double value = (graph.Model.Baseline.Value - scroll.Offset.Y - 160) / graph.Model.ScaleY.Value;
-        graph.Window.MouseWheel(pointer, new Vector(0, 1), GraphScope.CommandModifier | (shift ? RawInputModifiers.Shift : RawInputModifiers.None));
+        graph.Window.MouseWheel(
+            pointer,
+            new Vector(0, 1),
+            GraphScope.CommandModifier | (shift ? RawInputModifiers.Shift : RawInputModifiers.None)
+        );
         HeadlessTestHelpers.Render();
         Assert.That(graph.Model.Options.Value.Scale, Is.EqualTo(shift ? 1 : 1.2).Within(0.001));
         Assert.That(graph.Model.ScaleY.Value, Is.EqualTo(shift ? 2.4 : 2).Within(0.001));
         Assert.That((scroll.Offset.X + 180) / graph.Model.Options.Value.Scale, Is.EqualTo(time).Within(0.01));
-        Assert.That((graph.Model.Baseline.Value - scroll.Offset.Y - 160) / graph.Model.ScaleY.Value, Is.EqualTo(value).Within(0.01));
+        Assert.That(
+            (graph.Model.Baseline.Value - scroll.Offset.Y - 160) / graph.Model.ScaleY.Value,
+            Is.EqualTo(value).Within(0.01)
+        );
     }
 
     [AvaloniaTest]
@@ -658,8 +842,9 @@ public class GraphEditorInteractionTests
     [TestCase(true)]
     public async Task Plot_pinch_zooms_time_and_shift_pinch_zooms_value(bool shift)
     {
-        using var graph = await GraphScope.CreateAsync(selectAll: false,
-            scrollDetector: _ => throw new AssertionException("Zoom must not depend on the scroll device."));
+        using var graph = await GraphScope.CreateAsync(selectAll: false, scrollDetector: _ =>
+            throw new AssertionException("Zoom must not depend on the scroll device.")
+        );
         var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
         graph.Model.ScaleY.Value = 2;
         HeadlessTestHelpers.Render(3);
@@ -676,8 +861,10 @@ public class GraphEditorInteractionTests
         Assert.That(graph.Model.Options.Value.Scale, Is.EqualTo(shift ? 1 : 1.2).Within(0.001));
         Assert.That(graph.Model.ScaleY.Value, Is.EqualTo(shift ? 2.4 : 2).Within(0.001));
         Assert.That((scroll.Offset.X + plotPointer.X) / graph.Model.Options.Value.Scale, Is.EqualTo(time).Within(0.01));
-        Assert.That((graph.Model.Baseline.Value - scroll.Offset.Y - plotPointer.Y) / graph.Model.ScaleY.Value,
-            Is.EqualTo(value).Within(0.01));
+        Assert.That(
+            (graph.Model.Baseline.Value - scroll.Offset.Y - plotPointer.Y) / graph.Model.ScaleY.Value,
+            Is.EqualTo(value).Within(0.01)
+        );
     }
 
     [AvaloniaTest]
@@ -733,7 +920,10 @@ public class GraphEditorInteractionTests
         double value = (graph.Model.Baseline.Value - scroll.Offset.Y - 160) / graph.Model.ScaleY.Value;
         graph.Window.MouseWheel(pointer, new Vector(0, 1), GraphScope.CommandModifier | RawInputModifiers.Shift);
         HeadlessTestHelpers.Render();
-        Assert.That((graph.Model.Baseline.Value - scroll.Offset.Y - 160) / graph.Model.ScaleY.Value, Is.EqualTo(value).Within(0.01));
+        Assert.That(
+            (graph.Model.Baseline.Value - scroll.Offset.Y - 160) / graph.Model.ScaleY.Value,
+            Is.EqualTo(value).Within(0.01)
+        );
         var before = scroll.Offset;
         MediaTime playheadBeforePan = graph.Model.CurrentTime.Value;
         graph.Window.MouseDown(pointer, MouseButton.Middle);
@@ -776,7 +966,9 @@ public class GraphEditorInteractionTests
         double left = graph.First.KeyTime.Value.TimeToPixel((float)scale);
         double right = graph.Second.KeyTime.Value.TimeToPixel((float)scale);
         var easing = (SplineEasing)graph.Second.Easing.Value;
-        var handle = panel.TranslatePoint(new Point(left + easing.X1 * (right - left), graph.Model.Baseline.Value), graph.Window)!.Value;
+        var handle = panel
+            .TranslatePoint(new Point(left + easing.X1 * (right - left), graph.Model.Baseline.Value), graph.Window)!
+            .Value;
         graph.HitTest(handle);
         graph.Drag(handle, handle + new Vector(25, 0), RawInputModifiers.Alt);
         Assert.That(easing.X1, Is.GreaterThan(1f / 3));
@@ -796,7 +988,8 @@ public class GraphEditorInteractionTests
         graph.Click(graph.Position(graph.Second), RawInputModifiers.Shift);
         int undo = graph.Model.HistoryManager.UndoCount;
         // Bottom-right corner is away from both keyframes and their direction handles.
-        Point first = graph.Position(graph.First), second = graph.Position(graph.Second);
+        Point first = graph.Position(graph.First),
+            second = graph.Position(graph.Second);
         graph.Drag(new Point(second.X, first.Y), new Point(second.X + 75, first.Y + 50));
         Assert.That(graph.Second.KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
         Assert.That(graph.First.Value.Value, Is.EqualTo(0).Within(0.001));
@@ -814,7 +1007,10 @@ public class GraphEditorInteractionTests
     [TestCase("scale", true)]
     [TestCase("element", false)]
     [TestCase("element", true)]
-    public async Task Selection_box_tracks_external_horizontal_changes_and_transforms_the_current_span(string change, bool light)
+    public async Task Selection_box_tracks_external_horizontal_changes_and_transforms_the_current_span(
+        string change,
+        bool light
+    )
     {
         using var graph = await GraphScope.CreateAsync(light);
         // Linear segments do not emit control-point changes when their width changes.
@@ -887,13 +1083,16 @@ public class GraphEditorInteractionTests
         graph.Model.HistoryManager.Commit();
         graph.Second.Value.Value = 300;
         graph.Model.HistoryManager.Commit();
-        if (redo) graph.Model.HistoryManager.Undo();
+        if (redo)
+            graph.Model.HistoryManager.Undo();
         float before = graph.Second.Value.Value;
         bool? playingWhenMoved = null;
-        using IDisposable watch = graph.Second.Value.GetObservable()
+        using IDisposable watch = graph
+            .Second.Value.GetObservable()
             .Subscribe(value =>
             {
-                if (value != before) playingWhenMoved ??= editor.Player.IsPlaying.Value;
+                if (value != before)
+                    playingWhenMoved ??= editor.Player.IsPlaying.Value;
             });
         editor.Player.IsPlaying.Value = true;
 
@@ -909,18 +1108,32 @@ public class GraphEditorInteractionTests
         });
     }
 
-    private static PointerDeltaEventArgs Pinch(GraphScope graph, Point point, double delta, KeyModifiers modifiers = KeyModifiers.None)
+    private static PointerDeltaEventArgs Pinch(
+        GraphScope graph,
+        Point point,
+        double delta,
+        KeyModifiers modifiers = KeyModifiers.None
+    )
     {
         graph.HitTest(point);
         IInputElement source = graph.Window.InputHitTest(point)!;
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
-        var args = new PointerDeltaEventArgs(InputElement.PointerTouchPadGestureMagnifyEvent,
-            source, pointer, graph.Window, point, 1, default, modifiers, new Vector(delta, delta));
+        var args = new PointerDeltaEventArgs(
+            InputElement.PointerTouchPadGestureMagnifyEvent,
+            source,
+            pointer,
+            graph.Window,
+            point,
+            1,
+            default,
+            modifiers,
+            new Vector(delta, delta)
+        );
         source.RaiseEvent(args);
         HeadlessTestHelpers.Render();
         return args;
     }
 
-    private static IKeyFrame[] Selected(GraphScope graph) => graph.Model.SelectedView.Value!.KeyFrames
-        .Where(x => x.IsSelected.Value).Select(x => x.Model).ToArray();
+    private static IKeyFrame[] Selected(GraphScope graph) =>
+        graph.Model.SelectedView.Value!.KeyFrames.Where(x => x.IsSelected.Value).Select(x => x.Model).ToArray();
 }

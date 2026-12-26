@@ -1,4 +1,5 @@
 ﻿using Beutl.Media.Decoding;
+
 namespace Beutl.Engine;
 
 /// <summary>A source that plays a timeline of its own, such as a media file or a referenced scene.</summary>
@@ -43,6 +44,7 @@ public interface ITimeMappedSource : ISplittable
     /// <remarks>Editors pass how far the back piece must advance to continue where the front piece stopped.</remarks>
     void ISplittable.NotifySplitted(bool backward, MediaTime startDelta, MediaTime durationDelta)
     {
-        if (backward) OffsetPosition.Value += startDelta;
+        if (backward)
+            OffsetPosition.Value += startDelta;
     }
 }

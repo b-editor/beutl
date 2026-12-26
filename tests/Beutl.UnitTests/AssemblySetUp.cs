@@ -23,9 +23,7 @@ public sealed class AssemblySetUp
         DeviceKeyProtector.Default = new DeviceKeyProtector(cipher: null);
         ChipKeys.Default = null;
 
-        Assert.That(
-            GlobalConfiguration.DefaultFilePath,
-            Is.EqualTo(Path.Combine(home, "settings.json")));
+        Assert.That(GlobalConfiguration.DefaultFilePath, Is.EqualTo(Path.Combine(home, "settings.json")));
     }
 
     [OneTimeTearDown]

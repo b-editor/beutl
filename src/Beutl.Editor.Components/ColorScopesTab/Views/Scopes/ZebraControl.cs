@@ -14,13 +14,15 @@ namespace Beutl.Editor.Components.ColorScopesTab.Views.Scopes;
 /// </summary>
 public sealed class ZebraControl : ImageOverlayScopeBase
 {
-    public static readonly DirectProperty<ZebraControl, float> HighThresholdProperty =
-        AvaloniaProperty.RegisterDirect<ZebraControl, float>(
-            nameof(HighThreshold), o => o.HighThreshold, (o, v) => o.HighThreshold = v, 0.95f);
+    public static readonly DirectProperty<ZebraControl, float> HighThresholdProperty = AvaloniaProperty.RegisterDirect<
+        ZebraControl,
+        float
+    >(nameof(HighThreshold), o => o.HighThreshold, (o, v) => o.HighThreshold = v, 0.95f);
 
-    public static readonly DirectProperty<ZebraControl, float> LowThresholdProperty =
-        AvaloniaProperty.RegisterDirect<ZebraControl, float>(
-            nameof(LowThreshold), o => o.LowThreshold, (o, v) => o.LowThreshold = v, 0.03f);
+    public static readonly DirectProperty<ZebraControl, float> LowThresholdProperty = AvaloniaProperty.RegisterDirect<
+        ZebraControl,
+        float
+    >(nameof(LowThreshold), o => o.LowThreshold, (o, v) => o.LowThreshold = v, 0.03f);
 
     private float _highThreshold = 0.95f;
     private float _lowThreshold = 0.03f;
@@ -65,12 +67,18 @@ public sealed class ZebraControl : ImageOverlayScopeBase
         float high = _highThreshold;
         float low = _lowThreshold;
 
-        BtlBitmap lumaBitmap = ScopeBitmaps.ToRgbaF16(source, lumaColorSpace, BitmapAlphaType.Unpremul, out bool disposeLuma);
+        BtlBitmap lumaBitmap = ScopeBitmaps.ToRgbaF16(
+            source,
+            lumaColorSpace,
+            BitmapAlphaType.Unpremul,
+            out bool disposeLuma
+        );
         // The luma bitmap doubles as the display bitmap when the scope measures in sRGB.
         bool disposeDisplay = false;
-        BtlBitmap displayBitmap = lumaBitmap.ColorSpace == displayColorSpace
-            ? lumaBitmap
-            : ScopeBitmaps.ToRgbaF16(source, displayColorSpace, BitmapAlphaType.Unpremul, out disposeDisplay);
+        BtlBitmap displayBitmap =
+            lumaBitmap.ColorSpace == displayColorSpace
+                ? lumaBitmap
+                : ScopeBitmaps.ToRgbaF16(source, displayColorSpace, BitmapAlphaType.Unpremul, out disposeDisplay);
 
         try
         {
@@ -94,11 +102,23 @@ public sealed class ZebraControl : ImageOverlayScopeBase
 
                 for (int x = 0; x < sourceWidth; x++)
                 {
-                    ScopeBitmaps.ReadUnpremultiplied(in lumaRow[x], lumaPremul, out float lr, out float lg, out float lb);
+                    ScopeBitmaps.ReadUnpremultiplied(
+                        in lumaRow[x],
+                        lumaPremul,
+                        out float lr,
+                        out float lg,
+                        out float lb
+                    );
                     float luma = ScopeBitmaps.Luma(lr, lg, lb);
                     float yNorm = Math.Clamp(luma * invHdr, 0f, 1f);
 
-                    ScopeBitmaps.ReadUnpremultiplied(in dispRow[x], displayPremul, out float dr, out float dg, out float db);
+                    ScopeBitmaps.ReadUnpremultiplied(
+                        in dispRow[x],
+                        displayPremul,
+                        out float dr,
+                        out float dg,
+                        out float db
+                    );
 
                     bool over = yNorm >= high;
                     bool under = yNorm <= low;

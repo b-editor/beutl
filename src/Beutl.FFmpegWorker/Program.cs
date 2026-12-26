@@ -51,7 +51,12 @@ internal static class Program
         }
 
         // パイプ接続
-        using var pipeClient = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var pipeClient = new NamedPipeClientStream(
+            ".",
+            pipeName,
+            PipeDirection.InOut,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+        );
         try
         {
             await pipeClient.ConnectAsync(30000);
@@ -66,17 +71,21 @@ internal static class Program
         {
             // 受信ループ / Dispose 異常系の診断は WorkerLog 経由でホストに送る。
             // DroppedResponseHandler はワーカー側が多重化モードを使わないため未設定。
-            DiagnosticLogger = WorkerLog.Error
+            DiagnosticLogger = WorkerLog.Error,
         };
 
         // ハンドシェイク送信（プロトコルバージョンと、読み込んだFFmpegを含む）
         await connection.SendAsync(
-            Beutl.FFmpegIpc.Protocol.IpcMessage.Create(0, Beutl.FFmpegIpc.Protocol.MessageType.HandshakeAck,
+            Beutl.FFmpegIpc.Protocol.IpcMessage.Create(
+                0,
+                Beutl.FFmpegIpc.Protocol.MessageType.HandshakeAck,
                 new Beutl.FFmpegIpc.Protocol.Messages.HandshakeMessage
                 {
                     LibraryVersion = FFmpegLoaderWorker.Version,
                     LibraryDirectory = FFmpegLoaderWorker.LibraryDirectory,
-                }));
+                }
+            )
+        );
 
         // メッセージループ
         using var host = new WorkerHost(connection);
@@ -85,8 +94,7 @@ internal static class Program
         return 0;
     }
 
-    private static bool TryParseArguments(
-        string[] args, [NotNullWhen(true)] out string? pipeName, out int parentPid)
+    private static bool TryParseArguments(string[] args, [NotNullWhen(true)] out string? pipeName, out int parentPid)
     {
         pipeName = null;
         parentPid = -1;
@@ -134,7 +142,10 @@ internal static class Program
         }
 
         // CancellationTokenでグレースフルにシャットダウン
-        try { s_shutdownCts.Cancel(); }
+        try
+        {
+            s_shutdownCts.Cancel();
+        }
         catch (ObjectDisposedException) { }
     }
 }

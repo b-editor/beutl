@@ -6,10 +6,7 @@ namespace Beutl.Services;
 
 internal partial class VersionControlCoordinator
 {
-    private Task<bool> RunRestoreCycleAsync(
-        string sha,
-        string? branchName,
-        CancellationToken cancellationToken)
+    private Task<bool> RunRestoreCycleAsync(string sha, string? branchName, CancellationToken cancellationToken)
     {
         return RunProjectTransitionCycleAsync(
             async transition =>
@@ -19,17 +16,21 @@ internal partial class VersionControlCoordinator
                 IProjectVersionControlBackend ownedService = GetTrackedBackend();
                 return await ExecuteExclusiveOnUiThreadAsync(
                     ownedService,
-                    service => RestoreWithinTransactionAsync(
-                        service,
-                        sha,
-                        branchName,
-                        project,
-                        projectFile,
-                        transition,
-                        cancellationToken),
-                    cancellationToken);
+                    service =>
+                        RestoreWithinTransactionAsync(
+                            service,
+                            sha,
+                            branchName,
+                            project,
+                            projectFile,
+                            transition,
+                            cancellationToken
+                        ),
+                    cancellationToken
+                );
             },
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     private async Task<bool> RestoreWithinTransactionAsync(
@@ -39,28 +40,21 @@ internal partial class VersionControlCoordinator
         Project project,
         string projectFile,
         ProjectService.ProjectTransitionScope transition,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!EnsureNoOtherProjectInWorktree())
         {
             return false;
         }
 
-        if (!await CheckRestorePreconditionsAsync(
-                service,
-                sha,
-                branchName,
-                projectFile,
-                cancellationToken))
+        if (!await CheckRestorePreconditionsAsync(service, sha, branchName, projectFile, cancellationToken))
         {
             return false;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        if (branchName is not null
-            && !await service.CanCreateBranchAsync(
-                branchName,
-                CancellationToken.None))
+        if (branchName is not null && !await service.CanCreateBranchAsync(branchName, CancellationToken.None))
         {
             return false;
         }
@@ -73,10 +67,7 @@ internal partial class VersionControlCoordinator
         using IDisposable editorSuspension = SuspendEditorsBehindActivity(ProjectLifecycleActivity.RestoringVersion);
         if (!await TrySaveOpenProjectAsync(project, CancellationToken.None))
         {
-            PublishNotification(() =>
-                _notifications.ShowError(
-                    Strings.VersionControl,
-                    MessageStrings.OperationFailed));
+            PublishNotification(() => _notifications.ShowError(Strings.VersionControl, MessageStrings.OperationFailed));
             return false;
         }
 
@@ -90,16 +81,14 @@ internal partial class VersionControlCoordinator
             service,
             status,
             RestoreSafetySnapshotMessage,
-            "The branch ref changed while the restore safety snapshot was committed.");
+            "The branch ref changed while the restore safety snapshot was committed."
+        );
         if (originalTip is null)
         {
             return false;
         }
 
-        if (branchName is not null
-            && !await service.CanCreateBranchAsync(
-                branchName,
-                CancellationToken.None))
+        if (branchName is not null && !await service.CanCreateBranchAsync(branchName, CancellationToken.None))
         {
             return false;
         }
@@ -110,10 +99,7 @@ internal partial class VersionControlCoordinator
         // smudge filter would download missing objects there - a stalled endpoint would
         // strand the closed project. Pull them in first, while the operation is still
         // cancellable and the project is still open.
-        await service.PrefetchCommitLfsObjectsAsync(
-            sha,
-            LfsPrefetchScope.ProjectPathspec,
-            cancellationToken);
+        await service.PrefetchCommitLfsObjectsAsync(sha, LfsPrefetchScope.ProjectPathspec, cancellationToken);
         try
         {
             await CloseProjectForOperationAsync(transition, CancellationToken.None);
@@ -125,17 +111,15 @@ internal partial class VersionControlCoordinator
                 // enclosing repository it would roll back files outside the project and could
                 // overwrite ignored ones. Branch from the current tip instead and restore only
                 // the project tree on top of it.
-                await service.CreateBranchAsync(
-                    branchName,
-                    originalTip.Commit,
-                    CancellationToken.None);
+                await service.CreateBranchAsync(branchName, originalTip.Commit, CancellationToken.None);
             }
 
             CommitResult restoreResult = await service.RestoreProjectTreeAsync(
                 sha,
                 GetRestoreCommitMessage(sha),
                 SnapshotKind.Restore,
-                CancellationToken.None);
+                CancellationToken.None
+            );
             EnsureAutomaticSnapshotWasNotSkipped(restoreResult);
             restoreCommitted = restoreResult is CommitResult.Committed;
 
@@ -153,7 +137,8 @@ internal partial class VersionControlCoordinator
                     originalTip,
                     revertCommittedRestore: restoreCommitted && branchName is null,
                     transition,
-                    projectFile);
+                    projectFile
+                );
             }
 
             if (recoveryFailure is null && returnedToOriginalBranch && branchName is not null)
@@ -167,8 +152,7 @@ internal partial class VersionControlCoordinator
                 return false;
             }
 
-            if (ex is OperationCanceledException
-                && cancellationToken.IsCancellationRequested)
+            if (ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
@@ -187,20 +171,15 @@ internal partial class VersionControlCoordinator
         string sha,
         string? branchName,
         string projectFile,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        if (branchName is not null
-            && !await service.CanCreateBranchAsync(
-                branchName,
-                cancellationToken))
+        if (branchName is not null && !await service.CanCreateBranchAsync(branchName, cancellationToken))
         {
             return false;
         }
 
-        if (!await service.RevisionContainsProjectFileAsync(
-                sha,
-                projectFile,
-                cancellationToken))
+        if (!await service.RevisionContainsProjectFileAsync(sha, projectFile, cancellationToken))
         {
             PublishNotification(() =>
                 _notifications.ShowWarning(
@@ -208,7 +187,10 @@ internal partial class VersionControlCoordinator
                     string.Format(
                         System.Globalization.CultureInfo.CurrentCulture,
                         Strings.VersionControl_RevisionMissingProject,
-                        GetShortSha(sha))));
+                        GetShortSha(sha)
+                    )
+                )
+            );
             return false;
         }
 
@@ -226,35 +208,30 @@ internal partial class VersionControlCoordinator
         return $"beutl: restore project state from {GetShortSha(sha)}";
     }
 
-    private void PublishUnrecoveredRestoreFailure(
-        Exception exception,
-        Exception recoveryFailure,
-        string sha)
+    private void PublishUnrecoveredRestoreFailure(Exception exception, Exception recoveryFailure, string sha)
     {
-        var combined = new AggregateException(
-            CombinedFailureMessage,
-            exception,
-            recoveryFailure);
+        var combined = new AggregateException(CombinedFailureMessage, exception, recoveryFailure);
         _logger.LogError(
             combined,
             "Failed to restore project version {Commit}, and the original state could not be recovered.",
-            sha);
+            sha
+        );
         PublishNotification(() =>
             _notifications.ShowError(
                 Strings.VersionControl_ErrorTitle,
                 string.Format(
                     Strings.VersionControl_RecoveryFailed,
                     GetErrorText(exception),
-                    GetErrorText(recoveryFailure))));
+                    GetErrorText(recoveryFailure)
+                )
+            )
+        );
     }
 
     private void PublishRestoreFailure(Exception exception, string sha)
     {
         _logger.LogError(exception, "Failed to restore project version {Commit}.", sha);
-        PublishNotification(() =>
-            _notifications.ShowError(
-                Strings.VersionControl_ErrorTitle,
-                GetErrorText(exception)));
+        PublishNotification(() => _notifications.ShowError(Strings.VersionControl_ErrorTitle, GetErrorText(exception)));
     }
 
     // Brings the closed project back to where the operation started and reopens it. When HEAD
@@ -268,18 +245,16 @@ internal partial class VersionControlCoordinator
         CheckedOutBranchTip originalTip,
         bool revertCommittedRestore,
         ProjectService.ProjectTransitionScope transition,
-        string projectFile)
+        string projectFile
+    )
     {
         bool returnedToOriginalBranch = false;
         try
         {
-            CheckedOutBranchTip currentTip = await service.GetCheckedOutBranchTipAsync(
-                CancellationToken.None);
+            CheckedOutBranchTip currentTip = await service.GetCheckedOutBranchTipAsync(CancellationToken.None);
             if (!string.Equals(currentTip.RefName, originalTip.RefName, StringComparison.Ordinal))
             {
-                await service.SwitchBranchAsync(
-                    GetLocalBranchName(originalTip.RefName),
-                    CancellationToken.None);
+                await service.SwitchBranchAsync(GetLocalBranchName(originalTip.RefName), CancellationToken.None);
                 returnedToOriginalBranch = true;
             }
             else if (revertCommittedRestore)
@@ -288,7 +263,8 @@ internal partial class VersionControlCoordinator
                     originalTip.Commit,
                     RestoreRecoveryMessage,
                     SnapshotKind.Recovery,
-                    CancellationToken.None);
+                    CancellationToken.None
+                );
                 EnsureAutomaticSnapshotWasNotSkipped(recovery);
             }
         }
@@ -310,23 +286,23 @@ internal partial class VersionControlCoordinator
 
     private void PublishRetainedRestoreBranchWarning(string branchName)
     {
-        _logger.LogWarning(
-            "Retained failed restore branch {Branch} for manual cleanup.",
-            branchName);
+        _logger.LogWarning("Retained failed restore branch {Branch} for manual cleanup.", branchName);
         PublishNotification(() =>
             _notifications.ShowWarning(
                 Strings.VersionControl,
                 string.Format(
                     CultureInfo.CurrentCulture,
                     Strings.VersionControl_RestoreBranchRetainedFormat,
-                    branchName)));
+                    branchName
+                )
+            )
+        );
     }
 
     private static string GetLocalBranchName(string refName)
     {
         const string Prefix = "refs/heads/";
-        if (!refName.StartsWith(Prefix, StringComparison.Ordinal)
-            || refName.Length == Prefix.Length)
+        if (!refName.StartsWith(Prefix, StringComparison.Ordinal) || refName.Length == Prefix.Length)
         {
             throw new ArgumentException("A local branch ref is required.", nameof(refName));
         }

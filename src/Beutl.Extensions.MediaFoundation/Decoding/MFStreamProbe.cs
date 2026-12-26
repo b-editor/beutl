@@ -3,8 +3,10 @@ using Vortice.MediaFoundation;
 
 #if MF_BUILD_IN
 namespace Beutl.Embedding.MediaFoundation.Decoding;
+
 #else
 namespace Beutl.Extensions.MediaFoundation.Decoding;
+
 #endif
 
 internal static class MFStreamProbe
@@ -20,8 +22,8 @@ internal static class MFStreamProbe
         return FindStreamIndex(sourceReader, MediaTypeGuids.Audio) != -1;
     }
 
-    public static int FindVideoStreamIndex(IMFSourceReader sourceReader)
-        => FindStreamIndex(sourceReader, MediaTypeGuids.Video);
+    public static int FindVideoStreamIndex(IMFSourceReader sourceReader) =>
+        FindStreamIndex(sourceReader, MediaTypeGuids.Video);
 
     private static int FindStreamIndex(IMFSourceReader sourceReader, Guid majorType)
     {

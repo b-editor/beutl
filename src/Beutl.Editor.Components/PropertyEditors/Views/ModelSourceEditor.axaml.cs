@@ -23,8 +23,7 @@ public partial class ModelSourceEditor : UserControl
             AssimpString str = default;
             assimp.GetExtensionList(ref str);
 
-            s_modelExtensions = str.ToString()
-                .Split(';').Select(s => s.StartsWith("*.") ? s : $"*.{s}").ToArray();
+            s_modelExtensions = str.ToString().Split(';').Select(s => s.StartsWith("*.") ? s : $"*.{s}").ToArray();
         }
         catch
         {
@@ -39,7 +38,7 @@ public partial class ModelSourceEditor : UserControl
 
         FileEditor.OpenOptions = new FilePickerOpenOptions
         {
-            FileTypeFilter = [new FilePickerFileType(Strings.ModelFile) { Patterns = s_modelExtensions }]
+            FileTypeFilter = [new FilePickerFileType(Strings.ModelFile) { Patterns = s_modelExtensions }],
         };
         FileEditor.ValueConfirmed += FileEditorOnValueConfirmed;
         FileEditor.PropertyChanged += FileEditorOnPropertyChanged;
@@ -50,12 +49,13 @@ public partial class ModelSourceEditor : UserControl
     private string? _loadingPath;
 
     // テストから差し替え・完了待ちをするために公開している
-    internal Func<Uri, ModelSource> ReadModel { get; set; } = static uri =>
-    {
-        var source = new ModelSource();
-        source.ReadFrom(uri);
-        return source;
-    };
+    internal Func<Uri, ModelSource> ReadModel { get; set; } =
+        static uri =>
+        {
+            var source = new ModelSource();
+            source.ReadFrom(uri);
+            return source;
+        };
 
     internal Task LoadingTask { get; private set; } = Task.CompletedTask;
 
@@ -68,9 +68,11 @@ public partial class ModelSourceEditor : UserControl
     // クリアやリセット、Undoなどで読み込み中のファイル以外に変わったら、その読み込みは無効にする
     private void FileEditorOnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == StorageFileEditor.ValueProperty
+        if (
+            e.Property == StorageFileEditor.ValueProperty
             && _loadingPath != null
-            && (e.NewValue as FileInfo)?.FullName != _loadingPath)
+            && (e.NewValue as FileInfo)?.FullName != _loadingPath
+        )
         {
             CancelLoad();
         }
@@ -85,8 +87,10 @@ public partial class ModelSourceEditor : UserControl
 
     private void FileEditorOnValueConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)
     {
-        if (DataContext is not ModelSourceEditorViewModel { IsDisposed: false } vm) return;
-        if (e.NewValue is not FileInfo fi) return;
+        if (DataContext is not ModelSourceEditorViewModel { IsDisposed: false } vm)
+            return;
+        if (e.NewValue is not FileInfo fi)
+            return;
 
         LoadingTask = LoadAsync(vm, fi);
     }
@@ -103,10 +107,13 @@ public partial class ModelSourceEditor : UserControl
         bool IsStale() => version != _loadVersion || vm.IsDisposed;
 
         // 同じパスのまま別のModelSourceに置き換わった場合(Undoなど)も、その読み込みは無効にする
-        IDisposable sourceChanged = vm.Value.Skip(1).Subscribe(_ =>
-        {
-            if (version == _loadVersion) CancelLoad();
-        });
+        IDisposable sourceChanged = vm
+            .Value.Skip(1)
+            .Subscribe(_ =>
+            {
+                if (version == _loadVersion)
+                    CancelLoad();
+            });
 
         try
         {
@@ -115,7 +122,8 @@ public partial class ModelSourceEditor : UserControl
             await _importGate.WaitAsync();
             try
             {
-                if (IsStale()) return;
+                if (IsStale())
+                    return;
 
                 var uri = UriHelper.CreateFromPath(fi.FullName);
                 newValue = await Task.Run(() => ReadModel(uri));
@@ -125,7 +133,8 @@ public partial class ModelSourceEditor : UserControl
                 _importGate.Release();
             }
 
-            if (IsStale()) return;
+            if (IsStale())
+                return;
 
             _loadingPath = null;
             sourceChanged.Dispose();
@@ -133,7 +142,8 @@ public partial class ModelSourceEditor : UserControl
         }
         catch (Exception ex)
         {
-            if (IsStale()) return;
+            if (IsStale())
+                return;
 
             _loadingPath = null;
             FileEditor.Value = vm.FileInfo.Value;

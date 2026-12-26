@@ -42,7 +42,8 @@ public class ProxyEvictionTests
             pinned.Source,
             pinned.Preset,
             pinned.OriginalLogicalFrameSize,
-            pinned.ProxyDecodedFrameSize);
+            pinned.ProxyDecodedFrameSize
+        );
         using IDisposable pin = resolver.Pin(resolution);
         var service = new ProxyEvictionService(store, resolver, maxTotalBytes: 7);
 
@@ -84,18 +85,22 @@ public class ProxyEvictionTests
         ProxyEntry old = Register(store, root, "old.mp4", DateTime.UtcNow.AddMinutes(-10), 7);
         ProxyEntry next = Register(store, root, "next.mp4", DateTime.UtcNow, 7);
         var resolver = new ProxyResolver(store);
-        var resolution = new ProxyResolution(Path.Combine(root, old.ProxyFileRelative), old.Source, old.Preset,
-            old.OriginalLogicalFrameSize, old.ProxyDecodedFrameSize);
+        var resolution = new ProxyResolution(
+            Path.Combine(root, old.ProxyFileRelative),
+            old.Source,
+            old.Preset,
+            old.OriginalLogicalFrameSize,
+            old.ProxyDecodedFrameSize
+        );
         IDisposable? latePin = null;
         int generationChecks = 0;
-        var service = new ProxyEvictionService(store, resolver, maxTotalBytes: 7,
-            isGenerationActive: (source, _, _) =>
-            {
-                // The second probe runs after the final pin check, just before Delete.
-                if (source == old.Source && ++generationChecks == 2)
-                    latePin = resolver.Pin(resolution);
-                return false;
-            });
+        var service = new ProxyEvictionService(store, resolver, maxTotalBytes: 7, isGenerationActive: (source, _, _) =>
+        {
+            // The second probe runs after the final pin check, just before Delete.
+            if (source == old.Source && ++generationChecks == 2)
+                latePin = resolver.Pin(resolution);
+            return false;
+        });
 
         try
         {
@@ -103,7 +108,11 @@ public class ProxyEvictionTests
             Assert.Multiple(() =>
             {
                 Assert.That(latePin, Is.Not.Null);
-                Assert.That(result.RemovedCount, Is.EqualTo(2), "retaining the first file must not stop eviction before the cap is met");
+                Assert.That(
+                    result.RemovedCount,
+                    Is.EqualTo(2),
+                    "retaining the first file must not stop eviction before the cap is met"
+                );
                 Assert.That(result.ReclaimedBytes, Is.EqualTo(7));
                 Assert.That(File.Exists(Path.Combine(root, old.ProxyFileRelative)), Is.True);
                 Assert.That(File.Exists(Path.Combine(root, next.ProxyFileRelative)), Is.False);
@@ -135,8 +144,11 @@ public class ProxyEvictionTests
         Assert.Multiple(() =>
         {
             Assert.That(result.RemovedCount, Is.EqualTo(1), "the index entry is still removed");
-            Assert.That(result.ReclaimedBytes, Is.EqualTo(0),
-                "a proxy whose file survived the delete must not be credited as reclaimed disk");
+            Assert.That(
+                result.ReclaimedBytes,
+                Is.EqualTo(0),
+                "a proxy whose file survived the delete must not be credited as reclaimed disk"
+            );
             Assert.That(File.Exists(Path.Combine(root, "survives.mp4")), Is.True, "the orphan file remains on disk");
         });
     }
@@ -149,11 +161,9 @@ public class ProxyEvictionTests
         // The open-project proxy is the OLDEST, so pure LRU would reap it first.
         ProxyEntry openProject = Register(store, root, "open.mp4", DateTime.UtcNow.AddMinutes(-10), 7);
         ProxyEntry unrelated = Register(store, root, "other.mp4", DateTime.UtcNow, 7);
-        var service = new ProxyEvictionService(
-            store,
-            resolver: null,
-            maxTotalBytes: 7,
-            openProjectSourceProvider: () => new HashSet<string> { openProject.Source.AbsolutePath });
+        var service = new ProxyEvictionService(store, resolver: null, maxTotalBytes: 7, openProjectSourceProvider: () =>
+            new HashSet<string> { openProject.Source.AbsolutePath }
+        );
 
         ProxyEvictionResult result = service.Sweep();
 
@@ -177,7 +187,14 @@ public class ProxyEvictionTests
 
         var store = new ProxyStore(root);
         // The in-project proxy is the OLDEST, so pure LRU would reap it first.
-        ProxyEntry inProject = RegisterForSource(store, root, inProjectSource, "in.mp4", DateTime.UtcNow.AddMinutes(-10), 7);
+        ProxyEntry inProject = RegisterForSource(
+            store,
+            root,
+            inProjectSource,
+            "in.mp4",
+            DateTime.UtcNow.AddMinutes(-10),
+            7
+        );
         ProxyEntry unrelated = Register(store, root, "other.mp4", DateTime.UtcNow, 7);
 
         // Drive the real collection path CollectOpenProjectSources uses.
@@ -185,11 +202,9 @@ public class ProxyEvictionTests
         graph.AddChild(new TestEngineObjectWithFileSource(new TestFileSource(new Uri(inProjectSource))));
         IReadOnlySet<string> collected = ProxySourceEnumerator.EnumerateFileSources(graph);
 
-        var service = new ProxyEvictionService(
-            store,
-            resolver: null,
-            maxTotalBytes: 7,
-            openProjectSourceProvider: () => collected);
+        var service = new ProxyEvictionService(store, resolver: null, maxTotalBytes: 7, openProjectSourceProvider: () =>
+            collected
+        );
 
         ProxyEvictionResult result = service.Sweep();
 
@@ -208,7 +223,8 @@ public class ProxyEvictionTests
         var store = new ProxyStore(ProxyTestScope.CreateRoot());
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new ProxyEvictionService(store, resolver: null, maxTotalBytes: -1));
+            new ProxyEvictionService(store, resolver: null, maxTotalBytes: -1)
+        );
     }
 
     // A runtime cap change must take effect on the next sweep: CapOverage reads the cap through the
@@ -247,7 +263,8 @@ public class ProxyEvictionTests
             store,
             resolver: null,
             maxTotalBytes: 7,
-            isGenerationActive: (source, preset, _) => (source, preset) == (generating.Source, generating.Preset));
+            isGenerationActive: (source, preset, _) => (source, preset) == (generating.Source, generating.Preset)
+        );
 
         ProxyEvictionResult result = service.Sweep();
 
@@ -275,8 +292,8 @@ public class ProxyEvictionTests
             resolver: null,
             maxTotalBytes: 0,
             isGenerationActive: (source, preset, _) =>
-                store.TryGet(first.Source, first.Preset) is null
-                && (source, preset) == (second.Source, second.Preset));
+                store.TryGet(first.Source, first.Preset) is null && (source, preset) == (second.Source, second.Preset)
+        );
 
         ProxyEvictionResult result = service.Sweep();
 
@@ -284,8 +301,11 @@ public class ProxyEvictionTests
         {
             Assert.That(result.RemovedCount, Is.EqualTo(1), "only the first (idle) candidate is evicted");
             Assert.That(store.TryGet(first.Source, first.Preset), Is.Null);
-            Assert.That(store.TryGet(second.Source, second.Preset), Is.Not.Null,
-                "the candidate whose regenerate was queued mid-sweep must be spared");
+            Assert.That(
+                store.TryGet(second.Source, second.Preset),
+                Is.Not.Null,
+                "the candidate whose regenerate was queued mid-sweep must be spared"
+            );
         });
     }
 
@@ -296,16 +316,10 @@ public class ProxyEvictionTests
         var store = new ProxyStore(root);
         ProxyEntry olderOpen = Register(store, root, "older.mp4", DateTime.UtcNow.AddMinutes(-10), 7);
         ProxyEntry newerOpen = Register(store, root, "newer.mp4", DateTime.UtcNow, 7);
-        var protectedSet = new HashSet<string>
-        {
-            olderOpen.Source.AbsolutePath,
-            newerOpen.Source.AbsolutePath,
-        };
-        var service = new ProxyEvictionService(
-            store,
-            resolver: null,
-            maxTotalBytes: 7,
-            openProjectSourceProvider: () => protectedSet);
+        var protectedSet = new HashSet<string> { olderOpen.Source.AbsolutePath, newerOpen.Source.AbsolutePath };
+        var service = new ProxyEvictionService(store, resolver: null, maxTotalBytes: 7, openProjectSourceProvider: () =>
+            protectedSet
+        );
 
         ProxyEvictionResult result = service.Sweep();
 
@@ -331,7 +345,8 @@ public class ProxyEvictionTests
             // Cap is generous, so only host free-space pressure can drive eviction.
             maxTotalBytes: 1_000_000,
             minFreeDiskBytes: 100,
-            availableFreeSpaceProvider: _ => 90);
+            availableFreeSpaceProvider: _ => 90
+        );
 
         ProxyEvictionResult result = service.SweepForDiskPressure();
 
@@ -358,13 +373,18 @@ public class ProxyEvictionTests
             resolver: null,
             maxTotalBytes: 1_000_000,
             minFreeDiskBytes: 100,
-            availableFreeSpaceProvider: _ => 85); // shortfall 15
+            availableFreeSpaceProvider: _ => 85
+        ); // shortfall 15
 
         ProxyEvictionResult result = service.SweepForDiskPressure();
 
         Assert.Multiple(() =>
         {
-            Assert.That(store.TryGet(real.Source, real.Preset), Is.Null, "the sweep must reach the real file the missing one couldn't free");
+            Assert.That(
+                store.TryGet(real.Source, real.Preset),
+                Is.Null,
+                "the sweep must reach the real file the missing one couldn't free"
+            );
             Assert.That(result.ReclaimedBytes, Is.EqualTo(20), "only the actually-freed on-disk bytes are reported");
             Assert.That(store.TryGet(missing.Source, missing.Preset), Is.Null);
         });
@@ -383,7 +403,8 @@ public class ProxyEvictionTests
             maxTotalBytes: 1_000_000,
             // Shortfall (1000 - 100 = 900) far exceeds the 10 bytes that could be reclaimed.
             minFreeDiskBytes: 1000,
-            availableFreeSpaceProvider: _ => 100);
+            availableFreeSpaceProvider: _ => 100
+        );
 
         ProxyEvictionResult result = service.SweepForDiskPressure();
 
@@ -407,7 +428,8 @@ public class ProxyEvictionTests
             resolver: null,
             maxTotalBytes: 1_000_000,
             minFreeDiskBytes: 100,
-            availableFreeSpaceProvider: _ => 500);
+            availableFreeSpaceProvider: _ => 500
+        );
 
         ProxyEvictionResult result = service.SweepForDiskPressure();
 
@@ -433,7 +455,8 @@ public class ProxyEvictionTests
             // cap overage should be reclaimed rather than over-evicting.
             maxTotalBytes: 7,
             minFreeDiskBytes: 1000,
-            availableFreeSpaceProvider: _ => 0);
+            availableFreeSpaceProvider: _ => 0
+        );
 
         ProxyEvictionResult result = service.SweepForDiskPressure();
 
@@ -462,8 +485,11 @@ public class ProxyEvictionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(store.DeleteCalls, Is.EqualTo(0),
-                "a candidate whose current entry was regenerated since collection must not be deleted");
+            Assert.That(
+                store.DeleteCalls,
+                Is.EqualTo(0),
+                "a candidate whose current entry was regenerated since collection must not be deleted"
+            );
             Assert.That(result.RemovedCount, Is.EqualTo(0));
         });
     }
@@ -498,7 +524,13 @@ public class ProxyEvictionTests
     }
 
     private static ProxyEntry RegisterForSource(
-        ProxyStore store, string root, string sourcePath, string fileName, DateTime lastUsed, int bytes)
+        ProxyStore store,
+        string root,
+        string sourcePath,
+        string fileName,
+        DateTime lastUsed,
+        int bytes
+    )
     {
         string proxyPath = Path.Combine(root, fileName);
         File.WriteAllBytes(proxyPath, Enumerable.Repeat((byte)1, bytes).ToArray());
@@ -513,7 +545,8 @@ public class ProxyEvictionTests
             new PixelSize(25, 25),
             lastUsed,
             lastUsed,
-            null);
+            null
+        );
         store.Register(entry);
         return entry;
     }
@@ -537,9 +570,17 @@ public class ProxyEvictionTests
     {
         public int DeleteCalls { get; private set; }
 
-        public override ProxyEntry? TryGet(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default) => regenerated;
+        public override ProxyEntry? TryGet(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            VideoDeinterlaceOptions deinterlace = default
+        ) => regenerated;
 
-        public override bool Delete(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default)
+        public override bool Delete(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            VideoDeinterlaceOptions deinterlace = default
+        )
         {
             DeleteCalls++;
             return base.Delete(source, preset, deinterlace);

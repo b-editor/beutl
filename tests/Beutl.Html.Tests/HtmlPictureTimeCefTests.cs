@@ -18,8 +18,14 @@ public class HtmlPictureTimeCefTests
 {
     private static readonly (char Letter, byte B, byte G, byte R)[] s_colors =
     [
-        ('R', 0, 0, 255), ('G', 0, 255, 0), ('B', 255, 0, 0), ('Y', 0, 255, 255), ('M', 255, 0, 255), ('C', 255, 255, 0),
-        ('W', 255, 255, 255), ('A', 128, 128, 128),
+        ('R', 0, 0, 255),
+        ('G', 0, 255, 0),
+        ('B', 255, 0, 0),
+        ('Y', 0, 255, 255),
+        ('M', 255, 0, 255),
+        ('C', 255, 255, 0),
+        ('W', 255, 255, 255),
+        ('A', 128, 128, 128),
     ];
 
     private HtmlWorkerProcess? _process;
@@ -43,14 +49,29 @@ public class HtmlPictureTimeCefTests
         // clip that starts at 0.2 s, a data: GIF, a still PNG, a GIF whose pictures ask for no time, the GIF in a clip that follows another
         // (1.1 s) and the GIF in a clip of a nested composition (1.5 s). The times go on and go back, onto the edges of pictures and past
         // the last round of a file.
-        foreach ((double time, string shown) in new[]
-                 {
-                     (0.05, "RRRGWARRR"), (1.25, "YGGBWARGR"), (0.15, "GRRGCAGRR"), (0.85, "RRRBWABRR"), (3.0, "MMBGWARMM"), (0.0, "RRRGWARRR"),
-                     (0.45, "YRRBWAGRR"), (2.0, "MGBGWABGY"), (1.65, "MYBGWAGYG"), (0.35, "BRRBCARRR"), (100.0, "MMBRWAGMM"),
-                 })
+        foreach (
+            (double time, string shown) in new[]
+            {
+                (0.05, "RRRGWARRR"),
+                (1.25, "YGGBWARGR"),
+                (0.15, "GRRGCAGRR"),
+                (0.85, "RRRBWABRR"),
+                (3.0, "MMBGWARMM"),
+                (0.0, "RRRGWARRR"),
+                (0.45, "YRRBWAGRR"),
+                (2.0, "MGBGWABGY"),
+                (1.65, "MYBGWAGYG"),
+                (0.35, "BRRBCARRR"),
+                (100.0, "MMBRWAGMM"),
+            }
+        )
         {
             using HtmlPageFrame frame = await page.RenderAsync(time);
-            Assert.That(Shown(frame, shown.Length), Is.EqualTo(shown), $"at {time} s: {string.Join("; ", frame.Warnings)}");
+            Assert.That(
+                Shown(frame, shown.Length),
+                Is.EqualTo(shown),
+                $"at {time} s: {string.Join("; ", frame.Warnings)}"
+            );
         }
     }
 
@@ -60,13 +81,24 @@ public class HtmlPictureTimeCefTests
         await using HtmlPage page = await OpenAsync("""{"mode":"change"}""");
 
         // The first picture is clip.gif before 1 s, other.gif before 2 s and then a still one, and the seek sets its src every time.
-        foreach ((double time, string shown) in new[]
-                 {
-                     (0.15, "G"), (1.15, "W"), (2.2, "A"), (0.45, "Y"), (1.05, "C"), (0.05, "R"),
-                 })
+        foreach (
+            (double time, string shown) in new[]
+            {
+                (0.15, "G"),
+                (1.15, "W"),
+                (2.2, "A"),
+                (0.45, "Y"),
+                (1.05, "C"),
+                (0.05, "R"),
+            }
+        )
         {
             using HtmlPageFrame frame = await page.RenderAsync(time);
-            Assert.That(Shown(frame, shown.Length), Is.EqualTo(shown), $"at {time} s: {string.Join("; ", frame.Warnings)}");
+            Assert.That(
+                Shown(frame, shown.Length),
+                Is.EqualTo(shown),
+                $"at {time} s: {string.Join("; ", frame.Warnings)}"
+            );
         }
     }
 
@@ -75,9 +107,7 @@ public class HtmlPictureTimeCefTests
     {
         await using HtmlPage page = await OpenAsync("""{"mode":"late"}""");
         // The first seek leaves a timer that gives the first picture other.gif, which runs while clip.gif is still being read.
-        using (await page.RenderAsync(0.05))
-        {
-        }
+        using (await page.RenderAsync(0.05)) { }
 
         using HtmlPageFrame frame = await page.RenderAsync(0.15);
         Assert.That(Shown(frame, 1), Is.EqualTo("W"), string.Join("; ", frame.Warnings));
@@ -105,14 +135,15 @@ public class HtmlPictureTimeCefTests
             }
 
             await using HtmlPage page = await OpenAsync(variablesJson: null, folder);
-            using (await page.RenderAsync(0.05))
-            {
-            }
+            using (await page.RenderAsync(0.05)) { }
 
             // A seek reports what was read before it.
             using HtmlPageFrame frame = await page.RenderAsync(0.15);
             string report = frame.Warnings.Single(x => x.Contains("read: ", StringComparison.Ordinal));
-            long read = long.Parse(report[(report.IndexOf("read: ", StringComparison.Ordinal) + "read: ".Length)..], CultureInfo.InvariantCulture);
+            long read = long.Parse(
+                report[(report.IndexOf("read: ", StringComparison.Ordinal) + "read: ".Length)..],
+                CultureInfo.InvariantCulture
+            );
             Assert.That(read, Is.GreaterThan(0).And.LessThan(new FileInfo(file).Length / 4), report);
         }
         finally
@@ -163,14 +194,16 @@ public class HtmlPictureTimeCefTests
         return text.ToString();
     }
 
-    private Task<HtmlPage> OpenAsync(string? variablesJson, string? folder = null)
-        => new HtmlWorkerClient(_process!).OpenPageAsync(new HtmlPageOptions
-        {
-            RootDirectory = folder ?? CefTestEnvironment.PageFolder("picture-time"),
-            Width = 200,
-            Height = 100,
-            VariablesJson = variablesJson,
-            ReadyTimeout = TimeSpan.FromSeconds(20),
-            FrameTimeout = TimeSpan.FromSeconds(10),
-        });
+    private Task<HtmlPage> OpenAsync(string? variablesJson, string? folder = null) =>
+        new HtmlWorkerClient(_process!).OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = folder ?? CefTestEnvironment.PageFolder("picture-time"),
+                Width = 200,
+                Height = 100,
+                VariablesJson = variablesJson,
+                ReadyTimeout = TimeSpan.FromSeconds(20),
+                FrameTimeout = TimeSpan.FromSeconds(10),
+            }
+        );
 }

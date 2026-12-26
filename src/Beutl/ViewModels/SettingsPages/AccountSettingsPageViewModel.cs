@@ -24,41 +24,37 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
     private bool _disposed;
 
     public AccountSettingsPageViewModel(INotificationService notifications, BeutlApiApplication clients)
-        : this(notifications, clients, null)
-    {
-    }
+        : this(notifications, clients, null) { }
 
     // settingsSync is null when the home's sync files cannot be used; the section then says so.
     // openUri replaces the browser in tests.
-    internal AccountSettingsPageViewModel(INotificationService notifications,
+    internal AccountSettingsPageViewModel(
+        INotificationService notifications,
         BeutlApiApplication clients,
         SettingsSyncService? settingsSync,
         RemoteControlService? remoteControl = null,
-        Action<Uri>? openUri = null)
+        Action<Uri>? openUri = null
+    )
     {
         _notifications = notifications;
         _clients = clients ?? throw new ArgumentNullException(nameof(clients));
         openUri ??= OpenWithShell;
 
-        SigningIn = _cts.Select(x => x != null)
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposables);
+        SigningIn = _cts.Select(x => x != null).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
 
         SignIn = new(SigningIn.Select(x => !x));
         SignInWithGoogle = new(SigningIn.Select(x => !x));
         SignInWithGitHub = new(SigningIn.Select(x => !x));
 
-        SignIn.Subscribe(async () => await SignInCore(null))
-            .DisposeWith(_disposables);
-        SignInWithGoogle.Subscribe(async () => await SignInCore("Google"))
-            .DisposeWith(_disposables);
-        SignInWithGitHub.Subscribe(async () => await SignInCore("GitHub"))
-            .DisposeWith(_disposables);
+        SignIn.Subscribe(async () => await SignInCore(null)).DisposeWith(_disposables);
+        SignInWithGoogle.Subscribe(async () => await SignInCore("Google")).DisposeWith(_disposables);
+        SignInWithGitHub.Subscribe(async () => await SignInCore("GitHub")).DisposeWith(_disposables);
 
         Cancel = new(SigningIn);
         Cancel.Subscribe(() => _cts.Value!.Cancel());
 
-        SignedIn = clients.AuthenticatedUser.Select(x => x != null)
+        SignedIn = clients
+            .AuthenticatedUser.Select(x => x != null)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
@@ -66,19 +62,19 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
         RemoteControl = new RemoteControlSectionViewModel(remoteControl, SignedIn).DisposeWith(_disposables);
 
         // Switch follows only the signed-in user's profile, so a previous account's updates stop reaching the page.
-        ProfileImage = _clients.AuthenticatedUser
-            .Select(x => x?.Profile?.AvatarUrl ?? Observable.ReturnThenNever<string?>(null))
+        ProfileImage = _clients
+            .AuthenticatedUser.Select(x => x?.Profile?.AvatarUrl ?? Observable.ReturnThenNever<string?>(null))
             .Switch()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        Name = _clients.AuthenticatedUser
-            .Select(x => x?.Profile?.Name)
+        Name = _clients
+            .AuthenticatedUser.Select(x => x?.Profile?.Name)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        DisplayName = _clients.AuthenticatedUser
-            .Select(x => x?.Profile?.DisplayName ?? Observable.ReturnThenNever<string?>(null))
+        DisplayName = _clients
+            .AuthenticatedUser.Select(x => x?.Profile?.DisplayName ?? Observable.ReturnThenNever<string?>(null))
             .Switch()
             .CombineLatest(Name, (x, y) => string.IsNullOrEmpty(x) ? y : x)
             .ToReadOnlyReactivePropertySlim()
@@ -89,8 +85,8 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
 
         OpenAccountSettings = new();
         // The site this client talks to, so a build pointed at a local server opens that server's page.
-        OpenAccountSettings.Subscribe(() => openUri(
-                new Uri(new Uri(BeutlApiApplication.BaseUrl, UriKind.Absolute), "account/manage")))
+        OpenAccountSettings
+            .Subscribe(() => openUri(new Uri(new Uri(BeutlApiApplication.BaseUrl, UriKind.Absolute), "account/manage")))
             .DisposeWith(_disposables);
 
         Refresh = new AsyncReactiveCommand(IsLoading.Select(x => !x));
@@ -195,9 +191,7 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
                 _logger.LogError(ex, "An unexpected error has occurred.");
                 Error.Value = MessageStrings.UnexpectedError;
             }
-            catch (OperationCanceledException)
-            {
-            }
+            catch (OperationCanceledException) { }
             finally
             {
                 _cts.Value = null;

@@ -15,12 +15,14 @@ internal static class EnumJsonValueNormalizer
     public static JsonNode Normalize(JsonNode node, Type targetType)
     {
         Type? enumType = GetEnumType(targetType);
-        if (enumType is not null
-            && node is JsonValue value
-            && value.TryGetValue(out string? text))
+        if (enumType is not null && node is JsonValue value && value.TryGetValue(out string? text))
         {
             object enumValue = ParseEnumString(enumType, text);
-            object numericValue = Convert.ChangeType(enumValue, Enum.GetUnderlyingType(enumType), CultureInfo.InvariantCulture);
+            object numericValue = Convert.ChangeType(
+                enumValue,
+                Enum.GetUnderlyingType(enumType),
+                CultureInfo.InvariantCulture
+            );
             return JsonValue.Create(numericValue)!;
         }
 
@@ -53,9 +55,11 @@ internal static class EnumJsonValueNormalizer
             return normalized;
         }
 
-        if (typeof(CoreObject).IsAssignableFrom(actualType)
+        if (
+            typeof(CoreObject).IsAssignableFrom(actualType)
             && actualType.GetConstructor(Type.EmptyTypes) is not null
-            && Activator.CreateInstance(actualType) is CoreObject coreObject)
+            && Activator.CreateInstance(actualType) is CoreObject coreObject
+        )
         {
             foreach (IProperty property in coreObject.Properties)
             {
@@ -104,7 +108,6 @@ internal static class EnumJsonValueNormalizer
             return Enum.Parse(enumType, name);
         }
 
-        throw new JsonException(
-            $"Value '{text}' is not a valid {enumType.FullName} enum name.");
+        throw new JsonException($"Value '{text}' is not a valid {enumType.FullName} enum name.");
     }
 }

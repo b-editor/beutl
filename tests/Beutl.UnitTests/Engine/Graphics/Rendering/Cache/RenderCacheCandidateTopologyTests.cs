@@ -31,20 +31,21 @@ public sealed class RenderCacheCandidateTopologyTests
         "DisconnectedRoots",
     ];
 
-    private static GraphCase CreateGraph(string name) => name switch
-    {
-        "RepresentativeScene" => RepresentativeScene(),
-        "Shapes5" => ShapeScene(5),
-        "Shapes10" => ShapeScene(10),
-        "Shapes25" => ShapeScene(25),
-        "Shapes50" => ShapeScene(50),
-        "Shapes100" => ShapeScene(100),
-        "SharedFragmentId" => SharedFragmentIdCandidates(),
-        "DiamondInputs" => DiamondInputs(),
-        "DeepChain" => DeepChain(),
-        "DisconnectedRoots" => DisconnectedRoots(),
-        _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
-    };
+    private static GraphCase CreateGraph(string name) =>
+        name switch
+        {
+            "RepresentativeScene" => RepresentativeScene(),
+            "Shapes5" => ShapeScene(5),
+            "Shapes10" => ShapeScene(10),
+            "Shapes25" => ShapeScene(25),
+            "Shapes50" => ShapeScene(50),
+            "Shapes100" => ShapeScene(100),
+            "SharedFragmentId" => SharedFragmentIdCandidates(),
+            "DiamondInputs" => DiamondInputs(),
+            "DeepChain" => DeepChain(),
+            "DisconnectedRoots" => DisconnectedRoots(),
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
+        };
 
     [TestCaseSource(nameof(s_graphs))]
     public void BuildCandidateTopology_MatchesThePairWiseReference(string name)
@@ -52,27 +53,30 @@ public sealed class RenderCacheCandidateTopologyTests
         GraphCase graphCase = RenderThread.Dispatcher.Invoke(() => CreateGraph(name));
         try
         {
-            RenderCacheResolver.CandidateTopology actual =
-                RenderCacheResolver.BuildCandidateTopology(graphCase.Graph);
+            RenderCacheResolver.CandidateTopology actual = RenderCacheResolver.BuildCandidateTopology(graphCase.Graph);
             ReferenceTopology expected = BuildReferenceTopology(graphCase.Graph);
 
             TestContext.Out.WriteLine(
-                $"fragments={graphCase.Graph.Fragments.Length} candidates={graphCase.Graph.CacheCandidates.Length} " +
-                $"descendantPairs={expected.Descendants.Values.Sum(static set => set.Count)}");
+                $"fragments={graphCase.Graph.Fragments.Length} candidates={graphCase.Graph.CacheCandidates.Length} "
+                    + $"descendantPairs={expected.Descendants.Values.Sum(static set => set.Count)}"
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(
                     actual.Descendants.Keys,
                     Is.EquivalentTo(expected.Descendants.Keys),
-                    "every candidate must get exactly one descendant set");
-                foreach ((RenderCacheCandidateId parent, HashSet<RenderCacheCandidateId> reference)
-                         in expected.Descendants)
+                    "every candidate must get exactly one descendant set"
+                );
+                foreach (
+                    (RenderCacheCandidateId parent, HashSet<RenderCacheCandidateId> reference) in expected.Descendants
+                )
                 {
                     Assert.That(
                         actual.Descendants[parent],
                         Is.EquivalentTo(reference),
-                        $"descendants of {parent} must match the pair-wise reference");
+                        $"descendants of {parent} must match the pair-wise reference"
+                    );
                 }
 
                 Assert.That(actual.ParentFirst, Has.Length.EqualTo(expected.ParentFirst.Length));
@@ -81,7 +85,8 @@ public sealed class RenderCacheCandidateTopologyTests
                     Assert.That(
                         actual.ParentFirst[index],
                         Is.SameAs(expected.ParentFirst[index]),
-                        $"parent-first entry {index} must match, so tie-breaking stays observable");
+                        $"parent-first entry {index} must match, so tie-breaking stays observable"
+                    );
                 }
             });
         }
@@ -97,15 +102,18 @@ public sealed class RenderCacheCandidateTopologyTests
         GraphCase graphCase = RenderThread.Dispatcher.Invoke(() => CreateGraph(name));
         try
         {
-            RenderCacheResolver.CandidateTopology actual =
-                RenderCacheResolver.BuildCandidateTopology(graphCase.Graph, maxDenseBitsetWords: 0);
+            RenderCacheResolver.CandidateTopology actual = RenderCacheResolver.BuildCandidateTopology(
+                graphCase.Graph,
+                maxDenseBitsetWords: 0
+            );
             ReferenceTopology expected = BuildReferenceTopology(graphCase.Graph);
 
             Assert.Multiple(() =>
             {
                 Assert.That(actual.Descendants.Keys, Is.EquivalentTo(expected.Descendants.Keys));
-                foreach ((RenderCacheCandidateId parent, HashSet<RenderCacheCandidateId> reference)
-                         in expected.Descendants)
+                foreach (
+                    (RenderCacheCandidateId parent, HashSet<RenderCacheCandidateId> reference) in expected.Descendants
+                )
                 {
                     Assert.That(actual.Descendants[parent], Is.EquivalentTo(reference));
                 }
@@ -171,13 +179,15 @@ public sealed class RenderCacheCandidateTopologyTests
         double byteRatio = (double)largeBytes / smallBytes;
 
         TestContext.Out.WriteLine(
-            $"candidates {small.Graph.CacheCandidates.Length} -> {large.Graph.CacheCandidates.Length} " +
-            $"({candidateRatio:F2}x), bytes {smallBytes} -> {largeBytes} ({byteRatio:F2}x)");
+            $"candidates {small.Graph.CacheCandidates.Length} -> {large.Graph.CacheCandidates.Length} "
+                + $"({candidateRatio:F2}x), bytes {smallBytes} -> {largeBytes} ({byteRatio:F2}x)"
+        );
 
         Assert.That(
             byteRatio,
             Is.LessThan(candidateRatio * candidateRatio / 2),
-            "one traversal per candidate must keep topology allocation well below the pair-wise quadratic");
+            "one traversal per candidate must keep topology allocation well below the pair-wise quadratic"
+        );
     }
 
     private static long MeasureTopologyBytes(GraphCase graphCase)
@@ -198,7 +208,8 @@ public sealed class RenderCacheCandidateTopologyTests
 
     private sealed record ReferenceTopology(
         Dictionary<RenderCacheCandidateId, HashSet<RenderCacheCandidateId>> Descendants,
-        RenderCacheCandidate[] ParentFirst);
+        RenderCacheCandidate[] ParentFirst
+    );
 
     /// <summary>
     /// The implementation this fixture pins, transcribed from the revision that ran one full DFS per
@@ -221,24 +232,23 @@ public sealed class RenderCacheCandidateTopologyTests
                     continue;
                 }
 
-                if (DependsOn(
-                        graph.GetFragment(parent.FragmentId),
-                        graph.GetFragment(child.FragmentId)))
+                if (DependsOn(graph.GetFragment(parent.FragmentId), graph.GetFragment(child.FragmentId)))
                     descendants.Add(child.Id);
             }
 
             result.Add(parent.Id, descendants);
         }
 
-        RenderCacheCandidate[] parentFirst = [.. graph.CacheCandidates
-            .OrderByDescending(candidate => result[candidate.Id].Count)
-            .ThenByDescending(static candidate => candidate.AuthoredOrder)];
+        RenderCacheCandidate[] parentFirst =
+        [
+            .. graph
+                .CacheCandidates.OrderByDescending(candidate => result[candidate.Id].Count)
+                .ThenByDescending(static candidate => candidate.AuthoredOrder),
+        ];
         return new ReferenceTopology(result, parentFirst);
     }
 
-    private static bool DependsOn(
-        RenderFragmentReference parent,
-        RenderFragmentReference possibleDescendant)
+    private static bool DependsOn(RenderFragmentReference parent, RenderFragmentReference possibleDescendant)
     {
         var visited = new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
         var pending = new Stack<RenderFragmentReference>(parent.Inputs);
@@ -255,9 +265,7 @@ public sealed class RenderCacheCandidateTopologyTests
         return false;
     }
 
-    private sealed class GraphCase(
-        RecordedRenderGraph graph,
-        IDisposable[] owned) : IDisposable
+    private sealed class GraphCase(RecordedRenderGraph graph, IDisposable[] owned) : IDisposable
     {
         public RecordedRenderGraph Graph { get; } = graph;
 
@@ -268,11 +276,11 @@ public sealed class RenderCacheCandidateTopologyTests
         }
     }
 
-    private static GraphCase RepresentativeScene()
-        => RecordDrawables(RenderCacheTestSupport.CreateRepresentativeScene());
+    private static GraphCase RepresentativeScene() =>
+        RecordDrawables(RenderCacheTestSupport.CreateRepresentativeScene());
 
-    private static GraphCase ShapeScene(int shapes)
-        => RecordDrawables(RenderCacheCandidateTopologyScenes.CreateShapeScene(shapes, s_frameSize));
+    private static GraphCase ShapeScene(int shapes) =>
+        RecordDrawables(RenderCacheCandidateTopologyScenes.CreateShapeScene(shapes, s_frameSize));
 
     private static GraphCase RecordDrawables(Drawable.Resource[] resources)
     {
@@ -286,11 +294,14 @@ public sealed class RenderCacheCandidateTopologyTests
 
         WarmCaches(root);
         root.SettleConstruction();
-        var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            cachePolicy: RenderCacheOptions.Enabled,
-            targetDomain: new Rect(default, s_frameSize.ToSize(1))));
+        var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                cachePolicy: RenderCacheOptions.Enabled,
+                targetDomain: new Rect(default, s_frameSize.ToSize(1))
+            )
+        );
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(root);
         Assert.That(graph.CacheCandidates, Is.Not.Empty, "the recorded scene must produce cache candidates");
         return new GraphCase(graph, [request, root, .. resources]);
@@ -311,7 +322,8 @@ public sealed class RenderCacheCandidateTopologyTests
         return BuildSynthetic(
             [leaf, middle, root],
             [root],
-            [(leaf, new object()), (middle, new object()), (middle, new object()), (root, new object())]);
+            [(leaf, new object()), (middle, new object()), (middle, new object()), (root, new object())]
+        );
     }
 
     private static GraphCase DiamondInputs()
@@ -323,7 +335,8 @@ public sealed class RenderCacheCandidateTopologyTests
         return BuildSynthetic(
             [shared, left, right, root],
             [root],
-            [(shared, new object()), (left, new object()), (right, new object()), (root, new object())]);
+            [(shared, new object()), (left, new object()), (right, new object()), (root, new object())]
+        );
     }
 
     private static GraphCase DeepChain()
@@ -340,7 +353,8 @@ public sealed class RenderCacheCandidateTopologyTests
         return BuildSynthetic(
             chain,
             [current],
-            [.. chain.Select(static reference => (reference, (object)new object()))]);
+            [.. chain.Select(static reference => (reference, (object)new object()))]
+        );
     }
 
     private static GraphCase DisconnectedRoots()
@@ -352,24 +366,24 @@ public sealed class RenderCacheCandidateTopologyTests
         return BuildSynthetic(
             [leftLeaf, leftRoot, rightLeaf, rightRoot],
             [leftRoot, rightRoot],
-            [
-                (leftLeaf, new object()),
-                (leftRoot, new object()),
-                (rightLeaf, new object()),
-                (rightRoot, new object()),
-            ]);
+            [(leftLeaf, new object()), (leftRoot, new object()), (rightLeaf, new object()), (rightRoot, new object())]
+        );
     }
 
     private static GraphCase BuildSynthetic(
         IReadOnlyList<RenderFragmentReference> references,
         IReadOnlyList<RenderFragmentReference> roots,
-        IReadOnlyList<(RenderFragmentReference Reference, object Key)> candidates)
+        IReadOnlyList<(RenderFragmentReference Reference, object Key)> candidates
+    )
     {
-        var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            cachePolicy: RenderCacheOptions.Enabled,
-            targetDomain: s_syntheticBounds));
+        var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                cachePolicy: RenderCacheOptions.Enabled,
+                targetDomain: s_syntheticBounds
+            )
+        );
         var builder = new RecordedRenderGraphBuilder(request.Id);
         foreach (RenderFragmentReference reference in references)
         {
@@ -385,8 +399,8 @@ public sealed class RenderCacheCandidateTopologyTests
         return new GraphCase(graph, [request]);
     }
 
-    private static RenderFragmentReference Pure(IReadOnlyList<RenderFragmentReference>? inputs = null)
-        => new(
+    private static RenderFragmentReference Pure(IReadOnlyList<RenderFragmentReference>? inputs = null) =>
+        new(
             RenderFragmentKind.ContributeValues,
             s_syntheticBounds,
             EffectiveScale.Unbounded,
@@ -397,7 +411,8 @@ public sealed class RenderCacheCandidateTopologyTests
             hasOpaqueExternalWork: false,
             inputs is null ? [] : [.. inputs],
             payload: null,
-            RenderFragmentHitTest.Bounds);
+            RenderFragmentHitTest.Bounds
+        );
 }
 
 internal static class RenderCacheCandidateTopologyScenes

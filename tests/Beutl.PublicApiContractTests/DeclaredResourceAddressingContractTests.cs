@@ -20,34 +20,37 @@ public sealed class DeclaredResourceAddressingContractTests
     // compilation cannot see, so a callback naming it is not shown to answer the same way twice.
     private static readonly Color s_fill = Colors.Red;
 
-    private static OpaqueRenderDescription TwoPayloadDescription(
-        IReadOnlyList<RenderResourceBinding> bindings)
-        => OpaqueRenderDescription.Create(
+    private static OpaqueRenderDescription TwoPayloadDescription(IReadOnlyList<RenderResourceBinding> bindings) =>
+        OpaqueRenderDescription.Create(
             (byte)0,
-            static (session, _) => session.UseResource(s_leftSlot, left =>
-                session.UseResource(s_rightSlot, right =>
-                {
-                    left.Touch();
-                    right.Touch();
-                    using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
-                    output.Canvas.Use(static canvas => canvas.Clear(s_fill));
-                    session.Publish(output);
-                })),
+            static (session, _) =>
+                session.UseResource(s_leftSlot, left =>
+                    session.UseResource(s_rightSlot, right =>
+                    {
+                        left.Touch();
+                        right.Touch();
+                        using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
+                        output.Canvas.Use(static canvas => canvas.Clear(s_fill));
+                        session.Publish(output);
+                    })
+                ),
             OpaqueRenderBoundsContract.Source(s_bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
             RenderScaleContract.MaterializeAtWorkingScale,
-            resources: bindings);
+            resources: bindings
+        );
 
-    private static OpaqueRenderDescription MissingLookupDescription(RenderResourceBinding binding)
-        => OpaqueRenderDescription.Create(
+    private static OpaqueRenderDescription MissingLookupDescription(RenderResourceBinding binding) =>
+        OpaqueRenderDescription.Create(
             (byte)0,
             static (session, _) => session.UseResource(s_missingSlot, static _ => { }),
             OpaqueRenderBoundsContract.Source(s_bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
             RenderScaleContract.MaterializeAtWorkingScale,
-            resources: [binding]);
+            resources: [binding]
+        );
 
     [TestCase(false)]
     [TestCase(true)]
@@ -77,19 +80,22 @@ public sealed class DeclaredResourceAddressingContractTests
     public void ADescriptionRejectsAReleasedBinding()
     {
         RenderResourceBinding binding = default;
-        using (var first = new DelegateNode(context =>
-               {
-                   RenderResource<Payload> token = context.Borrow(new Payload());
-                   binding = s_leftSlot.Bind(token);
-                   context.Publish(context.OpaqueSource(MissingLookupDescription(binding)));
-               }))
+        using (
+            var first = new DelegateNode(context =>
+            {
+                RenderResource<Payload> token = context.Borrow(new Payload());
+                binding = s_leftSlot.Bind(token);
+                context.Publish(context.OpaqueSource(MissingLookupDescription(binding)));
+            })
+        )
         {
             _ = Measure(first);
         }
 
         ArgumentException? exception = null;
         using var second = new DelegateNode(_ =>
-            exception = Assert.Throws<ArgumentException>(() => MissingLookupDescription(binding)));
+            exception = Assert.Throws<ArgumentException>(() => MissingLookupDescription(binding))
+        );
 
         _ = Measure(second);
 
@@ -102,8 +108,7 @@ public sealed class DeclaredResourceAddressingContractTests
         using var node = new DelegateNode(context =>
         {
             RenderResource<Payload> token = context.Borrow(new Payload());
-            context.Publish(context.OpaqueSource(
-                MissingLookupDescription(s_leftSlot.Bind(token))));
+            context.Publish(context.OpaqueSource(MissingLookupDescription(s_leftSlot.Bind(token))));
         });
         using RenderNodeRenderer renderer = CreateRenderer(node, RenderCacheOptions.Disabled);
 
@@ -125,7 +130,8 @@ public sealed class DeclaredResourceAddressingContractTests
 
         MethodInfo? bind = typeof(RenderResourceSlot<Payload>).GetMethod(
             nameof(RenderResourceSlot<Payload>.Bind),
-            [typeof(RenderResource<Payload>)]);
+            [typeof(RenderResource<Payload>)]
+        );
         Assert.Multiple(() =>
         {
             Assert.That(bind, Is.Not.Null);
@@ -133,19 +139,20 @@ public sealed class DeclaredResourceAddressingContractTests
             Assert.That(
                 typeof(RenderResourceSlot<Payload>).GetMethod(
                     nameof(RenderResourceSlot<Payload>.Bind),
-                    [typeof(RenderResource<OtherPayload>)]),
+                    [typeof(RenderResource<OtherPayload>)]
+                ),
                 Is.Null,
-                "A slot can only bind a token of its exact declared resource type.");
+                "A slot can only bind a token of its exact declared resource type."
+            );
             Assert.That(typeof(RenderResourceBinding).IsValueType, Is.True);
-            Assert.That(
-                typeof(RenderResourceBinding).IsDefined(typeof(IsReadOnlyAttribute), inherit: false),
-                Is.True);
+            Assert.That(typeof(RenderResourceBinding).IsDefined(typeof(IsReadOnlyAttribute), inherit: false), Is.True);
             Assert.That(typeof(RenderResourceBinding).GetConstructors(), Is.Empty);
             Assert.That(typeof(RenderResourceBinding).GetProperties(), Is.Empty);
 
             foreach (Type session in slotSessions)
             {
-                MethodInfo[] resourceMethods = session.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                MethodInfo[] resourceMethods = session
+                    .GetMethods(BindingFlags.Public | BindingFlags.Instance)
                     .Where(static method => method.Name == "UseResource")
                     .ToArray();
                 Assert.That(resourceMethods, Has.Length.EqualTo(1), session.Name);
@@ -154,19 +161,24 @@ public sealed class DeclaredResourceAddressingContractTests
                 Assert.That(
                     slotParameter.ParameterType.GetGenericTypeDefinition(),
                     Is.EqualTo(typeof(RenderResourceSlot<>)),
-                    session.Name);
+                    session.Name
+                );
             }
 
             Assert.That(
-                typeof(RenderNodeContext).GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                typeof(RenderNodeContext)
+                    .GetMethods(BindingFlags.Public | BindingFlags.Instance)
                     .Where(static method => method.Name is "Own" or "Borrow")
                     .All(static method => method.GetParameters().Length == 1),
-                Is.True);
+                Is.True
+            );
             Assert.That(
-                typeof(FilterEffectContext).GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                typeof(FilterEffectContext)
+                    .GetMethods(BindingFlags.Public | BindingFlags.Instance)
                     .Where(static method => method.Name is "Own" or "Borrow")
                     .All(static method => method.GetParameters().Length == 1),
-                Is.True);
+                Is.True
+            );
         });
     }
 
@@ -182,8 +194,8 @@ public sealed class DeclaredResourceAddressingContractTests
         return renderer.Rasterize();
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node, RenderCacheOptions cacheOptions)
-        => new(
+    private static RenderNodeRenderer CreateRenderer(RenderNode node, RenderCacheOptions cacheOptions) =>
+        new(
             node,
             new RenderNodeRenderRequest
             {
@@ -191,7 +203,8 @@ public sealed class DeclaredResourceAddressingContractTests
                 TargetDomain = s_bounds,
                 CacheOptions = cacheOptions,
                 Purpose = RenderRequestPurpose.Frame,
-            });
+            }
+        );
 
     private sealed class Payload(string? name = null, List<string>? reached = null)
     {

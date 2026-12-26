@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-
 using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Backend;
@@ -75,14 +74,25 @@ public class NormalMapTangentTests
         Difference difference = Compare(renders.Scaled, renders.Baked);
         TestContext.Out.WriteLine(
             $"The matrix for normals turns the tangent by {renders.Turn:F1} degrees. The center shows "
-            + $"{Describe(renders.Scaled, center)} under the scale and {Describe(renders.Baked, center)} with it built in. {difference}");
+                + $"{Describe(renders.Scaled, center)} under the scale and {Describe(renders.Baked, center)} with it built in. {difference}"
+        );
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(renders.Turn, Is.GreaterThan(45), "The quad must be one whose tangent the two matrices carry apart.");
-            Assert.That(PixelAt(renders.Baked, center).G, Is.InRange(96, 224),
-                $"The detail must be lit, and not so brightly that a difference would not show: {Describe(renders.Baked, center)}.");
-            Assert.That(difference.Largest, Is.LessThanOrEqualTo(Tolerance),
-                $"The quad under the scale against the quad with the scale built in. {difference}");
+            Assert.That(
+                renders.Turn,
+                Is.GreaterThan(45),
+                "The quad must be one whose tangent the two matrices carry apart."
+            );
+            Assert.That(
+                PixelAt(renders.Baked, center).G,
+                Is.InRange(96, 224),
+                $"The detail must be lit, and not so brightly that a difference would not show: {Describe(renders.Baked, center)}."
+            );
+            Assert.That(
+                difference.Largest,
+                Is.LessThanOrEqualTo(Tolerance),
+                $"The quad under the scale against the quad with the scale built in. {difference}"
+            );
         }
     }
 
@@ -106,13 +116,15 @@ public class NormalMapTangentTests
             BevelDepth = { Value = bevel },
             Material = { Value = TiltedTowardU() },
         };
-        extrusion.Children.Add(new RectShape
-        {
-            Width = { Value = rectWidth },
-            Height = { Value = rectHeight },
-            Fill = { Value = Brushes.White },
-            Transform = { Value = new RotationTransform(45) },
-        });
+        extrusion.Children.Add(
+            new RectShape
+            {
+                Width = { Value = rectWidth },
+                Height = { Value = rectHeight },
+                Fill = { Value = Brushes.White },
+                Transform = { Value = new RotationTransform(45) },
+            }
+        );
         // From here a frame as high as the canvas shows the z = 0 plane at one unit per pixel.
         var camera = new PerspectiveCamera
         {
@@ -120,9 +132,9 @@ public class NormalMapTangentTests
         };
         var light = new DirectionalLight3D { Direction = { Value = Vector3.UnitZ }, Intensity = { Value = 0.8f } };
 
-        using Renders renders = RenderWithItsBakedTwin(
-            graphics, extrusion, camera, light, width, height,
-            solid => Assert.That(((Extrusion3D.Resource)solid).BevelOutlines, Is.Not.Null, "The solid must be bevelled."));
+        using Renders renders = RenderWithItsBakedTwin(graphics, extrusion, camera, light, width, height, solid =>
+            Assert.That(((Extrusion3D.Resource)solid).BevelOutlines, Is.Not.Null, "The solid must be bevelled.")
+        );
 
         // The middle of each front bevel: half the bevel's size inside the edge and half its depth behind the face.
         var across = new Vector2(MathF.Sqrt(0.5f));
@@ -135,24 +147,42 @@ public class NormalMapTangentTests
             -along * ((rectHeight - bevel) / 2),
         ];
         Difference difference = Compare(renders.Scaled, renders.Baked);
-        TestContext.Out.WriteLine($"The matrix for normals turns a bevel's tangent by {renders.Turn:F1} degrees. {difference}");
+        TestContext.Out.WriteLine(
+            $"The matrix for normals turns a bevel's tangent by {renders.Turn:F1} degrees. {difference}"
+        );
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(renders.Turn, Is.GreaterThan(15), "The bevels must be ones whose tangents the two matrices carry apart.");
+            Assert.That(
+                renders.Turn,
+                Is.GreaterThan(15),
+                "The bevels must be ones whose tangents the two matrices carry apart."
+            );
             foreach (Vector2 middle in middles)
             {
                 Vector2 pixel = Project(camera, new Vector3(middle, bevel / 2), width, height);
                 (int R, int G, int B) scaled = PixelAt(renders.Scaled, pixel);
                 (int R, int G, int B) baked = PixelAt(renders.Baked, pixel);
-                TestContext.Out.WriteLine($"The bevel at {middle} shows {scaled} under Depth and {baked} with it built in.");
-                Assert.That(baked.G, Is.InRange(8, 224), $"The bevel at {middle} must be lit, and not at the top of the range: {baked}.");
-                Assert.That(Math.Abs(scaled.G - baked.G), Is.LessThanOrEqualTo(Tolerance),
-                    $"The bevel at {middle} shows {scaled} under Depth and {baked} with the depth built in.");
+                TestContext.Out.WriteLine(
+                    $"The bevel at {middle} shows {scaled} under Depth and {baked} with it built in."
+                );
+                Assert.That(
+                    baked.G,
+                    Is.InRange(8, 224),
+                    $"The bevel at {middle} must be lit, and not at the top of the range: {baked}."
+                );
+                Assert.That(
+                    Math.Abs(scaled.G - baked.G),
+                    Is.LessThanOrEqualTo(Tolerance),
+                    $"The bevel at {middle} shows {scaled} under Depth and {baked} with the depth built in."
+                );
             }
 
             // Depth times a third is not exact, so a pixel on an edge may fall to either side of it.
-            Assert.That(difference.Over, Is.LessThanOrEqualTo(width * height / 1000),
-                $"The solid under Depth against the solid with the depth built in. {difference}");
+            Assert.That(
+                difference.Over,
+                Is.LessThanOrEqualTo(width * height / 1000),
+                $"The solid under Depth against the solid with the depth built in. {difference}"
+            );
         }
     }
 
@@ -173,7 +203,8 @@ public class NormalMapTangentTests
                 corner,
                 normal,
                 new Vector2(Vector3.Dot(corner, alongU), Vector3.Dot(corner, alongV)) / 600 + new Vector2(0.5f),
-                new Vector4(alongU, 1))),
+                new Vector4(alongU, 1)
+            )),
         ];
         // The winding normal of a front face points away from the viewer, as in Beutl's own meshes.
         return new ModelMesh { Vertices = { Value = [.. vertices] }, Indices = { Value = [0, 1, 2, 0, 2, 3] } };
@@ -213,7 +244,8 @@ public class NormalMapTangentTests
         Light3D light,
         int width,
         int height,
-        Action<Object3D.Resource>? inspect = null)
+        Action<Object3D.Resource>? inspect = null
+    )
     {
         return VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
@@ -243,7 +275,11 @@ public class NormalMapTangentTests
                     vertices[i] = Bake(vertices[i], linear, forNormals);
                 }
 
-                meshes[part] = new ModelMesh { Vertices = { Value = [.. vertices] }, Indices = { Value = [.. mesh.GetIndices()] } };
+                meshes[part] = new ModelMesh
+                {
+                    Vertices = { Value = [.. vertices] },
+                    Indices = { Value = [.. mesh.GetIndices()] },
+                };
             }
 
             var twin = new TwoPartTestObject3D
@@ -283,7 +319,8 @@ public class NormalMapTangentTests
             Vector3.TransformNormal(vertex.Position, linear),
             Vector3.Normalize(Vector3.TransformNormal(vertex.Normal, forNormals)),
             vertex.TexCoord,
-            new Vector4(tangent, vertex.Tangent.W));
+            new Vector4(tangent, vertex.Tangent.W)
+        );
     }
 
     // The angle in degrees between where the matrix carries the vertex's tangent and where the matrix for normals
@@ -336,7 +373,10 @@ public class NormalMapTangentTests
             {
                 int difference = 0;
                 for (int channel = 0; channel < 4; channel++)
-                    difference = Math.Max(difference, Math.Abs(actualRow[x * 4 + channel] - expectedRow[x * 4 + channel]));
+                    difference = Math.Max(
+                        difference,
+                        Math.Abs(actualRow[x * 4 + channel] - expectedRow[x * 4 + channel])
+                    );
 
                 if (difference > Tolerance)
                     over++;
@@ -351,8 +391,8 @@ public class NormalMapTangentTests
 
     private readonly record struct Difference(int Largest, int Over, (int X, int Y) At, string Pixels)
     {
-        public override string ToString()
-            => $"The largest difference is {Largest} at pixel {At}, {Pixels}; {Over} pixels differ by more than {Tolerance}.";
+        public override string ToString() =>
+            $"The largest difference is {Largest} at pixel {At}, {Pixels}; {Over} pixels differ by more than {Tolerance}.";
     }
 
     private sealed record Renders(Bitmap Scaled, Bitmap Baked, float Turn) : IDisposable

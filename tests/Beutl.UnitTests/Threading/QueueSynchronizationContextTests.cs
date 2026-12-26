@@ -12,21 +12,26 @@ public sealed class QueueSynchronizationContextTests
         dispatcher.Thread.IsBackground = true;
         try
         {
-            await dispatcher.InvokeAsync(() =>
-            {
-                SynchronizationContext context = SynchronizationContext.Current!;
-                var state = new object();
-                bool invoked = false;
-
-                context.Send(received =>
+            await dispatcher
+                .InvokeAsync(() =>
                 {
-                    Assert.That(dispatcher.CheckAccess(), Is.True);
-                    Assert.That(received, Is.SameAs(state));
-                    invoked = true;
-                }, state);
+                    SynchronizationContext context = SynchronizationContext.Current!;
+                    var state = new object();
+                    bool invoked = false;
 
-                Assert.That(invoked, Is.True);
-            }).WaitAsync(TimeSpan.FromSeconds(5));
+                    context.Send(
+                        received =>
+                        {
+                            Assert.That(dispatcher.CheckAccess(), Is.True);
+                            Assert.That(received, Is.SameAs(state));
+                            invoked = true;
+                        },
+                        state
+                    );
+
+                    Assert.That(invoked, Is.True);
+                })
+                .WaitAsync(TimeSpan.FromSeconds(5));
         }
         finally
         {
@@ -43,16 +48,19 @@ public sealed class QueueSynchronizationContextTests
         dispatcher.Thread.IsBackground = true;
         try
         {
-            await dispatcher.InvokeAsync(() =>
-            {
-                SynchronizationContext context = SynchronizationContext.Current!;
-                var failure = new InvalidOperationException("Callback failed.");
+            await dispatcher
+                .InvokeAsync(() =>
+                {
+                    SynchronizationContext context = SynchronizationContext.Current!;
+                    var failure = new InvalidOperationException("Callback failed.");
 
-                InvalidOperationException? actual = Assert.Throws<InvalidOperationException>(
-                    () => context.Send(_ => throw failure, null));
+                    InvalidOperationException? actual = Assert.Throws<InvalidOperationException>(() =>
+                        context.Send(_ => throw failure, null)
+                    );
 
-                Assert.That(actual, Is.SameAs(failure));
-            }).WaitAsync(TimeSpan.FromSeconds(5));
+                    Assert.That(actual, Is.SameAs(failure));
+                })
+                .WaitAsync(TimeSpan.FromSeconds(5));
         }
         finally
         {

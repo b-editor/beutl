@@ -23,7 +23,8 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
 
     bool ITimeMappedSource.HasDynamicTimeline => SceneReference.IsDynamic(ReferencedScene);
 
-    MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders) => SceneReference.GetDuration(this, ReferencedScene);
+    MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders) =>
+        SceneReference.GetDuration(this, ReferencedScene);
 
     public override void Compose(AudioContext context, Sound.Resource resource)
     {
@@ -65,8 +66,10 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
     {
         internal static readonly SceneEvaluationGuard s_evaluatingScenes = new();
         internal SceneCompositor? _compositor;
+
         // The scene whose mix plays this sound, or null when it plays in none, as an audio visualizer's source does.
         internal Scene? _holder;
+
         // The compositor and its playback version that Version last moved for.
         private SceneCompositor? _versionedCompositor;
         private int _playbackVersion;
@@ -79,7 +82,12 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
             // A mix evaluates its sounds on the path it then plays them on, so a reference that will stay silent there
             // needs no compositor.
             Scene? scene = ReferencedScene;
-            SceneCompositor.Refresh(ref _compositor, scene != null && s_evaluatingScenes.CanEnter(scene, _holder) ? scene : null, obj, context);
+            SceneCompositor.Refresh(
+                ref _compositor,
+                scene != null && s_evaluatingScenes.CanEnter(scene, _holder) ? scene : null,
+                obj,
+                context
+            );
 
             // An edit of the referenced scene, or of a scene nested in it, changes no property of this sound. A cache keyed on
             // this resource, such as an audio visualizer's samples, still has to read the sound again.
@@ -106,8 +114,8 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
         private SceneComposer? _composer;
         internal AudioChannelLayout Layout { get; set; }
 
-        protected override AudioBuffer CreateSilentFlush(AudioProcessContext context)
-            => new(context.SampleRate, Layout.ChannelCount, context.GetSampleCount());
+        protected override AudioBuffer CreateSilentFlush(AudioProcessContext context) =>
+            new(context.SampleRate, Layout.ChannelCount, context.GetSampleCount());
 
         public override AudioBuffer Process(AudioProcessContext context)
         {
@@ -127,8 +135,12 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
                     return CreateSilentFlush(context);
                 }
 
-                if (_composer is not { } composer || composer.Compositor != compositor
-                    || composer.SampleRate != context.SampleRate || composer.ChannelLayout != Layout)
+                if (
+                    _composer is not { } composer
+                    || composer.Compositor != compositor
+                    || composer.SampleRate != context.SampleRate
+                    || composer.ChannelLayout != Layout
+                )
                 {
                     _composer?.Dispose();
                     _composer = composer = new SceneComposer(compositor)
@@ -154,10 +166,19 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
             ArgumentNullException.ThrowIfNull(context);
             var scene = _resource?.ReferencedScene;
             var compositor = _resource?._compositor;
-            if (_composer is not { HasCompensatedPlayback: false } composer || composer.Compositor != compositor
-                || composer.ChannelLayout != Layout || composer.SampleRate != context.SampleRate
-                || scene is null || compositor is null
-                || !Resource.s_evaluatingScenes.TryEnter(scene, _resource!._holder, out SceneEvaluationGuard.Scope scope))
+            if (
+                _composer is not { HasCompensatedPlayback: false } composer
+                || composer.Compositor != compositor
+                || composer.ChannelLayout != Layout
+                || composer.SampleRate != context.SampleRate
+                || scene is null
+                || compositor is null
+                || !Resource.s_evaluatingScenes.TryEnter(
+                    scene,
+                    _resource!._holder,
+                    out SceneEvaluationGuard.Scope scope
+                )
+            )
                 return CreateSilentFlush(context);
 
             using (scope)
@@ -165,8 +186,7 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
                 TimeRange window = context.TimeRange.AddStart(scene.Start.Value);
                 CompositionFrame frame = compositor.EvaluateAudio(window);
                 composer.MasterGain = scene.MasterGain;
-                return composer.Flush(window, frame.Eligibility)
-                    ?? CreateSilentFlush(context);
+                return composer.Flush(window, frame.Eligibility) ?? CreateSilentFlush(context);
             }
         }
 
@@ -176,13 +196,17 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
         public override int GetTotalLatencySamples(int sampleRate)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
-            return _composer is { HasCompensatedPlayback: false } composer ? composer.GetTotalLatencySamples(sampleRate) : 0;
+            return _composer is { HasCompensatedPlayback: false } composer
+                ? composer.GetTotalLatencySamples(sampleRate)
+                : 0;
         }
 
         public override int GetDrainLatencySamples(int sampleRate)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
-            return _composer is { HasCompensatedPlayback: false } composer ? composer.GetDrainLatencySamples(sampleRate) : 0;
+            return _composer is { HasCompensatedPlayback: false } composer
+                ? composer.GetDrainLatencySamples(sampleRate)
+                : 0;
         }
 
         protected override void Dispose(bool disposing)

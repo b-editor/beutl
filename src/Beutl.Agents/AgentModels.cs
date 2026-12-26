@@ -12,7 +12,8 @@ public sealed record AgentModelDescriptor(
     bool IsSecondary = false,
     bool IsProviderDefault = false,
     string? ResolvedModelId = null,
-    long? ContextWindowTokens = null);
+    long? ContextWindowTokens = null
+);
 
 public sealed record AgentModelListRequest(
     string ProviderId,
@@ -21,7 +22,8 @@ public sealed record AgentModelListRequest(
     string WorkingDirectory,
     IReadOnlyList<string>? Arguments = null,
     IReadOnlyDictionary<string, string>? Environment = null,
-    Guid? ThreadId = null);
+    Guid? ThreadId = null
+);
 
 public static class AgentModelCatalog
 {
@@ -33,13 +35,13 @@ public static class AgentModelCatalog
         new("gpt-6.2-astra", "GPT-6.2 Astra", "6.2 Astra", "codex", [.. s_codexEfforts, "max", "ultra"]),
         new("gpt-5.4", "GPT-5.4", "5.4", "codex", s_codexEfforts),
         new("gpt-5.3-codex", "GPT-5.3 Codex", "5.3 Codex", "codex", s_codexEfforts),
-        new("gpt-5.4-mini", "GPT-5.4 Mini", "5.4 Mini", "codex", s_codexEfforts, IsSecondary: true)
+        new("gpt-5.4-mini", "GPT-5.4 Mini", "5.4 Mini", "codex", s_codexEfforts, IsSecondary: true),
     ];
     private static readonly AgentModelDescriptor[] s_claudeModels =
     [
         new("opus", "Claude Opus", "Opus", "claude", s_claudeEfforts, ContextWindowTokens: 200_000),
         new("sonnet", "Claude Sonnet", "Sonnet", "claude", ["low", "medium", "high"], ContextWindowTokens: 200_000),
-        new("haiku", "Claude Haiku", "Haiku", "claude", [], ContextWindowTokens: 200_000)
+        new("haiku", "Claude Haiku", "Haiku", "claude", [], ContextWindowTokens: 200_000),
     ];
 
     public static IReadOnlyList<AgentModelDescriptor> GetFallback(AgentProviderDescriptor provider)
@@ -48,7 +50,7 @@ public static class AgentModelCatalog
         {
             AgentProviderKind.Codex => s_codexModels,
             AgentProviderKind.ClaudeCode => s_claudeModels,
-            _ => []
+            _ => [],
         };
         return models.Select(model => model with { ProviderId = provider.Id }).ToArray();
     }

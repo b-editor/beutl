@@ -75,7 +75,11 @@ public sealed class HtmlClipCefTests
                 Assert.That(LeftEdge(one, 100), Is.EqualTo(200).Within(2));
                 foreach (Bitmap frame in new[] { atStart, half, one })
                 {
-                    Assert.That(Pixel(frame, 390, 10).A, Is.Zero, "Where the page draws nothing, the frame is transparent.");
+                    Assert.That(
+                        Pixel(frame, 390, 10).A,
+                        Is.Zero,
+                        "Where the page draws nothing, the frame is transparent."
+                    );
                     Assert.That(Pixel(frame, 390, 190).A, Is.Zero);
                     Assert.That(Pixel(frame, 5, 10).A, Is.Zero, "Above the box.");
                 }
@@ -105,7 +109,10 @@ public sealed class HtmlClipCefTests
             using Bitmap half = RenderFrame(renderer, 0.5);
             using Bitmap one = RenderFrame(renderer, 1);
 
-            Assert.That(new[] { LeftEdge(atStart, 100), LeftEdge(half, 100), LeftEdge(one, 100) }, Is.EqualTo(new[] { 0, 0, 0 }));
+            Assert.That(
+                new[] { LeftEdge(atStart, 100), LeftEdge(half, 100), LeftEdge(one, 100) },
+                Is.EqualTo(new[] { 0, 0, 0 })
+            );
         });
     }
 
@@ -120,7 +127,10 @@ public sealed class HtmlClipCefTests
         {
             // As declared: a green square of 100 pixels in the corner.
             using Bitmap declared = RenderFrame(renderer, 0);
-            Assert.That(clip.Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "color", "size", "title", "shape", "visible" }));
+            Assert.That(
+                clip.Variables.Select(v => v.Name.Value),
+                Is.EqualTo(new[] { "color", "size", "title", "shape", "visible" })
+            );
             using (Assert.EnterMultipleScope())
             {
                 AssertNear(Pixel(declared, 50, 50), Color.FromRgb(0, 255, 0));
@@ -149,12 +159,30 @@ public sealed class HtmlClipCefTests
     public void A_variable_that_is_keyframed_moves_with_the_clip_time()
     {
         HtmlClip clip = CreateClip("variables-load");
-        clip.SyncVariables(HtmlVariableDeclaration.ReadFile(Path.Combine(CefTestEnvironment.PageFolder("variables-load"), "index.html")));
+        clip.SyncVariables(
+            HtmlVariableDeclaration.ReadFile(
+                Path.Combine(CefTestEnvironment.PageFolder("variables-load"), "index.html")
+            )
+        );
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(
-            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 50f }, Easing = { Value = new LinearEasing() } }, out _);
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 50f },
+                Easing = { Value = new LinearEasing() },
+            },
+            out _
+        );
         animation.KeyFrames.Add(
-            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 150f }, Easing = { Value = new LinearEasing() } }, out _);
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 150f },
+                Easing = { Value = new LinearEasing() },
+            },
+            out _
+        );
         Variable<HtmlNumberVariable>(clip, "size").Value.SetKeyFrameAnimation(animation);
 
         Render(clip, (renderer, _) =>
@@ -179,7 +207,11 @@ public sealed class HtmlClipCefTests
     public void The_original_length_of_a_clip_follows_the_variable_that_the_length_of_its_page_comes_from()
     {
         HtmlClip clip = CreateClip("variables-duration");
-        clip.SyncVariables(HtmlVariableDeclaration.ReadFile(Path.Combine(CefTestEnvironment.PageFolder("variables-duration"), "index.html")));
+        clip.SyncVariables(
+            HtmlVariableDeclaration.ReadFile(
+                Path.Combine(CefTestEnvironment.PageFolder("variables-duration"), "index.html")
+            )
+        );
 
         Render(clip, (renderer, _) =>
         {
@@ -197,7 +229,11 @@ public sealed class HtmlClipCefTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(asDeclared, Is.EqualTo(2).Within(1e-6), "the default of the variable");
-                Assert.That(beforeDrawing, Is.EqualTo(2).Within(1e-6), "the clip has not been drawn with the new value yet");
+                Assert.That(
+                    beforeDrawing,
+                    Is.EqualTo(2).Within(1e-6),
+                    "the clip has not been drawn with the new value yet"
+                );
                 Assert.That(asChanged, Is.EqualTo(6).Within(1e-6), "the value that the page was drawn with");
                 Assert.That(OriginalSeconds(clip), Is.EqualTo(2).Within(1e-6), "back to the first value");
                 Assert.That(clip.RenderError, Is.Null);
@@ -205,19 +241,26 @@ public sealed class HtmlClipCefTests
         });
     }
 
-    private double OriginalSeconds(HtmlClip clip)
-        => clip.TryGetOriginalDuration(out MediaTime length, _decoders) ? length.ToSeconds() : double.NaN;
+    private double OriginalSeconds(HtmlClip clip) =>
+        clip.TryGetOriginalDuration(out MediaTime length, _decoders) ? length.ToSeconds() : double.NaN;
 
     [Test]
     public void A_variable_that_is_linked_to_a_scene_input_follows_it()
     {
         HtmlClip clip = CreateClip("variables-load");
-        clip.SyncVariables(HtmlVariableDeclaration.ReadFile(Path.Combine(CefTestEnvironment.PageFolder("variables-load"), "index.html")));
+        clip.SyncVariables(
+            HtmlVariableDeclaration.ReadFile(
+                Path.Combine(CefTestEnvironment.PageFolder("variables-load"), "index.html")
+            )
+        );
         var holder = new RectShape { Width = { Value = 120 } };
         var input = new SceneInput { Name = { Value = "Size" } };
         input.PropertyNames.Add(nameof(RectShape.Width));
         input.Holder.Value = holder;
-        Variable<HtmlNumberVariable>(clip, "size").Value.Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width));
+        Variable<HtmlNumberVariable>(clip, "size").Value.Expression = new ReferenceExpression<float>(
+            holder.Id.Value,
+            nameof(RectShape.Width)
+        );
 
         Render(clip, (renderer, scene) =>
         {
@@ -239,18 +282,22 @@ public sealed class HtmlClipCefTests
     {
         HtmlClip clip = CreateClip("seek-box");
 
-        Render(clip, (renderer, _) =>
-        {
-            using Bitmap half = RenderFrame(renderer, 0.5);
-
-            // The page is 400 by 200 pixels of CSS, drawn at twice the density: the box is twice as far, and as wide.
-            using (Assert.EnterMultipleScope())
+        Render(
+            clip,
+            (renderer, _) =>
             {
-                Assert.That(half.Width, Is.EqualTo(SceneWidth * 2));
-                Assert.That(LeftEdge(half, 200), Is.EqualTo(200).Within(3));
-                Assert.That(IsRed(Pixel(half, 300, 200)), Is.True);
-            }
-        }, renderScale: 2f);
+                using Bitmap half = RenderFrame(renderer, 0.5);
+
+                // The page is 400 by 200 pixels of CSS, drawn at twice the density: the box is twice as far, and as wide.
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(half.Width, Is.EqualTo(SceneWidth * 2));
+                    Assert.That(LeftEdge(half, 200), Is.EqualTo(200).Within(3));
+                    Assert.That(IsRed(Pixel(half, 300, 200)), Is.True);
+                }
+            },
+            renderScale: 2f
+        );
     }
 
     [Test]
@@ -317,11 +364,18 @@ public sealed class HtmlClipCefTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(watch.Elapsed, Is.GreaterThan(TimeSpan.FromMilliseconds(800)).And.LessThan(TimeSpan.FromSeconds(20)),
-                    "The frame waited for the page until the worker was gone, and no longer.");
+                Assert.That(
+                    watch.Elapsed,
+                    Is.GreaterThan(TimeSpan.FromMilliseconds(800)).And.LessThan(TimeSpan.FromSeconds(20)),
+                    "The frame waited for the page until the worker was gone, and no longer."
+                );
                 Assert.That(error, Is.Not.Null.And.Not.Empty);
                 Assert.That(Pixel(hung, 5, 5).A, Is.Zero);
-                Assert.That(clip.RenderError, Is.Null, "The frame after the kill was drawn by a worker that was started again.");
+                Assert.That(
+                    clip.RenderError,
+                    Is.Null,
+                    "The frame after the kill was drawn by a worker that was started again."
+                );
             }
         });
     }
@@ -346,19 +400,28 @@ public sealed class HtmlClipCefTests
                 AudioChannelLayout.Stereo,
                 _decoders,
                 onFrameRendered: null,
-                sdrOutputColorSpace: null);
+                sdrOutputColorSpace: null
+            );
             long count = providers.FrameProvider.FrameCount;
             watch.Start();
             for (long i = 0; i < count; i++)
             {
                 using Bitmap? frame = await providers.FrameProvider.ReadNextFrame();
                 Assert.That(frame, Is.Not.Null);
-                using Bitmap unpremultiplied = frame!.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
-                frames.Add((LeftEdge(unpremultiplied, 100), CountRed(unpremultiplied), Pixel(unpremultiplied, 390, 10).A));
+                using Bitmap unpremultiplied = frame!.Convert(
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Unpremul,
+                    BitmapColorSpace.Srgb
+                );
+                frames.Add(
+                    (LeftEdge(unpremultiplied, 100), CountRed(unpremultiplied), Pixel(unpremultiplied, 390, 10).A)
+                );
             }
 
             watch.Stop();
-            TestContext.Progress.WriteLine($"Exported {count} frames of an HTML clip in {watch.Elapsed.TotalMilliseconds:0} ms ({watch.Elapsed.TotalMilliseconds / count:0.0} ms a frame)");
+            TestContext.Progress.WriteLine(
+                $"Exported {count} frames of an HTML clip in {watch.Elapsed.TotalMilliseconds:0} ms ({watch.Elapsed.TotalMilliseconds / count:0.0} ms a frame)"
+            );
         });
 
         using (Assert.EnterMultipleScope())
@@ -369,7 +432,11 @@ public sealed class HtmlClipCefTests
             Assert.That(frames[29].Edge, Is.EqualTo(193).Within(2));
             Assert.That(frames.Select(f => f.Edge), Is.Ordered, "The box moves on every frame.");
             Assert.That(frames.Select(f => f.Edge).Distinct().Count(), Is.EqualTo(30));
-            Assert.That(frames.All(f => f.Red > 0 && f.Alpha == 0), Is.True, "Every frame has the box, and nothing else.");
+            Assert.That(
+                frames.All(f => f.Red > 0 && f.Alpha == 0),
+                Is.True,
+                "Every frame has the box, and nothing else."
+            );
         }
     }
 
@@ -406,7 +473,9 @@ public sealed class HtmlClipCefTests
     {
         string folder = Path.Combine(_scratch, "load-syntax-error");
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, "index.html"), """
+        File.WriteAllText(
+            Path.Combine(folder, "index.html"),
+            """
             <!doctype html>
             <html>
             <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
@@ -417,7 +486,8 @@ public sealed class HtmlClipCefTests
             </script>
             </body>
             </html>
-            """);
+            """
+        );
         HtmlClip clip = new() { Source = { Value = HtmlSource.Open(folder) } };
 
         Render(clip, (renderer, _) =>
@@ -465,8 +535,16 @@ public sealed class HtmlClipCefTests
             {
                 Assert.That(drawn, Is.Empty);
                 Assert.That(asItWas, Is.Empty, "the seek did not throw at 0.4");
-                Assert.That(thrown, Has.Some.StartsWith("seek threw: Error: seek went wrong"), "the seek threw at 0.8, and the page looks as it did");
-                Assert.That(back, Is.Empty, "the seek did not throw at 0.3, and the frame of 0.8 must not say that it did");
+                Assert.That(
+                    thrown,
+                    Has.Some.StartsWith("seek threw: Error: seek went wrong"),
+                    "the seek threw at 0.8, and the page looks as it did"
+                );
+                Assert.That(
+                    back,
+                    Is.Empty,
+                    "the seek did not throw at 0.3, and the frame of 0.8 must not say that it did"
+                );
                 Assert.That(clip.RenderError, Is.Null);
             }
         });
@@ -495,10 +573,11 @@ public sealed class HtmlClipCefTests
         });
     }
 
-    private HtmlClip CreateClip(string page) => new() { Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder(page)) } };
+    private HtmlClip CreateClip(string page) =>
+        new() { Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder(page)) } };
 
-    private static T Variable<T>(HtmlClip clip, string name) where T : HtmlVariable
-        => clip.Variables.OfType<T>().Single(v => v.Name.Value == name);
+    private static T Variable<T>(HtmlClip clip, string name)
+        where T : HtmlVariable => clip.Variables.OfType<T>().Single(v => v.Name.Value == name);
 
     private static FontManager FontManager()
     {
@@ -509,13 +588,20 @@ public sealed class HtmlClipCefTests
 
     private void Render(HtmlClip clip, Action<SceneRenderer, Scene> run, float renderScale = 1f)
     {
-        RenderThread.Dispatcher.InvokeAsync(() =>
-        {
-            Scene scene = CreateScene(clip, ElementStart, 4);
-            using var renderer = new SceneRenderer(
-                scene, new SceneRenderServices(FontManager(), _decoders), RenderIntent.Preview, renderScale);
-            run(renderer, scene);
-        }).GetAwaiter().GetResult();
+        RenderThread
+            .Dispatcher.InvokeAsync(() =>
+            {
+                Scene scene = CreateScene(clip, ElementStart, 4);
+                using var renderer = new SceneRenderer(
+                    scene,
+                    new SceneRenderServices(FontManager(), _decoders),
+                    RenderIntent.Preview,
+                    renderScale
+                );
+                run(renderer, scene);
+            })
+            .GetAwaiter()
+            .GetResult();
     }
 
     private async Task RenderForExportAsync(HtmlClip clip, Func<Scene, Task> run)
@@ -606,8 +692,11 @@ public sealed class HtmlClipCefTests
     private static void AssertNear(Color actual, Color expected, int tolerance = 3)
     {
         Assert.That(
-            Math.Abs(actual.A - expected.A) <= tolerance && Math.Abs(actual.R - expected.R) <= tolerance
-            && Math.Abs(actual.G - expected.G) <= tolerance && Math.Abs(actual.B - expected.B) <= tolerance,
-            $"Expected {expected} (within {tolerance}) but was {actual}");
+            Math.Abs(actual.A - expected.A) <= tolerance
+                && Math.Abs(actual.R - expected.R) <= tolerance
+                && Math.Abs(actual.G - expected.G) <= tolerance
+                && Math.Abs(actual.B - expected.B) <= tolerance,
+            $"Expected {expected} (within {tolerance}) but was {actual}"
+        );
     }
 }

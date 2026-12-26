@@ -47,8 +47,11 @@ public sealed class GeometryPathCacheFailureTests
 
         // SKPath.Handle is zero once the owning GeometryContext has disposed it. This must stop the test
         // rather than collect into a multiple scope: reading TightBounds off a released path crashes the host.
-        Assert.That(first.Handle, Is.Not.EqualTo(IntPtr.Zero),
-            "the failed rebuild released the path the previous successful build produced");
+        Assert.That(
+            first.Handle,
+            Is.Not.EqualTo(IntPtr.Zero),
+            "the failed rebuild released the path the previous successful build produced"
+        );
         Assert.That(first.TightBounds.ToGraphicsRect(), Is.EqualTo(new Rect(0, 0, 20, 10)));
 
         resource.Throw = false;
@@ -63,11 +66,7 @@ public sealed class GeometryPathCacheFailureTests
         {
             Figures =
             {
-                new PathFigure.Resource
-                {
-                    StartPoint = new Point(0, 0),
-                    Segments = { new ThrowingSegmentResource() },
-                },
+                new PathFigure.Resource { StartPoint = new Point(0, 0), Segments = { new ThrowingSegmentResource() } },
             },
         };
 

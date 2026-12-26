@@ -1,5 +1,4 @@
 ﻿using Microsoft.Extensions.Logging;
-
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
 
@@ -10,13 +9,18 @@ public partial class PackageInstaller
     public PackageUninstallContext PrepareForUninstall(
         string installedPath,
         bool clean = true,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return TrackSyncOperation(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            _logger.LogInformation("Preparing for uninstall. Installed path: {InstalledPath}, Clean: {Clean}", installedPath, clean);
+            _logger.LogInformation(
+                "Preparing for uninstall. Installed path: {InstalledPath}, Clean: {Clean}",
+                installedPath,
+                clean
+            );
 
             PackageIdentity uninstallPackage = new PackageFolderReader(installedPath).GetIdentity();
             PackageIdentity[] unnecessaryPackages = [uninstallPackage];
@@ -25,7 +29,8 @@ public partial class PackageInstaller
             {
                 _logger.LogInformation("Cleaning unnecessary packages.");
 
-                PackageIdentity[] installedPackages = _installedPackageRepository.GetProfilePackages()
+                PackageIdentity[] installedPackages = _installedPackageRepository
+                    .GetProfilePackages()
                     .Except(unnecessaryPackages, PackageIdentityComparer.Default)
                     .ToArray();
 
@@ -34,13 +39,17 @@ public partial class PackageInstaller
 
             long size = MeasureInstalledSize(unnecessaryPackages);
 
-            _logger.LogInformation("Prepared uninstall context. Uninstall package: {UninstallPackage}, Size to be released: {SizeToBeReleased}", uninstallPackage, size);
+            _logger.LogInformation(
+                "Prepared uninstall context. Uninstall package: {UninstallPackage}, Size to be released: {SizeToBeReleased}",
+                uninstallPackage,
+                size
+            );
 
             return new PackageUninstallContext(uninstallPackage, installedPath)
             {
                 UnnecessaryPackages = unnecessaryPackages,
                 SizeToBeReleased = size,
-                RecheckDependencies = clean
+                RecheckDependencies = clean,
             };
         });
     }
@@ -48,7 +57,8 @@ public partial class PackageInstaller
     public void Uninstall(
         PackageUninstallContext context,
         IProgress<double> progress,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         TrackSyncOperation(() =>
         {
@@ -62,12 +72,14 @@ public partial class PackageInstaller
     public Task UninstallAsync(
         PackageUninstallContext context,
         IProgress<double> progress,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return TrackSyncOperationAsync(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using FileStream lease = await PackageFileLock.AcquireAsync(PackageFileChangesLockPath, cancellationToken)
+            using FileStream lease = await PackageFileLock
+                .AcquireAsync(PackageFileChangesLockPath, cancellationToken)
                 .ConfigureAwait(false);
             UninstallCore(context, progress, cancellationToken);
         });
@@ -76,23 +88,31 @@ public partial class PackageInstaller
     private void UninstallCore(
         PackageUninstallContext context,
         IProgress<double> progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!_installedPackageRepository.TryGetCompleteProfilePackages(out PackageIdentity[] installed))
         {
             throw new InvalidOperationException(
-                "Cannot uninstall packages because installedPackages.json could not be restored.");
+                "Cannot uninstall packages because installedPackages.json could not be restored."
+            );
         }
 
         PackageIdentity[] unnecessary = context.RecheckDependencies
-            ? [.. context.UnnecessaryPackages.Except(
-                GetRequiredPackages(installed.Where(package => !package.Equals(context.Id))), PackageIdentityComparer.Default)]
+            ?
+            [
+                .. context.UnnecessaryPackages.Except(
+                    GetRequiredPackages(installed.Where(package => !package.Equals(context.Id))),
+                    PackageIdentityComparer.Default
+                ),
+            ]
             : context.UnnecessaryPackages;
         context.FailedPackages = RemovePackageDirectories(
             unnecessary,
             installed,
             context.SizeToBeReleased,
             progress,
-            out _);
+            out _
+        );
     }
 }

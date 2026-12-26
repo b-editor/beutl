@@ -13,11 +13,19 @@ public readonly record struct ShaderInputRegion(Matrix Transform, float Padding 
 
     internal void Validate()
     {
-        if (!float.IsFinite(Padding) || Padding < 0
-            || !float.IsFinite(Transform.M11) || !float.IsFinite(Transform.M12)
-            || !float.IsFinite(Transform.M21) || !float.IsFinite(Transform.M22)
-            || !float.IsFinite(Transform.M31) || !float.IsFinite(Transform.M32)
-            || Transform.M13 != 0 || Transform.M23 != 0 || Transform.M33 != 1)
+        if (
+            !float.IsFinite(Padding)
+            || Padding < 0
+            || !float.IsFinite(Transform.M11)
+            || !float.IsFinite(Transform.M12)
+            || !float.IsFinite(Transform.M21)
+            || !float.IsFinite(Transform.M22)
+            || !float.IsFinite(Transform.M31)
+            || !float.IsFinite(Transform.M32)
+            || Transform.M13 != 0
+            || Transform.M23 != 0
+            || Transform.M33 != 1
+        )
             throw new ArgumentException("An input region requires a finite affine mapping and non-negative padding.");
     }
 
@@ -38,7 +46,9 @@ internal readonly record struct ShaderOriginInputRegion(RelativePoint Origin, Im
     internal void Validate()
     {
         if (!float.IsFinite(Origin.Point.X) || !float.IsFinite(Origin.Point.Y) || Transforms.IsDefaultOrEmpty)
-            throw new ArgumentException("An input region about an origin requires a finite origin and at least one mapping.");
+            throw new ArgumentException(
+                "An input region about an origin requires a finite origin and at least one mapping."
+            );
         foreach (Matrix transform in Transforms)
             new ShaderInputRegion(transform).Validate();
     }

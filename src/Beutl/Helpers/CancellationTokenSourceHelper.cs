@@ -9,8 +9,6 @@ internal static class CancellationTokenSourceHelper
         {
             cts?.Cancel();
         }
-        catch (ObjectDisposedException)
-        {
-        }
+        catch (ObjectDisposedException) { }
     }
 }

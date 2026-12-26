@@ -32,20 +32,32 @@ public sealed class OptionsDisplayItemGrid : Grid
 
         // Use the action's natural width, independent of its current row. Small toggles
         // can stay beside the text; wide inputs move below it before the text is squeezed.
-        double actionWidth = Math.Max(naturalMinimumWidth,
-            action.DesiredSize.Width - action.Margin.Left - action.Margin.Right);
-        double inlineWidth = icon.DesiredSize.Width + Math.Min(text.DesiredSize.Width, MinimumTextWidth)
-            + actionWidth + 16 + chevron.DesiredSize.Width;
+        double actionWidth = Math.Max(
+            naturalMinimumWidth,
+            action.DesiredSize.Width - action.Margin.Left - action.Margin.Right
+        );
+        double inlineWidth =
+            icon.DesiredSize.Width
+            + Math.Min(text.DesiredSize.Width, MinimumTextWidth)
+            + actionWidth
+            + 16
+            + chevron.DesiredSize.Width;
         bool stacked = action.Content is not null && action.IsVisible && availableSize.Width < inlineWidth;
         if (_isStacked != stacked)
         {
             ApplyStackedLayout(stacked, text, action);
         }
 
-        double availableActionWidth = Math.Max(0, availableSize.Width
-            - action.Margin.Left - action.Margin.Right
-            - action.Padding.Left - action.Padding.Right
-            - (_actionControl?.Margin.Left ?? 0) - (_actionControl?.Margin.Right ?? 0));
+        double availableActionWidth = Math.Max(
+            0,
+            availableSize.Width
+                - action.Margin.Left
+                - action.Margin.Right
+                - action.Padding.Left
+                - action.Padding.Right
+                - (_actionControl?.Margin.Left ?? 0)
+                - (_actionControl?.Margin.Right ?? 0)
+        );
         UpdateMinimumWidthConstraint(stacked, naturalMinimumWidth, availableActionWidth);
 
         return base.MeasureOverride(availableSize);
@@ -81,7 +93,11 @@ public sealed class OptionsDisplayItemGrid : Grid
             {
                 ClearMinimumWidthConstraint();
                 // A temporary high-priority value keeps the original local value or binding intact.
-                _minimumWidthConstraint = control.SetValue(MinWidthProperty, availableActionWidth, BindingPriority.Animation);
+                _minimumWidthConstraint = control.SetValue(
+                    MinWidthProperty,
+                    availableActionWidth,
+                    BindingPriority.Animation
+                );
                 _constrainedMinimumWidth = availableActionWidth;
             }
         }

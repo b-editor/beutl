@@ -12,6 +12,5 @@ internal sealed partial class AgentTabViewModel
     internal IEditorContext? EmbeddedToolEditor => _disposed ? null : _editor;
 
     // The live object a tool card's target names in this tab's scene, or null when it cannot be edited here now.
-    internal AgentLiveObject? FindToolTarget(AgentUiToolTarget target)
-        => FindLiveObject(target);
+    internal AgentLiveObject? FindToolTarget(AgentUiToolTarget target) => FindLiveObject(target);
 }

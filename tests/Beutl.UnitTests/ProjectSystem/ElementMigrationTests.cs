@@ -16,18 +16,24 @@ public class ElementMigrationTests
     [TestCase("[Beutl.ProjectSystem]Beutl.Operation:GroupOperator", typeof(DrawableGroup), true, true)]
     [TestCase("[Beutl.Operators].Source:RectOperator", typeof(RectShape), false, true)]
     public void An_operator_migrates_turned_off_only_where_1_1_0_skipped_it(
-        string operatorType, Type migratedType, bool operatorEnabled, bool migratedEnabled)
+        string operatorType,
+        Type migratedType,
+        bool operatorEnabled,
+        bool migratedEnabled
+    )
     {
         var json = new JsonObject
         {
             ["Operation"] = new JsonObject
             {
-                ["Children"] = new JsonArray(new JsonObject
-                {
-                    ["$type"] = operatorType,
-                    ["IsEnabled"] = operatorEnabled,
-                    ["Value"] = new JsonObject(),
-                }),
+                ["Children"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["$type"] = operatorType,
+                        ["IsEnabled"] = operatorEnabled,
+                        ["Value"] = new JsonObject(),
+                    }
+                ),
             },
         };
 

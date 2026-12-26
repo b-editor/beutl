@@ -38,7 +38,8 @@ internal sealed partial class AppRuntime
         IServiceProvider appServices,
         string sessionId,
         Action<BeutlApiApplication>? shutdownHandoff = null,
-        Func<TimeSpan, Task>? waitForPackageInstallerIdle = null)
+        Func<TimeSpan, Task>? waitForPackageInstallerIdle = null
+    )
     {
         AppServices = appServices;
         Configuration = appServices.GetRequiredService<GlobalConfiguration>();
@@ -52,18 +53,32 @@ internal sealed partial class AppRuntime
         ExtensionProvider = new ExtensionProvider(Configuration.ExtensionConfig, notifications);
         CaptionCatalog = CaptionCatalog.ComposeWithDefaultElementFactory(
             Beutl.Language.Strings.Subtitle_DefaultTemplate,
-            objectTemplates.FindByBaseType(
-                typeof(Beutl.Graphics.Drawable)),
-            CaptionPresentationDefaults.ElementFactory);
-        ApiApplication = new BeutlApiApplication(_authHttpClient, ExtensionProvider, Configuration.ViewConfig, Configuration.UpdateConfig, AppServices);
+            objectTemplates.FindByBaseType(typeof(Beutl.Graphics.Drawable)),
+            CaptionPresentationDefaults.ElementFactory
+        );
+        ApiApplication = new BeutlApiApplication(
+            _authHttpClient,
+            ExtensionProvider,
+            Configuration.ViewConfig,
+            Configuration.UpdateConfig,
+            AppServices
+        );
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
         var agentLogger = Log.CreateLogger<AgentRuntimeManager>();
-        RuntimeComponentInstaller? nodeInstaller = appServices.GetRequiredService<RuntimeComponentManager>().Find(NodeComponent.ComponentId);
-        AgentRuntimeManager = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(nodeInstaller, agentLogger),
-            new AgentThreadStore(beutlHome), logger: agentLogger);
+        RuntimeComponentInstaller? nodeInstaller = appServices
+            .GetRequiredService<RuntimeComponentManager>()
+            .Find(NodeComponent.ComponentId);
+        AgentRuntimeManager = new AgentRuntimeManager(
+            new WorkerAgentRuntimeBridge(nodeInstaller, agentLogger),
+            new AgentThreadStore(beutlHome),
+            logger: agentLogger
+        );
         ContextCommandManager = ApiApplication.GetResource<ContextCommandManager>();
         SettingsSync = SettingsSyncService.Create(
-            ApiApplication, Configuration, ContextCommandManager, BeutlEnvironment.GetHomeDirectoryPath(),
+            ApiApplication,
+            Configuration,
+            ContextCommandManager,
+            BeutlEnvironment.GetHomeDirectoryPath(),
             [
                 new SettingsSyncColorPalettesDocument(appServices.GetRequiredService<ColorPaletteService>()),
                 new SettingsSyncPickerPinsDocument(Preferences.DefaultStore),
@@ -71,19 +86,38 @@ internal sealed partial class AppRuntime
                 new SettingsSyncDockLayoutsDocument(DockLayoutPresetService.Instance),
                 new SettingsSyncOutputPresetsDocument(OutputPresetSyncStore.App),
                 new SettingsSyncTemplatesDocument(
-                    objectTemplates.DirectoryPath, Beutl.NodeGraph.Nodes.Group.GroupNodeTemplates.Default.Directory),
+                    objectTemplates.DirectoryPath,
+                    Beutl.NodeGraph.Nodes.Group.GroupNodeTemplates.Default.Directory
+                ),
                 new SettingsSyncExtensionSettingsDocument(ApiApplication.GetResource<PackageManager>()),
-            ]);
-        RemoteControl = new RemoteControlService(ApiApplication, notifications,
-            new AppRemoteProjectSources(BeutlApplication.Current, Configuration.ViewConfig, AgentRuntimeManager, LoadedProjects,
-                new SceneRenderServices(appServices.GetRequiredService<Media.FontManager>(), appServices.GetRequiredService<DecoderRegistry>(),
-                    Configuration.EditorConfig, Configuration.ProxyStoreConfig),
-                Configuration.EditorConfig, ApiApplication, Configuration, appServices));
+            ]
+        );
+        RemoteControl = new RemoteControlService(
+            ApiApplication,
+            notifications,
+            new AppRemoteProjectSources(
+                BeutlApplication.Current,
+                Configuration.ViewConfig,
+                AgentRuntimeManager,
+                LoadedProjects,
+                new SceneRenderServices(
+                    appServices.GetRequiredService<Media.FontManager>(),
+                    appServices.GetRequiredService<DecoderRegistry>(),
+                    Configuration.EditorConfig,
+                    Configuration.ProxyStoreConfig
+                ),
+                Configuration.EditorConfig,
+                ApiApplication,
+                Configuration,
+                appServices
+            )
+        );
         if (SettingsSync is { } settingsSync)
         {
             _settingsSyncLanguageNotifier = new SettingsSyncLanguageNotifier(settingsSync, notifications);
-            _settingsSyncExtensionsNotifier = new SettingsSyncExtensionsNotifier(
-                settingsSync, notifications, () => OpenExtensionsLibrary(checkUpdates: false));
+            _settingsSyncExtensionsNotifier = new SettingsSyncExtensionsNotifier(settingsSync, notifications, () =>
+                OpenExtensionsLibrary(checkUpdates: false)
+            );
         }
 
         ICoreReadOnlyList<Extension> allExtension = ExtensionProvider.AllExtensions;
@@ -93,17 +127,20 @@ internal sealed partial class AppRuntime
             .ToObservableChangeSet<ICoreReadOnlyList<Extension>, Extension>()
             .Sort(comparer);
 
-        changeSet.Filter(i => i is ToolTabExtension)
+        changeSet
+            .Filter(i => i is ToolTabExtension)
             .Cast(item => (ToolTabExtension)item)
             .Bind(out ReadOnlyObservableCollection<ToolTabExtension>? list1)
             .Subscribe();
 
-        changeSet.Filter(i => i is EditorExtension)
+        changeSet
+            .Filter(i => i is EditorExtension)
             .Cast(item => (EditorExtension)item)
             .Bind(out ReadOnlyObservableCollection<EditorExtension>? list2)
             .Subscribe();
 
-        changeSet.Filter(i => i is ToolWindowExtension)
+        changeSet
+            .Filter(i => i is ToolWindowExtension)
             .Cast(item => (ToolWindowExtension)item)
             .Bind(out ReadOnlyObservableCollection<ToolWindowExtension>? list4)
             .Subscribe();

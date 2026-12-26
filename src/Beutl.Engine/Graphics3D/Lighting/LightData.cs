@@ -21,7 +21,7 @@ public enum LightType
     /// <summary>
     /// Spotlight (cone-shaped).
     /// </summary>
-    Spot = 2
+    Spot = 2,
 }
 
 /// <summary>
@@ -95,8 +95,8 @@ public struct LightData
     private int _pad2;
 
     // Shading, shadows and transparent materials all treat a zero direction as +Y.
-    internal static Vector3 NormalizeDirection(Vector3 direction)
-        => direction == Vector3.Zero ? Vector3.UnitY : Vector3.Normalize(direction);
+    internal static Vector3 NormalizeDirection(Vector3 direction) =>
+        direction == Vector3.Zero ? Vector3.UnitY : Vector3.Normalize(direction);
 
     /// <summary>
     /// Creates light data from a DirectionalLight3D resource.
@@ -118,7 +118,7 @@ public struct LightData
             QuadraticAttenuation = 0f,
             InnerCutoff = 0f,
             OuterCutoff = 0f,
-            ShadowIndex = -1
+            ShadowIndex = -1,
         };
     }
 
@@ -140,7 +140,7 @@ public struct LightData
             QuadraticAttenuation = light.QuadraticAttenuation,
             InnerCutoff = 0f,
             OuterCutoff = 0f,
-            ShadowIndex = -1
+            ShadowIndex = -1,
         };
     }
 
@@ -164,7 +164,7 @@ public struct LightData
             QuadraticAttenuation = light.QuadraticAttenuation,
             InnerCutoff = MathF.Cos(light.InnerConeAngle * MathF.PI / 180f),
             OuterCutoff = MathF.Cos(light.OuterConeAngle * MathF.PI / 180f),
-            ShadowIndex = -1
+            ShadowIndex = -1,
         };
     }
 
@@ -178,7 +178,7 @@ public struct LightData
             DirectionalLight3D.Resource dir => FromDirectional(dir),
             PointLight3D.Resource point => FromPoint(point),
             SpotLight3D.Resource spot => FromSpot(spot),
-            _ => default
+            _ => default,
         };
     }
 }

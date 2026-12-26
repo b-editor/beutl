@@ -22,9 +22,7 @@ public sealed class StandaloneOutputOperationLeaseProvider : IOutputOperationLea
 {
     public static StandaloneOutputOperationLeaseProvider Instance { get; } = new();
 
-    private StandaloneOutputOperationLeaseProvider()
-    {
-    }
+    private StandaloneOutputOperationLeaseProvider() { }
 
     /// <inheritdoc />
     public IDisposable TryBeginOutputOperation()
@@ -36,8 +34,6 @@ public sealed class StandaloneOutputOperationLeaseProvider : IOutputOperationLea
     {
         public static NoOpLease Instance { get; } = new();
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

@@ -84,7 +84,8 @@ public sealed class CheckForPackageUpdatesTaskTests
         await Run(
             [Mismatch("A")],
             _ => Task.FromResult<IReadOnlyList<PackageUpdate>>([]),
-            extensionsLoaded: Task.FromException(new InvalidOperationException("boom")));
+            extensionsLoaded: Task.FromException(new InvalidOperationException("boom"))
+        );
 
         AssertOnlyTheErrorOf("A");
     }
@@ -92,7 +93,9 @@ public sealed class CheckForPackageUpdatesTaskTests
     [Test]
     public async Task A_store_that_does_not_answer_does_not_hold_back_the_errors()
     {
-        var check = new TaskCompletionSource<IReadOnlyList<PackageUpdate>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var check = new TaskCompletionSource<IReadOnlyList<PackageUpdate>>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         Task task = Run([Mismatch("A")], _ => check.Task, mismatchDeadline: TimeSpan.FromMilliseconds(1));
         await HeadlessTestHelpers.WaitUntilAsync(() => !_notifications.All.IsEmpty, pump: false);
@@ -155,9 +158,17 @@ public sealed class CheckForPackageUpdatesTaskTests
         Assert.That(Helper.AppRoot, Is.EqualTo(BeutlHomeIsolation.CurrentHome));
         string name = "Outdated." + Guid.NewGuid().ToString("N");
         using var registration = new AppRootFileBackup("installedPackages.json");
-        using var store = new StoreHandler(TestStore.CreatePackageResponse(name.ToUpperInvariant()), TestStore.CreateReleaseResponse("2.0.0"));
+        using var store = new StoreHandler(
+            TestStore.CreatePackageResponse(name.ToUpperInvariant()),
+            TestStore.CreateReleaseResponse("2.0.0")
+        );
         using var http = new HttpClient(store, disposeHandler: false);
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         app.GetResource<InstalledPackageRepository>()
             .UpgradePackagesAndDeferNotifications(new PackageIdentity(name, NuGetVersion.Parse("1.0.0")))();
 
@@ -179,8 +190,13 @@ public sealed class CheckForPackageUpdatesTaskTests
     private static (LocalPackage, Exception) Mismatch(string name)
     {
         var package = new LocalPackage { Name = name, Version = "1.0.0" };
-        return (package, new PackageApiMismatchException(
-            package, [new(PackageApiProblemKind.MissingType, "Beutl.Engine", "Beutl.Engine.Gone")]));
+        return (
+            package,
+            new PackageApiMismatchException(
+                package,
+                [new(PackageApiProblemKind.MissingType, "Beutl.Engine", "Beutl.Engine.Gone")]
+            )
+        );
     }
 
     private PackageUpdate Update(string name)
@@ -189,22 +205,24 @@ public sealed class CheckForPackageUpdatesTaskTests
         return new PackageUpdate(release.Package, null, release);
     }
 
-    private Task Run((LocalPackage, Exception)[] failures, PackageUpdate[] updates)
-        => Run(failures, _ => Task.FromResult<IReadOnlyList<PackageUpdate>>(updates));
+    private Task Run((LocalPackage, Exception)[] failures, PackageUpdate[] updates) =>
+        Run(failures, _ => Task.FromResult<IReadOnlyList<PackageUpdate>>(updates));
 
     private Task Run(
         (LocalPackage, Exception)[] failures,
         Func<CancellationToken, Task<IReadOnlyList<PackageUpdate>>> checkUpdate,
         bool shuttingDown = false,
         Task? extensionsLoaded = null,
-        TimeSpan? mismatchDeadline = null)
+        TimeSpan? mismatchDeadline = null
+    )
     {
         return new CheckForPackageUpdatesTask(
-                () => extensionsLoaded ?? Task.CompletedTask,
-                () => failures,
-                checkUpdate,
-                () => shuttingDown,
-                _notifications, mismatchDeadline ?? TimeSpan.FromMinutes(1))
-            .Task.WaitAsync(TimeSpan.FromSeconds(10));
+            () => extensionsLoaded ?? Task.CompletedTask,
+            () => failures,
+            checkUpdate,
+            () => shuttingDown,
+            _notifications,
+            mismatchDeadline ?? TimeSpan.FromMinutes(1)
+        ).Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 }

@@ -60,9 +60,9 @@ internal sealed class FieldListItem : Panel, IListItemEditor
     public event EventHandler? DeleteRequested;
 
     // The row of context's value, or null for one whose editor in the panel is no field.
-    public static FieldListItem? TryCreate(IPropertyEditorContext context)
-        => PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Field, out Control? field)
-           && (field as PropertyEditor ?? (field as PropertyLinkRow)?.Editor as PropertyEditor) is { } editor
+    public static FieldListItem? TryCreate(IPropertyEditorContext context) =>
+        PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Field, out Control? field)
+        && (field as PropertyEditor ?? (field as PropertyLinkRow)?.Editor as PropertyEditor) is { } editor
             ? new FieldListItem(context, field, editor)
             : null;
 
@@ -83,6 +83,8 @@ internal sealed class FieldListItem : Panel, IListItemEditor
 
     private void OnListChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateName();
 
-    private void UpdateName()
-        => _editor.Header = _item is { Index: >= 0 and var index } ? (index + 1).ToString(CultureInfo.CurrentCulture) : null;
+    private void UpdateName() =>
+        _editor.Header = _item is { Index: >= 0 and var index }
+            ? (index + 1).ToString(CultureInfo.CurrentCulture)
+            : null;
 }

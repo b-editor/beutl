@@ -42,12 +42,12 @@ internal sealed class SceneTimeRangeService : ISceneTimeRangeService
     internal static MediaTime GetFrameDuration(Scene scene) => MediaTime.FromFrames(1, scene.GetFrameRate());
 
     // A time within a tick of a frame, as one written by hand can be, as that frame; other times are kept.
-    internal static MediaTime SnapToFrame(Scene scene, MediaTime time)
-        => MediaTimeJsonConverter.SnapToFrame(time, scene.GetFrameRate());
+    internal static MediaTime SnapToFrame(Scene scene, MediaTime time) =>
+        MediaTimeJsonConverter.SnapToFrame(time, scene.GetFrameRate());
 
     // The frame of the scene nearest time, where the preview and an export take it to be.
-    private static MediaTime NearestFrame(Scene scene, MediaTime time)
-        => time.RoundToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero);
+    private static MediaTime NearestFrame(Scene scene, MediaTime time) =>
+        time.RoundToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero);
 
     // The last start that keeps a frame before end, or zero when there is none.
     private static MediaTime LastStart(Scene scene, MediaTime end)
@@ -78,8 +78,10 @@ internal sealed class SceneTimeRangeService : ISceneTimeRangeService
         }
 
         MediaTime lastStart = LastStart(scene, gridEnd);
-        if (newStart > lastStart) newStart = lastStart;
-        if (newStart < MediaTime.Zero) newStart = MediaTime.Zero;
+        if (newStart > lastStart)
+            newStart = lastStart;
+        if (newStart < MediaTime.Zero)
+            newStart = MediaTime.Zero;
 
         MediaTime newDuration = sceneEnd - newStart > frame ? sceneEnd - newStart : frame;
         scene.Duration.Value = newDuration;
@@ -98,14 +100,16 @@ internal sealed class SceneTimeRangeService : ISceneTimeRangeService
         {
             // End dragged before the start: shift both back one frame, the start onto a frame.
             MediaTime shifted = NearestFrame(scene, newEnd - frame);
-            if (shifted < MediaTime.Zero) shifted = MediaTime.Zero;
+            if (shifted < MediaTime.Zero)
+                shifted = MediaTime.Zero;
             scene.Duration.Value = scene.Start.Value - shifted;
             scene.Start.Value = shifted;
             return;
         }
 
         MediaTime duration = scene.ToWindowTime(newEnd);
-        if (duration <= MediaTime.Zero) duration = frame;
+        if (duration <= MediaTime.Zero)
+            duration = frame;
         scene.Duration.Value = duration;
     }
 
@@ -115,14 +119,21 @@ internal sealed class SceneTimeRangeService : ISceneTimeRangeService
     /// drag-press, pinning the scene end. Unlike <see cref="ApplyStart"/> it never
     /// shifts the end forward (drag past end clamps to the end).
     /// </summary>
-    private static void ApplyStartDrag(Scene scene, MediaTime newStart, MediaTime initialStart, MediaTime initialDuration)
+    private static void ApplyStartDrag(
+        Scene scene,
+        MediaTime newStart,
+        MediaTime initialStart,
+        MediaTime initialDuration
+    )
     {
         MediaTime sceneEnd = initialStart + initialDuration;
         MediaTime lastStart = LastStart(scene, sceneEnd);
 
         // The pointer is on a frame (the views round it), and so is the last start.
-        if (newStart > lastStart) newStart = lastStart;
-        if (newStart < MediaTime.Zero) newStart = MediaTime.Zero;
+        if (newStart > lastStart)
+            newStart = lastStart;
+        if (newStart < MediaTime.Zero)
+            newStart = MediaTime.Zero;
 
         scene.Start.Value = newStart;
         scene.Duration.Value = sceneEnd - newStart;
@@ -138,7 +149,8 @@ internal sealed class SceneTimeRangeService : ISceneTimeRangeService
         MediaTime frame = GetFrameDuration(scene);
 
         MediaTime duration = scene.ToWindowTime(pointerTime);
-        if (duration < frame) duration = frame;
+        if (duration < frame)
+            duration = frame;
         scene.Duration.Value = duration;
     }
 }

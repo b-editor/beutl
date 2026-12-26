@@ -24,7 +24,8 @@ public class PluginLoadContextTests
     [TearDown]
     public void TearDown()
     {
-        foreach (PluginLoadContext context in _contexts) context.Unload();
+        foreach (PluginLoadContext context in _contexts)
+            context.Unload();
         _contexts.Clear();
         GC.Collect();
         GC.WaitForPendingFinalizers();
@@ -66,7 +67,8 @@ public class PluginLoadContextTests
         CreateContext("[assembly: System.Reflection.AssemblyVersion(\"2.0.0.0\")]");
 
         Assembly loaded = AssemblyLoadContext.Default.LoadFromAssemblyName(
-            new AssemblyName(_dependency) { Version = new Version(2, 0, 0, 0) });
+            new AssemblyName(_dependency) { Version = new Version(2, 0, 0, 0) }
+        );
 
         Assert.That(loaded.GetName().Version, Is.EqualTo(new Version(2, 0, 0, 0)));
     }
@@ -80,9 +82,14 @@ public class PluginLoadContextTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(AssemblyLoadContext.GetLoadContext(referenced), Is.InstanceOf<PluginLoadContext>());
-            Assert.That(() => Invoke(plugin, "AskDefaultContext"),
-                Throws.TargetInvocationException.With.InnerException.TypeOf<FileNotFoundException>());
-            Assert.That(AssemblyLoadContext.Default.Assemblies.Select(assembly => assembly.GetName().Name), Does.Not.Contain(_dependency));
+            Assert.That(
+                () => Invoke(plugin, "AskDefaultContext"),
+                Throws.TargetInvocationException.With.InnerException.TypeOf<FileNotFoundException>()
+            );
+            Assert.That(
+                AssemblyLoadContext.Default.Assemblies.Select(assembly => assembly.GetName().Name),
+                Does.Not.Contain(_dependency)
+            );
         }
     }
 
@@ -93,7 +100,8 @@ public class PluginLoadContextTests
 
         Assert.That(
             () => AssemblyLoadContext.Default.LoadFromAssemblyName(new AssemblyName(_dependency + ".Unknown")),
-            Throws.TypeOf<FileNotFoundException>());
+            Throws.TypeOf<FileNotFoundException>()
+        );
     }
 
     // The default context holds one copy of a name and cannot replace it.
@@ -105,9 +113,12 @@ public class PluginLoadContextTests
         CreateContext("[assembly: System.Reflection.AssemblyVersion(\"2.0.0.0\")]");
 
         Assert.That(
-            () => AssemblyLoadContext.Default.LoadFromAssemblyName(
-                new AssemblyName(_dependency) { Version = new Version(2, 0, 0, 0) }),
-            Throws.TypeOf<FileNotFoundException>());
+            () =>
+                AssemblyLoadContext.Default.LoadFromAssemblyName(
+                    new AssemblyName(_dependency) { Version = new Version(2, 0, 0, 0) }
+                ),
+            Throws.TypeOf<FileNotFoundException>()
+        );
     }
 
     [Test]
@@ -132,7 +143,8 @@ public class PluginLoadContextTests
 
         Assert.That(
             () => AssemblyLoadContext.Default.LoadFromAssemblyName(new AssemblyName(_dependency)),
-            Throws.TypeOf<FileNotFoundException>());
+            Throws.TypeOf<FileNotFoundException>()
+        );
     }
 
     // Extensions load in parallel, and each context looks for a copy in the other before it loads its own. The default
@@ -155,29 +167,33 @@ public class PluginLoadContextTests
             void WaitForTheOther()
             {
                 Interlocked.Decrement(ref waiting);
-                while (Volatile.Read(ref waiting) > 0)
-                {
-                }
+                while (Volatile.Read(ref waiting) > 0) { }
             }
 
-            Task<Assembly?> inDefault = Task.Factory.StartNew(() =>
-            {
-                WaitForTheOther();
-                try
+            Task<Assembly?> inDefault = Task.Factory.StartNew(
+                () =>
                 {
-                    return AssemblyLoadContext.Default.LoadFromAssemblyName(new AssemblyName(name));
-                }
-                catch (FileNotFoundException)
+                    WaitForTheOther();
+                    try
+                    {
+                        return AssemblyLoadContext.Default.LoadFromAssemblyName(new AssemblyName(name));
+                    }
+                    catch (FileNotFoundException)
+                    {
+                        return null;
+                    }
+                },
+                TaskCreationOptions.LongRunning
+            );
+            Task<Assembly> inPlugin = Task.Factory.StartNew(
+                () =>
                 {
-                    return null;
-                }
-            }, TaskCreationOptions.LongRunning);
-            Task<Assembly> inPlugin = Task.Factory.StartNew(() =>
-            {
-                WaitForTheOther();
-                Thread.SpinWait(delay);
-                return context.LoadFromAssemblyName(new AssemblyName(name));
-            }, TaskCreationOptions.LongRunning);
+                    WaitForTheOther();
+                    Thread.SpinWait(delay);
+                    return context.LoadFromAssemblyName(new AssemblyName(name));
+                },
+                TaskCreationOptions.LongRunning
+            );
 
             if (inDefault.Result is { } assembly && !ReferenceEquals(assembly, inPlugin.Result))
                 secondCopies++;
@@ -198,7 +214,8 @@ public class PluginLoadContextTests
 
         Assert.That(
             () => AssemblyLoadContext.Default.LoadFromAssemblyName(new AssemblyName(_dependency)),
-            Throws.TypeOf<FileNotFoundException>());
+            Throws.TypeOf<FileNotFoundException>()
+        );
     }
 
     [Test]
@@ -218,7 +235,10 @@ public class PluginLoadContextTests
     [Test]
     public void A_dependency_in_the_default_context_finds_the_native_library_its_package_ships()
     {
-        string fileName = OperatingSystem.IsWindows() ? ".dll" : OperatingSystem.IsMacOS() ? ".dylib" : ".so";
+        string fileName =
+            OperatingSystem.IsWindows() ? ".dll"
+            : OperatingSystem.IsMacOS() ? ".dylib"
+            : ".so";
         string runtimes = Path.Combine(AppContext.BaseDirectory, "runtimes");
         string? library = new[] { RuntimeInformation.RuntimeIdentifier, "osx" }
             .Select(runtime => Path.Combine(runtimes, runtime, "native", "libHarfBuzzSharp" + fileName))
@@ -229,8 +249,14 @@ public class PluginLoadContextTests
         string directory = CreateDirectory();
         string native = Path.Combine(directory, "runtimes", RuntimeInformation.RuntimeIdentifier, "native");
         Directory.CreateDirectory(native);
-        File.Copy(library, Path.Combine(native, (OperatingSystem.IsWindows() ? "" : "lib") + "beutl-plugin-native" + fileName));
-        TestPackages.Compile(directory, _dependency, """
+        File.Copy(
+            library,
+            Path.Combine(native, (OperatingSystem.IsWindows() ? "" : "lib") + "beutl-plugin-native" + fileName)
+        );
+        TestPackages.Compile(
+            directory,
+            _dependency,
+            """
             using System;
             using System.Runtime.InteropServices;
 
@@ -241,7 +267,8 @@ public class PluginLoadContextTests
 
                 public static bool Call() => Version() != IntPtr.Zero;
             }
-            """);
+            """
+        );
         _contexts.Add(new PluginLoadContext(directory));
 
         Assembly loaded = AssemblyLoadContext.Default.LoadFromAssemblyName(new AssemblyName(_dependency));
@@ -265,7 +292,10 @@ public class PluginLoadContextTests
     {
         string directory = CreateDirectory();
         string dependency = TestPackages.Compile(directory, _dependency, "public class Marker { }");
-        TestPackages.Compile(directory, _dependency + ".Plugin", $$"""
+        TestPackages.Compile(
+            directory,
+            _dependency + ".Plugin",
+            $$"""
             using System.Reflection;
             using System.Runtime.Loader;
 
@@ -276,7 +306,9 @@ public class PluginLoadContextTests
 
                 public static Assembly ReferencedDependency() => typeof(Marker).Assembly;
             }
-            """, dependency);
+            """,
+            dependency
+        );
         var context = new PluginLoadContext(directory);
         _contexts.Add(context);
         return context.LoadFromAssemblyPath(Path.Combine(directory, _dependency + ".Plugin.dll"));

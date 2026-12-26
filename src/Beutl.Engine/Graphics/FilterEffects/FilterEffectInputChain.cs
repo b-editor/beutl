@@ -8,9 +8,12 @@ internal sealed class FilterEffectInputChain : IDisposable
 {
     internal sealed record Location(FilterEffect Original, FilterEffect[] Path, int Occurrence)
     {
-        public bool SameAs(Location other) => ReferenceEquals(Original, other.Original)
-            && Occurrence == other.Occurrence && Path.SequenceEqual(other.Path);
+        public bool SameAs(Location other) =>
+            ReferenceEquals(Original, other.Original)
+            && Occurrence == other.Occurrence
+            && Path.SequenceEqual(other.Path);
     }
+
     internal sealed record Entry(FilterEffect.Resource Resource, Location Location, bool ParentEnabled)
     {
         public bool Enabled => ParentEnabled && Resource.IsEnabled;
@@ -19,43 +22,57 @@ internal sealed class FilterEffectInputChain : IDisposable
     public FilterEffectInputChain(IEnumerable<Entry> entries)
     {
         Resource = new FilterEffectGroup().ToResource(CompositionContext.Default);
-        Resource.Children.AddRange(entries.Where(static item => item.ParentEnabled).Select(static item => item.Resource));
+        Resource.Children.AddRange(
+            entries.Where(static item => item.ParentEnabled).Select(static item => item.Resource)
+        );
         Resource.Version++;
     }
 
     public FilterEffectGroup.Resource Resource { get; }
 
-    public static bool HasInputEvaluation(FilterEffect.Resource? resource) => resource is { IsEnabled: true } && resource switch
-    {
-        FilterEffectGroup.Resource group => group.Children.Any(HasInputEvaluation),
-        FilterEffectPresenter.Resource presenter => HasInputEvaluation(presenter.Target),
-        _ => resource.UsesInputEvaluation,
-    };
+    public static bool HasInputEvaluation(FilterEffect.Resource? resource) =>
+        resource is { IsEnabled: true }
+        && resource switch
+        {
+            FilterEffectGroup.Resource group => group.Children.Any(HasInputEvaluation),
+            FilterEffectPresenter.Resource presenter => HasInputEvaluation(presenter.Target),
+            _ => resource.UsesInputEvaluation,
+        };
 
-    public static List<Entry> Capture(FilterEffect.Resource? effect)
-        => Locate(effect, static resource => (resource.RequireOriginal(), resource.IsEnabled), ChildrenOf)
+    public static List<Entry> Capture(FilterEffect.Resource? effect) =>
+        Locate(effect, static resource => (resource.RequireOriginal(), resource.IsEnabled), ChildrenOf)
             .ConvertAll(static leaf => new Entry(leaf.Effect, leaf.Location, leaf.Enabled));
 
     // The effects a group or presenter applies, or null for an effect that applies itself.
-    private static IEnumerable<FilterEffect.Resource?>? ChildrenOf(FilterEffect.Resource resource) => resource switch
-    {
-        FilterEffectGroup.Resource group => group.Children,
-        FilterEffectPresenter.Resource presenter => new[] { presenter.Target },
-        _ => null,
-    };
+    private static IEnumerable<FilterEffect.Resource?>? ChildrenOf(FilterEffect.Resource resource) =>
+        resource switch
+        {
+            FilterEffectGroup.Resource group => group.Children,
+            FilterEffectPresenter.Resource presenter => new[] { presenter.Target },
+            _ => null,
+        };
 
     // Resolve reference expressions to find the boundary first. Leaf properties/resources after it are
     // never evaluated: they can contain scene queries, media decoders or another time-sampling effect.
     // A reused sample passes its previous prefix, whose effects reconcile in place to keep loaded resources.
-    internal static FilterEffectGroup.Resource EvaluatePrefix(Drawable.Resource source,
-        FilterEffect? effect, CompositionContext context, EngineObject.Resource? previous)
+    internal static FilterEffectGroup.Resource EvaluatePrefix(
+        Drawable.Resource source,
+        FilterEffect? effect,
+        CompositionContext context,
+        EngineObject.Resource? previous
+    )
     {
-        var locations = Locate(effect, static current => (current, current.IsEnabled.Value), current => current switch
-        {
-            FilterEffectGroup group => group.Children,
-            FilterEffectPresenter presenter => new[] { context.Get(presenter.Target) },
-            _ => null,
-        });
+        var locations = Locate(
+            effect,
+            static current => (current, current.IsEnabled.Value),
+            current =>
+                current switch
+                {
+                    FilterEffectGroup group => group.Children,
+                    FilterEffectPresenter presenter => new[] { context.Get(presenter.Target) },
+                    _ => null,
+                }
+        );
         var paths = locations.Select(static item => item.Location).ToArray();
         int end = paths.Length;
         foreach (var boundary in context.InputBoundaries)
@@ -63,11 +80,14 @@ internal sealed class FilterEffectInputChain : IDisposable
                 end = Math.Min(end, boundary.Find(paths));
 
         var reused = previous as FilterEffectGroup.Resource;
-        List<Entry>? reusable = reused != null && source.EvaluatedInputChain is { } evaluated
+        List<Entry>? reusable =
+            reused != null
+            && source.EvaluatedInputChain is { } evaluated
             && evaluated.Select(static entry => entry.Resource).SequenceEqual(reused.Children)
-            ? [.. evaluated]
-            : null;
-        if (reusable == null) reused = null;
+                ? [.. evaluated]
+                : null;
+        if (reusable == null)
+            reused = null;
 
         var prefix = reused ?? new FilterEffectGroup().ToResource(context);
         var entries = new List<Entry>();
@@ -78,7 +98,8 @@ internal sealed class FilterEffectInputChain : IDisposable
             {
                 context.CancellationToken.ThrowIfCancellationRequested();
                 var (_, location, enabled) = locations[i];
-                if (!enabled) continue;
+                if (!enabled)
+                    continue;
                 int match = reusable?.FindIndex(entry => entry.Location.SameAs(location)) ?? -1;
                 FilterEffect.Resource resource;
                 if (match >= 0)
@@ -98,14 +119,17 @@ internal sealed class FilterEffectInputChain : IDisposable
         catch
         {
             // Reconciled effects stay in the previous prefix, which its source still owns.
-            foreach (var resource in created) resource.Dispose();
-            if (reused == null) prefix.Dispose();
+            foreach (var resource in created)
+                resource.Dispose();
+            if (reused == null)
+                prefix.Dispose();
             throw;
         }
 
         if (reusable != null)
         {
-            foreach (var entry in reusable) entry.Resource.Dispose();
+            foreach (var entry in reusable)
+                entry.Resource.Dispose();
         }
         prefix.Children.Clear();
         prefix.Children.AddRange(entries.Select(static entry => entry.Resource));
@@ -115,8 +139,11 @@ internal sealed class FilterEffectInputChain : IDisposable
     }
 
     // Walks the evaluated and the authored effect trees alike, so a location found in one matches the other.
-    private static List<(T Effect, Location Location, bool Enabled)> Locate<T>(T? root,
-        Func<T, (FilterEffect Original, bool Enabled)> describe, Func<T, IEnumerable<T?>?> childrenOf)
+    private static List<(T Effect, Location Location, bool Enabled)> Locate<T>(
+        T? root,
+        Func<T, (FilterEffect Original, bool Enabled)> describe,
+        Func<T, IEnumerable<T?>?> childrenOf
+    )
         where T : class
     {
         var leaves = new List<(T Effect, Location Location, bool Enabled)>();
@@ -126,12 +153,14 @@ internal sealed class FilterEffectInputChain : IDisposable
 
         void Collect(T? current, FilterEffect[] path, bool enabled)
         {
-            if (current == null) return;
+            if (current == null)
+                return;
             var (original, currentEnabled) = describe(current);
             path = [.. path, original];
             if (childrenOf(current) is { } children)
             {
-                foreach (var child in children) Collect(child, path, enabled && currentEnabled);
+                foreach (var child in children)
+                    Collect(child, path, enabled && currentEnabled);
             }
             else
             {
@@ -141,10 +170,14 @@ internal sealed class FilterEffectInputChain : IDisposable
         }
     }
 
-    private static int NextOccurrence(Dictionary<FilterEffect, List<FilterEffect[]>> occurrences,
-        FilterEffect original, FilterEffect[] path)
+    private static int NextOccurrence(
+        Dictionary<FilterEffect, List<FilterEffect[]>> occurrences,
+        FilterEffect original,
+        FilterEffect[] path
+    )
     {
-        if (!occurrences.TryGetValue(original, out var paths)) occurrences.Add(original, paths = []);
+        if (!occurrences.TryGetValue(original, out var paths))
+            occurrences.Add(original, paths = []);
         int result = paths.Count(previous => previous.SequenceEqual(path));
         paths.Add(path);
         return result;
@@ -169,10 +202,15 @@ internal sealed record FilterEffectInputBoundary(Drawable Drawable, FilterEffect
         for (int i = 0; i < chain.Count; i++)
         {
             var candidate = chain[i];
-            if (candidate.Occurrence != Location.Occurrence) continue;
+            if (candidate.Occurrence != Location.Occurrence)
+                continue;
             int matched = 0;
-            while (matched < candidate.Path.Length && matched < Location.Path.Length
-                && ReferenceEquals(candidate.Path[^(matched + 1)], Location.Path[^(matched + 1)])) matched++;
+            while (
+                matched < candidate.Path.Length
+                && matched < Location.Path.Length
+                && ReferenceEquals(candidate.Path[^(matched + 1)], Location.Path[^(matched + 1)])
+            )
+                matched++;
             if (matched > bestMatch)
             {
                 bestMatch = matched;

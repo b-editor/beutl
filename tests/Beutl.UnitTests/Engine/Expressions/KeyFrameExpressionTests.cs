@@ -25,15 +25,23 @@ public class KeyFrameExpressionTests
     [TestCase(true, new[] { 0.25, 0.5, 5.5 }, new[] { 25f, 50, 100 })]
     public void KeyFrames_GiveTheAnimatedValueAtEachTime(bool useGlobalClock, double[] seconds, float[] expected)
     {
-        var owner = new AnimationSamplerTestRoot { TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2)) } };
+        var owner = new AnimationSamplerTestRoot
+        {
+            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2)) },
+        };
         var property = Make();
         property.SetOwnerObject(owner);
         var keyFrames = TestAnimations.Linear(0f, 100f, MediaTime.FromSeconds(1), useGlobalClock);
         property.SetKeyFrameAnimation(keyFrames);
 
-        float[] values = seconds.Select(s => property.Evaluate(new CompositionContext(MediaTime.FromSeconds(s)))).ToArray();
-        float[] evaluated = seconds.Select(s => ((IExpression<float>)keyFrames).Evaluate(
-            TestHelper.CreateExpressionContext(MediaTime.FromSeconds(s)))).ToArray();
+        float[] values = seconds
+            .Select(s => property.Evaluate(new CompositionContext(MediaTime.FromSeconds(s))))
+            .ToArray();
+        float[] evaluated = seconds
+            .Select(s =>
+                ((IExpression<float>)keyFrames).Evaluate(TestHelper.CreateExpressionContext(MediaTime.FromSeconds(s)))
+            )
+            .ToArray();
 
         using (Assert.EnterMultipleScope())
         {
@@ -122,7 +130,9 @@ public class KeyFrameExpressionTests
         var expression = new ConstantExpression(3);
         property.Expression = expression;
 
-        Assert.Throws<InvalidOperationException>(() => property.SetKeyFrameAnimation(TestAnimations.Linear(0f, 1f, MediaTime.FromSeconds(1))));
+        Assert.Throws<InvalidOperationException>(() =>
+            property.SetKeyFrameAnimation(TestAnimations.Linear(0f, 1f, MediaTime.FromSeconds(1)))
+        );
         using (Assert.EnterMultipleScope())
         {
             Assert.That(property.Expression, Is.SameAs(expression));

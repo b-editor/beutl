@@ -5,29 +5,44 @@ namespace Beutl.AgentToolkit.Tests.Installation;
 [TestFixture]
 public sealed class McpCliCommandsTests
 {
-    private static readonly Dictionary<string, string> s_environment = new()
-    {
-        ["BEUTL_WORKSPACE"] = "/videos",
-    };
+    private static readonly Dictionary<string, string> s_environment = new() { ["BEUTL_WORKSPACE"] = "/videos" };
 
     [Test]
     public void Claude_code_global_stdio_uses_user_scope()
     {
         McpCliCommand? command = AgentMcpCliCommands.BuildStdio(
-            "claude-code", AgentInstallScope.Global, "beutl-agent", "beutl-mcp", ["--stdio"],
-            new Dictionary<string, string> { ["BEUTL_WORKSPACE"] = "/videos", ["BEUTL_HOME"] = "/home/user/.beutl" });
+            "claude-code",
+            AgentInstallScope.Global,
+            "beutl-agent",
+            "beutl-mcp",
+            ["--stdio"],
+            new Dictionary<string, string> { ["BEUTL_WORKSPACE"] = "/videos", ["BEUTL_HOME"] = "/home/user/.beutl" }
+        );
 
         Assert.That(command, Is.Not.Null);
         Assert.Multiple(() =>
         {
             Assert.That(command!.Executable, Is.EqualTo("claude"));
-            Assert.That(command.Arguments, Is.EqualTo(new[]
-            {
-                "mcp", "add", "--scope", "user", "beutl-agent",
-                "--env", "BEUTL_WORKSPACE=/videos",
-                "--env", "BEUTL_HOME=/home/user/.beutl",
-                "--", "beutl-mcp", "--stdio",
-            }));
+            Assert.That(
+                command.Arguments,
+                Is.EqualTo(
+                    new[]
+                    {
+                        "mcp",
+                        "add",
+                        "--scope",
+                        "user",
+                        "beutl-agent",
+                        "--env",
+                        "BEUTL_WORKSPACE=/videos",
+                        "--env",
+                        "BEUTL_HOME=/home/user/.beutl",
+                        "--",
+                        "beutl-mcp",
+                        "--stdio",
+                    }
+                )
+            );
         });
     }
 
@@ -38,7 +53,8 @@ public sealed class McpCliCommandsTests
         {
             Assert.That(
                 AgentMcpCliCommands.BuildRemove("claude-code", AgentInstallScope.Global, "beutl-agent")!.Arguments,
-                Is.EqualTo(new[] { "mcp", "remove", "--scope", "user", "beutl-agent" }));
+                Is.EqualTo(new[] { "mcp", "remove", "--scope", "user", "beutl-agent" })
+            );
         });
     }
 
@@ -48,12 +64,13 @@ public sealed class McpCliCommandsTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                AgentMcpCliCommands.BuildStdio(
-                    "claude-code", AgentInstallScope.Project, "s", "cmd", [], s_environment),
-                Is.Null);
+                AgentMcpCliCommands.BuildStdio("claude-code", AgentInstallScope.Project, "s", "cmd", [], s_environment),
+                Is.Null
+            );
             Assert.That(
                 AgentMcpCliCommands.BuildStdio("cursor", AgentInstallScope.Global, "s", "cmd", [], s_environment),
-                Is.Null);
+                Is.Null
+            );
             Assert.That(AgentMcpCliCommands.SupportsStdio("custom", AgentInstallScope.Global), Is.False);
         });
     }
@@ -65,15 +82,15 @@ public sealed class McpCliCommandsTests
 
         Assert.That(
             command.ToDisplayString(),
-            Is.EqualTo("claude mcp add \"my server\" -- \"/Applications/My App/mcp\""));
+            Is.EqualTo("claude mcp add \"my server\" -- \"/Applications/My App/mcp\"")
+        );
     }
 
     [Test]
     public async Task Runner_reports_success_and_failure()
     {
         McpCliResult ok = await McpCliRunner.RunAsync(new McpCliCommand("dotnet", ["--version"]));
-        McpCliResult missing = await McpCliRunner.RunAsync(
-            new McpCliCommand("beutl-no-such-executable-1f4a", []));
+        McpCliResult missing = await McpCliRunner.RunAsync(new McpCliCommand("beutl-no-such-executable-1f4a", []));
 
         Assert.Multiple(() =>
         {

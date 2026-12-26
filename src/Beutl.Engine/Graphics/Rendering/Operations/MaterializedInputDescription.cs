@@ -8,7 +8,8 @@ public sealed class MaterializedInputDescription
         RenderResource<RenderTarget> target,
         RenderPlacement placement,
         RenderHitTestContract hitTest,
-        IReadOnlyList<RenderResourceBinding> resources)
+        IReadOnlyList<RenderResourceBinding> resources
+    )
     {
         Target = target;
         Placement = placement;
@@ -34,7 +35,8 @@ public sealed class MaterializedInputDescription
         RenderResource<RenderTarget> target,
         RenderPlacement placement,
         RenderHitTestContract hitTest,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    )
     {
         ArgumentNullException.ThrowIfNull(target);
         if (target.RegistrationState == RenderResourceRegistrationState.Released)
@@ -42,21 +44,26 @@ public sealed class MaterializedInputDescription
 
         RenderDescriptionValidation.ThrowUnlessFiniteNonEmpty(placement.LogicalBounds, nameof(placement));
         if (placement.Scale.IsUnbounded || !placement.RasterBounds.Contains(placement.LogicalBounds))
-            throw new ArgumentException("A materialized input requires a raster covering its logical bounds.", nameof(placement));
+            throw new ArgumentException(
+                "A materialized input requires a raster covering its logical bounds.",
+                nameof(placement)
+            );
 
         hitTest.ThrowIfUninitialized(nameof(hitTest));
         if (hitTest.Kind == RenderHitTestContractKind.AnyInput)
         {
             throw new ArgumentException(
                 "A materialized source has no logical inputs and cannot use AnyInput hit testing.",
-                nameof(hitTest));
+                nameof(hitTest)
+            );
         }
 
         return new MaterializedInputDescription(
             target,
             placement,
             hitTest,
-            RenderDescriptionValidation.CopyResourceBindings(resources, nameof(resources)));
+            RenderDescriptionValidation.CopyResourceBindings(resources, nameof(resources))
+        );
     }
 
     internal void ValidateTargetDeviceSize(RenderTarget target)
@@ -66,7 +73,8 @@ public sealed class MaterializedInputDescription
         {
             throw new ArgumentException(
                 "The render target device size must exactly match the materialized input's declared device bounds.",
-                nameof(target));
+                nameof(target)
+            );
         }
     }
 }

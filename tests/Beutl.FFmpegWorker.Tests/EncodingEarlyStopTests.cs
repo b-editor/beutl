@@ -39,8 +39,13 @@ public sealed class EncodingEarlyStopTests
     [TearDown]
     public void TearDown()
     {
-        try { Directory.Delete(_workDir, recursive: true); }
-        catch { /* best-effort cleanup */ }
+        try
+        {
+            Directory.Delete(_workDir, recursive: true);
+        }
+        catch
+        { /* best-effort cleanup */
+        }
     }
 
     [Test]
@@ -53,8 +58,9 @@ public sealed class EncodingEarlyStopTests
         using var samples = new SineSampleProvider(SampleRate * 2, SampleRate);
         using var log = new NativeLogCapture();
 
-        await Assert.CatchAsync<OperationCanceledException>(
-            async () => await controller.Encode(frames, samples, cts.Token));
+        await Assert.CatchAsync<OperationCanceledException>(async () =>
+            await controller.Encode(frames, samples, cts.Token)
+        );
 
         AssertEveryFrameIsInTheVideoStream(outputPath, FramesBeforeStop, log);
     }
@@ -68,8 +74,9 @@ public sealed class EncodingEarlyStopTests
         using var samples = new SineSampleProvider(SampleRate * 2, SampleRate);
         using var log = new NativeLogCapture();
 
-        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await controller.Encode(frames, samples, CancellationToken.None));
+        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await controller.Encode(frames, samples, CancellationToken.None)
+        );
 
         // Finishing the file must not replace the error that stopped the export.
         Assert.That(exception!.Message, Is.EqualTo(StopMessage));
@@ -93,11 +100,18 @@ public sealed class EncodingEarlyStopTests
 
     private static FFmpegEncodingController CreateController(string outputPath)
     {
-        if (MediaCodec.FindEncoder("libx264") == null) Assert.Ignore("This FFmpeg build has no libx264 encoder.");
-        if (MediaCodec.FindEncoder("aac") == null) Assert.Ignore("This FFmpeg build has no AAC encoder.");
+        if (MediaCodec.FindEncoder("libx264") == null)
+            Assert.Ignore("This FFmpeg build has no libx264 encoder.");
+        if (MediaCodec.FindEncoder("aac") == null)
+            Assert.Ignore("This FFmpeg build has no AAC encoder.");
 
         FFmpegEncodingController controller = FFmpegTestHelpers.CreateController(
-            outputPath, new PixelSize(Width, Height), s_frameRate, SampleRate, channels: 2);
+            outputPath,
+            new PixelSize(Width, Height),
+            s_frameRate,
+            SampleRate,
+            channels: 2
+        );
         // The audio encoder is added first, so the audio is stream 0 and the video stream 1.
         controller.VideoSettings.Codec.Value = new CodecRecord("libx264", "H.264");
         controller.AudioSettings.Codec.Value = new CodecRecord("aac", "AAC");
@@ -121,8 +135,10 @@ public sealed class EncodingEarlyStopTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                log.Lines.Where(line => line.Contains("non monotonically increasing dts")), Is.Empty,
-                "The muxer refused no packet.");
+                log.Lines.Where(line => line.Contains("non monotonically increasing dts")),
+                Is.Empty,
+                "The muxer refused no packet."
+            );
             // An MP4 leaves out a track that holds no packet.
             Assert.That(video, Is.Not.Null, "The file has a video stream.");
             Assert.That(audio, Is.Not.Null, "The file has an audio stream.");

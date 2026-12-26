@@ -24,7 +24,10 @@ internal sealed unsafe class VulkanDevice : IDisposable
         _physicalDevice = physicalDevice;
 
         _graphicsQueueFamilyIndex = VulkanPhysicalDeviceQueries.FindGraphicsQueueFamily(
-            _vk, _physicalDevice, out QueueFlags queueFlags);
+            _vk,
+            _physicalDevice,
+            out QueueFlags queueFlags
+        );
         GraphicsQueueSupportsCompute = (queueFlags & QueueFlags.ComputeBit) != 0;
         _enabledExtensions = GetRequiredDeviceExtensions();
         _device = CreateDevice(_enabledExtensions, out _enabledFeatures, out _timelineSemaphores);
@@ -44,9 +47,11 @@ internal sealed unsafe class VulkanDevice : IDisposable
         MaxImageDimension2D = (int)properties.Limits.MaxImageDimension2D;
         MaxFramebufferWidth = (int)properties.Limits.MaxFramebufferWidth;
         MaxFramebufferHeight = (int)properties.Limits.MaxFramebufferHeight;
-        MaxAttachmentDimension = (int)Math.Min(
-            properties.Limits.MaxImageDimension2D,
-            Math.Min(properties.Limits.MaxFramebufferWidth, properties.Limits.MaxFramebufferHeight));
+        MaxAttachmentDimension = (int)
+            Math.Min(
+                properties.Limits.MaxImageDimension2D,
+                Math.Min(properties.Limits.MaxFramebufferWidth, properties.Limits.MaxFramebufferHeight)
+            );
 
         // A cube image is bounded by its own limit, not by the 2D one: a pass that renders into a cube
         // through per-face 2D attachments has to fit both, and the two may differ.
@@ -134,7 +139,6 @@ internal sealed unsafe class VulkanDevice : IDisposable
     internal bool SupportsVertexAttributeBeyondStride { get; private set; } = true;
     internal uint VertexStrideAlignment { get; private set; }
 
-
     private string[] GetRequiredDeviceExtensions()
     {
         var extensions = new List<string>();
@@ -170,7 +174,8 @@ internal sealed unsafe class VulkanDevice : IDisposable
     private Device CreateDevice(
         string[] extensions,
         out PhysicalDeviceFeatures enabledFeatures,
-        out bool timelineSemaphores)
+        out bool timelineSemaphores
+    )
     {
         float queuePriority = 1.0f;
         var queueCreateInfo = new DeviceQueueCreateInfo
@@ -178,7 +183,7 @@ internal sealed unsafe class VulkanDevice : IDisposable
             SType = StructureType.DeviceQueueCreateInfo,
             QueueFamilyIndex = _graphicsQueueFamilyIndex,
             QueueCount = 1,
-            PQueuePriorities = &queuePriority
+            PQueuePriorities = &queuePriority,
         };
 
         // Vulkan features must be enabled before use even when the physical device advertises them.
@@ -207,7 +212,7 @@ internal sealed unsafe class VulkanDevice : IDisposable
             SType = StructureType.DeviceCreateInfo,
             QueueCreateInfoCount = 1,
             PQueueCreateInfos = &queueCreateInfo,
-            PEnabledFeatures = &features
+            PEnabledFeatures = &features,
         };
 
         var timelineFeatures = new PhysicalDeviceTimelineSemaphoreFeatures

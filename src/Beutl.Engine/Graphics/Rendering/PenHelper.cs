@@ -1,6 +1,5 @@
 ﻿using Beutl.Media;
 using Beutl.Utilities;
-
 using SkiaSharp;
 
 namespace Beutl.Graphics.Rendering;
@@ -83,7 +82,8 @@ public static class PenHelper
     /// </remarks>
     public static Rect CalculateBoundsWithStrokeCap(Rect rect, Pen.Resource? pen)
     {
-        if (pen == null || MathUtilities.IsZero(pen.Thickness)) return rect;
+        if (pen == null || MathUtilities.IsZero(pen.Thickness))
+            return rect;
 
         return pen.StrokeCap switch
         {
@@ -126,10 +126,7 @@ public static class PenHelper
         return pen.Thickness > 0 && pen.StrokeOrder == StrokeOrder.BelowFill;
     }
 
-    internal static void ConfigureStrokePaint(
-        Pen.Resource pen,
-        SKPaint paint, Size size,
-        float scale = 1f)
+    internal static void ConfigureStrokePaint(Pen.Resource pen, SKPaint paint, Size size, float scale = 1f)
     {
         scale = float.IsFinite(scale) && scale > 0f ? scale : 1f;
         float thickness = pen.Thickness * scale;
@@ -184,13 +181,16 @@ public static class PenHelper
 
         float start = ((pen.TrimStart + pen.TrimOffset) % 100f) / 100f;
         float stop = ((pen.TrimEnd + pen.TrimOffset) % 100f) / 100f;
-        if (start <= 0) start += 1f;
-        if (stop <= 0) stop += 1f;
+        if (start <= 0)
+            start += 1f;
+        if (stop <= 0)
+            stop += 1f;
 
         return SKPathEffect.CreateTrim(
             Math.Min(start, stop),
             Math.Max(start, stop),
-            start <= stop ? SKTrimPathEffectMode.Normal : SKTrimPathEffectMode.Inverted);
+            start <= stop ? SKTrimPathEffectMode.Normal : SKTrimPathEffectMode.Inverted
+        );
     }
 
     internal static SKPathEffect? CombineEffects(SKPathEffect? outer, SKPathEffect? inner)
@@ -250,7 +250,8 @@ public static class PenHelper
             while (maxAspect < thickness)
             {
                 using SKPath tmp = paint.GetFillPath(first ? fillPath : strokePath);
-                if (tmp == null) break;
+                if (tmp == null)
+                    break;
 
                 if (!first)
                 {
@@ -361,7 +362,12 @@ public static class PenHelper
     /// The stroke <see cref="CreateStrokePath(SKPath, Pen.Resource, Rect, float)"/> makes, but cut by
     /// <see cref="CutStrokeByClipper"/>.
     /// </summary>
-    internal static SKPath CreateStrokePathCutByClipper(SKPath fillPath, Pen.Resource pen, Rect bounds, float scale = 1f)
+    internal static SKPath CreateStrokePathCutByClipper(
+        SKPath fillPath,
+        Pen.Resource pen,
+        Rect bounds,
+        float scale = 1f
+    )
     {
         scale = float.IsFinite(scale) && scale > 0f ? scale : 1f;
         using SKPath? offsetFillPath = CreateOffsetPath(fillPath, pen, bounds, scale);

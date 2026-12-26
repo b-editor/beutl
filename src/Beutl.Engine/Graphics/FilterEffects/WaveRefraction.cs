@@ -26,46 +26,65 @@ public sealed partial class WaveRefraction : FilterEffect
     [Display(Name = nameof(GraphicsStrings.WaveRefraction_Phase), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> Phase { get; } = Property.CreateAnimatable(0f);
 
-    private static readonly ShaderProgram s_field = ShaderProgram.Fullscreen(new ShaderSource("""
-        #version 450
-        layout(binding = 0, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
-        layout(binding = 1, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
-        layout(push_constant) uniform Values { vec4 value; } pc;
-        layout(location = 0) out vec2 field;
-        void main() {
-            vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z - src.logical.xy;
-            field = sin(position.yx / pc.value.y * 6.28318530718 + pc.value.z);
-        }
-        """));
+    private static readonly ShaderProgram s_field = ShaderProgram.Fullscreen(
+        new ShaderSource(
+            """
+            #version 450
+            layout(binding = 0, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
+            layout(binding = 1, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
+            layout(push_constant) uniform Values { vec4 value; } pc;
+            layout(location = 0) out vec2 field;
+            void main() {
+                vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z - src.logical.xy;
+                field = sin(position.yx / pc.value.y * 6.28318530718 + pc.value.z);
+            }
+            """
+        )
+    );
 
-    private static readonly ShaderProgram s_refract = ShaderProgram.Fullscreen(new ShaderSource("""
-        #version 450
-        layout(binding = 0) uniform sampler2D image;
-        layout(binding = 1) uniform sampler2D field;
-        layout(binding = 2, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
-        layout(binding = 3, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
-        layout(push_constant) uniform Values { vec4 value; } pc;
-        layout(location = 0) out vec4 color;
-        void main() {
-            vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
-            // The field and output have identical raster extents. The field is numeric data, not color.
-            vec2 offset = texelFetch(field, ivec2(gl_FragCoord.xy), 0).rg * pc.value.x;
-            color = texture(image, (position + offset - src.raster.xy) / src.raster.zw);
-        }
-        """));
+    private static readonly ShaderProgram s_refract = ShaderProgram.Fullscreen(
+        new ShaderSource(
+            """
+            #version 450
+            layout(binding = 0) uniform sampler2D image;
+            layout(binding = 1) uniform sampler2D field;
+            layout(binding = 2, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
+            layout(binding = 3, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
+            layout(push_constant) uniform Values { vec4 value; } pc;
+            layout(location = 0) out vec4 color;
+            void main() {
+                vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
+                // The field and output have identical raster extents. The field is numeric data, not color.
+                vec2 offset = texelFetch(field, ivec2(gl_FragCoord.xy), 0).rg * pc.value.x;
+                color = texture(image, (position + offset - src.raster.xy) / src.raster.zw);
+            }
+            """
+        )
+    );
 
     public new partial class Resource
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
-            if (!float.IsFinite(Amount) || Amount <= 0 || !float.IsFinite(Wavelength) || Wavelength <= 0
-                || !float.IsFinite(Phase))
+            if (
+                !float.IsFinite(Amount)
+                || Amount <= 0
+                || !float.IsFinite(Wavelength)
+                || Wavelength <= 0
+                || !float.IsFinite(Phase)
+            )
                 return;
 
-            context.ShaderGraph(new Vector4(Amount, Wavelength, (Phase % 360) * (MathF.PI / 180), 0),
+            context.ShaderGraph(
+                new Vector4(Amount, Wavelength, (Phase % 360) * (MathF.PI / 180), 0),
                 static (graph, values) =>
                 {
-                    ShaderImage field = graph.Image2D("wave-field", graph.Source, TextureFormat.RG32Float, padding: values.X);
+                    ShaderImage field = graph.Image2D(
+                        "wave-field",
+                        graph.Source,
+                        TextureFormat.RG32Float,
+                        padding: values.X
+                    );
                     ShaderImage output = graph.Image2D("output", field);
                     // Reading the field a texel at a time takes the same pixels on both.
                     output.RasterSource = field;
@@ -90,7 +109,8 @@ public sealed partial class WaveRefraction : FilterEffect
                         pass.ColorAttachment(0, output);
                     });
                     return graph.Output(output);
-                });
+                }
+            );
         }
     }
 }

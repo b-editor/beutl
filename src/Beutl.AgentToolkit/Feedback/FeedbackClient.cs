@@ -18,11 +18,13 @@ public sealed record FeedbackSendResult(FeedbackSendStatus Status, string? Feedb
 {
     public static FeedbackSendResult Sent(string feedbackId) => new(FeedbackSendStatus.Sent, feedbackId);
 
-    public static FeedbackSendResult RateLimited(string message) => new(FeedbackSendStatus.RateLimited, Message: message);
+    public static FeedbackSendResult RateLimited(string message) =>
+        new(FeedbackSendStatus.RateLimited, Message: message);
 
     public static FeedbackSendResult Rejected(string message) => new(FeedbackSendStatus.Rejected, Message: message);
 
-    public static FeedbackSendResult Unavailable(string message) => new(FeedbackSendStatus.Unavailable, Message: message);
+    public static FeedbackSendResult Unavailable(string message) =>
+        new(FeedbackSendStatus.Unavailable, Message: message);
 }
 
 // Sends an agent's report about Beutl itself to the same place the feedback page
@@ -45,11 +47,7 @@ public sealed class FeedbackClient : IDisposable
     private readonly string _appVersion;
     private readonly string _os;
 
-    public FeedbackClient(
-        HttpClient httpClient,
-        string? traceId = null,
-        string? appVersion = null,
-        string? os = null)
+    public FeedbackClient(HttpClient httpClient, string? traceId = null, string? appVersion = null, string? os = null)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
 
@@ -62,7 +60,9 @@ public sealed class FeedbackClient : IDisposable
     public static FeedbackClient CreateDefault(HttpMessageHandler? handler = null, string? traceId = null)
     {
         var httpClient = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-        httpClient.BaseAddress = new Uri(ResolveBaseUrl(Environment.GetEnvironmentVariable(BaseUrlEnvironmentVariable)));
+        httpClient.BaseAddress = new Uri(
+            ResolveBaseUrl(Environment.GetEnvironmentVariable(BaseUrlEnvironmentVariable))
+        );
         // Feedback is useful only while the agent still has the turn's context, and a
         // stalled request must not hold the turn open. One retry is not worth the wait.
         httpClient.Timeout = TimeSpan.FromSeconds(15);
@@ -72,7 +72,8 @@ public sealed class FeedbackClient : IDisposable
                 ? Environment.GetEnvironmentVariable(SessionIdEnvironmentVariable)
                 : traceId,
             BeutlApplication.Version,
-            RuntimeInformation.OSDescription);
+            RuntimeInformation.OSDescription
+        );
     }
 
     public async ValueTask<FeedbackSendResult> SendAsync(
@@ -81,10 +82,19 @@ public sealed class FeedbackClient : IDisposable
         string message,
         string? tool,
         string? errorCode,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var payload = new FeedbackPayload(
-            category, title, message, Trim(tool), Trim(errorCode), _traceId, _appVersion, _os);
+            category,
+            title,
+            message,
+            Trim(tool),
+            Trim(errorCode),
+            _traceId,
+            _appVersion,
+            _os
+        );
 
         try
         {
@@ -92,9 +102,7 @@ public sealed class FeedbackClient : IDisposable
                 .PostAsJsonAsync("/api/v3/feedback", payload, s_jsonOptions, cancellationToken)
                 .ConfigureAwait(false);
 
-            string responseText = await response.Content
-                .ReadAsStringAsync(cancellationToken)
-                .ConfigureAwait(false);
+            string responseText = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -111,9 +119,11 @@ public sealed class FeedbackClient : IDisposable
                 // Only a body the service could not accept as a report is a
                 // validation failure. A missing endpoint or a service error is
                 // unavailable, so the agent is not told its valid report was wrong.
-                return response.StatusCode is HttpStatusCode.BadRequest
-                    or HttpStatusCode.RequestEntityTooLarge
-                    or HttpStatusCode.UnprocessableEntity
+                return
+                    response.StatusCode
+                        is HttpStatusCode.BadRequest
+                            or HttpStatusCode.RequestEntityTooLarge
+                            or HttpStatusCode.UnprocessableEntity
                     ? FeedbackSendResult.Rejected(messageFromServer)
                     : FeedbackSendResult.Unavailable(messageFromServer);
             }
@@ -142,9 +152,11 @@ public sealed class FeedbackClient : IDisposable
 
     internal static string ResolveBaseUrl(string? configured)
     {
-        return Uri.TryCreate(configured?.Trim(), UriKind.Absolute, out Uri? uri)
-               && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-               && uri.Query.Length == 0 && uri.Fragment.Length == 0
+        return
+            Uri.TryCreate(configured?.Trim(), UriKind.Absolute, out Uri? uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            && uri.Query.Length == 0
+            && uri.Fragment.Length == 0
             ? uri.AbsoluteUri.TrimEnd('/')
             : DefaultBaseUrl;
     }
@@ -154,9 +166,10 @@ public sealed class FeedbackClient : IDisposable
         try
         {
             using JsonDocument document = JsonDocument.Parse(responseText);
-            return document.RootElement.ValueKind == JsonValueKind.Object
-                   && document.RootElement.TryGetProperty(name, out JsonElement value)
-                   && value.ValueKind == JsonValueKind.String
+            return
+                document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty(name, out JsonElement value)
+                && value.ValueKind == JsonValueKind.String
                 ? value.GetString()
                 : null;
         }
@@ -185,5 +198,6 @@ public sealed class FeedbackClient : IDisposable
         string? ErrorCode,
         string? TraceId,
         string AppVersion,
-        string Os);
+        string Os
+    );
 }

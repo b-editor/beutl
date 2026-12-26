@@ -35,7 +35,10 @@ public class NodeCacheSettingsPlaybackTests
         {
             editor.Player.Play();
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => clock.CurrentTime.Value >= MediaTime.FromSeconds(0.2), TimeSpan.FromSeconds(120), pump: false);
+                () => clock.CurrentTime.Value >= MediaTime.FromSeconds(0.2),
+                TimeSpan.FromSeconds(120),
+                pump: false
+            );
 
             // A job that holds the render thread between two playback frames, until the change has returned.
             blocked = await BlockRenderThreadAsync(release);
@@ -45,8 +48,7 @@ public class NodeCacheSettingsPlaybackTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(blocked.IsCompleted, Is.False,
-                    "the change must return while the render thread is busy");
+                Assert.That(blocked.IsCompleted, Is.False, "the change must return while the render thread is busy");
                 Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromMinutes(1)));
                 Assert.That(editor.Player.IsPlaying.Value, Is.True);
             });
@@ -56,7 +58,10 @@ public class NodeCacheSettingsPlaybackTests
             await blocked.WaitAsync(TimeSpan.FromSeconds(10));
             await editor.Player.Pause();
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => editor.Renderer.Value.CacheOptions.IsEnabled == !enabled, TimeSpan.FromSeconds(120), pump: false);
+                () => editor.Renderer.Value.CacheOptions.IsEnabled == !enabled,
+                TimeSpan.FromSeconds(120),
+                pump: false
+            );
         }
         finally
         {
@@ -136,7 +141,12 @@ public class NodeCacheSettingsPlaybackTests
 
     private static async Task<EditViewModel> OpenEditor(MediaTime duration)
     {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("node-cache-playback", 320, 240, duration: duration);
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "node-cache-playback",
+            320,
+            240,
+            duration: duration
+        );
 
         // Let the preview render queued by opening the scene finish first.
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));

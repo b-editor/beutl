@@ -1,5 +1,4 @@
 ﻿using System.Collections.ObjectModel;
-
 using Beutl.Graphics;
 using Beutl.Media;
 
@@ -28,9 +27,7 @@ internal enum RenderPipelineBenchmarkLayout
     DrawableGrid,
 }
 
-internal readonly record struct RenderPipelineBenchmarkFrameState(
-    float AnimatedAmount,
-    bool StructuralVariant);
+internal readonly record struct RenderPipelineBenchmarkFrameState(float AnimatedAmount, bool StructuralVariant);
 
 internal sealed record RenderPipelineBenchmarkSceneDefinition
 {
@@ -44,7 +41,8 @@ internal sealed record RenderPipelineBenchmarkSceneDefinition
         RenderPipelineBenchmarkBarrier barrier = RenderPipelineBenchmarkBarrier.None,
         bool hasStaticPrefixCache = false,
         bool hasTargetDependencies = false,
-        RenderPipelineBenchmarkLayout layout = RenderPipelineBenchmarkLayout.TargetDomain)
+        RenderPipelineBenchmarkLayout layout = RenderPipelineBenchmarkLayout.TargetDomain
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentOutOfRangeException.ThrowIfNegative(semanticStageCount);
@@ -52,7 +50,10 @@ internal sealed record RenderPipelineBenchmarkSceneDefinition
         if (!float.IsFinite(contentScale) || contentScale is <= 0 or > 1)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(contentScale), contentScale, "Content scale must be finite and in the range (0, 1].");
+                nameof(contentScale),
+                contentScale,
+                "Content scale must be finite and in the range (0, 1]."
+            );
         }
 
         Name = name;
@@ -95,10 +96,12 @@ internal sealed record RenderPipelineBenchmarkSceneDefinition
         {
             RenderPipelineBenchmarkAnimation.ParameterOnly => new(
                 AnimatedAmount: 0.75f + ((frameIndex % 60) / 59f * 0.5f),
-                StructuralVariant: false),
+                StructuralVariant: false
+            ),
             RenderPipelineBenchmarkAnimation.StructuralToggle => new(
                 AnimatedAmount: 1f,
-                StructuralVariant: ((frameIndex / 8) & 1) != 0),
+                StructuralVariant: ((frameIndex / 8) & 1) != 0
+            ),
             _ => new(AnimatedAmount: 1f, StructuralVariant: false),
         };
     }
@@ -126,64 +129,75 @@ internal static class RenderPipelineBenchmarkScenes
             "ShaderOpacityShaderBarrier",
             SourceSeed + 3,
             semanticStageCount: 4,
-            barrier: RenderPipelineBenchmarkBarrier.WholeSourceShader),
+            barrier: RenderPipelineBenchmarkBarrier.WholeSourceShader
+        ),
         new("LongInvariantChain", SourceSeed + 4, semanticStageCount: 10),
         new(
             "ParameterOnlyAnimation",
             SourceSeed + 5,
             semanticStageCount: 3,
-            animation: RenderPipelineBenchmarkAnimation.ParameterOnly),
+            animation: RenderPipelineBenchmarkAnimation.ParameterOnly
+        ),
         new(
             "StructuralToggle",
             SourceSeed + 6,
             semanticStageCount: 3,
-            animation: RenderPipelineBenchmarkAnimation.StructuralToggle),
+            animation: RenderPipelineBenchmarkAnimation.StructuralToggle
+        ),
         new(
             "StaticPrefixAnimatedTail",
             SourceSeed + 7,
             semanticStageCount: 6,
             animation: RenderPipelineBenchmarkAnimation.ParameterOnly,
-            hasStaticPrefixCache: true),
+            hasStaticPrefixCache: true
+        ),
         new(
             "StaticSpatialPrefixAnimatedBlurTail",
             SourceSeed + 20,
             semanticStageCount: 2,
             animation: RenderPipelineBenchmarkAnimation.ParameterOnly,
             barrier: RenderPipelineBenchmarkBarrier.SpatialEffect,
-            hasStaticPrefixCache: true),
+            hasStaticPrefixCache: true
+        ),
         // Spatial stages leave the fusible shader path. These workloads share one source so topology,
         // CustomEffect boundaries, and mixed-segment costs can be compared without input noise.
         new(
             "SpatialGroupChain",
             SourceSeed + 20,
             semanticStageCount: 3,
-            barrier: RenderPipelineBenchmarkBarrier.SpatialEffect),
+            barrier: RenderPipelineBenchmarkBarrier.SpatialEffect
+        ),
         new(
             "SpatialNodeChain",
             SourceSeed + 20,
             semanticStageCount: 3,
-            barrier: RenderPipelineBenchmarkBarrier.SpatialEffect),
+            barrier: RenderPipelineBenchmarkBarrier.SpatialEffect
+        ),
         new(
             "LayerCustomEffect",
             SourceSeed + 20,
             semanticStageCount: 1,
-            barrier: RenderPipelineBenchmarkBarrier.CustomEffect),
+            barrier: RenderPipelineBenchmarkBarrier.CustomEffect
+        ),
         new(
             "BlurCustomBlur",
             SourceSeed + 20,
             semanticStageCount: 3,
-            barrier: RenderPipelineBenchmarkBarrier.CustomEffect),
+            barrier: RenderPipelineBenchmarkBarrier.CustomEffect
+        ),
         new(
             "MixedSpatialColor",
             SourceSeed + 8,
             semanticStageCount: 5,
-            barrier: RenderPipelineBenchmarkBarrier.SpatialEffect),
+            barrier: RenderPipelineBenchmarkBarrier.SpatialEffect
+        ),
         new(
             "SmallObjectFixedOverhead",
             SourceSeed + 9,
             semanticStageCount: 3,
             contentScale: 0.1f,
-            layout: RenderPipelineBenchmarkLayout.CenteredContent),
+            layout: RenderPipelineBenchmarkLayout.CenteredContent
+        ),
         new(
             "MultipleDrawablesTargetDependencies",
             SourceSeed + 10,
@@ -191,12 +205,14 @@ internal static class RenderPipelineBenchmarkScenes
             topLevelDrawableCount: 4,
             barrier: RenderPipelineBenchmarkBarrier.TargetDependency,
             hasTargetDependencies: true,
-            layout: RenderPipelineBenchmarkLayout.DrawableGrid),
+            layout: RenderPipelineBenchmarkLayout.DrawableGrid
+        ),
     ];
 
-    private static readonly IReadOnlyDictionary<string, RenderPipelineBenchmarkSceneDefinition> s_byName
-        = new ReadOnlyDictionary<string, RenderPipelineBenchmarkSceneDefinition>(
-            s_all.ToDictionary(static scene => scene.Name, StringComparer.Ordinal));
+    private static readonly IReadOnlyDictionary<string, RenderPipelineBenchmarkSceneDefinition> s_byName =
+        new ReadOnlyDictionary<string, RenderPipelineBenchmarkSceneDefinition>(
+            s_all.ToDictionary(static scene => scene.Name, StringComparer.Ordinal)
+        );
 
     public static IReadOnlyList<RenderPipelineBenchmarkSceneDefinition> All { get; } = Array.AsReadOnly(s_all);
 
@@ -226,7 +242,8 @@ internal static class RenderPipelineBenchmarkScenes
                     MathF.Floor((TargetDomain.Width - contentWidth) / 2),
                     MathF.Floor((TargetDomain.Height - contentHeight) / 2),
                     contentWidth,
-                    contentHeight);
+                    contentHeight
+                );
             case RenderPipelineBenchmarkLayout.DrawableGrid:
                 int cellWidth = (ReferenceSize.Width - (DrawableGridMargin * 3)) / 2;
                 int cellHeight = (ReferenceSize.Height - (DrawableGridMargin * 3)) / 2;
@@ -234,7 +251,8 @@ internal static class RenderPipelineBenchmarkScenes
                     DrawableGridMargin + ((index & 1) * (cellWidth + DrawableGridMargin)),
                     DrawableGridMargin + ((index >> 1) * (cellHeight + DrawableGridMargin)),
                     cellWidth,
-                    cellHeight);
+                    cellHeight
+                );
             default:
                 return TargetDomain;
         }
@@ -243,14 +261,17 @@ internal static class RenderPipelineBenchmarkScenes
     public static void FillLinearPremultipliedRgba16F(
         Span<Half> destination,
         RenderPipelineBenchmarkSceneDefinition scene,
-        PixelSize size)
+        PixelSize size
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         int requiredLength = GetRequiredComponentCount(size);
         if (destination.Length != requiredLength)
         {
             throw new ArgumentException(
-                $"Destination must contain exactly {requiredLength} RGBA components.", nameof(destination));
+                $"Destination must contain exactly {requiredLength} RGBA components.",
+                nameof(destination)
+            );
         }
 
         int index = 0;

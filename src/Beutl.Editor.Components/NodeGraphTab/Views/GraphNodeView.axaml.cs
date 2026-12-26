@@ -31,7 +31,11 @@ public partial class GraphNodeView : UserControl
         InitializeComponent();
         AddHandler(PointerPressedEvent, OnResizePressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnResizeHover, RoutingStrategies.Tunnel);
-        PointerExited += (_, _) => { if (_resize == null) ClearValue(CursorProperty); };
+        PointerExited += (_, _) =>
+        {
+            if (_resize == null)
+                ClearValue(CursorProperty);
+        };
 
         handle.PointerPressed += OnHandlePointerPressed;
         handle.PointerReleased += OnHandlePointerReleased;
@@ -41,7 +45,8 @@ public partial class GraphNodeView : UserControl
         nodeContent.PointerReleased += OnNodeContentPointerReleased;
         ContextRequested += OnContextRequested;
 
-        expandToggle.GetObservable(ToggleButton.IsCheckedProperty)
+        expandToggle
+            .GetObservable(ToggleButton.IsCheckedProperty)
             .Subscribe(v =>
             {
                 bool open = v == true;
@@ -72,7 +77,8 @@ public partial class GraphNodeView : UserControl
 
     internal void AttachNestedPort(NodePortPoint port)
     {
-        if (!nestedPortOverlay.Children.Contains(port)) nestedPortOverlay.Children.Add(port);
+        if (!nestedPortOverlay.Children.Contains(port))
+            nestedPortOverlay.Children.Add(port);
     }
 
     internal void DetachNestedPort(NodePortPoint port) => nestedPortOverlay.Children.Remove(port);
@@ -91,7 +97,12 @@ public partial class GraphNodeView : UserControl
         double top = double.NegativeInfinity;
         foreach (NodePortView view in this.GetVisualDescendants().OfType<NodePortView>())
         {
-            if (view.IsEffectivelyVisible && view.TranslatePoint(default, this) is { Y: var y } && y <= point.Y && y >= top)
+            if (
+                view.IsEffectivelyVisible
+                && view.TranslatePoint(default, this) is { Y: var y }
+                && y <= point.Y
+                && y >= top
+            )
             {
                 row = view;
                 top = y;
@@ -133,20 +144,14 @@ public partial class GraphNodeView : UserControl
             if (canBeAdded.PossibleLocation.HasFlag(NodePortLocation.Left))
             {
                 _undecidedLeftNodePortContext = new InputPortViewModel(null, null, obj);
-                _undecidedLeftNodePort = new NodePortView
-                {
-                    DataContext = _undecidedLeftNodePortContext
-                };
+                _undecidedLeftNodePort = new NodePortView { DataContext = _undecidedLeftNodePortContext };
                 stackPanel.Children.Add(_undecidedLeftNodePort);
             }
 
             if (canBeAdded.PossibleLocation.HasFlag(NodePortLocation.Right))
             {
                 _undecidedRightNodePortContext = new OutputPortViewModel(null, null, obj);
-                _undecidedRightNodePort = new NodePortView
-                {
-                    DataContext = _undecidedRightNodePortContext
-                };
+                _undecidedRightNodePort = new NodePortView { DataContext = _undecidedRightNodePortContext };
                 stackPanel.Children.Add(_undecidedRightNodePort);
             }
         }
@@ -161,8 +166,10 @@ public partial class GraphNodeView : UserControl
                 (Point input, Point output) = GetHeaderPortPositions(viewModel);
                 foreach (ConnectionViewModel connection in viewModel.NodeGraphViewModel.AllConnections)
                 {
-                    if (connection.FallbackInput == fallback) connection.InputPortPosition.Value = input;
-                    if (connection.FallbackOutput == fallback) connection.OutputPortPosition.Value = output;
+                    if (connection.FallbackInput == fallback)
+                        connection.InputPortPosition.Value = input;
+                    if (connection.FallbackOutput == fallback)
+                        connection.OutputPortPosition.Value = output;
                 }
             }
             else if (viewModel.IsExpanded.Value)
@@ -183,7 +190,8 @@ public partial class GraphNodeView : UserControl
         foreach (NodePortView portView in portViews)
         {
             portView.UpdateNodePortPosition();
-            if (portView.DataContext is NodeMemberViewModel member) realized.Add(member);
+            if (portView.DataContext is NodeMemberViewModel member)
+                realized.Add(member);
         }
         PositionDeferredNestedPorts(viewModel, portViews, realized);
 
@@ -193,22 +201,32 @@ public partial class GraphNodeView : UserControl
 
     // Connected nested ports whose own view is not realized attach to the nearest realized ancestor view.
     private static void PositionDeferredNestedPorts(
-        GraphNodeViewModel viewModel, NodePortView[] portViews, HashSet<NodeMemberViewModel> realized)
+        GraphNodeViewModel viewModel,
+        NodePortView[] portViews,
+        HashSet<NodeMemberViewModel> realized
+    )
     {
         Dictionary<Guid, PortAnchor>? anchors = null;
         foreach (InputPortViewModel member in viewModel.NestedItems)
         {
-            if (member.Connections.Count == 0 || member.Model is not INestedInputPort nested
-                || realized.Contains(member)) continue;
+            if (
+                member.Connections.Count == 0
+                || member.Model is not INestedInputPort nested
+                || realized.Contains(member)
+            )
+                continue;
             // Editors may defer creating their children until first expanded.
             anchors ??= BuildPortAnchors(portViews);
-            if (!anchors.TryGetValue(nested.RootMember.Id, out PortAnchor? anchor)) continue;
+            if (!anchors.TryGetValue(nested.RootMember.Id, out PortAnchor? anchor))
+                continue;
             NodePortView? ancestor = anchor.View;
             foreach (string segment in nested.PropertyPath)
             {
-                if (anchor.Children == null || !anchor.Children.TryGetValue(segment, out PortAnchor? child)) break;
+                if (anchor.Children == null || !anchor.Children.TryGetValue(segment, out PortAnchor? child))
+                    break;
                 anchor = child;
-                if (anchor.View != null) ancestor = anchor.View;
+                if (anchor.View != null)
+                    ancestor = anchor.View;
             }
             if (ancestor?.GetPortPosition() is { } position)
             {
@@ -262,9 +280,11 @@ public partial class GraphNodeView : UserControl
         var roots = new Dictionary<Guid, PortAnchor>();
         foreach (NodePortView view in portViews)
         {
-            if (!view.IsEffectivelyVisible || view.DataContext is not NodeMemberViewModel { Model: { } model }) continue;
+            if (!view.IsEffectivelyVisible || view.DataContext is not NodeMemberViewModel { Model: { } model })
+                continue;
             Guid rootId = model is INestedInputPort nested ? nested.RootMember.Id : model.Id.Value;
-            if (!roots.TryGetValue(rootId, out PortAnchor? anchor)) roots[rootId] = anchor = new PortAnchor();
+            if (!roots.TryGetValue(rootId, out PortAnchor? anchor))
+                roots[rootId] = anchor = new PortAnchor();
             if (model is INestedInputPort child)
             {
                 foreach (string segment in child.PropertyPath)
@@ -301,13 +321,21 @@ public partial class GraphNodeView : UserControl
     private void OnHandlePointerMoved(object? sender, PointerEventArgs e)
     {
         PointerPoint point = e.GetCurrentPoint(this);
-        if (_captured
+        if (
+            _captured
             && DataContext is GraphNodeViewModel { CanEdit.Value: true } viewModel
             && point.Properties.IsLeftButtonPressed
-            && Parent is Canvas canvas)
+            && Parent is Canvas canvas
+        )
         {
             // The first move opens the DragSession; null means another gesture holds history.
-            _drag ??= DragSession.Begin(viewModel.EditorContext, handle, CommandNames.MoveNode, ConfirmMove, CancelMove);
+            _drag ??= DragSession.Begin(
+                viewModel.EditorContext,
+                handle,
+                CommandNames.MoveNode,
+                ConfirmMove,
+                CancelMove
+            );
             if (_drag is null)
             {
                 CancelMove();
@@ -338,7 +366,8 @@ public partial class GraphNodeView : UserControl
     {
         if (Parent is Canvas canvas)
         {
-            return canvas.Children.Where(x => x is GraphNodeView { DataContext: GraphNodeViewModel { IsSelected.Value: true } })
+            return canvas
+                .Children.Where(x => x is GraphNodeView { DataContext: GraphNodeViewModel { IsSelected.Value: true } })
                 .OfType<GraphNodeView>();
         }
         else
@@ -363,7 +392,8 @@ public partial class GraphNodeView : UserControl
 
     private void OnHandlePointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!_captured) return;
+        if (!_captured)
+            return;
 
         e.Handled = true;
         bool moved = !_snapshot.NearlyEquals(GetPoint());
@@ -373,8 +403,10 @@ public partial class GraphNodeView : UserControl
             ConfirmMove();
 
         // A press that did not move the node is a click on it.
-        if (moved || DataContext is not GraphNodeViewModel viewModel) return;
-        if (!viewModel.CanEdit.Value && !_start.NearlyEquals(e.GetPosition(Parent as Visual))) return;
+        if (moved || DataContext is not GraphNodeViewModel viewModel)
+            return;
+        if (!viewModel.CanEdit.Value && !_start.NearlyEquals(e.GetPosition(Parent as Visual)))
+            return;
         if (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
         {
             viewModel.IsSelected.Value = !viewModel.IsSelected.Value;

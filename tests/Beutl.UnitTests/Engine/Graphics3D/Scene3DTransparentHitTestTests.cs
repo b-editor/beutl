@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-
 using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
@@ -53,7 +52,8 @@ public sealed class Scene3DTransparentHitTestTests
                 TargetDomain = s_sceneBounds,
                 CacheOptions = RenderCacheOptions.Disabled,
                 Supports3DRendering = true,
-            });
+            }
+        );
         return renderer.HitTest(point);
     }
 }

@@ -46,7 +46,13 @@ public class SharedMemoryLeaseAndMultiplexCancelTests
         string shm0 = $"beutl-shm-stable0-{Guid.NewGuid():N}";
         string shm1 = $"beutl-shm-stable1-{Guid.NewGuid():N}";
 
-        using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        using var server = new NamedPipeServerStream(
+            pipeName,
+            PipeDirection.InOut,
+            1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous
+        );
         using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         Task accept = server.WaitForConnectionAsync();
         await client.ConnectAsync(5000);
@@ -71,19 +77,31 @@ public class SharedMemoryLeaseAndMultiplexCancelTests
                 byte[] pixels = new byte[frameBytes];
                 Array.Fill(pixels, (byte)(req.FrameIndex + 10));
                 buffers[req.BufferIndex].Write(pixels);
-                await serverConn.SendAsync(IpcMessage.Create(msg.Id, MessageType.ProvideFrame, new ProvideFrameMessage
-                {
-                    Width = width,
-                    Height = height,
-                    DataLength = frameBytes,
-                    Premul = true,
-                    ColorType = (int)Beutl.Media.BitmapColorType.Bgra8888,
-                }));
+                await serverConn.SendAsync(
+                    IpcMessage.Create(
+                        msg.Id,
+                        MessageType.ProvideFrame,
+                        new ProvideFrameMessage
+                        {
+                            Width = width,
+                            Height = height,
+                            DataLength = frameBytes,
+                            Premul = true,
+                            ColorType = (int)Beutl.Media.BitmapColorType.Bgra8888,
+                        }
+                    )
+                );
             }
         });
 
         using var provider = new Beutl.FFmpegIpc.Providers.IpcFrameProvider(
-            clientConn, buffers, 3, new Rational(30, 1), width, height);
+            clientConn,
+            buffers,
+            3,
+            new Rational(30, 1),
+            width,
+            height
+        );
 
         using var frame0 = await provider.ReadNextFrame();
         Assert.That(frame0, Is.Not.Null);
@@ -106,7 +124,13 @@ public class SharedMemoryLeaseAndMultiplexCancelTests
     public async Task IpcConnection_Multiplexed_CancelEncodeAndShutdown_CancelPendingAndStopLoop()
     {
         string pipeName = $"beutl-ipc-mux-cancel-{Guid.NewGuid():N}";
-        using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        using var server = new NamedPipeServerStream(
+            pipeName,
+            PipeDirection.InOut,
+            1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous
+        );
         using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
 
         Task connectServer = server.WaitForConnectionAsync();
@@ -122,8 +146,9 @@ public class SharedMemoryLeaseAndMultiplexCancelTests
         clientConn.StartMultiplexedReceive();
 
         // Start a request that the server never answers directly; send CancelEncode instead.
-        Task<IpcMessage> pendingRequest = clientConn.SendAndReceiveAsync(
-            IpcMessage.CreateSimple(clientConn.NextId(), MessageType.RequestFrame)).AsTask();
+        Task<IpcMessage> pendingRequest = clientConn
+            .SendAndReceiveAsync(IpcMessage.CreateSimple(clientConn.NextId(), MessageType.RequestFrame))
+            .AsTask();
 
         IpcMessage? received = await serverConn.ReceiveAsync();
         Assert.That(received?.Type, Is.EqualTo(MessageType.RequestFrame));

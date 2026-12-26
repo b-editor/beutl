@@ -23,7 +23,14 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class TimelineRulerBarTests
 {
-    public enum RulerDragEnd { CaptureLoss, CaptureMoved, Playback, Escape, Undo }
+    public enum RulerDragEnd
+    {
+        CaptureLoss,
+        CaptureMoved,
+        Playback,
+        Escape,
+        Undo,
+    }
 
     [AvaloniaTest]
     [TestCase("marker", RulerDragEnd.CaptureLoss)]
@@ -38,9 +45,15 @@ public class TimelineRulerBarTests
     [TestCase("end", RulerDragEnd.CaptureMoved)]
     [TestCase("start", RulerDragEnd.CaptureLoss)]
     [TestCase("start", RulerDragEnd.Escape)]
-    public async Task Capture_loss_and_playback_keep_a_ruler_drag_and_Escape_and_Undo_revert_it(string target, RulerDragEnd end)
+    public async Task Capture_loss_and_playback_keep_a_ruler_drag_and_Escape_and_Undo_revert_it(
+        string target,
+        RulerDragEnd end
+    )
     {
-        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-ruler-drag-end", MediaTime.FromSeconds(2));
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-ruler-drag-end",
+            MediaTime.FromSeconds(2)
+        );
         var editor = (EditViewModel)host.Model.EditorContext;
         HistoryManager history = editor.HistoryManager;
         Scene scene = host.Scene;
@@ -52,15 +65,19 @@ public class TimelineRulerBarTests
         HeadlessTestHelpers.Render();
         int undoCount = history.UndoCount;
         IPointer? pointer = null;
-        host.RulerBar.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-            RoutingStrategies.Bubble, handledEventsToo: true);
+        host.RulerBar.AddHandler(
+            InputElement.PointerPressedEvent,
+            (_, e) => pointer = e.Pointer,
+            RoutingStrategies.Bubble,
+            handledEventsToo: true
+        );
 
         // 150 px per second: the marker sits at 120 px, the ending bar at 300 px and the starting bar at 0 px.
         (double from, double to, MediaTime initial, MediaTime reached) = target switch
         {
             "marker" => (120d, 180d, MediaTime.FromSeconds(0.8), MediaTime.FromSeconds(1.2)),
             "end" => (298d, 270d, MediaTime.FromSeconds(2), MediaTime.FromSeconds(1.8)),
-            _ => (2d, 30d, MediaTime.Zero, MediaTime.FromSeconds(0.2))
+            _ => (2d, 30d, MediaTime.Zero, MediaTime.FromSeconds(0.2)),
         };
         Point press = host.Ruler.TranslatePoint(new Point(from, 8), window)!.Value;
         Point moved = host.Ruler.TranslatePoint(new Point(to, 8), window)!.Value;
@@ -106,7 +123,10 @@ public class TimelineRulerBarTests
         Assert.Multiple(() =>
         {
             Assert.That(Value(), Is.EqualTo(kept ? reached : initial));
-            Assert.That(scene.Start.Value + scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(target == "end" && kept ? 1.8 : 2)));
+            Assert.That(
+                scene.Start.Value + scene.Duration.Value,
+                Is.EqualTo(MediaTime.FromSeconds(target == "end" && kept ? 1.8 : 2))
+            );
             Assert.That(marker.Note.Value, Is.EqualTo("earlier"), "Undo during the drag leaves earlier history alone.");
             Assert.That(history.UndoCount, Is.EqualTo(undoCount + (kept ? 1 : 0)));
             Assert.That(history.IsEditing, Is.False);
@@ -119,12 +139,13 @@ public class TimelineRulerBarTests
             Assert.That(Value(), Is.EqualTo(initial), "The drag is one entry.");
         }
 
-        MediaTime Value() => target switch
-        {
-            "marker" => marker.Time.Value,
-            "end" => scene.Duration.Value,
-            _ => scene.Start.Value
-        };
+        MediaTime Value() =>
+            target switch
+            {
+                "marker" => marker.Time.Value,
+                "end" => scene.Duration.Value,
+                _ => scene.Start.Value,
+            };
     }
 
     [AvaloniaTest]
@@ -137,10 +158,17 @@ public class TimelineRulerBarTests
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
             "timeline-ruler",
             MediaTime.FromSeconds(2),
-            [new ElementDescription(MediaTime.FromSeconds(0.2), MediaTime.FromSeconds(1.2), 0,
-                new ElementSource.EngineObject(() => new RectShape()))],
+            [
+                new ElementDescription(
+                    MediaTime.FromSeconds(0.2),
+                    MediaTime.FromSeconds(1.2),
+                    0,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
             width: width,
-            theme: light ? ThemeVariant.Light : ThemeVariant.Dark);
+            theme: light ? ThemeVariant.Light : ThemeVariant.Dark
+        );
         TimelineTabViewModel model = host.Model;
         Scene scene = host.Scene;
         TimelineTabView view = host.View;
@@ -191,10 +219,15 @@ public class TimelineRulerBarTests
                 Assert.That(ruler.Bounds.Height, Is.EqualTo(32));
                 Assert.That(ruler.TranslatePoint(default, bar)!.Value.Y, Is.EqualTo(6));
                 Assert.That(ruler.TranslatePoint(default, bar)!.Value.X, Is.Zero);
-                Assert.That(ruler.TranslatePoint(new Point(0, ruler.Bounds.Height), view)!.Value.Y,
-                    Is.EqualTo(content.TranslatePoint(default, view)!.Value.Y));
-                Assert.That(ruler.TranslatePoint(new Point(100, 0), view)!.Value.X,
-                    Is.EqualTo(timeline.TranslatePoint(new Point(100 + content.Offset.X, 0), view)!.Value.X).Within(0.001));
+                Assert.That(
+                    ruler.TranslatePoint(new Point(0, ruler.Bounds.Height), view)!.Value.Y,
+                    Is.EqualTo(content.TranslatePoint(default, view)!.Value.Y)
+                );
+                Assert.That(
+                    ruler.TranslatePoint(new Point(100, 0), view)!.Value.X,
+                    Is.EqualTo(timeline.TranslatePoint(new Point(100 + content.Offset.X, 0), view)!.Value.X)
+                        .Within(0.001)
+                );
             });
         }
 
@@ -227,7 +260,10 @@ public class TimelineRulerBarTests
     public async Task Moving_the_seek_bar_lays_out_none_of_the_ruler_s_texts_and_a_new_theme_lays_them_out_again()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "timeline-ruler-texts", MediaTime.FromSeconds(10), theme: ThemeVariant.Dark);
+            "timeline-ruler-texts",
+            MediaTime.FromSeconds(10),
+            theme: ThemeVariant.Dark
+        );
         host.Scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(0.8), name: "Cue"));
         host.Scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(1.6), name: "Cue"));
         IEditorClock clock = ((EditViewModel)host.Model.EditorContext).GetRequiredService<IEditorClock>();
@@ -248,8 +284,11 @@ public class TimelineRulerBarTests
         {
             Assert.That(made, Is.GreaterThan(1), "The ticks and the marker have texts.");
             Assert.That(ruler.LabelLayoutsMade, Is.EqualTo(made), "The seek bar moved, and the texts stayed.");
-            Assert.That(HeadlessTestHelpers.CaptureFramePixels(host.Window).Pixels, Is.EqualTo(before),
-                "The kept texts are drawn as they were.");
+            Assert.That(
+                HeadlessTestHelpers.CaptureFramePixels(host.Window).Pixels,
+                Is.EqualTo(before),
+                "The kept texts are drawn as they were."
+            );
         });
 
         host.Window.RequestedThemeVariant = ThemeVariant.Light;

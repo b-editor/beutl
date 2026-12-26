@@ -51,21 +51,36 @@ public class WebBrowserTabLifecycleTests
     {
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage);
         var native = new NativeWebView();
-        using var view = new WebBrowserTabView(_ => native, () => (true, null, false), navigationStartedIncludesSubframes: !reportsStart)
-        { DataContext = vm };
+        using var view = new WebBrowserTabView(
+            _ => native,
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: !reportsStart
+        )
+        {
+            DataContext = vm,
+        };
         var page = new Uri("https://example.com/");
         vm.Address.Value = page.AbsoluteUri;
         view.NavigateFromAddress();
 
-        view.OnNavigationStarted(native, new WebViewNavigationStartingEventArgs { Request = WebBrowserTabViewModel.BlankPage });
-        view.OnNavigationCompleted(native, new WebViewNavigationCompletedEventArgs { Request = WebBrowserTabViewModel.BlankPage, IsSuccess = true });
+        view.OnNavigationStarted(
+            native,
+            new WebViewNavigationStartingEventArgs { Request = WebBrowserTabViewModel.BlankPage }
+        );
+        view.OnNavigationCompleted(
+            native,
+            new WebViewNavigationCompletedEventArgs { Request = WebBrowserTabViewModel.BlankPage, IsSuccess = true }
+        );
         using (Assert.EnterMultipleScope())
         {
             Assert.That(vm.CurrentUri, Is.EqualTo(page));
             Assert.That(vm.IsLoading.Value, Is.True);
         }
 
-        view.OnNavigationCompleted(native, new WebViewNavigationCompletedEventArgs { Request = page, IsSuccess = true });
+        view.OnNavigationCompleted(
+            native,
+            new WebViewNavigationCompletedEventArgs { Request = page, IsSuccess = true }
+        );
         Assert.That(vm.IsLoading.Value, Is.False);
     }
 
@@ -91,11 +106,14 @@ public class WebBrowserTabLifecycleTests
         var context = new BrowserEditorContext();
         using var browserVm = new WebBrowserTabViewModel(context);
         int browserCreations = 0;
-        using var browser = new WebBrowserTabView(uri =>
-        {
-            browserCreations++;
-            return new NativeWebView { Source = uri };
-        }, () => (true, null, false));
+        using var browser = new WebBrowserTabView(
+            uri =>
+            {
+                browserCreations++;
+                return new NativeWebView { Source = uri };
+            },
+            () => (true, null, false)
+        );
         browser.DataContext = browserVm;
         browser.Dispose();
         browser.DataContext = null;
@@ -118,32 +136,55 @@ public class WebBrowserTabLifecycleTests
         File.WriteAllText(file, "test");
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
         profile.AddDownload(new Uri("https://example.com/clip.mp4"), file);
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage, profile);
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(),
+            WebBrowserTabViewModel.BlankPage,
+            profile
+        );
         using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (true, null, false));
         view.DataContext = vm;
-        var window = new Window { Content = view, Width = 640, Height = 720 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 720,
+        };
         try
         {
             window.Show();
             var menu = (FAMenuFlyout)view.FindControl<Button>("BrowserMenuButton")!.Flyout!;
-            menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.BrowserDownloads)
+            menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Text == Strings.BrowserDownloads)
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             Dispatcher.UIThread.RunJobs();
             Assert.That(view.FindControl<Grid>("ToolPanel")!.IsVisible, Is.True);
             var content = view.FindControl<ContentControl>("ToolPanelContent")!;
             Assert.That(content.GetVisualDescendants().OfType<ItemsControl>().Single().ItemCount, Is.EqualTo(1));
-            content.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("removeHistory"))
+            content
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Classes.Contains("removeHistory"))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.That(profile.Downloads, Is.Empty);
             Assert.That(File.Exists(file), Is.True);
             Assert.That(window.GetVisualDescendants().OfType<FAContentDialog>(), Is.Empty);
             profile.AddDownload(new Uri("https://example.com/missing.mp4"), Path.Combine(root, "missing.mp4"));
             Dispatcher.UIThread.RunJobs();
-            Assert.That(content.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, Strings.Open)).IsEnabled, Is.False);
+            Assert.That(
+                content
+                    .GetVisualDescendants()
+                    .OfType<Button>()
+                    .Single(button => Equals(button.Content, Strings.Open))
+                    .IsEnabled,
+                Is.False
+            );
             view.CloseBrowserPanel();
             Assert.That(view.FindControl<Grid>("BrowserSurface")!.IsVisible, Is.True);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -153,8 +194,11 @@ public class WebBrowserTabLifecycleTests
         var media = new Uri("https://example.com/video.mp4");
         var nativeView = new NativeWebView { Source = google };
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), google);
-        using var view = new WebBrowserTabView(_ => nativeView, () => (true, null, false),
-            navigationStartedIncludesSubframes: true);
+        using var view = new WebBrowserTabView(
+            _ => nativeView,
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true
+        );
         view.DataContext = vm;
         Uri? requested = null;
         view.DownloadOptionsSelector = (uri, _) =>
@@ -173,13 +217,24 @@ public class WebBrowserTabLifecycleTests
     {
         var google = new Uri("https://www.google.com/");
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), google);
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri },
-            () => (true, null, false), navigationStartedIncludesSubframes: true, handlesMediaResponsesNatively: true);
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            handlesMediaResponsesNatively: true
+        );
         view.DataContext = vm;
         vm.CompleteNavigation(google, true, false, false);
         vm.SetPageTitle(google, "Google");
 
-        foreach (string address in new[] { "https://ogs.google.com/widget/app/so?origin=https%3A%2F%2Fwww.google.com", "https://media.example/frame.mp4", "about:blank" })
+        foreach (
+            string address in new[]
+            {
+                "https://ogs.google.com/widget/app/so?origin=https%3A%2F%2Fwww.google.com",
+                "https://media.example/frame.mp4",
+                "about:blank",
+            }
+        )
         {
             var starting = new WebViewNavigationStartingEventArgs { Request = new Uri(address) };
             view.OnNavigationStarted(null, starting);
@@ -207,7 +262,8 @@ public class WebBrowserTabLifecycleTests
     [AvaloniaTest]
     public void DefaultNavigationMode_KeepsTheTopLevelPageWhenAWebKitSubframeStarts()
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("WebView2 reports only main-frame navigation starts.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("WebView2 reports only main-frame navigation starts.");
         var results = new Uri("https://www.google.com/search?q=beutl");
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), results);
         using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false));
@@ -216,7 +272,10 @@ public class WebBrowserTabLifecycleTests
 
         // WebKitGTK reports the about:blank iframes of a Google results page as navigation starts,
         // and never completes them as top-level navigations.
-        view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = WebBrowserTabViewModel.BlankPage });
+        view.OnNavigationStarted(
+            null,
+            new WebViewNavigationStartingEventArgs { Request = WebBrowserTabViewModel.BlankPage }
+        );
 
         Assert.Multiple(() =>
         {
@@ -234,7 +293,8 @@ public class WebBrowserTabLifecycleTests
         using var view = new WebBrowserTabView(
             uri => new NativeWebView { Source = uri },
             () => (true, null, false),
-            navigationStartedIncludesSubframes: true);
+            navigationStartedIncludesSubframes: true
+        );
         view.DataContext = vm;
         vm.CompleteNavigation(page, true, false, false);
 
@@ -258,7 +318,8 @@ public class WebBrowserTabLifecycleTests
         using var view = new WebBrowserTabView(
             uri => new NativeWebView { Source = uri },
             () => (true, null, false),
-            navigationStartedIncludesSubframes: false);
+            navigationStartedIncludesSubframes: false
+        );
         view.DataContext = vm;
         vm.CompleteNavigation(page, true, false, false);
 
@@ -280,12 +341,16 @@ public class WebBrowserTabLifecycleTests
         {
             window.Show();
             var menu = (FAMenuFlyout)view.FindControl<Button>("BrowserMenuButton")!.Flyout!;
-            menu.Items.OfType<FAMenuFlyoutItem>().Single(x => x.Text == Strings.BrowserSettings)
+            menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(x => x.Text == Strings.BrowserSettings)
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             Assert.That(host.Owner, Is.SameAs(window));
             Assert.That(window.GetVisualDescendants().OfType<FAContentDialog>(), Is.Empty);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -295,24 +360,40 @@ public class WebBrowserTabLifecycleTests
         string root = temporary.Path;
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
         var uri = new Uri("https://example.com/page");
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage, profile);
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(),
+            WebBrowserTabViewModel.BlankPage,
+            profile
+        );
         using var view = new WebBrowserTabView(url => new NativeWebView { Source = url }, () => (true, null, false));
         view.DataContext = vm;
-        var window = new Window { Content = view, Width = 640, Height = 720 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 720,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             HeadlessCapture.SaveIfRequested(window, nameof(WebBrowserTabLifecycleTests), "start-page");
             var menu = (FAMenuFlyout)view.FindControl<Button>("BrowserMenuButton")!.Flyout!;
-            Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Any(item => item.Text == Strings.BrowserBookmarks
-                || item.Text == Strings.BrowserAddBookmark), Is.False);
+            Assert.That(
+                menu.Items.OfType<FAMenuFlyoutItem>()
+                    .Any(item => item.Text == Strings.BrowserBookmarks || item.Text == Strings.BrowserAddBookmark),
+                Is.False
+            );
             Assert.That(view.FindControl<Button>("BookmarkButton"), Is.Null);
             Assert.That(view.FindControl<Beutl.Controls.EmptyState>("BrowserEmptyState")!.IsVisible, Is.True);
             var intro = view.FindControl<Beutl.Controls.EmptyState>("BrowserEmptyState")!;
-            Assert.That(intro.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
-                Does.Contain(Strings.WebBrowser).And.Contain(Strings.BrowserStartDescription)
-                    .And.Not.Contain(Strings.BrowserBookmarksEmpty).And.Not.Contain(Strings.BrowserBookmarksHint));
+            Assert.That(
+                intro.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                Does.Contain(Strings.WebBrowser)
+                    .And.Contain(Strings.BrowserStartDescription)
+                    .And.Not.Contain(Strings.BrowserBookmarksEmpty)
+                    .And.Not.Contain(Strings.BrowserBookmarksHint)
+            );
             view.FindControl<Button>("StartBrowsingButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.That(view.FindControl<WebBrowserAddressBox>("AddressTextBox")!.IsFocused, Is.True);
             Assert.That(vm.CurrentUri, Is.EqualTo(WebBrowserTabViewModel.BlankPage));
@@ -331,35 +412,50 @@ public class WebBrowserTabLifecycleTests
             Assert.That(view.FindControl<Border>("BookmarkEditor")!.IsVisible, Is.False);
             Assert.That(view.FindControl<Beutl.Controls.EmptyState>("BrowserEmptyState")!.IsVisible, Is.False);
             Dispatcher.UIThread.RunJobs();
-            Assert.That(view.GetVisualDescendants().OfType<TextBlock>()
-                .Where(text => text.IsEffectivelyVisible)
-                .Select(text => text.Text), Does.Not.Contain(Strings.NewTab)
-                .And.Not.Contain(Strings.WebBrowser)
-                .And.Not.Contain(Strings.BrowserStartDescription)
-                .And.Not.Contain(Strings.BrowserStartSearch)
-                .And.Not.Contain(Strings.BrowserBookmarks));
+            Assert.That(
+                view.GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Where(text => text.IsEffectivelyVisible)
+                    .Select(text => text.Text),
+                Does.Not.Contain(Strings.NewTab)
+                    .And.Not.Contain(Strings.WebBrowser)
+                    .And.Not.Contain(Strings.BrowserStartDescription)
+                    .And.Not.Contain(Strings.BrowserStartSearch)
+                    .And.Not.Contain(Strings.BrowserBookmarks)
+            );
             Assert.That(profile.Bookmarks.Single().Url, Is.EqualTo(uri.AbsoluteUri));
             vm.CompleteNavigation(WebBrowserTabViewModel.BlankPage, true, false, false);
             Dispatcher.UIThread.RunJobs();
             Assert.That(view.FindControl<ScrollViewer>("BlankPagePanel")!.IsVisible, Is.True);
             var items = view.FindControl<ItemsControl>("BookmarkItems")!;
             Assert.That(items.ItemCount, Is.EqualTo(1));
-            Assert.That(items.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
-                Does.Contain("example.com").And.Not.Contain(uri.AbsoluteUri));
-            items.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("removeBookmark"))
+            Assert.That(
+                items.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                Does.Contain("example.com").And.Not.Contain(uri.AbsoluteUri)
+            );
+            items
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Classes.Contains("removeBookmark"))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.That(profile.Bookmarks, Is.Empty);
             Assert.That(view.FindControl<Beutl.Controls.EmptyState>("BrowserEmptyState")!.IsVisible, Is.True);
             Assert.That(view.FindControl<StackPanel>("BookmarkListPanel")!.IsVisible, Is.False);
             profile.AddBookmark(uri, "Example");
             Dispatcher.UIThread.RunJobs();
-            items.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("openBookmark"))
+            items
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Classes.Contains("openBookmark"))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.That(vm.CurrentUri, Is.EqualTo(uri));
             Assert.That(view.FindControl<ScrollViewer>("BlankPagePanel")!.IsVisible, Is.False);
             Assert.That(window.GetVisualDescendants().OfType<FAContentDialog>(), Is.Empty);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -372,10 +468,15 @@ public class WebBrowserTabLifecycleTests
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
         profile.AddBookmark(new Uri("https://www.pexels.com/ja-jp/videos/"), "Pexels — 動画素材");
         profile.AddBookmark(new Uri("https://www.youtube.com/"), "YouTube");
-        profile.AddBookmark(new Uri("https://docs.beutl.com/reference/a-long-page-address"),
-            "Beutl ドキュメント — エフェクトとアニメーションのリファレンス");
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage,
-            new BrowserProfile(Path.Combine(root, "profile.json")));
+        profile.AddBookmark(
+            new Uri("https://docs.beutl.com/reference/a-long-page-address"),
+            "Beutl ドキュメント — エフェクトとアニメーションのリファレンス"
+        );
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(),
+            WebBrowserTabViewModel.BlankPage,
+            new BrowserProfile(Path.Combine(root, "profile.json"))
+        );
         using var view = new WebBrowserTabView(url => new NativeWebView { Source = url }, () => (true, null, false));
         view.DataContext = vm;
         var window = new Window
@@ -383,7 +484,7 @@ public class WebBrowserTabLifecycleTests
             Content = view,
             Width = width,
             Height = 520,
-            RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark
+            RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark,
         };
         try
         {
@@ -423,7 +524,10 @@ public class WebBrowserTabLifecycleTests
             Assert.That(empty.IsVisible, Is.False);
             Assert.That(list.IsVisible, Is.True);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -432,8 +536,16 @@ public class WebBrowserTabLifecycleTests
         using var temporary = new TemporaryDirectory();
         string root = temporary.Path;
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
-        using var firstVm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage, profile);
-        using var secondVm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage, profile);
+        using var firstVm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(),
+            WebBrowserTabViewModel.BlankPage,
+            profile
+        );
+        using var secondVm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(),
+            WebBrowserTabViewModel.BlankPage,
+            profile
+        );
         using var first = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (false, null, false));
         using var second = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (false, null, false));
         first.DataContext = firstVm;
@@ -461,7 +573,10 @@ public class WebBrowserTabLifecycleTests
             Assert.That(firstVm.AddressSuggestions, Is.Empty);
             Assert.That(secondVm.AddressSuggestions, Is.Empty);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -472,7 +587,9 @@ public class WebBrowserTabLifecycleTests
         view.PageScriptRunner = script =>
         {
             scripts.Add(script);
-            return Task.FromResult<string?>(script.Contains("const percent") ? "\"true\"" : "{\"Index\":1,\"Count\":2}");
+            return Task.FromResult<string?>(
+                script.Contains("const percent") ? "\"true\"" : "{\"Index\":1,\"Count\":2}"
+            );
         };
         view.FindControl<Border>("FindPanel")!.IsVisible = true;
         view.FindControl<TextBox>("FindTextBox")!.Text = "quote \" and slash \\";
@@ -500,14 +617,15 @@ public class WebBrowserTabLifecycleTests
             Content = view,
             Width = width,
             Height = 500,
-            RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark
+            RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark,
         };
         try
         {
             window.Show();
             var address = view.FindControl<WebBrowserAddressBox>("AddressTextBox")!;
             address.SuggestionDelay = TimeSpan.Zero;
-            address.SuggestionProvider = (_, _) => Task.FromResult<IReadOnlyList<string>>(["avalonia", "avalonia tutorial", "avalonia examples"]);
+            address.SuggestionProvider = (_, _) =>
+                Task.FromResult<IReadOnlyList<string>>(["avalonia", "avalonia tutorial", "avalonia examples"]);
             address.Focus();
             Dispatcher.UIThread.RunJobs();
             Rect pageBounds = view.FindControl<ContentControl>("WebViewHost")!.Bounds;
@@ -520,14 +638,20 @@ public class WebBrowserTabLifecycleTests
             Assert.That(popup.Child!.Bounds.Width, Is.EqualTo(address.Bounds.Width).Within(1));
             Assert.That(address.IsFocused, Is.True);
             Assert.That(view.FindControl<ContentControl>("WebViewHost")!.Bounds, Is.EqualTo(pageBounds));
-            Assert.That(view.FindControl<ContentControl>("WebViewHost")!.TranslatePoint(default, view), Is.EqualTo(pagePosition));
+            Assert.That(
+                view.FindControl<ContentControl>("WebViewHost")!.TranslatePoint(default, view),
+                Is.EqualTo(pagePosition)
+            );
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             window.UpdateLayout();
             Assert.That(popup.IsOpen, Is.False);
             Assert.That(address.IsFocused, Is.True);
             Assert.That(view.FindControl<ContentControl>("WebViewHost")!.Bounds, Is.EqualTo(pageBounds));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -540,7 +664,12 @@ public class WebBrowserTabLifecycleTests
         var other = new Button { Content = "Other", Height = 36 };
         other.Click += (_, _) => clicks++;
         Grid.SetRow(other, 1);
-        var window = new Window { Content = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { view, other } }, Width = 360, Height = 500 };
+        var window = new Window
+        {
+            Content = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { view, other } },
+            Width = 360,
+            Height = 500,
+        };
         try
         {
             window.Show();
@@ -579,7 +708,10 @@ public class WebBrowserTabLifecycleTests
             Assert.That(popup.IsOpen, Is.False);
             Assert.That(view.FindControl<ListBox>("SearchSuggestionsList")!.ItemCount, Is.Zero);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -632,7 +764,8 @@ public class WebBrowserTabLifecycleTests
                 nativeWebView.Source = uri;
                 return nativeWebView;
             },
-            () => (true, null, false));
+            () => (true, null, false)
+        );
         var context = new BrowserEditorContext();
         using var viewModel = new WebBrowserTabViewModel(context);
 
@@ -646,8 +779,10 @@ public class WebBrowserTabLifecycleTests
             Assert.That(host.Content, Is.SameAs(nativeWebView));
             Assert.That(host.HorizontalContentAlignment, Is.EqualTo(HorizontalAlignment.Stretch));
             Assert.That(host.VerticalContentAlignment, Is.EqualTo(VerticalAlignment.Stretch));
-            Assert.That(TextBoxAttachment.GetEnterDownBehavior(addressTextBox),
-                Is.EqualTo(TextBoxAttachment.EnterBehaviorMode.None));
+            Assert.That(
+                TextBoxAttachment.GetEnterDownBehavior(addressTextBox),
+                Is.EqualTo(TextBoxAttachment.EnterBehaviorMode.None)
+            );
             Assert.That(menuButton.Flyout, Is.TypeOf<FAMenuFlyout>());
         });
 
@@ -685,7 +820,8 @@ public class WebBrowserTabLifecycleTests
                 nativeWebView.Source = uri;
                 return nativeWebView;
             },
-            () => (true, null, false));
+            () => (true, null, false)
+        );
         var context = new BrowserEditorContext();
         using var first = new WebBrowserTabViewModel(context);
         using var second = new WebBrowserTabViewModel(context);
@@ -716,7 +852,8 @@ public class WebBrowserTabLifecycleTests
                 nativeWebView.Source = uri;
                 return nativeWebView;
             },
-            () => (true, null, false));
+            () => (true, null, false)
+        );
         var context = new BrowserEditorContext();
         using var viewModel = new WebBrowserTabViewModel(context);
         view.DataContext = viewModel;
@@ -751,7 +888,8 @@ public class WebBrowserTabLifecycleTests
                 var scope = new HiddenScope();
                 scopes.Add(scope);
                 return scope;
-            });
+            }
+        );
         var context = new BrowserEditorContext();
         using var viewModel = new WebBrowserTabViewModel(context);
         view.DataContext = viewModel;
@@ -785,7 +923,10 @@ public class WebBrowserTabLifecycleTests
             Assert.That(scopes, Has.Count.EqualTo(2));
             Assert.That(scopes[1].Ended, Is.True);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -799,13 +940,11 @@ public class WebBrowserTabLifecycleTests
                 return nativeWebView;
             },
             () => (true, null, false),
-            canReparentWebView: _ => true);
+            canReparentWebView: _ => true
+        );
         var context = new BrowserEditorContext();
         var viewModel = new WebBrowserTabViewModel(context);
-        using var dockable = new BeutlToolDockable(viewModel, null!)
-        {
-            ToolContent = view
-        };
+        using var dockable = new BeutlToolDockable(viewModel, null!) { ToolContent = view };
         view.DataContext = viewModel;
 
         ContentControl webViewHost = view.FindControl<ContentControl>("WebViewHost")!;
@@ -882,7 +1021,8 @@ public class WebBrowserTabLifecycleTests
                 return nativeWebView;
             },
             () => (true, null, false),
-            getPageTitle: _ => Task.FromResult<string?>("\"Example page title\""));
+            getPageTitle: _ => Task.FromResult<string?>("\"Example page title\"")
+        );
         var context = new BrowserEditorContext();
         using var viewModel = new WebBrowserTabViewModel(context);
         var uri = new Uri("https://example.com/page");
@@ -902,10 +1042,15 @@ public class WebBrowserTabLifecycleTests
         var first = new Uri("https://first.example/page");
         var next = new Uri("https://second.example/page");
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), first);
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
             getPageTitle: _ => Task.FromException<string?>(new InvalidOperationException("Script unavailable")),
-            navigationStartedIncludesSubframes: true)
-        { DataContext = vm };
+            navigationStartedIncludesSubframes: true
+        )
+        {
+            DataContext = vm,
+        };
         vm.CompleteNavigation(first, true, false, false);
         vm.SetPageTitle(first, "Previous document");
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = next });
@@ -923,10 +1068,15 @@ public class WebBrowserTabLifecycleTests
         var oldTitle = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         bool reloaded = false;
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), uri);
-        using var view = new WebBrowserTabView(source => new NativeWebView { Source = source }, () => (true, null, false),
+        using var view = new WebBrowserTabView(
+            source => new NativeWebView { Source = source },
+            () => (true, null, false),
             getPageTitle: _ => reloaded ? Task.FromResult<string?>("New document") : oldTitle.Task,
-            navigationStartedIncludesSubframes: true)
-        { DataContext = vm };
+            navigationStartedIncludesSubframes: true
+        )
+        {
+            DataContext = vm,
+        };
         Task previousRequest = view.UpdatePageTitleAsync(uri);
         reloaded = true;
         view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = uri, IsSuccess = true });
@@ -948,7 +1098,8 @@ public class WebBrowserTabLifecycleTests
             {
                 launchedUri = uri;
                 return Task.FromResult(true);
-            });
+            }
+        );
         var context = new BrowserEditorContext();
         using var viewModel = new WebBrowserTabViewModel(context);
 
@@ -985,6 +1136,11 @@ public class WebBrowserTabLifecycleTests
     private sealed class SettingsHostProbe : IBrowserSettingsHost
     {
         internal Window? Owner { get; private set; }
-        public Task OpenBrowserSettingsAsync(Window owner) { Owner = owner; return Task.CompletedTask; }
+
+        public Task OpenBrowserSettingsAsync(Window owner)
+        {
+            Owner = owner;
+            return Task.CompletedTask;
+        }
     }
 }

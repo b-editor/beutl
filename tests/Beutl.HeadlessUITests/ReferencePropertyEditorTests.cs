@@ -32,13 +32,23 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class ReferencePropertyEditorTests
 {
-    private static readonly Type[] s_owners = [typeof(DrawablePresenter), typeof(DrawableTimeController),
-        typeof(FilterEffectPresenter), typeof(TransformPresenter), typeof(BrushPresenter), typeof(SceneDrawable), typeof(SceneSound)];
+    private static readonly Type[] s_owners =
+    [
+        typeof(DrawablePresenter),
+        typeof(DrawableTimeController),
+        typeof(FilterEffectPresenter),
+        typeof(TransformPresenter),
+        typeof(BrushPresenter),
+        typeof(SceneDrawable),
+        typeof(SceneSound),
+    ];
 
-    private static readonly Type[] s_nonSceneOwners = s_owners.Where(type => type != typeof(SceneDrawable) && type != typeof(SceneSound)).ToArray();
+    private static readonly Type[] s_nonSceneOwners = s_owners
+        .Where(type => type != typeof(SceneDrawable) && type != typeof(SceneSound))
+        .ToArray();
 
-    public static IEnumerable<TestCaseData> PropertiesAndSurfaces()
-        => s_owners.SelectMany(type => Enum.GetValues<EditorSurface>().Select(surface => new TestCaseData(type, surface)));
+    public static IEnumerable<TestCaseData> PropertiesAndSurfaces() =>
+        s_owners.SelectMany(type => Enum.GetValues<EditorSurface>().Select(surface => new TestCaseData(type, surface)));
 
     [AvaloniaTest]
     [TestCaseSource(nameof(PropertiesAndSurfaces))]
@@ -55,8 +65,14 @@ public class ReferencePropertyEditorTests
             Assert.That(fixture.Control, Is.TypeOf<ReferencePropertyEditor>().Or.TypeOf<ListItemEditorHost>());
             Assert.That(picker.IsEffectivelyEnabled, Is.True);
             Assert.That(picker.TargetName, Is.EqualTo(fixture.Target.Name.Value));
-            Assert.That(fixture.Reference.GetAvailableTargets().Select(t => t.Object), Does.Contain(fixture.Target).And.Not.Contain(fixture.Owner));
-            Assert.That(fixture.Reference.GetAvailableTargets().All(t => fixture.Property.ValueType.IsInstanceOfType(t.Object)), Is.True);
+            Assert.That(
+                fixture.Reference.GetAvailableTargets().Select(t => t.Object),
+                Does.Contain(fixture.Target).And.Not.Contain(fixture.Owner)
+            );
+            Assert.That(
+                fixture.Reference.GetAvailableTargets().All(t => fixture.Property.ValueType.IsInstanceOfType(t.Object)),
+                Is.True
+            );
         }
     }
 
@@ -132,7 +148,10 @@ public class ReferencePropertyEditorTests
         {
             Assert.That(fixture.Reference.CurrentTargetName.Value, Is.EqualTo(MessageStrings.PropertyUnset));
             Assert.That(picker.TargetName, Is.EqualTo(MessageStrings.PropertyUnset));
-            Assert.That(((IReferenceExpression)fixture.Property.Expression!).ObjectId, Is.EqualTo(fixture.Target.Id.Value));
+            Assert.That(
+                ((IReferenceExpression)fixture.Property.Expression!).ObjectId,
+                Is.EqualTo(fixture.Target.Id.Value)
+            );
         }
     }
 
@@ -175,9 +194,16 @@ public class ReferencePropertyEditorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(((IExpression<CoreObject?>)fixture.Property.Expression!).Evaluate(
-                new ExpressionContext(fixture.Clock.CurrentTime.Value, fixture.Property, new PropertyLookup(fixture.Project))),
-                Is.SameAs(fixture.Target));
+            Assert.That(
+                ((IExpression<CoreObject?>)fixture.Property.Expression!).Evaluate(
+                    new ExpressionContext(
+                        fixture.Clock.CurrentTime.Value,
+                        fixture.Property,
+                        new PropertyLookup(fixture.Project)
+                    )
+                ),
+                Is.SameAs(fixture.Target)
+            );
             Assert.That(fixture.Reference.CurrentTargetName.Value, Is.EqualTo(fixture.Target.Name.Value));
             Assert.That(picker.TargetName, Is.EqualTo(fixture.Target.Name.Value));
             Assert.That(fixture.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
@@ -273,8 +299,10 @@ public class ReferencePropertyEditorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(fixture.Reference.GetAvailableTargets().Select(t => t.Object),
-                Does.Contain(fixture.Target).And.Contain(reaching).And.Contain(scene));
+            Assert.That(
+                fixture.Reference.GetAvailableTargets().Select(t => t.Object),
+                Does.Contain(fixture.Target).And.Contain(reaching).And.Contain(scene)
+            );
             Assert.That(((IReferenceExpression)fixture.Property.Expression!).ObjectId, Is.EqualTo(reaching.Id.Value));
             Assert.That(fixture.History.History.UndoCount, Is.EqualTo(undoCount + 1));
         }
@@ -314,8 +342,13 @@ public class ReferencePropertyEditorTests
         ReferenceEditor editor = fixture.Window.GetVisualDescendants().OfType<ReferenceEditor>().Single();
         editor.RaiseEvent(new RoutedEventArgs(ReferenceEditor.SelectTargetRequestedEvent));
         HeadlessTestHelpers.Render();
-        LibraryItemPickerFlyoutPresenter picker = fixture.Window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
-        picker.SelectedItem = picker.ReferenceItems!.Single(item => ((TargetObjectInfo)item.UserData).Object == fixture.Target);
+        LibraryItemPickerFlyoutPresenter picker = fixture
+            .Window.GetVisualDescendants()
+            .OfType<LibraryItemPickerFlyoutPresenter>()
+            .Single();
+        picker.SelectedItem = picker.ReferenceItems!.Single(item =>
+            ((TargetObjectInfo)item.UserData).Object == fixture.Target
+        );
         AddSceneReference((Scene)fixture.Target, (Scene)fixture.Element.HierarchicalParent!, ownerType);
         fixture.History.History.Commit("Add scene reference");
         int undoCount = fixture.History.History.UndoCount;
@@ -325,7 +358,10 @@ public class ReferencePropertyEditorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(((IReferenceExpression?)fixture.Property.Expression)?.ObjectId, Is.EqualTo(fixture.Target.Id.Value));
+            Assert.That(
+                ((IReferenceExpression?)fixture.Property.Expression)?.ObjectId,
+                Is.EqualTo(fixture.Target.Id.Value)
+            );
             Assert.That(fixture.History.History.UndoCount, Is.EqualTo(undoCount + 1));
         }
     }
@@ -345,14 +381,18 @@ public class ReferencePropertyEditorTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(fixture.Reference.GetAvailableTargets().Select(t => t.Object), Does.Contain(showsScene));
-            Assert.That(((IReferenceExpression?)fixture.Property.Expression)?.ObjectId, Is.EqualTo(showsScene.Id.Value));
+            Assert.That(
+                ((IReferenceExpression?)fixture.Property.Expression)?.ObjectId,
+                Is.EqualTo(showsScene.Id.Value)
+            );
         }
     }
 
     private static void AddSceneReference(Scene source, Scene target, Type ownerType, bool storedValue = false)
     {
         var owner = (EngineObject)Activator.CreateInstance(ownerType)!;
-        var property = (IExpressionProperty<Scene?>)owner.Properties.Single(p => p is IExpressionProperty { IsReference: true });
+        var property =
+            (IExpressionProperty<Scene?>)owner.Properties.Single(p => p is IExpressionProperty { IsReference: true });
         if (storedValue)
             property.Value = target;
         else
@@ -375,8 +415,10 @@ public class ReferencePropertyEditorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(fixture.Reference.GetAvailableTargets().Select(t => t.Object),
-                Does.Contain(fixture.Target).And.Not.Contain(container).And.Not.Contain(fixture.Owner));
+            Assert.That(
+                fixture.Reference.GetAvailableTargets().Select(t => t.Object),
+                Does.Contain(fixture.Target).And.Not.Contain(container).And.Not.Contain(fixture.Owner)
+            );
             Assert.That(fixture.Property.Value, Is.SameAs(fixture.Target));
             Assert.That(fixture.Property.Expression, Is.Null);
             Assert.That(fixture.History.History.UndoCount, Is.EqualTo(1));
@@ -385,9 +427,12 @@ public class ReferencePropertyEditorTests
         using var resource = container.ToResource(new Beutl.Composition.CompositionContext(MediaTime.Zero));
     }
 
-    public static IEnumerable<TestCaseData> NonSceneReferenceGraphs()
-        => s_nonSceneOwners.SelectMany(type => new[] { false, true }.SelectMany(indirect =>
-            new[] { false, true }.Select(stored => new TestCaseData(type, indirect, stored))));
+    public static IEnumerable<TestCaseData> NonSceneReferenceGraphs() =>
+        s_nonSceneOwners.SelectMany(type =>
+            new[] { false, true }.SelectMany(indirect =>
+                new[] { false, true }.Select(stored => new TestCaseData(type, indirect, stored))
+            )
+        );
 
     [AvaloniaTest]
     [TestCaseSource(nameof(NonSceneReferenceGraphs))]
@@ -416,8 +461,10 @@ public class ReferencePropertyEditorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(fixture.Reference.GetAvailableTargets().Select(t => t.Object),
-                Does.Contain(fixture.Target).And.Not.Contain(blocked));
+            Assert.That(
+                fixture.Reference.GetAvailableTargets().Select(t => t.Object),
+                Does.Contain(fixture.Target).And.Not.Contain(blocked)
+            );
             Assert.That(fixture.Property.Expression, Is.SameAs(original));
             Assert.That(fixture.History.History.UndoCount, Is.EqualTo(undoCount));
         }
@@ -441,8 +488,10 @@ public class ReferencePropertyEditorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(fixture.Reference.GetAvailableTargets().Select(t => t.Object),
-                Does.Contain(fixture.Target).And.Not.Contain(blocked));
+            Assert.That(
+                fixture.Reference.GetAvailableTargets().Select(t => t.Object),
+                Does.Contain(fixture.Target).And.Not.Contain(blocked)
+            );
             Assert.That(fixture.Property.Expression, Is.Null);
             Assert.That(fixture.History.History.UndoCount, Is.EqualTo(undoCount));
         }
@@ -484,7 +533,10 @@ public class ReferencePropertyEditorTests
         ReferenceEditor editor = fixture.Window.GetVisualDescendants().OfType<ReferenceEditor>().Single();
         editor.RaiseEvent(new RoutedEventArgs(ReferenceEditor.SelectTargetRequestedEvent));
         HeadlessTestHelpers.Render();
-        LibraryItemPickerFlyoutPresenter picker = fixture.Window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
+        LibraryItemPickerFlyoutPresenter picker = fixture
+            .Window.GetVisualDescendants()
+            .OfType<LibraryItemPickerFlyoutPresenter>()
+            .Single();
         picker.SelectedItem = picker.ReferenceItems!.Single(item => ((TargetObjectInfo)item.UserData).Object == target);
         SetReference(presenter, fixture.Owner);
         fixture.History.History.Commit("Add reference");
@@ -500,14 +552,14 @@ public class ReferencePropertyEditorTests
         }
     }
 
-    private static EngineObject CreateReferenceContainer(EngineObject child)
-        => child switch
+    private static EngineObject CreateReferenceContainer(EngineObject child) =>
+        child switch
         {
             Drawable drawable => new DrawableGroup { Children = { drawable } },
             FilterEffect effect => new FilterEffectGroup { Children = { effect } },
             Transform transform => new TransformGroup { Children = { transform } },
             Brush brush => new DrawableBrush(new RectShape { Fill = { Value = brush } }),
-            _ => throw new ArgumentOutOfRangeException(nameof(child))
+            _ => throw new ArgumentOutOfRangeException(nameof(child)),
         };
 
     private static void SetReference(EngineObject owner, CoreObject target, bool storedValue = false)
@@ -516,8 +568,11 @@ public class ReferencePropertyEditorTests
         if (storedValue)
             property.Value = target;
         else
-            property.Expression = (IExpression)Activator.CreateInstance(
-                typeof(ReferenceExpression<>).MakeGenericType(property.ValueType), target.Id.Value)!;
+            property.Expression = (IExpression)
+                Activator.CreateInstance(
+                    typeof(ReferenceExpression<>).MakeGenericType(property.ValueType),
+                    target.Id.Value
+                )!;
     }
 
     [AvaloniaTest]
@@ -529,11 +584,23 @@ public class ReferencePropertyEditorTests
         fixture.Control.VerticalAlignment = VerticalAlignment.Top;
         fixture.Show();
         ReferenceEditor editor = fixture.Window.GetVisualDescendants().OfType<ReferenceEditor>().Single();
-        Button targetButton = editor.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_TargetPickerButton");
+        Button targetButton = editor
+            .GetVisualDescendants()
+            .OfType<Button>()
+            .Single(b => b.Name == "PART_TargetPickerButton");
         HeadlessTestHelpers.Click(targetButton);
-        LibraryItemPickerFlyoutPresenter picker = fixture.Window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
-        picker.SelectedItem = picker.ReferenceItems!.Single(item => ((TargetObjectInfo)item.UserData).Object == fixture.Target);
-        TimelineTestHost.WaitForHitTest(fixture.Window, targetButton, HeadlessTestHelpers.Center(targetButton, fixture.Window));
+        LibraryItemPickerFlyoutPresenter picker = fixture
+            .Window.GetVisualDescendants()
+            .OfType<LibraryItemPickerFlyoutPresenter>()
+            .Single();
+        picker.SelectedItem = picker.ReferenceItems!.Single(item =>
+            ((TargetObjectInfo)item.UserData).Object == fixture.Target
+        );
+        TimelineTestHost.WaitForHitTest(
+            fixture.Window,
+            targetButton,
+            HeadlessTestHelpers.Center(targetButton, fixture.Window)
+        );
         HeadlessTestHelpers.Click(targetButton);
         await Task.Yield();
         Assert.Multiple(() =>
@@ -545,15 +612,21 @@ public class ReferencePropertyEditorTests
         editor.RaiseEvent(new RoutedEventArgs(ReferenceEditor.SelectTargetRequestedEvent));
         HeadlessTestHelpers.Render();
         picker = fixture.Window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
-        picker.SelectedItem = picker.ReferenceItems!.Single(item => ((TargetObjectInfo)item.UserData).Object == fixture.Target);
-        HeadlessTestHelpers.Click(picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "DismissButton"));
+        picker.SelectedItem = picker.ReferenceItems!.Single(item =>
+            ((TargetObjectInfo)item.UserData).Object == fixture.Target
+        );
+        HeadlessTestHelpers.Click(
+            picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "DismissButton")
+        );
         await Task.Yield();
         Assert.That(fixture.Property.Expression, Is.Null);
 
         editor.RaiseEvent(new RoutedEventArgs(ReferenceEditor.SelectTargetRequestedEvent));
         HeadlessTestHelpers.Render();
         picker = fixture.Window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
-        picker.SelectedItem = picker.ReferenceItems!.Single(item => ((TargetObjectInfo)item.UserData).Object == fixture.Target);
+        picker.SelectedItem = picker.ReferenceItems!.Single(item =>
+            ((TargetObjectInfo)item.UserData).Object == fixture.Target
+        );
         HeadlessTestHelpers.Click(picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AcceptButton"));
         await Task.Yield();
 
@@ -569,8 +642,13 @@ public class ReferencePropertyEditorTests
         ReferenceEditor editor = fixture.Window.GetVisualDescendants().OfType<ReferenceEditor>().Single();
         editor.RaiseEvent(new RoutedEventArgs(ReferenceEditor.SelectTargetRequestedEvent));
         HeadlessTestHelpers.Render();
-        LibraryItemPickerFlyoutPresenter picker = fixture.Window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
-        picker.SelectedItem = picker.ReferenceItems!.Single(item => ((TargetObjectInfo)item.UserData).Object == fixture.Target);
+        LibraryItemPickerFlyoutPresenter picker = fixture
+            .Window.GetVisualDescendants()
+            .OfType<LibraryItemPickerFlyoutPresenter>()
+            .Single();
+        picker.SelectedItem = picker.ReferenceItems!.Single(item =>
+            ((TargetObjectInfo)item.UserData).Object == fixture.Target
+        );
         fixture.Element.IsLocked.Value = true;
         HeadlessTestHelpers.Click(picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AcceptButton"));
         await Task.Yield();
@@ -618,23 +696,43 @@ public class ReferencePropertyEditorTests
             Element.Objects.Add(shape);
             Target = Property.ValueType switch
             {
-                var t when t == typeof(Brush) => shape.Fill.Value = new SolidColorBrush(Colors.Red) { Name = { Value = "Red" } },
-                var t when t == typeof(FilterEffect) => shape.FilterEffect.Value = new Blur { Name = { Value = "Blur" } },
-                var t when t == typeof(Transform) => shape.Transform.Value = new TranslateTransform { Name = { Value = "Move" } },
+                var t when t == typeof(Brush) => shape.Fill.Value = new SolidColorBrush(Colors.Red)
+                {
+                    Name = { Value = "Red" },
+                },
+                var t when t == typeof(FilterEffect) => shape.FilterEffect.Value = new Blur
+                {
+                    Name = { Value = "Blur" },
+                },
+                var t when t == typeof(Transform) => shape.Transform.Value = new TranslateTransform
+                {
+                    Name = { Value = "Move" },
+                },
                 var t when t == typeof(Scene) => new Scene { Name = { Value = "Shared scene" } },
                 _ => shape,
             };
-            if (Target is Scene referenced) Project.Items.Add(referenced);
+            if (Target is Scene referenced)
+                Project.Items.Add(referenced);
             History = new HistoryScope(Project);
             Clock = new EditorClockImpl(scene);
             (Vm, Control) = CreateControl(PropertyAdapterFactory.CreateAdapter(Property, Owner), surface);
-            Vm.Accept(new ServiceVisitor((typeof(HistoryManager), History.History), (typeof(Scene), scene),
-                (typeof(Element), Element),
-                (typeof(IEditorClock), Clock),
-                (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-                (typeof(ExtensionProvider), TestShell.Extensions)));
+            Vm.Accept(
+                new ServiceVisitor(
+                    (typeof(HistoryManager), History.History),
+                    (typeof(Scene), scene),
+                    (typeof(Element), Element),
+                    (typeof(IEditorClock), Clock),
+                    (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+                    (typeof(ExtensionProvider), TestShell.Extensions)
+                )
+            );
             Reference = (IReferencePropertyEditorViewModel)Vm;
-            Window = new Window { Content = Control, Width = 420, Height = 480 };
+            Window = new Window
+            {
+                Content = Control,
+                Width = 420,
+                Height = 480,
+            };
         }
 
         public Project Project { get; }

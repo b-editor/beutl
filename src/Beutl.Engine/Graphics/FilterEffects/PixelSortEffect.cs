@@ -194,22 +194,43 @@ public sealed partial class PixelSortEffect : FilterEffect
 
     // Only immutable definitions are retained here. Device pipelines belong to the renderer's cache.
     // Indexed by sort key.
-    private static readonly ShaderProgram[] s_preparePrograms = [.. Enumerable.Range(0, 6).Select(static key =>
-        ShaderProgram.Fullscreen(new ShaderSource(PrepareShaderSource))
-            .Specialize([SpecializationConstant.Create(0, key, ShaderStage.Fragment)]))];
+    private static readonly ShaderProgram[] s_preparePrograms =
+    [
+        .. Enumerable
+            .Range(0, 6)
+            .Select(static key =>
+                ShaderProgram
+                    .Fullscreen(new ShaderSource(PrepareShaderSource))
+                    .Specialize([SpecializationConstant.Create(0, key, ShaderStage.Fragment)])
+            ),
+    ];
 
     // Indexed by direction.
-    private static readonly ShaderProgram[] s_rankPrograms = [.. Enumerable.Range(0, 2).Select(static direction =>
-        ShaderProgram.Fullscreen(new ShaderSource(RankShaderSource))
-            .Specialize([SpecializationConstant.Create(0, direction, ShaderStage.Fragment)]))];
+    private static readonly ShaderProgram[] s_rankPrograms =
+    [
+        .. Enumerable
+            .Range(0, 2)
+            .Select(static direction =>
+                ShaderProgram
+                    .Fullscreen(new ShaderSource(RankShaderSource))
+                    .Specialize([SpecializationConstant.Create(0, direction, ShaderStage.Fragment)])
+            ),
+    ];
 
     // Indexed by direction * 2 + (ascending ? 1 : 0).
-    private static readonly ShaderProgram[] s_gatherPrograms = [.. Enumerable.Range(0, 4).Select(static index =>
-        ShaderProgram.Fullscreen(new ShaderSource(GatherRestoreShaderSource))
-            .Specialize([
-                SpecializationConstant.Create(0, index / 2, ShaderStage.Fragment),
-                SpecializationConstant.Create(1, index % 2, ShaderStage.Fragment)
-            ]))];
+    private static readonly ShaderProgram[] s_gatherPrograms =
+    [
+        .. Enumerable
+            .Range(0, 4)
+            .Select(static index =>
+                ShaderProgram
+                    .Fullscreen(new ShaderSource(GatherRestoreShaderSource))
+                    .Specialize([
+                        SpecializationConstant.Create(0, index / 2, ShaderStage.Fragment),
+                        SpecializationConstant.Create(1, index % 2, ShaderStage.Fragment),
+                    ])
+            ),
+    ];
 
     public PixelSortEffect()
     {
@@ -217,7 +238,8 @@ public sealed partial class PixelSortEffect : FilterEffect
     }
 
     [Display(Name = nameof(GraphicsStrings.PixelSortEffect_Direction), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<PixelSortDirection> Direction { get; } = Property.CreateExpression(PixelSortDirection.Horizontal);
+    public IExpressionProperty<PixelSortDirection> Direction { get; } =
+        Property.CreateExpression(PixelSortDirection.Horizontal);
 
     [Display(Name = nameof(GraphicsStrings.PixelSortEffect_SortKey), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<PixelSortKey> SortKey { get; } = Property.CreateExpression(PixelSortKey.Luminance);
@@ -239,43 +261,48 @@ public sealed partial class PixelSortEffect : FilterEffect
         {
             int sortKey = GetSortKeyIndex(SortKey);
             int direction = GetDirectionIndex(Direction);
-            var programs = (Prepare: s_preparePrograms[sortKey], Rank: s_rankPrograms[direction],
-                Gather: s_gatherPrograms[(direction * 2) + (Ascending ? 1 : 0)]);
-            context.ShaderGraph((Programs: programs,
-                Thresholds: new Vector2(ThresholdMin / 100, ThresholdMax / 100)), static (graph, state) =>
-            {
-                ShaderImage prepared = graph.Image2D("prepared", graph.Source);
-                ShaderImage ranks = graph.Image2D("ranks", graph.Source);
-                ShaderImage output = graph.Image2D("sorted", graph.Source);
-                prepared.RasterSource = ranks.RasterSource = output.RasterSource = graph.Source;
-                graph.Fullscreen("prepare", state.Programs.Prepare, pass =>
+            var programs = (
+                Prepare: s_preparePrograms[sortKey],
+                Rank: s_rankPrograms[direction],
+                Gather: s_gatherPrograms[(direction * 2) + (Ascending ? 1 : 0)]
+            );
+            context.ShaderGraph(
+                (Programs: programs, Thresholds: new Vector2(ThresholdMin / 100, ThresholdMax / 100)),
+                static (graph, state) =>
                 {
-                    pass.SampledImage(0, graph.Source, SamplerState.NearestClamp);
-                    pass.ColorAttachment(0, prepared);
-                    pass.PushConstants(state.Thresholds);
-                });
-                graph.Fullscreen("rank", state.Programs.Rank, pass =>
-                {
-                    pass.SampledImage(0, prepared, SamplerState.NearestClamp);
-                    pass.ColorAttachment(0, ranks);
-                });
-                graph.Fullscreen("gather", state.Programs.Gather, pass =>
-                {
-                    pass.SampledImage(0, ranks, SamplerState.NearestClamp);
-                    pass.SampledImage(1, graph.Source, SamplerState.NearestClamp);
-                    pass.ColorAttachment(0, output);
-                });
-                return graph.Output(output);
-            });
+                    ShaderImage prepared = graph.Image2D("prepared", graph.Source);
+                    ShaderImage ranks = graph.Image2D("ranks", graph.Source);
+                    ShaderImage output = graph.Image2D("sorted", graph.Source);
+                    prepared.RasterSource = ranks.RasterSource = output.RasterSource = graph.Source;
+                    graph.Fullscreen("prepare", state.Programs.Prepare, pass =>
+                    {
+                        pass.SampledImage(0, graph.Source, SamplerState.NearestClamp);
+                        pass.ColorAttachment(0, prepared);
+                        pass.PushConstants(state.Thresholds);
+                    });
+                    graph.Fullscreen("rank", state.Programs.Rank, pass =>
+                    {
+                        pass.SampledImage(0, prepared, SamplerState.NearestClamp);
+                        pass.ColorAttachment(0, ranks);
+                    });
+                    graph.Fullscreen("gather", state.Programs.Gather, pass =>
+                    {
+                        pass.SampledImage(0, ranks, SamplerState.NearestClamp);
+                        pass.SampledImage(1, graph.Source, SamplerState.NearestClamp);
+                        pass.ColorAttachment(0, output);
+                    });
+                    return graph.Output(output);
+                }
+            );
         }
 
-        private static int GetSortKeyIndex(PixelSortKey sortKey)
-            => Enum.IsDefined(sortKey)
+        private static int GetSortKeyIndex(PixelSortKey sortKey) =>
+            Enum.IsDefined(sortKey)
                 ? (int)sortKey
                 : throw new ArgumentOutOfRangeException(nameof(sortKey), sortKey, null);
 
-        private static int GetDirectionIndex(PixelSortDirection direction)
-            => Enum.IsDefined(direction)
+        private static int GetDirectionIndex(PixelSortDirection direction) =>
+            Enum.IsDefined(direction)
                 ? (int)direction
                 : throw new ArgumentOutOfRangeException(nameof(direction), direction, null);
     }

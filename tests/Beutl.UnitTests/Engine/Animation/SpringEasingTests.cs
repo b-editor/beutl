@@ -130,8 +130,11 @@ public class SpringEasingTests
         for (int i = 0; i <= 1000; i++)
         {
             float value = spring.Ease(i / 1000f);
-            Assert.That(value, Is.GreaterThanOrEqualTo(minimum - 1e-6f).And.LessThanOrEqualTo(maximum + 1e-6f),
-                $"sample {i} escaped at {value}");
+            Assert.That(
+                value,
+                Is.GreaterThanOrEqualTo(minimum - 1e-6f).And.LessThanOrEqualTo(maximum + 1e-6f),
+                $"sample {i} escaped at {value}"
+            );
         }
     }
 
@@ -204,8 +207,7 @@ public class SpringEasingTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(spring.ParameterNames,
-                Is.EqualTo(new[] { "Mass", "Stiffness", "Damping", "InitialVelocity" }));
+            Assert.That(spring.ParameterNames, Is.EqualTo(new[] { "Mass", "Stiffness", "Damping", "InitialVelocity" }));
             Assert.That(spring.TrySetParameter(nameof(SpringEasing.Stiffness), 42f), Is.True);
             Assert.That(spring.TryGetParameter(nameof(SpringEasing.Stiffness), out float stiffness), Is.True);
             Assert.That(stiffness, Is.EqualTo(42f));
@@ -220,8 +222,20 @@ public class SpringEasingTests
         var spring = new SpringEasing();
         var states = new[]
         {
-            new JsonObject { ["Mass"] = 1, ["Stiffness"] = 100, ["Damping"] = 10, ["InitialVelocity"] = 0 },
-            new JsonObject { ["Mass"] = 2, ["Stiffness"] = 800, ["Damping"] = 0, ["InitialVelocity"] = 5 },
+            new JsonObject
+            {
+                ["Mass"] = 1,
+                ["Stiffness"] = 100,
+                ["Damping"] = 10,
+                ["InitialVelocity"] = 0,
+            },
+            new JsonObject
+            {
+                ["Mass"] = 2,
+                ["Stiffness"] = 800,
+                ["Damping"] = 0,
+                ["InitialVelocity"] = 5,
+            },
         };
         using var stopped = new ManualResetEventSlim(false);
         var writer = Task.Run(() =>
@@ -238,10 +252,15 @@ public class SpringEasingTests
             for (int iteration = 0; iteration < 20000; iteration++)
             {
                 var copy = (SpringEasing)spring.Copy();
-                bool isFirst = copy.Mass == 1f && copy.Stiffness == 100f && copy.Damping == 10f && copy.InitialVelocity == 0f;
-                bool isSecond = copy.Mass == 2f && copy.Stiffness == 800f && copy.Damping == 0f && copy.InitialVelocity == 5f;
-                Assert.That(isFirst || isSecond, Is.True,
-                    $"torn state Mass={copy.Mass} Stiffness={copy.Stiffness} Damping={copy.Damping} V={copy.InitialVelocity}");
+                bool isFirst =
+                    copy.Mass == 1f && copy.Stiffness == 100f && copy.Damping == 10f && copy.InitialVelocity == 0f;
+                bool isSecond =
+                    copy.Mass == 2f && copy.Stiffness == 800f && copy.Damping == 0f && copy.InitialVelocity == 5f;
+                Assert.That(
+                    isFirst || isSecond,
+                    Is.True,
+                    $"torn state Mass={copy.Mass} Stiffness={copy.Stiffness} Damping={copy.Damping} V={copy.InitialVelocity}"
+                );
                 Assert.That(float.IsFinite(spring.Ease(0.37f)), Is.True);
                 Assert.That(spring.TryGetOutputRange(out _, out _), Is.True);
             }
@@ -286,9 +305,11 @@ public class SpringEasingTests
     [Test]
     public void JsonSerializer_SpringObjectWithMissingParameters_UsesDefaults()
     {
-        var restored = JsonSerializer.Deserialize<Easing>(
-            """{"$type":"[Beutl.Engine]Beutl.Animation.Easings:SpringEasing","Stiffness":400}""",
-            JsonHelper.SerializerOptions) as SpringEasing;
+        var restored =
+            JsonSerializer.Deserialize<Easing>(
+                """{"$type":"[Beutl.Engine]Beutl.Animation.Easings:SpringEasing","Stiffness":400}""",
+                JsonHelper.SerializerOptions
+            ) as SpringEasing;
 
         Assert.Multiple(() =>
         {
@@ -306,7 +327,7 @@ public class SpringEasingTests
         {
             KeyTime = { Value = MediaTime.FromSeconds(1) },
             Value = { Value = 10 },
-            Easing = { Value = new SpringEasing(2f, 250f, 3f, -1.5f) }
+            Easing = { Value = new SpringEasing(2f, 250f, 3f, -1.5f) },
         };
 
         JsonObject json = CoreSerializer.SerializeToJsonObject(frame);
@@ -331,10 +352,10 @@ public class SpringEasingTests
             ["Easing"] = new JsonObject
             {
                 ["$type"] = "[Beutl.Engine]Beutl.Animation.Easings:SpringEasing",
-                ["Mass"] = 0
+                ["Mass"] = 0,
             },
             ["KeyTime"] = "00:00:01",
-            ["Value"] = 10
+            ["Value"] = 10,
         };
 
         var restored = (KeyFrame<float>)CoreSerializer.DeserializeFromJsonObject(json, typeof(KeyFrame<float>));
@@ -348,12 +369,14 @@ public class SpringEasingTests
         var spring = new SpringEasing(1f, 10000f, 2f);
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = 200 },
-            Easing = { Value = spring }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 200 },
+                Easing = { Value = spring },
+            }
+        );
         using var integrator = new SpeedIntegrator();
 
         double integrated = integrator.Integrate(MediaTime.FromSeconds(1), animation).ToSeconds();

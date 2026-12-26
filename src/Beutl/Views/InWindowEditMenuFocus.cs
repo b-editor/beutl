@@ -15,7 +15,9 @@ internal sealed class InWindowEditMenuFocus
     internal InWindowEditMenuFocus(Menu menu, CompositeDisposable disposables)
     {
         _menu = menu;
-        disposables.Add(menu.AddDisposableHandler(InputElement.GettingFocusEvent, OnGettingFocus, handledEventsToo: true));
+        disposables.Add(
+            menu.AddDisposableHandler(InputElement.GettingFocusEvent, OnGettingFocus, handledEventsToo: true)
+        );
         disposables.Add(menu.AddDisposableHandler(InputElement.LostFocusEvent, OnLostFocus, handledEventsToo: true));
         disposables.Add(menu.AddDisposableHandler(MenuBase.ClosedEvent, OnMenuClosed, handledEventsToo: true));
         menu.DetachedFromVisualTree += OnMenuDetached;
@@ -44,11 +46,17 @@ internal sealed class InWindowEditMenuFocus
         // Pointer presses and keyboard navigation can focus an item before its submenu opens.
         // GettingFocus still sees the text selection that TextBox.OnLostFocus is about to clear.
         Clear();
-        if (e.OldFocusedElement is InputElement previous && TopLevel.GetTopLevel(previous) == TopLevel.GetTopLevel(_menu)
-            && FocusedEditCommand.IsTextInput(previous))
+        if (
+            e.OldFocusedElement is InputElement previous
+            && TopLevel.GetTopLevel(previous) == TopLevel.GetTopLevel(_menu)
+            && FocusedEditCommand.IsTextInput(previous)
+        )
         {
             Target = previous;
-            if (previous.FindAncestorOfType<TextBox>(includeSelf: true) is { } box && box.SelectionStart != box.SelectionEnd)
+            if (
+                previous.FindAncestorOfType<TextBox>(includeSelf: true) is { } box
+                && box.SelectionStart != box.SelectionEnd
+            )
                 _selection = (box, box.SelectionStart, box.SelectionEnd);
         }
     }
@@ -67,8 +75,8 @@ internal sealed class InWindowEditMenuFocus
 
     private void OnMenuDetached(object? sender, VisualTreeAttachmentEventArgs e) => Clear();
 
-    private bool IsMenuFocus(IInputElement? element)
-        => element is ILogical logical && (element == _menu || _menu.IsLogicalAncestorOf(logical));
+    private bool IsMenuFocus(IInputElement? element) =>
+        element is ILogical logical && (element == _menu || _menu.IsLogicalAncestorOf(logical));
 
     private void Clear()
     {

@@ -13,20 +13,24 @@ internal sealed partial class AgentComposerView
     private static async void OnOpenAttachmentImage(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: AgentAttachment { HasThumbnail: true } attachment } button)
-            await AgentImageLightbox.OpenAsync(button, attachment.Label, attachment.Path, () => AgentImagePreview.LoadFile(attachment.Path));
+            await AgentImageLightbox.OpenAsync(button, attachment.Label, attachment.Path, () =>
+                AgentImagePreview.LoadFile(attachment.Path)
+            );
     }
 
     private static readonly DataFormat<byte[]>[] s_encodedImageFormats =
     [
         DataFormat.CreateBytesPlatformFormat("image/png"),
         DataFormat.CreateBytesPlatformFormat("image/jpeg"),
-        DataFormat.CreateBytesPlatformFormat("image/webp")
+        DataFormat.CreateBytesPlatformFormat("image/webp"),
     ];
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
         bool hasFiles = e.DataTransfer.Contains(DataFormat.File);
-        bool canDrop = hasFiles && _viewModel is { CanManage: true, ShowComposer: true }
+        bool canDrop =
+            hasFiles
+            && _viewModel is { CanManage: true, ShowComposer: true }
             && SceneFileDrop.GetLocalPaths(e.DataTransfer.TryGetFiles()).Length > 0;
         ComposerCard.Classes.Set("dragover", canDrop);
         if (hasFiles)
@@ -45,8 +49,10 @@ internal sealed partial class AgentComposerView
             return;
         e.Handled = true;
         e.DragEffects = DragDropEffects.None;
-        if (_viewModel is not { CanManage: true, ShowComposer: true } model
-            || SceneFileDrop.GetLocalPaths(e.DataTransfer.TryGetFiles()) is not { Length: > 0 } paths)
+        if (
+            _viewModel is not { CanManage: true, ShowComposer: true } model
+            || SceneFileDrop.GetLocalPaths(e.DataTransfer.TryGetFiles()) is not { Length: > 0 } paths
+        )
             return;
 
         e.DragEffects = DragDropEffects.Copy;
@@ -55,14 +61,21 @@ internal sealed partial class AgentComposerView
 
     private async void OnPromptPasting(object? sender, RoutedEventArgs e)
     {
-        if (e is not PastingFromClipboardEventArgs { Clipboard: { } clipboard }
-            || _viewModel is not { CanManage: true, ShowComposer: true } model)
+        if (
+            e is not PastingFromClipboardEventArgs { Clipboard: { } clipboard }
+            || _viewModel is not { CanManage: true, ShowComposer: true } model
+        )
             return;
 
         e.Handled = true;
         Guid? threadId = model.SelectedThread?.Id;
-        bool CanApplyPaste() => ReferenceEquals(_viewModel, model) && model.SelectedThread?.Id == threadId
-            && model.CanManage && model.ShowComposer && IsEffectivelyVisible && !HasActiveComposition();
+        bool CanApplyPaste() =>
+            ReferenceEquals(_viewModel, model)
+            && model.SelectedThread?.Id == threadId
+            && model.CanManage
+            && model.ShowComposer
+            && IsEffectivelyVisible
+            && !HasActiveComposition();
 
         try
         {

@@ -50,17 +50,21 @@ public sealed class ResamplingNode : AudioNode, IAudioSampleRateConversionNode
 
     public required IProperty<ResamplingMethod> Method { get; init; }
 
-    public override AudioBuffer Process(AudioProcessContext context)
-        => RecordProcessedOutput(ProcessCore(context, draining: false));
+    public override AudioBuffer Process(AudioProcessContext context) =>
+        RecordProcessedOutput(ProcessCore(context, draining: false));
 
-    public override AudioBuffer Flush(AudioProcessContext context)
-        => RecordProcessedOutput(ProcessCore(context, draining: true));
+    public override AudioBuffer Flush(AudioProcessContext context) =>
+        RecordProcessedOutput(ProcessCore(context, draining: true));
 
     // The input's latency is counted at its own rate, rounded up so that the budget at the output never falls short.
     public override int GetTotalLatencySamples(int sampleRate)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
-        return AudioLatency.ScaleSampleCount(base.GetTotalLatencySamples(SourceSampleRate), SourceSampleRate, sampleRate);
+        return AudioLatency.ScaleSampleCount(
+            base.GetTotalLatencySamples(SourceSampleRate),
+            SourceSampleRate,
+            sampleRate
+        );
     }
 
     internal override bool HasFixedLatency(int sampleRate) => base.HasFixedLatency(SourceSampleRate);
@@ -68,7 +72,11 @@ public sealed class ResamplingNode : AudioNode, IAudioSampleRateConversionNode
     public override int GetDrainLatencySamples(int sampleRate)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
-        return AudioLatency.ScaleSampleCount(base.GetDrainLatencySamples(SourceSampleRate), SourceSampleRate, sampleRate);
+        return AudioLatency.ScaleSampleCount(
+            base.GetDrainLatencySamples(SourceSampleRate),
+            SourceSampleRate,
+            sampleRate
+        );
     }
 
     private AudioBuffer ProcessCore(AudioProcessContext context, bool draining)
@@ -172,8 +180,7 @@ public sealed class ResamplingNode : AudioNode, IAudioSampleRateConversionNode
 
     // Where an output sample falls in the input, in input samples. From the position alone, so that a seek lands on
     // the samples playback does.
-    private double PositionInInput(long outputPosition)
-        => outputPosition * (double)SourceSampleRate / _sampleRate;
+    private double PositionInInput(long outputPosition) => outputPosition * (double)SourceSampleRate / _sampleRate;
 
     private void BeginDrain()
     {

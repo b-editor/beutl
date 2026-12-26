@@ -13,8 +13,10 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 internal sealed partial class AgentModelPickerView : UserControl
 {
     // What the picker of a composer has under the lists: its permission mode.
-    public static readonly StyledProperty<Control?> FooterProperty =
-        AvaloniaProperty.Register<AgentModelPickerView, Control?>(nameof(Footer));
+    public static readonly StyledProperty<Control?> FooterProperty = AvaloniaProperty.Register<
+        AgentModelPickerView,
+        Control?
+    >(nameof(Footer));
 
     private IAgentModelPicker? _viewModel;
 
@@ -40,7 +42,11 @@ internal sealed partial class AgentModelPickerView : UserControl
         Width = Math.Clamp(composerWidth - 16, 220, 500);
         PickerBody.Height = Math.Clamp(availableHeight - 56, 160, 306);
         bool compact = Width < 342;
-        PickerBody.ColumnDefinitions[2].Width = new GridLength(compact ? 0 : Width < 435 ? 128 : 156);
+        PickerBody.ColumnDefinitions[2].Width = new GridLength(
+            compact ? 0
+            : Width < 435 ? 128
+            : 156
+        );
         PickerBody.RowDefinitions[1].Height = new GridLength(compact ? PickerBody.Height / 2 : 0);
         Grid.SetRowSpan(ProviderRail, compact ? 2 : 1);
         Grid.SetColumn(EffortPane, compact ? 1 : 2);
@@ -60,9 +66,15 @@ internal sealed partial class AgentModelPickerView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(IAgentModelPicker.ModelRows) or nameof(IAgentModelPicker.SelectedModelRow)
-            or nameof(IAgentModelPicker.ModelEfforts) or nameof(IAgentModelPicker.SelectedEffortRow)
-            or null or "")
+        if (
+            e.PropertyName
+            is nameof(IAgentModelPicker.ModelRows)
+                or nameof(IAgentModelPicker.SelectedModelRow)
+                or nameof(IAgentModelPicker.ModelEfforts)
+                or nameof(IAgentModelPicker.SelectedEffortRow)
+                or null
+                or ""
+        )
         {
             SyncSelections();
         }
@@ -76,7 +88,10 @@ internal sealed partial class AgentModelPickerView : UserControl
 
     private async void OnBrowseProvider(object? sender, RoutedEventArgs e)
     {
-        if (sender is ToggleButton { DataContext: AgentModelProviderRow row } toggle && DataContext is IAgentModelPicker viewModel)
+        if (
+            sender is ToggleButton { DataContext: AgentModelProviderRow row } toggle
+            && DataContext is IAgentModelPicker viewModel
+        )
         {
             toggle.IsChecked = true;
             FocusSearch();
@@ -126,7 +141,11 @@ internal sealed partial class AgentModelPickerView : UserControl
 
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
     {
-        if (DataContext is not IAgentModelPicker viewModel || e.KeyModifiers != KeyModifiers.None || AgentTabView.IsComposing(e))
+        if (
+            DataContext is not IAgentModelPicker viewModel
+            || e.KeyModifiers != KeyModifiers.None
+            || AgentTabView.IsComposing(e)
+        )
             return;
 
         if (e.Key is Key.Up or Key.Down && ModelRows.ItemCount > 0)

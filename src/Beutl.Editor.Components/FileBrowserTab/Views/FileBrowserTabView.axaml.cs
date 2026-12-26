@@ -27,7 +27,8 @@ public partial class FileBrowserTabView : UserControl
     {
         InitializeComponent();
         StorageContent.ContentTemplate = new FuncDataTemplate<IFileBrowserStorageBrowser>(
-            (browser, _) => browser?.CreateView());
+            (browser, _) => browser?.CreateView()
+        );
 
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -55,12 +56,14 @@ public partial class FileBrowserTabView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (this.FindControl<Button>("StorageLocationsButton") is not { } button) return;
+        if (this.FindControl<Button>("StorageLocationsButton") is not { } button)
+            return;
         button.Flyout?.Hide();
         button.Flyout = null;
         _projectAssetsMenuBinding?.Dispose();
         _projectAssetsMenuBinding = null;
-        if (ViewModel is not { } vm) return;
+        if (ViewModel is not { } vm)
+            return;
 
         var menu = new FAMenuFlyout();
         if (vm.HasStorageProviders)
@@ -79,7 +82,8 @@ public partial class FileBrowserTabView : UserControl
 
         if (vm.ProjectAssets != null)
         {
-            if (menu.Items.Count > 0) menu.Items.Add(new FAMenuFlyoutSeparator());
+            if (menu.Items.Count > 0)
+                menu.Items.Add(new FAMenuFlyoutSeparator());
             var item = new FAMenuFlyoutItem { Text = ProjectAssetsStrings.MenuLabel };
             _projectAssetsMenuBinding = item.Bind(IsEnabledProperty, vm.CanManageProjectAssets);
             item.Click += (_, _) => vm.OpenProjectAssets();
@@ -90,9 +94,11 @@ public partial class FileBrowserTabView : UserControl
 
     private async void OnOpenFolderClick(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel == null) return;
+        if (ViewModel == null)
+            return;
         var topLevel = TopLevel.GetTopLevel(this);
-        if (topLevel == null) return;
+        if (topLevel == null)
+            return;
 
         var result = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions());
         if (result.Count > 0 && result[0].TryGetLocalPath() is string localPath)
@@ -115,7 +121,7 @@ public partial class FileBrowserTabView : UserControl
                 FileBrowserViewMode.List => FileBrowserViewMode.Tree,
                 FileBrowserViewMode.Tree => FileBrowserViewMode.Icon,
                 FileBrowserViewMode.Icon => FileBrowserViewMode.List,
-                _ => FileBrowserViewMode.List
+                _ => FileBrowserViewMode.List,
             };
         }
     }
@@ -138,7 +144,6 @@ public partial class FileBrowserTabView : UserControl
             e.Handled = true;
         }
     }
-
 
     private void OnOpenClick(object? sender, RoutedEventArgs e)
     {
@@ -185,9 +190,11 @@ public partial class FileBrowserTabView : UserControl
 
     private void OnContextFlyoutOpened(object? sender, EventArgs e)
     {
-        if (sender is FAMenuFlyout contextMenu &&
-            contextMenu.Target?.DataContext is FileSystemItemViewModel item &&
-            ViewModel != null)
+        if (
+            sender is FAMenuFlyout contextMenu
+            && contextMenu.Target?.DataContext is FileSystemItemViewModel item
+            && ViewModel != null
+        )
         {
             foreach (var menuItem in contextMenu.Items.OfType<FAMenuFlyoutItem>())
             {
@@ -202,7 +209,8 @@ public partial class FileBrowserTabView : UserControl
                 }
                 else if (menuItem.Tag is "SendToAgent")
                 {
-                    menuItem.IsVisible = !item.IsDirectory && AgentComposerLauncher.IsAvailable(ViewModel.EditorContext);
+                    menuItem.IsVisible =
+                        !item.IsDirectory && AgentComposerLauncher.IsAvailable(ViewModel.EditorContext);
                 }
                 else if (menuItem.Tag is "SharedMediaFolder")
                 {
@@ -244,7 +252,8 @@ public partial class FileBrowserTabView : UserControl
 
     private async void StartRename(FileSystemItemViewModel item, Control? sourceControl)
     {
-        if (ViewModel == null) return;
+        if (ViewModel == null)
+            return;
 
         // The name on disk: a package's directory and the fixed folders show another name.
         var flyout = new RenameFlyout { Text = item.FileName };
@@ -257,8 +266,8 @@ public partial class FileBrowserTabView : UserControl
         };
 
         var target = (Control?)sourceControl?.FindLogicalAncestorOfType<TreeViewItem>()
-                     ?? (Control?)sourceControl?.FindLogicalAncestorOfType<ListBoxItem>()
-                     ?? this;
+            ?? (Control?)sourceControl?.FindLogicalAncestorOfType<ListBoxItem>()
+            ?? this;
         flyout.ShowAt(target, true);
     }
 
@@ -270,12 +279,19 @@ public partial class FileBrowserTabView : UserControl
     private void OnDragOver(object? sender, DragEventArgs e)
     {
         if (ViewModel?.IsProjectAssetsView.Value == true || IsStaleStorageDrag(e))
-        { e.DragEffects = DragDropEffects.None; return; }
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
         if (ViewModel?.IsStorageView.Value == true)
         {
             var breadcrumb = FindStorageBreadcrumb(e);
-            e.DragEffects = breadcrumb != null && ViewModel.StorageBrowser.Value is IFileBrowserStorageDropTarget target && target.CanDrop(e.DataTransfer, breadcrumb.FolderId)
-                ? DragDropEffects.Copy : DragDropEffects.None;
+            e.DragEffects =
+                breadcrumb != null
+                && ViewModel.StorageBrowser.Value is IFileBrowserStorageDropTarget target
+                && target.CanDrop(e.DataTransfer, breadcrumb.FolderId)
+                    ? DragDropEffects.Copy
+                    : DragDropEffects.None;
             return;
         }
         if (!e.DataTransfer.Contains(DataFormat.File))
@@ -299,17 +315,30 @@ public partial class FileBrowserTabView : UserControl
     private async void OnDrop(object? sender, DragEventArgs e)
     {
         if (ViewModel?.IsProjectAssetsView.Value == true || IsStaleStorageDrag(e))
-        { e.DragEffects = DragDropEffects.None; return; }
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
         if (ViewModel?.IsStorageView.Value == true)
         {
             var breadcrumb = FindStorageBreadcrumb(e);
             if (breadcrumb != null && ViewModel.StorageBrowser.Value is IFileBrowserStorageDropTarget target)
             {
                 e.Handled = true;
-                if (!target.CanDrop(e.DataTransfer, breadcrumb.FolderId)) { e.DragEffects = DragDropEffects.None; return; }
-                try { await target.DropAsync(e.DataTransfer, breadcrumb.FolderId); }
+                if (!target.CanDrop(e.DataTransfer, breadcrumb.FolderId))
+                {
+                    e.DragEffects = DragDropEffects.None;
+                    return;
+                }
+                try
+                {
+                    await target.DropAsync(e.DataTransfer, breadcrumb.FolderId);
+                }
                 catch (OperationCanceledException) { }
-                catch (Exception) { Notifications.ShowError(Strings.CloudStorage, Strings.CloudStorageActionFailed); }
+                catch (Exception)
+                {
+                    Notifications.ShowError(Strings.CloudStorage, Strings.CloudStorageActionFailed);
+                }
             }
             return;
         }
@@ -332,7 +361,8 @@ public partial class FileBrowserTabView : UserControl
 
     private async void OnRefreshProjectAssets(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel?.ActiveProjectAssets.Value is { } assets) await assets.RefreshAsync();
+        if (ViewModel?.ActiveProjectAssets.Value is { } assets)
+            await assets.RefreshAsync();
     }
 
     private Task HandleHomeViewDrop(DragEventArgs e)
@@ -372,7 +402,11 @@ public partial class FileBrowserTabView : UserControl
 
     // A folder under the pointer takes the files; otherwise the directory being shown does, while it exists.
     private Task TransferToDropTarget(
-        DragEventArgs e, List<(string LocalPath, bool IsDirectory)> files, bool isInternal, string? fallbackDirectory)
+        DragEventArgs e,
+        List<(string LocalPath, bool IsDirectory)> files,
+        bool isInternal,
+        string? fallbackDirectory
+    )
     {
         FileSystemItemViewModel? folderItem = FindFolderItemUnderCursor(e);
         if (folderItem != null && Directory.Exists(folderItem.FullPath))
@@ -396,11 +430,12 @@ public partial class FileBrowserTabView : UserControl
         return ViewModel.TransferFilesToDirectoryAsync(files, targetDir, isInternal);
     }
 
-    private static bool IsStaleStorageDrag(DragEventArgs e)
-        => e.DataTransfer.TryGetValue(StorageDragData.Format) is { } source && !source.IsCurrent();
+    private static bool IsStaleStorageDrag(DragEventArgs e) =>
+        e.DataTransfer.TryGetValue(StorageDragData.Format) is { } source && !source.IsCurrent();
 
-    private static FileBrowserStorageBreadcrumb? FindStorageBreadcrumb(DragEventArgs e)
-        => (e.Source as Visual)?.FindAncestorOfType<Control>(includeSelf: true)?.DataContext as FileBrowserStorageBreadcrumb;
+    private static FileBrowserStorageBreadcrumb? FindStorageBreadcrumb(DragEventArgs e) =>
+        (e.Source as Visual)?.FindAncestorOfType<Control>(includeSelf: true)?.DataContext
+        as FileBrowserStorageBreadcrumb;
 
     private static bool IsDropOverElement(Control element, DragEventArgs e)
     {
@@ -416,8 +451,10 @@ public partial class FileBrowserTabView : UserControl
         var source = e.Source as Control;
         while (source != null)
         {
-            if ((source is ListBoxItem or TreeViewItem) &&
-                source.DataContext is FileSystemItemViewModel { IsDirectory: true } folderVm)
+            if (
+                (source is ListBoxItem or TreeViewItem)
+                && source.DataContext is FileSystemItemViewModel { IsDirectory: true } folderVm
+            )
             {
                 return folderVm;
             }

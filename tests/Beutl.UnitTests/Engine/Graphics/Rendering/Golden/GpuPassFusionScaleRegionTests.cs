@@ -34,33 +34,44 @@ public sealed class GpuPassFusionScaleRegionTests
     {
         using var root = new MixedDensityNode();
         using var owner = new RenderRequestOwner();
-        var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Bounds,
-            targetDomain: s_domain,
-            outputScale: 1,
-            maxWorkingScale: 2.5f,
-            owner: owner));
+        var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Bounds,
+                targetDomain: s_domain,
+                outputScale: 1,
+                maxWorkingScale: 2.5f,
+                owner: owner
+            )
+        );
         using (request)
         {
             RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(root);
-            RenderFragmentReference combined = graph.Fragments
-                .Single(static reference => reference.Kind == RenderFragmentKind.OpaqueCombine);
+            RenderFragmentReference combined = graph.Fragments.Single(static reference =>
+                reference.Kind == RenderFragmentKind.OpaqueCombine
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(combined.Inputs, Has.Length.EqualTo(4));
-                Assert.That(combined.Inputs.Count(static input => input.EffectiveScale.IsUnbounded),
-                    Is.EqualTo(2), "vector geometry and text must remain re-rasterizable");
                 Assert.That(
-                    combined.Inputs
-                        .Where(static input => !input.EffectiveScale.IsUnbounded)
+                    combined.Inputs.Count(static input => input.EffectiveScale.IsUnbounded),
+                    Is.EqualTo(2),
+                    "vector geometry and text must remain re-rasterizable"
+                );
+                Assert.That(
+                    combined
+                        .Inputs.Where(static input => !input.EffectiveScale.IsUnbounded)
                         .Select(static input => input.EffectiveScale.Value),
                     Is.EquivalentTo(new[] { 0.5f, 2.5f }),
-                    "each concrete source is capped as it is recorded before the combined boundary resolves");
+                    "each concrete source is capped as it is recorded before the combined boundary resolves"
+                );
                 Assert.That(combined.EffectiveScale.IsUnbounded, Is.False);
-                Assert.That(combined.EffectiveScale.Value, Is.EqualTo(2.5f),
-                    "the dense bitmap supply wins before the request ceiling is applied");
+                Assert.That(
+                    combined.EffectiveScale.Value,
+                    Is.EqualTo(2.5f),
+                    "the dense bitmap supply wins before the request ceiling is applied"
+                );
             });
         }
     }
@@ -71,15 +82,18 @@ public sealed class GpuPassFusionScaleRegionTests
         var completeBounds = new Rect(123.25f, 9, 10_000.25f, 12);
         var requestedRegion = new Rect(9_000, 9, 8, 8);
         using RenderNode root = ScaleRecordingTestHelper.Source(EffectiveScale.At(4), completeBounds);
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = completeBounds,
-            RequestedRegion = requestedRegion,
-            OutputScale = 1,
-            MaxWorkingScale = float.PositiveInfinity,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = completeBounds,
+                RequestedRegion = requestedRegion,
+                OutputScale = 1,
+                MaxWorkingScale = float.PositiveInfinity,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
         float expected = BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(completeBounds, 4);
@@ -91,11 +105,13 @@ public sealed class GpuPassFusionScaleRegionTests
             Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(expected));
             Assert.That(
                 Math.Ceiling(completeBounds.Width * measurement.EffectiveScale.Value),
-                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+            );
             Assert.That(
                 measurement.EffectiveScale.Value,
                 Is.LessThan(BufferDimensionBudget.EngineCeiling.ClampWorkingScale(requestedRegion, 4)),
-                "a late ROI crop must not raise a density already clamped against complete bounds");
+                "a late ROI crop must not raise a density already clamped against complete bounds"
+            );
         });
     }
 
@@ -104,15 +120,19 @@ public sealed class GpuPassFusionScaleRegionTests
     {
         var outputBounds = new Rect(10, 20, 30, 40);
         using RenderNode root = ScaleRecordingTestHelper.Source(EffectiveScale.At(1), outputBounds);
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 200, 300),
-            RequestedRegion = new Rect(100, 200, 25, 20),
-            OutputScale = 1,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 200, 300),
+                RequestedRegion = new Rect(100, 200, 25, 20),
+                OutputScale = 1,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
 
@@ -129,15 +149,19 @@ public sealed class GpuPassFusionScaleRegionTests
         var declaredBounds = new Rect(10.25f, 20.5f, 8, 6);
         var requestedRegion = new Rect(12.25f, 22.5f, 3, 2);
         using var node = new ShiftedCallbackNode(declaredBounds);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 40, 40),
-            RequestedRegion = requestedRegion,
-            OutputScale = 1,
-            MaxWorkingScale = 4,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 40, 40),
+                RequestedRegion = requestedRegion,
+                OutputScale = 1,
+                MaxWorkingScale = 4,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
         Assert.That(node.CallbackCount, Is.Zero, "metadata resolution must not execute guarded work");
@@ -168,15 +192,19 @@ public sealed class GpuPassFusionScaleRegionTests
         var declaredBounds = new Rect(10, 20, 12, 8);
         var requestedRegion = new Rect(12, 22, 4, 3);
         using var node = new TypedValueRoiNode(declaredBounds);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 40, 40),
-            RequestedRegion = requestedRegion,
-            OutputScale = 2,
-            MaxWorkingScale = 4,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 40, 40),
+                RequestedRegion = requestedRegion,
+                OutputScale = 2,
+                MaxWorkingScale = 4,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
         Assert.That(node.TotalCallbackCount, Is.Zero);
@@ -210,15 +238,19 @@ public sealed class GpuPassFusionScaleRegionTests
         var declaredBounds = new Rect(10, 20, 12, 8);
         var requestedRegion = new Rect(12, 22, 4, 3);
         using var node = new TargetReadbackRoiNode(declaredBounds);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 40, 40),
-            RequestedRegion = requestedRegion,
-            OutputScale = 2,
-            MaxWorkingScale = 4,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 40, 40),
+                RequestedRegion = requestedRegion,
+                OutputScale = 2,
+                MaxWorkingScale = 4,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
         Assert.That(node.CallbackCount, Is.Zero);
@@ -236,10 +268,15 @@ public sealed class GpuPassFusionScaleRegionTests
             Assert.That(node.CanvasBounds, Is.EqualTo(declaredBounds));
             Assert.That(node.CanvasDeviceBounds, Is.EqualTo(expectedDeviceBounds));
             Assert.That(node.SnapshotSize, Is.EqualTo(expectedDeviceBounds.Size));
-            Assert.That(node.SnapshotOpaquePixelCount,
-                Is.EqualTo(expectedDeviceBounds.Width * expectedDeviceBounds.Height));
-            Assert.That(node.SnapshotCornerAlpha, Is.GreaterThan(0.99f),
-                "the target-read apron must contain the preceding target pixels, not only an expanded allocation");
+            Assert.That(
+                node.SnapshotOpaquePixelCount,
+                Is.EqualTo(expectedDeviceBounds.Width * expectedDeviceBounds.Height)
+            );
+            Assert.That(
+                node.SnapshotCornerAlpha,
+                Is.GreaterThan(0.99f),
+                "the target-read apron must contain the preceding target pixels, not only an expanded allocation"
+            );
             Assert.That(rasterization.Bounds, Is.EqualTo(requestedRegion));
             Assert.That(rasterization.Bitmap, Is.Not.Null);
         });
@@ -251,18 +288,18 @@ public sealed class GpuPassFusionScaleRegionTests
         var declaredBounds = new Rect(10, 20, 12, 8);
         var requestedRegion = new Rect(12, 22, 4, 3);
         using var node = new TargetReadbackRoiNode(declaredBounds);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            RequestedRegion = requestedRegion,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                RequestedRegion = requestedRegion,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
         using var target = new CpuRenderTarget(80, 80);
-        using var canvas = new ImmediateCanvas(
-            target,
-            RenderIntent.Preview,
-            density: 2,
-            logicalSize: new Size(40, 40));
+        using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, density: 2, logicalSize: new Size(40, 40));
         canvas.Clear(Colors.Red);
 
         renderer.Render(canvas);
@@ -273,12 +310,21 @@ public sealed class GpuPassFusionScaleRegionTests
         Assert.Multiple(() =>
         {
             Assert.That(node.SourceRequiredRegion, Is.EqualTo(declaredBounds));
-            Assert.That(node.SnapshotCornerBlue, Is.GreaterThan(node.SnapshotCornerRed),
-                "the readback apron must observe the preceding blue graph output, not the borrowed red target");
-            Assert.That(outsideRed, Is.GreaterThan(outsideBlue),
-                "pixels outside the final commit crop must retain the borrowed target content");
-            Assert.That(insideBlue, Is.GreaterThan(insideRed),
-                "pixels inside the final commit crop must receive the completed graph output");
+            Assert.That(
+                node.SnapshotCornerBlue,
+                Is.GreaterThan(node.SnapshotCornerRed),
+                "the readback apron must observe the preceding blue graph output, not the borrowed red target"
+            );
+            Assert.That(
+                outsideRed,
+                Is.GreaterThan(outsideBlue),
+                "pixels outside the final commit crop must retain the borrowed target content"
+            );
+            Assert.That(
+                insideBlue,
+                Is.GreaterThan(insideRed),
+                "pixels inside the final commit crop must receive the completed graph output"
+            );
         });
     }
 
@@ -288,28 +334,30 @@ public sealed class GpuPassFusionScaleRegionTests
         var declaredBounds = new Rect(10, 20, 12, 8);
         var requestedRegion = new Rect(12, 22, 4, 3);
         using var node = new TargetReadbackRoiNode(declaredBounds);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            RequestedRegion = requestedRegion,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                RequestedRegion = requestedRegion,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
         using var target = new CpuRenderTarget(80, 80);
-        using var canvas = new ImmediateCanvas(
-            target,
-            RenderIntent.Preview,
-            density: 2,
-            logicalSize: new Size(40, 40));
+        using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, density: 2, logicalSize: new Size(40, 40));
         using var opacity = canvas.PushOpacity(0.5f);
 
-        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-            () => renderer.Render(canvas));
+        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() => renderer.Render(canvas));
 
         Assert.Multiple(() =>
         {
             Assert.That(failure!.Message, Does.Contain("SaveLayer scope is active"));
-            Assert.That(node.CallbackCount, Is.Zero,
-                "the request must fail before it copies or executes against a stale root-surface snapshot");
+            Assert.That(
+                node.CallbackCount,
+                Is.Zero,
+                "the request must fail before it copies or executes against a stale root-surface snapshot"
+            );
         });
     }
 
@@ -323,7 +371,8 @@ public sealed class GpuPassFusionScaleRegionTests
         Assert.That(
             expanded.GetPixelSpan().ToArray(),
             Is.EqualTo(nonExpanded.GetPixelSpan().ToArray()),
-            "Expanded target-reading execution must copy the full destination before clipping subsequent draws.");
+            "Expanded target-reading execution must copy the full destination before clipping subsequent draws."
+        );
     }
 
     [Test]
@@ -340,7 +389,9 @@ public sealed class GpuPassFusionScaleRegionTests
             Width = { Value = requestedRegion.Width },
             Height = { Value = requestedRegion.Height },
         };
-        using Geometry.Resource geometry = ellipse.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using Geometry.Resource geometry = ellipse.ToResource(
+            new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+        );
         using var clip = canvas.PushClip(geometry);
 
         Assert.That(() => renderer.Render(canvas), Throws.Nothing);
@@ -351,10 +402,16 @@ public sealed class GpuPassFusionScaleRegionTests
         Assert.Multiple(() =>
         {
             Assert.That(node.CallbackCount, Is.EqualTo(1));
-            Assert.That(insideBlue, Is.GreaterThan(insideRed),
-                "the expanded target-reading effect must execute inside the ellipse");
-            Assert.That(outsideRed, Is.GreaterThan(outsideBlue),
-                "pixels outside the non-rectangular clip's bounding box must remain untouched");
+            Assert.That(
+                insideBlue,
+                Is.GreaterThan(insideRed),
+                "the expanded target-reading effect must execute inside the ellipse"
+            );
+            Assert.That(
+                outsideRed,
+                Is.GreaterThan(outsideBlue),
+                "pixels outside the non-rectangular clip's bounding box must remain untouched"
+            );
         });
     }
 
@@ -373,8 +430,11 @@ public sealed class GpuPassFusionScaleRegionTests
             Assert.That(() => renderer.Render(canvas), Throws.Nothing);
         }
 
-        Assert.That(() => renderer.Render(canvas), Throws.Nothing,
-            "the second expanded render must be able to reuse the first render's exact-size pooled target");
+        Assert.That(
+            () => renderer.Render(canvas),
+            Throws.Nothing,
+            "the second expanded render must be able to reuse the first render's exact-size pooled target"
+        );
         Assert.That(node.CallbackCount, Is.EqualTo(2));
     }
 
@@ -393,18 +453,23 @@ public sealed class GpuPassFusionScaleRegionTests
         return target.Snapshot();
     }
 
-    private static RenderNodeRenderer CreateClipBlurRenderer(RenderNode node, Rect? requestedRegion)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            RequestedRegion = requestedRegion,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateClipBlurRenderer(RenderNode node, Rect? requestedRegion) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                RequestedRegion = requestedRegion,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     [TestCase(CaptureContainer.FiniteLayer)]
     [TestCase(CaptureContainer.TargetLayerScope)]
     public void DeclaredTargetCaptureResamplesWhileBackdropLateBindsToDenserScopeAndCacheIdentity(
-        CaptureContainer container)
+        CaptureContainer container
+    )
     {
         using var node = new CaptureDensityNode(container);
 
@@ -412,27 +477,43 @@ public sealed class GpuPassFusionScaleRegionTests
         RenderFragmentOutputIdentity declaredAtTwo = RecordCaptureIdentity(node, outputScale: 2, builtIn: false);
         RenderFragmentOutputIdentity backdropIdentity = RecordCaptureIdentity(node, outputScale: 1, builtIn: true);
 
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_domain,
-            OutputScale = 1,
-            MaxWorkingScale = 2,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_domain,
+                OutputScale = 1,
+                MaxWorkingScale = 2,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
         using RenderNodeRasterization rasterization = renderer.Rasterize();
 
         Assert.Multiple(() =>
         {
-            Assert.That(node.PublicCaptureInputDensity, Is.EqualTo(1),
-                "a public capture uses its no-input, output-derived declared density");
-            Assert.That(node.BuiltInCaptureInputDensity, Is.EqualTo(2),
-                "the engine backdrop must bind to the actual denser owning target");
+            Assert.That(
+                node.PublicCaptureInputDensity,
+                Is.EqualTo(1),
+                "a public capture uses its no-input, output-derived declared density"
+            );
+            Assert.That(
+                node.BuiltInCaptureInputDensity,
+                Is.EqualTo(2),
+                "the engine backdrop must bind to the actual denser owning target"
+            );
             Assert.That(node.CommittedBackdropDensity, Is.EqualTo(2));
-            Assert.That(declaredAtOne, Is.Not.EqualTo(declaredAtTwo),
-                "declared capture density must participate in the output-cache identity");
-            Assert.That(declaredAtOne, Is.Not.EqualTo(backdropIdentity),
-                "a late-bound backdrop is request-local and cannot alias a public declared-density capture");
+            Assert.That(
+                declaredAtOne,
+                Is.Not.EqualTo(declaredAtTwo),
+                "declared capture density must participate in the output-cache identity"
+            );
+            Assert.That(
+                declaredAtOne,
+                Is.Not.EqualTo(backdropIdentity),
+                "a late-bound backdrop is request-local and cannot alias a public declared-density capture"
+            );
             Assert.That(rasterization.Bitmap, Is.Not.Null);
         });
     }
@@ -446,67 +527,73 @@ public sealed class GpuPassFusionScaleRegionTests
             using var node = new ThinStrokeShaderNode();
             GpuPassFusionParityResult result = GpuPassFusionSameProcessParityHarness.AssertParity(
                 mode => RenderThinStroke(node, mode),
-                new PixelRect(18, 16, 156, 76));
+                new PixelRect(18, 16, 156, 76)
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(result.AaEdge, Is.Not.Null);
-                Assert.That(result.AaEdge!.Value.EdgeBandMeanError,
-                    Is.LessThanOrEqualTo(GpuPassFusionSameProcessParityHarness.MaximumAaEdgeMeanError));
-                Assert.That(result.AaEdge.Value.MaximumError.Maximum,
-                    Is.LessThanOrEqualTo(GpuPassFusionSameProcessParityHarness.MaximumAaEdgeChannelError));
+                Assert.That(
+                    result.AaEdge!.Value.EdgeBandMeanError,
+                    Is.LessThanOrEqualTo(GpuPassFusionSameProcessParityHarness.MaximumAaEdgeMeanError)
+                );
+                Assert.That(
+                    result.AaEdge.Value.MaximumError.Maximum,
+                    Is.LessThanOrEqualTo(GpuPassFusionSameProcessParityHarness.MaximumAaEdgeChannelError)
+                );
                 using Bitmap shaderFree = RenderThinStroke(node.SourceWithoutShader, FusionMode.Disabled);
                 using Bitmap shaderApplied = RenderThinStroke(node, FusionMode.Disabled);
                 Assert.That(
                     ImageMetrics.FirstNonFinite(("shader-free", shaderFree), ("shader-applied", shaderApplied)),
                     Is.Null,
-                    "thin-stroke control and shader-applied outputs must be finite RGBA16F.");
+                    "thin-stroke control and shader-applied outputs must be finite RGBA16F."
+                );
 
                 // A CurrentPixel stage runs after coverage resolution, so the applied image must equal the
                 // control image put through color * color.a. Running the stage before antialiasing instead
                 // would yield (c * c.a) * coverage rather than (c * coverage) * (c.a * coverage), which differs
                 // on exactly the partially covered edge pixels this test exists to guard.
                 using Bitmap expected = MultiplyByOwnAlpha(shaderFree);
-                RgbaMaximumError deviation =
-                    ImageMetrics.MaximumAbsoluteErrorPerChannel(expected, shaderApplied);
-                RgbaMaximumError change =
-                    ImageMetrics.MaximumAbsoluteErrorPerChannel(shaderFree, shaderApplied);
+                RgbaMaximumError deviation = ImageMetrics.MaximumAbsoluteErrorPerChannel(expected, shaderApplied);
+                RgbaMaximumError change = ImageMetrics.MaximumAbsoluteErrorPerChannel(shaderFree, shaderApplied);
                 TestContext.WriteLine(
                     $"[color*alpha] oracle deviation={deviation.Maximum:F6} change={change.Maximum:F6} "
-                    + $"changeAlpha={change.Alpha:F6}");
+                        + $"changeAlpha={change.Alpha:F6}"
+                );
 
                 // A whole-region mean cannot serve here: the stroke covers ~2% of the probe region, so even a
                 // total change of every covered pixel stays under the harness parity ceiling.
                 Assert.That(
                     deviation.Maximum,
                     Is.LessThanOrEqualTo(MaximumSelfAlphaProductDeviation),
-                    "the CurrentPixel stage must apply color * color.a to coverage-resolved pixels.");
+                    "the CurrentPixel stage must apply color * color.a to coverage-resolved pixels."
+                );
                 Assert.That(
                     change.Maximum,
                     Is.GreaterThanOrEqualTo(MinimumSelfAlphaProductChange),
-                    "the color*alpha CurrentPixel shader must actually change the thin-stroke image.");
+                    "the color*alpha CurrentPixel shader must actually change the thin-stroke image."
+                );
             });
         });
     }
 
-    private static RenderFragmentOutputIdentity RecordCaptureIdentity(
-        RenderNode root,
-        float outputScale,
-        bool builtIn)
+    private static RenderFragmentOutputIdentity RecordCaptureIdentity(RenderNode root, float outputScale, bool builtIn)
     {
         using var owner = new RenderRequestOwner();
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            targetDomain: s_domain,
-            outputScale: outputScale,
-            maxWorkingScale: 2,
-            owner: owner));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                targetDomain: s_domain,
+                outputScale: outputScale,
+                maxWorkingScale: 2,
+                owner: owner
+            )
+        );
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(root);
-        RenderFragmentReference reference = graph.Fragments
-            .Single(item => item.Kind == (builtIn
-                ? RenderFragmentKind.BuiltInBackdropCapture
-                : RenderFragmentKind.TargetCapture));
+        RenderFragmentReference reference = graph.Fragments.Single(item =>
+            item.Kind == (builtIn ? RenderFragmentKind.BuiltInBackdropCapture : RenderFragmentKind.TargetCapture)
+        );
         return RenderFragmentOutputIdentity.Create(reference, request.Id);
     }
 
@@ -518,7 +605,8 @@ public sealed class GpuPassFusionScaleRegionTests
             source.Height,
             BitmapColorType.RgbaF16,
             BitmapAlphaType.Premul,
-            BitmapColorSpace.LinearSrgb);
+            BitmapColorSpace.LinearSrgb
+        );
         for (int y = 0; y < source.Height; y++)
         {
             ReadOnlySpan<ushort> sourceRow = source.GetRow<ushort>(y);
@@ -547,15 +635,18 @@ public sealed class GpuPassFusionScaleRegionTests
         using (var canvas = new ImmediateCanvas(target, RenderIntent.Preview, 1, 2, new Size(width, height)))
         {
             canvas.Clear();
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, width, height),
-                OutputScale = 1,
-                MaxWorkingScale = 2,
-                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-                FusionMode = mode,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, width, height),
+                    OutputScale = 1,
+                    MaxWorkingScale = 2,
+                    CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                    FusionMode = mode,
+                }
+            );
             renderer.Render(canvas);
         }
 
@@ -563,7 +654,8 @@ public sealed class GpuPassFusionScaleRegionTests
         Assert.That(
             FusionBoundaryExecutionTestSupport.CountFractionalAlphaPixels(result),
             Is.GreaterThan(0),
-            $"The {mode} thin-stroke fixture must contain antialiased coverage before parity is evaluated.");
+            $"The {mode} thin-stroke fixture must contain antialiased coverage before parity is evaluated."
+        );
         return result;
     }
 
@@ -577,10 +669,7 @@ public sealed class GpuPassFusionScaleRegionTests
     {
         private readonly RenderNode _lowDensity = ScaleRecordingTestHelper.Source(EffectiveScale.At(0.5f));
         private readonly RenderNode _highDensity = ScaleRecordingTestHelper.Source(EffectiveScale.At(4));
-        private readonly RectangleRenderNode _vector = new(
-            new Rect(4, 6, 60, 38),
-            Brushes.Resource.White,
-            null);
+        private readonly RectangleRenderNode _vector = new(new Rect(4, 6, 60, 38), Brushes.Resource.White, null);
         private readonly FormattedText _text;
         private readonly TextRenderNode _textNode;
 
@@ -659,7 +748,8 @@ public sealed class GpuPassFusionScaleRegionTests
                 bounds: OpaqueRenderBoundsContract.Source(bounds),
                 hitTest: RenderHitTestContract.OutputBounds,
                 valueCardinality: RenderValueCardinality.Single,
-                scale: RenderScaleContract.Custom(static _ => 2));
+                scale: RenderScaleContract.Custom(static _ => 2)
+            );
             context.Publish(context.OpaqueSource(description));
         }
     }
@@ -706,14 +796,12 @@ public sealed class GpuPassFusionScaleRegionTests
                     session.Canvas.Use(session.Input.Draw);
                 },
                 RenderBoundsContract.Identity,
-                RenderHitTestContract.AnyInput);
+                RenderHitTestContract.AnyInput
+            );
             RenderFragmentHandle current = context.Geometry(source, geometry);
             ShaderDescription shader = ShaderDescription.CurrentPixel(
                 "uniform float gain; half4 apply(half4 color) { return color * gain; }",
-                bindings => bindings.Uniform(
-                    "gain",
-                    1f,
-                    (writer, value, execution) =>
+                bindings => bindings.Uniform("gain", 1f, (writer, value, execution) =>
                     {
                         TotalCallbackCount++;
                         ShaderInputBounds = execution.InputBounds;
@@ -721,7 +809,8 @@ public sealed class GpuPassFusionScaleRegionTests
                         ShaderRequiredRegion = execution.RequiredRegion;
                         ShaderDeviceBounds = execution.OutputPlacement.DeviceBounds;
                         writer.Set(value);
-                    }));
+                    })
+            );
             current = context.Shader(current, shader);
             TargetScopeDescription scope = TargetScopeDescription.CreateRequestLocal(
                 session =>
@@ -739,7 +828,8 @@ public sealed class GpuPassFusionScaleRegionTests
                 deviceGridSensitivity: RenderDeviceGridSensitivity.PhaseDependent,
                 // It replays its input where it is. A scope that keeps the default, Remapped, has its input widened
                 // by a filter margin (#4086).
-                deviceGridMapping: RenderDeviceGridMapping.Preserved);
+                deviceGridMapping: RenderDeviceGridMapping.Preserved
+            );
             context.Publish(context.TargetScope(current, scope));
         }
     }
@@ -770,51 +860,58 @@ public sealed class GpuPassFusionScaleRegionTests
 
         public override void Process(RenderNodeContext context)
         {
-            RenderFragmentHandle source = context.OpaqueSource(OpaqueRenderDescription.CreateRequestLocal(
-                session =>
-                {
-                    SourceRequiredRegion = session.OutputPlacement.LogicalBounds;
-                    using OpaqueRenderOutput output = session.CreateOutput(session.OutputPlacement.LogicalBounds);
-                    output.Canvas.Use(static canvas => canvas.Clear(Colors.CornflowerBlue));
-                    session.Publish(output);
-                },
-                OpaqueRenderBoundsContract.Source(bounds),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Custom(static _ => 2)));
-            context.Publish(source);
-            context.Publish(context.TargetCommand(
-                [],
-                TargetCommandDescription.CreateRequestLocal(
+            RenderFragmentHandle source = context.OpaqueSource(
+                OpaqueRenderDescription.CreateRequestLocal(
                     session =>
                     {
-                        CallbackCount++;
-                        AffectedBounds = session.AffectedBounds;
-                        RequiredRegion = session.RequiredRegion;
-                        CanvasBounds = session.Canvas.Placement.LogicalBounds;
-                        CanvasDeviceBounds = session.Canvas.Placement.DeviceBounds;
-                        session.UseSnapshot(bitmap =>
-                        {
-                            SnapshotSize = new PixelSize(bitmap.Width, bitmap.Height);
-                            Span<ushort> firstRow = bitmap.GetRow<ushort>(0);
-                            SnapshotCornerRed = (float)BitConverter.UInt16BitsToHalf(firstRow[0]);
-                            SnapshotCornerBlue = (float)BitConverter.UInt16BitsToHalf(firstRow[2]);
-                            SnapshotCornerAlpha = (float)BitConverter.UInt16BitsToHalf(firstRow[3]);
-                            for (int y = 0; y < bitmap.Height; y++)
-                            {
-                                Span<ushort> row = bitmap.GetRow<ushort>(y);
-                                for (int x = 0; x < bitmap.Width; x++)
-                                {
-                                    if ((float)BitConverter.UInt16BitsToHalf(row[(x * 4) + 3]) > 0.99f)
-                                        SnapshotOpaquePixelCount++;
-                                }
-                            }
-                        });
+                        SourceRequiredRegion = session.OutputPlacement.LogicalBounds;
+                        using OpaqueRenderOutput output = session.CreateOutput(session.OutputPlacement.LogicalBounds);
+                        output.Canvas.Use(static canvas => canvas.Clear(Colors.CornflowerBlue));
+                        session.Publish(output);
                     },
-                    TargetRegion.Region(bounds),
-                    Rect.Empty,
-                    RenderHitTestContract.None,
-                    TargetAccess.Readback)));
+                    OpaqueRenderBoundsContract.Source(bounds),
+                    RenderHitTestContract.OutputBounds,
+                    RenderValueCardinality.Single,
+                    RenderScaleContract.Custom(static _ => 2)
+                )
+            );
+            context.Publish(source);
+            context.Publish(
+                context.TargetCommand(
+                    [],
+                    TargetCommandDescription.CreateRequestLocal(
+                        session =>
+                        {
+                            CallbackCount++;
+                            AffectedBounds = session.AffectedBounds;
+                            RequiredRegion = session.RequiredRegion;
+                            CanvasBounds = session.Canvas.Placement.LogicalBounds;
+                            CanvasDeviceBounds = session.Canvas.Placement.DeviceBounds;
+                            session.UseSnapshot(bitmap =>
+                            {
+                                SnapshotSize = new PixelSize(bitmap.Width, bitmap.Height);
+                                Span<ushort> firstRow = bitmap.GetRow<ushort>(0);
+                                SnapshotCornerRed = (float)BitConverter.UInt16BitsToHalf(firstRow[0]);
+                                SnapshotCornerBlue = (float)BitConverter.UInt16BitsToHalf(firstRow[2]);
+                                SnapshotCornerAlpha = (float)BitConverter.UInt16BitsToHalf(firstRow[3]);
+                                for (int y = 0; y < bitmap.Height; y++)
+                                {
+                                    Span<ushort> row = bitmap.GetRow<ushort>(y);
+                                    for (int x = 0; x < bitmap.Width; x++)
+                                    {
+                                        if ((float)BitConverter.UInt16BitsToHalf(row[(x * 4) + 3]) > 0.99f)
+                                            SnapshotOpaquePixelCount++;
+                                    }
+                                }
+                            });
+                        },
+                        TargetRegion.Region(bounds),
+                        Rect.Empty,
+                        RenderHitTestContract.None,
+                        TargetAccess.Readback
+                    )
+                )
+            );
         }
     }
 
@@ -824,44 +921,53 @@ public sealed class GpuPassFusionScaleRegionTests
 
         public override void Process(RenderNodeContext context)
         {
-            context.Publish(context.OpaqueSource(OpaqueRenderDescription.CreateRequestLocal(
-                session =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(session.OutputPlacement.LogicalBounds);
-                    output.Canvas.Use(static canvas => canvas.Clear(Colors.CornflowerBlue));
-                    session.Publish(output);
-                },
-                OpaqueRenderBoundsContract.Source(bounds),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Custom(static _ => 1))));
-            context.Publish(context.TargetCommand(
-                [],
-                TargetCommandDescription.CreateRequestLocal(
-                    session =>
-                    {
-                        CallbackCount++;
-                        session.UseSnapshot(bitmap => session.Canvas.Use(canvas =>
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.CreateRequestLocal(
+                        session =>
                         {
-                            using SKImage image = SKImage.FromBitmap(bitmap.SKBitmap);
-                            using SKImageFilter blur = SKImageFilter.CreateBlur(3, 3);
-                            using var paint = new SKPaint
-                            {
-                                BlendMode = SKBlendMode.Src,
-                                ImageFilter = blur,
-                            };
-                            canvas.Canvas.DrawImage(image, 0, 0, SKSamplingOptions.Default, paint);
-                        }));
-                    },
-                    TargetRegion.Region(bounds),
-                    bounds,
-                    RenderHitTestContract.OutputBounds,
-                    TargetAccess.Readback)));
+                            using OpaqueRenderOutput output = session.CreateOutput(
+                                session.OutputPlacement.LogicalBounds
+                            );
+                            output.Canvas.Use(static canvas => canvas.Clear(Colors.CornflowerBlue));
+                            session.Publish(output);
+                        },
+                        OpaqueRenderBoundsContract.Source(bounds),
+                        RenderHitTestContract.OutputBounds,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.Custom(static _ => 1)
+                    )
+                )
+            );
+            context.Publish(
+                context.TargetCommand(
+                    [],
+                    TargetCommandDescription.CreateRequestLocal(
+                        session =>
+                        {
+                            CallbackCount++;
+                            session.UseSnapshot(bitmap =>
+                                session.Canvas.Use(canvas =>
+                                {
+                                    using SKImage image = SKImage.FromBitmap(bitmap.SKBitmap);
+                                    using SKImageFilter blur = SKImageFilter.CreateBlur(3, 3);
+                                    using var paint = new SKPaint { BlendMode = SKBlendMode.Src, ImageFilter = blur };
+                                    canvas.Canvas.DrawImage(image, 0, 0, SKSamplingOptions.Default, paint);
+                                })
+                            );
+                        },
+                        TargetRegion.Region(bounds),
+                        bounds,
+                        RenderHitTestContract.OutputBounds,
+                        TargetAccess.Readback
+                    )
+                )
+            );
         }
     }
 
-    private static OpaqueRenderDescription CreateRoiSourceDescription(Rect bounds)
-        => OpaqueRenderDescription.CreateRequestLocal(
+    private static OpaqueRenderDescription CreateRoiSourceDescription(Rect bounds) =>
+        OpaqueRenderDescription.CreateRequestLocal(
             session =>
             {
                 using OpaqueRenderOutput output = session.CreateOutput(session.OutputPlacement.LogicalBounds);
@@ -871,10 +977,10 @@ public sealed class GpuPassFusionScaleRegionTests
             OpaqueRenderBoundsContract.Source(bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.Custom(static _ => 2));
+            RenderScaleContract.Custom(static _ => 2)
+        );
 
-    private sealed class CaptureDensityNode(CaptureContainer container)
-        : RenderNode, IBuiltInBackdropCaptureSink
+    private sealed class CaptureDensityNode(CaptureContainer container) : RenderNode, IBuiltInBackdropCaptureSink
     {
         private readonly RenderNode _localSource = ScaleRecordingTestHelper.Source(EffectiveScale.Unbounded, s_domain);
         private readonly RenderNode _denseSource = ScaleRecordingTestHelper.Source(EffectiveScale.At(2), s_domain);
@@ -889,26 +995,31 @@ public sealed class GpuPassFusionScaleRegionTests
         public override void Process(RenderNodeContext context)
         {
             RenderFragmentHandle source = context.RecordNode(_localSource, [])[0];
-            RenderFragmentHandle publicCapture = context.TargetCapture(TargetCaptureDescription.Create(
-                TargetRegion.Region(s_domain),
-                s_domain,
-                RenderHitTestContract.None,
-                TargetCaptureScaleContract.MaterializeAtWorkingScale));
+            RenderFragmentHandle publicCapture = context.TargetCapture(
+                TargetCaptureDescription.Create(
+                    TargetRegion.Region(s_domain),
+                    s_domain,
+                    RenderHitTestContract.None,
+                    TargetCaptureScaleContract.MaterializeAtWorkingScale
+                )
+            );
             RenderFragmentHandle publicReplay = context.ContributeValues(
-                context.OpaqueMap(publicCapture, CreateCaptureObserver(CaptureKind.Public)));
+                context.OpaqueMap(publicCapture, CreateCaptureObserver(CaptureKind.Public))
+            );
 
             RenderFragmentHandle builtInCapture = context.BuiltInBackdropCapture(this);
             RenderFragmentHandle builtInReplay = context.ContributeValues(
-                context.OpaqueMap(builtInCapture, CreateCaptureObserver(CaptureKind.BuiltIn)));
-            RenderFragmentHandle[] localInputs =
-                [source, publicCapture, publicReplay, builtInCapture, builtInReplay];
+                context.OpaqueMap(builtInCapture, CreateCaptureObserver(CaptureKind.BuiltIn))
+            );
+            RenderFragmentHandle[] localInputs = [source, publicCapture, publicReplay, builtInCapture, builtInReplay];
 
             RenderFragmentHandle layer = container switch
             {
                 CaptureContainer.FiniteLayer => context.Layer(localInputs, s_domain),
                 CaptureContainer.TargetLayerScope => context.Layer(
                     [context.TargetLayerScope(localInputs, TargetRegion.Region(s_domain))],
-                    s_domain),
+                    s_domain
+                ),
                 _ => throw new ArgumentOutOfRangeException(),
             };
             RenderFragmentHandle dense = context.RecordNode(_denseSource, [])[0];
@@ -950,7 +1061,8 @@ public sealed class GpuPassFusionScaleRegionTests
                 bounds: OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
                 hitTest: RenderHitTestContract.AnyInput,
                 valueCardinality: RenderValueCardinality.Single,
-                scale: RenderScaleContract.PreserveInputSupply);
+                scale: RenderScaleContract.PreserveInputSupply
+            );
         }
 
         private enum CaptureKind
@@ -963,7 +1075,8 @@ public sealed class GpuPassFusionScaleRegionTests
     private sealed class ThinStrokeShaderNode : RenderNode
     {
         private static readonly ShaderDescription s_colorTimesAlpha = ShaderDescription.CurrentPixel(
-            "half4 apply(half4 color) { return color * color.a; }");
+            "half4 apply(half4 color) { return color * color.a; }"
+        );
 
         private readonly PathGeometry _geometry;
         private readonly Geometry.Resource _geometryResource;
@@ -972,9 +1085,10 @@ public sealed class GpuPassFusionScaleRegionTests
 
         public ThinStrokeShaderNode()
         {
-            _geometry = PathGeometry.Parse(
-                "M18.25,83.6 C51.75,12.4 119.5,96.2 174.4,22.75");
-            _geometryResource = _geometry.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+            _geometry = PathGeometry.Parse("M18.25,83.6 C51.75,12.4 119.5,96.2 174.4,22.75");
+            _geometryResource = _geometry.ToResource(
+                new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+            );
             var pen = new Pen
             {
                 Thickness = { Value = 1.25f },
@@ -1016,10 +1130,12 @@ public sealed class GpuPassFusionScaleRegionTests
                 });
                 session.Publish(output);
             },
-            bounds: OpaqueRenderBoundsContract.FullInputs(
-                static inputs => inputs.Aggregate(Rect.Empty, static (result, input) => result.Union(input))),
+            bounds: OpaqueRenderBoundsContract.FullInputs(static inputs =>
+                inputs.Aggregate(Rect.Empty, static (result, input) => result.Union(input))
+            ),
             hitTest: RenderHitTestContract.AnyInput,
             valueCardinality: RenderValueCardinality.Single,
-            scale: RenderScaleContract.MaterializeAtWorkingScale);
+            scale: RenderScaleContract.MaterializeAtWorkingScale
+        );
     }
 }

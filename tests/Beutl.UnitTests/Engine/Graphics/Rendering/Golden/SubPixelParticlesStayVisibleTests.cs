@@ -23,15 +23,16 @@ public class SubPixelParticlesStayVisibleTests
             Assert.That(
                 coverage[0],
                 Is.GreaterThan(0),
-                "a sub-pixel particle still covers part of a pixel, so the emitter must not render an "
-                + "empty frame.");
+                "a sub-pixel particle still covers part of a pixel, so the emitter must not render an " + "empty frame."
+            );
             for (int i = 1; i < coverage.Length; i++)
             {
                 Assert.That(
                     coverage[i],
                     Is.GreaterThan(coverage[i - 1]),
                     $"a particle of size {sizes[i]} covers more than one of size {sizes[i - 1]}, so "
-                    + "coverage has to follow the size rather than fall off a threshold.");
+                        + "coverage has to follow the size rather than fall off a threshold."
+                );
             }
         });
     }
@@ -55,7 +56,8 @@ public class SubPixelParticlesStayVisibleTests
             new PixelSize(256, 144),
             1f,
             2f,
-            MediaTime.FromSeconds(1));
+            MediaTime.FromSeconds(1)
+        );
         return SceneRenderHarness.SumAlpha(bitmap);
     }
 }

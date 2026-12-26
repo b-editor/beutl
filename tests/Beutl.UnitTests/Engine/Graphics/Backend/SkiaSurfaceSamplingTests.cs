@@ -3,7 +3,6 @@ using Beutl.Graphics.Backend;
 using Beutl.Graphics.Backend.Vulkan;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
-
 using Silk.NET.Vulkan;
 using SkiaSharp;
 
@@ -58,8 +57,11 @@ public class SkiaSurfaceSamplingTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(kept, Is.GreaterThanOrEqualTo(textureBytes),
-                    "A snapshot the surface keeps across the flush must be copied, or this test observes nothing.");
+                Assert.That(
+                    kept,
+                    Is.GreaterThanOrEqualTo(textureBytes),
+                    "A snapshot the surface keeps across the flush must be copied, or this test observes nothing."
+                );
                 Assert.That(released, Is.LessThan(textureBytes));
             });
         });
@@ -115,8 +117,11 @@ public class SkiaSurfaceSamplingTests
                 if (throughShader)
                 {
                     // The tone-mapped preview samples the frame through an image shader.
-                    using SKShader shader = image!.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp,
-                        SKSamplingOptions.Default);
+                    using SKShader shader = image!.ToShader(
+                        SKShaderTileMode.Clamp,
+                        SKShaderTileMode.Clamp,
+                        SKSamplingOptions.Default
+                    );
                     using var paint = new SKPaint { Shader = shader };
                     destination.Value.Canvas.DrawRect(SKRect.Create(Size, Size), paint);
                 }
@@ -136,7 +141,10 @@ public class SkiaSurfaceSamplingTests
     private static SKColor CenterPixel(RenderTarget target)
     {
         using var pixel = new SKBitmap(new SKImageInfo(1, 1, SKColorType.Rgba8888, SKAlphaType.Premul));
-        Assert.That(target.Value.ReadPixels(pixel.Info, pixel.GetPixels(), pixel.RowBytes, Size / 2, Size / 2), Is.True);
+        Assert.That(
+            target.Value.ReadPixels(pixel.Info, pixel.GetPixels(), pixel.RowBytes, Size / 2, Size / 2),
+            Is.True
+        );
         return pixel.GetPixel(0, 0);
     }
 
@@ -165,8 +173,8 @@ public class SkiaSurfaceSamplingTests
         return after - before;
     }
 
-    private static RenderTarget CreateTarget()
-        => RenderTarget.Create(Size, Size) ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
+    private static RenderTarget CreateTarget() =>
+        RenderTarget.Create(Size, Size) ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
 
     private static void Write(RenderTarget target)
     {

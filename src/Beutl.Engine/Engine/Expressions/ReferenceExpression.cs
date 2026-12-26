@@ -31,15 +31,14 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
         return new ReferenceExpression<T>(objectId, PropertyPath) { Replaced = Replaced };
     }
 
-    IExpression<T> IReplacingExpression<T>.WithReplaced(IExpression<T>? replaced)
-        => new ReferenceExpression<T>(ObjectId, PropertyPath) { Replaced = replaced };
+    IExpression<T> IReplacingExpression<T>.WithReplaced(IExpression<T>? replaced) =>
+        new ReferenceExpression<T>(ObjectId, PropertyPath) { Replaced = replaced };
 
     ICoreObject? IObjectCachingExpression.CachedObject => _cachedObject;
 
     void IObjectCachingExpression.ForgetCachedObject() => _cachedObject = null;
 
-    public string ExpressionString =>
-        HasPropertyPath ? $"{ObjectId}.{PropertyPath}" : ObjectId.ToString();
+    public string ExpressionString => HasPropertyPath ? $"{ObjectId}.{PropertyPath}" : ObjectId.ToString();
 
     public T Evaluate(ExpressionContext context)
     {

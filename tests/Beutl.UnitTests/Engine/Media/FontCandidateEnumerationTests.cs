@@ -18,7 +18,8 @@ public class FontCandidateEnumerationTests
     [TearDown]
     public void TearDown()
     {
-        if (!Directory.Exists(_root)) return;
+        if (!Directory.Exists(_root))
+            return;
 
         if (!OperatingSystem.IsWindows())
         {

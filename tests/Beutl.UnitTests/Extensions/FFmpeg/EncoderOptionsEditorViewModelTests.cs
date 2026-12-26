@@ -16,17 +16,39 @@ namespace Beutl.UnitTests.Extensions.FFmpeg;
 public sealed class EncoderOptionsEditorViewModelTests
 {
     private static EncoderOptionInfo[] Schema(params string[] profiles) =>
-    [
-        new() { Name = "profile", Kind = EncoderOptionKind.Choice, Choices = profiles.Select(p => new EncoderOptionChoiceInfo { Value = p }).ToArray() },
-        new() { Name = "crf", Kind = EncoderOptionKind.Number, Minimum = -1, Maximum = 51, DefaultValue = "-1" },
-    ];
+        [
+            new()
+            {
+                Name = "profile",
+                Kind = EncoderOptionKind.Choice,
+                Choices = profiles.Select(p => new EncoderOptionChoiceInfo { Value = p }).ToArray(),
+            },
+            new()
+            {
+                Name = "crf",
+                Kind = EncoderOptionKind.Number,
+                Minimum = -1,
+                Maximum = 51,
+                DefaultValue = "-1",
+            },
+        ];
 
     [Test]
     public void PackageDiscoveryLoadsTheSpecializedOptionsEditor()
     {
         var provider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
         var commands = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
-        var manager = new PackageManager(new InstalledPackageRepository(), provider, commands, apiApplication: null!, services: new Beutl.Editor.Services.EditorServiceRegistry().AddOwned<Beutl.Services.INotificationService>(() => new Beutl.Services.NotificationService()).Add<Beutl.Media.FontManager>(() => TestFonts.Manager).AddOwned(() => new Beutl.Media.Decoding.DecoderRegistry(new())), updateConfig: new Beutl.Configuration.UpdateConfig());
+        var manager = new PackageManager(
+            new InstalledPackageRepository(),
+            provider,
+            commands,
+            apiApplication: null!,
+            services: new Beutl.Editor.Services.EditorServiceRegistry()
+                .AddOwned<Beutl.Services.INotificationService>(() => new Beutl.Services.NotificationService())
+                .Add<Beutl.Media.FontManager>(() => TestFonts.Manager)
+                .AddOwned(() => new Beutl.Media.Decoding.DecoderRegistry(new())),
+            updateConfig: new Beutl.Configuration.UpdateConfig()
+        );
         var loaded = manager.LoadPackageExtensions([typeof(FFmpegEncoderSpecializedPropertyExtension)]);
         var extension = (PropertyEditorExtension)loaded.Single();
         provider.AddExtensions(1, loaded);
@@ -57,10 +79,16 @@ public sealed class EncoderOptionsEditorViewModelTests
         Assert.That(model.GetWarning(model.Descriptors[0], "high"), Is.Null);
         Assert.That(model.GetValue("x265-params"), Is.EqualTo("repeat-headers=1"));
         var serialized = CoreSerializer.SerializeToJsonObject(settings)["Options"]!.AsArray();
-        Assert.That(serialized.Any(o => o?["Name"]?.GetValue<string>() == "crf"
-            && o["Value"]?.GetValue<string>() == "18.5"), Is.True);
-        Assert.That(serialized.Any(o => o?["Name"]?.GetValue<string>() == "x265-params"
-            && o["Value"]?.GetValue<string>() == "repeat-headers=1"), Is.True);
+        Assert.That(
+            serialized.Any(o => o?["Name"]?.GetValue<string>() == "crf" && o["Value"]?.GetValue<string>() == "18.5"),
+            Is.True
+        );
+        Assert.That(
+            serialized.Any(o =>
+                o?["Name"]?.GetValue<string>() == "x265-params" && o["Value"]?.GetValue<string>() == "repeat-headers=1"
+            ),
+            Is.True
+        );
     }
 
     [Test]
@@ -164,7 +192,11 @@ public sealed class EncoderOptionsEditorViewModelTests
     [TestCase(EncoderOptionKind.Boolean, "-1", false)]
     [TestCase(EncoderOptionKind.Boolean, "2", false)]
     [TestCase(EncoderOptionKind.Text, "unlisted", true)]
-    public async Task ValidatesNativeOptionConstraintsWithoutRewritingValues(EncoderOptionKind kind, string value, bool valid)
+    public async Task ValidatesNativeOptionConstraintsWithoutRewritingValues(
+        EncoderOptionKind kind,
+        string value,
+        bool valid
+    )
     {
         var settings = CreateSettings();
         var descriptor = new EncoderOptionInfo
@@ -185,21 +217,29 @@ public sealed class EncoderOptionsEditorViewModelTests
     }
 
     // The option cache is process-wide, so each settings object gets its own output file and cache key.
-    private static FFmpegVideoEncoderSettings CreateSettings() => new()
-    {
-        Codec = { Value = new CodecRecord("libx264", "H.264") },
-        OutputFile = $"{Guid.NewGuid():N}.mp4",
-        Format = { Value = FFPixelFormat.YUV420P },
-    };
+    private static FFmpegVideoEncoderSettings CreateSettings() =>
+        new()
+        {
+            Codec = { Value = new CodecRecord("libx264", "H.264") },
+            OutputFile = $"{Guid.NewGuid():N}.mp4",
+            Format = { Value = FFPixelFormat.YUV420P },
+        };
 
     [Test]
     public async Task EncoderSpecificNamesAppearWithoutAnOptionWhitelist()
     {
         var settings = CreateSettings();
-        EncoderOptionInfo[] schema = [new()
-        {
-            Name = "cpu-used", Kind = EncoderOptionKind.Integer, DefaultValue = "1", Minimum = -8, Maximum = 8,
-        }];
+        EncoderOptionInfo[] schema =
+        [
+            new()
+            {
+                Name = "cpu-used",
+                Kind = EncoderOptionKind.Integer,
+                DefaultValue = "1",
+                Minimum = -8,
+                Maximum = 8,
+            },
+        ];
         await Cache(settings, schema);
         using var model = CreateModel(settings);
         Assert.That(model.ActiveDescriptors, Is.Empty);
@@ -263,7 +303,10 @@ public sealed class EncoderOptionsEditorViewModelTests
     [TestCase(null, ".mp4", true)]
     [TestCase(null, ".webm", false)]
     public async Task The_bitrate_note_applies_to_encoders_that_ignore_the_bitrate_under_crf(
-        string? codec, string extension, bool noted)
+        string? codec,
+        string extension,
+        bool noted
+    )
     {
         var settings = CreateSettings();
         settings.Codec.Value = codec is null ? CodecRecord.Default : new CodecRecord(codec, codec);
@@ -274,12 +317,21 @@ public sealed class EncoderOptionsEditorViewModelTests
         Assert.That(model.BitrateNote is not null, Is.EqualTo(noted));
     }
 
-    private static EncoderOptionsEditorViewModel CreateModel(FFmpegVideoEncoderSettings settings)
-        => new(new EnginePropertyAdapter<CoreList<AdditionalOption>>(settings.Options, settings),
-            new FFmpegEncoderSpecializedPropertyExtension());
+    private static EncoderOptionsEditorViewModel CreateModel(FFmpegVideoEncoderSettings settings) =>
+        new(
+            new EnginePropertyAdapter<CoreList<AdditionalOption>>(settings.Options, settings),
+            new FFmpegEncoderSpecializedPropertyExtension()
+        );
 
-    private static Task<OptionsQueryResult<EncoderOptionInfo>> Cache(FFmpegVideoEncoderSettings settings, EncoderOptionInfo[] schema)
-        => FFmpegOptionsCaches.EncoderOptions.GetOrQueryAsync(
-            EncoderOptionsEditorViewModel.BuildCacheKey(CodecOptionQuery.Create(settings.Codec.Value, settings.OutputFile), settings.Format.Value),
-            () => Task.FromResult(new OptionsQueryResult<EncoderOptionInfo>(schema, false)));
+    private static Task<OptionsQueryResult<EncoderOptionInfo>> Cache(
+        FFmpegVideoEncoderSettings settings,
+        EncoderOptionInfo[] schema
+    ) =>
+        FFmpegOptionsCaches.EncoderOptions.GetOrQueryAsync(
+            EncoderOptionsEditorViewModel.BuildCacheKey(
+                CodecOptionQuery.Create(settings.Codec.Value, settings.OutputFile),
+                settings.Format.Value
+            ),
+            () => Task.FromResult(new OptionsQueryResult<EncoderOptionInfo>(schema, false))
+        );
 }

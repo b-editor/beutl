@@ -47,17 +47,25 @@ public sealed class AgentTabGoBackTests
 
             Click(RetryButton(view));
             turn = await Retried(2);
-            Assert.That((workspace.RevertedTurns.Count, requests[^1].KeptEdits), Is.EqualTo((0, (IReadOnlyList<string>?)null)),
-                "The user had undone the edits, so nothing is asked and nothing is told.");
+            Assert.That(
+                (workspace.RevertedTurns.Count, requests[^1].KeptEdits),
+                Is.EqualTo((0, (IReadOnlyList<string>?)null)),
+                "The user had undone the edits, so nothing is asked and nothing is told."
+            );
 
             edits = new(1, 2, s_changes, null);
             var menu = OpenMenu(RetryButton(view));
             Capture(window, "go-back-retry");
-            Assert.That(Items(menu), Is.EqualTo(new[]
-            {
-                (AgentStrings.RetryTurnRevertingScene, (string?)null, true),
-                (AgentStrings.RetryTurnKeepingScene, null, true)
-            }));
+            Assert.That(
+                Items(menu),
+                Is.EqualTo(
+                    new[]
+                    {
+                        (AgentStrings.RetryTurnRevertingScene, (string?)null, true),
+                        (AgentStrings.RetryTurnKeepingScene, null, true),
+                    }
+                )
+            );
             Click((Control)menu.Items[0]!);
             Guid reverted = turn;
             turn = await Retried(3);
@@ -74,10 +82,17 @@ public sealed class AgentTabGoBackTests
             edits = edits with { Obstacle = AgentStrings.SceneEditedSinceTurn };
             menu = OpenMenu(RetryButton(view));
             Capture(window, "go-back-retry-blocked");
-            Assert.That(Items(menu)[0], Is.EqualTo((AgentStrings.RetryTurnRevertingScene, AgentStrings.SceneEditedSinceTurn, false)));
+            Assert.That(
+                Items(menu)[0],
+                Is.EqualTo((AgentStrings.RetryTurnRevertingScene, AgentStrings.SceneEditedSinceTurn, false))
+            );
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             HeadlessTestHelpers.Render(4);
-            Assert.That((menu.IsOpen, requests.Count, model.IsRunning), Is.EqualTo((false, 3, false)), "Closing the menu does nothing.");
+            Assert.That(
+                (menu.IsOpen, requests.Count, model.IsRunning),
+                Is.EqualTo((false, 3, false)),
+                "Closing the menu does nothing."
+            );
 
             menu = OpenMenu(RetryButton(view));
             Click((Control)menu.Items[1]!);
@@ -103,9 +118,17 @@ public sealed class AgentTabGoBackTests
         var requests = Answer(workspace.Bridge, "変更しました。");
         workspace.TurnEdits = turns =>
         {
-            var left = turns.Where(turn => !workspace.RevertedTurns.Any(ids => ids.Contains(turn.TurnId!.Value))).ToArray();
-            return left.Length == 0 ? null
-                : new(left.Length, left.Sum(turn => turn.TransactionCount), [.. left.Select(turn => $"edit of {turn.TurnId}")], null);
+            var left = turns
+                .Where(turn => !workspace.RevertedTurns.Any(ids => ids.Contains(turn.TurnId!.Value)))
+                .ToArray();
+            return left.Length == 0
+                ? null
+                : new(
+                    left.Length,
+                    left.Sum(turn => turn.TransactionCount),
+                    [.. left.Select(turn => $"edit of {turn.TurnId}")],
+                    null
+                );
         };
         await model.InitializeAsync();
         foreach (string prompt in new[] { "タイトルを追加して", "タイトルを大きくして", "終わりにフェードを付けて" })
@@ -133,11 +156,20 @@ public sealed class AgentTabGoBackTests
             var second = model.Timeline.OfType<AgentUserItem>().ElementAt(1);
             var menu = OpenMenu(Find<Button>(view, "EditUserMessage", second));
             Capture(window, "go-back-edit");
-            Assert.That(Items(menu), Is.EqualTo(new[]
-            {
-                (AgentStrings.EditFromHereRevertingScene, string.Format(AgentStrings.TurnEditsToUndo, 2, 4), true),
-                (AgentStrings.EditFromHereKeepingScene, (string?)null, true)
-            }));
+            Assert.That(
+                Items(menu),
+                Is.EqualTo(
+                    new[]
+                    {
+                        (
+                            AgentStrings.EditFromHereRevertingScene,
+                            string.Format(AgentStrings.TurnEditsToUndo, 2, 4),
+                            true
+                        ),
+                        (AgentStrings.EditFromHereKeepingScene, (string?)null, true),
+                    }
+                )
+            );
             Click((Control)menu.Items[0]!);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.SelectedThread?.Id != source.Id && model.CanManage);
             Assert.Multiple(() =>
@@ -161,12 +193,21 @@ public sealed class AgentTabGoBackTests
         using var model = workspace.CreateWorkspace(workspace.Editor);
         var bridge = workspace.Bridge;
         var turns = new List<Guid>();
-        AgentBackgroundWorkChanged Work(Guid thread, bool waitsForTurn) => new(thread, null, DateTimeOffset.UtcNow, [], waitsForTurn);
+        AgentBackgroundWorkChanged Work(Guid thread, bool waitsForTurn) =>
+            new(thread, null, DateTimeOffset.UtcNow, [], waitsForTurn);
         bridge.Script = (request, _) =>
         {
             turns.Add(request.TurnId);
             bridge.Emit(Work(request.ThreadId, waitsForTurn: false));
-            bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Done.", Guid.NewGuid().ToString()));
+            bridge.Emit(
+                new AgentAssistantMessageCompleted(
+                    request.ThreadId,
+                    request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    "Done.",
+                    Guid.NewGuid().ToString()
+                )
+            );
             return Task.CompletedTask;
         };
         await model.InitializeAsync();
@@ -213,17 +254,30 @@ public sealed class AgentTabGoBackTests
         bridge.Script = (request, _) =>
         {
             requests.Add(request);
-            bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, text, Guid.NewGuid().ToString()));
+            bridge.Emit(
+                new AgentAssistantMessageCompleted(
+                    request.ThreadId,
+                    request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    text,
+                    Guid.NewGuid().ToString()
+                )
+            );
             return Task.CompletedTask;
         };
         return requests;
     }
 
-    private static Button RetryButton(Control view)
-        => view.GetVisualDescendants().OfType<Button>().Single(button => button is { Name: "RetryAssistantMessage", IsEffectivelyVisible: true });
+    private static Button RetryButton(Control view) =>
+        view.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => button is { Name: "RetryAssistantMessage", IsEffectivelyVisible: true });
 
-    private static T Find<T>(Control root, string name, object dataContext) where T : Control
-        => root.GetVisualDescendants().OfType<T>().First(control => control.Name == name && ReferenceEquals(control.DataContext, dataContext));
+    private static T Find<T>(Control root, string name, object dataContext)
+        where T : Control =>
+        root.GetVisualDescendants()
+            .OfType<T>()
+            .First(control => control.Name == name && ReferenceEquals(control.DataContext, dataContext));
 
     private static MenuFlyout OpenMenu(Button button)
     {
@@ -233,12 +287,19 @@ public sealed class AgentTabGoBackTests
         return menu;
     }
 
-    private static (string? Label, string? Detail, bool IsEnabled)[] Items(MenuFlyout menu)
-        => [.. menu.Items.OfType<MenuItem>().Select(item =>
-        {
-            var texts = ((StackPanel)item.Header!).Children.OfType<TextBlock>().Select(text => text.Text).ToArray();
-            return (texts[0], texts.ElementAtOrDefault(1), item.IsEffectivelyEnabled);
-        })];
+    private static (string? Label, string? Detail, bool IsEnabled)[] Items(MenuFlyout menu) =>
+        [
+            .. menu
+                .Items.OfType<MenuItem>()
+                .Select(item =>
+                {
+                    var texts = ((StackPanel)item.Header!)
+                        .Children.OfType<TextBlock>()
+                        .Select(text => text.Text)
+                        .ToArray();
+                    return (texts[0], texts.ElementAtOrDefault(1), item.IsEffectivelyEnabled);
+                }),
+        ];
 
     private static (AgentTabView View, Window Window) Open(AgentTabViewModel model)
     {

@@ -11,7 +11,8 @@ public sealed partial class MixerNode
     private readonly record struct BranchAlignment(int DelaySamples, int TrailingSilence);
 
     // SoundGroup supplies every branch end, so the mixer knows how much of each tail was consumed inline.
-    internal bool TracksCompensatedBranchTails => _branchDelays is { Count: > 0 } && _branchEndTimes.Count == Inputs.Count;
+    internal bool TracksCompensatedBranchTails =>
+        _branchDelays is { Count: > 0 } && _branchEndTimes.Count == Inputs.Count;
 
     internal override double? GetFiniteSourceEndSample(int sampleRate)
     {
@@ -33,8 +34,8 @@ public sealed partial class MixerNode
         return end;
     }
 
-    internal int GetBranchCompensationSamples(AudioNode input, int sampleRate)
-        => _branchDelays?.TryGetValue(input, out AudioDelayLine? delay) == true
+    internal int GetBranchCompensationSamples(AudioNode input, int sampleRate) =>
+        _branchDelays?.TryGetValue(input, out AudioDelayLine? delay) == true
             ? AudioLatency.ScaleSampleCount(delay.DelaySamples, delay.SampleRate, sampleRate)
             : 0;
 
@@ -62,8 +63,11 @@ public sealed partial class MixerNode
     {
         if (_branchDelays?.TryGetValue(input, out AudioDelayLine? existing) == true)
         {
-            if (existing.DelaySamples == delaySamples && existing.SampleRate == output.SampleRate
-                && existing.ChannelCount == output.ChannelCount)
+            if (
+                existing.DelaySamples == delaySamples
+                && existing.SampleRate == output.SampleRate
+                && existing.ChannelCount == output.ChannelCount
+            )
             {
                 return existing;
             }

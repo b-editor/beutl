@@ -1,12 +1,13 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
-
 using Beutl.Logging;
 using Beutl.Media.Decoding;
-
 using Microsoft.Extensions.Logging;
-
-using ProxyKey = (Beutl.Media.Proxy.ProxyFingerprint Source, Beutl.Media.Proxy.ProxyPreset Preset, Beutl.Media.Decoding.VideoDeinterlaceOptions Deinterlace);
+using ProxyKey = (
+    Beutl.Media.Proxy.ProxyFingerprint Source,
+    Beutl.Media.Proxy.ProxyPreset Preset,
+    Beutl.Media.Decoding.VideoDeinterlaceOptions Deinterlace
+);
 
 namespace Beutl.Media.Proxy;
 
@@ -61,7 +62,11 @@ public sealed partial class ProxyStore : IProxyStore
 
     public event EventHandler<ProxyStoreChangedEventArgs>? Changed;
 
-    public ProxyEntry? TryGet(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default)
+    public ProxyEntry? TryGet(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        VideoDeinterlaceOptions deinterlace = default
+    )
     {
         lock (_lock)
         {
@@ -114,9 +119,13 @@ public sealed partial class ProxyStore : IProxyStore
         string path = ProxyFingerprint.NormalizeAbsolutePath(resolution.AbsoluteProxyFilePath);
         lock (_lock)
         {
-            ProxyEntry? entry = _entries.GetValueOrDefault((resolution.Source, resolution.Preset, resolution.Deinterlace));
-            if (entry is not { State: ProxyState.Ready }
-                || ProxyFingerprint.NormalizeAbsolutePath(GetAbsolutePath(entry)) != path)
+            ProxyEntry? entry = _entries.GetValueOrDefault(
+                (resolution.Source, resolution.Preset, resolution.Deinterlace)
+            );
+            if (
+                entry is not { State: ProxyState.Ready }
+                || ProxyFingerprint.NormalizeAbsolutePath(GetAbsolutePath(entry)) != path
+            )
             {
                 throw new InvalidOperationException("The resolved proxy generation is no longer ready.");
             }
@@ -183,8 +192,12 @@ public sealed partial class ProxyStore : IProxyStore
         {
             // A degraded flush may still leave the old generation referenced by index.json. Keep it
             // until a later successful flush, even after its last reader has released the pin.
-            if (_persistenceDegraded || _filePins.GetValueOrDefault(path) > 0
-                || _reclaimingPaths.Contains(path) || IsProxyFileReferenced(path))
+            if (
+                _persistenceDegraded
+                || _filePins.GetValueOrDefault(path) > 0
+                || _reclaimingPaths.Contains(path)
+                || IsProxyFileReferenced(path)
+            )
             {
                 return false;
             }
@@ -210,7 +223,8 @@ public sealed partial class ProxyStore : IProxyStore
         ProxyPreset preset,
         ProxyState newState,
         string? failureReason = null,
-        VideoDeinterlaceOptions deinterlace = default)
+        VideoDeinterlaceOptions deinterlace = default
+    )
     {
         ProxyEntry updated;
         var key = (source, preset, deinterlace.Normalize());
@@ -284,7 +298,12 @@ public sealed partial class ProxyStore : IProxyStore
         return false;
     }
 
-    public void Touch(ProxyFingerprint source, ProxyPreset preset, DateTime nowUtc, VideoDeinterlaceOptions deinterlace = default)
+    public void Touch(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        DateTime nowUtc,
+        VideoDeinterlaceOptions deinterlace = default
+    )
     {
         if (nowUtc.Kind != DateTimeKind.Utc)
             nowUtc = nowUtc.ToUniversalTime();
@@ -312,7 +331,8 @@ public sealed partial class ProxyStore : IProxyStore
     {
         lock (_lock)
         {
-            return _entries.Values.Concat(_retiredFiles.Values)
+            return _entries
+                .Values.Concat(_retiredFiles.Values)
                 .Where(static e => ProxyEntryChecks.CountsTowardStoreSize(e.State))
                 .Sum(static e => e.ProxyFileSizeBytes);
         }
@@ -325,7 +345,8 @@ public sealed partial class ProxyStore : IProxyStore
 
         lock (_lock)
         {
-            return _entries.Values.Concat(_retiredFiles.Values)
+            return _entries
+                .Values.Concat(_retiredFiles.Values)
                 .Where(e => normalized.Contains(e.Source.AbsolutePath))
                 .Where(static e => ProxyEntryChecks.CountsTowardStoreSize(e.State))
                 .Sum(static e => e.ProxyFileSizeBytes);
@@ -392,7 +413,12 @@ public sealed partial class ProxyStore : IProxyStore
         }
     }
 
-    private void OnChanged(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace, ProxyStoreChangeKind kind)
+    private void OnChanged(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        VideoDeinterlaceOptions deinterlace,
+        ProxyStoreChangeKind kind
+    )
     {
         if (Changed is not { } handlers)
             return;
@@ -407,8 +433,7 @@ public sealed partial class ProxyStore : IProxyStore
         // Changed is an invalidation notification, not part of the mutation result: a throwing
         // subscriber must not fault Register/Delete/TryTransition (e.g. making a committed Ready
         // entry look like a failed registration to the generator) nor starve other subscribers.
-        foreach (EventHandler<ProxyStoreChangedEventArgs> handler in
-                 Delegate.EnumerateInvocationList(handlers))
+        foreach (EventHandler<ProxyStoreChangedEventArgs> handler in Delegate.EnumerateInvocationList(handlers))
         {
             try
             {
@@ -421,7 +446,8 @@ public sealed partial class ProxyStore : IProxyStore
                     "A ProxyStore.Changed subscriber threw for {Source} ({Preset}, {Kind}).",
                     source.AbsolutePath,
                     preset,
-                    kind);
+                    kind
+                );
             }
         }
     }
@@ -432,8 +458,6 @@ public sealed partial class ProxyStore : IProxyStore
         {
             File.Delete(path);
         }
-        catch
-        {
-        }
+        catch { }
     }
 }

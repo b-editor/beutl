@@ -1,10 +1,8 @@
 ﻿using System.Reactive.Disposables;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
-
 using Beutl.Reactive;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -38,10 +36,12 @@ public partial class ExpressionEditorFlyoutPresenter : DraggablePickerFlyoutPres
         _inputTabButton = e.NameScope.Find<RadioButton>("InputTabButton");
         _helpTabButton = e.NameScope.Find<RadioButton>("HelpTabButton");
 
-        _inputTabButton?.AddDisposableHandler(ToggleButton.IsCheckedChangedEvent, OnTabButtonIsCheckedChanged)
+        _inputTabButton
+            ?.AddDisposableHandler(ToggleButton.IsCheckedChangedEvent, OnTabButtonIsCheckedChanged)
             .DisposeWith(_disposables);
 
-        _helpTabButton?.AddDisposableHandler(ToggleButton.IsCheckedChangedEvent, OnTabButtonIsCheckedChanged)
+        _helpTabButton
+            ?.AddDisposableHandler(ToggleButton.IsCheckedChangedEvent, OnTabButtonIsCheckedChanged)
             .DisposeWith(_disposables);
 
         if (_inputTabButton != null)

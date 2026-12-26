@@ -20,7 +20,8 @@ public sealed class RenderRequestModelTests
             requestedRegion: requestedRegion,
             outputScale: float.NaN,
             maxWorkingScale: 0,
-            cachePolicy: cache);
+            cachePolicy: cache
+        );
 
         Assert.Multiple(() =>
         {
@@ -30,17 +31,23 @@ public sealed class RenderRequestModelTests
             Assert.That(options.CachePolicy, Is.Not.SameAs(cache));
             Assert.That(options.CachePolicy, Is.EqualTo(cache));
             Assert.That(
-                () => new RenderRequestOptions(
-                    RenderIntent.Preview,
-                    RenderRequestPurpose.Auxiliary,
-                    targetDomain: Rect.Empty),
-                Throws.TypeOf<ArgumentException>());
+                () =>
+                    new RenderRequestOptions(
+                        RenderIntent.Preview,
+                        RenderRequestPurpose.Auxiliary,
+                        targetDomain: Rect.Empty
+                    ),
+                Throws.TypeOf<ArgumentException>()
+            );
             Assert.That(
-                () => new RenderRequestOptions(
-                    RenderIntent.Preview,
-                    RenderRequestPurpose.Auxiliary,
-                    requestedRegion: new Rect(0, 0, -1, 2)),
-                Throws.TypeOf<ArgumentException>());
+                () =>
+                    new RenderRequestOptions(
+                        RenderIntent.Preview,
+                        RenderRequestPurpose.Auxiliary,
+                        requestedRegion: new Rect(0, 0, -1, 2)
+                    ),
+                Throws.TypeOf<ArgumentException>()
+            );
         });
     }
 
@@ -57,7 +64,8 @@ public sealed class RenderRequestModelTests
             maxWorkingScale: 3,
             cachePolicy: RenderCacheOptions.Disabled,
             fusionMode: FusionMode.Disabled,
-            owner: owner);
+            owner: owner
+        );
         RenderRequestOptions nested = parent.CreateNestedAtScale(binding, 2);
 
         Assert.Multiple(() =>
@@ -83,7 +91,8 @@ public sealed class RenderRequestModelTests
             maxWorkingScale: 0.75f,
             cachePolicy: RenderCacheOptions.Disabled,
             fusionMode: FusionMode.Disabled,
-            owner: owner);
+            owner: owner
+        );
         using var parent = new RenderRequest(parentOptions);
         using var binding = new NestedRenderTargetBinding();
         RenderRequestOptions nestedOptions = parentOptions.CreateNestedAtScale(binding, 0.5f);
@@ -96,7 +105,8 @@ public sealed class RenderRequestModelTests
             Assert.That(nestedOptions.Owner, Is.SameAs(owner));
             Assert.That(
                 () => parentOptions.CreateNestedAtScale(binding, float.PositiveInfinity),
-                Throws.TypeOf<ArgumentOutOfRangeException>());
+                Throws.TypeOf<ArgumentOutOfRangeException>()
+            );
         });
     }
 
@@ -108,7 +118,8 @@ public sealed class RenderRequestModelTests
         var parent = new RenderRequestOptions(
             RenderIntent.Preview,
             RenderRequestPurpose.Frame,
-            requestedRegion: parentRegion);
+            requestedRegion: parentRegion
+        );
         using var binding = new NestedRenderTargetBinding();
 
         RenderRequestOptions explicitScale = parent.CreateNestedAtScale(binding, 0.5f);
@@ -121,18 +132,19 @@ public sealed class RenderRequestModelTests
         });
     }
 
-
     [Test]
     public void FusionMode_ParticipatesInPlanIdentityWithoutBecomingPublicRendererPolicy()
     {
         var enabled = new RenderRequestOptions(
             RenderIntent.Preview,
             RenderRequestPurpose.Frame,
-            fusionMode: FusionMode.Enabled);
+            fusionMode: FusionMode.Enabled
+        );
         var disabled = new RenderRequestOptions(
             RenderIntent.Preview,
             RenderRequestPurpose.Frame,
-            fusionMode: FusionMode.Disabled);
+            fusionMode: FusionMode.Disabled
+        );
 
         Assert.That(enabled.PlanIdentity, Is.Not.EqualTo(disabled.PlanIdentity));
         enabled.Owner.Dispose();
@@ -143,10 +155,7 @@ public sealed class RenderRequestModelTests
     public void Request_EnforcesLifecycleAndMetadataOnlyShortcut()
     {
         using var owner = new RenderRequestOwner();
-        var options = new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            owner: owner);
+        var options = new RenderRequestOptions(RenderIntent.Preview, RenderRequestPurpose.Frame, owner: owner);
         using var request = new RenderRequest(options);
 
         request.TransitionTo(RenderRequestState.Recording);
@@ -165,13 +174,11 @@ public sealed class RenderRequestModelTests
             Assert.That(request.Id.Value, Is.GreaterThan(0));
             Assert.That(
                 () => request.TransitionTo(RenderRequestState.Executing),
-                Throws.TypeOf<InvalidOperationException>());
+                Throws.TypeOf<InvalidOperationException>()
+            );
         });
 
-        var queryOptions = new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Bounds,
-            owner: owner);
+        var queryOptions = new RenderRequestOptions(RenderIntent.Preview, RenderRequestPurpose.Bounds, owner: owner);
         using var query = new RenderRequest(queryOptions);
         query.TransitionTo(RenderRequestState.Recording);
         query.TransitionTo(RenderRequestState.Recorded);
@@ -187,10 +194,7 @@ public sealed class RenderRequestModelTests
     {
         var primary = new InvalidOperationException("primary");
         using var owner = new RenderRequestOwner();
-        var options = new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            owner: owner);
+        var options = new RenderRequestOptions(RenderIntent.Preview, RenderRequestPurpose.Auxiliary, owner: owner);
         using var request = new RenderRequest(options);
         request.TransitionTo(RenderRequestState.Recording);
 
@@ -202,7 +206,8 @@ public sealed class RenderRequestModelTests
             Assert.That(owner.PrimaryFailure?.SourceException, Is.SameAs(primary));
             Assert.That(
                 () => request.TransitionTo(RenderRequestState.Recorded),
-                Throws.TypeOf<InvalidOperationException>());
+                Throws.TypeOf<InvalidOperationException>()
+            );
         });
     }
 
@@ -245,9 +250,7 @@ public sealed class RenderRequestModelTests
         RenderFragmentReference consumer = Fragment(foreign);
         first.AddFragment(foreign);
 
-        Assert.That(
-            () => second.AddFragment(consumer),
-            Throws.TypeOf<InvalidOperationException>());
+        Assert.That(() => second.AddFragment(consumer), Throws.TypeOf<InvalidOperationException>());
         Assert.That(consumer.Id, Is.Null);
     }
 
@@ -262,9 +265,7 @@ public sealed class RenderRequestModelTests
         impostor.AssignId(canonical.Id!.Value);
         RenderFragmentReference consumer = Fragment(impostor);
 
-        Assert.That(
-            () => builder.AddFragment(consumer),
-            Throws.TypeOf<InvalidOperationException>());
+        Assert.That(() => builder.AddFragment(consumer), Throws.TypeOf<InvalidOperationException>());
         Assert.That(consumer.Id, Is.Null);
     }
 
@@ -278,19 +279,15 @@ public sealed class RenderRequestModelTests
         foreign.AssignId(new RenderFragmentId(new RenderRequestId(2), 1));
         RenderFragmentReference invalid = Fragment(foreign);
         var commit = new NodeRecordingCommit(
-            [
-                new RecordedRenderFragmentEntry(first, "first"),
-                new RecordedRenderFragmentEntry(invalid, "invalid"),
-            ],
+            [new RecordedRenderFragmentEntry(first, "first"), new RecordedRenderFragmentEntry(invalid, "invalid")],
             [],
             [],
             [],
             [],
-            []);
+            []
+        );
 
-        Assert.That(
-            () => builder.Append(commit),
-            Throws.TypeOf<InvalidOperationException>());
+        Assert.That(() => builder.Append(commit), Throws.TypeOf<InvalidOperationException>());
         Assert.Multiple(() =>
         {
             Assert.That(first.Id, Is.Null);
@@ -299,8 +296,8 @@ public sealed class RenderRequestModelTests
         });
     }
 
-    private static RenderFragmentReference Fragment(params RenderFragmentReference[] inputs)
-        => new(
+    private static RenderFragmentReference Fragment(params RenderFragmentReference[] inputs) =>
+        new(
             RenderFragmentKind.ContributeValues,
             new Rect(0, 0, 32, 18),
             EffectiveScale.At(1),
@@ -311,5 +308,6 @@ public sealed class RenderRequestModelTests
             hasOpaqueExternalWork: false,
             [.. inputs],
             payload: null,
-            RenderFragmentHitTest.Bounds);
+            RenderFragmentHitTest.Bounds
+        );
 }

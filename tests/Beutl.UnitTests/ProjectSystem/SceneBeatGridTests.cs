@@ -151,11 +151,11 @@ public class SceneBeatGridTests
         Assert.That(time, Is.EqualTo(MediaTime.FromSeconds(1 + 60.0 / 100 * 2)));
     }
 
-    private static JsonObject Serialize(Scene scene)
-        => CoreSerializer.SerializeToJsonObject(scene, new CoreSerializerOptions
-        {
-            Mode = CoreSerializationMode.EmbedReferencedObjects,
-        });
+    private static JsonObject Serialize(Scene scene) =>
+        CoreSerializer.SerializeToJsonObject(
+            scene,
+            new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects }
+        );
 
     private static (Scene Scene, RectShape Shape) CreateScene(string opacityExpression)
     {
@@ -167,7 +167,7 @@ public class SceneBeatGridTests
         var element = new Element
         {
             Start = { Value = MediaTime.FromSeconds(1) },
-            Length = { Value = MediaTime.FromSeconds(5) }
+            Length = { Value = MediaTime.FromSeconds(5) },
         };
         element.Objects.Add(shape);
         scene.Children.Add(element);

@@ -18,7 +18,10 @@ public class AVSampleBufferAudioRendererTests
     public unsafe void FormatDescription_RoundTripsProjectLayoutAndFloatPcm(int channels, int sampleRate, uint tag)
     {
         using var pool = new AutoreleasePool();
-        nint format = AVSampleBufferAudioRenderer.CreateFormatDescription(AudioChannelLayout.GetDefault(channels), sampleRate);
+        nint format = AVSampleBufferAudioRenderer.CreateFormatDescription(
+            AudioChannelLayout.GetDefault(channels),
+            sampleRate
+        );
         try
         {
             AudioStreamBasicDescription* asbd = CMAudioFormatDescriptionGetStreamBasicDescription(format);
@@ -81,7 +84,10 @@ public class AVSampleBufferAudioRendererTests
                 audio.GetChannelData(channel)[frame] = channel + frame / 16f;
         }
 
-        nint format = AVSampleBufferAudioRenderer.CreateFormatDescription(AudioChannelLayout.GetDefault(channels), sampleRate);
+        nint format = AVSampleBufferAudioRenderer.CreateFormatDescription(
+            AudioChannelLayout.GetDefault(channels),
+            sampleRate
+        );
         nint buffer;
         try
         {
@@ -105,7 +111,10 @@ public class AVSampleBufferAudioRendererTests
                 Assert.That(pts.Epoch, Is.Zero);
             });
             nint block = CMSampleBufferGetDataBuffer(buffer); // Borrowed from the sample buffer.
-            Assert.That(CMBlockBufferGetDataPointer(block, 0, out nuint length, out nuint total, out nint data), Is.Zero);
+            Assert.That(
+                CMBlockBufferGetDataPointer(block, 0, out nuint length, out nuint total, out nint data),
+                Is.Zero
+            );
             Assert.That(total, Is.EqualTo((nuint)(samples * channels * sizeof(float))));
             Assert.That(length, Is.EqualTo(total));
             var interleaved = new ReadOnlySpan<float>((void*)data, samples * channels);
@@ -143,7 +152,12 @@ public class AVSampleBufferAudioRendererTests
         {
             renderer = new AVSampleBufferAudioRenderer(AudioChannelLayout.GetDefault(channels), 48000);
         }
-        catch (Exception ex) when (ex is PlatformNotSupportedException or InvalidOperationException or AVSampleBufferAudioRendererException)
+        catch (Exception ex)
+            when (ex
+                    is PlatformNotSupportedException
+                        or InvalidOperationException
+                        or AVSampleBufferAudioRendererException
+            )
         {
             Assert.Ignore($"A headless audio renderer is unavailable: {ex.Message}");
             return;
@@ -167,7 +181,11 @@ public class AVSampleBufferAudioRendererTests
             }
 
             renderer.Stop();
-            Assert.That(renderer.TryEnqueue(audio, 1440), Is.False, "a stopped session cannot enqueue late composition results");
+            Assert.That(
+                renderer.TryEnqueue(audio, 1440),
+                Is.False,
+                "a stopped session cannot enqueue late composition results"
+            );
             renderer.Stop();
         }
         Assert.DoesNotThrow(renderer.Dispose);

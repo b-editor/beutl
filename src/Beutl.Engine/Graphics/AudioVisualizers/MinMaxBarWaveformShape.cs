@@ -28,8 +28,8 @@ public sealed partial class MinMaxBarWaveformShape : WaveformShape
         private SKPaint? _paint;
         private SKPathBuilder? _builder;
 
-        protected internal override void Render(in WaveformRenderContext context)
-            => BarGeometry.DrawWaveformBars(
+        protected internal override void Render(in WaveformRenderContext context) =>
+            BarGeometry.DrawWaveformBars(
                 in context,
                 ref _paint,
                 ref _builder,
@@ -42,7 +42,8 @@ public sealed partial class MinMaxBarWaveformShape : WaveformShape
                     float topY = centerY - max * halfHeight;
                     float bottomY = centerY - min * halfHeight;
                     return (topY, MathF.Max(1f, bottomY - topY));
-                });
+                }
+            );
 
         partial void PostDispose(bool disposing)
         {

@@ -63,8 +63,8 @@ public sealed class OutputTabExtension : ToolTabExtension
         }
     }
 
-    private static bool CanOutput(IEditorContext editorContext)
-        => editorContext.GetService(typeof(Scene)) is Scene
-           && editorContext.GetService(typeof(IOutputRunHost)) is IOutputRunHost
-           && editorContext.GetService(typeof(IOutputPresetStore)) is IOutputPresetStore;
+    private static bool CanOutput(IEditorContext editorContext) =>
+        editorContext.GetService(typeof(Scene)) is Scene
+        && editorContext.GetService(typeof(IOutputRunHost)) is IOutputRunHost
+        && editorContext.GetService(typeof(IOutputPresetStore)) is IOutputPresetStore;
 }

@@ -18,7 +18,10 @@ public sealed class StdioServerMediaTests
     [SetUp]
     public void SetUp()
     {
-        _directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "stdio-media-" + Guid.NewGuid().ToString("N"));
+        _directory = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            "stdio-media-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(_directory);
     }
 
@@ -36,11 +39,14 @@ public sealed class StdioServerMediaTests
     {
         string wav = Path.Combine(_directory, "beat.wav");
         WriteClickTrack(wav, sampleRate: 44100, durationSeconds: 8, bpm: 120);
-        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(Path.Combine(_directory, "profile"));
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            Path.Combine(_directory, "profile")
+        );
 
         CallToolResult result = await server.Client.CallToolAsync(
             "analyze_audio_rhythm",
-            new Dictionary<string, object?> { ["path"] = wav });
+            new Dictionary<string, object?> { ["path"] = wav }
+        );
 
         string text = result.Content.OfType<TextContentBlock>().Single().Text;
         using JsonDocument document = JsonDocument.Parse(text);
@@ -75,9 +81,7 @@ public sealed class StdioServerMediaTests
                 }
 
                 Assert.That(registered.OfType<FFmpegDecoderInfo>().Count(), Is.EqualTo(1));
-                Assert.That(
-                    registered.OfType<AVFDecoderInfo>().Count(),
-                    Is.EqualTo(OperatingSystem.IsMacOS() ? 1 : 0));
+                Assert.That(registered.OfType<AVFDecoderInfo>().Count(), Is.EqualTo(OperatingSystem.IsMacOS() ? 1 : 0));
                 if (avf >= 0)
                     Assert.That(ffmpeg, Is.LessThan(avf), "FFmpeg comes before AVFoundation, as in the app");
                 Assert.That(decoders.GuessDecoder("clip.gif"), Is.Not.Empty);

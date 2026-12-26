@@ -48,21 +48,47 @@ public sealed partial class ElementPanelTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(panel.Sections.Select(section => section.Title),
-                Is.EqualTo(new[] { null, GraphicsStrings.Placement, GraphicsStrings.Appearance, GraphicsStrings.Effects }));
-            Assert.That(panel.FieldNames(0).Take(3), Is.EqualTo(new[]
-            {
-                GraphicsStrings.TextBlock_Text, GraphicsStrings.TextBlock_FontFamily, GraphicsStrings.TextBlock_FontWeight,
-            }));
-            Assert.That(panel.Placement.Fields.Cast<PropertyEditorViewModel>().Select(field => field.HeaderWithoutUnit), Is.EqualTo(new[]
-            {
-                GraphicsStrings.TranslateTransform_X, GraphicsStrings.TranslateTransform_Y,
-                GraphicsStrings.Scale, GraphicsStrings.Rotation,
-            }));
-            Assert.That(panel.FieldNames(2), Is.EqualTo(new[]
-            {
-                GraphicsStrings.Fill, GraphicsStrings.Stroke, GraphicsStrings.Opacity, GraphicsStrings.Drawable_BlendMode,
-            }));
+            Assert.That(
+                panel.Sections.Select(section => section.Title),
+                Is.EqualTo(
+                    new[] { null, GraphicsStrings.Placement, GraphicsStrings.Appearance, GraphicsStrings.Effects }
+                )
+            );
+            Assert.That(
+                panel.FieldNames(0).Take(3),
+                Is.EqualTo(
+                    new[]
+                    {
+                        GraphicsStrings.TextBlock_Text,
+                        GraphicsStrings.TextBlock_FontFamily,
+                        GraphicsStrings.TextBlock_FontWeight,
+                    }
+                )
+            );
+            Assert.That(
+                panel.Placement.Fields.Cast<PropertyEditorViewModel>().Select(field => field.HeaderWithoutUnit),
+                Is.EqualTo(
+                    new[]
+                    {
+                        GraphicsStrings.TranslateTransform_X,
+                        GraphicsStrings.TranslateTransform_Y,
+                        GraphicsStrings.Scale,
+                        GraphicsStrings.Rotation,
+                    }
+                )
+            );
+            Assert.That(
+                panel.FieldNames(2),
+                Is.EqualTo(
+                    new[]
+                    {
+                        GraphicsStrings.Fill,
+                        GraphicsStrings.Stroke,
+                        GraphicsStrings.Opacity,
+                        GraphicsStrings.Drawable_BlendMode,
+                    }
+                )
+            );
         });
     }
 
@@ -166,7 +192,11 @@ public sealed partial class ElementPanelTests
         });
 
         panel.Type((PropertyEditorViewModel)panel.Placement.Fields[1], "7");
-        Assert.That((transforms[0] as TranslateTransform)?.Y.Value, Is.EqualTo(7), "The field works again after the undo.");
+        Assert.That(
+            (transforms[0] as TranslateTransform)?.Y.Value,
+            Is.EqualTo(7),
+            "The field works again after the undo."
+        );
 
         panel.History.Undo();
         panel.History.Redo();
@@ -187,8 +217,11 @@ public sealed partial class ElementPanelTests
 
         var translate = (TranslateTransform)panel.Transforms.Single();
         var animation = (KeyFrameAnimation<float>)translate.X.GetPropertyAnimation()!;
-        Assert.That(animation.KeyFrames.Single().KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)),
-            "The key's time counts from the start of the element.");
+        Assert.That(
+            animation.KeyFrames.Single().KeyTime.Value,
+            Is.EqualTo(MediaTime.FromSeconds(0.5)),
+            "The key's time counts from the start of the element."
+        );
         panel.History.Undo();
         Assert.That(panel.Transforms, Is.Empty);
     }
@@ -197,8 +230,13 @@ public sealed partial class ElementPanelTests
     public async Task The_transforms_are_listed_once_they_are_more_than_the_fields_show()
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
-        ObjectRowList stack = panel.View.GetVisualDescendants().OfType<PlacementSection>().Single()
-            .GetVisualDescendants().OfType<ObjectRowList>().Single();
+        ObjectRowList stack = panel
+            .View.GetVisualDescendants()
+            .OfType<PlacementSection>()
+            .Single()
+            .GetVisualDescendants()
+            .OfType<ObjectRowList>()
+            .Single();
         Assert.That(stack.IsEffectivelyVisible, Is.False);
 
         var skew = new SkewTransform { SkewX = { Value = 12 } };
@@ -208,8 +246,14 @@ public sealed partial class ElementPanelTests
         Assert.Multiple(() =>
         {
             Assert.That(stack.IsEffectivelyVisible, Is.True);
-            Assert.That(rows.Select(row => ((TransformEditorViewModel)row.DataContext!).Value.Value), Is.EqualTo(panel.Transforms));
-            Assert.That(rows.Select(row => ((TransformEditorViewModel)row.DataContext!).IsExpanded.Value), Is.All.False);
+            Assert.That(
+                rows.Select(row => ((TransformEditorViewModel)row.DataContext!).Value.Value),
+                Is.EqualTo(panel.Transforms)
+            );
+            Assert.That(
+                rows.Select(row => ((TransformEditorViewModel)row.DataContext!).IsExpanded.Value),
+                Is.All.False
+            );
             Assert.That(((TransformEditorViewModel)rows[^1].DataContext!).Summary.Value, Is.EqualTo("12°, 0°"));
         });
 
@@ -238,7 +282,11 @@ public sealed partial class ElementPanelTests
 
         panel.Type(scale.ScaleX, "80");
         panel.Type(scale.ScaleX, "100");
-        Assert.That(panel.Placement.Fields, Has.Count.EqualTo(6), "A field does not vanish while its value passes the default.");
+        Assert.That(
+            panel.Placement.Fields,
+            Has.Count.EqualTo(6),
+            "A field does not vanish while its value passes the default."
+        );
     }
 
     [AvaloniaTest]
@@ -278,12 +326,18 @@ public sealed partial class ElementPanelTests
         var places = (UniformGrid)origin.FindControl<UniformGrid>("places")!;
         await HeadlessTestHelpers.WaitUntilAsync(() => places.Children.Count == 9);
         HeadlessTestHelpers.Render(3);
-        Assert.That(places.Children.Cast<RadioButton>().Single(place => place.IsChecked == true), Is.SameAs(places.Children[4]));
+        Assert.That(
+            places.Children.Cast<RadioButton>().Single(place => place.IsChecked == true),
+            Is.SameAs(places.Children[4])
+        );
 
         HeadlessTestHelpers.Click(places.Children[2]);
         Assert.Multiple(() =>
         {
-            Assert.That(((Drawable)panel.Object).TransformOrigin.Value, Is.EqualTo(new RelativePoint(1, 0, RelativeUnit.Relative)));
+            Assert.That(
+                ((Drawable)panel.Object).TransformOrigin.Value,
+                Is.EqualTo(new RelativePoint(1, 0, RelativeUnit.Relative))
+            );
             Assert.That(((RadioButton)places.Children[2]).IsChecked, Is.True);
         });
     }
@@ -292,10 +346,9 @@ public sealed partial class ElementPanelTests
     public async Task An_effect_opens_in_place_says_what_it_is_set_to_and_goes_back_to_its_defaults()
     {
         var shadow = new DropShadow { Position = { Value = new Graphics.Point(0, 6) } };
-        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape
-        {
-            FilterEffect = { Value = new FilterEffectGroup { Children = { shadow, new Blur() } } },
-        });
+        using Panel_ panel = await Panel_.OpenAsync(() =>
+            new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { shadow, new Blur() } } } }
+        );
         ObjectRow row = panel.EffectRows[0];
         var viewModel = (FilterEffectEditorViewModel)row.DataContext!;
         Assert.Multiple(() =>
@@ -308,7 +361,10 @@ public sealed partial class ElementPanelTests
 
         HeadlessTestHelpers.Click(row.FindControl<ToggleButton>("reorderHandle")!);
         HeadlessTestHelpers.Render(4);
-        PropertyEditor[] fields = [.. row.GetVisualDescendants().OfType<PropertyEditor>().Where(field => field.IsEffectivelyVisible)];
+        PropertyEditor[] fields =
+        [
+            .. row.GetVisualDescendants().OfType<PropertyEditor>().Where(field => field.IsEffectivelyVisible),
+        ];
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.IsExpanded.Value, Is.True);
@@ -343,10 +399,9 @@ public sealed partial class ElementPanelTests
     {
         var shadow = new DropShadow();
         var blur = new Blur();
-        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape
-        {
-            FilterEffect = { Value = new FilterEffectGroup { Children = { shadow, blur } } },
-        });
+        using Panel_ panel = await Panel_.OpenAsync(() =>
+            new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { shadow, blur } } } }
+        );
         ICoreList<FilterEffect> effects = ((FilterEffectGroup)((Drawable)panel.Object).FilterEffect.Value!).Children;
         await panel.RestAsync();
 
@@ -360,38 +415,51 @@ public sealed partial class ElementPanelTests
         Assert.Multiple(() =>
         {
             Assert.That(effects, Is.EqualTo(new FilterEffect[] { blur, shadow }));
-            Assert.That(panel.EffectRows.Select(row => ((FilterEffectEditorViewModel)row.DataContext!).Value.Value),
-                Is.EqualTo(new FilterEffect[] { blur, shadow }));
-            Assert.That(panel.EffectRows.Select(row => ((FilterEffectEditorViewModel)row.DataContext!).IsExpanded.Value),
-                Is.All.False, "The press that starts a drag opens nothing.");
+            Assert.That(
+                panel.EffectRows.Select(row => ((FilterEffectEditorViewModel)row.DataContext!).Value.Value),
+                Is.EqualTo(new FilterEffect[] { blur, shadow })
+            );
+            Assert.That(
+                panel.EffectRows.Select(row => ((FilterEffectEditorViewModel)row.DataContext!).IsExpanded.Value),
+                Is.All.False,
+                "The press that starts a drag opens nothing."
+            );
         });
 
         panel.History.Undo();
         Assert.That(effects, Is.EqualTo(new FilterEffect[] { shadow, blur }));
 
-        Point Grip(ObjectRow row)
-            => row.FindControl<ToggleButton>("reorderHandle")!.TranslatePoint(new Point(11, 15), panel.Window)!.Value;
+        Point Grip(ObjectRow row) =>
+            row.FindControl<ToggleButton>("reorderHandle")!.TranslatePoint(new Point(11, 15), panel.Window)!.Value;
     }
 
     [AvaloniaTest]
     public async Task Separated_parts_of_a_value_are_fields_that_share_rows()
     {
         var shadow = new DropShadow { Position = { Value = new Graphics.Point(3, 6) } };
-        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape
-        {
-            FilterEffect = { Value = new FilterEffectGroup { Children = { shadow } } },
-        });
+        using Panel_ panel = await Panel_.OpenAsync(() =>
+            new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { shadow } } } }
+        );
         ObjectRow row = panel.EffectRows[0];
         HeadlessTestHelpers.Click(row.FindControl<ToggleButton>("reorderHandle")!);
         HeadlessTestHelpers.Render(4);
-        PropertyEditorViewModel position = row.GetVisualDescendants().OfType<Vector2Editor<float>>()
-            .Select(editor => editor.DataContext).OfType<PropertyEditorViewModel>()
+        PropertyEditorViewModel position = row.GetVisualDescendants()
+            .OfType<Vector2Editor<float>>()
+            .Select(editor => editor.DataContext)
+            .OfType<PropertyEditorViewModel>()
             .First(editor => editor.EngineProperties.Contains(shadow.Position));
 
         position.SeparateComponents();
         HeadlessTestHelpers.Render(4);
-        NumberEditor<float>[] parts = [.. row.GetVisualDescendants().OfType<NumberEditor<float>>()
-            .Where(editor => editor.IsEffectivelyVisible && editor.FindAncestorOfType<ComponentEditors>()?.Combined?.DataContext == position)];
+        NumberEditor<float>[] parts =
+        [
+            .. row.GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
+                .Where(editor =>
+                    editor.IsEffectivelyVisible
+                    && editor.FindAncestorOfType<ComponentEditors>()?.Combined?.DataContext == position
+                ),
+        ];
         Assert.Multiple(() =>
         {
             Assert.That(parts.Select(part => part.Value), Is.EqualTo(new[] { 3f, 6f }));
@@ -454,23 +522,36 @@ public sealed partial class ElementPanelTests
         panel.View.Width = 400;
         panel.View.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
         HeadlessTestHelpers.Render(3);
-        Button field = panel.View.GetVisualDescendants().OfType<BrushEditor>().First(editor => editor.IsEffectivelyVisible)
+        Button field = panel
+            .View.GetVisualDescendants()
+            .OfType<BrushEditor>()
+            .First(editor => editor.IsEffectivelyVisible)
             .FindControl<Button>("fieldButton")!;
 
         HeadlessTestHelpers.Click(field);
         HeadlessTestHelpers.Render(4);
         Control window = panel.Window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
-        Assert.That(window.TranslatePoint(new Point(window.Bounds.Width, 0), panel.Window)!.Value.X, Is.LessThanOrEqualTo(800));
+        Assert.That(
+            window.TranslatePoint(new Point(window.Bounds.Width, 0), panel.Window)!.Value.X,
+            Is.LessThanOrEqualTo(800)
+        );
 
         HeadlessTestHelpers.Click(field);
         HeadlessTestHelpers.Render(4);
-        Assert.That(panel.Window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>(), Is.Empty, "A second click closes them.");
+        Assert.That(
+            panel.Window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>(),
+            Is.Empty,
+            "A second click closes them."
+        );
     }
 
     [AvaloniaTest]
     public async Task Different_values_of_several_elements_are_mixed_until_one_is_typed()
     {
-        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), () => new RectShape { Opacity = { Value = 40 } });
+        using Panel_ panel = await Panel_.OpenAsync(
+            () => new RectShape(),
+            () => new RectShape { Opacity = { Value = 40 } }
+        );
         IProperty<float> opacity = ((Drawable)panel.Object).Opacity;
         PropertyEditor field = panel.Field(opacity);
         PropertyFieldPanel inside = field.GetVisualDescendants().OfType<PropertyFieldPanel>().First();
@@ -485,7 +566,10 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Render(3);
         Assert.Multiple(() =>
         {
-            Assert.That(panel.Elements.Select(element => ((Drawable)element.Objects[0]).Opacity.Value), Is.All.EqualTo(70));
+            Assert.That(
+                panel.Elements.Select(element => ((Drawable)element.Objects[0]).Opacity.Value),
+                Is.All.EqualTo(70)
+            );
             Assert.That(PropertyFieldPanel.GetMixedText(inside), Is.Null);
             Assert.That(field.UnitSymbol, Is.EqualTo("%"));
         });
@@ -544,42 +628,65 @@ public sealed partial class ElementPanelTests
         Assert.That(line.Times, Is.EqualTo(new[] { 0, 0.7, 1.5 }.Select(MediaTime.FromSeconds)));
 
         // Three pixels beside the diamond still go to it, not to the time below the pointer.
-        Point key = line.TranslatePoint(new Point((line.Bounds.Width * 0.7 / 2) + 3, line.Bounds.Height / 2), panel.Window)!.Value;
+        Point key = line.TranslatePoint(
+            new Point((line.Bounds.Width * 0.7 / 2) + 3, line.Bounds.Height / 2),
+            panel.Window
+        )!.Value;
         panel.Window.MouseDown(key, MouseButton.Left);
         Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(1.7)));
 
         Rational rate = panel.Element.FindHierarchicalParent<Scene>().GetFrameRate();
         Drag(0.37);
-        Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(1.74).RoundToFrame(rate, MidpointRounding.AwayFromZero)));
+        Assert.That(
+            panel.Clock.CurrentTime.Value,
+            Is.EqualTo(MediaTime.FromSeconds(1.74).RoundToFrame(rate, MidpointRounding.AwayFromZero))
+        );
         Drag(1);
-        Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(3) - MediaTime.FromFrames(1, rate)),
-            "The element is no longer there at its end.");
+        Assert.That(
+            panel.Clock.CurrentTime.Value,
+            Is.EqualTo(MediaTime.FromSeconds(3) - MediaTime.FromFrames(1, rate)),
+            "The element is no longer there at its end."
+        );
         panel.Window.MouseUp(key, MouseButton.Left);
 
         panel.Window.MouseMove(HeadlessTestHelpers.Center(panel.Field(shape.Height), panel.Window));
         HeadlessTestHelpers.Render(2);
-        Assert.That(line.PointedTimes, Is.EqualTo(new[] { MediaTime.FromSeconds(1.5) }), "Only the keys of the field under the pointer stay in color.");
+        Assert.That(
+            line.PointedTimes,
+            Is.EqualTo(new[] { MediaTime.FromSeconds(1.5) }),
+            "Only the keys of the field under the pointer stay in color."
+        );
 
         // Where the width has one already.
-        ((KeyFrameAnimation<float>)shape.Height.GetPropertyAnimation()!).KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.7) } }, out _);
+        ((KeyFrameAnimation<float>)shape.Height.GetPropertyAnimation()!).KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.7) } },
+            out _
+        );
         HeadlessTestHelpers.Render(2);
         Assert.That(line.PointedTimes, Is.EqualTo(new[] { MediaTime.FromSeconds(0.7), MediaTime.FromSeconds(1.5) }));
 
-        void Drag(double part)
-            => panel.Window.MouseMove(line.TranslatePoint(new Point(line.Bounds.Width * part, 5), panel.Window)!.Value);
+        void Drag(double part) =>
+            panel.Window.MouseMove(line.TranslatePoint(new Point(line.Bounds.Width * part, 5), panel.Window)!.Value);
     }
 
     [AvaloniaTest]
     public async Task Every_property_is_one_page_further_and_can_be_searched()
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
-        PropertyEditorMenu menu = panel.Field(((RectShape)panel.Object).Width).GetVisualDescendants().OfType<PropertyEditorMenu>().Single();
+        PropertyEditorMenu menu = panel
+            .Field(((RectShape)panel.Object).Width)
+            .GetVisualDescendants()
+            .OfType<PropertyEditorMenu>()
+            .Single();
         FAMenuFlyoutItem all = menu.FindMenuItem("allPropertiesItem")!;
         all.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         await HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
-            return panel.View.GetVisualDescendants().OfType<EngineObjectPropertyView>().Any(view => view.IsEffectivelyVisible);
+            return panel
+                .View.GetVisualDescendants()
+                .OfType<EngineObjectPropertyView>()
+                .Any(view => view.IsEffectivelyVisible);
         });
         Assert.That(panel.Tab.ShowsAllProperties.Value, Is.True);
         await panel.RestAsync();
@@ -612,18 +719,25 @@ public sealed partial class ElementPanelTests
             Assert.That(panel.View.FindControl<TextBox>("searchBox")!.Text, Is.Null.Or.Empty);
         });
 
-        static int VisibleRows(EngineObjectPropertyView view)
-            => Enumerable.Range(0, view.propertiesList.ItemCount).Count(i => view.propertiesList.ContainerFromIndex(i)?.IsVisible == true);
+        static int VisibleRows(EngineObjectPropertyView view) =>
+            Enumerable
+                .Range(0, view.propertiesList.ItemCount)
+                .Count(i => view.propertiesList.ContainerFromIndex(i)?.IsVisible == true);
     }
 
     [AvaloniaTest]
     public async Task An_edited_property_is_found_in_its_row_and_one_the_panel_leaves_out_in_the_list()
     {
         var blur = new Blur();
-        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape
-        {
-            FilterEffect = { Value = new FilterEffectGroup { Children = { new FilterEffectGroup { Children = { blur } } } } },
-        });
+        using Panel_ panel = await Panel_.OpenAsync(() =>
+            new RectShape
+            {
+                FilterEffect =
+                {
+                    Value = new FilterEffectGroup { Children = { new FilterEffectGroup { Children = { blur } } } },
+                },
+            }
+        );
         IPropertyEditorContext? revealed = null;
         using IDisposable subscription = panel.Tab.RevealRequested.Subscribe(request => revealed = request.Property);
 
@@ -632,7 +746,10 @@ public sealed partial class ElementPanelTests
         Assert.Multiple(() =>
         {
             Assert.That(row.IsExpanded.Value, Is.True, "The rows on the way to the property open.");
-            Assert.That((revealed as PropertyEditorViewModel)?.PropertyAdapter.GetEngineProperty(), Is.SameAs(blur.Sigma));
+            Assert.That(
+                (revealed as PropertyEditorViewModel)?.PropertyAdapter.GetEngineProperty(),
+                Is.SameAs(blur.Sigma)
+            );
             Assert.That(panel.Tab.ShowsAllProperties.Value, Is.False);
         });
 
@@ -661,7 +778,10 @@ public sealed partial class ElementPanelTests
 
         // The end of a part is the start of the next one, which the window does not go on to when it has been played.
         await movement.PlayAsync();
-        Assert.That((movement.Position.Value, panel.Clock.CurrentTime.Value), Is.EqualTo(("1 / 2", MediaTime.FromSeconds(1.2))));
+        Assert.That(
+            (movement.Position.Value, panel.Clock.CurrentTime.Value),
+            Is.EqualTo(("1 / 2", MediaTime.FromSeconds(1.2)))
+        );
 
         movement.GoToNext();
         Assert.That(movement.Position.Value, Is.EqualTo("2 / 2"));
@@ -669,7 +789,10 @@ public sealed partial class ElementPanelTests
         movement.SetEasing(smooth);
         Assert.Multiple(() =>
         {
-            Assert.That(animation.KeyFrames[2].Easing.Value, Is.InstanceOf<CubicEaseInOut>().And.Not.SameAs(smooth.Easing));
+            Assert.That(
+                animation.KeyFrames[2].Easing.Value,
+                Is.InstanceOf<CubicEaseInOut>().And.Not.SameAs(smooth.Easing)
+            );
             Assert.That(animation.KeyFrames[1].Easing.Value, Is.Not.InstanceOf<CubicEaseInOut>());
         });
 
@@ -706,7 +829,10 @@ public sealed partial class ElementPanelTests
         var end = (PropertyEditorViewModel)movement.End.Value!;
         Assert.Multiple(() =>
         {
-            Assert.That(end.PropertyAdapter.GetAttributes().OfType<NumberStepAttribute>().Single().SmallChange, Is.EqualTo(0.01));
+            Assert.That(
+                end.PropertyAdapter.GetAttributes().OfType<NumberStepAttribute>().Single().SmallChange,
+                Is.EqualTo(0.01)
+            );
             Assert.That(end.UnitSymbol, Is.EqualTo(field.UnitSymbol));
             Assert.That(end.HeaderWithoutUnit, Is.EqualTo(Strings.Movement_End));
         });
@@ -715,7 +841,9 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task The_movement_button_of_a_color_opens_its_own_window_alone_which_is_dim_while_the_element_is_locked()
     {
-        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { FilterEffect = { Value = new DropShadow() } });
+        using Panel_ panel = await Panel_.OpenAsync(() =>
+            new RectShape { FilterEffect = { Value = new DropShadow() } }
+        );
         IExpressionProperty<Color> color = ((DropShadow)((RectShape)panel.Object).FilterEffect.Value!).Color;
         Animate(color, (0, Colors.Red), (1, Colors.Blue));
         ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
@@ -738,7 +866,10 @@ public sealed partial class ElementPanelTests
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
         var shape = (RectShape)panel.Object;
         Animate(shape.Width, (1, 10), (1.4, 60));
-        panel.EditorContext.FindToolTab<TimelineTabViewModel>()!.FrameSelection.Value = new(MediaTime.Zero, MediaTime.FromSeconds(0.4));
+        panel.EditorContext.FindToolTab<TimelineTabViewModel>()!.FrameSelection.Value = new(
+            MediaTime.Zero,
+            MediaTime.FromSeconds(0.4)
+        );
         panel.EditorContext.Player.IsLoopEnabled.Value = true;
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
         var shown = new List<MediaTime>();
@@ -747,7 +878,10 @@ public sealed partial class ElementPanelTests
         Assert.Multiple(() =>
         {
             // Between where the playhead was and where it goes back to.
-            Assert.That(shown.Skip(1).SkipLast(1), Has.All.InRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1.5)));
+            Assert.That(
+                shown.Skip(1).SkipLast(1),
+                Has.All.InRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1.5))
+            );
             Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.Zero));
         });
     }
@@ -765,7 +899,8 @@ public sealed partial class ElementPanelTests
         var movement = new MovementViewModel(panel.Editor(shape.Width));
         var shown = new List<MediaTime>();
         using IDisposable subscription = panel.Clock.CurrentTime.Subscribe(shown.Add);
-        if (closesBeforeItStarts) player.Play();
+        if (closesBeforeItStarts)
+            player.Play();
         Task playing = movement.PlayAsync();
         if (!closesBeforeItStarts)
             await HeadlessTestHelpers.WaitUntilAsync(() => panel.Clock.CurrentTime.Value > MediaTime.FromSeconds(1));
@@ -777,7 +912,11 @@ public sealed partial class ElementPanelTests
         Assert.Multiple(() =>
         {
             Assert.That(shown, Has.All.LessThan(MediaTime.FromSeconds(closesBeforeItStarts ? 1 : 3)));
-            Assert.That(panel.Clock.CurrentTime.Value, Is.LessThan(MediaTime.FromSeconds(1)), "The playhead goes back to where it was.");
+            Assert.That(
+                panel.Clock.CurrentTime.Value,
+                Is.LessThan(MediaTime.FromSeconds(1)),
+                "The playhead goes back to where it was."
+            );
         });
     }
 
@@ -793,7 +932,10 @@ public sealed partial class ElementPanelTests
         Animate(shape.Width, (1.6, 10), (2, 60));
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
         await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
-        Assert.That((panel.EditorContext.Player.IsPlaying.Value, panel.Clock.CurrentTime.Value), Is.EqualTo((false, MediaTime.Zero)));
+        Assert.That(
+            (panel.EditorContext.Player.IsPlaying.Value, panel.Clock.CurrentTime.Value),
+            Is.EqualTo((false, MediaTime.Zero))
+        );
     }
 
     [AvaloniaTest]
@@ -857,7 +999,9 @@ public sealed partial class ElementPanelTests
         Animate(shape.Width, (0, 10), (1, 60));
         panel.Clock.Seek(MediaTime.FromSeconds(1.5));
         var parts = new List<bool?>();
-        using IDisposable subscription = MovementPart.Observe(panel.Editor(shape.Width)).Subscribe(part => parts.Add(part?.HoldsPlayhead));
+        using IDisposable subscription = MovementPart
+            .Observe(panel.Editor(shape.Width))
+            .Subscribe(part => parts.Add(part?.HoldsPlayhead));
         panel.Element.Start.Value = MediaTime.FromSeconds(5);
         HeadlessTestHelpers.Settle();
         Assert.That((parts[0], parts[^1]), Is.EqualTo(((bool?)true, (bool?)false)));
@@ -880,15 +1024,17 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task No_tooltip_of_the_panel_names_the_type_of_a_value()
     {
-        using Panel_ panel = await Panel_.OpenAsync(() => new TextBlock
-        {
-            FilterEffect = { Value = new FilterEffectGroup { Children = { new DropShadow() } } },
-        });
+        using Panel_ panel = await Panel_.OpenAsync(() =>
+            new TextBlock { FilterEffect = { Value = new FilterEffectGroup { Children = { new DropShadow() } } } }
+        );
         ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
         HeadlessTestHelpers.Render(4);
 
         string type = string.Format(Strings.PropertyHover_Type, "");
-        string[] tips = [.. panel.View.GetVisualDescendants().OfType<Control>().Select(ToolTip.GetTip).OfType<string>()];
+        string[] tips =
+        [
+            .. panel.View.GetVisualDescendants().OfType<Control>().Select(ToolTip.GetTip).OfType<string>(),
+        ];
         Assert.Multiple(() =>
         {
             Assert.That(tips, Is.Not.Empty);
@@ -905,11 +1051,18 @@ public sealed partial class ElementPanelTests
         IProperty[] order = [.. emitter.GetDisplayProperties()];
         Assert.Multiple(() =>
         {
-            Assert.That(order.Where(property => HasField(property) && panel.Field(property).IsNameCut).Select(property => property.Name),
-                Is.Empty);
+            Assert.That(
+                order
+                    .Where(property => HasField(property) && panel.Field(property).IsNameCut)
+                    .Select(property => property.Name),
+                Is.Empty
+            );
             Assert.That(Bounds(emitter.EmitterWidth).Y, Is.EqualTo(Bounds(emitter.EmitterHeight).Y));
             Assert.That(Bounds(emitter.EmitterWidth).X, Is.LessThan(Bounds(emitter.EmitterHeight).X));
-            Assert.That(Bounds(emitter.TurbulenceStrength).Width, Is.GreaterThan(Bounds(emitter.EmitterWidth).Width * 2));
+            Assert.That(
+                Bounds(emitter.TurbulenceStrength).Width,
+                Is.GreaterThan(Bounds(emitter.EmitterWidth).Width * 2)
+            );
         });
 
         Avalonia.Rect before = Bounds(emitter.EmitterWidth);
@@ -917,9 +1070,12 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Render(3);
         Assert.That(Bounds(emitter.EmitterWidth), Is.EqualTo(before));
 
-        bool HasField(IProperty property)
-            => panel.Tab.Items[0].Fields.Find(emitter, property.Name) is PropertyEditorViewModel viewModel
-               && panel.View.GetVisualDescendants().OfType<PropertyEditor>().Any(editor => editor.DataContext == viewModel);
+        bool HasField(IProperty property) =>
+            panel.Tab.Items[0].Fields.Find(emitter, property.Name) is PropertyEditorViewModel viewModel
+            && panel
+                .View.GetVisualDescendants()
+                .OfType<PropertyEditor>()
+                .Any(editor => editor.DataContext == viewModel);
 
         Avalonia.Rect Bounds(IProperty property)
         {
@@ -928,23 +1084,26 @@ public sealed partial class ElementPanelTests
         }
     }
 
-    private static float[] Values(KeyFrameAnimation<float> animation)
-        => [.. animation.KeyFrames.Cast<KeyFrame<float>>().Select(key => key.Value.Value)];
+    private static float[] Values(KeyFrameAnimation<float> animation) =>
+        [.. animation.KeyFrames.Cast<KeyFrame<float>>().Select(key => key.Value.Value)];
 
-    private static KeyFrameAnimation<T> Animate<T>(IExpressionProperty<T> property, params (double Time, T Value)[] keys)
+    private static KeyFrameAnimation<T> Animate<T>(
+        IExpressionProperty<T> property,
+        params (double Time, T Value)[] keys
+    )
     {
         var animation = new KeyFrameAnimation<T>();
         foreach ((double time, T value) in keys)
         {
-            animation.KeyFrames.Add(new KeyFrame<T>
-            {
-                KeyTime = { Value = MediaTime.FromSeconds(time) },
-                Value = { Value = value },
-            });
+            animation.KeyFrames.Add(
+                new KeyFrame<T> { KeyTime = { Value = MediaTime.FromSeconds(time) }, Value = { Value = value } }
+            );
         }
 
-        ((IAnimatablePropertyAdapter)PropertyAdapters.PropertyAdapterFactory.CreateAdapter(property, property.GetOwnerObject()!))
-            .Animation = animation;
+        (
+            (IAnimatablePropertyAdapter)
+                PropertyAdapters.PropertyAdapterFactory.CreateAdapter(property, property.GetOwnerObject()!)
+        ).Animation = animation;
         return animation;
     }
 
@@ -957,7 +1116,12 @@ public sealed partial class ElementPanelTests
             Elements = elements;
             Tab = tab;
             View = new ElementPropertyTabView { DataContext = tab };
-            Window = new Window { Content = View, Width = 400, Height = 1000 };
+            Window = new Window
+            {
+                Content = View,
+                Width = 400,
+                Height = 1000,
+            };
             Window.Show();
             HeadlessTestHelpers.Render(4);
         }
@@ -987,8 +1151,14 @@ public sealed partial class ElementPanelTests
 
         public PlacementSectionViewModel Placement => Sections.OfType<PlacementSectionViewModel>().Single();
 
-        public ObjectRow[] EffectRows
-            => [.. View.GetVisualDescendants().OfType<ObjectListSection>().Single().GetVisualDescendants().OfType<ObjectRow>()];
+        public ObjectRow[] EffectRows =>
+            [
+                .. View.GetVisualDescendants()
+                    .OfType<ObjectListSection>()
+                    .Single()
+                    .GetVisualDescendants()
+                    .OfType<ObjectRow>(),
+            ];
 
         public static Task<Panel_> OpenAsync(Func<EngineObject> create, double start) => OpenAsync([create], start);
 
@@ -999,7 +1169,13 @@ public sealed partial class ElementPanelTests
             await TestReset.ResetShellAsync();
             (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("element-panel");
             for (int i = 0; i < creates.Length; i++)
-                await TestShell.AddElementAsync(editor, creates[i], MediaTime.FromSeconds(start), MediaTime.FromSeconds(2), i);
+                await TestShell.AddElementAsync(
+                    editor,
+                    creates[i],
+                    MediaTime.FromSeconds(start),
+                    MediaTime.FromSeconds(2),
+                    i
+                );
 
             Element[] elements = [.. scene.Children.OrderBy(element => element.ZIndex.Value)];
             var selection = (IEditorSelection)editor.GetService(typeof(IEditorSelection))!;
@@ -1013,14 +1189,16 @@ public sealed partial class ElementPanelTests
             return new Panel_(editor, elements, tab);
         }
 
-        public IEnumerable<string> FieldNames(int section)
-            => ((FieldsSectionViewModel)Sections[section]).Fields.Cast<PropertyEditorViewModel>().Select(field => field.HeaderWithoutUnit);
+        public IEnumerable<string> FieldNames(int section) =>
+            ((FieldsSectionViewModel)Sections[section])
+                .Fields.Cast<PropertyEditorViewModel>()
+                .Select(field => field.HeaderWithoutUnit);
 
         // The control of the field that edits property.
         public PropertyEditor Field(IProperty property) => Field(Editor(property));
 
-        public PropertyEditorViewModel Editor(IProperty property)
-            => (PropertyEditorViewModel)Tab.Items[0].Fields.Find(property.GetOwnerObject()!, property.Name)!;
+        public PropertyEditorViewModel Editor(IProperty property) =>
+            (PropertyEditorViewModel)Tab.Items[0].Fields.Find(property.GetOwnerObject()!, property.Name)!;
 
         public void Type(IProperty property, string text) => Type(Editor(property), text);
 
@@ -1058,8 +1236,9 @@ public sealed partial class ElementPanelTests
             Tab.Dispose();
         }
 
-        private PropertyEditor Field(PropertyEditorViewModel viewModel)
-            => View.GetVisualDescendants().OfType<PropertyEditor>()
+        private PropertyEditor Field(PropertyEditorViewModel viewModel) =>
+            View.GetVisualDescendants()
+                .OfType<PropertyEditor>()
                 .First(editor => ReferenceEquals(editor.DataContext, viewModel) && editor.IsEffectivelyVisible);
     }
 }

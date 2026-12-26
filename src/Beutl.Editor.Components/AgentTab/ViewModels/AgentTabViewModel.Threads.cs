@@ -31,23 +31,40 @@ internal sealed partial class AgentTabViewModel
         }
     }
 
-    public IReadOnlyList<AgentThreadRow> FilteredThreads { get; private set => Set(ref field, value); } = [];
-    public IReadOnlyList<AgentThreadRow> RecentThreads { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<AgentThreadRow> FilteredThreads
+    {
+        get;
+        private set => Set(ref field, value);
+    } = [];
+    public IReadOnlyList<AgentThreadRow> RecentThreads
+    {
+        get;
+        private set => Set(ref field, value);
+    } = [];
 
-    public string ThreadPinLabel => _selectedThread?.IsPinned == true ? AgentStrings.UnpinThread : AgentStrings.PinThread;
-    public string ThreadArchiveLabel => _selectedThread?.IsArchived == true ? AgentStrings.UnarchiveThread : AgentStrings.ArchiveThread;
+    public string ThreadPinLabel =>
+        _selectedThread?.IsPinned == true ? AgentStrings.UnpinThread : AgentStrings.PinThread;
+    public string ThreadArchiveLabel =>
+        _selectedThread?.IsArchived == true ? AgentStrings.UnarchiveThread : AgentStrings.ArchiveThread;
 
-    internal Task SetPinnedAsync(AgentThreadMetadata thread)
-        => ManageAsync(async ct => ReplaceThread(await _host.Runtime.SetPinnedAsync(_projectPath, thread.Id, !thread.IsPinned, ct)));
+    internal Task SetPinnedAsync(AgentThreadMetadata thread) =>
+        ManageAsync(async ct =>
+            ReplaceThread(await _host.Runtime.SetPinnedAsync(_projectPath, thread.Id, !thread.IsPinned, ct))
+        );
 
-    internal Task SetArchivedAsync(AgentThreadMetadata thread)
-        => ManageAsync(async ct => ReplaceThread(await _host.Runtime.SetArchivedAsync(_projectPath, thread.Id, !thread.IsArchived, ct)));
+    internal Task SetArchivedAsync(AgentThreadMetadata thread) =>
+        ManageAsync(async ct =>
+            ReplaceThread(await _host.Runtime.SetArchivedAsync(_projectPath, thread.Id, !thread.IsArchived, ct))
+        );
 
     public Task ToggleCurrentPinAsync() => _selectedThread is { } thread ? SetPinnedAsync(thread) : Task.CompletedTask;
-    public Task ToggleCurrentArchiveAsync() => _selectedThread is { } thread ? SetArchivedAsync(thread) : Task.CompletedTask;
+
+    public Task ToggleCurrentArchiveAsync() =>
+        _selectedThread is { } thread ? SetArchivedAsync(thread) : Task.CompletedTask;
 
     public bool IsRegeneratingTitle => _selectedThread is { } thread && _sessions.IsNaming(thread.Id);
-    public bool CanRegenerateTitle => CanManageSelected && !IsRegeneratingTitle && SelectedProvider?.IsAvailable == true;
+    public bool CanRegenerateTitle =>
+        CanManageSelected && !IsRegeneratingTitle && SelectedProvider?.IsAvailable == true;
 
     // A model takes its time, so the tab can be used meanwhile.
     public async Task RegenerateTitleAsync()
@@ -59,9 +76,7 @@ internal sealed partial class AgentTabViewModel
         {
             await _sessions.RegenerateTitleAsync(_host.Runtime, thread.Id, provider.Descriptor);
         }
-        catch (OperationCanceledException) when (_sessions.Lifetime.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (_sessions.Lifetime.IsCancellationRequested) { }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Could not regenerate the title of an agent thread.");
@@ -70,25 +85,34 @@ internal sealed partial class AgentTabViewModel
         }
     }
 
-    public Task ForkThreadAsync() => ManageAsync(async ct =>
-    {
-        if (_controller is { } controller && _selectedThread is { } source
-            && await controller.ForkThreadAsync(null, AgentThreadTitleGenerator.ForkTitle(source.Title), true, ct) is { } fork)
-            await LoadThreadAsync(fork, ct);
-    });
+    public Task ForkThreadAsync() =>
+        ManageAsync(async ct =>
+        {
+            if (
+                _controller is { } controller
+                && _selectedThread is { } source
+                && await controller.ForkThreadAsync(null, AgentThreadTitleGenerator.ForkTitle(source.Title), true, ct)
+                    is { } fork
+            )
+                await LoadThreadAsync(fork, ct);
+        });
 
     private void UpdateThreadRows()
     {
         var previous = _threadRows.ToDictionary(row => row.Thread.Id);
-        _threadRows = _threads.OrderByDescending(thread => thread.IsPinned).ThenByDescending(thread => thread.UpdatedAt).Select(thread =>
-        {
-            string provider = ProviderDisplayName(thread.ProviderId);
-            bool isSelected = _selectedThread?.Id == thread.Id;
-            var row = previous.GetValueOrDefault(thread.Id) ?? new AgentThreadRow(thread, provider, isSelected);
-            row.UpdateThread(thread, provider, isSelected);
-            row.UpdateState(_sessions.Find(thread.Id));
-            return row;
-        }).ToArray();
+        _threadRows = _threads
+            .OrderByDescending(thread => thread.IsPinned)
+            .ThenByDescending(thread => thread.UpdatedAt)
+            .Select(thread =>
+            {
+                string provider = ProviderDisplayName(thread.ProviderId);
+                bool isSelected = _selectedThread?.Id == thread.Id;
+                var row = previous.GetValueOrDefault(thread.Id) ?? new AgentThreadRow(thread, provider, isSelected);
+                row.UpdateThread(thread, provider, isSelected);
+                row.UpdateState(_sessions.Find(thread.Id));
+                return row;
+            })
+            .ToArray();
         var recent = _threadRows.Where(row => !row.Thread.IsArchived).Take(3).ToArray();
         if (!RecentThreads.SequenceEqual(recent))
             RecentThreads = recent;
@@ -96,8 +120,8 @@ internal sealed partial class AgentTabViewModel
         Notify(nameof(HasBackgroundThreadActivity), nameof(ThreadPickerTooltip));
     }
 
-    private string ProviderDisplayName(string id)
-        => _detectedProviders.FirstOrDefault(provider => provider.Descriptor.Id == id)?.Name ?? id;
+    private string ProviderDisplayName(string id) =>
+        _detectedProviders.FirstOrDefault(provider => provider.Descriptor.Id == id)?.Name ?? id;
 
     private void FilterThreadRows()
     {
@@ -105,12 +129,14 @@ internal sealed partial class AgentTabViewModel
         SearchWords words = SearchWords.Parse(term);
         var rows = _threadRows.Where(row => ShowArchived || !row.Thread.IsArchived);
         var filtered = rows.Where(row =>
-        {
-            _threadSnippets.TryGetValue(row.Thread.Id, out string? snippet);
-            row.MatchSnippet = snippet;
-            return string.IsNullOrEmpty(term) || snippet is not null
-                || words.Match(row.Thread.Title, row.ProviderName, row.Thread.ProviderId);
-        }).ToArray();
+            {
+                _threadSnippets.TryGetValue(row.Thread.Id, out string? snippet);
+                row.MatchSnippet = snippet;
+                return string.IsNullOrEmpty(term)
+                    || snippet is not null
+                    || words.Match(row.Thread.Title, row.ProviderName, row.Thread.ProviderId);
+            })
+            .ToArray();
         if (!FilteredThreads.SequenceEqual(filtered))
             FilteredThreads = filtered;
     }
@@ -125,7 +151,10 @@ internal sealed partial class AgentTabViewModel
         }
         if (!_disposed && ThreadSearch?.Trim() is { Length: > 0 } query)
         {
-            var cancellation = _threadSearchCancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, _sessions.Lifetime);
+            var cancellation = _threadSearchCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                _lifetime.Token,
+                _sessions.Lifetime
+            );
             _sessions.TrackMetadataWork(SearchThreadBodiesAsync(query, ShowArchived, cancellation));
         }
     }
@@ -149,9 +178,7 @@ internal sealed partial class AgentTabViewModel
                 FilterThreadRows();
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Could not search agent thread messages.");
@@ -167,7 +194,12 @@ internal sealed partial class AgentTabViewModel
     private void OnThreadStateChanged(Guid threadId)
     {
         _threadRows.FirstOrDefault(row => row.Thread.Id == threadId)?.UpdateState(_sessions.Find(threadId));
-        Notify(nameof(HasBackgroundThreadActivity), nameof(ThreadPickerTooltip), nameof(IsRegeneratingTitle), nameof(CanRegenerateTitle));
+        Notify(
+            nameof(HasBackgroundThreadActivity),
+            nameof(ThreadPickerTooltip),
+            nameof(IsRegeneratingTitle),
+            nameof(CanRegenerateTitle)
+        );
         UpdateNotificationHeader();
     }
 
@@ -194,12 +226,17 @@ internal sealed partial class AgentTabViewModel
             StartThreadBodySearch();
     }
 
-    private static AgentThreadMetadata MergeActivity(AgentThreadMetadata thread, DateTimeOffset? activity, DateTimeOffset? read)
-        => thread with
+    private static AgentThreadMetadata MergeActivity(
+        AgentThreadMetadata thread,
+        DateTimeOffset? activity,
+        DateTimeOffset? read
+    ) =>
+        thread with
         {
-            LastActivityAt = thread.LastActivityAt is null || activity > thread.LastActivityAt ? activity : thread.LastActivityAt,
+            LastActivityAt =
+                thread.LastActivityAt is null || activity > thread.LastActivityAt ? activity : thread.LastActivityAt,
             LastReadAt = thread.LastReadAt is null || read > thread.LastReadAt ? read : thread.LastReadAt,
-            UpdatedAt = activity is { } timestamp && timestamp > thread.UpdatedAt ? timestamp : thread.UpdatedAt
+            UpdatedAt = activity is { } timestamp && timestamp > thread.UpdatedAt ? timestamp : thread.UpdatedAt,
         };
 
     private int FindThreadIndex(Guid threadId)
@@ -251,18 +288,50 @@ internal sealed partial class AgentTabViewModel
 
 internal sealed class AgentThreadRow(AgentThreadMetadata thread, string providerName, bool selected) : AgentBindable
 {
-    public AgentThreadMetadata Thread { get; private set => Set(ref field, value); } = thread;
-    public string ProviderName { get; private set => Set(ref field, value); } = providerName;
-    public bool IsSelected { get; private set => Set(ref field, value); } = selected;
+    public AgentThreadMetadata Thread
+    {
+        get;
+        private set => Set(ref field, value);
+    } = thread;
+    public string ProviderName
+    {
+        get;
+        private set => Set(ref field, value);
+    } = providerName;
+    public bool IsSelected
+    {
+        get;
+        private set => Set(ref field, value);
+    } = selected;
     public string PinLabel => Thread.IsPinned ? AgentStrings.UnpinThread : AgentStrings.PinThread;
     public string ArchiveLabel => Thread.IsArchived ? AgentStrings.UnarchiveThread : AgentStrings.ArchiveThread;
     public bool IsUnread => !IsSelected && Thread.IsUnread;
-    public string? MatchSnippet { get; set => Set(ref field, value); }
+    public string? MatchSnippet
+    {
+        get;
+        set => Set(ref field, value);
+    }
     public string UpdatedAt => Thread.UpdatedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
-    public bool IsRunning { get; private set => Set(ref field, value); }
-    public bool NeedsAttention { get; private set => Set(ref field, value); }
-    public bool ShowsRunningIndicator { get; private set => Set(ref field, value); }
-    public bool CanDelete { get; private set => Set(ref field, value); } = true;
+    public bool IsRunning
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+    public bool NeedsAttention
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+    public bool ShowsRunningIndicator
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+    public bool CanDelete
+    {
+        get;
+        private set => Set(ref field, value);
+    } = true;
 
     internal void UpdateThread(AgentThreadMetadata metadata, string provider, bool isSelected)
     {

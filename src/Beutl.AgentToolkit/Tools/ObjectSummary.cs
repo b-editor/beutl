@@ -13,4 +13,5 @@ public sealed record ObjectSummary(
     bool IsFallback = false,
     string? FallbackReason = null,
     string? FallbackTypeName = null,
-    string? FallbackMessage = null);
+    string? FallbackMessage = null
+);

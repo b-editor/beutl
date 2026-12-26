@@ -9,5 +9,5 @@ public sealed record ElementSummary(
     string Length,
     int ZIndex,
     IReadOnlyList<ObjectSummary> Objects,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    int MarkerCount = 0);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int MarkerCount = 0
+);

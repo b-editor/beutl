@@ -20,8 +20,8 @@ public sealed partial class CSharpScriptDrawable : Drawable, IScriptCompilable
     private static ILogger? s_logger;
     private static ILogger Logger => Log.GetLoggerOnceConfigured(ref s_logger, typeof(CSharpScriptDrawable));
 
-    private static readonly ScriptOptions s_scriptOptions = ScriptOptions.Default
-        .AddReferences(typeof(CoreObject).Assembly, typeof(Drawable).Assembly, typeof(Enumerable).Assembly)
+    private static readonly ScriptOptions s_scriptOptions = ScriptOptions
+        .Default.AddReferences(typeof(CoreObject).Assembly, typeof(Drawable).Assembly, typeof(Enumerable).Assembly)
         .AddImports("System", "System.Linq", "Beutl.Graphics", "Beutl.Media", "Beutl.Media.Source");
 
     private const string DefaultScript = """
@@ -57,13 +57,19 @@ public sealed partial class CSharpScriptDrawable : Drawable, IScriptCompilable
     private static ScriptCompilationResult CompileScript(string script, out ScriptRunner<object>? runner)
     {
         runner = null;
-        if (string.IsNullOrWhiteSpace(script)) return ScriptCompilationResult.Compiled;
+        if (string.IsNullOrWhiteSpace(script))
+            return ScriptCompilationResult.Compiled;
 
         try
         {
-            var roslynScript = CSharpScript.Create<object>(script, s_scriptOptions, typeof(CSharpScriptDrawableGlobals));
+            var roslynScript = CSharpScript.Create<object>(
+                script,
+                s_scriptOptions,
+                typeof(CSharpScriptDrawableGlobals)
+            );
             var errors = SynchronousScriptCompiler.GetErrors(roslynScript);
-            if (errors.Count != 0) return ScriptCompilationResult.Fail(string.Join(Environment.NewLine, errors));
+            if (errors.Count != 0)
+                return ScriptCompilationResult.Fail(string.Join(Environment.NewLine, errors));
 
             runner = roslynScript.CreateDelegate();
             return ScriptCompilationResult.Compiled;
@@ -86,7 +92,8 @@ public sealed partial class CSharpScriptDrawable : Drawable, IScriptCompilable
         partial void PostReconcile(CSharpScriptDrawable obj, CompositionContext context)
         {
             // The generated reconciliation already detects changes to dimensions, the script and evaluated parameters.
-            if (_timeline.Update(obj, context)) Version++;
+            if (_timeline.Update(obj, context))
+                Version++;
 
             var fonts = context.Fonts;
             if (!ReferenceEquals(_fonts, fonts) || _fontRevision != fonts?.Revision)
@@ -96,7 +103,8 @@ public sealed partial class CSharpScriptDrawable : Drawable, IScriptCompilable
                 Version++;
             }
 
-            if (_compiledScript == Script) return;
+            if (_compiledScript == Script)
+                return;
 
             _compiledScript = Script;
             _lastDrawError = null;
@@ -105,8 +113,8 @@ public sealed partial class CSharpScriptDrawable : Drawable, IScriptCompilable
                 Logger.LogError("Failed to compile C# script drawable: {ErrorText}", compilation.Error);
         }
 
-        protected override Size MeasureCore(Size availableSize) => new(
-            ResolveDimension(Width, availableSize.Width), ResolveDimension(Height, availableSize.Height));
+        protected override Size MeasureCore(Size availableSize) =>
+            new(ResolveDimension(Width, availableSize.Width), ResolveDimension(Height, availableSize.Height));
 
         private static float ResolveDimension(float value, float available)
         {
@@ -117,11 +125,14 @@ public sealed partial class CSharpScriptDrawable : Drawable, IScriptCompilable
         protected override void OnDraw(GraphicsContext2D context)
         {
             Size size = MeasureCore(context.Size);
-            if (_runner is null || size.Width <= 0 || size.Height <= 0) return;
+            if (_runner is null || size.Width <= 0 || size.Height <= 0)
+                return;
 
-            context.DrawNode((Drawable: this, Size: size),
+            context.DrawNode(
+                (Drawable: this, Size: size),
                 static p => new ScriptRenderNode(p.Drawable, p.Size),
-                static (node, p) => node.Update(p.Drawable, p.Size));
+                static (node, p) => node.Update(p.Drawable, p.Size)
+            );
         }
 
         private (SKPicture? Picture, bool ClearsContent) Record(Size size)
@@ -163,7 +174,8 @@ public sealed partial class CSharpScriptDrawable : Drawable, IScriptCompilable
 
             public bool Update(Resource drawable, Size size)
             {
-                if (drawable.Compare(_drawable) && size == _size) return false;
+                if (drawable.Compare(_drawable) && size == _size)
+                    return false;
 
                 var (picture, clearsContent) = drawable.Record(size);
                 _picture?.Dispose();
@@ -177,24 +189,28 @@ public sealed partial class CSharpScriptDrawable : Drawable, IScriptCompilable
 
             public override void Process(RenderNodeContext context)
             {
-                if (_picture is not { } picture) return;
+                if (_picture is not { } picture)
+                    return;
 
-                context.Publish(context.PaintedSource(
-                    state: (Picture: picture, ClearsContent: _clearsContent),
-                    draw: static (canvas, _, _, state) =>
-                    {
-                        // A paint makes Skia replay the picture into a layer, so ClearRect only erases this drawable.
-                        using SKPaint? paint = state.ClearsContent ? new SKPaint() : null;
-                        canvas.Canvas.DrawPicture(state.Picture, paint);
-                    },
-                    fill: null,
-                    pen: null,
-                    outputBounds: new Rect(_size),
-                    hitTest: RenderHitTestContract.OutputBounds,
-                    scale: RenderScaleContract.Vector,
-                    directReplayAtExactIntegerReduction: false,
-                    supportsDirectDstOut: false,
-                    resources: [context.Borrow(picture)]));
+                context.Publish(
+                    context.PaintedSource(
+                        state: (Picture: picture, ClearsContent: _clearsContent),
+                        draw: static (canvas, _, _, state) =>
+                        {
+                            // A paint makes Skia replay the picture into a layer, so ClearRect only erases this drawable.
+                            using SKPaint? paint = state.ClearsContent ? new SKPaint() : null;
+                            canvas.Canvas.DrawPicture(state.Picture, paint);
+                        },
+                        fill: null,
+                        pen: null,
+                        outputBounds: new Rect(_size),
+                        hitTest: RenderHitTestContract.OutputBounds,
+                        scale: RenderScaleContract.Vector,
+                        directReplayAtExactIntegerReduction: false,
+                        supportsDirectDstOut: false,
+                        resources: [context.Borrow(picture)]
+                    )
+                );
             }
 
             protected override void OnDispose(bool disposing)

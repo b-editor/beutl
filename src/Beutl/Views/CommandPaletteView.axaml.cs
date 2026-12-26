@@ -16,7 +16,8 @@ namespace Beutl.Views;
 
 public partial class CommandPaletteView : UserControl
 {
-    private INotificationService Notifications => (DataContext as CommandPaletteViewModel)?.Notifications
+    private INotificationService Notifications =>
+        (DataContext as CommandPaletteViewModel)?.Notifications
         ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
     private const int PageStep = 8;
@@ -45,13 +46,10 @@ public partial class CommandPaletteView : UserControl
         if (DataContext is CommandPaletteViewModel viewModel)
         {
             // Skip(1) で初期値の false を読み飛ばし、購読セット時にフォーカス操作を行わないようにする。
-            viewModel.IsOpen
-                .Skip(1)
-                .Subscribe(HandleIsOpenChanged)
-                .AddTo(_disposables);
+            viewModel.IsOpen.Skip(1).Subscribe(HandleIsOpenChanged).AddTo(_disposables);
 
-            viewModel.Prompt
-                .Skip(1)
+            viewModel
+                .Prompt.Skip(1)
                 .Where(prompt => prompt is not null)
                 .Subscribe(_ => FocusQuery())
                 .AddTo(_disposables);
@@ -75,49 +73,60 @@ public partial class CommandPaletteView : UserControl
             WeakReference<IInputElement>? captured = _previouslyFocused;
             _previouslyFocused = null;
 
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (DataContext is CommandPaletteViewModel { IsOpen.Value: true })
-                    return;
-
-                // Focus that moved outside the palette is not taken back (e.g. a dialog a command opened).
-                IInputElement? current = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
-                if (current is Visual currentVisual
-                    && currentVisual.FindAncestorOfType<CommandPaletteView>(includeSelf: true) is null)
+            Dispatcher.UIThread.Post(
+                () =>
                 {
-                    return;
-                }
+                    if (DataContext is CommandPaletteViewModel { IsOpen.Value: true })
+                        return;
 
-                if (captured is not null
-                    && captured.TryGetTarget(out IInputElement? target)
-                    && target is Visual { IsEffectivelyVisible: true } visual
-                    && TopLevel.GetTopLevel(visual) is not null
-                    && target.Focus())
-                {
-                    return;
-                }
+                    // Focus that moved outside the palette is not taken back (e.g. a dialog a command opened).
+                    IInputElement? current = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+                    if (
+                        current is Visual currentVisual
+                        && currentVisual.FindAncestorOfType<CommandPaletteView>(includeSelf: true) is null
+                    )
+                    {
+                        return;
+                    }
 
-                Control? windowView = CommandWindowView.Find(this);
-                if (windowView is null || !windowView.Focus())
-                {
-                    _logger.LogWarning(
-                        "Failed to restore focus after command palette closed (windowViewFound={Found}). Ctrl+Shift+P may stop responding.",
-                        windowView is not null);
-                }
-            }, DispatcherPriority.Background);
+                    if (
+                        captured is not null
+                        && captured.TryGetTarget(out IInputElement? target)
+                        && target is Visual { IsEffectivelyVisible: true } visual
+                        && TopLevel.GetTopLevel(visual) is not null
+                        && target.Focus()
+                    )
+                    {
+                        return;
+                    }
+
+                    Control? windowView = CommandWindowView.Find(this);
+                    if (windowView is null || !windowView.Focus())
+                    {
+                        _logger.LogWarning(
+                            "Failed to restore focus after command palette closed (windowViewFound={Found}). Ctrl+Shift+P may stop responding.",
+                            windowView is not null
+                        );
+                    }
+                },
+                DispatcherPriority.Background
+            );
         }
     }
 
     private void FocusQuery()
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (DataContext is CommandPaletteViewModel { IsOpen.Value: true })
+        Dispatcher.UIThread.Post(
+            () =>
             {
-                QueryTextBox.Focus();
-                QueryTextBox.SelectAll();
-            }
-        }, DispatcherPriority.Background);
+                if (DataContext is CommandPaletteViewModel { IsOpen.Value: true })
+                {
+                    QueryTextBox.Focus();
+                    QueryTextBox.SelectAll();
+                }
+            },
+            DispatcherPriority.Background
+        );
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -130,7 +139,8 @@ public partial class CommandPaletteView : UserControl
         if (TopLevel.GetTopLevel(this) is { } topLevel)
         {
             // GetObservable は購読時に現在値を即座に発火するため、初期 Width 設定もこの購読に任せる。
-            topLevel.GetObservable(BoundsProperty)
+            topLevel
+                .GetObservable(BoundsProperty)
                 .Subscribe(bounds => UpdatePaletteWidth(bounds.Width))
                 .AddTo(_visualTreeDisposables);
         }
@@ -243,8 +253,11 @@ public partial class CommandPaletteView : UserControl
 
         // 別アイテム上でダブルクリックされた場合に SelectedItem の更新が
         // 反映される前に実行してしまわないよう、起点アイテムから VM を取り出す。
-        if (e.Source is Visual source
-            && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: CommandPaletteItemViewModel item })
+        if (
+            e.Source is Visual source
+            && source.FindAncestorOfType<ListBoxItem>(includeSelf: true)
+                is { DataContext: CommandPaletteItemViewModel item }
+        )
         {
             viewModel.SelectedCommand.Value = item;
             e.Handled = true;
@@ -286,10 +299,12 @@ public partial class CommandPaletteView : UserControl
 
     private async void OnChoicesDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (DataContext is CommandPaletteViewModel { Prompt.Value: { } prompt } viewModel
+        if (
+            DataContext is CommandPaletteViewModel { Prompt.Value: { } prompt } viewModel
             && e.Source is Visual source
-            && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is
-            { DataContext: CommandPaletteChoiceViewModel choice })
+            && source.FindAncestorOfType<ListBoxItem>(includeSelf: true)
+                is { DataContext: CommandPaletteChoiceViewModel choice }
+        )
         {
             prompt.SelectedChoice.Value = choice;
             e.Handled = true;

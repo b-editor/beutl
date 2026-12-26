@@ -7,8 +7,10 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 // AudioEffectEditor, FilterEffectEditor and TransformEditor.
 public partial class EffectEditorHeaderButtons : UserControl
 {
-    public static readonly RoutedEvent<RoutedEventArgs> ClickEvent =
-        RoutedEvent.Register<EffectEditorHeaderButtons, RoutedEventArgs>(nameof(Click), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<RoutedEventArgs> ClickEvent = RoutedEvent.Register<
+        EffectEditorHeaderButtons,
+        RoutedEventArgs
+    >(nameof(Click), RoutingStrategies.Bubble);
 
     public EffectEditorHeaderButtons()
     {

@@ -95,7 +95,8 @@ internal sealed class EditorClockImpl : IEditorClock, IDisposable
 
     private void AddEnd(MediaTime end)
     {
-        if (_endCounts.TryGetValue(end, out int count)) _endCounts[end] = count + 1;
+        if (_endCounts.TryGetValue(end, out int count))
+            _endCounts[end] = count + 1;
         else
         {
             _endCounts.Add(end, 1);
@@ -105,7 +106,8 @@ internal sealed class EditorClockImpl : IEditorClock, IDisposable
 
     private void RemoveEnd(MediaTime end)
     {
-        if (_endCounts[end] > 1) _endCounts[end]--;
+        if (_endCounts[end] > 1)
+            _endCounts[end]--;
         else
         {
             _endCounts.Remove(end);

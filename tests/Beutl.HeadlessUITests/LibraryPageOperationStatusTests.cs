@@ -1,15 +1,12 @@
 ﻿using System.Reactive.Linq;
-
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
-
 using Beutl.Pages.ExtensionsPages;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.ExtensionsPages;
-
 using Reactive.Bindings;
 
 namespace Beutl.HeadlessUITests;
@@ -23,12 +20,13 @@ public class LibraryPageOperationStatusTests
         using var viewModel = new StubUserPackageViewModel();
         var page = new LibraryPage();
         var template = (IDataTemplate)page.Resources["UserPackageItemTemplate"]!;
-        Control content = new ContentPresenter
+        Control content = new ContentPresenter { Content = viewModel, ContentTemplate = template };
+        var window = new Window
         {
-            Content = viewModel,
-            ContentTemplate = template,
+            Content = content,
+            Width = 800,
+            Height = 300,
         };
-        var window = new Window { Content = content, Width = 800, Height = 300 };
 
         try
         {
@@ -41,7 +39,11 @@ public class LibraryPageOperationStatusTests
             Assert.That(
                 buttons.Any(x => x.Command is null && Equals(x.Content, "Updating")),
                 Is.True,
-                string.Join(Environment.NewLine, buttons.Select(x => $"Name={x.Name}; Content={x.Content}; Command={x.Command}; Classes={x.Classes}")));
+                string.Join(
+                    Environment.NewLine,
+                    buttons.Select(x => $"Name={x.Name}; Content={x.Content}; Command={x.Command}; Classes={x.Classes}")
+                )
+            );
             Button statusButton = buttons.Single(x => x.Command is null && Equals(x.Content, "Updating"));
 
             Assert.That(statusButton.Classes, Does.Not.Contain("transparent"));

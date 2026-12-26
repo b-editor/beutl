@@ -22,20 +22,11 @@ public sealed class RenderResourceSlotTests
         var reached = new List<string>();
         var session = new RenderExecutionSessionToken();
 
-        Assert.That(
-            () => session.RunAndComplete(() =>
-                session.UseResource(
-                    slot,
-                    bindings,
-                    outer =>
+        Assert.That(() => session.RunAndComplete(() => session.UseResource(slot, bindings, outer =>
                     {
                         reached.Add("outer:" + outer.Name);
-                        session.UseResource(
-                            slot,
-                            bindings,
-                            inner => reached.Add("inner:" + inner.Name));
-                    })),
-            Throws.Nothing);
+                        session.UseResource(slot, bindings, inner => reached.Add("inner:" + inner.Name));
+                    })), Throws.Nothing);
 
         Assert.That(reached, Is.EqualTo(new[] { "outer:shared", "inner:shared" }));
     }
@@ -65,7 +56,8 @@ public sealed class RenderResourceSlotTests
             Assert.That(
                 slotBytes,
                 Is.LessThanOrEqualTo(tokenBytes),
-                "resolving a typed slot must not project every binding into a temporary resource array");
+                "resolving a typed slot must not project every binding into a temporary resource array"
+            );
         }
         finally
         {
@@ -92,15 +84,13 @@ public sealed class RenderResourceSlotTests
         try
         {
             InvalidOperationException? caught = Assert.Throws<InvalidOperationException>(() =>
-                session.UseResource(
-                    slot,
-                    bindings,
-                    value =>
-                    {
-                        authorizedInside = session.IsResourceAuthorized(value);
-                        stateInside = token.OwnershipState;
-                        throw failure;
-                    }));
+                session.UseResource(slot, bindings, value =>
+                {
+                    authorizedInside = session.IsResourceAuthorized(value);
+                    stateInside = token.OwnershipState;
+                    throw failure;
+                })
+            );
 
             Assert.Multiple(() =>
             {
@@ -132,7 +122,8 @@ public sealed class RenderResourceSlotTests
             Assert.That(payload.DisposeCalls, Is.EqualTo(1));
             Assert.That(
                 () => slot.Bind(token),
-                Throws.InvalidOperationException.With.Message.Contains("cannot be bound"));
+                Throws.InvalidOperationException.With.Message.Contains("cannot be bound")
+            );
         });
     }
 

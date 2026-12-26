@@ -17,6 +17,7 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
     // leaves alpha 128, an in-place round trip composites 128 over 128 and leaves alpha ~192.
     private static readonly Color s_markColor = Color.FromArgb(128, 255, 0, 0);
     private const byte RoundTripAlpha = 192;
+
     // Well above the fringe a resampled round trip leaves around the mark, well below a real copy.
     private const byte StrayAlpha = 64;
 
@@ -59,12 +60,16 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
             ?? throw new AssertionException("The nested raw target work produced no bitmap.");
         var sample = bitmap.SKBitmap.GetPixel(
             (int)(s_mark.Center.X - rasterization.Bounds.X),
-            (int)(s_mark.Center.Y - rasterization.Bounds.Y));
+            (int)(s_mark.Center.Y - rasterization.Bounds.Y)
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(node.NestedExecutions, Is.EqualTo(1),
-                "A raw target scope must let its replayed subtree perform nested target work.");
+            Assert.That(
+                node.NestedExecutions,
+                Is.EqualTo(1),
+                "A raw target scope must let its replayed subtree perform nested target work."
+            );
             Assert.That(sample.Red, Is.EqualTo(byte.MaxValue));
             Assert.That(sample.Alpha, Is.EqualTo(byte.MaxValue));
         });
@@ -74,17 +79,20 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
     public void RawTargetScope_RemainsAnOpaqueExternalBarrierWhileNestingIsAllowed()
     {
         using var node = new NestedRawCommandNode();
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            targetDomain: s_domain));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(RenderIntent.Preview, RenderRequestPurpose.Frame, targetDomain: s_domain)
+        );
 
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
-        RenderFragmentReference scope = graph.Fragments
-            .Single(static reference => reference.Kind == RenderFragmentKind.RawTargetScope);
+        RenderFragmentReference scope = graph.Fragments.Single(static reference =>
+            reference.Kind == RenderFragmentKind.RawTargetScope
+        );
 
-        Assert.That(scope.HasOpaqueExternalWork, Is.True,
-            "Nested target work must not relax the raw scope's opaque-external barrier.");
+        Assert.That(
+            scope.HasOpaqueExternalWork,
+            Is.True,
+            "Nested target work must not relax the raw scope's opaque-external barrier."
+        );
     }
 
     [Test]
@@ -92,9 +100,7 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
     {
         using var root = new ContainerRenderNode();
         root.AddChild(new MarkNode());
-        var scope = new TransformRenderNode(
-            Matrix.CreateTranslation(Shift, 0),
-            TransformOperator.Append);
+        var scope = new TransformRenderNode(Matrix.CreateTranslation(Shift, 0), TransformOperator.Append);
         // Local (-10, 0, 64, 64) covers the whole target, so the round trip must land in place.
         scope.AddChild(new CaptureRoundTripNode(new Rect(-Shift, 0, s_domain.Width, s_domain.Height)));
         root.AddChild(scope);
@@ -112,7 +118,8 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
         root.AddChild(new MarkNode());
         var scope = new TransformRenderNode(
             Matrix.CreateScale(2, 2) * Matrix.CreateTranslation(Shift, 0),
-            TransformOperator.Append);
+            TransformOperator.Append
+        );
         // Local (-5, 0, 32, 32) covers the whole target, so the round trip must land in place.
         scope.AddChild(new CaptureRoundTripNode(new Rect(-5, 0, 32, 32)));
         root.AddChild(scope);
@@ -128,9 +135,7 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
     {
         using var root = new ContainerRenderNode();
         root.AddChild(new MarkNode());
-        var scope = new TransformRenderNode(
-            Matrix.CreateScale(2, 2),
-            TransformOperator.Append);
+        var scope = new TransformRenderNode(Matrix.CreateScale(2, 2), TransformOperator.Append);
         // Local (0, 0, 32, 32) covers the whole target, so the round trip must land in place.
         scope.AddChild(new CaptureRoundTripNode(new Rect(0, 0, 32, 32)));
         root.AddChild(scope);
@@ -141,9 +146,7 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
         Bitmap bitmap = rasterization.Bitmap
             ?? throw new AssertionException("The scaled target capture produced no bitmap.");
         var origin = new PixelPoint((int)rasterization.Bounds.X, (int)rasterization.Bounds.Y);
-        var mark = bitmap.SKBitmap.GetPixel(
-            (int)s_mark.Center.X - origin.X,
-            (int)s_mark.Center.Y - origin.Y);
+        var mark = bitmap.SKBitmap.GetPixel((int)s_mark.Center.X - origin.X, (int)s_mark.Center.Y - origin.Y);
 
         // A capture taken below the target's supply comes back through a 2x upsample, which leaves a
         // one-pixel fringe of half the mark's alpha around it.
@@ -161,10 +164,16 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(mark.Alpha, Is.EqualTo(RoundTripAlpha).Within(8),
-                "Replaying a capture of the target back into the same place must reproduce the mark there.");
-            Assert.That(fringe, Is.Zero,
-                "A capture under a scaled target must materialize at the target's own pixel supply.");
+            Assert.That(
+                mark.Alpha,
+                Is.EqualTo(RoundTripAlpha).Within(8),
+                "Replaying a capture of the target back into the same place must reproduce the mark there."
+            );
+            Assert.That(
+                fringe,
+                Is.Zero,
+                "A capture under a scaled target must materialize at the target's own pixel supply."
+            );
         });
     }
 
@@ -175,9 +184,7 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
     {
         using var root = new ContainerRenderNode();
         root.AddChild(new MarkNode());
-        var scope = new TransformRenderNode(
-            Matrix.CreateScale(scale, scale),
-            TransformOperator.Append);
+        var scope = new TransformRenderNode(Matrix.CreateScale(scale, scale), TransformOperator.Append);
         var snapshot = new SnapshotBackdropRenderNode();
         scope.AddChild(snapshot);
         scope.AddChild(new DrawBackdropRenderNode(snapshot, s_domain));
@@ -189,9 +196,7 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
         Bitmap bitmap = rasterization.Bitmap
             ?? throw new AssertionException("The degenerate backdrop round trip produced no bitmap.");
         var origin = new PixelPoint((int)rasterization.Bounds.X, (int)rasterization.Bounds.Y);
-        var mark = bitmap.SKBitmap.GetPixel(
-            (int)s_mark.Center.X - origin.X,
-            (int)s_mark.Center.Y - origin.Y);
+        var mark = bitmap.SKBitmap.GetPixel((int)s_mark.Center.X - origin.X, (int)s_mark.Center.Y - origin.Y);
 
         int ink = 0;
         for (int y = 0; y < bitmap.Height; y++)
@@ -207,10 +212,12 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(mark.Alpha, Is.EqualTo(s_markColor.A),
-                "A backdrop under a degenerate transform must leave the rest of the frame untouched.");
-            Assert.That(ink, Is.Zero,
-                "A capture with no readable preimage must contribute no pixels.");
+            Assert.That(
+                mark.Alpha,
+                Is.EqualTo(s_markColor.A),
+                "A backdrop under a degenerate transform must leave the rest of the frame untouched."
+            );
+            Assert.That(ink, Is.Zero, "A capture with no readable preimage must contribute no pixels.");
         });
     }
 
@@ -221,14 +228,13 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
     public void BuiltInBackdropCapture_UnderAnAnisotropicTargetTransform_UsesTheFinerAxis(
         float scaleX,
         float scaleY,
-        float maximumSingularValue)
+        float maximumSingularValue
+    )
     {
         var domain = new Rect(0, 0, 64, 64);
         Matrix transform = Matrix.CreateScale(scaleX, scaleY);
         using var root = new ContainerRenderNode();
-        var scope = new TransformRenderNode(
-            transform,
-            TransformOperator.Append);
+        var scope = new TransformRenderNode(transform, TransformOperator.Append);
         var probe = new CaptureSizeProbeNode();
         scope.AddChild(probe);
         scope.AddChild(new DrawBackdropRenderNode(probe, domain));
@@ -242,15 +248,20 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(probe.CapturedDensity, Is.EqualTo(maximumSingularValue).Within(1e-4f),
-                "A capture preserving the target's supply must retain the affine transform's maximum singular value.");
+            Assert.That(
+                probe.CapturedDensity,
+                Is.EqualTo(maximumSingularValue).Within(1e-4f),
+                "A capture preserving the target's supply must retain the affine transform's maximum singular value."
+            );
             Assert.That(probe.CapturedDeviceSize, Is.EqualTo(expectedFootprint.Size));
             Assert.That(
                 expectedFootprint.Width,
-                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+            );
             Assert.That(
                 expectedFootprint.Height,
-                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+            );
         });
     }
 
@@ -278,18 +289,28 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
         PixelRect unclampedFootprint = PixelRect.FromRect(captureBounds, maximumSingularValue);
         Assert.Multiple(() =>
         {
-            Assert.That(unclampedFootprint.Height, Is.GreaterThan(BufferDimensionBudget.EngineCeiling.MaxDimension),
-                "The fixture must ask for a footprint the engine ceiling refuses, or nothing is clamped.");
-            Assert.That(probe.CapturedDensity, Is.EqualTo(expectedDensity).Within(1e-4f),
+            Assert.That(
+                unclampedFootprint.Height,
+                Is.GreaterThan(BufferDimensionBudget.EngineCeiling.MaxDimension),
+                "The fixture must ask for a footprint the engine ceiling refuses, or nothing is clamped."
+            );
+            Assert.That(
+                probe.CapturedDensity,
+                Is.EqualTo(expectedDensity).Within(1e-4f),
                 "Only a density taken from the maximum singular value overflows here - the coarser axis and "
-                + "the two axes' geometric mean both fit unclamped and would have been reported unreduced.");
+                    + "the two axes' geometric mean both fit unclamped and would have been reported unreduced."
+            );
             Assert.That(probe.CapturedDensity, Is.LessThan(maximumSingularValue));
             Assert.That(probe.CapturedDeviceSize, Is.EqualTo(expectedFootprint.Size));
-            Assert.That(expectedFootprint.Height, Is.EqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension),
-                "The clamp must give up only what the ceiling costs, leaving the limiting axis against it.");
+            Assert.That(
+                expectedFootprint.Height,
+                Is.EqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension),
+                "The clamp must give up only what the ceiling costs, leaving the limiting axis against it."
+            );
             Assert.That(
                 expectedFootprint.Width,
-                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+            );
         });
     }
 
@@ -299,9 +320,7 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
         var domain = new Rect(0, 0, 256, 128);
         var transform = new Matrix(1, 1, 0, 1, 0, 0);
         using var root = new ContainerRenderNode();
-        var scope = new TransformRenderNode(
-            transform,
-            TransformOperator.Append);
+        var scope = new TransformRenderNode(transform, TransformOperator.Append);
         var probe = new CaptureSizeProbeNode();
         scope.AddChild(probe);
         scope.AddChild(new DrawBackdropRenderNode(probe, domain));
@@ -337,21 +356,28 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
         scope.AddChild(new DrawBackdropRenderNode(probe, domain));
         root.AddChild(scope);
         var factory = new FailureTestTargetFactory();
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = domain,
-            OutputScale = 1,
-            CacheOptions = RenderCacheOptions.Disabled,
-        }, factory);
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = domain,
+                OutputScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+            },
+            factory
+        );
 
         NotSupportedException? failure = Assert.Throws<NotSupportedException>(() => renderer.Rasterize());
 
         Assert.Multiple(() =>
         {
             Assert.That(failure!.Message, Does.Contain("perspective"));
-            Assert.That(factory.CreateCalls, Is.EqualTo(1),
-                "only the root execution target may be acquired before perspective capture rejection");
+            Assert.That(
+                factory.CreateCalls,
+                Is.EqualTo(1),
+                "only the root execution target may be acquired before perspective capture rejection"
+            );
             Assert.That(probe.CapturedDeviceSize, Is.EqualTo(default(PixelSize)));
         });
     }
@@ -376,9 +402,7 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
         Bitmap bitmap = rasterization.Bitmap
             ?? throw new AssertionException("The offset target capture produced no bitmap.");
         var origin = new PixelPoint((int)rasterization.Bounds.X, (int)rasterization.Bounds.Y);
-        var mark = bitmap.SKBitmap.GetPixel(
-            (int)s_mark.Center.X - origin.X,
-            (int)s_mark.Center.Y - origin.Y);
+        var mark = bitmap.SKBitmap.GetPixel((int)s_mark.Center.X - origin.X, (int)s_mark.Center.Y - origin.Y);
 
         // A resampled round trip bleeds a pixel or so past the mark.
         var tolerated = s_mark.Inflate(2);
@@ -396,10 +420,12 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(mark.Alpha, Is.EqualTo(RoundTripAlpha).Within(8),
-                "Replaying a capture of the target back into the same place must reproduce the mark there.");
-            Assert.That(strays, Is.Zero,
-                "The captured copy must not land displaced from the region it was read from.");
+            Assert.That(
+                mark.Alpha,
+                Is.EqualTo(RoundTripAlpha).Within(8),
+                "Replaying a capture of the target back into the same place must reproduce the mark there."
+            );
+            Assert.That(strays, Is.Zero, "The captured copy must not land displaced from the region it was read from.");
         });
     }
 
@@ -419,52 +445,68 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
     /// planning asked for. Leaving the allocator implicit measures it against whatever this machine's GPU can
     /// attach instead, and a capture clamped to the engine ceiling is past what several devices allow.
     /// </remarks>
-    private static RenderNodeRenderer CreateProbeRenderer(RenderNode node, Rect domain)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = domain,
-            OutputScale = 1,
-            CacheOptions = RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateProbeRenderer(RenderNode node, Rect domain) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = domain,
+                OutputScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_domain,
-            OutputScale = 1,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_domain,
+                OutputScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
 
     private sealed class MarkNode : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-                "capture-offset-mark",
-                static (session, _) =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(s_mark);
-                    output.Canvas.Use(static canvas => canvas.Clear(s_markColor));
-                    session.Publish(output);
-                },
-                OpaqueRenderBoundsContract.Source(s_mark),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale)));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.Create(
+                        "capture-offset-mark",
+                        static (session, _) =>
+                        {
+                            using OpaqueRenderOutput output = session.CreateOutput(s_mark);
+                            output.Canvas.Use(static canvas => canvas.Clear(s_markColor));
+                            session.Publish(output);
+                        },
+                        OpaqueRenderBoundsContract.Source(s_mark),
+                        RenderHitTestContract.OutputBounds,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.MaterializeAtWorkingScale
+                    )
+                )
+            );
     }
 
     private sealed class RawReplayNode : ContainerRenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.RawTargetScope(
-                context.Inputs.Single(),
-                RawTargetScopeDescription.Create(
-                    0,
-                    static (session, _) => session.ReplayInput(),
-                    RenderBoundsContract.FullInput,
-                    RenderHitTestContract.AnyInput,
-                    RenderScaleContract.PreserveInputSupply)));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(
+                context.RawTargetScope(
+                    context.Inputs.Single(),
+                    RawTargetScopeDescription.Create(
+                        0,
+                        static (session, _) => session.ReplayInput(),
+                        RenderBoundsContract.FullInput,
+                        RenderHitTestContract.AnyInput,
+                        RenderScaleContract.PreserveInputSupply
+                    )
+                )
+            );
     }
 
     private sealed class NestedRawCommandNode : RenderNode
@@ -473,21 +515,28 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
 
         public override void Process(RenderNodeContext context)
         {
-            RenderFragmentHandle nested = context.RawTargetCommand(RawTargetCommandDescription.CreateRequestLocal(
-                session =>
-                {
-                    NestedExecutions++;
-                    session.Canvas.Clear(Colors.Red);
-                },
-                s_domain,
-                RenderHitTestContract.OutputBounds));
-            context.Publish(context.RawTargetScope(
-                nested,
-                RawTargetScopeDescription.CreateRequestLocal(
-                    static session => session.ReplayInput(),
-                    RenderBoundsContract.FullInput,
-                    RenderHitTestContract.AnyInput,
-                    RenderScaleContract.PreserveInputSupply)));
+            RenderFragmentHandle nested = context.RawTargetCommand(
+                RawTargetCommandDescription.CreateRequestLocal(
+                    session =>
+                    {
+                        NestedExecutions++;
+                        session.Canvas.Clear(Colors.Red);
+                    },
+                    s_domain,
+                    RenderHitTestContract.OutputBounds
+                )
+            );
+            context.Publish(
+                context.RawTargetScope(
+                    nested,
+                    RawTargetScopeDescription.CreateRequestLocal(
+                        static session => session.ReplayInput(),
+                        RenderBoundsContract.FullInput,
+                        RenderHitTestContract.AnyInput,
+                        RenderScaleContract.PreserveInputSupply
+                    )
+                )
+            );
         }
     }
 
@@ -495,11 +544,14 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
     {
         public override void Process(RenderNodeContext context)
         {
-            RenderFragmentHandle capture = context.TargetCapture(TargetCaptureDescription.Create(
-                TargetRegion.Region(captureBounds),
-                captureBounds,
-                RenderHitTestContract.OutputBounds,
-                TargetCaptureScaleContract.PreserveTargetSupply));
+            RenderFragmentHandle capture = context.TargetCapture(
+                TargetCaptureDescription.Create(
+                    TargetRegion.Region(captureBounds),
+                    captureBounds,
+                    RenderHitTestContract.OutputBounds,
+                    TargetCaptureScaleContract.PreserveTargetSupply
+                )
+            );
             context.Publish(context.ContributeValues(capture));
         }
     }

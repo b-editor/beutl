@@ -3,7 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Text.Unicode;
-
 using Beutl.Converters;
 using Beutl.Utilities;
 
@@ -13,14 +12,13 @@ namespace Beutl.Graphics;
 [TypeConverter(typeof(VectorConverter))]
 public readonly struct Vector(float x, float y)
     : IEquatable<Vector>,
-      IParsable<Vector>,
-      ISpanParsable<Vector>,
-      ISpanFormattable,
-      IUtf8SpanFormattable,
-      IUtf8SpanParsable<Vector>,
-      ITupleConvertible<Vector, float>
+        IParsable<Vector>,
+        ISpanParsable<Vector>,
+        ISpanFormattable,
+        IUtf8SpanFormattable,
+        IUtf8SpanParsable<Vector>,
+        ITupleConvertible<Vector, float>
 {
-
     public float X { get; } = x;
 
     public float Y { get; } = y;
@@ -108,12 +106,15 @@ public readonly struct Vector(float x, float y)
 
     public static Vector Parse(ReadOnlySpan<char> s, IFormatProvider? provider)
     {
-        using (var tokenizer = new RefStringTokenizer(s, provider ?? CultureInfo.InvariantCulture, exceptionMessage: "Invalid Vector."))
+        using (
+            var tokenizer = new RefStringTokenizer(
+                s,
+                provider ?? CultureInfo.InvariantCulture,
+                exceptionMessage: "Invalid Vector."
+            )
+        )
         {
-            return new Vector(
-                tokenizer.ReadSingle(),
-                tokenizer.ReadSingle()
-            );
+            return new Vector(tokenizer.ReadSingle(), tokenizer.ReadSingle());
         }
     }
 
@@ -182,8 +183,7 @@ public readonly struct Vector(float x, float y)
     /// <returns>True if vectors are nearly equal.</returns>
     public bool NearlyEquals(Vector other)
     {
-        return MathUtilities.AreClose(X, other.X) &&
-               MathUtilities.AreClose(Y, other.Y);
+        return MathUtilities.AreClose(X, other.X) && MathUtilities.AreClose(Y, other.Y);
     }
 
     public override bool Equals(object? obj)
@@ -296,7 +296,12 @@ public readonly struct Vector(float x, float y)
         self = new Vector(tuple[0], tuple[1]);
     }
 
-    public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+    public bool TryFormat(
+        Span<byte> utf8Destination,
+        out int bytesWritten,
+        ReadOnlySpan<char> format = default,
+        IFormatProvider? provider = null
+    )
     {
         char separator = TokenizerHelper.GetSeparatorFromFormatProvider(provider);
         return Utf8.TryWrite(utf8Destination, provider, $"{X}{separator} {Y}", out bytesWritten);
@@ -321,7 +326,12 @@ public readonly struct Vector(float x, float y)
         }
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format = default,
+        IFormatProvider? provider = null
+    )
     {
         char separator = TokenizerHelper.GetSeparatorFromFormatProvider(provider);
         return MemoryExtensions.TryWrite(destination, provider, $"{X}{separator} {Y}", out charsWritten);

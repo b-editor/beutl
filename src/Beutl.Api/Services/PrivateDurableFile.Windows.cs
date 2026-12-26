@@ -57,11 +57,22 @@ internal static partial class PrivateDurableFile
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
-    private static extern SafeFileHandle CreateFileW(string fileName, uint access, uint share, nint security,
-        uint disposition, uint flags, nint template);
+    private static extern SafeFileHandle CreateFileW(
+        string fileName,
+        uint access,
+        uint share,
+        nint security,
+        uint disposition,
+        uint flags,
+        nint template
+    );
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern unsafe bool SetFileInformationByHandle(SafeFileHandle handle, int informationClass,
-        void* information, uint length);
+    private static extern unsafe bool SetFileInformationByHandle(
+        SafeFileHandle handle,
+        int informationClass,
+        void* information,
+        uint length
+    );
 }

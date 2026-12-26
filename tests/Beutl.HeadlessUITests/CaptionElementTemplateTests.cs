@@ -36,19 +36,25 @@ public class CaptionElementTemplateTests
         CaptionCatalog catalog = CaptionCatalog.ComposeWithDefaultElementFactory(
             "Default",
             [zulu, shape, alpha],
-            new DefaultTextCaptionElementFactory(Beutl.Media.FontFamily.Default));
+            new DefaultTextCaptionElementFactory(Beutl.Media.FontFamily.Default)
+        );
         IReadOnlyList<CaptionTemplateDescriptor> result = catalog.Templates.Templates;
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result, Has.Count.EqualTo(3));
             Assert.That(result[0].Id, Is.EqualTo(CaptionTemplateIds.DefaultText));
-            Assert.That(result.Skip(1).Select(template => template.Name),
-                Is.EqualTo(new[] { "Alpha", "Zulu" }));
+            Assert.That(result.Skip(1).Select(template => template.Name), Is.EqualTo(new[] { "Alpha", "Zulu" }));
         }
     }
 
-    private static Element CreateTextElement(string name, float start, float length, int layer, params EngineObject[] objects)
+    private static Element CreateTextElement(
+        string name,
+        float start,
+        float length,
+        int layer,
+        params EngineObject[] objects
+    )
     {
         var element = new Element
         {
@@ -67,8 +73,9 @@ public class CaptionElementTemplateTests
 
     private static CaptionDocument CreateCues(params (double Start, double End, string Text)[] cues)
     {
-        return new CaptionDocument(cues.Select(cue =>
-            new CaptionCue(TimeSpan.FromSeconds(cue.Start), TimeSpan.FromSeconds(cue.End), cue.Text)));
+        return new CaptionDocument(
+            cues.Select(cue => new CaptionCue(TimeSpan.FromSeconds(cue.Start), TimeSpan.FromSeconds(cue.End), cue.Text))
+        );
     }
 
     // A band and a text that last 4 seconds, a flourish of 1 second just after they start, and an ending at 5 seconds.
@@ -100,37 +107,56 @@ public class CaptionElementTemplateTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                ElementCaptionTemplateAdapter.TryCreate(ObjectTemplateItem.CreateFromInstance(
-                    CreateTextElement("Text", 0, 1, 0, new TextBlock()), "Text")),
-                Is.Not.Null);
+                ElementCaptionTemplateAdapter.TryCreate(
+                    ObjectTemplateItem.CreateFromInstance(CreateTextElement("Text", 0, 1, 0, new TextBlock()), "Text")
+                ),
+                Is.Not.Null
+            );
             Assert.That(
-                ElementCaptionTemplateAdapter.TryCreate(ObjectTemplateItem.CreateFromInstance(
-                    CreateTextElement("Group", 0, 1, 0, group), "Group")),
+                ElementCaptionTemplateAdapter.TryCreate(
+                    ObjectTemplateItem.CreateFromInstance(CreateTextElement("Group", 0, 1, 0, group), "Group")
+                ),
                 Is.Not.Null,
-                "Text inside a group counts.");
+                "Text inside a group counts."
+            );
             var decorator = new DrawableDecorator();
             decorator.Children.Add(new TextBlock());
             Assert.That(
-                ElementCaptionTemplateAdapter.TryCreate(ObjectTemplateItem.CreateFromInstance(
-                    CreateTextElement("Decorator", 0, 1, 0, decorator), "Decorator")),
+                ElementCaptionTemplateAdapter.TryCreate(
+                    ObjectTemplateItem.CreateFromInstance(
+                        CreateTextElement("Decorator", 0, 1, 0, decorator),
+                        "Decorator"
+                    )
+                ),
                 Is.Not.Null,
-                "So does text inside a decorator.");
+                "So does text inside a decorator."
+            );
             Assert.That(
-                ElementCaptionTemplateAdapter.TryCreate(ObjectTemplateItem.CreateFromInstance(
-                    CreateTextElement("Shape", 0, 1, 0, new RectShape()), "Shape")),
-                Is.Null);
+                ElementCaptionTemplateAdapter.TryCreate(
+                    ObjectTemplateItem.CreateFromInstance(CreateTextElement("Shape", 0, 1, 0, new RectShape()), "Shape")
+                ),
+                Is.Null
+            );
             Assert.That(
-                ElementCaptionTemplateAdapter.TryCreate(Set(
-                    CreateTextElement("Shape", 0, 1, 0, new RectShape()),
-                    CreateTextElement("Text", 0, 1, 1, new TextBlock()))),
-                Is.Not.Null);
+                ElementCaptionTemplateAdapter.TryCreate(
+                    Set(
+                        CreateTextElement("Shape", 0, 1, 0, new RectShape()),
+                        CreateTextElement("Text", 0, 1, 1, new TextBlock())
+                    )
+                ),
+                Is.Not.Null
+            );
             Assert.That(
                 ElementCaptionTemplateAdapter.TryCreate(Set(CreateTextElement("Shape", 0, 1, 0, new RectShape()))),
-                Is.Null);
+                Is.Null
+            );
             Assert.That(
-                ElementCaptionTemplateAdapter.TryCreate(ObjectTemplateItem.CreateFromInstance(new TextBlock(), "Object")),
+                ElementCaptionTemplateAdapter.TryCreate(
+                    ObjectTemplateItem.CreateFromInstance(new TextBlock(), "Object")
+                ),
                 Is.Null,
-                "A lone text object has its own adapter.");
+                "A lone text object has its own adapter."
+            );
         }
     }
 
@@ -157,15 +183,18 @@ public class CaptionElementTemplateTests
                     Transform = { Value = new TranslateTransform(45, 60) },
                 },
                 group,
-                decorator),
-            "Saved");
+                decorator
+            ),
+            "Saved"
+        );
         int undoCount = editor.HistoryManager.UndoCount;
 
         CaptionSceneImportResult result = await CaptionSceneImporter.AddAsync(
             editor.Scene,
             adder,
             CreateCues((1, 3, "First"), (2, 6, "Second")),
-            ElementCaptionTemplateAdapter.TryCreate(saved)!);
+            ElementCaptionTemplateAdapter.TryCreate(saved)!
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.That(result.IsSuccess, Is.True);
@@ -173,19 +202,25 @@ public class CaptionElementTemplateTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                elements.Select(element => (element.Name.Value, element.Start.Value, element.Length.Value, element.ZIndex.Value)),
-                Is.EqualTo(new[]
-                {
-                    ("Saved", MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0),
-                    ("Saved", MediaTime.FromSeconds(2), MediaTime.FromSeconds(4), 1),
-                }));
+                elements.Select(element =>
+                    (element.Name.Value, element.Start.Value, element.Length.Value, element.ZIndex.Value)
+                ),
+                Is.EqualTo(
+                    new[]
+                    {
+                        ("Saved", MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0),
+                        ("Saved", MediaTime.FromSeconds(2), MediaTime.FromSeconds(4), 1),
+                    }
+                )
+            );
             TextBlock text = elements[0].Objects.OfType<TextBlock>().Single();
             var inGroup = (TextBlock)elements[0].Objects.OfType<DrawableGroup>().Single().Children[0];
             Assert.That(text.Text.Value, Is.EqualTo("First"));
             Assert.That(inGroup.Text.Value, Is.EqualTo("First"));
             Assert.That(
                 ((TextBlock)elements[0].Objects.OfType<DrawableDecorator>().Single().Children[0]).Text.Value,
-                Is.EqualTo("First"));
+                Is.EqualTo("First")
+            );
             Assert.That(text.Size.Value, Is.EqualTo(72));
             Assert.That(inGroup.Size.Value, Is.EqualTo(30));
             Assert.That(GetTranslate(text).X.Value, Is.EqualTo(45), "The template's place stays.");
@@ -208,7 +243,8 @@ public class CaptionElementTemplateTests
             editor.Scene,
             adder,
             CreateCues((1, 3, "First"), (2, 8, "Second")),
-            ElementCaptionTemplateAdapter.TryCreate(CreateLowerThird())!);
+            ElementCaptionTemplateAdapter.TryCreate(CreateLowerThird())!
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.That(result.IsSuccess, Is.True);
@@ -216,22 +252,29 @@ public class CaptionElementTemplateTests
         {
             // The first cue is too short for the ending. The second overlaps it, so its set goes above the first's.
             Assert.That(
-                editor.Scene.Children.Select(element => (element.Name.Value, element.Start.Value, element.Length.Value, element.ZIndex.Value)),
-                Is.EquivalentTo(new[]
-                {
-                    ("Band", MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0),
-                    ("Text", MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 1),
-                    ("Flourish", MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(1), 2),
-                    ("Band", MediaTime.FromSeconds(2), MediaTime.FromSeconds(6), 3),
-                    ("Text", MediaTime.FromSeconds(2), MediaTime.FromSeconds(6), 4),
-                    ("Flourish", MediaTime.FromSeconds(2.5), MediaTime.FromSeconds(1), 5),
-                    ("Ending", MediaTime.FromSeconds(7), MediaTime.FromSeconds(1), 6),
-                }));
+                editor.Scene.Children.Select(element =>
+                    (element.Name.Value, element.Start.Value, element.Length.Value, element.ZIndex.Value)
+                ),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        ("Band", MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0),
+                        ("Text", MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 1),
+                        ("Flourish", MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(1), 2),
+                        ("Band", MediaTime.FromSeconds(2), MediaTime.FromSeconds(6), 3),
+                        ("Text", MediaTime.FromSeconds(2), MediaTime.FromSeconds(6), 4),
+                        ("Flourish", MediaTime.FromSeconds(2.5), MediaTime.FromSeconds(1), 5),
+                        ("Ending", MediaTime.FromSeconds(7), MediaTime.FromSeconds(1), 6),
+                    }
+                )
+            );
             Assert.That(
-                editor.Scene.Children.Where(element => element.Name.Value == "Text")
+                editor
+                    .Scene.Children.Where(element => element.Name.Value == "Text")
                     .OrderBy(element => element.Start.Value)
                     .Select(element => ((TextBlock)element.Objects[0]).Text.Value),
-                Is.EqualTo(new[] { "First", "Second" }));
+                Is.EqualTo(new[] { "First", "Second" })
+            );
             // The flourish of the first set lost the partner of its group, and the group with it.
             Assert.That(editor.Scene.Groups, Has.Count.EqualTo(3));
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
@@ -248,8 +291,7 @@ public class CaptionElementTemplateTests
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("caption-set-gap");
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
         var set = new ElementSet();
-        set.Elements.AddRange(
-        [
+        set.Elements.AddRange([
             CreateTextElement("Ornament", 10, 0.5f, 3, new EllipseShape()),
             CreateTextElement("Text", 12, 2, 4, new TextBlock { Text = { Value = "Placeholder" } }),
         ]);
@@ -258,19 +300,23 @@ public class CaptionElementTemplateTests
             editor.Scene,
             adder,
             CreateCues((0, 4, "First"), (2, 6, "Second")),
-            ElementCaptionTemplateAdapter.TryCreate(ObjectTemplateItem.CreateFromInstance(set, "Gap"))!);
+            ElementCaptionTemplateAdapter.TryCreate(ObjectTemplateItem.CreateFromInstance(set, "Gap"))!
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(
             editor.Scene.Children.Select(element => (element.Name.Value, element.Start.Value, element.ZIndex.Value)),
-            Is.EquivalentTo(new[]
-            {
-                ("Ornament", MediaTime.FromSeconds(0), 0),
-                ("Text", MediaTime.FromSeconds(2), 1),
-                ("Ornament", MediaTime.FromSeconds(2), 2),
-                ("Text", MediaTime.FromSeconds(4), 3),
-            }));
+            Is.EquivalentTo(
+                new[]
+                {
+                    ("Ornament", MediaTime.FromSeconds(0), 0),
+                    ("Text", MediaTime.FromSeconds(2), 1),
+                    ("Ornament", MediaTime.FromSeconds(2), 2),
+                    ("Text", MediaTime.FromSeconds(4), 3),
+                }
+            )
+        );
     }
 
     [AvaloniaTest]
@@ -279,8 +325,7 @@ public class CaptionElementTemplateTests
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("caption-set-layer-gap");
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
         var set = new ElementSet();
-        set.Elements.AddRange(
-        [
+        set.Elements.AddRange([
             CreateTextElement("Band", 10, 4, 3, new RectShape()),
             CreateTextElement("Text", 10, 4, 5, new TextBlock { Text = { Value = "Placeholder" } }),
         ]);
@@ -289,19 +334,23 @@ public class CaptionElementTemplateTests
             editor.Scene,
             adder,
             CreateCues((1, 3, "First"), (2, 4, "Second")),
-            ElementCaptionTemplateAdapter.TryCreate(ObjectTemplateItem.CreateFromInstance(set, "Gap"))!);
+            ElementCaptionTemplateAdapter.TryCreate(ObjectTemplateItem.CreateFromInstance(set, "Gap"))!
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(
             editor.Scene.Children.Select(element => (element.Name.Value, element.Start.Value, element.ZIndex.Value)),
-            Is.EquivalentTo(new[]
-            {
-                ("Band", MediaTime.FromSeconds(1), 0),
-                ("Text", MediaTime.FromSeconds(1), 2),
-                ("Band", MediaTime.FromSeconds(2), 3),
-                ("Text", MediaTime.FromSeconds(2), 5),
-            }));
+            Is.EquivalentTo(
+                new[]
+                {
+                    ("Band", MediaTime.FromSeconds(1), 0),
+                    ("Text", MediaTime.FromSeconds(1), 2),
+                    ("Band", MediaTime.FromSeconds(2), 3),
+                    ("Text", MediaTime.FromSeconds(2), 5),
+                }
+            )
+        );
     }
 
     // A short cue still shows its words, and nothing of the set outlasts it.
@@ -311,8 +360,7 @@ public class CaptionElementTemplateTests
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("caption-set-late-text");
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
         var set = new ElementSet();
-        set.Elements.AddRange(
-        [
+        set.Elements.AddRange([
             CreateTextElement("Ornament", 10, 0.25f, 3, new EllipseShape()),
             CreateTextElement("Text", 12, 2, 4, new TextBlock { Text = { Value = "Placeholder" } }),
             CreateTextElement("Band", 12, 2, 5, new RectShape()),
@@ -323,18 +371,22 @@ public class CaptionElementTemplateTests
             editor.Scene,
             adder,
             CreateCues((1, 2, "Short")),
-            ElementCaptionTemplateAdapter.TryCreate(ObjectTemplateItem.CreateFromInstance(set, "Late"))!);
+            ElementCaptionTemplateAdapter.TryCreate(ObjectTemplateItem.CreateFromInstance(set, "Late"))!
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(
             editor.Scene.Children.Select(element => (element.Name.Value, element.Start.Value, element.Length.Value)),
-            Is.EquivalentTo(new[]
-            {
-                ("Ornament", MediaTime.FromSeconds(1), MediaTime.FromSeconds(0.25)),
-                ("Text", MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(0.5)),
-                ("Band", MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(0.5)),
-            }));
+            Is.EquivalentTo(
+                new[]
+                {
+                    ("Ornament", MediaTime.FromSeconds(1), MediaTime.FromSeconds(0.25)),
+                    ("Text", MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(0.5)),
+                    ("Band", MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(0.5)),
+                }
+            )
+        );
     }
 
     [AvaloniaTest]
@@ -342,26 +394,35 @@ public class CaptionElementTemplateTests
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("caption-set-locked");
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        editor.Scene.AddChild(CreateTextElement("Existing", 0, 10, 0, new RectShape()), ElementOverlapHandling.Auto, true);
+        editor.Scene.AddChild(
+            CreateTextElement("Existing", 0, 10, 0, new RectShape()),
+            ElementOverlapHandling.Auto,
+            true
+        );
         editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsLocked = { Value = true } });
 
         CaptionSceneImportResult result = await CaptionSceneImporter.AddAsync(
             editor.Scene,
             adder,
             CreateCues((1, 3, "First")),
-            ElementCaptionTemplateAdapter.TryCreate(CreateLowerThird())!);
+            ElementCaptionTemplateAdapter.TryCreate(CreateLowerThird())!
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(
-            editor.Scene.Children.Where(element => element.Name.Value != "Existing")
+            editor
+                .Scene.Children.Where(element => element.Name.Value != "Existing")
                 .Select(element => (element.Name.Value, element.Start.Value, element.ZIndex.Value)),
-            Is.EquivalentTo(new[]
-            {
-                ("Band", MediaTime.FromSeconds(1), 1),
-                ("Text", MediaTime.FromSeconds(1), 3),
-                ("Flourish", MediaTime.FromSeconds(1.5), 4),
-            }));
+            Is.EquivalentTo(
+                new[]
+                {
+                    ("Band", MediaTime.FromSeconds(1), 1),
+                    ("Text", MediaTime.FromSeconds(1), 3),
+                    ("Flourish", MediaTime.FromSeconds(1.5), 4),
+                }
+            )
+        );
     }
 
     [AvaloniaTest]
@@ -373,7 +434,8 @@ public class CaptionElementTemplateTests
             editor.Scene,
             editor.GetRequiredService<IElementAdder>(),
             CreateCues((0, 1.25, "First"), (2, 2.1, "Second")),
-            CaptionPresentationDefaults.CreateDefaultText("Default"));
+            CaptionPresentationDefaults.CreateDefaultText("Default")
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(result.IsSuccess, Is.True);
 
@@ -384,22 +446,31 @@ public class CaptionElementTemplateTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(elements, Has.Length.EqualTo(2));
-            Assert.That(elements.Select(element => element.Start.Value),
-                Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(2) }));
-            Assert.That(elements.Select(element => element.Length.Value),
-                Is.EqualTo(new[] { MediaTime.FromSeconds(1.25), MediaTime.FromSeconds(0.5) }));
-            Assert.That(subtitles.Select(subtitle => subtitle.Text.Value),
-                Is.EqualTo(new[] { "First", "Second" }));
+            Assert.That(
+                elements.Select(element => element.Start.Value),
+                Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(2) })
+            );
+            Assert.That(
+                elements.Select(element => element.Length.Value),
+                Is.EqualTo(new[] { MediaTime.FromSeconds(1.25), MediaTime.FromSeconds(0.5) })
+            );
+            Assert.That(subtitles.Select(subtitle => subtitle.Text.Value), Is.EqualTo(new[] { "First", "Second" }));
             Assert.That(subtitles.Select(subtitle => subtitle.Id.Value).Distinct().Count(), Is.EqualTo(2));
             Assert.That(subtitles.All(subtitle => subtitle.Size.Value == 48), Is.True);
-            Assert.That(subtitles.All(subtitle =>
-                subtitle.FontFamily.Value?.Name == CaptionPresentationDefaults.FontFamilyName), Is.True);
-            Assert.That(subtitles.All(subtitle =>
-            {
-                TranslateTransform translate = GetTranslate(subtitle);
-                return translate.X.Value == 0
-                       && Math.Abs(translate.Y.Value - expectedY) < 0.001f;
-            }), Is.True);
+            Assert.That(
+                subtitles.All(subtitle =>
+                    subtitle.FontFamily.Value?.Name == CaptionPresentationDefaults.FontFamilyName
+                ),
+                Is.True
+            );
+            Assert.That(
+                subtitles.All(subtitle =>
+                {
+                    TranslateTransform translate = GetTranslate(subtitle);
+                    return translate.X.Value == 0 && Math.Abs(translate.Y.Value - expectedY) < 0.001f;
+                }),
+                Is.True
+            );
         }
     }
 
@@ -413,12 +484,15 @@ public class CaptionElementTemplateTests
             editor.Scene,
             editor.GetRequiredService<IElementAdder>(),
             CreateCues((0, 2, "First"), (1, 3, "Second")),
-            CaptionPresentationDefaults.CreateDefaultText("Default"));
+            CaptionPresentationDefaults.CreateDefaultText("Default")
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(result.IsSuccess, Is.True);
 
-        Assert.That(editor.Scene.Children.OrderBy(element => element.Start.Value).Select(element => element.ZIndex.Value),
-            Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(
+            editor.Scene.Children.OrderBy(element => element.Start.Value).Select(element => element.ZIndex.Value),
+            Is.EqualTo(new[] { 1, 2 })
+        );
     }
 
     [AvaloniaTest]
@@ -439,7 +513,8 @@ public class CaptionElementTemplateTests
             editor.Scene,
             editor.GetRequiredService<IElementAdder>(),
             CreateCues((1, 3, "Generated text")),
-            saved);
+            saved
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(result.IsSuccess, Is.True);
 

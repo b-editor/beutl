@@ -36,7 +36,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
     static PathPointDragBehavior()
     {
         IsSelectedProperty.Changed.Subscribe(e =>
-            (e.Sender as Thumb)?.Classes.Set("selected", e.NewValue.GetValueOrDefault()));
+            (e.Sender as Thumb)?.Classes.Set("selected", e.NewValue.GetValueOrDefault())
+        );
     }
 
     [GeneratedAttachedProperty]
@@ -47,13 +48,22 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         base.OnAttached();
         if (AssociatedObject is { })
         {
-            AssociatedObject.AddHandler(InputElement.PointerPressedEvent, OnThumbPointerPressed,
-                handledEventsToo: true);
-            AssociatedObject.AddHandler(InputElement.PointerReleasedEvent, OnThumbPointerReleased,
-                handledEventsToo: true);
+            AssociatedObject.AddHandler(
+                InputElement.PointerPressedEvent,
+                OnThumbPointerPressed,
+                handledEventsToo: true
+            );
+            AssociatedObject.AddHandler(
+                InputElement.PointerReleasedEvent,
+                OnThumbPointerReleased,
+                handledEventsToo: true
+            );
             AssociatedObject.AddHandler(InputElement.PointerMovedEvent, OnThumbPointerMoved, handledEventsToo: true);
-            AssociatedObject.AddHandler(InputElement.PointerCaptureLostEvent, OnThumbPointerCaptureLost,
-                handledEventsToo: true);
+            AssociatedObject.AddHandler(
+                InputElement.PointerCaptureLostEvent,
+                OnThumbPointerCaptureLost,
+                handledEventsToo: true
+            );
         }
     }
 
@@ -104,10 +114,10 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
 
     private void OnThumbPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (AssociatedObject == null) return;
+        if (AssociatedObject == null)
+            return;
 
-        if (e.InitialPressMouseButton == MouseButton.Right
-            && AssociatedObject is { ContextFlyout: { } flyout })
+        if (e.InitialPressMouseButton == MouseButton.Right && AssociatedObject is { ContextFlyout: { } flyout })
         {
             flyout.ShowAt(AssociatedObject);
         }
@@ -139,49 +149,72 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         _lastPoint = null;
     }
 
-    private static PathSegment? GetAnchor(IPathEditorContext viewModel, PathFigure figure, PathSegment segment,
-        object? tag, IEnumerable<PathSegment>? selectedAnchors = null)
+    private static PathSegment? GetAnchor(
+        IPathEditorContext viewModel,
+        PathFigure figure,
+        PathSegment segment,
+        object? tag,
+        IEnumerable<PathSegment>? selectedAnchors = null
+    )
     {
-        if (tag is not string name) return null;
+        if (tag is not string name)
+            return null;
         var property = PathEditorHelper.GetControlPointProperties(segment).FirstOrDefault(p => p.Name == name);
-        if (property == null) return null;
+        if (property == null)
+            return null;
         var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
         var composition = new CompositionContext(clock.CurrentTime.Value);
-        bool Connected(PathSegment anchor) => PathPointProperties.Get(figure, anchor, composition)
-            .Any(p => p.Role != PathPointPropertyRole.Position && ReferenceEquals(p.Property, property));
-        if (viewModel.SelectedOperation.Value is { } active && Connected(active)) return active;
+        bool Connected(PathSegment anchor) =>
+            PathPointProperties
+                .Get(figure, anchor, composition)
+                .Any(p => p.Role != PathPointPropertyRole.Position && ReferenceEquals(p.Property, property));
+        if (viewModel.SelectedOperation.Value is { } active && Connected(active))
+            return active;
         return (selectedAnchors ?? figure.Segments).FirstOrDefault(Connected);
     }
 
     private void OnThumbPointerMoved(object? sender, PointerEventArgs e)
     {
         IPathEditorView? parent = AssociatedObject?.FindLogicalAncestorOfType<IPathEditorView>();
-        if (AssociatedObject is not { DataContext: PathSegment segment }
-            || parent is not
-            {
-                DataContext: IPathEditorContext { PathFigure.Value: { } figure, Element.Value: { } element } viewModel
-            }
-            || !_lastPoint.HasValue)
+        if (
+            AssociatedObject is not { DataContext: PathSegment segment }
+            || parent
+                is not {
+                    DataContext: IPathEditorContext
+                    {
+                        PathFigure.Value: { } figure,
+                        Element.Value: { } element
+                    } viewModel
+                }
+            || !_lastPoint.HasValue
+        )
         {
             return;
         }
 
         // Measure from a stable coordinate system; the thumb itself moves during the gesture.
         Point total = e.GetPosition((Control)parent) - _lastPoint.Value;
-        if (_dragState == null && Math.Abs(total.X) < 3 && Math.Abs(total.Y) < 3) return;
-        if ((_dragState == null || _coordDragStates == null)
-            && !CreateDragState(parent, viewModel, AssociatedObject, figure, segment)) return;
+        if (_dragState == null && Math.Abs(total.X) < 3 && Math.Abs(total.Y) < 3)
+            return;
+        if (
+            (_dragState == null || _coordDragStates == null)
+            && !CreateDragState(parent, viewModel, AssociatedObject, figure, segment)
+        )
+            return;
 
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && !AssociatedObject.Classes.Contains("control"))
             total = Math.Abs(total.X) >= Math.Abs(total.Y) ? new Point(total.X, 0) : new Point(0, total.Y);
 
-        var linear = new Matrix(parent.Matrix.M11, parent.Matrix.M12,
-            parent.Matrix.M21, parent.Matrix.M22, 0, 0);
-        if (parent.Scale <= 0 || !linear.TryInvert(out Matrix inverse)) return;
+        var linear = new Matrix(parent.Matrix.M11, parent.Matrix.M12, parent.Matrix.M21, parent.Matrix.M22, 0, 0);
+        if (parent.Scale <= 0 || !linear.TryInvert(out Matrix inverse))
+            return;
         Point local = inverse.Transform(total / parent.Scale);
         var delta = new BtlVector((float)local.X, (float)local.Y);
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && AssociatedObject.Classes.Contains("control")
-            && GetAnchor(viewModel, figure, segment, AssociatedObject.Tag) is { } snapAnchor)
+        if (
+            e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+            && AssociatedObject.Classes.Contains("control")
+            && GetAnchor(viewModel, figure, segment, AssociatedObject.Tag) is { } snapAnchor
+        )
         {
             var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
             BtlPoint origin = snapAnchor.GetEndPoint().Evaluate(new CompositionContext(clock.CurrentTime.Value));
@@ -195,7 +228,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
 
         void UpdatePosition(PathPointDragState state)
         {
-            if (state.Thumb is not { } thumb) return;
+            if (state.Thumb is not { } thumb)
+                return;
             var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
             Point point = state.GetInterpolatedValue(clock.CurrentTime.Value).ToAvaPoint();
             PathEditorHelper.SetCanvasPosition(thumb, parent.Matrix.Transform(point) * parent.Scale);
@@ -205,8 +239,9 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         {
             if (AssociatedObject.Classes.Contains("control"))
             {
-                if (!e.KeyModifiers.HasFlag(KeyModifiers.Alt)
-                    && (viewModel.Symmetry.Value || viewModel.Asymmetry.Value))
+                if (
+                    !e.KeyModifiers.HasFlag(KeyModifiers.Alt) && (viewModel.Symmetry.Value || viewModel.Asymmetry.Value)
+                )
                 {
                     MirrorOppositeHandles(parent, viewModel, figure, segment, element);
                 }
@@ -229,7 +264,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         IPathEditorContext viewModel,
         PathFigure figure,
         PathSegment segment,
-        ProjectSystem.Element element)
+        ProjectSystem.Element element
+    )
     {
         PathSegment? anchor = GetAnchor(viewModel, figure, segment, AssociatedObject!.Tag);
         if (anchor != null)
@@ -240,7 +276,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
             {
                 void UpdateThumbPosition(Thumb? thumb, BtlPoint point)
                 {
-                    if (thumb == null) return;
+                    if (thumb == null)
+                        return;
 
                     Point p = parent.Matrix.Transform(point.ToAvaPoint());
                     p *= parent.Scale;
@@ -253,28 +290,36 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
                 {
                     void Set(KeyFrame<BtlPoint>? keyframe)
                     {
-                        if (keyframe == null) return;
+                        if (keyframe == null)
+                            return;
 
                         MediaTime keyTime = c.Animation.ToScene(keyframe.KeyTime.Value);
 
                         var ctx = new CompositionContext(keyTime);
-                        keyframe.Value.Value = Mirror(anchor.GetEndPoint().Evaluate(ctx),
-                            _dragState!.GetInterpolatedValue(keyTime), keyframe.Value.Value, viewModel.Symmetry.Value);
+                        keyframe.Value.Value = Mirror(
+                            anchor.GetEndPoint().Evaluate(ctx),
+                            _dragState!.GetInterpolatedValue(keyTime),
+                            keyframe.Value.Value,
+                            viewModel.Symmetry.Value
+                        );
                     }
 
                     Set(c.Previous);
                     Set(c.Next);
 
                     var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-                    UpdateThumbPosition(c.Thumb,
-                        c.GetInterpolatedValue(clock.CurrentTime.Value));
+                    UpdateThumbPosition(c.Thumb, c.GetInterpolatedValue(clock.CurrentTime.Value));
                 }
                 else
                 {
                     var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
                     MediaTime time = clock.CurrentTime.Value;
-                    BtlPoint newValue = Mirror(anchor.GetEndPoint().Evaluate(new CompositionContext(time)),
-                        _dragState!.GetInterpolatedValue(time), c.GetInterpolatedValue(time), viewModel.Symmetry.Value);
+                    BtlPoint newValue = Mirror(
+                        anchor.GetEndPoint().Evaluate(new CompositionContext(time)),
+                        _dragState!.GetInterpolatedValue(time),
+                        c.GetInterpolatedValue(time),
+                        viewModel.Symmetry.Value
+                    );
 
                     c.Property.Value = newValue;
                     UpdateThumbPosition(c.Thumb, newValue);
@@ -292,9 +337,9 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         float distance = MathF.Sqrt((d.X * d.X) + (d.Y * d.Y));
         BtlPoint o = anchor - opposite;
         float length = symmetric ? distance : MathF.Sqrt((o.X * o.X) + (o.Y * o.Y));
-        return PathEditorHelper.Round(distance == 0
-            ? new BtlPoint(anchor.X, anchor.Y + length)
-            : anchor + (d * (length / distance)));
+        return PathEditorHelper.Round(
+            distance == 0 ? new BtlPoint(anchor.X, anchor.Y + length) : anchor + (d * (length / distance))
+        );
     }
 
     private void SetSelectedOperation(IPathEditorView view, IPathEditorContext viewModel, PathSegment segment)
@@ -305,9 +350,17 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
             {
                 viewModel.SelectedOperation.Value = segment;
             }
-            else if (viewModel.PathFigure.Value is { } figure
-                && GetAnchor(viewModel, figure, segment, AssociatedObject.Tag,
-                    view.GetSelectedAnchors().Select(t => t.DataContext).OfType<PathSegment>()) is { } anchor)
+            else if (
+                viewModel.PathFigure.Value is { } figure
+                && GetAnchor(
+                    viewModel,
+                    figure,
+                    segment,
+                    AssociatedObject.Tag,
+                    view.GetSelectedAnchors().Select(t => t.DataContext).OfType<PathSegment>()
+                )
+                    is { } anchor
+            )
             {
                 viewModel.SelectedOperation.Value = anchor;
             }
@@ -317,13 +370,19 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
     private void OnThumbPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         IPathEditorView? parent = AssociatedObject?.FindLogicalAncestorOfType<IPathEditorView>();
-        if (AssociatedObject is not { DataContext: PathSegment segment }
-            || parent is not { DataContext: IPathEditorContext { PathFigure.Value: { } figure } viewModel })
+        if (
+            AssociatedObject is not { DataContext: PathSegment segment }
+            || parent is not { DataContext: IPathEditorContext { PathFigure.Value: { } figure } viewModel }
+        )
         {
             return;
         }
 
-        if (!e.GetCurrentPoint(AssociatedObject).Properties.IsLeftButtonPressed || !parent.CanDragPoint(AssociatedObject)) return;
+        if (
+            !e.GetCurrentPoint(AssociatedObject).Properties.IsLeftButtonPressed
+            || !parent.CanDragPoint(AssociatedObject)
+        )
+            return;
         ((Control)parent).Focus();
         _gestureHost = (Control)parent;
         _gesturePointer = e.Pointer;
@@ -341,7 +400,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
             _toggleOnClick = selected && extend;
             _collapseOnClick = selected && !extend;
             if (!selected && !extend)
-                foreach (Thumb item in parent.GetSelectedAnchors()) SetIsSelected(item, false);
+                foreach (Thumb item in parent.GetSelectedAnchors())
+                    SetIsSelected(item, false);
             SetIsSelected(AssociatedObject, true);
         }
         SetSelectedOperation(parent, viewModel, segment);
@@ -349,9 +409,12 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
 
     private void OnGestureKeyDown(object? sender, KeyEventArgs e)
     {
-        var cancel = AppHelper.GetContextCommandManager?.Invoke()?.GetDefinitions<PathEditorTabExtension>()
+        var cancel = AppHelper
+            .GetContextCommandManager?.Invoke()
+            ?.GetDefinitions<PathEditorTabExtension>()
             .FirstOrDefault(entry => entry.Definition.Id == "pathEditor.cancel");
-        if (cancel is null || !ContextCommandManager.Matches(cancel, e)) return;
+        if (cancel is null || !ContextCommandManager.Matches(cancel, e))
+            return;
 
         var pointer = _gesturePointer;
         if (_dragState != null && _gestureHost?.DataContext is IPathEditorContext context)
@@ -364,8 +427,10 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
 
     private void SynchronizeSelection()
     {
-        if (AssociatedObject?.FindLogicalAncestorOfType<IPathEditorView>() is { } parent
-            && parent.DataContext is IPathEditorContext context)
+        if (
+            AssociatedObject?.FindLogicalAncestorOfType<IPathEditorView>() is { } parent
+            && parent.DataContext is IPathEditorContext context
+        )
         {
             context.SelectedOperation.Value = parent.GetSelectedAnchors().LastOrDefault()?.DataContext as PathSegment;
             parent.Refresh();
@@ -378,7 +443,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         IPathEditorContext viewModel,
         Thumb thumb,
         PathFigure figure,
-        PathSegment segment)
+        PathSegment segment
+    )
     {
         IExpressionProperty<BtlPoint>? prop = PathEditorHelper.GetProperty(thumb);
         // A point of a read-only clip stays where it is; the press only selected it.
@@ -397,7 +463,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
                 CoordinateControlPoint(list, view, viewModel, figure, segment);
                 foreach (Thumb anchor in view.GetSelectedAnchors())
                 {
-                    if (anchor == thumb) continue;
+                    if (anchor == thumb)
+                        continue;
 
                     IExpressionProperty<BtlPoint>? prop2 = PathEditorHelper.GetProperty(anchor);
                     if (anchor.DataContext is PathSegment s && prop2 != null)
@@ -410,13 +477,17 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
                     }
                 }
 
-                _coordDragStates = list.DistinctBy(s => s.Property).Where(s => !ReferenceEquals(s.Property, prop)).ToArray();
+                _coordDragStates = list.DistinctBy(s => s.Property)
+                    .Where(s => !ReferenceEquals(s.Property, prop))
+                    .ToArray();
             }
             else
             {
                 var list = new List<PathPointDragState>();
                 CoordinateAnotherControlPoint(list, view, viewModel, figure, segment, prop);
-                _coordDragStates = list.DistinctBy(s => s.Property).Where(s => !ReferenceEquals(s.Property, prop)).ToArray();
+                _coordDragStates = list.DistinctBy(s => s.Property)
+                    .Where(s => !ReferenceEquals(s.Property, prop))
+                    .ToArray();
             }
 
             return true;
@@ -432,12 +503,16 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         IPathEditorView view,
         IPathEditorContext viewModel,
         PathFigure figure,
-        PathSegment segment)
+        PathSegment segment
+    )
     {
         var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-        foreach (var property in PathPointProperties.Get(figure, segment, new CompositionContext(clock.CurrentTime.Value)))
+        foreach (
+            var property in PathPointProperties.Get(figure, segment, new CompositionContext(clock.CurrentTime.Value))
+        )
         {
-            if (property.Role == PathPointPropertyRole.Position) continue;
+            if (property.Role == PathPointPropertyRole.Position)
+                continue;
             PathPointDragState state = CreateThumbDragState(viewModel, property.Owner, property.Property);
             state.Thumb = view.FindThumb(state.Target, state.Property);
             list.Add(state);
@@ -451,13 +526,18 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         PathFigure figure,
         PathSegment segment,
         // [ControlPoint, ControlPoint1, ControlPoint2] のいずれか
-        IExpressionProperty<BtlPoint> property)
+        IExpressionProperty<BtlPoint> property
+    )
     {
-        if (GetAnchor(viewModel, figure, segment, property.Name) is not { } anchor) return;
+        if (GetAnchor(viewModel, figure, segment, property.Name) is not { } anchor)
+            return;
         var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-        foreach (var related in PathPointProperties.Get(figure, anchor, new CompositionContext(clock.CurrentTime.Value)))
+        foreach (
+            var related in PathPointProperties.Get(figure, anchor, new CompositionContext(clock.CurrentTime.Value))
+        )
         {
-            if (related.Role == PathPointPropertyRole.Position || ReferenceEquals(related.Property, property)) continue;
+            if (related.Role == PathPointPropertyRole.Position || ReferenceEquals(related.Property, property))
+                continue;
             PathPointDragState state = CreateThumbDragState(viewModel, related.Owner, related.Property);
             state.Thumb = view.FindThumb(state.Target, state.Property);
             list.Add(state);
@@ -473,7 +553,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
     internal static PathPointDragState CreateThumbDragState(
         IPathEditorContext viewModel,
         PathSegment segment,
-        IExpressionProperty<BtlPoint> property)
+        IExpressionProperty<BtlPoint> property
+    )
     {
         var scene = viewModel.EditorContext.GetRequiredService<Scene>();
         var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
@@ -482,8 +563,11 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
 
         if (property.GetKeyFrameAnimation() is KeyFrameAnimation<BtlPoint> animation)
         {
-            (KeyFrame<BtlPoint>? previous, KeyFrame<BtlPoint>? next) =
-                AnimationOperations.FindKeyFramePair(animation, globalkeyTime, rate);
+            (KeyFrame<BtlPoint>? previous, KeyFrame<BtlPoint>? next) = AnimationOperations.FindKeyFramePair(
+                animation,
+                globalkeyTime,
+                rate
+            );
             return new(property, segment, previous, next);
         }
 

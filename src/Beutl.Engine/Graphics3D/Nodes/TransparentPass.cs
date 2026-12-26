@@ -29,11 +29,13 @@ public sealed class TransparentPass : GraphicsNode3D
         IShaderCompiler shaderCompiler,
         ITexture2D depthTexture,
         ITexture2D positionTexture,
-        Func<BackgroundCapturePass> ensureBackgroundCapture)
+        Func<BackgroundCapturePass> ensureBackgroundCapture
+    )
         : this(context, shaderCompiler, depthTexture)
     {
         _positionTexture = positionTexture ?? throw new ArgumentNullException(nameof(positionTexture));
-        _ensureBackgroundCapture = ensureBackgroundCapture ?? throw new ArgumentNullException(nameof(ensureBackgroundCapture));
+        _ensureBackgroundCapture = ensureBackgroundCapture
+            ?? throw new ArgumentNullException(nameof(ensureBackgroundCapture));
     }
 
     /// <summary>
@@ -82,8 +84,9 @@ public sealed class TransparentPass : GraphicsNode3D
             [TextureFormat.RGBA16Float],
             TextureFormat.Depth32Float,
             _depthTexture.SampleCount,
-            AttachmentLoadOp.Load,  // Preserve color from LightingPass
-            AttachmentLoadOp.Load); // Preserve depth from GeometryPass
+            AttachmentLoadOp.Load, // Preserve color from LightingPass
+            AttachmentLoadOp.Load
+        ); // Preserve depth from GeometryPass
 
         if (OutputTexture is { } color)
             Framebuffer = Context.CreateFramebuffer3D(RenderPass, [color], _depthTexture);
@@ -107,10 +110,21 @@ public sealed class TransparentPass : GraphicsNode3D
         Color ambientColor,
         float ambientIntensity,
         float aspectRatio,
-        float surfaceDensity = 1f)
-        => Execute(compositionContext, camera, transparentObjects, lights, ambientColor, ambientIntensity,
-            aspectRatio, surfaceDensity, environmentPrefiltered: null, environmentIrradiance: null,
-            environmentIntensity: 0f);
+        float surfaceDensity = 1f
+    ) =>
+        Execute(
+            compositionContext,
+            camera,
+            transparentObjects,
+            lights,
+            ambientColor,
+            ambientIntensity,
+            aspectRatio,
+            surfaceDensity,
+            environmentPrefiltered: null,
+            environmentIrradiance: null,
+            environmentIntensity: 0f
+        );
 
     internal void Execute(
         CompositionContext compositionContext,
@@ -123,7 +137,8 @@ public sealed class TransparentPass : GraphicsNode3D
         float surfaceDensity,
         ITextureCubeArray? environmentPrefiltered,
         ITextureCube? environmentIrradiance,
-        float environmentIntensity)
+        float environmentIntensity
+    )
     {
         CaptureCount = 0;
         if (Framebuffer == null || RenderPass == null || transparentObjects.Count == 0)
@@ -133,8 +148,8 @@ public sealed class TransparentPass : GraphicsNode3D
         var projectionMatrix = camera.GetProjectionMatrix(aspectRatio);
         bool hasEnvironment = environmentPrefiltered is not null && environmentIrradiance is not null;
         int positionSampleCount = _positionTexture?.SampleCount ?? 1;
-        bool canRefract = _positionTexture is not null && _ensureBackgroundCapture is not null
-            && OutputTexture is not null;
+        bool canRefract =
+            _positionTexture is not null && _ensureBackgroundCapture is not null && OutputTexture is not null;
 
         var context3D = new RenderContext3D(
             Context,
@@ -146,7 +161,8 @@ public sealed class TransparentPass : GraphicsNode3D
             ambientColor.ToLinearPremultiplied().AsVector3() * ambientIntensity,
             lights,
             compositionContext,
-            surfaceDensity)
+            surfaceDensity
+        )
         {
             EnvironmentPrefiltered = hasEnvironment ? environmentPrefiltered : null,
             EnvironmentIrradiance = hasEnvironment ? environmentIrradiance : null,
@@ -170,9 +186,13 @@ public sealed class TransparentPass : GraphicsNode3D
                 Materials.Material3D.Resource? material = entry.Object.GetPartMaterial(entry.Part);
                 bool refracting = canRefract && material?.RefractsBackground == true;
                 bool blurs = refracting && material!.BlursBackground;
-                bool captures = refracting && (capturedBackground is null
-                    || !ReferenceEquals(entry.Object, capturedObject)
-                    || drawnOtherObjectSinceCapture);
+                bool captures =
+                    refracting
+                    && (
+                        capturedBackground is null
+                        || !ReferenceEquals(entry.Object, capturedObject)
+                        || drawnOtherObjectSinceCapture
+                    );
                 if (captures || (blurs && downsampledBackground is null))
                 {
                     RenderPass.End();

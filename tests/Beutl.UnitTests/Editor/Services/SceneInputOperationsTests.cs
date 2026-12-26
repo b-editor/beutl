@@ -62,8 +62,10 @@ public sealed class SceneInputOperationsTests
         IKeyFrameAnimation holderAnimation = holderProperty.GetKeyFrameAnimation()!;
         Assert.Multiple(() =>
         {
-            Assert.That(holderAnimation.KeyFrames.Select(key => key.KeyTime.Value),
-                Is.EqualTo(new[] { MediaTime.FromSeconds(2), MediaTime.FromSeconds(3) }));
+            Assert.That(
+                holderAnimation.KeyFrames.Select(key => key.KeyTime.Value),
+                Is.EqualTo(new[] { MediaTime.FromSeconds(2), MediaTime.FromSeconds(3) })
+            );
             Assert.That(shape.Opacity.GetPropertyAnimation(), Is.Null);
             Assert.That(EvaluateAt(shape.Opacity, 2, 2.5, 3), Is.EqualTo(before));
         });
@@ -88,8 +90,10 @@ public sealed class SceneInputOperationsTests
         Assert.Multiple(() =>
         {
             Assert.That(holderProperty.GetKeyFrameAnimation()!.UseGlobalClock.Value, Is.True);
-            Assert.That(holderProperty.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value),
-                Is.EqualTo(new[] { MediaTime.FromSeconds(1), MediaTime.FromSeconds(2) }));
+            Assert.That(
+                holderProperty.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value),
+                Is.EqualTo(new[] { MediaTime.FromSeconds(1), MediaTime.FromSeconds(2) })
+            );
             Assert.That(EvaluateAt(shape.Opacity, 1, 1.5, 2), Is.EqualTo(before));
         });
 
@@ -97,8 +101,10 @@ public sealed class SceneInputOperationsTests
         Assert.Multiple(() =>
         {
             Assert.That(shape.Opacity.GetKeyFrameAnimation()!.UseGlobalClock.Value, Is.True);
-            Assert.That(shape.Opacity.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value),
-                Is.EqualTo(new[] { MediaTime.FromSeconds(1), MediaTime.FromSeconds(2) }));
+            Assert.That(
+                shape.Opacity.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value),
+                Is.EqualTo(new[] { MediaTime.FromSeconds(1), MediaTime.FromSeconds(2) })
+            );
             Assert.That(EvaluateAt(shape.Opacity, 1, 1.5, 2), Is.EqualTo(before));
         });
     }
@@ -128,11 +134,16 @@ public sealed class SceneInputOperationsTests
             Assert.That(shape.Opacity.HasExpression, Is.False);
             Assert.That(propertyAnimation, Is.Not.SameAs(holderAnimation));
             Assert.That(propertyAnimation.Id.Value, Is.Not.EqualTo(holderAnimation.Id.Value));
-            Assert.That(propertyAnimation.KeyFrames.Select(key => key.KeyTime.Value),
-                Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(1) }));
-            Assert.That(propertyAnimation.KeyFrames.Zip(holderAnimation.KeyFrames)
+            Assert.That(
+                propertyAnimation.KeyFrames.Select(key => key.KeyTime.Value),
+                Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(1) })
+            );
+            Assert.That(
+                propertyAnimation
+                    .KeyFrames.Zip(holderAnimation.KeyFrames)
                     .All(pair => !ReferenceEquals(pair.First, pair.Second)),
-                Is.True);
+                Is.True
+            );
             Assert.That(EvaluateAt(shape.Opacity, 2, 2.5, 3), Is.EqualTo(before));
             Assert.That(scene.Inputs, Does.Contain(input));
             Assert.That(holderProperty.GetPropertyAnimation(), Is.SameAs(holderAnimation));
@@ -147,8 +158,11 @@ public sealed class SceneInputOperationsTests
         var shape = new RectShape();
         Element element = harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
         element.AddObject(shape);
-        Assert.That(Expression.TryParse<float>("10 + 5", out StringExpression<float>? expression, out string? error),
-            Is.True, error);
+        Assert.That(
+            Expression.TryParse<float>("10 + 5", out StringExpression<float>? expression, out string? error),
+            Is.True,
+            error
+        );
         shape.Opacity.Expression = expression;
 
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.FromSeconds(3));
@@ -183,8 +197,14 @@ public sealed class SceneInputOperationsTests
             Assert.That(holder.Height.Value, Is.EqualTo(40f));
             Assert.That(SceneInputOperations.FindFollowed(properties), Is.SameAs(input));
             Assert.That(SceneInputOperations.FindFollowed([shape.Height, shape.Width]), Is.Null);
-            Assert.That(((ReferenceExpression<float>)shape.Width.Expression!).PropertyPath, Is.EqualTo(nameof(RectShape.Width)));
-            Assert.That(((ReferenceExpression<float>)shape.Height.Expression!).PropertyPath, Is.EqualTo(nameof(RectShape.Height)));
+            Assert.That(
+                ((ReferenceExpression<float>)shape.Width.Expression!).PropertyPath,
+                Is.EqualTo(nameof(RectShape.Width))
+            );
+            Assert.That(
+                ((ReferenceExpression<float>)shape.Height.Expression!).PropertyPath,
+                Is.EqualTo(nameof(RectShape.Height))
+            );
         });
     }
 
@@ -209,13 +229,18 @@ public sealed class SceneInputOperationsTests
         Assert.Multiple(() =>
         {
             Assert.That(holderAnimation, Is.InstanceOf<IComponentAnimation>());
-            Assert.That(holderAnimation.Components.Select(component => component.GetKeyFrameAnimation()!.KeyFrames
-                    .Select(key => key.KeyTime.Value)),
-                Is.EqualTo(new[]
-                {
-                    new[] { MediaTime.FromSeconds(2), MediaTime.FromSeconds(3) },
-                    new[] { MediaTime.FromSeconds(2), MediaTime.FromSeconds(3) }
-                }));
+            Assert.That(
+                holderAnimation.Components.Select(component =>
+                    component.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value)
+                ),
+                Is.EqualTo(
+                    new[]
+                    {
+                        new[] { MediaTime.FromSeconds(2), MediaTime.FromSeconds(3) },
+                        new[] { MediaTime.FromSeconds(2), MediaTime.FromSeconds(3) },
+                    }
+                )
+            );
             Assert.That(EvaluatePoints(holderProperty, 2, 2.5, 3), Is.EqualTo(before));
         });
 
@@ -225,13 +250,18 @@ public sealed class SceneInputOperationsTests
         Assert.Multiple(() =>
         {
             Assert.That(propertyAnimation, Is.Not.SameAs(holderAnimation));
-            Assert.That(propertyAnimation.Components.Select(component => component.GetKeyFrameAnimation()!.KeyFrames
-                    .Select(key => key.KeyTime.Value)),
-                Is.EqualTo(new[]
-                {
-                    new[] { MediaTime.Zero, MediaTime.FromSeconds(1) },
-                    new[] { MediaTime.Zero, MediaTime.FromSeconds(1) }
-                }));
+            Assert.That(
+                propertyAnimation.Components.Select(component =>
+                    component.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value)
+                ),
+                Is.EqualTo(
+                    new[]
+                    {
+                        new[] { MediaTime.Zero, MediaTime.FromSeconds(1) },
+                        new[] { MediaTime.Zero, MediaTime.FromSeconds(1) },
+                    }
+                )
+            );
             Assert.That(EvaluatePoints(shadow.Position, 2, 2.5, 3), Is.EqualTo(before));
         });
     }
@@ -283,8 +313,10 @@ public sealed class SceneInputOperationsTests
         Element secondElement = harness.AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4));
         secondElement.AddObject(secondShape);
         SceneInputOperations.Link(first, [secondShape.Opacity]);
-        Assert.That(((IReferenceExpression)secondShape.Opacity.Expression!).ObjectId,
-            Is.EqualTo(first.Holder.Value!.Id.Value));
+        Assert.That(
+            ((IReferenceExpression)secondShape.Opacity.Expression!).ObjectId,
+            Is.EqualTo(first.Holder.Value!.Id.Value)
+        );
 
         SceneInput copy = SceneInputOperations.Create(scene, [secondShape.Opacity], MediaTime.FromSeconds(5));
 
@@ -295,9 +327,14 @@ public sealed class SceneInputOperationsTests
             Assert.That(copyHolderProperty.Value, Is.EqualTo(25f));
             Assert.That(copyHolderProperty.Value, Is.Not.EqualTo(secondShape.Opacity.Value));
             Assert.That(copyHolderProperty.GetKeyFrameAnimation(), Is.Not.Null);
-            Assert.That(copyHolderProperty.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value),
-                Is.EqualTo(firstHolderProperty.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value)));
-            Assert.That(copyHolderProperty.GetKeyFrameAnimation(), Is.Not.SameAs(firstHolderProperty.GetKeyFrameAnimation()));
+            Assert.That(
+                copyHolderProperty.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value),
+                Is.EqualTo(firstHolderProperty.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value))
+            );
+            Assert.That(
+                copyHolderProperty.GetKeyFrameAnimation(),
+                Is.Not.SameAs(firstHolderProperty.GetKeyFrameAnimation())
+            );
         });
     }
 
@@ -323,10 +360,10 @@ public sealed class SceneInputOperationsTests
         missing.Holder.Value = missingHolder;
         scene.Inputs.Add(missing);
 
-        JsonObject json = CoreSerializer.SerializeToJsonObject(scene, new CoreSerializerOptions
-        {
-            Mode = CoreSerializationMode.EmbedReferencedObjects,
-        });
+        JsonObject json = CoreSerializer.SerializeToJsonObject(
+            scene,
+            new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects }
+        );
         json[nameof(Scene.Inputs)]![3]!["Holder"]!["$type"] = MissingHolderType;
         var loaded = (Scene)CoreSerializer.DeserializeFromJsonObject(json, typeof(Scene));
         Assert.That(loaded.Inputs, Has.Count.EqualTo(4));
@@ -339,14 +376,19 @@ public sealed class SceneInputOperationsTests
         {
             Assert.That(loadedMissing.Holder.Value, Is.InstanceOf<IFallback>());
             Assert.That(loadedMissing.GetValueProperties(), Is.Empty);
-            Assert.That(SceneInputOperations.FindCompatible(loaded, [new RectShape().Width]),
-                Is.EqualTo(new[] { loadedWidth }));
-            Assert.That(SceneInputOperations.FindCompatible(loaded, [new RectShape().Width, new RectShape().Height]),
-                Is.EqualTo(new[] { loadedSize }));
-            Assert.That(SceneInputOperations.FindCompatible(loaded, [new TextBlock().Text]),
-                Is.EqualTo(new[] { loadedText }));
-            Assert.That(SceneInputOperations.FindCompatible(loaded, [new TextBlock().TextAlignment]),
-                Is.Empty);
+            Assert.That(
+                SceneInputOperations.FindCompatible(loaded, [new RectShape().Width]),
+                Is.EqualTo(new[] { loadedWidth })
+            );
+            Assert.That(
+                SceneInputOperations.FindCompatible(loaded, [new RectShape().Width, new RectShape().Height]),
+                Is.EqualTo(new[] { loadedSize })
+            );
+            Assert.That(
+                SceneInputOperations.FindCompatible(loaded, [new TextBlock().Text]),
+                Is.EqualTo(new[] { loadedText })
+            );
+            Assert.That(SceneInputOperations.FindCompatible(loaded, [new TextBlock().TextAlignment]), Is.Empty);
         });
     }
 
@@ -409,15 +451,23 @@ public sealed class SceneInputOperationsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(SceneInputOperations.CanLink(scene, [input.GetValueProperties().Single()]), Is.False,
-                "an input's own value");
-            Assert.That(SceneInputOperations.CanLink(scene, [new RectShape().Opacity]), Is.False,
-                "an object outside the scene");
+            Assert.That(
+                SceneInputOperations.CanLink(scene, [input.GetValueProperties().Single()]),
+                Is.False,
+                "an input's own value"
+            );
+            Assert.That(
+                SceneInputOperations.CanLink(scene, [new RectShape().Opacity]),
+                Is.False,
+                "an object outside the scene"
+            );
             Assert.That(drawable.ReferencedScene.IsReference, Is.True);
-            Assert.That(SceneInputOperations.CanLink(scene, [drawable.ReferencedScene]), Is.False,
-                "a reference property");
-            Assert.That(SceneInputOperations.CanCreate([shape.Opacity, other.Opacity]), Is.False,
-                "two owners");
+            Assert.That(
+                SceneInputOperations.CanLink(scene, [drawable.ReferencedScene]),
+                Is.False,
+                "a reference property"
+            );
+            Assert.That(SceneInputOperations.CanCreate([shape.Opacity, other.Opacity]), Is.False, "two owners");
             Assert.That(SceneInputOperations.CanCreate([shape.Opacity]), Is.True);
             Assert.That(SceneInputOperations.CanLink(scene, [shape.Opacity]), Is.True);
         });
@@ -547,7 +597,11 @@ public sealed class SceneInputOperationsTests
         var sourceShape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.White) } };
         var sourceBrush = (SolidColorBrush)sourceShape.Fill.Value!;
         SceneInput colorInput = SceneInputOperations.Create(scene, [sourceBrush.Color], MediaTime.Zero);
-        SceneInput sizeInput = SceneInputOperations.Create(scene, [sourceShape.Width, sourceShape.Height], MediaTime.Zero);
+        SceneInput sizeInput = SceneInputOperations.Create(
+            scene,
+            [sourceShape.Width, sourceShape.Height],
+            MediaTime.Zero
+        );
         SceneInput unusedInput = SceneInputOperations.Create(scene, [sourceShape.Opacity], MediaTime.Zero);
 
         var firstShape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.White) } };
@@ -578,8 +632,13 @@ public sealed class SceneInputOperationsTests
             Assert.That(colorRows[0], Is.EqualTo(new IProperty[] { firstBrush.Color }));
             Assert.That(unusedRows, Has.Count.EqualTo(1));
             Assert.That(unusedRows[0], Is.EqualTo(new IProperty[] { firstShape.Opacity }));
-            Assert.That(SceneInputOperations.FindFollowers(scene, SceneInputOperations.Create(
-                scene, [new RectShape().Opacity], MediaTime.Zero)), Is.Empty);
+            Assert.That(
+                SceneInputOperations.FindFollowers(
+                    scene,
+                    SceneInputOperations.Create(scene, [new RectShape().Opacity], MediaTime.Zero)
+                ),
+                Is.Empty
+            );
             Assert.That(sizeRows, Has.Count.EqualTo(4));
             Assert.That(sizeRows[0], Is.EqualTo(new IProperty[] { joinedShape.Width, joinedShape.Height }));
             Assert.That(sizeRows[1], Is.EqualTo(new IProperty[] { reversedShape.Width }));
@@ -597,22 +656,37 @@ public sealed class SceneInputOperationsTests
         harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4)).AddObject(shape);
         SceneInput first = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         SceneInput second = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
-        SceneInput color = SceneInputOperations.Create(scene, [((SolidColorBrush)shape.Fill.Value!).Color], MediaTime.Zero);
+        SceneInput color = SceneInputOperations.Create(
+            scene,
+            [((SolidColorBrush)shape.Fill.Value!).Color],
+            MediaTime.Zero
+        );
         var secondValue = (RectShape)second.Holder.Value!;
-        secondValue.Opacity.Expression = new ReferenceExpression<float>(first.Holder.Value!.Id.Value, nameof(RectShape.Opacity));
+        secondValue.Opacity.Expression = new ReferenceExpression<float>(
+            first.Holder.Value!.Id.Value,
+            nameof(RectShape.Opacity)
+        );
         // An input of a whole brush, as a document can have.
         var brush = new SolidColorBrush(Colors.Blue);
-        scene.Inputs.Add(new SceneInput
-        {
-            PropertyNames = { nameof(RectShape.Fill) },
-            Holder = { Value = new RectShape { Fill = { Value = brush } } },
-        });
+        scene.Inputs.Add(
+            new SceneInput
+            {
+                PropertyNames = { nameof(RectShape.Fill) },
+                Holder = { Value = new RectShape { Fill = { Value = brush } } },
+            }
+        );
         SceneInputOperations.Link(color, [brush.Color]);
 
         Assert.Multiple(() =>
         {
-            Assert.That(SceneInputOperations.FindFollowers(scene, first), Is.EqualTo(new[] { new IProperty[] { secondValue.Opacity } }));
-            Assert.That(SceneInputOperations.FindFollowers(scene, color), Is.EqualTo(new[] { new IProperty[] { brush.Color } }));
+            Assert.That(
+                SceneInputOperations.FindFollowers(scene, first),
+                Is.EqualTo(new[] { new IProperty[] { secondValue.Opacity } })
+            );
+            Assert.That(
+                SceneInputOperations.FindFollowers(scene, color),
+                Is.EqualTo(new[] { new IProperty[] { brush.Color } })
+            );
         });
 
         SceneInputOperations.Delete(scene, first, MediaTime.Zero);
@@ -771,58 +845,78 @@ public sealed class SceneInputOperationsTests
     }
 
     private static KeyFrameAnimation<float> Animation(
-        double firstSeconds, float first, double secondSeconds, float second, bool useGlobalClock = false)
+        double firstSeconds,
+        float first,
+        double secondSeconds,
+        float second,
+        bool useGlobalClock = false
+    )
     {
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = useGlobalClock } };
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(firstSeconds) },
-            Value = { Value = first },
-            Easing = { Value = new LinearEasing() },
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(secondSeconds) },
-            Value = { Value = second },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(firstSeconds) },
+                Value = { Value = first },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(secondSeconds) },
+                Value = { Value = second },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         return animation;
     }
 
     private static KeyFrameAnimation<Point> PointAnimation(
-        double firstSeconds, Point first, double secondSeconds, Point second)
+        double firstSeconds,
+        Point first,
+        double secondSeconds,
+        Point second
+    )
     {
         var animation = new KeyFrameAnimation<Point>();
-        animation.KeyFrames.Add(new KeyFrame<Point>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(firstSeconds) },
-            Value = { Value = first },
-            Easing = { Value = new LinearEasing() },
-        });
-        animation.KeyFrames.Add(new KeyFrame<Point>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(secondSeconds) },
-            Value = { Value = second },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<Point>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(firstSeconds) },
+                Value = { Value = first },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<Point>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(secondSeconds) },
+                Value = { Value = second },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         return animation;
     }
 
-    private static float[] EvaluateAt(IProperty property, params double[] seconds)
-        => [.. seconds.Select(second => Evaluate(property, second))];
+    private static float[] EvaluateAt(IProperty property, params double[] seconds) =>
+        [.. seconds.Select(second => Evaluate(property, second))];
 
-    private static float Evaluate(IProperty property, double seconds)
-        => property is IExpressionProperty<float> typed
+    private static float Evaluate(IProperty property, double seconds) =>
+        property is IExpressionProperty<float> typed
             ? typed.Evaluate(new EvaluationContext(MediaTime.FromSeconds(seconds)))
             : (float)property.Value!;
 
-    private static Point[] EvaluatePoints(IProperty property, params double[] seconds)
-        => [.. seconds.Select(second => ((IExpressionProperty<Point>)property)
-            .Evaluate(new EvaluationContext(MediaTime.FromSeconds(second))))];
+    private static Point[] EvaluatePoints(IProperty property, params double[] seconds) =>
+        [
+            .. seconds.Select(second =>
+                ((IExpressionProperty<Point>)property).Evaluate(new EvaluationContext(MediaTime.FromSeconds(second)))
+            ),
+        ];
 
-    private static JsonObject Serialize(Scene scene)
-        => CoreSerializer.SerializeToJsonObject(scene, new CoreSerializerOptions
-        {
-            Mode = CoreSerializationMode.EmbedReferencedObjects,
-        });
+    private static JsonObject Serialize(Scene scene) =>
+        CoreSerializer.SerializeToJsonObject(
+            scene,
+            new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects }
+        );
 }

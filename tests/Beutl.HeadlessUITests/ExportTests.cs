@@ -43,13 +43,11 @@ public class ExportTests
         {
             Assert.That(OutputFailureReporting.WasFailureReported(reported), Is.True);
             Assert.That(OutputFailureReporting.WasFailureReported(unrelated), Is.False);
+            Assert.That(OutputFailureReporting.WasFailureReported(new AggregateException(reported)), Is.True);
             Assert.That(
-                OutputFailureReporting.WasFailureReported(new AggregateException(reported)),
-                Is.True);
-            Assert.That(
-                OutputFailureReporting.WasFailureReported(
-                    new AggregateException(reported, unrelated)),
-                Is.False);
+                OutputFailureReporting.WasFailureReported(new AggregateException(reported, unrelated)),
+                Is.False
+            );
         });
     }
 
@@ -57,19 +55,15 @@ public class ExportTests
 
     private sealed class TestOutputContext(string fileName) : IOutputContext, IOutputDestination
     {
-        private readonly TaskCompletionSource _started = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource _finish = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _disposeCount;
         private int _runCount;
 
         public OutputExtension Extension { get; init; } = SceneOutputExtension.Instance;
 
-        public CoreObject Object { get; } = new TestCoreObject
-        {
-            Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, fileName))
-        };
+        public CoreObject Object { get; } =
+            new TestCoreObject { Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, fileName)) };
 
         public IReactiveProperty<string> Name { get; } = new ReactivePropertySlim<string>(fileName);
 
@@ -136,13 +130,9 @@ public class ExportTests
             }
         }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
     }
 
     private static async Task<EditViewModel> OpenEditorWithRectangle(string name)
@@ -153,7 +143,8 @@ public class ExportTests
             editor,
             () => new RectShape { Width = { Value = 200 }, Height = { Value = 150 } },
             MediaTime.Zero,
-            MediaTime.FromSeconds(0.2));
+            MediaTime.FromSeconds(0.2)
+        );
         await TestShell.WaitForProjectWritesAsync();
         await editor.WaitForMediaFingerprintsAsync();
         return editor;
@@ -167,7 +158,9 @@ public class ExportTests
         EditViewModel editor = await OpenEditorWithRectangle("export-cache-clear");
         var second = new Scene(320, 240, "second")
         {
-            Uri = Beutl.Serialization.UriHelper.CreateFromPath(Path.Combine(TestShell.ProjectRoot(editor), "second", "second.scene")),
+            Uri = Beutl.Serialization.UriHelper.CreateFromPath(
+                Path.Combine(TestShell.ProjectRoot(editor), "second", "second.scene")
+            ),
         };
         Beutl.Serialization.CoreSerializer.StoreToUri(second, second.Uri);
         TestShell.Project.CurrentProject.Value!.Items.Add(second);
@@ -196,7 +189,10 @@ public class ExportTests
         }
 
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => clearing.IsCompleted && changing.IsCompleted, TimeSpan.FromSeconds(30), "The caches were not cleared.");
+            () => clearing.IsCompleted && changing.IsCompleted,
+            TimeSpan.FromSeconds(30),
+            "The caches were not cleared."
+        );
         await changing;
         Assert.That(clearing.Exception, Is.Null);
     }
@@ -235,7 +231,9 @@ public class ExportTests
     [TestCase("en-US", "Media Files")]
     [TestCase("ja-JP", "メディアファイル")]
     public async Task OutputViewModel_picker_combines_normalizes_and_deduplicates_all_encoders(
-        string cultureName, string expectedName)
+        string cultureName,
+        string expectedName
+    )
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("exportpicker");
@@ -243,11 +241,13 @@ public class ExportTests
         CultureInfo previousCulture = CultureInfo.CurrentUICulture;
         try
         {
-            editor.ExtensionProvider.AddExtensions(packageId,
-            [
-                new PickerEncoderExtension(".mp4", "mkv", "*.mov", "clip-*.avi", ".wav"),
-                new OtherPickerEncoderExtension("MP4", ".MKV", "*.MOV", "webm", "mp3", "WAV")
-            ]);
+            editor.ExtensionProvider.AddExtensions(
+                packageId,
+                [
+                    new PickerEncoderExtension(".mp4", "mkv", "*.mov", "clip-*.avi", ".wav"),
+                    new OtherPickerEncoderExtension("MP4", ".MKV", "*.MOV", "webm", "mp3", "WAV"),
+                ]
+            );
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
             using var output = new OutputViewModel(editor);
 
@@ -257,8 +257,10 @@ public class ExportTests
             Assert.Multiple(() =>
             {
                 Assert.That(choices[0].Name, Is.EqualTo(expectedName));
-                Assert.That(choices[0].Patterns,
-                    Is.EquivalentTo(new[] { "*.mp4", "*.mkv", "*.mov", "clip-*.avi", "*.wav", "*.webm", "*.mp3" }));
+                Assert.That(
+                    choices[0].Patterns,
+                    Is.EquivalentTo(new[] { "*.mp4", "*.mkv", "*.mov", "clip-*.avi", "*.wav", "*.webm", "*.mp3" })
+                );
             });
         }
         finally
@@ -272,12 +274,11 @@ public class ExportTests
     {
         public override IEnumerable<string> SupportExtensions() => extensions;
 
-        public override EncodingController CreateController(string file)
-            => throw new InvalidOperationException("This test only inspects picker options.");
+        public override EncodingController CreateController(string file) =>
+            throw new InvalidOperationException("This test only inspects picker options.");
     }
 
-    private sealed class OtherPickerEncoderExtension(params string[] extensions)
-        : PickerEncoderExtension(extensions);
+    private sealed class OtherPickerEncoderExtension(params string[] extensions) : PickerEncoderExtension(extensions);
 
     [AvaloniaTest]
     public async Task OutputViewModel_flags_a_supersample_factor_that_exceeds_the_buffer_limit()
@@ -357,8 +358,12 @@ public class ExportTests
         Assert.That(
             Messages(notifications, NotificationType.Error),
             Does.Contain(expected),
-            "The error notification must carry the translated message.");
-        Assert.That(Messages(notifications, NotificationType.Error).Count(message => message == expected), Is.EqualTo(1));
+            "The error notification must carry the translated message."
+        );
+        Assert.That(
+            Messages(notifications, NotificationType.Error).Count(message => message == expected),
+            Is.EqualTo(1)
+        );
     }
 
     [AvaloniaTest]
@@ -380,7 +385,11 @@ public class ExportTests
         Assert.Multiple(() =>
         {
             Assert.That(editor.Scene.Children, Is.Empty);
-            Assert.That(encoder.CenterPixel, Is.Not.Zero, "The frame still shows the rectangle removed during the export.");
+            Assert.That(
+                encoder.CenterPixel,
+                Is.Not.Zero,
+                "The frame still shows the rectangle removed during the export."
+            );
         });
     }
 
@@ -397,7 +406,7 @@ public class ExportTests
         var sourceElement = new Element
         {
             Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(folder, "source.belm"))
+            Uri = new Uri(Path.Combine(folder, "source.belm")),
         };
         sourceElement.AddObject(source);
         var other = new Scene(320, 240, "Other") { Uri = new Uri(Path.Combine(folder, "other.scene")) };
@@ -485,7 +494,8 @@ public class ExportTests
             return new Controller(file, this);
         }
 
-        private sealed class Controller(string outputFile, FirstFrameEncoderExtension owner) : EncodingController(outputFile)
+        private sealed class Controller(string outputFile, FirstFrameEncoderExtension owner)
+            : EncodingController(outputFile)
         {
             public override VideoEncoderSettings VideoSettings { get; } = new();
 
@@ -494,10 +504,13 @@ public class ExportTests
             public override async ValueTask Encode(
                 IFrameProvider frameProvider,
                 ISampleProvider sampleProvider,
-                CancellationToken cancellationToken)
+                CancellationToken cancellationToken
+            )
             {
-                var renderer = (SceneRenderer)typeof(FrameProviderImpl)
-                    .GetField("_renderer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(frameProvider)!;
+                var renderer = (SceneRenderer)
+                    typeof(FrameProviderImpl)
+                        .GetField("_renderer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .GetValue(frameProvider)!;
                 owner.RenderScale = renderer.OutputScale;
                 owner.FrameRate = frameProvider.FrameRate;
                 using Bitmap frame = (await frameProvider.ReadNextFrame())!;
@@ -519,10 +532,14 @@ public class ExportTests
         public override EncodingController CreateController(string file) => new SequenceController(file, fail, this);
     }
 
-    private sealed class SequenceController(string outputFile, bool fail, SequenceEncoderExtension owner) : EncodingController(outputFile)
+    private sealed class SequenceController(string outputFile, bool fail, SequenceEncoderExtension owner)
+        : EncodingController(outputFile)
     {
-        private string Frame(int index) => Path.Combine(
-            Path.GetDirectoryName(OutputFile)!, $"{Path.GetFileNameWithoutExtension(OutputFile)}_{index}.png");
+        private string Frame(int index) =>
+            Path.Combine(
+                Path.GetDirectoryName(OutputFile)!,
+                $"{Path.GetFileNameWithoutExtension(OutputFile)}_{index}.png"
+            );
 
         public override VideoEncoderSettings VideoSettings { get; } = new();
 
@@ -540,7 +557,8 @@ public class ExportTests
         public override async ValueTask Encode(
             IFrameProvider frameProvider,
             ISampleProvider sampleProvider,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             await File.WriteAllTextAsync(Frame(0), "new", cancellationToken);
             if (fail)
@@ -570,11 +588,24 @@ public class ExportTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(encoder.PublishedOnUiThread, Is.False, "A long sequence would freeze the window, Cancel included.");
+            Assert.That(
+                encoder.PublishedOnUiThread,
+                Is.False,
+                "A long sequence would freeze the window, Cancel included."
+            );
             Assert.That(File.ReadAllText(Path.Combine(folder, "frame_0.png")), Is.EqualTo("new"));
             Assert.That(File.ReadAllText(Path.Combine(folder, "frame_1.png")), Is.EqualTo("new"));
-            Assert.That(File.Exists(Path.Combine(folder, "frame.png")), Is.False, "No extra file for the name the user chose.");
-            Assert.That(Directory.GetDirectories(folder).Where(path => Path.GetFileName(path).StartsWith(".beutl-output-", StringComparison.Ordinal)), Is.Empty);
+            Assert.That(
+                File.Exists(Path.Combine(folder, "frame.png")),
+                Is.False,
+                "No extra file for the name the user chose."
+            );
+            Assert.That(
+                Directory
+                    .GetDirectories(folder)
+                    .Where(path => Path.GetFileName(path).StartsWith(".beutl-output-", StringComparison.Ordinal)),
+                Is.Empty
+            );
         });
     }
 
@@ -626,10 +657,14 @@ public class ExportTests
         public override EncodingController CreateController(string file) => new SizedSequenceController(file, this);
     }
 
-    private sealed class SizedSequenceController(string outputFile, SizedSequenceEncoderExtension owner) : EncodingController(outputFile)
+    private sealed class SizedSequenceController(string outputFile, SizedSequenceEncoderExtension owner)
+        : EncodingController(outputFile)
     {
-        private string Frame(int index) => Path.Combine(
-            Path.GetDirectoryName(OutputFile)!, $"{Path.GetFileNameWithoutExtension(OutputFile)}_{index}.png");
+        private string Frame(int index) =>
+            Path.Combine(
+                Path.GetDirectoryName(OutputFile)!,
+                $"{Path.GetFileNameWithoutExtension(OutputFile)}_{index}.png"
+            );
 
         public override VideoEncoderSettings VideoSettings { get; } = new();
 
@@ -643,12 +678,11 @@ public class ExportTests
         public override async ValueTask Encode(
             IFrameProvider frameProvider,
             ISampleProvider sampleProvider,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             await File.WriteAllBytesAsync(Frame(0), new byte[2048], cancellationToken);
-            using (await frameProvider.ReadNextFrame())
-            {
-            }
+            using (await frameProvider.ReadNextFrame()) { }
 
             owner.SizeAfterTheFirstFile = owner.ReadSize?.Invoke();
             await File.WriteAllBytesAsync(Frame(1), new byte[2048], cancellationToken);
@@ -701,12 +735,16 @@ public class ExportTests
         public override ValueTask Encode(
             IFrameProvider frameProvider,
             ISampleProvider sampleProvider,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             // Simulate AVERROR_INVALIDDATA from a corrupt input.
-            return ValueTask.FromException(new FFmpegWorkerException(
-                "FFmpeg error [-1094995529] Invalid data found when processing input",
-                ffmpegErrorCode: FFmpegErrorMessageMapper.InvalidDataCode));
+            return ValueTask.FromException(
+                new FFmpegWorkerException(
+                    "FFmpeg error [-1094995529] Invalid data found when processing input",
+                    ffmpegErrorCode: FFmpegErrorMessageMapper.InvalidDataCode
+                )
+            );
         }
     }
 
@@ -722,9 +760,9 @@ public class ExportTests
         public override EncodingController CreateController(string file) => new CancellableController(file, Started);
     }
 
-    private sealed class CancellableController(string outputFile, TaskCompletionSource started) : EncodingController(outputFile)
+    private sealed class CancellableController(string outputFile, TaskCompletionSource started)
+        : EncodingController(outputFile)
     {
-
         public override VideoEncoderSettings VideoSettings { get; } = new();
 
         public override AudioEncoderSettings AudioSettings { get; } = new();
@@ -732,15 +770,16 @@ public class ExportTests
         public override async ValueTask Encode(
             IFrameProvider frameProvider,
             ISampleProvider sampleProvider,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             started.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
     }
 
-    private static IEnumerable<string> Messages(NotificationCapture notifications, NotificationType type)
-        => notifications.All.Where(notification => notification.Type == type).Select(notification => notification.Message);
+    private static IEnumerable<string> Messages(NotificationCapture notifications, NotificationType type) =>
+        notifications.All.Where(notification => notification.Type == type).Select(notification => notification.Message);
 
     [AvaloniaTest]
     public async Task Built_in_output_cancellation_cancels_the_shared_execution_task()
@@ -765,9 +804,7 @@ public class ExportTests
             {
                 await execution.WaitAsync(TimeSpan.FromSeconds(5));
             }
-            catch (OperationCanceledException)
-            {
-            }
+            catch (OperationCanceledException) { }
 
             Assert.Multiple(() =>
             {
@@ -784,9 +821,7 @@ public class ExportTests
             {
                 await execution.WaitAsync(TimeSpan.FromSeconds(5));
             }
-            catch (OperationCanceledException)
-            {
-            }
+            catch (OperationCanceledException) { }
 
             item.Dispose();
         }
@@ -806,9 +841,7 @@ public class ExportTests
             await output.RunAsync(cancellation.Token);
             Assert.Fail("The cancelled output preflight unexpectedly completed.");
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
 
         Assert.That(output.ProgressText.Value, Is.EqualTo(MessageStrings.Canceled));
     }
@@ -821,7 +854,7 @@ public class ExportTests
         bool leaseHeldAtEntry = false;
         var context = new TestOutputContext("export-lease-before-run.scene")
         {
-            RunEntered = () => leaseHeldAtEntry = !CanBeginWorkspaceMutation()
+            RunEntered = () => leaseHeldAtEntry = !CanBeginWorkspaceMutation(),
         };
         var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
@@ -893,10 +926,7 @@ public class ExportTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-sync-failure");
         var expected = new InvalidOperationException("synchronous failure");
-        var context = new TestOutputContext("export-sync-failure.scene")
-        {
-            SynchronousFailure = expected
-        };
+        var context = new TestOutputContext("export-sync-failure.scene") { SynchronousFailure = expected };
 
         await AssertContextFailureReleasesLease(editor, context, expected);
     }
@@ -907,10 +937,7 @@ public class ExportTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-async-failure");
         var expected = new InvalidOperationException("asynchronous failure");
-        var context = new TestOutputContext("export-async-failure.scene")
-        {
-            AsynchronousFailure = expected
-        };
+        var context = new TestOutputContext("export-async-failure.scene") { AsynchronousFailure = expected };
 
         await AssertContextFailureReleasesLease(editor, context, expected);
     }
@@ -920,10 +947,7 @@ public class ExportTests
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-cancel-active");
-        var context = new TestOutputContext("export-cancel-active.scene")
-        {
-            IgnoreCancellation = true
-        };
+        var context = new TestOutputContext("export-cancel-active.scene") { IgnoreCancellation = true };
         var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
 
@@ -965,9 +989,7 @@ public class ExportTests
             {
                 await execution.WaitAsync(TimeSpan.FromSeconds(5));
             }
-            catch (OperationCanceledException)
-            {
-            }
+            catch (OperationCanceledException) { }
 
             Assert.That(execution.IsCanceled, Is.True);
             AssertWorkspaceMutationAvailable();
@@ -1026,8 +1048,7 @@ public class ExportTests
 
         try
         {
-            await Task.WhenAll(firstContext.Started, secondContext.Started)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(firstContext.Started, secondContext.Started).WaitAsync(TimeSpan.FromSeconds(5));
             AssertWorkspaceMutationBlocked();
 
             firstContext.Finish();
@@ -1060,11 +1081,11 @@ public class ExportTests
         string workspace = TestShell.NewWorkspace("export-two-destinations");
         var firstContext = new TestOutputContext("export-two-destinations-first.scene")
         {
-            Destination = Path.Combine(workspace, "first.held")
+            Destination = Path.Combine(workspace, "first.held"),
         };
         var secondContext = new TestOutputContext("export-two-destinations-second.scene")
         {
-            Destination = Path.Combine(workspace, "second.held")
+            Destination = Path.Combine(workspace, "second.held"),
         };
         var firstItem = new OutputProfileItem(firstContext, editor, TestShell.Editor.ActiveWorkspace.Value);
         var secondItem = new OutputProfileItem(secondContext, editor, TestShell.Editor.ActiveWorkspace.Value);
@@ -1073,8 +1094,7 @@ public class ExportTests
 
         try
         {
-            await Task.WhenAll(firstContext.Started, secondContext.Started)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(firstContext.Started, secondContext.Started).WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Multiple(() =>
             {
@@ -1100,8 +1120,10 @@ public class ExportTests
     public async Task A_restored_profile_cannot_start_while_its_destination_is_still_being_written()
     {
         await TestReset.ResetShellAsync();
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("export-restored-running", duration: MediaTime.FromSeconds(1));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "export-restored-running",
+            duration: MediaTime.FromSeconds(1)
+        );
         string destination = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "out.held");
         const int packageId = 774510;
         var encoder = new HeldEncoder();
@@ -1142,10 +1164,10 @@ public class ExportTests
                 Assert.That(restored.IsRunning.Value, Is.False);
                 Assert.That(
                     Messages(notifications, NotificationType.Warning),
-                    Is.EqualTo(new[]
-                    {
-                        string.Format(CultureInfo.CurrentCulture, Strings.Output_DestinationBusy, destination)
-                    }));
+                    Is.EqualTo(
+                        new[] { string.Format(CultureInfo.CurrentCulture, Strings.Output_DestinationBusy, destination) }
+                    )
+                );
             });
 
             HeadlessTestHelpers.Settle();
@@ -1200,10 +1222,10 @@ public class ExportTests
             Assert.That(context.RunCount, Is.Zero);
             Assert.That(
                 Messages(notifications, NotificationType.Warning),
-                Is.EqualTo(new[]
-                {
-                    string.Format(CultureInfo.CurrentCulture, Strings.Output_DestinationBusy, destination)
-                }));
+                Is.EqualTo(
+                    new[] { string.Format(CultureInfo.CurrentCulture, Strings.Output_DestinationBusy, destination) }
+                )
+            );
         });
         item.Dispose();
     }
@@ -1229,10 +1251,13 @@ public class ExportTests
         {
             Assert.Multiple(() =>
             {
-                Assert.That(started, Is.EqualTo(!ignoresCase),
+                Assert.That(
+                    started,
+                    Is.EqualTo(!ignoresCase),
                     ignoresCase
                         ? "the volume ignores case, so the destinations are one file"
-                        : "the volume distinguishes case, so the destinations are two files");
+                        : "the volume distinguishes case, so the destinations are two files"
+                );
                 Assert.That(execution is null, Is.EqualTo(ignoresCase));
             });
         }
@@ -1265,10 +1290,7 @@ public class ExportTests
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-dispose-active");
-        var context = new TestOutputContext("export-dispose-active.scene")
-        {
-            IgnoreCancellation = true
-        };
+        var context = new TestOutputContext("export-dispose-active.scene") { IgnoreCancellation = true };
         var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
 
@@ -1303,14 +1325,12 @@ public class ExportTests
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-deferred-dispose-lease");
-        var disposeStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseDispose = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var disposeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseDispose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var context = new TestOutputContext("export-deferred-dispose-lease.scene")
         {
             DisposeStarted = disposeStarted,
-            DisposeRelease = releaseDispose.Task
+            DisposeRelease = releaseDispose.Task,
         };
         var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
@@ -1356,10 +1376,8 @@ public class ExportTests
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-running-observer-dispose");
-        var disposeStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseDispose = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var disposeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseDispose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var context = new TestOutputContext("export-running-observer-dispose.scene")
         {
             DisposeStarted = disposeStarted,
@@ -1427,10 +1445,7 @@ public class ExportTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-dispose-failure");
         var expected = new InvalidOperationException("dispose failure");
-        var context = new TestOutputContext("export-dispose-failure.scene")
-        {
-            DisposeFailure = expected
-        };
+        var context = new TestOutputContext("export-dispose-failure.scene") { DisposeFailure = expected };
         var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
         await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
@@ -1479,7 +1494,10 @@ public class ExportTests
                 Assert.That(viewModel.Items, Does.Contain(item));
                 Assert.That(viewModel.SelectedItem.Value, Is.SameAs(item));
                 Assert.That(context.DisposeCount, Is.Zero);
-                Assert.That(Messages(notifications, NotificationType.Warning), Does.Contain(Strings.Output_ProfileRunning));
+                Assert.That(
+                    Messages(notifications, NotificationType.Warning),
+                    Does.Contain(Strings.Output_ProfileRunning)
+                );
             });
             AssertWorkspaceMutationBlocked();
 
@@ -1509,10 +1527,7 @@ public class ExportTests
         EditViewModel editor = await OpenEditorWithRectangle("export-remove-dispose-failure");
         var viewModel = new OutputTabViewModel(editor);
         var expected = new InvalidOperationException("profile dispose failed");
-        var failingContext = new TestOutputContext("export-remove-dispose-failure.scene")
-        {
-            DisposeFailure = expected
-        };
+        var failingContext = new TestOutputContext("export-remove-dispose-failure.scene") { DisposeFailure = expected };
         var nextContext = new TestOutputContext("export-remove-dispose-next.scene");
         var failingItem = new OutputProfileItem(failingContext, editor, TestShell.Editor.ActiveWorkspace.Value);
         var nextItem = new OutputProfileItem(nextContext, editor, TestShell.Editor.ActiveWorkspace.Value);
@@ -1568,7 +1583,8 @@ public class ExportTests
         {
             Assert.That(
                 Assert.Throws<InvalidOperationException>(() => viewModel.RemoveItem(removedItem)),
-                Is.SameAs(expected));
+                Is.SameAs(expected)
+            );
 
             Assert.Multiple(() =>
             {
@@ -1638,14 +1654,8 @@ public class ExportTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-profile-controls");
         var extension = new RecordingOutputExtension();
-        var firstContext = new TestOutputContext("export-profile-controls-first.scene")
-        {
-            Extension = extension
-        };
-        var secondContext = new TestOutputContext("export-profile-controls-second.scene")
-        {
-            Extension = extension
-        };
+        var firstContext = new TestOutputContext("export-profile-controls-first.scene") { Extension = extension };
+        var secondContext = new TestOutputContext("export-profile-controls-second.scene") { Extension = extension };
         var firstItem = new OutputProfileItem(firstContext, editor, TestShell.Editor.ActiveWorkspace.Value);
         var secondItem = new OutputProfileItem(secondContext, editor, TestShell.Editor.ActiveWorkspace.Value);
         var outputTab = new OutputTabView();
@@ -1675,7 +1685,8 @@ public class ExportTests
     private static async Task AssertContextFailureReleasesLease(
         EditViewModel editor,
         TestOutputContext context,
-        Exception expected)
+        Exception expected
+    )
     {
         var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Exception? actual = null;
@@ -1738,7 +1749,8 @@ public class ExportTests
             IEditorContext editorContext,
             IOutputContext context,
             IOutputExecutionController execution,
-            [NotNullWhen(true)] out Control? control)
+            [NotNullWhen(true)] out Control? control
+        )
         {
             Contexts.Add(context);
             Controllers.Add(execution);
@@ -1748,7 +1760,8 @@ public class ExportTests
 
         public override bool TryCreateContext(
             IEditorContext editorContext,
-            [NotNullWhen(true)] out IOutputContext? context)
+            [NotNullWhen(true)] out IOutputContext? context
+        )
         {
             context = null;
             return false;

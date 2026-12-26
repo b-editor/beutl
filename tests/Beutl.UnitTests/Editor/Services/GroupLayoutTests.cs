@@ -10,17 +10,35 @@ namespace Beutl.UnitTests.Editor.Services;
 public class GroupLayoutTests
 {
     // The boxes as "name: rows", with "empty" and "spare" where they are.
-    private static string Boxes(GroupTestTimeline timeline, GroupDrag? drag = null)
-        => string.Join(" | ", GroupLayout.Create(timeline.Scene, drag).Boxes
-            .OrderBy(box => box.Key.ZIndex.Value).ThenBy(box => box.Key.Start.Value)
-            .Select(box => $"{box.Key.Name.Value}: {box.Value.Rows}"
-                           + (box.Value.IsEmpty ? " empty" : "") + (box.Value.HasSpareRows ? " spare" : "")));
+    private static string Boxes(GroupTestTimeline timeline, GroupDrag? drag = null) =>
+        string.Join(
+            " | ",
+            GroupLayout
+                .Create(timeline.Scene, drag)
+                .Boxes.OrderBy(box => box.Key.ZIndex.Value)
+                .ThenBy(box => box.Key.Start.Value)
+                .Select(box =>
+                    $"{box.Key.Name.Value}: {box.Value.Rows}"
+                    + (box.Value.IsEmpty ? " empty" : "")
+                    + (box.Value.HasSpareRows ? " spare" : "")
+                )
+        );
 
-    private static string Outside(GroupTestTimeline timeline, GroupDrag? drag = null)
-        => string.Join(" | ", GroupLayout.Create(timeline.Scene, drag).TimeOutside
-            .OrderBy(item => item.Key.ZIndex.Value).ThenBy(item => item.Key.Start.Value)
-            .Select(item => $"{item.Key.Name.Value}: "
-                            + string.Join(", ", item.Value.Select(part => FormattableString.Invariant($"{part.Start:0.##}-{part.End:0.##}")))));
+    private static string Outside(GroupTestTimeline timeline, GroupDrag? drag = null) =>
+        string.Join(
+            " | ",
+            GroupLayout
+                .Create(timeline.Scene, drag)
+                .TimeOutside.OrderBy(item => item.Key.ZIndex.Value)
+                .ThenBy(item => item.Key.Start.Value)
+                .Select(item =>
+                    $"{item.Key.Name.Value}: "
+                    + string.Join(
+                        ", ",
+                        item.Value.Select(part => FormattableString.Invariant($"{part.Start:0.##}-{part.End:0.##}"))
+                    )
+                )
+        );
 
     [TestCase("g@0+2 0-5, a@1 0-5, b@2 0-5", "g: 2")]
     [TestCase("g@0+5 0-5, a@1 0-5", "g: 5 spare")]

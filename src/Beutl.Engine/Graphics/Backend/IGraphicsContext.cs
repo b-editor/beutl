@@ -122,7 +122,8 @@ public interface IGraphicsContext : IDisposable
         IReadOnlyList<TextureFormat> colorFormats,
         TextureFormat? depthFormat,
         AttachmentLoadOp colorLoadOp = AttachmentLoadOp.Clear,
-        AttachmentLoadOp depthLoadOp = AttachmentLoadOp.Clear);
+        AttachmentLoadOp depthLoadOp = AttachmentLoadOp.Clear
+    );
 
     /// <summary>
     /// Creates a 3D render pass whose attachments all have the specified sample count.
@@ -139,7 +140,8 @@ public interface IGraphicsContext : IDisposable
         TextureFormat? depthFormat,
         AttachmentLoadOp colorLoadOp,
         AttachmentLoadOp depthLoadOp,
-        int sampleCount)
+        int sampleCount
+    )
     {
         AttachmentSampleCount.Validate(sampleCount);
         if (sampleCount != 1)
@@ -158,7 +160,8 @@ public interface IGraphicsContext : IDisposable
     IFramebuffer3D CreateFramebuffer3D(
         IRenderPass3D renderPass,
         IReadOnlyList<ITexture2D> colorTextures,
-        ITexture2D? depthTexture);
+        ITexture2D? depthTexture
+    );
 
     /// <summary>
     /// Creates a new 3D pipeline.
@@ -180,7 +183,8 @@ public interface IGraphicsContext : IDisposable
         byte[] fragmentShaderSpirv,
         DescriptorBinding[] descriptorBindings,
         VertexInputDescription vertexInput,
-        PipelineOptions? options = null);
+        PipelineOptions? options = null
+    );
 
     /// <summary>
     /// Creates a new descriptor set.
@@ -198,7 +202,8 @@ public interface IGraphicsContext : IDisposable
         SamplerFilter minFilter = SamplerFilter.Linear,
         SamplerFilter magFilter = SamplerFilter.Linear,
         SamplerAddressMode addressModeU = SamplerAddressMode.ClampToEdge,
-        SamplerAddressMode addressModeV = SamplerAddressMode.ClampToEdge);
+        SamplerAddressMode addressModeV = SamplerAddressMode.ClampToEdge
+    );
 
     /// <summary>
     /// Copies data between two buffers.
@@ -228,7 +233,11 @@ public interface IGraphicsContext : IDisposable
     /// <param name="faceIndex">The face index (0=+X, 1=-X, 2=+Y, 3=-Y, 4=+Z, 5=-Z).</param>
     void BlitTextureToCubeFace(ITexture2D source, ITextureCube destination, int faceIndex)
     {
-        if (source.Width != destination.Size || source.Height != destination.Size || source.Format != destination.Format)
+        if (
+            source.Width != destination.Size
+            || source.Height != destination.Size
+            || source.Format != destination.Format
+        )
             throw new NotSupportedException("This backend cannot scale or convert a cube face transfer.");
 
         CopyTextureToCubeFace(source, destination, faceIndex);

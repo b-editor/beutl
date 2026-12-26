@@ -58,6 +58,6 @@ internal sealed class SynchronizedReadOnlyReactiveProperty<T> : IReadOnlyReactiv
         }
     }
 
-    private void OnPropertyChanged(object? sender, PropertyChangedEventArgs args)
-        => PropertyChanged?.Invoke(this, args);
+    private void OnPropertyChanged(object? sender, PropertyChangedEventArgs args) =>
+        PropertyChanged?.Invoke(this, args);
 }

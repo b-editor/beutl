@@ -28,11 +28,9 @@ public class LayerMoveServiceTests
         _harness.Dispose();
     }
 
-    private Element AddElement(int zIndex)
-        => _harness.AddElement(zIndex);
+    private Element AddElement(int zIndex) => _harness.AddElement(zIndex);
 
-    private TimelineLayer AddLayer(int zIndex)
-        => _harness.AddLayer(zIndex);
+    private TimelineLayer AddLayer(int zIndex) => _harness.AddLayer(zIndex);
 
     [Test]
     public void Constructor_NullHistoryManager_Throws()

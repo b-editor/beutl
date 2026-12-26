@@ -32,10 +32,18 @@ public sealed class ReadNodeGraphTests
     public void Reads_nodes_members_and_connections_as_edit_node_graph_takes_them()
     {
         using var scene = new NodeGraphTestScene();
-        ToolResult<EditNodeGraphResponse> edit = scene.Edit(OnePass(TintCode, new JsonObject
-        {
-            ["In.params.amount"] = new JsonObject { ["$kf"] = new JsonArray(new JsonArray(0, 0.25), new JsonArray(1.5, 1, "CubicEaseOut")) }
-        }));
+        ToolResult<EditNodeGraphResponse> edit = scene.Edit(
+            OnePass(
+                TintCode,
+                new JsonObject
+                {
+                    ["In.params.amount"] = new JsonObject
+                    {
+                        ["$kf"] = new JsonArray(new JsonArray(0, 0.25), new JsonArray(1.5, 1, "CubicEaseOut")),
+                    },
+                }
+            )
+        );
         Assert.That(edit.IsSuccess, Is.True, edit.Error?.Message);
         string input = edit.Value!.Created.Single(node => node.Ref == "input").Id;
         string pass = edit.Value.Created.Single(node => node.Ref == "pass").Id;
@@ -50,7 +58,10 @@ public sealed class ReadNodeGraphTests
         Assert.Multiple(() =>
         {
             Assert.That(passView.Type, Is.EqualTo(nameof(ShaderFullscreenPassNode)));
-            Assert.That(passView.Members.Single(member => member.Name == "Code").Value!.GetValue<string>(), Is.EqualTo(TintCode));
+            Assert.That(
+                passView.Members.Single(member => member.Name == "Code").Value!.GetValue<string>(),
+                Is.EqualTo(TintCode)
+            );
             Assert.That(source.Kind, Is.EqualTo("input"));
             Assert.That(source.From, Is.EqualTo(new[] { $"{input}.Output" }));
             Assert.That(passView.Members.Single(member => member.Name == "Out.color").To, Has.Count.EqualTo(1));
@@ -63,12 +74,14 @@ public sealed class ReadNodeGraphTests
         });
 
         // What read_node_graph returns for keyframes applies again as it is.
-        ToolResult<EditNodeGraphResponse> again = scene.Edit(new NodeGraphOperation
-        {
-            Op = "update",
-            Node = pass,
-            Values = new JsonObject { ["In.params.amount"] = amount.Value!.DeepClone() }
-        });
+        ToolResult<EditNodeGraphResponse> again = scene.Edit(
+            new NodeGraphOperation
+            {
+                Op = "update",
+                Node = pass,
+                Values = new JsonObject { ["In.params.amount"] = amount.Value!.DeepClone() },
+            }
+        );
         Assert.That(again.IsSuccess, Is.True, again.Error?.Message);
     }
 
@@ -80,7 +93,8 @@ public sealed class ReadNodeGraphTests
 
         ToolResult<ReadNodeGraphResponse> result = scene.Tools.ReadNodeGraph(scene.GraphId, includeCode: false);
 
-        MemberView code = result.Value!.Nodes!.Single(node => node.Type == nameof(ShaderFullscreenPassNode))
+        MemberView code = result
+            .Value!.Nodes!.Single(node => node.Type == nameof(ShaderFullscreenPassNode))
             .Members.Single(member => member.Name == "Code");
         Assert.Multiple(() =>
         {
@@ -125,8 +139,10 @@ public sealed class ReadNodeGraphTests
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(result.Value!.OwnerId, Is.EqualTo(scene.GraphId));
-            Assert.That(result.Value.Nodes!.Select(node => node.Type),
-                Is.EquivalentTo(new[] { nameof(ShaderLoopInput), nameof(ShaderLoopOutput), nameof(ShaderLoopInfoNode) }));
+            Assert.That(
+                result.Value.Nodes!.Select(node => node.Type),
+                Is.EquivalentTo(new[] { nameof(ShaderLoopInput), nameof(ShaderLoopOutput), nameof(ShaderLoopInfoNode) })
+            );
         });
     }
 

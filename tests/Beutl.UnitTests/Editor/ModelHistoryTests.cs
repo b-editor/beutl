@@ -24,9 +24,11 @@ public class ModelHistoryTests
         var model = new Model3D();
         ModelSource? original = initialMeshes == 0 ? null : Load("original.obj", initialMeshes);
         model.Source.Value = original;
-        if (initialMeshes > 0) model.Children[0].Position.Value = new Vector3(7, 0, 0);
+        if (initialMeshes > 0)
+            model.Children[0].Position.Value = new Vector3(7, 0, 0);
         var originalChildren = model.Children.ToArray();
-        var element = new Element(); element.Objects.Add(model);
+        var element = new Element();
+        element.Objects.Add(model);
         using var harness = new HistoryHarness(element);
         HistoryManager history = harness.History;
         ModelSource replacement = Load("replacement.obj", replacementMeshes);
@@ -62,7 +64,10 @@ public class ModelHistoryTests
         Assert.Multiple(() =>
         {
             Assert.That(model.Children[0].Position.Value, Is.EqualTo(new Vector3(9, 8, 7)));
-            Assert.That(((PBRMaterial)model.Children[0].Material.Value!).Albedo.Value, Is.EqualTo(Beutl.Media.Colors.Red));
+            Assert.That(
+                ((PBRMaterial)model.Children[0].Material.Value!).Albedo.Value,
+                Is.EqualTo(Beutl.Media.Colors.Red)
+            );
             Assert.That(history.UndoCount, Is.EqualTo(2));
             Assert.That(history.RedoCount, Is.Zero);
         });
@@ -86,8 +91,11 @@ public class ModelHistoryTests
     private ModelSource Load(string name, int meshes)
     {
         string path = Path.Combine(_directory, name);
-        File.WriteAllText(path, "v 0 0 0\nv 1 0 0\nv 0 1 0\n" +
-                                string.Concat(Enumerable.Range(0, meshes).Select(i => $"o Mesh{i}\nf 1 2 3\n")));
+        File.WriteAllText(
+            path,
+            "v 0 0 0\nv 1 0 0\nv 0 1 0\n"
+                + string.Concat(Enumerable.Range(0, meshes).Select(i => $"o Mesh{i}\nf 1 2 3\n"))
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         return source;

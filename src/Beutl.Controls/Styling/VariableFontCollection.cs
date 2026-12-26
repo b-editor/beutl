@@ -22,8 +22,13 @@ internal sealed class VariableFontCollection : FontCollectionBase
 
     public override Uri Key { get; } = new(Source);
 
-    public override bool TryGetGlyphTypeface(string familyName, FontStyle style, FontWeight weight,
-        FontStretch stretch, [NotNullWhen(true)] out GlyphTypeface? glyphTypeface)
+    public override bool TryGetGlyphTypeface(
+        string familyName,
+        FontStyle style,
+        FontWeight weight,
+        FontStretch stretch,
+        [NotNullWhen(true)] out GlyphTypeface? glyphTypeface
+    )
     {
         AddFace(familyName, weight);
         return base.TryGetGlyphTypeface(familyName, style, weight, stretch, out glyphTypeface);
@@ -45,12 +50,23 @@ internal sealed class VariableFontCollection : FontCollectionBase
             if (!_faces.Add((familyName, weight)) || GetFont(familyName) is not { } font)
                 return;
 
-            ReadOnlySpan<SKFontVariationPositionCoordinate> position = [new() { Axis = s_weightAxis, Value = (float)weight }];
+            ReadOnlySpan<SKFontVariationPositionCoordinate> position =
+            [
+                new() { Axis = s_weightAxis, Value = (float)weight },
+            ];
             if (font.Clone(position) is not { } face)
                 return;
 
-            object typeface = CreateSkiaTypeface(face, FontSimulations.None, FontSimulations.None, FontStyle.Normal, weight,
-                FontStretch.Normal, ownsTypeface: true, mayBeNamedInstance: true);
+            object typeface = CreateSkiaTypeface(
+                face,
+                FontSimulations.None,
+                FontSimulations.None,
+                FontStyle.Normal,
+                weight,
+                FontStretch.Normal,
+                ownsTypeface: true,
+                mayBeNamedInstance: true
+            );
             TryAddGlyphTypeface(new GlyphTypeface((IPlatformTypeface)typeface));
         }
     }
@@ -71,7 +87,14 @@ internal sealed class VariableFontCollection : FontCollectionBase
 
     [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
     [return: UnsafeAccessorType("Avalonia.Skia.SkiaTypeface, Avalonia.Skia")]
-    private static extern object CreateSkiaTypeface(SKTypeface typeface, FontSimulations fontSimulations,
-        FontSimulations platformSimulations, FontStyle style, FontWeight weight, FontStretch stretch, bool ownsTypeface,
-        bool mayBeNamedInstance);
+    private static extern object CreateSkiaTypeface(
+        SKTypeface typeface,
+        FontSimulations fontSimulations,
+        FontSimulations platformSimulations,
+        FontStyle style,
+        FontWeight weight,
+        FontStretch stretch,
+        bool ownsTypeface,
+        bool mayBeNamedInstance
+    );
 }

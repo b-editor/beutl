@@ -61,7 +61,12 @@ public sealed class AudioVisualizerIdleTests
     {
         AudioSampleRingBuffer ring = Ring();
         var control = new CountingVisualizer { RingBuffer = ring, PlayheadTime = s_end };
-        var window = new Window { Content = control, Width = 200, Height = 100 };
+        var window = new Window
+        {
+            Content = control,
+            Width = 200,
+            Height = 100,
+        };
         try
         {
             window.Show();
@@ -169,7 +174,12 @@ public sealed class AudioVisualizerIdleTests
     [TestCase(95f)]
     public void The_spectrum_keeps_drawing_until_its_bars_have_settled(float smoothing)
     {
-        var spectrum = new SpectrumControl { RingBuffer = Ring(), PlayheadTime = s_end, Smoothing = smoothing };
+        var spectrum = new SpectrumControl
+        {
+            RingBuffer = Ring(),
+            PlayheadTime = s_end,
+            Smoothing = smoothing,
+        };
         using RenderTargetBitmap bitmap = Arrange(spectrum);
         bitmap.Render(spectrum);
         Assert.That(spectrum.IsSettling, Is.True, "the bars start from nothing");
@@ -183,8 +193,11 @@ public sealed class AudioVisualizerIdleTests
             bitmap.Render(spectrum);
         Assert.That(settled, Is.EqualTo(Bars(spectrum)).Within(0.01f), "where the bars stop is where they were going");
 
-        static float[] Bars(SpectrumControl control) => (float[])typeof(SpectrumControl)
-            .GetField("_smoothed", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(control)!;
+        static float[] Bars(SpectrumControl control) =>
+            (float[])
+                typeof(SpectrumControl)
+                    .GetField("_smoothed", BindingFlags.NonPublic | BindingFlags.Instance)!
+                    .GetValue(control)!;
     }
 
     private static RenderTargetBitmap Arrange(Control control)

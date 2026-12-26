@@ -3,7 +3,6 @@ using Beutl.Graphics.Backend.Vulkan;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Media.Pixel;
-
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine.Graphics.Backend;
@@ -36,8 +35,11 @@ public class SkiaVulkanLayoutInteropTests
                     texture.PrepareForSkiaRendering();
             }
 
-            Assert.That(events.Count(x => x == VulkanCommandPoolEvent.Submission), Is.EqualTo(1),
-                "Wrapping must not hide the pending upload from the first Skia handoff.");
+            Assert.That(
+                events.Count(x => x == VulkanCommandPoolEvent.Submission),
+                Is.EqualTo(1),
+                "Wrapping must not hide the pending upload from the first Skia handoff."
+            );
 
             if (!samplingOnly)
             {
@@ -84,7 +86,10 @@ public class SkiaVulkanLayoutInteropTests
                 using Bitmap expected = source.Snapshot();
                 Assert.Multiple(() =>
                 {
-                    Assert.That(actual.GetPixelSpan<RgbaF16>()[0], Is.EqualTo(new RgbaF16((Half)1, (Half)1, (Half)1, (Half)1)));
+                    Assert.That(
+                        actual.GetPixelSpan<RgbaF16>()[0],
+                        Is.EqualTo(new RgbaF16((Half)1, (Half)1, (Half)1, (Half)1))
+                    );
                     Assert.That(actual.GetPixelSpan<RgbaF16>()[15], Is.EqualTo(expected.GetPixelSpan<RgbaF16>()[15]));
                 });
             }
@@ -108,8 +113,9 @@ public class SkiaVulkanLayoutInteropTests
                 texture.PrepareForSkiaSampling(requireCompletion: false);
                 using SKSurface surface = texture.CreateSkiaSurface();
                 using SKImage snapshot = surface.Snapshot();
-                using var actual = new SKBitmap(new SKImageInfo(4, 4, SKColorType.Rgba8888, SKAlphaType.Premul,
-                    SKColorSpace.CreateSrgbLinear()));
+                using var actual = new SKBitmap(
+                    new SKImageInfo(4, 4, SKColorType.Rgba8888, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear())
+                );
                 Assert.That(snapshot.ReadPixels(actual.Info, actual.GetPixels()), Is.True);
                 Assert.That(actual.Pixels, Is.All.EqualTo(new SKColor(value, 0, 0, 255)));
             }

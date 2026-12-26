@@ -21,20 +21,32 @@ public sealed class TransformEffectPerspectiveTargetTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(bounds.TransformToAABB(m1), Is.EqualTo(Rect.Empty),
-                "the fixture must sit in the band where the pragmatic box gives up");
-            Assert.That(bounds.TransformToAABB(m1, Rect.RasterizerNearPlane).Width, Is.GreaterThan(0),
-                "the fixture must still be something the rasterizer would draw");
-            Assert.That(bounds.TransformToDeliveredAABB(m1, s_frame), Is.EqualTo(Rect.Empty),
+            Assert.That(
+                bounds.TransformToAABB(m1),
+                Is.EqualTo(Rect.Empty),
+                "the fixture must sit in the band where the pragmatic box gives up"
+            );
+            Assert.That(
+                bounds.TransformToAABB(m1, Rect.RasterizerNearPlane).Width,
+                Is.GreaterThan(0),
+                "the fixture must still be something the rasterizer would draw"
+            );
+            Assert.That(
+                bounds.TransformToDeliveredAABB(m1, s_frame),
+                Is.EqualTo(Rect.Empty),
                 "the fixture must put that image outside the delivery region, so dropping it is the "
-                + "geometrically correct answer rather than an allocation failure");
+                    + "geometrically correct answer rather than an allocation failure"
+            );
         });
 
         using EffectTargets targets = ApplyToSingleTarget(bounds, rotationY: 30f, centerX: 1030f);
 
-        Assert.That(targets, Is.Empty,
+        Assert.That(
+            targets,
+            Is.Empty,
             "a transform whose image reaches nothing the request delivers must drop the target; returning it "
-            + "renders the layer as if the transform had never been applied");
+                + "renders the layer as if the transform had never been applied"
+        );
     }
 
     [Test]
@@ -47,24 +59,32 @@ public sealed class TransformEffectPerspectiveTargetTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(pragmatic.Width, Is.GreaterThan(0),
-                "this fixture is the non-empty half of the crossing case");
+            Assert.That(pragmatic.Width, Is.GreaterThan(0), "this fixture is the non-empty half of the crossing case");
             Assert.That(delivered, Is.Not.EqualTo(pragmatic));
-            Assert.That(delivered.Contains(pragmatic), Is.True,
-                "the delivered box never gives up what the pragmatic one already covered");
-            Assert.That(delivered.Intersect(s_frame).Width, Is.GreaterThan(pragmatic.Intersect(s_frame).Width),
-                "the fixture must put the recovered wedge inside the frame, where the viewer sees it");
+            Assert.That(
+                delivered.Contains(pragmatic),
+                Is.True,
+                "the delivered box never gives up what the pragmatic one already covered"
+            );
+            Assert.That(
+                delivered.Intersect(s_frame).Width,
+                Is.GreaterThan(pragmatic.Intersect(s_frame).Width),
+                "the fixture must put the recovered wedge inside the frame, where the viewer sees it"
+            );
         });
 
         using EffectTargets targets = ApplyToSingleTarget(bounds, rotationY: 89.5f, centerX: 0f);
 
         Assert.That(targets, Has.Count.EqualTo(1));
-        Assert.That(targets[0].Bounds, Is.EqualTo(delivered),
-            "the pragmatic box would clip the in-frame wedge out of the transformed layer");
+        Assert.That(
+            targets[0].Bounds,
+            Is.EqualTo(delivered),
+            "the pragmatic box would clip the in-frame wedge out of the transformed layer"
+        );
     }
 
-    private static Rotation3DTransform Rotation3D(float rotationY, float centerX)
-        => new(0f, rotationY, 0f, centerX, 0f, 0f);
+    private static Rotation3DTransform Rotation3D(float rotationY, float centerX) =>
+        new(0f, rotationY, 0f, centerX, 0f, 0f);
 
     /// <summary>
     /// Rebuilds the matrix <see cref="TransformEffect"/> maps a target's own bounds through: the transform
@@ -83,13 +103,9 @@ public sealed class TransformEffectPerspectiveTargetTests
     /// </summary>
     private static EffectTargets ApplyToSingleTarget(Rect bounds, float rotationY, float centerX)
     {
-        var deviceBounds = new PixelRect(
-            (int)bounds.X, (int)bounds.Y, (int)bounds.Width, (int)bounds.Height);
+        var deviceBounds = new PixelRect((int)bounds.X, (int)bounds.Y, (int)bounds.Width, (int)bounds.Height);
         using var backing = CpuRenderTargets.Create(deviceBounds.Width, deviceBounds.Height);
-        var targets = new EffectTargets
-        {
-            new EffectTarget(backing, bounds, EffectiveScale.At(1), deviceBounds),
-        };
+        var targets = new EffectTargets { new EffectTarget(backing, bounds, EffectiveScale.At(1), deviceBounds) };
 
         var effect = new TransformEffect
         {
@@ -107,7 +123,8 @@ public sealed class TransformEffectPerspectiveTargetTests
             RenderIntent.Preview,
             RenderRequestPurpose.Frame,
             drawableBrushMaterializer: null,
-            targetDomain: s_frame);
+            targetDomain: s_frame
+        );
         executor.Apply(context);
         executor.Flush(false);
         return targets;

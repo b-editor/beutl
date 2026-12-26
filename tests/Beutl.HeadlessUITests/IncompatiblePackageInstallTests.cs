@@ -30,7 +30,9 @@ public sealed class IncompatiblePackageInstallTests
         _registration = new AppRootFileBackup("installedPackages.json");
         _checks = new AppRootFileBackup("packageApiChecks.json");
         Directory.CreateDirectory(Helper.LocalSourcePath);
-        File.WriteAllText(_nugetConfig.Path, $$"""
+        File.WriteAllText(
+            _nugetConfig.Path,
+            $$"""
             <?xml version="1.0" encoding="utf-8"?>
             <configuration>
               <packageSources>
@@ -38,7 +40,8 @@ public sealed class IncompatiblePackageInstallTests
                 <add key="Local" value="{{Helper.LocalSourcePath}}" />
               </packageSources>
             </configuration>
-            """);
+            """
+        );
     }
 
     [TearDown]
@@ -57,16 +60,42 @@ public sealed class IncompatiblePackageInstallTests
         var identity = new PackageIdentity(_name, NuGetVersion.Parse("1.0.0"));
         using var store = new ServedPackage(identity, TestPackages.CreateIncompatibleNupkg(identity, _cleanup));
         using var http = new HttpClient(store, disposeHandler: false);
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, disposeHandler: false));
-        var operation = new PackageOperationHandler(app, new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig,
+            () => new HttpClient(store, disposeHandler: false)
+        );
+        var operation = new PackageOperationHandler(
+            app,
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            )
+        );
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
         await operation.InstallOrQueueAsync(
-            TestStore.CreateRelease(app, "1.0.0", fileId: "archive", name: _name), identity, NullLogger.Instance, CancellationToken.None);
+            TestStore.CreateRelease(app, "1.0.0", fileId: "archive", name: _name),
+            identity,
+            NullLogger.Instance,
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.PackageNotInstalled, TestStore.PackageDisplayName)));
+            Assert.That(
+                notifications.Single().Title,
+                Is.EqualTo(string.Format(ExtensionsStrings.PackageNotInstalled, TestStore.PackageDisplayName))
+            );
             Assert.That(app.GetResource<InstalledPackageRepository>().ExistsPackage(identity), Is.False);
             Assert.That(Directory.Exists(Helper.PackagePathResolver.GetInstallPath(identity)), Is.False);
             Assert.That(File.Exists(Helper.GetNupkgFilePath(identity.Id, "1.0.0")), Is.False);
@@ -82,8 +111,27 @@ public sealed class IncompatiblePackageInstallTests
         var newId = new PackageIdentity(_name, NuGetVersion.Parse("2.0.0"));
         using var store = new ServedPackage(newId, TestPackages.CreateIncompatibleNupkg(newId, _cleanup));
         using var http = new HttpClient(store, disposeHandler: false);
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, disposeHandler: false));
-        var operation = new PackageOperationHandler(app, new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig,
+            () => new HttpClient(store, disposeHandler: false)
+        );
+        var operation = new PackageOperationHandler(
+            app,
+            new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            ),
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            )
+        );
         var manager = app.GetResource<PackageManager>();
         var repository = app.GetResource<InstalledPackageRepository>();
         LocalPackage old = TestPackages.CreateExtracted(oldId, data: false, loadable: true, cleanup: _cleanup);
@@ -93,12 +141,23 @@ public sealed class IncompatiblePackageInstallTests
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
         await operation.UpdateOrQueueAsync(
-            _name, newId, token => operation.DownloadAndLoadPackage(release, newId, token), NullLogger.Instance, CancellationToken.None);
+            _name,
+            newId,
+            token => operation.DownloadAndLoadPackage(release, newId, token),
+            NullLogger.Instance,
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.PackageNotUpdated, TestStore.PackageDisplayName)));
-            Assert.That(manager.FindLoadedPackage(_name).Select(package => package.Version), Is.EqualTo(new[] { "1.0.0" }));
+            Assert.That(
+                notifications.Single().Title,
+                Is.EqualTo(string.Format(ExtensionsStrings.PackageNotUpdated, TestStore.PackageDisplayName))
+            );
+            Assert.That(
+                manager.FindLoadedPackage(_name).Select(package => package.Version),
+                Is.EqualTo(new[] { "1.0.0" })
+            );
             Assert.That(repository.ExistsPackage(oldId), Is.True);
             Assert.That(Directory.Exists(old.InstalledPath), Is.True);
             Assert.That(repository.ExistsPackage(newId), Is.False);

@@ -11,8 +11,11 @@ public static class Expression
         return new StringExpression<T>(expressionString);
     }
 
-    public static bool TryParse<T>(string expressionString, [NotNullWhen(true)] out StringExpression<T>? expression,
-        [NotNullWhen(false)] out string? error)
+    public static bool TryParse<T>(
+        string expressionString,
+        [NotNullWhen(true)] out StringExpression<T>? expression,
+        [NotNullWhen(false)] out string? error
+    )
     {
         expression = new StringExpression<T>(expressionString);
         if (expression.Validate(out error))
@@ -38,8 +41,11 @@ public static class Expression
     internal static bool TryReadObjectId(JsonNode? node, out Guid id)
     {
         id = default;
-        return node is JsonValue value && (value.TryGetValue(out id)
-            || (value.TryGetValue(out string? text) && Guid.TryParseExact(text, "D", out id)));
+        return node is JsonValue value
+            && (
+                value.TryGetValue(out id)
+                || (value.TryGetValue(out string? text) && Guid.TryParseExact(text, "D", out id))
+            );
     }
 
     public static IExpression<T>? CreateFromNode<T>(JsonNode node)
@@ -61,8 +67,10 @@ public static class Expression
                     throw new JsonException("A reference expression requires a valid Guid in ObjectId.");
 
                 string? propertyPath = null;
-                if (objNode.TryGetPropertyValue("PropertyPath", out JsonNode? propertyPathNode) &&
-                    propertyPathNode is JsonValue propertyPathValueNode)
+                if (
+                    objNode.TryGetPropertyValue("PropertyPath", out JsonNode? propertyPathNode)
+                    && propertyPathNode is JsonValue propertyPathValueNode
+                )
                 {
                     propertyPathValueNode.TryGetValue(out propertyPath);
                 }
@@ -82,10 +90,7 @@ public static class Expression
         }
         else if (expression is ReferenceExpression<T> referenceExpression)
         {
-            var obj = new JsonObject
-            {
-                ["ObjectId"] = JsonValue.Create(referenceExpression.ObjectId)
-            };
+            var obj = new JsonObject { ["ObjectId"] = JsonValue.Create(referenceExpression.ObjectId) };
 
             if (referenceExpression.HasPropertyPath)
             {

@@ -32,9 +32,7 @@ public sealed record ColorPalette
 
     public bool Equals(ColorPalette? other)
     {
-        return other is not null
-               && Name == other.Name
-               && Colors.SequenceEqual(other.Colors);
+        return other is not null && Name == other.Name && Colors.SequenceEqual(other.Colors);
     }
 
     public override int GetHashCode()
@@ -82,11 +80,7 @@ public sealed record ColorPalette
             colors.Add(obj);
         }
 
-        return new JsonObject
-        {
-            ["Name"] = Name,
-            ["Colors"] = colors
-        };
+        return new JsonObject { ["Name"] = Name, ["Colors"] = colors };
     }
 
     public static JsonArray ToJson(IEnumerable<ColorPalette> palettes)
@@ -139,8 +133,11 @@ public sealed record ColorPalette
     public static bool TryParseArgb(string? s, out uint argb)
     {
         argb = 0;
-        if (s is not ['#', .. var hex] || hex.Length is not (6 or 8)
-            || !uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint value))
+        if (
+            s is not ['#', .. var hex]
+            || hex.Length is not (6 or 8)
+            || !uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint value)
+        )
         {
             return false;
         }
@@ -159,9 +156,11 @@ public sealed record ColorPalette
         ImmutableArray<PaletteColor>.Builder colors = ImmutableArray.CreateBuilder<PaletteColor>();
         foreach (JsonNode? item in array)
         {
-            if (item is JsonObject obj
+            if (
+                item is JsonObject obj
                 && obj.TryGetPropertyValueAsJsonValue("Color", out string? hex)
-                && TryParseArgb(hex, out uint argb))
+                && TryParseArgb(hex, out uint argb)
+            )
             {
                 obj.TryGetPropertyValueAsJsonValue("Name", out string? name);
                 colors.Add(new PaletteColor(argb, string.IsNullOrEmpty(name) ? null : name));

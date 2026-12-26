@@ -6,6 +6,7 @@ namespace Beutl.NodeGraph;
 public class GraphNodeRegistry
 {
     private static readonly List<BaseRegistryItem> s_nodes = [];
+
     // Extensions register and unload nodes on other threads than the UI that reads them.
     private static readonly object s_lock = new();
 
@@ -20,16 +21,24 @@ public class GraphNodeRegistry
     public static event EventHandler? Changed;
 
     public static void RegisterNode<
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T>(
-        string displayName)
+        [DynamicallyAccessedMembers(
+            DynamicallyAccessedMemberTypes.PublicProperties
+                | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor
+        )]
+            T
+    >(string displayName)
         where T : GraphNode, new()
     {
         RegisterNode<T>(displayName, Colors.Teal);
     }
 
     public static void RegisterNode<
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T>(
-        string displayName, Color accentColor)
+        [DynamicallyAccessedMembers(
+            DynamicallyAccessedMemberTypes.PublicProperties
+                | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor
+        )]
+            T
+    >(string displayName, Color accentColor)
         where T : GraphNode, new()
     {
         Register(new RegistryItem(displayName, accentColor, typeof(T)));
@@ -111,7 +120,10 @@ public class GraphNodeRegistry
                     changed = true;
                 }
             }
-            else if (item is RegistryItem registryItem && types.Any(t => TypeUnloadNotifier.ContainsTypeRecursive(registryItem.Type, t)))
+            else if (
+                item is RegistryItem registryItem
+                && types.Any(t => TypeUnloadNotifier.ContainsTypeRecursive(registryItem.Type, t))
+            )
             {
                 items.RemoveAt(i);
                 changed = true;
@@ -138,9 +150,11 @@ public class GraphNodeRegistry
         if (item is GroupableRegistryItem group)
         {
             IEnumerable<GroupableRegistryItem> groups = items.OfType<GroupableRegistryItem>();
-            GroupableRegistryItem? existing = group.Id == null ? null : groups.FirstOrDefault(other => other.Id == group.Id);
-            existing ??= groups.FirstOrDefault(other => (group.Id == null || other.Id == null)
-                && other.DisplayName == group.DisplayName);
+            GroupableRegistryItem? existing =
+                group.Id == null ? null : groups.FirstOrDefault(other => other.Id == group.Id);
+            existing ??= groups.FirstOrDefault(other =>
+                (group.Id == null || other.Id == null) && other.DisplayName == group.DisplayName
+            );
 
             if (existing != null)
             {
@@ -168,9 +182,12 @@ public class GraphNodeRegistry
     public record RegistryItem(
         string DisplayName,
         Color AccentColor,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
-        Type Type)
-        : BaseRegistryItem(DisplayName, AccentColor);
+        [DynamicallyAccessedMembers(
+            DynamicallyAccessedMemberTypes.PublicProperties
+                | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor
+        )]
+            Type Type
+    ) : BaseRegistryItem(DisplayName, AccentColor);
 
     public record GroupableRegistryItem(string DisplayName, Color AccentColor)
         : BaseRegistryItem(DisplayName, AccentColor)
@@ -206,15 +223,24 @@ public class GraphNodeRegistry
         }
 
         public RegistrationHelper Add<
-            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T>(
-            string displayName)
+            [DynamicallyAccessedMembers(
+                DynamicallyAccessedMemberTypes.PublicProperties
+                    | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor
+            )]
+                T
+        >(string displayName)
             where T : GraphNode, new()
         {
             return Add<T>(displayName, _item.AccentColor);
         }
 
-        public RegistrationHelper Add<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T>(
-            string displayName, Color accentColor)
+        public RegistrationHelper Add<
+            [DynamicallyAccessedMembers(
+                DynamicallyAccessedMemberTypes.PublicProperties
+                    | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor
+            )]
+                T
+        >(string displayName, Color accentColor)
             where T : GraphNode, new()
         {
             _item.Items.Add(new RegistryItem(displayName, accentColor, typeof(T)));

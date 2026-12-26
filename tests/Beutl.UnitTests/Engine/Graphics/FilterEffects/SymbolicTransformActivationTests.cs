@@ -42,23 +42,33 @@ public sealed class SymbolicTransformActivationTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(first.Rendered, Is.EqualTo(first.Reported),
-                "the first activation must render into the bounds it reports.");
-            Assert.That(second.Rendered, Is.EqualTo(second.Reported),
-                "the second activation must render into the bounds it reports.");
-            Assert.That(second.Reported, Is.EqualTo(s_secondBounds.Translate(new Vector(s_secondBounds.X, 0))),
-                "the second activation must report the matrix resolved from its own target bounds.");
+            Assert.That(
+                first.Rendered,
+                Is.EqualTo(first.Reported),
+                "the first activation must render into the bounds it reports."
+            );
+            Assert.That(
+                second.Rendered,
+                Is.EqualTo(second.Reported),
+                "the second activation must render into the bounds it reports."
+            );
+            Assert.That(
+                second.Reported,
+                Is.EqualTo(s_secondBounds.Translate(new Vector(s_secondBounds.X, 0))),
+                "the second activation must report the matrix resolved from its own target bounds."
+            );
         });
     }
 
     // A translation whose offset is read from the activation's own target bounds: the first and the second
     // activation resolve different matrices, and a rigid translation keeps the rendered footprint exactly
     // equal to the reported one whenever both agree on the matrix.
-    private static void AppendBoundsDependentTranslation(FilterEffectContext context)
-        => context.Transform(
+    private static void AppendBoundsDependentTranslation(FilterEffectContext context) =>
+        context.Transform(
             0,
             static (_, bounds) => Matrix.CreateTranslation(bounds.X, 0),
-            BitmapInterpolationMode.Default);
+            BitmapInterpolationMode.Default
+        );
 
     private static Activation Activate(FilterEffectContext context, Rect bounds)
     {
@@ -72,7 +82,8 @@ public sealed class SymbolicTransformActivationTests
             drawableBrushMaterializer: null,
             outputScale: 1,
             workingScale: 1,
-            maxWorkingScale: 1);
+            maxWorkingScale: 1
+        );
 
         executor.Apply(context);
         executor.Flush();
@@ -85,7 +96,10 @@ public sealed class SymbolicTransformActivationTests
     {
         using Bitmap alpha = target.RenderTarget!.SnapshotAlpha();
         ReadOnlySpan<byte> pixels = alpha.GetPixelSpan<byte>();
-        int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
+        int minX = int.MaxValue,
+            minY = int.MaxValue,
+            maxX = int.MinValue,
+            maxY = int.MinValue;
         for (int y = 0; y < alpha.Height; y++)
         {
             for (int x = 0; x < alpha.Width; x++)
@@ -109,7 +123,8 @@ public sealed class SymbolicTransformActivationTests
             raster.X + (minX / density),
             raster.Y + (minY / density),
             (maxX - minX + 1) / density,
-            (maxY - minY + 1) / density);
+            (maxY - minY + 1) / density
+        );
     }
 
     private static EffectTargets CreateSolidTargets(Rect bounds)
@@ -118,10 +133,7 @@ public sealed class SymbolicTransformActivationTests
         backing.Value.Canvas.Clear(new SKColor(255, 255, 255, 255));
         backing.Value.Canvas.Flush();
 
-        return new EffectTargets
-        {
-            new EffectTarget(backing, bounds, EffectiveScale.At(1)),
-        };
+        return new EffectTargets { new EffectTarget(backing, bounds, EffectiveScale.At(1)) };
     }
 
     private readonly record struct Activation(Rect Reported, Rect Rendered);

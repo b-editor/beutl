@@ -6,14 +6,14 @@ namespace Beutl.Editor.Components.HistoryTab;
 public sealed partial class HistoryTabExtension
 {
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-    [
-        new("history.jumpToHistory", Strings.JumpToHistory, "", [])
-        {
-            Scope = ContextCommandScope.Extension,
-            CanExecute = CanJumpToHistory,
-            ExecuteAsync = JumpToHistoryAsync
-        },
-    ];
+        [
+            new("history.jumpToHistory", Strings.JumpToHistory, "", [])
+            {
+                Scope = ContextCommandScope.Extension,
+                CanExecute = CanJumpToHistory,
+                ExecuteAsync = JumpToHistoryAsync,
+            },
+        ];
 
     private static bool CanJumpToHistory(ContextCommandExecution execution)
     {
@@ -26,10 +26,12 @@ public sealed partial class HistoryTabExtension
 
     private static async Task JumpToHistoryAsync(ContextCommandExecution execution)
     {
-        if (!CanJumpToHistory(execution)
+        if (
+            !CanJumpToHistory(execution)
             || execution.Interaction is not { } interaction
             || execution.EditorContext?.GetService(typeof(HistoryManager)) is not HistoryManager history
-            || execution.EditorContext.GetService(typeof(IHistoryNavigator)) is not IHistoryNavigator navigator)
+            || execution.EditorContext.GetService(typeof(IHistoryNavigator)) is not IHistoryNavigator navigator
+        )
         {
             return;
         }
@@ -38,12 +40,17 @@ public sealed partial class HistoryTabExtension
         int current = history.CurrentIndex;
         // Newest first, the order in which the states are usually wanted back.
         ContextCommandPickItem<HistoryEntry>[] items = entries
-            .Select((entry, index) =>
-            {
-                string time = entry.Timestamp.ToString("T", CultureInfo.CurrentCulture);
-                return new ContextCommandPickItem<HistoryEntry>(
-                    entry.DisplayLabel, entry, index == current ? $"{time} · {Strings.Current}" : time);
-            })
+            .Select(
+                (entry, index) =>
+                {
+                    string time = entry.Timestamp.ToString("T", CultureInfo.CurrentCulture);
+                    return new ContextCommandPickItem<HistoryEntry>(
+                        entry.DisplayLabel,
+                        entry,
+                        index == current ? $"{time} · {Strings.Current}" : time
+                    );
+                }
+            )
             .Reverse()
             .ToArray();
         if (await interaction.ShowQuickPickAsync(items) is { } picked)

@@ -1,5 +1,4 @@
 ﻿using System.Collections.Immutable;
-
 using Microsoft.CodeAnalysis;
 
 namespace Beutl.Engine.SourceGenerators.Models;
@@ -15,30 +14,44 @@ public readonly record struct ClassInfo(
     ImmutableArray<ListPropertyInfo> ListProperties,
     ImmutableArray<NodePortPropertyInfo> NodePortProperties,
     ImmutableArray<object> OrderedProperties,
-    bool SuppressedResourceGeneration)
+    bool SuppressedResourceGeneration
+)
 {
     public bool ShouldGenerate()
     {
         if (!IsEngineObject)
             return !OrderedProperties.IsEmpty;
 
-        return !SuppressedResourceGeneration
-            || !OrderedProperties.IsEmpty
-            || NodePortProperties.Length > 0;
+        return !SuppressedResourceGeneration || !OrderedProperties.IsEmpty || NodePortProperties.Length > 0;
     }
 }
 
-public readonly record struct ValuePropertyInfo(string Name, ITypeSymbol ValueType, ImmutableArray<AttributeData> Attributes, bool ExcludeFromResource);
+public readonly record struct ValuePropertyInfo(
+    string Name,
+    ITypeSymbol ValueType,
+    ImmutableArray<AttributeData> Attributes,
+    bool ExcludeFromResource
+);
 
-public readonly record struct ObjectPropertyInfo(string Name, INamedTypeSymbol ValueType, ImmutableArray<AttributeData> Attributes, bool ExcludeFromResource);
+public readonly record struct ObjectPropertyInfo(
+    string Name,
+    INamedTypeSymbol ValueType,
+    ImmutableArray<AttributeData> Attributes,
+    bool ExcludeFromResource
+);
 
-public readonly record struct ListPropertyInfo(string Name, ITypeSymbol ElementType, ImmutableArray<AttributeData> Attributes, bool ExcludeFromResource);
+public readonly record struct ListPropertyInfo(
+    string Name,
+    ITypeSymbol ElementType,
+    ImmutableArray<AttributeData> Attributes,
+    bool ExcludeFromResource
+);
 
 public enum NodePortKind
 {
     Input,
     Output,
-    Item
+    Item,
 }
 
 public readonly record struct NodePortPropertyInfo(string Name, ITypeSymbol ValueType, NodePortKind Kind);

@@ -28,7 +28,8 @@ internal sealed class InProcessAgentToolkitServer : IAsyncDisposable
     public static async Task<InProcessAgentToolkitServer> StartAsync(
         string profileDirectory,
         Action<IServiceCollection>? configure = null,
-        IReadOnlySet<string>? optionalSkillGroups = null)
+        IReadOnlySet<string>? optionalSkillGroups = null
+    )
     {
         var clientToServer = new Pipe();
         var serverToClient = new Pipe();
@@ -41,14 +42,15 @@ internal sealed class InProcessAgentToolkitServer : IAsyncDisposable
         builder.Logging.ClearProviders();
         builder.Services.AddAgentToolkitServer(profileDirectory);
         configure?.Invoke(builder.Services);
-        builder.Services
-            .AddMcpServer()
+        builder
+            .Services.AddMcpServer()
             .WithStreamServerTransport(serverInput, serverOutput)
             .WithAgentToolkitTools(optionalSkillGroups);
 
         IHost host = builder.Build();
         await host.StartAsync().ConfigureAwait(false);
-        McpClient client = await McpClient.CreateAsync(new StreamClientTransport(clientOutput, clientInput))
+        McpClient client = await McpClient
+            .CreateAsync(new StreamClientTransport(clientOutput, clientInput))
             .ConfigureAwait(false);
         return new InProcessAgentToolkitServer(host, client, [clientOutput, serverInput, serverOutput, clientInput]);
     }

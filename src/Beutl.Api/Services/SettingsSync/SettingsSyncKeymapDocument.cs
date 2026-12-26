@@ -19,9 +19,11 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument, ISettin
 
     private readonly ILogger _logger = Log.CreateLogger<SettingsSyncKeymapDocument>();
     private readonly ContextCommandManager _commands;
+
     // This environment's platform, spelled as OSPlatform.ToString().
     private readonly string _platform;
     private readonly object _gate = new();
+
     // The saved gestures as this process last saw them, which an edit is told from.
     private Dictionary<string, JsonArray> _lastSeen;
 
@@ -49,8 +51,11 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument, ISettin
     }
 
     public override JsonObject Merge(
-        JsonObject? cloud, JsonObject local, IReadOnlyList<SettingsSyncOutboxEntry> pending,
-        SettingsSyncMergeContext context)
+        JsonObject? cloud,
+        JsonObject local,
+        IReadOnlyList<SettingsSyncOutboxEntry> pending,
+        SettingsSyncMergeContext context
+    )
     {
         JsonObject content = CopyOrCreate(cloud);
         JsonObject entries = GetOrAddObject(content, EntriesProperty);
@@ -79,8 +84,10 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument, ISettin
         }
         // Using the cloud takes this platform's shortcuts from it when it has some. A cloud with none, as on a Mac after
         // only Windows turned sync on, says nothing about them, so this platform's go up as with an empty cloud.
-        else if (context.EnableChoice == SettingsSyncEnableChoice.UseCloud
-                 && !entries.Any(pair => IsThisPlatform(pair.Key)))
+        else if (
+            context.EnableChoice == SettingsSyncEnableChoice.UseCloud
+            && !entries.Any(pair => IsThisPlatform(pair.Key))
+        )
         {
             foreach ((string key, JsonNode? gestures) in local)
             {
@@ -95,7 +102,10 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument, ISettin
     }
 
     public override SettingsSyncApplyResult Apply(
-        JsonObject content, SettingsSyncMergeContext context, IReadOnlySet<string> keep)
+        JsonObject content,
+        SettingsSyncMergeContext context,
+        IReadOnlySet<string> keep
+    )
     {
         Dictionary<string, JsonArray> current = Store.GetSyncedOverrides();
         var target = new Dictionary<string, JsonArray>(StringComparer.Ordinal);
@@ -120,10 +130,16 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument, ISettin
 
         string[] changed =
         [
-            .. current.Keys.Union(target.Keys)
-                .Where(key => !(current.TryGetValue(key, out JsonArray? before) && target.TryGetValue(key, out JsonArray? after)
-                                && SettingsSyncJson.DeepEquals(before, after)))
-                .Order(StringComparer.Ordinal)
+            .. current
+                .Keys.Union(target.Keys)
+                .Where(key =>
+                    !(
+                        current.TryGetValue(key, out JsonArray? before)
+                        && target.TryGetValue(key, out JsonArray? after)
+                        && SettingsSyncJson.DeepEquals(before, after)
+                    )
+                )
+                .Order(StringComparer.Ordinal),
         ];
         if (changed.Length == 0)
             return SettingsSyncApplyResult.None;
@@ -154,7 +170,10 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument, ISettin
 
     // The file's shortcuts are taken only on the OS it was exported on: another OS has another keyboard, and other
     // defaults. A shortcut changed here that the file does not mention stays as it is.
-    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(
+        JsonObject part,
+        SettingsSyncFileImportContext context
+    )
     {
         var changes = new List<SettingsSyncLocalChange>();
         if (!context.IsSameOs)
@@ -163,8 +182,12 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument, ISettin
         Dictionary<string, JsonArray> target = Store.GetSyncedOverrides();
         foreach ((string name, JsonNode? node) in part[EntriesProperty] as JsonObject ?? [])
         {
-            if (!IsThisPlatform(name) || node is not JsonArray gestures || !IsReadable(gestures)
-                || !ContextCommandSettingsStore.TryParseSyncKey(name, out var platform, out string? command))
+            if (
+                !IsThisPlatform(name)
+                || node is not JsonArray gestures
+                || !IsReadable(gestures)
+                || !ContextCommandSettingsStore.TryParseSyncKey(name, out var platform, out string? command)
+            )
             {
                 continue;
             }
@@ -219,11 +242,11 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument, ISettin
         }
     }
 
-    private bool IsThisPlatform(string key)
-        => ContextCommandSettingsStore.TryParseSyncKey(key, out var platform, out _)
-           && string.Equals(platform.ToString(), _platform, StringComparison.OrdinalIgnoreCase);
+    private bool IsThisPlatform(string key) =>
+        ContextCommandSettingsStore.TryParseSyncKey(key, out var platform, out _)
+        && string.Equals(platform.ToString(), _platform, StringComparison.OrdinalIgnoreCase);
 
     // keymap.json's form: each slot a gesture or null for one the user cleared.
-    private static bool IsReadable(JsonArray gestures)
-        => gestures.All(node => node is null || (node is JsonValue value && value.TryGetValue(out string? _)));
+    private static bool IsReadable(JsonArray gestures) =>
+        gestures.All(node => node is null || (node is JsonValue value && value.TryGetValue(out string? _)));
 }

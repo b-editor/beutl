@@ -15,7 +15,10 @@ public sealed class WorkingTreeDiffTests : RealGitTestRepository
         using GitCliVersionControlService service = CreateService();
 
         string diff = await service.GetDiffAgainstWorkingTreeAsync(
-            new ProjectRevision.Commit(head), "palette.txt", CancellationToken.None);
+            new ProjectRevision.Commit(head),
+            "palette.txt",
+            CancellationToken.None
+        );
 
         string[] lines = diff.Replace("\r\n", "\n").Split('\n');
         Assert.That(lines, Does.Contain("-green").And.Contain("+blue").And.Contain(" red"));
@@ -29,20 +32,28 @@ public sealed class WorkingTreeDiffTests : RealGitTestRepository
         using GitCliVersionControlService service = CreateService();
 
         string diff = await service.GetDiffAgainstWorkingTreeAsync(
-            new ProjectRevision.Head(), "notes.txt", CancellationToken.None);
+            new ProjectRevision.Head(),
+            "notes.txt",
+            CancellationToken.None
+        );
 
-        Assert.That(diff.Split('\n'), Is.EqualTo(new[]
-        {
-            "diff --git a/notes.txt b/notes.txt",
-            "new file mode 100644",
-            "--- /dev/null",
-            "+++ b/notes.txt",
-            "@@ -0,0 +1,2 @@",
-            "+first line",
-            "+second line",
-            "\\ No newline at end of file",
-            "",
-        }));
+        Assert.That(
+            diff.Split('\n'),
+            Is.EqualTo(
+                new[]
+                {
+                    "diff --git a/notes.txt b/notes.txt",
+                    "new file mode 100644",
+                    "--- /dev/null",
+                    "+++ b/notes.txt",
+                    "@@ -0,0 +1,2 @@",
+                    "+first line",
+                    "+second line",
+                    "\\ No newline at end of file",
+                    "",
+                }
+            )
+        );
     }
 
     [Test]
@@ -52,11 +63,14 @@ public sealed class WorkingTreeDiffTests : RealGitTestRepository
         using GitCliVersionControlService service = CreateService();
 
         string diff = await service.GetDiffAgainstWorkingTreeAsync(
-            new ProjectRevision.Head(), "a.txt", CancellationToken.None);
+            new ProjectRevision.Head(),
+            "a.txt",
+            CancellationToken.None
+        );
 
         Assert.That(diff, Is.Empty);
     }
 
-    private GitCliVersionControlService CreateService()
-        => new(CreateInstalledLocator(), Repository, watcher: null, _ => CreateRunner());
+    private GitCliVersionControlService CreateService() =>
+        new(CreateInstalledLocator(), Repository, watcher: null, _ => CreateRunner());
 }

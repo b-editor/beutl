@@ -24,6 +24,7 @@ internal sealed record SceneLocation
     public SceneMarker? Marker { get; init; }
     public TimeRange? Range { get; init; }
     public int? LayerNumber { get; init; }
+
     // Seeks here instead of the time an element or a span implies; a marker keeps its own time.
     // No location seeks while the player is playing, so locating never fights playback.
     public MediaTime? Time { get; init; }
@@ -38,8 +39,10 @@ internal enum SceneLocateOptions
     OpenGraphEditor = 2,
     OpenNodeGraph = 4,
     OpenTransitionEditor = 8,
+
     // As RevealProperties where the property tab can be seen. It stays behind another tab, such as the one that asks for this.
     RevealVisibleProperties = 16,
+
     // What the Undisplayable Data tab does today.
     RevealDetails = RevealProperties | OpenGraphEditor | OpenNodeGraph | OpenTransitionEditor,
 }

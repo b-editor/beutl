@@ -13,9 +13,7 @@ public class DirectoryWatcherServiceTests
     [SetUp]
     public void SetUp()
     {
-        _projectRoot = Path.Combine(
-            Path.GetTempPath(),
-            $"directory-watcher-{Guid.NewGuid():N}");
+        _projectRoot = Path.Combine(Path.GetTempPath(), $"directory-watcher-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_projectRoot);
     }
 
@@ -37,13 +35,9 @@ public class DirectoryWatcherServiceTests
     [TestCase("assets/.beutl/autosave.json", true)]
     [TestCase(".beutl-cache/file.bin", false)]
     [TestCase("assets/project.beutl-cache/file.bin", false)]
-    public void Path_filter_excludes_only_exact_reserved_metadata_segments(
-        string relativePath,
-        bool expected)
+    public void Path_filter_excludes_only_exact_reserved_metadata_segments(string relativePath, bool expected)
     {
-        string path = Path.Combine(
-            _projectRoot,
-            relativePath.Replace('/', Path.DirectorySeparatorChar));
+        string path = Path.Combine(_projectRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
         using var service = CreateService();
 
         Assert.That(service.ShouldExcludePath(path), Is.EqualTo(expected));
@@ -96,27 +90,26 @@ public class DirectoryWatcherServiceTests
     [TestCase("assets/.BEUTL/view-state.json", ".beutl")]
     public void Alternate_case_reserved_segments_follow_the_actual_volume_case_semantics(
         string relativePath,
-        string reservedName)
+        string reservedName
+    )
     {
         string parent = relativePath.StartsWith("assets/", StringComparison.Ordinal)
             ? Path.Combine(_projectRoot, "assets")
             : _projectRoot;
         Directory.CreateDirectory(Path.Combine(parent, reservedName));
-        string path = Path.Combine(
-            _projectRoot,
-            relativePath.Replace('/', Path.DirectorySeparatorChar));
+        string path = Path.Combine(_projectRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
         using var service = CreateService();
         Assert.That(
             FilePathComparison.TryAreSameChildPath(
                 parent,
                 relativePath.Contains(".GIT", StringComparison.Ordinal) ? ".GIT" : ".BEUTL",
                 reservedName,
-                out bool areSame),
-            Is.True);
+                out bool areSame
+            ),
+            Is.True
+        );
 
-        Assert.That(
-            service.ShouldExcludePath(path),
-            Is.EqualTo(areSame));
+        Assert.That(service.ShouldExcludePath(path), Is.EqualTo(areSame));
     }
 
     [Test]
@@ -164,8 +157,9 @@ public class DirectoryWatcherServiceTests
         File.WriteAllText(document, "content");
         var posted = new System.Collections.Concurrent.ConcurrentQueue<Action>();
         FileSystemWatcher? registeredWatcher = null;
-        using var service = new DirectoryWatcherService(TimeSpan.Zero, posted.Enqueue,
-            watcher => registeredWatcher = watcher);
+        using var service = new DirectoryWatcherService(TimeSpan.Zero, posted.Enqueue, watcher =>
+            registeredWatcher = watcher
+        );
         await service.WatchAsync(_projectRoot);
         FileSystemWatcher watcher = registeredWatcher ?? throw new AssertionException("A watcher must be registered.");
         int reloads = 0;
@@ -176,8 +170,10 @@ public class DirectoryWatcherServiceTests
         // Feed the Windows parent last-write event into the actual registered handler.
         service.OnFileSystemEvent(watcher, new FileSystemEventArgs(WatcherChangeTypes.Changed, watcher.Path, "child"));
         Assert.That(posted, Is.Empty, "a parent directory change must not queue a tree refresh");
-        service.OnFileSystemEvent(watcher, new FileSystemEventArgs(WatcherChangeTypes.Changed, watcher.Path,
-            Path.Combine("child", "main.scene")));
+        service.OnFileSystemEvent(
+            watcher,
+            new FileSystemEventArgs(WatcherChangeTypes.Changed, watcher.Path, Path.Combine("child", "main.scene"))
+        );
         TakePostedAction(posted)();
 
         Assert.Multiple(() =>
@@ -198,22 +194,27 @@ public class DirectoryWatcherServiceTests
             Directory.CreateDirectory(Path.Combine(_projectRoot, name));
         var posted = new System.Collections.Concurrent.ConcurrentQueue<Action>();
         FileSystemWatcher? registeredWatcher = null;
-        using var service = new DirectoryWatcherService(TimeSpan.Zero, posted.Enqueue,
-            watcher => registeredWatcher = watcher);
+        using var service = new DirectoryWatcherService(TimeSpan.Zero, posted.Enqueue, watcher =>
+            registeredWatcher = watcher
+        );
         await service.WatchAsync(_projectRoot);
         FileSystemWatcher watcher = registeredWatcher ?? throw new AssertionException("A watcher must be registered.");
         int reloads = 0;
         int entryChecks = 0;
         service.Changed += () => reloads++;
         service.EntriesChanged += _ => entryChecks++;
-        FileSystemEventArgs args = changeType == WatcherChangeTypes.Renamed
-            ? new RenamedEventArgs(changeType, watcher.Path, name, "previous-child")
-            : new FileSystemEventArgs(changeType, watcher.Path, name);
+        FileSystemEventArgs args =
+            changeType == WatcherChangeTypes.Renamed
+                ? new RenamedEventArgs(changeType, watcher.Path, name, "previous-child")
+                : new FileSystemEventArgs(changeType, watcher.Path, name);
 
         service.OnFileSystemEvent(watcher, args);
 
-        Assert.That(posted.Count, Is.EqualTo(changeType == WatcherChangeTypes.Renamed ? 2 : 1),
-            "renaming must route both the new and old paths through the debounce");
+        Assert.That(
+            posted.Count,
+            Is.EqualTo(changeType == WatcherChangeTypes.Renamed ? 2 : 1),
+            "renaming must route both the new and old paths through the debounce"
+        );
         while (posted.TryDequeue(out Action? callback))
             callback();
         Assert.Multiple(() =>
@@ -384,7 +385,10 @@ public class DirectoryWatcherServiceTests
 
             release.Set();
             await Task.WhenAll(first, navigation);
-            service.OnFileSystemEvent(started.Last(), new FileSystemEventArgs(WatcherChangeTypes.Changed, next, "new.txt"));
+            service.OnFileSystemEvent(
+                started.Last(),
+                new FileSystemEventArgs(WatcherChangeTypes.Changed, next, "new.txt")
+            );
             TakePostedAction(posted)();
             Assert.That(deliveries, Is.EqualTo(1), "The destination watcher must still deliver changes.");
         }
@@ -402,22 +406,28 @@ public class DirectoryWatcherServiceTests
         var started = new System.Collections.Concurrent.ConcurrentQueue<FileSystemWatcher>();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
-        using var service = new DirectoryWatcherService(TimeSpan.Zero, _ => { }, watcher =>
-        {
-            started.Enqueue(watcher);
-            entered.TrySetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(10)))
-                throw new TimeoutException("The test did not release watcher startup.");
-        });
+        using var service = new DirectoryWatcherService(
+            TimeSpan.Zero,
+            _ => { },
+            watcher =>
+            {
+                started.Enqueue(watcher);
+                entered.TrySetResult();
+                if (!release.Wait(TimeSpan.FromSeconds(10)))
+                    throw new TimeoutException("The test did not release watcher startup.");
+            }
+        );
         Task first = service.WatchAsync(_projectRoot, includeSubdirectories: false);
         try
         {
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             FileSystemWatcher failed = started.First();
             var error = new ErrorEventArgs(new InternalBufferOverflowException());
-            if (errorBeforeNavigation) service.OnWatcherError(failed, error);
+            if (errorBeforeNavigation)
+                service.OnWatcherError(failed, error);
             Task navigation = service.WatchAsync(_projectRoot, includeSubdirectories: false);
-            if (!errorBeforeNavigation) service.OnWatcherError(failed, error);
+            if (!errorBeforeNavigation)
+                service.OnWatcherError(failed, error);
             release.Set();
             await Task.WhenAll(first, navigation);
 
@@ -425,7 +435,11 @@ public class DirectoryWatcherServiceTests
             Assert.That(started.Last(), Is.Not.SameAs(failed));
             Assert.That(started.Last().IncludeSubdirectories, Is.False);
         }
-        finally { release.Set(); await first; }
+        finally
+        {
+            release.Set();
+            await first;
+        }
     }
 
     [TestCase(false)]
@@ -442,7 +456,8 @@ public class DirectoryWatcherServiceTests
         service.OnWatcherError(started.Last(), new ErrorEventArgs(new InternalBufferOverflowException()));
         Action recovered = TakePostedAction(posted);
         Assert.That(started, Has.Count.EqualTo(2));
-        if (navigate) await service.WatchAsync(next);
+        if (navigate)
+            await service.WatchAsync(next);
 
         recovered();
 
@@ -483,8 +498,7 @@ public class DirectoryWatcherServiceTests
 
     [TestCase(true)]
     [TestCase(false)]
-    public void Built_in_template_and_material_paths_override_the_reserved_metadata_filter(
-        bool template)
+    public void Built_in_template_and_material_paths_override_the_reserved_metadata_filter(bool template)
     {
         string directory = template
             ? BeutlEnvironment.GetTemplatesDirectoryPath()
@@ -499,8 +513,7 @@ public class DirectoryWatcherServiceTests
     [TestCase(true)]
     [TestCase(false)]
     [NonParallelizable]
-    public void Deleted_template_and_material_roots_remain_explicit_filter_exceptions(
-        bool template)
+    public void Deleted_template_and_material_roots_remain_explicit_filter_exceptions(bool template)
     {
         string directory = template
             ? BeutlEnvironment.GetTemplatesDirectoryPath()
@@ -579,9 +592,7 @@ public class DirectoryWatcherServiceTests
         try
         {
             Environment.CurrentDirectory = _projectRoot;
-            Assert.That(
-                service.IsObjectTemplateFile("template.json", _projectRoot),
-                Is.True);
+            Assert.That(service.IsObjectTemplateFile("template.json", _projectRoot), Is.True);
         }
         finally
         {
@@ -605,21 +616,18 @@ public class DirectoryWatcherServiceTests
         {
             SymbolicLinks.CreateOrIgnore(templateAlias, firstTarget, directory: true);
             string candidate = Path.Combine(secondTarget, "template.json");
-            Assert.That(
-                service.IsObjectTemplateFile(candidate, templateAlias),
-                Is.False);
+            Assert.That(service.IsObjectTemplateFile(candidate, templateAlias), Is.False);
 
             Directory.Delete(templateAlias);
             SymbolicLinks.CreateOrIgnore(templateAlias, secondTarget, directory: true);
 
-            Assert.That(
-                service.IsObjectTemplateFile(candidate, templateAlias),
-                Is.True);
+            Assert.That(service.IsObjectTemplateFile(candidate, templateAlias), Is.True);
         }
         finally
         {
             service.ClearCache();
-            if (Directory.Exists(templateAlias)) Directory.Delete(templateAlias);
+            if (Directory.Exists(templateAlias))
+                Directory.Delete(templateAlias);
         }
     }
 
@@ -638,20 +646,17 @@ public class DirectoryWatcherServiceTests
             SymbolicLinks.CreateOrIgnore(templateAlias, firstTarget, directory: true);
             string candidate = Path.Combine(secondTarget, "template.bep");
             using var service = CreateService();
-            Assert.That(
-                service.ShouldExcludePath(candidate, templateAlias, materialsRoot),
-                Is.True);
+            Assert.That(service.ShouldExcludePath(candidate, templateAlias, materialsRoot), Is.True);
 
             Directory.Delete(templateAlias);
             SymbolicLinks.CreateOrIgnore(templateAlias, secondTarget, directory: true);
 
-            Assert.That(
-                service.ShouldExcludePath(candidate, templateAlias, materialsRoot),
-                Is.False);
+            Assert.That(service.ShouldExcludePath(candidate, templateAlias, materialsRoot), Is.False);
         }
         finally
         {
-            if (Directory.Exists(templateAlias)) Directory.Delete(templateAlias);
+            if (Directory.Exists(templateAlias))
+                Directory.Delete(templateAlias);
         }
     }
 
@@ -668,21 +673,18 @@ public class DirectoryWatcherServiceTests
             SymbolicLinks.CreateOrIgnore(templateAlias, target, directory: true);
             using var service = CreateService();
             Assert.That(
-                service.ShouldExcludePath(
-                    Path.Combine(templateAlias, "template.bep"),
-                    templateAlias,
-                    materialsRoot),
-                Is.False);
+                service.ShouldExcludePath(Path.Combine(templateAlias, "template.bep"), templateAlias, materialsRoot),
+                Is.False
+            );
 
             Directory.Delete(templateAlias);
 
-            Assert.That(
-                service.ShouldExcludePath(target, templateAlias, materialsRoot),
-                Is.False);
+            Assert.That(service.ShouldExcludePath(target, templateAlias, materialsRoot), Is.False);
         }
         finally
         {
-            if (Directory.Exists(templateAlias)) Directory.Delete(templateAlias);
+            if (Directory.Exists(templateAlias))
+                Directory.Delete(templateAlias);
         }
     }
 
@@ -721,7 +723,8 @@ public class DirectoryWatcherServiceTests
         finally
         {
             thumbnails.ClearCache();
-            if (Directory.Exists(alias)) Directory.Delete(alias);
+            if (Directory.Exists(alias))
+                Directory.Delete(alias);
             Directory.Delete(templateTarget, recursive: true);
         }
     }
@@ -741,7 +744,8 @@ public class DirectoryWatcherServiceTests
         using var service = new DirectoryWatcherService(
             TimeSpan.Zero,
             static action => action(),
-            watcher => startedPaths.Add(watcher.Path));
+            watcher => startedPaths.Add(watcher.Path)
+        );
 
         await service.WatchAsync(firstAlias);
         await service.WatchAsync(secondAlias);
@@ -777,9 +781,12 @@ public class DirectoryWatcherServiceTests
         }
         finally
         {
-            if (Directory.Exists(alias)) Directory.Delete(alias);
-            if (Directory.Exists(intermediate)) Directory.Delete(intermediate);
-            if (Directory.Exists(templateTarget)) Directory.Delete(templateTarget, recursive: true);
+            if (Directory.Exists(alias))
+                Directory.Delete(alias);
+            if (Directory.Exists(intermediate))
+                Directory.Delete(intermediate);
+            if (Directory.Exists(templateTarget))
+                Directory.Delete(templateTarget, recursive: true);
         }
     }
 
@@ -802,8 +809,11 @@ public class DirectoryWatcherServiceTests
     public async Task Error_rearm_preserves_nonrecursive_watching()
     {
         var scopes = new List<bool>();
-        using var service = new DirectoryWatcherService(TimeSpan.Zero, _ => { },
-            watcher => scopes.Add(watcher.IncludeSubdirectories));
+        using var service = new DirectoryWatcherService(
+            TimeSpan.Zero,
+            _ => { },
+            watcher => scopes.Add(watcher.IncludeSubdirectories)
+        );
 
         await service.WatchAsync(_projectRoot, includeSubdirectories: false);
         Assert.That(await service.TryRearmAfterErrorAsync(), Is.True);
@@ -837,9 +847,7 @@ public class DirectoryWatcherServiceTests
         string other = Path.Combine(_projectRoot, "other");
         Directory.CreateDirectory(other);
         await service.WatchAsync(_projectRoot);
-        while (await service.TryRearmAfterErrorAsync())
-        {
-        }
+        while (await service.TryRearmAfterErrorAsync()) { }
 
         await service.WatchAsync(other);
 
@@ -857,14 +865,18 @@ public class DirectoryWatcherServiceTests
         int deliveries = 0;
         FileSystemWatcher? active = null;
         var posted = new System.Collections.Concurrent.ConcurrentQueue<Action>();
-        using var service = new DirectoryWatcherService(
-            TimeSpan.Zero,
-            posted.Enqueue,
-            watcher => { active = watcher; starts++; });
+        using var service = new DirectoryWatcherService(TimeSpan.Zero, posted.Enqueue, watcher =>
+        {
+            active = watcher;
+            starts++;
+        });
         service.Changed += () => deliveries++;
         await service.WatchAsync(_projectRoot);
         await service.WatchAsync(_projectRoot);
-        service.OnFileSystemEvent(active!, new FileSystemEventArgs(WatcherChangeTypes.Changed, _projectRoot, "file.txt"));
+        service.OnFileSystemEvent(
+            active!,
+            new FileSystemEventArgs(WatcherChangeTypes.Changed, _projectRoot, "file.txt")
+        );
         TakePostedAction(posted)();
 
         Assert.Multiple(() =>
@@ -880,9 +892,7 @@ public class DirectoryWatcherServiceTests
     {
         using var service = CreateService();
         await service.WatchAsync(_projectRoot);
-        while (await service.TryRearmAfterErrorAsync())
-        {
-        }
+        while (await service.TryRearmAfterErrorAsync()) { }
 
         await service.WatchAsync(_projectRoot);
 
@@ -964,8 +974,16 @@ public class DirectoryWatcherServiceTests
                 for (int i = 0; i < 10; i++)
                     service.NotifyPathChanged(Path.Combine(_projectRoot, "event.txt"));
             });
-            Task watch = Task.Run(async () => { start.Wait(); await service.WatchAsync(_projectRoot); });
-            Task dispose = Task.Run(() => { start.Wait(); service.Dispose(); });
+            Task watch = Task.Run(async () =>
+            {
+                start.Wait();
+                await service.WatchAsync(_projectRoot);
+            });
+            Task dispose = Task.Run(() =>
+            {
+                start.Wait();
+                service.Dispose();
+            });
             start.Set();
             await Task.WhenAll(callbacks, watch, dispose).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(service.IsWatching, Is.False);
@@ -988,7 +1006,8 @@ public class DirectoryWatcherServiceTests
         using var service = new DirectoryWatcherService(
             TimeSpan.Zero,
             _ => { },
-            _ => throw new IOException("Injected watcher start failure."));
+            _ => throw new IOException("Injected watcher start failure.")
+        );
 
         await service.WatchAsync(_projectRoot);
 
@@ -1017,7 +1036,8 @@ public class DirectoryWatcherServiceTests
             {
                 startedPaths.Add(watcher.Path);
                 watcher.EnableRaisingEvents = true;
-            });
+            }
+        );
 
         await service.WatchAsync(alias);
         Directory.Delete(alias);
@@ -1026,11 +1046,14 @@ public class DirectoryWatcherServiceTests
 
         Assert.That(
             startedPaths,
-            Is.EqualTo(new[]
-            {
-                FilePathComparison.ResolveCanonicalPath(firstTarget),
-                FilePathComparison.ResolveCanonicalPath(secondTarget),
-            }));
+            Is.EqualTo(
+                new[]
+                {
+                    FilePathComparison.ResolveCanonicalPath(firstTarget),
+                    FilePathComparison.ResolveCanonicalPath(secondTarget),
+                }
+            )
+        );
     }
 
     [Test]
@@ -1047,7 +1070,8 @@ public class DirectoryWatcherServiceTests
         using var service = new DirectoryWatcherService(
             TimeSpan.Zero,
             _ => { },
-            watcher => startedPaths.Add(watcher.Path));
+            watcher => startedPaths.Add(watcher.Path)
+        );
         await service.WatchAsync(alias);
         Directory.Delete(alias);
         Directory.CreateSymbolicLink(alias, secondTarget);
@@ -1058,8 +1082,7 @@ public class DirectoryWatcherServiceTests
         {
             Assert.That(rearmed, Is.True);
             Assert.That(startedPaths, Has.Count.EqualTo(2));
-            Assert.That(startedPaths[1],
-                Is.EqualTo(FilePathComparison.ResolveCanonicalPath(secondTarget)));
+            Assert.That(startedPaths[1], Is.EqualTo(FilePathComparison.ResolveCanonicalPath(secondTarget)));
         });
     }
 
@@ -1070,21 +1093,26 @@ public class DirectoryWatcherServiceTests
         using var service = new DirectoryWatcherService(
             TimeSpan.Zero,
             _ => { },
-            _ => Interlocked.Increment(ref starts));
+            _ => Interlocked.Increment(ref starts)
+        );
         await service.WatchAsync(_projectRoot);
         var failures = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
 
-        await Task.WhenAll(Enumerable.Range(0, 128).Select(async _ =>
-        {
-            try
-            {
-                await service.TryRearmAfterErrorAsync();
-            }
-            catch (Exception ex)
-            {
-                failures.Enqueue(ex);
-            }
-        }));
+        await Task.WhenAll(
+            Enumerable
+                .Range(0, 128)
+                .Select(async _ =>
+                {
+                    try
+                    {
+                        await service.TryRearmAfterErrorAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        failures.Enqueue(ex);
+                    }
+                })
+        );
 
         Assert.Multiple(() =>
         {
@@ -1109,26 +1137,23 @@ public class DirectoryWatcherServiceTests
 
     // Avoid the default Dispatcher.UIThread delivery in unit tests: background debounce/error callbacks
     // would otherwise lazily initialize Avalonia's Dispatcher.UIThread on a ThreadPool thread.
-    private static DirectoryWatcherService CreateService()
-        => new(TimeSpan.FromMilliseconds(300), static _ => { });
+    private static DirectoryWatcherService CreateService() => new(TimeSpan.FromMilliseconds(300), static _ => { });
 
     private string CreateFile(string relativePath)
     {
-        string path = Path.Combine(
-            _projectRoot,
-            relativePath.Replace('/', Path.DirectorySeparatorChar));
+        string path = Path.Combine(_projectRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "content");
         return path;
     }
 
-    private static Action TakePostedAction(
-        System.Collections.Concurrent.ConcurrentQueue<Action> posted)
+    private static Action TakePostedAction(System.Collections.Concurrent.ConcurrentQueue<Action> posted)
     {
         Assert.That(
             SpinWait.SpinUntil(() => !posted.IsEmpty, TimeSpan.FromSeconds(5)),
             Is.True,
-            "A debounce delivery was not posted.");
+            "A debounce delivery was not posted."
+        );
         Assert.That(posted.TryDequeue(out Action? callback), Is.True);
         return callback!;
     }

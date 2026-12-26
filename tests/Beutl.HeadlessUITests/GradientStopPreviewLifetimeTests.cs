@@ -31,8 +31,11 @@ public sealed class GradientStopPreviewLifetimeTests
             Assert.Multiple(() =>
             {
                 Assert.That(preview, Is.Empty);
-                Assert.That(clock.SubscriberCount, Is.Zero,
-                    "Removing the replacement must release the subscription created for it.");
+                Assert.That(
+                    clock.SubscriberCount,
+                    Is.Zero,
+                    "Removing the replacement must release the subscription created for it."
+                );
             });
         }
     }
@@ -91,8 +94,11 @@ public sealed class GradientStopPreviewLifetimeTests
     {
         var clock = new TrackingClock();
         var source = new CoreList<GradientStop>(
-            new GradientStop(Colors.Red, 0), new GradientStop(Colors.Green, 0.25f),
-            new GradientStop(Colors.Blue, 0.5f), new GradientStop(Colors.Yellow, 1));
+            new GradientStop(Colors.Red, 0),
+            new GradientStop(Colors.Green, 0.25f),
+            new GradientStop(Colors.Blue, 0.5f),
+            new GradientStop(Colors.Yellow, 1)
+        );
         var (preview, subscription) = source.ToAvaGradientStopsSync(clock.Time);
         using (subscription)
         {
@@ -102,10 +108,10 @@ public sealed class GradientStopPreviewLifetimeTests
 
             source.MoveRange(oldIndex, 2, newIndex);
 
-            Assert.That(preview, Is.EqualTo(new[]
-            {
-                initialPreviews[2], initialPreviews[3], initialPreviews[0], initialPreviews[1]
-            }));
+            Assert.That(
+                preview,
+                Is.EqualTo(new[] { initialPreviews[2], initialPreviews[3], initialPreviews[0], initialPreviews[1] })
+            );
 
             source.RemoveAt(0);
             Assert.That(clock.SubscriberCount, Is.EqualTo(3));
@@ -175,14 +181,14 @@ public sealed class GradientStopPreviewLifetimeTests
             Assert.Multiple(() =>
             {
                 Assert.That(clock.SubscriberCount, Is.EqualTo(2));
-                Assert.That(preview.Select(i => i.Color), Is.EqualTo(new[]
-                {
-                    Avalonia.Media.Colors.Blue, Avalonia.Media.Colors.Blue
-                }));
-                Assert.That(oldPreviews.Select(i => i.Color), Is.EqualTo(new[]
-                {
-                    Avalonia.Media.Colors.Red, Avalonia.Media.Colors.Red
-                }));
+                Assert.That(
+                    preview.Select(i => i.Color),
+                    Is.EqualTo(new[] { Avalonia.Media.Colors.Blue, Avalonia.Media.Colors.Blue })
+                );
+                Assert.That(
+                    oldPreviews.Select(i => i.Color),
+                    Is.EqualTo(new[] { Avalonia.Media.Colors.Red, Avalonia.Media.Colors.Red })
+                );
             });
         }
 
@@ -200,11 +206,12 @@ public sealed class GradientStopPreviewLifetimeTests
     {
         public int SubscriberCount { get; private set; }
 
-        public IObservable<MediaTime> Time => Observable.Create<MediaTime>(observer =>
-        {
-            SubscriberCount++;
-            observer.OnNext(MediaTime.Zero);
-            return Disposable.Create(() => SubscriberCount--);
-        });
+        public IObservable<MediaTime> Time =>
+            Observable.Create<MediaTime>(observer =>
+            {
+                SubscriberCount++;
+                observer.OnNext(MediaTime.Zero);
+                return Disposable.Create(() => SubscriberCount--);
+            });
     }
 }

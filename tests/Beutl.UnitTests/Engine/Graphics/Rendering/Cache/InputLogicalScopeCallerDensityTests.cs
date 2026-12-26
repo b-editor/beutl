@@ -57,16 +57,28 @@ public sealed class InputLogicalScopeCallerDensityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(producer.Cache.IsCached, Is.True,
-                "an insensitive source under an InputLogical scope must be admitted as a cache boundary");
-            Assert.That(producer.ExecuteCount, Is.EqualTo(1),
-                "the second frame must replay the boundary from the cache");
+            Assert.That(
+                producer.Cache.IsCached,
+                Is.True,
+                "an insensitive source under an InputLogical scope must be admitted as a cache boundary"
+            );
+            Assert.That(
+                producer.ExecuteCount,
+                Is.EqualTo(1),
+                "the second frame must replay the boundary from the cache"
+            );
             Assert.That(miss.Bounds, Is.EqualTo(control.Bounds));
             Assert.That(hit.Bounds, Is.EqualTo(control.Bounds));
-            Assert.That(GetPixels(miss), Is.EqualTo(GetPixels(control)),
-                "the boundary capture frame must match the direct render");
-            Assert.That(GetPixels(hit), Is.EqualTo(GetPixels(control)),
-                "the boundary replay frame must match the direct render");
+            Assert.That(
+                GetPixels(miss),
+                Is.EqualTo(GetPixels(control)),
+                "the boundary capture frame must match the direct render"
+            );
+            Assert.That(
+                GetPixels(hit),
+                Is.EqualTo(GetPixels(control)),
+                "the boundary replay frame must match the direct render"
+            );
         });
     }
 
@@ -159,16 +171,20 @@ public sealed class InputLogicalScopeCallerDensityTests
         });
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode root, RenderCacheOptions cacheOptions)
-        => new(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            OutputScale = 1,
-            MaxWorkingScale = 4,
-            CacheOptions = cacheOptions,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode root, RenderCacheOptions cacheOptions) =>
+        new(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                OutputScale = 1,
+                MaxWorkingScale = 4,
+                CacheOptions = cacheOptions,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     private static byte[] GetPixels(RenderNodeRasterization rasterization)
     {
@@ -191,47 +207,53 @@ public sealed class InputLogicalScopeCallerDensityTests
             RenderBoundsContract bounds = RenderBoundsContract.Create(
                 scale,
                 static (factor, bounds) => bounds.TransformToAABB(Matrix.CreateScale(factor, factor)),
-                static (factor, bounds) => bounds.TransformToAABB(Matrix.CreateScale(1 / factor, 1 / factor)));
+                static (factor, bounds) => bounds.TransformToAABB(Matrix.CreateScale(1 / factor, 1 / factor))
+            );
             RenderScaleContract scaleContract = RenderScaleContract.MapInputSupply(
                 scale,
-                static (factor, supply) => supply.IsUnbounded
-                    ? supply
-                    : EffectiveScale.At(supply.Value / factor),
-                static (factor, demand) => EffectiveScale.At(demand.Value * factor));
+                static (factor, supply) => supply.IsUnbounded ? supply : EffectiveScale.At(supply.Value / factor),
+                static (factor, demand) => EffectiveScale.At(demand.Value * factor)
+            );
             if (raw)
             {
-                context.Publish(context.RawTargetScope(
-                    input,
-                    RawTargetScopeDescription.Create(
-                        scale,
-                        static (session, factor) =>
-                        {
-                            using (session.Canvas.PushTransform(Matrix.CreateScale(factor, factor)))
+                context.Publish(
+                    context.RawTargetScope(
+                        input,
+                        RawTargetScopeDescription.Create(
+                            scale,
+                            static (session, factor) =>
                             {
-                                session.ReplayInput();
-                            }
-                        },
-                        bounds,
-                        RenderHitTestContract.None,
-                        scaleContract)));
+                                using (session.Canvas.PushTransform(Matrix.CreateScale(factor, factor)))
+                                {
+                                    session.ReplayInput();
+                                }
+                            },
+                            bounds,
+                            RenderHitTestContract.None,
+                            scaleContract
+                        )
+                    )
+                );
                 return;
             }
 
             TargetScopeDescription description = TargetScopeDescription.Create(
                 scale,
-                static (session, factor) => session.Canvas.Use(canvas =>
-                {
-                    using (canvas.PushTransform(Matrix.CreateScale(factor, factor)))
+                static (session, factor) =>
+                    session.Canvas.Use(canvas =>
                     {
-                        session.ReplayInput();
-                    }
-                }),
+                        using (canvas.PushTransform(Matrix.CreateScale(factor, factor)))
+                        {
+                            session.ReplayInput();
+                        }
+                    }),
                 bounds,
                 RenderHitTestContract.None,
                 scaleContract,
                 RenderDeviceGridSensitivity.Insensitive,
                 RenderDeviceGridMapping.Remapped,
-                RenderScopeTransformSpace.InputLogical);
+                RenderScopeTransformSpace.InputLogical
+            );
             context.Publish(context.TargetScope(input, description));
         }
 
@@ -258,8 +280,9 @@ public sealed class InputLogicalScopeCallerDensityTests
         private const float InputDemandFactor = 0.75f;
 
         private static readonly RenderInputDemandContract s_inputDemand =
-            RenderInputDemandContract.MapOutputDemandToInput(
-                static demand => EffectiveScale.At(demand.Value * InputDemandFactor));
+            RenderInputDemandContract.MapOutputDemandToInput(static demand =>
+                EffectiveScale.At(demand.Value * InputDemandFactor)
+            );
 
         public override void Process(RenderNodeContext context)
         {
@@ -273,13 +296,17 @@ public sealed class InputLogicalScopeCallerDensityTests
                         static (session, _) => session.Canvas.Use(session.Input.Draw),
                         RenderBoundsContract.Identity,
                         RenderHitTestContract.AnyInput,
-                        inputDemand: s_inputDemand)),
+                        inputDemand: s_inputDemand
+                    )
+                ),
                 DemandReducingConsumerKind.Shader => context.Shader(
                     input,
                     ShaderDescription.WholeSource(
                         "uniform shader src; half4 main(float2 coord) { return src.eval(coord); }",
                         RenderBoundsContract.Identity,
-                        inputDemand: s_inputDemand)),
+                        inputDemand: s_inputDemand
+                    )
+                ),
                 DemandReducingConsumerKind.OpaqueCombine => context.OpaqueCombine(
                     [input],
                     OpaqueRenderDescription.Create(
@@ -298,7 +325,9 @@ public sealed class InputLogicalScopeCallerDensityTests
                         RenderHitTestContract.OutputBounds,
                         RenderValueCardinality.Single,
                         RenderScaleContract.MaterializeAtWorkingScale,
-                        inputDemand: s_inputDemand)),
+                        inputDemand: s_inputDemand
+                    )
+                ),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind)),
             };
             context.Publish(output);
@@ -325,21 +354,26 @@ public sealed class InputLogicalScopeCallerDensityTests
         public override void Process(RenderNodeContext context)
         {
             RenderResource<ExecutionProbe> probeResource = context.Borrow(_probe);
-            context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-                s_bounds,
-                static (session, bounds) => session.UseResource(s_probeSlot, probe =>
-                {
-                    probe.Record();
-                    using OpaqueRenderOutput output = session.CreateOutput(bounds);
-                    output.Canvas.Use(canvas => canvas.Clear(s_white));
-                    session.Publish(output);
-                }),
-                OpaqueRenderBoundsContract.Source(s_bounds),
-                RenderHitTestContract.None,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Vector,
-                deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive,
-                resources: [s_probeSlot.Bind(probeResource)])));
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.Create(
+                        s_bounds,
+                        static (session, bounds) => session.UseResource(s_probeSlot, probe =>
+                            {
+                                probe.Record();
+                                using OpaqueRenderOutput output = session.CreateOutput(bounds);
+                                output.Canvas.Use(canvas => canvas.Clear(s_white));
+                                session.Publish(output);
+                            }),
+                        OpaqueRenderBoundsContract.Source(s_bounds),
+                        RenderHitTestContract.None,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.Vector,
+                        deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive,
+                        resources: [s_probeSlot.Bind(probeResource)]
+                    )
+                )
+            );
         }
     }
 }

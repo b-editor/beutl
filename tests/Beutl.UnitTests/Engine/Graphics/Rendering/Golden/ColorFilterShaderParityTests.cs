@@ -1,5 +1,4 @@
 ﻿using System.Reactive;
-
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
@@ -36,14 +35,13 @@ public sealed class ColorFilterShaderParityTests
             AssertStorageCodeParity(
                 $"ColorMatrix amount={amount:R}",
                 context => AppendSkiaColorMatrix(context, matrix),
-                context => context.Shader(ColorMatrixShader.CurrentPixel(matrix)));
+                context => context.Shader(ColorMatrixShader.CurrentPixel(matrix))
+            );
         });
     }
 
     [TestCaseSource(nameof(StructuredMatrices))]
-    public void ShaderColorMatrix_MatchesTheSkiaColorFilterForAsymmetricAndOffsetMatrices(
-        string name,
-        float[] matrix)
+    public void ShaderColorMatrix_MatchesTheSkiaColorFilterForAsymmetricAndOffsetMatrices(string name, float[] matrix)
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -51,7 +49,8 @@ public sealed class ColorFilterShaderParityTests
             AssertStorageCodeParity(
                 name,
                 context => AppendSkiaColorMatrix(context, matrix),
-                context => context.Shader(ColorMatrixShader.CurrentPixel(matrix)));
+                context => context.Shader(ColorMatrixShader.CurrentPixel(matrix))
+            );
         });
     }
 
@@ -91,7 +90,8 @@ public sealed class ColorFilterShaderParityTests
             AssertStorageCodeParity(
                 $"Saturate amount={amount:R}",
                 context => AppendSkiaColorMatrix(context, matrix),
-                context => context.Saturate(amount));
+                context => context.Saturate(amount)
+            );
         });
     }
 
@@ -109,7 +109,8 @@ public sealed class ColorFilterShaderParityTests
             AssertStorageCodeParity(
                 $"HueRotate degrees={degrees:R}",
                 context => AppendSkiaColorMatrix(context, matrix),
-                context => context.HueRotate(degrees));
+                context => context.HueRotate(degrees)
+            );
         });
     }
 
@@ -117,7 +118,8 @@ public sealed class ColorFilterShaderParityTests
     public void Lighting_WithNonZeroOffsetsMatchesTheSkiaColorFilterWithinOneStorageCode(
         string name,
         Color multiply,
-        Color add)
+        Color add
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -127,7 +129,8 @@ public sealed class ColorFilterShaderParityTests
             AssertStorageCodeParity(
                 $"Lighting {name} multiply={multiply} add={add}",
                 context => AppendSkiaColorMatrix(context, matrix),
-                context => context.Lighting(multiply, add));
+                context => context.Lighting(multiply, add)
+            );
         });
     }
 
@@ -137,14 +140,13 @@ public sealed class ColorFilterShaderParityTests
         AssertRecordsOneCurrentPixelStage(context => context.Brightness(0.75f));
         AssertRecordsOneCurrentPixelStage(context => context.Saturate(2f));
         AssertRecordsOneCurrentPixelStage(context => context.HueRotate(90f));
-        AssertRecordsOneCurrentPixelStage(context => context.Lighting(
-            Color.FromRgb(128, 200, 64),
-            Color.FromRgb(32, 64, 96)));
+        AssertRecordsOneCurrentPixelStage(context =>
+            context.Lighting(Color.FromRgb(128, 200, 64), Color.FromRgb(32, 64, 96))
+        );
         AssertRecordsOneCurrentPixelStage(context => context.LumaColor());
-        AssertRecordsOneCurrentPixelStage(context => context.HighContrast(
-            grayscale: true,
-            HighContrastInvertStyle.InvertLightness,
-            contrast: 0.6f));
+        AssertRecordsOneCurrentPixelStage(context =>
+            context.HighContrast(grayscale: true, HighContrastInvertStyle.InvertLightness, contrast: 0.6f)
+        );
     }
 
     [TestCase(float.NaN)]
@@ -175,30 +177,38 @@ public sealed class ColorFilterShaderParityTests
     public void LumaColor_MatchesTheSkiaColorFilterWithinOneStorageCode()
     {
         VulkanTestEnvironment.EnsureAvailable();
-        VulkanTestEnvironment.InvokeOnRenderThread(() => AssertStorageCodeParity(
-            "LumaColor",
-            static context => context.AppendSKColorFilter(
-                Unit.Default,
-                static (_, _) => SKColorFilter.CreateLumaColor()),
-            static context => context.LumaColor()));
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+            AssertStorageCodeParity(
+                "LumaColor",
+                static context =>
+                    context.AppendSKColorFilter(Unit.Default, static (_, _) => SKColorFilter.CreateLumaColor()),
+                static context => context.LumaColor()
+            )
+        );
     }
 
     [TestCaseSource(nameof(HighContrastCases))]
     public void HighContrast_MatchesTheSkiaColorFilterWithinOneStorageCode(
         bool grayscale,
         HighContrastInvertStyle invertStyle,
-        float contrast)
+        float contrast
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
-        VulkanTestEnvironment.InvokeOnRenderThread(() => AssertStorageCodeParity(
-            $"HighContrast grayscale={grayscale} invert={invertStyle} contrast={contrast:R}",
-            context => context.AppendSKColorFilter(
-                Unit.Default,
-                (_, _) => SKColorFilter.CreateHighContrast(
-                    grayscale,
-                    (SKHighContrastConfigInvertStyle)invertStyle,
-                    contrast)),
-            context => context.HighContrast(grayscale, invertStyle, contrast)));
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+            AssertStorageCodeParity(
+                $"HighContrast grayscale={grayscale} invert={invertStyle} contrast={contrast:R}",
+                context =>
+                    context.AppendSKColorFilter(Unit.Default, (_, _) =>
+                        SKColorFilter.CreateHighContrast(
+                            grayscale,
+                            (SKHighContrastConfigInvertStyle)invertStyle,
+                            contrast
+                        )
+                    ),
+                context => context.HighContrast(grayscale, invertStyle, contrast)
+            )
+        );
     }
 
     [Test]
@@ -212,70 +222,84 @@ public sealed class ColorFilterShaderParityTests
             Assert.That(samples.Any(static sample => sample.A == 0f), "the sweep must contain alpha 0.");
             Assert.That(
                 samples.Any(static sample => sample.A is > 0.4f and < 0.6f),
-                "the sweep must contain alpha 0.5.");
+                "the sweep must contain alpha 0.5."
+            );
             Assert.That(samples.Any(static sample => sample.A == 1f), "the sweep must contain alpha 1.");
             Assert.That(
                 samples.Any(static sample => sample.R > 1f || sample.G > 1f || sample.B > 1f),
-                "the sweep must contain premultiplied components above 1.");
+                "the sweep must contain premultiplied components above 1."
+            );
             Assert.That(
                 samples.Any(static sample => sample.R < 0f || sample.G < 0f || sample.B < 0f),
-                "the sweep must contain components below 0.");
+                "the sweep must contain components below 0."
+            );
             Assert.That(
                 samples.Any(static sample => sample.A > 0f && sample.R / sample.A > 1f),
-                "the sweep must contain a sample whose unpremultiplied value exceeds 1.");
+                "the sweep must contain a sample whose unpremultiplied value exceeds 1."
+            );
 
             // A stage that blanked out every sample below a small alpha threshold would still pass every
             // assertion above, so the sweep has to reach into that band explicitly.
             Assert.That(
-                samples.Where(static sample => sample.A > 0f)
+                samples
+                    .Where(static sample => sample.A > 0f)
                     .Select(static sample => sample.A)
                     .Distinct()
                     .Count(static alpha => alpha <= 1e-4f),
                 Is.GreaterThanOrEqualTo(3),
-                "the sweep must contain at least three distinct alphas in the 0 < a <= 1e-4 band.");
+                "the sweep must contain at least three distinct alphas in the 0 < a <= 1e-4 band."
+            );
             Assert.That(
                 samples.Any(static sample => sample.A is > 0f and <= 1e-4f && sample.R / sample.A > 1f),
-                "the tiny-alpha band must contain a sample that saturates after the unpremultiply.");
+                "the tiny-alpha band must contain a sample that saturates after the unpremultiply."
+            );
 
             // Non-canonical premultiplied sample: only this one distinguishes Skia's unconditional
             // divide-by-max(a, 1e-4) from a shader that branches on alpha and returns black.
             Assert.That(
-                samples.Any(static sample => sample.A == 0f
-                    && (sample.R != 0f || sample.G != 0f || sample.B != 0f)),
-                "the sweep must contain a sample with alpha 0 and non-zero premultiplied color.");
+                samples.Any(static sample => sample.A == 0f && (sample.R != 0f || sample.G != 0f || sample.B != 0f)),
+                "the sweep must contain a sample with alpha 0 and non-zero premultiplied color."
+            );
 
             // Likewise, the matrix set has to contain a non-zero alpha offset, otherwise the shortcut a
             // transparent pixel would take could never be observed.
             Assert.That(
                 StructuredMatrices().Any(static data => ((float[])data.Arguments[1]!)[19] != 0f),
-                "the structured matrix set must contain a matrix whose alpha offset is non-zero.");
+                "the structured matrix set must contain a matrix whose alpha offset is non-zero."
+            );
 
             foreach (float endpoint in new[] { -1f, 0f, 1f })
             {
                 Assert.That(
                     highContrastCases.Select(static data => (float)data.Arguments[2]!),
                     Does.Contain(endpoint),
-                    $"the HighContrast cases must contain the contrast endpoint {endpoint:R}.");
+                    $"the HighContrast cases must contain the contrast endpoint {endpoint:R}."
+                );
             }
 
             Assert.That(
-                highContrastCases.Any(static data => !(bool)data.Arguments[0]!
-                    && (HighContrastInvertStyle)data.Arguments[1]!
-                        == HighContrastInvertStyle.InvertLightness),
-                "the HighContrast cases must exercise rgbToHsl without first converting to grayscale.");
+                highContrastCases.Any(static data =>
+                    !(bool)data.Arguments[0]!
+                    && (HighContrastInvertStyle)data.Arguments[1]! == HighContrastInvertStyle.InvertLightness
+                ),
+                "the HighContrast cases must exercise rgbToHsl without first converting to grayscale."
+            );
             Assert.That(
                 samples.Any(static sample => sample.A > 0f && sample.R == sample.G && sample.R > sample.B),
-                "the sweep must contain an R == G > B sample.");
+                "the sweep must contain an R == G > B sample."
+            );
             Assert.That(
                 samples.Any(static sample => sample.A > 0f && sample.G == sample.B && sample.G > sample.R),
-                "the sweep must contain a G == B > R sample.");
+                "the sweep must contain a G == B > R sample."
+            );
             Assert.That(
                 samples.Any(static sample => sample.A > 0f && sample.R == sample.B && sample.R > sample.G),
-                "the sweep must contain an R == B > G sample.");
+                "the sweep must contain an R == B > G sample."
+            );
             Assert.That(
-                samples.Any(static sample => sample.A > 0f
-                    && sample.R == sample.G && sample.G == sample.B),
-                "the sweep must contain an R == G == B sample.");
+                samples.Any(static sample => sample.A > 0f && sample.R == sample.G && sample.G == sample.B),
+                "the sweep must contain an R == G == B sample."
+            );
         }
     }
 
@@ -362,34 +386,36 @@ public sealed class ColorFilterShaderParityTests
     {
         // Both the diagonal multiplier and the translation column are active. The two cases use different
         // channels so an accidentally dropped or reordered offset cannot pass vacuously.
-        yield return new TestCaseData(
-                "mixedChannels",
-                Color.FromRgb(128, 200, 64),
-                Color.FromRgb(32, 64, 96))
-            .SetName("Lighting_MixedMultipliersAndOffsets");
-        yield return new TestCaseData(
-                "strongOffset",
-                Color.FromRgb(224, 96, 160),
-                Color.FromRgb(80, 16, 48))
-            .SetName("Lighting_StrongNonZeroOffset");
+        yield return new TestCaseData("mixedChannels", Color.FromRgb(128, 200, 64), Color.FromRgb(32, 64, 96)).SetName(
+            "Lighting_MixedMultipliersAndOffsets"
+        );
+        yield return new TestCaseData("strongOffset", Color.FromRgb(224, 96, 160), Color.FromRgb(80, 16, 48)).SetName(
+            "Lighting_StrongNonZeroOffset"
+        );
     }
 
     private static IEnumerable<TestCaseData> HighContrastCases()
     {
         foreach (bool grayscale in new[] { false, true })
         {
-            yield return new TestCaseData(grayscale, HighContrastInvertStyle.NoInvert, 0.35f)
-                .SetName($"HighContrast_Grayscale{grayscale}_NoInvert");
-            yield return new TestCaseData(grayscale, HighContrastInvertStyle.InvertBrightness, -0.4f)
-                .SetName($"HighContrast_Grayscale{grayscale}_InvertBrightness");
-            yield return new TestCaseData(grayscale, HighContrastInvertStyle.InvertLightness, 0.6f)
-                .SetName($"HighContrast_Grayscale{grayscale}_InvertLightness");
-            yield return new TestCaseData(grayscale, HighContrastInvertStyle.NoInvert, -1f)
-                .SetName($"HighContrast_Grayscale{grayscale}_ContrastMinimum");
-            yield return new TestCaseData(grayscale, HighContrastInvertStyle.NoInvert, 0f)
-                .SetName($"HighContrast_Grayscale{grayscale}_ContrastNeutral");
-            yield return new TestCaseData(grayscale, HighContrastInvertStyle.NoInvert, 1f)
-                .SetName($"HighContrast_Grayscale{grayscale}_ContrastMaximum");
+            yield return new TestCaseData(grayscale, HighContrastInvertStyle.NoInvert, 0.35f).SetName(
+                $"HighContrast_Grayscale{grayscale}_NoInvert"
+            );
+            yield return new TestCaseData(grayscale, HighContrastInvertStyle.InvertBrightness, -0.4f).SetName(
+                $"HighContrast_Grayscale{grayscale}_InvertBrightness"
+            );
+            yield return new TestCaseData(grayscale, HighContrastInvertStyle.InvertLightness, 0.6f).SetName(
+                $"HighContrast_Grayscale{grayscale}_InvertLightness"
+            );
+            yield return new TestCaseData(grayscale, HighContrastInvertStyle.NoInvert, -1f).SetName(
+                $"HighContrast_Grayscale{grayscale}_ContrastMinimum"
+            );
+            yield return new TestCaseData(grayscale, HighContrastInvertStyle.NoInvert, 0f).SetName(
+                $"HighContrast_Grayscale{grayscale}_ContrastNeutral"
+            );
+            yield return new TestCaseData(grayscale, HighContrastInvertStyle.NoInvert, 1f).SetName(
+                $"HighContrast_Grayscale{grayscale}_ContrastMaximum"
+            );
         }
     }
 
@@ -411,7 +437,8 @@ public sealed class ColorFilterShaderParityTests
     private static void AssertStorageCodeParity(
         string label,
         Action<FilterEffectContext> appendSkia,
-        Action<FilterEffectContext> appendShader)
+        Action<FilterEffectContext> appendShader
+    )
     {
         using Bitmap skia = Execute(appendSkia);
         using Bitmap shader = Execute(appendShader);
@@ -420,25 +447,29 @@ public sealed class ColorFilterShaderParityTests
         RgbaMaximumError codes = ImageMetrics.MaximumStorageCodeDistancePerChannel(
             skia,
             shader,
-            SubnormalMagnitudeCeiling);
+            SubnormalMagnitudeCeiling
+        );
 
         Assert.That(
             ImageMetrics.FirstNonFinite(("skia", skia), ("shader", shader)),
             Is.Null,
-            $"Both {label} paths must produce finite RGBA16F values.");
+            $"Both {label} paths must produce finite RGBA16F values."
+        );
         Assert.That(
             error.Maximum,
             Is.LessThanOrEqualTo(MaximumAbsoluteError),
             $"The CurrentPixel {label} path must reproduce the Skia color filter to within the precision "
-            + $"Skia itself carries; measured max per-channel error r={error.Red:R} g={error.Green:R} "
-            + $"b={error.Blue:R} a={error.Alpha:R}.");
+                + $"Skia itself carries; measured max per-channel error r={error.Red:R} g={error.Green:R} "
+                + $"b={error.Blue:R} a={error.Alpha:R}."
+        );
         Assert.That(
             codes.Maximum,
             Is.LessThanOrEqualTo(MaximumSubnormalStorageCodeDistance),
             $"The CurrentPixel {label} path must stay within {MaximumSubnormalStorageCodeDistance} RgbaF16 "
-            + "codes of the Skia color filter across the subnormal band, where the absolute bound above is "
-            + $"too coarse to see anything; measured max per-channel distance r={codes.Red} g={codes.Green} "
-            + $"b={codes.Blue} a={codes.Alpha}.");
+                + "codes of the Skia color filter across the subnormal band, where the absolute bound above is "
+                + $"too coarse to see anything; measured max per-channel distance r={codes.Red} g={codes.Green} "
+                + $"b={codes.Blue} a={codes.Alpha}."
+        );
     }
 
     private static void AssertRecordsOneCurrentPixelStage(Action<FilterEffectContext> record)
@@ -453,8 +484,10 @@ public sealed class ColorFilterShaderParityTests
             Assert.That(items.OfType<IFEItem_Skia>(), Is.Empty);
             Assert.That(items.OfType<IFEItem_Custom>(), Is.Empty);
             Assert.That(items.Single(), Is.TypeOf<FEItem_Shader>());
-            Assert.That(((FEItem_Shader)items.Single()).Description.Kind,
-                Is.EqualTo(ShaderDescriptionKind.CurrentPixel));
+            Assert.That(
+                ((FEItem_Shader)items.Single()).Description.Kind,
+                Is.EqualTo(ShaderDescriptionKind.CurrentPixel)
+            );
             Assert.That(context.Bounds, Is.EqualTo(s_bounds));
         });
     }
@@ -471,10 +504,7 @@ public sealed class ColorFilterShaderParityTests
             ?? throw new InvalidOperationException("The color-matrix parity target could not be allocated.");
         Sweep.Fill(backing);
 
-        using var targets = new EffectTargets
-        {
-            new EffectTarget(backing, s_bounds, EffectiveScale.At(1)),
-        };
+        using var targets = new EffectTargets { new EffectTarget(backing, s_bounds, EffectiveScale.At(1)) };
         using var context = new FilterEffectContext(s_bounds);
         record(context);
 
@@ -487,7 +517,8 @@ public sealed class ColorFilterShaderParityTests
             drawableBrushMaterializer: null,
             outputScale: 1,
             workingScale: 1,
-            maxWorkingScale: 1);
+            maxWorkingScale: 1
+        );
 
         executor.Apply(context);
         executor.Flush(false);
@@ -505,8 +536,7 @@ public sealed class ColorFilterShaderParityTests
         // that treated the band as transparent would return zero instead.
         private static readonly float[] s_alphas = [0f, 0.5f, 1f, 0.25f, 1e-5f, 5e-5f, 1e-4f];
 
-        private static readonly float[] s_straightComponents =
-            [0f, 0.25f, 0.5f, 0.75f, 1f, 1.5f, 4f, -0.5f];
+        private static readonly float[] s_straightComponents = [0f, 0.25f, 0.5f, 0.75f, 1f, 1.5f, 4f, -0.5f];
 
         private static readonly (float R, float G, float B)[] s_tieStraightColors =
         [
@@ -540,7 +570,8 @@ public sealed class ColorFilterShaderParityTests
                 Height,
                 SKColorType.RgbaF16,
                 SKAlphaType.Premul,
-                SKColorSpace.CreateSrgbLinear());
+                SKColorSpace.CreateSrgbLinear()
+            );
             var pixels = new ushort[Width * Height * 4];
             for (int y = 0; y < Height; y++)
             {

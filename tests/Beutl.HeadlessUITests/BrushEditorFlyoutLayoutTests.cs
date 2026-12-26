@@ -33,7 +33,8 @@ public sealed class BrushEditorFlyoutLayoutTests
         var shape = new RectShape { Fill = { Value = brush } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
         var editor = new BrushEditor
         {
@@ -41,9 +42,15 @@ public sealed class BrushEditorFlyoutLayoutTests
             Width = 360,
             Margin = new Thickness(32),
             HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top
+            VerticalAlignment = VerticalAlignment.Top,
         };
-        var window = new Window { Content = editor, Width = 900, Height = 800, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 900,
+            Height = 800,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         bool previous = TestAppBuilder.HeadlessOptions.OverlayPopups;
         try
         {
@@ -53,8 +60,11 @@ public sealed class BrushEditorFlyoutLayoutTests
             editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(3);
             var presenter = (BrushEditorFlyoutPresenter)window.OpenedPopups.Single().Child!;
-            Assert.That(TopLevel.GetTopLevel(presenter) is PopupRoot, Is.EqualTo(!overlayPopups),
-                "Exercise the native popup layout path as well as the overlay host.");
+            Assert.That(
+                TopLevel.GetTopLevel(presenter) is PopupRoot,
+                Is.EqualTo(!overlayPopups),
+                "Exercise the native popup layout path as well as the overlay host."
+            );
             VerifyInputs("gradient");
 
             Click("SolidBrushTabButton");
@@ -81,9 +91,15 @@ public sealed class BrushEditorFlyoutLayoutTests
             void VerifyInputs(string name)
             {
                 HeadlessTestHelpers.Render(3);
-                HeadlessCapture.SaveIfRequested(presenter, nameof(BrushEditorFlyoutLayoutTests),
-                    $"{(overlayPopups ? "overlay" : "native")}-{name}");
-                TextBox opacity = presenter.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "OpacityBox");
+                HeadlessCapture.SaveIfRequested(
+                    presenter,
+                    nameof(BrushEditorFlyoutLayoutTests),
+                    $"{(overlayPopups ? "overlay" : "native")}-{name}"
+                );
+                TextBox opacity = presenter
+                    .GetVisualDescendants()
+                    .OfType<TextBox>()
+                    .Single(b => b.Name == "OpacityBox");
                 var bottom = new Point(opacity.Bounds.Width, opacity.Bounds.Height);
                 Point inPresenter = opacity.TranslatePoint(bottom, presenter)!.Value;
                 TopLevel root = TopLevel.GetTopLevel(presenter)!;

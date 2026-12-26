@@ -11,16 +11,26 @@ internal sealed partial class SettingsSyncService
     private static void CheckPartPrefixes(IReadOnlyList<SettingsSyncDocument> documents)
     {
         SettingsSyncCompositeDocument[] composites = [.. documents.OfType<SettingsSyncCompositeDocument>()];
-        string[] names = [SettingsSyncEnvironmentsDocument.DocumentName, .. documents.Select(document => document.Name)];
+        string[] names =
+        [
+            SettingsSyncEnvironmentsDocument.DocumentName,
+            .. documents.Select(document => document.Name),
+        ];
         foreach (SettingsSyncCompositeDocument composite in composites)
         {
             string prefix = composite.PartPrefix;
-            if (prefix.Length == 0
+            if (
+                prefix.Length == 0
                 || names.Any(name => name.StartsWith(prefix, StringComparison.Ordinal))
-                || composites.Any(other => !ReferenceEquals(other, composite)
-                                           && other.PartPrefix.StartsWith(prefix, StringComparison.Ordinal)))
+                || composites.Any(other =>
+                    !ReferenceEquals(other, composite) && other.PartPrefix.StartsWith(prefix, StringComparison.Ordinal)
+                )
+            )
             {
-                throw new ArgumentException($"{composite.Name} cannot keep its parts under \"{prefix}\".", nameof(documents));
+                throw new ArgumentException(
+                    $"{composite.Name} cannot keep its parts under \"{prefix}\".",
+                    nameof(documents)
+                );
             }
         }
     }
@@ -44,8 +54,11 @@ internal sealed partial class SettingsSyncService
     }
 
     private async Task SyncCompositeAsync(
-        SettingsSyncAccount account, SettingsSyncCompositeDocument document, SettingsSyncMergeContext context,
-        CancellationToken cancellationToken)
+        SettingsSyncAccount account,
+        SettingsSyncCompositeDocument document,
+        SettingsSyncMergeContext context,
+        CancellationToken cancellationToken
+    )
     {
         var session = new CompositeSession(this, account, document, context);
         SettingsSyncCompositeResult result = await document.SyncAsync(session, cancellationToken).ConfigureAwait(false);
@@ -76,12 +89,17 @@ internal sealed partial class SettingsSyncService
     {
         foreach (SettingsSyncCompositeDocument document in _documents.OfType<SettingsSyncCompositeDocument>())
         {
-            if (IsDocumentEnabled(state, document.Name)
+            if (
+                IsDocumentEnabled(state, document.Name)
                 && state.Documents[document.Name] is { } documentState
-                && (documentState.PartsTooLarge > 0 || documentState.PartsOverLimit > 0))
+                && (documentState.PartsTooLarge > 0 || documentState.PartsOverLimit > 0)
+            )
             {
                 return new SettingsSyncPartsLeftLocal(
-                    document.Name, documentState.PartsTooLarge, documentState.PartsOverLimit);
+                    document.Name,
+                    documentState.PartsTooLarge,
+                    documentState.PartsOverLimit
+                );
             }
         }
 
@@ -89,14 +107,18 @@ internal sealed partial class SettingsSyncService
     }
 
     private sealed class CompositeSession(
-        SettingsSyncService service, SettingsSyncAccount account, SettingsSyncCompositeDocument document,
-        SettingsSyncMergeContext context) : SettingsSyncCompositeSession
+        SettingsSyncService service,
+        SettingsSyncAccount account,
+        SettingsSyncCompositeDocument document,
+        SettingsSyncMergeContext context
+    ) : SettingsSyncCompositeSession
     {
         public override SettingsSyncEnableChoice? EnableChoice => context.EnableChoice;
 
         public override async Task<SettingsSyncRemoteDocument?> ReadAsync(CancellationToken cancellationToken)
         {
-            SettingsSyncRemoteDocument? remote = await account.Server.GetAsync(document.Name, cancellationToken)
+            SettingsSyncRemoteDocument? remote = await account
+                .Server.GetAsync(document.Name, cancellationToken)
                 .ConfigureAwait(false);
             // Gone in a regular cycle: deleted from another environment, as for every other document.
             if (remote is null && !context.IsEnabling)
@@ -109,24 +131,32 @@ internal sealed partial class SettingsSyncService
             return remote;
         }
 
-        public override Task<long> WriteAsync(long? baseRevision, JsonObject content, CancellationToken cancellationToken)
-            => account.Server.PutAsync(document.Name, baseRevision, content, cancellationToken);
+        public override Task<long> WriteAsync(
+            long? baseRevision,
+            JsonObject content,
+            CancellationToken cancellationToken
+        ) => account.Server.PutAsync(document.Name, baseRevision, content, cancellationToken);
 
-        public override Task<SettingsSyncRemoteDocument?> ReadPartAsync(string name, CancellationToken cancellationToken)
-            => account.Server.GetAsync(Part(name), cancellationToken);
+        public override Task<SettingsSyncRemoteDocument?> ReadPartAsync(
+            string name,
+            CancellationToken cancellationToken
+        ) => account.Server.GetAsync(Part(name), cancellationToken);
 
         public override Task<long> WritePartAsync(
-            string name, long? baseRevision, JsonObject content, CancellationToken cancellationToken)
-            => account.Server.PutAsync(Part(name), baseRevision, content, cancellationToken);
+            string name,
+            long? baseRevision,
+            JsonObject content,
+            CancellationToken cancellationToken
+        ) => account.Server.PutAsync(Part(name), baseRevision, content, cancellationToken);
 
-        public override Task DeletePartAsync(string name, CancellationToken cancellationToken)
-            => account.Server.DeleteAsync(Part(name), cancellationToken);
+        public override Task DeletePartAsync(string name, CancellationToken cancellationToken) =>
+            account.Server.DeleteAsync(Part(name), cancellationToken);
 
-        public override JsonObject? ReadSynced()
-            => service._store.Locked(() => service._store.ReadDocument(document.Name))?.Content;
+        public override JsonObject? ReadSynced() =>
+            service._store.Locked(() => service._store.ReadDocument(document.Name))?.Content;
 
-        public override void WriteSynced(long revision, JsonObject content, int partsTooLarge, int partsOverLimit)
-            => service._store.Locked(() =>
+        public override void WriteSynced(long revision, JsonObject content, int partsTooLarge, int partsOverLimit) =>
+            service._store.Locked(() =>
             {
                 // Under the lock, as a commit of any other document: another account signing in turns sync off under
                 // it too, so nothing is written once that has begun.
@@ -143,8 +173,8 @@ internal sealed partial class SettingsSyncService
         public override void EnsureCurrent() => service.EnsureStillSignedIn(account, document.Name);
 
         // Only a name under the document's prefix is a part of it.
-        private string Part(string name)
-            => name.Length > document.PartPrefix.Length && name.StartsWith(document.PartPrefix, StringComparison.Ordinal)
+        private string Part(string name) =>
+            name.Length > document.PartPrefix.Length && name.StartsWith(document.PartPrefix, StringComparison.Ordinal)
                 ? name
                 : throw new ArgumentException($"{name} is no part of {document.Name}.", nameof(name));
     }

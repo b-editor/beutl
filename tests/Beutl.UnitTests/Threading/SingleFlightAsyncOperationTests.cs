@@ -69,8 +69,16 @@ public class SingleFlightAsyncOperationTests
         var op = new SingleFlightAsyncOperation();
         int runs = 0;
 
-        bool first = await op.RunOrJoinAsync(() => { runs++; return Task.CompletedTask; });
-        bool second = await op.RunOrJoinAsync(() => { runs++; return Task.CompletedTask; });
+        bool first = await op.RunOrJoinAsync(() =>
+        {
+            runs++;
+            return Task.CompletedTask;
+        });
+        bool second = await op.RunOrJoinAsync(() =>
+        {
+            runs++;
+            return Task.CompletedTask;
+        });
 
         Assert.That(first, Is.True);
         Assert.That(second, Is.True);
@@ -85,10 +93,18 @@ public class SingleFlightAsyncOperationTests
 
         Assert.That(
             async () => await op.RunOrJoinAsync(() => throw new InvalidOperationException("boom")),
-            Throws.TypeOf<InvalidOperationException>());
+            Throws.TypeOf<InvalidOperationException>()
+        );
 
         // The gate is open again, so the next caller runs instead of skipping.
-        Assert.That(await op.TryRunAsync(() => { runs++; return Task.CompletedTask; }), Is.True);
+        Assert.That(
+            await op.TryRunAsync(() =>
+            {
+                runs++;
+                return Task.CompletedTask;
+            }),
+            Is.True
+        );
         Assert.That(runs, Is.EqualTo(1));
     }
 

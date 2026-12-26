@@ -34,15 +34,21 @@ public sealed class CheckForUpdatesTask : StartupTask
 
     public override Task Task { get; }
 
-    internal static async Task HandleUpdateCheckAsync(CheckForUpdatesResponse? v1, AppUpdateResponse? v3,
-        AppUpdateController controller, INotificationService notifications, Activity? activity = null)
+    internal static async Task HandleUpdateCheckAsync(
+        CheckForUpdatesResponse? v1,
+        AppUpdateResponse? v3,
+        AppUpdateController controller,
+        INotificationService notifications,
+        Activity? activity = null
+    )
     {
         bool isLatest = v1?.IsLatest ?? v3?.IsLatest ?? true;
         bool mustLatest = v1?.MustLatest ?? v3?.MustLatest ?? false;
         activity?.SetTag("IsLatest", isLatest);
         activity?.SetTag("MustLatest", mustLatest);
         UpdateCheckResult result = Classify(isLatest, mustLatest);
-        if (result == UpdateCheckResult.UpToDate) return;
+        if (result == UpdateCheckResult.UpToDate)
+            return;
 
         string latestVersion = v1?.LatestVersion ?? v3!.LatestVersion;
         if (result == UpdateCheckResult.UpgradeRequired)
@@ -83,7 +89,8 @@ public sealed class CheckForUpdatesTask : StartupTask
     internal static void HandleUpgradeRequiredAnswer(
         FAContentDialogResult answer,
         Func<bool> openReleasePage,
-        Action closeApp)
+        Action closeApp
+    )
     {
         if (answer == FAContentDialogResult.Primary && openReleasePage())
         {
@@ -91,24 +98,30 @@ public sealed class CheckForUpdatesTask : StartupTask
         }
     }
 
-    private static void ShowUpdateAvailable(string latestVersion, string releaseUrl, AppUpdateResponse? inAppUpdate,
-        AppUpdateController controller, INotificationService notifications)
+    private static void ShowUpdateAvailable(
+        string latestVersion,
+        string releaseUrl,
+        AppUpdateResponse? inAppUpdate,
+        AppUpdateController controller,
+        INotificationService notifications
+    )
     {
-        NotificationAction releaseNotes = new(MessageStrings.ReleaseNotes, () => AppUpdateController.OpenUrl(notifications, releaseUrl));
+        NotificationAction releaseNotes = new(MessageStrings.ReleaseNotes, () =>
+            AppUpdateController.OpenUrl(notifications, releaseUrl)
+        );
         bool required = inAppUpdate?.MustLatest == true;
         notifications.Show(
             required ? MessageStrings.UpgradeRequired : MessageStrings.NewVersionAvailable,
             AppUpdateController.GetVersionLabel(latestVersion),
             required ? NotificationType.Warning : NotificationType.Information,
-            actions: inAppUpdate is { } update
-                ? [new(MessageStrings.UpdateAction_Download, () =>
-                {
-                    // The update takes the claim when it can, so that no other Beutl starts one unasked. One that
-                    // unpacks stops before downloading while another Beutl holds it, says why, and can be retried.
-                    _ = UpdateFolders.Claim();
-                    controller.StartInBackground(update);
-                }), releaseNotes]
-                : [releaseNotes]);
+            actions: inAppUpdate is { } update ? [new(MessageStrings.UpdateAction_Download, () =>
+                    {
+                        // The update takes the claim when it can, so that no other Beutl starts one unasked. One that
+                        // unpacks stops before downloading while another Beutl holds it, says why, and can be retried.
+                        _ = UpdateFolders.Claim();
+                        controller.StartInBackground(update);
+                    }), releaseNotes] : [releaseNotes]
+        );
     }
 
     private async ValueTask<(CheckForUpdatesResponse? V1, AppUpdateResponse? V3)> CheckForUpdates(Activity? activity)
@@ -129,12 +142,16 @@ public sealed class CheckForUpdatesTask : StartupTask
         bool isDisposed,
         INotificationService notifications,
         ILogger logger,
-        Activity? activity = null)
+        Activity? activity = null
+    )
     {
-        if (isDisposed
-            && ex is OperationCanceledException
-                or ObjectDisposedException
-                or ApiRequestException { InnerException: OperationCanceledException })
+        if (
+            isDisposed
+            && ex
+                is OperationCanceledException
+                    or ObjectDisposedException
+                    or ApiRequestException { InnerException: OperationCanceledException }
+        )
         {
             // Shutdown cancellation is a normal exit, not a failed update check:
             // skip telemetry and notifications.
@@ -172,7 +189,8 @@ public sealed class CheckForUpdatesTask : StartupTask
             HandleUpgradeRequiredAnswer(
                 answer,
                 () => AppUpdateController.OpenUrl(notifications, releaseUrl),
-                App.CloseEveryWindow);
+                App.CloseEveryWindow
+            );
         });
     }
 

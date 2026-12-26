@@ -46,7 +46,8 @@ internal sealed partial class ToolTabTitleHost : Border
     private static ImmutableLinearGradientBrush? CreateMask(double fade)
     {
         // A mask draws the title through a layer of its own, so a whole title has none.
-        if (fade <= 0) return null;
+        if (fade <= 0)
+            return null;
 
         ImmutableGradientStop[] stops =
         [
@@ -58,6 +59,7 @@ internal sealed partial class ToolTabTitleHost : Border
             transform: s_mirror,
             transformOrigin: RelativePoint.Center,
             startPoint: new RelativePoint(GoneAt, 0, RelativeUnit.Absolute),
-            endPoint: new RelativePoint(WholeAt, 0, RelativeUnit.Absolute));
+            endPoint: new RelativePoint(WholeAt, 0, RelativeUnit.Absolute)
+        );
     }
 }

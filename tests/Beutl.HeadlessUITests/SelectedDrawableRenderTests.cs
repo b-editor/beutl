@@ -29,8 +29,8 @@ public class SelectedDrawableRenderTests
     }
 
     // A 48x32 red rectangle with its top-left corner moved to (x, y).
-    private static RectShape CreateRedRect(float x, float y)
-        => new()
+    private static RectShape CreateRedRect(float x, float y) =>
+        new()
         {
             Width = { Value = 48 },
             Height = { Value = 32 },
@@ -52,13 +52,16 @@ public class SelectedDrawableRenderTests
         Bitmap playerBitmap = await editor.Player.DrawSelectedDrawable(drawable);
         try
         {
-            (RenderNodeMeasurement measurement, RenderNodeRasterization rasterization) =
-                RenderSelectedDrawable(drawable, editor.Renderer.Value.FrameSize);
+            (RenderNodeMeasurement measurement, RenderNodeRasterization rasterization) = RenderSelectedDrawable(
+                drawable,
+                editor.Renderer.Value.FrameSize
+            );
             try
             {
                 Bitmap ownedBitmap = rasterization.Bitmap
                     ?? throw new AssertionException("The shifted non-empty drawable produced no bitmap.");
-                bool contentMatches = playerBitmap.GetPixelSpan<ushort>()
+                bool contentMatches = playerBitmap
+                    .GetPixelSpan<ushort>()
                     .SequenceEqual(ownedBitmap.GetPixelSpan<ushort>());
                 Assert.Multiple(() =>
                 {
@@ -66,15 +69,24 @@ public class SelectedDrawableRenderTests
                     Assert.That(rasterization.Bounds, Is.EqualTo(measurement.OutputBounds));
                     Assert.That(rasterization.IsEmpty, Is.False);
                     Assert.That(rasterization.IsDisposed, Is.False);
-                    Assert.That(ownedBitmap.IsDisposed, Is.False,
-                        "Disposing the renderer must not dispose its returned rasterization.");
+                    Assert.That(
+                        ownedBitmap.IsDisposed,
+                        Is.False,
+                        "Disposing the renderer must not dispose its returned rasterization."
+                    );
                     Assert.That(measuredSize, Is.EqualTo(PixelRect.FromRect(measurement.OutputBounds).Size));
                     Assert.That(playerBitmap.Width, Is.EqualTo(ownedBitmap.Width));
                     Assert.That(playerBitmap.Height, Is.EqualTo(ownedBitmap.Height));
-                    Assert.That(contentMatches, Is.True,
-                        "PlayerViewModel must return the same rendered pixels as direct rasterization.");
-                    Assert.That(playerBitmap.IsDisposed, Is.False,
-                        "PlayerViewModel must return a clone that survives disposal of its rasterization.");
+                    Assert.That(
+                        contentMatches,
+                        Is.True,
+                        "PlayerViewModel must return the same rendered pixels as direct rasterization."
+                    );
+                    Assert.That(
+                        playerBitmap.IsDisposed,
+                        Is.False,
+                        "PlayerViewModel must return a clone that survives disposal of its rasterization."
+                    );
                 });
                 AssertOpaqueRedCenter(playerBitmap, "PlayerViewModel bitmap");
                 AssertOpaqueRedCenter(ownedBitmap, "direct rasterization bitmap");
@@ -83,11 +95,12 @@ public class SelectedDrawableRenderTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(rasterization.IsDisposed, Is.True);
-                    Assert.That(ownedBitmap.IsDisposed, Is.True,
-                        "The caller-owned rasterization must dispose its bitmap.");
                     Assert.That(
-                        () => _ = rasterization.Bitmap,
-                        Throws.TypeOf<ObjectDisposedException>());
+                        ownedBitmap.IsDisposed,
+                        Is.True,
+                        "The caller-owned rasterization must dispose its bitmap."
+                    );
+                    Assert.That(() => _ = rasterization.Bitmap, Throws.TypeOf<ObjectDisposedException>());
                 });
 
                 rasterization.Dispose();
@@ -180,8 +193,10 @@ public class SelectedDrawableRenderTests
         };
 
         PixelSize measuredSize = await editor.Player.MeasureSelectedDrawable(drawable);
-        (RenderNodeMeasurement measurement, RenderNodeRasterization rasterization) =
-            RenderSelectedDrawable(drawable, editor.Renderer.Value.FrameSize);
+        (RenderNodeMeasurement measurement, RenderNodeRasterization rasterization) = RenderSelectedDrawable(
+            drawable,
+            editor.Renderer.Value.FrameSize
+        );
 
         try
         {
@@ -198,7 +213,8 @@ public class SelectedDrawableRenderTests
             InvalidOperationException? exception = null;
             try
             {
-                using Bitmap unexpected = await editor.Player.DrawSelectedDrawable(drawable)
+                using Bitmap unexpected = await editor
+                    .Player.DrawSelectedDrawable(drawable)
                     .WaitAsync(TimeSpan.FromSeconds(5));
                 Assert.Fail("An empty selected drawable must not produce a bitmap.");
             }
@@ -213,9 +229,7 @@ public class SelectedDrawableRenderTests
             Assert.Multiple(() =>
             {
                 Assert.That(rasterization.IsDisposed, Is.True);
-                Assert.That(
-                    () => _ = rasterization.Bitmap,
-                    Throws.TypeOf<ObjectDisposedException>());
+                Assert.That(() => _ = rasterization.Bitmap, Throws.TypeOf<ObjectDisposedException>());
             });
         }
         finally
@@ -235,8 +249,10 @@ public class SelectedDrawableRenderTests
 
         PixelSize measuredSize = await editor.Player.MeasureSelectedDrawable(group);
         using Bitmap bitmap = await editor.Player.DrawSelectedDrawable(group);
-        (RenderNodeMeasurement measurement, RenderNodeRasterization rasterization) =
-            RenderSelectedDrawable(group, editor.Renderer.Value.FrameSize);
+        (RenderNodeMeasurement measurement, RenderNodeRasterization rasterization) = RenderSelectedDrawable(
+            group,
+            editor.Renderer.Value.FrameSize
+        );
         using (rasterization)
         {
             Assert.Multiple(() =>
@@ -261,8 +277,10 @@ public class SelectedDrawableRenderTests
 
         PixelSize measuredSize = await editor.Player.MeasureSelectedDrawable(drawable);
         using Bitmap bitmap = await editor.Player.DrawSelectedDrawable(drawable);
-        (RenderNodeMeasurement measurement, RenderNodeRasterization rasterization) =
-            RenderSelectedDrawable(drawable, editor.Renderer.Value.FrameSize);
+        (RenderNodeMeasurement measurement, RenderNodeRasterization rasterization) = RenderSelectedDrawable(
+            drawable,
+            editor.Renderer.Value.FrameSize
+        );
         using (rasterization)
         {
             Assert.Multiple(() =>
@@ -282,7 +300,11 @@ public class SelectedDrawableRenderTests
     {
         TestGpu.RequireAnyDevice();
         await TestReset.ResetShellAsync();
-        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("selected-drawable-full-target-off-frame", 320, 240);
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(
+            "selected-drawable-full-target-off-frame",
+            320,
+            240
+        );
         var group = new DrawableGroup();
         group.Children.Add(new SelectedDrawableFullTargetDrawable());
         group.Children.Add(CreateRedRect(400, 300));
@@ -305,24 +327,17 @@ public class SelectedDrawableRenderTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("selected-drawable-nested-scale", 320, 240);
         string location = TestShell.NewWorkspace("selected-drawable-nested-scale-source");
-        var innerScene = new Scene(64, 48, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(location, "inner.scene"))
-        };
+        var innerScene = new Scene(64, 48, string.Empty) { Uri = new Uri(Path.Combine(location, "inner.scene")) };
         var capture = new SelectedDrawableScaleCaptureDrawable();
         var element = new Element
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(1) },
             IsEnabled = { Value = true },
-            Uri = new Uri(Path.Combine(location, "nested.layer"))
+            Uri = new Uri(Path.Combine(location, "nested.layer")),
         };
         element.AddObject(capture);
-        element.AddObject(new RectShape
-        {
-            Width = { Value = 64 },
-            Height = { Value = 48 },
-        });
+        element.AddObject(new RectShape { Width = { Value = 64 }, Height = { Value = 48 } });
         innerScene.Children.Add(element);
         var drawable = new SceneDrawable();
         var owner = new Scene();
@@ -358,7 +373,8 @@ public class SelectedDrawableRenderTests
                 Assert.That(
                     capture.ObservedOutputScales,
                     Is.EqualTo(new[] { 1f }),
-                    $"recording context for outputScale {requested}");
+                    $"recording context for outputScale {requested}"
+                );
                 Assert.That(bitmap.Width, Is.EqualTo(320), $"width for outputScale {requested}");
                 Assert.That(bitmap.Height, Is.EqualTo(240), $"height for outputScale {requested}");
             });
@@ -367,7 +383,8 @@ public class SelectedDrawableRenderTests
 
     private static (RenderNodeMeasurement, RenderNodeRasterization) RenderSelectedDrawable(
         Drawable drawable,
-        PixelSize frameSize)
+        PixelSize frameSize
+    )
     {
         return RenderThread.Dispatcher.Invoke(() =>
         {
@@ -387,10 +404,12 @@ public class SelectedDrawableRenderTests
             };
             using var renderer = new RenderNodeRenderer(root, request);
             RenderNodeMeasurement measurement = renderer.Measure();
-            RenderNodeRasterization rasterization = renderer.Rasterize(request with
-            {
-                RequestedRegion = measurement.OutputBounds,
-            });
+            RenderNodeRasterization rasterization = renderer.Rasterize(
+                request with
+                {
+                    RequestedRegion = measurement.OutputBounds,
+                }
+            );
             return (measurement, rasterization);
         });
     }
@@ -400,11 +419,9 @@ internal sealed partial class SelectedDrawableFullTargetDrawable : Drawable
 {
     public new partial class Resource
     {
-        protected override Size MeasureCore(Size availableSize)
-            => Size.Empty;
+        protected override Size MeasureCore(Size availableSize) => Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-            => context.Clear(Colors.CornflowerBlue);
+        protected override void OnDraw(GraphicsContext2D context) => context.Clear(Colors.CornflowerBlue);
     }
 }
 
@@ -419,12 +436,9 @@ internal sealed partial class SelectedDrawableScaleCaptureDrawable : Drawable
             RequireOriginal().ObservedOutputScales.Add(context.OutputScale);
         }
 
-        protected override Size MeasureCore(Size availableSize)
-            => Size.Empty;
+        protected override Size MeasureCore(Size availableSize) => Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }
 
@@ -440,10 +454,8 @@ internal sealed partial class SelectedDrawableScaleCaptureFullTargetDrawable : D
             base.RenderCore(context);
         }
 
-        protected override Size MeasureCore(Size availableSize)
-            => Size.Empty;
+        protected override Size MeasureCore(Size availableSize) => Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-            => context.Clear(Colors.CornflowerBlue);
+        protected override void OnDraw(GraphicsContext2D context) => context.Clear(Colors.CornflowerBlue);
     }
 }

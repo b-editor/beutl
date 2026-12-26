@@ -1,11 +1,9 @@
 ﻿using System.Reactive.Linq;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
-
 using Beutl.Controls;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
@@ -20,9 +18,7 @@ using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
-
 using Microsoft.Extensions.DependencyInjection;
-
 using AvaPoint = Avalonia.Point;
 using BtlPoint = Beutl.Graphics.Point;
 using BtlRect = Beutl.Graphics.Rect;
@@ -41,19 +37,26 @@ public class TransformHandlesOverlayTests
     {
         // A drop shadow extends what the ellipse draws to the bottom right of its layout box.
         ShadowedEllipse,
+
         // A blur extends what the rectangle draws on every side, and the rectangle is turned.
         TurnedBlurredRect,
+
         // Glyphs fill less than the text's line box.
         Text,
+
         // The transform is a lone TranslateTransform rather than a group, which the first drag wraps.
         LoneTranslate,
+
         // The group scales after it translates, with a uniform Scale of its own, as projects written by hand or
         // by an agent can lay it out: [Scale, Translate] rather than the handles' own [Translate, Rotation, Scale].
         ScaledAfterTranslate,
+
         // A box a couple of pixels tall, whose corner handles overlap.
         Thin,
+
         // Turned and drawn at twice its size, in the handles' own [Translate, Rotation, Scale] layout.
         ScaledAndTurned,
+
         // A transform effect applied to its target has no bounds of its own, so its boundary is the whole frame.
         FillsTheFrame,
     }
@@ -63,7 +66,9 @@ public class TransformHandlesOverlayTests
     {
         TestGpu.RequireAnyDevice();
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, PlayerView view, Window window, Drawable drawable) = await OpenPreview(Content.TurnedBlurredRect);
+        (EditViewModel editor, PlayerView view, Window window, Drawable drawable) = await OpenPreview(
+            Content.TurnedBlurredRect
+        );
         try
         {
             using var feedback = new HapticFeedbackRecorder();
@@ -73,7 +78,9 @@ public class TransformHandlesOverlayTests
             Avalonia.Vector radial = corner - pivot;
             AvaPoint start = corner + radial / radial.Length * 12;
             Assert.That(overlay.HitTest(start), Is.EqualTo(TransformHandlesOverlay.HandleKind.Rotate));
-            RotationTransform rotation = ((TransformGroup)drawable.Transform.Value!).Children.OfType<RotationTransform>().Single();
+            RotationTransform rotation = ((TransformGroup)drawable.Transform.Value!)
+                .Children.OfType<RotationTransform>()
+                .Single();
             window.MouseMove(ToWindow(view, window, start));
             window.MouseDown(ToWindow(view, window, start), MouseButton.Left, RawInputModifiers.Shift);
 
@@ -99,19 +106,27 @@ public class TransformHandlesOverlayTests
             {
                 double radians = degrees * Math.PI / 180;
                 Avalonia.Vector v = start - pivot;
-                return pivot + new Avalonia.Vector(v.X * Math.Cos(radians) - v.Y * Math.Sin(radians),
-                    v.X * Math.Sin(radians) + v.Y * Math.Cos(radians));
+                return pivot
+                    + new Avalonia.Vector(
+                        v.X * Math.Cos(radians) - v.Y * Math.Sin(radians),
+                        v.X * Math.Sin(radians) + v.Y * Math.Cos(radians)
+                    );
             }
 
             void Move(double degrees, bool shift, float expected, int pulses)
             {
-                window.MouseMove(ToWindow(view, window, At(degrees)), RawInputModifiers.LeftMouseButton
-                    | (shift ? RawInputModifiers.Shift : RawInputModifiers.None));
+                window.MouseMove(
+                    ToWindow(view, window, At(degrees)),
+                    RawInputModifiers.LeftMouseButton | (shift ? RawInputModifiers.Shift : RawInputModifiers.None)
+                );
                 Assert.That(rotation.Rotation.Value, Is.EqualTo(expected).Within(0.01));
                 Assert.That(feedback.Pulses, Has.Count.EqualTo(pulses));
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -139,8 +154,11 @@ public class TransformHandlesOverlayTests
                 if (content == Content.TurnedBlurredRect)
                 {
                     Avalonia.Vector top = corners[1] - corners[0];
-                    Assert.That(Math.Atan2(top.Y, top.X) * 180 / Math.PI, Is.EqualTo(-30).Within(0.01),
-                        "The box turns with the drawable instead of standing upright like the boundary.");
+                    Assert.That(
+                        Math.Atan2(top.Y, top.X) * 180 / Math.PI,
+                        Is.EqualTo(-30).Within(0.01),
+                        "The box turns with the drawable instead of standing upright like the boundary."
+                    );
                 }
             });
         }
@@ -156,7 +174,11 @@ public class TransformHandlesOverlayTests
     [TestCase(Content.ScaledAfterTranslate, 2, 40.0, 24.0)]
     [TestCase(Content.FillsTheFrame, 2, 40.0, 24.0)]
     public async Task Dragging_a_corner_takes_it_to_the_pointer_and_keeps_the_opposite_corner(
-        Content content, int grabbed, double dx, double dy)
+        Content content,
+        int grabbed,
+        double dx,
+        double dy
+    )
     {
         TestGpu.RequireAnyDevice();
         (EditViewModel editor, PlayerView view, Window window, _) = await OpenPreview(content);
@@ -167,9 +189,14 @@ public class TransformHandlesOverlayTests
             int opposite = (grabbed + 2) % 4;
             AvaPoint from = before[grabbed];
             AvaPoint to = from + new Avalonia.Vector(dx, dy);
-            Assert.That(overlay.HitTest(from), Is.EqualTo(grabbed == 0
-                ? TransformHandlesOverlay.HandleKind.TopLeft
-                : TransformHandlesOverlay.HandleKind.BottomRight));
+            Assert.That(
+                overlay.HitTest(from),
+                Is.EqualTo(
+                    grabbed == 0
+                        ? TransformHandlesOverlay.HandleKind.TopLeft
+                        : TransformHandlesOverlay.HandleKind.BottomRight
+                )
+            );
 
             window.MouseDown(ToWindow(view, window, from), MouseButton.Left);
             window.MouseMove(ToWindow(view, window, to), RawInputModifiers.LeftMouseButton);
@@ -249,8 +276,11 @@ public class TransformHandlesOverlayTests
         {
             TransformHandlesOverlay overlay = view.transformHandlesOverlay;
             AvaPoint[] corners = Corners(overlay);
-            Assert.That(AvaPoint.Distance(corners[1], corners[2]), Is.LessThan(6),
-                "The top and bottom handles have to overlap for this test to mean anything.");
+            Assert.That(
+                AvaPoint.Distance(corners[1], corners[2]),
+                Is.LessThan(6),
+                "The top and bottom handles have to overlap for this test to mean anything."
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(overlay.HitTest(corners[0]), Is.EqualTo(TransformHandlesOverlay.HandleKind.TopLeft));
@@ -270,7 +300,9 @@ public class TransformHandlesOverlayTests
     public async Task Dragging_a_corner_of_a_drawable_with_a_lone_transform_wraps_it_and_undo_restores_it()
     {
         TestGpu.RequireAnyDevice();
-        (EditViewModel editor, PlayerView view, Window window, Drawable drawable) = await OpenPreview(Content.LoneTranslate);
+        (EditViewModel editor, PlayerView view, Window window, Drawable drawable) = await OpenPreview(
+            Content.LoneTranslate
+        );
         try
         {
             Transform lone = drawable.Transform.Value!;
@@ -357,11 +389,25 @@ public class TransformHandlesOverlayTests
             var incomingDrawable = new RectShape();
             incomingDrawable.Width.Value = 160;
             incomingDrawable.Height.Value = 100;
-            await editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
-                MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => incomingDrawable))], CancellationToken.None);
+            await editor
+                .GetRequiredService<IElementAdder>()
+                .AddAsync(
+                    [
+                        new ElementDescription(
+                            MediaTime.FromSeconds(1),
+                            MediaTime.FromSeconds(2),
+                            0,
+                            new ElementSource.EngineObject(() => incomingDrawable)
+                        ),
+                    ],
+                    CancellationToken.None
+                );
             Element incoming = editor.Scene.Children.Single(e => e != outgoing);
-            Assert.That(incoming.ZIndex.Value, Is.EqualTo(outgoing.ZIndex.Value), "The transition joins two clips on one layer.");
+            Assert.That(
+                incoming.ZIndex.Value,
+                Is.EqualTo(outgoing.ZIndex.Value),
+                "The transition joins two clips on one layer."
+            );
             incoming.EnterTransition.Value = new ZoomTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
             editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(1.5));
             editor.GetRequiredService<IEditorSelection>().Select(incoming);
@@ -372,9 +418,10 @@ public class TransformHandlesOverlayTests
             AvaPoint[] before = Corners(overlay);
             AvaPoint from = body ? Midpoint(overlay.PivotImage, before[0]) : overlay.PivotImage;
             AvaPoint to = from + new Avalonia.Vector(30, 20);
-            Assert.That(overlay.HitTest(from), Is.EqualTo(body
-                ? TransformHandlesOverlay.HandleKind.None
-                : TransformHandlesOverlay.HandleKind.Center));
+            Assert.That(
+                overlay.HitTest(from),
+                Is.EqualTo(body ? TransformHandlesOverlay.HandleKind.None : TransformHandlesOverlay.HandleKind.Center)
+            );
             if (!selected)
             {
                 editor.GetRequiredService<IEditorSelection>().Select(null);
@@ -407,7 +454,9 @@ public class TransformHandlesOverlayTests
     public async Task Transform_box_stays_on_the_drawable_after_the_view_is_attached_again()
     {
         TestGpu.RequireAnyDevice();
-        (EditViewModel editor, PlayerView view, Window window, Drawable drawable) = await OpenPreview(Content.ShadowedEllipse);
+        (EditViewModel editor, PlayerView view, Window window, Drawable drawable) = await OpenPreview(
+            Content.ShadowedEllipse
+        );
         try
         {
             window.Content = null;
@@ -421,8 +470,12 @@ public class TransformHandlesOverlayTests
 
             TransformHandlesOverlay overlay = view.transformHandlesOverlay;
             BtlRect boundary = await GetBoundary(editor, drawable);
-            AvaPoint expected = view.image.TranslatePoint(
-                new AvaPoint(boundary.Left * overlay.FrameScale, boundary.Top * overlay.FrameScale), window)!.Value;
+            AvaPoint expected = view
+                .image.TranslatePoint(
+                    new AvaPoint(boundary.Left * overlay.FrameScale, boundary.Top * overlay.FrameScale),
+                    window
+                )!
+                .Value;
             AvaPoint drawn = overlay.TranslatePoint(Corners(overlay)[0], window)!.Value;
             // Layout rounding can put the overlay a pixel away from the image it is sized to. A view that stopped
             // following the image is off by half the change in the image's size instead, 117 by 88 px here.
@@ -515,18 +568,34 @@ public class TransformHandlesOverlayTests
     }
 
     private static async Task<(EditViewModel Editor, PlayerView View, Window Window, Drawable Drawable)> OpenPreview(
-        Content content)
+        Content content
+    )
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("transform-handles");
 
         Drawable drawable = Create(content);
-        await editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
-            MediaTime.Zero, MediaTime.FromSeconds(4), 0, new ElementSource.EngineObject(() => drawable))],
-            CancellationToken.None);
+        await editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(4),
+                        0,
+                        new ElementSource.EngineObject(() => drawable)
+                    ),
+                ],
+                CancellationToken.None
+            );
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
 
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 1000, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1000,
+            Height = 800,
+        };
         window.Show();
         HeadlessTestHelpers.Render();
         editor.Player.IsMoveMode.Value = true;
@@ -539,31 +608,34 @@ public class TransformHandlesOverlayTests
     private static async Task RenderPreview(EditViewModel editor)
     {
         var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subscription = editor.Player.AfterRendered
-            .Take(1)
-            .Subscribe(_ => rendered.TrySetResult());
+        using IDisposable subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
         editor.Player.QueuePreviewRender();
         await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         HeadlessTestHelpers.Render();
     }
 
-    private static Task<BtlRect> GetBoundary(EditViewModel editor, Drawable drawable)
-        => RenderThread.Dispatcher.InvokeAsync(() => editor.Renderer.Value.GetBoundary(drawable)
-            ?? throw new AssertionException("The drawable is not in the rendered frame."));
+    private static Task<BtlRect> GetBoundary(EditViewModel editor, Drawable drawable) =>
+        RenderThread.Dispatcher.InvokeAsync(() =>
+            editor.Renderer.Value.GetBoundary(drawable)
+            ?? throw new AssertionException("The drawable is not in the rendered frame.")
+        );
 
     // The box's corners in the preview image's coordinates, in the order the overlay draws them.
     private static AvaPoint[] Corners(TransformHandlesOverlay overlay)
     {
         BtlRect bounds = overlay.LocalBounds;
-        return [.. new[] { bounds.TopLeft, bounds.TopRight, bounds.BottomRight, bounds.BottomLeft }.Select(local =>
-        {
-            BtlPoint p = overlay.UserMatrix.Transform(local);
-            return new AvaPoint(p.X * overlay.FrameScale, p.Y * overlay.FrameScale);
-        })];
+        return
+        [
+            .. new[] { bounds.TopLeft, bounds.TopRight, bounds.BottomRight, bounds.BottomLeft }.Select(local =>
+            {
+                BtlPoint p = overlay.UserMatrix.Transform(local);
+                return new AvaPoint(p.X * overlay.FrameScale, p.Y * overlay.FrameScale);
+            }),
+        ];
     }
 
     private static AvaPoint Midpoint(AvaPoint a, AvaPoint b) => new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
 
-    private static AvaPoint ToWindow(PlayerView view, Window window, AvaPoint imagePoint)
-        => view.image.TranslatePoint(imagePoint, window)!.Value;
+    private static AvaPoint ToWindow(PlayerView view, Window window, AvaPoint imagePoint) =>
+        view.image.TranslatePoint(imagePoint, window)!.Value;
 }

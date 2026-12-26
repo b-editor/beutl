@@ -13,16 +13,21 @@ public sealed class HtmlFrameReuseTests
 {
     private static HtmlPageRequest Request() => new("folder", "index.html", 8, 8);
 
-    private static Counter<HtmlFrame> Frame(HtmlFrameService service, double seconds, HtmlClipSet? clips = null, string variables = "{}")
-        => service.GetFrame(Request(), 1, seconds, 30, variables, clips, CancellationToken.None);
+    private static Counter<HtmlFrame> Frame(
+        HtmlFrameService service,
+        double seconds,
+        HtmlClipSet? clips = null,
+        string variables = "{}"
+    ) => service.GetFrame(Request(), 1, seconds, 30, variables, clips, CancellationToken.None);
 
-    private static FakeHtmlPageProvider Provider(Func<double, double, bool>? asItWas) => new()
-    {
-        Duration = 30,
-        SupportsClipSets = true,
-        SupportsReuse = true,
-        AsItWas = asItWas,
-    };
+    private static FakeHtmlPageProvider Provider(Func<double, double, bool>? asItWas) =>
+        new()
+        {
+            Duration = 30,
+            SupportsClipSets = true,
+            SupportsReuse = true,
+            AsItWas = asItWas,
+        };
 
     [Test]
     public void A_page_that_is_as_it_was_gives_the_frame_it_drew_before()
@@ -83,12 +88,14 @@ public sealed class HtmlFrameReuseTests
             Counter<HtmlFrame> d = Frame(service, 1.9);
 
             Assert.That(b.Value, Is.SameAs(a.Value));
-            Assert.That(c.Value, Is.Not.SameAs(a.Value), "at 1.6 the page is not as it was at 1.0, even though it was at 1.3");
+            Assert.That(
+                c.Value,
+                Is.Not.SameAs(a.Value),
+                "at 1.6 the page is not as it was at 1.0, even though it was at 1.3"
+            );
             Assert.That(d.Value, Is.SameAs(c.Value));
             Assert.That(provider.RenderCount, Is.EqualTo(2));
-            Assert.That(
-                provider.ReuseQuestions,
-                Is.EqualTo(new[] { (1.0, 1.3), (1.0, 1.6), (1.6, 1.9) }).Within(1e-9));
+            Assert.That(provider.ReuseQuestions, Is.EqualTo(new[] { (1.0, 1.3), (1.0, 1.6), (1.6, 1.9) }).Within(1e-9));
 
             a.Release();
             b.Release();
@@ -158,7 +165,11 @@ public sealed class HtmlFrameReuseTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(provider.RenderCount, Is.EqualTo(3), "the frame of a at 1 was gone, and there was nothing to be as it was");
+            Assert.That(
+                provider.RenderCount,
+                Is.EqualTo(3),
+                "the frame of a at 1 was gone, and there was nothing to be as it was"
+            );
             Assert.That(provider.ReuseQuestions, Is.Empty);
         }
 
@@ -214,7 +225,8 @@ public sealed class HtmlFrameReuseTests
         HtmlFrameService service = HtmlFrameService.For(provider);
 
         Counter<HtmlFrame> first = Frame(service, 1);
-        provider.RenderFailure = static (seconds, _) => seconds > 1.5 ? new InvalidOperationException("the page broke") : null;
+        provider.RenderFailure = static (seconds, _) =>
+            seconds > 1.5 ? new InvalidOperationException("the page broke") : null;
 
         using (Assert.EnterMultipleScope())
         {

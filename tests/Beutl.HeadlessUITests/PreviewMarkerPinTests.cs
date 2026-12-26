@@ -31,7 +31,7 @@ public class PreviewMarkerPinTests
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-pin", 640, 360);
         var marker = new SceneMarker(MediaTime.FromSeconds(1), "look here", Colors.Red)
         {
-            Position = { Value = new BtlPoint(320, 180) }
+            Position = { Value = new BtlPoint(320, 180) },
         };
         scene.Markers.Add(marker);
         var history = (HistoryManager)editor.GetService(typeof(HistoryManager))!;
@@ -39,7 +39,12 @@ public class PreviewMarkerPinTests
         var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
 
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         window.Show();
         try
         {
@@ -59,7 +64,9 @@ public class PreviewMarkerPinTests
             using (WriteableBitmap frame = window.CaptureRenderedFrame()!)
             {
                 (int r, int g, int b) = HeadlessTestHelpers.ReadPixel(
-                    frame, new Avalonia.PixelPoint((int)Math.Round(fill.X), (int)Math.Round(fill.Y)));
+                    frame,
+                    new Avalonia.PixelPoint((int)Math.Round(fill.X), (int)Math.Round(fill.Y))
+                );
                 Assert.Multiple(() =>
                 {
                     Assert.That(r, Is.EqualTo(255).Within(8), "the pin is filled with the marker's red");
@@ -94,7 +101,8 @@ public class PreviewMarkerPinTests
         }
         finally
         {
-            foreach (Popup open in window.OpenedPopups.ToArray()) open.Close();
+            foreach (Popup open in window.OpenedPopups.ToArray())
+                open.Close();
             window.Close();
         }
     }
@@ -105,14 +113,23 @@ public class PreviewMarkerPinTests
         TestGpu.RequireAnyDevice();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-pin-menu", 640, 360);
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         window.Show();
         try
         {
             HeadlessTestHelpers.Render();
             await RenderPreview(editor);
-            Point at = view.image.TranslatePoint(
-                new Point(view.image.Bounds.Width * 0.25, view.image.Bounds.Height * 0.75), window)!.Value;
+            Point at = view
+                .image.TranslatePoint(
+                    new Point(view.image.Bounds.Width * 0.25, view.image.Bounds.Height * 0.75),
+                    window
+                )!
+                .Value;
             TimelineTestHost.WaitForHitTest(window, view.framePanel, at);
             window.MouseMove(at);
             window.MouseDown(at, MouseButton.Right);
@@ -120,7 +137,9 @@ public class PreviewMarkerPinTests
             HeadlessTestHelpers.Render(3);
 
             var menu = (FAMenuFlyout)view.framePanel.ContextFlyout!;
-            FAMenuFlyoutItem add = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.AddMarkerHere);
+            FAMenuFlyoutItem add = menu
+                .Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Text == Strings.AddMarkerHere);
             Assert.That(add.IsEnabled, Is.True);
             add.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             menu.Hide();
@@ -133,10 +152,14 @@ public class PreviewMarkerPinTests
                 Assert.That(pin.Position.Value!.Value.Y, Is.EqualTo(270).Within(0.5));
                 Assert.That(pin.Time.Value, Is.EqualTo(MediaTime.Zero));
                 Assert.That(view.markerOverlay.ShownMarkers, Is.EqualTo(new[] { pin }));
-                Assert.That(window.OpenedPopups.Any(open => open.Child is FAPickerFlyoutPresenter), Is.True,
-                    "the new marker's editor opens");
+                Assert.That(
+                    window.OpenedPopups.Any(open => open.Child is FAPickerFlyoutPresenter),
+                    Is.True,
+                    "the new marker's editor opens"
+                );
             });
-            foreach (Popup open in window.OpenedPopups.ToArray()) open.Close();
+            foreach (Popup open in window.OpenedPopups.ToArray())
+                open.Close();
             HeadlessTestHelpers.Render(2);
 
             // Toggle marker adds and removes a marker of the frame's time and never the pin on the same frame.
@@ -147,7 +170,8 @@ public class PreviewMarkerPinTests
         }
         finally
         {
-            foreach (Popup open in window.OpenedPopups.ToArray()) open.Close();
+            foreach (Popup open in window.OpenedPopups.ToArray())
+                open.Close();
             window.Close();
         }
     }
@@ -155,9 +179,7 @@ public class PreviewMarkerPinTests
     private static async Task RenderPreview(EditViewModel editor)
     {
         var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subscription = editor.Player.AfterRendered
-            .Take(1)
-            .Subscribe(_ => rendered.TrySetResult());
+        using IDisposable subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
         editor.Player.QueuePreviewRender();
         await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         HeadlessTestHelpers.Render();

@@ -9,21 +9,27 @@ namespace Beutl.Editor.Components.Views;
 
 public sealed partial class BpmGridOverlay : Control
 {
-    public static readonly DirectProperty<BpmGridOverlay, Vector> OffsetProperty
-        = AvaloniaProperty.RegisterDirect<BpmGridOverlay, Vector>(
-            nameof(Offset), o => o.Offset, (o, v) => o.Offset = v);
+    public static readonly DirectProperty<BpmGridOverlay, Vector> OffsetProperty = AvaloniaProperty.RegisterDirect<
+        BpmGridOverlay,
+        Vector
+    >(nameof(Offset), o => o.Offset, (o, v) => o.Offset = v);
 
-    public static readonly DirectProperty<BpmGridOverlay, Size> ViewportProperty
-        = AvaloniaProperty.RegisterDirect<BpmGridOverlay, Size>(
-            nameof(Viewport), o => o.Viewport, (o, v) => o.Viewport = v);
+    public static readonly DirectProperty<BpmGridOverlay, Size> ViewportProperty = AvaloniaProperty.RegisterDirect<
+        BpmGridOverlay,
+        Size
+    >(nameof(Viewport), o => o.Viewport, (o, v) => o.Viewport = v);
 
-    public static readonly DirectProperty<BpmGridOverlay, float> ScaleProperty
-        = AvaloniaProperty.RegisterDirect<BpmGridOverlay, float>(
-            nameof(Scale), o => o.Scale, (o, v) => o.Scale = v);
+    public static readonly DirectProperty<BpmGridOverlay, float> ScaleProperty = AvaloniaProperty.RegisterDirect<
+        BpmGridOverlay,
+        float
+    >(nameof(Scale), o => o.Scale, (o, v) => o.Scale = v);
 
-    public static readonly DirectProperty<BpmGridOverlay, BpmGridOptions> BpmOptionsProperty
-        = AvaloniaProperty.RegisterDirect<BpmGridOverlay, BpmGridOptions>(
-            nameof(BpmOptions), o => o.BpmOptions, (o, v) => o.BpmOptions = v);
+    public static readonly DirectProperty<BpmGridOverlay, BpmGridOptions> BpmOptionsProperty =
+        AvaloniaProperty.RegisterDirect<BpmGridOverlay, BpmGridOptions>(
+            nameof(BpmOptions),
+            o => o.BpmOptions,
+            (o, v) => o.BpmOptions = v
+        );
 
     private Vector _offset;
     private Size _viewport;
@@ -40,7 +46,8 @@ public sealed partial class BpmGridOverlay : Control
             ScaleProperty,
             BpmOptionsProperty,
             BeatBrushProperty,
-            SubdivisionBrushProperty);
+            SubdivisionBrushProperty
+        );
     }
 
     public BpmGridOverlay()

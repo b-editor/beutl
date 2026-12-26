@@ -35,8 +35,7 @@ public class AvaloniaClipboardGatewayTests
         {
             var gateway = new AvaloniaClipboardGateway();
 
-            await gateway.SetAsync(
-            [
+            await gateway.SetAsync([
                 new ClipboardEntry(BeutlClipboardFormats.Elements, "[]"),
                 new ClipboardEntry(BeutlClipboardFormats.ElementGroups, "[[]]"),
             ]);
@@ -89,8 +88,7 @@ public class AvaloniaClipboardGatewayTests
         }
     }
 
-    private static Bitmap CreateBitmap()
-        => new RenderTargetBitmap(new PixelSize(4, 4));
+    private static Bitmap CreateBitmap() => new RenderTargetBitmap(new PixelSize(4, 4));
 
     [AvaloniaTest]
     public async Task A_brush_copied_in_one_property_editor_can_be_pasted_in_another()
@@ -103,12 +101,17 @@ public class AvaloniaClipboardGatewayTests
             var source = new RectShape { Fill = { Value = brush } };
             var destination = new RectShape();
             using var history = new PropertyEditorTestHost.HistoryScope(destination);
-            using var copy = new BrushEditorViewModel(new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)source.Fill, source));
-            using var paste = new BrushEditorViewModel(new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)destination.Fill, destination));
+            using var copy = new BrushEditorViewModel(
+                new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)source.Fill, source)
+            );
+            using var paste = new BrushEditorViewModel(
+                new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)destination.Fill, destination)
+            );
             IClipboard clipboard = window.Clipboard!;
             var services = new PropertyEditorTestHost.ServiceVisitor(
                 (typeof(IClipboardGateway), new AvaloniaClipboardGateway(clipboard)),
-                (typeof(HistoryManager), history.History));
+                (typeof(HistoryManager), history.History)
+            );
             copy.Accept(services);
             paste.Accept(services);
 

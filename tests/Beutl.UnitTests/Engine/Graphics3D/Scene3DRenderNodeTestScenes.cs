@@ -24,8 +24,9 @@ internal static class Scene3DRenderNodeTestScenes
     public static RenderNodeRenderRequest CreateRequest(
         Rect targetDomain,
         bool? supports3DRendering,
-        Device3DExtentBudget? budget = null)
-        => new()
+        Device3DExtentBudget? budget = null
+    ) =>
+        new()
         {
             Intent = RenderIntent.Preview,
             TargetDomain = targetDomain,
@@ -40,7 +41,8 @@ internal sealed class RenderNodeMeasurementProbe(
     Scene3D.Resource scene,
     Scene3DRenderNode node,
     RenderNodeRenderer renderer,
-    RenderNodeMeasurement measurement) : IDisposable
+    RenderNodeMeasurement measurement
+) : IDisposable
 {
     public RenderNodeMeasurement Measurement { get; } = measurement;
 

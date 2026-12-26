@@ -11,7 +11,8 @@ public sealed class WindowCaptureDialogViewModel
                 !string.IsNullOrWhiteSpace(path)
                 && path!.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)
                 && scale > 0
-                && fps > 0)
+                && fps > 0
+            )
             .ToReadOnlyReactivePropertySlim();
     }
 

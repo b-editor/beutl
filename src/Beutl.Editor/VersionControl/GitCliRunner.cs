@@ -8,7 +8,8 @@ internal sealed record GitCommandResult(
     string Stdout,
     string Stderr,
     bool StdoutTruncated = false,
-    byte[]? StdoutBytes = null);
+    byte[]? StdoutBytes = null
+);
 
 // LocalUnbounded and LocalWithLfs commands can hold the index lock while filters or hooks run: add,
 // commit, restore, switch, merge and stash. On Unix a canceled one is first sent SIGTERM, on which Git
@@ -17,6 +18,7 @@ internal sealed record GitCommandResult(
 internal enum GitCommandExecutionKind
 {
     Local,
+
     // Local work no time limit fits, such as hooks, a commit signer, status and grep.
     LocalUnbounded,
     LocalWithLfs,
@@ -39,7 +41,8 @@ internal sealed record GitCommandOptions(
     string? StandardInput = null,
     bool UseLiteralPathspecs = true,
     bool CaptureStdoutBytes = false,
-    IProgress<string>? StdoutProgress = null)
+    IProgress<string>? StdoutProgress = null
+)
 {
     public static GitCommandOptions Local { get; } = new(GitCommandExecutionKind.Local);
 
@@ -53,7 +56,8 @@ internal interface IGitCliRunner
         IReadOnlyList<string> arguments,
         GitCommandOptions options,
         CancellationToken cancellationToken,
-        IProgress<string>? stderrProgress = null);
+        IProgress<string>? stderrProgress = null
+    );
 
     RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository);
 }
@@ -103,13 +107,7 @@ internal sealed partial class GitCliRunner : IGitCliRunner
     private int _activeProcesses;
 
     internal GitCliRunner(string gitPath)
-        : this(
-            gitPath,
-            s_defaultLocalTimeout,
-            environmentOverrides: null,
-            timeProvider: null)
-    {
-    }
+        : this(gitPath, s_defaultLocalTimeout, environmentOverrides: null, timeProvider: null) { }
 
     internal GitCliRunner(
         string gitPath,
@@ -117,7 +115,8 @@ internal sealed partial class GitCliRunner : IGitCliRunner
         IReadOnlyDictionary<string, string?>? environmentOverrides,
         TimeProvider? timeProvider = null,
         Func<string, string>? readAllText = null,
-        TimeSpan? stopGracePeriod = null)
+        TimeSpan? stopGracePeriod = null
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gitPath);
         if (localTimeout <= TimeSpan.Zero)
@@ -145,27 +144,36 @@ internal sealed partial class GitCliRunner : IGitCliRunner
         IReadOnlyList<string> arguments,
         GitCommandOptions options,
         CancellationToken cancellationToken = default,
-        IProgress<string>? stderrProgress = null)
+        IProgress<string>? stderrProgress = null
+    )
     {
         ValidateCommand(repository, arguments, options);
         (ProcessStartInfo startInfo, GitExecutionPolicy executionPolicy) = await PrepareStartAsync(
-            repository,
-            arguments,
-            options,
-            cancellationToken).ConfigureAwait(false);
+                repository,
+                arguments,
+                options,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         return await RunProcessAsync(
-            startInfo,
-            executionPolicy,
-            cancellationToken,
-            stderrProgress,
-            options.MaxStdoutBytes,
-            // Git reads its input as UTF-8.
-            options.StandardInput is null ? null : s_utf8WithoutPreamble.GetBytes(options.StandardInput),
-            options.CaptureStdoutBytes,
-            throwOnFailure: true,
-            stopGracefully: options.ExecutionKind is GitCommandExecutionKind.LocalUnbounded
-                or GitCommandExecutionKind.LocalWithLfs,
-            stdoutProgress: options.StdoutProgress).ConfigureAwait(false);
+                startInfo,
+                executionPolicy,
+                cancellationToken,
+                stderrProgress,
+                options.MaxStdoutBytes,
+                // Git reads its input as UTF-8.
+                options.StandardInput
+                    is null
+                    ? null
+                    : s_utf8WithoutPreamble.GetBytes(options.StandardInput),
+                options.CaptureStdoutBytes,
+                throwOnFailure: true,
+                stopGracefully: options.ExecutionKind
+                    is GitCommandExecutionKind.LocalUnbounded
+                        or GitCommandExecutionKind.LocalWithLfs,
+                stdoutProgress: options.StdoutProgress
+            )
+            .ConfigureAwait(false);
     }
 
     // Lets tests inspect the start info (SSH batch mode, environment overrides) without starting Git.
@@ -173,21 +181,20 @@ internal sealed partial class GitCliRunner : IGitCliRunner
         RepositoryInfo repository,
         IReadOnlyList<string> arguments,
         GitCommandOptions options,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ValidateCommand(repository, arguments, options);
-        (ProcessStartInfo startInfo, _) = await PrepareStartAsync(
-            repository,
-            arguments,
-            options,
-            cancellationToken).ConfigureAwait(false);
+        (ProcessStartInfo startInfo, _) = await PrepareStartAsync(repository, arguments, options, cancellationToken)
+            .ConfigureAwait(false);
         return startInfo;
     }
 
     private static void ValidateCommand(
         RepositoryInfo repository,
         IReadOnlyList<string> arguments,
-        GitCommandOptions options)
+        GitCommandOptions options
+    )
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(arguments);
@@ -203,18 +210,18 @@ internal sealed partial class GitCliRunner : IGitCliRunner
         RepositoryInfo repository,
         IReadOnlyList<string> arguments,
         GitCommandOptions options,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        GitExecutionPolicy executionPolicy = await ResolveExecutionPolicyAsync(
-            repository,
-            options,
-            cancellationToken).ConfigureAwait(false);
+        GitExecutionPolicy executionPolicy = await ResolveExecutionPolicyAsync(repository, options, cancellationToken)
+            .ConfigureAwait(false);
         ProcessStartInfo startInfo = CreateStartInfo(
             repository,
             arguments,
             executionPolicy,
             options.EnvironmentOverrides,
-            options.UseLiteralPathspecs);
+            options.UseLiteralPathspecs
+        );
         return (startInfo, executionPolicy);
     }
 
@@ -228,7 +235,8 @@ internal sealed partial class GitCliRunner : IGitCliRunner
         bool captureStdoutBytes,
         bool throwOnFailure,
         bool stopGracefully = false,
-        IProgress<string>? stdoutProgress = null)
+        IProgress<string>? stdoutProgress = null
+    )
     {
         int exitCode;
         (string Output, byte[]? OutputBytes, bool Truncated) stdout;
@@ -241,16 +249,20 @@ internal sealed partial class GitCliRunner : IGitCliRunner
         Interlocked.Increment(ref _activeProcesses);
         try
         {
-            (exitCode, stdout, stderr) = await GitProcess.RunAsync(
-                startInfo,
-                standardInput,
-                (reader, token) => stdoutProgress is not null
-                    ? StreamStandardOutputProgressAsync(reader, stdoutProgress, token)
-                    : CaptureStandardOutputAsync(reader.BaseStream, maxStdoutBytes, captureStdoutBytes, token),
-                (reader, token) => ReadStandardErrorAsync(reader, stderrProgress, token),
-                executionPolicy.HasFlag(GitExecutionPolicy.LocalTimeout) ? _localTimeout : null,
-                cancellationToken,
-                stopGracefully ? _stopGracePeriod : null).ConfigureAwait(false);
+            (exitCode, stdout, stderr) = await GitProcess
+                .RunAsync(
+                    startInfo,
+                    standardInput,
+                    (reader, token) =>
+                        stdoutProgress is not null
+                            ? StreamStandardOutputProgressAsync(reader, stdoutProgress, token)
+                            : CaptureStandardOutputAsync(reader.BaseStream, maxStdoutBytes, captureStdoutBytes, token),
+                    (reader, token) => ReadStandardErrorAsync(reader, stderrProgress, token),
+                    executionPolicy.HasFlag(GitExecutionPolicy.LocalTimeout) ? _localTimeout : null,
+                    cancellationToken,
+                    stopGracefully ? _stopGracePeriod : null
+                )
+                .ConfigureAwait(false);
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
@@ -268,9 +280,10 @@ internal sealed partial class GitCliRunner : IGitCliRunner
         if (exitCode == 0 && stdout.Truncated && maxStdoutBytes is null)
         {
             exitCode = IncompleteStdoutExitCode;
-            stderr = stderr.Length == 0 || stderr.EndsWith('\n')
-                ? stderr + IncompleteStdoutDiagnostic
-                : $"{stderr}\n{IncompleteStdoutDiagnostic}";
+            stderr =
+                stderr.Length == 0 || stderr.EndsWith('\n')
+                    ? stderr + IncompleteStdoutDiagnostic
+                    : $"{stderr}\n{IncompleteStdoutDiagnostic}";
         }
 
         if (throwOnFailure && exitCode != 0)
@@ -278,12 +291,7 @@ internal sealed partial class GitCliRunner : IGitCliRunner
             throw new GitOperationException(exitCode, stderr);
         }
 
-        return new GitCommandResult(
-            exitCode,
-            stdout.Output,
-            stderr,
-            stdout.Truncated,
-            stdout.OutputBytes);
+        return new GitCommandResult(exitCode, stdout.Output, stderr, stdout.Truncated, stdout.OutputBytes);
     }
 
     private sealed class SerializedProgress(IProgress<string> progress) : IProgress<string>
@@ -310,7 +318,8 @@ internal sealed partial class GitCliRunner : IGitCliRunner
         IReadOnlyList<string> arguments,
         GitExecutionPolicy executionPolicy,
         IReadOnlyDictionary<string, string?>? environmentOverrides = null,
-        bool useLiteralPathspecs = true)
+        bool useLiteralPathspecs = true
+    )
     {
         var startInfo = new ProcessStartInfo(_gitPath)
         {
@@ -343,9 +352,11 @@ internal sealed partial class GitCliRunner : IGitCliRunner
         startInfo.Environment["GIT_OPTIONAL_LOCKS"] = "0";
         startInfo.Environment["GIT_LITERAL_PATHSPECS"] = useLiteralPathspecs ? "1" : "0";
         startInfo.Environment["LC_ALL"] = "C";
-        if (executionPolicy.HasFlag(GitExecutionPolicy.DefaultOpenSshBatchMode)
+        if (
+            executionPolicy.HasFlag(GitExecutionPolicy.DefaultOpenSshBatchMode)
             && !HasConfiguredSshCommandEnvironment(startInfo)
-            && IsDefaultOpenSshVariant(GetSshVariantEnvironment(startInfo)))
+            && IsDefaultOpenSshVariant(GetSshVariantEnvironment(startInfo))
+        )
         {
             startInfo.Environment["GIT_SSH_COMMAND"] = DefaultSshCommand;
         }
@@ -356,7 +367,8 @@ internal sealed partial class GitCliRunner : IGitCliRunner
     private async Task<GitExecutionPolicy> ResolveExecutionPolicyAsync(
         RepositoryInfo repository,
         GitCommandOptions options,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (options.ExecutionKind == GitCommandExecutionKind.Local)
         {
@@ -379,7 +391,8 @@ internal sealed partial class GitCliRunner : IGitCliRunner
             [],
             GitExecutionPolicy.Unbounded,
             options.EnvironmentOverrides,
-            options.UseLiteralPathspecs);
+            options.UseLiteralPathspecs
+        );
         if (HasConfiguredSshCommandEnvironment(environmentProbe))
         {
             return GitExecutionPolicy.Unbounded;
@@ -390,16 +403,19 @@ internal sealed partial class GitCliRunner : IGitCliRunner
             ["config", "--null", "--get-regexp", "^(core\\.sshcommand|ssh\\.variant)$"],
             GitExecutionPolicy.LocalTimeout,
             options.EnvironmentOverrides,
-            options.UseLiteralPathspecs);
+            options.UseLiteralPathspecs
+        );
         GitCommandResult configResult = await RunProcessAsync(
-            configProbe,
-            GitExecutionPolicy.LocalTimeout,
-            cancellationToken,
-            stderrProgress: null,
-            maxStdoutBytes: null,
-            standardInput: null,
-            captureStdoutBytes: false,
-            throwOnFailure: false).ConfigureAwait(false);
+                configProbe,
+                GitExecutionPolicy.LocalTimeout,
+                cancellationToken,
+                stderrProgress: null,
+                maxStdoutBytes: null,
+                standardInput: null,
+                captureStdoutBytes: false,
+                throwOnFailure: false
+            )
+            .ConfigureAwait(false);
 
         if (configResult.ExitCode == 1)
         {
@@ -451,7 +467,8 @@ internal sealed partial class GitCliRunner : IGitCliRunner
 
     private static void ApplyEnvironmentOverrides(
         ProcessStartInfo startInfo,
-        IReadOnlyDictionary<string, string?>? overrides)
+        IReadOnlyDictionary<string, string?>? overrides
+    )
     {
         if (overrides is null)
         {
@@ -471,16 +488,12 @@ internal sealed partial class GitCliRunner : IGitCliRunner
         }
     }
 
-    private static bool HasConfiguredSshCommandEnvironment(ProcessStartInfo startInfo)
-        => startInfo.Environment.ContainsKey("GIT_SSH_COMMAND")
-           || startInfo.Environment.ContainsKey("GIT_SSH");
+    private static bool HasConfiguredSshCommandEnvironment(ProcessStartInfo startInfo) =>
+        startInfo.Environment.ContainsKey("GIT_SSH_COMMAND") || startInfo.Environment.ContainsKey("GIT_SSH");
 
-    private static string? GetSshVariantEnvironment(ProcessStartInfo startInfo)
-        => startInfo.Environment.TryGetValue("GIT_SSH_VARIANT", out string? variant)
-            ? variant
-            : null;
+    private static string? GetSshVariantEnvironment(ProcessStartInfo startInfo) =>
+        startInfo.Environment.TryGetValue("GIT_SSH_VARIANT", out string? variant) ? variant : null;
 
-    private static bool IsDefaultOpenSshVariant(string? variant)
-        => variant is null
-           || string.Equals(variant.Trim(), "ssh", StringComparison.OrdinalIgnoreCase);
+    private static bool IsDefaultOpenSshVariant(string? variant) =>
+        variant is null || string.Equals(variant.Trim(), "ssh", StringComparison.OrdinalIgnoreCase);
 }

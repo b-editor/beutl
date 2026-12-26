@@ -14,10 +14,17 @@ namespace Beutl.UnitTests.Media.Decoding;
 [TestFixture]
 public sealed class DecoderRegistryDeinterlaceTests
 {
-    private static readonly VideoDeinterlaceOptions s_fields = new(DeinterlaceMode.Auto,
-        DeinterlaceFieldOrder.Auto, DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field);
-    private const DecoderCapabilities Capabilities = DecoderCapabilities.DeinterlaceAuto | DecoderCapabilities.DeinterlaceExplicit
-        | DecoderCapabilities.DeinterlaceBwdif | DecoderCapabilities.DeinterlaceDoubleRate;
+    private static readonly VideoDeinterlaceOptions s_fields = new(
+        DeinterlaceMode.Auto,
+        DeinterlaceFieldOrder.Auto,
+        DeinterlaceMethod.Bwdif,
+        DeinterlaceFrameRateMode.Field
+    );
+    private const DecoderCapabilities Capabilities =
+        DecoderCapabilities.DeinterlaceAuto
+        | DecoderCapabilities.DeinterlaceExplicit
+        | DecoderCapabilities.DeinterlaceBwdif
+        | DecoderCapabilities.DeinterlaceDoubleRate;
     private string _path = null!;
 
     [SetUp]
@@ -32,8 +39,12 @@ public sealed class DecoderRegistryDeinterlaceTests
     [TestCase(DeinterlaceMode.Auto, VideoFieldOrder.Mixed, true, DeinterlaceApplicationStatus.Applied)]
     [TestCase(DeinterlaceMode.Auto, VideoFieldOrder.Unknown, true, DeinterlaceApplicationStatus.Applied)]
     [TestCase(DeinterlaceMode.On, VideoFieldOrder.Progressive, true, DeinterlaceApplicationStatus.Applied)]
-    public void PrefersCapableDecoderWhenDeinterlacingIsEnabled(DeinterlaceMode mode, VideoFieldOrder nativeOrder,
-        bool usesCapableDecoder, DeinterlaceApplicationStatus status)
+    public void PrefersCapableDecoderWhenDeinterlacingIsEnabled(
+        DeinterlaceMode mode,
+        VideoFieldOrder nativeOrder,
+        bool usesCapableDecoder,
+        DeinterlaceApplicationStatus status
+    )
     {
         var decoders = new DecoderRegistry(new());
         var native = new Decoder("native", nativeOrder);
@@ -41,10 +52,11 @@ public sealed class DecoderRegistryDeinterlaceTests
         decoders.Register(native);
         decoders.Register(capable);
 
-        using var reader = MediaReader.Open(_path, new MediaOptions(MediaMode.Video)
-        {
-            Deinterlace = s_fields with { Mode = mode },
-        }, decoders);
+        using var reader = MediaReader.Open(
+            _path,
+            new MediaOptions(MediaMode.Video) { Deinterlace = s_fields with { Mode = mode } },
+            decoders
+        );
 
         Assert.Multiple(() =>
         {
@@ -56,20 +68,28 @@ public sealed class DecoderRegistryDeinterlaceTests
     }
 
     [TestCase(DeinterlaceMode.On, VideoFieldOrder.BottomFieldFirst, DeinterlaceApplicationStatus.UnsupportedByBackend)]
-    [TestCase(DeinterlaceMode.Auto, VideoFieldOrder.BottomFieldFirst, DeinterlaceApplicationStatus.UnsupportedByBackend)]
+    [TestCase(
+        DeinterlaceMode.Auto,
+        VideoFieldOrder.BottomFieldFirst,
+        DeinterlaceApplicationStatus.UnsupportedByBackend
+    )]
     [TestCase(DeinterlaceMode.Auto, VideoFieldOrder.Progressive, DeinterlaceApplicationStatus.NotNeededProgressive)]
-    public void KeepsTheNativeReaderWhenCapableDecodeFails(DeinterlaceMode mode, VideoFieldOrder nativeOrder,
-        DeinterlaceApplicationStatus status)
+    public void KeepsTheNativeReaderWhenCapableDecodeFails(
+        DeinterlaceMode mode,
+        VideoFieldOrder nativeOrder,
+        DeinterlaceApplicationStatus status
+    )
     {
         var decoders = new DecoderRegistry(new());
         var native = new Decoder("native", nativeOrder);
         decoders.Register(native);
         decoders.Register(new Decoder("capable", VideoFieldOrder.BottomFieldFirst, Capabilities) { CanOpen = false });
 
-        using var reader = MediaReader.Open(_path, new MediaOptions(MediaMode.Video)
-        {
-            Deinterlace = s_fields with { Mode = mode },
-        }, decoders);
+        using var reader = MediaReader.Open(
+            _path,
+            new MediaOptions(MediaMode.Video) { Deinterlace = s_fields with { Mode = mode } },
+            decoders
+        );
         Assert.That(reader.VideoInfo.CodecName, Is.EqualTo(native.Name));
         Assert.That(reader.VideoInfo.DeinterlaceStatus, Is.EqualTo(status));
         Assert.That(reader.VideoInfo.DetectedFieldOrder, Is.EqualTo(nativeOrder));
@@ -86,7 +106,11 @@ public sealed class DecoderRegistryDeinterlaceTests
         decoders.Register(native);
         decoders.Register(new Decoder("capable", VideoFieldOrder.Progressive, Capabilities));
 
-        using var reader = MediaReader.Open(_path, new MediaOptions(MediaMode.Video) { Deinterlace = s_fields }, decoders);
+        using var reader = MediaReader.Open(
+            _path,
+            new MediaOptions(MediaMode.Video) { Deinterlace = s_fields },
+            decoders
+        );
         Assert.That(reader.VideoInfo.CodecName, Is.EqualTo("capable"));
         Assert.That(reader.VideoInfo.DeinterlaceStatus, Is.EqualTo(DeinterlaceApplicationStatus.NotNeededProgressive));
         Assert.That(native.Opens, Is.Empty);
@@ -98,14 +122,18 @@ public sealed class DecoderRegistryDeinterlaceTests
     {
         var decoders = new DecoderRegistry(new());
         var native = new Decoder("native", VideoFieldOrder.TopFieldFirst);
-        var oldWorker = new Decoder("old worker", VideoFieldOrder.TopFieldFirst, Capabilities) { IgnoreDeinterlacing = true };
+        var oldWorker = new Decoder("old worker", VideoFieldOrder.TopFieldFirst, Capabilities)
+        {
+            IgnoreDeinterlacing = true,
+        };
         decoders.Register(native);
         decoders.Register(oldWorker);
 
-        using var reader = MediaReader.Open(_path, new MediaOptions(MediaMode.Video)
-        {
-            Deinterlace = s_fields with { Mode = mode },
-        }, decoders);
+        using var reader = MediaReader.Open(
+            _path,
+            new MediaOptions(MediaMode.Video) { Deinterlace = s_fields with { Mode = mode } },
+            decoders
+        );
         Assert.That(reader.VideoInfo.CodecName, Is.EqualTo(native.Name));
         Assert.That(reader.VideoInfo.DeinterlaceStatus, Is.EqualTo(DeinterlaceApplicationStatus.UnsupportedByBackend));
         Assert.That(oldWorker.LastOpened!.IsDisposed, Is.True);
@@ -116,17 +144,27 @@ public sealed class DecoderRegistryDeinterlaceTests
     {
         var decoders = new DecoderRegistry(new());
         var audioOnly = new Decoder("audio only", VideoFieldOrder.Unknown) { AudioOnly = true };
-        var capable = new Decoder("video", VideoFieldOrder.TopFieldFirst, Capabilities) { FailWithDeinterlacing = true };
+        var capable = new Decoder("video", VideoFieldOrder.TopFieldFirst, Capabilities)
+        {
+            FailWithDeinterlacing = true,
+        };
         decoders.Register(audioOnly);
         decoders.Register(capable);
 
-        using var reader = MediaReader.Open(_path, new MediaOptions(MediaMode.AudioVideo) { Deinterlace = s_fields }, decoders);
+        using var reader = MediaReader.Open(
+            _path,
+            new MediaOptions(MediaMode.AudioVideo) { Deinterlace = s_fields },
+            decoders
+        );
         Assert.Multiple(() =>
         {
             Assert.That(reader.HasVideo, Is.True);
             Assert.That(reader.HasAudio, Is.True);
             Assert.That(reader.VideoInfo.CodecName, Is.EqualTo(capable.Name));
-            Assert.That(reader.VideoInfo.DeinterlaceStatus, Is.EqualTo(DeinterlaceApplicationStatus.UnsupportedByBackend));
+            Assert.That(
+                reader.VideoInfo.DeinterlaceStatus,
+                Is.EqualTo(DeinterlaceApplicationStatus.UnsupportedByBackend)
+            );
             Assert.That(audioOnly.LastOpened!.IsDisposed, Is.True);
         });
     }
@@ -223,7 +261,8 @@ public sealed class DecoderRegistryDeinterlaceTests
         Assert.That(invalidations, Is.EqualTo(4));
     }
 
-    private sealed class Decoder(string name, VideoFieldOrder order, DecoderCapabilities capabilities = default) : IDecoderInfo
+    private sealed class Decoder(string name, VideoFieldOrder order, DecoderCapabilities capabilities = default)
+        : IDecoderInfo
     {
         public string Name => name;
         public DecoderCapabilities Capabilities => capabilities;
@@ -233,7 +272,9 @@ public sealed class DecoderRegistryDeinterlaceTests
         public bool IgnoreDeinterlacing { get; init; }
         public bool AudioOnly { get; init; }
         public bool FailWithDeinterlacing { get; init; }
+
         public IEnumerable<string> VideoExtensions() => [".tmp"];
+
         public IEnumerable<string> AudioExtensions() => [".tmp"];
 
         public MediaReader? Open(string file, MediaOptions options)
@@ -249,23 +290,43 @@ public sealed class DecoderRegistryDeinterlaceTests
         }
     }
 
-    private sealed class Reader(string name, MediaOptions options, VideoFieldOrder order, DecoderCapabilities capabilities) : MediaReader
+    private sealed class Reader(
+        string name,
+        MediaOptions options,
+        VideoFieldOrder order,
+        DecoderCapabilities capabilities
+    ) : MediaReader
     {
-        private bool Applied => options.Deinterlace.Mode != DeinterlaceMode.Off && capabilities.Supports(options.Deinterlace)
+        private bool Applied =>
+            options.Deinterlace.Mode != DeinterlaceMode.Off
+            && capabilities.Supports(options.Deinterlace)
             && (options.Deinterlace.Mode == DeinterlaceMode.On || order != VideoFieldOrder.Progressive);
         private int Rate => Applied && options.Deinterlace.FrameRateMode == DeinterlaceFrameRateMode.Field ? 60 : 30;
 
-        public override VideoStreamInfo VideoInfo => new(name, Rate * 4, new PixelSize(64, 32), new Rational(Rate))
-        {
-            DeinterlaceStatus = Applied ? DeinterlaceApplicationStatus.Applied
-                : capabilities == DecoderCapabilities.None ? DeinterlaceApplicationStatus.Off : options.Deinterlace.GetFallbackStatus(order),
-            DetectedFieldOrder = order,
-        };
+        public override VideoStreamInfo VideoInfo =>
+            new(name, Rate * 4, new PixelSize(64, 32), new Rational(Rate))
+            {
+                DeinterlaceStatus =
+                    Applied ? DeinterlaceApplicationStatus.Applied
+                    : capabilities == DecoderCapabilities.None ? DeinterlaceApplicationStatus.Off
+                    : options.Deinterlace.GetFallbackStatus(order),
+                DetectedFieldOrder = order,
+            };
 
         public override AudioStreamInfo AudioInfo => new(name, new Rational(4), 48000, 2);
         public override bool HasVideo => options.StreamsToLoad.HasFlag(MediaMode.Video);
         public override bool HasAudio => options.StreamsToLoad.HasFlag(MediaMode.Audio);
-        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image) { image = null; return false; }
-        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound) { sound = null; return false; }
+
+        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
+        {
+            image = null;
+            return false;
+        }
+
+        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
+        {
+            sound = null;
+            return false;
+        }
     }
 }

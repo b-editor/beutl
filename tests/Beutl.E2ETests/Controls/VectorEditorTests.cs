@@ -81,13 +81,15 @@ public class VectorEditorTests
     [NonParallelizable]
     public void Vector3_list_item_x_header_drag_changes_x()
     {
-        using var pointerLock = PointerLockScope.Off(((TestApp)Avalonia.Application.Current!).Configuration.EditorConfig);
+        using var pointerLock = PointerLockScope.Off(
+            ((TestApp)Avalonia.Application.Current!).Configuration.EditorConfig
+        );
         var editor = new Vector3Editor<float>
         {
             EditorStyle = PropertyEditorStyle.ListItem,
             FirstValue = 1,
             SecondValue = 2,
-            ThirdValue = 3
+            ThirdValue = 3,
         };
         using var host = new EditorTestHost<Vector3Editor<float>>(editor);
         TextBlock header = host.Require<TextBlock>("PART_HeaderFirstTextBlock");
@@ -122,7 +124,9 @@ public class VectorEditorTests
     public void Vector4_header_drag_confirms_all_four_components()
     {
         // Pointer lock reads the real mouse on macOS and Windows, which a headless drag never moves.
-        using var pointerLock = PointerLockScope.Off(((TestApp)Avalonia.Application.Current!).Configuration.EditorConfig);
+        using var pointerLock = PointerLockScope.Off(
+            ((TestApp)Avalonia.Application.Current!).Configuration.EditorConfig
+        );
         // Distinct, nonzero starting values: the old third and fourth values must be recorded at the press,
         // not left at their zero defaults.
         var editor = new Vector4Editor<float>
@@ -131,7 +135,7 @@ public class VectorEditorTests
             FirstValue = 1,
             SecondValue = 2,
             ThirdValue = 3,
-            FourthValue = 4
+            FourthValue = 4,
         };
         using var host = new EditorTestHost<Vector4Editor<float>>(editor);
         var confirmed = new List<object>();
@@ -143,7 +147,10 @@ public class VectorEditorTests
         Assert.That(confirmed, Has.Count.EqualTo(1));
         var args = confirmed[0] as PropertyEditorValueChangedEventArgs<(float, float, float, float)>;
         Assert.That(args, Is.Not.Null, $"Confirmed with {confirmed[0].GetType()}, which the view models ignore.");
-        Assert.That(args!.NewValue, Is.EqualTo((editor.FirstValue, editor.SecondValue, editor.ThirdValue, editor.FourthValue)));
+        Assert.That(
+            args!.NewValue,
+            Is.EqualTo((editor.FirstValue, editor.SecondValue, editor.ThirdValue, editor.FourthValue))
+        );
         Assert.That(args.OldValue, Is.EqualTo((1f, 2f, 3f, 4f)));
     }
 
@@ -154,7 +161,8 @@ public class VectorEditorTests
         using var host = new EditorTestHost<RelativePointEditor>(editor);
 
         var confirmed = new List<RelativePoint>();
-        editor.ValueConfirmed += (_, e) => confirmed.Add(((PropertyEditorValueChangedEventArgs<RelativePoint>)e).NewValue);
+        editor.ValueConfirmed += (_, e) =>
+            confirmed.Add(((PropertyEditorValueChangedEventArgs<RelativePoint>)e).NewValue);
 
         host.TypeInto(host.Require<TextBox>("PART_InnerFirstTextBox"), "10");
         host.TypeInto(host.Require<TextBox>("PART_InnerSecondTextBox"), "20");
@@ -201,7 +209,10 @@ public class VectorEditorTests
         var counts = new List<int>();
         for (Type? type = editor.GetType(); type != null; type = type.BaseType)
         {
-            FieldInfo? field = type.GetField("_disposables", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            FieldInfo? field = type.GetField(
+                "_disposables",
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly
+            );
             if (field?.GetValue(editor) is CompositeDisposable disposables)
                 counts.Add(disposables.Count);
         }

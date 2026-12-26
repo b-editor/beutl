@@ -20,12 +20,14 @@ public sealed class RemoteProjectCatalogTests
     private string _directory = null!;
 
     [SetUp]
-    public void SetUp() => _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-projects", Guid.NewGuid().ToString("N"));
+    public void SetUp() =>
+        _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-projects", Guid.NewGuid().ToString("N"));
 
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+        if (Directory.Exists(_directory))
+            Directory.Delete(_directory, recursive: true);
     }
 
     [Test]
@@ -43,7 +45,10 @@ public sealed class RemoteProjectCatalogTests
         [
             Thread(unread: true),
             Thread(unread: false),
-            Thread(unread: true) with { IsArchived = true },
+            Thread(unread: true) with
+            {
+                IsArchived = true,
+            },
         ];
         sources.Active.Add(new AgentThreadActivity(opening, Guid.NewGuid(), Guid.NewGuid(), IsWaitingForUser: false));
         sources.Active.Add(new AgentThreadActivity(opening, Guid.NewGuid(), Guid.NewGuid(), IsWaitingForUser: true));
@@ -51,24 +56,41 @@ public sealed class RemoteProjectCatalogTests
 
         var list = (await catalog.ListAsync(CancellationToken.None)).Projects;
 
-        Assert.That(list.Select(project => project.Name), Is.EqualTo(new[] { "Opening", "Plain", "Gone" }), "duplicates are listed once");
+        Assert.That(
+            list.Select(project => project.Name),
+            Is.EqualTo(new[] { "Opening", "Plain", "Gone" }),
+            "duplicates are listed once"
+        );
         RemoteProject first = list[0];
         Assert.Multiple(() =>
         {
             Assert.That(first.Id, Is.EqualTo(id.ToString("D")));
             Assert.That(first.Path, Is.EqualTo(opening));
             Assert.That(first.IsMissing, Is.False);
-            Assert.That(first.Scene, Is.EqualTo(new RemoteSceneSummary(3840, 2160, "24000/1001", 12)), "the selected scene");
+            Assert.That(
+                first.Scene,
+                Is.EqualTo(new RemoteSceneSummary(3840, 2160, "24000/1001", 12)),
+                "the selected scene"
+            );
             Assert.That(first.ThreadCount, Is.EqualTo(2), "archived threads are left out");
             Assert.That(first.UnreadThreadCount, Is.EqualTo(1));
             Assert.That(first.AgentState, Is.EqualTo(RemoteAgentState.NeedsApproval));
             Assert.That(first.IsOpen, Is.False);
             Assert.That(first.ThumbnailVersion, Is.Not.Null);
-            Assert.That(first.LastEditedAt, Is.EqualTo(new DateTimeOffset(File.GetLastWriteTimeUtc(sources.GetThumbnailPath(opening)), TimeSpan.Zero)));
+            Assert.That(
+                first.LastEditedAt,
+                Is.EqualTo(
+                    new DateTimeOffset(File.GetLastWriteTimeUtc(sources.GetThumbnailPath(opening)), TimeSpan.Zero)
+                )
+            );
         });
         Assert.Multiple(() =>
         {
-            Assert.That(list[1].Scene, Is.EqualTo(new RemoteSceneSummary(1920, 1080, "30/1", 5)), "the first scene when none is saved");
+            Assert.That(
+                list[1].Scene,
+                Is.EqualTo(new RemoteSceneSummary(1920, 1080, "30/1", 5)),
+                "the first scene when none is saved"
+            );
             Assert.That(list[1].IsOpen, Is.True);
             Assert.That(list[1].AgentState, Is.EqualTo(RemoteAgentState.Idle));
             Assert.That(list[1].ThumbnailVersion, Is.Null);
@@ -90,7 +112,10 @@ public sealed class RemoteProjectCatalogTests
         using var catalog = new RemoteProjectCatalog(sources);
         string version = (await catalog.ListAsync(CancellationToken.None)).Projects[0].ThumbnailVersion!;
 
-        RemoteThumbnail thumbnail = await catalog.GetThumbnailAsync(new RemoteThumbnailParams(id.ToString("D"), 160), CancellationToken.None);
+        RemoteThumbnail thumbnail = await catalog.GetThumbnailAsync(
+            new RemoteThumbnailParams(id.ToString("D"), 160),
+            CancellationToken.None
+        );
         byte[] jpeg = Convert.FromBase64String(thumbnail.Jpeg!);
         using SKBitmap decoded = SKBitmap.Decode(jpeg);
         Assert.Multiple(() =>
@@ -101,15 +126,25 @@ public sealed class RemoteProjectCatalogTests
             Assert.That(jpeg[..2], Is.EqualTo(new byte[] { 0xFF, 0xD8 }), "a JPEG");
         });
 
-        RemoteThumbnail full = await catalog.GetThumbnailAsync(new RemoteThumbnailParams(id.ToString("D"), 4096), CancellationToken.None);
+        RemoteThumbnail full = await catalog.GetThumbnailAsync(
+            new RemoteThumbnailParams(id.ToString("D"), 4096),
+            CancellationToken.None
+        );
         Assert.That((full.Width, full.Height), Is.EqualTo((1024, 576)), "never larger than the file");
         Assert.That(full.Jpeg!.Length, Is.LessThanOrEqualTo(RemoteProjectCatalog.MaxThumbnailBase64Bytes));
 
-        RemoteThumbnail cached = await catalog.GetThumbnailAsync(new RemoteThumbnailParams(id.ToString("D"), 160, version), CancellationToken.None);
+        RemoteThumbnail cached = await catalog.GetThumbnailAsync(
+            new RemoteThumbnailParams(id.ToString("D"), 160, version),
+            CancellationToken.None
+        );
         Assert.That(cached, Is.EqualTo(new RemoteThumbnail(version, 0, 0)), "the phone has this version");
 
         var unknown = await Assert.ThrowsAsync<RemoteRpcException>(() =>
-            catalog.GetThumbnailAsync(new RemoteThumbnailParams(Guid.NewGuid().ToString("D"), 160), CancellationToken.None));
+            catalog.GetThumbnailAsync(
+                new RemoteThumbnailParams(Guid.NewGuid().ToString("D"), 160),
+                CancellationToken.None
+            )
+        );
         Assert.That(unknown!.Code, Is.EqualTo(RemoteErrorCodes.ProjectNotFound));
     }
 
@@ -133,7 +168,8 @@ public sealed class RemoteProjectCatalogTests
         });
 
         var unknown = await Assert.ThrowsAsync<RemoteRpcException>(() =>
-            catalog.GetFileAsync(Guid.NewGuid().ToString("D"), CancellationToken.None));
+            catalog.GetFileAsync(Guid.NewGuid().ToString("D"), CancellationToken.None)
+        );
         Assert.That(unknown!.Code, Is.EqualTo(RemoteErrorCodes.ProjectNotFound));
     }
 
@@ -149,8 +185,11 @@ public sealed class RemoteProjectCatalogTests
         File.Delete(Path.Combine(scenes, "Ending.scene"));
         using var catalog = new RemoteProjectCatalog(sources);
 
-        Assert.That(await catalog.GetFileAsync(id.ToString("D"), CancellationToken.None), Is.EqualTo(project),
-            "an ID lookup does not read a scene to answer");
+        Assert.That(
+            await catalog.GetFileAsync(id.ToString("D"), CancellationToken.None),
+            Is.EqualTo(project),
+            "an ID lookup does not read a scene to answer"
+        );
     }
 
     [Test]
@@ -164,7 +203,8 @@ public sealed class RemoteProjectCatalogTests
         cts.Cancel();
 
         await Assert.CatchAsync<OperationCanceledException>(() =>
-            catalog.GetFileAsync(Guid.NewGuid().ToString("D"), cts.Token));
+            catalog.GetFileAsync(Guid.NewGuid().ToString("D"), cts.Token)
+        );
         Assert.That(sources.RecentReads, Is.Zero, "no UI-thread read is queued for a cancelled lookup");
     }
 
@@ -194,8 +234,10 @@ public sealed class RemoteProjectCatalogTests
         changes.TryDequeue(out var started);
         Assert.Multiple(() =>
         {
-            Assert.That(started!.Changed.Select(project => (project.Name, project.AgentState)),
-                Is.EqualTo(new[] { ("Opening", RemoteAgentState.Working) }));
+            Assert.That(
+                started!.Changed.Select(project => (project.Name, project.AgentState)),
+                Is.EqualTo(new[] { ("Opening", RemoteAgentState.Working) })
+            );
             Assert.That(started.Removed, Is.Empty);
             Assert.That(started.Order, Is.EqualTo(list.Select(project => project.Id)));
         });
@@ -204,8 +246,11 @@ public sealed class RemoteProjectCatalogTests
         sources.Raise(plain);
         await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty, pump: false);
         changes.TryDequeue(out var thread);
-        Assert.That(thread!.Changed.Select(project => (project.Name, project.ThreadCount, project.UnreadThreadCount)),
-            Is.EqualTo(new[] { ("Plain", 1, 1) }), "a new thread renews only that project's counts");
+        Assert.That(
+            thread!.Changed.Select(project => (project.Name, project.ThreadCount, project.UnreadThreadCount)),
+            Is.EqualTo(new[] { ("Plain", 1, 1) }),
+            "a new thread renews only that project's counts"
+        );
 
         sources.Recent.Reverse();
         sources.Raise(null);
@@ -222,7 +267,10 @@ public sealed class RemoteProjectCatalogTests
         Assert.Multiple(() =>
         {
             Assert.That(removed!.Removed, Is.EqualTo(new[] { list[0].Id }));
-            Assert.That(removed.Changed.Select(project => (project.Name, project.IsOpen)), Is.EqualTo(new[] { ("Plain", true) }));
+            Assert.That(
+                removed.Changed.Select(project => (project.Name, project.IsOpen)),
+                Is.EqualTo(new[] { ("Plain", true) })
+            );
         });
     }
 
@@ -237,13 +285,24 @@ public sealed class RemoteProjectCatalogTests
         string legacy = Path.Combine(_directory, "Legacy", "Legacy.bep");
         string scene = Path.Combine(_directory, "Legacy", "Scenes", "Main.scene");
         Directory.CreateDirectory(Path.GetDirectoryName(scene)!);
-        File.WriteAllText(scene, new JsonObject { ["Width"] = 1280, ["Height"] = 720, ["Duration"] = "00:00:02" }.ToJsonString());
-        File.WriteAllText(legacy, new JsonObject
-        {
-            ["Id"] = Guid.NewGuid().ToString(),
-            ["items"] = new JsonArray(new Uri(scene).AbsoluteUri),
-            ["variables"] = new JsonObject { ["framerate"] = "24" },
-        }.ToJsonString());
+        File.WriteAllText(
+            scene,
+            new JsonObject
+            {
+                ["Width"] = 1280,
+                ["Height"] = 720,
+                ["Duration"] = "00:00:02",
+            }.ToJsonString()
+        );
+        File.WriteAllText(
+            legacy,
+            new JsonObject
+            {
+                ["Id"] = Guid.NewGuid().ToString(),
+                ["items"] = new JsonArray(new Uri(scene).AbsoluteUri),
+                ["variables"] = new JsonObject { ["framerate"] = "24" },
+            }.ToJsonString()
+        );
         WriteThumbnail(sources.GetThumbnailPath(copy), 320, 180);
         sources.Recent.AddRange([original, copy, legacy]);
         using var catalog = new RemoteProjectCatalog(sources, TimeSpan.FromMilliseconds(20));
@@ -253,11 +312,18 @@ public sealed class RemoteProjectCatalogTests
         var list = (await catalog.ListAsync(CancellationToken.None)).Projects;
         Assert.Multiple(() =>
         {
-            Assert.That(list.Select(project => project.Id).Distinct().Count(), Is.EqualTo(3), "a copy gets an ID of its own");
+            Assert.That(
+                list.Select(project => project.Id).Distinct().Count(),
+                Is.EqualTo(3),
+                "a copy gets an ID of its own"
+            );
             Assert.That(list[0].Id, Is.EqualTo(id.ToString("D")));
             Assert.That(list[2].Scene, Is.EqualTo(new RemoteSceneSummary(1280, 720, "24/1", 2)));
         });
-        RemoteThumbnail thumbnail = await catalog.GetThumbnailAsync(new RemoteThumbnailParams(list[1].Id, 160), CancellationToken.None);
+        RemoteThumbnail thumbnail = await catalog.GetThumbnailAsync(
+            new RemoteThumbnailParams(list[1].Id, 160),
+            CancellationToken.None
+        );
         Assert.That(thumbnail.Width, Is.EqualTo(160), "the copy's own thumbnail");
 
         // A second phone listing while a change waits does not hide it from the first.
@@ -265,7 +331,10 @@ public sealed class RemoteProjectCatalogTests
         sources.Raise(null);
         await catalog.ListAsync(CancellationToken.None);
         await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty, pump: false);
-        Assert.That(changes.Single().Changed.Select(project => (project.Name, project.IsOpen)), Is.EqualTo(new[] { ("Copy", true) }));
+        Assert.That(
+            changes.Single().Changed.Select(project => (project.Name, project.IsOpen)),
+            Is.EqualTo(new[] { ("Copy", true) })
+        );
     }
 
     [Test]
@@ -288,10 +357,16 @@ public sealed class RemoteProjectCatalogTests
 
         var list = (await catalog.ListAsync(CancellationToken.None)).Projects;
         Assert.That(list[0].ThreadCount, Is.Zero, "read before the thread started");
-        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty,
-            message: "The change made while the first list was read was not sent.", pump: false);
-        Assert.That(changes.Single().Changed.Select(project => (project.ThreadCount, project.UnreadThreadCount)),
-            Is.EqualTo(new[] { (1, 1) }), "the count read across the change is not kept");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => !changes.IsEmpty,
+            message: "The change made while the first list was read was not sent.",
+            pump: false
+        );
+        Assert.That(
+            changes.Single().Changed.Select(project => (project.ThreadCount, project.UnreadThreadCount)),
+            Is.EqualTo(new[] { (1, 1) }),
+            "the count read across the change is not kept"
+        );
     }
 
     [Test]
@@ -308,7 +383,10 @@ public sealed class RemoteProjectCatalogTests
         using var catalog = new RemoteProjectCatalog(sources, TimeSpan.FromMilliseconds(20));
         var changes = new ConcurrentQueue<RemoteProjectsChanged>();
         catalog.Changed += changes.Enqueue;
-        var ids = (await catalog.ListAsync(CancellationToken.None)).Projects.ToDictionary(project => project.Path, project => project.Id);
+        var ids = (await catalog.ListAsync(CancellationToken.None)).Projects.ToDictionary(
+            project => project.Path,
+            project => project.Id
+        );
 
         // Opening the copy puts it first.
         sources.Recent.Reverse();
@@ -318,7 +396,11 @@ public sealed class RemoteProjectCatalogTests
         var again = (await catalog.ListAsync(CancellationToken.None)).Projects;
         Assert.Multiple(() =>
         {
-            Assert.That(again.ToDictionary(project => project.Path, project => project.Id), Is.EqualTo(ids), "each keeps its ID");
+            Assert.That(
+                again.ToDictionary(project => project.Path, project => project.Id),
+                Is.EqualTo(ids),
+                "each keeps its ID"
+            );
             Assert.That(reordered!.Changed, Is.Empty);
         });
 
@@ -329,8 +411,10 @@ public sealed class RemoteProjectCatalogTests
         sources.Raise(original);
         await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty, pump: false);
         changes.TryDequeue(out var added);
-        Assert.That(added!.Changed.Select(project => (project.Name, project.ThreadCount)),
-            Is.EquivalentTo(new[] { ("Original", 2), ("Copy", 2) }));
+        Assert.That(
+            added!.Changed.Select(project => (project.Name, project.ThreadCount)),
+            Is.EquivalentTo(new[] { ("Original", 2), ("Copy", 2) })
+        );
     }
 
     [Test]
@@ -362,32 +446,49 @@ public sealed class RemoteProjectCatalogTests
         string project = WriteProject("Opening", Guid.NewGuid());
         sources.Recent.Add(project);
         await using var api = RemoteTestPhone.CreateApi();
-        await using var service = new RemoteControlService(api, new NotificationService(), Path.Combine(_directory, "remote"), sources);
+        await using var service = new RemoteControlService(
+            api,
+            new NotificationService(),
+            Path.Combine(_directory, "remote"),
+            sources
+        );
         using var phone = RemoteIdentity.Create();
         await RemoteTestPhone.StartAsync(service, phone);
         var notifications = Channel.CreateUnbounded<(string Method, JsonElement? Parameters)>();
 
-        await using (var client = RemoteTestPhone.CreateClient(service, phone, ["projects"],
-                         (_, method, parameters) => notifications.Writer.TryWrite((method, parameters))))
+        await using (
+            var client = RemoteTestPhone.CreateClient(service, phone, ["projects"], (_, method, parameters) =>
+                notifications.Writer.TryWrite((method, parameters))
+            )
+        )
         {
             var connection = await RemoteTestPhone.ConnectAsync(service, client);
-            JsonElement result = await connection.Session.RequestAsync(RemoteProjectMethods.List, null).WaitAsync(s_timeout);
+            JsonElement result = await connection
+                .Session.RequestAsync(RemoteProjectMethods.List, null)
+                .WaitAsync(s_timeout);
             var list = result.Deserialize<RemoteProjectList>(RemoteJson.Options)!;
             Assert.That(list.Projects.Select(p => p.Name), Is.EqualTo(new[] { "Opening" }));
 
-            sources.Active.Add(new AgentThreadActivity(project, Guid.NewGuid(), Guid.NewGuid(), IsWaitingForUser: true));
+            sources.Active.Add(
+                new AgentThreadActivity(project, Guid.NewGuid(), Guid.NewGuid(), IsWaitingForUser: true)
+            );
             sources.Raise(project);
             var (method, parameters) = await notifications.Reader.ReadAsync().AsTask().WaitAsync(s_timeout);
             Assert.That(method, Is.EqualTo(RemoteProjectMethods.Changed));
             var change = parameters!.Value.Deserialize<RemoteProjectsChanged>(RemoteJson.Options)!;
             Assert.That(change.Changed.Single().AgentState, Is.EqualTo(RemoteAgentState.NeedsApproval));
-            Assert.That(parameters.Value.GetProperty("changed")[0].GetProperty("agentState").GetString(), Is.EqualTo("needsApproval"));
+            Assert.That(
+                parameters.Value.GetProperty("changed")[0].GetProperty("agentState").GetString(),
+                Is.EqualTo("needsApproval")
+            );
         }
 
         await using (var client = RemoteTestPhone.CreateClient(service, phone, [], null))
         {
             var without = await RemoteTestPhone.ConnectAsync(service, client);
-            var refused = await Assert.ThrowsAsync<RemoteRpcException>(() => without.Session.RequestAsync(RemoteProjectMethods.List, null));
+            var refused = await Assert.ThrowsAsync<RemoteRpcException>(() =>
+                without.Session.RequestAsync(RemoteProjectMethods.List, null)
+            );
             Assert.That(refused!.Code, Is.EqualTo(RemoteErrorCodes.CapabilityNotNegotiated));
         }
     }
@@ -395,7 +496,15 @@ public sealed class RemoteProjectCatalogTests
     private static AgentThreadMetadata Thread(bool unread)
     {
         var now = DateTimeOffset.UtcNow;
-        return new AgentThreadMetadata(Guid.NewGuid(), "codex", "Thread", now, now, AgentPermissionMode.Supervised, null)
+        return new AgentThreadMetadata(
+            Guid.NewGuid(),
+            "codex",
+            "Thread",
+            now,
+            now,
+            AgentPermissionMode.Supervised,
+            null
+        )
         {
             LastActivityAt = now,
             LastReadAt = unread ? null : now,
@@ -419,30 +528,45 @@ public sealed class RemoteProjectCatalogTests
             return file;
         };
         await using var api = RemoteTestPhone.CreateApi();
-        await using var service = new RemoteControlService(api, new NotificationService(),
-            Path.Combine(_directory, "remote"), sources);
+        await using var service = new RemoteControlService(
+            api,
+            new NotificationService(),
+            Path.Combine(_directory, "remote"),
+            sources
+        );
         using var phone = RemoteIdentity.Create();
         await RemoteTestPhone.StartAsync(service, phone);
 
-        await using (var client = RemoteTestPhone.CreateClient(service, phone,
-                         [RemoteProjectMethods.Capability, RemoteProjectCreateMethods.Capability]))
+        await using (
+            var client = RemoteTestPhone.CreateClient(
+                service,
+                phone,
+                [RemoteProjectMethods.Capability, RemoteProjectCreateMethods.Capability]
+            )
+        )
         {
             var connection = await RemoteTestPhone.ConnectAsync(service, client);
-            var templates = (await connection.Session.RequestAsync(RemoteProjectCreateMethods.Templates, null)
-                    .WaitAsync(s_timeout))
-                .Deserialize<RemoteProjectTemplates>(RemoteJson.Options)!;
+            var templates = (
+                await connection.Session.RequestAsync(RemoteProjectCreateMethods.Templates, null).WaitAsync(s_timeout)
+            ).Deserialize<RemoteProjectTemplates>(RemoteJson.Options)!;
             Assert.Multiple(() =>
             {
                 Assert.That(templates.Templates, Has.Count.EqualTo(1));
-                Assert.That(templates.Templates[0],
-                    Is.EqualTo(new RemoteProjectTemplate("builtin:square", "Square", 1080, 1080, "30/1", false, "1:1")));
+                Assert.That(
+                    templates.Templates[0],
+                    Is.EqualTo(new RemoteProjectTemplate("builtin:square", "Square", 1080, 1080, "30/1", false, "1:1"))
+                );
             });
 
             JsonElement createParams = JsonSerializer.SerializeToElement(
-                new RemoteProjectCreateParams("builtin:square", "Made"), RemoteJson.Options);
-            var created = (await connection.Session.RequestAsync(RemoteProjectCreateMethods.Create, createParams)
-                    .WaitAsync(s_timeout))
-                .Deserialize<RemoteProjectCreated>(RemoteJson.Options)!;
+                new RemoteProjectCreateParams("builtin:square", "Made"),
+                RemoteJson.Options
+            );
+            var created = (
+                await connection
+                    .Session.RequestAsync(RemoteProjectCreateMethods.Create, createParams)
+                    .WaitAsync(s_timeout)
+            ).Deserialize<RemoteProjectCreated>(RemoteJson.Options)!;
             Assert.Multiple(() =>
             {
                 Assert.That(requestedTemplate, Is.EqualTo("builtin:square"));
@@ -456,9 +580,12 @@ public sealed class RemoteProjectCatalogTests
         {
             var without = await RemoteTestPhone.ConnectAsync(service, client);
             JsonElement createParams = JsonSerializer.SerializeToElement(
-                new RemoteProjectCreateParams("builtin:square"), RemoteJson.Options);
+                new RemoteProjectCreateParams("builtin:square"),
+                RemoteJson.Options
+            );
             var refused = await Assert.ThrowsAsync<RemoteRpcException>(() =>
-                without.Session.RequestAsync(RemoteProjectCreateMethods.Create, createParams));
+                without.Session.RequestAsync(RemoteProjectCreateMethods.Create, createParams)
+            );
             Assert.That(refused!.Code, Is.EqualTo(RemoteErrorCodes.CapabilityNotNegotiated));
         }
     }
@@ -470,25 +597,34 @@ public sealed class RemoteProjectCatalogTests
         string directory = Path.Combine(_directory, name);
         Directory.CreateDirectory(Path.Combine(directory, name));
         string file = Path.Combine(directory, name + ".bep");
-        File.WriteAllText(file, new JsonObject
-        {
-            ["Id"] = id.ToString(),
-            ["Name"] = name,
-            ["items"] = new JsonArray($"{name}/Main.scene", $"{name}/Ending.scene"),
-        }.ToJsonString());
-        File.WriteAllText(Path.Combine(directory, name, "Main.scene"), new JsonObject
-        {
-            ["Width"] = 1920,
-            ["Height"] = 1080,
-            ["Duration"] = MediaTime.FromSeconds(5).Flicks,
-        }.ToJsonString());
-        File.WriteAllText(Path.Combine(directory, name, "Ending.scene"), new JsonObject
-        {
-            ["Width"] = 3840,
-            ["Height"] = 2160,
-            ["FrameRate"] = "24000/1001",
-            ["Duration"] = "00:00:12",
-        }.ToJsonString());
+        File.WriteAllText(
+            file,
+            new JsonObject
+            {
+                ["Id"] = id.ToString(),
+                ["Name"] = name,
+                ["items"] = new JsonArray($"{name}/Main.scene", $"{name}/Ending.scene"),
+            }.ToJsonString()
+        );
+        File.WriteAllText(
+            Path.Combine(directory, name, "Main.scene"),
+            new JsonObject
+            {
+                ["Width"] = 1920,
+                ["Height"] = 1080,
+                ["Duration"] = MediaTime.FromSeconds(5).Flicks,
+            }.ToJsonString()
+        );
+        File.WriteAllText(
+            Path.Combine(directory, name, "Ending.scene"),
+            new JsonObject
+            {
+                ["Width"] = 3840,
+                ["Height"] = 2160,
+                ["FrameRate"] = "24000/1001",
+                ["Duration"] = "00:00:12",
+            }.ToJsonString()
+        );
         if (selected is not null)
         {
             string state = ProjectViewState.GetPath(file);
@@ -547,7 +683,10 @@ public sealed class RemoteProjectCatalogTests
         // Called with what a thread list read; returns what the read gives.
         public Func<string, AgentThreadMetadata[], AgentThreadMetadata[]>? OnListThreads { get; set; }
 
-        public Task<IReadOnlyList<AgentThreadMetadata>> ListThreadsAsync(string projectFile, CancellationToken cancellationToken)
+        public Task<IReadOnlyList<AgentThreadMetadata>> ListThreadsAsync(
+            string projectFile,
+            CancellationToken cancellationToken
+        )
         {
             ThreadListReads++;
             AgentThreadMetadata[] read = Threads.GetValueOrDefault(projectFile) ?? [];
@@ -562,12 +701,14 @@ public sealed class RemoteProjectCatalogTests
             return projectFile + ".png";
         }
 
-        public Task<IReadOnlyList<RemoteProjectTemplate>> ListTemplatesAsync(CancellationToken cancellationToken)
-            => Task.FromResult<IReadOnlyList<RemoteProjectTemplate>>([.. Templates]);
+        public Task<IReadOnlyList<RemoteProjectTemplate>> ListTemplatesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<RemoteProjectTemplate>>([.. Templates]);
 
-        public Task<string> CreateProjectAsync(string templateId, string? name, CancellationToken cancellationToken)
-            => Task.FromResult(CreateProject is { } create
-                ? create(templateId, name)
-                : throw new InvalidOperationException("No project was created."));
+        public Task<string> CreateProjectAsync(string templateId, string? name, CancellationToken cancellationToken) =>
+            Task.FromResult(
+                CreateProject is { } create
+                    ? create(templateId, name)
+                    : throw new InvalidOperationException("No project was created.")
+            );
     }
 }

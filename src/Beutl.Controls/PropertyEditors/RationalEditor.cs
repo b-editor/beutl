@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-
 using Avalonia;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -8,12 +7,10 @@ namespace Beutl.Controls.PropertyEditors;
 
 public class RationalEditor : ValueStringEditor<Rational>
 {
-    public static readonly DirectProperty<RationalEditor, Rational> ValueProperty =
-        AvaloniaProperty.RegisterDirect<RationalEditor, Rational>(
-            nameof(Value),
-            o => o.Value,
-            (o, v) => o.Value = v,
-            defaultBindingMode: BindingMode.TwoWay);
+    public static readonly DirectProperty<RationalEditor, Rational> ValueProperty = AvaloniaProperty.RegisterDirect<
+        RationalEditor,
+        Rational
+    >(nameof(Value), o => o.Value, (o, v) => o.Value = v, defaultBindingMode: BindingMode.TwoWay);
 
     public RationalEditor()
         : base(default, canScrub: true)
@@ -50,11 +47,16 @@ public class RationalEditor : ValueStringEditor<Rational>
         {
             < 0 => value - delta,
             > 0 => value + delta,
-            _ => value
+            _ => value,
         };
     }
 
-    private protected override Rational Scrub(Rational value, ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e)
+    private protected override Rational Scrub(
+        Rational value,
+        ref HeaderScrubGesture scrub,
+        Visual header,
+        PointerEventArgs e
+    )
     {
         return value + new Rational(scrub.NextDelta<int>(header, e), 1);
     }

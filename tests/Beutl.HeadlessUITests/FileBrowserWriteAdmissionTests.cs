@@ -66,18 +66,25 @@ public sealed class FileBrowserWriteAdmissionTests
             Assert.That(
                 notifications.All.Select(n => n.Type),
                 Is.EqualTo(new[] { NotificationType.Error, NotificationType.Error }),
-                "an unowned context is a wiring fault, not permission");
+                "an unowned context is a wiring fault, not permission"
+            );
         });
     }
 
     [AvaloniaTest]
     public async Task A_second_host_does_not_admit_the_first_hosts_tabs()
     {
-        EditViewModel editor = (await TestShell.OpenNewSceneAsync("filebrowser-admission-second-host", 320, 180)).Editor;
+        EditViewModel editor = (
+            await TestShell.OpenNewSceneAsync("filebrowser-admission-second-host", 320, 180)
+        ).Editor;
         using var browser = new FileBrowserTabViewModel(editor);
         Fixture fixture = Fixture.Create(TestShell.ProjectRoot(editor));
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        var secondHost = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions);
+        var secondHost = new EditorService(
+            TestShell.Extensions,
+            TestShell.MainViewModel.AppServices,
+            TestShell.Sessions
+        );
 
         // The second host is free; the first, which owns the editor, is mid-mutation.
         using (IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation())
@@ -92,7 +99,8 @@ public sealed class FileBrowserWriteAdmissionTests
             Assert.That(File.Exists(Path.Combine(fixture.TargetDir, "copy.txt")), Is.False);
             Assert.That(
                 notifications.All.Select(n => (n.Type, n.Message)),
-                Is.EqualTo(new[] { (NotificationType.Warning, Strings.FileBrowser_WorkspaceBusy) }));
+                Is.EqualTo(new[] { (NotificationType.Warning, Strings.FileBrowser_WorkspaceBusy) })
+            );
         });
     }
 
@@ -117,7 +125,8 @@ public sealed class FileBrowserWriteAdmissionTests
             Assert.That(File.Exists(fixture.CopySource), Is.True, "delete");
             Assert.That(
                 notifications.All.Select(n => (n.Type, n.Message)),
-                Is.EqualTo(new[] { (NotificationType.Warning, Strings.FileBrowser_WorkspaceBusy) }));
+                Is.EqualTo(new[] { (NotificationType.Warning, Strings.FileBrowser_WorkspaceBusy) })
+            );
         });
 
         browser.ConfirmAsync = static _ => Task.FromResult(FAContentDialogResult.Primary);
@@ -133,7 +142,9 @@ public sealed class FileBrowserWriteAdmissionTests
     [AvaloniaTest]
     public async Task Multi_delete_confirmed_during_a_worktree_mutation_is_refused()
     {
-        EditViewModel editor = (await TestShell.OpenNewSceneAsync("filebrowser-admission-multi-delete", 320, 180)).Editor;
+        EditViewModel editor = (
+            await TestShell.OpenNewSceneAsync("filebrowser-admission-multi-delete", 320, 180)
+        ).Editor;
         using var browser = new FileBrowserTabViewModel(editor);
         Fixture fixture = Fixture.Create(TestShell.ProjectRoot(editor));
         using var first = new FileSystemItemViewModel(TestShell.Thumbnails, fixture.CopySource, isDirectory: false);
@@ -153,7 +164,8 @@ public sealed class FileBrowserWriteAdmissionTests
             Assert.That(
                 notifications.All.Select(n => (n.Type, n.Message)),
                 Is.EqualTo(new[] { (NotificationType.Warning, Strings.FileBrowser_WorkspaceBusy) }),
-                "one refusal covers the whole batch");
+                "one refusal covers the whole batch"
+            );
         });
 
         browser.ConfirmAsync = static _ => Task.FromResult(FAContentDialogResult.Primary);
@@ -185,13 +197,18 @@ public sealed class FileBrowserWriteAdmissionTests
             File.Copy(source, destination);
         };
 
-        Task copy = browser.TransferFilesToDirectoryAsync([(fixture.CopySource, false)], fixture.TargetDir, move: false);
+        Task copy = browser.TransferFilesToDirectoryAsync(
+            [(fixture.CopySource, false)],
+            fixture.TargetDir,
+            move: false
+        );
         try
         {
             Assert.That(copyStarted.Wait(TimeSpan.FromSeconds(30)), Is.True, "the copy must start");
             bool dispatched = false;
             await Dispatcher.UIThread.InvokeAsync(() => dispatched = true, DispatcherPriority.Background);
-            using IProjectFileWriteLease? writeDuringCopy = TestShell.Editor.ActiveWorkspace.Value.TryBeginProjectFileWrite();
+            using IProjectFileWriteLease? writeDuringCopy =
+                TestShell.Editor.ActiveWorkspace.Value.TryBeginProjectFileWrite();
 
             Assert.Multiple(() =>
             {
@@ -207,8 +224,8 @@ public sealed class FileBrowserWriteAdmissionTests
         }
 
         // Writers that waited for the copy, such as the editor's media fingerprint update, go first.
-        using IProjectFileWriteLease writeAfterCopy = await TestShell.Editor
-            .BeginProjectFileWriteAsync(CancellationToken.None)
+        using IProjectFileWriteLease writeAfterCopy = await TestShell
+            .Editor.BeginProjectFileWriteAsync(CancellationToken.None)
             .AsTask()
             .WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Multiple(() =>
@@ -241,7 +258,9 @@ public sealed class FileBrowserWriteAdmissionTests
 
         Task copy = browser.TransferFilesToDirectoryAsync(
             [(fixture.CopySource, false), (fixture.MoveSource, false)],
-            fixture.TargetDir, move: false);
+            fixture.TargetDir,
+            move: false
+        );
         Notification? running = null;
         try
         {
@@ -257,7 +276,8 @@ public sealed class FileBrowserWriteAdmissionTests
                 Assert.That(
                     shown.Actions?.Single().DismissOnInvoke,
                     Is.False,
-                    "the notification stays until the file being copied is done");
+                    "the notification stays until the file being copied is done"
+                );
             });
             shown.Actions![0].Callback();
         }
@@ -267,8 +287,8 @@ public sealed class FileBrowserWriteAdmissionTests
             await ObserveAsync(copy);
         }
 
-        using IProjectFileWriteLease writeAfterCopy = await TestShell.Editor
-            .BeginProjectFileWriteAsync(CancellationToken.None)
+        using IProjectFileWriteLease writeAfterCopy = await TestShell
+            .Editor.BeginProjectFileWriteAsync(CancellationToken.None)
             .AsTask()
             .WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Multiple(() =>
@@ -331,7 +351,8 @@ public sealed class FileBrowserWriteAdmissionTests
         browser.TransferNotificationDelay = Timeout.InfiniteTimeSpan;
         browser.CopyFile = static (source, destination) => File.Copy(source, destination);
         browser.ConfirmAsync = static _ => Task.FromResult(FAContentDialogResult.Primary);
-        await browser.TransferFilesToDirectoryAsync([(folder, true)], fixture.TargetDir, move: false)
+        await browser
+            .TransferFilesToDirectoryAsync([(folder, true)], fixture.TargetDir, move: false)
             .WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.Multiple(() =>
@@ -339,11 +360,13 @@ public sealed class FileBrowserWriteAdmissionTests
             Assert.That(
                 Directory.GetFiles(copiedFolder).Select(Path.GetFileName),
                 Is.EquivalentTo(new[] { "a.txt", "b.txt" }),
-                "merging copies what is missing");
+                "merging copies what is missing"
+            );
             Assert.That(
                 notifications.All.Select(n => (n.Type, n.Title, n.Message)),
                 Is.EqualTo(new[] { (NotificationType.Information, Strings.Copy, Strings.FileBrowser_CopyingFiles) }),
-                "the second drop is no failure");
+                "the second drop is no failure"
+            );
         });
     }
 
@@ -406,20 +429,26 @@ public sealed class FileBrowserWriteAdmissionTests
         using var browser = new FileBrowserTabViewModel(editor);
         Fixture fixture = Fixture.Create(TestShell.ProjectRoot(editor));
         var shownOnUiThread = new List<bool>();
-        using var notifications = new NotificationCapture(TestShell.Notifications, _ => shownOnUiThread.Add(Dispatcher.UIThread.CheckAccess()));
+        using var notifications = new NotificationCapture(TestShell.Notifications, _ =>
+            shownOnUiThread.Add(Dispatcher.UIThread.CheckAccess())
+        );
         browser.TransferNotificationDelay = Timeout.InfiniteTimeSpan;
         browser.CopyFile = static (_, _) => throw new UnauthorizedAccessException("Access denied.");
 
-        await browser.TransferFilesToDirectoryAsync(
+        await browser
+            .TransferFilesToDirectoryAsync(
                 [(fixture.CopySource, false), (fixture.MoveSource, false)],
-                fixture.TargetDir, move: false)
+                fixture.TargetDir,
+                move: false
+            )
             .WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 notifications.All.Select(n => (n.Type, n.Title, n.Message)),
-                Is.EqualTo(new[] { (NotificationType.Error, Strings.Copy, MessageStrings.OperationFailed) }));
+                Is.EqualTo(new[] { (NotificationType.Error, Strings.Copy, MessageStrings.OperationFailed) })
+            );
             Assert.That(shownOnUiThread, Is.EqualTo(new[] { true }));
             Assert.That(File.Exists(Path.Combine(fixture.TargetDir, "copy.txt")), Is.False);
         });
@@ -440,15 +469,14 @@ public sealed class FileBrowserWriteAdmissionTests
         {
             await task.WaitAsync(TimeSpan.FromSeconds(30));
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private static async Task AssertWritesFollowWorkspaceReservation(
         FileBrowserTabViewModel browser,
         string projectRoot,
-        bool coversResources)
+        bool coversResources
+    )
     {
         Fixture fixture = Fixture.Create(projectRoot);
         // These transfers are instant; a slow machine must not show the notification for a long one.
@@ -457,7 +485,11 @@ public sealed class FileBrowserWriteAdmissionTests
         string resourcesDir = Path.Combine(browser.ProjectDirectory ?? projectRoot, "resources");
         browser.RootPath.Value = fixture.TargetDir;
         HeadlessTestHelpers.Settle();
-        using var renameItem = new FileSystemItemViewModel(TestShell.Thumbnails, fixture.RenameSource, isDirectory: false);
+        using var renameItem = new FileSystemItemViewModel(
+            TestShell.Thumbnails,
+            fixture.RenameSource,
+            isDirectory: false
+        );
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
         IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
@@ -487,10 +519,11 @@ public sealed class FileBrowserWriteAdmissionTests
                     Assert.That(Directory.Exists(resourcesDir), Is.False, "resource import");
                 Assert.That(
                     notifications.All.Select(n => (n.Type, n.Message)),
-                    Is.EqualTo(Enumerable.Repeat(
-                        (NotificationType.Warning, Strings.FileBrowser_WorkspaceBusy),
-                        rejectedWrites)),
-                    "every refused write must tell the user the workspace is busy");
+                    Is.EqualTo(
+                        Enumerable.Repeat((NotificationType.Warning, Strings.FileBrowser_WorkspaceBusy), rejectedWrites)
+                    ),
+                    "every refused write must tell the user the workspace is busy"
+                );
             });
         }
 
@@ -499,7 +532,10 @@ public sealed class FileBrowserWriteAdmissionTests
         browser.CreateNewFolder();
         await browser.RenameItemAsync(renameItem, "renamed.txt");
         if (coversResources)
-            await browser.TransferFilesToResourcesAsync([(Path.Combine(fixture.SourceDir, "renamed.txt"), false)], move: false);
+            await browser.TransferFilesToResourcesAsync(
+                [(Path.Combine(fixture.SourceDir, "renamed.txt"), false)],
+                move: false
+            );
 
         Assert.Multiple(() =>
         {
@@ -512,7 +548,8 @@ public sealed class FileBrowserWriteAdmissionTests
             Assert.That(
                 notifications.All,
                 Has.Count.EqualTo(rejectedWrites),
-                "writes on a free workspace must not raise notifications");
+                "writes on a free workspace must not raise notifications"
+            );
         });
     }
 
@@ -521,7 +558,8 @@ public sealed class FileBrowserWriteAdmissionTests
         string TargetDir,
         string CopySource,
         string MoveSource,
-        string RenameSource)
+        string RenameSource
+    )
     {
         public static Fixture Create(string projectRoot)
         {
@@ -534,7 +572,8 @@ public sealed class FileBrowserWriteAdmissionTests
                 targetDir,
                 Path.Combine(sourceDir, "copy.txt"),
                 Path.Combine(sourceDir, "move.txt"),
-                Path.Combine(sourceDir, "rename.txt"));
+                Path.Combine(sourceDir, "rename.txt")
+            );
             File.WriteAllText(fixture.CopySource, "copy");
             File.WriteAllText(fixture.MoveSource, "move");
             File.WriteAllText(fixture.RenameSource, "rename");
@@ -627,10 +666,7 @@ public sealed class FileBrowserWriteAdmissionTests
 
         public override string DisplayName => Name;
 
-        public override FilePickerFileType GetFilePickerFileType() => new(Name)
-        {
-            Patterns = ["*" + FileExtension],
-        };
+        public override FilePickerFileType GetFilePickerFileType() => new(Name) { Patterns = ["*" + FileExtension] };
 
         public override FAIconSource? GetIcon() => null;
 
@@ -643,7 +679,8 @@ public sealed class FileBrowserWriteAdmissionTests
         public override bool TryCreateContext(
             CoreObject obj,
             IEditorContextServices services,
-            [NotNullWhen(true)] out IEditorContext? context)
+            [NotNullWhen(true)] out IEditorContext? context
+        )
         {
             context = new PluginEditorContext(obj);
             return true;
@@ -661,17 +698,21 @@ public sealed class FileBrowserWriteAdmissionTests
 
         public IReactiveProperty<bool> IsEnabled { get; } = new ReactivePropertySlim<bool>(true);
 
-        public T? FindToolTab<T>(Func<T, bool> condition) where T : IToolContext => default;
+        public T? FindToolTab<T>(Func<T, bool> condition)
+            where T : IToolContext => default;
 
-        public T? FindToolTab<T>() where T : IToolContext => default;
+        public T? FindToolTab<T>()
+            where T : IToolContext => default;
 
         public bool OpenToolTab(IToolContext item) => false;
 
-        public void CloseToolTab(IToolContext item)
-        {
-        }
+        public void CloseToolTab(IToolContext item) { }
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : TestShell.MainViewModel.AppServices.GetService(serviceType);
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : TestShell.MainViewModel.AppServices.GetService(serviceType);
 
         public void Dispose() => IsEnabled.Dispose();
     }

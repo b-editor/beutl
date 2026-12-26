@@ -27,9 +27,12 @@ internal abstract class AgentLiveCard : Border
 
     // By the data context, which every host of a card passes down: the timeline and the background work flyout, which
     // the overlay layer draws outside the timeline.
-    internal static AgentTabViewModel? FindOwner(Visual card)
-        => card.GetVisualAncestors().OfType<Control>().Select(control => control.DataContext)
-            .OfType<AgentTabViewModel>().FirstOrDefault();
+    internal static AgentTabViewModel? FindOwner(Visual card) =>
+        card.GetVisualAncestors()
+            .OfType<Control>()
+            .Select(control => control.DataContext)
+            .OfType<AgentTabViewModel>()
+            .FirstOrDefault();
 
     // attached watches for the object coming back, otherwise for it leaving.
     protected void Watch(IHierarchical item, bool attached)
@@ -46,16 +49,22 @@ internal abstract class AgentLiveCard : Border
     protected void RetryOn(IObservable<System.Reactive.Unit> changes, Func<bool> canResolve)
     {
         int waiting = 0;
-        _retries.Add(changes.Subscribe(_ =>
-        {
-            if (Interlocked.Exchange(ref waiting, 1) != 0) return;
-            Dispatcher.UIThread.Post(() =>
+        _retries.Add(
+            changes.Subscribe(_ =>
             {
-                Interlocked.Exchange(ref waiting, 0);
-                if (this.IsAttachedToVisualTree() && canResolve())
-                    ScheduleRebuild();
-            }, DispatcherPriority.Background);
-        }));
+                if (Interlocked.Exchange(ref waiting, 1) != 0)
+                    return;
+                Dispatcher.UIThread.Post(
+                    () =>
+                    {
+                        Interlocked.Exchange(ref waiting, 0);
+                        if (this.IsAttachedToVisualTree() && canResolve())
+                            ScheduleRebuild();
+                    },
+                    DispatcherPriority.Background
+                );
+            })
+        );
     }
 
     protected void Unwatch()
@@ -76,13 +85,17 @@ internal abstract class AgentLiveCard : Border
 
     private void ScheduleRebuild()
     {
-        if (_rebindPending) return;
+        if (_rebindPending)
+            return;
         _rebindPending = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _rebindPending = false;
-            if (this.IsAttachedToVisualTree())
-                Build(FindOwner());
-        }, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _rebindPending = false;
+                if (this.IsAttachedToVisualTree())
+                    Build(FindOwner());
+            },
+            DispatcherPriority.Background
+        );
     }
 }

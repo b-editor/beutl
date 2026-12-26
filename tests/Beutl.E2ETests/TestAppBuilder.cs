@@ -10,7 +10,8 @@ namespace Beutl.E2ETests;
 public static class TestAppBuilder
 {
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<TestApp>()
+        AppBuilder
+            .Configure<TestApp>()
             .UseSkia()
             .UseUiFonts(System.Globalization.CultureInfo.CurrentUICulture)
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });

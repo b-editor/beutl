@@ -33,14 +33,14 @@ public class OptionsDisplayItemLayoutTests
             Description = "Choose how the timeline follows the playback position.",
             ActionButton = input,
             Icon = new FASymbolIcon { Symbol = FASymbol.Settings },
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
         };
         var window = new Window
         {
             Content = row,
             Width = 640,
             Height = 500,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         try
         {
@@ -67,7 +67,10 @@ public class OptionsDisplayItemLayoutTests
             Assert.That(input.MinWidth, Is.EqualTo(280));
             AssertContained(replacement, row);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
         Assert.That(input.Text, Is.EqualTo("A setting being edited"));
     }
 
@@ -82,14 +85,14 @@ public class OptionsDisplayItemLayoutTests
             Header = "Automatically scroll the timeline during playback",
             Description = "Choose how the timeline follows the current playback position while editing a scene.",
             ActionButton = input,
-            Icon = icon ? new FASymbolIcon { Symbol = FASymbol.Settings } : null
+            Icon = icon ? new FASymbolIcon { Symbol = FASymbol.Settings } : null,
         };
         var window = new Window
         {
             Content = row,
             Width = 640,
             Height = 220,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         row.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
         try
@@ -132,7 +135,10 @@ public class OptionsDisplayItemLayoutTests
             HeadlessTestHelpers.Render();
             Assert.That(action.Bounds.Top, Is.LessThan(text.Bounds.Bottom));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -184,7 +190,10 @@ public class OptionsDisplayItemLayoutTests
             HeadlessTestHelpers.Render(3);
             CheckRows((Control)frame.Content!);
         }
-        finally { dialog.Close(); }
+        finally
+        {
+            dialog.Close();
+        }
 
         static void CheckRows(Control page)
         {
@@ -217,12 +226,21 @@ public class OptionsDisplayItemLayoutTests
             ActionButton = new TextBox { MinWidth = 250 },
             Expands = true,
             Content = expandedContent,
-            ContentTransition = null
+            ContentTransition = null,
         };
         Control content = grouped
-            ? new Border { Classes = { "options-group" }, Child = new StackPanel { Children = { row } } }
+            ? new Border
+            {
+                Classes = { "options-group" },
+                Child = new StackPanel { Children = { row } },
+            }
             : row;
-        var window = new Window { Content = content, Width = 320, Height = 220 };
+        var window = new Window
+        {
+            Content = content,
+            Width = 320,
+            Height = 220,
+        };
         try
         {
             window.Show();
@@ -237,7 +255,11 @@ public class OptionsDisplayItemLayoutTests
             if (grouped)
             {
                 Assert.That(Part<Border>(row, "LayoutRoot").BorderThickness, Is.EqualTo(default(Thickness)));
-                Assert.That(expanded.BorderThickness, Is.EqualTo(default(Thickness)), "Expanding a grouped row must not add another frame.");
+                Assert.That(
+                    expanded.BorderThickness,
+                    Is.EqualTo(default(Thickness)),
+                    "Expanding a grouped row must not add another frame."
+                );
                 Assert.That(separator.Bounds.Top, Is.EqualTo(Part<Border>(row, "LayoutRoot").Bounds.Bottom));
                 Assert.That(separator.Bounds.Height, Is.EqualTo(1));
                 Assert.That(expanded.Bounds.Top, Is.EqualTo(separator.Bounds.Bottom));
@@ -261,7 +283,10 @@ public class OptionsDisplayItemLayoutTests
                 HeadlessTestHelpers.Render();
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -272,15 +297,21 @@ public class OptionsDisplayItemLayoutTests
     public void Only_headers_with_an_action_react_to_hover_and_press(bool grouped, bool light)
     {
         var toggle = new ToggleSwitch { IsChecked = false };
-        var row = new OptionsDisplayItem { Header = "Editable setting", ActionButton = toggle, ContentTransition = null };
+        var row = new OptionsDisplayItem
+        {
+            Header = "Editable setting",
+            ActionButton = toggle,
+            ContentTransition = null,
+        };
         var container = new Border { Child = row, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
-        if (grouped) container.Classes.Add("options-group");
+        if (grouped)
+            container.Classes.Add("options-group");
         var window = new Window
         {
             Content = container,
             Width = 640,
             Height = 220,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -356,7 +387,10 @@ public class OptionsDisplayItemLayoutTests
                 Assert.That(header.BorderBrush, Is.EqualTo(borderBrush));
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -371,7 +405,12 @@ public class OptionsDisplayItemLayoutTests
             Children =
             {
                 new StatusLabel { Text = "Per environment" },
-                new Button { Width = 24, Height = 18, Padding = default },
+                new Button
+                {
+                    Width = 24,
+                    Height = 18,
+                    Padding = default,
+                },
             },
         };
         var row = new OptionsDisplayItem
@@ -381,7 +420,13 @@ public class OptionsDisplayItemLayoutTests
             ActionButton = new ToggleSwitch(),
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
         };
-        var window = new Window { Content = row, Width = 640, Height = 220, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = row,
+            Width = 640,
+            Height = 220,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -398,12 +443,18 @@ public class OptionsDisplayItemLayoutTests
 
             row.HeaderAccessory = accessory;
             HeadlessTestHelpers.Render();
-            Point headerEnd = header.TranslatePoint(new Point(header.Bounds.Width, header.Bounds.Height / 2), row)!.Value;
+            Point headerEnd = header
+                .TranslatePoint(new Point(header.Bounds.Width, header.Bounds.Height / 2), row)!
+                .Value;
             Point accessoryStart = accessory.TranslatePoint(new Point(0, accessory.Bounds.Height / 2), row)!.Value;
             Assert.Multiple(() =>
             {
                 Assert.That(host.IsVisible, Is.True);
-                Assert.That(row.Bounds.Height, Is.EqualTo(height), "Showing the accessory must not move the rows below.");
+                Assert.That(
+                    row.Bounds.Height,
+                    Is.EqualTo(height),
+                    "Showing the accessory must not move the rows below."
+                );
                 Assert.That(accessoryStart.X, Is.EqualTo(headerEnd.X + 8).Within(0.5), "Right after the header.");
                 Assert.That(accessoryStart.Y, Is.EqualTo(headerEnd.Y).Within(1), "On the header's line.");
             });
@@ -421,7 +472,11 @@ public class OptionsDisplayItemLayoutTests
                 Assert.That(wrapped.Height, Is.GreaterThan(beside.Height * 1.5), "The header wrapped.");
                 Assert.That(beside.Left, Is.EqualTo(wrapped.Right + 8).Within(0.5), "Right after the header.");
                 Assert.That(beside.Top, Is.GreaterThanOrEqualTo(wrapped.Top - 0.5), "On the header's first line.");
-                Assert.That(beside.Bottom, Is.LessThan(wrapped.Top + wrapped.Height / 2 + 2), "On the header's first line.");
+                Assert.That(
+                    beside.Bottom,
+                    Is.LessThan(wrapped.Top + wrapped.Height / 2 + 2),
+                    "On the header's first line."
+                );
             });
             AssertContained(accessory, row);
             AssertContained(row.ActionButton!, row);
@@ -436,11 +491,14 @@ public class OptionsDisplayItemLayoutTests
                 Assert.That(row.Bounds.Height, Is.EqualTo(height));
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
-    private static T Part<T>(OptionsDisplayItem row, string name) where T : Control =>
-        row.GetVisualDescendants().OfType<T>().First(x => x.Name == name);
+    private static T Part<T>(OptionsDisplayItem row, string name)
+        where T : Control => row.GetVisualDescendants().OfType<T>().First(x => x.Name == name);
 
     private static void AssertContained(Control control, OptionsDisplayItem row)
     {
@@ -448,8 +506,16 @@ public class OptionsDisplayItemLayoutTests
         Assert.Multiple(() =>
         {
             Assert.That(point.X, Is.GreaterThanOrEqualTo(0), $"Left edge for {row.Header}");
-            Assert.That(point.X + control.Bounds.Width, Is.LessThanOrEqualTo(row.Bounds.Width + 0.001), $"Right edge for {row.Header}");
-            Assert.That(point.Y + control.Bounds.Height, Is.LessThanOrEqualTo(row.Bounds.Height + 0.001), $"Bottom edge for {row.Header}");
+            Assert.That(
+                point.X + control.Bounds.Width,
+                Is.LessThanOrEqualTo(row.Bounds.Width + 0.001),
+                $"Right edge for {row.Header}"
+            );
+            Assert.That(
+                point.Y + control.Bounds.Height,
+                Is.LessThanOrEqualTo(row.Bounds.Height + 0.001),
+                $"Bottom edge for {row.Header}"
+            );
         });
     }
 }

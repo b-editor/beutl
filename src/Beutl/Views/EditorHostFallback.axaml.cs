@@ -28,13 +28,17 @@ namespace Beutl.Views;
 
 public partial class EditorHostFallback : UserControl
 {
-    private INotificationService Notifications => (DataContext as MainViewModel)?.Services.GetService<INotificationService>()
+    private INotificationService Notifications =>
+        (DataContext as MainViewModel)?.Services.GetService<INotificationService>()
         ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
-    public static readonly StyledProperty<string?> OpeningFileProperty =
-        AvaloniaProperty.Register<EditorHostFallback, string?>(nameof(OpeningFile));
+    public static readonly StyledProperty<string?> OpeningFileProperty = AvaloniaProperty.Register<
+        EditorHostFallback,
+        string?
+    >(nameof(OpeningFile));
 
     private const double MinGridCellWidth = 232;
+
     // The margin of the grid's panel, either side.
     private const double GridSideMargin = 16;
 
@@ -50,6 +54,7 @@ public partial class EditorHostFallback : UserControl
     private static readonly ILogger s_logger = Log.CreateLogger<EditorHostFallback>();
 
     private readonly ObservableCollection<RecentProjectItem> _recentItems = [];
+
     // Holds nothing unless the page is on screen: the pictures would only sit in memory behind the editor, and the
     // next showing reads the ones the close just wrote.
     private readonly RecentProjectsFeed? _feed;
@@ -111,7 +116,8 @@ public partial class EditorHostFallback : UserControl
 
     private void BindConfiguration()
     {
-        if (layoutTabs == null) return;
+        if (layoutTabs == null)
+            return;
 
         if (_configuration != null)
             _configuration.RecentProjects.CollectionChanged -= OnRecentProjectsChanged;
@@ -150,21 +156,25 @@ public partial class EditorHostFallback : UserControl
 
         void SetImage(string darkTheme, string lightTheme, Image image)
         {
-            using var stream = AssetLoader.Open(theme == ThemeVariant.Light || theme == FluentAvaloniaTheme.HighContrastTheme
-                ? new Uri(lightTheme)
-                : new Uri(darkTheme));
+            using var stream = AssetLoader.Open(
+                theme == ThemeVariant.Light || theme == FluentAvaloniaTheme.HighContrastTheme
+                    ? new Uri(lightTheme)
+                    : new Uri(darkTheme)
+            );
             image.Source = new Bitmap(stream);
         }
 
         SetImage(
             darkTheme: "avares://Beutl.Controls/Assets/social/GitHub-Mark-Light-120px-plus.png",
             lightTheme: "avares://Beutl.Controls/Assets/social/GitHub-Mark-120px-plus.png",
-            image: githubLogo);
+            image: githubLogo
+        );
 
         SetImage(
             darkTheme: "avares://Beutl.Controls/Assets/social/x-logo-white.png",
             lightTheme: "avares://Beutl.Controls/Assets/social/x-logo-black.png",
-            image: xLogo);
+            image: xLogo
+        );
     }
 
     private void OnLayoutChanged(int index)
@@ -181,8 +191,7 @@ public partial class EditorHostFallback : UserControl
 
     private async void CreateNewProject_Click(object? sender, RoutedEventArgs e)
     {
-        await ExecuteMainViewModelCommandAsync(
-            vm => vm.MenuBar.CreateNewProject.ExecuteAsync(null!));
+        await ExecuteMainViewModelCommandAsync(vm => vm.MenuBar.CreateNewProject.ExecuteAsync(null!));
     }
 
     private async void OpenProject_Click(object? sender, RoutedEventArgs e)
@@ -215,7 +224,8 @@ public partial class EditorHostFallback : UserControl
     {
         if (sender is FAMenuFlyoutItem { DataContext: RecentProjectItem { IsRemoteOnly: false } item })
         {
-            if (_configuration is not { } viewConfig) return;
+            if (_configuration is not { } viewConfig)
+                return;
 
             await ExecuteMainViewModelCommandAsync(async vm =>
             {
@@ -257,7 +267,10 @@ public partial class EditorHostFallback : UserControl
     }
 
     internal static async Task RevealInFileManagerAsync(
-        INotificationService notifications, string projectFile, Func<ProcessStartInfo, Task<bool>> launch)
+        INotificationService notifications,
+        string projectFile,
+        Func<ProcessStartInfo, Task<bool>> launch
+    )
     {
         // A project on a disconnected drive can take a while to answer.
         if (!await Task.Run(() => File.Exists(projectFile)))
@@ -291,9 +304,11 @@ public partial class EditorHostFallback : UserControl
     {
         RecentProjectItem? pressed = _pressedItem;
         _pressedItem = null;
-        if (pressed is not null
+        if (
+            pressed is not null
             && e.InitialPressMouseButton == MouseButton.Left
-            && ReferenceEquals(FindRecentItem(recentList.InputHitTest(e.GetPosition(recentList))), pressed))
+            && ReferenceEquals(FindRecentItem(recentList.InputHitTest(e.GetPosition(recentList))), pressed)
+        )
         {
             await OpenRecentProjectAsync(pressed);
         }
@@ -355,8 +370,11 @@ public partial class EditorHostFallback : UserControl
 
     private async void StartTutorial_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainViewModel viewModel) return;
-        var dialog = new TutorialListDialog(viewModel.AppServices.GetRequiredService<Beutl.Services.Tutorials.ITutorialService>());
+        if (DataContext is not MainViewModel viewModel)
+            return;
+        var dialog = new TutorialListDialog(
+            viewModel.AppServices.GetRequiredService<Beutl.Services.Tutorials.ITutorialService>()
+        );
         await dialog.ShowForViewAsync(this);
     }
 
@@ -381,9 +399,11 @@ public partial class EditorHostFallback : UserControl
 
     private async void DeleteHostedRepository_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is FAMenuFlyoutItem { DataContext: RecentProjectItem item }
+        if (
+            sender is FAMenuFlyoutItem { DataContext: RecentProjectItem item }
             && _feed is { } feed
-            && TopLevel.GetTopLevel(this) is { } owner)
+            && TopLevel.GetTopLevel(this) is { } owner
+        )
         {
             await feed.DeleteHostedRepositoryAsync(owner, item, Notifications);
         }

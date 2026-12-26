@@ -34,7 +34,10 @@ public sealed class SceneLocatorTests
     [AvaloniaTest]
     public async Task LocateWithoutRevealKeepsTheRightDockFrontTabAndStillSelectsAndSeeks()
     {
-        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("locator-keeps-front", duration: s_duration);
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "locator-keeps-front",
+            duration: s_duration
+        );
         Element clip = AddClip(scene, new RectShape());
         editor.DockHost.OpenToolTabFromExtension(SceneSettingsTabExtension.Instance, target: null);
         var window = ShowEditor(editor);
@@ -45,7 +48,10 @@ public sealed class SceneLocatorTests
             BeutlToolDockable settings = Tool<SceneSettingsTabViewModel>(editor);
             Assert.That(FrontTool(settings), Is.SameAs(settings.ToolContext), "Scene Settings must start in front.");
 
-            ((ISceneLocator)editor).Locate(new SceneLocation { Scene = scene, Element = clip }, SceneLocateOptions.None);
+            ((ISceneLocator)editor).Locate(
+                new SceneLocation { Scene = scene, Element = clip },
+                SceneLocateOptions.None
+            );
             HeadlessTestHelpers.Settle();
 
             BeutlToolDockable? properties = ElementProperty(editor, clip);
@@ -68,7 +74,10 @@ public sealed class SceneLocatorTests
     [AvaloniaTest]
     public async Task LocateWithoutRevealBringsTheTimelineInFrontOfTheGraphEditor()
     {
-        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("locator-graph-editor", duration: s_duration);
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "locator-graph-editor",
+            duration: s_duration
+        );
         var shape = new RectShape();
         var animation = new KeyFrameAnimation<float>();
         var keyFrame = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.5) }, Value = { Value = 60 } };
@@ -76,26 +85,44 @@ public sealed class SceneLocatorTests
         shape.Width.SetKeyFrameAnimation(animation);
         Element clip = AddClip(scene, shape);
         var graphEditor = new GraphEditorTabViewModel(editor);
-        Assert.That(editor.DockHost.OpenToolTab(graphEditor, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Bottom)), Is.True);
+        Assert.That(
+            editor.DockHost.OpenToolTab(graphEditor, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Bottom)),
+            Is.True
+        );
         var window = ShowEditor(editor);
         try
         {
             BeutlToolDockable timeline = Tool<TimelineTabViewModel>(editor);
-            BeutlToolDockable graphEditorTool = editor.DockHost.Factory.EnumerateTools().Single(tool => tool.ToolContext == graphEditor);
-            Assert.That(graphEditorTool.Owner, Is.SameAs(timeline.Owner), "The Graph Editor must share the timeline's dock.");
+            BeutlToolDockable graphEditorTool = editor
+                .DockHost.Factory.EnumerateTools()
+                .Single(tool => tool.ToolContext == graphEditor);
+            Assert.That(
+                graphEditorTool.Owner,
+                Is.SameAs(timeline.Owner),
+                "The Graph Editor must share the timeline's dock."
+            );
             Assert.That(FrontTool(timeline), Is.SameAs(graphEditor), "The Graph Editor must start in front.");
 
             ((ISceneLocator)editor).Locate(
-                new SceneLocation { Scene = scene, Element = clip, Animation = animation, KeyFrame = keyFrame },
-                SceneLocateOptions.None);
+                new SceneLocation
+                {
+                    Scene = scene,
+                    Element = clip,
+                    Animation = animation,
+                    KeyFrame = keyFrame,
+                },
+                SceneLocateOptions.None
+            );
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
             {
                 Assert.That(FrontTool(timeline), Is.SameAs(timeline.ToolContext));
                 Assert.That(editor.GetRequiredService<IEditorSelection>().SelectedObject.Value, Is.SameAs(clip));
-                Assert.That(editor.GetRequiredService<IEditorClock>().CurrentTime.Value,
-                    Is.EqualTo(clip.Start.Value + keyFrame.KeyTime.Value));
+                Assert.That(
+                    editor.GetRequiredService<IEditorClock>().CurrentTime.Value,
+                    Is.EqualTo(clip.Start.Value + keyFrame.KeyTime.Value)
+                );
             });
         }
         finally
@@ -108,7 +135,10 @@ public sealed class SceneLocatorTests
     [AvaloniaTest]
     public async Task LocateWithRevealPropertiesBringsElementPropertyToTheFront()
     {
-        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("locator-reveal-properties", duration: s_duration);
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "locator-reveal-properties",
+            duration: s_duration
+        );
         Element clip = AddClip(scene, new RectShape());
         editor.DockHost.OpenToolTabFromExtension(SceneSettingsTabExtension.Instance, target: null);
         var window = ShowEditor(editor);
@@ -117,7 +147,10 @@ public sealed class SceneLocatorTests
             BeutlToolDockable settings = Tool<SceneSettingsTabViewModel>(editor);
             Assert.That(FrontTool(settings), Is.SameAs(settings.ToolContext), "Scene Settings must start in front.");
 
-            ((ISceneLocator)editor).Locate(new SceneLocation { Scene = scene, Element = clip }, SceneLocateOptions.RevealProperties);
+            ((ISceneLocator)editor).Locate(
+                new SceneLocation { Scene = scene, Element = clip },
+                SceneLocateOptions.RevealProperties
+            );
             HeadlessTestHelpers.Settle();
 
             BeutlToolDockable? properties = ElementProperty(editor, clip);
@@ -138,7 +171,10 @@ public sealed class SceneLocatorTests
     [AvaloniaTest]
     public async Task RevealingVisiblePropertiesLeavesTheTabInFrontAlsoForAKeyFrame()
     {
-        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("locator-visible-properties", duration: s_duration);
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "locator-visible-properties",
+            duration: s_duration
+        );
         var shape = new RectShape();
         var animation = new KeyFrameAnimation<float>();
         var keyFrame = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.5) }, Value = { Value = 60 } };
@@ -150,17 +186,32 @@ public sealed class SceneLocatorTests
         try
         {
             BeutlToolDockable settings = Tool<SceneSettingsTabViewModel>(editor);
-            var place = new SceneLocation { Scene = scene, Element = clip, TargetObject = shape, PropertyName = nameof(RectShape.Width) };
+            var place = new SceneLocation
+            {
+                Scene = scene,
+                Element = clip,
+                TargetObject = shape,
+                PropertyName = nameof(RectShape.Width),
+            };
             ((ISceneLocator)editor).Locate(place, SceneLocateOptions.None);
             HeadlessTestHelpers.Settle();
             var properties = (ElementPropertyTabViewModel)ElementProperty(editor, clip)!.ToolContext;
             int revealed = 0;
-            using var reveal = properties.RevealRequested.Subscribe(target => revealed += target.Property is null ? 0 : 1);
+            using var reveal = properties.RevealRequested.Subscribe(target =>
+                revealed += target.Property is null ? 0 : 1
+            );
 
             ((ISceneLocator)editor).Locate(place, SceneLocateOptions.RevealVisibleProperties);
             HeadlessTestHelpers.Settle();
             Assert.That(revealed, Is.EqualTo(1));
-            ((ISceneLocator)editor).Locate(place with { Animation = animation, KeyFrame = keyFrame }, SceneLocateOptions.RevealVisibleProperties);
+            ((ISceneLocator)editor).Locate(
+                place with
+                {
+                    Animation = animation,
+                    KeyFrame = keyFrame,
+                },
+                SceneLocateOptions.RevealVisibleProperties
+            );
             HeadlessTestHelpers.Settle();
             Assert.That(revealed, Is.EqualTo(2));
             Assert.That(FrontTool(settings), Is.SameAs(settings.ToolContext));
@@ -175,7 +226,10 @@ public sealed class SceneLocatorTests
     [AvaloniaTest]
     public async Task LocatingASpanSeeksAndFlashesItWithoutSelecting()
     {
-        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("locator-span", duration: s_duration);
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "locator-span",
+            duration: s_duration
+        );
         var window = ShowEditor(editor);
         try
         {
@@ -183,15 +237,28 @@ public sealed class SceneLocatorTests
             var flashed = new List<Control>();
             using var flashing = AdornerLayer.AdornedElementProperty.Changed.Subscribe(e =>
             {
-                if (e.NewValue.GetValueOrDefault() is Control target && target.FindAncestorOfType<TimelineTabView>() is not null)
+                if (
+                    e.NewValue.GetValueOrDefault() is Control target
+                    && target.FindAncestorOfType<TimelineTabView>() is not null
+                )
                     flashed.Add(target);
             });
             var span = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
 
             ((ISceneLocator)editor).Locate(
-                new SceneLocation { Scene = scene, Range = span, LayerNumber = 3 }, SceneLocateOptions.None);
+                new SceneLocation
+                {
+                    Scene = scene,
+                    Range = span,
+                    LayerNumber = 3,
+                },
+                SceneLocateOptions.None
+            );
 
-            Assert.That(editor.GetRequiredService<IEditorClock>().CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
+            Assert.That(
+                editor.GetRequiredService<IEditorClock>().CurrentTime.Value,
+                Is.EqualTo(MediaTime.FromSeconds(5))
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => flashed.Count > 0, message: "The span was not flashed.");
             Control outline = flashed.Single();
             float scale = timeline.Options.Value.Scale;
@@ -219,16 +286,19 @@ public sealed class SceneLocatorTests
         }
     }
 
-    private static BeutlToolDockable Tool<T>(EditViewModel editor) where T : IToolContext
-        => editor.DockHost.Factory.EnumerateTools().Single(tool => tool.ToolContext is T);
+    private static BeutlToolDockable Tool<T>(EditViewModel editor)
+        where T : IToolContext => editor.DockHost.Factory.EnumerateTools().Single(tool => tool.ToolContext is T);
 
-    private static BeutlToolDockable? ElementProperty(EditViewModel editor, Element element)
-        => editor.DockHost.Factory.EnumerateTools()
-            .SingleOrDefault(tool => tool.ToolContext is ElementPropertyTabViewModel properties && properties.Element.Value == element);
+    private static BeutlToolDockable? ElementProperty(EditViewModel editor, Element element) =>
+        editor
+            .DockHost.Factory.EnumerateTools()
+            .SingleOrDefault(tool =>
+                tool.ToolContext is ElementPropertyTabViewModel properties && properties.Element.Value == element
+            );
 
     // The tool in front of the dock that holds tool.
-    private static IToolContext? FrontTool(BeutlToolDockable tool)
-        => ((tool.Owner as IDock)?.ActiveDockable as BeutlToolDockable)?.ToolContext;
+    private static IToolContext? FrontTool(BeutlToolDockable tool) =>
+        ((tool.Owner as IDock)?.ActiveDockable as BeutlToolDockable)?.ToolContext;
 
     private static Element AddClip(Scene scene, Beutl.Engine.EngineObject obj)
     {

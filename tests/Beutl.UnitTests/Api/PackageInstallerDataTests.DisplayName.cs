@@ -11,22 +11,39 @@ public partial class PackageInstallerDataTests
     public void DisplayName_IsTheStoreNameOfThePackageThatInstalledTheDirectory()
     {
         const string name = "Beutl.Package.DataTest.DisplayName";
-        LocalPackage package = CreateDataPackage(name, [PackageKinds.MaterialTag, PackageKinds.TemplateTag], "1.0.0",
-            [("materials/item.txt", "data"), ("templates/item.txt", "data")]);
+        LocalPackage package = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
+            "1.0.0",
+            [("materials/item.txt", "data"), ("templates/item.txt", "data")]
+        );
         WriteTitledNuspec(package, ReleaseTitle);
         _installer.InstallDataPackage(package);
         PackageDisplayNames.Default.Remember(name, "Neon Titles");
 
         Assert.Multiple(() =>
         {
-            Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(name)), Is.EqualTo("Neon Titles"));
-            Assert.That(PackageInstaller.FindDataPackageDisplayName(MaterialsDirectoryOf(name)), Is.EqualTo("Neon Titles"));
+            Assert.That(
+                PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(name)),
+                Is.EqualTo("Neon Titles")
+            );
+            Assert.That(
+                PackageInstaller.FindDataPackageDisplayName(MaterialsDirectoryOf(name)),
+                Is.EqualTo("Neon Titles")
+            );
             // The way a breadcrumb or a restored tab spells the directory.
             Assert.That(
                 PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(name) + Path.DirectorySeparatorChar),
-                Is.EqualTo("Neon Titles"));
-            Assert.That(PackageInstaller.FindDataPackageDisplayName(Path.Combine(TemplatesDirectoryOf(name), "sub")), Is.Null);
-            Assert.That(PackageInstaller.FindDataPackageDisplayName(BeutlEnvironment.GetTemplatesDirectoryPath()), Is.Null);
+                Is.EqualTo("Neon Titles")
+            );
+            Assert.That(
+                PackageInstaller.FindDataPackageDisplayName(Path.Combine(TemplatesDirectoryOf(name), "sub")),
+                Is.Null
+            );
+            Assert.That(
+                PackageInstaller.FindDataPackageDisplayName(BeutlEnvironment.GetTemplatesDirectoryPath()),
+                Is.Null
+            );
         });
     }
 
@@ -55,8 +72,14 @@ public partial class PackageInstallerDataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(first)), Is.EqualTo("Font Pack"));
-            Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(second)), Is.EqualTo("Lower Thirds"));
+            Assert.That(
+                PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(first)),
+                Is.EqualTo("Font Pack")
+            );
+            Assert.That(
+                PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(second)),
+                Is.EqualTo("Lower Thirds")
+            );
         });
     }
 
@@ -90,7 +113,12 @@ public partial class PackageInstallerDataTests
         Assert.That(new PackageDisplayNames(file).Find(name), Is.Null);
 
         LocalPackage package = CreateDataPackage(name, tag, ("templates/item.txt", "data"));
-        using (PackageInstaller.DataPackageDeployment deployment = _installer.PrepareDataPackage(package, CancellationToken.None))
+        using (
+            PackageInstaller.DataPackageDeployment deployment = _installer.PrepareDataPackage(
+                package,
+                CancellationToken.None
+            )
+        )
         {
             deployment.Commit();
         }
@@ -134,8 +162,9 @@ public partial class PackageInstallerDataTests
         });
     }
 
-    private static void WriteTitledNuspec(LocalPackage package, string title)
-        => File.WriteAllText(
+    private static void WriteTitledNuspec(LocalPackage package, string title) =>
+        File.WriteAllText(
             Path.Combine(package.InstalledPath!, package.Name + ".nuspec"),
-            $"<package><metadata><id>{package.Name}</id><version>{package.Version}</version><title>{title}</title><authors>tests</authors><description>tests</description><tags>{string.Join(' ', package.Tags)}</tags></metadata></package>");
+            $"<package><metadata><id>{package.Name}</id><version>{package.Version}</version><title>{title}</title><authors>tests</authors><description>tests</description><tags>{string.Join(' ', package.Tags)}</tags></metadata></package>"
+        );
 }

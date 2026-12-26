@@ -10,8 +10,7 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.ColorGrading), ResourceType = typeof(GraphicsStrings))]
 public sealed partial class ColorGrading : FilterEffect
 {
-    private const string ShaderSource =
-        """
+    private const string ShaderSource = """
             uniform float exposure; // EV stops (-5 to +5)
             uniform float contrast; // -1 to +1
             uniform float contrastPivot; // typically 0.18 or 0.5
@@ -134,8 +133,7 @@ public sealed partial class ColorGrading : FilterEffect
             }
         """;
 
-    private static readonly SkslSource s_shaderSource =
-        new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_shaderSource = new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
 
     public ColorGrading()
     {
@@ -203,11 +201,8 @@ public sealed partial class ColorGrading : FilterEffect
     [Display(Name = nameof(GraphicsStrings.ColorGrading_Offset), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<GradingColor> Offset { get; } = Property.CreateAnimatable(GradingColor.Zero);
 
-    private static Vector3 ToColorVector(GradingColor value, float minValue = float.NegativeInfinity)
-        => new(
-            Math.Max(value.R, minValue),
-            Math.Max(value.G, minValue),
-            Math.Max(value.B, minValue));
+    private static Vector3 ToColorVector(GradingColor value, float minValue = float.NegativeInfinity) =>
+        new(Math.Max(value.R, minValue), Math.Max(value.G, minValue), Math.Max(value.B, minValue));
 
     public new partial class Resource
     {
@@ -220,9 +215,7 @@ public sealed partial class ColorGrading : FilterEffect
                 (lowRange, highRange) = (highRange, lowRange);
             }
 
-            context.Shader(ShaderDescription.CurrentPixel(
-                s_shaderSource,
-                bindings =>
+            context.Shader(ShaderDescription.CurrentPixel(s_shaderSource, bindings =>
                 {
                     bindings.Uniform("exposure", Exposure);
                     bindings.Uniform("contrast", Contrast / 100f);

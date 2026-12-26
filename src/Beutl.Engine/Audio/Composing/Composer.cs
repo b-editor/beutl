@@ -86,8 +86,8 @@ public partial class Composer : IComposer
         }
     }
 
-    public AudioBuffer? Compose(TimeRange timeRange, CompositionFrame frame)
-        => Compose(timeRange, frame, playbackLatency: null);
+    public AudioBuffer? Compose(TimeRange timeRange, CompositionFrame frame) =>
+        Compose(timeRange, frame, playbackLatency: null);
 
     internal AudioBuffer? Compose(TimeRange timeRange, CompositionFrame frame, int? playbackLatency)
     {
@@ -98,11 +98,9 @@ public partial class Composer : IComposer
             {
                 IsAudioRendering = true;
                 CompositionEligibility eligibility = frame.Eligibility
-                    ?? throw new InvalidOperationException(
-                        "Audio composition requires an eligibility snapshot.");
+                    ?? throw new InvalidOperationException("Audio composition requires an eligibility snapshot.");
 
-                bool contiguous = _previousRange is { } previous
-                    && IsContiguous(previous.End, timeRange.Start);
+                bool contiguous = _previousRange is { } previous && IsContiguous(previous.End, timeRange.Start);
                 if (!contiguous)
                     DiscardRetainedState(_previousEntry);
                 _lastEligibility = eligibility;
@@ -205,8 +203,7 @@ public partial class Composer : IComposer
 
                 var context = new AudioProcessContext(range, SampleRate, _animationSampler, range);
                 var entries = GetRetainedEntries();
-                bool contiguous = _previousRange is { } previous
-                    && IsContiguous(previous.End, range.Start);
+                bool contiguous = _previousRange is { } previous && IsContiguous(previous.End, range.Start);
                 int sampleCount = context.GetSampleCount();
 
                 if (!contiguous)
@@ -233,9 +230,11 @@ public partial class Composer : IComposer
                 _previousEntry.Clear();
                 foreach (var entry in entries)
                 {
-                    if (entry.OutputNodes is { } outputNodes
+                    if (
+                        entry.OutputNodes is { } outputNodes
                         && GetEntryLatency(entry, outputNodes, SampleRate) > 0
-                        && CanFlushEntry(entry))
+                        && CanFlushEntry(entry)
+                    )
                         _previousEntry.Add(entry);
                     else
                         entry.ClearTail();
@@ -314,9 +313,15 @@ public partial class Composer : IComposer
         }
     }
 
-    private void ProcessEntry(AudioNodeEntry entry, AudioProcessContext context, bool isPlayback, List<MixInput> buffers)
+    private void ProcessEntry(
+        AudioNodeEntry entry,
+        AudioProcessContext context,
+        bool isPlayback,
+        List<MixInput> buffers
+    )
     {
-        if (entry.OutputNodes is not { } outputNodes) return;
+        if (entry.OutputNodes is not { } outputNodes)
+            return;
         var latencies = _alignmentLatency > 0 ? GetFixedLatencies(entry) : null;
         for (int i = 0; i < outputNodes.Length; i++)
         {
@@ -352,12 +357,15 @@ public partial class Composer : IComposer
         if (_previousRange is not { } previous)
             return [];
 
-        return _previousEntry.FindAll(entry => entry.OutputNodes is not null && CanDrainEndedEntry(entry, previous.End));
+        return _previousEntry.FindAll(entry =>
+            entry.OutputNodes is not null && CanDrainEndedEntry(entry, previous.End)
+        );
     }
 
-    private bool CanDrainEndedEntry(AudioNodeEntry entry, MediaTime previousEnd)
-        => !_currentEntry.Contains(entry) && CanFlushEntry(entry)
-            && entry.SoundRange.End - previousEnd <= AudioProcessContext.TimestampQuantizationTolerance;
+    private bool CanDrainEndedEntry(AudioNodeEntry entry, MediaTime previousEnd) =>
+        !_currentEntry.Contains(entry)
+        && CanFlushEntry(entry)
+        && entry.SoundRange.End - previousEnd <= AudioProcessContext.TimestampQuantizationTolerance;
 
     private void PromoteEntries(TimeRange timeRange)
     {
@@ -375,9 +383,11 @@ public partial class Composer : IComposer
                 continue;
 
             // A window that is not contiguous has already discarded every previous entry.
-            if (CanFlushEntry(entry)
+            if (
+                CanFlushEntry(entry)
                 && entry.OutputNodes is { } outputNodes
-                && GetEntryLatency(entry, outputNodes, SampleRate) > 0)
+                && GetEntryLatency(entry, outputNodes, SampleRate) > 0
+            )
             {
                 _previousEntry.Add(entry);
             }
@@ -407,7 +417,7 @@ public partial class Composer : IComposer
     {
         MediaTime difference = nextStart - previousEnd;
         return difference >= -AudioProcessContext.TimestampQuantizationTolerance
-               && difference <= AudioProcessContext.TimestampQuantizationTolerance;
+            && difference <= AudioProcessContext.TimestampQuantizationTolerance;
     }
 
     private bool CanFlushEntry(AudioNodeEntry entry)
@@ -449,8 +459,11 @@ public partial class Composer : IComposer
                 throw new InvalidOperationException("Audio buffer channel count does not match the composer layout.");
             firstBuffer ??= buffer;
         }
-        var mixedBuffer = new AudioBuffer(firstBuffer?.SampleRate ?? SampleRate, ChannelLayout.ChannelCount,
-            firstBuffer?.SampleCount ?? windowSamples);
+        var mixedBuffer = new AudioBuffer(
+            firstBuffer?.SampleRate ?? SampleRate,
+            ChannelLayout.ChannelCount,
+            firstBuffer?.SampleCount ?? windowSamples
+        );
 
         // Dispose the mix buffer rather than leak it if a (possibly disposed) source read throws.
         try
@@ -468,7 +481,8 @@ public partial class Composer : IComposer
                 for (int ch = 0; ch < mixedBuffer.ChannelCount; ch++)
                 {
                     Span<float> mixedChannel = mixedBuffer.GetChannelData(ch);
-                    ReadOnlySpan<float> sourceChannel = buffer != null ? buffer.GetChannelData(ch)[..sampleCount] : default;
+                    ReadOnlySpan<float> sourceChannel =
+                        buffer != null ? buffer.GetChannelData(ch)[..sampleCount] : default;
                     for (int i = 0; i < sampleCount; i++)
                     {
                         mixedChannel[i] += sourceChannel[i];
@@ -485,8 +499,7 @@ public partial class Composer : IComposer
         }
     }
 
-    private void ApplyMasterEffects(AudioBuffer buffer)
-        => ApplyMasterStage(buffer, MasterGain, ClampsToFullScale);
+    private void ApplyMasterEffects(AudioBuffer buffer) => ApplyMasterStage(buffer, MasterGain, ClampsToFullScale);
 
     // The master stage of a mix, also applied by waveform previews that process a sound without a composer.
     internal static void ApplyMasterStage(AudioBuffer buffer, float gain, bool clampToFullScale)

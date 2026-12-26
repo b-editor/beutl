@@ -21,7 +21,8 @@ internal static class FilterEffectOrder
                     break;
 
                 // A drawable's own effect holds the chain; around a drawable inside it, it acts on that drawable too.
-                case Drawable drawable when drawable.FilterEffect.Value is { } outer && !ReferenceEquals(outer, current):
+                case Drawable drawable
+                    when drawable.FilterEffect.Value is { } outer && !ReferenceEquals(outer, current):
                     AddWithChildren(after, outer);
                     break;
             }

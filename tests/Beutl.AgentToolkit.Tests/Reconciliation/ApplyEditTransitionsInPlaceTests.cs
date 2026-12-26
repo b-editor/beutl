@@ -50,12 +50,18 @@ public sealed class ApplyEditTransitionsInPlaceTests
         };
         element.EnterTransition.Value = enter;
         element.ExitTransition.Value = exit;
-        return new Fixture { Scene = scene, Element = element, Enter = enter, Exit = exit };
+        return new Fixture
+        {
+            Scene = scene,
+            Element = element,
+            Enter = enter,
+            Exit = exit,
+        };
     }
 
     // The document as an agent sends it back: the text of what it read.
-    private static JsonObject ReadAsText(AgentToolkitTestSession session, Scene scene)
-        => (JsonObject)JsonNode.Parse(session.Documents.Read(scene).ToJsonString())!;
+    private static JsonObject ReadAsText(AgentToolkitTestSession session, Scene scene) =>
+        (JsonObject)JsonNode.Parse(session.Documents.Read(scene).ToJsonString())!;
 
     private static JsonObject ElementEntry(JsonObject document) => document["Elements"]![0]!.AsObject();
 
@@ -64,8 +70,11 @@ public sealed class ApplyEditTransitionsInPlaceTests
     {
         return
         [
-            .. session.History.PeekUndo()?.Operations.OfType<IUpdatePropertyValueOperation>()
-                .Select(update => (update.Object, update.PropertyPath.Split('.')[^1])) ?? []
+            .. session
+                .History.PeekUndo()
+                ?.Operations.OfType<IUpdatePropertyValueOperation>()
+                .Select(update => (update.Object, update.PropertyPath.Split('.')[^1]))
+                ?? [],
         ];
     }
 
@@ -90,7 +99,9 @@ public sealed class ApplyEditTransitionsInPlaceTests
             entry.Remove("Id");
         }
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         JsonObject readBack = ElementEntry(ReadAsText(session, scene))[nameof(Element.EnterTransition)]!.AsObject();
         Assert.Multiple(() =>
@@ -135,13 +146,21 @@ public sealed class ApplyEditTransitionsInPlaceTests
             entry[nameof(DipToColorTransition.Color)] = "Blue";
         }
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-            Assert.That(enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value, Is.SameAs(transition));
-            Assert.That(enter ? fixture.Element.ExitTransition.Value : fixture.Element.EnterTransition.Value, Is.SameAs(other));
+            Assert.That(
+                enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value,
+                Is.SameAs(transition)
+            );
+            Assert.That(
+                enter ? fixture.Element.ExitTransition.Value : fixture.Element.EnterTransition.Value,
+                Is.SameAs(other)
+            );
             ClipTransition held = enter ? fixture.CurrentEnter : fixture.CurrentExit;
             Assert.That(held.Duration.Value, Is.EqualTo(duration), "Duration was left out.");
             Assert.That(held.TimeRange.Value, Is.EqualTo(fixture.Element.Range));
@@ -157,12 +176,21 @@ public sealed class ApplyEditTransitionsInPlaceTests
             // Only the value the entry changes is recorded, on the transition itself.
             Assert.That(
                 UpdatedProperties(session),
-                Is.EqualTo(new (CoreObject, string)[] { (transition, enter ? nameof(WipeTransition.Direction) : nameof(DipToColorTransition.Color)) }));
+                Is.EqualTo(
+                    new (CoreObject, string)[]
+                    {
+                        (transition, enter ? nameof(WipeTransition.Direction) : nameof(DipToColorTransition.Color)),
+                    }
+                )
+            );
             Assert.That(session.History.PeekUndo()!.Operations, Has.Count.EqualTo(1));
         });
 
         Assert.That(session.History.Undo(), Is.True);
-        Assert.That(enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value, Is.SameAs(transition));
+        Assert.That(
+            enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value,
+            Is.SameAs(transition)
+        );
         if (enter)
         {
             Assert.That(fixture.CurrentEnter.Direction.Value, Is.EqualTo(ClipTransitionDirection.RightToLeft));
@@ -173,10 +201,16 @@ public sealed class ApplyEditTransitionsInPlaceTests
         }
 
         Assert.That(session.History.Redo(), Is.True);
-        Assert.That(enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value, Is.SameAs(transition));
         Assert.That(
-            enter ? fixture.CurrentEnter.Direction.Value == ClipTransitionDirection.TopToBottom : fixture.CurrentExit.Color.Value == Colors.Blue,
-            Is.True);
+            enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value,
+            Is.SameAs(transition)
+        );
+        Assert.That(
+            enter
+                ? fixture.CurrentEnter.Direction.Value == ClipTransitionDirection.TopToBottom
+                : fixture.CurrentExit.Color.Value == Colors.Blue,
+            Is.True
+        );
     }
 
     // The issue's other outcome: nothing differs but the left out value, so nothing is applied and nothing is recorded.
@@ -188,7 +222,9 @@ public sealed class ApplyEditTransitionsInPlaceTests
         JsonObject desired = ReadAsText(session, fixture.Scene);
         ElementEntry(desired)[nameof(Element.EnterTransition)]!.AsObject().Remove(nameof(ClipTransition.Duration));
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -211,7 +247,9 @@ public sealed class ApplyEditTransitionsInPlaceTests
         ElementEntry(desired)[nameof(Element.EnterTransition)]![nameof(ClipTransition.Duration)] = "00:00:01";
         ElementEntry(desired)[nameof(Element.ExitTransition)]![nameof(ClipTransition.Duration)] = "00:00:03";
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -222,11 +260,14 @@ public sealed class ApplyEditTransitionsInPlaceTests
             Assert.That(fixture.CurrentExit.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
             Assert.That(
                 UpdatedProperties(session),
-                Is.EquivalentTo(new (CoreObject, string)[]
-                {
-                    (fixture.Enter, nameof(ClipTransition.Duration)),
-                    (fixture.Exit, nameof(ClipTransition.Duration)),
-                }));
+                Is.EquivalentTo(
+                    new (CoreObject, string)[]
+                    {
+                        (fixture.Enter, nameof(ClipTransition.Duration)),
+                        (fixture.Exit, nameof(ClipTransition.Duration)),
+                    }
+                )
+            );
             Assert.That(session.History.PeekUndo()!.Operations, Has.Count.EqualTo(2));
             Assert.That(edited, Is.GreaterThan(0), "The element raised no Edited, so a preview would not refresh.");
         });
@@ -246,16 +287,24 @@ public sealed class ApplyEditTransitionsInPlaceTests
         Fixture fixture = CreateFixture();
         using var session = new AgentToolkitTestSession(fixture.Scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject
-            {
-                ["Elements"] = new JsonArray(new JsonObject
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: new JsonObject
                 {
-                    ["Id"] = fixture.Element.Id.Value.ToString(),
-                    [nameof(Element.ExitTransition)] = new JsonObject { [nameof(ClipTransition.Duration)] = "00:00:01" },
-                })
-            },
-            schemaVersion: SchemaVersion.Current);
+                    ["Elements"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["Id"] = fixture.Element.Id.Value.ToString(),
+                            [nameof(Element.ExitTransition)] = new JsonObject
+                            {
+                                [nameof(ClipTransition.Duration)] = "00:00:01",
+                            },
+                        }
+                    ),
+                },
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.Multiple(() =>
         {
@@ -264,7 +313,10 @@ public sealed class ApplyEditTransitionsInPlaceTests
             Assert.That(fixture.Element.EnterTransition.Value, Is.SameAs(fixture.Enter));
             Assert.That(fixture.CurrentExit.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That(fixture.CurrentExit.Color.Value, Is.EqualTo(Colors.Red));
-            Assert.That(UpdatedProperties(session), Is.EqualTo(new (CoreObject, string)[] { (fixture.Exit, nameof(ClipTransition.Duration)) }));
+            Assert.That(
+                UpdatedProperties(session),
+                Is.EqualTo(new (CoreObject, string)[] { (fixture.Exit, nameof(ClipTransition.Duration)) })
+            );
             Assert.That(session.History.PeekUndo()!.Operations, Has.Count.EqualTo(1));
         });
     }
@@ -287,7 +339,9 @@ public sealed class ApplyEditTransitionsInPlaceTests
             [nameof(ClipTransition.Duration)] = "00:00:01",
         };
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         ClipTransition? applied = enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value;
         Assert.Multiple(() =>
@@ -296,14 +350,23 @@ public sealed class ApplyEditTransitionsInPlaceTests
             Assert.That(applied, Is.TypeOf<CrossDissolveTransition>());
             Assert.That(applied, Is.Not.SameAs(old));
             Assert.That(applied!.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
-            Assert.That(enter ? fixture.Element.ExitTransition.Value : fixture.Element.EnterTransition.Value, Is.SameAs(other));
+            Assert.That(
+                enter ? fixture.Element.ExitTransition.Value : fixture.Element.EnterTransition.Value,
+                Is.SameAs(other)
+            );
             Assert.That(session.History.PeekUndo()!.Operations, Has.Count.EqualTo(1));
         });
 
         Assert.That(session.History.Undo(), Is.True);
-        Assert.That(enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value, Is.SameAs(old));
+        Assert.That(
+            enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value,
+            Is.SameAs(old)
+        );
         Assert.That(session.History.Redo(), Is.True);
-        Assert.That(enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value, Is.SameAs(applied));
+        Assert.That(
+            enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value,
+            Is.SameAs(applied)
+        );
     }
 
     // A transition the document leaves out is cleared, and undo puts the same transition back.
@@ -320,18 +383,26 @@ public sealed class ApplyEditTransitionsInPlaceTests
         JsonObject desired = ReadAsText(session, fixture.Scene);
         ElementEntry(desired).Remove(member);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value, Is.Null);
-            Assert.That(enter ? fixture.Element.ExitTransition.Value : fixture.Element.EnterTransition.Value, Is.SameAs(other));
+            Assert.That(
+                enter ? fixture.Element.ExitTransition.Value : fixture.Element.EnterTransition.Value,
+                Is.SameAs(other)
+            );
             Assert.That(session.History.PeekUndo()!.Operations, Has.Count.EqualTo(1));
         });
 
         Assert.That(session.History.Undo(), Is.True);
-        Assert.That(enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value, Is.SameAs(old));
+        Assert.That(
+            enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value,
+            Is.SameAs(old)
+        );
         Assert.That(session.History.Redo(), Is.True);
         Assert.That(enter ? fixture.Element.EnterTransition.Value : fixture.Element.ExitTransition.Value, Is.Null);
     }
@@ -343,9 +414,9 @@ public sealed class ApplyEditTransitionsInPlaceTests
         Fixture fixture = CreateFixture();
         using var session = new AgentToolkitTestSession(fixture.Scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            desired: ReadAsText(session, fixture.Scene),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: ReadAsText(session, fixture.Scene), schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -367,7 +438,9 @@ public sealed class ApplyEditTransitionsInPlaceTests
         ElementEntry(desired)[nameof(Element.Start)] = "00:00:01";
         ElementEntry(desired)[nameof(Element.EnterTransition)]![nameof(ClipTransition.Duration)] = "00:00:01";
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {

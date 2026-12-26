@@ -151,16 +151,14 @@ internal sealed class RenderExecutionSessionToken
         _activeFacade = null;
     }
 
-    public bool IsActiveCanvas(ImmediateCanvas canvas)
-        => _active && ReferenceEquals(_activeCanvas, canvas);
+    public bool IsActiveCanvas(ImmediateCanvas canvas) => _active && ReferenceEquals(_activeCanvas, canvas);
 
     public ImmediateCanvas GetActiveCanvas(RenderCallbackCanvas facade)
     {
         ThrowIfInactive();
         if (_activeCanvas is null || !ReferenceEquals(_activeFacade, facade))
         {
-            throw new InvalidOperationException(
-                "The operation must run while this callback canvas facade is active.");
+            throw new InvalidOperationException("The operation must run while this callback canvas facade is active.");
         }
 
         return _activeCanvas;
@@ -172,7 +170,8 @@ internal sealed class RenderExecutionSessionToken
         if (!ReferenceEquals(_activeCanvas, canvas) || _activeFacade is null)
         {
             throw new InvalidOperationException(
-                "An execution input may be drawn only on the active same-session callback canvas.");
+                "An execution input may be drawn only on the active same-session callback canvas."
+            );
         }
     }
 
@@ -188,8 +187,7 @@ internal sealed class RenderExecutionSessionToken
         ArgumentNullException.ThrowIfNull(resource);
         ArgumentNullException.ThrowIfNull(use);
 
-        Dictionary<object, int> authorizedResources = _authorizedResources ??=
-            new(ReferenceEqualityComparer.Instance);
+        Dictionary<object, int> authorizedResources = _authorizedResources ??= new(ReferenceEqualityComparer.Instance);
         authorizedResources.TryGetValue(resource, out int count);
         authorizedResources[resource] = count + 1;
         try
@@ -208,7 +206,8 @@ internal sealed class RenderExecutionSessionToken
     public void UseResource<T>(
         RenderResource<T> resource,
         IReadOnlyList<RenderResourceBinding> declaredResources,
-        Action<T> use)
+        Action<T> use
+    )
         where T : class
     {
         ThrowIfInactive();
@@ -227,9 +226,7 @@ internal sealed class RenderExecutionSessionToken
         throw new InvalidOperationException("The render resource was not declared by this operation.");
     }
 
-    public void UseResources(
-        IReadOnlyList<RenderResource> resources,
-        Action use)
+    public void UseResources(IReadOnlyList<RenderResource> resources, Action use)
     {
         ThrowIfInactive();
         ArgumentNullException.ThrowIfNull(resources);
@@ -245,20 +242,19 @@ internal sealed class RenderExecutionSessionToken
             }
 
             RenderResource resource = resources[index];
-            resource.Registry.UseUntyped(
-                resource,
-                value =>
-                {
-                    AuthorizeResource(value, () => UseResourceAt(index + 1));
-                    return true;
-                });
+            resource.Registry.UseUntyped(resource, value =>
+            {
+                AuthorizeResource(value, () => UseResourceAt(index + 1));
+                return true;
+            });
         }
     }
 
     public void UseResource<T>(
         RenderResourceSlot<T> slot,
         IReadOnlyList<RenderResourceBinding> declaredResources,
-        Action<T> use)
+        Action<T> use
+    )
         where T : class
     {
         ThrowIfInactive();
@@ -276,23 +272,19 @@ internal sealed class RenderExecutionSessionToken
             return;
         }
 
-        throw new KeyNotFoundException(
-            "No resource was bound to the requested slot for this execution callback.");
+        throw new KeyNotFoundException("No resource was bound to the requested slot for this execution callback.");
     }
 
-    public bool IsResourceAuthorized(object resource)
-        => _active && _authorizedResources?.ContainsKey(resource) == true;
+    public bool IsResourceAuthorized(object resource) => _active && _authorizedResources?.ContainsKey(resource) == true;
 
     private void UseResourceCore<T>(RenderResource<T> resource, Action<T> use)
         where T : class
     {
-        resource.Registry.Use(
-            resource,
-            value =>
-            {
-                AuthorizeResource(value, () => use(value));
-                return true;
-            });
+        resource.Registry.Use(resource, value =>
+        {
+            AuthorizeResource(value, () => use(value));
+            return true;
+        });
     }
 
     private void RestoreDrawableBrushMaterializer()
@@ -301,5 +293,4 @@ internal sealed class RenderExecutionSessionToken
             canvas.DrawableBrushMaterializer = _previousDrawableBrushMaterializer;
         _previousDrawableBrushMaterializer = null;
     }
-
 }

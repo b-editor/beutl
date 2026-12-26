@@ -10,19 +10,16 @@ internal partial class VersionControlCoordinator
     {
         using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
-            _lifetimeCancellation.Token);
+            _lifetimeCancellation.Token
+        );
         // A probe that a newer one overtook leaves IsGitAvailable to the newer one.
         object probe = new();
         _latestAvailabilityProbe = probe;
-        GitAvailability availability = await _installationLocator.LocateAsync(
-            linkedCancellation.Token);
+        GitAvailability availability = await _installationLocator.LocateAsync(linkedCancellation.Token);
         linkedCancellation.Token.ThrowIfCancellationRequested();
         if (!_disposed && ReferenceEquals(_latestAvailabilityProbe, probe))
         {
-            SetState(_state with
-            {
-                IsGitAvailable = availability.State == GitAvailabilityState.Installed,
-            });
+            SetState(_state with { IsGitAvailable = availability.State == GitAvailabilityState.Installed });
         }
 
         return availability;
@@ -43,9 +40,7 @@ internal partial class VersionControlCoordinator
         {
             await GetAvailabilityCoreAsync(_lifetimeCancellation.Token);
         }
-        catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested) { }
         catch (Exception ex)
         {
             if (!_disposed)
@@ -77,9 +72,7 @@ internal partial class VersionControlCoordinator
         }
 
         CaptureUseLfsWhenAvailableChange();
-        if (executablePathChanged
-            && TrackedProject is not null
-            && _state.OwnedService?.Repository is null)
+        if (executablePathChanged && TrackedProject is not null && _state.OwnedService?.Repository is null)
         {
             _rediscoveryRequested = true;
         }
@@ -118,9 +111,11 @@ internal partial class VersionControlCoordinator
 
     private void StartConfigurationActivation()
     {
-        if (_configurationActivationRunning
+        if (
+            _configurationActivationRunning
             || _disposed
-            || !(_rediscoveryRequested || _repositoryHygieneConfigurationDirty))
+            || !(_rediscoveryRequested || _repositoryHygieneConfigurationDirty)
+        )
         {
             return;
         }
@@ -157,7 +152,8 @@ internal partial class VersionControlCoordinator
         }
         catch (Exception ex)
             when (ex is OperationCanceledException or VersionControlLifecycleUnavailableException
-                  || ex is ObjectDisposedException && _disposed)
+                || ex is ObjectDisposedException && _disposed
+            )
         {
             // A close or the disposal stopped the changes. A close that leaves the project open starts
             // them again.
@@ -176,8 +172,9 @@ internal partial class VersionControlCoordinator
     // so a change that arrives meanwhile sets it again and the caller runs once more.
     private async Task<bool> ApplyConfigurationChangeAsync(CancellationToken cancellationToken)
     {
-        IProjectVersionControlBackend? trackedService =
-            _state.OwnedService is { Repository: not null } owned ? owned : null;
+        IProjectVersionControlBackend? trackedService = _state.OwnedService is { Repository: not null } owned
+            ? owned
+            : null;
         // A tracked backend picks up a new executable itself; an activation applies the current LFS setting.
         bool pending = trackedService is null ? _rediscoveryRequested : _repositoryHygieneConfigurationDirty;
         _rediscoveryRequested = false;
@@ -193,11 +190,10 @@ internal partial class VersionControlCoordinator
             {
                 await trackedService.EnsureRepositoryHygieneAsync(cancellationToken);
             }
-            else if (ActivateProject(
-                         project,
-                         newProject: false,
-                         preparedNewProject: null,
-                         cancellationToken) is { } activation)
+            else if (
+                ActivateProject(project, newProject: false, preparedNewProject: null, cancellationToken) is
+                { } activation
+            )
             {
                 await activation.Completion;
             }
@@ -222,6 +218,5 @@ internal partial class VersionControlCoordinator
         return true;
     }
 
-    private static string? NormalizeGitExecutablePath(string? path)
-        => string.IsNullOrWhiteSpace(path) ? null : path;
+    private static string? NormalizeGitExecutablePath(string? path) => string.IsNullOrWhiteSpace(path) ? null : path;
 }

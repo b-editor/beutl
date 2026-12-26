@@ -38,13 +38,15 @@ public class GraphEditorContextMenuTests
             ["EaseOut"] = (Key.F9, command),
             ["Velocity"] = (Key.K, command | KeyModifiers.Shift),
             ["DistributeEvenly"] = (Key.D, KeyModifiers.Alt),
-            ["Reverse"] = (Key.R, KeyModifiers.Alt)
+            ["Reverse"] = (Key.R, KeyModifiers.Alt),
         };
         Assert.Multiple(() =>
         {
             foreach (var (tag, gesture) in expected)
             {
-                FAMenuFlyoutItem item = graph.BackgroundMenu.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Tag, tag));
+                FAMenuFlyoutItem item = graph
+                    .BackgroundMenu.Items.OfType<FAMenuFlyoutItem>()
+                    .Single(item => Equals(item.Tag, tag));
                 Assert.That(item.InputGesture, Is.Not.Null, tag);
                 Assert.That(item.InputGesture?.Key, Is.EqualTo(gesture.Key), tag);
                 Assert.That(item.InputGesture?.KeyModifiers, Is.EqualTo(gesture.Modifiers), tag);
@@ -68,8 +70,11 @@ public class GraphEditorContextMenuTests
         try
         {
             HeadlessTestHelpers.Render(3);
-            Assert.That(ToolTip.GetTip(button), Is.InstanceOf<Control>(),
-                "The localized label and shortcut must be displayed separately in the tooltip.");
+            Assert.That(
+                ToolTip.GetTip(button),
+                Is.InstanceOf<Control>(),
+                "The localized label and shortcut must be displayed separately in the tooltip."
+            );
             var content = (Control)ToolTip.GetTip(button)!;
             TextBlock[] text = content.GetVisualDescendants().OfType<TextBlock>().ToArray();
             Assert.That(text.Select(block => block.Text), Is.EqualTo(new[] { label, shortcut }));
@@ -99,8 +104,11 @@ public class GraphEditorContextMenuTests
         AvaloniaPath handle = graph.Handle(tag);
         AvaloniaPath keyFrame = graph.KeyFrame(expected);
         Point position = handle.TranslatePoint(default, graph.Window)!.Value;
-        Assert.That(graph.HitTest(position), Is.SameAs(handle),
-            "The control point must cover the keyframe to reproduce the regression.");
+        Assert.That(
+            graph.HitTest(position),
+            Is.SameAs(handle),
+            "The control point must cover the keyframe to reproduce the regression."
+        );
 
         graph.RightClick(position);
 
@@ -114,9 +122,13 @@ public class GraphEditorContextMenuTests
 
         FAMenuFlyout menu = (FAMenuFlyout)keyFrame.ContextFlyout!;
         var model = (GraphEditorKeyFrameViewModel)keyFrame.DataContext!;
-        Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
-            Is.EqualTo(new[] { Strings.Copy, Strings.Paste, Strings.Delete }));
-        FAMenuFlyoutItem delete = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.Delete));
+        Assert.That(
+            menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
+            Is.EqualTo(new[] { Strings.Copy, Strings.Paste, Strings.Delete })
+        );
+        FAMenuFlyoutItem delete = menu
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Single(item => Equals(item.Text, Strings.Delete));
         Assert.That(delete.Command, Is.SameAs(model.RemoveCommand));
         delete.Command!.Execute(delete.CommandParameter);
         HeadlessTestHelpers.Render();
@@ -197,17 +209,30 @@ public class GraphEditorContextMenuTests
         public FAMenuFlyout BackgroundMenu => (FAMenuFlyout)View.FindControl<Panel>("graphPanel")!.ContextFlyout!;
 
         public static async Task<GraphScope> CreateAsync(
-            bool light = false, bool separateHandles = false, bool selectAll = true, MediaTime elementStart = default,
-            Func<PointerWheelEventArgs, bool>? scrollDetector = null)
+            bool light = false,
+            bool separateHandles = false,
+            bool selectAll = true,
+            MediaTime elementStart = default,
+            Func<PointerWheelEventArgs, bool>? scrollDetector = null
+        )
         {
             (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("graph-context");
             var animation = new KeyFrameAnimation<float>();
-            var first = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 100 } };
+            var first = new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(0.5) },
+                Value = { Value = 100 },
+            };
             var second = new KeyFrame<float>
             {
                 KeyTime = { Value = MediaTime.FromSeconds(1.5) },
                 Value = { Value = 500 },
-                Easing = { Value = separateHandles ? new SplineEasing(0.25f, 0.25f, 0.75f, 0.75f) : new SplineEasing(0, 0, 1, 1) }
+                Easing =
+                {
+                    Value = separateHandles
+                        ? new SplineEasing(0.25f, 0.25f, 0.75f, 0.75f)
+                        : new SplineEasing(0, 0, 1, 1),
+                },
             };
             animation.KeyFrames.Add(first);
             animation.KeyFrames.Add(second);
@@ -216,7 +241,8 @@ public class GraphEditorContextMenuTests
             await TestShell.AddElementAsync(editor, () => shape, elementStart, MediaTime.FromSeconds(2));
             var model = new GraphEditorViewModel(editor, animation, scene.Children.Single());
             model.Options.Value = model.Options.Value with { Scale = 1, Offset = System.Numerics.Vector2.Zero };
-            if (selectAll) model.SelectedView.Value!.SetSelection(animation.KeyFrames);
+            if (selectAll)
+                model.SelectedView.Value!.SetSelection(animation.KeyFrames);
             var view = scrollDetector == null ? new GraphEditorView() : new GraphEditorView(scrollDetector);
             view.DataContext = model;
             var window = new Window
@@ -224,7 +250,7 @@ public class GraphEditorContextMenuTests
                 Content = view,
                 Width = 640,
                 Height = 420,
-                RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+                RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
             };
             window.Show();
             HeadlessTestHelpers.Render();
@@ -235,17 +261,27 @@ public class GraphEditorContextMenuTests
                 Second = second,
                 Model = model,
                 View = view,
-                Window = window
+                Window = window,
             };
         }
 
-        public AvaloniaPath Handle(string tag) => View.GetVisualDescendants().OfType<AvaloniaPath>()
-            .Single(path => Equals(path.Tag, tag)
-                && path.DataContext is GraphEditorKeyFrameViewModel model && model.Model == Second);
+        public AvaloniaPath Handle(string tag) =>
+            View.GetVisualDescendants()
+                .OfType<AvaloniaPath>()
+                .Single(path =>
+                    Equals(path.Tag, tag)
+                    && path.DataContext is GraphEditorKeyFrameViewModel model
+                    && model.Model == Second
+                );
 
-        public AvaloniaPath KeyFrame(IKeyFrame keyFrame) => View.GetVisualDescendants().OfType<AvaloniaPath>()
-            .Single(path => path.Name == "KeyTimeIcon"
-                && path.DataContext is GraphEditorKeyFrameViewModel model && model.Model == keyFrame);
+        public AvaloniaPath KeyFrame(IKeyFrame keyFrame) =>
+            View.GetVisualDescendants()
+                .OfType<AvaloniaPath>()
+                .Single(path =>
+                    path.Name == "KeyTimeIcon"
+                    && path.DataContext is GraphEditorKeyFrameViewModel model
+                    && model.Model == keyFrame
+                );
 
         // Avalonia answers a hit test from the compositor's readback of a rendered frame, and answers
         // null for the whole window until one exists. The tick forced right after Show often precedes
@@ -263,11 +299,14 @@ public class GraphEditorContextMenuTests
             return Window.InputHitTest(position);
         }
 
-        public static RawInputModifiers CommandModifier => KeyGestureHelper.GetCommandModifier() == KeyModifiers.Meta
-            ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        public static RawInputModifiers CommandModifier =>
+            KeyGestureHelper.GetCommandModifier() == KeyModifiers.Meta
+                ? RawInputModifiers.Meta
+                : RawInputModifiers.Control;
 
         // The value as JSON, to compare it before and after an edit.
-        public static string Snapshot(ICoreSerializable value) => CoreSerializer.SerializeToJsonObject(value).ToJsonString();
+        public static string Snapshot(ICoreSerializable value) =>
+            CoreSerializer.SerializeToJsonObject(value).ToJsonString();
 
         // Where the key is drawn on the selected channel, in window coordinates.
         public Point Position(IKeyFrame key)
@@ -322,8 +361,12 @@ public class GraphEditorContextMenuTests
         public void Dispose()
         {
             BackgroundMenu.Hide();
-            foreach (FAMenuFlyout menu in View.GetVisualDescendants().OfType<Control>()
-                         .Select(control => control.ContextFlyout).OfType<FAMenuFlyout>())
+            foreach (
+                FAMenuFlyout menu in View.GetVisualDescendants()
+                    .OfType<Control>()
+                    .Select(control => control.ContextFlyout)
+                    .OfType<FAMenuFlyout>()
+            )
                 menu.Hide();
             View.DataContext = null;
             Window.Close();

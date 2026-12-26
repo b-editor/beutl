@@ -34,16 +34,24 @@ public sealed class EncodingStrideTests
     }
 
     [Test]
-    public async Task LosslessEncodingPreservesEveryRow(
-        [Values(64, 854, 1366)] int width, [Values] bool hdr)
+    public async Task LosslessEncodingPreservesEveryRow([Values(64, 854, 1366)] int width, [Values] bool hdr)
     {
         const int height = 24;
         string outputPath = Path.Combine(_workDir, "columns.mkv");
         FFmpegEncodingController controller = FFmpegTestHelpers.CreateLosslessController(
-            outputPath, new PixelSize(width, height), new PixelSize(width, height), hdr);
+            outputPath,
+            new PixelSize(width, height),
+            new PixelSize(width, height),
+            hdr
+        );
 
-        using (var frame = MediaFrame.CreateVideoFrame(
-            width, height, hdr ? AVPixelFormat.AV_PIX_FMT_RGBA64LE : AVPixelFormat.AV_PIX_FMT_BGRA))
+        using (
+            var frame = MediaFrame.CreateVideoFrame(
+                width,
+                height,
+                hdr ? AVPixelFormat.AV_PIX_FMT_RGBA64LE : AVPixelFormat.AV_PIX_FMT_BGRA
+            )
+        )
         {
             int packedRowBytes = width * (hdr ? 8 : 4);
             TestContext.WriteLine($"Input row: {packedRowBytes} bytes; FFmpeg stride: {frame.Linesize[0]} bytes.");
@@ -55,8 +63,16 @@ public sealed class EncodingStrideTests
 
         await controller.Encode(frames, samples, CancellationToken.None);
 
-        using var bitmapReader = new FFmpegReader(outputPath, new MediaOptions(MediaMode.Video), new FFmpegDecodingSettings());
-        using var spanReader = new FFmpegReader(outputPath, new MediaOptions(MediaMode.Video), new FFmpegDecodingSettings());
+        using var bitmapReader = new FFmpegReader(
+            outputPath,
+            new MediaOptions(MediaMode.Video),
+            new FFmpegDecodingSettings()
+        );
+        using var spanReader = new FFmpegReader(
+            outputPath,
+            new MediaOptions(MediaMode.Video),
+            new FFmpegDecodingSettings()
+        );
         Assert.That(bitmapReader.IsHdr, Is.EqualTo(hdr));
         int bytesPerPixel = hdr ? 8 : 4;
         var pixels = new byte[width * height * bytesPerPixel];
@@ -73,7 +89,10 @@ public sealed class EncodingStrideTests
             Assert.That(actual.BytesPerPixel, Is.EqualTo(bytesPerPixel));
 
             Array.Fill(pixels, (byte)0xCD);
-            Assert.That(spanReader.ReadVideo(0, pixels.AsSpan(0, pixels.Length - 1), out VideoFrameInfo required), Is.False);
+            Assert.That(
+                spanReader.ReadVideo(0, pixels.AsSpan(0, pixels.Length - 1), out VideoFrameInfo required),
+                Is.False
+            );
             Assert.That(required.DataLength, Is.EqualTo(pixels.Length));
             Assert.That(pixels, Is.All.EqualTo((byte)0xCD), "A short IPC buffer must remain untouched.");
 
@@ -82,10 +101,18 @@ public sealed class EncodingStrideTests
 
             for (int row = 0; row < height; row++)
             {
-                Assert.That(expected.GetRow(row).SequenceEqual(actual.GetRow(row)), Is.True,
-                    $"Bitmap row {row} differs from the rendered pixels.");
-                Assert.That(expected.GetRow(row).SequenceEqual(pixels.AsSpan(row * width * bytesPerPixel, width * bytesPerPixel)), Is.True,
-                    $"IPC row {row} differs from the rendered pixels.");
+                Assert.That(
+                    expected.GetRow(row).SequenceEqual(actual.GetRow(row)),
+                    Is.True,
+                    $"Bitmap row {row} differs from the rendered pixels."
+                );
+                Assert.That(
+                    expected
+                        .GetRow(row)
+                        .SequenceEqual(pixels.AsSpan(row * width * bytesPerPixel, width * bytesPerPixel)),
+                    Is.True,
+                    $"IPC row {row} differs from the rendered pixels."
+                );
             }
         }
     }
@@ -125,8 +152,6 @@ public sealed class EncodingStrideTests
             return bitmap;
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

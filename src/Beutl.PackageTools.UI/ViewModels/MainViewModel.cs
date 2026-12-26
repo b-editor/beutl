@@ -33,29 +33,28 @@ public class MainViewModel : IAsyncDisposable
     private volatile bool _startBeutlWhenClosed;
 
     public MainViewModel(GlobalConfiguration configuration)
-        : this(new HttpClient(), configuration)
-    {
-    }
+        : this(new HttpClient(), configuration) { }
 
     // This standalone package-tools process owns its own extension provider; it never
     // loads editor extensions, so a fresh instance is sufficient for the API resource graph.
     private MainViewModel(HttpClient httpClient, GlobalConfiguration configuration)
         : this(
             httpClient,
-            new BeutlApiApplication(httpClient, new ExtensionProvider(configuration.ExtensionConfig), configuration.ViewConfig, configuration.UpdateConfig),
+            new BeutlApiApplication(
+                httpClient,
+                new ExtensionProvider(configuration.ExtensionConfig),
+                configuration.ViewConfig,
+                configuration.UpdateConfig
+            ),
             new ChangesModel(),
-            [
-                .. Process.GetProcessesByName("Beutl"),
-                .. Process.GetProcessesByName("beutl")
-            ],
+            [.. Process.GetProcessesByName("Beutl"), .. Process.GetProcessesByName("beutl")],
             [
                 .. Process.GetProcessesByName("Beutl.PackageTools"),
                 .. Process.GetProcessesByName("Beutl.PackageTools.UI"),
                 .. Process.GetProcessesByName("beutl-pkg"),
             ],
-            startsAutomatically: ParseArgs().Restart)
-    {
-    }
+            startsAutomatically: ParseArgs().Restart
+        ) { }
 
     // startsAutomatically is true when Beutl is restarting (see StartsAutomatically). startBeutl starts Beutl
     // when the user asks for it at the end; by default the Beutl beside these tools.
@@ -69,7 +68,8 @@ public class MainViewModel : IAsyncDisposable
         Action? cancelPendingRequests = null,
         Func<ValueTask>? disposeResources = null,
         bool startsAutomatically = false,
-        Action? startBeutl = null)
+        Action? startBeutl = null
+    )
     {
         _httpClient = httpClient;
         _app = app;
@@ -82,7 +82,8 @@ public class MainViewModel : IAsyncDisposable
         Func<ValueTask> dispose = disposeResources ?? DisposeOwnedResources;
         _operationLifetime = new AsyncOperationLifetime(
             cancelPendingRequests ?? _httpClient.CancelPendingRequests,
-            () => DisposeThenStartBeutlAsync(dispose));
+            () => DisposeThenStartBeutlAsync(dispose)
+        );
         _initializationTask = _operationLifetime.RunAsync(initialize ?? InitializeAsync);
     }
 
@@ -125,8 +126,8 @@ public class MainViewModel : IAsyncDisposable
     internal Task RunOperationAsync(
         Func<CancellationToken, Task> operation,
         Action completion,
-        CancellationToken cancellationToken)
-        => _operationLifetime.RunAsync(operation, completion, cancellationToken);
+        CancellationToken cancellationToken
+    ) => _operationLifetime.RunAsync(operation, completion, cancellationToken);
 
     private async Task InitializeAsync(CancellationToken cancellationToken)
     {
@@ -164,21 +165,30 @@ public class MainViewModel : IAsyncDisposable
             }
 
             PackageChangesQueue queue = _app.GetResource<PackageChangesQueue>();
-            await _model.Load(_app, args.InstallItems, args.UninstallItems, args.UpdateItems, queue, args.FromEditor, cancellationToken);
+            await _model.Load(
+                _app,
+                args.InstallItems,
+                args.UninstallItems,
+                args.UpdateItems,
+                queue,
+                args.FromEditor,
+                cancellationToken
+            );
             cancellationToken.ThrowIfCancellationRequested();
 
-            _viewModels.AddRange(InstallItems.Concat(UpdateItems)
-                .Concat(UninstallItems)
-                .Select(i => i.CreateViewModel(_app, _model))
-                .Where(i => i != null)!);
+            _viewModels.AddRange(
+                InstallItems
+                    .Concat(UpdateItems)
+                    .Concat(UninstallItems)
+                    .Select(i => i.CreateViewModel(_app, _model))
+                    .Where(i => i != null)!
+            );
             foreach (ActionViewModel viewModel in _viewModels)
             {
                 RemoveOnceRun(viewModel, queue);
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to initialize package tools");
@@ -195,10 +205,12 @@ public class MainViewModel : IAsyncDisposable
     internal static void RemoveOnceRun(ActionViewModel viewModel, PackageChangesQueue queue)
     {
         var package = new PackageIdentity(viewModel.Model.Id, viewModel.Model.Version);
-        PackageChangesQueue.EventType type = viewModel.Model.Action == PackageChangeAction.Uninstall
-            ? PackageChangesQueue.EventType.Uninstall
-            : PackageChangesQueue.EventType.Install;
-        viewModel.Succeeded.CombineLatest(viewModel.Failed, (succeeded, failed) => succeeded || failed)
+        PackageChangesQueue.EventType type =
+            viewModel.Model.Action == PackageChangeAction.Uninstall
+                ? PackageChangesQueue.EventType.Uninstall
+                : PackageChangesQueue.EventType.Install;
+        viewModel
+            .Succeeded.CombineLatest(viewModel.Failed, (succeeded, failed) => succeeded || failed)
             .Where(ran => ran)
             .Take(1)
             .Subscribe(_ => queue.Remove(package, type));
@@ -241,34 +253,23 @@ public class MainViewModel : IAsyncDisposable
         }
     }
 
-    private static (string[] InstallItems, string[] UninstallItems, string[] UpdateItems, bool LaunchDebugger, bool Restart, bool FromEditor) ParseArgs()
+    private static (
+        string[] InstallItems,
+        string[] UninstallItems,
+        string[] UpdateItems,
+        bool LaunchDebugger,
+        bool Restart,
+        bool FromEditor
+    ) ParseArgs()
     {
         var command = new RootCommand();
-        var installs = new Option<string[]>("--installs", "-i")
-        {
-            AllowMultipleArgumentsPerToken = true,
-        };
-        var uninstalls = new Option<string[]>("--uninstalls", "-r")
-        {
-            AllowMultipleArgumentsPerToken = true,
-        };
-        var updates = new Option<string[]>("--updates", "-u")
-        {
-            AllowMultipleArgumentsPerToken = true,
-        };
-        var launchDebugger = new Option<bool>("--launch-debugger")
-        {
-            Hidden = true
-        };
-        var sessionId = new Option<string?>("--session-id")
-        {
-            Hidden = true,
-        };
+        var installs = new Option<string[]>("--installs", "-i") { AllowMultipleArgumentsPerToken = true };
+        var uninstalls = new Option<string[]>("--uninstalls", "-r") { AllowMultipleArgumentsPerToken = true };
+        var updates = new Option<string[]>("--updates", "-u") { AllowMultipleArgumentsPerToken = true };
+        var launchDebugger = new Option<bool>("--launch-debugger") { Hidden = true };
+        var sessionId = new Option<string?>("--session-id") { Hidden = true };
         // Beutl passes this when the user chose to restart it.
-        var restart = new Option<bool>("--restart")
-        {
-            Hidden = true,
-        };
+        var restart = new Option<bool>("--restart") { Hidden = true };
         command.Add(installs);
         command.Add(uninstalls);
         command.Add(updates);
@@ -283,7 +284,14 @@ public class MainViewModel : IAsyncDisposable
         bool launchDebuggerValue = parseResult.GetValue(launchDebugger);
         bool restartValue = parseResult.GetValue(restart);
 
-        return (installItems, uninstallItems, updateItems, launchDebuggerValue, restartValue, parseResult.GetValue(sessionId) != null);
+        return (
+            installItems,
+            uninstallItems,
+            updateItems,
+            launchDebuggerValue,
+            restartValue,
+            parseResult.GetValue(sessionId) != null
+        );
     }
 
     // Starts the Beutl installed beside these tools.
@@ -348,7 +356,8 @@ public class MainViewModel : IAsyncDisposable
             install: [.. _viewModels.Where(x => x is { Model.Action: PackageChangeAction.Install })],
             uninstall: [.. _viewModels.Where(x => x is { Model.Action: PackageChangeAction.Uninstall })],
             update: [.. _viewModels.Where(x => x is { Model.Action: PackageChangeAction.Update })],
-            clean: _cleanViewModel?.Items?.Length > 0 ? _cleanViewModel : null);
+            clean: _cleanViewModel?.Items?.Length > 0 ? _cleanViewModel : null
+        );
     }
 
     public ValueTask DisposeAsync()

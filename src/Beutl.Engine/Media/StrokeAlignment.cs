@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-
 using Beutl.Language;
 
 namespace Beutl.Media;
@@ -13,5 +12,5 @@ public enum StrokeAlignment
     Inside = 1,
 
     [Display(Name = nameof(GraphicsStrings.StrokeAlignment_Outside), ResourceType = typeof(GraphicsStrings))]
-    Outside = 2
+    Outside = 2,
 }

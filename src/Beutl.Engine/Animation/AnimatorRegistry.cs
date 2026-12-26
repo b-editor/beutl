@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-
 using Beutl.Animation.Animators;
 using Beutl.Graphics;
 using Beutl.Media;
@@ -66,7 +65,8 @@ public static class AnimatorRegistry
     }
 
     // Whether something lies between two values of the type. Without an animator the later one holds all the way.
-    internal static bool HasAnimator(Type type) => GetAnimatorType(type) is var animator
+    internal static bool HasAnimator(Type type) =>
+        GetAnimatorType(type) is var animator
         && !(animator.IsGenericType && animator.GetGenericTypeDefinition() == typeof(_Animator<>));
 
     public static void RegisterAnimator(Type animatorType, Func<Type, bool> condition)

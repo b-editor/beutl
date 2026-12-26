@@ -26,7 +26,12 @@ public sealed class AppRuntimeShutdownTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
-    public enum WayOut { Exit, Restart, Update }
+    public enum WayOut
+    {
+        Exit,
+        Restart,
+        Update,
+    }
 
     [AvaloniaTest]
     [TestCase(false)]
@@ -34,7 +39,8 @@ public sealed class AppRuntimeShutdownTests
     public async Task A_window_that_is_not_the_last_leaves_what_the_windows_share(bool newest)
     {
         await using Harness harness = await Harness.StartAsync();
-        MainViewModel first = harness.OpenWindow("first"), second = harness.OpenWindow("second");
+        MainViewModel first = harness.OpenWindow("first"),
+            second = harness.OpenWindow("second");
         (MainViewModel closed, MainViewModel left) = newest ? (second, first) : (first, second);
 
         await CloseAsync(closed);
@@ -45,7 +51,11 @@ public sealed class AppRuntimeShutdownTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(harness.Log, Is.EqualTo(new[] { newest ? "second drained" : "first drained" }), "No hand-off.");
-            Assert.That(left.EditorService.SelectedTabItem.Value?.Context.Value.Object, Is.SameAs(scene), "Its extensions open a scene.");
+            Assert.That(
+                left.EditorService.SelectedTabItem.Value?.Context.Value.Object,
+                Is.SameAs(scene),
+                "Its extensions open a scene."
+            );
             Assert.That(harness.App.ContextCommandManager.GetDefinitions<SceneEditorExtension>(), Is.Not.Empty);
             Assert.That(harness.App.ApiApplication.IsDisposed, Is.False);
             Assert.That(() => harness.App.ApiApplication.GetResource<PackageChangesQueue>(), Throws.Nothing);
@@ -59,9 +69,14 @@ public sealed class AppRuntimeShutdownTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(harness.Log, Is.EqualTo(newest
-                ? new[] { "second drained", "first drained", "hand-off" }
-                : ["first drained", "second drained", "hand-off"]));
+            Assert.That(
+                harness.Log,
+                Is.EqualTo(
+                    newest
+                        ? new[] { "second drained", "first drained", "hand-off" }
+                        : ["first drained", "second drained", "hand-off"]
+                )
+            );
             Assert.That(harness.App.ApiApplication.IsDisposed, Is.True);
             Assert.That(IsSettingsSyncRunning(harness.App), Is.False);
             Assert.That(await IsAgentRuntimeRunningAsync(harness.App), Is.False);
@@ -73,7 +88,8 @@ public sealed class AppRuntimeShutdownTests
     {
         await using Harness harness = await Harness.StartAsync();
         TaskCompletionSource drain = harness.Hold();
-        MainViewModel first = harness.OpenWindow("first", () => drain.Task), second = harness.OpenWindow("second");
+        MainViewModel first = harness.OpenWindow("first", () => drain.Task),
+            second = harness.OpenWindow("second");
         // Both closes are under way before either window has gone.
         Harness.OpenEditedScene(first);
         Harness.OpenEditedScene(second);
@@ -105,7 +121,8 @@ public sealed class AppRuntimeShutdownTests
     public async Task The_last_window_shuts_down_the_rest_although_another_one_failed(bool whileTheLastWaits)
     {
         await using Harness harness = await Harness.StartAsync();
-        MainViewModel first = harness.OpenWindow("first"), second = harness.OpenWindow("second");
+        MainViewModel first = harness.OpenWindow("first"),
+            second = harness.OpenWindow("second");
         TaskCompletionSource disposal = harness.Hold();
         var failure = new IOException("cleanup failed");
         if (!whileTheLastWaits)
@@ -137,11 +154,16 @@ public sealed class AppRuntimeShutdownTests
     {
         await using Harness harness = await Harness.StartAsync();
         TaskCompletionSource drain = harness.Hold();
-        MainViewModel first = harness.OpenWindow("first"), second = harness.OpenWindow("second", () => drain.Task);
+        MainViewModel first = harness.OpenWindow("first"),
+            second = harness.OpenWindow("second", () => drain.Task);
 
         first.RequestExit(harness.Lifetime);
         // The last window has gone, and waits for the one before it.
-        await HeadlessTestHelpers.WaitUntilAsync(() => !first.WaitForDisposalAsync().IsCompleted, s_timeout, pump: false);
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => !first.WaitForDisposalAsync().IsCompleted,
+            s_timeout,
+            pump: false
+        );
         second.RequestExit(harness.Lifetime);
         HeadlessTestHelpers.Settle();
         Assert.That(harness.Log, Is.Empty);
@@ -162,7 +184,9 @@ public sealed class AppRuntimeShutdownTests
     public async Task A_window_that_refuses_ends_the_exit_and_the_next_one_closes_those_left(WayOut wayOut)
     {
         await using Harness harness = await Harness.StartAsync();
-        MainViewModel first = harness.OpenWindow("first"), second = harness.OpenWindow("second"), third = harness.OpenWindow("third");
+        MainViewModel first = harness.OpenWindow("first"),
+            second = harness.OpenWindow("second"),
+            third = harness.OpenWindow("third");
         Scene scene = Harness.OpenEditedScene(second);
         EditorTabItem tab = second.EditorService.SelectedTabItem.Value!;
 
@@ -174,7 +198,11 @@ public sealed class AppRuntimeShutdownTests
         await third.WaitForDisposalAsync().WaitAsync(s_timeout);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(harness.Log, Is.EqualTo(new[] { "third drained" }), "The newest closed, and the oldest was not asked.");
+            Assert.That(
+                harness.Log,
+                Is.EqualTo(new[] { "third drained" }),
+                "The newest closed, and the oldest was not asked."
+            );
             Assert.That(harness.App.IsRestartRequested, Is.False);
             Assert.That(harness.App.ApiApplication.IsDisposed, Is.False);
             Assert.That(second.EditorService.TabItems, Does.Contain(tab));
@@ -185,13 +213,24 @@ public sealed class AppRuntimeShutdownTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(harness.Log.Where(entry => entry != "installer"), Is.EqualTo(new[]
-            {
-                "third drained", "second drained", "first drained",
-                wayOut == WayOut.Restart ? "hand-off of a restart" : "hand-off", "exit",
-            }));
+            Assert.That(
+                harness.Log.Where(entry => entry != "installer"),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "third drained",
+                        "second drained",
+                        "first drained",
+                        wayOut == WayOut.Restart ? "hand-off of a restart" : "hand-off",
+                        "exit",
+                    }
+                )
+            );
             Assert.That(harness.Log.Count(entry => entry == "installer"), Is.EqualTo(wayOut == WayOut.Update ? 1 : 0));
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
+                Is.EqualTo(MediaTime.FromSeconds(73))
+            );
         }
     }
 
@@ -201,17 +240,22 @@ public sealed class AppRuntimeShutdownTests
     public async Task A_window_closed_while_an_exit_runs_waits_for_its_turn(bool agree)
     {
         await using Harness harness = await Harness.StartAsync();
-        MainViewModel first = harness.OpenWindow("first"), second = harness.OpenWindow("second");
+        MainViewModel first = harness.OpenWindow("first"),
+            second = harness.OpenWindow("second");
         harness.StartExport(first);
         harness.StartExport(second);
-        var answer = new TaskCompletionSource<FAContentDialogResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<FAContentDialogResult>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         harness.Answer = () => answer.Task;
         first.RequestExit(harness.Lifetime);
         await harness.WaitForAsync("second asks");
 
         Task<bool> close = first.TryDisposeForWindowCloseAsync();
         first.RequestExit(harness.Lifetime);
-        Task<bool> update = first.TryDisposeForUpdateAsync(() => throw new InvalidOperationException("The exit is no update."));
+        Task<bool> update = first.TryDisposeForUpdateAsync(() =>
+            throw new InvalidOperationException("The exit is no update.")
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.That(update.IsCompletedSuccessfully && !update.Result, Is.True);
@@ -222,22 +266,30 @@ public sealed class AppRuntimeShutdownTests
         Assert.That(await close.WaitAsync(s_timeout), Is.EqualTo(agree));
         await first.WaitForShutdownRequestAsync().WaitAsync(s_timeout);
         HeadlessTestHelpers.Settle();
-        Assert.That(harness.Log, Is.EquivalentTo(agree
-            ? new[] { "second asks", "second drained", "first drained", "hand-off", "exit" }
-            : ["second asks"]));
+        Assert.That(
+            harness.Log,
+            Is.EquivalentTo(
+                agree ? new[] { "second asks", "second drained", "first drained", "hand-off", "exit" } : ["second asks"]
+            )
+        );
     }
 
     [AvaloniaTest]
     public async Task An_exit_joins_a_window_that_is_closing_and_an_update_does_not()
     {
         await using Harness harness = await Harness.StartAsync();
-        MainViewModel first = harness.OpenWindow("first"), second = harness.OpenWindow("second");
+        MainViewModel first = harness.OpenWindow("first"),
+            second = harness.OpenWindow("second");
         harness.StartExport(first);
-        var answer = new TaskCompletionSource<FAContentDialogResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<FAContentDialogResult>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         harness.Answer = () => answer.Task;
         Task<bool> close = first.TryDisposeForWindowCloseAsync();
 
-        Task<bool> update = second.TryDisposeForUpdateAsync(() => throw new InvalidOperationException("A window is closing."));
+        Task<bool> update = second.TryDisposeForUpdateAsync(() =>
+            throw new InvalidOperationException("A window is closing.")
+        );
         Assert.That(update.IsCompletedSuccessfully && !update.Result, Is.True);
         second.RequestExit(harness.Lifetime);
         await harness.WaitForAsync("second drained");
@@ -247,7 +299,10 @@ public sealed class AppRuntimeShutdownTests
 
         Assert.That(await close.WaitAsync(s_timeout), Is.True);
         await harness.WaitForAsync("exit");
-        Assert.That(harness.Log, Is.EqualTo(new[] { "first asks", "second drained", "first drained", "hand-off", "exit" }));
+        Assert.That(
+            harness.Log,
+            Is.EqualTo(new[] { "first asks", "second drained", "first drained", "hand-off", "exit" })
+        );
     }
 
     [AvaloniaTest]
@@ -260,7 +315,9 @@ public sealed class AppRuntimeShutdownTests
 
         Task<bool> update = window.TryDisposeForUpdateAsync(() =>
         {
-            reentrant = window.TryDisposeForUpdateAsync(() => throw new InvalidOperationException("The first one has started."));
+            reentrant = window.TryDisposeForUpdateAsync(() =>
+                throw new InvalidOperationException("The first one has started.")
+            );
             return reentrant.IsCompletedSuccessfully && !reentrant.Result;
         });
 
@@ -272,7 +329,8 @@ public sealed class AppRuntimeShutdownTests
     public async Task An_update_on_quit_starts_with_the_last_window()
     {
         await using Harness harness = await Harness.StartAsync();
-        MainViewModel first = harness.OpenWindow("first"), second = harness.OpenWindow("second");
+        MainViewModel first = harness.OpenWindow("first"),
+            second = harness.OpenWindow("second");
         first.SetUpdateOnQuit(() => harness.Log.Add("update"));
 
         await CloseAsync(first);
@@ -286,7 +344,8 @@ public sealed class AppRuntimeShutdownTests
     public async Task An_update_on_quit_starts_once_when_each_window_finds_the_other_open()
     {
         await using Harness harness = await Harness.StartAsync();
-        MainViewModel first = harness.OpenWindow("first"), second = harness.OpenWindow("second");
+        MainViewModel first = harness.OpenWindow("first"),
+            second = harness.OpenWindow("second");
         first.SetUpdateOnQuit(() => harness.Log.Add("update"));
         string location = TestShell.NewWorkspace("update-on-quit-" + Guid.NewGuid().ToString("N"));
         await first.ProjectService.CreateProject(640, 480, new Rational(30), 44100, "update-on-quit", location);
@@ -312,7 +371,10 @@ public sealed class AppRuntimeShutdownTests
         Assert.That(await close.WaitAsync(s_timeout), Is.True);
         await first.WaitForDisposalAsync().WaitAsync(s_timeout);
 
-        Assert.That(harness.Log.Where(entry => entry is "update" or "hand-off"), Is.EqualTo(new[] { "update", "hand-off" }));
+        Assert.That(
+            harness.Log.Where(entry => entry is "update" or "hand-off"),
+            Is.EqualTo(new[] { "update", "hand-off" })
+        );
     }
 
     [AvaloniaTest]
@@ -323,7 +385,8 @@ public sealed class AppRuntimeShutdownTests
         await using Harness harness = await Harness.StartAsync();
         // Only a dispatcher that goes on running gets through these.
         static async Task YieldAsync() => await Task.Yield();
-        MainViewModel first = harness.OpenWindow("first", YieldAsync), second = harness.OpenWindow("second", YieldAsync);
+        MainViewModel first = harness.OpenWindow("first", YieldAsync),
+            second = harness.OpenWindow("second", YieldAsync);
         Scene scene = Harness.OpenEditedScene(first);
         var lifetime = new Mock<IControlledApplicationLifetime>();
         harness.App.RegisterExitHandler(lifetime.Object);
@@ -344,7 +407,10 @@ public sealed class AppRuntimeShutdownTests
             Assert.That(harness.Log, Is.EqualTo(new[] { "second drained", "first drained", "hand-off" }));
             Assert.That(first.WaitForDisposalAsync().IsCompletedSuccessfully, Is.True);
             Assert.That(second.WaitForDisposalAsync().IsCompletedSuccessfully, Is.True);
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
+                Is.EqualTo(MediaTime.FromSeconds(73))
+            );
         }
 
         await first.WaitForShutdownRequestAsync().WaitAsync(s_timeout);
@@ -356,7 +422,8 @@ public sealed class AppRuntimeShutdownTests
     public async Task A_shutdown_of_the_system_asks_in_no_window()
     {
         await using Harness harness = await Harness.StartAsync();
-        MainViewModel first = harness.OpenWindow("first"), second = harness.OpenWindow("second");
+        MainViewModel first = harness.OpenWindow("first"),
+            second = harness.OpenWindow("second");
         OutputProfileItem[] exports = [harness.StartExport(first), harness.StartExport(second)];
 
         // Not through RequestExit, as the platform raises it.
@@ -372,7 +439,9 @@ public sealed class AppRuntimeShutdownTests
     public async Task Every_window_asks_again_after_a_shutdown_of_the_system_that_was_refused()
     {
         await using Harness harness = await Harness.StartAsync();
-        MainViewModel first = harness.OpenWindow("first"), second = harness.OpenWindow("second"), third = harness.OpenWindow("third");
+        MainViewModel first = harness.OpenWindow("first"),
+            second = harness.OpenWindow("second"),
+            third = harness.OpenWindow("third");
         harness.StartExport(first);
         harness.StartExport(second);
         Scene scene = Harness.OpenEditedScene(third);
@@ -386,10 +455,12 @@ public sealed class AppRuntimeShutdownTests
 
         Assert.That(await harness.LeaveAsync(WayOut.Exit, first), Is.True);
 
-        Assert.That(harness.Log, Is.EquivalentTo(new[]
-        {
-            "third drained", "second asks", "second drained", "first drained", "hand-off", "exit",
-        }));
+        Assert.That(
+            harness.Log,
+            Is.EquivalentTo(
+                new[] { "third drained", "second asks", "second drained", "first drained", "hand-off", "exit" }
+            )
+        );
     }
 
     [AvaloniaTest]
@@ -437,21 +508,30 @@ public sealed class AppRuntimeShutdownTests
         await window.WaitForDisposalAsync().WaitAsync(s_timeout);
     }
 
-    private static IDisposable FailToSave(Scene scene)
-        => StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
-                throw new IOException("save failed");
-        });
+    private static IDisposable FailToSave(Scene scene) =>
+        StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
+                    throw new IOException("save failed");
+            }
+        );
 
     // Once disposed, it answers a request with a cycle that is already over.
-    private static bool IsSettingsSyncRunning(AppRuntime app)
-        => !ReferenceEquals(app.SettingsSync!.SyncNowAsync(), Task.CompletedTask);
+    private static bool IsSettingsSyncRunning(AppRuntime app) =>
+        !ReferenceEquals(app.SettingsSync!.SyncNowAsync(), Task.CompletedTask);
 
     private static async Task<bool> IsAgentRuntimeRunningAsync(AppRuntime app)
     {
-        string project = Path.Combine(TestShell.NewWorkspace("agent-runtime-" + Guid.NewGuid().ToString("N")), "project.bep");
-        AgentThreadMetadata thread = await app.AgentRuntimeManager.CreateThreadAsync(project, AgentProviderDescriptor.Codex, "Thread");
+        string project = Path.Combine(
+            TestShell.NewWorkspace("agent-runtime-" + Guid.NewGuid().ToString("N")),
+            "project.bep"
+        );
+        AgentThreadMetadata thread = await app.AgentRuntimeManager.CreateThreadAsync(
+            project,
+            AgentProviderDescriptor.Codex,
+            "Thread"
+        );
         try
         {
             await app.AgentRuntimeManager.SetModelAsync(project, thread.Id, "model", effort: null);
@@ -464,8 +544,8 @@ public sealed class AppRuntimeShutdownTests
     }
 
     // The last window releases the project palettes among the steps that shut down what the windows share.
-    private static void FailToReleaseProjectPalettes(AppRuntime app)
-        => GetProjectPalettes(app).Disposable = Disposable.Create(() => throw new IOException("cleanup failed"));
+    private static void FailToReleaseProjectPalettes(AppRuntime app) =>
+        GetProjectPalettes(app).Disposable = Disposable.Create(() => throw new IOException("cleanup failed"));
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_projectPalettes")]
     private static extern ref SerialDisposable GetProjectPalettes(AppRuntime app);
@@ -483,8 +563,9 @@ public sealed class AppRuntimeShutdownTests
 
         private Harness()
         {
-            App = new AppRuntime(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId,
-                _ => Log.Add(App!.IsRestartRequested ? "hand-off of a restart" : "hand-off"));
+            App = new AppRuntime(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId, _ =>
+                Log.Add(App!.IsRestartRequested ? "hand-off of a restart" : "hand-off")
+            );
             App.ExtensionProvider.AddExtensions(0, LoadPrimitiveExtensionTask.PrimitiveExtensions);
             App.RegisterExitHandler(Lifetime);
             // The lifetime raises Exit for a request that gets this far. Refused here, as that would end the dispatcher all
@@ -505,7 +586,8 @@ public sealed class AppRuntimeShutdownTests
         public List<string> Log { get; } = [];
 
         // To the question of a window whose exports run.
-        public Func<Task<FAContentDialogResult>> Answer { get; set; } = () => Task.FromResult(FAContentDialogResult.Primary);
+        public Func<Task<FAContentDialogResult>> Answer { get; set; } =
+            () => Task.FromResult(FAContentDialogResult.Primary);
 
         public static async Task<Harness> StartAsync()
         {
@@ -522,13 +604,17 @@ public sealed class AppRuntimeShutdownTests
                 Log.Add($"{name} asks");
                 return Answer();
             };
-            window.EditorService.TabItems.Add(new EditorTabItem(new DrainingEditor(async () =>
-            {
-                if (drain is not null)
-                    await drain();
+            window.EditorService.TabItems.Add(
+                new EditorTabItem(
+                    new DrainingEditor(async () =>
+                    {
+                        if (drain is not null)
+                            await drain();
 
-                Log.Add($"{name} drained");
-            })));
+                        Log.Add($"{name} drained");
+                    })
+                )
+            );
             _windows.Add(window);
             return window;
         }
@@ -538,7 +624,12 @@ public sealed class AppRuntimeShutdownTests
         {
             var scene = new Scene
             {
-                Uri = new Uri(Path.Combine(TestShell.NewWorkspace("app-runtime-shutdown-" + Guid.NewGuid().ToString("N")), "main.scene")),
+                Uri = new Uri(
+                    Path.Combine(
+                        TestShell.NewWorkspace("app-runtime-shutdown-" + Guid.NewGuid().ToString("N")),
+                        "main.scene"
+                    )
+                ),
                 Duration = { Value = MediaTime.FromSeconds(30) },
             };
             CoreSerializer.StoreToUri(scene, scene.Uri);
@@ -553,9 +644,14 @@ public sealed class AppRuntimeShutdownTests
             var context = new Mock<IOutputContext>();
             context.Setup(c => c.Object).Returns(new Scene { Uri = new Uri("file:///intro.scene") });
             context.Setup(c => c.Name).Returns(new ReactivePropertySlim<string>("Default"));
-            context.Setup(c => c.RunAsync(It.IsAny<CancellationToken>()))
+            context
+                .Setup(c => c.RunAsync(It.IsAny<CancellationToken>()))
                 .Returns<CancellationToken>(token => Task.Delay(Timeout.Infinite, token));
-            var output = new OutputProfileItem(context.Object, Mock.Of<IEditorContext>(), window.EditorService.ActiveWorkspace.Value);
+            var output = new OutputProfileItem(
+                context.Object,
+                Mock.Of<IEditorContext>(),
+                window.EditorService.ActiveWorkspace.Value
+            );
             Assert.That(output.TryStart(out Task? execution), Is.True);
             _exports.Add((output, execution!));
             return output;
@@ -569,8 +665,13 @@ public sealed class AppRuntimeShutdownTests
             return hold;
         }
 
-        public Task WaitForAsync(string entry)
-            => HeadlessTestHelpers.WaitUntilAsync(() => Log.Contains(entry), s_timeout, $"'{entry}' is missing.", pump: false);
+        public Task WaitForAsync(string entry) =>
+            HeadlessTestHelpers.WaitUntilAsync(
+                () => Log.Contains(entry),
+                s_timeout,
+                $"'{entry}' is missing.",
+                pump: false
+            );
 
         // Asked for in window. False when a window refused.
         public async Task<bool> LeaveAsync(WayOut wayOut, MainViewModel window)
@@ -585,7 +686,15 @@ public sealed class AppRuntimeShutdownTests
                     return await window.RestartAsync().WaitAsync(s_timeout);
                 default:
                     // As the update dialog does it.
-                    if (!await window.TryDisposeForUpdateAsync(() => { Log.Add("installer"); return true; }).WaitAsync(s_timeout))
+                    if (
+                        !await window
+                            .TryDisposeForUpdateAsync(() =>
+                            {
+                                Log.Add("installer");
+                                return true;
+                            })
+                            .WaitAsync(s_timeout)
+                    )
                         return false;
 
                     await window.WaitForDisposalAsync().WaitAsync(s_timeout);
@@ -602,7 +711,11 @@ public sealed class AppRuntimeShutdownTests
             foreach ((OutputProfileItem output, Task execution) in _exports)
             {
                 output.Cancel();
-                await execution.WaitAsync(s_timeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+                await execution
+                    .WaitAsync(s_timeout)
+                    .ConfigureAwait(
+                        ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext
+                    );
             }
 
             foreach (MainViewModel window in _windows)
@@ -626,15 +739,15 @@ public sealed class AppRuntimeShutdownTests
 
         public object? GetService(Type serviceType) => TestShell.MainViewModel.AppServices.GetService(serviceType);
 
-        public T? FindToolTab<T>(Func<T, bool> condition) where T : IToolContext => default;
+        public T? FindToolTab<T>(Func<T, bool> condition)
+            where T : IToolContext => default;
 
-        public T? FindToolTab<T>() where T : IToolContext => default;
+        public T? FindToolTab<T>()
+            where T : IToolContext => default;
 
         public bool OpenToolTab(IToolContext item) => false;
 
-        public void CloseToolTab(IToolContext item)
-        {
-        }
+        public void CloseToolTab(IToolContext item) { }
 
         public async ValueTask DisposeAsync() => await drain();
     }

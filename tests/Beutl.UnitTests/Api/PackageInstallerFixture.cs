@@ -49,12 +49,15 @@ public abstract class PackageInstallerFixture
     {
         File.WriteAllText(
             InstalledPackagesFile,
-            JsonSerializer.Serialize(packages.Select(package => new
-            {
-                Name = package.Id,
-                Version = package.Version.ToString(),
-                BeutlVersion = BeutlApplication.Version,
-            })));
+            JsonSerializer.Serialize(
+                packages.Select(package => new
+                {
+                    Name = package.Id,
+                    Version = package.Version.ToString(),
+                    BeutlVersion = BeutlApplication.Version,
+                })
+            )
+        );
         ReloadRepository();
     }
 
@@ -69,7 +72,8 @@ public abstract class PackageInstallerFixture
         bool clean,
         PackageIdentity package,
         string installedPath,
-        long sizeToBeReleased)
+        long sizeToBeReleased
+    )
     {
         if (clean)
         {

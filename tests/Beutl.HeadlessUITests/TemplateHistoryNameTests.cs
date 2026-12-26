@@ -28,12 +28,21 @@ public sealed class TemplateHistoryNameTests
         element.AddObject(shape);
         using var history = new HistoryScope(element);
         using var viewModel = new FilterEffectEditorViewModel(
-            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape));
-        viewModel.Accept(new ServiceVisitor(
-            (typeof(Element), element),
-            (typeof(HistoryManager), history.History),
-            (typeof(Beutl.Api.Services.ExtensionProvider), TestShell.Extensions),
-            (typeof(IPropertyEditorFactory), new Beutl.Editor.Components.PropertyEditors.Services.PropertyEditorFactoryAdapter(TestShell.Extensions))));
+            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape)
+        );
+        viewModel.Accept(
+            new ServiceVisitor(
+                (typeof(Element), element),
+                (typeof(HistoryManager), history.History),
+                (typeof(Beutl.Api.Services.ExtensionProvider), TestShell.Extensions),
+                (
+                    typeof(IPropertyEditorFactory),
+                    new Beutl.Editor.Components.PropertyEditors.Services.PropertyEditorFactoryAdapter(
+                        TestShell.Extensions
+                    )
+                )
+            )
+        );
         int entries = history.History.Entries.Count;
 
         bool applied = viewModel.ApplyTemplate(ObjectTemplateItem.CreateFromInstance(new Blur(), "Blur"));

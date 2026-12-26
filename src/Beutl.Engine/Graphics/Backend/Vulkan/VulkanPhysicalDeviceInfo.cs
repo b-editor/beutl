@@ -8,7 +8,8 @@ internal record VulkanPhysicalDeviceInfo(
     PhysicalDeviceType Type,
     uint ApiVersionInt,
     VulkanMemoryInfo Memory,
-    DriverId DriverId)
+    DriverId DriverId
+)
 {
     /// <summary>Gets whether MoltenVK drives this device, which is what puts a Metal device behind it.</summary>
     /// <remarks>
@@ -40,12 +41,12 @@ internal record VulkanPhysicalDeviceInfo(
             PhysicalDeviceType.DiscreteGpu => GraphicsDeviceType.Discrete,
             PhysicalDeviceType.VirtualGpu => GraphicsDeviceType.Virtual,
             PhysicalDeviceType.Cpu => GraphicsDeviceType.Cpu,
-            _ => GraphicsDeviceType.Other
+            _ => GraphicsDeviceType.Other,
         };
 
         return new GraphicsDeviceInfo(Name, deviceType, ApiVersion, Memory.DeviceLocalMemory / (1024 * 1024))
         {
-            IsMoltenVK = IsMoltenVK
+            IsMoltenVK = IsMoltenVK,
         };
     }
 }

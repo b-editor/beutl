@@ -13,10 +13,7 @@ internal static class ProjectVariableKeys
     public const string SampleRate = "samplerate";
 }
 
-internal readonly record struct LegacyProjectRates(
-    Rational? FrameRate,
-    int? SampleRate,
-    SpeakerLayout? ChannelLayout);
+internal readonly record struct LegacyProjectRates(Rational? FrameRate, int? SampleRate, SpeakerLayout? ChannelLayout);
 
 public sealed partial class Project : Hierarchical
 {
@@ -42,7 +39,8 @@ public sealed partial class Project : Hierarchical
     public IListProperty<ProjectItem> Items { get; } = new ListProperty<ProjectItem> { AffectsRender = false };
 
     [NotAutoSerialized]
-    public IProperty<Dictionary<string, string>> Variables { get; } = Property.CreateValue<Dictionary<string, string>>(null!);
+    public IProperty<Dictionary<string, string>> Variables { get; } =
+        Property.CreateValue<Dictionary<string, string>>(null!);
 
     /// <summary>
     /// Gets the version of Beutl that last saved the project file, as the file records it, or the running
@@ -68,21 +66,22 @@ public sealed partial class Project : Hierarchical
 
     internal SharedMediaFolderUsage SharedMediaFolderUsage { get; } = new();
 
-    internal IReadOnlyDictionary<string, string?> ListedSharedMediaFolders { get; private set; }
-        = new Dictionary<string, string?>(StringComparer.Ordinal);
+    internal IReadOnlyDictionary<string, string?> ListedSharedMediaFolders { get; private set; } =
+        new Dictionary<string, string?>(StringComparer.Ordinal);
 
     internal static LegacyProjectRates? CurrentLegacyRates => s_legacyRates.Value;
 
-    internal SharedMediaFolders.Scope UseSharedMediaFolders()
-        => Beutl.Serialization.SharedMediaFolders.Use(
+    internal SharedMediaFolders.Scope UseSharedMediaFolders() =>
+        Beutl.Serialization.SharedMediaFolders.Use(
             SharedMediaFolders,
             Uri is { IsFile: true } uri ? Path.GetDirectoryName(uri.LocalPath) : null,
-            SharedMediaFolderUsage);
+            SharedMediaFolderUsage
+        );
 
     // For code that applies documents written with file paths, such as an agent's edit: references resolve through the
     // project's folders, and documents written meanwhile keep their paths.
-    internal SharedMediaFolders.Scope ReadWithSharedMediaFolders()
-        => Beutl.Serialization.SharedMediaFolders.UseForReading(SharedMediaFolders, SharedMediaFolderUsage);
+    internal SharedMediaFolders.Scope ReadWithSharedMediaFolders() =>
+        Beutl.Serialization.SharedMediaFolders.UseForReading(SharedMediaFolders, SharedMediaFolderUsage);
 
     private static LegacyRatesScope PushLegacyRates(LegacyProjectRates? rates)
     {
@@ -122,25 +121,35 @@ public sealed partial class Project : Hierarchical
         bool hasSampleRateMember = ReadLegacyMember(context, LegacySampleRateKey, out int? legacySampleRate);
         ReadLegacyMember(context, LegacyChannelLayoutKey, out SpeakerLayout? legacyChannelLayout);
 
-        if (Variables.Value.Remove(ProjectVariableKeys.FrameRate, out string? frameRate) && !hasFrameRateMember
-            && Rational.TryParse(frameRate, CultureInfo.InvariantCulture, out Rational rate))
+        if (
+            Variables.Value.Remove(ProjectVariableKeys.FrameRate, out string? frameRate)
+            && !hasFrameRateMember
+            && Rational.TryParse(frameRate, CultureInfo.InvariantCulture, out Rational rate)
+        )
         {
             legacyFrameRate = rate;
         }
 
-        if (Variables.Value.Remove(ProjectVariableKeys.SampleRate, out string? sampleRate) && !hasSampleRateMember
-            && int.TryParse(sampleRate, NumberStyles.Integer, CultureInfo.InvariantCulture, out int samples))
+        if (
+            Variables.Value.Remove(ProjectVariableKeys.SampleRate, out string? sampleRate)
+            && !hasSampleRateMember
+            && int.TryParse(sampleRate, NumberStyles.Integer, CultureInfo.InvariantCulture, out int samples)
+        )
         {
             legacySampleRate = samples;
         }
 
-        LegacyProjectRates? legacyRates = legacyFrameRate.HasValue || legacySampleRate.HasValue || legacyChannelLayout.HasValue
-            ? new LegacyProjectRates(legacyFrameRate, legacySampleRate, legacyChannelLayout)
-            : null;
+        LegacyProjectRates? legacyRates =
+            legacyFrameRate.HasValue || legacySampleRate.HasValue || legacyChannelLayout.HasValue
+                ? new LegacyProjectRates(legacyFrameRate, legacySampleRate, legacyChannelLayout)
+                : null;
 
         using (PushLegacyRates(legacyRates))
-        using (MediaTimeJsonConverter.ReadOnFrameGrid(
-            IFrameRateSource.Normalize(legacyFrameRate ?? IFrameRateSource.DefaultFrameRate)))
+        using (
+            MediaTimeJsonConverter.ReadOnFrameGrid(
+                IFrameRateSource.Normalize(legacyFrameRate ?? IFrameRateSource.DefaultFrameRate)
+            )
+        )
         {
             if (context.GetValue<ProjectItem[]>("items") is { } items)
             {
@@ -148,9 +157,8 @@ public sealed partial class Project : Hierarchical
             }
         }
 
-        _unpersistedLegacyRates = legacyRates.HasValue && Items.Any(static item => item.HasUnpersistedLegacyRates)
-            ? legacyRates
-            : null;
+        _unpersistedLegacyRates =
+            legacyRates.HasValue && Items.Any(static item => item.HasUnpersistedLegacyRates) ? legacyRates : null;
 
         activity?.SetTag("appVersion", AppVersion);
         activity?.SetTag("minAppVersion", MinAppVersion);
@@ -171,12 +179,13 @@ public sealed partial class Project : Hierarchical
         return true;
     }
 
-    private static IReadOnlyDictionary<string, string?> ReadListedSharedMediaFolders(
-        ICoreSerializationContext context)
+    private static IReadOnlyDictionary<string, string?> ReadListedSharedMediaFolders(ICoreSerializationContext context)
     {
         var listed = new Dictionary<string, string?>(StringComparer.Ordinal);
-        if (context is IJsonSerializationContext jsonContext
-            && jsonContext.GetNode(SharedMediaFoldersKey) is JsonObject folders)
+        if (
+            context is IJsonSerializationContext jsonContext
+            && jsonContext.GetNode(SharedMediaFoldersKey) is JsonObject folders
+        )
         {
             foreach (KeyValuePair<string, JsonNode?> pair in folders)
             {
@@ -185,10 +194,8 @@ public sealed partial class Project : Hierarchical
                     continue;
                 }
 
-                listed[pair.Key] = pair.Value is JsonValue value
-                                   && value.TryGetValue(out string? remote)
-                    ? remote
-                    : null;
+                listed[pair.Key] =
+                    pair.Value is JsonValue value && value.TryGetValue(out string? remote) ? remote : null;
             }
         }
 
@@ -196,8 +203,8 @@ public sealed partial class Project : Hierarchical
     }
 
     // This computer's folder wins over the remote the project file lists.
-    private string? ResolveSharedMediaFolderRemote(string name, string? listedRemote)
-        => SharedMediaFolders.GetRemote(name) ?? listedRemote;
+    private string? ResolveSharedMediaFolderRemote(string name, string? listedRemote) =>
+        SharedMediaFolders.GetRemote(name) ?? listedRemote;
 
     private JsonObject? SerializeListedSharedMediaFolders()
     {
@@ -233,10 +240,12 @@ public sealed partial class Project : Hierarchical
 
         // When saving only the project file (such as an auto-save after editing one scene), retain
         // legacy project-level rates while any migrated scene still has unpersisted legacy rates.
-        if (_unpersistedLegacyRates is { } legacy
+        if (
+            _unpersistedLegacyRates is { } legacy
             && !context.Mode.HasFlag(CoreSerializationMode.SaveReferencedObjects)
             && !context.Mode.HasFlag(CoreSerializationMode.EmbedReferencedObjects)
-            && Items.Any(static item => item.HasUnpersistedLegacyRates))
+            && Items.Any(static item => item.HasUnpersistedLegacyRates)
+        )
         {
             if (legacy.FrameRate is { } frameRate)
                 context.SetValue(LegacyFrameRateKey, frameRate);

@@ -24,13 +24,21 @@ public sealed class FFmpegReaderFrameOriginTests
     [TestCase("marker-bframes-no-edit.mp4", 12, 42)]
     public void Frames_count_from_the_container_start(string name, int firstBlueFrame, int numFrames)
     {
-        using var reader = new FFmpegReader(FixturePath(name), new MediaOptions(MediaMode.Video), new FFmpegDecodingSettings());
+        using var reader = new FFmpegReader(
+            FixturePath(name),
+            new MediaOptions(MediaMode.Video),
+            new FFmpegDecodingSettings()
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(reader.VideoInfo.NumFrames, Is.EqualTo(numFrames));
             for (int frame = 0; frame < numFrames; frame++)
-                Assert.That(ReadColor(reader, frame), Is.EqualTo(frame < firstBlueFrame ? Red : Blue), $"frame {frame}");
+                Assert.That(
+                    ReadColor(reader, frame),
+                    Is.EqualTo(frame < firstBlueFrame ? Red : Blue),
+                    $"frame {frame}"
+                );
             Assert.That(reader.ReadVideo(numFrames, out _), Is.False);
         });
     }
@@ -43,7 +51,9 @@ public sealed class FFmpegReaderFrameOriginTests
         using var video = new FFmpegReader(path, new MediaOptions(MediaMode.Video), new FFmpegDecodingSettings());
         using var audio = new FFmpegReader(path, new MediaOptions(MediaMode.Audio), new FFmpegDecodingSettings());
 
-        int firstBlueFrame = Enumerable.Range(0, (int)video.VideoInfo.NumFrames).First(f => ReadColor(video, f) == Blue);
+        int firstBlueFrame = Enumerable
+            .Range(0, (int)video.VideoInfo.NumFrames)
+            .First(f => ReadColor(video, f) == Blue);
         double pictureSwitch = firstBlueFrame / video.VideoInfo.FrameRate.ToDouble();
 
         Assert.That(pictureSwitch, Is.EqualTo(FindToneSwitch(audio)).Within(0.05));

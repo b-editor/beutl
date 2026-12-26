@@ -12,12 +12,10 @@ internal static class Fnv1a
     private const uint Prime32 = 16777619;
 
     /// <summary>Folds <paramref name="value"/> in as one unit rather than byte by byte.</summary>
-    public static ulong Append(ulong hash, ulong value)
-        => unchecked((hash ^ value) * Prime64);
+    public static ulong Append(ulong hash, ulong value) => unchecked((hash ^ value) * Prime64);
 
     /// <inheritdoc cref="Append(ulong, ulong)"/>
-    public static uint Append(uint hash, uint value)
-        => unchecked((hash ^ value) * Prime32);
+    public static uint Append(uint hash, uint value) => unchecked((hash ^ value) * Prime32);
 
     /// <summary>Folds the eight bytes of <paramref name="value"/> in, least significant first.</summary>
     public static ulong AppendBytes(ulong hash, ulong value)
@@ -46,9 +44,10 @@ internal static class Fnv1a
         const int stackBufferSize = 512;
         int byteCount = Encoding.UTF8.GetByteCount(text);
         byte[]? rented = null;
-        Span<byte> bytes = byteCount <= stackBufferSize
-            ? stackalloc byte[byteCount]
-            : (rented = ArrayPool<byte>.Shared.Rent(byteCount));
+        Span<byte> bytes =
+            byteCount <= stackBufferSize
+                ? stackalloc byte[byteCount]
+                : (rented = ArrayPool<byte>.Shared.Rent(byteCount));
         try
         {
             int written = Encoding.UTF8.GetBytes(text, bytes);

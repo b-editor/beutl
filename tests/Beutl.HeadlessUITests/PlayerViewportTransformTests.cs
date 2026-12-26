@@ -16,11 +16,24 @@ public class PlayerViewportTransformTests
     [TestCase(1920, 1080, 480, 270)]
     [TestCase(1080, 1920, 270, 480)]
     [TestCase(640, 480, 960, 720)]
-    public void Uniform_fit_round_trips_frame_points_without_clamping(int width, int height, int previewWidth, int previewHeight)
+    public void Uniform_fit_round_trips_frame_points_without_clamping(
+        int width,
+        int height,
+        int previewWidth,
+        int previewHeight
+    )
     {
-        var viewport = PlayerViewportTransform.Create(new Size(previewWidth, previewHeight), new PixelSize(width, height))!;
-        Assert.That(viewport.ToFrame(new Point(previewWidth / 2d, previewHeight / 2d)), Is.EqualTo(new Point(width / 2d, height / 2d)));
-        foreach (Point frame in new[] { new Point(-12, 30), new Point(width, height), new Point(width + 50, height + 90) })
+        var viewport = PlayerViewportTransform.Create(
+            new Size(previewWidth, previewHeight),
+            new PixelSize(width, height)
+        )!;
+        Assert.That(
+            viewport.ToFrame(new Point(previewWidth / 2d, previewHeight / 2d)),
+            Is.EqualTo(new Point(width / 2d, height / 2d))
+        );
+        foreach (
+            Point frame in new[] { new Point(-12, 30), new Point(width, height), new Point(width + 50, height + 90) }
+        )
         {
             Point actual = viewport.ToFrame(viewport.ToPreview(frame));
             Assert.That(actual.X, Is.EqualTo(frame.X).Within(1e-8));
@@ -36,7 +49,10 @@ public class PlayerViewportTransformTests
     [TestCase(double.PositiveInfinity, 270, 1920, 1080)]
     public void Invalid_layout_has_no_mapping(double width, double height, int frameWidth, int frameHeight)
     {
-        Assert.That(PlayerViewportTransform.Create(new Size(width, height), new PixelSize(frameWidth, frameHeight)), Is.Null);
+        Assert.That(
+            PlayerViewportTransform.Create(new Size(width, height), new PixelSize(frameWidth, frameHeight)),
+            Is.Null
+        );
     }
 
     [AvaloniaTest]
@@ -47,7 +63,12 @@ public class PlayerViewportTransformTests
         scene.FrameSize.Value = new PixelSize(640, 480);
         await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(4));
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -63,14 +84,19 @@ public class PlayerViewportTransformTests
             var path = view.FindControl<PathEditorView>("pathEditorView")!;
             Assert.That(path.Scale, Is.EqualTo(first.FrameScale));
 
-            editor.Player.FrameMatrix.Value = Beutl.Graphics.Matrix.CreateScale(1.5f, 1.5f) * Beutl.Graphics.Matrix.CreateTranslation(27, -14);
+            editor.Player.FrameMatrix.Value =
+                Beutl.Graphics.Matrix.CreateScale(1.5f, 1.5f) * Beutl.Graphics.Matrix.CreateTranslation(27, -14);
             HeadlessTestHelpers.Render(3);
             Point imagePoint = first.ToPreview(new Point(100, 200));
             Point windowPoint = view.image.TranslatePoint(imagePoint, window)!.Value;
             Point restored = first.ToFrame(window.TranslatePoint(windowPoint, view.image)!.Value);
             Assert.That(restored.X, Is.EqualTo(100).Within(1e-5));
             Assert.That(restored.Y, Is.EqualTo(200).Within(1e-5));
-            Assert.That(view.ViewportTransform, Is.SameAs(first), "Avalonia removes pan/zoom before the frame mapping.");
+            Assert.That(
+                view.ViewportTransform,
+                Is.SameAs(first),
+                "Avalonia removes pan/zoom before the frame mapping."
+            );
 
             scene.FrameSize.Value = new PixelSize(1280, 960);
             HeadlessTestHelpers.Settle();
@@ -86,6 +112,9 @@ public class PlayerViewportTransformTests
             view.DataContext = null;
             Assert.That(view.ViewportTransform, Is.Null);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 }

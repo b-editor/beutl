@@ -18,10 +18,12 @@ public sealed class ResourcePlanUseTrackerTests
 
         ResourcePlanUseTracker unpruned = ResourcePlanUseTracker.Create(
             [hitProducer, sharedSource],
-            new RenderCacheResolution([]));
+            new RenderCacheResolution([])
+        );
         ResourcePlanUseTracker pruned = ResourcePlanUseTracker.Create(
             [hitProducer, sharedSource],
-            CreateHitResolution(requestId, hitProducer));
+            CreateHitResolution(requestId, hitProducer)
+        );
 
         Assert.Multiple(() =>
         {
@@ -29,7 +31,8 @@ public sealed class ResourcePlanUseTrackerTests
             Assert.That(
                 pruned.GetRemainingUseCount(sharedSource),
                 Is.EqualTo(1),
-                "The remaining authored root use must not be inflated by an input edge below a selected hit.");
+                "The remaining authored root use must not be inflated by an input edge below a selected hit."
+            );
         });
     }
 
@@ -44,17 +47,14 @@ public sealed class ResourcePlanUseTrackerTests
 
         ResourcePlanUseTracker tracker = ResourcePlanUseTracker.Create(
             [hitProducer],
-            CreateHitResolution(requestId, hitProducer));
+            CreateHitResolution(requestId, hitProducer)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(tracker.GetRemainingUseCount(hitProducer), Is.EqualTo(1));
-            Assert.That(
-                () => tracker.GetRemainingUseCount(source),
-                Throws.InvalidOperationException);
-            Assert.That(
-                () => tracker.CompleteUse(source),
-                Throws.InvalidOperationException);
+            Assert.That(() => tracker.GetRemainingUseCount(source), Throws.InvalidOperationException);
+            Assert.That(() => tracker.CompleteUse(source), Throws.InvalidOperationException);
         });
     }
 
@@ -92,7 +92,8 @@ public sealed class ResourcePlanUseTrackerTests
 
     private static RenderCacheResolution CreateHitResolution(
         RenderRequestId requestId,
-        RenderFragmentReference producer)
+        RenderFragmentReference producer
+    )
     {
         RenderFragmentId fragmentId = producer.Id
             ?? throw new InvalidOperationException("A cache-hit producer must be committed.");
@@ -101,15 +102,18 @@ public sealed class ResourcePlanUseTrackerTests
             fragmentId,
             new object(),
             Cache: new ContainerRenderNode().Cache,
-            AuthoredOrder: 0);
-        return new RenderCacheResolution(
-            [RenderCacheTestSupport.CreateDecision(candidate, RenderCacheResolutionKind.Hit, producer.Bounds)]);
+            AuthoredOrder: 0
+        );
+        return new RenderCacheResolution([
+            RenderCacheTestSupport.CreateDecision(candidate, RenderCacheResolutionKind.Hit, producer.Bounds),
+        ]);
     }
 
     private static RenderFragmentReference Fragment(
         RenderFragmentKind kind,
-        IReadOnlyList<RenderFragmentReference> inputs)
-        => new(
+        IReadOnlyList<RenderFragmentReference> inputs
+    ) =>
+        new(
             kind,
             new Rect(0, 0, 16, 16),
             EffectiveScale.Unbounded,
@@ -120,5 +124,6 @@ public sealed class ResourcePlanUseTrackerTests
             hasOpaqueExternalWork: false,
             [.. inputs],
             payload: null,
-            hitTest: RenderFragmentHitTest.None);
+            hitTest: RenderFragmentHitTest.None
+        );
 }

@@ -26,7 +26,8 @@ internal sealed class OutputBatchRun
     internal OutputBatchRun(
         IReadOnlyList<OutputProfileItem> profiles,
         IOutputOperationLeaseProvider leases,
-        INotificationService notifications)
+        INotificationService notifications
+    )
     {
         Profiles = profiles;
         _leases = leases;
@@ -147,7 +148,10 @@ internal sealed class OutputBatchRun
                 {
                     // TryStart has shown why. It does not happen while the run holds its lease.
                     _logger.LogWarning(
-                        "Output profile {Number} of {Count} could not start, so the run stops.", i + 1, Profiles.Count);
+                        "Output profile {Number} of {Count} could not start, so the run stops.",
+                        i + 1,
+                        Profiles.Count
+                    );
                     _interrupted = true;
                     return;
                 }
@@ -156,7 +160,10 @@ internal sealed class OutputBatchRun
             {
                 // The profile was removed while it waited for its turn.
                 _logger.LogInformation(
-                    "Skipping output profile {Number} of {Count}, which has been removed.", i + 1, Profiles.Count);
+                    "Skipping output profile {Number} of {Count}, which has been removed.",
+                    i + 1,
+                    Profiles.Count
+                );
                 continue;
             }
 
@@ -174,7 +181,11 @@ internal sealed class OutputBatchRun
             {
                 FailedCount++;
                 _logger.LogWarning(
-                    ex, "Output profile {Number} of {Count} failed, and the run goes on.", i + 1, Profiles.Count);
+                    ex,
+                    "Output profile {Number} of {Count} failed, and the run goes on.",
+                    i + 1,
+                    Profiles.Count
+                );
                 await OutputFailureReporting.ReportUnreportedFailureAsync(ex, _notifications);
             }
         }
@@ -212,27 +223,36 @@ internal sealed class OutputBatchRun
         {
             _notifications.ShowWarning(
                 Strings.Output,
-                string.Format(CultureInfo.CurrentCulture, Strings.Output_ExportCheckedFailed, ExportedCount, total,
-                    FailedCount));
+                string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.Output_ExportCheckedFailed,
+                    ExportedCount,
+                    total,
+                    FailedCount
+                )
+            );
         }
         else if (ExportedCount == total)
         {
             _notifications.ShowSuccess(
                 Strings.Output,
-                string.Format(CultureInfo.CurrentCulture, Strings.Output_ExportCheckedCompleted, ExportedCount, total));
+                string.Format(CultureInfo.CurrentCulture, Strings.Output_ExportCheckedCompleted, ExportedCount, total)
+            );
         }
         else if (_isStopRequested.Value || _interrupted)
         {
             _notifications.ShowInformation(
                 Strings.Output,
-                string.Format(CultureInfo.CurrentCulture, Strings.Output_ExportCheckedStopped, ExportedCount, total));
+                string.Format(CultureInfo.CurrentCulture, Strings.Output_ExportCheckedStopped, ExportedCount, total)
+            );
         }
         else
         {
             // Some profiles were canceled one by one, or removed while they waited.
             _notifications.ShowInformation(
                 Strings.Output,
-                string.Format(CultureInfo.CurrentCulture, Strings.Output_ExportCheckedCompleted, ExportedCount, total));
+                string.Format(CultureInfo.CurrentCulture, Strings.Output_ExportCheckedCompleted, ExportedCount, total)
+            );
         }
     }
 

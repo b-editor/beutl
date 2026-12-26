@@ -49,8 +49,7 @@ public static class CodexSubagentConverter
 
             string key = line[..separator].Trim();
             string value = line[(separator + 1)..].Trim();
-            if (value.Length >= 2
-                && ((value[0] == '"' && value[^1] == '"') || (value[0] == '\'' && value[^1] == '\'')))
+            if (value.Length >= 2 && ((value[0] == '"' && value[^1] == '"') || (value[0] == '\'' && value[^1] == '\'')))
             {
                 value = value[1..^1];
             }
@@ -68,11 +67,21 @@ public static class CodexSubagentConverter
         {
             switch (c)
             {
-                case '\\': builder.Append("\\\\"); break;
-                case '"': builder.Append("\\\""); break;
-                case '\n': builder.Append("\\n"); break;
-                case '\r': builder.Append("\\r"); break;
-                case '\t': builder.Append("\\t"); break;
+                case '\\':
+                    builder.Append("\\\\");
+                    break;
+                case '"':
+                    builder.Append("\\\"");
+                    break;
+                case '\n':
+                    builder.Append("\\n");
+                    break;
+                case '\r':
+                    builder.Append("\\r");
+                    break;
+                case '\t':
+                    builder.Append("\\t");
+                    break;
                 default:
                     if (c < 0x20)
                     {
@@ -100,9 +109,7 @@ public static class CodexSubagentConverter
             return "'''\n" + body + "\n'''";
         }
 
-        string escaped = body
-            .Replace("\\", "\\\\")
-            .Replace("\"\"\"", "\"\"\\\"");
+        string escaped = body.Replace("\\", "\\\\").Replace("\"\"\"", "\"\"\\\"");
         return "\"\"\"\n" + escaped + "\n\"\"\"";
     }
 }

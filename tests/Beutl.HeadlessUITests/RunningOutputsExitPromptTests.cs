@@ -28,7 +28,11 @@ public sealed class RunningOutputsExitPromptTests
     {
         await TestReset.ResetShellAsync();
         _questions = _accepted = 0;
-        _viewModel = new MainViewModel(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId, static _ => { });
+        _viewModel = new MainViewModel(
+            TestShell.MainViewModel.AppServices,
+            TestShell.MainViewModel.SessionId,
+            static _ => { }
+        );
         _viewModel.ExitPrompt.ConfirmAsync = (_, _) =>
         {
             _questions++;
@@ -48,10 +52,14 @@ public sealed class RunningOutputsExitPromptTests
         var context = new Mock<IOutputContext>();
         context.Setup(c => c.Object).Returns(scene);
         context.Setup(c => c.Name).Returns(new ReactivePropertySlim<string>("Default"));
-        context.Setup(c => c.RunAsync(It.IsAny<CancellationToken>()))
+        context
+            .Setup(c => c.RunAsync(It.IsAny<CancellationToken>()))
             .Returns<CancellationToken>(token => Task.Delay(Timeout.Infinite, token));
         _output = new OutputProfileItem(
-            context.Object, Mock.Of<IEditorContext>(), _viewModel.EditorService.ActiveWorkspace.Value);
+            context.Object,
+            Mock.Of<IEditorContext>(),
+            _viewModel.EditorService.ActiveWorkspace.Value
+        );
         Assert.That(_output.TryStart(out Task? execution), Is.True);
         _execution = execution!;
     }
@@ -60,7 +68,9 @@ public sealed class RunningOutputsExitPromptTests
     {
         _output.Cancel();
         // Not Assert.ThatAsync or Throws, which would block the thread the export ends on.
-        await _execution.WaitAsync(s_timeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        await _execution
+            .WaitAsync(s_timeout)
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         _viewModel.Dispose();
         await _viewModel.WaitForDisposalAsync();
         _viewModel.CompleteShutdown();
@@ -108,7 +118,10 @@ public sealed class RunningOutputsExitPromptTests
             bool installed = false;
 
             Assert.That(await _viewModel.RestartAsync().WaitAsync(s_timeout), Is.False);
-            Assert.That(await _viewModel.TryDisposeForUpdateAsync(() => installed = true).WaitAsync(s_timeout), Is.False);
+            Assert.That(
+                await _viewModel.TryDisposeForUpdateAsync(() => installed = true).WaitAsync(s_timeout),
+                Is.False
+            );
 
             Assert.Multiple(() =>
             {

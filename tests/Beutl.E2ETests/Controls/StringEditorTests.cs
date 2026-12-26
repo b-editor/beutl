@@ -31,7 +31,13 @@ public class StringEditorTests
     [TestCase(PropertyEditorStyle.Settings)]
     public void A_multiline_editor_wraps_a_long_line_at_its_width(PropertyEditorStyle style)
     {
-        var editor = new StringEditor { Header = "Text", EditorStyle = style, Text = LongLine, Classes = { "multiline" } };
+        var editor = new StringEditor
+        {
+            Header = "Text",
+            EditorStyle = style,
+            Text = LongLine,
+            Classes = { "multiline" },
+        };
         using var host = new EditorTestHost<StringEditor>(editor, width: 320, height: 400);
         if (style == PropertyEditorStyle.Settings)
         {
@@ -40,8 +46,11 @@ public class StringEditorTests
             HeadlessTestHelpers.Render(3);
         }
 
-        Assert.That(PresenterOf(host).TextLayout.TextLines, Has.Count.GreaterThan(1),
-            "a line longer than the editor should continue on the next line instead of running out of view");
+        Assert.That(
+            PresenterOf(host).TextLayout.TextLines,
+            Has.Count.GreaterThan(1),
+            "a line longer than the editor should continue on the next line instead of running out of view"
+        );
     }
 
     [AvaloniaTest]
@@ -62,11 +71,20 @@ public class StringEditorTests
     [TestCase(PropertyEditorStyle.Compact)]
     public void A_code_editor_keeps_its_lines_as_written(PropertyEditorStyle style)
     {
-        var editor = new StringEditor { Header = "Code", EditorStyle = style, Text = CodeText, Classes = { "multiline", "code" } };
+        var editor = new StringEditor
+        {
+            Header = "Code",
+            EditorStyle = style,
+            Text = CodeText,
+            Classes = { "multiline", "code" },
+        };
         using var host = new EditorTestHost<StringEditor>(editor, width: 320, height: 400);
 
-        Assert.That(PresenterOf(host).TextLayout.TextLines, Has.Count.EqualTo(4),
-            "a long line of code should scroll sideways instead of wrapping");
+        Assert.That(
+            PresenterOf(host).TextLayout.TextLines,
+            Has.Count.EqualTo(4),
+            "a long line of code should scroll sideways instead of wrapping"
+        );
     }
 
     [AvaloniaTest]
@@ -84,7 +102,12 @@ public class StringEditorTests
     [AvaloniaTest]
     public void Tab_indents_code_on_a_node()
     {
-        var editor = new StringEditor { Header = "Code", EditorStyle = PropertyEditorStyle.Compact, Classes = { "multiline", "code" } };
+        var editor = new StringEditor
+        {
+            Header = "Code",
+            EditorStyle = PropertyEditorStyle.Compact,
+            Classes = { "multiline", "code" },
+        };
         using var host = new EditorTestHost<StringEditor>(editor);
 
         TextBox box = PressTabIn(host);
@@ -96,7 +119,12 @@ public class StringEditorTests
     [AvaloniaTest]
     public void Tab_moves_on_from_prose_on_a_node()
     {
-        var editor = new StringEditor { Header = "Text", EditorStyle = PropertyEditorStyle.Compact, Classes = { "multiline" } };
+        var editor = new StringEditor
+        {
+            Header = "Text",
+            EditorStyle = PropertyEditorStyle.Compact,
+            Classes = { "multiline" },
+        };
         using var host = new EditorTestHost<StringEditor>(editor);
 
         TextBox box = PressTabIn(host);
@@ -108,7 +136,12 @@ public class StringEditorTests
     [AvaloniaTest]
     public void Shift_Tab_moves_back_from_code_on_a_node()
     {
-        var editor = new StringEditor { Header = "Code", EditorStyle = PropertyEditorStyle.Compact, Classes = { "multiline", "code" } };
+        var editor = new StringEditor
+        {
+            Header = "Code",
+            EditorStyle = PropertyEditorStyle.Compact,
+            Classes = { "multiline", "code" },
+        };
         using var host = new EditorTestHost<StringEditor>(editor);
         var previous = new Button { Content = "previous" };
         ((Panel)editor.Parent!).Children.Insert(0, previous);
@@ -130,14 +163,26 @@ public class StringEditorTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(EditorClassesOf(expression.Expression.Property!), Is.EquivalentTo(new[] { "multiline", "code" }),
-                "the expression node's script");
-            Assert.That(EditorClassesOf(fullscreenCode.Property!), Is.EquivalentTo(new[] { "multiline", "code" }),
-                "a shader pass node's code");
-            Assert.That(EditorClassesOf(new EnginePropertyAdapter<string>(glsl.FragmentShader, glsl)),
-                Is.EquivalentTo(new[] { "multiline", "code" }), "a script effect's script");
-            Assert.That(EditorClassesOf(new EnginePropertyAdapter<string?>(text.Text, text)),
-                Is.EquivalentTo(new[] { "multiline" }), "a text block's text");
+            Assert.That(
+                EditorClassesOf(expression.Expression.Property!),
+                Is.EquivalentTo(new[] { "multiline", "code" }),
+                "the expression node's script"
+            );
+            Assert.That(
+                EditorClassesOf(fullscreenCode.Property!),
+                Is.EquivalentTo(new[] { "multiline", "code" }),
+                "a shader pass node's code"
+            );
+            Assert.That(
+                EditorClassesOf(new EnginePropertyAdapter<string>(glsl.FragmentShader, glsl)),
+                Is.EquivalentTo(new[] { "multiline", "code" }),
+                "a script effect's script"
+            );
+            Assert.That(
+                EditorClassesOf(new EnginePropertyAdapter<string?>(text.Text, text)),
+                Is.EquivalentTo(new[] { "multiline" }),
+                "a text block's text"
+            );
         });
     }
 
@@ -157,7 +202,10 @@ public class StringEditorTests
         return [.. PresenterOf(host).TextLayout.TextLines.Select(line => line.Width)];
     }
 
-    private static TextBox PressTabIn(EditorTestHost<StringEditor> host, RawInputModifiers modifiers = RawInputModifiers.None)
+    private static TextBox PressTabIn(
+        EditorTestHost<StringEditor> host,
+        RawInputModifiers modifiers = RawInputModifiers.None
+    )
     {
         TextBox box = host.Require<TextBox>("PART_InnerTextBox");
         box.Focus();

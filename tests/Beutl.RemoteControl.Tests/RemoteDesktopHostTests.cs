@@ -10,12 +10,14 @@ public sealed class RemoteDesktopHostTests
     private string _directory = null!;
 
     [SetUp]
-    public void SetUp() => _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-tests", Guid.NewGuid().ToString("N"));
+    public void SetUp() =>
+        _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-tests", Guid.NewGuid().ToString("N"));
 
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+        if (Directory.Exists(_directory))
+            Directory.Delete(_directory, recursive: true);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)
@@ -23,7 +25,8 @@ public sealed class RemoteDesktopHostTests
         var deadline = DateTime.UtcNow + s_timeout;
         while (!condition())
         {
-            if (DateTime.UtcNow > deadline) Assert.Fail("Timed out waiting for the condition.");
+            if (DateTime.UtcNow > deadline)
+                Assert.Fail("Timed out waiting for the condition.");
             await Task.Delay(10);
         }
     }
@@ -34,8 +37,8 @@ public sealed class RemoteDesktopHostTests
         public required RemoteRelayClient Relay { get; init; }
         public required RemoteClient Client { get; init; }
 
-        public Task<RemoteConnection> ConnectAsync(RemotePublicKey desktop)
-            => Client.ConnectAsync(Relay.Open(desktop.Fingerprint));
+        public Task<RemoteConnection> ConnectAsync(RemotePublicKey desktop) =>
+            Client.ConnectAsync(Relay.Open(desktop.Fingerprint));
 
         public async ValueTask DisposeAsync()
         {
@@ -45,29 +48,50 @@ public sealed class RemoteDesktopHostTests
         }
     }
 
-    private static async Task<Phone> ConnectPhoneAsync(FakeRelay relay, RemotePublicKey desktop, string name = "Yuto's iPhone")
+    private static async Task<Phone> ConnectPhoneAsync(
+        FakeRelay relay,
+        RemotePublicKey desktop,
+        string name = "Yuto's iPhone"
+    )
     {
         var identity = RemoteIdentity.Create();
         var socket = await relay.ConnectAsync("client", identity.PublicKey, name);
-        var client = new RemoteClient(identity, desktop, new RemoteClientOptions { Info = new RemotePeerInfo("Beutl for iOS", "1.0") });
+        var client = new RemoteClient(
+            identity,
+            desktop,
+            new RemoteClientOptions { Info = new RemotePeerInfo("Beutl for iOS", "1.0") }
+        );
         var relayClient = new RemoteRelayClient(socket);
         relayClient.Start();
-        return new Phone { Identity = identity, Relay = relayClient, Client = client };
+        return new Phone
+        {
+            Identity = identity,
+            Relay = relayClient,
+            Client = client,
+        };
     }
 
-    private RemoteDesktopHost CreateDesktop(FakeRelay relay, RemoteDeviceStore? store = null, Action<Exception>? onError = null,
-        int? maxPendingApprovals = null)
-        => new(store ?? new RemoteDeviceStore(_directory), new RemoteDesktopHostOptions
-        {
-            OnError = onError,
-            MaxPendingApprovals = maxPendingApprovals ?? 8,
-            ConnectRelay = (key, _) => relay.ConnectAsync("host", key, "Studio Mac", "macOS"),
-            Info = new RemotePeerInfo("Beutl", "test"),
-            SessionInitialized = session => session.RequestHandler = (_, method, parameters, _) =>
-                Task.FromResult<JsonElement?>(method == "echo" ? parameters : null),
-            MinRetryDelay = TimeSpan.FromMilliseconds(20),
-            MaxRetryDelay = TimeSpan.FromMilliseconds(100),
-        });
+    private RemoteDesktopHost CreateDesktop(
+        FakeRelay relay,
+        RemoteDeviceStore? store = null,
+        Action<Exception>? onError = null,
+        int? maxPendingApprovals = null
+    ) =>
+        new(
+            store ?? new RemoteDeviceStore(_directory),
+            new RemoteDesktopHostOptions
+            {
+                OnError = onError,
+                MaxPendingApprovals = maxPendingApprovals ?? 8,
+                ConnectRelay = (key, _) => relay.ConnectAsync("host", key, "Studio Mac", "macOS"),
+                Info = new RemotePeerInfo("Beutl", "test"),
+                SessionInitialized = session =>
+                    session.RequestHandler = (_, method, parameters, _) =>
+                        Task.FromResult<JsonElement?>(method == "echo" ? parameters : null),
+                MinRetryDelay = TimeSpan.FromMilliseconds(20),
+                MaxRetryDelay = TimeSpan.FromMilliseconds(100),
+            }
+        );
 
     [Test]
     public async Task APhoneIsAskedAboutThenConnectsAfterApproval()
@@ -94,11 +118,19 @@ public sealed class RemoteDesktopHostTests
         var connection = await phone.ConnectAsync(desktop.PublicKey!).WaitAsync(s_timeout);
 
         Assert.That(connection.Session.IsInitialized, Is.True);
-        Assert.That((await connection.Session.RequestAsync("echo", JsonSerializer.SerializeToElement(new { a = 1 })))
-            .GetProperty("a").GetInt32(), Is.EqualTo(1));
+        Assert.That(
+            (await connection.Session.RequestAsync("echo", JsonSerializer.SerializeToElement(new { a = 1 })))
+                .GetProperty("a")
+                .GetInt32(),
+            Is.EqualTo(1)
+        );
         Assert.That(desktop.PendingApprovals, Is.Empty);
         Assert.That(store.Devices.Single().Name, Is.EqualTo("Yuto's iPhone"));
-        Assert.That(new RemoteDeviceStore(_directory).IsTrusted(phone.Identity.PublicKey), Is.True, "approval is saved");
+        Assert.That(
+            new RemoteDeviceStore(_directory).IsTrusted(phone.Identity.PublicKey),
+            Is.True,
+            "approval is saved"
+        );
     }
 
     [Test]
@@ -177,7 +209,11 @@ public sealed class RemoteDesktopHostTests
         // Turned off: a DataChannel that reaches the desktop is refused too.
         var (clientEnd, hostEnd) = MemoryTransport.CreatePair();
         Task accept = desktop.AcceptAsync(hostEnd);
-        var client = new RemoteClient(phone.Identity, desktop.PublicKey!, new RemoteClientOptions { Info = new("x", "1") });
+        var client = new RemoteClient(
+            phone.Identity,
+            desktop.PublicKey!,
+            new RemoteClientOptions { Info = new("x", "1") }
+        );
         var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => client.ConnectAsync(clientEnd));
         await accept.WaitAsync(s_timeout);
         Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.ControlOff));
@@ -188,9 +224,12 @@ public sealed class RemoteDesktopHostTests
         var socket = await relay.ConnectAsync("client", phone.Identity.PublicKey, "Yuto's iPhone");
         await using var freshRelay = new RemoteRelayClient(socket);
         freshRelay.Start();
-        await WaitUntilAsync(() => freshRelay.Peers.Any(peer =>
-            peer.Role == "host" && peer.Fingerprint == desktop.PublicKey!.Fingerprint));
-        var resumed = await phone.Client.ConnectAsync(freshRelay.Open(desktop.PublicKey!.Fingerprint)).WaitAsync(s_timeout);
+        await WaitUntilAsync(() =>
+            freshRelay.Peers.Any(peer => peer.Role == "host" && peer.Fingerprint == desktop.PublicKey!.Fingerprint)
+        );
+        var resumed = await phone
+            .Client.ConnectAsync(freshRelay.Open(desktop.PublicKey!.Fingerprint))
+            .WaitAsync(s_timeout);
         Assert.That(resumed.Resumed, Is.False);
         Assert.That(resumed.Session.IsInitialized, Is.True);
     }
@@ -221,8 +260,11 @@ public sealed class RemoteDesktopHostTests
             Assert.That(desktop.PublicKey, Is.Null);
             var (clientEnd, hostEnd) = MemoryTransport.CreatePair();
             await desktop.AcceptAsync(hostEnd).WaitAsync(s_timeout);
-            Assert.That(await clientEnd.ReceiveAsync(CancellationToken.None).AsTask().WaitAsync(s_timeout), Is.Null,
-                "a DataChannel is closed at once");
+            Assert.That(
+                await clientEnd.ReceiveAsync(CancellationToken.None).AsTask().WaitAsync(s_timeout),
+                Is.Null,
+                "a DataChannel is closed at once"
+            );
         }
 
         Assert.That(Directory.Exists(_directory) ? Directory.GetFiles(_directory) : [], Is.Empty);
@@ -293,7 +335,9 @@ public sealed class RemoteDesktopHostTests
         await using var relayAgain = new RemoteRelayClient(socket);
         relayAgain.Start();
         await WaitUntilAsync(() => relayAgain.Peers.Count == 1);
-        var resumed = await phone.Client.ConnectAsync(relayAgain.Open(desktop.PublicKey!.Fingerprint)).WaitAsync(s_timeout);
+        var resumed = await phone
+            .Client.ConnectAsync(relayAgain.Open(desktop.PublicKey!.Fingerprint))
+            .WaitAsync(s_timeout);
 
         Assert.That(resumed.Resumed, Is.True);
         Assert.That(resumed.Session, Is.SameAs(first.Session));
@@ -361,15 +405,21 @@ public sealed class RemoteDesktopHostTests
         desktop.Start();
         await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
         await using var first = await ConnectPhoneAsync(relay, desktop.PublicKey!, "First phone");
-        var firstRefused = await Assert.ThrowsAsync<RemoteRejectedException>(() => first.ConnectAsync(desktop.PublicKey!));
+        var firstRefused = await Assert.ThrowsAsync<RemoteRejectedException>(() =>
+            first.ConnectAsync(desktop.PublicKey!)
+        );
         Assert.That(firstRefused!.Reason, Is.EqualTo(RemoteRejectReason.ApprovalRequired));
         Assert.That(desktop.PendingApprovals, Has.Count.EqualTo(1));
 
         await using var second = await ConnectPhoneAsync(relay, desktop.PublicKey!, "Second phone");
-        var secondRefused = await Assert.ThrowsAsync<RemoteRejectedException>(() => second.ConnectAsync(desktop.PublicKey!));
+        var secondRefused = await Assert.ThrowsAsync<RemoteRejectedException>(() =>
+            second.ConnectAsync(desktop.PublicKey!)
+        );
         Assert.That(secondRefused!.Reason, Is.EqualTo(RemoteRejectReason.Untrusted));
-        Assert.That(desktop.PendingApprovals.Select(request => request.Key),
-            Is.EqualTo(new[] { first.Identity.PublicKey }));
+        Assert.That(
+            desktop.PendingApprovals.Select(request => request.Key),
+            Is.EqualTo(new[] { first.Identity.PublicKey })
+        );
     }
 
     [Test]
@@ -389,10 +439,15 @@ public sealed class RemoteDesktopHostTests
         string statePath = Path.Combine(_directory, "state.json");
         File.Delete(statePath);
         Directory.CreateDirectory(statePath);
-        Assert.That(() => desktop.Approve(phone.Identity.PublicKey),
-            Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
-        Assert.That(desktop.PendingApprovals.Select(request => request.Key),
-            Is.EqualTo(new[] { phone.Identity.PublicKey }), "the phone stays pending so the user can try again");
+        Assert.That(
+            () => desktop.Approve(phone.Identity.PublicKey),
+            Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>()
+        );
+        Assert.That(
+            desktop.PendingApprovals.Select(request => request.Key),
+            Is.EqualTo(new[] { phone.Identity.PublicKey }),
+            "the phone stays pending so the user can try again"
+        );
         Assert.That(store.IsTrusted(phone.Identity.PublicKey), Is.False);
     }
 }

@@ -26,11 +26,13 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
         IGraphicsContext context,
         IShaderCompiler shaderCompiler,
         ITexture2D positionTexture,
-        ITexture2D normalMetallicTexture)
+        ITexture2D normalMetallicTexture
+    )
         : base(context, shaderCompiler)
     {
         _positionTexture = positionTexture ?? throw new ArgumentNullException(nameof(positionTexture));
-        _normalMetallicTexture = normalMetallicTexture ?? throw new ArgumentNullException(nameof(normalMetallicTexture));
+        _normalMetallicTexture = normalMetallicTexture
+            ?? throw new ArgumentNullException(nameof(normalMetallicTexture));
     }
 
     public ITexture2D? OutputTexture { get; private set; }
@@ -47,7 +49,8 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
             SamplerFilter.Nearest,
             SamplerFilter.Nearest,
             SamplerAddressMode.ClampToEdge,
-            SamplerAddressMode.ClampToEdge);
+            SamplerAddressMode.ClampToEdge
+        );
         _uniformBuffer = MaterialGpuResources.CreateUniformBuffer<AmbientOcclusionUBO>(Context);
 
         bool multisampled = _positionTexture.SampleCount > 1;
@@ -61,7 +64,8 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
             [
                 new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 2),
                 new DescriptorPoolSize(DescriptorType.UniformBuffer, 1),
-            ]);
+            ]
+        );
         _occlusionDescriptors.UpdateTexture(0, _positionTexture, _sampler);
         _occlusionDescriptors.UpdateTexture(1, _normalMetallicTexture, _sampler);
         _occlusionDescriptors.UpdateBuffer(2, _uniformBuffer);
@@ -77,7 +81,8 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
             [
                 new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 3),
                 new DescriptorPoolSize(DescriptorType.UniformBuffer, 1),
-            ]);
+            ]
+        );
         _blurDescriptors.UpdateTexture(0, _positionTexture, _sampler);
         _blurDescriptors.UpdateTexture(1, _normalMetallicTexture, _sampler);
         _blurDescriptors.UpdateBuffer(2, _uniformBuffer);
@@ -95,7 +100,8 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
     private (IPipeline3D Pipeline, IDescriptorSet Descriptors) CreatePassPipeline(
         string fragmentShader,
         DescriptorBinding[] bindings,
-        DescriptorPoolSize[] poolSizes)
+        DescriptorPoolSize[] poolSizes
+    )
     {
         byte[] vertexSpirv = ShaderCompiler.CompileToSpirv(VertexShader, ShaderStage.Vertex);
         byte[] fragmentSpirv = ShaderCompiler.CompileToSpirv(fragmentShader, ShaderStage.Fragment);
@@ -105,7 +111,8 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
             fragmentSpirv,
             bindings,
             VertexInputDescription.Empty,
-            PipelineOptions.Fullscreen);
+            PipelineOptions.Fullscreen
+        );
         try
         {
             return (pipeline, Context.CreateDescriptorSet(pipeline, poolSizes));
@@ -119,9 +126,16 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
 
     public void Execute(Camera3D.Resource camera, float aspectRatio, float radius)
     {
-        if (Framebuffer == null || RenderPass == null || _occlusionFramebuffer == null || _uniformBuffer == null
-            || _occlusionPipeline == null || _occlusionDescriptors == null
-            || _blurPipeline == null || _blurDescriptors == null)
+        if (
+            Framebuffer == null
+            || RenderPass == null
+            || _occlusionFramebuffer == null
+            || _uniformBuffer == null
+            || _occlusionPipeline == null
+            || _occlusionDescriptors == null
+            || _blurPipeline == null
+            || _blurDescriptors == null
+        )
             return;
         if (!float.IsFinite(radius) || radius <= 0f)
             return;
@@ -164,8 +178,19 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
 
     protected override void OnDispose()
     {
-        DisposeResources([_occlusionDescriptors, _occlusionPipeline, _blurDescriptors, _blurPipeline,
-            _uniformBuffer, _sampler, _occlusionFramebuffer, _occlusionTexture, Framebuffer, RenderPass, OutputTexture]);
+        DisposeResources([
+            _occlusionDescriptors,
+            _occlusionPipeline,
+            _blurDescriptors,
+            _blurPipeline,
+            _uniformBuffer,
+            _sampler,
+            _occlusionFramebuffer,
+            _occlusionTexture,
+            Framebuffer,
+            RenderPass,
+            OutputTexture,
+        ]);
         _occlusionDescriptors = null;
         _occlusionPipeline = null;
         _blurDescriptors = null;

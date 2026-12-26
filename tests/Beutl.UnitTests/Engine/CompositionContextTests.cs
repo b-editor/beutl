@@ -35,13 +35,18 @@ public class CompositionContextTests
             TargetDomain = new Rect(0, 0, 96, 64),
         };
 
-        Assert.That(context.Conditions, Is.EqualTo(new CompositionConditions
-        {
-            FrameRate = new(24, 1),
-            PreferProxy = true,
-            PreferredProxyPreset = ProxyPreset.Half,
-            TargetDomain = new Rect(0, 0, 96, 64),
-        }));
+        Assert.That(
+            context.Conditions,
+            Is.EqualTo(
+                new CompositionConditions
+                {
+                    FrameRate = new(24, 1),
+                    PreferProxy = true,
+                    PreferredProxyPreset = ProxyPreset.Half,
+                    TargetDomain = new Rect(0, 0, 96, 64),
+                }
+            )
+        );
         Assert.That(CompositionConditions.Default.FrameRate, Is.EqualTo(CompositionConditions.DefaultFrameRate));
     }
 

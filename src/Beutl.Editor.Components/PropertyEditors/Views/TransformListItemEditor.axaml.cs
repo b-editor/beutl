@@ -19,8 +19,11 @@ public partial class TransformListItemEditor : PresenterListItemEditor
         // would leave the rows under the row with the name while they fade out.
         FallbackObjectViewHelper.Attach(this, view => content.Children.Add(view));
         AttachHandle(
-            inlineHandle.GetObservable(IsVisibleProperty).Select(inline => inline ? (Control)inlineHandle : reorderHandle),
-            presenterEditor);
+            inlineHandle
+                .GetObservable(IsVisibleProperty)
+                .Select(inline => inline ? (Control)inlineHandle : reorderHandle),
+            presenterEditor
+        );
         HandOverFocus(inlineHandle, reorderHandle);
         HandOverFocus(reorderHandle, inlineHandle);
         EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, (FAMenuFlyout)ContextFlyout!);
@@ -32,14 +35,18 @@ public partial class TransformListItemEditor : PresenterListItemEditor
     {
         NavigationMethod method = NavigationMethod.Unspecified;
         from.GotFocus += (_, e) => method = e.NavigationMethod;
-        from.LostFocus += (_, _) => Dispatcher.UIThread.Post(() =>
-        {
-            if (!from.IsEffectivelyVisible && to.IsEffectivelyVisible
-                && TopLevel.GetTopLevel(to)?.FocusManager?.GetFocusedElement() == null)
+        from.LostFocus += (_, _) =>
+            Dispatcher.UIThread.Post(() =>
             {
-                to.Focus(method);
-            }
-        });
+                if (
+                    !from.IsEffectivelyVisible
+                    && to.IsEffectivelyVisible
+                    && TopLevel.GetTopLevel(to)?.FocusManager?.GetFocusedElement() == null
+                )
+                {
+                    to.Focus(method);
+                }
+            });
     }
 
     private sealed class TransformTypeToIconConverter : IValueConverter

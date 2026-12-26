@@ -43,8 +43,16 @@ public class ToolTabPinTests
     {
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
         await adder.AddAsync(
-            [new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(2), layer, new ElementSource.EngineObject(create))],
-            CancellationToken.None);
+            [
+                new ElementDescription(
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(2),
+                    layer,
+                    new ElementSource.EngineObject(create)
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
         return editor.Scene.Children.Single(e => e.ZIndex.Value == layer);
     }
@@ -166,8 +174,11 @@ public class ToolTabPinTests
         {
             Assert.That(tab.CanBack.Value, Is.False, "going back would change what the pinned tab shows");
             Assert.That(ObjectPropertyTabViewModel.FindReusable(editor, firstShape), Is.SameAs(tab));
-            Assert.That(ObjectPropertyTabViewModel.FindReusable(editor, secondShape), Is.Null,
-                "navigating elsewhere opens another tab instead of retargeting the pinned one");
+            Assert.That(
+                ObjectPropertyTabViewModel.FindReusable(editor, secondShape),
+                Is.Null,
+                "navigating elsewhere opens another tab instead of retargeting the pinned one"
+            );
         });
 
         selection.Select(secondShape);
@@ -197,9 +208,14 @@ public class ToolTabPinTests
         var second = new ObjectPropertyTabViewModel(editor);
         Assert.That(editor.OpenToolTab(second), Is.True);
 
-        BeutlToolDockable secondTab = editor.DockHost.Factory.EnumerateTools()
+        BeutlToolDockable secondTab = editor
+            .DockHost.Factory.EnumerateTools()
             .Single(tool => ReferenceEquals(tool.ToolContext, second));
-        Assert.That(secondTab.Owner, Is.SameAs(bottom), "the second tab joins the first one's dock instead of the fallback dock");
+        Assert.That(
+            secondTab.Owner,
+            Is.SameAs(bottom),
+            "the second tab joins the first one's dock instead of the fallback dock"
+        );
         editor.CloseToolTab(second);
         editor.CloseToolTab(first);
     }
@@ -211,7 +227,8 @@ public class ToolTabPinTests
         Element ellipse = await AddElement(editor, 0, () => new EllipseShape());
         IEditorSelection selection = SelectionOf(editor);
         selection.Select(ellipse);
-        BeutlToolDockable pinned = editor.DockHost.Factory.EnumerateTools()
+        BeutlToolDockable pinned = editor
+            .DockHost.Factory.EnumerateTools()
             .Single(tool => tool.ToolContext is ElementPropertyTabViewModel);
         var pinnedTab = (ElementPropertyTabViewModel)pinned.ToolContext;
         Assert.That(pinnedTab.Element.Value, Is.SameAs(ellipse));
@@ -223,7 +240,12 @@ public class ToolTabPinTests
 
         Element rect = await AddElement(editor, 1, () => new RectShape());
         var dock = (IDock)pinned.Owner!;
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1200,
+            Height = 700,
+        };
         try
         {
             window.Show();
@@ -247,33 +269,62 @@ public class ToolTabPinTests
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
-                Assert.That(dock.ActiveDockable, Is.SameAs(pinned), "selecting the pinned element brings its tab forward");
-                Assert.That(((ElementPropertyTabViewModel?)follower?.ToolContext)?.Element.Value, Is.SameAs(rect),
-                    "the other tab keeps what it shows");
+                Assert.That(
+                    dock.ActiveDockable,
+                    Is.SameAs(pinned),
+                    "selecting the pinned element brings its tab forward"
+                );
+                Assert.That(
+                    ((ElementPropertyTabViewModel?)follower?.ToolContext)?.Element.Value,
+                    Is.SameAs(rect),
+                    "the other tab keeps what it shows"
+                );
             });
 
             selection.Select(rect);
             Assert.Multiple(() =>
             {
-                Assert.That(dock.ActiveDockable, Is.SameAs(follower), "the following tab comes back for another element");
-                Assert.That(PropertyTabs(editor), Has.Length.EqualTo(2), "the following tab keeps following instead of multiplying");
+                Assert.That(
+                    dock.ActiveDockable,
+                    Is.SameAs(follower),
+                    "the following tab comes back for another element"
+                );
+                Assert.That(
+                    PropertyTabs(editor),
+                    Has.Length.EqualTo(2),
+                    "the following tab keeps following instead of multiplying"
+                );
             });
 
-            IDockable other = dock.VisibleDockables!.First(d => !ReferenceEquals(d, pinned) && !ReferenceEquals(d, follower));
+            IDockable other = dock.VisibleDockables!.First(d =>
+                !ReferenceEquals(d, pinned) && !ReferenceEquals(d, follower)
+            );
             editor.DockHost.Factory.SetActiveDockable(other);
             selection.Select(ellipse);
-            Assert.That(dock.ActiveDockable, Is.SameAs(pinned), "the pinned tab comes forward over a different tool too");
+            Assert.That(
+                dock.ActiveDockable,
+                Is.SameAs(pinned),
+                "the pinned tab comes forward over a different tool too"
+            );
 
             editor.DockHost.Factory.SetActiveDockable(other);
             selection.Select(rect);
-            Assert.That(dock.ActiveDockable, Is.SameAs(follower), "the following tab comes forward over a different tool too");
+            Assert.That(
+                dock.ActiveDockable,
+                Is.SameAs(follower),
+                "the following tab comes forward over a different tool too"
+            );
 
             pinnedTab.IsPinned.Value = false;
             selection.Select(rect);
             selection.Select(ellipse);
             Assert.Multiple(() =>
             {
-                Assert.That(dock.ActiveDockable, Is.SameAs(pinned), "the unpinned tab still showing the element comes forward");
+                Assert.That(
+                    dock.ActiveDockable,
+                    Is.SameAs(pinned),
+                    "the unpinned tab still showing the element comes forward"
+                );
                 Assert.That(pinnedTab.Element.Value, Is.SameAs(ellipse));
             });
             selection.Select(rect);
@@ -292,7 +343,8 @@ public class ToolTabPinTests
 
         static BeutlToolDockable[] PropertyTabs(EditViewModel editor)
         {
-            return editor.DockHost.Factory.EnumerateTools()
+            return editor
+                .DockHost.Factory.EnumerateTools()
                 .Where(tool => tool.ToolContext is ElementPropertyTabViewModel)
                 .ToArray();
         }
@@ -310,18 +362,28 @@ public class ToolTabPinTests
 
         selection.Select(element);
 
-        BeutlToolDockable reopened = editor.DockHost.Factory.EnumerateTools()
+        BeutlToolDockable reopened = editor
+            .DockHost.Factory.EnumerateTools()
             .Single(tool => tool.ToolContext is ElementPropertyTabViewModel);
         ToolTabExtension[] picked = editor.DockHost.Factory.EnumerateToolTabExtensions().ToArray();
         Assert.Multiple(() =>
         {
             Assert.That(((ElementPropertyTabViewModel)reopened.ToolContext).Element.Value, Is.SameAs(element));
-            Assert.That(reopened.Owner, Is.SameAs(editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right)),
-                "with no tab to join, the tab opens in its tool's own dock");
-            Assert.That(picked, Does.Not.Contain(ElementPropertyTabExtension.Instance),
-                "selecting opens the element property tab, so the tool pickers leave it out");
-            Assert.That(picked, Does.Not.Contain(ObjectPropertyTabExtension.Instance),
-                "property editors open the property tab, so the tool pickers leave it out");
+            Assert.That(
+                reopened.Owner,
+                Is.SameAs(editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right)),
+                "with no tab to join, the tab opens in its tool's own dock"
+            );
+            Assert.That(
+                picked,
+                Does.Not.Contain(ElementPropertyTabExtension.Instance),
+                "selecting opens the element property tab, so the tool pickers leave it out"
+            );
+            Assert.That(
+                picked,
+                Does.Not.Contain(ObjectPropertyTabExtension.Instance),
+                "property editors open the property tab, so the tool pickers leave it out"
+            );
         });
     }
 
@@ -339,8 +401,14 @@ public class ToolTabPinTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(editor.FindToolTab<ObjectPropertyTabViewModel>()?.ChildContext.Value?.Target, Is.SameAs(element));
-            Assert.That((right.ActiveDockable as BeutlToolDockable)?.ToolContext, Is.InstanceOf<ElementPropertyTabViewModel>());
+            Assert.That(
+                editor.FindToolTab<ObjectPropertyTabViewModel>()?.ChildContext.Value?.Target,
+                Is.SameAs(element)
+            );
+            Assert.That(
+                (right.ActiveDockable as BeutlToolDockable)?.ToolContext,
+                Is.InstanceOf<ElementPropertyTabViewModel>()
+            );
         });
     }
 
@@ -350,7 +418,12 @@ public class ToolTabPinTests
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("property-tab-reclick");
         Element element = await AddElement(editor, 0, () => new RectShape());
         SelectionOf(editor).Select(element);
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1200,
+            Height = 700,
+        };
         try
         {
             window.Show();
@@ -359,16 +432,22 @@ public class ToolTabPinTests
             HeadlessTestHelpers.Render(3);
             Assert.That(editor.FindToolTab<ElementPropertyTabViewModel>(), Is.Null);
 
-            ElementView view = window.GetVisualDescendants().OfType<ElementView>()
+            ElementView view = window
+                .GetVisualDescendants()
+                .OfType<ElementView>()
                 .Single(v => ((ElementViewModel)v.DataContext!).Model == element);
-            Point center = view.border.TranslatePoint(
-                new Point(view.border.Bounds.Width / 2, view.border.Bounds.Height / 2), window)!.Value;
+            Point center = view
+                .border.TranslatePoint(new Point(view.border.Bounds.Width / 2, view.border.Bounds.Height / 2), window)!
+                .Value;
             window.MouseDown(center, MouseButton.Left);
             window.MouseUp(center, MouseButton.Left);
             HeadlessTestHelpers.Settle();
 
-            Assert.That(editor.FindToolTab<ElementPropertyTabViewModel>()?.Element.Value, Is.SameAs(element),
-                "the selection did not change, but the click still reopens the tab");
+            Assert.That(
+                editor.FindToolTab<ElementPropertyTabViewModel>()?.Element.Value,
+                Is.SameAs(element),
+                "the selection did not change, but the click still reopens the tab"
+            );
         }
         finally
         {
@@ -385,20 +464,30 @@ public class ToolTabPinTests
         SelectionOf(editor).Select(element);
 
         editor.DockHost.ResetLayout();
-        Assert.That(editor.FindToolTab<ElementPropertyTabViewModel>()?.Element.Value, Is.SameAs(element),
-            "after resetting the layout");
+        Assert.That(
+            editor.FindToolTab<ElementPropertyTabViewModel>()?.Element.Value,
+            Is.SameAs(element),
+            "after resetting the layout"
+        );
 
         IToolDock right = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right)!;
-        editor.DockHost.Factory.SetActiveDockable(right.VisibleDockables!
-            .First(d => d is not BeutlToolDockable { ToolContext: ElementPropertyTabViewModel }));
+        editor.DockHost.Factory.SetActiveDockable(
+            right.VisibleDockables!.First(d => d is not BeutlToolDockable { ToolContext: ElementPropertyTabViewModel })
+        );
         Assert.That(editor.DockHost.ApplyLayout(editor.DockHost.CaptureLayout()), Is.True);
         IToolDock restoredRight = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right)!;
         Assert.Multiple(() =>
         {
-            Assert.That(editor.FindToolTab<ElementPropertyTabViewModel>()?.Element.Value, Is.SameAs(element),
-                "after applying a saved layout");
-            Assert.That((restoredRight.ActiveDockable as BeutlToolDockable)?.ToolContext,
-                Is.Not.InstanceOf<ElementPropertyTabViewModel>(), "the layout keeps the tab it put in front");
+            Assert.That(
+                editor.FindToolTab<ElementPropertyTabViewModel>()?.Element.Value,
+                Is.SameAs(element),
+                "after applying a saved layout"
+            );
+            Assert.That(
+                (restoredRight.ActiveDockable as BeutlToolDockable)?.ToolContext,
+                Is.Not.InstanceOf<ElementPropertyTabViewModel>(),
+                "the layout keeps the tab it put in front"
+            );
         });
     }
 
@@ -417,8 +506,11 @@ public class ToolTabPinTests
         Assert.Multiple(() =>
         {
             Assert.That(editor.FindToolTab<ElementPropertyTabViewModel>()?.Element.Value, Is.SameAs(element));
-            Assert.That((right.ActiveDockable as BeutlToolDockable)?.ToolContext,
-                Is.Not.InstanceOf<ElementPropertyTabViewModel>(), "the added tab stays behind the tab the layout put in front");
+            Assert.That(
+                (right.ActiveDockable as BeutlToolDockable)?.ToolContext,
+                Is.Not.InstanceOf<ElementPropertyTabViewModel>(),
+                "the added tab stays behind the tab the layout put in front"
+            );
         });
     }
 
@@ -455,8 +547,11 @@ public class ToolTabPinTests
 
         tab.IsPinned.Value = true;
 
-        Assert.That(property.GetService(typeof(Element)), Is.SameAs(element),
-            "a pinned tab outlives the editor that opened its object");
+        Assert.That(
+            property.GetService(typeof(Element)),
+            Is.SameAs(element),
+            "a pinned tab outlives the editor that opened its object"
+        );
     }
 
     [AvaloniaTest]
@@ -482,7 +577,12 @@ public class ToolTabPinTests
     // Stands in for the property editor that opened an object, after it was disposed: it answers nothing.
     private sealed class DisposedSourceEditor : IServiceProvider
     {
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : null;
     }
 
     [AvaloniaTest]
@@ -492,14 +592,15 @@ public class ToolTabPinTests
         var figure = new PathFigure();
         figure.Segments.Add(new LineSegment(80, 100));
         figure.Segments.Add(new LineSegment(180, 100));
-        Element shaped = await AddElement(editor, 0,
-            () => new GeometryShape { Data = { Value = new PathGeometry { Figures = { figure } } } });
+        Element shaped = await AddElement(editor, 0, () =>
+            new GeometryShape { Data = { Value = new PathGeometry { Figures = { figure } } } }
+        );
         Element other = await AddElement(editor, 1, () => new RectShape());
         IEditorSelection selection = SelectionOf(editor);
         ElementPropertyTabViewModel properties = editor.FindToolTab<ElementPropertyTabViewModel>()!;
         selection.Select(shaped);
-        GeometryEditorViewModel geometry = properties.Items
-            .SelectMany(item => item.Properties)
+        GeometryEditorViewModel geometry = properties
+            .Items.SelectMany(item => item.Properties)
             .OfType<GeometryEditorViewModel>()
             .Single();
         geometry.ExpandForEditing();
@@ -523,7 +624,11 @@ public class ToolTabPinTests
         {
             Assert.That(properties.Element.Value, Is.SameAs(other));
             Assert.That(tab.IsPinned.Value, Is.True);
-            Assert.That(tab.PathFigure.Value, Is.SameAs(figure), "the figure outlives the editors the property tab lent");
+            Assert.That(
+                tab.PathFigure.Value,
+                Is.SameAs(figure),
+                "the figure outlives the editors the property tab lent"
+            );
             Assert.That(PathEditorTabViewModel.FindReusable(editor, figure), Is.SameAs(tab));
             Assert.That(PathEditorTabViewModel.FindReusable(editor, new PathFigure()), Is.Null);
         });
@@ -543,11 +648,13 @@ public class ToolTabPinTests
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("pin-path-editor-layout");
         var figure = new PathFigure();
         figure.Segments.Add(new LineSegment(80, 100));
-        Element shaped = await AddElement(editor, 0,
-            () => new GeometryShape { Data = { Value = new PathGeometry { Figures = { figure } } } });
+        Element shaped = await AddElement(editor, 0, () =>
+            new GeometryShape { Data = { Value = new PathGeometry { Figures = { figure } } } }
+        );
         SelectionOf(editor).Select(shaped);
-        GeometryEditorViewModel geometry = editor.FindToolTab<ElementPropertyTabViewModel>()!.Items
-            .SelectMany(item => item.Properties)
+        GeometryEditorViewModel geometry = editor
+            .FindToolTab<ElementPropertyTabViewModel>()!
+            .Items.SelectMany(item => item.Properties)
             .OfType<GeometryEditorViewModel>()
             .Single();
         geometry.ExpandForEditing();
@@ -594,7 +701,8 @@ public class ToolTabPinTests
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("pin-tab-header");
         Element element = await AddElement(editor, 0, () => new RectShape());
         SelectionOf(editor).Select(element);
-        BeutlToolDockable dockable = editor.DockHost.Factory.EnumerateTools()
+        BeutlToolDockable dockable = editor
+            .DockHost.Factory.EnumerateTools()
             .Single(tool => tool.ToolContext is ElementPropertyTabViewModel);
         IPinnableToolContext pinnable = dockable.Pinnable!;
 
@@ -604,7 +712,7 @@ public class ToolTabPinTests
             Content = view,
             Width = 1200,
             Height = 700,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -647,7 +755,9 @@ public class ToolTabPinTests
                 Assert.That(ToolTip.GetTip(unpin), Is.EqualTo(Strings.UnpinTab));
             });
 
-            Point center = unpin.TranslatePoint(new Point(unpin.Bounds.Width / 2, unpin.Bounds.Height / 2), window)!.Value;
+            Point center = unpin
+                .TranslatePoint(new Point(unpin.Bounds.Width / 2, unpin.Bounds.Height / 2), window)!
+                .Value;
             window.MouseMove(center);
             HeadlessTestHelpers.Settle();
             window.MouseDown(center, MouseButton.Left);
@@ -673,11 +783,17 @@ public class ToolTabPinTests
     public async Task Tools_that_cannot_be_pinned_hide_the_menu_item()
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("pin-tab-unpinnable");
-        BeutlToolDockable timeline = editor.DockHost.Factory.EnumerateTools()
+        BeutlToolDockable timeline = editor
+            .DockHost.Factory.EnumerateTools()
             .Single(tool => tool.ToolContext.Extension == Beutl.Services.PrimitiveImpls.TimelineTabExtension.Instance);
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 700,
+        };
         try
         {
             window.Show();

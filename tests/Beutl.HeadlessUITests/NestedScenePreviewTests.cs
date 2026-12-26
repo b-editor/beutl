@@ -1,5 +1,4 @@
 ﻿using Avalonia.Headless.NUnit;
-
 using Beutl.Composition;
 using Beutl.Configuration;
 using Beutl.Editor.Components.PropertyEditors;
@@ -20,7 +19,6 @@ using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
-
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.HeadlessUITests;
@@ -99,7 +97,12 @@ public class NestedScenePreviewTests
     {
         (Project project, EditViewModel outer) = await OpenOuterSceneAsync(frameCache: false);
         (EditViewModel inner, _) = OpenFilledScene(project, "inner", Colors.Red);
-        AddRectangle(inner.Scene, Colors.Lime, new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(5)), zIndex: 1);
+        AddRectangle(
+            inner.Scene,
+            Colors.Lime,
+            new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(5)),
+            zIndex: 1
+        );
         AddElement(outer.Scene, CreateSceneDrawable(inner.Scene), s_nestedRange);
         await ShowAsync(outer, Colors.Red);
 
@@ -111,7 +114,10 @@ public class NestedScenePreviewTests
         inner.Scene.FrameSize.Value = new PixelSize(Width / 2, Height / 2);
         inner.HistoryManager.Commit();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => ShownColor(outer, 0, 0) == Colors.Black, TimeSpan.FromSeconds(30), "The nested frame did not shrink.");
+            () => ShownColor(outer, 0, 0) == Colors.Black,
+            TimeSpan.FromSeconds(30),
+            "The nested frame did not shrink."
+        );
         Assert.That(ShownColor(outer), Is.EqualTo(Colors.Lime));
     }
 
@@ -142,7 +148,8 @@ public class NestedScenePreviewTests
         await ShowAsync(editor, Colors.Red);
 
         FrameCacheManager cache = editor.FrameCacheManager.Value;
-        const int Inside = 10, Outside = 3 * Rate;
+        const int Inside = 10,
+            Outside = 3 * Rate;
         AddCachedFrame(cache, Inside, Colors.Blue);
         AddCachedFrame(cache, Outside, Colors.Blue);
 
@@ -171,7 +178,8 @@ public class NestedScenePreviewTests
         AddElement(outer.Scene, CreateSceneDrawable(inner.Scene), s_nestedRange);
         await ShowAsync(outer, Colors.Red);
         FrameCacheManager cache = outer.FrameCacheManager.Value;
-        const int Inside = 10, Outside = 3 * Rate;
+        const int Inside = 10,
+            Outside = 3 * Rate;
         AddCachedFrame(cache, Inside, Colors.Blue);
         AddCachedFrame(cache, Outside, Colors.Blue);
 
@@ -219,7 +227,11 @@ public class NestedScenePreviewTests
 
         await WaitForPreviewAsync(outer, Colors.Lime);
         DrainRenders();
-        Assert.That(renders.Count, Is.EqualTo(2), "The render in flight is shown, and one more follows for all the edits.");
+        Assert.That(
+            renders.Count,
+            Is.EqualTo(2),
+            "The render in flight is shown, and one more follows for all the edits."
+        );
     }
 
     [AvaloniaTest]
@@ -310,7 +322,10 @@ public class NestedScenePreviewTests
         player.ToggleEffectComparison();
         Assert.That(((IEffectComparisonSelection)player).TryChooseComparisonEffect(effect), Is.True);
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => player.EffectComparisonImage.Value is not null, TimeSpan.FromSeconds(30), "The comparison does not show.");
+            () => player.EffectComparisonImage.Value is not null,
+            TimeSpan.FromSeconds(30),
+            "The comparison does not show."
+        );
         DrainRenders();
 
         Edit(inner, fill, Colors.Lime);
@@ -373,14 +388,16 @@ public class NestedScenePreviewTests
     }
 
     [AvaloniaTest]
-    public async Task Seeking_back_after_an_expression_switch_refreshes_the_previously_referenced_scene([Values] bool locked)
+    public async Task Seeking_back_after_an_expression_switch_refreshes_the_previously_referenced_scene(
+        [Values] bool locked
+    )
     {
         (Project project, EditViewModel outer) = await OpenOuterSceneAsync(frameCache: true);
         (EditViewModel first, SolidColorBrush fill) = OpenFilledScene(project, "first", Colors.Red);
         (EditViewModel second, _) = OpenFilledScene(project, "second", Colors.Blue);
         var drawable = new SceneDrawable
         {
-            ReferencedScene = { Expression = new SwitchSceneAtOneSecond(first.Scene, second.Scene) }
+            ReferencedScene = { Expression = new SwitchSceneAtOneSecond(first.Scene, second.Scene) },
         };
         AddElement(outer.Scene, drawable, s_nestedRange);
         // The test expression is not stored in the project. Keep this sample in memory.
@@ -434,8 +451,7 @@ public class NestedScenePreviewTests
             return true;
         }
 
-        public Scene Evaluate(ExpressionContext context)
-            => context.Time < MediaTime.FromSeconds(1) ? first : second;
+        public Scene Evaluate(ExpressionContext context) => context.Time < MediaTime.FromSeconds(1) ? first : second;
     }
 
     // Opens a project whose scene is the outer one, with nothing in it yet.
@@ -444,7 +460,12 @@ public class NestedScenePreviewTests
         TestGpu.RequireAnyDevice();
         EditorConfig.IsFrameCacheEnabled.Value = frameCache;
         (Project project, _, EditViewModel outer) = await TestShell.OpenNewSceneAsync(
-            "nested-preview", Width, Height, frameRate: Rate, duration: s_duration);
+            "nested-preview",
+            Width,
+            Height,
+            frameRate: Rate,
+            duration: s_duration
+        );
         return (project, outer);
     }
 
@@ -460,7 +481,11 @@ public class NestedScenePreviewTests
     }
 
     // Opens a scene whose whole frame has one color.
-    private static (EditViewModel Editor, SolidColorBrush Fill) OpenFilledScene(Project project, string name, Color color)
+    private static (EditViewModel Editor, SolidColorBrush Fill) OpenFilledScene(
+        Project project,
+        string name,
+        Color color
+    )
     {
         EditViewModel editor = OpenScene(project, name);
         return (editor, AddRectangle(editor.Scene, color, new TimeRange(MediaTime.Zero, s_duration)));
@@ -469,13 +494,23 @@ public class NestedScenePreviewTests
     private static SolidColorBrush AddRectangle(Scene scene, Color color, TimeRange range, int zIndex = 0)
     {
         var fill = new SolidColorBrush(color);
-        AddElement(scene, new RectShape { Width = { Value = Width }, Height = { Value = Height }, Fill = { Value = fill } }, range, zIndex);
+        AddElement(
+            scene,
+            new RectShape
+            {
+                Width = { Value = Width },
+                Height = { Value = Height },
+                Fill = { Value = fill },
+            },
+            range,
+            zIndex
+        );
         return fill;
     }
 
     // As picking the scene in the property editor writes it.
-    private static SceneDrawable CreateSceneDrawable(Scene scene)
-        => new() { ReferencedScene = { Expression = new ReferenceExpression<Scene?>(scene.Id.Value) } };
+    private static SceneDrawable CreateSceneDrawable(Scene scene) =>
+        new() { ReferencedScene = { Expression = new ReferenceExpression<Scene?>(scene.Id.Value) } };
 
     private static NodeGraphDrawable CreateSceneGraph(Scene scene)
     {
@@ -492,7 +527,12 @@ public class NestedScenePreviewTests
     // Leave the commit to the caller when the test exercises edits through the history.
     private static Element AddElement(Scene scene, EngineObject obj, TimeRange range, int zIndex = 0)
     {
-        var element = new Element { Start = { Value = range.Start }, Length = { Value = range.Duration }, ZIndex = { Value = zIndex } };
+        var element = new Element
+        {
+            Start = { Value = range.Start },
+            Length = { Value = range.Duration },
+            ZIndex = { Value = zIndex },
+        };
         element.AddObject(obj);
         scene.Children.Add(element);
         return element;
@@ -514,10 +554,12 @@ public class NestedScenePreviewTests
         DrainRenders();
     }
 
-    private static Task WaitForPreviewAsync(EditViewModel editor, Color color)
-        => HeadlessTestHelpers.WaitUntilAsync(
-            () => ShownColor(editor) == color, TimeSpan.FromSeconds(30),
-            $"The preview of {editor.Scene.Name.Value} does not show {color}.");
+    private static Task WaitForPreviewAsync(EditViewModel editor, Color color) =>
+        HeadlessTestHelpers.WaitUntilAsync(
+            () => ShownColor(editor) == color,
+            TimeSpan.FromSeconds(30),
+            $"The preview of {editor.Scene.Name.Value} does not show {color}."
+        );
 
     // Finishes the renders that are queued, and the ones that they queue.
     private static void DrainRenders()
@@ -530,7 +572,8 @@ public class NestedScenePreviewTests
     private static Color? ShownColor(EditViewModel editor, double x = 0.5, double y = 0.5)
     {
         using Ref<Bitmap>? image = editor.Player.PreviewImage.Value?.TryClone();
-        if (image is null) return null;
+        if (image is null)
+            return null;
 
         using Bitmap bgra = image.Value.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul);
         Span<byte> pixel = bgra.GetRow((int)(y * (bgra.Height - 1))).Slice((int)(x * (bgra.Width - 1)) * 4, 4);
@@ -548,7 +591,8 @@ public class NestedScenePreviewTests
 
     private static bool IsCached(FrameCacheManager cache, int frame)
     {
-        if (!cache.TryGet(frame, out Ref<Bitmap>? cached)) return false;
+        if (!cache.TryGet(frame, out Ref<Bitmap>? cached))
+            return false;
 
         cached.Dispose();
         return true;
@@ -560,8 +604,8 @@ public class NestedScenePreviewTests
         private readonly IDisposable _subscription;
         private int _count;
 
-        public RenderCounter(EditViewModel editor)
-            => _subscription = editor.Player.AfterRendered.Subscribe(_ => Interlocked.Increment(ref _count));
+        public RenderCounter(EditViewModel editor) =>
+            _subscription = editor.Player.AfterRendered.Subscribe(_ => Interlocked.Increment(ref _count));
 
         public int Count => Volatile.Read(ref _count);
 
@@ -608,12 +652,11 @@ internal sealed partial class EvaluationCounter : Drawable
 
     public new partial class Resource
     {
-        partial void PostReconcile(EvaluationCounter obj, CompositionContext context) => Interlocked.Increment(ref obj._count);
+        partial void PostReconcile(EvaluationCounter obj, CompositionContext context) =>
+            Interlocked.Increment(ref obj._count);
 
         protected override Size MeasureCore(Size availableSize) => new(16, 16);
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }

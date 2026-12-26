@@ -25,9 +25,19 @@ public class BitmapViewSourceLifetimeTests
         using var expired = CreateFrame(SKColors.Green, 32, 16);
         var source = new FrameSource { Frame = first };
         var view = new BitmapView { Stretch = Stretch.Fill };
-        using var binding = view.Bind(BitmapView.SourceProperty,
-            new ReflectionBinding(nameof(FrameSource.Frame)) { Source = source });
-        var host = new ControlHost(new Window { Content = view, Width = 64, Height = 32, Background = Brushes.Black });
+        using var binding = view.Bind(
+            BitmapView.SourceProperty,
+            new ReflectionBinding(nameof(FrameSource.Frame)) { Source = source }
+        );
+        var host = new ControlHost(
+            new Window
+            {
+                Content = view,
+                Width = 64,
+                Height = 32,
+                Background = Brushes.Black,
+            }
+        );
         Window window = host.Window;
         try
         {
@@ -69,7 +79,15 @@ public class BitmapViewSourceLifetimeTests
         using var expired = CreateFrame(SKColors.Green, 64, 32);
         using var next = CreateFrame(SKColors.Blue, 32, 16);
         var view = new BitmapView { Source = first, Stretch = Stretch.Fill };
-        var host = new ControlHost(new Window { Content = view, Width = 64, Height = 32, Background = Brushes.Black });
+        var host = new ControlHost(
+            new Window
+            {
+                Content = view,
+                Width = 64,
+                Height = 32,
+                Background = Brushes.Black,
+            }
+        );
         Window window = host.Window;
         try
         {
@@ -103,7 +121,15 @@ public class BitmapViewSourceLifetimeTests
     {
         using var source = CreateFrame(SKColors.Red, 32, 16);
         var view = new BitmapView { Source = source, Stretch = Stretch.Fill };
-        var host = new ControlHost(new Window { Content = view, Width = 64, Height = 32, Background = Brushes.Black });
+        var host = new ControlHost(
+            new Window
+            {
+                Content = view,
+                Width = 64,
+                Height = 32,
+                Background = Brushes.Black,
+            }
+        );
         Window window = host.Window;
         try
         {
@@ -120,7 +146,8 @@ public class BitmapViewSourceLifetimeTests
                     HeadlessTestHelpers.Render();
                     return source.RefCount == held;
                 },
-                message: "Drawing the view into a picture left its clone behind.");
+                message: "Drawing the view into a picture left its clone behind."
+            );
             Assert.That(source.RefCount, Is.EqualTo(held), "The view's reference count is unchanged.");
             AssertCenterPixel(window, red: true);
             GC.KeepAlive(view);
@@ -202,8 +229,8 @@ public class BitmapViewSourceLifetimeTests
         Assert.That(ReadCenterPixel(frame), Is.EqualTo(red ? (255, 0, 0) : (0, 0, 255)));
     }
 
-    private static (int R, int G, int B) ReadCenterPixel(Avalonia.Media.Imaging.WriteableBitmap frame)
-        => HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(frame.PixelSize.Width / 2, frame.PixelSize.Height / 2));
+    private static (int R, int G, int B) ReadCenterPixel(Avalonia.Media.Imaging.WriteableBitmap frame) =>
+        HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(frame.PixelSize.Width / 2, frame.PixelSize.Height / 2));
 
     private static (int R, int G, int B) ReadCenterPixel(RenderTargetBitmap picture)
     {

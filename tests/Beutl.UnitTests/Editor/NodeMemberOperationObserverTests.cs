@@ -270,7 +270,9 @@ public class NodeMemberOperationObserverTests
 
         receivedOperations.Clear();
 
-        newAnimation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0f } });
+        newAnimation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0f } }
+        );
 
         Assert.That(receivedOperations, Has.Count.GreaterThanOrEqualTo(1));
     }
@@ -323,10 +325,7 @@ public class NodeMemberOperationObserverTests
 
         var sut = new NodeMemberOperationObserver(null, nodeMember, _sequenceGenerator);
 
-        using var subscription = sut.Operations.Subscribe(
-            _ => { },
-            _ => { },
-            () => completed = true);
+        using var subscription = sut.Operations.Subscribe(_ => { }, _ => { }, () => completed = true);
 
         sut.Dispose();
 

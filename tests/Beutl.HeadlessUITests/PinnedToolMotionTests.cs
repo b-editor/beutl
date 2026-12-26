@@ -52,14 +52,20 @@ public sealed class PinnedToolMotionTests
         double start = scene.PlaceOf(scene.Center).Right;
         scene.CloseAll(scene.Right);
         scene.Factory.PinDockable(tool);
-        List<(double Strip, double Pane)> frames = EachFrame(scene, () => (scene.PlaceOf(scene.Left).X, scene.PlaceOf(scene.Center).Right));
+        List<(double Strip, double Pane)> frames = EachFrame(scene, () =>
+            (scene.PlaceOf(scene.Left).X, scene.PlaceOf(scene.Center).Right)
+        );
 
         (double strip, double pane) = frames[^1];
         (double Strip, double Pane) late = frames[8];
         Assert.Multiple(() =>
         {
             Assert.That(late.Strip / strip, Is.GreaterThan(0.9), string.Join(' ', frames.Select(frame => frame.Strip)));
-            Assert.That((late.Pane - start) / (pane - start), Is.GreaterThan(0.9), string.Join(' ', frames.Select(frame => frame.Pane)));
+            Assert.That(
+                (late.Pane - start) / (pane - start),
+                Is.GreaterThan(0.9),
+                string.Join(' ', frames.Select(frame => frame.Pane))
+            );
         });
     }
 
@@ -145,7 +151,14 @@ public sealed class PinnedToolMotionTests
 
         scene.Factory.TogglePreviewPinnedDockable(tool);
         List<double> coming = EachFrame(scene, () => WayOf(scene));
-        Size size = scene.Dock.GetVisualDescendants().OfType<PinnedDockSlide>().Single().GetVisualDescendants().OfType<ToolDockControl>().Single().Bounds.Size;
+        Size size = scene
+            .Dock.GetVisualDescendants()
+            .OfType<PinnedDockSlide>()
+            .Single()
+            .GetVisualDescendants()
+            .OfType<ToolDockControl>()
+            .Single()
+            .Bounds.Size;
         double length = edge == "Bottom" ? size.Height : size.Width;
         Assert.Multiple(() =>
         {
@@ -187,7 +200,11 @@ public sealed class PinnedToolMotionTests
         Assert.That(EachFrame(scene, () => WayOf(scene)), Is.All.LessThan(1));
 
         scene.Factory.TogglePreviewPinnedDockable(below);
-        Assert.That(EachFrame(scene, () => WayOf(scene)).Distinct().Count(), Is.GreaterThan(6), "One at another edge slides out from there.");
+        Assert.That(
+            EachFrame(scene, () => WayOf(scene)).Distinct().Count(),
+            Is.GreaterThan(6),
+            "One at another edge slides out from there."
+        );
     }
 
     [AvaloniaTest]
@@ -235,8 +252,8 @@ public sealed class PinnedToolMotionTests
         return tool;
     }
 
-    private static ToolPinItemControl ItemOf(DockMotionScene scene, ColoredTool tool)
-        => scene.Dock.GetVisualDescendants().OfType<ToolPinItemControl>().Single(item => item.DataContext == tool);
+    private static ToolPinItemControl ItemOf(DockMotionScene scene, ColoredTool tool) =>
+        scene.Dock.GetVisualDescendants().OfType<ToolPinItemControl>().Single(item => item.DataContext == tool);
 
     // Where the tool is drawn in the strip at its edge, along that edge.
     private static double PlaceInStrip(DockMotionScene scene, ColoredTool tool)
@@ -250,8 +267,14 @@ public sealed class PinnedToolMotionTests
     // How long the tools at an edge are together.
     private static double LengthOf(DockMotionScene scene, string edge)
     {
-        Size size = scene.Dock.GetVisualDescendants().OfType<ToolPinnedControl>().Single()
-            .GetVisualDescendants().OfType<ToolTabsPanel>().Single().DesiredSize;
+        Size size = scene
+            .Dock.GetVisualDescendants()
+            .OfType<ToolPinnedControl>()
+            .Single()
+            .GetVisualDescendants()
+            .OfType<ToolTabsPanel>()
+            .Single()
+            .DesiredSize;
         return edge == "Bottom" ? size.Width : size.Height;
     }
 

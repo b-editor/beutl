@@ -3,10 +3,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Rendering;
 
-public sealed record MotionVariationSample(
-    string Time,
-    int Width,
-    int Height);
+public sealed record MotionVariationSample(string Time, int Width, int Height);
 
 public sealed record MotionVariationPair(
     string FromTime,
@@ -14,7 +11,8 @@ public sealed record MotionVariationPair(
     int ChangedPixels,
     int TotalPixels,
     double ChangedPixelRatio,
-    double MeanAbsoluteDelta);
+    double MeanAbsoluteDelta
+);
 
 public sealed record MotionFrameCoverage(
     string Time,
@@ -26,7 +24,8 @@ public sealed record MotionFrameCoverage(
     int Left,
     int Top,
     int Right,
-    int Bottom);
+    int Bottom
+);
 
 public sealed record FrameDifferenceResponse(
     int PixelDeltaThreshold,
@@ -35,7 +34,8 @@ public sealed record FrameDifferenceResponse(
     double AverageChangedPixelRatio,
     IReadOnlyList<MotionVariationSample> Samples,
     IReadOnlyList<MotionVariationPair> PairVariations,
-    IReadOnlyList<MotionFrameCoverage> FrameCoverage);
+    IReadOnlyList<MotionFrameCoverage> FrameCoverage
+);
 
 public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
 {
@@ -46,7 +46,8 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
         int pixelDeltaThreshold,
         int foregroundLumaThreshold,
         CancellationToken cancellationToken,
-        Media.FontManager fonts)
+        Media.FontManager fonts
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(sampleTimes);
@@ -60,20 +61,17 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
         {
             foreach (MediaTime time in sampleTimes)
             {
-                frames.Add((
-                    time,
-                    await stillRenderer.RenderBitmapAsync(
-                        scene,
+                frames.Add(
+                    (
                         time,
-                        renderScale,
-                        cancellationToken,
-                        fonts).ConfigureAwait(false)));
+                        await stillRenderer
+                            .RenderBitmapAsync(scene, time, renderScale, cancellationToken, fonts)
+                            .ConfigureAwait(false)
+                    )
+                );
             }
 
-            return AnalyzeFrames(
-                frames,
-                pixelDeltaThreshold,
-                foregroundLumaThreshold);
+            return AnalyzeFrames(frames, pixelDeltaThreshold, foregroundLumaThreshold);
         }
         finally
         {
@@ -87,7 +85,8 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
     internal static FrameDifferenceResponse AnalyzeFrames(
         IReadOnlyList<(MediaTime Time, Bitmap Bitmap)> frames,
         int pixelDeltaThreshold,
-        int foregroundLumaThreshold)
+        int foregroundLumaThreshold
+    )
     {
         ArgumentNullException.ThrowIfNull(frames);
         if (frames.Count < 2)
@@ -102,13 +101,13 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
             .Select(frame => new MotionVariationSample(
                 frame.Time.ToTimeSpan().ToString("c"),
                 frame.Bitmap.Width,
-                frame.Bitmap.Height))
+                frame.Bitmap.Height
+            ))
             .ToArray();
         MotionVariationPair[] variations = frames
-            .Zip(frames.Skip(1), (previous, next) => CompareBitmaps(
-                previous.Time, previous.Bitmap,
-                next.Time, next.Bitmap,
-                normalizedDeltaThreshold))
+            .Zip(frames.Skip(1), (previous, next) =>
+                CompareBitmaps(previous.Time, previous.Bitmap, next.Time, next.Bitmap, normalizedDeltaThreshold)
+            )
             .ToArray();
         MotionFrameCoverage[] coverage = frames
             .Select(frame => AnalyzeFrameCoverage(frame, normalizedForegroundThreshold))
@@ -123,7 +122,8 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
             averageRatio,
             samples,
             variations,
-            coverage);
+            coverage
+        );
     }
 
     internal static MotionVariationPair CompareBitmaps(
@@ -131,7 +131,8 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
         Bitmap previous,
         MediaTime nextTime,
         Bitmap next,
-        int pixelDeltaThreshold)
+        int pixelDeltaThreshold
+    )
     {
         ArgumentNullException.ThrowIfNull(previous);
         ArgumentNullException.ThrowIfNull(next);
@@ -177,15 +178,18 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
             changedPixels,
             totalPixels,
             changedRatio,
-            meanDelta);
+            meanDelta
+        );
     }
 
     private static MotionFrameCoverage AnalyzeFrameCoverage(
         (MediaTime Time, Bitmap Bitmap) frame,
-        int foregroundLumaThreshold)
+        int foregroundLumaThreshold
+    )
     {
-        StillRenderer.ForegroundCoverage coverage = StillRenderer.MeasureForeground(
-            frame.Bitmap, (r, g, b) => Math.Max(r, Math.Max(g, b)) > foregroundLumaThreshold);
+        StillRenderer.ForegroundCoverage coverage = StillRenderer.MeasureForeground(frame.Bitmap, (r, g, b) =>
+            Math.Max(r, Math.Max(g, b)) > foregroundLumaThreshold
+        );
 
         return new MotionFrameCoverage(
             frame.Time.ToTimeSpan().ToString("c"),
@@ -197,6 +201,7 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
             coverage.Left,
             coverage.Top,
             coverage.Right,
-            coverage.Bottom);
+            coverage.Bottom
+        );
     }
 }

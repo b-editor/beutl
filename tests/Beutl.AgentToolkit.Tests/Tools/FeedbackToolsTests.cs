@@ -22,7 +22,8 @@ public sealed class FeedbackToolsTests
             "split_elements reports a cut that did not happen",
             "Passing a time between two clips created no element.",
             "split_elements",
-            "validation_rejected");
+            "validation_rejected"
+        );
 
         Assert.Multiple(() =>
         {
@@ -38,8 +39,14 @@ public sealed class FeedbackToolsTests
         Assert.Multiple(() =>
         {
             Assert.That(payload.GetProperty("category").GetString(), Is.EqualTo("bug_report"));
-            Assert.That(payload.GetProperty("title").GetString(), Is.EqualTo("split_elements reports a cut that did not happen"));
-            Assert.That(payload.GetProperty("message").GetString(), Is.EqualTo("Passing a time between two clips created no element."));
+            Assert.That(
+                payload.GetProperty("title").GetString(),
+                Is.EqualTo("split_elements reports a cut that did not happen")
+            );
+            Assert.That(
+                payload.GetProperty("message").GetString(),
+                Is.EqualTo("Passing a time between two clips created no element.")
+            );
             Assert.That(payload.GetProperty("tool").GetString(), Is.EqualTo("split_elements"));
             Assert.That(payload.GetProperty("errorCode").GetString(), Is.EqualTo("validation_rejected"));
             Assert.That(payload.GetProperty("traceId").GetString(), Is.EqualTo("trace-1"));
@@ -54,7 +61,10 @@ public sealed class FeedbackToolsTests
         (FeedbackTools tools, StubHandler handler) = CreateTools(HttpStatusCode.Created, """{"id":"feedback-2"}""");
 
         ToolResult<SendFeedbackResponse> result = await tools.SendFeedback(
-            "feature", "Add a mute tool", "A clip mute tool is missing.");
+            "feature",
+            "Add a mute tool",
+            "A clip mute tool is missing."
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         using JsonDocument document = JsonDocument.Parse(handler.Requests[0].Body!);
@@ -66,10 +76,10 @@ public sealed class FeedbackToolsTests
     {
         (FeedbackTools tools, _) = CreateTools(
             HttpStatusCode.TooManyRequests,
-            """{"error_code":"feedbackRateLimited","message":"Too much feedback was sent recently."}""");
+            """{"error_code":"feedbackRateLimited","message":"Too much feedback was sent recently."}"""
+        );
 
-        ToolResult<SendFeedbackResponse> result = await tools.SendFeedback(
-            "bug_report", "A title", "A message.");
+        ToolResult<SendFeedbackResponse> result = await tools.SendFeedback("bug_report", "A title", "A message.");
 
         Assert.Multiple(() =>
         {
@@ -85,10 +95,10 @@ public sealed class FeedbackToolsTests
     {
         (FeedbackTools tools, _) = CreateTools(
             HttpStatusCode.NotFound,
-            """{"error_code":"unknown","message":"Not found."}""");
+            """{"error_code":"unknown","message":"Not found."}"""
+        );
 
-        ToolResult<SendFeedbackResponse> result = await tools.SendFeedback(
-            "bug_report", "A title", "A message.");
+        ToolResult<SendFeedbackResponse> result = await tools.SendFeedback("bug_report", "A title", "A message.");
 
         Assert.Multiple(() =>
         {
@@ -108,8 +118,7 @@ public sealed class FeedbackToolsTests
         using var client = FeedbackClient.CreateDefault(handler, "trace-in-app");
         var tools = new FeedbackTools(client);
 
-        ToolResult<SendFeedbackResponse> result = await tools.SendFeedback(
-            "bug_report", "A title", "A message.");
+        ToolResult<SendFeedbackResponse> result = await tools.SendFeedback("bug_report", "A title", "A message.");
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         using JsonDocument document = JsonDocument.Parse(handler.Requests[0].Body!);
@@ -121,10 +130,10 @@ public sealed class FeedbackToolsTests
     {
         (FeedbackTools tools, _) = CreateTools(
             HttpStatusCode.BadRequest,
-            """{"error_code":"invalidRequestBody","message":"Invalid request body."}""");
+            """{"error_code":"invalidRequestBody","message":"Invalid request body."}"""
+        );
 
-        ToolResult<SendFeedbackResponse> result = await tools.SendFeedback(
-            "bug_report", "A title", "A message.");
+        ToolResult<SendFeedbackResponse> result = await tools.SendFeedback("bug_report", "A title", "A message.");
 
         Assert.Multiple(() =>
         {
@@ -141,8 +150,7 @@ public sealed class FeedbackToolsTests
         var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://example.test") };
         var tools = new FeedbackTools(new FeedbackClient(httpClient));
 
-        ToolResult<SendFeedbackResponse> result = await tools.SendFeedback(
-            "bug_report", "A title", "A message.");
+        ToolResult<SendFeedbackResponse> result = await tools.SendFeedback("bug_report", "A title", "A message.");
 
         Assert.Multiple(() =>
         {
@@ -158,11 +166,16 @@ public sealed class FeedbackToolsTests
         (FeedbackTools tools, StubHandler handler) = CreateTools(HttpStatusCode.Created, """{"id":"feedback-3"}""");
 
         ToolResult<SendFeedbackResponse> unknownCategory = await tools.SendFeedback(
-            "questionable", "A title", "A message.");
-        ToolResult<SendFeedbackResponse> missingTitle = await tools.SendFeedback(
-            "bug_report", " ", "A message.");
+            "questionable",
+            "A title",
+            "A message."
+        );
+        ToolResult<SendFeedbackResponse> missingTitle = await tools.SendFeedback("bug_report", " ", "A message.");
         ToolResult<SendFeedbackResponse> tooLong = await tools.SendFeedback(
-            "bug_report", new string('a', 201), "A message.");
+            "bug_report",
+            new string('a', 201),
+            "A message."
+        );
 
         Assert.Multiple(() =>
         {
@@ -181,18 +194,26 @@ public sealed class FeedbackToolsTests
             Content = new StringContent("""{"id":"feedback-mcp"}""", System.Text.Encoding.UTF8, "application/json"),
         });
         var feedback = new FeedbackClient(
-            new HttpClient(handler) { BaseAddress = new Uri("https://example.test") }, "trace-1", "2.0.0", "macOS");
+            new HttpClient(handler) { BaseAddress = new Uri("https://example.test") },
+            "trace-1",
+            "2.0.0",
+            "macOS"
+        );
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
             TestWorkspace.CreateDirectory(),
-            services => services.AddSingleton(feedback));
+            services => services.AddSingleton(feedback)
+        );
 
-        CallToolResult result = await server.Client.CallToolAsync("send_feedback", new Dictionary<string, object?>
-        {
-            ["category"] = "bug_report",
-            ["title"] = "A title",
-            ["message"] = "A message.",
-            ["errorCode"] = "validation_rejected",
-        });
+        CallToolResult result = await server.Client.CallToolAsync(
+            "send_feedback",
+            new Dictionary<string, object?>
+            {
+                ["category"] = "bug_report",
+                ["title"] = "A title",
+                ["message"] = "A message.",
+                ["errorCode"] = "validation_rejected",
+            }
+        );
 
         string text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
         using JsonDocument document = JsonDocument.Parse(text);
@@ -201,7 +222,8 @@ public sealed class FeedbackToolsTests
             Assert.That(document.RootElement.GetProperty("isSuccess").GetBoolean(), Is.True, text);
             Assert.That(
                 document.RootElement.GetProperty("value").GetProperty("feedbackId").GetString(),
-                Is.EqualTo("feedback-mcp"));
+                Is.EqualTo("feedback-mcp")
+            );
         });
     }
 
@@ -212,7 +234,10 @@ public sealed class FeedbackToolsTests
         {
             Assert.That(FeedbackClient.ResolveBaseUrl("https://example.test/"), Is.EqualTo("https://example.test"));
             Assert.That(FeedbackClient.ResolveBaseUrl("http://localhost:3001"), Is.EqualTo("http://localhost:3001"));
-            Assert.That(FeedbackClient.ResolveBaseUrl("https://example.test/?token=1"), Is.EqualTo(FeedbackClient.DefaultBaseUrl));
+            Assert.That(
+                FeedbackClient.ResolveBaseUrl("https://example.test/?token=1"),
+                Is.EqualTo(FeedbackClient.DefaultBaseUrl)
+            );
             Assert.That(FeedbackClient.ResolveBaseUrl(null), Is.EqualTo(FeedbackClient.DefaultBaseUrl));
         });
     }
@@ -233,11 +258,11 @@ public sealed class FeedbackToolsTests
         public List<(HttpMethod Method, Uri? Uri, string? Body)> Requests { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
-            string? body = request.Content is null
-                ? null
-                : await request.Content.ReadAsStringAsync(cancellationToken);
+            string? body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             Requests.Add((request.Method, request.RequestUri, body));
             return respond(request);
         }

@@ -53,5 +53,5 @@ public enum BlendFactor
     /// <summary>
     /// Factor is (1-Ad, 1-Ad, 1-Ad, 1-Ad) - one minus destination alpha.
     /// </summary>
-    OneMinusDstAlpha = 9
+    OneMinusDstAlpha = 9,
 }

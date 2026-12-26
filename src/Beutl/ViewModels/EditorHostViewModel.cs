@@ -27,16 +27,19 @@ public class EditorHostViewModel
         _editorService = editorService;
         _projectService.Closing += OnProjectClosingAsync;
         _projectService.Opened += OnProjectOpenedAsync;
-        LifecycleProgress = _editorService.LifecycleActivity
-            .Select(CreateLifecycleProgress)
+        LifecycleProgress = _editorService
+            .LifecycleActivity.Select(CreateLifecycleProgress)
             .ToReadOnlyReactivePropertySlim();
         ConfirmCloseWithoutSavingAsync = (project, cancellationToken) =>
             new VersionControlConfirmationPresenter(
-                    Dispatcher.UIThread, _editorService.AppServices.GetRequiredService<INotificationService>(), _editorService)
-                .ShowConfirmationAsync(
-                    MessageStrings.CloseWithoutSaving_Title,
-                    $"{MessageStrings.CloseWithoutSaving_Content}\n\n{project}",
-                    cancellationToken);
+                Dispatcher.UIThread,
+                _editorService.AppServices.GetRequiredService<INotificationService>(),
+                _editorService
+            ).ShowConfirmationAsync(
+                MessageStrings.CloseWithoutSaving_Title,
+                $"{MessageStrings.CloseWithoutSaving_Content}\n\n{project}",
+                cancellationToken
+            );
     }
 
     // Asks, naming the project, whether a close goes on without the changes that could not be saved.
@@ -54,46 +57,64 @@ public class EditorHostViewModel
         {
             ProjectLifecycleActivity.CreatingProject => new ProjectLifecycleProgress(
                 MessageStrings.CreatingProject,
-                MessageStrings.CreatingProjectWithVersionControlMessage),
+                MessageStrings.CreatingProjectWithVersionControlMessage
+            ),
             ProjectLifecycleActivity.OpeningProject => new ProjectLifecycleProgress(
                 MessageStrings.OpeningProject,
-                MessageStrings.PleaseWaitAMoment),
+                MessageStrings.PleaseWaitAMoment
+            ),
             ProjectLifecycleActivity.ClosingProject => new ProjectLifecycleProgress(
                 MessageStrings.ClosingProject,
-                MessageStrings.ClosingProjectWithVersionControlMessage),
+                MessageStrings.ClosingProjectWithVersionControlMessage
+            ),
             ProjectLifecycleActivity.EnablingVersionControl => new ProjectLifecycleProgress(
                 MessageStrings.EnablingVersionControl,
-                MessageStrings.EnablingVersionControlMessage),
+                MessageStrings.EnablingVersionControlMessage
+            ),
             ProjectLifecycleActivity.CommittingVersion => new ProjectLifecycleProgress(
-                Strings.VersionControl, Strings.VersionControl_Committing),
+                Strings.VersionControl,
+                Strings.VersionControl_Committing
+            ),
             ProjectLifecycleActivity.RestoringVersion => new ProjectLifecycleProgress(
-                Strings.VersionControl, Strings.VersionControl_Restoring),
+                Strings.VersionControl,
+                Strings.VersionControl_Restoring
+            ),
             ProjectLifecycleActivity.SwitchingBranch => new ProjectLifecycleProgress(
-                Strings.VersionControl, Strings.VersionControl_SwitchingBranch),
+                Strings.VersionControl,
+                Strings.VersionControl_SwitchingBranch
+            ),
             ProjectLifecycleActivity.ApplyingPull => new ProjectLifecycleProgress(
-                Strings.VersionControl, Strings.VersionControl_ApplyingPull),
+                Strings.VersionControl,
+                Strings.VersionControl_ApplyingPull
+            ),
             ProjectLifecycleActivity.CombiningHistory => new ProjectLifecycleProgress(
-                Strings.VersionControl, Strings.VersionControl_CombiningHistory),
+                Strings.VersionControl,
+                Strings.VersionControl_CombiningHistory
+            ),
             ProjectLifecycleActivity.RenamingProject => new ProjectLifecycleProgress(
                 MessageStrings.RenamingProject,
-                MessageStrings.PleaseWaitAMoment),
+                MessageStrings.PleaseWaitAMoment
+            ),
             ProjectLifecycleActivity.RenamingScene => new ProjectLifecycleProgress(
                 MessageStrings.RenamingScene,
-                MessageStrings.PleaseWaitAMoment),
+                MessageStrings.PleaseWaitAMoment
+            ),
             _ => null,
         };
     }
 
     private Task OnProjectClosingAsync(
         ProjectService.ProjectCloseContext closeContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return QueueOperationAsync(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             Project project = closeContext.Session.Project;
-            bool saveChanges = closeContext.CloseIntent == ProjectService.ProjectCloseIntent.SaveChanges
-                               && !ReferenceEquals(closeContext.PreparedEditorService, _editorService);
+            bool saveChanges =
+                closeContext.CloseIntent == ProjectService.ProjectCloseIntent.SaveChanges
+                && !ReferenceEquals(closeContext.PreparedEditorService, _editorService);
             if (!ReferenceEquals(_projectService.CurrentProject.Value, project))
             {
                 // A session the editor does not show keeps its tabs aside, and only closing it releases them.
@@ -121,7 +142,8 @@ public class EditorHostViewModel
                     UnsubscribeFromProject(project);
                 });
                 closeContext.RegisterCompletion(deactivated =>
-                    RestoreAfterAbortedDeactivationAsync(project, deactivated));
+                    RestoreAfterAbortedDeactivationAsync(project, deactivated)
+                );
                 return;
             }
 
@@ -130,7 +152,8 @@ public class EditorHostViewModel
             _closedSelections.Remove(project);
             _closedSelections.Add(project, new ClosedProjectSelection(selectedObject));
             closeContext.RegisterCompletion(projectClosed =>
-                RestoreAfterAbortedCloseAsync(project, selectedObject, projectClosed));
+                RestoreAfterAbortedCloseAsync(project, selectedObject, projectClosed)
+            );
 
             await DispatchAsync(() => OnProjectChangedAsync(null, project, saveChanges, closeContext));
         });
@@ -141,9 +164,11 @@ public class EditorHostViewModel
         return QueueOperationAsync(async () =>
         {
             // A session that was active before shows the tabs it had, as it had them.
-            if (_editorService.TryGetInactiveTabs(project, out EditorService.InactiveTabSet? shownTabs)
+            if (
+                _editorService.TryGetInactiveTabs(project, out EditorService.InactiveTabSet? shownTabs)
                 && shownTabs.WasShown
-                && _editorService.TryTakeInactiveTabs(project, out EditorService.InactiveTabSet? inactiveTabs))
+                && _editorService.TryTakeInactiveTabs(project, out EditorService.InactiveTabSet? inactiveTabs)
+            )
             {
                 await DispatchAsync(() => RestoreInactiveTabsAsync(project, inactiveTabs));
                 return;
@@ -162,13 +187,18 @@ public class EditorHostViewModel
                 CoreObject? selectedObject = selection is not null
                     ? selection.SelectedObject
                     : ProjectViewState.FindSelectedScene(project);
-                ProjectItem? selected = selectedObject is ProjectItem item && project.Items.Contains(item) ? item : null;
+                ProjectItem? selected =
+                    selectedObject is ProjectItem item && project.Items.Contains(item) ? item : null;
                 if (selected is not null)
                     _editorService.ActivateTabItem(selected);
 
                 // The scenes that had windows of their own when it closed get them again.
                 if (_editorService.HasSceneWindows && project.Uri is { IsFile: true } projectUri)
-                    _editorService.RestoreSceneWindows(project, selected, ProjectViewState.FindSceneWindows(projectUri.LocalPath));
+                    _editorService.RestoreSceneWindows(
+                        project,
+                        selected,
+                        ProjectViewState.FindSceneWindows(projectUri.LocalPath)
+                    );
 
                 CheckFilesOnDisk();
                 return Task.CompletedTask;
@@ -183,7 +213,9 @@ public class EditorHostViewModel
         if (_projectService.CurrentProject.Value?.FileGuard?.Check() == false)
             return;
 
-        foreach (EditViewModel editor in _editorService.TabItems.Select(item => item.Context.Value).OfType<EditViewModel>())
+        foreach (
+            EditViewModel editor in _editorService.TabItems.Select(item => item.Context.Value).OfType<EditViewModel>()
+        )
             editor.CheckFilesOnDisk();
     }
 
@@ -202,8 +234,12 @@ public class EditorHostViewModel
             {
                 windows =
                 [
-                    .. _editorService.DetachedScenesOf(projectFile).Select(static scene => new SavedSceneWindow(
-                        scene.SceneFile, scene.Window is { } window ? WindowPlacement.Read(window) : null)),
+                    .. _editorService
+                        .DetachedScenesOf(projectFile)
+                        .Select(static scene => new SavedSceneWindow(
+                            scene.SceneFile,
+                            scene.Window is { } window ? WindowPlacement.Read(window) : null
+                        )),
                 ];
             }
 
@@ -232,19 +268,22 @@ public class EditorHostViewModel
             }
 
             SubscribeToProject(project);
-            if (tabs.Selected is { } selected
+            if (
+                tabs.Selected is { } selected
                 && _editorService.TabItems.Contains(selected)
-                && selected.Context.Value?.Object is { } selectedObject)
+                && selected.Context.Value?.Object is { } selectedObject
+            )
             {
                 _editorService.ActivateTabItem(selectedObject);
             }
-            else if (ProjectViewState.FindSelectedScene(project) is ProjectItem item
-                     && project.Items.Contains(item))
+            else if (ProjectViewState.FindSelectedScene(project) is ProjectItem item && project.Items.Contains(item))
             {
                 _editorService.ActivateTabItem(item);
             }
-            else if (_editorService.TabItems.FirstOrDefault(tab => !_editorService.IsDetached(tab))?.Context.Value?.Object
-                     is { } firstObject)
+            else if (
+                _editorService.TabItems.FirstOrDefault(tab => !_editorService.IsDetached(tab))?.Context.Value?.Object is
+                { } firstObject
+            )
             {
                 // The selected scene left the project while it was inactive; show a tab that is still there, and not one that
                 // a window of its own shows.
@@ -257,16 +296,20 @@ public class EditorHostViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to restore the tabs of {Project}.", SafeLocalPath(project.Uri));
-            _editorService.AppServices.GetRequiredService<INotificationService>().ShowError(Strings.Project, MessageStrings.OperationFailed);
+            _editorService
+                .AppServices.GetRequiredService<INotificationService>()
+                .ShowError(Strings.Project, MessageStrings.OperationFailed);
         }
     }
 
     // A deactivation that was vetoed or failed leaves the session active, so its tabs come back.
     private Task RestoreAfterAbortedDeactivationAsync(Project project, bool deactivated)
     {
-        if (deactivated
+        if (
+            deactivated
             || !ReferenceEquals(_projectService.CurrentProject.Value, project)
-            || ReferenceEquals(_subscribedProject, project))
+            || ReferenceEquals(_subscribedProject, project)
+        )
         {
             return Task.CompletedTask;
         }
@@ -284,41 +327,48 @@ public class EditorHostViewModel
     private async Task CloseInactiveTabsAsync(
         ProjectService.ProjectCloseContext closeContext,
         bool saveChanges,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         Project project = closeContext.Session.Project;
         if (!_editorService.TryGetInactiveTabs(project, out EditorService.InactiveTabSet? toSave))
             return;
 
-        if (saveChanges
+        if (
+            saveChanges
             && !await _editorService.WorkspaceFor(project).SaveSceneEditorsBeforeCloseAsync(toSave.Items)
-            && !await MayCloseWithoutSavingAsync(closeContext))
+            && !await MayCloseWithoutSavingAsync(closeContext)
+        )
         {
             throw new ProjectCloseAbortedException(MessageStrings.FileSaveException);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        closeContext.RegisterCompletion(closed => closed
-            ? QueueOperationAsync(() => DispatchAsync(async () =>
-            {
-                if (!_editorService.TryTakeInactiveTabs(project, out EditorService.InactiveTabSet? tabs))
-                    return;
+        closeContext.RegisterCompletion(closed =>
+            closed
+                ? QueueOperationAsync(() =>
+                    DispatchAsync(async () =>
+                    {
+                        if (!_editorService.TryTakeInactiveTabs(project, out EditorService.InactiveTabSet? tabs))
+                            return;
 
-                _closedSelections.Remove(project);
-                await DisposeTabsAsync(tabs.Items);
-            }))
-            : Task.CompletedTask);
+                        _closedSelections.Remove(project);
+                        await DisposeTabsAsync(tabs.Items);
+                    })
+                )
+                : Task.CompletedTask
+        );
     }
 
     // A close that no user asked for, such as an idle unload, never asks and keeps what could not be saved (#4920).
-    private async Task<bool> MayCloseWithoutSavingAsync(ProjectService.ProjectCloseContext? closeContext)
-        => closeContext is { IsAutomatic: false }
-           && (closeContext.Session.MayCloseWithoutSaving || await AskToCloseWithoutSavingAsync(closeContext.Session));
+    private async Task<bool> MayCloseWithoutSavingAsync(ProjectService.ProjectCloseContext? closeContext) =>
+        closeContext is { IsAutomatic: false }
+        && (closeContext.Session.MayCloseWithoutSaving || await AskToCloseWithoutSavingAsync(closeContext.Session));
 
-    private Task<bool> AskToCloseWithoutSavingAsync(ProjectSession session)
-        => ConfirmCloseWithoutSavingAsync(session.FilePath ?? session.Project.Name.Value, CancellationToken.None);
+    private Task<bool> AskToCloseWithoutSavingAsync(ProjectSession session) =>
+        ConfirmCloseWithoutSavingAsync(session.FilePath ?? session.Project.Name.Value, CancellationToken.None);
 
     // An exit of several windows saves every project before it closes one. This saves what the close of session saves, and
     // asks what it asks when that fails. False when the user keeps the project open.
@@ -327,9 +377,11 @@ public class EditorHostViewModel
         EditorWorkspace workspace = _editorService.WorkspaceFor(session);
         var versionControl = workspace.VersionControl as VersionControlCoordinator;
         bool hasSnapshot = versionControl?.SnapshotsOnClose == true;
-        if (hasSnapshot
+        if (
+            hasSnapshot
                 ? await versionControl!.TrySaveProjectAsync()
-                : await workspace.SaveSceneEditorsBeforeCloseAsync(workspace.TabItems))
+                : await workspace.SaveSceneEditorsBeforeCloseAsync(workspace.TabItems)
+        )
         {
             return true;
         }
@@ -353,9 +405,7 @@ public class EditorHostViewModel
             {
                 await item.DisposeAsync();
             }
-            catch (OperationCanceledException)
-            {
-            }
+            catch (OperationCanceledException) { }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to dispose editor tab item. FilePath={FilePath}", filePath);
@@ -367,13 +417,13 @@ public class EditorHostViewModel
 
     internal sealed record ProjectLifecycleProgress(string Title, string Message);
 
-    private Task RestoreAfterAbortedCloseAsync(
-        Project project,
-        CoreObject? selectedObject,
-        bool projectClosed)
+    private Task RestoreAfterAbortedCloseAsync(Project project, CoreObject? selectedObject, bool projectClosed)
     {
-        if (projectClosed || !ReferenceEquals(_projectService.CurrentProject.Value, project)
-            || ReferenceEquals(_subscribedProject, project))
+        if (
+            projectClosed
+            || !ReferenceEquals(_projectService.CurrentProject.Value, project)
+            || ReferenceEquals(_subscribedProject, project)
+        )
         {
             return Task.CompletedTask;
         }
@@ -409,22 +459,30 @@ public class EditorHostViewModel
 
     // adoptTabsAside takes the editors of @new opened while it was loaded in the background, which join its tabs.
     private async Task OnProjectChangedAsync(
-        Project? @new, Project? old, bool saveChanges, ProjectService.ProjectCloseContext? closeContext = null,
-        bool adoptTabsAside = false)
+        Project? @new,
+        Project? old,
+        bool saveChanges,
+        ProjectService.ProjectCloseContext? closeContext = null,
+        bool adoptTabsAside = false
+    )
     {
         var oldItems = _editorService.TabItems.ToArray();
-        if (saveChanges && !await _editorService.SaveSceneEditorsBeforeCloseAsync(oldItems)
-            && !await MayCloseWithoutSavingAsync(closeContext))
+        if (
+            saveChanges
+            && !await _editorService.SaveSceneEditorsBeforeCloseAsync(oldItems)
+            && !await MayCloseWithoutSavingAsync(closeContext)
+        )
         {
             throw new ProjectCloseAbortedException(MessageStrings.FileSaveException);
         }
 
         // Taken only now, so a switch that the save above stops leaves them aside for the next time.
-        EditorTabItem[] adopted = adoptTabsAside
-                                  && @new is not null
-                                  && _editorService.TryTakeInactiveTabs(@new, out EditorService.InactiveTabSet? aside)
-            ? aside.Items
-            : [];
+        EditorTabItem[] adopted =
+            adoptTabsAside
+            && @new is not null
+            && _editorService.TryTakeInactiveTabs(@new, out EditorService.InactiveTabSet? aside)
+                ? aside.Items
+                : [];
         var stale = new List<EditorTabItem>();
         try
         {
@@ -464,9 +522,7 @@ public class EditorHostViewModel
                 await DisposeTabsAsync([.. oldItems, .. stale]);
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             _logger.LogError(
@@ -474,8 +530,11 @@ public class EditorHostViewModel
                 "Unhandled exception in {Method}. OldProject={OldProject} NewProject={NewProject}",
                 nameof(OnProjectChangedAsync),
                 SafeLocalPath(old?.Uri),
-                SafeLocalPath(@new?.Uri));
-            _editorService.AppServices.GetRequiredService<INotificationService>().ShowError(Strings.Project, MessageStrings.OperationFailed);
+                SafeLocalPath(@new?.Uri)
+            );
+            _editorService
+                .AppServices.GetRequiredService<INotificationService>()
+                .ShowError(Strings.Project, MessageStrings.OperationFailed);
         }
     }
 
@@ -497,15 +556,18 @@ public class EditorHostViewModel
         object? sender,
         NotifyCollectionChangedEventArgs e,
         long generation,
-        bool activateAddedItems)
+        bool activateAddedItems
+    )
     {
         Project project;
         lock (_operationGate)
         {
             // The property hands out the events of the list in it.
-            if (generation != _subscriptionGeneration
+            if (
+                generation != _subscriptionGeneration
                 || _subscribedProject is null
-                || !ReferenceEquals(sender, _subscribedProject.Items.Value))
+                || !ReferenceEquals(sender, _subscribedProject.Items.Value)
+            )
             {
                 return;
             }
@@ -515,8 +577,7 @@ public class EditorHostViewModel
 
         try
         {
-            if (e.Action == NotifyCollectionChangedAction.Add &&
-                e.NewItems != null)
+            if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems != null)
             {
                 if (!activateAddedItems)
                     return;
@@ -526,8 +587,7 @@ public class EditorHostViewModel
                     _editorService.ActivateTabItem(item);
                 }
             }
-            else if (e.Action == NotifyCollectionChangedAction.Remove &&
-                     e.OldItems != null)
+            else if (e.Action == NotifyCollectionChangedAction.Remove && e.OldItems != null)
             {
                 // Whoever removed the item still has to write the project, and puts it back when that fails.
                 await Task.Yield();
@@ -540,24 +600,27 @@ public class EditorHostViewModel
                     {
                         // Nothing else selects another tab when the one on screen closes. One that a window of its own shows
                         // stays there.
-                        if (ReferenceEquals(_editorService.SelectedTabItem.Value?.Context.Value?.Object, item)
-                            && project.Items.FirstOrDefault(other => !ReferenceEquals(other, item) && !IsDetached(other))
-                                is { } next)
+                        if (
+                            ReferenceEquals(_editorService.SelectedTabItem.Value?.Context.Value?.Object, item)
+                            && project.Items.FirstOrDefault(other =>
+                                !ReferenceEquals(other, item) && !IsDetached(other)
+                            )
+                                is { } next
+                        )
                         {
                             _editorService.ActivateTabItem(next);
                         }
 
                         await _editorService.CloseTabItem(item);
                     }
-                    catch (OperationCanceledException)
-                    {
-                    }
+                    catch (OperationCanceledException) { }
                     catch (Exception ex)
                     {
                         _logger.LogError(
                             ex,
                             "Failed to close tab for removed project item. FilePath={FilePath}",
-                            SafeLocalPath(item.Uri));
+                            SafeLocalPath(item.Uri)
+                        );
                     }
                 }
             }
@@ -567,32 +630,33 @@ public class EditorHostViewModel
                     "Unhandled project items collection change. Action={Action} NewCount={NewCount} OldCount={OldCount}",
                     e.Action,
                     e.NewItems?.Count,
-                    e.OldItems?.Count);
+                    e.OldItems?.Count
+                );
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             _logger.LogError(
                 ex,
                 "Unhandled exception in {Method}. Action={Action}",
                 nameof(HandleProjectItemsChangedAsync),
-                e.Action);
-            _editorService.AppServices.GetRequiredService<INotificationService>().ShowError(Strings.Project, MessageStrings.OperationFailed);
+                e.Action
+            );
+            _editorService
+                .AppServices.GetRequiredService<INotificationService>()
+                .ShowError(Strings.Project, MessageStrings.OperationFailed);
         }
     }
 
-    private bool IsDetached(ProjectItem item)
-        => _editorService.TryGetTabItem(item, out EditorTabItem? tab) && _editorService.IsDetached(tab);
+    private bool IsDetached(ProjectItem item) =>
+        _editorService.TryGetTabItem(item, out EditorTabItem? tab) && _editorService.IsDetached(tab);
 
     private Task QueueOperationAsync(Func<Task> operation)
     {
         ArgumentNullException.ThrowIfNull(operation);
         Task previous;
-        TaskCompletionSource completion = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_operationGate)
         {
             previous = _operationTail;
@@ -603,10 +667,7 @@ public class EditorHostViewModel
         return completion.Task;
     }
 
-    private async Task CompleteOperationAsync(
-        Task previous,
-        Func<Task> operation,
-        TaskCompletionSource completion)
+    private async Task CompleteOperationAsync(Task previous, Func<Task> operation, TaskCompletionSource completion)
     {
         try
         {
@@ -614,14 +675,10 @@ public class EditorHostViewModel
             {
                 await previous;
             }
-            catch (Exception ex) when (!ShouldLogPreviousOperationFailure(ex))
-            {
-            }
+            catch (Exception ex) when (!ShouldLogPreviousOperationFailure(ex)) { }
             catch (Exception ex)
             {
-                _logger.LogError(
-                    ex,
-                    "A previous editor-host operation failed before the next operation ran.");
+                _logger.LogError(ex, "A previous editor-host operation failed before the next operation ran.");
             }
 
             await operation();
@@ -637,8 +694,8 @@ public class EditorHostViewModel
         }
     }
 
-    internal static bool ShouldLogPreviousOperationFailure(Exception ex)
-        => ex is not (OperationCanceledException or ProjectCloseAbortedException);
+    internal static bool ShouldLogPreviousOperationFailure(Exception ex) =>
+        ex is not (OperationCanceledException or ProjectCloseAbortedException);
 
     private void SubscribeToProject(Project project)
     {

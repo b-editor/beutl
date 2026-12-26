@@ -10,12 +10,16 @@ public sealed record InstalledFileRecord(string Path, string Sha256)
 
     // The complete set shipped before Kind was recorded, including the retired quality reviewer.
     // Keep this independent of the current bundle so removing an agent cannot turn it into a skill.
-    internal AgentToolkitAssetKind EffectiveKind => Kind ?? (System.IO.Path.GetFileNameWithoutExtension(Path) switch
-    {
-        "beutl-agent-timeline-builder" or "beutl-agent-look-applier" or "beutl-agent-quality-reviewer"
-            => AgentToolkitAssetKind.Subagent,
-        _ => AgentToolkitAssetKind.Skill,
-    });
+    internal AgentToolkitAssetKind EffectiveKind =>
+        Kind
+        ?? (
+            System.IO.Path.GetFileNameWithoutExtension(Path) switch
+            {
+                "beutl-agent-timeline-builder" or "beutl-agent-look-applier" or "beutl-agent-quality-reviewer" =>
+                    AgentToolkitAssetKind.Subagent,
+                _ => AgentToolkitAssetKind.Skill,
+            }
+        );
 }
 
 /// <summary>
@@ -36,7 +40,11 @@ public sealed record InstalledMcpTarget(string Location, bool IsConfigFile, int 
 /// groups among them. Without a hash, which an installation told from the files of an earlier manifest has none of,
 /// the recorded files say how current it is.
 /// </summary>
-public sealed record InstalledAssets(string Directory, string? Hash = null, IReadOnlyList<string>? OptionalGroups = null);
+public sealed record InstalledAssets(
+    string Directory,
+    string? Hash = null,
+    IReadOnlyList<string>? OptionalGroups = null
+);
 
 /// <summary>
 /// One agent the toolkit was installed for, in one scope and folder. <see cref="AgentToolkitInstallManifest.Files"/>
@@ -75,7 +83,8 @@ public sealed record AgentToolkitInstallManifest(
     int McpLayout = 0,
     IReadOnlyList<InstalledMcpTarget>? McpTargets = null,
     IReadOnlyList<string>? OptionalGroups = null,
-    IReadOnlyList<AgentToolkitInstallation>? Installations = null)
+    IReadOnlyList<AgentToolkitInstallation>? Installations = null
+)
 {
     /// <summary>
     /// The MCP entries the current installer writes. Manifests from earlier versions carry no
@@ -88,10 +97,7 @@ public sealed record AgentToolkitInstallManifest(
 
 public static class AgentToolkitInstallManifestStore
 {
-    private static readonly JsonSerializerOptions s_jsonOptions = new()
-    {
-        WriteIndented = true,
-    };
+    private static readonly JsonSerializerOptions s_jsonOptions = new() { WriteIndented = true };
 
     public static string GetDefaultPath()
     {
@@ -107,8 +113,7 @@ public static class AgentToolkitInstallManifestStore
                 return null;
             }
 
-            return JsonSerializer.Deserialize<AgentToolkitInstallManifest>(
-                File.ReadAllText(path), s_jsonOptions);
+            return JsonSerializer.Deserialize<AgentToolkitInstallManifest>(File.ReadAllText(path), s_jsonOptions);
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -148,11 +153,12 @@ public static class AgentToolkitInstallManifestStore
     public static string ComputeAssetsHash(IEnumerable<AgentToolkitAsset> assets)
     {
         var builder = new StringBuilder();
-        foreach (AgentToolkitAsset asset in assets
-                     .OrderBy(a => a.Kind)
-                     .ThenBy(a => a.RelativePath, StringComparer.Ordinal))
+        foreach (
+            AgentToolkitAsset asset in assets.OrderBy(a => a.Kind).ThenBy(a => a.RelativePath, StringComparer.Ordinal)
+        )
         {
-            builder.Append(asset.Kind)
+            builder
+                .Append(asset.Kind)
                 .Append('|')
                 .Append(asset.RelativePath)
                 .Append('|')
@@ -176,13 +182,14 @@ public static class AgentToolkitInstallManifestStore
     /// </summary>
     public static IReadOnlyList<string> RemoveStaleFiles(
         IEnumerable<InstalledFileRecord> previousFiles,
-        IReadOnlySet<string> currentPaths)
-        => RemoveStaleFiles(previousFiles, currentPaths, null);
+        IReadOnlySet<string> currentPaths
+    ) => RemoveStaleFiles(previousFiles, currentPaths, null);
 
     internal static IReadOnlyList<string> RemoveStaleFiles(
         IEnumerable<InstalledFileRecord> previousFiles,
         IReadOnlySet<string> currentPaths,
-        ISet<InstalledFileRecord>? edited)
+        ISet<InstalledFileRecord>? edited
+    )
     {
         var deleted = new List<string>();
         // The deepest files go first, so that a folder loses its subfolders before its own files and is empty, and
@@ -211,9 +218,7 @@ public static class AgentToolkitInstallManifestStore
                 deleted.Add(record.Path);
                 DeleteDirectoryIfEmpty(Path.GetDirectoryName(record.Path));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
 
         return deleted;
@@ -225,7 +230,10 @@ public static class AgentToolkitInstallManifestStore
         try
         {
             return string.Equals(
-                ComputeContentHash(File.ReadAllText(record.Path)), record.Sha256, StringComparison.OrdinalIgnoreCase);
+                ComputeContentHash(File.ReadAllText(record.Path)),
+                record.Sha256,
+                StringComparison.OrdinalIgnoreCase
+            );
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -233,25 +241,25 @@ public static class AgentToolkitInstallManifestStore
         }
     }
 
-    private static int Depth(string path)
-        => path.Count(c => c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar);
+    private static int Depth(string path) =>
+        path.Count(c => c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar);
 
-    public static StringComparer PathComparer
-        => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    public static StringComparer PathComparer =>
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     private static void DeleteDirectoryIfEmpty(string? directory)
     {
         try
         {
-            if (directory is not null
+            if (
+                directory is not null
                 && Directory.Exists(directory)
-                && !Directory.EnumerateFileSystemEntries(directory).Any())
+                && !Directory.EnumerateFileSystemEntries(directory).Any()
+            )
             {
                 Directory.Delete(directory);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 }

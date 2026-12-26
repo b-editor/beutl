@@ -24,8 +24,12 @@ internal sealed class AgentHostInstanceRouter
     private readonly AgentHostPeerClient _peers;
 
     public AgentHostInstanceRouter(
-        AgentHostInstanceRegistry registry, ProjectService projects, EditorService editors,
-        string token, string? instanceId = null)
+        AgentHostInstanceRegistry registry,
+        ProjectService projects,
+        EditorService editors,
+        string token,
+        string? instanceId = null
+    )
     {
         _registry = registry;
         _projects = projects;
@@ -40,81 +44,119 @@ internal sealed class AgentHostInstanceRouter
 
     public bool IsForwardToken(string provided) => _authentication.IsForwardToken(provided);
 
-    public async Task<AgentHostInstanceInfo> GetInfoAsync(CancellationToken cancellationToken)
-        => await Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            Project? project = _projects.CurrentProject.Value;
-            var editor = _editors.SelectedTabItem.Value?.Context.Value as EditViewModel;
-            string? projectPath = project?.Uri is { IsFile: true } uri ? uri.LocalPath : null;
-            return new AgentHostInstanceInfo(
-                InstanceId, Environment.ProcessId, ProjectNameOf(project, projectPath), projectPath,
-                editor?.Scene.Id.Value.ToString(), editor?.Scene.Name.Value)
+    public async Task<AgentHostInstanceInfo> GetInfoAsync(CancellationToken cancellationToken) =>
+        await Dispatcher.UIThread.InvokeAsync(
+            () =>
             {
-                Projects =
-                [
-                    .. _projects.Sessions.Sessions
-                        .Where(session => session.FilePath is not null)
-                        .Select(session => new AgentHostInstanceProject(
-                            ProjectNameOf(session.Project, session.FilePath), session.FilePath!, ReferenceEquals(session.Project, project)))
-                ]
-            };
-        }, DispatcherPriority.Normal, cancellationToken);
+                Project? project = _projects.CurrentProject.Value;
+                var editor = _editors.SelectedTabItem.Value?.Context.Value as EditViewModel;
+                string? projectPath = project?.Uri is { IsFile: true } uri ? uri.LocalPath : null;
+                return new AgentHostInstanceInfo(
+                    InstanceId,
+                    Environment.ProcessId,
+                    ProjectNameOf(project, projectPath),
+                    projectPath,
+                    editor?.Scene.Id.Value.ToString(),
+                    editor?.Scene.Name.Value
+                )
+                {
+                    Projects =
+                    [
+                        .. _projects
+                            .Sessions.Sessions.Where(session => session.FilePath is not null)
+                            .Select(session => new AgentHostInstanceProject(
+                                ProjectNameOf(session.Project, session.FilePath),
+                                session.FilePath!,
+                                ReferenceEquals(session.Project, project)
+                            )),
+                    ],
+                };
+            },
+            DispatcherPriority.Normal,
+            cancellationToken
+        );
 
-    private static string? ProjectNameOf(Project? project, string? projectPath)
-        => string.IsNullOrWhiteSpace(project?.Name.Value)
+    private static string? ProjectNameOf(Project? project, string? projectPath) =>
+        string.IsNullOrWhiteSpace(project?.Name.Value)
             ? Path.GetFileNameWithoutExtension(projectPath)
             : project.Name.Value;
 
     public async Task<ListAgentHostInstancesResponse> ListAsync(CancellationToken cancellationToken)
     {
         AgentHostInstanceInfo self = await GetInfoAsync(cancellationToken).ConfigureAwait(false);
-        Task<AgentHostInstanceInfo?>[] tasks = _registry.Read().Where(entry => entry.InstanceId != InstanceId)
-            .Select(entry => _peers.ReadInfoAsync(entry, cancellationToken)).ToArray();
+        Task<AgentHostInstanceInfo?>[] tasks = _registry
+            .Read()
+            .Where(entry => entry.InstanceId != InstanceId)
+            .Select(entry => _peers.ReadInfoAsync(entry, cancellationToken))
+            .ToArray();
         AgentHostInstanceInfo?[] instances = await Task.WhenAll(tasks).ConfigureAwait(false);
         return new ListAgentHostInstancesResponse(InstanceId, LiveToolRouting.OrderByProcess(instances.Prepend(self)));
     }
 
     public ValueTask<CallToolResult> ForwardAsync(
-        string instanceId, CallToolRequestParams parameters, McpServer server, CancellationToken cancellationToken)
-        => _peers.ForwardAsync(instanceId, parameters, server, cancellationToken);
+        string instanceId,
+        CallToolRequestParams parameters,
+        McpServer server,
+        CancellationToken cancellationToken
+    ) => _peers.ForwardAsync(instanceId, parameters, server, cancellationToken);
 
     public static void AddFilters(IMcpRequestFilterBuilder filters)
     {
-        filters.AddListToolsFilter(next => async (context, cancellationToken) =>
-        {
-            ListToolsResult result = await next(context, cancellationToken).ConfigureAwait(false);
-            // Clone protocol tools: they are cached by the SDK and must keep their local schemas.
-            result.Tools = result.Tools.Select(tool =>
+        filters.AddListToolsFilter(next =>
+            async (context, cancellationToken) =>
             {
-                if (tool.Name == "list_instances")
-                    return tool;
+                ListToolsResult result = await next(context, cancellationToken).ConfigureAwait(false);
+                // Clone protocol tools: they are cached by the SDK and must keep their local schemas.
+                result.Tools = result
+                    .Tools.Select(tool =>
+                    {
+                        if (tool.Name == "list_instances")
+                            return tool;
 
-                return LiveToolRouting.EditSchema(tool, (_, properties) => properties["instanceId"] = new JsonObject
+                        return LiveToolRouting.EditSchema(tool, (_, properties) =>
+                            properties["instanceId"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["description"] =
+                                    "Target Beutl instance ID from list_instances, which lists one for each main window. Pass the same ID on every call, including scene discovery, read, edit, history, render and job polling. Omit to operate on the connected instance.",
+                            }
+                        );
+                    })
+                    .ToArray();
+                return result;
+            }
+        );
+
+        filters.AddCallToolFilter(next =>
+            async (context, cancellationToken) =>
+            {
+                CallToolRequestParams original = context.Params;
+                if (
+                    original?.Arguments is not { } arguments
+                    || !arguments.TryGetValue("instanceId", out JsonElement id)
+                )
+                    return await next(context, cancellationToken).ConfigureAwait(false);
+
+                if (!LiveToolRouting.TryGetInstanceId(original.Name, id, out string? instanceId))
+                    return LiveToolResults.InvalidInstanceId();
+
+                CallToolRequestParams parameters = LiveToolRouting.WithoutArgument(original, arguments, "instanceId");
+                var router = context.Services!.GetRequiredService<AgentHostInstanceRouter>();
+                if (instanceId != router.InstanceId)
+                    return await router
+                        .ForwardAsync(instanceId, parameters, context.Server, cancellationToken)
+                        .ConfigureAwait(false);
+
+                context.Params = parameters;
+                try
                 {
-                    ["type"] = "string",
-                    ["description"] = "Target Beutl instance ID from list_instances, which lists one for each main window. Pass the same ID on every call, including scene discovery, read, edit, history, render and job polling. Omit to operate on the connected instance."
-                });
-            }).ToArray();
-            return result;
-        });
-
-        filters.AddCallToolFilter(next => async (context, cancellationToken) =>
-        {
-            CallToolRequestParams original = context.Params;
-            if (original?.Arguments is not { } arguments || !arguments.TryGetValue("instanceId", out JsonElement id))
-                return await next(context, cancellationToken).ConfigureAwait(false);
-
-            if (!LiveToolRouting.TryGetInstanceId(original.Name, id, out string? instanceId))
-                return LiveToolResults.InvalidInstanceId();
-
-            CallToolRequestParams parameters = LiveToolRouting.WithoutArgument(original, arguments, "instanceId");
-            var router = context.Services!.GetRequiredService<AgentHostInstanceRouter>();
-            if (instanceId != router.InstanceId)
-                return await router.ForwardAsync(instanceId, parameters, context.Server, cancellationToken).ConfigureAwait(false);
-
-            context.Params = parameters;
-            try { return await next(context, cancellationToken).ConfigureAwait(false); }
-            finally { context.Params = original; }
-        });
+                    return await next(context, cancellationToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    context.Params = original;
+                }
+            }
+        );
     }
 }

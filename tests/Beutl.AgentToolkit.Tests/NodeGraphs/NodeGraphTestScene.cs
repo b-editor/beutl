@@ -26,7 +26,7 @@ internal sealed class NodeGraphTestScene : IDisposable
         Scene = new Scene(64, 48, "scene")
         {
             Uri = new Uri(Path.Combine(directory, "scene.scene")),
-            Duration = { Value = MediaTime.FromSeconds(2) }
+            Duration = { Value = MediaTime.FromSeconds(2) },
         };
         var project = new Project();
         project.Items.Add(Scene);
@@ -38,13 +38,13 @@ internal sealed class NodeGraphTestScene : IDisposable
             Width = { Value = 24 },
             Height = { Value = 16 },
             Fill = { Value = new SolidColorBrush(Colors.White) },
-            FilterEffect = { Value = Effect }
+            FilterEffect = { Value = Effect },
         };
         Element = new Element
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(directory, "element.belm"))
+            Uri = new Uri(Path.Combine(directory, "element.belm")),
         };
         Element.AddObject(Shape);
         Scene.Children.Add(Element);
@@ -68,30 +68,54 @@ internal sealed class NodeGraphTestScene : IDisposable
 
     public GraphModel Graph => Effect.Model.Value!;
 
-    public ToolResult<EditNodeGraphResponse> Edit(params NodeGraphOperation[] operations)
-        => Tools.EditNodeGraph(GraphId, operations);
+    public ToolResult<EditNodeGraphResponse> Edit(params NodeGraphOperation[] operations) =>
+        Tools.EditNodeGraph(GraphId, operations);
 
-    public ToolResult<EditNodeGraphResponse> Validate(params NodeGraphOperation[] operations)
-        => Tools.EditNodeGraph(GraphId, operations, validateOnly: true);
+    public ToolResult<EditNodeGraphResponse> Validate(params NodeGraphOperation[] operations) =>
+        Tools.EditNodeGraph(GraphId, operations, validateOnly: true);
 
     // The graph as saved, with the monitors' text, which a save leaves out.
     public string Capture()
     {
-        string monitors = string.Join("|", Graph.EnumerateGraphs()
-            .SelectMany(graph => graph.Nodes)
-            .Select(node => $"{node.Id.Value}:{NodeGraphMembers.ReadError(node)}"));
+        string monitors = string.Join(
+            "|",
+            Graph
+                .EnumerateGraphs()
+                .SelectMany(graph => graph.Nodes)
+                .Select(node => $"{node.Id.Value}:{NodeGraphMembers.ReadError(node)}")
+        );
         return CoreSerializer.SerializeToJsonObject(Graph).ToJsonString() + monitors;
     }
 
-    public GraphNode Node(string id) => Graph.EnumerateGraphs().SelectMany(graph => graph.Nodes).Single(node => node.Id.Value.ToString() == id);
+    public GraphNode Node(string id) =>
+        Graph.EnumerateGraphs().SelectMany(graph => graph.Nodes).Single(node => node.Id.Value.ToString() == id);
 
     public void Dispose() => Session.Dispose();
 
-    public static NodeGraphOperation Add(string reference, string type, JsonObject? values = null, string? graph = null)
-        => new() { Op = "add", Ref = reference, Type = type, Values = values, Graph = graph };
+    public static NodeGraphOperation Add(
+        string reference,
+        string type,
+        JsonObject? values = null,
+        string? graph = null
+    ) =>
+        new()
+        {
+            Op = "add",
+            Ref = reference,
+            Type = type,
+            Values = values,
+            Graph = graph,
+        };
 
-    public static NodeGraphOperation Connect(string from, string to, string? graph = null, bool replace = false)
-        => new() { Op = "connect", From = from, To = to, Graph = graph, Replace = replace };
+    public static NodeGraphOperation Connect(string from, string to, string? graph = null, bool replace = false) =>
+        new()
+        {
+            Op = "connect",
+            From = from,
+            To = to,
+            Graph = graph,
+            Replace = replace,
+        };
 
     // An effect input, a pass running code with values, and an output, wired in a line.
     public static NodeGraphOperation[] OnePass(string code, JsonObject? values = null)
@@ -108,7 +132,7 @@ internal sealed class NodeGraphTestScene : IDisposable
             Add("pass", "ShaderFullscreenPassNode", passValues),
             Add("output", "OutputNode"),
             Connect("input.Output", "pass.In.source"),
-            Connect("pass.Out.color", "output.Output")
+            Connect("pass.Out.color", "output.Output"),
         ];
     }
 

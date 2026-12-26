@@ -14,8 +14,12 @@ public sealed partial class AgentProjectInstructions
     public const string ClaudeFileName = "CLAUDE.md";
     private const string LocalClaudeFileName = "CLAUDE.local.md";
 
-    private static readonly UTF8Encoding s_encoding = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+    private static readonly UTF8Encoding s_encoding = new(
+        encoderShouldEmitUTF8Identifier: false,
+        throwOnInvalidBytes: true
+    );
     private readonly string _folder;
+
     // As it was last read or written. Null without a file.
     private byte[]? _content;
 
@@ -35,22 +39,34 @@ public sealed partial class AgentProjectInstructions
 
     private string FilePath => Path.Combine(_folder, FileName);
 
-    public static Task<AgentProjectInstructions> LoadAsync(string projectPath, CancellationToken cancellationToken = default)
-        => Task.Run(() =>
-        {
-            string folder = AgentRuntimeManager.GetWorkingDirectory(projectPath);
-            string path = Path.Combine(folder, FileName);
-            byte[]? content = Read(path);
-            string text = s_encoding.GetString(content.AsSpan(HasPreamble(content) ? Encoding.UTF8.Preamble.Length : 0));
-            return new AgentProjectInstructions(folder, content, text.ReplaceLineEndings("\n"), IsHidden(folder, path));
-        }, cancellationToken);
+    public static Task<AgentProjectInstructions> LoadAsync(
+        string projectPath,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.Run(
+            () =>
+            {
+                string folder = AgentRuntimeManager.GetWorkingDirectory(projectPath);
+                string path = Path.Combine(folder, FileName);
+                byte[]? content = Read(path);
+                string text = s_encoding.GetString(
+                    content.AsSpan(HasPreamble(content) ? Encoding.UTF8.Preamble.Length : 0)
+                );
+                return new AgentProjectInstructions(
+                    folder,
+                    content,
+                    text.ReplaceLineEndings("\n"),
+                    IsHidden(folder, path)
+                );
+            },
+            cancellationToken
+        );
 
     // Whether something else has written the file since it was loaded or saved.
-    public Task<bool> IsChangedElsewhereAsync()
-        => Task.Run(() => !Read(FilePath).AsSpan().SequenceEqual(_content));
+    public Task<bool> IsChangedElsewhereAsync() => Task.Run(() => !Read(FilePath).AsSpan().SequenceEqual(_content));
 
-    public Task SaveAsync(string text, bool importIntoClaudeFile)
-        => Task.Run(() =>
+    public Task SaveAsync(string text, bool importIntoClaudeFile) =>
+        Task.Run(() =>
         {
             // First, so that nothing has changed when it fails.
             if (importIntoClaudeFile)
@@ -67,9 +83,14 @@ public sealed partial class AgentProjectInstructions
         });
 
     // Differs once someone, be it the user or an agent, has changed what agents read in the folder as a session starts.
-    internal static string GetVersion(string folder)
-        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{ReadIfAny(Path.Combine(folder, FileName))}\0{ReadIfAny(Path.Combine(folder, ClaudeFileName))}")));
+    internal static string GetVersion(string folder) =>
+        Convert.ToHexString(
+            SHA256.HashData(
+                Encoding.UTF8.GetBytes(
+                    $"{ReadIfAny(Path.Combine(folder, FileName))}\0{ReadIfAny(Path.Combine(folder, ClaudeFileName))}"
+                )
+            )
+        );
 
     private void ImportIntoClaudeFile()
     {
@@ -83,7 +104,10 @@ public sealed partial class AgentProjectInstructions
             encoding = reader.CurrentEncoding;
         }
         string newLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        string gap = text.Length == 0 ? string.Empty : text.EndsWith('\n') ? newLine : newLine + newLine;
+        string gap =
+            text.Length == 0 ? string.Empty
+            : text.EndsWith('\n') ? newLine
+            : newLine + newLine;
         File.AppendAllText(path, $"{gap}@{FileName}{newLine}", encoding);
     }
 
@@ -101,12 +125,17 @@ public sealed partial class AgentProjectInstructions
             // ~/.claude/CLAUDE.md is read beside either.
             isHidden |= ReadIfAny(Path.Combine(current, LocalClaudeFileName)) is not null;
             string[] names = AgentRuntimeManager.IsSamePath(current, home)
-                ? [ClaudeFileName] : [ClaudeFileName, Path.Combine(".claude", ClaudeFileName)];
+                ? [ClaudeFileName]
+                : [ClaudeFileName, Path.Combine(".claude", ClaudeFileName)];
             foreach (string path in names.Select(name => Path.Combine(current, name)))
             {
                 if (ReadIfAny(path) is not { } text)
                     continue;
-                if (IsLinkTo(path, instructions) || IsLinkTo(instructions, path) || Imports(path, text, instructions, home))
+                if (
+                    IsLinkTo(path, instructions)
+                    || IsLinkTo(instructions, path)
+                    || Imports(path, text, instructions, home)
+                )
                     return false;
                 isHidden = true;
             }
@@ -127,18 +156,24 @@ public sealed partial class AgentProjectInstructions
         }
     }
 
-    private static bool IsLinkTo(string path, string target)
-        => File.Exists(path) && File.ResolveLinkTarget(path, returnFinalTarget: true) is { } link
-            && AgentRuntimeManager.IsSamePath(link.FullName, target);
+    private static bool IsLinkTo(string path, string target) =>
+        File.Exists(path)
+        && File.ResolveLinkTarget(path, returnFinalTarget: true) is { } link
+        && AgentRuntimeManager.IsSamePath(link.FullName, target);
 
-    private static bool Imports(string path, string text, string instructions, string home)
-        => ImportPattern().Matches(text).Any(match =>
-        {
-            string import = match.Groups[1].Value;
-            if (import.StartsWith("~/", StringComparison.Ordinal))
-                import = Path.Combine(home, import[2..]);
-            return AgentRuntimeManager.IsSamePath(Path.GetFullPath(import, Path.GetDirectoryName(path)!), instructions);
-        });
+    private static bool Imports(string path, string text, string instructions, string home) =>
+        ImportPattern()
+            .Matches(text)
+            .Any(match =>
+            {
+                string import = match.Groups[1].Value;
+                if (import.StartsWith("~/", StringComparison.Ordinal))
+                    import = Path.Combine(home, import[2..]);
+                return AgentRuntimeManager.IsSamePath(
+                    Path.GetFullPath(import, Path.GetDirectoryName(path)!),
+                    instructions
+                );
+            });
 
     [GeneratedRegex(@"(?<!\S)@(\S*AGENTS\.md)\b")]
     private static partial Regex ImportPattern();

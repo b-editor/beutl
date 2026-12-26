@@ -33,11 +33,17 @@ public sealed class AnimationEditTutorialTests
             editor.GetRequiredService<IEditorSelection>().Select(element);
             HeadlessTestHelpers.Settle();
 
-            TransformEditorViewModel FindSection() => PropertyEditorTestHost.Flatten(
-                    editor.FindToolTab<ElementPropertyTabViewModel>(tab => tab.Element.Value == element)!.Items.Single().Properties,
-                    includeGroups: false)
-                .OfType<TransformEditorViewModel>()
-                .Single();
+            TransformEditorViewModel FindSection() =>
+                PropertyEditorTestHost
+                    .Flatten(
+                        editor
+                            .FindToolTab<ElementPropertyTabViewModel>(tab => tab.Element.Value == element)!
+                            .Items.Single()
+                            .Properties,
+                        includeGroups: false
+                    )
+                    .OfType<TransformEditorViewModel>()
+                    .Single();
             Assert.That(FindSection().IsExpanded.Value, Is.False);
             if (tabClosed)
             {

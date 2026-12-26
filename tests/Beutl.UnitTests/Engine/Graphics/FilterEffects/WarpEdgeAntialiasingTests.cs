@@ -17,6 +17,7 @@ namespace Beutl.UnitTests.Engine.Graphics.FilterEffects;
 public sealed class WarpEdgeAntialiasingTests
 {
     private const int Surface = 200;
+
     // A pixel is partly covered strictly between these alphas.
     private const float PartlyCovered = 0.02f;
 
@@ -27,8 +28,12 @@ public sealed class WarpEdgeAntialiasingTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using Bitmap warped = FilteredShapeHarness.Render(
-                new Rect(0, 0, Surface, Surface), CreateSlantingMeshWarp(), fullBleed: true, surface: Surface,
-                targetDomain: new Rect(0, 0, Surface, Surface));
+                new Rect(0, 0, Surface, Surface),
+                CreateSlantingMeshWarp(),
+                fullBleed: true,
+                surface: Surface,
+                targetDomain: new Rect(0, 0, Surface, Surface)
+            );
             // The top-right corner moves to x = 140, so the right edge runs from (140, 0) to (200, 200).
             using Bitmap path = RenderAntialiasedPath([new(0, 0), new(140, 0), new(200, 200), new(0, 200)]);
 
@@ -66,8 +71,12 @@ public sealed class WarpEdgeAntialiasingTests
             var held = new Point(0.25f, 0.5f);
             var effect = new Puppet { Pins = { Pin(held, held), Pin(new Point(0.75f, 0.5f), new Point(0.75f, 0.3f)) } };
             using Bitmap bitmap = FilteredShapeHarness.Render(
-                new Rect(40, 40, 120, 120), effect, fullBleed: true, surface: Surface,
-                targetDomain: new Rect(0, 0, Surface, Surface));
+                new Rect(40, 40, 120, 120),
+                effect,
+                fullBleed: true,
+                surface: Surface,
+                targetDomain: new Rect(0, 0, Surface, Surface)
+            );
 
             // Columns 40 to 125 cross only the leaning top edge between y = 70 and the top of the surface.
             var problems = new List<string>();
@@ -92,8 +101,11 @@ public sealed class WarpEdgeAntialiasingTests
             // A crossing right on a pixel boundary leaves its column without a partly covered pixel, as a path's
             // does, and the edge curves, so most columns are counted rather than all.
             Assert.That(problems, Is.Empty, Summarize(problems));
-            Assert.That(partlyCoveredColumns, Is.GreaterThanOrEqualTo(columns * 3 / 4),
-                $"{partlyCoveredColumns} of {columns} columns have a partly covered pixel");
+            Assert.That(
+                partlyCoveredColumns,
+                Is.GreaterThanOrEqualTo(columns * 3 / 4),
+                $"{partlyCoveredColumns} of {columns} columns have a partly covered pixel"
+            );
         });
     }
 
@@ -105,16 +117,33 @@ public sealed class WarpEdgeAntialiasingTests
         using RenderTarget rightBacking = CreateOpaqueBacking(100, Surface);
         using var targets = new EffectTargets
         {
-            new EffectTarget(leftBacking, new Rect(0, 0, 100, Surface), EffectiveScale.At(1), new PixelRect(0, 0, 100, Surface)),
-            new EffectTarget(rightBacking, new Rect(100, 0, 100, Surface), EffectiveScale.At(1), new PixelRect(100, 0, 100, Surface)),
+            new EffectTarget(
+                leftBacking,
+                new Rect(0, 0, 100, Surface),
+                EffectiveScale.At(1),
+                new PixelRect(0, 0, 100, Surface)
+            ),
+            new EffectTarget(
+                rightBacking,
+                new Rect(100, 0, 100, Surface),
+                EffectiveScale.At(1),
+                new PixelRect(100, 0, 100, Surface)
+            ),
         };
         using (var resource = CreateSlantingMeshWarp().ToResource(CompositionContext.Default))
         using (var context = new FilterEffectContext(new Rect(0, 0, Surface, Surface)))
         using (var builder = new SKImageFilterBuilder())
         {
             context.ApplyTransactional(resource);
-            using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Preview,
-                RenderRequestPurpose.Auxiliary, drawableBrushMaterializer: null, workingScale: 1, maxWorkingScale: 1);
+            using var executor = new FilterEffectExecutor(
+                targets,
+                builder,
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                drawableBrushMaterializer: null,
+                workingScale: 1,
+                maxWorkingScale: 1
+            );
             executor.Apply(context);
             executor.Flush(false);
         }
@@ -125,7 +154,12 @@ public sealed class WarpEdgeAntialiasingTests
         foreach (EffectTarget tile in targets)
         {
             using SKImage image = tile.RenderTarget!.Value.Snapshot();
-            canvas.DrawImage(image, tile.Placement.RasterBounds.X, tile.Placement.RasterBounds.Y, SKSamplingOptions.Default);
+            canvas.DrawImage(
+                image,
+                tile.Placement.RasterBounds.X,
+                tile.Placement.RasterBounds.Y,
+                SKSamplingOptions.Default
+            );
         }
         canvas.Flush();
         using Bitmap bitmap = composite.Snapshot();
@@ -164,7 +198,8 @@ public sealed class WarpEdgeAntialiasingTests
         {
             // The first column stretches from x = 0 to 200, and the second folds back over it, so the source's right
             // side fades out at x = 100 on top of the first column, which covers everything around it.
-            MeshWarpGrid grid = MeshWarpGrid.CreateIdentity(1, 2)
+            MeshWarpGrid grid = MeshWarpGrid
+                .CreateIdentity(1, 2)
                 .WithPoint(0, 1, new Point(1, 0))
                 .WithPoint(1, 1, new Point(1, 1))
                 .WithPoint(0, 2, new Point(0.5f, 0))
@@ -177,8 +212,12 @@ public sealed class WarpEdgeAntialiasingTests
                 Mesh = { Value = grid },
             };
             using Bitmap bitmap = FilteredShapeHarness.Render(
-                new Rect(0, 0, Surface, Surface), effect, fullBleed: true, surface: Surface,
-                targetDomain: new Rect(0, 0, Surface, Surface));
+                new Rect(0, 0, Surface, Surface),
+                effect,
+                fullBleed: true,
+                surface: Surface,
+                targetDomain: new Rect(0, 0, Surface, Surface)
+            );
 
             var problems = new List<string>();
             for (int y = 10; y < 190; y++)
@@ -210,8 +249,11 @@ public sealed class WarpEdgeAntialiasingTests
         Assert.Multiple(() =>
         {
             Assert.That(mesh.Outline, Is.Not.Empty);
-            Assert.That(mesh.Outline.All(edge => OnBounds(mesh.Rest[edge.Start]) && OnBounds(mesh.Rest[edge.End])), Is.True,
-                "a full-bleed picture's outline is its bounds");
+            Assert.That(
+                mesh.Outline.All(edge => OnBounds(mesh.Rest[edge.Start]) && OnBounds(mesh.Rest[edge.End])),
+                Is.True,
+                "a full-bleed picture's outline is its bounds"
+            );
             Assert.That(placement.CreatePin(new Point(bounds.X - 0.25f, bounds.Y + 40)), Is.Null);
             Assert.That(placement.CreatePin(new Point(bounds.Right + 0.25f, bounds.Y + 40)), Is.Null);
             Assert.That(placement.CreatePin(new Point(bounds.X + 0.25f, bounds.Y + 40)), Is.Not.Null);
@@ -220,8 +262,8 @@ public sealed class WarpEdgeAntialiasingTests
         static bool OnBounds(Vector2 point) => point.X is 0 or 100 || point.Y is 0 or 80;
     }
 
-    private static MeshWarp CreateSlantingMeshWarp()
-        => new()
+    private static MeshWarp CreateSlantingMeshWarp() =>
+        new()
         {
             Rows = { Value = 1 },
             Columns = { Value = 1 },
@@ -229,8 +271,8 @@ public sealed class WarpEdgeAntialiasingTests
             Mesh = { Value = MeshWarpGrid.CreateIdentity(1, 1).WithPoint(0, 1, new Point(0.7f, 0)) },
         };
 
-    private static PuppetPin Pin(Point rest, Point position)
-        => new() { RestPosition = { Value = rest }, Position = { Value = position } };
+    private static PuppetPin Pin(Point rest, Point position) =>
+        new() { RestPosition = { Value = rest }, Position = { Value = position } };
 
     private static RenderTarget CreateOpaqueBacking(int width, int height)
     {
@@ -277,8 +319,10 @@ public sealed class WarpEdgeAntialiasingTests
         CheckMonotonic(alphas, from, line, problems);
         if (!alphas.Any(alpha => alpha is > PartlyCovered and < 1 - PartlyCovered))
         {
-            problems.Add($"line {line} has no partly covered pixel: "
-                + string.Join(", ", alphas.Where(alpha => alpha is > 0 and < 1)));
+            problems.Add(
+                $"line {line} has no partly covered pixel: "
+                    + string.Join(", ", alphas.Where(alpha => alpha is > 0 and < 1))
+            );
         }
     }
 
@@ -294,6 +338,6 @@ public sealed class WarpEdgeAntialiasingTests
             problems.Add($"line {line} does not reach zero");
     }
 
-    private static string Summarize(List<string> problems)
-        => $"{problems.Count} problems: {string.Join("; ", problems.Take(12))}";
+    private static string Summarize(List<string> problems) =>
+        $"{problems.Count} problems: {string.Join("; ", problems.Take(12))}";
 }

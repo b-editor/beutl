@@ -8,7 +8,8 @@ public class PropertyLookup(ICoreObject root)
     private readonly IHierarchical? _anchor;
 
     // The lookup of a property's expression, which resolves ids within anchor's scene first.
-    internal PropertyLookup(ICoreObject root, IHierarchical? anchor) : this(root)
+    internal PropertyLookup(ICoreObject root, IHierarchical? anchor)
+        : this(root)
     {
         _anchor = anchor;
     }
@@ -37,9 +38,8 @@ public class PropertyLookup(ICoreObject root)
     }
 
     // The property of owner that a path names, whose case does not count.
-    internal static IProperty? FindProperty(CoreObject owner, string propertyName)
-        => owner.Properties.FirstOrDefault(p =>
-            string.Equals(p.Name, propertyName, StringComparison.OrdinalIgnoreCase));
+    internal static IProperty? FindProperty(CoreObject owner, string propertyName) =>
+        owner.Properties.FirstOrDefault(p => string.Equals(p.Name, propertyName, StringComparison.OrdinalIgnoreCase));
 
     public bool TryGetPropertyValue<T>(string path, ExpressionContext context, out T? value)
     {

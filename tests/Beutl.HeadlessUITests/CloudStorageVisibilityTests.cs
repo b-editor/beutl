@@ -20,15 +20,25 @@ public sealed class CloudStorageVisibilityTests
     [TestCase("PRIVATE", "PUBLIC")]
     [TestCase("PRIVATE", "DEDICATED")]
     [TestCase("PUBLIC", "DEDICATED")]
-    public async Task MixedPermissionsDoNotOfferPartialVisibilityActions(string firstVisibility, string secondVisibility)
+    public async Task MixedPermissionsDoNotOfferPartialVisibilityActions(
+        string firstVisibility,
+        string secondVisibility
+    )
     {
         await using var scope = new StorageScope();
         var response = JsonNode.Parse(Response(visibility: firstVisibility))!;
-        response["entries"]!.AsArray().Add(JsonNode.Parse(Response(fileId: "second", visibility: secondVisibility))!["entries"]![1]!.DeepClone());
+        response["entries"]!
+            .AsArray()
+            .Add(JsonNode.Parse(Response(fileId: "second", visibility: secondVisibility))!["entries"]![1]!.DeepClone());
         await scope.LoadFirstAsync(response.ToJsonString());
         var vm = scope.ViewModel;
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -50,12 +60,19 @@ public sealed class CloudStorageVisibilityTests
             foreach (bool makePublic in new[] { true, false })
             {
                 var operation = vm.SetVisibilityAsync(context, makePublic);
-                Assert.That(operation.IsCompletedSuccessfully, Is.True, "An unsupported selection must be rejected before any request.");
+                Assert.That(
+                    operation.IsCompletedSuccessfully,
+                    Is.True,
+                    "An unsupported selection must be rejected before any request."
+                );
                 Assert.That(await operation, Is.False);
             }
             Assert.That(scope.Handler.Requests, Has.Count.EqualTo(1));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -70,8 +87,14 @@ public sealed class CloudStorageVisibilityTests
         var operation = vm.SetVisibilityAsync(vm.CaptureActionContext(items)!, makePublic);
         await WaitFor(() => scope.Handler.Requests.Count == 2);
         using var body = JsonDocument.Parse(await scope.Handler.Requests[1].ReadBodyAsync());
-        Assert.That(body.RootElement.GetProperty("ids").EnumerateArray().Select(x => x.GetString()), Is.EqualTo(items.Select(x => x.Id)));
-        Assert.That(body.RootElement.GetProperty("visibility").GetString(), Is.EqualTo(makePublic ? "PUBLIC" : "PRIVATE"));
+        Assert.That(
+            body.RootElement.GetProperty("ids").EnumerateArray().Select(x => x.GetString()),
+            Is.EqualTo(items.Select(x => x.Id))
+        );
+        Assert.That(
+            body.RootElement.GetProperty("visibility").GetString(),
+            Is.EqualTo(makePublic ? "PUBLIC" : "PRIVATE")
+        );
         scope.Handler.Requests[1].Complete("{\"affected\":2}");
         await WaitFor(() => scope.Handler.Requests.Count == 3);
         scope.Handler.Requests[2].Complete(Response(fileCount: 2, visibility: makePublic ? "PUBLIC" : "PRIVATE"));

@@ -9,8 +9,9 @@ namespace Beutl.Agents;
 public sealed partial class AgentBinaryLocator(bool probeVersions = true)
 {
     private static readonly string[] s_windowsExtensions = [".exe", ".cmd", ".bat"];
-    private static readonly ConcurrentDictionary<string, VersionProbe> s_versions =
-        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, VersionProbe> s_versions = new(
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal
+    );
     private readonly Func<Task<string?>> _readLoginPath = ReadLoginPathAsync;
     private Lazy<Task<string?>> _loginPath = new(ReadLoginPathAsync);
 
@@ -35,21 +36,33 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
     }
 
     public async Task<AgentProviderProbeResult> ProbeAsync(
-        AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
+        AgentProviderDescriptor provider,
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         string? path = Environment.GetEnvironmentVariable("PATH");
         bool customPath = false;
-        if (provider.Environment?.FirstOrDefault(pair =>
-                string.Equals(pair.Key, "PATH", OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-            is { Value: { } configuredPath })
+        if (
+            provider.Environment?.FirstOrDefault(pair =>
+                string.Equals(
+                    pair.Key,
+                    "PATH",
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal
+                )
+            ) is
+            { Value: { } configuredPath }
+        )
         {
             path = configuredPath;
             customPath = true;
         }
         else if (!OperatingSystem.IsWindows())
         {
-            string? loginPath = await Volatile.Read(ref _loginPath).Value.WaitAsync(cancellationToken).ConfigureAwait(false);
+            string? loginPath = await Volatile
+                .Read(ref _loginPath)
+                .Value.WaitAsync(cancellationToken)
+                .ConfigureAwait(false);
             if (!string.IsNullOrEmpty(loginPath) && loginPath != path)
                 path = string.IsNullOrEmpty(path) ? loginPath : loginPath + Path.PathSeparator + path;
         }
@@ -66,14 +79,21 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
             if (Path.GetDirectoryName(executable) is { Length: > 0 } directory)
                 path = string.IsNullOrEmpty(path) ? directory : directory + Path.PathSeparator + path;
         }
-        return new AgentProviderProbeResult(provider, executable, path,
+        return new AgentProviderProbeResult(
+            provider,
+            executable,
+            path,
             executable == null ? $"Could not find an executable for {provider.Command}." : null,
             executable is not null && probeVersions && provider.Kind != AgentProviderKind.Acp
                 ? await ProbeVersionAsync(executable, provider, path, cancellationToken).ConfigureAwait(false)
-                : null);
+                : null
+        );
     }
 
-    public async Task<bool?> CheckAuthenticationAsync(AgentProviderProbeResult probe, CancellationToken cancellationToken = default)
+    public async Task<bool?> CheckAuthenticationAsync(
+        AgentProviderProbeResult probe,
+        CancellationToken cancellationToken = default
+    )
     {
         if (!probeVersions || probe.ExecutablePath is not { } executable)
             return null;
@@ -82,37 +102,64 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
         {
             AgentProviderKind.ClaudeCode => ["auth", "status", "--text"],
             AgentProviderKind.Codex => ["login", "status"],
-            _ => null
+            _ => null,
         };
         if (arguments is null)
             return null;
 
         var result = await RunCliProbeAsync(executable, probe.Provider, probe.SearchPath, arguments, cancellationToken)
             .ConfigureAwait(false);
-        return result?.ExitCode switch { 0 => true, 1 => false, _ => null };
+        return result?.ExitCode switch
+        {
+            0 => true,
+            1 => false,
+            _ => null,
+        };
     }
 
-    private static async Task<string?> ProbeVersionAsync(string executable, AgentProviderDescriptor provider,
-        string? searchPath, CancellationToken cancellationToken)
+    private static async Task<string?> ProbeVersionAsync(
+        string executable,
+        AgentProviderDescriptor provider,
+        string? searchPath,
+        CancellationToken cancellationToken
+    )
     {
         DateTime lastWrite = File.GetLastWriteTimeUtc(executable);
-        var probe = s_versions.AddOrUpdate(executable, _ => CreateProbe(), (_, previous) =>
-            previous.LastWrite == lastWrite ? previous : CreateProbe());
+        var probe = s_versions.AddOrUpdate(
+            executable,
+            _ => CreateProbe(),
+            (_, previous) => previous.LastWrite == lastWrite ? previous : CreateProbe()
+        );
         return await probe.Version.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        VersionProbe CreateProbe() => new(lastWrite, new Lazy<Task<string?>>(async () =>
-        {
-            var result = await RunCliProbeAsync(executable, provider, searchPath, ["--version"], CancellationToken.None)
-                .ConfigureAwait(false);
-            if (result is not { ExitCode: 0 } completed)
-                return null;
-            var match = CliVersionPattern().Match(completed.Output);
-            return match.Success ? match.Groups["version"].Value : null;
-        }));
+        VersionProbe CreateProbe() =>
+            new(
+                lastWrite,
+                new Lazy<Task<string?>>(async () =>
+                {
+                    var result = await RunCliProbeAsync(
+                            executable,
+                            provider,
+                            searchPath,
+                            ["--version"],
+                            CancellationToken.None
+                        )
+                        .ConfigureAwait(false);
+                    if (result is not { ExitCode: 0 } completed)
+                        return null;
+                    var match = CliVersionPattern().Match(completed.Output);
+                    return match.Success ? match.Groups["version"].Value : null;
+                })
+            );
     }
 
-    private static async Task<(int ExitCode, string Output)?> RunCliProbeAsync(string executable,
-        AgentProviderDescriptor provider, string? searchPath, string[] arguments, CancellationToken cancellationToken)
+    private static async Task<(int ExitCode, string Output)?> RunCliProbeAsync(
+        string executable,
+        AgentProviderDescriptor provider,
+        string? searchPath,
+        string[] arguments,
+        CancellationToken cancellationToken
+    )
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -120,7 +167,7 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            CreateNoWindow = true
+            CreateNoWindow = true,
         };
         if (provider.Environment is { } environment)
         {
@@ -130,14 +177,21 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
         if (searchPath is not null)
             start.Environment["PATH"] = searchPath;
 
-        if (OperatingSystem.IsWindows() && Path.GetExtension(executable) is { } extension
-            && (extension.Equals(".cmd", StringComparison.OrdinalIgnoreCase) || extension.Equals(".bat", StringComparison.OrdinalIgnoreCase)))
+        if (
+            OperatingSystem.IsWindows()
+            && Path.GetExtension(executable) is { } extension
+            && (
+                extension.Equals(".cmd", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".bat", StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
             // Delayed expansion passes the path as data after cmd parses metacharacters.
             // The argument list comes exclusively from the built-in probe commands above.
             start.FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe");
             start.Environment["BEUTL_AGENT_PROBE_EXECUTABLE"] = executable;
-            start.Arguments = "/d /v:on /s /c \"\"!BEUTL_AGENT_PROBE_EXECUTABLE!\" " + string.Join(' ', arguments) + "\"";
+            start.Arguments =
+                "/d /v:on /s /c \"\"!BEUTL_AGENT_PROBE_EXECUTABLE!\" " + string.Join(' ', arguments) + "\"";
         }
         else
         {
@@ -151,7 +205,11 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
     }
 
     private static async Task<(int ExitCode, string Stdout, string Stderr)?> RunProcessAsync(
-        ProcessStartInfo start, TimeSpan timeoutDuration, int outputLimit, CancellationToken cancellationToken)
+        ProcessStartInfo start,
+        TimeSpan timeoutDuration,
+        int outputLimit,
+        CancellationToken cancellationToken
+    )
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(timeoutDuration);
@@ -176,14 +234,19 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
                 AgentWorkerProcess.TryKillProcessTree(process);
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or IOException or OperationCanceledException)
+        catch (Exception ex)
+            when (ex is InvalidOperationException or Win32Exception or IOException or OperationCanceledException)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
     }
 
-    private static async Task<string> ReadOutputAsync(StreamReader reader, int limit, CancellationToken cancellationToken)
+    private static async Task<string> ReadOutputAsync(
+        StreamReader reader,
+        int limit,
+        CancellationToken cancellationToken
+    )
     {
         var buffer = new char[4096];
         var output = new StringBuilder();
@@ -200,8 +263,10 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
 
     private sealed record VersionProbe(DateTime LastWrite, Lazy<Task<string?>> Version);
 
-    [GeneratedRegex(@"(?m)^\s*(?:(?:codex(?:-cli)?|claude code)\s+)?v?(?<version>[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?)(?=\s|$)",
-        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(
+        @"(?m)^\s*(?:(?:codex(?:-cli)?|claude code)\s+)?v?(?<version>[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?)(?=\s|$)",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase
+    )]
     private static partial Regex CliVersionPattern();
 
     public static string? Resolve(string command, string? searchPath)
@@ -209,7 +274,11 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
         if (string.IsNullOrWhiteSpace(command))
             return null;
 
-        if (Path.IsPathRooted(command) || command.Contains(Path.DirectorySeparatorChar) || command.Contains(Path.AltDirectorySeparatorChar))
+        if (
+            Path.IsPathRooted(command)
+            || command.Contains(Path.DirectorySeparatorChar)
+            || command.Contains(Path.AltDirectorySeparatorChar)
+        )
             return ResolveCandidate(command);
 
         foreach (string entry in (searchPath ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
@@ -246,7 +315,8 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
 
         try
         {
-            const UnixFileMode executable = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+            const UnixFileMode executable =
+                UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
             return (File.GetUnixFileMode(path) & executable) != 0 ? Path.GetFullPath(path) : null;
         }
         catch (IOException)
@@ -273,8 +343,13 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
         if (!Directory.Exists(nvm))
             yield break;
 
-        foreach (string version in Directory.GetDirectories(nvm)
-                     .OrderByDescending(directory => Version.TryParse(Path.GetFileName(directory).TrimStart('v'), out Version? parsed) ? parsed : null))
+        foreach (
+            string version in Directory
+                .GetDirectories(nvm)
+                .OrderByDescending(directory =>
+                    Version.TryParse(Path.GetFileName(directory).TrimStart('v'), out Version? parsed) ? parsed : null
+                )
+        )
         {
             yield return Path.Combine(version, "bin");
         }
@@ -284,10 +359,20 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
     private static string? AppendRegistryPath(string? path)
     {
         var entries = new List<string>((path ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries));
-        foreach (EnvironmentVariableTarget target in new[] { EnvironmentVariableTarget.Machine, EnvironmentVariableTarget.User })
+        foreach (
+            EnvironmentVariableTarget target in new[]
+            {
+                EnvironmentVariableTarget.Machine,
+                EnvironmentVariableTarget.User,
+            }
+        )
         {
-            foreach (string entry in (Environment.GetEnvironmentVariable("PATH", target) ?? "")
-                         .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            foreach (
+                string entry in (Environment.GetEnvironmentVariable("PATH", target) ?? "").Split(
+                    Path.PathSeparator,
+                    StringSplitOptions.RemoveEmptyEntries
+                )
+            )
             {
                 if (!entries.Contains(entry, StringComparer.OrdinalIgnoreCase))
                     entries.Add(entry);
@@ -306,8 +391,11 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
     }
 
     // The process environment is injectable so tests can use isolated HOME and startup files.
-    internal static async Task<string?> ReadLoginPathAsync(string shell, Action<ProcessStartInfo>? configure = null,
-        TimeSpan? interactiveTimeout = null)
+    internal static async Task<string?> ReadLoginPathAsync(
+        string shell,
+        Action<ProcessStartInfo>? configure = null,
+        TimeSpan? interactiveTimeout = null
+    )
     {
         TimeSpan loginTimeout = TimeSpan.FromSeconds(3);
         TimeSpan rcTimeout = interactiveTimeout ?? TimeSpan.FromSeconds(5);
@@ -346,19 +434,28 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-                CreateNoWindow = true
+                CreateNoWindow = true,
             };
             if (supervise)
             {
-                foreach (string arg in new[] { "-p", "-c", """
-                    set -m || exit 1
-                    "$@" <&0 &
-                    child=$!
-                    wait "$child"
-                    result=$?
-                    kill -KILL -- "-$child" 2>/dev/null
-                    exit "$result"
-                    """, "beutl-agent-path-probe", shell })
+                foreach (
+                    string arg in new[]
+                    {
+                        "-p",
+                        "-c",
+                        """
+                        set -m || exit 1
+                        "$@" <&0 &
+                        child=$!
+                        wait "$child"
+                        result=$?
+                        kill -KILL -- "-$child" 2>/dev/null
+                        exit "$result"
+                        """,
+                        "beutl-agent-path-probe",
+                        shell,
+                    }
+                )
                 {
                     start.ArgumentList.Add(arg);
                 }

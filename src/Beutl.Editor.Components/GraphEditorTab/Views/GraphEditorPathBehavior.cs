@@ -2,7 +2,6 @@
 using Avalonia.VisualTree;
 using Avalonia.Xaml.Interactivity;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
-
 using Path = Avalonia.Controls.Shapes.Path;
 
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
@@ -15,7 +14,8 @@ public abstract class GraphEditorPathBehavior : Behavior<Path>
     protected bool TryGetValues(
         [NotNullWhen(true)] out GraphEditorView? view,
         [NotNullWhen(true)] out GraphEditorViewModel? viewModel,
-        [NotNullWhen(true)] out GraphEditorKeyFrameViewModel? keyFrameViewModel)
+        [NotNullWhen(true)] out GraphEditorKeyFrameViewModel? keyFrameViewModel
+    )
     {
         view = _view ??= AssociatedObject.FindAncestorOfType<GraphEditorView>();
         viewModel = view?.DataContext as GraphEditorViewModel;

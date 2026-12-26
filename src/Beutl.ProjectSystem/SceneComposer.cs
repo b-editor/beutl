@@ -29,7 +29,8 @@ public sealed class SceneComposer : Composer
         Scene scene,
         SceneRenderServices services,
         bool disableResourceShare = false,
-        bool forceOriginalSource = false)
+        bool forceOriginalSource = false
+    )
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -63,15 +64,23 @@ public sealed class SceneComposer : Composer
     }
 
     // A loop's first slice after a wrap can be a few samples long, so the loop passes its buffer length.
-    internal AudioBuffer? ComposePlayback(TimeRange range, MediaTime sceneEnd, int? generation = null,
-        MediaTime? inputBlockDuration = null)
+    internal AudioBuffer? ComposePlayback(
+        TimeRange range,
+        MediaTime sceneEnd,
+        int? generation = null,
+        MediaTime? inputBlockDuration = null
+    )
     {
         if (range.Duration == MediaTime.Zero)
             return new AudioBuffer(SampleRate, ChannelLayout.ChannelCount, 0);
 
         int version = _compositor.PlaybackVersion;
-        bool continuous = _nextOutputTime is { } next && IsContiguous(next, range.Start)
-            && _playbackEnd == sceneEnd && _playbackVersion == version && _playbackGeneration == generation;
+        bool continuous =
+            _nextOutputTime is { } next
+            && IsContiguous(next, range.Start)
+            && _playbackEnd == sceneEnd
+            && _playbackVersion == version
+            && _playbackGeneration == generation;
         // Advance the output cursor only on success, so a failed read restarts the sequence.
         _nextOutputTime = null;
         if (!continuous)
@@ -88,9 +97,13 @@ public sealed class SceneComposer : Composer
             _playbackVersion = version;
             _playbackGeneration = generation;
             _drainEligibility = null;
-            _playbackLatency = range.Start < sceneEnd
-                ? GetPlaybackLatency(_compositor.EvaluateAudio(TimeRange.FromRange(range.Start, sceneEnd)), _isEmbedded)
-                : 0;
+            _playbackLatency =
+                range.Start < sceneEnd
+                    ? GetPlaybackLatency(
+                        _compositor.EvaluateAudio(TimeRange.FromRange(range.Start, sceneEnd)),
+                        _isEmbedded
+                    )
+                    : 0;
 
             // An output seek can land at the previous input cursor. Starting with fresh
             // graphs also drops any delay history in that case.
@@ -109,11 +122,14 @@ public sealed class SceneComposer : Composer
     // lookahead then sees the sound that follows the window, and nothing further is built.
     internal AudioBuffer? ComposeWindow(TimeRange range, MediaTime sceneEnd)
     {
-        for (int latency = 0; ;)
+        for (int latency = 0; ; )
         {
             MediaTime past = range.End + AudioProcessContext.GetDurationForSampleCount(latency, SampleRate);
             MediaTime end = past < sceneEnd ? past : sceneEnd;
-            int found = range.Start < end ? GetPlaybackLatency(_compositor.EvaluateAudio(TimeRange.FromRange(range.Start, end)), _isEmbedded) : 0;
+            int found =
+                range.Start < end
+                    ? GetPlaybackLatency(_compositor.EvaluateAudio(TimeRange.FromRange(range.Start, end)), _isEmbedded)
+                    : 0;
             if (found <= latency)
                 return ComposePlayback(range, end);
 
@@ -129,7 +145,7 @@ public sealed class SceneComposer : Composer
         int position = _inputPosition;
         try
         {
-            for (int written = 0; written < sampleCount;)
+            for (int written = 0; written < sampleCount; )
             {
                 if (input == null)
                 {
@@ -192,7 +208,10 @@ public sealed class SceneComposer : Composer
             return ComposeRaw(new TimeRange(_nextInputTime, duration), _playbackLatency);
         }
 
-        var tailRange = new TimeRange(_nextInputTime, AudioProcessContext.GetDurationForSampleCount(drainSamples, SampleRate));
+        var tailRange = new TimeRange(
+            _nextInputTime,
+            AudioProcessContext.GetDurationForSampleCount(drainSamples, SampleRate)
+        );
         AudioBuffer? result = Flush(tailRange, _drainEligibility);
         _nextInputTime = tailRange.End;
         return result;

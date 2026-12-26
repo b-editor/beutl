@@ -5,7 +5,8 @@ namespace Beutl.Agents;
 
 public sealed partial class AgentRuntimeManager
 {
-    private void EnqueueEvent(AgentTimelineEvent entry) => _timeline.Writer.TryWrite(new(entry, null, Stopwatch.GetTimestamp()));
+    private void EnqueueEvent(AgentTimelineEvent entry) =>
+        _timeline.Writer.TryWrite(new(entry, null, Stopwatch.GetTimestamp()));
 
     private Task FlushTimelineAsync()
     {
@@ -55,8 +56,10 @@ public sealed partial class AgentRuntimeManager
             if (item.Entry is AgentNextMessagePredicted predicted)
             {
                 // Once another turn has begun, it is too late.
-                if (_sessions.TryGetValue(predicted.ThreadId, out var answered)
-                    && (answered.Active is not { } next || next.Id == predicted.TurnId))
+                if (
+                    _sessions.TryGetValue(predicted.ThreadId, out var answered)
+                    && (answered.Active is not { } next || next.Id == predicted.TurnId)
+                )
                 {
                     answered.PredictedMessage = predicted.Text;
                     RaiseBackgroundEvent(answered.ProjectPath, predicted);
@@ -163,11 +166,11 @@ public sealed partial class AgentRuntimeManager
                 turn.Started.TrySetResult();
                 return entry;
             case AgentAssistantTextDelta
-                or AgentAssistantMessageCompleted
-                or AgentReasoningDelta
-                or AgentToolCallStarted
-                or AgentToolCallUpdated
-                or AgentToolCallCompleted:
+            or AgentAssistantMessageCompleted
+            or AgentReasoningDelta
+            or AgentToolCallStarted
+            or AgentToolCallUpdated
+            or AgentToolCallCompleted:
                 turn.HasAssistantActivity = true;
                 return entry;
             case AgentTurnUsageUpdated usage:
@@ -191,7 +194,7 @@ public sealed partial class AgentRuntimeManager
                     OutputTokens = completed.OutputTokens ?? turn.OutputTokens,
                     CachedInputTokens = completed.CachedInputTokens ?? turn.CachedInputTokens,
                     Model = completed.Model ?? turn.Model,
-                    ContextUsage = completed.ContextUsage ?? turn.ContextUsage
+                    ContextUsage = completed.ContextUsage ?? turn.ContextUsage,
                 };
             case AgentTurnFailed or AgentTurnCancelled:
                 turn.TerminalEventReceived = true;
@@ -203,8 +206,8 @@ public sealed partial class AgentRuntimeManager
 
     // Stores an event outside the stream of runtime events and publishes it in order with observers beginning to watch,
     // so an observer gets it once: in its stored events or live.
-    private Task<T> StoreAndPublishAsync<T>(Func<Task<T>> store, AgentTimelineEvent entry, ActiveTurn? turn)
-        => InTimelineAsync(async () =>
+    private Task<T> StoreAndPublishAsync<T>(Func<Task<T>> store, AgentTimelineEvent entry, ActiveTurn? turn) =>
+        InTimelineAsync(async () =>
         {
             T result = await store().ConfigureAwait(false);
             PublishTimeline(entry, turn);

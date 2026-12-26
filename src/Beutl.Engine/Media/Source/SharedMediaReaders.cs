@@ -18,8 +18,10 @@ internal sealed class SharedMediaReaders(Func<long> clock)
     // Consecutive pieces of a split clip resume from where the previous piece stopped. Decoding forward a
     // few frames is far cheaper than opening the file or seeking back to a keyframe.
     internal const int VideoContinuationFrames = 100;
+
     // A consumer that read this recently is still playing; taking its reader away would make it seek.
     internal const long BusyMilliseconds = 500;
+
     // Consumers reading different parts of one file at the same time, such as layers showing it at different
     // times, each need a reader of their own; beyond this many they share readers and seek on every read.
     internal const int MaxReaders = 8;
@@ -29,15 +31,28 @@ internal sealed class SharedMediaReaders(Func<long> clock)
 
     public static SharedMediaReaders Shared { get; } = new(() => Environment.TickCount64);
 
-    internal readonly record struct Key(string Path, MediaMode Mode, bool PreferProxy, ProxyPreset Preset, long ProxyVersion,
-        DecoderRegistry? Decoders = null, VideoDeinterlaceOptions Deinterlace = default)
+    internal readonly record struct Key(
+        string Path,
+        MediaMode Mode,
+        bool PreferProxy,
+        ProxyPreset Preset,
+        long ProxyVersion,
+        DecoderRegistry? Decoders = null,
+        VideoDeinterlaceOptions Deinterlace = default
+    )
     {
         public VideoDeinterlaceOptions Deinterlace { get; } = Deinterlace.Normalize();
 
         // Names the file the way Invalidate(Uri) finds it.
-        public static Key ForFile(DecoderRegistry decoders, string path, MediaMode mode, bool preferProxy = false, ProxyPreset preset = default,
-            long proxyVersion = 0, VideoDeinterlaceOptions deinterlace = default)
-            => new(KeyPath(path), mode, preferProxy, preset, proxyVersion, decoders, deinterlace);
+        public static Key ForFile(
+            DecoderRegistry decoders,
+            string path,
+            MediaMode mode,
+            bool preferProxy = false,
+            ProxyPreset preset = default,
+            long proxyVersion = 0,
+            VideoDeinterlaceOptions deinterlace = default
+        ) => new(KeyPath(path), mode, preferProxy, preset, proxyVersion, decoders, deinterlace);
     }
 
     /// <summary>
@@ -74,7 +89,8 @@ internal sealed class SharedMediaReaders(Func<long> clock)
                 handle.Dispose();
                 Detach(group);
                 // Another source's first open failed while this one waited; try once on its own.
-                if (!created) continue;
+                if (!created)
+                    continue;
                 throw;
             }
 
@@ -95,7 +111,8 @@ internal sealed class SharedMediaReaders(Func<long> clock)
         {
             foreach (Key key in _groups.Keys.Where(key => key.Path == path).ToArray())
             {
-                if (_groups.Remove(key, out Group? group)) group.Retire();
+                if (_groups.Remove(key, out Group? group))
+                    group.Retire();
             }
         }
     }
@@ -110,7 +127,11 @@ internal sealed class SharedMediaReaders(Func<long> clock)
 
     internal int OpenGroupCount
     {
-        get { lock (_lock) return _groups.Count; }
+        get
+        {
+            lock (_lock)
+                return _groups.Count;
+        }
     }
 
     private void Detach(Group group)
@@ -125,9 +146,11 @@ internal sealed class SharedMediaReaders(Func<long> clock)
     private sealed class Slot(MediaReader reader)
     {
         public MediaReader Reader { get; } = reader;
+
         // Held while decoding, so readers of one file decode in parallel and a slow read stalls only its slot.
         public Lock ReadLock { get; } = new();
         public bool Disposed { get; set; }
+
         // The position the next read continues from (a frame for video, a sample for audio); unknown until read.
         public long? Position { get; set; }
         public Handle? Owner { get; set; }
@@ -138,15 +161,19 @@ internal sealed class SharedMediaReaders(Func<long> clock)
     {
         private readonly Lock _lock = new();
         private readonly List<Slot> _slots = [];
+
         // Set once before any handle is returned. Handles read stream info without the lock while another
         // consumer may be adding a reader.
         private MediaReader? _first;
+
         // Reaches zero once, when the group closes; it is never revived.
         private int _handles = 1;
         private bool _closed;
+
         // Readers being opened outside the lock, counted against MaxReaders.
         private int _opening;
         private volatile Exception? _openFailure;
+
         // Set when the file may have changed on disk: a reader opened afterwards could read another version of it.
         private volatile bool _retired;
 
@@ -161,8 +188,10 @@ internal sealed class SharedMediaReaders(Func<long> clock)
             while (true)
             {
                 int handles = Volatile.Read(ref _handles);
-                if (handles <= 0 || _openFailure is not null) return false;
-                if (Interlocked.CompareExchange(ref _handles, handles + 1, handles) == handles) return true;
+                if (handles <= 0 || _openFailure is not null)
+                    return false;
+                if (Interlocked.CompareExchange(ref _handles, handles + 1, handles) == handles)
+                    return true;
             }
         }
 
@@ -173,8 +202,10 @@ internal sealed class SharedMediaReaders(Func<long> clock)
         {
             lock (_lock)
             {
-                if (_openFailure is not null) throw new InvalidOperationException("The shared reader could not be opened.", _openFailure);
-                if (_first is not null) return;
+                if (_openFailure is not null)
+                    throw new InvalidOperationException("The shared reader could not be opened.", _openFailure);
+                if (_first is not null)
+                    return;
                 try
                 {
                     MediaReader reader = open();
@@ -191,7 +222,8 @@ internal sealed class SharedMediaReaders(Func<long> clock)
 
         public void Release()
         {
-            if (Interlocked.Decrement(ref _handles) > 0) return;
+            if (Interlocked.Decrement(ref _handles) > 0)
+                return;
 
             Slot[] closing;
             lock (_lock)
@@ -218,7 +250,8 @@ internal sealed class SharedMediaReaders(Func<long> clock)
         public bool ReadVideo(Handle handle, int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
         {
             image = null;
-            if (Acquire(handle, frame, VideoContinuationFrames, frame) is not { } slot) return false;
+            if (Acquire(handle, frame, VideoContinuationFrames, frame) is not { } slot)
+                return false;
             lock (slot.ReadLock)
                 return !slot.Disposed && slot.Reader.ReadVideo(frame, out image);
         }
@@ -238,7 +271,8 @@ internal sealed class SharedMediaReaders(Func<long> clock)
         {
             lock (_lock)
             {
-                if (_closed || _slots.Count == 0) return null;
+                if (_closed || _slots.Count == 0)
+                    return null;
                 if (Choose(handle, position, continuation) is { } chosen)
                 {
                     Claim(handle, chosen, next);
@@ -262,7 +296,8 @@ internal sealed class SharedMediaReaders(Func<long> clock)
                     opened.Reader.Dispose();
                     opened = null;
                 }
-                if (opened is not null) _slots.Add(opened);
+                if (opened is not null)
+                    _slots.Add(opened);
                 Slot slot = opened ?? _slots.MinBy(slot => slot.LastUse)!;
                 Claim(handle, slot, next);
                 return slot;
@@ -286,29 +321,35 @@ internal sealed class SharedMediaReaders(Func<long> clock)
             long nextGap = long.MaxValue;
             foreach (Slot slot in _slots)
             {
-                if (slot.Position is not { } from) continue;
+                if (slot.Position is not { } from)
+                    continue;
                 long gap = position - from;
-                if (gap < 0 || gap > continuation || gap >= nextGap) continue;
+                if (gap < 0 || gap > continuation || gap >= nextGap)
+                    continue;
                 next = slot;
                 nextGap = gap;
             }
-            if (next is not null) return next;
+            if (next is not null)
+                return next;
 
-            if (handle.Slot is { } own && ReferenceEquals(own.Owner, handle)) return own;
+            if (handle.Slot is { } own && ReferenceEquals(own.Owner, handle))
+                return own;
 
             long now = clock();
             Slot? idle = _slots.Where(slot => !IsBusy(slot, handle, now)).MinBy(slot => slot.LastUse);
-            if (idle is not null) return idle;
+            if (idle is not null)
+                return idle;
 
             // Every reader serves another consumer that is still reading. A consumer that already had one
             // lost it to such a consumer, so both keep running; give it a reader of its own. A newcomer
             // usually follows a consumer that just finished, such as the next piece of a split clip.
-            if (handle.Slot is not null && !_retired && _slots.Count + _opening < MaxReaders) return null;
+            if (handle.Slot is not null && !_retired && _slots.Count + _opening < MaxReaders)
+                return null;
             return _slots.MinBy(slot => slot.LastUse)!;
         }
 
-        private static bool IsBusy(Slot slot, Handle handle, long now)
-            => slot.Owner is { } user && !ReferenceEquals(user, handle) && now - user.LastRead < BusyMilliseconds;
+        private static bool IsBusy(Slot slot, Handle handle, long now) =>
+            slot.Owner is { } user && !ReferenceEquals(user, handle) && now - user.LastRead < BusyMilliseconds;
 
         // Runs outside the lock; the caller adds the slot.
         private Slot? TryOpenSlot()
@@ -325,8 +366,11 @@ internal sealed class SharedMediaReaders(Func<long> clock)
 
             // Frames and samples address the same media only if this reader resolved the same way.
             MediaReader first = First;
-            if (reader.HasVideo != first.HasVideo || reader.HasAudio != first.HasAudio
-                || (reader.ProxyResolution is null) != (first.ProxyResolution is null))
+            if (
+                reader.HasVideo != first.HasVideo
+                || reader.HasAudio != first.HasAudio
+                || (reader.ProxyResolution is null) != (first.ProxyResolution is null)
+            )
             {
                 reader.Dispose();
                 return null;
@@ -379,10 +423,12 @@ internal sealed class SharedMediaReaders(Func<long> clock)
         // Only an explicit dispose releases the readers; a finalizer must not take the group's locks.
         protected override void Dispose(bool disposing)
         {
-            if (disposing) group.Release();
+            if (disposing)
+                group.Release();
         }
     }
 
     // The reader a resource's reader stands for: the first shared reader of a handle, or the reader itself.
-    internal static MediaReader UnderlyingOf(MediaReader reader) => reader is Handle handle ? handle.Group.First : reader;
+    internal static MediaReader UnderlyingOf(MediaReader reader) =>
+        reader is Handle handle ? handle.Group.First : reader;
 }

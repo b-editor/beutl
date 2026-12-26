@@ -18,7 +18,13 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     {
         ScanProperties<SourceVideo>();
         ReorderProperties(Source, Speed, IsLoop, OffsetPosition);
-        HideProperties(TransferInterpretation, DeinterlaceMode, DeinterlaceFieldOrder, DeinterlaceMethod, DeinterlaceFrameRateMode);
+        HideProperties(
+            TransferInterpretation,
+            DeinterlaceMode,
+            DeinterlaceFieldOrder,
+            DeinterlaceMethod,
+            DeinterlaceFrameRateMode
+        );
     }
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_OffsetPosition), ResourceType = typeof(GraphicsStrings))]
@@ -33,30 +39,39 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     public IExpressionProperty<VideoSource?> Source { get; } = Property.CreateAnimatable<VideoSource?>();
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_TransferInterpretation), ResourceType = typeof(GraphicsStrings))]
-    public IProperty<VideoTransferInterpretation> TransferInterpretation { get; } = Property.CreateValue(VideoTransferInterpretation.Auto);
+    public IProperty<VideoTransferInterpretation> TransferInterpretation { get; } =
+        Property.CreateValue(VideoTransferInterpretation.Auto);
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_Deinterlace), ResourceType = typeof(GraphicsStrings))]
-    public IProperty<DeinterlaceMode> DeinterlaceMode { get; } = Property.CreateValue(Media.Decoding.DeinterlaceMode.Off);
+    public IProperty<DeinterlaceMode> DeinterlaceMode { get; } =
+        Property.CreateValue(Media.Decoding.DeinterlaceMode.Off);
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_DeinterlaceFieldOrder), ResourceType = typeof(GraphicsStrings))]
-    public IProperty<DeinterlaceFieldOrder> DeinterlaceFieldOrder { get; } = Property.CreateValue(Media.Decoding.DeinterlaceFieldOrder.Auto);
+    public IProperty<DeinterlaceFieldOrder> DeinterlaceFieldOrder { get; } =
+        Property.CreateValue(Media.Decoding.DeinterlaceFieldOrder.Auto);
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_DeinterlaceMethod), ResourceType = typeof(GraphicsStrings))]
-    public IProperty<DeinterlaceMethod> DeinterlaceMethod { get; } = Property.CreateValue(Media.Decoding.DeinterlaceMethod.Bwdif);
+    public IProperty<DeinterlaceMethod> DeinterlaceMethod { get; } =
+        Property.CreateValue(Media.Decoding.DeinterlaceMethod.Bwdif);
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_DeinterlaceFrameRate), ResourceType = typeof(GraphicsStrings))]
-    public IProperty<DeinterlaceFrameRateMode> DeinterlaceFrameRateMode { get; } = Property.CreateValue(Media.Decoding.DeinterlaceFrameRateMode.Frame);
+    public IProperty<DeinterlaceFrameRateMode> DeinterlaceFrameRateMode { get; } =
+        Property.CreateValue(Media.Decoding.DeinterlaceFrameRateMode.Frame);
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_IsLoop), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> IsLoop { get; } = Property.CreateAnimatable<bool>();
 
-    public VideoDeinterlaceOptions GetDeinterlaceOptions()
-        => new VideoDeinterlaceOptions(DeinterlaceMode.Value, DeinterlaceFieldOrder.Value,
-            DeinterlaceMethod.Value, DeinterlaceFrameRateMode.Value).Normalize();
+    public VideoDeinterlaceOptions GetDeinterlaceOptions() =>
+        new VideoDeinterlaceOptions(
+            DeinterlaceMode.Value,
+            DeinterlaceFieldOrder.Value,
+            DeinterlaceMethod.Value,
+            DeinterlaceFrameRateMode.Value
+        ).Normalize();
 
     // The clip whose Source this property is, so that clip's decode settings apply to the property's value.
-    internal static SourceVideo? FindSourceOwner(IProperty? property)
-        => property?.GetOwnerObject() is SourceVideo video && ReferenceEquals(property, video.Source) ? video : null;
+    internal static SourceVideo? FindSourceOwner(IProperty? property) =>
+        property?.GetOwnerObject() is SourceVideo video && ReferenceEquals(property, video.Source) ? video : null;
 
     public override Resource ToResource(CompositionContext context)
     {
@@ -83,9 +98,13 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     {
         using var resource = ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
         // The offset is in the source's time, so it comes off before the speed applies.
-        if (((Resource)resource).Source is { } source
-            && source.Duration - OffsetPosition.Value is var left && left > MediaTime.Zero
-            && CalculateTimeToPlay((Resource)resource, left) is var ts && ts > MediaTime.Zero)
+        if (
+            ((Resource)resource).Source is { } source
+            && source.Duration - OffsetPosition.Value is var left
+            && left > MediaTime.Zero
+            && CalculateTimeToPlay((Resource)resource, left) is var ts
+            && ts > MediaTime.Zero
+        )
         {
             timeSpan = ts;
             return true;
@@ -108,14 +127,16 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders)
     {
         using var resource = Source.Value?.ToResource(
-            new CompositionContext(MediaTime.Zero) { Decoders = decoders }, GetDeinterlaceOptions());
+            new CompositionContext(MediaTime.Zero) { Decoders = decoders },
+            GetDeinterlaceOptions()
+        );
         // An offline reader reports a zero duration; treat it as unknown so a placeholder clip keeps
         // the length the user asked for and stays resizable.
         return resource is { Duration: var duration } && duration > MediaTime.Zero ? duration : null;
     }
 
-    private MediaTime CalculateVideoTime(MediaTime timeSpan, Resource resource, MediaTime from = default)
-        => SpeedAdjustedTime.Map(Speed, resource.Speed, resource._speedIntegrator, from, timeSpan);
+    private MediaTime CalculateVideoTime(MediaTime timeSpan, Resource resource, MediaTime from = default) =>
+        SpeedAdjustedTime.Map(Speed, resource.Speed, resource._speedIntegrator, from, timeSpan);
 
     private MediaTime CalculateRequestedPosition(MediaTime time, Resource resource, MediaTime start)
     {
@@ -129,7 +150,12 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         return new MediaTime((long)Math.Round((time - start).Flicks * (double)(resource.Speed / 100f)));
     }
 
-    private static MediaTime NormalizeRequestedPosition(Resource resource, MediaTime requested, MediaTime offset, bool normalizeReverse)
+    private static MediaTime NormalizeRequestedPosition(
+        Resource resource,
+        MediaTime requested,
+        MediaTime offset,
+        bool normalizeReverse
+    )
     {
         // Loop boundaries are measured in source time, including the offset.
         if (resource.IsLoop && resource.Source is { IsDisposed: false } source && source.Duration > MediaTime.Zero)
@@ -142,7 +168,8 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
 
     public MediaTime? CalculateOriginalTime(Resource resource)
     {
-        if (resource.Source == null) return null;
+        if (resource.Source == null)
+            return null;
 
         return CalculateTimeToPlay(resource, resource.Source.Duration);
     }
@@ -169,9 +196,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         // 速度が非常に遅い場合に備えて high を段階的に拡大する
         const int maxHighExpansions = 20;
         int expansionCount = 0;
-        while (videoTimeAtHigh < duration
-               && expansionCount < maxHighExpansions
-               && high.Flicks < maxLength)
+        while (videoTimeAtHigh < duration && expansionCount < maxHighExpansions && high.Flicks < maxLength)
         {
             high = new MediaTime(high.Flicks + Math.Min(high.Flicks, maxLength - high.Flicks));
             videoTimeAtHigh = CalculateVideoTime(start + high, resource, start);
@@ -209,15 +234,31 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         private VideoTransferInterpretation _transferInterpretation;
         private bool _isLoop;
 
-        public MediaTime OffsetPosition { get => _offsetPosition; set => _offsetPosition = value; }
+        public MediaTime OffsetPosition
+        {
+            get => _offsetPosition;
+            set => _offsetPosition = value;
+        }
 
-        public float Speed { get => _speed; set => _speed = value; }
+        public float Speed
+        {
+            get => _speed;
+            set => _speed = value;
+        }
 
         public VideoSource.Resource? Source { get; set; }
 
-        public VideoTransferInterpretation TransferInterpretation { get => _transferInterpretation; set => _transferInterpretation = value; }
+        public VideoTransferInterpretation TransferInterpretation
+        {
+            get => _transferInterpretation;
+            set => _transferInterpretation = value;
+        }
 
-        public bool IsLoop { get => _isLoop; set => _isLoop = value; }
+        public bool IsLoop
+        {
+            get => _isLoop;
+            set => _isLoop = value;
+        }
 
         public new SourceVideo? GetOriginal() => (SourceVideo?)base.GetOriginal();
 
@@ -239,8 +280,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
             }
         }
 
-        protected override void OnDraw(GraphicsContext2D context)
-            => DrawInternal(context);
+        protected override void OnDraw(GraphicsContext2D context) => DrawInternal(context);
 
         internal void DrawInternal(GraphicsContext2D context, MediaTime? previewSourcePosition = null)
         {
@@ -269,9 +309,21 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         {
             base.Reconcile(obj, context, ref versionBumped);
             var video = (SourceVideo)obj;
-            ResourceReconciler.ReconcileValue(this, context, video.OffsetPosition, ref _offsetPosition, ref versionBumped);
+            ResourceReconciler.ReconcileValue(
+                this,
+                context,
+                video.OffsetPosition,
+                ref _offsetPosition,
+                ref versionBumped
+            );
             ResourceReconciler.ReconcileValue(this, context, video.Speed, ref _speed, ref versionBumped);
-            ResourceReconciler.ReconcileValue(this, context, video.TransferInterpretation, ref _transferInterpretation, ref versionBumped);
+            ResourceReconciler.ReconcileValue(
+                this,
+                context,
+                video.TransferInterpretation,
+                ref _transferInterpretation,
+                ref versionBumped
+            );
             ResourceReconciler.ReconcileValue(this, context, video.IsLoop, ref _isLoop, ref versionBumped);
 
             var source = context.Get(video.Source);
@@ -301,8 +353,12 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         {
             // A time before the start that the uncut element showed is read from the offset; every other negative time
             // is read back from the end of the file.
-            RequestedPosition = NormalizeRequestedPosition(this, obj.CalculateRequestedPosition(time, this, start),
-                OffsetPosition, normalizeReverse: !continuesBeforeStart || time >= start);
+            RequestedPosition = NormalizeRequestedPosition(
+                this,
+                obj.CalculateRequestedPosition(time, this, start),
+                OffsetPosition,
+                normalizeReverse: !continuesBeforeStart || time >= start
+            );
 
             if (RequestedPosition != RenderedPosition)
             {

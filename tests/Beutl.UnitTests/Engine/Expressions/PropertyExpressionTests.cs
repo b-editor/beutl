@@ -23,7 +23,9 @@ public class PropertyExpressionTests
     [TestCase(true, "object value = \"abc\"; value")]
     public void FailedExpression_UsesCurrentValue(bool animated, string source)
     {
-        IExpressionProperty<float> property = animated ? new AnimatableProperty<float>(0) : new SimpleProperty<float>(0);
+        IExpressionProperty<float> property = animated
+            ? new AnimatableProperty<float>(0)
+            : new SimpleProperty<float>(0);
         property.SetAttributes("Opacity", []);
         property.Value = 75;
         property.Expression = new StringExpression<float>(source);
@@ -52,14 +54,19 @@ public class PropertyExpressionTests
             Log.LoggerFactory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Warning));
         using var logs = new CapturingLoggerProvider(category => category == "PropertyExpression");
         Log.LoggerFactory.AddProvider(logs);
-        IExpressionProperty<float> property = animated ? new AnimatableProperty<float>(7) : new SimpleProperty<float>(7);
+        IExpressionProperty<float> property = animated
+            ? new AnimatableProperty<float>(7)
+            : new SimpleProperty<float>(7);
         property.SetAttributes("Value", []);
         property.Expression = new StringExpression<float>("10 / (int)Time");
         var failingContext = new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager };
 
         Assert.That(property.Evaluate(failingContext), Is.EqualTo(7));
         Assert.That(property.Evaluate(failingContext), Is.EqualTo(7));
-        Assert.That(property.Evaluate(new CompositionContext(MediaTime.FromSeconds(2)) { Fonts = TestFonts.Manager }), Is.EqualTo(5));
+        Assert.That(
+            property.Evaluate(new CompositionContext(MediaTime.FromSeconds(2)) { Fonts = TestFonts.Manager }),
+            Is.EqualTo(5)
+        );
         Assert.That(property.ExpressionError, Is.Null);
         Assert.That(property.Evaluate(failingContext), Is.EqualTo(7));
         Assert.That(logs.Entries, Has.Count.EqualTo(1));
@@ -80,7 +87,9 @@ public class PropertyExpressionTests
             Log.LoggerFactory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Warning));
         using var logs = new CapturingLoggerProvider(category => category == "PropertyExpression");
         Log.LoggerFactory.AddProvider(logs);
-        IExpressionProperty<float> property = animated ? new AnimatableProperty<float>(7) : new SimpleProperty<float>(7);
+        IExpressionProperty<float> property = animated
+            ? new AnimatableProperty<float>(7)
+            : new SimpleProperty<float>(7);
         property.SetAttributes("Value", []);
         using var started = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
@@ -91,21 +100,29 @@ public class PropertyExpressionTests
                 throw new TimeoutException("The pending evaluation was not released.");
             return oldFailure ? throw new ExpressionException("Old failure") : 42;
         });
-        Task<float> pending = Task.Run(() => property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }));
+        Task<float> pending = Task.Run(() =>
+            property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager })
+        );
         try
         {
             Assert.That(started.Wait(TimeSpan.FromSeconds(10)), Is.True);
             property.Expression = new TestExpression(() => throw new ExpressionException("New failure"));
             if (!oldFailure)
             {
-                Assert.That(property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }), Is.EqualTo(7));
+                Assert.That(
+                    property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }),
+                    Is.EqualTo(7)
+                );
                 Assert.That(property.ExpressionError, Is.EqualTo("New failure"));
             }
 
             release.Set();
             Assert.That(await pending.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(oldFailure ? 7 : 42));
             Assert.That(property.ExpressionError, Is.EqualTo(oldFailure ? null : "New failure"));
-            Assert.That(property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }), Is.EqualTo(7));
+            Assert.That(
+                property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }),
+                Is.EqualTo(7)
+            );
             Assert.That(property.ExpressionError, Is.EqualTo("New failure"));
             Assert.That(logs.Entries.Count(entry => entry.Exception?.Message == "New failure"), Is.EqualTo(1));
         }
@@ -119,12 +136,18 @@ public class PropertyExpressionTests
     [Test]
     public void NotFiniteResult_FailsLikeAnExpressionThatThrows(
         [Values] bool animated,
-        [Values(float.NaN, float.PositiveInfinity, float.NegativeInfinity)] float result)
+        [Values(float.NaN, float.PositiveInfinity, float.NegativeInfinity)] float result
+    )
     {
-        IExpressionProperty<float> property = animated ? new AnimatableProperty<float>(7) : new SimpleProperty<float>(7);
+        IExpressionProperty<float> property = animated
+            ? new AnimatableProperty<float>(7)
+            : new SimpleProperty<float>(7);
         property.Expression = new SoundExpressionTests.CountingExpression<float>(result);
 
-        Assert.That(property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }), Is.EqualTo(7));
+        Assert.That(
+            property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }),
+            Is.EqualTo(7)
+        );
         Assert.That(property.ExpressionError, Is.Not.Empty);
     }
 
@@ -132,9 +155,15 @@ public class PropertyExpressionTests
     [TestCase(double.PositiveInfinity)]
     public void NotFiniteDoubleResult_UsesCurrentValue(double result)
     {
-        var property = new AnimatableProperty<double>(7) { Expression = new SoundExpressionTests.CountingExpression<double>(result) };
+        var property = new AnimatableProperty<double>(7)
+        {
+            Expression = new SoundExpressionTests.CountingExpression<double>(result),
+        };
 
-        Assert.That(property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }), Is.EqualTo(7));
+        Assert.That(
+            property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }),
+            Is.EqualTo(7)
+        );
     }
 
     // A range would otherwise clamp infinity to a bound, a valid-looking value the failure could not be told from.
@@ -145,7 +174,10 @@ public class PropertyExpressionTests
         var delay = new DelayEffect();
         delay.Feedback.Expression = new SoundExpressionTests.CountingExpression<float>(result);
 
-        Assert.That(delay.Feedback.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }), Is.EqualTo(delay.Feedback.Value));
+        Assert.That(
+            delay.Feedback.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }),
+            Is.EqualTo(delay.Feedback.Value)
+        );
         Assert.That(delay.Feedback.ExpressionError, Is.Not.Empty);
     }
 
@@ -157,7 +189,9 @@ public class PropertyExpressionTests
             Log.LoggerFactory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Warning));
         using var logs = new CapturingLoggerProvider(category => category == "PropertyExpression", throwOnLog: true);
         Log.LoggerFactory.AddProvider(logs);
-        IExpressionProperty<float> property = animated ? new AnimatableProperty<float>(7) : new SimpleProperty<float>(7);
+        IExpressionProperty<float> property = animated
+            ? new AnimatableProperty<float>(7)
+            : new SimpleProperty<float>(7);
         property.Expression = new TestExpression(() => throw new ExpressionException("Evaluation failed"));
         var context = TestHelper.CreateExpressionContext(MediaTime.Zero, property);
 
@@ -180,7 +214,10 @@ public class PropertyExpressionTests
         property.SetKeyFrameAnimation(animation);
         property.Expression = new StringExpression<float>("throw new InvalidOperationException();");
 
-        Assert.That(property.Evaluate(new CompositionContext(MediaTime.FromSeconds(1)) { Fonts = TestFonts.Manager }), Is.EqualTo(50));
+        Assert.That(
+            property.Evaluate(new CompositionContext(MediaTime.FromSeconds(1)) { Fonts = TestFonts.Manager }),
+            Is.EqualTo(50)
+        );
         Assert.That(property.GetKeyFrameAnimation(), Is.SameAs(animation));
     }
 

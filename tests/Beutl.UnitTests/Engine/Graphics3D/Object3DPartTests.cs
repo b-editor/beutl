@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-
 using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Backend;
@@ -53,16 +52,16 @@ public class Object3DPartTests
     public void BothParts_ShowWhereTheirMeshesAre(bool unlit)
     {
         IGraphicsContext graphics = RequireRenderer();
-        Material3D Colored(Color color) => unlit
-            ? new UnlitMaterial { Color = { Value = color } }
-            : new PBRMaterial { Albedo = { Value = color } };
+        Material3D Colored(Color color) =>
+            unlit ? new UnlitMaterial { Color = { Value = color } } : new PBRMaterial { Albedo = { Value = color } };
 
         using Bitmap frame = Render(
             graphics,
             new PerspectiveCamera(),
             [SideBySide(Colored(Colors.Red), Colored(Colors.Blue))],
             [],
-            Colors.Black);
+            Colors.Black
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -82,11 +81,15 @@ public class Object3DPartTests
         using Bitmap frame = Render(
             graphics,
             new PerspectiveCamera(),
-            [SideBySide(
-                new PBRMaterial { Albedo = { Value = Colors.Red } },
-                new UnlitMaterial { Color = { Value = Colors.Blue }, Opacity = { Value = 0.5f } })],
+            [
+                SideBySide(
+                    new PBRMaterial { Albedo = { Value = Colors.Red } },
+                    new UnlitMaterial { Color = { Value = Colors.Blue }, Opacity = { Value = 0.5f } }
+                ),
+            ],
             [],
-            new Color(255, 0, 255, 0));
+            new Color(255, 0, 255, 0)
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -104,8 +107,9 @@ public class Object3DPartTests
     {
         IGraphicsContext graphics = RequireRenderer();
 
-        (int Left, int Right) hidden = CountShadowedPixels(
-            graphics, lightType, static () => new UnlitMaterial { Opacity = { Value = 0 } });
+        (int Left, int Right) hidden = CountShadowedPixels(graphics, lightType, static () =>
+            new UnlitMaterial { Opacity = { Value = 0 } }
+        );
         (int Left, int Right) shown = CountShadowedPixels(graphics, lightType, static () => new PBRMaterial());
 
         TestContext.Out.WriteLine($"{lightType}: hidden {hidden}, shown {shown}");
@@ -123,13 +127,12 @@ public class Object3DPartTests
     public void AMaterialSharedByBothParts_DrawsWhatTwoEqualMaterialsDraw(bool unlit)
     {
         IGraphicsContext graphics = RequireRenderer();
-        Material3D CreateMaterial() => unlit
-            ? new UnlitMaterial { Color = { Value = new Color(255, 200, 120, 60) } }
-            : new PBRMaterial { Albedo = { Value = new Color(255, 200, 120, 60) }, Roughness = { Value = 0.3f } };
+        Material3D CreateMaterial() =>
+            unlit
+                ? new UnlitMaterial { Color = { Value = new Color(255, 200, 120, 60) } }
+                : new PBRMaterial { Albedo = { Value = new Color(255, 200, 120, 60) }, Roughness = { Value = 0.3f } };
         Light3D[] Lights() =>
-        [
-            new DirectionalLight3D { Direction = { Value = Vector3.Normalize(new Vector3(1, 1, 2)) } },
-        ];
+            [new DirectionalLight3D { Direction = { Value = Vector3.Normalize(new Vector3(1, 1, 2)) } }];
 
         TwoPartTestObject3D sharing = SideBySide(CreateMaterial(), null);
         TwoPartTestObject3D separate = SideBySide(CreateMaterial(), CreateMaterial());
@@ -154,8 +157,11 @@ public class Object3DPartTests
         }
 
         Assert.That(lit, Is.GreaterThan(1000), "The parts must draw something to compare.");
-        Assert.That(largest, Is.LessThanOrEqualTo(2),
-            $"The largest difference is {largest} at pixel ({at / 4 % FrameWidth}, {at / 4 / FrameWidth}), channel {at % 4}.");
+        Assert.That(
+            largest,
+            Is.LessThanOrEqualTo(2),
+            $"The largest difference is {largest} at pixel ({at / 4 % FrameWidth}, {at / 4 / FrameWidth}), channel {at % 4}."
+        );
     }
 
     [TestCase(-300f, true)]
@@ -163,16 +169,21 @@ public class Object3DPartTests
     [TestCase(300f, true)]
     public void ARayThroughEitherPart_HitsTheObject(float x, bool expected)
     {
-        using var resource = (Object3D.Resource)SideBySide(new PBRMaterial(), new PBRMaterial())
-            .ToResource(CompositionContext.Default);
+        using var resource = (Object3D.Resource)
+            SideBySide(new PBRMaterial(), new PBRMaterial()).ToResource(CompositionContext.Default);
         using Camera3D.Resource camera = CreateDefaultCamera();
         var point = new Point(960 + x, 540);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(HitTester3D.HitTest(point, 1920, 1080, camera, [resource]), Is.SameAs(expected ? resource : null));
-            Assert.That(HitTester3D.HitTestWithPath(point, 1920, 1080, camera, [resource]),
-                Is.EqualTo(expected ? [resource] : Array.Empty<Object3D.Resource>()));
+            Assert.That(
+                HitTester3D.HitTest(point, 1920, 1080, camera, [resource]),
+                Is.SameAs(expected ? resource : null)
+            );
+            Assert.That(
+                HitTester3D.HitTestWithPath(point, 1920, 1080, camera, [resource]),
+                Is.EqualTo(expected ? [resource] : Array.Empty<Object3D.Resource>())
+            );
         }
     }
 
@@ -181,8 +192,9 @@ public class Object3DPartTests
     [TestCase(300f, true)]
     public void APartWithAnInvisibleMaterial_LetsTheRayThrough(float x, bool reachesTheWall)
     {
-        using var resource = (Object3D.Resource)SideBySide(new PBRMaterial(), new UnlitMaterial { Opacity = { Value = 0 } })
-            .ToResource(CompositionContext.Default);
+        using var resource = (Object3D.Resource)
+            SideBySide(new PBRMaterial(), new UnlitMaterial { Opacity = { Value = 0 } })
+                .ToResource(CompositionContext.Default);
         var wallObject = new Cube3D
         {
             Width = { Value = 2000 },
@@ -221,10 +233,16 @@ public class Object3DPartTests
         Assert.That(doubleSided.IsDoubleSided, Is.True);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(HitTester3D.HitTest(new Point(960 - 300, 540), 1920, 1080, camera, [resource]),
-                Is.SameAs(doubleSidedPart == 0 ? resource : null), "the first part");
-            Assert.That(HitTester3D.HitTest(new Point(960 + 300, 540), 1920, 1080, camera, [resource]),
-                Is.SameAs(doubleSidedPart == 1 ? resource : null), "the second part");
+            Assert.That(
+                HitTester3D.HitTest(new Point(960 - 300, 540), 1920, 1080, camera, [resource]),
+                Is.SameAs(doubleSidedPart == 0 ? resource : null),
+                "the first part"
+            );
+            Assert.That(
+                HitTester3D.HitTest(new Point(960 + 300, 540), 1920, 1080, camera, [resource]),
+                Is.SameAs(doubleSidedPart == 1 ? resource : null),
+                "the second part"
+            );
         }
     }
 
@@ -240,12 +258,23 @@ public class Object3DPartTests
             // Off the ray.
             FirstMesh = { Value = Box(new Vector3(200), new Vector3(-400, 0, 0)) },
             // The same mesh as the rival's, so both hits come to the same float.
-            SecondMesh = { Value = new CubeMesh { Width = { Value = 200 }, Height = { Value = 200 }, Depth = { Value = 200 } } },
+            SecondMesh =
+            {
+                Value = new CubeMesh
+                {
+                    Width = { Value = 200 },
+                    Height = { Value = 200 },
+                    Depth = { Value = 200 },
+                },
+            },
             Material = { Value = new PBRMaterial() },
             SecondMaterial = { Value = new TransparentMaterial() },
         };
         // Drawn first, an unlit box writes depth and hides the part; drawn second, a transparent one shows over it.
-        var rivalObject = new Cube3D { Material = { Value = rivalFirst ? new UnlitMaterial() : new TransparentMaterial() } };
+        var rivalObject = new Cube3D
+        {
+            Material = { Value = rivalFirst ? new UnlitMaterial() : new TransparentMaterial() },
+        };
         using var resource = (Object3D.Resource)obj.ToResource(CompositionContext.Default);
         using var rival = (Object3D.Resource)rivalObject.ToResource(CompositionContext.Default);
         using Camera3D.Resource camera = CreateDefaultCamera();
@@ -259,26 +288,41 @@ public class Object3DPartTests
     {
         var texture = new DrawableTextureSource
         {
-            Drawable = { Value = new RectShape { Width = { Value = 5 }, Height = { Value = 3 }, Fill = { Value = Brushes.Red } } },
+            Drawable =
+            {
+                Value = new RectShape
+                {
+                    Width = { Value = 5 },
+                    Height = { Value = 3 },
+                    Fill = { Value = Brushes.Red },
+                },
+            },
             TextureWidth = { Value = 11 },
             TextureHeight = { Value = 7 },
         };
-        TwoPartTestObject3D obj = SideBySide(new BasicMaterial(), new BasicMaterial { DiffuseMap = { Value = texture } });
+        TwoPartTestObject3D obj = SideBySide(
+            new BasicMaterial(),
+            new BasicMaterial { DiffuseMap = { Value = texture } }
+        );
         var scene = new Scene3D { RenderWidth = { Value = 32 }, RenderHeight = { Value = 24 } };
         using var resource = (Scene3D.Resource)scene.ToResource(CompositionContext.Default);
         resource.Objects.Add((Object3D.Resource)obj.ToResource(CompositionContext.Default));
         using var node = new Scene3DRenderNode(resource);
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            targetDomain: new Rect(0, 0, 32, 24),
-            cachePolicy: RenderCacheOptions.Disabled));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                targetDomain: new Rect(0, 0, 32, 24),
+                cachePolicy: RenderCacheOptions.Disabled
+            )
+        );
 
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
 
         Assert.That(
             graph.NestedRequests.Select(static nested => nested.Request.Options.TargetDomain),
-            Is.EqualTo(new Rect?[] { new Rect(0, 0, 11, 7) }));
+            Is.EqualTo(new Rect?[] { new Rect(0, 0, 11, 7) })
+        );
     }
 
     internal static IGraphicsContext RequireRenderer()
@@ -289,17 +333,18 @@ public class Object3DPartTests
         return graphics;
     }
 
-    internal static Camera3D.Resource CreateDefaultCamera()
-        => (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);
+    internal static Camera3D.Resource CreateDefaultCamera() =>
+        (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);
 
     // Boxes 300 wide whose centers lie 300 left and right of the view's center.
-    internal static TwoPartTestObject3D SideBySide(Material3D first, Material3D? second) => new()
-    {
-        FirstMesh = { Value = Box(new Vector3(300), new Vector3(-300, 0, 0)) },
-        SecondMesh = { Value = Box(new Vector3(300), new Vector3(300, 0, 0)) },
-        Material = { Value = first },
-        SecondMaterial = { Value = second },
-    };
+    internal static TwoPartTestObject3D SideBySide(Material3D first, Material3D? second) =>
+        new()
+        {
+            FirstMesh = { Value = Box(new Vector3(300), new Vector3(-300, 0, 0)) },
+            SecondMesh = { Value = Box(new Vector3(300), new Vector3(300, 0, 0)) },
+            Material = { Value = first },
+            SecondMaterial = { Value = second },
+        };
 
     // Where the front face of a box from SideBySide centred at x shows in a FrameWidth x FrameHeight frame of the
     // default camera; x = 0 is the gap between them.
@@ -312,13 +357,22 @@ public class Object3DPartTests
         return ((int)((clip.X / clip.W + 1) / 2 * FrameWidth), (int)((1 - clip.Y / clip.W) / 2 * FrameHeight));
     }
 
-    internal static ModelMesh Box(Vector3 size, Vector3 center)
-        => Transformed(new CubeMesh.Resource { Width = size.X, Height = size.Y, Depth = size.Z }, Matrix4x4.CreateTranslation(center));
+    internal static ModelMesh Box(Vector3 size, Vector3 center) =>
+        Transformed(
+            new CubeMesh.Resource
+            {
+                Width = size.X,
+                Height = size.Y,
+                Depth = size.Z,
+            },
+            Matrix4x4.CreateTranslation(center)
+        );
 
-    private static ModelMesh AwayFacingQuad(float x)
-        => Transformed(
+    private static ModelMesh AwayFacingQuad(float x) =>
+        Transformed(
             new PlaneMesh.Resource { Width = 200, Height = 200 },
-            Matrix4x4.CreateFromYawPitchRoll(0, -MathF.PI / 2, 0) * Matrix4x4.CreateTranslation(x, 0, 0));
+            Matrix4x4.CreateFromYawPitchRoll(0, -MathF.PI / 2, 0) * Matrix4x4.CreateTranslation(x, 0, 0)
+        );
 
     // The geometry of source moved by transform, as a mesh of its own: parts have no transforms of their own.
     private static ModelMesh Transformed(Mesh.Resource source, Matrix4x4 transform)
@@ -332,14 +386,21 @@ public class Object3DPartTests
                 vertices[i].Normal = Vector3.Normalize(Vector3.TransformNormal(vertices[i].Normal, transform));
             }
 
-            return new ModelMesh { Vertices = { Value = [.. vertices] }, Indices = { Value = [.. source.GetIndices()] } };
+            return new ModelMesh
+            {
+                Vertices = { Value = [.. vertices] },
+                Indices = { Value = [.. source.GetIndices()] },
+            };
         }
     }
 
     // How many pixels the shadows darken on each half of the frame, with the second part's material from
     // secondMaterial. The camera looks down at the floor from the front, so world X runs left to right.
     private static (int Left, int Right) CountShadowedPixels(
-        IGraphicsContext graphics, string lightType, Func<Material3D> secondMaterial)
+        IGraphicsContext graphics,
+        string lightType,
+        Func<Material3D> secondMaterial
+    )
     {
         return CountShadowedPixels(graphics, lightType, () =>
         {
@@ -351,15 +412,19 @@ public class Object3DPartTests
 
     // Two flat boxes above the floor of CountShadowedPixels, the first over its left half and the second over its
     // right half.
-    internal static TwoPartTestObject3D ShadowCasters() => new()
-    {
-        FirstMesh = { Value = Box(new Vector3(3, 0.1f, 3), new Vector3(-2.5f, 3, 0)) },
-        SecondMesh = { Value = Box(new Vector3(3, 0.1f, 3), new Vector3(2.5f, 3, 0)) },
-    };
+    internal static TwoPartTestObject3D ShadowCasters() =>
+        new()
+        {
+            FirstMesh = { Value = Box(new Vector3(3, 0.1f, 3), new Vector3(-2.5f, 3, 0)) },
+            SecondMesh = { Value = Box(new Vector3(3, 0.1f, 3), new Vector3(2.5f, 3, 0)) },
+        };
 
     // How many pixels the shadows of casters darken on each half of the frame.
     internal static (int Left, int Right) CountShadowedPixels(
-        IGraphicsContext graphics, string lightType, Func<Object3D> casters)
+        IGraphicsContext graphics,
+        string lightType,
+        Func<Object3D> casters
+    )
     {
         var camera = new PerspectiveCamera
         {
@@ -368,24 +433,45 @@ public class Object3DPartTests
             Up = { Value = Vector3.UnitY },
         };
         Object3D[] Scene() =>
-        [
-            new Cube3D
-            {
-                Width = { Value = 20 },
-                Height = { Value = 0.1f },
-                Depth = { Value = 20 },
-                Position = { Value = new Vector3(0, -1.05f, 0) },
-                Material = { Value = new PBRMaterial { Albedo = { Value = new Color(255, 180, 180, 180) }, Roughness = { Value = 0.8f } } },
-            },
-            casters(),
-        ];
+            [
+                new Cube3D
+                {
+                    Width = { Value = 20 },
+                    Height = { Value = 0.1f },
+                    Depth = { Value = 20 },
+                    Position = { Value = new Vector3(0, -1.05f, 0) },
+                    Material =
+                    {
+                        Value = new PBRMaterial
+                        {
+                            Albedo = { Value = new Color(255, 180, 180, 180) },
+                            Roughness = { Value = 0.8f },
+                        },
+                    },
+                },
+                casters(),
+            ];
 
         using Bitmap shadowed = Render(
-            graphics, camera, Scene(), [ShadowLight(lightType, castsShadow: true)], new Color(255, 40, 50, 60),
-            ShadowFrameWidth, ShadowFrameHeight, ambientIntensity: 0.15f);
+            graphics,
+            camera,
+            Scene(),
+            [ShadowLight(lightType, castsShadow: true)],
+            new Color(255, 40, 50, 60),
+            ShadowFrameWidth,
+            ShadowFrameHeight,
+            ambientIntensity: 0.15f
+        );
         using Bitmap unshadowed = Render(
-            graphics, camera, Scene(), [ShadowLight(lightType, castsShadow: false)], new Color(255, 40, 50, 60),
-            ShadowFrameWidth, ShadowFrameHeight, ambientIntensity: 0.15f);
+            graphics,
+            camera,
+            Scene(),
+            [ShadowLight(lightType, castsShadow: false)],
+            new Color(255, 40, 50, 60),
+            ShadowFrameWidth,
+            ShadowFrameHeight,
+            ambientIntensity: 0.15f
+        );
 
         int left = 0;
         int right = 0;
@@ -408,27 +494,28 @@ public class Object3DPartTests
         return (left, right);
     }
 
-    private static Light3D ShadowLight(string lightType, bool castsShadow) => lightType switch
-    {
-        "Directional" => new DirectionalLight3D
+    private static Light3D ShadowLight(string lightType, bool castsShadow) =>
+        lightType switch
         {
-            Direction = { Value = -Vector3.UnitY },
-            Intensity = { Value = 2 },
-            CastsShadow = { Value = castsShadow },
-            ShadowDistance = { Value = 30 },
-            ShadowMapSize = { Value = 15 },
-        },
-        _ => new PointLight3D
-        {
-            Position = { Value = new Vector3(0, 8, 0) },
-            Intensity = { Value = 60 },
-            Range = { Value = 30 },
-            CastsShadow = { Value = castsShadow },
-        },
-    };
+            "Directional" => new DirectionalLight3D
+            {
+                Direction = { Value = -Vector3.UnitY },
+                Intensity = { Value = 2 },
+                CastsShadow = { Value = castsShadow },
+                ShadowDistance = { Value = 30 },
+                ShadowMapSize = { Value = 15 },
+            },
+            _ => new PointLight3D
+            {
+                Position = { Value = new Vector3(0, 8, 0) },
+                Intensity = { Value = 60 },
+                Range = { Value = 30 },
+                CastsShadow = { Value = castsShadow },
+            },
+        };
 
-    private static float Luma(Span<byte> bgraRow, int x)
-        => (0.2126f * bgraRow[x * 4 + 2]) + (0.7152f * bgraRow[x * 4 + 1]) + (0.0722f * bgraRow[x * 4]);
+    private static float Luma(Span<byte> bgraRow, int x) =>
+        (0.2126f * bgraRow[x * 4 + 2]) + (0.7152f * bgraRow[x * 4 + 1]) + (0.0722f * bgraRow[x * 4]);
 
     internal static void AssertColorAt(Bitmap frame, (int X, int Y) pixel, (int R, int G, int B) expected, string what)
     {
@@ -436,7 +523,8 @@ public class Object3DPartTests
         (int R, int G, int B) actual = (row[pixel.X * 4 + 2], row[pixel.X * 4 + 1], row[pixel.X * 4]);
         int difference = Math.Max(
             Math.Abs(actual.R - expected.R),
-            Math.Max(Math.Abs(actual.G - expected.G), Math.Abs(actual.B - expected.B)));
+            Math.Max(Math.Abs(actual.G - expected.G), Math.Abs(actual.B - expected.B))
+        );
         Assert.That(difference, Is.LessThanOrEqualTo(8), $"{what} at {pixel} is {actual}, not {expected}.");
     }
 
@@ -450,19 +538,34 @@ public class Object3DPartTests
         Color background,
         int width = FrameWidth,
         int height = FrameHeight,
-        float ambientIntensity = 1)
+        float ambientIntensity = 1
+    )
     {
         return VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             CompositionContext context = CompositionContext.Default;
             using var cameraResource = (Camera3D.Resource)camera.ToResource(context);
-            Object3D.Resource[] objectResources = [.. objects.Select(obj => (Object3D.Resource)obj.ToResource(context))];
-            Light3D.Resource[] lightResources = [.. lights.Select(light => (Light3D.Resource)light.ToResource(context))];
+            Object3D.Resource[] objectResources =
+            [
+                .. objects.Select(obj => (Object3D.Resource)obj.ToResource(context)),
+            ];
+            Light3D.Resource[] lightResources =
+            [
+                .. lights.Select(light => (Light3D.Resource)light.ToResource(context)),
+            ];
             try
             {
                 using var renderer = new Renderer3D(graphics);
                 renderer.Initialize(width, height);
-                renderer.Render(context, cameraResource, objectResources, lightResources, background, Colors.White, ambientIntensity);
+                renderer.Render(
+                    context,
+                    cameraResource,
+                    objectResources,
+                    lightResources,
+                    background,
+                    Colors.White,
+                    ambientIntensity
+                );
 
                 using SKSurface surface = renderer.CreateSkiaSurface()!;
                 using SKImage image = surface.Snapshot();

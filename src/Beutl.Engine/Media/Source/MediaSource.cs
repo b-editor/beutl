@@ -17,7 +17,8 @@ public abstract class MediaSource : EngineObject, IFileSource
         get => _uri ?? throw new InvalidOperationException("URI is not set.");
         protected set
         {
-            if (_uri == value) return;
+            if (_uri == value)
+                return;
             _uri = value;
             OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(Uri)));
             RaiseEdited();

@@ -32,14 +32,21 @@ public sealed class SkiaColorFilterChainTests
 
             TestContext.WriteLine(
                 $"interior mean: plain={basis:F5} matrix={once:F5} (x{once / basis:F4}) "
-                + $"matrix+blur={withBlur:F5} (x{withBlur / basis:F4})");
+                    + $"matrix+blur={withBlur:F5} (x{withBlur / basis:F4})"
+            );
 
             Assert.Multiple(() =>
             {
-                Assert.That(once / basis, Is.EqualTo(Brightness).Within(0.01),
-                    "the colour matrix alone did not scale the uniform interior by its own factor");
-                Assert.That(withBlur / basis, Is.EqualTo(Brightness).Within(0.01),
-                    "a Skia image filter after the colour matrix re-applied the matrix");
+                Assert.That(
+                    once / basis,
+                    Is.EqualTo(Brightness).Within(0.01),
+                    "the colour matrix alone did not scale the uniform interior by its own factor"
+                );
+                Assert.That(
+                    withBlur / basis,
+                    Is.EqualTo(Brightness).Within(0.01),
+                    "a Skia image filter after the colour matrix re-applied the matrix"
+                );
             });
         });
     }
@@ -74,7 +81,8 @@ public sealed class SkiaColorFilterChainTests
             for (int x = x0; x < x1; x++)
             {
                 double alpha = (double)BitConverter.UInt16BitsToHalf(row[(x * 4) + 3]);
-                if (alpha < 0.999) continue;
+                if (alpha < 0.999)
+                    continue;
                 sum += (double)BitConverter.UInt16BitsToHalf(row[x * 4]) / alpha;
                 count++;
             }
@@ -104,8 +112,8 @@ public sealed class SkiaColorFilterChainTests
 
         public new sealed class Resource : FilterEffect.Resource
         {
-            protected override void ApplyTo(FilterEffectContext context)
-                => ((ColorMatrixChainEffect)RequireOriginal()).ApplyEffect(context);
+            protected override void ApplyTo(FilterEffectContext context) =>
+                ((ColorMatrixChainEffect)RequireOriginal()).ApplyEffect(context);
         }
     }
 }

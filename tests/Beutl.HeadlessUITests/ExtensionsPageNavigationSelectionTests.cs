@@ -25,7 +25,12 @@ public class ExtensionsPageNavigationSelectionTests
         await TestReset.ResetShellAsync();
         MainViewModel main = TestShell.MainViewModel;
         using var httpClient = new HttpClient(new EmptyJsonArrayHandler());
-        await using var clients = new BeutlApiApplication(httpClient, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var clients = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         using var viewModel = new ExtensionsPageViewModel(clients, main.EditorService, main.ProjectService);
         var page = new ExtensionsPage { DataContext = viewModel };
 
@@ -67,12 +72,17 @@ public class ExtensionsPageNavigationSelectionTests
 
     private sealed class EmptyJsonArrayHandler : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("[]", Encoding.UTF8, "application/json"),
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("[]", Encoding.UTF8, "application/json"),
+                }
+            );
         }
     }
 }

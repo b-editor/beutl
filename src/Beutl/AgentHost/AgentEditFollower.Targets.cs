@@ -55,8 +55,7 @@ public sealed partial class AgentEditFollower
 
     private static EditTarget? CreateTarget(Scene scene, CoreObject obj, string? propertyName)
     {
-        Element? element = obj as Element
-                           ?? (obj as IHierarchical)?.EnumerateAncestors<Element>().FirstOrDefault();
+        Element? element = obj as Element ?? (obj as IHierarchical)?.EnumerateAncestors<Element>().FirstOrDefault();
         if (element is null || !ReferenceEquals(element.HierarchicalParent, scene))
             return null;
 
@@ -65,8 +64,10 @@ public sealed partial class AgentEditFollower
 
     internal static MediaTime? KeyFrameTime(CoreObject obj)
     {
-        if (obj is not IKeyFrame keyFrame
-            || keyFrame.EnumerateAncestors<IKeyFrameAnimation>().FirstOrDefault() is not { } animation)
+        if (
+            obj is not IKeyFrame keyFrame
+            || keyFrame.EnumerateAncestors<IKeyFrameAnimation>().FirstOrDefault() is not { } animation
+        )
         {
             return null;
         }
@@ -76,6 +77,8 @@ public sealed partial class AgentEditFollower
 
     private static string PropertyNameOf(string propertyPath) => PropertyPathHelper.Parse(propertyPath).Name;
 
-    internal static MediaTime Clamp(MediaTime value, MediaTime min, MediaTime max)
-        => max < min || value < min ? min : value > max ? max : value;
+    internal static MediaTime Clamp(MediaTime value, MediaTime min, MediaTime max) =>
+        max < min || value < min ? min
+        : value > max ? max
+        : value;
 }

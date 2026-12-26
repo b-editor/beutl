@@ -26,14 +26,14 @@ public class DockLayoutPresetTests
 {
     internal static DockLayoutPresetService NewService()
     {
-        string path = Path.Combine(
-            BeutlHomeIsolation.CurrentHome!, $"dock-layout-presets-{Guid.NewGuid():N}.json");
+        string path = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"dock-layout-presets-{Guid.NewGuid():N}.json");
         return new DockLayoutPresetService(path);
     }
 
     internal static string[] ToolExtensionNames(EditViewModel editor)
     {
-        return editor.DockHost.Factory.EnumerateTools()
+        return editor
+            .DockHost.Factory.EnumerateTools()
             .Select(t => t.ToolContext.Extension.GetType().FullName!)
             .OrderBy(n => n)
             .ToArray();
@@ -46,7 +46,8 @@ public class DockLayoutPresetTests
         EditViewModel source = await TestShell.OpenNewSceneEditorAsync("preset-source", 1920, 1080);
 
         // Make the layout distinguishable from the default: close the library tab.
-        BeutlToolDockable library = source.DockHost.Factory.EnumerateTools()
+        BeutlToolDockable library = source
+            .DockHost.Factory.EnumerateTools()
             .First(t => t.ToolContext.Extension is LibraryTabExtension);
         source.DockHost.CloseToolTab(library.ToolContext);
         HeadlessTestHelpers.Settle();
@@ -85,7 +86,8 @@ public class DockLayoutPresetTests
             Assert.That(
                 tool.Select(p => p.Key),
                 Is.SubsetOf(new[] { "$type", "id", "extension", nameof(TimelineTabViewModel.HeaderWidth) }),
-                "A preset must only carry what identifies a tab, and what of its state is the layout's.");
+                "A preset must only carry what identifies a tab, and what of its state is the layout's."
+            );
         }
 
         static void Collect(JsonNode? node, List<JsonObject> result)
@@ -93,11 +95,14 @@ public class DockLayoutPresetTests
             switch (node)
             {
                 case JsonObject obj:
-                    if (obj["$type"]?.GetValue<string>() == "tool") result.Add(obj);
-                    foreach ((string _, JsonNode? child) in obj) Collect(child, result);
+                    if (obj["$type"]?.GetValue<string>() == "tool")
+                        result.Add(obj);
+                    foreach ((string _, JsonNode? child) in obj)
+                        Collect(child, result);
                     break;
                 case JsonArray array:
-                    foreach (JsonNode? item in array) Collect(item, result);
+                    foreach (JsonNode? item in array)
+                        Collect(item, result);
                     break;
             }
         }
@@ -147,7 +152,8 @@ public class DockLayoutPresetTests
         Assert.That(editor.DockHost.ApplyLayout(new JsonObject()), Is.False);
         Assert.That(
             editor.DockHost.ApplyLayout(new JsonObject { ["DockLayout"] = new JsonObject { ["$type"] = "tool" } }),
-            Is.False);
+            Is.False
+        );
 
         Assert.That(editor.DockHost.Layout.Value, Is.SameAs(layoutBefore));
         Assert.That(ToolExtensionNames(editor), Is.EqualTo(before));
@@ -181,8 +187,10 @@ public class DockLayoutPresetTests
         {
             liveBefore[i].IsSelected = !selectedBefore[i];
             Assert.That(
-                liveBefore[i].ToolContext.IsSelected.Value, Is.EqualTo(!selectedBefore[i]),
-                "a surviving tool must still be wired to its context");
+                liveBefore[i].ToolContext.IsSelected.Value,
+                Is.EqualTo(!selectedBefore[i]),
+                "a surviving tool must still be wired to its context"
+            );
             liveBefore[i].IsSelected = selectedBefore[i];
         }
     }
@@ -200,17 +208,22 @@ public class DockLayoutPresetTests
         try
         {
             JsonObject layout = editor.DockHost.CaptureLayout();
-            FirstToolList(layout)!.Add(new JsonObject
-            {
-                ["$type"] = "tool",
-                ["extension"] = new JsonObject { ["$type"] = RenamedToolTabExtension.FormerName }
-            });
+            FirstToolList(layout)!
+                .Add(
+                    new JsonObject
+                    {
+                        ["$type"] = "tool",
+                        ["extension"] = new JsonObject { ["$type"] = RenamedToolTabExtension.FormerName },
+                    }
+                );
 
             Assert.That(editor.DockHost.ApplyLayout(layout), Is.True);
             Assert.Multiple(() =>
             {
-                Assert.That(editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext.Extension),
-                    Does.Contain(renamed));
+                Assert.That(
+                    editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext.Extension),
+                    Does.Contain(renamed)
+                );
                 string saved = editor.DockHost.CaptureLayout().ToJsonString();
                 Assert.That(saved, Does.Contain(TypeFormat.ToString(typeof(RenamedToolTabExtension))));
                 Assert.That(saved, Does.Not.Contain(RenamedToolTabExtension.FormerName));
@@ -232,17 +245,22 @@ public class DockLayoutPresetTests
         string[] expected = ToolExtensionNames(editor);
         JsonObject layout = editor.DockHost.CaptureLayout();
         JsonArray tools = FirstToolList(layout)!;
-        foreach (string name in (string[])
-                 [
-                     "[Beutl.Editor.Components].AiWorkspaceTab:AiWorkspaceTabExtension",
-                     "[Beutl].Services.PrimitiveImpls:AiWorkspaceTabExtension",
-                 ])
+        foreach (
+            string name in (string[])
+                [
+                    "[Beutl.Editor.Components].AiWorkspaceTab:AiWorkspaceTabExtension",
+                    "[Beutl].Services.PrimitiveImpls:AiWorkspaceTabExtension",
+                ]
+        )
         {
-            tools.Insert(0, new JsonObject
-            {
-                ["$type"] = "tool",
-                ["extension"] = new JsonObject { ["$type"] = name }
-            });
+            tools.Insert(
+                0,
+                new JsonObject
+                {
+                    ["$type"] = "tool",
+                    ["extension"] = new JsonObject { ["$type"] = name },
+                }
+            );
         }
 
         Assert.That(editor.DockHost.ApplyLayout(layout), Is.True);
@@ -251,13 +269,14 @@ public class DockLayoutPresetTests
         Assert.That(ToolExtensionNames(editor), Is.EquivalentTo(expected));
     }
 
-    private static JsonArray? FirstToolList(JsonNode? node) => node switch
-    {
-        JsonObject obj when obj["tools"] is JsonArray tools => tools,
-        JsonObject obj => obj.Select(pair => FirstToolList(pair.Value)).FirstOrDefault(found => found is not null),
-        JsonArray array => array.Select(FirstToolList).FirstOrDefault(found => found is not null),
-        _ => null
-    };
+    private static JsonArray? FirstToolList(JsonNode? node) =>
+        node switch
+        {
+            JsonObject obj when obj["tools"] is JsonArray tools => tools,
+            JsonObject obj => obj.Select(pair => FirstToolList(pair.Value)).FirstOrDefault(found => found is not null),
+            JsonArray array => array.Select(FirstToolList).FirstOrDefault(found => found is not null),
+            _ => null,
+        };
 
     [AvaloniaTest]
     public async Task A_layout_from_an_incompatible_version_is_refused()
@@ -291,7 +310,7 @@ public class DockLayoutPresetTests
             // Same name overwrites instead of adding a duplicate.
             var other = new JsonObject
             {
-                ["DockLayout"] = new JsonObject { ["$type"] = "root", ["id"] = "Root" }
+                ["DockLayout"] = new JsonObject { ["$type"] = "root", ["id"] = "Root" },
             };
             Assert.That(service.Save("editing", other), Is.Not.Null);
             Assert.That(service.Items, Has.Count.EqualTo(1));
@@ -311,7 +330,8 @@ public class DockLayoutPresetTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -325,13 +345,16 @@ public class DockLayoutPresetTests
         // an element is selected — so select one to arm the side effect.
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
         ElementAddResult addResult = await adder.AddAsync(
-        [
-            new ElementDescription(
-                Start: MediaTime.Zero,
-                Length: MediaTime.FromSeconds(1),
-                Layer: 0,
-                Source: new ElementSource.EngineObject(() => new RectShape())),
-        ], CancellationToken.None);
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(1),
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         Assert.That(addResult.IsSuccess, Is.True);
         HeadlessTestHelpers.Settle();
 
@@ -356,13 +379,17 @@ public class DockLayoutPresetTests
         editor.DockHost.CaptureLayout();
         HeadlessTestHelpers.Settle();
 
-        Assert.That(ConfigFiles(sceneDir), Is.EqualTo(before),
-            "capturing a layout must not touch the scene's view-state files");
+        Assert.That(
+            ConfigFiles(sceneDir),
+            Is.EqualTo(before),
+            "capturing a layout must not touch the scene's view-state files"
+        );
 
         static string[] ConfigFiles(string dir)
         {
             return Directory.Exists(dir)
-                ? Directory.GetFiles(dir, "*.config", SearchOption.AllDirectories)
+                ? Directory
+                    .GetFiles(dir, "*.config", SearchOption.AllDirectories)
                     .Select(f => $"{f}:{new FileInfo(f).Length}")
                     .OrderBy(f => f)
                     .ToArray()
@@ -377,7 +404,8 @@ public class DockLayoutPresetTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("preset-pinned", 1920, 1080);
 
         IRootDock root = editor.DockHost.Layout.Value;
-        BeutlToolDockable pinned = editor.DockHost.Factory.EnumerateTools()
+        BeutlToolDockable pinned = editor
+            .DockHost.Factory.EnumerateTools()
             .First(t => t.ToolContext.Extension is LibraryTabExtension);
 
         // Pin the tool the way the dock does: out of VisibleDockables, into a pinned collection.
@@ -389,8 +417,7 @@ public class DockLayoutPresetTests
         // A pinned tool is still owned by the layout, so enumeration must find it — otherwise its
         // context leaks on replace and an all-pinned layout looks empty.
         Assert.That(editor.DockHost.Factory.EnumerateTools(), Does.Contain(pinned));
-        Assert.That(
-            ToolExtensionNames(editor), Does.Contain(typeof(LibraryTabExtension).FullName));
+        Assert.That(ToolExtensionNames(editor), Does.Contain(typeof(LibraryTabExtension).FullName));
     }
 
     [Test]
@@ -438,8 +465,10 @@ public class DockLayoutPresetTests
         }
         finally
         {
-            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
-            if (File.Exists(path)) File.Delete(path);
+            if (Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -458,12 +487,15 @@ public class DockLayoutPresetTests
 
             var layout = new JsonObject { ["DockLayout"] = new JsonObject { ["$type"] = "root" } };
             Assert.That(service.Save("Editing", layout), Is.Not.Null, "a bad file must not wedge the store");
-            Assert.That(new DockLayoutPresetService(path).Items.Select(i => i.Name.Value),
-                Is.EqualTo(new[] { "Editing" }));
+            Assert.That(
+                new DockLayoutPresetService(path).Items.Select(i => i.Name.Value),
+                Is.EqualTo(new[] { "Editing" })
+            );
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -473,15 +505,18 @@ public class DockLayoutPresetTests
         string path = Path.Combine(Path.GetTempPath(), $"beutl-dock-presets-{Guid.NewGuid():N}.json");
         try
         {
-            new DockLayoutPresetService(path)
-                .Save("Editing", new JsonObject { ["DockLayout"] = new JsonObject { ["$type"] = "root" } });
+            new DockLayoutPresetService(path).Save(
+                "Editing",
+                new JsonObject { ["DockLayout"] = new JsonObject { ["$type"] = "root" } }
+            );
 
             // Applying a layout needs read access only, so a read-only file must still load.
             File.SetAttributes(path, FileAttributes.ReadOnly);
 
             Assert.That(
                 new DockLayoutPresetService(path).Items.Select(i => i.Name.Value),
-                Is.EqualTo(new[] { "Editing" }));
+                Is.EqualTo(new[] { "Editing" })
+            );
         }
         finally
         {
@@ -510,7 +545,10 @@ public class DockLayoutPresetTests
             return true;
         }
 
-        public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
+        public override bool TryCreateContext(
+            IEditorContext editorContext,
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             context = new ToolContext(this);
             return true;
@@ -523,18 +561,20 @@ public class DockLayoutPresetTests
 
         public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
 
-        public IReadOnlyReactiveProperty<string> Header { get; } = new ReactivePropertySlim<string>("Renamed layout tool");
+        public IReadOnlyReactiveProperty<string> Header { get; } =
+            new ReactivePropertySlim<string>("Renamed layout tool");
 
         public void Dispose() => IsSelected.Dispose();
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : null;
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
     }
 }

@@ -21,7 +21,8 @@ public sealed class ApplyValidatedTests
                 current[nameof(Scene.Duration)] = TimeSpan.FromSeconds(8).ToString("c");
                 return (current, null);
             },
-            _ => null);
+            _ => null
+        );
 
         Assert.Multiple(() =>
         {
@@ -40,14 +41,17 @@ public sealed class ApplyValidatedTests
         MediaTime original = scene.Duration.Value;
         var reconciler = new Reconciler(TestFonts.Manager);
 
-        Assert.Throws<ReconcileException>(() => reconciler.ApplyValidated(
-            session,
-            current =>
-            {
-                current[nameof(Scene.Duration)] = TimeSpan.FromSeconds(8).ToString("c");
-                return (current, null);
-            },
-            _ => new ToolError(ErrorCode.ValidationRejected, "rejected by test")));
+        Assert.Throws<ReconcileException>(() =>
+            reconciler.ApplyValidated(
+                session,
+                current =>
+                {
+                    current[nameof(Scene.Duration)] = TimeSpan.FromSeconds(8).ToString("c");
+                    return (current, null);
+                },
+                _ => new ToolError(ErrorCode.ValidationRejected, "rejected by test")
+            )
+        );
 
         Assert.Multiple(() =>
         {

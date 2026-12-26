@@ -8,8 +8,10 @@ namespace Beutl.ViewModels.SettingsPages;
 // at startup offers.
 internal sealed class ExternalAgentUpdater(AiAgentConfig config, AgentToolkitInstallationManager? installations = null)
 {
-    private readonly AgentToolkitInstallationManager _installations = installations ?? ExternalAgentInstallations.Create(
-        config, new AgentBinaryLocator(probeVersions: false), command => McpCliRunner.RunAsync(command));
+    private readonly AgentToolkitInstallationManager _installations = installations
+        ?? ExternalAgentInstallations.Create(config, new AgentBinaryLocator(probeVersions: false), command =>
+            McpCliRunner.RunAsync(command)
+        );
 
     // The names of the agents that have something to update.
     public async Task<IReadOnlyList<string>> FindAsync() => GetNames(await ListAsync());
@@ -35,7 +37,9 @@ internal sealed class ExternalAgentUpdater(AiAgentConfig config, AgentToolkitIns
                 AgentToolkitInstallReport report = await _installations.UpdateAsync(status, server, groups);
                 updated.Add(status);
                 needsAttention |= AiAgentSettingsPageViewModel.NeedsAttention(report);
-                remarks.AddRange(AiAgentSettingsPageViewModel.DescribeRemarks(report).Select(remark => $"{name}: {remark}"));
+                remarks.AddRange(
+                    AiAgentSettingsPageViewModel.DescribeRemarks(report).Select(remark => $"{name}: {remark}")
+                );
                 // The entry to add by hand, when the agent's MCP configuration has comments Beutl keeps.
                 if (report.ManualMcpEdit is { } manual)
                     remarks.Add(manual.Snippet);
@@ -60,9 +64,10 @@ internal sealed class ExternalAgentUpdater(AiAgentConfig config, AgentToolkitIns
     {
         IReadOnlySet<string> groups = AgentToolkitOptionalGroups.FromConfig(config);
         return Task.Run(AgentToolkitInstallationStatus[] () =>
-            [.. _installations.List(groups).Where(status => status.IsBehindBundle)]);
+            [.. _installations.List(groups).Where(status => status.IsBehindBundle)]
+        );
     }
 
-    private static string[] GetNames(IEnumerable<AgentToolkitInstallationStatus> statuses)
-        => [.. statuses.Select(status => ExternalAgentRow.GetName(status.Installation.AgentId)).Distinct()];
+    private static string[] GetNames(IEnumerable<AgentToolkitInstallationStatus> statuses) =>
+        [.. statuses.Select(status => ExternalAgentRow.GetName(status.Installation.AgentId)).Distinct()];
 }

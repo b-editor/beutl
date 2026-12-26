@@ -1,6 +1,12 @@
 ﻿namespace Beutl.Editor;
 
-internal enum ProjectAssetAction { Collect, Quarantine, Restore, Delete }
+internal enum ProjectAssetAction
+{
+    Collect,
+    Quarantine,
+    Restore,
+    Delete,
+}
 
 internal enum ProjectAssetIssue
 {
@@ -23,8 +29,8 @@ internal sealed record ProjectAssetItem(ProjectAssetFile[] Files, ProjectAssetIs
     internal ProjectAssetIssue? RestoreIssue { get; init; }
     internal ProjectAssetIssue? Issue => BlockingIssue ?? RestoreIssue;
 
-    internal bool CanApply(ProjectAssetAction action)
-        => BlockingIssue == null && (action != ProjectAssetAction.Restore || RestoreIssue == null);
+    internal bool CanApply(ProjectAssetAction action) =>
+        BlockingIssue == null && (action != ProjectAssetAction.Restore || RestoreIssue == null);
 }
 
 internal readonly record struct ProjectAssetFile(string Path, string Destination, ProjectAssetStamp? Stamp);
@@ -38,13 +44,19 @@ internal readonly record struct ProjectAssetStamp(long Length, DateTime LastWrit
     }
 }
 
-internal sealed record ProjectAssetPreview(Guid Batch, ProjectAssetItem[] External, ProjectAssetItem[] Unused,
-    ProjectAssetItem[] Quarantined, ProjectAssetIssue? CleanupIssue)
+internal sealed record ProjectAssetPreview(
+    Guid Batch,
+    ProjectAssetItem[] External,
+    ProjectAssetItem[] Unused,
+    ProjectAssetItem[] Quarantined,
+    ProjectAssetIssue? CleanupIssue
+)
 {
-    internal ProjectAssetItem[] ForAction(ProjectAssetAction action) => action switch
-    {
-        ProjectAssetAction.Collect => External,
-        ProjectAssetAction.Quarantine => Unused,
-        _ => Quarantined,
-    };
+    internal ProjectAssetItem[] ForAction(ProjectAssetAction action) =>
+        action switch
+        {
+            ProjectAssetAction.Collect => External,
+            ProjectAssetAction.Quarantine => Unused,
+            _ => Quarantined,
+        };
 }

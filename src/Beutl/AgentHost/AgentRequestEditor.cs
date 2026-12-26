@@ -28,18 +28,22 @@ internal static class AgentRequestEditor
     // The open scene editors of a loaded project: its tabs while the window shows it, or else those put aside for it.
     internal static IEnumerable<EditViewModel> EditorsOf(EditorService editors, Project project)
     {
-        IEnumerable<EditorTabItem> items = ReferenceEquals(editors.Sessions.ActiveSession.Value?.Project, project)
-            ? editors.TabItems
-            : editors.TryGetInactiveTabs(project, out EditorService.InactiveTabSet? aside) ? aside.Items : [];
-        return items.Select(item => item.Context.Value).OfType<EditViewModel>().Where(editor => !editor.IsDisposingOrDisposed);
+        IEnumerable<EditorTabItem> items =
+            ReferenceEquals(editors.Sessions.ActiveSession.Value?.Project, project) ? editors.TabItems
+            : editors.TryGetInactiveTabs(project, out EditorService.InactiveTabSet? aside) ? aside.Items
+            : [];
+        return items
+            .Select(item => item.Context.Value)
+            .OfType<EditViewModel>()
+            .Where(editor => !editor.IsDisposingOrDisposed);
     }
 
-    private static bool IsOpen(EditorService editors, EditViewModel editor)
-        => editor.Scene.FindHierarchicalParent<Project>() is { } project
+    private static bool IsOpen(EditorService editors, EditViewModel editor) =>
+        editor.Scene.FindHierarchicalParent<Project>() is { } project
             ? editors.Sessions.Find(project) is not null
             : IsShown(editors, editor);
 
     // Whether the editor is among the tabs the window shows, rather than put aside with a project in the background.
-    internal static bool IsShown(EditorService editors, EditViewModel editor)
-        => editors.TabItems.Any(item => ReferenceEquals(item.Context.Value, editor));
+    internal static bool IsShown(EditorService editors, EditViewModel editor) =>
+        editors.TabItems.Any(item => ReferenceEquals(item.Context.Value, editor));
 }

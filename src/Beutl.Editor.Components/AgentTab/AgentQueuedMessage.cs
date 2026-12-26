@@ -7,10 +7,15 @@ namespace Beutl.Editor.Components.AgentTab;
 // editor is null for a message sent where no editor of the project is open, such as from a phone to a project loaded in
 // the background; its turn then sees no scene.
 internal sealed class AgentQueuedMessage(
-    IEditorContext? editor, AgentProviderDescriptor provider, string text, bool includeSceneContext,
-    IReadOnlyList<AgentUserAttachment> attachments, string[] providerSkills, IReadOnlyList<AgentContextMention>? mentions,
-    IReadOnlyList<AgentReviewNote>? notes = null)
-    : AgentBindable
+    IEditorContext? editor,
+    AgentProviderDescriptor provider,
+    string text,
+    bool includeSceneContext,
+    IReadOnlyList<AgentUserAttachment> attachments,
+    string[] providerSkills,
+    IReadOnlyList<AgentContextMention>? mentions,
+    IReadOnlyList<AgentReviewNote>? notes = null
+) : AgentBindable
 {
     // The project's thread sessions move it to an open tab's editor when its own tab closes.
     public IEditorContext? Editor { get; set; } = editor;
@@ -21,10 +26,17 @@ internal sealed class AgentQueuedMessage(
     public string Preview { get; } = text.Split(['\r', '\n'], 2)[0];
     public bool IncludeSceneContext { get; } = includeSceneContext;
     public IReadOnlyList<AgentAttachedFile> Attachments { get; } =
-        attachments.Select(attachment => new AgentAttachedFile(
-            attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail)).ToArray();
+        attachments
+            .Select(attachment => new AgentAttachedFile(
+                attachment.Path,
+                attachment.MediaType,
+                attachment.Label,
+                attachment.Detail
+            ))
+            .ToArray();
     public IReadOnlyList<AgentContextMention>? Mentions { get; } = mentions;
     public IReadOnlyList<AgentReviewNote>? Notes { get; } = notes;
+
     // When the message is sent by itself: once a usage limit has reset. Until then the queue passes it over.
     public DateTimeOffset? SendAt
     {
@@ -35,25 +47,30 @@ internal sealed class AgentQueuedMessage(
                 Notify(nameof(SendAtLabel));
         }
     }
+
     // A little longer than that, as the provider's clock and this one differ.
     public bool IsKeptForLater => SendAt is { } time && DateTimeOffset.UtcNow < time.AddSeconds(30);
-    public string? SendAtLabel => SendAt is { } time
-        ? string.Format(CultureInfo.CurrentCulture, AgentStrings.QueuedMessageSendAt, AgentUsageFormat.Time(time)) : null;
+    public string? SendAtLabel =>
+        SendAt is { } time
+            ? string.Format(CultureInfo.CurrentCulture, AgentStrings.QueuedMessageSendAt, AgentUsageFormat.Time(time))
+            : null;
+
     // Stands for what the agent does by itself (AgentTurnRequest.IsContinuation), and is no message to show or to queue.
     public bool IsContinuation { get; private init; }
 
-    public static AgentQueuedMessage Continuation(IEditorContext? editor, AgentProviderDescriptor provider)
-        => new(editor, provider, "", includeSceneContext: false, [], [], null) { IsContinuation = true };
+    public static AgentQueuedMessage Continuation(IEditorContext? editor, AgentProviderDescriptor provider) =>
+        new(editor, provider, "", includeSceneContext: false, [], [], null) { IsContinuation = true };
 
-    public AgentTurnRequest CreateRequest(Guid threadId, Guid turnId) => new(threadId, turnId, Text)
-    {
-        ProviderSkills = _providerSkills.Length > 0 ? _providerSkills : null,
-        Attachments = attachments.Count > 0 ? attachments : null,
-        IncludeSceneContext = IncludeSceneContext,
-        Mentions = Mentions,
-        Notes = Notes,
-        IsContinuation = IsContinuation
-    };
+    public AgentTurnRequest CreateRequest(Guid threadId, Guid turnId) =>
+        new(threadId, turnId, Text)
+        {
+            ProviderSkills = _providerSkills.Length > 0 ? _providerSkills : null,
+            Attachments = attachments.Count > 0 ? attachments : null,
+            IncludeSceneContext = IncludeSceneContext,
+            Mentions = Mentions,
+            Notes = Notes,
+            IsContinuation = IsContinuation,
+        };
 
     public void SetProvider(AgentProviderDescriptor descriptor)
     {
@@ -63,5 +80,6 @@ internal sealed class AgentQueuedMessage(
     }
 
     // A reload creates a new Scene, so the scene is known by its file while it has one.
-    internal static object? SceneOf(IEditorContext editor) => editor.Object is Scene scene ? scene.Uri ?? (object)scene : null;
+    internal static object? SceneOf(IEditorContext editor) =>
+        editor.Object is Scene scene ? scene.Uri ?? (object)scene : null;
 }

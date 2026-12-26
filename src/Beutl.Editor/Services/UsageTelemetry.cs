@@ -26,8 +26,7 @@ internal sealed class UsageTelemetry : IDisposable
 
     internal event Action? CollectionEnabled;
 
-    internal UsageTelemetry(TelemetryConfig config, TimeProvider? time = null,
-        Action<UsageSummary>? emit = null)
+    internal UsageTelemetry(TelemetryConfig config, TimeProvider? time = null, Action<UsageSummary>? emit = null)
     {
         _config = config;
         _time = time ?? TimeProvider.System;
@@ -37,8 +36,10 @@ internal sealed class UsageTelemetry : IDisposable
         _timer = _time.CreateTimer(_ => Flush(), null, s_interval, s_interval);
     }
 
-    internal static bool HasConsent(TelemetryConfig config) => config.Beutl_Application.Value == true
-        && config.Beutl_Api_Client.Value.HasValue && config.Beutl_PackageManagement.Value.HasValue
+    internal static bool HasConsent(TelemetryConfig config) =>
+        config.Beutl_Application.Value == true
+        && config.Beutl_Api_Client.Value.HasValue
+        && config.Beutl_PackageManagement.Value.HasValue
         && config.Beutl_Logging.Value.HasValue;
 
     internal bool TryGetCollectionEpoch(out long epoch)
@@ -57,7 +58,8 @@ internal sealed class UsageTelemetry : IDisposable
         lock (_gate)
         {
             bool enabled = !_disposed && HasConsent(_config);
-            if (enabled == _enabled) return;
+            if (enabled == _enabled)
+                return;
             _epoch++;
             _enabled = enabled;
             _pending.Clear();
@@ -66,7 +68,8 @@ internal sealed class UsageTelemetry : IDisposable
             {
                 Add(new("session.started"));
             }
-            if (!enabled) return;
+            if (!enabled)
+                return;
         }
 
         // Notify after releasing the queue lock: observers can inspect UI models
@@ -75,12 +78,22 @@ internal sealed class UsageTelemetry : IDisposable
         {
             foreach (Action handler in handlers.GetInvocationList())
             {
-                try { handler(); } catch { }
+                try
+                {
+                    handler();
+                }
+                catch { }
             }
         }
     }
 
-    internal void Record(string eventName, string tool = "", string feature = "", string outcome = "", long? epoch = null)
+    internal void Record(
+        string eventName,
+        string tool = "",
+        string feature = "",
+        string outcome = "",
+        long? epoch = null
+    )
     {
         lock (_gate)
         {
@@ -99,9 +112,13 @@ internal sealed class UsageTelemetry : IDisposable
     {
         lock (_gate)
         {
-            if (!_enabled || _disposed || epoch != _epoch
+            if (
+                !_enabled
+                || _disposed
+                || epoch != _epoch
                 || previous is { WasEmitted: true }
-                || previous is { IsPending: true } && previous.Epoch == _epoch)
+                || previous is { IsPending: true } && previous.Epoch == _epoch
+            )
                 return previous;
             return Add(key);
         }
@@ -115,11 +132,12 @@ internal sealed class UsageTelemetry : IDisposable
             pending.Summary = pending.Summary with
             {
                 Count = pending.Summary.Count + 1,
-                DurationMs = pending.Summary.DurationMs + durationMs
+                DurationMs = pending.Summary.DurationMs + durationMs,
             };
         else
         {
-            if (_pending.Count >= 1024) return null;
+            if (_pending.Count >= 1024)
+                return null;
             pending = new(new UsageSummary(key, 1, durationMs), _epoch);
             _pending.Add(key, pending);
         }
@@ -130,7 +148,8 @@ internal sealed class UsageTelemetry : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed || !_enabled) return;
+            if (_disposed || !_enabled)
+                return;
             long now = _time.GetTimestamp();
             Add(new("session.heartbeat"), _time.GetElapsedTime(_lastPulse, now).TotalMilliseconds);
             _lastPulse = now;
@@ -140,7 +159,8 @@ internal sealed class UsageTelemetry : IDisposable
             foreach (PendingSummary pending in summaries)
             {
                 // Activity listeners can re-enter and change consent during emit.
-                if (!_enabled || _epoch != epoch) break;
+                if (!_enabled || _epoch != epoch)
+                    break;
                 // Telemetry must never break an editing action or a timer thread.
                 try
                 {
@@ -150,9 +170,13 @@ internal sealed class UsageTelemetry : IDisposable
                     pending.Observation.WasEmitted = true;
                     UsageSummary summary = pending.Summary;
                     _emit(summary);
-                    if (summary.Key.Event == "session.started") _started = true;
+                    if (summary.Key.Event == "session.started")
+                        _started = true;
                 }
-                catch { pending.Observation.WasEmitted = false; }
+                catch
+                {
+                    pending.Observation.WasEmitted = false;
+                }
             }
         }
     }
@@ -184,7 +208,8 @@ internal sealed class UsageTelemetry : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             if (_enabled)
             {
                 Add(new("session.ended"));
@@ -195,24 +220,29 @@ internal sealed class UsageTelemetry : IDisposable
         }
         _timer.Dispose();
         _config.PropertyChanged -= OnConfigurationChanged;
-        if (ReferenceEquals(Current, this)) Current = null;
+        if (ReferenceEquals(Current, this))
+            Current = null;
     }
 
     internal sealed class Operation(UsageTelemetry owner, string feature, long epoch, long started) : IDisposable
     {
         private string _outcome = "failed";
         private int _disposed;
+
         internal void Complete(string outcome = "succeeded") => _outcome = outcome;
 
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+                return;
             lock (owner._gate)
             {
                 // A revoke/re-enable cycle must not resurrect an in-flight measurement.
                 if (owner._enabled && !owner._disposed && owner._epoch == epoch)
-                    owner.Add(new("operation", Feature: feature, Outcome: _outcome),
-                        owner._time.GetElapsedTime(started).TotalMilliseconds);
+                    owner.Add(
+                        new("operation", Feature: feature, Outcome: _outcome),
+                        owner._time.GetElapsedTime(started).TotalMilliseconds
+                    );
             }
         }
     }
@@ -234,4 +264,5 @@ internal sealed class UsageTelemetry : IDisposable
 }
 
 internal readonly record struct UsageKey(string Event, string Tool = "", string Feature = "", string Outcome = "");
+
 internal sealed record UsageSummary(UsageKey Key, long Count, double DurationMs);

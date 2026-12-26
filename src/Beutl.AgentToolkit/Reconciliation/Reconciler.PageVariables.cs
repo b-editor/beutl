@@ -26,8 +26,8 @@ public sealed partial class Reconciler
     private static IEnumerable<HtmlClip> FindTouchedClips(Scene scene, ReconcilePlan plan)
     {
         HashSet<Guid> affected = GetAffectedIds(plan);
-        return scene.Children
-            .Where(element => affected.Contains(element.Id.Value))
+        return scene
+            .Children.Where(element => affected.Contains(element.Id.Value))
             .SelectMany(element => ChildObjects.Walk(element).OfType<HtmlClip>());
     }
 
@@ -36,8 +36,13 @@ public sealed partial class Reconciler
         var clips = new Dictionary<Guid, ClipBefore>();
         foreach (HtmlClip clip in FindTouchedClips(scene, plan))
         {
-            clips.TryAdd(clip.Id.Value, new ClipBefore(
-                HtmlCompositionElements.GetPath(clip), [.. clip.Variables.Select(variable => variable.Id.Value)]));
+            clips.TryAdd(
+                clip.Id.Value,
+                new ClipBefore(
+                    HtmlCompositionElements.GetPath(clip),
+                    [.. clip.Variables.Select(variable => variable.Id.Value)]
+                )
+            );
         }
 
         return clips;
@@ -59,7 +64,11 @@ public sealed partial class Reconciler
     }
 
     // Run inside the step of history of the edit, after its document was written. A page that is missing or cannot be read changes nothing.
-    private static List<DeclaredVariables> AddDeclaredVariables(IEditingSession session, PlacedClip[] clips, ReconcilePlan plan)
+    private static List<DeclaredVariables> AddDeclaredVariables(
+        IEditingSession session,
+        PlacedClip[] clips,
+        ReconcilePlan plan
+    )
     {
         var declared = new List<DeclaredVariables>();
         foreach ((HtmlClip clip, string page, HashSet<Guid> had) in clips)
@@ -73,11 +82,18 @@ public sealed partial class Reconciler
             IReadOnlyList<HtmlVariableDeclaration> declarations = HtmlVariableDeclaration.ReadFile(page);
             HtmlVariable[] held = [.. clip.Variables];
             // What the edit wrote itself stays as it wrote it, whatever its type.
-            HtmlVariable[] written = [.. held.Where(variable => !had.Contains(variable.Id.Value) || Writes(plan, variable.Id.Value))];
+            HtmlVariable[] written =
+            [
+                .. held.Where(variable => !had.Contains(variable.Id.Value) || Writes(plan, variable.Id.Value)),
+            ];
             HashSet<string> given = [.. written.Select(variable => variable.Name.Value)];
             // One that the clip had under a given name gives way to it where the page declares that name, as the page reads the first.
-            foreach (HtmlVariable old in held.Except(written)
-                         .Where(variable => given.Contains(variable.Name.Value) && declarations.Any(d => d.Id == variable.Name.Value)))
+            foreach (
+                HtmlVariable old in held.Except(written)
+                    .Where(variable =>
+                        given.Contains(variable.Name.Value) && declarations.Any(d => d.Id == variable.Name.Value)
+                    )
+            )
             {
                 clip.Variables.Remove(old);
             }
@@ -90,15 +106,17 @@ public sealed partial class Reconciler
                 continue;
             }
 
-            declared.Add(new DeclaredVariables(
-                clip.Id.Value,
-                [.. clip.Variables.Except(held).Select(variable => variable.Id.Value)],
-                [
-                    .. held
-                        .Select((variable, index) => (Variable: variable, Index: index))
-                        .Where(item => !clip.Variables.Contains(item.Variable))
-                        .Select(item => (item.Variable.Id.Value, ReadRemoved(session, item.Variable), item.Index)),
-                ]));
+            declared.Add(
+                new DeclaredVariables(
+                    clip.Id.Value,
+                    [.. clip.Variables.Except(held).Select(variable => variable.Id.Value)],
+                    [
+                        .. held.Select((variable, index) => (Variable: variable, Index: index))
+                            .Where(item => !clip.Variables.Contains(item.Variable))
+                            .Select(item => (item.Variable.Id.Value, ReadRemoved(session, item.Variable), item.Index)),
+                    ]
+                )
+            );
         }
 
         return declared;
@@ -108,9 +126,13 @@ public sealed partial class Reconciler
     private static bool Writes(ReconcilePlan plan, Guid id)
     {
         string text = id.ToString();
-        return plan.Changes.Any(change => change.Operation != ChangeOperations.MoveChild
-                                          && (string.Equals(change.TargetId, text, StringComparison.OrdinalIgnoreCase)
-                                              || change.Path.Contains($"[Id={text}]", StringComparison.OrdinalIgnoreCase)));
+        return plan.Changes.Any(change =>
+            change.Operation != ChangeOperations.MoveChild
+            && (
+                string.Equals(change.TargetId, text, StringComparison.OrdinalIgnoreCase)
+                || change.Path.Contains($"[Id={text}]", StringComparison.OrdinalIgnoreCase)
+            )
+        );
     }
 
     // As the change set holds an entry that was taken out of a list.
@@ -123,7 +145,11 @@ public sealed partial class Reconciler
 
     // The change set tells what was done, so that createdIds names the variables. Where the edit wrote the clip whole, they are part
     // of what it wrote, as the variables of the Elements of a composition are; a clip that was there has changes of its own.
-    private static ReconcilePlan TellDeclaredVariables(ReconcilePlan plan, List<DeclaredVariables> declared, JsonObject document)
+    private static ReconcilePlan TellDeclaredVariables(
+        ReconcilePlan plan,
+        List<DeclaredVariables> declared,
+        JsonObject document
+    )
     {
         if (declared.Count == 0)
         {
@@ -147,7 +173,10 @@ public sealed partial class Reconciler
 
         foreach (DeclaredVariables item in declared)
         {
-            if (!objects.TryGetValue(item.Clip, out JsonObject? clip) || clip[nameof(HtmlClip.Variables)] is not JsonArray held)
+            if (
+                !objects.TryGetValue(item.Clip, out JsonObject? clip)
+                || clip[nameof(HtmlClip.Variables)] is not JsonArray held
+            )
             {
                 continue;
             }
@@ -158,19 +187,43 @@ public sealed partial class Reconciler
                 IndexObjectsById(value)[item.Clip][nameof(HtmlClip.Variables)] = held.DeepClone();
                 changes[writer] = changes[writer] with { NewValue = value };
             }
-            else if (changes.FirstOrDefault(change => change.Operation == ChangeOperations.SetProperty
-                         && string.Equals(change.TargetId, item.Clip.ToString(), StringComparison.OrdinalIgnoreCase)
-                         && change.Path.EndsWith($"/{nameof(HtmlClip.Source)}", StringComparison.Ordinal)) is { } source)
+            else if (
+                changes.FirstOrDefault(change =>
+                    change.Operation == ChangeOperations.SetProperty
+                    && string.Equals(change.TargetId, item.Clip.ToString(), StringComparison.OrdinalIgnoreCase)
+                    && change.Path.EndsWith($"/{nameof(HtmlClip.Source)}", StringComparison.Ordinal)
+                ) is
+                { } source
+            )
             {
                 // The list of the variables, beside the Source that the edit set.
                 string path = source.Path[..^nameof(HtmlClip.Source).Length] + nameof(HtmlClip.Variables);
-                changes.AddRange(item.Replaced.Select(replaced => new ChangeSetEntry(
-                    ChangeOperations.RemoveChild, path, replaced.Id.ToString(), replaced.Value, null, replaced.Index)));
-                changes.AddRange(item.Added.Select(id => new ChangeSetEntry(
-                    ChangeOperations.InsertChild, path, id.ToString(), null, objects[id].DeepClone(), held.IndexOf(objects[id]))));
+                changes.AddRange(
+                    item.Replaced.Select(replaced => new ChangeSetEntry(
+                        ChangeOperations.RemoveChild,
+                        path,
+                        replaced.Id.ToString(),
+                        replaced.Value,
+                        null,
+                        replaced.Index
+                    ))
+                );
+                changes.AddRange(
+                    item.Added.Select(id => new ChangeSetEntry(
+                        ChangeOperations.InsertChild,
+                        path,
+                        id.ToString(),
+                        null,
+                        objects[id].DeepClone(),
+                        held.IndexOf(objects[id])
+                    ))
+                );
             }
         }
 
-        return plan with { Changes = changes };
+        return plan with
+        {
+            Changes = changes,
+        };
     }
 }

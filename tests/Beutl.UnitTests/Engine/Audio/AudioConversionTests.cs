@@ -62,7 +62,10 @@ public class AudioConversionTests
             {
                 float sample = source.GetChannelData(ch)[i];
                 Assert.That(interleaved[i * channels + ch], Is.EqualTo(sample));
-                Assert.That(pcm[i * channels + ch], Is.EqualTo((short)MathF.Round(sample * short.MaxValue, MidpointRounding.AwayFromZero)));
+                Assert.That(
+                    pcm[i * channels + ch],
+                    Is.EqualTo((short)MathF.Round(sample * short.MaxValue, MidpointRounding.AwayFromZero))
+                );
             }
         }
         Assert.That(interleaved[^1], Is.EqualTo(99f));

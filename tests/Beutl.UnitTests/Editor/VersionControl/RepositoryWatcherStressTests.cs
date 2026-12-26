@@ -16,16 +16,12 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
 
         using (var indexWatcher = new RepositoryWatcher(Repository))
         {
-            await AssertChangedDuringAsync(
-                indexWatcher,
-                () => RunGitAsync("add", "--", "project.bep"));
+            await AssertChangedDuringAsync(indexWatcher, () => RunGitAsync("add", "--", "project.bep"));
         }
 
         using (var commitWatcher = new RepositoryWatcher(Repository))
         {
-            await AssertChangedDuringAsync(
-                commitWatcher,
-                () => RunGitAsync("commit", "-m", "external commit"));
+            await AssertChangedDuringAsync(commitWatcher, () => RunGitAsync("commit", "-m", "external commit"));
         }
     }
 
@@ -35,36 +31,27 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
         await CommitFileAsync("project.bep", "{\"value\":0}\n", "baseline");
         string linkedRoot = CreateTemporaryDirectory();
         Directory.Delete(linkedRoot);
-        await RunGitAsync(
-            "worktree",
-            "add",
-            "-b",
-            "linked",
-            linkedRoot);
+        await RunGitAsync("worktree", "add", "-b", "linked", linkedRoot);
         var linkedRepository = new RepositoryInfo(linkedRoot, linkedRoot);
-        await File.WriteAllTextAsync(
-            Path.Combine(linkedRoot, "project.bep"),
-            "{\"value\":1}\n");
+        await File.WriteAllTextAsync(Path.Combine(linkedRoot, "project.bep"), "{\"value\":1}\n");
 
         using (var indexWatcher = new RepositoryWatcher(linkedRepository))
         {
-            await AssertChangedDuringAsync(
-                indexWatcher,
-                () => Runner.RunAsync(
+            await AssertChangedDuringAsync(indexWatcher, () =>
+                Runner.RunAsync(
                     linkedRepository,
                     ["add", "--", "project.bep"],
                     GitCommandOptions.Local,
-                    CancellationToken.None));
+                    CancellationToken.None
+                )
+            );
         }
 
         using (var commonRefsWatcher = new RepositoryWatcher(linkedRepository))
         {
-            await AssertChangedDuringAsync(
-                commonRefsWatcher,
-                () => RunGitAsync(
-                    "update-ref",
-                    "refs/heads/external-update",
-                    "HEAD"));
+            await AssertChangedDuringAsync(commonRefsWatcher, () =>
+                RunGitAsync("update-ref", "refs/heads/external-update", "HEAD")
+            );
         }
     }
 
@@ -76,20 +63,15 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
         string projectFile = Path.Combine(projectRoot, "project.bep");
         string siblingFile = Path.Combine(Root, "sibling.txt");
         string siblingRuleFile = Path.Combine(Root, "sibling", ".gitignore");
-        await CommitFileAsync(
-            $"{relativeProjectPath}/project.bep",
-            "{\"value\":0}\n",
-            "baseline");
+        await CommitFileAsync($"{relativeProjectPath}/project.bep", "{\"value\":0}\n", "baseline");
         Directory.CreateDirectory(Path.GetDirectoryName(siblingRuleFile)!);
 
         var nestedRepository = new RepositoryInfo(Root, projectRoot);
         var countingRunner = new StatusCountingRunner(CreateRunner(TimeSpan.FromSeconds(30)));
         using var watcher = new RepositoryWatcher(nestedRepository);
-        using var service = new GitCliVersionControlService(
-            CreateInstalledLocator(),
-            nestedRepository,
-            watcher,
-            _ => countingRunner);
+        using var service = new GitCliVersionControlService(CreateInstalledLocator(), nestedRepository, watcher, _ =>
+            countingRunner
+        );
 
         // Windows can report what the commit wrote only after the watcher has started.
         if (OperatingSystem.IsWindows())
@@ -100,8 +82,7 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
         await Task.Delay(RepositoryWatcher.DebounceInterval + TimeSpan.FromSeconds(1));
         int callsAfterSiblingChange = countingRunner.StatusCallCount;
 
-        var projectRefresh = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var projectRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         service.StatusChanged += (_, _) => projectRefresh.TrySetResult();
         await File.WriteAllTextAsync(projectFile, "{\"value\":1}\n");
         await projectRefresh.Task.WaitAsync(TimeSpan.FromSeconds(15));
@@ -111,11 +92,13 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
             Assert.That(
                 callsAfterSiblingChange,
                 Is.EqualTo(callsBefore),
-                "Sibling writes and sibling rule files outside ProjectRoot must not refresh project status.");
+                "Sibling writes and sibling rule files outside ProjectRoot must not refresh project status."
+            );
             Assert.That(
                 countingRunner.StatusCallCount,
                 Is.GreaterThan(callsAfterSiblingChange),
-                "A write inside ProjectRoot must refresh project status.");
+                "A write inside ProjectRoot must refresh project status."
+            );
         });
     }
 
@@ -130,13 +113,10 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
         var gitRunner = CreateRunner(TimeSpan.FromSeconds(30));
         var countingRunner = new StatusCountingRunner(gitRunner);
         using var watcher = new RepositoryWatcher(Repository);
-        using var service = new GitCliVersionControlService(
-            CreateInstalledLocator(),
-            Repository,
-            watcher,
-            _ => countingRunner);
-        var firstRefresh = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        using var service = new GitCliVersionControlService(CreateInstalledLocator(), Repository, watcher, _ =>
+            countingRunner
+        );
+        var firstRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         service.StatusChanged += (_, _) => firstRefresh.TrySetResult();
 
         for (int index = 1; index <= writeCount; index++)
@@ -148,9 +128,11 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
         int settledStatusCalls = await WaitForStatusCallsToSettleAsync(
             countingRunner,
             TimeSpan.FromSeconds(1),
-            TimeSpan.FromSeconds(15));
+            TimeSpan.FromSeconds(15)
+        );
         TestContext.Progress.WriteLine(
-            $"Watcher burst: {writeCount} writes produced {settledStatusCalls} git status call(s).");
+            $"Watcher burst: {writeCount} writes produced {settledStatusCalls} git status call(s)."
+        );
 
         Assert.Multiple(() =>
         {
@@ -158,7 +140,8 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
             Assert.That(
                 settledStatusCalls,
                 Is.LessThanOrEqualTo(maximumStatusCalls),
-                $"{writeCount} writes must be coalesced to at most {maximumStatusCalls} status calls.");
+                $"{writeCount} writes must be coalesced to at most {maximumStatusCalls} status calls."
+            );
         });
     }
 
@@ -179,14 +162,12 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
             debounce,
             startWatching: true,
             events.Create,
-            events.Enable);
-        using var service = new GitCliVersionControlService(
-            CreateInstalledLocator(),
-            Repository,
-            watcher,
-            _ => countingRunner);
-        var refreshed = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            events.Enable
+        );
+        using var service = new GitCliVersionControlService(CreateInstalledLocator(), Repository, watcher, _ =>
+            countingRunner
+        );
+        var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         service.StatusChanged += (_, _) => refreshed.TrySetResult();
 
         for (int index = 1; index <= writeCount; index++)
@@ -209,20 +190,19 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
             Assert.That(
                 countingRunner.StatusCallCount,
                 Is.EqualTo(1),
-                $"{writeCount} writes inside one debounce window must be read with one status call.");
+                $"{writeCount} writes inside one debounce window must be read with one status call."
+            );
             Assert.That(
                 debounce.ArmCount,
                 Is.EqualTo(burstArmCount),
-                "Reading status must not generate a watcher event that schedules another status call.");
+                "Reading status must not generate a watcher event that schedules another status call."
+            );
         });
     }
 
-    private static async Task AssertChangedDuringAsync(
-        RepositoryWatcher watcher,
-        Func<Task> operation)
+    private static async Task AssertChangedDuringAsync(RepositoryWatcher watcher, Func<Task> operation)
     {
-        var completion = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         watcher.Changed += OnChanged;
         try
         {
@@ -243,7 +223,8 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
     private static async Task<int> WaitForStatusCallsToSettleAsync(
         StatusCountingRunner runner,
         TimeSpan quietPeriod,
-        TimeSpan timeout)
+        TimeSpan timeout
+    )
     {
         using var timeoutCts = new CancellationTokenSource(timeout);
         int previousCount = runner.StatusCallCount;
@@ -276,11 +257,7 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
 
         public override DateTimeOffset GetUtcNow() => inner.GetUtcNow();
 
-        public override ITimer CreateTimer(
-            TimerCallback callback,
-            object? state,
-            TimeSpan dueTime,
-            TimeSpan period)
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             return new ArmCountingTimer(this, inner.CreateTimer(callback, state, dueTime, period));
         }
@@ -371,8 +348,10 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
         {
             lock (_gate)
             {
-                if (_markers.TryGetValue(Path.GetFileName(e.FullPath), out var marker)
-                    && ReferenceEquals(marker.Watcher, sender))
+                if (
+                    _markers.TryGetValue(Path.GetFileName(e.FullPath), out var marker)
+                    && ReferenceEquals(marker.Watcher, sender)
+                )
                 {
                     marker.Seen.TrySetResult();
                 }
@@ -391,19 +370,15 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
             IReadOnlyList<string> arguments,
             GitCommandOptions options,
             CancellationToken cancellationToken,
-            IProgress<string>? stderrProgress = null)
+            IProgress<string>? stderrProgress = null
+        )
         {
             if (arguments.FirstOrDefault() == "status")
             {
                 Interlocked.Increment(ref _statusCallCount);
             }
 
-            return base.RunAsync(
-                repository,
-                arguments,
-                options,
-                cancellationToken,
-                stderrProgress);
+            return base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
         }
     }
 }

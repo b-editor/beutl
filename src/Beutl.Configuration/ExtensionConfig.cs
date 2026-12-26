@@ -31,8 +31,10 @@ public sealed class ExtensionConfig : ConfigurationBase
     {
         base.Serialize(context);
 
-        context.SetValue(nameof(EditorExtensions), EditorExtensions
-            .ToDictionary(x => x.Key, y => y.Value.Select(z => z.FormattedTypeName).ToArray()));
+        context.SetValue(
+            nameof(EditorExtensions),
+            EditorExtensions.ToDictionary(x => x.Key, y => y.Value.Select(z => z.FormattedTypeName).ToArray())
+        );
 
         context.SetValue(nameof(DecoderPriority), DecoderPriority.Select(v => v.FormattedTypeName).ToArray());
     }
@@ -48,9 +50,10 @@ public sealed class ExtensionConfig : ConfigurationBase
                 foreach (KeyValuePair<string, string[]> item in ee)
                 {
                     // A hand-edited entry can be null, or hold nulls; those list no types.
-                    EditorExtensions.Add(item.Key, new CoreList<TypeLazy>((item.Value ?? [])
-                        .OfType<string>()
-                        .Select(str => new TypeLazy(str))));
+                    EditorExtensions.Add(
+                        item.Key,
+                        new CoreList<TypeLazy>((item.Value ?? []).OfType<string>().Select(str => new TypeLazy(str)))
+                    );
                 }
             }
         }
@@ -60,9 +63,7 @@ public sealed class ExtensionConfig : ConfigurationBase
             DecoderPriority.Clear();
             if (dp != null)
             {
-                DecoderPriority.AddRange(dp
-                    .Where(v => v != null)
-                    .Select(v => new TypeLazy(v!)));
+                DecoderPriority.AddRange(dp.Where(v => v != null).Select(v => new TypeLazy(v!)));
             }
         }
     }

@@ -22,6 +22,7 @@ public class Renderer : IRenderer
     private readonly ConditionalWeakTable<Drawable, Entry> _nodeCache = new();
     private readonly List<Entry> _allCurrentEntries = [];
     private bool _frameContainsScene3D;
+
     // Every draw reports its warning to the preview; the log gets it only when it changes.
     private string? _loggedWarning;
 
@@ -39,12 +40,10 @@ public class Renderer : IRenderer
 
         ~Entry()
         {
-            GpuResourceRelease.DispatchFinalizer(
-                dispatcher,
-                () =>
-                {
-                    Dispose();
-                });
+            GpuResourceRelease.DispatchFinalizer(dispatcher, () =>
+            {
+                Dispose();
+            });
         }
 
         public DrawableRenderNode Node { get; } = node;
@@ -59,8 +58,7 @@ public class Renderer : IRenderer
             HasValidBounds = false;
         }
 
-        public Rect GetBounds()
-            => HasValidBounds ? _bounds : RecalculateBounds();
+        public Rect GetBounds() => HasValidBounds ? _bounds : RecalculateBounds();
 
         public Rect RecalculateBounds()
         {
@@ -102,17 +100,9 @@ public class Renderer : IRenderer
         RenderIntent intent,
         float renderScale = 1f,
         float maxWorkingScale = float.PositiveInfinity,
-        RenderCacheOptions? cacheOptions = null)
-        : this(
-            width,
-            height,
-            intent,
-            renderScale,
-            maxWorkingScale,
-            surface: null,
-            cacheOptions: cacheOptions)
-    {
-    }
+        RenderCacheOptions? cacheOptions = null
+    )
+        : this(width, height, intent, renderScale, maxWorkingScale, surface: null, cacheOptions: cacheOptions) { }
 
     // Test seam: only tests pass a surface or a dispatcher, so they can render on a CPU target.
     internal Renderer(
@@ -123,7 +113,8 @@ public class Renderer : IRenderer
         float maxWorkingScale,
         RenderTarget? surface,
         Dispatcher? dispatcher = null,
-        RenderCacheOptions? cacheOptions = null)
+        RenderCacheOptions? cacheOptions = null
+    )
     {
         _cacheOptions = cacheOptions ?? RenderCacheOptions.Default;
         _dispatcher = dispatcher ?? RenderThread.Dispatcher;
@@ -141,14 +132,10 @@ public class Renderer : IRenderer
         OutputScale = outputScale;
         MaxWorkingScale = maxScale;
         Intent = intent;
-        DeviceSize = new PixelSize(
-            (int)MathF.Ceiling(width * outputScale),
-            (int)MathF.Ceiling(height * outputScale));
+        DeviceSize = new PixelSize((int)MathF.Ceiling(width * outputScale), (int)MathF.Ceiling(height * outputScale));
         _frameClear = new ClearRenderNode(default);
         _completeTarget = new CompleteTargetRenderNode(_frameClear, []);
-        _frameRenderer = CreateEntryRenderer(
-            _completeTarget,
-            RenderRequestPurpose.Frame);
+        _frameRenderer = CreateEntryRenderer(_completeTarget, RenderRequestPurpose.Frame);
         try
         {
             (_immediateCanvas, _surface) = _dispatcher.Invoke(() =>
@@ -161,11 +148,17 @@ public class Renderer : IRenderer
                     {
                         throw new ArgumentException(
                             "The injected render target must match the renderer device size.",
-                            nameof(surface));
+                            nameof(surface)
+                        );
                     }
 
-                    var canvas = new ImmediateCanvas(actualSurface, intent, outputScale, maxScale,
-                        logicalSize: FrameSize.ToSize(1));
+                    var canvas = new ImmediateCanvas(
+                        actualSurface,
+                        intent,
+                        outputScale,
+                        maxScale,
+                        logicalSize: FrameSize.ToSize(1)
+                    );
                     return (canvas, actualSurface);
                 }
                 catch
@@ -197,7 +190,7 @@ public class Renderer : IRenderer
             throw RenderTargetPool.CreateAllocationFailure(deviceSize, budget.MaxDimension);
 
         return RenderTarget.Create(deviceSize.Width, deviceSize.Height)
-               ?? throw RenderTargetPool.CreateAllocationFailure(deviceSize);
+            ?? throw RenderTargetPool.CreateAllocationFailure(deviceSize);
     }
 
     ~Renderer()
@@ -265,21 +258,18 @@ public class Renderer : IRenderer
     /// </summary>
     public PixelSize DeviceSize { get; }
 
-    internal RenderIntent FrameRequestIntent
-        => _frameRenderer.DefaultRequest.Intent;
+    internal RenderIntent FrameRequestIntent => _frameRenderer.DefaultRequest.Intent;
 
-    internal StructuralPlanCacheStatistics FrameStructuralPlanCacheStatistics
-        => _frameRenderer.StructuralPlanCacheStatistics;
+    internal StructuralPlanCacheStatistics FrameStructuralPlanCacheStatistics =>
+        _frameRenderer.StructuralPlanCacheStatistics;
 
-    internal ProgramCacheStatistics FrameProgramCacheStatistics
-        => _frameRenderer.ProgramCacheStatistics;
+    internal ProgramCacheStatistics FrameProgramCacheStatistics => _frameRenderer.ProgramCacheStatistics;
 
-    internal RenderTargetPoolStatistics FrameTargetPoolStatistics
-        => _frameRenderer.TargetPoolStatistics;
+    internal RenderTargetPoolStatistics FrameTargetPoolStatistics => _frameRenderer.TargetPoolStatistics;
 
-    internal long RetainedRenderTargetBytes
-        => _frameRenderer.TargetPoolStatistics.RetainedBytes
-           + _nodeCache.Sum(static pair => pair.Value.Renderer.TargetPoolStatistics.RetainedBytes);
+    internal long RetainedRenderTargetBytes =>
+        _frameRenderer.TargetPoolStatistics.RetainedBytes
+        + _nodeCache.Sum(static pair => pair.Value.Renderer.TargetPoolStatistics.RetainedBytes);
 
     public void Dispose()
     {
@@ -325,9 +315,7 @@ public class Renderer : IRenderer
     /// on the finalizer thread before render-resource cleanup is dispatched, and must not access
     /// render-thread-affine resources.
     /// </remarks>
-    protected virtual void OnDispose(bool disposing)
-    {
-    }
+    protected virtual void OnDispose(bool disposing) { }
 
     public void Render(CompositionFrame frame) => RenderWithDiagnostics(frame);
 
@@ -455,8 +443,9 @@ public class Renderer : IRenderer
         RenderNode node,
         RenderRequestPurpose purpose = RenderRequestPurpose.Auxiliary,
         RenderCacheOptions? cacheOptions = null,
-        Rect? targetDomain = null)
-        => new(
+        Rect? targetDomain = null
+    ) =>
+        new(
             node,
             new RenderNodeRenderRequest
             {
@@ -466,7 +455,8 @@ public class Renderer : IRenderer
                 MaxWorkingScale = MaxWorkingScale,
                 CacheOptions = cacheOptions ?? CacheOptions,
                 Purpose = purpose,
-            });
+            }
+        );
 
     private void AddDetachedHandler(Drawable drawable)
     {
@@ -475,7 +465,8 @@ public class Renderer : IRenderer
 
         void Handler(object? sender, HierarchyAttachmentEventArgs e)
         {
-            if (sender is not Drawable senderDrawable) return;
+            if (sender is not Drawable senderDrawable)
+                return;
 
             senderDrawable.DetachedFromHierarchy -= Handler;
             if (dispatcher.HasShutdownStarted)
@@ -489,8 +480,10 @@ public class Renderer : IRenderer
             // render thread. Queued rather than awaited so an edit never blocks behind a frame.
             dispatcher.Dispatch(() =>
             {
-                if (!weakRef.TryGetTarget(out Renderer? renderer)
-                    || !drawableRef.TryGetTarget(out Drawable? detachedDrawable))
+                if (
+                    !weakRef.TryGetTarget(out Renderer? renderer)
+                    || !drawableRef.TryGetTarget(out Drawable? detachedDrawable)
+                )
                 {
                     return;
                 }
@@ -567,14 +560,17 @@ public class Renderer : IRenderer
             return resource?.GetOriginal();
 
         var children = new Dictionary<Drawable.Resource, (DrawableRenderNode Node, RenderNode[] Path)>(
-            ReferenceEqualityComparer.Instance);
+            ReferenceEqualityComparer.Instance
+        );
         CollectDrawableNodes(node, [], children);
         foreach (IReadOnlyList<Drawable.Resource> side in presenter.PresentedSides)
         {
             for (int i = side.Count - 1; i >= 0; i--)
             {
-                if (!children.TryGetValue(side[i], out (DrawableRenderNode Node, RenderNode[] Path) child)
-                    || MapIntoDrawable(point, child.Path) is not { } local)
+                if (
+                    !children.TryGetValue(side[i], out (DrawableRenderNode Node, RenderNode[] Path) child)
+                    || MapIntoDrawable(point, child.Path) is not { } local
+                )
                 {
                     continue;
                 }
@@ -594,7 +590,8 @@ public class Renderer : IRenderer
     private static void CollectDrawableNodes(
         ContainerRenderNode container,
         List<RenderNode> path,
-        Dictionary<Drawable.Resource, (DrawableRenderNode Node, RenderNode[] Path)> nodes)
+        Dictionary<Drawable.Resource, (DrawableRenderNode Node, RenderNode[] Path)> nodes
+    )
     {
         foreach (RenderNode child in container.Children)
         {
@@ -623,10 +620,12 @@ public class Renderer : IRenderer
     {
         foreach (Entry entry in _allCurrentEntries)
         {
-            if (entry.Node.Drawable?.Resource is not IContentPresenter) continue;
+            if (entry.Node.Drawable?.Resource is not IContentPresenter)
+                continue;
 
             var children = new Dictionary<Drawable.Resource, (DrawableRenderNode Node, RenderNode[] Path)>(
-                ReferenceEqualityComparer.Instance);
+                ReferenceEqualityComparer.Instance
+            );
             CollectDrawableNodes(entry.Node, [], children);
             foreach (KeyValuePair<Drawable.Resource, (DrawableRenderNode Node, RenderNode[] Path)> child in children)
             {
@@ -647,7 +646,8 @@ public class Renderer : IRenderer
         var path = new List<RenderNode>();
         foreach (Entry entry in _allCurrentEntries)
         {
-            if (Find(entry.Node) is { } node) return (entry, node, [.. path]);
+            if (Find(entry.Node) is { } node)
+                return (entry, node, [.. path]);
         }
 
         return null;
@@ -656,8 +656,10 @@ public class Renderer : IRenderer
         {
             foreach (RenderNode child in container.Children)
             {
-                if (child is DrawableRenderNode { Drawable.Resource: { } resource } node
-                    && ReferenceEquals(resource.GetOriginal(), drawable))
+                if (
+                    child is DrawableRenderNode { Drawable.Resource: { } resource } node
+                    && ReferenceEquals(resource.GetOriginal(), drawable)
+                )
                 {
                     return node;
                 }
@@ -665,7 +667,8 @@ public class Renderer : IRenderer
                 if (child is ContainerRenderNode inner)
                 {
                     path.Add(inner);
-                    if (Find(inner) is { } found) return found;
+                    if (Find(inner) is { } found)
+                        return found;
                     path.RemoveAt(path.Count - 1);
                 }
             }
@@ -716,15 +719,21 @@ public class Renderer : IRenderer
     private Rect? GetNestedBoundary(Drawable drawable, out bool unknown)
     {
         unknown = false;
-        if (FindMeasuredNestedNode(drawable) is not { } child) return null;
+        if (FindMeasuredNestedNode(drawable) is not { } child)
+            return null;
 
         // Compose the drawable's own affine transform with enclosing group/decorator transforms before computing
         // an axis-aligned bounding box so canceling rotations (e.g. +45° inside -45°) do not inflate the result.
-        if (child.Node.Children is [BlendModeRenderNode
-            {
-                Children: [TransformRenderNode { TransformOperator: TransformOperator.Prepend } localTransform],
-            }]
-            && !localTransform.Transform.ContainsPerspective())
+        if (
+            child.Node.Children
+                is [
+                    BlendModeRenderNode
+                    {
+                        Children: [TransformRenderNode { TransformOperator: TransformOperator.Prepend } localTransform],
+                    },
+                ]
+            && !localTransform.Transform.ContainsPerspective()
+        )
         {
             Rect localBounds = default;
             bool hasBounds = false;
@@ -737,7 +746,8 @@ public class Renderer : IRenderer
                     unknown = true;
                     return null;
                 }
-                if (!measurement.HasFragments) continue;
+                if (!measurement.HasFragments)
+                    continue;
                 localBounds = hasBounds ? localBounds.Union(measurement.QueryBounds) : measurement.QueryBounds;
                 hasBounds = true;
             }
@@ -755,7 +765,8 @@ public class Renderer : IRenderer
     // that node reads bounds recorded when its owning entry is measured or rendered.
     private (DrawableRenderNode Node, RenderNode[] Path)? FindMeasuredNestedNode(Drawable drawable)
     {
-        if (FindNestedNode(drawable) is not { } nested) return null;
+        if (FindNestedNode(drawable) is not { } nested)
+            return null;
 
         if (Array.Exists(nested.Path, static node => node is DrawableGroup.CustomTransformRenderNode))
         {
@@ -782,7 +793,8 @@ public class Renderer : IRenderer
             switch (node)
             {
                 case TransformRenderNode { TransformOperator: TransformOperator.Prepend } transform:
-                    if (!transform.Transform.TryInvert(out Matrix inverse)) return null;
+                    if (!transform.Transform.TryInvert(out Matrix inverse))
+                        return null;
                     point = inverse.Transform(point);
                     break;
                 case RectClipRenderNode clip
@@ -842,7 +854,9 @@ public class Renderer : IRenderer
             {
                 s_logger.LogDebug(
                     "GetBoundary: stale entry for {DrawableType}#{DrawableHash:X} (cached but not in current frame).",
-                    drawable.GetType().Name, RuntimeHelpers.GetHashCode(drawable));
+                    drawable.GetType().Name,
+                    RuntimeHelpers.GetHashCode(drawable)
+                );
             }
         }
         // Cache miss that also occurs in normal operation (not yet drawn or already evicted).
@@ -850,7 +864,9 @@ public class Renderer : IRenderer
         {
             s_logger.LogTrace(
                 "GetBoundary: drawable {DrawableType}#{DrawableHash:X} not in render-node cache.",
-                drawable.GetType().Name, RuntimeHelpers.GetHashCode(drawable));
+                drawable.GetType().Name,
+                RuntimeHelpers.GetHashCode(drawable)
+            );
         }
 
         return null;
@@ -874,15 +890,17 @@ public class Renderer : IRenderer
     /// are not applied.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The caller does not have render-thread access.</exception>
-    internal (Rect Bounds, Matrix Transform)? GetLocalBoundary(Drawable drawable)
-        => GetLocalBoundary(drawable, allowDirectContent: false);
+    internal (Rect Bounds, Matrix Transform)? GetLocalBoundary(Drawable drawable) =>
+        GetLocalBoundary(drawable, allowDirectContent: false);
 
     internal Drawable.Resource? TryGetRenderedDrawableResource(Drawable drawable)
     {
         _dispatcher.VerifyAccess();
-        if (_nodeCache.TryGetValue(drawable, out Entry? entry)
+        if (
+            _nodeCache.TryGetValue(drawable, out Entry? entry)
             && _allCurrentEntries.Contains(entry)
-            && entry.Node.Drawable?.Resource is { IsDisposed: false } resource)
+            && entry.Node.Drawable?.Resource is { IsDisposed: false } resource
+        )
         {
             return resource;
         }
@@ -903,28 +921,33 @@ public class Renderer : IRenderer
     internal (Rect Bounds, Matrix Transform)? GetLocalBoundary(
         Drawable drawable,
         bool allowDirectContent,
-        Size? precomputedLocalSize = null)
+        Size? precomputedLocalSize = null
+    )
     {
         _dispatcher.VerifyAccess();
         (DrawableRenderNode Node, RenderNode[] Path)? found = FindTransitionedNode(drawable);
-        if (found is null
-            && _nodeCache.TryGetValue(drawable, out Entry? entry)
-            && _allCurrentEntries.Contains(entry))
+        if (found is null && _nodeCache.TryGetValue(drawable, out Entry? entry) && _allCurrentEntries.Contains(entry))
         {
             found = (entry.Node, []);
         }
 
         found ??= FindMeasuredNestedNode(drawable);
 
-        if (found is not { } drawn) return null;
+        if (found is not { } drawn)
+            return null;
 
         IReadOnlyList<RenderNode> contents;
         Matrix localMatrix;
         // Drawable.Resource.RenderCore pushes the blend mode, then the transform its content is drawn under.
-        if (drawn.Node.Children is [BlendModeRenderNode
-            {
-                Children: [TransformRenderNode { TransformOperator: TransformOperator.Prepend } transform],
-            }])
+        if (
+            drawn.Node.Children
+            is [
+                BlendModeRenderNode
+                {
+                    Children: [TransformRenderNode { TransformOperator: TransformOperator.Prepend } transform],
+                },
+            ]
+        )
         {
             contents = transform.Children;
             localMatrix = transform.Transform;
@@ -941,7 +964,8 @@ public class Renderer : IRenderer
 
         Rect frame = new(default, FrameSize.ToSize(1));
         (Rect bounds, Rect shiftedBounds) = MeasureContentPair(frame.Translate(new Vector(frame.Width, frame.Height)));
-        if (!HasArea(bounds)) return null;
+        if (!HasArea(bounds))
+            return null;
 
         // Content sized by the frame answers any frame with that frame. Measured against a frame moved off its own,
         // it gives other bounds, and its box would snap back to the frame after every scale.
@@ -953,10 +977,12 @@ public class Renderer : IRenderer
             }
             else
             {
-                if (drawn.Node.Drawable?.Resource is not { } resource) return null;
+                if (drawn.Node.Drawable?.Resource is not { } resource)
+                    return null;
                 bounds = new Rect(resource.Measure(frame.Size));
             }
-            if (!HasArea(bounds)) return null;
+            if (!HasArea(bounds))
+                return null;
         }
 
         Matrix outerMatrix = Matrix.Identity;
@@ -977,9 +1003,13 @@ public class Renderer : IRenderer
         Matrix matrix = localMatrix * outerMatrix;
         if (matrix.ContainsPerspective())
         {
-            foreach (Point corner in (ReadOnlySpan<Point>)[bounds.TopLeft, bounds.TopRight, bounds.BottomRight, bounds.BottomLeft])
+            foreach (
+                Point corner in (ReadOnlySpan<Point>)
+                    [bounds.TopLeft, bounds.TopRight, bounds.BottomRight, bounds.BottomLeft]
+            )
             {
-                if (!(matrix.GetTransformDivisor(corner) >= Rect.DefaultNearPlane)) return null;
+                if (!(matrix.GetTransformDivisor(corner) >= Rect.DefaultNearPlane))
+                    return null;
             }
         }
 
@@ -994,14 +1024,16 @@ public class Renderer : IRenderer
             {
                 using RenderNodeRenderer renderer = CreateEntryRenderer(content, targetDomain: null);
                 measured = measured.Union(renderer.Measure().QueryBounds);
-                shifted = shifted.Union(renderer.Measure(renderer.DefaultRequest with { TargetDomain = shiftedDomain }).QueryBounds);
+                shifted = shifted.Union(
+                    renderer.Measure(renderer.DefaultRequest with { TargetDomain = shiftedDomain }).QueryBounds
+                );
             }
 
             return (measured, shifted);
         }
 
-        static bool HasArea(Rect rect)
-            => RenderRectValidation.IsFiniteNonNegative(rect) && rect.Width > 0 && rect.Height > 0;
+        static bool HasArea(Rect rect) =>
+            RenderRectValidation.IsFiniteNonNegative(rect) && rect.Width > 0 && rect.Height > 0;
     }
 
     /// <summary>Recalculates and caches current-frame bounds for drawables at the specified z-index.</summary>
@@ -1012,9 +1044,12 @@ public class Renderer : IRenderer
     private Rect[] GetBoundariesCore(int zIndex, bool recalculate)
     {
         _dispatcher.VerifyAccess();
-        return [.. _allCurrentEntries
-            .Where(e => e.Node.Drawable?.Resource.RequireOriginal().ZIndex.Value == zIndex)
-            .Select(e => recalculate ? e.RecalculateBounds() : e.GetBounds())];
+        return
+        [
+            .. _allCurrentEntries
+                .Where(e => e.Node.Drawable?.Resource.RequireOriginal().ZIndex.Value == zIndex)
+                .Select(e => recalculate ? e.RecalculateBounds() : e.GetBounds()),
+        ];
     }
 
     public DrawableRenderNode? FindRenderNode(Drawable drawable)
@@ -1027,7 +1062,8 @@ public class Renderer : IRenderer
 
         foreach (var item in _nodeCache)
         {
-            if (item.Value.Node is not ContainerRenderNode container) continue;
+            if (item.Value.Node is not ContainerRenderNode container)
+                continue;
 
             var result = FindChildRenderNode(container, drawable);
             if (result != null)
@@ -1042,8 +1078,7 @@ public class Renderer : IRenderer
         foreach (var child in container.Children)
         {
             // A drawable node is a container too, so it is compared before the nodes it holds are searched.
-            if (child is DrawableRenderNode childDrawable &&
-                childDrawable.Drawable?.Resource.GetOriginal() == drawable)
+            if (child is DrawableRenderNode childDrawable && childDrawable.Drawable?.Resource.GetOriginal() == drawable)
             {
                 return childDrawable;
             }
@@ -1074,15 +1109,17 @@ public class Renderer : IRenderer
             return null;
 
         _completeTarget.UpdateRoots(_allCurrentEntries.Select(static entry => (RenderNode)entry.Node));
-        using var raster = _frameRenderer.Rasterize(_frameRenderer.DefaultRequest with
-        {
-            SuppressGizmos = true,
-            // Editor output caches may contain handles; do not read or replace them for this replay.
-            CacheOptions = RenderCacheOptions.Disabled,
-            ManageCacheLifecycle = false,
-            Purpose = RenderRequestPurpose.Auxiliary,
-            RequestedRegion = new Rect(default, FrameSize.ToSize(1)),
-        });
+        using var raster = _frameRenderer.Rasterize(
+            _frameRenderer.DefaultRequest with
+            {
+                SuppressGizmos = true,
+                // Editor output caches may contain handles; do not read or replace them for this replay.
+                CacheOptions = RenderCacheOptions.Disabled,
+                ManageCacheLifecycle = false,
+                Purpose = RenderRequestPurpose.Auxiliary,
+                RequestedRegion = new Rect(default, FrameSize.ToSize(1)),
+            }
+        );
         return raster.Bitmap!.Clone();
 
         static bool ContainsScene3DNode(RenderNode node)
@@ -1159,7 +1196,8 @@ public class Renderer : IRenderer
                         srcImage,
                         new SKRect(0, 0, FrameSize.Width, FrameSize.Height),
                         sampling,
-                        paint);
+                        paint
+                    );
 
                     Bitmap destination = sdrTargetColorSpace is not null
                         ? Bitmap.CreateUninitialized(
@@ -1167,19 +1205,22 @@ public class Renderer : IRenderer
                             FrameSize.Height,
                             BitmapColorType.Bgra8888,
                             BitmapAlphaType.Premul,
-                            sdrTargetColorSpace)
+                            sdrTargetColorSpace
+                        )
                         : Bitmap.CreateUninitialized(
                             FrameSize.Width,
                             FrameSize.Height,
                             BitmapColorType.RgbaF16,
                             BitmapAlphaType.Premul,
-                            BitmapColorSpace.LinearSrgb);
+                            BitmapColorSpace.LinearSrgb
+                        );
 
                     return RenderTarget.ReadSurfaceAsync(
                         exportSurface,
                         destination,
                         _dispatcher,
-                        drainReclaimOnCompletion: true);
+                        drainReclaimOnCompletion: true
+                    );
                 }
             }
         }
@@ -1204,13 +1245,15 @@ public class Renderer : IRenderer
                 FrameSize.Height,
                 SKColorType.Bgra8888,
                 SKAlphaType.Premul,
-                sdrTargetColorSpace.SKColorSpace)
+                sdrTargetColorSpace.SKColorSpace
+            )
             : new SKImageInfo(
                 FrameSize.Width,
                 FrameSize.Height,
                 SKColorType.RgbaF16,
                 SKAlphaType.Premul,
-                SKColorSpace.CreateSrgbLinear());
+                SKColorSpace.CreateSrgbLinear()
+            );
 
         _exportOutputSurface = SKSurface.Create(grContext, budgeted: false, info);
         if (_exportOutputSurface is not null)
@@ -1225,7 +1268,8 @@ public class Renderer : IRenderer
         Task<Bitmap> rawTask,
         PixelSize frameSize,
         float outputScale,
-        BitmapColorSpace? sdrTargetColorSpace)
+        BitmapColorSpace? sdrTargetColorSpace
+    )
     {
         Bitmap snapshot = await rawTask.ConfigureAwait(false);
         Bitmap current = snapshot;
@@ -1240,7 +1284,11 @@ public class Renderer : IRenderer
 
             if (sdrTargetColorSpace is not null)
             {
-                Bitmap converted = current.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, sdrTargetColorSpace);
+                Bitmap converted = current.Convert(
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Premul,
+                    sdrTargetColorSpace
+                );
                 current.Dispose();
                 current = converted;
             }
@@ -1326,10 +1374,7 @@ public class Renderer : IRenderer
         _dispatcher.VerifyAccess();
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         _completeTarget.UpdateRoots([]);
-        RenderNodeRenderer replacement = CreateEntryRenderer(
-            _completeTarget,
-            RenderRequestPurpose.Frame,
-            cacheOptions);
+        RenderNodeRenderer replacement = CreateEntryRenderer(_completeTarget, RenderRequestPurpose.Frame, cacheOptions);
         RenderNodeRenderer previous = _frameRenderer;
         _frameRenderer = replacement;
         if (updateCacheOptions)
@@ -1373,9 +1418,7 @@ public class Renderer : IRenderer
             }
             catch (Exception ex)
             {
-                s_logger.LogDebug(
-                    ex,
-                    "Renderer finalizer: render resource cleanup threw during last-resort disposal");
+                s_logger.LogDebug(ex, "Renderer finalizer: render resource cleanup threw during last-resort disposal");
             }
         });
     }

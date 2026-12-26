@@ -50,7 +50,7 @@ internal class TypeNameFormatter(Type type)
     {
         sb.Append('<');
         Type[] array = type.GetGenericArguments();
-        for (int i = 0; i < array.Length;)
+        for (int i = 0; i < array.Length; )
         {
             Type? item = array[i];
             var formatter = new TypeNameFormatter(item);

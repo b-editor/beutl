@@ -80,10 +80,16 @@ public class GeometryRenderNodeTest
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(strokeBounds.Contains(fillBounds), Is.False,
-                "the negative offset must pull the stroke off the fill's extremes for this case to be meaningful");
-            Assert.That(measurement.OutputBounds.Contains(fillBounds), Is.True,
-                "the declared output must cover the fill the draw callback paints, not just the eroded stroke");
+            Assert.That(
+                strokeBounds.Contains(fillBounds),
+                Is.False,
+                "the negative offset must pull the stroke off the fill's extremes for this case to be meaningful"
+            );
+            Assert.That(
+                measurement.OutputBounds.Contains(fillBounds),
+                Is.True,
+                "the declared output must cover the fill the draw callback paints, not just the eroded stroke"
+            );
         }
     }
 
@@ -111,10 +117,16 @@ public class GeometryRenderNodeTest
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(strokeBounds.Contains(fillBounds), Is.False,
-                "the trim must pull the stroke off the fill's extremes for this case to be meaningful");
-            Assert.That(measurement.OutputBounds.Contains(fillBounds), Is.True,
-                "the declared output must cover the fill the draw callback paints, not just the trimmed arc");
+            Assert.That(
+                strokeBounds.Contains(fillBounds),
+                Is.False,
+                "the trim must pull the stroke off the fill's extremes for this case to be meaningful"
+            );
+            Assert.That(
+                measurement.OutputBounds.Contains(fillBounds),
+                Is.True,
+                "the declared output must cover the fill the draw callback paints, not just the trimmed arc"
+            );
         }
     }
 
@@ -139,10 +151,16 @@ public class GeometryRenderNodeTest
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(measurement.OutputBounds, Is.EqualTo(strokeBounds),
-                "without a fill there is nothing outside the stroke to cover, so the bound must stay stroke-only");
-            Assert.That(measurement.OutputBounds.Contains(fillBounds), Is.False,
-                "growing a fill-less stroke to the fill would waste the intermediate it allocates");
+            Assert.That(
+                measurement.OutputBounds,
+                Is.EqualTo(strokeBounds),
+                "without a fill there is nothing outside the stroke to cover, so the bound must stay stroke-only"
+            );
+            Assert.That(
+                measurement.OutputBounds.Contains(fillBounds),
+                Is.False,
+                "growing a fill-less stroke to the fill would waste the intermediate it allocates"
+            );
         }
     }
 
@@ -208,13 +226,17 @@ public class GeometryRenderNodeTest
         return (
             geometry.ToResource(CompositionContext.Default),
             fill.ToResource(CompositionContext.Default),
-            pen.ToResource(CompositionContext.Default));
+            pen.ToResource(CompositionContext.Default)
+        );
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 }

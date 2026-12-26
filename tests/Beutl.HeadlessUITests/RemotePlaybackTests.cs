@@ -23,18 +23,25 @@ public sealed class RemotePlaybackTests
     private string _directory = null!;
 
     [SetUp]
-    public void SetUp() => _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-playback", Guid.NewGuid().ToString("N"));
+    public void SetUp() =>
+        _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-playback", Guid.NewGuid().ToString("N"));
 
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+        if (Directory.Exists(_directory))
+            Directory.Delete(_directory, recursive: true);
     }
 
     [AvaloniaTest]
     public async Task A_phone_plays_seeks_and_steps_its_own_playhead_and_the_desktop_keeps_its_own()
     {
-        var (project, scene, editor) = await TestShell.OpenNewSceneAsync("remote-playback", 320, 180, duration: MediaTime.FromSeconds(10));
+        var (project, scene, editor) = await TestShell.OpenNewSceneAsync(
+            "remote-playback",
+            320,
+            180,
+            duration: MediaTime.FromSeconds(10)
+        );
         try
         {
             var desktopFrame = MediaTime.FromSeconds(2);
@@ -45,8 +52,10 @@ public sealed class RemotePlaybackTests
             await harness.OpenAsync(id);
 
             // The stream is signaled over the remote control channel.
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             var answer = await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             Assert.Multiple(() =>
             {
@@ -58,7 +67,10 @@ public sealed class RemotePlaybackTests
             var frames = new ConcurrentQueue<(MediaTime Time, int Width, int Height)>();
             playback.FrameRendered += (time, frame) => frames.Enqueue((time, frame.Width, frame.Height));
 
-            var state = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek, new RemotePlaybackSeekParams(id, 1.0));
+            var state = await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Seek,
+                new RemotePlaybackSeekParams(id, 1.0)
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(state.Position, Is.EqualTo(1.0).Within(1e-9));
@@ -67,27 +79,45 @@ public sealed class RemotePlaybackTests
                 Assert.That(state.FrameRate, Is.EqualTo("30/1"));
                 Assert.That(state.Scene, Is.EqualTo(scene.Uri!.LocalPath));
                 Assert.That(state.IsStreaming, Is.True);
-                Assert.That(state.Resolutions.Select(choice => (choice.Resolution, choice.Width, choice.Height)), Is.EqualTo(new[]
-                {
-                    (RemotePlaybackResolution.Full, 320, 180), (RemotePlaybackResolution.Half, 160, 90),
-                    (RemotePlaybackResolution.Quarter, 80, 45)
-                }));
+                Assert.That(
+                    state.Resolutions.Select(choice => (choice.Resolution, choice.Width, choice.Height)),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            (RemotePlaybackResolution.Full, 320, 180),
+                            (RemotePlaybackResolution.Half, 160, 90),
+                            (RemotePlaybackResolution.Quarter, 80, 45),
+                        }
+                    )
+                );
             });
             await WaitForFrameAsync(frames, frame => frame.Time == MediaTime.FromSeconds(1));
             var changed = await harness.WaitForChangeAsync(change => change.Position == 1.0);
             Assert.That(changed.IsPlaying, Is.False);
 
-            state = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Step, new RemotePlaybackStepParams(id, 3));
+            state = await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Step,
+                new RemotePlaybackStepParams(id, 3)
+            );
             Assert.That(state.Position, Is.EqualTo(1.1).Within(1e-9));
             await WaitForFrameAsync(frames, frame => frame.Time == MediaTime.FromFrames(33, new Rational(30)));
-            state = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Step, new RemotePlaybackStepParams(id, -40));
+            state = await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Step,
+                new RemotePlaybackStepParams(id, -40)
+            );
             Assert.That(state.Position, Is.Zero, "stepping stops at the first frame");
 
-            state = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
+            state = await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Play,
+                new RemotePlaybackParams(id)
+            );
             Assert.That(state.IsPlaying, Is.True);
             frames.Clear();
-            await HeadlessTestHelpers.WaitUntilAsync(() => frames.Select(frame => frame.Time).Distinct().Count() >= 3,
-                TimeSpan.FromSeconds(10), "Playing on the phone renders frames that move on.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => frames.Select(frame => frame.Time).Distinct().Count() >= 3,
+                TimeSpan.FromSeconds(10),
+                "Playing on the phone renders frames that move on."
+            );
             var times = frames.Select(frame => frame.Time).ToArray();
             Assert.That(times, Is.Ordered, "the phone's playhead moves forward");
             Assert.Multiple(() =>
@@ -96,19 +126,27 @@ public sealed class RemotePlaybackTests
                 Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(desktopFrame), "the desktop's playhead stays");
             });
 
-            state = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Pause, new RemotePlaybackParams(id));
+            state = await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Pause,
+                new RemotePlaybackParams(id)
+            );
             Assert.That(state.IsPlaying, Is.False);
             Assert.That(state.Position, Is.GreaterThan(0));
 
-            state = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.SetResolution,
-                new RemotePlaybackResolutionParams(id, RemotePlaybackResolution.Half));
+            state = await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.SetResolution,
+                new RemotePlaybackResolutionParams(id, RemotePlaybackResolution.Half)
+            );
             Assert.That(state.Resolution, Is.EqualTo(RemotePlaybackResolution.Half));
             await WaitForFrameAsync(frames, frame => frame.Width == 160 && frame.Height == 90);
 
             // The desktop's own playback and seeking leave the phone's playhead alone too.
             editor.Player.CurrentFrame.Value = MediaTime.FromSeconds(5);
             HeadlessTestHelpers.Settle();
-            var phone = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.State, new RemotePlaybackParams(id));
+            var phone = await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.State,
+                new RemotePlaybackParams(id)
+            );
             Assert.That(phone.Position, Is.EqualTo(state.Position));
             Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
         }
@@ -121,27 +159,42 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task The_background_quality_lowers_the_frame_rate_and_bitrate_and_full_restores_them()
     {
-        var (project, _, _) = await TestShell.OpenNewSceneAsync("remote-quality", 320, 180, duration: MediaTime.FromSeconds(60));
+        var (project, _, _) = await TestShell.OpenNewSceneAsync(
+            "remote-quality",
+            320,
+            180,
+            duration: MediaTime.FromSeconds(60)
+        );
         try
         {
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
             // The quality may be chosen before the stream opens.
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.SetQuality,
-                new RemotePreviewQualityParams(id, RemotePreviewQuality.Background));
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.SetQuality,
+                new RemotePreviewQualityParams(id, RemotePreviewQuality.Background)
+            );
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             var server = playback.Server!;
-            Assert.That(server.Settings, Is.EqualTo(new MobilePreviewServer.StreamSettings(Relayed: false, Background: true)));
+            Assert.That(
+                server.Settings,
+                Is.EqualTo(new MobilePreviewServer.StreamSettings(Relayed: false, Background: true))
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(server.Settings.FrameRate, Is.EqualTo(4));
                 Assert.That(server.Settings.VideoBitRate(hdr: false), Is.EqualTo(250_000));
                 Assert.That(new MobilePreviewServer.StreamSettings(false, false).FrameRate, Is.EqualTo(30));
-                Assert.That(new MobilePreviewServer.StreamSettings(false, false).VideoBitRate(hdr: false), Is.EqualTo(8_000_000));
+                Assert.That(
+                    new MobilePreviewServer.StreamSettings(false, false).VideoBitRate(hdr: false),
+                    Is.EqualTo(8_000_000)
+                );
             });
 
             int rendered = 0;
@@ -149,7 +202,10 @@ public sealed class RemotePlaybackTests
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
             int background = await CountFramesAsync(() => Volatile.Read(ref rendered));
 
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.SetQuality, new RemotePreviewQualityParams(id, RemotePreviewQuality.Full));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.SetQuality,
+                new RemotePreviewQualityParams(id, RemotePreviewQuality.Full)
+            );
             Assert.That(server.Settings.Background, Is.False, "the stream's settings change at once");
             int full = await CountFramesAsync(() => Volatile.Read(ref rendered));
             var change = await harness.WaitForChangeAsync(state => state.Quality == RemotePreviewQuality.Full);
@@ -170,15 +226,22 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task The_reduced_quality_lowers_the_picture_while_the_sound_plays_on()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-reduced", 320, 180, duration: MediaTime.FromSeconds(60));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-reduced",
+            320,
+            180,
+            duration: MediaTime.FromSeconds(60)
+        );
         scene.Children.Add(CreateAudioElement(length: 60));
         try
         {
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             var server = playback.Server!;
@@ -189,9 +252,14 @@ public sealed class RemotePlaybackTests
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
             await WaitForAudioAsync(audio, block => block.StartTime == MediaTime.Zero);
 
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.SetQuality,
-                new RemotePreviewQualityParams(id, RemotePreviewQuality.Reduced));
-            Assert.That(server.Settings, Is.EqualTo(new MobilePreviewServer.StreamSettings(Relayed: true, Background: false)));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.SetQuality,
+                new RemotePreviewQualityParams(id, RemotePreviewQuality.Reduced)
+            );
+            Assert.That(
+                server.Settings,
+                Is.EqualTo(new MobilePreviewServer.StreamSettings(Relayed: true, Background: false))
+            );
             await harness.WaitForChangeAsync(state => state.Quality == RemotePreviewQuality.Reduced);
             var clock = Stopwatch.StartNew();
             int earlier = Volatile.Read(ref rendered);
@@ -199,15 +267,24 @@ public sealed class RemotePlaybackTests
             double rate = (Volatile.Read(ref rendered) - earlier) / clock.Elapsed.TotalSeconds;
             Assert.That(rate, Is.GreaterThan(0).And.LessThan(18), "at most 15 frames a second");
 
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.SetQuality,
-                new RemotePreviewQualityParams(id, RemotePreviewQuality.Full));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.SetQuality,
+                new RemotePreviewQualityParams(id, RemotePreviewQuality.Full)
+            );
             Assert.That(server.Settings.Relayed, Is.False);
             int count = audio.Count;
-            await HeadlessTestHelpers.WaitUntilAsync(() => audio.Count >= count + 2, TimeSpan.FromSeconds(10), "The sound plays on.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => audio.Count >= count + 2,
+                TimeSpan.FromSeconds(10),
+                "The sound plays on."
+            );
             // Read once, as another block may arrive meanwhile.
             double[] starts = [.. audio.Select(block => block.StartTime.ToSeconds())];
-            Assert.That(starts, Is.EqualTo(Enumerable.Range(0, starts.Length).Select(second => (double)second)).Within(1e-6),
-                "one block follows the other: no switch composed the sound again or left a part out");
+            Assert.That(
+                starts,
+                Is.EqualTo(Enumerable.Range(0, starts.Length).Select(second => (double)second)).Within(1e-6),
+                "one block follows the other: no switch composed the sound again or left a part out"
+            );
         }
         finally
         {
@@ -218,16 +295,33 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task The_reduced_quality_needs_its_capability()
     {
-        var (project, _, _) = await TestShell.OpenNewSceneAsync("remote-reduced-older-phone", 320, 180, duration: MediaTime.FromSeconds(10));
+        var (project, _, _) = await TestShell.OpenNewSceneAsync(
+            "remote-reduced-older-phone",
+            320,
+            180,
+            duration: MediaTime.FromSeconds(10)
+        );
         try
         {
-            await using var harness = await Harness.StartAsync(_directory,
-                capabilities: [RemoteProjectMethods.Capability, RemotePlaybackMethods.Capability]);
+            await using var harness = await Harness.StartAsync(
+                _directory,
+                capabilities: [RemoteProjectMethods.Capability, RemotePlaybackMethods.Capability]
+            );
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
-            Assert.That(await CodeOfAsync(harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.SetQuality,
-                new RemotePreviewQualityParams(id, RemotePreviewQuality.Reduced))), Is.EqualTo(RemoteErrorCodes.CapabilityNotNegotiated));
-            var state = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.State, new RemotePlaybackParams(id));
+            Assert.That(
+                await CodeOfAsync(
+                    harness.RequestAsync<JsonElement?>(
+                        RemotePlaybackMethods.SetQuality,
+                        new RemotePreviewQualityParams(id, RemotePreviewQuality.Reduced)
+                    )
+                ),
+                Is.EqualTo(RemoteErrorCodes.CapabilityNotNegotiated)
+            );
+            var state = await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.State,
+                new RemotePlaybackParams(id)
+            );
             Assert.That(state.Quality, Is.EqualTo(RemotePreviewQuality.Full), "the refused quality changes nothing");
         }
         finally
@@ -239,22 +333,31 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task A_phone_plays_audio_for_its_own_playhead_and_resets_it_on_seek_and_pause()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-audio", 320, 180, duration: MediaTime.FromSeconds(10));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-audio",
+            320,
+            180,
+            duration: MediaTime.FromSeconds(10)
+        );
         scene.Children.Add(CreateAudioElement(length: 10));
         try
         {
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             var audio = new ConcurrentQueue<AudioFrameSnapshot>();
             playback.AudioPublished += block => audio.Enqueue(block);
 
-            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek,
-                new RemotePlaybackSeekParams(id, 1.0));
+            await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Seek,
+                new RemotePlaybackSeekParams(id, 1.0)
+            );
             await Task.Delay(150);
             Assert.That(audio, Is.Empty, "a paused playback publishes no audio");
 
@@ -265,24 +368,36 @@ public sealed class RemotePlaybackTests
             {
                 Assert.That(first.PlaybackId, Is.GreaterThan(0));
                 Assert.That(first.SampleCount, Is.GreaterThan(0));
-                Assert.That(first.Interleaved.Any(sample => Math.Abs(sample) > 0.1f), Is.True,
-                    "the scene's sound is in the phone's audio");
+                Assert.That(
+                    first.Interleaved.Any(sample => Math.Abs(sample) > 0.1f),
+                    Is.True,
+                    "the scene's sound is in the phone's audio"
+                );
             });
 
-            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek,
-                new RemotePlaybackSeekParams(id, 5.0));
+            await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Seek,
+                new RemotePlaybackSeekParams(id, 5.0)
+            );
             await WaitForAudioAsync(audio, block => block.StartTime == MediaTime.FromSeconds(5));
             var second = audio.First(block => block.StartTime == MediaTime.FromSeconds(5));
-            Assert.That(second.PlaybackId, Is.GreaterThan(first.PlaybackId),
-                "a seek starts a new playback id");
+            Assert.That(second.PlaybackId, Is.GreaterThan(first.PlaybackId), "a seek starts a new playback id");
 
-            var paused = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Pause,
-                new RemotePlaybackParams(id));
-            await HeadlessTestHelpers.WaitUntilAsync(() => !playback.IsAudioActive, TimeSpan.FromSeconds(10),
-                "The audio loop stopped after pause.");
+            var paused = await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Pause,
+                new RemotePlaybackParams(id)
+            );
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !playback.IsAudioActive,
+                TimeSpan.FromSeconds(10),
+                "The audio loop stopped after pause."
+            );
             int count = audio.Count;
-            Assert.That(audio.Any(block => block.PlaybackId == playback.PlaybackId), Is.False,
-                "a paused playback publishes no audio for its new playback ID");
+            Assert.That(
+                audio.Any(block => block.PlaybackId == playback.PlaybackId),
+                Is.False,
+                "a paused playback publishes no audio for its new playback ID"
+            );
 
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
             await WaitForAudioAsync(audio, block => block.PlaybackId == playback.PlaybackId);
@@ -290,8 +405,11 @@ public sealed class RemotePlaybackTests
             Assert.Multiple(() =>
             {
                 Assert.That(resumed.PlaybackId, Is.EqualTo(playback.PlaybackId));
-                Assert.That(resumed.StartTime.ToSeconds(), Is.EqualTo(paused.Position).Within(1e-4),
-                    "playing again starts audio from the paused playhead");
+                Assert.That(
+                    resumed.StartTime.ToSeconds(),
+                    Is.EqualTo(paused.Position).Within(1e-4),
+                    "playing again starts audio from the paused playhead"
+                );
                 Assert.That(resumed.Interleaved.Any(sample => Math.Abs(sample) > 0.1f), Is.True);
             });
         }
@@ -304,15 +422,22 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task Background_quality_skips_audio_and_full_quality_resumes_it()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-audio-background", 320, 180, duration: MediaTime.FromSeconds(10));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-audio-background",
+            320,
+            180,
+            duration: MediaTime.FromSeconds(10)
+        );
         scene.Children.Add(CreateAudioElement(length: 10));
         try
         {
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             var audio = new ConcurrentQueue<AudioFrameSnapshot>();
@@ -320,24 +445,37 @@ public sealed class RemotePlaybackTests
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
             await WaitForAudioAsync(audio, block => block.StartTime == MediaTime.Zero);
 
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.SetQuality,
-                new RemotePreviewQualityParams(id, RemotePreviewQuality.Background));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.SetQuality,
+                new RemotePreviewQualityParams(id, RemotePreviewQuality.Background)
+            );
             await harness.WaitForChangeAsync(state => state.Quality == RemotePreviewQuality.Background);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !playback.IsAudioActive, TimeSpan.FromSeconds(10),
-                "The audio loop stopped in background quality.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !playback.IsAudioActive,
+                TimeSpan.FromSeconds(10),
+                "The audio loop stopped in background quality."
+            );
             int count = audio.Count;
 
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.SetQuality,
-                new RemotePreviewQualityParams(id, RemotePreviewQuality.Full));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.SetQuality,
+                new RemotePreviewQualityParams(id, RemotePreviewQuality.Full)
+            );
             await harness.WaitForChangeAsync(state => state.Quality == RemotePreviewQuality.Full);
-            await HeadlessTestHelpers.WaitUntilAsync(() => audio.Count > count, TimeSpan.FromSeconds(10),
-                "audio resumes after returning to full quality");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => audio.Count > count,
+                TimeSpan.FromSeconds(10),
+                "audio resumes after returning to full quality"
+            );
             var resumed = audio.ElementAt(count);
             Assert.Multiple(() =>
             {
                 Assert.That(resumed.PlaybackId, Is.EqualTo(audio.First().PlaybackId));
-                Assert.That(resumed.StartTime, Is.GreaterThan(MediaTime.Zero),
-                    "the resumed audio starts at the current playhead, not from the beginning");
+                Assert.That(
+                    resumed.StartTime,
+                    Is.GreaterThan(MediaTime.Zero),
+                    "the resumed audio starts at the current playhead, not from the beginning"
+                );
             });
         }
         finally
@@ -349,43 +487,68 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task Quick_background_and_full_switch_keeps_audio_at_the_playhead()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-audio-quick-quality", 320, 180, duration: MediaTime.FromSeconds(10));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-audio-quick-quality",
+            320,
+            180,
+            duration: MediaTime.FromSeconds(10)
+        );
         scene.Children.Add(CreateAudioElement(length: 10));
         try
         {
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             var audio = new ConcurrentQueue<AudioFrameSnapshot>();
             playback.AudioPublished += block => audio.Enqueue(block);
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
             await WaitForAudioAsync(audio, block => block.StartTime == MediaTime.Zero);
-            await HeadlessTestHelpers.WaitUntilAsync(() => audio.Count >= 3, TimeSpan.FromSeconds(10),
-                "The initial audio lookahead was published.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => audio.Count >= 3,
+                TimeSpan.FromSeconds(10),
+                "The initial audio lookahead was published."
+            );
             var first = audio.First();
             int count = audio.Count;
-            var before = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.State,
-                new RemotePlaybackParams(id));
+            var before = await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.State,
+                new RemotePlaybackParams(id)
+            );
 
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.SetQuality,
-                new RemotePreviewQualityParams(id, RemotePreviewQuality.Background));
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.SetQuality,
-                new RemotePreviewQualityParams(id, RemotePreviewQuality.Full));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.SetQuality,
+                new RemotePreviewQualityParams(id, RemotePreviewQuality.Background)
+            );
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.SetQuality,
+                new RemotePreviewQualityParams(id, RemotePreviewQuality.Full)
+            );
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => audio.Count > count, TimeSpan.FromSeconds(10),
-                "Audio restarts after a quick quality round trip.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => audio.Count > count,
+                TimeSpan.FromSeconds(10),
+                "Audio restarts after a quick quality round trip."
+            );
             var resumed = audio.ElementAt(count);
             Assert.Multiple(() =>
             {
                 Assert.That(resumed.PlaybackId, Is.EqualTo(first.PlaybackId));
-                Assert.That(resumed.StartTime.ToSeconds(), Is.GreaterThanOrEqualTo(before.Position - 0.1),
-                    "the restarted audio starts at the current playhead");
-                Assert.That(resumed.StartTime, Is.LessThan(MediaTime.FromSeconds(1.5)),
-                    "old lookahead blocks were cleared and composition restarted");
+                Assert.That(
+                    resumed.StartTime.ToSeconds(),
+                    Is.GreaterThanOrEqualTo(before.Position - 0.1),
+                    "the restarted audio starts at the current playhead"
+                );
+                Assert.That(
+                    resumed.StartTime,
+                    Is.LessThan(MediaTime.FromSeconds(1.5)),
+                    "old lookahead blocks were cleared and composition restarted"
+                );
             });
         }
         finally
@@ -397,45 +560,69 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task Reopening_the_stream_during_playback_restarts_audio_at_the_playhead()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-audio-reopen", 320, 180, duration: MediaTime.FromSeconds(10));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-audio-reopen",
+            320,
+            180,
+            duration: MediaTime.FromSeconds(10)
+        );
         scene.Children.Add(CreateAudioElement(length: 10));
         try
         {
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             var audio = new ConcurrentQueue<AudioFrameSnapshot>();
             playback.AudioPublished += block => audio.Enqueue(block);
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
             await WaitForAudioAsync(audio, block => block.StartTime == MediaTime.Zero);
-            await HeadlessTestHelpers.WaitUntilAsync(() => audio.Count >= 3, TimeSpan.FromSeconds(10),
-                "The initial audio lookahead was published.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => audio.Count >= 3,
+                TimeSpan.FromSeconds(10),
+                "The initial audio lookahead was published."
+            );
             var first = audio.First();
             MediaTime ahead = audio.Max(block => block.StartTime);
             int count = audio.Count;
-            var before = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.State,
-                new RemotePlaybackParams(id));
+            var before = await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.State,
+                new RemotePlaybackParams(id)
+            );
 
             await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Close, new RemotePlaybackParams(id));
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "second", PreviewTransportTests.Offer));
-            await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer
-                && signal.ConnectionId == "second");
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "second", PreviewTransportTests.Offer)
+            );
+            await harness.WaitForSignalAsync(signal =>
+                signal.Type == RemotePreviewSignalType.Answer && signal.ConnectionId == "second"
+            );
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => audio.Count > count, TimeSpan.FromSeconds(10),
-                "Audio restarts on the reopened stream.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => audio.Count > count,
+                TimeSpan.FromSeconds(10),
+                "Audio restarts on the reopened stream."
+            );
             var resumed = audio.ElementAt(count);
             Assert.Multiple(() =>
             {
                 Assert.That(resumed.PlaybackId, Is.EqualTo(first.PlaybackId));
-                Assert.That(resumed.StartTime.ToSeconds(), Is.GreaterThanOrEqualTo(before.Position - 0.1),
-                    "the reopened stream starts audio at the current playhead");
-                Assert.That(resumed.StartTime, Is.LessThan(ahead),
-                    "the audio cursor was reset instead of resuming past the old lookahead");
+                Assert.That(
+                    resumed.StartTime.ToSeconds(),
+                    Is.GreaterThanOrEqualTo(before.Position - 0.1),
+                    "the reopened stream starts audio at the current playhead"
+                );
+                Assert.That(
+                    resumed.StartTime,
+                    Is.LessThan(ahead),
+                    "the audio cursor was reset instead of resuming past the old lookahead"
+                );
             });
         }
         finally
@@ -447,17 +634,43 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task Playback_needs_the_project_loaded_and_ends_when_the_phone_leaves_it()
     {
-        var (project, _, _) = await TestShell.OpenNewSceneAsync("remote-leave", 160, 90, duration: MediaTime.FromSeconds(5));
+        var (project, _, _) = await TestShell.OpenNewSceneAsync(
+            "remote-leave",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(5)
+        );
         try
         {
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
-            Assert.That(await CodeOfAsync(harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.State,
-                new RemotePlaybackParams(Guid.NewGuid().ToString("D")))), Is.EqualTo(RemoteErrorCodes.ProjectNotFound));
-            Assert.That(await CodeOfAsync(harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.State,
-                new RemotePlaybackParams(id, "/no/such/scene.scene"))), Is.EqualTo(RemoteErrorCodes.InvalidParams));
-            Assert.That(await CodeOfAsync(harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "", PreviewTransportTests.Offer))), Is.EqualTo(RemoteErrorCodes.InvalidParams));
+            Assert.That(
+                await CodeOfAsync(
+                    harness.RequestAsync<RemotePlaybackState>(
+                        RemotePlaybackMethods.State,
+                        new RemotePlaybackParams(Guid.NewGuid().ToString("D"))
+                    )
+                ),
+                Is.EqualTo(RemoteErrorCodes.ProjectNotFound)
+            );
+            Assert.That(
+                await CodeOfAsync(
+                    harness.RequestAsync<RemotePlaybackState>(
+                        RemotePlaybackMethods.State,
+                        new RemotePlaybackParams(id, "/no/such/scene.scene")
+                    )
+                ),
+                Is.EqualTo(RemoteErrorCodes.InvalidParams)
+            );
+            Assert.That(
+                await CodeOfAsync(
+                    harness.RequestAsync<JsonElement?>(
+                        RemotePlaybackMethods.Offer,
+                        new RemotePreviewOfferParams(id, "", PreviewTransportTests.Offer)
+                    )
+                ),
+                Is.EqualTo(RemoteErrorCodes.InvalidParams)
+            );
 
             await harness.OpenAsync(id);
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
@@ -467,8 +680,10 @@ public sealed class RemotePlaybackTests
 
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
             await harness.Connection.Session.CloseAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(() => harness.Service.Playbacks.Active.Count == 0,
-                message: "A playback outlived its session.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => harness.Service.Playbacks.Active.Count == 0,
+                message: "A playback outlived its session."
+            );
         }
         finally
         {
@@ -479,14 +694,21 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task Closing_the_project_on_the_desktop_ends_the_phones_playback()
     {
-        var (project, _, _) = await TestShell.OpenNewSceneAsync("remote-unload", 160, 90, duration: MediaTime.FromSeconds(5));
+        var (project, _, _) = await TestShell.OpenNewSceneAsync(
+            "remote-unload",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(5)
+        );
         try
         {
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
             var playback = harness.Service.Playbacks!.Active.Single();
@@ -494,8 +716,10 @@ public sealed class RemotePlaybackTests
             await TestShell.Project.CloseProjectAsync();
             HeadlessTestHelpers.Settle();
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => harness.Service.Playbacks.Active.Count == 0 && playback.Server is null,
-                message: "The phone kept streaming a project the desktop closed.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => harness.Service.Playbacks.Active.Count == 0 && playback.Server is null,
+                message: "The phone kept streaming a project the desktop closed."
+            );
             // The phone is told, so it stops moving its playhead.
             await harness.WaitForChangeAsync(state => !state.IsPlaying && !state.IsStreaming);
         }
@@ -508,7 +732,12 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task An_offer_that_was_still_finding_the_scene_when_the_phone_left_starts_no_stream()
     {
-        var (project, _, _) = await TestShell.OpenNewSceneAsync("remote-leave-race", 160, 90, duration: MediaTime.FromSeconds(5));
+        var (project, _, _) = await TestShell.OpenNewSceneAsync(
+            "remote-leave-race",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(5)
+        );
         try
         {
             await using var harness = await Harness.StartAsync(_directory, gated: true);
@@ -516,8 +745,10 @@ public sealed class RemotePlaybackTests
             await harness.OpenAsync(id);
             var gate = harness.Gate!;
             gate.Hold();
-            var offer = harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            var offer = harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             await gate.Entered.Task.WaitAsync(RemoteTestPhone.Timeout);
 
             await harness.CloseAsync(id);
@@ -535,7 +766,12 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task A_request_that_was_still_finding_the_scene_when_the_phone_left_does_not_play_the_ended_playback()
     {
-        var (project, _, _) = await TestShell.OpenNewSceneAsync("remote-leave-play", 160, 90, duration: MediaTime.FromSeconds(5));
+        var (project, _, _) = await TestShell.OpenNewSceneAsync(
+            "remote-leave-play",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(5)
+        );
         try
         {
             await using var harness = await Harness.StartAsync(_directory, gated: true);
@@ -544,7 +780,10 @@ public sealed class RemotePlaybackTests
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.State, new RemotePlaybackParams(id));
             var gate = harness.Gate!;
             gate.Hold();
-            var play = harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
+            var play = harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Play,
+                new RemotePlaybackParams(id)
+            );
             await gate.Entered.Task.WaitAsync(RemoteTestPhone.Timeout);
 
             await harness.CloseAsync(id);
@@ -561,19 +800,29 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task Shortening_the_scene_moves_the_paused_playhead_to_its_new_last_frame()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-shorten", 160, 90, duration: MediaTime.FromSeconds(5));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-shorten",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(5)
+        );
         try
         {
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             var frames = new ConcurrentQueue<(MediaTime Time, int Width, int Height)>();
             playback.FrameRendered += (time, frame) => frames.Enqueue((time, frame.Width, frame.Height));
-            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek, new RemotePlaybackSeekParams(id, 4.0));
+            await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Seek,
+                new RemotePlaybackSeekParams(id, 4.0)
+            );
             await WaitForFrameAsync(frames, frame => frame.Time == MediaTime.FromSeconds(4));
 
             scene.Duration.Value = MediaTime.FromSeconds(2);
@@ -582,9 +831,15 @@ public sealed class RemotePlaybackTests
             var change = await harness.WaitForChangeAsync(state => state.Duration == 2.0);
             Assert.That(change.Position, Is.EqualTo(last.ToSeconds()).Within(1e-9));
             await WaitForFrameAsync(frames, frame => frame.Time == last);
-            var stepped = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Step, new RemotePlaybackStepParams(id, -1));
-            Assert.That(stepped.Position, Is.EqualTo(MediaTime.FromFrames(58, new Rational(30)).ToSeconds()).Within(1e-9),
-                "stepping starts from the frame the phone shows");
+            var stepped = await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Step,
+                new RemotePlaybackStepParams(id, -1)
+            );
+            Assert.That(
+                stepped.Position,
+                Is.EqualTo(MediaTime.FromFrames(58, new Rational(30)).ToSeconds()).Within(1e-9),
+                "stepping starts from the frame the phone shows"
+            );
         }
         finally
         {
@@ -595,19 +850,29 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task Resizing_the_scene_streams_the_paused_picture_at_the_new_size()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-resize", 160, 90, duration: MediaTime.FromSeconds(5));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-resize",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(5)
+        );
         try
         {
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             var frames = new ConcurrentQueue<(MediaTime Time, int Width, int Height)>();
             playback.FrameRendered += (time, frame) => frames.Enqueue((time, frame.Width, frame.Height));
-            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek, new RemotePlaybackSeekParams(id, 1.0));
+            await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Seek,
+                new RemotePlaybackSeekParams(id, 1.0)
+            );
             await WaitForFrameAsync(frames, frame => frame.Width == 160 && frame.Height == 90);
 
             scene.FrameSize.Value = new PixelSize(320, 180);
@@ -624,27 +889,41 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task An_edit_inside_a_scene_the_scene_shows_streams_a_new_paused_picture()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-nested", 160, 90, duration: MediaTime.FromSeconds(5));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-nested",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(5)
+        );
         try
         {
             var inner = new Scene(160, 90, "inner");
             var shape = new RectShape();
             inner.Children.Add(CreateElement(shape));
             project.Items.Add(inner);
-            scene.Children.Add(CreateElement(new SceneDrawable
-            {
-                ReferencedScene = { Expression = new ReferenceExpression<Scene?>(inner.Id.Value) }
-            }));
+            scene.Children.Add(
+                CreateElement(
+                    new SceneDrawable
+                    {
+                        ReferencedScene = { Expression = new ReferenceExpression<Scene?>(inner.Id.Value) },
+                    }
+                )
+            );
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             var frames = new ConcurrentQueue<(MediaTime Time, int Width, int Height)>();
             playback.FrameRendered += (time, frame) => frames.Enqueue((time, frame.Width, frame.Height));
-            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek, new RemotePlaybackSeekParams(id, 1.0));
+            await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Seek,
+                new RemotePlaybackSeekParams(id, 1.0)
+            );
             await WaitForFrameAsync(frames, frame => frame.Time == MediaTime.FromSeconds(1));
             // Let the frames that were already asked for settle.
             await Task.Delay(300);
@@ -652,8 +931,11 @@ public sealed class RemotePlaybackTests
 
             shape.Width.Value = 40;
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => frames.Count > before, TimeSpan.FromSeconds(10),
-                "The paused picture kept the nested scene as it was.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => frames.Count > before,
+                TimeSpan.FromSeconds(10),
+                "The paused picture kept the nested scene as it was."
+            );
         }
         finally
         {
@@ -665,34 +947,50 @@ public sealed class RemotePlaybackTests
     [AvaloniaTest]
     public async Task A_font_added_to_the_project_streams_a_new_paused_picture()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-font", 160, 90, duration: MediaTime.FromSeconds(5));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-font",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(5)
+        );
         try
         {
-            scene.Children.Add(CreateElement(new TextBlock
-            {
-                Text = { Value = "IIII" },
-                FontFamily = { Value = ProjectFontChangeTests.Family }
-            }));
+            scene.Children.Add(
+                CreateElement(
+                    new TextBlock { Text = { Value = "IIII" }, FontFamily = { Value = ProjectFontChangeTests.Family } }
+                )
+            );
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
-            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
-                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.RequestAsync<JsonElement?>(
+                RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer)
+            );
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             byte[]? shown = null;
             playback.FrameRendered += (time, frame) =>
             {
-                if (time == MediaTime.FromSeconds(1)) Volatile.Write(ref shown, frame.GetPixelSpan().ToArray());
+                if (time == MediaTime.FromSeconds(1))
+                    Volatile.Write(ref shown, frame.GetPixelSpan().ToArray());
             };
-            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek, new RemotePlaybackSeekParams(id, 1.0));
+            await harness.RequestAsync<RemotePlaybackState>(
+                RemotePlaybackMethods.Seek,
+                new RemotePlaybackSeekParams(id, 1.0)
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => Volatile.Read(ref shown) is not null);
             byte[] fallback = Volatile.Read(ref shown)!;
 
-            ProjectFontChangeTests.WriteFont(Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "resources", "fonts"));
+            ProjectFontChangeTests.WriteFont(
+                Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "resources", "fonts")
+            );
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Volatile.Read(ref shown)!.SequenceEqual(fallback), TimeSpan.FromSeconds(10),
-                "The paused picture kept the text as it was.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !Volatile.Read(ref shown)!.SequenceEqual(fallback),
+                TimeSpan.FromSeconds(10),
+                "The paused picture kept the text as it was."
+            );
         }
         finally
         {
@@ -702,11 +1000,7 @@ public sealed class RemotePlaybackTests
 
     private static Element CreateElement(Beutl.Engine.EngineObject obj)
     {
-        var element = new Element
-        {
-            Start = { Value = MediaTime.Zero },
-            Length = { Value = MediaTime.FromSeconds(5) }
-        };
+        var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(5) } };
         element.AddObject(obj);
         return element;
     }
@@ -716,7 +1010,7 @@ public sealed class RemotePlaybackTests
         var element = new Element
         {
             Start = { Value = MediaTime.FromSeconds(start) },
-            Length = { Value = MediaTime.FromSeconds(length) }
+            Length = { Value = MediaTime.FromSeconds(length) },
         };
         element.AddObject(new StepAudioSound());
         return element;
@@ -731,13 +1025,25 @@ public sealed class RemotePlaybackTests
         return read() - start;
     }
 
-    private static Task WaitForFrameAsync(ConcurrentQueue<(MediaTime Time, int Width, int Height)> frames,
-        Func<(MediaTime Time, int Width, int Height), bool> match)
-        => HeadlessTestHelpers.WaitUntilAsync(() => frames.Any(match), TimeSpan.FromSeconds(10), "The frame was not streamed.");
+    private static Task WaitForFrameAsync(
+        ConcurrentQueue<(MediaTime Time, int Width, int Height)> frames,
+        Func<(MediaTime Time, int Width, int Height), bool> match
+    ) =>
+        HeadlessTestHelpers.WaitUntilAsync(
+            () => frames.Any(match),
+            TimeSpan.FromSeconds(10),
+            "The frame was not streamed."
+        );
 
-    private static Task WaitForAudioAsync(ConcurrentQueue<AudioFrameSnapshot> audio,
-        Func<AudioFrameSnapshot, bool> match)
-        => HeadlessTestHelpers.WaitUntilAsync(() => audio.Any(match), TimeSpan.FromSeconds(10), "Audio was not published.");
+    private static Task WaitForAudioAsync(
+        ConcurrentQueue<AudioFrameSnapshot> audio,
+        Func<AudioFrameSnapshot, bool> match
+    ) =>
+        HeadlessTestHelpers.WaitUntilAsync(
+            () => audio.Any(match),
+            TimeSpan.FromSeconds(10),
+            "Audio was not published."
+        );
 
     private static async Task<int> CodeOfAsync(Task task)
     {
@@ -768,27 +1074,55 @@ public sealed class RemotePlaybackTests
         // The scene lookups, which a test can hold; only with gated.
         public GatedScenes? Gate { get; private set; }
 
-        public static async Task<Harness> StartAsync(string directory, bool gated = false, string[]? capabilities = null)
+        public static async Task<Harness> StartAsync(
+            string directory,
+            bool gated = false,
+            string[]? capabilities = null
+        )
         {
             var harness = new Harness();
-            var runtime = new AgentRuntimeManager(new AgentTabTestBridge(), new AgentThreadStore(Path.Combine(directory, "agents")),
-                new AgentBinaryLocator(probeVersions: false));
+            var runtime = new AgentRuntimeManager(
+                new AgentTabTestBridge(),
+                new AgentThreadStore(Path.Combine(directory, "agents")),
+                new AgentBinaryLocator(probeVersions: false)
+            );
             harness._owned.Add(runtime);
             var api = RemoteTestPhone.CreateApi();
             harness._owned.Add(api);
-            var sources = new AppRemoteProjectSources(BeutlApplication.Current, TestShell.Configuration.ViewConfig, runtime,
-                TestShell.Project.Sessions.Ledger, TestShell.CreateRenderServices(), TestShell.Configuration.EditorConfig,
-                api, TestShell.Configuration);
+            var sources = new AppRemoteProjectSources(
+                BeutlApplication.Current,
+                TestShell.Configuration.ViewConfig,
+                runtime,
+                TestShell.Project.Sessions.Ledger,
+                TestShell.CreateRenderServices(),
+                TestShell.Configuration.EditorConfig,
+                api,
+                TestShell.Configuration
+            );
             IRemoteProjectSources projects = sources;
             if (gated)
                 projects = harness.Gate = new GatedScenes(sources);
-            harness.Service = new RemoteControlService(api, TestShell.Notifications, Path.Combine(directory, "remote"), projects);
+            harness.Service = new RemoteControlService(
+                api,
+                TestShell.Notifications,
+                Path.Combine(directory, "remote"),
+                projects
+            );
             harness._owned.Insert(0, harness.Service);
             var phone = RemoteIdentity.Create();
             await RemoteTestPhone.StartAsync(harness.Service, phone);
-            var client = RemoteTestPhone.CreateClient(harness.Service, phone,
-                capabilities ?? [RemoteProjectMethods.Capability, RemotePlaybackMethods.Capability, RemotePlaybackMethods.ReducedCapability],
-                harness.OnNotification);
+            var client = RemoteTestPhone.CreateClient(
+                harness.Service,
+                phone,
+                capabilities
+                    ??
+                    [
+                        RemoteProjectMethods.Capability,
+                        RemotePlaybackMethods.Capability,
+                        RemotePlaybackMethods.ReducedCapability,
+                    ],
+                harness.OnNotification
+            );
             harness._owned.Insert(0, client);
             harness.Connection = await RemoteTestPhone.ConnectAsync(harness.Service, client);
             return harness;
@@ -796,7 +1130,8 @@ public sealed class RemotePlaybackTests
 
         private void OnNotification(RemoteSession session, string method, JsonElement? parameters)
         {
-            if (parameters is not { } element) return;
+            if (parameters is not { } element)
+                return;
             if (method == RemotePlaybackMethods.Changed)
                 _changes.Enqueue(element.Deserialize<RemotePlaybackState>(RemoteJson.Options)!);
             else if (method == RemotePlaybackMethods.Signal)
@@ -805,28 +1140,41 @@ public sealed class RemotePlaybackTests
 
         public async Task<RemotePreviewSignal> WaitForSignalAsync(Func<RemotePreviewSignal, bool> match)
         {
-            await HeadlessTestHelpers.WaitUntilAsync(() => _signals.Any(match), RemoteTestPhone.Timeout, "No such signal arrived.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => _signals.Any(match),
+                RemoteTestPhone.Timeout,
+                "No such signal arrived."
+            );
             return _signals.First(match);
         }
 
         public async Task<RemotePlaybackState> WaitForChangeAsync(Func<RemotePlaybackState, bool> match)
         {
-            await HeadlessTestHelpers.WaitUntilAsync(() => _changes.Any(match), RemoteTestPhone.Timeout, "No such playback/changed arrived.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => _changes.Any(match),
+                RemoteTestPhone.Timeout,
+                "No such playback/changed arrived."
+            );
             return _changes.Last(match);
         }
 
-        public async Task<IReadOnlyList<RemoteProject>> ListAsync()
-            => (await RequestAsync<RemoteProjectList>(RemoteProjectMethods.List, null)).Projects;
+        public async Task<IReadOnlyList<RemoteProject>> ListAsync() =>
+            (await RequestAsync<RemoteProjectList>(RemoteProjectMethods.List, null)).Projects;
 
-        public Task<RemoteProjectOpened> OpenAsync(string id)
-            => RequestAsync<RemoteProjectOpened>(RemoteProjectMethods.Open, new RemoteProjectOpenParams(id));
+        public Task<RemoteProjectOpened> OpenAsync(string id) =>
+            RequestAsync<RemoteProjectOpened>(RemoteProjectMethods.Open, new RemoteProjectOpenParams(id));
 
-        public Task CloseAsync(string id) => RequestAsync<JsonElement?>(RemoteProjectMethods.Close, new RemoteProjectCloseParams(id));
+        public Task CloseAsync(string id) =>
+            RequestAsync<JsonElement?>(RemoteProjectMethods.Close, new RemoteProjectCloseParams(id));
 
         public async Task<T> RequestAsync<T>(string method, object? parameters)
         {
-            JsonElement? element = parameters is null ? null : JsonSerializer.SerializeToElement(parameters, RemoteJson.Options);
-            JsonElement result = await Connection.Session.RequestAsync(method, element).WaitAsync(RemoteTestPhone.Timeout);
+            JsonElement? element = parameters is null
+                ? null
+                : JsonSerializer.SerializeToElement(parameters, RemoteJson.Options);
+            JsonElement result = await Connection
+                .Session.RequestAsync(method, element)
+                .WaitAsync(RemoteTestPhone.Timeout);
             return result.Deserialize<T>(RemoteJson.Options)!;
         }
 
@@ -839,11 +1187,15 @@ public sealed class RemotePlaybackTests
 
     // The app's sources, with scene lookups that wait while held.
     private sealed class GatedScenes(AppRemoteProjectSources inner)
-        : IRemoteProjectSources, IRemoteProjectLoader, IRemoteSceneSource, IDisposable
+        : IRemoteProjectSources,
+            IRemoteProjectLoader,
+            IRemoteSceneSource,
+            IDisposable
     {
         private TaskCompletionSource? _release;
 
-        public TaskCompletionSource Entered { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Entered { get; private set; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public void Hold()
         {
@@ -865,7 +1217,11 @@ public sealed class RemotePlaybackTests
             remove => inner.ProjectUnloaded -= value;
         }
 
-        public async Task<RemotePlaybackScene?> FindSceneAsync(string projectFile, string? scenePath, CancellationToken cancellationToken)
+        public async Task<RemotePlaybackScene?> FindSceneAsync(
+            string projectFile,
+            string? scenePath,
+            CancellationToken cancellationToken
+        )
         {
             if (_release is { } release)
             {
@@ -875,8 +1231,8 @@ public sealed class RemotePlaybackTests
             return await inner.FindSceneAsync(projectFile, scenePath, cancellationToken);
         }
 
-        public Task<RemoteLoadedProject> LoadAsync(string projectFile, CancellationToken cancellationToken)
-            => inner.LoadAsync(projectFile, cancellationToken);
+        public Task<RemoteLoadedProject> LoadAsync(string projectFile, CancellationToken cancellationToken) =>
+            inner.LoadAsync(projectFile, cancellationToken);
 
         public Task<IReadOnlyList<string>> GetRecentProjectsAsync() => inner.GetRecentProjectsAsync();
 
@@ -884,8 +1240,10 @@ public sealed class RemotePlaybackTests
 
         public IReadOnlyList<AgentThreadActivity> GetActiveThreads() => inner.GetActiveThreads();
 
-        public Task<IReadOnlyList<AgentThreadMetadata>> ListThreadsAsync(string projectFile, CancellationToken cancellationToken)
-            => inner.ListThreadsAsync(projectFile, cancellationToken);
+        public Task<IReadOnlyList<AgentThreadMetadata>> ListThreadsAsync(
+            string projectFile,
+            CancellationToken cancellationToken
+        ) => inner.ListThreadsAsync(projectFile, cancellationToken);
 
         public string GetThumbnailPath(string projectFile) => inner.GetThumbnailPath(projectFile);
 

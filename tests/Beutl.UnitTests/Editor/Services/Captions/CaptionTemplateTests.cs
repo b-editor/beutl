@@ -22,12 +22,10 @@ public class CaptionTemplateTests
         var fontFamily = new FontFamily("Noto Sans JP");
         CaptionTemplate template = CaptionTemplateDefaults.CreateDefaultText(
             "Default",
-            new DefaultTextCaptionElementFactory(fontFamily));
+            new DefaultTextCaptionElementFactory(fontFamily)
+        );
         var cue = new CaptionCue(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1.2), "Hello");
-        var context = new CaptionElementContext(
-            layer: 3,
-            elementName: "Caption",
-            defaultPosition: new Point(0, 240));
+        var context = new CaptionElementContext(layer: 3, elementName: "Caption", defaultPosition: new Point(0, 240));
 
         ElementDescription description = CreateElements(template, cue, context).Single();
         TextBlock text = CreateTextBlock(description);
@@ -58,11 +56,7 @@ public class CaptionTemplateTests
             FontWeight = { Value = FontWeight.Bold },
             Pen =
             {
-                Value = new Pen
-                {
-                    Brush = { Value = Brushes.Black },
-                    Thickness = { Value = 4 },
-                }
+                Value = new Pen { Brush = { Value = Brushes.Black }, Thickness = { Value = 4 } },
             },
             Transform = { Value = new TranslateTransform(120, 300) },
             FilterEffect = { Value = new Blur { Sigma = { Value = new Size(2, 3) } } },
@@ -73,12 +67,18 @@ public class CaptionTemplateTests
         CaptionTemplate template = TextBlockCaptionTemplateAdapter.TryCreate(item)!;
         var context = new CaptionElementContext(4, "Caption", new Point(0, 200));
 
-        ElementDescription firstDescription = CreateElements(template,
-            new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(1), "First"),
-            context).Single();
-        ElementDescription secondDescription = CreateElements(template,
-            new CaptionCue(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), "Second"),
-            context).Single();
+        ElementDescription firstDescription = CreateElements(
+                template,
+                new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(1), "First"),
+                context
+            )
+            .Single();
+        ElementDescription secondDescription = CreateElements(
+                template,
+                new CaptionCue(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), "Second"),
+                context
+            )
+            .Single();
         TextBlock first = CreateTextBlock(firstDescription);
         TextBlock second = CreateTextBlock(secondDescription);
 
@@ -144,13 +144,18 @@ public class CaptionTemplateTests
     {
         foreach (TextBlock text in CreateCaptionObjects("<i>one</i> <name>"))
         {
-            using TextBlock.Resource resource = text.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+            using TextBlock.Resource resource = text.ToResource(
+                new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+            );
             TextElements elements = resource.GetTextElements();
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(elements.Single(element => element.Text == "one").FontStyle, Is.EqualTo(FontStyle.Italic));
-                Assert.That(elements.Single(element => element.Text == "<name>").FontStyle, Is.EqualTo(FontStyle.Normal));
+                Assert.That(
+                    elements.Single(element => element.Text == "<name>").FontStyle,
+                    Is.EqualTo(FontStyle.Normal)
+                );
             }
         }
     }
@@ -162,9 +167,11 @@ public class CaptionTemplateTests
         var context = new CaptionElementContext(0, "Caption");
         CaptionTemplate defaultTemplate = CaptionTemplateDefaults.CreateDefaultText(
             "Default",
-            new DefaultTextCaptionElementFactory(TypefaceProvider.Typeface().FontFamily));
+            new DefaultTextCaptionElementFactory(TypefaceProvider.Typeface().FontFamily)
+        );
         CaptionTemplate savedTemplate = TextBlockCaptionTemplateAdapter.TryCreate(
-            ObjectTemplateItem.CreateFromInstance(new TextBlock(), "Saved"))!;
+            ObjectTemplateItem.CreateFromInstance(new TextBlock(), "Saved")
+        )!;
 
         yield return CreateTextBlock(CreateElements(defaultTemplate, cue, context).Single());
         yield return CreateTextBlock(CreateElements(savedTemplate, cue, context).Single());
@@ -172,7 +179,9 @@ public class CaptionTemplateTests
 
     private static string GetDrawnText(TextBlock text)
     {
-        using TextBlock.Resource resource = text.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using TextBlock.Resource resource = text.ToResource(
+            new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+        );
         return string.Concat(resource.GetTextElements().Select(element => element.Text));
     }
 
@@ -194,7 +203,8 @@ public class CaptionTemplateTests
             new CaptionTemplateId("beutl.tests.bilingual"),
             "Bilingual",
             factory,
-            DefaultCaptionPlacementPolicy.Instance);
+            DefaultCaptionPlacementPolicy.Instance
+        );
         var cue = new CaptionCue(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4), "Hello");
         var context = new CaptionElementContext(6, "Caption", new Point(0, 180));
 
@@ -209,7 +219,8 @@ public class CaptionTemplateTests
             Assert.That(descriptions[1].Position, Is.EqualTo(context.DefaultPosition));
             Assert.That(
                 descriptions.Select(item => CreateTextBlock(item).Text.Value),
-                Is.EqualTo(new[] { "Hello", "Hello translation" }));
+                Is.EqualTo(new[] { "Hello", "Hello translation" })
+            );
         });
     }
 
@@ -220,12 +231,16 @@ public class CaptionTemplateTests
             new CaptionTemplateId("beutl.tests.origin"),
             "Origin",
             new ExplicitOriginFactory(),
-            DefaultCaptionPlacementPolicy.Instance);
+            DefaultCaptionPlacementPolicy.Instance
+        );
         var context = new CaptionElementContext(0, "Caption", new Point(100, 200));
 
-        ElementDescription description = CreateElements(template,
-            new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(1), "Text"),
-            context).Single();
+        ElementDescription description = CreateElements(
+                template,
+                new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(1), "Text"),
+                context
+            )
+            .Single();
 
         Assert.That(description.Position, Is.EqualTo(new Point(0, 0)));
     }
@@ -239,11 +254,15 @@ public class CaptionTemplateTests
             new CaptionTemplateId("beutl.tests.batch-placement"),
             "Batch placement",
             new BatchPlacementFactory(),
-            DefaultCaptionPlacementPolicy.Instance);
+            DefaultCaptionPlacementPolicy.Instance
+        );
 
-        ElementDescription description = CreateElements(template,
-            new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(1), "Text"),
-            new CaptionElementContext(0, "Caption")).Single();
+        ElementDescription description = CreateElements(
+                template,
+                new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(1), "Text"),
+                new CaptionElementContext(0, "Caption")
+            )
+            .Single();
 
         Assert.Multiple(() =>
         {
@@ -261,29 +280,33 @@ public class CaptionTemplateTests
             new CaptionTemplateId("beutl.tests.null-factory"),
             "Null factory item",
             new NullItemFactory(),
-            PreserveCaptionPlacementPolicy.Instance);
+            PreserveCaptionPlacementPolicy.Instance
+        );
         CaptionTemplate nullPlacementTemplate = CaptionTemplateRegistryTests.CreateTemplate(
             new CaptionTemplateId("beutl.tests.null-placement"),
             "Null placement item",
             new DefaultTextCaptionElementFactory(FontFamily.Default),
-            new NullPlacementPolicy());
+            new NullPlacementPolicy()
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 () => CreateElements(nullFactoryTemplate, cue, context),
-                Throws.InvalidOperationException.With.Message.Contains("null element description"));
+                Throws.InvalidOperationException.With.Message.Contains("null element description")
+            );
             Assert.That(
                 () => CreateElements(nullPlacementTemplate, cue, context),
-                Throws.InvalidOperationException.With.Message.Contains("placement returned null"));
+                Throws.InvalidOperationException.With.Message.Contains("placement returned null")
+            );
         });
     }
 
     private static IReadOnlyList<ElementDescription> CreateElements(
         CaptionTemplate template,
         CaptionCue cue,
-        CaptionElementContext context)
-        => template.CreateElements(cue, context);
+        CaptionElementContext context
+    ) => template.CreateElements(cue, context);
 
     private static TextBlock CreateTextBlock(ElementDescription description) =>
         (TextBlock)((ElementSource.EngineObject)description.Source).Factory();
@@ -292,9 +315,7 @@ public class CaptionTemplateTests
     {
         public CaptionCue? ReceivedCue { get; private set; }
 
-        public IReadOnlyList<ElementDescription> CreateElements(
-            CaptionCue cue,
-            CaptionElementContext context)
+        public IReadOnlyList<ElementDescription> CreateElements(CaptionCue cue, CaptionElementContext context)
         {
             ReceivedCue = cue;
             return
@@ -302,35 +323,26 @@ public class CaptionTemplateTests
                 context.CreateDescription(
                     cue,
                     () => new TextBlock { Text = { Value = cue.Text } },
-                    position: new Point(20, 30)),
+                    position: new Point(20, 30)
+                ),
                 context.CreateDescription(
                     cue,
                     () => new TextBlock { Text = { Value = cue.Text + " translation" } },
-                    layerOffset: 1),
+                    layerOffset: 1
+                ),
             ];
         }
     }
 
     private sealed class ExplicitOriginFactory : ICaptionElementFactory
     {
-        public IReadOnlyList<ElementDescription> CreateElements(
-            CaptionCue cue,
-            CaptionElementContext context)
-            =>
-            [
-                context.CreateDescription(
-                    cue,
-                    () => new TextBlock(),
-                    position: new Point(0, 0)),
-            ];
+        public IReadOnlyList<ElementDescription> CreateElements(CaptionCue cue, CaptionElementContext context) =>
+            [context.CreateDescription(cue, () => new TextBlock(), position: new Point(0, 0))];
     }
 
     private sealed class BatchPlacementFactory : ICaptionElementFactory
     {
-        public IReadOnlyList<ElementDescription> CreateElements(
-            CaptionCue cue,
-            CaptionElementContext context)
-            =>
+        public IReadOnlyList<ElementDescription> CreateElements(CaptionCue cue, CaptionElementContext context) =>
             [
                 context.CreateDescription(cue, () => new TextBlock()) with
                 {
@@ -342,10 +354,8 @@ public class CaptionTemplateTests
 
     private sealed class NullItemFactory : ICaptionElementFactory
     {
-        public IReadOnlyList<ElementDescription> CreateElements(
-            CaptionCue cue,
-            CaptionElementContext context)
-            => [null!];
+        public IReadOnlyList<ElementDescription> CreateElements(CaptionCue cue, CaptionElementContext context) =>
+            [null!];
     }
 
     private sealed class NullPlacementPolicy : ICaptionPlacementPolicy
@@ -354,7 +364,7 @@ public class CaptionTemplateTests
             CaptionCue cue,
             CaptionElementContext context,
             CaptionElementPlacement placement,
-            int elementIndex)
-            => null!;
+            int elementIndex
+        ) => null!;
     }
 }

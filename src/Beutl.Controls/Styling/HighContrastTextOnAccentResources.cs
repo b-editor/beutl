@@ -20,8 +20,10 @@ internal sealed class HighContrastTextOnAccentResources : ResourceProvider, IThe
     public override bool TryGetResource(object key, ThemeVariant? theme, out object? value)
     {
         _keys ??= [.. ((IResourceDictionary)AvaloniaXamlLoader.Load(s_source)).Keys];
-        if (_keys.Contains(key)
-            && Application.Current?.Styles.OfType<FluentAvaloniaTheme>().FirstOrDefault() is { } fluent)
+        if (
+            _keys.Contains(key)
+            && Application.Current?.Styles.OfType<FluentAvaloniaTheme>().FirstOrDefault() is { } fluent
+        )
         {
             return fluent.TryGetResource(key, theme, out value);
         }

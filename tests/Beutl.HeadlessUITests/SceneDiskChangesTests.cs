@@ -54,14 +54,26 @@ public sealed class SceneDiskChangesTests
         if (HeadlessCapture.IsRequested)
         {
             var bar = new NotificationServiceHandler().BuildInfoBar(ask, new TaskCompletionSource(), () => { });
-            var window = new Avalonia.Controls.Window { Content = bar, Width = 380, Height = 200 };
+            var window = new Avalonia.Controls.Window
+            {
+                Content = bar,
+                Width = 380,
+                Height = 200,
+            };
             try
             {
                 window.Show();
-                await HeadlessTestHelpers.WaitUntilAsync(() => { HeadlessTestHelpers.Render(); return bar.Opacity == 1; });
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return bar.Opacity == 1;
+                });
                 HeadlessCapture.SaveIfRequested(window, nameof(SceneDiskChangesTests), "project-conflict");
             }
-            finally { window.Close(); }
+            finally
+            {
+                window.Close();
+            }
         }
 
         // The answer must not overwrite a subsequent edit that was never shown.
@@ -97,8 +109,11 @@ public sealed class SceneDiskChangesTests
         Assert.That(original.Items.Single(), Is.SameAs(scene));
         Notification ask = notices.All.Single(note => note.Title == Strings.ChangedOnDisk);
         ask.Actions!.Single(action => action.Text == Strings.ReadAgainFromDisk).Callback();
-        await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.Project.CurrentProject.Value is { } current
-            && current != original && TestShell.Project.CurrentTransition is null);
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            TestShell.Project.CurrentProject.Value is { } current
+            && current != original
+            && TestShell.Project.CurrentTransition is null
+        );
 
         Project reopened = TestShell.Project.CurrentProject.Value!;
         Assert.That(reopened.Items.Single().Uri, Is.EqualTo(added.Uri));
@@ -166,8 +181,10 @@ public sealed class SceneDiskChangesTests
             Assert.That(scene.Name.Value, Is.EqualTo(before));
             Assert.That(scene.Duration.Value, Is.EqualTo(edited));
             Assert.That(asked.Type, Is.EqualTo(NotificationType.Warning));
-            Assert.That(asked.Actions?.Select(action => action.Text),
-                Is.EqualTo(new[] { Strings.ReadAgainFromDisk, Strings.OverwriteOnDisk }));
+            Assert.That(
+                asked.Actions?.Select(action => action.Text),
+                Is.EqualTo(new[] { Strings.ReadAgainFromDisk, Strings.OverwriteOnDisk })
+            );
         });
 
         asked.Actions![0].Callback();
@@ -199,7 +216,9 @@ public sealed class SceneDiskChangesTests
 
         asked.Actions![1].Callback();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value == edited, TimeSpan.FromSeconds(10));
+            () => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value == edited,
+            TimeSpan.FromSeconds(10)
+        );
 
         Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Name.Value, Is.Not.EqualTo("written outside"));
     }
@@ -222,7 +241,10 @@ public sealed class SceneDiskChangesTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(notifications.All.Select(notification => notification.Title), Has.No.Member(Strings.ChangedOnDisk));
+            Assert.That(
+                notifications.All.Select(notification => notification.Title),
+                Has.No.Member(Strings.ChangedOnDisk)
+            );
             Assert.That(scene.Duration.Value, Is.EqualTo(edited));
         });
         Assert.That(await editor.SaveAsync(), Is.True);
@@ -247,9 +269,11 @@ public sealed class SceneDiskChangesTests
         {
             Assert.That(scene.Name.Value, Is.EqualTo(before));
             Assert.That(
-                notifications.All.Where(notification => notification.Title == Strings.ChangedOnDisk)
+                notifications
+                    .All.Where(notification => notification.Title == Strings.ChangedOnDisk)
                     .Select(notification => notification.Type),
-                Is.EqualTo(new[] { NotificationType.Warning }));
+                Is.EqualTo(new[] { NotificationType.Warning })
+            );
         });
     }
 
@@ -283,7 +307,9 @@ public sealed class SceneDiskChangesTests
         HeadlessTestHelpers.Settle();
         notifications.All.Single(notification => notification.Title == Strings.ChangedOnDisk).Actions![1].Callback();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value == edited, TimeSpan.FromSeconds(10));
+            () => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value == edited,
+            TimeSpan.FromSeconds(10)
+        );
 
         Assert.That(NameIn(element.Uri!.LocalPath), Is.Not.EqualTo("written outside"));
     }
@@ -307,7 +333,10 @@ public sealed class SceneDiskChangesTests
         {
             Assert.That(saved, Is.False);
             Assert.That(File.Exists(element.Uri!.LocalPath), Is.False);
-            Assert.That(notifications.All.Select(notification => notification.Title), Has.Member(Strings.ChangedOnDisk));
+            Assert.That(
+                notifications.All.Select(notification => notification.Title),
+                Has.Member(Strings.ChangedOnDisk)
+            );
         });
     }
 
@@ -473,8 +502,16 @@ public sealed class SceneDiskChangesTests
     private static async Task<(string File, Scene Scene, EditViewModel Editor)> OpenProjectAsync(string name)
     {
         await TestReset.ResetShellAsync();
-        Project project = (await TestShell.Project.CreateProject(
-            320, 180, new Rational(30), 44100, name, TestShell.NewWorkspace($"scene-disk-{name}")))!;
+        Project project = (
+            await TestShell.Project.CreateProject(
+                320,
+                180,
+                new Rational(30),
+                44100,
+                name,
+                TestShell.NewWorkspace($"scene-disk-{name}")
+            )
+        )!;
         Scene scene = project.Items.OfType<Scene>().Single();
         TestShell.Editor.ActivateTabItem(scene);
         HeadlessTestHelpers.Settle();
@@ -484,7 +521,14 @@ public sealed class SceneDiskChangesTests
 
     private static async Task ShowAnotherProjectAsync(string name)
     {
-        await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, name, TestShell.NewWorkspace($"scene-disk-{name}"));
+        await TestShell.Project.CreateProject(
+            320,
+            180,
+            new Rational(30),
+            44100,
+            name,
+            TestShell.NewWorkspace($"scene-disk-{name}")
+        );
         HeadlessTestHelpers.Settle();
     }
 

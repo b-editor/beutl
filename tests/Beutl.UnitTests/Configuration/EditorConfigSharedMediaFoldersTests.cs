@@ -49,9 +49,15 @@ public class EditorConfigSharedMediaFoldersTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(folders.Locations["footage"], Is.EqualTo(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder))));
+            Assert.That(
+                folders.Locations["footage"],
+                Is.EqualTo(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)))
+            );
             Assert.That(folders.DefaultRoot, Is.EqualTo(SharedMediaFolders.Default.DefaultRoot));
-            Assert.That(folders.GetLocation("other"), Is.EqualTo(Path.Combine(SharedMediaFolders.Default.DefaultRoot, "other")));
+            Assert.That(
+                folders.GetLocation("other"),
+                Is.EqualTo(Path.Combine(SharedMediaFolders.Default.DefaultRoot, "other"))
+            );
         });
     }
 }

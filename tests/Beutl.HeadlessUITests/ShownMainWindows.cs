@@ -42,8 +42,10 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         _asInApp = asInApp;
         _restoreSettings = KeepSettings();
         Runtime = new AppRuntime(
-            asInApp ? new ApplicationServices(this) : TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId,
-            _ => Log.Add(Runtime!.IsRestartRequested ? "hand-off of a restart" : "hand-off"));
+            asInApp ? new ApplicationServices(this) : TestShell.MainViewModel.AppServices,
+            TestShell.MainViewModel.SessionId,
+            _ => Log.Add(Runtime!.IsRestartRequested ? "hand-off of a restart" : "hand-off")
+        );
         Runtime.ExtensionProvider.AddExtensions(0, LoadPrimitiveExtensionTask.PrimitiveExtensions);
         // Before a view attaches the keys, as the app registers the commands while it starts.
         if (withKeys)
@@ -51,7 +53,13 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         TrackWindows(Lifetime);
         Runtime.RegisterExitHandler(Lifetime);
         Lifetime.ShutdownRequested += OnShutdownRequested;
-        Windows = new MainWindows(Runtime, Lifetime, CreateWindow, keepAwake ?? (static _ => Disposable.Empty), CreateSceneWindow);
+        Windows = new MainWindows(
+            Runtime,
+            Lifetime,
+            CreateWindow,
+            keepAwake ?? (static _ => Disposable.Empty),
+            CreateSceneWindow
+        );
         if (asInApp)
             Runtime.LastUsedWindowChanged += _ => FollowMainWindow();
     }
@@ -63,8 +71,8 @@ internal sealed class ShownMainWindows : IAsyncDisposable
     public ClassicDesktopStyleApplicationLifetime Lifetime { get; } = new();
 
     // Those of the application, with asInApp.
-    public TutorialServiceHandler Tutorials
-        => (TutorialServiceHandler)Runtime.AppServices.GetRequiredService<ITutorialService>();
+    public TutorialServiceHandler Tutorials =>
+        (TutorialServiceHandler)Runtime.AppServices.GetRequiredService<ITutorialService>();
 
     // What happens on the way out, in the order it happens. "exit" is the end of the process.
     public List<string> Log { get; } = [];
@@ -83,8 +91,13 @@ internal sealed class ShownMainWindows : IAsyncDisposable
     // application the services that App has for it, whose notifications and tutorials are those of the shell otherwise.
     // withKeys gives the windows the commands of a main window, for their keys, their palette and their commands to run.
     public static async Task<ShownMainWindows> StartAsync(
-        int count, bool withViews = false, Func<EditorService, IDisposable>? keepAwake = null, bool usesFirst = true,
-        bool asInApp = false, bool withKeys = false)
+        int count,
+        bool withViews = false,
+        Func<EditorService, IDisposable>? keepAwake = null,
+        bool usesFirst = true,
+        bool asInApp = false,
+        bool withKeys = false
+    )
     {
         await TestReset.ResetShellAsync();
         var windows = new ShownMainWindows(withViews, asInApp, keepAwake, withKeys);
@@ -125,7 +138,8 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         return viewModel;
     }
 
-    public Window WindowOf(MainViewModel viewModel) => _opened.Single(window => ReferenceEquals(window.ViewModel, viewModel)).Window;
+    public Window WindowOf(MainViewModel viewModel) =>
+        _opened.Single(window => ReferenceEquals(window.ViewModel, viewModel)).Window;
 
     // The user goes to the window.
     public void Use(MainViewModel viewModel) => Activate(WindowOf(viewModel));
@@ -152,12 +166,14 @@ internal sealed class ShownMainWindows : IAsyncDisposable
     }
 
     // The titles of the notifications that the window shows, also of those in the list behind its bell.
-    public string?[] NotificationsIn(MainViewModel viewModel)
-        => MainWindows.FindMainView(WindowOf(viewModel)) is { } view
+    public string?[] NotificationsIn(MainViewModel viewModel) =>
+        MainWindows.FindMainView(WindowOf(viewModel)) is { } view
             ?
             [
-                .. view.NotificationPanel.Children.Concat(view.HiddenNotificationPanel.Children)
-                    .OfType<FAInfoBar>().Select(static bar => bar.Title),
+                .. view
+                    .NotificationPanel.Children.Concat(view.HiddenNotificationPanel.Children)
+                    .OfType<FAInfoBar>()
+                    .Select(static bar => bar.Title),
             ]
             : [];
 
@@ -178,8 +194,8 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         _opened.RemoveAll(window => ReferenceEquals(window.ViewModel, viewModel));
     }
 
-    public Task WaitForAsync(string entry)
-        => HeadlessTestHelpers.WaitUntilAsync(() => Log.Contains(entry), s_timeout, $"'{entry}' is missing.");
+    public Task WaitForAsync(string entry) =>
+        HeadlessTestHelpers.WaitUntilAsync(() => Log.Contains(entry), s_timeout, $"'{entry}' is missing.");
 
     // Once its close is accepted, the window takes until the returned task is completed to drain, as one does whose editor
     // cancels its background work and waits for it.
@@ -210,21 +226,28 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         var context = new Mock<IOutputContext>();
         context.Setup(c => c.Object).Returns(new Scene { Uri = new Uri($"file:///{scene}.scene") });
         context.Setup(c => c.Name).Returns(new ReactivePropertySlim<string>("Default"));
-        context.Setup(c => c.RunAsync(It.IsAny<CancellationToken>()))
+        context
+            .Setup(c => c.RunAsync(It.IsAny<CancellationToken>()))
             .Returns<CancellationToken>(token => Task.Delay(Timeout.Infinite, token));
-        var output = new OutputProfileItem(context.Object, Mock.Of<IEditorContext>(), viewModel.EditorService.ActiveWorkspace.Value);
+        var output = new OutputProfileItem(
+            context.Object,
+            Mock.Of<IEditorContext>(),
+            viewModel.EditorService.ActiveWorkspace.Value
+        );
         Assert.That(output.TryStart(out Task? execution), Is.True);
         _exports.Add((output, execution!));
         return output;
     }
 
     // While the returned object is not disposed, the scenes and projects cannot be saved.
-    public static IDisposable FailToSave(params CoreObject[] documents)
-        => StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step == StorageWriteStep.Replace && documents.Any(document => path == document.Uri!.LocalPath))
-                throw new IOException("save failed");
-        });
+    public static IDisposable FailToSave(params CoreObject[] documents) =>
+        StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step == StorageWriteStep.Replace && documents.Any(document => path == document.Uri!.LocalPath))
+                    throw new IOException("save failed");
+            }
+        );
 
     private Window CreateWindow()
     {
@@ -263,10 +286,16 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         bool autoSaveSuppressed = EditViewModel.IsAutoSaveSuppressedForTesting;
         EditViewModel.IsAutoSaveSuppressedForTesting = true;
         ViewConfig view = TestShell.Configuration.ViewConfig;
-        string[] recentProjects = [.. view.RecentProjects], recentFiles = [.. view.RecentFiles];
+        string[] recentProjects = [.. view.RecentProjects],
+            recentFiles = [.. view.RecentFiles];
         string[] windowProjects = [.. view.WindowProjectFiles];
-        var old = (view.LastOpenedProjectFile.Value, view.IsProjectListExpanded.Value,
-            view.WindowPosition.Value, view.WindowSize.Value, view.IsWindowMaximized.Value);
+        var old = (
+            view.LastOpenedProjectFile.Value,
+            view.IsProjectListExpanded.Value,
+            view.WindowPosition.Value,
+            view.WindowSize.Value,
+            view.IsWindowMaximized.Value
+        );
         view.RecentProjects.Clear();
         (view.WindowPosition.Value, view.WindowSize.Value, view.IsWindowMaximized.Value) = (null, null, false);
         return () =>
@@ -276,8 +305,13 @@ internal sealed class ShownMainWindows : IAsyncDisposable
             view.RecentProjects.Replace(recentProjects);
             view.RecentFiles.Replace(recentFiles);
             view.WindowProjectFiles.Replace(windowProjects);
-            (view.LastOpenedProjectFile.Value, view.IsProjectListExpanded.Value,
-                view.WindowPosition.Value, view.WindowSize.Value, view.IsWindowMaximized.Value) = old;
+            (
+                view.LastOpenedProjectFile.Value,
+                view.IsProjectListExpanded.Value,
+                view.WindowPosition.Value,
+                view.WindowSize.Value,
+                view.IsWindowMaximized.Value
+            ) = old;
         };
     }
 
@@ -301,8 +335,11 @@ internal sealed class ShownMainWindows : IAsyncDisposable
             foreach ((OutputProfileItem output, Task execution) in _exports)
             {
                 output.Cancel();
-                await execution.WaitAsync(s_timeout)
-                    .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+                await execution
+                    .WaitAsync(s_timeout)
+                    .ConfigureAwait(
+                        ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext
+                    );
             }
 
             foreach ((MainViewModel viewModel, Window window) in _opened)
@@ -337,15 +374,18 @@ internal sealed class ShownMainWindows : IAsyncDisposable
     // Those that App makes for the application, which are not for a window. The rest is the shell's.
     private sealed class ApplicationServices(ShownMainWindows windows) : IServiceProvider
     {
-        private readonly NotificationService _notifications
-            = new(new NotificationServiceHandler(() => windows.Windows.FindLastUsedView()));
-        private readonly TutorialServiceHandler _tutorials = new(new TutorialConfig(), () => windows.Runtime.LastUsedWindow);
+        private readonly NotificationService _notifications = new(
+            new NotificationServiceHandler(() => windows.Windows.FindLastUsedView())
+        );
+        private readonly TutorialServiceHandler _tutorials = new(new TutorialConfig(), () =>
+            windows.Runtime.LastUsedWindow
+        );
 
-        public object? GetService(Type serviceType)
-            => serviceType == typeof(INotificationService) ? _notifications
-                : serviceType == typeof(ITutorialService) ? _tutorials
-                : serviceType == typeof(AppRuntime) ? windows.Runtime
-                : TestShell.MainViewModel.AppServices.GetService(serviceType);
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(INotificationService) ? _notifications
+            : serviceType == typeof(ITutorialService) ? _tutorials
+            : serviceType == typeof(AppRuntime) ? windows.Runtime
+            : TestShell.MainViewModel.AppServices.GetService(serviceType);
     }
 
     private sealed class DrainingEditor(Task drained) : IEditorContext
@@ -358,15 +398,15 @@ internal sealed class ShownMainWindows : IAsyncDisposable
 
         public object? GetService(Type serviceType) => TestShell.MainViewModel.AppServices.GetService(serviceType);
 
-        public T? FindToolTab<T>(Func<T, bool> condition) where T : IToolContext => default;
+        public T? FindToolTab<T>(Func<T, bool> condition)
+            where T : IToolContext => default;
 
-        public T? FindToolTab<T>() where T : IToolContext => default;
+        public T? FindToolTab<T>()
+            where T : IToolContext => default;
 
         public bool OpenToolTab(IToolContext item) => false;
 
-        public void CloseToolTab(IToolContext item)
-        {
-        }
+        public void CloseToolTab(IToolContext item) { }
 
         public async ValueTask DisposeAsync() => await drained;
     }

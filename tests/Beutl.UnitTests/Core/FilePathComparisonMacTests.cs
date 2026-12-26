@@ -24,14 +24,20 @@ public class FilePathComparisonMacTests
         {
             var context = new FilePathComparison.ResolutionContext(
                 _ => throw new AssertionException("An existing native entry must not enumerate its siblings."),
-                useNativeEntryNames: true);
+                useNativeEntryNames: true
+            );
             string expected = Path.Combine(context.ResolveCanonicalPath(root), "Target", "Café.bin");
             Assert.Multiple(() =>
             {
                 Assert.That(context.ResolveCanonicalPath(file), Is.EqualTo(expected));
-                Assert.That(context.ResolveCanonicalPath(Path.Combine(root, "alias", "..", "Café.bin")), Is.EqualTo(expected));
-                Assert.That(context.ResolveCanonicalPath(Path.Combine(root, "missing", "Untouched")),
-                    Is.EqualTo(Path.Combine(context.ResolveCanonicalPath(root), "missing", "Untouched")));
+                Assert.That(
+                    context.ResolveCanonicalPath(Path.Combine(root, "alias", "..", "Café.bin")),
+                    Is.EqualTo(expected)
+                );
+                Assert.That(
+                    context.ResolveCanonicalPath(Path.Combine(root, "missing", "Untouched")),
+                    Is.EqualTo(Path.Combine(context.ResolveCanonicalPath(root), "missing", "Untouched"))
+                );
             });
 
             string alternate = Path.Combine(root, "Target", "CAFÉ.BIN".Normalize(NormalizationForm.FormD));
@@ -41,15 +47,15 @@ public class FilePathComparisonMacTests
             }
 
             string hardLink = Path.Combine(root, "Target", "another.bin");
-            using var process = Process.Start(new ProcessStartInfo("/bin/ln")
-            {
-                UseShellExecute = false,
-                ArgumentList = { file, hardLink },
-            })!;
+            using var process = Process.Start(
+                new ProcessStartInfo("/bin/ln") { UseShellExecute = false, ArgumentList = { file, hardLink } }
+            )!;
             process.WaitForExit();
             Assert.That(process.ExitCode, Is.Zero);
-            Assert.That(context.ResolveCanonicalPath(hardLink),
-                Is.EqualTo(Path.Combine(context.ResolveCanonicalPath(root), "Target", "another.bin")));
+            Assert.That(
+                context.ResolveCanonicalPath(hardLink),
+                Is.EqualTo(Path.Combine(context.ResolveCanonicalPath(root), "Target", "another.bin"))
+            );
         }
         finally
         {
@@ -75,22 +81,36 @@ public class FilePathComparisonMacTests
     [TestCase("parent")]
     public void Invalid_native_name_buffers_are_rejected(string kind)
     {
-        byte[] buffer = CreateBuffer(kind switch
-        {
-            "empty" => "",
-            "embedded-null" => "a\0b",
-            "separator" => "a/b",
-            "parent" => "..",
-            _ => "filename",
-        });
+        byte[] buffer = CreateBuffer(
+            kind switch
+            {
+                "empty" => "",
+                "embedded-null" => "a\0b",
+                "separator" => "a/b",
+                "parent" => "..",
+                _ => "filename",
+            }
+        );
         switch (kind)
         {
-            case "negative-offset": BinaryPrimitives.WriteInt32LittleEndian(buffer.AsSpan(4), -1); break;
-            case "inside-header": BinaryPrimitives.WriteInt32LittleEndian(buffer.AsSpan(4), 0); break;
-            case "oversized-length": BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(8), uint.MaxValue); break;
-            case "oversized-buffer": BinaryPrimitives.WriteUInt32LittleEndian(buffer, uint.MaxValue); break;
-            case "missing-terminator": buffer[^1] = 1; break;
-            case "invalid-utf8": buffer[12] = 0xff; break;
+            case "negative-offset":
+                BinaryPrimitives.WriteInt32LittleEndian(buffer.AsSpan(4), -1);
+                break;
+            case "inside-header":
+                BinaryPrimitives.WriteInt32LittleEndian(buffer.AsSpan(4), 0);
+                break;
+            case "oversized-length":
+                BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(8), uint.MaxValue);
+                break;
+            case "oversized-buffer":
+                BinaryPrimitives.WriteUInt32LittleEndian(buffer, uint.MaxValue);
+                break;
+            case "missing-terminator":
+                buffer[^1] = 1;
+                break;
+            case "invalid-utf8":
+                buffer[12] = 0xff;
+                break;
         }
 
         Assert.That(FilePathComparison.DecodeMacEntryName(buffer), Is.Null);

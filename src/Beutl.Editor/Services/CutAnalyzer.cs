@@ -13,13 +13,15 @@ internal sealed record VideoCapture(
     double Speed,
     bool Loop,
     VideoDeinterlaceOptions Deinterlace,
-    Rational SceneFrameRate);
+    Rational SceneFrameRate
+);
 
 internal sealed class CutAnalyzer(DecoderRegistry decoders)
 {
     // Upper bound on scored samples. A stride keeps long clips bounded, and the minimum interval
     // still separates neighbouring cuts at the resulting sample spacing.
     private const int MaxSamples = 9000;
+
     // The lowest threshold the panel accepts. Strided pairs at or above it are decoded frame by
     // frame, so every selectable threshold gets cuts on the exact frame.
     private const double RefineFloor = 0.01;
@@ -28,28 +30,41 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
     private const int MaxSampleHeight = 90;
     private const int RequestedThumbnailHeight = 90;
 
-    internal Task<CutDetectionResult> AnalyzeClipAsync(VideoCapture capture, CancellationToken cancellationToken,
-        IProgress<int>? progress = null)
-        => Task.Run(() => AnalyzeClip(capture, cancellationToken, progress), cancellationToken);
+    internal Task<CutDetectionResult> AnalyzeClipAsync(
+        VideoCapture capture,
+        CancellationToken cancellationToken,
+        IProgress<int>? progress = null
+    ) => Task.Run(() => AnalyzeClip(capture, cancellationToken, progress), cancellationToken);
 
     // Times in the result are seconds of the file.
-    internal Task<CutDetectionResult> AnalyzeFileAsync(string path, MediaTime start, MediaTime? duration,
-        CancellationToken cancellationToken)
-        => Task.Run(() => AnalyzeFile(path, start, duration, cancellationToken), cancellationToken);
+    internal Task<CutDetectionResult> AnalyzeFileAsync(
+        string path,
+        MediaTime start,
+        MediaTime? duration,
+        CancellationToken cancellationToken
+    ) => Task.Run(() => AnalyzeFile(path, start, duration, cancellationToken), cancellationToken);
 
-    private CutDetectionResult AnalyzeClip(VideoCapture capture, CancellationToken cancellationToken,
-        IProgress<int>? progress)
+    private CutDetectionResult AnalyzeClip(
+        VideoCapture capture,
+        CancellationToken cancellationToken,
+        IProgress<int>? progress
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         using MediaReader reader = Open(capture.Path, capture.Deinterlace);
         (Rational rate, long frameCount) = VideoFileReader.ReadInfo(reader);
         // Rendering wraps a loop at the declared duration, so a loop keeps the declared frame count.
-        if (!capture.Loop) frameCount = VideoFileReader.CountReadableFrames(reader, frameCount, cancellationToken);
+        if (!capture.Loop)
+            frameCount = VideoFileReader.CountReadableFrames(reader, frameCount, cancellationToken);
         return Analyze(reader, rate, frameCount, capture, cancellationToken, progress);
     }
 
-    private CutDetectionResult AnalyzeFile(string path, MediaTime start, MediaTime? duration,
-        CancellationToken cancellationToken)
+    private CutDetectionResult AnalyzeFile(
+        string path,
+        MediaTime start,
+        MediaTime? duration,
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         VideoDeinterlaceOptions deinterlace = VideoDeinterlaceOptions.Default;
@@ -58,7 +73,11 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
         frameCount = VideoFileReader.CountReadableFrames(reader, frameCount, cancellationToken);
         MediaTime fileDuration = MediaTime.FromFrames(frameCount, rate);
         if (start >= fileDuration)
-            throw new ArgumentOutOfRangeException(nameof(start), start, "The window starts at or after the end of the file.");
+            throw new ArgumentOutOfRangeException(
+                nameof(start),
+                start,
+                "The window starts at or after the end of the file."
+            );
 
         long firstFrame = start.ToFrame(rate, MidpointRounding.ToNegativeInfinity);
         MediaTime windowStart = MediaTime.FromFrames(firstFrame, rate);
@@ -66,7 +85,8 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
         if (duration is { } length)
         {
             Int128 candidate = (Int128)start.Flicks + length.Flicks;
-            if (candidate < fileDuration.Flicks) end = new MediaTime((long)candidate);
+            if (candidate < fileDuration.Flicks)
+                end = new MediaTime((long)candidate);
         }
         long lastFrame = end.ToFrame(rate, MidpointRounding.ToPositiveInfinity);
         MediaTime windowEnd = MediaTime.FromFrames(lastFrame, rate);
@@ -77,27 +97,40 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
             1,
             false,
             deinterlace,
-            rate);
+            rate
+        );
         return Analyze(reader, rate, frameCount, capture, cancellationToken, progress: null);
     }
 
-    private MediaReader Open(string path, VideoDeinterlaceOptions deinterlace)
-        => MediaReader.Open(path, new MediaOptions(MediaMode.Video)
-        {
-            IsBackground = true,
-            PreferProxy = false,
-            Deinterlace = deinterlace,
-            // Decoders that can scale return a smaller frame; others are reduced while sampling.
-            VideoThumbnailHeight = RequestedThumbnailHeight,
-        }, decoders);
+    private MediaReader Open(string path, VideoDeinterlaceOptions deinterlace) =>
+        MediaReader.Open(
+            path,
+            new MediaOptions(MediaMode.Video)
+            {
+                IsBackground = true,
+                PreferProxy = false,
+                Deinterlace = deinterlace,
+                // Decoders that can scale return a smaller frame; others are reduced while sampling.
+                VideoThumbnailHeight = RequestedThumbnailHeight,
+            },
+            decoders
+        );
 
-    private static CutDetectionResult Analyze(MediaReader reader, Rational rate, long frameCount,
-        VideoCapture capture, CancellationToken cancellationToken, IProgress<int>? progress)
+    private static CutDetectionResult Analyze(
+        MediaReader reader,
+        Rational rate,
+        long frameCount,
+        VideoCapture capture,
+        CancellationToken cancellationToken,
+        IProgress<int>? progress
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         MediaTime sourceDuration = MediaTime.FromFrames(frameCount, rate);
         double speed = Math.Max(capture.Speed, 0.0001);
-        MediaTime sourceSpan = new((long)Math.Round(capture.ClipRange.Duration.Flicks * speed, MidpointRounding.AwayFromZero));
+        MediaTime sourceSpan = new(
+            (long)Math.Round(capture.ClipRange.Duration.Flicks * speed, MidpointRounding.AwayFromZero)
+        );
         long startFrame = capture.Offset.ToFrame(rate, MidpointRounding.AwayFromZero);
         MediaTime endSource = capture.Offset + sourceSpan;
         long endFrame;
@@ -186,7 +219,8 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
         long FrameAt(long offset)
         {
             long frame = startFrame + offset;
-            if (capture.Loop) return Wrap(frame, frameCount);
+            if (capture.Loop)
+                return Wrap(frame, frameCount);
             return Math.Min(frame, frameCount - 1);
         }
 
@@ -199,7 +233,8 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
                 throw new InvalidDataException(Strings.CutDetection_NoFrames);
             }
 
-            using (bitmap) return ComputeHistogram(bitmap.Value);
+            using (bitmap)
+                return ComputeHistogram(bitmap.Value);
         }
 
         // Scene time advances with source time; for a loop it keeps moving forward even though
@@ -208,8 +243,8 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
         {
             long frame = capture.Loop ? startFrame + offset : FrameAt(offset);
             MediaTime elapsed = MediaTime.FromFrames(frame, rate) - capture.Offset;
-            return capture.ClipRange.Start + new MediaTime((long)Math.Round(elapsed.Flicks / speed,
-                MidpointRounding.AwayFromZero));
+            return capture.ClipRange.Start
+                + new MediaTime((long)Math.Round(elapsed.Flicks / speed, MidpointRounding.AwayFromZero));
         }
     }
 
@@ -252,7 +287,8 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
 
             if (samples > 0)
             {
-                for (int i = 0; i < histogram.Length; i++) histogram[i] /= samples;
+                for (int i = 0; i < histogram.Length; i++)
+                    histogram[i] /= samples;
             }
 
             return histogram;
@@ -267,7 +303,8 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
     private static double HistogramDistance(double[] left, double[] right)
     {
         double distance = 0;
-        for (int i = 0; i < left.Length; i++) distance += Math.Abs(left[i] - right[i]);
+        for (int i = 0; i < left.Length; i++)
+            distance += Math.Abs(left[i] - right[i]);
         return distance * 0.5;
     }
 }

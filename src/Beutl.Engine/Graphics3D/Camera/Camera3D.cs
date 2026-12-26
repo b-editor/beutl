@@ -20,7 +20,8 @@ public abstract partial class Camera3D : EngineObject
     internal const float DefaultDistance = 935.3074f;
 
     [Display(Name = nameof(GraphicsStrings.Position), ResourceType = typeof(GraphicsStrings)), NumberStep(1, 0.1)]
-    public IExpressionProperty<Vector3> Position { get; } = Property.CreateAnimatable(new Vector3(0, 0, -DefaultDistance));
+    public IExpressionProperty<Vector3> Position { get; } =
+        Property.CreateAnimatable(new Vector3(0, 0, -DefaultDistance));
 
     [Display(Name = nameof(GraphicsStrings.Target), ResourceType = typeof(GraphicsStrings)), NumberStep(1, 0.1)]
     public IExpressionProperty<Vector3> Target { get; } = Property.CreateAnimatable(Vector3.Zero);

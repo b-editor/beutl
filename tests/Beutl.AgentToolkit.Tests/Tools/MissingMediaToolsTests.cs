@@ -28,11 +28,22 @@ public sealed class MissingMediaToolsTests
         var folder = repair.GetProperty("folders").GetProperty("items").GetProperty("properties");
         Assert.Multiple(() =>
         {
-            Assert.That(scan.EnumerateObject().Select(property => property.Name), Is.EquivalentTo(new[] { "sceneId", "instanceId" }));
-            Assert.That(repair.EnumerateObject().Select(property => property.Name),
-                Is.EquivalentTo(new[] { "replacements", "searchFolder", "folders", "sceneId", "instanceId" }));
-            Assert.That(pair.EnumerateObject().Select(property => property.Name), Is.EquivalentTo(new[] { "missingPath", "newPath" }));
-            Assert.That(folder.EnumerateObject().Select(property => property.Name), Is.EquivalentTo(new[] { "name", "folderPath" }));
+            Assert.That(
+                scan.EnumerateObject().Select(property => property.Name),
+                Is.EquivalentTo(new[] { "sceneId", "instanceId" })
+            );
+            Assert.That(
+                repair.EnumerateObject().Select(property => property.Name),
+                Is.EquivalentTo(new[] { "replacements", "searchFolder", "folders", "sceneId", "instanceId" })
+            );
+            Assert.That(
+                pair.EnumerateObject().Select(property => property.Name),
+                Is.EquivalentTo(new[] { "missingPath", "newPath" })
+            );
+            Assert.That(
+                folder.EnumerateObject().Select(property => property.Name),
+                Is.EquivalentTo(new[] { "name", "folderPath" })
+            );
             Assert.That(tools.Select(tool => tool.Name), Does.Not.Contain("generate_proxies"));
         });
     }
@@ -61,13 +72,24 @@ public sealed class MissingMediaToolsTests
         Assert.Multiple(() =>
         {
             Assert.That(image.Kind, Is.EqualTo("image"));
-            Assert.That(image.ElementIds, Is.EquivalentTo(new[] { first.Id.Value.ToString(), second.Id.Value.ToString() }));
+            Assert.That(
+                image.ElementIds,
+                Is.EquivalentTo(new[] { first.Id.Value.ToString(), second.Id.Value.ToString() })
+            );
         });
 
-        var repaired = await CallAsync<RelinkMissingMediaResponse>(server.Client, "relink_missing_media", new()
-        {
-            ["replacements"] = new[] { new MediaRelinkPair(original, replacement), new MediaRelinkPair(stillMissing, Path.Combine(directory, "absent.png")) }
-        });
+        var repaired = await CallAsync<RelinkMissingMediaResponse>(
+            server.Client,
+            "relink_missing_media",
+            new()
+            {
+                ["replacements"] = new[]
+                {
+                    new MediaRelinkPair(original, replacement),
+                    new MediaRelinkPair(stillMissing, Path.Combine(directory, "absent.png")),
+                },
+            }
+        );
         Assert.Multiple(() =>
         {
             Assert.That(repaired.Relinked.Single().Media.ElementIds, Is.EquivalentTo(image.ElementIds));
@@ -80,8 +102,12 @@ public sealed class MissingMediaToolsTests
 
         Scene reopened = CoreSerializer.RestoreFromUri<Project>(session.Project.Uri!).Items.OfType<Scene>().Single();
         Assert.That(File.ReadAllText(untouchedPath), Is.EqualTo(originalText));
-        Assert.That(reopened.Children.Where(element => element.Id.Value == first.Id.Value || element.Id.Value == second.Id.Value)
-            .Select(SourcePath), Is.EqualTo(new[] { replacement, replacement }));
+        Assert.That(
+            reopened
+                .Children.Where(element => element.Id.Value == first.Id.Value || element.Id.Value == second.Id.Value)
+                .Select(SourcePath),
+            Is.EqualTo(new[] { replacement, replacement })
+        );
     }
 
     [Test]
@@ -103,7 +129,11 @@ public sealed class MissingMediaToolsTests
         WriteImage(folder, "ambiguous.png", SKColors.Red);
         WriteImage(nested, "ambiguous.png", SKColors.Blue);
 
-        var repaired = await CallAsync<RelinkMissingMediaResponse>(server.Client, "relink_missing_media", new() { ["searchFolder"] = folder });
+        var repaired = await CallAsync<RelinkMissingMediaResponse>(
+            server.Client,
+            "relink_missing_media",
+            new() { ["searchFolder"] = folder }
+        );
 
         Assert.Multiple(() =>
         {
@@ -129,7 +159,10 @@ public sealed class MissingMediaToolsTests
             Assert.That(folder.Name, Is.EqualTo("footage"));
             Assert.That(folder.ExpectedLocation, Is.EqualTo(created.Footage));
             Assert.That(folder.MissingPaths, Is.EquivalentTo(new[] { created.First, created.Second }));
-            Assert.That(scan.Missing.Select(item => item.OriginalPath), Is.EquivalentTo(new[] { created.First, created.Second }));
+            Assert.That(
+                scan.Missing.Select(item => item.OriginalPath),
+                Is.EquivalentTo(new[] { created.First, created.Second })
+            );
         });
     }
 
@@ -141,22 +174,29 @@ public sealed class MissingMediaToolsTests
         string moved = Path.Combine(created.Work, "moved-footage");
         Directory.Move(created.Footage, moved);
 
-        var repaired = await CallAsync<RelinkMissingMediaResponse>(server.Client, "relink_missing_media", new()
-        {
-            ["folders"] = new[] { new MediaFolderPair("footage", moved) }
-        });
+        var repaired = await CallAsync<RelinkMissingMediaResponse>(
+            server.Client,
+            "relink_missing_media",
+            new() { ["folders"] = new[] { new MediaFolderPair("footage", moved) } }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(repaired.RemainingMissing, Is.Empty);
-            Assert.That(repaired.Relinked.Select(item => item.NewPath),
-                Is.EquivalentTo(new[] { Path.Combine(moved, "first.png"), Path.Combine(moved, "second.png") }));
+            Assert.That(
+                repaired.Relinked.Select(item => item.NewPath),
+                Is.EquivalentTo(new[] { Path.Combine(moved, "first.png"), Path.Combine(moved, "second.png") })
+            );
             Assert.That(SourcePath(created.FirstElement), Is.EqualTo(Path.Combine(moved, "first.png")));
             Assert.That(SourcePath(created.SecondElement), Is.EqualTo(Path.Combine(moved, "second.png")));
-            Assert.That(created.Configuration.EditorConfig.SharedMediaFolders["footage"],
-                Is.EqualTo(Path.TrimEndingDirectorySeparator(moved)));
-            Assert.That(created.Session.Project.SharedMediaFolders.GetLocation("footage"),
-                Is.EqualTo(Path.TrimEndingDirectorySeparator(moved)));
+            Assert.That(
+                created.Configuration.EditorConfig.SharedMediaFolders["footage"],
+                Is.EqualTo(Path.TrimEndingDirectorySeparator(moved))
+            );
+            Assert.That(
+                created.Session.Project.SharedMediaFolders.GetLocation("footage"),
+                Is.EqualTo(Path.TrimEndingDirectorySeparator(moved))
+            );
         });
     }
 
@@ -173,9 +213,14 @@ public sealed class MissingMediaToolsTests
         DateTime stamp = File.GetLastWriteTimeUtc(file);
         File.SetLastWriteTimeUtc(file, stamp.AddSeconds(10));
         string replacement = WriteImage(directory, "replacement.png", SKColors.Red);
-        var arguments = new Dictionary<string, object?> { ["replacements"] = new[] { new MediaRelinkPair(original, replacement) } };
+        var arguments = new Dictionary<string, object?>
+        {
+            ["replacements"] = new[] { new MediaRelinkPair(original, replacement) },
+        };
 
-        var rejected = ToolResultReader.Read<RelinkMissingMediaResponse>(await server.Client.CallToolAsync("relink_missing_media", arguments));
+        var rejected = ToolResultReader.Read<RelinkMissingMediaResponse>(
+            await server.Client.CallToolAsync("relink_missing_media", arguments)
+        );
         Assert.That(rejected.Error?.Code, Is.EqualTo(ErrorCode.ProjectConflict));
         Assert.That(SourcePath(clip), Is.EqualTo(original));
 
@@ -185,23 +230,39 @@ public sealed class MissingMediaToolsTests
         Assert.That(SourcePath(clip), Is.EqualTo(replacement));
     }
 
-    private static async Task<(FileEditingSession Session, string Directory)> CreateProjectAsync(InProcessAgentToolkitServer server)
+    private static async Task<(FileEditingSession Session, string Directory)> CreateProjectAsync(
+        InProcessAgentToolkitServer server
+    )
     {
         string directory = TestWorkspace.CreateDirectory();
-        await CallAsync<CreateProjectResponse>(server.Client, "create_project", new()
-        {
-            ["path"] = Path.Combine(directory, "Repair.bep"),
-            ["width"] = 640,
-            ["height"] = 480,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:03"
-        });
-        return ((FileEditingSession)server.Services.GetRequiredService<AgentSessionManager>().RequireSession(), directory);
+        await CallAsync<CreateProjectResponse>(
+            server.Client,
+            "create_project",
+            new()
+            {
+                ["path"] = Path.Combine(directory, "Repair.bep"),
+                ["width"] = 640,
+                ["height"] = 480,
+                ["frameRate"] = 30,
+                ["duration"] = "00:00:03",
+            }
+        );
+        return (
+            (FileEditingSession)server.Services.GetRequiredService<AgentSessionManager>().RequireSession(),
+            directory
+        );
     }
 
-    private static async Task<(FileEditingSession Session, GlobalConfiguration Configuration, string Work,
-        string Footage, string First, string Second, Element FirstElement, Element SecondElement)>
-        CreateSharedProjectAsync(InProcessAgentToolkitServer server)
+    private static async Task<(
+        FileEditingSession Session,
+        GlobalConfiguration Configuration,
+        string Work,
+        string Footage,
+        string First,
+        string Second,
+        Element FirstElement,
+        Element SecondElement
+    )> CreateSharedProjectAsync(InProcessAgentToolkitServer server)
     {
         string work = TestWorkspace.CreateDirectory();
         string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
@@ -225,7 +286,8 @@ public sealed class MissingMediaToolsTests
         return element;
     }
 
-    private static string SourcePath(Element element) => ((SourceImage)element.Objects.Single()).Source.Value!.Uri.LocalPath;
+    private static string SourcePath(Element element) =>
+        ((SourceImage)element.Objects.Single()).Source.Value!.Uri.LocalPath;
 
     private static string WriteImage(string directory, string name, SKColor color)
     {
@@ -237,7 +299,11 @@ public sealed class MissingMediaToolsTests
         return path;
     }
 
-    private static async Task<T> CallAsync<T>(McpClient client, string name, Dictionary<string, object?>? arguments = null)
+    private static async Task<T> CallAsync<T>(
+        McpClient client,
+        string name,
+        Dictionary<string, object?>? arguments = null
+    )
     {
         ToolResult<T> result = ToolResultReader.Read<T>(await client.CallToolAsync(name, arguments));
         Assert.That(result.IsSuccess, Is.True, result.Error?.ToString());

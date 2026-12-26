@@ -53,7 +53,8 @@ public class RepositoryWatcherTests
             {
                 listedDirectories.Add(Path.TrimEndingDirectorySeparator(path));
                 return Directory.GetFileSystemEntries(path);
-            });
+            }
+        );
 
         for (int i = 0; i < 5; i++)
         {
@@ -64,7 +65,8 @@ public class RepositoryWatcherTests
         AssertAncestorListingsNotRepeated(
             listedDirectories,
             parent,
-            "Ancestor listings belong to the one root resolution, not to each file event.");
+            "Ancestor listings belong to the one root resolution, not to each file event."
+        );
     }
 
     [TestCase(false)]
@@ -95,11 +97,13 @@ public class RepositoryWatcherTests
                 listedDirectories.Add(Path.TrimEndingDirectorySeparator(path));
                 return Directory.GetFileSystemEntries(path);
             },
-            onProbe: path => probedPaths.Add(path));
+            onProbe: path => probedPaths.Add(path)
+        );
 
         string parent = Path.TrimEndingDirectorySeparator(_tempDirectory);
         int afterRootResolution = listedDirectories.Count(path =>
-            string.Equals(path, parent, StringComparison.Ordinal));
+            string.Equals(path, parent, StringComparison.Ordinal)
+        );
 
         for (int i = 0; i < 5; i++)
         {
@@ -110,16 +114,16 @@ public class RepositoryWatcherTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                listedDirectories.Count(path =>
-                    string.Equals(path, parent, StringComparison.Ordinal)),
+                listedDirectories.Count(path => string.Equals(path, parent, StringComparison.Ordinal)),
                 Is.EqualTo(afterRootResolution),
-                "An event already knows the canonical root, so it must not list the ancestors again.");
+                "An event already knows the canonical root, so it must not list the ancestors again."
+            );
             Assert.That(probedPaths, Is.Not.Empty);
             Assert.That(
-                probedPaths.All(path =>
-                    FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, path)),
+                probedPaths.All(path => FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, path)),
                 Is.True,
-                "Entry probes must stay below the canonical root, including for an aliased project root.");
+                "Entry probes must stay below the canonical root, including for an aliased project root."
+            );
         });
     }
 
@@ -141,7 +145,8 @@ public class RepositoryWatcherTests
             {
                 listedDirectories.Add(Path.TrimEndingDirectorySeparator(path));
                 return Directory.GetFileSystemEntries(path);
-            });
+            }
+        );
 
         for (int i = 0; i < 5; i++)
         {
@@ -152,7 +157,8 @@ public class RepositoryWatcherTests
         AssertAncestorListingsNotRepeated(
             listedDirectories,
             parent,
-            "Child-path comparisons must not create a fresh resolution context per event.");
+            "Child-path comparisons must not create a fresh resolution context per event."
+        );
     }
 
     [Test]
@@ -166,7 +172,8 @@ public class RepositoryWatcherTests
         using var watcher = new RepositoryWatcher(
             new RepositoryInfo(_tempDirectory, _tempDirectory),
             new FakeTimeProvider(),
-            startWatching: false);
+            startWatching: false
+        );
         Assert.That(watcher.ShouldExcludeWatchedPath(viewState), Is.True);
 
         string renamed = Path.Combine(_tempDirectory, ".BEUTL");
@@ -181,11 +188,13 @@ public class RepositoryWatcherTests
 
         Assert.That(
             FilePathComparison.TryAreSameChildPath(_tempDirectory, ".BEUTL", ".beutl", out bool sameVolumeNames),
-            Is.True);
+            Is.True
+        );
         Assert.That(
             watcher.ShouldExcludeWatchedPath(Path.Combine(renamed, "view-state.json")),
             Is.EqualTo(sameVolumeNames),
-            "A cached case variant must not keep excluding a renamed directory.");
+            "A cached case variant must not keep excluding a renamed directory."
+        );
     }
 
     [TestCase("scenes/main.scene", false)]
@@ -197,7 +206,8 @@ public class RepositoryWatcherTests
         using var watcher = new RepositoryWatcher(
             new RepositoryInfo(_tempDirectory, _tempDirectory),
             new FakeTimeProvider(),
-            startWatching: false);
+            startWatching: false
+        );
         string path = Path.Combine(_tempDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
         Assert.That(watcher.ShouldExcludeWatchedPath(path), Is.EqualTo(expected));
@@ -208,27 +218,30 @@ public class RepositoryWatcherTests
     private static void AssertAncestorListingsNotRepeated(
         IReadOnlyList<string> listedDirectories,
         string parent,
-        string message)
+        string message
+    )
     {
-        int listings = listedDirectories.Count(path =>
-            string.Equals(path, parent, StringComparison.Ordinal));
-        Assert.That(
-            listings,
-            OperatingSystem.IsMacOS() ? Is.LessThanOrEqualTo(1) : Is.EqualTo(1),
-            message);
+        int listings = listedDirectories.Count(path => string.Equals(path, parent, StringComparison.Ordinal));
+        Assert.That(listings, OperatingSystem.IsMacOS() ? Is.LessThanOrEqualTo(1) : Is.EqualTo(1), message);
     }
 
     [TestCase(false, nameof(RepositoryChangeKind.Worktree))]
     [TestCase(true, nameof(RepositoryChangeKind.All))]
-    public async Task Debouncing_preserves_metadata_changes_in_a_worktree_burst(bool attributesChanged, string expectedKind)
+    public async Task Debouncing_preserves_metadata_changes_in_a_worktree_burst(
+        bool attributesChanged,
+        string expectedKind
+    )
     {
         var expected = Enum.Parse<RepositoryChangeKind>(expectedKind);
         var time = new FakeTimeProvider();
         using var watcher = new RepositoryWatcher(new RepositoryInfo(_tempDirectory, _tempDirectory), time, false);
-        var changed = new TaskCompletionSource<RepositoryChangeKind>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var changed = new TaskCompletionSource<RepositoryChangeKind>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         watcher.Changed += (_, args) => changed.TrySetResult(((RepositoryChangedEventArgs)args).Kind);
         watcher.NotifyPathChanged(Path.Combine(_tempDirectory, "project.bep"));
-        if (attributesChanged) watcher.NotifyPathChanged(Path.Combine(_tempDirectory, ".gitattributes"));
+        if (attributesChanged)
+            watcher.NotifyPathChanged(Path.Combine(_tempDirectory, ".gitattributes"));
         watcher.NotifyPathChanged(Path.Combine(_tempDirectory, "main.scene"));
         time.Advance(RepositoryWatcher.DebounceInterval);
         Assert.That(await changed.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(expected));
@@ -236,28 +249,18 @@ public class RepositoryWatcherTests
 
     [TestCase(".BEUTL/view-state.json")]
     [TestCase(".Git/config")]
-    public void Reserved_directories_follow_the_actual_volume_case_semantics(
-        string relativePath)
+    public void Reserved_directories_follow_the_actual_volume_case_semantics(string relativePath)
     {
-        string reservedName = relativePath.StartsWith(".BEUTL", StringComparison.Ordinal)
-            ? ".beutl"
-            : ".git";
+        string reservedName = relativePath.StartsWith(".BEUTL", StringComparison.Ordinal) ? ".beutl" : ".git";
         Directory.CreateDirectory(Path.Combine(_tempDirectory, reservedName));
-        string path = Path.Combine(
-            _tempDirectory,
-            relativePath.Replace('/', Path.DirectorySeparatorChar));
+        string path = Path.Combine(_tempDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
         string eventName = relativePath.Split('/')[0];
         Assert.That(
-            FilePathComparison.TryAreSameChildPath(
-                _tempDirectory,
-                eventName,
-                reservedName,
-                out bool areSame),
-            Is.True);
-        Assert.That(
-            RepositoryWatcher.ShouldExcludePath(_tempDirectory, path),
-            Is.EqualTo(areSame));
+            FilePathComparison.TryAreSameChildPath(_tempDirectory, eventName, reservedName, out bool areSame),
+            Is.True
+        );
+        Assert.That(RepositoryWatcher.ShouldExcludePath(_tempDirectory, path), Is.EqualTo(areSame));
     }
 
     [Test]
@@ -299,17 +302,11 @@ public class RepositoryWatcherTests
     [TestCase("config.worktree", true)]
     [TestCase("info/exclude", true)]
     [TestCase("info/exclude.lock", false)]
-    public void Git_metadata_filter_includes_state_and_refs_without_transient_noise(
-        string relativePath,
-        bool expected)
+    public void Git_metadata_filter_includes_state_and_refs_without_transient_noise(string relativePath, bool expected)
     {
-        string path = Path.Combine(
-            _tempDirectory,
-            relativePath.Replace('/', Path.DirectorySeparatorChar));
+        string path = Path.Combine(_tempDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
-        Assert.That(
-            RepositoryWatcher.ShouldIncludeGitMetadataPath(_tempDirectory, path),
-            Is.EqualTo(expected));
+        Assert.That(RepositoryWatcher.ShouldIncludeGitMetadataPath(_tempDirectory, path), Is.EqualTo(expected));
     }
 
     [Test]
@@ -334,16 +331,13 @@ public class RepositoryWatcherTests
                 watchedDirectories.Add(Path.GetFullPath(path));
                 return new FileSystemWatcher(path);
             },
-            watcherEnabler: static _ => { });
+            watcherEnabler: static _ => { }
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                watchedDirectories,
-                Does.Contain(Path.GetFullPath(infoDirectory)));
-            Assert.That(
-                watchedDirectories,
-                Does.Contain(Path.GetFullPath(reftableDirectory)));
+            Assert.That(watchedDirectories, Does.Contain(Path.GetFullPath(infoDirectory)));
+            Assert.That(watchedDirectories, Does.Contain(Path.GetFullPath(reftableDirectory)));
         });
     }
 
@@ -368,13 +362,14 @@ public class RepositoryWatcherTests
                 createdWatchers.Add(created);
                 return created;
             },
-            watcherEnabler: static _ => { });
+            watcherEnabler: static _ => { }
+        );
         TrackingFileSystemWatcher metadataWatcher = createdWatchers.Single(created =>
-            !created.IncludeSubdirectories
-            && PathsEqual(created.Path, metadataRoot));
+            !created.IncludeSubdirectories && PathsEqual(created.Path, metadataRoot)
+        );
         TrackingFileSystemWatcher originalInfoWatcher = createdWatchers.Single(created =>
-            !created.IncludeSubdirectories
-            && PathsEqual(created.Path, infoDirectory));
+            !created.IncludeSubdirectories && PathsEqual(created.Path, infoDirectory)
+        );
         int raised = 0;
         var firstChange = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var secondChange = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -394,9 +389,7 @@ public class RepositoryWatcherTests
 
         TrackingFileSystemWatcher replacementInfoWatcher = createdWatchers
             .Where(created => !ReferenceEquals(created, originalInfoWatcher))
-            .Single(created =>
-                !created.IncludeSubdirectories
-                && PathsEqual(created.Path, infoDirectory));
+            .Single(created => !created.IncludeSubdirectories && PathsEqual(created.Path, infoDirectory));
         replacementInfoWatcher.RaiseChanged("exclude");
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
         await secondChange.Task.WaitAsync(TimeSpan.FromSeconds(2));
@@ -436,10 +429,11 @@ public class RepositoryWatcherTests
                 createdWatchers.Add(created);
                 return created;
             },
-            watcherEnabler: static _ => { });
+            watcherEnabler: static _ => { }
+        );
         TrackingFileSystemWatcher metadataWatcher = createdWatchers.Single(created =>
-            !created.IncludeSubdirectories
-            && PathsEqual(created.Path, metadataRoot));
+            !created.IncludeSubdirectories && PathsEqual(created.Path, metadataRoot)
+        );
         var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         watcher.Changed += (_, _) => changed.TrySetResult();
 
@@ -471,13 +465,14 @@ public class RepositoryWatcherTests
                 createdWatchers.Add(created);
                 return created;
             },
-            watcherEnabler: static _ => { });
+            watcherEnabler: static _ => { }
+        );
         TrackingFileSystemWatcher metadataWatcher = createdWatchers.Single(created =>
-            !created.IncludeSubdirectories
-            && PathsEqual(created.Path, metadataRoot));
+            !created.IncludeSubdirectories && PathsEqual(created.Path, metadataRoot)
+        );
         TrackingFileSystemWatcher originalRefsWatcher = createdWatchers.Single(created =>
-            created.IncludeSubdirectories
-            && PathsEqual(created.Path, refsDirectory));
+            created.IncludeSubdirectories && PathsEqual(created.Path, refsDirectory)
+        );
         TaskCompletionSource[] changes =
         [
             new(TaskCreationOptions.RunContinuationsAsynchronously),
@@ -502,9 +497,7 @@ public class RepositoryWatcherTests
                 Directory.CreateSymbolicLink(refsDirectory, refsDirectory);
             }
             catch (Exception ex)
-                when (ex is UnauthorizedAccessException
-                      or IOException
-                      or PlatformNotSupportedException)
+                when (ex is UnauthorizedAccessException or IOException or PlatformNotSupportedException)
             {
                 Assert.Ignore($"Symbolic links are not creatable in this environment: {ex.Message}");
             }
@@ -537,9 +530,7 @@ public class RepositoryWatcherTests
 
         TrackingFileSystemWatcher replacementRefsWatcher = createdWatchers
             .Where(created => !ReferenceEquals(created, originalRefsWatcher))
-            .Single(created =>
-                created.IncludeSubdirectories
-                && PathsEqual(created.Path, refsDirectory));
+            .Single(created => created.IncludeSubdirectories && PathsEqual(created.Path, refsDirectory));
         replacementRefsWatcher.RaiseChanged("heads/main");
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
         await changes[2].Task.WaitAsync(TimeSpan.FromSeconds(2));
@@ -560,15 +551,12 @@ public class RepositoryWatcherTests
         string linkedRoot = Path.Combine(_tempDirectory, "linked");
         Directory.CreateDirectory(gitDirectory);
         Directory.CreateDirectory(linkedRoot);
-        File.WriteAllText(
-            Path.Combine(linkedRoot, ".git"),
-            $"gitdir: {gitDirectory}{Environment.NewLine}");
-        File.WriteAllText(
-            Path.Combine(gitDirectory, "commondir"),
-            $"../..{Environment.NewLine}");
+        File.WriteAllText(Path.Combine(linkedRoot, ".git"), $"gitdir: {gitDirectory}{Environment.NewLine}");
+        File.WriteAllText(Path.Combine(gitDirectory, "commondir"), $"../..{Environment.NewLine}");
 
-        (string GitDirectory, string CommonDirectory)? result
-            = RepositoryWatcher.ResolveGitMetadataDirectories(linkedRoot);
+        (string GitDirectory, string CommonDirectory)? result = RepositoryWatcher.ResolveGitMetadataDirectories(
+            linkedRoot
+        );
 
         Assert.That(result, Is.Not.Null);
         Assert.Multiple(() =>
@@ -583,7 +571,8 @@ public class RepositoryWatcherTests
     public async Task Ancestor_rule_file_changes_schedule_a_change(
         string ancestorRelativePath,
         string ruleFileName,
-        bool createBeforeWatching)
+        bool createBeforeWatching
+    )
     {
         string projectRoot = Path.Combine(_tempDirectory, "nested", "project");
         Directory.CreateDirectory(projectRoot);
@@ -594,10 +583,8 @@ public class RepositoryWatcherTests
             await File.WriteAllTextAsync(rulePath, "baseline\n");
         }
 
-        using var watcher = new RepositoryWatcher(
-            new RepositoryInfo(_tempDirectory, projectRoot));
-        var completion = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        using var watcher = new RepositoryWatcher(new RepositoryInfo(_tempDirectory, projectRoot));
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         watcher.Changed += (_, _) => completion.TrySetResult();
 
         await File.WriteAllTextAsync(rulePath, "updated\n");
@@ -607,19 +594,15 @@ public class RepositoryWatcherTests
 
     [TestCase(".gitignore", ".gitignore.backup")]
     [TestCase(".gitattributes.pending", ".gitattributes")]
-    public async Task Ancestor_rule_file_renames_schedule_a_change(
-        string oldFileName,
-        string newFileName)
+    public async Task Ancestor_rule_file_renames_schedule_a_change(string oldFileName, string newFileName)
     {
         string projectRoot = Path.Combine(_tempDirectory, "nested", "project");
         Directory.CreateDirectory(projectRoot);
         string oldPath = Path.Combine(_tempDirectory, oldFileName);
         string newPath = Path.Combine(_tempDirectory, newFileName);
         await File.WriteAllTextAsync(oldPath, "rule\n");
-        using var watcher = new RepositoryWatcher(
-            new RepositoryInfo(_tempDirectory, projectRoot));
-        var completion = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        using var watcher = new RepositoryWatcher(new RepositoryInfo(_tempDirectory, projectRoot));
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         watcher.Changed += (_, _) => completion.TrySetResult();
 
         File.Move(oldPath, newPath);
@@ -656,7 +639,8 @@ public class RepositoryWatcherTests
                     }
 
                     watcher.EnableRaisingEvents = true;
-                });
+                }
+            );
         });
 
         bool timerWasDisposed = timeProvider.Timer?.IsDisposed == true;
@@ -682,7 +666,8 @@ public class RepositoryWatcherTests
         using var watcher = new RepositoryWatcher(
             new RepositoryInfo(_tempDirectory, _tempDirectory),
             timeProvider,
-            startWatching: false);
+            startWatching: false
+        );
         int raised = 0;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         watcher.Changed += (_, _) =>
@@ -710,10 +695,10 @@ public class RepositoryWatcherTests
         using var watcher = new RepositoryWatcher(
             new RepositoryInfo(_tempDirectory, _tempDirectory),
             timeProvider,
-            startWatching: false);
+            startWatching: false
+        );
         int raised = 0;
-        var completion = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         watcher.Changed += (_, _) =>
         {
             Interlocked.Increment(ref raised);
@@ -746,10 +731,8 @@ public class RepositoryWatcherTests
         Directory.CreateDirectory(Path.Combine(metadataRoot, "refs"));
         Directory.CreateDirectory(infoDirectory);
         var createdWatchers = new List<TrackingFileSystemWatcher>();
-        var enableEntered = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseEnable = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var enableEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseEnable = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         bool blockReplacement = false;
         var watcher = new RepositoryWatcher(
             new RepositoryInfo(_tempDirectory, projectRoot),
@@ -768,10 +751,11 @@ public class RepositoryWatcherTests
                     enableEntered.TrySetResult();
                     releaseEnable.Task.GetAwaiter().GetResult();
                 }
-            });
+            }
+        );
         TrackingFileSystemWatcher metadataWatcher = createdWatchers.Single(created =>
-            !created.IncludeSubdirectories
-            && PathsEqual(created.Path, metadataRoot));
+            !created.IncludeSubdirectories && PathsEqual(created.Path, metadataRoot)
+        );
 
         blockReplacement = true;
         Task refresh = Task.Run(() => metadataWatcher.RaiseChanged("info"));
@@ -792,7 +776,8 @@ public class RepositoryWatcherTests
         using var watcher = new RepositoryWatcher(
             new RepositoryInfo(_tempDirectory, _tempDirectory),
             timeProvider,
-            startWatching: false);
+            startWatching: false
+        );
         int callerThread = Environment.CurrentManagedThreadId;
         var completion = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         watcher.Changed += (_, _) => completion.TrySetResult(Environment.CurrentManagedThreadId);
@@ -811,13 +796,15 @@ public class RepositoryWatcherTests
         using var watcher = new RepositoryWatcher(
             new RepositoryInfo(_tempDirectory, _tempDirectory),
             timeProvider,
-            startWatching: false);
+            startWatching: false
+        );
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         watcher.Changed += (_, _) => completion.TrySetResult();
 
         watcher.NotifyPathRenamed(
             Path.Combine(_tempDirectory, "scene.belm"),
-            Path.Combine(_tempDirectory, "scene.belm.tmp"));
+            Path.Combine(_tempDirectory, "scene.belm.tmp")
+        );
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
 
         await completion.Task.WaitAsync(TimeSpan.FromSeconds(2));
@@ -854,20 +841,15 @@ public class RepositoryWatcherTests
         return string.Equals(
             Path.GetFullPath(left),
             Path.GetFullPath(right),
-            OperatingSystem.IsWindows()
-                ? StringComparison.OrdinalIgnoreCase
-                : StringComparison.Ordinal);
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal
+        );
     }
 
     private sealed class TrackingTimeProvider : TimeProvider
     {
         public TrackingTimer? Timer { get; private set; }
 
-        public override ITimer CreateTimer(
-            TimerCallback callback,
-            object? state,
-            TimeSpan dueTime,
-            TimeSpan period)
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             Timer = new TrackingTimer();
             return Timer;

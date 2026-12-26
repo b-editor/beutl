@@ -2,7 +2,6 @@
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
-
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine.Graphics.Rendering;
@@ -27,11 +26,7 @@ public class PenHelperTests
     public void GetBounds_WithNonPositiveOffset_DoesNotExpandBounds(float offset)
     {
         var rect = new Rect(0, 0, 100, 100);
-        var pen = new Pen
-        {
-            Thickness = { Value = 0 },
-            Offset = { Value = offset }
-        };
+        var pen = new Pen { Thickness = { Value = 0 }, Offset = { Value = offset } };
         var penResource = pen.ToResource(CompositionContext.Default);
 
         var result = PenHelper.GetBounds(rect, penResource);

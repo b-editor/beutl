@@ -25,7 +25,8 @@ public sealed partial class ElementSet : CoreObject
 
     // Serialize and Deserialize write and read the groups themselves, as Scene does.
     [NotAutoSerialized]
-    public IListProperty<ImmutableHashSet<Guid>> Groups { get; } = new ListProperty<ImmutableHashSet<Guid>> { AffectsRender = false };
+    public IListProperty<ImmutableHashSet<Guid>> Groups { get; } =
+        new ListProperty<ImmutableHashSet<Guid>> { AffectsRender = false };
 
     // The frame the elements were laid out in, or default when it is not known.
     public IProperty<PixelSize> FrameSize { get; } = Property.CreateValue<PixelSize>(default);
@@ -43,7 +44,9 @@ public sealed partial class ElementSet : CoreObject
 
         var elementIds = Elements.Select(element => element.Id.Value).ToHashSet();
         Groups.Clear();
-        foreach (ImmutableHashSet<Guid> ids in ElementGroups.Read(context.GetValue<string[]>(nameof(Groups)), elementIds))
+        foreach (
+            ImmutableHashSet<Guid> ids in ElementGroups.Read(context.GetValue<string[]>(nameof(Groups)), elementIds)
+        )
         {
             Groups.Add(ids);
         }

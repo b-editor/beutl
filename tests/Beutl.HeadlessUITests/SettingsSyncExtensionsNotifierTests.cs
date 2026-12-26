@@ -27,7 +27,11 @@ public sealed class SettingsSyncExtensionsNotifierTests
         using SettingsSyncTestEnvironment first = new(server, time, "PC-1", packages: elsewhere);
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
         using SettingsSyncTestEnvironment second = new(
-            server, time, "PC-2", packages: new FakeSettingsSyncPackages(library));
+            server,
+            time,
+            "PC-2",
+            packages: new FakeSettingsSyncPackages(library)
+        );
         using var notifications = new NotificationCapture();
         int opened = 0;
         using var notifier = new SettingsSyncExtensionsNotifier(second.Service, notifications, () => opened++);
@@ -39,8 +43,10 @@ public sealed class SettingsSyncExtensionsNotifierTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(shown.Title, Is.EqualTo(SettingsStrings.SettingsSync));
-            Assert.That(shown.Message,
-                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_ExtensionsOnOtherEnvironments, 2)));
+            Assert.That(
+                shown.Message,
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_ExtensionsOnOtherEnvironments, 2))
+            );
             Assert.That(shown.Type, Is.EqualTo(NotificationType.Information));
             Assert.That(shown.Actions?.Select(action => action.Text), Is.EqualTo(new[] { Strings.Open }));
         }
@@ -59,8 +65,10 @@ public sealed class SettingsSyncExtensionsNotifierTests
         await first.Service.SyncNowAsync();
         await second.Service.SyncNowAsync();
         await HeadlessTestHelpers.WaitUntilAsync(() => notifications.All.Count == 2);
-        Assert.That(notifications.All.Last().Message,
-            Is.EqualTo(string.Format(SettingsStrings.SettingsSync_ExtensionsOnOtherEnvironments, 1)));
+        Assert.That(
+            notifications.All.Last().Message,
+            Is.EqualTo(string.Format(SettingsStrings.SettingsSync_ExtensionsOnOtherEnvironments, 1))
+        );
     }
 
     // The notification as the main window shows it, saved when a capture is asked for.
@@ -70,23 +78,34 @@ public sealed class SettingsSyncExtensionsNotifierTests
             return;
 
         var mainView = new MainView();
-        var window = new Window { Content = mainView, Width = 900, Height = 320 };
+        var window = new Window
+        {
+            Content = mainView,
+            Width = 900,
+            Height = 320,
+        };
         using var cancellation = new CancellationTokenSource();
         var handler = new NotificationServiceHandler(() => mainView);
         Task showing = Task.CompletedTask;
         try
         {
             window.Show();
-            showing = handler.ShowCoreAsync(notification with
-            {
-                Expiration = Timeout.InfiniteTimeSpan,
-                CancellationToken = cancellation.Token,
-            });
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return mainView.NotificationPanel.Children.OfType<FAInfoBar>().FirstOrDefault() is { Opacity: > 0.99 };
-            }, message: "The notification did not appear.");
+            showing = handler.ShowCoreAsync(
+                notification with
+                {
+                    Expiration = Timeout.InfiniteTimeSpan,
+                    CancellationToken = cancellation.Token,
+                }
+            );
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return mainView.NotificationPanel.Children.OfType<FAInfoBar>().FirstOrDefault()
+                        is { Opacity: > 0.99 };
+                },
+                message: "The notification did not appear."
+            );
             HeadlessCapture.SaveIfRequested(window, nameof(SettingsSyncExtensionsNotifierTests), name);
         }
         finally

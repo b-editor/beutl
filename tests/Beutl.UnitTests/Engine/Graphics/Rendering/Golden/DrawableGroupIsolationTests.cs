@@ -41,12 +41,9 @@ public sealed class DrawableGroupIsolationTests
                 opacity: 50,
                 effect: null,
                 CreateRectangle(240, 240, Brushes.White, alignmentX: AlignmentX.Left),
-                CreateRectangle(240, 240, Brushes.White, alignmentX: AlignmentX.Right));
-            using Drawable.Resource control = CreateRectangle(
-                    400,
-                    240,
-                    Brushes.White,
-                    opacity: 50)
+                CreateRectangle(240, 240, Brushes.White, alignmentX: AlignmentX.Right)
+            );
+            using Drawable.Resource control = CreateRectangle(400, 240, Brushes.White, opacity: 50)
                 .ToResource(CompositionContext.Default);
             using Bitmap actual = RenderScene(out RenderExecutionStatistics statistics, group);
             using Bitmap expected = RenderScene(control);
@@ -55,7 +52,8 @@ public sealed class DrawableGroupIsolationTests
                 expected,
                 actual,
                 "overlapping children at group opacity 50%",
-                requireVisibleContent: true);
+                requireVisibleContent: true
+            );
             Rgba left = ImageMetrics.ReadPixel(actual, 40, 200);
             Rgba overlap = ImageMetrics.ReadPixel(actual, 200, 200);
             Rgba right = ImageMetrics.ReadPixel(actual, 360, 200);
@@ -70,11 +68,13 @@ public sealed class DrawableGroupIsolationTests
                 Assert.That(
                     statistics.ShaderRunExecutions,
                     Is.Zero,
-                    "The fixture must exercise compatibility opacity through ImmediateCanvas.PushOpacity.");
+                    "The fixture must exercise compatibility opacity through ImmediateCanvas.PushOpacity."
+                );
             });
             TestContext.WriteLine(
                 $"Group opacity path: shader runs {statistics.ShaderRunExecutions}, "
-                + $"fused shader runs {statistics.FusedShaderRunExecutions}.");
+                    + $"fused shader runs {statistics.FusedShaderRunExecutions}."
+            );
         });
     }
 
@@ -90,12 +90,14 @@ public sealed class DrawableGroupIsolationTests
                 opacity: 50,
                 effect: null,
                 CreateRectangle(240, 240, Brushes.White, alignmentX: AlignmentX.Left),
-                CreateRectangle(240, 240, Brushes.White, alignmentX: AlignmentX.Right));
+                CreateRectangle(240, 240, Brushes.White, alignmentX: AlignmentX.Right)
+            );
             using Drawable.Resource filtered = CreateGroup(
                 opacity: 50,
                 identity,
                 CreateRectangle(240, 240, Brushes.White, alignmentX: AlignmentX.Left),
-                CreateRectangle(240, 240, Brushes.White, alignmentX: AlignmentX.Right));
+                CreateRectangle(240, 240, Brushes.White, alignmentX: AlignmentX.Right)
+            );
             using Bitmap expected = RenderScene(plain);
             using Bitmap actual = RenderScene(filtered);
 
@@ -105,11 +107,13 @@ public sealed class DrawableGroupIsolationTests
                 expected,
                 actual,
                 "identity effect on an overlapping group",
-                requireVisibleContent: true);
+                requireVisibleContent: true
+            );
             Assert.That(
                 ImageMetrics.ReadPixel(actual, 200, 200).Alpha,
                 Is.EqualTo(0.5f).Within(0.003f),
-                "the group opacity must be applied exactly once.");
+                "the group opacity must be applied exactly once."
+            );
         });
     }
 
@@ -123,25 +127,14 @@ public sealed class DrawableGroupIsolationTests
                 opacity: 100,
                 CreateSplitEffect(),
                 CreateRectangle(240, 240, Brushes.OrangeRed, alignmentX: AlignmentX.Left),
-                CreateRectangle(240, 240, Brushes.SteelBlue, alignmentX: AlignmentX.Right));
+                CreateRectangle(240, 240, Brushes.SteelBlue, alignmentX: AlignmentX.Right)
+            );
 
-            RectShape left = CreateRectangle(
-                240,
-                240,
-                Brushes.OrangeRed,
-                alignmentX: AlignmentX.Left);
+            RectShape left = CreateRectangle(240, 240, Brushes.OrangeRed, alignmentX: AlignmentX.Left);
             left.FilterEffect.Value = CreateSplitEffect();
-            RectShape right = CreateRectangle(
-                240,
-                240,
-                Brushes.SteelBlue,
-                alignmentX: AlignmentX.Right);
+            RectShape right = CreateRectangle(240, 240, Brushes.SteelBlue, alignmentX: AlignmentX.Right);
             right.FilterEffect.Value = CreateSplitEffect();
-            using Drawable.Resource childrenFiltered = CreateGroup(
-                opacity: 100,
-                effect: null,
-                left,
-                right);
+            using Drawable.Resource childrenFiltered = CreateGroup(opacity: 100, effect: null, left, right);
 
             using Bitmap actual = RenderScene(groupFiltered);
             using Bitmap expected = RenderScene(childrenFiltered);
@@ -150,7 +143,8 @@ public sealed class DrawableGroupIsolationTests
                 expected,
                 actual,
                 "a group SplitEffect and an equivalent SplitEffect on each child",
-                requireVisibleContent: true);
+                requireVisibleContent: true
+            );
         });
     }
 
@@ -166,7 +160,8 @@ public sealed class DrawableGroupIsolationTests
                 opacity: 100,
                 blur,
                 CreateRectangle(200, 1, Brushes.Magenta),
-                CreateRectangle(40, 40, Brushes.SteelBlue));
+                CreateRectangle(40, 40, Brushes.SteelBlue)
+            );
 
             using Bitmap actual = RenderScene(0.5f, group);
 
@@ -175,11 +170,13 @@ public sealed class DrawableGroupIsolationTests
                 Assert.That(
                     ImageMetrics.FirstNonFinite(("blurred group hairline", actual)),
                     Is.Null,
-                    "A per-child filter layer must not sample outside the hairline child it replays.");
+                    "A per-child filter layer must not sample outside the hairline child it replays."
+                );
                 Assert.That(
                     ImageMetrics.HasFiniteVisibleContent(actual),
                     Is.True,
-                    "The fixture must render visible content.");
+                    "The fixture must render visible content."
+                );
             });
         });
     }
@@ -207,7 +204,8 @@ public sealed class DrawableGroupIsolationTests
                 opacity: 100,
                 chain,
                 CreateRectangle(120, 80, Brushes.SteelBlue),
-                offFrame);
+                offFrame
+            );
 
             using Bitmap actual = RenderScene(0.5f, group);
 
@@ -216,11 +214,13 @@ public sealed class DrawableGroupIsolationTests
                 Assert.That(
                     ImageMetrics.FirstNonFinite(("filtered group with off-frame child", actual)),
                     Is.Null,
-                    "Each effect layer must stay within the off-frame child content it replays.");
+                    "Each effect layer must stay within the off-frame child content it replays."
+                );
                 Assert.That(
                     ImageMetrics.HasFiniteVisibleContent(actual),
                     Is.True,
-                    "The fixture must render visible content.");
+                    "The fixture must render visible content."
+                );
             });
         });
     }
@@ -237,13 +237,15 @@ public sealed class DrawableGroupIsolationTests
             using Drawable.Resource multiplyGroup = CreateGroup(
                 opacity,
                 effect: null,
-                CreateRectangle(240, 240, Brushes.Magenta, blendMode: BlendMode.Multiply));
+                CreateRectangle(240, 240, Brushes.Magenta, blendMode: BlendMode.Multiply)
+            );
             using Drawable.Resource sourceOverBackdrop = CreateRectangle(400, 400, Brushes.Cyan)
                 .ToResource(CompositionContext.Default);
             using Drawable.Resource sourceOverGroup = CreateGroup(
                 opacity,
                 effect: null,
-                CreateRectangle(240, 240, Brushes.Magenta));
+                CreateRectangle(240, 240, Brushes.Magenta)
+            );
             using Bitmap actual = RenderScene(backdrop, multiplyGroup);
             using Bitmap expected = RenderScene(sourceOverBackdrop, sourceOverGroup);
 
@@ -251,11 +253,13 @@ public sealed class DrawableGroupIsolationTests
                 expected,
                 actual,
                 $"Multiply child against an isolated group at opacity {opacity}%",
-                requireVisibleContent: true);
+                requireVisibleContent: true
+            );
             Assert.That(
                 ImageMetrics.ReadPixel(actual, 20, 20),
                 Is.EqualTo(ImageMetrics.ReadPixel(expected, 20, 20)),
-                "Pixels outside the group content must remain backdrop-only.");
+                "Pixels outside the group content must remain backdrop-only."
+            );
         });
     }
 
@@ -270,7 +274,8 @@ public sealed class DrawableGroupIsolationTests
                 opacity: 100,
                 effect: null,
                 CreateRectangle(240, 240, Brushes.White),
-                CreateRectangle(240, 240, halfWhite, blendMode: BlendMode.DstIn));
+                CreateRectangle(240, 240, halfWhite, blendMode: BlendMode.DstIn)
+            );
             using Bitmap actual = RenderScene(group);
 
             Rgba center = ImageMetrics.ReadPixel(actual, 200, 200);
@@ -297,7 +302,8 @@ public sealed class DrawableGroupIsolationTests
                 opacity: 100,
                 effect: null,
                 CreateRectangle(240, 240, Brushes.White),
-                CreateRectangle(240, 240, gradient, blendMode: BlendMode.DstIn));
+                CreateRectangle(240, 240, gradient, blendMode: BlendMode.DstIn)
+            );
             using Bitmap actual = RenderScene(group);
 
             Rgba center = ImageMetrics.ReadPixel(actual, 200, 200);
@@ -313,47 +319,32 @@ public sealed class DrawableGroupIsolationTests
     [TestCase(BlendMode.DstIn, 120f, 0f)]
     [TestCase(BlendMode.DstOut, 0f, 120f)]
     [TestCase(BlendMode.DstOut, 120f, 0f)]
-    public void FractionalZeroAreaDestructiveRectangle_HasNoEffect(
-        BlendMode blendMode,
-        float width,
-        float height)
+    public void FractionalZeroAreaDestructiveRectangle_HasNoEffect(BlendMode blendMode, float width, float height)
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            var geometry = new RectGeometry
-            {
-                Width = { Value = width },
-                Height = { Value = height },
-            };
+            var geometry = new RectGeometry { Width = { Value = width }, Height = { Value = height } };
             using Geometry.Resource geometryResource = geometry.ToResource(CompositionContext.Default);
-            var nonEmptyGeometry = new RectGeometry
-            {
-                Width = { Value = 4 },
-                Height = { Value = 4 },
-            };
-            using Geometry.Resource nonEmptyGeometryResource =
-                nonEmptyGeometry.ToResource(CompositionContext.Default);
+            var nonEmptyGeometry = new RectGeometry { Width = { Value = 4 }, Height = { Value = 4 } };
+            using Geometry.Resource nonEmptyGeometryResource = nonEmptyGeometry.ToResource(CompositionContext.Default);
 
             Bitmap Render(bool includeZeroAreaRectangle)
             {
                 using RenderTarget target = RenderTarget.Create(32, 32)
-                                            ?? throw new InvalidOperationException(
-                                                "RenderTarget.Create returned null.");
+                    ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
                 using var canvas = new ImmediateCanvas(target, RenderIntent.Preview);
                 canvas.Clear(Colors.White);
-                using PushedState blend = blendMode == BlendMode.DstOut
-                    ? canvas.PushDirectBlendMode(blendMode)
-                    : canvas.PushBlendMode(blendMode);
+                using PushedState blend =
+                    blendMode == BlendMode.DstOut
+                        ? canvas.PushDirectBlendMode(blendMode)
+                        : canvas.PushBlendMode(blendMode);
 
                 if (blendMode == BlendMode.DstIn)
                 {
                     using (canvas.PushTransform(Matrix.CreateTranslation(2, 2)))
                     {
-                        canvas.DrawGeometry(
-                            nonEmptyGeometryResource,
-                            Brushes.Resource.White,
-                            pen: null);
+                        canvas.DrawGeometry(nonEmptyGeometryResource, Brushes.Resource.White, pen: null);
                     }
                 }
 
@@ -375,7 +366,8 @@ public sealed class DrawableGroupIsolationTests
                 expected,
                 actual,
                 $"fractional {width}x{height} {blendMode} rectangle",
-                requireVisibleContent: true);
+                requireVisibleContent: true
+            );
         });
     }
 
@@ -389,7 +381,8 @@ public sealed class DrawableGroupIsolationTests
                 opacity: 100,
                 effect: null,
                 CreateRectangle(320, 320, Brushes.White),
-                CreateRectangle(160, 160, Brushes.White, blendMode: BlendMode.DstIn));
+                CreateRectangle(160, 160, Brushes.White, blendMode: BlendMode.DstIn)
+            );
             using Bitmap isolated = RenderScene(group);
 
             using Drawable.Resource backdrop = CreateRectangle(400, 400, Brushes.Blue)
@@ -398,7 +391,8 @@ public sealed class DrawableGroupIsolationTests
                 opacity: 100,
                 effect: null,
                 CreateRectangle(320, 320, Brushes.White),
-                CreateRectangle(160, 160, Brushes.White, blendMode: BlendMode.DstIn));
+                CreateRectangle(160, 160, Brushes.White, blendMode: BlendMode.DstIn)
+            );
             using Bitmap composited = RenderScene(backdrop, groupOverBackdrop);
 
             Assert.Multiple(() =>
@@ -407,11 +401,13 @@ public sealed class DrawableGroupIsolationTests
                 Assert.That(
                     ImageMetrics.ReadPixel(isolated, 80, 200).Alpha,
                     Is.Zero,
-                    "Content outside the DstIn window must be removed across the group scope.");
+                    "Content outside the DstIn window must be removed across the group scope."
+                );
                 Assert.That(
                     ImageMetrics.ReadPixel(composited, 20, 20),
                     Is.EqualTo(ImageMetrics.ReadPixel(composited, 80, 200)),
-                    "Removing group content must reveal, not modify, the outer backdrop.");
+                    "Removing group content must reveal, not modify, the outer backdrop."
+                );
             });
         });
     }
@@ -436,15 +432,18 @@ public sealed class DrawableGroupIsolationTests
                     expected,
                     actual,
                     "fractionally translated DstIn mask with an identity group effect",
-                    requireVisibleContent: true);
+                    requireVisibleContent: true
+                );
                 Assert.That(
                     ImageMetrics.ReadPixel(expected, 150, 150).Alpha,
                     Is.EqualTo(0.75f * 0.75f).Within(0.003f),
-                    "A corner pixel must contain the product of the horizontal and vertical mask coverage.");
+                    "A corner pixel must contain the product of the horizontal and vertical mask coverage."
+                );
                 Assert.That(
                     ImageMetrics.ReadPixel(actual, 150, 150).Alpha,
                     Is.EqualTo(0.75f * 0.75f).Within(0.003f),
-                    "The effect path must preserve two-dimensional mask coverage.");
+                    "The effect path must preserve two-dimensional mask coverage."
+                );
             });
         });
     }
@@ -469,23 +468,28 @@ public sealed class DrawableGroupIsolationTests
                     expected,
                     actual,
                     "fractionally translated DstOut mask with and without an identity group effect",
-                    requireVisibleContent: true);
+                    requireVisibleContent: true
+                );
                 Assert.That(
                     ImageMetrics.ReadPixel(expected, 120, 200).Alpha,
                     Is.EqualTo(0.5f).Within(0.003f),
-                    "The leading vertical eraser edge must preserve its absolute half-pixel coverage.");
+                    "The leading vertical eraser edge must preserve its absolute half-pixel coverage."
+                );
                 Assert.That(
                     ImageMetrics.ReadPixel(expected, 200, 120).Alpha,
                     Is.EqualTo(0.25f).Within(0.003f),
-                    "The leading horizontal eraser edge must retain one minus 75% eraser coverage.");
+                    "The leading horizontal eraser edge must retain one minus 75% eraser coverage."
+                );
                 Assert.That(
                     ImageMetrics.ReadPixel(expected, 120, 120).Alpha,
                     Is.EqualTo(1 - (0.5f * 0.75f)).Within(0.003f),
-                    "The leading corner must use the product of both eraser coverage axes.");
+                    "The leading corner must use the product of both eraser coverage axes."
+                );
                 Assert.That(
                     ImageMetrics.ReadPixel(expected, 280, 280).Alpha,
                     Is.EqualTo(1 - (0.5f * 0.25f)).Within(0.003f),
-                    "The trailing corner must use the product of both eraser coverage axes.");
+                    "The trailing corner must use the product of both eraser coverage axes."
+                );
             });
         });
     }
@@ -509,19 +513,23 @@ public sealed class DrawableGroupIsolationTests
                     expected,
                     actual,
                     "quarter-scale DstIn mask with and without an identity group effect",
-                    requireVisibleContent: true);
+                    requireVisibleContent: true
+                );
                 Assert.That(
                     ImageMetrics.ReadPixel(expected, 37, 50).Alpha,
                     Is.GreaterThan(0),
-                    "The first covered device column must remain present.");
+                    "The first covered device column must remain present."
+                );
                 Assert.That(
                     ImageMetrics.ReadPixel(expected, 36, 50).Alpha,
                     Is.Zero.Within(0.001f),
-                    "No leading one-device-pixel fringe may escape the mask footprint.");
+                    "No leading one-device-pixel fringe may escape the mask footprint."
+                );
                 Assert.That(
                     ImageMetrics.ReadPixel(expected, 63, 50).Alpha,
                     Is.Zero.Within(0.001f),
-                    "No trailing one-device-pixel fringe may escape the mask footprint.");
+                    "No trailing one-device-pixel fringe may escape the mask footprint."
+                );
             });
         });
     }
@@ -545,15 +553,18 @@ public sealed class DrawableGroupIsolationTests
                 Assert.That(
                     backdropOnly,
                     Is.EqualTo(new Rgba(0, 0, 1, 1)),
-                    "The isolated group must not modify the outer backdrop.");
+                    "The isolated group must not modify the outer backdrop."
+                );
                 Assert.That(
                     content,
                     Is.EqualTo(new Rgba(1, 1, 1, 1)),
-                    "Group content outside the DstOut child bounds must remain opaque.");
+                    "Group content outside the DstOut child bounds must remain opaque."
+                );
                 Assert.That(
                     erased,
                     Is.EqualTo(backdropOnly),
-                    "The DstOut child must reveal the backdrop inside its intersection with group content.");
+                    "The DstOut child must reveal the backdrop inside its intersection with group content."
+                );
             });
         });
     }
@@ -567,10 +578,7 @@ public sealed class DrawableGroupIsolationTests
             var sourceColor = new Color(255, 128, 64, 32);
             var inner = new DrawableGroup();
             inner.Opacity.Value = 50;
-            inner.Children.Add(CreateRectangle(
-                240,
-                240,
-                new SolidColorBrush(sourceColor)));
+            inner.Children.Add(CreateRectangle(240, 240, new SolidColorBrush(sourceColor)));
 
             var outer = new DrawableGroup();
             outer.Opacity.Value = 50;
@@ -586,13 +594,16 @@ public sealed class DrawableGroupIsolationTests
                 Assert.That(center.Alpha, Is.EqualTo(expectedAlpha).Within(0.003f));
                 Assert.That(
                     center.Red,
-                    Is.EqualTo(Color.SrgbToLinear(sourceColor.R / 255f) * expectedAlpha).Within(0.001f));
+                    Is.EqualTo(Color.SrgbToLinear(sourceColor.R / 255f) * expectedAlpha).Within(0.001f)
+                );
                 Assert.That(
                     center.Green,
-                    Is.EqualTo(Color.SrgbToLinear(sourceColor.G / 255f) * expectedAlpha).Within(0.001f));
+                    Is.EqualTo(Color.SrgbToLinear(sourceColor.G / 255f) * expectedAlpha).Within(0.001f)
+                );
                 Assert.That(
                     center.Blue,
-                    Is.EqualTo(Color.SrgbToLinear(sourceColor.B / 255f) * expectedAlpha).Within(0.001f));
+                    Is.EqualTo(Color.SrgbToLinear(sourceColor.B / 255f) * expectedAlpha).Within(0.001f)
+                );
             });
         });
     }
@@ -608,7 +619,8 @@ public sealed class DrawableGroupIsolationTests
             using Drawable.Resource group = CreateGroup(
                 opacity: 100,
                 effect: null,
-                CreateEllipse(241, 163, Brushes.White));
+                CreateEllipse(241, 163, Brushes.White)
+            );
             using Drawable.Resource bare = CreateEllipse(241, 163, Brushes.White)
                 .ToResource(CompositionContext.Default);
             using Bitmap fusedGroup = RenderScene(outputScale, FusionMode.Enabled, group);
@@ -620,17 +632,20 @@ public sealed class DrawableGroupIsolationTests
                 fusedBare,
                 fusedGroup,
                 $"fused 100%-opacity group antialiasing at scale {outputScale}",
-                requireVisibleContent: true);
+                requireVisibleContent: true
+            );
             GoldenImageHarness.AssertByteIdentical(
                 replayBare,
                 replayGroup,
                 $"replayed 100%-opacity group antialiasing at scale {outputScale}",
-                requireVisibleContent: true);
+                requireVisibleContent: true
+            );
             GoldenImageHarness.AssertByteIdentical(
                 fusedGroup,
                 replayGroup,
                 $"fused/replayed group parity at scale {outputScale}",
-                requireVisibleContent: true);
+                requireVisibleContent: true
+            );
         });
     }
 
@@ -642,11 +657,7 @@ public sealed class DrawableGroupIsolationTests
         {
             using Drawable.Resource backdrop = CreateRectangle(400, 400, Brushes.Cyan)
                 .ToResource(CompositionContext.Default);
-            using Drawable.Resource multiply = CreateRectangle(
-                    240,
-                    240,
-                    Brushes.Magenta,
-                    blendMode: BlendMode.Multiply)
+            using Drawable.Resource multiply = CreateRectangle(240, 240, Brushes.Magenta, blendMode: BlendMode.Multiply)
                 .ToResource(CompositionContext.Default);
             using Bitmap actual = RenderScene(backdrop, multiply);
 
@@ -680,11 +691,7 @@ public sealed class DrawableGroupIsolationTests
             if (!includeBackdrop)
                 return [background, foreground];
 
-            var backdrop = new SourceBackdrop
-            {
-                Clear = { Value = false },
-                FilterEffect = { Value = new Invert() },
-            };
+            var backdrop = new SourceBackdrop { Clear = { Value = false }, FilterEffect = { Value = new Invert() } };
             float effectOpacity = backdropOpacity ?? opacity;
             Drawable effect = backdrop;
             if (grouped)
@@ -699,12 +706,7 @@ public sealed class DrawableGroupIsolationTests
                 backdrop.Opacity.Value = effectOpacity;
             }
 
-            return
-            [
-                background,
-                foreground,
-                effect.ToResource(CompositionContext.Default),
-            ];
+            return [background, foreground, effect.ToResource(CompositionContext.Default)];
         }
 
         Drawable.Resource[] expectedResources = CreateScene(grouped: false);
@@ -724,7 +726,8 @@ public sealed class DrawableGroupIsolationTests
                     expected,
                     actual,
                     "a SourceBackdrop nested in a DrawableGroup",
-                    requireVisibleContent: true);
+                    requireVisibleContent: true
+                );
             }
             else
             {
@@ -746,7 +749,8 @@ public sealed class DrawableGroupIsolationTests
             Assert.That(
                 actual.GetPixelSpan().SequenceEqual(omitted.GetPixelSpan()),
                 Is.False,
-                "the grouped SourceBackdrop must contribute visible pixels");
+                "the grouped SourceBackdrop must contribute visible pixels"
+            );
         }
         finally
         {
@@ -765,10 +769,7 @@ public sealed class DrawableGroupIsolationTests
     public void GroupOpacityOverAFullTargetClear_StillCompositesTheClearedTarget()
     {
         var frame = new PixelSize(8, 8);
-        using Drawable.Resource group = CreateGroup(
-            opacity: 50,
-            effect: null,
-            new ClearOnlyDrawable(Colors.White));
+        using Drawable.Resource group = CreateGroup(opacity: 50, effect: null, new ClearOnlyDrawable(Colors.White));
 
         using Bitmap actual = RenderScene(frame, group);
 
@@ -780,10 +781,7 @@ public sealed class DrawableGroupIsolationTests
         });
     }
 
-    private static Drawable.Resource CreateGroup(
-        float opacity,
-        FilterEffect? effect,
-        params Drawable[] children)
+    private static Drawable.Resource CreateGroup(float opacity, FilterEffect? effect, params Drawable[] children)
     {
         var group = new DrawableGroup();
         group.Opacity.Value = opacity;
@@ -815,11 +813,7 @@ public sealed class DrawableGroupIsolationTests
 
     private static Drawable.Resource CreateTranslatedDstOutGroup(FilterEffect? effect)
     {
-        var eraser = CreateRectangle(
-            160,
-            160,
-            Brushes.White,
-            blendMode: BlendMode.DstOut);
+        var eraser = CreateRectangle(160, 160, Brushes.White, blendMode: BlendMode.DstOut);
         eraser.Transform.Value = new TranslateTransform(0.25f, 0.25f);
 
         var group = new DrawableGroup();
@@ -836,7 +830,8 @@ public sealed class DrawableGroupIsolationTests
         Brush fill,
         float opacity = 100,
         BlendMode blendMode = BlendMode.SrcOver,
-        AlignmentX alignmentX = AlignmentX.Center)
+        AlignmentX alignmentX = AlignmentX.Center
+    )
     {
         var shape = new RectShape();
         shape.Width.Value = width;
@@ -858,34 +853,26 @@ public sealed class DrawableGroupIsolationTests
         return shape;
     }
 
-    private static Bitmap RenderScene(params Drawable.Resource[] resources)
-        => RenderScene(1, resources);
+    private static Bitmap RenderScene(params Drawable.Resource[] resources) => RenderScene(1, resources);
 
-    private static Bitmap RenderScene(
-        out RenderExecutionStatistics statistics,
-        params Drawable.Resource[] resources)
-        => RenderScene(1, FusionMode.Enabled, out statistics, resources);
+    private static Bitmap RenderScene(out RenderExecutionStatistics statistics, params Drawable.Resource[] resources) =>
+        RenderScene(1, FusionMode.Enabled, out statistics, resources);
 
-    private static Bitmap RenderScene(float outputScale, params Drawable.Resource[] resources)
-        => RenderScene(outputScale, FusionMode.Enabled, resources);
+    private static Bitmap RenderScene(float outputScale, params Drawable.Resource[] resources) =>
+        RenderScene(outputScale, FusionMode.Enabled, resources);
 
-    private static Bitmap RenderScene(
-        float outputScale,
-        FusionMode fusionMode,
-        params Drawable.Resource[] resources)
-        => RenderScene(outputScale, fusionMode, out _, resources);
+    private static Bitmap RenderScene(float outputScale, FusionMode fusionMode, params Drawable.Resource[] resources) =>
+        RenderScene(outputScale, fusionMode, out _, resources);
 
     private static Bitmap RenderScene(
         float outputScale,
         FusionMode fusionMode,
         out RenderExecutionStatistics statistics,
-        params Drawable.Resource[] resources)
-        => RenderScene(s_frame, outputScale, fusionMode, useCpuTarget: false, out statistics, resources);
+        params Drawable.Resource[] resources
+    ) => RenderScene(s_frame, outputScale, fusionMode, useCpuTarget: false, out statistics, resources);
 
-    private static Bitmap RenderScene(
-        PixelSize frame,
-        params Drawable.Resource[] resources)
-        => RenderScene(frame, 1, FusionMode.Enabled, useCpuTarget: true, out _, resources);
+    private static Bitmap RenderScene(PixelSize frame, params Drawable.Resource[] resources) =>
+        RenderScene(frame, 1, FusionMode.Enabled, useCpuTarget: true, out _, resources);
 
     private static Bitmap RenderScene(
         PixelSize frame,
@@ -893,14 +880,15 @@ public sealed class DrawableGroupIsolationTests
         FusionMode fusionMode,
         bool useCpuTarget,
         out RenderExecutionStatistics statistics,
-        params Drawable.Resource[] resources)
+        params Drawable.Resource[] resources
+    )
     {
         int width = (int)MathF.Ceiling(frame.Width * outputScale);
         int height = (int)MathF.Ceiling(frame.Height * outputScale);
         using RenderTarget target = useCpuTarget
             ? new CpuRenderTarget(width, height)
             : RenderTarget.Create(width, height)
-              ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
+                ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, outputScale, logicalSize: frame.ToSize(1));
         canvas.Clear();
 
@@ -911,25 +899,26 @@ public sealed class DrawableGroupIsolationTests
                 context.DrawDrawable(resource);
         }
 
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Delivery,
-            TargetDomain = new Rect(default, frame.ToSize(1)),
-            OutputScale = outputScale,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            FusionMode = fusionMode,
-        });
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Delivery,
+                TargetDomain = new Rect(default, frame.ToSize(1)),
+                OutputScale = outputScale,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                FusionMode = fusionMode,
+            }
+        );
         renderer.Render(canvas);
         statistics = renderer.LastExecutionStatistics;
         return target.Snapshot();
     }
-
 }
 
 internal sealed partial class ClearOnlyDrawable(Color color) : Drawable
 {
-    private void RenderContent(GraphicsContext2D context)
-        => context.Clear(color);
+    private void RenderContent(GraphicsContext2D context) => context.Clear(color);
 
     public new partial class Resource
     {
@@ -937,8 +926,6 @@ internal sealed partial class ClearOnlyDrawable(Color color) : Drawable
 
         protected override Size MeasureCore(Size availableSize) => availableSize;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }

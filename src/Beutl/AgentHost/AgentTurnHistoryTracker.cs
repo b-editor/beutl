@@ -21,9 +21,11 @@ internal sealed class AgentTurnHistoryTracker
     private readonly ConcurrentDictionary<Guid, Turn> _activeTurns = new();
     private readonly ConditionalWeakTable<HistoryManager, Dictionary<Guid, long[]>> _committed = new();
     private readonly ConditionalWeakTable<HistoryManager, IDisposable> _watches = new();
+
     // A scene's name outlives its history, which is collected after its editor closes, so a revert can still name it.
     private readonly Dictionary<Guid, (WeakReference<HistoryManager> History, string Scene)[]> _turnScenes = [];
     private readonly HashSet<Guid> _forgottenTurns = [];
+
     // What the turns' scenes were like, oldest first. They go with the history that holds the turns' edits.
     private readonly ConditionalWeakTable<HistoryManager, List<(Guid TurnId, AgentTurnScene Scene)>> _scenes = new();
 
@@ -49,7 +51,12 @@ internal sealed class AgentTurnHistoryTracker
     // projectFile is the project of the Agent tab the thread belongs to, and editor the editor of that tab; history and
     // editor are null for a turn without an open editor, such as a phone's.
     internal Turn? TryBegin(
-        Guid threadId, Guid turnId, HistoryManager? history, string? projectFile = null, IEditorContext? editor = null)
+        Guid threadId,
+        Guid turnId,
+        HistoryManager? history,
+        string? projectFile = null,
+        IEditorContext? editor = null
+    )
     {
         Dispatcher.UIThread.VerifyAccess();
         var turn = new Turn(threadId, turnId, history, projectFile, editor);
@@ -69,21 +76,30 @@ internal sealed class AgentTurnHistoryTracker
             Watch(history);
         }
         if (edited.Count > 0)
-            _turnScenes[turn.Id] = [.. edited.Select(edit => (new WeakReference<HistoryManager>(edit.History), edit.Scene))];
+            _turnScenes[turn.Id] =
+            [
+                .. edited.Select(edit => (new WeakReference<HistoryManager>(edit.History), edit.Scene)),
+            ];
         return [.. edited.Select(edit => (edit.History, edit.Scene, edit.Transactions.Length))];
     }
 
     // The scenes that still hold transactions of the turn, each with its history, or null once the history was collected.
-    internal IReadOnlyList<(HistoryManager? History, string Scene)> HistoriesToRevert(Guid turnId)
-        => [.. (HistoriesOf(turnId) ?? []).Where(target =>
-            target.History is not { } history || (_committed.TryGetValue(history, out var turns) && turns.ContainsKey(turnId)))];
+    internal IReadOnlyList<(HistoryManager? History, string Scene)> HistoriesToRevert(Guid turnId) =>
+        [
+            .. (HistoriesOf(turnId) ?? []).Where(target =>
+                target.History is not { } history
+                || (_committed.TryGetValue(history, out var turns) && turns.ContainsKey(turnId))
+            ),
+        ];
 
     // The scenes that the turn edited, or null for a turn of an earlier run of Beutl.
     internal IReadOnlyList<(HistoryManager? History, string Scene)>? HistoriesOf(Guid turnId)
     {
         Dispatcher.UIThread.VerifyAccess();
-        return _turnScenes.GetValueOrDefault(turnId)?
-            .Select(target => (target.History.TryGetTarget(out var history) ? history : null, target.Scene)).ToArray();
+        return _turnScenes
+            .GetValueOrDefault(turnId)
+            ?.Select(target => (target.History.TryGetTarget(out var history) ? history : null, target.Scene))
+            .ToArray();
     }
 
     internal void Keep(Guid turnId, HistoryManager history, AgentTurnScene scene)
@@ -96,24 +112,33 @@ internal sealed class AgentTurnHistoryTracker
     }
 
     // The scenes of the turn that are still kept, each with its history.
-    internal IReadOnlyList<(HistoryManager History, AgentTurnScene Scene)> ScenesOf(Guid turnId)
-        => [.. (HistoriesOf(turnId) ?? []).Select(target => target.History).OfType<HistoryManager>()
-            .SelectMany(history => _scenes.TryGetValue(history, out var kept)
-                ? kept.Where(entry => entry.TurnId == turnId).Select(entry => (history, entry.Scene)) : [])];
+    internal IReadOnlyList<(HistoryManager History, AgentTurnScene Scene)> ScenesOf(Guid turnId) =>
+        [
+            .. (HistoriesOf(turnId) ?? [])
+                .Select(target => target.History)
+                .OfType<HistoryManager>()
+                .SelectMany(history =>
+                    _scenes.TryGetValue(history, out var kept)
+                        ? kept.Where(entry => entry.TurnId == turnId).Select(entry => (history, entry.Scene))
+                        : []
+                ),
+        ];
 
     // What a history would undo of the turns' edits, oldest first. Some may have been undone already, one by one.
-    internal static HistoryTransaction[] FindApplied(HistoryManager history, IReadOnlySet<Guid> turnIds)
-        => [.. history.GetUndoTransactionsSnapshot().Where(edit => edit.Origin.TurnId is { } id && turnIds.Contains(id))];
+    internal static HistoryTransaction[] FindApplied(HistoryManager history, IReadOnlySet<Guid> turnIds) =>
+        [.. history.GetUndoTransactionsSnapshot().Where(edit => edit.Origin.TurnId is { } id && turnIds.Contains(id))];
 
     // Whether nothing but these turns' edits would be undone. As Revert, it takes the turns as one.
-    internal static bool CanRevert(HistoryManager history, IReadOnlySet<Guid> turnIds)
-        => history.CanUndoTransactions(TransactionIds(history, turnIds));
+    internal static bool CanRevert(HistoryManager history, IReadOnlySet<Guid> turnIds) =>
+        history.CanUndoTransactions(TransactionIds(history, turnIds));
 
-    internal static AgentTurnRevertResult Revert(HistoryManager history, IReadOnlySet<Guid> turnIds)
-        => history.UndoTransactions(TransactionIds(history, turnIds)) ? AgentTurnRevertResult.Reverted : AgentTurnRevertResult.HistoryChanged;
+    internal static AgentTurnRevertResult Revert(HistoryManager history, IReadOnlySet<Guid> turnIds) =>
+        history.UndoTransactions(TransactionIds(history, turnIds))
+            ? AgentTurnRevertResult.Reverted
+            : AgentTurnRevertResult.HistoryChanged;
 
-    private static long[] TransactionIds(HistoryManager history, IReadOnlySet<Guid> turnIds)
-        => [.. FindApplied(history, turnIds).Select(edit => edit.Id)];
+    private static long[] TransactionIds(HistoryManager history, IReadOnlySet<Guid> turnIds) =>
+        [.. FindApplied(history, turnIds).Select(edit => edit.Id)];
 
     // A turn that its thread went back before. What becomes of its edits is nothing to tell the agent, which no longer
     // knows of them.
@@ -165,31 +190,52 @@ internal sealed class AgentTurnHistoryTracker
     }
 
     internal sealed class Turn(
-        Guid threadId, Guid id, HistoryManager? history, string? projectFile = null, IEditorContext? editor = null)
+        Guid threadId,
+        Guid id,
+        HistoryManager? history,
+        string? projectFile = null,
+        IEditorContext? editor = null
+    )
     {
         private const int ChangeLimit = 50;
         private readonly Dictionary<(HistoryManager, long), string> _labels = [];
         private readonly Dictionary<HistoryManager, string> _scenes = [];
         private readonly List<(HistoryManager History, long Transaction)> _applied = [];
         private readonly List<(HistoryManager History, long Transaction)> _undone = [];
+
         // Each scene as it was when the turn first reached it.
         private readonly Dictionary<HistoryManager, (Scene Scene, SceneSnapshot.SceneCapture? Before)> _before = [];
 
         internal Guid ThreadId { get; } = threadId;
         internal Guid Id { get; } = id;
         internal HistoryManager? History { get; } = history;
+
         // The project the thread belongs to. Live calls of the turn resolve a scene ID that several loaded projects share
         // to this project's scene.
         internal string? ProjectFile { get; } = projectFile;
+
         // The editor of the thread's Agent tab. A live call of the turn without a sceneId works there rather than in the tab
         // the user selected, which can be of another project.
         internal IEditorContext? Editor { get; } = editor;
         internal bool IsFinished { get; set; }
         internal IReadOnlyList<string> Changes => [.. _applied.Take(ChangeLimit).Select(entry => _labels[entry])];
 
-        internal IReadOnlyList<(HistoryManager History, string Scene, long[] Transactions)> Edited
-            => [.. _applied.Select(entry => entry.History).Distinct().Select(target => (target, _scenes.GetValueOrDefault(target, ""),
-                _applied.Where(entry => ReferenceEquals(entry.History, target)).Select(entry => entry.Transaction).ToArray()))];
+        internal IReadOnlyList<(HistoryManager History, string Scene, long[] Transactions)> Edited =>
+            [
+                .. _applied
+                    .Select(entry => entry.History)
+                    .Distinct()
+                    .Select(target =>
+                        (
+                            target,
+                            _scenes.GetValueOrDefault(target, ""),
+                            _applied
+                                .Where(entry => ReferenceEquals(entry.History, target))
+                                .Select(entry => entry.Transaction)
+                                .ToArray()
+                        )
+                    ),
+            ];
 
         internal void TrackEdit(HistoryManager target, Action edit, Scene? scene = null)
         {
@@ -209,15 +255,20 @@ internal sealed class AgentTurnHistoryTracker
             }
             // An isolated edit can also commit a pending user operation before its own work.
             // Only the isolated transaction belongs to the live MCP request.
-            var (subscription, _, _) = target.SubscribeEntries((_, args) =>
-            {
-                if (args.Action == NotifyCollectionChangedAction.Add
-                    && args.NewItems?[0] is HistoryEntry { IsIsolatedEdit: true, TransactionId: long transactionId } entry)
+            var (subscription, _, _) = target.SubscribeEntries(
+                (_, args) =>
                 {
-                    _applied.Add((target, transactionId));
-                    _labels[(target, transactionId)] = entry.DisplayLabel;
+                    if (
+                        args.Action == NotifyCollectionChangedAction.Add
+                        && args.NewItems?[0]
+                            is HistoryEntry { IsIsolatedEdit: true, TransactionId: long transactionId } entry
+                    )
+                    {
+                        _applied.Add((target, transactionId));
+                        _labels[(target, transactionId)] = entry.DisplayLabel;
+                    }
                 }
-            });
+            );
             using (subscription)
                 edit();
             FollowUndoStack(target);
@@ -240,8 +291,14 @@ internal sealed class AgentTurnHistoryTracker
                     // Its editor has closed during the turn.
                     continue;
                 }
-                if (_before.TryGetValue(history, out var entry) && entry.Before is { } before && Capture(entry.Scene) is { } after)
-                    scenes.Add(new(history, before, after, FindTouched(undo.Where(edit => transactions.Contains(edit.Id)))));
+                if (
+                    _before.TryGetValue(history, out var entry)
+                    && entry.Before is { } before
+                    && Capture(entry.Scene) is { } after
+                )
+                    scenes.Add(
+                        new(history, before, after, FindTouched(undo.Where(edit => transactions.Contains(edit.Id))))
+                    );
             }
             return scenes;
         }
@@ -280,7 +337,11 @@ internal sealed class AgentTurnHistoryTracker
             var (probe, entries, undoCount) = target.SubscribeEntries(static (_, _) => { });
             probe.Dispose();
             long[] onStack = [.. entries.Skip(1).Take(undoCount).Select(entry => entry.TransactionId ?? 0)];
-            foreach (var entry in _applied.Where(entry => ReferenceEquals(entry.History, target) && !onStack.Contains(entry.Transaction)).ToArray())
+            foreach (
+                var entry in _applied
+                    .Where(entry => ReferenceEquals(entry.History, target) && !onStack.Contains(entry.Transaction))
+                    .ToArray()
+            )
             {
                 _applied.Remove(entry);
                 _undone.Add(entry);

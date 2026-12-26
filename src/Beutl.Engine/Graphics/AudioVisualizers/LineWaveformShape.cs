@@ -41,7 +41,8 @@ public sealed partial class LineWaveformShape : WaveformShape
             Brush.Resource fill = context.Fill;
 
             int barCount = mins.Length;
-            if (barCount < 2) return;
+            if (barCount < 2)
+                return;
 
             float width = (float)bounds.Width;
             float height = (float)bounds.Height;
@@ -66,8 +67,10 @@ public sealed partial class LineWaveformShape : WaveformShape
                 float max = Math.Clamp(maxs[i] * gain, -1f, 1f);
                 float x = (float)bounds.X + i * slotWidth + slotWidth * 0.5f;
                 float y = centerY - max * halfHeight;
-                if (i == 0) _builder.MoveTo(x, y);
-                else _builder.LineTo(x, y);
+                if (i == 0)
+                    _builder.MoveTo(x, y);
+                else
+                    _builder.LineTo(x, y);
             }
 
             if (mirrored)
@@ -78,8 +81,10 @@ public sealed partial class LineWaveformShape : WaveformShape
                     float min = Math.Clamp(mins[i] * gain, -1f, 1f);
                     float x = (float)bounds.X + i * slotWidth + slotWidth * 0.5f;
                     float y = centerY - min * halfHeight;
-                    if (i == 0) _builder.MoveTo(x, y);
-                    else _builder.LineTo(x, y);
+                    if (i == 0)
+                        _builder.MoveTo(x, y);
+                    else
+                        _builder.LineTo(x, y);
                 }
             }
 

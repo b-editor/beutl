@@ -5,7 +5,6 @@ using Beutl.Audio.Graph.Nodes;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Media;
-
 using static Beutl.Audio.Effects.CompressorParameters;
 using static Beutl.UnitTests.Engine.Audio.AudioTestAnimations;
 using static Beutl.UnitTests.Engine.Audio.AudioTestBuffers;
@@ -25,7 +24,8 @@ public class CompressorNodeTests
         float attack = 5f,
         float release = 50f,
         float knee = 0f,
-        float makeup = 0f)
+        float makeup = 0f
+    )
     {
         return new CompressorNode
         {
@@ -34,7 +34,7 @@ public class CompressorNodeTests
             Attack = Property.CreateAnimatable(attack),
             Release = Property.CreateAnimatable(release),
             Knee = Property.CreateAnimatable(knee),
-            MakeupGain = Property.CreateAnimatable(makeup)
+            MakeupGain = Property.CreateAnimatable(makeup),
         };
     }
 
@@ -57,8 +57,11 @@ public class CompressorNodeTests
             var data = output.GetChannelData(ch);
             for (int i = 0; i < output.SampleCount; i++)
             {
-                Assert.That(data[i], Is.EqualTo(0f),
-                    $"Silent input must produce exact-zero output, but [{ch}][{i}] = {data[i]}");
+                Assert.That(
+                    data[i],
+                    Is.EqualTo(0f),
+                    $"Silent input must produce exact-zero output, but [{ch}][{i}] = {data[i]}"
+                );
             }
         }
     }
@@ -100,14 +103,20 @@ public class CompressorNodeTests
 
         // Load-bearing assertion: expected reduction ≈ slope * (-36.79 - thresholdDb) ≈ 9.91 dB.
         // Under the ms→s bug the envelope stays below threshold (reduction 0), which the tolerance excludes.
-        Assert.That(gainReductionDb, Is.EqualTo(9.91f).Within(2f),
-            $"At t = attackMs ({attackMs} ms), expected ≈9.91 dB reduction but got {gainReductionDb:F2} dB. " +
-            $"Near 0 dB indicates ComputeCoeff lost its ms→s conversion.");
+        Assert.That(
+            gainReductionDb,
+            Is.EqualTo(9.91f).Within(2f),
+            $"At t = attackMs ({attackMs} ms), expected ≈9.91 dB reduction but got {gainReductionDb:F2} dB. "
+                + $"Near 0 dB indicates ComputeCoeff lost its ms→s conversion."
+        );
 
         // Secondary back-solve to make the failure mode human-readable.
         float reconstructedEnvelopeDb = thresholdDb + gainReductionDb / slope;
-        Assert.That(reconstructedEnvelopeDb, Is.EqualTo(-36.79f).Within(5f),
-            $"After attackMs={attackMs} ms, envelope should reach ~63% (≈-36.79 dB) but got {reconstructedEnvelopeDb:F2} dB");
+        Assert.That(
+            reconstructedEnvelopeDb,
+            Is.EqualTo(-36.79f).Within(5f),
+            $"After attackMs={attackMs} ms, envelope should reach ~63% (≈-36.79 dB) but got {reconstructedEnvelopeDb:F2} dB"
+        );
     }
 
     [Test]
@@ -261,8 +270,11 @@ public class CompressorNodeTests
         float rightPeakDb = PeakDb(output, steadyStart, channel: 1);
 
         // L should be compressed to ~-13.5 dB (same ±2.5 band as the steady-state test above).
-        Assert.That(leftPeakDb, Is.EqualTo(-13.5f).Within(2.5f),
-            "Sanity check: this test relies on L being compressed; if this fails the linked-gain expectation below is moot.");
+        Assert.That(
+            leftPeakDb,
+            Is.EqualTo(-13.5f).Within(2.5f),
+            "Sanity check: this test relies on L being compressed; if this fails the linked-gain expectation below is moot."
+        );
 
         // L's measured gain reduction is applied to R by linked-stereo design, so R lands the same
         // dB distance below its input peak.
@@ -286,14 +298,18 @@ public class CompressorNodeTests
         node.ClearInputs();
         using var loud2 = CreateConstantBuffer(0.9f, chunkSamples);
         node.AddInput(new BufferReplayNode(loud2));
-        var ctxSeek = CreateContext(MediaTime.FromSeconds(5.0), MediaTime.FromSeconds(chunkSamples / (double)SampleRate));
+        var ctxSeek = CreateContext(
+            MediaTime.FromSeconds(5.0),
+            MediaTime.FromSeconds(chunkSamples / (double)SampleRate)
+        );
         using var seekedOutput = node.Process(ctxSeek);
 
         using var nodeFresh = CreateNode(release: 1000f);
         using var loud3 = CreateConstantBuffer(0.9f, chunkSamples);
         nodeFresh.AddInput(new BufferReplayNode(loud3));
         using var freshOutput = nodeFresh.Process(
-            CreateContext(MediaTime.Zero, MediaTime.FromSeconds(chunkSamples / (double)SampleRate)));
+            CreateContext(MediaTime.Zero, MediaTime.FromSeconds(chunkSamples / (double)SampleRate))
+        );
 
         float seekedFirst = MathF.Abs(seekedOutput.GetChannelData(0)[0]);
         float freshFirst = MathF.Abs(freshOutput.GetChannelData(0)[0]);
@@ -320,7 +336,8 @@ public class CompressorNodeTests
             new TimeRange(MediaTime.FromSeconds(chunkSamples / (double)SampleRate), MediaTime.FromSeconds(0.1)),
             altSampleRate,
             new AnimationSampler(),
-            null);
+            null
+        );
         using var secondOutput = node.Process(ctx44);
 
         using var nodeFresh = CreateNode(release: 1000f);
@@ -330,7 +347,8 @@ public class CompressorNodeTests
             new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(0.1)),
             altSampleRate,
             new AnimationSampler(),
-            null);
+            null
+        );
         using var freshOutput = nodeFresh.Process(ctxFresh);
 
         float secondFirst = MathF.Abs(secondOutput.GetChannelData(0)[0]);
@@ -367,7 +385,8 @@ public class CompressorNodeTests
 
         Assert.That(
             MathF.Abs(afterResetOutput.GetChannelData(0)[0]),
-            Is.EqualTo(MathF.Abs(freshOutput.GetChannelData(0)[0])).Within(1e-4f));
+            Is.EqualTo(MathF.Abs(freshOutput.GetChannelData(0)[0])).Within(1e-4f)
+        );
     }
 
     [Test]
@@ -393,8 +412,11 @@ public class CompressorNodeTests
 
         // Early threshold is above the input (no compression), late is below it (compression
         // engages), so the late portion must be measurably quieter.
-        Assert.That(latePeakDb, Is.LessThan(earlyPeakDb - 2f),
-            $"Animated threshold should attenuate the late portion (early≈{earlyPeakDb:F2} dB, late≈{latePeakDb:F2} dB)");
+        Assert.That(
+            latePeakDb,
+            Is.LessThan(earlyPeakDb - 2f),
+            $"Animated threshold should attenuate the late portion (early≈{earlyPeakDb:F2} dB, late≈{latePeakDb:F2} dB)"
+        );
     }
 
     [Test]
@@ -421,8 +443,7 @@ public class CompressorNodeTests
             var data = output.GetChannelData(ch);
             for (int i = 0; i < output.SampleCount; i++)
             {
-                Assert.That(float.IsFinite(data[i]), Is.True,
-                    $"Output sample [{ch}][{i}] = {data[i]} is not finite");
+                Assert.That(float.IsFinite(data[i]), Is.True, $"Output sample [{ch}][{i}] = {data[i]} is not finite");
             }
         }
 
@@ -464,8 +485,7 @@ public class CompressorNodeTests
             var data = output.GetChannelData(ch);
             for (int i = 0; i < output.SampleCount; i++)
             {
-                Assert.That(float.IsFinite(data[i]), Is.True,
-                    $"Output sample [{ch}][{i}] = {data[i]} is not finite");
+                Assert.That(float.IsFinite(data[i]), Is.True, $"Output sample [{ch}][{i}] = {data[i]} is not finite");
             }
         }
 
@@ -474,9 +494,12 @@ public class CompressorNodeTests
         float compressedDb = inputDb - slope * (inputDb - thresholdDb);
         float afterCorruptDb = PeakDb(output, corruptIndex + 1, channel: 1);
 
-        Assert.That(afterCorruptDb, Is.LessThan(compressedDb + 3f),
-            $"A corrupt channel must not reset the shared envelope; channel 1 peaked at {afterCorruptDb:F2} dB " +
-            $"after the Infinity against a steady state of {compressedDb:F2} dB.");
+        Assert.That(
+            afterCorruptDb,
+            Is.LessThan(compressedDb + 3f),
+            $"A corrupt channel must not reset the shared envelope; channel 1 peaked at {afterCorruptDb:F2} dB "
+                + $"after the Infinity against a steady state of {compressedDb:F2} dB."
+        );
     }
 
     [Test]
@@ -529,8 +552,11 @@ public class CompressorNodeTests
         float hardPeakDb = PeakDb(hardOutput, steadyStart);
         float softPeakDb = PeakDb(softOutput, steadyStart);
 
-        Assert.That(softPeakDb, Is.LessThan(hardPeakDb - 0.3f),
-            $"Soft knee should attenuate near threshold (hard≈{hardPeakDb:F2} dB, soft≈{softPeakDb:F2} dB)");
+        Assert.That(
+            softPeakDb,
+            Is.LessThan(hardPeakDb - 0.3f),
+            $"Soft knee should attenuate near threshold (hard≈{hardPeakDb:F2} dB, soft≈{softPeakDb:F2} dB)"
+        );
     }
 
     [Test]
@@ -560,7 +586,7 @@ public class CompressorNodeTests
         // the unclamped transient peak must exceed the settled tail. A stuck 1 ms attack would clamp
         // instantly and erase that difference.
         const int sampleCount = SampleRate; // 1 s buffer
-        int stepAt = SampleRate * 4 / 10;   // 400 ms in: animated attack ≈ 80 ms
+        int stepAt = SampleRate * 4 / 10; // 400 ms in: animated attack ≈ 80 ms
         using var input = new AudioBuffer(SampleRate, 2, sampleCount);
         for (int ch = 0; ch < 2; ch++)
         {
@@ -587,12 +613,15 @@ public class CompressorNodeTests
             }
         }
 
-        int probeWidth = SampleRate / 200;          // 5 ms
+        int probeWidth = SampleRate / 200; // 5 ms
         float transientPeakDb = PeakDb(output, stepAt, probeWidth);
         float settledPeakDb = PeakDb(output, sampleCount - probeWidth, probeWidth);
 
-        Assert.That(transientPeakDb, Is.GreaterThan(settledPeakDb + 1.0f),
-            $"Slow attack should leave a louder transient than the settled tail (transient≈{transientPeakDb:F2} dB, settled≈{settledPeakDb:F2} dB)");
+        Assert.That(
+            transientPeakDb,
+            Is.GreaterThan(settledPeakDb + 1.0f),
+            $"Slow attack should leave a louder transient than the settled tail (transient≈{transientPeakDb:F2} dB, settled≈{settledPeakDb:F2} dB)"
+        );
     }
 
     [Test]
@@ -621,12 +650,23 @@ public class CompressorNodeTests
             float prevDelta = MathF.Abs(data[boundary - 1] - data[boundary - 2]);
             float boundaryDelta = MathF.Abs(data[boundary] - data[boundary - 1]);
             // Tolerance absorbs tiny natural variation but rejects an envelope reset (step ≥ ~0.1).
-            Assert.That(boundaryDelta, Is.LessThanOrEqualTo(prevDelta + 0.01f),
-                $"Discontinuity at chunk boundary {boundary}: prevDelta={prevDelta:F6}, boundaryDelta={boundaryDelta:F6}");
+            Assert.That(
+                boundaryDelta,
+                Is.LessThanOrEqualTo(prevDelta + 0.01f),
+                $"Discontinuity at chunk boundary {boundary}: prevDelta={prevDelta:F6}, boundaryDelta={boundaryDelta:F6}"
+            );
         }
     }
 
-    public enum AnimatedParam { Threshold, Ratio, Attack, Release, Knee, MakeupGain }
+    public enum AnimatedParam
+    {
+        Threshold,
+        Ratio,
+        Attack,
+        Release,
+        Knee,
+        MakeupGain,
+    }
 
     [TestCase(AnimatedParam.Threshold)]
     [TestCase(AnimatedParam.Ratio)]
@@ -651,7 +691,7 @@ public class CompressorNodeTests
             AnimatedParam.Release => node.Release,
             AnimatedParam.Knee => node.Knee,
             AnimatedParam.MakeupGain => node.MakeupGain,
-            _ => throw new ArgumentOutOfRangeException(nameof(param))
+            _ => throw new ArgumentOutOfRangeException(nameof(param)),
         };
         target.SetKeyFrameAnimation(Ramp(float.NaN, float.NaN, MediaTime.FromSeconds(0.25)));
         node.AddInput(new BufferReplayNode(input));
@@ -662,8 +702,11 @@ public class CompressorNodeTests
         // If NaN reached the gain calc the sanitizer would zero everything (-100 dB peak); a peak
         // well above that proves the fallback engaged.
         float steadyPeakDb = PeakDb(output, sampleCount / 2);
-        Assert.That(steadyPeakDb, Is.GreaterThan(-25f),
-            $"Fallback failed for {param}: output appears to have been zeroed by NaN propagation");
+        Assert.That(
+            steadyPeakDb,
+            Is.GreaterThan(-25f),
+            $"Fallback failed for {param}: output appears to have been zeroed by NaN propagation"
+        );
     }
 
     [Test]
@@ -689,10 +732,16 @@ public class CompressorNodeTests
 
         float observedRise = latePeakDb - earlyPeakDb;
         // 12 dB nominal; wide tolerance because the 25%→100% window covers only ~9 dB plus ripple.
-        Assert.That(observedRise, Is.GreaterThan(6f),
-            $"Animated MakeupGain should raise output level (early≈{earlyPeakDb:F2} dB, late≈{latePeakDb:F2} dB, rise≈{observedRise:F2} dB)");
-        Assert.That(observedRise, Is.LessThan(15f),
-            $"Animated MakeupGain rise is implausibly large (early≈{earlyPeakDb:F2} dB, late≈{latePeakDb:F2} dB)");
+        Assert.That(
+            observedRise,
+            Is.GreaterThan(6f),
+            $"Animated MakeupGain should raise output level (early≈{earlyPeakDb:F2} dB, late≈{latePeakDb:F2} dB, rise≈{observedRise:F2} dB)"
+        );
+        Assert.That(
+            observedRise,
+            Is.LessThan(15f),
+            $"Animated MakeupGain rise is implausibly large (early≈{earlyPeakDb:F2} dB, late≈{latePeakDb:F2} dB)"
+        );
     }
 
     [Test]
@@ -712,8 +761,11 @@ public class CompressorNodeTests
 
         float outputPeakDb = PeakDb(output, sampleCount / 2);
         float inputPeakDb = PeakDb(input, 0);
-        Assert.That(outputPeakDb, Is.LessThanOrEqualTo(inputPeakDb + 0.1f),
-            $"Animated ratio<1 must clamp to passthrough; output {outputPeakDb:F2} dB exceeded input {inputPeakDb:F2} dB");
+        Assert.That(
+            outputPeakDb,
+            Is.LessThanOrEqualTo(inputPeakDb + 0.1f),
+            $"Animated ratio<1 must clamp to passthrough; output {outputPeakDb:F2} dB exceeded input {inputPeakDb:F2} dB"
+        );
         Assert.That(outputPeakDb, Is.EqualTo(inputPeakDb).Within(0.5f));
     }
 
@@ -739,8 +791,11 @@ public class CompressorNodeTests
         float steadyPeakDb = PeakDb(output, sampleCount - probeWidth, probeWidth);
         // Without clamping: envelope frozen at -100 dB → no compression → output ≈ input (-0.92 dB).
         // With clamping: envelope advances, crosses -50 dB threshold, triggers heavy reduction.
-        Assert.That(steadyPeakDb, Is.LessThan(-10f),
-            $"Animated Attack overshoot must be clamped so the envelope can still track; got {steadyPeakDb:F2} dB");
+        Assert.That(
+            steadyPeakDb,
+            Is.LessThan(-10f),
+            $"Animated Attack overshoot must be clamped so the envelope can still track; got {steadyPeakDb:F2} dB"
+        );
     }
 
     [Test]
@@ -765,14 +820,16 @@ public class CompressorNodeTests
             var data = output.GetChannelData(ch);
             for (int i = 0; i < output.SampleCount; i++)
             {
-                Assert.That(float.IsFinite(data[i]), Is.True,
-                    $"Output sample [{ch}][{i}] = {data[i]} is not finite");
+                Assert.That(float.IsFinite(data[i]), Is.True, $"Output sample [{ch}][{i}] = {data[i]} is not finite");
             }
         }
 
         float steadyPeakDb = PeakDb(output, sampleCount / 2);
-        Assert.That(steadyPeakDb, Is.GreaterThan(-25f),
-            $"Both NaN parameters must fall back so output remains audible; got {steadyPeakDb:F2} dB");
+        Assert.That(
+            steadyPeakDb,
+            Is.GreaterThan(-25f),
+            $"Both NaN parameters must fall back so output remains audible; got {steadyPeakDb:F2} dB"
+        );
     }
 
     [Test]
@@ -802,8 +859,11 @@ public class CompressorNodeTests
             var a = animatedOut.GetChannelData(ch);
             for (int i = 0; i < sampleCount; i++)
             {
-                Assert.That(a[i], Is.EqualTo(s[i]).Within(1e-4f),
-                    $"Static and animated paths diverged at [{ch}][{i}]: static={s[i]}, animated={a[i]}");
+                Assert.That(
+                    a[i],
+                    Is.EqualTo(s[i]).Within(1e-4f),
+                    $"Static and animated paths diverged at [{ch}][{i}]: static={s[i]}, animated={a[i]}"
+                );
             }
         }
     }
@@ -822,21 +882,33 @@ public class CompressorNodeTests
         float amplitude = MathF.Pow(10f, thresholdDb / 20f); // 0.1 → peak dB == threshold
         using var input = CreateConstantBuffer(amplitude, sampleCount);
 
-        using var node = CreateNode(threshold: thresholdDb, ratio: ratio, attack: 1f, release: 1f, knee: kneeDb, makeup: 0f);
+        using var node = CreateNode(
+            threshold: thresholdDb,
+            ratio: ratio,
+            attack: 1f,
+            release: 1f,
+            knee: kneeDb,
+            makeup: 0f
+        );
         node.AddInput(new BufferReplayNode(input));
-        using var output = node.Process(CreateContext(MediaTime.Zero, MediaTime.FromSeconds(sampleCount / (double)SampleRate)));
+        using var output = node.Process(
+            CreateContext(MediaTime.Zero, MediaTime.FromSeconds(sampleCount / (double)SampleRate))
+        );
 
         // Recover GR from the settled output and compare to the closed form at diff = 0.
         float settled = MathF.Abs(output.GetChannelData(0)[sampleCount - 1]);
         float measuredGrDb = -20f * MathF.Log10(settled / amplitude);
 
-        float slope = 1f - 1f / ratio;                            // 0.75
-        float halfKnee = kneeDb * 0.5f;                           // 6
+        float slope = 1f - 1f / ratio; // 0.75
+        float halfKnee = kneeDb * 0.5f; // 6
         float expectedGrDb = slope * halfKnee * halfKnee / (2f * kneeDb); // 1.125 dB
 
-        Assert.That(measuredGrDb, Is.EqualTo(expectedGrDb).Within(0.1f),
-            $"In-knee reduction at the threshold must match the quadratic closed form " +
-            $"(expected {expectedGrDb:F3} dB, got {measuredGrDb:F3} dB)");
+        Assert.That(
+            measuredGrDb,
+            Is.EqualTo(expectedGrDb).Within(0.1f),
+            $"In-knee reduction at the threshold must match the quadratic closed form "
+                + $"(expected {expectedGrDb:F3} dB, got {measuredGrDb:F3} dB)"
+        );
     }
 
     [Test]
@@ -866,8 +938,11 @@ public class CompressorNodeTests
             var e = exprOut.GetChannelData(ch);
             for (int i = 0; i < sampleCount; i++)
             {
-                Assert.That(e[i], Is.EqualTo(s[i]).Within(1e-3f),
-                    $"Expression-backed parameter must play the expression's value; mismatch at [{ch}][{i}]");
+                Assert.That(
+                    e[i],
+                    Is.EqualTo(s[i]).Within(1e-3f),
+                    $"Expression-backed parameter must play the expression's value; mismatch at [{ch}][{i}]"
+                );
             }
         }
     }
@@ -900,8 +975,11 @@ public class CompressorNodeTests
         int steadyStart = SampleRate / 2;
         // Channel 2 drives compression to ~-13.5 dB (same ±2.5 band as the stereo case).
         float loudestPeakDb = PeakDb(output, steadyStart, channel: 2);
-        Assert.That(loudestPeakDb, Is.EqualTo(-13.5f).Within(2.5f),
-            "Sanity check: the loudest channel (2) must be compressed for the linked-gain expectation to be meaningful.");
+        Assert.That(
+            loudestPeakDb,
+            Is.EqualTo(-13.5f).Within(2.5f),
+            "Sanity check: the loudest channel (2) must be compressed for the linked-gain expectation to be meaningful."
+        );
 
         float loudestInputPeakDb = 20f * MathF.Log10(0.9f);
         float gainReductionDb = loudestInputPeakDb - loudestPeakDb;
@@ -911,8 +989,11 @@ public class CompressorNodeTests
         foreach (int ch in new[] { 0, 1, 3 })
         {
             float quietPeakDb = PeakDb(output, steadyStart, channel: ch);
-            Assert.That(quietPeakDb, Is.EqualTo(expectedQuietDb).Within(1.5f),
-                $"Channel {ch} should be attenuated by channel 2's linked gain reduction.");
+            Assert.That(
+                quietPeakDb,
+                Is.EqualTo(expectedQuietDb).Within(1.5f),
+                $"Channel {ch} should be attenuated by channel 2's linked gain reduction."
+            );
         }
     }
 
@@ -931,8 +1012,11 @@ public class CompressorNodeTests
 
         using var output = node.Process(CreateContext(MediaTime.Zero, MediaTime.FromSeconds(0.25)));
 
-        Assert.That(node.ClampWarnings, Is.EqualTo(1),
-            "An out-of-range animated Attack must warn exactly once for the whole chunk, not zero and not per-sample.");
+        Assert.That(
+            node.ClampWarnings,
+            Is.EqualTo(1),
+            "An out-of-range animated Attack must warn exactly once for the whole chunk, not zero and not per-sample."
+        );
     }
 
     [TestCase(-1L)]
@@ -963,8 +1047,11 @@ public class CompressorNodeTests
 
         float continuingFirst = MathF.Abs(followOutput.GetChannelData(0)[0]);
         float freshFirst = MathF.Abs(freshOutput.GetChannelData(0)[0]);
-        Assert.That(continuingFirst, Is.LessThan(freshFirst),
-            $"A one-tick boundary rounding must not reset the envelope (continuing≈{continuingFirst:F4}, fresh≈{freshFirst:F4}).");
+        Assert.That(
+            continuingFirst,
+            Is.LessThan(freshFirst),
+            $"A one-tick boundary rounding must not reset the envelope (continuing≈{continuingFirst:F4}, fresh≈{freshFirst:F4})."
+        );
     }
 
     [TestCase(float.NaN)]
@@ -974,7 +1061,14 @@ public class CompressorNodeTests
         const int sampleCount = SampleRate / 4;
         using var input = CreateConstantBuffer(0.9f, sampleCount);
 
-        using var node = CreateNode(threshold: thresholdDefault, ratio: float.NaN, attack: float.NaN, release: float.NaN, knee: float.NaN, makeup: float.NaN);
+        using var node = CreateNode(
+            threshold: thresholdDefault,
+            ratio: float.NaN,
+            attack: float.NaN,
+            release: float.NaN,
+            knee: float.NaN,
+            makeup: float.NaN
+        );
         node.Threshold.Value = float.NaN;
         node.AddInput(new BufferReplayNode(input));
 
@@ -985,8 +1079,7 @@ public class CompressorNodeTests
             var data = output.GetChannelData(ch);
             for (int i = 0; i < output.SampleCount; i++)
             {
-                Assert.That(float.IsFinite(data[i]), Is.True,
-                    $"Output sample [{ch}][{i}] = {data[i]} is not finite");
+                Assert.That(float.IsFinite(data[i]), Is.True, $"Output sample [{ch}][{i}] = {data[i]} is not finite");
             }
         }
 
@@ -994,7 +1087,10 @@ public class CompressorNodeTests
         float slope = 1f - 1f / DefaultRatio;
         float expectedDb = inputPeakDb - slope * (inputPeakDb - DefaultThresholdDb);
         float steadyPeakDb = PeakDb(output, sampleCount / 2);
-        Assert.That(steadyPeakDb, Is.EqualTo(expectedDb).Within(3f),
-            $"With a non-finite value the declared constants must apply, but the tail measured {steadyPeakDb:F2} dB.");
+        Assert.That(
+            steadyPeakDb,
+            Is.EqualTo(expectedDb).Within(3f),
+            $"With a non-finite value the declared constants must apply, but the tail measured {steadyPeakDb:F2} dB."
+        );
     }
 }

@@ -103,13 +103,16 @@ public sealed class HtmlSource : MediaSource
                     }
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-                {
-                }
+                { }
             }
 
             long revision = path is null ? 0 : FileVersions.Get(path, stamp);
-            bool changed = !Equals(_loadedUri, source.HasUri ? source.Uri : null) || _stamp != stamp || ReloadRequested
-                || offline != IsOffline || revision != Revision;
+            bool changed =
+                !Equals(_loadedUri, source.HasUri ? source.Uri : null)
+                || _stamp != stamp
+                || ReloadRequested
+                || offline != IsOffline
+                || revision != Revision;
             if (!changed)
             {
                 return;

@@ -38,4 +38,5 @@ public sealed record HtmlClipStyle(
     bool BackdropRoot,
     bool ShapedBox,
     bool DescendantBlend,
-    bool DescendantBackdrop);
+    bool DescendantBackdrop
+);

@@ -14,7 +14,10 @@ public class DiscoverService(BeutlApiApplication clients) : IBeutlApiResource
         using CancellationTokenSource lifetimeCts = clients.CreateLifetimeLinkedTokenSource(cancellationToken);
         CancellationToken token = lifetimeCts.Token;
         token.ThrowIfCancellationRequested();
-        using Activity? activity = clients.ActivitySource.StartActivity("DiscoverService.GetPackage", ActivityKind.Client);
+        using Activity? activity = clients.ActivitySource.StartActivity(
+            "DiscoverService.GetPackage",
+            ActivityKind.Client
+        );
 
         PackageResponse package = await clients.Packages.GetPackage(name, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
@@ -27,18 +30,22 @@ public class DiscoverService(BeutlApiApplication clients) : IBeutlApiResource
         CancellationToken cancellationToken,
         int start = 0,
         int count = 30,
-        PackageKindFilter type = PackageKindFilter.All)
+        PackageKindFilter type = PackageKindFilter.All
+    )
     {
         using CancellationTokenSource lifetimeCts = clients.CreateLifetimeLinkedTokenSource(cancellationToken);
         CancellationToken token = lifetimeCts.Token;
         token.ThrowIfCancellationRequested();
-        using Activity? activity = clients.ActivitySource.StartActivity("DiscoverService.GetFeatured", ActivityKind.Client);
+        using Activity? activity = clients.ActivitySource.StartActivity(
+            "DiscoverService.GetFeatured",
+            ActivityKind.Client
+        );
         activity?.SetTag("start", start);
         activity?.SetTag("count", count);
         activity?.SetTag("type", type.ToString());
 
-        SimplePackageResponse[] packages = await clients.Discover
-            .GetFeatured(token, start, count, type.ToQueryValue())
+        SimplePackageResponse[] packages = await clients
+            .Discover.GetFeatured(token, start, count, type.ToQueryValue())
             .ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         return ToPackages(packages);
@@ -49,14 +56,15 @@ public class DiscoverService(BeutlApiApplication clients) : IBeutlApiResource
         CancellationToken cancellationToken,
         int start = 0,
         int count = 30,
-        PackageKindFilter type = PackageKindFilter.All)
+        PackageKindFilter type = PackageKindFilter.All
+    )
     {
         using CancellationTokenSource lifetimeCts = clients.CreateLifetimeLinkedTokenSource(cancellationToken);
         CancellationToken token = lifetimeCts.Token;
         token.ThrowIfCancellationRequested();
 
-        SimplePackageResponse[] packages = await clients.Discover
-            .Search(query, token, start, count, type.ToQueryValue())
+        SimplePackageResponse[] packages = await clients
+            .Discover.Search(query, token, start, count, type.ToQueryValue())
             .ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         return ToPackages(packages);
@@ -65,8 +73,6 @@ public class DiscoverService(BeutlApiApplication clients) : IBeutlApiResource
     // The cards need only the list entries; the details page loads the rest of a package.
     private Package[] ToPackages(SimplePackageResponse[] packages)
     {
-        return packages
-            .Select(package => new Package(new Profile(package.Owner, clients), package, clients))
-            .ToArray();
+        return packages.Select(package => new Package(new Profile(package.Owner, clients), package, clients)).ToArray();
     }
 }

@@ -27,17 +27,21 @@ internal sealed partial class ProjectAssetDirectory : IDisposable
         ProjectAssetDirectory current = this;
         try
         {
-            foreach (string name in relativePath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+            foreach (
+                string name in relativePath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries)
+            )
             {
                 ProjectAssetDirectory child = current.OpenDirectory(name, create: false, out _);
-                if (!leaveStartOpen || current != this) current.Dispose();
+                if (!leaveStartOpen || current != this)
+                    current.Dispose();
                 current = child;
             }
             return current;
         }
         catch
         {
-            if (!leaveStartOpen || current != this) current.Dispose();
+            if (!leaveStartOpen || current != this)
+                current.Dispose();
             throw;
         }
     }
@@ -54,20 +58,29 @@ internal sealed partial class ProjectAssetDirectory : IDisposable
     internal SafeFileHandle CreateFile(string name)
     {
         string path = ChildPath(name);
-        return OperatingSystem.IsWindows() ? Windows.CreateFile(_handle, name, path) : Unix.CreateFile(_handle, name, path);
+        return OperatingSystem.IsWindows()
+            ? Windows.CreateFile(_handle, name, path)
+            : Unix.CreateFile(_handle, name, path);
     }
 
     internal bool IsSameDirectory(ProjectAssetDirectory other)
     {
-        if (this == other) return true;
+        if (this == other)
+            return true;
         if (OperatingSystem.IsWindows())
         {
             if (Windows.GetIdentity(_handle) is { } identity && Windows.GetIdentity(other._handle) is { } otherIdentity)
                 return identity == otherIdentity;
-            if (Windows.GetLegacyIdentity(_handle) is { } legacy && Windows.GetLegacyIdentity(other._handle) is { } otherLegacy)
+            if (
+                Windows.GetLegacyIdentity(_handle) is { } legacy
+                && Windows.GetLegacyIdentity(other._handle) is { } otherLegacy
+            )
                 return legacy == otherLegacy;
         }
-        else if (Unix.GetIdentity(_handle) is { } unixIdentity && Unix.GetIdentity(other._handle) is { } otherUnixIdentity)
+        else if (
+            Unix.GetIdentity(_handle) is { } unixIdentity
+            && Unix.GetIdentity(other._handle) is { } otherUnixIdentity
+        )
         {
             return unixIdentity == otherUnixIdentity;
         }
@@ -93,8 +106,10 @@ internal sealed partial class ProjectAssetDirectory : IDisposable
     internal void Delete(string name, bool directory = false)
     {
         string path = ChildPath(name);
-        if (OperatingSystem.IsWindows()) Windows.Delete(_handle, name, path, directory);
-        else Unix.Delete(_handle, name, path, directory);
+        if (OperatingSystem.IsWindows())
+            Windows.Delete(_handle, name, path, directory);
+        else
+            Unix.Delete(_handle, name, path, directory);
     }
 
     private string ChildPath(string name)

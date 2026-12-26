@@ -12,8 +12,7 @@ namespace Beutl.UnitTests.Engine.Graphics.Rendering.Cache;
 [TestFixture]
 public sealed class StructuralAndProgramCacheTests
 {
-    private const string FirstSource =
-        "uniform float gain; half4 apply(half4 color) { return color * gain; }";
+    private const string FirstSource = "uniform float gain; half4 apply(half4 color) { return color * gain; }";
     private const string SecondSource =
         "uniform float gain; half4 apply(half4 color) { return half4(color.rgb * gain, color.a); }";
 
@@ -26,15 +25,22 @@ public sealed class StructuralAndProgramCacheTests
         foreach (float gain in new[] { 0.25f, 0.75f, 0.5f })
         {
             using var node = new ExecutableParameterShaderNode(source) { Value = gain };
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Delivery,
-                TargetDomain = new Rect(0, 0, 8, 8),
-                CacheOptions = RenderCacheOptions.Disabled
-            }, new CpuRenderTargetFactory());
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Delivery,
+                    TargetDomain = new Rect(0, 0, 8, 8),
+                    CacheOptions = RenderCacheOptions.Disabled,
+                },
+                new CpuRenderTargetFactory()
+            );
             long misses = renderer.ProgramCacheStatistics.Misses;
             using RenderNodeRasterization result = renderer.Rasterize();
-            Assert.That(MaximumScaledDifference(reference, result.Bitmap!.GetPixelSpan<ushort>().ToArray(), gain), Is.LessThan(0.002));
+            Assert.That(
+                MaximumScaledDifference(reference, result.Bitmap!.GetPixelSpan<ushort>().ToArray(), gain),
+                Is.LessThan(0.002)
+            );
             if (gain != 0.25f)
             {
                 Assert.That(renderer.LastExecutionStatistics.ProgramCacheHits, Is.GreaterThan(0));
@@ -50,14 +56,19 @@ public sealed class StructuralAndProgramCacheTests
         source.Value.Canvas.Clear(new SKColor(160, 96, 32, 224));
         using Bitmap sourceBitmap = source.Snapshot();
         using var node = new ExecutableParameterShaderNode(source);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 8, 8),
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory(), RenderProgramCaches.Create());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 8, 8),
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory(),
+            RenderProgramCaches.Create()
+        );
         ushort[]? firstPixels = null;
         ushort[]? finalPixels = null;
 
@@ -84,12 +95,17 @@ public sealed class StructuralAndProgramCacheTests
             Assert.That(renderer.ProgramCacheStatistics.Misses, Is.EqualTo(1));
             Assert.That(renderer.ProgramCacheStatistics.Hits, Is.EqualTo(99));
             Assert.That(renderer.LastExecutionStatistics.ProgramCacheHits, Is.EqualTo(1));
-            Assert.That(finalPixels, Is.Not.EqualTo(firstPixels),
-                "a warmed plan and program must bind the current frame's direct uniform value");
-            Assert.That(finalPixels, Has.Some.Not.Zero,
-                "the final animated frame must produce a non-vacuous result");
-            Assert.That(maximumFinalDifference, Is.LessThan(0.002),
-                "the final warmed frame must bind the authored 0.99 direct-uniform value");
+            Assert.That(
+                finalPixels,
+                Is.Not.EqualTo(firstPixels),
+                "a warmed plan and program must bind the current frame's direct uniform value"
+            );
+            Assert.That(finalPixels, Has.Some.Not.Zero, "the final animated frame must produce a non-vacuous result");
+            Assert.That(
+                maximumFinalDifference,
+                Is.LessThan(0.002),
+                "the final warmed frame must bind the authored 0.99 direct-uniform value"
+            );
         });
     }
 
@@ -112,10 +128,7 @@ public sealed class StructuralAndProgramCacheTests
     public void BoundsOnlyRuntimeChange_ReusesPlanAndResolvesCurrentBounds()
     {
         using var cache = new StructuralPlanCache();
-        using var node = new ParameterShaderNode
-        {
-            Bounds = new Rect(1, 2, 8, 6),
-        };
+        using var node = new ParameterShaderNode { Bounds = new Rect(1, 2, 8, 6) };
 
         using CompiledRenderRequest first = Compile(cache, node);
         ExecutionIslandPlan firstPlan = first.ExecutionPlan;
@@ -144,17 +157,11 @@ public sealed class StructuralAndProgramCacheTests
         using var cache = new StructuralPlanCache();
         using var node = new ParameterShaderNode();
 
-        using (Compile(cache, node))
-        {
-        }
+        using (Compile(cache, node)) { }
 
         node.StructuralVariant = 1;
-        using (Compile(cache, node))
-        {
-        }
-        using (Compile(cache, node))
-        {
-        }
+        using (Compile(cache, node)) { }
+        using (Compile(cache, node)) { }
 
         Assert.Multiple(() =>
         {
@@ -171,12 +178,8 @@ public sealed class StructuralAndProgramCacheTests
         using var cache = new StructuralPlanCache();
         using var node = new ParameterShaderNode();
 
-        using (Compile(cache, node, FusionMode.Enabled))
-        {
-        }
-        using (Compile(cache, node, FusionMode.Disabled))
-        {
-        }
+        using (Compile(cache, node, FusionMode.Enabled)) { }
+        using (Compile(cache, node, FusionMode.Disabled)) { }
 
         Assert.Multiple(() =>
         {
@@ -194,7 +197,8 @@ public sealed class StructuralAndProgramCacheTests
             inputBounds,
             new Rect(2, 3, 11, 8),
             EffectiveScale.Unbounded,
-            EffectiveScale.Unbounded);
+            EffectiveScale.Unbounded
+        );
     }
 
     [Test]
@@ -205,7 +209,8 @@ public sealed class StructuralAndProgramCacheTests
             bounds,
             bounds,
             EffectiveScale.Unbounded,
-            EffectiveScale.At(1));
+            EffectiveScale.At(1)
+        );
     }
 
     [Test]
@@ -222,14 +227,54 @@ public sealed class StructuralAndProgramCacheTests
             request.Options.PlanIdentity,
             CreateOpacityGraph(request.Id, bounds, bounds, EffectiveScale.Unbounded, EffectiveScale.Unbounded),
             SkslBackendBudget.Unlimited,
-            resolution);
-        (string Change, RenderRequest Request, Rect Input, Rect Opacity, EffectiveScale Scale, SkslBackendBudget Budget,
-            bool Same)[] cases =
+            resolution
+        );
+        (
+            string Change,
+            RenderRequest Request,
+            Rect Input,
+            Rect Opacity,
+            EffectiveScale Scale,
+            SkslBackendBudget Budget,
+            bool Same
+        )[] cases =
         [
-            ("nothing, in another request", other, bounds, bounds, EffectiveScale.Unbounded, SkslBackendBudget.Unlimited, true),
-            ("bounds that keep the merge", other, moved, moved, EffectiveScale.Unbounded, SkslBackendBudget.Unlimited, true),
-            ("bounds that end the merge", other, bounds, new Rect(2, 3, 11, 8), EffectiveScale.Unbounded, SkslBackendBudget.Unlimited, false),
-            ("a scale that ends the merge", other, bounds, bounds, EffectiveScale.At(1), SkslBackendBudget.Unlimited, false),
+            (
+                "nothing, in another request",
+                other,
+                bounds,
+                bounds,
+                EffectiveScale.Unbounded,
+                SkslBackendBudget.Unlimited,
+                true
+            ),
+            (
+                "bounds that keep the merge",
+                other,
+                moved,
+                moved,
+                EffectiveScale.Unbounded,
+                SkslBackendBudget.Unlimited,
+                true
+            ),
+            (
+                "bounds that end the merge",
+                other,
+                bounds,
+                new Rect(2, 3, 11, 8),
+                EffectiveScale.Unbounded,
+                SkslBackendBudget.Unlimited,
+                false
+            ),
+            (
+                "a scale that ends the merge",
+                other,
+                bounds,
+                bounds,
+                EffectiveScale.At(1),
+                SkslBackendBudget.Unlimited,
+                false
+            ),
             ("the fusion mode", unfused, bounds, bounds, EffectiveScale.Unbounded, SkslBackendBudget.Unlimited, false),
             ("the shader budget", other, bounds, bounds, EffectiveScale.Unbounded, limited, false),
         ];
@@ -239,12 +284,20 @@ public sealed class StructuralAndProgramCacheTests
             foreach (var change in cases)
             {
                 RecordedRenderGraph graph = CreateOpacityGraph(
-                    change.Request.Id, change.Input, change.Opacity, EffectiveScale.Unbounded, change.Scale);
+                    change.Request.Id,
+                    change.Input,
+                    change.Opacity,
+                    EffectiveScale.Unbounded,
+                    change.Scale
+                );
                 RenderRequestPlanIdentity plan = change.Request.Options.PlanIdentity;
                 bool equal = identity.Equals(StructuralPlanIdentity.Create(plan, graph, change.Budget, resolution));
                 Assert.That(equal, Is.EqualTo(change.Same), $"Equals after {change.Change}");
-                Assert.That(identity.Matches(plan, graph, change.Budget, resolution), Is.EqualTo(equal),
-                    $"Matches after {change.Change}");
+                Assert.That(
+                    identity.Matches(plan, graph, change.Budget, resolution),
+                    Is.EqualTo(equal),
+                    $"Matches after {change.Change}"
+                );
             }
         });
     }
@@ -256,7 +309,12 @@ public sealed class StructuralAndProgramCacheTests
         using var cache = new StructuralPlanCache();
         using RenderRequest request = CreateRequest(FusionMode.Enabled);
         RecordedRenderGraph graph = CreateOpacityGraph(
-            request.Id, bounds, bounds, EffectiveScale.Unbounded, EffectiveScale.Unbounded);
+            request.Id,
+            bounds,
+            bounds,
+            EffectiveScale.Unbounded,
+            EffectiveScale.Unbounded
+        );
         var resolution = new RenderCacheResolution([]);
         ExecutionIslandPlan compiled = GetOrCompileMatching(cache, request, graph, resolution);
         _ = GetOrCompileMatching(cache, request, graph, resolution);
@@ -278,14 +336,13 @@ public sealed class StructuralAndProgramCacheTests
     public void Renderer_PersistsStructuralCacheAcrossRequests()
     {
         using var node = new EmptyNode();
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest { Intent = RenderIntent.Preview });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview }
+        );
 
-        using (renderer.Rasterize())
-        {
-        }
-        using (renderer.Rasterize())
-        {
-        }
+        using (renderer.Rasterize()) { }
+        using (renderer.Rasterize()) { }
 
         Assert.Multiple(() =>
         {
@@ -298,21 +355,21 @@ public sealed class StructuralAndProgramCacheTests
     public void RenderInputReadbackSelection_ReplacesStructuralPlanAndRebindsSnapshots()
     {
         using var node = new MutableTargetCommandReadbackNode();
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 8, 8),
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 8, 8),
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
-        using (renderer.Rasterize())
-        {
-        }
+        using (renderer.Rasterize()) { }
 
         node.ReadFirstInput = false;
-        using (renderer.Rasterize())
-        {
-        }
+        using (renderer.Rasterize()) { }
 
         Assert.Multiple(() =>
         {
@@ -332,12 +389,8 @@ public sealed class StructuralAndProgramCacheTests
         using var nested = new NestedParentNode(child);
         using var flat = new EmptyNode();
 
-        using (Compile(cache, nested))
-        {
-        }
-        using (Compile(cache, nested))
-        {
-        }
+        using (Compile(cache, nested)) { }
+        using (Compile(cache, nested)) { }
 
         StructuralPlanCacheStatistics warmed = cache.Statistics;
         Assert.Multiple(() =>
@@ -349,9 +402,7 @@ public sealed class StructuralAndProgramCacheTests
             Assert.That(warmed.RetainedPlans, Is.EqualTo(2));
         });
 
-        using (Compile(cache, flat))
-        {
-        }
+        using (Compile(cache, flat)) { }
 
         Assert.Multiple(() =>
         {
@@ -367,15 +418,11 @@ public sealed class StructuralAndProgramCacheTests
         using var child = new ParameterShaderNode();
         using var parent = new NestedParentNode(child);
 
-        using (Compile(cache, parent))
-        {
-        }
+        using (Compile(cache, parent)) { }
 
         child.StructuralVariant = 1;
 
-        using (Compile(cache, parent))
-        {
-        }
+        using (Compile(cache, parent)) { }
 
         Assert.Multiple(() =>
         {
@@ -405,17 +452,22 @@ public sealed class StructuralAndProgramCacheTests
         Assert.Multiple(() =>
         {
             Assert.That(second.ExecutionPlan, Is.SameAs(first.ExecutionPlan));
-            Assert.That(second.NestedRequests.Single().ExecutionPlan,
-                Is.SameAs(first.NestedRequests.Single().ExecutionPlan));
-            Assert.That(second.NestedRequests.Single().NestedRequests.Single().ExecutionPlan,
-                Is.SameAs(first.NestedRequests.Single().NestedRequests.Single().ExecutionPlan));
+            Assert.That(
+                second.NestedRequests.Single().ExecutionPlan,
+                Is.SameAs(first.NestedRequests.Single().ExecutionPlan)
+            );
+            Assert.That(
+                second.NestedRequests.Single().NestedRequests.Single().ExecutionPlan,
+                Is.SameAs(first.NestedRequests.Single().NestedRequests.Single().ExecutionPlan)
+            );
             Assert.That(cache.Statistics.Hits - before.Hits, Is.EqualTo(3));
-            Assert.That(cache.Statistics.Compilations - before.Compilations,
-                Is.EqualTo(initiallyIncluded ? 0 : 1));
+            Assert.That(cache.Statistics.Compilations - before.Compilations, Is.EqualTo(initiallyIncluded ? 0 : 1));
             Assert.That(cache.Statistics.Replacements, Is.Zero);
             Assert.That(cache.Statistics.RetainedPlans, Is.EqualTo(initiallyIncluded ? 3 : 4));
-            Assert.That(second.NestedRequests.Single().NestedRequests.Single().NestedRequests,
-                Has.Length.EqualTo(initiallyIncluded ? 0 : 1));
+            Assert.That(
+                second.NestedRequests.Single().NestedRequests.Single().NestedRequests,
+                Has.Length.EqualTo(initiallyIncluded ? 0 : 1)
+            );
         });
     }
 
@@ -425,17 +477,11 @@ public sealed class StructuralAndProgramCacheTests
         using var cache = new StructuralPlanCache();
         using var node = new MutableTargetLayerScopeNode();
 
-        using (Compile(cache, node))
-        {
-        }
+        using (Compile(cache, node)) { }
 
         node.Region = TargetRegion.Region(new Rect(0, 0, 8, 8));
-        using (Compile(cache, node))
-        {
-        }
-        using (Compile(cache, node))
-        {
-        }
+        using (Compile(cache, node)) { }
+        using (Compile(cache, node)) { }
 
         Assert.Multiple(() =>
         {
@@ -449,42 +495,48 @@ public sealed class StructuralAndProgramCacheTests
     private static ExecutionIslandPlan GetOrCompile(
         StructuralPlanCache cache,
         StructuralPlanIdentity identity,
-        RecordedRenderGraph graph)
+        RecordedRenderGraph graph
+    )
     {
-        return cache.GetOrCompile(
-            identity,
-            graph,
-            static graph => new ExecutionIslandPlanner().Plan(
+        return cache.GetOrCompile(identity, graph, static graph =>
+            new ExecutionIslandPlanner().Plan(
                 graph,
                 RenderRequestCompiler.ResolveRoots(graph),
                 new RenderCacheResolution([]),
                 FusionMode.Enabled,
-                SkslBackendBudget.Unlimited));
+                SkslBackendBudget.Unlimited
+            )
+        );
     }
 
     private static ExecutionIslandPlan GetOrCompileMatching(
         StructuralPlanCache cache,
         RenderRequest request,
         RecordedRenderGraph graph,
-        RenderCacheResolution resolution)
-        => cache.GetOrCompile(
+        RenderCacheResolution resolution
+    ) =>
+        cache.GetOrCompile(
             request.Options.PlanIdentity,
             graph,
             SkslBackendBudget.Unlimited,
             resolution,
             (Graph: graph, Resolution: resolution),
-            static state => new ExecutionIslandPlanner().Plan(
-                state.Graph,
-                RenderRequestCompiler.ResolveRoots(state.Graph),
-                state.Resolution,
-                FusionMode.Enabled,
-                SkslBackendBudget.Unlimited));
+            static state =>
+                new ExecutionIslandPlanner().Plan(
+                    state.Graph,
+                    RenderRequestCompiler.ResolveRoots(state.Graph),
+                    state.Resolution,
+                    FusionMode.Enabled,
+                    SkslBackendBudget.Unlimited
+                )
+        );
 
     private static void AssertOpacityEligibilityChangeReplacesStructuralPlan(
         Rect changedInputBounds,
         Rect changedOpacityBounds,
         EffectiveScale changedInputScale,
-        EffectiveScale changedOpacityScale)
+        EffectiveScale changedOpacityScale
+    )
     {
         var eligibleBounds = new Rect(2, 3, 12, 8);
         using var cache = new StructuralPlanCache();
@@ -495,23 +547,27 @@ public sealed class StructuralAndProgramCacheTests
             eligibleBounds,
             eligibleBounds,
             EffectiveScale.Unbounded,
-            EffectiveScale.Unbounded);
+            EffectiveScale.Unbounded
+        );
         RecordedRenderGraph changedGraph = CreateOpacityGraph(
             changedRequest.Id,
             changedInputBounds,
             changedOpacityBounds,
             changedInputScale,
-            changedOpacityScale);
+            changedOpacityScale
+        );
         StructuralPlanIdentity eligibleIdentity = StructuralPlanIdentity.Create(
             eligibleRequest.Options.PlanIdentity,
             eligibleGraph,
             SkslBackendBudget.Unlimited,
-            new RenderCacheResolution([]));
+            new RenderCacheResolution([])
+        );
         StructuralPlanIdentity changedIdentity = StructuralPlanIdentity.Create(
             changedRequest.Options.PlanIdentity,
             changedGraph,
             SkslBackendBudget.Unlimited,
-            new RenderCacheResolution([]));
+            new RenderCacheResolution([])
+        );
         _ = GetOrCompile(cache, eligibleIdentity, eligibleGraph);
         _ = GetOrCompile(cache, changedIdentity, changedGraph);
 
@@ -530,7 +586,8 @@ public sealed class StructuralAndProgramCacheTests
         Rect inputBounds,
         Rect opacityBounds,
         EffectiveScale inputScale,
-        EffectiveScale opacityScale)
+        EffectiveScale opacityScale
+    )
     {
         var input = new RenderFragmentReference(
             RenderFragmentKind.ContributeValues,
@@ -543,7 +600,8 @@ public sealed class StructuralAndProgramCacheTests
             hasOpaqueExternalWork: false,
             [],
             payload: null,
-            RenderFragmentHitTest.Bounds);
+            RenderFragmentHitTest.Bounds
+        );
         var opacity = new RenderFragmentReference(
             RenderFragmentKind.Opacity,
             opacityBounds,
@@ -554,10 +612,9 @@ public sealed class StructuralAndProgramCacheTests
             hasTargetEffects: false,
             hasOpaqueExternalWork: false,
             [input],
-            new OpacityRenderFragmentPayload(
-                0.625f,
-                OpacityRenderNode.CreateFusionDescription(0.625f)),
-            RenderFragmentHitTest.Bounds);
+            new OpacityRenderFragmentPayload(0.625f, OpacityRenderNode.CreateFusionDescription(0.625f)),
+            RenderFragmentHitTest.Bounds
+        );
         var builder = new RecordedRenderGraphBuilder(requestId);
         foreach (RenderFragmentReference reference in new[] { input, opacity })
             builder.AddFragment(reference);
@@ -569,7 +626,8 @@ public sealed class StructuralAndProgramCacheTests
     private static CompiledRenderRequest Compile(
         StructuralPlanCache cache,
         RenderNode node,
-        FusionMode fusionMode = FusionMode.Enabled)
+        FusionMode fusionMode = FusionMode.Enabled
+    )
     {
         RenderRequest request = CreateRequest(fusionMode);
         try
@@ -584,14 +642,17 @@ public sealed class StructuralAndProgramCacheTests
         }
     }
 
-    private static RenderRequest CreateRequest(FusionMode fusionMode)
-        => new(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            outputScale: 1,
-            maxWorkingScale: 1,
-            cachePolicy: RenderCacheOptions.Disabled,
-            fusionMode: fusionMode));
+    private static RenderRequest CreateRequest(FusionMode fusionMode) =>
+        new(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                outputScale: 1,
+                maxWorkingScale: 1,
+                cachePolicy: RenderCacheOptions.Disabled,
+                fusionMode: fusionMode
+            )
+        );
 
     // Each setter raises HasChanges because its value reaches the recording.
     private sealed class ParameterShaderNode : RenderNode
@@ -635,27 +696,26 @@ public sealed class StructuralAndProgramCacheTests
                 OpaqueRenderBoundsContract.Source(Bounds),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale);
+                RenderScaleContract.MaterializeAtWorkingScale
+            );
             RenderFragmentHandle input = context.OpaqueSource(source);
             string shaderSource = StructuralVariant == 0 ? FirstSource : SecondSource;
-            ShaderDescription description = ShaderDescription.CurrentPixel(
-                shaderSource,
-                bindings => bindings.Uniform("gain", Value));
+            ShaderDescription description = ShaderDescription.CurrentPixel(shaderSource, bindings =>
+                bindings.Uniform("gain", Value)
+            );
             context.Publish(context.Shader(input, description));
         }
     }
 
     private sealed class EmptyNode : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-        {
-        }
+        public override void Process(RenderNodeContext context) { }
     }
 
     private sealed class NestedParentNode(RenderNode child) : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => _ = context.RecordNestedTargetAtScale(child, new Rect(0, 0, 8, 8), 1);
+        public override void Process(RenderNodeContext context) =>
+            _ = context.RecordNestedTargetAtScale(child, new Rect(0, 0, 8, 8), 1);
     }
 
     private sealed class OptionalNestedParentNode(RenderNode child) : RenderNode
@@ -698,8 +758,8 @@ public sealed class StructuralAndProgramCacheTests
             }
         }
 
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.TargetLayerScope([], Region));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(context.TargetLayerScope([], Region));
     }
 
     private sealed class MutableTargetCommandReadbackNode : RenderNode
@@ -730,19 +790,20 @@ public sealed class StructuralAndProgramCacheTests
             RenderFragmentHandle command = context.TargetCommand(
                 [first, second],
                 TargetCommandDescription.CreateRequestLocal(
-                    session => session.Inputs[selectedInput].UseSnapshot(
-                        _ => SnapshotCounts[selectedInput]++),
+                    session => session.Inputs[selectedInput].UseSnapshot(_ => SnapshotCounts[selectedInput]++),
                     TargetRegion.Empty,
                     Rect.Empty,
                     RenderHitTestContract.None,
                     inputReadbacks: ReadFirstInput
                         ? [RenderInputReadback.All, RenderInputReadback.None]
-                        : [RenderInputReadback.None, RenderInputReadback.All]));
+                        : [RenderInputReadback.None, RenderInputReadback.All]
+                )
+            );
             context.PublishRange([first, second, command]);
         }
 
-        private static OpaqueRenderDescription CreateSource()
-            => OpaqueRenderDescription.CreateRequestLocal(
+        private static OpaqueRenderDescription CreateSource() =>
+            OpaqueRenderDescription.CreateRequestLocal(
                 session =>
                 {
                     using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
@@ -751,7 +812,8 @@ public sealed class StructuralAndProgramCacheTests
                 OpaqueRenderBoundsContract.Source(s_bounds),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale);
+                RenderScaleContract.MaterializeAtWorkingScale
+            );
     }
 
     private sealed class ExecutableParameterShaderNode(RenderTarget source) : RenderNode
@@ -773,16 +835,17 @@ public sealed class StructuralAndProgramCacheTests
 
         public override void Process(RenderNodeContext context)
         {
-            RenderResource<RenderTarget> target = context.Borrow(
-                source);
+            RenderResource<RenderTarget> target = context.Borrow(source);
             RenderFragmentHandle input = context.MaterializedInput(
                 MaterializedInputDescription.FromRenderTarget(
                     target,
                     new RenderPlacement(new Rect(0, 0, 8, 8), EffectiveScale.At(1), new PixelRect(0, 0, 8, 8), default),
-                    RenderHitTestContract.OutputBounds));
-            ShaderDescription shader = ShaderDescription.CurrentPixel(
-                FirstSource,
-                bindings => bindings.Uniform("gain", Value));
+                    RenderHitTestContract.OutputBounds
+                )
+            );
+            ShaderDescription shader = ShaderDescription.CurrentPixel(FirstSource, bindings =>
+                bindings.Uniform("gain", Value)
+            );
             context.Publish(context.Shader(input, shader));
         }
     }

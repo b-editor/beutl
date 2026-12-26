@@ -29,7 +29,12 @@ public sealed class VectorFieldListTests
     [TestCase("de-DE", "8; 4", 8, 4)]
     [TestCase("de-DE", "1,5", 1.5f, 2)]
     [TestCase("de-DE", "1,5, 2,5", 1.5f, 2.5f)]
-    public void A_list_fills_the_numbers_and_anything_else_is_one(string culture, string text, float first, float second)
+    public void A_list_fills_the_numbers_and_anything_else_is_one(
+        string culture,
+        string text,
+        float first,
+        float second
+    )
     {
         CultureInfo previous = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
@@ -38,8 +43,19 @@ public sealed class VectorFieldListTests
             // Typed key by key, the text can be a list on its way that it is not in the end.
             foreach (string[] parts in new[] { [text], text.Select(key => key.ToString()).ToArray() })
             {
-                var editor = new Vector2Editor<float> { Header = "H", EditorStyle = PropertyEditorStyle.Field, FirstValue = 1, SecondValue = 2 };
-                var window = new Window { Content = editor, Width = 400, Height = 100 };
+                var editor = new Vector2Editor<float>
+                {
+                    Header = "H",
+                    EditorStyle = PropertyEditorStyle.Field,
+                    FirstValue = 1,
+                    SecondValue = 2,
+                };
+                var window = new Window
+                {
+                    Content = editor,
+                    Width = 400,
+                    Height = 100,
+                };
                 window.Show();
                 HeadlessTestHelpers.Render(3);
                 TextBox box = editor.GetVisualDescendants().OfType<TextBox>().First();
@@ -70,19 +86,28 @@ public sealed class VectorFieldListTests
             FirstValue = 0.1f,
             SecondValue = 0.2f,
         };
-        var window = new Window { Content = editor, Width = 400, Height = 100 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 400,
+            Height = 100,
+        };
         window.Show();
         HeadlessTestHelpers.Render(3);
         editor.GetVisualDescendants().OfType<TextBox>().First().Focus();
         editor.GetVisualDescendants().OfType<TextBox>().First().SelectAll();
         foreach (char key in "50%, 25")
             window.KeyTextInput(key.ToString());
-        Assert.That((editor.FirstValue, editor.SecondValue, editor.Unit, DataValidationErrors.GetHasErrors(editor)),
-            Is.EqualTo((0.5f, 0.2f, RelativeUnit.Relative, true)));
+        Assert.That(
+            (editor.FirstValue, editor.SecondValue, editor.Unit, DataValidationErrors.GetHasErrors(editor)),
+            Is.EqualTo((0.5f, 0.2f, RelativeUnit.Relative, true))
+        );
 
         window.KeyTextInput("%");
-        Assert.That((editor.FirstValue, editor.SecondValue, editor.Unit, DataValidationErrors.GetHasErrors(editor)),
-            Is.EqualTo((0.5f, 0.25f, RelativeUnit.Relative, false)));
+        Assert.That(
+            (editor.FirstValue, editor.SecondValue, editor.Unit, DataValidationErrors.GetHasErrors(editor)),
+            Is.EqualTo((0.5f, 0.25f, RelativeUnit.Relative, false))
+        );
         window.Close();
     }
 
@@ -90,8 +115,20 @@ public sealed class VectorFieldListTests
     [AvaloniaTest]
     public void A_list_leaves_alone_what_it_does_not_fill()
     {
-        var editor = new Vector3Editor<float> { Header = "H", EditorStyle = PropertyEditorStyle.Field, FirstValue = 1, SecondValue = 2, ThirdValue = 3 };
-        var window = new Window { Content = editor, Width = 400, Height = 100 };
+        var editor = new Vector3Editor<float>
+        {
+            Header = "H",
+            EditorStyle = PropertyEditorStyle.Field,
+            FirstValue = 1,
+            SecondValue = 2,
+            ThirdValue = 3,
+        };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 400,
+            Height = 100,
+        };
         window.Show();
         HeadlessTestHelpers.Render(3);
         TextBox box = editor.GetVisualDescendants().OfType<TextBox>().First();
@@ -107,8 +144,20 @@ public sealed class VectorFieldListTests
     [AvaloniaTest]
     public void A_list_typed_into_a_later_number_starts_there_and_stops_at_the_last()
     {
-        var editor = new Vector3Editor<float> { Header = "H", EditorStyle = PropertyEditorStyle.Field, FirstValue = 1, SecondValue = 2, ThirdValue = 3 };
-        var window = new Window { Content = editor, Width = 400, Height = 100 };
+        var editor = new Vector3Editor<float>
+        {
+            Header = "H",
+            EditorStyle = PropertyEditorStyle.Field,
+            FirstValue = 1,
+            SecondValue = 2,
+            ThirdValue = 3,
+        };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 400,
+            Height = 100,
+        };
         window.Show();
         HeadlessTestHelpers.Render(3);
         TextBox box = editor.GetVisualDescendants().OfType<TextBox>().ElementAt(1);

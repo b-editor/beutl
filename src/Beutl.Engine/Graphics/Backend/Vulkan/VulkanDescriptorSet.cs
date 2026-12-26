@@ -18,7 +18,8 @@ internal sealed unsafe class VulkanDescriptorSet : IDescriptorSet, IVulkanContex
         VulkanContext context,
         DescriptorSetLayout layout,
         VulkanDescriptorBindingTable bindings,
-        Silk.NET.Vulkan.DescriptorPoolSize[] poolSizes)
+        Silk.NET.Vulkan.DescriptorPoolSize[] poolSizes
+    )
     {
         _context = context;
         _layout = layout;
@@ -34,7 +35,7 @@ internal sealed unsafe class VulkanDescriptorSet : IDescriptorSet, IVulkanContex
                 SType = StructureType.DescriptorPoolCreateInfo,
                 MaxSets = 1,
                 PoolSizeCount = (uint)poolSizes.Length,
-                PPoolSizes = poolSizesPtr
+                PPoolSizes = poolSizesPtr,
             };
 
             DescriptorPool pool;
@@ -52,7 +53,7 @@ internal sealed unsafe class VulkanDescriptorSet : IDescriptorSet, IVulkanContex
             SType = StructureType.DescriptorSetAllocateInfo,
             DescriptorPool = _descriptorPool,
             DescriptorSetCount = 1,
-            PSetLayouts = layouts
+            PSetLayouts = layouts,
         };
 
         DescriptorSet set;
@@ -76,19 +77,24 @@ internal sealed unsafe class VulkanDescriptorSet : IDescriptorSet, IVulkanContex
 
     public DescriptorSetLayout Layout => _layout;
 
-    public void UpdateBuffer(int binding, IBuffer buffer)
-        => UpdateBuffer(binding, buffer, Silk.NET.Vulkan.DescriptorType.UniformBuffer);
+    public void UpdateBuffer(int binding, IBuffer buffer) =>
+        UpdateBuffer(binding, buffer, Silk.NET.Vulkan.DescriptorType.UniformBuffer);
 
     /// <summary>Binds <paramref name="range"/> bytes of a uniform buffer from <paramref name="offset"/>, which is a
     /// multiple of <c>minUniformBufferOffsetAlignment</c>.</summary>
-    internal void UpdateBuffer(int binding, IBuffer buffer, ulong offset, ulong range)
-        => UpdateBuffer(binding, buffer, Silk.NET.Vulkan.DescriptorType.UniformBuffer, offset, range);
+    internal void UpdateBuffer(int binding, IBuffer buffer, ulong offset, ulong range) =>
+        UpdateBuffer(binding, buffer, Silk.NET.Vulkan.DescriptorType.UniformBuffer, offset, range);
 
-    internal void UpdateStorageBuffer(int binding, IBuffer buffer)
-        => UpdateBuffer(binding, buffer, Silk.NET.Vulkan.DescriptorType.StorageBuffer);
+    internal void UpdateStorageBuffer(int binding, IBuffer buffer) =>
+        UpdateBuffer(binding, buffer, Silk.NET.Vulkan.DescriptorType.StorageBuffer);
 
-    private void UpdateBuffer(int binding, IBuffer buffer, Silk.NET.Vulkan.DescriptorType type,
-        ulong offset = 0, ulong? range = null)
+    private void UpdateBuffer(
+        int binding,
+        IBuffer buffer,
+        Silk.NET.Vulkan.DescriptorType type,
+        ulong offset = 0,
+        ulong? range = null
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -99,7 +105,7 @@ internal sealed unsafe class VulkanDescriptorSet : IDescriptorSet, IVulkanContex
         {
             Buffer = vulkanBuffer.Handle,
             Offset = offset,
-            Range = range ?? vulkanBuffer.Size
+            Range = range ?? vulkanBuffer.Size,
         };
 
         var writeDescriptor = new WriteDescriptorSet
@@ -110,20 +116,22 @@ internal sealed unsafe class VulkanDescriptorSet : IDescriptorSet, IVulkanContex
             DstArrayElement = FirstArrayElement,
             DescriptorCount = SingleDescriptor,
             DescriptorType = type,
-            PBufferInfo = &bufferInfo
+            PBufferInfo = &bufferInfo,
         };
 
         _context.Vk.UpdateDescriptorSets(_context.Device, 1, &writeDescriptor, 0, null);
     }
 
-    public void UpdateTexture(int binding, ITexture2D texture, ISampler sampler)
-        => UpdateTexture(binding, texture, sampler, ImageLayout.ShaderReadOnlyOptimal);
+    public void UpdateTexture(int binding, ITexture2D texture, ISampler sampler) =>
+        UpdateTexture(binding, texture, sampler, ImageLayout.ShaderReadOnlyOptimal);
 
-    internal void UpdateTexture(int binding, ITexture2D texture, ISampler sampler, ImageLayout layout)
-        => UpdateCombinedImageSampler(
+    internal void UpdateTexture(int binding, ITexture2D texture, ISampler sampler, ImageLayout layout) =>
+        UpdateCombinedImageSampler(
             binding,
             _context.RequireOwned<VulkanTexture2D>(texture, nameof(texture)).SampledImageViewHandle,
-            sampler, layout);
+            sampler,
+            layout
+        );
 
     internal void UpdateStorageImage(int binding, ITexture2D texture)
     {
@@ -131,36 +139,60 @@ internal sealed unsafe class VulkanDescriptorSet : IDescriptorSet, IVulkanContex
         image.ThrowIfMultisampled("Storage image binding");
         if ((image.Usage & ImageUsageFlags.StorageBit) == 0)
             throw new ArgumentException("The image was not created for storage access.", nameof(texture));
-        UpdateImage(binding, image.ImageViewHandle, default, ImageLayout.General, Silk.NET.Vulkan.DescriptorType.StorageImage);
+        UpdateImage(
+            binding,
+            image.ImageViewHandle,
+            default,
+            ImageLayout.General,
+            Silk.NET.Vulkan.DescriptorType.StorageImage
+        );
     }
 
-    public void UpdateTextureCube(int binding, ITextureCube texture, ISampler sampler)
-        => UpdateCombinedImageSampler(
+    public void UpdateTextureCube(int binding, ITextureCube texture, ISampler sampler) =>
+        UpdateCombinedImageSampler(
             binding,
             _context.RequireOwned<VulkanTextureCube>(texture, nameof(texture)).ImageViewHandle,
-            sampler);
+            sampler
+        );
 
-    public void UpdateTextureArray(int binding, ITextureArray texture, ISampler sampler)
-        => UpdateCombinedImageSampler(
+    public void UpdateTextureArray(int binding, ITextureArray texture, ISampler sampler) =>
+        UpdateCombinedImageSampler(
             binding,
             _context.RequireOwned<VulkanTextureArray>(texture, nameof(texture)).ImageViewHandle,
-            sampler);
+            sampler
+        );
 
-    public void UpdateTextureCubeArray(int binding, ITextureCubeArray texture, ISampler sampler)
-        => UpdateCombinedImageSampler(
+    public void UpdateTextureCubeArray(int binding, ITextureCubeArray texture, ISampler sampler) =>
+        UpdateCombinedImageSampler(
             binding,
             _context.RequireOwned<VulkanTextureCubeArray>(texture, nameof(texture)).ImageViewHandle,
-            sampler);
+            sampler
+        );
 
-    private void UpdateCombinedImageSampler(int binding, ImageView imageView, ISampler sampler,
-        ImageLayout layout = ImageLayout.ShaderReadOnlyOptimal)
+    private void UpdateCombinedImageSampler(
+        int binding,
+        ImageView imageView,
+        ISampler sampler,
+        ImageLayout layout = ImageLayout.ShaderReadOnlyOptimal
+    )
     {
         VulkanSampler vulkanSampler = _context.RequireOwned<VulkanSampler>(sampler, nameof(sampler));
-        UpdateImage(binding, imageView, vulkanSampler.Handle, layout, Silk.NET.Vulkan.DescriptorType.CombinedImageSampler);
+        UpdateImage(
+            binding,
+            imageView,
+            vulkanSampler.Handle,
+            layout,
+            Silk.NET.Vulkan.DescriptorType.CombinedImageSampler
+        );
     }
 
-    private void UpdateImage(int binding, ImageView imageView, Sampler sampler, ImageLayout layout,
-        Silk.NET.Vulkan.DescriptorType type)
+    private void UpdateImage(
+        int binding,
+        ImageView imageView,
+        Sampler sampler,
+        ImageLayout layout,
+        Silk.NET.Vulkan.DescriptorType type
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _bindings.ValidateWrite(binding, type, nameof(binding));
@@ -169,7 +201,7 @@ internal sealed unsafe class VulkanDescriptorSet : IDescriptorSet, IVulkanContex
         {
             ImageView = imageView,
             ImageLayout = layout,
-            Sampler = sampler
+            Sampler = sampler,
         };
 
         var writeDescriptor = new WriteDescriptorSet
@@ -180,7 +212,7 @@ internal sealed unsafe class VulkanDescriptorSet : IDescriptorSet, IVulkanContex
             DstArrayElement = FirstArrayElement,
             DescriptorCount = SingleDescriptor,
             DescriptorType = type,
-            PImageInfo = &imageInfo
+            PImageInfo = &imageInfo,
         };
 
         _context.Vk.UpdateDescriptorSets(_context.Device, 1, &writeDescriptor, 0, null);
@@ -194,12 +226,12 @@ internal sealed unsafe class VulkanDescriptorSet : IDescriptorSet, IVulkanContex
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         // Descriptor sets are automatically freed when the pool is destroyed
         DescriptorPool descriptorPool = _descriptorPool;
-        _context.DeferRelease(() =>
-            _context.Vk.DestroyDescriptorPool(_context.Device, descriptorPool, null));
+        _context.DeferRelease(() => _context.Vk.DestroyDescriptorPool(_context.Device, descriptorPool, null));
     }
 }

@@ -90,8 +90,11 @@ public sealed class UnlitMaskCoverageTests
                 Vector4 color = ReadColor(values, x, y);
                 bool isBackground = IsNear(color, s_background);
                 bool isFull = IsNear(color, s_fullColor);
-                Assert.That(isBackground || isFull, Is.True,
-                    $"Pixel ({x}, {y}) is ({color.X:F3}, {color.Y:F3}, {color.Z:F3}, {color.W:F3}).");
+                Assert.That(
+                    isBackground || isFull,
+                    Is.True,
+                    $"Pixel ({x}, {y}) is ({color.X:F3}, {color.Y:F3}, {color.Z:F3}, {color.W:F3})."
+                );
                 if (isFull)
                     full++;
                 else
@@ -166,7 +169,8 @@ public sealed class UnlitMaskCoverageTests
 
         TestContext.Out.WriteLine(
             $"4x: partial {partial}/{edgeRows}, values {string.Join(", ", partialValues.Take(8))}, "
-            + $"away wrong {awayWrong}/{awayPixels}, translucent {translucent}");
+                + $"away wrong {awayWrong}/{awayPixels}, translucent {translucent}"
+        );
         Assert.That(partialValues, Has.Count.GreaterThan(0), "Expected some partial edge pixels.");
         Assert.That(partial, Is.GreaterThanOrEqualTo(edgeRows / 2));
         Assert.That(awayWrong, Is.Zero);
@@ -290,9 +294,9 @@ public sealed class UnlitMaskCoverageTests
     {
         const float tolerance = 1f / 255f;
         return MathF.Abs(color.X - expected.X) <= tolerance
-               && MathF.Abs(color.Y - expected.Y) <= tolerance
-               && MathF.Abs(color.Z - expected.Z) <= tolerance
-               && MathF.Abs(color.W - expected.W) <= tolerance;
+            && MathF.Abs(color.Y - expected.Y) <= tolerance
+            && MathF.Abs(color.Z - expected.Z) <= tolerance
+            && MathF.Abs(color.W - expected.W) <= tolerance;
     }
 
     private (byte[] Pixels, int Samples) Render(
@@ -300,10 +304,17 @@ public sealed class UnlitMaskCoverageTests
         Color? background = null,
         float alphaCutoff = 0.5f,
         bool sharp = false,
-        float opacity = 1f)
+        float opacity = 1f
+    )
     {
         Scene3D scene = CreateScene(
-            antiAliasing, background ?? Colors.Black, alphaCutoff, opacity, sharp ? _sharpMap : _map, shift: !sharp);
+            antiAliasing,
+            background ?? Colors.Black,
+            alphaCutoff,
+            opacity,
+            sharp ? _sharpMap : _map,
+            shift: !sharp
+        );
         GpuTestEnvironment.EnsureAvailable();
         return GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
@@ -313,14 +324,17 @@ public sealed class UnlitMaskCoverageTests
             resource.Reconcile(scene, context, ref changed);
             using var node = new Scene3DRenderNode(resource);
             node.Update(resource);
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, Size, Size),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, Size, Size),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             using RenderNodeRasterization raster = renderer.Rasterize();
             Assert.That(raster.Bitmap, Is.Not.Null);
             Assert.That(resource.Renderer, Is.Not.Null);
@@ -334,7 +348,8 @@ public sealed class UnlitMaskCoverageTests
         float alphaCutoff,
         float opacity,
         ImageTextureSource map,
-        bool shift)
+        bool shift
+    )
     {
         var scene = new Scene3D
         {
@@ -352,34 +367,32 @@ public sealed class UnlitMaskCoverageTests
             FieldOfView = { Value = 45f },
             NearPlane = { Value = 0.1f },
         };
-        scene.Objects.Add(new Plane3D
-        {
-            Width = { Value = 2f },
-            Height = { Value = 2f },
-            Rotation = { Value = new Vector3(90f, 0f, 0f) },
-            Position = { Value = shift ? new Vector3(HalfPixelShift, HalfPixelShift, 0f) : Vector3.Zero },
-            Material =
+        scene.Objects.Add(
+            new Plane3D
             {
-                Value = new UnlitMaterial
+                Width = { Value = 2f },
+                Height = { Value = 2f },
+                Rotation = { Value = new Vector3(90f, 0f, 0f) },
+                Position = { Value = shift ? new Vector3(HalfPixelShift, HalfPixelShift, 0f) : Vector3.Zero },
+                Material =
                 {
-                    Color = { Value = Color.FromRgb(0, 255, 0) },
-                    Opacity = { Value = opacity },
-                    AlphaMode = { Value = AlphaMode.Mask },
-                    AlphaCutoff = { Value = alphaCutoff },
-                    ColorMap = { Value = map },
+                    Value = new UnlitMaterial
+                    {
+                        Color = { Value = Color.FromRgb(0, 255, 0) },
+                        Opacity = { Value = opacity },
+                        AlphaMode = { Value = AlphaMode.Mask },
+                        AlphaCutoff = { Value = alphaCutoff },
+                        ColorMap = { Value = map },
+                    },
                 },
-            },
-        });
+            }
+        );
         return scene;
     }
 
     private static Vector4 ReadColor(ReadOnlySpan<Half> values, int x, int y)
     {
         int i = (y * Size + x) * 4;
-        return new Vector4(
-            (float)values[i],
-            (float)values[i + 1],
-            (float)values[i + 2],
-            (float)values[i + 3]);
+        return new Vector4((float)values[i], (float)values[i + 1], (float)values[i + 2], (float)values[i + 3]);
     }
 }

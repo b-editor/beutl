@@ -7,41 +7,53 @@ namespace Beutl.UnitTests.NodeGraph;
 
 public class ShaderAuthoringInterfaceTests
 {
-    private static ShaderAuthoringInterface Compile(ShaderSource source, ShaderStage stage)
-        => ShaderAuthoringInterface.Read(ShaderAuthoringInterface.CompileSpirv(source, stage), stage);
+    private static ShaderAuthoringInterface Compile(ShaderSource source, ShaderStage stage) =>
+        ShaderAuthoringInterface.Read(ShaderAuthoringInterface.CompileSpirv(source, stage), stage);
 
     [Test]
     public void BlocksWithoutInstanceNamesKeepDistinctInputNames()
     {
-        var metadata = Compile(new ShaderSource("""
-            #version 450
-            layout(location=0) out vec4 color;
-            layout(binding=0) uniform Parameters { float amount; };
-            layout(binding=1) uniform OtherParameters { float otherAmount; };
-            void main() { color=vec4(amount+otherAmount); }
-            """), ShaderStage.Fragment);
+        var metadata = Compile(
+            new ShaderSource(
+                """
+                #version 450
+                layout(location=0) out vec4 color;
+                layout(binding=0) uniform Parameters { float amount; };
+                layout(binding=1) uniform OtherParameters { float otherAmount; };
+                void main() { color=vec4(amount+otherAmount); }
+                """
+            ),
+            ShaderStage.Fragment
+        );
         Assert.That(metadata.Descriptors.Select(d => d.Name), Is.EqualTo(new[] { "Parameters", "OtherParameters" }));
     }
 
     [Test]
     public void CompilationPreservesUnusedInputsAndMatrixLayoutWithoutAGpu()
     {
-        var metadata = Compile(new ShaderSource("""
-            #version 450
-            layout(location = 0) out vec4 color;
-            layout(set = 0, binding = 1, std140) uniform Parameters {
-                float unusedAmount;
-                mat3 transform;
-                vec4 palette[2];
-            } parameters;
-            layout(set = 0, binding = 2) uniform sampler2D textureInput;
-            layout(push_constant) uniform Constants { float time; } constants;
-            void main() { color = vec4(1); }
-            """), ShaderStage.Fragment);
+        var metadata = Compile(
+            new ShaderSource(
+                """
+                #version 450
+                layout(location = 0) out vec4 color;
+                layout(set = 0, binding = 1, std140) uniform Parameters {
+                    float unusedAmount;
+                    mat3 transform;
+                    vec4 palette[2];
+                } parameters;
+                layout(set = 0, binding = 2) uniform sampler2D textureInput;
+                layout(push_constant) uniform Constants { float time; } constants;
+                void main() { color = vec4(1); }
+                """
+            ),
+            ShaderStage.Fragment
+        );
         var parameters = metadata.Descriptors.Single(d => d.Binding == 1);
         Assert.That(parameters.Name, Is.EqualTo("parameters"));
-        Assert.That(parameters.Members.Select(m => m.Name),
-            Is.EqualTo(new[] { "unusedAmount", "transform", "palette" }));
+        Assert.That(
+            parameters.Members.Select(m => m.Name),
+            Is.EqualTo(new[] { "unusedAmount", "transform", "palette" })
+        );
         Assert.That(parameters.Members[1].MatrixStride, Is.EqualTo(16));
         Assert.That(parameters.Members[1].Columns, Is.EqualTo(3));
         Assert.That(parameters.Members[2].ArrayLength, Is.EqualTo(2));
@@ -52,22 +64,29 @@ public class ShaderAuthoringInterfaceTests
     [Test]
     public void OutputsConstantsAndStorageShapesAreRead()
     {
-        var metadata = Compile(new ShaderSource("""
-            #version 450
-            layout(location = 1) out uvec4 ids;
-            layout(location = 0) out vec4 color;
-            layout(constant_id = 7) const float gain = 0.5;
-            layout(constant_id = 8) const bool enabled = true;
-            layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D target;
-            layout(set = 0, binding = 1, std430) buffer Items { vec4 values[]; } items;
-            layout(set = 0, binding = 2, std430) buffer Header { vec4 value; } header;
-            void main() { color = vec4(gain); ids = uvec4(enabled ? 1 : 0); }
-            """), ShaderStage.Fragment);
+        var metadata = Compile(
+            new ShaderSource(
+                """
+                #version 450
+                layout(location = 1) out uvec4 ids;
+                layout(location = 0) out vec4 color;
+                layout(constant_id = 7) const float gain = 0.5;
+                layout(constant_id = 8) const bool enabled = true;
+                layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D target;
+                layout(set = 0, binding = 1, std430) buffer Items { vec4 values[]; } items;
+                layout(set = 0, binding = 2, std430) buffer Header { vec4 value; } header;
+                void main() { color = vec4(gain); ids = uvec4(enabled ? 1 : 0); }
+                """
+            ),
+            ShaderStage.Fragment
+        );
 
-        Assert.That(metadata.ColorOutputs.Select(o => (o.Name, o.Location, o.ScalarKind)), Is.EquivalentTo(new[]
-        {
-            ("color", 0, ShaderScalarKind.FloatingPoint), ("ids", 1, ShaderScalarKind.UnsignedInteger)
-        }));
+        Assert.That(
+            metadata.ColorOutputs.Select(o => (o.Name, o.Location, o.ScalarKind)),
+            Is.EquivalentTo(
+                new[] { ("color", 0, ShaderScalarKind.FloatingPoint), ("ids", 1, ShaderScalarKind.UnsignedInteger) }
+            )
+        );
         ShaderSpecializationLayout gain = metadata.SpecializationConstants.Single(c => c.ConstantId == 7);
         Assert.That(gain.Name, Is.EqualTo("gain"));
         Assert.That(gain.ScalarKind, Is.EqualTo(ShaderScalarKind.FloatingPoint));

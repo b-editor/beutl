@@ -19,9 +19,7 @@ public partial class InlineAnimationLayer : UserControl
     public InlineAnimationLayer()
     {
         InitializeComponent();
-        this.SubscribeDataContextChange<InlineAnimationLayerViewModel>(
-            OnDataContextAttached,
-            OnDataContextDetached);
+        this.SubscribeDataContextChange<InlineAnimationLayerViewModel>(OnDataContextAttached, OnDataContextDetached);
 
         items.ContainerPrepared += OnMaterialized;
         items.ContainerClearing += OnDematerialized;
@@ -33,7 +31,8 @@ public partial class InlineAnimationLayer : UserControl
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not InlineAnimationLayerViewModel viewModel) return;
+        if (DataContext is not InlineAnimationLayerViewModel viewModel)
+            return;
 
         if (viewModel.HandleDrop(e, e.GetPosition(this).X))
         {
@@ -43,7 +42,8 @@ public partial class InlineAnimationLayer : UserControl
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        if (DataContext is not InlineAnimationLayerViewModel viewModel) return;
+        if (DataContext is not InlineAnimationLayerViewModel viewModel)
+            return;
 
         if (viewModel.HandleDragOver(e))
         {
@@ -75,11 +75,13 @@ public partial class InlineAnimationLayer : UserControl
                 var animation1 = TimelineSettleAnimation.Create(
                     this,
                     [new Setter(MarginProperty, Margin)],
-                    [new Setter(MarginProperty, margin)]);
+                    [new Setter(MarginProperty, margin)]
+                );
                 var animation2 = TimelineSettleAnimation.Create(
                     this,
                     [new Setter(MarginProperty, items.Margin)],
-                    [new Setter(MarginProperty, leftMargin)]);
+                    [new Setter(MarginProperty, leftMargin)]
+                );
 
                 Task task1 = animation1.RunAsync(this, token);
                 Task task2 = animation2.RunAsync(items, token);
@@ -91,7 +93,8 @@ public partial class InlineAnimationLayer : UserControl
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (DataContext is not InlineAnimationLayerViewModel viewModel) return;
+        if (DataContext is not InlineAnimationLayerViewModel viewModel)
+            return;
         Point point = e.GetPosition(this);
         viewModel.UpdatePointerPosition(point.X);
     }
@@ -100,6 +103,7 @@ public partial class InlineAnimationLayer : UserControl
     {
         private readonly TimelineSnapFeedback _snapFeedback = new();
         private bool _pressed;
+
         // Every move is measured from the press, so a key that snapped can come away again.
         private double _pressX;
         private double _pressLeft;
@@ -111,7 +115,8 @@ public partial class InlineAnimationLayer : UserControl
         protected override void OnAttached()
         {
             base.OnAttached();
-            if (AssociatedObject is not InputElement ie) return;
+            if (AssociatedObject is not InputElement ie)
+                return;
 
             ie.PointerPressed += OnPointerPressed;
             ie.PointerReleased += OnPointerReleased;
@@ -123,7 +128,8 @@ public partial class InlineAnimationLayer : UserControl
         {
             base.OnDetaching();
             _drag?.Confirm();
-            if (AssociatedObject is not InputElement ie) return;
+            if (AssociatedObject is not InputElement ie)
+                return;
 
             ie.PointerPressed -= OnPointerPressed;
             ie.PointerReleased -= OnPointerReleased;
@@ -133,12 +139,19 @@ public partial class InlineAnimationLayer : UserControl
 
         private void OnPointerMoved(object? sender, PointerEventArgs e)
         {
-            if (AssociatedObject is not { DataContext: InlineKeyFrameViewModel viewModel } control) return;
-            if (!_pressed) return;
+            if (AssociatedObject is not { DataContext: InlineKeyFrameViewModel viewModel } control)
+                return;
+            if (!_pressed)
+                return;
 
             // The first move opens the DragSession; null means another gesture holds history.
             _drag ??= DragSession.Begin(
-                viewModel.Timeline.EditorContext, control, CommandNames.MoveKeyFrame, ConfirmDrag, CancelDrag);
+                viewModel.Timeline.EditorContext,
+                control,
+                CommandNames.MoveKeyFrame,
+                ConfirmDrag,
+                CancelDrag
+            );
             if (_drag is null)
             {
                 CancelDrag();
@@ -150,7 +163,9 @@ public partial class InlineAnimationLayer : UserControl
             MediaTime origin = viewModel.TimeOrigin;
             double left = _pressLeft + e.GetPosition(control).X - _pressX;
             SnapResult snap = viewModel.SnapTime(
-                origin + left.PixelToTime(scale), e.KeyModifiers.HasFlag(KeyModifiers.Alt));
+                origin + left.PixelToTime(scale),
+                e.KeyModifiers.HasFlag(KeyModifiers.Alt)
+            );
             if (snap.DidSnap)
             {
                 left = (snap.Time - origin).TimeToPixel(scale);
@@ -171,8 +186,10 @@ public partial class InlineAnimationLayer : UserControl
 
         private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
         {
-            if (AssociatedObject is not { DataContext: InlineKeyFrameViewModel }) return;
-            if (!_pressed) return;
+            if (AssociatedObject is not { DataContext: InlineKeyFrameViewModel })
+                return;
+            if (!_pressed)
+                return;
 
             e.Handled = true;
             if (_drag is { } drag)
@@ -196,10 +213,12 @@ public partial class InlineAnimationLayer : UserControl
             InlineKeyFrameViewModel[]? items = _items;
             _items = null;
             ClearSnapFeedback();
-            if (AssociatedObject is not { DataContext: InlineKeyFrameViewModel viewModel }) return;
+            if (AssociatedObject is not { DataContext: InlineKeyFrameViewModel viewModel })
+                return;
 
             viewModel.RestoreVisualFromModel();
-            if (items == null) return;
+            if (items == null)
+                return;
             foreach (InlineKeyFrameViewModel item in items)
             {
                 item.RestoreVisualFromModel();
@@ -209,7 +228,10 @@ public partial class InlineAnimationLayer : UserControl
         // Release, capture loss, playback start and detach keep the keyframes where the drag reached.
         private void ConfirmDrag()
         {
-            if (AssociatedObject is not { DataContext: InlineKeyFrameViewModel viewModel } || !viewModel.Parent.IsEditable)
+            if (
+                AssociatedObject is not { DataContext: InlineKeyFrameViewModel viewModel }
+                || !viewModel.Parent.IsEditable
+            )
             {
                 CancelDrag();
                 return;
@@ -227,8 +249,7 @@ public partial class InlineAnimationLayer : UserControl
                     item.ReflectModelKeyTime();
                 }
                 viewModel.ReflectModelKeyTime();
-                viewModel.Timeline.EditorContext.GetRequiredService<HistoryManager>()
-                    .Commit(CommandNames.MoveKeyFrame);
+                viewModel.Timeline.EditorContext.GetRequiredService<HistoryManager>().Commit(CommandNames.MoveKeyFrame);
             }
             else
             {
@@ -238,12 +259,15 @@ public partial class InlineAnimationLayer : UserControl
 
         private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
         {
-            if (AssociatedObject is not { DataContext: InlineKeyFrameViewModel viewModel }) return;
-            if (!viewModel.Parent.IsEditable) return;
+            if (AssociatedObject is not { DataContext: InlineKeyFrameViewModel viewModel })
+                return;
+            if (!viewModel.Parent.IsEditable)
+                return;
 
             PointerPoint point = e.GetCurrentPoint(AssociatedObject);
 
-            if (!point.Properties.IsLeftButtonPressed) return;
+            if (!point.Properties.IsLeftButtonPressed)
+                return;
 
             _pressed = true;
             _pressX = point.Position.X;
@@ -252,9 +276,10 @@ public partial class InlineAnimationLayer : UserControl
             e.Handled = true;
 
             // Shift takes the whole row along. Alt only turns snapping off, as in the timeline's other drags.
-            _items = (e.KeyModifiers & ~KeyModifiers.Alt) == KeyModifiers.Shift
-                ? viewModel.Parent.Items.Where(i => i != viewModel).ToArray()
-                : null;
+            _items =
+                (e.KeyModifiers & ~KeyModifiers.Alt) == KeyModifiers.Shift
+                    ? viewModel.Parent.Items.Where(i => i != viewModel).ToArray()
+                    : null;
             _itemLefts = _items?.Select(i => i.Left.Value).ToArray() ?? [];
         }
 

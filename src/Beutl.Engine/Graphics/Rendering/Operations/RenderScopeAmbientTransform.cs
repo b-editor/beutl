@@ -13,7 +13,8 @@
 internal readonly record struct RenderScopeAmbientTransform(
     Matrix Matrix,
     TransformOperator Composition,
-    Rect? TargetDomain)
+    Rect? TargetDomain
+)
 {
     /// <summary>Gets whether this declaration needs the ambient transform before it can be replayed.</summary>
     public bool DependsOnAmbient => Composition != TransformOperator.Prepend;
@@ -34,9 +35,7 @@ internal readonly record struct RenderScopeAmbientTransform(
         // Row-vector composition: `a * b` applies a and then b, so `ambient * Matrix * inverse` composed with
         // the ambient is `ambient * Matrix` - the ambient followed by an appended matrix - and
         // `Matrix * inverse` composed with it is `Matrix` alone, which is what Set means.
-        return Composition == TransformOperator.Append
-            ? ambient * Matrix * inverse
-            : Matrix * inverse;
+        return Composition == TransformOperator.Append ? ambient * Matrix * inverse : Matrix * inverse;
     }
 
     /// <summary>The ambient a scope replaying under <paramref name="effective"/> hands to its input.</summary>
@@ -56,7 +55,8 @@ internal readonly record struct RenderScopeAmbientTransform(
     public static TargetScopeDescription CreateScope(
         RenderScopeAmbientTransform declaration,
         Matrix effective,
-        bool capturesBackingTarget)
+        bool capturesBackingTarget
+    )
     {
         var maps = new AffineScopeMaps(effective, declaration.TargetDomain);
         RenderBoundsContract bounds = effective.HasInverse
@@ -70,49 +70,51 @@ internal readonly record struct RenderScopeAmbientTransform(
             RenderHitTestContract.Custom(maps, s_hitTestIdentity),
             RenderScaleContract.MapInputSupply(maps, s_scaleIdentity),
             RenderDeviceGridSensitivity.Insensitive,
-            effective.IsIdentity
-                ? RenderDeviceGridMapping.Preserved
-                : RenderDeviceGridMapping.Remapped,
+            effective.IsIdentity ? RenderDeviceGridMapping.Preserved : RenderDeviceGridMapping.Remapped,
             capturesBackingTarget,
             ambientTransform: declaration,
-            resolvedTransform: effective);
+            resolvedTransform: effective
+        );
     }
 
     private static void ExecuteTransform(TargetScopeSession session, Matrix transform)
     {
-        session.Canvas.Use(
-            (Session: session, Transform: transform),
-            static (canvas, state) =>
+        session.Canvas.Use((Session: session, Transform: transform), static (canvas, state) =>
+        {
+            using (canvas.PushTransform(state.Transform))
             {
-                using (canvas.PushTransform(state.Transform))
-                {
-                    state.Session.ReplayInput();
-                }
-            });
+                state.Session.ReplayInput();
+            }
+        });
     }
 
     // The identities the TState contract factories would give these maps. The maps are the same code on every
     // recording, so the identities are made once instead of being boxed again for every transform on every frame.
-    private static readonly Func<AffineScopeMaps, Rect, Rect> s_transformBounds =
-        static (maps, value) => maps.TransformBounds(value);
+    private static readonly Func<AffineScopeMaps, Rect, Rect> s_transformBounds = static (maps, value) =>
+        maps.TransformBounds(value);
 
     private static readonly object s_boundsIdentity = RenderBoundsStructuralIdentity.Create(
         s_transformBounds,
-        static (AffineScopeMaps maps, Rect value) => maps.GetRequiredInputBounds(value));
+        static (AffineScopeMaps maps, Rect value) => maps.GetRequiredInputBounds(value)
+    );
 
     private static readonly object s_hitTestIdentity = RenderDescriptionValidation.StructuralIdentityOf(
-        static (AffineScopeMaps maps, RenderHitTestContext context, Point point) => maps.HitTest(context, point));
+        static (AffineScopeMaps maps, RenderHitTestContext context, Point point) => maps.HitTest(context, point)
+    );
 
     private static readonly object s_scaleIdentity = RenderScaleContract.CreateMapInputSupplyIdentity(
         static (AffineScopeMaps maps, EffectiveScale supply) => maps.MapSupply(supply),
-        static (AffineScopeMaps maps, EffectiveScale demand) => maps.MapDemand(demand));
+        static (AffineScopeMaps maps, EffectiveScale demand) => maps.MapDemand(demand)
+    );
 
     /// <summary>
     /// Answers all three metadata contracts of one scope, where the contract factories would make a binding and
     /// a delegate for each map.
     /// </summary>
     private sealed class AffineScopeMaps(Matrix transform, Rect? deliveredTo)
-        : IRenderBoundsMap, IRenderScaleMap, IRenderHitTestMap
+        : IRenderBoundsMap,
+            IRenderScaleMap,
+            IRenderHitTestMap
     {
         private readonly Matrix _inverse = transform.HasInverse ? transform.Invert() : default;
 
@@ -120,8 +122,8 @@ internal readonly record struct RenderScopeAmbientTransform(
 
         public Rect GetRequiredInputBounds(Rect value) => value.TransformToAABB(_inverse);
 
-        public bool HitTest(RenderHitTestContext context, Point point)
-            => transform.HasInverse && context.Inputs[0].HitTest(point * _inverse);
+        public bool HitTest(RenderHitTestContext context, Point point) =>
+            transform.HasInverse && context.Inputs[0].HitTest(point * _inverse);
 
         public EffectiveScale MapSupply(EffectiveScale supply) => TransformRenderNode.RescaleDensity(supply, transform);
 

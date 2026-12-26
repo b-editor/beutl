@@ -34,10 +34,17 @@ public sealed class CustomEffectPlacementTests
     [Test]
     public void An_effect_that_changes_nothing_leaves_a_shape_at_a_fraction_of_a_pixel_as_it_was(
         [Values(
-            typeof(LayerEffect), typeof(Clipping), typeof(BlendEffect), typeof(InnerShadow), typeof(FlatShadow),
-            typeof(StrokeEffect))] Type effectType,
+            typeof(LayerEffect),
+            typeof(Clipping),
+            typeof(BlendEffect),
+            typeof(InnerShadow),
+            typeof(FlatShadow),
+            typeof(StrokeEffect)
+        )]
+            Type effectType,
         [Values(1, 2)] int renderScale,
-        [Values(0f, 0.2f, 0.7f)] float offset)
+        [Values(0f, 0.2f, 0.7f)] float offset
+    )
     {
         using Bitmap plain = Render(null, renderScale, offset);
         using Bitmap withEffect = Render((FilterEffect)Activator.CreateInstance(effectType)!, renderScale, offset);
@@ -65,15 +72,18 @@ public sealed class CustomEffectPlacementTests
     // bounds grow by the pen's reach even where the pen draws nothing, so what follows it finds other bounds.
     [Test]
     public void A_transform_after_an_effect_that_changes_nothing_scales_about_the_same_centre(
-        [Values(
-            typeof(LayerEffect), typeof(Clipping), typeof(BlendEffect), typeof(InnerShadow), typeof(FlatShadow))]
-        Type effectType,
+        [Values(typeof(LayerEffect), typeof(Clipping), typeof(BlendEffect), typeof(InnerShadow), typeof(FlatShadow))]
+            Type effectType,
         [Values(1, 2)] int renderScale,
-        [Values(0f, 0.2f, 0.7f)] float offset)
+        [Values(0f, 0.2f, 0.7f)] float offset
+    )
     {
         using Bitmap scaled = Render(ThenScaled(null), renderScale, offset);
         using Bitmap withEffect = Render(
-            ThenScaled((FilterEffect)Activator.CreateInstance(effectType)!), renderScale, offset);
+            ThenScaled((FilterEffect)Activator.CreateInstance(effectType)!),
+            renderScale,
+            offset
+        );
 
         AssertSamePixels(scaled, withEffect);
     }
@@ -83,7 +93,8 @@ public sealed class CustomEffectPlacementTests
     [Test]
     public void A_gradient_blended_into_a_shape_lies_where_it_lies_filling_the_shape(
         [Values(1, 2)] int renderScale,
-        [Values(0f, 0.2f, 0.7f)] float offset)
+        [Values(0f, 0.2f, 0.7f)] float offset
+    )
     {
         using Bitmap filled = Render(null, renderScale, offset, Gradient());
         using Bitmap blended = Render(new BlendEffect { Brush = { Value = Gradient() } }, renderScale, offset);
@@ -96,7 +107,8 @@ public sealed class CustomEffectPlacementTests
     [Test]
     public void A_noise_blended_into_a_shape_lies_where_it_lies_filling_the_shape(
         [Values(1, 2)] int renderScale,
-        [Values(0f, 0.2f, 0.7f)] float offset)
+        [Values(0f, 0.2f, 0.7f)] float offset
+    )
     {
         using Bitmap filled = Render(null, renderScale, offset, Noise());
         using Bitmap blended = Render(new BlendEffect { Brush = { Value = Noise() } }, renderScale, offset);
@@ -112,12 +124,14 @@ public sealed class CustomEffectPlacementTests
     [Test]
     public void A_brush_painted_over_a_shape_covers_the_shape_s_rectangle(
         [Values(1, 2)] int renderScale,
-        [Values(0f, 0.2f, 0.7f)] float offset)
+        [Values(0f, 0.2f, 0.7f)] float offset
+    )
     {
         using Bitmap rectangle = RenderFrame(
             renderScale,
             CreateShape(null, offset, Brushes.White, rectangle: false, height: 12),
-            CreateShape(null, offset, new SolidColorBrush(Colors.Red), rectangle: true, height: 12));
+            CreateShape(null, offset, new SolidColorBrush(Colors.Red), rectangle: true, height: 12)
+        );
         using Bitmap painted = RenderFrame(
             renderScale,
             CreateShape(
@@ -129,7 +143,9 @@ public sealed class CustomEffectPlacementTests
                 offset,
                 Brushes.White,
                 rectangle: false,
-                height: 12));
+                height: 12
+            )
+        );
 
         AssertSamePixels(rectangle, painted);
     }
@@ -140,7 +156,8 @@ public sealed class CustomEffectPlacementTests
     public void A_shadow_of_no_colour_leaves_a_shape_as_it_was(
         [Values(180f, 225f)] float angle,
         [Values(1, 2)] int renderScale,
-        [Values(0f, 0.2f, 0.7f)] float offset)
+        [Values(0f, 0.2f, 0.7f)] float offset
+    )
     {
         using Bitmap plain = Render(null, renderScale, offset);
         using Bitmap shadowed = Render(
@@ -151,7 +168,8 @@ public sealed class CustomEffectPlacementTests
                 Brush = { Value = new SolidColorBrush(Colors.Transparent) },
             },
             renderScale,
-            offset);
+            offset
+        );
 
         AssertSamePixels(plain, shadowed);
     }
@@ -170,7 +188,8 @@ public sealed class CustomEffectPlacementTests
     [TestCase(typeof(FlatShadow))]
     [TestCase(typeof(StrokeEffect))]
     public void An_effect_that_grows_after_one_that_leaves_content_on_whole_pixels_goes_on_with_its_bounds(
-        Type effectType)
+        Type effectType
+    )
     {
         var group = new FilterEffectGroup();
         group.Children.Add(new BlendEffect());
@@ -179,8 +198,8 @@ public sealed class CustomEffectPlacementTests
         AssertBoundsAfter(new Rect(8, 10, 15, 11), group);
     }
 
-    private static FilterEffect Growing(Type effectType)
-        => effectType == typeof(FlatShadow)
+    private static FilterEffect Growing(Type effectType) =>
+        effectType == typeof(FlatShadow)
             ? new FlatShadow { Angle = { Value = 180 }, Length = { Value = 5.5f } }
             : new StrokeEffect();
 
@@ -191,7 +210,8 @@ public sealed class CustomEffectPlacementTests
         [Values(typeof(CornerPin), typeof(MeshWarp), typeof(Puppet))] Type effectType,
         [Values(1, 2)] int renderScale,
         [Values(0.2f, 0.7f)] float offset,
-        [Values] bool shadowed)
+        [Values] bool shadowed
+    )
     {
         using Bitmap plain = Render(AfterUnboundedEffect(null, shadowed), renderScale, offset);
         FilterEffect effect = Still(effectType);
@@ -200,12 +220,15 @@ public sealed class CustomEffectPlacementTests
         AssertSamePixels(plain, withEffect);
         // Handles are in the drawable's own coordinates, where the content is 15.4 x 11.7 from the origin. The shadow
         // reaches 3 px past its right edge and 2 px past its bottom, and is still a pending Skia filter at the capture.
-        Point[] handles = ((IEditingHandleProvider)effect).GetEditingHandles(new(MediaTime.Zero))
-            .Select(handle => handle.Position).ToArray();
+        Point[] handles = ((IEditingHandleProvider)effect)
+            .GetEditingHandles(new(MediaTime.Zero))
+            .Select(handle => handle.Position)
+            .ToArray();
         var content = new Size(shadowed ? 18.4f : 15.4f, shadowed ? 13.7f : 11.7f);
-        Point expected = effect is Puppet
-            ? new Point(content.Width / 2, content.Height / 2)
-            : new Point(content.Width, content.Height);
+        Point expected =
+            effect is Puppet
+                ? new Point(content.Width / 2, content.Height / 2)
+                : new Point(content.Width, content.Height);
         Assert.Multiple(() =>
         {
             Assert.That(handles.Max(point => point.X), Is.EqualTo(expected.X).Within(0.01f));
@@ -220,7 +243,8 @@ public sealed class CustomEffectPlacementTests
         var puppet = (Puppet)Still(typeof(Puppet));
         const float offset = 0.7f;
         Puppet.PinPlacement? placement = RenderThread.Dispatcher.Invoke(() =>
-            puppet.CapturePinPlacement(() => Render(AfterUnboundedEffect(puppet), 1, offset).Dispose()));
+            puppet.CapturePinPlacement(() => Render(AfterUnboundedEffect(puppet), 1, offset).Dispose())
+        );
 
         PuppetPin? pin = placement?.CreatePin(new Point(15.4f * 0.25f, 5.85f));
 
@@ -267,7 +291,8 @@ public sealed class CustomEffectPlacementTests
             drawableBrushMaterializer: null,
             outputScale: 1,
             workingScale: 1,
-            maxWorkingScale: 1);
+            maxWorkingScale: 1
+        );
 
         executor.Apply(context);
 
@@ -364,12 +389,13 @@ public sealed class CustomEffectPlacementTests
     // Turbulence at 0.2 cycles a pixel with a second octave at 0.4, fine enough that moving it a fraction of a pixel
     // against the shape shows. Past the 0.5 cycles a pixel the grid holds, noise aliases, and two ways of reaching the
     // same point then sample it apart.
-    private static PerlinNoiseBrush Noise() => new()
-    {
-        BaseFrequencyX = { Value = 20 },
-        BaseFrequencyY = { Value = 20 },
-        Octaves = { Value = 2 },
-    };
+    private static PerlinNoiseBrush Noise() =>
+        new()
+        {
+            BaseFrequencyX = { Value = 20 },
+            BaseFrequencyY = { Value = 20 },
+            Octaves = { Value = 2 },
+        };
 
     private static FilterEffectGroup ThenScaled(FilterEffect? head)
     {
@@ -404,13 +430,22 @@ public sealed class CustomEffectPlacementTests
     private static FilterEffectGroup AfterUnboundedEffect(FilterEffect? tail, bool shadowed = false)
     {
         var group = new FilterEffectGroup();
-        group.Children.Add(new EffectItemSuffixCallbackFilterEffect(
-            static (context, _) => context.CustomEffectKeepingPlacement(0, static (_, _) => { })));
+        group.Children.Add(
+            new EffectItemSuffixCallbackFilterEffect(
+                static (context, _) => context.CustomEffectKeepingPlacement(0, static (_, _) => { })
+            )
+        );
         if (shadowed)
-            group.Children.Add(new EffectItemSuffixCallbackFilterEffect(static (context, _) => context.AppendSkiaFilter(
-                0,
-                static (_, input, _) => SKImageFilter.CreateDropShadow(3, 2, 0, 0, SKColors.Red, input),
-                static (_, bounds) => bounds.Union(bounds.Translate(new Point(3, 2))))));
+            group.Children.Add(
+                new EffectItemSuffixCallbackFilterEffect(
+                    static (context, _) =>
+                        context.AppendSkiaFilter(
+                            0,
+                            static (_, input, _) => SKImageFilter.CreateDropShadow(3, 2, 0, 0, SKColors.Red, input),
+                            static (_, bounds) => bounds.Union(bounds.Translate(new Point(3, 2)))
+                        )
+                )
+            );
         if (tail != null)
             group.Children.Add(tail);
         return group;
@@ -428,7 +463,8 @@ public sealed class CustomEffectPlacementTests
                 Rgba a = ImageMetrics.ReadPixel(actual, x, y);
                 float difference = Math.Max(
                     Math.Max(Math.Abs(e.Red - a.Red), Math.Abs(e.Green - a.Green)),
-                    Math.Max(Math.Abs(e.Blue - a.Blue), Math.Abs(e.Alpha - a.Alpha)));
+                    Math.Max(Math.Abs(e.Blue - a.Blue), Math.Abs(e.Alpha - a.Alpha))
+                );
                 if (difference > 0f)
                     changed++;
                 largest = Math.Max(largest, difference);
@@ -438,11 +474,16 @@ public sealed class CustomEffectPlacementTests
         Assert.That(largest, Is.LessThanOrEqualTo(Tolerance), $"{changed} pixels changed, by up to {largest:0.000}.");
     }
 
-    private static Bitmap Render(FilterEffect? effect, int renderScale, float offset, Brush? fill = null)
-        => RenderFrame(renderScale, CreateShape(effect, offset, fill ?? Brushes.White, rectangle: false));
+    private static Bitmap Render(FilterEffect? effect, int renderScale, float offset, Brush? fill = null) =>
+        RenderFrame(renderScale, CreateShape(effect, offset, fill ?? Brushes.White, rectangle: false));
 
     private static Shape CreateShape(
-        FilterEffect? effect, float offset, Brush fill, bool rectangle, float height = 11.7f)
+        FilterEffect? effect,
+        float offset,
+        Brush fill,
+        bool rectangle,
+        float height = 11.7f
+    )
     {
         Shape shape;
         if (rectangle)
@@ -477,7 +518,8 @@ public sealed class CustomEffectPlacementTests
                 RenderIntent.Preview,
                 renderScale: renderScale,
                 maxWorkingScale: float.PositiveInfinity,
-                surface: new CpuRenderTarget(pixels, pixels));
+                surface: new CpuRenderTarget(pixels, pixels)
+            );
             renderer.Render(RendererTestSupport.CreateFrame(new PixelSize(Size, Size), drawables));
             return renderer.Snapshot();
         });

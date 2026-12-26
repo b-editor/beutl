@@ -40,14 +40,18 @@ public class ParticleRenderNodeSourceBoundsTests
     public void SmallParticleSource_KeepsTheSpriteExtentAndCenter(ParticleSourceKind kind)
     {
         using ParticleEmitter.Resource resource = BuildResource(kind);
-        Assert.That(resource.GetAliveParticles().Length, Is.EqualTo(1),
-            "precondition: the fixture must place exactly one particle");
+        Assert.That(
+            resource.GetAliveParticles().Length,
+            Is.EqualTo(1),
+            "precondition: the fixture must place exactly one particle"
+        );
         PlaceParticle(resource, ParticleX, ParticleY);
 
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.Measure(
             new ParticleRenderNode(resource),
             outputScale: 1,
-            targetDomain: new Rect(default, s_frame));
+            targetDomain: new Rect(default, s_frame)
+        );
         (Bitmap bitmap, List<PixelSize> requests) = Render(resource);
         using (bitmap)
         {
@@ -56,30 +60,44 @@ public class ParticleRenderNodeSourceBoundsTests
                 ParticleX - (SpriteWidth / 2),
                 ParticleY - (SpriteHeight / 2),
                 SpriteWidth,
-                SpriteHeight);
+                SpriteHeight
+            );
 
             TestContext.WriteLine(
                 $"{kind}: measured={measurement.OutputBounds} expected={expected} "
-                + $"footprint={footprint} maxAlpha={maximumAlpha:F3} "
-                + $"requests=[{string.Join(", ", requests)}]");
+                    + $"footprint={footprint} maxAlpha={maximumAlpha:F3} "
+                    + $"requests=[{string.Join(", ", requests)}]"
+            );
 
             Assert.Multiple(() =>
             {
-                Assert.That(footprint.Width, Is.GreaterThan(0),
-                    "the render must contain visible pixels; a frame-sized source moves the sprite off the frame");
-                Assert.That(measurement.OutputBounds.Left, Is.EqualTo(expected.Left).Within(1f),
-                    "the measured source must be centred on the particle");
+                Assert.That(
+                    footprint.Width,
+                    Is.GreaterThan(0),
+                    "the render must contain visible pixels; a frame-sized source moves the sprite off the frame"
+                );
+                Assert.That(
+                    measurement.OutputBounds.Left,
+                    Is.EqualTo(expected.Left).Within(1f),
+                    "the measured source must be centred on the particle"
+                );
                 Assert.That(measurement.OutputBounds.Top, Is.EqualTo(expected.Top).Within(1f));
-                Assert.That(measurement.OutputBounds.Width, Is.EqualTo(SpriteWidth).Within(1f),
-                    "a 20x12 sprite must not be measured as the 1920x1080 recording domain");
+                Assert.That(
+                    measurement.OutputBounds.Width,
+                    Is.EqualTo(SpriteWidth).Within(1f),
+                    "a 20x12 sprite must not be measured as the 1920x1080 recording domain"
+                );
                 Assert.That(measurement.OutputBounds.Height, Is.EqualTo(SpriteHeight).Within(1f));
 
                 Assert.That(footprint.Left, Is.EqualTo(expected.Left).Within(2));
                 Assert.That(footprint.Top, Is.EqualTo(expected.Top).Within(2));
                 Assert.That(footprint.Width, Is.EqualTo((int)SpriteWidth).Within(2));
                 Assert.That(footprint.Height, Is.EqualTo((int)SpriteHeight).Within(2));
-                Assert.That(footprint.Left + (footprint.Width / 2), Is.EqualTo((int)ParticleX).Within(2),
-                    "the sprite must stay centred on the particle position");
+                Assert.That(
+                    footprint.Left + (footprint.Width / 2),
+                    Is.EqualTo((int)ParticleX).Within(2),
+                    "the sprite must stay centred on the particle position"
+                );
                 Assert.That(footprint.Top + (footprint.Height / 2), Is.EqualTo((int)ParticleY).Within(2));
 
                 // Isolating for compositing may only change the alpha of the same footprint.
@@ -92,8 +110,10 @@ public class ParticleRenderNodeSourceBoundsTests
                 Assert.That(
                     requests,
                     Has.All.Matches<PixelSize>(size =>
-                        size.Width <= SpriteWidth + 4 && size.Height <= SpriteHeight + 4),
-                    "a 20x12 particle source and its composite must not allocate a frame-sized layer");
+                        size.Width <= SpriteWidth + 4 && size.Height <= SpriteHeight + 4
+                    ),
+                    "a 20x12 particle source and its composite must not allocate a frame-sized layer"
+                );
             });
         }
     }
@@ -113,37 +133,37 @@ public class ParticleRenderNodeSourceBoundsTests
         switch (kind)
         {
             case ParticleSourceKind.PlainGroup:
-                {
-                    var group = new DrawableGroup();
-                    group.Children.Add(sprite);
-                    particleDrawable = group;
-                    break;
-                }
+            {
+                var group = new DrawableGroup();
+                group.Children.Add(sprite);
+                particleDrawable = group;
+                break;
+            }
             case ParticleSourceKind.OpacityGroup:
-                {
-                    var group = new DrawableGroup();
-                    group.Opacity.Value = 50;
-                    group.Children.Add(sprite);
-                    particleDrawable = group;
-                    break;
-                }
+            {
+                var group = new DrawableGroup();
+                group.Opacity.Value = 50;
+                group.Children.Add(sprite);
+                particleDrawable = group;
+                break;
+            }
             case ParticleSourceKind.BlendGroup:
-                {
-                    var group = new DrawableGroup();
-                    group.BlendMode.Value = BlendMode.Plus;
-                    group.Children.Add(sprite);
-                    particleDrawable = group;
-                    break;
-                }
+            {
+                var group = new DrawableGroup();
+                group.BlendMode.Value = BlendMode.Plus;
+                group.Children.Add(sprite);
+                particleDrawable = group;
+                break;
+            }
             case ParticleSourceKind.ChildBlendGroup:
-                {
-                    // A child blend mode isolates the group even though its own opacity and blend are default.
-                    sprite.BlendMode.Value = BlendMode.Plus;
-                    var group = new DrawableGroup();
-                    group.Children.Add(sprite);
-                    particleDrawable = group;
-                    break;
-                }
+            {
+                // A child blend mode isolates the group even though its own opacity and blend are default.
+                sprite.BlendMode.Value = BlendMode.Plus;
+                var group = new DrawableGroup();
+                group.Children.Add(sprite);
+                particleDrawable = group;
+                break;
+            }
         }
 
         var emitter = new ParticleEmitter
@@ -170,8 +190,7 @@ public class ParticleRenderNodeSourceBoundsTests
             AngularVelocity = { Value = 0 },
             ParticleDrawable = { Value = particleDrawable },
         };
-        return (ParticleEmitter.Resource)emitter.ToResource(
-            new CompositionContext(MediaTime.FromSeconds(1)));
+        return (ParticleEmitter.Resource)emitter.ToResource(new CompositionContext(MediaTime.FromSeconds(1)));
     }
 
     // The simulator owns the buffer the render node reads; pinning one particle this way removes the
@@ -195,15 +214,19 @@ public class ParticleRenderNodeSourceBoundsTests
             resource.Render(context);
 
         var factory = new RecordingTargetFactory();
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Delivery,
-            TargetDomain = new Rect(default, s_frame),
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, factory);
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Delivery,
+                TargetDomain = new Rect(default, s_frame),
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            factory
+        );
         using var target = CpuRenderTargets.Create((int)s_frame.Width, (int)s_frame.Height);
         using (var canvas = new ImmediateCanvas(target, RenderIntent.Delivery, logicalSize: s_frame))
         {
@@ -238,9 +261,7 @@ public class ParticleRenderNodeSourceBoundsTests
             }
         }
 
-        return maxX < minX || maxY < minY
-            ? default
-            : new AlphaBounds(minX, minY, maxX - minX + 1, maxY - minY + 1);
+        return maxX < minX || maxY < minY ? default : new AlphaBounds(minX, minY, maxX - minX + 1, maxY - minY + 1);
     }
 
     private sealed class RecordingTargetFactory : IRenderTargetFactory

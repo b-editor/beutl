@@ -13,12 +13,18 @@ internal interface ISettingsSyncClient
 
     [Get("/api/v3/settings-sync/{name}")]
     Task<SettingsSyncDocumentResponse> Get(
-        [Header("Authorization")] string authorization, string name, CancellationToken cancellationToken);
+        [Header("Authorization")] string authorization,
+        string name,
+        CancellationToken cancellationToken
+    );
 
     [Put("/api/v3/settings-sync/{name}")]
     Task<SettingsSyncPutResponse> Put(
-        [Header("Authorization")] string authorization, string name, [Body] SettingsSyncPutRequest request,
-        CancellationToken cancellationToken);
+        [Header("Authorization")] string authorization,
+        string name,
+        [Body] SettingsSyncPutRequest request,
+        CancellationToken cancellationToken
+    );
 
     // One document (b-editor/beutl-web#360). A server from before that answers 404, as for a document that is gone.
     [Delete("/api/v3/settings-sync/{name}")]

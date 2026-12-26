@@ -1,5 +1,6 @@
 ﻿using Beutl.Logging;
 using Microsoft.Extensions.Logging;
+
 namespace Beutl.Extensions.FFmpeg;
 
 public sealed class FFmpegLibraryAvailabilityChangedEventArgs(bool isLibrariesMissing) : EventArgs
@@ -19,6 +20,7 @@ public static class FFmpegLibraryState
     // self-recover, while a missing install retries (and logs the worker's error) only ~2 times a minute.
     private const long ReprobeCooldownMs = 30_000;
     private static readonly object s_stateGate = new();
+
     // This gate protects only the pending notification queue. It is never held while invoking
     // subscribers, so callback-dispatched transitions can be queued without a cross-thread lock
     // cycle. The dispatcher exclusively drains the queue in FIFO order.
@@ -56,8 +58,8 @@ public static class FFmpegLibraryState
         DrainNotifications(availabilityNotification, missingNotification);
     }
 
-    public static void MarkInstalled()
-        => SetLibrariesMissing(false, notifyWhenUnchanged: true, clearVerification: true);
+    public static void MarkInstalled() =>
+        SetLibrariesMissing(false, notifyWhenUnchanged: true, clearVerification: true);
 
     public static void MarkMissing()
     {
@@ -166,7 +168,8 @@ public static class FFmpegLibraryState
         bool value,
         bool notify = true,
         bool notifyWhenUnchanged = false,
-        bool clearVerification = false)
+        bool clearVerification = false
+    )
     {
         PendingNotification? notification = null;
         lock (s_stateGate)
@@ -279,7 +282,8 @@ public static class FFmpegLibraryState
                 case NotificationKind.AvailabilityChanged:
                     AvailabilityChanged?.Invoke(
                         null,
-                        new FFmpegLibraryAvailabilityChangedEventArgs(notification.IsLibrariesMissing));
+                        new FFmpegLibraryAvailabilityChangedEventArgs(notification.IsLibrariesMissing)
+                    );
                     break;
                 case NotificationKind.LibrariesMissing:
                     LibrariesMissing?.Invoke(null, EventArgs.Empty);
@@ -292,7 +296,10 @@ public static class FFmpegLibraryState
         {
             notification.Completion.TrySetException(ex);
             _ = notification.Completion.Task.Exception;
-            try { Log.CreateLogger(typeof(FFmpegLibraryState)).LogError(ex, "An FFmpeg availability observer failed."); }
+            try
+            {
+                Log.CreateLogger(typeof(FFmpegLibraryState)).LogError(ex, "An FFmpeg availability observer failed.");
+            }
             catch { }
         }
     }
@@ -305,8 +312,7 @@ public static class FFmpegLibraryState
 
         public long Generation { get; } = generation;
 
-        public TaskCompletionSource Completion { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private static bool SetLibrariesMissingCore(bool value, bool notify, bool notifyWhenUnchanged)
@@ -322,8 +328,8 @@ public static class FFmpegLibraryState
         return notify;
     }
 
-    private static void ArmReprobeCooldownCore()
-        => Interlocked.Exchange(ref s_missingSinceTicks, Environment.TickCount64);
+    private static void ArmReprobeCooldownCore() =>
+        Interlocked.Exchange(ref s_missingSinceTicks, Environment.TickCount64);
 
     private static bool ShouldSkipStartProbeCore(long now)
     {

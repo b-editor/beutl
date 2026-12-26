@@ -50,33 +50,34 @@ public sealed class GeometryClipRenderNode(Geometry.Resource clip, ClipOperation
         context.PublishMappedInputs(
             TargetScopeDescription.Create(
                 operation,
-                static (session, state) => session.UseResource(s_geometrySlot, geometry =>
-                    session.Canvas.Use(canvas =>
-                    {
-                        using (canvas.PushClip(geometry, state))
+                static (session, state) =>
+                    session.UseResource(s_geometrySlot, geometry =>
+                        session.Canvas.Use(canvas =>
                         {
-                            session.ReplayInput();
-                        }
-                    })),
+                            using (canvas.PushClip(geometry, state))
+                            {
+                                session.ReplayInput();
+                            }
+                        })
+                    ),
                 RenderBoundsContract.Create(
                     boundsMetadata,
                     GeometryClipBoundsMetadata.ClipBounds,
-                    GeometryClipBoundsMetadata.ClipBounds),
-                RenderHitTestContract.FromResource(
-                    resource,
-                    operation,
-                    static (geometry, state, hitTest, point) =>
-                    {
-                        bool insideClip = geometry.FillContains(point);
-                        bool clipAcceptsPoint = state == ClipOperation.Intersect ? insideClip : !insideClip;
-                        return clipAcceptsPoint
-                               && RenderHitTestContract.AnyInputAccepts(hitTest.Inputs, point);
-                    }),
+                    GeometryClipBoundsMetadata.ClipBounds
+                ),
+                RenderHitTestContract.FromResource(resource, operation, static (geometry, state, hitTest, point) =>
+                {
+                    bool insideClip = geometry.FillContains(point);
+                    bool clipAcceptsPoint = state == ClipOperation.Intersect ? insideClip : !insideClip;
+                    return clipAcceptsPoint && RenderHitTestContract.AnyInputAccepts(hitTest.Inputs, point);
+                }),
                 RenderScaleContract.PreserveInputSupply,
                 deviceGridSensitivity: RenderDeviceGridSensitivity.PhaseDependent,
                 deviceGridMapping: RenderDeviceGridMapping.Preserved,
-                resources: [s_geometrySlot.Bind(resource)]),
-            static (context, input, value) => context.TargetScope(input, value));
+                resources: [s_geometrySlot.Bind(resource)]
+            ),
+            static (context, input, value) => context.TargetScope(input, value)
+        );
     }
 
     protected override void OnDispose(bool disposing)
@@ -88,7 +89,7 @@ public sealed class GeometryClipRenderNode(Geometry.Resource clip, ClipOperation
     private readonly record struct GeometryClipBoundsMetadata(Rect Bounds, ClipOperation Operation)
     {
         // Both directions of the bounds mapping keep only what the clip lets through.
-        public static Rect ClipBounds(GeometryClipBoundsMetadata state, Rect value)
-            => state.Operation == ClipOperation.Intersect ? value.Intersect(state.Bounds) : value;
+        public static Rect ClipBounds(GeometryClipBoundsMetadata state, Rect value) =>
+            state.Operation == ClipOperation.Intersect ? value.Intersect(state.Bounds) : value;
     }
 }

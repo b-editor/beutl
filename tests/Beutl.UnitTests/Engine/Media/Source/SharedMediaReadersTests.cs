@@ -10,13 +10,21 @@ namespace Beutl.UnitTests.Engine.Media.Source;
 [TestFixture]
 public class SharedMediaReadersTests
 {
-    private static readonly SharedMediaReaders.Key s_key = new("/media/recording.mp4", MediaMode.Video, false, default, 0);
+    private static readonly SharedMediaReaders.Key s_key = new(
+        "/media/recording.mp4",
+        MediaMode.Video,
+        false,
+        default,
+        0
+    );
     private readonly List<FakeReader> _opened = [];
     private long _now;
     private SharedMediaReaders _pool = null!;
+
     // When set, the next open waits for it, signalling _openEntered first.
     private ManualResetEventSlim? _openGate;
     private TaskCompletionSource? _openEntered;
+
     // When set, the next open returns or throws this instead of a default reader.
     private Func<FakeReader>? _nextOpen;
 
@@ -28,18 +36,23 @@ public class SharedMediaReadersTests
         _pool = new SharedMediaReaders(() => _now);
     }
 
-    private MediaReader Open(SharedMediaReaders.Key? key = null, Func<MediaReader, bool>? shareable = null)
-        => _pool.Open(key ?? s_key, () =>
-        {
-            if (Interlocked.Exchange(ref _openGate, null) is { } gate)
+    private MediaReader Open(SharedMediaReaders.Key? key = null, Func<MediaReader, bool>? shareable = null) =>
+        _pool.Open(
+            key ?? s_key,
+            () =>
             {
-                _openEntered?.TrySetResult();
-                gate.Wait(TimeSpan.FromSeconds(15));
-            }
-            var reader = Interlocked.Exchange(ref _nextOpen, null)?.Invoke() ?? new FakeReader();
-            lock (_opened) _opened.Add(reader);
-            return reader;
-        }, shareable);
+                if (Interlocked.Exchange(ref _openGate, null) is { } gate)
+                {
+                    _openEntered?.TrySetResult();
+                    gate.Wait(TimeSpan.FromSeconds(15));
+                }
+                var reader = Interlocked.Exchange(ref _nextOpen, null)?.Invoke() ?? new FakeReader();
+                lock (_opened)
+                    _opened.Add(reader);
+                return reader;
+            },
+            shareable
+        );
 
     private void Read(MediaReader handle, int from, int count)
     {
@@ -53,16 +66,29 @@ public class SharedMediaReadersTests
     [Test]
     public void OpensOneGroupPerEffectiveDeinterlacingConfiguration()
     {
-        var options = new VideoDeinterlaceOptions(DeinterlaceMode.Off, DeinterlaceFieldOrder.BottomFieldFirst,
-            DeinterlaceMethod.Yadif, DeinterlaceFrameRateMode.Field);
+        var options = new VideoDeinterlaceOptions(
+            DeinterlaceMode.Off,
+            DeinterlaceFieldOrder.BottomFieldFirst,
+            DeinterlaceMethod.Yadif,
+            DeinterlaceFrameRateMode.Field
+        );
         var key = new SharedMediaReaders.Key(s_key.Path, MediaMode.Video, false, default, 0, Deinterlace: options);
         using var original = Open();
         using var off = Open(key);
         Assert.That(key, Is.EqualTo(s_key));
         Assert.That(_opened, Has.Count.EqualTo(1));
 
-        var fields = new SharedMediaReaders.Key(s_key.Path, MediaMode.Video, false, default, 0,
-            Deinterlace: options with { Mode = DeinterlaceMode.Auto });
+        var fields = new SharedMediaReaders.Key(
+            s_key.Path,
+            MediaMode.Video,
+            false,
+            default,
+            0,
+            Deinterlace: options with
+            {
+                Mode = DeinterlaceMode.Auto,
+            }
+        );
         using var deinterlaced = Open(fields);
         using var secondDeinterlaced = Open(fields);
         Assert.That(_opened, Has.Count.EqualTo(2));
@@ -108,7 +134,11 @@ public class SharedMediaReadersTests
         }
 
         Assert.That(_opened, Has.Count.EqualTo(2));
-        Assert.That(_opened.Sum(reader => reader.Seeks), Is.LessThanOrEqualTo(4), "readers must not ping-pong between positions");
+        Assert.That(
+            _opened.Sum(reader => reader.Seeks),
+            Is.LessThanOrEqualTo(4),
+            "readers must not ping-pong between positions"
+        );
     }
 
     [Test]
@@ -118,14 +148,15 @@ public class SharedMediaReadersTests
         try
         {
             for (int i = 0; i < 20; i++)
-                for (int h = 0; h < handles.Length; h++)
-                    Read(handles[h], h * 10_000 + i, 1);
+            for (int h = 0; h < handles.Length; h++)
+                Read(handles[h], h * 10_000 + i, 1);
 
             Assert.That(_opened, Has.Count.EqualTo(SharedMediaReaders.MaxReaders));
         }
         finally
         {
-            foreach (MediaReader handle in handles) handle.Dispose();
+            foreach (MediaReader handle in handles)
+                handle.Dispose();
         }
     }
 
@@ -137,20 +168,21 @@ public class SharedMediaReadersTests
         {
             // The first rounds hand each consumer a reader of its own.
             for (int i = 0; i < 2; i++)
-                for (int h = 0; h < handles.Length; h++)
-                    Read(handles[h], h * 10_000 + i, 1);
+            for (int h = 0; h < handles.Length; h++)
+                Read(handles[h], h * 10_000 + i, 1);
             int warmUpSeeks = _opened.Sum(reader => reader.Seeks);
 
             for (int i = 2; i < 20; i++)
-                for (int h = 0; h < handles.Length; h++)
-                    Read(handles[h], h * 10_000 + i, 1);
+            for (int h = 0; h < handles.Length; h++)
+                Read(handles[h], h * 10_000 + i, 1);
 
             Assert.That(_opened, Has.Count.EqualTo(SharedMediaReaders.MaxReaders));
             Assert.That(_opened.Sum(reader => reader.Seeks), Is.EqualTo(warmUpSeeks));
         }
         finally
         {
-            foreach (MediaReader handle in handles) handle.Dispose();
+            foreach (MediaReader handle in handles)
+                handle.Dispose();
         }
     }
 
@@ -232,7 +264,10 @@ public class SharedMediaReadersTests
     [Test]
     public void AFailedOpen_IsNotCached()
     {
-        Assert.That(() => _pool.Open(s_key, () => throw new IOException("unreadable")), Throws.InstanceOf<IOException>());
+        Assert.That(
+            () => _pool.Open(s_key, () => throw new IOException("unreadable")),
+            Throws.InstanceOf<IOException>()
+        );
 
         using MediaReader handle = Open();
         Assert.That(_opened, Has.Count.EqualTo(1));
@@ -245,11 +280,11 @@ public class SharedMediaReadersTests
         using var release = new ManualResetEventSlim();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<MediaReader> slow = Task.Run(() => _pool.Open(s_key, () =>
-        {
-            started.SetResult();
-            release.Wait(TimeSpan.FromSeconds(15));
-            return new FakeReader();
-        }));
+            {
+                started.SetResult();
+                release.Wait(TimeSpan.FromSeconds(15));
+                return new FakeReader();
+            }));
         try
         {
             await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -299,8 +334,11 @@ public class SharedMediaReadersTests
             await blocked.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
             Task fast = Task.Run(() => top.ReadVideo(2, out _));
-            Assert.That(await Task.WhenAny(fast, Task.Delay(TimeSpan.FromSeconds(5))), Is.SameAs(fast),
-                "a read on another reader must not wait for a slow decode");
+            Assert.That(
+                await Task.WhenAny(fast, Task.Delay(TimeSpan.FromSeconds(5))),
+                Is.SameAs(fast),
+                "a read on another reader must not wait for a slow decode"
+            );
             gate.Set();
             await slow.WaitAsync(TimeSpan.FromSeconds(10));
         }
@@ -322,8 +360,11 @@ public class SharedMediaReadersTests
         await _openEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         Task reading = Task.Run(() => bottom.ReadVideo(5001, out _));
-        Assert.That(await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(5))), Is.SameAs(reading),
-            "the file's other readers keep serving while one opens");
+        Assert.That(
+            await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(5))),
+            Is.SameAs(reading),
+            "the file's other readers keep serving while one opens"
+        );
         gate.Set();
         await opening.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.That(_opened, Has.Count.EqualTo(2));
@@ -412,11 +453,11 @@ public class SharedMediaReadersTests
         using var gate = new ManualResetEventSlim();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<MediaReader> failing = Task.Run(() => _pool.Open(s_key, () =>
-        {
-            entered.SetResult();
-            gate.Wait(TimeSpan.FromSeconds(15));
-            throw new IOException("unreadable");
-        }));
+            {
+                entered.SetResult();
+                gate.Wait(TimeSpan.FromSeconds(15));
+                throw new IOException("unreadable");
+            }));
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Task<MediaReader> joiner = Task.Run(() => Open());
         await Task.Delay(50);
@@ -460,8 +501,10 @@ public class SharedMediaReadersTests
         using MediaReader first = Open(key);
         using MediaReader second = Open(key);
 
-        for (int start = 0; start < 48_000; start += 4800) first.ReadAudio(start, 4800, out _);
-        for (int start = 52_800; start < 96_000; start += 4800) second.ReadAudio(start, 4800, out _);
+        for (int start = 0; start < 48_000; start += 4800)
+            first.ReadAudio(start, 4800, out _);
+        for (int start = 52_800; start < 96_000; start += 4800)
+            second.ReadAudio(start, 4800, out _);
 
         Assert.That(_opened, Has.Count.EqualTo(1));
         Assert.That(_opened[0].Seeks, Is.EqualTo(1));
@@ -494,7 +537,8 @@ public class SharedMediaReadersTests
 
         public ManualResetEventSlim? Gate { get; set; }
 
-        public override VideoStreamInfo VideoInfo { get; } = new("fake", 100_000L, new PixelSize(16, 16), new Rational(30, 1));
+        public override VideoStreamInfo VideoInfo { get; } =
+            new("fake", 100_000L, new PixelSize(16, 16), new Rational(30, 1));
 
         public override AudioStreamInfo AudioInfo { get; } = new("fake", new Rational(3600, 1), 48_000, 2);
 
@@ -525,7 +569,8 @@ public class SharedMediaReadersTests
         private void Track(long position, long next, long continuation)
         {
             Reads++;
-            if (_next is not { } expected || position < expected || position - expected > continuation) Seeks++;
+            if (_next is not { } expected || position < expected || position - expected > continuation)
+                Seeks++;
             _next = next;
         }
     }

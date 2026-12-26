@@ -30,18 +30,17 @@ public sealed partial class EditorService
 
     // This service and those of the other windows, for what must not miss an editor of any of them. Used on the UI
     // thread.
-    internal IEnumerable<EditorService> EditorsOfEveryWindow
-        => _sessions.Ledger.GetServicesOfOthers(_sessions).Select(services => services.Editors).Prepend(this);
+    internal IEnumerable<EditorService> EditorsOfEveryWindow =>
+        _sessions.Ledger.GetServicesOfOthers(_sessions).Select(services => services.Editors).Prepend(this);
 
     // The tabs of every window, open or put aside, for what must reach every editor, such as reloading an extension.
     // Used on the UI thread.
-    internal EditorTabItem[] TabItemsOfEveryWindow
-        =>
+    internal EditorTabItem[] TabItemsOfEveryWindow =>
         [
             .. EditorsOfEveryWindow
                 .SelectMany(service => service.Workspaces)
                 .SelectMany(workspace => workspace.TabItems)
-                .Distinct()
+                .Distinct(),
         ];
 
     // The service's own workspace, for work that concerns no loaded project, such as creating one; also the workspace
@@ -61,8 +60,8 @@ public sealed partial class EditorService
 
     // The workspace of the project's file whether or not the project is still loaded, for the tabs of a session that
     // outlive its unloading until they are disposed.
-    private EditorWorkspace WorkspaceOfFile(Project project)
-        => project.Uri is { IsFile: true } uri ? WorkspaceForFile(uri.LocalPath) : ActiveWorkspace.Value;
+    private EditorWorkspace WorkspaceOfFile(Project project) =>
+        project.Uri is { IsFile: true } uri ? WorkspaceForFile(uri.LocalPath) : ActiveWorkspace.Value;
 
     internal EditorWorkspace WorkspaceFor(ProjectSession session)
     {
@@ -71,8 +70,8 @@ public sealed partial class EditorService
     }
 
     // The workspace of the project an editor context edits, or the active one for an object outside any project.
-    internal EditorWorkspace WorkspaceFor(CoreObject? obj)
-        => (obj as Project ?? (obj as IHierarchical)?.FindHierarchicalParent<Project>()) is { } project
+    internal EditorWorkspace WorkspaceFor(CoreObject? obj) =>
+        (obj as Project ?? (obj as IHierarchical)?.FindHierarchicalParent<Project>()) is { } project
             ? WorkspaceFor(project)
             : ActiveWorkspace.Value;
 
@@ -183,11 +182,14 @@ public sealed partial class EditorService
         if (Interlocked.Exchange(ref _workspaceReleaseScheduled, 1) != 0)
             return;
 
-        Dispatcher.UIThread.Post(() =>
-        {
-            Volatile.Write(ref _workspaceReleaseScheduled, 0);
-            ReleaseUnusedWorkspaces();
-        }, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                Volatile.Write(ref _workspaceReleaseScheduled, 0);
+                ReleaseUnusedWorkspaces();
+            },
+            DispatcherPriority.Background
+        );
     }
 
     private void OnActiveSessionChanged(ProjectSession? session)
@@ -209,10 +211,11 @@ public sealed partial class EditorService
         {
             _workspaces.RemoveAll(workspace =>
             {
-                bool unused = !ReferenceEquals(workspace, _activeWorkspace.Value)
-                              && workspace.ProjectFile is { } file
-                              && _sessions.Find(file) is null
-                              && workspace.IsIdle;
+                bool unused =
+                    !ReferenceEquals(workspace, _activeWorkspace.Value)
+                    && workspace.ProjectFile is { } file
+                    && _sessions.Find(file) is null
+                    && workspace.IsIdle;
                 if (unused)
                     _sessions.Ledger.RemoveWorkspace(workspace);
                 return unused;
@@ -327,8 +330,8 @@ public sealed partial class EditorService
 
     // Shows activity in place of the editor area, whichever project is active, until the returned handle is disposed.
     // Work on a particular project begins its activity in that project's workspace instead.
-    internal IDisposable BeginLifecycleActivity(ProjectLifecycleActivity activity)
-        => _shellWorkspace.BeginLifecycleActivity(activity);
+    internal IDisposable BeginLifecycleActivity(ProjectLifecycleActivity activity) =>
+        _shellWorkspace.BeginLifecycleActivity(activity);
 
     // The members below act on the project the editor shows: they reserve its files or save its open editors.
     internal IDisposable? TryBeginEditorFileOpen() => ActiveWorkspace.Value.TryBeginEditorFileOpen();

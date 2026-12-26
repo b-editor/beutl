@@ -20,10 +20,16 @@ public sealed class VersionControlSettingsPageViewModel : IDisposable
             config.GitExecutablePath,
             static value => value ?? string.Empty,
             static value => string.IsNullOrWhiteSpace(value) ? null : value.Trim(),
-            _disposables);
+            _disposables
+        );
 
         LargeMediaWarningThresholdMb = SettingBinding.Bind(
-            config.LargeMediaWarningThresholdMb, v => v, v => Math.Max(1, v), _disposables, showHeld: true);
+            config.LargeMediaWarningThresholdMb,
+            v => v,
+            v => Math.Max(1, v),
+            _disposables,
+            showHeld: true
+        );
     }
 
     public ReactiveProperty<bool> EnableVersionControlForNewProjects { get; }

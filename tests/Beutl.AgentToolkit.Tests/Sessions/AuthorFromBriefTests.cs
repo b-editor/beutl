@@ -16,19 +16,16 @@ public sealed class AuthorFromBriefTests
         string root = TestWorkspace.CreateDirectory();
         string projectPath = Path.Combine(root, "promo.bep");
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            projectPath,
-            1920,
-            1080,
-            new Rational(30),
-            TimeSpan.FromSeconds(10),
-            Name: "promo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(projectPath, 1920, 1080, new Rational(30), TimeSpan.FromSeconds(10), Name: "promo")
+        );
 
         var element = new Element
         {
             Start = { Value = MediaTime.FromSeconds(2) },
             Length = { Value = MediaTime.FromSeconds(3) },
-            ZIndex = { Value = 5 }
+            ZIndex = { Value = 5 },
         };
         element.AddObject(new TextBlock { Text = { Value = "Launch" } });
 
@@ -68,20 +65,15 @@ public sealed class AuthorFromBriefTests
         string root = TestWorkspace.CreateDirectory();
         string projectPath = Path.Combine(root, "multi.bep");
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            projectPath,
-            1280,
-            720,
-            new Rational(24),
-            TimeSpan.FromSeconds(5),
-            Name: "multi"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(projectPath, 1280, 720, new Rational(24), TimeSpan.FromSeconds(5), Name: "multi")
+        );
 
-        await new FileProjectSessionGateway(source, new AgentSessionManager()).AddSceneAsync(session, new SceneCreateOptions(
-            640,
-            360,
-            TimeSpan.FromSeconds(5),
-            TimeSpan.FromSeconds(4),
-            "second"));
+        await new FileProjectSessionGateway(source, new AgentSessionManager()).AddSceneAsync(
+            session,
+            new SceneCreateOptions(640, 360, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(4), "second")
+        );
 
         session.Save(skipConflictCheck: true);
 

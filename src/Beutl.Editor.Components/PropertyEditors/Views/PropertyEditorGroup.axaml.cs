@@ -36,8 +36,7 @@ public partial class PropertyEditorGroup : UserControl
 
     private void OnSeparatorPointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
     {
-        if (e.GetCurrentPoint(separator).Properties.IsLeftButtonPressed
-            && e.ClickCount == 2)
+        if (e.GetCurrentPoint(separator).Properties.IsLeftButtonPressed && e.ClickCount == 2)
         {
             _pressed = true;
         }
@@ -56,7 +55,7 @@ public partial class PropertyEditorGroup : UserControl
         var label = new TextBlock
         {
             VerticalAlignment = VerticalAlignment.Center,
-            [!TextBlock.TextProperty] = new ReflectionBinding("GroupName")
+            [!TextBlock.TextProperty] = new ReflectionBinding("GroupName"),
         };
 
         var button = new Button
@@ -65,7 +64,7 @@ public partial class PropertyEditorGroup : UserControl
             HorizontalAlignment = HorizontalAlignment.Right,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Content = new FluentIcon { Icon = Icon.ChevronUpDown }
+            Content = new FluentIcon { Icon = Icon.ChevronUpDown },
         };
         button.Classes.Add("size-24x24");
         button.Click += ShowClick;
@@ -75,7 +74,7 @@ public partial class PropertyEditorGroup : UserControl
         {
             Margin = new Thickness(8, 4),
             IsVisible = false,
-            Children = { label, button }
+            Children = { label, button },
         };
         Grid.SetRow(summary, 1);
         rootGrid.Children.Insert(1, summary);

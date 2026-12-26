@@ -18,12 +18,22 @@ namespace Beutl.HeadlessUITests;
 public class TimelineToolBarTests
 {
     private static readonly string[] s_buttonNames =
-        ["RazorModeButton", "SlipModeButton", "RollModeButton", "SlideModeButton", "RippleButton", "SnapButton"];
+    [
+        "RazorModeButton",
+        "SlipModeButton",
+        "RollModeButton",
+        "SlideModeButton",
+        "RippleButton",
+        "SnapButton",
+    ];
 
     [AvaloniaTest]
     public async Task A_mode_button_turns_on_its_mode_alone_and_a_second_click_returns_to_the_selection_tool()
     {
-        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-toolbar-modes", MediaTime.FromSeconds(2));
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-toolbar-modes",
+            MediaTime.FromSeconds(2)
+        );
         (ToggleButton Button, ReactivePropertySlim<bool> Mode)[] modes =
         [
             (FindButton(host, "RazorModeButton"), host.Model.IsRazorMode),
@@ -70,7 +80,10 @@ public class TimelineToolBarTests
         config.IsTimelineSnapEnabled.Value = true;
         try
         {
-            using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-toolbar-toggles", MediaTime.FromSeconds(2));
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+                "timeline-toolbar-toggles",
+                MediaTime.FromSeconds(2)
+            );
             ToggleButton rippleButton = FindButton(host, "RippleButton");
             ToggleButton snapButton = FindButton(host, "SnapButton");
             Assert.Multiple(() =>
@@ -113,7 +126,10 @@ public class TimelineToolBarTests
     [TestCase(275)]
     public async Task The_buttons_stay_on_one_row_as_tall_as_the_ruler(double headerWidth)
     {
-        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-toolbar-layout", MediaTime.FromSeconds(2));
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-toolbar-layout",
+            MediaTime.FromSeconds(2)
+        );
         host.View.FindControl<Grid>("grid")!.ColumnDefinitions[0].Width = new GridLength(headerWidth);
         HeadlessTestHelpers.Render();
         Control bar = host.View.FindControl<Control>("ToolBar")!;
@@ -124,8 +140,11 @@ public class TimelineToolBarTests
             Assert.That(bar.Bounds.Width, Is.EqualTo(headerWidth));
             Assert.That(bar.Bounds.Height, Is.EqualTo(38));
             Assert.That(host.RulerBar.Bounds.Height, Is.EqualTo(38));
-            Assert.That(host.Content.TranslatePoint(default, host.View)!.Value.Y, Is.EqualTo(38),
-                "The layers start right under the bar.");
+            Assert.That(
+                host.Content.TranslatePoint(default, host.View)!.Value.Y,
+                Is.EqualTo(38),
+                "The layers start right under the bar."
+            );
             for (int i = 0; i < boxes.Length; i++)
             {
                 Assert.That(boxes[i].Size, Is.EqualTo(new Size(28, 28)), s_buttonNames[i]);
@@ -161,7 +180,10 @@ public class TimelineToolBarTests
         config.IsTimelineSnapEnabled.Value = true;
         try
         {
-            using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-toolbar-keys", MediaTime.FromSeconds(2));
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+                "timeline-toolbar-keys",
+                MediaTime.FromSeconds(2)
+            );
             // As the tool tab does in the app (ToolTabContent), the view takes the timeline's keys.
             AppHelper.GetContextCommandManager!.Invoke()!.Attach(host.View, TimelineTabExtension.Instance);
             Assert.That(host.View.Focus(), Is.True);
@@ -197,7 +219,10 @@ public class TimelineToolBarTests
     [AvaloniaTest]
     public async Task The_tooltips_give_the_name_the_key_and_what_the_button_does()
     {
-        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-toolbar-tips", MediaTime.FromSeconds(2));
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-toolbar-tips",
+            MediaTime.FromSeconds(2)
+        );
         (string Button, string Title, string Description)[] tips =
         [
             ("RazorModeButton", $"{Strings.RazorTool} (C)", Strings.RazorTool_Description),
@@ -217,7 +242,11 @@ public class TimelineToolBarTests
             Assert.Multiple(() =>
             {
                 Assert.That(ToolTip.GetIsOpen(button), Is.True, name);
-                Assert.That(tip.Children.OfType<TextBlock>().Select(t => t.Text), Is.EqualTo(new[] { title, description }), name);
+                Assert.That(
+                    tip.Children.OfType<TextBlock>().Select(t => t.Text),
+                    Is.EqualTo(new[] { title, description }),
+                    name
+                );
             });
             ToolTip.SetIsOpen(button, false);
             HeadlessTestHelpers.Render();
@@ -231,11 +260,11 @@ public class TimelineToolBarTests
         HeadlessTestHelpers.Render();
     }
 
-    private static ToggleButton FindButton(TimelineTestHost host, string name)
-        => host.View.FindControl<ToggleButton>(name) ?? throw new InvalidOperationException($"No {name}.");
+    private static ToggleButton FindButton(TimelineTestHost host, string name) =>
+        host.View.FindControl<ToggleButton>(name) ?? throw new InvalidOperationException($"No {name}.");
 
-    private static Rect Box(Visual visual, Visual relativeTo)
-        => new(visual.TranslatePoint(default, relativeTo)!.Value, visual.Bounds.Size);
+    private static Rect Box(Visual visual, Visual relativeTo) =>
+        new(visual.TranslatePoint(default, relativeTo)!.Value, visual.Bounds.Size);
 
     private static void Click(TimelineTestHost host, ToggleButton button, Vector offset = default)
     {

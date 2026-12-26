@@ -1,5 +1,4 @@
 ﻿using System.Reactive.Disposables;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
@@ -10,7 +9,6 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-
 using Beutl.Extensibility;
 using Beutl.Reactive;
 
@@ -36,7 +34,15 @@ internal interface IPropertyEditorDragSession
     void Confirm();
 }
 
-[PseudoClasses(":compact", ":list-item", ":settings", ":field", ":has-keyframes", ":visible-left-button", ":visible-right-button")]
+[PseudoClasses(
+    ":compact",
+    ":list-item",
+    ":settings",
+    ":field",
+    ":has-keyframes",
+    ":visible-left-button",
+    ":visible-right-button"
+)]
 [TemplatePart("PART_LeftButton", typeof(Button))]
 [TemplatePart("PART_RightButton", typeof(Button))]
 [TemplatePart("PART_DeleteButton", typeof(Button))]
@@ -46,24 +52,35 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     public static readonly DirectProperty<PropertyEditor, string?> HeaderTooltipProperty =
         AvaloniaProperty.RegisterDirect<PropertyEditor, string?>(nameof(HeaderTooltip), o => o.HeaderTooltip);
 
-    public static readonly StyledProperty<int> KeyFrameCountProperty =
-        AvaloniaProperty.Register<PropertyEditor, int>(nameof(KeyFrameCount), 0, coerce: (_, v) => Math.Max(v, 0));
+    public static readonly StyledProperty<int> KeyFrameCountProperty = AvaloniaProperty.Register<PropertyEditor, int>(
+        nameof(KeyFrameCount),
+        0,
+        coerce: (_, v) => Math.Max(v, 0)
+    );
 
-    public static readonly StyledProperty<Control?> ReorderHandleProperty =
-        AvaloniaProperty.Register<PropertyEditor, Control?>(nameof(ReorderHandle), null);
+    public static readonly StyledProperty<Control?> ReorderHandleProperty = AvaloniaProperty.Register<
+        PropertyEditor,
+        Control?
+    >(nameof(ReorderHandle), null);
 
-    public static readonly RoutedEvent<PropertyEditorValueChangedEventArgs> ValueChangedEvent =
-        RoutedEvent.Register<PropertyEditor, PropertyEditorValueChangedEventArgs>(nameof(ValueChanged), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<PropertyEditorValueChangedEventArgs> ValueChangedEvent = RoutedEvent.Register<
+        PropertyEditor,
+        PropertyEditorValueChangedEventArgs
+    >(nameof(ValueChanged), RoutingStrategies.Bubble);
 
-    public static readonly RoutedEvent<PropertyEditorValueChangedEventArgs> ValueConfirmedEvent =
-        RoutedEvent.Register<PropertyEditor, PropertyEditorValueChangedEventArgs>(nameof(ValueConfirmed), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<PropertyEditorValueChangedEventArgs> ValueConfirmedEvent = RoutedEvent.Register<
+        PropertyEditor,
+        PropertyEditorValueChangedEventArgs
+    >(nameof(ValueConfirmed), RoutingStrategies.Bubble);
 
     private const double AutoCompactMaxWidth = 224;
     private readonly CompositeDisposable _eventRevokers = new(3);
     private readonly SerialDisposable _connection = new();
+
     // The usual SharedValueWidth of a number with its unit and keyframe button, and of a choice with its arrow.
     private protected const double NumberWidth = 64;
     private protected const double ChoiceWidth = 86;
+
     // Of two numbers that follow each other.
     private protected const double PairWidth = 101;
 
@@ -74,7 +91,10 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     static PropertyEditor()
     {
         MarginProperty.OverrideDefaultValue<PropertyEditor>(new(4, 0));
-        ContextRequestedEvent.AddClassHandler<PropertyEditor>((editor, e) => editor.KeepTextMenu(e), RoutingStrategies.Tunnel);
+        ContextRequestedEvent.AddClassHandler<PropertyEditor>(
+            (editor, e) => editor.KeepTextMenu(e),
+            RoutingStrategies.Tunnel
+        );
     }
 
     [GeneratedStyledProperty]
@@ -143,7 +163,8 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
 
             field = value;
             UpdateHeaderTooltip();
@@ -163,14 +184,14 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     // Whether the value is made of numbers, which people set in motion most.
     internal virtual bool EditsNumbers => false;
 
-    public virtual void Visit(IPropertyEditorContext context)
-    {
-    }
+    public virtual void Visit(IPropertyEditorContext context) { }
 
     // Shows the context's value in valueProperty, confirms the edits this editor raises and shows the context's value
     // again after each, as one it turned down changes nothing; an earlier connection ends.
     private protected CompositeDisposable ConnectConfirmedValue<TEdit>(
-        IValueEditorContext<TEdit> context, AvaloniaProperty<TEdit> valueProperty)
+        IValueEditorContext<TEdit> context,
+        AvaloniaProperty<TEdit> valueProperty
+    )
     {
         CompositeDisposable connection = StartConnection();
         TEdit shown = default!;
@@ -182,13 +203,22 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
 
     // Also previews the value while the user changes it and shows the value the context kept.
     private protected CompositeDisposable ConnectValue<TEdit>(
-        IValueEditorContext<TEdit> context, AvaloniaProperty<TEdit> valueProperty, Func<bool>? relative = null)
+        IValueEditorContext<TEdit> context,
+        AvaloniaProperty<TEdit> valueProperty,
+        Func<bool>? relative = null
+    )
     {
         CompositeDisposable connection = ConnectConfirmedValue(context, valueProperty);
-        this.AddDisposableHandler(
-                ValueChangedEvent,
-                (_, _) => SetValue(valueProperty, PreviewEdit(context, AvaloniaObjectExtensions.GetValue(this, valueProperty),
-                    new ValueEditRequest { Relative = relative?.Invoke() ?? false })))
+        this.AddDisposableHandler(ValueChangedEvent, (_, _) =>
+                SetValue(
+                    valueProperty,
+                    PreviewEdit(
+                        context,
+                        AvaloniaObjectExtensions.GetValue(this, valueProperty),
+                        new ValueEditRequest { Relative = relative?.Invoke() ?? false }
+                    )
+                )
+            )
             .DisposeWith(connection);
         return connection;
     }
@@ -251,7 +281,11 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
             drag.Pointer.Capture(null);
     }
 
-    private protected TEdit PreviewEdit<TEdit>(IValueEditorContext<TEdit> context, TEdit value, ValueEditRequest request)
+    private protected TEdit PreviewEdit<TEdit>(
+        IValueEditorContext<TEdit> context,
+        TEdit value,
+        ValueEditRequest request
+    )
     {
         using var drag = _dragSession?.Enter();
         HasUnconfirmedEdit = true;
@@ -260,20 +294,21 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
 
     // Hands the edits this editor confirms to the context, then runs afterConfirm.
     private protected void ConfirmEdits<TEdit>(
-        IValueEditorContext<TEdit> context, CompositeDisposable connection, Action? afterConfirm = null)
+        IValueEditorContext<TEdit> context,
+        CompositeDisposable connection,
+        Action? afterConfirm = null
+    )
     {
-        this.AddDisposableHandler(
-                ValueConfirmedEvent,
-                (s, e) =>
+        this.AddDisposableHandler(ValueConfirmedEvent, (s, e) =>
+            {
+                if (e.Expect<TEdit>(s) is { } args)
                 {
-                    if (e.Expect<TEdit>(s) is { } args)
-                    {
-                        HasUnconfirmedEdit = false;
-                        if (_dragSession is null)
-                            context.ConfirmEdit(args.OldValue, args.NewValue);
-                        afterConfirm?.Invoke();
-                    }
-                })
+                    HasUnconfirmedEdit = false;
+                    if (_dragSession is null)
+                        context.ConfirmEdit(args.OldValue, args.NewValue);
+                    afterConfirm?.Invoke();
+                }
+            })
             .DisposeWith(connection);
     }
 
@@ -342,13 +377,15 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
                 LogicalChildren.Add(newChild);
             }
         }
-        else if (change.Property == KeyFrameIndexProperty
-            || change.Property == KeyFrameCountProperty)
+        else if (change.Property == KeyFrameIndexProperty || change.Property == KeyFrameCountProperty)
         {
             UpdateKeyFrameProperty();
         }
-        else if (change.Property == DescriptionProperty || change.Property == HoverInfoProperty
-            || change.Property == HeaderProperty && IsNameCut)
+        else if (
+            change.Property == DescriptionProperty
+            || change.Property == HoverInfoProperty
+            || change.Property == HeaderProperty && IsNameCut
+        )
         {
             UpdateHeaderTooltip();
         }
@@ -358,8 +395,11 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     // a box without a menu drops its selection with the focus.
     private void KeepTextMenu(ContextRequestedEventArgs e)
     {
-        if (EditorStyle != PropertyEditorStyle.Field
-            || (e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not { IsFocused: true, ContextFlyout: { } menu } box)
+        if (
+            EditorStyle != PropertyEditorStyle.Field
+            || (e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true)
+                is not { IsFocused: true, ContextFlyout: { } menu } box
+        )
         {
             return;
         }
@@ -369,7 +409,8 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         // Something else can have taken the request.
         Dispatcher.UIThread.Post(() =>
         {
-            if (!menu.IsOpen) Release(null, EventArgs.Empty);
+            if (!menu.IsOpen)
+                Release(null, EventArgs.Empty);
         });
 
         void Release(object? sender, EventArgs args)
@@ -384,7 +425,12 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
 
     private protected void UpdateHeaderTooltip()
     {
-        string[] lines = [.. new[] { IsNameCut ? Header : null, HoverInfo ?? Description, ValueTooltip }.OfType<string>().Where(line => line.Length > 0)];
+        string[] lines =
+        [
+            .. new[] { IsNameCut ? Header : null, HoverInfo ?? Description, ValueTooltip }
+                .OfType<string>()
+                .Where(line => line.Length > 0),
+        ];
         SetAndRaise(HeaderTooltipProperty, ref _headerTooltip, lines.Length > 0 ? string.Join('\n', lines) : null);
     }
 

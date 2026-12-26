@@ -6,7 +6,12 @@ public sealed class EditSession : IDisposable
     private readonly HistoryManager _owner;
 
     internal EditSession(
-        HistoryManager owner, HistoryTransaction transaction, string? name, string? expression, bool yieldsToCommit)
+        HistoryManager owner,
+        HistoryTransaction transaction,
+        string? name,
+        string? expression,
+        bool yieldsToCommit
+    )
     {
         _owner = owner;
         Transaction = transaction;

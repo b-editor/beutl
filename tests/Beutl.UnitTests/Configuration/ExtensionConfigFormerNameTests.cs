@@ -26,10 +26,13 @@ public class ExtensionConfigFormerNameTests
         // Loads the FFmpeg decoder's assembly, as the app does before it orders the decoders.
         Type decoder = typeof(FFmpegDecoderInfo);
         string path = Path.Combine(_directory, "settings.json");
-        File.WriteAllText(path, new JsonObject
-        {
-            ["Extension"] = new JsonObject { ["DecoderPriority"] = new JsonArray(saved) },
-        }.ToJsonString());
+        File.WriteAllText(
+            path,
+            new JsonObject
+            {
+                ["Extension"] = new JsonObject { ["DecoderPriority"] = new JsonArray(saved) },
+            }.ToJsonString()
+        );
         var config = new GlobalConfiguration();
 
         config.Restore(path);
@@ -38,7 +41,11 @@ public class ExtensionConfigFormerNameTests
         Assert.Multiple(() =>
         {
             Assert.That(priority.Type, Is.EqualTo(decoder));
-            Assert.That(priority.FormattedTypeName, Is.EqualTo(saved), "The setting keeps the name it was saved under.");
+            Assert.That(
+                priority.FormattedTypeName,
+                Is.EqualTo(saved),
+                "The setting keeps the name it was saved under."
+            );
         });
     }
 }

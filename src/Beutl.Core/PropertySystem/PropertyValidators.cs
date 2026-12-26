@@ -8,9 +8,7 @@ internal static class PropertyValidators
 {
     public static IValidator<T>[] FromAttributes<T>(IEnumerable<ValidationAttribute> attributes)
     {
-        return attributes
-            .Select(ConvertValidator<T>)
-            .ToArray();
+        return attributes.Select(ConvertValidator<T>).ToArray();
     }
 
     private static IValidator<T> ConvertValidator<T>(ValidationAttribute att)
@@ -22,8 +20,12 @@ internal static class PropertyValidators
                 Type[] interfaces = propType.GetInterfaces();
                 if (propType.IsValueType)
                 {
-                    if (interfaces.Any(x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(INumber<>))
-                        && interfaces.Any(x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IMinMaxValue<>)))
+                    if (
+                        interfaces.Any(x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(INumber<>))
+                        && interfaces.Any(x =>
+                            x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IMinMaxValue<>)
+                        )
+                    )
                     {
                         Type validatorType = typeof(RangeDataAnnotationValidater<>).MakeGenericType(propType);
                         if (Activator.CreateInstance(validatorType, rangeAttribute) is IValidator<T> validator)
@@ -31,7 +33,12 @@ internal static class PropertyValidators
                             return validator;
                         }
                     }
-                    else if (interfaces.FirstOrDefault(x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(ITupleConvertible<,>)) is { } interfaceType)
+                    else if (
+                        interfaces.FirstOrDefault(x =>
+                            x.IsGenericType && x.GetGenericTypeDefinition() == typeof(ITupleConvertible<,>)
+                        ) is
+                        { } interfaceType
+                    )
                     {
                         Type validatorType = typeof(TupleRangeDataAnnotationValidater<,>);
                         validatorType = validatorType.MakeGenericType(interfaceType.GetGenericArguments());

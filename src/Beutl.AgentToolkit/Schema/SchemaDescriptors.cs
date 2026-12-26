@@ -5,7 +5,8 @@ namespace Beutl.AgentToolkit.Schema;
 public sealed record CapabilitySchema(
     string SchemaVersion,
     IReadOnlyList<TypeDescriptor> Types,
-    IReadOnlyList<DeclarativeExample> Examples)
+    IReadOnlyList<DeclarativeExample> Examples
+)
 {
     // Entries of a comma-separated type list that matched nothing. Null when every entry matched.
     public IReadOnlyList<string>? UnmatchedTypes { get; init; }
@@ -17,7 +18,8 @@ public sealed record DeclarativeExampleSummary(
     string Name,
     string Description,
     IReadOnlyList<string> Categories,
-    IReadOnlyList<string> Tags);
+    IReadOnlyList<string> Tags
+);
 
 public sealed record EffectSummary(
     string Name,
@@ -27,12 +29,10 @@ public sealed record EffectSummary(
     string? Description,
     IReadOnlyList<string> IntentTags,
     IReadOnlyList<string> PropertyNames,
-    IReadOnlyList<string> Notes);
+    IReadOnlyList<string> Notes
+);
 
-public sealed record ShaderCompilationCheck(
-    string EffectType,
-    string Status,
-    string? Error);
+public sealed record ShaderCompilationCheck(string EffectType, string Status, string? Error);
 
 public sealed record EffectRecipeSummary(
     string Name,
@@ -40,7 +40,8 @@ public sealed record EffectRecipeSummary(
     IReadOnlyList<string> IntentTags,
     IReadOnlyList<string> EffectNames,
     IReadOnlyList<string> Notes,
-    string? Semantic = null);
+    string? Semantic = null
+);
 
 public sealed record EffectRecipe(
     string Name,
@@ -49,7 +50,8 @@ public sealed record EffectRecipe(
     IReadOnlyList<string> EffectNames,
     IReadOnlyList<string> Notes,
     JsonObject Patch,
-    string? Semantic = null);
+    string? Semantic = null
+);
 
 public sealed record TypeDescriptor(
     string Type,
@@ -58,13 +60,15 @@ public sealed record TypeDescriptor(
     IReadOnlyList<FieldDescriptor> BaseFields,
     IReadOnlyList<PropertyDescriptor> Properties,
     string? DisplayName = null,
-    string? Description = null);
+    string? Description = null
+);
 
 public sealed record FieldDescriptor(
     string Name,
     string ValueType,
     object? Default = null,
-    IReadOnlyList<string>? EnumValues = null);
+    IReadOnlyList<string>? EnumValues = null
+);
 
 public sealed record PropertyDescriptor(
     string Name,
@@ -78,7 +82,8 @@ public sealed record PropertyDescriptor(
     string? Converter = null,
     string? ElementType = null,
     IReadOnlyList<string>? EnumValues = null,
-    string? UsageHint = null)
+    string? UsageHint = null
+)
 {
     public string? Unit { get; init; }
 

@@ -43,13 +43,31 @@ public sealed class PropertyLinksTests
             Assert.That(PropertyLinks.IsLinked(WithExpression(source, code)), Is.True);
             Assert.That(PropertyLinks.IsLinked(WithExpression(source, $"  {code}  ")), Is.True);
             Assert.That(PropertyLinks.IsLinked(WithExpression(source, code.Replace("<float>", "<Single>"))), Is.True);
-            Assert.That(PropertyLinks.IsLinked(WithExpression(source, $"GetProperty<Single>(\"{{{target.Id.Value}}}.Opacity\")")), Is.True);
+            Assert.That(
+                PropertyLinks.IsLinked(
+                    WithExpression(source, $"GetProperty<Single>(\"{{{target.Id.Value}}}.Opacity\")")
+                ),
+                Is.True
+            );
             Assert.That(PropertyLinks.IsLinked(WithExpression(source, $"{code} * 2")), Is.False);
             Assert.That(PropertyLinks.IsLinked(WithExpression(source, $"({code})")), Is.False);
             Assert.That(PropertyLinks.IsLinked(WithExpression(source, $"{code};")), Is.False);
-            Assert.That(PropertyLinks.IsLinked(WithExpression(source, $"GetProperty<float>(\"{{{target.Id.Value}}}.Opacity\", 1.0)")), Is.False);
-            Assert.That(PropertyLinks.IsLinked(WithExpression(source, $"GetProperty<double>(\"{{{target.Id.Value}}}.Opacity\")")), Is.False);
-            Assert.That(PropertyLinks.IsLinked(WithExpression(source, "GetProperty<float>(\"not-a-guid.Opacity\")")), Is.False);
+            Assert.That(
+                PropertyLinks.IsLinked(
+                    WithExpression(source, $"GetProperty<float>(\"{{{target.Id.Value}}}.Opacity\", 1.0)")
+                ),
+                Is.False
+            );
+            Assert.That(
+                PropertyLinks.IsLinked(
+                    WithExpression(source, $"GetProperty<double>(\"{{{target.Id.Value}}}.Opacity\")")
+                ),
+                Is.False
+            );
+            Assert.That(
+                PropertyLinks.IsLinked(WithExpression(source, "GetProperty<float>(\"not-a-guid.Opacity\")")),
+                Is.False
+            );
         });
     }
 
@@ -61,19 +79,29 @@ public sealed class PropertyLinksTests
         var effect = new DropShadow();
         var image = new SourceImage();
 
-        foreach ((CoreObject owner, IProperty property) in new (CoreObject, IProperty)[]
-                 {
-                     (rect, rect.Opacity),
-                     (text, text.Text),
-                     (effect, effect.Color),
-                     (text, text.TextAlignment),
-                     (image, image.Source),
-                 })
+        foreach (
+            (CoreObject owner, IProperty property) in new (CoreObject, IProperty)[]
+            {
+                (rect, rect.Opacity),
+                (text, text.Text),
+                (effect, effect.Color),
+                (text, text.TextAlignment),
+                (image, image.Source),
+            }
+        )
         {
             string code = PropertyPaths.GetPropertyCode(owner, property);
 
-            Assert.That(PropertyPaths.TryParseGetPropertyCode(code, property.ValueType, out Guid ownerId,
-                out string? propertyName), Is.True, code);
+            Assert.That(
+                PropertyPaths.TryParseGetPropertyCode(
+                    code,
+                    property.ValueType,
+                    out Guid ownerId,
+                    out string? propertyName
+                ),
+                Is.True,
+                code
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(ownerId, Is.EqualTo(owner.Id.Value));
@@ -244,8 +272,7 @@ public sealed class PropertyLinksTests
 
     private static void Link(RectShape source, RectShape target)
     {
-        source.Opacity.Expression = new StringExpression<float>(
-            PropertyPaths.GetPropertyCode(target, target.Opacity));
+        source.Opacity.Expression = new StringExpression<float>(PropertyPaths.GetPropertyCode(target, target.Opacity));
     }
 
     private RectShape AddShape()

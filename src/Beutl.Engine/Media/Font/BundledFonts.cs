@@ -16,7 +16,12 @@ internal static class BundledFonts
     internal const string EmojiFamilyName = "Noto Color Emoji";
 
     private static readonly FontWeight[] s_variableFontWeights =
-        [FontWeight.Regular, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold];
+    [
+        FontWeight.Regular,
+        FontWeight.Medium,
+        FontWeight.SemiBold,
+        FontWeight.Bold,
+    ];
     private static readonly Lock s_gate = new();
     private static Assembly? s_assembly;
     private static bool s_loadAttempted;
@@ -48,7 +53,8 @@ internal static class BundledFonts
 
         manager.SetFallbackFonts(
             GetUiFamilyNames(culture).Select(name => new FontFamily(name)),
-            new FontFamily(EmojiFamilyName));
+            new FontFamily(EmojiFamilyName)
+        );
     }
 
     private static void Register(FontManager manager, Assembly assembly)
@@ -61,14 +67,17 @@ internal static class BundledFonts
             {
                 manager.RegisterFont(
                     [.. s_variableFontWeights.Select(weight => new Typeface(family, FontStyle.Normal, weight))],
-                    () => OpenResource(assembly, variableFont));
+                    () => OpenResource(assembly, variableFont)
+                );
                 continue;
             }
 
             string prefix = BundledFontCatalog.GetResourcePrefix(familyName);
-            foreach (string resource in resources
-                .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
-                .Order(StringComparer.Ordinal))
+            foreach (
+                string resource in resources
+                    .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
+                    .Order(StringComparer.Ordinal)
+            )
             {
                 if (Path.GetExtension(resource) is not (".ttf" or ".otf"))
                     continue;
@@ -76,17 +85,18 @@ internal static class BundledFonts
                 // The file names end in the weight, such as NotoSans-SemiBold.ttf; Noto Color Emoji has one face.
                 string weightName = Path.GetFileNameWithoutExtension(resource).Split('-')[^1];
                 FontWeight weight = Enum.TryParse(weightName, out FontWeight parsedWeight)
-                    ? parsedWeight : FontWeight.Regular;
-                manager.RegisterFont(
-                    new Typeface(family, FontStyle.Normal, weight),
-                    () => OpenResource(assembly, resource));
+                    ? parsedWeight
+                    : FontWeight.Regular;
+                manager.RegisterFont(new Typeface(family, FontStyle.Normal, weight), () =>
+                    OpenResource(assembly, resource)
+                );
             }
         }
     }
 
-    private static Stream OpenResource(Assembly assembly, string resource)
-        => assembly.GetManifestResourceStream(resource)
-            ?? throw new FileNotFoundException($"The bundled font '{resource}' is missing.", resource);
+    private static Stream OpenResource(Assembly assembly, string resource) =>
+        assembly.GetManifestResourceStream(resource)
+        ?? throw new FileNotFoundException($"The bundled font '{resource}' is missing.", resource);
 
     private static Assembly? LoadAssembly()
     {
@@ -101,7 +111,8 @@ internal static class BundledFonts
         catch (Exception ex) when (ex is FileNotFoundException or FileLoadException or BadImageFormatException)
         {
             // Created here: the standalone server applies the fonts before its logging is set up.
-            Log.CreateLogger(typeof(BundledFonts)).LogWarning(ex, "The bundled fonts are not available; text keeps the fallback fonts it has.");
+            Log.CreateLogger(typeof(BundledFonts))
+                .LogWarning(ex, "The bundled fonts are not available; text keeps the fallback fonts it has.");
         }
 
         return s_assembly;

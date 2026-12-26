@@ -19,10 +19,9 @@ internal readonly record struct RequiredRegion
     {
         RenderRectValidation.ThrowIfInvalidResult(
             value,
-            "A required region must be finite and have non-negative dimensions.");
-        return value.Width == 0 || value.Height == 0
-            ? Empty
-            : new RequiredRegion(RequiredRegionKind.Region, value);
+            "A required region must be finite and have non-negative dimensions."
+        );
+        return value.Width == 0 || value.Height == 0 ? Empty : new RequiredRegion(RequiredRegionKind.Region, value);
     }
 
     public bool IsInitialized => _kind != RequiredRegionKind.Uninitialized;
@@ -31,8 +30,8 @@ internal readonly record struct RequiredRegion
 
     public bool IsFull => _kind == RequiredRegionKind.Full;
 
-    public Rect Value
-        => _kind == RequiredRegionKind.Region
+    public Rect Value =>
+        _kind == RequiredRegionKind.Region
             ? _value
             : throw new InvalidOperationException("Only a finite required region has a Rect value.");
 
@@ -80,7 +79,8 @@ internal readonly record struct RequiredRegion
         if (_kind == RequiredRegionKind.Uninitialized)
         {
             throw new InvalidOperationException(
-                "default(RequiredRegion) is uninitialized; use Empty, Full, or Region.");
+                "default(RequiredRegion) is uninitialized; use Empty, Full, or Region."
+            );
         }
     }
 }

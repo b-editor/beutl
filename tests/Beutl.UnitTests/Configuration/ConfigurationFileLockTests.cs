@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using Beutl.Configuration;
-
 using NUnit.Framework;
 
 namespace Beutl.UnitTests.Configuration;

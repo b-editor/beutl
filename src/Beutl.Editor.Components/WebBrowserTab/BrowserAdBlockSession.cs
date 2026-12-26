@@ -30,32 +30,42 @@ internal sealed class BrowserAdBlockSession : IDisposable
 
     // navigate starts a deferred navigation; the view gives a tab's first navigation its opener's referrer. getPage
     // names the page a request belongs to, which the view knows while that navigation loads and NativeWebView does not.
-    internal BrowserAdBlockSession(NativeWebView webView, BrowserProfile profile, Uri initialUri, Action<string> reportError,
+    internal BrowserAdBlockSession(
+        NativeWebView webView,
+        BrowserProfile profile,
+        Uri initialUri,
+        Action<string> reportError,
         Func<IPlatformHandle, BrowserAdBlockRules, Task<IBrowserAdBlockBackend>>? createBackend = null,
-        Action<Uri>? navigate = null, Func<Uri>? getPage = null)
+        Action<Uri>? navigate = null,
+        Func<Uri>? getPage = null
+    )
     {
         _webView = webView;
         _profile = profile;
         _reportError = reportError;
         _navigate = navigate ?? (uri => webView.Source = uri);
         getPage ??= () => webView.Source;
-        _createBackend = createBackend ?? ((handle, rules) => BrowserAdBlockBackend.CreateAsync(handle, rules, getPage));
+        _createBackend = createBackend
+            ?? ((handle, rules) => BrowserAdBlockBackend.CreateAsync(handle, rules, getPage));
         _enabled = profile.BlockAds;
         _adBlockListUrls = profile.AdBlockListUrls;
         IsPreparing = _enabled;
-        if (_enabled && BrowserMediaDownload.IsHttpUri(initialUri)) _pendingNavigation = initialUri;
+        if (_enabled && BrowserMediaDownload.IsHttpUri(initialUri))
+            _pendingNavigation = initialUri;
         webView.AdapterCreated += OnAdapterCreated;
         webView.AdapterDestroyed += OnAdapterDestroyed;
         webView.NavigationStarted += OnNavigationStarted;
         webView.NavigationCompleted += OnNavigationCompleted;
         profile.SettingsChanged += OnSettingsChanged;
         profile.AdBlockFilters.Changed += OnFiltersChanged;
-        if (webView.TryGetPlatformHandle() is { } handle) Attach(handle);
+        if (webView.TryGetPlatformHandle() is { } handle)
+            Attach(handle);
     }
 
     private void OnAdapterCreated(object? sender, WebViewAdapterEventArgs e)
     {
-        if (e.TryGetPlatformHandle() is { } handle) Attach(handle);
+        if (e.TryGetPlatformHandle() is { } handle)
+            Attach(handle);
     }
 
     internal void Attach(IPlatformHandle handle)
@@ -73,38 +83,54 @@ internal sealed class BrowserAdBlockSession : IDisposable
         _activeRules = null;
         _activeUrls = null;
         IsPreparing = _enabled;
-        if (_enabled && BrowserMediaDownload.IsHttpUri(_webView.Source)) _pendingNavigation = _webView.Source;
+        if (_enabled && BrowserMediaDownload.IsHttpUri(_webView.Source))
+            _pendingNavigation = _webView.Source;
     }
 
     private void OnSettingsChanged()
     {
         bool enabledChanged = _enabled != _profile.BlockAds;
         bool urlsChanged = !BrowserAdBlockFilterStore.SourcesMatch(_adBlockListUrls, _profile.AdBlockListUrls);
-        if (!enabledChanged && !urlsChanged) return;
+        if (!enabledChanged && !urlsChanged)
+            return;
         _enabled = _profile.BlockAds;
         _adBlockListUrls = _profile.AdBlockListUrls;
-        if (enabledChanged) _ = RefreshAsync();
+        if (enabledChanged)
+            _ = RefreshAsync();
         else if (_enabled)
         {
             // A page still being prepared must not open with the old lists. Requesting the new ones supersedes the
             // load its refresh waits on, so that refresh drops the old load's rules or failure and retries with the
             // new lists while the navigation stays held.
-            if (IsPreparing) _ = _profile.AdBlockFilters.GetAsync(_adBlockListUrls);
-            else _ = RefreshAsync();
+            if (IsPreparing)
+                _ = _profile.AdBlockFilters.GetAsync(_adBlockListUrls);
+            else
+                _ = RefreshAsync();
         }
     }
 
-    private void OnFiltersChanged() => Dispatcher.UIThread.Post(() =>
-    {
-        if (_disposed || ReferenceEquals(_activeRules, _profile.AdBlockFilters.Current)) return;
-        if (IsPreparing) _refreshPending = true;
-        else _ = RefreshAsync();
-    });
+    private void OnFiltersChanged() =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed || ReferenceEquals(_activeRules, _profile.AdBlockFilters.Current))
+                return;
+            if (IsPreparing)
+                _refreshPending = true;
+            else
+                _ = RefreshAsync();
+        });
 
     internal async Task RefreshAsync()
     {
-        if (_disposed) return;
-        if (_enabled && _backend != null && ReferenceEquals(_activeRules, _profile.AdBlockFilters.Current) && BrowserAdBlockFilterStore.SourcesMatch(_activeUrls, _profile.AdBlockListUrls)) return;
+        if (_disposed)
+            return;
+        if (
+            _enabled
+            && _backend != null
+            && ReferenceEquals(_activeRules, _profile.AdBlockFilters.Current)
+            && BrowserAdBlockFilterStore.SourcesMatch(_activeUrls, _profile.AdBlockListUrls)
+        )
+            return;
         int revision = ++_revision;
         if (!_enabled)
         {
@@ -121,7 +147,8 @@ internal sealed class BrowserAdBlockSession : IDisposable
         // NavigationStarted, so a background iframe must never become a top-level replay
         // when filters are changed while an existing page is open.
         IsPreparing = _pendingNavigation != null || !BrowserMediaDownload.IsHttpUri(_webView.Source);
-        if (_handle == null) return;
+        if (_handle == null)
+            return;
         IBrowserAdBlockBackend? candidate = null;
         try
         {
@@ -132,11 +159,14 @@ internal sealed class BrowserAdBlockSession : IDisposable
                 try
                 {
                     BrowserAdBlockRules rules = await load;
-                    if (!IsCurrent(revision)) return;
+                    if (!IsCurrent(revision))
+                        return;
                     candidate = await _createBackend(_handle, rules);
-                    if (!IsCurrent(revision)) return;
+                    if (!IsCurrent(revision))
+                        return;
                     await candidate.EnableAsync();
-                    if (!IsCurrent(revision)) return;
+                    if (!IsCurrent(revision))
+                        return;
                     if (_profile.AdBlockFilters.IsSuperseded(load))
                     {
                         candidate.Dispose();
@@ -178,7 +208,8 @@ internal sealed class BrowserAdBlockSession : IDisposable
                 }
             }
         }
-        if (IsCurrent(revision)) await ApplyCosmeticsAsync();
+        if (IsCurrent(revision))
+            await ApplyCosmeticsAsync();
     }
 
     // Disposal, a lost adapter and every newer refresh bump the revision, so a stale refresh stops applying results.
@@ -204,27 +235,41 @@ internal sealed class BrowserAdBlockSession : IDisposable
     {
         Uri? pending = _pendingNavigation;
         _pendingNavigation = null;
-        if (pending != null) _navigate(pending);
+        if (pending != null)
+            _navigate(pending);
     }
 
     private void OnNavigationCompleted(object? sender, WebViewNavigationCompletedEventArgs e)
     {
-        if (e.IsSuccess && !IsPreparing) _ = ApplyCosmeticsAsync();
+        if (e.IsSuccess && !IsPreparing)
+            _ = ApplyCosmeticsAsync();
     }
 
     private async Task ApplyCosmeticsAsync()
     {
-        if (_disposed || (_activeRules ?? _profile.AdBlockFilters.Current) is not { } rules || !BrowserMediaDownload.IsHttpUri(_webView.Source)) return;
+        if (
+            _disposed
+            || (_activeRules ?? _profile.AdBlockFilters.Current) is not { } rules
+            || !BrowserMediaDownload.IsHttpUri(_webView.Source)
+        )
+            return;
         // WebKit installs CSS rules natively, including subframes. WebView2 uses the same
         // parsed selectors in the loaded top-level page; network filtering remains native.
-        if (_handle is not IWindowsWebView2PlatformHandle) return;
-        try { await _webView.InvokeScript(rules.GetCosmeticScript(_webView.Source, _enabled && _backend != null)); }
-        catch (Exception) { /* A page may navigate or close before script evaluation finishes. */ }
+        if (_handle is not IWindowsWebView2PlatformHandle)
+            return;
+        try
+        {
+            await _webView.InvokeScript(rules.GetCosmeticScript(_webView.Source, _enabled && _backend != null));
+        }
+        catch (Exception)
+        { /* A page may navigate or close before script evaluation finishes. */
+        }
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _revision++;
         _pendingNavigation = null;
@@ -241,11 +286,24 @@ internal sealed class BrowserAdBlockSession : IDisposable
 
 internal static class BrowserAdBlockBackend
 {
-    internal static Task<IBrowserAdBlockBackend> CreateAsync(IPlatformHandle handle, BrowserAdBlockRules rules, Func<Uri> getPage) => handle switch
-    {
-        IAppleWKWebViewPlatformHandle apple when OperatingSystem.IsMacOS() => MacOSAdBlockBackend.CreateAsync(apple, rules),
-        IWindowsWebView2PlatformHandle windows when OperatingSystem.IsWindows() => Task.FromResult<IBrowserAdBlockBackend>(new WindowsAdBlockBackend(windows, rules, getPage)),
-        _ when LinuxWebKit.TryGetWebView(handle, out nint webView, out bool wpe) => LinuxAdBlockBackend.CreateAsync(webView, wpe, rules),
-        _ => throw new NotSupportedException(Strings.BrowserAdBlockUnsupported)
-    };
+    internal static Task<IBrowserAdBlockBackend> CreateAsync(
+        IPlatformHandle handle,
+        BrowserAdBlockRules rules,
+        Func<Uri> getPage
+    ) =>
+        handle switch
+        {
+            IAppleWKWebViewPlatformHandle apple when OperatingSystem.IsMacOS() => MacOSAdBlockBackend.CreateAsync(
+                apple,
+                rules
+            ),
+            IWindowsWebView2PlatformHandle windows when OperatingSystem.IsWindows() =>
+                Task.FromResult<IBrowserAdBlockBackend>(new WindowsAdBlockBackend(windows, rules, getPage)),
+            _ when LinuxWebKit.TryGetWebView(handle, out nint webView, out bool wpe) => LinuxAdBlockBackend.CreateAsync(
+                webView,
+                wpe,
+                rules
+            ),
+            _ => throw new NotSupportedException(Strings.BrowserAdBlockUnsupported),
+        };
 }

@@ -13,7 +13,10 @@ public sealed class SettingsSyncColorPalettesTests
     private const string Account = SettingsSyncColorPalettesTestWorld.Account;
     private const string ColorPalettes = SettingsSyncColorPalettesTestWorld.ColorPalettes;
 
-    private static readonly ColorPalette s_brand = new("Brand", [new PaletteColor(0xFF112233, "Ink"), new PaletteColor(0xFF445566)]);
+    private static readonly ColorPalette s_brand = new(
+        "Brand",
+        [new PaletteColor(0xFF112233, "Ink"), new PaletteColor(0xFF445566)]
+    );
     private static readonly ColorPalette s_skin = new("Skin tones", [new PaletteColor(0xFFE0AC69)]);
     private static readonly ColorPalette s_neon = new("Neon", [new PaletteColor(0xFF39FF14, "Green")]);
 
@@ -58,7 +61,9 @@ public sealed class SettingsSyncColorPalettesTests
     [TestCase(true)]
     public async Task Turning_sync_on_appends_the_palettes_the_cloud_lacks_whatever_the_choice(bool replaceCloud)
     {
-        SettingsSyncEnableChoice choice = replaceCloud ? SettingsSyncEnableChoice.ReplaceCloud : SettingsSyncEnableChoice.UseCloud;
+        SettingsSyncEnableChoice choice = replaceCloud
+            ? SettingsSyncEnableChoice.ReplaceCloud
+            : SettingsSyncEnableChoice.UseCloud;
         SettingsSyncColorPalettesTestProcess first = _world.Launch(_world.NewHome(), "PC-1");
         first.Palettes.SetPalettes(PaletteScope.User, [s_brand, s_skin]);
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
@@ -106,8 +111,10 @@ public sealed class SettingsSyncColorPalettesTests
         string cloud = _world.Server.Read(Account, ColorPalettes)!.ToJsonString();
         Assert.Multiple(() =>
         {
-            Assert.That(_world.Server.Read(Account, ColorPalettes)!.Select(pair => pair.Key),
-                Is.EquivalentTo(new[] { "schema", SettingsSyncColorPalettesDocument.PalettesKey }));
+            Assert.That(
+                _world.Server.Read(Account, ColorPalettes)!.Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "schema", SettingsSyncColorPalettesDocument.PalettesKey })
+            );
             Assert.That(cloud, Does.Not.Contain("#FFFF0000").And.Not.Contain("#FF00FF00").And.Not.Contain("#FF0000FF"));
             Assert.That(first.Palettes.RecentColors, Is.EqualTo(new[] { green }));
             Assert.That(second.Palettes.RecentColors, Is.EqualTo(new[] { blue }));
@@ -141,8 +148,10 @@ public sealed class SettingsSyncColorPalettesTests
             Assert.That(second.UserPalettes, Is.EqualTo(new[] { s_brand, s_skin }));
             Assert.That(changes, Is.EqualTo(1));
             // Saved: a process starting now reads them from the preferences.
-            Assert.That(new ColorPaletteService(second.Preferences).GetPalettes(PaletteScope.User),
-                Is.EqualTo(new[] { s_brand, s_skin }));
+            Assert.That(
+                new ColorPaletteService(second.Preferences).GetPalettes(PaletteScope.User),
+                Is.EqualTo(new[] { s_brand, s_skin })
+            );
             Assert.That(recorded, Is.Empty);
             Assert.That(second.Outbox, Is.Empty);
             Assert.That(_world.Puts(ColorPalettes), Is.EqualTo(puts));
@@ -175,7 +184,10 @@ public sealed class SettingsSyncColorPalettesTests
         {
             Assert.That(_world.CloudPalettes(), Is.EqualTo(new[] { s_brand }));
             Assert.That(process.UserPalettes, Is.EqualTo(new[] { s_brand, s_skin }));
-            Assert.That(process.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { SettingsSyncColorPalettesDocument.PalettesKey }));
+            Assert.That(
+                process.Outbox.Select(entry => entry.Key),
+                Is.EqualTo(new[] { SettingsSyncColorPalettesDocument.PalettesKey })
+            );
         });
 
         await process.SyncAsync();
@@ -210,7 +222,10 @@ public sealed class SettingsSyncColorPalettesTests
         first.Palettes.RemovePalette(PaletteScope.User, 1);
         // Out of the project's palettes into the user's: the user's list goes up with it.
         first.Palettes.MovePaletteToScope(PaletteScope.Project, 0, PaletteScope.User);
-        Assert.That(first.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { SettingsSyncColorPalettesDocument.PalettesKey }));
+        Assert.That(
+            first.Outbox.Select(entry => entry.Key),
+            Is.EqualTo(new[] { SettingsSyncColorPalettesDocument.PalettesKey })
+        );
         await first.SyncAsync();
         await second.SyncAsync();
 

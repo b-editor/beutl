@@ -27,13 +27,25 @@ public sealed partial class TimelineTabViewModel
         else if (element.Objects.Any(obj => obj is IFlowInputOperator))
         {
             IReadOnlyList<EngineObject> missing = FlowInputDiagnostics.FindMissingInputs(Scene, element);
-            warning = missing.Count == 0 ? null : string.Join("\n\n", missing.Select(obj =>
-                FormatMissingInputMessage((IFlowInputOperator)obj, TypeDisplayHelpers.GetLocalizedName(obj.GetType()))));
+            warning =
+                missing.Count == 0
+                    ? null
+                    : string.Join(
+                        "\n\n",
+                        missing.Select(obj =>
+                            FormatMissingInputMessage(
+                                (IFlowInputOperator)obj,
+                                TypeDisplayHelpers.GetLocalizedName(obj.GetType())
+                            )
+                        )
+                    );
             _flowInputWarnings.Add(element, warning);
         }
 
-        if (GraphicsContextFactory.Predict3DRenderingSupport()
-            || !element.Objects.Any(static obj => obj is Scene3D { IsEnabled.Value: true }))
+        if (
+            GraphicsContextFactory.Predict3DRenderingSupport()
+            || !element.Objects.Any(static obj => obj is Scene3D { IsEnabled.Value: true })
+        )
         {
             return warning;
         }
@@ -53,11 +65,9 @@ public sealed partial class TimelineTabViewModel
             _logger.LogWarning(
                 ex,
                 "Could not format the missing input message for {OperatorType}.",
-                inputOperator.GetType());
-            return string.Format(
-                CultureInfo.CurrentCulture,
-                MessageStrings.FlowInputMissingExtension,
-                localizedName);
+                inputOperator.GetType()
+            );
+            return string.Format(CultureInfo.CurrentCulture, MessageStrings.FlowInputMissingExtension, localizedName);
         }
     }
 
@@ -65,10 +75,11 @@ public sealed partial class TimelineTabViewModel
     {
         Scene.Edited += OnEdited;
         Disposable.Create(() => Scene.Edited -= OnEdited).AddTo(_disposables);
-        Scene.FrameRate.GetObservable().Skip(1)
-            .Subscribe(_ => Invalidate()).AddTo(_disposables);
+        Scene.FrameRate.GetObservable().Skip(1).Subscribe(_ => Invalidate()).AddTo(_disposables);
         GraphicsContextFactory.SharedContextSettled += OnSharedContextSettled;
-        Disposable.Create(() => GraphicsContextFactory.SharedContextSettled -= OnSharedContextSettled).AddTo(_disposables);
+        Disposable
+            .Create(() => GraphicsContextFactory.SharedContextSettled -= OnSharedContextSettled)
+            .AddTo(_disposables);
 
         // The timeline can open before the first render finds out that this machine cannot draw 3D.
         void OnSharedContextSettled()
@@ -84,15 +95,17 @@ public sealed partial class TimelineTabViewModel
             {
                 bool affectsInputs = property.GetOwnerObject() switch
                 {
-                    PortalObject portal => ReferenceEquals(property, portal.Count) || ReferenceEquals(property, portal.Clear)
+                    PortalObject portal => ReferenceEquals(property, portal.Count)
+                        || ReferenceEquals(property, portal.Clear)
                         || ReferenceEquals(property, portal.IsEnabled),
                     ClipTransition => true,
                     EngineObject obj => ReferenceEquals(property, obj.IsEnabled)
                         || obj is IFlowInputOperator
                         || (obj is Scene3D scene3D && ReferenceEquals(property, scene3D.Skybox)),
-                    _ => false
+                    _ => false,
                 };
-                if (!affectsInputs) return;
+                if (!affectsInputs)
+                    return;
             }
             else if (sender is TimelineLayer)
             {
@@ -110,7 +123,8 @@ public sealed partial class TimelineTabViewModel
                 return;
             }
 
-            if (_isDisposed) return;
+            if (_isDisposed)
+                return;
             _flowInputWarnings.Clear();
             FlowInputWarningsInvalidated?.Invoke();
         }

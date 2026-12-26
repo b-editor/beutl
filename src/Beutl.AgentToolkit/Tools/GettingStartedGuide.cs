@@ -26,10 +26,9 @@ public sealed record ProjectOverview(
     string Duration,
     int ElementCount,
     IReadOnlyList<string> Elements,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    int OmittedElements = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<string>? SceneInputs = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int OmittedElements = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? SceneInputs = null
+);
 
 // What get_started says about the ways of making visuals in Beutl, and the summary of the project that is open. The texts
 // describe what each way is good at and how it works; none of them orders the ways or forbids one. QueryTools puts them
@@ -62,13 +61,13 @@ internal static class GettingStartedGuide
         "The page follows the HyperFrames contract: window.__hf = { duration, seek(t) }. For each frame Beutl calls seek(t), with t in seconds from the start of the Element (for an Element that draws part of a composition, below, t is the time on the scene's timeline, the clock of data-start and of the Elements' Start), waits for what the call leaves pending (a returned promise, fonts, images, media that are seeking) and draws what the page then shows. What the page leaves empty is transparent, so an HTML clip composes with the other Elements like any picture. The page runs in Chromium (CEF) without network access and can read only files below its own folder, so keep its scripts, fonts and images beside it.",
         "To make values editable, declare them in data-composition-variables and use them with data-var-text, data-var-src, var(--id) or window.__hyperframes.getVariables(). The HtmlClip you add gets a variable for each: a property-panel row people edit or link to a scene input. Wording, colors, sizes, amounts and speeds with no variable have no row, and change only in the HTML.",
         "A file with several timed clips, written as HyperFrames compositions are (top-level elements with an id, data-start, data-duration and data-track-index), gives a person one Element per clip, each on the layer its data-track-index asks for, and Beutl writes a person's moves, trims, layer changes and variable values back into the HTML (data-start, data-duration, data-track-index, and a variable's default in data-composition-variables). It is placed as any other page is: add one Element whose HtmlClip has the file as Source (get_examples(name: \"insert-html-composition\") shows it), and when apply_edit returns the scene holds an Element for each clip, at the start and length the file gives and on the layer its data-track-index asks for, counted up from the layer of your Element, as when a person adds the file to the timeline; createdIds names them. Your Element is the page without its clips, which is its background and whatever is outside the clips. HtmlClip.ClipId names the clip an Element draws, at the scene's time. A clip you add to the file later gets its Element at the next reload_from_disk, which also reads the scene's saved files, so save first.",
-        "render_still, render_storyboard and export_video draw HTML clips with the rest of the scene. A clip whose page cannot be drawn (a missing file, a browser that fails) is left empty, and the reason comes back among the render's warnings. A page without window.__hf (a script that fails before it defines it, for one) is drawn as it is at every time, and a seek(t) that throws leaves the page as the throw left it; the render reports neither. The first render that needs Chromium downloads it, which takes a moment and is said once."
+        "render_still, render_storyboard and export_video draw HTML clips with the rest of the scene. A clip whose page cannot be drawn (a missing file, a browser that fails) is left empty, and the reason comes back among the render's warnings. A page without window.__hf (a script that fails before it defines it, for one) is drawn as it is at every time, and a seek(t) that throws leaves the page as the throw left it; the render reports neither. The first render that needs Chromium downloads it, which takes a moment and is said once.",
     ];
 
     // Editing what a project already holds.
     public static IReadOnlyList<string> ExistingElements { get; } =
     [
-        "Elements already in the project can be edited where they are. apply_edit takes an Id-based merge patch: name an Element by its Id and give only the properties to change, such as {\"Elements\": [{\"Id\": \"<element id>\", \"Start\": 3.5}]} to start it at 3.5 seconds; unmentioned siblings stay as they are. The wording, color and timing of a title are properties of its Element and of the objects in it (get_schema(type: ...) names them, and search_elements(text: ...) finds a TextBlock by its words). A value that a scene input drives is changed at the input. An HtmlClip Element's timing is written to its HTML file as you edit it; the page's own text, colors and layout are in the HTML (or in the clip's Variables, where the page declares them), which you can edit like any file."
+        "Elements already in the project can be edited where they are. apply_edit takes an Id-based merge patch: name an Element by its Id and give only the properties to change, such as {\"Elements\": [{\"Id\": \"<element id>\", \"Start\": 3.5}]} to start it at 3.5 seconds; unmentioned siblings stay as they are. The wording, color and timing of a title are properties of its Element and of the objects in it (get_schema(type: ...) names them, and search_elements(text: ...) finds a TextBlock by its words). A value that a scene input drives is changed at the input. An HtmlClip Element's timing is written to its HTML file as you edit it; the page's own text, colors and layout are in the HTML (or in the clip's Variables, where the page declares them), which you can edit like any file.",
     ];
 
     public const string ExtensionsPresent =
@@ -96,14 +95,14 @@ internal static class GettingStartedGuide
 
     private static ProjectOverview Describe(Scene scene)
     {
-        Element[] ordered = scene.Children
-            .OrderBy(element => element.Start.Value.ToSeconds())
+        Element[] ordered = scene
+            .Children.OrderBy(element => element.Start.Value.ToSeconds())
             .ThenBy(element => element.ZIndex.Value)
             .ThenBy(element => element.Id.Value)
             .ToArray();
         Element[] listed = Spread(ordered);
-        string[] inputs = scene.Inputs
-            .Select(input => input.Name.Value)
+        string[] inputs = scene
+            .Inputs.Select(input => input.Name.Value)
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Take(MaxSceneInputs)
             .Select(name => Clip(name, 40))
@@ -115,7 +114,8 @@ internal static class GettingStartedGuide
             ordered.Length,
             listed.Select(DescribeElement).ToArray(),
             ordered.Length - listed.Length,
-            inputs.Length == 0 ? null : inputs);
+            inputs.Length == 0 ? null : inputs
+        );
     }
 
     // The Elements the list shows, by start time. A scene of MaxElements or fewer shows all of them. A longer one gets a spread
@@ -138,15 +138,20 @@ internal static class GettingStartedGuide
         double[] starts = [.. ordered.Select(element => element.Start.Value.ToSeconds())];
         (int Row, string Objects)[] kinds =
         [
-            .. ordered.Select(element => (element.ZIndex.Value, string.Join('+', element.Objects.Select(obj => obj.GetType().Name))))
+            .. ordered.Select(element =>
+                (element.ZIndex.Value, string.Join('+', element.Objects.Select(obj => obj.GetType().Name)))
+            ),
         ];
-        Dictionary<(int Row, string Objects), int> likeness = kinds.GroupBy(kind => kind).ToDictionary(group => group.Key, group => group.Count());
+        Dictionary<(int Row, string Objects), int> likeness = kinds
+            .GroupBy(kind => kind)
+            .ToDictionary(group => group.Key, group => group.Count());
         int[] priority =
         [
-            .. Enumerable.Range(0, ordered.Length)
+            .. Enumerable
+                .Range(0, ordered.Length)
                 .OrderBy(i => likeness[kinds[i]])
                 .ThenByDescending(i => ordered[i].Length.Value.ToSeconds())
-                .ThenBy(i => ordered[i].Id.Value)
+                .ThenBy(i => ordered[i].Id.Value),
         ];
 
         var listed = new List<int>(MaxElements);
@@ -217,14 +222,15 @@ internal static class GettingStartedGuide
             case TextBlock block when block.Text.Value is { Length: > 0 } text:
                 return $"TextBlock \"{Clip(text, 30)}\"";
             case HtmlClip clip:
-                string file = clip.Source.Value is { HasUri: true } source && source.Uri.IsFile
-                    ? Path.GetFileName(source.Uri.LocalPath)
-                    : string.Empty;
+                string file =
+                    clip.Source.Value is { HasUri: true } source && source.Uri.IsFile
+                        ? Path.GetFileName(source.Uri.LocalPath)
+                        : string.Empty;
                 string clipId = clip.ClipId.Value switch
                 {
                     null => string.Empty,
                     { Length: 0 } => " (the page without its clips)",
-                    { } id => "#" + id
+                    { } id => "#" + id,
                 };
                 return $"HtmlClip {file}{clipId}".TrimEnd();
             default:

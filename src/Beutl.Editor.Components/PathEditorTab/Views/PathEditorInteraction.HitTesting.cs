@@ -15,7 +15,8 @@ internal sealed partial class PathEditorInteraction
     private bool TryLocal(Point point, out BtlPoint local)
     {
         local = default;
-        if (_view.Scale <= 0 || !_view.Matrix.TryInvert(out Matrix inverse)) return false;
+        if (_view.Scale <= 0 || !_view.Matrix.TryInvert(out Matrix inverse))
+            return false;
         Point p = inverse.Transform(point / _view.Scale);
         local = new((float)p.X, (float)p.Y);
         return float.IsFinite(local.X) && float.IsFinite(local.Y);
@@ -25,16 +26,32 @@ internal sealed partial class PathEditorInteraction
 
     private (int index, float t, Point point)? HitEdge(Point point)
     {
-        if (Context?.PathFigure.Value is not { Segments.Count: > 0 } figure) return null;
+        if (Context?.PathFigure.Value is not { Segments.Count: > 0 } figure)
+            return null;
         var context = Composition;
         double best = HitRadius * HitRadius;
         (int, float, Point)? result = null;
-        for (int i = PathEditingOperations.FirstEdge(figure, context); i < PathEditingOperations.EdgeCount(figure, context); i++)
+        for (
+            int i = PathEditingOperations.FirstEdge(figure, context);
+            i < PathEditingOperations.EdgeCount(figure, context);
+            i++
+        )
         {
-            if (i < figure.Segments.Count && figure.Segments[i] is not (LineSegment or CubicBezierSegment
-                or Beutl.Media.QuadraticBezierSegment or ConicSegment or Beutl.Media.ArcSegment)) continue;
+            if (
+                i < figure.Segments.Count
+                && figure.Segments[i]
+                    is not (
+                        LineSegment
+                        or CubicBezierSegment
+                        or Beutl.Media.QuadraticBezierSegment
+                        or ConicSegment
+                        or Beutl.Media.ArcSegment
+                    )
+            )
+                continue;
             BtlPoint start = PathEditingOperations.Start(figure, i, context);
-            if (IsOutsideControlHull(figure, i, point, start, context)) continue;
+            if (IsOutsideControlHull(figure, i, point, start, context))
+                continue;
             Visit(0, Screen(start), 1, Evaluate(1), 0);
 
             Point Evaluate(float t) => Screen(PathEditingOperations.EvaluateEdge(figure, i, t, context));
@@ -48,9 +65,14 @@ internal sealed partial class PathEditorInteraction
                 // collinear Bezier controls can still have non-linear parameter speed.
                 // Quarter samples also catch S-curves whose midpoint lies on the chord.
                 Vector chord = b - a;
-                if (depth < 16 && (((Vector)(mid - (a + chord * .5))).SquaredLength > .25
-                    || ((Vector)(Evaluate((from + middle) / 2) - (a + chord * .25))).SquaredLength > .25
-                    || ((Vector)(Evaluate((middle + to) / 2) - (a + chord * .75))).SquaredLength > .25))
+                if (
+                    depth < 16
+                    && (
+                        ((Vector)(mid - (a + chord * .5))).SquaredLength > .25
+                        || ((Vector)(Evaluate((from + middle) / 2) - (a + chord * .25))).SquaredLength > .25
+                        || ((Vector)(Evaluate((middle + to) / 2) - (a + chord * .75))).SquaredLength > .25
+                    )
+                )
                 {
                     Visit(from, a, middle, mid, depth + 1);
                     Visit(middle, mid, to, b, depth + 1);
@@ -58,7 +80,11 @@ internal sealed partial class PathEditorInteraction
                 }
                 var (distance, fraction, nearest) = Project(point, a, b);
                 float t = (float)(from + (to - from) * fraction);
-                if (distance < best && t > 0 && t < 1) { best = distance; result = (i, t, nearest); }
+                if (distance < best && t > 0 && t < 1)
+                {
+                    best = distance;
+                    result = (i, t, nearest);
+                }
             }
         }
         return result;
@@ -76,13 +102,19 @@ internal sealed partial class PathEditorInteraction
     // Cheap rejection before the adaptive subdivision in HitEdge.
     private bool IsOutsideControlHull(PathFigure figure, int i, Point point, BtlPoint start, CompositionContext context)
     {
-        if (i < figure.Segments.Count && figure.Segments[i] is not Beutl.Media.ArcSegment
-            && (figure.Segments[i] is not ConicSegment conic || conic.Weight.Evaluate(context) >= 0))
+        if (
+            i < figure.Segments.Count
+            && figure.Segments[i] is not Beutl.Media.ArcSegment
+            && (figure.Segments[i] is not ConicSegment conic || conic.Weight.Evaluate(context) >= 0)
+        )
         {
             // Non-negative rational curves and Beziers stay inside their control hull.
             // Bound it in screen coordinates before doing any adaptive subdivision.
             Point first = Screen(start);
-            double left = first.X, right = first.X, top = first.Y, bottom = first.Y;
+            double left = first.X,
+                right = first.X,
+                top = first.Y,
+                bottom = first.Y;
             var segment = figure.Segments[i];
             Include(segment.GetEndPoint().Evaluate(context));
             switch (segment)
@@ -98,13 +130,21 @@ internal sealed partial class PathEditorInteraction
                     Include(rational.ControlPoint.Evaluate(context));
                     break;
             }
-            if (point.X < left - HitRadius || point.X > right + HitRadius || point.Y < top - HitRadius || point.Y > bottom + HitRadius) return true;
+            if (
+                point.X < left - HitRadius
+                || point.X > right + HitRadius
+                || point.Y < top - HitRadius
+                || point.Y > bottom + HitRadius
+            )
+                return true;
 
             void Include(BtlPoint value)
             {
                 Point p = Screen(value);
-                left = Math.Min(left, p.X); right = Math.Max(right, p.X);
-                top = Math.Min(top, p.Y); bottom = Math.Max(bottom, p.Y);
+                left = Math.Min(left, p.X);
+                right = Math.Max(right, p.X);
+                top = Math.Min(top, p.Y);
+                bottom = Math.Max(bottom, p.Y);
             }
         }
         return false;
@@ -112,9 +152,11 @@ internal sealed partial class PathEditorInteraction
 
     private void Insert(int index, float t)
     {
-        if (Context?.PathFigure.Value is not { } figure) return;
+        if (Context?.PathFigure.Value is not { } figure)
+            return;
         PathSegment? inserted = null;
         Mutate(() => inserted = PathEditingOperations.Split(figure, index, t, Composition));
-        if (inserted != null) SelectOnly(inserted);
+        if (inserted != null)
+            SelectOnly(inserted);
     }
 }

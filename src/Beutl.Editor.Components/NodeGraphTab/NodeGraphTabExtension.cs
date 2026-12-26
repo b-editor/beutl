@@ -26,19 +26,23 @@ public sealed class NodeGraphTabExtension : ToolTabExtension
     internal const string DeleteCommandId = "nodeGraph.delete";
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-    [
-        new ContextCommandDefinition<NodeGraphView>(DeleteCommandId, Strings.Delete, "",
-            [new("Delete"), new("Delete", OSPlatform.OSX), new("Back", OSPlatform.OSX)])
-        {
-            CanExecuteOn = (_, execution) => execution.KeyEventArgs is not null && !execution.IsFromTextInput,
-            ExecuteOnAsync = (view, execution) =>
+        [
+            new ContextCommandDefinition<NodeGraphView>(
+                DeleteCommandId,
+                Strings.Delete,
+                "",
+                [new("Delete"), new("Delete", OSPlatform.OSX), new("Back", OSPlatform.OSX)]
+            )
             {
-                var key = execution.KeyEventArgs!;
-                key.Handled = view.DeleteSelectedNodes(key.Source);
-                return Task.CompletedTask;
-            }
-        }
-    ];
+                CanExecuteOn = (_, execution) => execution.KeyEventArgs is not null && !execution.IsFromTextInput,
+                ExecuteOnAsync = (view, execution) =>
+                {
+                    var key = execution.KeyEventArgs!;
+                    key.Handled = view.DeleteSelectedNodes(key.Source);
+                    return Task.CompletedTask;
+                },
+            },
+        ];
 
     public override FAIconSource? GetIcon()
     {

@@ -50,9 +50,14 @@ internal sealed class VideoRingBuffer : IDisposable
     public SharedMemoryBuffer VideoBuffer { get; private set; }
 
     public VideoRingBuffer(
-        int slotCount, long slotSize, SharedMemoryBuffer videoBuffer,
-        FFmpegReader reader, int readerId,
-        SemaphoreSlim readerLock, Func<int> nextShmGeneration)
+        int slotCount,
+        long slotSize,
+        SharedMemoryBuffer videoBuffer,
+        FFmpegReader reader,
+        int readerId,
+        SemaphoreSlim readerLock,
+        Func<int> nextShmGeneration
+    )
     {
         _slotCount = slotCount;
         _slotSize = slotSize;
@@ -110,7 +115,10 @@ internal sealed class VideoRingBuffer : IDisposable
         if (_prefetchCts != null)
         {
             _prefetchCts.Cancel();
-            try { _prefetchTask?.Wait(); }
+            try
+            {
+                _prefetchTask?.Wait();
+            }
             catch (AggregateException) { }
             _prefetchCts.Dispose();
             _prefetchCts = null;
@@ -230,8 +238,7 @@ internal sealed class VideoRingBuffer : IDisposable
     }
 
     // ReaderLock保持下で呼ぶこと。
-    private unsafe VideoFrameInfo? DecodeToSlot(
-        int frame, ref string? newShmName, out int writeSlot, out long offset)
+    private unsafe VideoFrameInfo? DecodeToSlot(int frame, ref string? newShmName, out int writeSlot, out long offset)
     {
         writeSlot = _nextWriteSlot;
         offset = writeSlot * _slotSize;
@@ -285,7 +292,10 @@ internal sealed class VideoRingBuffer : IDisposable
 
             // ロックを一時解放してプリフェッチスレッドの終了を待つ
             _readerLock.Release();
-            try { _prefetchTask?.Wait(); }
+            try
+            {
+                _prefetchTask?.Wait();
+            }
             catch (AggregateException) { }
             _readerLock.Wait();
 
@@ -307,46 +317,58 @@ internal sealed class VideoRingBuffer : IDisposable
 
         long totalFrames = _reader.HasVideo ? _reader.VideoInfo.NumFrames : 0;
 
-        _prefetchTask = Task.Run(() =>
-        {
-            try
+        _prefetchTask = Task.Run(
+            () =>
             {
-                while (!ct.IsCancellationRequested)
+                try
                 {
-                    bool decodedAhead = false;
-                    _readerLock.Wait(ct);
-                    try
+                    while (!ct.IsCancellationRequested)
                     {
-                        if (ct.IsCancellationRequested) break;
-                        // Read the request, stride and slots together, after acquiring the lock:
-                        // a foreground seek/rate change may have arrived while we were waiting.
-                        int maxAhead = _slotCount - 1;
-                        int cachedAhead = CountCachedAhead(_lastRequestedFrame, maxAhead, _prefetchStep);
-                        if (cachedAhead < maxAhead && FFmpegSeekDecision.HasPrefetchTarget(
-                                _lastRequestedFrame, cachedAhead, totalFrames, out int nextFrame, _prefetchStep))
+                        bool decodedAhead = false;
+                        _readerLock.Wait(ct);
+                        try
                         {
-                            decodedAhead = TryPrefetchUnderLock(nextFrame);
+                            if (ct.IsCancellationRequested)
+                                break;
+                            // Read the request, stride and slots together, after acquiring the lock:
+                            // a foreground seek/rate change may have arrived while we were waiting.
+                            int maxAhead = _slotCount - 1;
+                            int cachedAhead = CountCachedAhead(_lastRequestedFrame, maxAhead, _prefetchStep);
+                            if (
+                                cachedAhead < maxAhead
+                                && FFmpegSeekDecision.HasPrefetchTarget(
+                                    _lastRequestedFrame,
+                                    cachedAhead,
+                                    totalFrames,
+                                    out int nextFrame,
+                                    _prefetchStep
+                                )
+                            )
+                            {
+                                decodedAhead = TryPrefetchUnderLock(nextFrame);
+                            }
+                        }
+                        finally
+                        {
+                            _readerLock.Release();
+                        }
+
+                        if (!decodedAhead)
+                        {
+                            // Full, paused, EOF or an undecodable frame: wait for another request.
+                            _prefetchSignal.Wait(ct);
+                            _prefetchSignal.Reset();
                         }
                     }
-                    finally
-                    {
-                        _readerLock.Release();
-                    }
-
-                    if (!decodedAhead)
-                    {
-                        // Full, paused, EOF or an undecodable frame: wait for another request.
-                        _prefetchSignal.Wait(ct);
-                        _prefetchSignal.Reset();
-                    }
                 }
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception ex)
-            {
-                WorkerLog.Error("Prefetch error", ex);
-            }
-        }, ct);
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    WorkerLog.Error("Prefetch error", ex);
+                }
+            },
+            ct
+        );
     }
 
     private int CountCachedAhead(int baseFrame, int maxAhead, int step)
@@ -408,7 +430,7 @@ internal sealed class VideoRingBuffer : IDisposable
                 Width = fi.Width,
                 Height = fi.Height,
                 BytesPerPixel = fi.BytesPerPixel,
-                ColorSpace = fi.ColorSpace
+                ColorSpace = fi.ColorSpace,
             };
         }
     }

@@ -12,18 +12,24 @@ internal sealed partial class SettingsSyncScopeSelector : UserControl
     // Whether the selector sits at the bottom of its row and not in its middle. The dialog sets it where its window draws
     // the caption buttons over the top right corner of its content, into the right end of the title row: at the row's
     // bottom the selector is clear of them and still ends where the rows end. The selectors inherit it.
-    public static readonly AttachedProperty<bool> SitsBelowCaptionButtonsProperty =
-        AvaloniaProperty.RegisterAttached<SettingsSyncScopeSelector, Visual, bool>("SitsBelowCaptionButtons", inherits: true);
+    public static readonly AttachedProperty<bool> SitsBelowCaptionButtonsProperty = AvaloniaProperty.RegisterAttached<
+        SettingsSyncScopeSelector,
+        Visual,
+        bool
+    >("SitsBelowCaptionButtons", inherits: true);
 
     static SettingsSyncScopeSelector()
     {
         // The dialog's view model, not the page's, which is what a page's content inherits.
         SettingsSyncRow.SourceProperty.Changed.AddClassHandler<SettingsSyncScopeSelector>(
-            (selector, _) => selector.DataContext = SettingsSyncRow.GetSource(selector));
+            (selector, _) => selector.DataContext = SettingsSyncRow.GetSource(selector)
+        );
         SitsBelowCaptionButtonsProperty.Changed.AddClassHandler<SettingsSyncScopeSelector>(
-            (selector, _) => selector.VerticalAlignment = GetSitsBelowCaptionButtons(selector)
-                ? VerticalAlignment.Bottom
-                : VerticalAlignment.Center);
+            (selector, _) =>
+                selector.VerticalAlignment = GetSitsBelowCaptionButtons(selector)
+                    ? VerticalAlignment.Bottom
+                    : VerticalAlignment.Center
+        );
     }
 
     public SettingsSyncScopeSelector()
@@ -34,8 +40,8 @@ internal sealed partial class SettingsSyncScopeSelector : UserControl
 
     public static bool GetSitsBelowCaptionButtons(Visual element) => element.GetValue(SitsBelowCaptionButtonsProperty);
 
-    public static void SetSitsBelowCaptionButtons(Visual element, bool value)
-        => element.SetValue(SitsBelowCaptionButtonsProperty, value);
+    public static void SetSitsBelowCaptionButtons(Visual element, bool value) =>
+        element.SetValue(SitsBelowCaptionButtonsProperty, value);
 }
 
 // Lays "Apply changes to [choice]" out on one line: the words before, the choice, the words after. In a narrow place the
@@ -58,7 +64,8 @@ internal sealed class SettingsSyncScopeSentencePanel : Panel
         before.Measure(unlimited);
         after.Measure(unlimited);
         double words = WidthOf(before) + WidthOf(after);
-        _showsWords = double.IsPositiveInfinity(availableSize.Width) || availableSize.Width >= words + MinimumChoiceWidth;
+        _showsWords =
+            double.IsPositiveInfinity(availableSize.Width) || availableSize.Width >= words + MinimumChoiceWidth;
         double forChoice = _showsWords ? availableSize.Width - words : availableSize.Width;
         choice.Measure(new Size(Math.Max(0, forChoice), availableSize.Height));
 
@@ -76,7 +83,9 @@ internal sealed class SettingsSyncScopeSentencePanel : Panel
 
         double x = 0;
         Place(before);
-        choice.Arrange(new Rect(x, 0, Math.Max(0, Math.Min(choice.DesiredSize.Width, finalSize.Width - x)), finalSize.Height));
+        choice.Arrange(
+            new Rect(x, 0, Math.Max(0, Math.Min(choice.DesiredSize.Width, finalSize.Width - x)), finalSize.Height)
+        );
         x += choice.DesiredSize.Width;
         if (_showsWords && after.IsVisible)
             x += Spacing;

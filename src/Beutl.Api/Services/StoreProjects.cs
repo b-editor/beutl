@@ -25,8 +25,11 @@ internal enum StoreProjectFailure
 // A failure the Store answered with, or one found before asking it. The message is the Store's when it gave one; a
 // failure of no kind of its own states the HTTP status in it.
 internal sealed class StoreProjectException(
-    StoreProjectFailure failure, string message, string? field = null, Exception? inner = null)
-    : Exception(message, inner)
+    StoreProjectFailure failure,
+    string message,
+    string? field = null,
+    Exception? inner = null
+) : Exception(message, inner)
 {
     public StoreProjectFailure Failure { get; } = failure;
 
@@ -62,65 +65,122 @@ internal static class StoreProjects
 
     private static ReadOnlySpan<byte> JpegSignature => [0xFF, 0xD8, 0xFF];
 
-    internal static string StoreUrl(string packageId)
-        => $"{BeutlApiApplication.BaseUrl}/store/{Uri.EscapeDataString(packageId)}";
+    internal static string StoreUrl(string packageId) =>
+        $"{BeutlApiApplication.BaseUrl}/store/{Uri.EscapeDataString(packageId)}";
 
-    internal static Task<DeveloperPackageSummaryResponse[]> ListAsync(BeutlApiApplication app,
-        CancellationToken cancellationToken)
-        => SendAsync(app, client => client.GetPackages(cancellationToken), cancellationToken);
+    internal static Task<DeveloperPackageSummaryResponse[]> ListAsync(
+        BeutlApiApplication app,
+        CancellationToken cancellationToken
+    ) => SendAsync(app, client => client.GetPackages(cancellationToken), cancellationToken);
 
-    internal static Task<DeveloperPackageResponse> GetAsync(BeutlApiApplication app, string packageId,
-        CancellationToken cancellationToken)
-        => SendAsync(app, client => client.GetPackage(packageId, cancellationToken), cancellationToken);
+    internal static Task<DeveloperPackageResponse> GetAsync(
+        BeutlApiApplication app,
+        string packageId,
+        CancellationToken cancellationToken
+    ) => SendAsync(app, client => client.GetPackage(packageId, cancellationToken), cancellationToken);
 
     // Creates a Store project, which stays hidden until it is made public.
-    internal static Task<DeveloperPackageResponse> CreateAsync(BeutlApiApplication app, string packageId,
-        CancellationToken cancellationToken)
-        => SendAsync(app, client => client.CreatePackage(
-            new CreateDeveloperPackageRequest { Name = packageId, Audience = StoreAudience }, cancellationToken),
-            cancellationToken);
+    internal static Task<DeveloperPackageResponse> CreateAsync(
+        BeutlApiApplication app,
+        string packageId,
+        CancellationToken cancellationToken
+    ) =>
+        SendAsync(
+            app,
+            client =>
+                client.CreatePackage(
+                    new CreateDeveloperPackageRequest { Name = packageId, Audience = StoreAudience },
+                    cancellationToken
+                ),
+            cancellationToken
+        );
 
-    internal static Task<DeveloperPackageResponse> UpdateAsync(BeutlApiApplication app, string packageId,
-        UpdateDeveloperPackageRequest request, CancellationToken cancellationToken)
-        => SendAsync(app, client => client.UpdatePackage(packageId, request, cancellationToken), cancellationToken);
+    internal static Task<DeveloperPackageResponse> UpdateAsync(
+        BeutlApiApplication app,
+        string packageId,
+        UpdateDeveloperPackageRequest request,
+        CancellationToken cancellationToken
+    ) => SendAsync(app, client => client.UpdatePackage(packageId, request, cancellationToken), cancellationToken);
 
-    internal static Task DeleteAsync(BeutlApiApplication app, string packageId, CancellationToken cancellationToken)
-        => SendAsync(app, client => client.DeletePackage(packageId, cancellationToken), cancellationToken);
+    internal static Task DeleteAsync(BeutlApiApplication app, string packageId, CancellationToken cancellationToken) =>
+        SendAsync(app, client => client.DeletePackage(packageId, cancellationToken), cancellationToken);
 
-    internal static async Task<string> SetIconAsync(BeutlApiApplication app, string packageId, StoreImage image,
-        CancellationToken cancellationToken)
+    internal static async Task<string> SetIconAsync(
+        BeutlApiApplication app,
+        string packageId,
+        StoreImage image,
+        CancellationToken cancellationToken
+    )
     {
         using HttpContent content = image.CreateContent();
-        DeveloperPackageIconResponse response = await SendAsync(app,
-            client => client.SetIcon(packageId, content, cancellationToken), cancellationToken).ConfigureAwait(false);
+        DeveloperPackageIconResponse response = await SendAsync(
+                app,
+                client => client.SetIcon(packageId, content, cancellationToken),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         return response.IconUrl;
     }
 
-    internal static async Task<DeveloperScreenshotResponse> AddScreenshotAsync(BeutlApiApplication app, string packageId,
-        StoreImage image, CancellationToken cancellationToken)
+    internal static async Task<DeveloperScreenshotResponse> AddScreenshotAsync(
+        BeutlApiApplication app,
+        string packageId,
+        StoreImage image,
+        CancellationToken cancellationToken
+    )
     {
         using HttpContent content = image.CreateContent();
-        return await SendAsync(app, client => client.AddScreenshot(packageId, content, cancellationToken),
-            cancellationToken).ConfigureAwait(false);
+        return await SendAsync(
+                app,
+                client => client.AddScreenshot(packageId, content, cancellationToken),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
     }
 
-    internal static Task<DeveloperScreenshotsResponse> ReorderScreenshotsAsync(BeutlApiApplication app, string packageId,
-        string[] ids, CancellationToken cancellationToken)
-        => SendAsync(app, client => client.ReorderScreenshots(packageId,
-            new ReorderDeveloperScreenshotsRequest { Ids = ids }, cancellationToken), cancellationToken);
+    internal static Task<DeveloperScreenshotsResponse> ReorderScreenshotsAsync(
+        BeutlApiApplication app,
+        string packageId,
+        string[] ids,
+        CancellationToken cancellationToken
+    ) =>
+        SendAsync(
+            app,
+            client =>
+                client.ReorderScreenshots(
+                    packageId,
+                    new ReorderDeveloperScreenshotsRequest { Ids = ids },
+                    cancellationToken
+                ),
+            cancellationToken
+        );
 
-    internal static Task DeleteScreenshotAsync(BeutlApiApplication app, string packageId, string id,
-        CancellationToken cancellationToken)
-        => SendAsync(app, client => client.DeleteScreenshot(packageId, id, cancellationToken), cancellationToken);
+    internal static Task DeleteScreenshotAsync(
+        BeutlApiApplication app,
+        string packageId,
+        string id,
+        CancellationToken cancellationToken
+    ) => SendAsync(app, client => client.DeleteScreenshot(packageId, id, cancellationToken), cancellationToken);
 
-    internal static Task<DeveloperReleaseResponse> UpdateReleaseAsync(BeutlApiApplication app, string packageId,
-        string version, UpdateDeveloperReleaseRequest request, CancellationToken cancellationToken)
-        => SendAsync(app, client => client.UpdateRelease(packageId, version, request, cancellationToken),
-            cancellationToken);
+    internal static Task<DeveloperReleaseResponse> UpdateReleaseAsync(
+        BeutlApiApplication app,
+        string packageId,
+        string version,
+        UpdateDeveloperReleaseRequest request,
+        CancellationToken cancellationToken
+    ) =>
+        SendAsync(
+            app,
+            client => client.UpdateRelease(packageId, version, request, cancellationToken),
+            cancellationToken
+        );
 
-    internal static Task DeleteReleaseAsync(BeutlApiApplication app, string packageId, string version,
-        CancellationToken cancellationToken)
-        => SendAsync(app, client => client.DeleteRelease(packageId, version, cancellationToken), cancellationToken);
+    internal static Task DeleteReleaseAsync(
+        BeutlApiApplication app,
+        string packageId,
+        string version,
+        CancellationToken cancellationToken
+    ) => SendAsync(app, client => client.DeleteRelease(packageId, version, cancellationToken), cancellationToken);
 
     // Reads an icon or a screenshot and checks it as the Store would, so that a file it refuses is refused before
     // anything is sent.
@@ -137,18 +197,24 @@ internal static class StoreProjects
 
             bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
-                                       or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            throw new StoreProjectException(StoreProjectFailure.InvalidImage, $"'{path}' could not be read.", inner: ex);
+            throw new StoreProjectException(
+                StoreProjectFailure.InvalidImage,
+                $"'{path}' could not be read.",
+                inner: ex
+            );
         }
 
         // The file can grow after it was measured.
         if (bytes.Length > MaxImageBytes)
             throw ImageTooLarge(path);
         string contentType = DetectImageType(bytes)
-            ?? throw new StoreProjectException(StoreProjectFailure.InvalidImage,
-                $"'{path}' is not a PNG, JPEG, GIF or WebP image.");
+            ?? throw new StoreProjectException(
+                StoreProjectFailure.InvalidImage,
+                $"'{path}' is not a PNG, JPEG, GIF or WebP image."
+            );
         return new StoreImage(bytes, contentType);
     }
 
@@ -166,8 +232,11 @@ internal static class StoreProjects
         return null;
     }
 
-    private static async Task<T> SendAsync<T>(BeutlApiApplication app, Func<IDeveloperPackagesClient, Task<T>> send,
-        CancellationToken cancellationToken)
+    private static async Task<T> SendAsync<T>(
+        BeutlApiApplication app,
+        Func<IDeveloperPackagesClient, Task<T>> send,
+        CancellationToken cancellationToken
+    )
     {
         await RequireUserAsync(app, cancellationToken).ConfigureAwait(false);
         try
@@ -180,13 +249,20 @@ internal static class StoreProjects
         }
     }
 
-    private static Task SendAsync(BeutlApiApplication app, Func<IDeveloperPackagesClient, Task> send,
-        CancellationToken cancellationToken)
-        => SendAsync(app, async client =>
-        {
-            await send(client).ConfigureAwait(false);
-            return true;
-        }, cancellationToken);
+    private static Task SendAsync(
+        BeutlApiApplication app,
+        Func<IDeveloperPackagesClient, Task> send,
+        CancellationToken cancellationToken
+    ) =>
+        SendAsync(
+            app,
+            async client =>
+            {
+                await send(client).ConfigureAwait(false);
+                return true;
+            },
+            cancellationToken
+        );
 
     private static async Task RequireUserAsync(BeutlApiApplication app, CancellationToken cancellationToken)
     {
@@ -233,23 +309,24 @@ internal static class StoreProjects
         return new StoreProjectException(failure, message ?? DefaultMessage(failure), error?.Field, exception);
     }
 
-    private static string DefaultMessage(StoreProjectFailure failure) => failure switch
-    {
-        StoreProjectFailure.SignInRequired => "The Store did not accept the sign-in.",
-        StoreProjectFailure.ProjectNotFound => "The Beutl Store has no project with this package ID.",
-        StoreProjectFailure.NotOwner => "The project belongs to another account.",
-        StoreProjectFailure.ReleaseNotFound => "The project has no release with this version.",
-        StoreProjectFailure.ScreenshotNotFound => "The project has no screenshot with this ID.",
-        StoreProjectFailure.InvalidValue => "The Store refused a value of the request.",
-        StoreProjectFailure.InvalidPackageName => "The package ID does not follow the Store's rule.",
-        StoreProjectFailure.PackageNameUnavailable => "Another project has this package ID, or it is reserved.",
-        StoreProjectFailure.InvalidImage => "The Store could not read the image.",
-        StoreProjectFailure.ImageTooLarge => $"The image is larger than {MaxImageBytes / (1024 * 1024)} MiB.",
-        StoreProjectFailure.QuotaExceeded => "The account's storage is full.",
-        StoreProjectFailure.ReleaseHasNoFile => "A release without a file cannot be made public.",
-        _ => "The Store refused the request.",
-    };
+    private static string DefaultMessage(StoreProjectFailure failure) =>
+        failure switch
+        {
+            StoreProjectFailure.SignInRequired => "The Store did not accept the sign-in.",
+            StoreProjectFailure.ProjectNotFound => "The Beutl Store has no project with this package ID.",
+            StoreProjectFailure.NotOwner => "The project belongs to another account.",
+            StoreProjectFailure.ReleaseNotFound => "The project has no release with this version.",
+            StoreProjectFailure.ScreenshotNotFound => "The project has no screenshot with this ID.",
+            StoreProjectFailure.InvalidValue => "The Store refused a value of the request.",
+            StoreProjectFailure.InvalidPackageName => "The package ID does not follow the Store's rule.",
+            StoreProjectFailure.PackageNameUnavailable => "Another project has this package ID, or it is reserved.",
+            StoreProjectFailure.InvalidImage => "The Store could not read the image.",
+            StoreProjectFailure.ImageTooLarge => $"The image is larger than {MaxImageBytes / (1024 * 1024)} MiB.",
+            StoreProjectFailure.QuotaExceeded => "The account's storage is full.",
+            StoreProjectFailure.ReleaseHasNoFile => "A release without a file cannot be made public.",
+            _ => "The Store refused the request.",
+        };
 
-    private static StoreProjectException ImageTooLarge(string path)
-        => new(StoreProjectFailure.ImageTooLarge, $"'{path}' is larger than {MaxImageBytes / (1024 * 1024)} MiB.");
+    private static StoreProjectException ImageTooLarge(string path) =>
+        new(StoreProjectFailure.ImageTooLarge, $"'{path}' is larger than {MaxImageBytes / (1024 * 1024)} MiB.");
 }

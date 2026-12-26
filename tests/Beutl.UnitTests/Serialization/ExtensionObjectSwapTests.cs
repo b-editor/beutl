@@ -45,7 +45,11 @@ public class ExtensionObjectSwapTests
         {
             Assert.That(takenOut.Swapped.Select(swap => swap.Old), Is.EquivalentTo(new[] { grouped, held }));
             Assert.That(takenOut.Left, Is.Empty);
-            Assert.That(takenOut.ChangedRoots, Is.EqualTo(roots), "The pointers changed through their reference alone.");
+            Assert.That(
+                takenOut.ChangedRoots,
+                Is.EqualTo(roots),
+                "The pointers changed through their reference alone."
+            );
             Assert.That(group.Children[0], Is.SameAs(blur), "Built-in objects stay as they are.");
             Assert.That(group.Children[1], Is.TypeOf<FallbackFilterEffect>());
             Assert.That(group.Children[1].Id.Value, Is.EqualTo(groupedId), "Agents refer to objects by Id.");
@@ -83,8 +87,9 @@ public class ExtensionObjectSwapTests
         group.Children.Add(swappable);
         TypeUnloadNotifier.NotifyUnloading([build]);
 
-        ObjectSwapResult result = ExtensionObjectSwap.TakeOut(
-            [shape], type => type == typeof(FailingEffect) || type.Assembly == build.Assembly);
+        ObjectSwapResult result = ExtensionObjectSwap.TakeOut([shape], type =>
+            type == typeof(FailingEffect) || type.Assembly == build.Assembly
+        );
 
         Assert.Multiple(() =>
         {
@@ -146,9 +151,15 @@ public class ExtensionObjectSwapTests
         Assert.Multiple(() =>
         {
             Assert.That(build.IsAlive, Is.False);
-            Assert.That(((FilterEffectGroup)shape.FilterEffect.Value!).Children.Single(), Is.TypeOf<FallbackFilterEffect>());
-            Assert.That(pointers.Linked.Expression!.Evaluate(lookup), Is.TypeOf<FallbackFilterEffect>(),
-                "The reference resolves the replacement by its Id.");
+            Assert.That(
+                ((FilterEffectGroup)shape.FilterEffect.Value!).Children.Single(),
+                Is.TypeOf<FallbackFilterEffect>()
+            );
+            Assert.That(
+                pointers.Linked.Expression!.Evaluate(lookup),
+                Is.TypeOf<FallbackFilterEffect>(),
+                "The reference resolves the replacement by its Id."
+            );
         });
         GC.KeepAlive(roots);
     }
@@ -169,8 +180,9 @@ public class ExtensionObjectSwapTests
         Assert.That(covered.Evaluate(lookup), Is.SameAs(effect));
         pointers.Linked.Expression = linked;
         // A connected port covers the expression it replaced, which is no longer evaluated.
-        pointers.Covered.Expression = ((IReplacingExpression<FilterEffect?>)new NodePortExpression<FilterEffect?>())
-            .WithReplaced(covered);
+        pointers.Covered.Expression = (
+            (IReplacingExpression<FilterEffect?>)new NodePortExpression<FilterEffect?>()
+        ).WithReplaced(covered);
         TypeUnloadNotifier.NotifyUnloading([build]);
         ExtensionObjectSwap.TakeOut(roots, type => type.Assembly == build.Assembly);
         return new WeakReference(build.Assembly);
@@ -181,12 +193,19 @@ public class ExtensionObjectSwapTests
     private static Type DefineEffectBuild(string name)
     {
         AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
-            new AssemblyName(name), AssemblyBuilderAccess.RunAndCollect);
+            new AssemblyName(name),
+            AssemblyBuilderAccess.RunAndCollect
+        );
         ModuleBuilder module = assembly.DefineDynamicModule(name);
         TypeBuilder type = module.DefineType(
-            "Probe.Effect", TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.Sealed, typeof(ColorShift));
+            "Probe.Effect",
+            TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.Sealed,
+            typeof(ColorShift)
+        );
         ConstructorInfo baseConstructor = typeof(ColorShift).GetConstructor(
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, Type.EmptyTypes)!;
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            Type.EmptyTypes
+        )!;
         ILGenerator il = type.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, Type.EmptyTypes)
             .GetILGenerator();
         il.Emit(OpCodes.Ldarg_0);
@@ -213,7 +232,8 @@ public class ExtensionObjectSwapTests
     {
         public override void Serialize(ICoreSerializationContext context)
         {
-            if (context is not CoreSerializer.VisitorContext) throw new InvalidOperationException("The extension failed.");
+            if (context is not CoreSerializer.VisitorContext)
+                throw new InvalidOperationException("The extension failed.");
             base.Serialize(context);
         }
     }

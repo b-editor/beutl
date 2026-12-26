@@ -22,8 +22,8 @@ internal static class SineWav
         writer.Write("WAVE"u8.ToArray());
 
         writer.Write("fmt "u8.ToArray());
-        writer.Write(16);                   // PCM format chunk size
-        writer.Write((short)1);             // PCM
+        writer.Write(16); // PCM format chunk size
+        writer.Write((short)1); // PCM
         writer.Write((short)channels);
         writer.Write(sampleRate);
         writer.Write(byteRate);

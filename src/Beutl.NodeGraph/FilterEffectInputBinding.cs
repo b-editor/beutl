@@ -16,16 +16,15 @@ internal sealed class FilterEffectInputBinding : IDisposable
     private readonly FilterEffectInputRenderNode _inputFacade;
     private readonly IReadOnlyList<RenderFragmentHandle> _graphInputs;
     private readonly FilterEffectInputBinding? _previous;
-    private readonly Dictionary<RenderNode, IReadOnlyList<RenderFragmentHandle>> _recordedSubtrees =
-        new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<RenderNode, IReadOnlyList<RenderFragmentHandle>> _recordedSubtrees = new(
+        ReferenceEqualityComparer.Instance
+    );
     private readonly HashSet<RenderNode> _activeNodes = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<RenderNode> _consumedNonFanOutSubtrees = new(ReferenceEqualityComparer.Instance);
     private readonly List<DeferredPreview> _previews = [];
     private bool _disposed;
 
-    internal FilterEffectInputBinding(
-        FilterEffectInputRenderNode inputFacade,
-        RenderNodeContext context)
+    internal FilterEffectInputBinding(FilterEffectInputRenderNode inputFacade, RenderNodeContext context)
     {
         _inputFacade = inputFacade;
         _context = context;
@@ -54,7 +53,8 @@ internal sealed class FilterEffectInputBinding : IDisposable
         if (!_activeNodes.Add(canonicalNode))
         {
             throw new InvalidOperationException(
-                $"A node-graph render cycle was detected at '{canonicalNode.GetType().FullName}'.");
+                $"A node-graph render cycle was detected at '{canonicalNode.GetType().FullName}'."
+            );
         }
 
         try
@@ -108,8 +108,7 @@ internal sealed class FilterEffectInputBinding : IDisposable
         IReadOnlyList<RenderFragmentHandle> outputs = RecordSubtree(_inputFacade);
         // Ordering-only input has no image to share. Leave it alone for a single
         // consumer; the existing consumption guard still rejects an actual fan-out.
-        if (outputs.Any(static output => !output.CanBeUsedAsValueInput)
-            && !HasEmptyOutputExtent(outputs))
+        if (outputs.Any(static output => !output.CanBeUsedAsValueInput) && !HasEmptyOutputExtent(outputs))
             ReplaceWithFiniteLayer(_inputFacade, outputs);
     }
 
@@ -122,9 +121,7 @@ internal sealed class FilterEffectInputBinding : IDisposable
         ReplaceWithFiniteLayer(node, outputs);
     }
 
-    internal void RegisterPreview(
-        RenderNode? node,
-        Func<Ref<Bitmap>?, Ref<Bitmap>?> replace)
+    internal void RegisterPreview(RenderNode? node, Func<Ref<Bitmap>?, Ref<Bitmap>?> replace)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(replace);
@@ -141,10 +138,12 @@ internal sealed class FilterEffectInputBinding : IDisposable
             return;
         }
 
-        if (outputs is [RenderFragmentHandle optional]
+        if (
+            outputs is [RenderFragmentHandle optional]
             && optional.CanBeUsedAsValueInput
             && optional.ValueCardinality.Minimum == 0
-            && optional.ValueCardinality.Maximum != 0)
+            && optional.ValueCardinality.Maximum != 0
+        )
         {
             _previews.Add(new DeferredPreview([optional], replace));
             return;
@@ -173,20 +172,24 @@ internal sealed class FilterEffectInputBinding : IDisposable
                 0 => s_noPreviewReadback,
                 1 => s_singlePreviewReadback,
                 _ => throw new InvalidOperationException(
-                    "A normalized node-graph preview must have zero or one value input."),
+                    "A normalized node-graph preview must have zero or one value input."
+                ),
             };
-            _context.Publish(_context.TargetCommand(
-                inputs,
-                TargetCommandDescription.Create(
-                    default(PreviewCommandState),
-                    static (session, _) => session.UseResource(
-                        s_previewSinkSlot,
-                        sink => ExecutePreview(session, sink)),
-                    TargetRegion.Empty,
-                    Rect.Empty,
-                    RenderHitTestContract.None,
-                    inputReadbacks: inputReadbacks,
-                    resources: [s_previewSinkSlot.Bind(sink)])));
+            _context.Publish(
+                _context.TargetCommand(
+                    inputs,
+                    TargetCommandDescription.Create(
+                        default(PreviewCommandState),
+                        static (session, _) =>
+                            session.UseResource(s_previewSinkSlot, sink => ExecutePreview(session, sink)),
+                        TargetRegion.Empty,
+                        Rect.Empty,
+                        RenderHitTestContract.None,
+                        inputReadbacks: inputReadbacks,
+                        resources: [s_previewSinkSlot.Bind(sink)]
+                    )
+                )
+            );
         }
 
         _previews.Clear();
@@ -194,13 +197,15 @@ internal sealed class FilterEffectInputBinding : IDisposable
 
     private IReadOnlyList<RenderFragmentHandle> ReplaceWithFiniteLayer(
         RenderNode node,
-        IReadOnlyList<RenderFragmentHandle> outputs)
+        IReadOnlyList<RenderFragmentHandle> outputs
+    )
     {
         if (outputs.Count == 0 || HasEmptyOutputExtent(outputs))
         {
             throw new InvalidOperationException(
                 $"The shared node-graph subtree '{node.GetType().FullName}' cannot be normalized "
-                + "because it has no finite non-empty recording bounds.");
+                    + "because it has no finite non-empty recording bounds."
+            );
         }
 
         MarkSubtreeConsumed(node, outputs);
@@ -209,9 +214,7 @@ internal sealed class FilterEffectInputBinding : IDisposable
         return normalized;
     }
 
-    private void MarkSubtreeConsumed(
-        RenderNode node,
-        IReadOnlyList<RenderFragmentHandle> outputs)
+    private void MarkSubtreeConsumed(RenderNode node, IReadOnlyList<RenderFragmentHandle> outputs)
     {
         if (outputs.All(static output => output.CanBeUsedAsValueInput))
             return;
@@ -227,7 +230,8 @@ internal sealed class FilterEffectInputBinding : IDisposable
         {
             throw new InvalidOperationException(
                 $"The non-value node-graph subtree '{canonicalNode.GetType().FullName}' is used by more than one consumer. "
-                + "Wrap the shared subtree in a finite value-producing layer before branching.");
+                    + "Wrap the shared subtree in a finite value-producing layer before branching."
+            );
         }
     }
 
@@ -244,15 +248,16 @@ internal sealed class FilterEffectInputBinding : IDisposable
             if (slow != null && ReferenceEquals(slow, fast))
             {
                 throw new InvalidOperationException(
-                    $"A node-graph render cycle was detected at '{slow.GetType().FullName}'.");
+                    $"A node-graph render cycle was detected at '{slow.GetType().FullName}'."
+                );
             }
         }
 
         return current is ReferencesChildRenderNode ? null : current;
     }
 
-    private static RenderNode? GetReferenceChild(RenderNode? node)
-        => node is ReferencesChildRenderNode { Child: { IsDisposed: false } child } ? child : null;
+    private static RenderNode? GetReferenceChild(RenderNode? node) =>
+        node is ReferencesChildRenderNode { Child: { IsDisposed: false } child } ? child : null;
 
     /// <summary>
     /// Normalizes <paramref name="outputs"/> into one value-eligible layer.
@@ -262,14 +267,14 @@ internal sealed class FilterEffectInputBinding : IDisposable
     /// separates from the request root. A symbolic subtree therefore defers its domain to graph-wide
     /// owning-target lowering, which back-maps the root domain through those scopes.
     /// </remarks>
-    private RenderFragmentHandle NormalizeToLayer(IReadOnlyList<RenderFragmentHandle> outputs)
-        => _context.TryCalculateRecordedOutputExtent(outputs, out Rect bounds)
+    private RenderFragmentHandle NormalizeToLayer(IReadOnlyList<RenderFragmentHandle> outputs) =>
+        _context.TryCalculateRecordedOutputExtent(outputs, out Rect bounds)
             ? _context.Layer(outputs, bounds)
             : _context.OwningTargetLayer(outputs);
 
-    private bool HasEmptyOutputExtent(IReadOnlyList<RenderFragmentHandle> outputs)
-        => _context.TryCalculateRecordedOutputExtent(outputs, out Rect bounds)
-           && (bounds.Width == 0 || bounds.Height == 0);
+    private bool HasEmptyOutputExtent(IReadOnlyList<RenderFragmentHandle> outputs) =>
+        _context.TryCalculateRecordedOutputExtent(outputs, out Rect bounds)
+        && (bounds.Width == 0 || bounds.Height == 0);
 
     private Rect CalculateRecordedQueryBounds(IReadOnlyList<RenderFragmentHandle> fragments)
     {
@@ -282,9 +287,7 @@ internal sealed class FilterEffectInputBinding : IDisposable
         return result;
     }
 
-    private static void ExecutePreview(
-        TargetCommandSession session,
-        Func<Ref<Bitmap>?, Ref<Bitmap>?> replace)
+    private static void ExecutePreview(TargetCommandSession session, Func<Ref<Bitmap>?, Ref<Bitmap>?> replace)
     {
         Ref<Bitmap>? replacement = null;
         Ref<Bitmap>? previous = null;
@@ -293,8 +296,7 @@ internal sealed class FilterEffectInputBinding : IDisposable
         {
             if (session.Inputs.Count == 1)
             {
-                session.Inputs[0].UseSnapshot(
-                    bitmap => replacement = Ref<Bitmap>.Create(bitmap.Clone()));
+                session.Inputs[0].UseSnapshot(bitmap => replacement = Ref<Bitmap>.Create(bitmap.Clone()));
             }
 
             previous = replace(replacement);
@@ -323,7 +325,8 @@ internal sealed class FilterEffectInputBinding : IDisposable
 
     private sealed record DeferredPreview(
         IReadOnlyList<RenderFragmentHandle> Inputs,
-        Func<Ref<Bitmap>?, Ref<Bitmap>?> Replace);
+        Func<Ref<Bitmap>?, Ref<Bitmap>?> Replace
+    );
 
     private readonly record struct PreviewCommandState;
 }

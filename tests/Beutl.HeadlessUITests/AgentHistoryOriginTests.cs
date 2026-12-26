@@ -44,8 +44,9 @@ public sealed class AgentHistoryOriginTests
             editor.HistoryManager.Commit("User retime");
         });
 
-        JsonObject state = Success(await agentClient.CallToolAsync(
-            "read_history", ReadHistoryArguments(scene, sinceLastSelfEdit: true)));
+        JsonObject state = Success(
+            await agentClient.CallToolAsync("read_history", ReadHistoryArguments(scene, sinceLastSelfEdit: true))
+        );
 
         JsonArray entries = state["entries"]!.AsArray();
         Assert.Multiple(() =>
@@ -62,8 +63,10 @@ public sealed class AgentHistoryOriginTests
             JsonArray changes = entries[0]!["changes"]!.AsArray();
             Assert.That(changes, Is.Not.Empty);
             Assert.That(changes.Select(change => change!["kind"]!.GetValue<string>()), Does.Contain("property"));
-            Assert.That(changes.Select(change => change!["description"]!.GetValue<string>() ?? string.Empty),
-                Has.Some.Matches<string?>(description => description?.Contains("Start") == true));
+            Assert.That(
+                changes.Select(change => change!["description"]!.GetValue<string>() ?? string.Empty),
+                Has.Some.Matches<string?>(description => description?.Contains("Start") == true)
+            );
         });
     }
 
@@ -76,18 +79,24 @@ public sealed class AgentHistoryOriginTests
         await host.StartAsync();
         Guid threadId = Guid.NewGuid();
         await using McpClient agentClient = await ConnectAsync(host, threadId);
-        await using McpClient externalClient = await ConnectAsync(host.EndpointUri!, host.Token, extraHeaders:
-            new Dictionary<string, string>
+        await using McpClient externalClient = await ConnectAsync(
+            host.EndpointUri!,
+            host.Token,
+            extraHeaders: new Dictionary<string, string>
             {
                 [AgentHostPeerClient.AgentClientIdHeader] = "desktop-1",
-                [AgentHostPeerClient.AgentClientNameHeader] = "Claude Desktop"
-            });
+                [AgentHostPeerClient.AgentClientNameHeader] = "Claude Desktop",
+            }
+        );
 
         Success(await agentClient.CallToolAsync("apply_edit", RetimeArguments(scene, element, 2)));
-        Success(await externalClient.CallToolAsync("apply_edit", RenameArguments(scene, "Renamed by the external client")));
+        Success(
+            await externalClient.CallToolAsync("apply_edit", RenameArguments(scene, "Renamed by the external client"))
+        );
 
         JsonObject agentView = Success(await agentClient.CallToolAsync("read_history", Target(scene)));
-        JsonObject externalEdit = agentView["entries"]!.AsArray()
+        JsonObject externalEdit = agentView["entries"]!
+            .AsArray()
             .Select(entry => entry!.AsObject())
             .Single(entry => entry["origin"]!["kind"]!.GetValue<string>() == "external_mcp");
         Assert.Multiple(() =>
@@ -95,8 +104,11 @@ public sealed class AgentHistoryOriginTests
             Assert.That(externalEdit["origin"]!["kind"]!.GetValue<string>(), Is.EqualTo("external_mcp"));
             Assert.That(externalEdit["origin"]!["clientId"]!.GetValue<string>(), Is.EqualTo("desktop-1"));
             Assert.That(externalEdit["origin"]!["clientName"]!.GetValue<string>(), Is.EqualTo("Claude Desktop"));
-            Assert.That(agentView["externalEditsSinceLastSelfEditCount"]!.GetValue<int>(), Is.EqualTo(1),
-                "The agent counts the other client as an outside edit.");
+            Assert.That(
+                agentView["externalEditsSinceLastSelfEditCount"]!.GetValue<int>(),
+                Is.EqualTo(1),
+                "The agent counts the other client as an outside edit."
+            );
         });
 
         Dispatcher.UIThread.Invoke(() =>
@@ -105,16 +117,20 @@ public sealed class AgentHistoryOriginTests
             editor.HistoryManager.Commit("User rename");
         });
 
-        JsonObject externalView = Success(await externalClient.CallToolAsync(
-            "read_history", ReadHistoryArguments(scene, sinceLastSelfEdit: true)));
+        JsonObject externalView = Success(
+            await externalClient.CallToolAsync("read_history", ReadHistoryArguments(scene, sinceLastSelfEdit: true))
+        );
         JsonArray externalEntries = externalView["entries"]!.AsArray();
         Assert.Multiple(() =>
         {
             Assert.That(externalView["callerOrigin"]!["kind"]!.GetValue<string>(), Is.EqualTo("external_mcp"));
             Assert.That(externalEntries, Has.Count.EqualTo(1));
             Assert.That(externalEntries[0]!["origin"]!["kind"]!.GetValue<string>(), Is.EqualTo("user"));
-            Assert.That(externalEntries[0]!["changes"], Is.Not.Null,
-                "Since-last-self-edit reads include change details by default.");
+            Assert.That(
+                externalEntries[0]!["changes"],
+                Is.Not.Null,
+                "Since-last-self-edit reads include change details by default."
+            );
             Assert.That(externalView["externalEditsSinceLastSelfEditCount"]!.GetValue<int>(), Is.EqualTo(1));
         });
     }
@@ -135,27 +151,36 @@ public sealed class AgentHistoryOriginTests
         {
             using (HistoryOriginScope.Enter(origin))
             {
-                binding.ExecuteHistoryMutationAsync(
-                    _ => false,
-                    history =>
-                    {
-                        history.ExecuteInTransaction(
-                            () => editor.Scene.Name.Value = "Renamed by the agent", "Agent rename");
-                        return 0;
-                    },
-                    cancellationToken: CancellationToken.None,
-                    sessionWait: TimeSpan.FromSeconds(10)).AsTask().GetAwaiter().GetResult();
+                binding
+                    .ExecuteHistoryMutationAsync(
+                        _ => false,
+                        history =>
+                        {
+                            history.ExecuteInTransaction(
+                                () => editor.Scene.Name.Value = "Renamed by the agent",
+                                "Agent rename"
+                            );
+                            return 0;
+                        },
+                        cancellationToken: CancellationToken.None,
+                        sessionWait: TimeSpan.FromSeconds(10)
+                    )
+                    .AsTask()
+                    .GetAwaiter()
+                    .GetResult();
             }
         });
 
         await HeadlessTestHelpers.WaitUntilAsync(
             () => Dispatcher.UIThread.Invoke(() => editor.HistoryManager.QueuedEditCount > 0),
-            message: "The agent edit never queued behind the user's gesture.");
+            message: "The agent edit never queued behind the user's gesture."
+        );
         Dispatcher.UIThread.Invoke(gesture.Complete);
         await agentEdit;
 
-        HistoryTransaction[] transactions = Dispatcher.UIThread.Invoke(
-            () => editor.HistoryManager.GetUndoTransactionsSnapshot());
+        HistoryTransaction[] transactions = Dispatcher.UIThread.Invoke(() =>
+            editor.HistoryManager.GetUndoTransactionsSnapshot()
+        );
         HistoryTransaction gestureTransaction = transactions[^2];
         HistoryTransaction agentTransaction = transactions[^1];
         Assert.Multiple(() =>
@@ -163,8 +188,11 @@ public sealed class AgentHistoryOriginTests
             Assert.That(gestureTransaction.DisplayName, Is.EqualTo("User drag"));
             Assert.That(gestureTransaction.Origin.Kind, Is.EqualTo(HistoryOriginKind.User));
             Assert.That(agentTransaction.DisplayName, Is.EqualTo("Agent rename"));
-            Assert.That(agentTransaction.Origin.Kind, Is.EqualTo(HistoryOriginKind.AgentTurn),
-                "The drained edit must stay the agent's; the user's gesture keeps its own entry.");
+            Assert.That(
+                agentTransaction.Origin.Kind,
+                Is.EqualTo(HistoryOriginKind.AgentTurn),
+                "The drained edit must stay the agent's; the user's gesture keeps its own entry."
+            );
             Assert.That(agentTransaction.Origin.ThreadId, Is.EqualTo(threadId));
             Assert.That(agentTransaction.Origin.TurnId, Is.EqualTo(origin.TurnId));
         });
@@ -175,48 +203,77 @@ public sealed class AgentHistoryOriginTests
     {
         (Scene scene, EditViewModel editor, Element element) = await CreateSceneAsync("Context edits");
         await using AgentHostEndpoint endpoint = CreateEndpoint();
-        (BeutlAgentWorkspaceHost workspace, AgentTabTestBridge bridge, AgentRuntimeManager runtime) =
-            CreateWorkspace(endpoint);
+        (BeutlAgentWorkspaceHost workspace, AgentTabTestBridge bridge, AgentRuntimeManager runtime) = CreateWorkspace(
+            endpoint
+        );
         await using var ownedRuntime = runtime;
         var provider = workspace.GetProviders().Single(item => item.Id == "codex");
         string projectPath = scene.FindHierarchicalParent<Project>()!.Uri!.LocalPath;
-        var thread = await runtime.CreateThreadAsync(projectPath, provider, "Context edits", workspace.DefaultPermissionMode);
+        var thread = await runtime.CreateThreadAsync(
+            projectPath,
+            provider,
+            "Context edits",
+            workspace.DefaultPermissionMode
+        );
         AgentContextSnapshot? observed = null;
         bridge.Script = (request, _) =>
         {
             observed = request.Context;
             return Task.CompletedTask;
         };
-        var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
-            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        var callbacks = new AgentTurnCallbacks(
+            _ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())
+        );
 
-        await workspace.RunTurnAsync(editor, projectPath, provider,
-            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "First"), callbacks, CancellationToken.None);
+        await workspace.RunTurnAsync(
+            editor,
+            projectPath,
+            provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "First"),
+            callbacks,
+            CancellationToken.None
+        );
         Assert.Multiple(() =>
         {
-            Assert.That(observed!.EditsSinceLastTurn, Is.Null, "The first turn has no earlier edit to compare against.");
+            Assert.That(
+                observed!.EditsSinceLastTurn,
+                Is.Null,
+                "The first turn has no earlier edit to compare against."
+            );
             Assert.That(observed.UndoneSelfEditsCount, Is.Null);
         });
 
         using (HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(thread.Id)))
         {
             editor.HistoryManager.ExecuteInTransaction(
-                () => element.Start.Value = MediaTime.FromSeconds(2), "Agent retime");
+                () => element.Start.Value = MediaTime.FromSeconds(2),
+                "Agent retime"
+            );
         }
 
         element.Length.Value = MediaTime.FromSeconds(3);
         editor.HistoryManager.Commit("User length edit");
 
-        await workspace.RunTurnAsync(editor, projectPath, provider,
-            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Second"), callbacks, CancellationToken.None);
+        await workspace.RunTurnAsync(
+            editor,
+            projectPath,
+            provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Second"),
+            callbacks,
+            CancellationToken.None
+        );
         Assert.Multiple(() =>
         {
             Assert.That(observed!.EditsSinceLastTurn, Has.Count.EqualTo(1));
             Assert.That(observed.EditsSinceLastTurn![0].Name, Is.EqualTo("User length edit"));
             Assert.That(observed.EditsSinceLastTurn[0].OriginKind, Is.EqualTo("user"));
             Assert.That(observed.EditsSinceLastTurn[0].Changes, Is.Not.Empty);
-            Assert.That(observed.EditsSinceLastTurn[0].Changes,
-                Has.Some.Matches<string>(change => change?.Contains("Length") == true));
+            Assert.That(
+                observed.EditsSinceLastTurn[0].Changes,
+                Has.Some.Matches<string>(change => change?.Contains("Length") == true)
+            );
             Assert.That(observed.UndoneSelfEditsCount, Is.Null);
         });
     }
@@ -226,8 +283,9 @@ public sealed class AgentHistoryOriginTests
     {
         (Scene scene, EditViewModel editor, _) = await CreateSceneAsync("Undone self edit");
         await using AgentHostEndpoint endpoint = CreateEndpoint();
-        (BeutlAgentWorkspaceHost workspace, AgentTabTestBridge bridge, AgentRuntimeManager runtime) =
-            CreateWorkspace(endpoint);
+        (BeutlAgentWorkspaceHost workspace, AgentTabTestBridge bridge, AgentRuntimeManager runtime) = CreateWorkspace(
+            endpoint
+        );
         await using var ownedRuntime = runtime;
         var provider = workspace.GetProviders().Single(item => item.Id == "codex");
         string projectPath = scene.FindHierarchicalParent<Project>()!.Uri!.LocalPath;
@@ -238,24 +296,35 @@ public sealed class AgentHistoryOriginTests
             observed = request.Context;
             return Task.CompletedTask;
         };
-        var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
-            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        var callbacks = new AgentTurnCallbacks(
+            _ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())
+        );
 
         using (HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(thread.Id)))
         {
-            editor.HistoryManager.ExecuteInTransaction(
-                () => scene.Name.Value = "Renamed by the agent", "Agent rename");
+            editor.HistoryManager.ExecuteInTransaction(() => scene.Name.Value = "Renamed by the agent", "Agent rename");
         }
         Assert.That(editor.HistoryManager.Undo(), Is.True, "The user undid the agent's edit.");
 
-        await workspace.RunTurnAsync(editor, projectPath, provider,
-            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Next"), callbacks, CancellationToken.None);
+        await workspace.RunTurnAsync(
+            editor,
+            projectPath,
+            provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Next"),
+            callbacks,
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(observed!.UndoneSelfEditsCount, Is.EqualTo(1));
-            Assert.That(observed.EditsSinceLastTurn, Is.Null,
-                "With the agent's edit undone there is no self anchor; unrelated older history must not be listed.");
+            Assert.That(
+                observed.EditsSinceLastTurn,
+                Is.Null,
+                "With the agent's edit undone there is no self anchor; unrelated older history must not be listed."
+            );
         });
     }
 
@@ -264,8 +333,9 @@ public sealed class AgentHistoryOriginTests
     {
         (Scene scene, EditViewModel editor, Element element) = await CreateSceneAsync("Pending edits");
         await using AgentHostEndpoint endpoint = CreateEndpoint();
-        (BeutlAgentWorkspaceHost workspace, AgentTabTestBridge bridge, AgentRuntimeManager runtime) =
-            CreateWorkspace(endpoint);
+        (BeutlAgentWorkspaceHost workspace, AgentTabTestBridge bridge, AgentRuntimeManager runtime) = CreateWorkspace(
+            endpoint
+        );
         await using var ownedRuntime = runtime;
         var provider = workspace.GetProviders().Single(item => item.Id == "codex");
         string projectPath = scene.FindHierarchicalParent<Project>()!.Uri!.LocalPath;
@@ -276,16 +346,27 @@ public sealed class AgentHistoryOriginTests
             observed = request.Context;
             return Task.CompletedTask;
         };
-        var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
-            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        var callbacks = new AgentTurnCallbacks(
+            _ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())
+        );
 
-        await workspace.RunTurnAsync(editor, projectPath, provider,
-            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "First"), callbacks, CancellationToken.None);
+        await workspace.RunTurnAsync(
+            editor,
+            projectPath,
+            provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "First"),
+            callbacks,
+            CancellationToken.None
+        );
 
         using (HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(thread.Id)))
         {
             editor.HistoryManager.ExecuteInTransaction(
-                () => element.Start.Value = MediaTime.FromSeconds(2), "Agent retime");
+                () => element.Start.Value = MediaTime.FromSeconds(2),
+                "Agent retime"
+            );
         }
 
         // A user edit still waiting for its debounce, then a gesture that is still open.
@@ -297,25 +378,37 @@ public sealed class AgentHistoryOriginTests
 
         try
         {
-            await workspace.RunTurnAsync(editor, projectPath, provider,
-                new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Second"), callbacks, CancellationToken.None);
+            await workspace.RunTurnAsync(
+                editor,
+                projectPath,
+                provider,
+                new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Second"),
+                callbacks,
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
                 IReadOnlyList<AgentManualEditSummary> edits = observed!.EditsSinceLastTurn!;
-                Assert.That(edits, Has.Count.EqualTo(2),
-                    "The waiting edit and the open gesture are both outside the agent's last edit.");
+                Assert.That(
+                    edits,
+                    Has.Count.EqualTo(2),
+                    "The waiting edit and the open gesture are both outside the agent's last edit."
+                );
                 Assert.That(edits.Select(edit => edit.OriginKind), Is.All.EqualTo("user"));
-                Assert.That(edits[0].Changes,
-                    Has.Some.Matches<string>(change => change?.Contains("Length") == true));
-                Assert.That(edits[1].Name, Is.EqualTo("Pending edit"),
-                    "An uncommitted transaction has no name yet.");
-                Assert.That(edits[1].Changes,
-                    Has.Some.Matches<string>(change => change?.Contains("Start") == true));
-                Assert.That(editor.HistoryManager.IsEditing, Is.True,
-                    "Reading the context must not complete the open gesture.");
-                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCountBefore),
-                    "Reading the context must not commit the pending edits.");
+                Assert.That(edits[0].Changes, Has.Some.Matches<string>(change => change?.Contains("Length") == true));
+                Assert.That(edits[1].Name, Is.EqualTo("Pending edit"), "An uncommitted transaction has no name yet.");
+                Assert.That(edits[1].Changes, Has.Some.Matches<string>(change => change?.Contains("Start") == true));
+                Assert.That(
+                    editor.HistoryManager.IsEditing,
+                    Is.True,
+                    "Reading the context must not complete the open gesture."
+                );
+                Assert.That(
+                    editor.HistoryManager.UndoCount,
+                    Is.EqualTo(undoCountBefore),
+                    "Reading the context must not commit the pending edits."
+                );
             });
         }
         finally
@@ -328,16 +421,25 @@ public sealed class AgentHistoryOriginTests
     public async Task Capture_context_reports_a_manual_edit_that_replaced_an_undone_agent_edit()
     {
         (Scene scene, EditViewModel editor, Element element) = await CreateSceneAsync("Replaced self edit");
-        Assert.That(editor.HistoryManager.GetUndoTransactionsSnapshot().Single().DisplayName,
-            Is.EqualTo("Set up the scene"), "The user's earlier edit predates the agent's work.");
+        Assert.That(
+            editor.HistoryManager.GetUndoTransactionsSnapshot().Single().DisplayName,
+            Is.EqualTo("Set up the scene"),
+            "The user's earlier edit predates the agent's work."
+        );
         await using AgentHostEndpoint endpoint = CreateEndpoint();
         await endpoint.StartAsync();
-        (BeutlAgentWorkspaceHost workspace, AgentTabTestBridge bridge, AgentRuntimeManager runtime) =
-            CreateWorkspace(endpoint);
+        (BeutlAgentWorkspaceHost workspace, AgentTabTestBridge bridge, AgentRuntimeManager runtime) = CreateWorkspace(
+            endpoint
+        );
         await using var ownedRuntime = runtime;
         var provider = workspace.GetProviders().Single(item => item.Id == "codex");
         string projectPath = scene.FindHierarchicalParent<Project>()!.Uri!.LocalPath;
-        var thread = await runtime.CreateThreadAsync(projectPath, provider, "Replaced", workspace.DefaultPermissionMode);
+        var thread = await runtime.CreateThreadAsync(
+            projectPath,
+            provider,
+            "Replaced",
+            workspace.DefaultPermissionMode
+        );
         AgentContextSnapshot? observed = null;
         bool firstTurn = true;
         bridge.Script = async (request, cancellationToken) =>
@@ -348,94 +450,144 @@ public sealed class AgentHistoryOriginTests
 
             firstTurn = false;
             await using McpClient agentClient = await ConnectAsync(endpoint.EndpointUri!, endpoint.Token, thread.Id);
-            Success(await agentClient.CallToolAsync("apply_edit", RetimeArguments(scene, element, 2),
-                cancellationToken: cancellationToken));
+            Success(
+                await agentClient.CallToolAsync(
+                    "apply_edit",
+                    RetimeArguments(scene, element, 2),
+                    cancellationToken: cancellationToken
+                )
+            );
         };
-        var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
-            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        var callbacks = new AgentTurnCallbacks(
+            _ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())
+        );
 
-        await workspace.RunTurnAsync(editor, projectPath, provider,
-            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "First"), callbacks, CancellationToken.None);
-        Assert.That(editor.HistoryManager.GetUndoTransactionsSnapshot()[^1].Origin.Kind,
-            Is.EqualTo(HistoryOriginKind.AgentTurn));
+        await workspace.RunTurnAsync(
+            editor,
+            projectPath,
+            provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "First"),
+            callbacks,
+            CancellationToken.None
+        );
+        Assert.That(
+            editor.HistoryManager.GetUndoTransactionsSnapshot()[^1].Origin.Kind,
+            Is.EqualTo(HistoryOriginKind.AgentTurn)
+        );
 
         Assert.That(editor.HistoryManager.Undo(), Is.True, "The user undid the agent's edit.");
         element.Length.Value = MediaTime.FromSeconds(3);
         editor.HistoryManager.Commit("User length edit");
 
-        await workspace.RunTurnAsync(editor, projectPath, provider,
-            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Second"), callbacks, CancellationToken.None);
+        await workspace.RunTurnAsync(
+            editor,
+            projectPath,
+            provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Second"),
+            callbacks,
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(observed!.EditsSinceLastTurn, Has.Count.EqualTo(1),
-                "Only the branch that replaced the undone turn is outside work; older edits that predate the agent's last edit are not.");
+            Assert.That(
+                observed!.EditsSinceLastTurn,
+                Has.Count.EqualTo(1),
+                "Only the branch that replaced the undone turn is outside work; older edits that predate the agent's last edit are not."
+            );
             Assert.That(observed.EditsSinceLastTurn![0].Name, Is.EqualTo("User length edit"));
             Assert.That(observed.EditsSinceLastTurn[0].OriginKind, Is.EqualTo("user"));
-            Assert.That(observed.EditsSinceLastTurn[0].Changes,
-                Has.Some.Matches<string>(change => change?.Contains("Length") == true));
-            Assert.That(observed.UndoneSelfEditsCount, Is.Null,
-                "The new manual edit cleared the redo stack, so only the branch remains.");
+            Assert.That(
+                observed.EditsSinceLastTurn[0].Changes,
+                Has.Some.Matches<string>(change => change?.Contains("Length") == true)
+            );
+            Assert.That(
+                observed.UndoneSelfEditsCount,
+                Is.Null,
+                "The new manual edit cleared the redo stack, so only the branch remains."
+            );
         });
     }
 
     private static async Task<(Scene Scene, EditViewModel Editor, Element Element)> CreateSceneAsync(string name)
     {
-        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(name, 640, 480, 24,
-            duration: MediaTime.FromSeconds(5));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            name,
+            640,
+            480,
+            24,
+            duration: MediaTime.FromSeconds(5)
+        );
         var element = new Element
         {
             Name = { Value = "Title" },
             Start = { Value = MediaTime.Zero },
-            Length = { Value = MediaTime.FromSeconds(2) }
+            Length = { Value = MediaTime.FromSeconds(2) },
         };
         scene.Children.Add(element);
         editor.HistoryManager.Commit("Set up the scene");
         return (scene, editor, element);
     }
 
-    private static (BeutlAgentWorkspaceHost Workspace, AgentTabTestBridge Bridge, AgentRuntimeManager Runtime)
-        CreateWorkspace(AgentHostEndpoint endpoint)
+    private static (
+        BeutlAgentWorkspaceHost Workspace,
+        AgentTabTestBridge Bridge,
+        AgentRuntimeManager Runtime
+    ) CreateWorkspace(AgentHostEndpoint endpoint)
     {
         string home = BeutlHomeIsolation.CurrentHome!;
         var bridge = new AgentTabTestBridge();
         var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
-        var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint,
-            new AiAgentConfig { CodexExecutablePath = { Value = Environment.ProcessPath! } }, home);
+        var workspace = new BeutlAgentWorkspaceHost(
+            runtime,
+            endpoint,
+            new AiAgentConfig { CodexExecutablePath = { Value = Environment.ProcessPath! } },
+            home
+        );
         return (workspace, bridge, runtime);
     }
 
-    private static AgentHostEndpoint CreateEndpoint()
-        => new(TestShell.Project, TestShell.Editor,
-            AvailablePort(), "test-token",
-            registryDirectory: Path.Combine(BeutlHomeIsolation.CurrentHome!,
-                "agent-history-origin-" + Guid.NewGuid().ToString("N")));
+    private static AgentHostEndpoint CreateEndpoint() =>
+        new(
+            TestShell.Project,
+            TestShell.Editor,
+            AvailablePort(),
+            "test-token",
+            registryDirectory: Path.Combine(
+                BeutlHomeIsolation.CurrentHome!,
+                "agent-history-origin-" + Guid.NewGuid().ToString("N")
+            )
+        );
 
-    private static Dictionary<string, object?> RetimeArguments(Scene scene, Element element, double seconds)
-        => new()
+    private static Dictionary<string, object?> RetimeArguments(Scene scene, Element element, double seconds) =>
+        new()
         {
             ["sceneId"] = scene.Id.Value.ToString("D"),
             ["schemaVersion"] = "1",
             ["patch"] = new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString("D"),
-                    [nameof(Element.Start)] = MediaTime.FromSeconds(seconds).ToTimeSpan().ToString("c")
-                })
-            }
+                ["Elements"] = new JsonArray(
+                    new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString("D"),
+                        [nameof(Element.Start)] = MediaTime.FromSeconds(seconds).ToTimeSpan().ToString("c"),
+                    }
+                ),
+            },
         };
 
-    private static Dictionary<string, object?> RenameArguments(Scene scene, string name)
-        => new()
+    private static Dictionary<string, object?> RenameArguments(Scene scene, string name) =>
+        new()
         {
             ["sceneId"] = scene.Id.Value.ToString("D"),
             ["schemaVersion"] = "1",
-            ["patch"] = new JsonObject { ["Name"] = name }
+            ["patch"] = new JsonObject { ["Name"] = name },
         };
 
-    private static Dictionary<string, object?> Target(Scene scene)
-        => new() { ["sceneId"] = scene.Id.Value.ToString("D") };
+    private static Dictionary<string, object?> Target(Scene scene) =>
+        new() { ["sceneId"] = scene.Id.Value.ToString("D") };
 
     private static Dictionary<string, object?> ReadHistoryArguments(Scene scene, bool sinceLastSelfEdit)
     {

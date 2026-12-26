@@ -1,6 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-
 using SkiaSharp;
 
 namespace Beutl.Media;
@@ -39,7 +38,10 @@ internal static class FreeTypeFonts
     [UnsafeAccessor(UnsafeAccessorKind.StaticMethod, Name = "GetObject")]
     private static extern SKFontManager GetObject(SKFontManager? type, nint handle);
 
-    [DllImport("libSkiaSharp", CallingConvention = CallingConvention.Cdecl,
-        EntryPoint = "sk_beutl_fontmgr_create_freetype")]
+    [DllImport(
+        "libSkiaSharp",
+        CallingConvention = CallingConvention.Cdecl,
+        EntryPoint = "sk_beutl_fontmgr_create_freetype"
+    )]
     private static extern nint CreateFreeTypeFontManager();
 }

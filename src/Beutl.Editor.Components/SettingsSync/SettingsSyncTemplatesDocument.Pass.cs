@@ -30,11 +30,13 @@ internal sealed partial class SettingsSyncTemplatesDocument
         private readonly TemplateScan _scan;
         private readonly CancellationToken _cancellationToken;
         private readonly ILogger _logger;
+
         // The index: a copy of the cloud's, patched, so that what this build does not know stays as it is.
         private readonly JsonObject _content;
         private readonly JsonObject _entries;
         private readonly Dictionary<string, TemplateEntry> _cloud;
         private readonly HashSet<string> _unreadable;
+
         // The entries this home kept at its last sync, and what it keeps after this one.
         private readonly IReadOnlyDictionary<string, TemplateEntry> _base;
         private readonly Dictionary<string, TemplateEntry> _home;
@@ -47,9 +49,13 @@ internal sealed partial class SettingsSyncTemplatesDocument
         private bool _limitReached;
 
         public SyncPass(
-            SettingsSyncTemplatesDocument document, SettingsSyncCompositeSession session, TemplateScan scan,
-            IReadOnlyDictionary<string, TemplateEntry> home, SettingsSyncRemoteDocument? remote,
-            CancellationToken cancellationToken)
+            SettingsSyncTemplatesDocument document,
+            SettingsSyncCompositeSession session,
+            TemplateScan scan,
+            IReadOnlyDictionary<string, TemplateEntry> home,
+            SettingsSyncRemoteDocument? remote,
+            CancellationToken cancellationToken
+        )
         {
             _session = session;
             _scan = scan;
@@ -136,7 +142,13 @@ internal sealed partial class SettingsSyncTemplatesDocument
         }
 
         private void DecideWithoutFile(
-            string key, string rest, TemplateFolder folder, FolderScan files, TemplateEntry? home, TemplateEntry? cloud)
+            string key,
+            string rest,
+            TemplateFolder folder,
+            FolderScan files,
+            TemplateEntry? home,
+            TemplateEntry? cloud
+        )
         {
             // A file that could not be read may be this template: an object template's file tells its id only when it
             // is read. The template is decided when the file can be read again.
@@ -153,9 +165,10 @@ internal sealed partial class SettingsSyncTemplatesDocument
                 // the meantime, and its part is then not deleted.
                 _entries.Remove(key);
                 _indexChanged = true;
-                string[] parts = cloud is null || cloud.Document == home.Document
-                    ? [home.Document]
-                    : [home.Document, cloud.Document];
+                string[] parts =
+                    cloud is null || cloud.Document == home.Document
+                        ? [home.Document]
+                        : [home.Document, cloud.Document];
                 _removals.Add(new Removal(key, parts));
                 return;
             }
@@ -175,9 +188,13 @@ internal sealed partial class SettingsSyncTemplatesDocument
             {
                 // The index before the first part, still empty: a server that counts the parts with every other
                 // document could otherwise take the parts and have no place left for the index that names them.
-                _revision = await _session.WriteAsync(
-                    null, new JsonObject { ["schema"] = Schema, [EntriesProperty] = new JsonObject() },
-                    _cancellationToken).ConfigureAwait(false);
+                _revision = await _session
+                    .WriteAsync(
+                        null,
+                        new JsonObject { ["schema"] = Schema, [EntriesProperty] = new JsonObject() },
+                        _cancellationToken
+                    )
+                    .ConfigureAwait(false);
             }
 
             foreach (Upload upload in _uploads)
@@ -248,7 +265,8 @@ internal sealed partial class SettingsSyncTemplatesDocument
                 long? revision = null;
                 if (exists)
                 {
-                    SettingsSyncRemoteDocument? remote = await _session.ReadPartAsync(name, _cancellationToken)
+                    SettingsSyncRemoteDocument? remote = await _session
+                        .ReadPartAsync(name, _cancellationToken)
                         .ConfigureAwait(false);
                     if (remote is not null)
                     {
@@ -298,7 +316,8 @@ internal sealed partial class SettingsSyncTemplatesDocument
             long revision = _revision!.Value;
             if (_indexChanged)
             {
-                revision = await _session.WriteAsync(revision, (JsonObject)_content.DeepClone(), _cancellationToken)
+                revision = await _session
+                    .WriteAsync(revision, (JsonObject)_content.DeepClone(), _cancellationToken)
                     .ConfigureAwait(false);
                 _revision = revision;
             }
@@ -368,24 +387,34 @@ internal sealed partial class SettingsSyncTemplatesDocument
             if (!folder.IsObject && !string.Equals(desired, cloud.Name, StringComparison.Ordinal))
             {
                 // A node template's name is its file's name, so one that is no file name here cannot be kept here.
-                _logger.LogWarning("The node template of the part {Part} has a name that is no file name here.", cloud.Document);
+                _logger.LogWarning(
+                    "The node template of the part {Part} has a name that is no file name here.",
+                    cloud.Document
+                );
                 return;
             }
 
             string? text = null;
             if (local is null || !cloud.HasTextOf(local))
             {
-                SettingsSyncRemoteDocument? part = await _session.ReadPartAsync(cloud.Document, _cancellationToken)
+                SettingsSyncRemoteDocument? part = await _session
+                    .ReadPartAsync(cloud.Document, _cancellationToken)
                     .ConfigureAwait(false);
                 // The answer may come after another account signed in, and the folders are the home's.
                 _session.EnsureCurrent();
-                if (part is null || !TryReadPartText(part.Content, out text)
-                                 || !string.Equals(HashOf(text), cloud.Hash, StringComparison.Ordinal))
+                if (
+                    part is null
+                    || !TryReadPartText(part.Content, out text)
+                    || !string.Equals(HashOf(text), cloud.Hash, StringComparison.Ordinal)
+                )
                 {
                     // Not the text the index names: the part is missing, from a newer build, or being replaced right
                     // now. The index changes when that is done, and the cycle after that reads the part again. Until
                     // then another try would read the same, so the pass still counts as applied.
-                    _logger.LogWarning("The part {Part} does not hold the text the index names; it is not written here.", cloud.Document);
+                    _logger.LogWarning(
+                        "The part {Part} does not hold the text the index names; it is not written here.",
+                        cloud.Document
+                    );
                     return;
                 }
             }
@@ -410,8 +439,13 @@ internal sealed partial class SettingsSyncTemplatesDocument
 
             // Kept before the rename, which may fail: the file holds the cloud's text either way.
             _home[key] = cloud.WithFile(local.Name);
-            if (string.Equals(local.Name, desired, StringComparison.Ordinal)
-                || (files.Names.Contains(desired) && !string.Equals(local.Name, desired, StringComparison.OrdinalIgnoreCase)))
+            if (
+                string.Equals(local.Name, desired, StringComparison.Ordinal)
+                || (
+                    files.Names.Contains(desired)
+                    && !string.Equals(local.Name, desired, StringComparison.OrdinalIgnoreCase)
+                )
+            )
             {
                 // Named as the cloud names it, or that name belongs to another file: this one keeps its own.
                 return;
@@ -468,7 +502,10 @@ internal sealed partial class SettingsSyncTemplatesDocument
                 // A node template's name is its key: under another name it would be another template.
                 if (!folder.IsObject)
                 {
-                    _logger.LogWarning("A file already has the name of the node template of the part {Part}.", PartName(folder.KeyPrefix + desired));
+                    _logger.LogWarning(
+                        "A file already has the name of the node template of the part {Part}.",
+                        PartName(folder.KeyPrefix + desired)
+                    );
                     return null;
                 }
             }

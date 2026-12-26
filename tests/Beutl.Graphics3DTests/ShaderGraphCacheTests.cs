@@ -47,29 +47,50 @@ public sealed class ShaderGraphCacheTests
             ShaderPassDescription invalid = change switch
             {
                 "constants" => pass with { Constants = [.. pass.Constants.AsSpan()[..4]] },
-                "buffer" => pass with { Bindings = [pass.Bindings[0] with { Resource = Named("short") }, pass.Bindings[1]] },
-                "access" => pass with { Bindings = [pass.Bindings[0] with { Access = ResourceAccess.ReadWrite }, pass.Bindings[1]] },
+                "buffer" => pass with
+                {
+                    Bindings = [pass.Bindings[0] with { Resource = Named("short") }, pass.Bindings[1]],
+                },
+                "access" => pass with
+                {
+                    Bindings = [pass.Bindings[0] with { Access = ResourceAccess.ReadWrite }, pass.Bindings[1]],
+                },
                 _ => pass with { Bindings = [pass.Bindings[0], pass.Bindings[1] with { Resource = Named("narrow") }] },
             };
             using ProgramCache<ShaderGraphPipeline> cache = ShaderGraphPipeline.CreateCache();
             Execute(graph, new(0, 0, 4, 4), cache: cache);
             long hits = cache.Statistics.Hits;
 
-            Assert.That(() => Execute(new ShaderGraphDescription(graph.Resources, [invalid], graph.Output), new(0, 0, 4, 4), cache: cache),
-                Throws.InstanceOf<Exception>().With.Message.Contains(message));
+            Assert.That(
+                () =>
+                    Execute(
+                        new ShaderGraphDescription(graph.Resources, [invalid], graph.Output),
+                        new(0, 0, 4, 4),
+                        cache: cache
+                    ),
+                Throws.InstanceOf<Exception>().With.Message.Contains(message)
+            );
             // A miss would throw the same message from the new pipeline's full validation.
-            Assert.That(cache.Statistics.Hits, Is.EqualTo(hits + 1), "The invalid pass reuses the valid one's pipeline.");
+            Assert.That(
+                cache.Statistics.Hits,
+                Is.EqualTo(hits + 1),
+                "The invalid pass reuses the valid one's pipeline."
+            );
         });
     }
 
-    private static readonly ShaderProgram s_write = ShaderProgram.Compute(new ShaderSource("""
-        #version 450
-        layout(local_size_x = 1) in;
-        layout(binding = 0, std430) readonly buffer Input { vec4 value[4]; } inputData;
-        layout(binding = 1, rgba16f) writeonly uniform image2D image;
-        layout(push_constant) uniform Scale { vec4 value; } scale;
-        void main() { imageStore(image, ivec2(gl_GlobalInvocationID.xy), inputData.value[gl_GlobalInvocationID.x] * scale.value); }
-        """));
+    private static readonly ShaderProgram s_write = ShaderProgram.Compute(
+        new ShaderSource(
+            """
+            #version 450
+            layout(local_size_x = 1) in;
+            layout(binding = 0, std430) readonly buffer Input { vec4 value[4]; } inputData;
+            layout(binding = 1, rgba16f) writeonly uniform image2D image;
+            layout(push_constant) uniform Scale { vec4 value; } scale;
+            void main() { imageStore(image, ivec2(gl_GlobalInvocationID.xy), inputData.value[gl_GlobalInvocationID.x] * scale.value); }
+            """
+        )
+    );
 
     [TestCase("Sharpen")]
     [TestCase("Bloom")]
@@ -87,16 +108,19 @@ public sealed class ShaderGraphCacheTests
                 {
                     "Sharpen" => new Sharpen(),
                     "Bloom" => new Bloom(),
-                    _ => new EdgeDetection()
+                    _ => new EdgeDetection(),
                 };
                 using var rectangle = new RectangleRenderNode(bounds, Brushes.Resource.White, null);
                 using var node = new GraphNode(rectangle, ShaderGraphEffectTests.Record(effect));
-                using var renderer = new RenderNodeRenderer(node, new()
-                {
-                    Intent = RenderIntent.Delivery,
-                    TargetDomain = bounds,
-                    CacheOptions = RenderCacheOptions.Disabled
-                });
+                using var renderer = new RenderNodeRenderer(
+                    node,
+                    new()
+                    {
+                        Intent = RenderIntent.Delivery,
+                        TargetDomain = bounds,
+                        CacheOptions = RenderCacheOptions.Disabled,
+                    }
+                );
                 long misses = renderer.ProgramCacheStatistics.Misses;
                 var watch = System.Diagnostics.Stopwatch.StartNew();
                 using RenderNodeRasterization result = renderer.Rasterize();
@@ -139,12 +163,15 @@ public sealed class ShaderGraphCacheTests
                 });
                 using var rectangle = new RectangleRenderNode(bounds, Brushes.Resource.White, null);
                 using var node = new GraphNode(rectangle, graph);
-                using var renderer = new RenderNodeRenderer(node, new()
-                {
-                    Intent = RenderIntent.Delivery,
-                    TargetDomain = bounds,
-                    CacheOptions = RenderCacheOptions.Disabled
-                });
+                using var renderer = new RenderNodeRenderer(
+                    node,
+                    new()
+                    {
+                        Intent = RenderIntent.Delivery,
+                        TargetDomain = bounds,
+                        CacheOptions = RenderCacheOptions.Disabled,
+                    }
+                );
                 long misses = renderer.ProgramCacheStatistics.Misses;
                 Assert.That(RenderRed(renderer), Is.EqualTo(red).Within(0.002));
                 if (red != 0.25f)
@@ -153,16 +180,19 @@ public sealed class ShaderGraphCacheTests
         });
     }
 
-    private static RenderNodeRenderer CreateBloomRenderer(Rect bounds, GraphNode node)
-        => new(node, new()
-        {
-            Intent = RenderIntent.Preview,
-            Purpose = RenderRequestPurpose.Frame,
-            TargetDomain = bounds,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+    private static RenderNodeRenderer CreateBloomRenderer(Rect bounds, GraphNode node) =>
+        new(
+            node,
+            new()
+            {
+                Intent = RenderIntent.Preview,
+                Purpose = RenderRequestPurpose.Frame,
+                TargetDomain = bounds,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
 
     [Test]
     public void ReleasingRetainedTargetsAlsoReleasesTheShaderGraphImages()
@@ -210,7 +240,11 @@ public sealed class ShaderGraphCacheTests
                 Assert.That(retainedPrograms, Is.GreaterThan(0));
                 Assert.That(renderer.RetainedShaderGraphImageBytes, Is.Zero);
                 Assert.That(renderer.ProgramCacheStatistics.RetainedPrograms, Is.Zero);
-                Assert.That(RenderRed(renderer), Is.EqualTo(red), "A renderer that outlives it compiles its programs again.");
+                Assert.That(
+                    RenderRed(renderer),
+                    Is.EqualTo(red),
+                    "A renderer that outlives it compiles its programs again."
+                );
             });
         });
     }
@@ -224,29 +258,38 @@ public sealed class ShaderGraphCacheTests
             Rect picture = new(0, 0, 120, 80);
             using var brush = (Brush.Resource)new SolidColorBrush(Colors.White).ToResource(CompositionContext.Default);
             using var rectangle = new RectangleRenderNode(picture, brush, null);
-            ShaderGraphDescription graph = ShaderGraphEffectTests.Record(new RepeatEffect
-            {
-                Columns = { Value = 100 },
-                Rows = { Value = 100 },
-                Spacing = { Value = new Size(80, 120) },
-            });
+            ShaderGraphDescription graph = ShaderGraphEffectTests.Record(
+                new RepeatEffect
+                {
+                    Columns = { Value = 100 },
+                    Rows = { Value = 100 },
+                    Spacing = { Value = new Size(80, 120) },
+                }
+            );
             Rect region = new(-4000, -4000, 8000, 8000);
             Assert.That(graph.ClampWorkingScale(picture, 1, default, required: region), Is.LessThan(1));
             using var node = new GraphNode(rectangle, graph);
-            using var renderer = new RenderNodeRenderer(node, new()
-            {
-                Intent = RenderIntent.Preview,
-                Purpose = RenderRequestPurpose.Frame,
-                TargetDomain = region,
-                RequestedRegion = region,
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = new RenderCacheOptions(true, RenderCacheRules.Create(int.MaxValue, 1))
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new()
+                {
+                    Intent = RenderIntent.Preview,
+                    Purpose = RenderRequestPurpose.Frame,
+                    TargetDomain = region,
+                    RequestedRegion = region,
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = new RenderCacheOptions(true, RenderCacheRules.Create(int.MaxValue, 1)),
+                }
+            );
             WarmCache(renderer);
             Assert.That(node.Cache.IsCached, Is.True);
             RenderRed(renderer);
-            Assert.That(renderer.LastExecutionStatistics.ShaderStageExecutions, Is.Zero, "The next frame takes what was kept.");
+            Assert.That(
+                renderer.LastExecutionStatistics.ShaderStageExecutions,
+                Is.Zero,
+                "The next frame takes what was kept."
+            );
         });
     }
 
@@ -259,15 +302,18 @@ public sealed class ShaderGraphCacheTests
             using var brush = (Brush.Resource)new SolidColorBrush(Colors.White).ToResource(CompositionContext.Default);
             using var rectangle = new RectangleRenderNode(bounds, brush, null);
             using var node = new GraphNode(rectangle, ShaderGraphSpecializationTests.Color(0.25f));
-            using var renderer = new RenderNodeRenderer(node, new()
-            {
-                Intent = RenderIntent.Preview,
-                Purpose = RenderRequestPurpose.Frame,
-                TargetDomain = bounds,
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Enabled
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new()
+                {
+                    Intent = RenderIntent.Preview,
+                    Purpose = RenderRequestPurpose.Frame,
+                    TargetDomain = bounds,
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Enabled,
+                }
+            );
             WarmCache(renderer);
             Assert.That(node.Cache.IsCached, Is.True);
             Assert.That(RenderRed(renderer), Is.EqualTo(0.25f));
@@ -289,15 +335,20 @@ public sealed class ShaderGraphCacheTests
             using var brush = (Brush.Resource)new SolidColorBrush(Colors.White).ToResource(CompositionContext.Default);
             using var rectangle = new RectangleRenderNode(bounds, brush, null);
             using var node = new GraphNode(rectangle, History(0.75));
-            using var renderer = new RenderNodeRenderer(node, new()
-            {
-                Intent = RenderIntent.Preview,
-                Purpose = RenderRequestPurpose.Frame,
-                TargetDomain = bounds,
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Enabled,
-            }, targetFactory: null, programCaches: RenderProgramCaches.Create());
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new()
+                {
+                    Intent = RenderIntent.Preview,
+                    Purpose = RenderRequestPurpose.Frame,
+                    TargetDomain = bounds,
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Enabled,
+                },
+                targetFactory: null,
+                programCaches: RenderProgramCaches.Create()
+            );
             WarmCache(renderer);
             Assert.That(RenderRed(renderer), Is.EqualTo(0.75f).Within(0.002));
             Assert.That(node.Cache.IsCached, Is.True);
@@ -311,16 +362,17 @@ public sealed class ShaderGraphCacheTests
             // Update and display; the display pass renders straight into the output.
             Assert.That(renderer.ProgramCacheStatistics.Creations, Is.EqualTo(2));
 
-            static ShaderGraphDescription Color(ColorEncoding encoding) => ShaderGraphBuilder.Build(encoding, static (graph, color) =>
-            {
-                ShaderImage output = graph.Image2D("encoded", graph.Source);
-                graph.Fullscreen("paint", ShaderGraphTests.ColorProgram, pass =>
+            static ShaderGraphDescription Color(ColorEncoding encoding) =>
+                ShaderGraphBuilder.Build(encoding, static (graph, color) =>
                 {
-                    pass.PushConstants(new System.Numerics.Vector4(0.5f, 0, 0, 1));
-                    pass.ColorAttachment(0, output);
+                    ShaderImage output = graph.Image2D("encoded", graph.Source);
+                    graph.Fullscreen("paint", ShaderGraphTests.ColorProgram, pass =>
+                    {
+                        pass.PushConstants(new System.Numerics.Vector4(0.5f, 0, 0, 1));
+                        pass.ColorAttachment(0, output);
+                    });
+                    return graph.Output(output, color);
                 });
-                return graph.Output(output, color);
-            });
             ShaderGraphDescription linear = Color(ColorEncoding.LinearStraight);
             ShaderGraphDescription srgb = Color(ColorEncoding.SrgbStraight);
             Assert.That(linear.StructuralIdentity, Is.EqualTo(srgb.StructuralIdentity));
@@ -353,7 +405,9 @@ public sealed class ShaderGraphCacheTests
             {
                 node.SetGraph(Chain(2, partial: true, offset));
                 using CompiledRenderRequest partial = Compile(region);
-                RenderFragmentReference graph = partial.Graph.Fragments.Single(f => f.Kind == RenderFragmentKind.ShaderGraph);
+                RenderFragmentReference graph = partial.Graph.Fragments.Single(f =>
+                    f.Kind == RenderFragmentKind.ShaderGraph
+                );
                 RequiredRegion required = partial.Regions.GetFragmentRequirement(graph.Inputs[0]);
                 Assert.That(required.IsFull, Is.False);
                 Assert.That(required.Resolve(bounds).Width, Is.LessThan(bounds.Width));
@@ -364,22 +418,44 @@ public sealed class ShaderGraphCacheTests
                 PixelRect selected = PixelRect.FromRect(region.Translate(-bounds.Position), scale);
                 // Fractional target translation gives the request clip partially covered edge pixels.
                 for (int y = selected.Y + 1; y < selected.Bottom - 1; y++)
-                    for (int x = selected.X + 1; x < selected.Right - 1; x++)
-                        for (int channel = 0; channel < 4; channel++)
-                        {
-                            int index = (y * target.Width + x) * 4 + channel;
-                            Assert.That((float)BitConverter.UInt16BitsToHalf(partialPixels[index]),
-                                Is.EqualTo((float)BitConverter.UInt16BitsToHalf(fullPixels[index])).Within(0.002));
-                        }
+                for (int x = selected.X + 1; x < selected.Right - 1; x++)
+                for (int channel = 0; channel < 4; channel++)
+                {
+                    int index = (y * target.Width + x) * 4 + channel;
+                    Assert.That(
+                        (float)BitConverter.UInt16BitsToHalf(partialPixels[index]),
+                        Is.EqualTo((float)BitConverter.UInt16BitsToHalf(fullPixels[index])).Within(0.002)
+                    );
+                }
             }
             Assert.That(programs.Statistics.Creations, Is.EqualTo(2));
 
-            CompiledRenderRequest Compile(Rect? required) => Graphics3DTestHelpers.Compile(node,
-                new(RenderIntent.Preview, RenderRequestPurpose.Frame, targetDomain: bounds, requestedRegion: required,
-                    outputScale: scale, maxWorkingScale: scale, cachePolicy: RenderCacheOptions.Disabled));
-            ushort[] Draw(CompiledRenderRequest request) => Graphics3DTestHelpers.ExecuteIntoPool(pool, request, bounds,
-                request.Request.Options.RequestedRegion ?? bounds, scale, scale, translateToTarget: true,
-                createExecutor: targets => new RenderRequestExecutor(targets, graphProgramCache: programs)).Pixels;
+            CompiledRenderRequest Compile(Rect? required) =>
+                Graphics3DTestHelpers.Compile(
+                    node,
+                    new(
+                        RenderIntent.Preview,
+                        RenderRequestPurpose.Frame,
+                        targetDomain: bounds,
+                        requestedRegion: required,
+                        outputScale: scale,
+                        maxWorkingScale: scale,
+                        cachePolicy: RenderCacheOptions.Disabled
+                    )
+                );
+            ushort[] Draw(CompiledRenderRequest request) =>
+                Graphics3DTestHelpers
+                    .ExecuteIntoPool(
+                        pool,
+                        request,
+                        bounds,
+                        request.Request.Options.RequestedRegion ?? bounds,
+                        scale,
+                        scale,
+                        translateToTarget: true,
+                        createExecutor: targets => new RenderRequestExecutor(targets, graphProgramCache: programs)
+                    )
+                    .Pixels;
         });
     }
 
@@ -388,7 +464,10 @@ public sealed class ShaderGraphCacheTests
     [TestCase(0.75f)]
     public void SourceRegionAtTheDimensionLimitCoversTranslatedExecution(float phase)
     {
-        if (GpuTestEnvironment.EnsureAvailable().MaxAttachmentDimension < BufferDimensionBudget.EngineCeiling.MaxDimension)
+        if (
+            GpuTestEnvironment.EnsureAvailable().MaxAttachmentDimension
+            < BufferDimensionBudget.EngineCeiling.MaxDimension
+        )
             Assert.Ignore("This device cannot exercise the engine's full dimension limit.");
 
         GpuTestEnvironment.InvokeOnRenderThread(() =>
@@ -402,10 +481,15 @@ public sealed class ShaderGraphCacheTests
             using var pool = new RenderTargetPool(factory: null);
             using ProgramCache<ShaderGraphPipeline> programs = ShaderGraphPipeline.CreateCache();
             using CompiledRenderRequest partial = Compile(region);
-            RenderFragmentReference graph = partial.Graph.Fragments.Single(f => f.Kind == RenderFragmentKind.ShaderGraph);
+            RenderFragmentReference graph = partial.Graph.Fragments.Single(f =>
+                f.Kind == RenderFragmentKind.ShaderGraph
+            );
             float density = description.ClampWorkingScale(bounds, graph.EffectiveScale.Value, -region.Position);
             // Fractional phases must exercise the execution-time density reduction in the review finding.
-            Assert.That(density, phase == 0 ? Is.EqualTo(graph.EffectiveScale.Value) : Is.LessThan(graph.EffectiveScale.Value));
+            Assert.That(
+                density,
+                phase == 0 ? Is.EqualTo(graph.EffectiveScale.Value) : Is.LessThan(graph.EffectiveScale.Value)
+            );
             Rect required = partial.Regions.GetFragmentRequirement(graph.Inputs[0]).Resolve(bounds);
             Assert.That(required.Width, Is.LessThan(bounds.Width / 2));
             using CompiledRenderRequest full = Compile(null);
@@ -415,19 +499,39 @@ public sealed class ShaderGraphCacheTests
             // Fractional origins can allocate an extra row/column outside the requested logical rectangle.
             int width = PixelRect.FromRect(region, 1).Width;
             for (int y = 0; y < (int)region.Height; y++)
-                for (int x = 0; x < (int)region.Width; x++)
-                {
-                    int offset = (y * width + x) * 4;
-                    Assert.That(actual.Skip(offset).Take(4), Is.EqualTo(expected.Skip(offset).Take(4)).Within(0.002));
-                }
+            for (int x = 0; x < (int)region.Width; x++)
+            {
+                int offset = (y * width + x) * 4;
+                Assert.That(actual.Skip(offset).Take(4), Is.EqualTo(expected.Skip(offset).Take(4)).Within(0.002));
+            }
 
-            CompiledRenderRequest Compile(Rect? requested) => Graphics3DTestHelpers.Compile(node,
-                new(RenderIntent.Preview, RenderRequestPurpose.Frame, targetDomain: bounds, requestedRegion: requested,
-                    outputScale: 1, maxWorkingScale: 1, cachePolicy: RenderCacheOptions.Disabled));
-            float[] Draw(CompiledRenderRequest request) => Graphics3DTestHelpers.ExecuteIntoPool(pool, request, region,
-                region, 1, 1, translateToTarget: true,
-                createExecutor: targets => new RenderRequestExecutor(targets, graphProgramCache: programs)).Pixels
-                .Select(v => (float)BitConverter.UInt16BitsToHalf(v)).ToArray();
+            CompiledRenderRequest Compile(Rect? requested) =>
+                Graphics3DTestHelpers.Compile(
+                    node,
+                    new(
+                        RenderIntent.Preview,
+                        RenderRequestPurpose.Frame,
+                        targetDomain: bounds,
+                        requestedRegion: requested,
+                        outputScale: 1,
+                        maxWorkingScale: 1,
+                        cachePolicy: RenderCacheOptions.Disabled
+                    )
+                );
+            float[] Draw(CompiledRenderRequest request) =>
+                Graphics3DTestHelpers
+                    .ExecuteIntoPool(
+                        pool,
+                        request,
+                        region,
+                        region,
+                        1,
+                        1,
+                        translateToTarget: true,
+                        createExecutor: targets => new RenderRequestExecutor(targets, graphProgramCache: programs)
+                    )
+                    .Pixels.Select(v => (float)BitConverter.UInt16BitsToHalf(v))
+                    .ToArray();
         });
     }
 
@@ -440,7 +544,8 @@ public sealed class ShaderGraphCacheTests
 
     private static void WarmCache(RenderNodeRenderer renderer)
     {
-        for (int i = 0; i <= RenderNodeCache.StableRequestCount; i++) RenderRed(renderer);
+        for (int i = 0; i <= RenderNodeCache.StableRequestCount; i++)
+            RenderRed(renderer);
     }
 
     private sealed class GraphNode(RenderNode source, ShaderGraphDescription graph) : RenderNode
@@ -456,7 +561,7 @@ public sealed class ShaderGraphCacheTests
             MarkChanged();
         }
 
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.ShaderGraph(context.RecordNode(_children[0], []).Single(), _graph));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(context.ShaderGraph(context.RecordNode(_children[0], []).Single(), _graph));
     }
 }

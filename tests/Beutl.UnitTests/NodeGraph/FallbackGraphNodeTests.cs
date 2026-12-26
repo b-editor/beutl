@@ -46,7 +46,7 @@ public class FallbackGraphNodeTests
             Name = { Value = "Unavailable" },
             Position = { Value = (120, 80) },
             IsExpanded = { Value = false },
-            EditorSize = { Value = new(275.5, 192) }
+            EditorSize = { Value = new(275.5, 192) },
         };
         var output = new OutputNode();
         var graph = new GraphModel();
@@ -55,7 +55,8 @@ public class FallbackGraphNodeTests
         JsonObject json = CoreSerializer.SerializeToJsonObject(graph);
         JsonObject payload = json["Nodes"]![0]!.AsObject();
         payload["$type"] = MissingType;
-        if (failed) payload.WriteDiscriminator(typeof(UnreadableDisplayNode));
+        if (failed)
+            payload.WriteDiscriminator(typeof(UnreadableDisplayNode));
         payload["PluginPayload"] = new JsonObject { ["Unknown"] = 42 };
         JsonNode original = payload.DeepClone();
 
@@ -68,8 +69,14 @@ public class FallbackGraphNodeTests
             Assert.That(fallback.Position.Value, Is.EqualTo(source.Position.Value));
             Assert.That(fallback.EditorSize.Value, Is.EqualTo(source.EditorSize.Value));
             Assert.That(fallback.IsExpanded.Value, Is.False);
-            Assert.That(fallback.Reason, Is.EqualTo(failed ? FallbackReason.DeserializationFailed : FallbackReason.TypeNotFound));
-            Assert.That(JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(restored)["Nodes"]![0], original), Is.True);
+            Assert.That(
+                fallback.Reason,
+                Is.EqualTo(failed ? FallbackReason.DeserializationFailed : FallbackReason.TypeNotFound)
+            );
+            Assert.That(
+                JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(restored)["Nodes"]![0], original),
+                Is.True
+            );
             Assert.That(restored.AllConnections.Single().Output.Value.Id, Is.EqualTo(source.Value.Id.Value));
         });
         using var snapshot = new GraphSnapshot();
@@ -130,7 +137,8 @@ public class FallbackGraphNodeTests
         var graph = new GraphModel();
         var listNode = new ExpressionNode();
         graph.Nodes.Add(listNode);
-        var ids = Enumerable.Range(0, 3)
+        var ids = Enumerable
+            .Range(0, 3)
             .Select(i => graph.Connect(listNode.InputPort, NodeGraphTestHelpers.Source(graph, i)).Id.Value)
             .ToArray();
         listNode.InputPort.MoveConnection(2, 0);
@@ -170,7 +178,11 @@ public class FallbackGraphNodeTests
             Assert.That(ListReferences(savedNode).Select(item => item!.GetValue<Guid>()), Is.EqualTo(surviving));
             Assert.That(JsonNode.DeepEquals(savedNode["$type"], node["$type"]), Is.True);
             Assert.That(JsonNode.DeepEquals(savedNode["PluginPayload"], node["PluginPayload"]), Is.True);
-            Assert.That(JsonNode.DeepEquals(fallback.Json, node), Is.True, "Editing the graph preserves the original fallback JSON.");
+            Assert.That(
+                JsonNode.DeepEquals(fallback.Json, node),
+                Is.True,
+                "Editing the graph preserves the original fallback JSON."
+            );
             Assert.That(savedNode["Position"]!.GetValue<string>(), Is.EqualTo(failed ? "0,0" : "45,65"));
         });
         GraphModel reopened = ElementGraph(CoreSerializer.RestoreFromUri<Scene>(sceneUri));
@@ -179,7 +191,10 @@ public class FallbackGraphNodeTests
 
         Assert.That(history.History.Undo(), Is.True);
         CoreSerializer.StoreToUri(scene, sceneUri);
-        Assert.That(JsonNode.DeepEquals(ListReferences(FirstNode(ReadElement(elementPath))), ListReferences(node)), Is.True);
+        Assert.That(
+            JsonNode.DeepEquals(ListReferences(FirstNode(ReadElement(elementPath))), ListReferences(node)),
+            Is.True
+        );
         Assert.That(history.History.Redo(), Is.True);
         if (!failed)
         {
@@ -233,8 +248,11 @@ public class FallbackGraphNodeTests
             else
             {
                 JsonObject saved = CoreSerializer.SerializeToJsonObject(graph);
-                Assert.That(ListReferences(saved[nameof(GraphModel.Nodes)]![0]!.AsObject()), Is.Empty,
-                    "A cut still persists after the connection has been collected.");
+                Assert.That(
+                    ListReferences(saved[nameof(GraphModel.Nodes)]![0]!.AsObject()),
+                    Is.Empty,
+                    "A cut still persists after the connection has been collected."
+                );
             }
         });
         GC.KeepAlive(graph);
@@ -300,7 +318,10 @@ public class FallbackGraphNodeTests
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (WeakReference Node, WeakReference Connection) RemoveAndClearHistory(
-        GraphModel graph, HistoryHarness history, bool deleteNode)
+        GraphModel graph,
+        HistoryHarness history,
+        bool deleteNode
+    )
     {
         GraphNode node = graph.Nodes[0];
         Connection connection = graph.AllConnections.Single();
@@ -317,17 +338,20 @@ public class FallbackGraphNodeTests
 
     private static JsonObject ReadElement(string path) => JsonNode.Parse(File.ReadAllText(path))!.AsObject();
 
-    private static JsonObject FirstNode(JsonObject element)
-        => element[nameof(Element.Objects)]![0]![nameof(NodeGraphDrawable.Model)]![nameof(GraphModel.Nodes)]![0]!.AsObject();
+    private static JsonObject FirstNode(JsonObject element) =>
+        element[nameof(Element.Objects)]![0]![nameof(NodeGraphDrawable.Model)]![nameof(GraphModel.Nodes)]![
+            0
+        ]!.AsObject();
 
-    private static JsonArray ListReferences(JsonObject node)
-        => node[nameof(GraphNode.Items)]![0]![nameof(IListPort.Connections)]!.AsArray();
+    private static JsonArray ListReferences(JsonObject node) =>
+        node[nameof(GraphNode.Items)]![0]![nameof(IListPort.Connections)]!.AsArray();
 
-    private static GraphModel ElementGraph(Scene scene)
-        => scene.Children.Single().Objects.OfType<NodeGraphDrawable>().Single().Model.Value!;
+    private static GraphModel ElementGraph(Scene scene) =>
+        scene.Children.Single().Objects.OfType<NodeGraphDrawable>().Single().Model.Value!;
 }
 
 public partial class UnreadableDisplayNode : GraphNode
 {
-    public override void Deserialize(ICoreSerializationContext context) => throw new InvalidOperationException("Invalid node payload.");
+    public override void Deserialize(ICoreSerializationContext context) =>
+        throw new InvalidOperationException("Invalid node payload.");
 }

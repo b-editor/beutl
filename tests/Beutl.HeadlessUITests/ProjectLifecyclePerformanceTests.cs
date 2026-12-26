@@ -27,21 +27,33 @@ public class ProjectLifecyclePerformanceTests
             config.GitExecutablePath.Value = null;
             config.UseLfsWhenAvailable.Value = false;
             config.AutoCommitOnClose.Value = true;
-            if (trackHistory && (await TestShell.VersionControl.GetAvailabilityAsync(CancellationToken.None)).State
-                != GitAvailabilityState.Installed)
+            if (
+                trackHistory
+                && (await TestShell.VersionControl.GetAvailabilityAsync(CancellationToken.None)).State
+                    != GitAvailabilityState.Installed
+            )
             {
                 Assert.Ignore("Git is unavailable.");
             }
 
-            string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"lifecycle-{trackHistory}-{Guid.NewGuid():N}");
-            Project project = (await TestShell.Project.CreateProject(1920, 1080, new Rational(30), 44100, "Empty", location))!;
+            string location = Path.Combine(
+                BeutlHomeIsolation.CurrentHome!,
+                $"lifecycle-{trackHistory}-{Guid.NewGuid():N}"
+            );
+            Project project = (
+                await TestShell.Project.CreateProject(1920, 1080, new Rational(30), 44100, "Empty", location)
+            )!;
             Assert.That(project, Is.Not.Null);
             Assert.That(TestShell.Editor.TabItems.Count, Is.EqualTo(1));
             string file = project.Uri!.LocalPath;
             if (trackHistory)
             {
-                Assert.That(await GitTestSupport.InitializeCurrentProjectAsync(project,
-                    _ => Task.FromResult<GitIdentity?>(new("Lifecycle Test", "lifecycle@example.invalid"))), Is.True);
+                Assert.That(
+                    await GitTestSupport.InitializeCurrentProjectAsync(project, _ =>
+                        Task.FromResult<GitIdentity?>(new("Lifecycle Test", "lifecycle@example.invalid"))
+                    ),
+                    Is.True
+                );
             }
 
             await TestShell.Project.CloseProjectAsync();

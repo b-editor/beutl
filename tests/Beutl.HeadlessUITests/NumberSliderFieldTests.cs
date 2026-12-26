@@ -26,7 +26,12 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class NumberSliderFieldTests
 {
-    private static readonly object[] s_themes = [ThemeVariant.Light, ThemeVariant.Dark, FluentAvaloniaTheme.HighContrastTheme];
+    private static readonly object[] s_themes =
+    [
+        ThemeVariant.Light,
+        ThemeVariant.Dark,
+        FluentAvaloniaTheme.HighContrastTheme,
+    ];
 
     [AvaloniaTest]
     public void In_the_panel_every_number_takes_a_drag_and_is_a_slider_where_it_has_a_range()
@@ -43,7 +48,9 @@ public class NumberSliderFieldTests
             Assert.That(HasRange(pen.Thickness, pen), Is.False, "A range with no real end.");
             Assert.That(HasRange(scene.RenderWidth, scene), Is.False, "Thousands of steps.");
             Assert.That(HasRange(shape.Width, shape), Is.False, "No range at all.");
-            foreach (EditorSurface surface in new[] { EditorSurface.Node, EditorSurface.Settings, EditorSurface.ListItem })
+            foreach (
+                EditorSurface surface in new[] { EditorSurface.Node, EditorSurface.Settings, EditorSurface.ListItem }
+            )
                 Assert.That(TakesADrag(grading.Temperature, grading, surface), Is.False, surface.ToString());
         });
     }
@@ -91,7 +98,13 @@ public class NumberSliderFieldTests
             Background = null,
             Opacity = 1,
         };
-        var window = new Window { Content = slider, Width = 200, Height = 24, Background = Brushes.Black };
+        var window = new Window
+        {
+            Content = slider,
+            Width = 200,
+            Height = 24,
+            Background = Brushes.Black,
+        };
         try
         {
             Beutl.Controls.ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
@@ -102,7 +115,8 @@ public class NumberSliderFieldTests
             (byte[] pixels, int rowBytes, _) = HeadlessTestHelpers.CaptureFramePixels(window);
             Assert.That(
                 Enumerable.Range(0, 200).Select(x => pixels[(rowBytes * 12) + (x * 4) + 1]),
-                Has.All.LessThan(40));
+                Has.All.LessThan(40)
+            );
         }
         finally
         {
@@ -115,8 +129,13 @@ public class NumberSliderFieldTests
     public void A_slider_beside_the_box_keeps_a_range_too_wide_for_a_box_to_show()
     {
         var scene = new Scene3D();
-        using var model = new NumberEditorViewModel<float>(new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)scene.RenderWidth, scene));
-        var editor = new NumberSliderEditor<float> { Theme = (ControlTheme)Application.Current!.FindResource("NumberSliderEditorTheme")! };
+        using var model = new NumberEditorViewModel<float>(
+            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)scene.RenderWidth, scene)
+        );
+        var editor = new NumberSliderEditor<float>
+        {
+            Theme = (ControlTheme)Application.Current!.FindResource("NumberSliderEditorTheme")!,
+        };
 
         model.Accept(editor);
 
@@ -364,14 +383,20 @@ public class NumberSliderFieldTests
         var effect = new ColorGrading();
         using var history = new HistoryScope(effect);
         (PropertyEditorViewModel firstModel, Control first) = CreateControl(
-            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)effect.Temperature, effect));
+            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)effect.Temperature, effect)
+        );
         (PropertyEditorViewModel secondModel, Control second) = CreateControl(
-            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)effect.Contrast, effect));
+            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)effect.Contrast, effect)
+        );
         firstModel.Accept(ServiceVisitor.For(history.History));
         secondModel.Accept(ServiceVisitor.For(history.History));
         var window = new Window
         {
-            Content = new Border { Focusable = focusableParent, Child = new StackPanel { Children = { first, second } } },
+            Content = new Border
+            {
+                Focusable = focusableParent,
+                Child = new StackPanel { Children = { first, second } },
+            },
             Width = 420,
             Height = 160,
         };
@@ -384,7 +409,10 @@ public class NumberSliderFieldTests
             HeadlessTestHelpers.Render(3);
             ValueSliderField firstSlider = first.GetVisualDescendants().OfType<ValueSliderField>().Single();
             ValueSliderField secondSlider = second.GetVisualDescendants().OfType<ValueSliderField>().Single();
-            TextBox firstBox = first.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "PART_InnerTextBox");
+            TextBox firstBox = first
+                .GetVisualDescendants()
+                .OfType<TextBox>()
+                .Single(box => box.Name == "PART_InnerTextBox");
             AvaPoint typeAt = HeadlessTestHelpers.Center(firstSlider, window);
             AvaPoint press = HeadlessTestHelpers.Center(secondSlider, window);
             TimelineTestHost.WaitForHitTest(window, firstSlider, typeAt);
@@ -439,7 +467,11 @@ public class NumberSliderFieldTests
             Assert.Multiple(() =>
             {
                 Assert.That(host.Box.ContextFlyout!.IsOpen, Is.True);
-                Assert.That(host.Box.SelectedText, Is.EqualTo("20"), "So that copy and cut have the number to work on.");
+                Assert.That(
+                    host.Box.SelectedText,
+                    Is.EqualTo("20"),
+                    "So that copy and cut have the number to work on."
+                );
                 Assert.That(host.Property.Value, Is.EqualTo(20f));
             });
         }
@@ -520,11 +552,15 @@ public class NumberSliderFieldTests
         Assert.That(host.Slider.Opacity, Is.Zero, "A row at rest looks like any other box.");
 
         Rect box = host.Slider.Bounds;
-        foreach (AvaPoint local in new[]
-                 {
-                     new AvaPoint(2, box.Height / 2), new AvaPoint(box.Width - 2, box.Height / 2),
-                     new AvaPoint(box.Width / 2, 2), new AvaPoint(box.Width / 2, box.Height - 2),
-                 })
+        foreach (
+            AvaPoint local in new[]
+            {
+                new AvaPoint(2, box.Height / 2),
+                new AvaPoint(box.Width - 2, box.Height / 2),
+                new AvaPoint(box.Width / 2, 2),
+                new AvaPoint(box.Width / 2, box.Height - 2),
+            }
+        )
         {
             AvaPoint point = host.Slider.TranslatePoint(local, host.Window)!.Value;
             Assert.That(host.Window.InputHitTest(point), Is.SameAs(host.Slider), local.ToString());
@@ -601,7 +637,13 @@ public class NumberSliderFieldTests
     [TestCase(-100, 100, 50, 130, 60, Description = "A range around zero fills from zero.")]
     [TestCase(0, 100, 50, 60, 170, Description = "Any other range fills from its minimum.")]
     [TestCase(-60, 0, -30, 40, 170, Description = "Zero at an end of the range is not a middle to fill from.")]
-    public void The_fill_runs_from_zero_or_else_the_minimum(double minimum, double maximum, double value, int filled, int empty)
+    public void The_fill_runs_from_zero_or_else_the_minimum(
+        double minimum,
+        double maximum,
+        double value,
+        int filled,
+        int empty
+    )
     {
         var slider = new ValueSliderField
         {
@@ -614,7 +656,13 @@ public class NumberSliderFieldTests
             Background = null,
             Opacity = 1,
         };
-        var window = new Window { Content = slider, Width = 200, Height = 24, Background = Brushes.Black };
+        var window = new Window
+        {
+            Content = slider,
+            Width = 200,
+            Height = 24,
+            Background = Brushes.Black,
+        };
         try
         {
             Beutl.Controls.ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
@@ -639,7 +687,8 @@ public class NumberSliderFieldTests
     private static bool HasRange(IExpressionProperty<float> property, EngineObject owner)
     {
         (PropertyEditorViewModel model, Control control) = CreateControl(
-            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)property, owner));
+            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)property, owner)
+        );
         using (model)
         {
             return ((NumberSliderEditor<float>)control).ShowsRange;
@@ -649,7 +698,9 @@ public class NumberSliderFieldTests
     private static bool TakesADrag(IExpressionProperty<float> property, EngineObject owner, EditorSurface surface)
     {
         (PropertyEditorViewModel model, Control control) = CreateControl(
-            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)property, owner), surface);
+            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)property, owner),
+            surface
+        );
         using (model)
         {
             Assert.That(control, Is.InstanceOf<NumberEditor<float>>());
@@ -668,24 +719,36 @@ public class NumberSliderFieldTests
         private readonly PropertyEditorViewModel _model;
         private readonly PointerLockScope _pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
 
-        public FieldHost(Func<ColorGrading, IExpressionProperty<float>> pick, float? start = null, ThemeVariant? theme = null)
-            : this(new ColorGrading(), pick, start, theme)
-        {
-        }
+        public FieldHost(
+            Func<ColorGrading, IExpressionProperty<float>> pick,
+            float? start = null,
+            ThemeVariant? theme = null
+        )
+            : this(new ColorGrading(), pick, start, theme) { }
 
-        private FieldHost(ColorGrading effect, Func<ColorGrading, IExpressionProperty<float>> pick, float? start, ThemeVariant? theme)
-            : this(effect, pick(effect), start, theme)
-        {
-        }
+        private FieldHost(
+            ColorGrading effect,
+            Func<ColorGrading, IExpressionProperty<float>> pick,
+            float? start,
+            ThemeVariant? theme
+        )
+            : this(effect, pick(effect), start, theme) { }
 
-        public FieldHost(EngineObject owner, IExpressionProperty<float> property, float? start = null, ThemeVariant? theme = null)
+        public FieldHost(
+            EngineObject owner,
+            IExpressionProperty<float> property,
+            float? start = null,
+            ThemeVariant? theme = null
+        )
         {
             Property = property;
             if (start is { } value)
                 Property.Value = value;
 
             _history = new HistoryScope(owner);
-            (_model, Control control) = CreateControl(new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)property, owner));
+            (_model, Control control) = CreateControl(
+                new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)property, owner)
+            );
             _model.Accept(ServiceVisitor.For(_history.History));
             Editor = (NumberSliderEditor<float>)control;
             Window = new Window
@@ -718,12 +781,12 @@ public class NumberSliderFieldTests
         public Window Window { get; }
 
         // Where in the window the box's thumb shows value.
-        public AvaPoint PointAt(double value)
-            => Slider.TranslatePoint(new AvaPoint(Slider.XOf(value), Slider.Bounds.Height / 2), Window)!.Value;
+        public AvaPoint PointAt(double value) =>
+            Slider.TranslatePoint(new AvaPoint(Slider.XOf(value), Slider.Bounds.Height / 2), Window)!.Value;
 
         // Moves the pointer with the left button held.
-        public void DragTo(AvaPoint point, RawInputModifiers modifiers = RawInputModifiers.None)
-            => Window.MouseMove(point, RawInputModifiers.LeftMouseButton | modifiers);
+        public void DragTo(AvaPoint point, RawInputModifiers modifiers = RawInputModifiers.None) =>
+            Window.MouseMove(point, RawInputModifiers.LeftMouseButton | modifiers);
 
         public void Click(AvaPoint point)
         {

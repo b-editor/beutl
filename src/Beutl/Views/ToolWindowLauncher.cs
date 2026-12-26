@@ -12,23 +12,33 @@ internal sealed class ToolWindowLauncher
 {
     private readonly Dictionary<ToolWindowExtension, Window> _openToolWindows = new();
 
-    public async Task OpenAsync(ToolWindowExtension extension, Func<Window?> resolveOwner, INotificationService notifications)
+    public async Task OpenAsync(
+        ToolWindowExtension extension,
+        Func<Window?> resolveOwner,
+        INotificationService notifications
+    )
     {
         try
         {
             if (resolveOwner() is not Window owner)
                 return;
 
-            if (extension.Mode == ToolWindowMode.Window
+            if (
+                extension.Mode == ToolWindowMode.Window
                 && !extension.CanMultiple
-                && _openToolWindows.TryGetValue(extension, out Window? existing))
+                && _openToolWindows.TryGetValue(extension, out Window? existing)
+            )
             {
                 MainWindows.BringToFront(existing);
                 return;
             }
 
-            if (ExtensionGuard.Call(extension, notifications, () => extension.TryCreateContext(out IToolWindowContext? created) ? created : null)
-                is not { } context)
+            if (
+                ExtensionGuard.Call(extension, notifications, () =>
+                    extension.TryCreateContext(out IToolWindowContext? created) ? created : null
+                )
+                is not { } context
+            )
                 return;
 
             if (CreateWindow(extension, context, owner, notifications) is not { } window)
@@ -69,10 +79,18 @@ internal sealed class ToolWindowLauncher
     }
 
     internal static Window? CreateWindow(
-        ToolWindowExtension extension, IToolWindowContext context, Window owner, INotificationService notifications)
+        ToolWindowExtension extension,
+        IToolWindowContext context,
+        Window owner,
+        INotificationService notifications
+    )
     {
-        if (ExtensionGuard.Call(extension, notifications, () => extension.TryCreateContent(out Window? created) ? created : null)
-            is not { } window)
+        if (
+            ExtensionGuard.Call(extension, notifications, () =>
+                extension.TryCreateContent(out Window? created) ? created : null
+            )
+            is not { } window
+        )
         {
             context.Dispose();
             return null;

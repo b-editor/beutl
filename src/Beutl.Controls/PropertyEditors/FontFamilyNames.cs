@@ -11,8 +11,10 @@ internal static class FontFamilyNames
     // the name record the family is grouped under is used.
     public static string GetDisplayName(FontManager? fonts, FontFamily family)
     {
-        return fonts?.GetFontName(family) is { } name
-            && FontName.Localize(name.GetFamilySpellings(family.Name), CultureInfo.CurrentUICulture) is { Length: > 0 } localized
+        return
+            fonts?.GetFontName(family) is { } name
+            && FontName.Localize(name.GetFamilySpellings(family.Name), CultureInfo.CurrentUICulture)
+                is { Length: > 0 } localized
             ? localized
             : family.Name;
     }

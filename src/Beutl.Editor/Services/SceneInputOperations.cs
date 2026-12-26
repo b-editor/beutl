@@ -26,37 +26,44 @@ internal static class SceneInputOperations
     // node graph, is left to the rows of these properties.
     public static bool CanLink(Scene? scene, IReadOnlyList<IProperty> properties)
     {
-        if (scene is null || properties.Count == 0) return false;
+        if (scene is null || properties.Count == 0)
+            return false;
 
         foreach (IProperty property in properties)
         {
-            if (property is not IExpressionProperty { IsReference: false } || HoldsObject(property.ValueType)) return false;
+            if (property is not IExpressionProperty { IsReference: false } || HoldsObject(property.ValueType))
+                return false;
 
-            if (property.GetOwnerObject() is not IHierarchical owner
-                || !ReferenceEquals(owner.FindHierarchicalParent<Scene>(includeSelf: true), scene))
+            if (
+                property.GetOwnerObject() is not IHierarchical owner
+                || !ReferenceEquals(owner.FindHierarchicalParent<Scene>(includeSelf: true), scene)
+            )
             {
                 return false;
             }
 
-            if (SceneInput.Find(property) is not null) return false;
+            if (SceneInput.Find(property) is not null)
+                return false;
         }
 
         return true;
     }
 
-    private static bool HoldsObject(Type valueType)
-        => valueType.IsAssignableTo(typeof(EngineObject)) && !valueType.IsAssignableTo(typeof(IFileSource));
+    private static bool HoldsObject(Type valueType) =>
+        valueType.IsAssignableTo(typeof(EngineObject)) && !valueType.IsAssignableTo(typeof(IFileSource));
 
     // Whether an input can hold the value of properties: one object that can be created again holds them all.
     public static bool CanCreate(IReadOnlyList<IProperty> properties)
     {
-        if (properties.Count == 0) return false;
+        if (properties.Count == 0)
+            return false;
 
         if (properties[0].GetOwnerObject() is not EngineObject owner || owner is IFallback || owner is GraphNode)
             return false;
         for (int i = 1; i < properties.Count; i++)
         {
-            if (!ReferenceEquals(properties[i].GetOwnerObject(), owner)) return false;
+            if (!ReferenceEquals(properties[i].GetOwnerObject(), owner))
+                return false;
         }
 
         Type type = owner.GetType();
@@ -68,13 +75,15 @@ internal static class SceneInputOperations
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(properties);
-        if (properties.Count == 0) return [];
+        if (properties.Count == 0)
+            return [];
 
         var compatible = new List<SceneInput>();
         foreach (SceneInput input in scene.Inputs)
         {
             IReadOnlyList<IProperty> valueProperties = input.GetValueProperties();
-            if (valueProperties.Count != properties.Count) continue;
+            if (valueProperties.Count != properties.Count)
+                continue;
 
             bool sameTypes = true;
             for (int i = 0; i < properties.Count; i++)
@@ -86,7 +95,8 @@ internal static class SceneInputOperations
                 }
             }
 
-            if (sameTypes) compatible.Add(input);
+            if (sameTypes)
+                compatible.Add(input);
         }
 
         return compatible;
@@ -95,27 +105,31 @@ internal static class SceneInputOperations
     // The input that all of the properties follow, each the property at its own place, or null.
     public static SceneInput? FindFollowed(IReadOnlyList<IProperty> properties)
     {
-        if (properties.Count == 0) return null;
+        if (properties.Count == 0)
+            return null;
 
         SceneInput? input = null;
         IReadOnlyList<IProperty> valueProperties = [];
         for (int i = 0; i < properties.Count; i++)
         {
             IProperty? followed = PropertyLinks.FindFollowed(properties[i]);
-            if (followed is null || SceneInput.Find(followed) is not { } found) return null;
+            if (followed is null || SceneInput.Find(followed) is not { } found)
+                return null;
 
             if (input is null)
             {
                 input = found;
                 valueProperties = input.GetValueProperties();
-                if (valueProperties.Count != properties.Count) return null;
+                if (valueProperties.Count != properties.Count)
+                    return null;
             }
             else if (!ReferenceEquals(found, input))
             {
                 return null;
             }
 
-            if (!ReferenceEquals(valueProperties[i], followed)) return null;
+            if (!ReferenceEquals(valueProperties[i], followed))
+                return null;
         }
 
         return input;
@@ -127,29 +141,38 @@ internal static class SceneInputOperations
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(input);
-        if (input.Holder.Value is not { } holder) return [];
+        if (input.Holder.Value is not { } holder)
+            return [];
 
         IReadOnlyList<IProperty> valueProperties = input.GetValueProperties();
         var result = new List<IReadOnlyList<IProperty>>();
-        foreach (object item in ChildObjects.Walk(new object[] { scene.Children, scene.Inputs }, static obj => obj is ProjectItem))
+        foreach (
+            object item in ChildObjects.Walk(new object[] { scene.Children, scene.Inputs }, static obj =>
+                obj is ProjectItem
+            )
+        )
         {
-            if (item is not CoreObject obj) continue;
+            if (item is not CoreObject obj)
+                continue;
 
             var followers = new List<IProperty>();
             foreach (IProperty property in obj.Properties)
             {
-                if (property is not IExpressionProperty) continue;
+                if (property is not IExpressionProperty)
+                    continue;
 
                 // While the type of the holder is missing it has no properties to find, but the links still name it.
-                bool follows = valueProperties.Count == 0
-                    ? PropertyLinks.FindLinkedObjectId(property) == holder.Id.Value
-                    : PropertyLinks.FindFollowed(property) is { } followed
-                      && valueProperties.Any(value => ReferenceEquals(value, followed));
+                bool follows =
+                    valueProperties.Count == 0
+                        ? PropertyLinks.FindLinkedObjectId(property) == holder.Id.Value
+                        : PropertyLinks.FindFollowed(property) is { } followed
+                            && valueProperties.Any(value => ReferenceEquals(value, followed));
                 if (follows)
                     followers.Add(property);
             }
 
-            if (followers.Count == 0) continue;
+            if (followers.Count == 0)
+                continue;
             AppendFollowers(result, followers, valueProperties);
         }
 
@@ -160,15 +183,26 @@ internal static class SceneInputOperations
     private static void AppendFollowers(
         List<IReadOnlyList<IProperty>> result,
         List<IProperty> followers,
-        IReadOnlyList<IProperty> valueProperties)
+        IReadOnlyList<IProperty> valueProperties
+    )
     {
         var taken = new HashSet<IProperty>(ReferenceEqualityComparer.Instance);
         foreach (IProperty follower in followers)
         {
-            if (taken.Contains(follower)) continue;
+            if (taken.Contains(follower))
+                continue;
 
-            string[] joinedNames = follower.GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault()?.OtherNames ?? [];
-            IProperty[] row = [follower, .. followers.Where(other => joinedNames.Contains(other.Name) && !taken.Contains(other))];
+            string[] joinedNames = follower
+                .GetAttributes()
+                ?.OfType<CombinedEditorAttribute>()
+                .FirstOrDefault()
+                ?.OtherNames
+                ?? [];
+            IProperty[] row =
+            [
+                follower,
+                .. followers.Where(other => joinedNames.Contains(other.Name) && !taken.Contains(other)),
+            ];
             if (!row.Select(PropertyLinks.FindFollowed).SequenceEqual(valueProperties))
                 row = [follower];
 
@@ -190,17 +224,20 @@ internal static class SceneInputOperations
         {
             foreach (IProperty property in row)
             {
-                if ((property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true)
-                    is { } element
+                if (
+                    (property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true)
+                        is { } element
                     && !ElementEditability.IsEditable(element, scene)
-                    && !locked.Contains(element))
+                    && !locked.Contains(element)
+                )
                 {
                     locked.Add(element);
                 }
             }
         }
 
-        if (locked.Count > 0) return locked;
+        if (locked.Count > 0)
+            return locked;
 
         foreach (IReadOnlyList<IProperty> row in followers)
             Unlink(row, time);
@@ -236,10 +273,12 @@ internal static class SceneInputOperations
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(properties);
-        if (input.Holder.Value is not { } holder) return;
+        if (input.Holder.Value is not { } holder)
+            return;
 
         IReadOnlyList<IProperty> valueProperties = input.GetValueProperties();
-        if (valueProperties.Count != properties.Count) return;
+        if (valueProperties.Count != properties.Count)
+            return;
 
         Guid holderId = holder.Id.Value;
         for (int i = 0; i < properties.Count; i++)
@@ -248,9 +287,15 @@ internal static class SceneInputOperations
             if (property.GetPropertyAnimation() is not null)
                 property.SetPropertyAnimation(null);
 
-            s_setReference.MakeGenericMethod(property.ValueType)
-                .Invoke(null, BindingFlags.DoNotWrapExceptions, null,
-                    [property, holderId, valueProperties[i].Name], null);
+            s_setReference
+                .MakeGenericMethod(property.ValueType)
+                .Invoke(
+                    null,
+                    BindingFlags.DoNotWrapExceptions,
+                    null,
+                    [property, holderId, valueProperties[i].Name],
+                    null
+                );
         }
     }
 
@@ -293,25 +338,27 @@ internal static class SceneInputOperations
         to.Value = valueCopy;
     }
 
-    private static MediaTime StartOf(IProperty property)
-        => (property.GetOwnerObject() as EngineObject)?.Start ?? MediaTime.Zero;
+    private static MediaTime StartOf(IProperty property) =>
+        (property.GetOwnerObject() as EngineObject)?.Start ?? MediaTime.Zero;
 
-    private static object? EvaluateProperty(IProperty property, MediaTime time)
-        => s_evaluate.MakeGenericMethod(property.ValueType)
+    private static object? EvaluateProperty(IProperty property, MediaTime time) =>
+        s_evaluate
+            .MakeGenericMethod(property.ValueType)
             .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [property, time], null);
 
-    private static object? EvaluateProperty<T>(IProperty property, MediaTime time)
-        => ((IExpressionProperty<T>)property).Evaluate(new EvaluationContext(time));
+    private static object? EvaluateProperty<T>(IProperty property, MediaTime time) =>
+        ((IExpressionProperty<T>)property).Evaluate(new EvaluationContext(time));
 
-    private static void SetReference<T>(IProperty property, Guid objectId, string propertyName)
-        => ((IExpressionProperty<T>)property).Expression = new ReferenceExpression<T>(objectId, propertyName);
+    private static void SetReference<T>(IProperty property, Guid objectId, string propertyName) =>
+        ((IExpressionProperty<T>)property).Expression = new ReferenceExpression<T>(objectId, propertyName);
 
     // The name of the row that shows properties: the joined one's own, or the property's.
     public static string GetRowName(IReadOnlyList<IProperty> properties)
     {
-        string? combinedName = properties.Count > 1
-            ? properties[0].GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault()?.GetName()
-            : null;
+        string? combinedName =
+            properties.Count > 1
+                ? properties[0].GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault()?.GetName()
+                : null;
         return string.IsNullOrEmpty(combinedName) ? Property.GetLocalizedName(properties[0]) : combinedName;
     }
 
@@ -319,10 +366,12 @@ internal static class SceneInputOperations
     {
         string propertyName = GetRowName(properties);
         string name = propertyName;
-        if ((properties[0].GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true)
-            is { } element
+        if (
+            (properties[0].GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true)
+                is { } element
             && !string.IsNullOrWhiteSpace(element.Name.Value)
-            && element.Name.Value != propertyName)
+            && element.Name.Value != propertyName
+        )
         {
             name = $"{element.Name.Value} {propertyName}";
         }

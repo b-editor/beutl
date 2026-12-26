@@ -34,14 +34,18 @@ public class NativeHapticFeedbackTests
             Assert.Multiple(() =>
             {
                 Assert.That(NativeHapticFeedback.MacOS.IsTrackpadMouseEvent(nativeEvent, 5000), Is.EqualTo(expected));
-                Assert.That(NativeHapticFeedback.MacOS.IsTrackpadMouseEvent(nativeEvent, 5001), Is.False,
-                    "A previous trackpad event must not classify a later mouse or keyboard operation.");
+                Assert.That(
+                    NativeHapticFeedback.MacOS.IsTrackpadMouseEvent(nativeEvent, 5001),
+                    Is.False,
+                    "A previous trackpad event must not classify a later mouse or keyboard operation."
+                );
                 Assert.That(NativeHapticFeedback.MacOS.IsTrackpadMouseEvent(0, 5000), Is.False);
             });
         }
         finally
         {
-            if (cgEvent != 0) CFRelease(cgEvent);
+            if (cgEvent != 0)
+                CFRelease(cgEvent);
             Send(pool, Selector("drain"));
         }
     }

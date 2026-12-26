@@ -34,17 +34,11 @@ public abstract class ThemeExtension : Extension
     }
 
     // Called by the host when this theme becomes the active theme.
-    public virtual void OnApplied(ThemeApplyContext context)
-    {
-    }
+    public virtual void OnApplied(ThemeApplyContext context) { }
 
     // Called for accent changes while the theme remains active. OnApplied carries the initial accent.
-    public virtual void OnAccentChanged(ThemeApplyContext context)
-    {
-    }
+    public virtual void OnAccentChanged(ThemeApplyContext context) { }
 
     // Called by the host when this theme is no longer the active theme.
-    public virtual void OnReverted()
-    {
-    }
+    public virtual void OnReverted() { }
 }

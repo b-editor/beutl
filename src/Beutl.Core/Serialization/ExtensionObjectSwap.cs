@@ -26,11 +26,13 @@ internal static class ExtensionObjectSwap
         ArgumentNullException.ThrowIfNull(belongsToExtension);
         return Reread(
             roots,
-            value => value is IFallback fallback
-                     && fallback.TryGetTypeName(out string? name)
-                     && TypeFormat.ToType(name) is { } type
-                     && belongsToExtension(type),
-            toFallback: false);
+            value =>
+                value is IFallback fallback
+                && fallback.TryGetTypeName(out string? name)
+                && TypeFormat.ToType(name) is { } type
+                && belongsToExtension(type),
+            toFallback: false
+        );
     }
 
     private static ObjectSwapResult Reread(IEnumerable<object> roots, Func<object, bool> isTarget, bool toFallback)
@@ -76,28 +78,38 @@ internal static class ExtensionObjectSwap
                 continue;
             }
 
-            if (swappedOld.Add(old)) swapped.Add(new ObjectSwap(old, replacement));
+            if (swappedOld.Add(old))
+                swapped.Add(new ObjectSwap(old, replacement));
             changedRoots.Add(root);
         }
 
-        if (swapped.Count > 0) RepointReferences(rootList, swapped, changedRoots);
+        if (swapped.Count > 0)
+            RepointReferences(rootList, swapped, changedRoots);
         return new ObjectSwapResult(
             swapped,
             [.. left.Distinct<ICoreSerializable>(ReferenceEqualityComparer.Instance)],
-            [.. rootList.Where(changedRoots.Contains)]);
+            [.. rootList.Where(changedRoots.Contains)]
+        );
     }
 
     // The object is written and read against the file that holds it, as a fallback read from that file keeps the
     // paths in its JSON relative to it.
     private static ICoreSerializable? TryReadAgain(
-        ICoreSerializable old, Type declaredType, bool toFallback, Uri? baseUri)
+        ICoreSerializable old,
+        Type declaredType,
+        bool toFallback,
+        Uri? baseUri
+    )
     {
         var options = new CoreSerializerOptions { BaseUri = baseUri };
         object read;
         try
         {
             read = CoreSerializer.DeserializeFromJsonObject(
-                CoreSerializer.SerializeToJsonObject(old, options), declaredType, options);
+                CoreSerializer.SerializeToJsonObject(old, options),
+                declaredType,
+                options
+            );
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
@@ -114,7 +126,11 @@ internal static class ExtensionObjectSwap
     // with the same Id, or left unresolved when there is none of a fitting type. A reference left unresolved by an
     // earlier swap takes the object of a new tree with its Id. A reference expression forgets an object of an old tree,
     // and resolves the new one by its Id when it is evaluated next.
-    private static void RepointReferences(object[] roots, IReadOnlyList<ObjectSwap> swapped, HashSet<object> changedRoots)
+    private static void RepointReferences(
+        object[] roots,
+        IReadOnlyList<ObjectSwap> swapped,
+        HashSet<object> changedRoots
+    )
     {
         var oldObjects = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var newObjects = new Dictionary<Guid, CoreObject>();
@@ -122,12 +138,14 @@ internal static class ExtensionObjectSwap
         {
             CoreSerializer.Visit(swap.Old, visit =>
             {
-                if (visit.Value is CoreObject old) oldObjects.Add(old);
+                if (visit.Value is CoreObject old)
+                    oldObjects.Add(old);
                 return false;
             });
             CoreSerializer.Visit(swap.New, visit =>
             {
-                if (visit.Value is CoreObject created) newObjects.TryAdd(created.Id.Value, created);
+                if (visit.Value is CoreObject created)
+                    newObjects.TryAdd(created.Id.Value, created);
                 return false;
             });
         }
@@ -137,29 +155,41 @@ internal static class ExtensionObjectSwap
         {
             CoreSerializer.Visit(root, visit =>
             {
-                if (visit.Parent is not null
+                if (
+                    visit.Parent is not null
                     && visit.Value is IReference reference
-                    && (reference.Value is { } target
-                        ? oldObjects.Contains(target)
-                        : !reference.IsNull && newObjects.ContainsKey(reference.Id)))
+                    && (
+                        reference.Value is { } target
+                            ? oldObjects.Contains(target)
+                            : !reference.IsNull && newObjects.ContainsKey(reference.Id)
+                    )
+                )
                 {
                     stale.Add((visit, reference, root));
                 }
 
-                if (visit.Value is CoreObject owner) ForgetOldObjects(owner, oldObjects);
+                if (visit.Value is CoreObject owner)
+                    ForgetOldObjects(owner, oldObjects);
                 return false;
             });
         }
 
         foreach ((CoreSerializationVisit visit, IReference reference, object root) in stale)
         {
-            bool fits = newObjects.TryGetValue(reference.Id, out CoreObject? replacement)
-                        && reference.ObjectType.IsInstanceOfType(replacement);
-            if (!fits && reference.Value is null || !TryFindSlot(visit, out Slot slot)) continue;
-            if (TrySet(slot, fits
-                    ? reference.Resolved(replacement!)
-                    // Left unresolved, it names the object by its Id until a swap brings one of a fitting type back.
-                    : Activator.CreateInstance(reference.GetType(), reference.Id)!))
+            bool fits =
+                newObjects.TryGetValue(reference.Id, out CoreObject? replacement)
+                && reference.ObjectType.IsInstanceOfType(replacement);
+            if (!fits && reference.Value is null || !TryFindSlot(visit, out Slot slot))
+                continue;
+            if (
+                TrySet(
+                    slot,
+                    fits
+                        ? reference.Resolved(replacement!)
+                        // Left unresolved, it names the object by its Id until a swap brings one of a fitting type back.
+                        : Activator.CreateInstance(reference.GetType(), reference.Id)!
+                )
+            )
             {
                 changedRoots.Add(root);
             }
@@ -173,11 +203,14 @@ internal static class ExtensionObjectSwap
     {
         foreach (IProperty property in owner.RegisteredProperties)
         {
-            if (property is not IExpressionProperty { Expression: { } chain }) continue;
+            if (property is not IExpressionProperty { Expression: { } chain })
+                continue;
             for (IExpression? expression = chain; expression is not null; expression = expression.Replaced)
             {
-                if (expression is IObjectCachingExpression { CachedObject: { } cached } caching
-                    && oldObjects.Contains(cached))
+                if (
+                    expression is IObjectCachingExpression { CachedObject: { } cached } caching
+                    && oldObjects.Contains(cached)
+                )
                 {
                     caching.ForgetCachedObject();
                 }
@@ -190,7 +223,8 @@ internal static class ExtensionObjectSwap
     {
         for (CoreSerializationVisit? current = visit; current is not null; current = current.Parent)
         {
-            if (current.Value is CoreObject { Uri: { } uri }) return uri;
+            if (current.Value is CoreObject { Uri: { } uri })
+                return uri;
         }
 
         return null;
@@ -217,11 +251,13 @@ internal static class ExtensionObjectSwap
         CoreSerializationVisit parent = visit.Parent!;
         if (visit.Index is { } index)
         {
-            if (parent.Parent?.Value is CoreObject listOwner
+            if (
+                parent.Parent?.Value is CoreObject listOwner
                 && FindProperty(listOwner, parent.MemberName) is IListProperty list
                 && (ReferenceEquals(list, parent.Value) || ReferenceEquals(list.Value, parent.Value))
                 && index < list.Count
-                && IsSame(((IList)list)[index], visit.Value))
+                && IsSame(((IList)list)[index], visit.Value)
+            )
             {
                 slot = new Slot(list, null, index, list.ElementType);
                 return true;
@@ -230,9 +266,11 @@ internal static class ExtensionObjectSwap
             return false;
         }
 
-        if (parent.Value is CoreObject owner
+        if (
+            parent.Value is CoreObject owner
             && FindProperty(owner, visit.MemberName) is { } property and not IListProperty
-            && IsSame(property.Value, visit.Value))
+            && IsSame(property.Value, visit.Value)
+        )
         {
             slot = new Slot(null, property, 0, property.ValueType);
             return true;
@@ -242,15 +280,17 @@ internal static class ExtensionObjectSwap
     }
 
     // A reference is a struct, which each read boxes anew.
-    private static bool IsSame(object? held, object visited)
-        => visited.GetType().IsValueType ? visited.Equals(held) : ReferenceEquals(held, visited);
+    private static bool IsSame(object? held, object visited) =>
+        visited.GetType().IsValueType ? visited.Equals(held) : ReferenceEquals(held, visited);
 
     private static IProperty? FindProperty(CoreObject owner, string? name)
     {
-        if (name is null) return null;
+        if (name is null)
+            return null;
         foreach (IProperty property in owner.RegisteredProperties)
         {
-            if (property.Name == name) return property;
+            if (property.Name == name)
+                return property;
         }
 
         return null;
@@ -262,9 +302,11 @@ internal static class ExtensionObjectSwap
 
         public void Set(object value)
         {
-            if (List is not null) List[Index] = value;
+            if (List is not null)
+                List[Index] = value;
             // A value equal to the old one, such as one that compares by Id, still takes its place.
-            else Property!.SetValueEvenIfEqual(value);
+            else
+                Property!.SetValueEvenIfEqual(value);
         }
     }
 }
@@ -275,4 +317,7 @@ internal readonly record struct ObjectSwap(ICoreSerializable Old, ICoreSerializa
 // because the slot is not a property value or a list item, its type has no fallback, or the object failed to be read. ChangedRoots: the roots in which a slot or a reference
 // changed.
 internal sealed record ObjectSwapResult(
-    IReadOnlyList<ObjectSwap> Swapped, IReadOnlyList<ICoreSerializable> Left, IReadOnlyList<object> ChangedRoots);
+    IReadOnlyList<ObjectSwap> Swapped,
+    IReadOnlyList<ICoreSerializable> Left,
+    IReadOnlyList<object> ChangedRoots
+);

@@ -40,10 +40,11 @@ public class DrawableBrushThumbnailTests
             UpdateResource(scope.Resource, scope.DrawableBrush);
             scope.Handler.Update();
 
-            await HeadlessTestHelpers.WaitUntilAsync(
-                () => imageBrush.Source is WriteableBitmap bitmap
-                      && !ReferenceEquals(bitmap, first)
-                      && bitmap.PixelSize == new AvaPixelSize(72, 36));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                imageBrush.Source is WriteableBitmap bitmap
+                && !ReferenceEquals(bitmap, first)
+                && bitmap.PixelSize == new AvaPixelSize(72, 36)
+            );
             var second = (WriteableBitmap)imageBrush.Source!;
             uint updatedPixel = SamplePixel(second, 36, 18);
 
@@ -51,9 +52,7 @@ public class DrawableBrushThumbnailTests
             {
                 Assert.That(imageBrush.Stretch, Is.EqualTo(AvaStretch.None));
                 Assert.That(imageBrush.Source, Is.Not.SameAs(first));
-                Assert.That(
-                    second.PixelSize,
-                    Is.EqualTo(new AvaPixelSize(72, 36)));
+                Assert.That(second.PixelSize, Is.EqualTo(new AvaPixelSize(72, 36)));
                 Assert.That((initialPixel & 0xFF), Is.GreaterThan(200), "The initial thumbnail must be red.");
                 Assert.That(((initialPixel >> 16) & 0xFF), Is.LessThan(30), "The initial thumbnail must not be blue.");
                 Assert.That(((updatedPixel >> 16) & 0xFF), Is.GreaterThan(200), "The updated thumbnail must be blue.");
@@ -71,9 +70,9 @@ public class DrawableBrushThumbnailTests
         using ILockedFramebuffer buffer = bitmap.Lock();
         Assert.That(
             buffer.Format,
-            Is.EqualTo(Avalonia.Platform.PixelFormat.Rgba8888)
-                .Or.EqualTo(Avalonia.Platform.PixelFormat.Bgra8888),
-            $"SamplePixel assumes a 32bpp RGBA or BGRA bitmap but the format is {buffer.Format}.");
+            Is.EqualTo(Avalonia.Platform.PixelFormat.Rgba8888).Or.EqualTo(Avalonia.Platform.PixelFormat.Bgra8888),
+            $"SamplePixel assumes a 32bpp RGBA or BGRA bitmap but the format is {buffer.Format}."
+        );
         Assert.That(x, Is.InRange(0, buffer.Size.Width - 1));
         Assert.That(y, Is.InRange(0, buffer.Size.Height - 1));
 
@@ -108,9 +107,9 @@ public class DrawableBrushThumbnailTests
             scope.Handler.Update();
             staleDrawable.ReleaseRender();
 
-            await HeadlessTestHelpers.WaitUntilAsync(
-                () => imageBrush.Source is WriteableBitmap bitmap
-                      && bitmap.PixelSize == new AvaPixelSize(72, 36));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                imageBrush.Source is WriteableBitmap bitmap && bitmap.PixelSize == new AvaPixelSize(72, 36)
+            );
 
             Assert.That(publishedSizes.ToArray(), Is.EqualTo(new[] { new AvaPixelSize(72, 36) }));
         }
@@ -130,22 +129,17 @@ public class DrawableBrushThumbnailTests
 
         Assert.That(AvaDispatcher.UIThread.CheckAccess(), Is.True);
         scope.Handler.Update();
-        RenderThread.Dispatcher.Invoke(
-            static () => { },
-            DispatchPriority.Low,
-            CancellationToken.None);
+        RenderThread.Dispatcher.Invoke(static () => { }, DispatchPriority.Low, CancellationToken.None);
 
         scope.DrawableBrush.Drawable.Value = CreateRectangle(72, 36, Colors.Blue);
         UpdateResource(scope.Resource, scope.DrawableBrush);
         scope.Handler.Update();
 
-        await HeadlessTestHelpers.WaitUntilAsync(
-            () => imageBrush.Source is WriteableBitmap bitmap
-                  && bitmap.PixelSize == new AvaPixelSize(72, 36));
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            imageBrush.Source is WriteableBitmap bitmap && bitmap.PixelSize == new AvaPixelSize(72, 36)
+        );
 
-        Assert.That(
-            publishedSizes.ToArray(),
-            Is.EqualTo(new[] { new AvaPixelSize(72, 36) }));
+        Assert.That(publishedSizes.ToArray(), Is.EqualTo(new[] { new AvaPixelSize(72, 36) }));
     }
 
     [AvaloniaTest]
@@ -163,7 +157,8 @@ public class DrawableBrushThumbnailTests
                     blockerEntered.Set();
                     releaseBlocker.Wait();
                 },
-                DispatchPriority.High);
+                DispatchPriority.High
+            );
             Assert.That(blockerEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
 
             var drawableBrush = new DisposalTrackingDrawableBrush();
@@ -172,10 +167,7 @@ public class DrawableBrushThumbnailTests
             subscription.Dispose();
 
             releaseBlocker.Set();
-            RenderThread.Dispatcher.Invoke(
-                static () => { },
-                DispatchPriority.Low,
-                CancellationToken.None);
+            RenderThread.Dispatcher.Invoke(static () => { }, DispatchPriority.Low, CancellationToken.None);
 
             Assert.Multiple(() =>
             {
@@ -187,10 +179,7 @@ public class DrawableBrushThumbnailTests
         {
             subscription?.Dispose();
             releaseBlocker.Set();
-            RenderThread.Dispatcher.Invoke(
-                static () => { },
-                DispatchPriority.Low,
-                CancellationToken.None);
+            RenderThread.Dispatcher.Invoke(static () => { }, DispatchPriority.Low, CancellationToken.None);
             blockerEntered.Dispose();
             releaseBlocker.Dispose();
         }
@@ -203,29 +192,29 @@ public class DrawableBrushThumbnailTests
         using var clock = new BehaviorSubject<MediaTime>(MediaTime.Zero);
         (_, IDisposable subscription, _) = drawableBrush.ToAvaBrushSync(clock, TestShell.FontManager);
 
-        await HeadlessTestHelpers.WaitUntilAsync(
-            () => drawableBrush.ResourceUpdateCalls == 1);
+        await HeadlessTestHelpers.WaitUntilAsync(() => drawableBrush.ResourceUpdateCalls == 1);
 
         clock.OnNext(MediaTime.FromSeconds(1));
-        await HeadlessTestHelpers.WaitUntilAsync(
-            () => drawableBrush.ResourceUpdateCalls == 2);
+        await HeadlessTestHelpers.WaitUntilAsync(() => drawableBrush.ResourceUpdateCalls == 2);
 
         subscription.Dispose();
 
-        await HeadlessTestHelpers.WaitUntilAsync(
-            () => drawableBrush.ResourceDisposeCalls == 1);
+        await HeadlessTestHelpers.WaitUntilAsync(() => drawableBrush.ResourceDisposeCalls == 1);
         Assert.Multiple(() =>
         {
             Assert.That(drawableBrush.ResourceDisposeCalls, Is.EqualTo(1));
             Assert.That(
                 drawableBrush.ResourceCreationThreadId,
-                Is.EqualTo(RenderThread.Dispatcher.Thread.ManagedThreadId));
+                Is.EqualTo(RenderThread.Dispatcher.Thread.ManagedThreadId)
+            );
             Assert.That(
                 drawableBrush.LastResourceUpdateThreadId,
-                Is.EqualTo(RenderThread.Dispatcher.Thread.ManagedThreadId));
+                Is.EqualTo(RenderThread.Dispatcher.Thread.ManagedThreadId)
+            );
             Assert.That(
                 drawableBrush.ResourceDisposalThreadId,
-                Is.EqualTo(RenderThread.Dispatcher.Thread.ManagedThreadId));
+                Is.EqualTo(RenderThread.Dispatcher.Thread.ManagedThreadId)
+            );
         });
     }
 
@@ -262,8 +251,7 @@ public class DrawableBrushThumbnailTests
         var publishedSizes = new ConcurrentQueue<AvaPixelSize>();
         imageBrush.PropertyChanged += (_, args) =>
         {
-            if (args.Property == AvaImageBrush.SourceProperty
-                && imageBrush.Source is WriteableBitmap bitmap)
+            if (args.Property == AvaImageBrush.SourceProperty && imageBrush.Source is WriteableBitmap bitmap)
             {
                 publishedSizes.Enqueue(bitmap.PixelSize);
             }
@@ -272,8 +260,8 @@ public class DrawableBrushThumbnailTests
     }
 
     // The handler does not own the resource; release it on the render thread after the queued updates.
-    private static Task ReleaseResourceAsync(DrawableBrush.Resource resource)
-        => RenderThread.Dispatcher.InvokeAsync(resource.Dispose, DispatchPriority.Low);
+    private static Task ReleaseResourceAsync(DrawableBrush.Resource resource) =>
+        RenderThread.Dispatcher.InvokeAsync(resource.Dispose, DispatchPriority.Low);
 
     // A drawable brush, its resource, and a handler that publishes thumbnails of it to an image brush.
     private sealed class ThumbnailScope : IAsyncDisposable
@@ -285,7 +273,11 @@ public class DrawableBrushThumbnailTests
                 DrawableBrush.Stretch.Value = value;
             Resource = (DrawableBrush.Resource)DrawableBrush.ToResource(new CompositionContext(MediaTime.Zero));
             ImageBrush = imageBrush ?? new AvaImageBrush();
-            Handler = new AvaloniaTypeConverter.DrawableImageBrushHandler(Resource, ImageBrush, RenderThread.Dispatcher);
+            Handler = new AvaloniaTypeConverter.DrawableImageBrushHandler(
+                Resource,
+                ImageBrush,
+                RenderThread.Dispatcher
+            );
         }
 
         public DrawableBrush DrawableBrush { get; }
@@ -300,9 +292,9 @@ public class DrawableBrushThumbnailTests
         public async Task<WriteableBitmap> PublishFirstAsync()
         {
             Handler.Update();
-            await HeadlessTestHelpers.WaitUntilAsync(
-                () => ImageBrush.Source is WriteableBitmap bitmap
-                      && bitmap.PixelSize == new AvaPixelSize(40, 24));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                ImageBrush.Source is WriteableBitmap bitmap && bitmap.PixelSize == new AvaPixelSize(40, 24)
+            );
             return (WriteableBitmap)ImageBrush.Source!;
         }
 
@@ -314,15 +306,14 @@ public class DrawableBrushThumbnailTests
     }
 }
 
-internal sealed partial class BlockingThumbnailDrawable(
-    float width,
-    float height,
-    Brush.Resource? fill) : Drawable
+internal sealed partial class BlockingThumbnailDrawable(float width, float height, Brush.Resource? fill) : Drawable
 {
-    private readonly TaskCompletionSource<bool> _renderEntered =
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource<bool> _releaseRender =
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<bool> _renderEntered = new(
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
+    private readonly TaskCompletionSource<bool> _releaseRender = new(
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
 
     public TaskCompletionSource<bool> RenderEntered => _renderEntered;
 
@@ -334,10 +325,7 @@ internal sealed partial class BlockingThumbnailDrawable(
     {
         if (width > 0 && height > 0 && fill is not null)
         {
-            context.DrawRectangle(
-                new Rect(0, 0, width, height),
-                fill,
-                null);
+            context.DrawRectangle(new Rect(0, 0, width, height), fill, null);
         }
 
         _renderEntered.TrySetResult(true);
@@ -350,9 +338,7 @@ internal sealed partial class BlockingThumbnailDrawable(
 
         protected override Size MeasureCore(Size availableSize) => RequireOriginal().ContentSize;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }
 
@@ -384,15 +370,11 @@ internal sealed partial class DisposalTrackingDrawableBrush : DrawableBrush
             int updateCount = Interlocked.Increment(ref obj._resourceUpdateCalls);
             if (updateCount == 1)
             {
-                Volatile.Write(
-                    ref obj._resourceCreationThreadId,
-                    Environment.CurrentManagedThreadId);
+                Volatile.Write(ref obj._resourceCreationThreadId, Environment.CurrentManagedThreadId);
             }
             else
             {
-                Volatile.Write(
-                    ref obj._lastResourceUpdateThreadId,
-                    Environment.CurrentManagedThreadId);
+                Volatile.Write(ref obj._lastResourceUpdateThreadId, Environment.CurrentManagedThreadId);
             }
         }
 
@@ -400,9 +382,7 @@ internal sealed partial class DisposalTrackingDrawableBrush : DrawableBrush
         {
             if (disposing && _owner is not null)
             {
-                Volatile.Write(
-                    ref _owner._resourceDisposalThreadId,
-                    Environment.CurrentManagedThreadId);
+                Volatile.Write(ref _owner._resourceDisposalThreadId, Environment.CurrentManagedThreadId);
                 Interlocked.Increment(ref _owner._resourceDisposeCalls);
             }
         }

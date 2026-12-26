@@ -13,7 +13,9 @@ internal sealed class EffectEditingPlacement(FilterEffect stage, EngineObject gr
     private readonly EngineObject _graph = graph;
     private readonly EffectEditingPlacement? _previous = s_current;
     private readonly List<(Matrix Matrix, TransformCapture? Capture)> _steps = [];
-    private readonly Dictionary<FilterEffect.Resource, TransformCapture> _captures = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<FilterEffect.Resource, TransformCapture> _captures = new(
+        ReferenceEqualityComparer.Instance
+    );
     private FilterEffect.Resource? _stageResource;
     private bool _observedGraph;
     private bool _hasPlacement;
@@ -31,12 +33,17 @@ internal sealed class EffectEditingPlacement(FilterEffect stage, EngineObject gr
             placement.ObserveOutputs(outputs);
     }
 
-    public static TransformCapture? FindCapture(FilterEffect.Resource effect)
-        => s_current is { _hasPlacement: true } placement ? placement._captures.GetValueOrDefault(effect) : null;
+    public static TransformCapture? FindCapture(FilterEffect.Resource effect) =>
+        s_current is { _hasPlacement: true } placement ? placement._captures.GetValueOrDefault(effect) : null;
 
-    public static void ObserveFilter(FilterEffect.Resource effect, IReadOnlyList<IFEItem> items, RenderNodeContext context)
+    public static void ObserveFilter(
+        FilterEffect.Resource effect,
+        IReadOnlyList<IFEItem> items,
+        RenderNodeContext context
+    )
     {
-        if (s_current is not { _hasPlacement: true } placement) return;
+        if (s_current is not { _hasPlacement: true } placement)
+            return;
 
         var capture = placement._captures.GetValueOrDefault(effect);
         if (capture is not null && items.All(static item => item.KeepsPlacement))
@@ -52,7 +59,8 @@ internal sealed class EffectEditingPlacement(FilterEffect stage, EngineObject gr
 
     public Matrix? GetTransform()
     {
-        if (!_hasPlacement) return null;
+        if (!_hasPlacement)
+            return null;
 
         Matrix result = Matrix.Identity;
         foreach (var (matrix, capture) in _steps)
@@ -83,11 +91,14 @@ internal sealed class EffectEditingPlacement(FilterEffect stage, EngineObject gr
         foreach (RenderNode output in outputs)
         {
             int count = CountRoutes(output);
-            if (count == 0) continue;
-            if (root is not null || count > 1) return;
+            if (count == 0)
+                continue;
+            if (root is not null || count > 1)
+                return;
             root = output;
         }
-        if (root is null) return;
+        if (root is null)
+            return;
 
         for (RenderNode current = root; routes[current].Next is { } next; current = next)
         {
@@ -103,7 +114,8 @@ internal sealed class EffectEditingPlacement(FilterEffect stage, EngineObject gr
                     if (filter.FilterEffect is { Resource: { IsEnabled: true } resource })
                     {
                         var capture = new TransformCapture();
-                        if (!_captures.TryAdd(resource, capture)) return;
+                        if (!_captures.TryAdd(resource, capture))
+                            return;
                         _steps.Add((default, capture));
                     }
                     break;
@@ -115,12 +127,16 @@ internal sealed class EffectEditingPlacement(FilterEffect stage, EngineObject gr
 
         int CountRoutes(RenderNode node)
         {
-            if (routes.TryGetValue(node, out var route)) return route.Count;
+            if (routes.TryGetValue(node, out var route))
+                return route.Count;
             routes.Add(node, default);
 
-            if (node.IsDisposed) return 0;
-            if (node is FilterEffectRenderNode { FilterEffect.Resource: { } resource }
-                && ReferenceEquals(resource.GetOriginal(), stage))
+            if (node.IsDisposed)
+                return 0;
+            if (
+                node is FilterEffectRenderNode { FilterEffect.Resource: { } resource }
+                && ReferenceEquals(resource.GetOriginal(), stage)
+            )
             {
                 _stageResource = resource;
                 routes[node] = (1, null);
@@ -130,7 +146,8 @@ internal sealed class EffectEditingPlacement(FilterEffect stage, EngineObject gr
             foreach (RenderNode child in node.ChildNodes)
             {
                 int count = CountRoutes(child);
-                if (count == 0) continue;
+                if (count == 0)
+                    continue;
                 if (count > 1 || route.Count > 0)
                 {
                     route = (2, null);
@@ -143,11 +160,11 @@ internal sealed class EffectEditingPlacement(FilterEffect stage, EngineObject gr
         }
     }
 
-    private static bool IsUsable(Matrix matrix)
-        => !matrix.ContainsPerspective()
-            && matrix.IsFinite()
-            && matrix.TryInvert(out Matrix inverse)
-            && inverse.IsFinite();
+    private static bool IsUsable(Matrix matrix) =>
+        !matrix.ContainsPerspective()
+        && matrix.IsFinite()
+        && matrix.TryInvert(out Matrix inverse)
+        && inverse.IsFinite();
 
     public void Dispose() => s_current = _previous;
 

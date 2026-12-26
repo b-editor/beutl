@@ -52,8 +52,8 @@ internal sealed class FakeComponent(string directory, string id = "fake") : Runt
 
     public override RuntimeComponentFailure? FindObstacle() => Obstacle;
 
-    public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken)
-        => Looking.IsCompletedSuccessfully ? Task.FromResult(Find()) : LookAsync();
+    public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken) =>
+        Looking.IsCompletedSuccessfully ? Task.FromResult(Find()) : LookAsync();
 
     private async Task<RuntimeComponentInfo?> LookAsync()
     {
@@ -64,8 +64,10 @@ internal sealed class FakeComponent(string directory, string id = "fake") : Runt
     private RuntimeComponentInfo? Find() => Found ?? (IsInstalled ? new RuntimeComponentInfo("1.0", Directory) : null);
 
     public override Task<RuntimeComponentRelease?> FindReleaseAsync(
-        RuntimeComponentInfo? installed, HttpClient httpClient, CancellationToken cancellationToken)
-        => Task.FromResult(Release);
+        RuntimeComponentInfo? installed,
+        HttpClient httpClient,
+        CancellationToken cancellationToken
+    ) => Task.FromResult(Release);
 
     public override async Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken)
     {

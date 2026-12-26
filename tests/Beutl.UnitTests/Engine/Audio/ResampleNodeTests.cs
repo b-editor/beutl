@@ -32,7 +32,9 @@ public class ResampleNodeTests
             sound = group;
         }
 
-        using var resource = sound.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() });
+        using var resource = sound.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() }
+        );
         using var uninterrupted = new AudioContext(outputRate, 2);
         using var rebuilt = new AudioContext(outputRate, 2);
         sound.Compose(uninterrupted, resource);
@@ -158,23 +160,30 @@ public class ResampleNodeTests
     public void Consecutive_windows_resample_like_one(int sourceRate)
     {
         const int Seconds = 3;
-        AudioTestWaves.WithTemporaryWave(sourceRate, sourceRate * Seconds, i => (Sweep(i, sourceRate), -Sweep(i, sourceRate)), source =>
-        {
-            float[][] whole = ComposeInWindows(source, Seconds, windows: 1);
-            float[][] windowed = ComposeInWindows(source, Seconds, windows: Seconds);
-
-            Assert.Multiple(() =>
+        AudioTestWaves.WithTemporaryWave(
+            sourceRate,
+            sourceRate * Seconds,
+            i => (Sweep(i, sourceRate), -Sweep(i, sourceRate)),
+            source =>
             {
-                Assert.That(windowed[0], Is.EqualTo(whole[0]).Within(1e-5f));
-                Assert.That(windowed[1], Is.EqualTo(whole[1]).Within(1e-5f));
-            });
-        });
+                float[][] whole = ComposeInWindows(source, Seconds, windows: 1);
+                float[][] windowed = ComposeInWindows(source, Seconds, windows: Seconds);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(windowed[0], Is.EqualTo(whole[0]).Within(1e-5f));
+                    Assert.That(windowed[1], Is.EqualTo(whole[1]).Within(1e-5f));
+                });
+            }
+        );
     }
 
     // An exponential sweep from 20 Hz to 3.9 kHz over three seconds, below the Nyquist frequency of every rate here.
     private static float Sweep(int index, int sampleRate)
     {
-        const double From = 20, To = 3900, Duration = 3;
+        const double From = 20,
+            To = 3900,
+            Duration = 3;
         double growth = Math.Log(To / From) / Duration;
         double seconds = index / (double)sampleRate;
         return (float)(0.5 * Math.Sin(2 * Math.PI * From * (Math.Exp(growth * seconds) - 1) / growth));
@@ -188,15 +197,24 @@ public class ResampleNodeTests
             Source = { Value = source },
             TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(seconds)) },
         };
-        using var resource = sound.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() });
+        using var resource = sound.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() }
+        );
         using var composer = new Composer { SampleRate = 48000 };
         var eligibility = new CompositionEligibility([sound]);
-        List<float>[] channels = [[], []];
+        List<float>[] channels =
+        [
+            [],
+            [],
+        ];
         MediaTime length = MediaTime.FromSeconds(seconds / (double)windows);
         for (int window = 0; window < windows; window++)
         {
             var range = new TimeRange(MediaTime.FromSeconds(seconds * window / (double)windows), length);
-            using AudioBuffer? buffer = composer.Compose(range, new CompositionFrame([resource], range, default, eligibility));
+            using AudioBuffer? buffer = composer.Compose(
+                range,
+                new CompositionFrame([resource], range, default, eligibility)
+            );
             for (int channel = 0; channel < channels.Length; channel++)
                 channels[channel].AddRange(buffer!.GetChannelData(channel).ToArray());
         }
@@ -211,7 +229,10 @@ public class ResampleNodeTests
         Assert.That(actual.ChannelCount, Is.EqualTo(expected.ChannelCount));
         for (int channel = 0; channel < expected.ChannelCount; channel++)
         {
-            Assert.That(actual.GetChannelData(channel).ToArray(), Is.EqualTo(expected.GetChannelData(channel).ToArray()));
+            Assert.That(
+                actual.GetChannelData(channel).ToArray(),
+                Is.EqualTo(expected.GetChannelData(channel).ToArray())
+            );
         }
     }
 

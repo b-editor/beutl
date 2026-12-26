@@ -13,7 +13,8 @@ internal static class ProxyClipSourceResolver
         VideoDeinterlaceOptions deinterlace,
         IReadOnlyList<ProxyEntry> storeEntries,
         HashSet<(string Path, VideoDeinterlaceOptions Deinterlace)> seenPaths,
-        out (string Path, ProxyFingerprint Fingerprint) item)
+        out (string Path, ProxyFingerprint Fingerprint) item
+    )
     {
         item = default;
         if (source is not { HasUri: true } || source.Uri is not { IsFile: true } uri)
@@ -24,7 +25,8 @@ internal static class ProxyClipSourceResolver
         {
             string normalizedPath = ProxyFingerprint.ResolveComparableKey(path);
             var matches = storeEntries.Where(entry => entry.Source.AbsolutePath == normalizedPath).ToArray();
-            if (matches.Length == 0) return false;
+            if (matches.Length == 0)
+                return false;
             fingerprint = ProxyResolver.NewestSource(matches);
         }
 

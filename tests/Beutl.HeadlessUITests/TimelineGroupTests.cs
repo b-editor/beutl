@@ -35,7 +35,11 @@ public sealed partial class TimelineGroupTests
     // A scene with "group" on row 1 from 1 to 4 seconds, "first" and "second" in it, and "other" on row 5.
     private static async Task<TimelineTestHost> CreateAsync(int rows = 2)
     {
-        TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-group", MediaTime.FromSeconds(20), width: 1300);
+        TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-group",
+            MediaTime.FromSeconds(20),
+            width: 1300
+        );
         Add(host, "group", 1, 1, 4, new DrawableGroup()).Objects.OfType<PortalObject>().Single().Count.Value = rows;
         Add(host, "first", 2, 1, 4);
         Add(host, "second", 3, 2, 3);
@@ -45,35 +49,63 @@ public sealed partial class TimelineGroupTests
         return host;
     }
 
-    private static Element Add(TimelineTestHost host, string name, int row, double start, double end, Drawable? content = null)
+    private static Element Add(
+        TimelineTestHost host,
+        string name,
+        int row,
+        double start,
+        double end,
+        Drawable? content = null
+    )
     {
-        Element element = ElementDescriptionMaterializer.CreateElement(content ?? new RectShape(), name,
-            MediaTime.FromSeconds(start), MediaTime.FromSeconds(end - start), row, position: null);
+        Element element = ElementDescriptionMaterializer.CreateElement(
+            content ?? new RectShape(),
+            name,
+            MediaTime.FromSeconds(start),
+            MediaTime.FromSeconds(end - start),
+            row,
+            position: null
+        );
         element.Uri = ElementFileNaming.GetUri(host.Scene.Uri!, element.Id.Value);
         host.Scene.Children.Add(element);
         return element;
     }
 
-    private static Element Find(TimelineTestHost host, string name) => host.Scene.Children.Single(element => element.Name.Value == name);
+    private static Element Find(TimelineTestHost host, string name) =>
+        host.Scene.Children.Single(element => element.Name.Value == name);
 
-    private static int RowsOf(TimelineTestHost host) => Find(host, "group").Objects.OfType<PortalObject>().Single().Count.Value;
+    private static int RowsOf(TimelineTestHost host) =>
+        Find(host, "group").Objects.OfType<PortalObject>().Single().Count.Value;
 
-    private static ElementView View(TimelineTestHost host, string name) => host.View.GetVisualDescendants().OfType<ElementView>()
-        .Single(view => (view.DataContext as ElementViewModel)?.Model.Name.Value == name);
+    private static ElementView View(TimelineTestHost host, string name) =>
+        host
+            .View.GetVisualDescendants()
+            .OfType<ElementView>()
+            .Single(view => (view.DataContext as ElementViewModel)?.Model.Name.Value == name);
 
-    private static T Part<T>(ElementView view, string name) where T : Control => view.FindControl<T>(name)!;
+    private static T Part<T>(ElementView view, string name)
+        where T : Control => view.FindControl<T>(name)!;
 
-    private static ElementScopeView Box(TimelineTestHost host) => host.View.GetVisualDescendants().OfType<ElementScopeView>().Single();
+    private static ElementScopeView Box(TimelineTestHost host) =>
+        host.View.GetVisualDescendants().OfType<ElementScopeView>().Single();
 
-    private static string? Hint(TimelineTestHost host) => host.View.FindControl<TimelineOverlay>("overlay")!.DragHint?.Text;
+    private static string? Hint(TimelineTestHost host) =>
+        host.View.FindControl<TimelineOverlay>("overlay")!.DragHint?.Text;
 
     // Drags the element by its middle, or by the time given. The caller releases it, with the point that this gives.
     private static AvaPoint Drag(TimelineTestHost host, string name, double seconds, double rows, double? at = null)
     {
         ElementView view = View(host, name);
         AvaPoint from = at is { } time
-            ? view.border.TranslatePoint(new AvaPoint(
-                (MediaTime.FromSeconds(time) - Find(host, name).Start.Value).TimeToPixel(1), view.border.Bounds.Height / 2), host.Window)!.Value
+            ? view
+                .border.TranslatePoint(
+                    new AvaPoint(
+                        (MediaTime.FromSeconds(time) - Find(host, name).Start.Value).TimeToPixel(1),
+                        view.border.Bounds.Height / 2
+                    ),
+                    host.Window
+                )!
+                .Value
             : HeadlessTestHelpers.Center(view.border, host.Window);
         TimelineTestHost.WaitForHitTest(host.Window, view, from);
         host.Window.MouseMove(from);
@@ -97,10 +129,15 @@ public sealed partial class TimelineGroupTests
             Assert.That(box.Margin.Top, Is.EqualTo(RowHeight));
             Assert.That(box.Height, Is.EqualTo(3 * RowHeight), "the bar's own row and the two below it");
             Assert.That(box.Width, Is.EqualTo(MediaTime.FromSeconds(3).TimeToPixel(1)));
-            Assert.That(Part<TextBlock>(bar, "textBlock").FontWeight, Is.EqualTo(Part<TextBlock>(View(host, "first"), "textBlock").FontWeight));
+            Assert.That(
+                Part<TextBlock>(bar, "textBlock").FontWeight,
+                Is.EqualTo(Part<TextBlock>(View(host, "first"), "textBlock").FontWeight)
+            );
             Assert.That(Part<Control>(bar, "groupIcon").IsVisible, Is.False, "a group of pictures needs no icon");
-            Assert.That(host.Model.LayerHeaders.Take(6).Select(header => header.IsInGroup.Value),
-                Is.EqualTo(new[] { false, false, true, true, false, false }));
+            Assert.That(
+                host.Model.LayerHeaders.Take(6).Select(header => header.IsInGroup.Value),
+                Is.EqualTo(new[] { false, false, true, true, false, false })
+            );
         });
 
         Find(host, "second").ZIndex.Value = 4;
@@ -154,14 +191,21 @@ public sealed partial class TimelineGroupTests
         Assert.Multiple(() =>
         {
             Assert.That(Hint(host), Is.EqualTo(string.Format(Strings.Group_PutInto, "group")));
-            Assert.That(Part<TimeOutsideHatching>(View(host, "other"), "timeOutsideHatching").Parts, Is.EqualTo(new[] { (0.75, 1.0) }));
+            Assert.That(
+                Part<TimeOutsideHatching>(View(host, "other"), "timeOutsideHatching").Parts,
+                Is.EqualTo(new[] { (0.75, 1.0) })
+            );
             Assert.That(Find(host, "second").ZIndex.Value, Is.EqualTo(3), "nothing moves before the release");
         });
 
         Release(host, at);
         Assert.Multiple(() =>
         {
-            Assert.That((Find(host, "other").ZIndex.Value, Find(host, "other").Start.Value.ToSeconds()), Is.EqualTo((3, 2.5)), "where it was dropped");
+            Assert.That(
+                (Find(host, "other").ZIndex.Value, Find(host, "other").Start.Value.ToSeconds()),
+                Is.EqualTo((3, 2.5)),
+                "where it was dropped"
+            );
             Assert.That(Find(host, "second").ZIndex.Value, Is.EqualTo(4));
             Assert.That(RowsOf(host), Is.EqualTo(3));
             Assert.That(history.UndoCount, Is.EqualTo(undoCount + 1));
@@ -174,7 +218,10 @@ public sealed partial class TimelineGroupTests
         at = Drag(host, "other", -1, 0);
         Assert.That(Part<TimeOutsideHatching>(View(host, "other"), "timeOutsideHatching").Parts, Is.Empty);
         Release(host, at);
-        Assert.That((Find(host, "other").ZIndex.Value, Find(host, "other").Start.Value.ToSeconds()), Is.EqualTo((3, 2)));
+        Assert.That(
+            (Find(host, "other").ZIndex.Value, Find(host, "other").Start.Value.ToSeconds()),
+            Is.EqualTo((3, 2))
+        );
     }
 
     [AvaloniaTest]
@@ -216,8 +263,10 @@ public sealed partial class TimelineGroupTests
 
         host.Window.MouseUp(at, MouseButton.Left);
         HeadlessTestHelpers.Settle();
-        Assert.That(new[] { "group", "first", "second", "other" }.Select(name => Find(host, name).Start.Value.ToSeconds()),
-            Is.EqualTo(new[] { 2, 2, 3, 2 }));
+        Assert.That(
+            new[] { "group", "first", "second", "other" }.Select(name => Find(host, name).Start.Value.ToSeconds()),
+            Is.EqualTo(new[] { 2, 2, 3, 2 })
+        );
     }
 
     [AvaloniaTest]
@@ -251,15 +300,22 @@ public sealed partial class TimelineGroupTests
         using TimelineTestHost host = await CreateAsync(rows: 0);
         host.Scene.Children.Remove(Find(host, "first"));
         HeadlessTestHelpers.Render(4);
-        bool ShowsMessage() => host.View.GetVisualDescendants().OfType<ElementScopeView>()
-            .Any(box => box.Children.OfType<TextBlock>().Single().IsEffectivelyVisible);
+        bool ShowsMessage() =>
+            host
+                .View.GetVisualDescendants()
+                .OfType<ElementScopeView>()
+                .Any(box => box.Children.OfType<TextBlock>().Single().IsEffectivelyVisible);
 
         Assert.Multiple(() =>
         {
             Assert.That(Box(host).Height, Is.EqualTo(2 * RowHeight));
             Assert.That(Box(host).Children.OfType<Rectangle>().Single().StrokeDashArray, Is.Not.Null);
             Assert.That(ShowsMessage(), Is.True);
-            Assert.That(Part<Control>(View(host, "group"), "flowInputWarningIcon").IsVisible, Is.False, "the box says what to do");
+            Assert.That(
+                Part<Control>(View(host, "group"), "flowInputWarningIcon").IsVisible,
+                Is.False,
+                "the box says what to do"
+            );
         });
 
         // What comes before the portal fills the group, unless the portal drops it.
@@ -279,17 +335,23 @@ public sealed partial class TimelineGroupTests
         using var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(EllipseShape))));
         var at = new AvaPoint(MediaTime.FromSeconds(2).TimeToPixel(1), (2 * RowHeight) + 5);
-        host.Timeline.RaiseEvent(new DragEventArgs(DragDrop.DragOverEvent, transfer, host.Timeline, at, KeyModifiers.None));
+        host.Timeline.RaiseEvent(
+            new DragEventArgs(DragDrop.DragOverEvent, transfer, host.Timeline, at, KeyModifiers.None)
+        );
         HeadlessTestHelpers.Render(3);
         Assert.That(Hint(host), Is.EqualTo(string.Format(Strings.Group_PutInto, "group")));
         Assert.That(ShowsMessage(), Is.False);
 
-        host.Timeline.RaiseEvent(new DragEventArgs(DragDrop.DragLeaveEvent, transfer, host.Timeline, at, KeyModifiers.None));
+        host.Timeline.RaiseEvent(
+            new DragEventArgs(DragDrop.DragLeaveEvent, transfer, host.Timeline, at, KeyModifiers.None)
+        );
         HeadlessTestHelpers.Render(3);
         Assert.That(Hint(host), Is.Null);
 
         host.Timeline.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, transfer, host.Timeline, at, KeyModifiers.None));
-        await HeadlessTestHelpers.WaitUntilAsync(() => host.Scene.Children.Any(element => element.Objects.OfType<EllipseShape>().Any()));
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            host.Scene.Children.Any(element => element.Objects.OfType<EllipseShape>().Any())
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(RowsOf(host), Is.EqualTo(1));
         Assert.That(ShowsMessage(), Is.False);

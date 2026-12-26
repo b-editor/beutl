@@ -60,7 +60,7 @@ public sealed class UsageTelemetryTests
             Beutl_Application = { Value = true },
             Beutl_Api_Client = { Value = false },
             Beutl_PackageManagement = { Value = false },
-            Beutl_Logging = { Value = false }
+            Beutl_Logging = { Value = false },
         };
         _time = new ManualTime();
         UsageTelemetry.Current = _usage = new(_config, _time, _summaries.Add);
@@ -96,7 +96,8 @@ public sealed class UsageTelemetryTests
     [Test]
     public void Counts_batch_and_running_time_is_incremental()
     {
-        for (int i = 0; i < 5; i++) _usage.Record("tool.command", "VersionControl", "Commit");
+        for (int i = 0; i < 5; i++)
+            _usage.Record("tool.command", "VersionControl", "Commit");
         _time.Advance(TimeSpan.FromSeconds(60));
         _usage.Flush();
         _time.Advance(TimeSpan.FromSeconds(30));
@@ -105,7 +106,10 @@ public sealed class UsageTelemetryTests
         {
             Assert.That(_summaries.Single(s => s.Key.Event == "tool.command").Count, Is.EqualTo(5));
             Assert.That(_summaries.Count(s => s.Key.Event == "session.started"), Is.EqualTo(1));
-            Assert.That(_summaries.Where(s => s.Key.Event == "session.heartbeat").Sum(s => s.DurationMs), Is.EqualTo(90_000));
+            Assert.That(
+                _summaries.Where(s => s.Key.Event == "session.heartbeat").Sum(s => s.DurationMs),
+                Is.EqualTo(90_000)
+            );
             Assert.That(_summaries.Count(s => s.Key.Event == "session.ended"), Is.EqualTo(1));
         });
     }
@@ -134,14 +138,16 @@ public sealed class UsageTelemetryTests
     [Test]
     public void Operation_records_failure_by_default_success_and_cancellation_once()
     {
-        using (var failed = _usage.Begin("export")) _time.Advance(TimeSpan.FromMilliseconds(25));
+        using (var failed = _usage.Begin("export"))
+            _time.Advance(TimeSpan.FromMilliseconds(25));
         using (var success = _usage.Begin("export"))
         {
             _time.Advance(TimeSpan.FromMilliseconds(50));
             success!.Complete();
             success.Dispose();
         }
-        using (var cancelled = _usage.Begin("export")) cancelled!.Complete("cancelled");
+        using (var cancelled = _usage.Begin("export"))
+            cancelled!.Complete("cancelled");
         _usage.Flush();
         UsageSummary[] operations = _summaries.Where(s => s.Key.Event == "operation").ToArray();
         Assert.Multiple(() =>
@@ -177,7 +183,7 @@ public sealed class UsageTelemetryTests
             ShouldListenTo = source => source.Name == UsageTelemetry.SourceName,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
             SampleUsingParentId = (ref ActivityCreationOptions<string> _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activities.Add
+            ActivityStopped = activities.Add,
         };
         ActivitySource.AddActivityListener(listener);
         using var parent = new Activity("parent").Start();
@@ -185,17 +191,32 @@ public sealed class UsageTelemetryTests
         usage.Record("tool.command", "VersionControl", "CommitCommand");
         usage.Flush();
         Assert.That(Activity.Current, Is.SameAs(parent));
-        Assert.That(activities.Any(a => Equals(a.GetTagItem("beutl.usage.event"), "tool.command")), Is.True,
-            string.Join("; ", activities.Select(a => a.DisplayName + ": " + string.Join(",", a.TagObjects))));
+        Assert.That(
+            activities.Any(a => Equals(a.GetTagItem("beutl.usage.event"), "tool.command")),
+            Is.True,
+            string.Join("; ", activities.Select(a => a.DisplayName + ": " + string.Join(",", a.TagObjects)))
+        );
         Activity action = activities.Single(a => Equals(a.GetTagItem("beutl.usage.event"), "tool.command"));
         Assert.Multiple(() =>
         {
             Assert.That(action.ParentId, Is.Null);
             Assert.That(action.GetTagItem("beutl.usage.schema_version"), Is.EqualTo(1));
             Assert.That(action.GetTagItem("beutl.usage.count"), Is.EqualTo(1L));
-            Assert.That(action.TagObjects.Select(t => t.Key), Is.EquivalentTo(new[]
-            { "beutl.usage.schema_version", "beutl.usage.event", "beutl.usage.tool", "beutl.usage.feature",
-                "beutl.usage.outcome", "beutl.usage.count", "beutl.usage.duration_ms" }));
+            Assert.That(
+                action.TagObjects.Select(t => t.Key),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "beutl.usage.schema_version",
+                        "beutl.usage.event",
+                        "beutl.usage.tool",
+                        "beutl.usage.feature",
+                        "beutl.usage.outcome",
+                        "beutl.usage.count",
+                        "beutl.usage.duration_ms",
+                    }
+                )
+            );
         });
     }
 
@@ -205,9 +226,11 @@ public sealed class UsageTelemetryTests
         // Simulate accounts named Usage and Opacity while also running the real
         // environment redactor. The actual production processor owns exemptions.
         using var processor = new Telemetry.RemoveSensitiveDataProcessor(value =>
-            Telemetry.SensitiveData.Sanitize(value)?
-                .Replace("Usage", "<User>", StringComparison.OrdinalIgnoreCase)
-                .Replace("Opacity", "<Machine>", StringComparison.OrdinalIgnoreCase));
+            Telemetry
+                .SensitiveData.Sanitize(value)
+                ?.Replace("Usage", "<User>", StringComparison.OrdinalIgnoreCase)
+                .Replace("Opacity", "<Machine>", StringComparison.OrdinalIgnoreCase)
+        );
         var activities = new List<Activity>();
         using var listener = new ActivityListener
         {
@@ -222,7 +245,7 @@ public sealed class UsageTelemetryTests
             {
                 processor.OnEnd(activity);
                 activities.Add(activity);
-            }
+            },
         };
         ActivitySource.AddActivityListener(listener);
         using var usage = new UsageTelemetry(_config, _time);
@@ -289,25 +312,35 @@ public sealed class UsageTelemetryTests
         using var tracked = new TrackedHistory(scene);
         tracked.Tracker.ActivateTool(new object(), "Timeline");
 
-        if (property == nameof(Element.Start)) element.Start.Value = MediaTime.FromSeconds(1);
-        else element.Length.Value = MediaTime.FromSeconds(10);
+        if (property == nameof(Element.Start))
+            element.Start.Value = MediaTime.FromSeconds(1);
+        else
+            element.Length.Value = MediaTime.FromSeconds(10);
         tracked.History.Commit();
         _usage.Flush();
 
-        Assert.That(_summaries.Where(s => s.Key.Event == "editor.property").Select(s => s.Key.Feature),
-            Is.EquivalentTo(new[] { "Element." + property }));
+        Assert.That(
+            _summaries.Where(s => s.Key.Event == "editor.property").Select(s => s.Key.Feature),
+            Is.EquivalentTo(new[] { "Element." + property })
+        );
         UsageSummary edit = _summaries.Single(s => s.Key.Event == "editor.edit");
         Assert.That(edit.Key.Tool, Is.EqualTo("Timeline"));
         Assert.That(edit.Count, Is.EqualTo(1));
-        Assert.That(scene.EnumerateAllChildren<EngineObject>().Select(o => o.TimeRange.Value),
-            Is.All.EqualTo(element.Range));
+        Assert.That(
+            scene.EnumerateAllChildren<EngineObject>().Select(o => o.TimeRange.Value),
+            Is.All.EqualTo(element.Range)
+        );
 
         tracked.History.Undo();
-        Assert.That(scene.EnumerateAllChildren<EngineObject>().Select(o => o.TimeRange.Value),
-            Is.All.EqualTo(originalRange));
+        Assert.That(
+            scene.EnumerateAllChildren<EngineObject>().Select(o => o.TimeRange.Value),
+            Is.All.EqualTo(originalRange)
+        );
         tracked.History.Redo();
-        Assert.That(scene.EnumerateAllChildren<EngineObject>().Select(o => o.TimeRange.Value),
-            Is.All.EqualTo(element.Range));
+        Assert.That(
+            scene.EnumerateAllChildren<EngineObject>().Select(o => o.TimeRange.Value),
+            Is.All.EqualTo(element.Range)
+        );
         _usage.Flush();
         Assert.That(_summaries.Single(s => s.Key.Event == "editor.edit").Count, Is.EqualTo(1));
     }
@@ -321,11 +354,16 @@ public sealed class UsageTelemetryTests
         shape.Opacity.Value = 90;
         tracked.History.Commit();
         _usage.Flush();
-        Assert.That(_summaries.Single(s => s.Key.Event == "editor.property").Key.Feature, Is.EqualTo("RectShape.Opacity"));
+        Assert.That(
+            _summaries.Single(s => s.Key.Event == "editor.property").Key.Feature,
+            Is.EqualTo("RectShape.Opacity")
+        );
         _summaries.Clear();
 
-        if (expression) shape.Opacity.Expression = new StringExpression<float>("42 + 8");
-        else shape.Opacity.SetKeyFrameAnimation(new KeyFrameAnimation<float>());
+        if (expression)
+            shape.Opacity.Expression = new StringExpression<float>("42 + 8");
+        else
+            shape.Opacity.SetKeyFrameAnimation(new KeyFrameAnimation<float>());
         tracked.History.Commit();
         _usage.Flush();
         UsageSummary assignment = _summaries.Single(s => s.Key.Event == "editor.property");
@@ -333,8 +371,10 @@ public sealed class UsageTelemetryTests
         Assert.That(assignment.Count, Is.EqualTo(1));
         _summaries.Clear();
 
-        if (expression) shape.Opacity.Expression = null;
-        else shape.Opacity.SetKeyFrameAnimation(null);
+        if (expression)
+            shape.Opacity.Expression = null;
+        else
+            shape.Opacity.SetKeyFrameAnimation(null);
         tracked.History.Commit();
         _usage.Flush();
         UsageSummary removal = _summaries.Single(s => s.Key.Event == "editor.property");
@@ -350,7 +390,7 @@ public sealed class UsageTelemetryTests
         var element = new Element
         {
             Length = { Value = MediaTime.FromSeconds(5) },
-            EnterTransition = { Value = transition }
+            EnterTransition = { Value = transition },
         };
         scene.Children.Add(element);
         using var tracked = new TrackedHistory(scene);
@@ -392,8 +432,10 @@ public sealed class UsageTelemetryTests
         scene.Name.Value = "changed";
         tracked.History.Commit();
         _usage.Flush();
-        Assert.That(_summaries.Where(s => s.Key.Event == "effect.used").Select(s => (s.Key.Feature, s.Count)),
-            Is.EquivalentTo(new[] { ("Blur", 1L) }));
+        Assert.That(
+            _summaries.Where(s => s.Key.Event == "effect.used").Select(s => (s.Key.Feature, s.Count)),
+            Is.EquivalentTo(new[] { ("Blur", 1L) })
+        );
     }
 
     [Test]
@@ -435,7 +477,7 @@ public sealed class UsageTelemetryTests
             "effect" => enabled => blur.IsEnabled.Value = enabled,
             "group" => enabled => group.IsEnabled.Value = enabled,
             "object" => enabled => shape.IsEnabled.Value = enabled,
-            _ => enabled => element.IsEnabled.Value = enabled
+            _ => enabled => element.IsEnabled.Value = enabled,
         };
         setEnabled(false);
         using var tracked = new TrackedHistory(scene);
@@ -471,15 +513,19 @@ public sealed class UsageTelemetryTests
         group.Children.Add(new DropShadow());
         tracked.History.Commit(); // DropShadow is still pending when collection is revoked.
         _config.Beutl_Application.Value = false;
-        if (fromBackground) Task.Run(() => _config.Beutl_Application.Value = true).GetAwaiter().GetResult();
-        else _config.Beutl_Application.Value = true;
+        if (fromBackground)
+            Task.Run(() => _config.Beutl_Application.Value = true).GetAwaiter().GetResult();
+        else
+            _config.Beutl_Application.Value = true;
         HeadlessTestHelpers.Settle();
         _usage.Flush();
         _config.Beutl_Application.Value = false;
         _config.Beutl_Application.Value = true;
         _usage.Flush();
-        Assert.That(_summaries.Where(s => s.Key.Event == "effect.used").Select(s => (s.Key.Feature, s.Count)),
-            Is.EquivalentTo(new[] { ("Blur", 1L), ("DropShadow", 1L) }));
+        Assert.That(
+            _summaries.Where(s => s.Key.Event == "effect.used").Select(s => (s.Key.Feature, s.Count)),
+            Is.EquivalentTo(new[] { ("Blur", 1L), ("DropShadow", 1L) })
+        );
     }
 
     [AvaloniaTest]
@@ -489,7 +535,8 @@ public sealed class UsageTelemetryTests
         using var usage = new UsageTelemetry(_config, _time, summary =>
         {
             _summaries.Add(summary);
-            if (summary.Key.Event != "effect.used") return;
+            if (summary.Key.Event != "effect.used")
+                return;
             _config.Beutl_Application.Value = false;
             _config.Beutl_Application.Value = true;
         });
@@ -525,14 +572,19 @@ public sealed class UsageTelemetryTests
     public void Submenu_actions_are_recorded_once_at_the_nearest_annotation(bool annotateChild, bool generatedChild)
     {
         var parent = new MenuItem { Header = "Zoom" };
-        MenuItem? child = generatedChild ? null : new MenuItem { Header = "200%", CommandParameter = "private parameter" };
-        if (generatedChild) parent.ItemsSource = new[] { "200%" };
-        else parent.Items.Add(child);
+        MenuItem? child = generatedChild
+            ? null
+            : new MenuItem { Header = "200%", CommandParameter = "private parameter" };
+        if (generatedChild)
+            parent.ItemsSource = new[] { "200%" };
+        else
+            parent.Items.Add(child);
         UsageTracking.SetFeature(parent, "GraphEditor.Zoom");
         int invoked = 0;
         parent.AddHandler(MenuItem.ClickEvent, (_, args) =>
         {
-            if (ReferenceEquals(args.Source, child)) invoked++;
+            if (ReferenceEquals(args.Source, child))
+                invoked++;
         });
         var menu = new Menu();
         menu.Items.Add(parent);
@@ -544,15 +596,20 @@ public sealed class UsageTelemetryTests
             HeadlessTestHelpers.Settle();
             child ??= (MenuItem)parent.ContainerFromIndex(0)!;
             Assert.That(child, Is.Not.Null);
-            if (annotateChild) UsageTracking.SetFeature(child, "GraphEditor.FitAll");
-            for (int i = 0; i < 2; i++) child.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            if (annotateChild)
+                UsageTracking.SetFeature(child, "GraphEditor.FitAll");
+            for (int i = 0; i < 2; i++)
+                child.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             _usage.Flush();
             Assert.That(invoked, Is.EqualTo(2));
             UsageSummary action = _summaries.Single(s => s.Key.Event == "tool.action");
             Assert.That(action.Key.Feature, Is.EqualTo(annotateChild ? "FitAll" : "Zoom"));
             Assert.That(action.Count, Is.EqualTo(2));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -565,28 +622,37 @@ public sealed class UsageTelemetryTests
         using var graph = await GraphEditorContextMenuTests.GraphScope.CreateAsync(light);
         bool zoom = feature == "Zoom";
         var expectedView = graph.Model.Views.First();
-        if (!zoom) graph.Model.SelectedView.Value = null;
+        if (!zoom)
+            graph.Model.SelectedView.Value = null;
         graph.BackgroundMenu.ShowAt(graph.View.FindControl<Panel>("graphPanel")!);
         HeadlessTestHelpers.Render();
-        FAMenuFlyoutSubItem parent = graph.BackgroundMenu.Items.OfType<FAMenuFlyoutSubItem>()
+        FAMenuFlyoutSubItem parent = graph
+            .BackgroundMenu.Items.OfType<FAMenuFlyoutSubItem>()
             .Single(item => item.Text == (zoom ? Beutl.Language.Strings.TimelineZoom : Beutl.Language.Strings.View));
         Assert.That(parent.Focus(), Is.True);
         TopLevel.GetTopLevel(parent)!.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
         HeadlessTestHelpers.Render();
-        FAMenuFlyoutItem child = parent.GetLogicalDescendants().OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem child = parent
+            .GetLogicalDescendants()
+            .OfType<FAMenuFlyoutItem>()
             .Single(item => zoom ? item.Text == "200%" : ReferenceEquals(item.DataContext, expectedView));
         TopLevel popup = TopLevel.GetTopLevel(child)!;
-        Avalonia.Point center = child.TranslatePoint(new Avalonia.Point(child.Bounds.Width / 2, child.Bounds.Height / 2), popup)!.Value;
+        Avalonia.Point center = child
+            .TranslatePoint(new Avalonia.Point(child.Bounds.Width / 2, child.Bounds.Height / 2), popup)!
+            .Value;
         popup.MouseMove(center);
         popup.MouseDown(center, MouseButton.Left);
         popup.MouseUp(center, MouseButton.Left);
         HeadlessTestHelpers.Settle();
-        if (zoom) Assert.That(graph.Model.ScaleY.Value, Is.EqualTo(2));
-        else Assert.That(graph.Model.SelectedView.Value, Is.SameAs(expectedView));
+        if (zoom)
+            Assert.That(graph.Model.ScaleY.Value, Is.EqualTo(2));
+        else
+            Assert.That(graph.Model.SelectedView.Value, Is.SameAs(expectedView));
         Assert.That(graph.BackgroundMenu.IsOpen, Is.False);
         _usage.Flush();
-        UsageSummary action = _summaries.Single(summary => summary.Key.Event == "tool.action"
-            && summary.Key.Tool == "GraphEditor" && summary.Key.Feature == feature);
+        UsageSummary action = _summaries.Single(summary =>
+            summary.Key.Event == "tool.action" && summary.Key.Tool == "GraphEditor" && summary.Key.Feature == feature
+        );
         Assert.That(action.Count, Is.EqualTo(1));
     }
 
@@ -595,14 +661,19 @@ public sealed class UsageTelemetryTests
     {
         var view = new GraphEditorView();
         Panel panel = view.FindControl<Panel>("graphPanel")!;
-        FAMenuFlyoutItem[] items = ((FAMenuFlyout)panel.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>()
-            .Where(item => item.Tag is "ValueGraph" or "SpeedGraph" or "Ease" or "EaseIn" or "EaseOut").ToArray();
+        FAMenuFlyoutItem[] items = ((FAMenuFlyout)panel.ContextFlyout!)
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Where(item => item.Tag is "ValueGraph" or "SpeedGraph" or "Ease" or "EaseIn" or "EaseOut")
+            .ToArray();
         Assert.That(items, Has.Length.EqualTo(5));
-        foreach (FAMenuFlyoutItem item in items) item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        foreach (FAMenuFlyoutItem item in items)
+            item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         _usage.Flush();
         UsageSummary[] actions = _summaries.Where(s => s.Key.Event == "tool.action").ToArray();
-        Assert.That(actions.Select(action => action.Key.Feature),
-            Is.EquivalentTo(new[] { "ValueGraph", "SpeedGraph", "Ease", "EaseIn", "EaseOut" }));
+        Assert.That(
+            actions.Select(action => action.Key.Feature),
+            Is.EquivalentTo(new[] { "ValueGraph", "SpeedGraph", "Ease", "EaseIn", "EaseOut" })
+        );
         Assert.That(actions.All(action => action.Count == 1), Is.True);
     }
 
@@ -614,16 +685,32 @@ public sealed class UsageTelemetryTests
         Control view = toolTab ? new PathEditorTabView() : new PathEditorView();
         Canvas canvas = view.FindControl<Canvas>("canvas")!;
         var menu = (FAMenuFlyout)canvas.ContextFlyout!;
-        FAMenuFlyoutItem[] items = menu.Items.OfType<FAMenuFlyoutItem>()
-            .Where(item => item.Tag is "Cubic" or "Quad" or "Line" or "Arc" or "Conic"
-                or "Symmetry" or "Asymmetry" or "Separately").ToArray();
+        FAMenuFlyoutItem[] items = menu
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Where(item =>
+                item.Tag is "Cubic" or "Quad" or "Line" or "Arc" or "Conic" or "Symmetry" or "Asymmetry" or "Separately"
+            )
+            .ToArray();
         Assert.That(items, Has.Length.EqualTo(8));
-        foreach (var item in items) item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        foreach (var item in items)
+            item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         _usage.Flush();
-        Assert.That(_summaries.Where(s => s.Key.Event == "tool.action").Select(s => (s.Key.Feature, s.Count)),
-            Is.EquivalentTo(new[] { ("AddCubicSegment", 1L), ("AddQuadSegment", 1L), ("AddLineSegment", 1L),
-                ("AddArcSegment", 1L), ("AddConicSegment", 1L), ("DragMode.Symmetry", 1L),
-                ("DragMode.Asymmetry", 1L), ("DragMode.Separately", 1L) }));
+        Assert.That(
+            _summaries.Where(s => s.Key.Event == "tool.action").Select(s => (s.Key.Feature, s.Count)),
+            Is.EquivalentTo(
+                new[]
+                {
+                    ("AddCubicSegment", 1L),
+                    ("AddQuadSegment", 1L),
+                    ("AddLineSegment", 1L),
+                    ("AddArcSegment", 1L),
+                    ("AddConicSegment", 1L),
+                    ("DragMode.Symmetry", 1L),
+                    ("DragMode.Asymmetry", 1L),
+                    ("DragMode.Separately", 1L),
+                }
+            )
+        );
     }
 
     [AvaloniaTest]
@@ -638,8 +725,10 @@ public sealed class UsageTelemetryTests
         _usage.Flush();
         Assert.That(_summaries, Is.Empty);
 
-        if (fromBackground) Task.Run(() => _config.Beutl_Application.Value = true).GetAwaiter().GetResult();
-        else _config.Beutl_Application.Value = true;
+        if (fromBackground)
+            Task.Run(() => _config.Beutl_Application.Value = true).GetAwaiter().GetResult();
+        else
+            _config.Beutl_Application.Value = true;
         HeadlessTestHelpers.Settle();
         _usage.Flush();
         Assert.That(_summaries.Single(s => s.Key.Event == "effect.used").Key.Feature, Is.EqualTo("Blur"));
@@ -689,13 +778,17 @@ public sealed class UsageTelemetryTests
         var scene = new Scene(640, 480, "usage-test");
         using var history = new HistoryManager(new OperationSequenceGenerator());
         using var tracker = new EditorUsageTracker(scene, history);
-        object first = new(), second = new();
+        object first = new(),
+            second = new();
         tracker.ActivateTool(first, "ColorScopes");
         tracker.ActivateTool(first, "ColorScopes");
         tracker.ActivateTool(second, "NodeGraph");
         tracker.ActivateTool(first, "ColorScopes");
         _usage.Flush();
-        Assert.That(_summaries.Single(s => s.Key.Event == "tool.activated" && s.Key.Tool == "ColorScopes").Count, Is.EqualTo(2));
+        Assert.That(
+            _summaries.Single(s => s.Key.Event == "tool.activated" && s.Key.Tool == "ColorScopes").Count,
+            Is.EqualTo(2)
+        );
         Assert.That(ToolUsageTracker.GetToolId(typeof(UsageTelemetryTests)), Is.EqualTo("Extension"));
     }
 
@@ -721,7 +814,10 @@ public sealed class UsageTelemetryTests
     [TestCase(true, false)]
     [TestCase(false, true)]
     [TestCase(true, true)]
-    public void First_tab_interaction_in_each_enabled_period_is_recorded_once(bool previouslyEnabled, bool fromBackground)
+    public void First_tab_interaction_in_each_enabled_period_is_recorded_once(
+        bool previouslyEnabled,
+        bool fromBackground
+    )
     {
         _config.Beutl_Application.Value = previouslyEnabled;
         var scene = new Scene(640, 480, "usage-test");
@@ -737,11 +833,16 @@ public sealed class UsageTelemetryTests
         Assert.That(tracker.ActiveTool, Is.EqualTo("Timeline"));
         _usage.Flush();
         Assert.That(_summaries, Is.Empty);
-        if (fromBackground) Task.Run(() => _config.Beutl_Application.Value = true).GetAwaiter().GetResult();
-        else _config.Beutl_Application.Value = true;
+        if (fromBackground)
+            Task.Run(() => _config.Beutl_Application.Value = true).GetAwaiter().GetResult();
+        else
+            _config.Beutl_Application.Value = true;
         _usage.Flush();
-        Assert.That(_summaries.Any(s => s.Key.Event == "tool.activated"), Is.False,
-            "Enabling collection alone is not a tab interaction.");
+        Assert.That(
+            _summaries.Any(s => s.Key.Event == "tool.activated"),
+            Is.False,
+            "Enabling collection alone is not a tab interaction."
+        );
 
         // In the background case this happens before the posted UI scan runs.
         tracker.ActivateTool(timeline, "Timeline");
@@ -752,8 +853,11 @@ public sealed class UsageTelemetryTests
         _config.Beutl_Logging.Value = true;
         tracker.ActivateTool(timeline, "Timeline");
         _usage.Flush();
-        Assert.That(_summaries.Where(s => s.Key.Event == "tool.activated").Sum(s => s.Count), Is.EqualTo(1),
-            "The deferred scan and unrelated settings must not reset active-period deduplication.");
+        Assert.That(
+            _summaries.Where(s => s.Key.Event == "tool.activated").Sum(s => s.Count),
+            Is.EqualTo(1),
+            "The deferred scan and unrelated settings must not reset active-period deduplication."
+        );
     }
 
     [AvaloniaTest]
@@ -763,7 +867,9 @@ public sealed class UsageTelemetryTests
         player.SetupGet(p => p.PreviewImage).Returns(new ReactivePropertySlim<Ref<Bitmap>?>());
         player.SetupGet(p => p.AfterRendered).Returns(Observable.Never<System.Reactive.Unit>());
         var editor = TestShell.CreateEditorContextMock();
-        editor.Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration))).Returns(TestShell.Configuration);
+        editor
+            .Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration)))
+            .Returns(TestShell.Configuration);
         editor.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestShell.FontManager);
         editor.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
         editor.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(TestShell.Notifications);
@@ -777,8 +883,10 @@ public sealed class UsageTelemetryTests
         tracker.Interact();
         context.SelectedScopeType.Value = ColorScopeType.Vectorscope;
         _usage.Flush();
-        Assert.That(_summaries.Single(s => s.Key.Event == "tool.setting").Key,
-            Is.EqualTo(new UsageKey("tool.setting", "ColorScopes", "SelectedScopeType.Vectorscope")));
+        Assert.That(
+            _summaries.Single(s => s.Key.Event == "tool.setting").Key,
+            Is.EqualTo(new UsageKey("tool.setting", "ColorScopes", "SelectedScopeType.Vectorscope"))
+        );
     }
 
     [AvaloniaTest]
@@ -797,8 +905,12 @@ public sealed class UsageTelemetryTests
         context.IsSelected.Value = false;
         context.WheelMode.Value = ColorGradingWheelMode.ShadowsMidtonesHighlights;
         _usage.Flush();
-        Assert.That(_summaries.Where(s => s.Key.Event == "tool.setting").Select(s => (s.Key.Feature, s.Count)),
-            Is.EquivalentTo(new[] { ("WheelMode.ShadowsMidtonesHighlights", 1L), ("WheelMode.LiftGammaGainOffset", 1L) }));
+        Assert.That(
+            _summaries.Where(s => s.Key.Event == "tool.setting").Select(s => (s.Key.Feature, s.Count)),
+            Is.EquivalentTo(
+                new[] { ("WheelMode.ShadowsMidtonesHighlights", 1L), ("WheelMode.LiftGammaGainOffset", 1L) }
+            )
+        );
     }
 
     [AvaloniaTest]
@@ -806,9 +918,15 @@ public sealed class UsageTelemetryTests
     [TestCase(true)]
     public async Task Library_search_does_not_cross_consent_periods_while_waiting(bool initiallyEnabled)
     {
-        using var library = new LibraryTabViewModel(TestShell.FontManager, TestShell.Library, TestShell.Configuration.EditorConfig);
-        var gate = (SemaphoreSlim)typeof(LibraryTabViewModel)
-            .GetField("_asyncLock", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(library)!;
+        using var library = new LibraryTabViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            TestShell.Configuration.EditorConfig
+        );
+        var gate = (SemaphoreSlim)
+            typeof(LibraryTabViewModel)
+                .GetField("_asyncLock", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(library)!;
         await gate.WaitAsync();
         _config.Beutl_Application.Value = initiallyEnabled;
         Task search = library.Search("private search", CancellationToken.None);
@@ -821,31 +939,40 @@ public sealed class UsageTelemetryTests
         Assert.That(_summaries.Any(s => s.Key.Event == "tool.command"), Is.False);
         await library.Search("another private search", CancellationToken.None);
         _usage.Flush();
-        Assert.That(_summaries.Single(s => s.Key.Event == "tool.command").Key,
-            Is.EqualTo(new UsageKey("tool.command", "Library", "Search")));
+        Assert.That(
+            _summaries.Single(s => s.Key.Event == "tool.command").Key,
+            Is.EqualTo(new UsageKey("tool.command", "Library", "Search"))
+        );
     }
 
     [AvaloniaTest]
     public async Task Library_search_that_follows_a_library_change_records_no_usage()
     {
         using var service = new LibraryService();
-        using var library = new LibraryTabViewModel(TestShell.FontManager, service, TestShell.Configuration.EditorConfig);
+        using var library = new LibraryTabViewModel(
+            TestShell.FontManager,
+            service,
+            TestShell.Configuration.EditorConfig
+        );
         await library.Search("Xyzzy", CancellationToken.None);
         _usage.Flush();
         Assert.That(_summaries.Count(s => s.Key.Event == "tool.command"), Is.EqualTo(1));
         service.Register<LateLibraryItem>("Beutl.HeadlessUITests.LateLibraryItem", "Xyzzy");
-        await HeadlessTestHelpers.WaitUntilAsync(
-            () => library.SearchResult.Any(item => item.DisplayName == "Xyzzy"));
+        await HeadlessTestHelpers.WaitUntilAsync(() => library.SearchResult.Any(item => item.DisplayName == "Xyzzy"));
 
         _usage.Flush();
-        Assert.That(_summaries.Count(s => s.Key.Event == "tool.command"), Is.EqualTo(1),
-            "Searching again after a library change is not a search by the user.");
+        Assert.That(
+            _summaries.Count(s => s.Key.Event == "tool.command"),
+            Is.EqualTo(1),
+            "Searching again after a library change is not a search by the user."
+        );
     }
 
     // A scene with one element holding a rectangle, with the effect on the rectangle.
     private static (Scene Scene, Beutl.Graphics.Shapes.RectShape Shape, Element Element) CreateShapeScene(
         FilterEffect? effect = null,
-        Scene? scene = null)
+        Scene? scene = null
+    )
     {
         scene ??= new Scene(640, 480, "usage-test");
         var shape = new Beutl.Graphics.Shapes.RectShape();
@@ -900,10 +1027,14 @@ public sealed class UsageTelemetryTests
             (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("usage-history");
             scene.Name.Value = "changed";
             editor.HistoryManager.Commit();
-            var guard = (HistoryMutationPlaybackGuard)typeof(EditViewModel)
-                .GetField("_historyMutationPlaybackGuard", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(editor)!;
-            var gate = (SemaphoreSlim)typeof(HistoryMutationPlaybackGuard)
-                .GetField("_gate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(guard)!;
+            var guard = (HistoryMutationPlaybackGuard)
+                typeof(EditViewModel)
+                    .GetField("_historyMutationPlaybackGuard", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .GetValue(editor)!;
+            var gate = (SemaphoreSlim)
+                typeof(HistoryMutationPlaybackGuard)
+                    .GetField("_gate", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .GetValue(guard)!;
             await gate.WaitAsync();
             _config.Beutl_Application.Value = initiallyEnabled;
             ValueTask<bool> undo = editor.UndoAsync();
@@ -918,7 +1049,10 @@ public sealed class UsageTelemetryTests
             _usage.Flush();
             Assert.That(_summaries.Single(s => s.Key.Event == "editor.history").Key.Feature, Is.EqualTo("Redo"));
         }
-        finally { await TestReset.ResetShellAsync(); }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]
@@ -933,8 +1067,11 @@ public sealed class UsageTelemetryTests
             await timeline.Paste.ExecuteAsync();
             _usage.Flush();
             foreach (string feature in new[] { "Duplicate", "SetStartTimeToCurrentTime", "Paste" })
-                Assert.That(_summaries.Single(s => s.Key.Event == "tool.command" && s.Key.Feature == feature).Count,
-                    Is.EqualTo(1), feature);
+                Assert.That(
+                    _summaries.Single(s => s.Key.Event == "tool.command" && s.Key.Feature == feature).Count,
+                    Is.EqualTo(1),
+                    feature
+                );
         }
         finally
         {
@@ -960,13 +1097,20 @@ public sealed class UsageTelemetryTests
     {
         private long _ticks;
         public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
         public override long GetTimestamp() => _ticks;
+
         internal void Advance(TimeSpan elapsed) => _ticks += elapsed.Ticks;
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => new NoopTimer();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            new NoopTimer();
+
         private sealed class NoopTimer : ITimer
         {
             public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
             public void Dispose() { }
+
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         }
     }

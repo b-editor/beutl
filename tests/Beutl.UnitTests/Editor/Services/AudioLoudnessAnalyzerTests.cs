@@ -57,7 +57,8 @@ public sealed class AudioLoudnessAnalyzerTests
             Assert.That(Integrated((-26, 20), (-20, 20.1), (-26, 20)), Is.EqualTo(-23).Within(0.1));
         });
 
-        static double? Integrated(params (double, double)[] steps) => Measure(48000, Sine(48000, steps)).Overall.IntegratedLufs;
+        static double? Integrated(params (double, double)[] steps) =>
+            Measure(48000, Sine(48000, steps)).Overall.IntegratedLufs;
     }
 
     // EBU Tech 3342 test signals 1 to 4.
@@ -72,7 +73,8 @@ public sealed class AudioLoudnessAnalyzerTests
             Assert.That(Range((-50, 20), (-35, 20), (-20, 20), (-35, 20), (-50, 20)), Is.EqualTo(15).Within(1));
         });
 
-        static double? Range(params (double, double)[] steps) => Measure(48000, Sine(48000, steps)).Overall.LoudnessRangeLu;
+        static double? Range(params (double, double)[] steps) =>
+            Measure(48000, Sine(48000, steps)).Overall.LoudnessRangeLu;
     }
 
     // Broadband, uneven and with a pause, unlike the test signals. The expected values are those of FFmpeg's ebur128
@@ -215,28 +217,34 @@ public sealed class AudioLoudnessAnalyzerTests
         // The reader converts its mono source to stereo, so NumChannels is not what it returns.
         using var file = new FakeAudioFile(48000, Sine(48000, (-14, 2), (-26, 2), (-20, 2.5)), sourceChannels: 1);
 
-        AudioLoudnessAnalysis analysis = file.Analyze(new AudioLoudnessOptions
-        {
-            StartSeconds = 1,
-            Sections =
-            [
-                new AudioLoudnessSection("before", 0, 1),
-                new AudioLoudnessSection("loud", 0, 2),
-                new AudioLoudnessSection("quiet", 2, 4, "id"),
-                new AudioLoudnessSection("rest", 4, double.PositiveInfinity),
-            ],
-        });
+        AudioLoudnessAnalysis analysis = file.Analyze(
+            new AudioLoudnessOptions
+            {
+                StartSeconds = 1,
+                Sections =
+                [
+                    new AudioLoudnessSection("before", 0, 1),
+                    new AudioLoudnessSection("loud", 0, 2),
+                    new AudioLoudnessSection("quiet", 2, 4, "id"),
+                    new AudioLoudnessSection("rest", 4, double.PositiveInfinity),
+                ],
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(analysis.ChannelLayout, Is.EqualTo(AudioChannelLayout.Stereo));
             Assert.That((analysis.StartSeconds, analysis.DurationSeconds), Is.EqualTo((1d, 5.5)));
             Assert.That(
-                analysis.Sections!.Select(section => (section.Name, section.Id, section.StartSeconds, section.EndSeconds)),
-                Is.EqualTo(new[] { ("loud", null, 1d, 2d), ("quiet", "id", 2d, 4d), ("rest", (string?)null, 4d, 6.5) }));
+                analysis.Sections!.Select(section =>
+                    (section.Name, section.Id, section.StartSeconds, section.EndSeconds)
+                ),
+                Is.EqualTo(new[] { ("loud", null, 1d, 2d), ("quiet", "id", 2d, 4d), ("rest", (string?)null, 4d, 6.5) })
+            );
             Assert.That(
                 analysis.Sections!.Select(section => section.Metrics.IntegratedLufs),
-                Is.EqualTo(new double?[] { -14, -26, -20 }).Within(0.1));
+                Is.EqualTo(new double?[] { -14, -26, -20 }).Within(0.1)
+            );
         });
     }
 
@@ -259,7 +267,9 @@ public sealed class AudioLoudnessAnalyzerTests
     {
         using var file = new FakeAudioFile(48000, Sine(48000, (-14, 2), (-26, 4)));
 
-        AudioLoudnessAnalysis analysis = file.Analyze(new AudioLoudnessOptions { StartSeconds = 2.5, DurationSeconds = 1.5 });
+        AudioLoudnessAnalysis analysis = file.Analyze(
+            new AudioLoudnessOptions { StartSeconds = 2.5, DurationSeconds = 1.5 }
+        );
 
         Assert.Multiple(() =>
         {
@@ -276,7 +286,8 @@ public sealed class AudioLoudnessAnalyzerTests
 
         Assert.That(
             () => file.Analyze(new AudioLoudnessOptions()),
-            Throws.InstanceOf<UnsupportedMediaException>().With.Message.Contains("00:00:03"));
+            Throws.InstanceOf<UnsupportedMediaException>().With.Message.Contains("00:00:03")
+        );
     }
 
     private static AudioLoudnessAnalysis Measure(
@@ -284,12 +295,16 @@ public sealed class AudioLoudnessAnalyzerTests
         float[][] samples,
         AudioLoudnessOptions? options = null,
         AudioChannelLayout? layout = null,
-        int[]? blockSizes = null)
+        int[]? blockSizes = null
+    )
     {
         var measurement = new AudioLoudnessMeasurement(
-            sampleRate, layout ?? AudioChannelLayout.Stereo, options ?? new AudioLoudnessOptions());
+            sampleRate,
+            layout ?? AudioChannelLayout.Stereo,
+            options ?? new AudioLoudnessOptions()
+        );
         int block = 0;
-        for (int offset = 0; offset < samples[0].Length;)
+        for (int offset = 0; offset < samples[0].Length; )
         {
             int length = Math.Min(blockSizes?[block++ % blockSizes.Length] ?? sampleRate, samples[0].Length - offset);
             using AudioBuffer buffer = Slice(sampleRate, samples, offset, length);
@@ -325,7 +340,11 @@ public sealed class AudioLoudnessAnalyzerTests
             }
         }
 
-        return [[.. samples], [.. samples]];
+        return
+        [
+            [.. samples],
+            [.. samples],
+        ];
     }
 
     // Syllables of noise with a bass and a treble, a pause after 5 s, and a louder end.
@@ -341,7 +360,12 @@ public sealed class AudioLoudnessAnalyzerTests
             double noise = (random / 4294967295.0 * 2) - 1;
             low += 0.15 * (noise - low);
             double t = i / (double)sampleRate;
-            double level = t switch { < 5 => 0.15, < 6 => 0, _ => 0.6 };
+            double level = t switch
+            {
+                < 5 => 0.15,
+                < 6 => 0,
+                _ => 0.6,
+            };
             level *= 0.2 + (0.8 * Math.Abs(Math.Sin(Math.PI * 2.3 * t)));
             double bass = 0.3 * Math.Sin(2 * Math.PI * 82.4 * t);
             samples[0][i] = (float)(level * (low + bass + (0.3 * noise)));
@@ -363,7 +387,12 @@ public sealed class AudioLoudnessAnalyzerTests
         private readonly AudioChannelLayout _layout;
 
         public FakeAudioFile(
-            int sampleRate, float[][] samples, int sourceChannels = 2, int failsFrom = int.MaxValue, AudioChannelLayout? layout = null)
+            int sampleRate,
+            float[][] samples,
+            int sourceChannels = 2,
+            int failsFrom = int.MaxValue,
+            AudioChannelLayout? layout = null
+        )
         {
             _sampleRate = sampleRate;
             _samples = samples;
@@ -375,8 +404,8 @@ public sealed class AudioLoudnessAnalyzerTests
 
         public string Name => "Fake";
 
-        public AudioLoudnessAnalysis Analyze(AudioLoudnessOptions options)
-            => new AudioLoudnessAnalyzer(_decoders).AnalyzeFile(_path, options, CancellationToken.None);
+        public AudioLoudnessAnalysis Analyze(AudioLoudnessOptions options) =>
+            new AudioLoudnessAnalyzer(_decoders).AnalyzeFile(_path, options, CancellationToken.None);
 
         public IEnumerable<string> AudioExtensions() => [Path.GetExtension(_path)];
 
@@ -390,11 +419,16 @@ public sealed class AudioLoudnessAnalyzerTests
         {
             public override VideoStreamInfo VideoInfo => throw new NotSupportedException();
 
-            public override AudioStreamInfo AudioInfo { get; } = new(
-                "fake", new Rational(file._samples[0].Length, file._sampleRate), file._sampleRate, file._sourceChannels)
-            {
-                ChannelLayout = file._layout,
-            };
+            public override AudioStreamInfo AudioInfo { get; } =
+                new(
+                    "fake",
+                    new Rational(file._samples[0].Length, file._sampleRate),
+                    file._sampleRate,
+                    file._sourceChannels
+                )
+                {
+                    ChannelLayout = file._layout,
+                };
 
             public override bool HasVideo => false;
 
@@ -413,7 +447,12 @@ public sealed class AudioLoudnessAnalyzerTests
                     return false;
 
                 int available = Math.Max(0, file._samples[0].Length - start);
-                sound = Slice(file._sampleRate, file._samples, Math.Min(start, file._samples[0].Length), Math.Min(length, available));
+                sound = Slice(
+                    file._sampleRate,
+                    file._samples,
+                    Math.Min(start, file._samples[0].Length),
+                    Math.Min(length, available)
+                );
                 return true;
             }
         }

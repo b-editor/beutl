@@ -13,7 +13,8 @@ internal sealed partial class RenderRequestExecutor
         private IReadOnlyList<MaterializedRenderValue> Materialize(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale = null)
+            EffectiveScale? requestedScale = null
+        )
         {
             _cancellationToken.ThrowIfCancellationRequested();
             if (fragment.EffectiveScale.IsUnbounded)
@@ -21,45 +22,42 @@ internal sealed partial class RenderRequestExecutor
                 if (!_materializationDemands.TryGetValue(fragment, out EffectiveScale demand))
                 {
                     throw new InvalidOperationException(
-                        "An executable fragment is not reachable from the request publication roots.");
+                        "An executable fragment is not reachable from the request publication roots."
+                    );
                 }
 
                 if (requestedScale is { } callerRequest)
                 {
                     float callerDensity = MathF.Min(
                         callerRequest.Value,
-                        RenderScaleUtilities.SanitizeMaxWorkingScale(_options.MaxWorkingScale));
-                    callerDensity = RenderMaterializationDensityPolicy.Clamp(
-                        fragment,
-                        callerDensity);
+                        RenderScaleUtilities.SanitizeMaxWorkingScale(_options.MaxWorkingScale)
+                    );
+                    callerDensity = RenderMaterializationDensityPolicy.Clamp(fragment, callerDensity);
                     if (callerDensity > demand.Value)
                     {
                         throw new InvalidOperationException(
-                            "The compiled materialization demand does not cover its contextual caller.");
+                            "The compiled materialization demand does not cover its contextual caller."
+                        );
                     }
                 }
 
                 requestedScale = demand;
             }
 
-            return MaterializeCore(
-                fragment,
-                currentTarget,
-                requestedScale);
+            return MaterializeCore(fragment, currentTarget, requestedScale);
         }
 
         private IReadOnlyList<MaterializedRenderValue> MaterializeCore(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale = null)
+            EffectiveScale? requestedScale = null
+        )
         {
             if (_values.TryGetValue(fragment, out IReadOnlyList<MaterializedRenderValue>? cached))
                 return cached;
 
             IReadOnlyList<MaterializedRenderValue> result;
-            bool cacheHit = TryMaterializeCacheHit(
-                fragment,
-                out IReadOnlyList<MaterializedRenderValue>? hitValues);
+            bool cacheHit = TryMaterializeCacheHit(fragment, out IReadOnlyList<MaterializedRenderValue>? hitValues);
             if (cacheHit)
             {
                 result = hitValues!;
@@ -83,14 +81,17 @@ internal sealed partial class RenderRequestExecutor
         // planned density, a contribution's values are its input's, and the others below are decided while executing.
         private void CrossCheckPlannedDensity(
             RenderFragmentReference fragment,
-            IReadOnlyList<MaterializedRenderValue> values)
+            IReadOnlyList<MaterializedRenderValue> values
+        )
         {
-            if (fragment.SupportsIndependentOutputDensities
+            if (
+                fragment.SupportsIndependentOutputDensities
                 || fragment.Kind == RenderFragmentKind.ContributeValues
                 // A capture takes its target's density.
                 || fragment.Kind is RenderFragmentKind.TargetCapture or RenderFragmentKind.BuiltInBackdropCapture
                 || fragment.Payload is FilterEffectSegmentRenderFragmentPayload { FitsTargetsWhileExecuting: true }
-                || !_materializationDemands.TryGetValue(fragment, out EffectiveScale demand))
+                || !_materializationDemands.TryGetValue(fragment, out EffectiveScale demand)
+            )
             {
                 return;
             }
@@ -99,12 +100,14 @@ internal sealed partial class RenderRequestExecutor
             foreach (MaterializedRenderValue value in values)
             {
                 float density = value.EffectiveScale.Value;
-                if (!MatchesPlannedDensity(density, planned)
-                    && !IsSlightlyShortOfAGraphPlan(fragment, density, planned))
+                if (
+                    !MatchesPlannedDensity(density, planned) && !IsSlightlyShortOfAGraphPlan(fragment, density, planned)
+                )
                 {
                     throw new InvalidOperationException(
                         $"A '{fragment.Kind}' value was materialized at density {density:R}, "
-                        + $"not the planned {planned:R} (bounds {value.Bounds}).");
+                            + $"not the planned {planned:R} (bounds {value.Bounds})."
+                    );
                 }
             }
         }
@@ -112,13 +115,16 @@ internal sealed partial class RenderRequestExecutor
         // #6065: a graph is planned at grid offset zero and an estimated source size, so at a budget the executor goes
         // lower by what the estimate misses, under a tenth of a percent.
         private static bool IsSlightlyShortOfAGraphPlan(
-            RenderFragmentReference fragment, float density, float planned)
-            => fragment.Kind == RenderFragmentKind.ShaderGraph && density < planned && density >= planned * 0.999f;
+            RenderFragmentReference fragment,
+            float density,
+            float planned
+        ) => fragment.Kind == RenderFragmentKind.ShaderGraph && density < planned && density >= planned * 0.999f;
 
         private IReadOnlyList<MaterializedRenderValue> ExecuteFragment(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale)
+            EffectiveScale? requestedScale
+        )
         {
             if (_executionPlan.TryGetMembership(_graph, fragment, out ExecutionIslandMembership membership))
             {
@@ -135,40 +141,49 @@ internal sealed partial class RenderRequestExecutor
                 RenderFragmentKind.MaterializedInput => MaterializeExternal(fragment),
                 RenderFragmentKind.ContributeValues => MaterializeSingleInput(fragment, currentTarget),
                 _ => throw new InvalidOperationException(
-                    $"Executable fragment '{fragment.Kind}' is not assigned to an execution island."),
+                    $"Executable fragment '{fragment.Kind}' is not assigned to an execution island."
+                ),
             };
         }
 
         private IReadOnlyList<MaterializedRenderValue> MaterializePlannedFragment(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale)
-            => fragment.Kind switch
+            EffectiveScale? requestedScale
+        ) =>
+            fragment.Kind switch
             {
                 RenderFragmentKind.OpaqueSource
-                    or RenderFragmentKind.OpaqueMap
-                    or RenderFragmentKind.OpaqueCombine
-                    or RenderFragmentKind.OpaqueExpand => ExecuteOpaque(fragment, currentTarget, requestedScale),
+                or RenderFragmentKind.OpaqueMap
+                or RenderFragmentKind.OpaqueCombine
+                or RenderFragmentKind.OpaqueExpand => ExecuteOpaque(fragment, currentTarget, requestedScale),
                 RenderFragmentKind.FilterEffectSegment => ExecuteEffectItem(fragment, currentTarget, requestedScale),
                 RenderFragmentKind.Shader => ExecuteShader(fragment, currentTarget, requestedScale),
                 RenderFragmentKind.ShaderGraph => ExecuteShaderGraph(fragment, currentTarget, requestedScale),
                 RenderFragmentKind.Geometry => ExecuteGeometry(fragment, currentTarget, requestedScale),
-                RenderFragmentKind.Opacity or RenderFragmentKind.OpacityMask
-                    => MaterializeOpacityComposite(fragment, currentTarget, requestedScale),
+                RenderFragmentKind.Opacity or RenderFragmentKind.OpacityMask => MaterializeOpacityComposite(
+                    fragment,
+                    currentTarget,
+                    requestedScale
+                ),
                 RenderFragmentKind.Layer => MaterializeLayer(fragment, currentTarget, requestedScale),
-                RenderFragmentKind.TargetCapture
-                    or RenderFragmentKind.BuiltInBackdropCapture => CaptureTarget(fragment, currentTarget),
+                RenderFragmentKind.TargetCapture or RenderFragmentKind.BuiltInBackdropCapture => CaptureTarget(
+                    fragment,
+                    currentTarget
+                ),
                 RenderFragmentKind.TargetScope
-                    when ((TargetScopeRenderFragmentPayload)fragment.Payload!).Description.IsValueReplayMap
-                    => MaterializeValueReplayMap(fragment, currentTarget, requestedScale),
+                    when ((TargetScopeRenderFragmentPayload)fragment.Payload!).Description.IsValueReplayMap =>
+                    MaterializeValueReplayMap(fragment, currentTarget, requestedScale),
                 _ => throw new NotSupportedException(
-                    $"The planned fragment '{fragment.Kind}' cannot be materialized as a value."),
+                    $"The planned fragment '{fragment.Kind}' cannot be materialized as a value."
+                ),
             };
 
         private IReadOnlyList<MaterializedRenderValue> MaterializeSingleInput(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale = null)
+            EffectiveScale? requestedScale = null
+        )
         {
             if (fragment.Inputs.Length != 1)
                 throw new InvalidOperationException("A unary recorded fragment requires exactly one input.");
@@ -186,10 +201,13 @@ internal sealed partial class RenderRequestExecutor
                         return ((OpaqueRenderFragmentPayload)fragment.Payload!).TextPart;
                     case RenderFragmentKind.Layer:
                         return TextPartTag.GetCommon(fragment.Inputs, GetReplayTextPart);
-                    case RenderFragmentKind.TargetScope when fragment.Payload is TargetScopeRenderFragmentPayload
-                    { Description.IsValueReplayMap: true }:
-                    case RenderFragmentKind.FilterEffectSegment when fragment.Inputs.Length == 1
-                        && fragment.Payload is FilterEffectSegmentRenderFragmentPayload { HasImperativeItem: false }:
+                    case RenderFragmentKind.TargetScope
+                        when fragment.Payload
+                            is TargetScopeRenderFragmentPayload { Description.IsValueReplayMap: true }:
+                    case RenderFragmentKind.FilterEffectSegment
+                        when fragment.Inputs.Length == 1
+                            && fragment.Payload
+                                is FilterEffectSegmentRenderFragmentPayload { HasImperativeItem: false }:
                     case RenderFragmentKind.ContributeValues:
                     case RenderFragmentKind.Opacity:
                     case RenderFragmentKind.Blend:

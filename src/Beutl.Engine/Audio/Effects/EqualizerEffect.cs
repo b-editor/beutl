@@ -46,7 +46,8 @@ public sealed partial class EqualizerEffect : AudioEffect
     }
 
     [Display(Name = nameof(AudioStrings.Equalizer_BandCount), ResourceType = typeof(AudioStrings))]
-    public IExpressionProperty<BandCountPreset> BandCountOption { get; } = Property.CreateExpression(BandCountPreset.Bands10);
+    public IExpressionProperty<BandCountPreset> BandCountOption { get; } =
+        Property.CreateExpression(BandCountPreset.Bands10);
 
     /// <summary>
     /// List of equalizer bands (fixed frequencies).
@@ -54,10 +55,13 @@ public sealed partial class EqualizerEffect : AudioEffect
     [Display(Name = nameof(AudioStrings.Equalizer_Bands), ResourceType = typeof(AudioStrings))]
     public IListProperty<EqualizerBand> Bands { get; } = Property.CreateList<EqualizerBand>();
 
-    private void OnBandCountOptionOnValueChanged(object? o,
-        PropertyValueChangedEventArgs<BandCountPreset> propertyValueChangedEventArgs)
+    private void OnBandCountOptionOnValueChanged(
+        object? o,
+        PropertyValueChangedEventArgs<BandCountPreset> propertyValueChangedEventArgs
+    )
     {
-        if (HistoryReplay.IsActive) return;
+        if (HistoryReplay.IsActive)
+            return;
         InitializeBands(BandCountOption.Value);
     }
 
@@ -69,7 +73,7 @@ public sealed partial class EqualizerEffect : AudioEffect
             BandCountPreset.Bands10 => s_frequencies10Band,
             BandCountPreset.Bands15 => s_frequencies15Band,
             BandCountPreset.Bands31 => s_frequencies31Band,
-            _ => s_frequencies10Band
+            _ => s_frequencies10Band,
         };
 
         // Calculate Q value for graphic EQ
@@ -80,7 +84,7 @@ public sealed partial class EqualizerEffect : AudioEffect
             BandCountPreset.Bands10 => 1.4f,
             BandCountPreset.Bands15 => 2.0f,
             BandCountPreset.Bands31 => 4.3f,
-            _ => 1.4f
+            _ => 1.4f,
         };
 
         Bands.Clear();
@@ -115,19 +119,19 @@ public sealed partial class EqualizerEffect : AudioEffect
 
     private static bool IsNeutral(EqualizerBand band)
     {
-        if (AnimationSampler.IsAnimated(band.FilterType)) return false;
+        if (AnimationSampler.IsAnimated(band.FilterType))
+            return false;
 
         // Only gain-dependent filter types collapse to pass-through at 0 dB.
         // LowPass/HighPass/BandPass/Notch still shape the signal regardless of gain.
         var type = band.FilterType.Value;
-        if (type != BiQuadFilterType.Peak
-            && type != BiQuadFilterType.LowShelf
-            && type != BiQuadFilterType.HighShelf)
+        if (type != BiQuadFilterType.Peak && type != BiQuadFilterType.LowShelf && type != BiQuadFilterType.HighShelf)
         {
             return false;
         }
 
-        if (AnimationSampler.IsAnimated(band.Gain)) return false;
+        if (AnimationSampler.IsAnimated(band.Gain))
+            return false;
 
         return band.Gain.Value == 0f;
     }

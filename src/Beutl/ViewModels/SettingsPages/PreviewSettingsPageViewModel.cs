@@ -17,7 +17,7 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
         UIToneMappingOperator.Reinhard,
         UIToneMappingOperator.ACES,
         UIToneMappingOperator.Hable,
-        UIToneMappingOperator.FitToDisplay
+        UIToneMappingOperator.FitToDisplay,
     ];
 
     private readonly CompositeDisposable _disposables = [];
@@ -27,20 +27,30 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
         ToneMappingMode = SettingBinding.BindIndex(config.ToneMappingMode, s_toneMappingModeOrder, _disposables);
 
         ToneMappingExposure = SettingBinding.Bind(
-            config.ToneMappingExposure, v => (double)v, v => (float)v, _disposables);
+            config.ToneMappingExposure,
+            v => (double)v,
+            v => (float)v,
+            _disposables
+        );
 
         UseHdrPreview = SettingBinding.Bind(config.UseHdrPreview, _disposables);
 
         DisplayPeakLuminance = SettingBinding.Bind(
-            config.DisplayPeakLuminance, v => (double)v, v => (float)v, _disposables);
+            config.DisplayPeakLuminance,
+            v => (double)v,
+            v => (float)v,
+            _disposables
+        );
 
-        DisplayPeakLuminanceDescription = new ReactiveProperty<string>(DescribeDisplayPeakLuminance(null))
-            .DisposeWith(_disposables);
+        DisplayPeakLuminanceDescription = new ReactiveProperty<string>(DescribeDisplayPeakLuminance(null)).DisposeWith(
+            _disposables
+        );
 
         PreviewSourceMode = SettingBinding.Bind(
             config.PreviewSourceMode.GetObservable().Select(v => (int)v),
             config.SetPreviewSourceModeFromIndex,
-            _disposables);
+            _disposables
+        );
         PreviewGuides = new PreviewGuideSettingsViewModel(config).DisposeWith(_disposables);
     }
 

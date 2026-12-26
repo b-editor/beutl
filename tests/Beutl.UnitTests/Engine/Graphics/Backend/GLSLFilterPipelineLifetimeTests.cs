@@ -16,13 +16,25 @@ public sealed class GLSLFilterPipelineLifetimeTests
     public void Create_RejectsUnsupportedInputCountBeforeCompilerOrGpuAllocation(int inputCount)
     {
         var fixture = new PipelineFixture();
-        Assert.Throws<ArgumentOutOfRangeException>(() => GLSLFilterPipeline.Create(
-            fixture.Context.Object, "fragment shader", ShaderOutputCoverage.MayLeavePixelsUnwritten,
-            inputCount: inputCount));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            GLSLFilterPipeline.Create(
+                fixture.Context.Object,
+                "fragment shader",
+                ShaderOutputCoverage.MayLeavePixelsUnwritten,
+                inputCount: inputCount
+            )
+        );
         fixture.Context.Verify(x => x.CreateShaderCompiler(), Times.Never);
-        fixture.Context.Verify(x => x.CreateRenderPass3D(
-            It.IsAny<IReadOnlyList<TextureFormat>>(), It.IsAny<TextureFormat?>(),
-            It.IsAny<AttachmentLoadOp>(), It.IsAny<AttachmentLoadOp>()), Times.Never);
+        fixture.Context.Verify(
+            x =>
+                x.CreateRenderPass3D(
+                    It.IsAny<IReadOnlyList<TextureFormat>>(),
+                    It.IsAny<TextureFormat?>(),
+                    It.IsAny<AttachmentLoadOp>(),
+                    It.IsAny<AttachmentLoadOp>()
+                ),
+            Times.Never
+        );
     }
 
     [Test]
@@ -30,13 +42,24 @@ public sealed class GLSLFilterPipelineLifetimeTests
     {
         var fixture = new PipelineFixture();
         using GLSLFilterPipeline? pipeline = GLSLFilterPipeline.Create(
-            fixture.Context.Object, "fragment shader", ShaderOutputCoverage.MayLeavePixelsUnwritten,
-            inputCount: GLSLFilterPipeline.PortableInputLimit);
+            fixture.Context.Object,
+            "fragment shader",
+            ShaderOutputCoverage.MayLeavePixelsUnwritten,
+            inputCount: GLSLFilterPipeline.PortableInputLimit
+        );
         Assert.That(pipeline, Is.Not.Null);
-        fixture.Context.Verify(x => x.CreatePipeline3D(
-            It.IsAny<IRenderPass3D>(), It.IsAny<byte[]>(), It.IsAny<byte[]>(),
-            It.Is<DescriptorBinding[]>(bindings => bindings.Length == GLSLFilterPipeline.PortableInputLimit),
-            It.IsAny<VertexInputDescription>(), It.IsAny<PipelineOptions>()), Times.Once);
+        fixture.Context.Verify(
+            x =>
+                x.CreatePipeline3D(
+                    It.IsAny<IRenderPass3D>(),
+                    It.IsAny<byte[]>(),
+                    It.IsAny<byte[]>(),
+                    It.Is<DescriptorBinding[]>(bindings => bindings.Length == GLSLFilterPipeline.PortableInputLimit),
+                    It.IsAny<VertexInputDescription>(),
+                    It.IsAny<PipelineOptions>()
+                ),
+            Times.Once
+        );
     }
 
     [TestCase(8u, 64u, 64u, 64u, 64u)]
@@ -45,7 +68,12 @@ public sealed class GLSLFilterPipelineLifetimeTests
     [TestCase(64u, 64u, 64u, 8u, 64u)]
     [TestCase(64u, 64u, 64u, 64u, 8u)]
     public void InputCountLimit_RespectsEveryApplicableDeviceLimit(
-        uint stageSamplers, uint stageImages, uint setSamplers, uint setImages, uint stageResources)
+        uint stageSamplers,
+        uint stageImages,
+        uint setSamplers,
+        uint setImages,
+        uint stageResources
+    )
     {
         var limits = new PhysicalDeviceLimits
         {
@@ -77,8 +105,8 @@ public sealed class GLSLFilterPipelineLifetimeTests
     public void Create_WhenCompilationFails_DisposesCompiler(ShaderStage failingStage)
     {
         var fixture = new PipelineFixture();
-        fixture.Compiler
-            .Setup(x => x.CompileToSpirv(It.IsAny<string>(), failingStage, "main"))
+        fixture
+            .Compiler.Setup(x => x.CompileToSpirv(It.IsAny<string>(), failingStage, "main"))
             .Throws<InvalidOperationException>();
 
         GLSLFilterPipeline? result = fixture.Create();
@@ -86,24 +114,30 @@ public sealed class GLSLFilterPipelineLifetimeTests
         Assert.That(result, Is.Null);
         fixture.CompilerLifetime.Verify(x => x.Dispose(), Times.Once);
         fixture.Context.Verify(
-            x => x.CreateRenderPass3D(
-                It.IsAny<IReadOnlyList<TextureFormat>>(),
-                It.IsAny<TextureFormat?>(),
-                It.IsAny<AttachmentLoadOp>(),
-                It.IsAny<AttachmentLoadOp>()),
-            Times.Never);
+            x =>
+                x.CreateRenderPass3D(
+                    It.IsAny<IReadOnlyList<TextureFormat>>(),
+                    It.IsAny<TextureFormat?>(),
+                    It.IsAny<AttachmentLoadOp>(),
+                    It.IsAny<AttachmentLoadOp>()
+                ),
+            Times.Never
+        );
     }
 
     [Test]
     public void Create_WhenSamplerCreationFails_DisposesRenderPassAndCompiler()
     {
         var fixture = new PipelineFixture();
-        fixture.Context
-            .Setup(x => x.CreateSampler(
-                It.IsAny<SamplerFilter>(),
-                It.IsAny<SamplerFilter>(),
-                It.IsAny<SamplerAddressMode>(),
-                It.IsAny<SamplerAddressMode>()))
+        fixture
+            .Context.Setup(x =>
+                x.CreateSampler(
+                    It.IsAny<SamplerFilter>(),
+                    It.IsAny<SamplerFilter>(),
+                    It.IsAny<SamplerAddressMode>(),
+                    It.IsAny<SamplerAddressMode>()
+                )
+            )
             .Throws<InvalidOperationException>();
 
         GLSLFilterPipeline? result = fixture.Create();
@@ -119,14 +153,17 @@ public sealed class GLSLFilterPipelineLifetimeTests
     public void Create_WhenPipelineCreationFails_DisposesSamplerRenderPassAndCompiler()
     {
         var fixture = new PipelineFixture();
-        fixture.Context
-            .Setup(x => x.CreatePipeline3D(
-                It.IsAny<IRenderPass3D>(),
-                It.IsAny<byte[]>(),
-                It.IsAny<byte[]>(),
-                It.IsAny<DescriptorBinding[]>(),
-                It.IsAny<VertexInputDescription>(),
-                It.IsAny<PipelineOptions>()))
+        fixture
+            .Context.Setup(x =>
+                x.CreatePipeline3D(
+                    It.IsAny<IRenderPass3D>(),
+                    It.IsAny<byte[]>(),
+                    It.IsAny<byte[]>(),
+                    It.IsAny<DescriptorBinding[]>(),
+                    It.IsAny<VertexInputDescription>(),
+                    It.IsAny<PipelineOptions>()
+                )
+            )
             .Throws<InvalidOperationException>();
 
         GLSLFilterPipeline? result = fixture.Create();
@@ -151,7 +188,8 @@ public sealed class GLSLFilterPipelineLifetimeTests
             typeof(GLSLFilterPipeline)
                 .GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
                 .Select(static field => field.FieldType),
-            Has.None.EqualTo(typeof(byte[])));
+            Has.None.EqualTo(typeof(byte[]))
+        );
         fixture.CompilerLifetime.Verify(x => x.Dispose(), Times.Once);
         fixture.Pipeline.Verify(x => x.Dispose(), Times.Never);
         fixture.RenderPass.Verify(x => x.Dispose(), Times.Never);
@@ -194,27 +232,36 @@ public sealed class GLSLFilterPipelineLifetimeTests
                 .Setup(x => x.CompileToSpirv(It.IsAny<string>(), It.IsAny<ShaderStage>(), "main"))
                 .Returns([0x03, 0x02, 0x23, 0x07]);
             Context
-                .Setup(x => x.CreateRenderPass3D(
-                    It.IsAny<IReadOnlyList<TextureFormat>>(),
-                    It.IsAny<TextureFormat?>(),
-                    It.IsAny<AttachmentLoadOp>(),
-                    It.IsAny<AttachmentLoadOp>()))
+                .Setup(x =>
+                    x.CreateRenderPass3D(
+                        It.IsAny<IReadOnlyList<TextureFormat>>(),
+                        It.IsAny<TextureFormat?>(),
+                        It.IsAny<AttachmentLoadOp>(),
+                        It.IsAny<AttachmentLoadOp>()
+                    )
+                )
                 .Returns(RenderPass.Object);
             Context
-                .Setup(x => x.CreateSampler(
-                    It.IsAny<SamplerFilter>(),
-                    It.IsAny<SamplerFilter>(),
-                    It.IsAny<SamplerAddressMode>(),
-                    It.IsAny<SamplerAddressMode>()))
+                .Setup(x =>
+                    x.CreateSampler(
+                        It.IsAny<SamplerFilter>(),
+                        It.IsAny<SamplerFilter>(),
+                        It.IsAny<SamplerAddressMode>(),
+                        It.IsAny<SamplerAddressMode>()
+                    )
+                )
                 .Returns(Sampler.Object);
             Context
-                .Setup(x => x.CreatePipeline3D(
-                    It.IsAny<IRenderPass3D>(),
-                    It.IsAny<byte[]>(),
-                    It.IsAny<byte[]>(),
-                    It.IsAny<DescriptorBinding[]>(),
-                    It.IsAny<VertexInputDescription>(),
-                    It.IsAny<PipelineOptions>()))
+                .Setup(x =>
+                    x.CreatePipeline3D(
+                        It.IsAny<IRenderPass3D>(),
+                        It.IsAny<byte[]>(),
+                        It.IsAny<byte[]>(),
+                        It.IsAny<DescriptorBinding[]>(),
+                        It.IsAny<VertexInputDescription>(),
+                        It.IsAny<PipelineOptions>()
+                    )
+                )
                 .Returns(Pipeline.Object);
         }
 
@@ -230,10 +277,7 @@ public sealed class GLSLFilterPipelineLifetimeTests
 
         public Mock<IPipeline3D> Pipeline { get; } = new();
 
-        public GLSLFilterPipeline? Create()
-            => GLSLFilterPipeline.Create(
-                Context.Object,
-                "fragment shader",
-                ShaderOutputCoverage.ProvablyFull);
+        public GLSLFilterPipeline? Create() =>
+            GLSLFilterPipeline.Create(Context.Object, "fragment shader", ShaderOutputCoverage.ProvablyFull);
     }
 }

@@ -3,7 +3,6 @@ using Beutl.Audio.Graph;
 using Beutl.Audio.Graph.Nodes;
 using Beutl.Engine;
 using Beutl.Language;
-
 using static Beutl.Audio.Effects.LimiterParameters;
 
 namespace Beutl.Audio.Effects;
@@ -34,7 +33,11 @@ public sealed partial class LimiterEffect : AudioEffect
     /// below this ceiling.
     /// </summary>
     [Range(MinThresholdDb, MaxThresholdDb)]
-    [Display(Name = nameof(AudioStrings.LimiterEffect_Threshold), Description = nameof(AudioStrings.LimiterEffect_Threshold_Description), ResourceType = typeof(AudioStrings))]
+    [Display(
+        Name = nameof(AudioStrings.LimiterEffect_Threshold),
+        Description = nameof(AudioStrings.LimiterEffect_Threshold_Description),
+        ResourceType = typeof(AudioStrings)
+    )]
     [SuppressResourceClassGeneration]
     [NumberStep(10, 1)]
     public IExpressionProperty<float> Threshold { get; } = Property.CreateAnimatable(DefaultThresholdDb);
@@ -43,7 +46,11 @@ public sealed partial class LimiterEffect : AudioEffect
     /// Time constant of the gain recovery (one-pole IIR) in milliseconds.
     /// </summary>
     [Range(MinReleaseMs, MaxReleaseMs)]
-    [Display(Name = nameof(AudioStrings.LimiterEffect_Release), Description = nameof(AudioStrings.LimiterEffect_Release_Description), ResourceType = typeof(AudioStrings))]
+    [Display(
+        Name = nameof(AudioStrings.LimiterEffect_Release),
+        Description = nameof(AudioStrings.LimiterEffect_Release_Description),
+        ResourceType = typeof(AudioStrings)
+    )]
     [SuppressResourceClassGeneration]
     [NumberStep(100, 10)]
     public IExpressionProperty<float> Release { get; } = Property.CreateAnimatable(DefaultReleaseMs);
@@ -55,7 +62,11 @@ public sealed partial class LimiterEffect : AudioEffect
     /// ends and discontinuities.
     /// </summary>
     [Range(MinLookaheadMs, MaxLookaheadMs)]
-    [Display(Name = nameof(AudioStrings.LimiterEffect_Lookahead), Description = nameof(AudioStrings.LimiterEffect_Lookahead_Description), ResourceType = typeof(AudioStrings))]
+    [Display(
+        Name = nameof(AudioStrings.LimiterEffect_Lookahead),
+        Description = nameof(AudioStrings.LimiterEffect_Lookahead_Description),
+        ResourceType = typeof(AudioStrings)
+    )]
     [SuppressResourceClassGeneration]
     [NumberStep(5, 0.5)]
     public IExpressionProperty<float> Lookahead { get; } = Property.CreateAnimatable(DefaultLookaheadMs);
@@ -65,20 +76,26 @@ public sealed partial class LimiterEffect : AudioEffect
     /// final peak can therefore reach <c>Threshold + MakeupGain</c> dB.
     /// </summary>
     [Range(MinMakeupGainDb, MaxMakeupGainDb)]
-    [Display(Name = nameof(AudioStrings.LimiterEffect_MakeupGain), Description = nameof(AudioStrings.LimiterEffect_MakeupGain_Description), ResourceType = typeof(AudioStrings))]
+    [Display(
+        Name = nameof(AudioStrings.LimiterEffect_MakeupGain),
+        Description = nameof(AudioStrings.LimiterEffect_MakeupGain_Description),
+        ResourceType = typeof(AudioStrings)
+    )]
     [SuppressResourceClassGeneration]
     [NumberStep(1, 0.1)]
     public IExpressionProperty<float> MakeupGain { get; } = Property.CreateAnimatable(DefaultMakeupGainDb);
 
     public override AudioNode CreateNode(AudioContext context, AudioNode inputNode)
     {
-        var limiterNode = context.AddNode(new LimiterNode
-        {
-            Threshold = Threshold,
-            Release = Release,
-            Lookahead = Lookahead,
-            MakeupGain = MakeupGain
-        });
+        var limiterNode = context.AddNode(
+            new LimiterNode
+            {
+                Threshold = Threshold,
+                Release = Release,
+                Lookahead = Lookahead,
+                MakeupGain = MakeupGain,
+            }
+        );
 
         context.Connect(inputNode, limiterNode);
         return limiterNode;

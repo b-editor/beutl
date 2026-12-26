@@ -7,9 +7,7 @@ namespace Beutl.Media.Decoding.APNG;
 public class APNG
 {
     public APNG(string fileName)
-        : this(File.ReadAllBytes(fileName))
-    {
-    }
+        : this(File.ReadAllBytes(fileName)) { }
 
     public APNG(byte[] fileBytes)
     {

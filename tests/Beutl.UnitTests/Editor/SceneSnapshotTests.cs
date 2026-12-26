@@ -15,7 +15,8 @@ public sealed class SceneSnapshotTests
     {
         var folders = new SharedMediaFolders(
             [new("footage", Path.Combine(Path.GetTempPath(), "footage"))],
-            Path.Combine(Path.GetTempPath(), "default"));
+            Path.Combine(Path.GetTempPath(), "default")
+        );
         var scene = new Scene(320, 240, "Export");
         var project = new Project { SharedMediaFolders = folders, Items = { scene } };
         _ = new BeutlApplication { Projects = { project } };
@@ -29,7 +30,13 @@ public sealed class SceneSnapshotTests
     public void A_packed_capture_gives_a_new_copy_each_time_and_stays_as_the_scene_was()
     {
         var scene = new Scene(320, 240, "Before");
-        _ = new BeutlApplication { Projects = { new Project { Name = { Value = "Film" }, Items = { scene } } } };
+        _ = new BeutlApplication
+        {
+            Projects =
+            {
+                new Project { Name = { Value = "Film" }, Items = { scene } },
+            },
+        };
         AddText(scene).Text.Value = "Before";
         var packed = new SceneSnapshot.PackedCapture(SceneSnapshot.Capture(scene));
         scene.Children.Clear();
@@ -44,7 +51,10 @@ public sealed class SceneSnapshotTests
             Assert.That(((TextBlock)second.Children.Single().Objects.Single()).Text.Value, Is.EqualTo("Before"));
             Assert.That((second.Name.Value, second.Id.Value), Is.EqualTo(("Before", scene.Id.Value)));
             Assert.That(second.FindHierarchicalParent<Project>()!.Name.Value, Is.EqualTo("Film"));
-            Assert.That(second.FindHierarchicalParent<Project>(), Is.Not.SameAs(first.FindHierarchicalParent<Project>()));
+            Assert.That(
+                second.FindHierarchicalParent<Project>(),
+                Is.Not.SameAs(first.FindHierarchicalParent<Project>())
+            );
             Assert.That(packed.Size, Is.InRange(1, 4096));
         });
     }
@@ -104,7 +114,10 @@ public sealed class SceneSnapshotTests
     [TestCase(true, false)]
     [TestCase(false, true)]
     [TestCase(true, true)]
-    public void Create_PreservesProjectNameReferencesAndIsolatesLaterEdits(bool stringExpression, bool throughOtherScene)
+    public void Create_PreservesProjectNameReferencesAndIsolatesLaterEdits(
+        bool stringExpression,
+        bool throughOtherScene
+    )
     {
         var scene = new Scene(320, 240, "Export");
         var other = new Scene(320, 240, "Other");
@@ -176,8 +189,9 @@ public sealed class SceneSnapshotTests
         project.Name.Value = "Project edited after capture";
         other.Name.Value = "Other edited after capture";
         int captureThread = Environment.CurrentManagedThreadId;
-        (Scene snapshot, int materializeThread) = await Task.Run(
-            () => (SceneSnapshot.Materialize(capture), Environment.CurrentManagedThreadId));
+        (Scene snapshot, int materializeThread) = await Task.Run(() =>
+            (SceneSnapshot.Materialize(capture), Environment.CurrentManagedThreadId)
+        );
 
         Assert.Multiple(() =>
         {
@@ -188,8 +202,8 @@ public sealed class SceneSnapshotTests
         });
     }
 
-    private static IExpression<string?> Reference(CoreObject target, string propertyName, bool stringExpression)
-        => stringExpression
+    private static IExpression<string?> Reference(CoreObject target, string propertyName, bool stringExpression) =>
+        stringExpression
             ? new StringExpression<string?>($"GetProperty<string>(\"{target.Id.Value}.{propertyName}\")")
             : new ReferenceExpression<string?>(target.Id.Value, propertyName);
 
@@ -202,6 +216,8 @@ public sealed class SceneSnapshotTests
         return text;
     }
 
-    private static string? EvaluateText(Scene scene, int elementIndex = 0)
-        => ((TextBlock)scene.Children[elementIndex].Objects.Single()).Text.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+    private static string? EvaluateText(Scene scene, int elementIndex = 0) =>
+        ((TextBlock)scene.Children[elementIndex].Objects.Single()).Text.Evaluate(
+            new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+        );
 }

@@ -22,12 +22,14 @@ internal sealed class ResourcePlanUseTracker
     internal static ResourcePlanUseTracker Create(
         IReadOnlyList<RenderFragmentReference> roots,
         RenderCacheResolution cacheResolution,
-        int capacity = 0)
+        int capacity = 0
+    )
     {
         ArgumentNullException.ThrowIfNull(roots);
         var remainingUses = new Dictionary<RenderFragmentReference, int>(
             Math.Max(roots.Count, capacity),
-            ReferenceEqualityComparer.Instance);
+            ReferenceEqualityComparer.Instance
+        );
         foreach (RenderFragmentReference root in roots)
         {
             ArgumentNullException.ThrowIfNull(root);
@@ -40,7 +42,8 @@ internal sealed class ResourcePlanUseTracker
         static void Visit(
             RenderFragmentReference fragment,
             RenderCacheResolution cacheResolution,
-            Dictionary<RenderFragmentReference, int> remainingUses)
+            Dictionary<RenderFragmentReference, int> remainingUses
+        )
         {
             if (remainingUses.ContainsKey(fragment))
                 return;
@@ -65,7 +68,8 @@ internal sealed class ResourcePlanUseTracker
         if (!_remainingUses.TryGetValue(fragment, out int remaining) || remaining <= 0)
         {
             throw new InvalidOperationException(
-                "A render fragment was consumed more times than its planned use count declares.");
+                "A render fragment was consumed more times than its planned use count declares."
+            );
         }
 
         remaining--;
@@ -78,7 +82,6 @@ internal sealed class ResourcePlanUseTracker
         ArgumentNullException.ThrowIfNull(fragment);
         return _remainingUses.TryGetValue(fragment, out int remaining)
             ? remaining
-            : throw new InvalidOperationException(
-                "A render fragment is not part of the resource-use tracker.");
+            : throw new InvalidOperationException("A render fragment is not part of the resource-use tracker.");
     }
 }

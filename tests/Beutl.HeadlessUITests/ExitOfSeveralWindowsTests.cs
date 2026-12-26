@@ -19,7 +19,13 @@ public sealed class ExitOfSeveralWindowsTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
-    public enum WayOut { Exit, Restart, Update, SystemShutdown }
+    public enum WayOut
+    {
+        Exit,
+        Restart,
+        Update,
+        SystemShutdown,
+    }
 
     // It belongs to the window used last, which closes last: asked in its turn, the other one would have gone by then.
     [AvaloniaTest]
@@ -31,7 +37,11 @@ public sealed class ExitOfSeveralWindowsTests
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
         (Scene other, Scene own, string file) = await EditInBothAsync(windows, inBackground);
-        ProjectSession[] loaded = [.. windows[0].ProjectService.Sessions.Sessions, .. windows[1].ProjectService.Sessions.Sessions];
+        ProjectSession[] loaded =
+        [
+            .. windows[0].ProjectService.Sessions.Sessions,
+            .. windows[1].ProjectService.Sessions.Sessions,
+        ];
         EditorTabItem[] tabs = [.. windows[0].EditorService.AllTabItems, .. windows[1].EditorService.AllTabItems];
         var closing = new List<Project>();
         var asked = new List<(MainViewModel Window, string Project)>();
@@ -57,10 +67,25 @@ public sealed class ExitOfSeveralWindowsTests
             Assert.That(asked, Is.EqualTo(new[] { (windows[1], file) }));
             Assert.That(closing, Is.Empty, "Nothing was closed on the way.");
             AssertOpen(windows, windows[0], windows[1]);
-            Assert.That(windows[0].ProjectService.Sessions.Sessions.Concat(windows[1].ProjectService.Sessions.Sessions), Is.EqualTo(loaded));
-            Assert.That(windows[0].EditorService.AllTabItems.Concat(windows[1].EditorService.AllTabItems), Is.EqualTo(tabs));
-            Assert.That(((EditViewModel)tabs.Single(tab => tab.Context.Value.Object == own).Context.Value).HistoryManager.CanUndo, Is.True);
-            Assert.That(TwoMainWindows.ReadDuration(other), Is.EqualTo(MediaTime.FromSeconds(41)), "The other project is saved.");
+            Assert.That(
+                windows[0].ProjectService.Sessions.Sessions.Concat(windows[1].ProjectService.Sessions.Sessions),
+                Is.EqualTo(loaded)
+            );
+            Assert.That(
+                windows[0].EditorService.AllTabItems.Concat(windows[1].EditorService.AllTabItems),
+                Is.EqualTo(tabs)
+            );
+            Assert.That(
+                ((EditViewModel)tabs.Single(tab => tab.Context.Value.Object == own).Context.Value)
+                    .HistoryManager
+                    .CanUndo,
+                Is.True
+            );
+            Assert.That(
+                TwoMainWindows.ReadDuration(other),
+                Is.EqualTo(MediaTime.FromSeconds(41)),
+                "The other project is saved."
+            );
         });
 
         await LeaveAsync(windows, wayOut);
@@ -133,7 +158,8 @@ public sealed class ExitOfSeveralWindowsTests
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
         (Scene other, _, _) = await EditInBothAsync(windows);
-        Window first = windows.WindowOf(windows[0]), second = windows.WindowOf(windows[1]);
+        Window first = windows.WindowOf(windows[0]),
+            second = windows.WindowOf(windows[1]);
         first.WindowState = WindowState.Minimized;
         bool isAskedInBoth;
         WindowState state;
@@ -141,12 +167,20 @@ public sealed class ExitOfSeveralWindowsTests
         using (ShownMainWindows.FailToSave(other))
         {
             windows[1].RequestExit(windows.Lifetime);
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return FindAcceptButton(first) is not null;
-            }, s_timeout, "Nothing was asked.");
-            (isAskedInBoth, state, used) = (FindAcceptButton(second) is not null, first.WindowState, windows.Runtime.LastUsedWindow);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return FindAcceptButton(first) is not null;
+                },
+                s_timeout,
+                "Nothing was asked."
+            );
+            (isAskedInBoth, state, used) = (
+                FindAcceptButton(second) is not null,
+                first.WindowState,
+                windows.Runtime.LastUsedWindow
+            );
 
             // The windows could not close before it is answered.
             HeadlessTestHelpers.Click(FindAcceptButton(first)!);
@@ -160,8 +194,11 @@ public sealed class ExitOfSeveralWindowsTests
             Assert.That(used, Is.SameAs(windows[0]), "That is where the user was brought.");
         });
 
-        static Button? FindAcceptButton(Window window)
-            => window.GetVisualDescendants().OfType<Button>().FirstOrDefault(static button => button.Name == "AcceptButton");
+        static Button? FindAcceptButton(Window window) =>
+            window
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .FirstOrDefault(static button => button.Name == "AcceptButton");
     }
 
     // The close of a project with version control saves the project file as well, for the snapshot it records.
@@ -206,7 +243,11 @@ public sealed class ExitOfSeveralWindowsTests
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
         (Scene other, Scene own, _) = await EditInBothAsync(windows);
-        OutputProfileItem[] exports = [windows.StartExport(windows[0], "intro"), windows.StartExport(windows[1], "outro")];
+        OutputProfileItem[] exports =
+        [
+            windows.StartExport(windows[0], "intro"),
+            windows.StartExport(windows[1], "outro"),
+        ];
         var answer = FAContentDialogResult.None;
         var asked = new List<(string? Outputs, bool AnythingSaved)>();
         foreach (MainViewModel window in new[] { windows[0], windows[1] })
@@ -257,7 +298,10 @@ public sealed class ExitOfSeveralWindowsTests
         Assert.That(windows[1].WasExitDeclined, Is.True);
 
         export.Cancel();
-        await HeadlessTestHelpers.WaitUntilAsync(() => windows[0].EditorService.RunningOutputs.Value.IsEmpty, s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => windows[0].EditorService.RunningOutputs.Value.IsEmpty,
+            s_timeout
+        );
         AnswerAboutProjects(windows, static _ => false);
         using (ShownMainWindows.FailToSave(own))
             await LeaveAsync(windows, WayOut.Update);
@@ -270,17 +314,26 @@ public sealed class ExitOfSeveralWindowsTests
     public async Task The_question_about_exports_shows_in_the_window_used_last()
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
-        OutputProfileItem[] exports = [windows.StartExport(windows[0], "intro"), windows.StartExport(windows[1], "outro")];
+        OutputProfileItem[] exports =
+        [
+            windows.StartExport(windows[0], "intro"),
+            windows.StartExport(windows[1], "outro"),
+        ];
         windows.Use(windows[0]);
-        Window used = windows.WindowOf(windows[0]), other = windows.WindowOf(windows[1]);
+        Window used = windows.WindowOf(windows[0]),
+            other = windows.WindowOf(windows[1]);
         used.WindowState = WindowState.Minimized;
 
         windows[1].RequestExit(windows.Lifetime);
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return FindDialog(used) is not null;
-        }, s_timeout, "Nothing was asked.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return FindDialog(used) is not null;
+            },
+            s_timeout,
+            "Nothing was asked."
+        );
         Assert.That(FindDialog(other), Is.Null);
         Assert.That(used.WindowState, Is.EqualTo(WindowState.Normal));
 
@@ -288,7 +341,8 @@ public sealed class ExitOfSeveralWindowsTests
         await windows[0].WaitForShutdownRequestAsync().WaitAsync(s_timeout);
         Assert.That(exports.Select(export => export.IsRunning.Value), Is.All.True);
 
-        static FAContentDialog? FindDialog(Window window) => window.GetVisualDescendants().OfType<FAContentDialog>().FirstOrDefault();
+        static FAContentDialog? FindDialog(Window window) =>
+            window.GetVisualDescendants().OfType<FAContentDialog>().FirstOrDefault();
     }
 
     [AvaloniaTest]
@@ -328,9 +382,14 @@ public sealed class ExitOfSeveralWindowsTests
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
         (Scene other, Scene own, string file) = await EditInBothAsync(windows);
-        OutputProfileItem[] exports = [windows.StartExport(windows[0], "intro"), windows.StartExport(windows[1], "outro")];
+        OutputProfileItem[] exports =
+        [
+            windows.StartExport(windows[0], "intro"),
+            windows.StartExport(windows[1], "outro"),
+        ];
         foreach (MainViewModel window in new[] { windows[0], windows[1] })
-            window.ExitPrompt.ConfirmAsync = static (_, _) => throw new InvalidOperationException("The system does not wait.");
+            window.ExitPrompt.ConfirmAsync = static (_, _) =>
+                throw new InvalidOperationException("The system does not wait.");
         List<string> asked = AnswerAboutProjects(windows, static _ => false);
 
         using (ShownMainWindows.FailToSave(own))
@@ -339,7 +398,11 @@ public sealed class ExitOfSeveralWindowsTests
         Assert.Multiple(() =>
         {
             Assert.That(asked, Is.EqualTo(new[] { file }));
-            Assert.That(exports.Select(export => export.IsRunning.Value), Is.All.True, "The user stays, and they go on.");
+            Assert.That(
+                exports.Select(export => export.IsRunning.Value),
+                Is.All.True,
+                "The user stays, and they go on."
+            );
             AssertOpen(windows, windows[0], windows[1]);
         });
 
@@ -402,8 +465,8 @@ public sealed class ExitOfSeveralWindowsTests
         (MainViewModel closed, MainViewModel refusing, MainViewModel last) = (windows[0], windows[1], windows[2]);
         await TwoMainWindows.OpenProjectAsync(refusing, TwoMainWindows.WriteProject("refusing"));
         bool refuses = true;
-        refusing.ProjectService.ClosingPreparing += (_, _)
-            => refuses ? throw new ProjectCloseAbortedException("Not now.") : Task.CompletedTask;
+        refusing.ProjectService.ClosingPreparing += (_, _) =>
+            refuses ? throw new ProjectCloseAbortedException("Not now.") : Task.CompletedTask;
         TaskCompletionSource drain = windows.HoldDrain(closed);
 
         await LeaveAsync(windows, WayOut.Exit);
@@ -411,7 +474,11 @@ public sealed class ExitOfSeveralWindowsTests
         Assert.That(windows.Runtime.IsOpen(closed), Is.False);
         Assert.That(windows.WindowOf(closed).IsVisible, Is.True, "It still drains.");
         drain.SetResult();
-        await HeadlessTestHelpers.WaitUntilAsync(() => !windows.WindowOf(closed).IsVisible, s_timeout, "It stays on the screen.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => !windows.WindowOf(closed).IsVisible,
+            s_timeout,
+            "It stays on the screen."
+        );
         AssertOpen(windows, refusing, last);
         Assert.That(windows.Lifetime.MainWindow, Is.SameAs(windows.WindowOf(last)));
 
@@ -461,7 +528,9 @@ public sealed class ExitOfSeveralWindowsTests
     // A project with an edit in each of the first two windows, of which the user was in the second one last. Its project is the
     // one on screen there unless it is inBackground.
     private static async Task<(Scene Other, Scene Own, string OwnProject)> EditInBothAsync(
-        ShownMainWindows windows, bool inBackground = false)
+        ShownMainWindows windows,
+        bool inBackground = false
+    )
     {
         await TwoMainWindows.OpenProjectAsync(windows[0], TwoMainWindows.WriteProject("other"));
         Scene other = TwoMainWindows.Edit(windows[0], 41);
@@ -524,8 +593,8 @@ public sealed class ExitOfSeveralWindowsTests
     }
 
     // The windows on the screen are those of open, each with a living view model, and Beutl goes on.
-    private static void AssertOpen(ShownMainWindows windows, params MainViewModel[] open)
-        => Assert.Multiple(() =>
+    private static void AssertOpen(ShownMainWindows windows, params MainViewModel[] open) =>
+        Assert.Multiple(() =>
         {
             Assert.That(windows.Lifetime.Windows, Is.EquivalentTo(open.Select(windows.WindowOf)));
             Assert.That(open.Select(windows.Runtime.IsOpen), Is.All.True);

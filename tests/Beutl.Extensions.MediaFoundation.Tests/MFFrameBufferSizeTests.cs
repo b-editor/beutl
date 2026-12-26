@@ -1,5 +1,4 @@
 ﻿using System.IO;
-
 using Beutl.Embedding.MediaFoundation.Decoding;
 
 namespace Beutl.Extensions.MediaFoundation.Tests;
@@ -29,14 +28,12 @@ public class MFFrameBufferSizeTests
     [TestCase(-1, 1080, 2)]
     [TestCase(1920, -1, 2)]
     [TestCase(1920, 1080, -1)]
-    public void Calculate_WithNonPositiveInput_ThrowsInvalidDataException(
-        int width,
-        int height,
-        int bytesPerPixel)
+    public void Calculate_WithNonPositiveInput_ThrowsInvalidDataException(int width, int height, int bytesPerPixel)
     {
         Assert.That(
             () => MFFrameBufferSize.Calculate(width, height, bytesPerPixel),
-            Throws.TypeOf<InvalidDataException>());
+            Throws.TypeOf<InvalidDataException>()
+        );
     }
 
     [Test]
@@ -50,9 +47,7 @@ public class MFFrameBufferSizeTests
     [Test]
     public void Calculate_WhenByteCountJustExceedsMaximumArrayLength_ThrowsInvalidDataException()
     {
-        Assert.That(
-            () => MFFrameBufferSize.Calculate(Array.MaxLength, 1, 2),
-            Throws.TypeOf<InvalidDataException>());
+        Assert.That(() => MFFrameBufferSize.Calculate(Array.MaxLength, 1, 2), Throws.TypeOf<InvalidDataException>());
     }
 
     [Test]
@@ -60,6 +55,7 @@ public class MFFrameBufferSizeTests
     {
         Assert.That(
             () => MFFrameBufferSize.Calculate(int.MaxValue, int.MaxValue, int.MaxValue),
-            Throws.TypeOf<InvalidDataException>());
+            Throws.TypeOf<InvalidDataException>()
+        );
     }
 }

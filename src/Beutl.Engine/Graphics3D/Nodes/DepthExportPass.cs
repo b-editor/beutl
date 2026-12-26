@@ -59,7 +59,8 @@ internal sealed class DepthExportPass(IGraphicsContext context, IShaderCompiler 
         float aspectRatio,
         IReadOnlyList<TransparentObjectEntry> transparentObjects,
         CompositionContext compositionContext,
-        float surfaceDensity)
+        float surfaceDensity
+    )
     {
         if (Framebuffer == null || RenderPass == null || _resolvePipeline == null || _resolveDescriptors == null)
             return;
@@ -95,7 +96,8 @@ internal sealed class DepthExportPass(IGraphicsContext context, IShaderCompiler 
         IReadOnlyList<TransparentObjectEntry> transparentObjects,
         CompositionContext compositionContext,
         float surfaceDensity,
-        bool isOrthographic)
+        bool isOrthographic
+    )
     {
         if (transparentObjects.Count == 0)
             return;
@@ -129,7 +131,8 @@ internal sealed class DepthExportPass(IGraphicsContext context, IShaderCompiler 
             Vector3.Zero,
             [],
             compositionContext,
-            surfaceDensity);
+            surfaceDensity
+        );
 
         RenderPass!.BindPipeline(_cardPipeline);
         for (int i = 0; i < transparentObjects.Count; i++)
@@ -159,7 +162,8 @@ internal sealed class DepthExportPass(IGraphicsContext context, IShaderCompiler 
                     camera.NearPlane,
                     camera.FarPlane,
                     isOrthographic ? 1f : 0f,
-                    unlit.ExportAlphaMultiplier),
+                    unlit.ExportAlphaMultiplier
+                ),
                 CutoffParams = new Vector4(alphaCutoff, 0f, 0f, 0f),
             };
             _cardDrawBindings.UploadAndBind(bindings, in ubo, RenderPass, _cardPipeline);
@@ -197,7 +201,8 @@ internal sealed class DepthExportPass(IGraphicsContext context, IShaderCompiler 
                 fragmentSpirv,
                 descriptorBindings,
                 Vertex3D.GetVertexInputDescription(),
-                options);
+                options
+            );
             cardDrawBindings = MaterialDrawBindingPool.Create<CardDepthUBO>(Context, cardPipeline, 1);
             cardSampler = MaterialGpuResources.CreateLinearClampSampler(Context);
             defaultWhiteTexture = MaterialGpuResources.Create1x1Texture(Context, [255, 255, 255, 255]);

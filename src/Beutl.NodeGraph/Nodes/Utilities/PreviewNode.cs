@@ -36,15 +36,18 @@ public partial class PreviewNode : GraphNode
                 // owner for graphs whose Full target access cannot resolve without one.
                 try
                 {
-                    node.ReplacePreview(TargetDomainFallback.Render(
-                        renderNode,
-                        new RenderNodeRenderRequest { Intent = RenderIntent.Preview, ManageCacheLifecycle = false },
-                        context.TargetDomain,
-                        static renderer =>
-                        {
-                            using RenderNodeRasterization rasterization = renderer.Rasterize();
-                            return rasterization.Bitmap?.Clone();
-                        }));
+                    node.ReplacePreview(
+                        TargetDomainFallback.Render(
+                            renderNode,
+                            new RenderNodeRenderRequest { Intent = RenderIntent.Preview, ManageCacheLifecycle = false },
+                            context.TargetDomain,
+                            static renderer =>
+                            {
+                                using RenderNodeRasterization rasterization = renderer.Rasterize();
+                                return rasterization.Bitmap?.Clone();
+                            }
+                        )
+                    );
                 }
                 catch (RenderTargetDomainRequiredException) when (context.TargetDomain is null)
                 {
@@ -94,7 +97,8 @@ public partial class PreviewNode : GraphNode
                     throw new AggregateException(
                         "The preview monitor rejected both the replacement and restoration notifications.",
                         assignmentFailure,
-                        restoreFailure);
+                        restoreFailure
+                    );
                 }
 
                 throw;

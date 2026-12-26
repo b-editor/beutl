@@ -24,13 +24,21 @@ internal static class Utf8TextParser
         }
     }
 
-    public static bool TryParse<T>(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider, [MaybeNullWhen(false)] out T result)
+    public static bool TryParse<T>(
+        ReadOnlySpan<byte> utf8Text,
+        IFormatProvider? provider,
+        [MaybeNullWhen(false)] out T result
+    )
         where T : ISpanParsable<T>
     {
         char[]? rented = null;
         try
         {
-            return T.TryParse(Transcode(utf8Text, stackalloc char[StackBufferLength], ref rented), provider, out result);
+            return T.TryParse(
+                Transcode(utf8Text, stackalloc char[StackBufferLength], ref rented),
+                provider,
+                out result
+            );
         }
         finally
         {
@@ -41,9 +49,8 @@ internal static class Utf8TextParser
     private static ReadOnlySpan<char> Transcode(ReadOnlySpan<byte> utf8Text, Span<char> stackBuffer, ref char[]? rented)
     {
         int maxLength = Encoding.UTF8.GetMaxCharCount(utf8Text.Length);
-        Span<char> buffer = maxLength <= stackBuffer.Length
-            ? stackBuffer
-            : (rented = ArrayPool<char>.Shared.Rent(maxLength));
+        Span<char> buffer =
+            maxLength <= stackBuffer.Length ? stackBuffer : (rented = ArrayPool<char>.Shared.Rent(maxLength));
         return buffer[..Encoding.UTF8.GetChars(utf8Text, buffer)];
     }
 

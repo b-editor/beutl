@@ -17,7 +17,12 @@ public sealed class EditFlashTests
     {
         var target = new Border { Width = 40, Height = 20 };
         var stalling = new StallingDecorator { Child = target };
-        var window = new Window { Content = stalling, Width = 200, Height = 100 };
+        var window = new Window
+        {
+            Content = stalling,
+            Width = 200,
+            Height = 100,
+        };
         try
         {
             window.Show();
@@ -36,8 +41,9 @@ public sealed class EditFlashTests
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render(2);
 
-            Control? outline = AdornerLayer.GetAdornerLayer(target)!.Children
-                .SingleOrDefault(c => AdornerLayer.GetAdornedElement(c) == target);
+            Control? outline = AdornerLayer
+                .GetAdornerLayer(target)!
+                .Children.SingleOrDefault(c => AdornerLayer.GetAdornedElement(c) == target);
             Assert.That(outline, Is.Not.Null, "The outline is still up on the frames after that layout.");
             // It goes up at opacity 0, so an outline whose pulse never starts would stay up unseen.
             await HeadlessTestHelpers.WaitUntilAsync(() => outline!.Opacity > 0, message: "The outline fades in.");

@@ -31,7 +31,7 @@ public static partial class TextBoxAttachment
     {
         None,
         LostFocus,
-        Auto
+        Auto,
     }
 
     [GeneratedAttachedProperty(DefaultValue = EnterBehaviorMode.None)]
@@ -39,27 +39,34 @@ public static partial class TextBoxAttachment
 
     private static void OnTextBoxKeyDown(object? sender, KeyEventArgs e)
     {
-        if (sender is TextBox tb
-            && e.Key == Key.Enter)
+        if (sender is TextBox tb && e.Key == Key.Enter)
         {
             EnterBehaviorMode mode = GetEnterDownBehavior(tb);
-            if (mode == EnterBehaviorMode.None) return;
-            if (mode == EnterBehaviorMode.Auto && tb.AcceptsReturn
-                && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) == 0)
+            if (mode == EnterBehaviorMode.None)
+                return;
+            if (
+                mode == EnterBehaviorMode.Auto
+                && tb.AcceptsReturn
+                && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) == 0
+            )
             {
                 return;
             }
 
             // Enter ends the edit of a field and goes nowhere, neither to its next number nor to what is around it.
-            if (tb.FindLogicalAncestorOfType<PropertyEditor>() is { EditorStyle: PropertyEditorStyle.Field }
-                && TopLevel.GetTopLevel(tb)?.FocusManager is { } focusManager)
+            if (
+                tb.FindLogicalAncestorOfType<PropertyEditor>() is { EditorStyle: PropertyEditorStyle.Field }
+                && TopLevel.GetTopLevel(tb)?.FocusManager is { } focusManager
+            )
             {
                 focusManager.Focus(null);
                 e.Handled = true;
                 return;
             }
 
-            foreach (InputElement item in tb.GetLogicalSiblings().SkipWhile(v => v != tb).Skip(1).OfType<InputElement>())
+            foreach (
+                InputElement item in tb.GetLogicalSiblings().SkipWhile(v => v != tb).Skip(1).OfType<InputElement>()
+            )
             {
                 if (item.Focus())
                 {

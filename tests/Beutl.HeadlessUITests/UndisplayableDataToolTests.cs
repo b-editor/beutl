@@ -66,7 +66,9 @@ public sealed class UndisplayableDataToolTests
         Window? window = null;
         try
         {
-            var action = notifications.All.Single(item => item.Title == MessageStrings.KeptUnknownDataTitle).Actions!.Single();
+            var action = notifications
+                .All.Single(item => item.Title == MessageStrings.KeptUnknownDataTitle)
+                .Actions!.Single();
             Assert.That(action.Text, Is.EqualTo(UndisplayableDataStrings.ShowDetails));
             action.Callback();
             Assert.That(ActiveEditor.Scene, Is.SameAs(scenes[1]));
@@ -77,9 +79,14 @@ public sealed class UndisplayableDataToolTests
 
             TestShell.Editor.ActivateTabItem(scenes[0]);
             var main = TestShell.MainViewModel;
-            Assert.That(main.ToolTabExtensions.Single(extension => extension == UndisplayableDataTabExtension.Instance).Header,
-                Is.Null, "It opens from its notification, so the tool lists leave it out.");
-            var command = main.MenuBar.EnumeratePaletteCommands().Single(item => item.Id == "MenuBar.ShowUndisplayableData");
+            Assert.That(
+                main.ToolTabExtensions.Single(extension => extension == UndisplayableDataTabExtension.Instance).Header,
+                Is.Null,
+                "It opens from its notification, so the tool lists leave it out."
+            );
+            var command = main
+                .MenuBar.EnumeratePaletteCommands()
+                .Single(item => item.Id == "MenuBar.ShowUndisplayableData");
             await MenuBarViewModel.ExecuteCommandAsync(command.Command);
             var tool = firstEditor.FindToolTab<UndisplayableDataViewModel>()!;
             window = ShowEditor(firstEditor);
@@ -94,30 +101,45 @@ public sealed class UndisplayableDataToolTests
                 Assert.That(RowControl<Button>(window, projectRow, "LocateButton").IsVisible, Is.False);
             });
             Assert.That(projectRow.LoadPreview(), Does.Contain("42"));
-            TestShell.Project.CurrentProject.Value!.KeepUnknownMembers(new JsonObject { ["FutureProjectSetting"] = 43 });
+            TestShell.Project.CurrentProject.Value!.KeepUnknownMembers(
+                new JsonObject { ["FutureProjectSetting"] = 43 }
+            );
             HeadlessTestHelpers.Click(view.FindControl<Button>("RefreshButton")!);
             Assert.That(projectRow.Preview.Value, Does.Contain("43"));
             HeadlessTestHelpers.Click(scopeSwitch);
             Assert.That(tool.Rows.Value, Is.Empty);
             Assert.That(view.FindControl<Beutl.Controls.EmptyState>("EmptyState")!.IsEffectivelyVisible, Is.True);
             HeadlessTestHelpers.Click(scopeSwitch);
-            var otherLayer = new TimelineLayer { ZIndex = { Value = scenes[1].Children.Single().ZIndex.Value }, Name = { Value = "Initial layer" } };
+            var otherLayer = new TimelineLayer
+            {
+                ZIndex = { Value = scenes[1].Children.Single().ZIndex.Value },
+                Name = { Value = "Initial layer" },
+            };
             scenes[1].Layers.Add(otherLayer);
-            await HeadlessTestHelpers.WaitUntilAsync(() => tool.Rows.Value.Any(item => item.Breadcrumb.Contains("Initial layer")));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                tool.Rows.Value.Any(item => item.Breadcrumb.Contains("Initial layer"))
+            );
             otherLayer.Name.Value = "Renamed layer";
             Button? locateButton = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                var renamedRow = tool.Rows.Value.SingleOrDefault(item => item.CanLocate && item.Breadcrumb.Contains("Renamed layer"));
-                locateButton = renamedRow == null ? null : FindRowControl<Button>(view, renamedRow, "LocateButton");
-                return locateButton is { IsEffectivelyVisible: true, IsEnabled: true };
-            }, message: "The renamed row's Locate button was not realized.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    var renamedRow = tool.Rows.Value.SingleOrDefault(item =>
+                        item.CanLocate && item.Breadcrumb.Contains("Renamed layer")
+                    );
+                    locateButton = renamedRow == null ? null : FindRowControl<Button>(view, renamedRow, "LocateButton");
+                    return locateButton is { IsEffectivelyVisible: true, IsEnabled: true };
+                },
+                message: "The renamed row's Locate button was not realized."
+            );
             HeadlessCapture.SaveIfRequested(window, nameof(UndisplayableDataToolTests), "renamed-layer");
             HeadlessTestHelpers.Click(locateButton!);
             Assert.That(ActiveEditor.Scene, Is.SameAs(scenes[1]));
-            Assert.That(ActiveEditor.GetRequiredService<IEditorSelection>().SelectedObject.Value,
-                Is.SameAs(scenes[1].Children.Single()));
+            Assert.That(
+                ActiveEditor.GetRequiredService<IEditorSelection>().SelectedObject.Value,
+                Is.SameAs(scenes[1].Children.Single())
+            );
         }
         finally
         {
@@ -141,14 +163,19 @@ public sealed class UndisplayableDataToolTests
         shape.Width.SetKeyFrameAnimation(animation);
         Element clip = AddClip(scene, shape);
         CoreSerializer.StoreToUri(project, project.Uri!);
-        RewriteClip(clip, json => json[nameof(Element.Objects)]![0]!["Animations"]![nameof(RectShape.Width)]!["KeyFrames"]![0]!["Easing"] = Missing);
+        RewriteClip(clip, json =>
+            json[nameof(Element.Objects)]![0]!["Animations"]![nameof(RectShape.Width)]!["KeyFrames"]![0]!["Easing"] =
+                Missing
+        );
 
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var editor = await TestShell.ReopenAsync(project.Uri!.LocalPath);
         Window? window = null;
         try
         {
-            var action = notifications.All.Single(item => item.Title == MessageStrings.RecoveryProtectedElementsTitle).Actions!.Single();
+            var action = notifications
+                .All.Single(item => item.Title == MessageStrings.RecoveryProtectedElementsTitle)
+                .Actions!.Single();
             action.Callback();
             var tool = editor.FindToolTab<UndisplayableDataViewModel>()!;
             var row = tool.Rows.Value.Single();
@@ -189,8 +216,10 @@ public sealed class UndisplayableDataToolTests
             {
                 Assert.That(graphEditor.Element.Value, Is.SameAs(clip));
                 Assert.That(graphEditor.SelectedItem.Value?.Object, Is.SameAs(row.Entry.Animation));
-                Assert.That(editor.GetRequiredService<IEditorClock>().CurrentTime.Value,
-                    Is.EqualTo(globalClock ? keyTime : clip.Start.Value + keyTime));
+                Assert.That(
+                    editor.GetRequiredService<IEditorClock>().CurrentTime.Value,
+                    Is.EqualTo(globalClock ? keyTime : clip.Start.Value + keyTime)
+                );
             });
         }
         finally
@@ -227,7 +256,10 @@ public sealed class UndisplayableDataToolTests
             var flashedProperties = new List<object?>();
             using var flashing = AdornerLayer.AdornedElementProperty.Changed.Subscribe(e =>
             {
-                if (e.NewValue.GetValueOrDefault() is Control target && target.FindAncestorOfType<ElementPropertyTabView>() is not null)
+                if (
+                    e.NewValue.GetValueOrDefault() is Control target
+                    && target.FindAncestorOfType<ElementPropertyTabView>() is not null
+                )
                     flashedProperties.Add(target.DataContext);
             });
             HeadlessTestHelpers.Click(RowControl<Button>(window, tool.Rows.Value.Single(), "LocateButton"));
@@ -301,7 +333,10 @@ public sealed class UndisplayableDataToolTests
             Assert.That(graph.NodeGraph, Is.SameAs(group.Group.Value));
             Assert.That(graph.Nodes.Single().IsSelected.Value, Is.True);
 
-            var graphView = window.GetVisualDescendants().OfType<NodeGraphView>().Single(view => view.IsEffectivelyVisible);
+            var graphView = window
+                .GetVisualDescendants()
+                .OfType<NodeGraphView>()
+                .Single(view => view.IsEffectivelyVisible);
             var zoom = graphView.FindControl<ZoomBorder>("zoomBorder")!;
             var node = graphView.GetVisualDescendants().OfType<GraphNodeView>().Single();
             await HeadlessTestHelpers.WaitUntilAsync(() => graph.PendingReveal.Value is null);
@@ -358,8 +393,8 @@ public sealed class UndisplayableDataToolTests
 
     private static EditViewModel ActiveEditor => (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
 
-    private static Scene SceneFile(string directory, string name)
-        => new(320, 240, name) { Uri = new Uri(Path.Combine(directory, name, name + ".scene")) };
+    private static Scene SceneFile(string directory, string name) =>
+        new(320, 240, name) { Uri = new Uri(Path.Combine(directory, name, name + ".scene")) };
 
     private static Element AddClip(Scene scene, Beutl.Engine.EngineObject obj)
     {
@@ -397,10 +432,12 @@ public sealed class UndisplayableDataToolTests
         return window;
     }
 
-    private static T RowControl<T>(Window window, UndisplayableDataRow row, string name) where T : Control
-        => FindRowControl<T>(window, row, name)
-            ?? throw new InvalidOperationException($"The row's {name} control was not realized.");
+    private static T RowControl<T>(Window window, UndisplayableDataRow row, string name)
+        where T : Control =>
+        FindRowControl<T>(window, row, name)
+        ?? throw new InvalidOperationException($"The row's {name} control was not realized.");
 
-    private static T? FindRowControl<T>(Control view, UndisplayableDataRow row, string name) where T : Control
-        => view.GetVisualDescendants().OfType<T>().SingleOrDefault(item => item.Name == name && item.DataContext == row);
+    private static T? FindRowControl<T>(Control view, UndisplayableDataRow row, string name)
+        where T : Control =>
+        view.GetVisualDescendants().OfType<T>().SingleOrDefault(item => item.Name == name && item.DataContext == row);
 }

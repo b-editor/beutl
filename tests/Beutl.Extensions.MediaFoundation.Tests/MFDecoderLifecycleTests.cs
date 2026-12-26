@@ -53,12 +53,14 @@ public class MFDecoderLifecycleTests
         string wav = SineWav.Write(_workDir);
         int before = CountTrackedMediaFoundationObjects();
 
-        Assert.Throws<NoVideoStreamException>(() =>
-            _ = new MFDecoder(wav, new MFDecodingExtension()));
+        Assert.Throws<NoVideoStreamException>(() => _ = new MFDecoder(wav, new MFDecodingExtension()));
 
         int after = CountTrackedMediaFoundationObjects();
-        Assert.That(after, Is.EqualTo(before),
-            "MFDecoder must deterministically dispose COM wrappers created before constructor failure.");
+        Assert.That(
+            after,
+            Is.EqualTo(before),
+            "MFDecoder must deterministically dispose COM wrappers created before constructor failure."
+        );
     }
 
     private static int CountTrackedMediaFoundationObjects()
@@ -66,8 +68,10 @@ public class MFDecoderLifecycleTests
         int count = 0;
         foreach (WeakReference<CppObject> reference in ObjectTracker.FindActiveObjects())
         {
-            if (reference.TryGetTarget(out CppObject? target)
-                && target.GetType().Namespace?.StartsWith("Vortice.MediaFoundation", StringComparison.Ordinal) == true)
+            if (
+                reference.TryGetTarget(out CppObject? target)
+                && target.GetType().Namespace?.StartsWith("Vortice.MediaFoundation", StringComparison.Ordinal) == true
+            )
             {
                 count++;
             }
@@ -85,15 +89,19 @@ public class MFDecoderLifecycleTests
         int before = CountTrackedMediaFoundationObjects();
 
         SharpGenException? exception = Assert.Throws<SharpGenException>(() =>
-            _ = new MFDecoder(file, new MFDecodingExtension(), logger));
+            _ = new MFDecoder(file, new MFDecodingExtension(), logger)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(exception!.ResultCode.Code, Is.EqualTo(unchecked((int)0xC00D36C4)));
             Assert.That(logger.Entries.Select(entry => entry.Level), Is.EqualTo(new[] { LogLevel.Debug }));
             Assert.That(logger.Entries[0].Exception, Is.SameAs(exception));
-            Assert.That(CountTrackedMediaFoundationObjects(), Is.EqualTo(before),
-                "Unsupported input must release the attributes created before the source-reader failure.");
+            Assert.That(
+                CountTrackedMediaFoundationObjects(),
+                Is.EqualTo(before),
+                "Unsupported input must release the attributes created before the source-reader failure."
+            );
         });
     }
 
@@ -105,7 +113,8 @@ public class MFDecoderLifecycleTests
         int before = CountTrackedMediaFoundationObjects();
 
         SharpGenException? exception = Assert.Throws<SharpGenException>(() =>
-            _ = new MFDecoder(file, new MFDecodingExtension(), logger));
+            _ = new MFDecoder(file, new MFDecodingExtension(), logger)
+        );
 
         Assert.Multiple(() =>
         {
@@ -120,12 +129,17 @@ public class MFDecoderLifecycleTests
     {
         public List<(LogLevel Level, Exception? Exception)> Entries { get; } = [];
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
-            => Entries.Add((logLevel, exception));
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        ) => Entries.Add((logLevel, exception));
     }
 }

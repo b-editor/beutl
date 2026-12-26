@@ -67,8 +67,14 @@ public sealed class SettingsSyncOtherEnvironmentTests
             // Its own value of a per-environment setting and of a Shared setting it split, and otherwise the default.
             Assert.That(session.Configuration.EditorConfig.FrameCacheMaxSize.Value, Is.EqualTo(999));
             Assert.That(session.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
-            Assert.That(session.Configuration.EditorConfig.TimelineLayerSize.Value, Is.EqualTo(TimelineLayerSize.Large));
-            Assert.That(session.TryGetValue(CacheSizeKey, out JsonNode? size) ? size!.GetValue<double>() : -1, Is.EqualTo(999));
+            Assert.That(
+                session.Configuration.EditorConfig.TimelineLayerSize.Value,
+                Is.EqualTo(TimelineLayerSize.Large)
+            );
+            Assert.That(
+                session.TryGetValue(CacheSizeKey, out JsonNode? size) ? size!.GetValue<double>() : -1,
+                Is.EqualTo(999)
+            );
             // A setting that is not synced is this PC's, so that the section is whole.
             Assert.That(session.Configuration.EditorConfig.LastMediaDirectory.Value, Is.EqualTo("D:/media"));
             Assert.That(session.HasValue("Editor.LastMediaDirectory"), Is.False);
@@ -94,11 +100,14 @@ public sealed class SettingsSyncOtherEnvironmentTests
         {
             Assert.That(
                 here.Outbox.Select(entry => (entry.Key, entry.Slot, entry.EnvironmentId)),
-                Is.EquivalentTo(new[]
-                {
-                    (SeekKey, SettingsSyncSlot.Environment, (string?)there.EnvironmentId),
-                    (CacheSizeKey, SettingsSyncSlot.Environment, (string?)there.EnvironmentId),
-                }));
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        (SeekKey, SettingsSyncSlot.Environment, (string?)there.EnvironmentId),
+                        (CacheSizeKey, SettingsSyncSlot.Environment, (string?)there.EnvironmentId),
+                    }
+                )
+            );
             // The split is the other environment's: an edit of the setting here still writes the default.
             Assert.That(ReadState(here).SplitKeys, Does.Not.Contain(SeekKey));
         });
@@ -159,7 +168,8 @@ public sealed class SettingsSyncOtherEnvironmentTests
         // As any other caller of the service would.
         bool listed = here.Service.TryRecordForEnvironment(
             there.EnvironmentId,
-            [new SettingsSyncWrite(PermissionKey, SettingsSyncSlot.Environment, JsonValue.Create("FullAccess"))]);
+            [new SettingsSyncWrite(PermissionKey, SettingsSyncSlot.Environment, JsonValue.Create("FullAccess"))]
+        );
         Assert.Multiple(() =>
         {
             Assert.That(listed, Is.True);
@@ -171,12 +181,28 @@ public sealed class SettingsSyncOtherEnvironmentTests
         {
             SettingsSyncOutboxFile outbox = here.Store.ReadOutbox();
             outbox.AccountId = Account;
-            outbox.Entries.Add(new SettingsSyncOutboxEntry(
-                Settings, PermissionKey, SettingsSyncSlot.Environment, JsonValue.Create("FullAccess"), Removed: false,
-                outbox.NextSequence++, there.EnvironmentId));
-            outbox.Entries.Add(new SettingsSyncOutboxEntry(
-                Settings, GpuKey, SettingsSyncSlot.Environment, JsonValue.Create("A GPU of this PC"), Removed: false,
-                outbox.NextSequence++, there.EnvironmentId));
+            outbox.Entries.Add(
+                new SettingsSyncOutboxEntry(
+                    Settings,
+                    PermissionKey,
+                    SettingsSyncSlot.Environment,
+                    JsonValue.Create("FullAccess"),
+                    Removed: false,
+                    outbox.NextSequence++,
+                    there.EnvironmentId
+                )
+            );
+            outbox.Entries.Add(
+                new SettingsSyncOutboxEntry(
+                    Settings,
+                    GpuKey,
+                    SettingsSyncSlot.Environment,
+                    JsonValue.Create("A GPU of this PC"),
+                    Removed: false,
+                    outbox.NextSequence++,
+                    there.EnvironmentId
+                )
+            );
             here.Store.WriteOutbox(outbox);
         });
         await here.SyncAsync();
@@ -184,7 +210,10 @@ public sealed class SettingsSyncOtherEnvironmentTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(CloudOwnValue(PermissionKey, there.EnvironmentId)!.GetValue<string>(), Is.EqualTo("Supervised"));
+            Assert.That(
+                CloudOwnValue(PermissionKey, there.EnvironmentId)!.GetValue<string>(),
+                Is.EqualTo("Supervised")
+            );
             Assert.That(CloudOwnValue(GpuKey, there.EnvironmentId), Is.Null);
             Assert.That(_server.PutCount, Is.EqualTo(puts), "Nothing was written to the cloud.");
             Assert.That(here.Outbox, Is.Empty, "The entries are dropped, not kept for a later push.");
@@ -212,7 +241,11 @@ public sealed class SettingsSyncOtherEnvironmentTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(CloudOwnValue(SeekKey, there.EnvironmentId), Is.Null, "A removed environment gets no values back.");
+            Assert.That(
+                CloudOwnValue(SeekKey, there.EnvironmentId),
+                Is.Null,
+                "A removed environment gets no values back."
+            );
             Assert.That(CloudDefault(SeekKey)!.GetValue<bool>(), Is.True);
             Assert.That(here.Outbox, Is.Empty);
             Assert.That(session.IsEnded, Is.True);
@@ -289,8 +322,10 @@ public sealed class SettingsSyncOtherEnvironmentTests
             Assert.That(session.Configuration.EditorConfig.IsNodeCacheEnabled.Value, Is.True, "What the sync brought.");
             Assert.That(session.Configuration.EditorConfig.FrameCacheMaxSize.Value, Is.EqualTo(321), "The edit stays.");
             // Only the edit is recorded: taking the sync's values into the session's configuration is none.
-            Assert.That(afterTheCycle.Select(entry => (entry.Key, entry.EnvironmentId)),
-                Is.EqualTo(new[] { (CacheSizeKey, (string?)there.EnvironmentId) }));
+            Assert.That(
+                afterTheCycle.Select(entry => (entry.Key, entry.EnvironmentId)),
+                Is.EqualTo(new[] { (CacheSizeKey, (string?)there.EnvironmentId) })
+            );
             Assert.That(here.Configuration.EditorConfig.IsNodeCacheEnabled.Value, Is.False);
         });
 
@@ -315,9 +350,15 @@ public sealed class SettingsSyncOtherEnvironmentTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(here.Outbox.Select(entry => (entry.Key, entry.EnvironmentId)),
-                Is.EqualTo(new[] { (FontSizeKey, (string?)there.EnvironmentId) }));
-            Assert.That(here.Configuration.TerminalConfig.FontSize.Value, Is.EqualTo(before + 4), "The new default applies here.");
+            Assert.That(
+                here.Outbox.Select(entry => (entry.Key, entry.EnvironmentId)),
+                Is.EqualTo(new[] { (FontSizeKey, (string?)there.EnvironmentId) })
+            );
+            Assert.That(
+                here.Configuration.TerminalConfig.FontSize.Value,
+                Is.EqualTo(before + 4),
+                "The new default applies here."
+            );
             Assert.That(session.Configuration.TerminalConfig.FontSize.Value, Is.EqualTo(before + 2));
         });
     }
@@ -352,7 +393,8 @@ public sealed class SettingsSyncOtherEnvironmentTests
         (SettingsSyncTestProcess here, SettingsSyncTestProcess there) = await LaunchTwoAsync();
         // As an environment whose build does not know the setting, and so never uploaded its own value.
         _server.Update(Account, Settings, content =>
-            ((JsonObject)content["values"]![CacheSizeKey]!["environments"]!).Remove(there.EnvironmentId));
+            ((JsonObject)content["values"]![CacheSizeKey]!["environments"]!).Remove(there.EnvironmentId)
+        );
         await here.SyncAsync();
         using SettingsSyncEnvironmentEditSession session = here.Service.EditEnvironment(there.EnvironmentId)!;
 
@@ -393,8 +435,10 @@ public sealed class SettingsSyncOtherEnvironmentTests
         Assert.That(there.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
 
         Assert.That(
-            async () => await session.UseDefaultAsync(CacheSizeKey), Throws.ArgumentException,
-            "A per-environment setting has no default to go back to.");
+            async () => await session.UseDefaultAsync(CacheSizeKey),
+            Throws.ArgumentException,
+            "A per-environment setting has no default to go back to."
+        );
     }
 
     // "Set every environment to this value" removes every environment's own value, also one written here a moment ago.
@@ -455,13 +499,21 @@ public sealed class SettingsSyncOtherEnvironmentTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(older.Entries.Select(entry => entry.Key), Is.EqualTo(new[] { "Editor.ClampResizeToOriginalLength" }));
+            Assert.That(
+                older.Entries.Select(entry => entry.Key),
+                Is.EqualTo(new[] { "Editor.ClampResizeToOriginalLength" })
+            );
             Assert.That(older.AccountId, Is.EqualTo(Account));
-            Assert.That(here.Outbox.Select(entry => (entry.Key, entry.EnvironmentId)), Is.EquivalentTo(new[]
-            {
-                ("Editor.ClampResizeToOriginalLength", (string?)null),
-                (SeekKey, (string?)there.EnvironmentId),
-            }));
+            Assert.That(
+                here.Outbox.Select(entry => (entry.Key, entry.EnvironmentId)),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        ("Editor.ClampResizeToOriginalLength", (string?)null),
+                        (SeekKey, (string?)there.EnvironmentId),
+                    }
+                )
+            );
         });
 
         // That build writes the file back without the list it does not know: the entry is dropped, never pushed as
@@ -485,29 +537,71 @@ public sealed class SettingsSyncOtherEnvironmentTests
         const string There = "environment-there";
         var values = new JsonObject
         {
-            [SeekKey] = new JsonObject { ["default"] = true, ["environments"] = new JsonObject { [Here] = true } },
+            [SeekKey] = new JsonObject
+            {
+                ["default"] = true,
+                ["environments"] = new JsonObject { [Here] = true },
+            },
         };
 
         SettingsSyncSettingsDocument.Overlay(
             values,
             [
-                new SettingsSyncOutboxEntry(Settings, SeekKey, SettingsSyncSlot.Environment, JsonValue.Create(false), false, 1, There),
+                new SettingsSyncOutboxEntry(
+                    Settings,
+                    SeekKey,
+                    SettingsSyncSlot.Environment,
+                    JsonValue.Create(false),
+                    false,
+                    1,
+                    There
+                ),
                 // Not what a session records: only an environment's own value is written for it.
-                new SettingsSyncOutboxEntry(Settings, SeekKey, SettingsSyncSlot.Default, JsonValue.Create(false), false, 2, There),
-                new SettingsSyncOutboxEntry(Settings, SeekKey, SettingsSyncSlot.Every, JsonValue.Create(false), false, 3, There),
-                new SettingsSyncOutboxEntry(Settings, SeekKey, SettingsSyncSlot.Environment, JsonValue.Create(false), false, 4, "environment-gone"),
+                new SettingsSyncOutboxEntry(
+                    Settings,
+                    SeekKey,
+                    SettingsSyncSlot.Default,
+                    JsonValue.Create(false),
+                    false,
+                    2,
+                    There
+                ),
+                new SettingsSyncOutboxEntry(
+                    Settings,
+                    SeekKey,
+                    SettingsSyncSlot.Every,
+                    JsonValue.Create(false),
+                    false,
+                    3,
+                    There
+                ),
+                new SettingsSyncOutboxEntry(
+                    Settings,
+                    SeekKey,
+                    SettingsSyncSlot.Environment,
+                    JsonValue.Create(false),
+                    false,
+                    4,
+                    "environment-gone"
+                ),
             ],
             Here,
-            new HashSet<string> { Here, There });
+            new HashSet<string> { Here, There }
+        );
 
-        Assert.That(values.ToJsonString(), Is.EqualTo(new JsonObject
-        {
-            [SeekKey] = new JsonObject
-            {
-                ["default"] = true,
-                ["environments"] = new JsonObject { [Here] = true, [There] = false },
-            },
-        }.ToJsonString()));
+        Assert.That(
+            values.ToJsonString(),
+            Is.EqualTo(
+                new JsonObject
+                {
+                    [SeekKey] = new JsonObject
+                    {
+                        ["default"] = true,
+                        ["environments"] = new JsonObject { [Here] = true, [There] = false },
+                    },
+                }.ToJsonString()
+            )
+        );
     }
 
     // PC-1 with the cloud's defaults from it, and PC-2 with its own values of the per-environment settings. Each knows
@@ -530,8 +624,10 @@ public sealed class SettingsSyncOtherEnvironmentTests
     // cycle, so that it writes, and the action is armed while the write is on its way.
     private void ArmBeforeTheApply(SettingsSyncTestProcess here, Action action)
     {
-        here.Configuration.EditorConfig.ClampResizeToOriginalLength.Value
-            = !here.Configuration.EditorConfig.ClampResizeToOriginalLength.Value;
+        here.Configuration.EditorConfig.ClampResizeToOriginalLength.Value = !here.Configuration
+            .EditorConfig
+            .ClampResizeToOriginalLength
+            .Value;
         bool armed = false;
         _server.BeforePut = (_, name) =>
         {
@@ -564,15 +660,15 @@ public sealed class SettingsSyncOtherEnvironmentTests
         return process;
     }
 
-    private static SettingsSyncStateFile ReadState(SettingsSyncTestProcess process)
-        => process.Store.Locked(process.Store.ReadState);
+    private static SettingsSyncStateFile ReadState(SettingsSyncTestProcess process) =>
+        process.Store.Locked(process.Store.ReadState);
 
     private JsonObject CloudSlots(string key) => _server.Read(Account, Settings)!["values"]![key]!.AsObject();
 
     private JsonNode? CloudDefault(string key) => CloudSlots(key)["default"];
 
-    private JsonNode? CloudOwnValue(string key, string environmentId)
-        => _server.Read(Account, Settings)!["values"]![key]?["environments"]?[environmentId];
+    private JsonNode? CloudOwnValue(string key, string environmentId) =>
+        _server.Read(Account, Settings)!["values"]![key]?["environments"]?[environmentId];
 
     // outbox.json as the builds before #5192 read it: the classes of SettingsSyncModels.cs as they were.
     private enum OlderSlot
@@ -583,7 +679,13 @@ public sealed class SettingsSyncOtherEnvironmentTests
     }
 
     private sealed record OlderOutboxEntry(
-        string Document, string Key, OlderSlot Slot, JsonNode? Value, bool Removed, long Sequence);
+        string Document,
+        string Key,
+        OlderSlot Slot,
+        JsonNode? Value,
+        bool Removed,
+        long Sequence
+    );
 
     private sealed class OlderOutboxFile
     {

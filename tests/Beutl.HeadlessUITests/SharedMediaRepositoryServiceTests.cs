@@ -11,7 +11,8 @@ namespace Beutl.HeadlessUITests;
 public sealed class SharedMediaRepositoryServiceTests
 {
     private static readonly byte[] s_png = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=");
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+    );
 
     [AvaloniaTest]
     public async Task PublishAsync_commits_and_pushes_only_the_referenced_new_and_changed_files()
@@ -38,7 +39,8 @@ public sealed class SharedMediaRepositoryServiceTests
                 projectRepositoryRoot: null,
                 progress: null,
                 CancellationToken.None,
-                projectName: "Cut");
+                projectName: "Cut"
+            );
 
             string localHead = (await RunGitAsync(gitExe, footage, "rev-parse", "HEAD")).Trim();
             string originHead = (await RunGitAsync(gitExe, origin, "rev-parse", "main")).Trim();
@@ -50,7 +52,8 @@ public sealed class SharedMediaRepositoryServiceTests
                 "--format=",
                 "--name-only",
                 "--no-renames",
-                "HEAD");
+                "HEAD"
+            );
             string originMessage = (await RunGitAsync(gitExe, origin, "log", "-1", "--format=%s")).Trim();
             string status = await RunGitAsync(
                 gitExe,
@@ -58,7 +61,8 @@ public sealed class SharedMediaRepositoryServiceTests
                 "status",
                 "--porcelain=v1",
                 "-z",
-                "--untracked-files=all");
+                "--untracked-files=all"
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(failures, Is.Empty);
@@ -111,7 +115,8 @@ public sealed class SharedMediaRepositoryServiceTests
                 projectRoot,
                 progress: null,
                 CancellationToken.None,
-                projectName: "Cut");
+                projectName: "Cut"
+            );
 
             string insideHead = (await RunGitAsync(gitExe, projectRoot, "rev-parse", "HEAD")).Trim();
             string noOriginHeadAfter = (await RunGitAsync(gitExe, noOrigin, "rev-parse", "HEAD")).Trim();
@@ -121,14 +126,16 @@ public sealed class SharedMediaRepositoryServiceTests
                 "status",
                 "--porcelain=v1",
                 "-z",
-                "--untracked-files=all");
+                "--untracked-files=all"
+            );
             string noOriginStatus = await RunGitAsync(
                 gitExe,
                 noOrigin,
                 "status",
                 "--porcelain=v1",
                 "-z",
-                "--untracked-files=all");
+                "--untracked-files=all"
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(failures, Is.Empty);
@@ -174,7 +181,8 @@ public sealed class SharedMediaRepositoryServiceTests
                 projectRepositoryRoot: null,
                 progress: null,
                 CancellationToken.None,
-                projectName: "Cut");
+                projectName: "Cut"
+            );
 
             SharedMediaPushFailure failure = failures.Single();
             string workingLocalHead = (await RunGitAsync(gitExe, working, "rev-parse", "HEAD")).Trim();
@@ -224,7 +232,8 @@ public sealed class SharedMediaRepositoryServiceTests
                 projectRoot,
                 progress: null,
                 CancellationToken.None,
-                projectName: "Cut");
+                projectName: "Cut"
+            );
 
             string mediaName = (await RunGitAsync(gitExe, footage, "config", "--local", "--get", "user.name")).Trim();
             string mediaEmail = (await RunGitAsync(gitExe, footage, "config", "--local", "--get", "user.email")).Trim();
@@ -292,9 +301,7 @@ public sealed class SharedMediaRepositoryServiceTests
             Assert.Multiple(() =>
             {
                 Assert.That(pulledAgain, Is.True);
-                Assert.That(
-                    File.ReadAllBytes(Path.Combine(footage, "second.png")),
-                    Is.EqualTo(s_png));
+                Assert.That(File.ReadAllBytes(Path.Combine(footage, "second.png")), Is.EqualTo(s_png));
                 Assert.That(attempts, Has.Count.EqualTo(2));
             });
         }
@@ -377,8 +384,8 @@ public sealed class SharedMediaRepositoryServiceTests
         }
     }
 
-    internal static GitInstallationLocator CreateLocator(string gitExe)
-        => new(new VersionControlConfig { GitExecutablePath = { Value = gitExe } });
+    internal static GitInstallationLocator CreateLocator(string gitExe) =>
+        new(new VersionControlConfig { GitExecutablePath = { Value = gitExe } });
 
     internal static async Task<string> CreateBareRepositoryAsync(string gitExe, string path)
     {
@@ -391,7 +398,8 @@ public sealed class SharedMediaRepositoryServiceTests
         string gitExe,
         string folder,
         string? origin,
-        bool identity = true)
+        bool identity = true
+    )
     {
         Directory.CreateDirectory(folder);
         await RunGitAsync(gitExe, folder, "init", "-b", "main");
@@ -413,7 +421,8 @@ public sealed class SharedMediaRepositoryServiceTests
         string folder,
         string relativePath,
         string contents,
-        string message)
+        string message
+    )
     {
         string path = Path.Combine(folder, relativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -428,7 +437,8 @@ public sealed class SharedMediaRepositoryServiceTests
         string folder,
         string relativePath,
         string contents,
-        string message)
+        string message
+    )
     {
         string head = await CommitAsync(gitExe, folder, relativePath, contents, message);
         await RunGitAsync(gitExe, folder, "push", "-u", "origin", "main");
@@ -446,7 +456,8 @@ public sealed class SharedMediaRepositoryServiceTests
         string folder,
         string relativePath,
         byte[] contents,
-        string message)
+        string message
+    )
     {
         string path = Path.Combine(folder, relativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

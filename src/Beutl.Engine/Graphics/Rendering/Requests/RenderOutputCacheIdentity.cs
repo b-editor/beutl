@@ -29,14 +29,19 @@ internal sealed class RenderOutputCacheIdentity : IEquatable<RenderOutputCacheId
         RenderRequestPurpose purpose,
         FusionMode fusionMode,
         RenderCacheDeviceContextIdentity deviceContext,
-        Vector deviceGridOffset = default)
+        Vector deviceGridOffset = default
+    )
     {
         ArgumentNullException.ThrowIfNull(candidateKey);
         ArgumentNullException.ThrowIfNull(fragment);
         if (!RenderRectValidation.IsFiniteNonNegative(bounds))
             throw new ArgumentException("Cache bounds must be finite and non-negative.", nameof(bounds));
         if (!float.IsFinite(density) || density <= 0)
-            throw new ArgumentOutOfRangeException(nameof(density), density, "Cache density must be finite and positive.");
+            throw new ArgumentOutOfRangeException(
+                nameof(density),
+                density,
+                "Cache density must be finite and positive."
+            );
 
         _candidateKey = candidateKey;
         _fragment = fragment;
@@ -53,30 +58,30 @@ internal sealed class RenderOutputCacheIdentity : IEquatable<RenderOutputCacheId
 
     public float Density => BitConverter.Int32BitsToSingle(_densityBits);
 
-    public bool Equals(RenderOutputCacheIdentity? other)
-        => other is not null
-           && Equals(_candidateKey, other._candidateKey)
-           && _fragment.Equals(other._fragment)
-           && _bounds.Equals(other._bounds)
-           && _coverage.Equals(other._coverage)
-           && _densityBits == other._densityBits
-           && _format.Equals(other._format)
-           && _intent == other._intent
-           && _purpose == other._purpose
-           && _fusionMode == other._fusionMode
-           && _deviceContext.Equals(other._deviceContext)
-           && _deviceGridOffset.Equals(other._deviceGridOffset);
+    public bool Equals(RenderOutputCacheIdentity? other) =>
+        other is not null
+        && Equals(_candidateKey, other._candidateKey)
+        && _fragment.Equals(other._fragment)
+        && _bounds.Equals(other._bounds)
+        && _coverage.Equals(other._coverage)
+        && _densityBits == other._densityBits
+        && _format.Equals(other._format)
+        && _intent == other._intent
+        && _purpose == other._purpose
+        && _fusionMode == other._fusionMode
+        && _deviceContext.Equals(other._deviceContext)
+        && _deviceGridOffset.Equals(other._deviceGridOffset);
 
-    public override bool Equals(object? obj)
-        => obj is RenderOutputCacheIdentity other && Equals(other);
+    public override bool Equals(object? obj) => obj is RenderOutputCacheIdentity other && Equals(other);
 
-    public override int GetHashCode()
-        => HashCode.Combine(
+    public override int GetHashCode() =>
+        HashCode.Combine(
             _candidateKey,
             _fragment,
             _bounds,
             _coverage,
             _densityBits,
             _format,
-            HashCode.Combine(_intent, _purpose, _fusionMode, _deviceContext, _deviceGridOffset));
+            HashCode.Combine(_intent, _purpose, _fusionMode, _deviceContext, _deviceGridOffset)
+        );
 }

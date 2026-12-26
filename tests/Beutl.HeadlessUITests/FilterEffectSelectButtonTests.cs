@@ -48,24 +48,32 @@ public sealed class FilterEffectSelectButtonTests
         var element = new Element
         {
             Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"select-effect-{Guid.NewGuid():N}.belm")),
-            Objects = { new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { blur, handles } } } } }
+            Objects =
+            {
+                new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { blur, handles } } } },
+            },
         };
         var selection = new Selection();
         using var history = new HistoryManager(new OperationSequenceGenerator());
-        using var tab = new ElementPropertyTabViewModel(Host(selection, history)) { ShowsAllProperties = { Value = true } };
+        using var tab = new ElementPropertyTabViewModel(Host(selection, history))
+        {
+            ShowsAllProperties = { Value = true },
+        };
         var window = new Window
         {
             Content = new ElementPropertyTabView { DataContext = tab },
             Width = 360,
             Height = 520,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
             tab.Element.Value = element;
             window.Show();
             Flatten(tab.Items.Single().Properties, includeGroups: false)
-                .OfType<FilterEffectEditorViewModel>().Single().IsExpanded.Value = true;
+                .OfType<FilterEffectEditorViewModel>()
+                .Single()
+                .IsExpanded.Value = true;
             await Task.Delay(350);
             HeadlessTestHelpers.Render(3);
 
@@ -74,15 +82,21 @@ public sealed class FilterEffectSelectButtonTests
             row.BringIntoView();
             HeadlessTestHelpers.Render(3);
             Button button = row.FindControl<Button>("selectEffectButton")!;
-            Assert.That(rows.Single(row => Effect(row) == blur).FindControl<Button>("selectEffectButton")!.IsVisible,
-                Is.False, "an effect without handles has nothing for the preview to show");
+            Assert.That(
+                rows.Single(row => Effect(row) == blur).FindControl<Button>("selectEffectButton")!.IsVisible,
+                Is.False,
+                "an effect without handles has nothing for the preview to show"
+            );
             AssertLeftOfTheEye(button, Eye(row), window);
 
             Click(button, window);
             Assert.That(selection.SelectedObject.Value, Is.SameAs(handles));
             Capture(window, $"item-{(light ? "light" : "dark")}");
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -93,14 +107,23 @@ public sealed class FilterEffectSelectButtonTests
         using var history = new HistoryScope(shape);
         var selection = new Selection();
         using var viewModel = new FilterEffectEditorViewModel(
-            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape));
-        viewModel.Accept(new ServiceVisitor(
-            (typeof(HistoryManager), history.History),
-            (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-            (typeof(ExtensionProvider), TestShell.Extensions),
-            (typeof(IEditorSelection), selection)));
+            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape)
+        );
+        viewModel.Accept(
+            new ServiceVisitor(
+                (typeof(HistoryManager), history.History),
+                (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+                (typeof(ExtensionProvider), TestShell.Extensions),
+                (typeof(IEditorSelection), selection)
+            )
+        );
         var editor = new FilterEffectEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 360, Height = 200 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 360,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -113,7 +136,10 @@ public sealed class FilterEffectSelectButtonTests
             Assert.That(selection.SelectedObject.Value, Is.SameAs(handles));
             Capture(window, "header");
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // What the crosshair is for: the preview then shows the effect's handle, and a drag on it edits the effect in one undo
@@ -128,13 +154,16 @@ public sealed class FilterEffectSelectButtonTests
         var effect = new EditingHandleTestEffect { Bound = bound };
         await TestShell.AddElementAsync(
             editor,
-            () => new RectShape
-            {
-                Width = { Value = 180 },
-                Height = { Value = 120 },
-                FilterEffect = { Value = new FilterEffectGroup { Children = { effect } } }
-            },
-            MediaTime.Zero, MediaTime.FromSeconds(4));
+            () =>
+                new RectShape
+                {
+                    Width = { Value = 180 },
+                    Height = { Value = 120 },
+                    FilterEffect = { Value = new FilterEffectGroup { Children = { effect } } },
+                },
+            MediaTime.Zero,
+            MediaTime.FromSeconds(4)
+        );
         Element element = scene.Children.Single();
         var selection = (IEditorSelection)editor.GetService(typeof(IEditorSelection))!;
         selection.Select(element);
@@ -147,10 +176,14 @@ public sealed class FilterEffectSelectButtonTests
             Content = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("360,*"),
-                Children = { new ElementPropertyTabView { DataContext = tab }, player }
+                Children =
+                {
+                    new ElementPropertyTabView { DataContext = tab },
+                    player,
+                },
             },
             Width = 1260,
-            Height = 560
+            Height = 560,
         };
         try
         {
@@ -159,10 +192,14 @@ public sealed class FilterEffectSelectButtonTests
             editor.Player.IsMoveMode.Value = true;
             await RenderPreview(editor);
             Flatten(tab.Items.Single().Properties, includeGroups: false)
-                .OfType<FilterEffectEditorViewModel>().Single().IsExpanded.Value = true;
+                .OfType<FilterEffectEditorViewModel>()
+                .Single()
+                .IsExpanded.Value = true;
             await Task.Delay(350);
             HeadlessTestHelpers.Render(3);
-            FilterEffectListItemEditor row = window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
+            FilterEffectListItemEditor row = window
+                .GetVisualDescendants()
+                .OfType<FilterEffectListItemEditor>()
                 .Single(row => Effect(row) == effect);
             row.BringIntoView();
             HeadlessTestHelpers.Render(3);
@@ -177,9 +214,15 @@ public sealed class FilterEffectSelectButtonTests
             BtlPoint frame = overlay.UserMatrix.Transform(before);
             Point from = viewport.ToPreview(new Point(frame.X, frame.Y));
             Point to = from + new Vector(32, 19);
-            Assert.That(overlay.HitTestEditingHandle(from)?.Provider, Is.SameAs(effect), "the preview shows the handle");
+            Assert.That(
+                overlay.HitTestEditingHandle(from)?.Provider,
+                Is.SameAs(effect),
+                "the preview shows the handle"
+            );
             Point targetFrame = viewport.ToFrame(to);
-            BtlPoint expected = overlay.UserMatrix.Invert().Transform(new BtlPoint((float)targetFrame.X, (float)targetFrame.Y));
+            BtlPoint expected = overlay
+                .UserMatrix.Invert()
+                .Transform(new BtlPoint((float)targetFrame.X, (float)targetFrame.Y));
             int undoCount = editor.HistoryManager.UndoCount;
 
             window.MouseDown(player.image.TranslatePoint(from, window)!.Value, MouseButton.Left);
@@ -195,7 +238,10 @@ public sealed class FilterEffectSelectButtonTests
             editor.HistoryManager.Undo();
             Assert.That(effect.Position.Value, Is.EqualTo(before));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // Without a selection there is nothing to select the effect in.
@@ -206,7 +252,8 @@ public sealed class FilterEffectSelectButtonTests
         var shape = new RectShape { FilterEffect = { Value = handles } };
         using var history = new HistoryScope(shape);
         using var viewModel = new FilterEffectEditorViewModel(
-            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape));
+            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
 
         Assert.That(viewModel.CanSelectEffect.Value, Is.False);
@@ -222,8 +269,18 @@ public sealed class FilterEffectSelectButtonTests
         {
             await TestShell.AddElementAsync(
                 editor,
-                () => new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { new EditingHandleTestEffect() } } } },
-                MediaTime.FromSeconds(i), MediaTime.FromSeconds(1), i);
+                () =>
+                    new RectShape
+                    {
+                        FilterEffect =
+                        {
+                            Value = new FilterEffectGroup { Children = { new EditingHandleTestEffect() } },
+                        },
+                    },
+                MediaTime.FromSeconds(i),
+                MediaTime.FromSeconds(1),
+                i
+            );
         }
 
         Element[] elements = [.. scene.Children.OrderBy(element => element.Start.Value)];
@@ -249,14 +306,17 @@ public sealed class FilterEffectSelectButtonTests
         FilterEffectEditorViewModel own = Item(tab);
         Assert.That(own.CanSelectEffect.Value, Is.True);
         own.SelectEffect();
-        Assert.That(selection.SelectedObject.Value, Is.SameAs(
-            ((FilterEffectGroup)((RectShape)elements[0].Objects[0]).FilterEffect.Value!).Children[0]));
+        Assert.That(
+            selection.SelectedObject.Value,
+            Is.SameAs(((FilterEffectGroup)((RectShape)elements[0].Objects[0]).FilterEffect.Value!).Children[0])
+        );
 
         // The editor of the only effect of the shown element's shape.
         static FilterEffectEditorViewModel Item(ElementPropertyTabViewModel tab)
         {
             FilterEffectEditorViewModel filters = Flatten(tab.Items.Single().Properties, includeGroups: false)
-                .OfType<FilterEffectEditorViewModel>().Single();
+                .OfType<FilterEffectEditorViewModel>()
+                .Single();
             filters.IsExpanded.Value = true;
             HeadlessTestHelpers.Settle();
             var item = (FilterEffectEditorViewModel)filters.Group.Value!.Items.Single().Context!;
@@ -265,13 +325,16 @@ public sealed class FilterEffectSelectButtonTests
         }
     }
 
-    private static FilterEffect? Effect(FilterEffectListItemEditor row) => ((FilterEffectEditorViewModel)row.DataContext!).Value.Value;
+    private static FilterEffect? Effect(FilterEffectListItemEditor row) =>
+        ((FilterEffectEditorViewModel)row.DataContext!).Value.Value;
 
     // The visibility toggle shown in the editor.
     private static ToggleButton Eye(Control editor)
     {
         object? theme = Application.Current!.FindResource("VisibilityToggleButtonStyle");
-        return editor.GetVisualDescendants().OfType<ToggleButton>()
+        return editor
+            .GetVisualDescendants()
+            .OfType<ToggleButton>()
             .Single(toggle => toggle.IsEffectivelyVisible && ReferenceEquals(toggle.Theme, theme));
     }
 
@@ -288,8 +351,8 @@ public sealed class FilterEffectSelectButtonTests
         });
     }
 
-    private static Rect Bounds(Control control, Visual relativeTo)
-        => new(control.TranslatePoint(default, relativeTo)!.Value, control.Bounds.Size);
+    private static Rect Bounds(Control control, Visual relativeTo) =>
+        new(control.TranslatePoint(default, relativeTo)!.Value, control.Bounds.Size);
 
     private static async Task RenderPreview(EditViewModel editor)
     {
@@ -310,7 +373,8 @@ public sealed class FilterEffectSelectButtonTests
 
     private static void Capture(Window window, string name)
     {
-        if (Environment.GetEnvironmentVariable("BEUTL_SELECT_EFFECT_CAPTURE") is not { Length: > 0 } directory) return;
+        if (Environment.GetEnvironmentVariable("BEUTL_SELECT_EFFECT_CAPTURE") is not { Length: > 0 } directory)
+            return;
 
         Directory.CreateDirectory(directory);
         window.SetRenderScaling(2);
@@ -329,11 +393,15 @@ public sealed class FilterEffectSelectButtonTests
         host.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestShell.FontManager);
         host.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
         host.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(TestShell.Notifications);
-        host.Setup(h => h.GetService(It.IsAny<Type>())).Returns((Type type) =>
-            type == typeof(IEditorSelection) ? selection :
-            type == typeof(IPropertyEditorFactory) ? factory :
-            type == typeof(ExtensionProvider) ? extensions :
-            type == typeof(HistoryManager) ? history : null);
+        host.Setup(h => h.GetService(It.IsAny<Type>()))
+            .Returns(
+                (Type type) =>
+                    type == typeof(IEditorSelection) ? selection
+                    : type == typeof(IPropertyEditorFactory) ? factory
+                    : type == typeof(ExtensionProvider) ? extensions
+                    : type == typeof(HistoryManager) ? history
+                    : null
+            );
         return host.Object;
     }
 

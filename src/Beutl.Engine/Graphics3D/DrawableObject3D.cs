@@ -80,23 +80,27 @@ public sealed partial class DrawableObject3D : Object3D, IFlowInputOperator, INe
                 return new Vector3(
                     bounds.X + (bounds.Width / 2) - (canvas.Width / 2),
                     bounds.Y + (bounds.Height / 2) - (canvas.Height / 2),
-                    0);
+                    0
+                );
             }
         }
 
         // Without its unlit material the card would show a plain rectangle instead of the drawables, so it
         // shows nothing.
-        public override Mesh.Resource? GetMesh()
-            => _content.HasContent && Material is UnlitMaterial.Resource ? _meshResource : null;
+        public override Mesh.Resource? GetMesh() =>
+            _content.HasContent && Material is UnlitMaterial.Resource ? _meshResource : null;
 
         // A click on the card counts only where the drawables show, so its transparent parts let clicks
         // through. The unit plane's X runs across the content and its -Z down it.
         internal override bool HitTestContent(Vector3 localPoint)
         {
             Rect bounds = _content.ContentBounds;
-            return _content.HitTest(new Point(
-                bounds.X + ((localPoint.X + 0.5f) * bounds.Width),
-                bounds.Y + ((0.5f - localPoint.Z) * bounds.Height)));
+            return _content.HitTest(
+                new Point(
+                    bounds.X + ((localPoint.X + 0.5f) * bounds.Width),
+                    bounds.Y + ((0.5f - localPoint.Z) * bounds.Height)
+                )
+            );
         }
 
         /// <summary>Lays the drawables out on a 2D canvas of <paramref name="canvasSize"/>.</summary>

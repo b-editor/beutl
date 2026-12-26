@@ -38,7 +38,12 @@ public sealed class EncoderDefaultOptionsTests
         RequireDefaultEncoders(outputPath);
         // libopus takes neither 44.1 kHz nor fltp
         var controller = FFmpegTestHelpers.CreateController(
-            outputPath, new PixelSize(64, 64), new Rational(30, 1), sampleRate: 48000, channels: 2);
+            outputPath,
+            new PixelSize(64, 64),
+            new Rational(30, 1),
+            sampleRate: 48000,
+            channels: 2
+        );
         controller.AudioSettings.Format.Value = FFmpegAudioEncoderSettings.AudioFormat.Default;
         using var frames = new GradientFrameProvider(3, new Rational(30, 1), 64, 64);
         using var samples = new SineSampleProvider(4800, 48000);
@@ -54,13 +59,18 @@ public sealed class EncoderDefaultOptionsTests
         string outputPath = Path.Combine(_workDir, "saved.mp4");
         RequireDefaultEncoders(outputPath);
         var controller = FFmpegTestHelpers.CreateController(
-            outputPath, new PixelSize(64, 64), new Rational(30, 1), sampleRate: 44100, channels: 2);
+            outputPath,
+            new PixelSize(64, 64),
+            new Rational(30, 1),
+            sampleRate: 44100,
+            channels: 2
+        );
         controller.VideoSettings.Options.Value =
         [
             new("preset", "medium"),
             new("crf", "22"),
             new("profile", "high"),
-            new("level", "4.0")
+            new("level", "4.0"),
         ];
         using var frames = new GradientFrameProvider(3, new Rational(30, 1), 64, 64);
         using var samples = new SineSampleProvider(4410, 44100);
@@ -80,7 +90,8 @@ public sealed class EncoderDefaultOptionsTests
     [TestCase(true)]
     public async Task A_1080p60_h264_export_writes_level_42(bool hasSavedLevel)
     {
-        if (MediaCodec.FindEncoder("libx264") == null) Assert.Ignore("This FFmpeg build has no libx264 encoder.");
+        if (MediaCodec.FindEncoder("libx264") == null)
+            Assert.Ignore("This FFmpeg build has no libx264 encoder.");
         var frameRate = new Rational(60);
         string outputPath = Path.Combine(_workDir, "1080p60.mp4");
         var controller = new FFmpegEncodingController(outputPath, new FFmpegEncodingSettings()) { VideoOnly = true };
@@ -101,8 +112,11 @@ public sealed class EncoderDefaultOptionsTests
             if (hasSavedLevel)
             {
                 Assert.That(controller.Warnings.Single(), Does.Contain("from 4.0 to 4.2"));
-                Assert.That(controller.VideoSettings.Options.Value.Single(o => o.Name.Value == "level").Value.Value,
-                    Is.EqualTo("4.0"), "an export does not edit the saved settings");
+                Assert.That(
+                    controller.VideoSettings.Options.Value.Single(o => o.Name.Value == "level").Value.Value,
+                    Is.EqualTo("4.0"),
+                    "an export does not edit the saved settings"
+                );
             }
             else
             {
@@ -117,9 +131,15 @@ public sealed class EncoderDefaultOptionsTests
     {
         string outputPath = Path.Combine(_workDir, "default.mpg");
         RequireDefaultEncoders(outputPath);
-        if (MediaCodec.FindEncoder("mpeg2video") == null) Assert.Ignore("This FFmpeg build has no mpeg2video encoder.");
+        if (MediaCodec.FindEncoder("mpeg2video") == null)
+            Assert.Ignore("This FFmpeg build has no mpeg2video encoder.");
         var controller = FFmpegTestHelpers.CreateController(
-            outputPath, new PixelSize(64, 64), new Rational(30, 1), sampleRate: 44100, channels: 2);
+            outputPath,
+            new PixelSize(64, 64),
+            new Rational(30, 1),
+            sampleRate: 44100,
+            channels: 2
+        );
         controller.VideoSettings.Codec.Value = new CodecRecord("mpeg2video", "MPEG-2 video");
         controller.AudioSettings.Format.Value = FFmpegAudioEncoderSettings.AudioFormat.Default;
         using var frames = new GradientFrameProvider(3, new Rational(30, 1), 64, 64);
@@ -139,10 +159,13 @@ public sealed class EncoderDefaultOptionsTests
     public void An_encoder_gets_only_the_default_options_it_takes(string encoder, string[] expected)
     {
         MediaCodec? codec = MediaCodec.FindEncoder(encoder);
-        if (codec == null) Assert.Ignore($"This FFmpeg build has no {encoder} encoder.");
+        if (codec == null)
+            Assert.Ignore($"This FFmpeg build has no {encoder} encoder.");
 
-        IEnumerable<KeyValuePair<string, string>> options =
-            FFmpegEncodingController.SelectVideoOptions(codec, new FFmpegVideoEncoderSettings().Options.Value);
+        IEnumerable<KeyValuePair<string, string>> options = FFmpegEncodingController.SelectVideoOptions(
+            codec,
+            new FFmpegVideoEncoderSettings().Options.Value
+        );
 
         Assert.That(options.Select(option => option.Key), Is.EqualTo(expected));
     }
@@ -154,10 +177,13 @@ public sealed class EncoderDefaultOptionsTests
     public void A_value_other_than_the_default_reaches_the_encoder_as_it_is(string encoder, string name, string value)
     {
         MediaCodec? codec = MediaCodec.FindEncoder(encoder);
-        if (codec == null) Assert.Ignore($"This FFmpeg build has no {encoder} encoder.");
+        if (codec == null)
+            Assert.Ignore($"This FFmpeg build has no {encoder} encoder.");
 
-        IEnumerable<KeyValuePair<string, string>> options =
-            FFmpegEncodingController.SelectVideoOptions(codec, [new AdditionalOption(name, value)]);
+        IEnumerable<KeyValuePair<string, string>> options = FFmpegEncodingController.SelectVideoOptions(
+            codec,
+            [new AdditionalOption(name, value)]
+        );
 
         Assert.That(options, Is.EqualTo(new[] { KeyValuePair.Create(name, value) }));
     }
@@ -167,7 +193,8 @@ public sealed class EncoderDefaultOptionsTests
     public void A_named_option_that_looks_like_an_H264_default_is_kept_for_another_encoder()
     {
         MediaCodec? codec = MediaCodec.FindEncoder("prores_ks");
-        if (codec == null) Assert.Ignore("This FFmpeg build has no prores_ks encoder.");
+        if (codec == null)
+            Assert.Ignore("This FFmpeg build has no prores_ks encoder.");
         AdditionalOption[] options = [new AdditionalOption("profile", "high")];
 
         Assert.Multiple(() =>
@@ -175,7 +202,8 @@ public sealed class EncoderDefaultOptionsTests
             Assert.That(FFmpegEncodingController.SelectVideoOptions(codec, options), Is.Empty);
             Assert.That(
                 FFmpegEncodingController.SelectVideoOptions(codec, options, ["profile"]),
-                Is.EqualTo(new[] { KeyValuePair.Create("profile", "high") }));
+                Is.EqualTo(new[] { KeyValuePair.Create("profile", "high") })
+            );
         });
     }
 
@@ -183,9 +211,13 @@ public sealed class EncoderDefaultOptionsTests
     public void A_legacy_default_level_is_still_filtered_out_for_mpeg2video()
     {
         MediaCodec? codec = MediaCodec.FindEncoder("mpeg2video");
-        if (codec == null) Assert.Ignore("This FFmpeg build has no mpeg2video encoder.");
+        if (codec == null)
+            Assert.Ignore("This FFmpeg build has no mpeg2video encoder.");
 
-        Assert.That(FFmpegEncodingController.SelectVideoOptions(codec, [new AdditionalOption("level", "4.0")]), Is.Empty);
+        Assert.That(
+            FFmpegEncodingController.SelectVideoOptions(codec, [new AdditionalOption("level", "4.0")]),
+            Is.Empty
+        );
     }
 
     private static void RequireDefaultEncoders(string outputPath)

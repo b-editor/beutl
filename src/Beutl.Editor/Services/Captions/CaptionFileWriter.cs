@@ -3,7 +3,11 @@
 internal static class CaptionFileWriter
 {
     internal static async Task WriteAsync(
-        string destinationPath, byte[] bytes, bool overwrite, CancellationToken cancellationToken)
+        string destinationPath,
+        byte[] bytes,
+        bool overwrite,
+        CancellationToken cancellationToken
+    )
     {
         string temporaryPath = destinationPath + $".{Guid.NewGuid():N}.tmp";
         try
@@ -38,7 +42,10 @@ internal static class CaptionFileWriter
         }
         finally
         {
-            try { File.Delete(temporaryPath); }
+            try
+            {
+                File.Delete(temporaryPath);
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }

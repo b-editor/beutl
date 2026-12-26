@@ -12,7 +12,8 @@ public class PreviewEncoderSharedMemoryTests
     public async Task The_host_removes_the_name_of_its_buffer_once_the_worker_has_opened_it()
     {
         DecodingWorkerTestHelpers.RequireDecodingWorker();
-        const int width = 64, height = 32;
+        const int width = 64,
+            height = 32;
         byte[] pixels = new byte[width * height * 4];
         Array.Fill(pixels, (byte)200);
         using var encoder = new PreviewEncoder(width, height, hdr: false);
@@ -22,7 +23,11 @@ public class PreviewEncoderSharedMemoryTests
         byte[] first = await encoder.EncodeAsync(pixels, keyFrame: true, CancellationToken.None);
 
         Assert.That(first, Is.Not.Empty);
-        Assert.That(SharedMemoryBackingTests.NameExists(name), Is.False, "the worker has the buffer, and the name is of no use");
+        Assert.That(
+            SharedMemoryBackingTests.NameExists(name),
+            Is.False,
+            "the worker has the buffer, and the name is of no use"
+        );
         // The frames go on through the mappings.
         Array.Fill(pixels, (byte)30);
         byte[] second = await encoder.EncodeAsync(pixels, keyFrame: false, CancellationToken.None);

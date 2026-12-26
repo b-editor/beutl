@@ -40,8 +40,10 @@ internal sealed class ProjectIdleUnloader : IDisposable
     private readonly EditorConfig _config;
     private readonly CancellationTokenSource _disposal = new();
     private readonly List<Task> _unloads = [];
+
     // The loaded sessions whose last unload failed to save, used on the UI thread.
     private readonly Dictionary<ProjectSession, SaveFailure> _saveFailures = [];
+
     // When the editor left each loaded project it does not show, used on the UI thread.
     private readonly Dictionary<ProjectSession, long> _leftAt = [];
     private ProjectSession? _shown;
@@ -55,7 +57,8 @@ internal sealed class ProjectIdleUnloader : IDisposable
         ProjectService projects,
         EditorService editors,
         EditorConfig config,
-        TimeSpan? sweepInterval = null)
+        TimeSpan? sweepInterval = null
+    )
     {
         ArgumentNullException.ThrowIfNull(projects);
         ArgumentNullException.ThrowIfNull(editors);
@@ -142,8 +145,8 @@ internal sealed class ProjectIdleUnloader : IDisposable
 
     // The switch away counts too: the user may leave a project long after its last work, and unloading it loses its
     // undo history.
-    private long IdleSince(ProjectSession session, SessionActivityTracker activity)
-        => Math.Max(activity.LastIdleSince, _leftAt.GetValueOrDefault(session));
+    private long IdleSince(ProjectSession session, SessionActivityTracker activity) =>
+        Math.Max(activity.LastIdleSince, _leftAt.GetValueOrDefault(session));
 
     private async Task UnloadAsync(ProjectSession session, EditorWorkspace workspace, long idleSince)
     {
@@ -172,7 +175,10 @@ internal sealed class ProjectIdleUnloader : IDisposable
                 {
                     // Read while this unload's lease is held, so any work that starts from now on moves it on.
                     _saveFailures[session] = new SaveFailure(activity.LeasesBegun, reason ?? string.Empty);
-                    _logger.LogInformation("Kept an idle project loaded: its edits could not be saved. Project: {Project}", session.Project.Uri);
+                    _logger.LogInformation(
+                        "Kept an idle project loaded: its edits could not be saved. Project: {Project}",
+                        session.Project.Uri
+                    );
                     return;
                 }
 
@@ -187,9 +193,10 @@ internal sealed class ProjectIdleUnloader : IDisposable
             })
             {
                 CanClose = target => ReferenceEquals(target, session) && CanUnload(session, activity, idleSince),
-                BeforeFinalizing = () => IsRunning
-                                         && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
-                                         && activity.CountExcept(s_closeChainKinds) == 0,
+                BeforeFinalizing = () =>
+                    IsRunning
+                    && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
+                    && activity.CountExcept(s_closeChainKinds) == 0,
                 YieldsToTransitions = true,
             };
             bool closed = await _projects.TryCloseUnattendedAsync(session.Project, idleClose, _disposal.Token);
@@ -203,9 +210,7 @@ internal sealed class ProjectIdleUnloader : IDisposable
                 _saveFailures[session] = new SaveFailure(activity.LeasesBegun, closeFailure, DuringClose: true);
             }
         }
-        catch (OperationCanceledException) when (_disposal.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (_disposal.IsCancellationRequested) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to unload an idle project. Project: {Project}", session.Project.Uri);
@@ -214,15 +219,15 @@ internal sealed class ProjectIdleUnloader : IDisposable
 
     // Whether the unload of session still goes ahead: the setting is on, the session is loaded and not the active one,
     // and no work has run for it since it was found idle at idleSince other than this unload's.
-    private bool CanUnload(ProjectSession session, SessionActivityTracker activity, long idleSince)
-        => IsRunning
-           && _config.AutoUnloadIdleProject.Value
-           && _projects.Sessions.Sessions.Contains(session)
-           && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
-           // A lease that began and ended before the unload took its own moved the idle moment on; the unload's lease
-           // keeps it in place from then.
-           && IdleSince(session, activity) == idleSince
-           && activity.CountExcept(s_unloadKinds) == 0;
+    private bool CanUnload(ProjectSession session, SessionActivityTracker activity, long idleSince) =>
+        IsRunning
+        && _config.AutoUnloadIdleProject.Value
+        && _projects.Sessions.Sessions.Contains(session)
+        && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
+        // A lease that began and ended before the unload took its own moved the idle moment on; the unload's lease
+        // keeps it in place from then.
+        && IdleSince(session, activity) == idleSince
+        && activity.CountExcept(s_unloadKinds) == 0;
 
     private bool IsRunning => !_disposed && Volatile.Read(ref _suspensions) == 0;
 

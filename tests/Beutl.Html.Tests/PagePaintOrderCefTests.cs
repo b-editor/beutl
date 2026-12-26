@@ -65,7 +65,14 @@ public sealed class PagePaintOrderCefTests
     public async Task Clips_that_are_not_positioned_are_ranked_in_the_order_of_the_document_below_those_that_are()
     {
         var client = new HtmlWorkerClient(_process);
-        await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 400, Height = 300 });
+        await using HtmlPage page = await client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = _folder,
+                Width = 400,
+                Height = 300,
+            }
+        );
 
         IReadOnlyDictionary<string, int> order = await page.QueryPaintOrderAsync(1, null, CancellationToken.None);
 

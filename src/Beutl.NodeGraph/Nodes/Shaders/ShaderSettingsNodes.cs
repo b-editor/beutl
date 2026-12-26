@@ -48,7 +48,15 @@ public partial class ShaderBlendNode : GraphNode
     {
         public override void Update(GraphCompositionContext context)
         {
-            var state = new BlendState(true, SourceColor, DestinationColor, ColorOperation, SourceAlpha, DestinationAlpha, AlphaOperation);
+            var state = new BlendState(
+                true,
+                SourceColor,
+                DestinationColor,
+                ColorOperation,
+                SourceAlpha,
+                DestinationAlpha,
+                AlphaOperation
+            );
             Output = new(_ => recorded => recorded.Pass.Blend(state));
         }
     }
@@ -99,13 +107,23 @@ public partial class ShaderDepthNode : GraphNode
     {
         public override void Update(GraphCompositionContext context)
         {
-            (ShaderGraphValue<ShaderImage>? wire, AttachmentLoadOp load, float clearDepth, uint clearStencil)
-                = (Image, Load, ClearDepth, ClearStencil);
+            (ShaderGraphValue<ShaderImage>? wire, AttachmentLoadOp load, float clearDepth, uint clearStencil) = (
+                Image,
+                Load,
+                ClearDepth,
+                ClearStencil
+            );
             ShaderDepthNode node = RequireOriginal();
             bool hasFront = context.HasConnection(node.StencilFront);
             bool hasBack = context.HasConnection(node.StencilBack);
-            var state = new DepthStencilState(Test, Write, Compare, hasFront || hasBack,
-                hasFront ? StencilFront : StencilBack, hasBack ? StencilBack : StencilFront);
+            var state = new DepthStencilState(
+                Test,
+                Write,
+                Compare,
+                hasFront || hasBack,
+                hasFront ? StencilFront : StencilBack,
+                hasBack ? StencilBack : StencilFront
+            );
             Output = new(recording =>
             {
                 ShaderImage image = recording.Require(wire, NodeGraphStrings.ShaderPort_Image);
@@ -191,13 +209,21 @@ public partial class ShaderRasterizerNode : GraphNode
     {
         public override void Update(GraphCompositionContext context)
         {
-            (PrimitiveTopology topology, CullMode cull, FrontFace front, int controlPoints) = (Topology, Cull, Front, PatchControlPoints);
-            Output = new(_ => recorded =>
-            {
-                recorded.Pass.Topology(topology);
-                recorded.Pass.Cull(cull, front);
-                if (topology == PrimitiveTopology.PatchList) recorded.Pass.PatchControlPoints(controlPoints);
-            });
+            (PrimitiveTopology topology, CullMode cull, FrontFace front, int controlPoints) = (
+                Topology,
+                Cull,
+                Front,
+                PatchControlPoints
+            );
+            Output = new(_ =>
+                recorded =>
+                {
+                    recorded.Pass.Topology(topology);
+                    recorded.Pass.Cull(cull, front);
+                    if (topology == PrimitiveTopology.PatchList)
+                        recorded.Pass.PatchControlPoints(controlPoints);
+                }
+            );
         }
     }
 }
@@ -225,7 +251,12 @@ public partial class ShaderVertexAttributeNode : GraphNode
     {
         public override void Update(GraphCompositionContext context)
         {
-            Output = new VertexAttributeDescription { Location = (uint)Location, Format = Format, Offset = (uint)Offset };
+            Output = new VertexAttributeDescription
+            {
+                Location = (uint)Location,
+                Format = Format,
+                Offset = (uint)Offset,
+            };
         }
     }
 }
@@ -262,8 +293,13 @@ public partial class ShaderVertexBufferNode : GraphNode
     {
         public override void Update(GraphCompositionContext context)
         {
-            (ShaderGraphValue<ShaderBuffer>? wire, int binding, int offset, int stride, VertexInputRate rate)
-                = (Buffer, Binding, Offset, Stride, Rate);
+            (ShaderGraphValue<ShaderBuffer>? wire, int binding, int offset, int stride, VertexInputRate rate) = (
+                Buffer,
+                Binding,
+                Offset,
+                Stride,
+                Rate
+            );
             List<VertexAttributeDescription> attributes = context.CollectListInputValues(RequireOriginal().Attributes);
             Output = new(recording =>
             {
@@ -271,7 +307,14 @@ public partial class ShaderVertexBufferNode : GraphNode
                 return recorded =>
                 {
                     recorded.Pass.VertexBuffer(binding, buffer, offset);
-                    recorded.VertexBindings.Add(new VertexBindingDescription { Binding = (uint)binding, Stride = (uint)stride, InputRate = rate });
+                    recorded.VertexBindings.Add(
+                        new VertexBindingDescription
+                        {
+                            Binding = (uint)binding,
+                            Stride = (uint)stride,
+                            InputRate = rate,
+                        }
+                    );
                     foreach (VertexAttributeDescription attribute in attributes)
                     {
                         VertexAttributeDescription bound = attribute;
@@ -422,37 +465,63 @@ public partial class ShaderDrawNode : ShaderDynamicNode
 
     public OutputPort<ShaderPassConfiguration> Output { get; }
 
-    private static IReadOnlyList<ShaderPortSpec> CreatePortSpecs(ShaderDrawMode mode) => mode switch
-    {
-        ShaderDrawMode.Vertices =>
-        [
-            Spec<int>("VertexCount", 3), Spec<int>("InstanceCount", 1), Spec<int>("FirstVertex"), Spec<int>("FirstInstance")
-        ],
-        ShaderDrawMode.Indexed =>
-        [
-            Spec<int>("IndexCount", 3), Spec<int>("InstanceCount", 1), Spec<int>("FirstIndex"),
-            Spec<int>("VertexOffset"), Spec<int>("FirstInstance")
-        ],
-        _ =>
-        [
-            Spec<ShaderGraphValue<ShaderBuffer>>("Commands"), Spec<int>("Offset"), Spec<int>("DrawCount", 1), Spec<int>("Stride")
-        ],
-    };
+    private static IReadOnlyList<ShaderPortSpec> CreatePortSpecs(ShaderDrawMode mode) =>
+        mode switch
+        {
+            ShaderDrawMode.Vertices =>
+            [
+                Spec<int>("VertexCount", 3),
+                Spec<int>("InstanceCount", 1),
+                Spec<int>("FirstVertex"),
+                Spec<int>("FirstInstance"),
+            ],
+            ShaderDrawMode.Indexed =>
+            [
+                Spec<int>("IndexCount", 3),
+                Spec<int>("InstanceCount", 1),
+                Spec<int>("FirstIndex"),
+                Spec<int>("VertexOffset"),
+                Spec<int>("FirstInstance"),
+            ],
+            _ =>
+            [
+                Spec<ShaderGraphValue<ShaderBuffer>>("Commands"),
+                Spec<int>("Offset"),
+                Spec<int>("DrawCount", 1),
+                Spec<int>("Stride"),
+            ],
+        };
 
     public partial class Resource
     {
         public override void Update(GraphCompositionContext context)
         {
             ShaderDrawMode mode = RequireOriginal().Mode.Value;
-            (int count, int instances, int first, int vertexOffset, int firstInstance, int offset, int draws, int stride)
-                = (Get<int>(mode == ShaderDrawMode.Indexed ? "IndexCount" : "VertexCount"), Get<int>("InstanceCount"),
-                    Get<int>(mode == ShaderDrawMode.Indexed ? "FirstIndex" : "FirstVertex"), Get<int>("VertexOffset"),
-                    Get<int>("FirstInstance"), Get<int>("Offset"), Get<int>("DrawCount"), Get<int>("Stride"));
+            (
+                int count,
+                int instances,
+                int first,
+                int vertexOffset,
+                int firstInstance,
+                int offset,
+                int draws,
+                int stride
+            ) = (
+                Get<int>(mode == ShaderDrawMode.Indexed ? "IndexCount" : "VertexCount"),
+                Get<int>("InstanceCount"),
+                Get<int>(mode == ShaderDrawMode.Indexed ? "FirstIndex" : "FirstVertex"),
+                Get<int>("VertexOffset"),
+                Get<int>("FirstInstance"),
+                Get<int>("Offset"),
+                Get<int>("DrawCount"),
+                Get<int>("Stride")
+            );
             ShaderGraphValue<ShaderBuffer>? commands = Get<ShaderGraphValue<ShaderBuffer>>("Commands");
             Output = new(recording =>
             {
                 ShaderBuffer? buffer = mode is ShaderDrawMode.Indirect or ShaderDrawMode.IndexedIndirect
-                    ? recording.Require(commands, NodeGraphStrings.ShaderPort_Commands) : null;
+                    ? recording.Require(commands, NodeGraphStrings.ShaderPort_Commands)
+                    : null;
                 return recorded =>
                 {
                     switch (mode)
@@ -507,16 +576,18 @@ public partial class ShaderDispatchNode : ShaderDynamicNode
     }
 
     [Display(Name = nameof(NodeGraphStrings.ShaderPort_Mode), ResourceType = typeof(NodeGraphStrings))]
-    public IProperty<ShaderDispatchMode> Mode { get; } = new ValueOnlyProperty<ShaderDispatchMode>(ShaderDispatchMode.Image);
+    public IProperty<ShaderDispatchMode> Mode { get; } =
+        new ValueOnlyProperty<ShaderDispatchMode>(ShaderDispatchMode.Image);
 
     public OutputPort<ShaderPassConfiguration> Output { get; }
 
-    private static IReadOnlyList<ShaderPortSpec> CreatePortSpecs(ShaderDispatchMode mode) => mode switch
-    {
-        ShaderDispatchMode.Image => [Spec<ShaderGraphValue<ShaderImage>>("Image")],
-        ShaderDispatchMode.Indirect => [Spec<ShaderGraphValue<ShaderBuffer>>("Commands"), Spec<int>("Offset")],
-        _ => [Spec<int>("X", 1), Spec<int>("Y", 1), Spec<int>("Z", 1)],
-    };
+    private static IReadOnlyList<ShaderPortSpec> CreatePortSpecs(ShaderDispatchMode mode) =>
+        mode switch
+        {
+            ShaderDispatchMode.Image => [Spec<ShaderGraphValue<ShaderImage>>("Image")],
+            ShaderDispatchMode.Indirect => [Spec<ShaderGraphValue<ShaderBuffer>>("Commands"), Spec<int>("Offset")],
+            _ => [Spec<int>("X", 1), Spec<int>("Y", 1), Spec<int>("Z", 1)],
+        };
 
     public partial class Resource
     {
@@ -528,10 +599,14 @@ public partial class ShaderDispatchNode : ShaderDynamicNode
             ShaderGraphValue<ShaderBuffer>? commands = Get<ShaderGraphValue<ShaderBuffer>>("Commands");
             Output = new(recording =>
             {
-                ShaderImage? target = mode == ShaderDispatchMode.Image
-                    ? recording.Require(image, NodeGraphStrings.ShaderPort_Image) : null;
-                ShaderBuffer? buffer = mode == ShaderDispatchMode.Indirect
-                    ? recording.Require(commands, NodeGraphStrings.ShaderPort_Commands) : null;
+                ShaderImage? target =
+                    mode == ShaderDispatchMode.Image
+                        ? recording.Require(image, NodeGraphStrings.ShaderPort_Image)
+                        : null;
+                ShaderBuffer? buffer =
+                    mode == ShaderDispatchMode.Indirect
+                        ? recording.Require(commands, NodeGraphStrings.ShaderPort_Commands)
+                        : null;
                 return recorded =>
                 {
                     switch (mode)
@@ -618,7 +693,7 @@ public partial class ShaderSamplerNode : ShaderImageProducerNode
                 MipmapFilter = MipmapFilter,
                 MinLod = MinLod,
                 MaxLod = MaxLod,
-                Compare = UseCompare ? Compare : null
+                Compare = UseCompare ? Compare : null,
             };
             ShaderGraphValue<ShaderImage> image = Image ?? ShaderGraphRecordingContext.SourceImage;
             Output = new ShaderSampledImageValue(image, sampler, (image as ShaderSampledImageValue)?.Region);
@@ -652,7 +727,11 @@ public partial class ShaderInputRegionNode : ShaderImageProducerNode
         public override void Update(GraphCompositionContext context)
         {
             ShaderGraphValue<ShaderImage> image = Image ?? ShaderGraphRecordingContext.SourceImage;
-            Output = new ShaderSampledImageValue(image, (image as ShaderSampledImageValue)?.Sampler, new ShaderInputRegion(Transform, Padding));
+            Output = new ShaderSampledImageValue(
+                image,
+                (image as ShaderSampledImageValue)?.Sampler,
+                new ShaderInputRegion(Transform, Padding)
+            );
         }
     }
 }

@@ -1,5 +1,4 @@
 ﻿using System.Reactive.Linq;
-
 using Avalonia;
 using Avalonia.Data;
 using Beutl.Extensibility;
@@ -12,29 +11,34 @@ public class RelativeRectEditor : Vector4Editor, IValueEditorControl<Graphics.Re
     public static readonly DirectProperty<RelativeRectEditor, float> FirstValueProperty =
         Vector4Editor<float>.FirstValueProperty.AddOwner<RelativeRectEditor>(
             o => o.FirstValue,
-            (o, v) => o.FirstValue = v);
+            (o, v) => o.FirstValue = v
+        );
 
     public static readonly DirectProperty<RelativeRectEditor, float> SecondValueProperty =
         Vector4Editor<float>.SecondValueProperty.AddOwner<RelativeRectEditor>(
             o => o.SecondValue,
-            (o, v) => o.SecondValue = v);
+            (o, v) => o.SecondValue = v
+        );
 
     public static readonly DirectProperty<RelativeRectEditor, float> ThirdValueProperty =
         Vector4Editor<float>.ThirdValueProperty.AddOwner<RelativeRectEditor>(
             o => o.ThirdValue,
-            (o, v) => o.ThirdValue = v);
+            (o, v) => o.ThirdValue = v
+        );
 
     public static readonly DirectProperty<RelativeRectEditor, float> FourthValueProperty =
         Vector4Editor<float>.FourthValueProperty.AddOwner<RelativeRectEditor>(
             o => o.FourthValue,
-            (o, v) => o.FourthValue = v);
+            (o, v) => o.FourthValue = v
+        );
 
     public static readonly DirectProperty<RelativeRectEditor, Graphics.RelativeUnit> UnitProperty =
         AvaloniaProperty.RegisterDirect<RelativeRectEditor, Graphics.RelativeUnit>(
             nameof(Unit),
             o => o.Unit,
             (o, v) => o.Unit = v,
-            defaultBindingMode: BindingMode.TwoWay);
+            defaultBindingMode: BindingMode.TwoWay
+        );
 
     private readonly RelativeVectorValues _values;
 
@@ -44,10 +48,13 @@ public class RelativeRectEditor : Vector4Editor, IValueEditorControl<Graphics.Re
             this,
             [FirstValueProperty, SecondValueProperty, ThirdValueProperty, FourthValueProperty],
             UnitProperty,
-            static (n, newUnit, o, oldUnit, routedEvent) => new PropertyEditorValueChangedEventArgs<Graphics.RelativeRect>(
-                new Graphics.RelativeRect(n[0], n[1], n[2], n[3], newUnit),
-                new Graphics.RelativeRect(o[0], o[1], o[2], o[3], oldUnit),
-                routedEvent));
+            static (n, newUnit, o, oldUnit, routedEvent) =>
+                new PropertyEditorValueChangedEventArgs<Graphics.RelativeRect>(
+                    new Graphics.RelativeRect(n[0], n[1], n[2], n[3], newUnit),
+                    new Graphics.RelativeRect(o[0], o[1], o[2], o[3], oldUnit),
+                    routedEvent
+                )
+        );
         ThirdHeader = Strings.Width;
         FourthHeader = Strings.Height;
     }
@@ -91,7 +98,8 @@ public class RelativeRectEditor : Vector4Editor, IValueEditorControl<Graphics.Re
                 _values.ReadFrom(
                     context,
                     static (v, unit) => new Graphics.RelativeRect(new Graphics.Rect(v[0], v[1], v[2], v[3]), unit),
-                    static v => ([v.Rect.X, v.Rect.Y, v.Rect.Width, v.Rect.Height], v.Unit));
+                    static v => ([v.Rect.X, v.Rect.Y, v.Rect.Width, v.Rect.Height], v.Unit)
+                );
                 BindComponent(FirstValueProperty, context.EditValue.Select(v => v.Rect.X), connection);
                 BindComponent(SecondValueProperty, context.EditValue.Select(v => v.Rect.Y), connection);
                 BindComponent(ThirdValueProperty, context.EditValue.Select(v => v.Rect.Width), connection);
@@ -105,6 +113,7 @@ public class RelativeRectEditor : Vector4Editor, IValueEditorControl<Graphics.Re
                 ThirdValue = value.Rect.Width;
                 FourthValue = value.Rect.Height;
                 Unit = value.Unit;
-            });
+            }
+        );
     }
 }

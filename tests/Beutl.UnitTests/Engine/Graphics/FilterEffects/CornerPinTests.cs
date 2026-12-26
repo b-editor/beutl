@@ -34,13 +34,17 @@ public sealed class CornerPinTests
         yield return Quad("HorizontalFlip", [new(110, 20), new(10, 20), new(10, 100), new(110, 100)], new(60, 60));
         yield return Quad("VerticalFlip", [new(10, 100), new(110, 100), new(110, 20), new(10, 20)], new(60, 60));
 
-        static TestCaseData Quad(string name, Point[] corners, Point center) => new TestCaseData(corners, center).SetArgDisplayNames(name);
+        static TestCaseData Quad(string name, Point[] corners, Point center) =>
+            new TestCaseData(corners, center).SetArgDisplayNames(name);
     }
 
     [TestCaseSource(nameof(Quadrilaterals))]
     public void HomographyMapsAnOffsetInputToTheQuad(Point[] corners, Point center)
     {
-        Assert.That(CornerPin.TryCreateHomography(s_input, corners[0], corners[1], corners[2], corners[3], out Matrix matrix), Is.True);
+        Assert.That(
+            CornerPin.TryCreateHomography(s_input, corners[0], corners[1], corners[2], corners[3], out Matrix matrix),
+            Is.True
+        );
         Point[] inputCorners = [s_input.TopLeft, s_input.TopRight, s_input.BottomRight, s_input.BottomLeft];
         using (Assert.EnterMultipleScope())
         {
@@ -54,16 +58,27 @@ public sealed class CornerPinTests
     public void TheCornersAreListedAsTheyLieInThePicture()
     {
         var effect = new CornerPin();
-        Assert.That(effect.GetDisplayProperties().Where(property => property is IExpressionProperty<RelativePoint>),
-            Is.EqualTo(new IProperty[] { effect.TopLeft, effect.TopRight, effect.BottomLeft, effect.BottomRight }));
+        Assert.That(
+            effect.GetDisplayProperties().Where(property => property is IExpressionProperty<RelativePoint>),
+            Is.EqualTo(new IProperty[] { effect.TopLeft, effect.TopRight, effect.BottomLeft, effect.BottomRight })
+        );
     }
 
     [Test]
     public void HomographyRejectsAStoredDivisorThatRoundsToZero()
     {
         var input = new Rect(8192, 0, 2, 16);
-        Assert.That(CornerPin.TryCreateHomography(input, new Point(128, 0), new Point(0.015625f, 0),
-            new Point(0.015625f, 0.015625f), new Point(128, 128), out _), Is.False);
+        Assert.That(
+            CornerPin.TryCreateHomography(
+                input,
+                new Point(128, 0),
+                new Point(0.015625f, 0),
+                new Point(0.015625f, 0.015625f),
+                new Point(128, 128),
+                out _
+            ),
+            Is.False
+        );
     }
 
     private static IEnumerable<TestCaseData> InvalidQuads()
@@ -73,7 +88,10 @@ public sealed class CornerPinTests
         yield return Quad("Collinear", [new(0, 0.5f), new(1, 0.5f), new(0.75f, 0.5f), new(0.25f, 0.5f)]);
         yield return Quad("ThreeCollinear", [new(0.5f, 0.5f), new(1, 0), new(1, 1), new(0, 1)]);
         yield return Quad("NearlyCollinearTopLeft", [new(0.5f - 1e-6f, 0.5f - 1e-6f), new(1, 0), new(1, 1), new(0, 1)]);
-        yield return Quad("NearlyCollinearBottomRight", [new(0, 0), new(1, 0), new(0.5f + 1e-6f, 0.5f + 1e-6f), new(0, 1)]);
+        yield return Quad(
+            "NearlyCollinearBottomRight",
+            [new(0, 0), new(1, 0), new(0.5f + 1e-6f, 0.5f + 1e-6f), new(0, 1)]
+        );
         yield return Quad("Duplicate", [new(0, 0), new(0, 0), new(1, 1), new(0, 1)]);
         yield return Quad("NaN", [new(float.NaN, 0), new(1, 0), new(1, 1), new(0, 1)]);
         yield return Quad("Infinity", [new(0, 0), new(1, float.PositiveInfinity), new(1, 1), new(0, 1)]);
@@ -142,8 +160,10 @@ public sealed class CornerPinTests
             Assert.That(Pixel(bitmap, output, 45, 53), Is.EqualTo(s_blue));
             Assert.That(Pixel(bitmap, output, 75, 53), Is.EqualTo(s_yellow));
             Assert.That(Pixel(bitmap, output, 14, 35).Alpha, Is.Zero);
-            Assert.That(Enumerable.Range(25, 12).Select(x => Pixel(bitmap, output, x, 35).Alpha),
-                Has.Some.InRange(0.05f, 0.95f));
+            Assert.That(
+                Enumerable.Range(25, 12).Select(x => Pixel(bitmap, output, x, 35).Alpha),
+                Has.Some.InRange(0.05f, 0.95f)
+            );
         }
     }
 
@@ -194,7 +214,10 @@ public sealed class CornerPinTests
             Assert.That(Pixel(bitmap, output, 54, 18), Is.EqualTo(s_green));
             Assert.That(Pixel(bitmap, output, 17, 47), Is.EqualTo(s_blue));
             Assert.That(Pixel(bitmap, output, 54, 47), Is.EqualTo(s_yellow));
-            Assert.That(ImageMetrics.ReadPixel(bitmap, bitmap.Width - 1, bitmap.Height - 1).Alpha, Is.GreaterThan(0.05f));
+            Assert.That(
+                ImageMetrics.ReadPixel(bitmap, bitmap.Width - 1, bitmap.Height - 1).Alpha,
+                Is.GreaterThan(0.05f)
+            );
         }
     }
 
@@ -206,8 +229,13 @@ public sealed class CornerPinTests
         using FilterEffectContext context = Record(CreateAbsolute(expected), input);
         using var targets = new EffectTargets { CreateSource(input) };
         using var builder = new SKImageFilterBuilder();
-        using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Delivery, RenderRequestPurpose.Auxiliary,
-            drawableBrushMaterializer: null);
+        using var executor = new FilterEffectExecutor(
+            targets,
+            builder,
+            RenderIntent.Delivery,
+            RenderRequestPurpose.Auxiliary,
+            drawableBrushMaterializer: null
+        );
         executor.Apply(context);
 
         EffectTarget warped = targets.Single();
@@ -316,22 +344,28 @@ public sealed class CornerPinTests
         };
         using var targets = new EffectTargets
         {
-            CreateSource(input, draw: (canvas, area) =>
-            {
-                canvas.Clear(SKColors.Black);
-                using var paint = new SKPaint { Color = SKColors.White };
-                for (int y = 0; y < area.Height; y++)
+            CreateSource(
+                input,
+                draw: (canvas, area) =>
+                {
+                    canvas.Clear(SKColors.Black);
+                    using var paint = new SKPaint { Color = SKColors.White };
+                    for (int y = 0; y < area.Height; y++)
                     for (int x = y % 2; x < area.Width; x += 2)
                         canvas.DrawRect(x, y, 1, 1, paint);
-            }, gpu: gpu),
+                },
+                gpu: gpu
+            ),
         };
         using FilterEffectContext context = Record(effect, input);
         Execute(context, targets);
         EffectTarget output = targets.Single();
         using Bitmap bitmap = output.RenderTarget!.Snapshot();
-        float[] levels = (from y in Enumerable.Range(12, 12)
-                          from x in Enumerable.Range(11, 10)
-                          select Pixel(bitmap, output, x, y).Red).ToArray();
+        float[] levels = (
+            from y in Enumerable.Range(12, 12)
+            from x in Enumerable.Range(11, 10)
+            select Pixel(bitmap, output, x, y).Red
+        ).ToArray();
         Assert.That(levels, Has.All.InRange(0.35f, 0.65f));
     }
 
@@ -348,14 +382,19 @@ public sealed class CornerPinTests
         using Bitmap bitmap = CompositeTiles(targets, new PixelSize(100, 80));
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(handles.Select(x => x.Position), Is.EqualTo(new Point[] { new(25, 0), new(75, 0), new(100, 80), new(0, 80) }));
+            Assert.That(
+                handles.Select(x => x.Position),
+                Is.EqualTo(new Point[] { new(25, 0), new(75, 0), new(100, 80), new(0, 80) })
+            );
             Assert.That(ImageMetrics.ReadPixel(bitmap, 35, 15), Is.EqualTo(s_red));
             Assert.That(ImageMetrics.ReadPixel(bitmap, 65, 15), Is.EqualTo(s_green));
             Assert.That(ImageMetrics.ReadPixel(bitmap, 35, 33), Is.EqualTo(s_blue));
             Assert.That(ImageMetrics.ReadPixel(bitmap, 65, 33), Is.EqualTo(s_yellow));
             Assert.That(ImageMetrics.ReadPixel(bitmap, 10, 15).Alpha, Is.Zero);
-            Assert.That(Enumerable.Range(25, 5).Select(y => ImageMetrics.ReadPixel(bitmap, 49, y).Alpha),
-                Has.All.GreaterThan(0.98f));
+            Assert.That(
+                Enumerable.Range(25, 5).Select(y => ImageMetrics.ReadPixel(bitmap, 49, y).Alpha),
+                Has.All.GreaterThan(0.98f)
+            );
         }
     }
 
@@ -373,8 +412,10 @@ public sealed class CornerPinTests
         Execute(context, targets);
         using Bitmap bitmap = CompositeTiles(targets, new PixelSize(100, 80));
         // The seam projects to y = 30.34. The single bottom tile owns the centers of the pixels in row 30.
-        Assert.That(Enumerable.Range(32, 36).Select(x => ImageMetrics.ReadPixel(bitmap, x, 30).Alpha),
-            Has.All.GreaterThan(0.98f));
+        Assert.That(
+            Enumerable.Range(32, 36).Select(x => ImageMetrics.ReadPixel(bitmap, x, 30).Alpha),
+            Has.All.GreaterThan(0.98f)
+        );
     }
 
     [Test]
@@ -442,7 +483,9 @@ public sealed class CornerPinTests
         using RenderTargetLeaseSession session = pool.BeginSession(intent);
 
         if (intent == RenderIntent.Delivery)
-            Assert.Throws<RenderTargetAllocationException>(() => Execute(context, targets, intent: intent, session: session));
+            Assert.Throws<RenderTargetAllocationException>(() =>
+                Execute(context, targets, intent: intent, session: session)
+            );
         else
             Execute(context, targets, intent: intent, session: session);
 
@@ -484,9 +527,9 @@ public sealed class CornerPinTests
             RangeStart = { Value = 50 },
             Position = { Value = horizontalEdge ? new Point(20, 0) : new Point(0, 20) },
         };
-        CornerPin translate = CreateAbsolute(horizontalEdge
-            ? new Rect(0, 0.5f, 100, 100)
-            : new Rect(0.5f, 0, 100, 100));
+        CornerPin translate = CreateAbsolute(
+            horizontalEdge ? new Rect(0, 0.5f, 100, 100) : new Rect(0.5f, 0, 100, 100)
+        );
         var group = new FilterEffectGroup { Children = { split, shiftSecondTile, translate } };
         using EffectTargets targets = Render(group, input, gpu: gpu);
         using Bitmap bitmap = CompositeTiles(targets, new PixelSize(101, 101), gpu);
@@ -501,9 +544,10 @@ public sealed class CornerPinTests
             Assert.That(owners, Has.Exactly(1).EqualTo(0f));
         }
 
-        float AlongSeam(int index) => horizontalEdge
-            ? ImageMetrics.ReadPixel(bitmap, index, 50).Alpha
-            : ImageMetrics.ReadPixel(bitmap, 50, index).Alpha;
+        float AlongSeam(int index) =>
+            horizontalEdge
+                ? ImageMetrics.ReadPixel(bitmap, index, 50).Alpha
+                : ImageMetrics.ReadPixel(bitmap, 50, index).Alpha;
 
         float InteriorAlpha(EffectTarget tile)
         {
@@ -515,7 +559,11 @@ public sealed class CornerPinTests
     [Test]
     public void RelativeCornersScaleAndAbsoluteCornersKeepTheirOffsets()
     {
-        var effect = new CornerPin { TopLeft = { Value = Relative(0.25f, 0.125f) }, TopRight = { Value = Absolute(60, 8) } };
+        var effect = new CornerPin
+        {
+            TopLeft = { Value = Relative(0.25f, 0.125f) },
+            TopRight = { Value = Absolute(60, 8) },
+        };
         var small = new Rect(-20, 10, 80, 40);
         var large = new Rect(5, -5, 160, 80);
 
@@ -543,14 +591,26 @@ public sealed class CornerPinTests
             TopRight = { Value = Relative(0.875f, 0.25f) },
             BottomLeft = { Value = Relative(0.125f, 0.875f) },
         };
-        effect.TopLeft.SetKeyFrameAnimation(new KeyFrameAnimation<RelativePoint>
-        {
-            KeyFrames = { Key(MediaTime.Zero, Absolute(13, 14)), Key(MediaTime.FromSeconds(1), Relative(0.25f, 0.125f)) },
-        });
-        effect.BottomLeft.SetKeyFrameAnimation(new KeyFrameAnimation<RelativePoint>
-        {
-            KeyFrames = { Key(MediaTime.Zero, Absolute(20, 40)), Key(MediaTime.FromSeconds(1), Relative(0.25f, 0.75f)) },
-        });
+        effect.TopLeft.SetKeyFrameAnimation(
+            new KeyFrameAnimation<RelativePoint>
+            {
+                KeyFrames =
+                {
+                    Key(MediaTime.Zero, Absolute(13, 14)),
+                    Key(MediaTime.FromSeconds(1), Relative(0.25f, 0.125f)),
+                },
+            }
+        );
+        effect.BottomLeft.SetKeyFrameAnimation(
+            new KeyFrameAnimation<RelativePoint>
+            {
+                KeyFrames =
+                {
+                    Key(MediaTime.Zero, Absolute(20, 40)),
+                    Key(MediaTime.FromSeconds(1), Relative(0.25f, 0.75f)),
+                },
+            }
+        );
         ComponentAnimations.Separate(effect.BottomLeft);
 
         var json = CoreSerializer.SerializeToJsonObject(effect);
@@ -561,8 +621,14 @@ public sealed class CornerPinTests
         {
             Assert.That(restored.TopLeft.Value, Is.EqualTo(effect.TopLeft.Value));
             Assert.That(restored.TopRight.Value, Is.EqualTo(effect.TopRight.Value));
-            Assert.That(whole.KeyFrames.Select(key => key.Value), Is.EqualTo(new[] { Absolute(13, 14), Relative(0.25f, 0.125f) }));
-            Assert.That(separate.Components.Select(component => component.GetKeyFrameAnimation()!.KeyFrames.Count), Is.EqualTo(new[] { 2, 2 }));
+            Assert.That(
+                whole.KeyFrames.Select(key => key.Value),
+                Is.EqualTo(new[] { Absolute(13, 14), Relative(0.25f, 0.125f) })
+            );
+            Assert.That(
+                separate.Components.Select(component => component.GetKeyFrameAnimation()!.KeyFrames.Count),
+                Is.EqualTo(new[] { 2, 2 })
+            );
             Assert.That(separate.EvaluateAt(MediaTime.Zero), Is.EqualTo(Absolute(20, 40)));
             Assert.That(separate.EvaluateAt(MediaTime.FromSeconds(1)), Is.EqualTo(Relative(0.25f, 0.75f)));
         }
@@ -572,10 +638,16 @@ public sealed class CornerPinTests
     public void AChangedCornerUpdatesTheResourceVersionAndBounds()
     {
         var effect = new CornerPin();
-        effect.TopLeft.SetKeyFrameAnimation(new KeyFrameAnimation<RelativePoint>
-        {
-            KeyFrames = { Key(MediaTime.Zero, RelativePoint.TopLeft), Key(MediaTime.FromSeconds(2), Relative(-0.25f, 0)) },
-        });
+        effect.TopLeft.SetKeyFrameAnimation(
+            new KeyFrameAnimation<RelativePoint>
+            {
+                KeyFrames =
+                {
+                    Key(MediaTime.Zero, RelativePoint.TopLeft),
+                    Key(MediaTime.FromSeconds(2), Relative(-0.25f, 0)),
+                },
+            }
+        );
         using var resource = effect.ToResource(CompositionContext.Default);
         int startVersion = resource.Version;
         var time = new CompositionContext(MediaTime.FromSeconds(1));
@@ -596,23 +668,37 @@ public sealed class CornerPinTests
     public void UnrenderedHandlesUseOnlyTheHostsBoundsAndRemainEditableOnAConcaveQuad()
     {
         var effect = new CornerPin();
-        var shape = new RectShape { Width = { Value = 100 }, Height = { Value = 80 }, FilterEffect = { Value = effect } };
+        var shape = new RectShape
+        {
+            Width = { Value = 100 },
+            Height = { Value = 80 },
+            FilterEffect = { Value = effect },
+        };
         // A host passes no bounds where the drawable's own size is in another coordinate space.
         Assert.That(effect.GetEditingHandles(new(MediaTime.Zero)), Is.Empty);
         var query = new EditingHandleQuery(MediaTime.Zero) { FallbackBounds = new Rect(0, 0, 100, 80) };
-        Assert.That(effect.GetEditingHandles(query).Select(handle => handle.Id),
-            Is.EqualTo(new[] { "top-left", "top-right", "bottom-right", "bottom-left" }));
+        Assert.That(
+            effect.GetEditingHandles(query).Select(handle => handle.Id),
+            Is.EqualTo(new[] { "top-left", "top-right", "bottom-right", "bottom-left" })
+        );
 
         IEditingStageProvider provider = effect;
         provider.BeginEditingHandleDrag("top-left", query)(new Point(60, 70));
         Point[] positions = effect.GetEditingHandles(query).Select(handle => handle.Position).ToArray();
         AssertPoint(positions[0], new Point(60, 70));
         Assert.That(positions[1..], Is.EqualTo(new Point[] { new(100, 0), new(100, 80), new(0, 80) }));
-        Assert.That(provider.GetEditingGuides(query), Is.EqualTo(new[]
-        {
-            new EditingGuideLine(positions[0], positions[1]), new EditingGuideLine(positions[1], positions[2]),
-            new EditingGuideLine(positions[2], positions[3]), new EditingGuideLine(positions[3], positions[0]),
-        }));
+        Assert.That(
+            provider.GetEditingGuides(query),
+            Is.EqualTo(
+                new[]
+                {
+                    new EditingGuideLine(positions[0], positions[1]),
+                    new EditingGuideLine(positions[1], positions[2]),
+                    new EditingGuideLine(positions[2], positions[3]),
+                    new EditingGuideLine(positions[3], positions[0]),
+                }
+            )
+        );
 
         provider.BeginEditingHandleDrag("top-left", query)(new Point(10, 15));
         Assert.That(effect.TopLeft.Value, Is.EqualTo(Relative(0.1f, 0.1875f)));
@@ -624,17 +710,26 @@ public sealed class CornerPinTests
     {
         var effect = new CornerPin { TopLeft = { Value = Absolute(float.NaN, 0) } };
         Assert.That(effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = s_input }), Has.Count.EqualTo(3));
-        Assert.That(effect.GetEditingGuides(new(MediaTime.Zero) { FallbackBounds = s_input }), Is.EqualTo(new[]
-        {
-            new EditingGuideLine(s_input.TopRight, s_input.BottomRight), new EditingGuideLine(s_input.BottomRight, s_input.BottomLeft),
-        }));
+        Assert.That(
+            effect.GetEditingGuides(new(MediaTime.Zero) { FallbackBounds = s_input }),
+            Is.EqualTo(
+                new[]
+                {
+                    new EditingGuideLine(s_input.TopRight, s_input.BottomRight),
+                    new EditingGuideLine(s_input.BottomRight, s_input.BottomLeft),
+                }
+            )
+        );
     }
 
     [Test]
     public void DragPreservesTheCapturedUnitAndDoesNotEditAnExpression()
     {
         var effect = new CornerPin { TopLeft = { Value = Absolute(10, 10) } };
-        Action<Point> drag = effect.BeginEditingHandleDrag("top-left", new(MediaTime.Zero) { FallbackBounds = s_input });
+        Action<Point> drag = effect.BeginEditingHandleDrag(
+            "top-left",
+            new(MediaTime.Zero) { FallbackBounds = s_input }
+        );
         drag(new Point(44, 35));
         Assert.That(effect.TopLeft.Value, Is.EqualTo(Absolute(34, 15)));
 
@@ -642,7 +737,10 @@ public sealed class CornerPinTests
         drag(new Point(55, 50));
         effect.BeginEditingHandleDrag("top-left", new(MediaTime.Zero) { FallbackBounds = s_input })(new Point(55, 50));
         Assert.That(effect.TopLeft.Value, Is.EqualTo(Absolute(34, 15)));
-        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = s_input })[0].Position, Is.EqualTo(s_input.Center));
+        Assert.That(
+            effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = s_input })[0].Position,
+            Is.EqualTo(s_input.Center)
+        );
     }
 
     [TestCase(false)]
@@ -652,7 +750,9 @@ public sealed class CornerPinTests
         var effect = new CornerPin();
         var original = Key(MediaTime.FromTimeSpan(TimeSpan.FromTicks(1)), Absolute(6, 8));
         effect.TopLeft.SetKeyFrameAnimation(new KeyFrameAnimation<RelativePoint> { KeyFrames = { original } });
-        IProperty[] tracks = separate ? ComponentAnimations.Separate(effect.TopLeft).Components.ToArray() : [effect.TopLeft];
+        IProperty[] tracks = separate
+            ? ComponentAnimations.Separate(effect.TopLeft).Components.ToArray()
+            : [effect.TopLeft];
         MediaTime frame = MediaTime.FromFrames(7, IFrameRateSource.DefaultFrameRate);
         var nearFrame = frame + MediaTime.FromTimeSpan(TimeSpan.FromTicks(20));
 
@@ -673,7 +773,9 @@ public sealed class CornerPinTests
     public void SeparatedDragUpdatesOnlyComponentsWithoutExpressions()
     {
         var effect = new CornerPin();
-        effect.TopLeft.SetKeyFrameAnimation(new KeyFrameAnimation<RelativePoint> { KeyFrames = { Key(MediaTime.Zero, RelativePoint.TopLeft) } });
+        effect.TopLeft.SetKeyFrameAnimation(
+            new KeyFrameAnimation<RelativePoint> { KeyFrames = { Key(MediaTime.Zero, RelativePoint.TopLeft) } }
+        );
         var components = ComponentAnimations.Separate(effect.TopLeft);
         var x = (IExpressionProperty<float>)components.Components[0];
         var y = (IExpressionProperty<float>)components.Components[1];
@@ -689,8 +791,11 @@ public sealed class CornerPinTests
     {
         public string ExpressionString => string.Empty;
         public IExpression<T>? Replaced => replaced;
+
         public IExpression<T> WithReplaced(IExpression<T>? expression) => new ConstantExpression<T>(value, expression);
+
         public T Evaluate(ExpressionContext context) => value;
+
         public bool Validate(out string? error)
         {
             error = null;
@@ -699,28 +804,31 @@ public sealed class CornerPinTests
     }
 
     private static RelativePoint Relative(float x, float y) => new(x, y, RelativeUnit.Relative);
+
     private static RelativePoint Absolute(float x, float y) => new(x, y, RelativeUnit.Absolute);
 
     private static CornerPin Trapezoid() => Create(new(0.25f, 0), new(0.75f, 0), new(1, 1), new(0, 1));
 
-    private static CornerPin Create(Point tl, Point tr, Point br, Point bl) => new()
-    {
-        TopLeft = { Value = new RelativePoint(tl, RelativeUnit.Relative) },
-        TopRight = { Value = new RelativePoint(tr, RelativeUnit.Relative) },
-        BottomRight = { Value = new RelativePoint(br, RelativeUnit.Relative) },
-        BottomLeft = { Value = new RelativePoint(bl, RelativeUnit.Relative) },
-    };
+    private static CornerPin Create(Point tl, Point tr, Point br, Point bl) =>
+        new()
+        {
+            TopLeft = { Value = new RelativePoint(tl, RelativeUnit.Relative) },
+            TopRight = { Value = new RelativePoint(tr, RelativeUnit.Relative) },
+            BottomRight = { Value = new RelativePoint(br, RelativeUnit.Relative) },
+            BottomLeft = { Value = new RelativePoint(bl, RelativeUnit.Relative) },
+        };
 
-    private static CornerPin CreateAbsolute(Rect offsets) => new()
-    {
-        TopLeft = { Value = Absolute(offsets.Left, offsets.Top) },
-        TopRight = { Value = Absolute(offsets.Right, offsets.Top) },
-        BottomRight = { Value = Absolute(offsets.Right, offsets.Bottom) },
-        BottomLeft = { Value = Absolute(offsets.Left, offsets.Bottom) },
-    };
+    private static CornerPin CreateAbsolute(Rect offsets) =>
+        new()
+        {
+            TopLeft = { Value = Absolute(offsets.Left, offsets.Top) },
+            TopRight = { Value = Absolute(offsets.Right, offsets.Top) },
+            BottomRight = { Value = Absolute(offsets.Right, offsets.Bottom) },
+            BottomLeft = { Value = Absolute(offsets.Left, offsets.Bottom) },
+        };
 
-    private static KeyFrame<RelativePoint> Key(MediaTime time, RelativePoint value)
-        => new() { KeyTime = { Value = time }, Value = { Value = value } };
+    private static KeyFrame<RelativePoint> Key(MediaTime time, RelativePoint value) =>
+        new() { KeyTime = { Value = time }, Value = { Value = value } };
 
     private static FilterEffectContext Record(FilterEffect effect, Rect bounds)
     {
@@ -730,23 +838,39 @@ public sealed class CornerPinTests
         return context;
     }
 
-    private static void Execute(FilterEffectContext context, EffectTargets targets, float workingScale = 1,
-        RenderIntent intent = RenderIntent.Preview, BufferDimensionBudget? budget = null, RenderTargetLeaseSession? session = null)
+    private static void Execute(
+        FilterEffectContext context,
+        EffectTargets targets,
+        float workingScale = 1,
+        RenderIntent intent = RenderIntent.Preview,
+        BufferDimensionBudget? budget = null,
+        RenderTargetLeaseSession? session = null
+    )
     {
         using var builder = new SKImageFilterBuilder();
-        using var executor = new FilterEffectExecutor(targets, builder, new(intent, RenderRequestPurpose.Auxiliary)
-        {
-            WorkingScale = workingScale,
-            MaxWorkingScale = workingScale,
-            Budget = budget,
-            RenderTargetLeaseSession = session,
-        });
+        using var executor = new FilterEffectExecutor(
+            targets,
+            builder,
+            new(intent, RenderRequestPurpose.Auxiliary)
+            {
+                WorkingScale = workingScale,
+                MaxWorkingScale = workingScale,
+                Budget = budget,
+                RenderTargetLeaseSession = session,
+            }
+        );
         executor.Apply(context);
         executor.Flush(false);
     }
 
-    private static EffectTargets Render(FilterEffect effect, Rect bounds, float sourceScale = 1, float workingScale = 1,
-        int apron = 0, bool gpu = false)
+    private static EffectTargets Render(
+        FilterEffect effect,
+        Rect bounds,
+        float sourceScale = 1,
+        float workingScale = 1,
+        int apron = 0,
+        bool gpu = false
+    )
     {
         using FilterEffectContext context = Record(effect, bounds);
         var targets = new EffectTargets { CreateSource(bounds, sourceScale, apron, gpu: gpu) };
@@ -762,11 +886,21 @@ public sealed class CornerPinTests
         }
     }
 
-    private static EffectTarget CreateSource(Rect bounds, float scale = 1, int apron = 0,
-        Action<SKCanvas, PixelRect>? draw = null, bool gpu = false)
+    private static EffectTarget CreateSource(
+        Rect bounds,
+        float scale = 1,
+        int apron = 0,
+        Action<SKCanvas, PixelRect>? draw = null,
+        bool gpu = false
+    )
     {
         PixelRect content = PixelRect.FromRect(bounds, scale);
-        var footprint = new PixelRect(content.X - apron, content.Y - apron, content.Width + 2 * apron, content.Height + 2 * apron);
+        var footprint = new PixelRect(
+            content.X - apron,
+            content.Y - apron,
+            content.Width + 2 * apron,
+            content.Height + 2 * apron
+        );
         using RenderTarget backing = gpu
             ? RenderTarget.Create(footprint.Width, footprint.Height)!
             : CpuRenderTargets.Create(footprint.Width, footprint.Height);

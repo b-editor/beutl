@@ -64,9 +64,7 @@ internal sealed partial class PluginLatencyMappingEffect : AudioEffect
     public override int GetLatencySamples(int sampleRate, int inputLatency = 0)
     {
         base.GetLatencySamples(sampleRate, inputLatency);
-        return !IsEnabled.Value || inputLatency == int.MaxValue
-            ? inputLatency
-            : (int)Math.Ceiling(inputLatency / 2d);
+        return !IsEnabled.Value || inputLatency == int.MaxValue ? inputLatency : (int)Math.Ceiling(inputLatency / 2d);
     }
 }
 
@@ -83,8 +81,8 @@ internal sealed class PluginLatencyMappingNode : AudioNode
 
 internal sealed class PluginLatencySourceNode(int latency) : AudioNode
 {
-    public override AudioBuffer Process(AudioProcessContext context)
-        => new(context.SampleRate, 2, context.GetSampleCount());
+    public override AudioBuffer Process(AudioProcessContext context) =>
+        new(context.SampleRate, 2, context.GetSampleCount());
 
     public override int GetLatencySamples(int sampleRate) => latency;
 }

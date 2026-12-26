@@ -24,7 +24,8 @@ public sealed class NodeGraphApplyTests
         (Scene scene, _) = CreateScene(nodeType);
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
             .ApplyEdit(desired: session.Documents.Read(scene), schemaVersion: SchemaVersion.Current);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
@@ -40,7 +41,8 @@ public sealed class NodeGraphApplyTests
         JsonObject document = session.Documents.Read(scene);
         FindObject(document, drawable.Id.Value)[nameof(CoreObject.Name)] = "Renamed";
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
             .ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
@@ -105,7 +107,8 @@ public sealed class NodeGraphApplyTests
         var input = new GroupInput();
         input.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = "Size" } });
         original.Group.Value.Nodes.Add(input);
-        var group = (GroupNode)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(original), typeof(GroupNode));
+        var group = (GroupNode)
+            CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(original), typeof(GroupNode));
         INodeMember port = group.Items.Single();
         using var session = new AgentToolkitTestSession(group);
         JsonObject document = session.Documents.Read(group);
@@ -192,7 +195,8 @@ public sealed class NodeGraphApplyTests
 
         target["Settter"] = 1;
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
             .ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
@@ -211,10 +215,13 @@ public sealed class NodeGraphApplyTests
         Matrix matrix = SetMatrix(drawable);
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<DuplicateObjectResponse> result = session.CreateEditTools().DuplicateObject(drawable.Id.Value.ToString());
+        ToolResult<DuplicateObjectResponse> result = session
+            .CreateEditTools()
+            .DuplicateObject(drawable.Id.Value.ToString());
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        var copy = (NodeGraphDrawable)scene.Children.Single().Objects.Single(item => item.Id.Value.ToString() == result.Value!.ObjectId);
+        var copy = (NodeGraphDrawable)
+            scene.Children.Single().Objects.Single(item => item.Id.Value.ToString() == result.Value!.ObjectId);
         Assert.That(MatrixOf(copy), Is.EqualTo(matrix));
     }
 
@@ -227,13 +234,17 @@ public sealed class NodeGraphApplyTests
         JsonObject document = session.Documents.Read(scene);
         AddCopyOfTheNode(document, drawable);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
             .ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-            Assert.That(drawable.Model.Value!.Nodes.OfType<TransformNode>().Select(MatrixOf), Is.EqualTo(new[] { matrix, matrix }));
+            Assert.That(
+                drawable.Model.Value!.Nodes.OfType<TransformNode>().Select(MatrixOf),
+                Is.EqualTo(new[] { matrix, matrix })
+            );
         });
     }
 
@@ -252,13 +263,17 @@ public sealed class NodeGraphApplyTests
     private static Matrix SetMatrix(NodeGraphDrawable drawable)
     {
         Matrix matrix = Matrix.CreateTranslation(10, 20);
-        ((DefaultInputPort<Matrix>)((TransformNode)drawable.Model.Value!.Nodes.Single()).Matrix).GetProperty()!.SetValue(matrix);
+        ((DefaultInputPort<Matrix>)((TransformNode)drawable.Model.Value!.Nodes.Single()).Matrix)
+            .GetProperty()!
+            .SetValue(matrix);
         return matrix;
     }
 
-    private static Matrix MatrixOf(NodeGraphDrawable drawable) => MatrixOf((TransformNode)drawable.Model.Value!.Nodes.Single());
+    private static Matrix MatrixOf(NodeGraphDrawable drawable) =>
+        MatrixOf((TransformNode)drawable.Model.Value!.Nodes.Single());
 
-    private static Matrix MatrixOf(TransformNode node) => ((DefaultInputPort<Matrix>)node.Matrix).GetProperty()!.GetValue();
+    private static Matrix MatrixOf(TransformNode node) =>
+        ((DefaultInputPort<Matrix>)node.Matrix).GetProperty()!.GetValue();
 
     // Adds a copy of the graph's node to the document, as a new node without Ids.
     private static JsonObject AddCopyOfTheNode(JsonObject document, NodeGraphDrawable drawable)
@@ -285,9 +300,9 @@ public sealed class NodeGraphApplyTests
         }
     }
 
-    private static JsonObject FindObject(JsonObject document, Guid id)
-        => FindObjectWith(document, nameof(CoreObject.Id), id.ToString())
-           ?? throw new InvalidOperationException($"The document has no object {id}.");
+    private static JsonObject FindObject(JsonObject document, Guid id) =>
+        FindObjectWith(document, nameof(CoreObject.Id), id.ToString())
+        ?? throw new InvalidOperationException($"The document has no object {id}.");
 
     // The first object in node, depth first, that has the member name, with the given value if there is one.
     private static JsonObject? FindObjectWith(JsonNode? node, string name, string? value = null)
@@ -295,15 +310,20 @@ public sealed class NodeGraphApplyTests
         switch (node)
         {
             case JsonObject obj:
-                if (obj.TryGetPropertyValue(name, out JsonNode? member)
-                    && (value is null || member is JsonValue text && text.TryGetValue(out string? s) && s == value))
+                if (
+                    obj.TryGetPropertyValue(name, out JsonNode? member)
+                    && (value is null || member is JsonValue text && text.TryGetValue(out string? s) && s == value)
+                )
                 {
                     return obj;
                 }
 
-                return obj.Select(pair => FindObjectWith(pair.Value, name, value)).FirstOrDefault(found => found is not null);
+                return obj.Select(pair => FindObjectWith(pair.Value, name, value))
+                    .FirstOrDefault(found => found is not null);
             case JsonArray array:
-                return array.Select(item => FindObjectWith(item, name, value)).FirstOrDefault(found => found is not null);
+                return array
+                    .Select(item => FindObjectWith(item, name, value))
+                    .FirstOrDefault(found => found is not null);
             default:
                 return null;
         }

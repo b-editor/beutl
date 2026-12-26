@@ -6,9 +6,7 @@ namespace Beutl.Editor.Services;
 
 public sealed partial class ElementSourceHandlerRegistry
 {
-    private sealed class RegistrationState(
-        Type sourceType,
-        IElementSourceHandler handler)
+    private sealed class RegistrationState(Type sourceType, IElementSourceHandler handler)
     {
         private readonly LeaseDrain _drain = new();
 
@@ -35,12 +33,11 @@ public sealed partial class ElementSourceHandlerRegistry
         public Registration(ElementSourceHandlerRegistry owner, RegistrationState state)
         {
             _owner = new RegistrationOwner(owner, state);
-            _retirement = new Lazy<Task>(
-                RetireCoreAsync,
-                LazyThreadSafetyMode.ExecutionAndPublication);
+            _retirement = new Lazy<Task>(RetireCoreAsync, LazyThreadSafetyMode.ExecutionAndPublication);
         }
 
-        public RegistrationState State => Volatile.Read(ref _owner)?.State
+        public RegistrationState State =>
+            Volatile.Read(ref _owner)?.State
             ?? throw new ObjectDisposedException(nameof(IElementSourceHandlerRegistration));
 
         public bool TryAcquire([NotNullWhen(true)] out HandlerLease? lease)
@@ -55,8 +52,7 @@ public sealed partial class ElementSourceHandlerRegistry
             return current.State.TryAcquire(out lease);
         }
 
-        public ValueTask DisposeAsync()
-            => new(_retirement.Value);
+        public ValueTask DisposeAsync() => new(_retirement.Value);
 
         private async Task RetireCoreAsync()
         {
@@ -74,20 +70,16 @@ public sealed partial class ElementSourceHandlerRegistry
             }
         }
 
-        private sealed record RegistrationOwner(
-            ElementSourceHandlerRegistry Registry,
-            RegistrationState State);
+        private sealed record RegistrationOwner(ElementSourceHandlerRegistry Registry, RegistrationState State);
     }
 
     private sealed class HandlerLease(RegistrationState state) : IElementSourceHandlerLease
     {
         private RegistrationState? _state = state;
 
-        public IElementSourceHandler Handler
-            => Volatile.Read(ref _state)?.Handler
-                ?? throw new ObjectDisposedException(nameof(IElementSourceHandlerLease));
+        public IElementSourceHandler Handler =>
+            Volatile.Read(ref _state)?.Handler ?? throw new ObjectDisposedException(nameof(IElementSourceHandlerLease));
 
-        public void Dispose()
-            => Interlocked.Exchange(ref _state, null)?.ReleaseLease();
+        public void Dispose() => Interlocked.Exchange(ref _state, null)?.ReleaseLease();
     }
 }

@@ -70,14 +70,15 @@ public enum ContextCommandScope
     /// The command is handled by its definition's ExecuteAsync, including when its editor or tool tab is closed.
     /// The palette does not create a tab context.
     /// </summary>
-    Extension
+    Extension,
 }
 
 public class ContextCommandDefinition(
     string id,
     string? displayName = null,
     string? description = null,
-    ContextCommandKeyGesture[]? keyGestures = null)
+    ContextCommandKeyGesture[]? keyGestures = null
+)
 {
     // keymap.json saves the gestures under it, so it must not change.
     public string Id { get; } = id;
@@ -104,8 +105,8 @@ public class ContextCommandDefinition(
     internal bool IsPaletteOnly { get; init; }
 
     // A key always has a context, and this class itself runs ExecuteAsync only without one.
-    internal bool RunsFromKeys
-        => !IsPaletteOnly && (ExecuteAsync is null || GetType() != typeof(ContextCommandDefinition));
+    internal bool RunsFromKeys =>
+        !IsPaletteOnly && (ExecuteAsync is null || GetType() != typeof(ContextCommandDefinition));
 
     // The palette may open a tool tab for this command when its initial state provides a target.
     internal bool CanOpenToolTab { get; init; }
@@ -114,15 +115,16 @@ public class ContextCommandDefinition(
     internal string? ExclusiveKeyboardGroup { get; init; }
 
     // The context is the editor or tool context that a key or the palette targets, or null for the extension.
-    public virtual bool CanRun(object? context, ContextCommandExecution execution)
-        => context is null && ExecuteAsync is not null && (CanExecute?.Invoke(execution) ?? true);
+    public virtual bool CanRun(object? context, ContextCommandExecution execution) =>
+        context is null && ExecuteAsync is not null && (CanExecute?.Invoke(execution) ?? true);
 
-    public virtual Task RunAsync(object? context, ContextCommandExecution execution)
-        => context is null && ExecuteAsync is not null ? ExecuteAsync(execution) : Task.CompletedTask;
+    public virtual Task RunAsync(object? context, ContextCommandExecution execution) =>
+        context is null && ExecuteAsync is not null ? ExecuteAsync(execution) : Task.CompletedTask;
 
     private static ContextCommandKeyGesture[]? Normalize(ContextCommandKeyGesture[]? keyGestures)
     {
-        if (keyGestures == null) return keyGestures;
+        if (keyGestures == null)
+            return keyGestures;
 
         var fallbacks = new List<ContextCommandKeyGesture>();
         var windows = new List<ContextCommandKeyGesture>();
@@ -131,10 +133,14 @@ public class ContextCommandDefinition(
 
         foreach (ContextCommandKeyGesture gesture in keyGestures)
         {
-            if (gesture.Platform == null) fallbacks.Add(gesture);
-            else if (gesture.Platform == OSPlatform.Windows) windows.Add(gesture);
-            else if (gesture.Platform == OSPlatform.Linux) linux.Add(gesture);
-            else if (gesture.Platform == OSPlatform.OSX) osx.Add(gesture);
+            if (gesture.Platform == null)
+                fallbacks.Add(gesture);
+            else if (gesture.Platform == OSPlatform.Windows)
+                windows.Add(gesture);
+            else if (gesture.Platform == OSPlatform.Linux)
+                linux.Add(gesture);
+            else if (gesture.Platform == OSPlatform.OSX)
+                osx.Add(gesture);
         }
 
         // A platform with no explicit gesture inherits every platform-less fallback, so a command
@@ -148,9 +154,13 @@ public class ContextCommandDefinition(
     }
 
     private static void FillFromFallbacks(
-        List<ContextCommandKeyGesture> target, List<ContextCommandKeyGesture> fallbacks, OSPlatform platform)
+        List<ContextCommandKeyGesture> target,
+        List<ContextCommandKeyGesture> fallbacks,
+        OSPlatform platform
+    )
     {
-        if (target.Count != 0) return;
+        if (target.Count != 0)
+            return;
 
         foreach (ContextCommandKeyGesture fallback in fallbacks)
             target.Add(new ContextCommandKeyGesture(fallback.KeyGesture, platform));
@@ -162,8 +172,8 @@ public class ContextCommandDefinition<TContext>(
     string id,
     string? displayName = null,
     string? description = null,
-    ContextCommandKeyGesture[]? keyGestures = null)
-    : ContextCommandDefinition(id, displayName, description, keyGestures)
+    ContextCommandKeyGesture[]? keyGestures = null
+) : ContextCommandDefinition(id, displayName, description, keyGestures)
     where TContext : class
 {
     public required Func<TContext, ContextCommandExecution, Task> ExecuteOnAsync { get; init; }
@@ -174,11 +184,11 @@ public class ContextCommandDefinition<TContext>(
 
     internal override Type KeyboardContextType => typeof(TContext);
 
-    public override bool CanRun(object? context, ContextCommandExecution execution)
-        => context is TContext typed ? CanExecuteOn?.Invoke(typed, execution) ?? true : base.CanRun(context, execution);
+    public override bool CanRun(object? context, ContextCommandExecution execution) =>
+        context is TContext typed ? CanExecuteOn?.Invoke(typed, execution) ?? true : base.CanRun(context, execution);
 
-    public override Task RunAsync(object? context, ContextCommandExecution execution)
-        => context is TContext typed ? ExecuteOnAsync(typed, execution) : base.RunAsync(context, execution);
+    public override Task RunAsync(object? context, ContextCommandExecution execution) =>
+        context is TContext typed ? ExecuteOnAsync(typed, execution) : base.RunAsync(context, execution);
 }
 
 public class ContextCommandKeyGesture(string? keyGesture, OSPlatform? platform = null)

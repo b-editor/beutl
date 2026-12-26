@@ -44,11 +44,7 @@ public sealed class ExtensionProviderTests
         ExtensionDescriptor[] matched = abstraction.GetDescriptors<StubExtension>().ToArray();
 
         Assert.That(matched, Has.Length.EqualTo(1));
-        Assert.That(
-            abstraction.TryAcquire(
-                matched[0].Id,
-                out IExtensionLease<StubExtension>? lease),
-            Is.True);
+        Assert.That(abstraction.TryAcquire(matched[0].Id, out IExtensionLease<StubExtension>? lease), Is.True);
         using (lease)
         {
             Assert.That(lease!.Extension, Is.SameAs(first));
@@ -61,10 +57,9 @@ public sealed class ExtensionProviderTests
         IExtensionProvider abstraction = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
 
         Assert.That(
-            abstraction.TryAcquire(
-                new ExtensionId(Guid.NewGuid()),
-                out IExtensionLease<StubExtension>? lease),
-            Is.False);
+            abstraction.TryAcquire(new ExtensionId(Guid.NewGuid()), out IExtensionLease<StubExtension>? lease),
+            Is.False
+        );
         Assert.That(lease, Is.Null);
     }
 
@@ -84,9 +79,7 @@ public sealed class ExtensionProviderTests
                 extensionId = descriptors.Single().Id;
             }
 
-            bool canAcquire = abstraction.TryAcquire(
-                extensionId,
-                out IExtensionLease<StubExtension>? lease);
+            bool canAcquire = abstraction.TryAcquire(extensionId, out IExtensionLease<StubExtension>? lease);
             lease?.Dispose();
             snapshots.Add((descriptors, canAcquire));
         };
@@ -97,8 +90,10 @@ public sealed class ExtensionProviderTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(snapshots, Has.Count.EqualTo(2));
-            Assert.That(snapshots[0].Descriptors.Single().TypeName,
-                Is.EqualTo(typeof(StubExtension).AssemblyQualifiedName));
+            Assert.That(
+                snapshots[0].Descriptors.Single().TypeName,
+                Is.EqualTo(typeof(StubExtension).AssemblyQualifiedName)
+            );
             Assert.That(snapshots[0].CanAcquire, Is.True);
             Assert.That(snapshots[1].Descriptors, Is.Empty);
             Assert.That(snapshots[1].CanAcquire, Is.False);
@@ -110,8 +105,7 @@ public sealed class ExtensionProviderTests
     {
         var provider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
         IExtensionProvider abstraction = provider;
-        abstraction.ExtensionsChanged += (_, _) =>
-            throw new InvalidOperationException("public observer failure");
+        abstraction.ExtensionsChanged += (_, _) => throw new InvalidOperationException("public observer failure");
 
         Assert.DoesNotThrow(() => provider.AddExtensions(1, [new StubExtension()]));
         Assert.That(abstraction.Extensions, Has.Count.EqualTo(1));
@@ -141,7 +135,9 @@ public sealed class ExtensionProviderTests
 
         Task<ExtensionRegistrationNotificationException?> registration = Task.Run(() =>
             Assert.Throws<ExtensionRegistrationNotificationException>(() =>
-                provider.AddExtensions(1, [new StubExtension()])));
+                provider.AddExtensions(1, [new StubExtension()])
+            )
+        );
         Assert.That(observerStarted.Wait(TimeSpan.FromSeconds(5)), Is.True);
         try
         {
@@ -169,11 +165,11 @@ public sealed class ExtensionProviderTests
     public void AddExtensions_ObserverFailureRollsBackAuthoritativeState()
     {
         var provider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
-        provider.AllExtensions.CollectionChanged += (_, _) =>
-            throw new InvalidOperationException("observer failure");
+        provider.AllExtensions.CollectionChanged += (_, _) => throw new InvalidOperationException("observer failure");
 
         var exception = Assert.Throws<ExtensionRegistrationNotificationException>(() =>
-            provider.AddExtensions(1, [new StubExtension()]));
+            provider.AddExtensions(1, [new StubExtension()])
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -188,10 +184,8 @@ public sealed class ExtensionProviderTests
     {
         var provider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
         var extension = new StubExtension();
-        var releaseLease = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        provider.AllExtensions.CollectionChanged += (_, _) =>
-            throw new InvalidOperationException("observer failure");
+        var releaseLease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        provider.AllExtensions.CollectionChanged += (_, _) => throw new InvalidOperationException("observer failure");
         var registered = false;
         var observedRemoval = false;
         provider.AllExtensions.CollectionChanged += (_, args) =>
@@ -203,14 +197,13 @@ public sealed class ExtensionProviderTests
             else if (args.Action == NotifyCollectionChangedAction.Remove && registered)
             {
                 observedRemoval = true;
-                ExtensionRegistrationLifetimes.Retire(
-                    extension,
-                    () => new ValueTask(releaseLease.Task));
+                ExtensionRegistrationLifetimes.Retire(extension, () => new ValueTask(releaseLease.Task));
             }
         };
 
         var exception = Assert.Throws<ExtensionRegistrationNotificationException>(() =>
-            provider.AddExtensions(1, [extension]));
+            provider.AddExtensions(1, [extension])
+        );
         Task drain = exception!.Removal.DrainAsync().AsTask();
 
         using (Assert.EnterMultipleScope())
@@ -229,11 +222,9 @@ public sealed class ExtensionProviderTests
         var provider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
         var extension = new StubExtension();
         provider.AddExtensions(1, [extension]);
-        provider.AllExtensions.CollectionChanged += (_, _) =>
-            throw new InvalidOperationException("observer failure");
+        provider.AllExtensions.CollectionChanged += (_, _) => throw new InvalidOperationException("observer failure");
 
-        var exception = Assert.Throws<ExtensionRemovalNotificationException>(() =>
-            provider.RemoveExtensions(1));
+        var exception = Assert.Throws<ExtensionRemovalNotificationException>(() => provider.RemoveExtensions(1));
 
         Assert.That(exception, Is.Not.Null);
         await exception!.Removal.DrainAsync();

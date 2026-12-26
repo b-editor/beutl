@@ -23,9 +23,8 @@ public sealed class LoadDevelopmentExtensionTask : StartupTask
                 return prompt.IsRestrictedMode;
             },
             failures => AfterLoadingExtensionsTask.ShowFailures(startup.Notifications, failures),
-            Log.CreateLogger<LoadDevelopmentExtensionTask>())
-    {
-    }
+            Log.CreateLogger<LoadDevelopmentExtensionTask>()
+        ) { }
 
     internal LoadDevelopmentExtensionTask(
         Func<IReadOnlyList<LocalPackage>> getPackages,
@@ -34,18 +33,22 @@ public sealed class LoadDevelopmentExtensionTask : StartupTask
         Action<PreparedPackage> load,
         Func<Task<bool>> isRestrictedMode,
         Action<IReadOnlyList<(LocalPackage, Exception)>> showFailures,
-        ILogger logger)
+        ILogger logger
+    )
     {
         Task = Task.Run(async () =>
         {
             using Activity? activity = Telemetry.StartActivity("LoadDevelopmentExtensionTask");
-            if (await isRestrictedMode().ConfigureAwait(false)) return;
+            if (await isRestrictedMode().ConfigureAwait(false))
+                return;
 
             IReadOnlyList<LocalPackage> packages = getPackages();
-            if (packages.Count == 0) return;
+            if (packages.Count == 0)
+                return;
 
-            await LoadInstalledExtensionTask.LoadPackagesAsync(
-                packages, prepare, loadAfter(), load, logger, activity, Failures).ConfigureAwait(false);
+            await LoadInstalledExtensionTask
+                .LoadPackagesAsync(packages, prepare, loadAfter(), load, logger, activity, Failures)
+                .ConfigureAwait(false);
 
             if (!Failures.IsEmpty)
             {

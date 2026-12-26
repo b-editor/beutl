@@ -11,8 +11,11 @@ namespace Beutl.Graphics.Effects;
 public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
 {
     private static readonly Corners<RelativePoint> s_defaultCorners = new(
-        RelativePoint.TopLeft, new RelativePoint(1, 0, RelativeUnit.Relative),
-        RelativePoint.BottomRight, new RelativePoint(0, 1, RelativeUnit.Relative));
+        RelativePoint.TopLeft,
+        new RelativePoint(1, 0, RelativeUnit.Relative),
+        RelativePoint.BottomRight,
+        new RelativePoint(0, 1, RelativeUnit.Relative)
+    );
 
     private readonly EffectEditingFrames _editingFrames = new();
 
@@ -30,17 +33,20 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
     public IExpressionProperty<RelativePoint> TopRight { get; } = Property.CreateAnimatable(s_defaultCorners.TopRight);
 
     [Display(Name = nameof(GraphicsStrings.CornerPin_BottomRight), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<RelativePoint> BottomRight { get; } = Property.CreateAnimatable(s_defaultCorners.BottomRight);
+    public IExpressionProperty<RelativePoint> BottomRight { get; } =
+        Property.CreateAnimatable(s_defaultCorners.BottomRight);
 
     [Display(Name = nameof(GraphicsStrings.CornerPin_BottomLeft), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<RelativePoint> BottomLeft { get; } = Property.CreateAnimatable(s_defaultCorners.BottomLeft);
+    public IExpressionProperty<RelativePoint> BottomLeft { get; } =
+        Property.CreateAnimatable(s_defaultCorners.BottomLeft);
 
     string IEditingStageProvider.EditingStageHint => GraphicsStrings.CornerPin_EditingPreviewHint;
 
     public IReadOnlyList<EditingHandle> GetEditingHandles(EditingHandleQuery query)
     {
         (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
-        if (!EffectEditingFrames.HasArea(bounds)) return [];
+        if (!EffectEditingFrames.HasArea(bounds))
+            return [];
 
         Corners<Point> corners = EvaluateCorners(bounds, evaluationTime);
         var handles = new List<EditingHandle>(4);
@@ -60,7 +66,8 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
     public IReadOnlyList<EditingGuideLine> GetEditingGuides(EditingHandleQuery query)
     {
         (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
-        if (!EffectEditingFrames.HasArea(bounds)) return [];
+        if (!EffectEditingFrames.HasArea(bounds))
+            return [];
 
         Corners<Point> corners = EvaluateCorners(bounds, evaluationTime);
         var guides = new List<EditingGuideLine>(4);
@@ -96,13 +103,14 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
         Rational rate = IFrameRateSource.ReadFromHierarchy(this);
         return position =>
         {
-            if (property.HasExpression) return;
+            if (property.HasExpression)
+                return;
 
             Point offset = position - bounds.Position;
-            Point value = unit == RelativeUnit.Absolute
-                ? offset
-                : new Point(offset.X / bounds.Width, offset.Y / bounds.Height);
-            if (!MeshWarpGrid.IsFinite(value)) return;
+            Point value =
+                unit == RelativeUnit.Absolute ? offset : new Point(offset.X / bounds.Width, offset.Y / bounds.Height);
+            if (!MeshWarpGrid.IsFinite(value))
+                return;
 
             if (property.GetPropertyAnimation() is ComponentAnimation<RelativePoint, float> components)
             {
@@ -116,9 +124,15 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
         };
     }
 
-    private static void SetValueAt<T>(IExpressionProperty<T> property, T value, EvaluationContext evaluation, Rational rate)
+    private static void SetValueAt<T>(
+        IExpressionProperty<T> property,
+        T value,
+        EvaluationContext evaluation,
+        Rational rate
+    )
     {
-        if (property.HasExpression) return;
+        if (property.HasExpression)
+            return;
 
         if (property.GetKeyFrameAnimation() is not { } animation)
         {
@@ -135,8 +149,15 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
     private Corners<Point> EvaluateCorners(Rect bounds, MediaTime time)
     {
         var evaluation = new EvaluationContext(time);
-        return ResolveCorners(bounds, new Corners<RelativePoint>(TopLeft.Evaluate(evaluation), TopRight.Evaluate(evaluation),
-            BottomRight.Evaluate(evaluation), BottomLeft.Evaluate(evaluation)));
+        return ResolveCorners(
+            bounds,
+            new Corners<RelativePoint>(
+                TopLeft.Evaluate(evaluation),
+                TopRight.Evaluate(evaluation),
+                BottomRight.Evaluate(evaluation),
+                BottomLeft.Evaluate(evaluation)
+            )
+        );
     }
 
     protected override void OnDetachedFromHierarchy(in HierarchyAttachmentEventArgs args)

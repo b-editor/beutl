@@ -82,8 +82,7 @@ public partial class PlayerView : UserControl
         framePanel.KeyDown += OnFrameKeyDown;
         framePanel.KeyUp += OnFrameKeyUp;
 
-        framePanel.GetObservable(BoundsProperty)
-            .Subscribe(_ => UpdateMaxFrameSize());
+        framePanel.GetObservable(BoundsProperty).Subscribe(_ => UpdateMaxFrameSize());
 
         DragDrop.SetAllowDrop(framePanel, true);
         framePanel.AddHandler(DragDrop.DragOverEvent, OnFrameDragOver);
@@ -91,11 +90,31 @@ public partial class PlayerView : UserControl
 
         Player.CurrentTimeSubmitted += OnPlayerCurrentTimeSubmitted;
         Player.TemplateApplied += OnPlayerTemplateApplied;
-        ConfigurePreviewToolButton(moveToolButton, PreviewTool.Move, SceneEditorExtension.SelectPreviewMoveToolCommandId);
-        ConfigurePreviewToolButton(handToolButton, PreviewTool.Hand, SceneEditorExtension.SelectPreviewHandToolCommandId);
-        ConfigurePreviewToolButton(cropToolButton, PreviewTool.Crop, SceneEditorExtension.SelectPreviewCropToolCommandId);
-        ConfigurePreviewToolButton(cameraToolButton, PreviewTool.Camera3D, SceneEditorExtension.SelectPreviewCameraToolCommandId);
-        ConfigurePreviewToolButton(noteToolButton, PreviewTool.Note, SceneEditorExtension.SelectPreviewNoteToolCommandId);
+        ConfigurePreviewToolButton(
+            moveToolButton,
+            PreviewTool.Move,
+            SceneEditorExtension.SelectPreviewMoveToolCommandId
+        );
+        ConfigurePreviewToolButton(
+            handToolButton,
+            PreviewTool.Hand,
+            SceneEditorExtension.SelectPreviewHandToolCommandId
+        );
+        ConfigurePreviewToolButton(
+            cropToolButton,
+            PreviewTool.Crop,
+            SceneEditorExtension.SelectPreviewCropToolCommandId
+        );
+        ConfigurePreviewToolButton(
+            cameraToolButton,
+            PreviewTool.Camera3D,
+            SceneEditorExtension.SelectPreviewCameraToolCommandId
+        );
+        ConfigurePreviewToolButton(
+            noteToolButton,
+            PreviewTool.Note,
+            SceneEditorExtension.SelectPreviewNoteToolCommandId
+        );
         SetupCamera3DControls();
         ShowShortcutInToolTip(guidesToggle, "editor.togglePreviewGuides");
         ShowShortcutInToolTip(onionSkinToggle, "editor.toggleOnionSkin");
@@ -111,19 +130,19 @@ public partial class PlayerView : UserControl
     }
 
     // The frame-only view has no tools to choose.
-    internal bool CanUsePreviewToolShortcut(Visual source)
-        => !IsFrameOnlyView
-            && _mouseState is null
-            && _temporaryHandPlayer is null
-            && !source.GetSelfAndVisualAncestors().Any(visual => visual == pathEditorView || visual == pathToolsHost);
+    internal bool CanUsePreviewToolShortcut(Visual source) =>
+        !IsFrameOnlyView
+        && _mouseState is null
+        && _temporaryHandPlayer is null
+        && !source.GetSelfAndVisualAncestors().Any(visual => visual == pathEditorView || visual == pathToolsHost);
 
     // Camera3D shortcuts stay scoped to the preview while not flying with right-mouse WASD/QE.
-    internal bool CanUseCamera3DShortcut(Visual source)
-        => !IsFrameOnlyView
-            && DataContext is PlayerViewModel { IsCameraMode.Value: true }
-            && _mouseState is not MouseControl3DCamera { IsRightMouseFlying: true }
-            && _temporaryHandPlayer is null
-            && !source.GetSelfAndVisualAncestors().Any(visual => visual == pathEditorView || visual == pathToolsHost);
+    internal bool CanUseCamera3DShortcut(Visual source) =>
+        !IsFrameOnlyView
+        && DataContext is PlayerViewModel { IsCameraMode.Value: true }
+        && _mouseState is not MouseControl3DCamera { IsRightMouseFlying: true }
+        && _temporaryHandPlayer is null
+        && !source.GetSelfAndVisualAncestors().Any(visual => visual == pathEditorView || visual == pathToolsHost);
 
     private async void OnPlayerCurrentTimeSubmitted(object? sender, Beutl.Controls.TimecodeSubmittedEventArgs e)
     {
@@ -158,7 +177,8 @@ public partial class PlayerView : UserControl
 
     private void SetupImageControl(bool attached = true)
     {
-        if (DataContext is not PlayerViewModel player) return;
+        if (DataContext is not PlayerViewModel player)
+            return;
         var config = player.EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
         // A view attached again keeps its image control unless the preview mode changed while it was detached.
         if (image == null || (hdrView != null) != config.UseHdrPreview.Value)
@@ -171,9 +191,11 @@ public partial class PlayerView : UserControl
         }
 
         // The configuration outlives this view. A detached view listens to it from when it is attached.
-        if (!attached) return;
+        if (!attached)
+            return;
 
-        _imageConfigSubscription = config.UseHdrPreview.GetObservable()
+        _imageConfigSubscription = config
+            .UseHdrPreview.GetObservable()
             .Skip(1)
             .Subscribe(useHdr => Dispatcher.UIThread.InvokeAsync(() => SwapImageControl(useHdr)));
     }
@@ -237,7 +259,8 @@ public partial class PlayerView : UserControl
     private void SubscribeImageBounds()
     {
         _boundsSubscription?.Dispose();
-        _boundsSubscription = image.GetObservable(BoundsProperty)
+        _boundsSubscription = image
+            .GetObservable(BoundsProperty)
             .Subscribe(bounds =>
             {
                 imageBackground.Width = bounds.Width;
@@ -316,7 +339,8 @@ public partial class PlayerView : UserControl
             var size = framePanel.Bounds.Size;
             var deviceSize = new BtlSize(
                 (float)(size.Width * topLevel.RenderScaling),
-                (float)(size.Height * topLevel.RenderScaling));
+                (float)(size.Height * topLevel.RenderScaling)
+            );
             player.MaxFrameSize = deviceSize;
         }
     }
@@ -342,7 +366,8 @@ public partial class PlayerView : UserControl
     private void SubscribeViewModel(bool attached)
     {
         _disposables.Clear();
-        if (!attached) return;
+        if (!attached)
+            return;
 
         SubscribeEffectComparison(DataContext as PlayerViewModel);
 
@@ -350,27 +375,23 @@ public partial class PlayerView : UserControl
         {
             SubscribeCamera3DControls(vm);
             vm.PreviewInvalidated += Player_PreviewInvalidated;
-            Disposable.Create(vm, x => x.PreviewInvalidated -= Player_PreviewInvalidated)
-                .DisposeWith(_disposables);
+            Disposable.Create(vm, x => x.PreviewInvalidated -= Player_PreviewInvalidated).DisposeWith(_disposables);
 
-            vm.BeginEditTimecodeRequested
-                .ObserveOnUIDispatcher()
+            vm.BeginEditTimecodeRequested.ObserveOnUIDispatcher()
                 .Subscribe(_ => Player.BeginEditCurrentTime())
                 .DisposeWith(_disposables);
 
-            vm.PreviewZoomRequested
-                .Subscribe(action => OnPreviewZoomRequested(vm, action))
-                .DisposeWith(_disposables);
+            vm.PreviewZoomRequested.Subscribe(action => OnPreviewZoomRequested(vm, action)).DisposeWith(_disposables);
 
-            vm.EditViewModel.PreviewScale
-                .ObserveOnUIDispatcher()
+            vm.EditViewModel.PreviewScale.ObserveOnUIDispatcher()
                 .Subscribe(scale => resolutionComboBox.SelectedItem = scale)
                 .DisposeWith(_disposables);
 
             if (vm.Scene is { } scene)
             {
                 WirePlayerMarkers(vm, scene).DisposeWith(_disposables);
-                scene.FrameSize.GetObservable()
+                scene
+                    .FrameSize.GetObservable()
                     .ObserveOnUIDispatcher()
                     .Subscribe(_ => UpdateViewportScale())
                     .DisposeWith(_disposables);
@@ -382,8 +403,7 @@ public partial class PlayerView : UserControl
 
             SubscribeFrameMatrix(vm);
 
-            vm.IsPreviewCheckerboardEnabled
-                .ObserveOnUIDispatcher()
+            vm.IsPreviewCheckerboardEnabled.ObserveOnUIDispatcher()
                 .Subscribe(_ => UpdateFrameBackground())
                 .DisposeWith(_disposables);
 
@@ -393,18 +413,18 @@ public partial class PlayerView : UserControl
                 .DisposeWith(_disposables);
 
             var selection = vm.EditViewModel.GetRequiredService<Beutl.Editor.Services.IEditorSelection>();
-            selection.SelectedObject
-                .ObserveOnUIDispatcher()
+            selection
+                .SelectedObject.ObserveOnUIDispatcher()
                 .Subscribe(_ => UpdateTransformHandles())
                 .DisposeWith(_disposables);
 
             // End in-flight edits on every start transition, including starts already followed by a stop.
-            vm.IsPlaying
-                .Skip(1)
+            vm.IsPlaying.Skip(1)
                 .ObserveOnUIDispatcher()
                 .Subscribe(playing =>
                 {
-                    if (playing) FinishEditingInteraction();
+                    if (playing)
+                        FinishEditingInteraction();
                 })
                 .DisposeWith(_disposables);
 
@@ -423,8 +443,7 @@ public partial class PlayerView : UserControl
 
     private void SubscribeFrameMatrix(PlayerViewModel vm)
     {
-        vm.FrameMatrix
-            .ObserveOnUIDispatcher()
+        vm.FrameMatrix.ObserveOnUIDispatcher()
             .Subscribe(matrix =>
             {
                 framePanel.RenderTransformOrigin = Avalonia.RelativePoint.TopLeft;
@@ -442,8 +461,12 @@ public partial class PlayerView : UserControl
 
     private void SubscribeCursor(PlayerViewModel vm)
     {
-        var picking = vm.PointPick.CombineLatest(vm.PuppetPlacementEffect, vm.ShownEditingStage, vm.IsFrameOnlyView,
-            static (point, effect, stage, frameOnly) => (point, effect, stage, frameOnly));
+        var picking = vm.PointPick.CombineLatest(
+            vm.PuppetPlacementEffect,
+            vm.ShownEditingStage,
+            vm.IsFrameOnlyView,
+            static (point, effect, stage, frameOnly) => (point, effect, stage, frameOnly)
+        );
         var marks = vm.IsCropMode.CombineLatest(vm.IsNoteMode, static (crop, note) => crop || note);
         vm.IsHandMode.CombineLatest(marks, vm.IsCameraMode, picking)
             .ObserveOnUIDispatcher()
@@ -481,36 +504,42 @@ public partial class PlayerView : UserControl
     {
         // RenderThread.Invoke during playback would stall frame generation, so the overlay updates only while the
         // handles show.
-        vm.AreEditingHandlesShown
-            .ObserveOnUIDispatcher()
+        vm.AreEditingHandlesShown.ObserveOnUIDispatcher()
             .Subscribe(visible =>
             {
                 transformHandlesOverlay.IsVisible = visible;
-                if (visible) UpdateTransformHandles();
-                else ClearTransformHandleOverlay();
+                if (visible)
+                    UpdateTransformHandles();
+                else
+                    ClearTransformHandleOverlay();
             })
             .DisposeWith(_disposables);
     }
 
     private void UpdateTransformHandles(bool waitForGeometry = false)
     {
-        if (DataContext is not PlayerViewModel vm) return;
+        if (DataContext is not PlayerViewModel vm)
+            return;
         // The overlay is hidden during playback; skip the blocking RenderThread query.
-        if (vm.IsPlaybackActive) return;
+        if (vm.IsPlaybackActive)
+            return;
         if (!vm.AreEditingHandlesShown.Value)
         {
             ClearTransformHandleOverlay();
             return;
         }
 
-        if (vm.ResolveOverlayTarget(ResolveOverlayDrawable) is not { } overlayTarget
-            || ViewportTransform is not { } viewport)
+        if (
+            vm.ResolveOverlayTarget(ResolveOverlayDrawable) is not { } overlayTarget
+            || ViewportTransform is not { } viewport
+        )
         {
             ClearTransformHandleOverlay();
             return;
         }
 
-        (Element element, BtlDrawable drawable, Beutl.Engine.IEditingHandleProvider? provider, MediaTime time) = overlayTarget;
+        (Element element, BtlDrawable drawable, Beutl.Engine.IEditingHandleProvider? provider, MediaTime time) =
+            overlayTarget;
         var renderer = vm.EditViewModel.Renderer.Value;
         var scene = vm.EditViewModel.Scene;
 
@@ -541,37 +570,51 @@ public partial class PlayerView : UserControl
         // A point-pick click passes the full wait because it needs the geometry before it can complete.
         if (!vm.IsPlaybackActive)
         {
-            TimeSpan immediateWait = waitForGeometry
-                ? RenderThreadWait
-                : RenderThreadWait < TimeSpan.FromMilliseconds(50)
-                    ? RenderThreadWait
-                    : TimeSpan.FromMilliseconds(50);
+            TimeSpan immediateWait =
+                waitForGeometry ? RenderThreadWait
+                : RenderThreadWait < TimeSpan.FromMilliseconds(50) ? RenderThreadWait
+                : TimeSpan.FromMilliseconds(50);
             try
             {
                 (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? immediate =
                     RenderThread.Dispatcher.Invoke(
                         () => ComputeOverlayGeometry(renderer, target, availableSize, ctxTime, allowLayoutFallback),
-                        immediateWait);
+                        immediateWait
+                    );
                 ApplyTransformHandleGeometry(vm, target, element, provider, ctxTime, viewport, immediate);
                 return;
             }
             catch (TimeoutException ex)
             {
-                s_logger.LogWarning(ex, "The render thread did not answer an overlay geometry query in time; continuing asynchronously.");
+                s_logger.LogWarning(
+                    ex,
+                    "The render thread did not answer an overlay geometry query in time; continuing asynchronously."
+                );
             }
             catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
             {
                 _logger.LogError(
                     ex,
                     "Unexpected exception while querying transform overlay geometry (drawable={DrawableType}, element='{Element}').",
-                    target.GetType().Name, element.Name.Value);
+                    target.GetType().Name,
+                    element.Name.Value
+                );
                 ClearTransformHandleOverlay();
                 return;
             }
         }
 
         _ = UpdateTransformHandlesAsync(
-            generation, vm, renderer, target, element, provider, availableSize, ctxTime, allowLayoutFallback);
+            generation,
+            vm,
+            renderer,
+            target,
+            element,
+            provider,
+            availableSize,
+            ctxTime,
+            allowLayoutFallback
+        );
     }
 
     private int _transformHandleGeneration;
@@ -585,24 +628,28 @@ public partial class PlayerView : UserControl
         Beutl.Engine.IEditingHandleProvider? provider,
         BtlSize availableSize,
         MediaTime ctxTime,
-        bool allowLayoutFallback)
+        bool allowLayoutFallback
+    )
     {
         (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? snap;
         try
         {
             // A newer request supersedes this one while it waits in the queue; skip the work then.
             // The generation only grows, so the delivery-time check below discards the null.
-            snap = await RenderThread.Dispatcher.InvokeAsync(
-                () => generation == Volatile.Read(ref _transformHandleGeneration)
+            snap = await RenderThread.Dispatcher.InvokeAsync(() =>
+                generation == Volatile.Read(ref _transformHandleGeneration)
                     ? ComputeOverlayGeometry(renderer, target, availableSize, ctxTime, allowLayoutFallback)
-                    : null);
+                    : null
+            );
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
         {
             _logger.LogError(
                 ex,
                 "Unexpected exception while querying transform overlay geometry (drawable={DrawableType}, element='{Element}').",
-                target.GetType().Name, element.Name.Value);
+                target.GetType().Name,
+                element.Name.Value
+            );
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (generation == Volatile.Read(ref _transformHandleGeneration))
@@ -634,7 +681,8 @@ public partial class PlayerView : UserControl
         Beutl.Engine.IEditingHandleProvider? provider,
         MediaTime time,
         PlayerViewportTransform viewport,
-        (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? snap)
+        (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? snap
+    )
     {
         if (snap is not { } s)
         {
@@ -685,18 +733,27 @@ public partial class PlayerView : UserControl
     // The box comes from the frame the renderer last drew. Reuses the renderer's already-reconciled Resource
     // when available at ctxTime to avoid redundant Reconcile/Measure passes.
     private (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? ComputeOverlayGeometry(
-        SceneRenderer renderer, BtlDrawable target, BtlSize availableSize, MediaTime ctxTime, bool allowLayoutFallback)
+        SceneRenderer renderer,
+        BtlDrawable target,
+        BtlSize availableSize,
+        MediaTime ctxTime,
+        bool allowLayoutFallback
+    )
     {
-        if (renderer.IsDisposed) return null;
+        if (renderer.IsDisposed)
+            return null;
         if (!PlayerViewModel.TryGetOverlayBounds(renderer, target, allowLayoutFallback, out BtlRect? bounds))
             return null;
 
-        BtlDrawable.Resource? resource = renderer.Time == ctxTime
-            ? renderer.TryGetRenderedDrawableResource(target)
-            : null;
+        BtlDrawable.Resource? resource =
+            renderer.Time == ctxTime ? renderer.TryGetRenderedDrawableResource(target) : null;
         if (resource is null)
         {
-            var ctx = new CompositionContext(ctxTime) { Fonts = renderer.Compositor.Fonts, Decoders = renderer.Compositor.Decoders };
+            var ctx = new CompositionContext(ctxTime)
+            {
+                Fonts = renderer.Compositor.Fonts,
+                Decoders = renderer.Compositor.Decoders,
+            };
             if (_transformHandleResource == null || _transformHandleResourceTarget != target)
             {
                 _transformHandleResource?.Dispose();
@@ -714,7 +771,14 @@ public partial class PlayerView : UserControl
             resource = _transformHandleResource;
         }
 
-        return PlayerViewModel.MeasureOverlayGeometry(renderer, target, resource, bounds, availableSize, allowLayoutFallback);
+        return PlayerViewModel.MeasureOverlayGeometry(
+            renderer,
+            target,
+            resource,
+            bounds,
+            availableSize,
+            allowLayoutFallback
+        );
     }
 
     private void ClearTransformHandleOverlay()
@@ -758,14 +822,16 @@ public partial class PlayerView : UserControl
                     m.Name.Value ?? string.Empty,
                     viewModel.FormatTime(m.Time.Value),
                     m.Time.Value,
-                    m.Color.Value.ToAvaColor());
+                    m.Color.Value.ToAvaColor()
+                );
             }
             Player.Markers = snapshot;
         }
 
         void Subscribe(SceneMarker marker)
         {
-            if (markerSubscriptions.ContainsKey(marker)) return;
+            if (markerSubscriptions.ContainsKey(marker))
+                return;
             void OnNameChanged(object? s, PropertyValueChangedEventArgs<string> e) => Refresh();
             void OnTimeChanged(object? s, PropertyValueChangedEventArgs<MediaTime> e) => Refresh();
             void OnColorChanged(object? s, PropertyValueChangedEventArgs<Beutl.Media.Color> e) => Refresh();
@@ -799,34 +865,37 @@ public partial class PlayerView : UserControl
             {
                 foreach (object? item in e.OldItems)
                 {
-                    if (item is SceneMarker marker) Unsubscribe(marker);
+                    if (item is SceneMarker marker)
+                        Unsubscribe(marker);
                 }
             }
             if (e.NewItems != null)
             {
                 foreach (object? item in e.NewItems)
                 {
-                    if (item is SceneMarker marker) Subscribe(marker);
+                    if (item is SceneMarker marker)
+                        Subscribe(marker);
                 }
             }
             Refresh();
         }
 
         scene.Markers.CollectionChanged += OnCollectionChanged;
-        disposables.Add(Disposable.Create(
-            () => scene.Markers.CollectionChanged -= OnCollectionChanged));
-        disposables.Add(Disposable.Create(() =>
-        {
-            foreach (IDisposable sub in markerSubscriptions.Values)
+        disposables.Add(Disposable.Create(() => scene.Markers.CollectionChanged -= OnCollectionChanged));
+        disposables.Add(
+            Disposable.Create(() =>
             {
-                sub.Dispose();
-            }
-            markerSubscriptions.Clear();
-        }));
+                foreach (IDisposable sub in markerSubscriptions.Values)
+                {
+                    sub.Dispose();
+                }
+                markerSubscriptions.Clear();
+            })
+        );
 
         // The list writes the markers' times as the player writes the current time.
-        viewModel.FrameRate
-            .CombineLatest(viewModel.TimeDisplayFormat)
+        viewModel
+            .FrameRate.CombineLatest(viewModel.TimeDisplayFormat)
             .Skip(1)
             .Subscribe(_ => Refresh())
             .DisposeWith(disposables);
@@ -846,7 +915,10 @@ public partial class PlayerView : UserControl
 
     private void ToggleDragModeClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is RadioButton button && DataContext is PlayerViewModel { PathEditor: PathEditorViewModel viewModel })
+        if (
+            sender is RadioButton button
+            && DataContext is PlayerViewModel { PathEditor: PathEditorViewModel viewModel }
+        )
         {
             PathEditorHelper.ApplyDragMode(viewModel, button.Tag);
         }

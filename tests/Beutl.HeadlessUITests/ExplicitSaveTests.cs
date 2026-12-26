@@ -51,14 +51,16 @@ public sealed class ExplicitSaveTests
         ("the element's name", clip => clip.Element.Name.Value = "edited"),
         ("the element's place", clip => clip.Element.Start.Value += MediaTime.FromSeconds(100)),
         ("a value of an object", clip => clip.Shape.Width.Value = 123),
-        ("an object's nested object", clip => clip.Shape.Fill.Value = new SolidColorBrush { Color = { Value = Colors.Blue } }),
+        ("an object's nested object", clip =>
+            clip.Shape.Fill.Value = new SolidColorBrush { Color = { Value = Colors.Blue } }
+        ),
         ("a value inside a nested object", clip => ((SolidColorBrush)clip.Shape.Fill.Value!).Color.Value = Colors.Blue),
         ("an expression", clip => clip.Shape.Width.Expression = Expression.Create<float>("1 + 1")),
-        ("an added key frame", clip => clip.Animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(2) },
-            Value = { Value = 10 },
-        })),
+        ("an added key frame", clip =>
+            clip.Animation.KeyFrames.Add(
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 10 } }
+            )
+        ),
         ("a key frame's value", clip => clip.KeyFrames[0].Value.Value = 42),
         ("a key frame's time", clip => clip.KeyFrames[0].KeyTime.Value = MediaTime.FromSeconds(3)),
         ("a key frame's curve", clip => ((SplineEasing)clip.KeyFrames[0].Easing.Value!).X1 = 0.75f),
@@ -84,7 +86,11 @@ public sealed class ExplicitSaveTests
         using (Assert.EnterMultipleScope())
         {
             AssertFileHolds(edited.Element);
-            Assert.That(File.ReadAllText(untouched.Uri!.LocalPath), Does.EndWith(Mark), "The save read or wrote the other file.");
+            Assert.That(
+                File.ReadAllText(untouched.Uri!.LocalPath),
+                Does.EndWith(Mark),
+                "The save read or wrote the other file."
+            );
         }
     }
 
@@ -123,7 +129,8 @@ public sealed class ExplicitSaveTests
         public override void Serialize(ICoreSerializationContext context)
         {
             base.Serialize(context);
-            if (!_armed) return;
+            if (!_armed)
+                return;
 
             if (Thread is null)
             {
@@ -132,7 +139,8 @@ public sealed class ExplicitSaveTests
                 Assert.That(Release.Wait(TimeSpan.FromSeconds(30)), Is.True);
             }
 
-            if (_failedReads-- > 0) throw new InvalidOperationException("Collection was modified.");
+            if (_failedReads-- > 0)
+                throw new InvalidOperationException("Collection was modified.");
         }
     }
 
@@ -145,7 +153,11 @@ public sealed class ExplicitSaveTests
         return held;
     }
 
-    private static async Task<Task<bool>> StartSaveAsync(EditViewModel editor, HeldWhileSaving held, int failedReads = 0)
+    private static async Task<Task<bool>> StartSaveAsync(
+        EditViewModel editor,
+        HeldWhileSaving held,
+        int failedReads = 0
+    )
     {
         editor.HistoryManager.Commit();
         held.Arm(failedReads);
@@ -245,12 +257,17 @@ public sealed class ExplicitSaveTests
         var moving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
         Task<bool> save;
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, _) =>
-               {
-                   if (step != StorageWriteStep.Replace || moving.Task.IsCompleted) return;
-                   moving.TrySetResult();
-                   Assert.That(release.Wait(TimeSpan.FromSeconds(30)), Is.True);
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, _) =>
+                {
+                    if (step != StorageWriteStep.Replace || moving.Task.IsCompleted)
+                        return;
+                    moving.TrySetResult();
+                    Assert.That(release.Wait(TimeSpan.FromSeconds(30)), Is.True);
+                }
+            )
+        )
         {
             save = editor.SaveAsync().AsTask();
         }
@@ -306,10 +323,15 @@ public sealed class ExplicitSaveTests
         // The scene file is written last, and only if it changes.
         scene.Duration.Value += MediaTime.FromSeconds(1);
 
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step == StorageWriteStep.Replace && path == sceneFile) throw new IOException("Injected.");
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step == StorageWriteStep.Replace && path == sceneFile)
+                        throw new IOException("Injected.");
+                }
+            )
+        )
         {
             Task<bool> save = await StartSaveAsync(editor, held);
             edited.Shape.Width.Value = 2;
@@ -406,7 +428,9 @@ public sealed class ExplicitSaveTests
         HeldWhileSaving held = AddHeldClip(scene, out Clip clip);
 
         Task<bool> save = await StartSaveAsync(editor, held);
-        Task close = TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: false).AsTask();
+        Task close = TestShell
+            .Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: false)
+            .AsTask();
         bool closeWaited = editor.IsDisposingOrDisposed && !close.IsCompleted;
         held.Release.Set();
 
@@ -503,12 +527,14 @@ public sealed class ExplicitSaveTests
         Clip edited = AddClip(scene);
         edited.Shape.Fill.Value = new SolidColorBrush { Color = { Value = Colors.Red } };
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = 50 },
-            Easing = { Value = new SplineEasing(0.25f, 0.25f, 0.5f, 0.5f) },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 50 },
+                Easing = { Value = new SplineEasing(0.25f, 0.25f, 0.5f, 0.5f) },
+            }
+        );
         edited.Shape.Opacity.SetKeyFrameAnimation(animation);
         edited.Shape.FilterEffect.Value = new Blur();
         Clip untouched = AddClip(scene);
@@ -548,11 +574,11 @@ public sealed class ExplicitSaveTests
         OwnFileWrites.Record(path);
     }
 
-    private static JsonObject Serialized(Element element) => CoreSerializer.SerializeToJsonObject(element, new CoreSerializerOptions
-    {
-        BaseUri = element.Uri,
-        Mode = CoreSerializationMode.Write,
-    });
+    private static JsonObject Serialized(Element element) =>
+        CoreSerializer.SerializeToJsonObject(
+            element,
+            new CoreSerializerOptions { BaseUri = element.Uri, Mode = CoreSerializationMode.Write }
+        );
 
     private static JsonObject Stored(Element element)
     {
@@ -566,6 +592,8 @@ public sealed class ExplicitSaveTests
     {
         JsonObject expected = Serialized(element);
         JsonObject saved = Stored(element);
-        Assert.That(JsonNode.DeepEquals(expected, saved), Is.True, () => $"Expected {expected}\nbut the file holds {saved}");
+        Assert.That(JsonNode.DeepEquals(expected, saved), Is.True, () =>
+            $"Expected {expected}\nbut the file holds {saved}"
+        );
     }
 }

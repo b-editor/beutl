@@ -1,9 +1,7 @@
 ﻿using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-
 using Beutl.Logging;
 using Beutl.PackageTools.UI.ViewModels;
-
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Navigation;
 
@@ -37,9 +35,11 @@ public partial class DisplayPackagesPage : PackageToolPage
     {
         try
         {
-            if (await viewModel.ShouldStartAutomaticallyAsync()
+            if (
+                await viewModel.ShouldStartAutomaticallyAsync()
                 && this.FindAncestorOfType<FAFrame>() is { CanGoForward: false } frame
-                && ReferenceEquals(frame.Content, this))
+                && ReferenceEquals(frame.Content, this)
+            )
             {
                 object? nextViewModel = viewModel.Next(null, default);
                 frame.NavigateFromObject(nextViewModel);
@@ -47,14 +47,16 @@ public partial class DisplayPackagesPage : PackageToolPage
         }
         catch (Exception ex)
         {
-            Log.CreateLogger<DisplayPackagesPage>().LogWarning(ex, "Failed to start the package changes for the restart.");
+            Log.CreateLogger<DisplayPackagesPage>()
+                .LogWarning(ex, "Failed to start the package changes for the restart.");
         }
     }
 
     private void OnNextClick(object? sender, RoutedEventArgs e)
     {
         FAFrame? frame = this.FindAncestorOfType<FAFrame>();
-        if (frame == null) return;
+        if (frame == null)
+            return;
 
         if (frame.CanGoForward)
         {

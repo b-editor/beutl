@@ -8,9 +8,8 @@ public sealed class StoryboardRenderer
 {
     private readonly Action<string, byte[]> _writeFile;
 
-    public StoryboardRenderer() : this(File.WriteAllBytes)
-    {
-    }
+    public StoryboardRenderer()
+        : this(File.WriteAllBytes) { }
 
     // Test hook: replaces the contact sheet file write.
     internal StoryboardRenderer(Action<string, byte[]> writeFile) => _writeFile = writeFile;
@@ -24,18 +23,13 @@ public sealed class StoryboardRenderer
     // which takes seconds to draw and to encode, and which a model reads scaled down anyway. The stills keep their size.
     internal const int CellMaxLongEdge = 960;
 
-    public string RenderContactSheet(
-        IReadOnlyList<RenderStoryboardShot> frames,
-        string outputPath)
+    public string RenderContactSheet(IReadOnlyList<RenderStoryboardShot> frames, string outputPath)
     {
         ArgumentNullException.ThrowIfNull(frames);
         return RenderContactSheet(BuildCells(frames), MaxColumns, outputPath);
     }
 
-    internal string RenderContactSheet(
-        IReadOnlyList<ContactSheetCell> cells,
-        int columns,
-        string outputPath)
+    internal string RenderContactSheet(IReadOnlyList<ContactSheetCell> cells, int columns, string outputPath)
     {
         ArgumentNullException.ThrowIfNull(cells);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -53,17 +47,15 @@ public sealed class StoryboardRenderer
         return outputPath;
     }
 
-    internal byte[] RenderContactSheetPng(
-        IReadOnlyList<RenderStoryboardShot> frames,
-        int? maxLongEdge = null)
+    internal byte[] RenderContactSheetPng(IReadOnlyList<RenderStoryboardShot> frames, int? maxLongEdge = null)
     {
         ArgumentNullException.ThrowIfNull(frames);
         return RenderContactSheetPng(BuildCells(frames), MaxColumns, maxLongEdge);
     }
 
     // Scale the entire sheet, including captions and spacing, directly onto a preview-sized surface.
-    internal byte[] RenderStoryboardPreview(IReadOnlyList<ContactSheetCell> cells)
-        => RenderContactSheetPng(cells, MaxColumns, scaleSheet: true);
+    internal byte[] RenderStoryboardPreview(IReadOnlyList<ContactSheetCell> cells) =>
+        RenderContactSheetPng(cells, MaxColumns, scaleSheet: true);
 
     // pngOptions null keeps Skia's default PNG encoding.
     internal byte[] RenderContactSheetPng(
@@ -71,7 +63,8 @@ public sealed class StoryboardRenderer
         int columns,
         int? maxLongEdge = null,
         SKPngEncoderOptions? pngOptions = null,
-        bool scaleSheet = false)
+        bool scaleSheet = false
+    )
     {
         ArgumentNullException.ThrowIfNull(cells);
         if (cells.Count == 0)
@@ -83,12 +76,7 @@ public sealed class StoryboardRenderer
         SKBitmap first = cells[0].Open();
         try
         {
-            layout = CalculateLayout(
-                cells.Count,
-                first.Width,
-                first.Height,
-                maxLongEdge,
-                columns);
+            layout = CalculateLayout(cells.Count, first.Width, first.Height, maxLongEdge, columns);
         }
         finally
         {
@@ -105,22 +93,15 @@ public sealed class StoryboardRenderer
         canvas.Scale((float)scale);
         canvas.Clear(SKColors.White);
 
-        using var textPaint = new SKPaint
-        {
-            IsAntialias = true,
-            Color = SKColors.Black
-        };
+        using var textPaint = new SKPaint { IsAntialias = true, Color = SKColors.Black };
         using var font = new SKFont(SKTypeface.Default, 16);
-        using var captionBackground = new SKPaint
-        {
-            Color = new SKColor(248, 248, 248)
-        };
+        using var captionBackground = new SKPaint { Color = new SKColor(248, 248, 248) };
         using var borderPaint = new SKPaint
         {
             Color = new SKColor(210, 210, 210),
             Style = SKPaintStyle.Stroke,
             StrokeWidth = 1,
-            IsAntialias = true
+            IsAntialias = true,
         };
 
         for (int i = 0; i < cells.Count; i++)
@@ -136,21 +117,37 @@ public sealed class StoryboardRenderer
             {
                 SKRect cellImageRect = new(x, y, x + layout.CellWidth, y + layout.ImageHeight);
                 SKRect imageRect = FitInto(bitmap.Width, bitmap.Height, cellImageRect);
-                canvas.DrawBitmap(bitmap, imageRect, scale < 1
-                    ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
-                    : SKSamplingOptions.Default);
+                canvas.DrawBitmap(
+                    bitmap,
+                    imageRect,
+                    scale < 1
+                        ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
+                        : SKSamplingOptions.Default
+                );
             }
             finally
             {
                 cell.Close(bitmap);
             }
 
-            SKRect captionRect = new(x, y + layout.ImageHeight, x + layout.CellWidth, y + layout.ImageHeight + LabelHeight);
+            SKRect captionRect = new(
+                x,
+                y + layout.ImageHeight,
+                x + layout.CellWidth,
+                y + layout.ImageHeight + LabelHeight
+            );
             canvas.DrawRect(captionRect, captionBackground);
             canvas.DrawRect(new SKRect(x, y, x + layout.CellWidth, y + layout.ImageHeight + LabelHeight), borderPaint);
 
             string label = cell.Label;
-            canvas.DrawText(TrimToWidth(label, layout.CellWidth - 16, font), x + 8, y + layout.ImageHeight + 22, SKTextAlign.Left, font, textPaint);
+            canvas.DrawText(
+                TrimToWidth(label, layout.CellWidth - 16, font),
+                x + 8,
+                y + layout.ImageHeight + 22,
+                SKTextAlign.Left,
+                font,
+                textPaint
+            );
         }
 
         return ImagePreviewEncoder.EncodeSurfaceToPng(surface, pngOptions);
@@ -164,9 +161,8 @@ public sealed class StoryboardRenderer
         double scale = Math.Min(1, maxLongEdge / (double)Math.Max(still.Width, still.Height));
         int width = Math.Max(1, (int)Math.Round(still.Width * scale));
         int height = Math.Max(1, (int)Math.Round(still.Height * scale));
-        SKSamplingOptions sampling = scale < 1
-            ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
-            : SKSamplingOptions.Default;
+        SKSamplingOptions sampling =
+            scale < 1 ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear) : SKSamplingOptions.Default;
         SKBitmap cell = still.Resize(still.Info.WithSize(width, height), sampling)
             ?? throw new IOException("Failed to scale a storyboard still for the contact sheet.");
 
@@ -180,7 +176,8 @@ public sealed class StoryboardRenderer
         int sourceWidth,
         int sourceHeight,
         int? maxLongEdge = null,
-        int maxColumns = MaxColumns)
+        int maxColumns = MaxColumns
+    )
     {
         if (frameCount <= 0)
         {
@@ -290,8 +287,7 @@ public sealed class StoryboardRenderer
 internal sealed record ContactSheetCell(string Label, Func<SKBitmap> Open, bool OwnsOpened = true)
 {
     // A bitmap kept in memory for as many sheets as are drawn from it, so none of them disposes it.
-    internal static ContactSheetCell Held(string label, SKBitmap bitmap)
-        => new(label, () => bitmap, OwnsOpened: false);
+    internal static ContactSheetCell Held(string label, SKBitmap bitmap) => new(label, () => bitmap, OwnsOpened: false);
 
     internal void Close(SKBitmap opened)
     {
@@ -308,4 +304,5 @@ internal sealed record StoryboardContactSheetLayout(
     int CellWidth,
     int ImageHeight,
     int Width,
-    int Height);
+    int Height
+);

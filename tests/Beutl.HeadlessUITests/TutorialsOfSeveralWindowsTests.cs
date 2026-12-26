@@ -26,7 +26,8 @@ public sealed class TutorialsOfSeveralWindowsTests
     {
         await using ShownMainWindows windows = await StartAsync(3);
         (MainViewModel first, MainViewModel own, MainViewModel last) = (windows[0], windows[1], windows[2]);
-        EditViewModel firstEditor = await OpenProjectAsync(first, "first"), ownEditor = await OpenProjectAsync(own, "own");
+        EditViewModel firstEditor = await OpenProjectAsync(first, "first"),
+            ownEditor = await OpenProjectAsync(own, "own");
         await ChooseTutorialAsync(windows, own);
         windows.GoTo(last);
         AssertRunsIn(own, "scene-add-ellipse");
@@ -97,7 +98,8 @@ public sealed class TutorialsOfSeveralWindowsTests
     {
         await using ShownMainWindows windows = await StartAsync(2);
         (MainViewModel other, MainViewModel own) = (windows[0], windows[1]);
-        TaskCompletionSource opening = new(), opened = new();
+        TaskCompletionSource opening = new(),
+            opened = new();
         own.ProjectService.Opened += _ =>
         {
             opening.SetResult();
@@ -105,7 +107,10 @@ public sealed class TutorialsOfSeveralWindowsTests
         };
         windows.GoTo(own);
 
-        Task starting = windows.Tutorials.StartTutorial(TimelineBasicsTutorial.TutorialId, autoFulfillPrerequisites: true);
+        Task starting = windows.Tutorials.StartTutorial(
+            TimelineBasicsTutorial.TutorialId,
+            autoFulfillPrerequisites: true
+        );
         await opening.Task.WaitAsync(s_timeout);
         windows.GoTo(other);
         if (closes)
@@ -155,30 +160,49 @@ public sealed class TutorialsOfSeveralWindowsTests
     {
         window.MenuBar.ShowTutorials.Execute();
         Button? choice = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            choice = windows.WindowOf(window).GetVisualDescendants().OfType<TutorialListDialog>()
-                .SelectMany(list => list.GetVisualDescendants()).OfType<Button>()
-                .FirstOrDefault(button => Equals(button.Tag, TimelineBasicsTutorial.TutorialId));
-            return choice is not null;
-        }, s_timeout, "The list of the tutorials does not show.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                choice = windows
+                    .WindowOf(window)
+                    .GetVisualDescendants()
+                    .OfType<TutorialListDialog>()
+                    .SelectMany(list => list.GetVisualDescendants())
+                    .OfType<Button>()
+                    .FirstOrDefault(button => Equals(button.Tag, TimelineBasicsTutorial.TutorialId));
+                return choice is not null;
+            },
+            s_timeout,
+            "The list of the tutorials does not show."
+        );
 
         choice!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return ShowsTutorial(windows, window);
-        }, s_timeout, "The tutorial does not start in its window.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return ShowsTutorial(windows, window);
+            },
+            s_timeout,
+            "The tutorial does not start in its window."
+        );
     }
 
     private static async Task AddEllipseAsync(EditViewModel editor)
     {
-        await TestShell.AddElementAsync(editor, static () => new EllipseShape(), MediaTime.Zero, MediaTime.FromSeconds(1));
+        await TestShell.AddElementAsync(
+            editor,
+            static () => new EllipseShape(),
+            MediaTime.Zero,
+            MediaTime.FromSeconds(1)
+        );
         HeadlessTestHelpers.Render(2);
     }
 
-    private static bool ShowsTutorial(ShownMainWindows windows, MainViewModel window)
-        => MainWindows.FindMainView(windows.WindowOf(window))!
-            .FindControl<TutorialOverlay>("TutorialOverlayPanel")!.IsVisible;
+    private static bool ShowsTutorial(ShownMainWindows windows, MainViewModel window) =>
+        MainWindows
+            .FindMainView(windows.WindowOf(window))!
+            .FindControl<TutorialOverlay>("TutorialOverlayPanel")!
+            .IsVisible;
 }

@@ -9,8 +9,10 @@ internal sealed partial class MobilePreviewServer
     private PreviewTransport? _transport;
     private readonly SemaphoreSlim _transportGate = new(1);
     private readonly Dictionary<string, Viewer> _peers = [];
+
     // What viewers asked for with SetQuality; the others get the full quality.
     private readonly Dictionary<string, RemotePreviewQuality> _qualities = [];
+
     // Set for a server whose one viewer signals over the remote control channel instead of a Beutl Web room.
     private Action<string, JsonElement>? _directSignals;
 
@@ -34,11 +36,15 @@ internal sealed partial class MobilePreviewServer
             SendCurrentPlayback(message.Id);
             return;
         }
-        if (message.Kind == PreviewTransportEventKind.KeyFrame
-            || (message.Kind == PreviewTransportEventKind.State && message.Value == "connected"))
+        if (
+            message.Kind == PreviewTransportEventKind.KeyFrame
+            || (message.Kind == PreviewTransportEventKind.State && message.Value == "connected")
+        )
         {
-            if (message.Kind == PreviewTransportEventKind.KeyFrame) OnKeyFrameRequested(message.Id);
-            else OnConnected(message.Id);
+            if (message.Kind == PreviewTransportEventKind.KeyFrame)
+                OnKeyFrameRequested(message.Id);
+            else
+                OnConnected(message.Id);
             RequestKeyFrame();
         }
 
@@ -46,19 +52,54 @@ internal sealed partial class MobilePreviewServer
         string connectionId = message.ConnectionId;
         object? signal = message.Kind switch
         {
-            PreviewTransportEventKind.Answer => new { type = "answer", id, connectionId, sdp = message.Value, hdr = message.Hdr },
-            PreviewTransportEventKind.Candidate => new { type = "candidate", id, connectionId, candidate = new { candidate = message.Value, sdpMid = message.Mid } },
-            PreviewTransportEventKind.State => new { type = "state", id, connectionId, state = message.Value },
-            PreviewTransportEventKind.Error => new { type = "error", id, connectionId, message = message.Value },
-            _ => null
+            PreviewTransportEventKind.Answer => new
+            {
+                type = "answer",
+                id,
+                connectionId,
+                sdp = message.Value,
+                hdr = message.Hdr,
+            },
+            PreviewTransportEventKind.Candidate => new
+            {
+                type = "candidate",
+                id,
+                connectionId,
+                candidate = new { candidate = message.Value, sdpMid = message.Mid },
+            },
+            PreviewTransportEventKind.State => new
+            {
+                type = "state",
+                id,
+                connectionId,
+                state = message.Value,
+            },
+            PreviewTransportEventKind.Error => new
+            {
+                type = "error",
+                id,
+                connectionId,
+                message = message.Value,
+            },
+            _ => null,
         };
-        if (signal is not null) SendToViewer(id, signal);
+        if (signal is not null)
+            SendToViewer(id, signal);
     }
 
     private void SendToViewer(string id, object signal)
     {
-        if (_directSignals is { } direct) direct(id, JsonSerializer.SerializeToElement(signal));
-        else SendRelayControl(new { type = "signal", id, signal });
+        if (_directSignals is { } direct)
+            direct(id, JsonSerializer.SerializeToElement(signal));
+        else
+            SendRelayControl(
+                new
+                {
+                    type = "signal",
+                    id,
+                    signal,
+                }
+            );
     }
 
     // An offer or a candidate from a viewer, in the form Beutl Web forwards them.
@@ -66,15 +107,27 @@ internal sealed partial class MobilePreviewServer
 
     private async Task HandleSignalAsync(string id, JsonElement signal, CancellationToken ct)
     {
-        if (signal.ValueKind != JsonValueKind.Object
-            || !signal.TryGetProperty("type", out var kind) || kind.ValueKind != JsonValueKind.String) return;
+        if (
+            signal.ValueKind != JsonValueKind.Object
+            || !signal.TryGetProperty("type", out var kind)
+            || kind.ValueKind != JsonValueKind.String
+        )
+            return;
         string? type = kind.GetString();
-        if (type == "control") { await HandleControlAsync(id, signal, ct).ConfigureAwait(false); return; }
-        if (type is not ("offer" or "candidate")) return;
-        if (!signal.TryGetProperty("connectionId", out var connection) || connection.ValueKind != JsonValueKind.String) return;
+        if (type == "control")
+        {
+            await HandleControlAsync(id, signal, ct).ConfigureAwait(false);
+            return;
+        }
+        if (type is not ("offer" or "candidate"))
+            return;
+        if (!signal.TryGetProperty("connectionId", out var connection) || connection.ValueKind != JsonValueKind.String)
+            return;
         string connectionId = connection.GetString()!;
-        if (!signal.TryGetProperty(type == "offer" ? "sdp" : "candidate", out var payload)) return;
-        if (type == "offer" && payload.ValueKind != JsonValueKind.String) return;
+        if (!signal.TryGetProperty(type == "offer" ? "sdp" : "candidate", out var payload))
+            return;
+        if (type == "offer" && payload.ValueKind != JsonValueKind.String)
+            return;
         await _transportGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -83,16 +136,33 @@ internal sealed partial class MobilePreviewServer
             {
                 if (!TryReadIceServers(signal, out var servers))
                 {
-                    SendToViewer(id, new { type = "error", connectionId, message = "negotiation-failed" });
+                    SendToViewer(
+                        id,
+                        new
+                        {
+                            type = "error",
+                            connectionId,
+                            message = "negotiation-failed",
+                        }
+                    );
                     return;
                 }
                 bool hdr = signal.TryGetProperty("hdr", out var value) && value.ValueKind == JsonValueKind.True;
-                bool relayOnly = signal.TryGetProperty("relayOnly", out var relay) && relay.ValueKind == JsonValueKind.True;
+                bool relayOnly =
+                    signal.TryGetProperty("relayOnly", out var relay) && relay.ValueKind == JsonValueKind.True;
                 lock (_gate)
                 {
                     if (hdr && _hdrUnavailable)
                     {
-                        SendToViewer(id, new { type = "error", connectionId, message = "hdr-unavailable" });
+                        SendToViewer(
+                            id,
+                            new
+                            {
+                                type = "error",
+                                connectionId,
+                                message = "hdr-unavailable",
+                            }
+                        );
                         return;
                     }
                     SetViewer(id, new Viewer(hdr, relayOnly));
@@ -103,7 +173,8 @@ internal sealed partial class MobilePreviewServer
                 // rejected offer leaves it without a peer, and nothing may keep encoding video or audio for it.
                 if (!_transport.Offer(id, connectionId, payload.GetString()!, hdr, servers, relayOnly))
                 {
-                    lock (_gate) SetViewer(id, null);
+                    lock (_gate)
+                        SetViewer(id, null);
                 }
                 else
                 {
@@ -125,16 +196,24 @@ internal sealed partial class MobilePreviewServer
                     }
                 }
             }
-            else if (payload.ValueKind == JsonValueKind.Object
-                && payload.TryGetProperty("candidate", out var candidate) && candidate.ValueKind == JsonValueKind.String
-                && !string.IsNullOrEmpty(candidate.GetString()))
+            else if (
+                payload.ValueKind == JsonValueKind.Object
+                && payload.TryGetProperty("candidate", out var candidate)
+                && candidate.ValueKind == JsonValueKind.String
+                && !string.IsNullOrEmpty(candidate.GetString())
+            )
             {
-                string mid = payload.TryGetProperty("sdpMid", out var value) && value.ValueKind == JsonValueKind.String
-                    ? value.GetString()! : "0";
+                string mid =
+                    payload.TryGetProperty("sdpMid", out var value) && value.ValueKind == JsonValueKind.String
+                        ? value.GetString()!
+                        : "0";
                 _transport.AddCandidate(id, connectionId, candidate.GetString()!, mid);
             }
         }
-        finally { _transportGate.Release(); }
+        finally
+        {
+            _transportGate.Release();
+        }
     }
 
     private async Task RemovePeerAsync(string id)
@@ -152,14 +231,19 @@ internal sealed partial class MobilePreviewServer
                 _transport.Remove(id);
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
-        finally { _transportGate.Release(); }
+        finally
+        {
+            _transportGate.Release();
+        }
     }
 
     private static bool TryReadIceServers(JsonElement signal, out PreviewIceServer[] servers)
     {
         servers = [];
-        if (!signal.TryGetProperty("iceServers", out var ice)) return true;
-        if (ice.ValueKind != JsonValueKind.Array) return false;
+        if (!signal.TryGetProperty("iceServers", out var ice))
+            return true;
+        if (ice.ValueKind != JsonValueKind.Array)
+            return false;
         try
         {
             servers = ice.Deserialize<PreviewIceServer[]>()!;

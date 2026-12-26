@@ -65,27 +65,43 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     private AgentHostInstanceLease? _instanceRegistration;
     private long _toolsVersion;
 
-    internal AgentHostEndpoint(ProjectService projectService, EditorService editorService,
-        string? feedbackTraceId = null)
-        : this(projectService, editorService,
+    internal AgentHostEndpoint(
+        ProjectService projectService,
+        EditorService editorService,
+        string? feedbackTraceId = null
+    )
+        : this(
+            projectService,
+            editorService,
             editorService.AppServices.GetRequiredService<GlobalConfiguration>().AiAgentConfig,
-            feedbackTraceId: feedbackTraceId)
-    {
-    }
+            feedbackTraceId: feedbackTraceId
+        ) { }
 
-    internal AgentHostEndpoint(ProjectService projectService, EditorService editorService,
-        AiAgentConfig config, string? tokenStoreDirectory = null, string? feedbackTraceId = null)
-        : this(projectService, editorService, DefaultPort, "", config,
-            tokenFactory: () => ResolveToken(config, tokenStoreDirectory), feedbackTraceId: feedbackTraceId)
-    {
-    }
+    internal AgentHostEndpoint(
+        ProjectService projectService,
+        EditorService editorService,
+        AiAgentConfig config,
+        string? tokenStoreDirectory = null,
+        string? feedbackTraceId = null
+    )
+        : this(
+            projectService,
+            editorService,
+            DefaultPort,
+            "",
+            config,
+            tokenFactory: () => ResolveToken(config, tokenStoreDirectory),
+            feedbackTraceId: feedbackTraceId
+        ) { }
 
     internal static string ResolveToken(AiAgentConfig config, string? tokenStoreDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(config);
 
         return LiveMcpTokenStore.GetOrCreate(
-            tokenStoreDirectory ?? BeutlEnvironment.GetHomeDirectoryPath(), config.LiveMcpToken.Value);
+            tokenStoreDirectory ?? BeutlEnvironment.GetHomeDirectoryPath(),
+            config.LiveMcpToken.Value
+        );
     }
 
     internal AgentHostEndpoint(
@@ -96,7 +112,8 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         Func<CancellationToken, Task>? beforeStart = null,
         string? registryDirectory = null,
         Func<EndPoint, Socket>? createBoundListenSocket = null,
-        string? feedbackTraceId = null)
+        string? feedbackTraceId = null
+    )
         : this(
             projectService,
             editorService,
@@ -106,9 +123,8 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             beforeStart,
             registryDirectory,
             createBoundListenSocket: createBoundListenSocket,
-            feedbackTraceId: feedbackTraceId)
-    {
-    }
+            feedbackTraceId: feedbackTraceId
+        ) { }
 
     private AgentHostEndpoint(
         ProjectService projectService,
@@ -120,7 +136,8 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         string? registryDirectory = null,
         Func<string>? tokenFactory = null,
         Func<EndPoint, Socket>? createBoundListenSocket = null,
-        string? feedbackTraceId = null)
+        string? feedbackTraceId = null
+    )
     {
         ArgumentNullException.ThrowIfNull(config);
 
@@ -145,15 +162,19 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         Token = token;
         // The same directory the live MCP broker reads, so an agent launched outside this process
         // discovers every editor of the profile.
-        _instanceRegistry = new AgentHostInstanceRegistry(registryDirectory
-            ?? AgentHostInstanceRegistry.GetDefaultDirectory(BeutlEnvironment.GetHomeDirectoryPath()));
+        _instanceRegistry = new AgentHostInstanceRegistry(
+            registryDirectory ?? AgentHostInstanceRegistry.GetDefaultDirectory(BeutlEnvironment.GetHomeDirectoryPath())
+        );
         if (tokenFactory is null)
             _instanceRouter = CreateInstanceRouter(token);
         _extensionTools = new ExtensionToolCatalog(
             editorService.ExtensionProvider,
             new EditorExtensionToolRunner(
-                editorService, new EditorContextServices(editorService, editorService.ExtensionProvider)),
-            Log.CreateLogger<ExtensionToolCatalog>());
+                editorService,
+                new EditorContextServices(editorService, editorService.ExtensionProvider)
+            ),
+            Log.CreateLogger<ExtensionToolCatalog>()
+        );
         _extensionTools.ToolsChanged += OnExtensionToolsChanged;
         _editFollower = new AgentEditFollower(editorService, config);
     }
@@ -174,15 +195,18 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     internal IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> RunningOutputs => _editorService.RunningOutputs;
 
     // The open editor that owns the history: a tab of the active project, a background one, or one of another loaded project.
-    internal EditViewModel? FindEditor(HistoryManager history)
-        => _editorService.TabItems.Concat(_editorService.InactiveTabItems).Select(tab => tab.Context.Value)
-            .OfType<EditViewModel>().FirstOrDefault(editor => ReferenceEquals(editor.HistoryManager, history));
+    internal EditViewModel? FindEditor(HistoryManager history) =>
+        _editorService
+            .TabItems.Concat(_editorService.InactiveTabItems)
+            .Select(tab => tab.Context.Value)
+            .OfType<EditViewModel>()
+            .FirstOrDefault(editor => ReferenceEquals(editor.HistoryManager, history));
 
-    private AgentHostInstanceRouter InstanceRouter => _instanceRouter
-        ?? throw new InvalidOperationException("The live MCP credentials have not been initialized.");
+    private AgentHostInstanceRouter InstanceRouter =>
+        _instanceRouter ?? throw new InvalidOperationException("The live MCP credentials have not been initialized.");
 
-    private AgentHostInstanceRouter CreateInstanceRouter(string token)
-        => new(_instanceRegistry, _projectService, _editorService, token, _instanceId);
+    private AgentHostInstanceRouter CreateInstanceRouter(string token) =>
+        new(_instanceRegistry, _projectService, _editorService, token, _instanceId);
 
     public Uri? EndpointUri
     {
@@ -229,9 +253,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
 
         if (completion is not null)
             _ = Task.Run(() => CompleteStartupAsync(startupToken, completion));
-        return cancellationToken.CanBeCanceled
-            ? startup.WaitAsync(cancellationToken)
-            : startup;
+        return cancellationToken.CanBeCanceled ? startup.WaitAsync(cancellationToken) : startup;
     }
 
     private async Task CompleteStartupAsync(CancellationToken token, TaskCompletionSource completion)
@@ -267,8 +289,11 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             {
                 // Only remove the legacy copy after durable publication. Configuration events
                 // and their auto-save must stay on the UI thread with other settings changes.
-                await Dispatcher.UIThread.InvokeAsync(() => _config.LiveMcpToken.Value = "",
-                    DispatcherPriority.Normal, cancellationToken);
+                await Dispatcher.UIThread.InvokeAsync(
+                    () => _config.LiveMcpToken.Value = "",
+                    DispatcherPriority.Normal,
+                    cancellationToken
+                );
             }
             Token = token;
             _instanceRouter = CreateInstanceRouter(token);
@@ -283,10 +308,9 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             {
                 await app.StartAsync(cancellationToken).ConfigureAwait(false);
 
-                IServerAddressesFeature addresses = app.Services
-                    .GetRequiredService<IServer>()
-                    .Features
-                    .Get<IServerAddressesFeature>()!;
+                IServerAddressesFeature addresses = app
+                    .Services.GetRequiredService<IServer>()
+                    .Features.Get<IServerAddressesFeature>()!;
                 string address = addresses.Addresses.Single();
 
                 var endpointUri = new Uri(new Uri(address), "/mcp");
@@ -297,11 +321,16 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
                     stopRequested = _stopRequested;
                     if (!stopRequested)
                     {
-                        try { _instanceRegistration = _instanceRegistry.Register(InstanceId, endpointUri, _toolsVersion); }
+                        try
+                        {
+                            _instanceRegistration = _instanceRegistry.Register(InstanceId, endpointUri, _toolsVersion);
+                        }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                         {
-                            s_logger.LogWarning(ex,
-                                "Could not register the agent host for discovery. Direct live MCP access remains available.");
+                            s_logger.LogWarning(
+                                ex,
+                                "Could not register the agent host for discovery. Direct live MCP access remains available."
+                            );
                         }
                         _application = app;
                         // Publish EndpointUri only after the stop check: TakeApplication already
@@ -347,14 +376,10 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         {
             await startup.ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (_startupCancellation.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (_startupCancellation.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            s_logger.LogError(
-                ex,
-                "The agent host endpoint failed to start; the live MCP endpoint is unavailable.");
+            s_logger.LogError(ex, "The agent host endpoint failed to start; the live MCP endpoint is unavailable.");
         }
     }
 
@@ -365,7 +390,10 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         lock (_lifecycleLock)
         {
             _toolsVersion++;
-            try { _instanceRegistration?.UpdateTools(_toolsVersion); }
+            try
+            {
+                _instanceRegistration?.UpdateTools(_toolsVersion);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 s_logger.LogWarning(ex, "Could not announce the changed MCP tools for discovery.");
@@ -393,13 +421,9 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         {
             _startupCancellation.Cancel();
         }
-        catch (ObjectDisposedException)
-        {
-        }
+        catch (ObjectDisposedException) { }
 
-        return cancellationToken.CanBeCanceled
-            ? stop.WaitAsync(cancellationToken)
-            : stop;
+        return cancellationToken.CanBeCanceled ? stop.WaitAsync(cancellationToken) : stop;
     }
 
     public async ValueTask DisposeAsync()
@@ -420,13 +444,10 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             {
                 await startup.WaitAsync(s_shutdownTimeout).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (_startupCancellation.IsCancellationRequested)
-            {
-            }
+            catch (OperationCanceledException) when (_startupCancellation.IsCancellationRequested) { }
             catch (TimeoutException)
             {
-                s_logger.LogWarning(
-                    "Timed out waiting for the agent host startup path during shutdown.");
+                s_logger.LogWarning("Timed out waiting for the agent host startup path during shutdown.");
             }
             catch (Exception ex)
             {
@@ -442,18 +463,18 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
 
     private WebApplication CreateApplication(int port)
     {
-        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            Args = [],
-            ApplicationName = typeof(AgentHostEndpoint).Assembly.FullName
-        });
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(
+            new WebApplicationOptions { Args = [], ApplicationName = typeof(AgentHostEndpoint).Assembly.FullName }
+        );
 
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
         if (_createBoundListenSocket is { } createBoundListenSocket)
-            builder.Services.Configure<SocketTransportOptions>(options => options.CreateBoundListenSocket = createBoundListenSocket);
+            builder.Services.Configure<SocketTransportOptions>(options =>
+                options.CreateBoundListenSocket = createBoundListenSocket
+            );
 
-        builder.Services
-            .AddSingleton(_editorService.AppServices.GetRequiredService<LibraryService>())
+        builder
+            .Services.AddSingleton(_editorService.AppServices.GetRequiredService<LibraryService>())
             .AddSingleton(_editorService.AppServices.GetRequiredService<ObjectTemplateService>())
             .AddSingleton<Beutl.AgentToolkit.Schema.SchemaGenerator>()
             .AddSingleton(_projectService.Fonts)
@@ -466,11 +487,16 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddSingleton(_editFollower)
             .AddSingleton<IExtensionCapabilitySource>(_extensionTools)
             .AddSingleton<EditorProjectSessionGateway>()
-            .AddSingleton<IProjectSessionGateway>(services => services.GetRequiredService<EditorProjectSessionGateway>())
+            .AddSingleton<IProjectSessionGateway>(services =>
+                services.GetRequiredService<EditorProjectSessionGateway>()
+            )
             .AddSingleton<CompositionPlanStore>()
             .AddSingleton(_ => FeedbackClient.CreateDefault(traceId: _feedbackTraceId))
             .AddScoped<AgentSessionManager>()
-            .AddScoped(services => new AgentOutputHost(_editorService, services.GetRequiredService<AgentSessionManager>()))
+            .AddScoped(services => new AgentOutputHost(
+                _editorService,
+                services.GetRequiredService<AgentSessionManager>()
+            ))
             .AddScoped<IOutputOperationLeaseProvider>(services => services.GetRequiredService<AgentOutputHost>())
             .AddScoped<IExportObserver>(services => services.GetRequiredService<AgentOutputHost>())
             .AddAgentToolkitRendering()
@@ -480,8 +506,8 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             builder.Services.AddSingleton(encoders);
 
         JsonSerializerOptions toolSerializerOptions = ToolResultExtensions.CreateToolSerializerOptions();
-        builder.Services
-            .AddMcpServer()
+        builder
+            .Services.AddMcpServer()
             .WithHttpTransport(options =>
             {
                 options.Stateless = true;
@@ -495,30 +521,36 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             {
                 // Fill in the name the MCP client gave at initialization, which the raw identity
                 // headers may lack, before any tool runs or forwards to another instance.
-                filters.AddCallToolFilter(next => async (context, cancellationToken) =>
-                {
-                    // The name comes from the peer, so it gets the same header hygiene as the raw
-                    // identity headers before it becomes part of a history origin.
-                    string? clientName = AgentHostPeerClient.SanitizeHeaderValue(context.Server.ClientInfo?.Name);
-                    if (clientName is not null
-                        && HistoryOriginScope.Current is { Kind: HistoryOriginKind.ExternalMcp, ClientName: null } origin)
+                filters.AddCallToolFilter(next =>
+                    async (context, cancellationToken) =>
                     {
-                        using (HistoryOriginScope.Enter(
-                                   HistoryOrigin.ForExternalMcp(origin.ClientId, clientName)))
+                        // The name comes from the peer, so it gets the same header hygiene as the raw
+                        // identity headers before it becomes part of a history origin.
+                        string? clientName = AgentHostPeerClient.SanitizeHeaderValue(context.Server.ClientInfo?.Name);
+                        if (
+                            clientName is not null
+                            && HistoryOriginScope.Current
+                                is { Kind: HistoryOriginKind.ExternalMcp, ClientName: null } origin
+                        )
                         {
-                            return await next(context, cancellationToken).ConfigureAwait(false);
+                            using (HistoryOriginScope.Enter(HistoryOrigin.ForExternalMcp(origin.ClientId, clientName)))
+                            {
+                                return await next(context, cancellationToken).ConfigureAwait(false);
+                            }
                         }
-                    }
 
-                    return await next(context, cancellationToken).ConfigureAwait(false);
-                });
+                        return await next(context, cancellationToken).ConfigureAwait(false);
+                    }
+                );
                 AgentHostInstanceRouter.AddFilters(filters);
                 AgentEditFollower.AddFilters(filters);
                 AgentHostSceneRouter.AddFilters(filters);
-                filters.AddCallToolFilter(next => (context, cancellationToken) =>
-                    _extensionTools.TryCreateRemovedToolResult(context, out var removed)
-                        ? ValueTask.FromResult(removed)
-                        : next(context, cancellationToken));
+                filters.AddCallToolFilter(next =>
+                    (context, cancellationToken) =>
+                        _extensionTools.TryCreateRemovedToolResult(context, out var removed)
+                            ? ValueTask.FromResult(removed)
+                            : next(context, cancellationToken)
+                );
                 filters.AddFontRefreshFilter();
                 filters.AddToolkitCallToolErrorFilter();
             })
@@ -537,8 +569,11 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         app.MapGet("/agent-host/identity", (string? challenge) =>
             AgentHostInstanceAuthentication.IsValidChallenge(challenge)
                 ? Results.Json(InstanceRouter.CreateIdentityProof(challenge!))
-                : Results.BadRequest());
-        app.MapGet("/agent-host", (CancellationToken cancellationToken) => InstanceRouter.GetInfoAsync(cancellationToken));
+                : Results.BadRequest()
+        );
+        app.MapGet("/agent-host", (CancellationToken cancellationToken) =>
+            InstanceRouter.GetInfoAsync(cancellationToken)
+        );
         app.MapMcp("/mcp");
         return app;
     }
@@ -551,12 +586,8 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         {
             await StopAndDisposeAsync(app, cts.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ObjectDisposedException)
-        {
-        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "The agent host endpoint failed to stop cleanly.");
@@ -584,7 +615,12 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
                 return true;
             }
 
-            if (current is SocketException { SocketErrorCode: SocketError.AddressAlreadyInUse or SocketError.AccessDenied })
+            if (
+                current is SocketException
+                {
+                    SocketErrorCode: SocketError.AddressAlreadyInUse or SocketError.AccessDenied
+                }
+            )
             {
                 return true;
             }
@@ -602,25 +638,33 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
 
         if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/agent-host/identity")
         {
-            if (context.Request.Headers.TryGetValue(AgentHostInstanceRouter.InstanceHeader, out var expectedId)
-                && !string.Equals(expectedId, InstanceId, StringComparison.Ordinal))
+            if (
+                context.Request.Headers.TryGetValue(AgentHostInstanceRouter.InstanceHeader, out var expectedId)
+                && !string.Equals(expectedId, InstanceId, StringComparison.Ordinal)
+            )
                 context.Response.StatusCode = StatusCodes.Status409Conflict;
             else
                 await next(context).ConfigureAwait(false);
             return;
         }
 
-        if (authorization is null
+        if (
+            authorization is null
             || !authorization.StartsWith(scheme, StringComparison.Ordinal)
-            || !(FixedTimeTokenEquals(authorization[scheme.Length..], Token)
-                 || InstanceRouter.IsForwardToken(authorization[scheme.Length..])))
+            || !(
+                FixedTimeTokenEquals(authorization[scheme.Length..], Token)
+                || InstanceRouter.IsForwardToken(authorization[scheme.Length..])
+            )
+        )
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        if (context.Request.Headers.TryGetValue(AgentHostInstanceRouter.InstanceHeader, out var instanceId)
-            && !string.Equals(instanceId, InstanceId, StringComparison.Ordinal))
+        if (
+            context.Request.Headers.TryGetValue(AgentHostInstanceRouter.InstanceHeader, out var instanceId)
+            && !string.Equals(instanceId, InstanceId, StringComparison.Ordinal)
+        )
         {
             context.Response.StatusCode = StatusCodes.Status409Conflict;
             return;
@@ -630,14 +674,19 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         {
             // The request's turn, not only its thread, so the stamp names the agent turn that made
             // the edit. Agents that send only the thread header still count as that thread's actor.
-            await TurnHistory.RunRequestAsync(threadId, async () =>
-            {
-                using (HistoryOriginScope.Enter(
-                           HistoryOrigin.ForAgentTurn(threadId, AgentTurnHistoryTracker.RequestTurn?.Id)))
+            await TurnHistory
+                .RunRequestAsync(threadId, async () =>
                 {
-                    await next(context).ConfigureAwait(false);
-                }
-            }).ConfigureAwait(false);
+                    using (
+                        HistoryOriginScope.Enter(
+                            HistoryOrigin.ForAgentTurn(threadId, AgentTurnHistoryTracker.RequestTurn?.Id)
+                        )
+                    )
+                    {
+                        await next(context).ConfigureAwait(false);
+                    }
+                })
+                .ConfigureAwait(false);
             return;
         }
 
@@ -649,8 +698,8 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         }
     }
 
-    private static string? ReadOptionalHeader(HttpContext context, string name)
-        => AgentHostPeerClient.SanitizeHeaderValue(context.Request.Headers[name].ToString());
+    private static string? ReadOptionalHeader(HttpContext context, string name) =>
+        AgentHostPeerClient.SanitizeHeaderValue(context.Request.Headers[name].ToString());
 
     // Constant-time compare: the token drives the editing surface even on loopback.
     private static bool FixedTimeTokenEquals(string provided, string expected)
@@ -662,6 +711,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
 
         return CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(provided),
-            Encoding.UTF8.GetBytes(expected));
+            Encoding.UTF8.GetBytes(expected)
+        );
     }
 }

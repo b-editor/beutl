@@ -36,7 +36,8 @@ public sealed partial class SettingsSyncDialogTests
     public async Task Changing_one_setting_of_another_environment_takes_three_clicks_and_changes_nothing_here()
     {
         await TestReset.ResetShellAsync();
-        (DialogEnvironment here, SettingsSyncTestProcess mac, SettingsSyncTestProcess studio) = await LaunchThreeEnvironmentsAsync();
+        (DialogEnvironment here, SettingsSyncTestProcess mac, SettingsSyncTestProcess studio) =
+            await LaunchThreeEnvironmentsAsync();
         using SettingsDialogViewModel viewModel = CreateDialogViewModel(here);
         SettingsDialog dialog = CreateDialog(viewModel);
         try
@@ -49,14 +50,19 @@ public sealed partial class SettingsSyncDialogTests
 
             // "All environments", "This environment (name)", then the others by name, not in the order they registered.
             Assert.That(
-                scopeBox.Items.Cast<SettingsSyncScopeOption>().Select(option => (option.Label.Value, option.EnvironmentId)),
-                Is.EqualTo(new[]
-                {
-                    (SettingsStrings.SettingsScope_AllEnvironments, (string?)null),
-                    (string.Format(SettingsStrings.SettingsScope_ThisEnvironment, "PC-1"), null),
-                    ("MacBook Air", mac.EnvironmentId),
-                    ("Studio PC", studio.EnvironmentId),
-                }));
+                scopeBox
+                    .Items.Cast<SettingsSyncScopeOption>()
+                    .Select(option => (option.Label.Value, option.EnvironmentId)),
+                Is.EqualTo(
+                    new[]
+                    {
+                        (SettingsStrings.SettingsScope_AllEnvironments, (string?)null),
+                        (string.Format(SettingsStrings.SettingsScope_ThisEnvironment, "PC-1"), null),
+                        ("MacBook Air", mac.EnvironmentId),
+                        ("Studio PC", studio.EnvironmentId),
+                    }
+                )
+            );
 
             // The selector, the environment, the value.
             int clicks = 0;
@@ -70,8 +76,15 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.That(page, Is.TypeOf<EditorSettingsPage>(), "The same page is shown again.");
                 Assert.That(viewModel.Editor, Is.Not.SameAs(thisPCsEditor));
                 Assert.That(page.DataContext, Is.SameAs(viewModel.Editor));
-                Assert.That(page, Is.Not.SameAs(thisPCsPage), "Built again, not handed another view model while shown.");
-                Assert.That(((SettingsSyncScopeOption)ScopeBox(page).SelectedItem!).EnvironmentId, Is.EqualTo(mac.EnvironmentId));
+                Assert.That(
+                    page,
+                    Is.Not.SameAs(thisPCsPage),
+                    "Built again, not handed another view model while shown."
+                );
+                Assert.That(
+                    ((SettingsSyncScopeOption)ScopeBox(page).SelectedItem!).EnvironmentId,
+                    Is.EqualTo(mac.EnvironmentId)
+                );
                 // What is edited outside the dialog meanwhile is this PC's, recorded as it is with no dialog open.
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.Auto));
                 // The other environment's values: its own one of the scroll direction, and the default otherwise.
@@ -88,7 +101,8 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.That(clicks, Is.EqualTo(3));
                 Assert.That(
                     here.Outbox.Select(entry => (entry.Key, entry.Slot, entry.EnvironmentId)),
-                    Is.EqualTo(new[] { (SeekKey, SettingsSyncSlot.Environment, (string?)mac.EnvironmentId) }));
+                    Is.EqualTo(new[] { (SeekKey, SettingsSyncSlot.Environment, (string?)mac.EnvironmentId) })
+                );
                 Assert.That(here.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
             });
 
@@ -96,7 +110,8 @@ public sealed partial class SettingsSyncDialogTests
             here.Configuration.EditorConfig.ClampResizeToOriginalLength.Value = false;
             Assert.That(
                 here.Outbox.Where(entry => entry.Key == ClampKey).Select(entry => (entry.Slot, entry.EnvironmentId)),
-                Is.EqualTo(new[] { (SettingsSyncSlot.Default, (string?)null) }));
+                Is.EqualTo(new[] { (SettingsSyncSlot.Default, (string?)null) })
+            );
 
             await here.PushEditsAsync();
             Assert.Multiple(() =>
@@ -117,13 +132,16 @@ public sealed partial class SettingsSyncDialogTests
             Assert.That(mac.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
 
             // What a sync brings for the environment shows on the page, and is no edit.
-            mac.Configuration.EditorConfig.AutoAdjustSceneDuration.Value
-                = !mac.Configuration.EditorConfig.AutoAdjustSceneDuration.Value;
+            mac.Configuration.EditorConfig.AutoAdjustSceneDuration.Value = !mac.Configuration
+                .EditorConfig
+                .AutoAdjustSceneDuration
+                .Value;
             await mac.SyncAsync();
             bool expected = mac.Configuration.EditorConfig.AutoAdjustSceneDuration.Value;
             await here.Service.SyncNowAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(
-                () => Toggle(page, "Editor.AutoAdjustSceneDuration").IsChecked == expected);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                Toggle(page, "Editor.AutoAdjustSceneDuration").IsChecked == expected
+            );
             Assert.That(here.Outbox, Is.Empty);
 
             void Click(Control control)
@@ -186,7 +204,12 @@ public sealed partial class SettingsSyncDialogTests
             {
                 page = Navigate(frame, pageType, context(viewModel));
                 // What the page's sections hold is laid out too.
-                foreach (OptionsDisplayItem row in page.GetVisualDescendants().OfType<OptionsDisplayItem>().Where(row => row.Expands).ToArray())
+                foreach (
+                    OptionsDisplayItem row in page.GetVisualDescendants()
+                        .OfType<OptionsDisplayItem>()
+                        .Where(row => row.Expands)
+                        .ToArray()
+                )
                     row.IsExpanded = true;
 
                 await Task.Delay(50);
@@ -194,7 +217,11 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(here.Outbox, Is.Empty, $"{pageType.Name} recorded something while it was shown.");
-                    Assert.That(Selector(page).IsEffectivelyVisible || pageType == typeof(InformationPage), Is.True, pageType.Name);
+                    Assert.That(
+                        Selector(page).IsEffectivelyVisible || pageType == typeof(InformationPage),
+                        Is.True,
+                        pageType.Name
+                    );
                 });
             }
 
@@ -262,11 +289,15 @@ public sealed partial class SettingsSyncDialogTests
                 page = Navigate(frame, pageType, context(viewModel));
                 // Showing the page wrote nothing: what is recorded so far is what the rows edited so far wrote.
                 Assert.That(
-                    here.Outbox.Select(entry => entry.Key).Except(edited), Is.Empty, $"{pageType.Name} recorded something while it was shown.");
+                    here.Outbox.Select(entry => entry.Key).Except(edited),
+                    Is.Empty,
+                    $"{pageType.Name} recorded something while it was shown."
+                );
                 OptionsDisplayItem[] rows =
                 [
-                    .. page.GetVisualDescendants().OfType<OptionsDisplayItem>()
-                        .Where(row => row.IsEffectivelyVisible && SettingsSyncRow.GetKeys(row) is not null)
+                    .. page.GetVisualDescendants()
+                        .OfType<OptionsDisplayItem>()
+                        .Where(row => row.IsEffectivelyVisible && SettingsSyncRow.GetKeys(row) is not null),
                 ];
                 foreach (OptionsDisplayItem row in rows)
                 {
@@ -303,11 +334,18 @@ public sealed partial class SettingsSyncDialogTests
             IReadOnlyList<SettingsSyncOutboxEntry> recorded = here.Outbox;
             Assert.Multiple(() =>
             {
-                Assert.That(edited, Has.Count.GreaterThan(40), "Most of the dialog's synced rows are edited for the other environment.");
+                Assert.That(
+                    edited,
+                    Has.Count.GreaterThan(40),
+                    "Most of the dialog's synced rows are edited for the other environment."
+                );
                 Assert.That(notRecorded, Is.Empty, "Each edit is a write for the other environment.");
                 Assert.That(recorded.Select(entry => entry.EnvironmentId), Is.All.EqualTo(mac.EnvironmentId));
                 Assert.That(recorded.Select(entry => entry.Slot), Is.All.EqualTo(SettingsSyncSlot.Environment));
-                Assert.That(recorded.Select(entry => entry.Key).Where(SettingsSyncScopes.IsOwnEnvironmentOnly), Is.Empty);
+                Assert.That(
+                    recorded.Select(entry => entry.Key).Where(SettingsSyncScopes.IsOwnEnvironmentOnly),
+                    Is.Empty
+                );
             });
 
             await here.PushEditsAsync();
@@ -316,9 +354,15 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.That(here.Outbox, Is.Empty);
                 Assert.That(here.Service.Status.Value.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
                 Assert.That(
-                    recorded.Select(entry => entry.Key).Where(key => CloudOwnValue(key, mac.EnvironmentId) is null
-                                                                     && !CloudSlots(key)["environments"]!.AsObject().ContainsKey(mac.EnvironmentId)),
-                    Is.Empty, "Every edit is the other environment's own value in the cloud.");
+                    recorded
+                        .Select(entry => entry.Key)
+                        .Where(key =>
+                            CloudOwnValue(key, mac.EnvironmentId) is null
+                            && !CloudSlots(key)["environments"]!.AsObject().ContainsKey(mac.EnvironmentId)
+                        ),
+                    Is.Empty,
+                    "Every edit is the other environment's own value in the cloud."
+                );
                 // The defaults and every other environment's values are as they were.
                 Assert.That(CloudWithout(mac.EnvironmentId), Is.EqualTo(cloudWithoutMac));
 
@@ -359,7 +403,8 @@ public sealed partial class SettingsSyncDialogTests
         (DialogEnvironment here, SettingsSyncTestProcess mac, _) = await LaunchThreeEnvironmentsAsync();
         // As an environment whose build does not know a per-environment setting, and so never uploaded a value of it.
         _server.Update(Account, Settings, content =>
-            ((JsonObject)content["values"]!["Editor.NodeCacheMaxPixels"]!["environments"]!).Remove(mac.EnvironmentId));
+            ((JsonObject)content["values"]!["Editor.NodeCacheMaxPixels"]!["environments"]!).Remove(mac.EnvironmentId)
+        );
         await here.Service.SyncNowAsync();
         using SettingsDialogViewModel viewModel = CreateDialogViewModel(here);
         SettingsDialog dialog = CreateDialog(viewModel);
@@ -384,7 +429,8 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.That(ReadOnlyText(gpu), Is.EqualTo("Apple M3"));
                 Assert.That(
                     ToolTip.GetTip(gpu.ActionButton!),
-                    Is.EqualTo(string.Format(SettingsStrings.SettingsScope_OnlyOnItsEnvironment, "MacBook Air")));
+                    Is.EqualTo(string.Format(SettingsStrings.SettingsScope_OnlyOnItsEnvironment, "MacBook Air"))
+                );
                 Assert.That(gpu.IsEffectivelyVisible, Is.True);
                 // As wide as the box it stands in for at least, so that the row's words wrap as they do beside the box.
                 Assert.That(gpu.ActionButton!.MinWidth, Is.EqualTo(gpuEditor.MinWidth).And.GreaterThan(0));
@@ -405,25 +451,45 @@ public sealed partial class SettingsSyncDialogTests
             page = Navigate(frame, typeof(AiAgentSettingsPage), viewModel.AiAgent);
             Assert.Multiple(() =>
             {
-                Assert.That(ReadOnlyText(Row(page, "AiAgent.DefaultPermissionMode")), Is.EqualTo(AgentStrings.Supervised));
+                Assert.That(
+                    ReadOnlyText(Row(page, "AiAgent.DefaultPermissionMode")),
+                    Is.EqualTo(AgentStrings.Supervised)
+                );
                 // One row for the provider, its model and the effort, which says nothing while it is left open.
-                Assert.That(ReadOnlyText(Row(page, "AiAgent.DefaultRuntimeProviderId AiAgent.DefaultModel AiAgent.DefaultReasoningEffort")),
-                    Is.EqualTo($"Codex{CultureInfo.CurrentCulture.TextInfo.ListSeparator} a-model"));
+                Assert.That(
+                    ReadOnlyText(
+                        Row(
+                            page,
+                            "AiAgent.DefaultRuntimeProviderId AiAgent.DefaultModel AiAgent.DefaultReasoningEffort"
+                        )
+                    ),
+                    Is.EqualTo($"Codex{CultureInfo.CurrentCulture.TextInfo.ListSeparator} a-model")
+                );
                 Assert.That(Row(page, "AiAgent.SteerOnSend").ActionButton, Is.InstanceOf<ComboBox>());
                 Assert.That(Row(page, "AiAgent.FollowLiveMcpEdits").IsEffectivelyVisible, Is.True);
                 Assert.That(UnsyncedRows(page).Where(row => row.IsEffectivelyVisible), Is.Empty);
                 Assert.That(page.FindControl<Button>("RuntimeRecheck")!.IsEffectivelyVisible, Is.False);
                 // The executable editor of a row that was never shown is in no tree at all.
-                Assert.That(page.GetVisualDescendants().OfType<Button>()
-                    .Where(button => button.DataContext is AgentProviderRow { HasPathEditor: true })
-                    .All(button => !IsShown(button)), Is.True);
+                Assert.That(
+                    page.GetVisualDescendants()
+                        .OfType<Button>()
+                        .Where(button => button.DataContext is AgentProviderRow { HasPathEditor: true })
+                        .All(button => !IsShown(button)),
+                    Is.True
+                );
                 Assert.That(page.FindControl<OptionsDisplayItem>("RuntimeAddProvider")!.IsEffectivelyVisible, Is.False);
                 Assert.That(
-                    page.GetVisualDescendants().OfType<Button>()
-                        .Where(button => button.IsEffectivelyVisible && Equals(button.Content, SettingsStrings.AiAgents_Install)),
-                    Is.Empty);
+                    page.GetVisualDescendants()
+                        .OfType<Button>()
+                        .Where(button =>
+                            button.IsEffectivelyVisible && Equals(button.Content, SettingsStrings.AiAgents_Install)
+                        ),
+                    Is.Empty
+                );
                 Assert.That(
-                    page.GetVisualDescendants().OfType<FAInfoBar>().Where(bar => bar.IsEffectivelyVisible), Is.Empty);
+                    page.GetVisualDescendants().OfType<FAInfoBar>().Where(bar => bar.IsEffectivelyVisible),
+                    Is.Empty
+                );
                 // No CLI of this PC was looked for.
                 Assert.That(viewModel.AiAgent.RuntimeSettings.ClaudeCodeStatus.Value, Is.Null.Or.Empty);
                 Assert.That(viewModel.AiAgent.RuntimeSettings.PendingProbe.IsCompleted, Is.True);
@@ -435,10 +501,17 @@ public sealed partial class SettingsSyncDialogTests
             {
                 Assert.That(IsShown(page.FindControl<TextBox>("ShellPathBox")!), Is.False);
                 Assert.That(
-                    page.GetVisualDescendants().OfType<TextBlock>()
-                        .Where(text => text.IsEffectivelyVisible
-                                       && (text.Text == SettingsStrings.TerminalShell || text.Text == SettingsStrings.TerminalShellDescription)),
-                    Is.Empty);
+                    page.GetVisualDescendants()
+                        .OfType<TextBlock>()
+                        .Where(text =>
+                            text.IsEffectivelyVisible
+                            && (
+                                text.Text == SettingsStrings.TerminalShell
+                                || text.Text == SettingsStrings.TerminalShellDescription
+                            )
+                        ),
+                    Is.Empty
+                );
                 Assert.That(page.FindControl<ComboBox>("FontFamilyBox")!.IsEffectivelyVisible, Is.True);
             });
             await CaptureAsync(dialog, "other-environment-terminal");
@@ -459,7 +532,9 @@ public sealed partial class SettingsSyncDialogTests
             // The display this dialog is on is not that environment's.
             page = Navigate(frame, typeof(PreviewSettingsPage), viewModel.Preview);
             Assert.That(
-                viewModel.Preview.DisplayPeakLuminanceDescription.Value, Is.EqualTo(SettingsStrings.DisplayPeakLuminance_Description));
+                viewModel.Preview.DisplayPeakLuminanceDescription.Value,
+                Is.EqualTo(SettingsStrings.DisplayPeakLuminance_Description)
+            );
             await CaptureAsync(dialog, "other-environment-preview");
 
             page = Navigate(frame, typeof(ViewSettingsPage), viewModel.View);
@@ -476,10 +551,17 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.That(shownForMac, Is.EqualTo(viewModel.Information.CanDownloadUpdatesAutomatically));
                 // A hidden button has no text in the tree, so it is found by what it holds.
                 Assert.That(
-                    page.GetLogicalDescendants().OfType<Button>()
-                        .Single(button => button.GetLogicalDescendants().OfType<TextBlock>()
-                            .Any(text => text.Text == SettingsStrings.CopyVersionInfo)).IsEffectivelyVisible,
-                    Is.EqualTo(!shownForMac));
+                    page.GetLogicalDescendants()
+                        .OfType<Button>()
+                        .Single(button =>
+                            button
+                                .GetLogicalDescendants()
+                                .OfType<TextBlock>()
+                                .Any(text => text.Text == SettingsStrings.CopyVersionInfo)
+                        )
+                        .IsEffectivelyVisible,
+                    Is.EqualTo(!shownForMac)
+                );
                 Assert.That(UnsyncedRows(page).Select(row => row.IsEffectivelyVisible), Is.All.EqualTo(!shownForMac));
             });
             await CaptureAsync(dialog, "other-environment-about");
@@ -489,7 +571,10 @@ public sealed partial class SettingsSyncDialogTests
             page = Navigate(frame, typeof(PrivacySettingsPage), privacy);
             Assert.Multiple(() =>
             {
-                Assert.That(page.GetVisualDescendants().OfType<OptionsDisplayItem>().Where(row => !row.IsVisible), Is.Empty);
+                Assert.That(
+                    page.GetVisualDescendants().OfType<OptionsDisplayItem>().Where(row => !row.IsVisible),
+                    Is.Empty
+                );
                 Assert.That(viewModel.SettingsSync.IsOtherEnvironmentShown.Value, Is.False);
             });
 
@@ -502,7 +587,11 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.That(Row(page, GpuKey).ActionButton, Is.InstanceOf<ComboBox>());
                 Assert.That(UnsyncedRows(page).Where(row => !row.IsEffectivelyVisible), Is.Empty);
                 Assert.That(Row(page, "Editor.NodeCacheMaxPixels").IsEffectivelyVisible, Is.True);
-                Assert.That(viewModel.Privacy, Is.SameAs(privacy), "The pages without synced settings are not built again.");
+                Assert.That(
+                    viewModel.Privacy,
+                    Is.SameAs(privacy),
+                    "The pages without synced settings are not built again."
+                );
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
                 Assert.That(here.Outbox, Is.Empty);
             });
@@ -512,7 +601,8 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.That(here.Configuration.EditorConfig.IsNodeCacheEnabled.Value, Is.True);
                 Assert.That(
                     here.Outbox.Select(entry => (entry.Key, entry.EnvironmentId)),
-                    Is.EqualTo(new[] { ("Editor.IsNodeCacheEnabled", (string?)null) }));
+                    Is.EqualTo(new[] { ("Editor.IsNodeCacheEnabled", (string?)null) })
+                );
             });
         }
         finally
@@ -554,7 +644,10 @@ public sealed partial class SettingsSyncDialogTests
             Assert.Multiple(() =>
             {
                 Assert.That(useDefault.IsEffectivelyVisible, Is.True);
-                Assert.That(useDefault.Content, Is.EqualTo(string.Format(SettingsStrings.SettingsScope_UseDefaultOn, "MacBook Air")));
+                Assert.That(
+                    useDefault.Content,
+                    Is.EqualTo(string.Format(SettingsStrings.SettingsScope_UseDefaultOn, "MacBook Air"))
+                );
             });
             await CaptureAsync(dialog, "other-environment-use-default");
             Click(useDefault);
@@ -565,7 +658,11 @@ public sealed partial class SettingsSyncDialogTests
             Assert.Multiple(() =>
             {
                 Assert.That(CloudSlots(SwapKey)["default"]!.GetValue<bool>(), Is.False);
-                Assert.That(Toggle(page, SwapKey).IsChecked, Is.False, "The page shows the default the environment now uses.");
+                Assert.That(
+                    Toggle(page, SwapKey).IsChecked,
+                    Is.False,
+                    "The page shows the default the environment now uses."
+                );
                 Assert.That(here.Configuration.EditorConfig.SwapTimelineScrollDirection.Value, Is.False);
                 Assert.That(here.Outbox, Is.Empty);
                 Assert.That(MarkFlyout(Row(page, SwapKey)).IsOpen, Is.False);
@@ -579,7 +676,8 @@ public sealed partial class SettingsSyncDialogTests
             HeadlessTestHelpers.Render(3);
             Assert.That(
                 ToolTip.GetTip(Part(Row(page, "Editor.IdleUnloadTimeoutMinutes"), "Badge")),
-                Is.EqualTo(string.Format(SettingsStrings.SettingsScope_PerEnvironment_TipFor, "MacBook Air")));
+                Is.EqualTo(string.Format(SettingsStrings.SettingsScope_PerEnvironment_TipFor, "MacBook Air"))
+            );
 
             void Click(Control control)
             {
@@ -598,7 +696,8 @@ public sealed partial class SettingsSyncDialogTests
     public async Task When_the_environment_chosen_is_removed_the_selector_goes_back_to_all_environments()
     {
         await TestReset.ResetShellAsync();
-        (DialogEnvironment here, SettingsSyncTestProcess mac, SettingsSyncTestProcess studio) = await LaunchThreeEnvironmentsAsync();
+        (DialogEnvironment here, SettingsSyncTestProcess mac, SettingsSyncTestProcess studio) =
+            await LaunchThreeEnvironmentsAsync();
         using SettingsDialogViewModel viewModel = CreateDialogViewModel(here);
         SettingsDialog dialog = CreateDialog(viewModel);
         try
@@ -617,10 +716,14 @@ public sealed partial class SettingsSyncDialogTests
             Assert.Multiple(() =>
             {
                 ComboBox scopeBox = ScopeBox(page);
-                Assert.That(((SettingsSyncScopeOption)scopeBox.SelectedItem!).Scope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
+                Assert.That(
+                    ((SettingsSyncScopeOption)scopeBox.SelectedItem!).Scope,
+                    Is.EqualTo(SettingsSyncEditScope.AllEnvironments)
+                );
                 Assert.That(
                     scopeBox.Items.Cast<SettingsSyncScopeOption>().Select(option => option.EnvironmentId),
-                    Is.EqualTo(new[] { null, null, studio.EnvironmentId }));
+                    Is.EqualTo(new[] { null, null, studio.EnvironmentId })
+                );
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
                 Assert.That(viewModel.Editor, Is.Not.SameAs(macsEditor));
                 Assert.That(page.DataContext, Is.SameAs(viewModel.Editor));
@@ -633,8 +736,10 @@ public sealed partial class SettingsSyncDialogTests
             Assert.Multiple(() =>
             {
                 Assert.That(here.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
-                Assert.That(here.Outbox.Select(entry => (entry.Key, entry.Slot, entry.EnvironmentId)), Does.Contain(
-                    (SeekKey, SettingsSyncSlot.Default, (string?)null)));
+                Assert.That(
+                    here.Outbox.Select(entry => (entry.Key, entry.Slot, entry.EnvironmentId)),
+                    Does.Contain((SeekKey, SettingsSyncSlot.Default, (string?)null))
+                );
             });
 
             // Turning sync off for settings ends it the same way, also for an environment that is still there.
@@ -644,8 +749,9 @@ public sealed partial class SettingsSyncDialogTests
             await HeadlessTestHelpers.WaitUntilAsync(() =>
             {
                 HeadlessTestHelpers.Render();
-                return !viewModel.SettingsSync.IsEditingOtherEnvironment && frame.Content is Control shown
-                       && ReferenceEquals(shown.DataContext, viewModel.Editor);
+                return !viewModel.SettingsSync.IsEditingOtherEnvironment
+                    && frame.Content is Control shown
+                    && ReferenceEquals(shown.DataContext, viewModel.Editor);
             });
             Assert.Multiple(() =>
             {
@@ -674,7 +780,10 @@ public sealed partial class SettingsSyncDialogTests
             FAFrame frame = await ShowAsync(dialog, viewModel);
             Control page = Navigate(frame, typeof(PreviewSettingsPage), viewModel.Preview);
             page = await ChooseAsync(frame, mac.EnvironmentId);
-            Slider exposure = Row(page, "Editor.ToneMappingExposure").ActionButton!.GetVisualDescendants().OfType<Slider>().Single();
+            Slider exposure = Row(page, "Editor.ToneMappingExposure")
+                .ActionButton!.GetVisualDescendants()
+                .OfType<Slider>()
+                .Single();
             Assert.That(exposure.Value, Is.Zero);
 
             // As that environment, or a newer build on it, wrote them.
@@ -694,7 +803,10 @@ public sealed partial class SettingsSyncDialogTests
             {
                 Assert.That(exposure.Value, Is.EqualTo(exposure.Maximum), "The page shows what its slider can.");
                 Assert.That(here.Outbox, Is.Empty);
-                Assert.That(CloudOwnValue("Editor.ToneMappingExposure", mac.EnvironmentId)!.GetValue<double>(), Is.EqualTo(9));
+                Assert.That(
+                    CloudOwnValue("Editor.ToneMappingExposure", mac.EnvironmentId)!.GetValue<double>(),
+                    Is.EqualTo(9)
+                );
             });
 
             // The page still records the user's edits.
@@ -729,7 +841,10 @@ public sealed partial class SettingsSyncDialogTests
             HeadlessTestHelpers.Render(2);
             text.Text = "123";
             HeadlessTestHelpers.Render(2);
-            Assert.That(here.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { "VersionControl.LargeMediaWarningThresholdMb" }));
+            Assert.That(
+                here.Outbox.Select(entry => entry.Key),
+                Is.EqualTo(new[] { "VersionControl.LargeMediaWarningThresholdMb" })
+            );
         }
         finally
         {
@@ -743,7 +858,8 @@ public sealed partial class SettingsSyncDialogTests
         {
             Assert.That(
                 afterClosing.Select(entry => (entry.Key, entry.Value?.ToJsonString(), entry.EnvironmentId)),
-                Is.EqualTo(new[] { ("VersionControl.LargeMediaWarningThresholdMb", "123", (string?)mac.EnvironmentId) }));
+                Is.EqualTo(new[] { ("VersionControl.LargeMediaWarningThresholdMb", "123", (string?)mac.EnvironmentId) })
+            );
             Assert.That(here.Configuration.VersionControlConfig.LargeMediaWarningThresholdMb.Value, Is.EqualTo(50));
         });
     }
@@ -801,8 +917,11 @@ public sealed partial class SettingsSyncDialogTests
 
     // This PC with two other environments. The Studio PC registers before the MacBook Air and is listed after it. The
     // MacBook Air has its own value of the scroll direction, and values of its own PC that this one only shows.
-    private async Task<(DialogEnvironment Here, SettingsSyncTestProcess Mac, SettingsSyncTestProcess Studio)>
-        LaunchThreeEnvironmentsAsync()
+    private async Task<(
+        DialogEnvironment Here,
+        SettingsSyncTestProcess Mac,
+        SettingsSyncTestProcess Studio
+    )> LaunchThreeEnvironmentsAsync()
     {
         DialogEnvironment here = Launch("PC-1");
         await here.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
@@ -860,12 +979,17 @@ public sealed partial class SettingsSyncDialogTests
     // Chooses in the page's selector, with two real clicks: another environment by its id, or one of the two choices
     // of this PC by its scope. Returns the page the dialog then shows.
     private static async Task<Control> ChooseAsync(
-        FAFrame frame, string? environmentId, SettingsSyncEditScope scope = SettingsSyncEditScope.Auto)
+        FAFrame frame,
+        string? environmentId,
+        SettingsSyncEditScope scope = SettingsSyncEditScope.Auto
+    )
     {
         var page = (Control)frame.Content!;
         ComboBox box = ScopeBox(page);
         HeadlessTestHelpers.Click(box, move: true, ticks: 3);
-        int index = box.Items.Cast<SettingsSyncScopeOption>().ToList()
+        int index = box
+            .Items.Cast<SettingsSyncScopeOption>()
+            .ToList()
             .FindIndex(option => option.EnvironmentId == environmentId && option.Scope == scope);
         Assert.That(index, Is.GreaterThanOrEqualTo(0), "The selector lists the choice.");
         object? shownOver = page.DataContext;
@@ -877,11 +1001,14 @@ public sealed partial class SettingsSyncDialogTests
     // one page of each kind, so it is the same page that is shown again.
     private static async Task<Control> WaitForOtherViewModelAsync(FAFrame frame, object? shownOver)
     {
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return frame.Content is Control { DataContext: { } context } && !ReferenceEquals(context, shownOver);
-        }, message: "The dialog did not show the page again.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return frame.Content is Control { DataContext: { } context } && !ReferenceEquals(context, shownOver);
+            },
+            message: "The dialog did not show the page again."
+        );
         HeadlessTestHelpers.Render(3);
         return (Control)frame.Content!;
     }
@@ -892,18 +1019,21 @@ public sealed partial class SettingsSyncDialogTests
 
     // The rows of the page without a synced setting.
     private static OptionsDisplayItem[] UnsyncedRows(Control page) =>
-    [
-        .. page.GetVisualDescendants().OfType<OptionsDisplayItem>()
-            .Where(row => row.GetVisualAncestors().OfType<OptionsDisplayItem>().FirstOrDefault() is null
-                          && SettingsSyncRow.GetKeys(row) is null)
-    ];
+        [
+            .. page.GetVisualDescendants()
+                .OfType<OptionsDisplayItem>()
+                .Where(row =>
+                    row.GetVisualAncestors().OfType<OptionsDisplayItem>().FirstOrDefault() is null
+                    && SettingsSyncRow.GetKeys(row) is null
+                ),
+        ];
 
     // What a row shows where its editor was, for a setting only its own PC sets.
-    private static string? ReadOnlyText(OptionsDisplayItem row)
-        => row.ActionButton is Border { Name: "ReadOnlyValue", Child: TextBlock text } ? text.Text : null;
+    private static string? ReadOnlyText(OptionsDisplayItem row) =>
+        row.ActionButton is Border { Name: "ReadOnlyValue", Child: TextBlock text } ? text.Text : null;
 
-    private static Button UseDefaultButton(ItemsControl list)
-        => list.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("use-default"));
+    private static Button UseDefaultButton(ItemsControl list) =>
+        list.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("use-default"));
 
     private static void SetOwn(JsonObject values, string key, string environmentId, JsonNode? value)
     {
@@ -915,14 +1045,21 @@ public sealed partial class SettingsSyncDialogTests
     }
 
     // The sequence of the last write recorded for any of the keys, or 0. A write that replaces an entry has a new one.
-    private static long LastWrite(DialogEnvironment environment, string[] keys)
-        => environment.Outbox.Where(entry => keys.Contains(entry.Key)).Select(entry => entry.Sequence).DefaultIfEmpty(0).Max();
+    private static long LastWrite(DialogEnvironment environment, string[] keys) =>
+        environment
+            .Outbox.Where(entry => keys.Contains(entry.Key))
+            .Select(entry => entry.Sequence)
+            .DefaultIfEmpty(0)
+            .Max();
 
     // Every section of a configuration as settings.json would hold it.
-    private static string Snapshot(GlobalConfiguration configuration)
-        => string.Join(
+    private static string Snapshot(GlobalConfiguration configuration) =>
+        string.Join(
             "\n",
-            configuration.Sections.Select(section => $"{section.Key}: {CoreSerializer.SerializeToJsonObject(section.Config).ToJsonString()}"));
+            configuration.Sections.Select(section =>
+                $"{section.Key}: {CoreSerializer.SerializeToJsonObject(section.Config).ToJsonString()}"
+            )
+        );
 
     // The synced settings in the cloud without one environment's own values: the defaults and everyone else's.
     private string CloudWithout(string environmentId)
@@ -930,7 +1067,12 @@ public sealed partial class SettingsSyncDialogTests
         JsonObject values = _server.Read(Account, Settings)!["values"]!.AsObject();
         foreach ((string _, JsonNode? node) in values)
         {
-            if (node is JsonObject slots && slots["environments"] is JsonObject own && own.Remove(environmentId) && own.Count == 0)
+            if (
+                node is JsonObject slots
+                && slots["environments"] is JsonObject own
+                && own.Remove(environmentId)
+                && own.Count == 0
+            )
                 slots.Remove("environments");
         }
 

@@ -16,7 +16,15 @@ public sealed class RangeAnimatorSelectorTests
     {
         float[] ranks = [0, 1, 2, 3, 4];
 
-        RangeAnimatorSelector.ConvertRanksToAmounts(ranks, 20, 80, 0, shape, 100, DelayAnimationOrdering.MaximumRank(ranks));
+        RangeAnimatorSelector.ConvertRanksToAmounts(
+            ranks,
+            20,
+            80,
+            0,
+            shape,
+            100,
+            DelayAnimationOrdering.MaximumRank(ranks)
+        );
 
         Assert.That(ranks, Is.EqualTo(expected).Within(0.0001f));
     }
@@ -26,7 +34,15 @@ public sealed class RangeAnimatorSelectorTests
     {
         float[] ranks = [0, 1, 2, 3];
 
-        RangeAnimatorSelector.ConvertRanksToAmounts(ranks, 70, 20, 10, RangeAnimatorShape.Square, 100, DelayAnimationOrdering.MaximumRank(ranks));
+        RangeAnimatorSelector.ConvertRanksToAmounts(
+            ranks,
+            70,
+            20,
+            10,
+            RangeAnimatorShape.Square,
+            100,
+            DelayAnimationOrdering.MaximumRank(ranks)
+        );
 
         Assert.That(ranks, Is.EqualTo(new float[] { 0, 0.8f, 1, 0.2f }).Within(0.0001f));
     }
@@ -37,15 +53,41 @@ public sealed class RangeAnimatorSelectorTests
     {
         const float slot = 100f / 3;
         float[] offsets = [-0.75f, 0.25f, 0.75f, 1.25f, 1.75f, 2.25f, 2.75f];
-        float[][] expected = smoothness == 100
-            ? [[0.25f, 0, 0], [0.75f, 0.25f, 0], [0.25f, 0.75f, 0], [0, 0.75f, 0.25f],
-                [0, 0.25f, 0.75f], [0, 0, 0.75f], [0, 0, 0.25f]]
-            : [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 1, 0], [0, 0, 1], [0, 0, 1], [0, 0, 0]];
+        float[][] expected =
+            smoothness == 100
+                ?
+                [
+                    [0.25f, 0, 0],
+                    [0.75f, 0.25f, 0],
+                    [0.25f, 0.75f, 0],
+                    [0, 0.75f, 0.25f],
+                    [0, 0.25f, 0.75f],
+                    [0, 0, 0.75f],
+                    [0, 0, 0.25f],
+                ]
+                :
+                [
+                    [0, 0, 0],
+                    [1, 0, 0],
+                    [0, 1, 0],
+                    [0, 1, 0],
+                    [0, 0, 1],
+                    [0, 0, 1],
+                    [0, 0, 0],
+                ];
         for (int i = 0; i < offsets.Length; i++)
         {
             float[] ranks = [0, 1, 2];
 
-            RangeAnimatorSelector.ConvertRanksToAmounts(ranks, 0, slot, offsets[i] * slot, RangeAnimatorShape.Square, smoothness, DelayAnimationOrdering.MaximumRank(ranks));
+            RangeAnimatorSelector.ConvertRanksToAmounts(
+                ranks,
+                0,
+                slot,
+                offsets[i] * slot,
+                RangeAnimatorShape.Square,
+                smoothness,
+                DelayAnimationOrdering.MaximumRank(ranks)
+            );
 
             Assert.That(ranks, Is.EqualTo(expected[i]).Within(0.0001f), $"Offset of {offsets[i]} slots");
         }
@@ -56,7 +98,15 @@ public sealed class RangeAnimatorSelectorTests
     {
         float[] ranks = [0, 1, 2, 3];
 
-        RangeAnimatorSelector.ConvertRanksToAmounts(ranks, 28.125f, 59.375f, 0, RangeAnimatorShape.Square, 50, DelayAnimationOrdering.MaximumRank(ranks));
+        RangeAnimatorSelector.ConvertRanksToAmounts(
+            ranks,
+            28.125f,
+            59.375f,
+            0,
+            RangeAnimatorShape.Square,
+            50,
+            DelayAnimationOrdering.MaximumRank(ranks)
+        );
 
         Assert.That(ranks, Is.EqualTo(new float[] { 0, 1, 0.25f, 0 }));
     }
@@ -67,12 +117,25 @@ public sealed class RangeAnimatorSelectorTests
     [TestCase(DelayAnimationOrder.BottomToTop, new float[] { 0, 1, 0, 1 })]
     public void PositionOrdersSelectLevelPartsTogether(DelayAnimationOrder order, float[] expected)
     {
-        Rect?[] bounds = [new Rect(0, 0, 20, 20), new Rect(40, 40, 20, 20),
-            new Rect(40, 0, 20, 20), new Rect(0, 40, 20, 20)];
+        Rect?[] bounds =
+        [
+            new Rect(0, 0, 20, 20),
+            new Rect(40, 40, 20, 20),
+            new Rect(40, 0, 20, 20),
+            new Rect(0, 40, 20, 20),
+        ];
         var ranks = new float[bounds.Length];
         DelayAnimationOrdering.ComputeRanks(order, 0, bounds, ranks);
 
-        RangeAnimatorSelector.ConvertRanksToAmounts(ranks, 0, 40, 0, RangeAnimatorShape.Square, 100, DelayAnimationOrdering.MaximumRank(ranks));
+        RangeAnimatorSelector.ConvertRanksToAmounts(
+            ranks,
+            0,
+            40,
+            0,
+            RangeAnimatorShape.Square,
+            100,
+            DelayAnimationOrdering.MaximumRank(ranks)
+        );
 
         Assert.That(ranks, Is.EqualTo(expected));
     }
@@ -82,7 +145,15 @@ public sealed class RangeAnimatorSelectorTests
     {
         float[] ranks = [0];
 
-        RangeAnimatorSelector.ConvertRanksToAmounts(ranks, 0, 50, 0, RangeAnimatorShape.Square, 100, DelayAnimationOrdering.MaximumRank(ranks));
+        RangeAnimatorSelector.ConvertRanksToAmounts(
+            ranks,
+            0,
+            50,
+            0,
+            RangeAnimatorShape.Square,
+            100,
+            DelayAnimationOrdering.MaximumRank(ranks)
+        );
 
         Assert.That(ranks, Is.EqualTo(new float[] { 0.5f }));
     }

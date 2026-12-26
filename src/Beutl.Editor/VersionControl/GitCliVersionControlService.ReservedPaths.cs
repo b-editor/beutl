@@ -8,27 +8,30 @@ internal sealed partial class GitCliVersionControlService
     {
         // Only the part inside the project decides. A .beutl folder above the project in an enclosing
         // repository is not Beutl state.
-        string projectRelativePath = repository.Pathspec != "."
-                                     && repositoryRelativePath.StartsWith(
-                                         repository.Pathspec + "/",
-                                         StringComparison.Ordinal)
-            ? repositoryRelativePath[(repository.Pathspec.Length + 1)..]
-            : repositoryRelativePath;
+        string projectRelativePath =
+            repository.Pathspec != "."
+            && repositoryRelativePath.StartsWith(repository.Pathspec + "/", StringComparison.Ordinal)
+                ? repositoryRelativePath[(repository.Pathspec.Length + 1)..]
+                : repositoryRelativePath;
         return ProjectPathRules.IsReserved(projectRelativePath);
     }
 
     private async Task<IReadOnlyList<string>> GetTrackedReservedPathsCoreAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        GitCommandResult listed = await runner.RunAsync(
-            repository,
-            ["ls-files", "-z", "--", CreateSnapshotBasePathspec(repository)],
-            new GitCommandOptions(GitCommandExecutionKind.Local) { UseLiteralPathspecs = false },
-            cancellationToken).ConfigureAwait(false);
-        return listed.Stdout
-            .Split('\0', StringSplitOptions.RemoveEmptyEntries)
+        GitCommandResult listed = await runner
+            .RunAsync(
+                repository,
+                ["ls-files", "-z", "--", CreateSnapshotBasePathspec(repository)],
+                new GitCommandOptions(GitCommandExecutionKind.Local) { UseLiteralPathspecs = false },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        return listed
+            .Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries)
             .Where(path => IsReservedProjectPath(repository, path))
             .ToArray();
     }
@@ -40,41 +43,31 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         IReadOnlyList<string> reservedPaths,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string? temporaryIndex = null;
         try
         {
-            CheckedOutBranchTip head = await GetCheckedOutBranchTipCoreAsync(
-                    repository,
-                    runner,
-                    cancellationToken)
+            CheckedOutBranchTip head = await GetCheckedOutBranchTipCoreAsync(repository, runner, cancellationToken)
                 .ConfigureAwait(false);
-            await EnsureNoExternalRepositoryOperationAsync(
-                    repository,
-                    runner,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken).ConfigureAwait(false);
 
             temporaryIndex = CreateUniqueTempPath("beutl-git-index");
             GitCommandOptions indexOptions = CreateTemporaryIndexOptions(temporaryIndex);
-            await runner.RunAsync(
-                    repository,
-                    ["read-tree", head.Commit],
-                    indexOptions,
-                    cancellationToken)
+            await runner
+                .RunAsync(repository, ["read-tree", head.Commit], indexOptions, cancellationToken)
                 .ConfigureAwait(false);
-            await runner.RunAsync(
+            await runner
+                .RunAsync(
                     repository,
                     ["update-index", "--force-remove", "--", .. reservedPaths],
                     indexOptions,
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
-            GitCommandResult cleanupTree = await runner.RunAsync(
-                    repository,
-                    ["write-tree"],
-                    indexOptions,
-                    cancellationToken)
+            GitCommandResult cleanupTree = await runner
+                .RunAsync(repository, ["write-tree"], indexOptions, cancellationToken)
                 .ConfigureAwait(false);
             string headTree = await ResolveTreeAsync(repository, runner, head.Commit, cancellationToken)
                 .ConfigureAwait(false);
@@ -86,7 +79,8 @@ internal sealed partial class GitCliVersionControlService
                 return;
             }
 
-            GitCommandResult cleanupCommit = await runner.RunAsync(
+            GitCommandResult cleanupCommit = await runner
+                .RunAsync(
                     repository,
                     [
                         "commit-tree",
@@ -100,30 +94,28 @@ internal sealed partial class GitCliVersionControlService
                         "Beutl-Snapshot: init",
                     ],
                     GitCommandOptions.Local,
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            await runner.RunAsync(
+            await runner
+                .RunAsync(
                     repository,
-                    [
-                        "update-ref",
-                        "-m",
-                        ReservedPathCleanupMessage,
-                        "HEAD",
-                        cleanupCommit.Stdout.Trim(),
-                        head.Commit,
-                    ],
+                    ["update-ref", "-m", ReservedPathCleanupMessage, "HEAD", cleanupCommit.Stdout.Trim(), head.Commit],
                     GitCommandOptions.Local,
-                    CancellationToken.None)
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
 
             // These files usually differ on disk from the index, and once HEAD no longer holds them
             // git rm refuses to drop such a file without -f. --cached leaves every file on disk.
-            await runner.RunAsync(
+            await runner
+                .RunAsync(
                     repository,
                     ["rm", "-r", "--cached", "-f", "-q", "--ignore-unmatch", "--", .. reservedPaths],
                     GitCommandOptions.Local,
-                    CancellationToken.None)
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -142,7 +134,8 @@ internal sealed partial class GitCliVersionControlService
         {
             LogWarningBestEffort(
                 ex,
-                "Could not stop tracking reserved project paths; pulls will report the repository dirty until they are untracked manually.");
+                "Could not stop tracking reserved project paths; pulls will report the repository dirty until they are untracked manually."
+            );
         }
         finally
         {

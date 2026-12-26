@@ -15,8 +15,10 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
     private NumericUpDown? _offsetUpDown;
     private BpmGridOptions _initialOptions;
 
-    public static readonly StyledProperty<decimal> BpmProperty =
-        AvaloniaProperty.Register<BpmGridFlyout, decimal>(nameof(Bpm), 120m);
+    public static readonly StyledProperty<decimal> BpmProperty = AvaloniaProperty.Register<BpmGridFlyout, decimal>(
+        nameof(Bpm),
+        120m
+    );
 
     [GeneratedStyledProperty]
     public partial bool IsEnabledChecked { get; set; }
@@ -36,25 +38,27 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
     public event EventHandler<BpmGridOptions>? OptionsChanged;
 
     // The grid flyout and the BPM estimate flyout share these boxes, so both keep the same limits.
-    internal static NumericUpDown CreateBpmInput(decimal value) => new()
-    {
-        Minimum = 1,
-        Maximum = 999,
-        Value = value,
-        Increment = 1,
-        FormatString = "0.0#",
-        MinWidth = 140,
-    };
+    internal static NumericUpDown CreateBpmInput(decimal value) =>
+        new()
+        {
+            Minimum = 1,
+            Maximum = 999,
+            Value = value,
+            Increment = 1,
+            FormatString = "0.0#",
+            MinWidth = 140,
+        };
 
-    internal static NumericUpDown CreateOffsetInput(decimal value) => new()
-    {
-        Minimum = 0,
-        Maximum = 600,
-        Value = value,
-        Increment = 0.01m,
-        FormatString = "F3",
-        MinWidth = 140,
-    };
+    internal static NumericUpDown CreateOffsetInput(decimal value) =>
+        new()
+        {
+            Minimum = 0,
+            Maximum = 600,
+            Value = value,
+            Increment = 0.01m,
+            FormatString = "F3",
+            MinWidth = 140,
+        };
 
     protected override Control CreatePresenter()
     {
@@ -93,7 +97,7 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
                 _subdivisionCombo,
                 new TextBlock { Text = Strings.BpmOffset },
                 _offsetUpDown,
-            }
+            },
         };
 
         var pfp = new FAPickerFlyoutPresenter
@@ -171,6 +175,7 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
             (double)Bpm,
             Subdivisions,
             MediaTime.FromSeconds((double)OffsetSeconds),
-            IsEnabledChecked);
+            IsEnabledChecked
+        );
     }
 }

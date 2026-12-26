@@ -25,55 +25,64 @@ public partial class MenuBarViewModel
         nameof(CommitVersion),
         nameof(OrganizeProjectAssets),
         nameof(ExportProject),
-        nameof(SaveAsProjectTemplate))]
+        nameof(SaveAsProjectTemplate)
+    )]
     private void InitializeFilesCommands()
     {
-        CloseFile = new ReactiveCommandSlim(Follow(_shownTab.Select(i => i != null)))
-            .WithSubscribe(() => OnCloseFileCore(null));
+        CloseFile = new ReactiveCommandSlim(Follow(_shownTab.Select(i => i != null))).WithSubscribe(() =>
+            OnCloseFileCore(null)
+        );
 
-        CloseFileCore = new ReactiveCommandSlim<EditorTabItem>()
-            .WithSubscribe(OnCloseFileCore);
+        CloseFileCore = new ReactiveCommandSlim<EditorTabItem>().WithSubscribe(OnCloseFileCore);
 
-        CloseProject = new AsyncReactiveCommand(IsProjectOpened)
-            .WithSubscribe(CloseProjectCore);
+        CloseProject = new AsyncReactiveCommand(IsProjectOpened).WithSubscribe(CloseProjectCore);
 
         RenameProject = new AsyncReactiveCommand(IsProjectOpened);
 
-        Save = new AsyncReactiveCommand(IsProjectOpened)
-            .WithSubscribe(OnSave);
+        Save = new AsyncReactiveCommand(IsProjectOpened).WithSubscribe(OnSave);
 
-        SaveAll = new AsyncReactiveCommand(IsProjectOpened)
-            .WithSubscribe(OnSaveAll);
+        SaveAll = new AsyncReactiveCommand(IsProjectOpened).WithSubscribe(OnSaveAll);
 
-        IObservable<bool> canEnableVersionControl = Follow(IsProjectOpened.CombineLatest(
-            _versionControlSession.IsGitAvailable,
-            _versionControlSession.IsTracked,
-            static (isOpened, isGitAvailable, isTracked) =>
-                isOpened && isGitAvailable && !isTracked));
+        IObservable<bool> canEnableVersionControl = Follow(
+            IsProjectOpened.CombineLatest(
+                _versionControlSession.IsGitAvailable,
+                _versionControlSession.IsTracked,
+                static (isOpened, isGitAvailable, isTracked) => isOpened && isGitAvailable && !isTracked
+            )
+        );
         EnableVersionControl = new AsyncReactiveCommand(canEnableVersionControl);
-        IObservable<bool> canCommitVersion = Follow(IsProjectOpened.CombineLatest(
-            _versionControlSession.IsGitAvailable,
-            _versionControlSession.IsTracked,
-            static (isOpened, isGitAvailable, isTracked) =>
-                isOpened && isGitAvailable && isTracked));
+        IObservable<bool> canCommitVersion = Follow(
+            IsProjectOpened.CombineLatest(
+                _versionControlSession.IsGitAvailable,
+                _versionControlSession.IsTracked,
+                static (isOpened, isGitAvailable, isTracked) => isOpened && isGitAvailable && isTracked
+            )
+        );
         CommitVersion = new AsyncReactiveCommand(canCommitVersion);
 
         ExportProject = new AsyncReactiveCommand(IsProjectOpened);
         SaveAsProjectTemplate = new AsyncReactiveCommand(IsProjectOpened);
-        OrganizeProjectAssets = new ReactiveCommandSlim(IsProjectOpened)
-            .WithSubscribe(() => _editorService.ProjectAssets?.OpenInFileTab(_shownTab.Value?.Context.Value as EditViewModel, _show));
+        OrganizeProjectAssets = new ReactiveCommandSlim(IsProjectOpened).WithSubscribe(() =>
+            _editorService.ProjectAssets?.OpenInFileTab(_shownTab.Value?.Context.Value as EditViewModel, _show)
+        );
 
         ViewConfig viewConfig = _editorService.AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig;
         // In the order of the settings, newest first.
-        _subscriptions.Add(viewConfig.RecentFiles.ForEachItem(
-            (index, item) => RecentFileItems.Insert(index, item),
-            (index, _) => RecentFileItems.RemoveAt(index),
-            RecentFileItems.Clear));
+        _subscriptions.Add(
+            viewConfig.RecentFiles.ForEachItem(
+                (index, item) => RecentFileItems.Insert(index, item),
+                (index, _) => RecentFileItems.RemoveAt(index),
+                RecentFileItems.Clear
+            )
+        );
 
-        _subscriptions.Add(viewConfig.RecentProjects.ForEachItem(
-            (index, item) => RecentProjectItems.Insert(index, item),
-            (index, _) => RecentProjectItems.RemoveAt(index),
-            RecentProjectItems.Clear));
+        _subscriptions.Add(
+            viewConfig.RecentProjects.ForEachItem(
+                (index, item) => RecentProjectItems.Insert(index, item),
+                (index, _) => RecentProjectItems.RemoveAt(index),
+                RecentProjectItems.Clear
+            )
+        );
 
         OpenRecentFile.Subscribe(async file =>
         {
@@ -146,9 +155,7 @@ public partial class MenuBarViewModel
         {
             await _projectService.CloseProjectAsync();
         }
-        catch (ProjectCloseAbortedException)
-        {
-        }
+        catch (ProjectCloseAbortedException) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to close the project.");
@@ -176,7 +183,8 @@ public partial class MenuBarViewModel
             EditorTabItem[] tabs = workspace.TabItems;
             if (project != null)
             {
-                if (project.FileGuard?.Check() == false) return;
+                if (project.FileGuard?.Check() == false)
+                    return;
 
                 // Every scene of the project is written, so that leaves the UI thread, as a lifecycle save does. The
                 // list of them does not: it changes on this thread, and the project file must end up holding the last.
@@ -209,8 +217,10 @@ public partial class MenuBarViewModel
             // project's reservation.
             foreach (EditorTabItem item in tabs)
             {
-                if (item.Context.Value is EditViewModel { Workspace: var editorWorkspace }
-                    && !ReferenceEquals(editorWorkspace, workspace))
+                if (
+                    item.Context.Value is EditViewModel { Workspace: var editorWorkspace }
+                    && !ReferenceEquals(editorWorkspace, workspace)
+                )
                 {
                     continue;
                 }
@@ -220,7 +230,8 @@ public partial class MenuBarViewModel
                     if (await EditorService.SaveEditorInReservedWorkspaceAsync(editor))
                     {
                         itemsCount++;
-                        if (editor is EditViewModel sceneEditor) savedSceneEditors.Add(sceneEditor);
+                        if (editor is EditViewModel sceneEditor)
+                            savedSceneEditors.Add(sceneEditor);
                     }
                     else
                     {
@@ -279,7 +290,8 @@ public partial class MenuBarViewModel
             }
 
             EditViewModel? savedSceneEditor = item.Context.Value as EditViewModel;
-            bool result = item.Context.Value is ISavableEditorContext editor
+            bool result =
+                item.Context.Value is ISavableEditorContext editor
                 && await EditorService.SaveEditorInReservedWorkspaceAsync(editor);
             if (result)
             {
@@ -314,7 +326,8 @@ public partial class MenuBarViewModel
         _logger.LogError(
             "{Extension} failed to save file: {FileName}",
             type?.FullName ?? type?.Name ?? "(unknown)",
-            item.FileName.Value);
+            item.FileName.Value
+        );
     }
 
     // The recent files hold the projects that were opened too, as ProjectService adds a project to both lists. A project
@@ -328,8 +341,12 @@ public partial class MenuBarViewModel
             OpenFileCore(file);
     }
 
-    private static bool IsProjectFile(string file)
-        => string.Equals(Path.GetExtension(file), $".{EditorConstants.ProjectFileExtension}", StringComparison.OrdinalIgnoreCase);
+    private static bool IsProjectFile(string file) =>
+        string.Equals(
+            Path.GetExtension(file),
+            $".{EditorConstants.ProjectFileExtension}",
+            StringComparison.OrdinalIgnoreCase
+        );
 
     internal void OpenFileCore(string file)
     {
@@ -351,8 +368,10 @@ public partial class MenuBarViewModel
             var uri = UriHelper.CreateFromPath(file);
             ProjectItem? projItem = null;
             if (project != null)
-                projItem = project.Items.FirstOrDefault(i => i.Uri is { IsFile: true } current
-                    && FilePathComparison.AreSameCanonicalPath(current.LocalPath, uri.LocalPath));
+                projItem = project.Items.FirstOrDefault(i =>
+                    i.Uri is { IsFile: true } current
+                    && FilePathComparison.AreSameCanonicalPath(current.LocalPath, uri.LocalPath)
+                );
 
             if (projItem == null)
             {
@@ -392,11 +411,12 @@ public partial class MenuBarViewModel
     private ProjectItem? FindInBackgroundProject(string path)
     {
         ProjectSession? active = _projectService.Sessions.ActiveSession.Value;
-        return _projectService.Sessions.Sessions
-            .Where(session => !ReferenceEquals(session, active))
+        return _projectService
+            .Sessions.Sessions.Where(session => !ReferenceEquals(session, active))
             .SelectMany(session => session.Project.Items)
-            .FirstOrDefault(item => item.Uri is { IsFile: true } uri
-                && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, path));
+            .FirstOrDefault(item =>
+                item.Uri is { IsFile: true } uri && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, path)
+            );
     }
 
     // Shown in its own project: added to the active one, it would be a second model of the file.

@@ -56,25 +56,26 @@ public sealed partial class ThumbnailStripControl : TimelineMediaControl
 
     internal (int Start, int End) GetVisibleRange() => ComputeVisibleRange();
 
-    internal (int Start, int End) GetVisibleRange(int count, double width)
-        => TimelineSlotRange.Compute(this, ScrollHost, count, buffer: 2, layoutWidth: width);
+    internal (int Start, int End) GetVisibleRange(int count, double width) =>
+        TimelineSlotRange.Compute(this, ScrollHost, count, buffer: 2, layoutWidth: width);
 
     protected override (int Start, int End) ComputeVisibleRangeCore() => ComputeVisibleRange();
 
-    private (int Start, int End) ComputeVisibleRange(bool? allowOutOfRange = null)
-        => TimelineSlotRange.Compute(
+    private (int Start, int End) ComputeVisibleRange(bool? allowOutOfRange = null) =>
+        TimelineSlotRange.Compute(
             this,
             ScrollHost,
             ThumbnailCount,
             buffer: 2,
             ContentWidth,
             ContentOffsetX,
-            allowOutOfRange ?? IsPreviewActive);
+            allowOutOfRange ?? IsPreviewActive
+        );
 
     public List<int> GetMissingIndices(int start, int end) => _thumbnails.GetMissingIndices(start, end);
 
-    internal bool TryGetThumbnail(int index, out WriteableBitmap? thumbnail)
-        => _thumbnails.TryGetValue(index, out thumbnail);
+    internal bool TryGetThumbnail(int index, out WriteableBitmap? thumbnail) =>
+        _thumbnails.TryGetValue(index, out thumbnail);
 
     public override void Render(DrawingContext context)
     {
@@ -119,7 +120,8 @@ public sealed partial class ThumbnailStripControl : TimelineMediaControl
         int endIndex,
         double slotWidth,
         double contentOffsetX,
-        double height)
+        double height
+    )
     {
         for (int i = startIndex; i <= endIndex; i++)
         {
@@ -135,11 +137,8 @@ public sealed partial class ThumbnailStripControl : TimelineMediaControl
 
             Vector scale = Stretch.UniformToFill.CalculateScaling(dstSize, srcSize);
             Size scaledSize = srcSize * scale;
-            Rect dstRect = viewPort
-                .CenterRect(new Rect(scaledSize))
-                .Intersect(viewPort);
-            Rect srcRect = new Rect(srcSize)
-                .CenterRect(new Rect(dstRect.Size / scale));
+            Rect dstRect = viewPort.CenterRect(new Rect(scaledSize)).Intersect(viewPort);
+            Rect srcRect = new Rect(srcSize).CenterRect(new Rect(dstRect.Size / scale));
 
             dstRect = dstRect.Translate(new(slotX, 0));
 

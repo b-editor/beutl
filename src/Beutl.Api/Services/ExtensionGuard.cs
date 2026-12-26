@@ -17,21 +17,23 @@ internal static class ExtensionGuard
 
     private static ILogger Logger => Log.GetLoggerOnceConfigured(ref s_logger, typeof(ExtensionGuard));
 
-    public static void SetPackage(Extension extension, LocalPackage package) => s_packages.AddOrUpdate(extension, package);
+    public static void SetPackage(Extension extension, LocalPackage package) =>
+        s_packages.AddOrUpdate(extension, package);
 
     // The package the extension came from, or null for an extension of Beutl's own.
-    public static LocalPackage? GetPackage(Extension extension)
-        => s_packages.TryGetValue(extension, out LocalPackage? package) ? package : null;
+    public static LocalPackage? GetPackage(Extension extension) =>
+        s_packages.TryGetValue(extension, out LocalPackage? package) ? package : null;
 
     // The ID of that package.
     public static string? GetPackageId(Extension extension) => GetPackage(extension)?.Name;
 
     // The notifications a context offers. A context can come from an extension, so the lookup is extension code
     // that may throw; a failure yields null so that the caller falls back to the host's notifications.
-    public static INotificationService? FindNotifications(object? context)
-        => FindService<INotificationService>(context);
+    public static INotificationService? FindNotifications(object? context) =>
+        FindService<INotificationService>(context);
 
-    public static T? FindService<T>(object? context) where T : class
+    public static T? FindService<T>(object? context)
+        where T : class
     {
         try
         {
@@ -43,11 +45,13 @@ internal static class ExtensionGuard
         }
     }
 
-    public static T RequireService<T>(object context) where T : class
-        => FindService<T>(context) ?? throw new InvalidOperationException($"The editor context must provide {typeof(T).Name}.");
+    public static T RequireService<T>(object context)
+        where T : class =>
+        FindService<T>(context)
+        ?? throw new InvalidOperationException($"The editor context must provide {typeof(T).Name}.");
 
-    public static bool IsTurnedOff(Extension extension)
-        => s_packages.TryGetValue(extension, out _) && s_failed.TryGetValue(extension, out _);
+    public static bool IsTurnedOff(Extension extension) =>
+        s_packages.TryGetValue(extension, out _) && s_failed.TryGetValue(extension, out _);
 
     // The result, or null when the extension threw or is turned off.
     public static T? Call<T>(Extension extension, INotificationService? notifications, Func<T?> call)
@@ -121,12 +125,18 @@ internal static class ExtensionGuard
             return;
 
         s_packages.TryGetValue(extension, out LocalPackage? package);
-        Logger.LogError(exception, "{Extension} from {Package} failed.", extension.GetType().FullName, package?.Name ?? "Beutl");
+        Logger.LogError(
+            exception,
+            "{Extension} from {Package} failed.",
+            extension.GetType().FullName,
+            package?.Name ?? "Beutl"
+        );
         notifications?.ShowError(
             string.Format(ExtensionsStrings.ExtensionFailed, DisplayName(extension)),
             package is null
                 ? MessageStrings.OperationFailed
-                : string.Format(ExtensionsStrings.ExtensionTurnedOff, PackageDisplayNames.Default.GetName(package)));
+                : string.Format(ExtensionsStrings.ExtensionTurnedOff, PackageDisplayNames.Default.GetName(package))
+        );
     }
 
     // DisplayName is extension code too.

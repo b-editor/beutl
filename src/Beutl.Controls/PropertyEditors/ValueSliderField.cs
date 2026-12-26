@@ -50,7 +50,10 @@ public partial class ValueSliderField : ValueSlider
         {
             // An immutable pen skips the compositor's per-frame resources, which a drag redraws every frame.
             var pen = new ImmutablePen(border.ToImmutable(), BorderThickness);
-            var stroke = new RoundedRect(outer.Deflate(BorderThickness / 2), Math.Max(radius - (BorderThickness / 2), 0));
+            var stroke = new RoundedRect(
+                outer.Deflate(BorderThickness / 2),
+                Math.Max(radius - (BorderThickness / 2), 0)
+            );
             context.DrawRectangle(null, pen, stroke);
         }
     }
@@ -72,7 +75,11 @@ public partial class ValueSliderField : ValueSlider
 
         double thumbHeight = Math.Round(size.Height * ThumbHeightRatio);
         var thumb = new Rect(
-            Math.Round(XOf(value) - (ThumbWidth / 2)), Math.Round((size.Height - thumbHeight) / 2), ThumbWidth, thumbHeight);
+            Math.Round(XOf(value) - (ThumbWidth / 2)),
+            Math.Round((size.Height - thumbHeight) / 2),
+            ThumbWidth,
+            thumbHeight
+        );
         context.DrawRectangle(ThumbBrush, null, new RoundedRect(thumb, ThumbWidth / 2));
     }
 

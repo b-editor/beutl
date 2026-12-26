@@ -27,6 +27,7 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
 
     private readonly ILogger _logger = Log.CreateLogger<SettingsSyncDockLayoutsDocument>();
     private readonly DockLayoutPresetService _service;
+
     // Whether the last capture had every preset of this environment.
     private volatile bool _captured;
 
@@ -53,8 +54,11 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
     }
 
     public override JsonObject Merge(
-        JsonObject? cloud, JsonObject local, IReadOnlyList<SettingsSyncOutboxEntry> pending,
-        SettingsSyncMergeContext context)
+        JsonObject? cloud,
+        JsonObject local,
+        IReadOnlyList<SettingsSyncOutboxEntry> pending,
+        SettingsSyncMergeContext context
+    )
     {
         JsonObject content = CopyOrCreate(cloud);
         JsonObject presets = GetOrAddObject(content, PresetsProperty);
@@ -77,7 +81,10 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
     }
 
     public override SettingsSyncApplyResult Apply(
-        JsonObject content, SettingsSyncMergeContext context, IReadOnlySet<string> keep)
+        JsonObject content,
+        SettingsSyncMergeContext context,
+        IReadOnlySet<string> keep
+    )
     {
         try
         {
@@ -171,7 +178,10 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
     // The file's presets are added to those here, and one whose name is here takes the file's version in its place.
     // None here is removed. A preset this build cannot read is skipped. Null for a store that could not be read, or
     // cannot be written.
-    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(
+        JsonObject part,
+        SettingsSyncFileImportContext context
+    )
     {
         if (!_service.IsRestored)
             return null;
@@ -262,10 +272,10 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
         return preset is not null && KeyOf(preset.Name.Value) == key;
     }
 
-    private static bool IsSame(DockLayoutPresetItem item, DockLayoutPresetItem other)
-        => item.Name.Value == other.Name.Value && SettingsSyncJson.DeepEquals(item.Layout, other.Layout);
+    private static bool IsSame(DockLayoutPresetItem item, DockLayoutPresetItem other) =>
+        item.Name.Value == other.Name.Value && SettingsSyncJson.DeepEquals(item.Layout, other.Layout);
 
     // A key as this build writes it. Any other, such as a kind a newer build added, stays in the document as it is.
-    private static bool IsKey(string key)
-        => key.Length > KeyPrefix.Length && key.StartsWith(KeyPrefix, StringComparison.Ordinal);
+    private static bool IsKey(string key) =>
+        key.Length > KeyPrefix.Length && key.StartsWith(KeyPrefix, StringComparison.Ordinal);
 }

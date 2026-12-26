@@ -11,21 +11,13 @@ internal partial class VersionControlCoordinator
 
     private bool IsInternalVersionControlTransition(ProjectTransitionContext? transition)
     {
-        return transition is
-        {
-            Purpose: ProjectTransitionPurpose.VersionControlMutation,
-            Owner: var owner,
-        }
-               && ReferenceEquals(owner, this);
+        return transition is { Purpose: ProjectTransitionPurpose.VersionControlMutation, Owner: var owner }
+            && ReferenceEquals(owner, this);
     }
 
     private static bool IsProjectCreationTransition(ProjectTransitionContext? transition)
     {
-        return transition is
-        {
-            Purpose: ProjectTransitionPurpose.Normal,
-            Owner: ProjectService.ProjectCreation,
-        };
+        return transition is { Purpose: ProjectTransitionPurpose.Normal, Owner: ProjectService.ProjectCreation };
     }
 
     private void FinishInternalTransition()
@@ -43,9 +35,7 @@ internal partial class VersionControlCoordinator
     // operations, restore, branch switch and pull, follow only the caller's token: the restore and the
     // switch hold a project transition that keeps any close away, and the pull's token follows the
     // project/service epoch, which a close advances.
-    private async Task<OperationLease> BeginOperationAsync(
-        CancellationToken cancellationToken,
-        bool lifecycle = false)
+    private async Task<OperationLease> BeginOperationAsync(CancellationToken cancellationToken, bool lifecycle = false)
     {
         ThrowIfOperationUnavailable(lifecycle);
         CancellationTokenSource cancellation = lifecycle
@@ -53,7 +43,8 @@ internal partial class VersionControlCoordinator
             : CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken,
                 _lifetimeCancellation.Token,
-                _operationEpochCancellation.Token);
+                _operationEpochCancellation.Token
+            );
         try
         {
             await _operationGate.WaitAsync(cancellation.Token);
@@ -87,7 +78,8 @@ internal partial class VersionControlCoordinator
         CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
             _lifetimeCancellation.Token,
-            _operationEpochCancellation.Token);
+            _operationEpochCancellation.Token
+        );
         if (!_operationGate.Wait(0))
         {
             cancellation.Dispose();
@@ -108,9 +100,9 @@ internal partial class VersionControlCoordinator
 
         throw lifecycle
             ? new VersionControlLifecycleUnavailableException(
-                "Lifecycle version-control operations cannot run while the project is closing.")
-            : new InvalidOperationException(
-                "Version-control operations cannot start while the project is closing.");
+                "Lifecycle version-control operations cannot run while the project is closing."
+            )
+            : new InvalidOperationException("Version-control operations cannot start while the project is closing.");
     }
 
     // The branch switch and the restore close and reopen the project, so each takes a version-control
@@ -119,14 +111,13 @@ internal partial class VersionControlCoordinator
     // the transition always comes first.
     private async Task<bool> RunProjectTransitionCycleAsync(
         Func<ProjectService.ProjectTransitionScope, Task<bool>> cycle,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ThrowIfOperationUnavailable(lifecycle: true);
         await using ProjectService.ProjectTransitionScope transition =
             await _projectService.BeginVersionControlTransitionAsync(this, cancellationToken);
-        using OperationLease operation = await BeginOperationAsync(
-            cancellationToken,
-            lifecycle: true);
+        using OperationLease operation = await BeginOperationAsync(cancellationToken, lifecycle: true);
         using IDisposable? worktreeMutation = await TryBeginWorktreeMutationAsync(operation.CancellationToken);
         if (worktreeMutation is null)
         {
@@ -136,14 +127,14 @@ internal partial class VersionControlCoordinator
         return await cycle(transition);
     }
 
-    private CancellationTokenSource CreateProjectServiceEpochCancellation(
-        CancellationToken cancellationToken)
+    private CancellationTokenSource CreateProjectServiceEpochCancellation(CancellationToken cancellationToken)
     {
         ThrowIfOperationUnavailable(lifecycle: true);
         return CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
             _lifetimeCancellation.Token,
-            _projectServiceEpochCancellation.Token);
+            _projectServiceEpochCancellation.Token
+        );
     }
 
     private void AdvanceProjectServiceEpoch()
@@ -161,9 +152,7 @@ internal partial class VersionControlCoordinator
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                ex,
-                "A project/service epoch cancellation callback failed.");
+            _logger.LogError(ex, "A project/service epoch cancellation callback failed.");
         }
         finally
         {
@@ -216,13 +205,11 @@ internal partial class VersionControlCoordinator
     {
         return _runningWork == 0
             ? Task.CompletedTask
-            : (_workDrained ??= new TaskCompletionSource(
-                TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+            : (_workDrained ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
     }
 
-    private sealed class OperationLease(
-        VersionControlCoordinator owner,
-        CancellationTokenSource cancellation) : IDisposable
+    private sealed class OperationLease(VersionControlCoordinator owner, CancellationTokenSource cancellation)
+        : IDisposable
     {
         private bool _released;
 

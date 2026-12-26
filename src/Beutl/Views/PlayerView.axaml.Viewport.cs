@@ -21,7 +21,8 @@ namespace Beutl.Views;
 
 public partial class PlayerView
 {
-    private INotificationService Notifications => (DataContext as PlayerViewModel)?.EditViewModel.GetService<INotificationService>()
+    private INotificationService Notifications =>
+        (DataContext as PlayerViewModel)?.EditViewModel.GetService<INotificationService>()
         ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
     // Device pixels per frame pixel: the levels the zoom box offers, and the steps of the zoom commands.
@@ -64,7 +65,11 @@ public partial class PlayerView
             if (DataContext is not PlayerViewModel { Scene: { } scene } || image is null)
                 return _viewportTransform = null;
 
-            if (_viewportTransform == null || _viewportTransform.PreviewSize != image.Bounds.Size || _viewportTransform.FrameSize != scene.FrameSize.Value)
+            if (
+                _viewportTransform == null
+                || _viewportTransform.PreviewSize != image.Bounds.Size
+                || _viewportTransform.FrameSize != scene.FrameSize.Value
+            )
                 _viewportTransform = PlayerViewportTransform.Create(image.Bounds.Size, scene.FrameSize.Value);
             return _viewportTransform;
         }
@@ -100,8 +105,9 @@ public partial class PlayerView
         // No option matches a zoom between the levels, and the box then shows its placeholder: the same label.
         zoomComboBox.SelectedItem = isFit
             ? s_zoomOptions[0]
-            : Array.Find(s_zoomOptions, option => option.Level is { } level && zoom is { } current
-                && Math.Abs((current / level) - 1) < ZoomLevelTolerance);
+            : Array.Find(s_zoomOptions, option =>
+                option.Level is { } level && zoom is { } current && Math.Abs((current / level) - 1) < ZoomLevelTolerance
+            );
         _isSyncingZoomOption = false;
 
         UpdatePreviewInterpolation(zoom);
@@ -114,17 +120,17 @@ public partial class PlayerView
     {
         bool zoomed = DataContext is PlayerViewModel viewModel && viewModel.FrameMatrix.Value.M11 != 1;
         // A zoom the box counts as the level, which rounding can leave just under it, reaches it here too.
-        BitmapInterpolationMode mode = zoomed && zoom >= SharpPixelsMinScreenZoom * (1 - ZoomLevelTolerance)
-            ? BitmapInterpolationMode.None
-            : BitmapInterpolationMode.HighQuality;
+        BitmapInterpolationMode mode =
+            zoomed && zoom >= SharpPixelsMinScreenZoom * (1 - ZoomLevelTolerance)
+                ? BitmapInterpolationMode.None
+                : BitmapInterpolationMode.HighQuality;
         if (image is BitmapView sdr)
             sdr.InterpolationMode = mode;
         if (hdrView is { } hdr)
             hdr.InterpolationMode = mode;
     }
 
-    private static string FormatZoom(double zoom)
-        => (zoom * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
+    private static string FormatZoom(double zoom) => (zoom * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
 
     // One screen pixel wide at any zoom, outside the image so it covers none of the frame. A shadow, because layout
     // rounding would move a margin or a border this thin to one side.
@@ -159,8 +165,8 @@ public partial class PlayerView
             ArrangeEffectComparisonOverlay();
     }
 
-    private Rect? GetFrameRectIn(Visual target)
-        => image is not null && image.TransformToVisual(target) is { } transform
+    private Rect? GetFrameRectIn(Visual target) =>
+        image is not null && image.TransformToVisual(target) is { } transform
             ? new Rect(image.Bounds.Size).TransformToAABB(transform)
             : null;
 
@@ -169,7 +175,8 @@ public partial class PlayerView
     {
         Matrix current = viewModel.FrameMatrix.Value;
         ratio = Math.Clamp(current.M11 * ratio, MinFrameMatrixScale, MaxFrameMatrixScale) / current.M11;
-        float x = (float)point.X, y = (float)point.Y;
+        float x = (float)point.X,
+            y = (float)point.Y;
         viewModel.FrameMatrix.Value = new Matrix(ratio, 0, 0, ratio, x - ratio * x, y - ratio * y) * current;
     }
 
@@ -179,7 +186,8 @@ public partial class PlayerView
         Matrix current = viewModel.FrameMatrix.Value;
         var center = new AvaPoint(
             ((framePanel.Bounds.Width / 2) - current.M31) / current.M11,
-            ((framePanel.Bounds.Height / 2) - current.M32) / current.M22);
+            ((framePanel.Bounds.Height / 2) - current.M32) / current.M22
+        );
         ZoomFrameAt(viewModel, ratio, center);
     }
 
@@ -197,9 +205,10 @@ public partial class PlayerView
         }
         else if (ScreenZoom is { } zoom)
         {
-            double target = action == PreviewZoomAction.ZoomIn
-                ? s_zoomLevels.FirstOrDefault(level => level > zoom * (1 + ZoomLevelTolerance))
-                : s_zoomLevels.LastOrDefault(level => level < zoom * (1 - ZoomLevelTolerance));
+            double target =
+                action == PreviewZoomAction.ZoomIn
+                    ? s_zoomLevels.FirstOrDefault(level => level > zoom * (1 + ZoomLevelTolerance))
+                    : s_zoomLevels.LastOrDefault(level => level < zoom * (1 - ZoomLevelTolerance));
             if (target > 0)
                 SetScreenZoom(viewModel, target);
         }
@@ -207,9 +216,11 @@ public partial class PlayerView
 
     private void OnZoomSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_isSyncingZoomOption
+        if (
+            _isSyncingZoomOption
             || DataContext is not PlayerViewModel viewModel
-            || zoomComboBox.SelectedItem is not PreviewZoomOption option)
+            || zoomComboBox.SelectedItem is not PreviewZoomOption option
+        )
         {
             return;
         }
@@ -221,8 +232,7 @@ public partial class PlayerView
     }
 
     // The list keeps its items between openings, and a shortcut can change in the key map meanwhile.
-    private void OnZoomDropDownOpened(object? sender, EventArgs e)
-        => s_zoomOptions[0].RefreshShortcut();
+    private void OnZoomDropDownOpened(object? sender, EventArgs e) => s_zoomOptions[0].RefreshShortcut();
 
     private async void OnResolutionSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
@@ -256,11 +266,13 @@ public partial class PlayerView
         }
     }
 
-    private static string GetResolutionLabel(RenderScale scale)
-        => scale == RenderScale.FitToPreviewer ? Strings.RenderScale_FitToPreviewer_Short : RenderScaleNameConverter.GetName(scale);
+    private static string GetResolutionLabel(RenderScale scale) =>
+        scale == RenderScale.FitToPreviewer
+            ? Strings.RenderScale_FitToPreviewer_Short
+            : RenderScaleNameConverter.GetName(scale);
 
-    internal static KeyGesture? GetPreviewCommandGesture(string commandId)
-        => GetCommandGestureExtension.GetKeyGesture(typeof(SceneEditorExtension), commandId);
+    internal static KeyGesture? GetPreviewCommandGesture(string commandId) =>
+        GetCommandGestureExtension.GetKeyGesture(typeof(SceneEditorExtension), commandId);
 
     private void OnPlayerTemplateApplied(object? sender, TemplateAppliedEventArgs e)
     {
@@ -283,6 +295,6 @@ public partial class PlayerView
         ToolTip.AddToolTipOpeningHandler(control, (_, _) => ToolTip.SetTip(control, FormatToolTip(name, commandId)));
     }
 
-    private static string FormatToolTip(string name, string commandId)
-        => GetPreviewCommandGesture(commandId) is { } gesture ? $"{name} ({gesture.ToString("p", null)})" : name;
+    private static string FormatToolTip(string name, string commandId) =>
+        GetPreviewCommandGesture(commandId) is { } gesture ? $"{name} ({gesture.ToString("p", null)})" : name;
 }

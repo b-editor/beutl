@@ -1,9 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
-
 using Beutl.Audio;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
-
 using NAudio.Wave;
 
 namespace Beutl.Media.Wave;
@@ -26,9 +24,10 @@ public sealed class WaveReader : MediaReader
                 CodecName: $"Wave ({_waveFormat.Encoding})",
                 Duration: new Rational(_reader.Length, _waveFormat.AverageBytesPerSecond),
                 SampleRate: _waveFormat.SampleRate,
-                NumChannels: _waveFormat.Channels)
+                NumChannels: _waveFormat.Channels
+            )
             {
-                ChannelLayout = GetChannelLayout(_waveFormat)
+                ChannelLayout = GetChannelLayout(_waveFormat),
             };
         }
         catch

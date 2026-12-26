@@ -26,10 +26,14 @@ public class SpectralNoiseReducerTests
         var right = new float[count];
         Read(reducer, left, right, _ => new(12, 3, 50, 2));
         // Captured from SpectralNoiseReducer at b11267b2d with this exact input and read sequence.
-        Assert.That(Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(left.AsSpan()))),
-            Is.EqualTo("2AD5FDC9059A5F09C030EB771144E39021EA7E38BC2EB370678749C92E6FD92B"));
-        Assert.That(Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(right.AsSpan()))),
-            Is.EqualTo("142DF74A69DD1471FB260C0758D8BE40C085BD1B7A67A909243D559F89B2A9BE"));
+        Assert.That(
+            Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(left.AsSpan()))),
+            Is.EqualTo("2AD5FDC9059A5F09C030EB771144E39021EA7E38BC2EB370678749C92E6FD92B")
+        );
+        Assert.That(
+            Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(right.AsSpan()))),
+            Is.EqualTo("142DF74A69DD1471FB260C0758D8BE40C085BD1B7A67A909243D559F89B2A9BE")
+        );
     }
 
     [TestCase(1)]
@@ -42,7 +46,8 @@ public class SpectralNoiseReducerTests
         float[] signal = Add(Noise(count, 0.05, 8), ToneBursts(count, 0.2f));
         var input = new float[count * channels];
         for (int i = 0; i < count; i++)
-            for (int ch = 0; ch < channels; ch++) input[i * channels + ch] = signal[i] * (ch + 1) / 8f;
+        for (int ch = 0; ch < channels; ch++)
+            input[i * channels + ch] = signal[i] * (ch + 1) / 8f;
         var reducer = new SpectralNoiseReducer(SampleRate, channels);
         reducer.Write(input);
         reducer.Seed(SampleRate);
@@ -67,7 +72,8 @@ public class SpectralNoiseReducerTests
         for (int ch = 0; ch < channels; ch++)
         {
             float[] signal = Noise(count, sigma, ch + 30);
-            for (int i = 0; i < count; i++) input[i * channels + ch] = signal[i];
+            for (int i = 0; i < count; i++)
+                input[i * channels + ch] = signal[i];
         }
         var reducer = new SpectralNoiseReducer(SampleRate, channels);
         reducer.Write(input);
@@ -76,7 +82,11 @@ public class SpectralNoiseReducerTests
         reducer.Read(output, _ => s_default);
         double expected = sigma * sigma * reducer.FrameSize * 3 / 8;
         Assert.That(10 * Math.Log10(MeanNoise(reducer) / expected), Is.EqualTo(0).Within(1));
-        if (channels > 2) Assert.That(SpectralNoiseReducer.GetMinimumBias(400, channels), Is.LessThan(SpectralNoiseReducer.GetMinimumBias(400)));
+        if (channels > 2)
+            Assert.That(
+                SpectralNoiseReducer.GetMinimumBias(400, channels),
+                Is.LessThan(SpectralNoiseReducer.GetMinimumBias(400))
+            );
     }
 
     private const int SampleRate = 48000;
@@ -132,8 +142,10 @@ public class SpectralNoiseReducerTests
 
         var (output, _) = Run(noise, noise, s_default with { ReductionDb = reduction, SensitivityDb = 6 });
 
-        Assert.That(Decibels(Power(output, SampleRate, SampleRate * 4) / Power(noise, SampleRate, SampleRate * 4)),
-            Is.EqualTo(-reduction).Within(0.5));
+        Assert.That(
+            Decibels(Power(output, SampleRate, SampleRate * 4) / Power(noise, SampleRate, SampleRate * 4)),
+            Is.EqualTo(-reduction).Within(0.5)
+        );
     }
 
     [Test]
@@ -152,8 +164,9 @@ public class SpectralNoiseReducerTests
         {
             // Bursts last 200 ms of every 500 ms; compare their middles and the middles of the gaps.
             int start = burst * SampleRate / 2;
-            burstGain += ToneAmplitude(output, start + SampleRate / 20, SampleRate / 10)
-                         / ToneAmplitude(input, start + SampleRate / 20, SampleRate / 10);
+            burstGain +=
+                ToneAmplitude(output, start + SampleRate / 20, SampleRate / 10)
+                / ToneAmplitude(input, start + SampleRate / 20, SampleRate / 10);
             gapPower += Power(output, start + SampleRate * 3 / 10, start + SampleRate * 9 / 20);
             gapInput += Power(input, start + SampleRate * 3 / 10, start + SampleRate * 9 / 20);
         }
@@ -242,8 +255,10 @@ public class SpectralNoiseReducerTests
         // Frames centered before the change pass everything; their reach ends one frame earlier.
         int frame = reducer.FrameSize;
         Assert.That(output.AsSpan(0, change - frame).ToArray(), Is.EqualTo(noise.AsSpan(0, change - frame).ToArray()));
-        Assert.That(Decibels(Power(output, change + frame, noise.Length) / Power(noise, change + frame, noise.Length)),
-            Is.LessThan(-20));
+        Assert.That(
+            Decibels(Power(output, change + frame, noise.Length) / Power(noise, change + frame, noise.Length)),
+            Is.LessThan(-20)
+        );
         Assert.That(positions, Is.Ordered.Ascending);
         Assert.That(positions.Zip(positions.Skip(1), (a, b) => b - a), Is.All.EqualTo(reducer.HopSize));
     }
@@ -256,10 +271,11 @@ public class SpectralNoiseReducerTests
         float[] noise = Noise(SampleRate * 13, 0.05, 12);
         var reducer = new SpectralNoiseReducer(SampleRate);
         long change = SampleRate * 12 / reducer.HopSize * reducer.HopSize;
-        Func<long, NoiseReductionSettings> settingsAt = center => s_default with
-        {
-            AdaptationSeconds = center - reducer.FrameSize / 2 < change ? before : after
-        };
+        Func<long, NoiseReductionSettings> settingsAt = center =>
+            s_default with
+            {
+                AdaptationSeconds = center - reducer.FrameSize / 2 < change ? before : after,
+            };
         reducer.Reset(0, 0);
         reducer.Write(noise.SelectMany(sample => new[] { sample, sample }).ToArray());
         reducer.WritePadding(reducer.FrameSize * 2);
@@ -303,8 +319,10 @@ public class SpectralNoiseReducerTests
 
         // Replayed frames are not counted twice, so the floor evolves as in an uninterrupted stream.
         Assert.That(resumed.NoiseEstimate.ToArray(), Is.EqualTo(continuous.NoiseEstimate.ToArray()));
-        Assert.That(Decibels(Power(output, 0, output.Length) / Power(expected, resume, noise.Length)),
-            Is.EqualTo(0).Within(0.2));
+        Assert.That(
+            Decibels(Power(output, 0, output.Length) / Power(expected, resume, noise.Length)),
+            Is.EqualTo(0).Within(0.2)
+        );
     }
 
     [TestCase(0f)]
@@ -367,7 +385,10 @@ public class SpectralNoiseReducerTests
 
         long required = reducer.GetRequiredInputEnd(SampleRate);
         Assert.That(required, Is.GreaterThan(SampleRate));
-        Assert.That(() => Read(reducer, output, new float[SampleRate], _ => s_default), Throws.InvalidOperationException);
+        Assert.That(
+            () => Read(reducer, output, new float[SampleRate], _ => s_default),
+            Throws.InvalidOperationException
+        );
     }
 
     [Test]
@@ -407,12 +428,20 @@ public class SpectralNoiseReducerTests
     }
 
     private static (float[] Left, float[] Right) Run(
-        float[] left, float[] right, NoiseReductionSettings settings, int chunk = 4800, bool seed = true)
-        => Run(new SpectralNoiseReducer(SampleRate), left, right, settings, chunk, _ => settings, seed);
+        float[] left,
+        float[] right,
+        NoiseReductionSettings settings,
+        int chunk = 4800,
+        bool seed = true
+    ) => Run(new SpectralNoiseReducer(SampleRate), left, right, settings, chunk, _ => settings, seed);
 
     private static (float[] Left, float[] Right) Run(
-        SpectralNoiseReducer reducer, float[] left, float[] right, NoiseReductionSettings settings, int chunk)
-        => Run(reducer, left, right, settings, chunk, _ => settings);
+        SpectralNoiseReducer reducer,
+        float[] left,
+        float[] right,
+        NoiseReductionSettings settings,
+        int chunk
+    ) => Run(reducer, left, right, settings, chunk, _ => settings);
 
     private static (float[] Left, float[] Right) Run(
         SpectralNoiseReducer reducer,
@@ -421,7 +450,8 @@ public class SpectralNoiseReducerTests
         NoiseReductionSettings settings,
         int chunk,
         Func<long, NoiseReductionSettings> settingsAt,
-        bool seed = true)
+        bool seed = true
+    )
     {
         reducer.Reset(0, 0);
         var interleaved = new float[left.Length * 2];
@@ -448,7 +478,11 @@ public class SpectralNoiseReducerTests
     }
 
     private static void Read(
-        SpectralNoiseReducer reducer, Span<float> left, Span<float> right, Func<long, NoiseReductionSettings> settingsAt)
+        SpectralNoiseReducer reducer,
+        Span<float> left,
+        Span<float> right,
+        Func<long, NoiseReductionSettings> settingsAt
+    )
     {
         using var output = new AudioBuffer(SampleRate, 2, left.Length);
         reducer.Read(output, settingsAt);
@@ -492,8 +526,8 @@ public class SpectralNoiseReducerTests
         return data;
     }
 
-    private static float[] Interleave(float[] mono, int start, int count = int.MaxValue)
-        => mono.Skip(start).Take(count).SelectMany(sample => new[] { sample, sample }).ToArray();
+    private static float[] Interleave(float[] mono, int start, int count = int.MaxValue) =>
+        mono.Skip(start).Take(count).SelectMany(sample => new[] { sample, sample }).ToArray();
 
     private static double MeanNoise(SpectralNoiseReducer reducer)
     {
@@ -504,8 +538,7 @@ public class SpectralNoiseReducerTests
         return sum / (noise.Length - 16);
     }
 
-    internal static float[] Add(float[] first, float[] second)
-        => first.Zip(second, (a, b) => a + b).ToArray();
+    internal static float[] Add(float[] first, float[] second) => first.Zip(second, (a, b) => a + b).ToArray();
 
     internal static double Power(float[] data, int start, int end)
     {

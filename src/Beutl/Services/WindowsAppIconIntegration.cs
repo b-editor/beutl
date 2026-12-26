@@ -21,7 +21,11 @@ internal sealed partial class WindowsAppIconIntegration : IAppIconPlatformIntegr
 
     private static readonly ILogger s_logger = Log.CreateLogger<WindowsAppIconIntegration>();
     private static readonly EnumerationOptions s_topLevel = new() { IgnoreInaccessible = true };
-    private static readonly EnumerationOptions s_withSubfolders = new() { IgnoreInaccessible = true, RecurseSubdirectories = true };
+    private static readonly EnumerationOptions s_withSubfolders = new()
+    {
+        IgnoreInaccessible = true,
+        RecurseSubdirectories = true,
+    };
 
     private readonly string? _exePath;
     private readonly string _lightIconPath;
@@ -29,15 +33,21 @@ internal sealed partial class WindowsAppIconIntegration : IAppIconPlatformIntegr
     private readonly Action _notifyShell;
 
     public WindowsAppIconIntegration()
-        : this(OwnExePath(), Path.Combine(AppContext.BaseDirectory, "AppIcons", "logo-light.ico"),
-            UserShortcutFolders(), NotifyShell)
-    {
-    }
+        : this(
+            OwnExePath(),
+            Path.Combine(AppContext.BaseDirectory, "AppIcons", "logo-light.ico"),
+            UserShortcutFolders(),
+            NotifyShell
+        ) { }
 
     // exePath is the program whose shortcuts follow the icon; null leaves every shortcut alone. notifyShell runs once
     // after an Apply that rewrote a shortcut.
     internal WindowsAppIconIntegration(
-        string? exePath, string lightIconPath, IReadOnlyList<ShortcutFolder> folders, Action notifyShell)
+        string? exePath,
+        string lightIconPath,
+        IReadOnlyList<ShortcutFolder> folders,
+        Action notifyShell
+    )
     {
         _exePath = exePath is null ? null : Path.GetFullPath(exePath);
         _lightIconPath = Path.GetFullPath(lightIconPath);
@@ -55,7 +65,10 @@ internal sealed partial class WindowsAppIconIntegration : IAppIconPlatformIntegr
         // A shortcut that points at a missing file shows a blank icon.
         if (icon == AppIconVariant.Light && !File.Exists(_lightIconPath))
         {
-            s_logger.LogWarning("The light app icon {Path} is missing, so the shortcuts keep their icons.", _lightIconPath);
+            s_logger.LogWarning(
+                "The light app icon {Path} is missing, so the shortcuts keep their icons.",
+                _lightIconPath
+            );
             return;
         }
 
@@ -71,7 +84,10 @@ internal sealed partial class WindowsAppIconIntegration : IAppIconPlatformIntegr
                     continue;
 
                 shortcuts = Directory.GetFiles(
-                    folder.Path, "*.lnk", folder.IncludeSubfolders ? s_withSubfolders : s_topLevel);
+                    folder.Path,
+                    "*.lnk",
+                    folder.IncludeSubfolders ? s_withSubfolders : s_topLevel
+                );
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -99,8 +115,12 @@ internal sealed partial class WindowsAppIconIntegration : IAppIconPlatformIntegr
         if (failed is not null)
         {
             s_logger.LogWarning(
-                firstFailure, "Could not show the {Icon} app icon on {Count} shortcuts or folders: {Paths}",
-                icon, failed.Count, failed);
+                firstFailure,
+                "Could not show the {Icon} app icon on {Count} shortcuts or folders: {Paths}",
+                icon,
+                failed.Count,
+                failed
+            );
         }
 
         void Fail(string path, Exception ex)
@@ -142,33 +162,44 @@ internal sealed partial class WindowsAppIconIntegration : IAppIconPlatformIntegr
     {
         return path.Length != 0
             && string.Equals(
-                Path.GetFullPath(Environment.ExpandEnvironmentVariables(path)), fullPath,
-                StringComparison.OrdinalIgnoreCase);
+                Path.GetFullPath(Environment.ExpandEnvironmentVariables(path)),
+                fullPath,
+                StringComparison.OrdinalIgnoreCase
+            );
     }
 
     // The running Beutl.exe. Started as `dotnet Beutl.dll`, the process is dotnet.exe, whose shortcuts are not Beutl's.
     private static string? OwnExePath()
     {
         string? path = Environment.ProcessPath;
-        return path is not null
+        return
+            path is not null
             && string.Equals(
-                Path.GetDirectoryName(path), Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory),
-                StringComparison.OrdinalIgnoreCase)
+                Path.GetDirectoryName(path),
+                Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory),
+                StringComparison.OrdinalIgnoreCase
+            )
             ? path
             : null;
     }
 
     // The current user's Start menu programs, desktop and pinned taskbar buttons.
     private static ShortcutFolder[] UserShortcutFolders() =>
-    [
-        new(Environment.GetFolderPath(Environment.SpecialFolder.Programs), IncludeSubfolders: true),
-        new(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), IncludeSubfolders: false),
-        new(
-            Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar"),
-            IncludeSubfolders: false),
-    ];
+        [
+            new(Environment.GetFolderPath(Environment.SpecialFolder.Programs), IncludeSubfolders: true),
+            new(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), IncludeSubfolders: false),
+            new(
+                Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "Microsoft",
+                    "Internet Explorer",
+                    "Quick Launch",
+                    "User Pinned",
+                    "TaskBar"
+                ),
+                IncludeSubfolders: false
+            ),
+        ];
 
     private static void NotifyShell() => SHChangeNotify(ShcneAssocChanged, ShcnfIdList, 0, 0);
 

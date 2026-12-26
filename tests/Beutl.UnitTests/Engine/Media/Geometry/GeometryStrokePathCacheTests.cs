@@ -22,8 +22,11 @@ public sealed class GeometryStrokePathCacheTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(first, Is.EqualTo(new Rect(-2, -2, 104, 54)));
-            Assert.That(second, Is.EqualTo(new Rect(-10, -10, 120, 70)),
-                "keying the cache on GetOriginal() reads null for both detached pens and serves the thin stroke");
+            Assert.That(
+                second,
+                Is.EqualTo(new Rect(-10, -10, 120, 70)),
+                "keying the cache on GetOriginal() reads null for both detached pens and serves the thin stroke"
+            );
         }
     }
 
@@ -89,20 +92,16 @@ public sealed class GeometryStrokePathCacheTests
 
     private static Geometry.Resource CreateAttachedEllipse()
     {
-        return new EllipseGeometry
-        {
-            Width = { Value = 100 },
-            Height = { Value = 50 },
-        }.ToResource(CompositionContext.Default);
+        return new EllipseGeometry { Width = { Value = 100 }, Height = { Value = 50 } }.ToResource(
+            CompositionContext.Default
+        );
     }
 
     private static Pen.Resource CreateAttachedPen(float thickness)
     {
-        return new Pen
-        {
-            Brush = { Value = Brushes.Black },
-            Thickness = { Value = thickness },
-        }.ToResource(CompositionContext.Default);
+        return new Pen { Brush = { Value = Brushes.Black }, Thickness = { Value = thickness } }.ToResource(
+            CompositionContext.Default
+        );
     }
 
     private static Pen.Resource CreateDetachedPen(float thickness)

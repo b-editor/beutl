@@ -29,13 +29,14 @@ public sealed class CommandPaletteViewModel : IDisposable
     private bool _disposed;
 
     public CommandPaletteViewModel(CommandPaletteService service, EditorService editorService)
-        : this(service, editorService, editorService.SelectedTabItem)
-    {
-    }
+        : this(service, editorService, editorService.SelectedTabItem) { }
 
     // shownTab is the tab of the window that has the palette, as the service has it.
     public CommandPaletteViewModel(
-        CommandPaletteService service, EditorService editorService, IReadOnlyReactiveProperty<EditorTabItem?> shownTab)
+        CommandPaletteService service,
+        EditorService editorService,
+        IReadOnlyReactiveProperty<EditorTabItem?> shownTab
+    )
     {
         _service = service;
         Notifications = editorService.AppServices.GetRequiredService<INotificationService>();
@@ -121,10 +122,9 @@ public sealed class CommandPaletteViewModel : IDisposable
 
         // 同じハンドラーから複数のコマンドが来る場合 StateChanged の observable は同一インスタンスになるため
         // Distinct で重複購読を避ける。通知時はバースト抑止のため軽くスロットリングして RefreshFiltered する。
-        foreach (IObservable<Unit> observable in _snapshot
-            .Select(c => c.StateChanged)
-            .OfType<IObservable<Unit>>()
-            .Distinct())
+        foreach (
+            IObservable<Unit> observable in _snapshot.Select(c => c.StateChanged).OfType<IObservable<Unit>>().Distinct()
+        )
         {
             CoalesceStateChanges(observable)
                 .ObserveOnUIDispatcher()
@@ -158,7 +158,8 @@ public sealed class CommandPaletteViewModel : IDisposable
             IDisposable subscription = source.Subscribe(
                 _ =>
                 {
-                    if (Interlocked.Exchange(ref pending, 1) != 0) return;
+                    if (Interlocked.Exchange(ref pending, 1) != 0)
+                        return;
                     // 予約より先に器を差し替え、予約の代入が窓より遅れても次の窓のタイマーを取り消さないようにする。
                     var window = new SingleAssignmentDisposable();
                     timer.Disposable = window;
@@ -172,7 +173,8 @@ public sealed class CommandPaletteViewModel : IDisposable
                 observer.OnError,
                 // 完了は流さない。流すとタイマーごと購読が破棄され、窓の途中の再評価が落ちる。
                 // 購読は RebuildSnapshot と ReleaseCommands で破棄される。
-                () => { });
+                () => { }
+            );
             return new CompositeDisposable(subscription, timer);
         });
     }
@@ -259,9 +261,7 @@ public sealed class CommandPaletteViewModel : IDisposable
                 Hide();
             await operation;
         }
-        catch (OperationCanceledException) when (interaction.CancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (interaction.CancellationToken.IsCancellationRequested) { }
         finally
         {
             if (ReferenceEquals(_interaction, interaction))
@@ -277,16 +277,24 @@ public sealed class CommandPaletteViewModel : IDisposable
 
     internal async Task<object?> RequestPromptAsync(
         CommandPaletteInteractionSession interaction,
-        Func<CommandPalettePromptViewModel> createPrompt, string value, CancellationToken cancellationToken)
+        Func<CommandPalettePromptViewModel> createPrompt,
+        string value,
+        CancellationToken cancellationToken
+    )
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
             return await Dispatcher.UIThread.InvokeAsync(() =>
-                RequestPromptAsync(interaction, createPrompt, value, cancellationToken));
+                RequestPromptAsync(interaction, createPrompt, value, cancellationToken)
+            );
         }
 
-        if (_disposed || !ReferenceEquals(_interaction, interaction)
-            || interaction.CancellationToken.IsCancellationRequested || cancellationToken.IsCancellationRequested)
+        if (
+            _disposed
+            || !ReferenceEquals(_interaction, interaction)
+            || interaction.CancellationToken.IsCancellationRequested
+            || cancellationToken.IsCancellationRequested
+        )
             return null;
 
         if (Prompt.Value is { IsCompleted: false })
@@ -296,18 +304,25 @@ public sealed class CommandPaletteViewModel : IDisposable
         SetPrompt(prompt);
         ReleaseCommands();
         Query.Value = value;
-        if (!ReferenceEquals(_interaction, interaction) || !ReferenceEquals(Prompt.Value, prompt)
-            || !TryUpdatePrompt(prompt, value))
+        if (
+            !ReferenceEquals(_interaction, interaction)
+            || !ReferenceEquals(Prompt.Value, prompt)
+            || !TryUpdatePrompt(prompt, value)
+        )
             return null;
         IsOpen.Value = true;
 
         using CancellationTokenRegistration registration = cancellationToken.Register(() =>
             Dispatcher.UIThread.Post(() =>
             {
-                if (ReferenceEquals(_interaction, interaction) && ReferenceEquals(Prompt.Value, prompt)
-                    && !prompt.IsCompleted)
+                if (
+                    ReferenceEquals(_interaction, interaction)
+                    && ReferenceEquals(Prompt.Value, prompt)
+                    && !prompt.IsCompleted
+                )
                     Close();
-            }));
+            })
+        );
         object? answer = await prompt.Completion;
         HideAfterAnsweredPrompt(prompt);
         return answer;
@@ -319,11 +334,14 @@ public sealed class CommandPaletteViewModel : IDisposable
     // a project, committing) must not leave the answered prompt on screen; a later request reopens it.
     private void HideAfterAnsweredPrompt(CommandPalettePromptViewModel prompt)
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (ReferenceEquals(Prompt.Value, prompt) && IsOpen.Value)
-                Hide();
-        }, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (ReferenceEquals(Prompt.Value, prompt) && IsOpen.Value)
+                    Hide();
+            },
+            DispatcherPriority.Background
+        );
     }
 
     private bool TryUpdatePrompt(CommandPalettePromptViewModel prompt, string value)
@@ -369,12 +387,12 @@ public sealed class CommandPaletteViewModel : IDisposable
             return;
         }
 
-        int currentIndex = SelectedCommand.Value is { } current
-            ? _filteredCommands.IndexOf(current)
-            : -1;
+        int currentIndex = SelectedCommand.Value is { } current ? _filteredCommands.IndexOf(current) : -1;
         int next = currentIndex + delta;
-        if (next < 0) next = 0;
-        if (next >= _filteredCommands.Count) next = _filteredCommands.Count - 1;
+        if (next < 0)
+            next = 0;
+        if (next >= _filteredCommands.Count)
+            next = _filteredCommands.Count - 1;
         SelectedCommand.Value = _filteredCommands[next];
     }
 
@@ -402,7 +420,8 @@ public sealed class CommandPaletteViewModel : IDisposable
     // RebuildSnapshot で購読した StateChanged 通知 (s_stateChangeThrottle 経由) でも再評価される。
     private void RefreshFiltered()
     {
-        if (_interaction is not null) return;
+        if (_interaction is not null)
+            return;
         string query = Query.Value?.Trim() ?? string.Empty;
 
         var matches = new List<CommandPaletteItemViewModel>();
@@ -427,14 +446,18 @@ public sealed class CommandPaletteViewModel : IDisposable
             matches.Add(new CommandPaletteItemViewModel(command, isEnabled, relevance));
         }
 
-        matches.Sort((a, b) =>
-        {
-            int byRelevance = b.Relevance.CompareTo(a.Relevance);
-            if (byRelevance != 0) return byRelevance;
-            int byEnabled = b.IsEnabled.CompareTo(a.IsEnabled);
-            if (byEnabled != 0) return byEnabled;
-            return string.Compare(a.DisplayName, b.DisplayName, StringComparison.CurrentCultureIgnoreCase);
-        });
+        matches.Sort(
+            (a, b) =>
+            {
+                int byRelevance = b.Relevance.CompareTo(a.Relevance);
+                if (byRelevance != 0)
+                    return byRelevance;
+                int byEnabled = b.IsEnabled.CompareTo(a.IsEnabled);
+                if (byEnabled != 0)
+                    return byEnabled;
+                return string.Compare(a.DisplayName, b.DisplayName, StringComparison.CurrentCultureIgnoreCase);
+            }
+        );
 
         ApplyFilteredCommands(matches);
         HasNoResults.Value = _filteredCommands.Count == 0 && !string.IsNullOrEmpty(query);
@@ -452,8 +475,7 @@ public sealed class CommandPaletteViewModel : IDisposable
         {
             CommandPaletteItemViewModel existing = _filteredCommands[i];
             CommandPaletteItemViewModel candidate = next[i];
-            if (!ReferenceEquals(existing.Command, candidate.Command)
-                || existing.IsEnabled != candidate.IsEnabled)
+            if (!ReferenceEquals(existing.Command, candidate.Command) || existing.IsEnabled != candidate.IsEnabled)
             {
                 _filteredCommands[i] = candidate;
             }
@@ -485,15 +507,19 @@ public sealed class CommandPaletteViewModel : IDisposable
         PaletteSearchText english = command.EnglishSearchText;
         (string Text, int BaseScore)[] texts =
         [
-            (SearchWords.Fold(command.DisplayName), 100), (SearchWords.Fold(english.DisplayName), 100),
-            (SearchWords.Fold(command.Description), 60), (SearchWords.Fold(english.Description), 60),
-            (SearchWords.Fold(command.CategoryName), 40), (SearchWords.Fold(english.CategoryName), 40),
+            (SearchWords.Fold(command.DisplayName), 100),
+            (SearchWords.Fold(english.DisplayName), 100),
+            (SearchWords.Fold(command.Description), 60),
+            (SearchWords.Fold(english.Description), 60),
+            (SearchWords.Fold(command.CategoryName), 40),
+            (SearchWords.Fold(english.CategoryName), 40),
         ];
         int Best(string needle) => texts.Max(text => ScoreText(text.Text, needle, text.BaseScore));
 
         int phrase = Best(SearchWords.Fold(query));
         string[] words = SearchWords.Parse(query).Words;
-        if (phrase >= 0 || words.Length < 2) return phrase;
+        if (phrase >= 0 || words.Length < 2)
+            return phrase;
 
         // The words apart rank below the typed phrase anywhere, and by their weakest.
         int weakest = words.Min(Best);
@@ -503,7 +529,8 @@ public sealed class CommandPaletteViewModel : IDisposable
     private static int ScoreText(string haystack, string needle, int baseScore)
     {
         int idx = haystack.IndexOf(needle, StringComparison.Ordinal);
-        if (idx < 0 || haystack.Length == 0) return -1;
+        if (idx < 0 || haystack.Length == 0)
+            return -1;
 
         int score = baseScore;
         if (idx == 0)

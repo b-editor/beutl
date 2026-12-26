@@ -70,7 +70,9 @@ public sealed class OutputBatchUiTests
         {
             OutputPickerFlyoutPresenter presenter = OpenPicker(window, view);
             ListBox profileList = ListOf(presenter, "PART_ProfileListBox");
-            profileList.SelectedItem = presenter.ProfileItems!.Single(item => ReferenceEquals(item.UserData, tab.Items[0]));
+            profileList.SelectedItem = presenter.ProfileItems!.Single(item =>
+                ReferenceEquals(item.UserData, tab.Items[0])
+            );
             HeadlessTestHelpers.Render();
             PinnableLibraryItem? selected = presenter.SelectedProfile;
             Assert.Multiple(() =>
@@ -191,8 +193,10 @@ public sealed class OutputBatchUiTests
             {
                 Assert.That(presenter.ProfileItems![0].UserData, Is.SameAs(target));
                 Assert.That(CheckBoxOf(presenter, target).IsChecked, Is.True);
-                Assert.That(VisibleCheckBoxes(presenter, "PART_ProfileListBox").Count(box => box.IsChecked == true),
-                    Is.EqualTo(1));
+                Assert.That(
+                    VisibleCheckBoxes(presenter, "PART_ProfileListBox").Count(box => box.IsChecked == true),
+                    Is.EqualTo(1)
+                );
             });
 
             ClickWhereShown(window, CheckBoxOf(presenter, target));
@@ -332,8 +336,11 @@ public sealed class OutputBatchUiTests
             Control toolBar = view.FindControl<Control>("ToolBar")!;
             ContentControl content = view.FindControl<ContentControl>("contentControl")!;
             double idleTop = TopOf(content, view);
-            Assert.That(idleTop, Is.EqualTo(BottomOf(toolBar, view)).Within(0.01),
-                "Nothing takes room between the toolbar and the form while no run is going.");
+            Assert.That(
+                idleTop,
+                Is.EqualTo(BottomOf(toolBar, view)).Within(0.01),
+                "Nothing takes room between the toolbar and the form while no run is going."
+            );
 
             ClickWhereShown(window, view.FindControl<Button>("ExportCheckedButton")!);
             await contexts[0].Started.WaitAsync(s_timeout);
@@ -342,8 +349,11 @@ public sealed class OutputBatchUiTests
             Assert.Multiple(() =>
             {
                 Assert.That(view.FindControl<Button>("StopExportingButton")!.IsEffectivelyVisible, Is.True);
-                Assert.That(TopOf(content, view), Is.EqualTo(BottomOf(toolBar, view)).Within(0.01),
-                    "Nothing takes room between the toolbar and the form during a run.");
+                Assert.That(
+                    TopOf(content, view),
+                    Is.EqualTo(BottomOf(toolBar, view)).Within(0.01),
+                    "Nothing takes room between the toolbar and the form during a run."
+                );
                 Assert.That(TopOf(content, view), Is.EqualTo(idleTop).Within(0.01), "A run must not move the form.");
             });
         }
@@ -363,7 +373,8 @@ public sealed class OutputBatchUiTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("batch-ui-width");
         using var tab = new OutputTabViewModel(editor);
         // Two profiles for a first run, and ten more for a second one that reaches two digits.
-        FakeOutputContext[] contexts = Enumerable.Range(1, 12)
+        FakeOutputContext[] contexts = Enumerable
+            .Range(1, 12)
             .Select(number => new FakeOutputContext($"profile-{number:00}"))
             .ToArray();
         OutputProfileItem[] items = contexts.Select(context => AddChecked(tab, editor, context)).ToArray();
@@ -412,10 +423,16 @@ public sealed class OutputBatchUiTests
             Assert.Multiple(() =>
             {
                 Assert.That(states.Select(state => state.Text), Is.EqualTo(new[] { "2", "1/2", "10", "1/10" }));
-                Assert.That(states.Select(state => state.Width), Is.All.EqualTo(states[0].Width),
-                    "Export and Stop have one width, whatever they show.");
-                Assert.That(states.Select(state => state.NameWidth), Is.All.EqualTo(states[0].NameWidth),
-                    "The profile name beside them keeps its room.");
+                Assert.That(
+                    states.Select(state => state.Width),
+                    Is.All.EqualTo(states[0].Width),
+                    "Export and Stop have one width, whatever they show."
+                );
+                Assert.That(
+                    states.Select(state => state.NameWidth),
+                    Is.All.EqualTo(states[0].NameWidth),
+                    "The profile name beside them keeps its room."
+                );
             });
         }
         finally
@@ -482,7 +499,12 @@ public sealed class OutputBatchUiTests
     private static (Window Window, OutputTabView View) Show(OutputTabViewModel tab)
     {
         var view = new OutputTabView { DataContext = tab };
-        var window = new Window { Content = view, Width = 380, Height = 640 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 380,
+            Height = 640,
+        };
         window.Show();
         HeadlessTestHelpers.Render();
         return (window, view);
@@ -501,37 +523,48 @@ public sealed class OutputBatchUiTests
         OutputPickerFlyoutPresenter presenter = PickerOf(window)
             ?? throw new AssertionException("The profile picker did not open.");
         HeadlessTestHelpers.Render(2);
-        ClickWhereShown(window, presenter.GetVisualDescendants().OfType<ToggleButton>()
-            .Single(button => button.Name == "ProfilesTabButton"));
+        ClickWhereShown(
+            window,
+            presenter.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "ProfilesTabButton")
+        );
         Assert.That(presenter.ShowPresets, Is.False);
         HeadlessTestHelpers.Render(2);
         return presenter;
     }
 
-    private static ListBox ListOf(OutputPickerFlyoutPresenter presenter, string name)
-        => presenter.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == name);
+    private static ListBox ListOf(OutputPickerFlyoutPresenter presenter, string name) =>
+        presenter.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == name);
 
-    private static OutputPickerFlyoutPresenter? PickerOf(Window window)
-        => window.OpenedPopups.Select(popup => popup.Child).OfType<OutputPickerFlyoutPresenter>().SingleOrDefault();
+    private static OutputPickerFlyoutPresenter? PickerOf(Window window) =>
+        window.OpenedPopups.Select(popup => popup.Child).OfType<OutputPickerFlyoutPresenter>().SingleOrDefault();
 
-    private static CheckBox[] CheckBoxesIn(OutputPickerFlyoutPresenter presenter, string listName)
-        => ListOf(presenter, listName)
-            .GetVisualDescendants().OfType<CheckBox>()
+    private static CheckBox[] CheckBoxesIn(OutputPickerFlyoutPresenter presenter, string listName) =>
+        ListOf(presenter, listName)
+            .GetVisualDescendants()
+            .OfType<CheckBox>()
             .Where(box => box.Name == "CheckButton")
             .ToArray();
 
-    private static CheckBox[] VisibleCheckBoxes(OutputPickerFlyoutPresenter presenter, string listName)
-        => CheckBoxesIn(presenter, listName).Where(box => box.IsEffectivelyVisible).ToArray();
+    private static CheckBox[] VisibleCheckBoxes(OutputPickerFlyoutPresenter presenter, string listName) =>
+        CheckBoxesIn(presenter, listName).Where(box => box.IsEffectivelyVisible).ToArray();
 
-    private static CheckBox CheckBoxOf(OutputPickerFlyoutPresenter presenter, OutputProfileItem profile)
-        => VisibleCheckBoxes(presenter, "PART_ProfileListBox")
+    private static CheckBox CheckBoxOf(OutputPickerFlyoutPresenter presenter, OutputProfileItem profile) =>
+        VisibleCheckBoxes(presenter, "PART_ProfileListBox")
             .Single(box => box.DataContext is PinnableLibraryItem item && ReferenceEquals(item.UserData, profile));
 
-    private static ToggleButton ToggleButtonOf(OutputPickerFlyoutPresenter presenter, OutputProfileItem profile, string name)
-        => presenter.GetVisualDescendants().OfType<ToggleButton>()
-            .Single(button => button.Name == name
-                              && button.DataContext is PinnableLibraryItem item
-                              && ReferenceEquals(item.UserData, profile));
+    private static ToggleButton ToggleButtonOf(
+        OutputPickerFlyoutPresenter presenter,
+        OutputProfileItem profile,
+        string name
+    ) =>
+        presenter
+            .GetVisualDescendants()
+            .OfType<ToggleButton>()
+            .Single(button =>
+                button.Name == name
+                && button.DataContext is PinnableLibraryItem item
+                && ReferenceEquals(item.UserData, profile)
+            );
 
     // Renders until the control is what a click at its center reaches, then clicks there.
     private static void ClickWhereShown(Window window, Control control)
@@ -548,10 +581,11 @@ public sealed class OutputBatchUiTests
     private static bool IsHit(Window window, Control control)
     {
         TopLevel? topLevel = TopLevel.GetTopLevel(control);
-        if (topLevel == null) return false;
+        if (topLevel == null)
+            return false;
         Point center = HeadlessTestHelpers.Center(control, topLevel);
         return topLevel.InputHitTest(center) is Visual hit
-               && (ReferenceEquals(hit, control) || hit.GetVisualAncestors().Contains(control));
+            && (ReferenceEquals(hit, control) || hit.GetVisualAncestors().Contains(control));
     }
 
     private static FAMenuFlyoutItem OpenMoreMenuItem(Window window, OutputTabView view)
@@ -559,7 +593,8 @@ public sealed class OutputBatchUiTests
         Button more = view.FindControl<Button>("MoreButton")!;
         ClickWhereShown(window, more);
         HeadlessTestHelpers.Render(2);
-        return ((FAMenuFlyout)more.Flyout!).Items.OfType<FAMenuFlyoutItem>()
+        return ((FAMenuFlyout)more.Flyout!)
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Text == Strings.Output_StopAfterCurrentProfile);
     }
 
@@ -570,14 +605,14 @@ public sealed class OutputBatchUiTests
     }
 
     // The Stop button's tip: the command, and under it what the run is exporting.
-    private static string StopTip(int number, int count, string name)
-        => $"{Strings.Output_StopExporting}\n{Format(Strings.Output_ExportingProfile, number, count, name)}";
+    private static string StopTip(int number, int count, string name) =>
+        $"{Strings.Output_StopExporting}\n{Format(Strings.Output_ExportingProfile, number, count, name)}";
 
-    private static double TopOf(Visual visual, Visual relativeTo)
-        => visual.TranslatePoint(default, relativeTo)!.Value.Y;
+    private static double TopOf(Visual visual, Visual relativeTo) =>
+        visual.TranslatePoint(default, relativeTo)!.Value.Y;
 
-    private static double BottomOf(Visual visual, Visual relativeTo)
-        => TopOf(visual, relativeTo) + visual.Bounds.Height;
+    private static double BottomOf(Visual visual, Visual relativeTo) =>
+        TopOf(visual, relativeTo) + visual.Bounds.Height;
 
     private static OutputProfileItem AddChecked(OutputTabViewModel tab, EditViewModel editor, FakeOutputContext context)
     {
@@ -610,17 +645,20 @@ public sealed class OutputBatchUiTests
         }
     }
 
-    private static bool[] SavedChecks(EditViewModel editor)
-        => JsonNode.Parse(File.ReadAllText(ProfilePath(editor)))!.AsArray()
-            .Select(entry => entry!.AsObject().TryGetPropertyValue("Checked", out JsonNode? value)
-                             && value!.GetValue<bool>())
+    private static bool[] SavedChecks(EditViewModel editor) =>
+        JsonNode
+            .Parse(File.ReadAllText(ProfilePath(editor)))!
+            .AsArray()
+            .Select(entry =>
+                entry!.AsObject().TryGetPropertyValue("Checked", out JsonNode? value) && value!.GetValue<bool>()
+            )
             .ToArray();
 
-    private static string ProfilePath(EditViewModel editor)
-        => Path.Combine(TestShell.ProjectRoot(editor), EditorConstants.BeutlFolder, "output-profile.json");
+    private static string ProfilePath(EditViewModel editor) =>
+        Path.Combine(TestShell.ProjectRoot(editor), EditorConstants.BeutlFolder, "output-profile.json");
 
-    private static string Format(string format, params object[] args)
-        => string.Format(CultureInfo.CurrentCulture, format, args);
+    private static string Format(string format, params object[] args) =>
+        string.Format(CultureInfo.CurrentCulture, format, args);
 
     private sealed class TestCoreObject : CoreObject;
 
@@ -635,7 +673,8 @@ public sealed class OutputBatchUiTests
             IEditorContext editorContext,
             IOutputContext context,
             IOutputExecutionController execution,
-            [NotNullWhen(true)] out Control? control)
+            [NotNullWhen(true)] out Control? control
+        )
         {
             control = new Border();
             return true;
@@ -643,7 +682,8 @@ public sealed class OutputBatchUiTests
 
         public override bool TryCreateContext(
             IEditorContext editorContext,
-            [NotNullWhen(true)] out IOutputContext? context)
+            [NotNullWhen(true)] out IOutputContext? context
+        )
         {
             context = null;
             return false;
@@ -658,10 +698,8 @@ public sealed class OutputBatchUiTests
 
         public OutputExtension Extension => FakeOutputExtension.Instance;
 
-        public CoreObject Object { get; } = new TestCoreObject
-        {
-            Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"{name}.scene"))
-        };
+        public CoreObject Object { get; } =
+            new TestCoreObject { Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"{name}.scene")) };
 
         public IReactiveProperty<string> Name { get; } = new ReactivePropertySlim<string>(name);
 
@@ -681,16 +719,10 @@ public sealed class OutputBatchUiTests
             return _finish.Task.WaitAsync(cancellationToken);
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
     }
 }

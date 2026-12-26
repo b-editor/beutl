@@ -24,10 +24,12 @@ public sealed class OutputPickerFlyout(OutputPickerViewModel viewModel)
             MoreMenuRequested?.Invoke(this, new MoreMenuRequestedArgs(item, anchor));
 
         // The check boxes come from Beutl.Controls' item template, which cannot name a usage feature itself.
-        pfp.Styles.Add(new Style(x => x.OfType<CheckBox>().Name("CheckButton"))
-        {
-            Setters = { new Setter(UsageTracking.FeatureProperty, "Output.CheckProfile") }
-        });
+        pfp.Styles.Add(
+            new Style(x => x.OfType<CheckBox>().Name("CheckButton"))
+            {
+                Setters = { new Setter(UsageTracking.FeatureProperty, "Output.CheckProfile") },
+            }
+        );
 
         pfp.ProfileItems = ViewModel.ProfileItems;
         pfp.PresetItems = ViewModel.PresetItems;

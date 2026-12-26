@@ -40,7 +40,10 @@ public class RenderTargetThreadAffinityTests
             entered.Set();
             target.Dispose();
         })
-        { IsBackground = true, Name = "dispose-probe" };
+        {
+            IsBackground = true,
+            Name = "dispose-probe",
+        };
 
         try
         {
@@ -55,11 +58,17 @@ public class RenderTargetThreadAffinityTests
             // observation below and let an inline release pass unnoticed.
             disposer.Start();
             Assert.That(entered.Wait(TimeSpan.FromSeconds(30)), Is.True);
-            Assert.That(WaitUntilBlocked(disposer), Is.True,
-                "Dispose never blocked while the owning render thread was occupied");
+            Assert.That(
+                WaitUntilBlocked(disposer),
+                Is.True,
+                "Dispose never blocked while the owning render thread was occupied"
+            );
 
-            Assert.That(surface.Handle, Is.Not.EqualTo(IntPtr.Zero),
-                "the surface was released while the render thread was blocked, so Dispose released it on the calling thread");
+            Assert.That(
+                surface.Handle,
+                Is.Not.EqualTo(IntPtr.Zero),
+                "the surface was released while the render thread was blocked, so Dispose released it on the calling thread"
+            );
         }
         finally
         {
@@ -67,7 +76,11 @@ public class RenderTargetThreadAffinityTests
         }
 
         Assert.That(disposer.Join(TimeSpan.FromSeconds(30)), Is.True);
-        Assert.That(surface.Handle, Is.EqualTo(IntPtr.Zero), "the surface should be released once the render thread is free");
+        Assert.That(
+            surface.Handle,
+            Is.EqualTo(IntPtr.Zero),
+            "the surface should be released once the render thread is free"
+        );
         Assert.That(target.IsDisposed, Is.True);
     }
 
@@ -95,17 +108,27 @@ public class RenderTargetThreadAffinityTests
             GC.Collect();
             GC.WaitForPendingFinalizers();
 
-            Assert.That(abandoned!.TryGetTarget(out surface), Is.True, "the target's finalizer never queued the release");
-            Assert.That(surface!.Handle, Is.Not.EqualTo(IntPtr.Zero),
-                "the surface was released while the render thread was blocked, so a finalizer released it on its own thread");
+            Assert.That(
+                abandoned!.TryGetTarget(out surface),
+                Is.True,
+                "the target's finalizer never queued the release"
+            );
+            Assert.That(
+                surface!.Handle,
+                Is.Not.EqualTo(IntPtr.Zero),
+                "the surface was released while the render thread was blocked, so a finalizer released it on its own thread"
+            );
         }
         finally
         {
             release.Set();
         }
 
-        Assert.That(WaitUntilReleased(surface), Is.True,
-            "the queued release should still run once the render thread drains it");
+        Assert.That(
+            WaitUntilReleased(surface),
+            Is.True,
+            "the queued release should still run once the render thread drains it"
+        );
     }
 
     // Out of the caller's frame, so that nothing on its stack keeps the target alive.
@@ -138,18 +161,27 @@ public class RenderTargetThreadAffinityTests
 
             Task dispose = Task.Run(target.Dispose);
 
-            Assert.That(dispose.Wait(TimeSpan.FromSeconds(30)), Is.True,
-                "Dispose must stop waiting on a busy dispatcher instead of blocking its caller indefinitely");
-            Assert.That(surface.Handle, Is.Not.EqualTo(IntPtr.Zero),
-                "giving up must leave the release queued, not run it on the calling thread while the render thread is live");
+            Assert.That(
+                dispose.Wait(TimeSpan.FromSeconds(30)),
+                Is.True,
+                "Dispose must stop waiting on a busy dispatcher instead of blocking its caller indefinitely"
+            );
+            Assert.That(
+                surface.Handle,
+                Is.Not.EqualTo(IntPtr.Zero),
+                "giving up must leave the release queued, not run it on the calling thread while the render thread is live"
+            );
         }
         finally
         {
             release.Set();
         }
 
-        Assert.That(WaitUntilReleased(surface), Is.True,
-            "the queued release should still run once the render thread drains it");
+        Assert.That(
+            WaitUntilReleased(surface),
+            Is.True,
+            "the queued release should still run once the render thread drains it"
+        );
     }
 
     [Test]
@@ -171,13 +203,12 @@ public class RenderTargetThreadAffinityTests
             });
             Assert.That(occupied.Wait(TimeSpan.FromSeconds(5)), Is.True);
 
-            caller = Task.Run(() => GpuResourceRelease.Run(
-                dispatcher,
-                () => Interlocked.Increment(ref executions)));
+            caller = Task.Run(() => GpuResourceRelease.Run(dispatcher, () => Interlocked.Increment(ref executions)));
             Assert.That(
                 SpinWait.SpinUntil(() => caller.IsCompleted, TimeSpan.FromSeconds(10)),
                 Is.True,
-                "Run did not return after its bounded wait");
+                "Run did not return after its bounded wait"
+            );
             Assert.That(executions, Is.Zero);
 
             dispatcher.Shutdown();
@@ -204,7 +235,8 @@ public class RenderTargetThreadAffinityTests
     public void Repeated_canvas_dispose_behind_a_busy_owning_thread_queues_one_cleanup()
     {
         ImmediateCanvas canvas = RenderThread.Dispatcher.Invoke(() =>
-            new ImmediateCanvas(RenderTarget.CreateNull(4, 4), RenderIntent.Preview, 1f, 1f, new Size(4, 4)));
+            new ImmediateCanvas(RenderTarget.CreateNull(4, 4), RenderIntent.Preview, 1f, 1f, new Size(4, 4))
+        );
         using var occupied = new ManualResetEventSlim(false);
         using var release = new ManualResetEventSlim(false);
 
@@ -221,8 +253,11 @@ public class RenderTargetThreadAffinityTests
             Assert.That(canvas.IsDisposed, Is.False, "precondition: the first Dispose left the cleanup queued");
 
             // A guard on IsDisposed alone would queue a rival cleanup and block for the full deadline.
-            Assert.That(Task.Run(canvas.Dispose).Wait(TimeSpan.FromSeconds(1)), Is.True,
-                "a second Dispose must be turned away immediately, not queue another cleanup");
+            Assert.That(
+                Task.Run(canvas.Dispose).Wait(TimeSpan.FromSeconds(1)),
+                Is.True,
+                "a second Dispose must be turned away immediately, not queue another cleanup"
+            );
         }
         finally
         {
@@ -243,22 +278,24 @@ public class RenderTargetThreadAffinityTests
         var completed = false;
 
         Task caller = Task.Run(() => GpuResourceRelease.Run(RenderThread.Dispatcher, () =>
-        {
-            started.Set();
-            finish.Wait(TimeSpan.FromSeconds(60));
-            completed = true;
-        }));
+            {
+                started.Set();
+                finish.Wait(TimeSpan.FromSeconds(60));
+                completed = true;
+            }));
 
         try
         {
             // A caller the pool never scheduled satisfies the assertion below just as well.
-            Assert.That(started.Wait(TimeSpan.FromSeconds(30)), Is.True,
-                "the render thread never started the release");
+            Assert.That(started.Wait(TimeSpan.FromSeconds(30)), Is.True, "the render thread never started the release");
 
             // Under the finally: a failure would otherwise leave the shared render dispatcher
             // blocked in the callback and take out every later test.
-            Assert.That(caller.Wait(TimeSpan.FromSeconds(8)), Is.False,
-                "Run returned while the release it started was still executing");
+            Assert.That(
+                caller.Wait(TimeSpan.FromSeconds(8)),
+                Is.False,
+                "Run returned while the release it started was still executing"
+            );
         }
         finally
         {
@@ -286,10 +323,14 @@ public class RenderTargetThreadAffinityTests
             Assert.That(occupied.Wait(TimeSpan.FromSeconds(30)), Is.True);
 
             Task caller = Task.Run(() =>
-                result = GpuResourceRelease.RunRequired(RenderThread.Dispatcher, static () => 42));
+                result = GpuResourceRelease.RunRequired(RenderThread.Dispatcher, static () => 42)
+            );
 
-            Assert.That(caller.Wait(TimeSpan.FromSeconds(6)), Is.False,
-                "a live but busy dispatcher must not turn a valid queued operation into a timeout");
+            Assert.That(
+                caller.Wait(TimeSpan.FromSeconds(6)),
+                Is.False,
+                "a live but busy dispatcher must not turn a valid queued operation into a timeout"
+            );
             release.Set();
             Assert.That(caller.Wait(TimeSpan.FromSeconds(30)), Is.True);
             Assert.That(result, Is.EqualTo(42));
@@ -315,17 +356,22 @@ public class RenderTargetThreadAffinityTests
             });
             Assert.That(occupied.Wait(TimeSpan.FromSeconds(30)), Is.True, "the render thread never took the blocker");
 
-            Assert.DoesNotThrow(() => GpuResourceRelease.Run(
-                RenderThread.Dispatcher,
-                static () => throw new InvalidOperationException("release failed after the caller gave up")));
+            Assert.DoesNotThrow(() =>
+                GpuResourceRelease.Run(RenderThread.Dispatcher, static () =>
+                    throw new InvalidOperationException("release failed after the caller gave up")
+                )
+            );
         }
         finally
         {
             release.Set();
         }
 
-        Assert.That(RenderThread.Dispatcher.InvokeAsync(static () => { }).Wait(TimeSpan.FromSeconds(30)), Is.True,
-            "the render thread must keep draining after a queued release faulted");
+        Assert.That(
+            RenderThread.Dispatcher.InvokeAsync(static () => { }).Wait(TimeSpan.FromSeconds(30)),
+            Is.True,
+            "the render thread must keep draining after a queued release faulted"
+        );
     }
 
     [Test]
@@ -349,7 +395,9 @@ public class RenderTargetThreadAffinityTests
                 failure = ex;
             }
         })
-        { IsBackground = true };
+        {
+            IsBackground = true,
+        };
 
         try
         {
@@ -389,11 +437,11 @@ public class RenderTargetThreadAffinityTests
         using var finish = new ManualResetEventSlim(false);
         int executions = 0;
         Task<int> caller = Task.Run(() => GpuResourceRelease.RunRequired(dispatcher, () =>
-        {
-            started.Set();
-            finish.Wait(TimeSpan.FromSeconds(30));
-            return Interlocked.Increment(ref executions);
-        }));
+            {
+                started.Set();
+                finish.Wait(TimeSpan.FromSeconds(30));
+                return Interlocked.Increment(ref executions);
+            }));
         int result;
         bool dispatcherJoined;
 
@@ -425,9 +473,10 @@ public class RenderTargetThreadAffinityTests
     public void A_required_operation_preserves_its_exception_type()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            GpuResourceRelease.RunRequired(
-                RenderThread.Dispatcher,
-                static () => throw new InvalidOperationException("required operation failed")));
+            GpuResourceRelease.RunRequired(RenderThread.Dispatcher, static () =>
+                throw new InvalidOperationException("required operation failed")
+            )
+        );
     }
 
     [Test]
@@ -440,8 +489,11 @@ public class RenderTargetThreadAffinityTests
 
             target.Dispose();
 
-            Assert.That(surface.Handle, Is.EqualTo(IntPtr.Zero),
-                "disposal on the owning thread must release the surface before it returns, not queue it");
+            Assert.That(
+                surface.Handle,
+                Is.EqualTo(IntPtr.Zero),
+                "disposal on the owning thread must release the surface before it returns, not queue it"
+            );
             Assert.That(target.IsDisposed, Is.True);
         });
     }
@@ -485,7 +537,8 @@ public class RenderTargetThreadAffinityTests
                 created,
                 Is.True,
                 "off the render thread Create rasters on the CPU; refusing there reports a failed allocation "
-                + "for a target nothing tried to attach");
+                    + "for a target nothing tried to attach"
+            );
             Assert.That(attached, Is.False, "a CPU raster carries no backend texture");
         });
     }

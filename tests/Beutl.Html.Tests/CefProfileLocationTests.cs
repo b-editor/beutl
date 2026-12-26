@@ -58,14 +58,18 @@ public class CefProfileLocationTests
             using var scope = new TemporaryFolderScope(folder);
             using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
             var client = new HtmlWorkerClient(process);
-            await using (HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions
-            {
-                RootDirectory = CefTestEnvironment.PageFolder("seek-box"),
-                Width = 640,
-                Height = 360,
-                ReadyTimeout = TimeSpan.FromSeconds(20),
-                FrameTimeout = TimeSpan.FromSeconds(20),
-            }))
+            await using (
+                HtmlPage page = await client.OpenPageAsync(
+                    new HtmlPageOptions
+                    {
+                        RootDirectory = CefTestEnvironment.PageFolder("seek-box"),
+                        Width = 640,
+                        Height = 360,
+                        ReadyTimeout = TimeSpan.FromSeconds(20),
+                        FrameTimeout = TimeSpan.FromSeconds(20),
+                    }
+                )
+            )
             {
                 using HtmlPageFrame frame = await page.RenderAsync(0.5);
             }
@@ -116,9 +120,7 @@ public class CefProfileLocationTests
                         return Path.GetDirectoryName(target.FullName);
                     }
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
 
             return null;
@@ -156,16 +158,19 @@ public class CefProfileLocationTests
     }
 
     [Test]
-    public void The_system_folder_for_temporary_files_comes_first_where_there_is_one()
-        => Assert.That(CefHost.ProfileRoots(External, SystemTemporary), Is.EqualTo(new[] { SystemTemporary, External }));
+    public void The_system_folder_for_temporary_files_comes_first_where_there_is_one() =>
+        Assert.That(CefHost.ProfileRoots(External, SystemTemporary), Is.EqualTo(new[] { SystemTemporary, External }));
 
     [Test]
-    public void The_temporary_folder_alone_is_used_where_there_is_no_system_folder()
-        => Assert.That(CefHost.ProfileRoots(External, null), Is.EqualTo(new[] { External }));
+    public void The_temporary_folder_alone_is_used_where_there_is_no_system_folder() =>
+        Assert.That(CefHost.ProfileRoots(External, null), Is.EqualTo(new[] { External }));
 
     [Test]
-    public void A_folder_is_not_tried_twice_however_its_slash_is_written()
-        => Assert.That(CefHost.ProfileRoots(SystemTemporary, SystemTemporary.TrimEnd('/')), Is.EqualTo(new[] { SystemTemporary }));
+    public void A_folder_is_not_tried_twice_however_its_slash_is_written() =>
+        Assert.That(
+            CefHost.ProfileRoots(SystemTemporary, SystemTemporary.TrimEnd('/')),
+            Is.EqualTo(new[] { SystemTemporary })
+        );
 
     [Test]
     public void A_folder_that_cannot_hold_it_leaves_the_next_to_try()
@@ -240,7 +245,11 @@ public class CefProfileLocationTests
             {
                 Assert.That(Directory.Exists(profile), Is.True);
                 Assert.That(profile, Does.Not.StartWith(volume.MountPoint));
-                Assert.That(DeviceOf(profile), Is.Not.EqualTo(DeviceOf(temporary)), "the profile is on the volume of TMPDIR");
+                Assert.That(
+                    DeviceOf(profile),
+                    Is.Not.EqualTo(DeviceOf(temporary)),
+                    "the profile is on the volume of TMPDIR"
+                );
             }
             finally
             {
@@ -265,7 +274,11 @@ public class CefProfileLocationTests
 
         // As the host starts it: through the link in the CEF folder, which is what lets the sandbox run. The worker's own self test
         // draws the page at a few times, with no pipe to the host, so that only its TMPDIR is what this test changes.
-        Assert.That(HtmlWorkerProcess.TryLinkLauncher(root, worker, out string launcher), Is.True, "the renderer could not be linked");
+        Assert.That(
+            HtmlWorkerProcess.TryLinkLauncher(root, worker, out string launcher),
+            Is.True,
+            "the renderer could not be linked"
+        );
         string output = Path.Combine(volume.MountPoint, "frames");
         var info = new ProcessStartInfo(launcher)
         {
@@ -351,8 +364,24 @@ public class CefProfileLocationTests
             Directory.CreateDirectory(mount);
             var volume = new ScratchVolume(folder, mount);
             string image = Path.Combine(folder, "volume.sparseimage");
-            if (Run("create", "-size", "64m", "-fs", "APFS", "-volname", "btl-scratch", "-type", "SPARSE", "-quiet", image) is not (0, _)
-                || Run("attach", image, "-nobrowse", "-noverify", "-mountpoint", mount, "-quiet") is not (0, _))
+            if (
+                Run(
+                    "create",
+                    "-size",
+                    "64m",
+                    "-fs",
+                    "APFS",
+                    "-volname",
+                    "btl-scratch",
+                    "-type",
+                    "SPARSE",
+                    "-quiet",
+                    image
+                )
+                    is not
+                    (0, _)
+                || Run("attach", image, "-nobrowse", "-noverify", "-mountpoint", mount, "-quiet") is not (0, _)
+            )
             {
                 volume.Dispose();
                 Assert.Ignore("This machine cannot make a disk image to use as a second volume.");

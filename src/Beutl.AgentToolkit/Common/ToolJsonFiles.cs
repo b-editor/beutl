@@ -13,15 +13,12 @@ internal static class ToolJsonFiles
 {
     internal const long MaxReadBytes = 64L * 1024 * 1024;
 
-    private static readonly JsonDocumentOptions s_parseOptions = new()
-    {
-        MaxDepth = 128
-    };
+    private static readonly JsonDocumentOptions s_parseOptions = new() { MaxDepth = 128 };
 
     private static readonly JsonSerializerOptions s_writeOptions = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        WriteIndented = true
+        WriteIndented = true,
     };
 
     public static JsonObject ReadObject(string path, string target, long maxBytes = MaxReadBytes)
@@ -40,7 +37,10 @@ internal static class ToolJsonFiles
         JsonNode? node = ReadNode(path, target, maxBytes);
         if (node is not JsonArray array)
         {
-            throw ReconcileException.Rejected($"'{target}' must contain a JSON array of operations at the root.", target);
+            throw ReconcileException.Rejected(
+                $"'{target}' must contain a JSON array of operations at the root.",
+                target
+            );
         }
 
         var operations = new NodeGraphOperation[array.Count];
@@ -50,7 +50,8 @@ internal static class ToolJsonFiles
             {
                 throw ReconcileException.Rejected(
                     $"operations[{i}] in '{target}' must be a JSON object.",
-                    $"operations[{i}]");
+                    $"operations[{i}]"
+                );
             }
 
             try
@@ -58,20 +59,27 @@ internal static class ToolJsonFiles
                 operations[i] = item.Deserialize<NodeGraphOperation>(JsonSerializerOptions.Web)
                     ?? throw ReconcileException.Rejected(
                         $"operations[{i}] in '{target}' must be a JSON object.",
-                        $"operations[{i}]");
+                        $"operations[{i}]"
+                    );
             }
             catch (JsonException ex)
             {
                 throw ReconcileException.Rejected(
                     $"operations[{i}] in '{target}' could not be deserialized: {ex.Message}",
-                    $"operations[{i}]");
+                    $"operations[{i}]"
+                );
             }
         }
 
         return operations;
     }
 
-    public static string PrepareWrite(string path, string target, DestructiveGuard destructiveGuard, bool confirmOverwrite)
+    public static string PrepareWrite(
+        string path,
+        string target,
+        DestructiveGuard destructiveGuard,
+        bool confirmOverwrite
+    )
     {
         string resolvedPath = ToolPaths.ResolveForWrite(path, target);
         if (Directory.Exists(resolvedPath))
@@ -89,7 +97,8 @@ internal static class ToolJsonFiles
         string target,
         DestructiveGuard destructiveGuard,
         bool confirmOverwrite,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(document, s_writeOptions);
         try
@@ -132,10 +141,9 @@ internal static class ToolJsonFiles
 
         if (!File.Exists(fullPath))
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.MediaNotFound,
-                $"JSON file not found: {fullPath}",
-                target));
+            throw new ReconcileException(
+                new ToolError(ErrorCode.MediaNotFound, $"JSON file not found: {fullPath}", target)
+            );
         }
 
         byte[] utf8Bytes;
@@ -155,10 +163,9 @@ internal static class ToolJsonFiles
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.MediaNotFound,
-                $"JSON file not found: {fullPath}",
-                target));
+            throw new ReconcileException(
+                new ToolError(ErrorCode.MediaNotFound, $"JSON file not found: {fullPath}", target)
+            );
         }
         catch (UnauthorizedAccessException)
         {
@@ -187,9 +194,10 @@ internal static class ToolJsonFiles
 
     private static byte[] ReadBoundedBytes(Stream stream, string target, long maxBytes)
     {
-        int initialCapacity = stream.CanSeek && stream.Length is > 0 and <= int.MaxValue
-            ? (int)Math.Min(stream.Length, Math.Min(maxBytes, 1024 * 1024))
-            : 4096;
+        int initialCapacity =
+            stream.CanSeek && stream.Length is > 0 and <= int.MaxValue
+                ? (int)Math.Min(stream.Length, Math.Min(maxBytes, 1024 * 1024))
+                : 4096;
         using var buffer = new MemoryStream(initialCapacity);
         byte[] chunk = new byte[81920];
         long total = 0;
@@ -222,9 +230,10 @@ internal static class ToolJsonFiles
 
     private static ReconcileException SizeLimitExceeded(string target, long maxBytes)
     {
-        string limit = maxBytes >= 1024 * 1024 && maxBytes % (1024 * 1024) == 0
-            ? $"{maxBytes / (1024 * 1024)} MiB"
-            : $"{maxBytes} bytes";
+        string limit =
+            maxBytes >= 1024 * 1024 && maxBytes % (1024 * 1024) == 0
+                ? $"{maxBytes / (1024 * 1024)} MiB"
+                : $"{maxBytes} bytes";
         return ReconcileException.Rejected($"'{target}' exceeds the maximum allowed JSON file size ({limit}).", target);
     }
 }

@@ -37,16 +37,27 @@ public sealed class AgentSessionManagerConcurrencyTests
         const string plannedKey = "File:11111111-1111-1111-1111-111111111111";
         const string swappedKey = "File:22222222-2222-2222-2222-222222222222";
         CompositionPlanState state = manager.StoreCompositionPlan(
-            plannedKey, "comp", "seed", new JsonObject(), new JsonObject(), new JsonArray(), new HashSet<Guid>());
+            plannedKey,
+            "comp",
+            "seed",
+            new JsonObject(),
+            new JsonObject(),
+            new JsonArray(),
+            new HashSet<Guid>()
+        );
 
         Assert.Multiple(() =>
         {
             // The planned key finds the plan; any other session's key is rejected.
             Assert.That(manager.GetCompositionPlan(state.Id, plannedKey).Id, Is.EqualTo(state.Id));
             Assert.That(
-                Assert.Throws<AgentToolkit.Reconciliation.ReconcileException>(
-                    () => manager.GetCompositionPlan(state.Id, swappedKey))!.Error.Message,
-                Does.Contain("session"));
+                Assert
+                    .Throws<AgentToolkit.Reconciliation.ReconcileException>(() =>
+                        manager.GetCompositionPlan(state.Id, swappedKey)
+                    )!
+                    .Error.Message,
+                Does.Contain("session")
+            );
         });
     }
 
@@ -58,17 +69,30 @@ public sealed class AgentSessionManagerConcurrencyTests
 
         CompositionPlanState first = manager.StoreCompositionPlan(
             sessionKey,
-            "comp", "seed", new JsonObject(), new JsonObject(), new JsonArray(), new HashSet<Guid>());
+            "comp",
+            "seed",
+            new JsonObject(),
+            new JsonObject(),
+            new JsonArray(),
+            new HashSet<Guid>()
+        );
         await Task.Delay(10);
         for (int i = 0; i < 32; i++)
         {
             manager.StoreCompositionPlan(
                 sessionKey,
-                "comp", "seed", new JsonObject(), new JsonObject(), new JsonArray(), new HashSet<Guid>());
+                "comp",
+                "seed",
+                new JsonObject(),
+                new JsonObject(),
+                new JsonArray(),
+                new HashSet<Guid>()
+            );
         }
 
-        Assert.Throws<AgentToolkit.Reconciliation.ReconcileException>(
-            () => manager.GetCompositionPlan(first.Id, sessionKey));
+        Assert.Throws<AgentToolkit.Reconciliation.ReconcileException>(() =>
+            manager.GetCompositionPlan(first.Id, sessionKey)
+        );
     }
 
     [Test]
@@ -84,35 +108,39 @@ public sealed class AgentSessionManagerConcurrencyTests
         var exceptions = new ConcurrentQueue<Exception>();
         var plans = new ConcurrentBag<string>();
 
-        Task[] tasks = Enumerable.Range(0, threads).Select(_ => Task.Run(() =>
-        {
-            for (int i = 0; i < perThread; i++)
-            {
-                try
+        Task[] tasks = Enumerable
+            .Range(0, threads)
+            .Select(_ =>
+                Task.Run(() =>
                 {
-                    CompositionPlanState state = manager.StoreCompositionPlan(
-                        sessionKey,
-                        "comp",
-                        "seed",
-                        new JsonObject(),
-                        new JsonObject(),
-                        new JsonArray(),
-                        new HashSet<Guid>());
-                    plans.Add(state.Id);
-                    manager.GetCompositionPlan(state.Id, sessionKey);
-                    manager.RemoveCompositionPlan(state.Id);
-                }
-                catch (Exception ex)
-                {
-                    exceptions.Enqueue(ex);
-                }
-            }
-        })).ToArray();
+                    for (int i = 0; i < perThread; i++)
+                    {
+                        try
+                        {
+                            CompositionPlanState state = manager.StoreCompositionPlan(
+                                sessionKey,
+                                "comp",
+                                "seed",
+                                new JsonObject(),
+                                new JsonObject(),
+                                new JsonArray(),
+                                new HashSet<Guid>()
+                            );
+                            plans.Add(state.Id);
+                            manager.GetCompositionPlan(state.Id, sessionKey);
+                            manager.RemoveCompositionPlan(state.Id);
+                        }
+                        catch (Exception ex)
+                        {
+                            exceptions.Enqueue(ex);
+                        }
+                    }
+                })
+            )
+            .ToArray();
         Task.WaitAll(tasks);
 
         Assert.That(exceptions, Is.Empty, () => string.Join("\n", exceptions.Select(e => e.ToString())));
         Assert.That(plans.Count, Is.EqualTo(threads * perThread));
     }
-
-
 }

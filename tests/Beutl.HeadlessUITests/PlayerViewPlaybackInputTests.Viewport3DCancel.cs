@@ -21,8 +21,9 @@ public partial class PlayerViewPlaybackInputTests
     [AvaloniaTest]
     public async Task Escape_or_Undo_gives_up_a_3D_viewport_drag(
         [Values("Camera", "Keys", "OrthographicPreview", "Translate", "TranslateKeyFrame", "Rotate", "Scale", "Light")]
-        string drag,
-        [Values("Escape", "Undo")] string end)
+            string drag,
+        [Values("Escape", "Undo")] string end
+    )
     {
         EditViewModel editor = await OpenEditor();
         Scene3D scene = await Add3DScene(editor);
@@ -48,7 +49,9 @@ public partial class PlayerViewPlaybackInputTests
                 Assert.That(editor.Player.ToggleOrthographicPreview(), Is.True);
             if (drag is "Translate" or "TranslateKeyFrame" or "Rotate" or "Scale")
             {
-                editor.Player.SelectGizmoMode(drag is "Rotate" or "Scale" ? Enum.Parse<GizmoMode>(drag) : GizmoMode.Translate);
+                editor.Player.SelectGizmoMode(
+                    drag is "Rotate" or "Scale" ? Enum.Parse<GizmoMode>(drag) : GizmoMode.Translate
+                );
                 editor.Player.Set3DSelection(scene, [cube], primary: cube);
             }
             else if (drag == "Light")
@@ -71,8 +74,12 @@ public partial class PlayerViewPlaybackInputTests
                 var camera = drag == "OrthographicPreview" ? scene.PreviewCameraOverride.Value! : scene.Camera.Value!;
                 return
                 [
-                    camera.Position.Value, camera.Target.Value, key?.Value.Value ?? cube.Position.Value,
-                    cube.Rotation.Value, cube.Scale.Value, light.Position.Value,
+                    camera.Position.Value,
+                    camera.Target.Value,
+                    key?.Value.Value ?? cube.Position.Value,
+                    cube.Rotation.Value,
+                    cube.Scale.Value,
+                    light.Position.Value,
                 ];
             }
 

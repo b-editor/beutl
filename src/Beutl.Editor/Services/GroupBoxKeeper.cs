@@ -40,7 +40,8 @@ internal sealed class GroupBoxKeeper
     // Null when there is no box to keep. The box of an edited group goes along as it is.
     public static GroupBoxKeeper? Capture(Scene scene, IEnumerable<Element> edited)
     {
-        if (scene.GroupElements.Count == 0) return null;
+        if (scene.GroupElements.Count == 0)
+            return null;
 
         var from = new Dictionary<Element, int?>();
         foreach (Element element in edited)
@@ -56,8 +57,12 @@ internal sealed class GroupBoxKeeper
                 carried.UnionWith(group.GetMembers(scene).Where(from.ContainsKey));
                 carried.UnionWith(arriving.Where(group.Holds));
             }
-            else if (group.CanResize && !scene.IsElementLocked(group.Element)
-                     && group.GetMembers(scene) is var members && group.Fits(members))
+            else if (
+                group.CanResize
+                && !scene.IsElementLocked(group.Element)
+                && group.GetMembers(scene) is var members
+                && group.Fits(members)
+            )
             {
                 boxes.Add(new Box(group, [.. members]));
             }
@@ -71,10 +76,13 @@ internal sealed class GroupBoxKeeper
     // Gives the boxes their new rows, now that the edit has been made.
     public void Apply()
     {
-        foreach ((GroupElement group, int rows) in GetNewRows(element =>
-                     ReferenceEquals(element.HierarchicalParent, _scene)
-                         ? new ElementPlace(element.ZIndex.Value, element.Range)
-                         : null))
+        foreach (
+            (GroupElement group, int rows) in GetNewRows(element =>
+                ReferenceEquals(element.HierarchicalParent, _scene)
+                    ? new ElementPlace(element.ZIndex.Value, element.Range)
+                    : null
+            )
+        )
         {
             group.Portal.Count.Value = rows;
         }
@@ -83,13 +91,18 @@ internal sealed class GroupBoxKeeper
     // Lets a group that holds no rows yet take in what is on the row right below it. A group there comes with its rows.
     public static void TakeInNextRow(Scene scene, Element element)
     {
-        if (GroupElement.Of(element) is not { CanResize: true } group || group.LastLayer > group.Layer) return;
+        if (GroupElement.Of(element) is not { CanResize: true } group || group.LastLayer > group.Layer)
+            return;
 
         GroupSpan span = group.Span with { LastLayer = group.Layer + 1 };
         using var found = new PooledList<Element>();
         scene.ElementIndex.Query(span.Range.Start, span.Range.End, found, group.Layer + 1);
-        group.Portal.Count.Value = (int)Math.Min(
-            group.GetContentEnd(found.Where(other => span.Holds(other, other.ZIndex.Value, other.Range))) - group.Layer, int.MaxValue);
+        group.Portal.Count.Value = (int)
+            Math.Min(
+                group.GetContentEnd(found.Where(other => span.Holds(other, other.ZIndex.Value, other.Range)))
+                    - group.Layer,
+                int.MaxValue
+            );
     }
 
     // The boxes that would change, with the rows they would hold once the edited elements are where getPlace says. It
@@ -103,16 +116,23 @@ internal sealed class GroupBoxKeeper
             foreach (Element member in members)
             {
                 // A ripple can take an element out of the group's time without its being edited.
-                if (!_edited.ContainsKey(member) && getPlace(member) is { } place && group.Span.TakesIn(member, place.Range))
+                if (
+                    !_edited.ContainsKey(member)
+                    && getPlace(member) is { } place
+                    && group.Span.TakesIn(member, place.Range)
+                )
                     end = Math.Max(end, GetLastLayer(member, place.Layer));
             }
 
             var arriving = new List<(Element Element, int Layer)>();
             foreach ((Element element, int? from) in _edited)
             {
-                if (getPlace(element) is not { } place
+                if (
+                    getPlace(element) is not { } place
                     || place.Layer <= group.Layer
-                    || !group.Span.TakesIn(element, place.Range)) continue;
+                    || !group.Span.TakesIn(element, place.Range)
+                )
+                    continue;
 
                 if (place.Layer == from && members.Contains(element))
                     end = Math.Max(end, GetLastLayer(element, place.Layer));
@@ -124,19 +144,22 @@ internal sealed class GroupBoxKeeper
             {
                 // The row right below the content takes in what is moved to it from another row, but not what was there
                 // already and only moves in time.
-                bool isIn = layer <= end || (layer == end + 1 && _edited[element] != layer && !_carried.Contains(element));
+                bool isIn =
+                    layer <= end || (layer == end + 1 && _edited[element] != layer && !_carried.Contains(element));
                 long last = GetLastLayer(element, layer);
-                if (isIn && last > end && !HasOthers(group, members, end + 1, last)) end = last;
+                if (isIn && last > end && !HasOthers(group, members, end + 1, last))
+                    end = last;
             }
 
             int rows = (int)Math.Min(end - group.Layer, int.MaxValue);
-            if (rows != Math.Max(group.Portal.Count.Value, 0)) changed.Add(group, rows);
+            if (rows != Math.Max(group.Portal.Count.Value, 0))
+                changed.Add(group, rows);
         }
 
         return changed;
 
-        long GetLastLayer(Element element, int layer)
-            => GroupElement.Of(element) is { } inner
+        long GetLastLayer(Element element, int layer) =>
+            GroupElement.Of(element) is { } inner
                 ? layer + (changed.TryGetValue(inner, out int rows) ? rows : inner.LastLayer - inner.Layer)
                 : layer;
     }
@@ -148,8 +171,14 @@ internal sealed class GroupBoxKeeper
         _scene.ElementIndex.Query(group.Element.Start.Value, group.Element.Range.End, found);
         foreach (Element element in found)
         {
-            if (element.ZIndex.Value >= first && element.ZIndex.Value <= last && group.Span.TakesIn(element, element.Range)
-                && !_edited.ContainsKey(element) && !members.Contains(element)) return true;
+            if (
+                element.ZIndex.Value >= first
+                && element.ZIndex.Value <= last
+                && group.Span.TakesIn(element, element.Range)
+                && !_edited.ContainsKey(element)
+                && !members.Contains(element)
+            )
+                return true;
         }
 
         return false;

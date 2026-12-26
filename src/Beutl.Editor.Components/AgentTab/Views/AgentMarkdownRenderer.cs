@@ -26,8 +26,10 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
     // Markdown that never changes, such as a sent prompt. It is parsed on the UI thread when it is set,
     // so the text is there in the first frame; streamed Markdown goes through MarkdownBuilder instead,
     // which LiveMarkdown parses off the UI thread.
-    public static readonly StyledProperty<string?> StaticMarkdownProperty =
-        AvaloniaProperty.Register<AgentMarkdownRenderer, string?>(nameof(StaticMarkdown));
+    public static readonly StyledProperty<string?> StaticMarkdownProperty = AvaloniaProperty.Register<
+        AgentMarkdownRenderer,
+        string?
+    >(nameof(StaticMarkdown));
 
     // Set on a task box that takes the place of its item's bullet, on that bullet's marker and on the paragraph
     // that holds the box. AgentMarkdownStyles then leaves the bullet undrawn and moves the box into its column,
@@ -35,15 +37,21 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
     private const string TaskBulletClass = "task-bullet";
 
     // The text block a list's bullet or number lines up with: the first block of the marker's item.
-    private static readonly AttachedProperty<TextBlock?> MarkerTextProperty =
-        AvaloniaProperty.RegisterAttached<AgentMarkdownRenderer, MarkdownListMarker, TextBlock?>("MarkerText");
+    private static readonly AttachedProperty<TextBlock?> MarkerTextProperty = AvaloniaProperty.RegisterAttached<
+        AgentMarkdownRenderer,
+        MarkdownListMarker,
+        TextBlock?
+    >("MarkerText");
 
     // On that text block, the marker to line up again when the block's font size changes.
     private static readonly AttachedProperty<MarkdownListMarker?> TextMarkerProperty =
         AvaloniaProperty.RegisterAttached<AgentMarkdownRenderer, TextBlock, MarkdownListMarker?>("TextMarker");
 
     private const int BaselineCacheLimit = 64;
-    private static readonly Dictionary<(Typeface Typeface, double Size, double LineHeight, string Text), double> s_baselines = [];
+    private static readonly Dictionary<
+        (Typeface Typeface, double Size, double LineHeight, string Text),
+        double
+    > s_baselines = [];
 
     private static readonly MarkdownPipeline s_pipeline = CreatePipeline();
     private static readonly ILogger s_logger = Log.CreateLogger<AgentMarkdownRenderer>();
@@ -89,9 +97,11 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
     // paragraph first.
     private static void UpdateListItems(NodeAfterUpdateContext<ListBlockNode> context)
     {
-        if (context.Result != NodeUpdateResult.Applied
+        if (
+            context.Result != NodeUpdateResult.Applied
             || context.Update.MarkdownObject is not ListBlock list
-            || context.Element is not MarkdownList { Content: Panel grid })
+            || context.Element is not MarkdownList { Content: Panel grid }
+        )
             return;
 
         var markers = new MarkdownListMarker?[list.Count];
@@ -112,7 +122,8 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
         {
             // A task box that opens the item takes its bullet's place. The paragraph that holds the box is
             // marked too: the box is drawn outside it, and a text block clips to its bounds.
-            bool isTaskBullet = list[row] is ListItemBlock { Count: > 0 } item
+            bool isTaskBullet =
+                list[row] is ListItemBlock { Count: > 0 } item
                 && item[0] is ParagraphBlock { Inline.FirstChild: TaskList task }
                 && AgentComposerMarkdownDocument.IsTaskBullet(task);
             texts[row]?.Classes.Set(TaskBulletClass, isTaskBullet);
@@ -144,8 +155,11 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
     // its current marker, and a marker that moves to another block leaves none behind.
     private static void FollowText(MarkdownListMarker marker, TextBlock? text)
     {
-        if (marker.GetValue(MarkerTextProperty) is { } previous && previous != text
-            && previous.GetValue(TextMarkerProperty) == marker)
+        if (
+            marker.GetValue(MarkerTextProperty) is { } previous
+            && previous != text
+            && previous.GetValue(TextMarkerProperty) == marker
+        )
         {
             previous.PropertyChanged -= OnMarkerTextChanged;
             previous.ClearValue(TextMarkerProperty);
@@ -162,8 +176,11 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
 
     private static void OnMarkerTextChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == TextBlock.FontSizeProperty && sender is TextBlock text
-            && text.GetValue(TextMarkerProperty) is { } marker)
+        if (
+            e.Property == TextBlock.FontSizeProperty
+            && sender is TextBlock text
+            && text.GetValue(TextMarkerProperty) is { } marker
+        )
         {
             AlignGlyphs(marker);
         }
@@ -177,8 +194,10 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
 
     private static void AlignGlyphs(MarkdownListMarker marker)
     {
-        if (marker.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(block => block.Name == "PART_Marker")
-            is not { } glyphs)
+        if (
+            marker.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(block => block.Name == "PART_Marker")
+            is not { } glyphs
+        )
         {
             return;
         }
@@ -213,9 +232,11 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
 
     private static void MarkTaskBox(NodeAfterUpdateContext<TaskListNode> context)
     {
-        if (context.Result == NodeUpdateResult.Applied
+        if (
+            context.Result == NodeUpdateResult.Applied
             && context.Update.MarkdownObject is TaskList task
-            && context.Element is InlineUIContainer { Child: { } box })
+            && context.Element is InlineUIContainer { Child: { } box }
+        )
         {
             box.Classes.Set(TaskBulletClass, AgentComposerMarkdownDocument.IsTaskBullet(task));
         }
@@ -228,7 +249,10 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
         {
             if (e.HRef is { IsAbsoluteUri: true } uri && uri.Scheme is "https" or "http")
                 await OpenExternalLinkAsync(uri);
-            else if (AgentMarkdownLink.Parse(e.HRef) is { } link && this.FindAncestorOfType<AgentTimelineView>() is { } timeline)
+            else if (
+                AgentMarkdownLink.Parse(e.HRef) is { } link
+                && this.FindAncestorOfType<AgentTimelineView>() is { } timeline
+            )
                 await timeline.OpenLinkAsync(link);
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
@@ -239,7 +263,8 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
 
     private async Task OpenExternalLinkAsync(Uri uri)
     {
-        if (TopLevel.GetTopLevel(this) is not { } owner) return;
+        if (TopLevel.GetTopLevel(this) is not { } owner)
+            return;
 
         string url = uri.AbsoluteUri;
         var dialog = new FAContentDialog
@@ -248,29 +273,38 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
             Content = new SelectableTextBlock
             {
                 Text = string.Format(CultureInfo.CurrentCulture, ExtensionsStrings.OpenUrl_Content, url),
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             },
             PrimaryButtonText = Strings.Open,
-            CloseButtonText = Strings.Cancel
+            CloseButtonText = Strings.Cancel,
         };
 
         if (await dialog.ShowAsync(owner) is FAContentDialogResult.Primary)
             LaunchUrl(url);
     }
 
-    private static void DefaultLaunchUrl(string url)
-        => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true, Verb = "open" });
+    private static void DefaultLaunchUrl(string url) =>
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true, Verb = "open" });
 
     private static async void OnCopyCode(object? sender, RoutedEventArgs e)
     {
         if (e.Source is not CodeBlock block)
             return;
         e.Handled = true;
-        if (!await AgentClipboardHelper.TryCopyTextAsync(block, block.Inlines.Text, s_logger, "Could not copy an agent code block."))
+        if (
+            !await AgentClipboardHelper.TryCopyTextAsync(
+                block,
+                block.Inlines.Text,
+                s_logger,
+                "Could not copy an agent code block."
+            )
+        )
             return;
 
-        if (block.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "PART_CopyButton")
-            is { Content: FluentIcon { Icon: Icon.Copy } icon })
+        if (
+            block.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "PART_CopyButton") is
+            { Content: FluentIcon { Icon: Icon.Copy } icon }
+        )
         {
             await AgentClipboardHelper.ShowCopiedAsync(icon);
         }

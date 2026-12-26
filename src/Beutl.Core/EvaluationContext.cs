@@ -7,8 +7,6 @@ public class EvaluationContext(MediaTime time)
 
     internal (CoreObject Owner, MediaTime Start, MediaTime Duration)? PreviewTimeRange { get; init; }
 
-    internal (MediaTime Start, MediaTime Duration)? GetPreviewTimeRange(CoreObject? owner)
-        => PreviewTimeRange is { } range && ReferenceEquals(range.Owner, owner)
-            ? (range.Start, range.Duration)
-            : null;
+    internal (MediaTime Start, MediaTime Duration)? GetPreviewTimeRange(CoreObject? owner) =>
+        PreviewTimeRange is { } range && ReferenceEquals(range.Owner, owner) ? (range.Start, range.Duration) : null;
 }

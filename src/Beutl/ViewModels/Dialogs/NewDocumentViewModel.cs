@@ -11,17 +11,22 @@ public abstract class NewDocumentViewModel
 {
     private static readonly ILogger s_logger = Log.CreateLogger<NewDocumentViewModel>();
     private readonly Func<string, bool> _directoryExists;
+
     // What the disk answered about the name and location it was last asked about; null until it answers about the
     // current ones. It is asked apart, as it can take long on a network drive.
     private readonly ReactivePropertySlim<FolderAnswer?> _answer = new();
     private CancellationTokenSource? _check;
+
     // The base of the proposed name while the first free one is still looked for; null once one was found, or once the
     // user changed the name.
     private string? _firstNameBase;
     private bool _proposingName;
 
     private protected NewDocumentViewModel(
-        string initialLocation, string baseName, Func<string, bool>? directoryExists = null)
+        string initialLocation,
+        string baseName,
+        Func<string, bool>? directoryExists = null
+    )
     {
         _directoryExists = directoryExists ?? Directory.Exists;
         _firstNameBase = baseName;
@@ -33,12 +38,19 @@ public abstract class NewDocumentViewModel
         FrameRate.SetValidateNotifyError(FrameRateText.Validate);
         SampleRate.SetValidateNotifyError(NewDocumentValidation.ValidatePositive);
 
-        CanCreate = Name.CombineLatest(Location, Size, FrameRate, SampleRate, _answer,
+        CanCreate = Name.CombineLatest(
+                Location,
+                Size,
+                FrameRate,
+                SampleRate,
+                _answer,
                 (name, location, size, framerate, samplerate, answer) =>
-                    answer is { Exists: false } && answer.IsAbout(name, location)
+                    answer is { Exists: false }
+                    && answer.IsAbout(name, location)
                     && NewDocumentValidation.ValidateSize(size) is null
                     && FrameRateText.Parse(framerate) is { Numerator: > 0, Denominator: > 0 }
-                    && samplerate > 0)
+                    && samplerate > 0
+            )
             .ToReadOnlyReactivePropertySlim();
         Create = new AsyncReactiveCommand(CanCreate);
 
@@ -73,11 +85,13 @@ public abstract class NewDocumentViewModel
     internal event Action<string>? ProposedNameReplaced;
 
     // The name itself, then whether the disk has found a folder that has it already.
-    private string? ValidateName(string name)
-        => NewDocumentValidation.ValidateName(name)
-           ?? (_answer.Value is { Exists: true } answer && answer.IsAbout(name, Location.Value)
-               ? MessageStrings.AlreadyExists
-               : null);
+    private string? ValidateName(string name) =>
+        NewDocumentValidation.ValidateName(name)
+        ?? (
+            _answer.Value is { Exists: true } answer && answer.IsAbout(name, Location.Value)
+                ? MessageStrings.AlreadyExists
+                : null
+        );
 
     private void OnNameChanged()
     {
@@ -110,20 +124,33 @@ public abstract class NewDocumentViewModel
     }
 
     private async Task CheckAsync(
-        string name, string location, string? firstNameBase, CancellationToken cancellationToken)
+        string name,
+        string location,
+        string? firstNameBase,
+        CancellationToken cancellationToken
+    )
     {
         FolderAnswer answer;
         try
         {
             // Yields even when the answer is already there, so it never arrives in the middle of a change.
-            answer = await NewDocumentValidation.AskDiskAsync(
-                    () => firstNameBase is null
-                        ? new FolderAnswer(name, location, _directoryExists(Path.Combine(location, name)))
-                        : new FolderAnswer(
-                            NewDocumentValidation.UniqueName(
-                                location, firstNameBase, _directoryExists, cancellationToken),
-                            location, Exists: false),
-                    cancellationToken)
+            answer = await NewDocumentValidation
+                .AskDiskAsync(
+                    () =>
+                        firstNameBase is null
+                            ? new FolderAnswer(name, location, _directoryExists(Path.Combine(location, name)))
+                            : new FolderAnswer(
+                                NewDocumentValidation.UniqueName(
+                                    location,
+                                    firstNameBase,
+                                    _directoryExists,
+                                    cancellationToken
+                                ),
+                                location,
+                                Exists: false
+                            ),
+                    cancellationToken
+                )
                 .ConfigureAwait(ConfigureAwaitOptions.ForceYielding | ConfigureAwaitOptions.ContinueOnCapturedContext);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

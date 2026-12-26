@@ -2,8 +2,10 @@
 
 #if MF_BUILD_IN
 namespace Beutl.Embedding.MediaFoundation.Decoding;
+
 #else
 namespace Beutl.Extensions.MediaFoundation.Decoding;
+
 #endif
 
 internal static class MFVideoTimeOrigin
@@ -23,7 +25,8 @@ internal static class MFVideoTimeOrigin
             using var stream = File.OpenRead(file);
             return GetFirstVideoTime(stream, firstVideoTimestamp, out omittedEmptyEditDelay);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             // Unavailable metadata keeps frame 0 at the first video frame.
             omittedEmptyEditDelay = 0;
@@ -38,7 +41,18 @@ internal static class MFVideoTimeOrigin
             return 0;
 
         FourCC firstType = (FourCC)ReadUInt32(stream, 4, stream.Length);
-        if (firstType is not (FourCC.Ftyp or FourCC.Moov or FourCC.Mdat or FourCC.Wide or FourCC.Free or FourCC.Skip or FourCC.Uuid))
+        if (
+            firstType
+            is not (
+                FourCC.Ftyp
+                or FourCC.Moov
+                or FourCC.Mdat
+                or FourCC.Wide
+                or FourCC.Free
+                or FourCC.Skip
+                or FourCC.Uuid
+            )
+        )
             return firstVideoTimestamp; // Not an ISO BMFF / QuickTime container.
 
         try
@@ -72,18 +86,18 @@ internal static class MFVideoTimeOrigin
             for (uint i = 0; i < count; i++)
             {
                 long position = entriesStart + i * (long)entrySize;
-                long time = version == 1
-                    ? unchecked((long)ReadUInt64(stream, position + 8, elst.End))
-                    : unchecked((int)ReadUInt32(stream, position + 4, elst.End));
+                long time =
+                    version == 1
+                        ? unchecked((long)ReadUInt64(stream, position + 8, elst.End))
+                        : unchecked((int)ReadUInt32(stream, position + 4, elst.End));
                 if (ReadUInt32(stream, position + entrySize - 4, elst.End) != 0x00010000)
                     return 0; // Dwell/rate edits need more than a constant seek offset.
                 if (time == -1)
                 {
                     if (mediaStart.HasValue)
                         return 0; // A trailing gap is not a constant start offset.
-                    emptyEditDuration += version == 1
-                        ? ReadUInt64(stream, position, elst.End)
-                        : ReadUInt32(stream, position, elst.End);
+                    emptyEditDuration +=
+                        version == 1 ? ReadUInt64(stream, position, elst.End) : ReadUInt32(stream, position, elst.End);
                     continue;
                 }
                 if (time < 0 || mediaStart.HasValue)

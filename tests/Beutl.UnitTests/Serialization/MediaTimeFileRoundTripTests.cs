@@ -26,9 +26,14 @@ public sealed class MediaTimeFileRoundTripTests
         MediaTime[] times =
         [
             .. Enumerable.Range(1, 30).Select(frame => MediaTime.FromFrames(frame, rate)),
-            new(1), new(7), new(729_119_977),
+            new(1),
+            new(7),
+            new(729_119_977),
         ];
-        Scene scene = BuildScene(harness, Pairs(times).Select(pair => (pair.First, pair.First + pair.Second, pair.Second)));
+        Scene scene = BuildScene(
+            harness,
+            Pairs(times).Select(pair => (pair.First, pair.First + pair.Second, pair.Second))
+        );
         CoreSerializer.StoreToUri(scene, scene.Uri!);
         Dictionary<string, byte[]> saved = ReadFiles(harness.BasePath);
         string elementFile = File.ReadAllText(scene.Children[0].Uri!.LocalPath);
@@ -53,8 +58,11 @@ public sealed class MediaTimeFileRoundTripTests
         // Tick values as an earlier version writes them: frame times rounded down and up, and ticks off every frame.
         long[] ticks = [.. Enumerable.Range(1, 30).SelectMany(frame => FrameTicks(frame, rate)), 1, 7, 12_345_678];
         // An earlier version wrote a length as the distance between its ends in ticks, so the ends are whole ticks.
-        Scene scene = BuildScene(harness, Pairs(ticks)
-            .Select(pair => (FromTicks(pair.First), FromTicks(pair.First + pair.Second), FromTicks(pair.Second))));
+        Scene scene = BuildScene(
+            harness,
+            Pairs(ticks)
+                .Select(pair => (FromTicks(pair.First), FromTicks(pair.First + pair.Second), FromTicks(pair.Second)))
+        );
         using (MediaTimeJsonConverter.WriteTimeSpanStrings())
             CoreSerializer.StoreToUri(scene, scene.Uri!);
         // Earlier versions did not record audio/video rate members on Scene.
@@ -95,10 +103,16 @@ public sealed class MediaTimeFileRoundTripTests
         {
             int first = First(element.ZIndex.Value);
             int last = first + Count(element.ZIndex.Value) - 1;
-            if (!Shows(element, first, rate) || Shows(element, first - 1, rate)
-                || !Shows(element, last, rate) || Shows(element, last + 1, rate))
+            if (
+                !Shows(element, first, rate)
+                || Shows(element, first - 1, rate)
+                || !Shows(element, last, rate)
+                || Shows(element, last + 1, rate)
+            )
             {
-                mismatches.Add($"frames {first} to {last} became {element.Start.Value.Flicks} + {element.Length.Value.Flicks} flicks");
+                mismatches.Add(
+                    $"frames {first} to {last} became {element.Start.Value.Flicks} + {element.Length.Value.Flicks} flicks"
+                );
             }
         }
 
@@ -128,9 +142,11 @@ public sealed class MediaTimeFileRoundTripTests
         {
             Element outgoing = ordered[i - 1];
             Element incoming = ordered[i];
-            if (outgoing.Range.End != incoming.Start.Value
+            if (
+                outgoing.Range.End != incoming.Start.Value
                 || !ElementTransitions.AreAdjacent(outgoing, incoming)
-                || TrimGroupCollector.CollectRollPairs(restored, [outgoing], incoming.Start.Value) is not { Count: 1 })
+                || TrimGroupCollector.CollectRollPairs(restored, [outgoing], incoming.Start.Value) is not { Count: 1 }
+            )
             {
                 mismatches.Add($"{outgoing.Range.End.Flicks} and {incoming.Start.Value.Flicks} flicks");
             }
@@ -179,14 +195,21 @@ public sealed class MediaTimeFileRoundTripTests
     public void Snapshots_duplicates_and_copies_keep_exact_times()
     {
         var rate = new Rational(30000, 1001);
-        using var harness = new SceneHistoryHarness("beutl_mediatime_copies", duration: MediaTime.FromFrames(900, rate));
+        using var harness = new SceneHistoryHarness(
+            "beutl_mediatime_copies",
+            duration: MediaTime.FromFrames(900, rate)
+        );
         Element element = harness.AddElement(MediaTime.FromFrames(37, rate), MediaTime.FromFrames(41, rate));
-        Assert.That(element.Start.Value.ToTicks(MidpointRounding.ToNegativeInfinity), Is.Not.EqualTo(element.Start.Value.ToTicks(MidpointRounding.ToPositiveInfinity)));
+        Assert.That(
+            element.Start.Value.ToTicks(MidpointRounding.ToNegativeInfinity),
+            Is.Not.EqualTo(element.Start.Value.ToTicks(MidpointRounding.ToPositiveInfinity))
+        );
 
         Scene snapshot = SceneSnapshot.Create(harness.Scene);
         ObjectRegenerator.Regenerate(element, out Element duplicate);
         string copy = CoreSerializer.SerializeToJsonString(element);
-        var pasted = (Element)CoreSerializer.DeserializeFromJsonObject(JsonNode.Parse(copy)!.AsObject(), typeof(Element));
+        var pasted = (Element)
+            CoreSerializer.DeserializeFromJsonObject(JsonNode.Parse(copy)!.AsObject(), typeof(Element));
 
         Assert.Multiple(() =>
         {
@@ -200,7 +223,10 @@ public sealed class MediaTimeFileRoundTripTests
 
     // An element on its own layer for each range, with a keyframe at the given time; the scene spans the elements and
     // has a marker at the second one's start.
-    private static Scene BuildScene(SceneHistoryHarness harness, IEnumerable<(MediaTime Start, MediaTime End, MediaTime Key)> ranges)
+    private static Scene BuildScene(
+        SceneHistoryHarness harness,
+        IEnumerable<(MediaTime Start, MediaTime End, MediaTime Key)> ranges
+    )
     {
         Scene scene = harness.Scene;
         (MediaTime Start, MediaTime End, MediaTime Key)[] all = [.. ranges];
@@ -220,16 +246,21 @@ public sealed class MediaTimeFileRoundTripTests
         return scene;
     }
 
-    private static IEnumerable<(T First, T Second)> Pairs<T>(T[] values)
-        => Enumerable.Range(0, values.Length / 2).Select(i => (values[2 * i], values[(2 * i) + 1]));
+    private static IEnumerable<(T First, T Second)> Pairs<T>(T[] values) =>
+        Enumerable.Range(0, values.Length / 2).Select(i => (values[2 * i], values[(2 * i) + 1]));
 
-    private static string[] Describe(Scene scene)
-        =>
+    private static string[] Describe(Scene scene) =>
         [
             $"scene {scene.Start.Value.Flicks} + {scene.Duration.Value.Flicks}, marker {scene.Markers.Single().Time.Value.Flicks}",
-            .. scene.Children.OrderBy(element => element.ZIndex.Value).Select(element =>
-                $"{element.Start.Value.Flicks} + {element.Length.Value.Flicks}, key "
-                + ((RectShape)element.Objects.Single()).Width.GetKeyFrameAnimation()!.KeyFrames.Single().KeyTime.Value.Flicks),
+            .. scene
+                .Children.OrderBy(element => element.ZIndex.Value)
+                .Select(element =>
+                    $"{element.Start.Value.Flicks} + {element.Length.Value.Flicks}, key "
+                    + ((RectShape)element.Objects.Single())
+                        .Width.GetKeyFrameAnimation()!
+                        .KeyFrames.Single()
+                        .KeyTime.Value.Flicks
+                ),
         ];
 
     private static MediaTime FromTicks(long ticks) => MediaTime.FromTicks(ticks, MidpointRounding.ToPositiveInfinity);
@@ -240,8 +271,8 @@ public sealed class MediaTimeFileRoundTripTests
         return [time.ToTicks(MidpointRounding.ToNegativeInfinity), time.ToTicks(MidpointRounding.ToPositiveInfinity)];
     }
 
-    private static bool Shows(Element element, int frame, Rational rate)
-        => element.Range.Contains(MediaTime.FromFrames(frame, rate));
+    private static bool Shows(Element element, int frame, Rational rate) =>
+        element.Range.Contains(MediaTime.FromFrames(frame, rate));
 
     private static Scene SaveAndReload(SceneHistoryHarness harness)
     {
@@ -249,7 +280,8 @@ public sealed class MediaTimeFileRoundTripTests
         return CoreSerializer.RestoreFromUri<Scene>(harness.Scene.Uri!);
     }
 
-    private static Dictionary<string, byte[]> ReadFiles(string directory)
-        => Directory.GetFiles(directory, "*", SearchOption.AllDirectories)
+    private static Dictionary<string, byte[]> ReadFiles(string directory) =>
+        Directory
+            .GetFiles(directory, "*", SearchOption.AllDirectories)
             .ToDictionary(path => Path.GetRelativePath(directory, path), File.ReadAllBytes);
 }

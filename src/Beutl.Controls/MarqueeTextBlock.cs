@@ -12,8 +12,10 @@ namespace Beutl.Controls;
 /// <remarks>Only <see cref="TextBlock.Text"/> scrolls, laid out left to right and moving to the left; inlines stay trimmed.</remarks>
 public partial class MarqueeTextBlock : TextBlock
 {
-    public static readonly StyledProperty<TimeSpan> MarqueeDelayProperty =
-        AvaloniaProperty.Register<MarqueeTextBlock, TimeSpan>(nameof(MarqueeDelay), TimeSpan.FromSeconds(1));
+    public static readonly StyledProperty<TimeSpan> MarqueeDelayProperty = AvaloniaProperty.Register<
+        MarqueeTextBlock,
+        TimeSpan
+    >(nameof(MarqueeDelay), TimeSpan.FromSeconds(1));
 
     // The space between the end of the text and the copy that follows it in.
     private const double Gap = 32;
@@ -116,7 +118,8 @@ public partial class MarqueeTextBlock : TextBlock
                 Foreground,
                 textDecorations: TextDecorations,
                 letterSpacing: LetterSpacing,
-                fontFeatures: FontFeatures);
+                fontFeatures: FontFeatures
+            );
             scroll = _marqueeLayout.Width > _availableWidth;
         }
 

@@ -1,17 +1,17 @@
 ﻿// https://github.com/amate/MFVideoReader
 
 using Beutl.Collections;
-
 using Vortice.MediaFoundation;
 
 #if MF_BUILD_IN
 namespace Beutl.Embedding.MediaFoundation.Decoding;
+
 #else
 namespace Beutl.Extensions.MediaFoundation.Decoding;
+
 #endif
 
-public record MFSampleCacheOptions(
-    int MaxVideoBufferSize); // Setting too large a value may cause ReadSample to stall.
+public record MFSampleCacheOptions(int MaxVideoBufferSize); // Setting too large a value may cause ReadSample to stall.
 
 public class MFSampleCache(MFSampleCacheOptions options)
 {

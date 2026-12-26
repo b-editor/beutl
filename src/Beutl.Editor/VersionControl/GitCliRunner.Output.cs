@@ -9,16 +9,15 @@ internal sealed partial class GitCliRunner
 
     internal const int MaxProgressRecordLength = 4 * 1024;
 
-    private const string OmittedStandardErrorRecord =
-        "[stderr record omitted because it exceeded the retention limit]";
+    private const string OmittedStandardErrorRecord = "[stderr record omitted because it exceeded the retention limit]";
 
-    private const string OmittedProgressRecord =
-        "[progress record omitted because it exceeded the retention limit]";
+    private const string OmittedProgressRecord = "[progress record omitted because it exceeded the retention limit]";
 
     private static async Task<(string Output, byte[]? OutputBytes, bool Truncated)> StreamStandardOutputProgressAsync(
         TextReader reader,
         IProgress<string> progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // Git LFS writes its meter to stdout. Use the same bounded, redacted record reader as stderr.
         (_, bool truncated) = await ReadOutputRecordsAsync(reader, progress, cancellationToken).ConfigureAwait(false);
@@ -28,7 +27,8 @@ internal sealed partial class GitCliRunner
     internal static async Task<string> ReadStandardErrorAsync(
         TextReader reader,
         IProgress<string>? progress,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         (string output, _) = await ReadOutputRecordsAsync(reader, progress, cancellationToken).ConfigureAwait(false);
         return output;
@@ -37,7 +37,8 @@ internal sealed partial class GitCliRunner
     private static async Task<(string Output, bool Truncated)> ReadOutputRecordsAsync(
         TextReader reader,
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var retainedRecords = new Queue<string>();
         int retainedLength = 0;
@@ -53,30 +54,23 @@ internal sealed partial class GitCliRunner
             string retainedContent = errorRecordOmitted
                 ? OmittedStandardErrorRecord
                 : GitDiagnosticSanitizer.RedactCredentials(errorRecord.ToString());
-            if (retainedContent.Length + delimiter.Length
-                > MaxRetainedStandardErrorLength)
+            if (retainedContent.Length + delimiter.Length > MaxRetainedStandardErrorLength)
             {
                 retainedContent = OmittedStandardErrorRecord;
                 retainedRecords.Clear();
                 retainedLength = 0;
             }
 
-            RetainCompleteStandardErrorRecord(
-                retainedRecords,
-                ref retainedLength,
-                retainedContent + delimiter);
+            RetainCompleteStandardErrorRecord(retainedRecords, ref retainedLength, retainedContent + delimiter);
             errorRecord.Clear();
             errorRecordOmitted = false;
         }
 
         void CompleteProgressRecord()
         {
-            if (progress is not null
-                && !progressRecordOmitted
-                && progressRecord.Length > 0)
+            if (progress is not null && !progressRecordOmitted && progressRecord.Length > 0)
             {
-                progress.Report(GitDiagnosticSanitizer.RedactCredentials(
-                    progressRecord.ToString()));
+                progress.Report(GitDiagnosticSanitizer.RedactCredentials(progressRecord.ToString()));
             }
 
             progressRecord.Clear();
@@ -169,15 +163,13 @@ internal sealed partial class GitCliRunner
         return (string.Concat(retainedRecords), count < 0);
     }
 
-    private static void RetainCompleteStandardErrorRecord(
-        Queue<string> records,
-        ref int retainedLength,
-        string record)
+    private static void RetainCompleteStandardErrorRecord(Queue<string> records, ref int retainedLength, string record)
     {
         Debug.Assert(record.Length <= MaxRetainedStandardErrorLength);
 
-        while (retainedLength + record.Length > MaxRetainedStandardErrorLength
-               && records.TryDequeue(out string? removed))
+        while (
+            retainedLength + record.Length > MaxRetainedStandardErrorLength && records.TryDequeue(out string? removed)
+        )
         {
             retainedLength -= removed.Length;
         }
@@ -190,7 +182,8 @@ internal sealed partial class GitCliRunner
     internal static async Task<(string Output, bool Truncated)> ReadStandardOutputAsync(
         Stream stream,
         int? maxBytes,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(stream);
         if (maxBytes is < 0)
@@ -204,46 +197,52 @@ internal sealed partial class GitCliRunner
                 stream,
                 Encoding.UTF8,
                 detectEncodingFromByteOrderMarks: true,
-                leaveOpen: true);
-            (string text, bool complete) = await GitProcess.ReadTextAsync(reader, cancellationToken)
+                leaveOpen: true
+            );
+            (string text, bool complete) = await GitProcess
+                .ReadTextAsync(reader, cancellationToken)
                 .ConfigureAwait(false);
             return (text, !complete);
         }
 
-        (byte[] captured, int capturedCount, bool truncated) =
-            await CaptureBoundedAsync(stream, maxBytes.Value, cancellationToken).ConfigureAwait(false);
-        int completeByteCount = GetCompleteUtf8PrefixLength(
-            captured.AsSpan(0, capturedCount));
-        return (
-            Encoding.UTF8.GetString(captured, 0, completeByteCount),
-            truncated);
+        (byte[] captured, int capturedCount, bool truncated) = await CaptureBoundedAsync(
+                stream,
+                maxBytes.Value,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        int completeByteCount = GetCompleteUtf8PrefixLength(captured.AsSpan(0, capturedCount));
+        return (Encoding.UTF8.GetString(captured, 0, completeByteCount), truncated);
     }
 
-    private static async Task<(string Output, byte[]? OutputBytes, bool Truncated)>
-        CaptureStandardOutputAsync(
-            Stream stream,
-            int? maxBytes,
-            bool captureBytes,
-            CancellationToken cancellationToken)
+    private static async Task<(string Output, byte[]? OutputBytes, bool Truncated)> CaptureStandardOutputAsync(
+        Stream stream,
+        int? maxBytes,
+        bool captureBytes,
+        CancellationToken cancellationToken
+    )
     {
         if (!captureBytes)
         {
-            (string output, bool truncated) = await ReadStandardOutputAsync(
-                stream,
-                maxBytes,
-                cancellationToken).ConfigureAwait(false);
+            (string output, bool truncated) = await ReadStandardOutputAsync(stream, maxBytes, cancellationToken)
+                .ConfigureAwait(false);
             return (output, null, truncated);
         }
 
-        (byte[] outputBytes, bool outputTruncated) =
-            await ReadStandardOutputBytesAsync(stream, maxBytes, cancellationToken).ConfigureAwait(false);
+        (byte[] outputBytes, bool outputTruncated) = await ReadStandardOutputBytesAsync(
+                stream,
+                maxBytes,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         return (Encoding.UTF8.GetString(outputBytes), outputBytes, outputTruncated);
     }
 
     internal static async Task<(byte[] Output, bool Truncated)> ReadStandardOutputBytesAsync(
         Stream stream,
         int? maxBytes,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(stream);
         if (maxBytes is < 0)
@@ -264,8 +263,12 @@ internal sealed partial class GitCliRunner
             return (output.ToArray(), count < 0);
         }
 
-        (byte[] captured, int capturedCount, bool truncated) =
-            await CaptureBoundedAsync(stream, maxBytes.Value, cancellationToken).ConfigureAwait(false);
+        (byte[] captured, int capturedCount, bool truncated) = await CaptureBoundedAsync(
+                stream,
+                maxBytes.Value,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         if (capturedCount != captured.Length)
         {
             Array.Resize(ref captured, capturedCount);
@@ -278,7 +281,8 @@ internal sealed partial class GitCliRunner
     private static async Task<(byte[] Captured, int Count, bool Truncated)> CaptureBoundedAsync(
         Stream stream,
         int limit,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // Grown as output arrives: a generous limit, such as a batch read of project files, must not
         // cost its full size on every read.
@@ -296,7 +300,8 @@ internal sealed partial class GitCliRunner
                 {
                     Array.Resize(
                         ref captured,
-                        (int)Math.Min(limit, Math.Max(2L * captured.Length, capturedCount + copyCount)));
+                        (int)Math.Min(limit, Math.Max(2L * captured.Length, capturedCount + copyCount))
+                    );
                 }
 
                 buffer.AsSpan(0, copyCount).CopyTo(captured.AsSpan(capturedCount));
@@ -313,7 +318,8 @@ internal sealed partial class GitCliRunner
     private static async ValueTask<int> ReadChunkAsync(
         Stream stream,
         Memory<byte> buffer,
-        CancellationToken stopReading)
+        CancellationToken stopReading
+    )
     {
         try
         {
@@ -328,7 +334,8 @@ internal sealed partial class GitCliRunner
     private static async ValueTask<int> ReadChunkAsync(
         TextReader reader,
         Memory<char> buffer,
-        CancellationToken stopReading)
+        CancellationToken stopReading
+    )
     {
         try
         {
@@ -361,8 +368,6 @@ internal sealed partial class GitCliRunner
             >= 0xF0 and <= 0xF4 => 4,
             _ => 1,
         };
-        return bytes.Length - sequenceStart < sequenceLength
-            ? sequenceStart
-            : bytes.Length;
+        return bytes.Length - sequenceStart < sequenceLength ? sequenceStart : bytes.Length;
     }
 }

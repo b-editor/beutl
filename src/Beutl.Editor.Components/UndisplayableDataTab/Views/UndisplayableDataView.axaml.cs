@@ -15,12 +15,15 @@ public sealed partial class UndisplayableDataView : UserControl
 
     public UndisplayableDataView() => InitializeComponent();
 
-    private void RefreshClick(object? sender, RoutedEventArgs e)
-        => (DataContext as UndisplayableDataViewModel)?.Refresh();
+    private void RefreshClick(object? sender, RoutedEventArgs e) =>
+        (DataContext as UndisplayableDataViewModel)?.Refresh();
 
     private void LocateClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is UndisplayableDataViewModel viewModel && sender is Control { DataContext: UndisplayableDataRow row })
+        if (
+            DataContext is UndisplayableDataViewModel viewModel
+            && sender is Control { DataContext: UndisplayableDataRow row }
+        )
             viewModel.Locate(row);
     }
 
@@ -32,8 +35,10 @@ public sealed partial class UndisplayableDataView : UserControl
 
     private async void CopyClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: UndisplayableDataRow row }
-            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        if (
+            sender is Control { DataContext: UndisplayableDataRow row }
+            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard
+        )
         {
             try
             {

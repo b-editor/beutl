@@ -32,7 +32,10 @@ public sealed class FloatingToolWindowShortcutsTests
 
         floated.Press(MainGesture("main.undo"));
         // Undo runs asynchronously.
-        await HeadlessTestHelpers.WaitUntilAsync(() => scene.Markers.Count == 0, message: "The main window's key undoes it.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => scene.Markers.Count == 0,
+            message: "The main window's key undoes it."
+        );
     }
 
     [AvaloniaTest]
@@ -41,7 +44,8 @@ public sealed class FloatingToolWindowShortcutsTests
     public async Task Switching_scenes_hides_and_restores_their_floating_tools(bool useMenu)
     {
         await using Floated floated = await Floated.CreateAsync($"floating-scene-visibility-{useMenu}");
-        var tool = (BeutlToolDockable)floated.Floating.GetVisualDescendants().OfType<ToolTabContent>().Single().DataContext!;
+        var tool = (BeutlToolDockable)
+            floated.Floating.GetVisualDescendants().OfType<ToolTabContent>().Single().DataContext!;
         var position = floated.Floating.Position;
         var size = floated.Floating.ClientSize;
         var owner = floated.Floating.Owner;
@@ -55,7 +59,11 @@ public sealed class FloatingToolWindowShortcutsTests
         (Window otherWindow, _) = FloatTool(other);
         floated.Window.Activate();
         HeadlessTestHelpers.Render(2);
-        HeadlessCapture.SaveIfRequested(floated.Window, nameof(FloatingToolWindowShortcutsTests), "other-scene-selected");
+        HeadlessCapture.SaveIfRequested(
+            floated.Window,
+            nameof(FloatingToolWindowShortcutsTests),
+            "other-scene-selected"
+        );
         int otherTools = other.DockHost.Factory.EnumerateTools().Count();
         int activations = 0;
         floated.Floating.Activated += (_, _) => activations++;
@@ -83,8 +91,11 @@ public sealed class FloatingToolWindowShortcutsTests
         {
             if (OperatingSystem.IsMacOS())
             {
-                NativeMenuItem undo = NativeMenu.GetMenu(floated.Floating)!.Items.OfType<NativeMenuItem>()
-                    .Single(item => item.Header == Strings.Edit).Menu!.Items.OfType<NativeMenuItem>()
+                NativeMenuItem undo = NativeMenu
+                    .GetMenu(floated.Floating)!
+                    .Items.OfType<NativeMenuItem>()
+                    .Single(item => item.Header == Strings.Edit)
+                    .Menu!.Items.OfType<NativeMenuItem>()
                     .Single(item => item.Header == Strings.Undo);
                 undo.Command!.Execute(null);
             }
@@ -100,7 +111,11 @@ public sealed class FloatingToolWindowShortcutsTests
 
         await HeadlessTestHelpers.WaitUntilAsync(() => floated.Editor.Scene.Markers.Count == 0);
         Assert.That(other.Scene.Markers, Has.Count.EqualTo(1), "The other scene's history is untouched.");
-        HeadlessCapture.SaveIfRequested(floated.Window, nameof(FloatingToolWindowShortcutsTests), "floating-scene-selected");
+        HeadlessCapture.SaveIfRequested(
+            floated.Window,
+            nameof(FloatingToolWindowShortcutsTests),
+            "floating-scene-selected"
+        );
 
         floated.Press(MainGesture(MainViewExtension.CloseTabCommandId));
         Assert.Multiple(() =>
@@ -154,7 +169,7 @@ public sealed class FloatingToolWindowShortcutsTests
     {
         var scene = new Scene(640, 480, "Other scene")
         {
-            Uri = new Uri(Path.Combine(TestShell.ProjectRoot(floated.Editor), "other.scene"))
+            Uri = new Uri(Path.Combine(TestShell.ProjectRoot(floated.Editor), "other.scene")),
         };
         CoreSerializer.StoreToUri(scene, scene.Uri);
         TestShell.Editor.ActivateTabItem(scene);
@@ -169,8 +184,12 @@ public sealed class FloatingToolWindowShortcutsTests
         factory.SplitToWindow((IDock)tool.Owner!, tool, 20, 20, 500, 400, null);
         HeadlessTestHelpers.Render(2);
         var window = (Window)factory.FindRoot(tool, _ => true)!.Window!.Host!;
-        var inside = (Control)window.GetVisualDescendants().OfType<ToolTabContent>()
-            .Single(content => ReferenceEquals(content.DataContext, tool)).Content!;
+        var inside = (Control)
+            window
+                .GetVisualDescendants()
+                .OfType<ToolTabContent>()
+                .Single(content => ReferenceEquals(content.DataContext, tool))
+                .Content!;
         return (window, inside);
     }
 
@@ -179,14 +198,21 @@ public sealed class FloatingToolWindowShortcutsTests
     public async Task The_close_window_key_stays_with_a_floating_window()
     {
         await using Floated floated = await Floated.CreateAsync("floating-shortcuts-close-window");
-        if (GetCommandGestureExtension.GetKeyGesture(typeof(MainViewExtension), MainViewExtension.CloseWindowCommandId)
-            is not { } close)
+        if (
+            GetCommandGestureExtension.GetKeyGesture(typeof(MainViewExtension), MainViewExtension.CloseWindowCommandId)
+            is not { } close
+        )
         {
             Assert.Ignore("Close Window has no key on this system.");
             return;
         }
 
-        var args = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = close.Key, KeyModifiers = close.KeyModifiers };
+        var args = new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = close.Key,
+            KeyModifiers = close.KeyModifiers,
+        };
 
         floated.Inside.RaiseEvent(args);
 
@@ -208,7 +234,11 @@ public sealed class FloatingToolWindowShortcutsTests
 
             floated.Inside.Focus();
             floated.Press(MainGesture("main.undo"));
-            Assert.That(activations, Is.EqualTo(1), "A palette that was open already does not take the keyboard again.");
+            Assert.That(
+                activations,
+                Is.EqualTo(1),
+                "A palette that was open already does not take the keyboard again."
+            );
         }
         finally
         {
@@ -256,12 +286,21 @@ public sealed class FloatingToolWindowShortcutsTests
                 Assert.That(floated.Floating.GetVisualDescendants().OfType<FAContentDialog>(), Is.Empty);
                 Assert.That(activations, Is.EqualTo(1), "The dialog's window gets the keyboard.");
             });
-            HeadlessCapture.SaveIfRequested(floated.Window, nameof(FloatingToolWindowShortcutsTests), $"main-dialog-{kind}");
+            HeadlessCapture.SaveIfRequested(
+                floated.Window,
+                nameof(FloatingToolWindowShortcutsTests),
+                $"main-dialog-{kind}"
+            );
         }
         finally
         {
-            foreach (FAContentDialog open in floated.Window.GetVisualDescendants()
-                         .Concat(floated.Floating.GetVisualDescendants()).OfType<FAContentDialog>().ToArray())
+            foreach (
+                FAContentDialog open in floated
+                    .Window.GetVisualDescendants()
+                    .Concat(floated.Floating.GetVisualDescendants())
+                    .OfType<FAContentDialog>()
+                    .ToArray()
+            )
                 open.Hide();
             HeadlessTestHelpers.Settle();
             await operation;
@@ -311,22 +350,32 @@ public sealed class FloatingToolWindowShortcutsTests
             return;
         }
 
-        Assert.That(menu!.Items.OfType<NativeMenuItem>().Select(item => item.Header),
-            Is.EqualTo(TestShell.MainViewModel.MenuItems.Where(item => !item.IsInWindowOnly).Select(item => item.Header)));
+        Assert.That(
+            menu!.Items.OfType<NativeMenuItem>().Select(item => item.Header),
+            Is.EqualTo(
+                TestShell.MainViewModel.MenuItems.Where(item => !item.IsInWindowOnly).Select(item => item.Header)
+            )
+        );
         Assert.That(menu.Items.OfType<NativeMenuItem>().Select(item => item.Header), Does.Not.Contain(Strings.Tools));
         NativeMenu viewMenu = menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == Strings.View).Menu!;
-        Assert.That(viewMenu.Items.OfType<NativeMenuItem>()
+        Assert.That(
+            viewMenu
+                .Items.OfType<NativeMenuItem>()
                 .Where(item => ReferenceEquals(item.Command, TestShell.MainViewModel.MenuBar.OpenToolWindow))
                 .Select(item => item.CommandParameter),
-            Is.EqualTo(TestShell.MainViewModel.ToolWindowExtensions));
+            Is.EqualTo(TestShell.MainViewModel.ToolWindowExtensions)
+        );
         var box = new TextBox();
         ((ContentControl)floated.Inside.Parent!).Content = box;
         HeadlessTestHelpers.Render();
         box.Focus();
         floated.Floating.KeyTextInput("hello");
         floated.Editor.ToggleMarkerAtCurrentTime();
-        NativeMenuItem undo = menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == Strings.Edit)
-            .Menu!.Items.OfType<NativeMenuItem>().Single(item => item.Header == Strings.Undo);
+        NativeMenuItem undo = menu
+            .Items.OfType<NativeMenuItem>()
+            .Single(item => item.Header == Strings.Edit)
+            .Menu!.Items.OfType<NativeMenuItem>()
+            .Single(item => item.Header == Strings.Undo);
 
         undo.Command!.Execute(null);
         HeadlessTestHelpers.Settle();
@@ -341,11 +390,11 @@ public sealed class FloatingToolWindowShortcutsTests
         Assert.That(menu.Items, Is.Empty, "Closing the window ends its menus.");
     }
 
-    private static KeyGesture MainGesture(string id)
-        => GetCommandGestureExtension.GetKeyGesture(typeof(MainViewExtension), id)!;
+    private static KeyGesture MainGesture(string id) =>
+        GetCommandGestureExtension.GetKeyGesture(typeof(MainViewExtension), id)!;
 
-    private static KeyGesture EditorGesture(string id)
-        => GetCommandGestureExtension.GetKeyGesture(typeof(SceneEditorExtension), id)!;
+    private static KeyGesture EditorGesture(string id) =>
+        GetCommandGestureExtension.GetKeyGesture(typeof(SceneEditorExtension), id)!;
 
     // The main window with an editor, and the first of its tools floated into a window with the focus in the tool.
     private sealed class Floated : IAsyncDisposable
@@ -375,7 +424,13 @@ public sealed class FloatingToolWindowShortcutsTests
             EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(name);
             var view = new MainView { DataContext = TestShell.MainViewModel };
             // As MacWindow and MainWindow are, and the main window that the app's lifetime gives.
-            var window = new Window { Content = view, DataContext = TestShell.MainViewModel, Width = 1000, Height = 720 };
+            var window = new Window
+            {
+                Content = view,
+                DataContext = TestShell.MainViewModel,
+                Width = 1000,
+                Height = 720,
+            };
             AppHelper.OverrideTopLevel = window;
             window.Show();
             HeadlessTestHelpers.Render(2);

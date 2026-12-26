@@ -3,4 +3,5 @@
 internal sealed record RenderCachePlanningResult(
     RenderCacheResolution Resolution,
     IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> MaterializationDemands,
-    IReadOnlySet<RenderFragmentReference> PreviewDropEligibleMaterializations);
+    IReadOnlySet<RenderFragmentReference> PreviewDropEligibleMaterializations
+);

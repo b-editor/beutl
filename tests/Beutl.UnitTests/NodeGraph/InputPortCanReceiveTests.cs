@@ -108,13 +108,43 @@ public class InputPortCanReceiveTests
     {
         Type[] types =
         [
-            typeof(byte), typeof(sbyte), typeof(short), typeof(ushort), typeof(int), typeof(uint), typeof(long),
-            typeof(ulong), typeof(nint), typeof(nuint), typeof(Int128), typeof(UInt128), typeof(Half), typeof(float),
-            typeof(double), typeof(decimal), typeof(char), typeof(bool), typeof(string), typeof(object),
-            typeof(MediaTime), typeof(Thickness), typeof(Vector), typeof(Point), typeof(Size), typeof(Rect),
-            typeof(PixelPoint), typeof(PixelSize), typeof(PixelRect), typeof(Color), typeof(Matrix),
-            typeof(Transform), typeof(Drawable), typeof(RenderNode), typeof(ShaderGraphValue<ShaderImage>),
-            typeof(float?), typeof(Point?)
+            typeof(byte),
+            typeof(sbyte),
+            typeof(short),
+            typeof(ushort),
+            typeof(int),
+            typeof(uint),
+            typeof(long),
+            typeof(ulong),
+            typeof(nint),
+            typeof(nuint),
+            typeof(Int128),
+            typeof(UInt128),
+            typeof(Half),
+            typeof(float),
+            typeof(double),
+            typeof(decimal),
+            typeof(char),
+            typeof(bool),
+            typeof(string),
+            typeof(object),
+            typeof(MediaTime),
+            typeof(Thickness),
+            typeof(Vector),
+            typeof(Point),
+            typeof(Size),
+            typeof(Rect),
+            typeof(PixelPoint),
+            typeof(PixelSize),
+            typeof(PixelRect),
+            typeof(Color),
+            typeof(Matrix),
+            typeof(Transform),
+            typeof(Drawable),
+            typeof(RenderNode),
+            typeof(ShaderGraphValue<ShaderImage>),
+            typeof(float?),
+            typeof(Point?),
         ];
 
         var missing = new List<string>();
@@ -141,11 +171,11 @@ public class InputPortCanReceiveTests
         });
     }
 
-    private static IInputPort CreateInput(Type type)
-        => (IInputPort)Activator.CreateInstance(typeof(InputPort<>).MakeGenericType(type))!;
+    private static IInputPort CreateInput(Type type) =>
+        (IInputPort)Activator.CreateInstance(typeof(InputPort<>).MakeGenericType(type))!;
 
-    private static IInputPort CreateListInput(Type type)
-        => (IInputPort)Activator.CreateInstance(typeof(ListInputPort<>).MakeGenericType(type))!;
+    private static IInputPort CreateListInput(Type type) =>
+        (IInputPort)Activator.CreateInstance(typeof(ListInputPort<>).MakeGenericType(type))!;
 
     public interface IPet;
 

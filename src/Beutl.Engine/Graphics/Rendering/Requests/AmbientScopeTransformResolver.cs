@@ -27,7 +27,14 @@ internal static class AmbientScopeTransformResolver
         HashSet<VisitedAmbient>? visitedNonIdentity = null;
         Dictionary<RenderFragmentReference, Matrix>? resolved = null;
         for (int i = 0; i < roots.Count; i++)
-            Visit(roots[i], Matrix.Identity, isIdentity: true, ref visitedIdentity, ref visitedNonIdentity, ref resolved);
+            Visit(
+                roots[i],
+                Matrix.Identity,
+                isIdentity: true,
+                ref visitedIdentity,
+                ref visitedNonIdentity,
+                ref resolved
+            );
     }
 
     private static void Visit(
@@ -36,14 +43,17 @@ internal static class AmbientScopeTransformResolver
         bool isIdentity,
         ref bool[]? visitedIdentity,
         ref HashSet<VisitedAmbient>? visitedNonIdentity,
-        ref Dictionary<RenderFragmentReference, Matrix>? resolved)
+        ref Dictionary<RenderFragmentReference, Matrix>? resolved
+    )
     {
         // A fragment reachable twice under one ambient resolves to one answer, and a shared fragment reached
         // under two of them has to be walked under both: what its own descendants compose against differs.
-        if (isIdentity
+        if (
+            isIdentity
             && visitedIdentity is not null
             && reference.Id is { } id
-            && (uint)((int)id.Value - 1) < (uint)visitedIdentity.Length)
+            && (uint)((int)id.Value - 1) < (uint)visitedIdentity.Length
+        )
         {
             int idx = (int)id.Value - 1;
             if (visitedIdentity[idx])
@@ -59,8 +69,10 @@ internal static class AmbientScopeTransformResolver
 
         Matrix inputAmbient = ambient;
         bool nextIsIdentity = isIdentity;
-        if (reference.Payload is TargetScopeRenderFragmentPayload payload
-            && payload.Description.AmbientTransform is { } declaration)
+        if (
+            reference.Payload is TargetScopeRenderFragmentPayload payload
+            && payload.Description.AmbientTransform is { } declaration
+        )
         {
             Matrix effective = declaration.Resolve(ambient);
             if (declaration.DependsOnAmbient)
@@ -73,18 +85,23 @@ internal static class AmbientScopeTransformResolver
                 {
                     throw new InvalidOperationException(
                         "A scope whose transform is defined against the ambient transform - "
-                        + "TransformOperator.Append or TransformOperator.Set - was reached under two different "
-                        + "ambient transforms, and one scope resolves to one matrix. Record the subtree once "
-                        + "per consumer, or express the scope with TransformOperator.Prepend, which is stated "
-                        + "in its input's own space and needs no ambient.");
+                            + "TransformOperator.Append or TransformOperator.Set - was reached under two different "
+                            + "ambient transforms, and one scope resolves to one matrix. Record the subtree once "
+                            + "per consumer, or express the scope with TransformOperator.Prepend, which is stated "
+                            + "in its input's own space and needs no ambient."
+                    );
                 }
 
                 resolved[reference] = ambient;
-                reference.ApplyResolvedPayload(new TargetScopeRenderFragmentPayload(
-                    RenderScopeAmbientTransform.CreateScope(
-                        declaration,
-                        effective,
-                        payload.Description.BuiltInBackdropCapturesBackingTarget)));
+                reference.ApplyResolvedPayload(
+                    new TargetScopeRenderFragmentPayload(
+                        RenderScopeAmbientTransform.CreateScope(
+                            declaration,
+                            effective,
+                            payload.Description.BuiltInBackdropCapturesBackingTarget
+                        )
+                    )
+                );
             }
 
             inputAmbient = RenderScopeAmbientTransform.Compose(effective, ambient);
@@ -98,10 +115,9 @@ internal static class AmbientScopeTransformResolver
 
     private readonly record struct VisitedAmbient(RenderFragmentReference Reference, Matrix Ambient)
     {
-        public bool Equals(VisitedAmbient other)
-            => ReferenceEquals(Reference, other.Reference) && Ambient == other.Ambient;
+        public bool Equals(VisitedAmbient other) =>
+            ReferenceEquals(Reference, other.Reference) && Ambient == other.Ambient;
 
-        public override int GetHashCode()
-            => HashCode.Combine(RuntimeHelpers.GetHashCode(Reference), Ambient);
+        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(Reference), Ambient);
     }
 }

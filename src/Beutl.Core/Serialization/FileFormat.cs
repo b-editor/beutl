@@ -78,8 +78,9 @@ public static class FileFormat
     /// </summary>
     internal static int? Compare(string left, string right)
     {
-        return NuGetVersion.TryParse(left, out NuGetVersion? leftVersion)
-               && NuGetVersion.TryParse(right, out NuGetVersion? rightVersion)
+        return
+            NuGetVersion.TryParse(left, out NuGetVersion? leftVersion)
+            && NuGetVersion.TryParse(right, out NuGetVersion? rightVersion)
             ? VersionComparer.VersionRelease.Compare(leftVersion, rightVersion)
             : null;
     }

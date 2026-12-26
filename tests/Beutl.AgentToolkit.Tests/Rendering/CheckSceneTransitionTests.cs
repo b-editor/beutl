@@ -41,7 +41,8 @@ public sealed class CheckSceneTransitionTests
 
         CheckSceneResponse response = await AnalyzeAsync(
             scene,
-            Options(SceneCheckCategories.FlatFrames, SceneCheckCategories.ContentDips));
+            Options(SceneCheckCategories.FlatFrames, SceneCheckCategories.ContentDips)
+        );
         CheckSceneResponse all = await AnalyzeAsync(scene, new SceneCheckOptions { RenderScale = 1 });
 
         SceneCheckFinding finding = response.Findings.Single(item => item.Code == SceneCheckCodes.FlatFrame);
@@ -56,7 +57,8 @@ public sealed class CheckSceneTransitionTests
             Assert.That(response.Findings.Any(item => item.Code == SceneCheckCodes.ContentDip), Is.False);
             Assert.That(
                 all.ChecksRun,
-                Does.Contain(SceneCheckCategories.FlatFrames).And.Contain(SceneCheckCategories.ContentDips));
+                Does.Contain(SceneCheckCategories.FlatFrames).And.Contain(SceneCheckCategories.ContentDips)
+            );
             Assert.That(all.Findings.Select(item => item.Code), Does.Contain(SceneCheckCodes.FlatFrame));
         });
     }
@@ -76,16 +78,22 @@ public sealed class CheckSceneTransitionTests
         CheckSceneResponse response = await AnalyzeAsync(scene, Options(SceneCheckCategories.FlatFrames));
         CheckSceneResponse longer = await AnalyzeAsync(
             scene,
-            Options(SceneCheckCategories.FlatFrames) with { TransitionMaxSeconds = 2 });
+            Options(SceneCheckCategories.FlatFrames) with
+            {
+                TransitionMaxSeconds = 2,
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 response.Findings.Select(item => item.TimeRange),
-                Is.EqualTo(new[] { new SceneCheckTimeRange(3.2, 3.267) }));
+                Is.EqualTo(new[] { new SceneCheckTimeRange(3.2, 3.267) })
+            );
             Assert.That(
                 longer.Findings.Select(item => item.TimeRange),
-                Is.EqualTo(new[] { new SceneCheckTimeRange(1, 2.467), new SceneCheckTimeRange(3.2, 3.267) }));
+                Is.EqualTo(new[] { new SceneCheckTimeRange(1, 2.467), new SceneCheckTimeRange(3.2, 3.267) })
+            );
         });
     }
 
@@ -103,7 +111,8 @@ public sealed class CheckSceneTransitionTests
 
         CheckSceneResponse response = await AnalyzeAsync(
             scene,
-            Options(SceneCheckCategories.FlatFrames, SceneCheckCategories.ContentDips));
+            Options(SceneCheckCategories.FlatFrames, SceneCheckCategories.ContentDips)
+        );
 
         SceneCheckFinding dip = response.Findings.Single(item => item.Code == SceneCheckCodes.ContentDip);
         Assert.Multiple(() =>
@@ -129,14 +138,19 @@ public sealed class CheckSceneTransitionTests
         CheckSceneResponse held = await AnalyzeAsync(scene, Options(SceneCheckCategories.ContentDips));
         CheckSceneResponse longer = await AnalyzeAsync(
             scene,
-            Options(SceneCheckCategories.ContentDips) with { TransitionMaxSeconds = 2 });
+            Options(SceneCheckCategories.ContentDips) with
+            {
+                TransitionMaxSeconds = 2,
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(held.Findings, Is.Empty);
             Assert.That(
                 longer.Findings.Single(item => item.Code == SceneCheckCodes.ContentDip).TimeRange,
-                Is.EqualTo(new SceneCheckTimeRange(1, 2.467)));
+                Is.EqualTo(new SceneCheckTimeRange(1, 2.467))
+            );
         });
     }
 
@@ -149,29 +163,37 @@ public sealed class CheckSceneTransitionTests
         // the samples see them, and they stay blank_span's alone unless blank_frames is not asked for.
         Scene scene = CreateScene(3);
         AddStripes(scene, 0, 1.4, offset: 0);
-        CheckSceneTestHelpers.AddElement(scene, 1.4, 3 * Frame)
+        CheckSceneTestHelpers
+            .AddElement(scene, 1.4, 3 * Frame)
             .AddObject(CheckSceneTestHelpers.CreateFullFrameRect(Width, Height, Color.FromArgb(0, 0, 0, 0)));
         AddStripes(scene, 1.4 + (3 * Frame), 1.6 - (3 * Frame), offset: 4);
 
         CheckSceneResponse coarse = await AnalyzeAsync(scene, new SceneCheckOptions { RenderScale = 1 });
         CheckSceneResponse fine = await AnalyzeAsync(
             scene,
-            new SceneCheckOptions { RenderScale = 1, SampleIntervalSeconds = Frame });
+            new SceneCheckOptions { RenderScale = 1, SampleIntervalSeconds = Frame }
+        );
         CheckSceneResponse fineFlatOnly = await AnalyzeAsync(
             scene,
-            Options(SceneCheckCategories.FlatFrames) with { SampleIntervalSeconds = Frame });
+            Options(SceneCheckCategories.FlatFrames) with
+            {
+                SampleIntervalSeconds = Frame,
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 coarse.Findings.Single(item => item.Code == SceneCheckCodes.FlatFrame).TimeRange,
-                Is.EqualTo(new SceneCheckTimeRange(1.4, 1.467)));
+                Is.EqualTo(new SceneCheckTimeRange(1.4, 1.467))
+            );
             Assert.That(coarse.Findings.Any(item => item.Code == SceneCheckCodes.BlankSpan), Is.False);
             Assert.That(fine.Findings.Any(item => item.Code == SceneCheckCodes.BlankSpan), Is.True);
             Assert.That(fine.Findings.Any(item => item.Code == SceneCheckCodes.FlatFrame), Is.False);
             Assert.That(
                 fineFlatOnly.Findings.Single(item => item.Code == SceneCheckCodes.FlatFrame).TimeRange,
-                Is.EqualTo(new SceneCheckTimeRange(1.4, 1.467)));
+                Is.EqualTo(new SceneCheckTimeRange(1.4, 1.467))
+            );
         });
     }
 
@@ -180,11 +202,26 @@ public sealed class CheckSceneTransitionTests
     {
         var rate = new Rational(60);
         List<MediaTime>? hours = SceneCheckAnalyzer.PickFramesBetween(
-            MediaTime.Zero, MediaTime.FromSeconds(2 * 60 * 60), rate, maximum: 8, budget: 160);
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2 * 60 * 60),
+            rate,
+            maximum: 8,
+            budget: 160
+        );
         List<MediaTime>? quarter = SceneCheckAnalyzer.PickFramesBetween(
-            MediaTime.FromSeconds(1.25), MediaTime.FromSeconds(1.5), new Rational(30), maximum: 8, budget: 160);
+            MediaTime.FromSeconds(1.25),
+            MediaTime.FromSeconds(1.5),
+            new Rational(30),
+            maximum: 8,
+            budget: 160
+        );
         List<MediaTime>? over = SceneCheckAnalyzer.PickFramesBetween(
-            MediaTime.Zero, MediaTime.FromSeconds(10), rate, maximum: 8, budget: 7);
+            MediaTime.Zero,
+            MediaTime.FromSeconds(10),
+            rate,
+            maximum: 8,
+            budget: 7
+        );
 
         Assert.Multiple(() =>
         {
@@ -195,13 +232,14 @@ public sealed class CheckSceneTransitionTests
             // Every frame strictly between 1.25 s and 1.5 s at 30 fps.
             Assert.That(
                 quarter,
-                Is.EqualTo(Enumerable.Range(38, 7).Select(frame => MediaTime.FromFrames(frame, new Rational(30)))));
+                Is.EqualTo(Enumerable.Range(38, 7).Select(frame => MediaTime.FromFrames(frame, new Rational(30))))
+            );
             Assert.That(over, Is.Null);
         });
     }
 
-    private Scene CreateScene(double duration)
-        => CheckSceneTestHelpers.CreateScene(_directory, Width, Height, duration);
+    private Scene CreateScene(double duration) =>
+        CheckSceneTestHelpers.CreateScene(_directory, Width, Height, duration);
 
     private static void AddStripes(Scene scene, double start, double length, int offset, int height = Height)
     {
@@ -214,13 +252,13 @@ public sealed class CheckSceneTransitionTests
         }
     }
 
-    private static void AddFlat(Scene scene, double start, double length)
-        => CheckSceneTestHelpers.AddElement(scene, start, length)
+    private static void AddFlat(Scene scene, double start, double length) =>
+        CheckSceneTestHelpers
+            .AddElement(scene, start, length)
             .AddObject(CheckSceneTestHelpers.CreateFullFrameRect(Width, Height, s_wipe));
 
-    private static SceneCheckOptions Options(params string[] checks)
-        => new() { Checks = checks, RenderScale = 1 };
+    private static SceneCheckOptions Options(params string[] checks) => new() { Checks = checks, RenderScale = 1 };
 
-    private async ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions options)
-        => await CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options);
+    private async ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions options) =>
+        await CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options);
 }

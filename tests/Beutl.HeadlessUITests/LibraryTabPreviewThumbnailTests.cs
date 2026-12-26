@@ -34,11 +34,17 @@ public class LibraryTabPreviewThumbnailTests
     {
         public object? GetService(Type serviceType)
         {
-            if (serviceType == typeof(Beutl.Services.INotificationService)) return TestShell.Notifications;
-            if (serviceType == typeof(Beutl.Media.FontManager)) return TestShell.FontManager;
-            if (serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry)) return TestShell.Decoders;
-            if (serviceType == typeof(Beutl.Configuration.GlobalConfiguration)) return TestShell.Configuration;
-            return serviceType == typeof(IPreviewPlayer) ? player : serviceType == typeof(Scene) ? scene : null;
+            if (serviceType == typeof(Beutl.Services.INotificationService))
+                return TestShell.Notifications;
+            if (serviceType == typeof(Beutl.Media.FontManager))
+                return TestShell.FontManager;
+            if (serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry))
+                return TestShell.Decoders;
+            if (serviceType == typeof(Beutl.Configuration.GlobalConfiguration))
+                return TestShell.Configuration;
+            return serviceType == typeof(IPreviewPlayer) ? player
+                : serviceType == typeof(Scene) ? scene
+                : null;
         }
     }
 
@@ -46,7 +52,12 @@ public class LibraryTabPreviewThumbnailTests
     public async Task The_frame_the_thumbnails_were_drawn_on_is_not_taken_again()
     {
         var player = new FakePlayer();
-        using var library = new LibraryTabViewModel(TestShell.FontManager, TestShell.Library, TestShell.Configuration.EditorConfig, new Editor(player, new Scene(1920, 1080, string.Empty)));
+        using var library = new LibraryTabViewModel(
+            TestShell.FontManager,
+            TestShell.Library,
+            TestShell.Configuration.EditorConfig,
+            new Editor(player, new Scene(1920, 1080, string.Empty))
+        );
         var source = (LibraryThumbnailSource)library.Thumbnails.GetSource(typeof(Invert))!;
         using IDisposable request = source.RequestStill();
         using Ref<Bitmap> first = CreateFrame();
@@ -62,7 +73,10 @@ public class LibraryTabPreviewThumbnailTests
         // An edit makes the preview draw another frame, which they are drawn on again.
         player.Frame.Value = second;
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => source.Generation == 1, TimeSpan.FromSeconds(5), "A new frame was not taken.");
+            () => source.Generation == 1,
+            TimeSpan.FromSeconds(5),
+            "A new frame was not taken."
+        );
     }
 
     private static Ref<Bitmap> CreateFrame()

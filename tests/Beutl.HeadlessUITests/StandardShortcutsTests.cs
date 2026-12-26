@@ -49,21 +49,27 @@ public sealed class StandardShortcutsTests
     [TestCase("timeline.zoomIn", "Cmd+Shift+OemPlus")]
     [TestCase("timeline.zoomOut", "Cmd+OemMinus")]
     [TestCase("timeline.resetZoom", "Cmd+D0")]
-    public void A_standard_macOS_key_belongs_to_its_command_alone(string id, string gesture)
-        => Assert.That(GetMacOSShortcutOwners(gesture), Is.EqualTo(new[] { id }));
+    public void A_standard_macOS_key_belongs_to_its_command_alone(string id, string gesture) =>
+        Assert.That(GetMacOSShortcutOwners(gesture), Is.EqualTo(new[] { id }));
 
     [AvaloniaTest]
     [TestCase("Cmd+A", "timeline.selectAll", "graphEditor.selectAll", "pathEditor.selectAll")]
     [TestCase("Cmd+Shift+A", "timeline.deselectAll", "graphEditor.deselectAll")]
-    public void A_macOS_selection_shortcut_is_shared_by_its_editor_contexts(string gesture, params string[] ids)
-        => Assert.That(GetMacOSShortcutOwners(gesture), Is.EquivalentTo(ids));
+    public void A_macOS_selection_shortcut_is_shared_by_its_editor_contexts(string gesture, params string[] ids) =>
+        Assert.That(GetMacOSShortcutOwners(gesture), Is.EquivalentTo(ids));
 
     private static string[] GetMacOSShortcutOwners(string gesture)
     {
         KeyGesture expected = KeyGesture.Parse(gesture);
-        return [.. TestShell.MainViewModel.ContextCommandManager.GetDefinitions()
-            .Where(entry => entry.KeyGestures.Any(g => g.Platform == OSPlatform.OSX && expected.Equals(g.KeyGesture)))
-            .Select(entry => entry.Definition.Id)];
+        return
+        [
+            .. TestShell
+                .MainViewModel.ContextCommandManager.GetDefinitions()
+                .Where(entry =>
+                    entry.KeyGestures.Any(g => g.Platform == OSPlatform.OSX && expected.Equals(g.KeyGesture))
+                )
+                .Select(entry => entry.Definition.Id),
+        ];
     }
 
     // Undo in a text box: the regression that key equivalents caused, since the menu takes the key before the box.
@@ -249,7 +255,11 @@ public sealed class StandardShortcutsTests
     [TestCase(StandardEditAction.SelectAll, false, 1)]
     [TestCase(StandardEditAction.Delete, false, 1)]
     [TestCase(StandardEditAction.Delete, true, 1)]
-    public void What_no_control_takes_falls_back_unless_a_key_has_no_panel_for_it(StandardEditAction action, bool isKey, int runs)
+    public void What_no_control_takes_falls_back_unless_a_key_has_no_panel_for_it(
+        StandardEditAction action,
+        bool isKey,
+        int runs
+    )
     {
         var fallback = new RecordingCommand();
         var panel = new Border { Focusable = true };
@@ -300,7 +310,12 @@ public sealed class StandardShortcutsTests
         var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
         MediaTime start = MediaTime.FromSeconds(1);
         clock.Seek(start);
-        Panel panel = view.GetVisualDescendants().OfType<EditorHostView>().Single().GetVisualDescendants().OfType<Panel>().First();
+        Panel panel = view.GetVisualDescendants()
+            .OfType<EditorHostView>()
+            .Single()
+            .GetVisualDescendants()
+            .OfType<Panel>()
+            .First();
         var box = new TextBox { Text = "abc", CaretIndex = caret };
         var other = new Border { Focusable = true };
         panel.Children.Add(box);
@@ -333,7 +348,9 @@ public sealed class StandardShortcutsTests
     [TestCase(false)]
     public async Task A_dialog_keeps_the_entries_of_the_menu_bar_from_acting_behind_it(bool focusInDialog)
     {
-        (Window window, MainView view, EditViewModel editor) = await ShowEditorAsync($"shortcuts-dialog-{focusInDialog}");
+        (Window window, MainView view, EditViewModel editor) = await ShowEditorAsync(
+            $"shortcuts-dialog-{focusInDialog}"
+        );
         var button = new Button { Content = "OK" };
         var dialog = new FAContentDialog { Content = button };
         var fallback = new RecordingCommand();
@@ -363,7 +380,8 @@ public sealed class StandardShortcutsTests
                 Assert.That(FocusedEditCommand.IsDialogOpen(window), Is.True);
                 Assert.That(
                     OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<FAContentDialog>().Count(),
-                    Is.EqualTo(1));
+                    Is.EqualTo(1)
+                );
             });
         }
         finally
@@ -404,8 +422,11 @@ public sealed class StandardShortcutsTests
         {
             BeutlToolDockable first = FocusFirstTool(factory);
             HeadlessTestHelpers.Render(2);
-            var inside = (Control)view.GetVisualDescendants().OfType<ToolTabContent>()
-                .First(content => ReferenceEquals(content.DataContext, first)).Content!;
+            var inside = (Control)
+                view.GetVisualDescendants()
+                    .OfType<ToolTabContent>()
+                    .First(content => ReferenceEquals(content.DataContext, first))
+                    .Content!;
             inside.Focusable = true;
             inside.Focus();
             TestShell.MainViewModel.MenuBar.CloseTab.Execute();
@@ -431,7 +452,9 @@ public sealed class StandardShortcutsTests
         BeutlDockFactory factory = editor.DockHost.Factory;
         try
         {
-            IDockable player = BeutlDockFactory.Traverse(editor.DockHost.Layout.Value).First(d => d is PlayerToolDockable);
+            IDockable player = BeutlDockFactory
+                .Traverse(editor.DockHost.Layout.Value)
+                .First(d => d is PlayerToolDockable);
             factory.SetActiveDockable(player);
             factory.SetFocusedDockable((IDock)player.Owner!, player);
             HeadlessTestHelpers.Settle();
@@ -509,7 +532,12 @@ public sealed class StandardShortcutsTests
         await TestReset.ResetShellAsync();
         MenuBarViewModel menu = TestShell.MainViewModel.MenuBar;
         var view = new MainView { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1000, Height = 720 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1000,
+            Height = 720,
+        };
         window.Show();
         HeadlessTestHelpers.Render(2);
         try
@@ -620,7 +648,10 @@ public sealed class StandardShortcutsTests
     {
         (Window window, MainView view, EditViewModel editor) = await ShowEditorAsync("shortcuts-floating-preview");
         BeutlDockFactory factory = editor.DockHost.Factory;
-        PlayerToolDockable preview = BeutlDockFactory.Traverse(editor.DockHost.Layout.Value).OfType<PlayerToolDockable>().Single();
+        PlayerToolDockable preview = BeutlDockFactory
+            .Traverse(editor.DockHost.Layout.Value)
+            .OfType<PlayerToolDockable>()
+            .Single();
         KeyGesture gesture = GetGesture(MainViewExtension.CloseTabCommandId);
         factory.SplitToWindow((IDock)preview.Owner!, preview, 20, 20, 500, 400, null);
         HeadlessTestHelpers.Render(2);
@@ -653,7 +684,10 @@ public sealed class StandardShortcutsTests
     [AvaloniaTest]
     public void Hide_others_moves_to_its_standard_key_and_the_rest_of_the_menu_stays()
     {
-        var hideOthers = new NativeMenuItem("Hide Others") { Gesture = new KeyGesture(Key.Q, KeyModifiers.Meta | KeyModifiers.Alt) };
+        var hideOthers = new NativeMenuItem("Hide Others")
+        {
+            Gesture = new KeyGesture(Key.Q, KeyModifiers.Meta | KeyModifiers.Alt),
+        };
         var quit = new NativeMenuItem("Quit") { Gesture = new KeyGesture(Key.Q, KeyModifiers.Meta) };
         var settings = new NativeMenuItem("Settings");
         var menu = new NativeMenu { settings, new NativeMenuItemSeparator(), hideOthers, quit };
@@ -674,9 +708,12 @@ public sealed class StandardShortcutsTests
         PlatformHotkeyConfiguration hotkeys = Application.Current!.PlatformSettings!.HotkeyConfiguration;
         List<KeyGesture>[] lists =
         [
-            hotkeys.MoveCursorToTheStartOfDocument, hotkeys.MoveCursorToTheEndOfDocument,
-            hotkeys.MoveCursorToTheStartOfDocumentWithSelection, hotkeys.MoveCursorToTheEndOfDocumentWithSelection,
-            hotkeys.MoveCursorToTheStartOfLine, hotkeys.MoveCursorToTheEndOfLine
+            hotkeys.MoveCursorToTheStartOfDocument,
+            hotkeys.MoveCursorToTheEndOfDocument,
+            hotkeys.MoveCursorToTheStartOfDocumentWithSelection,
+            hotkeys.MoveCursorToTheEndOfDocumentWithSelection,
+            hotkeys.MoveCursorToTheStartOfLine,
+            hotkeys.MoveCursorToTheEndOfLine,
         ];
         int[] counts = [.. lists.Select(list => list.Count)];
         using var fixture = new TextBoxFixture("line one\nline two", caret: 12);
@@ -704,7 +741,10 @@ public sealed class StandardShortcutsTests
                 fixture.Box.CaretIndex = 12;
                 Assert.That(Caret(Key.E, KeyModifiers.Control), Is.EqualTo(17));
                 // Ctrl+A only moves on macOS, whose select-all is on Cmd. Elsewhere SelectAll comes first.
-                Assert.That(hotkeys.MoveCursorToTheStartOfLine, Does.Contain(new KeyGesture(Key.A, KeyModifiers.Control)));
+                Assert.That(
+                    hotkeys.MoveCursorToTheStartOfLine,
+                    Does.Contain(new KeyGesture(Key.A, KeyModifiers.Control))
+                );
             });
         }
         finally
@@ -721,7 +761,12 @@ public sealed class StandardShortcutsTests
     [TestCase(Key.H, KeyModifiers.Control, "line one\nlie two", 11)]
     [TestCase(Key.F, KeyModifiers.Control, "line one\nline two", 13)]
     [TestCase(Key.B, KeyModifiers.Control, "line one\nline two", 11)]
-    public void A_macOS_text_command_edits_the_box_and_takes_the_key(Key key, KeyModifiers modifiers, string text, int caret)
+    public void A_macOS_text_command_edits_the_box_and_takes_the_key(
+        Key key,
+        KeyModifiers modifiers,
+        string text,
+        int caret
+    )
     {
         using var fixture = new TextBoxFixture("line one\nline two", caret: 12);
 
@@ -740,7 +785,13 @@ public sealed class StandardShortcutsTests
     [AvaloniaTest]
     [TestCase(Key.Back, KeyModifiers.Meta, 9, "line one\nline two", 9)]
     [TestCase(Key.K, KeyModifiers.Control, 8, "line oneline two", 8)]
-    public void A_macOS_delete_command_at_the_edge_of_a_line_does_what_AppKit_does(Key key, KeyModifiers modifiers, int from, string text, int caret)
+    public void A_macOS_delete_command_at_the_edge_of_a_line_does_what_AppKit_does(
+        Key key,
+        KeyModifiers modifiers,
+        int from,
+        string text,
+        int caret
+    )
     {
         using var fixture = new TextBoxFixture("line one\nline two", caret: from);
 
@@ -805,11 +856,20 @@ public sealed class StandardShortcutsTests
     [AvaloniaTest]
     public async Task The_timeline_selects_all_and_keeps_what_was_selected()
     {
-        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("shortcuts-select-all", duration: MediaTime.FromSeconds(30));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "shortcuts-select-all",
+            duration: MediaTime.FromSeconds(30)
+        );
         try
         {
             await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(1));
-            await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), layer: 1);
+            await TestShell.AddElementAsync(
+                editor,
+                () => new RectShape(),
+                MediaTime.FromSeconds(2),
+                MediaTime.FromSeconds(1),
+                layer: 1
+            );
             TimelineTabViewModel timeline = editor.FindToolTab<TimelineTabViewModel>()!;
             var selection = (IEditorSelection)editor.GetService(typeof(IEditorSelection))!;
             selection.SelectedElements.Clear();
@@ -832,15 +892,23 @@ public sealed class StandardShortcutsTests
     [AvaloniaTest]
     public async Task Zooming_the_timeline_with_the_keys_keeps_the_playhead_in_place_within_the_limits()
     {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("shortcuts-zoom", duration: MediaTime.FromSeconds(30));
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "shortcuts-zoom",
+            duration: MediaTime.FromSeconds(30)
+        );
         try
         {
             TimelineTabViewModel timeline = editor.FindToolTab<TimelineTabViewModel>()!;
             MediaTime playhead = MediaTime.FromSeconds(2);
             ((IEditorClock)editor.GetService(typeof(IEditorClock))!).Seek(playhead);
             HeadlessTestHelpers.Settle();
-            timeline.Options.Value = timeline.Options.Value with { Scale = 1, Offset = new System.Numerics.Vector2(100, 0) };
-            double PlayheadInView() => playhead.TimeToPixel(timeline.Options.Value.Scale) - timeline.Options.Value.Offset.X;
+            timeline.Options.Value = timeline.Options.Value with
+            {
+                Scale = 1,
+                Offset = new System.Numerics.Vector2(100, 0),
+            };
+            double PlayheadInView() =>
+                playhead.TimeToPixel(timeline.Options.Value.Scale) - timeline.Options.Value.Offset.X;
             double before = PlayheadInView();
 
             await TimelineTabExtension.Instance.RunAsync(timeline, new ContextCommandExecution("timeline.zoomIn"));
@@ -909,7 +977,8 @@ public sealed class StandardShortcutsTests
         {
             flyout.ShowAt(anchor);
             HeadlessTestHelpers.Settle();
-            var presenter = (ExpressionEditorFlyoutPresenter)window.OpenedPopups.Single(popup => popup.Child is ExpressionEditorFlyoutPresenter).Child!;
+            var presenter = (ExpressionEditorFlyoutPresenter)
+                window.OpenedPopups.Single(popup => popup.Child is ExpressionEditorFlyoutPresenter).Child!;
 
             presenter.RaiseEvent(KeyDown(presenter, Key.Enter, modifiers));
 
@@ -929,7 +998,12 @@ public sealed class StandardShortcutsTests
         await TestReset.ResetShellAsync();
         using var model = TestShell.MainViewModel.CreateSettingsDialog();
         var page = new KeyMapSettingsPage { DataContext = model.KeyMap };
-        var window = new Window { Content = page, Width = 1000, Height = 900 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 1000,
+            Height = 900,
+        };
         window.Show();
         try
         {
@@ -984,7 +1058,12 @@ public sealed class StandardShortcutsTests
         await TestReset.ResetShellAsync();
         using var model = TestShell.MainViewModel.CreateSettingsDialog();
         var page = new KeyMapSettingsPage { DataContext = model.KeyMap };
-        var window = new Window { Content = page, Width = 1000, Height = 900 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 1000,
+            Height = 900,
+        };
         window.Show();
         (Button row, ContentControl presenter) = OpenKeyMapFlyout(page, window);
         var item = (KeyMapSettingsItem)row.DataContext!;
@@ -992,7 +1071,10 @@ public sealed class StandardShortcutsTests
         try
         {
             presenter.RaiseEvent(KeyDown(presenter, Key.K, KeyModifiers.Meta | KeyModifiers.Alt));
-            Button accept = presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton");
+            Button accept = presenter
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Name == "AcceptButton");
             accept.RaiseEvent(KeyDown(accept, Key.Enter, KeyModifiers.None));
             HeadlessTestHelpers.Render(3);
 
@@ -1013,7 +1095,12 @@ public sealed class StandardShortcutsTests
         await TestReset.ResetShellAsync();
         using var model = TestShell.MainViewModel.CreateSettingsDialog();
         var page = new KeyMapSettingsPage { DataContext = model.KeyMap };
-        var window = new Window { Content = page, Width = 1000, Height = 900 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 1000,
+            Height = 900,
+        };
         window.Show();
         var settingsKey = new KeyGesture(Key.OemComma, KeyModifiers.Meta);
         try
@@ -1043,7 +1130,8 @@ public sealed class StandardShortcutsTests
         group.ContentTransition = null;
         group.IsExpanded = true;
         HeadlessTestHelpers.Render();
-        Button button = page.GetVisualDescendants().OfType<Button>()
+        Button button = page.GetVisualDescendants()
+            .OfType<Button>()
             .First(button => button.Name == "AssignShortcutButton" && button.IsEffectivelyVisible);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render(3);
@@ -1078,16 +1166,17 @@ public sealed class StandardShortcutsTests
         }
     }
 
-    private static KeyGesture GetGesture(string id)
-        => GetCommandGestureExtension.GetKeyGesture(typeof(MainViewExtension), id)!;
+    private static KeyGesture GetGesture(string id) =>
+        GetCommandGestureExtension.GetKeyGesture(typeof(MainViewExtension), id)!;
 
-    private static KeyEventArgs KeyDown(Interactive source, Key key, KeyModifiers modifiers) => new()
-    {
-        RoutedEvent = InputElement.KeyDownEvent,
-        Source = source,
-        Key = key,
-        KeyModifiers = modifiers
-    };
+    private static KeyEventArgs KeyDown(Interactive source, Key key, KeyModifiers modifiers) =>
+        new()
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Source = source,
+            Key = key,
+            KeyModifiers = modifiers,
+        };
 
     private static void Press(Window window, KeyGesture gesture)
     {
@@ -1109,7 +1198,12 @@ public sealed class StandardShortcutsTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(name);
         var view = new MainView { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1000, Height = 720 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1000,
+            Height = 720,
+        };
         window.Show();
         HeadlessTestHelpers.Render(2);
         return (window, view, editor);

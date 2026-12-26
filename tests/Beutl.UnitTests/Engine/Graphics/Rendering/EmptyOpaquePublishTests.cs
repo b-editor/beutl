@@ -15,9 +15,7 @@ public sealed class EmptyOpaquePublishTests
     [Test]
     public void AnEmptyPublishUnderZeroOrOne_RendersCleanlyAndPublishesNothing()
     {
-        using var node = new ShrinkingOpaqueSourceNode(
-            s_emptyAtIntegerOrigin,
-            RenderValueCardinality.ZeroOrOne);
+        using var node = new ShrinkingOpaqueSourceNode(s_emptyAtIntegerOrigin, RenderValueCardinality.ZeroOrOne);
         using RenderNodeRenderer renderer = CreateRenderer(node);
 
         Assert.That(() => renderer.Rasterize().Dispose(), Throws.Nothing);
@@ -28,7 +26,8 @@ public sealed class EmptyOpaquePublishTests
             Assert.That(
                 node.PublishedInputBounds.Records,
                 Is.Empty,
-                "an output shrunk to nothing carries no value downstream");
+                "an output shrunk to nothing carries no value downstream"
+            );
             Assert.That(renderer.TargetPoolStatistics.LeasedTargets, Is.Zero);
         });
     }
@@ -36,29 +35,29 @@ public sealed class EmptyOpaquePublishTests
     [Test]
     public void AnEmptyPublishUnderSingle_FailsTheCardinalityCheckExactlyAsDiscardDoes()
     {
-        using var empty = new ShrinkingOpaqueSourceNode(
-            s_emptyAtIntegerOrigin,
-            RenderValueCardinality.Single);
-        using var discarded = new ShrinkingOpaqueSourceNode(
-            publishBounds: null,
-            RenderValueCardinality.Single);
+        using var empty = new ShrinkingOpaqueSourceNode(s_emptyAtIntegerOrigin, RenderValueCardinality.Single);
+        using var discarded = new ShrinkingOpaqueSourceNode(publishBounds: null, RenderValueCardinality.Single);
         using RenderNodeRenderer emptyRenderer = CreateRenderer(empty);
         using RenderNodeRenderer discardedRenderer = CreateRenderer(discarded);
 
-        InvalidOperationException? fromEmptyPublish = Assert.Throws<InvalidOperationException>(
-            () => emptyRenderer.Rasterize().Dispose());
-        InvalidOperationException? fromDiscard = Assert.Throws<InvalidOperationException>(
-            () => discardedRenderer.Rasterize().Dispose());
+        InvalidOperationException? fromEmptyPublish = Assert.Throws<InvalidOperationException>(() =>
+            emptyRenderer.Rasterize().Dispose()
+        );
+        InvalidOperationException? fromDiscard = Assert.Throws<InvalidOperationException>(() =>
+            discardedRenderer.Rasterize().Dispose()
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 fromEmptyPublish!.Message,
-                Does.Contain("The deferred callback published 0 values outside its declared cardinality [1, 1]"));
+                Does.Contain("The deferred callback published 0 values outside its declared cardinality [1, 1]")
+            );
             Assert.That(
                 fromEmptyPublish.Message,
                 Is.EqualTo(fromDiscard!.Message),
-                "an operation that shrinks to nothing and one that discards answer the same way");
+                "an operation that shrinks to nothing and one that discards answer the same way"
+            );
             Assert.That(empty.PublishedInputBounds.Records, Is.Empty);
             Assert.That(emptyRenderer.TargetPoolStatistics.LeasedTargets, Is.Zero);
             Assert.That(discardedRenderer.TargetPoolStatistics.LeasedTargets, Is.Zero);
@@ -80,7 +79,8 @@ public sealed class EmptyOpaquePublishTests
             Assert.That(
                 node.PublishedInputBounds.Records,
                 Is.EqualTo(new[] { shrunk }),
-                "a real shrink is still cropped to the rectangle the operation selected");
+                "a real shrink is still cropped to the rectangle the operation selected"
+            );
             Assert.That(renderer.TargetPoolStatistics.LeasedTargets, Is.Zero);
         });
     }
@@ -90,9 +90,7 @@ public sealed class EmptyOpaquePublishTests
     {
         // This rectangle covers one device pixel at a working scale of 1, so a drop decided on device bounds
         // would admit it and publish a value whose logical bounds are empty.
-        using var node = new ShrinkingOpaqueSourceNode(
-            new Rect(10.5f, 20.5f, 0, 0),
-            RenderValueCardinality.ZeroOrOne);
+        using var node = new ShrinkingOpaqueSourceNode(new Rect(10.5f, 20.5f, 0, 0), RenderValueCardinality.ZeroOrOne);
         using RenderNodeRenderer renderer = CreateRenderer(node);
 
         Assert.That(() => renderer.Rasterize().Dispose(), Throws.Nothing);
@@ -105,16 +103,20 @@ public sealed class EmptyOpaquePublishTests
         });
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_domain,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_domain,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     /// <summary>
     /// A source that shrinks its output before publishing it, read by a map that records what arrived.
@@ -122,9 +124,7 @@ public sealed class EmptyOpaquePublishTests
     /// <param name="publishBounds">
     /// The rectangle to shrink to before publishing, or <see langword="null"/> to discard the output instead.
     /// </param>
-    private sealed class ShrinkingOpaqueSourceNode(
-        Rect? publishBounds,
-        RenderValueCardinality cardinality) : RenderNode
+    private sealed class ShrinkingOpaqueSourceNode(Rect? publishBounds, RenderValueCardinality cardinality) : RenderNode
     {
         public int SourceCallbackEntries { get; private set; }
 
@@ -132,20 +132,27 @@ public sealed class EmptyOpaquePublishTests
 
         public override void Process(RenderNodeContext context)
         {
-            RenderFragmentHandle source = context.OpaqueSource(OpaqueRenderDescription.CreateRequestLocal(
-                Execute,
-                OpaqueRenderBoundsContract.Source(s_sourceBounds),
-                RenderHitTestContract.OutputBounds,
-                cardinality,
-                RenderScaleContract.MaterializeAtWorkingScale));
-            context.Publish(context.OpaqueMap(
-                source,
+            RenderFragmentHandle source = context.OpaqueSource(
                 OpaqueRenderDescription.CreateRequestLocal(
-                    RecordInput,
-                    OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
-                    RenderHitTestContract.AnyInput,
-                    RenderValueCardinality.ZeroOrOne,
-                    RenderScaleContract.PreserveInputSupply)));
+                    Execute,
+                    OpaqueRenderBoundsContract.Source(s_sourceBounds),
+                    RenderHitTestContract.OutputBounds,
+                    cardinality,
+                    RenderScaleContract.MaterializeAtWorkingScale
+                )
+            );
+            context.Publish(
+                context.OpaqueMap(
+                    source,
+                    OpaqueRenderDescription.CreateRequestLocal(
+                        RecordInput,
+                        OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
+                        RenderHitTestContract.AnyInput,
+                        RenderValueCardinality.ZeroOrOne,
+                        RenderScaleContract.PreserveInputSupply
+                    )
+                )
+            );
         }
 
         private void Execute(OpaqueRenderSession session)
@@ -163,7 +170,7 @@ public sealed class EmptyOpaquePublishTests
             session.Publish(output);
         }
 
-        private void RecordInput(OpaqueRenderSession session)
-            => PublishedInputBounds.Record(session.Inputs.Single().Placement.LogicalBounds);
+        private void RecordInput(OpaqueRenderSession session) =>
+            PublishedInputBounds.Record(session.Inputs.Single().Placement.LogicalBounds);
     }
 }

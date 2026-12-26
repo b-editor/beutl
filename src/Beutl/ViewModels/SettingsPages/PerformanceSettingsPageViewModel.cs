@@ -29,7 +29,8 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
             proxyStore.StoreRootPath,
             static path => path ?? string.Empty,
             static path => string.IsNullOrWhiteSpace(path) ? ProxyStoreConfig.DefaultStoreRootPath : path,
-            _disposables);
+            _disposables
+        );
 
         // A size over the cap, typed while the setting is already at the cap, changes nothing. showHeld sets the box
         // back to the cap.
@@ -38,13 +39,15 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
             static bytes => bytes / 1024d / 1024d / 1024d,
             static gib => ProxyStoreConfig.ClampTotalBytesFromGiB(gib),
             _disposables,
-            showHeld: true);
+            showHeld: true
+        );
 
         ProxyDefaultPreset = SettingBinding.Bind(
             proxyStore.DefaultPreset,
             static value => ProxyPresetDefinitions.FromConfigValue(value),
             static preset => (int)preset,
-            _disposables);
+            _disposables
+        );
 
         GraphicsConfig graphicsConfig = configuration.GraphicsConfig;
         var availableGpus = GraphicsContextFactory.GetAvailableDevices();
@@ -65,13 +68,15 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
         }
 
         SelectedGpuIndex = new ReactiveProperty<int>(selectedIndex).DisposeWith(_disposables);
-        SelectedGpuIndex.Subscribe(index =>
-        {
-            if (index >= 0 && index < AvailableGpus.Count)
+        SelectedGpuIndex
+            .Subscribe(index =>
             {
-                graphicsConfig.SelectedGpuName.Value = AvailableGpus[index].Name;
-            }
-        }).DisposeWith(_disposables);
+                if (index >= 0 && index < AvailableGpus.Count)
+                {
+                    graphicsConfig.SelectedGpuName.Value = AvailableGpus[index].Name;
+                }
+            })
+            .DisposeWith(_disposables);
     }
 
     public ReactiveProperty<bool> IsFrameCacheEnabled { get; }
